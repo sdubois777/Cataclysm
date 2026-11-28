@@ -2,6 +2,75 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-11-28 — A Horde wave is half the creatures, and arrives in ten groups as fast as the player kills (#2992)
+
+**Affects:** `CataclysmFloorBrief.h` (`HordeWaveCreatureShare`), `CataclysmFloorPopulation.cpp` (the halving),
+`CataclysmDungeonGameMode.h` and `.cpp` (the groups and their release), the Horde tests in
+`CataclysmDungeonGameModeTests.cpp` and `CataclysmDungeonModifierEffectsTests.cpp`, and the Horde section of
+`docs/Cataclysm_GDD_v2.md`.
+
+### THE OWNER'S WORDS
+
+From a playtest of the packaged game, 2026-11-28, verbatim: "we need to change horde dungeons. I think we should halve the
+enemies that spawn in, and maybe make each wave more of a trickle in instead of all at once. It's impossible right now."
+And, the same day, verbatim: "Is there a way to make the horde spawning adaptive? For instance, if you just murder
+everything on screen in 1 second it spawns them faster? And on the other hand, if it's taking you 5-10 seconds to clear
+some enemies it slows? That would be amazing".
+
+### THE RULE
+
+- **Half (the owner's ruling).** `FCataclysmFloorPopulator::Populate` multiplies the creatures the density asks for by
+  `FCataclysmFloorBrief::HordeWaveCreatureShare` = 0.5 on a floor whose wave walks in, and nowhere else. The boss is placed
+  before the density and is kept.
+- **Adaptive groups (the coordinating session's figures, each a judgement and one constant, for the owner to tune):**
+  `WaveGroupsPerWave` = 10, the first released as the wave begins; the next released when at least
+  `WaveGroupMinGapSeconds` = 1.0 s have passed AND the current wave's creatures still alive are at or below
+  `WaveAliveCapGroups` = 2 groups' worth, or when `WaveGroupMaxGapSeconds` = 8.0 s have passed whatever is alive. Only the
+  current wave's living creatures count, as for the 10% rule. A released group is still put down at most
+  `WaveCreaturesPerFrame` = 4 a frame.
+- **The 10% rule** is unchanged and judges a wave only once all of it has arrived.
+- **What a group is.** Consecutive placements in the population pass's order. The pass shuffles the rim cells and fills
+  packs in that order, so a group is a few whole packs at a few points of the rim, not one continuous stretch of it.
+  ACCEPTED by the coordinating session, 2026-11-28: a pack arriving together at its own point is what Last Epoch's
+  "groups at spawn points" are, and the pass's order keeps the rarity draw's order; groups are not reordered by angle.
+- **Paused, the clock stops.** The time since the last group advances only in the game mode's `Tick`, which does not
+  tick while the game is paused (the game mode never sets `bTickEvenWhenPaused`; the Esc screen and the #2970 resume hold
+  both pause through `APlayerController::SetPause`). Confirmed by reading the code; no test drives a real paused tick.
+
+### THE GENRE (CLAUDE.md requires the sources): THE RESEARCH SETTLES THE SHAPE, NOT THE RATE
+
+**No page fetched gives an arrival rate for any of the modes below.** None says how many monsters arrive over how long.
+- **Diablo IV, Infernal Hordes:** timer-gated waves, "time-limited waves of enemies that last 60 seconds each"
+  (maxroll.gg/d4/resources/infernal-hordes); demons keep arriving through the wave, "Different types of demons will appear
+  before the time runs out" (diablo4.wiki.fextralife.com/Infernal+Hordes).
+- **Path of Exile, Simulacrum:** kill-gated, "Once the entire wave of enemies is cleared" (poedb.tw/us/Simulacrum); whether
+  a wave arrives at once or in stages is not stated.
+- **Last Epoch, Arena:** "Each Wave consists of 4 groups of enemies that spawn on the designated spawn points", and "New
+  Waves do not spawn as long as there are two enemies of the current Wave alive"
+  (maxroll.gg/last-epoch/resources/beginner-arena-guide).
+So arriving over time, in groups at points, is shipped practice, and a kill-gated next wave (our 10% rule, Last Epoch's
+"two alive") is too.
+
+**Pacing by what is still alive (a second search, for the owner's adaptive request):**
+- **Vampire Survivors** refills to a minimum: "Each wave specifies a minimum amount and a spawn interval", and "When 300
+  or more enemies are alive the game will not spawn more enemies periodically" (vampire.survivors.wiki/w/Enemies). The
+  clearest fetched case of spawning paced by what is alive.
+- **Left 4 Dead's Director** (Booth, "The AI Systems of Left 4 Dead", GDC 2009, Valve's PDF) paces by player stress, not by
+  the count alive: mobs "Occur at randomized interval between 90 and 180 seconds", "Mob size grows from minimum just after
+  spawn to maximum after a duration", and a "Relax" phase holds "minimal threat population for 30-45 seconds". A cap of 30
+  common infected alive is a third-party cvar default (commands.gg/l4d2/z-common-limit), not Valve's page.
+- **Call of Duty Zombies** and **Deep Rock Galactic** use a cap on enemies alive at once; their base figures were NOT
+  confirmed from a fetched page (a mod's changelog and a wiki listing "Max Active Enemies" without base values).
+So a cap on what is alive that releases more as the player kills is shipped practice (Vampire Survivors). No source gives
+figures that fit a 60-to-90-creature wave, so the 10 groups, the two-group cap and the 1 s and 8 s gaps are judgements.
+
+### NOT YET MEASURED
+
+Not compiled or run in Unreal until its window; the owner then plays a Horde dungeon in the packaged game and says whether
+it is now beatable (the issue's last "done when").
+
+---
+
 ## 2026-11-28 — The War weapon skills, slice WS1: nineteen War skills gain their shape, Earthquake among them, and Colossus casts it (issue #2972)
 
 **Affects:**
