@@ -2,12 +2,12 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
-## 2026-11-28 — A Horde wave is half the creatures, and arrives in ten groups as fast as the player kills (#2992)
+## 2026-11-28 — A Horde wave's packs are half as big, and the wave arrives in ten groups as fast as the player kills (#2992)
 
-**Affects:** `CataclysmFloorBrief.h` (`HordeWaveCreatureShare`), `CataclysmFloorPopulation.cpp` (the halving),
+**Affects:** `CataclysmFloorBrief.h` (`HordeWavePackShare`), `CataclysmFloorPopulation.cpp` (the halving),
 `CataclysmDungeonGameMode.h` and `.cpp` (the groups and their release), the Horde tests in
 `CataclysmDungeonGameModeTests.cpp` and `CataclysmDungeonModifierEffectsTests.cpp`, and the Horde section of
-`docs/Cataclysm_GDD_v2.md`.
+`docs/Cataclysm_GDD_v2.md`, and the arena-ring test in `CataclysmFloorBriefTests.cpp`.
 
 ### THE OWNER'S WORDS
 
@@ -15,13 +15,50 @@ From a playtest of the packaged game, 2026-11-28, verbatim: "we need to change h
 enemies that spawn in, and maybe make each wave more of a trickle in instead of all at once. It's impossible right now."
 And, the same day, verbatim: "Is there a way to make the horde spawning adaptive? For instance, if you just murder
 everything on screen in 1 second it spawns them faster? And on the other hand, if it's taking you 5-10 seconds to clear
-some enemies it slows? That would be amazing".
+some enemies it slows? That would be amazing". And, the same day, when halving the count was measured to bunch a small
+floor's wave (below), the owner's answer to "halve the count of packs, or halve each pack's size", verbatim: "Halve pack
+size (Rec.)".
 
 ### THE RULE
 
-- **Half (the owner's ruling).** `FCataclysmFloorPopulator::Populate` multiplies the creatures the density asks for by
-  `FCataclysmFloorBrief::HordeWaveCreatureShare` = 0.5 on a floor whose wave walks in, and nowhere else. The boss is placed
-  before the density and is kept.
+- **Half, by halving each pack (the owner's rulings).** On a floor whose wave walks in, and nowhere else,
+  `FCataclysmFloorPopulator::Populate` places each pack at its full size times `FCataclysmFloorBrief::HordeWavePackShare`
+  = 0.5, ROUNDED DOWN AND NEVER BELOW ONE. The density's count (`Wanted`) is unchanged and still decides how many packs
+  are placed: the loop counts what each pack would have placed at full size, so a wave has as many packs, on as many
+  points of the rim, as a full one. A pack's escort (one Succubus or Lich) is not halved; the boss is not a pack and is
+  kept. On every other floor the full-size count and the count placed are the same number, so nothing else moves.
+- **Why rounded down (a judgement, stated).** The roster's packs are 10, 3, 2, 1 and 1, drawn with equal weight. The two
+  packs of one cannot be halved, so rounding the rest down gives 5, 1, 1, 1 and 1, nine of seventeen (0.53), where
+  rounding half up gives ten of seventeen (0.59). Down is the nearer to half. Measured over the twelve floors below, a
+  wave holds 0.52 to 0.61 of the full wave's creatures, the escorts included.
+- **Why the number of packs is kept, MEASURED.** The first version halved the count of creatures, which halved the
+  number of packs. `Cataclysm.FloorBrief.AHordeWaveFormsAroundTheOutsideAndAnOrdinaryFloorDoesNot` then failed: with
+  fewer packs on the shuffled rim, a small floor's wave was bunched on one side. The test measures how far the wave's
+  centre of mass is from the middle of the floor, against `Plan.Width / 8`. The coordinating session's condition was
+  that the walk-in wave stay at or under half the way from the middle to a gathered wave's figure on the same floor
+  (the ratio below). Off centre in cells, twelve seeds, floor 2 of a Horde dungeon at scale 1.0:
+
+  | seed | width | bound | gathered | full wave | ratio | count halved | ratio | each pack halved | ratio |
+  |---|---|---|---|---|---|---|---|---|---|
+  | 1 | 34 | 4.25 | 9.65 | 178, 1.39 | 0.14 | 86, 3.10 | 0.32 | 98, 2.43 | 0.25 |
+  | 2 | 46 | 5.75 | 10.59 | 229, 2.58 | 0.24 | 111, 2.95 | 0.28 | 123, 0.63 | 0.06 |
+  | 3 | 39 | 4.88 | 9.80 | 133, 2.74 | 0.28 | 67, 5.36 | 0.55 | 77, 4.70 | 0.48 |
+  | 4 | 35 | 4.38 | 10.82 | 183, 2.03 | 0.19 | 94, 3.53 | 0.33 | 112, 2.72 | 0.25 |
+  | 5 | 33 | 4.12 | 8.34 | 103, 3.13 | 0.38 | 56, 5.34 | 0.64 | 55, 1.85 | 0.22 |
+  | 6 | 32 | 4.00 | 7.76 | 117, 2.53 | 0.33 | 62, 4.63 | 0.60 | 61, 1.93 | 0.25 |
+  | 7 | 48 | 6.00 | 10.65 | 229, 1.81 | 0.17 | 116, 1.52 | 0.14 | 125, 1.34 | 0.13 |
+  | 8 | 35 | 4.38 | 8.79 | 167, 3.18 | 0.36 | 84, 2.20 | 0.25 | 95, 3.05 | 0.35 |
+  | 9 | 44 | 5.50 | 8.16 | 138, 2.18 | 0.27 | 70, 3.63 | 0.44 | 78, 1.91 | 0.23 |
+  | 10 | 48 | 6.00 | 11.22 | 244, 1.55 | 0.14 | 130, 3.92 | 0.35 | 133, 3.91 | 0.35 |
+  | 11 | 33 | 4.12 | 6.86 | 87, 2.86 | 0.42 | 47, 5.03 | 0.73 | 51, 2.14 | 0.31 |
+  | 12 | 32 | 4.00 | 10.89 | 171, 3.19 | 0.29 | 84, 2.47 | 0.23 | 96, 1.44 | 0.13 |
+
+  Each "wave, off" cell is the wave's creatures and its distance off centre; "ratio" is that distance over the gathered
+  wave's. Halving the count failed the bound on seeds 3, 5, 6 and 11 and the condition on the same four (worst 0.73).
+  Halving each pack passes both on all twelve. **Its margin is small on seed 3**: 4.70 against a bound of 4.88, and a
+  ratio of 0.48 against 0.5. The full wave's column was measured once with the share set to 1.0 and then restored.
+  The bound is the test's own, unchanged. The test now prints every seed's figures and reports every seed that fails
+  rather than stopping at the first.
 - **Adaptive groups (the coordinating session's figures, each a judgement and one constant, for the owner to tune):**
   `WaveGroupsPerWave` = 10, the first released as the wave begins; the next released when at least
   `WaveGroupMinGapSeconds` = 1.0 s have passed AND the current wave's creatures still alive are at or below
@@ -64,10 +101,18 @@ So arriving over time, in groups at points, is shipped practice, and a kill-gate
 So a cap on what is alive that releases more as the player kills is shipped practice (Vampire Survivors). No source gives
 figures that fit a 60-to-90-creature wave, so the 10 groups, the two-group cap and the 1 s and 8 s gaps are judgements.
 
+### MISSED BEFORE THE FIRST WINDOW
+
+The first registration swept the tests that call the wave helpers in `CataclysmDungeonGameModeTests.cpp` and not every
+caller of `FCataclysmFloorPopulator::Populate` with a walk-in brief in every test file; the arena-ring test, in another
+file, was the one it missed. The second sweep read every `Populate` caller: the walk-in ones are the halving test, the
+arena-ring test, the arriving-over-frames test's planned wave and the no-creature-cells comparison (the last two call the
+same code on both sides of their comparison).
+
 ### NOT YET MEASURED
 
-Not compiled or run in Unreal until its window; the owner then plays a Horde dungeon in the packaged game and says whether
-it is now beatable (the issue's last "done when").
+The window's figures are added here once it runs; the owner then plays a Horde dungeon in the packaged game and says
+whether it is now beatable (the issue's last "done when").
 
 ---
 

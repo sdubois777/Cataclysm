@@ -237,11 +237,7 @@ FCataclysmFloorPopulation FCataclysmFloorPopulator::Populate(
 	}
 
 	const float Density = EnemiesPerWalkableCell * FMath::Max(0.0f, Scale);
-	// A HORDE WAVE IS HALF OF IT: the owner's ruling of 2026-11-28 (issue #2992; see
-	// `FCataclysmFloorBrief::HordeWaveCreatureShare`). Only a wave that walks in, so an ordinary floor is unchanged, and
-	// the boss below is not part of the density, so the last wave keeps it.
-	const float Share = Brief.bWaveWalksIn ? FCataclysmFloorBrief::HordeWaveCreatureShare : 1.0f;
-	Out.Wanted = FMath::RoundToInt(static_cast<float>(Plan.FloorCount()) * Density * Share);
+	Out.Wanted = FMath::RoundToInt(static_cast<float>(Plan.FloorCount()) * Density);
 
 	// HOW FAR EVERY CELL IS FROM WHERE THE PLAYER ARRIVES, walked. It answers two
 	// questions at once: which cells are far enough from the entrance to put a
@@ -422,8 +418,14 @@ FCataclysmFloorPopulation FCataclysmFloorPopulator::Populate(
 	// encounters after all.
 	const bool bSpreadOut = !Brief.bOneWave;
 
+	// A HORDE WAVE'S PACKS ARE HALF AS BIG, AND AS MANY. The owner's ruling of 2026-11-28, "Halve pack size (Rec.)"
+	// (issue #2992; see `FCataclysmFloorBrief::HordeWavePackShare`). `Budget` counts what each pack would have placed at
+	// its full size and is what stops the loop, so a wave has as many packs, on as many points of the rim, as a full
+	// one; `Placed` counts the creatures put down. On every other floor the two are the same number.
+	const bool bHalvePacks = Brief.bWaveWalksIn;
 	int32 Placed = 0;
-	for (int32 Which = 0; Which < Candidates.Num() && Placed < Out.Wanted; ++Which)
+	int32 Budget = 0;
+	for (int32 Which = 0; Which < Candidates.Num() && Budget < Out.Wanted; ++Which)
 	{
 		const int32 SiteIndex = Candidates[Which];
 
@@ -479,11 +481,18 @@ FCataclysmFloorPopulation FCataclysmFloorPopulator::Populate(
 		// FEWER CELLS THAN THE GROUP WANTS MEANS A SMALLER GROUP. It does not
 		// mean a creature standing in rock, and it does not mean the group is
 		// abandoned: two Brutes in a corridor that fits one is one Brute.
-		const int32 HowManyHere = FMath::Min(Kind.Count, Nearby.Num());
-		if (HowManyHere <= 0)
+		const int32 FullHere = FMath::Min(Kind.Count, Nearby.Num());
+		if (FullHere <= 0)
 		{
 			continue;
 		}
+		// ROUNDED DOWN, AND NEVER BELOW ONE. The roster's packs are 10, 3, 2, 1 and 1, drawn with equal weight; the two
+		// packs of one cannot be halved, so rounding the others down gives 5, 1, 1, 1 and 1, nine of seventeen, where
+		// rounding half up would give ten of seventeen. Down is the nearer to half.
+		const int32 HowManyHere = bHalvePacks
+			? FMath::Max(1, FMath::FloorToInt(static_cast<float>(FullHere) * FCataclysmFloorBrief::HordeWavePackShare))
+			: FullHere;
+		Budget += FullHere;
 
 		const int32 Pack = Out.PackCount++;
 		Out.PackSites.Add(Plan.CellAt(SiteIndex));
@@ -535,6 +544,7 @@ FCataclysmFloorPopulation FCataclysmFloorPopulator::Populate(
 			Out.Enemies.Add(Escort);
 			Occupied.Add(Nearby[Spare].Value);
 			++Placed;
+			++Budget;
 		}
 	}
 

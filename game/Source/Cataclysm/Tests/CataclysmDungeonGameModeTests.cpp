@@ -2390,12 +2390,12 @@ bool FCataclysmDungeonModeHordeWaveArrivesOverFramesTest::RunTest(const FString&
 		return false;
 	}
 
-	// TWICE THE SHIPPED DENSITY, WHICH ISSUE #2992 HALVES BACK TO IT
-	// (`FCataclysmFloorBrief::HordeWaveCreatureShare`, 2026-11-28), rather than
-	// the tenth the other Horde tests use: the wave is several times what one
-	// frame puts down, and one of its groups is at least two frames' worth, so
-	// the frame's cap, and not the group's size, is what limits a frame.
-	Mode->EnemyScale = 1.0f / FCataclysmFloorBrief::HordeWaveCreatureShare;
+	// TWICE THE SHIPPED DENSITY, twice as many packs, each of them halved by
+	// issue #2992 (`FCataclysmFloorBrief::HordeWavePackShare`, 2026-11-28),
+	// rather than the tenth the other Horde tests use: the wave is several times
+	// what one frame puts down, and one of its groups is at least two frames'
+	// worth, so the frame's cap, and not the group's size, is what limits a frame.
+	Mode->EnemyScale = 2.0f;
 
 	if (!TestTrue(TEXT("the first floor was reached"), Mode->GoToFloor(1)))
 	{
@@ -3434,7 +3434,7 @@ bool FCataclysmDungeonModeHordeFirstFrameTest::RunTest(const FString& Parameters
 	// THE DENSITY `AHordeWaveArrivesOverSeveralFramesRatherThanAllInOne` USES, so a wave is several frames' shares, and
 	// since issue #2992 (2026-11-28) so a group of it is at least two, which the shares below need: a group of one
 	// frame's share or less would hide a second share in the start frame behind the group's own size.
-	Mode->EnemyScale = 1.0f / FCataclysmFloorBrief::HordeWaveCreatureShare;
+	Mode->EnemyScale = 2.0f;
 	const int32 PerFrame = ACataclysmDungeonGameMode::WaveCreaturesPerFrame;
 	constexpr float OneFrame = 1.0f / 60.0f;
 
@@ -3511,10 +3511,12 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmHordeWaveIsHalfTest,
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
 /**
- * Issue #2992, the owner's ruling of 2026-11-28: a Horde wave places half the creatures. A Horde arena's population is
- * asked twice from the same plan, density and brief, once as it is and once with `bWaveWalksIn` off: the wave asks for
- * half of what the same arena would otherwise ask for (rounded), and THE CONTROL, the brief with the wave off, asks for
- * the plain density's count, unchanged.
+ * Issue #2992, the owner's rulings of 2026-11-28: a Horde wave places half the creatures, by halving EACH PACK ("Halve
+ * pack size (Rec.)"). A Horde arena's population is asked twice from the same plan, density and brief, once as it is
+ * and once with `bWaveWalksIn` off. Every pack of the wave is no bigger than half its kind's size in the roster,
+ * rounded down and at least one, and some pack of ten Imps came out at exactly five, so the halving is not overdone.
+ * THE CONTROL: the same arena with the wave off has a pack bigger than that half, so the check can see a full pack. And
+ * the wave asks for the same count as the arena otherwise would (`Wanted`), which is what keeps as many packs.
  */
 bool FCataclysmHordeWaveIsHalfTest::RunTest(const FString&)
 {
@@ -3530,7 +3532,7 @@ bool FCataclysmHordeWaveIsHalfTest::RunTest(const FString&)
 	{
 		return false;
 	}
-	Mode->EnemyScale = 0.25f;
+	Mode->EnemyScale = 1.0f;
 	if (!TestTrue(TEXT("the first floor was reached"), Mode->GoToFloor(1)))
 	{
 		return false;
@@ -3544,17 +3546,80 @@ bool FCataclysmHordeWaveIsHalfTest::RunTest(const FString&)
 	FCataclysmFloorBrief Plain = Mode->FloorBrief;
 	Plain.bWaveWalksIn = false;
 	const float Scale = Mode->ChooseEnemyScale();
-	const int32 Wave = FCataclysmFloorPopulator::Populate(Arena->GetPlan(), Scale, Mode->FloorBrief).Wanted;
-	const int32 Ordinary = FCataclysmFloorPopulator::Populate(Arena->GetPlan(), Scale, Plain).Wanted;
-	AddInfo(FString::Printf(TEXT("HORDE WAVE: %d asked for; the same arena as an ordinary floor: %d"), Wave, Ordinary));
-	if (!TestTrue(TEXT("set-up: the ordinary count is large enough to halve"), Ordinary >= 10))
+	const FCataclysmFloorPopulation Wave = FCataclysmFloorPopulator::Populate(Arena->GetPlan(), Scale, Mode->FloorBrief);
+	const FCataclysmFloorPopulation Ordinary = FCataclysmFloorPopulator::Populate(Arena->GetPlan(), Scale, Plain);
+
+	// EACH PACK'S MEMBERS BY CREATURE, the escort left out: it is one creature, is not halved, and is not a pack kind.
+	const TArray<FCataclysmFloorPopulator::FPackKind>& Kinds =
+		FCataclysmFloorPopulator::PackKindsFor(Mode->FloorBrief.Cataclysm);
+	const auto FullSizeOf = [&Kinds](ECataclysmDungeonCreature Creature) -> int32
+	{
+		for (const FCataclysmFloorPopulator::FPackKind& Kind : Kinds)
+		{
+			if (Kind.Creature == Creature)
+			{
+				return Kind.Count;
+			}
+		}
+		return 0;
+	};
+	struct FPackSeen
+	{
+		ECataclysmDungeonCreature Creature = ECataclysmDungeonCreature::Imp;
+		int32 Members = 0;
+	};
+	const auto PacksOf = [&FullSizeOf](const FCataclysmFloorPopulation& Population)
+	{
+		TMap<int32, FPackSeen> Packs;
+		for (const FCataclysmEnemyPlacement& Placement : Population.Enemies)
+		{
+			if (Placement.Pack == INDEX_NONE || FullSizeOf(Placement.Creature) <= 0)
+			{
+				continue;
+			}
+			FPackSeen& Seen = Packs.FindOrAdd(Placement.Pack);
+			Seen.Creature = Placement.Creature;
+			++Seen.Members;
+		}
+		return Packs;
+	};
+	const TMap<int32, FPackSeen> WavePacks = PacksOf(Wave);
+	const TMap<int32, FPackSeen> OrdinaryPacks = PacksOf(Ordinary);
+	AddInfo(FString::Printf(TEXT("HORDE WAVE: %d creatures in %d packs; the same arena as an ordinary floor: %d in %d; "
+								 "both asked for %d and %d"),
+							Wave.Enemies.Num(), Wave.PackCount, Ordinary.Enemies.Num(), Ordinary.PackCount, Wave.Wanted,
+							Ordinary.Wanted));
+	if (!TestTrue(TEXT("set-up: the wave has packs to read"), WavePacks.Num() >= 5)
+		|| !TestEqual(TEXT("set-up: the roster's largest pack is ten Imps"),
+					  FullSizeOf(ECataclysmDungeonCreature::Imp), 10))
 	{
 		return false;
 	}
-	// WITHIN ONE, because each count is rounded from the same product on its own.
-	const int32 Half = FMath::RoundToInt(static_cast<float>(Ordinary) * FCataclysmFloorBrief::HordeWaveCreatureShare);
-	TestTrue(FString::Printf(TEXT("**the wave asks for half**: %d against %d"), Wave, Half), FMath::Abs(Wave - Half) <= 1);
-	TestTrue(TEXT("and fewer than the ordinary count"), Wave < Ordinary);
+
+	bool bAnImpPackOfFive = false;
+	for (const TPair<int32, FPackSeen>& Pack : WavePacks)
+	{
+		const int32 Half = FMath::Max(1, FullSizeOf(Pack.Value.Creature) / 2);
+		if (Pack.Value.Members > Half)
+		{
+			AddError(FString::Printf(TEXT("a wave's pack %d holds %d, more than half its kind's %d, rounded down"),
+									 Pack.Key, Pack.Value.Members, FullSizeOf(Pack.Value.Creature)));
+		}
+		bAnImpPackOfFive |= Pack.Value.Creature == ECataclysmDungeonCreature::Imp && Pack.Value.Members == 5;
+	}
+	TestTrue(TEXT("**and a pack of ten Imps came out at exactly five, so the halving is not overdone**"), bAnImpPackOfFive);
+
+	bool bAFullPack = false;
+	for (const TPair<int32, FPackSeen>& Pack : OrdinaryPacks)
+	{
+		bAFullPack |= Pack.Value.Members > FMath::Max(1, FullSizeOf(Pack.Value.Creature) / 2);
+	}
+	TestTrue(TEXT("CONTROL: the same arena with the wave off has a pack bigger than half its kind"), bAFullPack);
+
+	TestEqual(TEXT("and the wave asks for the arena's own count, which is what keeps as many packs"), Wave.Wanted,
+			  Ordinary.Wanted);
+	TestTrue(TEXT("and it places fewer creatures than the arena with the wave off"),
+			 Wave.Enemies.Num() < Ordinary.Enemies.Num());
 	return true;
 }
 
@@ -3571,8 +3636,8 @@ namespace CataclysmDungeonModeTest
 	/**
 	 * A Horde dungeon's floor 1, its wave begun and its first group released. Issue #2992.
 	 *
-	 * AT TWICE THE SHIPPED DENSITY, which `FCataclysmFloorBrief::HordeWaveCreatureShare` halves back to it, so a group
-	 * is several creatures and the wave has more groups than the alive cap holds.
+	 * AT TWICE THE SHIPPED DENSITY, twice as many packs, each halved (`FCataclysmFloorBrief::HordeWavePackShare`), so a
+	 * group is several creatures and the wave has more groups than the alive cap holds.
 	 */
 	ACataclysmDungeonGameMode* AHordeWaveBegun(FAutomationTestBase& Test, UWorld* World)
 	{
@@ -3581,7 +3646,7 @@ namespace CataclysmDungeonModeTest
 		{
 			return nullptr;
 		}
-		Mode->EnemyScale = 1.0f / FCataclysmFloorBrief::HordeWaveCreatureShare;
+		Mode->EnemyScale = 2.0f;
 		if (!Test.TestTrue(TEXT("the first floor was reached"), Mode->GoToFloor(1))
 			|| !Test.TestEqual(TEXT("set-up: the wave's first group was released as it began"),
 							   Mode->WaveGroupsReleased(), 1))

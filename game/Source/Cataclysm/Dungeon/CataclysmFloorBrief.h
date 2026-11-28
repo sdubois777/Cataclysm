@@ -253,14 +253,19 @@ struct CATACLYSM_API FCataclysmFloorBrief
 	bool bWaveWalksIn = false;
 
 	/**
-	 * The share of the ordinary population a Horde wave places: half. THE PROJECT OWNER'S RULING, 2026-11-28, from a
-	 * playtest of the packaged game, verbatim: "we need to change horde dungeons. I think we should halve the enemies
-	 * that spawn in, and maybe make each wave more of a trickle in instead of all at once. It's impossible right now."
-	 * Issue #2992. Applied by `FCataclysmFloorPopulator::Populate` to the creatures the density asks for on a floor
-	 * whose wave walks in (`bWaveWalksIn`), and nowhere else, so an ordinary floor does not change. The boss is not part
-	 * of the density and is kept.
+	 * The share of each pack a Horde wave places: half of every pack, rounded down and never below one creature, with
+	 * the SAME NUMBER OF PACKS as before. THE PROJECT OWNER'S RULINGS, 2026-11-28, issue #2992. From a playtest of the
+	 * packaged game, verbatim: "we need to change horde dungeons. I think we should halve the enemies that spawn in, and
+	 * maybe make each wave more of a trickle in instead of all at once. It's impossible right now." And, when halving
+	 * the count of creatures was measured to leave a small floor's wave bunched on one side rather than around the
+	 * outside, the owner's answer, verbatim: "Halve pack size (Rec.)".
+	 *
+	 * Applied by `FCataclysmFloorPopulator::Populate` on a floor whose wave walks in (`bWaveWalksIn`), and nowhere
+	 * else, so an ordinary floor does not change. The density's count (`FCataclysmFloorPopulation::Wanted`) still
+	 * decides how many packs are placed, so the packs stand on as many points of the rim as a full wave's would. The
+	 * boss is not a pack and is kept. A pack's escort, one creature, is not halved.
 	 */
-	static constexpr float HordeWaveCreatureShare = 0.5f;
+	static constexpr float HordeWavePackShare = 0.5f;
 
 	/**
 	 * Whether this floor is the same space the floor before it was.
