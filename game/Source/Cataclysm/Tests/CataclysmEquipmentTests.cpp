@@ -815,9 +815,10 @@ bool FCataclysmEquippedWeaponTypeFollowsTheItem::RunTest(const FString& Paramete
 
 	// WEARING NOTHING NAMES NO WEAPON TYPE, and the caller has to be able to
 	// tell that from a weapon whose type happens to be blank, because
-	// ACataclysmPlayerCharacter falls back to the starting weapon on an empty
-	// answer. If this ever answered a type for a character holding nothing, that
-	// fallback would stop running and a new character would have no abilities.
+	// ACataclysmPlayerCharacter reads an empty answer as unarmed: it empties the
+	// skill slots (issue #2983), or at possession fills them from the starting
+	// weapon type. If this answered a type for a character holding nothing, an
+	// unarmed character would be given that type's skills.
 	TestTrue(TEXT("a character holding nothing names no weapon type"),
 		Equipment->EquippedWeaponType().IsEmpty());
 
@@ -2156,9 +2157,11 @@ bool FCataclysmEquipmentCountsItsChanges::RunTest(const FString& Parameters)
  * ACataclysmPlayerCharacter::OnEquipmentChanged is the only listener in the
  * game and it recomputes the whole stat line and refills every ability slot
  * from the worn weapon's TYPE. An empty weapon type does not leave the slots
- * empty: ACataclysmPlayerCharacter::FillAbilitySlotsFromWornWeapon takes its
- * fallback, which warns that no weapon is worn and fills the slots from the
- * STARTING weapon type instead. So one swap granted a THIRD weapon's seven
+ * empty: ACataclysmPlayerCharacter::FillAbilitySlotsFromWornWeapon took its
+ * fallback, which warned that no weapon is worn and filled the slots from the
+ * STARTING weapon type instead. (Since issue #2983 an empty type empties the
+ * slots instead, so the middle announcement would now take every skill off
+ * and put them back; one announcement is still what this test asks.) So one swap granted a THIRD weapon's seven
  * skills and took them off again, and wrote a warning telling the reader to
  * check a StartingWeaponBase that is perfectly correct. Since #1222 it also
  * writes one line per equip to game/Saved/Logs/Cataclysm.log, so the swap
