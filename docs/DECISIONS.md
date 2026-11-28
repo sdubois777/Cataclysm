@@ -40,7 +40,28 @@ creatures' flinch as the Imp's was measured, and checks the Sentinel's shot and 
 packs; a window copies them in, never links them, and runs the Python suite only when no copy is present, because
 `tools/tests/test_no_art_pack_is_half_imported.py` fails while some packs are present and others not.
 
-**Not compiled and not run when this was written.**
+**The Warden's fallback keeps its single-node line.** It sets `SetAnimationMode(AnimationSingleNode)` outright when the
+instance cannot be put on (no art). The first run of window additive-w2 removed that line, on its comment's word that a
+mesh component starts in single-node mode, and `Cataclysm.Warden.ItLooksForItsMissingAnimationBlueprintOncePerWorldNotOncePerWarden`
+failed: the comment was wrong. dbd222d1a put the line back; the player's comment carrying the same claim is corrected.
+
+**Window additive-w2, 2026-11-28, at e6f61ce1a** (this branch with development 6900e4833 merged in), every figure
+registered before the run: three compiles succeeded with 0 warning or error lines; the whole Unreal suite without the
+art `6167 tests performed, 6167 succeeded, 0 failed`, 67 skipped halves, `898 written and deleted, 0 left behind`; Python
+at that head before any art, `9769 passed, 10 skipped`; the whole suite AGAIN with the five packs copied in, `6167 tests
+performed, 6167 succeeded, 0 failed`, 37 skipped halves (for packs not copied), the new test with none; both C++ guard
+proofs PROVED, (a) the Hellhound's idle put back on the additive clip with 1 named failure and (b) the Warden left in
+single-node mode with 2.
+
+**What the art run measured**, as mean bone distance in component space, a third of the way into each creature's
+`HitReact_Front` (or its name for it), from its idle at the same moment and from the reference pose: the Corrupted
+Sentinel 4.46 and 54.69 cm; the Hellhound 18.11 and 32.11; the Abyssal Warden 57.18 and 76.36; the Gatekeeper 65.75 and
+100.58; the Succubus 8.66 and 19.23. Every flinch is nearer its idle than the reference pose; the Warden's and the
+Gatekeeper's are far from both, which these numbers alone do not explain (both are large meshes). The Sentinel's
+`Fire_Planted` (2.4 s, additive) played into the slot. **The Hellhound's new idle:** `IggyScorch_Idle_HS`, 10.0000 s,
+looping, a second in 5.46 cm from `Idle_Pose` (the old additive idle's reference sequence) and 25.34 cm from the
+reference pose: close to the pose the additive idle was authored against. Whether it looks right is the owner's call in
+the packaged game.
 
 ---
 
