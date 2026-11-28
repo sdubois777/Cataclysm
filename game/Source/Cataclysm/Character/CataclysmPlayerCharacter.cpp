@@ -3085,34 +3085,22 @@ void ACataclysmPlayerCharacter::FillAbilitySlotsFromWornWeapon(
 		Chooser->ForgetRememberedDefaults();
 	}
 
-	// THIS IS NOW A NET UNDER A CASE THAT SHOULD NOT ARISE, AND IT SAYS SO WHEN
-	// IT CATCHES ONE. It used to be the ordinary path: characters started
-	// wearing nothing, so without it taking a ring off would have emptied every
-	// ability slot. That is what made issue #840 possible -- an empty weapon
-	// slot swung a Greataxe, nothing on screen said so, and equipping a whip
-	// read as the character getting weaker for no reason.
+	// A CHARACTER WHO TOOK EVERY WEAPON OFF HOLDS NOTHING, AND HAS NO SKILL AND NO ATTACK. The project owner,
+	// 2026-11-28: "Allow unarmed" and, for what an unarmed character has, "No attack for now" (issue #2983). So
+	// with a weapon expected and none worn the slots are emptied: an empty fill takes every granted ability back
+	// (`UCataclysmWeaponSlotsComponent::UnequipWeapon`), the basic attack included.
 	//
-	// Two things now stand between a character and an empty weapon slot:
-	// GiveStartingWeapon wears a real Greataxe at the start, and
-	// UCataclysmWearing::TakeOffInto refuses to remove the only weapon worn
-	// (issue #841). So reaching here means one of those failed -- most likely
-	// the item bases table could not be read, or StartingWeaponBase names a row
-	// that is not there.
-	// NOT AT POSSESSION, WHICH IS BEFORE THE WEAPON IS PUT ON. Measured on
-	// 2026-08-25 for issue #933: PossessedBy runs first, then
-	// InitAbilityActorInfo, and only then BeginPlay, which is where
-	// GiveStartingWeapon wears the axe. So this fired on every single start
-	// of the game, telling the reader to check a StartingWeaponBase that was
-	// perfectly correct and a table that had loaded.
+	// THIS USED TO FILL THEM FROM THE STARTING WEAPON TYPE AND WARN, as a net under a case that could not arise while
+	// `UCataclysmWearing::TakeOffInto` refused the last weapon (issue #841). With that refusal gone it is the ordinary
+	// result of taking the last weapon off, and the net would hand an unarmed character the Greataxe's six skills
+	// while the hands and the gear panel showed nothing: issue #840 again.
+	//
+	// THE STARTING WEAPON TYPE IS STILL THE STAND-IN AT POSSESSION (`NotYet`), which comes before `BeginPlay` wears
+	// the starting weapon (measured 2026-08-25, issue #933); that fill is replaced as soon as the weapon goes on.
 	if (Equipment && Expected == ECataclysmWeaponExpected::Yes)
 	{
-		UE_LOG(LogCataclysm, Warning,
-			TEXT("No weapon is worn, so the ability slots were filled from the "
-				 "starting weapon type instead of from an item. Since issue "
-				 "#840 a character is supposed to be wearing a real weapon by "
-				 "this point. Check that StartingWeaponBase on the player "
-				 "character names a row in game/Data/ItemBases.csv and that the "
-				 "table loaded."));
+		WeaponSlots->EquipWeaponTypes(TArray<FString>());
+		return;
 	}
 
 	WeaponSlots->EquipStartingWeapon();

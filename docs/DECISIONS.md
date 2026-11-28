@@ -2,6 +2,68 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-11-28 — Any weapon can be taken off, the last one included, and a character holding none has no skill and no attack (#2983)
+
+**Affects:** `game/Source/Cataclysm/Items/CataclysmWearing.h` and `.cpp` (`TakeOffInto`; `ECataclysmWearResult::TheLastWeapon`
+and its `Explain` sentence removed); `ACataclysmPlayerCharacter::FillAbilitySlotsFromWornWeapon` and
+`ECataclysmWeaponExpected` in `game/Source/Cataclysm/Character/CataclysmPlayerCharacter.h` and `.cpp`;
+`docs/Inventory_Screen_Design.md`; the tests named below;
+`tools/tests/test_a_held_item_pressed_onto_a_gear_slot_is_worn_there.py`.
+
+**The owner, 2026-11-28, verbatim:** "Allow unarmed". Playing the packaged build, the owner could not take every weapon
+off to put them back in the hands they wanted: `TakeOffInto` refused the only weapon worn. That refusal came in with
+the real starting weapon in #840 and #843 (2026-08-22) so a character could never be unarmed, and was kept by the
+ruling of 2026-09-14 on #841 and by the owner's Q6 of 2026-11-24 on #837. No design document asked for it. **This
+reverses those rulings on the refusal**; what an unarmed character has, below, keeps the 2026-09-14 answer that a
+character holding no weapon has no weapon skills.
+
+**And what an unarmed character has, verbatim:** "No attack for now (Rec.)", the recommended option of the coordinating
+session's question: **no basic attack and no skill.** The character cannot fight while unarmed. Whether it should
+have a fist attack later is the owner's to raise; no issue is filed for it.
+
+**What was built.**
+
+- `TakeOffInto` no longer counts the weapons worn. Any weapon comes off into the bag, or onto the cursor through
+  `PickUpWorn`, the last one included; a full bag is the one refusal left. `ECataclysmWearResult::TheLastWeapon` and
+  its sentence ("That is your only weapon, and you have to hold one. Press another weapon onto this hand to swap
+  them.") are removed, since nothing else returned them. Every value after it in the enum moved down one; nothing
+  stores those numbers.
+- **The skill slots empty when the last weapon comes off.** Until now, with no weapon worn past possession,
+  `FillAbilitySlotsFromWornWeapon` filled the slots from the starting weapon type, a Greataxe, and logged a warning,
+  as a net under a case the refusal kept from arising. With the refusal gone, that net would have handed an unarmed
+  character the Greataxe's basic attack and skills while its hands and gear panel showed nothing, the fault of #840.
+  It now calls `EquipWeaponTypes` with no weapon type, which takes every granted ability back. **At possession**
+  (`ECataclysmWeaponExpected::NotYet`), before `BeginPlay` wears the starting weapon, the Greataxe is still the
+  stand-in, and is replaced as soon as the weapon goes on.
+- **Attack damage and critical strike chance should go to zero** with no weapon worn, and no change was made for it:
+  `UCataclysmEquipmentComponent::StatBasesFromWeapons` writes critical strike chance as zero with no weapon. That
+  attack damage is zero too is asserted by the new test below and has not been read out of the stat pipeline.
+- **A save made unarmed loads unarmed.** No change was needed: `RestoreWornGear` empties every slot before putting the
+  saved gear back, so the Greataxe a fresh pawn is given at `BeginPlay` is taken off by the load, and the one
+  announcement after it empties the skill slots as above.
+
+**Tests.** `Cataclysm.Wearing.TheOnlyWeaponComesOffIntoTheBag`,
+`Cataclysm.Wearing.BothWeaponsComeOffAndGoBackInTheOtherHands` (the owner's case: a sword and a dagger off, then each
+back on in the other hand) and `Cataclysm.Wearing.ATwoHandedWeaponComesOffAndLeavesBothHandsEmpty` replace the three
+that asserted the refusal (`TheOnlyWeaponCannotBeTakenOff`, `OneOfTwoWeaponsComesOffAndThenTheSecondWillNot`,
+`ATwoHandedWeaponCountsAsTheOnlyWeaponAndStaysOn`). `Cataclysm.Wearing.AWornPieceComesOffOntoTheCursor` now picks the
+only weapon up. `Cataclysm.Wearing.TheLastWeaponRefusalNamesThePress` is removed with the sentence it checked, and
+`Cataclysm.Wearing.ARefusedPressIsShownOnTheScreen` uses two other refusals. New, in `CataclysmUnarmedTests.cpp`, on a
+possessed player that begins wearing the Greataxe: `Cataclysm.Wearing.AnUnarmedCharacterHasNoAttack` (no basic
+attack, no skill, an empty pool, no weapon type, attack damage and critical strike chance zero, and the attack back
+when the axe goes back on; controls: each held the Greataxe's before) and
+`Cataclysm.Wearing.ASaveMadeUnarmedLoadsUnarmed` (both hands empty after the load, no attack, and exactly one
+Greataxe, the one saved in the bag).
+
+**Not shown by any test:** the skill bar and the skill screen drawing with nothing in the hands. The automation tests
+run with `-nullrhi` and no test here can watch a widget draw. No code was found that reads a skill or a weapon type
+without checking for none (`GetAvailableSkills()[`, `GetSkillPool()[` and `GetEquippedWeaponType()` were searched for in
+the game's source).
+
+**Not compiled and not run when this was written.**
+
+---
+
 ## 2026-11-28 — The pause screen has a Quit to Desktop button, which closes the game and writes no save of its own (#2986)
 
 **Affects:** `game/Source/Cataclysm/Interface/CataclysmPauseScreenWidget.h` and `.cpp` (`QuitText`, `PressQuit`,

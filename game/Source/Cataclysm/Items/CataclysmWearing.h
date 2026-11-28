@@ -45,47 +45,13 @@ enum class ECataclysmWearResult : uint8
 	 */
 	NoRoomInTheBag		UMETA(DisplayName = "No room in the bag"),
 
-	/**
-	 * Refused, because it is the only weapon worn and a character must hold one.
-	 *
-	 * A CHOICE RATHER THAN A STOPGAP, AND THIS COMMENT SAID OTHERWISE UNTIL
-	 * 2026-08-23. It claimed the refusal was waiting on four weapon types to be
-	 * given Demonic skills. THAT WILL NEVER HAPPEN. The design document's table
-	 * of which weapon types each damage type covers gives Demonic exactly ten,
-	 * and 2H Crossbow, Crossbow, Shield and Spear are deliberately not among
-	 * them; it adds that Demonic's ten "are now designed". So the stated
-	 * condition for removing this described something that was never going to
-	 * arrive, which is worse than giving no reason at all, because the next
-	 * person reads it as a plan.
-	 *
-	 * WHAT IS ACTUALLY TRUE. A character holding no weapon has no weapon skills,
-	 * because UCataclysmWeaponSlotsComponent grants the six ability slots from
-	 * the worn weapon's type. That is equally true of a Demonic character
-	 * holding a Spear, and the design accepts THAT deliberately --
-	 * Cataclysm.WeaponSlots.AWeaponItsDamageTypeDoesNotCoverOffersNothing
-	 * asserts it on purpose so that nobody "fixes" it later.
-	 *
-	 * THE QUESTION WAS WHETHER AN UNARMED CHARACTER SHOULD HAVE NO SKILLS, AND
-	 * IT IS ANSWERED: YES. Ruled on 2026-09-14 under the owner's delegation,
-	 * issue #841, closed. Letting the slots empty was recommended when this was
-	 * built and the project owner chose this instead; the ruling keeps it. This
-	 * refusal is the rule, not a scaffold waiting on anything.
-	 *
-	 * SWAPPING IS NOT REFUSED, only taking the last one off. Wearing a different
-	 * weapon over this one goes through WearFromCarried and never reaches here.
-	 *
-	 * ITS SENTENCE NAMES THE PRESS THAT SWAPS, since issue #837's slice 3: the
-	 * owner's Q6 of 2026-11-24 kept the rule, shows the refusal on the inventory
-	 * screen, and has it say how to change weapon, a held weapon pressed onto
-	 * this hand (WearHeldInto).
-	 */
-	TheLastWeapon		UMETA(DisplayName = "That is your only weapon"),
-
 	/** One of the two components was missing. */
 	NothingToWorkWith	UMETA(DisplayName = "Nothing to work with"),
 
 	// ADDED AT THE END RATHER THAN BESIDE WHAT THEY RESEMBLE, so every value
-	// above keeps the number it had. Issue #853.
+	// above keeps the number it had. Issue #853. (TheLastWeapon, removed by
+	// issue #2983, sat above NothingToWorkWith, so every value from there on
+	// moved down one. Nothing stores these numbers: no save, no asset.)
 
 	/** It is on the cursor now, and still in its slot. */
 	PickedUp			UMETA(DisplayName = "Picked up"),
@@ -254,8 +220,9 @@ public:
 	 * THE OWNER'S RULING OF 2026-11-24, issue #837 comment 7150408605, Q5:
 	 * "pressing a held item onto a gear slot wear[s] it in that slot", so a
 	 * weapon goes into the hand the player chooses in one press and never
-	 * through an empty hand, which is why the last-weapon rule (Q6, kept) is
-	 * never in its way. A two-handed weapon pressed onto either hand is kept in
+	 * through an empty hand. (It was also how a weapon was changed past the
+	 * last-weapon rule, Q6, until the owner removed that rule on 2026-11-28,
+	 * issue #2983.) A two-handed weapon pressed onto either hand is kept in
 	 * Weapon1, as `EquipInto` decides.
 	 *
 	 * `WearFromCarried` ON THE HELD CELL WITH THE SLOT NAMED, so every rule of
@@ -401,8 +368,8 @@ public:
 	 * Take a worn piece off into the bag and put it on the cursor. Issue #853.
 	 *
 	 * THE SAME REFUSALS AS TakeOffInto, because it is TakeOffInto: a full bag
-	 * and a character's last weapon both stop it, and neither leaves the piece
-	 * anywhere but where it started.
+	 * stops it and leaves the piece where it started. A character's last weapon
+	 * stopped it too until issue #2983.
 	 */
 	static ECataclysmWearResult PickUpWorn(
 		UCataclysmInventoryComponent* Inventory,

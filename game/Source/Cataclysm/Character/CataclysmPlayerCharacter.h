@@ -41,18 +41,20 @@ enum class ECataclysmWearResult : uint8;
  * 2026-08-25, not assumed -- and `GiveStartingWeapon` runs from `BeginPlay`. So
  * at possession no weapon is worn yet and that is the design working.
  *
- * A WEAPON IS EXPECTED EVERYWHERE ELSE, and there the complaint is the whole
- * point. Issue #840 was a character wearing nothing and swinging a Greataxe
- * anyway, which nothing on screen said and which made equipping a whip look
- * like the character getting weaker for no reason.
+ * A WEAPON IS EXPECTED EVERYWHERE ELSE, which since issue #2983 means: when
+ * none is worn the character is unarmed, and the ability slots are emptied
+ * rather than filled from the starting weapon type. Until then that case was
+ * logged as a fault, because the last weapon could not be taken off. Issue
+ * #840 was a character wearing nothing and swinging a Greataxe anyway, which
+ * nothing on screen said; an unarmed character now swings nothing.
  */
 UENUM()
 enum class ECataclysmWeaponExpected : uint8
 {
-	/** Something is meant to be worn. Say so in the log when nothing is. */
+	/** Past possession. With nothing worn the character is unarmed: no skill and no attack (issue #2983). */
 	Yes,
 
-	/** Possession, which happens before the starting weapon is put on. */
+	/** Possession, which happens before the starting weapon is put on. The starting weapon type stands in. */
 	NotYet,
 };
 
