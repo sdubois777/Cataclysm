@@ -71,6 +71,69 @@ it is now beatable (the issue's last "done when").
 
 ---
 
+## 2026-11-28 — The Corrupted Sentinel, Hellhound, Abyssal Warden, Gatekeeper and Succubus play on the creature animation instance too, and no clip anywhere is played in single-node mode outside its helper (#2976, slice 2)
+
+**Affects:** `CataclysmCorruptedSentinelCharacter.cpp`, `CataclysmHellhoundCharacter.cpp`,
+`CataclysmAbyssalWardenCharacter.cpp`, `CataclysmGatekeeperCharacter.cpp`, `CataclysmSuccubusCharacter.cpp`;
+`CataclysmLichCharacter.cpp`, `CataclysmWraithCharacter.cpp` and `CataclysmPlayerCharacter.cpp`;
+`CataclysmCreatureAnimInstance.h` and `.cpp` (`LoopPosition` and `OneShotPlayRate`); the tests named below;
+`tools/tests/test_creature_clips_go_through_one_helper.py`; `game/docs/enemy-source-assets.md`.
+
+**What moved.** Slice 1 (the entry below) put the Imp on `UCataclysmCreatureAnimInstance`. The five other creatures
+with additive clips now put it on their mesh where they dress it -- the Abyssal Warden as its animation Blueprint
+fallback, since `ABP_AbyssalWarden` has never been authored -- and their loops, rates, swings, shots and hit reactions
+go through its static functions, as the Imp's do. The Sentinel's planted shots, `Fire_Planted` and `Fire_Planted_B`,
+are additive clips played as one-shots, so they now play into the slot over its rooted pose with no code of their own.
+The Warden's wind-up, which holds `Stampede`'s first frame, is the loop under the slot at a rate of nought.
+
+**The Lich, the Wraith and the player** play only full-pose clips (their `.uasset`s name no additive type). Their
+`PlayAnimation` calls now go through the same helper, which in single-node mode makes the same two calls as before and
+refuses only an additive clip. They do not get the instance. With that, the Python guard's list of files not yet moved
+is empty: no `PlayAnimation(` call is left in the game's source outside the helper.
+
+**The Hellhound's idle, a judgement.** `IggyScorch_Idle` is an ADDITIVE clip (its `.uasset` names `AAT_LocalSpaceBase`
+and `Idle_Pose` as its base), so single-node play showed the Hellhound standing on its reference pose, and the instance
+refuses an additive clip as a loop, because a loop needs a pose of its own. The pack's `IggyScorch_Idle_HS` is a full
+pose (`AAT_None`) of the same skeleton and almost the same size, 771,769 bytes against 771,858, which is why it is read
+as the source that additive was made from. The other choice was teaching the instance to add a looping additive clip
+over `Idle_Pose`, the way the packs' own Blueprints do; it was not taken because the full-pose clip needs no new
+engine-level code. Its length is not measured.
+
+**Tests changed because they asked the single-node instance**, which answers nothing on the creature instance (slice 1's
+art run measured 0.0 in one): the Warden's charge reads `LoopPlayRate`, `LoopPosition` and `OneShotPlayRate`; the
+Sentinel's follow speed reads `LoopPlayRate`; the Warden's death reads the instance's loop clip; the Warden's Blueprint
+lookup test accepts the instance as its fallback where the Grux pack gives the mesh an asset.
+
+**New test:** `Cataclysm.CreatureAnim.EveryOtherCreatureFlinchesOverItsIdleOnTheInstance` measures each of the five
+creatures' flinch as the Imp's was measured, and checks the Sentinel's shot and the Hellhound's idle. It needs the five
+packs; a window copies them in, never links them, and runs the Python suite only when no copy is present, because
+`tools/tests/test_no_art_pack_is_half_imported.py` fails while some packs are present and others not.
+
+**The Warden's fallback keeps its single-node line.** It sets `SetAnimationMode(AnimationSingleNode)` outright when the
+instance cannot be put on (no art). The first run of window additive-w2 removed that line, on its comment's word that a
+mesh component starts in single-node mode, and `Cataclysm.Warden.ItLooksForItsMissingAnimationBlueprintOncePerWorldNotOncePerWarden`
+failed: the comment was wrong. dbd222d1a put the line back; the player's comment carrying the same claim is corrected.
+
+**Window additive-w2, 2026-11-28, at e6f61ce1a** (this branch with development 6900e4833 merged in), every figure
+registered before the run: three compiles succeeded with 0 warning or error lines; the whole Unreal suite without the
+art `6167 tests performed, 6167 succeeded, 0 failed`, 67 skipped halves, `898 written and deleted, 0 left behind`; Python
+at that head before any art, `9769 passed, 10 skipped`; the whole suite AGAIN with the five packs copied in, `6167 tests
+performed, 6167 succeeded, 0 failed`, 37 skipped halves (for packs not copied), the new test with none; both C++ guard
+proofs PROVED, (a) the Hellhound's idle put back on the additive clip with 1 named failure and (b) the Warden left in
+single-node mode with 2.
+
+**What the art run measured**, as mean bone distance in component space, a third of the way into each creature's
+`HitReact_Front` (or its name for it), from its idle at the same moment and from the reference pose: the Corrupted
+Sentinel 4.46 and 54.69 cm; the Hellhound 18.11 and 32.11; the Abyssal Warden 57.18 and 76.36; the Gatekeeper 65.75 and
+100.58; the Succubus 8.66 and 19.23. Every flinch is nearer its idle than the reference pose; the Warden's and the
+Gatekeeper's are far from both, which these numbers alone do not explain (both are large meshes). The Sentinel's
+`Fire_Planted` (2.4 s, additive) played into the slot. **The Hellhound's new idle:** `IggyScorch_Idle_HS`, 10.0000 s,
+looping, a second in 5.46 cm from `Idle_Pose` (the old additive idle's reference sequence) and 25.34 cm from the
+reference pose: close to the pose the additive idle was authored against. Whether it looks right is the owner's call in
+the packaged game.
+
+---
+
 ## 2026-11-28 — The War weapon skills, slice WS1: nineteen War skills gain their shape, Earthquake among them, and Colossus casts it (issue #2972)
 
 **Affects:**

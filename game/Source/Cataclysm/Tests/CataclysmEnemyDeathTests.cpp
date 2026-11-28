@@ -10,6 +10,7 @@
 #include "Animation/AnimSingleNodeInstance.h"
 #include "Character/CataclysmAbyssalWardenCharacter.h"
 #include "Character/CataclysmBruteCharacter.h"
+#include "Character/CataclysmCreatureAnimInstance.h"
 #include "Character/CataclysmEnemyCharacter.h"
 #include "Character/CataclysmEnemyDeath.h"
 #include "Components/SkeletalMeshComponent.h"
@@ -293,30 +294,26 @@ bool FCataclysmDressedEnemyPlaysItsDeath::RunTest(const FString&)
 
 	// THE MESH IS HOLDING THE DEATH CLIP AND NOT A LOCOMOTION LOOP.
 	//
-	// ASKED OF THE SINGLE-NODE INSTANCE AND NOT OF AnimationData, which is a
-	// distinction that cost a build. USkeletalMeshComponent::SetAnimation
-	// hands the asset straight to the single-node instance and never writes
-	// AnimationData, so reading that member reports whatever was last set in
-	// the editor -- which for a creature dressed at runtime is nothing at all.
+	// ASKED OF THE INSTANCE THAT PLAYS IT AND NOT OF AnimationData, which is a
+	// distinction that cost a build when this asked the single-node instance:
+	// AnimationData reports whatever was last set in the editor -- which for a
+	// creature dressed at runtime is nothing at all.
 	USkeletalMeshComponent* MeshComponent = Warden->GetMesh();
 	if (!TestNotNull(TEXT("it has a mesh"), MeshComponent))
 	{
 		return false;
 	}
 
-	TestEqual(TEXT("the mesh is off its animation graph"),
-		MeshComponent->GetAnimationMode(),
-		EAnimationMode::AnimationSingleNode);
-
-	UAnimSingleNodeInstance* Node = MeshComponent->GetSingleNodeInstance();
-	if (!TestNotNull(TEXT("and is playing a single clip"), Node))
+	// ON THE CREATURE ANIMATION INSTANCE SINCE ISSUE #2976 SLICE 2: the Warden plays its clips under a slot, and its
+	// death clip is the pose under the slot, played once and held. Until then this asked the single-node instance.
+	UCataclysmCreatureAnimInstance* Instance = UCataclysmCreatureAnimInstance::On(MeshComponent);
+	if (!TestNotNull(TEXT("the mesh plays on the creature animation instance"), Instance))
 	{
 		return false;
 	}
 
-	TestEqual(TEXT("which is the death clip"),
-		Node->GetAnimationAsset(), static_cast<UAnimationAsset*>(Played));
-	TestFalse(TEXT("played once rather than looped"), Node->IsLooping());
+	TestTrue(TEXT("which holds the death clip under its slot"), Instance->GetLoopClip() == Played);
+	TestFalse(TEXT("played once rather than looped"), Instance->IsLoopLooping());
 
 	// AND NOTHING WILL TAKE IT BACK, because the creature's per-frame work is
 	// over. Calling Tick directly is what a running world would do; without the
@@ -325,11 +322,7 @@ bool FCataclysmDressedEnemyPlaysItsDeath::RunTest(const FString&)
 		Warden->IsActorTickEnabled());
 
 	Warden->Tick(0.016f);
-	TestEqual(TEXT("so a tick does not replace the death clip"),
-		MeshComponent->GetSingleNodeInstance()
-			? MeshComponent->GetSingleNodeInstance()->GetAnimationAsset()
-			: nullptr,
-		static_cast<UAnimationAsset*>(Played));
+	TestTrue(TEXT("so a tick does not replace the death clip"), Instance->GetLoopClip() == Played);
 
 	return true;
 }

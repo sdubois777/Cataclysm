@@ -2,6 +2,7 @@
 
 #include "Character/CataclysmHellhoundCharacter.h"
 #include "Cataclysm.h"
+#include "Character/CataclysmCreatureAnimInstance.h"
 #include "AbilitySystem/CataclysmGroundZone.h"
 #include "AbilitySystem/CataclysmSkillEffects.h"
 #include "AbilitySystem/CataclysmSkillShape.h"
@@ -36,9 +37,15 @@ const TCHAR* ACataclysmHellhoundCharacter::MaulAnimationPath =
 	TEXT("/Game/ParagonIggyScorch/Characters/Heroes/IggyScorch/"
 		 "Animations/Scorch_Primary_Fire_Med.Scorch_Primary_Fire_Med");
 
+// THE FULL-POSE IDLE, `IggyScorch_Idle_HS`, NOT `IggyScorch_Idle`. Issue #2976. `IggyScorch_Idle` is an ADDITIVE clip
+// (its .uasset names AAT_LocalSpaceBase, and `Idle_Pose` as its base), and a loop needs a pose of its own: single-node
+// play showed it on the reference pose, and `UCataclysmCreatureAnimInstance` refuses it as a loop. `_HS` is a full pose
+// (AAT_None) of the same skeleton and almost the same size, 771,769 bytes against 771,858, which is why it is read as
+// the source that additive was made from. A judgement of the session that moved this creature; its length is not
+// measured here.
 const TCHAR* ACataclysmHellhoundCharacter::IdleAnimationPath =
 	TEXT("/Game/ParagonIggyScorch/Characters/Heroes/IggyScorch/"
-		 "Animations/IggyScorch_Idle.IggyScorch_Idle");
+		 "Animations/IggyScorch_Idle_HS.IggyScorch_Idle_HS");
 
 // `Jog_Fwd`, WHICH IS THE FASTEST WALKING CLIP THE PACK HAS. `Travelmode_Fwd`
 // was measured as the alternative and is slower -- 268.1 cm/s against 302.6 --
@@ -402,18 +409,20 @@ void ACataclysmHellhoundCharacter::UpdateLoopingAnimation()
 		// Issue #2793. AND A CHARGE'S SPEED WHILE ONE RUNS, issue #2809.
 		if (bWalking && (bWalkSpeedFollowsACommander || IsCharging()))
 		{
-			MeshComponent->SetPlayRate(JogPlayRateAtItsWalkingSpeed(JogPlayRate(), DesignedWalkSpeedCmPerSecond,
-																	MinimumPlayRate, MaximumPlayRate));
+			UCataclysmCreatureAnimInstance::SetLoopPlayRate(
+				MeshComponent, JogPlayRateAtItsWalkingSpeed(JogPlayRate(), DesignedWalkSpeedCmPerSecond, MinimumPlayRate,
+															MaximumPlayRate));
 		}
 		return;
 	}
 
 	CurrentLoopingAnimation = Wanted;
-	MeshComponent->PlayAnimation(Wanted, /*bLooping=*/true);
 	// AT THE RATE FOR THE SPEED IT WALKS AT, which is its designed speed unless something commands it. Issue #2793.
-	MeshComponent->SetPlayRate(bWalking ? JogPlayRateAtItsWalkingSpeed(JogPlayRate(), DesignedWalkSpeedCmPerSecond,
-																	   MinimumPlayRate, MaximumPlayRate)
-										: 1.0f);
+	UCataclysmCreatureAnimInstance::PlayLoop(
+		MeshComponent, Wanted, /*bLooping=*/true,
+		bWalking ? JogPlayRateAtItsWalkingSpeed(JogPlayRate(), DesignedWalkSpeedCmPerSecond, MinimumPlayRate,
+												MaximumPlayRate)
+				 : 1.0f);
 }
 
 float ACataclysmHellhoundCharacter::PlayOneShot(UAnimSequence* Animation,
@@ -451,32 +460,29 @@ float ACataclysmHellhoundCharacter::PlayOneShot(UAnimSequence* Animation,
 	const float Rate = FMath::Clamp(FMath::Max(1.0f, Length / Hold),
 									MinimumPlayRate, MaximumPlayRate);
 
-	// NO ANIMATION BLUEPRINT EXISTS FOR THIS CREATURE, so this always takes the
-	// single-node path today. The branch is kept because the Abyssal Warden's
-	// has one written for it and this creature will want the same, and because
-	// playing a clip straight onto a component that a graph is driving is the
-	// bug that branch prevents.
-	MeshComponent->PlayAnimation(Animation, /*bLooping=*/false);
-	MeshComponent->SetPlayRate(Rate);
+	// INTO THE SLOT OVER THE LOOP, through `UCataclysmCreatureAnimInstance`, issue #2976: its hit reactions are additive
+	// clips, which single-node play showed on the reference pose. Without the art nothing plays.
+	const float Seconds = UCataclysmCreatureAnimInstance::PlayOneShot(MeshComponent, Animation, Rate);
+	if (Seconds <= 0.0f)
+	{
+		return 0.0f;
+	}
 
 	// RECORDED, because the bite's damage is timed off it once its strike is
 	// measured. Issue #783.
 	LastPlayedRate = Rate;
 
-	// AND THE MESH IS OWED BACK WHEN IT FINISHES. A one-shot in single-node mode
-	// plays once and then HOLDS ITS LAST FRAME forever. Recording when it ends
-	// is what lets UpdateLoopingAnimation take the mesh back.
+	// AND ITS END RECORDED, which `UpdateLoopingAnimation` and `IsPlayingAOneShot` read.
 	if (const UWorld* World = GetWorld())
 	{
-		OneShotEndsAtSeconds = World->GetTimeSeconds() + Length / Rate;
+		OneShotEndsAtSeconds = World->GetTimeSeconds() + Seconds;
 	}
 
-	// CLEARED SO THE LOOP RESTARTS AFTERWARDS. UpdateLoopingAnimation only acts
-	// on a change, and without this the creature would still be "already
-	// playing" the loop the bite interrupted, so nothing would put it back.
+	// CLEARED SO THE LOOP IS CHOSEN AGAIN AFTERWARDS. UpdateLoopingAnimation only acts
+	// on a change.
 	CurrentLoopingAnimation = nullptr;
 
-	return Length / Rate;
+	return Seconds;
 }
 
 bool ACataclysmHellhoundCharacter::IsPlayingAOneShot() const
@@ -546,6 +552,9 @@ bool ACataclysmHellhoundCharacter::ResolveBody(bool bIncludeAnimation)
 
 		// AND THE FOUR HIT REACTIONS, the same way. Issue #745.
 		LoadHitReactionClips();
+
+		// PLAYED OVER A POSE, NOT IN SINGLE-NODE MODE: its hit reactions are additive. Issue #2976.
+		UCataclysmCreatureAnimInstance::UseOn(MeshComponent);
 
 		if (!MaulAnimation || !IdleAnimation || !JogAnimation)
 		{

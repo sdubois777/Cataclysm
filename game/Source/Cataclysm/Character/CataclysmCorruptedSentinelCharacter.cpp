@@ -2,6 +2,7 @@
 
 #include "Character/CataclysmCorruptedSentinelCharacter.h"
 #include "Cataclysm.h"
+#include "Character/CataclysmCreatureAnimInstance.h"
 #include "AbilitySystem/CataclysmProjectile.h"
 #include "AbilitySystem/CataclysmSkillShape.h"
 #include "Animation/AnimSequence.h"
@@ -444,8 +445,8 @@ void ACataclysmCorruptedSentinelCharacter::UpdateLoopingAnimation()
 	// have to know how long the clip is.
 	//
 	// THE JOG AT AN UNMEASURED 1.0, as `UnmeasuredJogPlayRate` records. Issue #2793.
-	MeshComponent->PlayAnimation(Wanted, /*bLooping=*/true);
-	MeshComponent->SetPlayRate(Wanted == JogAnimation ? UnmeasuredJogPlayRate : 1.0f);
+	UCataclysmCreatureAnimInstance::PlayLoop(MeshComponent, Wanted, /*bLooping=*/true,
+											 Wanted == JogAnimation ? UnmeasuredJogPlayRate : 1.0f);
 }
 
 float ACataclysmCorruptedSentinelCharacter::PlayOneShot(UAnimSequence* Animation,
@@ -472,19 +473,24 @@ float ACataclysmCorruptedSentinelCharacter::PlayOneShot(UAnimSequence* Animation
 	const float Rate = FMath::Clamp(FMath::Max(1.0f, Length / Hold),
 									MinimumPlayRate, MaximumPlayRate);
 
-	MeshComponent->PlayAnimation(Animation, /*bLooping=*/false);
-	MeshComponent->SetPlayRate(Rate);
+	// INTO THE SLOT OVER THE ROOTED POSE, issue #2976: its planted shots (`Fire_Planted`, `Fire_Planted_B`) and its hit
+	// reactions are additive clips, which single-node play showed on the reference pose.
+	const float Seconds = UCataclysmCreatureAnimInstance::PlayOneShot(MeshComponent, Animation, Rate);
+	if (Seconds <= 0.0f)
+	{
+		return 0.0f;
+	}
 
 	if (const UWorld* World = GetWorld())
 	{
-		OneShotEndsAtSeconds = World->GetTimeSeconds() + Length / Rate;
+		OneShotEndsAtSeconds = World->GetTimeSeconds() + Seconds;
 	}
 
-	// CLEARED SO THE ROOTED POSE COMES BACK AFTERWARDS. UpdateLoopingAnimation
+	// CLEARED SO THE ROOTED POSE IS CHOSEN AGAIN AFTERWARDS. UpdateLoopingAnimation
 	// only acts on a change.
 	CurrentLoopingAnimation = nullptr;
 
-	return Length / Rate;
+	return Seconds;
 }
 
 bool ACataclysmCorruptedSentinelCharacter::IsPlayingAOneShot() const
@@ -558,6 +564,9 @@ bool ACataclysmCorruptedSentinelCharacter::ResolveBody(bool bIncludeAnimation)
 
 		// AND THE FOUR HIT REACTIONS, the same way. Issue #745.
 		LoadHitReactionClips();
+
+		// PLAYED OVER A POSE, NOT IN SINGLE-NODE MODE: its shots and hit reactions are additive. Issue #2976.
+		UCataclysmCreatureAnimInstance::UseOn(MeshComponent);
 
 		int32 ShotsFound = 0;
 		for (const TObjectPtr<UAnimSequence>& Clip : FireAnimations)

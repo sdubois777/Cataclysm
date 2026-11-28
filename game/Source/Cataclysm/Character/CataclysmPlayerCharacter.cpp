@@ -1,6 +1,7 @@
 // Copyright Stephen Dubois. All Rights Reserved.
 
 #include "Character/CataclysmPlayerCharacter.h"
+#include "Character/CataclysmCreatureAnimInstance.h"
 // For the one sentence every way of leaving a walk early is refused with. Issue #2733 slice 3.
 #include "Interface/CataclysmCityScreenLayout.h"
 #include "Interface/CataclysmWalkFromTheScreen.h"
@@ -699,10 +700,11 @@ bool ACataclysmPlayerCharacter::PlayTheMannequinsAnimationOn(USkeletalMeshCompon
 	{
 		// THE CALLER SAYS SO: the player warns in `ResolveAnimationBlueprint`, a copy in its own `ResolveBody`.
 		//
-		// SAID OUTRIGHT RATHER THAN LEFT AT THE DEFAULT, which is what the
-		// Warden does and for the reason recorded there: a mesh component
-		// starts in single-node mode, so this line changes nothing today and is
-		// what stops the fallback breaking silently if that default ever moves.
+		// SAID OUTRIGHT RATHER THAN LEFT AT THE DEFAULT, as the Warden's fallback
+		// does. THE LINE IS NEEDED: this comment used to say a mesh component
+		// starts in single-node mode so the line changed nothing, and window
+		// additive-w2 (issue #2976) found that false for the Warden's mesh, where
+		// removing the same line left a mesh with no art out of single-node mode.
 		MeshComponent->SetAnimationMode(EAnimationMode::AnimationSingleNode);
 		return false;
 	}
@@ -830,8 +832,8 @@ float ACataclysmPlayerCharacter::PlayDeathAnimation()
 	// idle stand and hold it for the rest. Played onto the component the clip
 	// holds its last frame. `Revive` puts the animation Blueprint back.
 	MeshComponent->SetAnimationMode(EAnimationMode::AnimationSingleNode);
-	MeshComponent->PlayAnimation(Clip, /*bLooping=*/false);
-	MeshComponent->SetPlayRate(1.0f);
+	// THROUGH THE ONE HELPER, issue #2976: single-node mode was set just above, so the same two calls as before.
+	UCataclysmCreatureAnimInstance::PlayLoop(MeshComponent, Clip, /*bLooping=*/false, /*PlayRate=*/1.0f);
 
 	return Clip->GetPlayLength();
 }

@@ -2,6 +2,7 @@
 
 #include "Character/CataclysmLichCharacter.h"
 #include "Cataclysm.h"
+#include "Character/CataclysmCreatureAnimInstance.h"
 #include "AbilitySystem/CataclysmProjectile.h"
 #include "AbilitySystem/CataclysmSkillEffects.h"
 #include "AbilitySystem/CataclysmSkillShape.h"
@@ -277,8 +278,8 @@ void ACataclysmLichCharacter::UpdateLoopingAnimation()
 		return;
 	}
 	CurrentLoopingAnimation = Wanted;
-	MeshComponent->PlayAnimation(Wanted, /*bLooping=*/true);
-	MeshComponent->SetPlayRate(1.0f);
+	// THROUGH THE ONE HELPER, issue #2976: a full-pose clip, so in single-node mode as before.
+	UCataclysmCreatureAnimInstance::PlayLoop(MeshComponent, Wanted, /*bLooping=*/true, /*PlayRate=*/1.0f);
 }
 
 float ACataclysmLichCharacter::PlayOneShot(UAnimSequence* Animation)
@@ -295,8 +296,8 @@ float ACataclysmLichCharacter::PlayOneShotAtRate(UAnimSequence* Animation, float
 	{
 		return 0.0f;
 	}
-	MeshComponent->PlayAnimation(Animation, /*bLooping=*/false);
-	MeshComponent->SetPlayRate(Rate);
+	// THROUGH THE ONE HELPER, issue #2976: its clips are full poses, so in single-node mode as before.
+	UCataclysmCreatureAnimInstance::PlayOneShot(MeshComponent, Animation, Rate);
 	const float Seconds = Animation->GetPlayLength() / Rate;
 	if (const UWorld* World = GetWorld())
 	{
