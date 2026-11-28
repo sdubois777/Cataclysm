@@ -52,7 +52,22 @@ pack is additive (the `AAT_` string, read from every `.uasset` named for a death
 slot, played once and held; `Cataclysm.CreatureAnim.TheImpsDeathClipPlaysOnceAndHoldsItsLastPose` measures that, as the
 coordinating session asked, in the same window that moves the Imp.
 
-**Not compiled and not run when this was written.**
+**Window additive-w1, 2026-11-28, with the Paragon Minions art copied into its worktree for the art step.** At
+102632502: three compiles succeeded with 0 warning or error lines; the whole Unreal suite without the art `6161 tests
+performed, 6161 succeeded, 0 failed`, 66 skipped halves, `898 written and deleted, 0 left behind`; Python `9767 passed,
+10 skipped`. **The first art run failed**, 48 of 49: `Cataclysm.ChargeGait.AnImpCarryingInfernoChargeJogsAtItsCeilingWhileItCharges`
+read `GetMesh()->GetPlayRate()`, which answers only in single-node mode, and measured 0.0; c2fe5892a reads
+`UCataclysmCreatureAnimInstance::LoopPlayRate`. The narrowed re-run at c2fe5892a: `CataclysmChargeGaitTests.cpp`
+compiled alone; `Cataclysm.ChargeGait.` 9 of 9 with 7 skipped halves; the art run `49 tests performed, 49 succeeded, 0
+failed`; both C++ guard proofs PROVED, (a) the slot ignored with 1 named failure and (b) the refusal dropped and every
+clip looped with 2; Python, run again after the art copy was deleted because one check fails while one pack of twelve is
+present, `9767 passed, 10 skipped`.
+
+**What the art run measured**, 0.22 s into the Imp's `HitReact_Front`, as mean bone distance in component space: the
+idle is 30.55 cm from the reference pose; **the flinch in single-node mode, the old playback, is 13.96 cm from the
+reference pose and 21.24 cm from the idle** -- the old playback did draw the flinch, on the reference pose and not over
+the idle; the flinch on the instance is 33.07 cm from the reference pose and 6.01 cm from the idle. The Imp's death clip
+`Death_D` (0.509 s) held at 0.509 s half a second after its end, 0.00 cm from the same clip held in single-node mode.
 
 ---
 
