@@ -4,6 +4,7 @@
 #include "Character/CataclysmCreatureAnimInstance.h"
 // For the one sentence every way of leaving a walk early is refused with. Issue #2733 slice 3.
 #include "Interface/CataclysmCityScreenLayout.h"
+#include "Interface/CataclysmSkillBar.h"
 #include "Interface/CataclysmWalkFromTheScreen.h"
 
 #include "Cataclysm.h"
@@ -2951,6 +2952,35 @@ ECataclysmWearResult ACataclysmPlayerCharacter::WearPastTheThreshold(int32 Carri
 	return Result;
 }
 
+FString ACataclysmPlayerCharacter::HandsAndKeysLine() const
+{
+	TArray<FString> Hands;
+	for (const ECataclysmGearSlot Hand : UCataclysmGearSlots::WeaponSlots())
+	{
+		const FCataclysmItem* Held = Equipment ? Equipment->EquippedAt(Hand) : nullptr;
+		Hands.Add(FString::Printf(TEXT("hand %d %s"), Hand == ECataclysmGearSlot::Weapon1 ? 1 : 2,
+								  Held ? *Held->Base.ToString() : TEXT("empty")));
+	}
+
+	// EACH KEY FROM BOTH SOURCES: the row the weapon slots' list holds on it, and the name the skill bar draws, which it
+	// reads off the ability granted with that key's tag. A display drawn from the wrong source would show as the two
+	// disagreeing.
+	TArray<FString> Keys;
+	for (const FCataclysmSkillBarSlot& Box : UCataclysmSkillBar::Read(this))
+	{
+		const FCataclysmWeaponSkill* Listed = WeaponSlots
+			? WeaponSlots->GetAvailableSkills().FindByPredicate(
+				  [&Box](const FCataclysmWeaponSkill& Skill) { return Skill.Slot == Box.Slot; })
+			: nullptr;
+		Keys.Add(FString::Printf(TEXT("%s %s (bar: %s)"), *ACataclysmPlayerState::SkillSlotName(Box.Slot),
+								 Listed && !Listed->RowName.IsNone() ? *Listed->RowName.ToString()
+																	  : (Listed ? *Listed->Name : TEXT("-")),
+								 Box.bFilled ? *Box.Name : TEXT("empty")));
+	}
+	return FString::Printf(TEXT("Weapons and keys: %s; %s."), *FString::Join(Hands, TEXT(", ")),
+						   *FString::Join(Keys, TEXT(", ")));
+}
+
 void ACataclysmPlayerCharacter::OnEquipmentChanged()
 {
 	if (UCataclysmAbilitySystemComponent* ASC =
@@ -3006,6 +3036,9 @@ void ACataclysmPlayerCharacter::OnEquipmentChanged()
 		WeaponSlots ? WeaponSlots->GetSkillPool() : TArray<FCataclysmWeaponSkill>();
 	const TArray<FString> TypesBefore = WeaponSlots ? WeaponSlots->GetWornWeaponTypes() : TArray<FString>();
 	FillAbilitySlotsFromWornWeapon();
+	// WHERE EACH WEAPON WENT AND WHAT EACH KEY HOLDS, after every change of gear. Issue #2982: the owner reported a
+	// second weapon replacing the skills on the keys, and no test reproduced it, so a repeat in play says the answer.
+	UE_LOG(LogCataclysm, Log, TEXT("%s"), *HandsAndKeysLine());
 	if (WeaponSlots && !(Equipment && Equipment->IsAnnouncingARestore()))
 	{
 		NoteSkillsAddedToThePool(PoolBefore, TypesBefore);

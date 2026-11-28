@@ -560,6 +560,14 @@ public:
 	UCataclysmEquipmentComponent* GetEquipment() const { return Equipment; }
 
 	/**
+	 * One line naming what each hand holds and, for each skill key, the row the weapon slots hold on it and the name
+	 * the skill bar shows for it (`UCataclysmSkillBar::Read`, which reads the granted abilities, not the weapon slots'
+	 * list). Logged after every equipment change, so a repeat of the owner's report that a second weapon replaced the
+	 * keys (issue #2982) says where each weapon went and whether the two sources agreed. Public so a test reads it.
+	 */
+	FString HandsAndKeysLine() const;
+
+	/**
 	 * The live Power Score as last worked out, and what it was worked out from. Issue #2824, slice b: Overwhelm reads
 	 * the score on every hit the character takes. Read and written only by `UCataclysmPowerScore::LiveScoreOf`, which
 	 * says when it is worked out again. Not saved: a loaded character starts with nothing cached, which is correct.

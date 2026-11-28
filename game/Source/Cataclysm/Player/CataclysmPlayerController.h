@@ -380,6 +380,14 @@ public:
 	void RightPressOnTheInventoryScreen();
 
 	/**
+	 * What a right press on a bag cell does once the cursor has found the cell: wears it through
+	 * `UCataclysmWearing::WearFromCarried` with no slot named, asks before the Consumption Threshold, and reports the
+	 * press. `RightPressOnTheInventoryScreen` calls it. Public so a test can make that press: a test world has no
+	 * viewport, so the cursor finds no cell there. Issue #2982.
+	 */
+	ECataclysmWearResult RightPressOnCarriedCell(ACataclysmPlayerCharacter* Wearer, int32 Carried);
+
+	/**
 	 * The cursor's place on screen and the character it is acting on, or
 	 * false when there is no open screen, no cursor or no pawn.
 	 *

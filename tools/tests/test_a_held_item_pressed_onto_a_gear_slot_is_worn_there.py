@@ -62,8 +62,12 @@ def test_the_question_is_about_the_slot_pressed_and_its_yes_wears_it_there() -> 
         "the question's total is no longer worked out for the slot pressed")
     assert "Now->WearPastTheThreshold(CarriedSlot, &AskedAbout, Went, Into)" in ask, (
         "the question's \"Wear it\" no longer wears the item in the slot pressed")
+    # THE RIGHT PRESS ON A BAG CELL is its own function since issue #2982, so a test can make it; the handler calls it.
     right = function_body(code, "void ACataclysmPlayerController::RightPressOnTheInventoryScreen()")
-    assert "AskBeforeWearing(Wearer, Carried, ECataclysmGearSlot::Count);" in right, (
+    assert "RightPressOnCarriedCell(Wearer, Carried);" in right, (
+        "the right press on a bag cell no longer goes through RightPressOnCarriedCell")
+    on_cell = function_body(code, "ECataclysmWearResult ACataclysmPlayerController::RightPressOnCarriedCell(")
+    assert "AskBeforeWearing(Wearer, Carried, ECataclysmGearSlot::Count);" in on_cell, (
         "the right press's question no longer leaves the slot to Equip")
 
     # SQUEEZED BEFORE IT IS SEARCHED: the two overloads' signatures run over several lines, and differ only in the last
