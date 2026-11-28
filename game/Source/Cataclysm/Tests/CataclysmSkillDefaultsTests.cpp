@@ -1030,6 +1030,34 @@ namespace CataclysmSkillDefaultsTest
 							 Result == ECataclysmWearResult::Worn || Result == ECataclysmWearResult::Swapped);
 	}
 
+	/**
+	 * WHERE EACH WEAPON IS, and not only what the keys hold: the coordinating session's hypothesis for the owner's
+	 * report was that a click puts the second weapon in the first hand, replacing the first, so that only one weapon is
+	 * worn and its skills taking the keys is right for one weapon. Each hand holds the base named, and no weapon of
+	 * `FirstBase` is in the bag. Three checks.
+	 */
+	void ExpectHands(FAutomationTestBase& Test, const FDefaultsCarrier& Carrier, const TCHAR* InFirstHand,
+					 const TCHAR* InSecondHand, const TCHAR* FirstBase)
+	{
+		const FCataclysmItem* First = Carrier.Equipment->EquippedAt(ECataclysmGearSlot::Weapon1);
+		const FCataclysmItem* Second = Carrier.Equipment->EquippedAt(ECataclysmGearSlot::Weapon2);
+		Test.TestTrue(*FString::Printf(TEXT("**the first hand holds %s** (it holds %s)"), InFirstHand,
+									   First ? *First->Base.ToString() : TEXT("nothing")),
+					  First && First->Base == FName(InFirstHand));
+		Test.TestTrue(*FString::Printf(TEXT("**the second hand holds %s** (it holds %s)"), InSecondHand,
+									   Second ? *Second->Base.ToString() : TEXT("nothing")),
+					  Second && Second->Base == FName(InSecondHand));
+		bool bFirstInTheBag = false;
+		const UCataclysmInventoryComponent* Bag = Carrier.Character->GetInventory();
+		for (int32 Cell = 0; Bag && Cell < UCataclysmInventoryComponent::SlotCount; ++Cell)
+		{
+			const FCataclysmItem* Carried = Bag->ItemAt(Cell);
+			bFirstInTheBag = bFirstInTheBag || (Carried && Carried->Base == FName(FirstBase));
+		}
+		Test.TestFalse(*FString::Printf(TEXT("and the first weapon, %s, is not back in the bag"), FirstBase),
+					   bFirstInTheBag);
+	}
+
 	/** Whether the pool holds `Row`. */
 	bool PoolHolds(const UCataclysmWeaponSlotsComponent* Slots, const TCHAR* Row)
 	{
@@ -1083,6 +1111,9 @@ bool FCataclysmSkillDefaultsSecondClickedTest::RunTest(const FString&)
 	const TMap<ECataclysmAbilitySlot, FName> Rows = RowsOnKeys(Carrier.Slots);
 	AddInfo(FString::Printf(TEXT("SECOND WEAPON CLICKED: %s"), *Described(Rows)));
 	TestEqual(TEXT("both weapons are worn"), Carrier.Equipment->WornWeaponTypes().Num(), 2);
+	// FROM THE GREATAXE, read from `Equip` and `EquipInto`: the Axe takes the empty second hand and the Greataxe comes
+	// off; the Fist then takes the first hand, now empty.
+	ExpectHands(*this, Carrier, TEXT("Weapon_Fist"), TEXT("Weapon_Axe"), TEXT("Weapon_Axe"));
 	TestTrue(TEXT("**every key still holds the Demonic Axe's skill**"), EveryWeaponKeyIs(Rows, TEXT("Demonic_Axe_")));
 	TestTrue(TEXT("and the Fist's skills are in the pool"), PoolHolds(Carrier.Slots, TEXT("Demonic_Fist_Heavy")));
 
@@ -1121,6 +1152,7 @@ bool FCataclysmSkillDefaultsSecondDraggedTest::RunTest(const FString&)
 	const TMap<ECataclysmAbilitySlot, FName> Rows = RowsOnKeys(Carrier.Slots);
 	AddInfo(FString::Printf(TEXT("SECOND WEAPON DRAGGED: %s"), *Described(Rows)));
 	TestEqual(TEXT("both weapons are worn"), Carrier.Equipment->WornWeaponTypes().Num(), 2);
+	ExpectHands(*this, Carrier, TEXT("Weapon_Axe"), TEXT("Weapon_Fist"), TEXT("Weapon_Axe"));
 	TestTrue(TEXT("**every key still holds the Demonic Axe's skill**"), EveryWeaponKeyIs(Rows, TEXT("Demonic_Axe_")));
 	TestTrue(TEXT("and the Fist's skills are in the pool"), PoolHolds(Carrier.Slots, TEXT("Demonic_Fist_Heavy")));
 	return true;
@@ -1157,6 +1189,7 @@ bool FCataclysmSkillDefaultsUnbuiltKeptTest::RunTest(const FString&)
 	}
 	const TMap<ECataclysmAbilitySlot, FName> Rows = RowsOnKeys(Carrier.Slots);
 	AddInfo(FString::Printf(TEXT("UNBUILT FIRST, BUILT SECOND: %s"), *Described(Rows)));
+	ExpectHands(*this, Carrier, TEXT("Weapon_Fist"), TEXT("Weapon_Axe"), TEXT("Weapon_Axe"));
 	TestTrue(TEXT("**every key still holds the Demonic Axe's not-built skill**"),
 			 EveryWeaponKeyIs(Rows, TEXT("Demonic_Axe_")));
 
@@ -1196,7 +1229,39 @@ bool FCataclysmSkillDefaultsOtherTypeFirstTest::RunTest(const FString&)
 	}
 	const TMap<ECataclysmAbilitySlot, FName> Rows = RowsOnKeys(Carrier.Slots);
 	AddInfo(FString::Printf(TEXT("WAR FIRST, DEMONIC SECOND: %s"), *Described(Rows)));
+	ExpectHands(*this, Carrier, TEXT("Weapon_Fist"), TEXT("Weapon_Axe"), TEXT("Weapon_Axe"));
 	TestTrue(TEXT("**every key still holds the War Axe's skill**"), EveryWeaponKeyIs(Rows, TEXT("War_Axe_")));
+	TestTrue(TEXT("and the Fist's skills are in the pool"), PoolHolds(Carrier.Slots, TEXT("Demonic_Fist_Heavy")));
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmSkillDefaultsClickedBesideFirstHandTest,
+	"Cataclysm.SkillDefaults.ASecondWeaponClickedOnBesideOneInTheFirstHandTakesTheSecondHand",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * The other start the coordinating session asked for: a Demonic Axe dragged onto the first hand, over the Greataxe, so
+ * one one-handed weapon is in the first hand and the second is empty; then a Demonic Fist clicked on from the bag. It
+ * takes the empty second hand, the Axe stays in the first, and every key still holds the Axe's skill.
+ */
+bool FCataclysmSkillDefaultsClickedBesideFirstHandTest::RunTest(const FString&)
+{
+	using namespace CataclysmSkillDefaultsTest;
+
+	UWorld* World = MakeWorldThatHasBegunPlay();
+	ON_SCOPE_EXIT { World->DestroyWorld(false); };
+	const FDefaultsCarrier Carrier = SpawnDefaultsCarrier(*this, World);
+	if (!Carrier.IsComplete()
+		|| !FirstThenSecondFromTheBag(*this, Carrier, DefaultsWeapon(TEXT("Weapon_Axe"), {Demonic}), TEXT("Demonic_Axe_"),
+									  DefaultsWeapon(TEXT("Weapon_Fist"), {Demonic}), ECataclysmGearSlot::Weapon1,
+									  ECataclysmGearSlot::Count))
+	{
+		return false;
+	}
+	const TMap<ECataclysmAbilitySlot, FName> Rows = RowsOnKeys(Carrier.Slots);
+	AddInfo(FString::Printf(TEXT("FIRST HAND THEN CLICKED: %s"), *Described(Rows)));
+	ExpectHands(*this, Carrier, TEXT("Weapon_Axe"), TEXT("Weapon_Fist"), TEXT("Weapon_Axe"));
+	TestTrue(TEXT("**every key still holds the Demonic Axe's skill**"), EveryWeaponKeyIs(Rows, TEXT("Demonic_Axe_")));
 	TestTrue(TEXT("and the Fist's skills are in the pool"), PoolHolds(Carrier.Slots, TEXT("Demonic_Fist_Heavy")));
 	return true;
 }
