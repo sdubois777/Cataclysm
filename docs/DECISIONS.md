@@ -109,10 +109,41 @@ file, was the one it missed. The second sweep read every `Populate` caller: the 
 arena-ring test, the arriving-over-frames test's planned wave and the no-creature-cells comparison (the last two call the
 same code on both sides of their comparison).
 
-### NOT YET MEASURED
+**A second miss.** That sweep read callers of `Populate`, and not tests that reach it through `GoToFloor` at a low scale.
+`Cataclysm.DungeonMode.AHordeDungeonsWavesWalkInOneAfterAnotherInOneArena` runs at a tenth of the density, as the other
+Horde tests do for speed; halving each pack took its first wave to nine, whose tenth is nought, and its set-up check that
+"not yet" and "now" are distinguishable failed. It now runs at a fifth of the density. At the shipped scale a wave is 51
+to 133 creatures (the twelve seeds above), and a wave of nine having to be finished to its last creature is the designed
+10% rule, so nothing in the game was wrong.
 
-The window's figures are added here once it runs; the owner then plays a Horde dungeon in the packaged game and says
-whether it is now beatable (the issue's last "done when").
+### WINDOW horde-w1, 2026-11-28: WHAT RAN, IN ORDER, EVERY FIGURE REGISTERED BEFORE ITS RUN
+
+1. **The first build failed**, at d8ea63036 (this branch with development 3df210475 merged in): C2039
+   `'HordeWaveCreatureShare': is not a member of 'FCataclysmFloorBrief'`. The constant had been declared beside
+   `NextWaveAtFractionRemaining`, inside `FCataclysmDungeonFloorRules`. Moved into `FCataclysmFloorBrief` (35e28c620).
+2. **The whole suite at 35e28c620**: 6173 performed, 6172 succeeded, 1 failed, the arena-ring test (the first miss,
+   above). The window stopped before its proof; the measurement above led to the owner's "Halve pack size (Rec.)".
+3. **Python at c56dda3fd** (the pack halving) failed one test, `test_cells_the_floor_holds_names_every_kept_cell.py`: a
+   comment inside `FCataclysmFloorBrief` named a struct that carries cells, and that test reads struct bodies with their
+   comments. The comment was reworded (b1440f9df).
+4. **At b1440f9df**: Python 9769 passed and 10 skipped (JUnit 9779, no failures), ruff clean; the build, 0 warning or error
+   lines; the six new tests by name, 6 of 6; the whole suite, 6173 performed, 6172 succeeded, 1 failed, the walk-in-waves
+   test (the second miss, above), with 67 skipped halves and `898 written and deleted, 0 left behind`.
+5. **At 776a5d79a** (that test's set-up scale only; `git diff b1440f9df 776a5d79a` is that one test file, four lines):
+   Python 9769 passed and 10 skipped (JUnit 9779, no failures), ruff clean; the `Cataclysm.DungeonMode.` group alone, 52
+   performed, 52 succeeded, `30 written and deleted, 0 left behind`; and the C++ guard proof, **PROVED**: one call, prefix
+   `Cataclysm.DungeonMode.AHordeWave`, two breaks (`bHalvePacks` forced false, and the one-second gap made the eight-second
+   one), 7 performed and 5 failed with the breaks in (`AHordeWaveIsHalfWhatTheArenaWouldPlaceOtherwise`,
+   `AHordeWavesNextGroupComesAtTheOneSecondFloorWhenItsCreaturesAreKilled`,
+   `AHordeWaveHoldsItsNextGroupWhileTooManyAreAlivePastTheOneSecondFloor`,
+   `AHordeWavesNextGroupComesAtTheLongestGapWhenNothingIsKilled` and
+   `AHordeWaveIsNotJudgedFinishedWhileItsGroupsAreStillArriving`), and 7 of 7 restored.
+
+**Not covered.** The proof does not prove the eight-second ceiling or the rule that a wave is not judged finished while
+its groups arrive: the two tests that guard them fail under the second break in their set-up, and add no evidence for it.
+The arena ring is checked only by the passing suite, with seed 3 inside its bound by 0.18 cells. That a paused game stops
+the groups' clock is confirmed by reading the code only. The owner has still to play a Horde dungeon in the packaged game
+and say whether it is now beatable (the issue's last "done when").
 
 ---
 
