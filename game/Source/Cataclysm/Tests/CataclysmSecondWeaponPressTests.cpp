@@ -192,6 +192,18 @@ namespace CataclysmSecondWeaponPressTest
 			Test.TestEqual(*FString::Printf(TEXT("**the bar's %s box shows the skill the weapon slots hold there**"),
 											*KeyName),
 						   Shown ? *Shown : FString(TEXT("(no box)")), Listed ? Listed->Name : FString());
+			// WHAT A PRESS OF THE KEY CASTS: every granted ability carrying the key's tag
+			// (`UCataclysmAbilitySystemComponent::AbilityInputTagPressed` queues each one). Exactly the listed skill,
+			// and only it; a second is a grant that was not taken back, cast alongside the right one.
+			const TArray<FString> Granted = Presser.Character->NamesGrantedOnKey(Key);
+			Test.TestEqual(*FString::Printf(TEXT("**a press of %s activates exactly one granted ability** (%s)"), *KeyName,
+											*FString::Join(Granted, TEXT(", "))),
+						   Granted.Num(), Listed ? 1 : 0);
+			if (Listed && Granted.Num() > 0)
+			{
+				Test.TestEqual(*FString::Printf(TEXT("and it is the skill the weapon slots hold on %s"), *KeyName),
+							   Granted[0], Listed->Name);
+			}
 			const FString* Before = BarAfterFirst.Find(Key);
 			Test.TestEqual(*FString::Printf(TEXT("and the %s box shows what it showed after the first weapon"), *KeyName),
 						   Shown ? *Shown : FString(), Before ? *Before : FString());

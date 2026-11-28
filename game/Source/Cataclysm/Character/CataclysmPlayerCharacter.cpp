@@ -2952,6 +2952,30 @@ ECataclysmWearResult ACataclysmPlayerCharacter::WearPastTheThreshold(int32 Carri
 	return Result;
 }
 
+TArray<FString> ACataclysmPlayerCharacter::NamesGrantedOnKey(ECataclysmAbilitySlot Key) const
+{
+	TArray<FString> Names;
+	const UAbilitySystemComponent* Abilities = GetAbilitySystemComponent();
+	const FGameplayTag KeyTag = CataclysmAbilitySlots::Tag(Key);
+	if (!Abilities || !KeyTag.IsValid())
+	{
+		return Names;
+	}
+	// THE SAME TEST THE PRESS MAKES, `HasTagExact` on the spec's dynamic source tags, and THE SAME INSTANCE THE SKILL
+	// BAR NAMES, the primary instance, since the skill's name is stamped there and not on the class default object.
+	for (const FGameplayAbilitySpec& Spec : Abilities->GetActivatableAbilities())
+	{
+		if (!Spec.Ability || !Spec.GetDynamicSpecSourceTags().HasTagExact(KeyTag))
+		{
+			continue;
+		}
+		const UCataclysmGameplayAbility* Granted = Cast<UCataclysmGameplayAbility>(
+			Spec.GetPrimaryInstance() ? Spec.GetPrimaryInstance() : Spec.Ability.Get());
+		Names.Add(Granted ? Granted->DisplayedName() : Spec.Ability->GetName());
+	}
+	return Names;
+}
+
 FString ACataclysmPlayerCharacter::HandsAndKeysLine() const
 {
 	TArray<FString> Hands;
@@ -2972,10 +2996,13 @@ FString ACataclysmPlayerCharacter::HandsAndKeysLine() const
 			? WeaponSlots->GetAvailableSkills().FindByPredicate(
 				  [&Box](const FCataclysmWeaponSkill& Skill) { return Skill.Slot == Box.Slot; })
 			: nullptr;
-		Keys.Add(FString::Printf(TEXT("%s %s (bar: %s)"), *ACataclysmPlayerState::SkillSlotName(Box.Slot),
+		// AND HOW MANY GRANTED ABILITIES CARRY THE KEY'S TAG: a press activates every one, so more than one is a grant
+		// that was not taken back.
+		Keys.Add(FString::Printf(TEXT("%s %s (bar: %s; granted on the key: %d)"),
+								 *ACataclysmPlayerState::SkillSlotName(Box.Slot),
 								 Listed && !Listed->RowName.IsNone() ? *Listed->RowName.ToString()
 																	  : (Listed ? *Listed->Name : TEXT("-")),
-								 Box.bFilled ? *Box.Name : TEXT("empty")));
+								 Box.bFilled ? *Box.Name : TEXT("empty"), NamesGrantedOnKey(Box.Slot).Num()));
 	}
 	return FString::Printf(TEXT("Weapons and keys: %s; %s."), *FString::Join(Hands, TEXT(", ")),
 						   *FString::Join(Keys, TEXT(", ")));

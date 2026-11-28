@@ -568,6 +568,14 @@ public:
 	FString HandsAndKeysLine() const;
 
 	/**
+	 * The name of every granted ability carrying `Key`'s tag, in the order the ability system holds them. A press of
+	 * the key activates EVERY one of them (`UCataclysmAbilitySystemComponent::AbilityInputTagPressed` queues each spec
+	 * whose tags hold the key's tag exactly), and the skill bar shows the first. So one entry is right and more than
+	 * one is a grant that was not taken back. Issue #2982.
+	 */
+	TArray<FString> NamesGrantedOnKey(ECataclysmAbilitySlot Key) const;
+
+	/**
 	 * The live Power Score as last worked out, and what it was worked out from. Issue #2824, slice b: Overwhelm reads
 	 * the score on every hit the character takes. Read and written only by `UCataclysmPowerScore::LiveScoreOf`, which
 	 * says when it is worked out again. Not saved: a loaded character starts with nothing cached, which is correct.
