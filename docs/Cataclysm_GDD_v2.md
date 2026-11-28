@@ -7550,6 +7550,23 @@ it, which is their own act and not an outcome of play.
   - Marketplace / Auction House
   - Settings / Accessibility
 
+### **The dungeon screen's layout**
+
+The project owner's mockup of 2026-11-28, made in Canva: [`docs/ui/dungeon_selection_mockup.webp`](ui/dungeon_selection_mockup.webp). It is the target look for the dungeon screen. **It is not scheduled**: the owner said on giving it that interface work is not on the agenda soon.
+
+Top to bottom, it shows:
+
+- the title **Dungeon Selection**, and the dungeon's name under it;
+- the dungeon's **type** and **subtype**;
+- its **modifiers**, as coloured tags with an icon each;
+- its **floor count**;
+- **time to run**, in days: the walk time after city upgrades and empire tree nodes, which is not the floor count once a player has shortened it (`UCataclysmEmpireRun::EffectiveWalkDaysFor`);
+- **resolution**, in days: the resolve timer;
+- a **City Damage** panel: the damage to the city and its population if the dungeon resolves, a **threat level** of up to six marks, and a bar from Low through Moderate and High to Catastrophic;
+- three buttons: **Intel** on the left, **Prepare Expedition** in the middle, **Party** on the right.
+
+**Not yet decided:** what Intel and Party open, and how the threat level and the bar's four bands are worked out from the damage. Those are for the owner when the screen is built.
+
   
 
 ## **HUD Elements**
