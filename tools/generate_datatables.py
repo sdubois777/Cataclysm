@@ -420,6 +420,22 @@ SHAPE_RIDERS = {
     # nothing. This key prices one, through `UCataclysmAilments::Apply`.
     "Ailment": "the ailment a landed blow applies outright, at magnitude one, "
                "one of SKILL_ROW_AILMENTS. Burn is `Burn=1` and not this",
+    # THE WAR WEAPON SKILLS' ON-HIT KEYS, slice WS1 (issue #2972, 2026-11-28),
+    # each laid on a landed blow beside `Ailment`.
+    "AilmentChance": "W1: the percent chance the stated Ailment lands, above 0 "
+                     "and below 100",
+    "AilmentMagnitude": "W2: the stated Ailment at that many times its normal "
+                        "damage, above 0",
+    "ArmourRemoved": "W3: percent of armour a landed blow removes, for "
+                     "ArmourRemovedDuration seconds",
+    "ArmourRemovedDuration": "W3: seconds ArmourRemoved lasts",
+    "ArmourRemovedCap": "W3: how many stacks of ArmourRemoved one skill may "
+                        "hold on a target, 1 when absent, 0 for no cap",
+    "DamageTakenIncreased": "W4: percent more damage a landed blow makes its "
+                            "target take from all sources",
+    "DamageTakenIncreasedDuration": "W4: seconds DamageTakenIncreased lasts",
+    "Stagger": "W5: seconds of the Staggered state a landed blow lays, not a "
+               "stun",
     # [N3]. NOT `MinDamagePercent` AND `MaxDamagePercent`, which already mean
     # a charged swing's floor and a scaling ceiling. A row stating a roll
     # leaves its Damage Percent cell blank; `weapon_skills` refuses both.
@@ -744,7 +760,10 @@ SHAPE_PARAMS = {
     # DAY, N10: the ceiling on a flicker its deaths lengthen by `DurationPer`
     # ("up to 8 seconds in all"); `check_death_skill_keys` says where.
     "Movement": {"Mode", "Range", "Radius", "MaxTargets", "Duration", "Interval",
-                 "RearHits", "Detonates", "KillFervour", "MaxDuration"},
+                 "RearHits", "Detonates", "KillFervour", "MaxDuration",
+                 # W12, the War weapon skills (issue #2972, accepted 2026-11-28):
+                 # Recoil Dash's blink away from the aim.
+                 "Backward"},
     # Subjugate takes ONE enemy, which is what MaxTargets says everywhere else.
     #
     # `Taunts` JOINED ON 2026-11-24 WITH THE DEATH SKILLS, issue #2885: the
@@ -1056,6 +1075,32 @@ def check_a_bursting_wound_a_paid_hit_and_an_escape(params: dict[str, str], shap
                 f"{where}: states HitFervour on a projectile with no Speed "
                 f"and no Arc, a beam, and only a flying shot's contact pays "
                 f"it")
+    # THE WAR WEAPON SKILLS' ON-HIT KEYS, slice WS1 (issue #2972): each needs
+    # what it modifies, and a figure that does something.
+    for key in ("AilmentChance", "AilmentMagnitude"):
+        if key in params and "Ailment" not in params:
+            raise DataError(f"{where}: states {key} and no Ailment, so there is "
+                            f"no ailment for it to act on")
+    if "AilmentChance" in params and not 0.0 < float(params["AilmentChance"]) < 100.0:
+        raise DataError(f"{where}: states AilmentChance={params['AilmentChance']}; "
+                        f"a chance is above 0 and below 100 (leave it out for always)")
+    if "AilmentMagnitude" in params and float(params["AilmentMagnitude"]) <= 0.0:
+        raise DataError(f"{where}: states AilmentMagnitude={params['AilmentMagnitude']}, "
+                        f"which lays nothing")
+    for figure, seconds in (("ArmourRemoved", "ArmourRemovedDuration"),
+                            ("DamageTakenIncreased", "DamageTakenIncreasedDuration")):
+        if (figure in params) != (seconds in params):
+            raise DataError(f"{where}: states one of {figure} and {seconds} without "
+                            f"the other; each needs both")
+        if figure in params and (float(params[figure]) <= 0.0 or float(params[seconds]) <= 0.0):
+            raise DataError(f"{where}: states {figure}={params[figure]} for "
+                            f"{params[seconds]} seconds; both are above 0")
+    if "ArmourRemovedCap" in params and "ArmourRemoved" not in params:
+        raise DataError(f"{where}: states ArmourRemovedCap and no ArmourRemoved")
+    if "Stagger" in params and float(params["Stagger"]) <= 0.0:
+        raise DataError(f"{where}: states Stagger={params['Stagger']}, which lays nothing")
+    if is_on(params, "Backward") and params.get("Mode") != "Blink":
+        raise DataError(f"{where}: states Backward=1 on a {params.get('Mode')!r} move; only a Blink goes backward (W12)")
     if "HitFervourPerCast" in params:
         if "HitFervour" not in params:
             raise DataError(
@@ -8952,16 +8997,22 @@ GADGET_OVERCLOCKED_ACTION = "gadget_overclocked"
 GADGET_EXPLODES_ACTION = "gadget_explodes_for_share_of_maximum_health"
 GADGET_MOVE_COOLDOWN_CUT_ACTION = "gadget_move_cooldown_cut"
 GADGETS_ATTACK_HIT_ENEMY_ACTION = "gadgets_attack_hit_enemy"
+#: AND `cast_earthquake_by_fervour`, on `movement_skill_ends`: Colossus casts Earthquake where the wearer lands, its
+#: damage and area scaled by the Fervour held, the value the share in per cent at an empty pool. The War weapon skills'
+#: slice WS1 (issue #2972, 2026-11-28).
+CAST_EARTHQUAKE_BY_FERVOUR_ACTION = "cast_earthquake_by_fervour"
 RIDER_ACTIONS = (FERVOUR_OF_FRENZY_DRAIN_SECONDS_ACTION, RETALIATION_BURST_ON_KILL_ACTION, ECHO_STRIKE_LATER_ACTION,
                  GADGETS_PULLED_TO_PLACED_ACTION, GADGET_EMPOWERED_ACTION, GADGET_OVERCLOCKED_ACTION,
-                 GADGET_EXPLODES_ACTION, GADGET_MOVE_COOLDOWN_CUT_ACTION, GADGETS_ATTACK_HIT_ENEMY_ACTION)
+                 GADGET_EXPLODES_ACTION, GADGET_MOVE_COOLDOWN_CUT_ACTION, GADGETS_ATTACK_HIT_ENEMY_ACTION,
+                 CAST_EARTHQUAKE_BY_FERVOUR_ACTION)
 RIDER_ACTION_EVENTS = {RETALIATION_BURST_ON_KILL_ACTION: ("kill",), ECHO_STRIKE_LATER_ACTION: ("hit_dealt",),
                        "next_attack_bonus_of_blocked_damage": ("block",),
                        GADGETS_PULLED_TO_PLACED_ACTION: ("gadget_placed",),
                        GADGET_EMPOWERED_ACTION: ("gadget_placed",), GADGET_OVERCLOCKED_ACTION: ("gadget_placed",),
                        GADGET_EXPLODES_ACTION: ("gadget_destroyed",),
                        GADGET_MOVE_COOLDOWN_CUT_ACTION: ("gadget_destroyed",),
-                       GADGETS_ATTACK_HIT_ENEMY_ACTION: ("hit_dealt",)}
+                       GADGETS_ATTACK_HIT_ENEMY_ACTION: ("hit_dealt",),
+                       CAST_EARTHQUAKE_BY_FERVOUR_ACTION: ("movement_skill_ends",)}
 MOST_ECHO_DELAY_SECONDS = 5.0
 #: AND `execute_nearby_below`: every enemy within the row's Event Value in metres (required, up to
 #: `MAX_SMITE_NEARBY_BY_HIT_METRES`) below the value's per cent of its maximum health, that may be executed, loses the
