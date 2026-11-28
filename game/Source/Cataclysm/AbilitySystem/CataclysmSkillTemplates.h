@@ -899,6 +899,13 @@ public:
 	int32 BurningEnemiesAtCast = 0;
 
 	/**
+	 * The bleeding enemies within the radius at the cast, counted in the same sweep as the burning ones, for
+	 * `ScalingSource=Bleeding`: the War Greataxe's Blood Frenzy, "5% more damage for every enemy currently bleeding
+	 * within 15 meters" (W10, the War weapon skills, issue #2972). Read once at the cast, as `Burning` is.
+	 */
+	int32 BleedingEnemiesAtCast = 0;
+
+	/**
 	 * Enemies pinned within Radius when the buff went up. Held Fast scales on it.
 	 *
 	 * COUNTED ONCE, AT THE CAST, EXACTLY AS THE BURNING COUNT ABOVE IS. The

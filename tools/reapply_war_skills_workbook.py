@@ -45,7 +45,8 @@ ApplyError = death.ApplyError
 #: coordinating session on 2026-11-28). Slice WS1: W1 `AilmentChance`, W2 `AilmentMagnitude`, W3 `ArmourRemoved`, W4
 #: `DamageTakenIncreased`, W5 `Stagger`.
 #: Slice WS2: W12, a blink away from the aim (`Backward=1`), accepted 2026-11-28.
-BUILT = frozenset({"W1", "W2", "W3", "W4", "W5", "W12"})
+#: And W10, `ScalingSource=Bleeding` (Blood Frenzy).
+BUILT = frozenset({"W1", "W2", "W3", "W4", "W5", "W12", "W10"})
 #: W12, a dash BACKWARD from where the player aims, joined during slice WS1: Recoil Dash's "propel yourself backward 6
 #: meters". The existing Blink goes toward the aim, which would make a 6 m gap-closer, shorter than every Movement skill
 #: before it, and three enemy designs are measured against the shortest gap-closer (`test_enemy_abilities.py`).
@@ -139,6 +140,9 @@ ROWS: tuple[WarRow, ...] = (
            "ArmourRemovedDuration=6", needs=("W3", "W5")),
     WarRow("Warhammer", "Special", "Projectile",
            "Range=12; Radius=4; Speed=1400; Arc=0.25; ArmourRemoved=25; ArmourRemovedDuration=8", needs=("W3",)),
+    # BLOOD FRENZY (W10): "5% more damage for every enemy currently bleeding within 15 meters ... 10 seconds".
+    WarRow("Greataxe", "Support", "SelfBuff", "Duration=10; Radius=15; MoreDamagePer=5; ScalingSource=Bleeding",
+           needs=("W10",)),
     # ENTANGLE: one Cripple figure, 50 (ruled 2026-11-28).
     WarRow("Whip", "Support", "Debuff",
            "Range=10; MaxTargets=1; Effect=Cripple; EffectMagnitude=50; EffectDuration=5; DamageTakenIncreased=20; "

@@ -467,6 +467,9 @@ SHAPE_RIDERS = {
 SCALING_SOURCES = frozenset({
     "Kill", "Burning", "Second", "Meter", "HitTaken", "Consume", "Consumed",
     "Bounce", "Pierced", "Pinned", "HealthMissing", "Fervour", "FervourSpent",
+    # W10, the War weapon skills (issue #2972): the bleeding enemies within a
+    # self buff's radius at the cast, as `Burning` counts the burning ones.
+    "Bleeding",
 })
 
 #: The shapes that read `ScalingSource=Fervour`: a Strike's blow, through

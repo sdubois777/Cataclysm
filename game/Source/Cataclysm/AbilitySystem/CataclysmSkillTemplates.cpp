@@ -1,6 +1,8 @@
 // Copyright Stephen Dubois. All Rights Reserved.
 
 #include "AbilitySystem/CataclysmSkillTemplates.h"
+// For Blood Frenzy's count of bleeding enemies, by the tag the Bleed row grants (W10, issue #2972).
+#include "AbilitySystem/CataclysmAilments.h"
 #include "AbilitySystem/CataclysmDetonation.h"
 #include "AbilitySystem/CataclysmRegeneration.h"
 // For a buried axe's row, captured when it is thrown. Issue #2764, slice 2a.
@@ -2481,17 +2483,28 @@ void UCataclysmSelfBuffSkill::ActivateAbility(
 	// skill that states only one of the two sources.
 	BurningEnemiesAtCast = 0;
 	PinnedEnemiesAtCast = 0;
+	BleedingEnemiesAtCast = 0;
 	// MEASURED FROM WHERE THE USE IS CAST, which is the caster's own place unless a free start was given another: a
 	// support skill gadget's, ruled 2026-10-16 (S13), so Burning Wrath and Held Fast count around the gadget.
 	if (ScaledRadiusCm() > 0.0f)
 	{
 		const FGameplayTag Burn = UCataclysmSkillEffects::BurnTag();
+		// AND THE BLEED, by the tag its own ailment row grants (W10).
+		const FCataclysmAilmentKind* BleedKind = UCataclysmAilments::KindNamedInASkillRow(TEXT("Bleed"));
+		const FGameplayTag Bleed = BleedKind
+			? FGameplayTag::RequestGameplayTag(FName(BleedKind->TagName), /*ErrorIfNotFound=*/false)
+			: FGameplayTag();
 		for (AActor* Nearby : UCataclysmTargeting::FindEnemiesInSphere(
 				GetWorld(), Self, CastOrigin(), ScaledRadiusCm()))
 		{
 			if (UCataclysmSkillEffects::HasTag(Nearby, Burn))
 			{
 				++BurningEnemiesAtCast;
+			}
+
+			if (Bleed.IsValid() && UCataclysmSkillEffects::HasTag(Nearby, Bleed))
+			{
+				++BleedingEnemiesAtCast;
 			}
 
 			if (UCataclysmSkillEffects::IsPinned(Nearby))
@@ -2729,6 +2742,11 @@ int32 UCataclysmSelfBuffSkill::ScalingCount() const
 	if (Params.ScalingSource.Equals(TEXT("Burning"), ESearchCase::IgnoreCase))
 	{
 		return BurningEnemiesAtCast;
+	}
+	// W10 (issue #2972): the bleeding enemies counted at the cast.
+	if (Params.ScalingSource.Equals(TEXT("Bleeding"), ESearchCase::IgnoreCase))
+	{
+		return BleedingEnemiesAtCast;
 	}
 	if (Params.ScalingSource.Equals(TEXT("Kill"), ESearchCase::IgnoreCase))
 	{
