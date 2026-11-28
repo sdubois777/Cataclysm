@@ -700,10 +700,11 @@ bool ACataclysmPlayerCharacter::PlayTheMannequinsAnimationOn(USkeletalMeshCompon
 	{
 		// THE CALLER SAYS SO: the player warns in `ResolveAnimationBlueprint`, a copy in its own `ResolveBody`.
 		//
-		// SAID OUTRIGHT RATHER THAN LEFT AT THE DEFAULT, which is what the
-		// Warden does and for the reason recorded there: a mesh component
-		// starts in single-node mode, so this line changes nothing today and is
-		// what stops the fallback breaking silently if that default ever moves.
+		// SAID OUTRIGHT RATHER THAN LEFT AT THE DEFAULT, as the Warden's fallback
+		// does. THE LINE IS NEEDED: this comment used to say a mesh component
+		// starts in single-node mode so the line changed nothing, and window
+		// additive-w2 (issue #2976) found that false for the Warden's mesh, where
+		// removing the same line left a mesh with no art out of single-node mode.
 		MeshComponent->SetAnimationMode(EAnimationMode::AnimationSingleNode);
 		return false;
 	}

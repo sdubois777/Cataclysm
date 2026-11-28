@@ -845,9 +845,16 @@ bool ACataclysmAbyssalWardenCharacter::ResolveAnimationBlueprint(
 
 		// THE FALLBACK IS `UCataclysmCreatureAnimInstance` SINCE ISSUE #2976, which plays the loop under a slot and the
 		// swings and hit reactions in it, blended; the hit reactions are additive clips, which single-node mode showed
-		// on the reference pose. With no skeletal mesh asset (no art) it puts nothing on, and the mesh stays in the
-		// single-node mode it starts in, where nothing plays either.
-		UCataclysmCreatureAnimInstance::UseOn(MeshComponent);
+		// on the reference pose.
+		//
+		// WITH NO SKELETAL MESH ASSET (NO ART) IT PUTS NOTHING ON, AND SINGLE-NODE MODE IS SET OUTRIGHT, as this line
+		// always did. A comment here used to say the component starts in single-node mode so the line changed nothing;
+		// window additive-w2 found that false -- with the line gone, a Warden with no art was not in single-node mode
+		// and `Cataclysm.Warden.ItLooksForItsMissingAnimationBlueprintOncePerWorldNotOncePerWarden` failed.
+		if (!UCataclysmCreatureAnimInstance::UseOn(MeshComponent))
+		{
+			MeshComponent->SetAnimationMode(EAnimationMode::AnimationSingleNode);
+		}
 		return false;
 	}
 
