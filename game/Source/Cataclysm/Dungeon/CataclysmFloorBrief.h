@@ -261,7 +261,7 @@ struct CATACLYSM_API FCataclysmFloorBrief
 	 * outside, the owner's answer, verbatim: "Halve pack size (Rec.)".
 	 *
 	 * Applied by `FCataclysmFloorPopulator::Populate` on a floor whose wave walks in (`bWaveWalksIn`), and nowhere
-	 * else, so an ordinary floor does not change. The density's count (`FCataclysmFloorPopulation::Wanted`) still
+	 * else, so an ordinary floor does not change. The density's count (the population's `Wanted`) still
 	 * decides how many packs are placed, so the packs stand on as many points of the rim as a full wave's would. The
 	 * boss is not a pack and is kept. A pack's escort, one creature, is not halved.
 	 */
