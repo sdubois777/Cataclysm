@@ -18,6 +18,7 @@
 #include "Engine/SkeletalMesh.h"
 #include "Engine/World.h"
 #include "Misc/ScopeExit.h"
+#include "UObject/SoftObjectPath.h"
 #include "Tests/CataclysmTestSkip.h"
 #include "Tests/CataclysmTestWorld.h"
 
@@ -567,6 +568,35 @@ bool FCataclysmCreatureAnimSlice2Test::RunTest(const FString&)
 								Instance && Instance->GetLoopClip() ? *Instance->GetLoopClip()->GetName() : TEXT("none")));
 		TestFalse(TEXT("the Hellhound's idle is a full-pose clip"), Hound->IdleAnimation->IsValidAdditive());
 		TestTrue(TEXT("and is the loop under the slot"), Instance && Instance->GetLoopClip() == Hound->IdleAnimation);
+		TestTrue(TEXT("and loops"), Instance && Instance->IsLoopLooping());
+
+		// THE IDLE CHANGED WHAT THE PLAYER SEES, SO IT IS MEASURED, as the coordinating session asked on 2026-11-28:
+		// `IggyScorch_Idle_HS` replaced the additive `IggyScorch_Idle`, whose reference sequence is `Idle_Pose`. Its
+		// length, and its mean bone distance, a second in, from `Idle_Pose` and from the reference pose. Recorded and
+		// not judged: whether the idle looks right is the owner's call in the packaged game.
+		UAnimSequence* IdlePose = Cast<UAnimSequence>(FSoftObjectPath(
+			TEXT("/Game/ParagonIggyScorch/Characters/Heroes/IggyScorch/Animations/Idle_Pose.Idle_Pose")).TryLoad());
+		USkeletalMesh* HoundBody = Hound->GetMesh()->GetSkeletalMeshAsset();
+		USkeletalMeshComponent* PoseMesh = IdlePose && HoundBody ? MakeSingleNodeMesh(World, HoundBody) : nullptr;
+		if (PoseMesh)
+		{
+			// THE REFERENCE SEQUENCE IN SINGLE-NODE MODE, which shows a full-pose clip correctly: the comparison only.
+			PoseMesh->PlayAnimation(IdlePose, /*bLooping=*/true);
+			Advance(Hound->GetMesh(), 1.0f);
+			Advance(PoseMesh, 1.0f);
+			const TArray<FVector> HoundIdle = BoneLocations(Hound->GetMesh());
+			AddInfo(FString::Printf(TEXT("SLICE 2 HOUND IDLE MEASURED: %s, %.4f s long, looping %s; a second in, mean bone "
+										 "distance from Idle_Pose (the additive's reference sequence) %.2f cm, from the "
+										 "reference pose %.2f cm"),
+									*Hound->IdleAnimation->GetName(), Hound->IdleAnimation->GetPlayLength(),
+									Instance && Instance->IsLoopLooping() ? TEXT("yes") : TEXT("NO"),
+									MeanDistance(HoundIdle, BoneLocations(PoseMesh)),
+									MeanDistance(HoundIdle, ReferenceLocations(HoundBody))));
+		}
+		else
+		{
+			AddInfo(TEXT("SLICE 2 HOUND IDLE MEASURED: Idle_Pose did not load, so the distance from it was not measured."));
+		}
 	}
 
 	if (!Absent.IsEmpty() || !Shot || !(Hound && Hound->IdleAnimation))
