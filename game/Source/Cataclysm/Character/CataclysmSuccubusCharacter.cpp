@@ -2,6 +2,7 @@
 
 #include "Character/CataclysmSuccubusCharacter.h"
 #include "Cataclysm.h"
+#include "Character/CataclysmCreatureAnimInstance.h"
 #include "AbilitySystem/CataclysmProjectile.h"
 #include "AbilitySystem/CataclysmSkillEffects.h"
 #include "AbilitySystem/CataclysmSkillShape.h"
@@ -639,18 +640,20 @@ void ACataclysmSuccubusCharacter::UpdateLoopingAnimation()
 		// Issue #2793. AND A CHARGE'S SPEED WHILE ONE RUNS, issue #2809.
 		if (bWalking && (bWalkSpeedFollowsACommander || IsCharging()))
 		{
-			MeshComponent->SetPlayRate(JogPlayRateAtItsWalkingSpeed(JogPlayRate(), DesignedWalkSpeedCmPerSecond,
-																	MinimumPlayRate, MaximumPlayRate));
+			UCataclysmCreatureAnimInstance::SetLoopPlayRate(
+				MeshComponent, JogPlayRateAtItsWalkingSpeed(JogPlayRate(), DesignedWalkSpeedCmPerSecond, MinimumPlayRate,
+															MaximumPlayRate));
 		}
 		return;
 	}
 
 	CurrentLoopingAnimation = Wanted;
-	MeshComponent->PlayAnimation(Wanted, /*bLooping=*/true);
 	// AT THE RATE FOR THE SPEED IT WALKS AT, which is its designed speed unless something commands it. Issue #2793.
-	MeshComponent->SetPlayRate(bWalking ? JogPlayRateAtItsWalkingSpeed(JogPlayRate(), DesignedWalkSpeedCmPerSecond,
-																	   MinimumPlayRate, MaximumPlayRate)
-										: 1.0f);
+	UCataclysmCreatureAnimInstance::PlayLoop(
+		MeshComponent, Wanted, /*bLooping=*/true,
+		bWalking ? JogPlayRateAtItsWalkingSpeed(JogPlayRate(), DesignedWalkSpeedCmPerSecond, MinimumPlayRate,
+												MaximumPlayRate)
+				 : 1.0f);
 }
 
 float ACataclysmSuccubusCharacter::PlayOneShot(UAnimSequence* Animation,
@@ -696,22 +699,25 @@ float ACataclysmSuccubusCharacter::PlayOneShotAtRate(UAnimSequence* Animation,
 		return 0.0f;
 	}
 
-	MeshComponent->PlayAnimation(Animation, /*bLooping=*/false);
-	MeshComponent->SetPlayRate(Rate);
-
-	// AND THE MESH IS OWED BACK WHEN IT FINISHES. A one-shot in single-node mode
-	// plays once and then HOLDS ITS LAST FRAME forever.
-	if (const UWorld* World = GetWorld())
+	// INTO THE SLOT OVER THE LOOP, through `UCataclysmCreatureAnimInstance`, issue #2976: its hit reactions are additive
+	// clips, which single-node play showed on the reference pose. Without the art nothing plays.
+	const float Seconds = UCataclysmCreatureAnimInstance::PlayOneShot(MeshComponent, Animation, Rate);
+	if (Seconds <= 0.0f)
 	{
-		OneShotEndsAtSeconds = World->GetTimeSeconds() + Length / Rate;
+		return 0.0f;
 	}
 
-	// CLEARED SO THE LOOP RESTARTS AFTERWARDS. UpdateLoopingAnimation only acts
-	// on a change, and without this the creature would still be "already
-	// playing" the loop the cast interrupted, so nothing would put it back.
+	// AND ITS END RECORDED, which `UpdateLoopingAnimation` and `IsPlayingAOneShot` read.
+	if (const UWorld* World = GetWorld())
+	{
+		OneShotEndsAtSeconds = World->GetTimeSeconds() + Seconds;
+	}
+
+	// CLEARED SO THE LOOP IS CHOSEN AGAIN AFTERWARDS. UpdateLoopingAnimation only acts
+	// on a change.
 	CurrentLoopingAnimation = nullptr;
 
-	return Length / Rate;
+	return Seconds;
 }
 
 bool ACataclysmSuccubusCharacter::IsPlayingAOneShot() const
@@ -791,6 +797,9 @@ bool ACataclysmSuccubusCharacter::ResolveBody(bool bIncludeAnimation)
 
 		// AND THE FOUR HIT REACTIONS, the same way. Issue #745.
 		LoadHitReactionClips();
+
+		// PLAYED OVER A POSE, NOT IN SINGLE-NODE MODE: its hit reactions are additive. Issue #2976.
+		UCataclysmCreatureAnimInstance::UseOn(MeshComponent);
 
 		if (!IdleAnimation || !JogAnimation || !AttackAnimation
 			|| !CastAnimation)

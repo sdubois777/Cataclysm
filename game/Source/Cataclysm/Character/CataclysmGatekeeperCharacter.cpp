@@ -2,6 +2,7 @@
 
 #include "Character/CataclysmGatekeeperCharacter.h"
 #include "Cataclysm.h"
+#include "Character/CataclysmCreatureAnimInstance.h"
 #include "AbilitySystem/CataclysmCommand.h"
 #include "AbilitySystem/CataclysmGroundZone.h"
 #include "AbilitySystem/CataclysmProjectile.h"
@@ -721,17 +722,18 @@ void ACataclysmGatekeeperCharacter::UpdateLoopingAnimation()
 	}
 
 	CurrentLoopingAnimation = Wanted;
-	MeshComponent->PlayAnimation(Wanted, /*bLooping=*/true);
 
 	// **THE WALK RATE IS A PLACEHOLDER AND NOT A DERIVATION.** See JogPlayRate
 	// in the header: the stride measurement cannot read this rig. Issue #778.
 	//
 	// SCALED BY A CHARGE'S SPEED WHILE ONE RUNS, and only then, capped at the
 	// ceiling: a Gatekeeper carrying Inferno Charge. Issue #2809. Walking, it
-	// keeps the placeholder as before.
-	MeshComponent->SetPlayRate(!bWalking ? 1.0f
-		: IsCharging() ? JogPlayRateAtItsWalkingSpeed(JogPlayRate, DesignedWalkSpeedCmPerSecond,
-													   MinimumPlayRate, MaximumPlayRate)
+	// keeps the placeholder as before. Through `UCataclysmCreatureAnimInstance`, issue #2976.
+	UCataclysmCreatureAnimInstance::PlayLoop(
+		MeshComponent, Wanted, /*bLooping=*/true,
+		!bWalking ? 1.0f
+		: IsCharging() ? JogPlayRateAtItsWalkingSpeed(JogPlayRate, DesignedWalkSpeedCmPerSecond, MinimumPlayRate,
+													   MaximumPlayRate)
 		: JogPlayRate);
 }
 
@@ -778,22 +780,25 @@ float ACataclysmGatekeeperCharacter::PlayOneShotAtRate(UAnimSequence* Animation,
 		return 0.0f;
 	}
 
-	MeshComponent->PlayAnimation(Animation, /*bLooping=*/false);
-	MeshComponent->SetPlayRate(Rate);
-
-	// AND THE MESH IS OWED BACK WHEN IT FINISHES. A one-shot in single-node mode
-	// plays once and then HOLDS ITS LAST FRAME forever.
-	if (const UWorld* World = GetWorld())
+	// INTO THE SLOT OVER THE LOOP, through `UCataclysmCreatureAnimInstance`, issue #2976: its hit reactions are additive
+	// clips, which single-node play showed on the reference pose. Without the art nothing plays.
+	const float Seconds = UCataclysmCreatureAnimInstance::PlayOneShot(MeshComponent, Animation, Rate);
+	if (Seconds <= 0.0f)
 	{
-		OneShotEndsAtSeconds = World->GetTimeSeconds() + Length / Rate;
+		return 0.0f;
 	}
 
-	// CLEARED SO THE LOOP RESTARTS AFTERWARDS. UpdateLoopingAnimation only acts
-	// on a change, and without this the creature would still be "already
-	// playing" the loop the swing interrupted, so nothing would put it back.
+	// AND ITS END RECORDED, which `UpdateLoopingAnimation` and `IsPlayingAOneShot` read.
+	if (const UWorld* World = GetWorld())
+	{
+		OneShotEndsAtSeconds = World->GetTimeSeconds() + Seconds;
+	}
+
+	// CLEARED SO THE LOOP IS CHOSEN AGAIN AFTERWARDS. UpdateLoopingAnimation only acts
+	// on a change.
 	CurrentLoopingAnimation = nullptr;
 
-	return Length / Rate;
+	return Seconds;
 }
 
 bool ACataclysmGatekeeperCharacter::IsPlayingAOneShot() const
@@ -875,6 +880,9 @@ bool ACataclysmGatekeeperCharacter::ResolveBody(bool bIncludeAnimation)
 
 		// AND THE FOUR HIT REACTIONS, the same way. Issue #745.
 		LoadHitReactionClips();
+
+		// PLAYED OVER A POSE, NOT IN SINGLE-NODE MODE: its hit reactions are additive. Issue #2976.
+		UCataclysmCreatureAnimInstance::UseOn(MeshComponent);
 
 		if (!IdleAnimation || !JogAnimation || !CleaveAnimation
 			|| !SoulfallAnimation || !CallAnimation || !UltimateAnimation)

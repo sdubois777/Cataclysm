@@ -1023,7 +1023,7 @@ what makes hiding the rider possible at all:
 |---|:-:|---|
 | `Scorch_Primary_Fire_Med` | 0.9667 | Maul, the bite. Fits the 1.1 s interval with 0.13 s to spare |
 | `R_Ability_FireBreath_Start` | 1.1333 | Hellrush's wind-up, compressed to a play rate of 1.366 to fit inside 0.83 s. **The only compressed clip on this creature** |
-| `IggyScorch_Idle` | 10.0000 | Standing |
+| `IggyScorch_Idle_HS` | not measured | Standing, since issue #2976. `IggyScorch_Idle` (10.0000) is an ADDITIVE clip over `Idle_Pose`, which single-node play showed on the reference pose; `_HS` is a full pose of nearly the same size, read as its source |
 | `Jog_Fwd` | 2.3000 | Walking, at a play rate of 750 / 302.6 = 2.478 |
 | `Death_Front` | 1.6667 | Dying. One of two, drawn per death |
 | `Death_Back` | 1.6667 | The other |
