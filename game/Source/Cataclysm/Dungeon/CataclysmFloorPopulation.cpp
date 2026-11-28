@@ -237,7 +237,11 @@ FCataclysmFloorPopulation FCataclysmFloorPopulator::Populate(
 	}
 
 	const float Density = EnemiesPerWalkableCell * FMath::Max(0.0f, Scale);
-	Out.Wanted = FMath::RoundToInt(static_cast<float>(Plan.FloorCount()) * Density);
+	// A HORDE WAVE IS HALF OF IT: the owner's ruling of 2026-11-28 (issue #2992; see
+	// `FCataclysmFloorBrief::HordeWaveCreatureShare`). Only a wave that walks in, so an ordinary floor is unchanged, and
+	// the boss below is not part of the density, so the last wave keeps it.
+	const float Share = Brief.bWaveWalksIn ? FCataclysmFloorBrief::HordeWaveCreatureShare : 1.0f;
+	Out.Wanted = FMath::RoundToInt(static_cast<float>(Plan.FloorCount()) * Density * Share);
 
 	// HOW FAR EVERY CELL IS FROM WHERE THE PLAYER ARRIVES, walked. It answers two
 	// questions at once: which cells are far enough from the entrance to put a

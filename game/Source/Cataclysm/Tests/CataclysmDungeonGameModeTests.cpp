@@ -3379,4 +3379,58 @@ bool FCataclysmDungeonModeHordeFirstFrameTest::RunTest(const FString& Parameters
 	return true;
 }
 
+// ---------------------------------------------------------------------------
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmHordeWaveIsHalfTest,
+	"Cataclysm.DungeonMode.AHordeWaveIsHalfWhatTheArenaWouldPlaceOtherwise",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * Issue #2992, the owner's ruling of 2026-11-28: a Horde wave places half the creatures. A Horde arena's population is
+ * asked twice from the same plan, density and brief, once as it is and once with `bWaveWalksIn` off: the wave asks for
+ * half of what the same arena would otherwise ask for (rounded), and THE CONTROL, the brief with the wave off, asks for
+ * the plain density's count, unchanged.
+ */
+bool FCataclysmHordeWaveIsHalfTest::RunTest(const FString&)
+{
+	using namespace CataclysmDungeonModeTest;
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a world"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+	ACataclysmDungeonGameMode* Mode = SpawnHorde(World, /*Seed=*/4242, /*Floors=*/6);
+	if (!TestNotNull(TEXT("a Horde dungeon game mode spawned"), Mode))
+	{
+		return false;
+	}
+	Mode->EnemyScale = 0.25f;
+	if (!TestTrue(TEXT("the first floor was reached"), Mode->GoToFloor(1)))
+	{
+		return false;
+	}
+	ACataclysmDungeonFloor* Arena = Mode->CurrentFloor;
+	if (!TestNotNull(TEXT("it built an arena"), Arena)
+		|| !TestTrue(TEXT("set-up: its wave walks in"), Mode->FloorBrief.bWaveWalksIn))
+	{
+		return false;
+	}
+	FCataclysmFloorBrief Plain = Mode->FloorBrief;
+	Plain.bWaveWalksIn = false;
+	const float Scale = Mode->ChooseEnemyScale();
+	const int32 Wave = FCataclysmFloorPopulator::Populate(Arena->GetPlan(), Scale, Mode->FloorBrief).Wanted;
+	const int32 Ordinary = FCataclysmFloorPopulator::Populate(Arena->GetPlan(), Scale, Plain).Wanted;
+	AddInfo(FString::Printf(TEXT("HORDE WAVE: %d asked for; the same arena as an ordinary floor: %d"), Wave, Ordinary));
+	if (!TestTrue(TEXT("set-up: the ordinary count is large enough to halve"), Ordinary >= 10))
+	{
+		return false;
+	}
+	// WITHIN ONE, because each count is rounded from the same product on its own.
+	const int32 Half = FMath::RoundToInt(static_cast<float>(Ordinary) * FCataclysmFloorBrief::HordeWaveCreatureShare);
+	TestTrue(FString::Printf(TEXT("**the wave asks for half**: %d against %d"), Wave, Half), FMath::Abs(Wave - Half) <= 1);
+	TestTrue(TEXT("and fewer than the ordinary count"), Wave < Ordinary);
+	return true;
+}
+
 #endif // WITH_AUTOMATION_TESTS

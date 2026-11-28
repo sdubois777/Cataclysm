@@ -736,6 +736,16 @@ public:
 	static constexpr float NextWaveAtFractionRemaining = 0.10f;
 
 	/**
+	 * The share of the ordinary population a Horde wave places: half. THE PROJECT OWNER'S RULING, 2026-11-28, from a
+	 * playtest of the packaged game, verbatim: "we need to change horde dungeons. I think we should halve the enemies
+	 * that spawn in, and maybe make each wave more of a trickle in instead of all at once. It's impossible right now."
+	 * Issue #2992. Applied by `FCataclysmFloorPopulator::Populate` to the creatures the density asks for on a floor
+	 * whose wave walks in (`bWaveWalksIn`), and nowhere else, so an ordinary floor does not change. The boss is not part
+	 * of the density and is kept.
+	 */
+	static constexpr float HordeWaveCreatureShare = 0.5f;
+
+	/**
 	 * The smallest distance any designed creature notices a target from, in
 	 * centimetres.
 	 *
