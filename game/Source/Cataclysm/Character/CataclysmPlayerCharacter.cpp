@@ -1,6 +1,7 @@
 // Copyright Stephen Dubois. All Rights Reserved.
 
 #include "Character/CataclysmPlayerCharacter.h"
+#include "Character/CataclysmCreatureAnimInstance.h"
 // For the one sentence every way of leaving a walk early is refused with. Issue #2733 slice 3.
 #include "Interface/CataclysmCityScreenLayout.h"
 #include "Interface/CataclysmWalkFromTheScreen.h"
@@ -830,8 +831,8 @@ float ACataclysmPlayerCharacter::PlayDeathAnimation()
 	// idle stand and hold it for the rest. Played onto the component the clip
 	// holds its last frame. `Revive` puts the animation Blueprint back.
 	MeshComponent->SetAnimationMode(EAnimationMode::AnimationSingleNode);
-	MeshComponent->PlayAnimation(Clip, /*bLooping=*/false);
-	MeshComponent->SetPlayRate(1.0f);
+	// THROUGH THE ONE HELPER, issue #2976: single-node mode was set just above, so the same two calls as before.
+	UCataclysmCreatureAnimInstance::PlayLoop(MeshComponent, Clip, /*bLooping=*/false, /*PlayRate=*/1.0f);
 
 	return Clip->GetPlayLength();
 }

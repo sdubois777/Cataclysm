@@ -11,6 +11,7 @@
 #include "Character/CataclysmAbyssalWardenCharacter.h"
 #include "Character/CataclysmBruteCharacter.h"
 #include "Character/CataclysmCorruptedSentinelCharacter.h"
+#include "Character/CataclysmCreatureAnimInstance.h"
 #include "Character/CataclysmEnemyCharacter.h"
 #include "Character/CataclysmEnemyController.h"
 #include "Character/CataclysmHellhoundCharacter.h"
@@ -564,14 +565,15 @@ bool FCataclysmFollowSpeedSentinelJogsTest::RunTest(const FString&)
 	Taken->GetCharacterMovement()->Velocity = FVector(300.0f, 0.0f, 0.0f);
 	Taken->UpdateLoopingAnimation();
 	TestTrue(TEXT("walking, it plays the standing jog"), Taken->CurrentLoopingAnimation == Taken->JogAnimation);
-	TestEqual(TEXT("at the unmeasured rate"), MeshComponent->GetPlayRate(),
+	// THE LOOP'S RATE ON EITHER PLAYBACK: the Sentinel plays on `UCataclysmCreatureAnimInstance` since issue #2976 slice 2.
+	TestEqual(TEXT("at the unmeasured rate"), UCataclysmCreatureAnimInstance::LoopPlayRate(MeshComponent),
 			  ACataclysmCorruptedSentinelCharacter::UnmeasuredJogPlayRate);
 
 	// STOPPED: back to the rooted pose.
 	Taken->GetCharacterMovement()->Velocity = FVector::ZeroVector;
 	Taken->UpdateLoopingAnimation();
 	TestTrue(TEXT("stopped, it stands rooted again"), Taken->CurrentLoopingAnimation == Taken->IdleAnimation);
-	TestEqual(TEXT("at a rate of 1"), MeshComponent->GetPlayRate(), 1.0f);
+	TestEqual(TEXT("at a rate of 1"), UCataclysmCreatureAnimInstance::LoopPlayRate(MeshComponent), 1.0f);
 	return true;
 }
 

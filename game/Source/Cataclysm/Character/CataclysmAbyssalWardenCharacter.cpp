@@ -2,6 +2,7 @@
 
 #include "Character/CataclysmAbyssalWardenCharacter.h"
 #include "Cataclysm.h"
+#include "Character/CataclysmCreatureAnimInstance.h"
 #include "AbilitySystem/CataclysmSkillEffects.h"
 // For turning an ability's tag list into a container, the same way a
 // player's skill row is read. Issue #519.
@@ -280,18 +281,20 @@ void ACataclysmAbyssalWardenCharacter::UpdateLoopingAnimation()
 		// Issue #2793. AND A CHARGE'S SPEED WHILE ONE RUNS, issue #2809.
 		if (bWalking && (bWalkSpeedFollowsACommander || IsCharging()))
 		{
-			MeshComponent->SetPlayRate(JogPlayRateAtItsWalkingSpeed(JogPlayRate(), DesignedWalkSpeedCmPerSecond,
-																	MinimumPlayRate, MaximumPlayRate));
+			UCataclysmCreatureAnimInstance::SetLoopPlayRate(
+				MeshComponent, JogPlayRateAtItsWalkingSpeed(JogPlayRate(), DesignedWalkSpeedCmPerSecond, MinimumPlayRate,
+															MaximumPlayRate));
 		}
 		return;
 	}
 
 	CurrentLoopingAnimation = Wanted;
-	MeshComponent->PlayAnimation(Wanted, /*bLooping=*/true);
 	// AT THE RATE FOR THE SPEED IT WALKS AT, which is its designed speed unless something commands it. Issue #2793.
-	MeshComponent->SetPlayRate(bWalking ? JogPlayRateAtItsWalkingSpeed(JogPlayRate(), DesignedWalkSpeedCmPerSecond,
-																	   MinimumPlayRate, MaximumPlayRate)
-										: 1.0f);
+	UCataclysmCreatureAnimInstance::PlayLoop(
+		MeshComponent, Wanted, /*bLooping=*/true,
+		bWalking ? JogPlayRateAtItsWalkingSpeed(JogPlayRate(), DesignedWalkSpeedCmPerSecond, MinimumPlayRate,
+												MaximumPlayRate)
+				 : 1.0f);
 }
 
 float ACataclysmAbyssalWardenCharacter::AttackIntervalSecondsInUse()
@@ -405,10 +408,11 @@ void ACataclysmAbyssalWardenCharacter::HoldFirstFrame(UAnimSequence* Animation, 
 	ForgetFlinch();
 	LastPlayedAnimation = Animation;
 
-	// ITS FIRST FRAME, STILL: played, put at nought, and given a rate of nought.
-	MeshComponent->PlayAnimation(Animation, /*bLooping=*/false);
-	MeshComponent->SetPosition(0.0f, /*bFireNotifies=*/false);
-	MeshComponent->SetPlayRate(0.0f);
+	// ITS FIRST FRAME, STILL: played from nought at a rate of nought, as the pose under the slot with whatever was in the
+	// slot stopped, through `UCataclysmCreatureAnimInstance` (issue #2976); in single-node mode without the art, the same
+	// two calls as before, `PlayAnimation` and a rate of nought, which starts at nought.
+	UCataclysmCreatureAnimInstance::StopOneShots(MeshComponent);
+	UCataclysmCreatureAnimInstance::PlayLoop(MeshComponent, Animation, /*bLooping=*/false, /*PlayRate=*/0.0f);
 
 	// HELD AGAINST THE LOOP for the wind-up, as a one-shot is.
 	if (const UWorld* World = GetWorld())
@@ -467,23 +471,22 @@ float ACataclysmAbyssalWardenCharacter::PlayOneShot(UAnimSequence* Animation,
 	}
 	else
 	{
-		// THE FALLBACK, AND IT IS WHAT RUNS TODAY. With no animation Blueprint
-		// there is no anim instance and therefore no slot to play into, so the
-		// clip is played straight onto the component in single-node mode. The
-		// attack is visible; what is lost is the blend, so the creature cuts
-		// from its pose to the swing and back.
-		MeshComponent->PlayAnimation(Animation, /*bLooping=*/false);
-		MeshComponent->SetPlayRate(Rate);
+		// THE FALLBACK, AND IT IS WHAT RUNS TODAY: no animation Blueprint, so the clip goes into the slot of
+		// `UCataclysmCreatureAnimInstance` over the loop (issue #2976), which blends it in and out and adds a hit
+		// reaction, an additive clip, to the pose. Without the art nothing plays.
+		const float Seconds = UCataclysmCreatureAnimInstance::PlayOneShot(MeshComponent, Animation, Rate);
+		if (Seconds <= 0.0f)
+		{
+			return 0.0f;
+		}
 
-		// AND THE MESH IS OWED BACK WHEN IT FINISHES. A one-shot in single-node
-		// mode plays once and then HOLDS ITS LAST FRAME forever, which is what
-		// the project owner reported on 2026-08-09: "at the end of his basic
-		// attack animation he holds the final frame till he attacks again".
-		// Recording when it ends is what lets UpdateLoopingAnimation take the
-		// mesh back and put a resting pose on.
+		// AND ITS END RECORDED, which `UpdateLoopingAnimation` reads to start the next clip of a combo or choose the
+		// loop again. In single-node mode a one-shot held its last frame until something replaced it -- the owner's
+		// report of 2026-08-09, "at the end of his basic attack animation he holds the final frame till he attacks
+		// again" -- and this record is still what ends the one-shot's claim on the creature.
 		if (const UWorld* World = GetWorld())
 		{
-			OneShotEndsAtSeconds = World->GetTimeSeconds() + Length / Rate;
+			OneShotEndsAtSeconds = World->GetTimeSeconds() + Seconds;
 		}
 
 		// CLEARED SO THE LOOP RESTARTS AFTERWARDS. UpdateLoopingAnimation only
@@ -840,11 +843,11 @@ bool ACataclysmAbyssalWardenCharacter::ResolveAnimationBlueprint(
 				AnimationBlueprintPath);
 		}
 
-		// SAID OUTRIGHT RATHER THAN LEFT AT THE DEFAULT. A skeletal mesh
-		// component starts in single-node mode, so this line changes nothing
-		// today -- and it is what stops the fallback silently breaking if that
-		// default ever changes, and what makes the intent readable.
-		MeshComponent->SetAnimationMode(EAnimationMode::AnimationSingleNode);
+		// THE FALLBACK IS `UCataclysmCreatureAnimInstance` SINCE ISSUE #2976, which plays the loop under a slot and the
+		// swings and hit reactions in it, blended; the hit reactions are additive clips, which single-node mode showed
+		// on the reference pose. With no skeletal mesh asset (no art) it puts nothing on, and the mesh stays in the
+		// single-node mode it starts in, where nothing plays either.
+		UCataclysmCreatureAnimInstance::UseOn(MeshComponent);
 		return false;
 	}
 

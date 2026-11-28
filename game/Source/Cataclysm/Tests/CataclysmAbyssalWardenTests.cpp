@@ -12,6 +12,7 @@
 #include "AbilitySystem/CataclysmTelegraphMarker.h"
 #include "EngineUtils.h"
 #include "Character/CataclysmAbyssalWardenCharacter.h"
+#include "Character/CataclysmCreatureAnimInstance.h"
 #include "Character/CataclysmEnemyCharacter.h"
 #include "Character/CataclysmEnemyController.h"
 #include "Animation/AnimSequence.h"
@@ -2114,10 +2115,17 @@ bool FCataclysmWardenLooksForItsBlueprintOncePerWorld::RunTest(const FString& Pa
 
 			// AND EVERY ONE STILL GETS THE FALLBACK, which is what lets its swing
 			// and its roar be seen. Asking once must not mean that only the
-			// first Warden is set up.
-			TestEqual(FString::Printf(TEXT("Warden %d plays single clips instead"), Index),
-				static_cast<int32>(Warden->GetMesh()->GetAnimationMode()),
-				static_cast<int32>(EAnimationMode::AnimationSingleNode));
+			// first Warden is set up. THE FALLBACK IS `UCataclysmCreatureAnimInstance`
+			// since issue #2976 slice 2, where the Grux pack gives the mesh an asset;
+			// without the pack there is no asset, no instance is put on, and the mesh
+			// stays in single-node mode.
+			const USkeletalMeshComponent* Mesh = Warden->GetMesh();
+			const bool bFallbackSet = Mesh->GetSkeletalMeshAsset()
+				? UCataclysmCreatureAnimInstance::On(Mesh) != nullptr
+				: Mesh->GetAnimationMode() == EAnimationMode::AnimationSingleNode;
+			TestTrue(FString::Printf(TEXT("Warden %d plays through the fallback (%s)"), Index,
+						 Mesh->GetSkeletalMeshAsset() ? TEXT("the creature instance") : TEXT("single-node, no art")),
+				bFallbackSet);
 		}
 
 		// **THE ASSERTION THAT FAILS ON THE CODE BEFORE ISSUE #1544**, where

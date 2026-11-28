@@ -325,8 +325,11 @@ bool FCataclysmWardenStampedeRunTest::RunTest(const FString&)
 	if (bHasArt)
 	{
 		TestTrue(TEXT("the wind-up shows Stampede"), Warden->LastPlayedAnimation == Warden->StampedeAnimation);
-		TestEqual(TEXT("held still"), Warden->GetMesh()->GetPlayRate(), 0.0f, 0.0001f);
-		TestEqual(TEXT("on its first frame"), Warden->GetMesh()->GetPosition(), 0.0f, 0.0001f);
+		// ON EITHER PLAYBACK: the Warden plays on `UCataclysmCreatureAnimInstance` since issue #2976 slice 2, where the
+		// held frame is the loop under the slot, and `GetPlayRate`/`GetPosition` answer only in single-node mode.
+		TestEqual(TEXT("held still"), UCataclysmCreatureAnimInstance::LoopPlayRate(Warden->GetMesh()), 0.0f, 0.0001f);
+		TestEqual(TEXT("on its first frame"), UCataclysmCreatureAnimInstance::LoopPosition(Warden->GetMesh()), 0.0f,
+				  0.0001f);
 	}
 
 	Warden->UseEnemyAbility(Warden_t::StampedeAbility, nullptr, FVector(Warden_t::StampedeRangeCm, 0.0f, 0.0f));
@@ -339,7 +342,8 @@ bool FCataclysmWardenStampedeRunTest::RunTest(const FString&)
 	if (bHasArt)
 	{
 		TestTrue(TEXT("the run plays Stampede"), Warden->LastPlayedAnimation == Warden->StampedeAnimation);
-		TestEqual(TEXT("at its authored rate"), Warden->GetMesh()->GetPlayRate(), 1.0f, 0.0001f);
+		TestEqual(TEXT("at its authored rate"), UCataclysmCreatureAnimInstance::OneShotPlayRate(Warden->GetMesh()), 1.0f,
+				  0.0001f);
 		TestEqual(TEXT("for as long as the run lasts"),
 				  Warden->OneShotEndsAtSeconds - static_cast<float>(World->GetTimeSeconds()), RunSeconds, 0.01f);
 	}
