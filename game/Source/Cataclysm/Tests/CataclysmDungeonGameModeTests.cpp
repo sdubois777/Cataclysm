@@ -2080,6 +2080,10 @@ bool FCataclysmDungeonModeHordeWavesTest::RunTest(const FString& Parameters)
 	{
 		return false;
 	}
+	// TWICE THE OTHER HORDE TESTS' TENTH, so the first wave is at least ten and its tenth (rule 2, below) is above
+	// zero. Issue #2992 (2026-11-28) halves each pack of a wave, which took this wave from ten or more to nine at a
+	// tenth of the density, and a wave under ten has a threshold of nought.
+	Mode->EnemyScale = 0.2f;
 
 	if (!TestTrue(TEXT("the first floor was reached"), Mode->GoToFloor(1)))
 	{
