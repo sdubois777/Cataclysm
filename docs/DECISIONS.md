@@ -2,6 +2,40 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-11-28 — The pause screen has a Quit to Desktop button, which closes the game and writes no save of its own (#2986)
+
+**Affects:** `game/Source/Cataclysm/Interface/CataclysmPauseScreenWidget.h` and `.cpp` (`QuitText`, `PressQuit`,
+`QuitWaitsForSavesSeconds`, `QuitHookForTests`, `BuildTreeIfNeeded`); `game/Source/Cataclysm/Save/CataclysmSaveStorage.h`
+and `.cpp` (`NumWritesInFlight`); two tests in `game/Source/Cataclysm/Tests/CataclysmPauseTests.cpp`.
+
+**The owner, 2026-11-28, verbatim:** "throw in a exit button into the esc screen ... so I can close the game without alt
+f4". Until now the pause screen (the entry of 2026-11-24 below) had only Resume, because the owner had asked for the
+actions that already existed.
+
+**What was built.** A second button, **Quit to Desktop**, under Resume. It asks the engine to quit as its own quit path
+does (`UKismetSystemLibrary::QuitGame` with `EQuitPreference::Quit`).
+
+**No save of its own.** `docs/Save_System_Design.md`, section 6, re-read on 2026-11-28 before building: "there is no
+manual save", and "quitting from a pause keeps what the last write held, as quitting at any other moment does". Saves
+are written asynchronously (`AsyncSaveGameToSlot` on a task pipe), so the button waits while any write is running
+(`FCataclysmSaveStorage::NumWritesInFlight`), **up to 2 seconds** -- the load code's figure for the same wait, ruled by
+the coordinating session -- then quits anyway and logs how many were still running. No confirmation prompt: the owner
+did not ask for one.
+
+**Tests:** `Cataclysm.Pause.ThePauseScreenHasResumeAndQuitToDesktop` builds the screen's tree and finds both buttons, by
+name, with their words, Quit under Resume. `Cataclysm.Pause.QuitToDesktopWaitsForASaveWriteAndAsksTheEngineToQuit`
+presses Quit through `QuitHookForTests`, since a test cannot let the editor exit: with no write running it asks at once
+(the control), and with an 8 MB example record's write queued just before the press it asks only once none is running.
+If that write has already finished when Quit is pressed, the test reports a skipped half rather than passing on a wait
+it did not exercise.
+
+**Not shown by any test:** a real click in the packaged game closing it, and the next launch resuming from the last
+save. The coordinating session checks that after packaging.
+
+**Not compiled and not run when this was written.**
+
+---
+
 ## 2026-11-28 — The Corrupted Sentinel, Hellhound, Abyssal Warden, Gatekeeper and Succubus play on the creature animation instance too, and no clip anywhere is played in single-node mode outside its helper (#2976, slice 2)
 
 **Affects:** `CataclysmCorruptedSentinelCharacter.cpp`, `CataclysmHellhoundCharacter.cpp`,

@@ -25,9 +25,13 @@ class UButton;
  * can act on a click while it is paused, since Enhanced Input triggers no action then, but a press that reached the
  * game would still be remembered by the controller's left-button state and acted on after the pause.
  *
- * ONLY RESUME, AND THAT IS WHAT THE GAME HAS. The owner asked for the actions that already exist; the save design says
- * "there is no manual save" (`docs/Save_System_Design.md`, section 6), and no way back to the character select screen
- * exists from inside a level but the hand-over a trip makes, which writes no floor. `docs/DECISIONS.md`, 2026-11-24.
+ * RESUME AND QUIT TO DESKTOP. On 2026-11-24 it had only Resume: the owner asked for the actions that already exist; the
+ * save design says "there is no manual save" (`docs/Save_System_Design.md`, section 6), and no way back to the character
+ * select screen exists from inside a level but the hand-over a trip makes, which writes no floor. On 2026-11-28 the
+ * owner asked for a way to close the game "without alt f4" (issue #2986): Quit to Desktop closes it as the engine's own
+ * quit does. IT WRITES NO SAVE OF ITS OWN, because quitting from a pause "keeps what the last write held, as quitting
+ * at any other moment does" (section 6); it waits up to `QuitWaitsForSavesSeconds` for any write already running, so
+ * the quit never cuts one off. `docs/DECISIONS.md`, 2026-11-24 and 2026-11-28.
  */
 UCLASS()
 class CATACLYSM_API UCataclysmPauseScreenWidget : public UUserWidget
@@ -38,7 +42,25 @@ public:
 	/** The words on the screen. Static so a test reads them: a test has no Slate to draw them. */
 	static const TCHAR* TitleText;
 	static const TCHAR* ResumeText;
+	static const TCHAR* QuitText;
 	static const TCHAR* HintText;
+
+	/** The names the two buttons are built under, so a test finds them in the widget tree. */
+	static const FName ResumeButtonName;
+	static const FName QuitButtonName;
+
+	/**
+	 * How long Quit to Desktop waits for a save write already running before it closes the game anyway, and logs that
+	 * one was still running. The load code's figure for the same wait (`ACataclysmGameMode::LoadThePendingCharacter`);
+	 * ruled by the coordinating session, 2026-11-28 (issue #2986).
+	 */
+	static constexpr double QuitWaitsForSavesSeconds = 2.0;
+
+	/**
+	 * Called instead of the engine's quit when set, with the save writes still running when it was reached: a test
+	 * cannot let the editor exit. Null in the game. Issue #2986.
+	 */
+	static TFunction<void(int32 WritesStillRunning)> QuitHookForTests;
 
 	/** Above every other screen, so the pause is what a player sees and what a click lands on. */
 	static constexpr int32 PauseScreenZOrder = 50;
@@ -55,6 +77,17 @@ public:
 	 */
 	bool PressResume();
 
+	/**
+	 * What the Quit to Desktop button does, separated from the click for the same reason: waits up to
+	 * `QuitWaitsForSavesSeconds` while any save write is running (`FCataclysmSaveStorage::NumWritesInFlight`), then asks
+	 * the engine to quit (`UKismetSystemLibrary::QuitGame` with `EQuitPreference::Quit`), or calls `QuitHookForTests`.
+	 * Writes nothing itself. Returns the save writes still running when the quit was asked for.
+	 */
+	int32 PressQuit();
+
+	/** Builds the dim, the panel, the lines and the buttons if they are not built yet. Public so a test can build them. */
+	void BuildTreeIfNeeded();
+
 protected:
 	//~ UUserWidget
 	virtual TSharedRef<SWidget> RebuildWidget() override;
@@ -63,16 +96,27 @@ protected:
 	//~ End UUserWidget
 
 private:
-	/** The dim, the panel, the three lines and the button, made once. */
+	/** The dim, the panel, the lines and the two buttons, made once. */
 	void BuildPauseTree();
+
+	/** One button in the screen's style, under `Name`, with `Label`, added to `Column`. */
+	UButton* AddButton(class UVerticalBox* Column, FName Name, const TCHAR* Label);
 
 	/** Bound to the button's click. Forwards to `PressResume`. */
 	UFUNCTION()
 	void HandleResumeClicked();
 
+	/** Bound to the Quit to Desktop button's click. Forwards to `PressQuit`. */
+	UFUNCTION()
+	void HandleQuitClicked();
+
 	/** The Resume button, kept so `NativeConstruct` can bind it. */
 	UPROPERTY()
 	TObjectPtr<UButton> ResumeButton = nullptr;
+
+	/** The Quit to Desktop button, kept so `NativeConstruct` can bind it. */
+	UPROPERTY()
+	TObjectPtr<UButton> QuitButton = nullptr;
 
 	/** Weak: the screen can outlive its controller across a level change, and a click then does nothing. */
 	TWeakObjectPtr<ACataclysmPlayerController> Resumer;
