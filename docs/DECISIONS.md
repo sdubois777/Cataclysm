@@ -2,6 +2,153 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-11-28 — The War weapon skills, slice WS1: nineteen War skills gain their shape, Earthquake among them, and Colossus casts it (issue #2972)
+
+**Affects:**
+- `tools/reapply_war_skills_workbook.py`, new: the War skill rows' Shape, Shape Params and ruled rewordings in
+  `docs/All_Things_Cataclysm.xlsx`, Weapon Skills, found by weapon, damage type and slot. A `BUILT` set of code pieces
+  decides which rows get a shape, as `tools/reapply_death_skills_workbook.py` does (issue #2885), whose helpers it
+  reuses. `game/Data/WeaponSkills.csv`. **The editor step must rebuild `DT_WeaponSkills` and `DT_PassiveEffects`.**
+- `tools/reapply_war_trees_data_rows_workbook.py`: Colossus's row (`WS1_NODES`). `game/Data/PassiveEffects.csv`.
+- Engine:
+  - `CataclysmSkillShape.h` and `.cpp`: the five keys W1 to W5;
+  - `CataclysmSkillTemplate.h` and `.cpp`: `ApplyStatedHitMarksTo`, the ailment's chance and magnitude, and a free
+    start's radius share in `AreaOfEffectMultiplier`;
+  - `CataclysmSkillTemplates.cpp`: the marks laid by every blow;
+  - `CataclysmGameplayAbility.h`: `FreeRepeatRadiusShare`;
+  - `CataclysmTriggeredSkill.h` and `.cpp`: `Trigger`'s radius share and `FindSkillRowNamed`;
+  - `CataclysmStatPipeline.h`, `CataclysmAbilitySystemComponent.h` and `.cpp`, and `CataclysmItem.cpp`: Colossus's
+    action;
+  - `CataclysmPassiveTreeWidget.h` and `.cpp`: a test-only effect table for the "not built yet" tool tip;
+  - `tools/generate_datatables.py`: the keys and the action, each with its refusals.
+- Tests: `CataclysmWarSkillsTests.cpp`, new (`Cataclysm.WarSkills.`, four tests); `CataclysmWarVowsV2aTests.cpp`;
+  `test_a_skill_deals_the_damage_its_description_states.py` (Annihilator's 300% is its closing hit),
+  `test_stun_durations_are_stated.py` (an `Immune` key naming Stun is immunity), `sim/cataclysm_sim/enemy_abilities.py`
+  (the eight new riders), `CataclysmUndesignedSkill.h` (34 undesigned), and the pins: 1,232 passive rows, 661 nodes,
+  225 War tree rows on 118 nodes; `docs/README.md`.
+
+### SAID FIRST
+
+- **WINDOW 1 (war-skills-w1) HAS RUN**, on 2026-11-28, on WS1 and W12 (the rest of WS2 moved to window 2 by the
+  coordinating session's ruling). "WINDOW 1" at the end of this entry has every figure. Its first runs found a real bug
+  (Colossus would never have cast Earthquake) and eight tests that named a live War row as unbuilt; both are fixed, and
+  the last whole suite performed the 6,166 tests predicted, all passing.
+- **RECOIL DASH IS HELD** (2H Crossbow Movement, "propel yourself backward 6 meters"), under a new piece, W12, a dash
+  away from the aim. As a plain Blink, which goes toward the aim, it would be a 6 m gap-closer, shorter than every
+  Movement skill, and three enemy designs are measured against the shortest one (the Succubus's 8 m, the Abyssal
+  Warden's 8 m charge, the 6.5 m telegraph cap). Sent to the coordinating session for its ruling.
+- **THE TWO SKILL NAMES ARE RENAMED.** They were an open question for the owner, because names are creative. The owner
+  answered on 2026-11-28, verbatim: "Rename them, your call". The names are the coordinating session's choice, checked
+  against `game/Data` and `docs` on development, where neither appears:
+  - the Warhammer Ultimate, "Cataclysm" (the game's own name), is now **Worldbreaker**;
+  - the Fist Ultimate, "Unstoppable Force" (the name of the Berserker keystone `Berserker_dw_ks_002`), is now **Unchained
+    Fury**. The keystone, and the Bulwark node `Bulwark_basic_jg_stem_005`, keep "Unstoppable Force".
+  Written by `tools/reapply_war_skills_workbook.py` (`RENAMES`, the Skill Name column only; the row keys are unchanged).
+
+### THE RULINGS (the coordinating session, 2026-11-28, under the owner's delegation of details)
+
+The plan (53 War skill rows with no shape: 10 data, 16 needing one small key, 27 needing engine work; two windows of two
+slices each) was accepted with these readings:
+1. A bleed "for 10 seconds" or "for 8 seconds" runs on Bleed's own clock, and the sentence is reworded. The design's
+   Bleed lasts 5 s and stops after 4 s of movement, so 10 s cannot happen.
+2. "Staggered for N seconds" is the Staggered state for N seconds, not a stun.
+3. "Bleed at double / 15 times its normal damage" multiplies the bleed's damage. It does not add stacks.
+4. Ranges of 20 m and 15 m are cut to 14 m, as the Death ranges were.
+5. Annihilator's 300 is its final hit (`FinalHitPercent=300`); its ticks take the slot's figure, as Pyroclasm's do.
+6. A movement-only slow becomes Cripple, reworded "move and attack N% slower". Entangle's two figures become one, 50.
+7. Battle Rage: a kill refills the full 8 seconds (slice WS2).
+8. Executioner's Arc: bosses are exempt from the kill (slice WS4).
+9. Sundering Throw: the sword returns by itself after 5 seconds (slice WS2).
+10. Cavalry Charge sets off skill traps only (slice WS2).
+11. Artillery Barrage's "do not count towards your trap limit" names a cap the owner removed on 2026-11-20; it is
+    reworded "reserve no Fervour" (slice WS3).
+- **Earthquake**: as written below, including the 2 m, 5 s ground zone, which is my judgement because the sentence says
+  only "at the impact point".
+- **Colossus**: as below.
+
+### THE FIVE KEYS (W1 to W5), each laid on a landed blow wherever a row's stated Ailment is
+
+| Key | What it does |
+|---|---|
+| `AilmentChance` (W1) | the per cent chance the stated Ailment lands, rolled per blow; pinned by `Cataclysm.SkillAilmentRoll` |
+| `AilmentMagnitude` (W2) | the stated Ailment at that many times its normal damage |
+| `ArmourRemoved`, `ArmourRemovedDuration`, `ArmourRemovedCap` (W3) | a placed stack removing that per cent of armour for that many seconds, keyed by the skill; one stack unless a cap says more, 0 for no cap |
+| `DamageTakenIncreased`, `DamageTakenIncreasedDuration` (W4) | a placed stack of that per cent more damage taken from all sources for that many seconds |
+| `Stagger` (W5) | the Staggered state for that many seconds, through `ApplyStagger` |
+
+### THE NINETEEN ROWS
+
+The nine data rows are Siege Bolt, Artillery Strike, Headlong Charge, Suppressing Fire, Bull Rush, Spinning
+Axe, Leaping Cleave, Shield Charge and Skirmish. The ten rows on W1 to W5 are Cleaving Blow, Thrown Axe, Bolas, Savage
+Leap, Annihilator, Warlord's Decree, Rending Strike, Earthquake, Catapult Stone and Entangle. Every figure a sentence
+does not state (a radius, a speed, a duration) is a judgement of the writing session, taken from the nearest shaped
+precedent row and named in the script's comments.
+
+**Earthquake** (`War_Warhammer_Heavy`): Strike, `Radius=6; Angle=360; GroundRadius=2; GroundDuration=5; GroundPercent=20;
+Stagger=0.5; ArmourRemoved=20; ArmourRemovedDuration=6`.
+- The fissure is the ground zone, not `Terrain=Fissure`, which knocks down whoever crosses it and deals no damage.
+
+### COLOSSUS
+
+`Berserker_twoh_ks_001`, the owner's ruling of 2026-11-27: "I think I wanted that to act like a passive trigger that uses
+the earthquake skill regardless of if they have the skill".
+- **The row:** `cast_earthquake_by_fervour` 25 on `movement_skill_ends`, under `in_wrath` and
+  `wielding_two_handed_weapon`.
+- **What it does:** where the wearer stands as the movement skill ends, Earthquake is cast on the next tick, free,
+  through `UCataclysmTriggeredSkill::Trigger`, whatever weapon is held.
+- **Next tick, because** the event can come inside an ability's activation, where a grant is refused.
+- **Its share** is read as the movement ends: 25% at an empty pool, rising in a straight line to 100% at a full one. It
+  scales the damage (`DamageShare`) and the area (the new `RadiusShare`, read by `AreaOfEffectMultiplier`).
+- **The test that used Colossus as its node with no row** (`Cataclysm.WarVowsV2a.APassiveNodeOrOptionWithNoRowSaysItIsNotBuiltYet`)
+  now takes Colossus's row out of its copy of the table. No node in the loaded table is without a row any more.
+
+
+### W12, RECOIL DASH (accepted 2026-11-28, built in slice WS2, measured in window 1)
+
+`Backward=1` on a Blink sends the move its whole range away from the aim point (`UCataclysmMovementSkill::
+BackwardDestination`; away from the facing when aimed at its own feet), and Shadow Step does not redirect it. A backward
+blink is no gap-closer, so the three checks measured against the shortest gap-closer (the Succubus's 8 m, the Abyssal
+Warden's 8 m charge, the 6.5 m telegraph cap) leave it out. Twenty War rows are now shaped; 33 skills are undesigned.
+
+### WINDOW 1 (war-skills-w1), 2026-11-28
+
+**First run, at 88045bb26 then fc612ab60:**
+- The first build failed in `CataclysmWarSkillsTests.cpp` alone: the parser's class is `UCataclysmSkillShapes` (8222099ee).
+- `Cataclysm.WarSkills.` alone failed 2 of 5, both at the row lookup. **A real bug:** `UCataclysmTriggeredSkill::
+  FindSkillRowNamed` compared the skill's shown name ("Earthquake") with the row key (`War_Warhammer_Heavy`), so Colossus
+  would never have cast. It compares `RowName` (fc612ab60). The function is new in this branch; its only callers pass
+  row keys. Then 5 of 5.
+- The whole suite performed 6,163 and failed 8: tests that named a War row WS1 shaped as their unbuilt example, or pinned
+  War's wild-magic counts. My omission: I had not swept the tests for the rows the slice shaped.
+
+**The fix, as the coordinating session ruled under the owner's rule to fix fragile tests now (issue #2928):** an unbuilt
+example is made in the test, from a row copy with its Shape emptied, and a figure the data drives is derived from the
+loaded table with a non-zero control. Nine tests (the eight and the skill pool fill-order test, found in the sweep).
+Two test-only hooks, null by default and null in play: `ACataclysmDungeonGameMode::WildMagicSkillTableForTests` (read by
+`DungeonGameModeWildMagicPoolOf` through `OnSkillWasUsed`, `MakeTheWildMagicTrigger` and `LiveCountsForTheFloor`) and
+`ACataclysmConsumptionDoubleCharacter::WeaponSkillTableForTests` (read by `WearThePlayersBuild`).
+
+**The re-run, at 6e75209ee** (development 219f5e3ac merged; the two renames in `DT_WeaponSkills`):
+- Build: `Succeeded - 62 actions, 59 files compiled`. The editor asset step changed only `DT_WeaponSkills`;
+  `test_datatable_assets_are_current.py` passed (18).
+- `Cataclysm.WarSkills.` alone: 5 performed, 5 succeeded, 0 saves.
+- Whole suite: `Tests: 6166 tests performed, 6166 succeeded, 0 failed. 66 skipped part of what they check`;
+  `Test saves: 898 written and deleted, 0 left behind`. As predicted.
+- Python, beside it: 9,767 passed, 10 skipped, 0 failed; the JUnit file agrees (9,777 tests, 0 failures, 0 errors).
+- Combined proof (`prove_cpp_guard`, prefix `Cataclysm.WarSkills.`, three breaks in one call): PROVED. With the breaks
+  in, 5 performed, 2 succeeded, and exactly the three registered failed; restored, 5 of 5.
+
+| Break | Named failure |
+|---|---|
+| the stagger laid for 0 s (`ApplyStatedHitMarksTo`) | ALandedBlowLaysTheArmourRemovedTheDamageTakenAndTheStagger |
+| the backward blink lands toward the aim (`BackwardDestination`) | ABackwardBlinkLandsItsRangeAwayFromTheAim |
+| Colossus's Fervour share halved (`ColossusShare`) | ColossusFindsEarthquakeAndScalesItByTheFervourHeld |
+
+**Not covered:** the proof guards the stagger only, not the armour removed or the damage taken laid beside it; Colossus's
+trigger firing in play (a movement skill ending in Wrath) has no test, only its share and its row lookup; the ailment's
+chance and magnitude are tested and not proved.
+---
+
 ## 2026-11-28 — Creatures play additive clips into a slot over their loop, through one C++ animation instance, and single-node play refuses an additive clip (#2976, slice 1: the Imp)
 
 **Affects:**
@@ -139251,15 +139398,15 @@ problem. Counted from the table on 2026-10-04:
 
 | Reason a skill is left out | Demonic | War | A row that shows it |
 |---|---|---|---|
-| No shape: it does nothing | 0 | 53 | every undesigned War skill |
-| Movement shape: it moves the character somewhere the player did not choose | 13 | 3 | Flashpoint |
+| No shape: it does nothing | 0 | 33 | every undesigned War skill |
+| Movement shape: it moves the character somewhere the player did not choose | 13 | 9 | Flashpoint |
 | Aura: a toggle with an upkeep | 2 | 1 | Conflagration |
 | Summon or Deployable: it reserves Fervour and counts against a most-active figure | 2 | 3 | Summon Imp |
-| Tagged `Type.Channel`, or it has a charge time: it waits for a key release that never comes | 3 | 0 | Pyroclasm, Backswing, The Whole Weight |
+| Tagged `Type.Channel`, or it has a charge time: it waits for a key release that never comes | 3 | 2 | Pyroclasm, Backswing, The Whole Weight |
 | It plants the character's weapon | 1 | 0 | Buried Fire |
 | It refuses unless a condition holds (`Requires`) | 3 | 0 | Touch Off, Unbroken, Slipstream |
 | It costs health, which a free use does not pay | 1 | 0 | Blood Pyre |
-| **In the pool** | **31** | **1** | |
+| **In the pool** | **31** | **13** | |
 | Named skills | 56 | 61 | |
 
 The 31 are 13 Strikes, 8 Projectiles, 7 Self Buffs and 3 Debuffs. **War's pool is one skill, Shield Bash, because 54
@@ -139268,6 +139415,15 @@ floor panel says how many skills the pool holds, so a War player is told.
 
 **On 2026-11-25 War's "No shape" went from 54 to 53 and its "Aura" from 0 to 1**, when Blood and Iron was built as an
 Aura (the damage-type auras, bundle 1). The pool is unchanged, Shield Bash alone. The test and this table moved together.
+
+**Since 2026-11-28 the test derives War's counts from the loaded table, and the War column above is a record of
+2026-11-28** (issue #2928, the War weapon skills' window 1). That window shaped twenty War rows: no shape 33, movement
+9, channelled or held 2, in the pool 13, which is what the table now holds. War's rows are being shaped slice by slice
+and every slice moved the pins, so `WildMagicPoolIsCountedFromTheRealTableAndEachExclusionNamesWhatItRemoved` now counts
+each War reason from the rows' own fields and checks that the rule sorts them the same way, with a control that War's
+pool holds at least one skill. This column is not kept current; Demonic's is still pinned and still moves with the test.
+The two tests that were built on War's pool of one now make a pool of one from a copy of the table
+(`ACataclysmDungeonGameMode::SetWildMagicSkillTableForTests`).
 
 ### Rulings, each a labelled judgement of 2026-10-04
 
