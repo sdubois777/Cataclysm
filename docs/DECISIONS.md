@@ -121,12 +121,16 @@ Warden's 8 m charge, the 6.5 m telegraph cap) leave it out. Twenty War rows are 
 - The whole suite performed 6,163 and failed 8: tests that named a War row WS1 shaped as their unbuilt example, or pinned
   War's wild-magic counts. My omission: I had not swept the tests for the rows the slice shaped.
 
-**The fix, as the coordinating session ruled under the owner's rule to fix fragile tests now (issue #2928):** an unbuilt
-example is made in the test, from a row copy with its Shape emptied, and a figure the data drives is derived from the
-loaded table with a non-zero control. Nine tests (the eight and the skill pool fill-order test, found in the sweep).
-Two test-only hooks, null by default and null in play: `ACataclysmDungeonGameMode::WildMagicSkillTableForTests` (read by
-`DungeonGameModeWildMagicPoolOf` through `OnSkillWasUsed`, `MakeTheWildMagicTrigger` and `LiveCountsForTheFloor`) and
-`ACataclysmConsumptionDoubleCharacter::WeaponSkillTableForTests` (read by `WearThePlayersBuild`).
+**The fix, as the coordinating session ruled under issue #2928 ("survey the test suites, then cut duplicate and
+pinned-number tests"):** an unbuilt example is made in the test, from a row copy with its Shape emptied, and a figure the
+data drives is derived from the loaded table with a non-zero control. Nine tests (the eight and the skill pool
+fill-order test, found in the sweep). THREE test-only hooks, each null by default and null in play:
+`ACataclysmDungeonGameMode::WildMagicSkillTableForTests` (read by `DungeonGameModeWildMagicPoolOf` through
+`OnSkillWasUsed`, `MakeTheWildMagicTrigger` and `LiveCountsForTheFloor`),
+`ACataclysmConsumptionDoubleCharacter::WeaponSkillTableForTests` (read by `WearThePlayersBuild`), and
+`UCataclysmPassiveTreeWidget::EffectTableForTests` (read in place of `LoadEffectTable()` for a node's "not built yet" tool
+tip; added in slice WS1 when Colossus gained its row). This said "two" until the coordinating session's review of PR
+#2987.
 
 **The re-run, at 6e75209ee** (development 219f5e3ac merged; the two renames in `DT_WeaponSkills`):
 - Build: `Succeeded - 62 actions, 59 files compiled`. The editor asset step changed only `DT_WeaponSkills`;
