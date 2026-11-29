@@ -1575,6 +1575,10 @@ public:
 	 * that enemy (a judgement, the Special trap's ruled "centered on the triggering enemy" made every W8 trap's). A
 	 * Projectile flies FROM THE TRAP at that enemy, as Bolt Trap "fires a bolt at the first enemy"; cast from the enemy's
 	 * place it would have nowhere to fly.
+	 *
+	 * AND A ROW WHOSE `ForcedMovement` NAMES Pull OR Drag CASTS FROM THE TRAP TOO (ruled 2026-11-28, Snare Line): its
+	 * pull goes toward where the cast is made, so cast from its enemy it would haul that enemy to itself. The definition
+	 * carries the reason in full. No other row is changed.
 	 */
 	static bool RowTrapCastsFromItsEnemy(const FCataclysmWeaponSkill& Row);
 

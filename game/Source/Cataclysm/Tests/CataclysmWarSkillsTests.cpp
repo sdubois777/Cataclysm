@@ -1737,12 +1737,12 @@ namespace CataclysmWarSkillsTest
 		TEXT("PlacesTrap=1; TriggerRadius=3; Range=14; Radius=0.5; Speed=3000; ForcedMovement=Pin; "
 			 "ForcedMovementDuration=2");
 	const TCHAR* const ProximityMineCell = TEXT("PlacesTrap=1; ArmingSeconds=0.5; Radius=3; Angle=360; Ailment=Bleed");
+	// SNARE LINE AND IMPALER AS THE RULINGS OF 2026-11-28 MADE THEM DISTINCT.
 	const TCHAR* const SnareLineCell =
-		TEXT("PlacesTrap=1; TriggerRadius=1.5; Radius=1; Angle=360; MaxTargets=1; ForcedMovement=Pin; "
+		TEXT("PlacesTrap=1; TriggerRadius=4; Radius=4; Angle=360; MaxTargets=1; ForcedMovement=Pull,Pin; "
 			 "ForcedMovementDuration=3; Ailment=Bleed");
 	const TCHAR* const ImpalerCell =
-		TEXT("PlacesTrap=1; TriggerRadius=1.5; Radius=1; Angle=360; MaxTargets=1; ForcedMovement=Pin; "
-			 "ForcedMovementDuration=2");
+		TEXT("PlacesTrap=1; TriggerRadius=1.5; Radius=2; Angle=360; ForcedMovement=Pin; ForcedMovementDuration=2");
 	const TCHAR* const GutWireCell =
 		TEXT("PlacesTrap=1; ArmingSeconds=0; TriggerRadius=1.5; Radius=1; Angle=360; MaxTargets=1; Ailment=Bleed; "
 			 "AilmentMagnitude=2");
@@ -1811,7 +1811,8 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmWarSkillsRowTrapParseTest,
 /**
  * The five rows' cells read with no error and say what their sentences say: each places a trap; Bolt Trap's 3 m detection
  * radius and its 2 s pin; Proximity Mine's 0.5 s arming and 3 m blast; Gut Wire's instant arming and double bleed;
- * Impaler's and Snare Line's 1.5 m radius and their 2 s and 3 s pins. Refused, each with the reason: `PlacesTrap` of
+ * Impaler's 1.5 m trigger, 2 m circle and 2 s pin; Snare Line's 4 m trigger and strike and its 3 s hold (the rulings
+ * of 2026-11-28). Refused, each with the reason: `PlacesTrap` of
  * nought or 2, a radius of nought or below, an arming time below nought, and either figure on a row that places no trap.
  * THE CONTROL: a cell stating none of the three places no trap and keeps the machinery's figures (nought, minus one).
  */
@@ -1841,10 +1842,16 @@ bool FCataclysmWarSkillsRowTrapParseTest::RunTest(const FString&)
 	const FCataclysmSkillShapeParams Impaler = UCataclysmSkillShapes::ParseParams(ImpalerCell, &Error);
 	TestTrue(TEXT("Impaler's cell reads with no error"), Impaler.bValid && Error.IsEmpty());
 	TestEqual(TEXT("its trap is set off within 1.5 m"), Impaler.TrapTriggerRadiusCm, 150.0f, 0.01f);
+	TestEqual(TEXT("its spikes erupt in a 2 m circle"), Impaler.RadiusCm, 200.0f, 0.01f);
+	TestEqual(TEXT("striking every enemy in it, no cap"), Impaler.MaxTargets, 0);
 	TestEqual(TEXT("and pins for 2 seconds"), Impaler.ForcedMovementDuration, 2.0f, 0.001f);
 
 	const FCataclysmSkillShapeParams Snare = UCataclysmSkillShapes::ParseParams(SnareLineCell, &Error);
 	TestTrue(TEXT("Snare Line's cell reads with no error"), Snare.bValid && Error.IsEmpty());
+	TestEqual(TEXT("its trap is set off within 4 m"), Snare.TrapTriggerRadiusCm, 400.0f, 0.01f);
+	TestEqual(TEXT("and its lash reaches 4 m"), Snare.RadiusCm, 400.0f, 0.01f);
+	TestTrue(TEXT("it drags"), Snare.ForcedMovement.Contains(TEXT("Pull")));
+	TestEqual(TEXT("the whole way, stating no distance"), Snare.ForcedMovementDistanceCm, 0.0f);
 	TestEqual(TEXT("it holds its enemy for 3 seconds"), Snare.ForcedMovementDuration, 3.0f, 0.001f);
 
 	const FCataclysmSkillShapeParams Plain = UCataclysmSkillShapes::ParseParams(TEXT("Radius=1; Angle=360"), &Error);
@@ -1880,8 +1887,9 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmWarSkillsRowTrapTriggerTest,
  * Impaler's trap, on a player with NO SLOT CONVERTED into a trap, so only W8 can make it go off. THE FIRST CONTROL: placed
  * with an enemy half a metre from it, its step does nothing while it arms (its 1 s, the machinery's), and the enemy is
  * neither hurt nor pinned. Armed, the next step sets it off: the enemy is hurt and pinned (the row's rider), the trap went
- * off once and is spent, and a second enemy 1.4 m on its other side, inside the trap's radius but outside the 1 m strike
- * centred on the first, is untouched. THE SECOND CONTROL, on a fresh trap: armed with an enemy 2.5 m away -- outside the
+ * off once and is spent, and a second enemy 3 m beyond the first, outside the 2 m circle centred on it (Impaler as ruled
+ * on 2026-11-28; it stood 1.4 m on the trap's other side while the strike was 1 m), is untouched. THE SECOND CONTROL, on a
+ * fresh trap: armed with an enemy 2.5 m away -- outside the
  * row's 1.5 m, inside the machinery's 3 m -- its step does nothing, the enemy is untouched, and the trap stands.
  */
 bool FCataclysmWarSkillsRowTrapTriggerTest::RunTest(const FString&)
@@ -1903,7 +1911,7 @@ bool FCataclysmWarSkillsRowTrapTriggerTest::RunTest(const FString&)
 
 	ACataclysmMinion* Trap = Player.PlaceImpaler(10.0f);
 	ACataclysmEnemyCharacter* Triggering = WarSkillsMonsterAt(World, Player.East(10.5f), NAME_None);
-	ACataclysmEnemyCharacter* OtherSide = WarSkillsMonsterAt(World, Player.East(8.6f), NAME_None);
+	ACataclysmEnemyCharacter* OtherSide = WarSkillsMonsterAt(World, Player.East(13.5f), NAME_None);
 	if (!TestTrue(TEXT("set-up: a trap and two enemies"), Trap && Triggering && OtherSide))
 	{
 		return false;
@@ -1927,7 +1935,7 @@ bool FCataclysmWarSkillsRowTrapTriggerTest::RunTest(const FString&)
 	TestTrue(FString::Printf(TEXT("the enemy that set it off is hurt (%.1f)"), WarSkillsHealthLost(Triggering)),
 			 WarSkillsHealthLost(Triggering) > 0.0f);
 	TestTrue(TEXT("and pinned, the row's rider"), UCataclysmSkillEffects::IsPinned(Triggering));
-	TestEqual(TEXT("the enemy on its other side, outside the strike centred on the first, is untouched"),
+	TestEqual(TEXT("the enemy 3 m beyond it, outside the 2 m circle centred on the first, is untouched"),
 			  WarSkillsHealthLost(OtherSide), 0.0f, 0.01f);
 	TestFalse(TEXT("nor pinned"), UCataclysmSkillEffects::IsPinned(OtherSide));
 	TestTrue(TEXT("and the trap is spent"), WarSkillsTrapIsSpent(Trap));
@@ -2003,6 +2011,12 @@ bool FCataclysmWarSkillsRowTrapFiguresTest::RunTest(const FString&)
 			  ACataclysmMinion::SkillTrapTriggerRadiusCm, 0.01f);
 	TestFalse(TEXT("a Projectile's trap fires from the trap"), ACataclysmMinion::RowTrapCastsFromItsEnemy(Bolt));
 	TestTrue(TEXT("a Strike's casts from its enemy"), ACataclysmMinion::RowTrapCastsFromItsEnemy(Mine));
+	TestFalse(TEXT("but a Strike that pulls, Snare Line's, casts from the trap (ruled 2026-11-28)"),
+			  ACataclysmMinion::RowTrapCastsFromItsEnemy(WarSkillsTrapRow(
+				  SnareLineCell, ECataclysmSkillShape::Strike, ECataclysmAbilitySlot::Special, TEXT("Snare Line"))));
+	TestTrue(TEXT("and Impaler, which only pins, casts from its enemy"),
+			 ACataclysmMinion::RowTrapCastsFromItsEnemy(WarSkillsTrapRow(
+				 ImpalerCell, ECataclysmSkillShape::Strike, ECataclysmAbilitySlot::Heavy, TEXT("Impaler"))));
 	TestEqual(TEXT("all four count among the player's skill traps"),
 			  ACataclysmMinion::SkillTrapsOf(Player.Character).Num(), 4);
 
@@ -2102,6 +2116,218 @@ bool FCataclysmWarSkillsRowTrapPressTest::RunTest(const FString&)
 	Player.System->TryActivateAbility(Plain->GetCurrentAbilitySpecHandle(), /*bAllowRemoteActivation=*/false);
 	TestEqual(TEXT("control: the same strike without the trap keys places no trap"),
 			  ACataclysmMinion::SkillTrapsOf(Player.Character).Num(), 1);
+	return true;
+}
+
+// ---------------------------------------------------------------------------
+// Snare Line and Impaler made distinct: the owner's "Yes, make them distinct (Rec.)" and the coordinating session's
+// rulings of 2026-11-28. A row trap that pulls or drags casts from the trap (`ACataclysmMinion::RowTrapCastsFromItsEnemy`).
+// ---------------------------------------------------------------------------
+
+namespace CataclysmWarSkillsTest
+{
+	/** The seconds `Creature`'s longest running pin has left, or nought: the pin rides on a gameplay effect. */
+	float WarSkillsPinSecondsLeft(const AActor* Creature)
+	{
+		const UAbilitySystemComponent* System = UCataclysmTargeting::AbilitySystemOf(Creature);
+		if (!System)
+		{
+			return 0.0f;
+		}
+		FGameplayTagContainer Wanted;
+		Wanted.AddTag(UCataclysmSkillEffects::PinnedTag());
+		float Longest = 0.0f;
+		for (const float Seconds :
+			 System->GetActiveEffectsTimeRemaining(FGameplayEffectQuery::MakeQuery_MatchAnyOwningTags(Wanted)))
+		{
+			Longest = FMath::Max(Longest, Seconds);
+		}
+		return Longest;
+	}
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmWarSkillsImpalerCircleTest,
+	"Cataclysm.WarSkills.ImpalersSpikesPinEveryEnemyWithinTwoMetresOfTheEnemyThatSetItOff",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * Impaler as ruled: "When an enemy walks over it, spikes erupt in a 2 meter circle, dealing heavy physical damage to every
+ * enemy in it and pinning them in place for 2 seconds." Its trap, armed, set off by an enemy half a metre from it: that
+ * enemy and a second 1.5 m beyond it -- inside the 2 m circle centred on the first, outside the trap's 1.5 m trigger --
+ * are both hurt and both pinned for 2 s, 2 of 2. THE CONTROL: a third enemy 3 m beyond the first, outside the circle (a
+ * body of 48 cm reaches 2.48 m at most), is neither hurt nor pinned. Its own world and trap.
+ */
+bool FCataclysmWarSkillsImpalerCircleTest::RunTest(const FString&)
+{
+	using namespace CataclysmWarSkillsTest;
+	UWorld* World = MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a world"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+	FWarSkillsRowTrapper Player(World, FVector::ZeroVector);
+	if (!TestTrue(TEXT("set-up: a player with no slot converted"), Player.IsUsable()))
+	{
+		return false;
+	}
+	ACataclysmMinion* Trap = Player.PlaceImpaler(10.0f);
+	ACataclysmEnemyCharacter* Triggering = WarSkillsMonsterAt(World, Player.East(10.5f), NAME_None);
+	ACataclysmEnemyCharacter* Beside = WarSkillsMonsterAt(World, Player.East(12.0f), NAME_None);
+	ACataclysmEnemyCharacter* Beyond = WarSkillsMonsterAt(World, Player.East(13.5f), NAME_None);
+	if (!TestTrue(TEXT("set-up: Impaler's trap and three enemies"), Trap && Triggering && Beside && Beyond))
+	{
+		return false;
+	}
+	TestTrue(TEXT("set-up: Impaler's row casts from its enemy"),
+			 ACataclysmMinion::RowTrapCastsFromItsEnemy(Trap->SkillTrapOwnRow));
+
+	Trap->BeginSkillTrapArming(0.0f);
+	if (!TestTrue(TEXT("armed, its step sets it off"), Trap->StepSkillTrap()))
+	{
+		return false;
+	}
+	TestTrue(TEXT("set off by the enemy half a metre from it"), Trap->SkillTrapTriggeringEnemy.Get() == Triggering);
+
+	const int32 PinnedInside = (UCataclysmSkillEffects::IsPinned(Triggering) ? 1 : 0)
+		+ (UCataclysmSkillEffects::IsPinned(Beside) ? 1 : 0);
+	TestEqual(TEXT("2 of the 2 enemies inside the 2 m circle are pinned"), PinnedInside, 2);
+	TestEqual(TEXT("the enemy that set it off, for 2 seconds"), WarSkillsPinSecondsLeft(Triggering), 2.0f, 0.05f);
+	TestEqual(TEXT("and the one 1.5 m beyond it, for 2 seconds"), WarSkillsPinSecondsLeft(Beside), 2.0f, 0.05f);
+	TestTrue(FString::Printf(TEXT("both are hurt (%.1f and %.1f)"), WarSkillsHealthLost(Triggering),
+							 WarSkillsHealthLost(Beside)),
+			 WarSkillsHealthLost(Triggering) > 0.0f && WarSkillsHealthLost(Beside) > 0.0f);
+
+	// THE CONTROL: 3 M BEYOND THE FIRST, OUTSIDE THE CIRCLE.
+	TestFalse(TEXT("control: the enemy 3 m beyond the first is not pinned"), UCataclysmSkillEffects::IsPinned(Beyond));
+	TestEqual(TEXT("control: nor hurt"), WarSkillsHealthLost(Beyond), 0.0f, 0.01f);
+	return true;
+}
+
+// ---------------------------------------------------------------------------
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmWarSkillsSnareLineDragTest,
+	"Cataclysm.WarSkills.SnareLineDragsTheEnemyThatSetItOffToTheTrapAndHoldsItThere",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * Snare Line as ruled: "When an enemy comes within 4 meters, the whip lashes out, drags it back to the trap and holds it
+ * there for 3 seconds". Its trap, armed, with two enemies inside its 4 m: the one that sets it off 2.5 m east of it, the
+ * nearer, and another 3 m west. After the trigger the enemy that set it off -- shown by identity, the trap's own record of
+ * its triggering enemy -- stands within a metre of the trap, is hurt, and is pinned for 3 s. THE CONTROL: the farther
+ * enemy, inside the trap's 4 m and the lash's 4 m but past the cap of one, has not moved, is not pinned and is not hurt.
+ * The trap and the farther enemy's place are read before the trigger, as a trap used up is destroyed. Its own world.
+ */
+bool FCataclysmWarSkillsSnareLineDragTest::RunTest(const FString&)
+{
+	using namespace CataclysmWarSkillsTest;
+	UWorld* World = MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a world"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+	FWarSkillsRowTrapper Player(World, FVector::ZeroVector);
+	if (!TestTrue(TEXT("set-up: a player with no slot converted"), Player.IsUsable()))
+	{
+		return false;
+	}
+	const FCataclysmWeaponSkill Snare = WarSkillsTrapRow(SnareLineCell, ECataclysmSkillShape::Strike,
+														 ECataclysmAbilitySlot::Special, TEXT("Snare Line"));
+	ACataclysmMinion* Trap = ACataclysmMinion::PlaceRowTrap(Player.Character, Snare, Player.East(10.0f));
+	ACataclysmEnemyCharacter* Triggering = WarSkillsMonsterAt(World, Player.East(12.5f), NAME_None);
+	ACataclysmEnemyCharacter* Farther = WarSkillsMonsterAt(World, Player.East(7.0f), NAME_None);
+	if (!TestTrue(TEXT("set-up: Snare Line's trap and two enemies"), Trap && Triggering && Farther))
+	{
+		return false;
+	}
+	const FVector TrapPlace = Trap->GetActorLocation();
+	const FVector FartherBefore = Farther->GetActorLocation();
+	const float TriggeringFrom = FVector::Dist2D(Triggering->GetActorLocation(), TrapPlace);
+	TestTrue(FString::Printf(TEXT("set-up: both inside the trap's 4 m, the one to set it off nearer (%.0f and %.0f cm)"),
+							 TriggeringFrom, FVector::Dist2D(FartherBefore, TrapPlace)),
+			 TriggeringFrom < FVector::Dist2D(FartherBefore, TrapPlace)
+				 && FVector::Dist2D(FartherBefore, TrapPlace) < 4.0f * WarSkillsMetre);
+	TestFalse(TEXT("set-up: Snare Line's row casts from the trap"),
+			  ACataclysmMinion::RowTrapCastsFromItsEnemy(Trap->SkillTrapOwnRow));
+
+	Trap->BeginSkillTrapArming(0.0f);
+	if (!TestTrue(TEXT("armed, its step sets it off"), Trap->StepSkillTrap()))
+	{
+		return false;
+	}
+	TestTrue(TEXT("set off by the nearer enemy"), Trap->SkillTrapTriggeringEnemy.Get() == Triggering);
+
+	// THE ONE DRAGGED IS THE ONE THAT SET IT OFF.
+	const float Dragged = FVector::Dist2D(Triggering->GetActorLocation(), TrapPlace);
+	TestTrue(FString::Printf(TEXT("it is dragged from %.0f cm to within a metre of the trap (%.0f cm)"), TriggeringFrom,
+							 Dragged),
+			 Dragged < WarSkillsMetre);
+	TestTrue(TEXT("and held there, pinned"), UCataclysmSkillEffects::IsPinned(Triggering));
+	TestEqual(TEXT("for 3 seconds"), WarSkillsPinSecondsLeft(Triggering), 3.0f, 0.05f);
+	TestTrue(FString::Printf(TEXT("and hurt (%.1f)"), WarSkillsHealthLost(Triggering)),
+			 WarSkillsHealthLost(Triggering) > 0.0f);
+
+	// THE CONTROL: THE FARTHER ENEMY, PAST THE CAP OF ONE.
+	TestEqual(TEXT("control: the farther enemy has not moved"),
+			  FVector::Dist(FartherBefore, Farther->GetActorLocation()), 0.0, 1.0);
+	TestFalse(TEXT("control: is not pinned"), UCataclysmSkillEffects::IsPinned(Farther));
+	TestEqual(TEXT("control: and is not hurt"), WarSkillsHealthLost(Farther), 0.0f, 0.01f);
+	return true;
+}
+
+// ---------------------------------------------------------------------------
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmWarSkillsRowTrapStrikeCentreTest,
+	"Cataclysm.WarSkills.ARowTrapThatDoesNotPullStillStrikesAroundTheEnemyThatSetItOff",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * THE GUARD ON THE CONDITION, so it cannot widen silently: a Strike row trap that does not pull, Proximity Mine's 3 m
+ * blast, still casts from the enemy that set it off. Its trap, armed, with the enemy that sets it off 2.5 m east of it; a
+ * second enemy 2.5 m beyond that one (5 m from the trap) and a third 2.8 m west of the trap (5.3 m from the first). The
+ * blast centred on the first hurts the second and not the third; a blast centred on the trap would do the opposite.
+ * Bodies of 48 cm reach 3.48 m at most. Its own world and trap.
+ */
+bool FCataclysmWarSkillsRowTrapStrikeCentreTest::RunTest(const FString&)
+{
+	using namespace CataclysmWarSkillsTest;
+	UWorld* World = MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a world"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+	FWarSkillsRowTrapper Player(World, FVector::ZeroVector);
+	if (!TestTrue(TEXT("set-up: a player with no slot converted"), Player.IsUsable()))
+	{
+		return false;
+	}
+	const FCataclysmWeaponSkill Mine = WarSkillsTrapRow(ProximityMineCell, ECataclysmSkillShape::Strike,
+														ECataclysmAbilitySlot::Special, TEXT("Proximity Mine"));
+	ACataclysmMinion* Trap = ACataclysmMinion::PlaceRowTrap(Player.Character, Mine, Player.East(10.0f));
+	ACataclysmEnemyCharacter* Triggering = WarSkillsMonsterAt(World, Player.East(12.5f), NAME_None);
+	ACataclysmEnemyCharacter* BeyondIt = WarSkillsMonsterAt(World, Player.East(15.0f), NAME_None);
+	ACataclysmEnemyCharacter* BesideTheTrap = WarSkillsMonsterAt(World, Player.East(7.2f), NAME_None);
+	if (!TestTrue(TEXT("set-up: Proximity Mine's trap and three enemies"),
+				  Trap && Triggering && BeyondIt && BesideTheTrap))
+	{
+		return false;
+	}
+
+	Trap->BeginSkillTrapArming(0.0f);
+	if (!TestTrue(TEXT("armed, its step sets it off"), Trap->StepSkillTrap()))
+	{
+		return false;
+	}
+	TestTrue(TEXT("set off by the nearer enemy, 2.5 m east"), Trap->SkillTrapTriggeringEnemy.Get() == Triggering);
+	TestTrue(FString::Printf(TEXT("that enemy is hurt (%.1f)"), WarSkillsHealthLost(Triggering)),
+			 WarSkillsHealthLost(Triggering) > 0.0f);
+	TestTrue(FString::Printf(TEXT("the blast is centred on it: the enemy 2.5 m beyond it, 5 m from the trap, is hurt (%.1f)"),
+							 WarSkillsHealthLost(BeyondIt)),
+			 WarSkillsHealthLost(BeyondIt) > 0.0f);
+	TestEqual(TEXT("and not on the trap: the enemy 2.8 m from the trap, 5.3 m from it, is untouched"),
+			  WarSkillsHealthLost(BesideTheTrap), 0.0f, 0.01f);
 	return true;
 }
 

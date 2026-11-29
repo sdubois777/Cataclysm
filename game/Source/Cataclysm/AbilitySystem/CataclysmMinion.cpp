@@ -3677,7 +3677,34 @@ bool ACataclysmMinion::SkillTrapStillCasts(const UCataclysmAbilitySystemComponen
 
 bool ACataclysmMinion::RowTrapCastsFromItsEnemy(const FCataclysmWeaponSkill& Row)
 {
-	return Row.Shape != ECataclysmSkillShape::Projectile;
+	if (Row.Shape == ECataclysmSkillShape::Projectile)
+	{
+		return false;
+	}
+
+	// A ROW THAT PULLS OR DRAGS CASTS FROM THE TRAP, NOT FROM ITS ENEMY. The coordinating session's ruling of
+	// 2026-11-28, under the owner's "Yes, make them distinct (Rec.)", for Snare Line's "the whip lashes out, drags it
+	// back to the trap and holds it there". WHY, found by reading: `TriggerSkillTrap` hands the triggering enemy's place
+	// to `StartPlayersSkillFromHere` as `CastFromPlace` when this answers true; that becomes the cast's
+	// `FreeRepeatOrigin`; and a pull goes toward `FreeRepeatOrigin` (`UCataclysmSkillTemplate::ApplyForcedMovementTo`
+	// to `UCataclysmSkillEffects::ApplyPullFrom`, the ruling of 2026-10-14 "a gadget's copy hauls its catch to the
+	// gadget"). So a Strike trap centred on its enemy would pull that enemy toward itself, a pull of no length. Answered
+	// false, `CastFromPlace` is null, the cast is made from the trap's own place, and the existing pull hauls its catch
+	// to the trap; the strike is then centred on the trap, so its radius must reach the enemy that set it off.
+	// READ AS `ApplyForcedMovementTo` READS IT: `ForcedMovement` is a comma list, each entry trimmed and compared with
+	// "Pull" or "Drag" ignoring case. NO OTHER ROW IS CHANGED: no other W8 row states a pull or a drag (Impaler, Gut
+	// Wire and Proximity Mine pin or hold nothing), and a Projectile casts from the trap already.
+	TArray<FString> Named;
+	Row.Params.ForcedMovement.ParseIntoArray(Named, TEXT(","), /*InCullEmpty=*/true);
+	for (const FString& One : Named)
+	{
+		const FString Verb = One.TrimStartAndEnd();
+		if (Verb.Equals(TEXT("Pull"), ESearchCase::IgnoreCase) || Verb.Equals(TEXT("Drag"), ESearchCase::IgnoreCase))
+		{
+			return false;
+		}
+	}
+	return true;
 }
 
 TArray<ACataclysmMinion*> ACataclysmMinion::SkillTrapsOf(const AActor* Player)
@@ -4354,7 +4381,8 @@ bool ACataclysmMinion::TriggerSkillTrap(AActor* TriggeringEnemy, bool bEvenForAD
 	// under O1), so an Ultimate on the Heavy key casts as the Ultimate's sentence says. Issue #837 layer 3.
 	const ECataclysmAbilitySlot SentenceSlot = UCataclysmWeaponSkills::DesignedSlotOf(Skill);
 	// A W8 TRAP BY ITS ROW'S SHAPE INSTEAD, whatever its slot (issue #2972): a strike from the triggering enemy's place, a
-	// shot from the trap at that enemy (`RowTrapCastsFromItsEnemy`). The slot sentences below are the converted slots'.
+	// shot from the trap at that enemy, and a strike that pulls or drags from the trap, so it hauls to the trap
+	// (`RowTrapCastsFromItsEnemy`, ruled 2026-11-28). The slot sentences below are the converted slots'.
 	const bool bFromThePlace = !Enemy
 		|| (bSkillTrapCastsItsOwnRow ? RowTrapCastsFromItsEnemy(Skill) : SkillTrapCastsAroundItsEnemy(SentenceSlot));
 	// THE BASIC ATTACK AND THE HEAVY "FIRE ... AT THE NEAREST ENEMY" (ruled 2026-10-21): at the nearest living enemy now,

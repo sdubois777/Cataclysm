@@ -37,10 +37,21 @@ WEAPON_SKILLS = REPO_ROOT / "game" / "Data" / "WeaponSkills.csv"
 BOLT_TRAP = ("PlacesTrap=1; TriggerRadius=3; Range=14; Radius=0.5; Speed=3000; ForcedMovement=Pin; "
              "ForcedMovementDuration=2")
 PROXIMITY_MINE = "PlacesTrap=1; ArmingSeconds=0.5; Radius=3; Angle=360; Ailment=Bleed"
-SNARE_LINE = ("PlacesTrap=1; TriggerRadius=1.5; Radius=1; Angle=360; MaxTargets=1; ForcedMovement=Pin; "
+#: SNARE LINE AND IMPALER, MADE DISTINCT by the owner's "Yes, make them distinct (Rec.)" and the coordinating session's
+#: rulings of 2026-11-28: shapes and sentences verbatim.
+SNARE_LINE = ("PlacesTrap=1; TriggerRadius=4; Radius=4; Angle=360; MaxTargets=1; ForcedMovement=Pull,Pin; "
               "ForcedMovementDuration=3; Ailment=Bleed")
-IMPALER = ("PlacesTrap=1; TriggerRadius=1.5; Radius=1; Angle=360; MaxTargets=1; ForcedMovement=Pin; "
-           "ForcedMovementDuration=2")
+IMPALER = "PlacesTrap=1; TriggerRadius=1.5; Radius=2; Angle=360; ForcedMovement=Pin; ForcedMovementDuration=2"
+SNARE_LINE_SENTENCE = ("Lay a whip trap on the ground. When an enemy comes within 4 meters, the whip lashes out, drags it "
+                       "back to the trap and holds it there for 3 seconds, dealing a burst of physical damage and applying "
+                       "bleed.")
+IMPALER_SENTENCE = ("Drive your spear into the ground with force, creating a spike trap. When an enemy walks over it, "
+                    "spikes erupt in a 2 meter circle, dealing heavy physical damage to every enemy in it and pinning "
+                    "them in place for 2 seconds.")
+#: Snare Line's Tags cell in the workbook before the ruling, and what the ruling makes it: `Type.Deployable` replaced by
+#: `Type.Trap` in its place, nothing else. The generated table adds the slot tag at the end.
+SNARE_LINE_TAGS_BEFORE = "Item.Weapon.Whip, Element.War, Type.Deployable, Keyword.CC, Keyword.DoT.Bleed"
+SNARE_LINE_TAGS_AFTER = "Item.Weapon.Whip, Element.War, Type.Trap, Keyword.CC, Keyword.DoT.Bleed"
 GUT_WIRE = ("PlacesTrap=1; ArmingSeconds=0; TriggerRadius=1.5; Radius=1; Angle=360; MaxTargets=1; Ailment=Bleed; "
             "AilmentMagnitude=2")
 
@@ -90,9 +101,10 @@ def test_the_five_cells_read_what_the_sentences_say():
     assert (mine["ArmingSeconds"], mine["Radius"], mine["Ailment"]) == ("0.5", "3", "Bleed")
     assert "TriggerRadius" not in mine and "MaxTargets" not in mine, "the mine's blast takes all caught in it"
     snare = parse(SNARE_LINE, "Strike")
-    assert (snare["ForcedMovement"], snare["ForcedMovementDuration"], snare["MaxTargets"]) == ("Pin", "3", "1")
+    assert (snare["ForcedMovement"], snare["ForcedMovementDuration"], snare["MaxTargets"]) == ("Pull,Pin", "3", "1")
     impaler = parse(IMPALER, "Strike")
-    assert (impaler["ForcedMovement"], impaler["ForcedMovementDuration"], impaler["MaxTargets"]) == ("Pin", "2", "1")
+    assert (impaler["ForcedMovement"], impaler["ForcedMovementDuration"]) == ("Pin", "2")
+    assert "MaxTargets" not in impaler, "Impaler strikes every enemy in its 2 m circle"
     wire = parse(GUT_WIRE, "Strike")
     assert (wire["ArmingSeconds"], wire["Ailment"], wire["AilmentMagnitude"]) == ("0", "Bleed", "2")
 
@@ -182,3 +194,91 @@ def test_the_reapply_script_writes_the_five_rows_whole():
         row = by_place[place]
         assert (row.shape, row.params, row.needs) == (shape, cell, needs), place
         assert row.works, place
+
+
+# ---------------------------------------------------------------------------
+# Snare Line and Impaler made distinct (the rulings of 2026-11-28).
+# ---------------------------------------------------------------------------
+
+@pytest.mark.parametrize(("row_name", "skill", "cell", "sentence"), [
+    ("War_Whip_Special", "Snare Line", SNARE_LINE, SNARE_LINE_SENTENCE),
+    ("War_Spear_Heavy", "Impaler", IMPALER, IMPALER_SENTENCE),
+], ids=["Snare Line", "Impaler"])
+def test_the_two_ruled_rows_carry_their_shape_and_sentence_verbatim(row_name, skill, cell, sentence):
+    row = generated_rows()[row_name]
+    assert (row["SkillName"], row["Shape"], row["ShapeParams"]) == (skill, "Strike", cell)
+    assert row["SkillDescription"] == sentence
+
+
+def test_the_reapply_script_writes_the_two_ruled_sentences_and_replaces_the_old_cells():
+    by_place = {(row.weapon, row.slot): row for row in war.ROWS}
+    snare, impaler = by_place[("Whip", "Special")], by_place[("Spear", "Heavy")]
+    assert snare.reword is not None and snare.reword[1] == SNARE_LINE_SENTENCE
+    assert impaler.reword is not None and impaler.reword[1] == IMPALER_SENTENCE
+    # WHAT AN EARLIER RUN WROTE, which is all the script will overwrite in their Shape Params cells.
+    assert snare.replaces == ("PlacesTrap=1; TriggerRadius=1.5; Radius=1; Angle=360; MaxTargets=1; ForcedMovement=Pin; "
+                              "ForcedMovementDuration=3; Ailment=Bleed")
+    assert impaler.replaces == ("PlacesTrap=1; TriggerRadius=1.5; Radius=1; Angle=360; MaxTargets=1; "
+                                "ForcedMovement=Pin; ForcedMovementDuration=2")
+    assert snare.tags == ("Type.Deployable", "Type.Trap")
+    assert impaler.tags is None, "Impaler's Tags cell is not part of the ruling"
+    assert [row for row in war.ROWS if row.tags] == [snare], "Snare Line is the one row whose Tags the script writes"
+
+
+def test_snare_lines_tags_swap_deployable_for_trap_and_keep_everything_else():
+    tags = generated_rows()["War_Whip_Special"]["Tags"]
+    names = [tag.strip() for tag in tags.split(",")]
+    assert "Type.Trap" in names and "Type.Deployable" not in names
+    # EVERYTHING ELSE KEPT, IN ITS ORDER: the cell before the ruling with the one tag swapped, and the slot tag the
+    # generator adds.
+    assert SNARE_LINE_TAGS_BEFORE.replace("Type.Deployable", "Type.Trap") == SNARE_LINE_TAGS_AFTER
+    assert tags == f"{SNARE_LINE_TAGS_AFTER}, Slot.Special"
+
+
+def test_the_pull_moves_before_the_pin_holds_and_hauls_the_whole_way():
+    """`Pull` and `Pin` in that order, as The Gathering's `Pull, Knockdown`; no distance stated, which is the whole way."""
+    snare = parse(SNARE_LINE, "Strike")
+    assert [one.strip() for one in snare["ForcedMovement"].split(",")] == ["Pull", "Pin"]
+    assert "ForcedMovementDistance" not in snare
+    # SET OFF ONLY FROM WHERE THE STRIKE REACHES: cast from the trap, a strike shorter than the trigger radius would miss
+    # the enemy that set it off.
+    assert float(snare["Radius"]) >= float(snare["TriggerRadius"])
+
+
+@pytest.fixture(scope="module")
+def workbook():
+    openpyxl = pytest.importorskip("openpyxl")
+    if not war.WORKBOOK.is_file():
+        pytest.skip(f"{war.WORKBOOK.name} is not present")
+    return openpyxl.load_workbook(war.WORKBOOK)
+
+
+def snare_line_tags_cell(book):
+    sheet = book[war.SKILLS_SHEET]
+    columns = war.death.header_of(sheet, (war.WEAPON, war.DAMAGE, war.SLOT, war.TAGS))
+    for cells in sheet.iter_rows(min_row=2):
+        if (cells[columns[war.WEAPON] - 1].value, cells[columns[war.DAMAGE] - 1].value,
+                cells[columns[war.SLOT] - 1].value) == ("Whip", "War", "Special"):
+            return sheet.cell(cells[0].row, columns[war.TAGS])
+    raise AssertionError("War Whip Special is not in the workbook")
+
+
+def test_the_workbook_holds_the_ruled_tags_and_the_script_has_nothing_to_write(workbook):
+    assert snare_line_tags_cell(workbook).value == SNARE_LINE_TAGS_AFTER
+    assert war.plan(workbook) == []
+
+
+def test_on_the_old_tags_the_script_writes_exactly_the_one_tags_cell(workbook):
+    cell = snare_line_tags_cell(workbook)
+    held = cell.value
+    try:
+        cell.value = SNARE_LINE_TAGS_BEFORE
+        writes = war.plan(workbook)
+        assert [(write.what, write.before, write.after) for write in writes] == [
+            ("War Whip Special Tags", SNARE_LINE_TAGS_BEFORE, SNARE_LINE_TAGS_AFTER)]
+        # A CELL HOLDING NEITHER IS SOMEBODY ELSE'S EDIT, AND REFUSED.
+        cell.value = "Item.Weapon.Whip, Element.War, Keyword.CC, Keyword.DoT.Bleed"
+        with pytest.raises(war.ApplyError, match="Tags holds neither"):
+            war.plan(workbook)
+    finally:
+        cell.value = held

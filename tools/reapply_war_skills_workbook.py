@@ -13,7 +13,11 @@ here is found by its Weapon Type, Damage Type (War) and Slot, never by position,
 - its Shape and Shape Params, ONLY when every code piece it needs is in `BUILT` (the plan's keys W1 to W11). A row still
   waiting keeps an empty Shape, so the game grants the "not designed yet" placeholder;
 - the sentence the coordinating session's rulings of 2026-11-28 reword, as one fragment replaced by another;
-- a Damage Percent cell changed by a ruling (Annihilator's 300 is its final hit, `FinalHitPercent=300`).
+- a Damage Percent cell changed by a ruling (Annihilator's 300 is its final hit, `FinalHitPercent=300`);
+- Shape Params an earlier run wrote and a later ruling replaces (`replaces`: Impaler and Snare Line, 2026-11-28);
+- one tag of a weapon skill's Tags cell swapped for another in its place, every other tag kept (Snare Line's
+  `Type.Deployable` became `Type.Trap`, 2026-11-28).
+After a run that regenerates the CSVs it prints each regenerated line of `game/Data/WeaponSkills.csv` it touched.
 
 WHAT IT REFUSES: a workbook holding formulas, charts or images; a War row missing or found twice; and a cell holding
 neither what it held before nor what this writes, which means somebody else changed it. It reads the file back and
@@ -25,6 +29,7 @@ from __future__ import annotations
 
 import argparse
 import pathlib
+import re
 import subprocess
 import sys
 from typing import NamedTuple
@@ -78,6 +83,9 @@ KNOWN_PIECES = frozenset({f"W{n}" for n in range(1, 13) if n != 7}
 WEAPON, DAMAGE, SLOT = "Weapon Type", "Damage Type", "Slot"
 DESCRIPTION, SHAPE, PARAMS, DAMAGE_PERCENT = "Skill Description", "Shape", "Shape Params", "Damage Percent"
 NAME = "Skill Name"
+TAGS = "Tags"
+#: The generated table, read back after a run so the rows it regenerated are printed beside the cells written.
+WEAPON_SKILLS_CSV = REPO_ROOT / "game" / "Data" / "WeaponSkills.csv"
 
 #: TWO SKILLS RENAMED BY THE OWNER, 2026-11-28, verbatim: "Rename them, your call". The names are the coordinating
 #: session's choice, checked against game/Data and docs on development (no match for either). The War Fist Ultimate
@@ -99,6 +107,13 @@ class WarRow(NamedTuple):
     reword: tuple[str, str] | None = None
     #: A Damage Percent cell a ruling changes: (before, after); None for an empty cell.
     damage: tuple[object, object] | None = None
+    #: THE SHAPE PARAMS AN EARLIER RUN OF THIS SCRIPT WROTE AND A LATER RULING REPLACES, accepted as the cell's old value
+    #: beside an empty one. Anything else in the cell is still somebody else's edit and refused.
+    replaces: str | None = None
+    #: ONE TAG OF A WEAPON-SKILL ROW'S TAGS CELL SWAPPED FOR ANOTHER IN ITS PLACE: (tag taken out, tag put in). Every
+    #: other tag, its order and the text between them are kept byte for byte. The project's rule that Tags are not
+    #: edited is the enchantments'; a weapon skill's Tags change here only by a ruling.
+    tags: tuple[str, str] | None = None
 
     @property
     def works(self) -> bool:
@@ -214,9 +229,11 @@ ROWS: tuple[WarRow, ...] = (
     # ---- Slice WS3: W8, a trap that casts its own row. Placed at the caster's feet; armed after `ArmingSeconds`, the
     # machinery's 1 s where the sentence states none (a judgement); set off by the first enemy within `TriggerRadius`, the
     # machinery's 3 m where none is stated; it casts the row once and is used up. A Strike's trap strikes centred on the
-    # enemy that set it off (Angle=360); a Projectile's fires from the trap at that enemy. "Heavy damage" is the slot's
-    # Damage Percent, as every War row's is. "Walk over it" and "cross it" are read as a trigger radius of 1.5 m, the War
-    # rows' melee reach (Cavalry Charge, Whip Movement), and a strike of 1 m capped at the one enemy: a judgement.
+    # enemy that set it off (Angle=360), unless it pulls or drags, when it strikes from the trap (ruled 2026-11-28); a
+    # Projectile's fires from the trap at that enemy. "Heavy damage" is the slot's Damage Percent, as every War row's is.
+    # "Walk over it" and "cross it" are read as a trigger radius of 1.5 m, the War rows' melee reach (Cavalry Charge, Whip
+    # Movement), and a strike of 1 m capped at the one enemy: a judgement, kept by Gut Wire. Impaler and Snare Line were
+    # reshaped by the rulings of 2026-11-28 below.
     # BOLT TRAP: "fires a bolt at the first enemy to enter its 3 meter detection radius, dealing heavy damage and pinning
     # them in place for 2 seconds." The bolt is Siege Bolt's, the same weapon's: Range 14, Radius 0.5, Speed 3000.
     WarRow("2H Crossbow", "Special", "Projectile",
@@ -226,16 +243,37 @@ ROWS: tuple[WarRow, ...] = (
     # physical damage in a 3 meter blast radius and applying a bleed to all enemies caught in the explosion."
     WarRow("Dagger", "Special", "Strike", "PlacesTrap=1; ArmingSeconds=0.5; Radius=3; Angle=360; Ailment=Bleed",
            needs=("W8",)),
-    # SNARE LINE: "grabbing the first enemy to cross it and immobilizing them for 3 seconds while dealing a burst of
-    # physical damage and applying bleed." Immobilized is the pin, which holds a target where it stands.
+    # SNARE LINE, MADE DISTINCT FROM IMPALER by the owner's "Yes, make them distinct (Rec.)" and the coordinating
+    # session's ruling of 2026-11-28; the sentence is the ruling's, verbatim. A 4 m trigger and a 4 m strike capped at one
+    # target; the Pull moves before the Pin holds, as The Gathering's does (`ApplyForcedMovementTo`), and states no
+    # `ForcedMovementDistance`, which is the whole way (`ApplyPullFrom`). A row trap that pulls casts FROM THE TRAP
+    # (`ACataclysmMinion::RowTrapCastsFromItsEnemy`), so the haul is to the trap; the trap's step and the strike from the
+    # trap both take the nearest enemy first, so the one dragged is the one that set it off. Its Tags cell carries
+    # `Type.Trap` in place of `Type.Deployable` (a trap is not a gadget, 2026-10-07), every other tag kept.
     WarRow("Whip", "Special", "Strike",
-           "PlacesTrap=1; TriggerRadius=1.5; Radius=1; Angle=360; MaxTargets=1; ForcedMovement=Pin; "
-           "ForcedMovementDuration=3; Ailment=Bleed", needs=("W8",)),
-    # IMPALER: "a spike trap that erupts from beneath the first enemy to walk over it, dealing heavy physical damage and
-    # pinning them in place for 2 seconds."
+           "PlacesTrap=1; TriggerRadius=4; Radius=4; Angle=360; MaxTargets=1; ForcedMovement=Pull,Pin; "
+           "ForcedMovementDuration=3; Ailment=Bleed", needs=("W8",),
+           reword=("Lay a whip trap along the ground that snaps up when triggered, grabbing the first enemy to cross it "
+                   "and immobilizing them for 3 seconds while dealing a burst of physical damage and applying bleed.",
+                   "Lay a whip trap on the ground. When an enemy comes within 4 meters, the whip lashes out, drags it "
+                   "back to the trap and holds it there for 3 seconds, dealing a burst of physical damage and applying "
+                   "bleed."),
+           replaces=("PlacesTrap=1; TriggerRadius=1.5; Radius=1; Angle=360; MaxTargets=1; ForcedMovement=Pin; "
+                     "ForcedMovementDuration=3; Ailment=Bleed"),
+           tags=("Type.Deployable", "Type.Trap")),
+    # IMPALER, by the same ruling; the sentence is the ruling's, verbatim. Set off within 1.5 m, a strike of 2 m round
+    # the enemy that set it off (Angle=360, no target cap: "every enemy in it"), pinning for 2 s. Centred on its enemy:
+    # it does not pull.
     WarRow("Spear", "Heavy", "Strike",
-           "PlacesTrap=1; TriggerRadius=1.5; Radius=1; Angle=360; MaxTargets=1; ForcedMovement=Pin; "
-           "ForcedMovementDuration=2", needs=("W8",)),
+           "PlacesTrap=1; TriggerRadius=1.5; Radius=2; Angle=360; ForcedMovement=Pin; ForcedMovementDuration=2",
+           needs=("W8",),
+           reword=("Drive your spear into the ground with force, creating a spike trap that erupts from beneath the "
+                   "first enemy to walk over it, dealing heavy physical damage and pinning them in place for 2 seconds.",
+                   "Drive your spear into the ground with force, creating a spike trap. When an enemy walks over it, "
+                   "spikes erupt in a 2 meter circle, dealing heavy physical damage to every enemy in it and pinning "
+                   "them in place for 2 seconds."),
+           replaces=("PlacesTrap=1; TriggerRadius=1.5; Radius=1; Angle=360; MaxTargets=1; ForcedMovement=Pin; "
+                     "ForcedMovementDuration=2")),
     # GUT WIRE: "instantly arming a close-range trap that triggers on the next enemy to cross it. The trap deals heavy
     # bleed damage and applies bleed at double its normal damage." Instantly arming is ArmingSeconds=0; double is W2's
     # AilmentMagnitude=2. Placed at the feet, not "directly in front of you": every W8 trap is (a judgement).
@@ -311,7 +349,7 @@ def plan(book) -> list[Write]:
     check_rows()
     death.refuse_what_a_save_would_lose(book)
     sheet = book[SKILLS_SHEET]
-    columns = death.header_of(sheet, (WEAPON, DAMAGE, SLOT, NAME, DESCRIPTION, SHAPE, PARAMS, DAMAGE_PERCENT))
+    columns = death.header_of(sheet, (WEAPON, DAMAGE, SLOT, NAME, DESCRIPTION, TAGS, SHAPE, PARAMS, DAMAGE_PERCENT))
     found: dict[tuple[str, str], list[int]] = {}
     for cells in sheet.iter_rows(min_row=2):
         if cells[columns[DAMAGE] - 1].value == DAMAGE_TYPE:
@@ -343,11 +381,27 @@ def plan(book) -> list[Write]:
             held = cell(column)
             if death.same(held, wanted):
                 continue
-            # A ROW STILL WAITING MAY HOLD NOTHING, AND A WORKING ROW MAY HOLD NOTHING OR ITS OWN VALUE: anything else is
-            # somebody else's edit.
-            if not death.same(held, None):
+            # A ROW STILL WAITING MAY HOLD NOTHING, AND A WORKING ROW MAY HOLD NOTHING OR ITS OWN VALUE, OR THE PARAMS A
+            # LATER RULING REPLACES (`replaces`): anything else is somebody else's edit.
+            superseded = row.replaces if column == PARAMS and row.works else None
+            if not death.same(held, None) and not (superseded is not None and death.same(held, superseded)):
                 raise ApplyError(f"{name} {column} holds {held!r}, neither empty nor {wanted!r}; refusing")
             writes.append(Write(SKILLS_SHEET, at, columns[column], held, wanted, f"{name} {column}"))
+        if row.tags:
+            taken_out, put_in = row.tags
+            held = cell(TAGS) or ""
+            pieces = held.split(",")
+            names = [piece.strip() for piece in pieces]
+            if put_in in names and taken_out not in names:
+                pass
+            elif names.count(taken_out) == 1 and put_in not in names:
+                # IN ITS PLACE, THE TEXT AROUND IT KEPT: only the one tag's own characters change.
+                at_index = names.index(taken_out)
+                pieces[at_index] = pieces[at_index].replace(taken_out, put_in)
+                writes.append(Write(SKILLS_SHEET, at, columns[TAGS], held, ",".join(pieces), f"{name} {TAGS}"))
+            else:
+                raise ApplyError(f"{name} {TAGS} holds neither {taken_out!r} once without {put_in!r} nor {put_in!r} "
+                                 f"without {taken_out!r}: {held!r}; refusing")
         if row.reword:
             before_fragment, after_fragment = row.reword
             held = cell(DESCRIPTION) or ""
@@ -420,7 +474,25 @@ def main(argv: list[str] | None = None) -> int:
           f"their shape.")
     if args.no_generate:
         return 0
-    return subprocess.call([sys.executable, str(GENERATOR), "--workbook", str(args.workbook)], cwd=REPO_ROOT)
+    status = subprocess.call([sys.executable, str(GENERATOR), "--workbook", str(args.workbook)], cwd=REPO_ROOT)
+    if status == 0 and writes:
+        print_regenerated_rows(writes)
+    return status
+
+
+def print_regenerated_rows(writes: list[Write]) -> None:
+    """Print each generated CSV line whose workbook row a write touched, as the generator wrote it.
+
+    A write names its row as "War <weapon> <slot> <column>"; the CSV names it by the generator's row name, the same
+    words joined by underscores (`generate_datatables.row_name`), which is the line's first field.
+    """
+    places = [(row.weapon, row.slot) for row in ROWS] + list(RENAMES)
+    touched = {place for place in places for write in writes
+               if write.what.startswith(f"{DAMAGE_TYPE} {place[0]} {place[1]} ")}
+    names = {re.sub(r"[^A-Za-z0-9]+", "_", f"{DAMAGE_TYPE}_{weapon}_{slot}").strip("_") for weapon, slot in touched}
+    for line in WEAPON_SKILLS_CSV.read_text(encoding="utf-8").splitlines():
+        if line.split(",", 1)[0] in names:
+            print(f"regenerated {line}")
 
 
 if __name__ == "__main__":
