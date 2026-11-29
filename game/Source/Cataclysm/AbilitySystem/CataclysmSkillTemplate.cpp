@@ -70,6 +70,8 @@
 #include "Player/CataclysmPlayerState.h"
 // For the Angelic Wardens a payment under the Edict of Abstinence wakes. 2026-10-23, G7c.
 #include "Dungeon/CataclysmDungeonGameMode.h"
+// For what "heavily armoured" means, the War Greataxe's Sundering Arc (issue #2972).
+#include "Dungeon/CataclysmEnemyStrength.h"
 #include "Engine/World.h"
 #include "Misc/ScopeExit.h"
 // For the wait between a swing starting and its blow landing. Issue #1133.
@@ -3165,10 +3167,19 @@ float UCataclysmSkillTemplate::HitTargets(const TArray<AActor*>& Targets,
 		// applied to the result, so multiplying here composes with all of them
 		// rather than summing into any of them. That is what the three-bucket
 		// pipeline means by "more".
-		const float PercentThisBlow =
+		float PercentThisBlow =
 			bFromBehind && Params.MoreDamageFromBehind > 0.0f
 				? Percent * (1.0f + Params.MoreDamageFromBehind / 100.0f)
 				: Percent;
+
+		// AND ANOTHER `more` OF ITS OWN AGAINST A HEAVILY ARMOURED TARGET, by the same reasoning: the War Greataxe's
+		// Sundering Arc (issue #2972), "Heavily armored enemies take 20% more damage from this attack". Multiplied
+		// onto the percent, so it composes with the one above rather than summing into it. "HEAVILY ARMOURED" IS THE
+		// TARGET'S ARCHETYPE SHARE ABOVE 1.0 AND NOT ITS LIVE ARMOUR (`UCataclysmEnemyStrength::IsHeavilyArmoured`).
+		if (Params.MoreAgainstHeavilyArmouredPercent > 0.0f && UCataclysmEnemyStrength::IsHeavilyArmoured(Target))
+		{
+			PercentThisBlow *= 1.0f + Params.MoreAgainstHeavilyArmouredPercent / 100.0f;
+		}
 
 		// WHAT BECAME OF THE BLOW, WHICH THE RETURN VALUE CANNOT SAY. Issue
 		// #1156. `Dealt` is the figure this caster SENT; evasion, block, armour,

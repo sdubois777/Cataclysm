@@ -818,6 +818,9 @@ FCataclysmSkillShapeParams UCataclysmSkillShapes::ParseParams(
 		else if (Key.Equals(TEXT("Taunts"), ESearchCase::IgnoreCase))
 		{
 			Params.bTaunts = Number != 0.0f;
+			// AND THE FIGURE, which a self buff reads as its taunt's seconds (the War Warhammer's Warcry, issue #2972).
+			// Whether a radius stands beside it is asked after the loop, because the cell may state `Radius` after it.
+			Params.TauntSeconds = Number;
 		}
 		// The Death Crossbow draft's C4, the Death finish slice A (2026-11-26): what the row places widens its placer's
 		// Siphon (the Effigy).
@@ -918,6 +921,18 @@ FCataclysmSkillShapeParams UCataclysmSkillShapes::ParseParams(
 				continue;
 			}
 			Params.WallImpactPercent = Number;
+		}
+		else if (Key.Equals(TEXT("MoreAgainstHeavilyArmoured"), ESearchCase::IgnoreCase))
+		{
+			// The War Greataxe's Sundering Arc (issue #2972): "Heavily armored enemies take 20% more damage from this
+			// attack." Refused at nought or less, for the reason `SetsOffTrapsWithin` is: a row stating it says
+			// something it would not do.
+			if (Number <= 0.0f)
+			{
+				Fail(FString::Printf(TEXT("MoreAgainstHeavilyArmoured=%s must be above nought"), *Value));
+				continue;
+			}
+			Params.MoreAgainstHeavilyArmouredPercent = Number;
 		}
 		else if (Key.Equals(TEXT("GroundAilment"), ESearchCase::IgnoreCase))
 		{
@@ -1023,6 +1038,16 @@ FCataclysmSkillShapeParams UCataclysmSkillShapes::ParseParams(
 		{
 			Fail(FString::Printf(TEXT("%s is not a parameter any shape reads"), *Key));
 		}
+	}
+
+	// A TAUNT WITH NO RADIUS TAUNTS NOBODY, on whichever shape states it: a minion's and a machine's taunt reach the
+	// enemies within the row's `Radius` of each one, and a self buff's (the War Warhammer's Warcry, issue #2972) those
+	// within it of the caster. `check_taunt_keys` in `tools/generate_datatables.py` refuses the same row. Asked here,
+	// after every entry, because the cell may state `Radius` after `Taunts`. WHICH SHAPES MAY STATE `Taunts` AT ALL is
+	// the generator's `SHAPE_PARAMS` (Summon, Deployable and SelfBuff): this reader is not told the row's shape.
+	if (Params.bTaunts && Params.RadiusCm <= 0.0f)
+	{
+		Fail(FString::Printf(TEXT("Taunts=%.1f needs a Radius above nought, or it taunts nobody"), Params.TauntSeconds));
 	}
 
 	if (!Params.bValid && OutError)

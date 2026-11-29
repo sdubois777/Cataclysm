@@ -68,6 +68,8 @@
 #include "AbilitySystem/CataclysmTether.h"
 #include "AbilitySystem/CataclysmStrikeEffect.h"
 #include "AbilitySystem/CataclysmTargeting.h"
+// For a self buff's taunt at its cast, the War Warhammer's Warcry (issue #2972).
+#include "AbilitySystem/CataclysmTaunt.h"
 // For the Saboteur's Fervour on placing a War machine, and the gadget-placed event. Slice C of
 // plan_death_and_war.md, 2026-11-24.
 #include "AbilitySystem/CataclysmWarFervour.h"
@@ -2597,6 +2599,12 @@ void UCataclysmSelfBuffSkill::ActivateAbility(
 	// Rage's "increasing your damage by 15% and your attack speed by 20%". Taken off in `EndAbility`.
 	LayGrants();
 
+	// AND A ROW THAT TAUNTS TAUNTS THE ENEMIES NEAR, ONCE, AT THE CAST. The War Warhammer's Warcry (issue #2972): "taunts
+	// all enemies within 10 meters to attack you for 5 seconds". After the grants, so a taunted enemy's first blow meets
+	// the 20% less damage taken already laid.
+	TauntsLandedAtCast = 0;
+	TauntWhatIsNear();
+
 	// AND A BONUS SCALING BY THE FERVOUR HELD FOLLOWS IT FOR AS LONG AS THE BUFF RUNS. Issue #2885, the Death draft's
 	// N7, slice DS3: the Sword's Cold Blood, "your hits deal 1% more damage for every 4 Fervour you hold". "Hold" is
 	// now, so the bonus granted above is put back each time the pool crosses a whole point, unlike Burning Wrath's
@@ -3514,6 +3522,32 @@ void UCataclysmSelfBuffSkill::RefreshDurationForAKill()
 	++KillRefreshes;
 	World->GetTimerManager().SetTimer(
 		FinishTimer, this, &UCataclysmSelfBuffSkill::Finish, LastsThisCast, /*bLoop=*/false);
+}
+
+int32 UCataclysmSelfBuffSkill::TauntWhatIsNear()
+{
+	AActor* Self = Avatar();
+	UWorld* World = GetWorld();
+	if (!Params.bTaunts || Params.TauntSeconds <= 0.0f || !Self || !World || ScaledRadiusCm() <= 0.0f)
+	{
+		return 0;
+	}
+
+	// THE SAME TAUNT A SUMMON'S AND A DEPLOYABLE'S MINIONS LAY (`ACataclysmMinion::RowTauntStep`), WITH THE CASTER AS ITS
+	// TAUNTER: `ApplyTaunt` refuses what it refuses for them, and `ACataclysmEnemyController::ChooseTarget` makes a
+	// taunted creature go for the caster wherever it stands. ONCE, not once a beat as a minion's: the row says it taunts
+	// at the cry, for the seconds it states. THE ROW'S SECONDS, NOT LENGTHENED by `buff_duration`, which lengthens the
+	// buff the caster wears and not a crowd control laid on an enemy; crowd-control resistance shortens it inside
+	// `ApplyTaunt`, as for every taunt. MEASURED FROM WHERE THE USE IS CAST, as the count above is.
+	int32 Landed = 0;
+	for (AActor* Enemy : UCataclysmTargeting::FindEnemiesInSphere(World, Self, CastOrigin(), ScaledRadiusCm()))
+	{
+		Landed += UCataclysmTaunt::ApplyTaunt(Self, Enemy, Params.TauntSeconds) ? 1 : 0;
+	}
+	TauntsLandedAtCast += Landed;
+	UE_LOG(LogCataclysm, Verbose, TEXT("'%s' taunted %d enem%s for %.1fs."), *SkillName, Landed,
+		   Landed == 1 ? TEXT("y") : TEXT("ies"), Params.TauntSeconds);
+	return Landed;
 }
 
 float UCataclysmSelfBuffSkill::SecondsLeft() const

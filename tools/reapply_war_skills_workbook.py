@@ -52,13 +52,18 @@ ApplyError = death.ApplyError
 #: Haymaker's `WallImpactPercent`; and `ThrownRecall`, `DisarmsUntilRecalled` on a Projectile with the sword coming back by
 #: itself after `GroundDuration`, and the ground it leaves laying `GroundAilment` (Sundering Throw). The plan's readings 10
 #: and 11 and the two additions of its own section (b), accepted by the coordinating session 2026-11-28.
-BUILT = frozenset({"W1", "W2", "W3", "W4", "W5", "W12", "W10", "W6", "W11", "WallImpact", "ThrownRecall"})
+#: And W9, `Taunts=<seconds>` on a SelfBuff (Warcry), moved there from the plan's Strike and Aura by the coordinating
+#: session's ruling of 2026-11-28: one row both taunts and buffs, where a Strike or an Aura would need a second shape for
+#: the buff. And `HeavyArmour`, Sundering Arc's `MoreAgainstHeavilyArmoured` (the plan's "armoured bonus", reading (b)).
+BUILT = frozenset({"W1", "W2", "W3", "W4", "W5", "W12", "W10", "W6", "W11", "WallImpact", "ThrownRecall", "W9",
+                   "HeavyArmour"})
 #: W12, a dash BACKWARD from where the player aims, joined during slice WS1: Recoil Dash's "propel yourself backward 6
 #: meters". The existing Blink goes toward the aim, which would make a 6 m gap-closer, shorter than every Movement skill
 #: before it, and three enemy designs are measured against the shortest gap-closer (`test_enemy_abilities.py`).
 #: `WallImpact` and `ThrownRecall` are the two small additions the plan's section (b) names for Haymaker and Sundering
 #: Throw without a W number.
-KNOWN_PIECES = frozenset({f"W{n}" for n in range(1, 13) if n != 7} | {"WallImpact", "ThrownRecall"})
+#: `HeavyArmour` is a third such addition, Sundering Arc's bonus, which the plan's WS2 row names without a W number.
+KNOWN_PIECES = frozenset({f"W{n}" for n in range(1, 13) if n != 7} | {"WallImpact", "ThrownRecall", "HeavyArmour"})
 
 WEAPON, DAMAGE, SLOT = "Weapon Type", "Damage Type", "Slot"
 DESCRIPTION, SHAPE, PARAMS, DAMAGE_PERCENT = "Skill Description", "Shape", "Shape Params", "Damage Percent"
@@ -177,6 +182,25 @@ ROWS: tuple[WarRow, ...] = (
            "Range=12; Radius=1.5; Pierce=99; Speed=1800; GroundRadius=2; GroundDuration=5; GroundPercent=20; "
            "GroundAilment=Bleed; DisarmsUntilRecalled=1",
            needs=("ThrownRecall",)),
+    # WARCRY (W9 and W6): the coordinating session's ruling of 2026-11-28, the owner's "Accept, minions=allies". The
+    # taunt, then a plain self buff: 20% less damage taken (a `more` of -20 on damage_taken, "less" being a multiplier of
+    # its own) and 25% increased damage, both for the 5 seconds. The whole sentence is the ruling's, verbatim.
+    WarRow("Warhammer", "Support", "SelfBuff",
+           "Radius=10; Taunts=5; Duration=5; Grants=damage_taken:more:-20,damage:increased:25",
+           needs=("W9", "W6"),
+           reword=("Unleash a thunderous battle cry that taunts all nearby enemies within 10 meters to focus their attacks "
+                   "on you for 5 seconds. While taunted enemies are attacking you, you take 20% reduced damage and deal "
+                   "25% increased damage against them.",
+                   "Unleash a thunderous battle cry that taunts all enemies within 10 meters to attack you for 5 seconds. "
+                   "For those 5 seconds you take 20% less damage and deal 25% increased damage.")),
+    # SUNDERING ARC (reading (b), ruled 2026-11-28): only the last sentence is the ruling's. "Heavily armored" is an
+    # archetype ArmorShare above 1.0 (`UCataclysmEnemyStrength::IsHeavilyArmoured`), not the target's live armour. The
+    # wide cone, 4 m and 120 degrees, is copied from the Demonic Greataxe's Heavy (Molten Cleave), the same weapon's
+    # same slot, a judgement; the bleed is the War rows' plain `Ailment=Bleed`.
+    WarRow("Greataxe", "Heavy", "Strike", "Radius=4; Angle=120; Ailment=Bleed; MoreAgainstHeavilyArmoured=20",
+           needs=("HeavyArmour",),
+           reword=("Armored enemies take an additional 20% damage from this attack.",
+                   "Heavily armored enemies take 20% more damage from this attack.")),
     # ENTANGLE: one Cripple figure, 50 (ruled 2026-11-28).
     WarRow("Whip", "Support", "Debuff",
            "Range=10; MaxTargets=1; Effect=Cripple; EffectMagnitude=50; EffectDuration=5; DamageTakenIncreased=20; "

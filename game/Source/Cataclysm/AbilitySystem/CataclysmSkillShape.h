@@ -1344,9 +1344,21 @@ struct CATACLYSM_API FCataclysmSkillShapeParams
 	 * Issue #2885, the Death Crossbow draft's C3, approved by the owner on 2026-11-24 for the Greataxe's Shallow Graves.
 	 * Each minion taunts every enemy within the row's `Radius` of it when it appears and once a beat after
 	 * (`ACataclysmMinion::BeginTaunting`); a taunt is `UCataclysmTaunt`'s, which refuses a boss.
+	 *
+	 * AND ON A SELF BUFF, since 2026-11-28 (the War Warhammer's Warcry, issue #2972): `Taunts=<seconds>`. At the cast,
+	 * every enemy within the row's `Radius` of the caster is taunted toward the caster for that many seconds, through the
+	 * same `UCataclysmTaunt::ApplyTaunt` (`UCataclysmSelfBuffSkill::TauntWhatIsNear`). The figure is `TauntSeconds`.
+	 * The parser refuses a `Taunts` stated with no `Radius` above nought, which would taunt nobody, on any shape.
 	 */
 	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Skill Shape")
 	bool bTaunts = false;
+
+	/**
+	 * The figure `Taunts` states. A Summon or a Deployable reads only whether it is stated (`Taunts=1`, `bTaunts`); a
+	 * self buff reads it as the seconds its taunt lasts (Warcry's `Taunts=5`, issue #2972). Nought for a row stating none.
+	 */
+	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Skill Shape")
+	float TauntSeconds = 0.0f;
 
 	/**
 	 * True when what the row places widens its placer's Siphon: `SiphonsAround=1`, on a Deployable. The Death Crossbow
@@ -1453,6 +1465,17 @@ struct CATACLYSM_API FCataclysmSkillShapeParams
 	 */
 	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Skill Shape")
 	float WallImpactPercent = 0.0f;
+
+	/**
+	 * `MoreAgainstHeavilyArmoured=<percent>` on a Strike: each blow of this skill that lands on a heavily armoured target
+	 * is worth that percent more, a `more` multiplier of its own, applied to the blow's percent as `MoreDamageFromBehind`
+	 * is (`UCataclysmSkillTemplate::HitTargets`). The War Greataxe's Sundering Arc (issue #2972, ruled by the coordinating
+	 * session 2026-11-28): "Heavily armored enemies take 20% more damage from this attack." WHAT "HEAVILY ARMOURED"
+	 * MEANS IS `UCataclysmEnemyStrength::IsHeavilyArmoured`'s: the target's archetype row's `ArmorShare` above 1.0, not its
+	 * live armour. Nought for every row that states none; the parser refuses nought or less.
+	 */
+	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Skill Shape")
+	float MoreAgainstHeavilyArmouredPercent = 0.0f;
 
 	/**
 	 * `GroundAilment=<name>`: the ailment the skill's own ground lays on whoever stands in it, each sweep, at that

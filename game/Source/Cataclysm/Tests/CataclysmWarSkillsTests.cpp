@@ -8,6 +8,7 @@
 #include "AbilitySystem/CataclysmAilments.h"
 #include "AbilitySystem/CataclysmClassResourceAttributeSet.h"
 #include "AbilitySystem/CataclysmCombatAttributeSet.h"
+#include "AbilitySystem/CataclysmDamageCalculation.h"
 #include "AbilitySystem/CataclysmGroundZone.h"
 #include "AbilitySystem/CataclysmMinion.h"
 #include "AbilitySystem/CataclysmPlantedWeapon.h"
@@ -19,11 +20,14 @@
 #include "AbilitySystem/CataclysmSkillTemplates.h"
 #include "AbilitySystem/CataclysmStatPipeline.h"
 #include "AbilitySystem/CataclysmTargeting.h"
+#include "AbilitySystem/CataclysmTaunt.h"
+#include "AbilitySystem/CataclysmTeams.h"
 #include "AbilitySystem/CataclysmTriggeredSkill.h"
 #include "AbilitySystem/CataclysmVitalAttributeSet.h"
 #include "AbilitySystem/CataclysmWeaponSkills.h"
 #include "Character/CataclysmEnemyCharacter.h"
 #include "Character/CataclysmPlayerCharacter.h"
+#include "Dungeon/CataclysmEnemyStrength.h"
 #include "Items/CataclysmEquipmentComponent.h"
 #include "Player/CataclysmPlayerState.h"
 #include "Tests/CataclysmTestWorld.h"
@@ -363,6 +367,50 @@ namespace CataclysmWarSkillsTest
 			}
 		}
 		return Count == 1 ? Found : nullptr;
+	}
+
+	// -----------------------------------------------------------------------
+	// Slice WS2's last two rows, Warcry and Sundering Arc (issue #2972, ruled by the coordinating session 2026-11-28).
+	// -----------------------------------------------------------------------
+
+	/**
+	 * THE TWO CELLS, AS `game/Data/WeaponSkills.csv` HOLDS THEM for `War_Warhammer_Support` and `War_Greataxe_Heavy`.
+	 * `tools/tests/test_war_skills_warcry_and_sundering_arc.py` compares each with the generated table's.
+	 */
+	const TCHAR* const WarcryCell =
+		TEXT("Radius=10; Taunts=5; Duration=5; Grants=damage_taken:more:-20,damage:increased:25");
+	const TCHAR* const SunderingArcCell = TEXT("Radius=4; Angle=120; Ailment=Bleed; MoreAgainstHeavilyArmoured=20");
+
+	/**
+	 * A creature on the monsters' side at `At`, with health to spare, its archetype row set to `Row`, and the three
+	 * defences a blow's size could otherwise depend on set by hand: `Armour` (armour mitigates a bigger hit by a smaller
+	 * share, so two targets compared for a ratio must carry the same), no evasion and no block. The row is set after the
+	 * spawn, as only the name is read by `UCataclysmEnemyStrength::IsHeavilyArmoured`.
+	 */
+	ACataclysmEnemyCharacter* WarSkillsMonsterAt(UWorld* World, const FVector& At, FName Row, float Armour = 0.0f)
+	{
+		ACataclysmEnemyCharacter* Made = World->SpawnActor<ACataclysmEnemyCharacter>(At, FRotator::ZeroRotator);
+		if (!Made)
+		{
+			return nullptr;
+		}
+		Made->SetGenericTeamId(UCataclysmTeams::IdFor(ECataclysmTeam::Monsters));
+		Made->SetHealth(100000.0f);
+		Made->ArchetypeRow = Row;
+		if (UAbilitySystemComponent* System = Made->GetAbilitySystemComponent())
+		{
+			System->SetNumericAttributeBase(UCataclysmCombatAttributeSet::GetArmorAttribute(), Armour);
+			System->SetNumericAttributeBase(UCataclysmCombatAttributeSet::GetEvasionAttribute(), 0.0f);
+			System->SetNumericAttributeBase(UCataclysmCombatAttributeSet::GetBlockChanceAttribute(), 0.0f);
+		}
+		return Made;
+	}
+
+	/** Health `Creature` has lost from the 100000 `WarSkillsMonsterAt` gave it. */
+	float WarSkillsHealthLost(const ACataclysmEnemyCharacter* Creature)
+	{
+		const UAbilitySystemComponent* System = Creature ? Creature->GetAbilitySystemComponent() : nullptr;
+		return System ? 100000.0f - System->GetNumericAttribute(UCataclysmVitalAttributeSet::GetHealthAttribute()) : -1.0f;
 	}
 }
 
@@ -1265,6 +1313,390 @@ bool FCataclysmWarSkillsSunderingThrowTest::RunTest(const FString&)
 	TestNull(TEXT("by 5.5 seconds it has come back by itself"), ACataclysmPlantedWeapon::HeldBy(Thrower.Actor));
 	TestFalse(TEXT("the thrower is armed again"), ACataclysmPlantedWeapon::LeavesUnarmed(Thrower.Actor));
 	TestTrue(TEXT("and the strike is used"), Thrower.Use(Swing));
+	return true;
+}
+
+// ---------------------------------------------------------------------------
+// W9 on a self buff (Warcry) and Sundering Arc's more against the heavily armoured (issue #2972, slice WS2, ruled by
+// the coordinating session 2026-11-28).
+// ---------------------------------------------------------------------------
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmWarSkillsWarcryAndArcParseTest,
+	"Cataclysm.WarSkills.WarcrysTauntAndSunderingArcsArmouredBonusAreReadAndABadValueIsRefused",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * Warcry's cell reads with no error: a 10 m radius, a taunt of 5 seconds beside a 5 second duration, and its two grants
+ * (damage taken `more` -20, damage increased 25). Sundering Arc's reads its 4 m, 120 degree cone and a 20% more against
+ * the heavily armoured. Refused, each with the reason and the cell marked unreadable: a taunt with no radius, or a
+ * radius of nought, and an armoured bonus of nought, below nought, or not a number. THE CONTROLS: a Summon's
+ * `Radius=4; Taunts=1` still reads (a switch, with its figure 1), and a cell stating neither key reads nought for both.
+ */
+bool FCataclysmWarSkillsWarcryAndArcParseTest::RunTest(const FString&)
+{
+	using namespace CataclysmWarSkillsTest;
+	FString Error;
+	const FCataclysmSkillShapeParams Cry = UCataclysmSkillShapes::ParseParams(WarcryCell, &Error);
+	TestTrue(TEXT("Warcry's cell reads with no error"), Cry.bValid && Error.IsEmpty());
+	TestEqual(TEXT("its radius is 10 m"), Cry.RadiusCm, 1000.0f, 0.01f);
+	TestTrue(TEXT("it taunts"), Cry.bTaunts);
+	TestEqual(TEXT("for 5 seconds"), Cry.TauntSeconds, 5.0f, 0.001f);
+	TestEqual(TEXT("and lasts 5 seconds"), Cry.Duration, 5.0f, 0.001f);
+	if (TestEqual(TEXT("it grants two things"), Cry.Grants.Num(), 2))
+	{
+		TestEqual(TEXT("the first is damage taken"), Cry.Grants[0].Stat, FName(TEXT("damage_taken")));
+		TestTrue(TEXT("a more"), Cry.Grants[0].Bucket == ECataclysmStatBucket::More);
+		TestEqual(TEXT("of -20"), Cry.Grants[0].Value, -20.0f);
+		TestEqual(TEXT("the second is damage"), Cry.Grants[1].Stat, FName(TEXT("damage")));
+		TestTrue(TEXT("increased"), Cry.Grants[1].Bucket == ECataclysmStatBucket::Increased);
+		TestEqual(TEXT("by 25"), Cry.Grants[1].Value, 25.0f);
+	}
+
+	const FCataclysmSkillShapeParams Arc = UCataclysmSkillShapes::ParseParams(SunderingArcCell, &Error);
+	TestTrue(TEXT("Sundering Arc's cell reads with no error"), Arc.bValid && Error.IsEmpty());
+	TestEqual(TEXT("a 4 m reach"), Arc.RadiusCm, 400.0f, 0.01f);
+	TestEqual(TEXT("in a 120 degree cone"), Arc.AngleDegrees, 120.0f, 0.001f);
+	TestEqual(TEXT("MoreAgainstHeavilyArmoured=20"), Arc.MoreAgainstHeavilyArmouredPercent, 20.0f, 0.001f);
+
+	const FCataclysmSkillShapeParams Summoned =
+		UCataclysmSkillShapes::ParseParams(TEXT("Count=1; Duration=8; Radius=4; Minions=Imp:1; Taunts=1"), &Error);
+	TestTrue(TEXT("control: a Summon's taunt still reads"), Summoned.bValid && Error.IsEmpty() && Summoned.bTaunts);
+	TestEqual(TEXT("control: with its figure 1"), Summoned.TauntSeconds, 1.0f, 0.001f);
+	const FCataclysmSkillShapeParams Plain = UCataclysmSkillShapes::ParseParams(TEXT("Radius=3; Duration=5"), &Error);
+	TestTrue(TEXT("control: a cell stating neither reads"), Plain.bValid && Error.IsEmpty());
+	TestFalse(TEXT("control: no Taunts is no taunt"), Plain.bTaunts);
+	TestEqual(TEXT("control: of nought seconds"), Plain.TauntSeconds, 0.0f);
+	TestEqual(TEXT("control: no MoreAgainstHeavilyArmoured is nought"), Plain.MoreAgainstHeavilyArmouredPercent, 0.0f);
+
+	const auto Refuses = [this](const TCHAR* Cell, const TCHAR* Reason)
+	{
+		FString Why;
+		const FCataclysmSkillShapeParams Read = UCataclysmSkillShapes::ParseParams(Cell, &Why);
+		TestFalse(FString::Printf(TEXT("'%s' is refused"), Cell), Read.bValid);
+		TestTrue(FString::Printf(TEXT("'%s' says '%s' (it said '%s')"), Cell, Reason, *Why), Why.Contains(Reason));
+	};
+	Refuses(TEXT("Taunts=5; Duration=5"), TEXT("needs a Radius above nought"));
+	Refuses(TEXT("Radius=0; Taunts=5; Duration=5"), TEXT("needs a Radius above nought"));
+	// AND THE RADIUS MAY FOLLOW THE TAUNT IN THE CELL: the check is made after every entry, so this one reads.
+	const FCataclysmSkillShapeParams RadiusAfter =
+		UCataclysmSkillShapes::ParseParams(TEXT("Taunts=5; Duration=5; Radius=10"), &Error);
+	TestTrue(TEXT("control: a radius stated after the taunt is seen"), RadiusAfter.bValid && Error.IsEmpty());
+	Refuses(TEXT("Radius=4; Angle=120; MoreAgainstHeavilyArmoured=0"), TEXT("must be above nought"));
+	Refuses(TEXT("Radius=4; Angle=120; MoreAgainstHeavilyArmoured=-20"), TEXT("must be above nought"));
+	Refuses(TEXT("Radius=4; Angle=120; MoreAgainstHeavilyArmoured=lots"), TEXT("is not a number"));
+	return true;
+}
+
+// ---------------------------------------------------------------------------
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmWarSkillsWarcryTauntTest,
+	"Cataclysm.WarSkills.WarcryTauntsTheEnemiesWithinTenMetresForFiveSecondsAndNotAfter",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * Warcry's own cell, cast by a character at the origin. The creature 5 m away is taunted toward the caster, with 5
+ * seconds on it. THE CONTROL IS THE CREATURE 15 M AWAY, outside the 10 m radius: not taunted. At 4.5 seconds the taunt
+ * and the buff still run; by 5.5 the taunt has ended, the creature has no taunter, and the buff has ended.
+ */
+bool FCataclysmWarSkillsWarcryTauntTest::RunTest(const FString&)
+{
+	using namespace CataclysmWarSkillsTest;
+	UWorld* World = MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a world"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+	FWarSkillsWearer Crier(World);
+	if (!TestTrue(TEXT("set-up: a character to cry"), Crier.IsUsable()))
+	{
+		return false;
+	}
+	const FVector Home = Crier.Actor->GetActorLocation();
+	ACataclysmEnemyCharacter* Near = WarSkillsMonsterAt(World, Home + FVector(5.0f * WarSkillsMetre, 0.0f, 0.0f), NAME_None);
+	ACataclysmEnemyCharacter* Far = WarSkillsMonsterAt(World, Home + FVector(15.0f * WarSkillsMetre, 0.0f, 0.0f), NAME_None);
+	if (!TestTrue(TEXT("set-up: two creatures"), Near && Far)
+		|| !TestNull(TEXT("set-up: neither is taunted before the cry"), UCataclysmTaunt::TaunterOf(Near)))
+	{
+		return false;
+	}
+
+	UCataclysmSelfBuffSkill* Cry = Crier.GrantBuff(WarcryCell, TEXT("Warcry"));
+	if (!TestTrue(TEXT("Warcry is cast"), Crier.Use(Cry)))
+	{
+		return false;
+	}
+	TestTrue(TEXT("the creature 5 m away is taunted toward the crier"), UCataclysmTaunt::TaunterOf(Near) == Crier.Actor);
+	TestEqual(TEXT("for 5 seconds"), UCataclysmTaunt::SecondsLeftOn(Near), 5.0f, 0.06f);
+	TestNull(TEXT("control: the creature 15 m away, outside the 10 m, is not"), UCataclysmTaunt::TaunterOf(Far));
+	TestEqual(TEXT("one taunt landed"), Cry->TauntsLandedAtCast, 1);
+
+	// HALF-SECOND MARGINS EITHER SIDE OF THE END, because `RunClock` rounds each span up to whole 0.05 s steps.
+	CataclysmTestWorld::RunClock(World, 4.5f);
+	TestTrue(TEXT("at 4.5 seconds the creature is still taunted"), UCataclysmTaunt::TaunterOf(Near) == Crier.Actor);
+	TestTrue(TEXT("and the cry still runs"), Cry->IsActive());
+	CataclysmTestWorld::RunClock(World, 1.0f);
+	TestNull(TEXT("by 5.5 seconds the taunt has ended"), UCataclysmTaunt::TaunterOf(Near));
+	TestFalse(TEXT("and so has the cry"), Cry->IsActive());
+	TestNull(TEXT("control: the far creature was never taunted"), UCataclysmTaunt::TaunterOf(Far));
+	return true;
+}
+
+// ---------------------------------------------------------------------------
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmWarSkillsWarcryBuffTest,
+	"Cataclysm.WarSkills.WarcryTakesTwentyPercentLessAndDealsTwentyFivePercentIncreasedForItsFiveSeconds",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * Warcry's own cell, cast by a character wearing an Axe, struck by a fighter with a plain 100% hit. THE CONTROL IS READ
+ * BEFORE THE CAST: the health one hit takes, the damage-taken attribute, and a hundred damage through the skill-scoped
+ * modifiers it carries. While the cry runs the hit takes 0.8 of the control, the attribute is 0.8 of its control, and a
+ * hundred damage is 125. By 5.5 seconds the cry has ended and all three are the control again.
+ *
+ * EACH HIT IS STRUCK FROM THE SAME STATE: the health, no energy shield, no evasion and no block set by hand before it,
+ * after any refresh the buff ran; and a hit the target evaded, blocked or negated, or that struck critically, is struck
+ * again (the striker's critical strike chance is nought; the rest is the wearer's gear refresh's to say).
+ */
+bool FCataclysmWarSkillsWarcryBuffTest::RunTest(const FString&)
+{
+	using namespace CataclysmWarSkillsTest;
+	UWorld* World = MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a world"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+	FWarSkillsWearer Crier(World);
+	FWarSkillsFighter Striker(World, FVector(0.0f, 30.0f * WarSkillsMetre, 0.0f));
+	if (!TestTrue(TEXT("set-up: a character to cry and one to strike it"), Crier.IsUsable() && Striker.IsUsable()))
+	{
+		return false;
+	}
+	Striker.Set(UCataclysmCombatAttributeSet::GetCritChanceAttribute(), 0.0f);
+
+	const auto HitTaken = [&Crier, &Striker]() -> float
+	{
+		for (int32 Try = 0; Try < 20; ++Try)
+		{
+			UCataclysmAbilitySystemComponent* System = Crier.System;
+			System->SetNumericAttributeBase(UCataclysmCombatAttributeSet::GetEvasionAttribute(), 0.0f);
+			System->SetNumericAttributeBase(UCataclysmCombatAttributeSet::GetBlockChanceAttribute(), 0.0f);
+			System->SetNumericAttributeBase(UCataclysmVitalAttributeSet::GetMaxEnergyShieldAttribute(), 0.0f);
+			System->SetNumericAttributeBase(UCataclysmVitalAttributeSet::GetEnergyShieldAttribute(), 0.0f);
+			System->SetNumericAttributeBase(UCataclysmVitalAttributeSet::GetMaxHealthAttribute(), 100000.0f);
+			System->SetNumericAttributeBase(UCataclysmVitalAttributeSet::GetHealthAttribute(), 100000.0f);
+			FCataclysmDamageResult Resolved;
+			UCataclysmSkillEffects::ApplyHit(Striker.Actor, Crier.Actor, 100.0f, FGameplayTagContainer(),
+											 FCataclysmHitDelivery(), &Resolved);
+			if (!Resolved.bEvaded && !Resolved.bBlocked && !Resolved.bNegated && !Resolved.bWasCritical)
+			{
+				return 100000.0f - Crier.Read(UCataclysmVitalAttributeSet::GetHealthAttribute());
+			}
+		}
+		return -1.0f;
+	};
+
+	const FGameplayAttribute DamageTaken = UCataclysmCombatAttributeSet::GetDamageTakenAttribute();
+	const float BareTaken = HitTaken();
+	const float BareFactor = Crier.Read(DamageTaken);
+	if (!TestTrue(FString::Printf(TEXT("set-up: a plain hit takes health before the cry (%.2f)"), BareTaken),
+				  BareTaken > 0.0f)
+		|| !TestTrue(TEXT("set-up: the damage-taken attribute has a figure to lower"), BareFactor > 0.0f))
+	{
+		return false;
+	}
+	TestEqual(TEXT("control: a hundred damage is a hundred before the cry"), Crier.HundredDamage(), 100.0f, 0.001f);
+
+	UCataclysmSelfBuffSkill* Cry = Crier.GrantBuff(WarcryCell, TEXT("Warcry"));
+	if (!TestTrue(TEXT("Warcry is cast"), Crier.Use(Cry)))
+	{
+		return false;
+	}
+	TestEqual(TEXT("while it runs the damage-taken attribute is 0.8 of the control"), Crier.Read(DamageTaken),
+			  BareFactor * 0.8f, 0.01f);
+	TestEqual(TEXT("and a hit takes 0.8 of the control's health"), HitTaken(), BareTaken * 0.8f, BareTaken * 0.005f);
+	TestEqual(TEXT("and a hundred damage is 125"), Crier.HundredDamage(), 125.0f, 0.001f);
+
+	// HALF-SECOND MARGIN PAST THE END, because `RunClock` rounds each span up to whole 0.05 s steps.
+	CataclysmTestWorld::RunClock(World, 5.5f);
+	TestFalse(TEXT("by 5.5 seconds the cry has ended"), Cry->IsActive());
+	TestEqual(TEXT("and the damage-taken attribute is the control again"), Crier.Read(DamageTaken), BareFactor, 0.01f);
+	TestEqual(TEXT("and a hit takes the control's health again"), HitTaken(), BareTaken, BareTaken * 0.005f);
+	TestEqual(TEXT("and a hundred damage is a hundred again"), Crier.HundredDamage(), 100.0f, 0.001f);
+	return true;
+}
+
+// ---------------------------------------------------------------------------
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmWarSkillsHeavilyArmouredTest,
+	"Cataclysm.WarSkills.HeavilyArmouredIsTheArchetypesShareAboveOneAndNotTheLiveArmour",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * `UCataclysmEnemyStrength::IsHeavilyArmoured`, against `DT_EnemyArchetypes`. A creature with the Brute's row (3.0) is
+ * heavily armoured with no armour at all; one with the Hellhound's row (0.3) is not, with 500 armour or with none. THE
+ * CONTROLS: a creature with no row, the fighter rig (no enemy character) and nothing are not; and the row test answers
+ * the four rows above 1.0 yes and Baseline (1.0, at the line and not above it) no.
+ */
+bool FCataclysmWarSkillsHeavilyArmouredTest::RunTest(const FString&)
+{
+	using namespace CataclysmWarSkillsTest;
+	UWorld* World = MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a world"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+	const UDataTable* Kinds = UCataclysmEnemyStrength::LoadEnemyArchetypeTable();
+	ACataclysmEnemyCharacter* Brute = WarSkillsMonsterAt(World, FVector(0.0f, 0.0f, 0.0f), FName(TEXT("Brute")), 0.0f);
+	ACataclysmEnemyCharacter* Hound =
+		WarSkillsMonsterAt(World, FVector(0.0f, 5.0f * WarSkillsMetre, 0.0f), FName(TEXT("Hellhound")), 0.0f);
+	ACataclysmEnemyCharacter* ArmouredHound =
+		WarSkillsMonsterAt(World, FVector(0.0f, 10.0f * WarSkillsMetre, 0.0f), FName(TEXT("Hellhound")), 500.0f);
+	ACataclysmEnemyCharacter* Dummy = WarSkillsMonsterAt(World, FVector(0.0f, 15.0f * WarSkillsMetre, 0.0f), NAME_None);
+	FWarSkillsFighter Fighter(World, FVector(0.0f, 20.0f * WarSkillsMetre, 0.0f));
+	if (!TestNotNull(TEXT("set-up: DT_EnemyArchetypes"), Kinds)
+		|| !TestTrue(TEXT("set-up: four creatures and a fighter"),
+					 Brute && Hound && ArmouredHound && Dummy && Fighter.IsUsable()))
+	{
+		return false;
+	}
+	const UAbilitySystemComponent* ArmouredSystem = ArmouredHound->GetAbilitySystemComponent();
+	TestEqual(TEXT("set-up: the armoured hound carries 500 armour"),
+			  ArmouredSystem->GetNumericAttribute(UCataclysmCombatAttributeSet::GetArmorAttribute()), 500.0f, 0.01f);
+
+	TestTrue(TEXT("the Brute's row is heavily armoured with no armour at all"),
+			 UCataclysmEnemyStrength::IsHeavilyArmoured(Brute));
+	TestFalse(TEXT("the Hellhound's row is not"), UCataclysmEnemyStrength::IsHeavilyArmoured(Hound));
+	TestFalse(TEXT("and is not with 500 armour either: the live armour is not asked"),
+			  UCataclysmEnemyStrength::IsHeavilyArmoured(ArmouredHound));
+	TestFalse(TEXT("control: a creature with no row is not"), UCataclysmEnemyStrength::IsHeavilyArmoured(Dummy));
+	TestFalse(TEXT("control: what is not an enemy character is not"),
+			  UCataclysmEnemyStrength::IsHeavilyArmoured(Fighter.Actor));
+	TestFalse(TEXT("control: nothing is not"), UCataclysmEnemyStrength::IsHeavilyArmoured(nullptr));
+
+	static const TCHAR* const HeavyRows[] = {
+		TEXT("Brute"), TEXT("Corrupted_Sentinel"), TEXT("Abyssal_Warden"), TEXT("Gatekeeper"),
+	};
+	static const TCHAR* const LightRows[] = {
+		TEXT("Baseline"), TEXT("Imp"), TEXT("Succubus"), TEXT("Lich"), TEXT("Hellhound"), TEXT("Wraith"),
+	};
+	for (const TCHAR* const Heavy : HeavyRows)
+	{
+		TestTrue(FString::Printf(TEXT("%s's row is heavily armoured"), Heavy),
+				 UCataclysmEnemyStrength::IsHeavilyArmouredRow(Kinds, FName(Heavy)));
+	}
+	for (const TCHAR* const Light : LightRows)
+	{
+		TestFalse(FString::Printf(TEXT("%s's row is not"), Light),
+				  UCataclysmEnemyStrength::IsHeavilyArmouredRow(Kinds, FName(Light)));
+	}
+	TestFalse(TEXT("control: a row the table does not have is not"),
+			  UCataclysmEnemyStrength::IsHeavilyArmouredRow(Kinds, FName(TEXT("No_Such_Kind"))));
+	return true;
+}
+
+// ---------------------------------------------------------------------------
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmWarSkillsSunderingArcTest,
+	"Cataclysm.WarSkills.SunderingArcDealsTwentyPercentMoreToAHeavilyArmouredArchetypeAndTheLiveArmourDoesNotDecide",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * Two fighters swing the Heavy slot's strike at three creatures 2 m ahead of each, all in the 120 degree cone: a
+ * Brute-row creature and a Hellhound-row creature, both with no armour, and a Hellhound-row creature with 500 armour.
+ * One swings Sundering Arc's own cell; THE CONTROL SWINGS THE SAME CELL LESS `MoreAgainstHeavilyArmoured`.
+ *
+ * Sundering Arc's Brute-row creature loses 1.2 times what its Hellhound-row creature loses (the same defences, so the
+ * same share mitigated). The control's two lose the same, and the same as the arc's Hellhound-row creature: the key adds
+ * nothing to a light row. AND THE LIVE ARMOUR DOES NOT DECIDE: the armoured Hellhound-row creature loses the same to the
+ * arc as to the control, its 500 armour making it no heavily armoured kind.
+ */
+bool FCataclysmWarSkillsSunderingArcTest::RunTest(const FString&)
+{
+	using namespace CataclysmWarSkillsTest;
+	UWorld* World = MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a world"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+	const float ControlY = 40.0f * WarSkillsMetre;
+	FWarSkillsFighter Swinger(World, FVector::ZeroVector);
+	FWarSkillsFighter Plain(World, FVector(0.0f, ControlY, 0.0f));
+	if (!TestTrue(TEXT("set-up: two fighters"), Swinger.IsUsable() && Plain.IsUsable()))
+	{
+		return false;
+	}
+	Swinger.Set(UCataclysmCombatAttributeSet::GetCritChanceAttribute(), 0.0f);
+	Plain.Set(UCataclysmCombatAttributeSet::GetCritChanceAttribute(), 0.0f);
+	const FName BruteRow(TEXT("Brute"));
+	const FName HoundRow(TEXT("Hellhound"));
+	const auto Three = [World, BruteRow, HoundRow](float Y, ACataclysmEnemyCharacter*& OutBrute,
+												  ACataclysmEnemyCharacter*& OutHound,
+												  ACataclysmEnemyCharacter*& OutArmouredHound)
+	{
+		// 1.5 m APART ACROSS THE SWING, so no two bodies overlap where they are spawned: the outer two are 37 degrees
+		// off the facing and 2.5 m away, inside the 60 degrees either side and the 4 m the cell states.
+		OutBrute = WarSkillsMonsterAt(World, FVector(2.0f * WarSkillsMetre, Y - 150.0f, 0.0f), BruteRow, 0.0f);
+		OutHound = WarSkillsMonsterAt(World, FVector(2.0f * WarSkillsMetre, Y, 0.0f), HoundRow, 0.0f);
+		OutArmouredHound = WarSkillsMonsterAt(World, FVector(2.0f * WarSkillsMetre, Y + 150.0f, 0.0f), HoundRow, 500.0f);
+	};
+	ACataclysmEnemyCharacter* ArcBrute = nullptr;
+	ACataclysmEnemyCharacter* ArcHound = nullptr;
+	ACataclysmEnemyCharacter* ArcArmoured = nullptr;
+	ACataclysmEnemyCharacter* PlainBrute = nullptr;
+	ACataclysmEnemyCharacter* PlainHound = nullptr;
+	ACataclysmEnemyCharacter* PlainArmoured = nullptr;
+	Three(0.0f, ArcBrute, ArcHound, ArcArmoured);
+	Three(ControlY, PlainBrute, PlainHound, PlainArmoured);
+	if (!TestTrue(TEXT("set-up: six creatures"),
+				  ArcBrute && ArcHound && ArcArmoured && PlainBrute && PlainHound && PlainArmoured)
+		|| !TestTrue(TEXT("set-up: DT_EnemyArchetypes calls the Brute's row heavily armoured"),
+					 UCataclysmEnemyStrength::IsHeavilyArmoured(ArcBrute)))
+	{
+		return false;
+	}
+
+	FString Unkeyed(SunderingArcCell);
+	Unkeyed.ReplaceInline(TEXT("; MoreAgainstHeavilyArmoured=20"), TEXT(""));
+	UCataclysmStrikeSkill* Arc =
+		Swinger.Grant<UCataclysmStrikeSkill>(ECataclysmAbilitySlot::Heavy, SunderingArcCell, TEXT("Sundering Arc"));
+	UCataclysmStrikeSkill* PlainArc =
+		Plain.Grant<UCataclysmStrikeSkill>(ECataclysmAbilitySlot::Heavy, Unkeyed, TEXT("A Plain Arc"));
+	if (!TestTrue(TEXT("set-up: both strikes are granted"), Arc && PlainArc)
+		|| !TestEqual(TEXT("set-up: the control's cell states no armoured bonus"),
+					  PlainArc->Params.MoreAgainstHeavilyArmouredPercent, 0.0f))
+	{
+		return false;
+	}
+	TestTrue(TEXT("Sundering Arc is swung"), Swinger.Use(Arc));
+	TestTrue(TEXT("the control is swung"), Plain.Use(PlainArc));
+
+	const float ArcBruteLost = WarSkillsHealthLost(ArcBrute);
+	const float ArcHoundLost = WarSkillsHealthLost(ArcHound);
+	const float ArcArmouredLost = WarSkillsHealthLost(ArcArmoured);
+	const float PlainBruteLost = WarSkillsHealthLost(PlainBrute);
+	const float PlainHoundLost = WarSkillsHealthLost(PlainHound);
+	const float PlainArmouredLost = WarSkillsHealthLost(PlainArmoured);
+	if (!TestTrue(FString::Printf(TEXT("set-up: each swing hurt its light creature (%.2f, %.2f)"), ArcHoundLost,
+								  PlainHoundLost),
+				  ArcHoundLost > 0.0f && PlainHoundLost > 0.0f))
+	{
+		return false;
+	}
+	TestEqual(TEXT("the Brute-row creature loses 1.2 times the Hellhound-row creature to Sundering Arc"), ArcBruteLost,
+			  ArcHoundLost * 1.2f, ArcHoundLost * 0.005f);
+	TestEqual(TEXT("control: the plain arc's Brute-row and Hellhound-row creatures lose the same"), PlainBruteLost,
+			  PlainHoundLost, PlainHoundLost * 0.005f);
+	TestEqual(TEXT("control: and the key adds nothing to a light row"), ArcHoundLost, PlainHoundLost,
+			  PlainHoundLost * 0.005f);
+	TestTrue(FString::Printf(TEXT("set-up: 500 armour does mitigate (%.2f against %.2f)"), PlainArmouredLost,
+							 PlainHoundLost),
+			 PlainArmouredLost < PlainHoundLost);
+	TestEqual(TEXT("the armoured Hellhound-row creature loses the same to the arc as to the control"), ArcArmouredLost,
+			  PlainArmouredLost, FMath::Max(0.01f, PlainArmouredLost * 0.005f));
 	return true;
 }
 

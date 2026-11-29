@@ -1291,6 +1291,21 @@ public:
 	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Skill")
 	int32 KillRefreshes = 0;
 
+	/** How many enemies this activation's `Taunts` taunted at the cast. The War Warhammer's Warcry (issue #2972). Tests. */
+	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Skill")
+	int32 TauntsLandedAtCast = 0;
+
+	/**
+	 * For a row stating `Taunts=<seconds>` and a `Radius` (the War Warhammer's Warcry, issue #2972, ruled by the
+	 * coordinating session 2026-11-28): taunt every enemy within the scaled radius of where the use is cast toward the
+	 * caster for the row's `TauntSeconds`, through `UCataclysmTaunt::ApplyTaunt`, the one taunt a Summon's or a
+	 * Deployable's minions lay. Each refusal is that function's (a boss, an enemy another taunter holds, a health
+	 * ceiling, `Immune=Taunt`, crowd-control resistance). Called once, at the cast, from `ActivateAbility`.
+	 *
+	 * @return how many enemies are now taunted by the caster; nought for a row stating no `Taunts`
+	 */
+	int32 TauntWhatIsNear();
+
 private:
 	void Finish();
 

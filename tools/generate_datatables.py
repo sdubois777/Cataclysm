@@ -762,7 +762,12 @@ SHAPE_PARAMS = {
                # THE WAR FIST'S HAYMAKER, 2026-11-28 (issue #2972): a further
                # hit of this percent of weapon damage when the blow's knockback
                # is stopped by a wall or obstacle (`check_war_skill_keys`).
-               "WallImpactPercent"},
+               "WallImpactPercent",
+               # THE WAR GREATAXE'S SUNDERING ARC, 2026-11-28 (issue #2972): a
+               # `more` of this percent on each blow against a heavily armoured
+               # target, an archetype whose ArmorShare is above 1.0
+               # (`HEAVILY_ARMOURED_ABOVE_ARMOR_SHARE`, `check_war_skill_keys`).
+               "MoreAgainstHeavilyArmoured"},
     # A PROJECTILE MAY NOW REPEAT. Butcher's Bill throws thirty axes over ten
     # seconds, which needs the same Count, Duration and Interval a Summon has
     # always had; before this it could only be written as prose. `TargetMode`
@@ -818,9 +823,17 @@ SHAPE_PARAMS = {
     # skills (issue #2972): W6, what a buff grants its caster while it runs
     # (`parse_grants`), and Battle Rage's "Each kill during the rage resets the
     # duration" (`check_a_self_buff_grant_and_refill`).
+    #
+    # `Taunts` JOINED SELFBUFF THE SAME DAY, the War Warhammer's Warcry (issue
+    # #2972, moved there by the coordinating session's ruling from the planned
+    # Strike and Aura): at the cast, every enemy within the row's `Radius` of
+    # the caster is taunted toward it for `Taunts` seconds, through the same
+    # taunt a Summon's and a Deployable's minions lay. `check_taunt_keys` asks
+    # for the `Radius`; `check_a_self_buff_taunt` for seconds above nought.
     "SelfBuff": {"Duration", "Interval", "Radius", "RangeIncrease",
                  "HoldsFervour", "MeleeReachMetres", "EveryBlow",
-                 "StrikesOnCritical", "Grants", "KillRefreshesDuration"},
+                 "StrikesOnCritical", "Grants", "KillRefreshesDuration",
+                 "Taunts"},
     # Inexorable walks for three seconds and Everywhere at Once flickers for
     # four, so a movement can now last and repeat. `RearHits` says every blow it
     # lands counts as struck from behind.
@@ -1005,7 +1018,33 @@ def parse_shape_params(text: str, shape: str, where: str) -> dict[str, str]:
     check_death_skill_keys(params, shape, where)
     check_a_self_buff_grant_and_refill(params, where)
     check_war_skill_keys(params, shape, where)
+    check_a_self_buff_taunt(params, shape, where)
     return params
+
+
+#: WHAT "HEAVILY ARMOURED" MEANS, the War Greataxe's Sundering Arc (issue
+#: #2972, ruled by the coordinating session 2026-11-28): a creature whose
+#: archetype row of `EnemyArchetypes.csv` states an `ArmorShare` above this.
+#: THE SAME FIGURE AS `UCataclysmEnemyStrength::HeavilyArmouredAboveArmorShare`
+#: in `CataclysmEnemyStrength.h`, which `tools/tests/test_war_skills_ws2_keys.py`
+#: compares. The archetype's share and never the creature's live armour.
+HEAVILY_ARMOURED_ABOVE_ARMOR_SHARE = 1.0
+
+
+def check_a_self_buff_taunt(params: dict[str, str], shape: str, where: str) -> None:
+    """Refuse a self buff's `Taunts` that could not taunt anyone. Issue #2972.
+
+    On a self buff (the War Warhammer's Warcry) the figure is the seconds the
+    taunt lasts, so it must be above nought; a Summon's and a Deployable's
+    `Taunts=1` is a switch and `check_taunt_keys` treats nought as off there.
+    The `Radius` it reaches is asked by `check_taunt_keys` for every shape.
+    """
+    if shape != "SelfBuff" or "Taunts" not in params:
+        return
+    if float(params["Taunts"]) <= 0.0:
+        raise DataError(
+            f"{where}: a SelfBuff states Taunts={params['Taunts']}. On a self "
+            f"buff it is the seconds the taunt lasts, so it must be above nought")
 
 
 def check_war_skill_keys(params: dict[str, str], shape: str, where: str) -> None:
@@ -1020,9 +1059,11 @@ def check_war_skill_keys(params: dict[str, str], shape: str, where: str) -> None
     embeds its weapon where it lands and brings it back after its
     `GroundDuration`: with none the player would fight unarmed for ever, and a
     throw that returns or repeats has no one place to embed. Each figure must
-    be above nought, as the engine's reader refuses one that is not.
+    be above nought, as the engine's reader refuses one that is not; that is
+    also all `MoreAgainstHeavilyArmoured` (Sundering Arc) needs, a Strike key
+    by `SHAPE_PARAMS`.
     """
-    for key in ("SetsOffTrapsWithin", "WallImpactPercent"):
+    for key in ("SetsOffTrapsWithin", "WallImpactPercent", "MoreAgainstHeavilyArmoured"):
         if key in params and float(params[key]) <= 0.0:
             raise DataError(f"{where}: {key}={params[key]} must be above nought")
     if "SetsOffTrapsWithin" in params:

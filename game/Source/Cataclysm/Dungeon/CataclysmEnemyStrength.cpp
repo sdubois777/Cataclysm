@@ -4,6 +4,8 @@
 // For a summoned Imp's figures at a level, which a thrall's are a multiple of. Issue #2868.
 #include "AbilitySystem/CataclysmMinion.h"
 #include "Cataclysm.h"
+// For the archetype row a creature keeps, which `IsHeavilyArmoured` reads (issue #2972).
+#include "Character/CataclysmEnemyCharacter.h"
 #include "Data/CataclysmDataRows.h"
 #include "Engine/DataTable.h"
 
@@ -130,4 +132,27 @@ bool UCataclysmEnemyStrength::ThrallFiguresFor(const UDataTable* EnemyRarityTabl
 		? FMath::Max(0.0f, Out.Health * Common->ArmorPerScore * Kind->ArmorShare / HealthPerShare)
 		: 0.0f;
 	return true;
+}
+
+bool UCataclysmEnemyStrength::IsHeavilyArmouredRow(const UDataTable* EnemyArchetypeTable, FName ArchetypeRow)
+{
+	if (!EnemyArchetypeTable || ArchetypeRow.IsNone())
+	{
+		return false;
+	}
+	const FCataclysmEnemyArchetypeRow* Kind = EnemyArchetypeTable->FindRow<FCataclysmEnemyArchetypeRow>(
+		ArchetypeRow, TEXT("UCataclysmEnemyStrength::IsHeavilyArmouredRow"), /*bWarnIfRowMissing=*/false);
+	return Kind && Kind->ArmorShare > HeavilyArmouredAboveArmorShare;
+}
+
+bool UCataclysmEnemyStrength::IsHeavilyArmoured(const AActor* Target)
+{
+	// AN ENEMY CHARACTER'S ROW NAME, AND NOTHING IT CARRIES NOW: see the header. Asked before the table is loaded, so a
+	// blow on anything else never touches it.
+	const ACataclysmEnemyCharacter* Enemy = Cast<ACataclysmEnemyCharacter>(Target);
+	if (!Enemy || Enemy->ArchetypeRow.IsNone())
+	{
+		return false;
+	}
+	return IsHeavilyArmouredRow(LoadEnemyArchetypeTable(), Enemy->ArchetypeRow);
 }

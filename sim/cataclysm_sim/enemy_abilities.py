@@ -94,7 +94,11 @@ SHAPE_PARAMS: dict[str, tuple[str, ...]] = {
                "BurstPercentOfMaximumHealth",
                # `WallImpactPercent` joined on 2026-11-28 with the War weapon
                # skills (issue #2972, Haymaker's impact). No enemy ability uses it.
-               "WallImpactPercent"),
+               "WallImpactPercent",
+               # `MoreAgainstHeavilyArmoured` joined the same day (Sundering
+               # Arc's more against a heavily armoured archetype). No enemy
+               # ability uses it.
+               "MoreAgainstHeavilyArmoured"),
     # A PROJECTILE MAY REPEAT since 2026-09-01. Butcher's Bill throws thirty
     # axes over ten seconds, which needs the Count, Duration and Interval a
     # Summon has always had. No enemy ability uses them on a projectile yet.
@@ -126,9 +130,13 @@ SHAPE_PARAMS: dict[str, tuple[str, ...]] = {
     # `Grants` and `KillRefreshesDuration` joined on 2026-11-28 with the War
     # weapon skills (issue #2972, W6 and Battle Rage's refill). No enemy ability
     # uses either.
+    # `Taunts` joined SelfBuff the same day (Warcry: the enemies within the
+    # row's Radius of the caster are taunted for `Taunts` seconds at the cast).
+    # No enemy ability uses it.
     "SelfBuff": ("Duration", "Interval", "Radius", "RangeIncrease",
                  "HoldsFervour", "MeleeReachMetres", "EveryBlow",
-                 "StrikesOnCritical", "Grants", "KillRefreshesDuration"),
+                 "StrikesOnCritical", "Grants", "KillRefreshesDuration",
+                 "Taunts"),
     # `MaxTargets` JOINED ON 2026-09-01, and the engine had always read it: all
     # three movement modes that hit anything hand it straight to the targeting
     # search. The Spear's Nail Down impales "the first enemy you reach" where the
