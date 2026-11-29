@@ -194,6 +194,16 @@ enum class ECataclysmBrainAction : uint8
 	 * #1820 and #41. Appended, for the reason every value above gives.
 	 */
 	SeekingADrop,
+
+	/**
+	 * Walking back to its commander, noticing nobody, because it was left more than the leash's break-off distance
+	 * behind: the project owner, 2026-11-28 (issue #2998), "once you get 20m away from them they move to catch up back
+	 * to within 10m". It drops its target and ignores enemies until it is within the leash's resume distance.
+	 * `ACataclysmEnemyController::LeashToCommander`.
+	 *
+	 * Appended, like every value since Roaming, because this is a UENUM and inserting renumbers every value after it.
+	 */
+	Returning,
 };
 
 /**
@@ -765,6 +775,39 @@ public:
 	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|AI")
 	TObjectPtr<AActor> CurrentTarget;
 
+	// ---- The leash: a minion left behind walks back to its commander. Issue #2998 ----------------------------------
+
+	/**
+	 * How far from its commander a minion that walks may be before it breaks off and walks back, in centimetres:
+	 * `Cataclysm.MinionLeash.BreakMetres`, 20 by default. THE OWNER'S STARTING FIGURE, 2026-11-28: "once you get 20m
+	 * away from them they move to catch up back to within 10m or something".
+	 */
+	static float LeashBreakCm();
+
+	/** How near it must come before it fights again: `Cataclysm.MinionLeash.ResumeMetres`, 10, the owner's figure. */
+	static float LeashResumeCm();
+
+	/**
+	 * Whether a returning minion may be placed beside its commander: `Cataclysm.MinionLeash.Teleport`, 1, and 0 turns it
+	 * off. THE COORDINATING SESSION'S JUDGEMENT under the owner's delegation, 2026-11-28, not the owner's figure.
+	 */
+	static bool LeashTeleports();
+
+	/** How far behind a returning minion is placed at once: `Cataclysm.MinionLeash.TeleportMetres`, 40, twice the leash. */
+	static float LeashTeleportCm();
+
+	/** How long a returning minion may come no nearer before it is placed: `Cataclysm.MinionLeash.StuckSeconds`, 3. */
+	static float LeashStuckSeconds();
+
+	/** How much nearer a returning minion must come to count as progress, in centimetres. A judgement: half a metre. */
+	static constexpr float LeashProgressCm = 50.0f;
+
+	/** How far from its commander a placed minion stands, in centimetres. A judgement: two metres, outside its body. */
+	static constexpr float LeashPlacedFromCommanderCm = 200.0f;
+
+	/** Whether this brain's minion is walking back on the leash. Read by tests. */
+	bool IsReturningToCommander() const { return bReturningToCommander; }
+
 	/**
 	 * Where the last flee move aimed, or zero when the creature stood still.
 	 * Read by tests, because a world built for a test never ticks movement, so
@@ -982,6 +1025,34 @@ private:
 	 * this replaces.
 	 */
 	ECataclysmBrainAction FollowCommander(ACataclysmCharacterBase* Driven);
+
+	/**
+	 * The leash, issue #2998. For a minion that walks and has a commander (a summon, a thrall, a permanent raise; not a
+	 * gadget, which stays where it is put): past `LeashBreakCm` it drops its target and any wind-up or charge and walks
+	 * back, noticing nobody, until within `LeashResumeCm`. A returning minion more than `LeashTeleportCm` behind, or one
+	 * that has come no nearer for `LeashStuckSeconds`, is placed beside its commander (`PlaceBesideCommander`) when
+	 * `LeashTeleports`. One log line when it breaks off, when it resumes and when it is placed.
+	 *
+	 * WHY A GAP BETWEEN THE TWO DISTANCES: a minion that turned back at one distance would turn again the moment it
+	 * crossed it, running back and forth, which Last Epoch patched out of its minions in Season 3 (`docs/DECISIONS.md`).
+	 *
+	 * @return true when the leash acted this pass and `LastAction` says what it did
+	 */
+	bool LeashToCommander(ACataclysmCharacterBase* Driven);
+
+	/**
+	 * Place a minion on the navigation mesh beside its commander, never inside a wall or another body. Tries the
+	 * commander's side the minion came from first, then seven more directions around it. False, and nothing moved, when
+	 * no spot fits.
+	 */
+	bool PlaceBesideCommander(ACataclysmCharacterBase* Driven, const AActor* Commander);
+
+	/** True while the leash holds this brain's minion walking back. */
+	bool bReturningToCommander = false;
+
+	/** The nearest the returning minion has come, and when, for the stuck rule. */
+	float LeashBestDistanceCm = 0.0f;
+	double LeashProgressAtSeconds = 0.0;
 
 	/**
 	 * Take the possessed body out of the crowd when the crowd did not take it in,

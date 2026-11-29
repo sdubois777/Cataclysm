@@ -41,6 +41,7 @@
 #include "Engine/World.h"
 // For every shot in the world, which a rack's spirits are. Slice DS3.
 #include "EngineUtils.h"
+#include "GameFramework/CharacterMovementComponent.h"
 #include "GameplayEffect.h"
 #include "Misc/ScopeExit.h"
 #include "Tests/CataclysmTestWorld.h"
@@ -2874,6 +2875,96 @@ bool FCataclysmDeathSkillsBoneChoirTest::RunTest(const FString&)
 	TestEqual(TEXT("for 2 seconds"), DeathSkillSecondsLeft(Far.Actor, Cripple), 2.0f, DeathSkillAllowance);
 	return true;
 }
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmDeathSkillsBoneChoirFollowTest,
+	"Cataclysm.DeathSkills.BoneChoirsMagesWalkAtOneAndAQuarterOfTheirSummonersSpeedAndFollow",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * Issue #2997, the owner's playtest of 2026-11-28: "the skelly mages from bone choir walk way too slow." Bone Choir's two
+ * mages, raised through the skill's own `SummonOne`: each ticks (so `ACataclysmMinion::RefreshWalkSpeed` runs every
+ * frame), walks at 1.25 times its summoner's speed (#2793's rule), and with its summoner 15 m off and nothing to fight is
+ * ordered to follow. NO AUTOMATION TEST TICKS A WORLD (see `CataclysmMinionFollowSpeedTests.cpp`), so what is measured is
+ * the speed the movement component is told to walk at and the brain's order, not the walk itself.
+ *
+ * AND WHAT A MAGE DOES WITH AN ENEMY IN REACH while its summoner walks away: reported, not asserted. A mage reaches 9 m and
+ * notices at 15 m (`SkeletalMage` in `game/Data/MinionTypes.csv`), so it stands and casts where a melee minion would walk
+ * into the fight; the leash of issue #2998 is what brings it back past 20 m.
+ */
+bool FCataclysmDeathSkillsBoneChoirFollowTest::RunTest(const FString&)
+{
+	using namespace CataclysmDeathSkillsTest;
+
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("set-up: a world"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+
+	const FCataclysmWeaponSkill Row = DeathRowOf(TEXT("Staff"), ECataclysmAbilitySlot::Ultimate);
+	if (!TestEqual(TEXT("set-up: the Death Staff's Ultimate row is Bone Choir"), Row.Name, FString(TEXT("Bone Choir"))))
+	{
+		return false;
+	}
+
+	FDeathSkillCreature Summoner(World, FVector::ZeroVector, ECataclysmTeam::Players);
+	UCataclysmSummonSkill* Choir = GrantDeathRow<UCataclysmSummonSkill>(Summoner.AbilitySystem, Summoner.Actor, Row);
+	const UCharacterMovementComponent* SummonerMovement = Summoner.Actor->GetCharacterMovement();
+	if (!TestNotNull(TEXT("set-up: the row is granted"), Choir)
+		|| !TestNotNull(TEXT("set-up: the summoner walks"), SummonerMovement)
+		|| !TestTrue(TEXT("set-up: at a speed above nought"), SummonerMovement->MaxWalkSpeed > 0.0f))
+	{
+		return false;
+	}
+	const float Expected = SummonerMovement->MaxWalkSpeed * 1.25f;
+
+	TArray<ACataclysmMinion*> Mages;
+	ON_SCOPE_EXIT { DeathSkillClear(Mages); };
+	for (int32 Index = 0; Index < Row.Params.Count; ++Index)
+	{
+		Mages.Add(Choir->SummonOne());
+	}
+	for (ACataclysmMinion* Mage : Mages)
+	{
+		if (!TestNotNull(TEXT("set-up: a mage rose"), Mage))
+		{
+			return false;
+		}
+		TestEqual(TEXT("set-up: of the SkeletalMage kind"), Mage->TypeName, FString(TEXT("SkeletalMage")));
+		TestFalse(TEXT("**a mage walks: it is not something that stays where it is put**"), Mage->StaysWhereItIsPut());
+		TestTrue(TEXT("**and it ticks, so its walking speed is refreshed every frame**"), Mage->IsActorTickEnabled());
+		Mage->RefreshWalkSpeed();
+		TestEqual(FString::Printf(TEXT("**a mage walks at 1.25 times its summoner's %.0f cm/s**"),
+								  SummonerMovement->MaxWalkSpeed),
+				  Mage->GetCharacterMovement()->MaxWalkSpeed, Expected, 0.01f);
+	}
+
+	// THE SUMMONER 15 M OFF, NOTHING TO FIGHT: each mage is ordered to follow.
+	Summoner.Actor->SetActorLocation(FVector(15.0f * DeathSkillMetre, 0.0f, 0.0f));
+	for (ACataclysmMinion* Mage : Mages)
+	{
+		ACataclysmEnemyController* Brain = Cast<ACataclysmEnemyController>(Mage->GetController());
+		if (!TestNotNull(TEXT("set-up: a mage has a brain"), Brain))
+		{
+			return false;
+		}
+		TestEqual(TEXT("**with nothing to fight and its summoner 15 m off, a mage is ordered to follow**"),
+				  static_cast<int32>(Brain->Think()), static_cast<int32>(ECataclysmBrainAction::Following));
+	}
+
+	// AN ENEMY 6 M FROM THE FIRST MAGE, WITHIN ITS 9 M REACH: what it does, reported.
+	FDeathSkillCreature Enemy(World, Mages[0]->GetActorLocation() + FVector(0.0f, 6.0f * DeathSkillMetre, 0.0f),
+							  ECataclysmTeam::Monsters);
+	if (ACataclysmEnemyController* Brain = Cast<ACataclysmEnemyController>(Mages[0]->GetController()))
+	{
+		AddInfo(FString::Printf(TEXT("WITH AN ENEMY 6 M OFF AND ITS SUMMONER %.0f M OFF, A MAGE'S BRAIN ANSWERS %s"),
+								FVector::Dist2D(Mages[0]->GetActorLocation(), Summoner.Actor->GetActorLocation()) / 100.0f,
+								*UEnum::GetValueAsString(Brain->Think())));
+	}
+	return true;
+}
+
 
 // ==========================================================================
 // Slice DS3, change A. N6: Fervour paid for a kill. N7: scaling by the Fervour held. N8: a buff that holds Fervour from
