@@ -64,6 +64,8 @@ walking, rather than placing it anyway.
 - `Cataclysm.MinionLeash.AMinionMoreThanFortyMetresBehindIsPlacedBesideItsPlayer`
 - `Cataclysm.MinionLeash.AReturningMinionThatComesNoNearerForThreeSecondsIsPlaced`
 
+Changed, so each still tests plain following inside the leash: `Cataclysm.AI.ASummonedImpFollowsItsSummonerWithNothingToFight` moves its summoner to 18 m from the imp, not 40 m; `Cataclysm.AI.ASubjugatedEnemyFollowsTheCharacterThatTookIt` moves the thrall to 18 m once taken, not leaving it 100 m off. A read-only sweep of every test that thinks or runs the clock on a commanded creature found no other test past 20 m.
+
 **Issue #2997, "the skelly mages from bone choir walk way too slow", closes with this.** It was not reproduced. The mages get the speed rule of #2793: they are spawned like every walking summon, tick, and walk at 1.25 times their summoner's speed, which `Cataclysm.DeathSkills.BoneChoirsMagesWalkAtOneAndAQuarterOfTheirSummonersSpeedAndFollow` records. Their one difference from other summons is reach: 9 m, against 2 m for an Imp. So a mage stands and casts at an enemy while the player moves on. Asked, the owner answered "Behind during fights" (2026-11-29), which named that cause. The leash brings a mage back past 20 m. The cause was found by the owner's answer and is not shown by a run of the walk.
 
 **Not covered:**
