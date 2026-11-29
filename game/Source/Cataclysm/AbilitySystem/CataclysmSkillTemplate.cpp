@@ -43,6 +43,8 @@
 #include "AbilitySystem/CataclysmGroundEffect.h"
 // For a skill gadget's ground, priced for the gadget's age and stillness. Ruled 2026-10-16, stack 2.
 #include "AbilitySystem/CataclysmMinion.h"
+// For the row a W8 trap is given, `RowForItsTrap` (issue #2972, slice WS3).
+#include "AbilitySystem/CataclysmWeaponSkills.h"
 // For binding together the creatures one throw pinned, so that killing any of
 // them frees the rest. The Spear's Skewer. Issue #37.
 #include "AbilitySystem/CataclysmPinnedLine.h"
@@ -2922,6 +2924,47 @@ FVector UCataclysmSkillTemplate::CastOrigin() const
 	}
 	const AActor* Self = Avatar();
 	return Self ? Self->GetActorLocation() : FVector::ZeroVector;
+}
+
+FCataclysmWeaponSkill UCataclysmSkillTemplate::RowForItsTrap() const
+{
+	// EVERY FIELD `UCataclysmWeaponSkills::StampOnto` WRITES, read back, so the trap's later cast is stamped with what
+	// this one was: its numbers, its tags, its own figures and the slot it was made for.
+	FCataclysmWeaponSkill Row;
+	Row.Slot = Slot != ECataclysmAbilitySlot::None ? Slot : GetDesignedSlot();
+	Row.DesignedSlot = GetDesignedSlot();
+	Row.Name = SkillName;
+	Row.RowName = SkillRow;
+	Row.Description = SkillDescription;
+	Row.Shape = Shape();
+	Row.Params = Params;
+	Row.Tags = SkillTags;
+	Row.CritChancePercent = CritChancePercent;
+	Row.DamagePercent = DamagePercentOverride;
+	Row.Cooldown = CooldownOverride;
+	Row.ManaCost = ManaCostOverride;
+	Row.FervourCost = FervourCostOverride;
+	return Row;
+}
+
+bool UCataclysmSkillTemplate::PlaceItsTrapInstead()
+{
+	if (!Params.bPlacesTrap)
+	{
+		return false;
+	}
+
+	// W8 (issue #2972, slice WS3): THE USE PLACES THE TRAP AND DOES NOTHING ELSE. Placed where the use is cast from, the
+	// caster's feet for a press (T3). A use that places none (the type row missing) has still been paid for, as a press
+	// of a converted slot that placed nothing is not; the type row is generated with the game, so it is a broken build
+	// and not a play state. Logged by `PlaceRowTrap`.
+	if (AActor* Self = Avatar())
+	{
+		ACataclysmMinion::PlaceRowTrap(Self, RowForItsTrap(), CastOrigin());
+	}
+	EndAbility(GetCurrentAbilitySpecHandle(), GetCurrentActorInfo(), GetCurrentActivationInfo(),
+			   /*bReplicateEndAbility=*/true, /*bWasCancelled=*/false);
+	return true;
 }
 
 FVector UCataclysmSkillTemplate::AimPoint() const

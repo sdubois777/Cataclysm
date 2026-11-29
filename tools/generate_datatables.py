@@ -706,6 +706,12 @@ def parse_minions(text: str, where: str) -> dict[str, int]:
         raise DataError(f"{where}: Minions is set and names nothing")
     return out
 
+#: W8, A TRAP THAT CASTS ITS OWN ROW (the War weapon skills, issue #2972,
+#: slice WS3): the switch and the two figures it reads. On a Strike and a
+#: Projectile only, the two shapes whose cast the trap's trigger makes
+#: (`ACataclysmMinion::TriggerSkillTrap`); `check_a_row_trap` holds the rest.
+ROW_TRAP_PARAMS = frozenset({"PlacesTrap", "TriggerRadius", "ArmingSeconds"})
+
 #: The closed list of shapes, and which parameters each one reads.
 #:
 #: A SHAPE NAMES WHICH TEMPLATE RUNS. It is deliberately NOT read off the Tags
@@ -767,7 +773,14 @@ SHAPE_PARAMS = {
                # `more` of this percent on each blow against a heavily armoured
                # target, an archetype whose ArmorShare is above 1.0
                # (`HEAVILY_ARMOURED_ABOVE_ARMOR_SHARE`, `check_war_skill_keys`).
-               "MoreAgainstHeavilyArmoured"},
+               "MoreAgainstHeavilyArmoured",
+               # W8, A TRAP THAT CASTS ITS OWN ROW, 2026-11-28 (issue #2972,
+               # slice WS3): a use places a skill trap at the caster's feet,
+               # armed after `ArmingSeconds` (the machinery's 1 s when absent),
+               # set off by the first enemy within `TriggerRadius` metres (3 m
+               # when absent), which casts this row's strike centred on that
+               # enemy once and is used up (`check_a_row_trap`).
+               *ROW_TRAP_PARAMS},
     # A PROJECTILE MAY NOW REPEAT. Butcher's Bill throws thirty axes over ten
     # seconds, which needs the same Count, Duration and Interval a Summon has
     # always had; before this it could only be written as prose. `TargetMode`
@@ -794,7 +807,11 @@ SHAPE_PARAMS = {
                    # #2972, the plan's reading 10): the thrown sword embeds
                    # where it lands and comes back by itself after
                    # GroundDuration; until then the player fights unarmed.
-                   "DisarmsUntilRecalled"},
+                   "DisarmsUntilRecalled",
+                   # W8 (issue #2972, slice WS3), as on Strike: the row's
+                   # trap fires this shot from where it stands at the enemy
+                   # that set it off (`check_a_row_trap`).
+                   *ROW_TRAP_PARAMS},
     # `Interval` JOINED ON 2026-09-02 WITH THE SPEAR'S HELD FAST, whose
     # sentence has a per-second half: "any pinned enemy within 12 meters is
     # set alight again each second it is held". Until then a self buff was
@@ -1019,7 +1036,46 @@ def parse_shape_params(text: str, shape: str, where: str) -> dict[str, str]:
     check_a_self_buff_grant_and_refill(params, where)
     check_war_skill_keys(params, shape, where)
     check_a_self_buff_taunt(params, shape, where)
+    check_a_row_trap(params, shape, where)
     return params
+
+
+def check_a_row_trap(params: dict[str, str], shape: str, where: str) -> None:
+    """Refuse a W8 row trap that could not do what it says. Issue #2972, slice WS3.
+
+    `PlacesTrap` is a switch written 1; nought would state a trap and place
+    none. `TriggerRadius` must be above nought and `ArmingSeconds` not below
+    it (nought arms at once, Gut Wire's "instantly arming"), and neither is
+    read without `PlacesTrap=1`. The engine's `UCataclysmSkillShapes::
+    ParseParams` refuses the same four.
+
+    A STRIKE'S TRAP STRIKES CENTRED ON THE ENEMY THAT SET IT OFF, so it has no
+    facing to point a cone along: its `Angle` must be 360. A hold
+    (`ChargeTime`) has nobody to release it and a planted weapon
+    (`DisarmsUntilRecalled`) nobody to pull it free, so a trap may state
+    neither; nor may a Projectile's trap throw a rack (`Count`).
+    """
+    if "PlacesTrap" in params and float(params["PlacesTrap"]) != 1.0:
+        raise DataError(f"{where}: PlacesTrap={params['PlacesTrap']} must be 1")
+    if "TriggerRadius" in params and float(params["TriggerRadius"]) <= 0.0:
+        raise DataError(f"{where}: TriggerRadius={params['TriggerRadius']} must be above nought")
+    if "ArmingSeconds" in params and float(params["ArmingSeconds"]) < 0.0:
+        raise DataError(f"{where}: ArmingSeconds={params['ArmingSeconds']} must not be below nought")
+    if "PlacesTrap" not in params:
+        for key in ("TriggerRadius", "ArmingSeconds"):
+            if key in params:
+                raise DataError(f"{where}: states {key} and not PlacesTrap=1, so no trap reads it")
+        return
+    if shape == "Strike" and float(params.get("Angle", "0")) != 360.0:
+        raise DataError(
+            f"{where}: a Strike that places a trap strikes centred on the enemy "
+            f"that set it off, so it has no facing: state Angle=360")
+    clashes = ("ChargeTime", "DisarmsUntilRecalled") + (("Count",) if shape == "Projectile" else ())
+    for clash in clashes:
+        if is_on(params, clash):
+            raise DataError(
+                f"{where}: a row that places a trap states {clash}={params[clash]}, "
+                f"which nothing holding the trap could carry out")
 
 
 #: WHAT "HEAVILY ARMOURED" MEANS, the War Greataxe's Sundering Arc (issue

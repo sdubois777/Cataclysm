@@ -1,0 +1,181 @@
+"""W8, a trap that casts its own row, on the generator's side. Issue #2972, slice WS3.
+
+The War weapon skills plan (`.claude/windows/war_skills_plan.md`), W8: "Trigger radius, arming, used up once; reuses the
+skill-trap machinery, but casts the row instead of the slot". `PlacesTrap=1` on a Strike or a Projectile, with
+`TriggerRadius=<metres>` and `ArmingSeconds=<seconds>` beside it. Five rows need nothing more: Bolt Trap
+(`War_2H_Crossbow_Special`), Proximity Mine (`War_Dagger_Special`), Snare Line (`War_Whip_Special`), Impaler
+(`War_Spear_Heavy`) and Gut Wire (`War_Dagger_Heavy`). Vanishing Trap, Death by a Thousand Cuts, Grapple and Artillery
+Barrage need more than W8 and stay unshaped.
+
+EACH KEY IS SHOWN BOTH WAYS, accepted and refused. The Unreal tests read the five cells from
+`CataclysmWarSkillsTests.cpp`, compared here with the generated table's.
+"""
+
+from __future__ import annotations
+
+import csv
+import pathlib
+import re
+import sys
+
+import pytest
+
+REPO_ROOT = pathlib.Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(REPO_ROOT / "tools"))
+sys.path.insert(0, str(REPO_ROOT / "sim"))
+
+import generate_datatables as gen  # noqa: E402
+import reapply_war_skills_workbook as war  # noqa: E402
+from cataclysm_sim import enemy_abilities  # noqa: E402
+
+WHERE = "Weapon Skills row (War W8)"
+PARSER = REPO_ROOT / "game" / "Source" / "Cataclysm" / "AbilitySystem" / "CataclysmSkillShape.cpp"
+UNREAL_TESTS = REPO_ROOT / "game" / "Source" / "Cataclysm" / "Tests" / "CataclysmWarSkillsTests.cpp"
+WEAPON_SKILLS = REPO_ROOT / "game" / "Data" / "WeaponSkills.csv"
+
+BOLT_TRAP = ("PlacesTrap=1; TriggerRadius=3; Range=14; Radius=0.5; Speed=3000; ForcedMovement=Pin; "
+             "ForcedMovementDuration=2")
+PROXIMITY_MINE = "PlacesTrap=1; ArmingSeconds=0.5; Radius=3; Angle=360; Ailment=Bleed"
+SNARE_LINE = ("PlacesTrap=1; TriggerRadius=1.5; Radius=1; Angle=360; MaxTargets=1; ForcedMovement=Pin; "
+              "ForcedMovementDuration=3; Ailment=Bleed")
+IMPALER = ("PlacesTrap=1; TriggerRadius=1.5; Radius=1; Angle=360; MaxTargets=1; ForcedMovement=Pin; "
+           "ForcedMovementDuration=2")
+GUT_WIRE = ("PlacesTrap=1; ArmingSeconds=0; TriggerRadius=1.5; Radius=1; Angle=360; MaxTargets=1; Ailment=Bleed; "
+            "AilmentMagnitude=2")
+
+#: (row name, skill name, shape, cell, the constant in the Unreal tests, (weapon, slot), the pieces it needs)
+ROWS = (
+    ("War_2H_Crossbow_Special", "Bolt Trap", "Projectile", BOLT_TRAP, "BoltTrapCell", ("2H Crossbow", "Special"),
+     ("W8",)),
+    ("War_Dagger_Special", "Proximity Mine", "Strike", PROXIMITY_MINE, "ProximityMineCell", ("Dagger", "Special"),
+     ("W8",)),
+    ("War_Whip_Special", "Snare Line", "Strike", SNARE_LINE, "SnareLineCell", ("Whip", "Special"), ("W8",)),
+    ("War_Spear_Heavy", "Impaler", "Strike", IMPALER, "ImpalerCell", ("Spear", "Heavy"), ("W8",)),
+    ("War_Dagger_Heavy", "Gut Wire", "Strike", GUT_WIRE, "GutWireCell", ("Dagger", "Heavy"), ("W8", "W2")),
+)
+
+#: The four trap rows W8 does not complete, by row name.
+NOT_SHAPED = ("War_Dagger_Movement", "War_Dagger_Ultimate", "War_Crossbow_Movement", "War_Crossbow_Ultimate")
+
+
+def parse(text: str, shape: str) -> dict[str, str]:
+    return gen.parse_shape_params(text, shape, WHERE)
+
+
+def refused(text: str, shape: str) -> str:
+    with pytest.raises(gen.DataError) as raised:
+        parse(text, shape)
+    return str(raised.value)
+
+
+def generated_rows() -> dict[str, dict[str, str]]:
+    with WEAPON_SKILLS.open(encoding="utf-8", newline="") as handle:
+        return {row["Name"]: row for row in csv.DictReader(handle)}
+
+
+@pytest.mark.parametrize("row", ROWS, ids=[row[1] for row in ROWS])
+def test_each_rows_cell_is_accepted_and_places_a_trap(row):
+    _name, _skill, shape, cell, _constant, _place, _needs = row
+    assert parse(cell, shape)["PlacesTrap"] == "1"
+
+
+def test_the_five_cells_read_what_the_sentences_say():
+    bolt = parse(BOLT_TRAP, "Projectile")
+    assert (bolt["TriggerRadius"], bolt["ForcedMovement"], bolt["ForcedMovementDuration"]) == ("3", "Pin", "2")
+    assert "ArmingSeconds" not in bolt, "Bolt Trap states no arming time, so it keeps the machinery's 1 s"
+    mine = parse(PROXIMITY_MINE, "Strike")
+    assert (mine["ArmingSeconds"], mine["Radius"], mine["Ailment"]) == ("0.5", "3", "Bleed")
+    assert "TriggerRadius" not in mine and "MaxTargets" not in mine, "the mine's blast takes all caught in it"
+    snare = parse(SNARE_LINE, "Strike")
+    assert (snare["ForcedMovement"], snare["ForcedMovementDuration"], snare["MaxTargets"]) == ("Pin", "3", "1")
+    impaler = parse(IMPALER, "Strike")
+    assert (impaler["ForcedMovement"], impaler["ForcedMovementDuration"], impaler["MaxTargets"]) == ("Pin", "2", "1")
+    wire = parse(GUT_WIRE, "Strike")
+    assert (wire["ArmingSeconds"], wire["Ailment"], wire["AilmentMagnitude"]) == ("0", "Bleed", "2")
+
+
+@pytest.mark.parametrize(("text", "says"), [
+    ("PlacesTrap=0; Radius=1; Angle=360", "PlacesTrap=0 must be 1"),
+    ("PlacesTrap=2; Radius=1; Angle=360", "PlacesTrap=2 must be 1"),
+    ("PlacesTrap=yes; Radius=1; Angle=360", "not a number"),
+    ("PlacesTrap=1; TriggerRadius=0; Radius=1; Angle=360", "TriggerRadius=0 must be above nought"),
+    ("PlacesTrap=1; TriggerRadius=-1.5; Radius=1; Angle=360", "must be above nought"),
+    ("PlacesTrap=1; ArmingSeconds=-0.5; Radius=1; Angle=360", "must not be below nought"),
+    ("TriggerRadius=2; Radius=1; Angle=360", "not PlacesTrap=1"),
+    ("ArmingSeconds=0; Radius=1; Angle=360", "not PlacesTrap=1"),
+    ("PlacesTrap=1; Radius=1", "state Angle=360"),
+    ("PlacesTrap=1; Radius=1; Angle=90", "state Angle=360"),
+    ("PlacesTrap=1; Radius=1; Angle=360; ChargeTime=1", "ChargeTime=1"),
+    ("PlacesTrap=1; Radius=1; Angle=360; DisarmsUntilRecalled=1", "DisarmsUntilRecalled=1"),
+])
+def test_a_bad_strike_trap_is_refused_with_the_reason(text, says):
+    assert says in refused(text, "Strike")
+
+
+@pytest.mark.parametrize(("text", "says"), [
+    ("PlacesTrap=1; Range=14; Radius=0.5; Speed=3000; Count=3; Duration=3; Interval=1", "Count=3"),
+    ("PlacesTrap=1; Range=14; Radius=0.5; Speed=3000; TriggerRadius=0", "must be above nought"),
+    ("Range=14; Radius=0.5; Speed=3000; TriggerRadius=3", "not PlacesTrap=1"),
+])
+def test_a_bad_projectile_trap_is_refused_with_the_reason(text, says):
+    assert says in refused(text, "Projectile")
+
+
+def test_the_controls_of_the_refusals_are_accepted():
+    """A Projectile's trap needs no Angle, a nought arming time is allowed, and a row stating none of the keys reads."""
+    assert parse("PlacesTrap=1; Range=14; Radius=0.5; Speed=3000", "Projectile")["PlacesTrap"] == "1"
+    assert parse("PlacesTrap=1; ArmingSeconds=0; Radius=1; Angle=360", "Strike")["ArmingSeconds"] == "0"
+    assert "PlacesTrap" not in parse("Radius=1; Angle=90", "Strike")
+
+
+@pytest.mark.parametrize("key", sorted(gen.ROW_TRAP_PARAMS))
+@pytest.mark.parametrize("shape", ["SelfBuff", "Movement", "Summon", "Deployable", "Aura", "Debuff"])
+def test_each_key_is_the_strike_and_the_projectile_alone(key, shape):
+    """Only the two shapes whose cast the trap's trigger makes accept the keys; elsewhere they would do nothing."""
+    assert f"has no parameter '{key}'" in refused(f"Radius=3; {key}=1", shape)
+
+
+def test_the_simulation_mirror_holds_the_three_keys_on_the_same_two_shapes():
+    for shape, params in enemy_abilities.SHAPE_PARAMS.items():
+        holds = gen.ROW_TRAP_PARAMS <= set(params)
+        assert holds == (shape in ("Strike", "Projectile")), shape
+
+
+def test_the_cpp_reader_reads_and_refuses_the_three_keys():
+    source = PARSER.read_text(encoding="utf-8")
+    for key in sorted(gen.ROW_TRAP_PARAMS):
+        assert f'Key.Equals(TEXT("{key}")' in source, f"{PARSER.name} does not read {key}"
+    for refusal in ("PlacesTrap=%s must be 1", "TriggerRadius=%s must be above nought",
+                    "ArmingSeconds=%s must not be below nought",
+                    "TriggerRadius and ArmingSeconds need PlacesTrap=1"):
+        assert refusal in source, f"{PARSER.name} no longer refuses with '{refusal}'"
+
+
+def test_the_generated_rows_and_the_unreal_tests_state_the_five_cells():
+    rows = generated_rows()
+    source = UNREAL_TESTS.read_text(encoding="utf-8")
+    for row_name, skill, shape, cell, constant, _place, _needs in ROWS:
+        row = rows[row_name]
+        assert (row["SkillName"], row["Shape"], row["ShapeParams"]) == (skill, shape, cell), row_name
+        # "HEAVY DAMAGE" IS THE SLOT'S DAMAGE CELL, as every War row's is.
+        assert float(row["DamagePercent"]) == -1.0, row_name
+        stated = re.search(rf'{constant}\s*=\s*TEXT\(((?:\s*"[^"]*")+)\s*\)', source)
+        assert stated, f"{constant} was not found in {UNREAL_TESTS.name}"
+        joined = "".join(re.findall(r'"([^"]*)"', stated.group(1)))
+        assert joined == cell, f"{constant} holds {joined!r}; the table holds {cell!r}"
+
+
+def test_the_four_trap_rows_w8_does_not_complete_stay_unshaped():
+    rows = generated_rows()
+    for row_name in NOT_SHAPED:
+        assert rows[row_name]["Shape"] == "", f"{row_name} needs more than W8 and must keep no shape"
+        assert "Type.Trap" in rows[row_name]["Tags"], row_name
+
+
+def test_the_reapply_script_writes_the_five_rows_whole():
+    by_place = {(row.weapon, row.slot): row for row in war.ROWS}
+    assert "W8" in war.BUILT and "W8" in war.KNOWN_PIECES
+    for _row_name, _skill, shape, cell, _constant, place, needs in ROWS:
+        row = by_place[place]
+        assert (row.shape, row.params, row.needs) == (shape, cell, needs), place
+        assert row.works, place

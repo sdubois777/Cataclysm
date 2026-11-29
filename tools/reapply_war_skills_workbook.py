@@ -55,8 +55,11 @@ ApplyError = death.ApplyError
 #: And W9, `Taunts=<seconds>` on a SelfBuff (Warcry), moved there from the plan's Strike and Aura by the coordinating
 #: session's ruling of 2026-11-28: one row both taunts and buffs, where a Strike or an Aura would need a second shape for
 #: the buff. And `HeavyArmour`, Sundering Arc's `MoreAgainstHeavilyArmoured` (the plan's "armoured bonus", reading (b)).
+#: Slice WS3: W8, a trap that casts its own row (`PlacesTrap=1`, with `TriggerRadius` and `ArmingSeconds`), on a Strike
+#: or a Projectile. Five of the plan's nine trap rows need nothing more; Vanishing Trap, Death by a Thousand Cuts, Grapple
+#: and Artillery Barrage each need more than W8 and are not listed.
 BUILT = frozenset({"W1", "W2", "W3", "W4", "W5", "W12", "W10", "W6", "W11", "WallImpact", "ThrownRecall", "W9",
-                   "HeavyArmour"})
+                   "HeavyArmour", "W8"})
 #: W12, a dash BACKWARD from where the player aims, joined during slice WS1: Recoil Dash's "propel yourself backward 6
 #: meters". The existing Blink goes toward the aim, which would make a 6 m gap-closer, shorter than every Movement skill
 #: before it, and three enemy designs are measured against the shortest gap-closer (`test_enemy_abilities.py`).
@@ -201,6 +204,37 @@ ROWS: tuple[WarRow, ...] = (
            needs=("HeavyArmour",),
            reword=("Armored enemies take an additional 20% damage from this attack.",
                    "Heavily armored enemies take 20% more damage from this attack.")),
+    # ---- Slice WS3: W8, a trap that casts its own row. Placed at the caster's feet; armed after `ArmingSeconds`, the
+    # machinery's 1 s where the sentence states none (a judgement); set off by the first enemy within `TriggerRadius`, the
+    # machinery's 3 m where none is stated; it casts the row once and is used up. A Strike's trap strikes centred on the
+    # enemy that set it off (Angle=360); a Projectile's fires from the trap at that enemy. "Heavy damage" is the slot's
+    # Damage Percent, as every War row's is. "Walk over it" and "cross it" are read as a trigger radius of 1.5 m, the War
+    # rows' melee reach (Cavalry Charge, Whip Movement), and a strike of 1 m capped at the one enemy: a judgement.
+    # BOLT TRAP: "fires a bolt at the first enemy to enter its 3 meter detection radius, dealing heavy damage and pinning
+    # them in place for 2 seconds." The bolt is Siege Bolt's, the same weapon's: Range 14, Radius 0.5, Speed 3000.
+    WarRow("2H Crossbow", "Special", "Projectile",
+           "PlacesTrap=1; TriggerRadius=3; Range=14; Radius=0.5; Speed=3000; ForcedMovement=Pin; "
+           "ForcedMovementDuration=2", needs=("W8",)),
+    # PROXIMITY MINE: "arms after 0.5 seconds and detonates when an enemy enters its trigger radius, dealing heavy
+    # physical damage in a 3 meter blast radius and applying a bleed to all enemies caught in the explosion."
+    WarRow("Dagger", "Special", "Strike", "PlacesTrap=1; ArmingSeconds=0.5; Radius=3; Angle=360; Ailment=Bleed",
+           needs=("W8",)),
+    # SNARE LINE: "grabbing the first enemy to cross it and immobilizing them for 3 seconds while dealing a burst of
+    # physical damage and applying bleed." Immobilized is the pin, which holds a target where it stands.
+    WarRow("Whip", "Special", "Strike",
+           "PlacesTrap=1; TriggerRadius=1.5; Radius=1; Angle=360; MaxTargets=1; ForcedMovement=Pin; "
+           "ForcedMovementDuration=3; Ailment=Bleed", needs=("W8",)),
+    # IMPALER: "a spike trap that erupts from beneath the first enemy to walk over it, dealing heavy physical damage and
+    # pinning them in place for 2 seconds."
+    WarRow("Spear", "Heavy", "Strike",
+           "PlacesTrap=1; TriggerRadius=1.5; Radius=1; Angle=360; MaxTargets=1; ForcedMovement=Pin; "
+           "ForcedMovementDuration=2", needs=("W8",)),
+    # GUT WIRE: "instantly arming a close-range trap that triggers on the next enemy to cross it. The trap deals heavy
+    # bleed damage and applies bleed at double its normal damage." Instantly arming is ArmingSeconds=0; double is W2's
+    # AilmentMagnitude=2. Placed at the feet, not "directly in front of you": every W8 trap is (a judgement).
+    WarRow("Dagger", "Heavy", "Strike",
+           "PlacesTrap=1; ArmingSeconds=0; TriggerRadius=1.5; Radius=1; Angle=360; MaxTargets=1; Ailment=Bleed; "
+           "AilmentMagnitude=2", needs=("W8", "W2")),
     # ENTANGLE: one Cripple figure, 50 (ruled 2026-11-28).
     WarRow("Whip", "Support", "Debuff",
            "Range=10; MaxTargets=1; Effect=Cripple; EffectMagnitude=50; EffectDuration=5; DamageTakenIncreased=20; "

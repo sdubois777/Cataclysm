@@ -1511,6 +1511,36 @@ struct CATACLYSM_API FCataclysmSkillShapeParams
 	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Skill Shape")
 	bool bKillRefreshesDuration = false;
 
+	/**
+	 * W8, A TRAP THAT CASTS ITS OWN ROW (the War weapon skills, issue #2972, slice WS3): `PlacesTrap=1` on a Strike or a
+	 * Projectile. A use of the skill does not swing or throw: it places a skill trap at the caster's feet
+	 * (`ACataclysmMinion::PlaceRowTrap`), with the existing trap machinery's own type row, arming and trigger step. When
+	 * an enemy comes within its trigger radius once it has armed, the trap casts THIS ROW, with this flag taken off, once
+	 * (`ACataclysmMinion::TriggerSkillTrap`), and is used up. Bolt Trap, Proximity Mine, Snare Line, Impaler, Gut Wire.
+	 * False for every row that states none; the parser refuses any figure but 1.
+	 */
+	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Skill Shape")
+	bool bPlacesTrap = false;
+
+	/**
+	 * `TriggerRadius=<metres>` beside `PlacesTrap=1`: how near an enemy must come to set the row's trap off, in place of
+	 * the machinery's `ACataclysmMinion::SkillTrapTriggerRadiusCm` (3 m). Widened by the player's trigger-radius rows as
+	 * that constant is. Centimetres; nought for a row that states none, which keeps the machinery's. Bolt Trap's "3 meter
+	 * detection radius". The parser refuses nought or less, and a radius on a row that places no trap.
+	 */
+	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Skill Shape")
+	float TrapTriggerRadiusCm = 0.0f;
+
+	/**
+	 * `ArmingSeconds=<seconds>` beside `PlacesTrap=1`: the seconds from placing to armed, in place of the machinery's
+	 * `ACataclysmMinion::SkillTrapArmSeconds` (1 s), shortened by the player's arming-speed rows as that constant is.
+	 * Nought arms at once (Gut Wire's "instantly arming"). Minus one for a row that states none, which keeps the
+	 * machinery's. Proximity Mine's "arms after 0.5 seconds". The parser refuses below nought, and a time on a row that
+	 * places no trap.
+	 */
+	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Skill Shape")
+	float TrapArmingSeconds = -1.0f;
+
 	/** True when every blow the skill lands counts as struck from behind. */
 	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Skill Shape")
 	bool bRearHits = false;

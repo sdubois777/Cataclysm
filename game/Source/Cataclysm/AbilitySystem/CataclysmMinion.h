@@ -6,10 +6,11 @@
 #include "Character/CataclysmCharacterBase.h"
 // For the slot a skill gadget casts. Ruled 2026-10-16.
 #include "AbilitySystem/CataclysmGameplayAbility.h"
+// For the row a W8 trap holds whole, `SkillTrapOwnRow` (issue #2972, slice WS3). It includes nothing of this file's.
+#include "AbilitySystem/CataclysmWeaponSkills.h"
 #include "CataclysmMinion.generated.h"
 
 struct FCataclysmHitDelivery;
-struct FCataclysmWeaponSkill;
 
 class ACataclysmGroundZone;
 class UCataclysmAbilitySystemComponent;
@@ -1509,9 +1510,11 @@ public:
 
 	/**
 	 * `SkillTrapTriggerRadiusCm` for `Player`'s trap of `TrapTags`: times one plus the trigger-radius increases, and times
-	 * its "more" since 2026-11-25 (Overwhelming Presence's "doubled").
+	 * its "more" since 2026-11-25 (Overwhelming Presence's "doubled"). `BaseCm` in place of that constant for a W8 trap
+	 * whose row states its own radius (`SkillTrapBaseTriggerRadiusCm`, issue #2972), changed by the same rows.
 	 */
-	static float SkillTrapTriggerRadiusCmFor(const AActor* Player, const FGameplayTagContainer& TrapTags);
+	static float SkillTrapTriggerRadiusCmFor(const AActor* Player, const FGameplayTagContainer& TrapTags,
+											 float BaseCm = SkillTrapTriggerRadiusCm);
 
 	/**
 	 * Place a skill trap for `Player`'s `Slot` at `Location`, or null with the reason logged. NULL, AND NOTHING LEFT
@@ -1530,6 +1533,50 @@ public:
 	 */
 	static ACataclysmMinion* PlaceSkillTrapCopy(AActor* Player, ECataclysmAbilitySlot Slot, const FVector& Location,
 												float Reserve, float LifetimeSeconds);
+
+	/**
+	 * W8, A TRAP THAT CASTS ITS OWN ROW (the War weapon skills, issue #2972, slice WS3; the plan's "reuses the skill-trap
+	 * machinery, but casts the row instead of the slot"). A use of a row stating `PlacesTrap=1` calls this
+	 * (`UCataclysmSkillTemplate::PlaceItsTrapInstead`), and the trap it places is an ordinary skill trap of
+	 * `SkillTrapTypeName` -- so `IsSkillTrap`, `SkillTrapsOf`, the step, the trigger, the trap rows' pricing and events,
+	 * and every set-off of the trap tree reach it -- with four differences:
+	 * - IT HOLDS `Row` WHOLE (`SkillTrapOwnRow`) and casts that, with `PlacesTrap` taken off, whatever its slot holds
+	 *   later, and whether or not that slot is converted into a trap (`SkillTrapStillCasts`);
+	 * - ITS ARMING TIME AND TRIGGER RADIUS ARE THE ROW'S `ArmingSeconds` and `TriggerRadius` when it states them, in place
+	 *   of `SkillTrapArmSeconds` and `SkillTrapTriggerRadiusCm`, and the player's rows change them as they change those;
+	 * - IT RESERVES NO FERVOUR: the row's own cost and cooldown, paid by the use, are what limit it. A judgement, after the
+	 *   ruled "Mines from this ability reserve no Fervour" on Artillery Barrage, the one trap row ruled on;
+	 * - Scattershot makes no copy of it and Trail of Wire's "the last trap you placed" is not told of it, because both
+	 *   copy a trap by its slot, and a copy of an unconverted slot would never go off.
+	 * Precision Placement's one-trap limit holds for it, as for any skill trap. Raises `trap_placed` and `device_placed`
+	 * and earns the placement Fervour, as `PlaceSkillTrap` does. Null, with nothing placed, for a player gone, a row with
+	 * no slot or no `PlacesTrap`, or a missing type row.
+	 */
+	static ACataclysmMinion* PlaceRowTrap(AActor* Player, const FCataclysmWeaponSkill& Row, const FVector& Location);
+
+	/** Whether this trap casts a row it holds (W8), rather than what its player's slot holds. */
+	bool bSkillTrapCastsItsOwnRow = false;
+
+	/** The row a W8 trap casts, with `PlacesTrap` taken off. Empty for every other trap. */
+	FCataclysmWeaponSkill SkillTrapOwnRow;
+
+	/**
+	 * Whether this skill trap may still go off for `Theirs`, its player: a W8 trap always; a trap of a converted slot
+	 * only while that slot is still converted (`SlotIsASkillTrap`), as its step and the set-off have always asked.
+	 */
+	bool SkillTrapStillCasts(const UCataclysmAbilitySystemComponent* Theirs) const;
+
+	/** This trap's trigger radius before the player's rows: its row's `TriggerRadius` for a W8 trap stating one, else 3 m. */
+	float SkillTrapBaseTriggerRadiusCm() const;
+
+	/**
+	 * W8: whether the row's trap casts it FROM THE TRIGGERING ENEMY'S PLACE. Every shape but a Projectile: a strike is
+	 * centred on the enemy that set the trap off, so a trigger radius widened past the strike's own radius still strikes
+	 * that enemy (a judgement, the Special trap's ruled "centered on the triggering enemy" made every W8 trap's). A
+	 * Projectile flies FROM THE TRAP at that enemy, as Bolt Trap "fires a bolt at the first enemy"; cast from the enemy's
+	 * place it would have nowhere to fly.
+	 */
+	static bool RowTrapCastsFromItsEnemy(const FCataclysmWeaponSkill& Row);
 
 	/**
 	 * Every living trap and gadget `Player` commands, skill and War alike, each once: the machines the Saboteur's

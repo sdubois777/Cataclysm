@@ -8,6 +8,8 @@
 #include "CataclysmSkillTemplate.generated.h"
 
 class UCataclysmAbilitySystemComponent;
+// The row a W8 trap is given, `RowForItsTrap` (issue #2972, slice WS3).
+struct FCataclysmWeaponSkill;
 
 class ACataclysmGroundZone;
 class ACataclysmTerrain;
@@ -1177,6 +1179,20 @@ protected:
 	 * location otherwise, or the world origin with no avatar. Ruled 2026-10-14; see `bFreeRepeatHasOrigin`.
 	 */
 	FVector CastOrigin() const;
+
+	/**
+	 * W8, A TRAP THAT CASTS ITS OWN ROW (the War weapon skills, issue #2972, slice WS3). For a row stating
+	 * `PlacesTrap=1`: place its trap where this use is cast from (`CastOrigin`, the caster's feet for a press, T3) by
+	 * `ACataclysmMinion::PlaceRowTrap`, end the ability, and answer true, so the shape's own body -- the swing or the
+	 * throw -- does not run. Called by `UCataclysmStrikeSkill` and `UCataclysmProjectileSkill` right after
+	 * `CommitAndBegin`, so the use has been paid for, its cooldown started and its `skill_use` raised, as the press of a
+	 * converted slot is the skill use (T19). False, with nothing done, for every other row. The trap's own cast never
+	 * reaches here: it holds the row with the flag off.
+	 */
+	bool PlaceItsTrapInstead();
+
+	/** The row this skill was stamped from, rebuilt from what `UCataclysmWeaponSkills::StampOnto` wrote: a W8 trap's. */
+	FCataclysmWeaponSkill RowForItsTrap() const;
 
 	/** Where the player is pointing, or the avatar's location if unknown. */
 	FVector AimPoint() const;

@@ -965,6 +965,37 @@ FCataclysmSkillShapeParams UCataclysmSkillShapes::ParseParams(
 			}
 			Params.GroundAilment = Value;
 		}
+		else if (Key.Equals(TEXT("PlacesTrap"), ESearchCase::IgnoreCase))
+		{
+			// W8, the War weapon skills (issue #2972, slice WS3): a use places a skill trap that casts this row. A switch
+			// written 1; nought would state a trap and place none, so anything but 1 is refused.
+			if (Number != 1.0f)
+			{
+				Fail(FString::Printf(TEXT("PlacesTrap=%s must be 1"), *Value));
+				continue;
+			}
+			Params.bPlacesTrap = true;
+		}
+		else if (Key.Equals(TEXT("TriggerRadius"), ESearchCase::IgnoreCase))
+		{
+			// W8: the row's own trigger radius. Refused at nought or less, for the reason `SetsOffTrapsWithin` is.
+			if (Number <= 0.0f)
+			{
+				Fail(FString::Printf(TEXT("TriggerRadius=%s must be above nought"), *Value));
+				continue;
+			}
+			Params.TrapTriggerRadiusCm = Number * ToCm;
+		}
+		else if (Key.Equals(TEXT("ArmingSeconds"), ESearchCase::IgnoreCase))
+		{
+			// W8: the row's own arming time. Nought is allowed and arms at once (Gut Wire); below nought is refused.
+			if (Number < 0.0f)
+			{
+				Fail(FString::Printf(TEXT("ArmingSeconds=%s must not be below nought"), *Value));
+				continue;
+			}
+			Params.TrapArmingSeconds = Number;
+		}
 		else if (Key.Equals(TEXT("RearHits"), ESearchCase::IgnoreCase))
 		{
 			Params.bRearHits = Number != 0.0f;
@@ -1066,6 +1097,14 @@ FCataclysmSkillShapeParams UCataclysmSkillShapes::ParseParams(
 	if (Params.bTaunts && Params.RadiusCm <= 0.0f)
 	{
 		Fail(FString::Printf(TEXT("Taunts=%.1f needs a Radius above nought, or it taunts nobody"), Params.TauntSeconds));
+	}
+
+	// A TRAP'S RADIUS OR ARMING TIME ON A ROW THAT PLACES NO TRAP says something nothing reads (W8, issue #2972). Asked
+	// here, after every entry, because the cell may state either before `PlacesTrap`. `check_a_row_trap` in
+	// `tools/generate_datatables.py` refuses the same row, and holds the shapes that may state them.
+	if (!Params.bPlacesTrap && (Params.TrapTriggerRadiusCm > 0.0f || Params.TrapArmingSeconds >= 0.0f))
+	{
+		Fail(TEXT("TriggerRadius and ArmingSeconds need PlacesTrap=1, or no trap reads them"));
 	}
 
 	if (!Params.bValid && OutError)

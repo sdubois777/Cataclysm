@@ -171,6 +171,12 @@ void UCataclysmStrikeSkill::ActivateAbility(
 		return;
 	}
 
+	// A ROW THAT PLACES A TRAP (W8, issue #2972, slice WS3) PLACES IT AND SWINGS NOTHING: the trap casts this row later.
+	if (PlaceItsTrapInstead())
+	{
+		return;
+	}
+
 	// A ROW THAT SPENDS EVERY FERVOUR HELD SPENDS IT NOW, ONCE THE USE IS PAID FOR. Issue #2885, the Death draft's N13,
 	// slice DS4: the Wand's Requiem, "spend every Fervour you hold, the Ultimate's 50 among it". The cost was taken by
 	// `ApplyCost` in the commit above; what is spent is that cost and every point left beside it, which the blow then
@@ -1494,6 +1500,13 @@ void UCataclysmProjectileSkill::ActivateAbility(
 	const FGameplayEventData* TriggerEventData)
 {
 	if (!CommitAndBegin(Handle, ActorInfo, ActivationInfo))
+	{
+		return;
+	}
+
+	// A ROW THAT PLACES A TRAP (W8, issue #2972, slice WS3) PLACES IT AND THROWS NOTHING: the trap casts this row later,
+	// its shot flying from the trap at the enemy that set it off.
+	if (PlaceItsTrapInstead())
 	{
 		return;
 	}
