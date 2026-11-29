@@ -280,11 +280,6 @@ def test_the_generated_rows_and_the_unreal_tests_state_the_five_cells_and_the_un
         assert joined == cell, f"{constant} holds {joined!r}; the table holds {cell!r}"
 
 
-def test_phalanx_keeps_its_tags_cell():
-    """Not changed by this slice: its Type.Deployable is left for the coordinating session to rule on."""
-    assert "Type.Deployable" in generated_rows()["War_Spear_Support"]["Tags"]
-
-
 def test_the_reapply_script_writes_the_five_rows_with_no_reworded_sentence():
     by_place = {(row.weapon, row.slot): row for row in war.ROWS}
     for piece in ("P5", "P6", "P7", "P8", "P12"):
@@ -293,4 +288,17 @@ def test_the_reapply_script_writes_the_five_rows_with_no_reworded_sentence():
         row = by_place[place]
         assert (row.shape, row.params) == ("SelfBuff", cell), place
         assert row.works, place
-        assert row.reword is None and row.tags is None, place
+        assert row.reword is None, place
+        # PHALANX STANCE ALONE LOSES A TAG (the coordinating session's ruling): it places nothing.
+        expected_tags = ("Type.Deployable", "") if place == ("Spear", "Support") else None
+        assert row.tags == expected_tags, place
+
+
+def test_phalanx_stances_tags_lose_type_deployable_and_keep_everything_else():
+    """The coordinating session's WS4b ruling: Phalanx Stance places nothing, so its Tags lose Type.Deployable and
+    gadget rows keyed on it do not reach it. Every other tag is kept, in its order."""
+    with WEAPON_SKILLS.open(encoding="utf-8-sig", newline="") as handle:
+        tags = next(row["Tags"] for row in csv.DictReader(handle) if row["Name"] == "War_Spear_Support")
+    names = [piece.strip() for piece in tags.split(",")]
+    assert "Type.Deployable" not in names, tags
+    assert names == ["Item.Weapon.Spear", "Element.War", "Stat.Defense.Melee", "Stat.Offense.Global", "Slot.Support"]
