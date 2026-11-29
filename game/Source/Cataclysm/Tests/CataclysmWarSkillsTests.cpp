@@ -1116,6 +1116,28 @@ bool FCataclysmWarSkillsTrapSetOffTest::RunTest(const FString&)
 			  Three->SetOffTrapsOnArrival(Player.Character, TArray<AActor*>(), Landing), 1);
 	TestEqual(TEXT("centred on the landing point"), Three->TrapSetOffCentre, Landing, 0.01f);
 
+	// THE TRAP THAT ARRIVAL SET OFF IS SPENT, AND THE CHAIN IS EMPTY AGAIN. Window ws2-w1 found the 6 m control below
+	// reading 1 when it ran on the same three traps: the 12 m trap had gone off in the call above. Two causes were
+	// possible, and these checks say which. (1) SPENT: `ACataclysmMinion::TriggerSkillTrap` destroys a skill trap once it
+	// goes off unless Reinforced Housing's reuse cost or a re-arm roll arms it again, and this player has neither. (2)
+	// STILL IN THE CHAIN: `SkillTrapsSetOffThisChain` keeps every trap set off in one chain, so none goes off twice, and is
+	// cleared only at the end of the outermost `DrainQueuedSkillTrapSetOffs`. That drain returns at once while the ability
+	// list is locked or inside an event; in play the arrival's own activation holds the lock, and
+	// `ActOnWhatWaitedForTheAbilityList` drains the records when that activation ends and empties the chain, so a later
+	// arrival is not blocked by it. Here nothing holds the lock, so the drain runs in the call: the trap is destroyed (1)
+	// and the chain is empty, which the checks below confirm. So the 6 m control is run against a fresh trap at 12 m.
+	UCataclysmAbilitySystemComponent* Theirs =
+		Cast<UCataclysmAbilitySystemComponent>(UCataclysmTargeting::AbilitySystemOf(Player.Character));
+	TestTrue(TEXT("the 12 m trap that arrival set off is spent: a trap with no reuse is destroyed once it goes off"),
+			 !IsValid(Near) || Near->IsActorBeingDestroyed());
+	TestTrue(TEXT("and the chain of set-offs was emptied when it was drained, so a later arrival is not blocked by it"),
+			 Theirs && Theirs->SkillTrapsSetOffThisChain.IsEmpty());
+	ACataclysmMinion* NearAgain = Player.Place(12.0f);
+	if (!TestNotNull(TEXT("set-up: a fresh trap at 12 m for the control of the reach"), NearAgain))
+	{
+		return false;
+	}
+
 	UCataclysmMovementSkill* Six = Charge(TEXT("Mode=Charge; Range=8; SetsOffTrapsWithin=6"));
 	TestEqual(TEXT("control of the reach: 6 m sets off both"),
 			  Six->SetOffTrapsOnArrival(Player.Character, TArray<AActor*>(), Landing), 2);
