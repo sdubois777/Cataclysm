@@ -805,6 +805,12 @@ public:
 	/** How far from its commander a placed minion stands, in centimetres. A judgement: two metres, outside its body. */
 	static constexpr float LeashPlacedFromCommanderCm = 200.0f;
 
+	/**
+	 * How many times this brain, guiding the player for the floor rule, was refused a move to the exit with and without
+	 * pathfinding. Logged on the first refusal after a move that was accepted. Issue #3005. Read by tests.
+	 */
+	int32 GuideMovesRefused = 0;
+
 	/** Whether this brain's minion is walking back on the leash. Read by tests. */
 	bool IsReturningToCommander() const { return bReturningToCommander; }
 
@@ -1046,6 +1052,9 @@ private:
 	 * no spot fits.
 	 */
 	bool PlaceBesideCommander(ACataclysmCharacterBase* Driven, const AActor* Commander);
+
+	/** Whether the guide's last move to the exit was accepted, so a refusal is logged once after it. #3005. */
+	bool bGuideMoveAccepted = true;
 
 	/** True while the leash holds this brain's minion walking back. */
 	bool bReturningToCommander = false;
