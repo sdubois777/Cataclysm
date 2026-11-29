@@ -2743,13 +2743,51 @@ bool FCataclysmWarSkillsGrappleTest::RunTest(const FString&)
 
 // ---------------------------------------------------------------------------
 
+namespace CataclysmWarSkillsTest
+{
+	/**
+	 * Runs the clock a tick at a time until every skill given is waiting out its `CastDelay`, at most `MostSeconds`, and
+	 * returns the seconds that took, MEASURED: the swing's wind-up, since the delay begins only when the swing connects
+	 * (the coordinating session's ruling, window ws3-w1: "the 1 s delay counts from when the swing connects, the way every
+	 * delayed hit in the game waits on its swing"). -1 when the bound is reached first.
+	 */
+	float WarSkillsRunUntilTheDelayBegins(UWorld* World, const TArray<UCataclysmProjectileSkill*>& Skills,
+										  float MostSeconds = 3.0f, float Step = 0.05f)
+	{
+		float Waited = 0.0f;
+		const auto AllWaiting = [&Skills]()
+		{
+			for (const UCataclysmProjectileSkill* Skill : Skills)
+			{
+				if (!Skill || !Skill->IsWaitingOutItsCastDelay())
+				{
+					return false;
+				}
+			}
+			return true;
+		};
+		while (!AllWaiting())
+		{
+			if (Waited >= MostSeconds)
+			{
+				return -1.0f;
+			}
+			CataclysmTestWorld::RunClock(World, Step, Step);
+			Waited += Step;
+		}
+		return Waited;
+	}
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmWarSkillsArtilleryBarrageTest,
 	"Cataclysm.WarSkills.ArtilleryBarrageWaitsASecondThenRainsEighteenBoltsOnTheMarkedAreaEachLeavingAnArmedMine",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
 /**
  * Artillery Barrage's own cell, granted on the Ultimate key and used aimed 20 m east, with no enemy near: the point is
- * marked 14 m east and nothing is thrown before the second's delay (at 0.9 seconds no bolt and no mine). By 4.2 seconds
+ * marked 14 m east. THE SECOND'S DELAY BEGINS WHEN THE SWING CONNECTS (ruled, window ws3-w1), so the swing's wind-up is
+ * MEASURED first, by running the clock until the use is waiting out its delay, and logged; nothing is thrown before the
+ * delay ends (at the wind-up plus 0.9 seconds no bolt and no mine). By the wind-up plus 4.2 seconds
  * all 18 bolts have landed and 18 mines stand, every one armed (armed at once: their steps have run four times a second
  * since), every one within the 6 m marked area, no two on the same spot, each holding the Barrage's row made a 3 m
  * blast, and the use is over. THE CONTROL: a second player's same cell without its three mine keys, aimed at an enemy 10
@@ -2790,15 +2828,22 @@ bool FCataclysmWarSkillsArtilleryBarrageTest::RunTest(const FString&)
 			 WarSkillsUseAimedAt(Other.System, Volley, Target->GetActorLocation()));
 	TestEqual(TEXT("the point is marked 14 m east, the aim clamped to the range"),
 			  static_cast<float>(FVector::Dist2D(Barrage->MarkedPoint, Player.East(14.0f))), 0.0f, 1.0f);
-	TestTrue(TEXT("and the use waits out its second"), Barrage->IsWaitingOutItsCastDelay());
+	const float WindUp = WarSkillsRunUntilTheDelayBegins(World, {Barrage, Volley});
+	AddInfo(FString::Printf(TEXT("Artillery Barrage: the swing's wind-up, measured, before the delay began: %.2f s"),
+							WindUp));
+	if (!TestTrue(TEXT("the swing connected and both uses began waiting out their second within 3 s"), WindUp >= 0.0f))
+	{
+		return false;
+	}
+	TestEqual(TEXT("and no bolt is thrown while the swing winds up"), Barrage->ThrowsMade, 0);
 
 	CataclysmTestWorld::RunClock(World, 0.9f);
-	TestEqual(TEXT("at 0.9 seconds no bolt has been thrown"), Barrage->ThrowsMade, 0);
+	TestEqual(TEXT("at the wind-up plus 0.9 seconds no bolt has been thrown"), Barrage->ThrowsMade, 0);
 	TestEqual(TEXT("and no mine stands"), ACataclysmMinion::SkillTrapsOf(Player.Character).Num(), 0);
 	TestEqual(TEXT("and the control's enemy is untouched"), WarSkillsHealthLost(Target), 0.0f, 0.01f);
 
 	CataclysmTestWorld::RunClock(World, 3.3f);
-	TestEqual(TEXT("by 4.2 seconds all 18 bolts have landed"), Barrage->ThrowsMade, 18);
+	TestEqual(TEXT("by the wind-up plus 4.2 seconds all 18 bolts have landed"), Barrage->ThrowsMade, 18);
 	TestEqual(TEXT("each leaving a mine"), Barrage->TrapsLeftThisUse, 18);
 	const TArray<ACataclysmMinion*> Mines = ACataclysmMinion::SkillTrapsOf(Player.Character);
 	TestEqual(TEXT("and 18 mines stand"), Mines.Num(), 18);
@@ -2839,7 +2884,9 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmWarSkillsArtilleryBarrageCostTest,
 
 /**
  * THE LOGGING TEST the coordinating session accepted (slice WS3): Artillery Barrage's own cell cast in a test world aimed
- * 14 m east with no enemy near, and the clock run 4.2 seconds. It ASSERTS ONLY WHAT THE BEHAVIOUR MUST BE -- 18 traps
+ * 14 m east with no enemy near; the swing's wind-up MEASURED (the clock run until the use waits out its delay, which
+ * begins when the swing connects) and logged, and the clock then run 4.2 seconds. It ASSERTS ONLY WHAT THE BEHAVIOUR
+ * MUST BE -- 18 traps
  * placed, 18 standing, every one armed -- and LOGS, with no threshold, two timings by `FPlatformTime::Seconds`, with one
  * enemy standing 40 m off so each step searches and finds nothing in reach:
  * (1) 240 rounds of `ACataclysmMinion::StepSkillTrap` called directly on each standing trap, the trap's own step and
@@ -2870,6 +2917,13 @@ bool FCataclysmWarSkillsArtilleryBarrageCostTest::RunTest(const FString&)
 		return false;
 	}
 	TestTrue(TEXT("the Barrage is used"), WarSkillsUseAimedAt(Player.System, Barrage, Player.East(14.0f)));
+	const float WindUp = WarSkillsRunUntilTheDelayBegins(World, {Barrage});
+	AddInfo(FString::Printf(TEXT("Artillery Barrage: the swing's wind-up, measured, before the delay began: %.2f s"),
+							WindUp));
+	if (!TestTrue(TEXT("the swing connected and the use began waiting out its second within 3 s"), WindUp >= 0.0f))
+	{
+		return false;
+	}
 	CataclysmTestWorld::RunClock(World, 4.2f);
 
 	TestEqual(TEXT("18 traps were placed"), Barrage->TrapsLeftThisUse, 18);
