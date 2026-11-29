@@ -222,7 +222,7 @@ bool FCataclysmUnarmedSaveTest::RunTest(const FString&)
 		return false;
 	}
 	TestFalse(TEXT("CONTROL: the record holds no worn weapon"),
-			  Record->Worn.ContainsByPredicate([](const FCataclysmWornItem& Each)
+			  Record->WornGear.ContainsByPredicate([](const FCataclysmWornItem& Each)
 			  {
 				  return UCataclysmGearSlots::IsWeaponSlot(Each.Slot);
 			  }));

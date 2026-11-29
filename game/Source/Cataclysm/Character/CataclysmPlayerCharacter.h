@@ -24,6 +24,7 @@ struct FCataclysmHitNotice;
 struct FCataclysmSkillUsedNotice;
 struct FCataclysmItem;
 struct FCataclysmWeaponSkill;
+enum class ECataclysmAbilitySlot : uint8;
 enum class ECataclysmGearSlot : uint8;
 enum class ECataclysmWearResult : uint8;
 
