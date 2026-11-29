@@ -694,10 +694,13 @@ bool FCataclysmMinionFollowsItsSummonerTest::RunTest(const FString&)
 		static_cast<int32>(ECataclysmBrainAction::Following));
 
 	// AND IT KEEPS FOLLOWING WHEN THE SUMMONER MOVES, which is the whole of
-	// the report: the player walks on and the imps do not come. Fifty metres
-	// is far outside the imp's own fifteen metre notice radius, so nothing
-	// here is the imp having spotted its summoner as a target.
-	Summoner.Actor->SetActorLocation(FVector(50 * M, 0, 0));
+	// the report: the player walks on and the imps do not come. Eighteen
+	// metres is outside the imp's own fifteen metre notice radius, so nothing
+	// here is the imp having spotted its summoner as a target. AND INSIDE THE
+	// LEASH'S TWENTY (issue #2998): this was fifty metres until then, and past
+	// twenty an imp walks back on the leash, which reports `Returning`;
+	// `CataclysmMinionLeashTests.cpp` tests that.
+	Summoner.Actor->SetActorLocation(FVector(28 * M, 0, 0));
 	TestEqual(TEXT("and it still follows once the summoner has walked away"),
 		static_cast<int32>(Brain->Think()),
 		static_cast<int32>(ECataclysmBrainAction::Following));
@@ -973,6 +976,11 @@ bool FCataclysmThrallFollowsItsCommanderTest::RunTest(const FString&)
 		return false;
 	}
 
+	// EIGHTEEN METRES FROM ITS COMMANDER ONCE TAKEN, inside the leash's twenty
+	// (issue #2998). A thrall a hundred metres off walks back on the leash and
+	// reports `Returning`, which `CataclysmMinionLeashTests.cpp` tests; this
+	// test is about plain following.
+	Creature.Actor->SetActorLocation(FVector(18 * M, 0, 0));
 	TestEqual(TEXT("and afterwards it follows the character that took it"),
 		static_cast<int32>(Brain->Think()),
 		static_cast<int32>(ECataclysmBrainAction::Following));
