@@ -656,6 +656,7 @@ bool FCataclysmTargetedShapeStatesARadiusTest::RunTest(const FString&)
 
 	int32 Searching = 0;
 	bool bSubjugateWasChecked = false;
+	bool bVanishingTrapWasSkipped = false;
 	TArray<FString> Problems;
 
 	Table->ForeachRow<FCataclysmWeaponSkillRow>(
@@ -674,6 +675,19 @@ bool FCataclysmTargetedShapeStatesARadiusTest::RunTest(const FString&)
 
 			if (!SearchesWithTheRadius(Shape, Params))
 			{
+				return;
+			}
+
+			// VANISHING TRAP STATES NO RADIUS ON PURPOSE, and is the one movement
+			// row exempted by name (the coordinating session's ruling of
+			// 2026-11-29, window ws4c-w1). Its blink strikes nobody: "Instantly
+			// teleport" names no blow, and the blade trap it leaves at its
+			// departure point is its only effect (the WS4c judgement). Exempted
+			// by its row name and nothing else, and asserted below to have been
+			// seen and skipped, so the exemption cannot pass a second row.
+			if (RowName == FName(TEXT("War_Dagger_Movement")))
+			{
+				bVanishingTrapWasSkipped = true;
 				return;
 			}
 
@@ -712,6 +726,12 @@ bool FCataclysmTargetedShapeStatesARadiusTest::RunTest(const FString&)
 	// searching again says so here rather than demanding a radius it ignores.
 	TestFalse(TEXT("Subjugate is not one of the rows checked"),
 			  bSubjugateWasChecked);
+
+	// AND THE ONE ROW EXEMPTED BY NAME WAS REACHED AND SKIPPED: a renamed or
+	// removed row would otherwise leave the exemption standing over nothing.
+	TestTrue(TEXT("Vanishing Trap (War_Dagger_Movement) was seen among the "
+				  "rows that search with their radius, and skipped by name"),
+			 bVanishingTrapWasSkipped);
 
 	return Problems.IsEmpty();
 }
