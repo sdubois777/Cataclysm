@@ -107,10 +107,116 @@ WS4 list.
   not widened by area of effect. Its mines are armed at placement, though a player's Delayed Fuse and arming-speed rows
   still change that, as they change Gut Wire's.
 
-### NOT YET MEASURED
+### WINDOW ws3-w1, 2026-11-29: WHAT RAN, IN ORDER, EVERY FIGURE REGISTERED BEFORE ITS RUN
 
-Not compiled or run in Unreal. Its window builds first and regenerates `DT_WeaponSkills` in the editor. The Artillery
-Barrage logging test's figures will be from a TEST WORLD, not the packaged game. Each figure is added here once it runs.
+1. **At 75fae5448 the build succeeded and `Cataclysm.WarSkills.` gave 31 of 33**: both Artillery Barrage tests counted
+   the 1 s delay from the press. It begins when the swing connects (ruled above); the tests now measure the wind-up
+   (c561db620). The window waited for two other windows (the passive tree, the minion leash) and their merges.
+2. **At 49c14a962** (development 7a2d6904d merged in): Python `1 failed, 9977 passed, 10 skipped` (the stale asset hash);
+   the build, 0 warning or error lines; `Cataclysm.WarSkills.` `33 tests performed, 33 succeeded, 0 failed`; the swing's
+   wind-up MEASURED at 0.45 s.
+3. **`DT_WeaponSkills` rebuilt in the editor** (361028269): that asset and `datatable_asset_sources.json` only.
+4. **At 361028269**: the Python of record `9978 passed, 10 skipped` (JUnit 9988 tests, no failures), ruff clean; the whole
+   Unreal suite `6224 tests performed, 6224 succeeded, 0 failed`, 67 skipped halves,
+   `898 written and deleted, 0 left behind`.
+5. **The Artillery Barrage logging test, FROM A TEST WORLD, NOT THE PACKAGED GAME**: 18 traps placed, 18 standing, 18
+   armed; 240 rounds of `StepSkillTrap` on the 18 traps (4320 calls, 60 s of play at the 0.25 s step) took 17.525 ms, 0.00406
+   ms a call; `RunClock` over 10 s of world time took 22.567 ms with 18 traps standing. A figure on record, no threshold.
+6. **Proof A, PROVED, but NOT AS PREDICTED**: one call, prefix `Cataclysm.WarSkills.`, seven breaks (a row trap casting
+   nothing; its row's trigger radius ignored; its arming time doubled; the pull test made never true; the departure trap
+   at the arrival; the cast delay times 0; the scatter radius times 0). With the breaks in, 33 performed, 23 succeeded and
+   **10** failed, against **9** registered: the nine named, and
+   `ArtilleryBarrageLogsTheTrapsStandingAndWhatTheirStepsCost`. The prediction was made before the Barrage tests were
+   fixed to measure the wind-up; since that fix the logging test waits for the use to be waiting out its delay, and with
+   the delay times 0 that wait never ends and its bound fails the test. The prediction was not updated when the test
+   changed. Restored: 33 of 33.
+7. **Proof B, PROVED as predicted**: the centring guard alone, prefix
+   `Cataclysm.WarSkills.ARowTrapThatDoesNotPullStillStrikesAroundTheEnemyThatSetItOff`, one break (every row-trap strike
+   cast from the trap): 1 performed, 1 failed, restored 1 of 1. It is separate because Proof A's first break stops every
+   row trap casting, which hides this guard's evidence there.
+
+**Not covered**: the parsers (the Python generator tests cover the same refusals); the press placing a trap and swinging
+nothing; the logging test's timings, a figure from a test world; the trigger-radius break's effect on the trigger test,
+which the no-cast break hides there; Scattershot and Trail of Wire not copying a row trap (the known gap above).
+
+---
+
+## 2026-11-29 — Minions are leashed to their commander: past 20 m they walk back, and far behind or stuck they are placed beside it (#2998, #2997)
+
+**Affects:** `game/Source/Cataclysm/Character/CataclysmEnemyController.h` and `.cpp` (`LeashToCommander`,
+`PlaceBesideCommander`, the `Cataclysm.MinionLeash.` console variables, the new `ECataclysmBrainAction::Returning`);
+six tests in the new `CataclysmMinionLeashTests.cpp`; one in `CataclysmDeathSkillsTests.cpp` (#2997).
+
+**The project owner, 2026-11-28, verbatim:** "We also need to implement some sort of tether for all minions. Something
+like, once you get 20m away from them they move to catch up back to within 10m or something."
+
+**What was built.**
+
+- **Which minions.** Every minion that walks and has a commander: summons, thralls and permanent raises
+  (`UCataclysmCommand::CommanderOf` is set and the creature does not `StaysWhereItIsPut`).
+  - **Not** gadgets, traps or turrets, which stay where they are put and keep their own following rule
+    (`GadgetFollowWithinCmFor`).
+  - **Not** a floor rule's guide, which is handled before the leash.
+  - A stunned or feared minion stays stunned or feared: both are handled before the leash.
+- **Past 20 m from its commander** (flat distance), a minion drops its target and any wind-up or charge, and walks
+  back. It ignores enemies on the way: target choice is skipped. **Within 10 m it fights again.**
+- **Both figures are the owner's starting figures**, as console variables, so they can be tuned without a build:
+  `Cataclysm.MinionLeash.BreakMetres` (20) and `Cataclysm.MinionLeash.ResumeMetres` (10).
+- **The teleport fallback, the coordinating session's judgement under the owner's delegation (2026-11-28), not the
+  owner's figure.** A returning minion is placed on the navigation mesh about 2 m from its commander, never inside a
+  wall or another body (`FindTeleportSpot`), in either of two cases:
+  - it is more than 40 m behind (`Cataclysm.MinionLeash.TeleportMetres`, twice the leash);
+  - it has come no nearer by half a metre for 3 s (`Cataclysm.MinionLeash.StuckSeconds`).
+
+  `Cataclysm.MinionLeash.Teleport 0` turns the fallback off. With no spot that fits, the minion keeps walking.
+- **One log line** when a minion breaks off, when it fights again, and when it is placed, each with its distance, so the
+  owner sees the leash in play.
+
+**The genre research, fetched 2026-11-29.** It settles the shape and not the numbers. No source gives a leash distance.
+
+| Game | Source (read) | What it says |
+|---|---|---|
+| Path of Exile 1 | `pathofexile.com/forum/view-thread/777375`, staff posts by Mark_GGG, January 2014 | The old minions would "give up and rush back to you, getting attacked in the process", which GGG set out to fix. Minions now target around a remembered point and stop following it after a move of 60 units. No teleport is mentioned. |
+| Last Epoch | `forum.lastepoch.com/t/last-epoch-beneath-ancient-skies-patch-notes/78635`, Season 3 patch notes, 15 August 2025 | Minions run back to the player beyond a range ("...a range where they would immediately start running back to the player afterwards"). A fix stopped them running "back and forth between a potential target and the summoner". |
+| Last Epoch | `forum.lastepoch.com/t/quality-of-life-minion-ai-coming-to-last-epoch-august-21st/78609`, 14 August 2025 | The default Protect mode makes minions "prioritize staying quite near the player". No distance given. |
+| Median XL, a Diablo II mod | `docs.median-xl.com/doc/concepts/minion` | "Minions will try to automatically teleport to you when you get too far away (this however does not always work and they may die)". It fails when a minion "can't find a valid location to teleport". |
+
+The Path of Exile 2 wiki (`poe2wiki.net`) refused the fetch. No official Diablo IV text was found; only players mention
+a tether.
+
+**What the research settles:**
+
+- Walking back is the shipped shape (Last Epoch, and Path of Exile before 2014).
+- A minion pulled into fights on the way back is a known fault (Path of Exile's "getting attacked in the process").
+- The gap between breaking off at 20 m and resuming at 10 m prevents the back-and-forth Last Epoch patched out.
+
+**What it does not settle:** the numbers, which are the owner's, and the teleport, which only the Diablo II line
+documents. Median XL's failure mode is why the placement here refuses a spot that does not fit and leaves the minion
+walking, rather than placing it anyway.
+
+**Tests:**
+
+- `Cataclysm.MinionLeash.PastTwentyMetresAMinionDropsItsTargetWalksBackAndFightsAgainWithinTen`
+- `Cataclysm.MinionLeash.ASkeletalMageCastingAtAnEnemyStopsAndWalksBackPastTwentyMetres` (issue #2997, below)
+- `Cataclysm.MinionLeash.AMinionFifteenMetresOffIsLeftAsItWas`
+- `Cataclysm.MinionLeash.AGadgetThatStaysWhereItIsPutIsNotLeashed`
+- `Cataclysm.MinionLeash.AMinionMoreThanFortyMetresBehindIsPlacedBesideItsPlayer`
+- `Cataclysm.MinionLeash.AReturningMinionThatComesNoNearerForThreeSecondsIsPlaced`
+
+Changed, so each still tests plain following inside the leash: `Cataclysm.AI.ASummonedImpFollowsItsSummonerWithNothingToFight` moves its summoner to 18 m from the imp, not 40 m; `Cataclysm.AI.ASubjugatedEnemyFollowsTheCharacterThatTookIt` moves the thrall to 18 m once taken, not leaving it 100 m off. A read-only sweep of every test that thinks or runs the clock on a commanded creature found no other test past 20 m.
+
+**Issue #2997, "the skelly mages from bone choir walk way too slow", closes with this.** It was not reproduced. The mages get the speed rule of #2793: they are spawned like every walking summon, tick, and walk at 1.25 times their summoner's speed, which `Cataclysm.DeathSkills.BoneChoirsMagesWalkAtOneAndAQuarterOfTheirSummonersSpeedAndFollow` records. Their one difference from other summons is reach: 9 m, against 2 m for an Imp. So a mage stands and casts at an enemy while the player moves on. Asked, the owner answered "Behind during fights" (2026-11-29), which named that cause. The leash brings a mage back past 20 m. The cause was found by the owner's answer and is not shown by a run of the walk.
+
+**Not covered:**
+
+- The walk itself. No automation test ticks a walking world, so the tests move the minion where the walk would have
+  taken it.
+- Horde arenas and floor changes. A minion left behind there is more than 40 m away or stuck, and is placed. Not tested
+  in either.
+- The resume hold pauses the world. The brain thinks on the world's timer manager, which the engine's pause holds
+  (`CataclysmPauseTests.cpp` shows a timer held), so the leash does nothing until play starts. Not tested here.
+
+**Not compiled and not run when this was written.**
 
 ---
 
