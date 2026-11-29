@@ -2,6 +2,105 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-11-29 — The War weapon skills, slice WS4b: a self buff can help allies near its caster, raise its gadgets' health, store and reflect blocked damage, and add a share of maximum health to every hit; five more War skills work (issue #2972)
+
+**Affects:** `CataclysmSkillShape.h` and `.cpp` (the keys), `CataclysmSkillTemplates.h` and `.cpp` (allies helped at the
+cast, gadget health raised and restored, the reflect, the bonus of maximum health), `CataclysmAbilitySystemComponent.h`
+and `.cpp` (the store of blocked damage and two placed-stack kinds that carry armour and damage taken to minions),
+`CataclysmDamageCalculation.cpp` (an ally's damage taken less), `CataclysmSkillEffects.cpp` (the bonus added to a hit),
+`CataclysmUndesignedSkill.h`, `tools/generate_datatables.py` and `sim/cataclysm_sim/enemy_abilities.py` (the keys,
+checked), `tools/reapply_war_skills_workbook.py` and `docs/All_Things_Cataclysm.xlsx` (the rows and Phalanx Stance's
+Tags cell), `game/Data/WeaponSkills.csv`, the tests in `CataclysmWarSkillsTests.cpp`, and
+`tools/tests/test_war_skills_ws4b.py`.
+
+Part of issue #2972, which stays open for slices WS4c and WS4d.
+
+### What changes in play
+
+| Skill | Row | What it does now |
+|---|---|---|
+| War Shout (`War_Greatsword_Support`) | SelfBuff | 10 s: damage 20% and armour 15% increased; each ally (minion) within 10 m at the cast gets half: 10% and 7.5% |
+| Fortress (`War_Shield_Ultimate`) | SelfBuff | 5 s: 60% less damage taken; it cannot walk and it cannot be moved; each blocked hit reflects 500% of what the block removed at the attacker; each ally within 6 m at the cast takes 30% less damage |
+| Phalanx Stance (`War_Spear_Support`) | SelfBuff | 8 s: 25% less damage from melee attacks; each of the caster's gadgets within 10 m gets 1.2 times its maximum health and 15% increased damage; at the end its maximum is restored without killing it |
+| Braced Guard (`War_Shield_Support`) | SelfBuff | 3 s: 100 points of block chance; what each block removes is stored, up to 200% of weapon damage, and added to the next hit |
+| Unchained Fury (`War_Fist_Ultimate`) | SelfBuff | 6 s: cannot be stunned, slowed or displaced; every hit adds 10% of maximum health; every blow has a 50% chance to lay bleed |
+
+The cells, as `game/Data/WeaponSkills.csv` holds them:
+
+- War Shout: `Duration=10; Grants=damage:increased:20,armor:increased:15; AllyRadius=10; AllySharePercent=50`
+- Fortress: `Duration=5; Immune=Displacement; Grants=damage_taken:more:-60,cannot_walk:flat:1; ReflectsBlockedPercent=500; AllyRadius=6; AllyDamageTakenLess=30`
+- Phalanx Stance: `Duration=8; Grants=damage_taken:more:-25:when=hit_is_melee_attack; AllyRadius=10; AllyGadgetsOnly=1; AllyIncreasedDamage=15; GadgetHealthPercent=20`
+- Braced Guard: `Duration=3; Grants=block_chance:flat:100; StoresBlockedDamage=1; StoreCapPercent=200`
+- Unchained Fury: `Duration=6; Immune=Stun, Slow, Displacement; EveryBlow=1; Ailment=Bleed; AilmentChance=50; HitBonusOfMaximumHealth=10`
+
+No sentence is reworded. Phalanx Stance's Tags cell loses `Type.Deployable`.
+
+### The rulings, verbatim
+
+- **The owner, 2026-11-28: "Accept, minions=allies"**, relayed by the coordinating session: "Every recommendation is
+  accepted, except that MINIONS ARE ALLIES, so the ally clauses are BUILT and apply to the player's minions", among them
+  "Fortress (Shield Ultimate): allies (minions) within 6 m take 30% less damage; plus its 60% reduction and the 500%
+  reflect" and "War Shout (Greatsword Support): allies (minions) within 10 m get half the bonus", and "BUILD: ...
+  Unchained Fury's 10% of maximum HP per hit; ... Fortress's reflect."
+- **The owner, 2026-11-28, on the WS4 list: "Build all as written"** (Phalanx Stance and Braced Guard among the nine).
+- **The coordinating session, 2026-11-29, on the WS4 plan:** "PHALANX ACCEPTED: at the cast raise each of the caster's
+  gadgets within 10 m own maximum and current health by 1.2; at 8 s lower the maximum and cap current health at it, never
+  killing a gadget; +15% damage on each gadget's own ability system."
+- **The coordinating session, 2026-11-29, on WS4b:**
+  - "FORTRESS 'immovable' ACCEPTED as built: cannot_walk plus Immune=Displacement." Fortress has both halves: **it
+    cannot walk, and it cannot be moved.**
+  - "PHALANX TAGS: Type.Deployable REMOVED through the reapply script (it places nothing; gadget rows keyed on it must not
+    reach it)."
+  - "ALL SIX JUDGEMENTS ACCEPTED, each labelled a judgement." They are the first six rows of the table below.
+
+### The judgements, labelled
+
+| Skill | Judgement |
+|---|---|
+| War Shout, Fortress, Phalanx Stance | **Judgement:** the caster's buff potency raises the figures given to allies, but not Phalanx Stance's maximum-health bonus. |
+| War Shout, Fortress, Phalanx Stance | **Judgement:** allies are chosen at the cast, from the caster's position then; an ally arriving later gets nothing. |
+| War Shout | **Judgement:** the ally's armour share multiplies its finished armour. |
+| Fortress | **Judgement:** an ally's damage taken less is held between 0 and 99. |
+| Braced Guard | **Judgement:** the store is spent on the next hit that is not a spell and not a damage-over-time tick, also after the buff ends, and it is cleared on death. |
+| Unchained Fury | **Judgement:** a spell counts as a hit for the bonus of maximum health. |
+| Braced Guard | **Judgement:** "increasing your block chance to 100%" is 100 flat points of block chance; it differs from "set to 100" only against Overwhelm. |
+| Unchained Fury | **Judgement:** "each punch" is every blow the caster lands while the buff runs (`EveryBlow=1`). |
+
+### Evidence (window ws4b-w1, every figure registered before its run)
+
+1. At 1574509c8 (WS4b with WS4a's 50dcefe4c merged): build `Succeeded - 100 actions, 90 files compiled`, 0 warning or
+   error lines; `Cataclysm.WarSkills.` `50 tests performed, 50 succeeded, 0 failed`.
+2. `DT_WeaponSkills` rebuilt in the editor (820323e79): that asset and `datatable_asset_sources.json` only.
+3. At 820323e79: Python `10178 passed, 10 skipped`, and the JUnit file agrees (10188 tests, 0 failures, 0 errors, 10
+   skipped); ruff `All checks passed!`.
+4. At 820323e79: the whole Unreal suite `6242 tests performed, 6242 succeeded, 0 failed`, 67 skipped part of what they
+   check, `Test saves: 899 written and deleted, 0 left behind`.
+5. **Proof call 1, PROVED as predicted**: prefix `Cataclysm.WarSkills.`, six breaks (War Shout's ally share divided by
+   50 instead of 100; Fortress's ally damage-taken cut divided by 1000; Fortress's reflect divided by 1000; Phalanx
+   Stance's gadget health added times 0; Braced Guard's store cap times 10; Unchained Fury's bonus added to a hit times
+   0). With the breaks in, 50 performed, 44 succeeded, 6 failed:
+   `WarShoutGivesAMinionWithinTenMetresHalfTheBonusAndOneFartherNothing`,
+   `FortressCutsTheDamageAnAllyWithinSixMetresTakesAndNotAFartherOnesOrTheCasters`,
+   `FortressReflectsFiveTimesWhatABlockRemovedAtTheAttacker`,
+   `PhalanxStanceRaisesOnlyItsGadgetsNearAndRestoresTheirHealthWithoutKillingOne`,
+   `BracedGuardStoresWhatItsBlocksRemoveToTwiceWeaponDamageAndTheNextHitSpendsItAfterTheBuff`,
+   `UnchainedFuryAddsATenthOfMaximumHealthToEveryHitRollsItsBleedAndRefusesItsThreeKinds`. Restored: 50 of 50.
+6. **Proof call 2, PROVED as predicted**: four other guards of the same five skills (the ally search radius times 2;
+   Phalanx Stance's restore capping health at 0 times the lowered maximum; Braced Guard's store spent only above 1e9;
+   Unchained Fury's figure divided by 1000). With the breaks in, 50 performed, 45 succeeded, 5 failed: the War Shout,
+   ally Fortress, gadget Phalanx Stance, Braced Guard and Unchained Fury tests named above. Restored: 50 of 50.
+7. Development merged after the window (17f840c71; development then held only WS4a, squashed as #3008, whose tree equals
+   the 50dcefe4c WS4b already contained): every conflict resolved to WS4b's side, and the merged tree is identical to the
+   tested 820323e79 (`git diff --quiet 820323e79 17f840c71` exits 0).
+
+**Not covered**: the parsers are not proved by the C++ proofs (the Python generator tests cover the same refusals).
+Phalanx Stance's melee cut is not proved by this slice: it is `Grants` code with `when=hit_is_melee_attack`, added in
+WS4a, and no WS4b break reaches it. Unchained Fury's refusals of the bonus (on a damage-over-time tick, on a share struck
+at an ally, on a use cast by another) are not exercised by any test. **Needing a keypress, deferred until War is in the
+draw**: Fortress's walk refused; Braced Guard blocking live blows; Unchained Fury's bleed from real punches.
+
+---
+
 ## 2026-11-29 — The War weapon skills, slice WS4a: a self buff can root, scope and convert, a strike can execute, a bolt can ignore armour, and six more War skills work (issue #2972)
 
 **Affects:** `CataclysmSkillShape.h` and `.cpp` (the keys), `CataclysmSkillTemplates.h` and `.cpp` (the `Grants` parts
