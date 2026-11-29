@@ -2666,6 +2666,23 @@ public:
 	/** Demonic Guide, for the panel and tests: the floor's guide, or null. */
 	ACataclysmEnemyCharacter* DemonicGuideOnTheFloor() const { return DemonicGuide.Get(); }
 
+	/**
+	 * The last line the Demonic Guide's log wrote: its placement (with whether the floor had a navigation mesh and
+	 * whether the exit lands on it), its starting to walk, waiting, resuming, reaching the exit, and its progress every
+	 * `DemonicGuideProgressSeconds` while it walks. Issue #3005: the owner saw it sit at each floor's start, and nothing
+	 * in the log said why. Read by tests.
+	 */
+	const FString& LastDemonicGuideLine() const { return LastDemonicGuideLogLine; }
+
+	/** How often the guide's progress is logged while it is meant to be walking. A judgement: often enough to see a stop. */
+	static constexpr float DemonicGuideProgressSeconds = 5.0f;
+
+	/**
+	 * Whether this world has a navigation mesh and whether `Point` lands on it, as one phrase for the guide's
+	 * placement line. Static so a test asks it of a test world, which has none.
+	 */
+	static FString DemonicGuideNavigationPhrase(UWorld* World, const FVector& Point);
+
 	/** Demonic Guide, for tests: the footprints the floor's guide leaves, or null. Issue #2862. */
 	class ACataclysmGuideFootprints* DemonicGuideFootprintsOnTheFloor() const { return DemonicGuideFootprints.Get(); }
 
@@ -6563,6 +6580,18 @@ private:
 	 */
 	TWeakObjectPtr<ACataclysmEnemyCharacter> DemonicGuide;
 	TWeakObjectPtr<class ACataclysmGroundZone> DemonicGuideChain;
+
+	/** What the guide's log last said it was doing, so a line is written on a change and not every beat. #3005. */
+	enum class EDemonicGuideLogged : uint8 { Nothing, Walking, Waiting, AtTheExit };
+	EDemonicGuideLogged DemonicGuideLogged = EDemonicGuideLogged::Nothing;
+
+	/** Where the guide stood at its last progress line, and how long since it; and the last line written. */
+	FVector DemonicGuideProgressFrom = FVector::ZeroVector;
+	float DemonicGuideSecondsSinceProgress = 0.0f;
+	FString LastDemonicGuideLogLine;
+
+	/** Writes one line of the guide's log and keeps it for `LastDemonicGuideLine`. */
+	void LogDemonicGuide(const FString& Line);
 	float DemonicGuideApplied = 0.0f;
 	int32 DemonicGuidePanelKey = -1;
 

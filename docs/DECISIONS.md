@@ -2,6 +2,338 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-11-29 — The War weapon skills, slice WS4c: a killing blow can burst in gore, a blink can leave a trap only past an enemy, a self buff can leave a ring of mines that go off at its end; four more War skills work (issue #2972)
+
+**Affects:** `CataclysmSkillShape.h` and `.cpp` (the keys), `CataclysmWoundBurst.cpp` (the gore from a killing blow),
+`CataclysmSkillTemplates.h` and `.cpp` (the blink's path test, the ring of traps and its end), `CataclysmMinion.h` and
+`.cpp` (a trap's own life, striking each enemy once, going off where it stands), `CataclysmUndesignedSkill.h`,
+`tools/generate_datatables.py` and `sim/cataclysm_sim/enemy_abilities.py` (the keys, checked),
+`tools/reapply_war_skills_workbook.py` and `docs/All_Things_Cataclysm.xlsx` (the rows and Bladestorm's reworded
+sentence), `game/Data/WeaponSkills.csv`, the tests in `CataclysmWarSkillsTests.cpp`,
+`tools/tests/test_war_skills_ws4c.py`, and `CataclysmSkillShapeTests.cpp` (the radius check's exemption of
+Vanishing Trap, below).
+
+Part of issue #2972, which stays open for slice WS4d.
+
+### What changes in play
+
+| Skill | Row | What it does now |
+|---|---|---|
+| Skull Splitter (`War_Axe_Ultimate`) | Strike | a forced 0.5 s wind-up, then 500% to one target; if the blow kills it, every enemy within 5 m of the corpse bleeds at 15 times; a creature the gore's bleed later kills sets off no second gore |
+| Vanishing Trap (`War_Dagger_Movement`) | Movement | a blink of 12 m; only if the path passed within 1.5 m of an enemy, a trap is left where the caster set out; it is armed at once, stands 4 s, and strikes each enemy that comes within 1.5 m once, with a 1 m blast that bleeds |
+| Death by a Thousand Cuts (`War_Dagger_Ultimate`) | SelfBuff | 5 s of 30% increased evasion; five mines in a ring of 3 m round the caster, each a 3 m blast arming in 0.5 s; a mine set off during the frenzy bleeds at double; the mines still standing when it ends go off together at normal bleed |
+| Bladestorm (`War_Sword_Ultimate`) | Strike | a 3 s spin striking all round to 3 m every 0.5 s; each strike bleeds and removes 20% armour for 6 s, up to 100% |
+
+The cells, as `game/Data/WeaponSkills.csv` holds them:
+
+- Skull Splitter: `ChargeTime=0.5; Radius=2.5; Angle=60; MaxTargets=1; OnDeath=Gore; OnDeathAilment=Bleed; OnDeathAilmentMagnitude=15; OnDeathRange=5`
+- Vanishing Trap: `Mode=Blink; Range=12; LeavesTrapAtDeparture=1; DepartureTrapNeedsEnemyWithin=1.5; TrapBlastRadius=1; TriggerRadius=1.5; ArmingSeconds=0; TrapLifeSeconds=4; TrapStrikesEach=1; TrapAilment=Bleed`
+- Death by a Thousand Cuts: `Duration=5; Grants=evasion:increased:30; LeavesTrapsInARing=5; RingRadius=3; TrapBlastRadius=3; ArmingSeconds=0.5; TrapAilment=Bleed; TrapAilmentMagnitude=2; TrapMagnitudeWhileBuffRuns=1; TrapsGoOffAtEnd=1` (Damage Percent 80 a mine)
+- Bladestorm: `Radius=3; Angle=360; Duration=3; Interval=0.5; Ailment=Bleed; ArmourRemoved=20; ArmourRemovedDuration=6; ArmourRemovedCap=5`
+
+### The rulings, verbatim
+
+- **The owner, 2026-11-28, on the WS4 list: "Build all as written"** (Skull Splitter, Vanishing Trap and Death by a
+  Thousand Cuts among the nine).
+- **The owner, 2026-11-28: "Accept, minions=allies"**, with "SIMPLIFY with the offered sentences: ... Bladestorm (20%
+  armour a strike, up to 100%)".
+- **The coordinating session, 2026-11-29, on the WS4 plan:** "DEATH BY A THOUSAND CUTS ACCEPTED: double bleed for mines
+  set off during the buff, normal at the end, 80% a mine." "SKULL SPLITTER test plan ACCEPTED (a killing blow lays no
+  bleed on the corpse; the gore piece hangs on the killing-blow lookup)."
+- **The coordinating session's confirmed sentence, 2026-11-29**, written through the re-apply script: Bladestorm:
+  "Channel to spin in a ferocious whirlwind of steel, striking all enemies within melee range repeatedly. Each strike
+  applies bleed and removes 20% of the target's armor for 6 seconds, up to 100%."
+- **The coordinating session, 2026-11-29, Vanishing Trap**: "sentence unchanged; three readings ACCEPTED as the
+  coordinator's judgements: past an enemy = within 1.5 m of the line; it stands 4 s and arms at once; each enemy struck
+  once by a 1 m blast centred on it and capped to it, the trap staying until its 4 s end."
+- **The coordinating session, 2026-11-29, on WS4c:** "WS4c is accepted. The cancel's deferred set-off is RULED as you
+  built it: under the locked ability list the mines go off together one tick later. Give it a test: cancel the buff and
+  find all five set off on the next tick. All the other judgements are accepted as listed; label each one."
+
+### The judgements, labelled
+
+| Skill | Judgement |
+|---|---|
+| Skull Splitter | **Judgement:** the blow's cone is the Axe Heavy's, Cleaving Blow's 2.5 m and 60 degrees. |
+| Skull Splitter | **Judgement:** "Wind up for 0.5 seconds" is a forced wind-up that roots and cannot be let go early, as Warlord's Decree's channel is. |
+| Skull Splitter | **Judgement:** the gore is read off the killing blow's record; the dying creature is excluded and a death by a damage-over-time tick sets off no gore. |
+| Vanishing Trap | **Judgement:** "walks over it" is a trigger radius of 1.5 m, Gut Wire's. |
+| Vanishing Trap | **Judgement:** "Instantly teleport" strikes nobody; the blink states no radius. |
+| Death by a Thousand Cuts | **Judgement:** the ring's radius is 3 m round the caster. |
+| Death by a Thousand Cuts | **Judgement:** each mine's 3 m blast and 0.5 s arming are Proximity Mine's. |
+| Death by a Thousand Cuts | **Judgement, ruled:** a cancel holds the caster's ability-list lock, under which a trap's cast is refused, so the mines still standing go off together one tick later. |
+| Bladestorm | **Judgement:** "Channel to spin" is a spin of a fixed 3 s striking every 0.5 s, Annihilator's. |
+| Bladestorm | **Judgement:** "within melee range" is 3 m all round, the Sword Heavy's reach. |
+
+Vanishing Trap's sentence still says "physical damage"; it is on the WS4a entry's open list and is not changed here.
+
+### Evidence (window ws4c-w1, every figure registered before its run)
+
+1. At 76630a85d (WS4c with WS4b's 071bf1967 merged): build `Succeeded - 100 actions, 90 files compiled`, 0 warning or
+   error lines; `Cataclysm.WarSkills.` `60 tests performed, 60 succeeded, 0 failed`.
+2. `DT_WeaponSkills` rebuilt in the editor (80dfb3b94): that asset and `datatable_asset_sources.json` only.
+3. At 80dfb3b94: Python `10319 passed, 10 skipped`, and the JUnit file agrees (10329 tests, 0 failures, 0 errors, 10
+   skipped); ruff `All checks passed!`.
+4. **At 80dfb3b94, the whole Unreal suite, NOT AS REGISTERED**: `6252 tests performed, 6251 succeeded, 1 failed`, 67
+   skipped part of what they check, `Test saves: 899 written and deleted, 0 left behind`. The failure was
+   `Cataclysm.SkillShape.EveryShapeThatSearchesWithItsRadiusStatesOne`: "War_Dagger_Movement is shape 'Movement', which
+   finds who it hits with its radius, and states a radius of 0cm." Vanishing Trap states no radius on purpose (its blink
+   strikes nobody, a judgement above), and that table-wide check asks every movement row but a Flicker for one. **It was
+   not predicted because the proof design read only the `Cataclysm.WarSkills.` tests.** The coordinating session ruled:
+   the check exempts Vanishing Trap by name, with the reason, and asserts the row was seen and skipped, so the exemption
+   cannot pass a second row (ec556ea25). Re-run, narrowed by that ruling: at ec556ea25, Python `10319 passed, 10
+   skipped` (JUnit: 10329 tests, 0 failures, 0 errors, 10 skipped), ruff clean; build `Succeeded - 4 actions, 1 file
+   compiled: Module.Cataclysm.46.cpp` (the unity file holding `CataclysmSkillShapeTests.cpp`); `Cataclysm.SkillShape.`
+   `11 tests performed, 11 succeeded, 0 failed` (11 registered from the source, the suite's own log having been
+   replaced by the proof run's). No second whole suite was run.
+5. **Proof call 1, PROVED as predicted**: prefix `Cataclysm.WarSkills.`, five breaks (the gore's search radius times
+   0.25; Vanishing Trap's path reach times 2; its trap's life times 2; the cancel's next-tick deferral never taken; a ring
+   without `TrapsGoOffAtEnd` also going off). With the breaks in, 60 performed, 53 succeeded, 7 failed:
+   `SkullSplittersKillingBlowBleedsTheEnemiesWithinFiveMetresAtFifteenTimesAndNotTheCorpse`,
+   `AnEnemyTheGoresBleedKillsSetsOffNoSecondGore`, `VanishingTrapLeavesItsTrapOnlyWhenTheBlinkPassedAnEnemy`,
+   `VanishingTrapsTrapStrikesEachEnemyOnceStandsAndIsGoneAtFourSeconds`,
+   `DeathByAThousandCutsLeavesFiveMinesInARingWhichBleedAtDoubleDuringTheFrenzyAndNormalAtItsEnd`,
+   `DeathByAThousandCutsCancelledSetsOffAllFiveMinesTogetherOnTheNextTick`,
+   `DeathByAThousandCutsMinesStillStandingGoOffWhenItsFiveSecondsEnd`. Restored: 60 of 60.
+6. **Proof call 2, PROVED as predicted**: five breaks (a death by a bleed tick allowed to gore; every blink counted as
+   passing an enemy; a trap's struck-once check never holding; the mines' bleed never set back to normal at the end; the
+   set-off always deferred). With the breaks in, 60 performed, 55 succeeded, 5 failed: the no-second-gore test, both
+   Vanishing Trap tests, and the ring and natural-end Death by a Thousand Cuts tests named above. Restored: 60 of 60.
+   Two calls only, by the coordinating session's ruling.
+7. Development merged after the window (9b0f86af6; development then held only WS4a and WS4b, squashed as #3008 and
+   #3009, whose tree equals the 071bf1967 WS4c already contained): every conflict resolved to WS4c's side, and the merged
+   tree is identical to ec556ea25 (`git diff --quiet ec556ea25 9b0f86af6` exits 0).
+
+**Not covered**, by name: the ring's count, radius and even spacing; the double bleed during the frenzy; Vanishing
+Trap's one-target blast; its not-used-up guard (each has a guard WS4c added that neither proof call breaks, the
+coordinating session ruling two calls only); Bladestorm's armour removal and cap (older code: WS4c added only its row);
+Skull Splitter's no-kill test's armour half (older strike code). The parsers are not proved by the C++ proofs (the Python
+generator tests cover the same refusals). **Needing a keypress, deferred until War is in the draw**: the gore, the blink's
+trap and the ring as seen in play.
+
+---
+
+## 2026-11-29 — The War weapon skills, slice WS4b: a self buff can help allies near its caster, raise its gadgets' health, store and reflect blocked damage, and add a share of maximum health to every hit; five more War skills work (issue #2972)
+
+**Affects:** `CataclysmSkillShape.h` and `.cpp` (the keys), `CataclysmSkillTemplates.h` and `.cpp` (allies helped at the
+cast, gadget health raised and restored, the reflect, the bonus of maximum health), `CataclysmAbilitySystemComponent.h`
+and `.cpp` (the store of blocked damage and two placed-stack kinds that carry armour and damage taken to minions),
+`CataclysmDamageCalculation.cpp` (an ally's damage taken less), `CataclysmSkillEffects.cpp` (the bonus added to a hit),
+`CataclysmUndesignedSkill.h`, `tools/generate_datatables.py` and `sim/cataclysm_sim/enemy_abilities.py` (the keys,
+checked), `tools/reapply_war_skills_workbook.py` and `docs/All_Things_Cataclysm.xlsx` (the rows and Phalanx Stance's
+Tags cell), `game/Data/WeaponSkills.csv`, the tests in `CataclysmWarSkillsTests.cpp`, and
+`tools/tests/test_war_skills_ws4b.py`.
+
+Part of issue #2972, which stays open for slices WS4c and WS4d.
+
+### What changes in play
+
+| Skill | Row | What it does now |
+|---|---|---|
+| War Shout (`War_Greatsword_Support`) | SelfBuff | 10 s: damage 20% and armour 15% increased; each ally (minion) within 10 m at the cast gets half: 10% and 7.5% |
+| Fortress (`War_Shield_Ultimate`) | SelfBuff | 5 s: 60% less damage taken; it cannot walk and it cannot be moved; each blocked hit reflects 500% of what the block removed at the attacker; each ally within 6 m at the cast takes 30% less damage |
+| Phalanx Stance (`War_Spear_Support`) | SelfBuff | 8 s: 25% less damage from melee attacks; each of the caster's gadgets within 10 m gets 1.2 times its maximum health and 15% increased damage; at the end its maximum is restored without killing it |
+| Braced Guard (`War_Shield_Support`) | SelfBuff | 3 s: 100 points of block chance; what each block removes is stored, up to 200% of weapon damage, and added to the next hit |
+| Unchained Fury (`War_Fist_Ultimate`) | SelfBuff | 6 s: cannot be stunned, slowed or displaced; every hit adds 10% of maximum health; every blow has a 50% chance to lay bleed |
+
+The cells, as `game/Data/WeaponSkills.csv` holds them:
+
+- War Shout: `Duration=10; Grants=damage:increased:20,armor:increased:15; AllyRadius=10; AllySharePercent=50`
+- Fortress: `Duration=5; Immune=Displacement; Grants=damage_taken:more:-60,cannot_walk:flat:1; ReflectsBlockedPercent=500; AllyRadius=6; AllyDamageTakenLess=30`
+- Phalanx Stance: `Duration=8; Grants=damage_taken:more:-25:when=hit_is_melee_attack; AllyRadius=10; AllyGadgetsOnly=1; AllyIncreasedDamage=15; GadgetHealthPercent=20`
+- Braced Guard: `Duration=3; Grants=block_chance:flat:100; StoresBlockedDamage=1; StoreCapPercent=200`
+- Unchained Fury: `Duration=6; Immune=Stun, Slow, Displacement; EveryBlow=1; Ailment=Bleed; AilmentChance=50; HitBonusOfMaximumHealth=10`
+
+No sentence is reworded. Phalanx Stance's Tags cell loses `Type.Deployable`.
+
+### The rulings, verbatim
+
+- **The owner, 2026-11-28: "Accept, minions=allies"**, relayed by the coordinating session: "Every recommendation is
+  accepted, except that MINIONS ARE ALLIES, so the ally clauses are BUILT and apply to the player's minions", among them
+  "Fortress (Shield Ultimate): allies (minions) within 6 m take 30% less damage; plus its 60% reduction and the 500%
+  reflect" and "War Shout (Greatsword Support): allies (minions) within 10 m get half the bonus", and "BUILD: ...
+  Unchained Fury's 10% of maximum HP per hit; ... Fortress's reflect."
+- **The owner, 2026-11-28, on the WS4 list: "Build all as written"** (Phalanx Stance and Braced Guard among the nine).
+- **The coordinating session, 2026-11-29, on the WS4 plan:** "PHALANX ACCEPTED: at the cast raise each of the caster's
+  gadgets within 10 m own maximum and current health by 1.2; at 8 s lower the maximum and cap current health at it, never
+  killing a gadget; +15% damage on each gadget's own ability system."
+- **The coordinating session, 2026-11-29, on WS4b:**
+  - "FORTRESS 'immovable' ACCEPTED as built: cannot_walk plus Immune=Displacement." Fortress has both halves: **it
+    cannot walk, and it cannot be moved.**
+  - "PHALANX TAGS: Type.Deployable REMOVED through the reapply script (it places nothing; gadget rows keyed on it must not
+    reach it)."
+  - "ALL SIX JUDGEMENTS ACCEPTED, each labelled a judgement." They are the first six rows of the table below.
+
+### The judgements, labelled
+
+| Skill | Judgement |
+|---|---|
+| War Shout, Fortress, Phalanx Stance | **Judgement:** the caster's buff potency raises the figures given to allies, but not Phalanx Stance's maximum-health bonus. |
+| War Shout, Fortress, Phalanx Stance | **Judgement:** allies are chosen at the cast, from the caster's position then; an ally arriving later gets nothing. |
+| War Shout | **Judgement:** the ally's armour share multiplies its finished armour. |
+| Fortress | **Judgement:** an ally's damage taken less is held between 0 and 99. |
+| Braced Guard | **Judgement:** the store is spent on the next hit that is not a spell and not a damage-over-time tick, also after the buff ends, and it is cleared on death. |
+| Unchained Fury | **Judgement:** a spell counts as a hit for the bonus of maximum health. |
+| Braced Guard | **Judgement:** "increasing your block chance to 100%" is 100 flat points of block chance; it differs from "set to 100" only against Overwhelm. |
+| Unchained Fury | **Judgement:** "each punch" is every blow the caster lands while the buff runs (`EveryBlow=1`). |
+
+### Evidence (window ws4b-w1, every figure registered before its run)
+
+1. At 1574509c8 (WS4b with WS4a's 50dcefe4c merged): build `Succeeded - 100 actions, 90 files compiled`, 0 warning or
+   error lines; `Cataclysm.WarSkills.` `50 tests performed, 50 succeeded, 0 failed`.
+2. `DT_WeaponSkills` rebuilt in the editor (820323e79): that asset and `datatable_asset_sources.json` only.
+3. At 820323e79: Python `10178 passed, 10 skipped`, and the JUnit file agrees (10188 tests, 0 failures, 0 errors, 10
+   skipped); ruff `All checks passed!`.
+4. At 820323e79: the whole Unreal suite `6242 tests performed, 6242 succeeded, 0 failed`, 67 skipped part of what they
+   check, `Test saves: 899 written and deleted, 0 left behind`.
+5. **Proof call 1, PROVED as predicted**: prefix `Cataclysm.WarSkills.`, six breaks (War Shout's ally share divided by
+   50 instead of 100; Fortress's ally damage-taken cut divided by 1000; Fortress's reflect divided by 1000; Phalanx
+   Stance's gadget health added times 0; Braced Guard's store cap times 10; Unchained Fury's bonus added to a hit times
+   0). With the breaks in, 50 performed, 44 succeeded, 6 failed:
+   `WarShoutGivesAMinionWithinTenMetresHalfTheBonusAndOneFartherNothing`,
+   `FortressCutsTheDamageAnAllyWithinSixMetresTakesAndNotAFartherOnesOrTheCasters`,
+   `FortressReflectsFiveTimesWhatABlockRemovedAtTheAttacker`,
+   `PhalanxStanceRaisesOnlyItsGadgetsNearAndRestoresTheirHealthWithoutKillingOne`,
+   `BracedGuardStoresWhatItsBlocksRemoveToTwiceWeaponDamageAndTheNextHitSpendsItAfterTheBuff`,
+   `UnchainedFuryAddsATenthOfMaximumHealthToEveryHitRollsItsBleedAndRefusesItsThreeKinds`. Restored: 50 of 50.
+6. **Proof call 2, PROVED as predicted**: four other guards of the same five skills (the ally search radius times 2;
+   Phalanx Stance's restore capping health at 0 times the lowered maximum; Braced Guard's store spent only above 1e9;
+   Unchained Fury's figure divided by 1000). With the breaks in, 50 performed, 45 succeeded, 5 failed: the War Shout,
+   ally Fortress, gadget Phalanx Stance, Braced Guard and Unchained Fury tests named above. Restored: 50 of 50.
+7. Development merged after the window (17f840c71; development then held only WS4a, squashed as #3008, whose tree equals
+   the 50dcefe4c WS4b already contained): every conflict resolved to WS4b's side, and the merged tree is identical to the
+   tested 820323e79 (`git diff --quiet 820323e79 17f840c71` exits 0).
+
+**Not covered**: the parsers are not proved by the C++ proofs (the Python generator tests cover the same refusals).
+Phalanx Stance's melee cut is not proved by this slice: it is `Grants` code with `when=hit_is_melee_attack`, added in
+WS4a, and no WS4b break reaches it. Unchained Fury's refusals of the bonus (on a damage-over-time tick, on a share struck
+at an ally, on a use cast by another) are not exercised by any test. **Needing a keypress, deferred until War is in the
+draw**: Fortress's walk refused; Braced Guard blocking live blows; Unchained Fury's bleed from real punches.
+
+---
+
+## 2026-11-29 — The War weapon skills, slice WS4a: a self buff can root, scope and convert, a strike can execute, a bolt can ignore armour, and six more War skills work (issue #2972)
+
+**Affects:** `CataclysmSkillShape.h` and `.cpp` (the keys), `CataclysmSkillTemplates.h` and `.cpp` (the `Grants` parts
+`per=`, `when=` and `scope=`; the stagger conversion), `CataclysmSkillTemplate.h` and `.cpp` (the execute, the gated
+stagger, the armour ignored by a blow), `CataclysmSkillEffects.cpp` (`cannot_walk` read by `PawnCannotWalk`),
+`CataclysmAbilitySystemComponent.cpp` (a boss is never executed), `CataclysmProjectile.cpp` (a bolt's armour ignored),
+`tools/generate_datatables.py` and `sim/cataclysm_sim/enemy_abilities.py` (the keys, checked),
+`tools/reapply_war_skills_workbook.py` and `docs/All_Things_Cataclysm.xlsx` (the rows and three reworded sentences),
+`game/Data/WeaponSkills.csv`, the tests in `CataclysmWarSkillsTests.cpp`, and `tools/tests/test_war_skills_ws4a.py`.
+
+Part of issue #2972, which stays open for slices WS4b, WS4c and WS4d.
+
+### What changes in play
+
+| Skill | Row | What it does now |
+|---|---|---|
+| Fortify (`War_2H_Crossbow_Support`) | SelfBuff | 10 s: armour 25% increased, damage from War skills 20% increased, attack speed 50% increased, and the caster cannot walk |
+| Combat Stance (`War_Sword_Support`) | SelfBuff | 8 s: 20 points of block chance, 10% less damage taken, and 1% increased damage for each point of block chance |
+| Iron Skin (`War_Fist_Support`) | SelfBuff | 10 s: armour 30% increased, staggers on the caster 60% reduced in duration; a stagger that would land while the bonus is not running becomes 10% increased damage for 3 s |
+| Executioner's Arc (`War_Greatsword_Heavy`) | Strike | a 180 degree cone of 4 m; a target the blow leaves below 5% health is killed, never a boss; a target above 90% health before the blow is staggered 1.5 s |
+| Armor Piercing Bolt (`War_Crossbow_Heavy`) | Projectile | a bolt to 14 m that ignores 40% of its target's armour |
+| Flaying Lash (`War_Whip_Heavy`) | Strike | one target up to 6 m in a 30 degree cone; bleed at double its normal damage; Weaken for 2 s |
+
+The cells, as `game/Data/WeaponSkills.csv` holds them:
+
+- Fortify: `Duration=10; Grants=armor:increased:25,damage:increased:20:scope=Element.War,attack_speed:increased:50,cannot_walk:flat:1`
+- Combat Stance: `Duration=8; Grants=block_chance:flat:20,damage_taken:more:-10,damage:increased:1:per=block_chance`
+- Iron Skin: `Duration=10; Grants=armor:increased:30,debuff_duration_taken:increased:-60:scope=State.Staggered; StaggerBecomesDamage=10; StaggerBecomesDamageSeconds=3`
+- Executioner's Arc: `Radius=4; Angle=180; KillsBelowPercent=5; Stagger=1.5; StaggerAbovePercent=90`
+- Armor Piercing Bolt: `Range=14; Radius=0.5; Speed=3000; ArmourIgnored=40`
+- Flaying Lash: `Radius=6; Angle=30; MaxTargets=1; Ailment=Bleed; AilmentMagnitude=2; Effect=Weaken; EffectDuration=2`
+
+### The rulings, verbatim
+
+- **The owner, 2026-11-28, on the WS4 list: "Build all as written".** All nine built as their current sentences say, no
+  simplification: Fortify, Iron Skin, Braced Guard, Combat Stance, Phalanx Stance, Skull Splitter, Worldbreaker,
+  Vanishing Trap, Death by a Thousand Cuts. Where a sentence contradicts itself or asks what the engine cannot do as
+  worded, the narrowest reading that keeps every clause, as a judgement to rule.
+- **The owner, 2026-11-28, on the one-off mechanics: "Accept, minions=allies"** (Executioner's Arc, Armor Piercing Bolt
+  without its overcharge, Flaying Lash with Weaken in place of the disarm).
+- **The coordinating session, 2026-11-29, on the WS4 plan:**
+  - "IRON SKIN ACCEPTED: convert a stagger into 10% increased damage for 3 s only while that bonus is not running; a
+    stagger during the 3 s lands at 40% of its length and does not refresh the bonus."
+  - "FORTIFY'S 'physical damage' ACCEPTED as War-scoped damage, a judgement citing decision #1001; reword to 'damage
+    from War skills' (the sentence must not name a type that does not exist)."
+- **The coordinating session's confirmed sentences, 2026-11-29**, written through the re-apply script:
+  - Fortify: "Brace your crossbow and dig in, increasing your armor by 25% and your damage from War skills by 20% for 10
+    seconds. You cannot move while braced but your attack speed is increased by 50%."
+  - Armor Piercing Bolt ("physical" dropped, decision #1001): "Fire a specially crafted bolt that ignores 40% of the
+    target's armor, dealing heavy damage."
+  - Flaying Lash: "Crack your whip with full force against a target up to 6 meters away, dealing heavy damage and
+    applying bleed at double its normal damage. The force of the blow also Weakens the target for 2 seconds."
+- **The coordinating session, 2026-11-29, on the WS4a code (9ceaf6532): ACCEPTED**, with:
+  - "P3 ADDITIVE, ruled as the coordinator's judgement: 'reducing stagger duration by 60%' is a reduction in the
+    increased/reduced bucket (as Path of Exile treats duration modifiers, and as the ruled mapping treats a rating 'by
+    N%')."
+
+### Iron Skin's 60% is additive, and that is not a bug
+
+Iron Skin's "reducing stagger duration by 60%" is `debuff_duration_taken` increased by -60, in the same additive bucket
+as every other increase or reduction to how long a debuff lasts on its target. **Example: a character with Masochist's
++50 to debuff duration taken who casts Iron Skin has a net of +50 - 60 = -10, so a stagger lasts 90% of its length,
+not 40%.** Iron Skin does not override other modifiers; they add.
+
+### The judgements, labelled
+
+| Skill | Judgement |
+|---|---|
+| Fortify | "You cannot move" means **walking only** (`cannot_walk`, read by `PawnCannotWalk`); a movement skill is still allowed. Ruled by the coordinating session: "cannot move" means walking only. |
+| Fortify | Each "by N%" on a rating is increased, as Battle Rage's is. |
+| Combat Stance | "Increasing your block chance by 20%" is 20 points of block chance, since a chance is already a percentage. |
+| Combat Stance | "Reducing incoming damage by 10%" is a `more` of -10 on damage taken, as Warcry's "less" is. |
+| Combat Stance | "Bonus damage equal to your current block chance percentage" is 1% increased damage for each whole point of block chance, read at each blow, the stance's own 20 included. |
+| Iron Skin | The stagger cut is scoped to `State.Staggered`, so it shortens staggers and no other debuff. |
+| Executioner's Arc | The cone's reach is 4 m, Sundering Arc's. |
+| Executioner's Arc | The kill reads the health the blow leaves; the stagger gate reads the health before the blow. |
+| Executioner's Arc | A boss is never executed. |
+| Armor Piercing Bolt | The bolt is Siege Bolt's, the same family's: Range 14, Radius 0.5, Speed 3000. |
+| Flaying Lash | One target in a 30 degree cone to 6 m, Rending Strike's shape. |
+| Flaying Lash | The Weaken is the Status Effects row's own figure, for 2 s; no magnitude is stated. |
+
+### Open: "physical damage" in other War sentences
+
+The sweep of the War rows' sentences for "physical damage" (2026-11-29). Armor Piercing Bolt and Fortify were reworded
+in WS4. **Ten remain OPEN and are not changed by this slice**: Impaler and Snare Line (both sentences ruled verbatim in
+WS3, so a ruling here reopens them), Vanishing Trap (unchanged by ruling), Catapult Stone, Bolt Turret, Proximity Mine,
+Bolas, Ballista, Skirmish and Artillery Strike.
+
+### Evidence (window ws4a-w1, every figure registered before its run)
+
+1. At edc488ea7 (WS4a with the Demonic Guide's logging branch merged): build `Succeeded - 100 actions, 90 files
+   compiled`, 0 warning or error lines; `Cataclysm.WarSkills.` `42 tests performed, 42 succeeded, 0 failed`.
+2. `DT_WeaponSkills` rebuilt in the editor (40f0ef863): that asset and `datatable_asset_sources.json` only.
+3. At 40f0ef863: Python `10071 passed, 10 skipped`, and the JUnit file agrees (10081 tests, 0 failures, 0 errors, 10
+   skipped); ruff `All checks passed!`.
+4. At 40f0ef863: the whole Unreal suite `6234 tests performed, 6234 succeeded, 0 failed`, 67 skipped part of what they
+   check, `Test saves: 899 written and deleted, 0 left behind`.
+5. **Proof call 1, PROVED as predicted**: prefix `Cataclysm.WarSkills.`, eight breaks (a scoped grant read unscoped for
+   damage; a `per=` grant's scale made fixed; `cannot_walk` read above 5 instead of above 0; the stagger conversion run
+   during its own bonus; the execute threshold raised to 100; the stagger gate lowered by 50; a bolt's and a blow's
+   armour ignored times 0). With the breaks in, 42 performed, 36 succeeded, 6 failed:
+   `FortifyRootsRaisesArmourAndAttackSpeedAndRaisesOnlyWarDamageWhileItRuns`,
+   `CombatStanceAddsBlockCutsDamageTakenAndDealsDamageThatFollowsTheBlockChance`,
+   `IronSkinTurnsAStaggerIntoDamageOnlyWhileThatBonusIsNotRunningAndShortensTheRest`,
+   `ExecutionersArcKillsWhatItLeavesBelowFivePercentSparesABossAndStaggersOnlyAboveNinety`,
+   `ArmorPiercingBoltIgnoresFortyPercentOfItsTargetsArmour`, `ExecutionersArcGatesItsStaggerOnTheHealthBeforeTheBlow`.
+   Restored: 42 of 42.
+6. **Proof call 2, PROVED as predicted**: two breaks (the stagger cut's scope replaced by `Element.War`; a boss no
+   longer spared from the execute). With the breaks in, 42 performed, 39 succeeded, 3 failed:
+   `IronSkinTurnsAStaggerIntoDamageOnlyWhileThatBonusIsNotRunningAndShortensTheRest`,
+   `ExecutionersArcKillsWhatItLeavesBelowFivePercentSparesABossAndStaggersOnlyAboveNinety`,
+   `IronSkinShortensOnlyStaggersAndNotOtherDebuffs`. Restored: 42 of 42. It is separate because call 1's breaks hide
+   these two guards' evidence.
+7. Development merged after the window (1a440990b, the Demonic Guide's logging pull request #3007 squashed): the tree is
+   identical to the tested 40f0ef863 (`git diff --quiet 40f0ef863 1a440990b` exits 0).
+
+**Not covered**: the parsers are not proved by the C++ proofs (the Python generator tests cover the same refusals).
+**Needing a keypress, deferred until War is in the draw**: Fortify's walk refused while braced; Iron Skin's first stagger
+turned into the bonus and a second stagger during the bonus shortened.
+
+---
+
 ## 2026-11-28 — The War weapon skills, slice WS3: a row places a trap that casts it, and seven War trap skills work (issue #2972)
 
 **Affects:** `CataclysmSkillShape.h` and `.cpp` (the keys), `CataclysmMinion.h` and `.cpp` (a row trap: placing it,
