@@ -276,7 +276,9 @@ bool FCataclysmPassiveMarkHoverNameTest::RunTest(const FString&)
 	TestEqual(TEXT("further from its centre, by half its larger mark"),
 			  Screen->NodeNameCaptionPositionForTests().X - KeystoneAt.X, 48.0 * Screen->GetZoom() * 0.5 + 8.0, 0.01);
 
-	Screen->ShowTree(TEXT("Bulwark"));
+	// ANOTHER DEMONIC TREE, since the screen lists only the trees of a worn weapon's damage type (issue #2984); this was
+	// the War tree "Bulwark" until then, which a Demonic character's screen now refuses.
+	TestTrue(TEXT("set-up: another Demonic tree is shown"), Screen->ShowTree(TEXT("Ritualist")));
 	TestTrue(TEXT("showing another tree clears the name"), Screen->NodeNameCaptionText().IsEmpty());
 	return true;
 }

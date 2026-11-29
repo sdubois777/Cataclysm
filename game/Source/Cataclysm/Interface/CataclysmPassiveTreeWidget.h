@@ -58,21 +58,31 @@ public:
 	FString GetShownTree() const { return ShownTree; }
 
 	/**
-	 * Look at this tree.
+	 * Look at this tree, which must be one the screen lists (`ListedTrees`).
 	 *
-	 * A TREE THE CHARACTER CANNOT REACH CAN STILL BE LOOKED AT, and only
-	 * spending in it is refused. A player deciding which weapon to carry needs
-	 * to be able to read what the other trees offer, and a screen that hid them
-	 * would make that decision blind.
+	 * A TREE THE SCREEN DOES NOT LIST IS REFUSED: false, one line in the log, and the tree shown stays as it was. Ruled
+	 * by the coordinating session, 2026-11-28 (issue #2984). Until then any tree could be looked at, so a player could
+	 * read what another weapon's trees offered; the owner chose to list only the trees the character has access to.
 	 *
-	 * @return false for a name no tree has
+	 * @return false for a name no tree has, or a tree the screen does not list
 	 */
 	UFUNCTION(BlueprintCallable, Category = "Cataclysm|Passives")
 	bool ShowTree(const FString& Tree);
 
-	/** Every tree there is, in alphabetical order. */
+	/** Every tree there is, in alphabetical order. The screen lists only `ListedTrees` of them. */
 	UFUNCTION(BlueprintPure, Category = "Cataclysm|Passives")
 	TArray<FString> AllTrees() const;
+
+	/**
+	 * The trees the screen lists, in alphabetical order: those whose damage type is on a worn weapon, and those
+	 * holding points. The project owner, 2026-11-28 (issue #2984). `ACataclysmPlayerState::ListedTrees`; none with no
+	 * player state.
+	 */
+	UFUNCTION(BlueprintPure, Category = "Cataclysm|Passives")
+	TArray<FString> ListedTrees() const;
+
+	/** What the screen says when it lists no tree: no weapon worn and no point spent. Ruled 2026-11-28 (#2984). */
+	static const TCHAR* NoTreeListedText;
 
 	/** Which of them this character's damage type unlocks. */
 	UFUNCTION(BlueprintPure, Category = "Cataclysm|Passives")

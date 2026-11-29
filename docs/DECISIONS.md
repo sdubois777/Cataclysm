@@ -110,6 +110,66 @@ Barrage logging test's figures will be from a TEST WORLD, not the packaged game.
 
 ---
 
+## 2026-11-28 — The passive tree screen lists only the class trees the character has access to (#2984)
+
+**Affects:** `game/Source/Cataclysm/Character/CataclysmPassiveTree.h` and `.cpp` (`ListedTrees`, `TreeToOpenOn`);
+`game/Source/Cataclysm/Player/CataclysmPlayerState.h` and `.cpp` (`ListedTrees`, `WornWeaponDamageTypes`);
+`game/Source/Cataclysm/Interface/CataclysmPassiveTreeWidget.h` and `.cpp` (`ListedTrees`, `ShowTree`, `TreeText`,
+`NoTreeListedText`, the tree list); four tests in the new `CataclysmPassiveTreeListTests.cpp`; three tests changed, named
+below.
+
+**The project owner's rule, 2026-11-28, chosen from three options.** A class tree is listed on the passive screen when
+either is true:
+
+1. **its damage type is on a worn weapon.** All three classes of that damage type are listed. When one of them is the
+   chosen class (`UCataclysmPassiveTree::ClassChosenFor`), the other two stay listed but greyed out, with the reason they
+   already showed (`ClassRefusalFor`, issue #2064);
+2. **it holds points**, even after the weapon that opened it came off. Points stay spent when the weapon comes off (the
+   entry of 2026-08-25), so the player can still see them.
+
+Every other tree is not listed. **This replaces an earlier choice in the code:** `ShowTree`'s comment said a tree the
+character cannot reach "can still be looked at", so a player could read what another weapon's trees offer.
+
+**The coordinating session's rulings the same day:**
+
+- **Q2:** `ShowTree` for a tree the screen does not list is refused. It returns false, logs one line, and keeps the tree
+  shown.
+- **Q3:** with nothing listed, the screen says: "No class tree is open. Wear a weapon to open its damage type's three
+  classes."
+
+**What was built.**
+
+- `UCataclysmPassiveTree::ListedTrees(NodeTable, Allocation, WornDamageTypes)` answers the rule. It reuses
+  `TreeIsReachable` and `SpentInTree` rather than a new answer.
+- **The damage types are the worn weapons' and none with no weapon worn**
+  (`ACataclysmPlayerState::WornWeaponDamageTypes`). `CarriedDamageTypes`, which reachability reads, answers the
+  creation type with nothing worn, so the creation type's trees stay reachable for an unarmed character (#2983). That is
+  deliberate and unchanged (`Cataclysm.Passives.CarriedTypes.WithNothingWornOrNoPawnTheCreationTypesTreesAreReached`).
+  So an unarmed character with no points reaches three trees and lists none.
+- `TreeToOpenOn` falls back to the first tree holding points, or to none. It no longer falls back to the first tree of
+  all, which the screen may not list. The screen asks it with the worn weapons' types.
+- The screen's tree list, `ShowTree` and `TreeText` follow the rule. The greying needed no change:
+  `DescribeTreeButton` already dimmed a class not chosen.
+
+**Tests.**
+
+New, in `CataclysmPassiveTreeListTests.cpp`:
+- `Cataclysm.PassiveTreeList.OneWeaponListsExactlyItsDamageTypesThreeTrees`;
+- `Cataclysm.PassiveTreeList.APointInOneLeavesTheOtherTwoListedAndGreyed`;
+- `Cataclysm.PassiveTreeList.AfterTheWeaponComesOffOnlyTheTreeHoldingPointsIsListed`;
+- `Cataclysm.PassiveTreeList.NoWeaponAndNoPointsListsNoneAndTheScreenSaysWhy`.
+
+Changed:
+- `Cataclysm.Passives.TheScreenSpendsThroughTheCharacterAndNotIntoItself` now expects a War tree to be refused to a
+  Demonic character.
+- `Cataclysm.PassiveMarks.HoveringANodeShowsItsNameAndCountBesideItsMark` now changes tree to the Demonic "Ritualist" instead of the War "Bulwark".
+- `Cataclysm.DeathTrees.ThePassiveScreenShowsTheSoulCollectorsWholeTree` puts a dagger carrying Death in the first
+  hand first.
+
+**Not compiled and not run when this was written.**
+
+---
+
 ## 2026-11-28 — Any weapon can be taken off, the last one included, and a character holding none has no skill and no attack (#2983)
 
 **Affects:** `game/Source/Cataclysm/Items/CataclysmWearing.h` and `.cpp` (`TakeOffInto`; `ECataclysmWearResult::TheLastWeapon`

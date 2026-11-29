@@ -842,8 +842,30 @@ FString UCataclysmPassiveTree::TreeToOpenOn(const UDataTable* NodeTable, const F
 	{
 		return Reachable[0];
 	}
-	const TArray<FString> Every = TreeNames(NodeTable);
-	return Every.Num() > 0 ? Every[0] : FString();
+	// A TREE HOLDING POINTS, OR NONE: never the first tree of all, which the screen no longer lists (issue #2984).
+	for (const FString& Tree : TreeNames(NodeTable))
+	{
+		if (SpentInTree(NodeTable, Allocation, Tree) > 0)
+		{
+			return Tree;
+		}
+	}
+	return FString();
+}
+
+TArray<FString> UCataclysmPassiveTree::ListedTrees(const UDataTable* NodeTable,
+												   const FCataclysmPassiveAllocation& Allocation,
+												   const TArray<FName>& WornDamageTypes)
+{
+	TArray<FString> Out;
+	for (const FString& Tree : TreeNames(NodeTable))
+	{
+		if (TreeIsReachable(Tree, WornDamageTypes) || SpentInTree(NodeTable, Allocation, Tree) > 0)
+		{
+			Out.Add(Tree);
+		}
+	}
+	return Out;
 }
 
 TArray<FString> UCataclysmPassiveTree::ReachableTrees(

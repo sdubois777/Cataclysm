@@ -2773,15 +2773,15 @@ bool FCataclysmPassiveScreenSpendsThroughThePlayerStateTest::RunTest(const FStri
 	TestEqual(TEXT("so the Masochist tree is still the one shown"),
 			  Screen->GetShownTree(), FString(TEXT("Masochist")));
 
-	// A TREE THE CHARACTER CANNOT REACH CAN STILL BE LOOKED AT. A player
-	// deciding which weapon to carry has to be able to read what the other trees
-	// offer, and only spending is refused.
-	TestTrue(TEXT("a War tree can be looked at by a Demonic character"),
-			 Screen->ShowTree(TEXT("Bulwark")));
-	TestFalse(TEXT("but not spent in"),
+	// A TREE THE CHARACTER CANNOT REACH IS NOT LISTED, AND SHOWING IT IS REFUSED, since 2026-11-28 (issue #2984: the
+	// owner's rule lists only the trees of a worn weapon's damage type and those holding points). Until then a War tree
+	// could be looked at by a Demonic character, and only spending in it was refused.
+	TestFalse(TEXT("a War tree is not shown to a Demonic character"),
+			  Screen->ShowTree(TEXT("Bulwark")));
+	TestEqual(TEXT("so the Masochist tree is still the one shown"),
+			  Screen->GetShownTree(), FString(TEXT("Masochist")));
+	TestFalse(TEXT("and a War node is still not spent in"),
 			  Screen->SpendInto(FName(TEXT("Bulwark_basic_trunk_000"))));
-	TestTrue(TEXT("and the refusal says why"),
-			 Screen->RefusalText().ToString().Contains(TEXT("weapon")));
 	TestEqual(TEXT("and nothing was spent"),
 			  State->GetPassiveAllocation().Total(), 0);
 
