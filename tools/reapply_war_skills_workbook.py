@@ -46,7 +46,9 @@ ApplyError = death.ApplyError
 #: `DamageTakenIncreased`, W5 `Stagger`.
 #: Slice WS2: W12, a blink away from the aim (`Backward=1`), accepted 2026-11-28.
 #: And W10, `ScalingSource=Bleeding` (Blood Frenzy).
-BUILT = frozenset({"W1", "W2", "W3", "W4", "W5", "W12", "W10"})
+#: And W6, a self buff's `Grants=stat:kind:value, ...`, with Battle Rage's refill `KillRefreshesDuration=1` (both ruled by
+#: the coordinating session 2026-11-28).
+BUILT = frozenset({"W1", "W2", "W3", "W4", "W5", "W12", "W10", "W6"})
 #: W12, a dash BACKWARD from where the player aims, joined during slice WS1: Recoil Dash's "propel yourself backward 6
 #: meters". The existing Blink goes toward the aim, which would make a 6 m gap-closer, shorter than every Movement skill
 #: before it, and three enemy designs are measured against the shortest gap-closer (`test_enemy_abilities.py`).
@@ -143,6 +145,11 @@ ROWS: tuple[WarRow, ...] = (
     # BLOOD FRENZY (W10): "5% more damage for every enemy currently bleeding within 15 meters ... 10 seconds".
     WarRow("Greataxe", "Support", "SelfBuff", "Duration=10; Radius=15; MoreDamagePer=5; ScalingSource=Bleeding",
            needs=("W10",)),
+    # BATTLE RAGE (W6): "increasing your damage by 15% and your attack speed by 20% for 8 seconds. Each kill during the
+    # rage resets the duration." Both figures are "by N%" on a rating, so increased (the coordinating session's mapping).
+    WarRow("Axe", "Support", "SelfBuff",
+           "Duration=8; Grants=damage:increased:15,attack_speed:increased:20; KillRefreshesDuration=1",
+           needs=("W6",)),
     # ENTANGLE: one Cripple figure, 50 (ruled 2026-11-28).
     WarRow("Whip", "Support", "Debuff",
            "Range=10; MaxTargets=1; Effect=Cripple; EffectMagnitude=50; EffectDuration=5; DamageTakenIncreased=20; "

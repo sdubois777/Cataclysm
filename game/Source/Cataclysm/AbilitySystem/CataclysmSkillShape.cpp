@@ -53,6 +53,101 @@ namespace
 	};
 }
 
+/**
+ * The W6 `Grants` vocabulary, the War weapon skills (issue #2972, ruled 2026-11-28). NAMED RATHER THAN ANONYMOUS, because
+ * a unity build joins .cpp files and their anonymous namespaces with them.
+ */
+namespace CataclysmSkillShapeGrants
+{
+	/**
+	 * The stats a self buff may grant, as the pipeline names them. `damage` goes to the skill-scoped modifiers
+	 * (`UCataclysmAbilitySystemComponent::AddStatModifier`); every other one is an attribute's stat line. THE SAME LIST AS
+	 * `GRANT_STATS` IN `tools/generate_datatables.py`, which `tools/tests/test_war_skills_grants.py` compares.
+	 */
+	static const TCHAR* const GrantStatNames[] = {
+		TEXT("armor"), TEXT("attack_speed"), TEXT("evasion"), TEXT("block_chance"), TEXT("damage_reduction"),
+		TEXT("damage_taken"), TEXT("damage"),
+	};
+
+	/** The kinds, the passive table's `ValueKind` words, and the bucket each names. `removed` is not a grant. */
+	struct FGrantKindName
+	{
+		const TCHAR* Name;
+		ECataclysmStatBucket Bucket;
+	};
+
+	static const FGrantKindName GrantKindNames[] = {
+		{ TEXT("flat"),      ECataclysmStatBucket::Flat },
+		{ TEXT("increased"), ECataclysmStatBucket::Increased },
+		{ TEXT("more"),      ECataclysmStatBucket::More },
+	};
+
+	/**
+	 * Read one `stat:kind:value` entry. False, with the reason, for anything not three parts, a stat or a kind outside
+	 * the two lists above, a figure that is not a number, or a figure of nought, which grants nothing.
+	 */
+	static bool ReadGrant(const FString& Piece, FCataclysmSkillGrant& Out, FString& OutProblem)
+	{
+		TArray<FString> Parts;
+		Piece.ParseIntoArray(Parts, TEXT(":"), /*InCullEmpty=*/false);
+		const FString Entry = Piece.TrimStartAndEnd();
+		if (Parts.Num() != 3)
+		{
+			OutProblem = FString::Printf(TEXT("Grants entry %s is not stat:kind:value"), *Entry);
+			return false;
+		}
+		for (FString& Part : Parts)
+		{
+			Part.TrimStartAndEndInline();
+		}
+
+		bool bStatKnown = false;
+		for (const TCHAR* const Name : GrantStatNames)
+		{
+			if (Parts[0].Equals(Name, ESearchCase::IgnoreCase))
+			{
+				Out.Stat = FName(Name);
+				bStatKnown = true;
+				break;
+			}
+		}
+		if (!bStatKnown)
+		{
+			OutProblem = FString::Printf(TEXT("Grants entry %s names no stat a buff may grant"), *Entry);
+			return false;
+		}
+
+		bool bKindKnown = false;
+		for (const FGrantKindName& Kind : GrantKindNames)
+		{
+			if (Parts[1].Equals(Kind.Name, ESearchCase::IgnoreCase))
+			{
+				Out.Bucket = Kind.Bucket;
+				bKindKnown = true;
+				break;
+			}
+		}
+		if (!bKindKnown)
+		{
+			OutProblem = FString::Printf(TEXT("Grants entry %s names no kind (flat, increased or more)"), *Entry);
+			return false;
+		}
+
+		if (Parts[2].IsEmpty() || !Parts[2].IsNumeric())
+		{
+			OutProblem = FString::Printf(TEXT("Grants entry %s: %s is not a number"), *Entry, *Parts[2]);
+			return false;
+		}
+		Out.Value = FCString::Atof(*Parts[2]);
+		if (Out.Value == 0.0f)
+		{
+			OutProblem = FString::Printf(TEXT("Grants entry %s grants nothing"), *Entry);
+			return false;
+		}
+		return true;
+	}
+}
+
 ECataclysmSkillShape UCataclysmSkillShapes::ShapeFromName(const FString& ShapeName)
 {
 	for (const FShapeName& Entry : ShapeNames)
@@ -238,6 +333,9 @@ FCataclysmSkillShapeParams UCataclysmSkillShapes::ParseParams(
 			TEXT("RisesAs"),
 			// AND WHAT AN AURA'S ALLIES CANNOT BE, on 2026-11-25 for War's Blood and Iron: "Slow", in `Immune`'s words.
 			TEXT("AllyImmune"),
+			// AND WHAT A SELF BUFF GRANTS, on 2026-11-28 for the War weapon skills' W6 (issue #2972): a list of
+			// `stat:kind:value`, read below entry by entry, as `Minions` is.
+			TEXT("Grants"),
 		};
 		bool bIsNumber = true;
 		for (const TCHAR* const TextKey : TextKeys)
@@ -759,6 +857,36 @@ FCataclysmSkillShapeParams UCataclysmSkillShapes::ParseParams(
 		{
 			// W12, the War weapon skills (issue #2972): a blink away from the aim.
 			Params.bBackward = Number != 0.0f;
+		}
+		else if (Key.Equals(TEXT("KillRefreshesDuration"), ESearchCase::IgnoreCase))
+		{
+			// The War Axe's Battle Rage (issue #2972): each kill puts a running self buff's time back to its whole.
+			Params.bKillRefreshesDuration = Number != 0.0f;
+		}
+		else if (Key.Equals(TEXT("Grants"), ESearchCase::IgnoreCase))
+		{
+			// W6, the War weapon skills (issue #2972): `attack_speed:increased:20, damage:increased:15`. The comma
+			// separates entries and the colon the stat, the kind and the figure. EVERY PART IS CHECKED HERE, unlike
+			// `Minions`' names: a stat or a kind this reader did not know would be a grant that silently reaches
+			// nothing, and the two closed lists are short. `parse_grants` in `tools/generate_datatables.py` holds the
+			// same two lists; `tools/tests/test_war_skills_grants.py` compares them with `GrantStatNames` above.
+			TArray<FString> Pieces;
+			Value.ParseIntoArray(Pieces, TEXT(","), /*InCullEmpty=*/true);
+			for (const FString& Piece : Pieces)
+			{
+				FCataclysmSkillGrant Grant;
+				FString Problem;
+				if (!CataclysmSkillShapeGrants::ReadGrant(Piece, Grant, Problem))
+				{
+					Fail(Problem);
+					continue;
+				}
+				Params.Grants.Add(Grant);
+			}
+			if (Params.Grants.IsEmpty() && Params.bValid)
+			{
+				Fail(TEXT("Grants names nothing"));
+			}
 		}
 		else if (Key.Equals(TEXT("DisarmsUntilRecalled"), ESearchCase::IgnoreCase))
 		{

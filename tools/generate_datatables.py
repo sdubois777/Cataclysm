@@ -607,8 +607,69 @@ TEXT_PARAM_VALUES = {
 #: `RisesAs` JOINED ON 2026-11-24, issue #2885 slice DS3, N5: the kind that
 #: rises from a creature dying under a curse, a Minion Types row's name, which
 #: `validate_risen_kinds` checks against the sheet as `Minions` is checked.
-TEXT_PARAMS = frozenset({"Mode", "Effect", "Minions", "RisesAs"}
+#:
+#: `Grants` JOINED ON 2026-11-28, the War weapon skills' W6 (issue #2972): what
+#: a self buff grants its caster while it runs, `stat:kind:value, ...`, which
+#: `parse_grants` checks entry by entry.
+TEXT_PARAMS = frozenset({"Mode", "Effect", "Minions", "RisesAs", "Grants"}
                         | set(TEXT_PARAM_VALUES))
+
+#: W6, the War weapon skills (issue #2972, ruled by the coordinating session
+#: 2026-11-28): the stats a self buff's `Grants` may name, as the stat pipeline
+#: names them. `damage` goes to the skill-scoped damage modifiers; every other
+#: one is an attribute's stat line. THE SAME LIST AS `GrantStatNames` IN
+#: `CataclysmSkillShape.cpp`, which `tools/tests/test_war_skills_grants.py`
+#: compares.
+GRANT_STATS = frozenset({"armor", "attack_speed", "evasion", "block_chance",
+                         "damage_reduction", "damage_taken", "damage"})
+
+#: The kinds a `Grants` entry may name: the passive table's `ValueKind` words
+#: (`VALUE_KINDS`) less `removed`, which grants nothing.
+GRANT_KINDS = frozenset({"flat", "increased", "more"})
+
+#: How a `Grants` figure is written: a plain decimal, optionally signed.
+GRANT_FIGURE = re.compile(r"^[+-]?(?:\d+(?:\.\d*)?|\.\d+)$")
+
+
+def parse_grants(text: str, where: str) -> list[tuple[str, str, float]]:
+    """Read a `Grants` value into [(stat, kind, figure)], refusing a bad entry.
+
+    `attack_speed:increased:20, damage:increased:15`. Refused: an entry that is
+    not three colon-separated parts, a stat outside `GRANT_STATS`, a kind
+    outside `GRANT_KINDS`, a figure that is not a number or is nought (it would
+    grant nothing), and the same stat and kind twice. The engine's
+    `UCataclysmSkillShapes::ParseParams` refuses the first four.
+    """
+    out: list[tuple[str, str, float]] = []
+    seen: set[tuple[str, str]] = set()
+    for piece in text.split(","):
+        piece = piece.strip()
+        if not piece:
+            continue
+        parts = [part.strip() for part in piece.split(":")]
+        if len(parts) != 3:
+            raise DataError(f"{where}: Grants entry {piece!r} is not stat:kind:value")
+        stat, kind, figure = parts
+        if stat not in GRANT_STATS:
+            raise DataError(f"{where}: Grants entry {piece!r} names stat {stat!r}, "
+                            f"not one of {sorted(GRANT_STATS)}")
+        if kind not in GRANT_KINDS:
+            raise DataError(f"{where}: Grants entry {piece!r} names kind {kind!r}, "
+                            f"not one of {sorted(GRANT_KINDS)}")
+        # A PLAIN DECIMAL, the text `FString::IsNumeric` accepts in the engine:
+        # no exponent, no `nan`, no `inf`, which `float()` would take.
+        if not GRANT_FIGURE.match(figure):
+            raise DataError(f"{where}: Grants entry {piece!r}: {figure!r} is not a number")
+        value = float(figure)
+        if value == 0.0:
+            raise DataError(f"{where}: Grants entry {piece!r} grants nothing")
+        if (stat, kind) in seen:
+            raise DataError(f"{where}: Grants names {stat}:{kind} twice")
+        seen.add((stat, kind))
+        out.append((stat, kind, value))
+    if not out:
+        raise DataError(f"{where}: Grants is set and names nothing")
+    return out
 
 #: How a `Minions` entry is written: `Imp:1`, or `Ballista:2, SpikeTrap:3`.
 MINION_ENTRY = re.compile(r"^\s*([A-Za-z][A-Za-z0-9]*)\s*:\s*(\d+)\s*$")
@@ -735,9 +796,14 @@ SHAPE_PARAMS = {
     # whose holder's critical strikes each strike again for the row's Damage
     # Percent (the Crossbow's Carrion Crows); `check_a_buff_striking_on_a_
     # critical_states_its_damage` asks the row for that figure.
+    #
+    # `Grants` AND `KillRefreshesDuration` JOINED ON 2026-11-28, the War weapon
+    # skills (issue #2972): W6, what a buff grants its caster while it runs
+    # (`parse_grants`), and Battle Rage's "Each kill during the rage resets the
+    # duration" (`check_a_self_buff_grant_and_refill`).
     "SelfBuff": {"Duration", "Interval", "Radius", "RangeIncrease",
                  "HoldsFervour", "MeleeReachMetres", "EveryBlow",
-                 "StrikesOnCritical"},
+                 "StrikesOnCritical", "Grants", "KillRefreshesDuration"},
     # Inexorable walks for three seconds and Everywhere at Once flickers for
     # four, so a movement can now last and repeat. `RearHits` says every blow it
     # lands counts as struck from behind.
@@ -899,6 +965,8 @@ def parse_shape_params(text: str, shape: str, where: str) -> dict[str, str]:
                         f"{where}: {key}={one!r} is not one of "
                         f"{sorted(TEXT_PARAM_VALUES[key])}")
             params[key] = value
+        elif key == "Grants":
+            parse_grants(value, where)
         elif key in TEXT_PARAMS:
             pass  # checked against the effect list by validate_skill_effects
         else:
@@ -914,7 +982,30 @@ def parse_shape_params(text: str, shape: str, where: str) -> dict[str, str]:
     check_taunt_keys(params, where)
     check_siphons_around(params, where)
     check_death_skill_keys(params, shape, where)
+    check_a_self_buff_grant_and_refill(params, where)
     return params
+
+
+def check_a_self_buff_grant_and_refill(params: dict[str, str], where: str) -> None:
+    """Refuse Battle Rage's refill where it could not do what it says. Issue #2972.
+
+    `KillRefreshesDuration=1` puts a running self buff's time back to its whole
+    at each kill, so a buff with no `Duration` above nought has no whole to go
+    back to; and beside `DurationPer`, which ADDS seconds at each kill, the two
+    would say different things about the same kill. Both keys are on SelfBuff
+    alone, by `SHAPE_PARAMS`.
+    """
+    if not is_on(params, "KillRefreshesDuration"):
+        return
+    if float(params.get("Duration", "0")) <= 0.0:
+        raise DataError(
+            f"{where}: states KillRefreshesDuration and no Duration above "
+            f"nought, so a kill has no whole duration to put the buff back to")
+    if "DurationPer" in params:
+        raise DataError(
+            f"{where}: states KillRefreshesDuration and DurationPer. One puts "
+            f"the time back to its whole at a kill and the other adds to it, "
+            f"so the row says two things about the same kill")
 
 
 def is_on(params: dict[str, str], key: str) -> bool:

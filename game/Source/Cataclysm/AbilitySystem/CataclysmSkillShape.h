@@ -4,6 +4,8 @@
 
 #include "CoreMinimal.h"
 #include "GameplayTagContainer.h"
+// For ECataclysmStatBucket, the bucket a self buff's `Grants` entry joins (W6, issue #2972).
+#include "AbilitySystem/CataclysmStatPipeline.h"
 #include "CataclysmSkillShape.generated.h"
 
 /**
@@ -145,6 +147,33 @@ struct CATACLYSM_API FCataclysmMinionSpawn
 	/** How many of that type. Always one or more; the generator refuses zero. */
 	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Skill Shape")
 	int32 Count = 0;
+};
+
+/**
+ * One stat a self buff grants its caster while it runs: one entry of a `Grants=stat:kind:value, ...` cell. The War
+ * weapon skills' W6 (issue #2972, ruled by the coordinating session 2026-11-28): Battle Rage writes
+ * `Grants=damage:increased:15,attack_speed:increased:20`.
+ *
+ * THE STAT IS THE PIPELINE'S OWN NAME and the kind is the passive table's `ValueKind` word (flat, increased, more), read
+ * here into the bucket it names. `UCataclysmSkillShapes::ParseParams` refuses any other stat or kind, and a value that
+ * is not a number; `parse_grants` in `tools/generate_datatables.py` refuses the same, so a generated table carries none.
+ */
+USTRUCT(BlueprintType)
+struct CATACLYSM_API FCataclysmSkillGrant
+{
+	GENERATED_BODY()
+
+	/** The stat-line name: `damage` (the skill-scoped damage modifiers) or an attribute's line, such as `armor`. */
+	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Skill Shape")
+	FName Stat;
+
+	/** The bucket the figure joins: flat, increased or more. */
+	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Skill Shape")
+	ECataclysmStatBucket Bucket = ECataclysmStatBucket::Flat;
+
+	/** The figure as written, before the caster's `buff_potency`. May be below nought (`damage_taken:more:-20`). */
+	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Skill Shape")
+	float Value = 0.0f;
 };
 
 /**
@@ -1403,6 +1432,22 @@ struct CATACLYSM_API FCataclysmSkillShapeParams
 	 */
 	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Skill Shape")
 	bool bBackward = false;
+
+	/**
+	 * What a self buff grants its caster while it runs, one entry per stat and kind: `Grants=stat:kind:value, ...`. The
+	 * War weapon skills' W6 (issue #2972). Empty for every row that states none. `UCataclysmSelfBuffSkill` lays each
+	 * entry when the buff goes up and takes it off in `EndAbility`, however the buff ends.
+	 */
+	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Skill Shape")
+	TArray<FCataclysmSkillGrant> Grants;
+
+	/**
+	 * `KillRefreshesDuration=1` on a self buff: each kill its caster makes while it runs puts its time left back to the
+	 * whole of its duration. The War Axe's Battle Rage, "Each kill during the rage resets the duration" (issue #2972).
+	 * Heard where Butcher's Heat's kills are heard, `UCataclysmSelfBuffSkill::NoteKill`.
+	 */
+	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Skill Shape")
+	bool bKillRefreshesDuration = false;
 
 	/** True when every blow the skill lands counts as struck from behind. */
 	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Skill Shape")

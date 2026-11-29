@@ -12262,6 +12262,47 @@ void UCataclysmAbilitySystemComponent::RefreshWornStatLine()
 	}
 }
 
+int32 UCataclysmAbilitySystemComponent::AddSkillBuffStatLine(FName Stat, const FCataclysmStatModifier& Modifier)
+{
+	// REFUSED AS `AddStatModifier` REFUSES, for its reason: a buff asking for a line it may not grant is a mistake in
+	// the buff, made visible by the handle of nought.
+	const FString Refusal = UCataclysmStatPipeline::ValidateModifier(Modifier);
+	if (Stat.IsNone() || !Refusal.IsEmpty())
+	{
+		UE_LOG(LogCataclysm, Warning, TEXT("%s refused a self buff's line on '%s': %s"),
+			*GetNameSafe(GetOwner()), *Stat.ToString(), Refusal.IsEmpty() ? TEXT("it names no stat") : *Refusal);
+		return 0;
+	}
+	const int32 Handle = NextSkillBuffStatLineHandle++;
+	FSkillBuffStatLine Line;
+	Line.Stat = Stat;
+	Line.Modifier = Modifier;
+	SkillBuffStatLines.Add(Handle, MoveTemp(Line));
+	// AND THE STAT LINE IS WRITTEN WITH IT, as holding a random buff writes it. The refresh reads `SkillBuffStatModifiers`.
+	RefreshWornStatLine();
+	return Handle;
+}
+
+bool UCataclysmAbilitySystemComponent::RemoveSkillBuffStatLine(int32 Handle)
+{
+	if (Handle == 0 || SkillBuffStatLines.Remove(Handle) == 0)
+	{
+		return false;
+	}
+	RefreshWornStatLine();
+	return true;
+}
+
+TMap<FName, TArray<FCataclysmStatModifier>> UCataclysmAbilitySystemComponent::SkillBuffStatModifiers() const
+{
+	TMap<FName, TArray<FCataclysmStatModifier>> ByStat;
+	for (const TPair<int32, FSkillBuffStatLine>& Laid : SkillBuffStatLines)
+	{
+		ByStat.FindOrAdd(Laid.Value.Stat).Add(Laid.Value.Modifier);
+	}
+	return ByStat;
+}
+
 bool UCataclysmAbilitySystemComponent::ApplyStatusOf(const FCataclysmPoolAction& Action,
 	AActor* Applier, AActor* Other, float EventAmount, float DealtForAilment)
 {

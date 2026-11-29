@@ -116,9 +116,12 @@ SHAPE_PARAMS: dict[str, tuple[str, ...]] = {
     # Grim Reach, Hemlock and Death Grip). No enemy ability uses either.
     # `StrikesOnCritical` joined with slice DS5 (the Crossbow draft's C2,
     # Carrion Crows). No enemy ability uses it.
+    # `Grants` and `KillRefreshesDuration` joined on 2026-11-28 with the War
+    # weapon skills (issue #2972, W6 and Battle Rage's refill). No enemy ability
+    # uses either.
     "SelfBuff": ("Duration", "Interval", "Radius", "RangeIncrease",
                  "HoldsFervour", "MeleeReachMetres", "EveryBlow",
-                 "StrikesOnCritical"),
+                 "StrikesOnCritical", "Grants", "KillRefreshesDuration"),
     # `MaxTargets` JOINED ON 2026-09-01, and the engine had always read it: all
     # three movement modes that hit anything hand it straight to the targeting
     # search. The Spear's Nail Down impales "the first enemy you reach" where the

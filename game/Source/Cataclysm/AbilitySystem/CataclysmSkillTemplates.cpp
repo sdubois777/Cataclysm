@@ -2453,6 +2453,10 @@ void UCataclysmSelfBuffSkill::ActivateAbility(
 	// cannot disagree.
 	const float Lasts = Params.Duration * OwnDurationMultiplier(/*bIsBuff=*/true);
 	TotalDuration = Lasts;
+	// AND KEPT FOR A KILL THAT PUTS THE TIME BACK TO ITS WHOLE (Battle Rage, issue #2972), the lengthened figure, so the
+	// refill is to what this cast was given and not to the row's bare seconds.
+	LastsThisCast = Lasts;
+	KillRefreshes = 0;
 
 	// RESET ON EVERY CAST, for the reason the kill tally above is: an ability is
 	// instanced per actor, so one instance stands for this character's Held Fast
@@ -2515,6 +2519,10 @@ void UCataclysmSelfBuffSkill::ActivateAbility(
 	}
 
 	GrantIncrease();
+
+	// AND WHAT THE ROW'S `Grants` STATES, for as long as the buff runs. W6, the War weapon skills (issue #2972): Battle
+	// Rage's "increasing your damage by 15% and your attack speed by 20%". Taken off in `EndAbility`.
+	LayGrants();
 
 	// AND A BONUS SCALING BY THE FERVOUR HELD FOLLOWS IT FOR AS LONG AS THE BUFF RUNS. Issue #2885, the Death draft's
 	// N7, slice DS3: the Sword's Cold Blood, "your hits deal 1% more damage for every 4 Fervour you hold". "Hold" is
@@ -2618,6 +2626,9 @@ void UCataclysmSelfBuffSkill::EndAbility(
 	// increase back after it was taken off. Issue #2885, N7.
 	StopWatchingTheFervourHeld();
 	RevokeIncrease();
+	// AND WHAT THE ROW'S `Grants` LAID, for the same reason: a grant left behind would outlast the buff. W6, issue #2972.
+	LiftGrants();
+	LastsThisCast = 0.0f;
 
 	// AND THE REPEAT STOPS FOR THE SAME REASON. A looping timer left running
 	// would go on setting things alight after the buff was cancelled, the
@@ -2875,6 +2886,13 @@ void UCataclysmSelfBuffSkill::SecondPassed()
 
 void UCataclysmSelfBuffSkill::NoteKill()
 {
+	// BATTLE RAGE'S REFILL, HEARD HERE BESIDE BUTCHER'S HEAT'S TALLY, and before the line below that returns for a buff
+	// counting no kills: Battle Rage counts none, it only starts its time again. Issue #2972.
+	if (Params.bKillRefreshesDuration)
+	{
+		RefreshDurationForAKill();
+	}
+
 	if (!Params.ScalingSource.Equals(TEXT("Kill"), ESearchCase::IgnoreCase))
 	{
 		return;
@@ -3318,6 +3336,121 @@ void UCataclysmSelfBuffSkill::RevokeIncrease()
 	IncreaseHandle = 0;
 	GrantedIncrease = 0.0f;
 	GrantedScope = FGameplayTag();
+}
+
+void UCataclysmSelfBuffSkill::LayGrants()
+{
+	LiftGrants();
+	if (Params.Grants.IsEmpty())
+	{
+		return;
+	}
+
+	UCataclysmAbilitySystemComponent* AbilitySystem =
+		Cast<UCataclysmAbilitySystemComponent>(UCataclysmTargeting::AbilitySystemOf(Avatar()));
+	if (!AbilitySystem)
+	{
+		return;
+	}
+
+	// EVERY FIGURE FIRST, THEN EVERY LINE: laying a stat line runs the gear refresh, which writes the caster's whole stat
+	// line again, so each figure is asked of the `buff_potency` the caster carried at the cast.
+	//
+	// RAISED BY THE CASTER'S `buff_potency`, the coordinating session's judgement (issue #2972), as `GrantIncrease`'s
+	// More damage is. `MorePotent` hands back a figure of nought or less unchanged, so a figure below nought is raised by
+	// its size and keeps its sign: `damage_taken:more:-20` under a `more` row of 20 is -24.
+	//
+	// THE SOURCE IS `SkillBuff`, as `GrantIncrease`'s is: authored, so it may grant a More multiplier.
+	TArray<TPair<FName, FCataclysmStatModifier>> Laying;
+	for (const FCataclysmSkillGrant& Grant : Params.Grants)
+	{
+		const float Size = MorePotent(Avatar(), SkillTags, FMath::Abs(Grant.Value));
+		FCataclysmStatModifier Modifier;
+		Modifier.Bucket = Grant.Bucket;
+		Modifier.Source = ECataclysmModifierSource::SkillBuff;
+		Modifier.Value = Grant.Value < 0.0f ? -Size : Size;
+		Laying.Emplace(Grant.Stat, Modifier);
+	}
+
+	static const FName DamageStat(TEXT("damage"));
+	for (const TPair<FName, FCataclysmStatModifier>& Grant : Laying)
+	{
+		// `damage` IS THE SKILL-SCOPED LIST'S, which names no stat and serves damage alone, where `GrantIncrease`'s More
+		// damage goes. Scoped to nothing, so it raises all damage, as that one does.
+		if (Grant.Key == DamageStat)
+		{
+			const int32 Handle = AbilitySystem->AddStatModifier(Grant.Value);
+			if (Handle != 0)
+			{
+				GrantDamageHandles.Add(Handle);
+			}
+			continue;
+		}
+		const int32 Handle = AbilitySystem->AddSkillBuffStatLine(Grant.Key, Grant.Value);
+		if (Handle != 0)
+		{
+			GrantLineHandles.Add(Handle);
+		}
+	}
+	UE_LOG(LogCataclysm, Verbose, TEXT("'%s' laid %d grant(s) for %.1fs."), *SkillName,
+		GrantDamageHandles.Num() + GrantLineHandles.Num(), TotalDuration);
+}
+
+void UCataclysmSelfBuffSkill::LiftGrants()
+{
+	if (GrantDamageHandles.IsEmpty() && GrantLineHandles.IsEmpty())
+	{
+		return;
+	}
+	if (UCataclysmAbilitySystemComponent* AbilitySystem =
+			Cast<UCataclysmAbilitySystemComponent>(UCataclysmTargeting::AbilitySystemOf(Avatar())))
+	{
+		for (const int32 Handle : GrantDamageHandles)
+		{
+			AbilitySystem->RemoveStatModifier(Handle);
+		}
+		for (const int32 Handle : GrantLineHandles)
+		{
+			AbilitySystem->RemoveSkillBuffStatLine(Handle);
+		}
+	}
+	GrantDamageHandles.Reset();
+	GrantLineHandles.Reset();
+}
+
+void UCataclysmSelfBuffSkill::RefreshDurationForAKill()
+{
+	UWorld* World = GetWorld();
+	if (!World || LastsThisCast <= 0.0f)
+	{
+		return;
+	}
+	const float Remaining = World->GetTimerManager().GetTimerRemaining(FinishTimer);
+	if (Remaining <= 0.0f)
+	{
+		// Already finishing, as `NoteKill` says of Butcher's Heat: a kill after the end does not bring the buff back.
+		return;
+	}
+
+	// THE TIME LEFT GOES BACK TO THE WHOLE, AND THE TOTAL GROWS BY WHAT HAD RUN. A timer manager cannot add to a running
+	// timer, so the timer is set again, as `NoteKill` sets Butcher's Heat's.
+	//
+	// THE STATUS TAG A ROW'S `Effect` LAYS IS NOT LENGTHENED, as Butcher's Heat's `DurationPer` does not lengthen it:
+	// Battle Rage states no `Effect`. A row stating both would lose its tag at the first duration's end.
+	TotalDuration += LastsThisCast - Remaining;
+	++KillRefreshes;
+	World->GetTimerManager().SetTimer(
+		FinishTimer, this, &UCataclysmSelfBuffSkill::Finish, LastsThisCast, /*bLoop=*/false);
+}
+
+float UCataclysmSelfBuffSkill::SecondsLeft() const
+{
+	const UWorld* World = GetWorld();
+	if (!World || !IsActive())
+	{
+		return 0.0f;
+	}
+	return FMath::Max(0.0f, World->GetTimerManager().GetTimerRemaining(FinishTimer));
 }
 
 // ==========================================================================

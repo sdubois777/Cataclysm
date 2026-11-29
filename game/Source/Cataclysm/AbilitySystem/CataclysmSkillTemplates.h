@@ -960,6 +960,11 @@ public:
 	 * for an aura's damage bonus to allies, where it multiplies with
 	 * `UCataclysmAuraSkill::AuraEffectStat`.
 	 *
+	 * AND A THIRD SINCE 2026-11-28: `LayGrants`, for each figure a row's `Grants`
+	 * states (W6, issue #2972, the coordinating session's judgement). A figure
+	 * below nought is raised by its size and keeps its sign, so a buff that cuts
+	 * damage taken cuts it further.
+	 *
 	 * THE CASTER'S POTENCY TRAVELS WITH THE COPY. `UCataclysmSharedBuffs::Step`
 	 * gives allies `GrantedIncrease` as it stands, which is the raised figure,
 	 * and asks the ally nothing, so an ally's own row is not applied again.
@@ -1007,7 +1012,9 @@ public:
 	 *
 	 * CALLED FROM `UCataclysmSkillTemplate::NoteKill`, which the enemy death
 	 * path calls once per kill. It does nothing for a buff whose
-	 * `ScalingSource` is not `Kill`, which is every other buff in the game.
+	 * `ScalingSource` is not `Kill`, which is every other buff in the game,
+	 * apart from one stating `KillRefreshesDuration=1` (Battle Rage, issue
+	 * #2972), whose time left a kill puts back to its whole.
 	 *
 	 * `DurationPer` LENGTHENS THE BUFF AND IS ONLY READ HERE. Butcher's Heat is
 	 * the one row that states it, at one second a kill.
@@ -1253,8 +1260,48 @@ public:
 	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Skill")
 	float TotalDuration = 0.0f;
 
+	/**
+	 * Seconds until this buff ends, or nought when it is not running. Read by tests of Battle Rage's refill (W6, issue
+	 * #2972) and by anything that shows the player how long a buff has left.
+	 */
+	UFUNCTION(BlueprintPure, Category = "Cataclysm|Skill")
+	float SecondsLeft() const;
+
+	/** How many times a kill has put this buff's time back to its whole, this activation. Battle Rage. Read by tests. */
+	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Skill")
+	int32 KillRefreshes = 0;
+
 private:
 	void Finish();
+
+	/**
+	 * Lay each entry of the row's `Grants` on the caster, raised by its `buff_potency`: `damage` through
+	 * `UCataclysmAbilitySystemComponent::AddStatModifier`, beside the More damage `GrantIncrease` lays, and every other
+	 * stat through `AddSkillBuffStatLine`, which the gear refresh gathers. W6, the War weapon skills (issue #2972).
+	 * Nothing for a row stating none. `LiftGrants` takes every one off, from `EndAbility`, however the buff ends.
+	 *
+	 * EVERY FIGURE IS WORKED OUT BEFORE ANY IS LAID, because laying a stat line runs the gear refresh, which writes the
+	 * caster's whole stat line again, and the second figure must be asked of the same `buff_potency` as the first.
+	 */
+	void LayGrants();
+	void LiftGrants();
+
+	/**
+	 * A kill by the caster while this buff runs, for a row stating `KillRefreshesDuration=1`: the time left goes back to
+	 * the whole of this cast's duration (`LastsThisCast`). The War Axe's Battle Rage, "Each kill during the rage resets
+	 * the duration" (issue #2972). Called from `NoteKill`, beside Butcher's Heat's `DurationPer`.
+	 */
+	void RefreshDurationForAKill();
+
+	/** The handles `LayGrants` was given: damage modifiers, and stat lines. Empty while none is laid. */
+	TArray<int32> GrantDamageHandles;
+	TArray<int32> GrantLineHandles;
+
+	/**
+	 * This cast's whole duration, after `skill_duration` and `buff_duration`: what `RefreshDurationForAKill` puts the
+	 * time left back to. Nought while the buff is down.
+	 */
+	float LastsThisCast = 0.0f;
 
 	/** Put the increase on the caster. Does nothing when there is none to grant. */
 	void GrantIncrease();
