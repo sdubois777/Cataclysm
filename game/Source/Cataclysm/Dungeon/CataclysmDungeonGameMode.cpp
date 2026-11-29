@@ -106,6 +106,7 @@
 #include "Misc/DateTime.h"
 #include "Misc/ScopeExit.h"
 #include "GameFramework/CharacterMovementComponent.h"
+#include "NavigationSystem.h"
 #include "GameFramework/Pawn.h"
 #include "GameFramework/PlayerController.h"
 #include "UObject/Class.h"
@@ -6831,7 +6832,13 @@ void ACataclysmDungeonGameMode::PlaceTheGuide()
 
 	// AND THE TRAIL IT LEAVES, empty until the first step prints where it stands. Issue #2862.
 	DemonicGuideFootprints = ACataclysmGuideFootprints::Begin(GetWorld(), Guide->GetActorLocation());
-	UE_LOG(LogCataclysm, Log, TEXT("Demonic Guide: %s at floor %d's entrance"), *Guide->GetName(), FloorNumber);
+	// WHETHER IT CAN WALK AT ALL, said where it is placed: issue #3005, the owner saw it sit at each floor's start.
+	DemonicGuideLogged = EDemonicGuideLogged::Nothing;
+	DemonicGuideSecondsSinceProgress = 0.0f;
+	LogDemonicGuide(FString::Printf(TEXT("Demonic Guide: %s at floor %d's entrance, %.1f m from the exit; %s"),
+									*Guide->GetName(), FloorNumber,
+									FVector::Dist2D(Guide->GetActorLocation(), CurrentFloor->ExitWorld()) / 100.0f,
+									*DemonicGuideNavigationPhrase(GetWorld(), CurrentFloor->ExitWorld())));
 	RefreshFloorModifierPanel();
 }
 
@@ -7279,6 +7286,25 @@ void ACataclysmDungeonGameMode::StepMoraleBreak(ACataclysmPlayerCharacter* Playe
 	}
 }
 
+void ACataclysmDungeonGameMode::LogDemonicGuide(const FString& Line)
+{
+	LastDemonicGuideLogLine = Line;
+	UE_LOG(LogCataclysm, Log, TEXT("%s"), *Line);
+}
+
+FString ACataclysmDungeonGameMode::DemonicGuideNavigationPhrase(UWorld* World, const FVector& Point)
+{
+	UNavigationSystemV1* Navigation = World ? FNavigationSystem::GetCurrent<UNavigationSystemV1>(World) : nullptr;
+	if (!Navigation || !Navigation->GetDefaultNavDataInstance(FNavigationSystem::DontCreate))
+	{
+		return TEXT("the floor has no navigation mesh yet");
+	}
+	FNavLocation OnMesh;
+	const bool bLands = Navigation->ProjectPointToNavigation(Point, OnMesh, FVector(100.0f, 100.0f, 250.0f));
+	return bLands ? TEXT("the floor has a navigation mesh and the exit lands on it")
+				  : TEXT("the floor has a navigation mesh but the exit does not land on it");
+}
+
 void ACataclysmDungeonGameMode::StepDemonicGuide(
 	ACataclysmPlayerCharacter* Player, UCataclysmAbilitySystemComponent* AbilitySystem)
 {
@@ -7305,6 +7331,50 @@ void ACataclysmDungeonGameMode::StepDemonicGuide(
 		bWaits = Apart > Effects::DemonicGuideWaitsBeyondCm || (Guide->bGuideWaits && bBeyond);
 		Guide->GuideDestination = CurrentFloor->ExitWorld();
 		Guide->bGuideWaits = bWaits;
+
+		// THE GUIDE'S LOG, issue #3005: a line when it starts walking, waits, resumes or reaches the exit, and its
+		// progress every few seconds while it is meant to be walking, so a guide that does not move says so.
+		const float ToExit = FVector::Dist2D(At, Guide->GuideDestination);
+		const EDemonicGuideLogged Now = ToExit <= ACataclysmEnemyController::RoamAcceptanceRadiusCm
+			? EDemonicGuideLogged::AtTheExit
+			: (bWaits ? EDemonicGuideLogged::Waiting : EDemonicGuideLogged::Walking);
+		if (Now != DemonicGuideLogged)
+		{
+			if (Now == EDemonicGuideLogged::Walking)
+			{
+				const UCharacterMovementComponent* Moves = Guide->GetCharacterMovement();
+				LogDemonicGuide(FString::Printf(
+					TEXT("Demonic Guide: %s to the exit, %.1f m away; walk speed %.0f cm/s, movement mode %s"),
+					DemonicGuideLogged == EDemonicGuideLogged::Waiting ? TEXT("resumes walking") : TEXT("starts walking"),
+					ToExit / 100.0f, Moves ? Moves->MaxWalkSpeed : -1.0f,
+					Moves ? *UEnum::GetValueAsString(Moves->MovementMode.GetValue()) : TEXT("none")));
+				DemonicGuideProgressFrom = At;
+				DemonicGuideSecondsSinceProgress = 0.0f;
+			}
+			else if (Now == EDemonicGuideLogged::Waiting)
+			{
+				LogDemonicGuide(FString::Printf(TEXT("Demonic Guide: waits for the player, %.1f m from it"),
+												Apart / 100.0f));
+			}
+			else
+			{
+				LogDemonicGuide(TEXT("Demonic Guide: reached the exit"));
+			}
+			DemonicGuideLogged = Now;
+		}
+		else if (Now == EDemonicGuideLogged::Walking)
+		{
+			DemonicGuideSecondsSinceProgress += BeatSeconds;
+			if (DemonicGuideSecondsSinceProgress >= DemonicGuideProgressSeconds)
+			{
+				LogDemonicGuide(FString::Printf(
+					TEXT("Demonic Guide: walked %.1f m in the last %.0f s, %.1f m from the exit, at X=%.0f Y=%.0f"),
+					FVector::Dist2D(At, DemonicGuideProgressFrom) / 100.0f, DemonicGuideSecondsSinceProgress,
+					ToExit / 100.0f, At.X, At.Y));
+				DemonicGuideProgressFrom = At;
+				DemonicGuideSecondsSinceProgress = 0.0f;
+			}
+		}
 
 		// AND IT WALKS AT ITS SHARE OF THE PLAYER'S OWN WALK SPEED, read now, so a faster or a slowed player has a
 		// faster or a slower guide. Issue #2790.
