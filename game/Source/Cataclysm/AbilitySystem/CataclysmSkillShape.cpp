@@ -363,6 +363,9 @@ FCataclysmSkillShapeParams UCataclysmSkillShapes::ParseParams(
 
 		static constexpr float ToCm = FCataclysmSkillShapeParams::CentimetresPerMetre;
 
+		// Set by the first half of the chain below when it does not read this key, so the second half is asked.
+		bool bKeyStillUnread = false;
+
 		if (Key.Equals(TEXT("Radius"), ESearchCase::IgnoreCase))
 		{
 			Params.RadiusCm = Number * ToCm;
@@ -647,6 +650,21 @@ FCataclysmSkillShapeParams UCataclysmSkillShapes::ParseParams(
 		else if (Key.Equals(TEXT("TerrainDuration"), ESearchCase::IgnoreCase))
 		{
 			Params.TerrainDuration = Number;
+		}
+		else
+		{
+			bKeyStillUnread = true;
+		}
+
+		// THE CHAIN OF KEYS IS IN TWO HALVES, BECAUSE MSVC COUNTS EVERY `else if` AS ONE MORE LEVEL OF NESTING. With
+		// about 120 keys in one chain the compiler stopped with C1061, "blocks nested too deeply" (window ws2-w1's first
+		// build, issue #2972). The first half ends above by marking the key unread; this half reads it, and ends in the
+		// refusal of a key no shape reads. A NEW KEY GOES IN THIS SECOND HALF. Every branch kept its text when the chain
+		// was split; `Cataclysm.SkillShape.AKeyFromEachHalfOfTheChainIsReadAndAnUnknownOneIsRefused` reads one key from
+		// each half.
+		if (!bKeyStillUnread)
+		{
+			// The first half read it.
 		}
 		// --- Conditions and commitment ----------------------------------
 		else if (Key.Equals(TEXT("Requires"), ESearchCase::IgnoreCase))

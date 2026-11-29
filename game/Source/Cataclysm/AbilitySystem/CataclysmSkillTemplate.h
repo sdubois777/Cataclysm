@@ -1326,9 +1326,6 @@ protected:
 	 */
 	float StrikeTheWallImpact(AActor* Self, AActor* Target) const;
 
-	/** How many wall impacts this skill has struck, for tests. Counted by `StrikeTheWallImpact`. */
-	mutable int32 WallImpactsStruck = 0;
-
 	/**
 	 * Hold one target still for this skill's `StunSeconds`, if it states one.
 	 * Does nothing when it does not.
@@ -1354,6 +1351,13 @@ protected:
 	void ApplyStunTo(AActor* Self, AActor* Target, float DamageDealt) const;
 
 public:  // THE STATED AILMENT AND THE WAR WEAPON SKILLS' MARKS, public so `Cataclysm.WarSkills.` can lay them (issue #2972).
+	/**
+	 * How many wall impacts this skill has struck, for tests. Counted by `StrikeTheWallImpact`. PUBLIC because
+	 * `Cataclysm.WarSkills.HaymakerStrikesItsImpactOnlyWhenAWallStopsItsKnockback` reads it: declared protected, it
+	 * stopped window ws2-w1's first build (C2248).
+	 */
+	mutable int32 WallImpactsStruck = 0;
+
 	/**
 	 * Apply the ailment this skill's `Ailment=` names to one target, at magnitude one, through
 	 * `UCataclysmAilments::Apply`. Issue #2580, [N1]. Nothing for a skill naming none. A rider on HitTargets beside
