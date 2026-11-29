@@ -1295,6 +1295,8 @@ void ACataclysmDungeonGameMode::Tick(float DeltaSeconds)
 	// EXCEPT IN THE FRAME A WAVE BEGAN OUTSIDE `Tick`, ONCE. Issue #1554: the
 	// frame play starts in had already put the first wave's first few down in
 	// `PopulateFloor`, and this put down as many again, eight in a frame.
+	// THE TIME SINCE THE WAVE'S LAST GROUP WAS RELEASED, which the next group's gaps read (issue #2992).
+	SecondsSinceWaveGroup += DeltaSeconds;
 	if (GFrameCounter == WaveBeganOnFrame)
 	{
 		WaveBeganOnFrame = MAX_uint64;
@@ -2429,7 +2431,8 @@ int32 ACataclysmDungeonGameMode::PopulateFloor()
 		// brought.
 		while (!WaveStillToArrive.IsEmpty())
 		{
-			ContinueTheWaveArriving();
+			// EVERYTHING AT ONCE, past the groups' gaps (issue #2992), so this loop ends.
+			ContinueTheWaveArriving(/*bReleaseEverything=*/true);
 		}
 	}
 
@@ -2496,6 +2499,12 @@ int32 ACataclysmDungeonGameMode::PopulateFloor()
 		// down the rest.
 		WaveStillToArrive = Population.Enemies;
 		WavePlacementsTried = 0;
+		// AND ITS GROUPS (issue #2992): the wave's creatures in `WaveGroupsPerWave` groups, none released yet, so the
+		// call below releases the first as the wave begins.
+		WaveGroupSizeNow = FMath::Max(1, FMath::DivideAndRoundUp(WaveStillToArrive.Num(), WaveGroupsPerWave));
+		WaveGroupsReleasedCount = 0;
+		WaveReleasedNotPlaced = 0;
+		SecondsSinceWaveGroup = 0.0f;
 		ArrivingSightRadiusMultiplier = FloorBrief.SightRadiusMultiplier;
 		Spawned = ContinueTheWaveArriving();
 		// AND THIS FRAME HAS HAD ITS SHARE. Issue #1554; see `WaveBeganOnFrame`.
@@ -2926,9 +2935,42 @@ void ACataclysmDungeonGameMode::ChooseTheFloorsCommander()
 // Waves, for a Horde dungeon. Issue #1467
 // ---------------------------------------------------------------------------
 
-int32 ACataclysmDungeonGameMode::ContinueTheWaveArriving()
+bool ACataclysmDungeonGameMode::MayReleaseTheNextWaveGroup() const
+{
+	// THE FIRST GROUP AS THE WAVE BEGINS; AFTER THAT THE GAPS AND THE ALIVE CAP (issue #2992). Only the current wave's
+	// living creatures count (`WaveStillAlive`), as the 10% rule counts them.
+	if (WaveGroupsReleasedCount == 0)
+	{
+		return true;
+	}
+	if (SecondsSinceWaveGroup >= WaveGroupMaxGapSeconds)
+	{
+		return true;
+	}
+	return SecondsSinceWaveGroup >= WaveGroupMinGapSeconds
+		&& WaveStillAlive() <= WaveAliveCapGroups * FMath::Max(1, WaveGroupSizeNow);
+}
+
+int32 ACataclysmDungeonGameMode::ContinueTheWaveArriving(bool bReleaseEverything)
 {
 	if (WaveStillToArrive.IsEmpty())
+	{
+		return 0;
+	}
+
+	// THE NEXT GROUP, when it may be released (issue #2992): what this call may put down is what has been released and
+	// not yet placed. Everything left, for the loop that finishes a wave at once.
+	if (bReleaseEverything)
+	{
+		WaveReleasedNotPlaced = WaveStillToArrive.Num();
+	}
+	else if (WaveReleasedNotPlaced <= 0 && MayReleaseTheNextWaveGroup())
+	{
+		WaveReleasedNotPlaced = FMath::Min(FMath::Max(1, WaveGroupSizeNow), WaveStillToArrive.Num());
+		++WaveGroupsReleasedCount;
+		SecondsSinceWaveGroup = 0.0f;
+	}
+	if (WaveReleasedNotPlaced <= 0)
 	{
 		return 0;
 	}
@@ -2946,7 +2988,8 @@ int32 ACataclysmDungeonGameMode::ContinueTheWaveArriving()
 	// along the stream `PopulateFloor` seeded, in the order the wave arrives. Issue #2381, ruled 2026-10-24.
 	TGuardValue<bool> IllusionsWhileArriving(bIllusionsFromTheFloorsSeed, true);
 
-	const int32 ThisFrame = FMath::Min(WaveCreaturesPerFrame, WaveStillToArrive.Num());
+	// AT MOST `WaveCreaturesPerFrame` A FRAME, AND NO MORE THAN THE RELEASED GROUP HOLDS (issue #2992).
+	const int32 ThisFrame = FMath::Min3(WaveCreaturesPerFrame, WaveStillToArrive.Num(), WaveReleasedNotPlaced);
 	int32 Arrived = 0;
 	for (int32 Index = 0; Index < ThisFrame; ++Index)
 	{
@@ -2996,6 +3039,7 @@ int32 ACataclysmDungeonGameMode::ContinueTheWaveArriving()
 	// FROM THE FRONT, so creatures arrive in the order the population pass
 	// placed them.
 	WaveStillToArrive.RemoveAt(0, ThisFrame, EAllowShrinking::No);
+	WaveReleasedNotPlaced = FMath::Max(0, WaveReleasedNotPlaced - ThisFrame);
 
 	if (WaveStillToArrive.IsEmpty())
 	{

@@ -1,6 +1,8 @@
 // Copyright Stephen Dubois. All Rights Reserved.
 
 #include "AbilitySystem/CataclysmSkillTemplates.h"
+// For Blood Frenzy's count of bleeding enemies, by the tag the Bleed row grants (W10, issue #2972).
+#include "AbilitySystem/CataclysmAilments.h"
 #include "AbilitySystem/CataclysmDetonation.h"
 #include "AbilitySystem/CataclysmRegeneration.h"
 // For a buried axe's row, captured when it is thrown. Issue #2764, slice 2a.
@@ -66,6 +68,8 @@
 #include "AbilitySystem/CataclysmTether.h"
 #include "AbilitySystem/CataclysmStrikeEffect.h"
 #include "AbilitySystem/CataclysmTargeting.h"
+// For a self buff's taunt at its cast, the War Warhammer's Warcry (issue #2972).
+#include "AbilitySystem/CataclysmTaunt.h"
 // For the Saboteur's Fervour on placing a War machine, and the gadget-placed event. Slice C of
 // plan_death_and_war.md, 2026-11-24.
 #include "AbilitySystem/CataclysmWarFervour.h"
@@ -2253,6 +2257,14 @@ int32 UCataclysmProjectileSkill::BuryInStruck(const TArray<AActor*>& Struck)
 void UCataclysmProjectileSkill::LeaveGroundForFlight(const FVector& From,
 													 const FVector& To)
 {
+	// A THROWN WEAPON THAT EMBEDS LEAVES ITS GROUND ROUND ITSELF, where it landed, and not along its flight: the War
+	// Greatsword's Sundering Throw (issue #2972), whose embedded sword is what is walked over. See `EmbedTheWeaponAt`.
+	if (Params.bDisarmsUntilRecalled)
+	{
+		EmbedTheWeaponAt(To);
+		return;
+	}
+
 	if (!Params.LeavesGround())
 	{
 		// AND THE ZONE A ROW GIVES A PROJECTILE THAT STATES NO GROUND, where its flight ended: "at the impact
@@ -2278,6 +2290,71 @@ void UCataclysmProjectileSkill::LeaveGroundForFlight(const FVector& From,
 	{
 		LeaveGroundAt(To);
 	}
+}
+
+ACataclysmPlantedWeapon* UCataclysmProjectileSkill::EmbedTheWeaponAt(const FVector& Where)
+{
+	AActor* Self = Avatar();
+	if (!Self)
+	{
+		return nullptr;
+	}
+
+	// THE GROUND ROUND THE SWORD FIRST, whatever happens to the sword: "Enemies that walk over the embedded sword take
+	// bleed damage." `LeaveGroundAt` lays nothing for a row stating no ground, and its zone lays the row's
+	// `GroundAilment` (`LeaveZoneAlong`).
+	LeaveGroundAt(Where);
+
+	// A FREE COPY THROWS NO WEAPON THE CHARACTER HOLDS. Wild magic, a gadget and a trap already refuse to cast a row
+	// that disarms (`UCataclysmDungeonModifierEffects::WildMagicLeavesOut`); this covers any other free start.
+	if (bFreeRepeat)
+	{
+		return nullptr;
+	}
+
+	// NO TIME TO COME BACK AFTER IS NO PLANT, for the reason `UCataclysmStrikeSkill::PlantTheWeapon` refuses one with no
+	// window: it would be fighting unarmed for ever. The generator refuses such a row; reaching here means the imported
+	// table is older than the sheet.
+	if (Params.GroundDuration <= 0.0f)
+	{
+		UE_LOG(LogCataclysm, Warning,
+			TEXT("'%s' embeds its weapon and states no GroundDuration, so it would never come back. Nothing was "
+				 "planted. Run tools/generate_datatable_assets.py."),
+			*SkillName);
+		return nullptr;
+	}
+
+	// ONE WEAPON IN THE GROUND AT A TIME. `Plant` refuses a second and says so; asked here too so nothing is logged
+	// as a plant that did not happen.
+	if (ACataclysmPlantedWeapon::HeldBy(Self))
+	{
+		return nullptr;
+	}
+
+	// WHAT IS IN THE GROUND, ASKED OF THE CHARACTER, as `UCataclysmStrikeSkill::PlantTheWeapon` asks it. A test caster
+	// has no weapon slots component and answers empty, which nothing turns on.
+	FString WeaponType;
+	if (const UCataclysmWeaponSlotsComponent* Slots = Self->FindComponentByClass<UCataclysmWeaponSlotsComponent>())
+	{
+		WeaponType = Slots->GetEquippedWeaponType();
+	}
+
+	// NO FIRE TO GROW HOTTER AND NO RATE TO GROW IT BY: those are Buried Fire's. The ground above burns, or bleeds, by
+	// itself.
+	ACataclysmPlantedWeapon* Sword = ACataclysmPlantedWeapon::Plant(Self, Where, WeaponType, /*InFire=*/nullptr,
+																	/*InMorePerSecond=*/0.0f);
+	if (!Sword)
+	{
+		return nullptr;
+	}
+
+	// AND IT COMES BACK BY ITSELF, the plan's reading 10 ("It returns by itself at 5 s"). `GroundDuration` is the row's
+	// only five: how long the ground round the sword lasts and how long the sword stands, as Buried Fire's ten is both.
+	Sword->ReturnAfter(Params.GroundDuration);
+
+	UE_LOG(LogCataclysm, Verbose, TEXT("'%s' embedded its weapon at %s; it comes back by itself in %.1f seconds."),
+		   *SkillName, *Where.ToCompactString(), Params.GroundDuration);
+	return Sword;
 }
 
 int32 UCataclysmProjectileSkill::Land()
@@ -2451,6 +2528,10 @@ void UCataclysmSelfBuffSkill::ActivateAbility(
 	// cannot disagree.
 	const float Lasts = Params.Duration * OwnDurationMultiplier(/*bIsBuff=*/true);
 	TotalDuration = Lasts;
+	// AND KEPT FOR A KILL THAT PUTS THE TIME BACK TO ITS WHOLE (Battle Rage, issue #2972), the lengthened figure, so the
+	// refill is to what this cast was given and not to the row's bare seconds.
+	LastsThisCast = Lasts;
+	KillRefreshes = 0;
 
 	// RESET ON EVERY CAST, for the reason the kill tally above is: an ability is
 	// instanced per actor, so one instance stands for this character's Held Fast
@@ -2481,17 +2562,28 @@ void UCataclysmSelfBuffSkill::ActivateAbility(
 	// skill that states only one of the two sources.
 	BurningEnemiesAtCast = 0;
 	PinnedEnemiesAtCast = 0;
+	BleedingEnemiesAtCast = 0;
 	// MEASURED FROM WHERE THE USE IS CAST, which is the caster's own place unless a free start was given another: a
 	// support skill gadget's, ruled 2026-10-16 (S13), so Burning Wrath and Held Fast count around the gadget.
 	if (ScaledRadiusCm() > 0.0f)
 	{
 		const FGameplayTag Burn = UCataclysmSkillEffects::BurnTag();
+		// AND THE BLEED, by the tag its own ailment row grants (W10).
+		const FCataclysmAilmentKind* BleedKind = UCataclysmAilments::KindNamedInASkillRow(TEXT("Bleed"));
+		const FGameplayTag Bleed = BleedKind
+			? FGameplayTag::RequestGameplayTag(FName(BleedKind->TagName), /*ErrorIfNotFound=*/false)
+			: FGameplayTag();
 		for (AActor* Nearby : UCataclysmTargeting::FindEnemiesInSphere(
 				GetWorld(), Self, CastOrigin(), ScaledRadiusCm()))
 		{
 			if (UCataclysmSkillEffects::HasTag(Nearby, Burn))
 			{
 				++BurningEnemiesAtCast;
+			}
+
+			if (Bleed.IsValid() && UCataclysmSkillEffects::HasTag(Nearby, Bleed))
+			{
+				++BleedingEnemiesAtCast;
 			}
 
 			if (UCataclysmSkillEffects::IsPinned(Nearby))
@@ -2502,6 +2594,16 @@ void UCataclysmSelfBuffSkill::ActivateAbility(
 	}
 
 	GrantIncrease();
+
+	// AND WHAT THE ROW'S `Grants` STATES, for as long as the buff runs. W6, the War weapon skills (issue #2972): Battle
+	// Rage's "increasing your damage by 15% and your attack speed by 20%". Taken off in `EndAbility`.
+	LayGrants();
+
+	// AND A ROW THAT TAUNTS TAUNTS THE ENEMIES NEAR, ONCE, AT THE CAST. The War Warhammer's Warcry (issue #2972): "taunts
+	// all enemies within 10 meters to attack you for 5 seconds". After the grants, so a taunted enemy's first blow meets
+	// the 20% less damage taken already laid.
+	TauntsLandedAtCast = 0;
+	TauntWhatIsNear();
 
 	// AND A BONUS SCALING BY THE FERVOUR HELD FOLLOWS IT FOR AS LONG AS THE BUFF RUNS. Issue #2885, the Death draft's
 	// N7, slice DS3: the Sword's Cold Blood, "your hits deal 1% more damage for every 4 Fervour you hold". "Hold" is
@@ -2605,6 +2707,9 @@ void UCataclysmSelfBuffSkill::EndAbility(
 	// increase back after it was taken off. Issue #2885, N7.
 	StopWatchingTheFervourHeld();
 	RevokeIncrease();
+	// AND WHAT THE ROW'S `Grants` LAID, for the same reason: a grant left behind would outlast the buff. W6, issue #2972.
+	LiftGrants();
+	LastsThisCast = 0.0f;
 
 	// AND THE REPEAT STOPS FOR THE SAME REASON. A looping timer left running
 	// would go on setting things alight after the buff was cancelled, the
@@ -2729,6 +2834,11 @@ int32 UCataclysmSelfBuffSkill::ScalingCount() const
 	if (Params.ScalingSource.Equals(TEXT("Burning"), ESearchCase::IgnoreCase))
 	{
 		return BurningEnemiesAtCast;
+	}
+	// W10 (issue #2972): the bleeding enemies counted at the cast.
+	if (Params.ScalingSource.Equals(TEXT("Bleeding"), ESearchCase::IgnoreCase))
+	{
+		return BleedingEnemiesAtCast;
 	}
 	if (Params.ScalingSource.Equals(TEXT("Kill"), ESearchCase::IgnoreCase))
 	{
@@ -2857,6 +2967,13 @@ void UCataclysmSelfBuffSkill::SecondPassed()
 
 void UCataclysmSelfBuffSkill::NoteKill()
 {
+	// BATTLE RAGE'S REFILL, HEARD HERE BESIDE BUTCHER'S HEAT'S TALLY, and before the line below that returns for a buff
+	// counting no kills: Battle Rage counts none, it only starts its time again. Issue #2972.
+	if (Params.bKillRefreshesDuration)
+	{
+		RefreshDurationForAKill();
+	}
+
 	if (!Params.ScalingSource.Equals(TEXT("Kill"), ESearchCase::IgnoreCase))
 	{
 		return;
@@ -3300,6 +3417,147 @@ void UCataclysmSelfBuffSkill::RevokeIncrease()
 	IncreaseHandle = 0;
 	GrantedIncrease = 0.0f;
 	GrantedScope = FGameplayTag();
+}
+
+void UCataclysmSelfBuffSkill::LayGrants()
+{
+	LiftGrants();
+	if (Params.Grants.IsEmpty())
+	{
+		return;
+	}
+
+	UCataclysmAbilitySystemComponent* AbilitySystem =
+		Cast<UCataclysmAbilitySystemComponent>(UCataclysmTargeting::AbilitySystemOf(Avatar()));
+	if (!AbilitySystem)
+	{
+		return;
+	}
+
+	// EVERY FIGURE FIRST, THEN EVERY LINE: laying a stat line runs the gear refresh, which writes the caster's whole stat
+	// line again, so each figure is asked of the `buff_potency` the caster carried at the cast.
+	//
+	// RAISED BY THE CASTER'S `buff_potency`, the coordinating session's judgement (issue #2972), as `GrantIncrease`'s
+	// More damage is. `MorePotent` hands back a figure of nought or less unchanged, so a figure below nought is raised by
+	// its size and keeps its sign: `damage_taken:more:-20` under a `more` row of 20 is -24.
+	//
+	// THE SOURCE IS `SkillBuff`, as `GrantIncrease`'s is: authored, so it may grant a More multiplier.
+	TArray<TPair<FName, FCataclysmStatModifier>> Laying;
+	for (const FCataclysmSkillGrant& Grant : Params.Grants)
+	{
+		const float Size = MorePotent(Avatar(), SkillTags, FMath::Abs(Grant.Value));
+		FCataclysmStatModifier Modifier;
+		Modifier.Bucket = Grant.Bucket;
+		Modifier.Source = ECataclysmModifierSource::SkillBuff;
+		Modifier.Value = Grant.Value < 0.0f ? -Size : Size;
+		Laying.Emplace(Grant.Stat, Modifier);
+	}
+
+	static const FName DamageStat(TEXT("damage"));
+	for (const TPair<FName, FCataclysmStatModifier>& Grant : Laying)
+	{
+		// `damage` IS THE SKILL-SCOPED LIST'S, which names no stat and serves damage alone, where `GrantIncrease`'s More
+		// damage goes. Scoped to nothing, so it raises all damage, as that one does.
+		if (Grant.Key == DamageStat)
+		{
+			const int32 Handle = AbilitySystem->AddStatModifier(Grant.Value);
+			if (Handle != 0)
+			{
+				GrantDamageHandles.Add(Handle);
+			}
+			continue;
+		}
+		const int32 Handle = AbilitySystem->AddSkillBuffStatLine(Grant.Key, Grant.Value);
+		if (Handle != 0)
+		{
+			GrantLineHandles.Add(Handle);
+		}
+	}
+	UE_LOG(LogCataclysm, Verbose, TEXT("'%s' laid %d grant(s) for %.1fs."), *SkillName,
+		GrantDamageHandles.Num() + GrantLineHandles.Num(), TotalDuration);
+}
+
+void UCataclysmSelfBuffSkill::LiftGrants()
+{
+	if (GrantDamageHandles.IsEmpty() && GrantLineHandles.IsEmpty())
+	{
+		return;
+	}
+	if (UCataclysmAbilitySystemComponent* AbilitySystem =
+			Cast<UCataclysmAbilitySystemComponent>(UCataclysmTargeting::AbilitySystemOf(Avatar())))
+	{
+		for (const int32 Handle : GrantDamageHandles)
+		{
+			AbilitySystem->RemoveStatModifier(Handle);
+		}
+		for (const int32 Handle : GrantLineHandles)
+		{
+			AbilitySystem->RemoveSkillBuffStatLine(Handle);
+		}
+	}
+	GrantDamageHandles.Reset();
+	GrantLineHandles.Reset();
+}
+
+void UCataclysmSelfBuffSkill::RefreshDurationForAKill()
+{
+	UWorld* World = GetWorld();
+	if (!World || LastsThisCast <= 0.0f)
+	{
+		return;
+	}
+	const float Remaining = World->GetTimerManager().GetTimerRemaining(FinishTimer);
+	if (Remaining <= 0.0f)
+	{
+		// Already finishing, as `NoteKill` says of Butcher's Heat: a kill after the end does not bring the buff back.
+		return;
+	}
+
+	// THE TIME LEFT GOES BACK TO THE WHOLE, AND THE TOTAL GROWS BY WHAT HAD RUN. A timer manager cannot add to a running
+	// timer, so the timer is set again, as `NoteKill` sets Butcher's Heat's.
+	//
+	// THE STATUS TAG A ROW'S `Effect` LAYS IS NOT LENGTHENED, as Butcher's Heat's `DurationPer` does not lengthen it:
+	// Battle Rage states no `Effect`. A row stating both would lose its tag at the first duration's end.
+	TotalDuration += LastsThisCast - Remaining;
+	++KillRefreshes;
+	World->GetTimerManager().SetTimer(
+		FinishTimer, this, &UCataclysmSelfBuffSkill::Finish, LastsThisCast, /*bLoop=*/false);
+}
+
+int32 UCataclysmSelfBuffSkill::TauntWhatIsNear()
+{
+	AActor* Self = Avatar();
+	UWorld* World = GetWorld();
+	if (!Params.bTaunts || Params.TauntSeconds <= 0.0f || !Self || !World || ScaledRadiusCm() <= 0.0f)
+	{
+		return 0;
+	}
+
+	// THE SAME TAUNT A SUMMON'S AND A DEPLOYABLE'S MINIONS LAY (`ACataclysmMinion::RowTauntStep`), WITH THE CASTER AS ITS
+	// TAUNTER: `ApplyTaunt` refuses what it refuses for them, and `ACataclysmEnemyController::ChooseTarget` makes a
+	// taunted creature go for the caster wherever it stands. ONCE, not once a beat as a minion's: the row says it taunts
+	// at the cry, for the seconds it states. THE ROW'S SECONDS, NOT LENGTHENED by `buff_duration`, which lengthens the
+	// buff the caster wears and not a crowd control laid on an enemy; crowd-control resistance shortens it inside
+	// `ApplyTaunt`, as for every taunt. MEASURED FROM WHERE THE USE IS CAST, as the count above is.
+	int32 Landed = 0;
+	for (AActor* Enemy : UCataclysmTargeting::FindEnemiesInSphere(World, Self, CastOrigin(), ScaledRadiusCm()))
+	{
+		Landed += UCataclysmTaunt::ApplyTaunt(Self, Enemy, Params.TauntSeconds) ? 1 : 0;
+	}
+	TauntsLandedAtCast += Landed;
+	UE_LOG(LogCataclysm, Verbose, TEXT("'%s' taunted %d enem%s for %.1fs."), *SkillName, Landed,
+		   Landed == 1 ? TEXT("y") : TEXT("ies"), Params.TauntSeconds);
+	return Landed;
+}
+
+float UCataclysmSelfBuffSkill::SecondsLeft() const
+{
+	const UWorld* World = GetWorld();
+	if (!World || !IsActive())
+	{
+		return 0.0f;
+	}
+	return FMath::Max(0.0f, World->GetTimerManager().GetTimerRemaining(FinishTimer));
 }
 
 // ==========================================================================
@@ -4230,6 +4488,12 @@ void UCataclysmMovementSkill::ActivateAbility(
 	// Crippling every enemy within 4 meters ... Every minion of yours within it explodes as you land" orders them.
 	DetonateWhereItArrived(Start, End);
 
+	// AND THE CASTER'S SKILL TRAPS NEAR THE SLAMMED ENEMY GO OFF, WHEN THE ROW SAYS SO. W11, the War weapon skills
+	// (issue #2972): the Spear's Cavalry Charge, "On arrival, slam them into the ground -- any active trap within 3
+	// meters of the landing point is immediately triggered centered on the slammed enemy." After the blow, whose drag
+	// has carried the impaled enemy to where the caster stopped, so the set-off is centred where it now lies.
+	SetOffTrapsOnArrival(Self, Targets, ArrivedAt);
+
 	// AND THE COOLDOWN COMES BACK IF THE ARRIVAL KILLED. The Axe's Emberhaul:
 	// "if the arrival kills them, the axe comes back ready to throw again."
 	//
@@ -4300,6 +4564,47 @@ void UCataclysmMovementSkill::ActivateAbility(
 	LeaveTerrainAlong(ArrivedAt, ArrivedAt);
 
 	EndAbility(Handle, ActorInfo, ActivationInfo, true, false);
+}
+
+int32 UCataclysmMovementSkill::SetOffTrapsOnArrival(AActor* Self, const TArray<AActor*>& Struck,
+													const FVector& ArrivedAtPoint)
+{
+	TrapsSetOff = 0;
+	if (Params.SetsOffTrapsWithinCm <= 0.0f || !IsValid(Self))
+	{
+		return 0;
+	}
+
+	// ON THE SLAMMED ENEMY: the first the move struck that is still there, dead or alive -- a slam that killed it still
+	// slammed it where it lies. The landing point when the move struck nothing.
+	TrapSetOffCentre = ArrivedAtPoint;
+	for (AActor* Slammed : Struck)
+	{
+		if (IsValid(Slammed))
+		{
+			TrapSetOffCentre = Slammed->GetActorLocation();
+			break;
+		}
+	}
+
+	// THE EXISTING FORCED SET-OFF, the plan's reading 11: the caster's own skill traps only, armed and unarmed alike
+	// (its H4), each at most once in a chain (its H5 (b)). Recorded there; set off by the drain below.
+	TrapsSetOff = ACataclysmMinion::SetOffSkillTrapsNear(Self, &TrapSetOffCentre, Params.SetsOffTrapsWithinCm,
+														 /*bNearestOnly=*/false, /*Except=*/nullptr,
+														 /*bEvenForADeadPlayer=*/false);
+	if (TrapsSetOff > 0)
+	{
+		// NOW, OR WHEN THE ACTIVATION THAT LOCKED THE ABILITY LIST ENDS: the drain returns at once under that lock or
+		// inside an event, and `ActOnWhatWaitedForTheAbilityList` sets the records off after the press (#2472).
+		if (UCataclysmAbilitySystemComponent* Theirs =
+				Cast<UCataclysmAbilitySystemComponent>(UCataclysmTargeting::AbilitySystemOf(Self)))
+		{
+			Theirs->DrainQueuedSkillTrapSetOffs();
+		}
+		UE_LOG(LogCataclysm, Verbose, TEXT("'%s' set off %d of its caster's traps within %.1f m of %s."), *SkillName,
+			   TrapsSetOff, Params.SetsOffTrapsWithinCm / 100.0f, *TrapSetOffCentre.ToCompactString());
+	}
+	return TrapsSetOff;
 }
 
 bool UCataclysmMovementSkill::HasMark() const

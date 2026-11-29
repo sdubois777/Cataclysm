@@ -758,6 +758,26 @@ public:
 	int32 BuryInStruck(const TArray<AActor*>& Struck);
 
 	/**
+	 * A thrown weapon embeds where it lands: the War Greatsword's Sundering Throw (issue #2972), "Hurl your greatsword
+	 * at a target location ... embedding itself in the ground. Enemies that walk over the embedded sword take bleed
+	 * damage. Recall the sword after 5 seconds", for a Projectile row stating `DisarmsUntilRecalled=1`. Called by
+	 * `LeaveGroundForFlight` in place of the ground a throw leaves, flown or landed at once.
+	 *
+	 * THE SKILL'S OWN GROUND IS LEFT AT `Where`, round the sword, and not along the flight, because what is walked over
+	 * is the embedded sword; a `GroundAilment` is what it lays. THEN THE WEAPON IS PLANTED there
+	 * (`ACataclysmPlantedWeapon::Plant`), so the character fights unarmed and the weapon's other skills are refused as
+	 * they are for Buried Fire, and it comes back by itself after `GroundDuration`
+	 * (`ACataclysmPlantedWeapon::ReturnAfter`), the plan's reading 10 ("It returns by itself at 5 s").
+	 *
+	 * NOTHING IS PLANTED FOR A FREE COPY (`bFreeRepeat`) -- a copy throws no weapon the character holds -- nor when a
+	 * weapon of the character's already stands, nor with no `GroundDuration` to come back after; the ground is still
+	 * left in the first two cases. Public so a test can drive it.
+	 *
+	 * @return the weapon planted, or null
+	 */
+	ACataclysmPlantedWeapon* EmbedTheWeaponAt(const FVector& Where);
+
+	/**
 	 * Whether this skill empties a rack rather than making one throw.
 	 *
 	 * THE AXE'S BUTCHER'S BILL AND NOTHING ELSE TODAY: "empty the rack: thirty
@@ -899,6 +919,13 @@ public:
 	int32 BurningEnemiesAtCast = 0;
 
 	/**
+	 * The bleeding enemies within the radius at the cast, counted in the same sweep as the burning ones, for
+	 * `ScalingSource=Bleeding`: the War Greataxe's Blood Frenzy, "5% more damage for every enemy currently bleeding
+	 * within 15 meters" (W10, the War weapon skills, issue #2972). Read once at the cast, as `Burning` is.
+	 */
+	int32 BleedingEnemiesAtCast = 0;
+
+	/**
 	 * Enemies pinned within Radius when the buff went up. Held Fast scales on it.
 	 *
 	 * COUNTED ONCE, AT THE CAST, EXACTLY AS THE BURNING COUNT ABOVE IS. The
@@ -953,6 +980,11 @@ public:
 	 * for an aura's damage bonus to allies, where it multiplies with
 	 * `UCataclysmAuraSkill::AuraEffectStat`.
 	 *
+	 * AND A THIRD SINCE 2026-11-28: `LayGrants`, for each figure a row's `Grants`
+	 * states (W6, issue #2972, the coordinating session's judgement). A figure
+	 * below nought is raised by its size and keeps its sign, so a buff that cuts
+	 * damage taken cuts it further.
+	 *
 	 * THE CASTER'S POTENCY TRAVELS WITH THE COPY. `UCataclysmSharedBuffs::Step`
 	 * gives allies `GrantedIncrease` as it stands, which is the raised figure,
 	 * and asks the ally nothing, so an ally's own row is not applied again.
@@ -1000,7 +1032,9 @@ public:
 	 *
 	 * CALLED FROM `UCataclysmSkillTemplate::NoteKill`, which the enemy death
 	 * path calls once per kill. It does nothing for a buff whose
-	 * `ScalingSource` is not `Kill`, which is every other buff in the game.
+	 * `ScalingSource` is not `Kill`, which is every other buff in the game,
+	 * apart from one stating `KillRefreshesDuration=1` (Battle Rage, issue
+	 * #2972), whose time left a kill puts back to its whole.
 	 *
 	 * `DurationPer` LENGTHENS THE BUFF AND IS ONLY READ HERE. Butcher's Heat is
 	 * the one row that states it, at one second a kill.
@@ -1246,8 +1280,63 @@ public:
 	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Skill")
 	float TotalDuration = 0.0f;
 
+	/**
+	 * Seconds until this buff ends, or nought when it is not running. Read by tests of Battle Rage's refill (W6, issue
+	 * #2972) and by anything that shows the player how long a buff has left.
+	 */
+	UFUNCTION(BlueprintPure, Category = "Cataclysm|Skill")
+	float SecondsLeft() const;
+
+	/** How many times a kill has put this buff's time back to its whole, this activation. Battle Rage. Read by tests. */
+	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Skill")
+	int32 KillRefreshes = 0;
+
+	/** How many enemies this activation's `Taunts` taunted at the cast. The War Warhammer's Warcry (issue #2972). Tests. */
+	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Skill")
+	int32 TauntsLandedAtCast = 0;
+
+	/**
+	 * For a row stating `Taunts=<seconds>` and a `Radius` (the War Warhammer's Warcry, issue #2972, ruled by the
+	 * coordinating session 2026-11-28): taunt every enemy within the scaled radius of where the use is cast toward the
+	 * caster for the row's `TauntSeconds`, through `UCataclysmTaunt::ApplyTaunt`, the one taunt a Summon's or a
+	 * Deployable's minions lay. Each refusal is that function's (a boss, an enemy another taunter holds, a health
+	 * ceiling, `Immune=Taunt`, crowd-control resistance). Called once, at the cast, from `ActivateAbility`.
+	 *
+	 * @return how many enemies are now taunted by the caster; nought for a row stating no `Taunts`
+	 */
+	int32 TauntWhatIsNear();
+
 private:
 	void Finish();
+
+	/**
+	 * Lay each entry of the row's `Grants` on the caster, raised by its `buff_potency`: `damage` through
+	 * `UCataclysmAbilitySystemComponent::AddStatModifier`, beside the More damage `GrantIncrease` lays, and every other
+	 * stat through `AddSkillBuffStatLine`, which the gear refresh gathers. W6, the War weapon skills (issue #2972).
+	 * Nothing for a row stating none. `LiftGrants` takes every one off, from `EndAbility`, however the buff ends.
+	 *
+	 * EVERY FIGURE IS WORKED OUT BEFORE ANY IS LAID, because laying a stat line runs the gear refresh, which writes the
+	 * caster's whole stat line again, and the second figure must be asked of the same `buff_potency` as the first.
+	 */
+	void LayGrants();
+	void LiftGrants();
+
+	/**
+	 * A kill by the caster while this buff runs, for a row stating `KillRefreshesDuration=1`: the time left goes back to
+	 * the whole of this cast's duration (`LastsThisCast`). The War Axe's Battle Rage, "Each kill during the rage resets
+	 * the duration" (issue #2972). Called from `NoteKill`, beside Butcher's Heat's `DurationPer`.
+	 */
+	void RefreshDurationForAKill();
+
+	/** The handles `LayGrants` was given: damage modifiers, and stat lines. Empty while none is laid. */
+	TArray<int32> GrantDamageHandles;
+	TArray<int32> GrantLineHandles;
+
+	/**
+	 * This cast's whole duration, after `skill_duration` and `buff_duration`: what `RefreshDurationForAKill` puts the
+	 * time left back to. Nought while the buff is down.
+	 */
+	float LastsThisCast = 0.0f;
 
 	/** Put the increase on the caster. Does nothing when there is none to grant. */
 	void GrantIncrease();
@@ -1618,6 +1707,34 @@ public:
 	/** How many steps a lasting charge has taken. Read by tests. */
 	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Skill")
 	int32 StepsTaken = 0;
+
+	/**
+	 * W11, the War weapon skills (issue #2972): set off the caster's skill traps near where a move that arrives at once
+	 * arrived, for a row stating `SetsOffTrapsWithin`. The Spear's Cavalry Charge: "On arrival, slam them into the ground
+	 * -- any active trap within 3 meters of the landing point is immediately triggered centered on the slammed enemy."
+	 *
+	 * CENTRED ON THE SLAMMED ENEMY, as the sentence says: the first of `Struck` still there, where the move's own blow
+	 * and its drag have left it, or `ArrivedAtPoint` when the move struck nothing. Every skill trap of `Self`'s standing
+	 * within the row's metres of that centre, along the floor, armed or not, is recorded by the existing forced set-off
+	 * (`ACataclysmMinion::SetOffSkillTrapsNear`) -- the plan's reading 11, accepted 2026-11-28: skill traps only, through
+	 * the existing set-off -- and the player's queue is drained (`DrainQueuedSkillTrapSetOffs`), which sets each off at
+	 * its own triggering enemy now, or once the activation that locked the ability list has ended.
+	 *
+	 * `Self` IS PASSED, as `ApplyStatedHitMarksTo` takes its caster, so a test can drive it without a granted skill.
+	 * Called by `ActivateAbility` after the arrival's blow, its effects and its detonations. Nothing for a row stating
+	 * no `SetsOffTrapsWithin`.
+	 *
+	 * @return how many traps were recorded to go off
+	 */
+	int32 SetOffTrapsOnArrival(AActor* Self, const TArray<AActor*>& Struck, const FVector& ArrivedAtPoint);
+
+	/** How many traps the last arrival recorded to go off (`SetOffTrapsOnArrival`). Read by tests. */
+	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Skill")
+	int32 TrapsSetOff = 0;
+
+	/** Where the last arrival's trap set-off was centred (`SetOffTrapsOnArrival`). Read by tests. */
+	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Skill")
+	FVector TrapSetOffCentre = FVector::ZeroVector;
 
 	/**
 	 * How far a lasting charge has walked, in centimetres. Read by tests.

@@ -1217,11 +1217,31 @@ bool FCataclysmFloorBriefHordeRimTest::RunTest(const FString& Parameters)
 		// so it does not need revisiting when floors change size. The tightest
 		// bound this could take was tried first and it was 2.0 cells, which one
 		// seed of twelve failed at 2.6 for exactly the keep-out reason above.
+		//
+		// RE-MEASURED FOR ISSUE #2992, 2026-11-28, with each pack of a Horde wave
+		// halved: all twelve inside this bound, the worst dungeon 3 at 4.70 of
+		// 4.88. Halving the number of packs instead failed four seeds, worst 5.4.
+		// The bound is unchanged; `docs/DECISIONS.md` has the twelve figures.
 		const FVector2D Weight = CentreOfMass(Rim);
 		const FVector2D Middle = MiddleOfTheFloor(Plan);
 		const float OffCentre = FVector2D::Distance(Weight, Middle);
 
 		const float MostOffCentre = static_cast<float>(Plan.Width) / 8.0f;
+
+		// THE CONTROL FOR THAT ONE. A gathered wave stands at the far end, so
+		// ITS weight is a long way off centre -- which is what says the check
+		// below is measuring something a crowd can fail.
+		const float GatheredOffCentre =
+			FVector2D::Distance(CentreOfMass(Crowd), Middle);
+
+		// EVERY SEED'S FIGURES, AND NEITHER CHECK BELOW STOPS AT THE FIRST SEED
+		// THAT FAILS IT, so a run reports all of them. Issue #2992 (2026-11-28):
+		// halving a Horde wave put dungeon 3 over this bound, and the bound is
+		// re-derived from all twelve figures, not from the first that failed.
+		AddInfo(FString::Printf(
+			TEXT("RIM dungeon %d: walk-in wave %.2f cells off centre, gathered wave %.2f, floor %d wide, "
+				 "bound %.2f (a wave of %d)"),
+			Seed, OffCentre, GatheredOffCentre, Plan.Width, MostOffCentre, Rim.Enemies.Num()));
 
 		if (OffCentre > MostOffCentre)
 		{
@@ -1232,14 +1252,7 @@ bool FCataclysmFloorBriefHordeRimTest::RunTest(const FString& Parameters)
 					 "one side rather than ringing the arena"),
 				Seed, Weight.X, Weight.Y, Middle.X, Middle.Y, OffCentre,
 				MostOffCentre));
-			return false;
 		}
-
-		// THE CONTROL FOR THAT ONE. A gathered wave stands at the far end, so
-		// ITS weight is a long way off centre -- which is what says the check
-		// above is measuring something a crowd can fail.
-		const float GatheredOffCentre =
-			FVector2D::Distance(CentreOfMass(Crowd), Middle);
 
 		if (GatheredOffCentre <= OffCentre)
 		{
@@ -1248,7 +1261,6 @@ bool FCataclysmFloorBriefHordeRimTest::RunTest(const FString& Parameters)
 					 "centre and the walk-in wave's is %.1f, so the off-centre "
 					 "check cannot tell them apart"),
 				Seed, GatheredOffCentre, OffCentre));
-			return false;
 		}
 
 		WorstWalkIn = FMath::Max(WorstWalkIn, RimMean);

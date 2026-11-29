@@ -96,7 +96,7 @@ def test_the_boss_is_the_cursed_abomination_at_the_boss_rung() -> None:
     mode = read(GAME_MODE)
     rung = body(mode, "int32 ACataclysmDungeonGameMode::PopulationRungFor(")
     assert "IsALair() && IsOnTheLastFloor()" in rung and "ACataclysmEnemyCharacter::FirstBossRarityStep" in rung
-    wave = body(mode, "int32 ACataclysmDungeonGameMode::ContinueTheWaveArriving()")
+    wave = body(mode, "int32 ACataclysmDungeonGameMode::ContinueTheWaveArriving(bool bReleaseEverything)")
     assert "MakeTheCursedAbomination(Enemy, /*bScale=*/true);" in wave
     assert mode.count("MakeTheCursedAbomination(&Creature, /*bScale=*/false);") == 1, "a load does not find it again"
     make = body(mode, "void ACataclysmDungeonGameMode::MakeTheCursedAbomination(")

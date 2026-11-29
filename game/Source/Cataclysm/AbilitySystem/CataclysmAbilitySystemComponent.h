@@ -3091,6 +3091,29 @@ public:
 	}
 
 	/**
+	 * Lay one line a running self buff grants on a stat by name, and write the stat line with it. The War weapon skills'
+	 * W6 (issue #2972): Battle Rage's `attack_speed:increased:20`, and every `Grants` entry naming an attribute's stat.
+	 *
+	 * A FOURTH KEYED SOURCE BESIDE THE FLOOR'S, THE TREE'S AND A HELD RANDOM BUFF'S, gathered where they are, by
+	 * `UCataclysmEquipmentComponent::RefreshAttributes`, for their reason: that refresh writes the character's whole line
+	 * from its sources and is run from many places, so a line kept anywhere else would be dropped by the next helmet
+	 * changed. `StatModifiers` (`AddStatModifier`) cannot carry it: it names no stat and serves damage alone.
+	 *
+	 * BY HANDLE, NOT WHOLESALE, unlike the floor's and the tree's, because two buffs may run at once and each takes back
+	 * only its own lines. Adding and removing each run the refresh (`RefreshWornStatLine`), as holding and ending a random
+	 * buff do, so a character wearing no equipment component keeps the line and no attribute changes: every enemy.
+	 *
+	 * @return a handle, always positive, or 0 when the modifier was refused (`UCataclysmStatPipeline::ValidateModifier`)
+	 */
+	int32 AddSkillBuffStatLine(FName Stat, const FCataclysmStatModifier& Modifier);
+
+	/** Take a line `AddSkillBuffStatLine` laid off again, and write the stat line without it. False for an unknown handle. */
+	bool RemoveSkillBuffStatLine(int32 Handle);
+
+	/** The lines running self buffs lay, keyed by stat as every modifier map is. Empty when none runs. */
+	TMap<FName, TArray<FCataclysmStatModifier>> SkillBuffStatModifiers() const;
+
+	/**
 	 * What one stat is worth to a skill carrying these tags. Issue #943.
 	 *
 	 * WHY A SKILL HAS TO ASK RATHER THAN READ THE ATTRIBUTE. The gameplay
@@ -7376,6 +7399,22 @@ protected:
 	 * replicated, as `DungeonStatModifiers` is not.
 	 */
 	TMap<FName, TArray<FCataclysmStatModifier>> EmpireTreeStatModifiers;
+
+	/** One line a running self buff lays on a stat by name. The War weapon skills' W6 (issue #2972). */
+	struct FSkillBuffStatLine
+	{
+		FName Stat;
+		FCataclysmStatModifier Modifier;
+	};
+
+	/**
+	 * The lines running self buffs lay on attributes, by the handle `AddSkillBuffStatLine` returned. W6, issue #2972; see
+	 * `AddSkillBuffStatLine`. Not replicated, as `DungeonStatModifiers` is not.
+	 */
+	TMap<int32, FSkillBuffStatLine> SkillBuffStatLines;
+
+	/** The next handle `AddSkillBuffStatLine` gives. Never nought, which means none. */
+	int32 NextSkillBuffStatLineHandle = 1;
 
 	/**
 	 * The damage type whose per-type resistance a worn row is holding at nought, or none. Ruled 2026-10-12. Written

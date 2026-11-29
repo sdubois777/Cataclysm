@@ -1965,27 +1965,92 @@ namespace CataclysmDungeonModeTest
 	}
 
 	/**
-	 * Ticks the game mode a frame at a time until the arriving wave is all on
-	 * the floor, and returns how many frames that took, or -1 if it never
-	 * finished.
+	 * Kills the current wave's living creatures, oldest first, until one more than a group of it is left standing.
 	 *
-	 * THROUGH `Tick`, THE WAY PLAY DOES IT. Issue #1544 puts a wave down a few
-	 * creatures a frame rather than all at once, so a test that reads the whole
-	 * wave has to let it arrive first. Ticking is what the game does, so these
-	 * tests still drive the calls play makes.
+	 * ISSUE #2992, 2026-11-28: THE SHORTEST HONEST WAY THROUGH AN ARRIVING WAVE. The next group comes at
+	 * `WaveGroupMinGapSeconds` only while the wave's living creatures are at or below `WaveAliveCapGroups` groups'
+	 * worth, and one more than a group is under that for a group of one or more.
+	 *
+	 * AND NOT FEWER, so the wave is never down to its 10% threshold while it arrives:
+	 * `FCataclysmDungeonFloorRules::NextWaveArrivesAtOrBelow` is a tenth of the wave rounded down and a group is a
+	 * tenth rounded up, so one more than a group is above the threshold, and the frame that puts the wave's last
+	 * creature down cannot also bring the next wave in.
+	 *
+	 * @return false when a creature could not be killed, which would make the count wrong.
 	 */
-	int32 LetTheWaveArrive(ACataclysmDungeonGameMode* Mode)
+	bool ThinTheArrivingWave(ACataclysmDungeonGameMode* Mode)
 	{
-		constexpr float OneFrame = 1.0f / 60.0f;
-		for (int32 Frames = 0; Frames <= 1000; ++Frames)
+		const int32 LeftStanding = Mode->WaveGroupSize() + 1;
+		for (const TObjectPtr<ACataclysmEnemyCharacter>& Enemy : Mode->CurrentWave)
+		{
+			if (Mode->WaveStillAlive() <= LeftStanding)
+			{
+				return true;
+			}
+			if (IsValid(Enemy) && !UCataclysmSkillEffects::IsDead(Enemy.Get()) && !KillOutright(Enemy.Get()))
+			{
+				return false;
+			}
+		}
+		return true;
+	}
+
+	/**
+	 * Ticks the game mode in steps of `StepSeconds`, each a new frame, until the arriving wave is all on the floor,
+	 * thinning it before each step when `bThinIt`; returns the steps taken, or -1 if it never finished.
+	 *
+	 * THROUGH `Tick`, THE WAY PLAY DOES IT. Issue #1544 puts a wave down a few creatures a frame, and issue #2992
+	 * (2026-11-28) releases it in `WaveGroupsPerWave` groups with a gap between them, so a test that reads the whole
+	 * wave has to let it arrive first.
+	 *
+	 * THE BOUND IS DERIVED FROM THE CONSTANTS, NOT CHOSEN. A step at least as long as the gap the next group waits
+	 * for puts the released group's next `WaveCreaturesPerFrame` down, and releases the next group in the same call
+	 * once the last is all down, so a wave takes at most one step per frame's share of it plus one per group.
+	 */
+	int32 LetTheWaveArriveInStepsOf(ACataclysmDungeonGameMode* Mode, float StepSeconds, bool bThinIt)
+	{
+		const int32 MostSteps =
+			FMath::DivideAndRoundUp(Mode->CreaturesStillArriving(), ACataclysmDungeonGameMode::WaveCreaturesPerFrame)
+			+ ACataclysmDungeonGameMode::WaveGroupsPerWave + 1;
+		for (int32 Steps = 0; Steps <= MostSteps; ++Steps)
 		{
 			if (Mode->CreaturesStillArriving() == 0)
 			{
-				return Frames;
+				return Steps;
 			}
-			Mode->Tick(OneFrame);
+			if (bThinIt && !ThinTheArrivingWave(Mode))
+			{
+				return -1;
+			}
+			// A NEW FRAME FOR EACH STEP, as play gives it. Issue #1554: the frame a wave began in has had its share.
+			++GFrameCounter;
+			Mode->Tick(StepSeconds);
 		}
-		return -1;
+		return Mode->CreaturesStillArriving() == 0 ? MostSteps + 1 : -1;
+	}
+
+	/**
+	 * Lets the arriving wave finish with NOTHING KILLED, so a test can read the whole of it standing; returns the
+	 * steps taken, or -1 if it never finished.
+	 *
+	 * IN STEPS OF `WaveGroupMaxGapSeconds`, issue #2992 (2026-11-28): with nothing killed the wave's living creatures
+	 * pass the alive cap after `WaveAliveCapGroups` + 1 groups, and every later group comes only at that gap. Each step
+	 * is that gap, so the wave arrives in a few dozen ticks rather than the thousands of one-frame ticks its 72 or
+	 * more seconds would take, and the release each step makes is the one the gap makes in play.
+	 */
+	int32 LetTheWaveArrive(ACataclysmDungeonGameMode* Mode)
+	{
+		return LetTheWaveArriveInStepsOf(Mode, ACataclysmDungeonGameMode::WaveGroupMaxGapSeconds, /*bThinIt=*/false);
+	}
+
+	/**
+	 * Lets the arriving wave finish by THE SHORTEST HONEST PATH, for a test that needs the wave arrived but not
+	 * standing: thinned before each step to one more than a group (`ThinTheArrivingWave`), so each group comes at
+	 * `WaveGroupMinGapSeconds`, in steps of that gap. Issue #2992, 2026-11-28. Returns the steps, or -1.
+	 */
+	int32 HurryTheWaveIn(ACataclysmDungeonGameMode* Mode)
+	{
+		return LetTheWaveArriveInStepsOf(Mode, ACataclysmDungeonGameMode::WaveGroupMinGapSeconds, /*bThinIt=*/true);
 	}
 }
 
@@ -2015,6 +2080,10 @@ bool FCataclysmDungeonModeHordeWavesTest::RunTest(const FString& Parameters)
 	{
 		return false;
 	}
+	// TWICE THE OTHER HORDE TESTS' TENTH, so the first wave is at least ten and its tenth (rule 2, below) is above
+	// zero. Issue #2992 (2026-11-28) halves each pack of a wave, which took this wave from ten or more to nine at a
+	// tenth of the density, and a wave under ten has a threshold of nought.
+	Mode->EnemyScale = 0.2f;
 
 	if (!TestTrue(TEXT("the first floor was reached"), Mode->GoToFloor(1)))
 	{
@@ -2024,7 +2093,9 @@ bool FCataclysmDungeonModeHordeWavesTest::RunTest(const FString& Parameters)
 	// **AND THE WAVE IS LET FINISH ARRIVING, BY TICKING.** Issue #1544 puts a
 	// wave down a few creatures a frame, and everything below reads the whole of
 	// it. `Cataclysm.DungeonMode.AHordeWaveArrivesOverSeveralFramesRatherThanAllInOne`
-	// is the test of the arriving itself.
+	// is the test of the arriving itself. WAITED FOR WITH NOTHING KILLED, at
+	// issue #2992's longest gap (2026-11-28), because everything below reads the
+	// whole wave standing.
 	if (!TestTrue(TEXT("the first wave finished arriving"), LetTheWaveArrive(Mode) >= 0))
 	{
 		return false;
@@ -2251,8 +2322,11 @@ bool FCataclysmDungeonModeHordeWavesTest::RunTest(const FString& Parameters)
 			 Arena->GetPlan().Cells == Before.Cells);
 
 	// **AND THE SECOND WAVE IS LET FINISH ARRIVING TOO**, for the reason the
-	// first one was: the checks below read what it put on the floor.
-	if (!TestTrue(TEXT("the second wave finished arriving"), LetTheWaveArrive(Mode) >= 0))
+	// first one was: the checks below read what it put on the floor. HURRIED,
+	// by issue #2992's shortest honest path (2026-11-28): the checks below read
+	// the FIRST wave's survivors, which are not in `CurrentWave` and are not
+	// touched, and how many the second put down, which killing does not change.
+	if (!TestTrue(TEXT("the second wave finished arriving"), HurryTheWaveIn(Mode) >= 0))
 	{
 		return false;
 	}
@@ -2320,10 +2394,12 @@ bool FCataclysmDungeonModeHordeWaveArrivesOverFramesTest::RunTest(const FString&
 		return false;
 	}
 
-	// A QUARTER OF THE SHIPPED DENSITY, rather than the tenth the other Horde
-	// tests use, so the wave is several times what one frame puts down and the
-	// arriving has frames to be counted over.
-	Mode->EnemyScale = 0.25f;
+	// TWICE THE SHIPPED DENSITY, twice as many packs, each of them halved by
+	// issue #2992 (`FCataclysmFloorBrief::HordeWavePackShare`, 2026-11-28),
+	// rather than the tenth the other Horde tests use: the wave is several times
+	// what one frame puts down, and one of its groups is at least two frames'
+	// worth, so the frame's cap, and not the group's size, is what limits a frame.
+	Mode->EnemyScale = 2.0f;
 
 	if (!TestTrue(TEXT("the first floor was reached"), Mode->GoToFloor(1)))
 	{
@@ -2350,6 +2426,15 @@ bool FCataclysmDungeonModeHordeWaveArrivesOverFramesTest::RunTest(const FString&
 						   "at %d a frame, so spreading it can be seen"),
 					  Whole, PerFrame),
 				  Whole > 2 * PerFrame))
+	{
+		return false;
+	}
+	const int32 GroupSize = Mode->WaveGroupSize();
+	if (!TestTrue(FString::Printf(
+					  TEXT("set-up: a group of the wave is %d creatures, at least two frames' worth at %d a frame, so "
+						   "the frame's cap is what limits a frame"),
+					  GroupSize, PerFrame),
+				  GroupSize >= 2 * PerFrame))
 	{
 		return false;
 	}
@@ -2388,10 +2473,30 @@ bool FCataclysmDungeonModeHordeWaveArrivesOverFramesTest::RunTest(const FString&
 
 	// ---- Frame by frame ----------------------------------------------------
 
+	// **SINCE ISSUE #2992 (2026-11-28) THE WAVE ARRIVES IN GROUPS**, the next
+	// released at least `WaveGroupMinGapSeconds` after the last, so some frames
+	// put nothing down and the wave takes more frames than its creatures need.
+	// What this guards is unchanged: no frame puts down more than
+	// `WaveCreaturesPerFrame`, and every creature the population pass planned
+	// arrives, in order, on its own cell. THE SHORTEST HONEST PATH: what has
+	// arrived is thinned before each frame (`ThinTheArrivingWave`), so each group
+	// comes at the one-second floor rather than at the longest gap. The bound is
+	// the longest gap's, derived from the constants, so a wave held to that gap
+	// still finishes inside it.
 	constexpr float OneFrame = 1.0f / 60.0f;
+	const int32 FramesAGroupMayTake =
+		FMath::CeilToInt(ACataclysmDungeonGameMode::WaveGroupMaxGapSeconds / OneFrame)
+		+ FMath::DivideAndRoundUp(GroupSize, PerFrame) + 1;
+	const int32 MostFrames = ACataclysmDungeonGameMode::WaveGroupsPerWave * FramesAGroupMayTake;
 	int32 Frames = 1;
+	int32 MostInOneFrame = InTheFirstFrame;
 	while (Mode->CreaturesStillArriving() > 0)
 	{
+		if (!ThinTheArrivingWave(Mode))
+		{
+			AddError(TEXT("an arrived creature could not be killed"));
+			return false;
+		}
 		const int32 BeforeThisFrame = Mode->CurrentWave.Num();
 		// A REAL NEXT FRAME, as play gives it. Issue #1554: the frame `GoToFloor`
 		// put the first few down in has had its share, so a `Tick` in that same
@@ -2400,25 +2505,39 @@ bool FCataclysmDungeonModeHordeWaveArrivesOverFramesTest::RunTest(const FString&
 		Mode->Tick(OneFrame);
 		const int32 ThisFrame = Mode->CurrentWave.Num() - BeforeThisFrame;
 		++Frames;
+		MostInOneFrame = FMath::Max(MostInOneFrame, ThisFrame);
 
-		if (ThisFrame < 1 || ThisFrame > PerFrame)
+		if (ThisFrame < 0 || ThisFrame > PerFrame)
 		{
 			AddError(FString::Printf(
-				TEXT("frame %d put %d creatures down; each frame has to put down "
-					 "at least one and at most %d"), Frames, ThisFrame, PerFrame));
+				TEXT("frame %d put %d creatures down; a frame puts down at most %d"),
+				Frames, ThisFrame, PerFrame));
 			return false;
 		}
-		if (Frames > Whole + 1)
+		if (Mode->CurrentWave.Num() > Mode->WaveGroupsReleased() * GroupSize)
 		{
-			AddError(TEXT("the wave was still arriving after more frames than it "
-						  "has creatures"));
+			AddError(FString::Printf(
+				TEXT("frame %d: %d of the wave are on the floor and the %d groups released hold %d"),
+				Frames, Mode->CurrentWave.Num(), Mode->WaveGroupsReleased(),
+				Mode->WaveGroupsReleased() * GroupSize));
+			return false;
+		}
+		if (Frames > MostFrames)
+		{
+			AddError(FString::Printf(
+				TEXT("the wave was still arriving after %d frames, the most %d groups at the longest gap take"),
+				Frames, ACataclysmDungeonGameMode::WaveGroupsPerWave));
 			return false;
 		}
 	}
 
-	TestEqual(FString::Printf(TEXT("a wave of %d at %d a frame took %d frames"),
-							  Whole, PerFrame, Frames),
-			  Frames, FMath::DivideAndRoundUp(Whole, PerFrame));
+	TestTrue(FString::Printf(TEXT("a wave of %d at %d a frame took %d frames, no fewer than the %d the cap allows"),
+							 Whole, PerFrame, Frames, FMath::DivideAndRoundUp(Whole, PerFrame)),
+			 Frames >= FMath::DivideAndRoundUp(Whole, PerFrame));
+	TestEqual(FString::Printf(TEXT("and it came in groups of %d"), GroupSize),
+			  Mode->WaveGroupsReleased(), FMath::DivideAndRoundUp(Whole, GroupSize));
+	TestEqual(TEXT("CONTROL: a group of more than a frame's worth was split, so some frame put down exactly the cap"),
+			  MostInOneFrame, PerFrame);
 
 	// AND THE NEXT WAVE DID NOT COME IN WHILE IT DID. Those frames crossed the
 	// quarter-second wave check more than once.
@@ -2553,7 +2672,9 @@ bool FCataclysmDungeonModeHordeLastWaveIsClearedTest::RunTest(const FString& Par
 
 	// **LET IT FINISH ARRIVING FIRST.** Issue #1544 puts a wave down a few
 	// creatures a frame, and what is counted below is the whole wave, its
-	// Gatekeeper included.
+	// Gatekeeper included. WAITED FOR WITH NOTHING KILLED (issue #2992,
+	// 2026-11-28): the kills below count from the whole wave alive, and must not
+	// take the Gatekeeper.
 	if (!TestTrue(TEXT("the last wave finished arriving"), LetTheWaveArrive(Mode) >= 0))
 	{
 		return false;
@@ -3061,6 +3182,7 @@ bool FCataclysmDungeonModeThrallLeavesTheWaveTest::RunTest(const FString& Parame
 	}
 	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
 
+	// THE WAVE WAITED FOR WITH NOTHING KILLED (issue #2992, 2026-11-28): the test reads the whole wave standing.
 	ACataclysmDungeonGameMode* Mode = SpawnHorde(World, /*Seed=*/4242, /*Floors=*/6);
 	if (!TestNotNull(TEXT("a Horde dungeon game mode spawned"), Mode)
 		|| !TestTrue(TEXT("the first floor was reached"), Mode->GoToFloor(1))
@@ -3313,8 +3435,10 @@ bool FCataclysmDungeonModeHordeFirstFrameTest::RunTest(const FString& Parameters
 	{
 		return false;
 	}
-	// THE DENSITY `AHordeWaveArrivesOverSeveralFramesRatherThanAllInOne` USES, so a wave is several frames' shares.
-	Mode->EnemyScale = 0.25f;
+	// THE DENSITY `AHordeWaveArrivesOverSeveralFramesRatherThanAllInOne` USES, so a wave is several frames' shares, and
+	// since issue #2992 (2026-11-28) so a group of it is at least two, which the shares below need: a group of one
+	// frame's share or less would hide a second share in the start frame behind the group's own size.
+	Mode->EnemyScale = 2.0f;
 	const int32 PerFrame = ACataclysmDungeonGameMode::WaveCreaturesPerFrame;
 	constexpr float OneFrame = 1.0f / 60.0f;
 
@@ -3325,7 +3449,9 @@ bool FCataclysmDungeonModeHordeFirstFrameTest::RunTest(const FString& Parameters
 	}
 	const int32 Whole = Mode->CurrentWave.Num() + Mode->CreaturesStillArriving();
 	if (!TestTrue(FString::Printf(TEXT("set-up: the first wave of %d is more than two frames' shares"), Whole),
-				  Whole > 2 * PerFrame))
+				  Whole > 2 * PerFrame)
+		|| !TestTrue(FString::Printf(TEXT("set-up: and a group of it, %d, is at least two"), Mode->WaveGroupSize()),
+					 Mode->WaveGroupSize() >= 2 * PerFrame))
 	{
 		return false;
 	}
@@ -3340,10 +3466,11 @@ bool FCataclysmDungeonModeHordeFirstFrameTest::RunTest(const FString& Parameters
 	TestEqual(TEXT("and the next frame puts down the next share"), AfterTheNextFrame, 2 * PerFrame);
 
 	// ---- CONTROL: a later wave, begun inside Tick ---------------------------
-	for (int32 Frames = 0; Frames <= 1000 && Mode->CreaturesStillArriving() > 0; ++Frames)
+	// THE FIRST WAVE FINISHED BY THE SHORTEST HONEST PATH (issue #2992, 2026-11-28): thinned as it arrives, so each
+	// group comes at the one-second floor; every creature of it is killed below in any case.
+	if (!TestTrue(TEXT("set-up: the first wave finished arriving"), HurryTheWaveIn(Mode) >= 0))
 	{
-		++GFrameCounter;
-		Mode->Tick(OneFrame);
+		return false;
 	}
 	TArray<ACataclysmEnemyCharacter*> FirstWave;
 	for (const TObjectPtr<ACataclysmEnemyCharacter>& Enemy : Mode->CurrentWave)
@@ -3365,7 +3492,9 @@ bool FCataclysmDungeonModeHordeFirstFrameTest::RunTest(const FString& Parameters
 	}
 	const int32 InItsFirstFrame = Mode->CurrentWave.Num();
 	if (!TestTrue(TEXT("set-up: the second wave is more than two frames' shares"),
-				  InItsFirstFrame + Mode->CreaturesStillArriving() > 2 * PerFrame))
+				  InItsFirstFrame + Mode->CreaturesStillArriving() > 2 * PerFrame)
+		|| !TestTrue(FString::Printf(TEXT("set-up: and a group of it, %d, is at least two"), Mode->WaveGroupSize()),
+					 Mode->WaveGroupSize() >= 2 * PerFrame))
 	{
 		return false;
 	}
@@ -3376,6 +3505,611 @@ bool FCataclysmDungeonModeHordeFirstFrameTest::RunTest(const FString& Parameters
 							InItsFirstFrame, InItsSecondFrame));
 	TestEqual(TEXT("CONTROL: a later wave puts down one share in the frame it begins"), InItsFirstFrame, PerFrame);
 	TestEqual(TEXT("CONTROL: and the next share in the next frame, as before"), InItsSecondFrame, 2 * PerFrame);
+	return true;
+}
+
+// ---------------------------------------------------------------------------
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmHordeWaveIsHalfTest,
+	"Cataclysm.DungeonMode.AHordeWaveIsHalfWhatTheArenaWouldPlaceOtherwise",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * Issue #2992, the owner's rulings of 2026-11-28: a Horde wave places half the creatures, by halving EACH PACK ("Halve
+ * pack size (Rec.)"). A Horde arena's population is asked twice from the same plan, density and brief, once as it is
+ * and once with `bWaveWalksIn` off. Every pack of the wave is no bigger than half its kind's size in the roster,
+ * rounded down and at least one, and some pack of ten Imps came out at exactly five, so the halving is not overdone.
+ * THE CONTROL: the same arena with the wave off has a pack bigger than that half, so the check can see a full pack. And
+ * the wave asks for the same count as the arena otherwise would (`Wanted`), which is what keeps as many packs.
+ */
+bool FCataclysmHordeWaveIsHalfTest::RunTest(const FString&)
+{
+	using namespace CataclysmDungeonModeTest;
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a world"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+	ACataclysmDungeonGameMode* Mode = SpawnHorde(World, /*Seed=*/4242, /*Floors=*/6);
+	if (!TestNotNull(TEXT("a Horde dungeon game mode spawned"), Mode))
+	{
+		return false;
+	}
+	Mode->EnemyScale = 1.0f;
+	if (!TestTrue(TEXT("the first floor was reached"), Mode->GoToFloor(1)))
+	{
+		return false;
+	}
+	ACataclysmDungeonFloor* Arena = Mode->CurrentFloor;
+	if (!TestNotNull(TEXT("it built an arena"), Arena)
+		|| !TestTrue(TEXT("set-up: its wave walks in"), Mode->FloorBrief.bWaveWalksIn))
+	{
+		return false;
+	}
+	FCataclysmFloorBrief Plain = Mode->FloorBrief;
+	Plain.bWaveWalksIn = false;
+	const float Scale = Mode->ChooseEnemyScale();
+	const FCataclysmFloorPopulation Wave = FCataclysmFloorPopulator::Populate(Arena->GetPlan(), Scale, Mode->FloorBrief);
+	const FCataclysmFloorPopulation Ordinary = FCataclysmFloorPopulator::Populate(Arena->GetPlan(), Scale, Plain);
+
+	// EACH PACK'S MEMBERS BY CREATURE, the escort left out: it is one creature, is not halved, and is not a pack kind.
+	const TArray<FCataclysmFloorPopulator::FPackKind>& Kinds =
+		FCataclysmFloorPopulator::PackKindsFor(Mode->FloorBrief.Cataclysm);
+	const auto FullSizeOf = [&Kinds](ECataclysmDungeonCreature Creature) -> int32
+	{
+		for (const FCataclysmFloorPopulator::FPackKind& Kind : Kinds)
+		{
+			if (Kind.Creature == Creature)
+			{
+				return Kind.Count;
+			}
+		}
+		return 0;
+	};
+	struct FPackSeen
+	{
+		ECataclysmDungeonCreature Creature = ECataclysmDungeonCreature::Imp;
+		int32 Members = 0;
+	};
+	const auto PacksOf = [&FullSizeOf](const FCataclysmFloorPopulation& Population)
+	{
+		TMap<int32, FPackSeen> Packs;
+		for (const FCataclysmEnemyPlacement& Placement : Population.Enemies)
+		{
+			if (Placement.Pack == INDEX_NONE || FullSizeOf(Placement.Creature) <= 0)
+			{
+				continue;
+			}
+			FPackSeen& Seen = Packs.FindOrAdd(Placement.Pack);
+			Seen.Creature = Placement.Creature;
+			++Seen.Members;
+		}
+		return Packs;
+	};
+	const TMap<int32, FPackSeen> WavePacks = PacksOf(Wave);
+	const TMap<int32, FPackSeen> OrdinaryPacks = PacksOf(Ordinary);
+	AddInfo(FString::Printf(TEXT("HORDE WAVE: %d creatures in %d packs; the same arena as an ordinary floor: %d in %d; "
+								 "both asked for %d and %d"),
+							Wave.Enemies.Num(), Wave.PackCount, Ordinary.Enemies.Num(), Ordinary.PackCount, Wave.Wanted,
+							Ordinary.Wanted));
+	if (!TestTrue(TEXT("set-up: the wave has packs to read"), WavePacks.Num() >= 5)
+		|| !TestEqual(TEXT("set-up: the roster's largest pack is ten Imps"),
+					  FullSizeOf(ECataclysmDungeonCreature::Imp), 10))
+	{
+		return false;
+	}
+
+	bool bAnImpPackOfFive = false;
+	for (const TPair<int32, FPackSeen>& Pack : WavePacks)
+	{
+		const int32 Half = FMath::Max(1, FullSizeOf(Pack.Value.Creature) / 2);
+		if (Pack.Value.Members > Half)
+		{
+			AddError(FString::Printf(TEXT("a wave's pack %d holds %d, more than half its kind's %d, rounded down"),
+									 Pack.Key, Pack.Value.Members, FullSizeOf(Pack.Value.Creature)));
+		}
+		bAnImpPackOfFive |= Pack.Value.Creature == ECataclysmDungeonCreature::Imp && Pack.Value.Members == 5;
+	}
+	TestTrue(TEXT("**and a pack of ten Imps came out at exactly five, so the halving is not overdone**"), bAnImpPackOfFive);
+
+	bool bAFullPack = false;
+	for (const TPair<int32, FPackSeen>& Pack : OrdinaryPacks)
+	{
+		bAFullPack |= Pack.Value.Members > FMath::Max(1, FullSizeOf(Pack.Value.Creature) / 2);
+	}
+	TestTrue(TEXT("CONTROL: the same arena with the wave off has a pack bigger than half its kind"), bAFullPack);
+
+	TestEqual(TEXT("and the wave asks for the arena's own count, which is what keeps as many packs"), Wave.Wanted,
+			  Ordinary.Wanted);
+	TestTrue(TEXT("and it places fewer creatures than the arena with the wave off"),
+			 Wave.Enemies.Num() < Ordinary.Enemies.Num());
+	return true;
+}
+
+
+// ---------------------------------------------------------------------------
+// A Horde wave arrives in groups, released by how many of it are still alive. Issue #2992, 2026-11-28
+// ---------------------------------------------------------------------------
+
+namespace CataclysmDungeonModeTest
+{
+	/** One frame at sixty a second, the step the group tests below measure time in. Issue #2992. */
+	constexpr float GroupTestFrameSeconds = 1.0f / 60.0f;
+
+	/**
+	 * A Horde dungeon's floor 1, its wave begun and its first group released. Issue #2992.
+	 *
+	 * AT TWICE THE SHIPPED DENSITY, twice as many packs, each halved (`FCataclysmFloorBrief::HordeWavePackShare`), so a
+	 * group is several creatures and the wave has more groups than the alive cap holds.
+	 */
+	ACataclysmDungeonGameMode* AHordeWaveBegun(FAutomationTestBase& Test, UWorld* World)
+	{
+		ACataclysmDungeonGameMode* Mode = SpawnHorde(World, /*Seed=*/4242, /*Floors=*/6);
+		if (!Test.TestNotNull(TEXT("a Horde dungeon game mode spawned"), Mode))
+		{
+			return nullptr;
+		}
+		Mode->EnemyScale = 2.0f;
+		if (!Test.TestTrue(TEXT("the first floor was reached"), Mode->GoToFloor(1))
+			|| !Test.TestEqual(TEXT("set-up: the wave's first group was released as it began"),
+							   Mode->WaveGroupsReleased(), 1))
+		{
+			return nullptr;
+		}
+		return Mode;
+	}
+
+	/**
+	 * Ticks one frame, a new one, and keeps `SinceRelease` as the game mode keeps its own time since the last group:
+	 * added to by the frame's seconds, in the same float arithmetic, and set back to zero in a frame that released a
+	 * group. So "a frame short of the gap" below is the game's own figure and not one near it.
+	 */
+	void TickOneFrameCountingFromTheRelease(ACataclysmDungeonGameMode* Mode, float& SinceRelease)
+	{
+		const int32 Before = Mode->WaveGroupsReleased();
+		++GFrameCounter;
+		Mode->Tick(GroupTestFrameSeconds);
+		const float Next = SinceRelease + GroupTestFrameSeconds;
+		SinceRelease = Mode->WaveGroupsReleased() != Before ? 0.0f : Next;
+	}
+
+	/**
+	 * Ticks a frame at a time until every creature of the groups released so far is on the floor; returns the frames,
+	 * or -1. Bounded by the frames one group's creatures take at `WaveCreaturesPerFrame` a frame.
+	 */
+	int32 PutDownTheReleasedGroups(ACataclysmDungeonGameMode* Mode, int32 Whole, float& SinceRelease)
+	{
+		const int32 MostFrames =
+			FMath::DivideAndRoundUp(Mode->WaveGroupSize(), ACataclysmDungeonGameMode::WaveCreaturesPerFrame) + 1;
+		for (int32 Frames = 0; Frames <= MostFrames; ++Frames)
+		{
+			const int32 Released = FMath::Min(Mode->WaveGroupsReleased() * Mode->WaveGroupSize(), Whole);
+			if (Whole - Mode->CreaturesStillArriving() >= Released)
+			{
+				return Frames;
+			}
+			TickOneFrameCountingFromTheRelease(Mode, SinceRelease);
+		}
+		return -1;
+	}
+
+	/**
+	 * Lets groups arrive with NOTHING KILLED until the wave's living creatures are past the alive cap: `WaveAliveCapGroups`
+	 * + 1 groups released and all on the floor. Until then each group comes at the one-second floor, because what is
+	 * alive is at or under the cap. Issue #2992.
+	 */
+	bool PassTheAliveCap(FAutomationTestBase& Test, ACataclysmDungeonGameMode* Mode, int32 Whole, float& SinceRelease)
+	{
+		using GameModeClass = ACataclysmDungeonGameMode;
+		const int32 Group = Mode->WaveGroupSize();
+		const int32 GroupsPastTheCap = GameModeClass::WaveAliveCapGroups + 1;
+		if (!Test.TestTrue(FString::Printf(TEXT("set-up: the wave of %d holds more than %d groups of %d"), Whole,
+										   GroupsPastTheCap, Group),
+						   Whole > GroupsPastTheCap * Group)
+			|| !Test.TestTrue(TEXT("set-up: the first group was put down"), PutDownTheReleasedGroups(Mode, Whole, SinceRelease) >= 0))
+		{
+			return false;
+		}
+		const int32 MostFrames = GroupsPastTheCap
+			* (FMath::CeilToInt(GameModeClass::WaveGroupMinGapSeconds / GroupTestFrameSeconds)
+			   + FMath::DivideAndRoundUp(Group, GameModeClass::WaveCreaturesPerFrame) + 1);
+		for (int32 Frames = 0; Frames <= MostFrames && Mode->WaveGroupsReleased() < GroupsPastTheCap; ++Frames)
+		{
+			TickOneFrameCountingFromTheRelease(Mode, SinceRelease);
+		}
+		return Test.TestEqual(TEXT("set-up: with nothing killed, groups came at the floor until the cap was passed"),
+							  Mode->WaveGroupsReleased(), GroupsPastTheCap)
+			&& Test.TestTrue(TEXT("set-up: and the last of them was put down"),
+							 PutDownTheReleasedGroups(Mode, Whole, SinceRelease) >= 0)
+			&& Test.TestEqual(TEXT("set-up: every creature of those groups is alive"), Mode->WaveStillAlive(),
+							  GroupsPastTheCap * Group)
+			&& Test.TestTrue(TEXT("set-up: which is above the alive cap"),
+							 Mode->WaveStillAlive() > GameModeClass::WaveAliveCapGroups * Group);
+	}
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmHordeGroupFastKillTest,
+	"Cataclysm.DungeonMode.AHordeWavesNextGroupComesAtTheOneSecondFloorWhenItsCreaturesAreKilled",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * Issue #2992, 2026-11-28: the owner asked that a wave "spawns them faster" when the player kills quickly. GUARDS THE
+ * FLOOR: with every arrived creature killed, the next group comes once `WaveGroupMinGapSeconds` have passed since the
+ * last, and not before. THE CONTROL is the frame short of the floor, at which nothing is released with the wave
+ * already dead, so the release is the gap's and not the kill's alone.
+ */
+bool FCataclysmHordeGroupFastKillTest::RunTest(const FString& Parameters)
+{
+	using namespace CataclysmDungeonModeTest;
+
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a test world was created"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+
+	ACataclysmDungeonGameMode* Mode = AHordeWaveBegun(*this, World);
+	if (!Mode)
+	{
+		return false;
+	}
+	const int32 Whole = Mode->CurrentWave.Num() + Mode->CreaturesStillArriving();
+	const int32 Group = Mode->WaveGroupSize();
+	float SinceRelease = 0.0f;
+	if (!TestTrue(FString::Printf(TEXT("set-up: the wave of %d has a second group after its first of %d"), Whole, Group),
+				  Whole > Group)
+		|| !TestTrue(TEXT("set-up: the first group was put down"), PutDownTheReleasedGroups(Mode, Whole, SinceRelease) >= 0)
+		|| !TestEqual(TEXT("set-up: the whole first group is on the floor"), Mode->CurrentWave.Num(), Group))
+	{
+		return false;
+	}
+
+	// EVERY ARRIVED CREATURE KILLED, as fast as a player can.
+	for (const TObjectPtr<ACataclysmEnemyCharacter>& Enemy : Mode->CurrentWave)
+	{
+		if (!TestTrue(TEXT("an arrived creature was killed"), KillOutright(Enemy.Get())))
+		{
+			return false;
+		}
+	}
+	TestEqual(TEXT("set-up: none of the wave is alive"), Mode->WaveStillAlive(), 0);
+
+	// CONTROL: A FRAME SHORT OF THE FLOOR, NOTHING.
+	while (SinceRelease + GroupTestFrameSeconds < ACataclysmDungeonGameMode::WaveGroupMinGapSeconds)
+	{
+		TickOneFrameCountingFromTheRelease(Mode, SinceRelease);
+		if (Mode->WaveGroupsReleased() != 1)
+		{
+			AddError(FString::Printf(TEXT("a group was released %.3f s after the last, under the %.1f s floor"),
+									 SinceRelease, ACataclysmDungeonGameMode::WaveGroupMinGapSeconds));
+			return false;
+		}
+	}
+	TestEqual(FString::Printf(TEXT("CONTROL: %.3f s after the first group, a frame short of the floor, no second group"),
+							  SinceRelease),
+			  Mode->WaveGroupsReleased(), 1);
+
+	// THE NEXT FRAME REACHES IT.
+	TickOneFrameCountingFromTheRelease(Mode, SinceRelease);
+	TestEqual(TEXT("**with everything killed, the next group comes at the one-second floor**"),
+			  Mode->WaveGroupsReleased(), 2);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmHordeGroupLongestGapTest,
+	"Cataclysm.DungeonMode.AHordeWavesNextGroupComesAtTheLongestGapWhenNothingIsKilled",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * Issue #2992, 2026-11-28: the owner asked that a wave slow when "it's taking you 5-10 seconds to clear some enemies".
+ * GUARDS THE CEILING: with nothing killed, once the wave's living creatures are past the alive cap the next group comes
+ * when `WaveGroupMaxGapSeconds` have passed, so a wave cannot stall, and not before. THE CONTROL is the frame short of
+ * the gap, at which nothing has come.
+ */
+bool FCataclysmHordeGroupLongestGapTest::RunTest(const FString& Parameters)
+{
+	using namespace CataclysmDungeonModeTest;
+
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a test world was created"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+
+	ACataclysmDungeonGameMode* Mode = AHordeWaveBegun(*this, World);
+	if (!Mode)
+	{
+		return false;
+	}
+	const int32 Whole = Mode->CurrentWave.Num() + Mode->CreaturesStillArriving();
+	float SinceRelease = 0.0f;
+	if (!PassTheAliveCap(*this, Mode, Whole, SinceRelease))
+	{
+		return false;
+	}
+	const int32 Released = Mode->WaveGroupsReleased();
+
+	// CONTROL: A FRAME SHORT OF THE LONGEST GAP, NOTHING.
+	while (SinceRelease + GroupTestFrameSeconds < ACataclysmDungeonGameMode::WaveGroupMaxGapSeconds)
+	{
+		TickOneFrameCountingFromTheRelease(Mode, SinceRelease);
+		if (Mode->WaveGroupsReleased() != Released)
+		{
+			AddError(FString::Printf(TEXT("with nothing killed a group came %.3f s after the last, under the %.1f s gap"),
+									 SinceRelease, ACataclysmDungeonGameMode::WaveGroupMaxGapSeconds));
+			return false;
+		}
+	}
+	TestEqual(FString::Printf(TEXT("CONTROL: %.3f s after the last group, a frame short of the gap, nothing came"),
+							  SinceRelease),
+			  Mode->WaveGroupsReleased(), Released);
+
+	// THE NEXT FRAME REACHES IT, WHATEVER IS ALIVE.
+	TickOneFrameCountingFromTheRelease(Mode, SinceRelease);
+	TestEqual(TEXT("**with nothing killed, the next group comes at the longest gap**"),
+			  Mode->WaveGroupsReleased(), Released + 1);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmHordeGroupAliveCapTest,
+	"Cataclysm.DungeonMode.AHordeWaveHoldsItsNextGroupWhileTooManyAreAlivePastTheOneSecondFloor",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * Issue #2992, 2026-11-28. GUARDS THE ALIVE CAP: the one-second floor is not enough on its own. With more of the wave
+ * alive than `WaveAliveCapGroups` groups' worth and nothing killed, no group comes at twice the floor. THE CONTROL kills
+ * the wave down to the cap at that same moment, and the next frame releases a group, so the cap is what held it.
+ */
+bool FCataclysmHordeGroupAliveCapTest::RunTest(const FString& Parameters)
+{
+	using namespace CataclysmDungeonModeTest;
+
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a test world was created"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+
+	ACataclysmDungeonGameMode* Mode = AHordeWaveBegun(*this, World);
+	if (!Mode)
+	{
+		return false;
+	}
+	const int32 Whole = Mode->CurrentWave.Num() + Mode->CreaturesStillArriving();
+	const int32 Group = Mode->WaveGroupSize();
+	float SinceRelease = 0.0f;
+	if (!PassTheAliveCap(*this, Mode, Whole, SinceRelease))
+	{
+		return false;
+	}
+	const int32 Released = Mode->WaveGroupsReleased();
+
+	// TWICE THE FLOOR, NOTHING KILLED.
+	while (SinceRelease + GroupTestFrameSeconds < 2.0f * ACataclysmDungeonGameMode::WaveGroupMinGapSeconds)
+	{
+		TickOneFrameCountingFromTheRelease(Mode, SinceRelease);
+		if (Mode->WaveGroupsReleased() != Released)
+		{
+			AddError(FString::Printf(TEXT("a group came %.3f s after the last with %d alive, above the cap of %d"),
+									 SinceRelease, Mode->WaveStillAlive(),
+									 ACataclysmDungeonGameMode::WaveAliveCapGroups * Group));
+			return false;
+		}
+	}
+	TestTrue(FString::Printf(TEXT("set-up: %.3f s have passed since the last group, past the floor"), SinceRelease),
+			 SinceRelease >= ACataclysmDungeonGameMode::WaveGroupMinGapSeconds);
+	TestEqual(FString::Printf(TEXT("**with %d alive, above the cap of %d, no group came past the floor**"),
+							  Mode->WaveStillAlive(), ACataclysmDungeonGameMode::WaveAliveCapGroups * Group),
+			  Mode->WaveGroupsReleased(), Released);
+
+	// CONTROL: KILLED DOWN TO THE CAP, THE NEXT FRAME RELEASES ONE.
+	for (const TObjectPtr<ACataclysmEnemyCharacter>& Enemy : Mode->CurrentWave)
+	{
+		if (Mode->WaveStillAlive() <= ACataclysmDungeonGameMode::WaveAliveCapGroups * Group)
+		{
+			break;
+		}
+		if (!TestTrue(TEXT("a creature of the wave was killed"), KillOutright(Enemy.Get())))
+		{
+			return false;
+		}
+	}
+	TestEqual(TEXT("set-up: the wave is down to the cap"), Mode->WaveStillAlive(),
+			  ACataclysmDungeonGameMode::WaveAliveCapGroups * Group);
+	TickOneFrameCountingFromTheRelease(Mode, SinceRelease);
+	TestEqual(TEXT("CONTROL: at the cap, the next frame releases the next group"), Mode->WaveGroupsReleased(),
+			  Released + 1);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmHordeGroupNotJudgedMidTrickleTest,
+	"Cataclysm.DungeonMode.AHordeWaveIsNotJudgedFinishedWhileItsGroupsAreStillArriving",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * Issue #2992, 2026-11-28. GUARDS THE JUDGEMENT AGAINST THE TRICKLE: with groups, a fast player can have every creature
+ * that has arrived dead while most of the wave is still to come. `ShouldTheNextWaveArrive` must answer false all the way
+ * through, and no frame may bring the next wave in. Every arrived creature is killed before each frame while more than
+ * one frame's share is still to come, so no frame can finish the wave. THE CONTROL, in a world of its own: the same
+ * wave let finish arriving and then all killed is judged finished, so the false answers are the trickle's and not a
+ * judgement that never says yes.
+ */
+bool FCataclysmHordeGroupNotJudgedMidTrickleTest::RunTest(const FString& Parameters)
+{
+	using namespace CataclysmDungeonModeTest;
+	const int32 PerFrame = ACataclysmDungeonGameMode::WaveCreaturesPerFrame;
+
+	// ---- CONTROL: arrived and all dead is finished ------------------------
+	{
+		UWorld* ControlWorld = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+		if (!TestNotNull(TEXT("a control world was created"), ControlWorld))
+		{
+			return false;
+		}
+		ON_SCOPE_EXIT { ControlWorld->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+		ACataclysmDungeonGameMode* Control = AHordeWaveBegun(*this, ControlWorld);
+		if (!Control
+			|| !TestTrue(TEXT("set-up: the control's wave finished arriving"), HurryTheWaveIn(Control) >= 0)
+			|| !TestEqual(TEXT("set-up: and the next did not come"), Control->WavesArrived, 1))
+		{
+			return false;
+		}
+		for (const TObjectPtr<ACataclysmEnemyCharacter>& Enemy : Control->CurrentWave)
+		{
+			if (!TestTrue(TEXT("a creature of the control's wave was killed"), KillOutright(Enemy.Get())))
+			{
+				return false;
+			}
+		}
+		TestTrue(TEXT("CONTROL: the wave all arrived and all dead is judged finished"),
+				 Control->ShouldTheNextWaveArrive());
+	}
+
+	// ---- The trickle -------------------------------------------------------
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a test world was created"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+
+	ACataclysmDungeonGameMode* Mode = AHordeWaveBegun(*this, World);
+	if (!Mode)
+	{
+		return false;
+	}
+	const int32 Group = Mode->WaveGroupSize();
+	const int32 MostFrames = ACataclysmDungeonGameMode::WaveGroupsPerWave
+		* (FMath::CeilToInt(ACataclysmDungeonGameMode::WaveGroupMinGapSeconds / GroupTestFrameSeconds)
+		   + FMath::DivideAndRoundUp(Group, PerFrame) + 1);
+	int32 FramesJudged = 0;
+	while (Mode->CreaturesStillArriving() > PerFrame)
+	{
+		for (const TObjectPtr<ACataclysmEnemyCharacter>& Enemy : Mode->CurrentWave)
+		{
+			if (IsValid(Enemy) && !UCataclysmSkillEffects::IsDead(Enemy.Get()) && !KillOutright(Enemy.Get()))
+			{
+				AddError(TEXT("an arrived creature could not be killed"));
+				return false;
+			}
+		}
+		if (Mode->WaveStillAlive() != 0 || Mode->ShouldTheNextWaveArrive())
+		{
+			AddError(FString::Printf(
+				TEXT("with %d alive and %d still to arrive, the wave was judged finished"),
+				Mode->WaveStillAlive(), Mode->CreaturesStillArriving()));
+			return false;
+		}
+		++FramesJudged;
+		++GFrameCounter;
+		Mode->Tick(GroupTestFrameSeconds);
+		if (Mode->WavesArrived != 1)
+		{
+			AddError(FString::Printf(TEXT("the next wave came in while %d of this one were still to arrive"),
+									 Mode->CreaturesStillArriving()));
+			return false;
+		}
+		if (FramesJudged > MostFrames)
+		{
+			AddError(TEXT("the wave was still arriving after the most frames its groups at the floor take"));
+			return false;
+		}
+	}
+	AddInfo(FString::Printf(TEXT("MID-TRICKLE: judged over %d frames and %d groups with everything arrived dead"),
+							FramesJudged, Mode->WaveGroupsReleased()));
+	TestTrue(TEXT("set-up: more than one group arrived while it was judged"), Mode->WaveGroupsReleased() > 1);
+
+	// AND ONCE MORE WITH THE LAST FEW STILL TO COME.
+	for (const TObjectPtr<ACataclysmEnemyCharacter>& Enemy : Mode->CurrentWave)
+	{
+		KillOutright(Enemy.Get());
+	}
+	TestTrue(TEXT("set-up: some of the wave is still to arrive"), Mode->CreaturesStillArriving() > 0);
+	TestEqual(TEXT("set-up: and none of what arrived is alive"), Mode->WaveStillAlive(), 0);
+	TestFalse(TEXT("**a wave still arriving is not judged finished, however much of it is dead**"),
+			  Mode->ShouldTheNextWaveArrive());
+	TestEqual(TEXT("and only the first wave has arrived"), Mode->WavesArrived, 1);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmHordeGroupPerFrameCapTest,
+	"Cataclysm.DungeonMode.AHordeWavesGroupsArePutDownNoMoreThanTheFramesShareAtATime",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * Issue #2992, 2026-11-28. GUARDS ISSUE #1544'S CAP UNDER GROUPS: a released group is more than one frame's share, and
+ * no single `Tick` puts down more than `WaveCreaturesPerFrame`, measured as the change in `CurrentWave.Num()` across each
+ * tick of the whole arrival. The wave is thinned before each frame so groups come at the one-second floor, the shortest
+ * honest path. THE CONTROL: some frame puts down exactly the cap, so a group larger than a frame was split by it, and the
+ * check could see a frame at the limit.
+ */
+bool FCataclysmHordeGroupPerFrameCapTest::RunTest(const FString& Parameters)
+{
+	using namespace CataclysmDungeonModeTest;
+	const int32 PerFrame = ACataclysmDungeonGameMode::WaveCreaturesPerFrame;
+
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a test world was created"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+
+	ACataclysmDungeonGameMode* Mode = AHordeWaveBegun(*this, World);
+	if (!Mode)
+	{
+		return false;
+	}
+	const int32 Whole = Mode->CurrentWave.Num() + Mode->CreaturesStillArriving();
+	const int32 Group = Mode->WaveGroupSize();
+	if (!TestTrue(FString::Printf(TEXT("set-up: a group of %d is more than one frame's share of %d"), Group, PerFrame),
+				  Group > PerFrame))
+	{
+		return false;
+	}
+	const int32 InTheFirstFrame = Mode->CurrentWave.Num();
+	int32 MostInOneFrame = InTheFirstFrame;
+	const int32 MostFrames = ACataclysmDungeonGameMode::WaveGroupsPerWave
+		* (FMath::CeilToInt(ACataclysmDungeonGameMode::WaveGroupMaxGapSeconds / GroupTestFrameSeconds)
+		   + FMath::DivideAndRoundUp(Group, PerFrame) + 1);
+	int32 Frames = 0;
+	while (Mode->CreaturesStillArriving() > 0)
+	{
+		if (!ThinTheArrivingWave(Mode))
+		{
+			AddError(TEXT("an arrived creature could not be killed"));
+			return false;
+		}
+		const int32 Before = Mode->CurrentWave.Num();
+		++GFrameCounter;
+		Mode->Tick(GroupTestFrameSeconds);
+		++Frames;
+		const int32 ThisFrame = Mode->CurrentWave.Num() - Before;
+		MostInOneFrame = FMath::Max(MostInOneFrame, ThisFrame);
+		if (ThisFrame < 0 || ThisFrame > PerFrame)
+		{
+			AddError(FString::Printf(TEXT("frame %d put %d down; a frame puts down at most %d"), Frames, ThisFrame,
+									 PerFrame));
+			return false;
+		}
+		if (Frames > MostFrames)
+		{
+			AddError(TEXT("the wave was still arriving after the most frames its groups at the longest gap take"));
+			return false;
+		}
+	}
+	AddInfo(FString::Printf(TEXT("PER-FRAME CAP: a wave of %d in groups of %d over %d frames, at most %d in one"), Whole,
+							Group, Frames, MostInOneFrame));
+	TestTrue(FString::Printf(TEXT("the frame the wave began in put down %d, at most %d"), InTheFirstFrame, PerFrame),
+			 InTheFirstFrame <= PerFrame);
+	TestTrue(TEXT("**no frame put down more than the frame's share**"), MostInOneFrame <= PerFrame);
+	TestEqual(TEXT("CONTROL: some frame put down exactly the frame's share"), MostInOneFrame, PerFrame);
+	TestEqual(TEXT("and every creature the wave planned arrived"), Mode->CurrentWave.Num(), Whole);
+	TestEqual(TEXT("and only the first wave has arrived"), Mode->WavesArrived, 1);
 	return true;
 }
 

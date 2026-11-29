@@ -1,6 +1,8 @@
 // Copyright Stephen Dubois. All Rights Reserved.
 
 #include "AbilitySystem/CataclysmSkillShape.h"
+// For `UCataclysmAilments::KindNamedInASkillRow`, which checks a `GroundAilment` (issue #2972).
+#include "AbilitySystem/CataclysmAilments.h"
 #include "Cataclysm.h"
 #include "GameplayTagsManager.h"
 
@@ -51,6 +53,101 @@ namespace
 		{ ECataclysmMovementMode::Recall, TEXT("Recall") },
 		{ ECataclysmMovementMode::Flicker, TEXT("Flicker") },
 	};
+}
+
+/**
+ * The W6 `Grants` vocabulary, the War weapon skills (issue #2972, ruled 2026-11-28). NAMED RATHER THAN ANONYMOUS, because
+ * a unity build joins .cpp files and their anonymous namespaces with them.
+ */
+namespace CataclysmSkillShapeGrants
+{
+	/**
+	 * The stats a self buff may grant, as the pipeline names them. `damage` goes to the skill-scoped modifiers
+	 * (`UCataclysmAbilitySystemComponent::AddStatModifier`); every other one is an attribute's stat line. THE SAME LIST AS
+	 * `GRANT_STATS` IN `tools/generate_datatables.py`, which `tools/tests/test_war_skills_grants.py` compares.
+	 */
+	static const TCHAR* const GrantStatNames[] = {
+		TEXT("armor"), TEXT("attack_speed"), TEXT("evasion"), TEXT("block_chance"), TEXT("damage_reduction"),
+		TEXT("damage_taken"), TEXT("damage"),
+	};
+
+	/** The kinds, the passive table's `ValueKind` words, and the bucket each names. `removed` is not a grant. */
+	struct FGrantKindName
+	{
+		const TCHAR* Name;
+		ECataclysmStatBucket Bucket;
+	};
+
+	static const FGrantKindName GrantKindNames[] = {
+		{ TEXT("flat"),      ECataclysmStatBucket::Flat },
+		{ TEXT("increased"), ECataclysmStatBucket::Increased },
+		{ TEXT("more"),      ECataclysmStatBucket::More },
+	};
+
+	/**
+	 * Read one `stat:kind:value` entry. False, with the reason, for anything not three parts, a stat or a kind outside
+	 * the two lists above, a figure that is not a number, or a figure of nought, which grants nothing.
+	 */
+	static bool ReadGrant(const FString& Piece, FCataclysmSkillGrant& Out, FString& OutProblem)
+	{
+		TArray<FString> Parts;
+		Piece.ParseIntoArray(Parts, TEXT(":"), /*InCullEmpty=*/false);
+		const FString Entry = Piece.TrimStartAndEnd();
+		if (Parts.Num() != 3)
+		{
+			OutProblem = FString::Printf(TEXT("Grants entry %s is not stat:kind:value"), *Entry);
+			return false;
+		}
+		for (FString& Part : Parts)
+		{
+			Part.TrimStartAndEndInline();
+		}
+
+		bool bStatKnown = false;
+		for (const TCHAR* const Name : GrantStatNames)
+		{
+			if (Parts[0].Equals(Name, ESearchCase::IgnoreCase))
+			{
+				Out.Stat = FName(Name);
+				bStatKnown = true;
+				break;
+			}
+		}
+		if (!bStatKnown)
+		{
+			OutProblem = FString::Printf(TEXT("Grants entry %s names no stat a buff may grant"), *Entry);
+			return false;
+		}
+
+		bool bKindKnown = false;
+		for (const FGrantKindName& Kind : GrantKindNames)
+		{
+			if (Parts[1].Equals(Kind.Name, ESearchCase::IgnoreCase))
+			{
+				Out.Bucket = Kind.Bucket;
+				bKindKnown = true;
+				break;
+			}
+		}
+		if (!bKindKnown)
+		{
+			OutProblem = FString::Printf(TEXT("Grants entry %s names no kind (flat, increased or more)"), *Entry);
+			return false;
+		}
+
+		if (Parts[2].IsEmpty() || !Parts[2].IsNumeric())
+		{
+			OutProblem = FString::Printf(TEXT("Grants entry %s: %s is not a number"), *Entry, *Parts[2]);
+			return false;
+		}
+		Out.Value = FCString::Atof(*Parts[2]);
+		if (Out.Value == 0.0f)
+		{
+			OutProblem = FString::Printf(TEXT("Grants entry %s grants nothing"), *Entry);
+			return false;
+		}
+		return true;
+	}
 }
 
 ECataclysmSkillShape UCataclysmSkillShapes::ShapeFromName(const FString& ShapeName)
@@ -238,6 +335,12 @@ FCataclysmSkillShapeParams UCataclysmSkillShapes::ParseParams(
 			TEXT("RisesAs"),
 			// AND WHAT AN AURA'S ALLIES CANNOT BE, on 2026-11-25 for War's Blood and Iron: "Slow", in `Immune`'s words.
 			TEXT("AllyImmune"),
+			// AND WHAT A SELF BUFF GRANTS, on 2026-11-28 for the War weapon skills' W6 (issue #2972): a list of
+			// `stat:kind:value`, read below entry by entry, as `Minions` is.
+			TEXT("Grants"),
+			// AND WHAT A SKILL'S OWN GROUND LAYS, on 2026-11-28 for the War Greatsword's Sundering Throw (issue #2972):
+			// an ailment's name, checked below against the ailments the game has.
+			TEXT("GroundAilment"),
 		};
 		bool bIsNumber = true;
 		for (const TCHAR* const TextKey : TextKeys)
@@ -259,6 +362,9 @@ FCataclysmSkillShapeParams UCataclysmSkillShapes::ParseParams(
 		}
 
 		static constexpr float ToCm = FCataclysmSkillShapeParams::CentimetresPerMetre;
+
+		// Set by the first half of the chain below when it does not read this key, so the second half is asked.
+		bool bKeyStillUnread = false;
 
 		if (Key.Equals(TEXT("Radius"), ESearchCase::IgnoreCase))
 		{
@@ -545,6 +651,21 @@ FCataclysmSkillShapeParams UCataclysmSkillShapes::ParseParams(
 		{
 			Params.TerrainDuration = Number;
 		}
+		else
+		{
+			bKeyStillUnread = true;
+		}
+
+		// THE CHAIN OF KEYS IS IN TWO HALVES, BECAUSE MSVC COUNTS EVERY `else if` AS ONE MORE LEVEL OF NESTING. With
+		// about 120 keys in one chain the compiler stopped with C1061, "blocks nested too deeply" (window ws2-w1's first
+		// build, issue #2972). The first half ends above by marking the key unread; this half reads it, and ends in the
+		// refusal of a key no shape reads. A NEW KEY GOES IN THIS SECOND HALF. Every branch kept its text when the chain
+		// was split; `Cataclysm.SkillShape.AKeyFromEachHalfOfTheChainIsReadAndAnUnknownOneIsRefused` reads one key from
+		// each half.
+		if (!bKeyStillUnread)
+		{
+			// The first half read it.
+		}
 		// --- Conditions and commitment ----------------------------------
 		else if (Key.Equals(TEXT("Requires"), ESearchCase::IgnoreCase))
 		{
@@ -715,6 +836,9 @@ FCataclysmSkillShapeParams UCataclysmSkillShapes::ParseParams(
 		else if (Key.Equals(TEXT("Taunts"), ESearchCase::IgnoreCase))
 		{
 			Params.bTaunts = Number != 0.0f;
+			// AND THE FIGURE, which a self buff reads as its taunt's seconds (the War Warhammer's Warcry, issue #2972).
+			// Whether a radius stands beside it is asked after the loop, because the cell may state `Radius` after it.
+			Params.TauntSeconds = Number;
 		}
 		// The Death Crossbow draft's C4, the Death finish slice A (2026-11-26): what the row places widens its placer's
 		// Siphon (the Effigy).
@@ -760,9 +884,86 @@ FCataclysmSkillShapeParams UCataclysmSkillShapes::ParseParams(
 			// W12, the War weapon skills (issue #2972): a blink away from the aim.
 			Params.bBackward = Number != 0.0f;
 		}
+		else if (Key.Equals(TEXT("KillRefreshesDuration"), ESearchCase::IgnoreCase))
+		{
+			// The War Axe's Battle Rage (issue #2972): each kill puts a running self buff's time back to its whole.
+			Params.bKillRefreshesDuration = Number != 0.0f;
+		}
+		else if (Key.Equals(TEXT("Grants"), ESearchCase::IgnoreCase))
+		{
+			// W6, the War weapon skills (issue #2972): `attack_speed:increased:20, damage:increased:15`. The comma
+			// separates entries and the colon the stat, the kind and the figure. EVERY PART IS CHECKED HERE, unlike
+			// `Minions`' names: a stat or a kind this reader did not know would be a grant that silently reaches
+			// nothing, and the two closed lists are short. `parse_grants` in `tools/generate_datatables.py` holds the
+			// same two lists; `tools/tests/test_war_skills_grants.py` compares them with `GrantStatNames` above.
+			TArray<FString> Pieces;
+			Value.ParseIntoArray(Pieces, TEXT(","), /*InCullEmpty=*/true);
+			for (const FString& Piece : Pieces)
+			{
+				FCataclysmSkillGrant Grant;
+				FString Problem;
+				if (!CataclysmSkillShapeGrants::ReadGrant(Piece, Grant, Problem))
+				{
+					Fail(Problem);
+					continue;
+				}
+				Params.Grants.Add(Grant);
+			}
+			if (Params.Grants.IsEmpty() && Params.bValid)
+			{
+				Fail(TEXT("Grants names nothing"));
+			}
+		}
 		else if (Key.Equals(TEXT("DisarmsUntilRecalled"), ESearchCase::IgnoreCase))
 		{
 			Params.bDisarmsUntilRecalled = Number != 0.0f;
+		}
+		else if (Key.Equals(TEXT("SetsOffTrapsWithin"), ESearchCase::IgnoreCase))
+		{
+			// W11, the War weapon skills (issue #2972): Cavalry Charge's "any active trap within 3 meters". A reach of
+			// nought or less sets off nothing, so a row stating one says something it does not do: refused.
+			if (Number <= 0.0f)
+			{
+				Fail(FString::Printf(TEXT("SetsOffTrapsWithin=%s must be above nought"), *Value));
+				continue;
+			}
+			Params.SetsOffTrapsWithinCm = Number * ToCm;
+		}
+		else if (Key.Equals(TEXT("WallImpactPercent"), ESearchCase::IgnoreCase))
+		{
+			// The War Fist's Haymaker (issue #2972): "an additional 100% weapon damage from the impact". Refused at
+			// nought or less, for the reason `SetsOffTrapsWithin` is.
+			if (Number <= 0.0f)
+			{
+				Fail(FString::Printf(TEXT("WallImpactPercent=%s must be above nought"), *Value));
+				continue;
+			}
+			Params.WallImpactPercent = Number;
+		}
+		else if (Key.Equals(TEXT("MoreAgainstHeavilyArmoured"), ESearchCase::IgnoreCase))
+		{
+			// The War Greataxe's Sundering Arc (issue #2972): "Heavily armored enemies take 20% more damage from this
+			// attack." Refused at nought or less, for the reason `SetsOffTrapsWithin` is: a row stating it says
+			// something it would not do.
+			if (Number <= 0.0f)
+			{
+				Fail(FString::Printf(TEXT("MoreAgainstHeavilyArmoured=%s must be above nought"), *Value));
+				continue;
+			}
+			Params.MoreAgainstHeavilyArmouredPercent = Number;
+		}
+		else if (Key.Equals(TEXT("GroundAilment"), ESearchCase::IgnoreCase))
+		{
+			// The War Greatsword's Sundering Throw (issue #2972): the bleed its embedded sword's ground lays. CHECKED
+			// HERE, unlike `Ailment`, because a name this reader did not know would be ground that silently lays
+			// nothing, and `UCataclysmAilments` holds the list. The generator's closed set (`SKILL_ROW_AILMENTS`) is
+			// narrower still and refuses Burn, which is `Burn=1`.
+			if (!UCataclysmAilments::KindNamedInASkillRow(Value))
+			{
+				Fail(FString::Printf(TEXT("GroundAilment=%s names no ailment"), *Value));
+				continue;
+			}
+			Params.GroundAilment = Value;
 		}
 		else if (Key.Equals(TEXT("RearHits"), ESearchCase::IgnoreCase))
 		{
@@ -855,6 +1056,16 @@ FCataclysmSkillShapeParams UCataclysmSkillShapes::ParseParams(
 		{
 			Fail(FString::Printf(TEXT("%s is not a parameter any shape reads"), *Key));
 		}
+	}
+
+	// A TAUNT WITH NO RADIUS TAUNTS NOBODY, on whichever shape states it: a minion's and a machine's taunt reach the
+	// enemies within the row's `Radius` of each one, and a self buff's (the War Warhammer's Warcry, issue #2972) those
+	// within it of the caster. `check_taunt_keys` in `tools/generate_datatables.py` refuses the same row. Asked here,
+	// after every entry, because the cell may state `Radius` after `Taunts`. WHICH SHAPES MAY STATE `Taunts` AT ALL is
+	// the generator's `SHAPE_PARAMS` (Summon, Deployable and SelfBuff): this reader is not told the row's shape.
+	if (Params.bTaunts && Params.RadiusCm <= 0.0f)
+	{
+		Fail(FString::Printf(TEXT("Taunts=%.1f needs a Radius above nought, or it taunts nobody"), Params.TauntSeconds));
 	}
 
 	if (!Params.bValid && OutError)

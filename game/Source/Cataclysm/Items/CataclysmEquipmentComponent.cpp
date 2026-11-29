@@ -1306,6 +1306,15 @@ int32 UCataclysmEquipmentComponent::RefreshAttributesAs(
 			Modifiers.FindOrAdd(Stat.Key).Append(Stat.Value);
 		}
 
+		// AND THE LINES RUNNING SELF BUFFS LAY ON ATTRIBUTES, for the floor's reason: the buff lays them by handle on the
+		// ability system (`AddSkillBuffStatLine`), and a refresh made for another reason must not drop them while it runs.
+		// The War weapon skills' W6, issue #2972: Battle Rage's 20% increased attack speed.
+		const TMap<FName, TArray<FCataclysmStatModifier>> SkillBuffLines = Cataclysm->SkillBuffStatModifiers();
+		for (const TPair<FName, TArray<FCataclysmStatModifier>>& Stat : SkillBuffLines)
+		{
+			Modifiers.FindOrAdd(Stat.Key).Append(Stat.Value);
+		}
+
 		// AND THE BUFF A WORN ROW DREW FOR THIS CHARACTER, WHILE IT IS HELD. Ruled 2026-10-12, for "Shard of Anarchy
 		// (2-Piece Bonus): Every 30 seconds, a random buff or debuff is applied to you". The floor's way, for the
 		// floor's reason: the buff is not from gear, so this refresh would drop it unless it is one of the sources
