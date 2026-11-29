@@ -4651,6 +4651,25 @@ Each Cataclysm's Quest dungeons are one sub-type, not rolled: War, Siege; Death 
 
   
 
+**A wave's packs are half their ordinary size, and the wave arrives in groups as fast as the player kills.** The owner,
+from a playtest on 2026-11-28: "we need to change horde dungeons. I think we should halve the enemies that spawn in, and
+maybe make each wave more of a trickle in instead of all at once. It's impossible right now." And the same day: "Is there
+a way to make the horde spawning adaptive? For instance, if you just murder everything on screen in 1 second it spawns
+them faster? And on the other hand, if it's taking you 5-10 seconds to clear some enemies it slows? That would be
+amazing".
+
+  - **Half, by halving each pack.** A wave has as many packs as the arena's density would otherwise place, around the
+    same points of the rim, and each is half its ordinary size, rounded down and never below one: ten Imps become five,
+    and a pack of one stays one. The owner's ruling of 2026-11-28, verbatim: "Halve pack size (Rec.)". Halving the
+    number of packs instead was measured to leave a small floor's wave bunched on one side. A pack's escort and the boss
+    of the last wave are not halved.
+  - **In ten groups.** The first group arrives as the wave begins. The next arrives once at least 1 second has passed
+    and no more than two groups' worth of the wave is still alive, so a player who kills fast brings the next group
+    sooner; or after 8 seconds whatever is alive, so a wave never stalls. Each group still appears around the rim.
+  - **The 10% rule waits for the whole wave.** The next wave is not judged until every group of this one has arrived.
+
+  The 1 and 8 seconds, the ten groups and the two-group cap are first figures, to be tuned after play.
+
 **What is left of a wave keeps fighting.** The tenth that the next wave does not wait for is not removed. Those survivors stay in the arena, so the pressure a player is under builds across the waves rather than resetting with each one.
 
   
