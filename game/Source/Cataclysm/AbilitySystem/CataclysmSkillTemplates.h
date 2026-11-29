@@ -826,12 +826,49 @@ public:
 	UFUNCTION(BlueprintPure, Category = "Cataclysm|Skill")
 	float SecondsBetweenThrows() const;
 
+	/**
+	 * THE WAR WEAPON SKILLS' SHARED PIECE B (issue #2972, slice WS3): the point the last use marked, the aim clamped to
+	 * the row's range (`AimedPointWithin`), fixed at the press. What a throw resolves at, after the row's `CastDelay`
+	 * when it states one, and what a scattered rack spreads round. Read by tests.
+	 */
+	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Skill")
+	FVector MarkedPoint = FVector::ZeroVector;
+
+	/** Whether the last use is still waiting out its `CastDelay`: marked and paid for, and nothing resolved. Tests. */
+	UFUNCTION(BlueprintPure, Category = "Cataclysm|Skill")
+	bool IsWaitingOutItsCastDelay() const;
+
+	/**
+	 * Where throw `Index` of a scattered rack of `Total` lands, round `Centre` within `RadiusCm`, along the floor at
+	 * `Centre`'s height (slice WS3, Artillery Barrage). A SUNFLOWER SPIRAL, each point a golden angle round from the last
+	 * and at the square root of its share of the radius, so the throws cover the circle evenly, never land on one another,
+	 * and land in the same places every use: a judgement, so the area is the marked area every time and a test can say
+	 * where each lands. `Centre` itself for a radius or a total of nought.
+	 */
+	static FVector ScatterPoint(const FVector& Centre, float RadiusCm, int32 Index, int32 Total);
+
+	/** How many traps the last use's scattered rack left where its throws landed (`LeavesTrapWhereItLands`). Tests. */
+	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Skill")
+	int32 TrapsLeftThisUse = 0;
+
 private:
 	/**
 	 * What the repeat timer calls, because a timer wants a void function and
 	 * `ThrowOne` answers whether it threw.
 	 */
 	void ThrowTick();
+
+	/**
+	 * One throw of a rack stating `ScatterRadius` (slice WS3): it lands at once at its own `ScatterPoint` round
+	 * `Destination`, strikes every enemy within the row's `Radius` there and lays the row's named effects on those its
+	 * blow landed on, and, for a row stating `LeavesTrapWhereItLands=1`, leaves a trap there (`LeaveTrapAt`). Thrown
+	 * whether or not an enemy is near: the marked area is the target. Called by `ThrowOne` in place of a throw at an
+	 * enemy. @return true, having thrown
+	 */
+	bool ThrowOneAtTheMarkedArea();
+
+	/** Holds a use's release until its `CastDelay` has passed (slice WS3). Cleared by `EndAbility`. */
+	FTimerHandle CastDelayTimer;
 
 	/** Start the rack: throw the first and set the timer for the rest. */
 	void BeginEmptyingTheRack();
@@ -1735,6 +1772,16 @@ public:
 	/** Where the last arrival's trap set-off was centred (`SetOffTrapsOnArrival`). Read by tests. */
 	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Skill")
 	FVector TrapSetOffCentre = FVector::ZeroVector;
+
+	/**
+	 * THE WAR WEAPON SKILLS' SHARED PIECE A (issue #2972, slice WS3): the trap the last use left at its departure point,
+	 * for a row stating `LeavesTrapAtDeparture=1`, or null. Placed by `ActivateAbility` once the move has been made, at
+	 * the point the caster stood on before it (`UCataclysmSkillTemplate::LeaveTrapAt`), so the trap is not in the mover's
+	 * way. Only a move that arrives once leaves one: a flicker and a walked charge leave this function early, and the
+	 * generator refuses the key on both. Emptied as each use begins. Read by tests.
+	 */
+	UPROPERTY()
+	TObjectPtr<ACataclysmMinion> DepartureTrapLeft;
 
 	/**
 	 * How far a lasting charge has walked, in centimetres. Read by tests.

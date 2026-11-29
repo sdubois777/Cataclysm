@@ -8,8 +8,12 @@
 #include "CataclysmSkillTemplate.generated.h"
 
 class UCataclysmAbilitySystemComponent;
+// The row a W8 trap is given, `RowForItsTrap` (issue #2972, slice WS3).
+struct FCataclysmWeaponSkill;
 
 class ACataclysmGroundZone;
+// The trap a row leaves, `LeaveTrapAt` (issue #2972, slice WS3).
+class ACataclysmMinion;
 class ACataclysmTerrain;
 
 /**
@@ -1177,6 +1181,37 @@ protected:
 	 * location otherwise, or the world origin with no avatar. Ruled 2026-10-14; see `bFreeRepeatHasOrigin`.
 	 */
 	FVector CastOrigin() const;
+
+	/**
+	 * W8, A TRAP THAT CASTS ITS OWN ROW (the War weapon skills, issue #2972, slice WS3). For a row stating
+	 * `PlacesTrap=1`: place its trap where this use is cast from (`CastOrigin`, the caster's feet for a press, T3) by
+	 * `ACataclysmMinion::PlaceRowTrap`, end the ability, and answer true, so the shape's own body -- the swing or the
+	 * throw -- does not run. Called by `UCataclysmStrikeSkill` and `UCataclysmProjectileSkill` right after
+	 * `CommitAndBegin`, so the use has been paid for, its cooldown started and its `skill_use` raised, as the press of a
+	 * converted slot is the skill use (T19). False, with nothing done, for every other row. The trap's own cast never
+	 * reaches here: it holds the row with the flag off.
+	 */
+	bool PlaceItsTrapInstead();
+
+	/** The row this skill was stamped from, rebuilt from what `UCataclysmWeaponSkills::StampOnto` wrote: a W8 trap's. */
+	FCataclysmWeaponSkill RowForItsTrap() const;
+
+	/**
+	 * THE ROW A TRAP THIS SKILL LEAVES CASTS (the War weapon skills, issue #2972, slice WS3: Grapple's trip mine at its
+	 * departure point, Artillery Barrage's mine where each bolt lands). `RowForItsTrap` -- this skill's name, tags, slot
+	 * and figures, so the mine is this skill's and is priced and scoped as it is -- made a Strike whose only numbers are
+	 * the trap's: `TrapBlastRadius` all round (Angle 360, centred on the enemy that sets it off, as every W8 Strike trap's
+	 * is), and W8's `TriggerRadius` and `ArmingSeconds` when the row states them. `PlacesTrap` is set so
+	 * `ACataclysmMinion::PlaceRowTrap` takes it; the trap holds it with the flag taken off, as it holds every W8 row.
+	 */
+	FCataclysmWeaponSkill RowForALeftTrap() const;
+
+	/**
+	 * Place the trap this skill leaves (`RowForALeftTrap`) at `Where`, for its avatar, through
+	 * `ACataclysmMinion::PlaceRowTrap`, which reserves no Fervour (W8's judgement, after the ruled "Mines from this
+	 * ability reserve no Fervour"). Null, with nothing placed, for a row that leaves no trap or no avatar.
+	 */
+	ACataclysmMinion* LeaveTrapAt(const FVector& Where);
 
 	/** Where the player is pointing, or the avatar's location if unknown. */
 	FVector AimPoint() const;

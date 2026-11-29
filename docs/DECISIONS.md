@@ -2,6 +2,145 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-11-28 — The War weapon skills, slice WS3: a row places a trap that casts it, and seven War trap skills work (issue #2972)
+
+**Affects:** `CataclysmSkillShape.h` and `.cpp` (the keys), `CataclysmMinion.h` and `.cpp` (a row trap: placing it,
+holding its row, casting it, where it casts from), `CataclysmSkillTemplate.h` and `.cpp` and `CataclysmSkillTemplates.h`
+and `.cpp` (placing the trap instead of swinging; the departure trap; the delayed cast; the scattered rack),
+`tools/generate_datatables.py` and `sim/cataclysm_sim/enemy_abilities.py` (the keys, checked),
+`tools/reapply_war_skills_workbook.py` and `docs/All_Things_Cataclysm.xlsx` (the rows, four reworded sentences and one
+Tags cell), `game/Data/WeaponSkills.csv`, the tests in `CataclysmWarSkillsTests.cpp`, and
+`tools/tests/test_war_skills_row_traps.py` and `test_war_skills_left_trap_and_delay.py`.
+
+### THE ROWS MADE WORKING
+
+| Row | Skill | Shape |
+|---|---|---|
+| `War_Dagger_Heavy` | Gut Wire | `Strike; PlacesTrap=1; ArmingSeconds=0; TriggerRadius=1.5; Radius=1; Angle=360; MaxTargets=1; Ailment=Bleed; AilmentMagnitude=2` |
+| `War_Spear_Heavy` | Impaler | `Strike; PlacesTrap=1; TriggerRadius=1.5; Radius=2; Angle=360; ForcedMovement=Pin; ForcedMovementDuration=2` |
+| `War_Crossbow_Movement` | Grapple | `Movement; Mode=Charge; Range=14; Radius=1.5; LeavesTrapAtDeparture=1; TrapBlastRadius=3` |
+| `War_2H_Crossbow_Special` | Bolt Trap | `Projectile; PlacesTrap=1; TriggerRadius=3; Range=14; Radius=0.5; Speed=3000; ForcedMovement=Pin; ForcedMovementDuration=2` |
+| `War_Dagger_Special` | Proximity Mine | `Strike; PlacesTrap=1; ArmingSeconds=0.5; Radius=3; Angle=360; Ailment=Bleed` |
+| `War_Whip_Special` | Snare Line | `Strike; PlacesTrap=1; TriggerRadius=4; Radius=4; Angle=360; MaxTargets=1; ForcedMovement=Pull,Pin; ForcedMovementDuration=3; Ailment=Bleed` |
+| `War_Crossbow_Ultimate` | Artillery Barrage | `Projectile; Range=14; Radius=1.5; Speed=0; CastDelay=1; Count=18; Duration=3; Interval=0.166; ScatterRadius=6; LeavesTrapWhereItLands=1; TrapBlastRadius=3; ArmingSeconds=0` (Damage Percent 22) |
+
+Snare Line's Tags cell now carries `Type.Trap` in place of `Type.Deployable`, nothing else changed (the coordinating
+session's ruling; the reapply script writes a weapon-skill row's Tags, which it could not before).
+NOT SHAPED: Vanishing Trap and Death by a Thousand Cuts, each brought to the owner as a "simplify or build" note with the
+WS4 list.
+
+### THE KEYS
+
+- **W8, a row that places a trap which casts that row**: `PlacesTrap=1` with `TriggerRadius=<m>` (default 3) and
+  `ArmingSeconds=<s>` (default 1; 0 arms at once), on the existing Strike and Projectile shapes; no new shape, because
+  the cast must be the row's own Strike or Projectile template. Using the row pays for it, starts its cooldown and
+  raises `skill_use`, and places an ordinary skill trap at the feet that holds the row whole; armed, it casts the row
+  once at the first enemy within its radius, through the existing skill-trap machinery, and is spent.
+- **The departure trap**: `LeavesTrapAtDeparture=1` with `TrapBlastRadius=<m>` on a Movement row places a W8 trap at the
+  point the caster left. It casts a Strike made from the skill's OWN row (its tags, slot and damage) with the blast
+  radius, NOT a lookup of Proximity Mine by name: a looked-up Dagger row would let Dagger-scoped rows reach Grapple's
+  mine and add a bleed Grapple's sentence does not have, and would depend at run time on a table this branch cannot
+  rebuild until its window.
+- **The delayed cast at a distant point**: `CastDelay=<s>` on a Projectile row marks the aim, clamped to Range, at the
+  press and resolves there after the delay; paid at the press; a cancel resolves nothing.
+  **THE DELAY COUNTS FROM WHEN THE SWING CONNECTS, NOT FROM THE PRESS**: the coordinating session's JUDGEMENT, ruled in
+  window ws3-w1, "the way every delayed hit in the game waits on its swing". So Artillery Barrage's "After a 1 second
+  delay" begins after the user's wind-up; the two Barrage tests measure that wind-up (the clock run until the use is
+  waiting out its delay) and log it, and count the second from there.
+- **The scattered rack**: `ScatterRadius=<m>` with `LeavesTrapWhereItLands=1` on a Projectile rack (Count above 1, an
+  Interval, Speed 0): each throw lands at a point spread over the marked area (a fixed spiral, not random), strikes there
+  and leaves a mine.
+- **A row trap whose row pulls or drags casts from the trap** (`ACataclysmMinion::RowTrapCastsFromItsEnemy`), the
+  coordinating session's ruling: a Strike trap's cast is otherwise centred on its enemy, and a pull goes toward where
+  the use is cast from (the 2026-10-14 ruling, "a gadget's copy hauls its catch to the gadget"), so its pull would have
+  no length. No other row is changed; a test checks a non-pulling Strike trap still centres on its enemy. The trap's
+  trigger and a capped Strike from the trap both take the nearest enemy, so the one dragged is the one that set it off.
+
+### THE RULINGS, VERBATIM WHERE QUOTED
+
+- **GRAPPLE**, the owner, verbatim: "Pull + mine (Rec.)". Its sentence, verbatim, written to the workbook: "Fire a
+  grappling bolt at a location within 14 meters and pull yourself there, leaving a trip mine at your departure point."
+- **ARTILLERY BARRAGE**, the owner, verbatim: "Build as written". The original sentence with 20 m read as 14 m (the
+  accepted range cut) and its trap-limit sentence replaced by the earlier ruling, written to the workbook: "Mark a target
+  location up to 14 meters away. After a 1 second delay, rain down 18 explosive bolts on the marked area over 3 seconds,
+  each bolt deploying a proximity mine on landing. All mines are fully armed immediately. Mines from this ability reserve
+  no Fervour." No cap cuts it short: skill traps have no count cap since issue #2787, and these mines reserve no Fervour.
+- **THE WAR TRAPS MADE DISTINCT**, the owner, verbatim: "Yes, make them distinct (Rec.)". Bolt Trap, Gut Wire and
+  Proximity Mine stay as built. Impaler's sentence, verbatim: "Drive your spear into the ground with force, creating a
+  spike trap. When an enemy walks over it, spikes erupt in a 2 meter circle, dealing heavy physical damage to every enemy
+  in it and pinning them in place for 2 seconds." Snare Line's, verbatim: "Lay a whip trap on the ground. When an enemy
+  comes within 4 meters, the whip lashes out, drags it back to the trap and holds it there for 3 seconds, dealing a burst
+  of physical damage and applying bleed." The enemy dragged must be the one that set the trap off (the coordinating
+  session's ruling), and a test with two enemies inside 4 m shows it is.
+- **ARTILLERY BARRAGE'S DAMAGE**: 22% per bolt and per mine, the coordinating session's ruling under the owner's delegation
+  of unstated numbers, a JUDGEMENT tunable after play: 18 bolts at 22% come to about the Ultimate slot's 400%, as Butcher's
+  Bill's 30 at 14% do, and the mines are the reward for fighting in the area. At the slot's 400% each, one use would be
+  eighteen Ultimates.
+
+### HOW A ROW TRAP RESERVES FERVOUR, AND WHAT IT IS NOT
+
+- **A row trap reserves no Fervour; the row's cost and cooldown limit it.** This DIFFERS from a gadget's skill trap,
+  which reserves 5 Fervour while it stands (`SkillTrapFervourReserve`), the only limit on how many of those stand since
+  issue #2787 removed the cap of five. A JUDGEMENT, accepted, with the precedent of the ruled "Mines from this ability
+  reserve no Fervour". Each row trap still raises `trap_placed` and earns the placement Fervour, so a full Artillery
+  Barrage earns it eighteen times.
+- **A row trap is a skill trap everywhere else** (a judgement, accepted): `trap_placed`, `device_placed`, `trap_armed`,
+  `trap_triggered`, Fervour on placing and on trigger, the trap damage rows, Cavalry Charge's and the tree's set-offs,
+  Precision Placement's one-trap limit, and the arming, radius, rearm and Reinforced Housing rows.
+- **A KNOWN GAP, NOT A DESIGN**: Scattershot makes no copy of a row trap, and Trail of Wire is not told of one, because
+  both copy a trap by its converted slot and a copy of an unconverted slot would never go off. A later change can close
+  it.
+
+### THE OTHER JUDGEMENTS, EACH LABELLED
+
+- Bolt Trap's bolt figures copied from Siege Bolt; arming defaults to the machinery's 1 s where a sentence states none.
+- "Walks over" and "crosses" read as a 1.5 m trigger radius with a 1 m strike; Gut Wire is placed at the feet, not
+  "directly in front of you"; "immobilize" reads as the existing Pin.
+- A Strike trap's cast is centred on the enemy that set it off (unless its row pulls, above); a Projectile trap fires
+  from the trap at that enemy.
+- Grapple moves by Charge (a straight move along the line, which reads as a pull; a Leap rises and falls, a Blink does not
+  travel); its line is 1.5 m wide, not 1 m, because the Hellhound's charge corridor is anchored to the narrowest player
+  charge (`test_the_charge_corridor_is_the_narrowest_a_player_charge_uses` failed at 1 m); its trip mine has a 3 m blast,
+  the machinery's 3 m trigger and 1 s arming.
+- Artillery Barrage's marked area is 6 m (Artillery Strike's), each bolt's blast 1.5 m, each mine's blast 3 m; an Interval
+  of 0.166 lands the last bolt at 2.82 s; the bolts are spread by a fixed spiral rather than at random; ScatterRadius is
+  not widened by area of effect. Its mines are armed at placement, though a player's Delayed Fuse and arming-speed rows
+  still change that, as they change Gut Wire's.
+
+### WINDOW ws3-w1, 2026-11-29: WHAT RAN, IN ORDER, EVERY FIGURE REGISTERED BEFORE ITS RUN
+
+1. **At 75fae5448 the build succeeded and `Cataclysm.WarSkills.` gave 31 of 33**: both Artillery Barrage tests counted
+   the 1 s delay from the press. It begins when the swing connects (ruled above); the tests now measure the wind-up
+   (c561db620). The window waited for two other windows (the passive tree, the minion leash) and their merges.
+2. **At 49c14a962** (development 7a2d6904d merged in): Python `1 failed, 9977 passed, 10 skipped` (the stale asset hash);
+   the build, 0 warning or error lines; `Cataclysm.WarSkills.` `33 tests performed, 33 succeeded, 0 failed`; the swing's
+   wind-up MEASURED at 0.45 s.
+3. **`DT_WeaponSkills` rebuilt in the editor** (361028269): that asset and `datatable_asset_sources.json` only.
+4. **At 361028269**: the Python of record `9978 passed, 10 skipped` (JUnit 9988 tests, no failures), ruff clean; the whole
+   Unreal suite `6224 tests performed, 6224 succeeded, 0 failed`, 67 skipped halves,
+   `898 written and deleted, 0 left behind`.
+5. **The Artillery Barrage logging test, FROM A TEST WORLD, NOT THE PACKAGED GAME**: 18 traps placed, 18 standing, 18
+   armed; 240 rounds of `StepSkillTrap` on the 18 traps (4320 calls, 60 s of play at the 0.25 s step) took 17.525 ms, 0.00406
+   ms a call; `RunClock` over 10 s of world time took 22.567 ms with 18 traps standing. A figure on record, no threshold.
+6. **Proof A, PROVED, but NOT AS PREDICTED**: one call, prefix `Cataclysm.WarSkills.`, seven breaks (a row trap casting
+   nothing; its row's trigger radius ignored; its arming time doubled; the pull test made never true; the departure trap
+   at the arrival; the cast delay times 0; the scatter radius times 0). With the breaks in, 33 performed, 23 succeeded and
+   **10** failed, against **9** registered: the nine named, and
+   `ArtilleryBarrageLogsTheTrapsStandingAndWhatTheirStepsCost`. The prediction was made before the Barrage tests were
+   fixed to measure the wind-up; since that fix the logging test waits for the use to be waiting out its delay, and with
+   the delay times 0 that wait never ends and its bound fails the test. The prediction was not updated when the test
+   changed. Restored: 33 of 33.
+7. **Proof B, PROVED as predicted**: the centring guard alone, prefix
+   `Cataclysm.WarSkills.ARowTrapThatDoesNotPullStillStrikesAroundTheEnemyThatSetItOff`, one break (every row-trap strike
+   cast from the trap): 1 performed, 1 failed, restored 1 of 1. It is separate because Proof A's first break stops every
+   row trap casting, which hides this guard's evidence there.
+
+**Not covered**: the parsers (the Python generator tests cover the same refusals); the press placing a trap and swinging
+nothing; the logging test's timings, a figure from a test world; the trigger-radius break's effect on the trigger test,
+which the no-cast break hides there; Scattershot and Trail of Wire not copying a row trap (the known gap above).
+
+---
+
 ## 2026-11-29 — Minions are leashed to their commander: past 20 m they walk back, and far behind or stuck they are placed beside it (#2998, #2997)
 
 **Affects:** `game/Source/Cataclysm/Character/CataclysmEnemyController.h` and `.cpp` (`LeashToCommander`,
