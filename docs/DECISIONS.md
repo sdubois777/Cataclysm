@@ -43,6 +43,10 @@ WS4 list.
   rebuild until its window.
 - **The delayed cast at a distant point**: `CastDelay=<s>` on a Projectile row marks the aim, clamped to Range, at the
   press and resolves there after the delay; paid at the press; a cancel resolves nothing.
+  **THE DELAY COUNTS FROM WHEN THE SWING CONNECTS, NOT FROM THE PRESS**: the coordinating session's JUDGEMENT, ruled in
+  window ws3-w1, "the way every delayed hit in the game waits on its swing". So Artillery Barrage's "After a 1 second
+  delay" begins after the user's wind-up; the two Barrage tests measure that wind-up (the clock run until the use is
+  waiting out its delay) and log it, and count the second from there.
 - **The scattered rack**: `ScatterRadius=<m>` with `LeavesTrapWhereItLands=1` on a Projectile rack (Count above 1, an
   Interval, Speed 0): each throw lands at a point spread over the marked area (a fixed spiral, not random), strikes there
   and leaves a mine.
