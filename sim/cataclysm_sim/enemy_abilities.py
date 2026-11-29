@@ -160,7 +160,15 @@ SHAPE_PARAMS: dict[str, tuple[str, ...]] = {
                  # Iron Skin's stagger turned into a damage bonus joined on
                  # 2026-11-29 with slice WS4a (issue #2972). No enemy ability
                  # uses it.
-                 "StaggerBecomesDamage", "StaggerBecomesDamageSeconds"),
+                 "StaggerBecomesDamage", "StaggerBecomesDamageSeconds",
+                 # Figures laid on allies at the cast, a gadget's health
+                 # raised, blocked damage stored and reflected, and a share of
+                 # maximum health on every hit, joined the same day with slice
+                 # WS4b (issue #2972). No enemy ability uses them.
+                 "AllyRadius", "AllySharePercent", "AllyDamageTakenLess",
+                 "AllyGadgetsOnly", "GadgetHealthPercent",
+                 "StoresBlockedDamage", "ReflectsBlockedPercent",
+                 "HitBonusOfMaximumHealth"),
     # `MaxTargets` JOINED ON 2026-09-01, and the engine had always read it: all
     # three movement modes that hit anything hand it straight to the targeting
     # search. The Spear's Nail Down impales "the first enemy you reach" where the

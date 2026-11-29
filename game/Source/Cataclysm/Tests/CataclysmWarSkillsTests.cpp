@@ -3868,4 +3868,741 @@ bool FCataclysmWarSkillsFlayingLashTest::RunTest(const FString&)
 	return true;
 }
 
+// ---------------------------------------------------------------------------
+// Slice WS4b (issue #2972, 2026-11-29): War Shout, Fortress, Phalanx Stance, Braced Guard and Unchained Fury.
+// ---------------------------------------------------------------------------
+
+namespace CataclysmWarSkillsTest
+{
+	/**
+	 * THE FIVE CELLS, AS `game/Data/WeaponSkills.csv` HOLDS THEM for `War_Greatsword_Support`, `War_Shield_Ultimate`,
+	 * `War_Spear_Support`, `War_Shield_Support` and `War_Fist_Ultimate`. `tools/tests/test_war_skills_ws4b.py` compares
+	 * each with the generated table's, because these tests read the cell and not the DataTable asset.
+	 */
+	const TCHAR* const WarShoutCell =
+		TEXT("Duration=10; Grants=damage:increased:20,armor:increased:15; AllyRadius=10; AllySharePercent=50");
+	const TCHAR* const FortressCell =
+		TEXT("Duration=5; Immune=Displacement; Grants=damage_taken:more:-60,cannot_walk:flat:1; ReflectsBlockedPercent=500; "
+			 "AllyRadius=6; AllyDamageTakenLess=30");
+	const TCHAR* const PhalanxStanceCell =
+		TEXT("Duration=8; Grants=damage_taken:more:-25:when=hit_is_melee_attack; AllyRadius=10; AllyGadgetsOnly=1; "
+			 "AllyIncreasedDamage=15; GadgetHealthPercent=20");
+	const TCHAR* const BracedGuardCell =
+		TEXT("Duration=3; Grants=block_chance:flat:100; StoresBlockedDamage=1; StoreCapPercent=200");
+	const TCHAR* const UnchainedFuryCell =
+		TEXT("Duration=6; Immune=Stun, Slow, Displacement; EveryBlow=1; Ailment=Bleed; AilmentChance=50; "
+			 "HitBonusOfMaximumHealth=10");
+
+	/** `Actor`'s own ability system as this project's, or null. */
+	UCataclysmAbilitySystemComponent* WarSkillsSystemOf(const AActor* Actor)
+	{
+		return Cast<UCataclysmAbilitySystemComponent>(UCataclysmTargeting::AbilitySystemOf(Actor));
+	}
+
+	/** The increased damage of the `SkillBuff` modifiers `Actor`'s own ability system carries, summed; -1 with none. */
+	float WarSkillsBuffIncreaseOn(const AActor* Actor)
+	{
+		const UCataclysmAbilitySystemComponent* Its = WarSkillsSystemOf(Actor);
+		if (!Its)
+		{
+			return -1.0f;
+		}
+		float Sum = 0.0f;
+		for (const FCataclysmStatModifier& Modifier : Its->GetStatModifiers())
+		{
+			if (Modifier.Source == ECataclysmModifierSource::SkillBuff && Modifier.Bucket == ECataclysmStatBucket::Increased)
+			{
+				Sum += Modifier.Value;
+			}
+		}
+		return Sum;
+	}
+
+	/** `Actor`'s maximum health, or -1. */
+	float WarSkillsMaximumOf(const AActor* Actor)
+	{
+		const UAbilitySystemComponent* Its = UCataclysmTargeting::AbilitySystemOf(Actor);
+		return Its ? Its->GetNumericAttribute(UCataclysmVitalAttributeSet::GetMaxHealthAttribute()) : -1.0f;
+	}
+
+	/** `Actor`'s health, or -1. */
+	float WarSkillsHealthOf(const AActor* Actor)
+	{
+		const UAbilitySystemComponent* Its = UCataclysmTargeting::AbilitySystemOf(Actor);
+		return Its ? Its->GetNumericAttribute(UCataclysmVitalAttributeSet::GetHealthAttribute()) : -1.0f;
+	}
+
+	/**
+	 * A player at `Home` whose minions are its allies: a player pawn with its ability system on a player state, holding
+	 * mana for every cast, the rig of `CataclysmAllyBuffsRefusedTests.cpp`'s player, named for this file.
+	 */
+	struct FWarSkillsCommander
+	{
+		FWarSkillsCommander(UWorld* World, const FVector& Home)
+		{
+			ACataclysmPlayerState* State = World->SpawnActor<ACataclysmPlayerState>();
+			Character = World->SpawnActor<ACataclysmPlayerCharacter>(Home, FRotator::ZeroRotator);
+			if (!State || !Character)
+			{
+				return;
+			}
+			Character->SetPlayerState(State);
+			Character->OnRep_PlayerState();
+			System = State->GetCataclysmAbilitySystemComponent();
+			if (System)
+			{
+				System->SetNumericAttributeBase(UCataclysmVitalAttributeSet::GetMaxManaAttribute(), 10000.0f);
+				System->SetNumericAttributeBase(UCataclysmVitalAttributeSet::GetManaAttribute(), 10000.0f);
+			}
+		}
+
+		bool IsUsable() const { return Character && System; }
+
+		/** A minion of `Type` (a row of the minion type table) of this player's, `X` and `Y` metres from home. */
+		ACataclysmMinion* Summon(const TCHAR* Type, float X, float Y) const
+		{
+			return ACataclysmMinion::Spawn(Character, Character->GetActorLocation() + FVector(X, Y, 0.0f) * WarSkillsMetre,
+										   /*Lifetime=*/600.0f, /*bBurns=*/false, Type);
+		}
+
+		/** Grant a self buff reading `Cell` into the Support slot, at level 100, use it, and return it if it runs. */
+		UCataclysmSelfBuffSkill* Raise(const TCHAR* Cell, const TCHAR* Name) const
+		{
+			const FGameplayAbilitySpecHandle Handle = System->GiveAbilityInSlot(
+				UCataclysmSelfBuffSkill::StaticClass(), ECataclysmAbilitySlot::Support, /*Level=*/100, Character);
+			FGameplayAbilitySpec* Spec = Handle.IsValid() ? System->FindAbilitySpecFromHandle(Handle) : nullptr;
+			UCataclysmSelfBuffSkill* Buff = Spec ? Cast<UCataclysmSelfBuffSkill>(Spec->GetPrimaryInstance()) : nullptr;
+			if (!Buff)
+			{
+				return nullptr;
+			}
+			Buff->SkillName = Name;
+			Buff->Params = UCataclysmSkillShapes::ParseParams(Cell);
+			return System->TryActivateAbility(Handle, /*bAllowRemoteActivation=*/false) && Buff->IsActive() ? Buff : nullptr;
+		}
+
+		ACataclysmPlayerCharacter* Character = nullptr;
+		UCataclysmAbilitySystemComponent* System = nullptr;
+	};
+
+	/** The delivery a reflected block is dealt with: the worn row "Reflect 20%-100% of damage blocked"'s, and Fortress's. */
+	FCataclysmHitDelivery WarSkillsReflectedDelivery()
+	{
+		FCataclysmHitDelivery Delivery;
+		Delivery.bCannotBeRetaliatedAgainst = true;
+		Delivery.bCannotCriticallyStrike = true;
+		Delivery.bCarriesNoWeaponSubType = true;
+		Delivery.bCannotLeech = true;
+		Delivery.bIsRetaliation = true;
+		return Delivery;
+	}
+}
+
+// ---------------------------------------------------------------------------
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmWarSkillsWS4bKeysParseTest,
+	"Cataclysm.WarSkills.TheWS4bKeysAreReadAndABadValueIsRefused",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * The five cells read with no error and say what their sentences say: War Shout's 10 m and half share, Fortress's
+ * 500% reflection, 6 m and 30% less, Phalanx Stance's gadgets only, 15% damage and 20% health, Braced Guard's store
+ * capped at 200, Unchained Fury's 10% of maximum health beside its 50% bleed. War Shout's two grants are shared and
+ * Fortress's are not. Refused, each with its reason and the cell marked unreadable: every bad value of the eight new
+ * keys, and each key without what it needs. THE CONTROL: a cell stating none of the keys reads nought for each.
+ */
+bool FCataclysmWarSkillsWS4bKeysParseTest::RunTest(const FString&)
+{
+	using namespace CataclysmWarSkillsTest;
+	const auto Reads = [this](const TCHAR* Cell) -> FCataclysmSkillShapeParams
+	{
+		FString Error;
+		const FCataclysmSkillShapeParams Read = UCataclysmSkillShapes::ParseParams(Cell, &Error);
+		TestTrue(FString::Printf(TEXT("'%s' reads with no error (it said '%s')"), Cell, *Error),
+				 Read.bValid && Error.IsEmpty());
+		return Read;
+	};
+
+	const FCataclysmSkillShapeParams Shout = Reads(WarShoutCell);
+	TestEqual(TEXT("War Shout finds allies within 10 m"), Shout.AllyRadiusCm, 1000.0f);
+	TestEqual(TEXT("and gives them half"), Shout.AllySharePercent, 50.0f);
+	TestTrue(TEXT("both its grants are shared"), Shout.Grants.Num() == 2 && Shout.Grants[0].IsSharedWithAllies()
+		&& Shout.Grants[1].IsSharedWithAllies());
+	const FCataclysmSkillShapeParams Fortress = Reads(FortressCell);
+	TestEqual(TEXT("Fortress reflects 500%"), Fortress.ReflectsBlockedPercent, 500.0f);
+	TestEqual(TEXT("its allies are within 6 m"), Fortress.AllyRadiusCm, 600.0f);
+	TestEqual(TEXT("and take 30% less"), Fortress.AllyDamageTakenLess, 30.0f);
+	TestTrue(TEXT("control: neither of its grants is shared"), Fortress.Grants.Num() == 2
+		&& !Fortress.Grants[0].IsSharedWithAllies() && !Fortress.Grants[1].IsSharedWithAllies());
+	const FCataclysmSkillShapeParams Phalanx = Reads(PhalanxStanceCell);
+	TestTrue(TEXT("Phalanx Stance's allies are gadgets only"), Phalanx.bAllyGadgetsOnly);
+	TestEqual(TEXT("given 15% damage"), Phalanx.AllyIncreasedDamage, 15.0f);
+	TestEqual(TEXT("and 20% health"), Phalanx.GadgetHealthPercent, 20.0f);
+	TestTrue(TEXT("its damage taken is cut for melee blows"),
+			 Phalanx.Grants.Num() == 1 && Phalanx.Grants[0].Condition == ECataclysmStatCondition::HitIsMeleeAttack);
+	const FCataclysmSkillShapeParams Braced = Reads(BracedGuardCell);
+	TestTrue(TEXT("Braced Guard stores blocked damage"), Braced.bStoresBlockedDamage);
+	TestEqual(TEXT("capped at 200% of weapon damage"), Braced.StoreCapPercent, 200.0f);
+	const FCataclysmSkillShapeParams Fury = Reads(UnchainedFuryCell);
+	TestEqual(TEXT("Unchained Fury adds 10% of maximum health to each hit"), Fury.HitBonusOfMaximumHealthPercent, 10.0f);
+	TestEqual(TEXT("and rolls a 50% bleed"), Fury.AilmentChancePercent, 50.0f);
+
+	const FCataclysmSkillShapeParams Plain = UCataclysmSkillShapes::ParseParams(TEXT("Duration=8; Grants=armor:flat:5"));
+	TestEqual(TEXT("control: no AllyRadius is nought"), Plain.AllyRadiusCm, 0.0f);
+	TestEqual(TEXT("control: no AllySharePercent is nought"), Plain.AllySharePercent, 0.0f);
+	TestEqual(TEXT("control: no AllyDamageTakenLess is nought"), Plain.AllyDamageTakenLess, 0.0f);
+	TestFalse(TEXT("control: no AllyGadgetsOnly is off"), Plain.bAllyGadgetsOnly);
+	TestEqual(TEXT("control: no GadgetHealthPercent is nought"), Plain.GadgetHealthPercent, 0.0f);
+	TestFalse(TEXT("control: no StoresBlockedDamage is off"), Plain.bStoresBlockedDamage);
+	TestEqual(TEXT("control: no ReflectsBlockedPercent is nought"), Plain.ReflectsBlockedPercent, 0.0f);
+	TestEqual(TEXT("control: no HitBonusOfMaximumHealth is nought"), Plain.HitBonusOfMaximumHealthPercent, 0.0f);
+
+	const auto Refuses = [this](const TCHAR* Cell, const TCHAR* Reason)
+	{
+		FString Why;
+		const FCataclysmSkillShapeParams Read = UCataclysmSkillShapes::ParseParams(Cell, &Why);
+		TestFalse(FString::Printf(TEXT("'%s' is refused"), Cell), Read.bValid);
+		TestTrue(FString::Printf(TEXT("'%s' says '%s' (it said '%s')"), Cell, Reason, *Why), Why.Contains(Reason));
+	};
+	Refuses(TEXT("Duration=5; AllyRadius=0; AllyDamageTakenLess=30"), TEXT("AllyRadius=0 must be above nought"));
+	Refuses(TEXT("Duration=5; AllyRadius=6; AllyDamageTakenLess=0"),
+			TEXT("AllyDamageTakenLess=0 must be above nought and below 100"));
+	Refuses(TEXT("Duration=5; AllyRadius=6; AllyDamageTakenLess=100"),
+			TEXT("AllyDamageTakenLess=100 must be above nought and below 100"));
+	Refuses(TEXT("Duration=5; Grants=armor:increased:5; AllyRadius=6; AllySharePercent=0"),
+			TEXT("AllySharePercent=0 must be above nought and at most 100"));
+	Refuses(TEXT("Duration=5; Grants=armor:increased:5; AllyRadius=6; AllySharePercent=150"),
+			TEXT("AllySharePercent=150 must be above nought and at most 100"));
+	Refuses(TEXT("Duration=5; AllyRadius=6; AllyGadgetsOnly=1; GadgetHealthPercent=-5"),
+			TEXT("GadgetHealthPercent=-5 must be above nought"));
+	Refuses(TEXT("Duration=5; ReflectsBlockedPercent=0"), TEXT("ReflectsBlockedPercent=0 must be above nought"));
+	Refuses(TEXT("Duration=5; HitBonusOfMaximumHealth=0"), TEXT("HitBonusOfMaximumHealth=0 must be above nought"));
+	Refuses(TEXT("Duration=5; AllyRadius=6"), TEXT("AllyRadius gives its allies nothing"));
+	Refuses(TEXT("Duration=5; AllyDamageTakenLess=30"), TEXT("need an AllyRadius above nought"));
+	Refuses(TEXT("Duration=5; AllyGadgetsOnly=1"), TEXT("need an AllyRadius above nought"));
+	Refuses(TEXT("Duration=5; AllyRadius=6; GadgetHealthPercent=20"), TEXT("GadgetHealthPercent needs AllyGadgetsOnly=1"));
+	Refuses(TEXT("Duration=5; Grants=armor:flat:5; AllyRadius=6; AllySharePercent=50"),
+			TEXT("AllySharePercent shares the row's damage and armor grants of kind increased"));
+	Refuses(TEXT("Duration=5; Grants=damage:increased:5:scope=Element.War; AllyRadius=6; AllySharePercent=50"),
+			TEXT("AllySharePercent shares the row's damage and armor grants of kind increased"));
+	Refuses(TEXT("Duration=5; StoresBlockedDamage=1"), TEXT("StoresBlockedDamage needs a StoreCapPercent above nought"));
+	return true;
+}
+
+// ---------------------------------------------------------------------------
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmWarSkillsWarShoutTest,
+	"Cataclysm.WarSkills.WarShoutGivesAMinionWithinTenMetresHalfTheBonusAndOneFartherNothing",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * War Shout's own cell, cast by a player with two Imps of its own, 5 m and 12 m away. THE CONTROL IS READ BEFORE THE CAST:
+ * neither Imp carries a skill buff's increased damage or an armour increase. While it runs: the caster has its whole 20
+ * increased damage; the Imp within 10 m carries half of each figure, 10 increased damage on its own ability system and
+ * 7.5% more armour (a placed stack); the Imp 12 m away carries neither. Cancelled, the near Imp carries neither again.
+ */
+bool FCataclysmWarSkillsWarShoutTest::RunTest(const FString&)
+{
+	using namespace CataclysmWarSkillsTest;
+	UWorld* World = MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a world"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+	const FWarSkillsCommander Shouter(World, FVector::ZeroVector);
+	if (!TestTrue(TEXT("set-up: a player"), Shouter.IsUsable()))
+	{
+		return false;
+	}
+	ACataclysmMinion* Near = Shouter.Summon(TEXT("Imp"), 5.0f, 0.0f);
+	ACataclysmMinion* Far = Shouter.Summon(TEXT("Imp"), 12.0f, 0.0f);
+	if (!TestTrue(TEXT("set-up: two Imps"), Near && Far))
+	{
+		return false;
+	}
+	const TArray<AActor*> Found = UCataclysmTargeting::FindAlliesInSphere(World, Shouter.Character,
+		Shouter.Character->GetActorLocation(), 10.0f * WarSkillsMetre);
+	if (!TestTrue(TEXT("set-up: the near Imp is an ally within 10 m, the far one is not"),
+				  Found.Contains(Near) && !Found.Contains(Far)))
+	{
+		return false;
+	}
+	const float NearBefore = WarSkillsBuffIncreaseOn(Near);
+	const float FarBefore = WarSkillsBuffIncreaseOn(Far);
+	const float CasterBefore = WarSkillsBuffIncreaseOn(Shouter.Character);
+	TestEqual(TEXT("control: the near Imp's armour is not increased"), WarSkillsSystemOf(Near)->ArmourIncreasedPercentNow(),
+			  0.0f);
+
+	UCataclysmSelfBuffSkill* Shout = Shouter.Raise(WarShoutCell, TEXT("War Shout"));
+	if (!TestNotNull(TEXT("War Shout is cast"), Shout))
+	{
+		return false;
+	}
+	TestEqual(TEXT("the caster has the whole 20 increased damage"), WarSkillsBuffIncreaseOn(Shouter.Character) - CasterBefore,
+			  20.0f, 0.001f);
+	TestEqual(TEXT("one ally was helped"), Shout->AlliesHelpedAtCast, 1);
+	TestTrue(TEXT("the near Imp"), Shout->IsHelpingAtTheCast(Near));
+	TestEqual(TEXT("the near Imp carries half the damage, 10 increased"), WarSkillsBuffIncreaseOn(Near) - NearBefore, 10.0f,
+			  0.001f);
+	TestEqual(TEXT("and half the armour, 7.5% more"), WarSkillsSystemOf(Near)->ArmourIncreasedPercentNow(), 7.5f, 0.001f);
+	TestFalse(TEXT("the far Imp is not helped"), Shout->IsHelpingAtTheCast(Far));
+	TestEqual(TEXT("and carries no damage"), WarSkillsBuffIncreaseOn(Far) - FarBefore, 0.0f, 0.001f);
+	TestEqual(TEXT("and no armour"), WarSkillsSystemOf(Far)->ArmourIncreasedPercentNow(), 0.0f);
+
+	Shouter.System->CancelAbilityHandle(Shout->GetCurrentAbilitySpecHandle());
+	TestFalse(TEXT("cancelled, it has ended"), Shout->IsActive());
+	TestEqual(TEXT("and the near Imp's damage is taken back"), WarSkillsBuffIncreaseOn(Near) - NearBefore, 0.0f, 0.001f);
+	TestEqual(TEXT("and its armour"), WarSkillsSystemOf(Near)->ArmourIncreasedPercentNow(), 0.0f);
+	TestFalse(TEXT("and it is helped no more"), Shout->IsHelpingAtTheCast(Near));
+	return true;
+}
+
+// ---------------------------------------------------------------------------
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmWarSkillsFortressAlliesTest,
+	"Cataclysm.WarSkills.FortressCutsTheDamageAnAllyWithinSixMetresTakesAndNotAFartherOnesOrTheCasters",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * Fortress's own cell, cast by a player with two Imps of its own, 3 m and 9 m away; a creature strikes each Imp for 100
+ * after the cast. The Imp within 6 m carries 30% less damage taken and loses 0.7 of what THE CONTROL, the Imp 9 m away,
+ * loses; the caster carries none of that share (it has the 60%); and it cannot be displaced, nor before the cast. Cancelled,
+ * the near Imp carries none.
+ */
+bool FCataclysmWarSkillsFortressAlliesTest::RunTest(const FString&)
+{
+	using namespace CataclysmWarSkillsTest;
+	UWorld* World = MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a world"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+	const FWarSkillsCommander Planted(World, FVector::ZeroVector);
+	if (!TestTrue(TEXT("set-up: a player"), Planted.IsUsable()))
+	{
+		return false;
+	}
+	ACataclysmMinion* Near = Planted.Summon(TEXT("Imp"), 3.0f, 0.0f);
+	ACataclysmMinion* Far = Planted.Summon(TEXT("Imp"), 9.0f, 0.0f);
+	ACataclysmEnemyCharacter* Striker = WarSkillsMonsterAt(World, FVector(0.0f, 30.0f * WarSkillsMetre, 0.0f), NAME_None);
+	if (!TestTrue(TEXT("set-up: two Imps and a creature"), Near && Far && Striker))
+	{
+		return false;
+	}
+	TestFalse(TEXT("control: before the cast the caster can be displaced"),
+			  UCataclysmSkillTemplate::IsImmuneTo(Planted.Character, TEXT("Displacement")));
+
+	UCataclysmSelfBuffSkill* Fortress = Planted.Raise(FortressCell, TEXT("Fortress"));
+	if (!TestNotNull(TEXT("Fortress is cast"), Fortress))
+	{
+		return false;
+	}
+	TestTrue(TEXT("the caster cannot be displaced"), UCataclysmSkillTemplate::IsImmuneTo(Planted.Character,
+																							TEXT("Displacement")));
+	TestEqual(TEXT("one ally was helped"), Fortress->AlliesHelpedAtCast, 1);
+	TestEqual(TEXT("the near Imp takes 30% less"), WarSkillsSystemOf(Near)->DamageTakenLessPercentNow(), 30.0f, 0.001f);
+	TestEqual(TEXT("the far Imp takes no less"), WarSkillsSystemOf(Far)->DamageTakenLessPercentNow(), 0.0f);
+	TestEqual(TEXT("the caster carries none of the allies' share"), Planted.System->DamageTakenLessPercentNow(), 0.0f);
+
+	FCataclysmHitDelivery Plain;
+	Plain.bCannotCriticallyStrike = true;
+	const float NearHealth = WarSkillsHealthOf(Near);
+	const float FarHealth = WarSkillsHealthOf(Far);
+	UCataclysmSkillEffects::ApplyDirectDamage(Striker, Near, 100.0f, Plain);
+	UCataclysmSkillEffects::ApplyDirectDamage(Striker, Far, 100.0f, Plain);
+	const float NearLost = NearHealth - WarSkillsHealthOf(Near);
+	const float FarLost = FarHealth - WarSkillsHealthOf(Far);
+	if (!TestTrue(FString::Printf(TEXT("set-up: the far Imp lost something (%.2f)"), FarLost), FarLost > 0.0f))
+	{
+		return false;
+	}
+	TestEqual(TEXT("the near Imp loses 0.7 of what the far one loses"), NearLost, FarLost * 0.7f, FarLost * 0.01f);
+
+	Planted.System->CancelAbilityHandle(Fortress->GetCurrentAbilitySpecHandle());
+	TestFalse(TEXT("cancelled, it has ended"), Fortress->IsActive());
+	TestEqual(TEXT("and the near Imp takes no less"), WarSkillsSystemOf(Near)->DamageTakenLessPercentNow(), 0.0f);
+	return true;
+}
+
+// ---------------------------------------------------------------------------
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmWarSkillsFortressReflectTest,
+	"Cataclysm.WarSkills.FortressReflectsFiveTimesWhatABlockRemovedAtTheAttacker",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * Two players, one under Fortress's own cell. Each is told it blocked 40 of a creature's blow, through
+ * `UCataclysmAbilitySystemComponent::NoteBlocked`, the call a resolved blow's block makes. Fortress sends 200 back (500%),
+ * and the attacker loses what a third creature loses when struck for 200 with the same delivery by the same player. A
+ * block that removed nothing sends nothing more. THE CONTROL: the player with no Fortress sends nothing, and its
+ * attacker loses nothing.
+ */
+bool FCataclysmWarSkillsFortressReflectTest::RunTest(const FString&)
+{
+	using namespace CataclysmWarSkillsTest;
+	UWorld* World = MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a world"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+	const float Apart = 40.0f * WarSkillsMetre;
+	const FWarSkillsCommander Planted(World, FVector::ZeroVector);
+	const FWarSkillsCommander Plain(World, FVector(0.0f, Apart, 0.0f));
+	ACataclysmEnemyCharacter* Attacker = WarSkillsMonsterAt(World, FVector(2.0f * WarSkillsMetre, 0.0f, 0.0f), NAME_None);
+	ACataclysmEnemyCharacter* PlainAttacker =
+		WarSkillsMonsterAt(World, FVector(2.0f * WarSkillsMetre, Apart, 0.0f), NAME_None);
+	ACataclysmEnemyCharacter* Measure = WarSkillsMonsterAt(World, FVector(0.0f, -Apart, 0.0f), NAME_None);
+	if (!TestTrue(TEXT("set-up: two players and three creatures"),
+				  Planted.IsUsable() && Plain.IsUsable() && Attacker && PlainAttacker && Measure))
+	{
+		return false;
+	}
+	UCataclysmSelfBuffSkill* Fortress = Planted.Raise(FortressCell, TEXT("Fortress"));
+	if (!TestNotNull(TEXT("Fortress is cast"), Fortress))
+	{
+		return false;
+	}
+
+	Planted.System->NoteBlocked(Attacker, 40.0f);
+	TestEqual(TEXT("Fortress sent 500% of the 40 blocked"), Fortress->BlockedDamageReflected, 200.0f, 0.001f);
+	UCataclysmSkillEffects::ApplyDirectDamage(Planted.Character, Measure, 200.0f, WarSkillsReflectedDelivery());
+	const float Measured = WarSkillsHealthLost(Measure);
+	if (!TestTrue(FString::Printf(TEXT("set-up: 200 with that delivery takes something (%.2f)"), Measured),
+				  Measured > 0.0f))
+	{
+		return false;
+	}
+	TestEqual(TEXT("and the attacker lost what 200 with that delivery takes"), WarSkillsHealthLost(Attacker), Measured,
+			  Measured * 0.01f);
+	Planted.System->NoteBlocked(Attacker, 0.0f);
+	TestEqual(TEXT("a block that removed nothing sends nothing more"), Fortress->BlockedDamageReflected, 200.0f, 0.001f);
+
+	Plain.System->NoteBlocked(PlainAttacker, 40.0f);
+	TestEqual(TEXT("control: the player with no Fortress sends nothing back"), WarSkillsHealthLost(PlainAttacker), 0.0f,
+			  0.001f);
+	return true;
+}
+
+// ---------------------------------------------------------------------------
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmWarSkillsPhalanxGadgetsTest,
+	"Cataclysm.WarSkills.PhalanxStanceRaisesOnlyItsGadgetsNearAndRestoresTheirHealthWithoutKillingOne",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * Phalanx Stance's own cell, as the coordinating session ruled on 2026-11-29, cast by a player with two Bolt Turrets
+ * 5 m away (one full, one at 10 health), a Bolt Turret 12 m away, a Spike Trap and an Imp 5 m away.
+ *
+ * At the cast, each near turret's maximum health is 1.2 times what it was and its health is raised by the same amount
+ * (the full one stays full, the hurt one has 10 plus the amount); each carries 15 increased damage. THE CONTROLS: the far
+ * turret, the trap (a trap is not a gadget) and the Imp (a creature) are not raised and carry nothing. Cancelled, each
+ * near turret's maximum is back where it was: the full one's health is held to it, and the hurt one, set to 12 meanwhile,
+ * keeps its 12 -- neither is killed -- and the damage is taken back.
+ */
+bool FCataclysmWarSkillsPhalanxGadgetsTest::RunTest(const FString&)
+{
+	using namespace CataclysmWarSkillsTest;
+	UWorld* World = MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a world"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+	const FWarSkillsCommander Braced(World, FVector::ZeroVector);
+	if (!TestTrue(TEXT("set-up: a player"), Braced.IsUsable()))
+	{
+		return false;
+	}
+	ACataclysmMinion* Full = Braced.Summon(TEXT("BoltTurret"), 5.0f, 0.0f);
+	ACataclysmMinion* Hurt = Braced.Summon(TEXT("BoltTurret"), -5.0f, 0.0f);
+	ACataclysmMinion* Far = Braced.Summon(TEXT("BoltTurret"), 12.0f, 0.0f);
+	ACataclysmMinion* Trap = Braced.Summon(TEXT("SpikeTrap"), 0.0f, 5.0f);
+	ACataclysmMinion* Imp = Braced.Summon(TEXT("Imp"), 0.0f, -5.0f);
+	if (!TestTrue(TEXT("set-up: three turrets, a trap and an Imp"), Full && Hurt && Far && Trap && Imp)
+		|| !TestTrue(TEXT("set-up: the turrets are gadgets"), Full->IsGadget() && Hurt->IsGadget() && Far->IsGadget())
+		|| !TestFalse(TEXT("set-up: the trap is not"), Trap->IsGadget())
+		|| !TestFalse(TEXT("set-up: nor is the Imp"), Imp->IsGadget()))
+	{
+		return false;
+	}
+	const float TurretMaximum = WarSkillsMaximumOf(Full);
+	const float FarMaximum = WarSkillsMaximumOf(Far);
+	const float TrapMaximum = WarSkillsMaximumOf(Trap);
+	const float ImpMaximum = WarSkillsMaximumOf(Imp);
+	WarSkillsSystemOf(Hurt)->SetNumericAttributeBase(UCataclysmVitalAttributeSet::GetHealthAttribute(), 10.0f);
+	if (!TestTrue(TEXT("set-up: a turret has health to raise"), TurretMaximum > 12.0f)
+		|| !TestEqual(TEXT("set-up: the full turret is full"), WarSkillsHealthOf(Full), TurretMaximum, 0.001f)
+		|| !TestEqual(TEXT("set-up: the hurt turret has 10"), WarSkillsHealthOf(Hurt), 10.0f, 0.001f))
+	{
+		return false;
+	}
+	const float FullBefore = WarSkillsBuffIncreaseOn(Full);
+	const float HurtBefore = WarSkillsBuffIncreaseOn(Hurt);
+	const float TrapBefore = WarSkillsBuffIncreaseOn(Trap);
+	const float ImpBefore = WarSkillsBuffIncreaseOn(Imp);
+
+	UCataclysmSelfBuffSkill* Phalanx = Braced.Raise(PhalanxStanceCell, TEXT("Phalanx Stance"));
+	if (!TestNotNull(TEXT("Phalanx Stance is cast"), Phalanx))
+	{
+		return false;
+	}
+	const float Added = TurretMaximum * 0.2f;
+	TestEqual(TEXT("two gadgets were helped"), Phalanx->AlliesHelpedAtCast, 2);
+	TestEqual(TEXT("the full turret's maximum is 1.2 times"), WarSkillsMaximumOf(Full), TurretMaximum * 1.2f, 0.01f);
+	TestEqual(TEXT("and it stays full"), WarSkillsHealthOf(Full), TurretMaximum * 1.2f, 0.01f);
+	TestEqual(TEXT("the amount added is recorded"), Phalanx->HealthAddedTo(Full), Added, 0.01f);
+	TestEqual(TEXT("the hurt turret's maximum is 1.2 times"), WarSkillsMaximumOf(Hurt), TurretMaximum * 1.2f, 0.01f);
+	TestEqual(TEXT("and its health is 10 plus the amount"), WarSkillsHealthOf(Hurt), 10.0f + Added, 0.01f);
+	TestEqual(TEXT("the full turret carries 15 increased damage"), WarSkillsBuffIncreaseOn(Full) - FullBefore, 15.0f,
+			  0.001f);
+	TestEqual(TEXT("and so does the hurt one"), WarSkillsBuffIncreaseOn(Hurt) - HurtBefore, 15.0f, 0.001f);
+	TestEqual(TEXT("control: the far turret is not raised"), WarSkillsMaximumOf(Far), FarMaximum, 0.001f);
+	TestFalse(TEXT("control: nor helped"), Phalanx->IsHelpingAtTheCast(Far));
+	TestEqual(TEXT("control: the trap is not raised"), WarSkillsMaximumOf(Trap), TrapMaximum, 0.001f);
+	TestEqual(TEXT("control: and carries no damage"), WarSkillsBuffIncreaseOn(Trap) - TrapBefore, 0.0f, 0.001f);
+	TestEqual(TEXT("control: the Imp is not raised"), WarSkillsMaximumOf(Imp), ImpMaximum, 0.001f);
+	TestEqual(TEXT("control: and carries no damage"), WarSkillsBuffIncreaseOn(Imp) - ImpBefore, 0.0f, 0.001f);
+
+	WarSkillsSystemOf(Hurt)->SetNumericAttributeBase(UCataclysmVitalAttributeSet::GetHealthAttribute(), 12.0f);
+	Braced.System->CancelAbilityHandle(Phalanx->GetCurrentAbilitySpecHandle());
+	TestFalse(TEXT("cancelled, it has ended"), Phalanx->IsActive());
+	TestEqual(TEXT("the full turret's maximum is back"), WarSkillsMaximumOf(Full), TurretMaximum, 0.01f);
+	TestEqual(TEXT("and its health is held to it"), WarSkillsHealthOf(Full), TurretMaximum, 0.01f);
+	TestEqual(TEXT("the hurt turret's maximum is back"), WarSkillsMaximumOf(Hurt), TurretMaximum, 0.01f);
+	TestEqual(TEXT("and it keeps its 12"), WarSkillsHealthOf(Hurt), 12.0f, 0.01f);
+	TestFalse(TEXT("neither is killed"), UCataclysmSkillEffects::IsDead(Full) || UCataclysmSkillEffects::IsDead(Hurt));
+	TestEqual(TEXT("and the damage is taken back"), WarSkillsBuffIncreaseOn(Full) - FullBefore, 0.0f, 0.001f);
+	return true;
+}
+
+// ---------------------------------------------------------------------------
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmWarSkillsPhalanxMeleeTest,
+	"Cataclysm.WarSkills.PhalanxStanceCutsAMeleeBlowTakenByAQuarterAndNotARangedOne",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * Phalanx Stance's own cell, cast by a character wearing an Axe. Its damage-taken line carries one skill buff's figure,
+ * -25 `more` under `hit_is_melee_attack`, and the pipeline prices 100 damage taken with it at 75 for a melee blow and
+ * 100 for a ranged one. THE CONTROL: before the cast the line carries no skill buff's figure; and with no blow at all the
+ * figure is withheld (100).
+ */
+bool FCataclysmWarSkillsPhalanxMeleeTest::RunTest(const FString&)
+{
+	using namespace CataclysmWarSkillsTest;
+	UWorld* World = MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a world"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+	FWarSkillsWearer Spearman(World);
+	if (!TestTrue(TEXT("set-up: a character wearing an Axe"), Spearman.IsUsable()))
+	{
+		return false;
+	}
+	const auto BuffFigures = [&Spearman]()
+	{
+		TArray<FCataclysmStatModifier> Figures;
+		if (const FCataclysmStatInputs* Line = Spearman.System->GetStatInputs(FName(TEXT("damage_taken"))))
+		{
+			for (const FCataclysmStatModifier& Modifier : Line->Modifiers)
+			{
+				if (Modifier.Source == ECataclysmModifierSource::SkillBuff)
+				{
+					Figures.Add(Modifier);
+				}
+			}
+		}
+		return Figures;
+	};
+	TestEqual(TEXT("control: before the cast the line carries no skill buff's figure"), BuffFigures().Num(), 0);
+
+	UCataclysmSelfBuffSkill* Phalanx = Spearman.GrantBuff(PhalanxStanceCell, TEXT("Phalanx Stance"));
+	if (!TestTrue(TEXT("Phalanx Stance is cast"), Spearman.Use(Phalanx)))
+	{
+		return false;
+	}
+	const TArray<FCataclysmStatModifier> Figures = BuffFigures();
+	if (!TestEqual(TEXT("the damage-taken line carries one skill buff's figure"), Figures.Num(), 1))
+	{
+		return false;
+	}
+	TestTrue(TEXT("under hit_is_melee_attack"), Figures[0].Condition == ECataclysmStatCondition::HitIsMeleeAttack);
+	FCataclysmStatConditions Melee;
+	Melee.Blow.bIsMelee = true;
+	FCataclysmStatConditions Ranged;
+	Ranged.Blow.bIsRanged = true;
+	const FGameplayTagContainer NoTags;
+	TestEqual(TEXT("a melee blow's 100 is 75"), UCataclysmStatPipeline::Evaluate(100.0f, Figures, NoTags, Melee).Final,
+			  75.0f, 0.001f);
+	TestEqual(TEXT("a ranged blow's 100 is still 100"),
+			  UCataclysmStatPipeline::Evaluate(100.0f, Figures, NoTags, Ranged).Final, 100.0f, 0.001f);
+	TestEqual(TEXT("control: with no blow the figure is withheld"),
+			  UCataclysmStatPipeline::Evaluate(100.0f, Figures, NoTags).Final, 100.0f, 0.001f);
+	return true;
+}
+
+// ---------------------------------------------------------------------------
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmWarSkillsBracedGuardTest,
+	"Cataclysm.WarSkills.BracedGuardStoresWhatItsBlocksRemoveToTwiceWeaponDamageAndTheNextHitSpendsItAfterTheBuff",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * Braced Guard's own cell, cast by a character wearing an Axe, its blocks told through
+ * `UCataclysmAbilitySystemComponent::NoteBlocked`, the call a resolved blow's block makes. THE CONTROL: a block before
+ * the cast stores nothing. While it runs: block chance carries 100 flat points (every blow is blocked: the roll is drawn
+ * below 100); a block of half a weapon's damage stores half, a second of 0.7 makes 1.2, and a block of ten times is held
+ * to the ceiling, twice weapon damage. Cancelled, the store is still held; the next hit spends the whole of it, and
+ * nothing is left; a block after the buff stores nothing.
+ */
+bool FCataclysmWarSkillsBracedGuardTest::RunTest(const FString&)
+{
+	using namespace CataclysmWarSkillsTest;
+	UWorld* World = MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a world"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+	FWarSkillsWearer Guard(World);
+	if (!TestTrue(TEXT("set-up: a character wearing an Axe"), Guard.IsUsable()))
+	{
+		return false;
+	}
+	const float Weapon = UCataclysmSkillEffects::WeaponDamageOf(Guard.System);
+	if (!TestTrue(FString::Printf(TEXT("set-up: the Axe deals something (%.2f)"), Weapon), Weapon > 0.0f))
+	{
+		return false;
+	}
+	Guard.System->NoteBlocked(nullptr, Weapon * 0.5f);
+	TestEqual(TEXT("control: a block before the cast stores nothing"), Guard.System->BlockedDamageForNextAttackStored(),
+			  0.0f);
+
+	UCataclysmSelfBuffSkill* Braced = Guard.GrantBuff(BracedGuardCell, TEXT("Braced Guard"));
+	if (!TestTrue(TEXT("Braced Guard is cast"), Guard.Use(Braced)))
+	{
+		return false;
+	}
+	TestEqual(TEXT("its block chance line carries 100 flat"),
+			  WarSkillsBuffFigureOnLine(Guard, TEXT("block_chance"), ECataclysmStatBucket::Flat), 100.0f, 0.001f);
+	TestTrue(TEXT("so block chance is at least 100"),
+			 Guard.Read(UCataclysmCombatAttributeSet::GetBlockChanceAttribute()) >= 100.0f);
+	TestEqual(TEXT("its ceiling is twice weapon damage"), Braced->StoreCeiling(), Weapon * 2.0f, 0.01f);
+	Guard.System->NoteBlocked(nullptr, Weapon * 0.5f);
+	TestEqual(TEXT("a block of half a weapon's damage stores half"), Guard.System->BlockedDamageForNextAttackStored(),
+			  Weapon * 0.5f, 0.01f);
+	Guard.System->NoteBlocked(nullptr, Weapon * 0.7f);
+	TestEqual(TEXT("a second of 0.7 makes 1.2"), Guard.System->BlockedDamageForNextAttackStored(), Weapon * 1.2f, 0.01f);
+	Guard.System->NoteBlocked(nullptr, Weapon * 10.0f);
+	TestEqual(TEXT("a block of ten times is held to twice weapon damage"),
+			  Guard.System->BlockedDamageForNextAttackStored(), Weapon * 2.0f, 0.01f);
+
+	Guard.System->CancelAbilityHandle(Braced->GetCurrentAbilitySpecHandle());
+	TestFalse(TEXT("cancelled, it has ended"), Braced->IsActive());
+	TestEqual(TEXT("and the store is still held"), Guard.System->BlockedDamageForNextAttackStored(), Weapon * 2.0f, 0.01f);
+	TestEqual(TEXT("the next hit spends the whole of it"), Guard.System->SpendStoredAbsorbedDamage(1.0f), Weapon * 2.0f,
+			  0.01f);
+	TestEqual(TEXT("and nothing is left"), Guard.System->BlockedDamageForNextAttackStored(), 0.0f);
+	Guard.System->NoteBlocked(nullptr, Weapon * 0.5f);
+	TestEqual(TEXT("a block after the buff stores nothing"), Guard.System->BlockedDamageForNextAttackStored(), 0.0f);
+	TestEqual(TEXT("so the hit after spends nothing"), Guard.System->SpendStoredAbsorbedDamage(1.0f), 0.0f);
+	return true;
+}
+
+// ---------------------------------------------------------------------------
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmWarSkillsUnchainedFuryTest,
+	"Cataclysm.WarSkills.UnchainedFuryAddsATenthOfMaximumHealthToEveryHitRollsItsBleedAndRefusesItsThreeKinds",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * Two fighters with 100000 maximum health and a weapon of 100, one under Unchained Fury's own cell. Each strikes a
+ * creature for 100% of its weapon. THE CONTROL IS THE PLAIN FIGHTER'S CREATURE: the raging fighter's creature loses the
+ * control's loss plus 10000 (10% of 100000) times the same mitigation, so the extra is 100 times the control's loss.
+ * Each punch's bleed rolls 50%: with the roll pinned at 49 a fresh creature bleeds, at 51 another does not. The rage
+ * refuses a stun, a slow and a displacement and not madness, and refused none before the cast. Cancelled, the bonus is
+ * nought and a stun is no longer refused.
+ */
+bool FCataclysmWarSkillsUnchainedFuryTest::RunTest(const FString&)
+{
+	using namespace CataclysmWarSkillsTest;
+	UWorld* World = MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a world"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+	IConsoleVariable* Roll = IConsoleManager::Get().FindConsoleVariable(TEXT("Cataclysm.SkillAilmentRoll"));
+	if (!TestNotNull(TEXT("set-up: the roll's console variable"), Roll))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { Roll->Set(-1.0f, ECVF_SetByConsole); };
+	const float Apart = 40.0f * WarSkillsMetre;
+	FWarSkillsFighter Raging(World, FVector::ZeroVector);
+	FWarSkillsFighter Plain(World, FVector(0.0f, Apart, 0.0f));
+	ACataclysmEnemyCharacter* Struck = WarSkillsMonsterAt(World, FVector(2.0f * WarSkillsMetre, 0.0f, 0.0f), NAME_None);
+	ACataclysmEnemyCharacter* PlainStruck =
+		WarSkillsMonsterAt(World, FVector(2.0f * WarSkillsMetre, Apart, 0.0f), NAME_None);
+	ACataclysmEnemyCharacter* Bled = WarSkillsMonsterAt(World, FVector(0.0f, -Apart, 0.0f), NAME_None);
+	ACataclysmEnemyCharacter* Spared = WarSkillsMonsterAt(World, FVector(0.0f, -2.0f * Apart, 0.0f), NAME_None);
+	if (!TestTrue(TEXT("set-up: two fighters and four creatures"),
+				  Raging.IsUsable() && Plain.IsUsable() && Struck && PlainStruck && Bled && Spared))
+	{
+		return false;
+	}
+	Raging.Set(UCataclysmCombatAttributeSet::GetCritChanceAttribute(), 0.0f);
+	Plain.Set(UCataclysmCombatAttributeSet::GetCritChanceAttribute(), 0.0f);
+	TestFalse(TEXT("control: before the cast a stun is not refused"), UCataclysmSkillTemplate::IsImmuneTo(Raging.Actor,
+																										   TEXT("Stun")));
+
+	UCataclysmSelfBuffSkill* Rage =
+		Raging.Grant<UCataclysmSelfBuffSkill>(ECataclysmAbilitySlot::Support, UnchainedFuryCell, TEXT("Unchained Fury"));
+	if (!TestTrue(TEXT("Unchained Fury is cast"), Rage && Raging.Use(Rage) && Rage->IsActive()))
+	{
+		return false;
+	}
+	const TCHAR* const Refused[] = {TEXT("Stun"), TEXT("Slow"), TEXT("Displacement")};
+	for (const TCHAR* Kind : Refused)
+	{
+		TestTrue(FString::Printf(TEXT("the rage refuses %s"), Kind), UCataclysmSkillTemplate::IsImmuneTo(Raging.Actor, Kind));
+	}
+	TestFalse(TEXT("control: and not madness"), UCataclysmSkillTemplate::IsImmuneTo(Raging.Actor, TEXT("Madness")));
+	TestEqual(TEXT("each hit carries 10% of 100000"), UCataclysmSelfBuffSkill::HitBonusOfMaximumHealthFor(Raging.System),
+			  10000.0f, 0.01f);
+	TestEqual(TEXT("control: the plain fighter's carry nothing"),
+			  UCataclysmSelfBuffSkill::HitBonusOfMaximumHealthFor(Plain.System), 0.0f);
+
+	const FGameplayTagContainer Fist = UCataclysmSkillShapes::TagsFromCell(TEXT("Item.Weapon.Fist, Element.War, Slot.Heavy"));
+	UCataclysmSkillEffects::ApplyHit(Raging.Actor, Struck, 100.0f, Fist);
+	UCataclysmSkillEffects::ApplyHit(Plain.Actor, PlainStruck, 100.0f, Fist);
+	const float Lost = WarSkillsHealthLost(Struck);
+	const float PlainLost = WarSkillsHealthLost(PlainStruck);
+	if (!TestTrue(FString::Printf(TEXT("set-up: the plain blow takes something (%.2f)"), PlainLost), PlainLost > 0.0f))
+	{
+		return false;
+	}
+	TestEqual(TEXT("the raging blow's extra is 100 times the plain blow's loss"), (Lost - PlainLost) / PlainLost, 100.0f,
+			  0.5f);
+
+	Roll->Set(49.0f, ECVF_SetByConsole);
+	Rage->NoteBlowLanded(Bled, Bled->GetActorLocation());
+	TestTrue(TEXT("with the roll at 49 the punch lays a bleed"), WarSkillsBleedPerSecond(Bled) > 0.0f);
+	Roll->Set(51.0f, ECVF_SetByConsole);
+	Rage->NoteBlowLanded(Spared, Spared->GetActorLocation());
+	TestEqual(TEXT("with the roll at 51 it lays none"), WarSkillsBleedPerSecond(Spared), 0.0f);
+
+	Raging.System->CancelAbilityHandle(Rage->GetCurrentAbilitySpecHandle());
+	TestFalse(TEXT("cancelled, it has ended"), Rage->IsActive());
+	TestEqual(TEXT("and a hit carries nothing more"), UCataclysmSelfBuffSkill::HitBonusOfMaximumHealthFor(Raging.System),
+			  0.0f);
+	TestFalse(TEXT("and a stun is not refused"), UCataclysmSkillTemplate::IsImmuneTo(Raging.Actor, TEXT("Stun")));
+	return true;
+}
+
 #endif // WITH_AUTOMATION_TESTS
