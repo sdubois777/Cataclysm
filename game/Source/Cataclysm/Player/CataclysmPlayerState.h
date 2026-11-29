@@ -759,14 +759,30 @@ public:
 	TArray<FString> ReachableTrees() const;
 
 	/**
+	 * The trees the passive screen lists: those whose damage type is on a worn weapon, and those holding points. The
+	 * project owner, 2026-11-28 (issue #2984). `UCataclysmPassiveTree::ListedTrees` with `WornWeaponDamageTypes`.
+	 */
+	UFUNCTION(BlueprintPure, Category = "Cataclysm|Passives")
+	TArray<FString> ListedTrees() const;
+
+	/**
+	 * The damage types the worn weapons carry, and NONE when no weapon is worn or there is no pawn. Unlike
+	 * `CarriedDamageTypes`, which answers the creation type then, so the trees stay reachable; the screen lists a tree
+	 * only for a damage type on a worn weapon (issue #2984).
+	 */
+	TArray<FName> WornWeaponDamageTypes() const;
+
+	/**
 	 * The damage types this character carries: the union, in order, of its worn weapons' `DamageTypes`, Weapon1's
 	 * first, a weapon with an empty list counting as the creation type. Issue #857 layer 1, ruled 2026-10-25.
 	 *
-	 * THE CREATION TYPE ALONE WITH NO WEAPON WORN OR NO PAWN, "so the trees screen is never empty". Asked of the
-	 * pawn's equipment, `UCataclysmEquipmentComponent::CarriedDamageTypesOf` doing the work.
+	 * THE CREATION TYPE ALONE WITH NO WEAPON WORN OR NO PAWN, so the creation type's trees stay reachable. It was
+	 * "so the trees screen is never empty" until 2026-11-28; the screen now LISTS trees from `WornWeaponDamageTypes`,
+	 * which is empty with no weapon worn, and from the points held (issue #2984). Asked of the pawn's equipment,
+	 * `UCataclysmEquipmentComponent::CarriedDamageTypesOf` doing the work.
 	 *
-	 * WHAT READS IT: which trees are reachable, the one-class rule, the refusal sentence, the passive tree screen and
-	 * the passive console commands. The skills follow the same list since issue #837 layer 2, asked of the equipment
+	 * WHAT READS IT: which trees are reachable, the one-class rule, the refusal sentence, the passive tree screen's
+	 * reachability and greying, and the passive console commands. The skills follow the same list since issue #837 layer 2, asked of the equipment
 	 * by the pawn when it fills its weapon slots (`ACataclysmPlayerCharacter::FillAbilitySlotsFromWornWeapon`).
 	 */
 	UFUNCTION(BlueprintPure, Category = "Cataclysm|Passives")
