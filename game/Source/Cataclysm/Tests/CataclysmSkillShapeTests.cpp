@@ -69,6 +69,37 @@ bool FCataclysmShapeParamsParseTest::RunTest(const FString&)
 	return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmShapeParamsBothHalvesTest,
+	"Cataclysm.SkillShape.AKeyFromEachHalfOfTheChainIsReadAndAnUnknownOneIsRefused",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * `UCataclysmSkillShapes::ParseParams` reads its keys through one chain split in two halves (MSVC C1061, window ws2-w1,
+ * issue #2972). A split that lost the first half's fall-through would refuse every key of the second half, or read a
+ * first-half key twice, and nothing else would say so. `Radius` is the first key of the first half;
+ * `MoreAgainstHeavilyArmoured` is in the second. Both read cleanly in one cell, and an unknown key beside them is
+ * refused with the same words as before the split.
+ */
+bool FCataclysmShapeParamsBothHalvesTest::RunTest(const FString&)
+{
+	FString Clean;
+	const FCataclysmSkillShapeParams Both =
+		UCataclysmSkillShapes::ParseParams(TEXT("Radius=4; MoreAgainstHeavilyArmoured=20"), &Clean);
+	TestTrue(FString::Printf(TEXT("a key from each half reads cleanly (error: '%s')"), *Clean), Both.bValid);
+	TestEqual(TEXT("the first half's key is read"), Both.RadiusCm, 400.0f);
+	TestEqual(TEXT("the second half's key is read"), Both.MoreAgainstHeavilyArmouredPercent, 20.0f);
+
+	FString Error;
+	const FCataclysmSkillShapeParams WithUnknown =
+		UCataclysmSkillShapes::ParseParams(TEXT("Radius=4; NoSuchKey=1; MoreAgainstHeavilyArmoured=20"), &Error);
+	TestFalse(TEXT("an unknown key beside them is refused"), WithUnknown.bValid);
+	TestTrue(FString::Printf(TEXT("with the same words as before the split (error: '%s')"), *Error),
+			 Error.Contains(TEXT("NoSuchKey is not a parameter any shape reads")));
+	TestEqual(TEXT("and the keys around it are still read"), WithUnknown.RadiusCm, 400.0f);
+	TestEqual(TEXT("both of them"), WithUnknown.MoreAgainstHeavilyArmouredPercent, 20.0f);
+	return true;
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmShapeParamsRefuseTest,
 	"Cataclysm.SkillShape.AnUnreadableParameterIsReportedRatherThanZero",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)

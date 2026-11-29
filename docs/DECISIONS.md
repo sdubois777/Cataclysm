@@ -2,6 +2,156 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-11-28 — The War weapon skills, slice WS2: a self buff grants stats, and seven more War skills work (issue #2972)
+
+**Affects:** `CataclysmSkillShape.h` and `.cpp` (the keys), `CataclysmSkillTemplates.h` and `.cpp` and `CataclysmSkillTemplate.h` and `.cpp`
+(the self buff's grants, refill and taunt; the movement skill's trap set-off; the projectile's planted sword; the strike's
+wall impact and armoured bonus), `CataclysmAbilitySystemComponent.h` and `.cpp` and `CataclysmEquipmentComponent.cpp` (a keyed
+stat source for skill-buff grants), `CataclysmSkillEffects.h` and `.cpp` (a knockback that reports stopping short; a thrown
+sword ended by its owner's death), `CataclysmPlantedWeapon.h` and `.cpp` (a sword that comes back by itself),
+`CataclysmEnemyStrength.h` and `.cpp` ("heavily armored"), `tools/generate_datatables.py` and `sim/cataclysm_sim/enemy_abilities.py`
+(the keys, checked), `tools/reapply_war_skills_workbook.py` and `docs/All_Things_Cataclysm.xlsx` (the rows and two
+reworded sentences), `game/Data/WeaponSkills.csv`, the tests in `CataclysmWarSkillsTests.cpp` and
+`tools/tests/test_war_skills_grants.py`, `test_war_skills_ws2_keys.py` and `test_war_skills_warcry_and_sundering_arc.py`.
+
+### THE ROWS MADE WORKING
+
+| Row | Skill | Shape |
+|---|---|---|
+| `War_Greataxe_Support` | Blood Frenzy | `SelfBuff; Duration=10; Radius=15; MoreDamagePer=5; ScalingSource=Bleeding` |
+| `War_Axe_Support` | Battle Rage | `SelfBuff; Duration=8; Grants=damage:increased:15,attack_speed:increased:20; KillRefreshesDuration=1` |
+| `War_Spear_Movement` | Cavalry Charge | `Movement; Mode=Charge; Range=8; Radius=1.5; MaxTargets=1; ForcedMovement=Drag; SetsOffTrapsWithin=3` |
+| `War_Fist_Heavy` | Haymaker | `Strike; Radius=2.5; Angle=60; MaxTargets=1; Knockback=4; WallImpactPercent=100` |
+| `War_Greatsword_Special` | Sundering Throw | `Projectile; Range=12; Radius=1.5; Pierce=99; Speed=1800; GroundRadius=2; GroundDuration=5; GroundPercent=20; GroundAilment=Bleed; DisarmsUntilRecalled=1` |
+| `War_Warhammer_Support` | Warcry | `SelfBuff; Radius=10; Taunts=5; Duration=5; Grants=damage_taken:more:-20,damage:increased:25` |
+| `War_Greataxe_Heavy` | Sundering Arc | `Strike; Radius=4; Angle=120; Ailment=Bleed; MoreAgainstHeavilyArmoured=20` |
+
+### THE KEYS
+
+- **W10, `ScalingSource=Bleeding`** (SelfBuff): counts the bleeding enemies within the radius at the cast, as `Burning`
+  counts burning ones.
+- **W6, `Grants=stat:kind:value`** (SelfBuff), comma-separated. Stats: `armor`, `attack_speed`, `evasion`,
+  `block_chance`, `damage_reduction`, `damage_taken`, `damage`; kinds `flat`, `increased`, `more` (the passive table's
+  words). Refused by the engine and the generator: an entry not of three parts, an unknown stat or kind, a figure that is
+  not a number, a figure of nought. Laid at the cast and lifted when the buff ends, a cancel included. `damage` goes
+  through the existing `AddStatModifier`, which serves damage only; the other stats are attributes built from stat lines
+  keyed by name, so a new keyed source on the ability system component holds them by handle and is folded into the stat
+  line beside the dungeon's and the empire tree's, each add and removal refreshing it. NOT DONE: an enemy (no equipment
+  component) keeps the line but no attribute moves, and shared buffs do not copy grants to allies or minions.
+- **`KillRefreshesDuration=1`** (SelfBuff): each kill sets the buff's remaining time back to this cast's full duration,
+  after `skill_duration` and `buff_duration`.
+- **W11, `SetsOffTrapsWithin=<metres>`** (Movement): on arrival, the caster's skill traps within that reach of the
+  dragged enemy, or of the landing point when none was caught, are set off through the existing
+  `SetOffSkillTrapsNear`. Each casts at its own triggering enemy, as a set-off trap already does (reading 11, "skill traps
+  only, through the existing set-off").
+- **`WallImpactPercent=<percent>`** (Strike, with `Knockback`): when the skill's knockback covers more than 1 cm less
+  than it asked for, the target takes one further hit of that percent, carrying no riders.
+- **`GroundAilment=<name>`** (any shape with its own ground), NOT IN THE PLAN, accepted by the coordinating session: the
+  skill's own ground lays the named ailment. Until now a skill's `Ailment` was never laid by its ground, and Sundering
+  Throw's "Enemies that walk over the embedded sword take bleed damage" needs it.
+- **`DisarmsUntilRecalled=1` on Projectile** (until now Strike only): the weapon is planted where the projectile lands,
+  the weapon's other skills are refused while it stands, and it comes back by itself at `GroundDuration`; it is destroyed
+  if its owner dies, as Buried Fire's sword returns on a death.
+- **W9, `Taunts=<seconds>` on SelfBuff**: at the cast, every enemy within the radius is taunted toward the caster for
+  that many seconds, through the same `UCataclysmTaunt::ApplyTaunt` minions use.
+  **W9 CHANGED WHERE TAUNTS LIVES**: the plan put it on Strike and Aura. The coordinating session's ruling moved it to
+  SelfBuff, because Warcry taunts and buffs its caster from one row, and Strike or Aura would need a second shape for the
+  buff. The engine's reader is not told a row's shape, so the refusal on other shapes is the generator's.
+- **`MoreAgainstHeavilyArmoured=<percent>`** (Strike): a separate `more` multiplier on each blow that lands on a heavily
+  armored target. **"HEAVILY ARMORED" IS DEFINED HERE ONCE**: the target's ARCHETYPE `ArmorShare` above 1.0
+  (`game/Data/EnemyArchetypes.csv`), read from the enemy's `ArchetypeRow` in the archetype table; today Brute,
+  Corrupted Sentinel, Abyssal Warden and Gatekeeper. The creature's live armour is never read, so an enemy modifier that
+  raises armour (Armored Juggernaut), floor scaling and `ArmourRemoved` change nothing. Anything not an enemy is never
+  heavily armored. The coordinating session's ruling (reading (b) of three: armour above nought, share above 1, or only
+  an Armored Juggernaut).
+
+### THE RULINGS (the coordinating session, under the owner's delegation of detail, 2026-11-28)
+
+- W6 builds now; a row gets its `Grants` only when its other piece lands, and stays unbuilt until it works whole. Of the
+  ten Support and Ultimate rows that state a stat grant, Battle Rage is the one W6 and its refill complete.
+- HOW A SENTENCE MAPS TO A KIND: a rating raised "by N%" is `increased`; a chance raised "by N%" is `flat` points; "N%
+  increased <stat> chance" is `increased`; "incoming damage reduced by N%" is `damage_taken more -N`. Where a sentence's
+  reading is not obvious from its words, it is reworded so the words say what the number does.
+- **Buff potency raises `Grants` values: the coordinating session's JUDGEMENT.** And **keeping a negative grant's sign
+  (-20 under a `more` 20 potency row becomes -24, a stronger reduction) is a JUDGEMENT** too.
+- **Smoke Bomb waits** for a self buff that lays a ground zone. When it is built its sentence ends, verbatim: "...and you
+  gain +20% evasion chance while the cloud lasts" (flat points).
+- **Warcry.** My simplify-list item 10, as the coordinating session holds it, verbatim: "Simplify: keep the taunt, and
+  grant "20% damage reduction and 25% increased damage for 5 seconds" to yourself. That is a plain buff once W6 exists."
+  The owner accepted the list, verbatim: "Accept, minions=allies". Its sentence, accepted, verbatim, written to the
+  workbook: "Unleash a thunderous battle cry that taunts all enemies within 10 meters to attack you for 5 seconds. For
+  those 5 seconds you take 20% less damage and deal 25% increased damage."
+- **Sundering Arc.** Its last sentence, reworded, verbatim: "Heavily armored enemies take 20% more damage from this
+  attack." The kinds are not listed in the sentence, because a list goes stale when a creature is added.
+
+### THE GENRE (CLAUDE.md requires the sources): WHAT IT SETTLES, AND WHAT IS A JUDGEMENT
+
+poewiki.net refused automated fetches; the pages below are poedb.tw's, fetched 2026-11-28.
+- **The two buckets.** "increased" passives "add together before they affect the character's life", and "more" and
+  "less" "are applied after all of the increases, acting like multipliers" (https://poedb.tw/us/Modifiers).
+- **Ratings take "increased".** "14% increased Armour" (https://poedb.tw/us/Armour); "14% increased Evasion Rating"
+  (https://poedb.tw/us/Evasion).
+- **A chance ships in both forms**: "+2% Chance to Block Attack Damage" and "(40—45)% increased Chance to Block"
+  (https://poedb.tw/us/Block). So the research does NOT settle whether a chance raised "by N%" is flat points or an
+  increase: the flat reading for chances is a JUDGEMENT, and an ambiguous sentence is reworded. Path of Exile's evasion is
+  a rating; this game's `evasion` is a percentage chance.
+
+### THE OTHER JUDGEMENTS, EACH LABELLED
+
+- Sundering Throw's 2 m ground round the sword, as Earthquake's fissure.
+- Sundering Throw's `GroundPercent` 20, which is 100 over its 5 s (the issue #361 rule).
+- Sundering Throw's range 12 and width 1.5, copied from Spinning Axe.
+- Cavalry Charge's "slam them into the ground" adds no knockdown, because the sentence states no duration.
+- Haymaker's cone and cap, copied from Searing Hook.
+- **Haymaker's "wall" includes a blocking body and ground too steep to climb**: the test is a knockback stopped short, so
+  a creature in the way stops it as a wall does. **A wall impact from a body is a reading the sentence does not state.**
+- Warcry's taunt lasts the row's 5 seconds and is not lengthened by `buff_duration`, which lengthens the buff the caster
+  wears, not crowd control laid on an enemy.
+- Sundering Arc's cone (4 m, 120 degrees), copied from Molten Cleave (`Demonic_Greataxe_Heavy`), the same weapon's slot.
+
+### WINDOW ws2-w1, 2026-11-28: WHAT RAN, IN ORDER, EVERY FIGURE REGISTERED BEFORE ITS RUN
+
+1. **The first build failed**, at 06be6dd71: C2248, the Haymaker test read `UCataclysmSkillTemplate::WallImpactsStruck`,
+   which was protected; and C1061, "blocks nested too deeply", at `CataclysmSkillShape.cpp`: `ParseParams` read every key
+   through one if/else-if chain of about 120 branches, and MSVC counts each `else if` as a level of nesting, so the keys
+   this slice added took it past the limit. Fixed in 33054d612, by the coordinating session's ruling: the counter is
+   public, and the chain is split in two halves (the first marks a key it does not read, the second reads it; every
+   branch kept its text and the unknown-key refusal is unchanged; a comment at the split says a new key goes in the
+   second half); a new test, `Cataclysm.SkillShape.AKeyFromEachHalfOfTheChainIsReadAndAnUnknownOneIsRefused`, reads a
+   key from each half. A table of key handlers, which would end the limit, is the coordinating session's own issue.
+2. **At 33054d612 the build succeeded and `Cataclysm.WarSkills.` gave 19 of 20.**
+   `AnArrivalSetsOffOnlyTheSkillTrapsWithinItsReachOfTheSlammedEnemy` ran its 6 m control on the same three traps after
+   its 3 m call had already set the 12 m one off: a fault of the test, not the game. A skill trap with no reuse is
+   destroyed once it goes off (`ACataclysmMinion::TriggerSkillTrap`), and the list of traps set off in one chain
+   (`SkillTrapsSetOffThisChain`) is emptied by the outermost drain, which in play runs when the arrival's activation ends
+   (`ActOnWhatWaitedForTheAbilityList`), so a later arrival is not blocked by it. Fixed in ef17575f8: the test checks
+   the 12 m trap is spent and the chain empty after the first call, and runs the control on a fresh trap.
+3. **At ef17575f8**: Python `1 failed, 9852 passed, 10 skipped` (the stale asset hash); the build, 0 warning or error
+   lines; `Cataclysm.WarSkills.`, `20 tests performed, 20 succeeded, 0 failed`, the two new trap checks among them.
+4. **`DT_WeaponSkills` rebuilt in the editor** (28b718445): the editor changed that asset and
+   `datatable_asset_sources.json` only; the recorded hash is the CSV's with LF endings, as git holds it.
+5. **At 28b718445**: the Python of record, `9853 passed, 10 skipped` (JUnit 9863 tests, no failures), ruff clean; the
+   whole Unreal suite, `6189 tests performed, 6189 succeeded, 0 failed`, 67 skipped halves,
+   `898 written and deleted, 0 left behind`; and the C++ guard proof, **PROVED**: one call, prefix
+   `Cataclysm.WarSkills.`, eight breaks (the grant fold keeping Increased lines only; grants not raised by potency; the
+   refill re-setting the time left; the trap set-off reach times 0.1; the stopped-short tolerance times 1000; the sword's
+   return time times 4; Warcry's taunt radius times 0.1; the armoured bonus over 1000), 20 performed and 9 failed with
+   the breaks in, the nine registered (`AGrantOnAnAttributeReachesItAndIsTakenOffWhenTheBuffEnds`,
+   `WarcryTakesTwentyPercentLessAndDealsTwentyFivePercentIncreasedForItsFiveSeconds`,
+   `BuffPotencyRaisesWhatGrantsGives`, `AKillDuringBattleRagePutsItsTimeBackToEightSeconds`,
+   `AnArrivalSetsOffOnlyTheSkillTrapsWithinItsReachOfTheSlammedEnemy`,
+   `HaymakerStrikesItsImpactOnlyWhenAWallStopsItsKnockback`,
+   `SunderingThrowEmbedsItsSwordWhereItLandsAndItComesBackByItselfAtFiveSeconds`,
+   `WarcryTauntsTheEnemiesWithinTenMetresForFiveSecondsAndNotAfter`,
+   `SunderingArcDealsTwentyPercentMoreToAHeavilyArmouredArchetypeAndTheLiveArmourDoesNotDecide`), and 20 of 20 restored.
+
+**Not covered by the proof**: the parsers (the Python generator tests cover the same refusals); Battle Rage's plain
+grant (the grant-fold break keeps Increased lines on purpose, so the potency and refill breaks each fail a test only
+they reach); Cavalry Charge's drag; the archetype rule's own reading (its test is not broken). The predictions were made
+by reading the code before the run.
+
+---
+
 ## 2026-11-28 — A Horde wave's packs are half as big, and the wave arrives in ten groups as fast as the player kills (#2992)
 
 **Affects:** `CataclysmFloorBrief.h` (`HordeWavePackShare`), `CataclysmFloorPopulation.cpp` (the halving),
@@ -329,12 +479,16 @@ Warden's 8 m charge, the 6.5 m telegraph cap) leave it out. Twenty War rows are 
 - The whole suite performed 6,163 and failed 8: tests that named a War row WS1 shaped as their unbuilt example, or pinned
   War's wild-magic counts. My omission: I had not swept the tests for the rows the slice shaped.
 
-**The fix, as the coordinating session ruled under the owner's rule to fix fragile tests now (issue #2928):** an unbuilt
-example is made in the test, from a row copy with its Shape emptied, and a figure the data drives is derived from the
-loaded table with a non-zero control. Nine tests (the eight and the skill pool fill-order test, found in the sweep).
-Two test-only hooks, null by default and null in play: `ACataclysmDungeonGameMode::WildMagicSkillTableForTests` (read by
-`DungeonGameModeWildMagicPoolOf` through `OnSkillWasUsed`, `MakeTheWildMagicTrigger` and `LiveCountsForTheFloor`) and
-`ACataclysmConsumptionDoubleCharacter::WeaponSkillTableForTests` (read by `WearThePlayersBuild`).
+**The fix, as the coordinating session ruled under issue #2928 ("survey the test suites, then cut duplicate and
+pinned-number tests"):** an unbuilt example is made in the test, from a row copy with its Shape emptied, and a figure the
+data drives is derived from the loaded table with a non-zero control. Nine tests (the eight and the skill pool
+fill-order test, found in the sweep). THREE test-only hooks, each null by default and null in play:
+`ACataclysmDungeonGameMode::WildMagicSkillTableForTests` (read by `DungeonGameModeWildMagicPoolOf` through
+`OnSkillWasUsed`, `MakeTheWildMagicTrigger` and `LiveCountsForTheFloor`),
+`ACataclysmConsumptionDoubleCharacter::WeaponSkillTableForTests` (read by `WearThePlayersBuild`), and
+`UCataclysmPassiveTreeWidget::EffectTableForTests` (read in place of `LoadEffectTable()` for a node's "not built yet" tool
+tip; added in slice WS1 when Colossus gained its row). This said "two" until the coordinating session's review of PR
+#2987.
 
 **The re-run, at 6e75209ee** (development 219f5e3ac merged; the two renames in `DT_WeaponSkills`):
 - Build: `Succeeded - 62 actions, 59 files compiled`. The editor asset step changed only `DT_WeaponSkills`;

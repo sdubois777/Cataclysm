@@ -2724,10 +2724,23 @@ public:
 	 *
 	 * @param DistanceCm  how far to shove before the halving rule is applied.
 	 *                    Zero or less does nothing.
+	 * @param bOutStoppedShort  when given, set true when something solid stopped
+	 *                    the shove before the distance it was asked to cover --
+	 *                    the War Fist's Haymaker's wall (issue #2972). False
+	 *                    when it was refused, resisted to nothing or ran its
+	 *                    whole way. See `StoppedShortToleranceCm`.
 	 * @return whether the target was moved
 	 */
 	static bool ApplyKnockback(AActor* Instigator, AActor* Target,
-							   float DistanceCm);
+							   float DistanceCm, bool* bOutStoppedShort = nullptr);
+
+	/**
+	 * How far short of the distance asked a swept shove may stop, along the floor, and still be said to have run its
+	 * whole way: one centimetre. Issue #2972, the War Fist's Haymaker. A sweep stops short only on a blocking hit, so
+	 * anything past floating-point noise is something solid; a centimetre is far above that noise and far below any
+	 * gap a wall would leave.
+	 */
+	static constexpr float StoppedShortToleranceCm = 1.0f;
 
 	/**
 	 * Shove `Target` along `Direction` rather than straight away from the
@@ -3306,7 +3319,8 @@ public:
 	 * and a blow from a character cannot be judged by two rules.
 	 */
 	static bool IsBehindFrom(const FVector& AttackerAt, const AActor* Target);
-	static bool ApplyKnockbackFrom(AActor* Instigator, AActor* Target, const FVector& From, float DistanceCm);
+	static bool ApplyKnockbackFrom(AActor* Instigator, AActor* Target, const FVector& From, float DistanceCm,
+								   bool* bOutStoppedShort = nullptr);
 	static bool ApplyPullFrom(AActor* Instigator, AActor* Target, const FVector& From, float DistanceCm);
 
 	/**

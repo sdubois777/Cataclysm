@@ -91,7 +91,14 @@ SHAPE_PARAMS: dict[str, tuple[str, ...]] = {
     "Strike": ("Radius", "Angle", "MaxTargets", "Duration", "Interval",
                "DisarmsUntilRecalled", "Detonates", "CommandStrike",
                "KillFervour", "SpendsAllFervour", "CashInRadius",
-               "BurstPercentOfMaximumHealth"),
+               "BurstPercentOfMaximumHealth",
+               # `WallImpactPercent` joined on 2026-11-28 with the War weapon
+               # skills (issue #2972, Haymaker's impact). No enemy ability uses it.
+               "WallImpactPercent",
+               # `MoreAgainstHeavilyArmoured` joined the same day (Sundering
+               # Arc's more against a heavily armoured archetype). No enemy
+               # ability uses it.
+               "MoreAgainstHeavilyArmoured"),
     # A PROJECTILE MAY REPEAT since 2026-09-01. Butcher's Bill throws thirty
     # axes over ten seconds, which needs the Count, Duration and Interval a
     # Summon has always had. No enemy ability uses them on a projectile yet.
@@ -107,7 +114,11 @@ SHAPE_PARAMS: dict[str, tuple[str, ...]] = {
                    # N19, slice DS5: the Spear's Soul Lance.
                    "HitFervour", "HitFervourPerCast",
                    # The Crossbow draft's C1, slice DS5: Coffin Nail.
-                   "CritChanceAgainst", "CritChanceAgainstMax"),
+                   "CritChanceAgainst", "CritChanceAgainstMax",
+                   # `DisarmsUntilRecalled` joined Projectile on 2026-11-28 with
+                   # the War weapon skills (issue #2972, Sundering Throw). No
+                   # enemy ability uses it.
+                   "DisarmsUntilRecalled"),
     # `Interval` joined on 2026-09-02 with the Spear's Held Fast, which is
     # the first self buff that repeats. No enemy ability states it yet.
     # `HoldsFervour` joined on 2026-11-24 with slice DS3 (the Death draft's N8,
@@ -116,9 +127,16 @@ SHAPE_PARAMS: dict[str, tuple[str, ...]] = {
     # Grim Reach, Hemlock and Death Grip). No enemy ability uses either.
     # `StrikesOnCritical` joined with slice DS5 (the Crossbow draft's C2,
     # Carrion Crows). No enemy ability uses it.
+    # `Grants` and `KillRefreshesDuration` joined on 2026-11-28 with the War
+    # weapon skills (issue #2972, W6 and Battle Rage's refill). No enemy ability
+    # uses either.
+    # `Taunts` joined SelfBuff the same day (Warcry: the enemies within the
+    # row's Radius of the caster are taunted for `Taunts` seconds at the cast).
+    # No enemy ability uses it.
     "SelfBuff": ("Duration", "Interval", "Radius", "RangeIncrease",
                  "HoldsFervour", "MeleeReachMetres", "EveryBlow",
-                 "StrikesOnCritical"),
+                 "StrikesOnCritical", "Grants", "KillRefreshesDuration",
+                 "Taunts"),
     # `MaxTargets` JOINED ON 2026-09-01, and the engine had always read it: all
     # three movement modes that hit anything hand it straight to the targeting
     # search. The Spear's Nail Down impales "the first enemy you reach" where the
@@ -132,7 +150,10 @@ SHAPE_PARAMS: dict[str, tuple[str, ...]] = {
                  "RearHits", "Detonates", "KillFervour", "MaxDuration",
                  # A blink away from the aim, the War weapon skills' W12 (issue
                  # #2972, 2026-11-28): Recoil Dash. No enemy ability states it.
-                 "Backward"),
+                 "Backward",
+                 # `SetsOffTrapsWithin` joined the same day (W11, Cavalry
+                 # Charge's trap set-off). No enemy ability states it.
+                 "SetsOffTrapsWithin"),
     # `Taunts` joined on 2026-11-24 with the Death skills (issue #2885, the
     # Crossbow draft's C3) on Summon and Deployable: what a row raises or places
     # taunts the enemies within the row's Radius of it. No enemy ability uses it.
@@ -247,7 +268,11 @@ RIDERS = ("GroundRadius", "GroundDuration", "GroundPercent", "GroundHitsAllies",
           # issue #2972: an ailment's chance and magnitude, armour removed, damage
           # taken increased and a stagger. No enemy ability states any yet.
           "AilmentChance", "AilmentMagnitude", "ArmourRemoved", "ArmourRemovedDuration",
-          "ArmourRemovedCap", "DamageTakenIncreased", "DamageTakenIncreasedDuration", "Stagger")
+          "ArmourRemovedCap", "DamageTakenIncreased", "DamageTakenIncreasedDuration", "Stagger",
+          # `GroundAilment` joined on 2026-11-28 with the War weapon skills'
+          # slice WS2 (issue #2972, Sundering Throw's embedded sword). No enemy
+          # ability states it.
+          "GroundAilment")
 
 #: How long a target is immune to being stunned again, from the anti-stun-lock
 #: rule in section VI of `docs/Cataclysm_GDD_v2.md`. Any ability that stuns has

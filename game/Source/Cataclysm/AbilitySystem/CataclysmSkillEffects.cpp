@@ -27,6 +27,8 @@
 // For a line of creatures run through by one spear, which comes apart when any
 // one of them dies. The Spear's Skewer is the only thing that binds one.
 #include "AbilitySystem/CataclysmPinnedLine.h"
+// For a thrown weapon that comes back when its owner dies (issue #2972).
+#include "AbilitySystem/CataclysmPlantedWeapon.h"
 // For the effect every run-time application is built as, which can carry a skill's tags without the skill. #2683.
 #include "AbilitySystem/CataclysmRuntimeEffect.h"
 #include "AbilitySystem/CataclysmCombatAttributeSet.h"
@@ -4346,8 +4348,12 @@ namespace
 	 * @return whether the target was moved
 	 */
 	bool CataclysmDisplace(AActor* Instigator, AActor* Target,
-						   const FVector& Offset)
+						   const FVector& Offset, bool* bOutStoppedShort = nullptr)
 	{
+		if (bOutStoppedShort)
+		{
+			*bOutStoppedShort = false;
+		}
 		if (!IsValid(Target) || Offset.IsNearlyZero())
 		{
 			return false;
@@ -4420,7 +4426,22 @@ namespace
 		}
 
 		// SWEPT AND NOT REFUSED FOR STARTING ON THE FLOOR. Issue #2203.
-		UCataclysmMovement::MoveWithoutSticking(Target, Resisted * Share);
+		const FVector Asked = Resisted * Share;
+		const FVector Before = Target->GetActorLocation();
+		UCataclysmMovement::MoveWithoutSticking(Target, Asked);
+
+		// AND WHETHER SOMETHING SOLID STOPPED IT SHORT, for the War Fist's Haymaker (issue #2972): "If the target hits a
+		// wall or obstacle they take an additional 100% weapon damage from the impact." THE NARROWEST HONEST POINT, and
+		// the only one that knows the distance actually asked for: after crowd control resistance and the halving rule
+		// above, which shorten a move without anything being in the way. A swept move covers less ground than it was
+		// asked to only when a blocking hit stopped it -- a wall, a pillar, another body that blocks, or ground rising
+		// too steeply -- so a shortfall of more than `StoppedShortToleranceCm` along the floor is that hit. Measured
+		// along the floor because `MoveWithoutSticking` may lift a character out of the floor by a little first.
+		if (bOutStoppedShort)
+		{
+			const double Covered = FVector::Dist2D(Before, Target->GetActorLocation());
+			*bOutStoppedShort = Covered < Asked.Size2D() - UCataclysmSkillEffects::StoppedShortToleranceCm;
+		}
 
 		// DISPLACEMENT DONE TO A CREATURE IS NOT ITS OWN MOVEMENT, so Nowhere to
 		// Run measures from where it landed rather than undoing it. Issue #1515,
@@ -4671,8 +4692,12 @@ namespace
 }
 
 bool UCataclysmSkillEffects::ApplyKnockback(AActor* Instigator, AActor* Target,
-											float DistanceCm)
+											float DistanceCm, bool* bOutStoppedShort)
 {
+	if (bOutStoppedShort)
+	{
+		*bOutStoppedShort = false;
+	}
 	if (DistanceCm <= 0.0f || !IsValid(Instigator) || !IsValid(Target))
 	{
 		return false;
@@ -4681,12 +4706,17 @@ bool UCataclysmSkillEffects::ApplyKnockback(AActor* Instigator, AActor* Target,
 	// FROM THE INSTIGATOR'S OWN PLACE, through the one body below. Ruled
 	// 2026-10-14; see `ApplyKnockbackFrom`.
 	return ApplyKnockbackFrom(Instigator, Target, Instigator->GetActorLocation(),
-							  DistanceCm);
+							  DistanceCm, bOutStoppedShort);
 }
 
 bool UCataclysmSkillEffects::ApplyKnockbackFrom(AActor* Instigator, AActor* Target,
-												const FVector& From, float DistanceCm)
+												const FVector& From, float DistanceCm,
+												bool* bOutStoppedShort)
 {
+	if (bOutStoppedShort)
+	{
+		*bOutStoppedShort = false;
+	}
 	if (DistanceCm <= 0.0f || !IsValid(Instigator) || !IsValid(Target))
 	{
 		return false;
@@ -4719,7 +4749,7 @@ bool UCataclysmSkillEffects::ApplyKnockbackFrom(AActor* Instigator, AActor* Targ
 	}
 
 	if (!CataclysmDisplace(Instigator, Target,
-						   Away.GetSafeNormal() * DistanceCm))
+						   Away.GetSafeNormal() * DistanceCm, bOutStoppedShort))
 	{
 		return false;
 	}
@@ -4988,6 +5018,16 @@ bool UCataclysmSkillEffects::MarkDead(AActor* Actor)
 	if (UCataclysmStrikeSkill* Planter = UCataclysmStrikeSkill::PlantingSkillOn(Actor))
 	{
 		Planter->ReturnTheWeapon(TEXT("death"));
+	}
+	// AND A THROWN WEAPON KEEPING ITS OWN TIME COMES BACK TOO, by the same answer of the owner's. The War Greatsword's
+	// Sundering Throw (issue #2972) has ended by the time its sword is in the ground, so no running skill holds it;
+	// the sword itself is destroyed, which fills the hands again (`ACataclysmPlantedWeapon::EndPlay`). Its ground stays.
+	else if (ACataclysmPlantedWeapon* Thrown = ACataclysmPlantedWeapon::HeldBy(Actor))
+	{
+		if (Thrown->ComesBackByItself())
+		{
+			Thrown->Destroy();
+		}
 	}
 
 	// LOOSELY RATHER THAN THROUGH AN EFFECT, because every other tag here is

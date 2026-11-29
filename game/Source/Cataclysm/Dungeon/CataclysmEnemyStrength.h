@@ -7,6 +7,7 @@
 #include "UObject/Object.h"
 #include "CataclysmEnemyStrength.generated.h"
 
+class AActor;
 class UDataTable;
 
 /**
@@ -121,4 +122,31 @@ public:
 
 	/** The row of `game/Data/EnemyArchetypes.csv` and of `game/Data/MinionTypes.csv` a thrall is measured against. */
 	static const TCHAR* ThrallMeasuredAgainst;
+
+	/**
+	 * WHAT "HEAVILY ARMOURED" MEANS, defined once here (the War Greataxe's Sundering Arc, issue #2972, ruled by the
+	 * coordinating session 2026-11-28): a creature whose ARCHETYPE row of `game/Data/EnemyArchetypes.csv` states an
+	 * `ArmorShare` above this, 1.0, the Baseline row's share. Today that is four rows: Brute (3.0), Corrupted_Sentinel
+	 * (2.2), Abyssal_Warden (3.5) and Gatekeeper (2.5). A row added with a share above 1.0 joins them without a change
+	 * here. `tools/tests/test_war_skills_ws2_keys.py` reads the CSV and pins those four.
+	 */
+	static constexpr float HeavilyArmouredAboveArmorShare = 1.0f;
+
+	/**
+	 * Whether `Target` is heavily armoured: an `ACataclysmEnemyCharacter` whose `ArchetypeRow` names a row of
+	 * `DT_EnemyArchetypes` (`LoadEnemyArchetypeTable`) with an `ArmorShare` above `HeavilyArmouredAboveArmorShare`.
+	 *
+	 * IT READS THE ARCHETYPE'S SHARE AND NEVER THE CREATURE'S LIVE ARMOUR, by the ruling: the share is what the design
+	 * says a kind is, and armour the creature carries for any other reason does not make it a heavily armoured kind. So
+	 * an enemy modifier that raises armour (Armored Juggernaut), a floor's scaling, or armour taken off by a War skill's
+	 * `ArmourRemoved` changes nothing here, in either direction. The share is used at spawn by `StartingFiguresFor` and
+	 * is not stored on the creature, so it is read from the table by the row name the creature keeps.
+	 *
+	 * False for anything that is not an enemy character (a player, a summoned minion), for a creature with no row (the
+	 * sandbox's training dummy), for a row the table does not have, and when the table cannot be loaded.
+	 */
+	static bool IsHeavilyArmoured(const AActor* Target);
+
+	/** `IsHeavilyArmoured`'s test on a row name, against `EnemyArchetypeTable`. False for no table, no row or no name. */
+	static bool IsHeavilyArmouredRow(const UDataTable* EnemyArchetypeTable, FName ArchetypeRow);
 };

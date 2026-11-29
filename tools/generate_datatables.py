@@ -445,6 +445,12 @@ SHAPE_RIDERS = {
     # [N4]. One of the named effects per application rather than all of them.
     "EffectPick": "how a row naming several effects lays them, one of "
                   "EFFECT_PICKS. `Random` lays one, drawn on each application",
+    # THE WAR GREATSWORD'S SUNDERING THROW, 2026-11-28 (issue #2972): "Enemies
+    # that walk over the embedded sword take bleed damage", where the throw's
+    # own line of blows lays nothing, so `Ailment` cannot say it.
+    "GroundAilment": "the ailment the skill's own ground lays on whoever "
+                     "stands in it, each sweep, one of SKILL_ROW_AILMENTS. "
+                     "Needs GroundRadius and GroundDuration",
 }
 
 #: Closed value sets for the text riders above.
@@ -467,6 +473,9 @@ SHAPE_RIDERS = {
 SCALING_SOURCES = frozenset({
     "Kill", "Burning", "Second", "Meter", "HitTaken", "Consume", "Consumed",
     "Bounce", "Pierced", "Pinned", "HealthMissing", "Fervour", "FervourSpent",
+    # W10, the War weapon skills (issue #2972): the bleeding enemies within a
+    # self buff's radius at the cast, as `Burning` counts the burning ones.
+    "Bleeding",
 })
 
 #: The shapes that read `ScalingSource=Fervour`: a Strike's blow, through
@@ -560,7 +569,7 @@ EFFECT_PICKS = frozenset({"Random"})
 #: The rider text keys that take ONE value and never a comma-separated list.
 #: `Ailment=Poison, Necrosis` would otherwise pass the closed-set check one name
 #: at a time and the engine would read no ailment at all.
-SINGLE_VALUED_TEXT_PARAMS = frozenset({"Ailment", "EffectPick"})
+SINGLE_VALUED_TEXT_PARAMS = frozenset({"Ailment", "EffectPick", "GroundAilment"})
 
 #: The name `Effect=` writes on a self buff that draws one buff from the
 #: game's own random-buff pool, `UCataclysmAbilitySystemComponent::
@@ -591,6 +600,8 @@ TEXT_PARAM_VALUES = {
     "TargetMode": TARGET_MODES,
     "Ailment": SKILL_ROW_AILMENTS,
     "EffectPick": EFFECT_PICKS,
+    # Sundering Throw's embedded sword (issue #2972): the names `Ailment` takes.
+    "GroundAilment": SKILL_ROW_AILMENTS,
 }
 
 #: The parameters whose value is a name rather than a number.
@@ -604,8 +615,69 @@ TEXT_PARAM_VALUES = {
 #: `RisesAs` JOINED ON 2026-11-24, issue #2885 slice DS3, N5: the kind that
 #: rises from a creature dying under a curse, a Minion Types row's name, which
 #: `validate_risen_kinds` checks against the sheet as `Minions` is checked.
-TEXT_PARAMS = frozenset({"Mode", "Effect", "Minions", "RisesAs"}
+#:
+#: `Grants` JOINED ON 2026-11-28, the War weapon skills' W6 (issue #2972): what
+#: a self buff grants its caster while it runs, `stat:kind:value, ...`, which
+#: `parse_grants` checks entry by entry.
+TEXT_PARAMS = frozenset({"Mode", "Effect", "Minions", "RisesAs", "Grants"}
                         | set(TEXT_PARAM_VALUES))
+
+#: W6, the War weapon skills (issue #2972, ruled by the coordinating session
+#: 2026-11-28): the stats a self buff's `Grants` may name, as the stat pipeline
+#: names them. `damage` goes to the skill-scoped damage modifiers; every other
+#: one is an attribute's stat line. THE SAME LIST AS `GrantStatNames` IN
+#: `CataclysmSkillShape.cpp`, which `tools/tests/test_war_skills_grants.py`
+#: compares.
+GRANT_STATS = frozenset({"armor", "attack_speed", "evasion", "block_chance",
+                         "damage_reduction", "damage_taken", "damage"})
+
+#: The kinds a `Grants` entry may name: the passive table's `ValueKind` words
+#: (`VALUE_KINDS`) less `removed`, which grants nothing.
+GRANT_KINDS = frozenset({"flat", "increased", "more"})
+
+#: How a `Grants` figure is written: a plain decimal, optionally signed.
+GRANT_FIGURE = re.compile(r"^[+-]?(?:\d+(?:\.\d*)?|\.\d+)$")
+
+
+def parse_grants(text: str, where: str) -> list[tuple[str, str, float]]:
+    """Read a `Grants` value into [(stat, kind, figure)], refusing a bad entry.
+
+    `attack_speed:increased:20, damage:increased:15`. Refused: an entry that is
+    not three colon-separated parts, a stat outside `GRANT_STATS`, a kind
+    outside `GRANT_KINDS`, a figure that is not a number or is nought (it would
+    grant nothing), and the same stat and kind twice. The engine's
+    `UCataclysmSkillShapes::ParseParams` refuses the first four.
+    """
+    out: list[tuple[str, str, float]] = []
+    seen: set[tuple[str, str]] = set()
+    for piece in text.split(","):
+        piece = piece.strip()
+        if not piece:
+            continue
+        parts = [part.strip() for part in piece.split(":")]
+        if len(parts) != 3:
+            raise DataError(f"{where}: Grants entry {piece!r} is not stat:kind:value")
+        stat, kind, figure = parts
+        if stat not in GRANT_STATS:
+            raise DataError(f"{where}: Grants entry {piece!r} names stat {stat!r}, "
+                            f"not one of {sorted(GRANT_STATS)}")
+        if kind not in GRANT_KINDS:
+            raise DataError(f"{where}: Grants entry {piece!r} names kind {kind!r}, "
+                            f"not one of {sorted(GRANT_KINDS)}")
+        # A PLAIN DECIMAL, the text `FString::IsNumeric` accepts in the engine:
+        # no exponent, no `nan`, no `inf`, which `float()` would take.
+        if not GRANT_FIGURE.match(figure):
+            raise DataError(f"{where}: Grants entry {piece!r}: {figure!r} is not a number")
+        value = float(figure)
+        if value == 0.0:
+            raise DataError(f"{where}: Grants entry {piece!r} grants nothing")
+        if (stat, kind) in seen:
+            raise DataError(f"{where}: Grants names {stat}:{kind} twice")
+        seen.add((stat, kind))
+        out.append((stat, kind, value))
+    if not out:
+        raise DataError(f"{where}: Grants is set and names nothing")
+    return out
 
 #: How a `Minions` entry is written: `Imp:1`, or `Ballista:2, SpikeTrap:3`.
 MINION_ENTRY = re.compile(r"^\s*([A-Za-z][A-Za-z0-9]*)\s*:\s*(\d+)\s*$")
@@ -686,7 +758,16 @@ SHAPE_PARAMS = {
                # SLICE DS5, 2026-11-24, issue #2885: N14, the share of the
                # dying creature's maximum health a wound bursts for, beside
                # `OnDeath=Burst` (the Fist's Gravetouch).
-               "BurstPercentOfMaximumHealth"},
+               "BurstPercentOfMaximumHealth",
+               # THE WAR FIST'S HAYMAKER, 2026-11-28 (issue #2972): a further
+               # hit of this percent of weapon damage when the blow's knockback
+               # is stopped by a wall or obstacle (`check_war_skill_keys`).
+               "WallImpactPercent",
+               # THE WAR GREATAXE'S SUNDERING ARC, 2026-11-28 (issue #2972): a
+               # `more` of this percent on each blow against a heavily armoured
+               # target, an archetype whose ArmorShare is above 1.0
+               # (`HEAVILY_ARMOURED_ABOVE_ARMOR_SHARE`, `check_war_skill_keys`).
+               "MoreAgainstHeavilyArmoured"},
     # A PROJECTILE MAY NOW REPEAT. Butcher's Bill throws thirty axes over ten
     # seconds, which needs the same Count, Duration and Interval a Summon has
     # always had; before this it could only be written as prose. `TargetMode`
@@ -708,7 +789,12 @@ SHAPE_PARAMS = {
                    "HitFervour", "HitFervourPerCast",
                    # The Crossbow draft's C1, slice DS5: the Crossbow's Coffin
                    # Nail, a nail's critical strike chance and the nails' ceiling.
-                   "CritChanceAgainst", "CritChanceAgainstMax"},
+                   "CritChanceAgainst", "CritChanceAgainstMax",
+                   # THE WAR GREATSWORD'S SUNDERING THROW, 2026-11-28 (issue
+                   # #2972, the plan's reading 10): the thrown sword embeds
+                   # where it lands and comes back by itself after
+                   # GroundDuration; until then the player fights unarmed.
+                   "DisarmsUntilRecalled"},
     # `Interval` JOINED ON 2026-09-02 WITH THE SPEAR'S HELD FAST, whose
     # sentence has a per-second half: "any pinned enemy within 12 meters is
     # set alight again each second it is held". Until then a self buff was
@@ -732,9 +818,22 @@ SHAPE_PARAMS = {
     # whose holder's critical strikes each strike again for the row's Damage
     # Percent (the Crossbow's Carrion Crows); `check_a_buff_striking_on_a_
     # critical_states_its_damage` asks the row for that figure.
+    #
+    # `Grants` AND `KillRefreshesDuration` JOINED ON 2026-11-28, the War weapon
+    # skills (issue #2972): W6, what a buff grants its caster while it runs
+    # (`parse_grants`), and Battle Rage's "Each kill during the rage resets the
+    # duration" (`check_a_self_buff_grant_and_refill`).
+    #
+    # `Taunts` JOINED SELFBUFF THE SAME DAY, the War Warhammer's Warcry (issue
+    # #2972, moved there by the coordinating session's ruling from the planned
+    # Strike and Aura): at the cast, every enemy within the row's `Radius` of
+    # the caster is taunted toward it for `Taunts` seconds, through the same
+    # taunt a Summon's and a Deployable's minions lay. `check_taunt_keys` asks
+    # for the `Radius`; `check_a_self_buff_taunt` for seconds above nought.
     "SelfBuff": {"Duration", "Interval", "Radius", "RangeIncrease",
                  "HoldsFervour", "MeleeReachMetres", "EveryBlow",
-                 "StrikesOnCritical"},
+                 "StrikesOnCritical", "Grants", "KillRefreshesDuration",
+                 "Taunts"},
     # Inexorable walks for three seconds and Everywhere at Once flickers for
     # four, so a movement can now last and repeat. `RearHits` says every blow it
     # lands counts as struck from behind.
@@ -763,7 +862,11 @@ SHAPE_PARAMS = {
                  "RearHits", "Detonates", "KillFervour", "MaxDuration",
                  # W12, the War weapon skills (issue #2972, accepted 2026-11-28):
                  # Recoil Dash's blink away from the aim.
-                 "Backward"},
+                 "Backward",
+                 # W11, the same day: Cavalry Charge sets off the caster's skill
+                 # traps within this many metres of the slammed enemy on
+                 # arrival (`check_war_skill_keys`).
+                 "SetsOffTrapsWithin"},
     # Subjugate takes ONE enemy, which is what MaxTargets says everywhere else.
     #
     # `Taunts` JOINED ON 2026-11-24 WITH THE DEATH SKILLS, issue #2885: the
@@ -896,6 +999,8 @@ def parse_shape_params(text: str, shape: str, where: str) -> dict[str, str]:
                         f"{where}: {key}={one!r} is not one of "
                         f"{sorted(TEXT_PARAM_VALUES[key])}")
             params[key] = value
+        elif key == "Grants":
+            parse_grants(value, where)
         elif key in TEXT_PARAMS:
             pass  # checked against the effect list by validate_skill_effects
         else:
@@ -911,7 +1016,109 @@ def parse_shape_params(text: str, shape: str, where: str) -> dict[str, str]:
     check_taunt_keys(params, where)
     check_siphons_around(params, where)
     check_death_skill_keys(params, shape, where)
+    check_a_self_buff_grant_and_refill(params, where)
+    check_war_skill_keys(params, shape, where)
+    check_a_self_buff_taunt(params, shape, where)
     return params
+
+
+#: WHAT "HEAVILY ARMOURED" MEANS, the War Greataxe's Sundering Arc (issue
+#: #2972, ruled by the coordinating session 2026-11-28): a creature whose
+#: archetype row of `EnemyArchetypes.csv` states an `ArmorShare` above this.
+#: THE SAME FIGURE AS `UCataclysmEnemyStrength::HeavilyArmouredAboveArmorShare`
+#: in `CataclysmEnemyStrength.h`, which `tools/tests/test_war_skills_ws2_keys.py`
+#: compares. The archetype's share and never the creature's live armour.
+HEAVILY_ARMOURED_ABOVE_ARMOR_SHARE = 1.0
+
+
+def check_a_self_buff_taunt(params: dict[str, str], shape: str, where: str) -> None:
+    """Refuse a self buff's `Taunts` that could not taunt anyone. Issue #2972.
+
+    On a self buff (the War Warhammer's Warcry) the figure is the seconds the
+    taunt lasts, so it must be above nought; a Summon's and a Deployable's
+    `Taunts=1` is a switch and `check_taunt_keys` treats nought as off there.
+    The `Radius` it reaches is asked by `check_taunt_keys` for every shape.
+    """
+    if shape != "SelfBuff" or "Taunts" not in params:
+        return
+    if float(params["Taunts"]) <= 0.0:
+        raise DataError(
+            f"{where}: a SelfBuff states Taunts={params['Taunts']}. On a self "
+            f"buff it is the seconds the taunt lasts, so it must be above nought")
+
+
+def check_war_skill_keys(params: dict[str, str], shape: str, where: str) -> None:
+    """Refuse the War weapon skills' WS2 keys where they could not do what they say. Issue #2972.
+
+    `SetsOffTrapsWithin` (W11, Cavalry Charge) is heard on an arrival that
+    happens at once, so a flicker and a walked charge, whose blows are struck
+    elsewhere, would set off nothing. `WallImpactPercent` (Haymaker) strikes
+    when the blow's own knockback is stopped, so it needs a `Knockback`.
+    `GroundAilment` (Sundering Throw) is laid by the skill's own ground, so it
+    needs both halves of one. A Projectile stating `DisarmsUntilRecalled`
+    embeds its weapon where it lands and brings it back after its
+    `GroundDuration`: with none the player would fight unarmed for ever, and a
+    throw that returns or repeats has no one place to embed. Each figure must
+    be above nought, as the engine's reader refuses one that is not; that is
+    also all `MoreAgainstHeavilyArmoured` (Sundering Arc) needs, a Strike key
+    by `SHAPE_PARAMS`.
+    """
+    for key in ("SetsOffTrapsWithin", "WallImpactPercent", "MoreAgainstHeavilyArmoured"):
+        if key in params and float(params[key]) <= 0.0:
+            raise DataError(f"{where}: {key}={params[key]} must be above nought")
+    if "SetsOffTrapsWithin" in params:
+        mode = params.get("Mode", "")
+        walks = mode == "Charge" and float(params.get("Duration", "0")) > 0.0
+        if mode == "Flicker" or walks:
+            raise DataError(
+                f"{where}: states SetsOffTrapsWithin on a "
+                f"{'flicker' if mode == 'Flicker' else 'walked charge'}, whose "
+                f"blows are struck along the way and which never arrives at "
+                f"once, so it would set off nothing")
+    if "WallImpactPercent" in params and float(params.get("Knockback", "0")) <= 0.0:
+        raise DataError(
+            f"{where}: states WallImpactPercent and no Knockback above nought, "
+            f"so nothing is knocked into a wall")
+    if (params.get("GroundAilment") or "").strip():
+        if float(params.get("GroundRadius", "0")) <= 0.0 or float(params.get("GroundDuration", "0")) <= 0.0:
+            raise DataError(
+                f"{where}: states GroundAilment={params['GroundAilment']} and "
+                f"leaves no ground (GroundRadius and GroundDuration above "
+                f"nought), so nothing lays it")
+    if shape == "Projectile" and is_on(params, "DisarmsUntilRecalled"):
+        if float(params.get("GroundDuration", "0")) <= 0.0:
+            raise DataError(
+                f"{where}: a Projectile states DisarmsUntilRecalled and no "
+                f"GroundDuration above nought, so its weapon would never come "
+                f"back")
+        for clash in ("Returns", "Count"):
+            if is_on(params, clash):
+                raise DataError(
+                    f"{where}: a Projectile states DisarmsUntilRecalled and "
+                    f"{clash}={params[clash]}, so the weapon has no one place "
+                    f"to embed")
+
+
+def check_a_self_buff_grant_and_refill(params: dict[str, str], where: str) -> None:
+    """Refuse Battle Rage's refill where it could not do what it says. Issue #2972.
+
+    `KillRefreshesDuration=1` puts a running self buff's time back to its whole
+    at each kill, so a buff with no `Duration` above nought has no whole to go
+    back to; and beside `DurationPer`, which ADDS seconds at each kill, the two
+    would say different things about the same kill. Both keys are on SelfBuff
+    alone, by `SHAPE_PARAMS`.
+    """
+    if not is_on(params, "KillRefreshesDuration"):
+        return
+    if float(params.get("Duration", "0")) <= 0.0:
+        raise DataError(
+            f"{where}: states KillRefreshesDuration and no Duration above "
+            f"nought, so a kill has no whole duration to put the buff back to")
+    if "DurationPer" in params:
+        raise DataError(
+            f"{where}: states KillRefreshesDuration and DurationPer. One puts "
+            f"the time back to its whole at a kill and the other adds to it, "
+            f"so the row says two things about the same kill")
 
 
 def is_on(params: dict[str, str], key: str) -> bool:

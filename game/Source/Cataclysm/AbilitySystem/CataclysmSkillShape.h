@@ -4,6 +4,8 @@
 
 #include "CoreMinimal.h"
 #include "GameplayTagContainer.h"
+// For ECataclysmStatBucket, the bucket a self buff's `Grants` entry joins (W6, issue #2972).
+#include "AbilitySystem/CataclysmStatPipeline.h"
 #include "CataclysmSkillShape.generated.h"
 
 /**
@@ -145,6 +147,33 @@ struct CATACLYSM_API FCataclysmMinionSpawn
 	/** How many of that type. Always one or more; the generator refuses zero. */
 	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Skill Shape")
 	int32 Count = 0;
+};
+
+/**
+ * One stat a self buff grants its caster while it runs: one entry of a `Grants=stat:kind:value, ...` cell. The War
+ * weapon skills' W6 (issue #2972, ruled by the coordinating session 2026-11-28): Battle Rage writes
+ * `Grants=damage:increased:15,attack_speed:increased:20`.
+ *
+ * THE STAT IS THE PIPELINE'S OWN NAME and the kind is the passive table's `ValueKind` word (flat, increased, more), read
+ * here into the bucket it names. `UCataclysmSkillShapes::ParseParams` refuses any other stat or kind, and a value that
+ * is not a number; `parse_grants` in `tools/generate_datatables.py` refuses the same, so a generated table carries none.
+ */
+USTRUCT(BlueprintType)
+struct CATACLYSM_API FCataclysmSkillGrant
+{
+	GENERATED_BODY()
+
+	/** The stat-line name: `damage` (the skill-scoped damage modifiers) or an attribute's line, such as `armor`. */
+	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Skill Shape")
+	FName Stat;
+
+	/** The bucket the figure joins: flat, increased or more. */
+	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Skill Shape")
+	ECataclysmStatBucket Bucket = ECataclysmStatBucket::Flat;
+
+	/** The figure as written, before the caster's `buff_potency`. May be below nought (`damage_taken:more:-20`). */
+	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Skill Shape")
+	float Value = 0.0f;
 };
 
 /**
@@ -1315,9 +1344,21 @@ struct CATACLYSM_API FCataclysmSkillShapeParams
 	 * Issue #2885, the Death Crossbow draft's C3, approved by the owner on 2026-11-24 for the Greataxe's Shallow Graves.
 	 * Each minion taunts every enemy within the row's `Radius` of it when it appears and once a beat after
 	 * (`ACataclysmMinion::BeginTaunting`); a taunt is `UCataclysmTaunt`'s, which refuses a boss.
+	 *
+	 * AND ON A SELF BUFF, since 2026-11-28 (the War Warhammer's Warcry, issue #2972): `Taunts=<seconds>`. At the cast,
+	 * every enemy within the row's `Radius` of the caster is taunted toward the caster for that many seconds, through the
+	 * same `UCataclysmTaunt::ApplyTaunt` (`UCataclysmSelfBuffSkill::TauntWhatIsNear`). The figure is `TauntSeconds`.
+	 * The parser refuses a `Taunts` stated with no `Radius` above nought, which would taunt nobody, on any shape.
 	 */
 	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Skill Shape")
 	bool bTaunts = false;
+
+	/**
+	 * The figure `Taunts` states. A Summon or a Deployable reads only whether it is stated (`Taunts=1`, `bTaunts`); a
+	 * self buff reads it as the seconds its taunt lasts (Warcry's `Taunts=5`, issue #2972). Nought for a row stating none.
+	 */
+	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Skill Shape")
+	float TauntSeconds = 0.0f;
 
 	/**
 	 * True when what the row places widens its placer's Siphon: `SiphonsAround=1`, on a Deployable. The Death Crossbow
@@ -1392,9 +1433,59 @@ struct CATACLYSM_API FCataclysmSkillShapeParams
 	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Skill Shape")
 	bool bPassesThroughEnemies = false;
 
-	/** True when the player fights unarmed until the weapon is retrieved. */
+	/**
+	 * True when the player fights unarmed until the weapon is retrieved. On a Strike (the Demonic Greatsword's Buried
+	 * Fire) the weapon stands where the caster stands until a second press pulls it free or `GroundDuration` runs out.
+	 * ON A PROJECTILE SINCE 2026-11-28 (the War Greatsword's Sundering Throw, issue #2972, the plan's reading 10: "It
+	 * returns by itself at 5 s"): the weapon embeds where the throw lands, the skill's own ground is left there rather
+	 * than along the flight, and the weapon comes back by itself after `GroundDuration`
+	 * (`UCataclysmProjectileSkill::EmbedTheWeaponAt`).
+	 */
 	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Skill Shape")
 	bool bDisarmsUntilRecalled = false;
+
+	/**
+	 * `SetsOffTrapsWithin=<metres>` on a Movement row that arrives at once (a charge with no `Duration`, a leap, a
+	 * blink): on arrival every skill trap of the caster's standing within that many metres of the first enemy the move
+	 * struck, or of the arrival point when it struck none, is set off through the existing forced set-off
+	 * (`ACataclysmMinion::SetOffSkillTrapsNear`). The War weapon skills' W11 (issue #2972), for the Spear's Cavalry
+	 * Charge: "any active trap within 3 meters of the landing point is immediately triggered centered on the slammed
+	 * enemy"; the plan's reading 11, accepted 2026-11-28: skill traps only, through the existing set-off. Centimetres;
+	 * nought for every row that states none. THE ROW'S OWN FIGURE, not widened by area of effect, as `CashInRadius` is.
+	 */
+	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Skill Shape")
+	float SetsOffTrapsWithinCm = 0.0f;
+
+	/**
+	 * `WallImpactPercent=<percent>`: when the knockback this skill's blow applies is stopped by a wall or another
+	 * obstacle before its full distance, the target takes a further hit of that percent of weapon damage. The War Fist's
+	 * Haymaker (issue #2972): "If the target hits a wall or obstacle they take an additional 100% weapon damage from the
+	 * impact." Stopped means the swept move covered less ground than it was asked to
+	 * (`UCataclysmSkillEffects::ApplyKnockbackFrom`'s `bOutStoppedShort`). Nought for every row that states none.
+	 */
+	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Skill Shape")
+	float WallImpactPercent = 0.0f;
+
+	/**
+	 * `MoreAgainstHeavilyArmoured=<percent>` on a Strike: each blow of this skill that lands on a heavily armoured target
+	 * is worth that percent more, a `more` multiplier of its own, applied to the blow's percent as `MoreDamageFromBehind`
+	 * is (`UCataclysmSkillTemplate::HitTargets`). The War Greataxe's Sundering Arc (issue #2972, ruled by the coordinating
+	 * session 2026-11-28): "Heavily armored enemies take 20% more damage from this attack." WHAT "HEAVILY ARMOURED"
+	 * MEANS IS `UCataclysmEnemyStrength::IsHeavilyArmoured`'s: the target's archetype row's `ArmorShare` above 1.0, not its
+	 * live armour. Nought for every row that states none; the parser refuses nought or less.
+	 */
+	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Skill Shape")
+	float MoreAgainstHeavilyArmouredPercent = 0.0f;
+
+	/**
+	 * `GroundAilment=<name>`: the ailment the skill's own ground lays on whoever stands in it, each sweep, at that
+	 * ailment's ordinary figures, through the zone's `OwnAilment`. One of the names `Ailment` takes. The War Greatsword's
+	 * Sundering Throw (issue #2972): "Enemies that walk over the embedded sword take bleed damage", where the throw's own
+	 * line of blows lays nothing, so `Ailment` (which every landed blow lays) cannot say it. Empty for every row that
+	 * states none; the parser refuses a name no ailment has.
+	 */
+	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Skill Shape")
+	FString GroundAilment;
 
 	/**
 	 * `Backward=1` on a Blink: the move goes its full range AWAY from where the player aims, not toward it. The War
@@ -1403,6 +1494,22 @@ struct CATACLYSM_API FCataclysmSkillShapeParams
 	 */
 	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Skill Shape")
 	bool bBackward = false;
+
+	/**
+	 * What a self buff grants its caster while it runs, one entry per stat and kind: `Grants=stat:kind:value, ...`. The
+	 * War weapon skills' W6 (issue #2972). Empty for every row that states none. `UCataclysmSelfBuffSkill` lays each
+	 * entry when the buff goes up and takes it off in `EndAbility`, however the buff ends.
+	 */
+	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Skill Shape")
+	TArray<FCataclysmSkillGrant> Grants;
+
+	/**
+	 * `KillRefreshesDuration=1` on a self buff: each kill its caster makes while it runs puts its time left back to the
+	 * whole of its duration. The War Axe's Battle Rage, "Each kill during the rage resets the duration" (issue #2972).
+	 * Heard where Butcher's Heat's kills are heard, `UCataclysmSelfBuffSkill::NoteKill`.
+	 */
+	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Skill Shape")
+	bool bKillRefreshesDuration = false;
 
 	/** True when every blow the skill lands counts as struck from behind. */
 	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Skill Shape")
