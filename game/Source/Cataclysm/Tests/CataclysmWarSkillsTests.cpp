@@ -3061,6 +3061,21 @@ namespace CataclysmWarSkillsTest
 		return Tag.IsValid() && UCataclysmSkillEffects::RunningAilmentOn(Carrier, Tag, Running) ? Running.DamagePerSecond
 																							  : 0.0f;
 	}
+
+	/** The longest time left on any effect `System` carries that grants `Tag`, or nought. */
+	float WarSkillsSecondsLeftOnTag(const UAbilitySystemComponent* System, const FGameplayTag& Tag)
+	{
+		float Longest = 0.0f;
+		if (System && Tag.IsValid())
+		{
+			const FGameplayEffectQuery Query = FGameplayEffectQuery::MakeQuery_MatchAnyOwningTags(FGameplayTagContainer(Tag));
+			for (const float Seconds : System->GetActiveEffectsTimeRemaining(Query))
+			{
+				Longest = FMath::Max(Longest, Seconds);
+			}
+		}
+		return Longest;
+	}
 }
 
 // ---------------------------------------------------------------------------
@@ -3479,6 +3494,170 @@ bool FCataclysmWarSkillsExecutionersArcTest::RunTest(const FString&)
 	TestFalse(TEXT("control: the plain arc's 4% creature lives"), UCataclysmSkillEffects::IsDead(Plains.Low));
 	TestTrue(TEXT("control: the plain arc staggers its 80% creature"), UCataclysmSkillEffects::IsStaggered(Plains.Eighty));
 	TestTrue(TEXT("control: and its full one"), UCataclysmSkillEffects::IsStaggered(Plains.Full));
+	return true;
+}
+
+// ---------------------------------------------------------------------------
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmWarSkillsIronSkinScopeTest,
+	"Cataclysm.WarSkills.IronSkinShortensOnlyStaggersAndNotOtherDebuffs",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * Iron Skin's `debuff_duration_taken:increased:-60:scope=State.Staggered`, read through the route every timed debuff
+ * takes: `UCataclysmSkillEffects::ApplyTagForDuration`, which asks `UCataclysmDebuffs::DurationOn` with the tag being
+ * laid (and which `ApplyStagger` ends in, past its gates and Iron Skin's conversion). Each check is its own world.
+ *
+ * THE CONTROL IS A CHARACTER WEARING AN AXE WITH NO BUFF: a fighter lays Cripple for 2 seconds and it runs 2 seconds,
+ * and the Staggered tag for 2 seconds and it runs 2 seconds. UNDER IRON SKIN, the same fighter's Cripple for 2 seconds
+ * STILL runs 2 seconds -- the cut is scoped to staggers -- and the Staggered tag for 2 seconds runs 0.8 of a second (60%
+ * shorter), which is what shows this check can see a cut at all.
+ */
+bool FCataclysmWarSkillsIronSkinScopeTest::RunTest(const FString&)
+{
+	using namespace CataclysmWarSkillsTest;
+	const FGameplayTag Cripple = UCataclysmSkillShapes::StatusTagFor(TEXT("Cripple"));
+	const FGameplayTag Staggered = UCataclysmSkillEffects::StaggeredTag();
+	if (!TestTrue(TEXT("set-up: Cripple has a status tag"), Cripple.IsValid())
+		|| !TestTrue(TEXT("set-up: and so does a stagger"), Staggered.IsValid()))
+	{
+		return false;
+	}
+
+	// ONE CHECK, IN ITS OWN WORLD: a character wearing an Axe, under Iron Skin when `bIronSkin`, laid with `Tag` for 2
+	// seconds by a fighter. Answers the seconds the tag has left, or -1 when the rig or the cast failed.
+	const auto SecondsLaid = [this, &Cripple](bool bIronSkin, const FGameplayTag& Tag) -> float
+	{
+		UWorld* World = MakeWorldThatHasBegunPlay();
+		if (!TestNotNull(TEXT("a world"), World))
+		{
+			return -1.0f;
+		}
+		ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+		FWarSkillsWearer Laid(World);
+		FWarSkillsFighter Layer(World, FVector(0.0f, 30.0f * WarSkillsMetre, 0.0f));
+		if (!TestTrue(TEXT("set-up: a character and a fighter to lay a debuff on it"), Laid.IsUsable() && Layer.IsUsable()))
+		{
+			return -1.0f;
+		}
+		if (bIronSkin)
+		{
+			UCataclysmSelfBuffSkill* Iron = Laid.GrantBuff(IronSkinCell, TEXT("Iron Skin"));
+			if (!TestTrue(TEXT("Iron Skin is cast"), Laid.Use(Iron)))
+			{
+				return -1.0f;
+			}
+		}
+		TestTrue(FString::Printf(TEXT("%s is laid%s"), Tag == Cripple ? TEXT("Cripple") : TEXT("the stagger"),
+								 bIronSkin ? TEXT(" under Iron Skin") : TEXT(" with no buff")),
+				 UCataclysmSkillEffects::ApplyTagForDuration(Layer.Actor, Laid.Actor, Tag, 2.0f));
+		return WarSkillsSecondsLeftOnTag(Laid.System, Tag);
+	};
+
+	TestEqual(TEXT("control: with no buff, Cripple runs its 2 seconds"), SecondsLaid(false, Cripple), 2.0f, 0.02f);
+	TestEqual(TEXT("control: and a stagger its 2 seconds"), SecondsLaid(false, Staggered), 2.0f, 0.02f);
+	TestEqual(TEXT("under Iron Skin, Cripple STILL runs 2 seconds: the cut is scoped to staggers"),
+			  SecondsLaid(true, Cripple), 2.0f, 0.02f);
+	TestEqual(TEXT("and a stagger runs 0.8 of a second, 60% shorter"), SecondsLaid(true, Staggered), 0.8f, 0.02f);
+	return true;
+}
+
+// ---------------------------------------------------------------------------
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmWarSkillsExecutionersArcGateTest,
+	"Cataclysm.WarSkills.ExecutionersArcGatesItsStaggerOnTheHealthBeforeTheBlow",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * Executioner's Arc's `StaggerAbovePercent=90` asks the target's share of its health BEFORE the blow. Each check is its
+ * own world: a fighter first swings the plain `Radius=4; Angle=180; Stagger=1.5` at a creature with 100000 health to
+ * measure one blow, then a creature 2 m ahead of a second fighter is given five blows' worth of health -- so one blow is
+ * about a fifth of it -- and set by hand to a share before that fighter swings Executioner's Arc's own cell.
+ *
+ * At 95% before the blow, the blow takes it below 90% (asserted as a set-up, or the check could not tell the two
+ * readings apart) and it IS staggered: the gate read 95, not what the blow left. THE CONTROL: at 85% before the blow it
+ * is struck and NOT staggered.
+ */
+bool FCataclysmWarSkillsExecutionersArcGateTest::RunTest(const FString&)
+{
+	using namespace CataclysmWarSkillsTest;
+	struct FWarSkillsGateOutcome
+	{
+		bool bSwung = false;
+		float Before = -1.0f;
+		float After = -1.0f;
+		bool bAlive = false;
+		bool bStaggered = false;
+	};
+
+	// ONE CHECK, IN ITS OWN WORLD, at `SharePercent` before the blow.
+	const auto SwingAt = [this](float SharePercent) -> FWarSkillsGateOutcome
+	{
+		FWarSkillsGateOutcome Outcome;
+		UWorld* World = MakeWorldThatHasBegunPlay();
+		if (!TestNotNull(TEXT("a world"), World))
+		{
+			return Outcome;
+		}
+		ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+		const float GaugeY = 40.0f * WarSkillsMetre;
+		FWarSkillsFighter Gauger(World, FVector(0.0f, GaugeY, 0.0f));
+		FWarSkillsFighter Executioner(World, FVector::ZeroVector);
+		ACataclysmEnemyCharacter* Gauged = WarSkillsMonsterAt(World, FVector(2.0f * WarSkillsMetre, GaugeY, 0.0f), NAME_None);
+		ACataclysmEnemyCharacter* Struck = WarSkillsMonsterAt(World, FVector(2.0f * WarSkillsMetre, 0.0f, 0.0f), NAME_None);
+		if (!TestTrue(TEXT("set-up: two fighters and two creatures"),
+					  Gauger.IsUsable() && Executioner.IsUsable() && Gauged && Struck))
+		{
+			return Outcome;
+		}
+		Gauger.Set(UCataclysmCombatAttributeSet::GetCritChanceAttribute(), 0.0f);
+		Executioner.Set(UCataclysmCombatAttributeSet::GetCritChanceAttribute(), 0.0f);
+
+		UCataclysmStrikeSkill* Gauge = Gauger.Grant<UCataclysmStrikeSkill>(ECataclysmAbilitySlot::Heavy,
+			TEXT("Radius=4; Angle=180; Stagger=1.5"), TEXT("A Plain Wide Arc"));
+		if (!TestTrue(TEXT("set-up: the gauging arc is granted"), Gauge != nullptr)
+			|| !TestTrue(TEXT("set-up: and swung"), Gauger.Use(Gauge)))
+		{
+			return Outcome;
+		}
+		const float Blow = WarSkillsHealthLost(Gauged);
+		if (!TestTrue(FString::Printf(TEXT("set-up: one blow was measured (%.2f)"), Blow), Blow > 0.0f))
+		{
+			return Outcome;
+		}
+
+		Struck->SetHealth(Blow * 5.0f);
+		WarSkillsSetHealthShare(Struck, SharePercent);
+		Outcome.Before = WarSkillsHealthShare(Struck);
+
+		UCataclysmStrikeSkill* Arc =
+			Executioner.Grant<UCataclysmStrikeSkill>(ECataclysmAbilitySlot::Heavy, ExecutionersArcCell, TEXT("Executioner's Arc"));
+		if (!TestTrue(TEXT("set-up: Executioner's Arc is granted"), Arc != nullptr))
+		{
+			return Outcome;
+		}
+		Outcome.bSwung = Executioner.Use(Arc);
+		Outcome.After = WarSkillsHealthShare(Struck);
+		Outcome.bAlive = !UCataclysmSkillEffects::IsDead(Struck);
+		Outcome.bStaggered = UCataclysmSkillEffects::IsStaggered(Struck);
+		return Outcome;
+	};
+
+	const FWarSkillsGateOutcome High = SwingAt(95.0f);
+	TestTrue(TEXT("Executioner's Arc is swung at the 95% creature"), High.bSwung);
+	TestEqual(TEXT("set-up: it was at 95% before the blow"), High.Before, 95.0f, 0.01f);
+	TestTrue(FString::Printf(TEXT("set-up: the blow took it below 90%% (now %.3f%%)"), High.After),
+			 High.After >= 0.0f && High.After < 90.0f);
+	TestTrue(TEXT("set-up: and it lives"), High.bAlive);
+	TestTrue(TEXT("it IS staggered: the gate read its health before the blow"), High.bStaggered);
+
+	const FWarSkillsGateOutcome Low = SwingAt(85.0f);
+	TestTrue(TEXT("control: Executioner's Arc is swung at the 85% creature"), Low.bSwung);
+	TestEqual(TEXT("control: it was at 85% before the blow"), Low.Before, 85.0f, 0.01f);
+	TestTrue(FString::Printf(TEXT("control: the blow struck it (now %.3f%%)"), Low.After),
+			 Low.After >= 0.0f && Low.After < 85.0f);
+	TestTrue(TEXT("control: and it lives"), Low.bAlive);
+	TestFalse(TEXT("control: it is not staggered"), Low.bStaggered);
 	return true;
 }
 
