@@ -2,11 +2,11 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
-## 2026-11-29 — Minions are leashed to their commander: past 20 m they walk back, and far behind or stuck they are placed beside it (#2998)
+## 2026-11-29 — Minions are leashed to their commander: past 20 m they walk back, and far behind or stuck they are placed beside it (#2998, #2997)
 
 **Affects:** `game/Source/Cataclysm/Character/CataclysmEnemyController.h` and `.cpp` (`LeashToCommander`,
 `PlaceBesideCommander`, the `Cataclysm.MinionLeash.` console variables, the new `ECataclysmBrainAction::Returning`);
-five tests in the new `CataclysmMinionLeashTests.cpp`.
+six tests in the new `CataclysmMinionLeashTests.cpp`; one in `CataclysmDeathSkillsTests.cpp` (#2997).
 
 **The project owner, 2026-11-28, verbatim:** "We also need to implement some sort of tether for all minions. Something
 like, once you get 20m away from them they move to catch up back to within 10m or something."
@@ -58,10 +58,13 @@ walking, rather than placing it anyway.
 **Tests:**
 
 - `Cataclysm.MinionLeash.PastTwentyMetresAMinionDropsItsTargetWalksBackAndFightsAgainWithinTen`
+- `Cataclysm.MinionLeash.ASkeletalMageCastingAtAnEnemyStopsAndWalksBackPastTwentyMetres` (issue #2997, below)
 - `Cataclysm.MinionLeash.AMinionFifteenMetresOffIsLeftAsItWas`
 - `Cataclysm.MinionLeash.AGadgetThatStaysWhereItIsPutIsNotLeashed`
 - `Cataclysm.MinionLeash.AMinionMoreThanFortyMetresBehindIsPlacedBesideItsPlayer`
 - `Cataclysm.MinionLeash.AReturningMinionThatComesNoNearerForThreeSecondsIsPlaced`
+
+**Issue #2997, "the skelly mages from bone choir walk way too slow", closes with this.** It was not reproduced. The mages get the speed rule of #2793: they are spawned like every walking summon, tick, and walk at 1.25 times their summoner's speed, which `Cataclysm.DeathSkills.BoneChoirsMagesWalkAtOneAndAQuarterOfTheirSummonersSpeedAndFollow` records. Their one difference from other summons is reach: 9 m, against 2 m for an Imp. So a mage stands and casts at an enemy while the player moves on. Asked, the owner answered "Behind during fights" (2026-11-29), which named that cause. The leash brings a mage back past 20 m. The cause was found by the owner's answer and is not shown by a run of the walk.
 
 **Not covered:**
 

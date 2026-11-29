@@ -170,6 +170,45 @@ bool FCataclysmMinionLeashBreakAndResumeTest::RunTest(const FString&)
 	return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmMinionLeashMageTest,
+	"Cataclysm.MinionLeash.ASkeletalMageCastingAtAnEnemyStopsAndWalksBackPastTwentyMetres",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * Issue #2997, "the skelly mages from bone choir walk way too slow". Asked, the owner answered "Behind during fights"
+ * (2026-11-29): a Skeletal Mage reaches 9 m, so it stands and casts at an enemy while the player moves on. Bone Choir's
+ * mage kind, 25 m from its player, an enemy 6 m from it and within its reach: it drops the enemy and walks back. At 9 m,
+ * the enemy still 6 m from it, it casts at the enemy again. CONTROL: at 9 m it chooses the enemy, so the empty target at
+ * 25 m is the leash's doing and not the enemy being out of its notice.
+ */
+bool FCataclysmMinionLeashMageTest::RunTest(const FString&)
+{
+	using namespace CataclysmMinionLeashTest;
+
+	UWorld* World = MakeWorldThatHasBegunPlay();
+	ON_SCOPE_EXIT { World->DestroyWorld(false); };
+	const FLeashed Mage = SpawnLeashed(*this, World, 25.0f, TEXT("SkeletalMage"));
+	ACataclysmEnemyCharacter* Enemy = Mage.IsComplete() ? SpawnEnemyBeside(World, Mage.Minion, 6.0f) : nullptr;
+	if (!TestNotNull(TEXT("set-up: an enemy 6 m from the mage, within its 9 m reach"), Enemy)
+		|| !TestEqual(TEXT("set-up: Bone Choir's mage kind"), Mage.Minion->TypeName, FString(TEXT("SkeletalMage"))))
+	{
+		return false;
+	}
+
+	ECataclysmBrainAction Action = Mage.Brain->Think();
+	TestEqual(FString::Printf(TEXT("**25 m off, the mage stops casting and walks back** (%s)"), *ActionName(Action)),
+			  static_cast<int32>(Action), static_cast<int32>(ECataclysmBrainAction::Returning));
+	TestNull(TEXT("**and it dropped the enemy in its reach**"), Mage.Brain->CurrentTarget.Get());
+
+	Mage.MoveMinionTo(9.0f);
+	Enemy->SetActorLocation(Mage.Minion->GetActorLocation() + FVector(0.0f, 6.0f * M, 0.0f));
+	Action = Mage.Brain->Think();
+	TestNotEqual(FString::Printf(TEXT("9 m off, it has stopped walking back (%s)"), *ActionName(Action)),
+				 static_cast<int32>(Action), static_cast<int32>(ECataclysmBrainAction::Returning));
+	TestTrue(TEXT("**CONTROL: and it goes after the enemy 6 m from it again**"), Mage.Brain->CurrentTarget.Get() == Enemy);
+	return true;
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmMinionLeashFifteenTest,
 	"Cataclysm.MinionLeash.AMinionFifteenMetresOffIsLeftAsItWas",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
