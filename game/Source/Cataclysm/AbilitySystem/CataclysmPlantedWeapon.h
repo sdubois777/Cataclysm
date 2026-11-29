@@ -190,6 +190,20 @@ public:
 	/** Seconds between one count of standing and the next. */
 	static constexpr float SecondsPerCount = 1.0f;
 
+	/**
+	 * Come back by itself after `Seconds`: the weapon is destroyed then, which fills the hands again (`EndPlay`).
+	 *
+	 * FOR A WEAPON THAT OUTLIVES THE SKILL THAT PUT IT IN THE GROUND, which is the opposite of Buried Fire's. The War
+	 * Greatsword's Sundering Throw (issue #2972) is a throw: the skill ends when the sword lands, and the plan's reading
+	 * 10, accepted 2026-11-28, has it come back by itself at 5 s rather than at a second press. So the sword keeps its
+	 * own time, as `ACataclysmTether` outlives the bolt that made it. Nought or less sets nothing; a second call
+	 * replaces the first.
+	 */
+	void ReturnAfter(float Seconds);
+
+	/** Whether this weapon is keeping its own time to come back (`ReturnAfter`). Read by tests. */
+	bool ComesBackByItself() const { return bComesBackByItself; }
+
 protected:
 	virtual void BeginPlay() override;
 
@@ -224,4 +238,11 @@ private:
 	bool bHandedBack = false;
 
 	FTimerHandle CountTimer;
+
+	/** `ReturnAfter`'s time, and whether it was set. */
+	FTimerHandle ReturnTimer;
+	bool bComesBackByItself = false;
+
+	/** The end of `ReturnAfter`'s time: the weapon leaves the ground. */
+	void ComeBack();
 };

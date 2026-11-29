@@ -48,11 +48,17 @@ ApplyError = death.ApplyError
 #: And W10, `ScalingSource=Bleeding` (Blood Frenzy).
 #: And W6, a self buff's `Grants=stat:kind:value, ...`, with Battle Rage's refill `KillRefreshesDuration=1` (both ruled by
 #: the coordinating session 2026-11-28).
-BUILT = frozenset({"W1", "W2", "W3", "W4", "W5", "W12", "W10", "W6"})
+#: And W11, `SetsOffTrapsWithin=<metres>` on a Movement row that arrives at once (Cavalry Charge); `WallImpact`,
+#: Haymaker's `WallImpactPercent`; and `ThrownRecall`, `DisarmsUntilRecalled` on a Projectile with the sword coming back by
+#: itself after `GroundDuration`, and the ground it leaves laying `GroundAilment` (Sundering Throw). The plan's readings 10
+#: and 11 and the two additions of its own section (b), accepted by the coordinating session 2026-11-28.
+BUILT = frozenset({"W1", "W2", "W3", "W4", "W5", "W12", "W10", "W6", "W11", "WallImpact", "ThrownRecall"})
 #: W12, a dash BACKWARD from where the player aims, joined during slice WS1: Recoil Dash's "propel yourself backward 6
 #: meters". The existing Blink goes toward the aim, which would make a 6 m gap-closer, shorter than every Movement skill
 #: before it, and three enemy designs are measured against the shortest gap-closer (`test_enemy_abilities.py`).
-KNOWN_PIECES = frozenset({f"W{n}" for n in range(1, 13) if n != 7})
+#: `WallImpact` and `ThrownRecall` are the two small additions the plan's section (b) names for Haymaker and Sundering
+#: Throw without a W number.
+KNOWN_PIECES = frozenset({f"W{n}" for n in range(1, 13) if n != 7} | {"WallImpact", "ThrownRecall"})
 
 WEAPON, DAMAGE, SLOT = "Weapon Type", "Damage Type", "Slot"
 DESCRIPTION, SHAPE, PARAMS, DAMAGE_PERCENT = "Skill Description", "Shape", "Shape Params", "Damage Percent"
@@ -150,6 +156,27 @@ ROWS: tuple[WarRow, ...] = (
     WarRow("Axe", "Support", "SelfBuff",
            "Duration=8; Grants=damage:increased:15,attack_speed:increased:20; KillRefreshesDuration=1",
            needs=("W6",)),
+    # CAVALRY CHARGE (W11): "Sprint forward at high speed for up to 8 meters, impaling the first enemy in your path and
+    # carrying them with you. On arrival, slam them into the ground -- any active trap within 3 meters of the landing
+    # point is immediately triggered centered on the slammed enemy." The impaling and the carrying are Nail Down's: a
+    # charge capped at one target that drags it to where the charge stops. A charge that arrives at once, which is
+    # what W11 is heard on. Reading 11: skill traps only, through the existing set-off.
+    WarRow("Spear", "Movement", "Movement",
+           "Mode=Charge; Range=8; Radius=1.5; MaxTargets=1; ForcedMovement=Drag; SetsOffTrapsWithin=3",
+           needs=("W11",)),
+    # HAYMAKER: "deals massive damage to a single target and knocks them back 4 meters. If the target hits a wall or
+    # obstacle they take an additional 100% weapon damage from the impact." The Demonic Fist's Searing Hook's cone and
+    # cap, with the impact.
+    WarRow("Fist", "Heavy", "Strike", "Radius=2.5; Angle=60; MaxTargets=1; Knockback=4; WallImpactPercent=100",
+           needs=("WallImpact",)),
+    # SUNDERING THROW: "Hurl your greatsword at a target location, dealing massive damage in a line as it travels and
+    # embedding itself in the ground. Enemies that walk over the embedded sword take bleed damage. Recall the sword after
+    # 5 seconds." Reading 10: it returns by itself at 5 s, the ground round the sword's GroundDuration. The 2 m round
+    # the sword is a judgement, as Earthquake's fissure is; GroundPercent is 100 divided by GroundDuration (issue #361).
+    WarRow("Greatsword", "Special", "Projectile",
+           "Range=12; Radius=1.5; Pierce=99; Speed=1800; GroundRadius=2; GroundDuration=5; GroundPercent=20; "
+           "GroundAilment=Bleed; DisarmsUntilRecalled=1",
+           needs=("ThrownRecall",)),
     # ENTANGLE: one Cripple figure, 50 (ruled 2026-11-28).
     WarRow("Whip", "Support", "Debuff",
            "Range=10; MaxTargets=1; Effect=Cripple; EffectMagnitude=50; EffectDuration=5; DamageTakenIncreased=20; "

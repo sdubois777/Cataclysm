@@ -445,6 +445,12 @@ SHAPE_RIDERS = {
     # [N4]. One of the named effects per application rather than all of them.
     "EffectPick": "how a row naming several effects lays them, one of "
                   "EFFECT_PICKS. `Random` lays one, drawn on each application",
+    # THE WAR GREATSWORD'S SUNDERING THROW, 2026-11-28 (issue #2972): "Enemies
+    # that walk over the embedded sword take bleed damage", where the throw's
+    # own line of blows lays nothing, so `Ailment` cannot say it.
+    "GroundAilment": "the ailment the skill's own ground lays on whoever "
+                     "stands in it, each sweep, one of SKILL_ROW_AILMENTS. "
+                     "Needs GroundRadius and GroundDuration",
 }
 
 #: Closed value sets for the text riders above.
@@ -563,7 +569,7 @@ EFFECT_PICKS = frozenset({"Random"})
 #: The rider text keys that take ONE value and never a comma-separated list.
 #: `Ailment=Poison, Necrosis` would otherwise pass the closed-set check one name
 #: at a time and the engine would read no ailment at all.
-SINGLE_VALUED_TEXT_PARAMS = frozenset({"Ailment", "EffectPick"})
+SINGLE_VALUED_TEXT_PARAMS = frozenset({"Ailment", "EffectPick", "GroundAilment"})
 
 #: The name `Effect=` writes on a self buff that draws one buff from the
 #: game's own random-buff pool, `UCataclysmAbilitySystemComponent::
@@ -594,6 +600,8 @@ TEXT_PARAM_VALUES = {
     "TargetMode": TARGET_MODES,
     "Ailment": SKILL_ROW_AILMENTS,
     "EffectPick": EFFECT_PICKS,
+    # Sundering Throw's embedded sword (issue #2972): the names `Ailment` takes.
+    "GroundAilment": SKILL_ROW_AILMENTS,
 }
 
 #: The parameters whose value is a name rather than a number.
@@ -750,7 +758,11 @@ SHAPE_PARAMS = {
                # SLICE DS5, 2026-11-24, issue #2885: N14, the share of the
                # dying creature's maximum health a wound bursts for, beside
                # `OnDeath=Burst` (the Fist's Gravetouch).
-               "BurstPercentOfMaximumHealth"},
+               "BurstPercentOfMaximumHealth",
+               # THE WAR FIST'S HAYMAKER, 2026-11-28 (issue #2972): a further
+               # hit of this percent of weapon damage when the blow's knockback
+               # is stopped by a wall or obstacle (`check_war_skill_keys`).
+               "WallImpactPercent"},
     # A PROJECTILE MAY NOW REPEAT. Butcher's Bill throws thirty axes over ten
     # seconds, which needs the same Count, Duration and Interval a Summon has
     # always had; before this it could only be written as prose. `TargetMode`
@@ -772,7 +784,12 @@ SHAPE_PARAMS = {
                    "HitFervour", "HitFervourPerCast",
                    # The Crossbow draft's C1, slice DS5: the Crossbow's Coffin
                    # Nail, a nail's critical strike chance and the nails' ceiling.
-                   "CritChanceAgainst", "CritChanceAgainstMax"},
+                   "CritChanceAgainst", "CritChanceAgainstMax",
+                   # THE WAR GREATSWORD'S SUNDERING THROW, 2026-11-28 (issue
+                   # #2972, the plan's reading 10): the thrown sword embeds
+                   # where it lands and comes back by itself after
+                   # GroundDuration; until then the player fights unarmed.
+                   "DisarmsUntilRecalled"},
     # `Interval` JOINED ON 2026-09-02 WITH THE SPEAR'S HELD FAST, whose
     # sentence has a per-second half: "any pinned enemy within 12 meters is
     # set alight again each second it is held". Until then a self buff was
@@ -832,7 +849,11 @@ SHAPE_PARAMS = {
                  "RearHits", "Detonates", "KillFervour", "MaxDuration",
                  # W12, the War weapon skills (issue #2972, accepted 2026-11-28):
                  # Recoil Dash's blink away from the aim.
-                 "Backward"},
+                 "Backward",
+                 # W11, the same day: Cavalry Charge sets off the caster's skill
+                 # traps within this many metres of the slammed enemy on
+                 # arrival (`check_war_skill_keys`).
+                 "SetsOffTrapsWithin"},
     # Subjugate takes ONE enemy, which is what MaxTargets says everywhere else.
     #
     # `Taunts` JOINED ON 2026-11-24 WITH THE DEATH SKILLS, issue #2885: the
@@ -983,7 +1004,58 @@ def parse_shape_params(text: str, shape: str, where: str) -> dict[str, str]:
     check_siphons_around(params, where)
     check_death_skill_keys(params, shape, where)
     check_a_self_buff_grant_and_refill(params, where)
+    check_war_skill_keys(params, shape, where)
     return params
+
+
+def check_war_skill_keys(params: dict[str, str], shape: str, where: str) -> None:
+    """Refuse the War weapon skills' WS2 keys where they could not do what they say. Issue #2972.
+
+    `SetsOffTrapsWithin` (W11, Cavalry Charge) is heard on an arrival that
+    happens at once, so a flicker and a walked charge, whose blows are struck
+    elsewhere, would set off nothing. `WallImpactPercent` (Haymaker) strikes
+    when the blow's own knockback is stopped, so it needs a `Knockback`.
+    `GroundAilment` (Sundering Throw) is laid by the skill's own ground, so it
+    needs both halves of one. A Projectile stating `DisarmsUntilRecalled`
+    embeds its weapon where it lands and brings it back after its
+    `GroundDuration`: with none the player would fight unarmed for ever, and a
+    throw that returns or repeats has no one place to embed. Each figure must
+    be above nought, as the engine's reader refuses one that is not.
+    """
+    for key in ("SetsOffTrapsWithin", "WallImpactPercent"):
+        if key in params and float(params[key]) <= 0.0:
+            raise DataError(f"{where}: {key}={params[key]} must be above nought")
+    if "SetsOffTrapsWithin" in params:
+        mode = params.get("Mode", "")
+        walks = mode == "Charge" and float(params.get("Duration", "0")) > 0.0
+        if mode == "Flicker" or walks:
+            raise DataError(
+                f"{where}: states SetsOffTrapsWithin on a "
+                f"{'flicker' if mode == 'Flicker' else 'walked charge'}, whose "
+                f"blows are struck along the way and which never arrives at "
+                f"once, so it would set off nothing")
+    if "WallImpactPercent" in params and float(params.get("Knockback", "0")) <= 0.0:
+        raise DataError(
+            f"{where}: states WallImpactPercent and no Knockback above nought, "
+            f"so nothing is knocked into a wall")
+    if (params.get("GroundAilment") or "").strip():
+        if float(params.get("GroundRadius", "0")) <= 0.0 or float(params.get("GroundDuration", "0")) <= 0.0:
+            raise DataError(
+                f"{where}: states GroundAilment={params['GroundAilment']} and "
+                f"leaves no ground (GroundRadius and GroundDuration above "
+                f"nought), so nothing lays it")
+    if shape == "Projectile" and is_on(params, "DisarmsUntilRecalled"):
+        if float(params.get("GroundDuration", "0")) <= 0.0:
+            raise DataError(
+                f"{where}: a Projectile states DisarmsUntilRecalled and no "
+                f"GroundDuration above nought, so its weapon would never come "
+                f"back")
+        for clash in ("Returns", "Count"):
+            if is_on(params, clash):
+                raise DataError(
+                    f"{where}: a Projectile states DisarmsUntilRecalled and "
+                    f"{clash}={params[clash]}, so the weapon has no one place "
+                    f"to embed")
 
 
 def check_a_self_buff_grant_and_refill(params: dict[str, str], where: str) -> None:

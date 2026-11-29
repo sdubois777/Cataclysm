@@ -1421,9 +1421,48 @@ struct CATACLYSM_API FCataclysmSkillShapeParams
 	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Skill Shape")
 	bool bPassesThroughEnemies = false;
 
-	/** True when the player fights unarmed until the weapon is retrieved. */
+	/**
+	 * True when the player fights unarmed until the weapon is retrieved. On a Strike (the Demonic Greatsword's Buried
+	 * Fire) the weapon stands where the caster stands until a second press pulls it free or `GroundDuration` runs out.
+	 * ON A PROJECTILE SINCE 2026-11-28 (the War Greatsword's Sundering Throw, issue #2972, the plan's reading 10: "It
+	 * returns by itself at 5 s"): the weapon embeds where the throw lands, the skill's own ground is left there rather
+	 * than along the flight, and the weapon comes back by itself after `GroundDuration`
+	 * (`UCataclysmProjectileSkill::EmbedTheWeaponAt`).
+	 */
 	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Skill Shape")
 	bool bDisarmsUntilRecalled = false;
+
+	/**
+	 * `SetsOffTrapsWithin=<metres>` on a Movement row that arrives at once (a charge with no `Duration`, a leap, a
+	 * blink): on arrival every skill trap of the caster's standing within that many metres of the first enemy the move
+	 * struck, or of the arrival point when it struck none, is set off through the existing forced set-off
+	 * (`ACataclysmMinion::SetOffSkillTrapsNear`). The War weapon skills' W11 (issue #2972), for the Spear's Cavalry
+	 * Charge: "any active trap within 3 meters of the landing point is immediately triggered centered on the slammed
+	 * enemy"; the plan's reading 11, accepted 2026-11-28: skill traps only, through the existing set-off. Centimetres;
+	 * nought for every row that states none. THE ROW'S OWN FIGURE, not widened by area of effect, as `CashInRadius` is.
+	 */
+	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Skill Shape")
+	float SetsOffTrapsWithinCm = 0.0f;
+
+	/**
+	 * `WallImpactPercent=<percent>`: when the knockback this skill's blow applies is stopped by a wall or another
+	 * obstacle before its full distance, the target takes a further hit of that percent of weapon damage. The War Fist's
+	 * Haymaker (issue #2972): "If the target hits a wall or obstacle they take an additional 100% weapon damage from the
+	 * impact." Stopped means the swept move covered less ground than it was asked to
+	 * (`UCataclysmSkillEffects::ApplyKnockbackFrom`'s `bOutStoppedShort`). Nought for every row that states none.
+	 */
+	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Skill Shape")
+	float WallImpactPercent = 0.0f;
+
+	/**
+	 * `GroundAilment=<name>`: the ailment the skill's own ground lays on whoever stands in it, each sweep, at that
+	 * ailment's ordinary figures, through the zone's `OwnAilment`. One of the names `Ailment` takes. The War Greatsword's
+	 * Sundering Throw (issue #2972): "Enemies that walk over the embedded sword take bleed damage", where the throw's own
+	 * line of blows lays nothing, so `Ailment` (which every landed blow lays) cannot say it. Empty for every row that
+	 * states none; the parser refuses a name no ailment has.
+	 */
+	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Skill Shape")
+	FString GroundAilment;
 
 	/**
 	 * `Backward=1` on a Blink: the move goes its full range AWAY from where the player aims, not toward it. The War

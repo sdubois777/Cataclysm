@@ -2255,6 +2255,14 @@ int32 UCataclysmProjectileSkill::BuryInStruck(const TArray<AActor*>& Struck)
 void UCataclysmProjectileSkill::LeaveGroundForFlight(const FVector& From,
 													 const FVector& To)
 {
+	// A THROWN WEAPON THAT EMBEDS LEAVES ITS GROUND ROUND ITSELF, where it landed, and not along its flight: the War
+	// Greatsword's Sundering Throw (issue #2972), whose embedded sword is what is walked over. See `EmbedTheWeaponAt`.
+	if (Params.bDisarmsUntilRecalled)
+	{
+		EmbedTheWeaponAt(To);
+		return;
+	}
+
 	if (!Params.LeavesGround())
 	{
 		// AND THE ZONE A ROW GIVES A PROJECTILE THAT STATES NO GROUND, where its flight ended: "at the impact
@@ -2280,6 +2288,71 @@ void UCataclysmProjectileSkill::LeaveGroundForFlight(const FVector& From,
 	{
 		LeaveGroundAt(To);
 	}
+}
+
+ACataclysmPlantedWeapon* UCataclysmProjectileSkill::EmbedTheWeaponAt(const FVector& Where)
+{
+	AActor* Self = Avatar();
+	if (!Self)
+	{
+		return nullptr;
+	}
+
+	// THE GROUND ROUND THE SWORD FIRST, whatever happens to the sword: "Enemies that walk over the embedded sword take
+	// bleed damage." `LeaveGroundAt` lays nothing for a row stating no ground, and its zone lays the row's
+	// `GroundAilment` (`LeaveZoneAlong`).
+	LeaveGroundAt(Where);
+
+	// A FREE COPY THROWS NO WEAPON THE CHARACTER HOLDS. Wild magic, a gadget and a trap already refuse to cast a row
+	// that disarms (`UCataclysmDungeonModifierEffects::WildMagicLeavesOut`); this covers any other free start.
+	if (bFreeRepeat)
+	{
+		return nullptr;
+	}
+
+	// NO TIME TO COME BACK AFTER IS NO PLANT, for the reason `UCataclysmStrikeSkill::PlantTheWeapon` refuses one with no
+	// window: it would be fighting unarmed for ever. The generator refuses such a row; reaching here means the imported
+	// table is older than the sheet.
+	if (Params.GroundDuration <= 0.0f)
+	{
+		UE_LOG(LogCataclysm, Warning,
+			TEXT("'%s' embeds its weapon and states no GroundDuration, so it would never come back. Nothing was "
+				 "planted. Run tools/generate_datatable_assets.py."),
+			*SkillName);
+		return nullptr;
+	}
+
+	// ONE WEAPON IN THE GROUND AT A TIME. `Plant` refuses a second and says so; asked here too so nothing is logged
+	// as a plant that did not happen.
+	if (ACataclysmPlantedWeapon::HeldBy(Self))
+	{
+		return nullptr;
+	}
+
+	// WHAT IS IN THE GROUND, ASKED OF THE CHARACTER, as `UCataclysmStrikeSkill::PlantTheWeapon` asks it. A test caster
+	// has no weapon slots component and answers empty, which nothing turns on.
+	FString WeaponType;
+	if (const UCataclysmWeaponSlotsComponent* Slots = Self->FindComponentByClass<UCataclysmWeaponSlotsComponent>())
+	{
+		WeaponType = Slots->GetEquippedWeaponType();
+	}
+
+	// NO FIRE TO GROW HOTTER AND NO RATE TO GROW IT BY: those are Buried Fire's. The ground above burns, or bleeds, by
+	// itself.
+	ACataclysmPlantedWeapon* Sword = ACataclysmPlantedWeapon::Plant(Self, Where, WeaponType, /*InFire=*/nullptr,
+																	/*InMorePerSecond=*/0.0f);
+	if (!Sword)
+	{
+		return nullptr;
+	}
+
+	// AND IT COMES BACK BY ITSELF, the plan's reading 10 ("It returns by itself at 5 s"). `GroundDuration` is the row's
+	// only five: how long the ground round the sword lasts and how long the sword stands, as Buried Fire's ten is both.
+	Sword->ReturnAfter(Params.GroundDuration);
+
+	UE_LOG(LogCataclysm, Verbose, TEXT("'%s' embedded its weapon at %s; it comes back by itself in %.1f seconds."),
+		   *SkillName, *Where.ToCompactString(), Params.GroundDuration);
+	return Sword;
 }
 
 int32 UCataclysmProjectileSkill::Land()
@@ -4381,6 +4454,12 @@ void UCataclysmMovementSkill::ActivateAbility(
 	// Crippling every enemy within 4 meters ... Every minion of yours within it explodes as you land" orders them.
 	DetonateWhereItArrived(Start, End);
 
+	// AND THE CASTER'S SKILL TRAPS NEAR THE SLAMMED ENEMY GO OFF, WHEN THE ROW SAYS SO. W11, the War weapon skills
+	// (issue #2972): the Spear's Cavalry Charge, "On arrival, slam them into the ground -- any active trap within 3
+	// meters of the landing point is immediately triggered centered on the slammed enemy." After the blow, whose drag
+	// has carried the impaled enemy to where the caster stopped, so the set-off is centred where it now lies.
+	SetOffTrapsOnArrival(Self, Targets, ArrivedAt);
+
 	// AND THE COOLDOWN COMES BACK IF THE ARRIVAL KILLED. The Axe's Emberhaul:
 	// "if the arrival kills them, the axe comes back ready to throw again."
 	//
@@ -4451,6 +4530,47 @@ void UCataclysmMovementSkill::ActivateAbility(
 	LeaveTerrainAlong(ArrivedAt, ArrivedAt);
 
 	EndAbility(Handle, ActorInfo, ActivationInfo, true, false);
+}
+
+int32 UCataclysmMovementSkill::SetOffTrapsOnArrival(AActor* Self, const TArray<AActor*>& Struck,
+													const FVector& ArrivedAtPoint)
+{
+	TrapsSetOff = 0;
+	if (Params.SetsOffTrapsWithinCm <= 0.0f || !IsValid(Self))
+	{
+		return 0;
+	}
+
+	// ON THE SLAMMED ENEMY: the first the move struck that is still there, dead or alive -- a slam that killed it still
+	// slammed it where it lies. The landing point when the move struck nothing.
+	TrapSetOffCentre = ArrivedAtPoint;
+	for (AActor* Slammed : Struck)
+	{
+		if (IsValid(Slammed))
+		{
+			TrapSetOffCentre = Slammed->GetActorLocation();
+			break;
+		}
+	}
+
+	// THE EXISTING FORCED SET-OFF, the plan's reading 11: the caster's own skill traps only, armed and unarmed alike
+	// (its H4), each at most once in a chain (its H5 (b)). Recorded there; set off by the drain below.
+	TrapsSetOff = ACataclysmMinion::SetOffSkillTrapsNear(Self, &TrapSetOffCentre, Params.SetsOffTrapsWithinCm,
+														 /*bNearestOnly=*/false, /*Except=*/nullptr,
+														 /*bEvenForADeadPlayer=*/false);
+	if (TrapsSetOff > 0)
+	{
+		// NOW, OR WHEN THE ACTIVATION THAT LOCKED THE ABILITY LIST ENDS: the drain returns at once under that lock or
+		// inside an event, and `ActOnWhatWaitedForTheAbilityList` sets the records off after the press (#2472).
+		if (UCataclysmAbilitySystemComponent* Theirs =
+				Cast<UCataclysmAbilitySystemComponent>(UCataclysmTargeting::AbilitySystemOf(Self)))
+		{
+			Theirs->DrainQueuedSkillTrapSetOffs();
+		}
+		UE_LOG(LogCataclysm, Verbose, TEXT("'%s' set off %d of its caster's traps within %.1f m of %s."), *SkillName,
+			   TrapsSetOff, Params.SetsOffTrapsWithinCm / 100.0f, *TrapSetOffCentre.ToCompactString());
+	}
+	return TrapsSetOff;
 }
 
 bool UCataclysmMovementSkill::HasMark() const

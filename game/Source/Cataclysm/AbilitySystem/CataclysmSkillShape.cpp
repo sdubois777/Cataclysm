@@ -1,6 +1,8 @@
 // Copyright Stephen Dubois. All Rights Reserved.
 
 #include "AbilitySystem/CataclysmSkillShape.h"
+// For `UCataclysmAilments::KindNamedInASkillRow`, which checks a `GroundAilment` (issue #2972).
+#include "AbilitySystem/CataclysmAilments.h"
 #include "Cataclysm.h"
 #include "GameplayTagsManager.h"
 
@@ -336,6 +338,9 @@ FCataclysmSkillShapeParams UCataclysmSkillShapes::ParseParams(
 			// AND WHAT A SELF BUFF GRANTS, on 2026-11-28 for the War weapon skills' W6 (issue #2972): a list of
 			// `stat:kind:value`, read below entry by entry, as `Minions` is.
 			TEXT("Grants"),
+			// AND WHAT A SKILL'S OWN GROUND LAYS, on 2026-11-28 for the War Greatsword's Sundering Throw (issue #2972):
+			// an ailment's name, checked below against the ailments the game has.
+			TEXT("GroundAilment"),
 		};
 		bool bIsNumber = true;
 		for (const TCHAR* const TextKey : TextKeys)
@@ -891,6 +896,41 @@ FCataclysmSkillShapeParams UCataclysmSkillShapes::ParseParams(
 		else if (Key.Equals(TEXT("DisarmsUntilRecalled"), ESearchCase::IgnoreCase))
 		{
 			Params.bDisarmsUntilRecalled = Number != 0.0f;
+		}
+		else if (Key.Equals(TEXT("SetsOffTrapsWithin"), ESearchCase::IgnoreCase))
+		{
+			// W11, the War weapon skills (issue #2972): Cavalry Charge's "any active trap within 3 meters". A reach of
+			// nought or less sets off nothing, so a row stating one says something it does not do: refused.
+			if (Number <= 0.0f)
+			{
+				Fail(FString::Printf(TEXT("SetsOffTrapsWithin=%s must be above nought"), *Value));
+				continue;
+			}
+			Params.SetsOffTrapsWithinCm = Number * ToCm;
+		}
+		else if (Key.Equals(TEXT("WallImpactPercent"), ESearchCase::IgnoreCase))
+		{
+			// The War Fist's Haymaker (issue #2972): "an additional 100% weapon damage from the impact". Refused at
+			// nought or less, for the reason `SetsOffTrapsWithin` is.
+			if (Number <= 0.0f)
+			{
+				Fail(FString::Printf(TEXT("WallImpactPercent=%s must be above nought"), *Value));
+				continue;
+			}
+			Params.WallImpactPercent = Number;
+		}
+		else if (Key.Equals(TEXT("GroundAilment"), ESearchCase::IgnoreCase))
+		{
+			// The War Greatsword's Sundering Throw (issue #2972): the bleed its embedded sword's ground lays. CHECKED
+			// HERE, unlike `Ailment`, because a name this reader did not know would be ground that silently lays
+			// nothing, and `UCataclysmAilments` holds the list. The generator's closed set (`SKILL_ROW_AILMENTS`) is
+			// narrower still and refuses Burn, which is `Burn=1`.
+			if (!UCataclysmAilments::KindNamedInASkillRow(Value))
+			{
+				Fail(FString::Printf(TEXT("GroundAilment=%s names no ailment"), *Value));
+				continue;
+			}
+			Params.GroundAilment = Value;
 		}
 		else if (Key.Equals(TEXT("RearHits"), ESearchCase::IgnoreCase))
 		{

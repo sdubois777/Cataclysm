@@ -5,8 +5,12 @@
 #if WITH_AUTOMATION_TESTS
 
 #include "AbilitySystem/CataclysmAbilitySystemComponent.h"
+#include "AbilitySystem/CataclysmAilments.h"
 #include "AbilitySystem/CataclysmClassResourceAttributeSet.h"
 #include "AbilitySystem/CataclysmCombatAttributeSet.h"
+#include "AbilitySystem/CataclysmGroundZone.h"
+#include "AbilitySystem/CataclysmMinion.h"
+#include "AbilitySystem/CataclysmPlantedWeapon.h"
 #include "AbilitySystem/CataclysmPrimaryAttributeSet.h"
 #include "AbilitySystem/CataclysmResistanceAttributeSet.h"
 #include "AbilitySystem/CataclysmSkillEffects.h"
@@ -19,9 +23,14 @@
 #include "AbilitySystem/CataclysmVitalAttributeSet.h"
 #include "AbilitySystem/CataclysmWeaponSkills.h"
 #include "Character/CataclysmEnemyCharacter.h"
+#include "Character/CataclysmPlayerCharacter.h"
 #include "Items/CataclysmEquipmentComponent.h"
+#include "Player/CataclysmPlayerState.h"
 #include "Tests/CataclysmTestWorld.h"
+#include "Components/BoxComponent.h"
+#include "Components/SphereComponent.h"
 #include "Engine/World.h"
+#include "EngineUtils.h"
 #include "GameplayTagContainer.h"
 #include "HAL/IConsoleManager.h"
 #include "Misc/ScopeExit.h"
@@ -162,6 +171,199 @@ namespace CataclysmWarSkillsTest
 		UCataclysmEquipmentComponent* Equipment = nullptr;
 		bool bArmed = false;
 	};
+
+	// -----------------------------------------------------------------------
+	// Slice WS2's rigs for W11, Haymaker's impact and Sundering Throw's recall (issue #2972, 2026-11-28).
+	// -----------------------------------------------------------------------
+
+	constexpr float WarSkillsMetre = 100.0f;
+
+	/** What a fighter's weapon deals, so damage figures compare exactly. */
+	constexpr float WarSkillsWeaponDamage = 100.0f;
+
+	/**
+	 * THE THREE CELLS, AS `game/Data/WeaponSkills.csv` HOLDS THEM for `War_Spear_Movement`, `War_Fist_Heavy` and
+	 * `War_Greatsword_Special`. `tools/tests/test_war_skills_ws2_keys.py` compares each with the generated table's, as
+	 * `BattleRageCell` above is compared, because these tests read the cell and not the DataTable asset.
+	 */
+	const TCHAR* const CavalryChargeCell =
+		TEXT("Mode=Charge; Range=8; Radius=1.5; MaxTargets=1; ForcedMovement=Drag; SetsOffTrapsWithin=3");
+	const TCHAR* const HaymakerCell = TEXT("Radius=2.5; Angle=60; MaxTargets=1; Knockback=4; WallImpactPercent=100");
+	const TCHAR* const SunderingThrowCell =
+		TEXT("Range=12; Radius=1.5; Pierce=99; Speed=1800; GroundRadius=2; GroundDuration=5; GroundPercent=20; "
+			 "GroundAilment=Bleed; DisarmsUntilRecalled=1");
+
+	/**
+	 * A fighter a sphere search finds, carrying health, mana and a weapon's damage: the rig of
+	 * `CataclysmSkillTemplateTests.cpp`'s `FScopedFighter`, named for this file because a unity build joins test files.
+	 * `bStoppedByWalls` makes its sphere block the world's static geometry, so a swept shove stops at a wall; it
+	 * overlaps everything else, so fighters pass through one another as they do in that file.
+	 */
+	struct FWarSkillsFighter
+	{
+		FWarSkillsFighter(UWorld* World, const FVector& Where, bool bStoppedByWalls = false)
+		{
+			Actor = World->SpawnActor<AActor>(Where, FRotator::ZeroRotator);
+			if (!Actor)
+			{
+				return;
+			}
+			USphereComponent* Sphere = NewObject<USphereComponent>(Actor);
+			Sphere->InitSphereRadius(34.0f);
+			Sphere->SetCollisionEnabled(ECollisionEnabled::QueryOnly);
+			Sphere->SetCollisionObjectType(ECC_Pawn);
+			Sphere->SetCollisionResponseToAllChannels(ECR_Overlap);
+			if (bStoppedByWalls)
+			{
+				Sphere->SetCollisionResponseToChannel(ECC_WorldStatic, ECR_Block);
+			}
+			Actor->SetRootComponent(Sphere);
+			Sphere->RegisterComponent();
+			Actor->SetActorLocation(Where);
+
+			System = NewObject<UCataclysmAbilitySystemComponent>(Actor);
+			System->RegisterComponent();
+			// Raw pointers, not TObjectPtr: AddAttributeSetSubobject deduces its type from the argument.
+			System->AddAttributeSetSubobject(NewObject<UCataclysmVitalAttributeSet>(Actor));
+			System->AddAttributeSetSubobject(NewObject<UCataclysmCombatAttributeSet>(Actor));
+			System->AddAttributeSetSubobject(NewObject<UCataclysmClassResourceAttributeSet>(Actor));
+			System->AddAttributeSetSubobject(NewObject<UCataclysmResistanceAttributeSet>(Actor));
+			System->InitAbilityActorInfo(Actor, Actor);
+
+			// THE MAXIMUM FIRST, which the pool is held to. Big enough that nothing here dies part way through.
+			Set(UCataclysmVitalAttributeSet::GetMaxHealthAttribute(), 100000.0f);
+			Set(UCataclysmVitalAttributeSet::GetHealthAttribute(), 100000.0f);
+			Set(UCataclysmVitalAttributeSet::GetMaxManaAttribute(), 1000.0f);
+			Set(UCataclysmVitalAttributeSet::GetManaAttribute(), 1000.0f);
+			Set(UCataclysmCombatAttributeSet::GetAttackDamageAttribute(), WarSkillsWeaponDamage);
+		}
+
+		~FWarSkillsFighter()
+		{
+			if (Actor)
+			{
+				Actor->Destroy();
+			}
+		}
+
+		bool IsUsable() const { return Actor && System; }
+
+		void Set(const FGameplayAttribute& Attribute, float Value) const
+		{
+			System->SetNumericAttributeBase(Attribute, Value);
+		}
+
+		float Health() const { return System->GetNumericAttribute(UCataclysmVitalAttributeSet::GetHealthAttribute()); }
+
+		/** Grant `T` reading `Cell` into `Slot`, at level 100, and return its live instance. */
+		template <typename T>
+		T* Grant(ECataclysmAbilitySlot Slot, const FString& Cell, const FString& Name) const
+		{
+			const FGameplayAbilitySpecHandle Handle =
+				System->GiveAbilityInSlot(T::StaticClass(), Slot, /*Level=*/100, Actor);
+			FGameplayAbilitySpec* Spec = Handle.IsValid() ? System->FindAbilitySpecFromHandle(Handle) : nullptr;
+			T* Instance = Spec ? Cast<T>(Spec->GetPrimaryInstance()) : nullptr;
+			if (Instance)
+			{
+				Instance->SkillName = Name;
+				Instance->Params = UCataclysmSkillShapes::ParseParams(Cell);
+			}
+			return Instance;
+		}
+
+		bool Use(UGameplayAbility* Ability) const
+		{
+			return Ability && System->TryActivateAbility(Ability->GetCurrentAbilitySpecHandle(),
+														 /*bAllowRemoteActivation=*/false);
+		}
+
+		AActor* Actor = nullptr;
+		UCataclysmAbilitySystemComponent* System = nullptr;
+	};
+
+	/** A block of the world's static geometry centred at `At`, blocking everything, as a dungeon wall does. */
+	AActor* WarSkillsWall(UWorld* World, const FVector& At, const FVector& HalfExtent)
+	{
+		AActor* Wall = World->SpawnActor<AActor>(At, FRotator::ZeroRotator);
+		if (!Wall)
+		{
+			return nullptr;
+		}
+		UBoxComponent* Solid = NewObject<UBoxComponent>(Wall);
+		Solid->InitBoxExtent(HalfExtent);
+		Solid->SetCollisionEnabled(ECollisionEnabled::QueryOnly);
+		Solid->SetCollisionObjectType(ECC_WorldStatic);
+		Solid->SetCollisionResponseToAllChannels(ECR_Block);
+		Wall->SetRootComponent(Solid);
+		Solid->RegisterComponent();
+		Wall->SetActorLocation(At);
+		return Wall;
+	}
+
+	/**
+	 * A player standing at `Home` that can place skill traps: a pool of 100 holding 100, every slot a trap's. The rig
+	 * of `CataclysmSaboteurTrapTimingTests.cpp`'s `FTrapTimingPlayer`, named for this file.
+	 */
+	struct FWarSkillsTrapper
+	{
+		FWarSkillsTrapper(UWorld* World, const FVector& Home)
+		{
+			ACataclysmPlayerState* State = World->SpawnActor<ACataclysmPlayerState>();
+			Character = World->SpawnActor<ACataclysmPlayerCharacter>(Home, FRotator::ZeroRotator);
+			if (!State || !Character)
+			{
+				return;
+			}
+			Character->SetPlayerState(State);
+			Character->OnRep_PlayerState();
+			System = State->GetCataclysmAbilitySystemComponent();
+			if (!System)
+			{
+				return;
+			}
+			System->SetNumericAttributeBase(UCataclysmClassResourceAttributeSet::GetMaxClassResourceAttribute(), 100.0f);
+			System->SetNumericAttributeBase(UCataclysmClassResourceAttributeSet::GetClassResourceAttribute(), 100.0f);
+			FCataclysmStatModifier Row;
+			Row.Bucket = ECataclysmStatBucket::Flat;
+			Row.Source = ECataclysmModifierSource::PassiveKeystone;
+			Row.Value = 1.0f;
+			FCataclysmStatInputs Line;
+			Line.Base = 0.0f;
+			Line.Modifiers.Add(Row);
+			TMap<FName, FCataclysmStatInputs> Stats;
+			Stats.Add(FName(TEXT("skill_slot_is_a_trap")), Line);
+			System->SetStatInputs(MoveTemp(Stats));
+		}
+
+		bool IsUsable() const { return Character && System; }
+
+		/** A Heavy trap placed `Ahead` metres east of home, or null. */
+		ACataclysmMinion* Place(float Ahead) const
+		{
+			return ACataclysmMinion::PlaceSkillTrap(Character, ECataclysmAbilitySlot::Heavy,
+													Character->GetActorLocation()
+														+ FVector(Ahead * WarSkillsMetre, 0.0f, 0.0f));
+		}
+
+		ACataclysmPlayerCharacter* Character = nullptr;
+		UCataclysmAbilitySystemComponent* System = nullptr;
+	};
+
+	/** The only ground zone `Owner` left in `World`, or null when it left none or more than one. */
+	ACataclysmGroundZone* WarSkillsOnlyZoneOf(UWorld* World, const AActor* Owner)
+	{
+		ACataclysmGroundZone* Found = nullptr;
+		int32 Count = 0;
+		for (TActorIterator<ACataclysmGroundZone> It(World); It; ++It)
+		{
+			if (It->GetOwner() == Owner)
+			{
+				Found = *It;
+				++Count;
+			}
+		}
+		return Count == 1 ? Found : nullptr;
+	}
 }
 
 // ---------------------------------------------------------------------------
@@ -684,6 +886,385 @@ bool FCataclysmWarSkillsGrantedArmourTest::RunTest(const FString&)
 	TestFalse(TEXT("cancelled, it has ended"), Guard->IsActive());
 	TestEqual(TEXT("and its figure is off the line"), SkillBuffFlatOnTheLine(), 0.0f);
 	TestEqual(TEXT("and the armour is the control again"), Wearer.Read(Armour), BareArmour, 0.01f);
+	return true;
+}
+
+// ---------------------------------------------------------------------------
+// W11, Haymaker's impact and Sundering Throw's recall (issue #2972, slice WS2, the plan's readings 10 and 11 accepted by
+// the coordinating session 2026-11-28).
+// ---------------------------------------------------------------------------
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmWarSkillsWS2KeysParseTest,
+	"Cataclysm.WarSkills.SetsOffTrapsWallImpactAndGroundAilmentAreReadAndABadValueIsRefused",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * The three rows' cells read with no error: Cavalry Charge's `SetsOffTrapsWithin=3` is 300 cm beside its charge, its
+ * cap of one and its drag; Haymaker's `WallImpactPercent=100` beside its 4 m knockback; Sundering Throw's
+ * `GroundAilment=Bleed` and `DisarmsUntilRecalled=1` on a Projectile. Refused, each with the reason and the cell marked
+ * unreadable: a reach or an impact of nought, below nought or not a number, and a ground ailment no ailment has or
+ * naming two. THE CONTROLS: a cell stating none of the three reads nought, nought and empty.
+ */
+bool FCataclysmWarSkillsWS2KeysParseTest::RunTest(const FString&)
+{
+	using namespace CataclysmWarSkillsTest;
+	FString Error;
+	const FCataclysmSkillShapeParams Charge = UCataclysmSkillShapes::ParseParams(CavalryChargeCell, &Error);
+	TestTrue(TEXT("Cavalry Charge's cell reads with no error"), Charge.bValid && Error.IsEmpty());
+	TestTrue(TEXT("it is a charge"), Charge.MovementMode == ECataclysmMovementMode::Charge);
+	TestEqual(TEXT("of 8 metres"), Charge.RangeCm, 800.0f, 0.01f);
+	TestEqual(TEXT("capped at the first enemy"), Charge.MaxTargets, 1);
+	TestTrue(TEXT("which it drags"), Charge.ForcedMovement.Contains(TEXT("Drag")));
+	TestEqual(TEXT("SetsOffTrapsWithin=3 is 300 cm"), Charge.SetsOffTrapsWithinCm, 300.0f, 0.01f);
+	TestEqual(TEXT("and arrives at once, stating no Duration"), Charge.Duration, 0.0f);
+
+	const FCataclysmSkillShapeParams Hook = UCataclysmSkillShapes::ParseParams(HaymakerCell, &Error);
+	TestTrue(TEXT("Haymaker's cell reads with no error"), Hook.bValid && Error.IsEmpty());
+	TestEqual(TEXT("one target"), Hook.MaxTargets, 1);
+	TestEqual(TEXT("knocked back 4 metres"), Hook.KnockbackCm, 400.0f, 0.01f);
+	TestEqual(TEXT("WallImpactPercent=100"), Hook.WallImpactPercent, 100.0f, 0.001f);
+
+	const FCataclysmSkillShapeParams Throw = UCataclysmSkillShapes::ParseParams(SunderingThrowCell, &Error);
+	TestTrue(TEXT("Sundering Throw's cell reads with no error"), Throw.bValid && Error.IsEmpty());
+	TestEqual(TEXT("GroundAilment=Bleed"), Throw.GroundAilment, FString(TEXT("Bleed")));
+	TestTrue(TEXT("DisarmsUntilRecalled=1"), Throw.bDisarmsUntilRecalled);
+	TestEqual(TEXT("its ground and its recall last 5 seconds"), Throw.GroundDuration, 5.0f, 0.001f);
+	TestTrue(TEXT("and it leaves ground"), Throw.LeavesGround());
+
+	const FCataclysmSkillShapeParams Plain = UCataclysmSkillShapes::ParseParams(TEXT("Radius=3; Knockback=2"), &Error);
+	TestTrue(TEXT("control: a cell stating none reads"), Plain.bValid && Error.IsEmpty());
+	TestEqual(TEXT("control: no SetsOffTrapsWithin is nought"), Plain.SetsOffTrapsWithinCm, 0.0f);
+	TestEqual(TEXT("control: no WallImpactPercent is nought"), Plain.WallImpactPercent, 0.0f);
+	TestTrue(TEXT("control: no GroundAilment is empty"), Plain.GroundAilment.IsEmpty());
+
+	const auto Refuses = [this](const TCHAR* Cell, const TCHAR* Reason)
+	{
+		FString Why;
+		const FCataclysmSkillShapeParams Read = UCataclysmSkillShapes::ParseParams(Cell, &Why);
+		TestFalse(FString::Printf(TEXT("'%s' is refused"), Cell), Read.bValid);
+		TestTrue(FString::Printf(TEXT("'%s' says '%s' (it said '%s')"), Cell, Reason, *Why), Why.Contains(Reason));
+	};
+	Refuses(TEXT("Mode=Charge; Range=8; SetsOffTrapsWithin=0"), TEXT("must be above nought"));
+	Refuses(TEXT("Mode=Charge; Range=8; SetsOffTrapsWithin=-3"), TEXT("must be above nought"));
+	Refuses(TEXT("Mode=Charge; Range=8; SetsOffTrapsWithin=far"), TEXT("is not a number"));
+	Refuses(TEXT("Radius=2.5; Knockback=4; WallImpactPercent=0"), TEXT("must be above nought"));
+	Refuses(TEXT("Radius=2.5; Knockback=4; WallImpactPercent=lots"), TEXT("is not a number"));
+	Refuses(TEXT("Range=12; GroundRadius=2; GroundDuration=5; GroundPercent=20; GroundAilment=Rot"),
+			TEXT("names no ailment"));
+	Refuses(TEXT("Range=12; GroundRadius=2; GroundDuration=5; GroundPercent=20; GroundAilment=Bleed, Poison"),
+			TEXT("names no ailment"));
+	return true;
+}
+
+// ---------------------------------------------------------------------------
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmWarSkillsCavalryChargeTest,
+	"Cataclysm.WarSkills.CavalryChargeCarriesTheFirstEnemyAndCentresItsTrapSetOffOnIt",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * Cavalry Charge's own cell, cast. "Impaling the first enemy in your path and carrying them with you": the nearer of two
+ * enemies 3 m ahead is dragged to within a metre of where the charge stopped, 8 m on. THE CONTROL IS THE ONE BESIDE IT,
+ * which the cap of one leaves where it stood. "Centered on the slammed enemy": the set-off's centre is where the carried
+ * enemy lies; and a second caster charging with nothing in its path centres it on its own landing point. Neither has a
+ * trap, so neither sets any off: the traps are the next test's.
+ */
+bool FCataclysmWarSkillsCavalryChargeTest::RunTest(const FString&)
+{
+	using namespace CataclysmWarSkillsTest;
+	UWorld* World = MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a world"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+	FWarSkillsFighter Rider(World, FVector::ZeroVector);
+	FWarSkillsFighter Impaled(World, FVector(3.0f * WarSkillsMetre, 0.0f, 0.0f));
+	FWarSkillsFighter Beside(World, FVector(3.0f * WarSkillsMetre, 100.0f, 0.0f));
+	FWarSkillsFighter Alone(World, FVector(0.0f, 50.0f * WarSkillsMetre, 0.0f));
+	if (!TestTrue(TEXT("set-up: four fighters"),
+				  Rider.IsUsable() && Impaled.IsUsable() && Beside.IsUsable() && Alone.IsUsable()))
+	{
+		return false;
+	}
+	UCataclysmMovementSkill* Charge =
+		Rider.Grant<UCataclysmMovementSkill>(ECataclysmAbilitySlot::Movement, CavalryChargeCell, TEXT("Cavalry Charge"));
+	UCataclysmMovementSkill* EmptyCharge =
+		Alone.Grant<UCataclysmMovementSkill>(ECataclysmAbilitySlot::Movement, CavalryChargeCell, TEXT("Cavalry Charge"));
+	if (!TestTrue(TEXT("set-up: both charges are granted"), Charge && EmptyCharge))
+	{
+		return false;
+	}
+	const FVector BesideWas = Beside.Actor->GetActorLocation();
+
+	TestTrue(TEXT("the charge is cast"), Rider.Use(Charge));
+	const FVector Landed = Rider.Actor->GetActorLocation();
+	TestTrue(FString::Printf(TEXT("it charged about 8 m (to x %.0f)"), Landed.X), Landed.X > 7.5f * WarSkillsMetre);
+	const FVector CarriedTo = Impaled.Actor->GetActorLocation();
+	TestTrue(FString::Printf(TEXT("the impaled enemy was carried to within a metre of where it stopped (%.0f cm)"),
+							 FVector::Dist2D(CarriedTo, Landed)),
+			 FVector::Dist2D(CarriedTo, Landed) < WarSkillsMetre);
+	TestEqual(TEXT("control: the enemy beside it, past the cap of one, stayed where it stood"),
+			  Beside.Actor->GetActorLocation(), BesideWas, 1.0f);
+	TestEqual(TEXT("the set-off is centred on the slammed enemy"), Charge->TrapSetOffCentre, CarriedTo, 1.0f);
+	TestEqual(TEXT("and with no trap standing sets none off"), Charge->TrapsSetOff, 0);
+
+	TestTrue(TEXT("the charge with nothing in its path is cast"), Alone.Use(EmptyCharge));
+	TestEqual(TEXT("and centres its set-off on its own landing point"), EmptyCharge->TrapSetOffCentre,
+			  Alone.Actor->GetActorLocation(), 1.0f);
+	return true;
+}
+
+// ---------------------------------------------------------------------------
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmWarSkillsTrapSetOffTest,
+	"Cataclysm.WarSkills.AnArrivalSetsOffOnlyTheSkillTrapsWithinItsReachOfTheSlammedEnemy",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * `UCataclysmMovementSkill::SetOffTrapsOnArrival`, driven with the caster passed, on a player holding three Heavy traps
+ * 12, 15 and 21 m east of home. Landing 10 m east with nothing struck, a reach of 3 m sets off one (the trap 2 m away)
+ * and not the one 5 m away; THE CONTROL OF THE REACH: 6 m sets off both. Landing at the same place with an enemy slammed
+ * 20 m east, 3 m sets off the trap 1 m from the enemy and neither of the two near the landing point: the centre is the
+ * enemy. THE CONTROL OF THE KEY: a move stating no `SetsOffTrapsWithin` sets off none.
+ */
+bool FCataclysmWarSkillsTrapSetOffTest::RunTest(const FString&)
+{
+	using namespace CataclysmWarSkillsTest;
+	UWorld* World = MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a world"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+	FWarSkillsTrapper Player(World, FVector::ZeroVector);
+	if (!TestTrue(TEXT("set-up: a player who places skill traps"), Player.IsUsable()))
+	{
+		return false;
+	}
+	ACataclysmMinion* Near = Player.Place(12.0f);
+	ACataclysmMinion* Farther = Player.Place(15.0f);
+	ACataclysmMinion* ByTheEnemy = Player.Place(21.0f);
+	if (!TestTrue(TEXT("set-up: three traps placed"), Near && Farther && ByTheEnemy))
+	{
+		return false;
+	}
+	FWarSkillsCreature Slammed(World, Player.Character->GetActorLocation() + FVector(20.0f * WarSkillsMetre, 0.0f, 0.0f));
+	if (!TestTrue(TEXT("set-up: an enemy to slam"), Slammed.IsUsable()))
+	{
+		return false;
+	}
+	const FVector Landing = Player.Character->GetActorLocation() + FVector(10.0f * WarSkillsMetre, 0.0f, 0.0f);
+	const auto Charge = [&Player](const TCHAR* Cell)
+	{
+		UCataclysmMovementSkill* Move = NewObject<UCataclysmMovementSkill>(Player.Character);
+		Move->SkillName = TEXT("War Skills Test Charge");
+		Move->Params = UCataclysmSkillShapes::ParseParams(Cell);
+		return Move;
+	};
+
+	UCataclysmMovementSkill* Three = Charge(TEXT("Mode=Charge; Range=8; SetsOffTrapsWithin=3"));
+	TestEqual(TEXT("landing 10 m east with nothing struck, 3 m sets off the trap 2 m away and not the one 5 m away"),
+			  Three->SetOffTrapsOnArrival(Player.Character, TArray<AActor*>(), Landing), 1);
+	TestEqual(TEXT("centred on the landing point"), Three->TrapSetOffCentre, Landing, 0.01f);
+
+	UCataclysmMovementSkill* Six = Charge(TEXT("Mode=Charge; Range=8; SetsOffTrapsWithin=6"));
+	TestEqual(TEXT("control of the reach: 6 m sets off both"),
+			  Six->SetOffTrapsOnArrival(Player.Character, TArray<AActor*>(), Landing), 2);
+
+	TArray<AActor*> Struck;
+	Struck.Add(Slammed.Body);
+	TestEqual(TEXT("with an enemy slammed 20 m east, 3 m sets off only the trap 1 m from it"),
+			  Three->SetOffTrapsOnArrival(Player.Character, Struck, Landing), 1);
+	TestEqual(TEXT("centred on the slammed enemy"), Three->TrapSetOffCentre, Slammed.Body->GetActorLocation(), 0.01f);
+
+	UCataclysmMovementSkill* Unstated = Charge(TEXT("Mode=Charge; Range=8"));
+	TestEqual(TEXT("control of the key: a move stating none sets off none"),
+			  Unstated->SetOffTrapsOnArrival(Player.Character, Struck, Landing), 0);
+	return true;
+}
+
+// ---------------------------------------------------------------------------
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmWarSkillsHaymakerTest,
+	"Cataclysm.WarSkills.HaymakerStrikesItsImpactOnlyWhenAWallStopsItsKnockback",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * Haymaker's own cell, cast by two fighters on two targets 1 m ahead of them. THE CONTROL IS THE OPEN ONE: its target is
+ * knocked back its whole 4 m and no impact is struck. The other's target has a wall 2 m behind it: it stops at the
+ * wall, one impact is struck, and it lost more health than the open one by exactly what a plain 100% hit of the same
+ * fighter takes from a third, staggered as the walled target is when the impact lands. AND A SHOVE SHORTENED BY THE
+ * HALVING RULE IS NO WALL: a second 4 m knockback on the open target inside 5 seconds moves it 2 m and says it was not
+ * stopped short.
+ */
+bool FCataclysmWarSkillsHaymakerTest::RunTest(const FString&)
+{
+	using namespace CataclysmWarSkillsTest;
+	UWorld* World = MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a world"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+	const float WalledY = 30.0f * WarSkillsMetre;
+	FWarSkillsFighter OpenPuncher(World, FVector::ZeroVector);
+	FWarSkillsFighter OpenTarget(World, FVector(WarSkillsMetre, 0.0f, 0.0f), /*bStoppedByWalls=*/true);
+	FWarSkillsFighter WalledPuncher(World, FVector(0.0f, WalledY, 0.0f));
+	FWarSkillsFighter WalledTarget(World, FVector(WarSkillsMetre, WalledY, 0.0f), /*bStoppedByWalls=*/true);
+	FWarSkillsFighter Reference(World, FVector(0.0f, 2.0f * WalledY, 0.0f));
+	AActor* Wall = WarSkillsWall(World, FVector(3.0f * WarSkillsMetre, WalledY, 0.0f),
+								 FVector(20.0f, 3.0f * WarSkillsMetre, 3.0f * WarSkillsMetre));
+	if (!TestTrue(TEXT("set-up: five fighters and a wall"),
+				  OpenPuncher.IsUsable() && OpenTarget.IsUsable() && WalledPuncher.IsUsable()
+					  && WalledTarget.IsUsable() && Reference.IsUsable() && Wall))
+	{
+		return false;
+	}
+	UCataclysmStrikeSkill* OpenHook =
+		OpenPuncher.Grant<UCataclysmStrikeSkill>(ECataclysmAbilitySlot::Heavy, HaymakerCell, TEXT("Haymaker"));
+	UCataclysmStrikeSkill* WalledHook =
+		WalledPuncher.Grant<UCataclysmStrikeSkill>(ECataclysmAbilitySlot::Heavy, HaymakerCell, TEXT("Haymaker"));
+	if (!TestTrue(TEXT("set-up: both hooks are granted"), OpenHook && WalledHook))
+	{
+		return false;
+	}
+	const FVector OpenWas = OpenTarget.Actor->GetActorLocation();
+	const FVector WalledWas = WalledTarget.Actor->GetActorLocation();
+	const float OpenBefore = OpenTarget.Health();
+	const float WalledBefore = WalledTarget.Health();
+
+	TestTrue(TEXT("the open hook is thrown"), OpenPuncher.Use(OpenHook));
+	TestTrue(TEXT("the walled hook is thrown"), WalledPuncher.Use(WalledHook));
+
+	const float OpenMoved = static_cast<float>(FVector::Dist2D(OpenTarget.Actor->GetActorLocation(), OpenWas));
+	const float WalledMoved = static_cast<float>(FVector::Dist2D(WalledTarget.Actor->GetActorLocation(), WalledWas));
+	TestEqual(TEXT("control: in the open the target is knocked back its whole 4 m"), OpenMoved, 400.0f, 1.0f);
+	TestEqual(TEXT("control: and no impact is struck"), OpenHook->WallImpactsStruck, 0);
+	TestTrue(FString::Printf(TEXT("against the wall it stops short (moved %.0f cm)"), WalledMoved), WalledMoved < 200.0f);
+	TestEqual(TEXT("and one impact is struck"), WalledHook->WallImpactsStruck, 1);
+
+	UCataclysmSkillEffects::ApplyStagger(OpenPuncher.Actor, Reference.Actor);
+	const float ReferenceBefore = Reference.Health();
+	UCataclysmSkillEffects::ApplyHit(OpenPuncher.Actor, Reference.Actor, 100.0f);
+	const float OneHundredPercent = ReferenceBefore - Reference.Health();
+	const float OpenLost = OpenBefore - OpenTarget.Health();
+	const float WalledLost = WalledBefore - WalledTarget.Health();
+	if (TestTrue(TEXT("set-up: a plain 100% hit takes health"), OneHundredPercent > 0.0f))
+	{
+		TestTrue(TEXT("control: the open target took the hook"), OpenLost > 0.0f);
+		TestEqual(TEXT("the walled target lost the hook and one more 100% weapon damage hit"), WalledLost - OpenLost,
+				  OneHundredPercent, 0.5f);
+	}
+
+	bool bStoppedShort = true;
+	const FVector OpenThen = OpenTarget.Actor->GetActorLocation();
+	UCataclysmSkillEffects::ApplyKnockback(OpenPuncher.Actor, OpenTarget.Actor, 400.0f, &bStoppedShort);
+	TestEqual(TEXT("a second shove inside 5 seconds moves half as far, 2 m"),
+			  static_cast<float>(FVector::Dist2D(OpenTarget.Actor->GetActorLocation(), OpenThen)), 200.0f, 1.0f);
+	TestFalse(TEXT("and the halving is not a wall"), bStoppedShort);
+	return true;
+}
+
+// ---------------------------------------------------------------------------
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmWarSkillsSunderingThrowTest,
+	"Cataclysm.WarSkills.SunderingThrowEmbedsItsSwordWhereItLandsAndItComesBackByItselfAtFiveSeconds",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * Sundering Throw's own cell, landing at once (`Speed=0`, the same `LeaveGroundForFlight` a flown throw reaches), thrown
+ * 12 m east. The sword stands where it landed and the thrower fights unarmed: a Heavy strike of the same character is
+ * refused. Its ground is round the sword and not along the flight (the middle of the line is not covered), it lays
+ * Bleed, and a sweep lays it on an enemy standing over the sword that the throw's line itself left unbleeding. At 4.5
+ * seconds the sword still stands and the strike is still refused; by 5.5 it has come back by itself and the strike is
+ * used. THE CONTROL IS A SECOND THROWER with the same cell less `DisarmsUntilRecalled` and `GroundAilment`: no sword
+ * stands, its strike is used at once, and its ground lays no ailment.
+ */
+bool FCataclysmWarSkillsSunderingThrowTest::RunTest(const FString&)
+{
+	using namespace CataclysmWarSkillsTest;
+	UWorld* World = MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a world"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+	const float ControlY = 40.0f * WarSkillsMetre;
+	FWarSkillsFighter Thrower(World, FVector::ZeroVector);
+	FWarSkillsFighter OverTheSword(World, FVector(12.0f * WarSkillsMetre, 50.0f, 0.0f));
+	FWarSkillsFighter Plain(World, FVector(0.0f, ControlY, 0.0f));
+	if (!TestTrue(TEXT("set-up: three fighters"), Thrower.IsUsable() && OverTheSword.IsUsable() && Plain.IsUsable()))
+	{
+		return false;
+	}
+	const FCataclysmAilmentKind* Bleed = UCataclysmAilments::KindNamed(TEXT("Bleed"));
+	const FGameplayTag Bleeding = Bleed
+		? FGameplayTag::RequestGameplayTag(FName(Bleed->TagName), /*ErrorIfNotFound=*/false)
+		: FGameplayTag();
+	if (!TestTrue(TEXT("set-up: the Bleed ailment and its tag"), Bleeding.IsValid()))
+	{
+		return false;
+	}
+	FString Landing(SunderingThrowCell);
+	Landing.ReplaceInline(TEXT("Speed=1800"), TEXT("Speed=0"));
+	FString Undisarming = Landing;
+	Undisarming.ReplaceInline(TEXT("; GroundAilment=Bleed; DisarmsUntilRecalled=1"), TEXT(""));
+	UCataclysmProjectileSkill* Throw =
+		Thrower.Grant<UCataclysmProjectileSkill>(ECataclysmAbilitySlot::Special, Landing, TEXT("Sundering Throw"));
+	UCataclysmStrikeSkill* Swing =
+		Thrower.Grant<UCataclysmStrikeSkill>(ECataclysmAbilitySlot::Heavy, TEXT("Radius=3"), TEXT("War Skills Test Swing"));
+	UCataclysmProjectileSkill* PlainThrow =
+		Plain.Grant<UCataclysmProjectileSkill>(ECataclysmAbilitySlot::Special, Undisarming, TEXT("A Throw That Stays"));
+	UCataclysmStrikeSkill* PlainSwing =
+		Plain.Grant<UCataclysmStrikeSkill>(ECataclysmAbilitySlot::Heavy, TEXT("Radius=3"), TEXT("War Skills Test Swing"));
+	if (!TestTrue(TEXT("set-up: the four skills are granted"), Throw && Swing && PlainThrow && PlainSwing)
+		|| !TestFalse(TEXT("set-up: the control's cell embeds nothing"), PlainThrow->Params.bDisarmsUntilRecalled))
+	{
+		return false;
+	}
+
+	TestTrue(TEXT("the sword is thrown"), Thrower.Use(Throw));
+	const ACataclysmPlantedWeapon* Sword = ACataclysmPlantedWeapon::HeldBy(Thrower.Actor);
+	if (!TestNotNull(TEXT("the sword stands in the ground"), Sword))
+	{
+		return false;
+	}
+	const FVector Where = Sword->GetActorLocation();
+	TestEqual(TEXT("where the throw landed, 12 m east"),
+			  static_cast<float>(FVector::Dist2D(Where, FVector(12.0f * WarSkillsMetre, 0.0f, 0.0f))), 0.0f, 1.0f);
+	TestTrue(TEXT("and comes back by itself"), Sword->ComesBackByItself());
+	TestTrue(TEXT("the thrower fights unarmed"), ACataclysmPlantedWeapon::LeavesUnarmed(Thrower.Actor));
+	TestFalse(TEXT("and the weapon's Heavy strike is refused"), Thrower.Use(Swing));
+
+	ACataclysmGroundZone* Ground = WarSkillsOnlyZoneOf(World, Thrower.Actor);
+	if (TestNotNull(TEXT("one patch of ground is left"), Ground))
+	{
+		TestTrue(TEXT("round the sword"), Ground->Covers(Where));
+		TestFalse(TEXT("and not along the flight"), Ground->Covers(FVector(6.0f * WarSkillsMetre, 0.0f, Where.Z)));
+		TestEqual(TEXT("it lays Bleed"), Ground->OwnAilment, FName(TEXT("Bleed")));
+		TestFalse(TEXT("control: the throw's line left the enemy over the sword unbleeding"),
+				  UCataclysmSkillEffects::HasTag(OverTheSword.Actor, Bleeding));
+		Ground->Sweep();
+		TestTrue(TEXT("a sweep of the ground makes it bleed"), UCataclysmSkillEffects::HasTag(OverTheSword.Actor, Bleeding));
+	}
+
+	TestTrue(TEXT("control: the throw that embeds nothing is thrown"), Plain.Use(PlainThrow));
+	TestNull(TEXT("control: no sword of its stands"), ACataclysmPlantedWeapon::HeldBy(Plain.Actor));
+	TestTrue(TEXT("control: its Heavy strike is used at once"), Plain.Use(PlainSwing));
+	if (ACataclysmGroundZone* PlainGround = WarSkillsOnlyZoneOf(World, Plain.Actor))
+	{
+		TestTrue(TEXT("control: its ground lays no ailment"), PlainGround->OwnAilment.IsNone());
+	}
+
+	// HALF-SECOND MARGINS EITHER SIDE OF THE RECALL, because `RunClock` rounds each span up to whole 0.05 s steps.
+	CataclysmTestWorld::RunClock(World, 4.5f);
+	TestNotNull(TEXT("at 4.5 seconds the sword still stands"), ACataclysmPlantedWeapon::HeldBy(Thrower.Actor));
+	TestFalse(TEXT("and the strike is still refused"), Thrower.Use(Swing));
+	CataclysmTestWorld::RunClock(World, 1.0f);
+	TestNull(TEXT("by 5.5 seconds it has come back by itself"), ACataclysmPlantedWeapon::HeldBy(Thrower.Actor));
+	TestFalse(TEXT("the thrower is armed again"), ACataclysmPlantedWeapon::LeavesUnarmed(Thrower.Actor));
+	TestTrue(TEXT("and the strike is used"), Thrower.Use(Swing));
 	return true;
 }
 

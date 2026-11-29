@@ -1307,8 +1307,27 @@ protected:
 	 * the one before, decided on issue #302 and implemented on #628 inside
 	 * `UCataclysmSkillEffects::ApplyKnockback`. That rule now covers a pull, a
 	 * drag and a launch as well, because all four share one displacement body.
+	 *
+	 * @return whether something solid stopped the shove short of its distance
+	 *         (`UCataclysmSkillEffects::ApplyKnockbackFrom`'s `bOutStoppedShort`),
+	 *         which is what `WallImpactPercent` strikes on. False with no
+	 *         knockback stated. Since 2026-11-28, issue #2972.
 	 */
-	void ApplyKnockbackTo(AActor* Self, AActor* Target) const;
+	bool ApplyKnockbackTo(AActor* Self, AActor* Target) const;
+
+	/**
+	 * The War Fist's Haymaker (issue #2972): "If the target hits a wall or obstacle they take an additional 100% weapon
+	 * damage from the impact." One hit of `WallImpactPercent` per cent of weapon damage on `Target`, dealt by `ApplyHit`
+	 * as `movement_path_damage_percent`'s hit is, so it carries none of what the row states -- no second shove, no stun,
+	 * no ailment -- and names this skill. Called by `LayTheLandedBlowsHolds` when the blow's own knockback was stopped
+	 * short. Nothing for a row stating no `WallImpactPercent`, or a target missing or already dead.
+	 *
+	 * @return the damage the impact sent, before the target's mitigation; nought when none was struck
+	 */
+	float StrikeTheWallImpact(AActor* Self, AActor* Target) const;
+
+	/** How many wall impacts this skill has struck, for tests. Counted by `StrikeTheWallImpact`. */
+	mutable int32 WallImpactsStruck = 0;
 
 	/**
 	 * Hold one target still for this skill's `StunSeconds`, if it states one.

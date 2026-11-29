@@ -1256,8 +1256,13 @@ bool UCataclysmSkillTemplate::CanActivateAbility(
 	// the equipment component leave the planted weapon's lines out. Until then
 	// the swing still used the buried weapon's damage, because the item is still
 	// worn.
+	//
+	// THE EXEMPTION IS A STRIKE'S ALONE, since 2026-11-28 (issue #2972). A thrown weapon that embeds (the War
+	// Greatsword's Sundering Throw, a Projectile stating the same flag) has ended by the time it is in the ground and
+	// comes back by itself, so a second throw while it stands would be a throw of a weapon the character is not
+	// holding. Refused like every other skill of the weapon.
 	if (GetDesignedSlot() != ECataclysmAbilitySlot::BasicAttack
-		&& !Params.bDisarmsUntilRecalled
+		&& !(Params.bDisarmsUntilRecalled && Shape() == ECataclysmSkillShape::Strike)
 		&& ACataclysmPlantedWeapon::HeldBy(
 			   ActorInfo ? ActorInfo->AvatarActor.Get() : Avatar()))
 	{
@@ -3644,7 +3649,13 @@ bool UCataclysmSkillTemplate::LayTheLandedBlowsHolds(AActor* Self, AActor* Targe
 	// whether the blow CONNECTED, not whether it hurt, and a skill that sends
 	// no blow at all is never evaded -- so a Support skill dealing zero
 	// damage still pushes exactly as before.
-	ApplyKnockbackTo(Self, Target);
+	//
+	// AND AN IMPACT WHEN SOMETHING SOLID STOPPED THE SHOVE, for a row stating `WallImpactPercent`: the War Fist's
+	// Haymaker, issue #2972. After the shove, so the target has arrived at the wall it is struck against.
+	if (ApplyKnockbackTo(Self, Target))
+	{
+		StrikeTheWallImpact(Self, Target);
+	}
 
 	// AND SO IS A STUN. Issue #1195: four rows state a `StunSeconds` and
 	// nothing read it, so no player skill in the game stunned anything.
@@ -3912,7 +3923,7 @@ bool UCataclysmSkillTemplate::DrawsARandomBuff() const
 	return Params.Effect.TrimStartAndEnd().Equals(RandomBuffEffect, ESearchCase::IgnoreCase);
 }
 
-void UCataclysmSkillTemplate::ApplyKnockbackTo(AActor* Self, AActor* Target) const
+bool UCataclysmSkillTemplate::ApplyKnockbackTo(AActor* Self, AActor* Target) const
 {
 	// THE RULE ITSELF LIVES IN UCataclysmSkillEffects, and this reads its own
 	// distance out of the skill row and hands it over. It used to hold the whole
@@ -3923,12 +3934,39 @@ void UCataclysmSkillTemplate::ApplyKnockbackTo(AActor* Self, AActor* Target) con
 	// moved it out; there is one definition of a shove and both directions use it.
 	//
 	// AWAY FROM WHERE THE USE IS CAST, ruled 2026-10-14: a gadget's copy shoves away from the gadget.
+	//
+	// AND WHETHER SOMETHING SOLID STOPPED IT SHORT, which the War Fist's Haymaker strikes on (issue #2972). Asked of the
+	// one displacement body, which alone knows the distance it was asked to cover.
+	bool bStoppedShort = false;
 	if (bFreeRepeatHasOrigin)
 	{
-		UCataclysmSkillEffects::ApplyKnockbackFrom(Self, Target, FreeRepeatOrigin, Params.KnockbackCm);
-		return;
+		UCataclysmSkillEffects::ApplyKnockbackFrom(Self, Target, FreeRepeatOrigin, Params.KnockbackCm, &bStoppedShort);
+		return bStoppedShort;
 	}
-	UCataclysmSkillEffects::ApplyKnockback(Self, Target, Params.KnockbackCm);
+	UCataclysmSkillEffects::ApplyKnockback(Self, Target, Params.KnockbackCm, &bStoppedShort);
+	return bStoppedShort;
+}
+
+float UCataclysmSkillTemplate::StrikeTheWallImpact(AActor* Self, AActor* Target) const
+{
+	if (Params.WallImpactPercent <= 0.0f || !IsValid(Self) || !IsValid(Target) || UCataclysmSkillEffects::IsDead(Target))
+	{
+		return 0.0f;
+	}
+
+	// AN ORDINARY HIT OF THE CASTER'S WITH THE SKILL'S TAGS, at the row's per cent of weapon damage, as
+	// `UCataclysmMovementSkill::HitWhatThePathCrossed` deals its path hit: through `ApplyHit` and not `HitTargets`, so
+	// the impact carries nothing the row states. Through `HitTargets` it would knock the target back again, into the
+	// same wall, and strike a second impact. It names the skill and takes the skill's own critical strike chance.
+	FCataclysmHitDelivery ImpactDelivery;
+	ImpactDelivery.CritChancePercent = CritChancePercent;
+	ImpactDelivery.Skill = this;
+	const float Sent = UCataclysmSkillEffects::ApplyHit(Self, Target, Params.WallImpactPercent, SkillTags,
+														ImpactDelivery);
+	++WallImpactsStruck;
+	UE_LOG(LogCataclysm, Verbose, TEXT("'%s' knocked %s into something solid, for an impact of %.0f%% weapon damage."),
+		   *SkillName, *GetNameSafe(Target), Params.WallImpactPercent);
+	return Sent;
 }
 
 bool UCataclysmSkillTemplate::ForcedMovementNames(const TCHAR* Verb) const
@@ -4517,6 +4555,19 @@ ACataclysmGroundZone* UCataclysmSkillTemplate::LeaveZoneAlong(
 		if (bTheSkillsOwnGround && Params.OwnGroundRegenPercent > 100.0f)
 		{
 			Zone->AlsoHealItsOwner(Params.OwnGroundRegenPercent / 100.0f);
+		}
+
+		// AND IT LAYS THE AILMENT THE ROW NAMES FOR ITS GROUND, on whoever stands in it, each sweep, through the zone's
+		// own ailment (`ACataclysmGroundZone::OwnAilment`) at that ailment's ordinary figures. The War Greatsword's
+		// Sundering Throw (issue #2972): "Enemies that walk over the embedded sword take bleed damage". ONLY THE SKILL'S
+		// OWN GROUND, as the curse above. AFTER THE ROW'S OWN-AILMENT STAT IN `LeaveAZoneFor`, so a row that names one
+		// is what the zone lays; for a War skill the two name the same bleed.
+		if (bTheSkillsOwnGround && !Params.GroundAilment.IsEmpty())
+		{
+			if (const FCataclysmAilmentKind* Kind = UCataclysmAilments::KindNamedInASkillRow(Params.GroundAilment))
+			{
+				Zone->OwnAilment = FName(Kind->Ailment);
+			}
 		}
 	}
 

@@ -758,6 +758,26 @@ public:
 	int32 BuryInStruck(const TArray<AActor*>& Struck);
 
 	/**
+	 * A thrown weapon embeds where it lands: the War Greatsword's Sundering Throw (issue #2972), "Hurl your greatsword
+	 * at a target location ... embedding itself in the ground. Enemies that walk over the embedded sword take bleed
+	 * damage. Recall the sword after 5 seconds", for a Projectile row stating `DisarmsUntilRecalled=1`. Called by
+	 * `LeaveGroundForFlight` in place of the ground a throw leaves, flown or landed at once.
+	 *
+	 * THE SKILL'S OWN GROUND IS LEFT AT `Where`, round the sword, and not along the flight, because what is walked over
+	 * is the embedded sword; a `GroundAilment` is what it lays. THEN THE WEAPON IS PLANTED there
+	 * (`ACataclysmPlantedWeapon::Plant`), so the character fights unarmed and the weapon's other skills are refused as
+	 * they are for Buried Fire, and it comes back by itself after `GroundDuration`
+	 * (`ACataclysmPlantedWeapon::ReturnAfter`), the plan's reading 10 ("It returns by itself at 5 s").
+	 *
+	 * NOTHING IS PLANTED FOR A FREE COPY (`bFreeRepeat`) -- a copy throws no weapon the character holds -- nor when a
+	 * weapon of the character's already stands, nor with no `GroundDuration` to come back after; the ground is still
+	 * left in the first two cases. Public so a test can drive it.
+	 *
+	 * @return the weapon planted, or null
+	 */
+	ACataclysmPlantedWeapon* EmbedTheWeaponAt(const FVector& Where);
+
+	/**
 	 * Whether this skill empties a rack rather than making one throw.
 	 *
 	 * THE AXE'S BUTCHER'S BILL AND NOTHING ELSE TODAY: "empty the rack: thirty
@@ -1672,6 +1692,34 @@ public:
 	/** How many steps a lasting charge has taken. Read by tests. */
 	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Skill")
 	int32 StepsTaken = 0;
+
+	/**
+	 * W11, the War weapon skills (issue #2972): set off the caster's skill traps near where a move that arrives at once
+	 * arrived, for a row stating `SetsOffTrapsWithin`. The Spear's Cavalry Charge: "On arrival, slam them into the ground
+	 * -- any active trap within 3 meters of the landing point is immediately triggered centered on the slammed enemy."
+	 *
+	 * CENTRED ON THE SLAMMED ENEMY, as the sentence says: the first of `Struck` still there, where the move's own blow
+	 * and its drag have left it, or `ArrivedAtPoint` when the move struck nothing. Every skill trap of `Self`'s standing
+	 * within the row's metres of that centre, along the floor, armed or not, is recorded by the existing forced set-off
+	 * (`ACataclysmMinion::SetOffSkillTrapsNear`) -- the plan's reading 11, accepted 2026-11-28: skill traps only, through
+	 * the existing set-off -- and the player's queue is drained (`DrainQueuedSkillTrapSetOffs`), which sets each off at
+	 * its own triggering enemy now, or once the activation that locked the ability list has ended.
+	 *
+	 * `Self` IS PASSED, as `ApplyStatedHitMarksTo` takes its caster, so a test can drive it without a granted skill.
+	 * Called by `ActivateAbility` after the arrival's blow, its effects and its detonations. Nothing for a row stating
+	 * no `SetsOffTrapsWithin`.
+	 *
+	 * @return how many traps were recorded to go off
+	 */
+	int32 SetOffTrapsOnArrival(AActor* Self, const TArray<AActor*>& Struck, const FVector& ArrivedAtPoint);
+
+	/** How many traps the last arrival recorded to go off (`SetOffTrapsOnArrival`). Read by tests. */
+	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Skill")
+	int32 TrapsSetOff = 0;
+
+	/** Where the last arrival's trap set-off was centred (`SetOffTrapsOnArrival`). Read by tests. */
+	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Skill")
+	FVector TrapSetOffCentre = FVector::ZeroVector;
 
 	/**
 	 * How far a lasting charge has walked, in centimetres. Read by tests.

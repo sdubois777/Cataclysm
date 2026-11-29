@@ -171,11 +171,34 @@ void ACataclysmPlantedWeapon::BeginPlay()
 	}
 }
 
+void ACataclysmPlantedWeapon::ReturnAfter(float Seconds)
+{
+	UWorld* World = GetWorld();
+	if (!World || Seconds <= 0.0f)
+	{
+		return;
+	}
+	World->GetTimerManager().SetTimer(ReturnTimer, this, &ACataclysmPlantedWeapon::ComeBack, Seconds,
+									  /*bLoop=*/false);
+	bComesBackByItself = true;
+}
+
+void ACataclysmPlantedWeapon::ComeBack()
+{
+	UE_LOG(LogCataclysm, Verbose, TEXT("%s's %s came back by itself after %d seconds in the ground."),
+		   *GetNameSafe(Caster.Get()), *WeaponType, SecondsStood);
+
+	// DESTROYED, WHICH IS THE WHOLE OF IT, as the Strike's own end takes Buried Fire's sword out: `EndPlay` fills the
+	// hands again and gives the weapon's stats back, and `HeldBy` stops finding it, which is what the refused skills ask.
+	Destroy();
+}
+
 void ACataclysmPlantedWeapon::EndPlay(const EEndPlayReason::Type Reason)
 {
 	if (UWorld* World = GetWorld())
 	{
 		World->GetTimerManager().ClearTimer(CountTimer);
+		World->GetTimerManager().ClearTimer(ReturnTimer);
 	}
 
 	// THE HANDS ARE FILLED AGAIN WHATEVER ENDED THIS. See the header: a sword
