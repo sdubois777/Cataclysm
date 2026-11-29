@@ -6,6 +6,7 @@
 
 #include "AbilitySystem/CataclysmAbilitySystemComponent.h"
 #include "AbilitySystem/CataclysmAilments.h"
+#include "AbilitySystem/CataclysmAreaShareOnAllies.h"
 #include "AbilitySystem/CataclysmClassResourceAttributeSet.h"
 #include "AbilitySystem/CataclysmCombatAttributeSet.h"
 #include "AbilitySystem/CataclysmDamageCalculation.h"
@@ -4604,6 +4605,154 @@ bool FCataclysmWarSkillsUnchainedFuryTest::RunTest(const FString&)
 	TestEqual(TEXT("and a hit carries nothing more"), UCataclysmSelfBuffSkill::HitBonusOfMaximumHealthFor(Raging.System),
 			  0.0f);
 	TestFalse(TEXT("and a stun is not refused"), UCataclysmSkillTemplate::IsImmuneTo(Raging.Actor, TEXT("Stun")));
+	return true;
+}
+
+// ---------------------------------------------------------------------------
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmWarSkillsUnchainedFuryRefusalsTest,
+	"Cataclysm.WarSkills.UnchainedFuryAddsNothingToATickToAShareStruckAtAnAllyOrToAUseCastByAnother",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * THE THREE KINDS OF HIT `UCataclysmSkillEffects::ApplyHit` REFUSES UNCHAINED FURY'S BONUS, each struck once by a fighter
+ * under the rage and once by a plain one, on targets of their own: (1) a damage-over-time tick; (2) a share of an area
+ * skill's blow struck at an ally, marked by `UCataclysmAreaShareOnAllies::MarkAsShare`, as every share in the game is;
+ * and (3) a use cast in the fighter's name by another (`FCataclysmHitDelivery::CastBy`). Each sends and takes exactly
+ * what the plain fighter's same hit does. THE CONTROL, struck first, is an ordinary blow: the raging fighter's sends
+ * 10000 (10% of its 100000 maximum health) more than the plain one's, so a refusal is not a bonus that never applies.
+ *
+ * THE DELIVERIES ARE BUILT HERE, a judgement of the writing session: no tick in the game reaches `ApplyHit` (every one
+ * is dealt through `ApplyDirectDamage`), and the real callers of the other two (`ShareTheBlowWithAllies`, which is
+ * protected, and a gadget's or a trap's cast) need a player and its machines. Each flag is set as those callers set it.
+ */
+bool FCataclysmWarSkillsUnchainedFuryRefusalsTest::RunTest(const FString&)
+{
+	using namespace CataclysmWarSkillsTest;
+	UWorld* World = MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a world"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+	const float Apart = 40.0f * WarSkillsMetre;
+	const FVector RagingHome = FVector::ZeroVector;
+	const FVector PlainHome(0.0f, Apart, 0.0f);
+	FWarSkillsFighter Raging(World, RagingHome);
+	FWarSkillsFighter Plain(World, PlainHome);
+
+	// EACH CHECK STRIKES A TARGET OF ITS OWN, at the same place beside each fighter, so the two blows of one check meet
+	// the same distance and the same defences. The control (0), the tick (1) and the use cast by another (2) strike a
+	// creature each; the share (3) strikes an ally of each fighter's.
+	const FVector Beside[] = {FVector(2.0f * WarSkillsMetre, 0.0f, 0.0f), FVector(0.0f, 2.0f * WarSkillsMetre, 0.0f),
+							  FVector(-2.0f * WarSkillsMetre, 0.0f, 0.0f), FVector(0.0f, -2.0f * WarSkillsMetre, 0.0f)};
+	ACataclysmEnemyCharacter* RagingsCreature[3] = {};
+	ACataclysmEnemyCharacter* PlainsCreature[3] = {};
+	bool bCreaturesMade = true;
+	for (int32 Check = 0; Check < 3; ++Check)
+	{
+		RagingsCreature[Check] = WarSkillsMonsterAt(World, RagingHome + Beside[Check], NAME_None);
+		PlainsCreature[Check] = WarSkillsMonsterAt(World, PlainHome + Beside[Check], NAME_None);
+		bCreaturesMade = bCreaturesMade && RagingsCreature[Check] && PlainsCreature[Check];
+	}
+	FWarSkillsFighter RagingsAlly(World, RagingHome + Beside[3]);
+	FWarSkillsFighter PlainsAlly(World, PlainHome + Beside[3]);
+	AActor* Another = World->SpawnActor<AActor>(FVector(0.0f, -Apart, 0.0f), FRotator::ZeroRotator);
+	if (!TestTrue(TEXT("set-up: two fighters, six creatures, two allies and the other caster"),
+				  Raging.IsUsable() && Plain.IsUsable() && bCreaturesMade && RagingsAlly.IsUsable()
+					  && PlainsAlly.IsUsable() && Another))
+	{
+		return false;
+	}
+	Raging.Set(UCataclysmCombatAttributeSet::GetCritChanceAttribute(), 0.0f);
+	Plain.Set(UCataclysmCombatAttributeSet::GetCritChanceAttribute(), 0.0f);
+	RagingsAlly.Set(UCataclysmCombatAttributeSet::GetEvasionAttribute(), 0.0f);
+	RagingsAlly.Set(UCataclysmCombatAttributeSet::GetBlockChanceAttribute(), 0.0f);
+	PlainsAlly.Set(UCataclysmCombatAttributeSet::GetEvasionAttribute(), 0.0f);
+	PlainsAlly.Set(UCataclysmCombatAttributeSet::GetBlockChanceAttribute(), 0.0f);
+
+	UCataclysmSelfBuffSkill* Rage =
+		Raging.Grant<UCataclysmSelfBuffSkill>(ECataclysmAbilitySlot::Support, UnchainedFuryCell, TEXT("Unchained Fury"));
+	if (!TestTrue(TEXT("Unchained Fury is cast"), Rage && Raging.Use(Rage) && Rage->IsActive()))
+	{
+		return false;
+	}
+	TestEqual(TEXT("set-up: each hit of the raging fighter's carries 10% of 100000"),
+			  UCataclysmSelfBuffSkill::HitBonusOfMaximumHealthFor(Raging.System), 10000.0f, 0.01f);
+
+	const FGameplayTagContainer Fist = UCataclysmSkillShapes::TagsFromCell(TEXT("Item.Weapon.Fist, Element.War, Slot.Heavy"));
+	const auto Strike = [&Fist](const FWarSkillsFighter& Fighter, AActor* Target, const FCataclysmHitDelivery& Delivery)
+	{
+		return UCataclysmSkillEffects::ApplyHit(Fighter.Actor, Target, 100.0f, Fist, Delivery);
+	};
+	// ONE KIND'S TWO BLOWS, the raging fighter's and the plain one's: the same figure sent and the same health taken.
+	const auto NoBonusFor = [this](const TCHAR* Kind, float RagingSent, float PlainSent, float RagingLost,
+								   float PlainLost)
+	{
+		if (!TestTrue(FString::Printf(TEXT("set-up: the plain fighter's %s sends and takes something (%.2f sent, %.2f "
+										   "taken)"), Kind, PlainSent, PlainLost),
+					  PlainSent > 0.0f && PlainLost > 0.0f))
+		{
+			return;
+		}
+		TestEqual(*FString::Printf(TEXT("%s from the raging fighter sends what the plain fighter's sends (%.2f against "
+									   "%.2f)"), Kind, RagingSent, PlainSent),
+				  RagingSent, PlainSent, 0.01f);
+		TestEqual(*FString::Printf(TEXT("and %s from the raging fighter takes what the plain fighter's takes (%.2f "
+									   "against %.2f)"), Kind, RagingLost, PlainLost),
+				  RagingLost, PlainLost, 0.01f);
+	};
+
+	// THE CONTROL: AN ORDINARY BLOW CARRIES THE BONUS.
+	const FCataclysmHitDelivery Ordinary;
+	const float RagingSent = Strike(Raging, RagingsCreature[0], Ordinary);
+	const float PlainSent = Strike(Plain, PlainsCreature[0], Ordinary);
+	const float RagingLost = WarSkillsHealthLost(RagingsCreature[0]);
+	const float PlainLost = WarSkillsHealthLost(PlainsCreature[0]);
+	if (!TestTrue(FString::Printf(TEXT("set-up: the plain ordinary blow sends and takes something (%.2f sent, %.2f "
+									   "taken)"), PlainSent, PlainLost),
+				  PlainSent > 0.0f && PlainLost > 0.0f))
+	{
+		return false;
+	}
+	TestEqual(*FString::Printf(TEXT("control: the raging ordinary blow sends 10000 more than the plain one (%.2f against "
+								   "%.2f)"), RagingSent, PlainSent),
+			  RagingSent - PlainSent, 10000.0f, 0.5f);
+	TestEqual(*FString::Printf(TEXT("control: and its extra loss is 100 times the plain blow's (%.2f against %.2f)"),
+							  RagingLost, PlainLost),
+			  (RagingLost - PlainLost) / PlainLost, 100.0f, 0.5f);
+
+	// (1) A TICK.
+	FCataclysmHitDelivery Tick;
+	Tick.bIsDamageOverTime = true;
+	const float RagingTickSent = Strike(Raging, RagingsCreature[1], Tick);
+	const float PlainTickSent = Strike(Plain, PlainsCreature[1], Tick);
+	NoBonusFor(TEXT("a tick"), RagingTickSent, PlainTickSent, WarSkillsHealthLost(RagingsCreature[1]),
+			   WarSkillsHealthLost(PlainsCreature[1]));
+
+	// (2) A SHARE OF AN AREA SKILL'S BLOW STRUCK AT AN ALLY, half the blow.
+	FCataclysmHitDelivery Share;
+	UCataclysmAreaShareOnAllies::MarkAsShare(Share, 50.0f);
+	const float RagingShareSent = Strike(Raging, RagingsAlly.Actor, Share);
+	const float PlainShareSent = Strike(Plain, PlainsAlly.Actor, Share);
+	NoBonusFor(TEXT("a share struck at an ally"), RagingShareSent, PlainShareSent, 100000.0f - RagingsAlly.Health(),
+			   100000.0f - PlainsAlly.Health());
+	TestEqual(*FString::Printf(TEXT("and the share is half the plain ordinary blow (%.2f against %.2f)"), PlainShareSent,
+							  PlainSent),
+			  PlainShareSent, PlainSent * 0.5f, 0.01f);
+
+	// (3) A USE CAST IN THE FIGHTER'S NAME BY ANOTHER.
+	FCataclysmHitDelivery CastByAnother;
+	CastByAnother.CastBy = Another;
+	const float RagingCastSent = Strike(Raging, RagingsCreature[2], CastByAnother);
+	const float PlainCastSent = Strike(Plain, PlainsCreature[2], CastByAnother);
+	NoBonusFor(TEXT("a use cast by another"), RagingCastSent, PlainCastSent, WarSkillsHealthLost(RagingsCreature[2]),
+			   WarSkillsHealthLost(PlainsCreature[2]));
+
+	// AND THE RAGE STILL RAN THROUGH ALL THREE, so none was refused because it had ended.
+	TestTrue(TEXT("the rage is still running after the three"), Rage->IsActive());
+	TestEqual(TEXT("and each hit of the raging fighter's still carries 10000"),
+			  UCataclysmSelfBuffSkill::HitBonusOfMaximumHealthFor(Raging.System), 10000.0f, 0.01f);
 	return true;
 }
 
