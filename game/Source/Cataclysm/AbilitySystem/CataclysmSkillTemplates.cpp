@@ -3563,6 +3563,18 @@ void UCataclysmSelfBuffSkill::LayGrants()
 		Modifier.Bucket = Grant.Bucket;
 		Modifier.Source = ECataclysmModifierSource::SkillBuff;
 		Modifier.Value = Grant.Value < 0.0f ? -Size : Size;
+		// AND THE ENTRY'S FOURTH PART, WHEN IT HAS ONE (the War weapon skills' slice WS4a, the WS4 plan's P2): the scale
+		// and its step (Combat Stance's `per=block_chance`), the condition and its value (`when=`), and the one tag the
+		// figure is scoped to (Fortify's `scope=Element.War`, Iron Skin's `scope=State.Staggered`). An entry of three
+		// parts carries `Fixed`, `Always` and no tag, and lays what it laid before.
+		Modifier.Scale = Grant.Scale;
+		Modifier.ScaleStep = Grant.ScaleStep;
+		Modifier.Condition = Grant.Condition;
+		Modifier.ConditionValue = Grant.ConditionValue;
+		if (Grant.Scope.IsValid())
+		{
+			Modifier.RequiredTags.AddTag(Grant.Scope);
+		}
 		Laying.Emplace(Grant.Stat, Modifier);
 	}
 
@@ -3570,7 +3582,8 @@ void UCataclysmSelfBuffSkill::LayGrants()
 	for (const TPair<FName, FCataclysmStatModifier>& Grant : Laying)
 	{
 		// `damage` IS THE SKILL-SCOPED LIST'S, which names no stat and serves damage alone, where `GrantIncrease`'s More
-		// damage goes. Scoped to nothing, so it raises all damage, as that one does.
+		// damage goes. Scoped to nothing, so it raises all damage, as that one does -- unless the entry's `scope=` names a
+		// tag (slice WS4a), when it raises only the blows of a skill carrying it.
 		if (Grant.Key == DamageStat)
 		{
 			const int32 Handle = AbilitySystem->AddStatModifier(Grant.Value);
@@ -3610,6 +3623,80 @@ void UCataclysmSelfBuffSkill::LiftGrants()
 	}
 	GrantDamageHandles.Reset();
 	GrantLineHandles.Reset();
+}
+
+bool UCataclysmSelfBuffSkill::TurnAStaggerIntoDamage(AActor* Target)
+{
+	UCataclysmAbilitySystemComponent* AbilitySystem =
+		Cast<UCataclysmAbilitySystemComponent>(UCataclysmTargeting::AbilitySystemOf(Target));
+	if (!AbilitySystem)
+	{
+		return false;
+	}
+
+	// EVERY RUNNING SELF BUFF THAT STATES THE KEY, walked as `UCataclysmSkillTemplate::IsImmuneTo` walks running skills.
+	// FIRST, WHETHER ANY OF THEM HAS ITS BONUS ON: then the stagger lands and nothing is refreshed (the ruling).
+	UCataclysmSelfBuffSkill* Converting = nullptr;
+	for (const FGameplayAbilitySpec& Spec : AbilitySystem->GetActivatableAbilities())
+	{
+		UCataclysmSelfBuffSkill* Buff = Cast<UCataclysmSelfBuffSkill>(Spec.GetPrimaryInstance());
+		if (!Buff || !Spec.IsActive() || Buff->Params.StaggerBecomesDamagePercent <= 0.0f
+			|| Buff->Params.StaggerBecomesDamageSeconds <= 0.0f)
+		{
+			continue;
+		}
+		if (Buff->IsStaggerBonusRunning())
+		{
+			return false;
+		}
+		if (!Converting)
+		{
+			Converting = Buff;
+		}
+	}
+	UWorld* World = Converting ? Converting->GetWorld() : nullptr;
+	if (!World)
+	{
+		return false;
+	}
+
+	// INCREASED DAMAGE, RAISED BY `buff_potency` AS A GRANT IS, through the skill-scoped list `Grants`' damage joins.
+	FCataclysmStatModifier Bonus;
+	Bonus.Bucket = ECataclysmStatBucket::Increased;
+	Bonus.Source = ECataclysmModifierSource::SkillBuff;
+	Bonus.Value = MorePotent(Target, Converting->SkillTags, Converting->Params.StaggerBecomesDamagePercent);
+	const int32 Handle = AbilitySystem->AddStatModifier(Bonus);
+	if (Handle == 0)
+	{
+		return false;
+	}
+	Converting->StaggerBonusHandle = Handle;
+	Converting->StaggerBonusHolder = AbilitySystem;
+	++Converting->StaggersTurnedIntoDamage;
+	World->GetTimerManager().SetTimer(Converting->StaggerBonusTimer,
+		FTimerDelegate::CreateUObject(Converting, &UCataclysmSelfBuffSkill::EndStaggerBonus),
+		Converting->Params.StaggerBecomesDamageSeconds, /*InbLoop=*/false);
+	UE_LOG(LogCataclysm, Verbose, TEXT("'%s' turned a stagger into %.1f%% increased damage for %.1fs."),
+		*Converting->SkillName, Bonus.Value, Converting->Params.StaggerBecomesDamageSeconds);
+	return true;
+}
+
+void UCataclysmSelfBuffSkill::EndStaggerBonus()
+{
+	if (StaggerBonusHandle == 0)
+	{
+		return;
+	}
+	if (UCataclysmAbilitySystemComponent* Holder = Cast<UCataclysmAbilitySystemComponent>(StaggerBonusHolder.Get()))
+	{
+		Holder->RemoveStatModifier(StaggerBonusHandle);
+	}
+	StaggerBonusHandle = 0;
+	StaggerBonusHolder.Reset();
+	if (UWorld* World = GetWorld())
+	{
+		World->GetTimerManager().ClearTimer(StaggerBonusTimer);
+	}
 }
 
 void UCataclysmSelfBuffSkill::RefreshDurationForAKill()

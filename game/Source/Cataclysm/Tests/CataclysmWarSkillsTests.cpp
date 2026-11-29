@@ -12,6 +12,7 @@
 #include "AbilitySystem/CataclysmGroundZone.h"
 #include "AbilitySystem/CataclysmMinion.h"
 #include "AbilitySystem/CataclysmPlantedWeapon.h"
+#include "AbilitySystem/CataclysmProjectile.h"
 #include "AbilitySystem/CataclysmPrimaryAttributeSet.h"
 #include "AbilitySystem/CataclysmResistanceAttributeSet.h"
 #include "AbilitySystem/CataclysmSkillEffects.h"
@@ -2967,6 +2968,903 @@ bool FCataclysmWarSkillsArtilleryBarrageCostTest::RunTest(const FString&)
 								 "0.25 s step of every character among them) took %.3f ms with %d traps standing at "
 								 "the start; %d stand at the end."),
 							ClockSeconds * 1000.0, Traps.Num(), ACataclysmMinion::SkillTrapsOf(Player.Character).Num()));
+	return true;
+}
+
+// ---------------------------------------------------------------------------
+// Slice WS4a (issue #2972, the WS4 plan accepted by the coordinating session 2026-11-29): Fortify, Combat Stance, Iron
+// Skin, Executioner's Arc, Armor Piercing Bolt and Flaying Lash, with the plan's pieces P1, P2, P3, P4, P10 and P11.
+// ---------------------------------------------------------------------------
+
+namespace CataclysmWarSkillsTest
+{
+	/**
+	 * THE SIX CELLS, AS `game/Data/WeaponSkills.csv` HOLDS THEM for `War_2H_Crossbow_Support`, `War_Sword_Support`,
+	 * `War_Fist_Support`, `War_Greatsword_Heavy`, `War_Crossbow_Heavy` and `War_Whip_Heavy`.
+	 * `tools/tests/test_war_skills_ws4a.py` compares each with the generated table's, because these tests read the cell
+	 * and not the DataTable asset, which only the editor regenerates.
+	 */
+	const TCHAR* const FortifyCell =
+		TEXT("Duration=10; Grants=armor:increased:25,damage:increased:20:scope=Element.War,attack_speed:increased:50,"
+			 "cannot_walk:flat:1");
+	const TCHAR* const CombatStanceCell =
+		TEXT("Duration=8; Grants=block_chance:flat:20,damage_taken:more:-10,damage:increased:1:per=block_chance");
+	const TCHAR* const IronSkinCell =
+		TEXT("Duration=10; Grants=armor:increased:30,debuff_duration_taken:increased:-60:scope=State.Staggered; "
+			 "StaggerBecomesDamage=10; StaggerBecomesDamageSeconds=3");
+	const TCHAR* const ExecutionersArcCell =
+		TEXT("Radius=4; Angle=180; KillsBelowPercent=5; Stagger=1.5; StaggerAbovePercent=90");
+	const TCHAR* const ArmorPiercingBoltCell = TEXT("Range=14; Radius=0.5; Speed=3000; ArmourIgnored=40");
+	const TCHAR* const FlayingLashCell =
+		TEXT("Radius=6; Angle=30; MaxTargets=1; Ailment=Bleed; AilmentMagnitude=2; Effect=Weaken; EffectDuration=2");
+
+	/** The sum of the `SkillBuff` figures of `Bucket` on `Stat`'s line of `Wearer`. Nought when the line has none. */
+	float WarSkillsBuffFigureOnLine(const FWarSkillsWearer& Wearer, const TCHAR* Stat, ECataclysmStatBucket Bucket)
+	{
+		float Sum = 0.0f;
+		if (const FCataclysmStatInputs* Line = Wearer.System->GetStatInputs(FName(Stat)))
+		{
+			for (const FCataclysmStatModifier& Modifier : Line->Modifiers)
+			{
+				if (Modifier.Source == ECataclysmModifierSource::SkillBuff && Modifier.Bucket == Bucket)
+				{
+					Sum += Modifier.Value;
+				}
+			}
+		}
+		return Sum;
+	}
+
+	/** The longest time left on any effect `System` carries that grants the Staggered tag, or nought. */
+	float WarSkillsStaggerSecondsLeft(const UAbilitySystemComponent* System)
+	{
+		float Longest = 0.0f;
+		if (System)
+		{
+			for (const float Seconds : System->GetActiveEffectsTimeRemaining(FGameplayEffectQuery::MakeQuery_MatchAnyOwningTags(
+					 FGameplayTagContainer(UCataclysmSkillEffects::StaggeredTag()))))
+			{
+				Longest = FMath::Max(Longest, Seconds);
+			}
+		}
+		return Longest;
+	}
+
+	/** Put `Creature`'s health at `Percent` of its maximum, read back rather than assumed (`SetHealth` scales it). */
+	void WarSkillsSetHealthShare(ACataclysmEnemyCharacter* Creature, float Percent)
+	{
+		if (UAbilitySystemComponent* System = Creature ? Creature->GetAbilitySystemComponent() : nullptr)
+		{
+			const float Maximum = System->GetNumericAttribute(UCataclysmVitalAttributeSet::GetMaxHealthAttribute());
+			System->SetNumericAttributeBase(UCataclysmVitalAttributeSet::GetHealthAttribute(), Maximum * Percent / 100.0f);
+		}
+	}
+
+	/** `Creature`'s health as a percent of its maximum, or -1. */
+	float WarSkillsHealthShare(const ACataclysmEnemyCharacter* Creature)
+	{
+		const UAbilitySystemComponent* System = Creature ? Creature->GetAbilitySystemComponent() : nullptr;
+		const float Maximum =
+			System ? System->GetNumericAttribute(UCataclysmVitalAttributeSet::GetMaxHealthAttribute()) : 0.0f;
+		return Maximum > 0.0f
+			? System->GetNumericAttribute(UCataclysmVitalAttributeSet::GetHealthAttribute()) / Maximum * 100.0f
+			: -1.0f;
+	}
+
+	/** The running bleed's damage a second on `Carrier`, or nought. */
+	float WarSkillsBleedPerSecond(AActor* Carrier)
+	{
+		const FCataclysmAilmentKind* Bleed = UCataclysmAilments::KindNamedInASkillRow(TEXT("Bleed"));
+		const FGameplayTag Tag =
+			Bleed ? FGameplayTag::RequestGameplayTag(FName(Bleed->TagName), /*ErrorIfNotFound=*/false) : FGameplayTag();
+		UCataclysmSkillEffects::FRunningAilment Running;
+		return Tag.IsValid() && UCataclysmSkillEffects::RunningAilmentOn(Carrier, Tag, Running) ? Running.DamagePerSecond
+																							  : 0.0f;
+	}
+
+	/** The longest time left on any effect `System` carries that grants `Tag`, or nought. */
+	float WarSkillsSecondsLeftOnTag(const UAbilitySystemComponent* System, const FGameplayTag& Tag)
+	{
+		float Longest = 0.0f;
+		if (System && Tag.IsValid())
+		{
+			const FGameplayEffectQuery Query = FGameplayEffectQuery::MakeQuery_MatchAnyOwningTags(FGameplayTagContainer(Tag));
+			for (const float Seconds : System->GetActiveEffectsTimeRemaining(Query))
+			{
+				Longest = FMath::Max(Longest, Seconds);
+			}
+		}
+		return Longest;
+	}
+}
+
+// ---------------------------------------------------------------------------
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmWarSkillsWS4aKeysParseTest,
+	"Cataclysm.WarSkills.TheWS4aKeysAndAGrantsFourthPartAreReadAndABadValueIsRefused",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * The six cells read with no error and say what their sentences say: Fortify's War-scoped damage and `cannot_walk`,
+ * Combat Stance's damage per point of block chance, Iron Skin's stagger duration scoped to `State.Staggered` and its
+ * stagger bonus, Executioner's Arc's execute and gate, Armor Piercing Bolt's 40% armour ignored. A `when=` part reads
+ * its condition, with and without a value. Refused, each with its reason and the cell marked unreadable: every bad
+ * fourth part and every bad value of the five new keys. THE CONTROLS: a three-part entry carries no scale, condition
+ * or tag, and a cell stating none of the keys reads nought for each.
+ */
+bool FCataclysmWarSkillsWS4aKeysParseTest::RunTest(const FString&)
+{
+	using namespace CataclysmWarSkillsTest;
+	const auto Reads = [this](const TCHAR* Cell) -> FCataclysmSkillShapeParams
+	{
+		FString Error;
+		const FCataclysmSkillShapeParams Read = UCataclysmSkillShapes::ParseParams(Cell, &Error);
+		TestTrue(FString::Printf(TEXT("'%s' reads with no error (it said '%s')"), Cell, *Error),
+				 Read.bValid && Error.IsEmpty());
+		return Read;
+	};
+	const FGameplayTag War = FGameplayTag::RequestGameplayTag(FName(TEXT("Element.War")), /*ErrorIfNotFound=*/false);
+
+	const FCataclysmSkillShapeParams Fortify = Reads(FortifyCell);
+	if (TestEqual(TEXT("Fortify grants four things"), Fortify.Grants.Num(), 4))
+	{
+		TestTrue(TEXT("its damage grant is scoped to Element.War"), Fortify.Grants[1].Scope == War);
+		TestTrue(TEXT("set-up: Element.War is a registered tag"), War.IsValid());
+		TestEqual(TEXT("its fourth grant is cannot_walk"), Fortify.Grants[3].Stat, FName(TEXT("cannot_walk")));
+		TestTrue(TEXT("control: its armour grant has no scope"), !Fortify.Grants[0].Scope.IsValid());
+		TestTrue(TEXT("control: and no scale"), Fortify.Grants[0].Scale == ECataclysmStatScale::Fixed);
+		TestTrue(TEXT("control: and no condition"), Fortify.Grants[0].Condition == ECataclysmStatCondition::Always);
+	}
+	const FCataclysmSkillShapeParams Stance = Reads(CombatStanceCell);
+	if (TestEqual(TEXT("Combat Stance grants three things"), Stance.Grants.Num(), 3))
+	{
+		TestTrue(TEXT("its damage grant scales per point of block chance"),
+				 Stance.Grants[2].Scale == ECataclysmStatScale::PerPercentOfBlockChance);
+		TestEqual(TEXT("a step of 1"), Stance.Grants[2].ScaleStep, 1.0f);
+		TestEqual(TEXT("worth 1 a step"), Stance.Grants[2].Value, 1.0f);
+	}
+	const FCataclysmSkillShapeParams Iron = Reads(IronSkinCell);
+	if (TestEqual(TEXT("Iron Skin grants two things"), Iron.Grants.Num(), 2))
+	{
+		TestEqual(TEXT("the second is debuff_duration_taken"), Iron.Grants[1].Stat, FName(TEXT("debuff_duration_taken")));
+		TestEqual(TEXT("at -60"), Iron.Grants[1].Value, -60.0f);
+		TestTrue(TEXT("scoped to State.Staggered"),
+				 Iron.Grants[1].Scope.IsValid() && Iron.Grants[1].Scope == UCataclysmSkillEffects::StaggeredTag());
+	}
+	TestEqual(TEXT("Iron Skin's stagger becomes 10% damage"), Iron.StaggerBecomesDamagePercent, 10.0f);
+	TestEqual(TEXT("for 3 seconds"), Iron.StaggerBecomesDamageSeconds, 3.0f);
+	const FCataclysmSkillShapeParams Arc = Reads(ExecutionersArcCell);
+	TestEqual(TEXT("Executioner's Arc kills below 5%"), Arc.KillsBelowPercent, 5.0f);
+	TestEqual(TEXT("and staggers above 90%"), Arc.StaggerAbovePercent, 90.0f);
+	TestEqual(TEXT("for 1.5 seconds"), Arc.StaggerSeconds, 1.5f);
+	TestEqual(TEXT("Armor Piercing Bolt ignores 40% of armour"), Reads(ArmorPiercingBoltCell).ArmourIgnoredPercent, 40.0f);
+	TestEqual(TEXT("Flaying Lash's bleed is at double"), Reads(FlayingLashCell).AilmentMagnitude, 2.0f);
+
+	const FCataclysmSkillShapeParams Melee = Reads(TEXT("Duration=8; Grants=damage_taken:more:-25:when=hit_is_melee_attack"));
+	TestTrue(TEXT("when= reads its condition"),
+			 Melee.Grants.Num() == 1 && Melee.Grants[0].Condition == ECataclysmStatCondition::HitIsMeleeAttack);
+	const FCataclysmSkillShapeParams Low = Reads(TEXT("Duration=8; Grants=damage:increased:5:when=health_below/50"));
+	TestTrue(TEXT("and a value after the slash"), Low.Grants.Num() == 1
+		&& Low.Grants[0].Condition == ECataclysmStatCondition::HealthBelowPercent && Low.Grants[0].ConditionValue == 50.0f);
+
+	const FCataclysmSkillShapeParams Plain = UCataclysmSkillShapes::ParseParams(TEXT("Radius=3; Stagger=1"));
+	TestEqual(TEXT("control: no ArmourIgnored is nought"), Plain.ArmourIgnoredPercent, 0.0f);
+	TestEqual(TEXT("control: no KillsBelowPercent is nought"), Plain.KillsBelowPercent, 0.0f);
+	TestEqual(TEXT("control: no StaggerAbovePercent is nought"), Plain.StaggerAbovePercent, 0.0f);
+	TestEqual(TEXT("control: no StaggerBecomesDamage is nought"), Plain.StaggerBecomesDamagePercent, 0.0f);
+
+	const auto Refuses = [this](const TCHAR* Cell, const TCHAR* Reason)
+	{
+		FString Why;
+		const FCataclysmSkillShapeParams Read = UCataclysmSkillShapes::ParseParams(Cell, &Why);
+		TestFalse(FString::Printf(TEXT("'%s' is refused"), Cell), Read.bValid);
+		TestTrue(FString::Printf(TEXT("'%s' says '%s' (it said '%s')"), Cell, Reason, *Why), Why.Contains(Reason));
+	};
+	Refuses(TEXT("Duration=8; Grants=damage:increased:1:per=no_such_scale"), TEXT("names no scale"));
+	Refuses(TEXT("Duration=8; Grants=armor:increased:1:per=block_chance"), TEXT("per= scales damage alone"));
+	Refuses(TEXT("Duration=8; Grants=damage:increased:1:per=own_stacks"), TEXT("the stat pipeline refuses it"));
+	Refuses(TEXT("Duration=8; Grants=damage:increased:1:when=no_such_condition"), TEXT("names no condition"));
+	Refuses(TEXT("Duration=8; Grants=damage:increased:1:when=health_below/lots"), TEXT("is not a number"));
+	Refuses(TEXT("Duration=8; Grants=damage:increased:1:when=health_below/150"), TEXT("the stat pipeline refuses it"));
+	Refuses(TEXT("Duration=8; Grants=damage:increased:1:scope=No.Such.Tag.Anywhere"), TEXT("is not a registered tag"));
+	Refuses(TEXT("Duration=8; Grants=armor:increased:1:scope=Element.War"),
+			TEXT("scope= narrows damage and debuff_duration_taken alone"));
+	Refuses(TEXT("Duration=8; Grants=damage:increased:1:sideways=1"), TEXT("its fourth part is not"));
+	Refuses(TEXT("Duration=8; Grants=damage:increased:1:6"), TEXT("its fourth part is not"));
+	Refuses(TEXT("Duration=8; Grants=damage:increased:1:per=block_chance:x"), TEXT("is not stat:kind:value"));
+	Refuses(TEXT("Radius=3; ArmourIgnored=0"), TEXT("ArmourIgnored=0 must be above nought and at most 100"));
+	Refuses(TEXT("Radius=3; ArmourIgnored=150"), TEXT("ArmourIgnored=150 must be above nought and at most 100"));
+	Refuses(TEXT("Radius=3; KillsBelowPercent=0"), TEXT("KillsBelowPercent=0 must be above nought and below 100"));
+	Refuses(TEXT("Radius=3; KillsBelowPercent=100"), TEXT("KillsBelowPercent=100 must be above nought and below 100"));
+	Refuses(TEXT("Radius=3; Stagger=1; StaggerAbovePercent=0"), TEXT("StaggerAbovePercent=0 must be above nought"));
+	Refuses(TEXT("Radius=3; Stagger=1; StaggerAbovePercent=100"), TEXT("StaggerAbovePercent=100 must be above nought"));
+	Refuses(TEXT("Radius=3; StaggerAbovePercent=90"), TEXT("StaggerAbovePercent needs a Stagger above nought"));
+	Refuses(TEXT("Duration=8; StaggerBecomesDamage=0; StaggerBecomesDamageSeconds=3"),
+			TEXT("StaggerBecomesDamage=0 must be above nought"));
+	Refuses(TEXT("Duration=8; StaggerBecomesDamage=10; StaggerBecomesDamageSeconds=-1"),
+			TEXT("StaggerBecomesDamageSeconds=-1 must be above nought"));
+	Refuses(TEXT("Duration=8; StaggerBecomesDamage=10"), TEXT("are stated together"));
+	Refuses(TEXT("Duration=8; StaggerBecomesDamageSeconds=3"), TEXT("are stated together"));
+	return true;
+}
+
+// ---------------------------------------------------------------------------
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmWarSkillsFortifyTest,
+	"Cataclysm.WarSkills.FortifyRootsRaisesArmourAndAttackSpeedAndRaisesOnlyWarDamageWhileItRuns",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * Fortify's own cell, cast by a character wearing an Axe. THE CONTROL IS READ BEFORE THE CAST: the character may walk
+ * (`UCataclysmSkillEffects::CannotWalkByARow` false), its attack speed, its armour line with no skill buff's increase,
+ * and a hundred damage priced by `UCataclysmSkillEffects::ModifiedDamage` for a War skill and for a skill with no
+ * element. While Fortify runs: it may not walk, attack speed is 1.5 times the control, the armour line carries 25
+ * increased, and a hundred damage is 120 for the War skill and STILL 100 for the other (the grant is scoped to
+ * Element.War). Cancelled, all of it is the control again.
+ *
+ * WHAT THIS CANNOT REACH: `ACataclysmPlayerController::PawnCannotWalk`, which refuses the step and asks
+ * `CannotWalkByARow`, has no automation coverage. That the braced character's click does not move it is judged by
+ * pressing a key.
+ */
+bool FCataclysmWarSkillsFortifyTest::RunTest(const FString&)
+{
+	using namespace CataclysmWarSkillsTest;
+	UWorld* World = MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a world"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+	FWarSkillsWearer Braced(World);
+	if (!TestTrue(TEXT("set-up: a character wearing an Axe"), Braced.IsUsable()))
+	{
+		return false;
+	}
+	const FGameplayTagContainer WarSkill = UCataclysmSkillShapes::TagsFromCell(TEXT("Element.War, Slot.Heavy"));
+	const FGameplayTagContainer OtherSkill = UCataclysmSkillShapes::TagsFromCell(TEXT("Element.Demonic, Slot.Heavy"));
+	const auto Hundred = [&Braced](const FGameplayTagContainer& Tags)
+	{
+		return UCataclysmSkillEffects::ModifiedDamage(Braced.System, 100.0f, Tags);
+	};
+	const float BareSpeed = Braced.AttackSpeed();
+	TestFalse(TEXT("control: before the cast it may walk"), UCataclysmSkillEffects::CannotWalkByARow(Braced.Actor));
+	TestEqual(TEXT("control: no skill buff's armour increase"),
+			  WarSkillsBuffFigureOnLine(Braced, TEXT("armor"), ECataclysmStatBucket::Increased), 0.0f);
+	TestEqual(TEXT("control: a War skill's hundred is 100"), Hundred(WarSkill), 100.0f, 0.001f);
+	if (!TestTrue(TEXT("set-up: the Axe gives a swing rate to raise"), BareSpeed > 0.0f))
+	{
+		return false;
+	}
+
+	UCataclysmSelfBuffSkill* Fortify = Braced.GrantBuff(FortifyCell, TEXT("Fortify"));
+	if (!TestTrue(TEXT("Fortify is cast"), Braced.Use(Fortify)))
+	{
+		return false;
+	}
+	TestTrue(TEXT("while it runs it may not walk"), UCataclysmSkillEffects::CannotWalkByARow(Braced.Actor));
+	TestEqual(TEXT("its attack speed is 50% increased"), Braced.AttackSpeed(), BareSpeed * 1.5f, 0.001f);
+	TestEqual(TEXT("its armour line carries 25 increased"),
+			  WarSkillsBuffFigureOnLine(Braced, TEXT("armor"), ECataclysmStatBucket::Increased), 25.0f, 0.001f);
+	TestEqual(TEXT("a War skill's hundred is 120"), Hundred(WarSkill), 120.0f, 0.001f);
+	TestEqual(TEXT("and a skill of another element's is still 100: the grant is scoped to War"), Hundred(OtherSkill),
+			  100.0f, 0.001f);
+
+	Braced.System->CancelAbilityHandle(Fortify->GetCurrentAbilitySpecHandle());
+	TestFalse(TEXT("cancelled, it has ended"), Fortify->IsActive());
+	TestFalse(TEXT("and it may walk again"), UCataclysmSkillEffects::CannotWalkByARow(Braced.Actor));
+	TestEqual(TEXT("and its attack speed is the control again"), Braced.AttackSpeed(), BareSpeed, 0.001f);
+	TestEqual(TEXT("and a War skill's hundred is 100 again"), Hundred(WarSkill), 100.0f, 0.001f);
+	return true;
+}
+
+// ---------------------------------------------------------------------------
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmWarSkillsCombatStanceTest,
+	"Cataclysm.WarSkills.CombatStanceAddsBlockCutsDamageTakenAndDealsDamageThatFollowsTheBlockChance",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * Combat Stance's own cell, cast by a character wearing an Axe. THE CONTROL IS READ BEFORE THE CAST: the Block Chance
+ * attribute, the Damage Taken attribute, and a hundred damage priced by `ModifiedDamage`, which is 100 whatever the block
+ * chance. While the stance runs: block chance is 20 points higher, damage taken is 0.9 of the control, and a hundred is
+ * 100 plus one for each whole point of the block chance, its own 20 included. READ AT EACH BLOW: with the attribute
+ * set by hand to 35 a hundred is 135, and to 50 it is 150. Cancelled, the hundred is 100 again.
+ */
+bool FCataclysmWarSkillsCombatStanceTest::RunTest(const FString&)
+{
+	using namespace CataclysmWarSkillsTest;
+	UWorld* World = MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a world"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+	FWarSkillsWearer Guard(World);
+	if (!TestTrue(TEXT("set-up: a character wearing an Axe"), Guard.IsUsable()))
+	{
+		return false;
+	}
+	const FGameplayAttribute Block = UCataclysmCombatAttributeSet::GetBlockChanceAttribute();
+	const FGameplayAttribute Taken = UCataclysmCombatAttributeSet::GetDamageTakenAttribute();
+	const FGameplayTagContainer Sword = UCataclysmSkillShapes::TagsFromCell(TEXT("Item.Weapon.Sword, Element.War"));
+	const auto Hundred = [&Guard, &Sword]() { return UCataclysmSkillEffects::ModifiedDamage(Guard.System, 100.0f, Sword); };
+	const float BareBlock = Guard.Read(Block);
+	const float BareTaken = Guard.Read(Taken);
+	TestEqual(TEXT("control: a hundred is 100 before the stance"), Hundred(), 100.0f, 0.001f);
+	if (!TestTrue(TEXT("set-up: the damage-taken attribute has a figure to lower"), BareTaken > 0.0f))
+	{
+		return false;
+	}
+
+	UCataclysmSelfBuffSkill* Stance = Guard.GrantBuff(CombatStanceCell, TEXT("Combat Stance"));
+	if (!TestTrue(TEXT("Combat Stance is cast"), Guard.Use(Stance)))
+	{
+		return false;
+	}
+	const float StanceBlock = Guard.Read(Block);
+	TestEqual(TEXT("block chance is 20 points higher"), StanceBlock, BareBlock + 20.0f, 0.01f);
+	TestEqual(TEXT("damage taken is 0.9 of the control"), Guard.Read(Taken), BareTaken * 0.9f, 0.01f);
+	TestEqual(TEXT("a hundred is 100 plus a point for each whole point of block chance, the stance's 20 included"),
+			  Hundred(), 100.0f + FMath::FloorToFloat(StanceBlock), 0.01f);
+
+	Guard.System->SetNumericAttributeBase(Block, 35.0f);
+	TestEqual(TEXT("read at each blow: at 35 block chance a hundred is 135"), Hundred(), 135.0f, 0.01f);
+	Guard.System->SetNumericAttributeBase(Block, 50.0f);
+	TestEqual(TEXT("and at 50 it is 150"), Hundred(), 150.0f, 0.01f);
+
+	Guard.System->CancelAbilityHandle(Stance->GetCurrentAbilitySpecHandle());
+	TestFalse(TEXT("cancelled, it has ended"), Stance->IsActive());
+	Guard.System->SetNumericAttributeBase(Block, 50.0f);
+	TestEqual(TEXT("and a hundred is 100 again, even at 50 block chance"), Hundred(), 100.0f, 0.001f);
+	return true;
+}
+
+// ---------------------------------------------------------------------------
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmWarSkillsIronSkinTest,
+	"Cataclysm.WarSkills.IronSkinTurnsAStaggerIntoDamageOnlyWhileThatBonusIsNotRunningAndShortensTheRest",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * Iron Skin's own cell, as the coordinating session ruled on 2026-11-29. A fighter staggers two characters wearing an
+ * Axe for 1 second. THE CONTROL IS THE ONE WITH NO BUFF: the stagger lands for 1 second and a hundred damage stays 100.
+ *
+ * The one under Iron Skin, whose armour line carries 30 increased: the FIRST stagger does not land (`ApplyStagger`
+ * answers false), and becomes 10% increased damage, a hundred being 110. A SECOND stagger while that bonus runs lands,
+ * for 0.4 of a second (60% shorter), and does not refresh or add to the bonus: still one conversion, still 110. By
+ * 3.1 seconds the bonus has ended (a hundred is 100) and the shortened stagger with it; the buff still runs, and a
+ * THIRD stagger is turned into the bonus again.
+ */
+bool FCataclysmWarSkillsIronSkinTest::RunTest(const FString&)
+{
+	using namespace CataclysmWarSkillsTest;
+	UWorld* World = MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a world"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+	FWarSkillsWearer Plain(World);
+	FWarSkillsWearer Hardened(World);
+	FWarSkillsFighter Staggerer(World, FVector(0.0f, 30.0f * WarSkillsMetre, 0.0f));
+	if (!TestTrue(TEXT("set-up: two characters and one to stagger them"),
+				  Plain.IsUsable() && Hardened.IsUsable() && Staggerer.IsUsable()))
+	{
+		return false;
+	}
+
+	TestTrue(TEXT("control: with no buff the stagger lands"),
+			 UCataclysmSkillEffects::ApplyStagger(Staggerer.Actor, Plain.Actor, 1.0f));
+	TestEqual(TEXT("control: for 1 second"), WarSkillsStaggerSecondsLeft(Plain.System), 1.0f, 0.02f);
+	TestEqual(TEXT("control: and a hundred damage stays 100"), Plain.HundredDamage(), 100.0f, 0.001f);
+
+	UCataclysmSelfBuffSkill* Iron = Hardened.GrantBuff(IronSkinCell, TEXT("Iron Skin"));
+	if (!TestTrue(TEXT("Iron Skin is cast"), Hardened.Use(Iron)))
+	{
+		return false;
+	}
+	TestEqual(TEXT("its armour line carries 30 increased"),
+			  WarSkillsBuffFigureOnLine(Hardened, TEXT("armor"), ECataclysmStatBucket::Increased), 30.0f, 0.001f);
+
+	TestFalse(TEXT("the first stagger does not land"),
+			  UCataclysmSkillEffects::ApplyStagger(Staggerer.Actor, Hardened.Actor, 1.0f));
+	TestFalse(TEXT("it is not staggered"), UCataclysmSkillEffects::IsStaggered(Hardened.Actor));
+	TestEqual(TEXT("one stagger was turned into damage"), Iron->StaggersTurnedIntoDamage, 1);
+	TestTrue(TEXT("the bonus runs"), Iron->IsStaggerBonusRunning());
+	TestEqual(TEXT("and a hundred damage is 110"), Hardened.HundredDamage(), 110.0f, 0.001f);
+
+	TestTrue(TEXT("a second stagger while the bonus runs lands"),
+			 UCataclysmSkillEffects::ApplyStagger(Staggerer.Actor, Hardened.Actor, 1.0f));
+	TestTrue(TEXT("it is staggered"), UCataclysmSkillEffects::IsStaggered(Hardened.Actor));
+	TestEqual(TEXT("for 0.4 of a second, 60% shorter"), WarSkillsStaggerSecondsLeft(Hardened.System), 0.4f, 0.02f);
+	TestEqual(TEXT("and it was not turned into damage: still one"), Iron->StaggersTurnedIntoDamage, 1);
+	TestEqual(TEXT("nor added to the bonus: a hundred is still 110"), Hardened.HundredDamage(), 110.0f, 0.001f);
+
+	// A TENTH OF A SECOND PAST THE BONUS'S 3, because `RunClock` rounds each span up to whole 0.05 s steps.
+	CataclysmTestWorld::RunClock(World, 3.1f);
+	TestFalse(TEXT("by 3.1 seconds the bonus has ended"), Iron->IsStaggerBonusRunning());
+	TestEqual(TEXT("and a hundred is 100 again"), Hardened.HundredDamage(), 100.0f, 0.001f);
+	TestFalse(TEXT("and the shortened stagger is over"), UCataclysmSkillEffects::IsStaggered(Hardened.Actor));
+	TestTrue(TEXT("the buff still runs"), Iron->IsActive());
+	TestFalse(TEXT("so a third stagger is turned into the bonus again"),
+			  UCataclysmSkillEffects::ApplyStagger(Staggerer.Actor, Hardened.Actor, 1.0f));
+	TestEqual(TEXT("two conversions now"), Iron->StaggersTurnedIntoDamage, 2);
+	TestEqual(TEXT("and a hundred is 110 again"), Hardened.HundredDamage(), 110.0f, 0.001f);
+	return true;
+}
+
+// ---------------------------------------------------------------------------
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmWarSkillsExecutionersArcTest,
+	"Cataclysm.WarSkills.ExecutionersArcKillsWhatItLeavesBelowFivePercentSparesABossAndStaggersOnlyAboveNinety",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * Two fighters swing the Heavy slot's strike at five creatures each, 2 m ahead and spread across the 180 degree cone,
+ * their health set by hand before the swing: 4%, 10%, a boss (rarity step 4) at 4%, 100% and 80%. One swings Executioner's
+ * Arc's own cell; THE CONTROL SWINGS `Radius=4; Angle=180; Stagger=1.5`, the same cell less the execute and the gate.
+ *
+ * Executioner's Arc: the 4% creature is killed (the blow leaves it below 5%); the 10% one lives; the boss at 4% lives
+ * (reading 9, "Bosses are exempt"); the full creature is staggered and the 80% one is not. The control: its 4% creature
+ * lives, and its 80% creature IS staggered -- the key and the gate are what made the difference.
+ */
+bool FCataclysmWarSkillsExecutionersArcTest::RunTest(const FString&)
+{
+	using namespace CataclysmWarSkillsTest;
+	UWorld* World = MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a world"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+	const float ControlY = 40.0f * WarSkillsMetre;
+	FWarSkillsFighter Executioner(World, FVector::ZeroVector);
+	FWarSkillsFighter Plain(World, FVector(0.0f, ControlY, 0.0f));
+	if (!TestTrue(TEXT("set-up: two fighters"), Executioner.IsUsable() && Plain.IsUsable()))
+	{
+		return false;
+	}
+	Executioner.Set(UCataclysmCombatAttributeSet::GetCritChanceAttribute(), 0.0f);
+	Plain.Set(UCataclysmCombatAttributeSet::GetCritChanceAttribute(), 0.0f);
+
+	// FIVE ACROSS THE SWING, 1.5 m APART, 2 m AHEAD: the outer two are 56 degrees off the facing and 3.6 m away, inside the
+	// 90 degrees either side and the 4 m the cell states.
+	struct FFive
+	{
+		ACataclysmEnemyCharacter* Low = nullptr;
+		ACataclysmEnemyCharacter* Tenth = nullptr;
+		ACataclysmEnemyCharacter* Boss = nullptr;
+		ACataclysmEnemyCharacter* Full = nullptr;
+		ACataclysmEnemyCharacter* Eighty = nullptr;
+		bool IsUsable() const { return Low && Tenth && Boss && Full && Eighty; }
+	};
+	const auto Make = [World](float Y)
+	{
+		FFive Five;
+		const auto At = [World, Y](float Across)
+		{
+			return WarSkillsMonsterAt(World, FVector(2.0f * WarSkillsMetre, Y + Across, 0.0f), NAME_None);
+		};
+		Five.Low = At(-300.0f);
+		Five.Tenth = At(-150.0f);
+		Five.Boss = At(0.0f);
+		Five.Full = At(150.0f);
+		Five.Eighty = At(300.0f);
+		if (Five.Boss)
+		{
+			Five.Boss->SetRarityStep(4);
+		}
+		WarSkillsSetHealthShare(Five.Low, 4.0f);
+		WarSkillsSetHealthShare(Five.Tenth, 10.0f);
+		WarSkillsSetHealthShare(Five.Boss, 4.0f);
+		WarSkillsSetHealthShare(Five.Full, 100.0f);
+		WarSkillsSetHealthShare(Five.Eighty, 80.0f);
+		return Five;
+	};
+	const FFive Arcs = Make(0.0f);
+	const FFive Plains = Make(ControlY);
+	if (!TestTrue(TEXT("set-up: ten creatures"), Arcs.IsUsable() && Plains.IsUsable())
+		|| !TestTrue(TEXT("set-up: the rarity step 4 creature is a boss"), Arcs.Boss->IsBoss() && Plains.Boss->IsBoss())
+		|| !TestEqual(TEXT("set-up: the low creature is at 4%"), WarSkillsHealthShare(Arcs.Low), 4.0f, 0.01f)
+		|| !TestEqual(TEXT("set-up: the boss is at 4%"), WarSkillsHealthShare(Arcs.Boss), 4.0f, 0.01f))
+	{
+		return false;
+	}
+
+	UCataclysmStrikeSkill* Arc =
+		Executioner.Grant<UCataclysmStrikeSkill>(ECataclysmAbilitySlot::Heavy, ExecutionersArcCell, TEXT("Executioner's Arc"));
+	UCataclysmStrikeSkill* PlainArc = Plain.Grant<UCataclysmStrikeSkill>(ECataclysmAbilitySlot::Heavy,
+		TEXT("Radius=4; Angle=180; Stagger=1.5"), TEXT("A Plain Wide Arc"));
+	if (!TestTrue(TEXT("set-up: both strikes are granted"), Arc && PlainArc))
+	{
+		return false;
+	}
+	TestTrue(TEXT("Executioner's Arc is swung"), Executioner.Use(Arc));
+	TestTrue(TEXT("the control is swung"), Plain.Use(PlainArc));
+
+	TestTrue(FString::Printf(TEXT("set-up: the swing hurt the 10%% creature (now %.3f%%)"), WarSkillsHealthShare(Arcs.Tenth)),
+			 WarSkillsHealthShare(Arcs.Tenth) < 10.0f);
+	TestTrue(TEXT("the creature the blow left below 5% is killed"), UCataclysmSkillEffects::IsDead(Arcs.Low));
+	TestFalse(TEXT("the one at 10% lives"), UCataclysmSkillEffects::IsDead(Arcs.Tenth));
+	TestFalse(TEXT("the boss at 4% lives: bosses are exempt"), UCataclysmSkillEffects::IsDead(Arcs.Boss));
+	TestTrue(TEXT("the boss was struck all the same"), WarSkillsHealthShare(Arcs.Boss) < 4.0f);
+	TestTrue(TEXT("the full creature is staggered"), UCataclysmSkillEffects::IsStaggered(Arcs.Full));
+	TestFalse(TEXT("the one at 80% is not"), UCataclysmSkillEffects::IsStaggered(Arcs.Eighty));
+
+	TestFalse(TEXT("control: the plain arc's 4% creature lives"), UCataclysmSkillEffects::IsDead(Plains.Low));
+	TestTrue(TEXT("control: the plain arc staggers its 80% creature"), UCataclysmSkillEffects::IsStaggered(Plains.Eighty));
+	TestTrue(TEXT("control: and its full one"), UCataclysmSkillEffects::IsStaggered(Plains.Full));
+	return true;
+}
+
+// ---------------------------------------------------------------------------
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmWarSkillsIronSkinScopeTest,
+	"Cataclysm.WarSkills.IronSkinShortensOnlyStaggersAndNotOtherDebuffs",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * Iron Skin's `debuff_duration_taken:increased:-60:scope=State.Staggered`, read through the route every timed debuff
+ * takes: `UCataclysmSkillEffects::ApplyTagForDuration`, which asks `UCataclysmDebuffs::DurationOn` with the tag being
+ * laid (and which `ApplyStagger` ends in, past its gates and Iron Skin's conversion). Each check is its own world.
+ *
+ * THE CONTROL IS A CHARACTER WEARING AN AXE WITH NO BUFF: a fighter lays Cripple for 2 seconds and it runs 2 seconds,
+ * and the Staggered tag for 2 seconds and it runs 2 seconds. UNDER IRON SKIN, the same fighter's Cripple for 2 seconds
+ * STILL runs 2 seconds -- the cut is scoped to staggers -- and the Staggered tag for 2 seconds runs 0.8 of a second (60%
+ * shorter), which is what shows this check can see a cut at all.
+ */
+bool FCataclysmWarSkillsIronSkinScopeTest::RunTest(const FString&)
+{
+	using namespace CataclysmWarSkillsTest;
+	const FGameplayTag Cripple = UCataclysmSkillShapes::StatusTagFor(TEXT("Cripple"));
+	const FGameplayTag Staggered = UCataclysmSkillEffects::StaggeredTag();
+	if (!TestTrue(TEXT("set-up: Cripple has a status tag"), Cripple.IsValid())
+		|| !TestTrue(TEXT("set-up: and so does a stagger"), Staggered.IsValid()))
+	{
+		return false;
+	}
+
+	// ONE CHECK, IN ITS OWN WORLD: a character wearing an Axe, under Iron Skin when `bIronSkin`, laid with `Tag` for 2
+	// seconds by a fighter. Answers the seconds the tag has left, or -1 when the rig or the cast failed.
+	const auto SecondsLaid = [this, &Cripple](bool bIronSkin, const FGameplayTag& Tag) -> float
+	{
+		UWorld* World = MakeWorldThatHasBegunPlay();
+		if (!TestNotNull(TEXT("a world"), World))
+		{
+			return -1.0f;
+		}
+		ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+		FWarSkillsWearer Laid(World);
+		FWarSkillsFighter Layer(World, FVector(0.0f, 30.0f * WarSkillsMetre, 0.0f));
+		if (!TestTrue(TEXT("set-up: a character and a fighter to lay a debuff on it"), Laid.IsUsable() && Layer.IsUsable()))
+		{
+			return -1.0f;
+		}
+		if (bIronSkin)
+		{
+			UCataclysmSelfBuffSkill* Iron = Laid.GrantBuff(IronSkinCell, TEXT("Iron Skin"));
+			if (!TestTrue(TEXT("Iron Skin is cast"), Laid.Use(Iron)))
+			{
+				return -1.0f;
+			}
+		}
+		TestTrue(FString::Printf(TEXT("%s is laid%s"), Tag == Cripple ? TEXT("Cripple") : TEXT("the stagger"),
+								 bIronSkin ? TEXT(" under Iron Skin") : TEXT(" with no buff")),
+				 UCataclysmSkillEffects::ApplyTagForDuration(Layer.Actor, Laid.Actor, Tag, 2.0f));
+		return WarSkillsSecondsLeftOnTag(Laid.System, Tag);
+	};
+
+	TestEqual(TEXT("control: with no buff, Cripple runs its 2 seconds"), SecondsLaid(false, Cripple), 2.0f, 0.02f);
+	TestEqual(TEXT("control: and a stagger its 2 seconds"), SecondsLaid(false, Staggered), 2.0f, 0.02f);
+	TestEqual(TEXT("under Iron Skin, Cripple STILL runs 2 seconds: the cut is scoped to staggers"),
+			  SecondsLaid(true, Cripple), 2.0f, 0.02f);
+	TestEqual(TEXT("and a stagger runs 0.8 of a second, 60% shorter"), SecondsLaid(true, Staggered), 0.8f, 0.02f);
+	return true;
+}
+
+// ---------------------------------------------------------------------------
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmWarSkillsExecutionersArcGateTest,
+	"Cataclysm.WarSkills.ExecutionersArcGatesItsStaggerOnTheHealthBeforeTheBlow",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * Executioner's Arc's `StaggerAbovePercent=90` asks the target's share of its health BEFORE the blow. Each check is its
+ * own world: a fighter first swings the plain `Radius=4; Angle=180; Stagger=1.5` at a creature with 100000 health to
+ * measure one blow, then a creature 2 m ahead of a second fighter is given five blows' worth of health -- so one blow is
+ * about a fifth of it -- and set by hand to a share before that fighter swings Executioner's Arc's own cell.
+ *
+ * At 95% before the blow, the blow takes it below 90% (asserted as a set-up, or the check could not tell the two
+ * readings apart) and it IS staggered: the gate read 95, not what the blow left. THE CONTROL: at 85% before the blow it
+ * is struck and NOT staggered.
+ */
+bool FCataclysmWarSkillsExecutionersArcGateTest::RunTest(const FString&)
+{
+	using namespace CataclysmWarSkillsTest;
+	struct FWarSkillsGateOutcome
+	{
+		bool bSwung = false;
+		float Before = -1.0f;
+		float After = -1.0f;
+		bool bAlive = false;
+		bool bStaggered = false;
+	};
+
+	// ONE CHECK, IN ITS OWN WORLD, at `SharePercent` before the blow.
+	const auto SwingAt = [this](float SharePercent) -> FWarSkillsGateOutcome
+	{
+		FWarSkillsGateOutcome Outcome;
+		UWorld* World = MakeWorldThatHasBegunPlay();
+		if (!TestNotNull(TEXT("a world"), World))
+		{
+			return Outcome;
+		}
+		ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+		const float GaugeY = 40.0f * WarSkillsMetre;
+		FWarSkillsFighter Gauger(World, FVector(0.0f, GaugeY, 0.0f));
+		FWarSkillsFighter Executioner(World, FVector::ZeroVector);
+		ACataclysmEnemyCharacter* Gauged = WarSkillsMonsterAt(World, FVector(2.0f * WarSkillsMetre, GaugeY, 0.0f), NAME_None);
+		ACataclysmEnemyCharacter* Struck = WarSkillsMonsterAt(World, FVector(2.0f * WarSkillsMetre, 0.0f, 0.0f), NAME_None);
+		if (!TestTrue(TEXT("set-up: two fighters and two creatures"),
+					  Gauger.IsUsable() && Executioner.IsUsable() && Gauged && Struck))
+		{
+			return Outcome;
+		}
+		Gauger.Set(UCataclysmCombatAttributeSet::GetCritChanceAttribute(), 0.0f);
+		Executioner.Set(UCataclysmCombatAttributeSet::GetCritChanceAttribute(), 0.0f);
+
+		UCataclysmStrikeSkill* Gauge = Gauger.Grant<UCataclysmStrikeSkill>(ECataclysmAbilitySlot::Heavy,
+			TEXT("Radius=4; Angle=180; Stagger=1.5"), TEXT("A Plain Wide Arc"));
+		if (!TestTrue(TEXT("set-up: the gauging arc is granted"), Gauge != nullptr)
+			|| !TestTrue(TEXT("set-up: and swung"), Gauger.Use(Gauge)))
+		{
+			return Outcome;
+		}
+		const float Blow = WarSkillsHealthLost(Gauged);
+		if (!TestTrue(FString::Printf(TEXT("set-up: one blow was measured (%.2f)"), Blow), Blow > 0.0f))
+		{
+			return Outcome;
+		}
+
+		Struck->SetHealth(Blow * 5.0f);
+		WarSkillsSetHealthShare(Struck, SharePercent);
+		Outcome.Before = WarSkillsHealthShare(Struck);
+
+		UCataclysmStrikeSkill* Arc =
+			Executioner.Grant<UCataclysmStrikeSkill>(ECataclysmAbilitySlot::Heavy, ExecutionersArcCell, TEXT("Executioner's Arc"));
+		if (!TestTrue(TEXT("set-up: Executioner's Arc is granted"), Arc != nullptr))
+		{
+			return Outcome;
+		}
+		Outcome.bSwung = Executioner.Use(Arc);
+		Outcome.After = WarSkillsHealthShare(Struck);
+		Outcome.bAlive = !UCataclysmSkillEffects::IsDead(Struck);
+		Outcome.bStaggered = UCataclysmSkillEffects::IsStaggered(Struck);
+		return Outcome;
+	};
+
+	const FWarSkillsGateOutcome High = SwingAt(95.0f);
+	TestTrue(TEXT("Executioner's Arc is swung at the 95% creature"), High.bSwung);
+	TestEqual(TEXT("set-up: it was at 95% before the blow"), High.Before, 95.0f, 0.01f);
+	TestTrue(FString::Printf(TEXT("set-up: the blow took it below 90%% (now %.3f%%)"), High.After),
+			 High.After >= 0.0f && High.After < 90.0f);
+	TestTrue(TEXT("set-up: and it lives"), High.bAlive);
+	TestTrue(TEXT("it IS staggered: the gate read its health before the blow"), High.bStaggered);
+
+	const FWarSkillsGateOutcome Low = SwingAt(85.0f);
+	TestTrue(TEXT("control: Executioner's Arc is swung at the 85% creature"), Low.bSwung);
+	TestEqual(TEXT("control: it was at 85% before the blow"), Low.Before, 85.0f, 0.01f);
+	TestTrue(FString::Printf(TEXT("control: the blow struck it (now %.3f%%)"), Low.After),
+			 Low.After >= 0.0f && Low.After < 85.0f);
+	TestTrue(TEXT("control: and it lives"), Low.bAlive);
+	TestFalse(TEXT("control: it is not staggered"), Low.bStaggered);
+	return true;
+}
+
+// ---------------------------------------------------------------------------
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmWarSkillsArmorPiercingBoltTest,
+	"Cataclysm.WarSkills.ArmorPiercingBoltIgnoresFortyPercentOfItsTargetsArmour",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * A shot fired by a skill holding Armor Piercing Bolt's own cell copies its 40% (`ACataclysmProjectile::
+ * ArmourIgnoredPercent`). Stepped into a fighter carrying 500 armour, it takes what a shot from the same cell LESS
+ * `ArmourIgnored` takes from a fighter carrying 300 (500 less 40%); THE CONTROL, the plain shot into a second 500-armour
+ * fighter, takes less than the bolt. The same comparison through a Strike's blows (`HitTargets`), the key on its other
+ * shape: a strike stating `ArmourIgnored=40` into 500 armour takes what the plain strike takes from 300.
+ */
+bool FCataclysmWarSkillsArmorPiercingBoltTest::RunTest(const FString&)
+{
+	using namespace CataclysmWarSkillsTest;
+	UWorld* World = MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a world"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+	const float Lane = 15.0f * WarSkillsMetre;
+	FWarSkillsFighter Bowman(World, FVector::ZeroVector);
+	FWarSkillsFighter PlainBowman(World, FVector(0.0f, Lane, 0.0f));
+	FWarSkillsFighter LighterBowman(World, FVector(0.0f, 2.0f * Lane, 0.0f));
+	if (!TestTrue(TEXT("set-up: three bowmen"), Bowman.IsUsable() && PlainBowman.IsUsable() && LighterBowman.IsUsable()))
+	{
+		return false;
+	}
+	Bowman.Set(UCataclysmCombatAttributeSet::GetCritChanceAttribute(), 0.0f);
+	PlainBowman.Set(UCataclysmCombatAttributeSet::GetCritChanceAttribute(), 0.0f);
+	LighterBowman.Set(UCataclysmCombatAttributeSet::GetCritChanceAttribute(), 0.0f);
+	const FString PlainCell(TEXT("Range=14; Radius=0.5; Speed=3000"));
+	const TCHAR* const BoltTags = TEXT("Item.Weapon.Crossbow, Element.War, Type.Projectile, Type.Ranged, Slot.Heavy");
+	UCataclysmProjectileSkill* Bolt = WarSkillsGrantRowOn<UCataclysmProjectileSkill>(
+		Bowman.System, Bowman.Actor, ECataclysmAbilitySlot::Heavy, ArmorPiercingBoltCell, TEXT("Armor Piercing Bolt"),
+		BoltTags);
+	UCataclysmProjectileSkill* PlainBolt = WarSkillsGrantRowOn<UCataclysmProjectileSkill>(
+		PlainBowman.System, PlainBowman.Actor, ECataclysmAbilitySlot::Heavy, PlainCell, TEXT("A Plain Bolt"), BoltTags);
+	UCataclysmProjectileSkill* LighterBolt = WarSkillsGrantRowOn<UCataclysmProjectileSkill>(
+		LighterBowman.System, LighterBowman.Actor, ECataclysmAbilitySlot::Heavy, PlainCell, TEXT("A Plain Bolt"), BoltTags);
+	// THE TARGETS ARE FIGHTERS, the rig `CataclysmSkillTemplateTests.cpp`'s projectile tests step their shots into, each
+	// with its armour, no evasion and no block set by hand.
+	FWarSkillsFighter Armoured(World, FVector(3.0f * WarSkillsMetre, 0.0f, 0.0f));
+	FWarSkillsFighter PlainArmoured(World, FVector(3.0f * WarSkillsMetre, Lane, 0.0f));
+	FWarSkillsFighter Lighter(World, FVector(3.0f * WarSkillsMetre, 2.0f * Lane, 0.0f));
+	if (!TestTrue(TEXT("set-up: three bolts and three targets"), Bolt && PlainBolt && LighterBolt && Armoured.IsUsable()
+					  && PlainArmoured.IsUsable() && Lighter.IsUsable()))
+	{
+		return false;
+	}
+	const auto Defences = [](const FWarSkillsFighter& Target, float Armour)
+	{
+		Target.Set(UCataclysmCombatAttributeSet::GetEvasionAttribute(), 0.0f);
+		Target.Set(UCataclysmCombatAttributeSet::GetBlockChanceAttribute(), 0.0f);
+		Target.Set(UCataclysmCombatAttributeSet::GetArmorAttribute(), Armour);
+	};
+	Defences(Armoured, 500.0f);
+	Defences(PlainArmoured, 500.0f);
+	Defences(Lighter, 300.0f);
+	const float Full = Armoured.Health();
+
+	// FIRED AS THE SKILL'S OWN THROW FIRES IT, the firing skill handed over so the shot copies its row; STEPPED until the
+	// target is hurt, as `CataclysmSkillTemplateTests.cpp`'s projectile tests step theirs. Answers the share copied, read
+	// at once, or -1 when nothing was fired.
+	const auto Shoot = [](const FWarSkillsFighter& From, UCataclysmProjectileSkill* Skill, const FWarSkillsFighter& At)
+	{
+		ACataclysmProjectile* Shot = ACataclysmProjectile::Fire(
+			From.Actor, From.Actor->GetActorLocation(), At.Actor->GetActorLocation(), Skill->Params.RadiusCm,
+			Skill->Params.SpeedCmPerSecond, /*InPierce=*/0, /*bInReturns=*/false, /*InDamagePercent=*/100.0f,
+			Skill->SkillTags, /*bInBurns=*/false, /*InBodyMesh=*/nullptr, /*InFlightSeconds=*/0.0f,
+			/*InCritChancePercent=*/-1.0f, /*InSkillHealthCostPercent=*/-1.0f, /*InFiringSkill=*/Skill);
+		if (!Shot)
+		{
+			return -1.0f;
+		}
+		const float Copied = Shot->ArmourIgnoredPercent;
+		const float Before = At.Health();
+		for (int32 Steps = 0; Steps < 40 && IsValid(Shot) && At.Health() >= Before; ++Steps)
+		{
+			Shot->Step(0.05f);
+		}
+		return Copied;
+	};
+	TestEqual(TEXT("the bolt's shot copied its row's 40%"), Shoot(Bowman, Bolt, Armoured), 40.0f);
+	TestEqual(TEXT("control: the plain shot ignores none"), Shoot(PlainBowman, PlainBolt, PlainArmoured), 0.0f);
+	Shoot(LighterBowman, LighterBolt, Lighter);
+
+	const float BoltLost = Full - Armoured.Health();
+	const float PlainLost = Full - PlainArmoured.Health();
+	const float LighterLost = Full - Lighter.Health();
+	if (!TestTrue(FString::Printf(TEXT("set-up: every shot landed (%.2f, %.2f, %.2f)"), BoltLost, PlainLost, LighterLost),
+				  BoltLost > 0.0f && PlainLost > 0.0f && LighterLost > 0.0f))
+	{
+		return false;
+	}
+	TestEqual(TEXT("the bolt into 500 armour takes what a plain shot into 300 takes"), BoltLost, LighterLost,
+			  LighterLost * 0.005f);
+	TestTrue(FString::Printf(TEXT("control: a plain shot into 500 armour takes less (%.2f against %.2f)"), PlainLost,
+							 BoltLost),
+			 PlainLost < BoltLost);
+
+	// AND ON A STRIKE, through `HitTargets`: three fighters swing at three more creatures 2 m ahead.
+	const float StrikeY = 3.0f * Lane;
+	FWarSkillsFighter Piercer(World, FVector(0.0f, StrikeY, 0.0f));
+	FWarSkillsFighter LighterSwinger(World, FVector(0.0f, StrikeY + Lane, 0.0f));
+	ACataclysmEnemyCharacter* StruckArmoured =
+		WarSkillsMonsterAt(World, FVector(2.0f * WarSkillsMetre, StrikeY, 0.0f), NAME_None, 500.0f);
+	ACataclysmEnemyCharacter* StruckLighter =
+		WarSkillsMonsterAt(World, FVector(2.0f * WarSkillsMetre, StrikeY + Lane, 0.0f), NAME_None, 300.0f);
+	if (!TestTrue(TEXT("set-up: two swingers and two creatures"),
+				  Piercer.IsUsable() && LighterSwinger.IsUsable() && StruckArmoured && StruckLighter))
+	{
+		return false;
+	}
+	Piercer.Set(UCataclysmCombatAttributeSet::GetCritChanceAttribute(), 0.0f);
+	LighterSwinger.Set(UCataclysmCombatAttributeSet::GetCritChanceAttribute(), 0.0f);
+	UCataclysmStrikeSkill* Piercing = Piercer.Grant<UCataclysmStrikeSkill>(ECataclysmAbilitySlot::Heavy,
+		TEXT("Radius=3; Angle=60; MaxTargets=1; ArmourIgnored=40"), TEXT("A Piercing Strike"));
+	UCataclysmStrikeSkill* PlainStrike = LighterSwinger.Grant<UCataclysmStrikeSkill>(ECataclysmAbilitySlot::Heavy,
+		TEXT("Radius=3; Angle=60; MaxTargets=1"), TEXT("A Plain Strike"));
+	if (!TestTrue(TEXT("set-up: both strikes granted"), Piercing && PlainStrike))
+	{
+		return false;
+	}
+	TestTrue(TEXT("the piercing strike is swung"), Piercer.Use(Piercing));
+	TestTrue(TEXT("the plain strike is swung"), LighterSwinger.Use(PlainStrike));
+	const float PiercedLost = WarSkillsHealthLost(StruckArmoured);
+	const float StruckLighterLost = WarSkillsHealthLost(StruckLighter);
+	TestTrue(TEXT("set-up: both strikes landed"), PiercedLost > 0.0f && StruckLighterLost > 0.0f);
+	TestEqual(TEXT("a strike ignoring 40% into 500 armour takes what a plain strike into 300 takes"), PiercedLost,
+			  StruckLighterLost, StruckLighterLost * 0.005f);
+	return true;
+}
+
+// ---------------------------------------------------------------------------
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmWarSkillsFlayingLashTest,
+	"Cataclysm.WarSkills.FlayingLashBleedsAtDoubleAndWeakensItsTargetForTwoSeconds",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * Two fighters lash a creature 4 m ahead of each, inside the 6 m and the 30 degree cone. One swings Flaying Lash's own
+ * cell; THE CONTROL SWINGS `Radius=6; Angle=30; MaxTargets=1; Ailment=Bleed`, the same cell less the magnitude and the
+ * Weaken. The lashed creature's bleed deals twice the control's a second, and it carries Weaken for 2 seconds; the
+ * control's carries a bleed and no Weaken.
+ */
+bool FCataclysmWarSkillsFlayingLashTest::RunTest(const FString&)
+{
+	using namespace CataclysmWarSkillsTest;
+	UWorld* World = MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a world"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+	const float ControlY = 40.0f * WarSkillsMetre;
+	FWarSkillsFighter Lasher(World, FVector::ZeroVector);
+	FWarSkillsFighter Plain(World, FVector(0.0f, ControlY, 0.0f));
+	ACataclysmEnemyCharacter* Lashed = WarSkillsMonsterAt(World, FVector(4.0f * WarSkillsMetre, 0.0f, 0.0f), NAME_None);
+	ACataclysmEnemyCharacter* PlainLashed =
+		WarSkillsMonsterAt(World, FVector(4.0f * WarSkillsMetre, ControlY, 0.0f), NAME_None);
+	if (!TestTrue(TEXT("set-up: two fighters and two creatures"),
+				  Lasher.IsUsable() && Plain.IsUsable() && Lashed && PlainLashed))
+	{
+		return false;
+	}
+	Lasher.Set(UCataclysmCombatAttributeSet::GetCritChanceAttribute(), 0.0f);
+	Plain.Set(UCataclysmCombatAttributeSet::GetCritChanceAttribute(), 0.0f);
+	UCataclysmStrikeSkill* Lash =
+		Lasher.Grant<UCataclysmStrikeSkill>(ECataclysmAbilitySlot::Heavy, FlayingLashCell, TEXT("Flaying Lash"));
+	UCataclysmStrikeSkill* PlainLash = Plain.Grant<UCataclysmStrikeSkill>(ECataclysmAbilitySlot::Heavy,
+		TEXT("Radius=6; Angle=30; MaxTargets=1; Ailment=Bleed"), TEXT("A Plain Lash"));
+	if (!TestTrue(TEXT("set-up: both lashes granted"), Lash && PlainLash))
+	{
+		return false;
+	}
+	TestTrue(TEXT("Flaying Lash is swung"), Lasher.Use(Lash));
+	TestTrue(TEXT("the control is swung"), Plain.Use(PlainLash));
+
+	const float Bleeding = WarSkillsBleedPerSecond(Lashed);
+	const float PlainBleeding = WarSkillsBleedPerSecond(PlainLashed);
+	if (!TestTrue(FString::Printf(TEXT("set-up: both creatures bleed (%.3f, %.3f a second)"), Bleeding, PlainBleeding),
+				  Bleeding > 0.0f && PlainBleeding > 0.0f))
+	{
+		return false;
+	}
+	TestEqual(TEXT("the lashed creature bleeds twice the control's a second"), Bleeding, PlainBleeding * 2.0f,
+			  PlainBleeding * 0.01f);
+	const FGameplayTag Weaken = UCataclysmSkillShapes::StatusTagFor(TEXT("Weaken"));
+	if (!TestTrue(TEXT("set-up: Weaken has a status tag"), Weaken.IsValid()))
+	{
+		return false;
+	}
+	float WeakenLeft = 0.0f;
+	for (const float Seconds : Lashed->GetAbilitySystemComponent()->GetActiveEffectsTimeRemaining(
+			 FGameplayEffectQuery::MakeQuery_MatchAnyOwningTags(FGameplayTagContainer(Weaken))))
+	{
+		WeakenLeft = FMath::Max(WeakenLeft, Seconds);
+	}
+	TestEqual(TEXT("it carries Weaken for 2 seconds"), WeakenLeft, 2.0f, 0.02f);
+	TestFalse(TEXT("control: the plain lash's creature carries no Weaken"),
+			  PlainLashed->GetAbilitySystemComponent()->HasMatchingGameplayTag(Weaken));
 	return true;
 }
 

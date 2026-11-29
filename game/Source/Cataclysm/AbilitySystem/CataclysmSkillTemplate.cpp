@@ -84,6 +84,32 @@
 #include "HAL/IConsoleManager.h"
 
 /**
+ * A character's health as a share of its maximum, for the War weapon skills' gated stagger (Executioner's Arc, issue
+ * #2972, slice WS4a). NAMED RATHER THAN ANONYMOUS, because a unity build joins .cpp files and their anonymous namespaces
+ * with them.
+ */
+namespace CataclysmSkillTemplateHealth
+{
+	/** Health over maximum health, in percent from 0 to 100; below nought when it cannot be read. */
+	static float ShareOf(const AActor* Who)
+	{
+		const UAbilitySystemComponent* System = UCataclysmTargeting::AbilitySystemOf(Who);
+		if (!System || !System->HasAttributeSetForAttribute(UCataclysmVitalAttributeSet::GetMaxHealthAttribute()))
+		{
+			return -1.0f;
+		}
+		const float Maximum = System->GetNumericAttribute(UCataclysmVitalAttributeSet::GetMaxHealthAttribute());
+		if (Maximum <= 0.0f)
+		{
+			return -1.0f;
+		}
+		return FMath::Clamp(
+			System->GetNumericAttribute(UCataclysmVitalAttributeSet::GetHealthAttribute()) / Maximum * 100.0f,
+			0.0f, 100.0f);
+	}
+}
+
+/**
  * Pins where a skill's rolled damage percent lands between its `DamageRollMin` and `DamageRollMax`, as a share of
  * the way from one to the other: 0 the least, 1 the most. -1, the default, draws uniformly. Issue #2580, [N3]. The
  * same shape as `Cataclysm.RandomDotPick`, so a test can say which figure it expects.
@@ -3124,6 +3150,11 @@ float UCataclysmSkillTemplate::HitTargets(const TArray<AActor*>& Targets,
 	FCataclysmHitDelivery Delivery;
 	Delivery.CritChancePercent = CritChancePercent;
 
+	// AND THE SHARE OF THE TARGET'S ARMOUR THIS SKILL'S BLOWS IGNORE, for the same reason: the row's, not the
+	// character's. The War Crossbow's Armor Piercing Bolt (issue #2972, slice WS4a, `ArmourIgnored`). Nought for every
+	// other row, which is what every blow carried before.
+	Delivery.NamedArmorPenetrationPercent = Params.ArmourIgnoredPercent;
+
 	// AND WHAT THIS SKILL JUST COST TRAVELS WITH EVERY BLOW IT DEALS, for the
 	// same reason the critical strike chance does: it belongs to the skill
 	// rather than to the character, and `ApplyHit` receives the skill's tags and
@@ -3258,6 +3289,11 @@ float UCataclysmSkillTemplate::HitTargets(const TArray<AActor*>& Targets,
 		// target's own attribute set. `Resolved.bEvaded` is the only way to learn
 		// that the blow never connected.
 		FCataclysmDamageResult Resolved;
+		// THE TARGET'S SHARE OF ITS HEALTH BEFORE THIS BLOW, for a row whose stagger is gated on it (the War Greatsword's
+		// Executioner's Arc, "Enemies above 90% HP are staggered", issue #2972, slice WS4a): asked BEFORE THE HIT, so the
+		// arc's own damage does not decide whether a fresh enemy is staggered. Below nought for every other row.
+		const float HealthShareBeforeBlow =
+			Params.StaggerAbovePercent > 0.0f ? CataclysmSkillTemplateHealth::ShareOf(Target) : -1.0f;
 		// A SKILL THAT COUNTS EVERY HIT AS FROM BEHIND MARKS ITS STRIKER AROUND THE HIT, so From Behind's condition
 		// holds for it whatever the geometry says (the Death trees' slice C6b1, 2026-11-25).
 		UCataclysmAbilitySystemComponent* RearStriker =
@@ -3326,8 +3362,9 @@ float UCataclysmSkillTemplate::HitTargets(const TArray<AActor*>& Targets,
 		if (bLanded)
 		{
 			ApplyStatedAilmentTo(Self, Target, Resolved.DealtToHealth);
-			// AND THE WAR WEAPON SKILLS' MARKS, by the same rule (slice WS1, issue #2972).
-			ApplyStatedHitMarksTo(Self, Target);
+			// AND THE WAR WEAPON SKILLS' MARKS, by the same rule (slice WS1, issue #2972), with the health the target had
+			// before the blow for a gated stagger, and an execute judged on what the blow left (slice WS4a).
+			ApplyStatedHitMarksTo(Self, Target, HealthShareBeforeBlow);
 		}
 
 		// AND ANY RUNNING BUFF THAT REACTS TO A LANDED BLOW IS TOLD, AND WHERE.
@@ -3514,6 +3551,7 @@ float UCataclysmSkillTemplate::ShareTheBlowWithAllies(const TArray<AActor*>& All
 	// `tools/tests/test_generate_datatables.py` holds the two lists of fields to each other.
 	FCataclysmHitDelivery Delivery;
 	Delivery.CritChancePercent = CritChancePercent;
+	Delivery.NamedArmorPenetrationPercent = Params.ArmourIgnoredPercent;
 	Delivery.SkillHealthCostPercent = LastHealthCostPercentOfMaximum;
 	Delivery.MetresMovedBeforeBlow = LastMetresMovedBeforeUse;
 	Delivery.MetresCharged = BlowMetresCharged;
@@ -3575,6 +3613,7 @@ float UCataclysmSkillTemplate::StrikeTheWearerInItsDeployablesBlast(AActor* Wear
 	// `tools/tests/test_generate_datatables.py` holds the two lists of fields to each other.
 	FCataclysmHitDelivery Delivery;
 	Delivery.CritChancePercent = CritChancePercent;
+	Delivery.NamedArmorPenetrationPercent = Params.ArmourIgnoredPercent;
 	Delivery.SkillHealthCostPercent = LastHealthCostPercentOfMaximum;
 	Delivery.MetresMovedBeforeBlow = LastMetresMovedBeforeUse;
 	Delivery.MetresCharged = BlowMetresCharged;
@@ -3913,15 +3952,16 @@ bool UCataclysmSkillTemplate::ApplyStatedAilmentTo(AActor* Self, AActor* Target,
 	return UCataclysmAilments::Apply(Self, Target, *Kind, /*Magnitude=*/FMath::Max(0.0f, Params.AilmentMagnitude), this);
 }
 
-void UCataclysmSkillTemplate::ApplyStatedHitMarksTo(AActor* Self, AActor* Target) const
+void UCataclysmSkillTemplate::ApplyStatedHitMarksTo(AActor* Self, AActor* Target, float HealthShareBeforeBlow) const
 {
 	if (!IsValid(Self) || !IsValid(Target) || UCataclysmSkillEffects::IsDead(Target))
 	{
 		return;
 	}
 	using EKind = UCataclysmAbilitySystemComponent::EPlacedStackKind;
-	if (UCataclysmAbilitySystemComponent* Theirs =
-			Cast<UCataclysmAbilitySystemComponent>(UCataclysmTargeting::AbilitySystemOf(Target)))
+	UCataclysmAbilitySystemComponent* Theirs =
+		Cast<UCataclysmAbilitySystemComponent>(UCataclysmTargeting::AbilitySystemOf(Target));
+	if (Theirs)
 	{
 		// ONE KEY A SKILL, so two skills each remove their own share and a second blow of one skill refreshes its own.
 		if (Params.ArmourRemovedPercent > 0.0f && Params.ArmourRemovedSeconds > 0.0f)
@@ -3935,9 +3975,28 @@ void UCataclysmSkillTemplate::ApplyStatedHitMarksTo(AActor* Self, AActor* Target
 									   Params.DamageTakenIncreasedSeconds, /*Cap=*/1, EKind::DamageTaken);
 		}
 	}
+	// THE STAGGER, GATED WHEN THE ROW SAYS SO (slice WS4a, `StaggerAbovePercent`): only a target whose health was strictly
+	// above the gate before the blow. A caller with no figure from before the blow (below nought) has the target's share
+	// asked now, which for a blow already landed is the share it left.
 	if (Params.StaggerSeconds > 0.0f)
 	{
-		UCataclysmSkillEffects::ApplyStagger(Self, Target, Params.StaggerSeconds);
+		const float Share = Params.StaggerAbovePercent > 0.0f
+			? (HealthShareBeforeBlow >= 0.0f ? HealthShareBeforeBlow : CataclysmSkillTemplateHealth::ShareOf(Target))
+			: -1.0f;
+		if (Params.StaggerAbovePercent <= 0.0f || Share > Params.StaggerAbovePercent)
+		{
+			UCataclysmSkillEffects::ApplyStagger(Self, Target, Params.StaggerSeconds);
+		}
+	}
+
+	// AND THE EXECUTE, JUDGED ON WHAT THE BLOW LEFT (slice WS4a, `KillsBelowPercent`): the War Greatsword's Executioner's
+	// Arc, "Enemies below 5% HP are instantly killed". LAST, so nothing above is laid on a creature it has killed.
+	// `KillIfLeftBelow` kills only when the last blow on the target's record is `Self`'s, the target is alive and strictly
+	// below the share, and `CanBeExecuted` allows it: never a Boss or a Cataclysm Boss (reading 9, ruled 2026-11-28,
+	// "Bosses are exempt, as they are from stun"), and nothing that takes no damage.
+	if (Params.KillsBelowPercent > 0.0f && Theirs)
+	{
+		Theirs->KillIfLeftBelow(Self, Params.KillsBelowPercent);
 	}
 }
 

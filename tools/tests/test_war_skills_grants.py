@@ -69,7 +69,10 @@ def test_every_kind_and_a_signed_or_decimal_figure_is_accepted(grants):
     ("armor:flat:1e3", "'1e3' is not a number"),
     ("armor:flat:nan", "'nan' is not a number"),
     ("armor:flat", "is not stat:kind:value"),
-    ("armor:flat:5:6", "is not stat:kind:value"),
+    # A FOURTH PART IS READ SINCE SLICE WS4a (`per=`, `when=` or `scope=`), so four parts that are none of those are
+    # refused for that, and five for not being an entry at all.
+    ("armor:flat:5:6", "its fourth part is not per=, when= or scope="),
+    ("armor:flat:5:6:7", "is not stat:kind:value"),
     ("armor:flat:0", "grants nothing"),
     ("armor:flat:5, armor:flat:6", "names armor:flat twice"),
     (",", "names nothing"),

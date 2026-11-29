@@ -103,7 +103,11 @@ SHAPE_PARAMS: dict[str, tuple[str, ...]] = {
                # 2026-11-28 with the War weapon skills' slice WS3 (issue #2972:
                # Proximity Mine, Snare Line, Impaler, Gut Wire). No enemy
                # ability places a trap.
-               "PlacesTrap", "TriggerRadius", "ArmingSeconds"),
+               "PlacesTrap", "TriggerRadius", "ArmingSeconds",
+               # Executioner's Arc's execute and gated stagger, and a share of
+               # armour each blow ignores, joined on 2026-11-29 with slice WS4a
+               # (issue #2972). No enemy ability uses them.
+               "KillsBelowPercent", "StaggerAbovePercent", "ArmourIgnored"),
     # A PROJECTILE MAY REPEAT since 2026-09-01. Butcher's Bill throws thirty
     # axes over ten seconds, which needs the Count, Duration and Interval a
     # Summon has always had. No enemy ability uses them on a projectile yet.
@@ -131,7 +135,10 @@ SHAPE_PARAMS: dict[str, tuple[str, ...]] = {
                    # it and a trap where each throw lands joined the same
                    # slice (Artillery Barrage). No enemy ability uses them.
                    "CastDelay", "ScatterRadius", "LeavesTrapWhereItLands",
-                   "TrapBlastRadius"),
+                   "TrapBlastRadius",
+                   # Armor Piercing Bolt's share of armour ignored joined with
+                   # slice WS4a (issue #2972). No enemy ability uses it.
+                   "ArmourIgnored"),
     # `Interval` joined on 2026-09-02 with the Spear's Held Fast, which is
     # the first self buff that repeats. No enemy ability states it yet.
     # `HoldsFervour` joined on 2026-11-24 with slice DS3 (the Death draft's N8,
@@ -149,7 +156,11 @@ SHAPE_PARAMS: dict[str, tuple[str, ...]] = {
     "SelfBuff": ("Duration", "Interval", "Radius", "RangeIncrease",
                  "HoldsFervour", "MeleeReachMetres", "EveryBlow",
                  "StrikesOnCritical", "Grants", "KillRefreshesDuration",
-                 "Taunts"),
+                 "Taunts",
+                 # Iron Skin's stagger turned into a damage bonus joined on
+                 # 2026-11-29 with slice WS4a (issue #2972). No enemy ability
+                 # uses it.
+                 "StaggerBecomesDamage", "StaggerBecomesDamageSeconds"),
     # `MaxTargets` JOINED ON 2026-09-01, and the engine had always read it: all
     # three movement modes that hit anything hand it straight to the targeting
     # search. The Spear's Nail Down impales "the first enemy you reach" where the

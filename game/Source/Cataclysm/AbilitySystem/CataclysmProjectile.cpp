@@ -304,6 +304,10 @@ ACataclysmProjectile* ACataclysmProjectile::Fire(
 		// AND THE AILMENT ITS ROW STATES, read off the firing skill here rather than added to the argument list above,
 		// so the three places that fire a shot carry it without each being told. Issue #2580, [N1].
 		Projectile->StatedAilment = Firing->Params.Ailment;
+
+		// AND THE SHARE OF ARMOUR ITS ROW'S BLOWS IGNORE, read the same way and for the same reason: the War Crossbow's
+		// Armor Piercing Bolt (issue #2972, slice WS4a, `ArmourIgnored`). Nought for every other row.
+		Projectile->ArmourIgnoredPercent = Firing->Params.ArmourIgnoredPercent;
 	}
 	Projectile->bBurns = bInBurns;
 
@@ -660,6 +664,10 @@ void ACataclysmProjectile::HitOne(AActor* Target)
 	FCataclysmHitDelivery Delivery;
 	Delivery.CritChancePercent = CritChancePercent;
 
+	// AND THE SHARE OF THE TARGET'S ARMOUR ITS ROW'S BLOWS IGNORE, copied when it was fired (issue #2972, slice WS4a,
+	// Armor Piercing Bolt). Nought for every other shot, and for every creature's.
+	Delivery.NamedArmorPenetrationPercent = ArmourIgnoredPercent;
+
 	// AND WHAT THE FIRING SKILL COST, carried since it was fired for the same
 	// reason the chance above is. A projectile lands after the skill that
 	// fired it has finished, so asking the character at impact would credit
@@ -881,6 +889,7 @@ void ACataclysmProjectile::StrikeTheWearerInItsBlast(AActor* Wearer, int32 Conta
 	// to each other.
 	FCataclysmHitDelivery Delivery;
 	Delivery.CritChancePercent = CritChancePercent;
+	Delivery.NamedArmorPenetrationPercent = ArmourIgnoredPercent;
 	Delivery.SkillHealthCostPercent = SkillHealthCostPercent;
 	Delivery.Skill = FiringSkill;
 	Delivery.SkillRowWithNoSkill = FiringSkillRow;

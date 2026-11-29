@@ -608,6 +608,13 @@ public:
 	FString StatedAilment;
 
 	/**
+	 * The share of a target's armour each of its contacts ignores: the firing row's `ArmourIgnored=`, copied when it is
+	 * fired, or nought. Carried on each contact's delivery as `NamedArmorPenetrationPercent`. The War Crossbow's Armor
+	 * Piercing Bolt (issue #2972, slice WS4a). PUBLIC, as `StatedAilment` beside it is, so a test can read what was copied.
+	 */
+	float ArmourIgnoredPercent = 0.0f;
+
+	/**
 	 * What its contacts pinned, in the order they were pinned. Read by `UCataclysmProjectileSkill::
 	 * OnProjectileFinished`, which binds them into one line when the firing row states `OnDeath=Release`, as
 	 * `HitTargets` binds a beam's. Issue #2580, ruled 2026-11-17.

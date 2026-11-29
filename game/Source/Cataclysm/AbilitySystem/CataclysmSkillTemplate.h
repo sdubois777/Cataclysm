@@ -1406,8 +1406,12 @@ public:  // THE STATED AILMENT AND THE WAR WEAPON SKILLS' MARKS, public so `Cata
 	 * The War weapon skills' marks on a landed blow (slice WS1, issue #2972): the armour removed (W3), the damage taken
 	 * increased (W4), each a placed stack on `Target` keyed by this skill, and the Staggered state (W5). Nothing for a
 	 * row stating none, or a target missing or dead. Laid wherever the stated ailment is.
+	 *
+	 * AND SINCE SLICE WS4a, the stagger gated on `StaggerAbovePercent`, judged on `HealthShareBeforeBlow` (the target's
+	 * health as a percent of its maximum before the blow; below nought asks it now), and last the execute,
+	 * `KillsBelowPercent`, judged on what the blow left. Executioner's Arc.
 	 */
-	void ApplyStatedHitMarksTo(AActor* Self, AActor* Target) const;
+	void ApplyStatedHitMarksTo(AActor* Self, AActor* Target, float HealthShareBeforeBlow = -1.0f) const;
 protected:
 
 	/**

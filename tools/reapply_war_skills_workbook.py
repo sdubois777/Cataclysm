@@ -68,8 +68,14 @@ ApplyError = death.ApplyError
 #: `LeavesTrapWhereItLands=1` on a scattered rack, each with `TrapBlastRadius`), the coordinating session's shared piece A;
 #: `CastDelay`, a cast resolved at a marked point after a delay, its shared piece B; and `Scatter`, a rack thrown over
 #: the marked area (`ScatterRadius`). Vanishing Trap and Worldbreaker share A and B and need more; they are not listed.
+#: Slice WS4a, by the WS4 plan's numbering (`.claude/windows/ws4_plan.md`, accepted by the coordinating session 2026-11-29
+#: under the owner's "Build all as written"): P1, `cannot_walk` in `Grants` (Fortify); P2, a `Grants` entry's fourth part
+#: `per=`, `when=` or `scope=`; P3, Iron Skin's shorter staggers -- built as `debuff_duration_taken` joining `Grants`,
+#: scoped to `State.Staggered`, not the plan's new stat; P4, a stagger turned into a timed damage bonus
+#: (`StaggerBecomesDamage`); P10, an execute and a stagger gated on health (`KillsBelowPercent`, `StaggerAbovePercent`);
+#: P11, armour ignored (`ArmourIgnored`).
 BUILT = frozenset({"W1", "W2", "W3", "W4", "W5", "W12", "W10", "W6", "W11", "WallImpact", "ThrownRecall", "W9",
-                   "HeavyArmour", "W8", "LeftTrap", "CastDelay", "Scatter"})
+                   "HeavyArmour", "W8", "LeftTrap", "CastDelay", "Scatter", "P1", "P2", "P3", "P4", "P10", "P11"})
 #: W12, a dash BACKWARD from where the player aims, joined during slice WS1: Recoil Dash's "propel yourself backward 6
 #: meters". The existing Blink goes toward the aim, which would make a 6 m gap-closer, shorter than every Movement skill
 #: before it, and three enemy designs are measured against the shortest gap-closer (`test_enemy_abilities.py`).
@@ -77,8 +83,10 @@ BUILT = frozenset({"W1", "W2", "W3", "W4", "W5", "W12", "W10", "W6", "W11", "Wal
 #: Throw without a W number.
 #: `HeavyArmour` is a third such addition, Sundering Arc's bonus, which the plan's WS2 row names without a W number.
 #: `LeftTrap`, `CastDelay` and `Scatter` are slice WS3's pieces for Grapple and Artillery Barrage, named above.
+#: P1 to P21 are the WS4 plan's 21 new pieces, by its section 1; the slices after WS4a build the rest.
 KNOWN_PIECES = frozenset({f"W{n}" for n in range(1, 13) if n != 7}
-                         | {"WallImpact", "ThrownRecall", "HeavyArmour", "LeftTrap", "CastDelay", "Scatter"})
+                         | {"WallImpact", "ThrownRecall", "HeavyArmour", "LeftTrap", "CastDelay", "Scatter"}
+                         | {f"P{n}" for n in range(1, 22)})
 
 WEAPON, DAMAGE, SLOT = "Weapon Type", "Damage Type", "Slot"
 DESCRIPTION, SHAPE, PARAMS, DAMAGE_PERCENT = "Skill Description", "Shape", "Shape Params", "Damage Percent"
@@ -318,6 +326,59 @@ ROWS: tuple[WarRow, ...] = (
            "DamageTakenIncreasedDuration=5", needs=("W4",),
            reword=("reducing their movement speed by 60% and attack speed by 40% for 5 seconds.",
                    "making them move and attack 50% slower for 5 seconds.")),
+    # ---- Slice WS4a (the WS4 plan, accepted 2026-11-29): the owner's "Build all as written" for Fortify, Iron Skin and
+    # Combat Stance, and "Accept, minions=allies" for Executioner's Arc, Armor Piercing Bolt and Flaying Lash. Every
+    # reworded sentence is the coordinating session's CONFIRMED SENTENCES of 2026-11-29, verbatim.
+    # FORTIFY: "physical damage" read as damage from War skills (decision #1001: the game has no physical type), the
+    # sentence reworded so it names no type that does not exist; "You cannot move" is walking (`cannot_walk`, P1), a
+    # movement skill still allowed (a judgement). Each "by N%" on a rating is increased, as Battle Rage's.
+    WarRow("2H Crossbow", "Support", "SelfBuff",
+           "Duration=10; Grants=armor:increased:25,damage:increased:20:scope=Element.War,attack_speed:increased:50,"
+           "cannot_walk:flat:1",
+           needs=("W6", "P1", "P2"),
+           reword=("Brace your crossbow and dig in, increasing your armor by 25% and your physical damage by 20% for 10 "
+                   "seconds. You cannot move while braced but your attack speed is increased by 50%.",
+                   "Brace your crossbow and dig in, increasing your armor by 25% and your damage from War skills by 20% "
+                   "for 10 seconds. You cannot move while braced but your attack speed is increased by 50%.")),
+    # COMBAT STANCE, as written: "increasing your block chance by 20%" is 20 points of block chance (a chance is already a
+    # percentage), "reducing incoming damage by 10%" a `more` of -10 on damage taken, as Warcry's "less" is, and "bonus
+    # damage equal to your current block chance percentage" 1% increased damage for each whole point of the Block Chance
+    # attribute, read at each blow, the stance's own 20 included (P2's `per=`; judgements of the plan).
+    WarRow("Sword", "Support", "SelfBuff",
+           "Duration=8; Grants=block_chance:flat:20,damage_taken:more:-10,damage:increased:1:per=block_chance",
+           needs=("W6", "P2")),
+    # IRON SKIN, as written, by the coordinating session's reading of 2026-11-29: armour 30% increased; staggers on the
+    # caster last 40% as long (`debuff_duration_taken` increased by -60, scoped to `State.Staggered`, P2 and P3); and a
+    # stagger that would land is turned into 10% increased damage for 3 seconds ONLY WHILE THAT BONUS IS NOT RUNNING (P4).
+    WarRow("Fist", "Support", "SelfBuff",
+           "Duration=10; Grants=armor:increased:30,debuff_duration_taken:increased:-60:scope=State.Staggered; "
+           "StaggerBecomesDamage=10; StaggerBecomesDamageSeconds=3",
+           needs=("W6", "P2", "P3", "P4")),
+    # EXECUTIONER'S ARC, as written: a 180 degree cone of 4 m (Sundering Arc's reach, a judgement); a target the blow
+    # leaves below 5% health is killed, never a boss (reading 9), judged after the blow; one above 90% before the blow is
+    # staggered for 1.5 seconds (W5, P10).
+    WarRow("Greatsword", "Heavy", "Strike", "Radius=4; Angle=180; KillsBelowPercent=5; Stagger=1.5; StaggerAbovePercent=90",
+           needs=("W5", "P10")),
+    # ARMOR PIERCING BOLT: the overcharge dropped (the owner's "Accept, minions=allies") and "physical" dropped (decision
+    # #1001); the bolt is Siege Bolt's, the same family's: Range 14, Radius 0.5, Speed 3000 (a judgement).
+    WarRow("Crossbow", "Heavy", "Projectile", "Range=14; Radius=0.5; Speed=3000; ArmourIgnored=40",
+           needs=("P11",),
+           reword=("Fire a specially crafted bolt that ignores 40% of the target's armor, dealing heavy physical damage. "
+                   "If the bolt hits a gadget or trap you own, it overcharges it — the next time that gadget or trap "
+                   "fires it deals 50% bonus damage.",
+                   "Fire a specially crafted bolt that ignores 40% of the target's armor, dealing heavy damage.")),
+    # FLAYING LASH: Weaken in place of the disarm (the owner's "Accept, minions=allies"). One target up to 6 m away in a
+    # 30 degree cone, Rending Strike's (a judgement); the bleed at double its normal damage is W2's `AilmentMagnitude=2`;
+    # the Weaken is the Status Effects row's own figure for 2 seconds (no magnitude is stated).
+    WarRow("Whip", "Heavy", "Strike",
+           "Radius=6; Angle=30; MaxTargets=1; Ailment=Bleed; AilmentMagnitude=2; Effect=Weaken; EffectDuration=2",
+           needs=("W2",),
+           reword=("Crack your whip with full force against a target up to 6 meters away, dealing heavy damage and "
+                   "applying bleed at double its normal damage. The force of the blow also disarms the target, knocking "
+                   "their weapon aside for 2 seconds.",
+                   "Crack your whip with full force against a target up to 6 meters away, dealing heavy damage and "
+                   "applying bleed at double its normal damage. The force of the blow also Weakens the target for 2 "
+                   "seconds.")),
 )
 
 

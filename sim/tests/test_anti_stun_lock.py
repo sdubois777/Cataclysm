@@ -758,7 +758,9 @@ class TestTheDisplacementRuleMatchesTheSkillTable:
         Three things say "knock" and are not a displacement, and each is
         excluded for its own reason. "cannot be knocked back" and "immune to"
         are a skill preventing displacement rather than applying it; "knocking
-        their weapon aside" is Flaying Lash's disarm; "knocked down" is the
+        their weapon aside" was Flaying Lash's disarm, which the War weapon
+        skills' slice WS4a reworded to a Weaken (issue #2972), so no row says it
+        now and its exclusion below matches nothing; "knocked down" is the
         knockdown, which the rule above covers instead.
         """
         import re
