@@ -107,10 +107,37 @@ WS4 list.
   not widened by area of effect. Its mines are armed at placement, though a player's Delayed Fuse and arming-speed rows
   still change that, as they change Gut Wire's.
 
-### NOT YET MEASURED
+### WINDOW ws3-w1, 2026-11-29: WHAT RAN, IN ORDER, EVERY FIGURE REGISTERED BEFORE ITS RUN
 
-Not compiled or run in Unreal. Its window builds first and regenerates `DT_WeaponSkills` in the editor. The Artillery
-Barrage logging test's figures will be from a TEST WORLD, not the packaged game. Each figure is added here once it runs.
+1. **At 75fae5448 the build succeeded and `Cataclysm.WarSkills.` gave 31 of 33**: both Artillery Barrage tests counted
+   the 1 s delay from the press. It begins when the swing connects (ruled above); the tests now measure the wind-up
+   (c561db620). The window waited for two other windows (the passive tree, the minion leash) and their merges.
+2. **At 49c14a962** (development 7a2d6904d merged in): Python `1 failed, 9977 passed, 10 skipped` (the stale asset hash);
+   the build, 0 warning or error lines; `Cataclysm.WarSkills.` `33 tests performed, 33 succeeded, 0 failed`; the swing's
+   wind-up MEASURED at 0.45 s.
+3. **`DT_WeaponSkills` rebuilt in the editor** (361028269): that asset and `datatable_asset_sources.json` only.
+4. **At 361028269**: the Python of record `9978 passed, 10 skipped` (JUnit 9988 tests, no failures), ruff clean; the whole
+   Unreal suite `6224 tests performed, 6224 succeeded, 0 failed`, 67 skipped halves,
+   `898 written and deleted, 0 left behind`.
+5. **The Artillery Barrage logging test, FROM A TEST WORLD, NOT THE PACKAGED GAME**: 18 traps placed, 18 standing, 18
+   armed; 240 rounds of `StepSkillTrap` on the 18 traps (4320 calls, 60 s of play at the 0.25 s step) took 17.525 ms, 0.00406
+   ms a call; `RunClock` over 10 s of world time took 22.567 ms with 18 traps standing. A figure on record, no threshold.
+6. **Proof A, PROVED, but NOT AS PREDICTED**: one call, prefix `Cataclysm.WarSkills.`, seven breaks (a row trap casting
+   nothing; its row's trigger radius ignored; its arming time doubled; the pull test made never true; the departure trap
+   at the arrival; the cast delay times 0; the scatter radius times 0). With the breaks in, 33 performed, 23 succeeded and
+   **10** failed, against **9** registered: the nine named, and
+   `ArtilleryBarrageLogsTheTrapsStandingAndWhatTheirStepsCost`. The prediction was made before the Barrage tests were
+   fixed to measure the wind-up; since that fix the logging test waits for the use to be waiting out its delay, and with
+   the delay times 0 that wait never ends and its bound fails the test. The prediction was not updated when the test
+   changed. Restored: 33 of 33.
+7. **Proof B, PROVED as predicted**: the centring guard alone, prefix
+   `Cataclysm.WarSkills.ARowTrapThatDoesNotPullStillStrikesAroundTheEnemyThatSetItOff`, one break (every row-trap strike
+   cast from the trap): 1 performed, 1 failed, restored 1 of 1. It is separate because Proof A's first break stops every
+   row trap casting, which hides this guard's evidence there.
+
+**Not covered**: the parsers (the Python generator tests cover the same refusals); the press placing a trap and swinging
+nothing; the logging test's timings, a figure from a test world; the trigger-radius break's effect on the trigger test,
+which the no-cast break hides there; Scattershot and Trail of Wire not copying a row trap (the known gap above).
 
 ---
 
