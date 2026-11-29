@@ -22,6 +22,15 @@
 #include "GameFramework/PlayerState.h"
 #include "GameplayEffect.h"
 #include "Misc/ScopeExit.h"
+#include "Blueprint/WidgetTree.h"
+#include "Components/Button.h"
+#include "Components/PanelWidget.h"
+#include "Components/TextBlock.h"
+#include "Kismet/GameplayStatics.h"
+#include "Save/CataclysmSaveStorage.h"
+#include "Save/CataclysmSaveWriter.h"
+#include "Tests/CataclysmSaveExampleRecord.h"
+#include "Tests/CataclysmTestSkip.h"
 #include "Tests/CataclysmTestWorld.h"
 
 /**
@@ -705,6 +714,151 @@ bool FCataclysmPauseFrameTest::RunTest(const FString&)
 
 	TestTrue(TEXT("a paused frame takes no material"), bLyingAfterAPausedFrame);
 	TestFalse(TEXT("CONTROL: a running frame takes it"), bLyingAfterARunningFrame);
+	return true;
+}
+
+namespace CataclysmPauseTest
+{
+	/** The text on a pause screen button, found by its name; empty when the button or its label is missing. */
+	FString PauseButtonText(const UCataclysmPauseScreenWidget* Screen, const FName Name)
+	{
+		const UButton* Button = Screen && Screen->WidgetTree ? Cast<UButton>(Screen->WidgetTree->FindWidget(Name)) : nullptr;
+		const UTextBlock* Label = Button ? Cast<UTextBlock>(Button->GetContent()) : nullptr;
+		return Label ? Label->GetText().ToString() : FString();
+	}
+}
+
+/**
+ * The pause screen has two buttons, Resume and, under it, Quit to Desktop, each with its words. Issue #2986, the owner,
+ * 2026-11-28: "throw in a exit button into the esc screen ... so I can close the game without alt f4". The tree is built
+ * as the screen builds it before it is drawn; a test has no Slate to draw it. Prints "PAUSE BUTTONS".
+ */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmPauseTwoButtonsTest,
+	"Cataclysm.Pause.ThePauseScreenHasResumeAndQuitToDesktop",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmPauseTwoButtonsTest::RunTest(const FString&)
+{
+	using namespace CataclysmPauseTest;
+
+	UCataclysmPauseScreenWidget* Screen = NewObject<UCataclysmPauseScreenWidget>();
+	if (!TestNotNull(TEXT("set-up: a pause screen"), Screen) || !TestTrue(TEXT("set-up: it initialises"), Screen->Initialize()))
+	{
+		return false;
+	}
+	Screen->BuildTreeIfNeeded();
+
+	const FString Resume = PauseButtonText(Screen, UCataclysmPauseScreenWidget::ResumeButtonName);
+	const FString Quit = PauseButtonText(Screen, UCataclysmPauseScreenWidget::QuitButtonName);
+	const UWidget* ResumeButton = Screen->WidgetTree->FindWidget(UCataclysmPauseScreenWidget::ResumeButtonName);
+	const UWidget* QuitButton = Screen->WidgetTree->FindWidget(UCataclysmPauseScreenWidget::QuitButtonName);
+	const UPanelWidget* Column = ResumeButton ? ResumeButton->GetParent() : nullptr;
+	const int32 ResumeAt = Column ? Column->GetChildIndex(ResumeButton) : -1;
+	const int32 QuitAt = Column && QuitButton ? Column->GetChildIndex(QuitButton) : -1;
+	AddInfo(FString::Printf(TEXT("PAUSE BUTTONS: '%s' at %d, '%s' at %d"), *Resume, ResumeAt, *Quit, QuitAt));
+
+	TestEqual(TEXT("the first button says Resume"), Resume, FString(UCataclysmPauseScreenWidget::ResumeText));
+	TestEqual(TEXT("the second says Quit to Desktop"), Quit, FString(TEXT("Quit to Desktop")));
+	TestEqual(TEXT("which is the screen's own word for it"), Quit, FString(UCataclysmPauseScreenWidget::QuitText));
+	TestTrue(TEXT("and it sits under Resume, in the same column"), ResumeAt >= 0 && QuitAt == ResumeAt + 1);
+	return true;
+}
+
+/**
+ * Quit to Desktop asks the engine to quit, and writes no save of its own: the save design keeps "what the last write
+ * held" on a quit. A test cannot let the editor exit, so the quit goes through `QuitHookForTests`. With an 8 MB save
+ * write running when Quit is pressed, the quit waits for it and is asked for with none running. CONTROL: with no write
+ * running the quit is asked for at once. Issue #2986; the 2-second limit ruled by the coordinating session. Prints
+ * "QUIT".
+ */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmPauseQuitTest,
+	"Cataclysm.Pause.QuitToDesktopWaitsForASaveWriteAndAsksTheEngineToQuit",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmPauseQuitTest::RunTest(const FString&)
+{
+	int32 Calls = 0;
+	int32 RunningWhenAsked = -1;
+	UCataclysmPauseScreenWidget::QuitHookForTests = [&Calls, &RunningWhenAsked](const int32 Running)
+	{
+		++Calls;
+		RunningWhenAsked = Running;
+	};
+	ON_SCOPE_EXIT { UCataclysmPauseScreenWidget::QuitHookForTests = nullptr; };
+
+	UCataclysmPauseScreenWidget* Screen = NewObject<UCataclysmPauseScreenWidget>();
+	if (!TestNotNull(TEXT("set-up: a pause screen"), Screen))
+	{
+		return false;
+	}
+
+	// NOTHING RUNNING FIRST: anything another test left writing is let finish.
+	const double SettleBy = FPlatformTime::Seconds() + 30.0;
+	while (FCataclysmSaveStorage::NumWritesInFlight() > 0 && FPlatformTime::Seconds() < SettleBy)
+	{
+		FPlatformProcess::Sleep(0.01f);
+	}
+	if (!TestEqual(TEXT("set-up: no save write is running"), FCataclysmSaveStorage::NumWritesInFlight(), 0))
+	{
+		return false;
+	}
+
+	// CONTROL: NO WRITE RUNNING, so the quit is asked for at once.
+	const double ControlStart = FPlatformTime::Seconds();
+	const int32 ControlReturned = Screen->PressQuit();
+	const double ControlSeconds = FPlatformTime::Seconds() - ControlStart;
+	const int32 ControlCalls = Calls;
+	const int32 ControlRunning = RunningWhenAsked;
+
+	// A WRITE RUNNING: an 8 MB record handed to the save pipe just before the press.
+	const FString Slot =
+		FString::Printf(TEXT("Cataclysm_PauseQuitTest_%s"), *FGuid::NewGuid().ToString(EGuidFormats::Digits));
+	UCataclysmSaveExampleRecord* Record = NewObject<UCataclysmSaveExampleRecord>();
+	Record->SchemaVersion = UCataclysmSaveExampleRecord::SchemaVersionNow;
+	Record->Label = FString::ChrN(8 * 1024 * 1024, TEXT('x'));
+	FString Error;
+	const bool bQueued =
+		FCataclysmSaveStorage::WriteToSlotAsync(Record, Slot, UCataclysmSaveWriter::UserIndex, nullptr, Error);
+	const int32 RunningBefore = FCataclysmSaveStorage::NumWritesInFlight();
+	const double Start = FPlatformTime::Seconds();
+	const int32 Returned = Screen->PressQuit();
+	const double Waited = FPlatformTime::Seconds() - Start;
+	const bool bSlotWritten = UGameplayStatics::DoesSaveGameExist(Slot, UCataclysmSaveWriter::UserIndex);
+	ON_SCOPE_EXIT
+	{
+		const double GiveUpAt = FPlatformTime::Seconds() + 30.0;
+		while (FCataclysmSaveStorage::HasAWriteInFlight(Slot) && FPlatformTime::Seconds() < GiveUpAt)
+		{
+			FPlatformProcess::Sleep(0.01f);
+		}
+		UGameplayStatics::DeleteGameInSlot(Slot, UCataclysmSaveWriter::UserIndex);
+	};
+
+	AddInfo(FString::Printf(TEXT("QUIT: with nothing running, asked %d time(s) after %.3f s with %d running (returned %d); "
+								 "with an 8 MB write queued (%s) and %d running at the press, asked %d time(s) after "
+								 "waiting %.3f s with %d running (returned %d); the slot written %s"),
+							ControlCalls, ControlSeconds, ControlRunning, ControlReturned,
+							bQueued ? TEXT("yes") : *Error, RunningBefore, Calls - ControlCalls, Waited,
+							RunningWhenAsked, Returned, bSlotWritten ? TEXT("yes") : TEXT("NO")));
+
+	TestEqual(TEXT("CONTROL: with no write running, Quit asks the engine to quit once"), ControlCalls, 1);
+	TestEqual(TEXT("CONTROL: with none running"), ControlRunning, 0);
+	TestTrue(TEXT("CONTROL: at once, well inside the limit"),
+			 ControlSeconds < UCataclysmPauseScreenWidget::QuitWaitsForSavesSeconds / 2.0);
+	if (!TestTrue(TEXT("set-up: the 8 MB write was queued"), bQueued))
+	{
+		return false;
+	}
+	TestEqual(TEXT("with a write running, Quit still asks the engine to quit once"), Calls - ControlCalls, 1);
+	if (RunningBefore == 0)
+	{
+		CataclysmTestSkip::ReportSkippedHalf(*this, TEXT("the 8 MB write had finished before Quit was pressed, so the "
+														 "wait for a running write was NOT exercised on this run."));
+		return true;
+	}
+	TestEqual(TEXT("and asks only once the write has finished: none running"), RunningWhenAsked, 0);
+	TestEqual(TEXT("and says so"), Returned, 0);
+	TestTrue(TEXT("and the write it waited for landed"), bSlotWritten);
 	return true;
 }
 
