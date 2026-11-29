@@ -2,6 +2,128 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-11-29 — The War weapon skills, slice WS4a: a self buff can root, scope and convert, a strike can execute, a bolt can ignore armour, and six more War skills work (issue #2972)
+
+**Affects:** `CataclysmSkillShape.h` and `.cpp` (the keys), `CataclysmSkillTemplates.h` and `.cpp` (the `Grants` parts
+`per=`, `when=` and `scope=`; the stagger conversion), `CataclysmSkillTemplate.h` and `.cpp` (the execute, the gated
+stagger, the armour ignored by a blow), `CataclysmSkillEffects.cpp` (`cannot_walk` read by `PawnCannotWalk`),
+`CataclysmAbilitySystemComponent.cpp` (a boss is never executed), `CataclysmProjectile.cpp` (a bolt's armour ignored),
+`tools/generate_datatables.py` and `sim/cataclysm_sim/enemy_abilities.py` (the keys, checked),
+`tools/reapply_war_skills_workbook.py` and `docs/All_Things_Cataclysm.xlsx` (the rows and three reworded sentences),
+`game/Data/WeaponSkills.csv`, the tests in `CataclysmWarSkillsTests.cpp`, and `tools/tests/test_war_skills_ws4a.py`.
+
+Part of issue #2972, which stays open for slices WS4b, WS4c and WS4d.
+
+### What changes in play
+
+| Skill | Row | What it does now |
+|---|---|---|
+| Fortify (`War_2H_Crossbow_Support`) | SelfBuff | 10 s: armour 25% increased, damage from War skills 20% increased, attack speed 50% increased, and the caster cannot walk |
+| Combat Stance (`War_Sword_Support`) | SelfBuff | 8 s: 20 points of block chance, 10% less damage taken, and 1% increased damage for each point of block chance |
+| Iron Skin (`War_Fist_Support`) | SelfBuff | 10 s: armour 30% increased, staggers on the caster 60% reduced in duration; a stagger that would land while the bonus is not running becomes 10% increased damage for 3 s |
+| Executioner's Arc (`War_Greatsword_Heavy`) | Strike | a 180 degree cone of 4 m; a target the blow leaves below 5% health is killed, never a boss; a target above 90% health before the blow is staggered 1.5 s |
+| Armor Piercing Bolt (`War_Crossbow_Heavy`) | Projectile | a bolt to 14 m that ignores 40% of its target's armour |
+| Flaying Lash (`War_Whip_Heavy`) | Strike | one target up to 6 m in a 30 degree cone; bleed at double its normal damage; Weaken for 2 s |
+
+The cells, as `game/Data/WeaponSkills.csv` holds them:
+
+- Fortify: `Duration=10; Grants=armor:increased:25,damage:increased:20:scope=Element.War,attack_speed:increased:50,cannot_walk:flat:1`
+- Combat Stance: `Duration=8; Grants=block_chance:flat:20,damage_taken:more:-10,damage:increased:1:per=block_chance`
+- Iron Skin: `Duration=10; Grants=armor:increased:30,debuff_duration_taken:increased:-60:scope=State.Staggered; StaggerBecomesDamage=10; StaggerBecomesDamageSeconds=3`
+- Executioner's Arc: `Radius=4; Angle=180; KillsBelowPercent=5; Stagger=1.5; StaggerAbovePercent=90`
+- Armor Piercing Bolt: `Range=14; Radius=0.5; Speed=3000; ArmourIgnored=40`
+- Flaying Lash: `Radius=6; Angle=30; MaxTargets=1; Ailment=Bleed; AilmentMagnitude=2; Effect=Weaken; EffectDuration=2`
+
+### The rulings, verbatim
+
+- **The owner, 2026-11-28, on the WS4 list: "Build all as written".** All nine built as their current sentences say, no
+  simplification: Fortify, Iron Skin, Braced Guard, Combat Stance, Phalanx Stance, Skull Splitter, Worldbreaker,
+  Vanishing Trap, Death by a Thousand Cuts. Where a sentence contradicts itself or asks what the engine cannot do as
+  worded, the narrowest reading that keeps every clause, as a judgement to rule.
+- **The owner, 2026-11-28, on the one-off mechanics: "Accept, minions=allies"** (Executioner's Arc, Armor Piercing Bolt
+  without its overcharge, Flaying Lash with Weaken in place of the disarm).
+- **The coordinating session, 2026-11-29, on the WS4 plan:**
+  - "IRON SKIN ACCEPTED: convert a stagger into 10% increased damage for 3 s only while that bonus is not running; a
+    stagger during the 3 s lands at 40% of its length and does not refresh the bonus."
+  - "FORTIFY'S 'physical damage' ACCEPTED as War-scoped damage, a judgement citing decision #1001; reword to 'damage
+    from War skills' (the sentence must not name a type that does not exist)."
+- **The coordinating session's confirmed sentences, 2026-11-29**, written through the re-apply script:
+  - Fortify: "Brace your crossbow and dig in, increasing your armor by 25% and your damage from War skills by 20% for 10
+    seconds. You cannot move while braced but your attack speed is increased by 50%."
+  - Armor Piercing Bolt ("physical" dropped, decision #1001): "Fire a specially crafted bolt that ignores 40% of the
+    target's armor, dealing heavy damage."
+  - Flaying Lash: "Crack your whip with full force against a target up to 6 meters away, dealing heavy damage and
+    applying bleed at double its normal damage. The force of the blow also Weakens the target for 2 seconds."
+- **The coordinating session, 2026-11-29, on the WS4a code (9ceaf6532): ACCEPTED**, with:
+  - "P3 ADDITIVE, ruled as the coordinator's judgement: 'reducing stagger duration by 60%' is a reduction in the
+    increased/reduced bucket (as Path of Exile treats duration modifiers, and as the ruled mapping treats a rating 'by
+    N%')."
+
+### Iron Skin's 60% is additive, and that is not a bug
+
+Iron Skin's "reducing stagger duration by 60%" is `debuff_duration_taken` increased by -60, in the same additive bucket
+as every other increase or reduction to how long a debuff lasts on its target. **Example: a character with Masochist's
++50 to debuff duration taken who casts Iron Skin has a net of +50 - 60 = -10, so a stagger lasts 90% of its length,
+not 40%.** Iron Skin does not override other modifiers; they add.
+
+### The judgements, labelled
+
+| Skill | Judgement |
+|---|---|
+| Fortify | "You cannot move" means **walking only** (`cannot_walk`, read by `PawnCannotWalk`); a movement skill is still allowed. Ruled by the coordinating session: "cannot move" means walking only. |
+| Fortify | Each "by N%" on a rating is increased, as Battle Rage's is. |
+| Combat Stance | "Increasing your block chance by 20%" is 20 points of block chance, since a chance is already a percentage. |
+| Combat Stance | "Reducing incoming damage by 10%" is a `more` of -10 on damage taken, as Warcry's "less" is. |
+| Combat Stance | "Bonus damage equal to your current block chance percentage" is 1% increased damage for each whole point of block chance, read at each blow, the stance's own 20 included. |
+| Iron Skin | The stagger cut is scoped to `State.Staggered`, so it shortens staggers and no other debuff. |
+| Executioner's Arc | The cone's reach is 4 m, Sundering Arc's. |
+| Executioner's Arc | The kill reads the health the blow leaves; the stagger gate reads the health before the blow. |
+| Executioner's Arc | A boss is never executed. |
+| Armor Piercing Bolt | The bolt is Siege Bolt's, the same family's: Range 14, Radius 0.5, Speed 3000. |
+| Flaying Lash | One target in a 30 degree cone to 6 m, Rending Strike's shape. |
+| Flaying Lash | The Weaken is the Status Effects row's own figure, for 2 s; no magnitude is stated. |
+
+### Open: "physical damage" in other War sentences
+
+The sweep of the War rows' sentences for "physical damage" (2026-11-29). Armor Piercing Bolt and Fortify were reworded
+in WS4. **Ten remain OPEN and are not changed by this slice**: Impaler and Snare Line (both sentences ruled verbatim in
+WS3, so a ruling here reopens them), Vanishing Trap (unchanged by ruling), Catapult Stone, Bolt Turret, Proximity Mine,
+Bolas, Ballista, Skirmish and Artillery Strike.
+
+### Evidence (window ws4a-w1, every figure registered before its run)
+
+1. At edc488ea7 (WS4a with the Demonic Guide's logging branch merged): build `Succeeded - 100 actions, 90 files
+   compiled`, 0 warning or error lines; `Cataclysm.WarSkills.` `42 tests performed, 42 succeeded, 0 failed`.
+2. `DT_WeaponSkills` rebuilt in the editor (40f0ef863): that asset and `datatable_asset_sources.json` only.
+3. At 40f0ef863: Python `10071 passed, 10 skipped`, and the JUnit file agrees (10081 tests, 0 failures, 0 errors, 10
+   skipped); ruff `All checks passed!`.
+4. At 40f0ef863: the whole Unreal suite `6234 tests performed, 6234 succeeded, 0 failed`, 67 skipped part of what they
+   check, `Test saves: 899 written and deleted, 0 left behind`.
+5. **Proof call 1, PROVED as predicted**: prefix `Cataclysm.WarSkills.`, eight breaks (a scoped grant read unscoped for
+   damage; a `per=` grant's scale made fixed; `cannot_walk` read above 5 instead of above 0; the stagger conversion run
+   during its own bonus; the execute threshold raised to 100; the stagger gate lowered by 50; a bolt's and a blow's
+   armour ignored times 0). With the breaks in, 42 performed, 36 succeeded, 6 failed:
+   `FortifyRootsRaisesArmourAndAttackSpeedAndRaisesOnlyWarDamageWhileItRuns`,
+   `CombatStanceAddsBlockCutsDamageTakenAndDealsDamageThatFollowsTheBlockChance`,
+   `IronSkinTurnsAStaggerIntoDamageOnlyWhileThatBonusIsNotRunningAndShortensTheRest`,
+   `ExecutionersArcKillsWhatItLeavesBelowFivePercentSparesABossAndStaggersOnlyAboveNinety`,
+   `ArmorPiercingBoltIgnoresFortyPercentOfItsTargetsArmour`, `ExecutionersArcGatesItsStaggerOnTheHealthBeforeTheBlow`.
+   Restored: 42 of 42.
+6. **Proof call 2, PROVED as predicted**: two breaks (the stagger cut's scope replaced by `Element.War`; a boss no
+   longer spared from the execute). With the breaks in, 42 performed, 39 succeeded, 3 failed:
+   `IronSkinTurnsAStaggerIntoDamageOnlyWhileThatBonusIsNotRunningAndShortensTheRest`,
+   `ExecutionersArcKillsWhatItLeavesBelowFivePercentSparesABossAndStaggersOnlyAboveNinety`,
+   `IronSkinShortensOnlyStaggersAndNotOtherDebuffs`. Restored: 42 of 42. It is separate because call 1's breaks hide
+   these two guards' evidence.
+7. Development merged after the window (1a440990b, the Demonic Guide's logging pull request #3007 squashed): the tree is
+   identical to the tested 40f0ef863 (`git diff --quiet 40f0ef863 1a440990b` exits 0).
+
+**Not covered**: the parsers are not proved by the C++ proofs (the Python generator tests cover the same refusals).
+**Needing a keypress, deferred until War is in the draw**: Fortify's walk refused while braced; Iron Skin's first stagger
+turned into the bonus and a second stagger during the bonus shortened.
+
+---
+
 ## 2026-11-28 — The War weapon skills, slice WS3: a row places a trap that casts it, and seven War trap skills work (issue #2972)
 
 **Affects:** `CataclysmSkillShape.h` and `.cpp` (the keys), `CataclysmMinion.h` and `.cpp` (a row trap: placing it,
