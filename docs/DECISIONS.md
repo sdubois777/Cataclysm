@@ -109,11 +109,46 @@ poewiki.net refused automated fetches; the pages below are poedb.tw's, fetched 2
   wears, not crowd control laid on an enemy.
 - Sundering Arc's cone (4 m, 120 degrees), copied from Molten Cleave (`Demonic_Greataxe_Heavy`), the same weapon's slot.
 
-### NOT YET MEASURED
+### WINDOW ws2-w1, 2026-11-28: WHAT RAN, IN ORDER, EVERY FIGURE REGISTERED BEFORE ITS RUN
 
-Not compiled or run in Unreal. Its window builds first, for the compile risks named in its registration, and regenerates
-`DT_WeaponSkills` in the editor, which clears `test_datatable_assets_are_current`'s hash failure (expected until then: the
-asset was last built in window 1, before W10 changed the table). Each figure is added here once the window runs.
+1. **The first build failed**, at 06be6dd71: C2248, the Haymaker test read `UCataclysmSkillTemplate::WallImpactsStruck`,
+   which was protected; and C1061, "blocks nested too deeply", at `CataclysmSkillShape.cpp`: `ParseParams` read every key
+   through one if/else-if chain of about 120 branches, and MSVC counts each `else if` as a level of nesting, so the keys
+   this slice added took it past the limit. Fixed in 33054d612, by the coordinating session's ruling: the counter is
+   public, and the chain is split in two halves (the first marks a key it does not read, the second reads it; every
+   branch kept its text and the unknown-key refusal is unchanged; a comment at the split says a new key goes in the
+   second half); a new test, `Cataclysm.SkillShape.AKeyFromEachHalfOfTheChainIsReadAndAnUnknownOneIsRefused`, reads a
+   key from each half. A table of key handlers, which would end the limit, is the coordinating session's own issue.
+2. **At 33054d612 the build succeeded and `Cataclysm.WarSkills.` gave 19 of 20.**
+   `AnArrivalSetsOffOnlyTheSkillTrapsWithinItsReachOfTheSlammedEnemy` ran its 6 m control on the same three traps after
+   its 3 m call had already set the 12 m one off: a fault of the test, not the game. A skill trap with no reuse is
+   destroyed once it goes off (`ACataclysmMinion::TriggerSkillTrap`), and the list of traps set off in one chain
+   (`SkillTrapsSetOffThisChain`) is emptied by the outermost drain, which in play runs when the arrival's activation ends
+   (`ActOnWhatWaitedForTheAbilityList`), so a later arrival is not blocked by it. Fixed in ef17575f8: the test checks
+   the 12 m trap is spent and the chain empty after the first call, and runs the control on a fresh trap.
+3. **At ef17575f8**: Python `1 failed, 9852 passed, 10 skipped` (the stale asset hash); the build, 0 warning or error
+   lines; `Cataclysm.WarSkills.`, `20 tests performed, 20 succeeded, 0 failed`, the two new trap checks among them.
+4. **`DT_WeaponSkills` rebuilt in the editor** (28b718445): the editor changed that asset and
+   `datatable_asset_sources.json` only; the recorded hash is the CSV's with LF endings, as git holds it.
+5. **At 28b718445**: the Python of record, `9853 passed, 10 skipped` (JUnit 9863 tests, no failures), ruff clean; the
+   whole Unreal suite, `6189 tests performed, 6189 succeeded, 0 failed`, 67 skipped halves,
+   `898 written and deleted, 0 left behind`; and the C++ guard proof, **PROVED**: one call, prefix
+   `Cataclysm.WarSkills.`, eight breaks (the grant fold keeping Increased lines only; grants not raised by potency; the
+   refill re-setting the time left; the trap set-off reach times 0.1; the stopped-short tolerance times 1000; the sword's
+   return time times 4; Warcry's taunt radius times 0.1; the armoured bonus over 1000), 20 performed and 9 failed with
+   the breaks in, the nine registered (`AGrantOnAnAttributeReachesItAndIsTakenOffWhenTheBuffEnds`,
+   `WarcryTakesTwentyPercentLessAndDealsTwentyFivePercentIncreasedForItsFiveSeconds`,
+   `BuffPotencyRaisesWhatGrantsGives`, `AKillDuringBattleRagePutsItsTimeBackToEightSeconds`,
+   `AnArrivalSetsOffOnlyTheSkillTrapsWithinItsReachOfTheSlammedEnemy`,
+   `HaymakerStrikesItsImpactOnlyWhenAWallStopsItsKnockback`,
+   `SunderingThrowEmbedsItsSwordWhereItLandsAndItComesBackByItselfAtFiveSeconds`,
+   `WarcryTauntsTheEnemiesWithinTenMetresForFiveSecondsAndNotAfter`,
+   `SunderingArcDealsTwentyPercentMoreToAHeavilyArmouredArchetypeAndTheLiveArmourDoesNotDecide`), and 20 of 20 restored.
+
+**Not covered by the proof**: the parsers (the Python generator tests cover the same refusals); Battle Rage's plain
+grant (the grant-fold break keeps Increased lines on purpose, so the potency and refill breaks each fail a test only
+they reach); Cavalry Charge's drag; the archetype rule's own reading (its test is not broken). The predictions were made
+by reading the code before the run.
 
 ---
 
