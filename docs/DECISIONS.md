@@ -4,12 +4,12 @@ Decisions made outside the Google Drive documents, newest first.
 
 ## 2026-11-28 — The War weapon skills, slice WS2: a self buff grants stats, and seven more War skills work (issue #2972)
 
-**Affects:** `CataclysmSkillShape.h/.cpp` (the keys), `CataclysmSkillTemplates.h/.cpp` and `CataclysmSkillTemplate.h/.cpp`
+**Affects:** `CataclysmSkillShape.h` and `.cpp` (the keys), `CataclysmSkillTemplates.h` and `.cpp` and `CataclysmSkillTemplate.h` and `.cpp`
 (the self buff's grants, refill and taunt; the movement skill's trap set-off; the projectile's planted sword; the strike's
-wall impact and armoured bonus), `CataclysmAbilitySystemComponent.h/.cpp` and `CataclysmEquipmentComponent.cpp` (a keyed
-stat source for skill-buff grants), `CataclysmSkillEffects.h/.cpp` (a knockback that reports stopping short; a thrown
-sword ended by its owner's death), `CataclysmPlantedWeapon.h/.cpp` (a sword that comes back by itself),
-`CataclysmEnemyStrength.h/.cpp` ("heavily armored"), `tools/generate_datatables.py` and `sim/cataclysm_sim/enemy_abilities.py`
+wall impact and armoured bonus), `CataclysmAbilitySystemComponent.h` and `.cpp` and `CataclysmEquipmentComponent.cpp` (a keyed
+stat source for skill-buff grants), `CataclysmSkillEffects.h` and `.cpp` (a knockback that reports stopping short; a thrown
+sword ended by its owner's death), `CataclysmPlantedWeapon.h` and `.cpp` (a sword that comes back by itself),
+`CataclysmEnemyStrength.h` and `.cpp` ("heavily armored"), `tools/generate_datatables.py` and `sim/cataclysm_sim/enemy_abilities.py`
 (the keys, checked), `tools/reapply_war_skills_workbook.py` and `docs/All_Things_Cataclysm.xlsx` (the rows and two
 reworded sentences), `game/Data/WeaponSkills.csv`, the tests in `CataclysmWarSkillsTests.cpp` and
 `tools/tests/test_war_skills_grants.py`, `test_war_skills_ws2_keys.py` and `test_war_skills_warcry_and_sundering_arc.py`.
