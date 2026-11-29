@@ -1351,7 +1351,8 @@ bool FCataclysmStartingWeaponItemMatchesType::RunTest(const FString& Parameters)
 	// ACataclysmPlayerCharacter::StartingWeaponBase names an ItemBases row and is
 	// what the character actually wears since issue #840.
 	// UCataclysmWeaponSlotsComponent::StartingWeaponType names a weapon type and
-	// is what the fallback in OnEquipmentChanged still uses if no weapon is worn.
+	// is what the pawn fills the slots from at possession, before the starting
+	// weapon goes on. (With no weapon worn later, the slots are emptied, issue #2983.)
 	//
 	// IF THEY DRIFTED APART NOTHING WOULD FAIL. The character would wear one
 	// weapon and, in the case where the fallback runs, be granted a different

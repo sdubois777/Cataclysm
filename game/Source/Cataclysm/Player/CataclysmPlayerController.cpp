@@ -2017,6 +2017,27 @@ void ACataclysmPlayerController::PressOnTheInventoryScreen()
 	ReportPressThatFoundNothing(TEXT("left"), Point, /*bHadTarget=*/true);
 }
 
+ECataclysmWearResult ACataclysmPlayerController::RightPressOnCarriedCell(ACataclysmPlayerCharacter* Wearer, int32 Carried)
+{
+	// WHAT A RIGHT PRESS ON A BAG CELL DOES, once the cursor has found the cell. Split out of
+	// `RightPressOnTheInventoryScreen` for issue #2982 so an automation test can make the press the owner made: a test
+	// world has no viewport, so `GetMousePosition` and the screen's cached geometry find nothing there.
+	if (!Wearer)
+	{
+		return ECataclysmWearResult::NothingToWorkWith;
+	}
+	ECataclysmGearSlot Went = ECataclysmGearSlot::Count;
+	const ECataclysmWearResult Result = UCataclysmWearing::WearFromCarried(
+		Wearer->GetInventory(), Wearer->GetEquipment(), Carried, Went);
+	if (Result == ECataclysmWearResult::WouldCrossConsumptionThreshold)
+	{
+		AskBeforeWearing(Wearer, Carried, ECataclysmGearSlot::Count);
+		return Result;
+	}
+	ReportInventoryPress(Result);
+	return Result;
+}
+
 void ACataclysmPlayerController::RightPressOnTheInventoryScreen()
 {
 	if (WearingQuestionIsOpen())
@@ -2035,15 +2056,7 @@ void ACataclysmPlayerController::RightPressOnTheInventoryScreen()
 	const int32 Carried = InventoryScreen->CarriedSlotUnderCursor(Point);
 	if (Carried != INDEX_NONE)
 	{
-		ECataclysmGearSlot Went = ECataclysmGearSlot::Count;
-		const ECataclysmWearResult Result = UCataclysmWearing::WearFromCarried(
-			Wearer->GetInventory(), Wearer->GetEquipment(), Carried, Went);
-		if (Result == ECataclysmWearResult::WouldCrossConsumptionThreshold)
-		{
-			AskBeforeWearing(Wearer, Carried, ECataclysmGearSlot::Count);
-			return;
-		}
-		ReportInventoryPress(Result);
+		RightPressOnCarriedCell(Wearer, Carried);
 		return;
 	}
 

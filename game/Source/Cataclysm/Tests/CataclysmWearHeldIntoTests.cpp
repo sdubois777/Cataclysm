@@ -16,7 +16,9 @@
  * THE OWNER'S RULING, 2026-11-24, issue #837 comment 7150408605, "Approve all three (Recommended)": Q5, pressing a
  * held item onto a gear slot wears it in that slot, what was there going into the bag, so a weapon is swapped into
  * the hand the player chooses in one press and never through an empty hand; Q6, the rule that the last weapon cannot
- * be taken off stays, its refusal is shown on the inventory screen, and its sentence names the new press.
+ * be taken off stays, its refusal is shown on the inventory screen, and its sentence names the new press. THAT RULE
+ * IS GONE since issue #2983 (the owner's "Allow unarmed", 2026-11-28), and its refusal and sentence with it; every
+ * other refusal is still shown on the screen.
  *
  * EVERY TEST COUNTS WHAT THE CHARACTER HAS BEFORE AND AFTER, as the wearing tests beside these do and for their
  * reason: a step that loses an item leaves no other trace.
@@ -207,10 +209,8 @@ bool FCataclysmWearHeldIntoTheOnlyWeaponsHand::RunTest(const FString& Parameters
 	Character.Hold(Of(OtherOneHandedBase, 5));
 	const int32 Before = Character.Everything();
 
-	// CONTROL: the only weapon cannot be taken off, the rule the owner kept (Q6).
-	TestEqual(TEXT("CONTROL: the only weapon still cannot be taken off"),
-			  UCataclysmWearing::TakeOffInto(Character.Inventory, Character.Equipment, ECataclysmGearSlot::Weapon1),
-			  ECataclysmWearResult::TheLastWeapon);
+	// THE ONLY WEAPON COULD NOT BE TAKEN OFF until issue #2983 (the owner's "Allow unarmed", 2026-11-28), and a control
+	// here said so. The press still swaps in one step and never through an empty hand, which is what this test is for.
 
 	// EVERY ANNOUNCEMENT IS COUNTED, with the weapons worn when it was made: the pawn fills the skill keys from what
 	// it hears, and a fill that saw no weapon would empty them.
@@ -580,20 +580,6 @@ bool FCataclysmWearHeldIntoEndsTheHold::RunTest(const FString& Parameters)
 // What the screen says
 // ---------------------------------------------------------------------------
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmWearHeldIntoTheLastWeaponsWords,
-	"Cataclysm.Wearing.TheLastWeaponRefusalNamesThePress",
-	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
-
-bool FCataclysmWearHeldIntoTheLastWeaponsWords::RunTest(const FString& Parameters)
-{
-	// THE OWNER'S Q6, word for word: the plan's example sentence, approved with it.
-	TestEqual(TEXT("the last weapon's refusal names the press that swaps it"),
-			  UCataclysmWearing::Explain(ECataclysmWearResult::TheLastWeapon),
-			  FString(TEXT("That is your only weapon, and you have to hold one. "
-						   "Press another weapon onto this hand to swap them.")));
-	return true;
-}
-
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmWearHeldIntoTheScreenSaysSo,
 	"Cataclysm.Wearing.ARefusedPressIsShownOnTheScreen",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
@@ -602,7 +588,7 @@ bool FCataclysmWearHeldIntoTheScreenSaysSo::RunTest(const FString& Parameters)
 {
 	using FScreen = UCataclysmInventoryScreen;
 
-	for (const ECataclysmWearResult Refused : {ECataclysmWearResult::TheLastWeapon, ECataclysmWearResult::NoRoomInTheBag,
+	for (const ECataclysmWearResult Refused : {ECataclysmWearResult::NothingWorn, ECataclysmWearResult::NoRoomInTheBag,
 											   ECataclysmWearResult::CannotBeWorn, ECataclysmWearResult::AlreadyHolding})
 	{
 		TestEqual(FString::Printf(TEXT("a refusal shows its sentence: %s"), *UCataclysmWearing::Explain(Refused)),
@@ -620,7 +606,7 @@ bool FCataclysmWearHeldIntoTheScreenSaysSo::RunTest(const FString& Parameters)
 	}
 
 	// SHOWN FOR ITS SECONDS AND THEN GONE, and an empty line never.
-	const FString Line = FScreen::PressLineFor(ECataclysmWearResult::TheLastWeapon);
+	const FString Line = FScreen::PressLineFor(ECataclysmWearResult::NoRoomInTheBag);
 	TestTrue(TEXT("the line is shown when it is posted"), FScreen::PressLineIsShown(Line, 10.0, 10.0));
 	TestTrue(TEXT("and just before its seconds are up"),
 			 FScreen::PressLineIsShown(Line, 10.0, 10.0 + FScreen::PressLineSeconds - 0.01));

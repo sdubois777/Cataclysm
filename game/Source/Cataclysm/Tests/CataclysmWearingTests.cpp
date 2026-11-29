@@ -409,65 +409,80 @@ bool FCataclysmWearingExplainsItself::RunTest(const FString& Parameters)
 }
 
 // ---------------------------------------------------------------------------
-// Keeping hold of a weapon. Issues #840 and #841
+// Taking off every weapon. Issue #2983
 // ---------------------------------------------------------------------------
 
 /**
- * A CHARACTER MUST KEEP A WEAPON ON, AND ISSUE #841 IS WHERE THAT IS DECIDED.
- * A character holding nothing has no weapon skills, because the six ability
- * slots come from the worn weapon's type.
+ * ANY WEAPON COMES OFF, THE LAST ONE INCLUDED. The project owner, 2026-11-28:
+ * "Allow unarmed" (issue #2983). Until then `TakeOffInto` refused the only
+ * weapon worn, a rule that came in with the starting weapon in #840 so a
+ * character could never be unarmed; the owner could not take every weapon off to
+ * put them back in the hands they wanted.
  *
- * THIS COMMENT USED TO CALL THE RULE TEMPORARY AND SAY IT WAS WAITING ON FOUR
- * WEAPON TYPES to be given Demonic skills. That was wrong, and corrected on
- * 2026-08-23: the design gives each damage type its own set of weapons, Demonic
- * covers ten deliberately, and those four were never going to be among them. The
- * rule stays or goes on its own merits.
+ * A CHARACTER HOLDING NOTHING HAS NO ATTACK, and that is ruled too: "No attack
+ * for now". `Cataclysm.Wearing.AnUnarmedCharacterHasNoAttack` holds it.
  *
- * THE RULE IS ABOUT REMOVING, NOT ABOUT WEARING. Swapping one weapon for
- * another goes through WearFromCarried and must stay unaffected, which is what
- * the last test here checks. A refusal that leaked into swapping would stop the
- * player ever changing weapon.
+ * THESE THREE TESTS USED TO ASSERT THE REFUSAL, under names that stated it.
+ * They are the same three cases, one weapon, the second of two, and a two-handed
+ * weapon, now asserting that each comes off into the bag.
  */
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmWearingKeepsTheLastWeaponOn,
-	"Cataclysm.Wearing.TheOnlyWeaponCannotBeTakenOff",
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmWearingTakesOffTheLastWeapon,
+	"Cataclysm.Wearing.TheOnlyWeaponComesOffIntoTheBag",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
-bool FCataclysmWearingKeepsTheLastWeaponOn::RunTest(const FString& Parameters)
+bool FCataclysmWearingTakesOffTheLastWeapon::RunTest(const FString& Parameters)
 {
 	using namespace CataclysmWearingTest;
 
 	FCarriedAndWorn Character;
 
 	ECataclysmGearSlot Went = ECataclysmGearSlot::Count;
-	const int32 Slot = Character.Inventory->AddItem(Of(OneHandedBase));
+	const int32 Slot = Character.Inventory->AddItem(Of(OneHandedBase, 3));
 	UCataclysmWearing::WearFromCarried(Character.Inventory, Character.Equipment,
 									   Slot, Went);
+	if (!TestEqual(TEXT("CONTROL: the sword is worn, in the first hand"),
+			Went, ECataclysmGearSlot::Weapon1))
+	{
+		return false;
+	}
 	const int32 Before = Character.Everything();
-	const int32 CarriedBefore = Character.Inventory->NumItems();
 
+	int32 CarriedAt = INDEX_NONE;
 	const ECataclysmWearResult Result = UCataclysmWearing::TakeOffInto(
-		Character.Inventory, Character.Equipment, Went);
+		Character.Inventory, Character.Equipment, Went, &CarriedAt);
 
-	TestTrue(TEXT("taking off the only weapon is refused"),
-		Result == ECataclysmWearResult::TheLastWeapon);
+	TestEqual(TEXT("the only weapon comes off"), Result,
+		ECataclysmWearResult::TakenOff);
 	TestEqual(TEXT("and nothing was destroyed"),
 		Character.Everything(), Before);
-	TestEqual(TEXT("nothing moved into the bag either"),
-		Character.Inventory->NumItems(), CarriedBefore);
-	TestNotNull(TEXT("the weapon is still worn"),
-		Character.Equipment->EquippedAt(Went));
+	TestEqual(TEXT("nothing is worn at all"),
+		Character.Equipment->NumEquipped(), 0);
+	for (const ECataclysmGearSlot Hand : UCataclysmGearSlots::WeaponSlots())
+	{
+		TestTrue(FString::Printf(TEXT("hand %d is empty"), static_cast<int32>(Hand)),
+			Character.Equipment->SlotIsEmpty(Hand));
+	}
+	const FCataclysmItem* InTheBag = Character.Inventory->ItemAt(CarriedAt);
+	if (TestNotNull(TEXT("the sword is in the bag, where TakeOffInto said"), InTheBag))
+	{
+		TestEqual(TEXT("and it is the same sword"), InTheBag->Base,
+			FName(OneHandedBase));
+		TestEqual(TEXT("upgrade level and all"), InTheBag->GearLevel, 3);
+	}
 
 	return true;
 }
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmWearingTakesOffOneOfTwoWeapons,
-	"Cataclysm.Wearing.OneOfTwoWeaponsComesOffAndThenTheSecondWillNot",
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmWearingTakesOffBothWeapons,
+	"Cataclysm.Wearing.BothWeaponsComeOffAndGoBackInTheOtherHands",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
-bool FCataclysmWearingTakesOffOneOfTwoWeapons::RunTest(const FString& Parameters)
+bool FCataclysmWearingTakesOffBothWeapons::RunTest(const FString& Parameters)
 {
 	using namespace CataclysmWearingTest;
 
+	// THE OWNER'S CASE, issue #2983: every weapon off, then each back on in the
+	// hand the player wants.
 	FCarriedAndWorn Character;
 
 	ECataclysmGearSlot First = ECataclysmGearSlot::Count;
@@ -477,60 +492,91 @@ bool FCataclysmWearingTakesOffOneOfTwoWeapons::RunTest(const FString& Parameters
 	UCataclysmWearing::WearFromCarried(Character.Inventory, Character.Equipment,
 		Character.Inventory->AddItem(Of(OtherOneHandedBase)), Second);
 
-	if (!TestEqual(TEXT("both weapons are worn"),
-			Character.Equipment->NumEquipped(), 2))
+	if (!TestEqual(TEXT("CONTROL: the sword is in the first hand"),
+			First, ECataclysmGearSlot::Weapon1)
+		|| !TestEqual(TEXT("CONTROL: and the dagger in the second"),
+			Second, ECataclysmGearSlot::Weapon2))
 	{
 		return false;
 	}
 	const int32 Before = Character.Everything();
 
-	// TWO WORN MEANS EITHER MAY COME OFF, because one is still held afterwards.
-	TestTrue(TEXT("with two weapons on, one comes off"),
+	int32 SwordAt = INDEX_NONE;
+	int32 DaggerAt = INDEX_NONE;
+	TestEqual(TEXT("the sword comes off"),
 		UCataclysmWearing::TakeOffInto(Character.Inventory, Character.Equipment,
-									   First) == ECataclysmWearResult::TakenOff);
+									   First, &SwordAt), ECataclysmWearResult::TakenOff);
+	// THE COUNT IS READ EACH TIME: this second take-off is the one the old rule
+	// refused, because the dagger was the last weapon by then.
+	TestEqual(TEXT("and then the dagger, the last weapon, comes off too"),
+		UCataclysmWearing::TakeOffInto(Character.Inventory, Character.Equipment,
+									   Second, &DaggerAt), ECataclysmWearResult::TakenOff);
+	TestEqual(TEXT("both hands are empty"),
+		Character.Equipment->NumEquipped(), 0);
 	TestEqual(TEXT("and nothing was destroyed"),
 		Character.Everything(), Before);
 
-	// AND NOW THE SECOND IS THE LAST ONE. This is the half of the rule that a
-	// test checking only the single-weapon case would miss: the count is read
-	// each time rather than the first weapon being special.
-	TestTrue(TEXT("but the second one will not come off"),
-		UCataclysmWearing::TakeOffInto(Character.Inventory, Character.Equipment,
-									   Second) == ECataclysmWearResult::TheLastWeapon);
+	// BACK ON IN THE OTHER HANDS, each named.
+	ECataclysmGearSlot DaggerWent = ECataclysmGearSlot::Count;
+	ECataclysmGearSlot SwordWent = ECataclysmGearSlot::Count;
+	TestEqual(TEXT("the dagger goes into the first hand"),
+		UCataclysmWearing::WearFromCarried(Character.Inventory, Character.Equipment,
+			DaggerAt, DaggerWent, false, 1, ECataclysmGearSlot::Weapon1),
+		ECataclysmWearResult::Worn);
+	TestEqual(TEXT("the sword goes into the second hand"),
+		UCataclysmWearing::WearFromCarried(Character.Inventory, Character.Equipment,
+			SwordAt, SwordWent, false, 1, ECataclysmGearSlot::Weapon2),
+		ECataclysmWearResult::Worn);
+
+	const FCataclysmItem* InFirst = Character.Equipment->EquippedAt(ECataclysmGearSlot::Weapon1);
+	const FCataclysmItem* InSecond = Character.Equipment->EquippedAt(ECataclysmGearSlot::Weapon2);
+	if (TestNotNull(TEXT("the first hand holds something"), InFirst)
+		&& TestNotNull(TEXT("and so does the second"), InSecond))
+	{
+		TestEqual(TEXT("the first hand holds the dagger"), InFirst->Base,
+			FName(OtherOneHandedBase));
+		TestEqual(TEXT("and the second the sword"), InSecond->Base,
+			FName(OneHandedBase));
+	}
 	TestEqual(TEXT("and still nothing was destroyed"),
 		Character.Everything(), Before);
-	TestNotNull(TEXT("the remaining weapon is still worn"),
-		Character.Equipment->EquippedAt(Second));
 
 	return true;
 }
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmWearingKeepsATwoHandedWeaponOn,
-	"Cataclysm.Wearing.ATwoHandedWeaponCountsAsTheOnlyWeaponAndStaysOn",
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmWearingTakesOffATwoHandedWeapon,
+	"Cataclysm.Wearing.ATwoHandedWeaponComesOffAndLeavesBothHandsEmpty",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
-bool FCataclysmWearingKeepsATwoHandedWeaponOn::RunTest(const FString& Parameters)
+bool FCataclysmWearingTakesOffATwoHandedWeapon::RunTest(const FString& Parameters)
 {
 	using namespace CataclysmWearingTest;
 
 	// A TWO-HANDED WEAPON IS STORED IN THE FIRST WEAPON SLOT ALONE and leaves
-	// the second empty, so counting occupied weapon slots answers one. That is
-	// the right answer -- it is the only weapon -- but it is worth a test of its
-	// own, because a count that had been written to expect two would let the
-	// character strip down to nothing while holding a greatsword.
+	// the second empty. Taking it off must empty the first and leave nothing
+	// behind in the second.
 	FCarriedAndWorn Character;
 
 	ECataclysmGearSlot Went = ECataclysmGearSlot::Count;
 	UCataclysmWearing::WearFromCarried(Character.Inventory, Character.Equipment,
 		Character.Inventory->AddItem(Of(TwoHandedBase)), Went);
+	if (!TestEqual(TEXT("CONTROL: the greatsword is worn"),
+			Character.Equipment->NumEquipped(), 1))
+	{
+		return false;
+	}
 	const int32 Before = Character.Everything();
 
-	TestTrue(TEXT("the greatsword will not come off"),
+	TestEqual(TEXT("the greatsword comes off"),
 		UCataclysmWearing::TakeOffInto(Character.Inventory, Character.Equipment,
-									   Went) == ECataclysmWearResult::TheLastWeapon);
+									   Went), ECataclysmWearResult::TakenOff);
 	TestEqual(TEXT("and nothing was destroyed"),
 		Character.Everything(), Before);
-	TestNotNull(TEXT("it is still worn"), Character.Equipment->EquippedAt(Went));
+	for (const ECataclysmGearSlot Hand : UCataclysmGearSlots::WeaponSlots())
+	{
+		TestTrue(FString::Printf(TEXT("hand %d is empty"), static_cast<int32>(Hand)),
+			Character.Equipment->SlotIsEmpty(Hand));
+	}
 
 	return true;
 }
@@ -784,8 +830,8 @@ bool FCataclysmWearingPicksUpAWornPiece::RunTest(const FString& Parameters)
 	TestEqual(TEXT("and the character has exactly what it had"),
 		Character.Everything(), Before);
 
-	// EVERY REFUSAL TakeOffInto MAKES COMES BACK UNCHANGED, and nothing is left
-	// on the cursor after one.
+	// A REFUSAL TakeOffInto MAKES COMES BACK UNCHANGED, and nothing is left on
+	// the cursor after it. A full bag is the one left since issue #2983.
 	FCarriedAndWorn Full;
 	ECataclysmGearSlot WentToo = ECataclysmGearSlot::Count;
 	UCataclysmWearing::WearFromCarried(Full.Inventory, Full.Equipment,
@@ -797,16 +843,23 @@ bool FCataclysmWearingPicksUpAWornPiece::RunTest(const FString& Parameters)
 	TestFalse(TEXT("and nothing is held after that refusal"),
 		Full.Inventory->IsHolding());
 
+	// A CHARACTER'S ONLY WEAPON COMES OFF ONTO THE CURSOR LIKE ANY PIECE, since
+	// the owner's "Allow unarmed" of 2026-11-28 (issue #2983). It was refused here
+	// until then.
 	FCarriedAndWorn Armed;
 	ECataclysmGearSlot WeaponSlot = ECataclysmGearSlot::Count;
 	UCataclysmWearing::WearFromCarried(Armed.Inventory, Armed.Equipment,
 		Armed.Inventory->AddItem(Of(OneHandedBase)), WeaponSlot);
-	TestEqual(TEXT("a character's only weapon refuses it"),
+	TestEqual(TEXT("a character's only weapon comes off onto the cursor"),
 		UCataclysmWearing::PickUpWorn(Armed.Inventory, Armed.Equipment,
 									  WeaponSlot),
-		ECataclysmWearResult::TheLastWeapon);
-	TestFalse(TEXT("and nothing is held after that refusal either"),
-		Armed.Inventory->IsHolding());
+		ECataclysmWearResult::PickedUp);
+	const FCataclysmItem* HeldWeapon =
+		Armed.Inventory->ItemAt(Armed.Inventory->HeldSlot());
+	TestTrue(TEXT("and the weapon is what is held"),
+		Armed.Inventory->IsHolding() && HeldWeapon != nullptr
+			&& HeldWeapon->Base == FName(OneHandedBase));
+	TestTrue(TEXT("with its hand empty"), Armed.Equipment->SlotIsEmpty(WeaponSlot));
 
 	return true;
 }

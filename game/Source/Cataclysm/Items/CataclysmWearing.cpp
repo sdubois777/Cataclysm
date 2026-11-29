@@ -217,41 +217,13 @@ ECataclysmWearResult UCataclysmWearing::TakeOffInto(
 		return ECataclysmWearResult::NothingWorn;
 	}
 
-	// -- refuse before anything moves --------------------------------------
-	// A CHARACTER MUST KEEP HOLD OF A WEAPON, AND ISSUE #841 IS WHERE THAT IS
-	// DECIDED. UCataclysmWeaponSlotsComponent grants the six ability slots from
-	// the worn weapon's type, so a character holding nothing has no skills.
-	//
-	// THIS COMMENT USED TO SAY THE RULE WAS WAITING ON MISSING CONTENT, naming
-	// four weapon types that had no Demonic skills. That was wrong: the design
-	// gives each damage type its own set of weapons and Demonic's set is those
-	// ten, deliberately. The four were never going to arrive, so the reason
-	// described a plan that did not exist. See the header on ECataclysmWearResult
-	// for the whole of it.
-	//
-	// COUNTED RATHER THAN READ OFF THE SLOT. A two-handed weapon is stored in
-	// the first weapon slot alone and leaves the second empty, so it counts as
-	// one and is refused, which is right -- it is the only weapon. Two
-	// one-handed weapons count as two and either one may come off.
-	//
-	// SWAPPING IS UNAFFECTED. Wearing a different weapon over this one goes
-	// through WearFromCarried, which never calls this.
-	if (UCataclysmGearSlots::IsWeaponSlot(Slot))
-	{
-		int32 WeaponsWorn = 0;
-		for (const ECataclysmGearSlot HeldWeaponSlot :
-			 UCataclysmGearSlots::WeaponSlots())
-		{
-			if (!Equipment->SlotIsEmpty(HeldWeaponSlot))
-			{
-				++WeaponsWorn;
-			}
-		}
-		if (WeaponsWorn <= 1)
-		{
-			return ECataclysmWearResult::TheLastWeapon;
-		}
-	}
+	// ANY WEAPON MAY COME OFF, THE LAST ONE INCLUDED. The project owner,
+	// 2026-11-28: "Allow unarmed" (issue #2983). This used to refuse the only
+	// weapon worn (ECataclysmWearResult::TheLastWeapon, from #840 and #841), and
+	// the owner could not take every weapon off to put them back in the hands
+	// they wanted. A character holding nothing has no weapon skills and no
+	// attack, since UCataclysmWeaponSlotsComponent grants both from the worn
+	// weapon type; "No attack for now" is ruled as well. docs/DECISIONS.md.
 
 	// ASKED BEFORE THE PIECE COMES OFF. Taking it off first and finding nowhere
 	// to put it would leave it held by a local variable about to go out of
@@ -350,8 +322,8 @@ ECataclysmWearResult UCataclysmWearing::PickUpWorn(
 	}
 
 	// TAKEN OFF FIRST AND HELD SECOND, because a worn piece is not in the bag
-	// and the cursor holds a carried slot. Every refusal TakeOffInto makes --
-	// a full bag, a character's last weapon -- comes back unchanged and
+	// and the cursor holds a carried slot. A refusal TakeOffInto makes -- a
+	// full bag, the one left since issue #2983 -- comes back unchanged and
 	// nothing is held.
 	int32 LandedIn = INDEX_NONE;
 	const ECataclysmWearResult Result =
@@ -580,11 +552,6 @@ FString UCataclysmWearing::Explain(ECataclysmWearResult Result)
 		return TEXT("That goes in no slot this character has.");
 	case ECataclysmWearResult::NoRoomInTheBag:
 		return TEXT("There is no room in the bag, so nothing was moved.");
-	case ECataclysmWearResult::TheLastWeapon:
-		// THE OWNER'S Q6 OF 2026-11-24 (issue #837): the sentence names the
-		// press that swaps the weapon, WearHeldInto.
-		return TEXT("That is your only weapon, and you have to hold one. "
-					"Press another weapon onto this hand to swap them.");
 	case ECataclysmWearResult::NothingToWorkWith:
 		return TEXT("This character has no inventory or no equipment.");
 	case ECataclysmWearResult::PickedUp:

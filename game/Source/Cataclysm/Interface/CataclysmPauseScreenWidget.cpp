@@ -1,7 +1,10 @@
 // Copyright Stephen Dubois. All Rights Reserved.
 
 #include "Interface/CataclysmPauseScreenWidget.h"
+#include "Cataclysm.h"
 #include "Interface/CataclysmInventoryScreen.h"
+#include "Kismet/KismetSystemLibrary.h"
+#include "Save/CataclysmSaveStorage.h"
 #include "Player/CataclysmPlayerController.h"
 #include "Blueprint/WidgetTree.h"
 #include "Brushes/SlateColorBrush.h"
@@ -38,7 +41,11 @@ namespace CataclysmPauseScreenLook
 
 const TCHAR* UCataclysmPauseScreenWidget::TitleText = TEXT("Paused");
 const TCHAR* UCataclysmPauseScreenWidget::ResumeText = TEXT("Resume");
+const TCHAR* UCataclysmPauseScreenWidget::QuitText = TEXT("Quit to Desktop");
 const TCHAR* UCataclysmPauseScreenWidget::HintText = TEXT("Esc resumes as well");
+const FName UCataclysmPauseScreenWidget::ResumeButtonName(TEXT("PauseResume"));
+const FName UCataclysmPauseScreenWidget::QuitButtonName(TEXT("PauseQuit"));
+TFunction<void(int32)> UCataclysmPauseScreenWidget::QuitHookForTests;
 
 void UCataclysmPauseScreenWidget::SetResumer(ACataclysmPlayerController* InResumer)
 {
@@ -55,7 +62,39 @@ bool UCataclysmPauseScreenWidget::PressResume()
 	return Controller->ResumeTheGame();
 }
 
-TSharedRef<SWidget> UCataclysmPauseScreenWidget::RebuildWidget()
+int32 UCataclysmPauseScreenWidget::PressQuit()
+{
+	// A WRITE ALREADY RUNNING FINISHES FIRST, up to the limit: the save design keeps "what the last write held" on a
+	// quit, and a write cut off part way would hold nothing readable. Nothing is written here.
+	const double GiveUpAt = FPlatformTime::Seconds() + QuitWaitsForSavesSeconds;
+	int32 Running = FCataclysmSaveStorage::NumWritesInFlight();
+	while (Running > 0 && FPlatformTime::Seconds() < GiveUpAt)
+	{
+		FPlatformProcess::Sleep(0.01f);
+		Running = FCataclysmSaveStorage::NumWritesInFlight();
+	}
+	if (Running > 0)
+	{
+		UE_LOG(LogCataclysm, Warning,
+			   TEXT("Quit to Desktop: %d save writes were still running after %.1f s; the game closes anyway, and each "
+					"slot keeps what its last finished write held."),
+			   Running, QuitWaitsForSavesSeconds);
+	}
+	else
+	{
+		UE_LOG(LogCataclysm, Log, TEXT("Quit to Desktop: no save write is running; the game closes."));
+	}
+
+	if (QuitHookForTests)
+	{
+		QuitHookForTests(Running);
+		return Running;
+	}
+	UKismetSystemLibrary::QuitGame(this, GetOwningPlayer(), EQuitPreference::Quit, /*bIgnorePlatformRestrictions=*/false);
+	return Running;
+}
+
+void UCataclysmPauseScreenWidget::BuildTreeIfNeeded()
 {
 	// ONCE: the tree is kept for as long as the widget is, and `UUserWidget::Initialize` has made `WidgetTree` by the
 	// time this runs. The inventory widget's `RebuildWidget` gives the one case it has not.
@@ -63,6 +102,11 @@ TSharedRef<SWidget> UCataclysmPauseScreenWidget::RebuildWidget()
 	{
 		BuildPauseTree();
 	}
+}
+
+TSharedRef<SWidget> UCataclysmPauseScreenWidget::RebuildWidget()
+{
+	BuildTreeIfNeeded();
 	return Super::RebuildWidget();
 }
 
@@ -77,6 +121,11 @@ void UCataclysmPauseScreenWidget::NativeConstruct()
 		ResumeButton->OnClicked.RemoveAll(this);
 		ResumeButton->OnClicked.AddDynamic(this, &UCataclysmPauseScreenWidget::HandleResumeClicked);
 	}
+	if (QuitButton)
+	{
+		QuitButton->OnClicked.RemoveAll(this);
+		QuitButton->OnClicked.AddDynamic(this, &UCataclysmPauseScreenWidget::HandleQuitClicked);
+	}
 }
 
 FReply UCataclysmPauseScreenWidget::NativeOnMouseButtonDown(const FGeometry&, const FPointerEvent&)
@@ -89,6 +138,39 @@ FReply UCataclysmPauseScreenWidget::NativeOnMouseButtonDown(const FGeometry&, co
 void UCataclysmPauseScreenWidget::HandleResumeClicked()
 {
 	PressResume();
+}
+
+void UCataclysmPauseScreenWidget::HandleQuitClicked()
+{
+	PressQuit();
+}
+
+UButton* UCataclysmPauseScreenWidget::AddButton(UVerticalBox* Column, const FName Name, const TCHAR* Label)
+{
+	namespace Look = CataclysmPauseScreenLook;
+
+	// THE BUTTON'S OWN STYLE, solid colours in its three states, rather than the engine's default button, whose look
+	// the label's ink would have to be guessed against.
+	FButtonStyle Style;
+	Style.SetNormal(FSlateColorBrush(Look::ButtonNormal));
+	Style.SetHovered(FSlateColorBrush(Look::ButtonHovered));
+	Style.SetPressed(FSlateColorBrush(Look::ButtonPressed));
+	Style.SetNormalPadding(FMargin(Look::ButtonPaddingPx));
+	Style.SetPressedPadding(FMargin(Look::ButtonPaddingPx));
+
+	UButton* Button = WidgetTree->ConstructWidget<UButton>(UButton::StaticClass(), Name);
+	Button->SetStyle(Style);
+	UTextBlock* Text = WidgetTree->ConstructWidget<UTextBlock>(UTextBlock::StaticClass(),
+															   FName(*(Name.ToString() + TEXT("Label"))));
+	Text->SetText(FText::FromString(Label));
+	Text->SetFontSize(Look::ButtonFontPx);
+	Text->SetColorAndOpacity(FSlateColor(UCataclysmInventoryScreen::InkColour()));
+	Text->SetJustification(ETextJustify::Center);
+	Button->SetContent(Text);
+	UVerticalBoxSlot* ButtonSlot = Column->AddChildToVerticalBox(Button);
+	ButtonSlot->SetHorizontalAlignment(HAlign_Fill);
+	ButtonSlot->SetPadding(FMargin(0.0f, 0.0f, 0.0f, Look::GapPx));
+	return Button;
 }
 
 void UCataclysmPauseScreenWidget::BuildPauseTree()
@@ -126,27 +208,9 @@ void UCataclysmPauseScreenWidget::BuildPauseTree()
 	TitleSlot->SetHorizontalAlignment(HAlign_Center);
 	TitleSlot->SetPadding(FMargin(0.0f, 0.0f, 0.0f, Look::GapPx));
 
-	// THE BUTTON'S OWN STYLE, solid colours in its three states, rather than the engine's default button, whose look
-	// the label's ink would have to be guessed against.
-	FButtonStyle Style;
-	Style.SetNormal(FSlateColorBrush(Look::ButtonNormal));
-	Style.SetHovered(FSlateColorBrush(Look::ButtonHovered));
-	Style.SetPressed(FSlateColorBrush(Look::ButtonPressed));
-	Style.SetNormalPadding(FMargin(Look::ButtonPaddingPx));
-	Style.SetPressedPadding(FMargin(Look::ButtonPaddingPx));
-
-	ResumeButton = WidgetTree->ConstructWidget<UButton>(UButton::StaticClass(), TEXT("PauseResume"));
-	ResumeButton->SetStyle(Style);
-	UTextBlock* ResumeLabel =
-		WidgetTree->ConstructWidget<UTextBlock>(UTextBlock::StaticClass(), TEXT("PauseResumeLabel"));
-	ResumeLabel->SetText(FText::FromString(ResumeText));
-	ResumeLabel->SetFontSize(Look::ButtonFontPx);
-	ResumeLabel->SetColorAndOpacity(FSlateColor(Ink));
-	ResumeLabel->SetJustification(ETextJustify::Center);
-	ResumeButton->SetContent(ResumeLabel);
-	UVerticalBoxSlot* ButtonSlot = Column->AddChildToVerticalBox(ResumeButton);
-	ButtonSlot->SetHorizontalAlignment(HAlign_Fill);
-	ButtonSlot->SetPadding(FMargin(0.0f, 0.0f, 0.0f, Look::GapPx));
+	// RESUME, THEN QUIT TO DESKTOP UNDER IT (issue #2986), in one style.
+	ResumeButton = AddButton(Column, ResumeButtonName, ResumeText);
+	QuitButton = AddButton(Column, QuitButtonName, QuitText);
 
 	FLinearColor Faint = Ink;
 	Faint.A = Look::HintOpacity;

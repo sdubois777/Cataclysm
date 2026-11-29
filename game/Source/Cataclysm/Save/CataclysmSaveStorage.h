@@ -163,6 +163,12 @@ public:
 	static bool HasAWriteInFlight(const FString& SlotName);
 
 	/**
+	 * How many slots have an asynchronous write handed over and not yet finished, across every slot. Issue #2986: the
+	 * pause screen's Quit to Desktop waits for these before it closes the game, so a quit never cuts a write off.
+	 */
+	static int32 NumWritesInFlight();
+
+	/**
 	 * Read a record from a slot.
 	 *
 	 * NOTHING IS WRITTEN. A record of another version is refused and the file is

@@ -24,6 +24,7 @@ struct FCataclysmHitNotice;
 struct FCataclysmSkillUsedNotice;
 struct FCataclysmItem;
 struct FCataclysmWeaponSkill;
+enum class ECataclysmAbilitySlot : uint8;
 enum class ECataclysmGearSlot : uint8;
 enum class ECataclysmWearResult : uint8;
 
@@ -41,18 +42,20 @@ enum class ECataclysmWearResult : uint8;
  * 2026-08-25, not assumed -- and `GiveStartingWeapon` runs from `BeginPlay`. So
  * at possession no weapon is worn yet and that is the design working.
  *
- * A WEAPON IS EXPECTED EVERYWHERE ELSE, and there the complaint is the whole
- * point. Issue #840 was a character wearing nothing and swinging a Greataxe
- * anyway, which nothing on screen said and which made equipping a whip look
- * like the character getting weaker for no reason.
+ * A WEAPON IS EXPECTED EVERYWHERE ELSE, which since issue #2983 means: when
+ * none is worn the character is unarmed, and the ability slots are emptied
+ * rather than filled from the starting weapon type. Until then that case was
+ * logged as a fault, because the last weapon could not be taken off. Issue
+ * #840 was a character wearing nothing and swinging a Greataxe anyway, which
+ * nothing on screen said; an unarmed character now swings nothing.
  */
 UENUM()
 enum class ECataclysmWeaponExpected : uint8
 {
-	/** Something is meant to be worn. Say so in the log when nothing is. */
+	/** Past possession. With nothing worn the character is unarmed: no skill and no attack (issue #2983). */
 	Yes,
 
-	/** Possession, which happens before the starting weapon is put on. */
+	/** Possession, which happens before the starting weapon is put on. The starting weapon type stands in. */
 	NotYet,
 };
 
@@ -556,6 +559,22 @@ public:
 
 	/** What the character is wearing. Issue #828. */
 	UCataclysmEquipmentComponent* GetEquipment() const { return Equipment; }
+
+	/**
+	 * One line naming what each hand holds and, for each skill key, the row the weapon slots hold on it and the name
+	 * the skill bar shows for it (`UCataclysmSkillBar::Read`, which reads the granted abilities, not the weapon slots'
+	 * list). Logged after every equipment change, so a repeat of the owner's report that a second weapon replaced the
+	 * keys (issue #2982) says where each weapon went and whether the two sources agreed. Public so a test reads it.
+	 */
+	FString HandsAndKeysLine() const;
+
+	/**
+	 * The name of every granted ability carrying `Key`'s tag, in the order the ability system holds them. A press of
+	 * the key activates EVERY one of them (`UCataclysmAbilitySystemComponent::AbilityInputTagPressed` queues each spec
+	 * whose tags hold the key's tag exactly), and the skill bar shows the first. So one entry is right and more than
+	 * one is a grant that was not taken back. Issue #2982.
+	 */
+	TArray<FString> NamesGrantedOnKey(ECataclysmAbilitySlot Key) const;
 
 	/**
 	 * The live Power Score as last worked out, and what it was worked out from. Issue #2824, slice b: Overwhelm reads

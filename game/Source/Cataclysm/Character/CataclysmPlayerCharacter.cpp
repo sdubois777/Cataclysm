@@ -4,6 +4,7 @@
 #include "Character/CataclysmCreatureAnimInstance.h"
 // For the one sentence every way of leaving a walk early is refused with. Issue #2733 slice 3.
 #include "Interface/CataclysmCityScreenLayout.h"
+#include "Interface/CataclysmSkillBar.h"
 #include "Interface/CataclysmWalkFromTheScreen.h"
 
 #include "Cataclysm.h"
@@ -2951,6 +2952,62 @@ ECataclysmWearResult ACataclysmPlayerCharacter::WearPastTheThreshold(int32 Carri
 	return Result;
 }
 
+TArray<FString> ACataclysmPlayerCharacter::NamesGrantedOnKey(ECataclysmAbilitySlot Key) const
+{
+	TArray<FString> Names;
+	const UAbilitySystemComponent* Abilities = GetAbilitySystemComponent();
+	const FGameplayTag KeyTag = CataclysmAbilitySlots::Tag(Key);
+	if (!Abilities || !KeyTag.IsValid())
+	{
+		return Names;
+	}
+	// THE SAME TEST THE PRESS MAKES, `HasTagExact` on the spec's dynamic source tags, and THE SAME INSTANCE THE SKILL
+	// BAR NAMES, the primary instance, since the skill's name is stamped there and not on the class default object.
+	for (const FGameplayAbilitySpec& Spec : Abilities->GetActivatableAbilities())
+	{
+		if (!Spec.Ability || !Spec.GetDynamicSpecSourceTags().HasTagExact(KeyTag))
+		{
+			continue;
+		}
+		const UCataclysmGameplayAbility* Granted = Cast<UCataclysmGameplayAbility>(
+			Spec.GetPrimaryInstance() ? Spec.GetPrimaryInstance() : Spec.Ability.Get());
+		Names.Add(Granted ? Granted->DisplayedName() : Spec.Ability->GetName());
+	}
+	return Names;
+}
+
+FString ACataclysmPlayerCharacter::HandsAndKeysLine() const
+{
+	TArray<FString> Hands;
+	for (const ECataclysmGearSlot Hand : UCataclysmGearSlots::WeaponSlots())
+	{
+		const FCataclysmItem* Held = Equipment ? Equipment->EquippedAt(Hand) : nullptr;
+		Hands.Add(FString::Printf(TEXT("hand %d %s"), Hand == ECataclysmGearSlot::Weapon1 ? 1 : 2,
+								  Held ? *Held->Base.ToString() : TEXT("empty")));
+	}
+
+	// EACH KEY FROM BOTH SOURCES: the row the weapon slots' list holds on it, and the name the skill bar draws, which it
+	// reads off the ability granted with that key's tag. A display drawn from the wrong source would show as the two
+	// disagreeing.
+	TArray<FString> Keys;
+	for (const FCataclysmSkillBarSlot& Box : UCataclysmSkillBar::Read(this))
+	{
+		const FCataclysmWeaponSkill* Listed = WeaponSlots
+			? WeaponSlots->GetAvailableSkills().FindByPredicate(
+				  [&Box](const FCataclysmWeaponSkill& Skill) { return Skill.Slot == Box.Slot; })
+			: nullptr;
+		// AND HOW MANY GRANTED ABILITIES CARRY THE KEY'S TAG: a press activates every one, so more than one is a grant
+		// that was not taken back.
+		Keys.Add(FString::Printf(TEXT("%s %s (bar: %s; granted on the key: %d)"),
+								 *ACataclysmPlayerState::SkillSlotName(Box.Slot),
+								 Listed && !Listed->RowName.IsNone() ? *Listed->RowName.ToString()
+																	  : (Listed ? *Listed->Name : TEXT("-")),
+								 Box.bFilled ? *Box.Name : TEXT("empty"), NamesGrantedOnKey(Box.Slot).Num()));
+	}
+	return FString::Printf(TEXT("Weapons and keys: %s; %s."), *FString::Join(Hands, TEXT(", ")),
+						   *FString::Join(Keys, TEXT(", ")));
+}
+
 void ACataclysmPlayerCharacter::OnEquipmentChanged()
 {
 	if (UCataclysmAbilitySystemComponent* ASC =
@@ -3006,6 +3063,9 @@ void ACataclysmPlayerCharacter::OnEquipmentChanged()
 		WeaponSlots ? WeaponSlots->GetSkillPool() : TArray<FCataclysmWeaponSkill>();
 	const TArray<FString> TypesBefore = WeaponSlots ? WeaponSlots->GetWornWeaponTypes() : TArray<FString>();
 	FillAbilitySlotsFromWornWeapon();
+	// WHERE EACH WEAPON WENT AND WHAT EACH KEY HOLDS, after every change of gear. Issue #2982: the owner reported a
+	// second weapon replacing the skills on the keys, and no test reproduced it, so a repeat in play says the answer.
+	UE_LOG(LogCataclysm, Log, TEXT("%s"), *HandsAndKeysLine());
 	if (WeaponSlots && !(Equipment && Equipment->IsAnnouncingARestore()))
 	{
 		NoteSkillsAddedToThePool(PoolBefore, TypesBefore);
@@ -3085,34 +3145,22 @@ void ACataclysmPlayerCharacter::FillAbilitySlotsFromWornWeapon(
 		Chooser->ForgetRememberedDefaults();
 	}
 
-	// THIS IS NOW A NET UNDER A CASE THAT SHOULD NOT ARISE, AND IT SAYS SO WHEN
-	// IT CATCHES ONE. It used to be the ordinary path: characters started
-	// wearing nothing, so without it taking a ring off would have emptied every
-	// ability slot. That is what made issue #840 possible -- an empty weapon
-	// slot swung a Greataxe, nothing on screen said so, and equipping a whip
-	// read as the character getting weaker for no reason.
+	// A CHARACTER WHO TOOK EVERY WEAPON OFF HOLDS NOTHING, AND HAS NO SKILL AND NO ATTACK. The project owner,
+	// 2026-11-28: "Allow unarmed" and, for what an unarmed character has, "No attack for now" (issue #2983). So
+	// with a weapon expected and none worn the slots are emptied: an empty fill takes every granted ability back
+	// (`UCataclysmWeaponSlotsComponent::UnequipWeapon`), the basic attack included.
 	//
-	// Two things now stand between a character and an empty weapon slot:
-	// GiveStartingWeapon wears a real Greataxe at the start, and
-	// UCataclysmWearing::TakeOffInto refuses to remove the only weapon worn
-	// (issue #841). So reaching here means one of those failed -- most likely
-	// the item bases table could not be read, or StartingWeaponBase names a row
-	// that is not there.
-	// NOT AT POSSESSION, WHICH IS BEFORE THE WEAPON IS PUT ON. Measured on
-	// 2026-08-25 for issue #933: PossessedBy runs first, then
-	// InitAbilityActorInfo, and only then BeginPlay, which is where
-	// GiveStartingWeapon wears the axe. So this fired on every single start
-	// of the game, telling the reader to check a StartingWeaponBase that was
-	// perfectly correct and a table that had loaded.
+	// THIS USED TO FILL THEM FROM THE STARTING WEAPON TYPE AND WARN, as a net under a case that could not arise while
+	// `UCataclysmWearing::TakeOffInto` refused the last weapon (issue #841). With that refusal gone it is the ordinary
+	// result of taking the last weapon off, and the net would hand an unarmed character the Greataxe's six skills
+	// while the hands and the gear panel showed nothing: issue #840 again.
+	//
+	// THE STARTING WEAPON TYPE IS STILL THE STAND-IN AT POSSESSION (`NotYet`), which comes before `BeginPlay` wears
+	// the starting weapon (measured 2026-08-25, issue #933); that fill is replaced as soon as the weapon goes on.
 	if (Equipment && Expected == ECataclysmWeaponExpected::Yes)
 	{
-		UE_LOG(LogCataclysm, Warning,
-			TEXT("No weapon is worn, so the ability slots were filled from the "
-				 "starting weapon type instead of from an item. Since issue "
-				 "#840 a character is supposed to be wearing a real weapon by "
-				 "this point. Check that StartingWeaponBase on the player "
-				 "character names a row in game/Data/ItemBases.csv and that the "
-				 "table loaded."));
+		WeaponSlots->EquipWeaponTypes(TArray<FString>());
+		return;
 	}
 
 	WeaponSlots->EquipStartingWeapon();

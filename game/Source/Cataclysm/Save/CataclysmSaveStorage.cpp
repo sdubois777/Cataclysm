@@ -386,6 +386,16 @@ bool FCataclysmSaveStorage::HasAWriteInFlight(const FString& SlotName)
 	return !LastWriteTo(SlotName).IsCompleted();
 }
 
+int32 FCataclysmSaveStorage::NumWritesInFlight()
+{
+	// THE RECORD HOLDS ONLY THE LAST WRITE PER SLOT, and a slot's writes run in order on one pipe, so the slots whose
+	// last write is unfinished are exactly the slots with anything still writing.
+	FWritesInFlight& Writes = WritesInFlight();
+	FScopeLock Guard(&Writes.Lock);
+	ForgetFinishedWrites(Writes);
+	return Writes.LastBySlot.Num();
+}
+
 UCataclysmSaveRecord* FCataclysmSaveStorage::ReadFromSlot(
 	const FString& SlotName,
 	int32 UserIndex,
