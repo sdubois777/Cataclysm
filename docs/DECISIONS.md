@@ -2,6 +2,214 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-11-28 — A Horde wave's packs are half as big, and the wave arrives in ten groups as fast as the player kills (#2992)
+
+**Affects:** `CataclysmFloorBrief.h` (`HordeWavePackShare`), `CataclysmFloorPopulation.cpp` (the halving),
+`CataclysmDungeonGameMode.h` and `.cpp` (the groups and their release), the Horde tests in
+`CataclysmDungeonGameModeTests.cpp` and `CataclysmDungeonModifierEffectsTests.cpp`, and the Horde section of
+`docs/Cataclysm_GDD_v2.md`, and the arena-ring test in `CataclysmFloorBriefTests.cpp`.
+
+### THE OWNER'S WORDS
+
+From a playtest of the packaged game, 2026-11-28, verbatim: "we need to change horde dungeons. I think we should halve the
+enemies that spawn in, and maybe make each wave more of a trickle in instead of all at once. It's impossible right now."
+And, the same day, verbatim: "Is there a way to make the horde spawning adaptive? For instance, if you just murder
+everything on screen in 1 second it spawns them faster? And on the other hand, if it's taking you 5-10 seconds to clear
+some enemies it slows? That would be amazing". And, the same day, when halving the count was measured to bunch a small
+floor's wave (below), the owner's answer to "halve the count of packs, or halve each pack's size", verbatim: "Halve pack
+size (Rec.)".
+
+### THE RULE
+
+- **Half, by halving each pack (the owner's rulings).** On a floor whose wave walks in, and nowhere else,
+  `FCataclysmFloorPopulator::Populate` places each pack at its full size times `FCataclysmFloorBrief::HordeWavePackShare`
+  = 0.5, ROUNDED DOWN AND NEVER BELOW ONE. The density's count (`Wanted`) is unchanged and still decides how many packs
+  are placed: the loop counts what each pack would have placed at full size, so a wave has as many packs, on as many
+  points of the rim, as a full one. A pack's escort (one Succubus or Lich) is not halved; the boss is not a pack and is
+  kept. On every other floor the full-size count and the count placed are the same number, so nothing else moves.
+- **Why rounded down (a judgement, stated).** The roster's packs are 10, 3, 2, 1 and 1, drawn with equal weight. The two
+  packs of one cannot be halved, so rounding the rest down gives 5, 1, 1, 1 and 1, nine of seventeen (0.53), where
+  rounding half up gives ten of seventeen (0.59). Down is the nearer to half. Measured over the twelve floors below, a
+  wave holds 0.52 to 0.61 of the full wave's creatures, the escorts included.
+- **Why the number of packs is kept, MEASURED.** The first version halved the count of creatures, which halved the
+  number of packs. `Cataclysm.FloorBrief.AHordeWaveFormsAroundTheOutsideAndAnOrdinaryFloorDoesNot` then failed: with
+  fewer packs on the shuffled rim, a small floor's wave was bunched on one side. The test measures how far the wave's
+  centre of mass is from the middle of the floor, against `Plan.Width / 8`. The coordinating session's condition was
+  that the walk-in wave stay at or under half the way from the middle to a gathered wave's figure on the same floor
+  (the ratio below). Off centre in cells, twelve seeds, floor 2 of a Horde dungeon at scale 1.0:
+
+  | seed | width | bound | gathered | full wave | ratio | count halved | ratio | each pack halved | ratio |
+  |---|---|---|---|---|---|---|---|---|---|
+  | 1 | 34 | 4.25 | 9.65 | 178, 1.39 | 0.14 | 86, 3.10 | 0.32 | 98, 2.43 | 0.25 |
+  | 2 | 46 | 5.75 | 10.59 | 229, 2.58 | 0.24 | 111, 2.95 | 0.28 | 123, 0.63 | 0.06 |
+  | 3 | 39 | 4.88 | 9.80 | 133, 2.74 | 0.28 | 67, 5.36 | 0.55 | 77, 4.70 | 0.48 |
+  | 4 | 35 | 4.38 | 10.82 | 183, 2.03 | 0.19 | 94, 3.53 | 0.33 | 112, 2.72 | 0.25 |
+  | 5 | 33 | 4.12 | 8.34 | 103, 3.13 | 0.38 | 56, 5.34 | 0.64 | 55, 1.85 | 0.22 |
+  | 6 | 32 | 4.00 | 7.76 | 117, 2.53 | 0.33 | 62, 4.63 | 0.60 | 61, 1.93 | 0.25 |
+  | 7 | 48 | 6.00 | 10.65 | 229, 1.81 | 0.17 | 116, 1.52 | 0.14 | 125, 1.34 | 0.13 |
+  | 8 | 35 | 4.38 | 8.79 | 167, 3.18 | 0.36 | 84, 2.20 | 0.25 | 95, 3.05 | 0.35 |
+  | 9 | 44 | 5.50 | 8.16 | 138, 2.18 | 0.27 | 70, 3.63 | 0.44 | 78, 1.91 | 0.23 |
+  | 10 | 48 | 6.00 | 11.22 | 244, 1.55 | 0.14 | 130, 3.92 | 0.35 | 133, 3.91 | 0.35 |
+  | 11 | 33 | 4.12 | 6.86 | 87, 2.86 | 0.42 | 47, 5.03 | 0.73 | 51, 2.14 | 0.31 |
+  | 12 | 32 | 4.00 | 10.89 | 171, 3.19 | 0.29 | 84, 2.47 | 0.23 | 96, 1.44 | 0.13 |
+
+  Each "wave, off" cell is the wave's creatures and its distance off centre; "ratio" is that distance over the gathered
+  wave's. Halving the count failed the bound on seeds 3, 5, 6 and 11 and the condition on the same four (worst 0.73).
+  Halving each pack passes both on all twelve. **Its margin is small on seed 3**: 4.70 against a bound of 4.88, and a
+  ratio of 0.48 against 0.5. The full wave's column was measured once with the share set to 1.0 and then restored.
+  The bound is the test's own, unchanged. The test now prints every seed's figures and reports every seed that fails
+  rather than stopping at the first.
+- **Adaptive groups (the coordinating session's figures, each a judgement and one constant, for the owner to tune):**
+  `WaveGroupsPerWave` = 10, the first released as the wave begins; the next released when at least
+  `WaveGroupMinGapSeconds` = 1.0 s have passed AND the current wave's creatures still alive are at or below
+  `WaveAliveCapGroups` = 2 groups' worth, or when `WaveGroupMaxGapSeconds` = 8.0 s have passed whatever is alive. Only the
+  current wave's living creatures count, as for the 10% rule. A released group is still put down at most
+  `WaveCreaturesPerFrame` = 4 a frame.
+- **The 10% rule** is unchanged and judges a wave only once all of it has arrived.
+- **What a group is.** Consecutive placements in the population pass's order. The pass shuffles the rim cells and fills
+  packs in that order, so a group is a few whole packs at a few points of the rim, not one continuous stretch of it.
+  ACCEPTED by the coordinating session, 2026-11-28: a pack arriving together at its own point is what Last Epoch's
+  "groups at spawn points" are, and the pass's order keeps the rarity draw's order; groups are not reordered by angle.
+- **Paused, the clock stops.** The time since the last group advances only in the game mode's `Tick`, which does not
+  tick while the game is paused (the game mode never sets `bTickEvenWhenPaused`; the Esc screen and the #2970 resume hold
+  both pause through `APlayerController::SetPause`). Confirmed by reading the code; no test drives a real paused tick.
+
+### THE GENRE (CLAUDE.md requires the sources): THE RESEARCH SETTLES THE SHAPE, NOT THE RATE
+
+**No page fetched gives an arrival rate for any of the modes below.** None says how many monsters arrive over how long.
+- **Diablo IV, Infernal Hordes:** timer-gated waves, "time-limited waves of enemies that last 60 seconds each"
+  (maxroll.gg/d4/resources/infernal-hordes); demons keep arriving through the wave, "Different types of demons will appear
+  before the time runs out" (diablo4.wiki.fextralife.com/Infernal+Hordes).
+- **Path of Exile, Simulacrum:** kill-gated, "Once the entire wave of enemies is cleared" (poedb.tw/us/Simulacrum); whether
+  a wave arrives at once or in stages is not stated.
+- **Last Epoch, Arena:** "Each Wave consists of 4 groups of enemies that spawn on the designated spawn points", and "New
+  Waves do not spawn as long as there are two enemies of the current Wave alive"
+  (maxroll.gg/last-epoch/resources/beginner-arena-guide).
+So arriving over time, in groups at points, is shipped practice, and a kill-gated next wave (our 10% rule, Last Epoch's
+"two alive") is too.
+
+**Pacing by what is still alive (a second search, for the owner's adaptive request):**
+- **Vampire Survivors** refills to a minimum: "Each wave specifies a minimum amount and a spawn interval", and "When 300
+  or more enemies are alive the game will not spawn more enemies periodically" (vampire.survivors.wiki/w/Enemies). The
+  clearest fetched case of spawning paced by what is alive.
+- **Left 4 Dead's Director** (Booth, "The AI Systems of Left 4 Dead", GDC 2009, Valve's PDF) paces by player stress, not by
+  the count alive: mobs "Occur at randomized interval between 90 and 180 seconds", "Mob size grows from minimum just after
+  spawn to maximum after a duration", and a "Relax" phase holds "minimal threat population for 30-45 seconds". A cap of 30
+  common infected alive is a third-party cvar default (commands.gg/l4d2/z-common-limit), not Valve's page.
+- **Call of Duty Zombies** and **Deep Rock Galactic** use a cap on enemies alive at once; their base figures were NOT
+  confirmed from a fetched page (a mod's changelog and a wiki listing "Max Active Enemies" without base values).
+So a cap on what is alive that releases more as the player kills is shipped practice (Vampire Survivors). No source gives
+figures that fit a 60-to-90-creature wave, so the 10 groups, the two-group cap and the 1 s and 8 s gaps are judgements.
+
+### MISSED BEFORE THE FIRST WINDOW
+
+The first registration swept the tests that call the wave helpers in `CataclysmDungeonGameModeTests.cpp` and not every
+caller of `FCataclysmFloorPopulator::Populate` with a walk-in brief in every test file; the arena-ring test, in another
+file, was the one it missed. The second sweep read every `Populate` caller: the walk-in ones are the halving test, the
+arena-ring test, the arriving-over-frames test's planned wave and the no-creature-cells comparison (the last two call the
+same code on both sides of their comparison).
+
+**A second miss.** That sweep read callers of `Populate`, and not tests that reach it through `GoToFloor` at a low scale.
+`Cataclysm.DungeonMode.AHordeDungeonsWavesWalkInOneAfterAnotherInOneArena` runs at a tenth of the density, as the other
+Horde tests do for speed; halving each pack took its first wave to nine, whose tenth is nought, and its set-up check that
+"not yet" and "now" are distinguishable failed. It now runs at a fifth of the density. At the shipped scale a wave is 51
+to 133 creatures (the twelve seeds above), and a wave of nine having to be finished to its last creature is the designed
+10% rule, so nothing in the game was wrong.
+
+### WINDOW horde-w1, 2026-11-28: WHAT RAN, IN ORDER, EVERY FIGURE REGISTERED BEFORE ITS RUN
+
+1. **The first build failed**, at d8ea63036 (this branch with development 3df210475 merged in): C2039
+   `'HordeWaveCreatureShare': is not a member of 'FCataclysmFloorBrief'`. The constant had been declared beside
+   `NextWaveAtFractionRemaining`, inside `FCataclysmDungeonFloorRules`. Moved into `FCataclysmFloorBrief` (35e28c620).
+2. **The whole suite at 35e28c620**: 6173 performed, 6172 succeeded, 1 failed, the arena-ring test (the first miss,
+   above). The window stopped before its proof; the measurement above led to the owner's "Halve pack size (Rec.)".
+3. **Python at c56dda3fd** (the pack halving) failed one test, `test_cells_the_floor_holds_names_every_kept_cell.py`: a
+   comment inside `FCataclysmFloorBrief` named a struct that carries cells, and that test reads struct bodies with their
+   comments. The comment was reworded (b1440f9df).
+4. **At b1440f9df**: Python 9769 passed and 10 skipped (JUnit 9779, no failures), ruff clean; the build, 0 warning or error
+   lines; the six new tests by name, 6 of 6; the whole suite, 6173 performed, 6172 succeeded, 1 failed, the walk-in-waves
+   test (the second miss, above), with 67 skipped halves and `898 written and deleted, 0 left behind`.
+5. **At 776a5d79a** (that test's set-up scale only; `git diff b1440f9df 776a5d79a` is that one test file, four lines):
+   Python 9769 passed and 10 skipped (JUnit 9779, no failures), ruff clean; the `Cataclysm.DungeonMode.` group alone, 52
+   performed, 52 succeeded, `30 written and deleted, 0 left behind`; and the C++ guard proof, **PROVED**: one call, prefix
+   `Cataclysm.DungeonMode.AHordeWave`, two breaks (`bHalvePacks` forced false, and the one-second gap made the eight-second
+   one), 7 performed and 5 failed with the breaks in (`AHordeWaveIsHalfWhatTheArenaWouldPlaceOtherwise`,
+   `AHordeWavesNextGroupComesAtTheOneSecondFloorWhenItsCreaturesAreKilled`,
+   `AHordeWaveHoldsItsNextGroupWhileTooManyAreAlivePastTheOneSecondFloor`,
+   `AHordeWavesNextGroupComesAtTheLongestGapWhenNothingIsKilled` and
+   `AHordeWaveIsNotJudgedFinishedWhileItsGroupsAreStillArriving`), and 7 of 7 restored.
+
+**Not covered.** The proof does not prove the eight-second ceiling or the rule that a wave is not judged finished while
+its groups arrive: the two tests that guard them fail under the second break in their set-up, and add no evidence for it.
+The arena ring is checked only by the passing suite, with seed 3 inside its bound by 0.18 cells. That a paused game stops
+the groups' clock is confirmed by reading the code only. The owner has still to play a Horde dungeon in the packaged game
+and say whether it is now beatable (the issue's last "done when").
+
+---
+
+## 2026-11-28 — The Corrupted Sentinel, Hellhound, Abyssal Warden, Gatekeeper and Succubus play on the creature animation instance too, and no clip anywhere is played in single-node mode outside its helper (#2976, slice 2)
+
+**Affects:** `CataclysmCorruptedSentinelCharacter.cpp`, `CataclysmHellhoundCharacter.cpp`,
+`CataclysmAbyssalWardenCharacter.cpp`, `CataclysmGatekeeperCharacter.cpp`, `CataclysmSuccubusCharacter.cpp`;
+`CataclysmLichCharacter.cpp`, `CataclysmWraithCharacter.cpp` and `CataclysmPlayerCharacter.cpp`;
+`CataclysmCreatureAnimInstance.h` and `.cpp` (`LoopPosition` and `OneShotPlayRate`); the tests named below;
+`tools/tests/test_creature_clips_go_through_one_helper.py`; `game/docs/enemy-source-assets.md`.
+
+**What moved.** Slice 1 (the entry below) put the Imp on `UCataclysmCreatureAnimInstance`. The five other creatures
+with additive clips now put it on their mesh where they dress it -- the Abyssal Warden as its animation Blueprint
+fallback, since `ABP_AbyssalWarden` has never been authored -- and their loops, rates, swings, shots and hit reactions
+go through its static functions, as the Imp's do. The Sentinel's planted shots, `Fire_Planted` and `Fire_Planted_B`,
+are additive clips played as one-shots, so they now play into the slot over its rooted pose with no code of their own.
+The Warden's wind-up, which holds `Stampede`'s first frame, is the loop under the slot at a rate of nought.
+
+**The Lich, the Wraith and the player** play only full-pose clips (their `.uasset`s name no additive type). Their
+`PlayAnimation` calls now go through the same helper, which in single-node mode makes the same two calls as before and
+refuses only an additive clip. They do not get the instance. With that, the Python guard's list of files not yet moved
+is empty: no `PlayAnimation(` call is left in the game's source outside the helper.
+
+**The Hellhound's idle, a judgement.** `IggyScorch_Idle` is an ADDITIVE clip (its `.uasset` names `AAT_LocalSpaceBase`
+and `Idle_Pose` as its base), so single-node play showed the Hellhound standing on its reference pose, and the instance
+refuses an additive clip as a loop, because a loop needs a pose of its own. The pack's `IggyScorch_Idle_HS` is a full
+pose (`AAT_None`) of the same skeleton and almost the same size, 771,769 bytes against 771,858, which is why it is read
+as the source that additive was made from. The other choice was teaching the instance to add a looping additive clip
+over `Idle_Pose`, the way the packs' own Blueprints do; it was not taken because the full-pose clip needs no new
+engine-level code. Its length is not measured.
+
+**Tests changed because they asked the single-node instance**, which answers nothing on the creature instance (slice 1's
+art run measured 0.0 in one): the Warden's charge reads `LoopPlayRate`, `LoopPosition` and `OneShotPlayRate`; the
+Sentinel's follow speed reads `LoopPlayRate`; the Warden's death reads the instance's loop clip; the Warden's Blueprint
+lookup test accepts the instance as its fallback where the Grux pack gives the mesh an asset.
+
+**New test:** `Cataclysm.CreatureAnim.EveryOtherCreatureFlinchesOverItsIdleOnTheInstance` measures each of the five
+creatures' flinch as the Imp's was measured, and checks the Sentinel's shot and the Hellhound's idle. It needs the five
+packs; a window copies them in, never links them, and runs the Python suite only when no copy is present, because
+`tools/tests/test_no_art_pack_is_half_imported.py` fails while some packs are present and others not.
+
+**The Warden's fallback keeps its single-node line.** It sets `SetAnimationMode(AnimationSingleNode)` outright when the
+instance cannot be put on (no art). The first run of window additive-w2 removed that line, on its comment's word that a
+mesh component starts in single-node mode, and `Cataclysm.Warden.ItLooksForItsMissingAnimationBlueprintOncePerWorldNotOncePerWarden`
+failed: the comment was wrong. dbd222d1a put the line back; the player's comment carrying the same claim is corrected.
+
+**Window additive-w2, 2026-11-28, at e6f61ce1a** (this branch with development 6900e4833 merged in), every figure
+registered before the run: three compiles succeeded with 0 warning or error lines; the whole Unreal suite without the
+art `6167 tests performed, 6167 succeeded, 0 failed`, 67 skipped halves, `898 written and deleted, 0 left behind`; Python
+at that head before any art, `9769 passed, 10 skipped`; the whole suite AGAIN with the five packs copied in, `6167 tests
+performed, 6167 succeeded, 0 failed`, 37 skipped halves (for packs not copied), the new test with none; both C++ guard
+proofs PROVED, (a) the Hellhound's idle put back on the additive clip with 1 named failure and (b) the Warden left in
+single-node mode with 2.
+
+**What the art run measured**, as mean bone distance in component space, a third of the way into each creature's
+`HitReact_Front` (or its name for it), from its idle at the same moment and from the reference pose: the Corrupted
+Sentinel 4.46 and 54.69 cm; the Hellhound 18.11 and 32.11; the Abyssal Warden 57.18 and 76.36; the Gatekeeper 65.75 and
+100.58; the Succubus 8.66 and 19.23. Every flinch is nearer its idle than the reference pose; the Warden's and the
+Gatekeeper's are far from both, which these numbers alone do not explain (both are large meshes). The Sentinel's
+`Fire_Planted` (2.4 s, additive) played into the slot. **The Hellhound's new idle:** `IggyScorch_Idle_HS`, 10.0000 s,
+looping, a second in 5.46 cm from `Idle_Pose` (the old additive idle's reference sequence) and 25.34 cm from the
+reference pose: close to the pose the additive idle was authored against. Whether it looks right is the owner's call in
+the packaged game.
+
+---
+
 ## 2026-11-28 — The War weapon skills, slice WS1: nineteen War skills gain their shape, Earthquake among them, and Colossus casts it (issue #2972)
 
 **Affects:**

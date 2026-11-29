@@ -1320,6 +1320,30 @@ public:
 	int32 CreaturesStillArriving() const { return WaveStillToArrive.Num(); }
 
 	/**
+	 * A HORDE WAVE ARRIVES IN GROUPS, RELEASED BY HOW FAST THE PLAYER KILLS. Issue #2992. The owner's playtest ruling of
+	 * 2026-11-28, "make each wave more of a trickle in instead of all at once", and the owner's request the same day,
+	 * verbatim: "Is there a way to make the horde spawning adaptive? For instance, if you just murder everything on
+	 * screen in 1 second it spawns them faster? And on the other hand, if it's taking you 5-10 seconds to clear some
+	 * enemies it slows? That would be amazing". The figures are the coordinating session's judgements, one constant
+	 * each, for the owner to tune after playing:
+	 * - the wave is split into `WaveGroupsPerWave` groups, in the population pass's order; the first arrives as the wave
+	 *   begins;
+	 * - the next is released when at least `WaveGroupMinGapSeconds` have passed since the last AND the current wave's
+	 *   creatures still alive are at or below `WaveAliveCapGroups` groups' worth; or, whatever is alive, once
+	 *   `WaveGroupMaxGapSeconds` have passed, so a wave cannot stall;
+	 * - a released group is still put down at most `WaveCreaturesPerFrame` a frame.
+	 * `ShouldTheNextWaveArrive` judges a wave only once all of it has arrived, as before.
+	 */
+	static constexpr int32 WaveGroupsPerWave = 10;
+	static constexpr float WaveGroupMinGapSeconds = 1.0f;
+	static constexpr float WaveGroupMaxGapSeconds = 8.0f;
+	static constexpr int32 WaveAliveCapGroups = 2;
+
+	/** How many of the current wave's groups have been released, and how many creatures a group holds. For tests. */
+	int32 WaveGroupsReleased() const { return WaveGroupsReleasedCount; }
+	int32 WaveGroupSize() const { return WaveGroupSizeNow; }
+
+	/**
 	 * Which character class stands in for one of the designed creatures.
 	 *
 	 * THE ONE PLACE THE TWO HALVES MEET. `FCataclysmFloorPopulator` names
@@ -7026,7 +7050,18 @@ private:
 	 * play; a test that called this directly would prove the spawning and not
 	 * that anything in the game ever does it.
 	 */
-	int32 ContinueTheWaveArriving();
+	int32 ContinueTheWaveArriving(bool bReleaseEverything = false);
+
+	/**
+	 * Issue #2992's groups: whether the next group may be released now (the first always may), and the state it reads.
+	 * `bReleaseEverything` releases what is left at once, for the loop in `GoToFloor` that finishes a wave before the
+	 * next begins, which must end.
+	 */
+	bool MayReleaseTheNextWaveGroup() const;
+	int32 WaveGroupSizeNow = 0;
+	int32 WaveGroupsReleasedCount = 0;
+	int32 WaveReleasedNotPlaced = 0;
+	float SecondsSinceWaveGroup = 0.0f;
 
 	/**
 	 * Spawns one placed creature on the current floor and gives it everything

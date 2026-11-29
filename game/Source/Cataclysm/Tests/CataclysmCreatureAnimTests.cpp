@@ -7,12 +7,18 @@
 #include "AnimationRuntime.h"
 #include "Animation/AnimInstance.h"
 #include "Animation/AnimSequence.h"
+#include "Character/CataclysmAbyssalWardenCharacter.h"
+#include "Character/CataclysmCorruptedSentinelCharacter.h"
 #include "Character/CataclysmCreatureAnimInstance.h"
+#include "Character/CataclysmGatekeeperCharacter.h"
+#include "Character/CataclysmHellhoundCharacter.h"
 #include "Character/CataclysmImpCharacter.h"
+#include "Character/CataclysmSuccubusCharacter.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "Engine/SkeletalMesh.h"
 #include "Engine/World.h"
 #include "Misc/ScopeExit.h"
+#include "UObject/SoftObjectPath.h"
 #include "Tests/CataclysmTestSkip.h"
 #include "Tests/CataclysmTestWorld.h"
 
@@ -385,6 +391,222 @@ bool FCataclysmCreatureAnimDeathTest::RunTest(const FString&)
 	TestTrue(TEXT("the pose it holds is the clip's own last pose"), FromClip < 0.5f);
 	TestTrue(TEXT("not the idle"), FromIdle > 1.0f);
 	TestTrue(TEXT("and not the reference pose"), FromReference > 1.0f);
+	return true;
+}
+
+namespace CataclysmCreatureAnimTest
+{
+	/** One creature of slice 2, checked as the Imp is: what was found, for the line the test prints. */
+	struct FCreatureFlinch
+	{
+		bool bHasArt = false;
+		bool bOnInstance = false;
+		bool bHitReactAdditive = false;
+		float FlinchSeconds = 0.0f;
+		bool bInSlot = false;
+		float FromIdle = -1.0f;
+		float FromReference = -1.0f;
+		FString Clip;
+	};
+
+	/**
+	 * Two of `TCreature`, one idling and one flinching over the same idle, read a third of the way into the flinch, as
+	 * the Imp's pose test reads them. Nothing measured without the art.
+	 */
+	template <typename TCreature>
+	FCreatureFlinch MeasureAFlinch(UWorld* World, const FVector& Where)
+	{
+		FCreatureFlinch Out;
+		FActorSpawnParameters Params;
+		Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+		TCreature* Idling = World->SpawnActor<TCreature>(TCreature::StaticClass(), Where, FRotator::ZeroRotator, Params);
+		TCreature* Flinching = World->SpawnActor<TCreature>(TCreature::StaticClass(), Where + FVector(500.0f, 0.0f, 0.0f),
+															FRotator::ZeroRotator, Params);
+		if (!Idling || !Flinching)
+		{
+			return Out;
+		}
+		Idling->ResolveBody(/*bIncludeAnimation=*/true);
+		Flinching->ResolveBody(/*bIncludeAnimation=*/true);
+		USkeletalMesh* Body = Idling->GetMesh() ? Idling->GetMesh()->GetSkeletalMeshAsset() : nullptr;
+		UAnimSequence* HitReact = Flinching->HitReactionAnimations.IsValidIndex(0)
+			? Flinching->HitReactionAnimations[0].Get()
+			: nullptr;
+		if (!Body || !HitReact || !Idling->IdleAnimation)
+		{
+			return Out;
+		}
+		Out.bHasArt = true;
+		Out.Clip = HitReact->GetName();
+		Out.bHitReactAdditive = HitReact->IsValidAdditive();
+
+		USkeletalMeshComponent* IdleMesh = Idling->GetMesh();
+		USkeletalMeshComponent* FlinchMesh = Flinching->GetMesh();
+		UCataclysmCreatureAnimInstance* Instance = UCataclysmCreatureAnimInstance::On(FlinchMesh);
+		Out.bOnInstance = Instance && UCataclysmCreatureAnimInstance::On(IdleMesh);
+		if (!Out.bOnInstance)
+		{
+			return Out;
+		}
+
+		UCataclysmCreatureAnimInstance::PlayLoop(IdleMesh, Idling->IdleAnimation, /*bLooping=*/true);
+		UCataclysmCreatureAnimInstance::PlayLoop(FlinchMesh, Flinching->IdleAnimation, /*bLooping=*/true);
+		Advance(IdleMesh, 0.1f);
+		Advance(FlinchMesh, 0.1f);
+		Out.FlinchSeconds = UCataclysmCreatureAnimInstance::PlayOneShot(FlinchMesh, HitReact, /*PlayRate=*/1.0f,
+																		/*BlendInSeconds=*/0.0f);
+		Out.bInSlot = Instance->IsPlayingSlotAnimation(HitReact, UCataclysmCreatureAnimInstance::SlotName);
+
+		const float Into = FMath::Clamp(HitReact->GetPlayLength() / 3.0f, 0.05f, 0.5f);
+		Advance(IdleMesh, Into);
+		Advance(FlinchMesh, Into);
+		const TArray<FVector> Idle = BoneLocations(IdleMesh);
+		const TArray<FVector> Flinch = BoneLocations(FlinchMesh);
+		Out.FromIdle = MeanDistance(Flinch, Idle);
+		Out.FromReference = MeanDistance(Flinch, ReferenceLocations(Body));
+		return Out;
+	}
+}
+
+/**
+ * Slice 2 of issue #2976: the Corrupted Sentinel, the Hellhound, the Abyssal Warden, the Gatekeeper and the Succubus play
+ * on the instance, and each one's hit reaction, an additive clip, is added to its idle and not to the reference pose.
+ * Measured as the Imp's pose test measures it. Also: the Sentinel's planted shot, an additive clip, plays into the slot;
+ * and the Hellhound idles on a full-pose clip. A creature whose pack is absent is named in the skipped half. Prints
+ * "SLICE 2 FLINCHES".
+ */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmCreatureAnimSlice2Test,
+	"Cataclysm.CreatureAnim.EveryOtherCreatureFlinchesOverItsIdleOnTheInstance",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmCreatureAnimSlice2Test::RunTest(const FString&)
+{
+	using namespace CataclysmCreatureAnimTest;
+
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("set-up: a world"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(false); };
+
+	struct FRow
+	{
+		const TCHAR* Name;
+		FCreatureFlinch Found;
+	};
+	TArray<FRow> Rows;
+	Rows.Add({TEXT("the Corrupted Sentinel"), MeasureAFlinch<ACataclysmCorruptedSentinelCharacter>(World, FVector(0.0f, 0.0f, 0.0f))});
+	Rows.Add({TEXT("the Hellhound"), MeasureAFlinch<ACataclysmHellhoundCharacter>(World, FVector(0.0f, 2000.0f, 0.0f))});
+	Rows.Add({TEXT("the Abyssal Warden"), MeasureAFlinch<ACataclysmAbyssalWardenCharacter>(World, FVector(0.0f, 4000.0f, 0.0f))});
+	Rows.Add({TEXT("the Gatekeeper"), MeasureAFlinch<ACataclysmGatekeeperCharacter>(World, FVector(0.0f, 6000.0f, 0.0f))});
+	Rows.Add({TEXT("the Succubus"), MeasureAFlinch<ACataclysmSuccubusCharacter>(World, FVector(0.0f, 8000.0f, 0.0f))});
+
+	TArray<FString> Absent;
+	for (const FRow& Row : Rows)
+	{
+		const FCreatureFlinch& F = Row.Found;
+		if (!F.bHasArt)
+		{
+			Absent.Add(Row.Name);
+			continue;
+		}
+		AddInfo(FString::Printf(TEXT("SLICE 2 FLINCHES: %s, %s additive %s; on the instance %s; one-shot %.3f s, in the "
+									 "slot %s; mean bone distance, cm, from its idle %.2f, from the reference pose %.2f"),
+								Row.Name, *F.Clip, F.bHitReactAdditive ? TEXT("yes") : TEXT("NO"),
+								F.bOnInstance ? TEXT("yes") : TEXT("NO"), F.FlinchSeconds,
+								F.bInSlot ? TEXT("yes") : TEXT("NO"), F.FromIdle, F.FromReference));
+		TestTrue(*FString::Printf(TEXT("CONTROL: %s's hit reaction is an additive clip"), Row.Name), F.bHitReactAdditive);
+		if (!TestTrue(*FString::Printf(TEXT("%s plays on the instance"), Row.Name), F.bOnInstance))
+		{
+			continue;
+		}
+		TestTrue(*FString::Printf(TEXT("%s's flinch plays, into the slot"), Row.Name), F.FlinchSeconds > 0.0f && F.bInSlot);
+		TestTrue(*FString::Printf(TEXT("%s's flinch is nearer its idle than the reference pose"), Row.Name),
+				 F.FromIdle >= 0.0f && F.FromIdle < F.FromReference);
+		TestTrue(*FString::Printf(TEXT("%s's flinch is added: it is not the idle itself"), Row.Name), F.FromIdle > 0.1f);
+	}
+
+	// THE SENTINEL'S PLANTED SHOT, AN ADDITIVE CLIP, INTO THE SLOT OVER ITS ROOTED POSE.
+	FActorSpawnParameters Params;
+	Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+	ACataclysmCorruptedSentinelCharacter* Sentinel = World->SpawnActor<ACataclysmCorruptedSentinelCharacter>(
+		ACataclysmCorruptedSentinelCharacter::StaticClass(), FVector(4000.0f, 0.0f, 0.0f), FRotator::ZeroRotator, Params);
+	if (Sentinel)
+	{
+		Sentinel->ResolveBody(/*bIncludeAnimation=*/true);
+	}
+	UAnimSequence* Shot = Sentinel && Sentinel->FireAnimations.IsValidIndex(0) ? Sentinel->FireAnimations[0].Get() : nullptr;
+	if (Shot)
+	{
+		Sentinel->UpdateLoopingAnimation();
+		const float Seconds = UCataclysmCreatureAnimInstance::PlayOneShot(Sentinel->GetMesh(), Shot);
+		const UCataclysmCreatureAnimInstance* Instance = UCataclysmCreatureAnimInstance::On(Sentinel->GetMesh());
+		AddInfo(FString::Printf(TEXT("SLICE 2 SHOT: %s additive %s, %.3f s, in the slot %s"), *Shot->GetName(),
+								Shot->IsValidAdditive() ? TEXT("yes") : TEXT("NO"), Seconds,
+								Instance && Instance->IsPlayingSlotAnimation(Shot, UCataclysmCreatureAnimInstance::SlotName)
+									? TEXT("yes") : TEXT("NO")));
+		TestTrue(TEXT("CONTROL: the Sentinel's planted shot is an additive clip"), Shot->IsValidAdditive());
+		TestTrue(TEXT("and plays into the slot over its rooted pose"),
+				 Seconds > 0.0f && Instance && Instance->IsPlayingSlotAnimation(Shot, UCataclysmCreatureAnimInstance::SlotName));
+	}
+
+	// THE HELLHOUND'S IDLE, A FULL POSE, AS THE LOOP UNDER THE SLOT.
+	ACataclysmHellhoundCharacter* Hound = World->SpawnActor<ACataclysmHellhoundCharacter>(
+		ACataclysmHellhoundCharacter::StaticClass(), FVector(4000.0f, 2000.0f, 0.0f), FRotator::ZeroRotator, Params);
+	if (Hound)
+	{
+		Hound->ResolveBody(/*bIncludeAnimation=*/true);
+	}
+	if (Hound && Hound->IdleAnimation)
+	{
+		Hound->UpdateLoopingAnimation();
+		const UCataclysmCreatureAnimInstance* Instance = UCataclysmCreatureAnimInstance::On(Hound->GetMesh());
+		AddInfo(FString::Printf(TEXT("SLICE 2 HOUND IDLE: %s additive %s; the loop under the slot %s"),
+								*Hound->IdleAnimation->GetName(),
+								Hound->IdleAnimation->IsValidAdditive() ? TEXT("YES") : TEXT("no"),
+								Instance && Instance->GetLoopClip() ? *Instance->GetLoopClip()->GetName() : TEXT("none")));
+		TestFalse(TEXT("the Hellhound's idle is a full-pose clip"), Hound->IdleAnimation->IsValidAdditive());
+		TestTrue(TEXT("and is the loop under the slot"), Instance && Instance->GetLoopClip() == Hound->IdleAnimation);
+		TestTrue(TEXT("and loops"), Instance && Instance->IsLoopLooping());
+
+		// THE IDLE CHANGED WHAT THE PLAYER SEES, SO IT IS MEASURED, as the coordinating session asked on 2026-11-28:
+		// `IggyScorch_Idle_HS` replaced the additive `IggyScorch_Idle`, whose reference sequence is `Idle_Pose`. Its
+		// length, and its mean bone distance, a second in, from `Idle_Pose` and from the reference pose. Recorded and
+		// not judged: whether the idle looks right is the owner's call in the packaged game.
+		UAnimSequence* IdlePose = Cast<UAnimSequence>(FSoftObjectPath(
+			TEXT("/Game/ParagonIggyScorch/Characters/Heroes/IggyScorch/Animations/Idle_Pose.Idle_Pose")).TryLoad());
+		USkeletalMesh* HoundBody = Hound->GetMesh()->GetSkeletalMeshAsset();
+		USkeletalMeshComponent* PoseMesh = IdlePose && HoundBody ? MakeSingleNodeMesh(World, HoundBody) : nullptr;
+		if (PoseMesh)
+		{
+			// THE REFERENCE SEQUENCE IN SINGLE-NODE MODE, which shows a full-pose clip correctly: the comparison only.
+			PoseMesh->PlayAnimation(IdlePose, /*bLooping=*/true);
+			Advance(Hound->GetMesh(), 1.0f);
+			Advance(PoseMesh, 1.0f);
+			const TArray<FVector> HoundIdle = BoneLocations(Hound->GetMesh());
+			AddInfo(FString::Printf(TEXT("SLICE 2 HOUND IDLE MEASURED: %s, %.4f s long, looping %s; a second in, mean bone "
+										 "distance from Idle_Pose (the additive's reference sequence) %.2f cm, from the "
+										 "reference pose %.2f cm"),
+									*Hound->IdleAnimation->GetName(), Hound->IdleAnimation->GetPlayLength(),
+									Instance && Instance->IsLoopLooping() ? TEXT("yes") : TEXT("NO"),
+									MeanDistance(HoundIdle, BoneLocations(PoseMesh)),
+									MeanDistance(HoundIdle, ReferenceLocations(HoundBody))));
+		}
+		else
+		{
+			AddInfo(TEXT("SLICE 2 HOUND IDLE MEASURED: Idle_Pose did not load, so the distance from it was not measured."));
+		}
+	}
+
+	if (!Absent.IsEmpty() || !Shot || !(Hound && Hound->IdleAnimation))
+	{
+		CataclysmTestSkip::ReportSkippedHalf(*this, FString::Printf(
+			TEXT("the packs of %s are not present%s%s, so for those nothing was played or measured."),
+			Absent.IsEmpty() ? TEXT("no creature measured") : *FString::Join(Absent, TEXT(", ")),
+			Shot ? TEXT("") : TEXT("; the Sentinel's shot was not checked"),
+			Hound && Hound->IdleAnimation ? TEXT("") : TEXT("; the Hellhound's idle was not checked")));
+	}
 	return true;
 }
 

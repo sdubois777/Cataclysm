@@ -78,6 +78,18 @@ public:
 	static float LoopPlayRate(const USkeletalMeshComponent* Mesh);
 
 	/**
+	 * The loop's time in seconds as of the last animation update, or on a mesh without this instance the single-node
+	 * position; 0 with neither. Issue #2976 slice 2: tests that read `GetPosition` read this, which answers on both.
+	 */
+	static float LoopPosition(const USkeletalMeshComponent* Mesh);
+
+	/**
+	 * The rate of the one-shot playing in the slot, or 0 with none; on a mesh without this instance the single-node
+	 * rate, which is the one-shot's while one plays. Issue #2976 slice 2.
+	 */
+	static float OneShotPlayRate(const USkeletalMeshComponent* Mesh);
+
+	/**
 	 * How long a one-shot blends in and out over the loop. The Brute's figure (`AttackBlendInSeconds`), a judgement of
 	 * the session that built it; single-node play had none and cut between clips.
 	 */

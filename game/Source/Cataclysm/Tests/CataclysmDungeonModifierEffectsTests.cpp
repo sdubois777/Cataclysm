@@ -317,6 +317,86 @@ namespace CataclysmDungeonModifierEffectsTest
 	}
 
 	/**
+	 * Kills the current wave's living creatures, oldest first, by writing their health to zero, until one more than a
+	 * group of it is left standing.
+	 *
+	 * ISSUE #2992, 2026-11-28: THE SHORTEST HONEST WAY THROUGH AN ARRIVING HORDE WAVE. The next group comes at
+	 * `WaveGroupMinGapSeconds` only while the wave's living creatures are at or below `WaveAliveCapGroups` groups'
+	 * worth, and one more than a group is under that. AND NOT FEWER: the 10% threshold is a tenth of the wave rounded
+	 * down and a group is a tenth rounded up, so the frame that puts the wave's last creature down cannot also bring
+	 * the next wave in. The same rule as `ThinTheArrivingWave` in the game mode's own tests.
+	 *
+	 * @return false when a creature had no ability system, which would make the count wrong.
+	 */
+	bool ThinTheArrivingWave(ACataclysmDungeonGameMode* Mode)
+	{
+		const int32 LeftStanding = Mode->WaveGroupSize() + 1;
+		for (const TObjectPtr<ACataclysmEnemyCharacter>& Enemy : Mode->CurrentWave)
+		{
+			if (Mode->WaveStillAlive() <= LeftStanding)
+			{
+				return true;
+			}
+			if (!IsValid(Enemy) || UCataclysmSkillEffects::IsDead(Enemy.Get()))
+			{
+				continue;
+			}
+			UAbilitySystemComponent* Abilities = Enemy->GetAbilitySystemComponent();
+			if (!Abilities)
+			{
+				return false;
+			}
+			Abilities->SetNumericAttributeBase(UCataclysmVitalAttributeSet::GetHealthAttribute(), 0.0f);
+		}
+		return true;
+	}
+
+	/**
+	 * Ticks the game mode in steps of `StepSeconds`, each a new frame, until the arriving wave is all on the floor,
+	 * thinning it before each step when `bThinIt`; returns whether it finished.
+	 *
+	 * Issue #2992, 2026-11-28: a Horde wave is released in `WaveGroupsPerWave` groups with a gap between them, so a
+	 * test that reads the whole wave lets it arrive first. THE BOUND IS DERIVED FROM THE CONSTANTS: a step at least as
+	 * long as the gap the next group waits for puts the released group's next `WaveCreaturesPerFrame` down, or
+	 * releases the next group and puts its first few down, so a wave takes at most one step per frame's share of it
+	 * plus one per group.
+	 */
+	bool LetTheWaveArriveInStepsOf(ACataclysmDungeonGameMode* Mode, float StepSeconds, bool bThinIt)
+	{
+		const int32 MostSteps =
+			FMath::DivideAndRoundUp(Mode->CreaturesStillArriving(), ACataclysmDungeonGameMode::WaveCreaturesPerFrame)
+			+ ACataclysmDungeonGameMode::WaveGroupsPerWave + 1;
+		for (int32 Steps = 0; Steps < MostSteps && Mode->CreaturesStillArriving() > 0; ++Steps)
+		{
+			if (bThinIt && !ThinTheArrivingWave(Mode))
+			{
+				return false;
+			}
+			++GFrameCounter;
+			Mode->Tick(StepSeconds);
+		}
+		return Mode->CreaturesStillArriving() == 0;
+	}
+
+	/**
+	 * Lets a Horde wave finish arriving by the shortest honest path, for a test that needs it arrived but not standing:
+	 * thinned before each step, so each group comes at `WaveGroupMinGapSeconds`, in steps of that gap. Issue #2992.
+	 */
+	bool HurryTheWaveIn(ACataclysmDungeonGameMode* Mode)
+	{
+		return LetTheWaveArriveInStepsOf(Mode, ACataclysmDungeonGameMode::WaveGroupMinGapSeconds, /*bThinIt=*/true);
+	}
+
+	/**
+	 * Lets a Horde wave finish arriving with NOTHING KILLED, for a test that reads the whole of it standing, in steps of
+	 * `WaveGroupMaxGapSeconds`, the gap every group waits once the living creatures are past the cap. Issue #2992.
+	 */
+	bool LetTheWaveArrive(ACataclysmDungeonGameMode* Mode)
+	{
+		return LetTheWaveArriveInStepsOf(Mode, ACataclysmDungeonGameMode::WaveGroupMaxGapSeconds, /*bThinIt=*/false);
+	}
+
+	/**
 	 * Lands every ordinary blow these creatures are waiting to land.
 	 *
 	 * WHY THIS EXISTS. Issue #783. An Imp's claw swipe -- and the Brute's and the
@@ -29823,16 +29903,13 @@ bool FCataclysmHarbingersChosenTest::RunTest(const FString& Parameters)
 	{
 		return false;
 	}
-	// THE WHOLE WAVE FIRST: it arrives `WaveCreaturesPerFrame` creatures a tick, and its Harbingers
-	// are chosen only once all of it has. `LetTheWaveArrive` in the game mode's own tests waits the
-	// same way.
-	int32 Ticks = 0;
-	while (Mode->CreaturesStillArriving() > 0 && Ticks < 1000)
-	{
-		Mode->Tick(1.0f / 60.0f);
-		++Ticks;
-	}
-	if (!TestEqual(TEXT("the Horde wave finished arriving"), Mode->CreaturesStillArriving(), 0))
+	// THE WHOLE WAVE FIRST: it arrives in groups (issue #2992), `WaveCreaturesPerFrame` creatures a tick,
+	// and its Harbingers are chosen only once all of it has. BY THE SHORTEST HONEST PATH, 2026-11-28:
+	// thinned as it arrives, so each group comes at the one-second floor. The Harbingers are chosen from
+	// what is left alive, one more than a group at the least, and this asks only that there are some and
+	// that none is the last floor's.
+	if (!TestTrue(TEXT("the Horde wave was let arrive"), HurryTheWaveIn(Mode))
+		|| !TestEqual(TEXT("the Horde wave finished arriving"), Mode->CreaturesStillArriving(), 0))
 	{
 		return false;
 	}
@@ -47990,10 +48067,9 @@ bool FCataclysmUnstableHordeTest::RunTest(const FString& Parameters)
 	{
 		return false;
 	}
-	for (int32 Frame = 0; Frame <= 1000 && Mode->CreaturesStillArriving() > 0; ++Frame)
-	{
-		Mode->Tick(1.0f / 60.0f);
-	}
+	// IN GROUPS SINCE ISSUE #2992, BY THE SHORTEST HONEST PATH (2026-11-28): thinned as it arrives, so each
+	// group comes at the one-second floor. What is read below is every creature of the wave, dead or not.
+	TestTrue(TEXT("set-up: the wave was let arrive"), HurryTheWaveIn(Mode));
 	TestEqual(TEXT("set-up: the wave has all arrived"), Mode->CreaturesStillArriving(), 0);
 	int32 OfTheWave = 0;
 	int32 Carrying = 0;
@@ -62757,12 +62833,11 @@ namespace CataclysmDungeonModifierEffectsTest
 		{
 			return false;
 		}
-		int32 Ticks = 0;
-		while (Mode->CreaturesStillArriving() > 0 && Ticks < 1000)
-		{
-			Mode->Tick(1.0f / 60.0f);
-			++Ticks;
-		}
+		// WAITED FOR WITH NOTHING KILLED, in groups since issue #2992 (2026-11-28): the choices these tests compare
+		// (Harbingers, the Plaguebearer, the medic, the commander, Morale Break's leaders) are drawn from the wave's
+		// LIVING creatures, so killing any to hurry it would change what is compared.
+		Test.TestTrue(FString::Printf(TEXT("seed %d: floor %d's wave was let arrive"), Mode->DungeonSeed, Floor),
+					  LetTheWaveArrive(Mode));
 		return Test.TestEqual(FString::Printf(TEXT("seed %d: floor %d's wave finished arriving"), Mode->DungeonSeed, Floor),
 							  Mode->CreaturesStillArriving(), 0);
 	}

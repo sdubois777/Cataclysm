@@ -6,10 +6,14 @@ and adds the clip to that (UE 5.8 AnimSingleNodeInstanceProxy.cpp lines 331-350)
 reactions are additive. `UCataclysmCreatureAnimInstance::PlayLoop` and `PlayOneShot` play on the creature's own
 instance, into a slot over its loop, and in single-node mode only a clip that is not additive.
 
-THE GUARD: no `PlayAnimation(` call in the game's source outside that helper, except the files listed in
-`NOT_YET_MOVED`, each at exactly its listed count, so the list can only shrink. Slice 2 of #2976 moves the other
-creatures and empties the creatures from it. Tests are left out: `CataclysmCreatureAnimTests.cpp` calls it on purpose,
-as the control that shows the fault.
+THE GUARD: no `PlayAnimation(` call in the game's source outside that helper. Slice 1 of #2976 listed the files not yet
+moved at their exact counts; slice 2 moved the Sentinel, Hellhound, Abyssal Warden, Gatekeeper and Succubus onto the
+instance and sent the Lich's, the Wraith's and the player's full-pose clips through the helper in single-node mode, so
+`NOT_YET_MOVED` is empty and stays so. Tests are left out: `CataclysmCreatureAnimTests.cpp` calls it on purpose, as the
+control that shows the fault.
+
+Every creature with additive clips puts the instance on its mesh (`ON_THE_INSTANCE`), and the Hellhound idles on the
+full-pose `IggyScorch_Idle_HS`, because its `IggyScorch_Idle` is additive and a loop needs a pose of its own.
 
 A comment naming the call does not count, and the scanner proves it on a sample first (the control below).
 """
@@ -27,18 +31,20 @@ ENEMY = SOURCE / "Cataclysm" / "Character" / "CataclysmEnemyCharacter.cpp"
 #: The helper's two single-node calls: one for loops, one for one-shots.
 HELPER_CALLS = 2
 
-#: Files that still call it directly, at exactly these counts, until slice 2 of #2976 moves them. Lower a count when a
-#: call moves; never raise one.
-NOT_YET_MOVED = {
-    "Cataclysm/Character/CataclysmAbyssalWardenCharacter.cpp": 3,
-    "Cataclysm/Character/CataclysmCorruptedSentinelCharacter.cpp": 2,
-    "Cataclysm/Character/CataclysmGatekeeperCharacter.cpp": 2,
-    "Cataclysm/Character/CataclysmHellhoundCharacter.cpp": 2,
-    "Cataclysm/Character/CataclysmLichCharacter.cpp": 2,
-    "Cataclysm/Character/CataclysmPlayerCharacter.cpp": 1,
-    "Cataclysm/Character/CataclysmSuccubusCharacter.cpp": 2,
-    "Cataclysm/Character/CataclysmWraithCharacter.cpp": 2,
+#: Files that still called it directly at slice 1 of #2976. Empty since slice 2; a call added anywhere fails the guard.
+NOT_YET_MOVED: dict[str, int] = {}
+
+#: The creatures whose clips are additive, each putting `UCataclysmCreatureAnimInstance` on its mesh where it dresses.
+ON_THE_INSTANCE = {
+    "CataclysmImpCharacter.cpp": "bool ACataclysmImpCharacter::ResolveBody(",
+    "CataclysmCorruptedSentinelCharacter.cpp": "bool ACataclysmCorruptedSentinelCharacter::ResolveBody(",
+    "CataclysmHellhoundCharacter.cpp": "bool ACataclysmHellhoundCharacter::ResolveBody(",
+    "CataclysmGatekeeperCharacter.cpp": "bool ACataclysmGatekeeperCharacter::ResolveBody(",
+    "CataclysmSuccubusCharacter.cpp": "bool ACataclysmSuccubusCharacter::ResolveBody(",
+    # THE WARDEN'S IS ITS BLUEPRINT FALLBACK: ABP_AbyssalWarden has never been authored.
+    "CataclysmAbyssalWardenCharacter.cpp": "bool ACataclysmAbyssalWardenCharacter::ResolveAnimationBlueprint(",
 }
+HELLHOUND = SOURCE / "Cataclysm" / "Character" / "CataclysmHellhoundCharacter.cpp"
 
 CALL = re.compile(r"\bPlayAnimation\s*\(")
 
@@ -116,3 +122,22 @@ def test_the_imp_plays_over_a_pose_and_the_death_clip_goes_through_the_helper() 
     enemy = code(ENEMY.read_text(encoding="utf-8"))
     assert re.search(r"UCataclysmCreatureAnimInstance::PlayLoop\(\s*MeshComponent\s*,\s*Clip\s*,", enemy), (
         "the death clip is no longer played through UCataclysmCreatureAnimInstance::PlayLoop")
+
+
+def test_every_creature_with_additive_clips_puts_the_instance_on_its_mesh() -> None:
+    missing = []
+    for name, signature in ON_THE_INSTANCE.items():
+        text = code((SOURCE / "Cataclysm" / "Character" / name).read_text(encoding="utf-8"))
+        if "UCataclysmCreatureAnimInstance::UseOn(MeshComponent)" not in body(text, signature):
+            missing.append(name)
+    assert not missing, (
+        f"{missing} no longer put UCataclysmCreatureAnimInstance on the mesh where they dress it, so their additive "
+        "hit reactions would be refused in single-node mode rather than played over a pose")
+
+
+def test_the_hellhound_idles_on_a_full_pose() -> None:
+    text = code(HELLHOUND.read_text(encoding="utf-8"))
+    assert "Animations/IggyScorch_Idle_HS.IggyScorch_Idle_HS" in text, (
+        "the Hellhound's idle is no longer IggyScorch_Idle_HS, the full-pose clip")
+    assert "Animations/IggyScorch_Idle.IggyScorch_Idle" not in text, (
+        "the Hellhound idles on IggyScorch_Idle, an additive clip, which a loop refuses")

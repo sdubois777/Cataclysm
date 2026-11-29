@@ -2,6 +2,7 @@
 
 #include "Character/CataclysmWraithCharacter.h"
 #include "Cataclysm.h"
+#include "Character/CataclysmCreatureAnimInstance.h"
 #include "AbilitySystem/CataclysmSkillEffects.h"
 #include "AbilitySystem/CataclysmSkillShape.h"
 #include "AbilitySystem/CataclysmTargeting.h"
@@ -328,8 +329,8 @@ void ACataclysmWraithCharacter::UpdateLoopingAnimation()
 	// ONLY ON A CHANGE, because PlayAnimation restarts a clip. AT ITS AUTHORED SPEED: a hovering body has no planted
 	// foot to slide.
 	CurrentLoopingAnimation = Wanted;
-	MeshComponent->PlayAnimation(Wanted, /*bLooping=*/true);
-	MeshComponent->SetPlayRate(1.0f);
+	// THROUGH THE ONE HELPER, issue #2976: a full-pose clip, so in single-node mode as before.
+	UCataclysmCreatureAnimInstance::PlayLoop(MeshComponent, Wanted, /*bLooping=*/true, /*PlayRate=*/1.0f);
 }
 
 float ACataclysmWraithCharacter::PlayOneShot(UAnimSequence* Animation, float HoldSeconds)
@@ -355,8 +356,8 @@ float ACataclysmWraithCharacter::PlayOneShot(UAnimSequence* Animation, float Hol
 	const float Hold = HoldSeconds > 0.0f ? HoldSeconds : Length;
 	const float Rate = FMath::Clamp(FMath::Max(1.0f, Length / Hold), MinimumPlayRate, MaximumPlayRate);
 
-	MeshComponent->PlayAnimation(Animation, /*bLooping=*/false);
-	MeshComponent->SetPlayRate(Rate);
+	// THROUGH THE ONE HELPER, issue #2976: its clips are full poses, so in single-node mode as before.
+	UCataclysmCreatureAnimInstance::PlayOneShot(MeshComponent, Animation, Rate);
 	LastPlayedRate = Rate;
 
 	if (const UWorld* World = GetWorld())

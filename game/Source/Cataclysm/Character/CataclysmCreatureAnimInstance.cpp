@@ -262,3 +262,22 @@ float UCataclysmCreatureAnimInstance::LoopPlayRate(const USkeletalMeshComponent*
 	}
 	return Mesh && Mesh->GetSingleNodeInstance() ? Mesh->GetPlayRate() : 0.0f;
 }
+
+float UCataclysmCreatureAnimInstance::OneShotPlayRate(const USkeletalMeshComponent* Mesh)
+{
+	if (const UCataclysmCreatureAnimInstance* Instance = On(Mesh))
+	{
+		const UAnimMontage* Playing = Instance->GetCurrentActiveMontage();
+		return Playing ? Instance->Montage_GetPlayRate(Playing) : 0.0f;
+	}
+	return Mesh && Mesh->GetSingleNodeInstance() ? Mesh->GetPlayRate() : 0.0f;
+}
+
+float UCataclysmCreatureAnimInstance::LoopPosition(const USkeletalMeshComponent* Mesh)
+{
+	if (const UCataclysmCreatureAnimInstance* Instance = On(Mesh))
+	{
+		return Instance->LoopTimeSeconds;
+	}
+	return Mesh && Mesh->GetSingleNodeInstance() ? Mesh->GetPosition() : 0.0f;
+}
