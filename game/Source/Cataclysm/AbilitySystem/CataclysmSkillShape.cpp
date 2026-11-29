@@ -66,10 +66,119 @@ namespace CataclysmSkillShapeGrants
 	 * (`UCataclysmAbilitySystemComponent::AddStatModifier`); every other one is an attribute's stat line. THE SAME LIST AS
 	 * `GRANT_STATS` IN `tools/generate_datatables.py`, which `tools/tests/test_war_skills_grants.py` compares.
 	 */
+	// `cannot_walk` AND `debuff_duration_taken` JOINED WITH THE WAR WEAPON SKILLS' SLICE WS4a (issue #2972, 2026-11-29):
+	// Fortify's "You cannot move while braced" (the WS4 plan's P1; a flag with no attribute, read by
+	// `UCataclysmSkillEffects::CannotWalkByARow`), and Iron Skin's "reducing stagger duration by 60%", a
+	// `debuff_duration_taken` grant scoped to `State.Staggered`, which `UCataclysmDebuffs::DurationOn` asks with the tag
+	// being laid (in place of the plan's P3, a new stat, which the existing one with a scope makes unnecessary).
 	static const TCHAR* const GrantStatNames[] = {
 		TEXT("armor"), TEXT("attack_speed"), TEXT("evasion"), TEXT("block_chance"), TEXT("damage_reduction"),
-		TEXT("damage_taken"), TEXT("damage"),
+		TEXT("damage_taken"), TEXT("damage"), TEXT("cannot_walk"), TEXT("debuff_duration_taken"),
 	};
+
+	/** The one stat a `per=` part may scale: the skill-scoped damage, priced at the blow with the whole state. */
+	static const TCHAR* const ScaledGrantStat = TEXT("damage");
+
+	/** The two stats a `scope=` part may narrow: their askers pass a tag container (the skill's; the effect laid). */
+	static const TCHAR* const ScopedGrantStats[] = {TEXT("damage"), TEXT("debuff_duration_taken")};
+
+	/**
+	 * Read an entry's optional fourth part, `per=<scale>`, `when=<condition>[/<value>]` or `scope=<tag>` (slice WS4a, the
+	 * WS4 plan's P2), onto `Out`, whose stat is already read. False, with the reason, for a part of no known kind, a name
+	 * the stat pipeline does not know, a tag that is not registered, a value that is not a number, a scale or a scope on a
+	 * stat whose asker cannot honour it, and a modifier `UCataclysmStatPipeline::ValidateModifier` would refuse to lay.
+	 */
+	static bool ReadGrantPart(const FString& Part, const FString& Entry, FCataclysmSkillGrant& Out, FString& OutProblem)
+	{
+		FString Kind;
+		FString Named;
+		if (!Part.Split(TEXT("="), &Kind, &Named))
+		{
+			OutProblem = FString::Printf(TEXT("Grants entry %s: its fourth part is not per=, when= or scope="), *Entry);
+			return false;
+		}
+		Kind.TrimStartAndEndInline();
+		Named.TrimStartAndEndInline();
+		if (Kind.Equals(TEXT("per"), ESearchCase::IgnoreCase))
+		{
+			if (!Out.Stat.ToString().Equals(ScaledGrantStat, ESearchCase::IgnoreCase))
+			{
+				OutProblem = FString::Printf(TEXT("Grants entry %s: per= scales damage alone"), *Entry);
+				return false;
+			}
+			if (!UCataclysmStatPipeline::ScaleNamed(Named, Out.Scale))
+			{
+				OutProblem = FString::Printf(TEXT("Grants entry %s: per=%s names no scale"), *Entry, *Named);
+				return false;
+			}
+			Out.ScaleStep = 1.0f;
+		}
+		else if (Kind.Equals(TEXT("when"), ESearchCase::IgnoreCase))
+		{
+			FString ConditionName = Named;
+			FString ValueText;
+			const bool bHasValue = Named.Split(TEXT("/"), &ConditionName, &ValueText);
+			ConditionName.TrimStartAndEndInline();
+			ValueText.TrimStartAndEndInline();
+			if (!UCataclysmStatPipeline::ConditionNamed(ConditionName, Out.Condition))
+			{
+				OutProblem = FString::Printf(TEXT("Grants entry %s: when=%s names no condition"), *Entry, *ConditionName);
+				return false;
+			}
+			if (bHasValue)
+			{
+				if (ValueText.IsEmpty() || !ValueText.IsNumeric())
+				{
+					OutProblem = FString::Printf(TEXT("Grants entry %s: %s is not a number"), *Entry, *ValueText);
+					return false;
+				}
+				Out.ConditionValue = FCString::Atof(*ValueText);
+			}
+		}
+		else if (Kind.Equals(TEXT("scope"), ESearchCase::IgnoreCase))
+		{
+			bool bScopable = false;
+			for (const TCHAR* const Stat : ScopedGrantStats)
+			{
+				bScopable = bScopable || Out.Stat.ToString().Equals(Stat, ESearchCase::IgnoreCase);
+			}
+			if (!bScopable)
+			{
+				OutProblem = FString::Printf(TEXT("Grants entry %s: scope= narrows damage and debuff_duration_taken alone"),
+											 *Entry);
+				return false;
+			}
+			Out.Scope = FGameplayTag::RequestGameplayTag(FName(*Named), /*ErrorIfNotFound=*/false);
+			if (!Out.Scope.IsValid())
+			{
+				OutProblem = FString::Printf(TEXT("Grants entry %s: scope=%s is not a registered tag"), *Entry, *Named);
+				return false;
+			}
+		}
+		else
+		{
+			OutProblem = FString::Printf(TEXT("Grants entry %s: its fourth part is not per=, when= or scope="), *Entry);
+			return false;
+		}
+
+		// AND WHAT `LayGrants` WILL LAY MUST BE A MODIFIER THE PIPELINE TAKES, asked here so a row the pipeline would refuse
+		// at the cast is refused at the read instead: a scale that needs a stack key, a threshold out of its bounds.
+		FCataclysmStatModifier Probe;
+		Probe.Bucket = Out.Bucket;
+		Probe.Source = ECataclysmModifierSource::SkillBuff;
+		Probe.Value = Out.Value;
+		Probe.Scale = Out.Scale;
+		Probe.ScaleStep = Out.ScaleStep;
+		Probe.Condition = Out.Condition;
+		Probe.ConditionValue = Out.ConditionValue;
+		const FString Refusal = UCataclysmStatPipeline::ValidateModifier(Probe);
+		if (!Refusal.IsEmpty())
+		{
+			OutProblem = FString::Printf(TEXT("Grants entry %s: the stat pipeline refuses it: %s"), *Entry, *Refusal);
+			return false;
+		}
+		return true;
+	}
 
 	/** The kinds, the passive table's `ValueKind` words, and the bucket each names. `removed` is not a grant. */
 	struct FGrantKindName
@@ -85,15 +194,16 @@ namespace CataclysmSkillShapeGrants
 	};
 
 	/**
-	 * Read one `stat:kind:value` entry. False, with the reason, for anything not three parts, a stat or a kind outside
-	 * the two lists above, a figure that is not a number, or a figure of nought, which grants nothing.
+	 * Read one `stat:kind:value` entry, with its optional fourth part (`ReadGrantPart`, slice WS4a). False, with the
+	 * reason, for anything not three or four parts, a stat or a kind outside the two lists above, a figure that is not a
+	 * number, a figure of nought, which grants nothing, and a fourth part `ReadGrantPart` refuses.
 	 */
 	static bool ReadGrant(const FString& Piece, FCataclysmSkillGrant& Out, FString& OutProblem)
 	{
 		TArray<FString> Parts;
 		Piece.ParseIntoArray(Parts, TEXT(":"), /*InCullEmpty=*/false);
 		const FString Entry = Piece.TrimStartAndEnd();
-		if (Parts.Num() != 3)
+		if (Parts.Num() != 3 && Parts.Num() != 4)
 		{
 			OutProblem = FString::Printf(TEXT("Grants entry %s is not stat:kind:value"), *Entry);
 			return false;
@@ -146,7 +256,7 @@ namespace CataclysmSkillShapeGrants
 			OutProblem = FString::Printf(TEXT("Grants entry %s grants nothing"), *Entry);
 			return false;
 		}
-		return true;
+		return Parts.Num() == 3 || ReadGrantPart(Parts[3], Entry, Out, OutProblem);
 	}
 }
 
@@ -1049,6 +1159,63 @@ FCataclysmSkillShapeParams UCataclysmSkillShapes::ParseParams(
 			}
 			Params.ScatterRadiusCm = Number * ToCm;
 		}
+		else if (Key.Equals(TEXT("ArmourIgnored"), ESearchCase::IgnoreCase))
+		{
+			// THE WAR WEAPON SKILLS' SLICE WS4a (issue #2972, P11): the share of the target's armour each blow ignores.
+			// Armor Piercing Bolt's "ignores 40% of the target's armor". Refused at nought or less, which ignores nothing,
+			// and above 100, which is more armour than there is.
+			if (Number <= 0.0f || Number > 100.0f)
+			{
+				Fail(FString::Printf(TEXT("ArmourIgnored=%s must be above nought and at most 100"), *Value));
+				continue;
+			}
+			Params.ArmourIgnoredPercent = Number;
+		}
+		else if (Key.Equals(TEXT("KillsBelowPercent"), ESearchCase::IgnoreCase))
+		{
+			// Slice WS4a, P10: a landed blow kills a target it leaves strictly below this share of its maximum health,
+			// never a boss. Executioner's Arc's "below 5% HP". Refused at nought or less, which kills nothing, and at 100
+			// or more, which would kill every target the blow did not heal.
+			if (Number <= 0.0f || Number >= 100.0f)
+			{
+				Fail(FString::Printf(TEXT("KillsBelowPercent=%s must be above nought and below 100"), *Value));
+				continue;
+			}
+			Params.KillsBelowPercent = Number;
+		}
+		else if (Key.Equals(TEXT("StaggerAbovePercent"), ESearchCase::IgnoreCase))
+		{
+			// Slice WS4a, P10: the row's `Stagger` is laid only on a target strictly above this share of its maximum
+			// health before the blow. Executioner's Arc's "above 90% HP". Whether a `Stagger` stands beside it is asked
+			// after the loop, because the cell may state it after this key.
+			if (Number <= 0.0f || Number >= 100.0f)
+			{
+				Fail(FString::Printf(TEXT("StaggerAbovePercent=%s must be above nought and below 100"), *Value));
+				continue;
+			}
+			Params.StaggerAbovePercent = Number;
+		}
+		else if (Key.Equals(TEXT("StaggerBecomesDamage"), ESearchCase::IgnoreCase))
+		{
+			// Slice WS4a, P4: Iron Skin's "a hit that would stagger you instead grants you 10% bonus damage". Refused at
+			// nought or less, which would turn a stagger into nothing.
+			if (Number <= 0.0f)
+			{
+				Fail(FString::Printf(TEXT("StaggerBecomesDamage=%s must be above nought"), *Value));
+				continue;
+			}
+			Params.StaggerBecomesDamagePercent = Number;
+		}
+		else if (Key.Equals(TEXT("StaggerBecomesDamageSeconds"), ESearchCase::IgnoreCase))
+		{
+			// Slice WS4a, P4: "... for 3 seconds". Refused at nought or less, a bonus that would never run.
+			if (Number <= 0.0f)
+			{
+				Fail(FString::Printf(TEXT("StaggerBecomesDamageSeconds=%s must be above nought"), *Value));
+				continue;
+			}
+			Params.StaggerBecomesDamageSeconds = Number;
+		}
 		else if (Key.Equals(TEXT("RearHits"), ESearchCase::IgnoreCase))
 		{
 			Params.bRearHits = Number != 0.0f;
@@ -1189,6 +1356,18 @@ FCataclysmSkillShapeParams UCataclysmSkillShapes::ParseParams(
 	if (Params.bLeavesTrapWhereItLands && Params.ScatterRadiusCm <= 0.0f)
 	{
 		Fail(TEXT("LeavesTrapWhereItLands needs a ScatterRadius: a scattered rack's shots are the landings it reads"));
+	}
+
+	// THE WAR WEAPON SKILLS' SLICE WS4a (issue #2972), asked here after every entry for the reason the trap keys above
+	// are: the cell may state them in any order. `check_war_skill_keys_ws4a` in `tools/generate_datatables.py` refuses
+	// the same rows, and holds the shapes that may state each key.
+	if (Params.StaggerAbovePercent > 0.0f && Params.StaggerSeconds <= 0.0f)
+	{
+		Fail(TEXT("StaggerAbovePercent needs a Stagger above nought, or there is no stagger for it to gate"));
+	}
+	if ((Params.StaggerBecomesDamagePercent > 0.0f) != (Params.StaggerBecomesDamageSeconds > 0.0f))
+	{
+		Fail(TEXT("StaggerBecomesDamage and StaggerBecomesDamageSeconds are stated together: a bonus and how long it runs"));
 	}
 
 	if (!Params.bValid && OutError)

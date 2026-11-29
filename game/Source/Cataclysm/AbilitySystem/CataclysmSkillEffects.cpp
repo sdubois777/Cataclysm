@@ -4618,6 +4618,17 @@ bool UCataclysmSkillEffects::ApplyStagger(AActor* Instigator, AActor* Target,
 		}
 	}
 
+	// A STAGGER THAT WOULD LAND MAY BE TURNED INTO DAMAGE INSTEAD, by a self buff of the target's stating
+	// `StaggerBecomesDamage`: the War Fist's Iron Skin (issue #2972, slice WS4a, the WS4 plan's P4), only while the bonus
+	// it grants is not already running (ruled 2026-11-29). AFTER THE IMMUNITY AND THE HEALTH CEILING ABOVE, so a stagger
+	// that was never going to land is not turned into anything; BEFORE THE TAG IS LAID BELOW. Counted as crowd control
+	// the target refused, as an immunity is: a judgement of the plan's, accepted with its reading.
+	if (UCataclysmSelfBuffSkill::TurnAStaggerIntoDamage(Target))
+	{
+		UCataclysmSkillEffects::NoteCrowdControlReceived(Instigator, Target, /*bRefused=*/true);
+		return false;
+	}
+
 	// AND HOW LONG THE STAGGER THIS CHARACTER APPLIES LASTS. Issue #45, for
 	// "Stagger effects you apply last 50%-100% longer". A percentage of normal,
 	// 100 unchanged, which is the shape `DotDuration` has.

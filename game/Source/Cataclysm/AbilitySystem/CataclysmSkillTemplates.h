@@ -1343,7 +1343,42 @@ public:
 	 */
 	int32 TauntWhatIsNear();
 
+	/**
+	 * A stagger is about to land on `Target`: if one of its running self buffs states `StaggerBecomesDamage` and the bonus
+	 * it grants is not already running, turn the stagger into that bonus and answer true, so the stagger does not land.
+	 * The War Fist's Iron Skin (issue #2972, slice WS4a, the WS4 plan's P4), as the coordinating session ruled on
+	 * 2026-11-29: "convert a stagger into 10% increased damage for 3 s only while that bonus is not running; a stagger
+	 * during the 3 s lands at 40% of its length and does not refresh the bonus". So while ANY such buff's bonus runs, the
+	 * answer is false and nothing is refreshed.
+	 *
+	 * THE BONUS is the row's percent of INCREASED damage (the W6 mapping of "damage by N%"), raised by the caster's
+	 * `buff_potency` as every `Grants` figure is, laid through `UCataclysmAbilitySystemComponent::AddStatModifier`, and
+	 * taken off by a timer after the row's seconds (`EndStaggerBonus`). The buff's own end does not take it off, so a
+	 * bonus granted at 9.5 s of a 10 s buff runs its whole 3 s.
+	 *
+	 * Called by `UCataclysmSkillEffects::ApplyStagger` after its immunity and health-ceiling refusals, so a stagger that
+	 * would not have landed is not turned into anything.
+	 */
+	static bool TurnAStaggerIntoDamage(AActor* Target);
+
+	/** Take off the bonus `TurnAStaggerIntoDamage` laid, if it is still on. Its timer calls it; safe when none is on. */
+	void EndStaggerBonus();
+
+	/** Whether this buff's stagger bonus is on its caster now. Read by tests and by `TurnAStaggerIntoDamage`. */
+	bool IsStaggerBonusRunning() const { return StaggerBonusHandle != 0; }
+
+	/** How many staggers this buff has turned into its bonus, over its life. Iron Skin. Read by tests. */
+	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Skill")
+	int32 StaggersTurnedIntoDamage = 0;
+
 private:
+	/** The caster's handle for the stagger bonus, and the ability system it is on. Nought and empty while none is on. */
+	int32 StaggerBonusHandle = 0;
+	TWeakObjectPtr<UAbilitySystemComponent> StaggerBonusHolder;
+
+	/** Ends the stagger bonus after the row's seconds. */
+	FTimerHandle StaggerBonusTimer;
+
 	void Finish();
 
 	/**

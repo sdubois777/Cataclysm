@@ -174,6 +174,41 @@ struct CATACLYSM_API FCataclysmSkillGrant
 	/** The figure as written, before the caster's `buff_potency`. May be below nought (`damage_taken:more:-20`). */
 	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Skill Shape")
 	float Value = 0.0f;
+
+	/**
+	 * THE OPTIONAL FOURTH PART OF AN ENTRY (the War weapon skills' slice WS4a, issue #2972, the WS4 plan's P2), one of
+	 * three, each in the stat pipeline's own words and copied onto the modifier `UCataclysmSelfBuffSkill::LayGrants`
+	 * builds:
+	 *
+	 * - `per=<scale>`: the figure is worth that much for each whole point of the scale, a step of 1. Combat Stance's
+	 *   `damage:increased:1:per=block_chance`, "bonus damage equal to your current block chance percentage". On `damage`
+	 *   alone, the one grant priced at the blow with the character's whole state; elsewhere it is refused.
+	 * - `when=<condition>[/<value>]`: the figure holds only while the condition does, judged where the stat is asked.
+	 * - `scope=<tag>`: the figure reaches only what carries the tag. Fortify's `damage:increased:20:scope=Element.War`
+	 *   (War skills' blows), and Iron Skin's `debuff_duration_taken:increased:-60:scope=State.Staggered` (staggers laid
+	 *   on the caster). On `damage` and `debuff_duration_taken` alone, the two whose askers pass a tag container: the
+	 *   skill's tags, and the tag of the effect being laid.
+	 *
+	 * `Fixed`, `Always` and an invalid tag for an entry of three parts, which lays what it laid before WS4a.
+	 */
+	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Skill Shape")
+	ECataclysmStatScale Scale = ECataclysmStatScale::Fixed;
+
+	/** The scale's step, 1 for `per=`; nought for an entry with no scale. */
+	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Skill Shape")
+	float ScaleStep = 0.0f;
+
+	/** The condition `when=` names, or `Always`. */
+	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Skill Shape")
+	ECataclysmStatCondition Condition = ECataclysmStatCondition::Always;
+
+	/** What the condition compares against: the figure after the slash, nought when none is written. */
+	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Skill Shape")
+	float ConditionValue = 0.0f;
+
+	/** The tag `scope=` names, or an invalid tag for none. */
+	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Skill Shape")
+	FGameplayTag Scope;
 };
 
 /**
@@ -1593,6 +1628,54 @@ struct CATACLYSM_API FCataclysmSkillShapeParams
 	 */
 	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Skill Shape")
 	float ScatterRadiusCm = 0.0f;
+
+	/**
+	 * THE WAR WEAPON SKILLS' SLICE WS4a (issue #2972, the WS4 plan's P11): `ArmourIgnored=<percent>` on a Strike or a
+	 * Projectile. Each blow of the skill ignores that share of the target's armour, carried on the blow as
+	 * `FCataclysmHitDelivery::NamedArmorPenetrationPercent` (`UCataclysmSkillTemplate::HitTargets`, and a flying shot's
+	 * `ACataclysmProjectile::HitOne`), so the damage calculation's clamp to 100 and a defender whose armour cannot be
+	 * ignored both hold. The Crossbow's Armor Piercing Bolt, "ignores 40% of the target's armor". Nought for every row
+	 * that states none; the parser refuses nought or less, and above 100.
+	 */
+	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Skill Shape")
+	float ArmourIgnoredPercent = 0.0f;
+
+	/**
+	 * `KillsBelowPercent=<percent>` on a Strike (slice WS4a, the WS4 plan's P10): a landed blow that leaves its target
+	 * alive and STRICTLY below that share of its maximum health kills it, through
+	 * `UCataclysmAbilitySystemComponent::KillIfLeftBelow`, which never kills a Boss or a Cataclysm Boss (reading 9,
+	 * ruled 2026-11-28: "Bosses are exempt, as they are from stun"). Judged AFTER the blow, as Path of Exile's Culling
+	 * Strike kills an enemy the hit left low. The Greatsword's Executioner's Arc, "Enemies below 5% HP are instantly
+	 * killed". Nought for every row that states none; the parser refuses nought or less, and 100 or more.
+	 */
+	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Skill Shape")
+	float KillsBelowPercent = 0.0f;
+
+	/**
+	 * `StaggerAbovePercent=<percent>` beside W5's `Stagger` (slice WS4a, P10): the stagger is laid only on a target whose
+	 * health was STRICTLY above that share of its maximum BEFORE the blow, so the arc's own damage does not decide
+	 * whether a fresh enemy is staggered. Executioner's Arc's "Enemies above 90% HP are staggered for 1.5 seconds". Nought
+	 * for every row that states none, which staggers whatever the row's `Stagger` reaches; the parser refuses nought or
+	 * less, 100 or more, and the key on a row with no `Stagger`.
+	 */
+	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Skill Shape")
+	float StaggerAbovePercent = 0.0f;
+
+	/**
+	 * `StaggerBecomesDamage=<percent>` and `StaggerBecomesDamageSeconds=<seconds>` on a self buff (slice WS4a, the WS4
+	 * plan's P4). While the buff runs, a stagger that would land on its caster is turned into that percent of increased
+	 * damage for those seconds, and does not land -- ONLY WHILE THAT BONUS IS NOT ALREADY RUNNING: a stagger arriving
+	 * during it lands, and does not refresh it (the coordinating session's ruling of 2026-11-29 on Iron Skin's two
+	 * stagger clauses). `UCataclysmSelfBuffSkill::TurnAStaggerIntoDamage`, asked by `UCataclysmSkillEffects::ApplyStagger`.
+	 * Iron Skin, "taking a hit that would stagger you instead grants you 10% bonus damage for 3 seconds". Nought for every
+	 * row that states none; the parser refuses nought or less, and either key without the other.
+	 */
+	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Skill Shape")
+	float StaggerBecomesDamagePercent = 0.0f;
+
+	/** The seconds the bonus `StaggerBecomesDamagePercent` grants lasts. See there. */
+	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Skill Shape")
+	float StaggerBecomesDamageSeconds = 0.0f;
 
 	/** Whether this row leaves a trap of its own blast: at a move's departure point, or where each scattered shot lands. */
 	bool LeavesATrap() const

@@ -628,8 +628,17 @@ TEXT_PARAMS = frozenset({"Mode", "Effect", "Minions", "RisesAs", "Grants"}
 #: one is an attribute's stat line. THE SAME LIST AS `GrantStatNames` IN
 #: `CataclysmSkillShape.cpp`, which `tools/tests/test_war_skills_grants.py`
 #: compares.
+#:
+#: `cannot_walk` AND `debuff_duration_taken` JOINED WITH SLICE WS4a (issue
+#: #2972, 2026-11-29): Fortify's "You cannot move while braced" (the WS4 plan's
+#: P1, a flag `UCataclysmSkillEffects::CannotWalkByARow` reads), and Iron
+#: Skin's "reducing stagger duration by 60%", written
+#: `debuff_duration_taken:increased:-60:scope=State.Staggered` and asked by
+#: `UCataclysmDebuffs::DurationOn` with the tag being laid -- in place of the
+#: plan's P3, a new stat the existing one with a scope makes unnecessary.
 GRANT_STATS = frozenset({"armor", "attack_speed", "evasion", "block_chance",
-                         "damage_reduction", "damage_taken", "damage"})
+                         "damage_reduction", "damage_taken", "damage",
+                         "cannot_walk", "debuff_duration_taken"})
 
 #: The kinds a `Grants` entry may name: the passive table's `ValueKind` words
 #: (`VALUE_KINDS`) less `removed`, which grants nothing.
@@ -638,26 +647,121 @@ GRANT_KINDS = frozenset({"flat", "increased", "more"})
 #: How a `Grants` figure is written: a plain decimal, optionally signed.
 GRANT_FIGURE = re.compile(r"^[+-]?(?:\d+(?:\.\d*)?|\.\d+)$")
 
+#: THE OPTIONAL FOURTH PART OF A `Grants` ENTRY, slice WS4a (issue #2972, the
+#: WS4 plan's P2, its syntax a judgement): `per=<scale>` (a step of 1),
+#: `when=<condition>[/<value>]` or `scope=<tag>`, each in the stat pipeline's
+#: own words. `ReadGrantPart` in `CataclysmSkillShape.cpp` reads the same.
+GRANT_PARTS = frozenset({"per", "when", "scope"})
+
+#: The one stat `per=` may scale: the skill-scoped damage, priced at the blow
+#: with the character's whole state (`UCataclysmSkillEffects::ModifiedDamage`).
+#: An attribute's line is worked out with an empty state, so a scale on it
+#: would be worth nothing on the attribute. `ScaledGrantStat` in C++.
+GRANT_SCALED_STATS = frozenset({"damage"})
+
+#: The two stats `scope=` may narrow, because their askers pass a tag
+#: container: the skill's tags for damage, the tag of the effect being laid
+#: for `debuff_duration_taken`. `ScopedGrantStats` in C++.
+GRANT_SCOPED_STATS = frozenset({"damage", "debuff_duration_taken"})
+
+#: How a `scope=` tag is written; `validate_grant_scopes` checks it is declared.
+GRANT_SCOPE_TAG = re.compile(r"^[A-Za-z][A-Za-z0-9_]*(?:\.[A-Za-z][A-Za-z0-9_]*)*$")
+
+
+def check_a_grant_part(stat: str, part: str, piece: str, where: str) -> tuple[str, str]:
+    """Refuse a `Grants` entry's fourth part that could not do what it says. Slice WS4a, P2.
+
+    Refused: a part not `per=`, `when=` or `scope=`; a scale or condition the
+    pipeline does not know (`SCALES`, `CONDITIONS`); `per=` on any stat but
+    damage, or on a scale whose step is not 1-able or that needs what a grant
+    cannot carry (a cap, a reach, a stack key, a fraction); a condition value
+    where the condition compares nothing, missing where it compares, or out of
+    its range; a condition about a blow taken or a hit dealt on a stat whose
+    asker does not pass one (`CONDITIONED_STATS_WITH_AN_ASKER`), and any
+    condition on an attribute's line nothing asks under a condition; `scope=`
+    on any stat but damage and `debuff_duration_taken`, or not a tag's shape.
+    """
+    kind, equals, named = part.partition("=")
+    kind, named = kind.strip(), named.strip()
+    if not equals or kind not in GRANT_PARTS:
+        raise DataError(f"{where}: Grants entry {piece!r}: its fourth part is not per=, when= or scope=")
+    if kind == "per":
+        if stat not in GRANT_SCALED_STATS:
+            raise DataError(f"{where}: Grants entry {piece!r}: per= scales damage alone")
+        if named not in SCALES:
+            raise DataError(f"{where}: Grants entry {piece!r}: per={named} names no scale")
+        cannot = (SCALES_THAT_NEED_A_CAP | SCALES_THAT_COUNT_A_FRACTION | SCALES_AN_ACTION_GRANTS
+                  | SCALES_THAT_COUNT_ENEMIES_IN_A_RADIUS)
+        low, high, _units = SCALES[named]
+        if named in cannot or not low <= 1.0 <= high:
+            raise DataError(f"{where}: Grants entry {piece!r}: per={named} needs more than a grant's step of 1 "
+                            f"can carry (a cap, a reach, a stack or a fraction)")
+    elif kind == "when":
+        condition, slash, value_text = named.partition("/")
+        condition, value_text = condition.strip(), value_text.strip()
+        if condition not in CONDITIONS:
+            raise DataError(f"{where}: Grants entry {piece!r}: when={condition} names no condition")
+        bounds = CONDITIONS[condition]
+        if bounds is None and slash:
+            raise DataError(f"{where}: Grants entry {piece!r}: {condition} compares nothing, so it takes no value")
+        if bounds is not None:
+            if not GRANT_FIGURE.match(value_text):
+                raise DataError(f"{where}: Grants entry {piece!r}: {condition} compares against a value, "
+                                f"written when={condition}/<value>")
+            low, high, units = bounds
+            if not low <= float(value_text) <= high:
+                raise DataError(f"{where}: Grants entry {piece!r}: {condition} takes {units} between {low:g} "
+                                f"and {high:g}")
+        passes = (ASKER_PASSES_A_HIT_DEALT if stat == "damage"
+                  else CONDITIONED_STATS_WITH_AN_ASKER.get(stat))
+        if passes is None:
+            raise DataError(f"{where}: Grants entry {piece!r}: nothing asks {stat} under a condition, so "
+                            f"when= would never hold")
+        if condition in CONDITIONS_OF_A_BLOW_TAKEN and "blow_taken" not in passes:
+            raise DataError(f"{where}: Grants entry {piece!r}: {condition} asks about a blow taken, and {stat} "
+                            f"is not asked with one")
+        if condition in CONDITIONS_OF_A_HIT_DEALT and "hit_dealt" not in passes:
+            raise DataError(f"{where}: Grants entry {piece!r}: {condition} asks about a hit dealt, and {stat} "
+                            f"is not asked with one")
+    else:
+        if stat not in GRANT_SCOPED_STATS:
+            raise DataError(f"{where}: Grants entry {piece!r}: scope= narrows damage and debuff_duration_taken "
+                            f"alone")
+        if not GRANT_SCOPE_TAG.match(named):
+            raise DataError(f"{where}: Grants entry {piece!r}: scope={named} is not a tag")
+    return kind, named
+
 
 def parse_grants(text: str, where: str) -> list[tuple[str, str, float]]:
     """Read a `Grants` value into [(stat, kind, figure)], refusing a bad entry.
 
     `attack_speed:increased:20, damage:increased:15`. Refused: an entry that is
-    not three colon-separated parts, a stat outside `GRANT_STATS`, a kind
-    outside `GRANT_KINDS`, a figure that is not a number or is nought (it would
-    grant nothing), and the same stat and kind twice. The engine's
-    `UCataclysmSkillShapes::ParseParams` refuses the first four.
+    not three or four colon-separated parts, a stat outside `GRANT_STATS`, a
+    kind outside `GRANT_KINDS`, a figure that is not a number or is nought (it
+    would grant nothing), a fourth part `check_a_grant_part` refuses, and the
+    same stat and kind twice. The engine's `UCataclysmSkillShapes::ParseParams`
+    refuses all but the last. The fourth parts are `grant_parts`'.
     """
-    out: list[tuple[str, str, float]] = []
+    return [entry[:3] for entry in grant_entries(text, where)]
+
+
+def grant_parts(text: str, where: str) -> list[tuple[str, str] | None]:
+    """Each entry's fourth part as (`per`, `when` or `scope`, what it names), or None. Slice WS4a."""
+    return [entry[3] for entry in grant_entries(text, where)]
+
+
+def grant_entries(text: str, where: str) -> list[tuple[str, str, float, tuple[str, str] | None]]:
+    """Read a `Grants` value into [(stat, kind, figure, fourth part or None)]. See `parse_grants`."""
+    out: list[tuple[str, str, float, tuple[str, str] | None]] = []
     seen: set[tuple[str, str]] = set()
     for piece in text.split(","):
         piece = piece.strip()
         if not piece:
             continue
         parts = [part.strip() for part in piece.split(":")]
-        if len(parts) != 3:
+        if len(parts) not in (3, 4):
             raise DataError(f"{where}: Grants entry {piece!r} is not stat:kind:value")
-        stat, kind, figure = parts
+        stat, kind, figure = parts[:3]
         if stat not in GRANT_STATS:
             raise DataError(f"{where}: Grants entry {piece!r} names stat {stat!r}, "
                             f"not one of {sorted(GRANT_STATS)}")
@@ -671,10 +775,11 @@ def parse_grants(text: str, where: str) -> list[tuple[str, str, float]]:
         value = float(figure)
         if value == 0.0:
             raise DataError(f"{where}: Grants entry {piece!r} grants nothing")
+        part = check_a_grant_part(stat, parts[3], piece, where) if len(parts) == 4 else None
         if (stat, kind) in seen:
             raise DataError(f"{where}: Grants names {stat}:{kind} twice")
         seen.add((stat, kind))
-        out.append((stat, kind, value))
+        out.append((stat, kind, value, part))
     if not out:
         raise DataError(f"{where}: Grants is set and names nothing")
     return out
@@ -789,7 +894,13 @@ SHAPE_PARAMS = {
                # set off by the first enemy within `TriggerRadius` metres (3 m
                # when absent), which casts this row's strike centred on that
                # enemy once and is used up (`check_a_row_trap`).
-               *ROW_TRAP_PARAMS},
+               *ROW_TRAP_PARAMS,
+               # THE WAR WEAPON SKILLS' SLICE WS4a, 2026-11-29 (issue #2972):
+               # Executioner's Arc's execute and its stagger gated on health
+               # before the blow (the WS4 plan's P10), and a share of armour
+               # each blow ignores (P11, also on Projectile)
+               # (`check_war_skill_keys_ws4a`).
+               "KillsBelowPercent", "StaggerAbovePercent", "ArmourIgnored"},
     # A PROJECTILE MAY NOW REPEAT. Butcher's Bill throws thirty axes over ten
     # seconds, which needs the same Count, Duration and Interval a Summon has
     # always had; before this it could only be written as prose. `TargetMode`
@@ -826,7 +937,10 @@ SHAPE_PARAMS = {
                    # `CastDelay` seconds later; a rack spreads its throws over
                    # `ScatterRadius` round that point, each leaving a trap of
                    # `TrapBlastRadius` (`check_a_left_trap_and_a_delay`).
-                   "CastDelay", "ScatterRadius", "LeavesTrapWhereItLands", "TrapBlastRadius"},
+                   "CastDelay", "ScatterRadius", "LeavesTrapWhereItLands", "TrapBlastRadius",
+                   # SLICE WS4a (issue #2972): Armor Piercing Bolt's share of
+                   # the target's armour each blow ignores (P11).
+                   "ArmourIgnored"},
     # `Interval` JOINED ON 2026-09-02 WITH THE SPEAR'S HELD FAST, whose
     # sentence has a per-second half: "any pinned enemy within 12 meters is
     # set alight again each second it is held". Until then a self buff was
@@ -862,10 +976,15 @@ SHAPE_PARAMS = {
     # the caster is taunted toward it for `Taunts` seconds, through the same
     # taunt a Summon's and a Deployable's minions lay. `check_taunt_keys` asks
     # for the `Radius`; `check_a_self_buff_taunt` for seconds above nought.
+    #
+    # `StaggerBecomesDamage` AND `StaggerBecomesDamageSeconds` JOINED ON
+    # 2026-11-29, slice WS4a (issue #2972, the WS4 plan's P4): Iron Skin's
+    # stagger turned into a timed damage bonus while that bonus is not running
+    # (`check_war_skill_keys_ws4a`).
     "SelfBuff": {"Duration", "Interval", "Radius", "RangeIncrease",
                  "HoldsFervour", "MeleeReachMetres", "EveryBlow",
                  "StrikesOnCritical", "Grants", "KillRefreshesDuration",
-                 "Taunts"},
+                 "Taunts", "StaggerBecomesDamage", "StaggerBecomesDamageSeconds"},
     # Inexorable walks for three seconds and Everywhere at Once flickers for
     # four, so a movement can now last and repeat. `RearHits` says every blow it
     # lands counts as struck from behind.
@@ -1059,7 +1178,40 @@ def parse_shape_params(text: str, shape: str, where: str) -> dict[str, str]:
     check_a_self_buff_taunt(params, shape, where)
     check_a_row_trap(params, shape, where)
     check_a_left_trap_and_a_delay(params, shape, where)
+    check_war_skill_keys_ws4a(params, where)
     return params
+
+
+def check_war_skill_keys_ws4a(params: dict[str, str], where: str) -> None:
+    """Refuse the War weapon skills' slice WS4a keys where they could not do what they say. Issue #2972.
+
+    `ArmourIgnored` (Armor Piercing Bolt, the WS4 plan's P11) is a share of
+    armour, above nought and at most 100. `KillsBelowPercent` (Executioner's
+    Arc's execute, P10) is a share of maximum health above nought and below
+    100, and so is `StaggerAbovePercent`, which gates W5's `Stagger` and needs
+    one. `StaggerBecomesDamage` and `StaggerBecomesDamageSeconds` (Iron Skin,
+    P4) are above nought and stated together, and need a `Duration` above
+    nought: the conversion is heard only while the buff runs. The engine's
+    `UCataclysmSkillShapes::ParseParams` refuses the same rows, the `Duration`
+    excepted; which shapes may state each key is `SHAPE_PARAMS`.
+    """
+    if "ArmourIgnored" in params and not 0.0 < float(params["ArmourIgnored"]) <= 100.0:
+        raise DataError(f"{where}: ArmourIgnored={params['ArmourIgnored']} must be above nought and at most 100")
+    for key in ("KillsBelowPercent", "StaggerAbovePercent"):
+        if key in params and not 0.0 < float(params[key]) < 100.0:
+            raise DataError(f"{where}: {key}={params[key]} must be above nought and below 100")
+    if "StaggerAbovePercent" in params and float(params.get("Stagger", "0")) <= 0.0:
+        raise DataError(f"{where}: states StaggerAbovePercent and no Stagger above nought, so there is no stagger "
+                        f"for it to gate")
+    for key in ("StaggerBecomesDamage", "StaggerBecomesDamageSeconds"):
+        if key in params and float(params[key]) <= 0.0:
+            raise DataError(f"{where}: {key}={params[key]} must be above nought")
+    if ("StaggerBecomesDamage" in params) != ("StaggerBecomesDamageSeconds" in params):
+        raise DataError(f"{where}: StaggerBecomesDamage and StaggerBecomesDamageSeconds are stated together: a "
+                        f"bonus and how long it runs")
+    if "StaggerBecomesDamage" in params and float(params.get("Duration", "0")) <= 0.0:
+        raise DataError(f"{where}: states StaggerBecomesDamage and no Duration above nought, so no buff runs for a "
+                        f"stagger to be turned while it does")
 
 
 def check_a_row_trap(params: dict[str, str], shape: str, where: str) -> None:
@@ -18873,6 +19025,27 @@ def validate_upgrade_stone_levels(tables: dict[str, list[dict]]) -> list[str]:
 WEAPON_INDEPENDENT_SKILL = "All"
 
 
+def validate_grant_scopes(tables: dict[str, list[dict]], known: set[str]) -> list[str]:
+    """Every tag a weapon skill's `Grants` entry is scoped to (`scope=`) must be a tag the game has. Slice WS4a.
+
+    `check_a_grant_part` checks a scope is shaped like a tag, and cannot see the
+    Tags sheet; this is the other half, as `validate_tags` is for the Tags
+    column. A scope the engine could not find would be refused by its reader
+    and take the whole cell down. Issue #2972, the WS4 plan's P2.
+    """
+    problems = []
+    for row in tables.get("WeaponSkills") or []:
+        params_text = row.get("ShapeParams") or ""
+        for piece in (p.strip() for p in params_text.split(";")):
+            key, _, value = piece.partition("=")
+            if key.strip() != "Grants":
+                continue
+            for part in grant_parts(value, f"WeaponSkills/{row['Name']}"):
+                if part and part[0] == "scope" and part[1] not in known:
+                    problems.append(f"WeaponSkills/{row['Name']}: Grants is scoped to {part[1]}, an undefined tag")
+    return problems
+
+
 def validate_weapon_skill_types(tables: dict[str, list[dict]]) -> list[str]:
     """Every weapon type in the Weapon Skills sheet must be a real weapon base.
 
@@ -19688,6 +19861,7 @@ def main(argv: list[str] | None = None) -> int:
             print(f"  {line}", file=sys.stderr)
 
     problems = (validate_tags(tables, known_tags(book))
+                + validate_grant_scopes(tables, known_tags(book))
                 + validate_weights(tables)
                 + validate_enchantment_types(tables)
                 + validate_enchantment_set_ids(tables)
