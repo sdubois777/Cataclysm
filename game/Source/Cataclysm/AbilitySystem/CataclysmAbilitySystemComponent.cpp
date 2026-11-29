@@ -3983,6 +3983,10 @@ FCataclysmWhatDeathEnded UCataclysmAbilitySystemComponent::ClearWhatDeathEnds()
 	// AND SPITEFUL GUARD'S STORE OF BLOCKED DAMAGE, which waits for the next retaliation payment (V2b, 2026-11-25).
 	StoredBlockedDamage = 0.0f;
 
+	// AND BRACED GUARD'S, which waits for the next attack (the War weapon skills' slice WS4b, issue #2972): a judgement,
+	// as Spiteful Guard's above, that a store waiting for the next blow does not outlive its holder's death.
+	BlockedDamageForNextAttack = 0.0f;
+
 	// AND THE TEMPORARY ABSORB. Ruled 2026-10-07: it has no duration and lasts
 	// until damage removes it. A judgement by the writing session that a respawn
 	// empties it: it is temporary, and this function removes what is temporary.
@@ -4459,6 +4463,10 @@ void UCataclysmAbilitySystemComponent::NoteBlocked(const AActor* Attacker, float
 
 	// AND SPITEFUL GUARD'S STORE, before the block's rows act (V2b, 2026-11-25).
 	NoteBlockedDamageForRetaliation(DamageBlocked);
+
+	// AND THE RUNNING SELF BUFFS THAT HEAR A BLOCK, beside it and before the block's rows act: Braced Guard's store for the
+	// next attack and Fortress's reflection (the War weapon skills' slice WS4b, issue #2972, P5 and P6).
+	UCataclysmSelfBuffSkill::NoteBlockedByHolder(this, Attacker, DamageBlocked);
 
 	ActOnEvent(FName(TEXT("block")), /*EventTags=*/nullptr,
 			   /*EventAmount=*/FMath::Max(0.0f, DamageBlocked), /*bLanded=*/true, Attacker);
@@ -5944,6 +5952,35 @@ UCataclysmAbilitySystemComponent::NthCountsForDisplay() const
 float UCataclysmAbilitySystemComponent::DamageCutPercentNow() const
 {
 	return FMath::Clamp(PlacedPercentNow(EPlacedStackKind::DamageCut), 0.0f, 100.0f);
+}
+
+float UCataclysmAbilitySystemComponent::ArmourIncreasedPercentNow() const
+{
+	// NO CEILING, as an increase to armour has none; never below nought. The War weapon skills' slice WS4b.
+	return FMath::Max(0.0f, PlacedPercentNow(EPlacedStackKind::ArmourIncreased));
+}
+
+float UCataclysmAbilitySystemComponent::DamageTakenLessPercentNow() const
+{
+	// HELD SHORT OF ALL OF IT, as `UCataclysmStatPipeline::LessMultiplierFloor` holds every other "less" at 99. Slice WS4b.
+	return FMath::Clamp(PlacedPercentNow(EPlacedStackKind::DamageTakenLess), 0.0f, 99.0f);
+}
+
+float UCataclysmAbilitySystemComponent::PlacedArmourIncreasedPercentOn(const UAbilitySystemComponent* Carrier)
+{
+	const UCataclysmAbilitySystemComponent* Cataclysm = Cast<const UCataclysmAbilitySystemComponent>(Carrier);
+	return Cataclysm ? Cataclysm->ArmourIncreasedPercentNow() : 0.0f;
+}
+
+float UCataclysmAbilitySystemComponent::PlacedDamageTakenLessPercentOn(const UAbilitySystemComponent* Carrier)
+{
+	const UCataclysmAbilitySystemComponent* Cataclysm = Cast<const UCataclysmAbilitySystemComponent>(Carrier);
+	return Cataclysm ? Cataclysm->DamageTakenLessPercentNow() : 0.0f;
+}
+
+void UCataclysmAbilitySystemComponent::RemovePlacedStack(FName Key)
+{
+	PlacedStacks.Remove(Key);
 }
 
 float UCataclysmAbilitySystemComponent::RetaliationTakenPercentNow() const
@@ -8970,7 +9007,23 @@ float UCataclysmAbilitySystemComponent::SpendStoredAbsorbedDamage(float HitDamag
 		Added += NextAttackBonusStore;
 		NextAttackBonusStore = 0.0f;
 	}
+	// AND BRACED GUARD'S STORE OF BLOCKED DAMAGE, WHOLE, its cap applied as it filled (the War weapon skills' slice WS4b,
+	// issue #2972): "added to your next attack as bonus damage up to a cap of 200% weapon damage".
+	if (BlockedDamageForNextAttack > 0.0f)
+	{
+		Added += BlockedDamageForNextAttack;
+		BlockedDamageForNextAttack = 0.0f;
+	}
 	return Added;
+}
+
+void UCataclysmAbilitySystemComponent::StoreBlockedDamageForNextAttack(float DamageBlocked, float Ceiling)
+{
+	if (DamageBlocked <= 0.0f || Ceiling <= 0.0f || BlockedDamageForNextAttack >= Ceiling)
+	{
+		return;
+	}
+	BlockedDamageForNextAttack = FMath::Min(BlockedDamageForNextAttack + DamageBlocked, Ceiling);
 }
 
 float UCataclysmAbilitySystemComponent::MaximumHealthNow() const

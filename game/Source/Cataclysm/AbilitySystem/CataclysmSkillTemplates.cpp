@@ -2718,6 +2718,12 @@ void UCataclysmSelfBuffSkill::ActivateAbility(
 	TauntsLandedAtCast = 0;
 	TauntWhatIsNear();
 
+	// AND WHAT A ROW STATING `AllyRadius` LAYS ON THE ALLIES NEAR ITS CASTER, ONCE, AT THE CAST, for as long as it runs:
+	// War Shout's half of the bonus, Fortress's 30% less damage, Phalanx Stance's gadgets (the War weapon skills' slice
+	// WS4b, issue #2972, P7 and P8). Taken back in `EndAbility`. AND THIS ACTIVATION'S REFLECTED TALLY STARTS AT NOUGHT.
+	BlockedDamageReflected = 0.0f;
+	HelpAlliesAtTheCast(Lasts);
+
 	// AND A BONUS SCALING BY THE FERVOUR HELD FOLLOWS IT FOR AS LONG AS THE BUFF RUNS. Issue #2885, the Death draft's
 	// N7, slice DS3: the Sword's Cold Blood, "your hits deal 1% more damage for every 4 Fervour you hold". "Hold" is
 	// now, so the bonus granted above is put back each time the pool crosses a whole point, unlike Burning Wrath's
@@ -2822,6 +2828,8 @@ void UCataclysmSelfBuffSkill::EndAbility(
 	RevokeIncrease();
 	// AND WHAT THE ROW'S `Grants` LAID, for the same reason: a grant left behind would outlast the buff. W6, issue #2972.
 	LiftGrants();
+	// AND WHAT IT LAID ON ITS ALLIES AT THE CAST, for the same reason, a gadget's raised health lowered again (slice WS4b).
+	LetAlliesGo();
 	LastsThisCast = 0.0f;
 
 	// AND THE REPEAT STOPS FOR THE SAME REASON. A looping timer left running
@@ -3697,6 +3705,265 @@ void UCataclysmSelfBuffSkill::EndStaggerBonus()
 	{
 		World->GetTimerManager().ClearTimer(StaggerBonusTimer);
 	}
+}
+
+void UCataclysmSelfBuffSkill::NoteBlockedByHolder(UCataclysmAbilitySystemComponent* Holder, const AActor* Attacker,
+												  float DamageBlocked)
+{
+	if (!Holder || DamageBlocked <= 0.0f)
+	{
+		return;
+	}
+	// THE RUNNING BUFFS GATHERED FIRST AND ACTED ON AFTER, so a reflected blow -- which may kill, and a kill may grant or
+	// end abilities -- never changes the list being walked.
+	TArray<UCataclysmSelfBuffSkill*> Running;
+	for (const FGameplayAbilitySpec& Spec : Holder->GetActivatableAbilities())
+	{
+		UCataclysmSelfBuffSkill* Buff = Cast<UCataclysmSelfBuffSkill>(Spec.GetPrimaryInstance());
+		if (Buff && Spec.IsActive() && (Buff->Params.bStoresBlockedDamage || Buff->Params.ReflectsBlockedPercent > 0.0f))
+		{
+			Running.Add(Buff);
+		}
+	}
+	for (UCataclysmSelfBuffSkill* Buff : Running)
+	{
+		if (!IsValid(Buff))
+		{
+			continue;
+		}
+
+		// BRACED GUARD: "Damage blocked during this time is stored and added to your next attack as bonus damage up to a
+		// cap of 200% weapon damage". The cap measured now, as the store fills, by the buff's own `StoreCeiling`.
+		if (Buff->Params.bStoresBlockedDamage)
+		{
+			Holder->StoreBlockedDamageForNextAttack(DamageBlocked, Buff->StoreCeiling());
+		}
+
+		// FORTRESS: "every blocked hit is reflected back at the attacker for 500% of the blocked damage". The delivery of
+		// the worn row that reflects a share of a blocked blow (`UCataclysmAbilitySystemComponent::ActOnEvent`'s
+		// `bReflectBlocked`), so the two reflections of a block are the same kind of blow.
+		AActor* Self = Buff->Avatar();
+		AActor* Returned = const_cast<AActor*>(Attacker);
+		if (Buff->Params.ReflectsBlockedPercent > 0.0f && Self && IsValid(Returned) && Returned != Self
+			&& !UCataclysmSkillEffects::IsDead(Returned))
+		{
+			const float Reflected = DamageBlocked * Buff->Params.ReflectsBlockedPercent / 100.0f;
+			FCataclysmHitDelivery Delivery;
+			Delivery.bCannotBeRetaliatedAgainst = true;
+			Delivery.bCannotCriticallyStrike = true;
+			Delivery.bCarriesNoWeaponSubType = true;
+			Delivery.bCannotLeech = true;
+			Delivery.bIsRetaliation = true;
+			UCataclysmSkillEffects::ApplyDirectDamage(Self, Returned, Reflected, Delivery);
+			Buff->BlockedDamageReflected += Reflected;
+			UE_LOG(LogCataclysm, Verbose, TEXT("'%s' reflected %.1f at '%s' for a block of %.1f."), *Buff->SkillName,
+				Reflected, *GetNameSafe(Returned), DamageBlocked);
+		}
+	}
+}
+
+float UCataclysmSelfBuffSkill::HitBonusOfMaximumHealthFor(const UAbilitySystemComponent* Source)
+{
+	const UCataclysmAbilitySystemComponent* Holder = Cast<const UCataclysmAbilitySystemComponent>(Source);
+	if (!Holder)
+	{
+		return 0.0f;
+	}
+	float Percent = 0.0f;
+	for (const FGameplayAbilitySpec& Spec : Holder->GetActivatableAbilities())
+	{
+		const UCataclysmSelfBuffSkill* Buff = Cast<UCataclysmSelfBuffSkill>(Spec.GetPrimaryInstance());
+		if (Buff && Spec.IsActive())
+		{
+			Percent += FMath::Max(0.0f, Buff->Params.HitBonusOfMaximumHealthPercent);
+		}
+	}
+	return Percent > 0.0f ? Holder->MaximumHealthNow() * Percent / 100.0f : 0.0f;
+}
+
+FName UCataclysmSelfBuffSkill::AllyArmourStackKey() const
+{
+	return FName(*(SkillName + TEXT("_AllyArmourIncreased")));
+}
+
+FName UCataclysmSelfBuffSkill::AllyDamageTakenStackKey() const
+{
+	return FName(*(SkillName + TEXT("_AllyDamageTakenLess")));
+}
+
+bool UCataclysmSelfBuffSkill::IsHelpingAtTheCast(const AActor* Ally) const
+{
+	return Ally && HelpedAtTheCast.ContainsByPredicate(
+		[Ally](const FHelpedAtTheCast& Each) { return Each.Ally.Get() == Ally; });
+}
+
+float UCataclysmSelfBuffSkill::HealthAddedTo(const AActor* Ally) const
+{
+	for (const FHelpedAtTheCast& Each : HelpedAtTheCast)
+	{
+		if (Ally && Each.Ally.Get() == Ally)
+		{
+			return Each.HealthAdded;
+		}
+	}
+	return 0.0f;
+}
+
+void UCataclysmSelfBuffSkill::HelpAlliesAtTheCast(float Lasts)
+{
+	LetAlliesGo();
+	AlliesHelpedAtCast = 0;
+	AActor* Self = Avatar();
+	UWorld* World = GetWorld();
+	if (!Self || !World || Params.AllyRadiusCm <= 0.0f || Lasts <= 0.0f)
+	{
+		return;
+	}
+
+	// EVERY FIGURE FIRST, ONCE, each raised by the caster's `buff_potency` as a `Grants` figure is (a judgement). War
+	// Shout's half of its `damage:increased:20` and `armor:increased:15` is 10 and 7.5; Phalanx Stance's 15 increased
+	// damage is its `AllyIncreasedDamage`; Fortress's 30 is its `AllyDamageTakenLess`; Phalanx Stance's 20 its
+	// `GadgetHealthPercent`.
+	static const FName DamageStat(TEXT("damage"));
+	float SharedDamage = 0.0f;
+	float SharedArmour = 0.0f;
+	if (Params.AllySharePercent > 0.0f)
+	{
+		for (const FCataclysmSkillGrant& Grant : Params.Grants)
+		{
+			if (Grant.IsSharedWithAllies())
+			{
+				(Grant.Stat == DamageStat ? SharedDamage : SharedArmour) += Grant.Value * Params.AllySharePercent / 100.0f;
+			}
+		}
+	}
+	const float DamageFigure = MorePotent(Self, SkillTags, FMath::Max(0.0f, Params.AllyIncreasedDamage) + SharedDamage);
+	const float ArmourFigure = MorePotent(Self, SkillTags, SharedArmour);
+	const float LessFigure = MorePotent(Self, SkillTags, Params.AllyDamageTakenLess);
+	const float HealthShare = MorePotent(Self, SkillTags, Params.GadgetHealthPercent) / 100.0f;
+
+	// WHO, JUDGED ONCE, NOW, FROM THE CASTER'S OWN PLACE ("allies within 10 meters" of you): the caster's own gadgets for
+	// Phalanx Stance (`ACataclysmMinion::IsGadget`: a trap and a creature are not gadgets), every ally otherwise -- the
+	// owner's "minions=allies". `FindAlliesInSphere` never answers the caster itself.
+	TArray<AActor*> Allies;
+	if (Params.bAllyGadgetsOnly)
+	{
+		for (AActor* Each : UCataclysmCommand::ThingsCommandedBy(Self, Params.AllyRadiusCm))
+		{
+			const ACataclysmMinion* Gadget = Cast<ACataclysmMinion>(Each);
+			if (Gadget && Gadget->IsGadget() && !Gadget->IsActorBeingDestroyed())
+			{
+				Allies.Add(Each);
+			}
+		}
+	}
+	else
+	{
+		Allies = UCataclysmTargeting::FindAlliesInSphere(World, Self, Self->GetActorLocation(), Params.AllyRadiusCm);
+	}
+
+	using EKind = UCataclysmAbilitySystemComponent::EPlacedStackKind;
+	const FGameplayAttribute Maximum = UCataclysmVitalAttributeSet::GetMaxHealthAttribute();
+	const FGameplayAttribute Health = UCataclysmVitalAttributeSet::GetHealthAttribute();
+	for (AActor* Ally : Allies)
+	{
+		if (!IsValid(Ally) || Ally == Self || UCataclysmSkillEffects::IsDead(Ally)
+			|| UCataclysmAbilitySystemComponent::RefusesBuffsFromAllies(Ally))
+		{
+			continue;
+		}
+		UCataclysmAbilitySystemComponent* Theirs =
+			Cast<UCataclysmAbilitySystemComponent>(UCataclysmTargeting::AbilitySystemOf(Ally));
+		if (!Theirs)
+		{
+			continue;
+		}
+		FHelpedAtTheCast Helped;
+		Helped.Ally = Ally;
+
+		// INCREASED DAMAGE ON THE ALLY'S OWN ABILITY SYSTEM, the route `UCataclysmAuraSkill::HelpAlliesInside` uses, which
+		// a minion's blow reads (issue #1771). Scoped to nothing, so it raises all of its damage.
+		if (DamageFigure > 0.0f)
+		{
+			FCataclysmStatModifier Modifier;
+			Modifier.Bucket = ECataclysmStatBucket::Increased;
+			Modifier.Source = ECataclysmModifierSource::SkillBuff;
+			Modifier.Value = DamageFigure;
+			Helped.DamageHandle = Theirs->AddStatModifier(Modifier);
+		}
+		// ARMOUR AND DAMAGE TAKEN AS PLACED STACKS FOR THE BUFF'S SECONDS, because a minion has no stat line; one key a
+		// skill and a cap of one, so a second cast refreshes its own and does not add to it.
+		if (ArmourFigure > 0.0f)
+		{
+			Theirs->ReceivePlacedStack(AllyArmourStackKey(), ArmourFigure, Lasts, /*Cap=*/1, EKind::ArmourIncreased);
+			Helped.bPlacedStacks = true;
+		}
+		if (LessFigure > 0.0f)
+		{
+			Theirs->ReceivePlacedStack(AllyDamageTakenStackKey(), LessFigure, Lasts, /*Cap=*/1, EKind::DamageTakenLess);
+			Helped.bPlacedStacks = true;
+		}
+		// AND A GADGET'S OWN MAXIMUM AND CURRENT HEALTH, RAISED BY THE SAME AMOUNT (the ruled reading of Phalanx Stance's
+		// "+20% HP"): THE MAXIMUM FIRST, so the raised health is not held to the old maximum (issue #1096's order), as
+		// `ACataclysmMinion::Spawn` writes them. A full gadget stays full.
+		const ACataclysmMinion* Gadget = Cast<ACataclysmMinion>(Ally);
+		if (HealthShare > 0.0f && Gadget && Gadget->IsGadget() && Theirs->HasAttributeSetForAttribute(Maximum))
+		{
+			const float Before = Theirs->GetNumericAttribute(Maximum);
+			const float Added = Before * HealthShare;
+			if (Added > 0.0f)
+			{
+				Theirs->SetNumericAttributeBase(Maximum, Before + Added);
+				Theirs->SetNumericAttributeBase(Health, Theirs->GetNumericAttribute(Health) + Added);
+				Helped.HealthAdded = Added;
+			}
+		}
+		if (Helped.DamageHandle != 0 || Helped.bPlacedStacks || Helped.HealthAdded > 0.0f)
+		{
+			HelpedAtTheCast.Add(Helped);
+		}
+	}
+	AlliesHelpedAtCast = HelpedAtTheCast.Num();
+	UE_LOG(LogCataclysm, Verbose, TEXT("'%s' laid its figures on %d all(y/ies) within %.0fcm for %.1fs."), *SkillName,
+		AlliesHelpedAtCast, Params.AllyRadiusCm, Lasts);
+}
+
+void UCataclysmSelfBuffSkill::LetAlliesGo()
+{
+	const FGameplayAttribute Maximum = UCataclysmVitalAttributeSet::GetMaxHealthAttribute();
+	const FGameplayAttribute Health = UCataclysmVitalAttributeSet::GetHealthAttribute();
+	for (const FHelpedAtTheCast& Helped : HelpedAtTheCast)
+	{
+		AActor* Ally = Helped.Ally.Get();
+		UCataclysmAbilitySystemComponent* Theirs =
+			Ally ? Cast<UCataclysmAbilitySystemComponent>(UCataclysmTargeting::AbilitySystemOf(Ally)) : nullptr;
+		if (!Theirs)
+		{
+			continue;
+		}
+		if (Helped.DamageHandle != 0)
+		{
+			Theirs->RemoveStatModifier(Helped.DamageHandle);
+		}
+		if (Helped.bPlacedStacks)
+		{
+			Theirs->RemovePlacedStack(AllyArmourStackKey());
+			Theirs->RemovePlacedStack(AllyDamageTakenStackKey());
+		}
+		// THE MAXIMUM GOES BACK DOWN BY WHAT WAS ADDED, and current health is held at no more than it: health it had below
+		// that is kept, so the end of the buff never kills a gadget (the ruled reading). A gadget already dead is left.
+		if (Helped.HealthAdded > 0.0f && !UCataclysmSkillEffects::IsDead(Ally) && Theirs->HasAttributeSetForAttribute(Maximum)
+			&& Theirs->GetNumericAttribute(Health) > 0.0f)
+		{
+			const float Lowered = FMath::Max(1.0f, Theirs->GetNumericAttribute(Maximum) - Helped.HealthAdded);
+			Theirs->SetNumericAttributeBase(Maximum, Lowered);
+			if (Theirs->GetNumericAttribute(Health) > Lowered)
+			{
+				Theirs->SetNumericAttributeBase(Health, Lowered);
+			}
+		}
+	}
+	HelpedAtTheCast.Reset();
 }
 
 void UCataclysmSelfBuffSkill::RefreshDurationForAKill()

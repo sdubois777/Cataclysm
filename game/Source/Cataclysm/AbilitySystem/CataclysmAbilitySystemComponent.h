@@ -1450,10 +1450,43 @@ public:
 		DamageTaken,
 		// and Rend's "reduces the target's damage reduction by 1% per point", taken from its damage reduction.
 		DamageReductionRemoved,
+		// THE WAR WEAPON SKILLS' SLICE WS4b (issue #2972, the WS4 plan's P7): what a self buff lays on the allies near its
+		// caster at the cast, because a minion has no stat line: War Shout's share of "your armor by 15%", read at the
+		// armour step as a multiplier on the armour the defender has (`ArmourIncreasedPercentNow`);
+		ArmourIncreased,
+		// and Fortress's "nearby allies within 6 meters take 30% less damage", a "less" of its own for every defender
+		// (`DamageTakenLessPercentNow`, step 6a3 of `UCataclysmDamageCalculation`).
+		DamageTakenLess,
 	};
 
 	/** The same, saying which of the three the stack does. The form above places `ArmourRemoved` or `DamageCut`. */
 	void ReceivePlacedStack(FName Key, float PercentPerStack, float WindowSeconds, int32 Cap, EPlacedStackKind Kind);
+
+	/**
+	 * Take one row's placed stacks off this character at once, whatever their window has left; nothing when none is
+	 * held under `Key`. The War weapon skills' slice WS4b (issue #2972): a self buff takes back what it laid on its allies
+	 * at the cast when it ends, however it ends, as it takes back the damage modifier it laid beside them.
+	 */
+	void RemovePlacedStack(FName Key);
+
+	/**
+	 * How much more armour this character has now from the `ArmourIncreased` stacks placed on it, in per cent, summed;
+	 * nought with none. A multiplier of its own on the armour it meets a blow with (`UCataclysmDamageCalculation`, step
+	 * 3). Slice WS4b, War Shout's allies.
+	 */
+	float ArmourIncreasedPercentNow() const;
+
+	/**
+	 * How much less damage this character takes now from the `DamageTakenLess` stacks placed on it, in per cent, summed
+	 * and held between nought and 99, as every "less" is held short of all of it. Slice WS4b, Fortress's allies.
+	 */
+	float DamageTakenLessPercentNow() const;
+
+	/** `ArmourIncreasedPercentNow` of `Carrier`'s component, or nought for any other component. For the armour step. */
+	static float PlacedArmourIncreasedPercentOn(const UAbilitySystemComponent* Carrier);
+
+	/** `DamageTakenLessPercentNow` of `Carrier`'s component, or nought for any other component. For step 6a3. */
+	static float PlacedDamageTakenLessPercentOn(const UAbilitySystemComponent* Carrier);
 
 	/**
 	 * How much more retaliation this character takes now, in per cent, from the Thornwall stacks placed on it, summed;
@@ -5131,6 +5164,19 @@ public:
 	/** What a `next_attack_bonus_of_*` row stored for the next attack, or nought. The War trees' engine slice E2. */
 	float NextAttackBonusStored() const { return NextAttackBonusStore; }
 
+	/**
+	 * Add `DamageBlocked` to the store a self buff stating `StoresBlockedDamage` fills, held at `Ceiling`, for the next
+	 * attack: the War Shield's Braced Guard (the War weapon skills' slice WS4b, issue #2972, P5), "Damage blocked during
+	 * this time is stored and added to your next attack as bonus damage up to a cap of 200% weapon damage". Called by
+	 * `UCataclysmSelfBuffSkill::NoteBlockedByHolder` while such a buff runs. Paid WHOLE by `SpendStoredAbsorbedDamage` on
+	 * the next hit that is not a spell and not a tick, whether or not the buff still runs; death clears it. A store
+	 * already at or above the ceiling is not lowered.
+	 */
+	void StoreBlockedDamageForNextAttack(float DamageBlocked, float Ceiling);
+
+	/** What Braced Guard's store holds for the next attack, or nought. Slice WS4b. Read by tests and the skill bar. */
+	float BlockedDamageForNextAttackStored() const { return BlockedDamageForNextAttack; }
+
 	/** The wearer's maximum health now, or nought with no vital attribute set. The War trees' engine slice E2. */
 	float MaximumHealthNow() const;
 
@@ -7182,6 +7228,9 @@ protected:
 	 * Paid whole with Titanfall's store by `SpendStoredAbsorbedDamage`. The War trees' engine slice E2 (2026-11-27).
 	 */
 	float NextAttackBonusStore = 0.0f;
+
+	/** Braced Guard's store of blocked damage for the next attack. See `StoreBlockedDamageForNextAttack`. Slice WS4b. */
+	float BlockedDamageForNextAttack = 0.0f;
 	float TitanfallUnkillableUntilSeconds = -1.0f;
 	float TitanfallReadyAtSeconds = 0.0f;
 	bool bTitanfallHasFired = false;

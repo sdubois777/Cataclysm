@@ -16,14 +16,15 @@
  * reaches something, and swapping weapons visibly changes what is granted, which
  * is the part of issue #36 that can be built and tested today.
  *
- * UNDESIGNED SKILLS: 13. NAMED SKILLS: 198. Those are how many rows of
+ * UNDESIGNED SKILLS: 8. NAMED SKILLS: 198. Those are how many rows of
  * `game/Data/WeaponSkills.csv` carry a skill name and no shape, and how many
- * carry a name at all. The other 185 do have a shape and its parameters -- 56
- * Demonic, 48 War (War's Aura, Blood and Iron, since 2026-11-25, 19 more since the War weapon skills' slice WS1,
+ * carry a name at all. The other 190 do have a shape and its parameters -- 56
+ * Demonic, 53 War (War's Aura, Blood and Iron, since 2026-11-25, 19 more since the War weapon skills' slice WS1,
  * issue #2972, 2026-11-28, and Recoil Dash, Blood Frenzy, Battle Rage, Cavalry Charge, Haymaker, Sundering Throw,
  * Warcry and Sundering Arc since slice WS2, and Bolt Trap, Proximity Mine, Snare Line, Impaler and Gut Wire since slice
  * WS3's W8, and Grapple and Artillery Barrage since the rest of slice WS3, and Fortify, Combat Stance, Iron Skin,
- * Executioner's Arc, Armor Piercing Bolt and Flaying Lash since slice WS4a), and since issue #2580 the
+ * Executioner's Arc, Armor Piercing Bolt and Flaying Lash since slice WS4a, and War Shout, Fortress, Phalanx Stance,
+ * Braced Guard and Unchained Fury since slice WS4b), and since issue #2580 the
  * Corrupted Stalker's six kits, one
  * weapon's five rows and the Aura for each of Death, Pestilence, Famine,
  * Celestial, Chaos and Void, and since issue #2885 forty-five more Death rows
@@ -34,8 +35,8 @@
  * finish slice A wrote the Effigy whole on 2026-11-26, 53 of 198 until the War weapon skills' slice WS1, 33 and 165
  * with 28 War until slice WS2's Blood Frenzy and Battle Rage, 31 and 167 with 30 War until its Cavalry Charge,
  * Haymaker and Sundering Throw, 28 and 170 with 33 War until its Warcry and Sundering Arc, and 26 and 172 with 35
- * War until slice WS3's five W8 traps, 21 and 177 with 40 War until its Grapple and Artillery Barrage, and 19 and 179
- * with 42 War until slice WS4a's six rows.)
+ * War until slice WS3's five W8 traps, 21 and 177 with 40 War until its Grapple and Artillery Barrage, 19 and 179
+ * with 42 War until slice WS4a's six rows, and 13 and 185 with 48 War until slice WS4b's five.)
  *
  * ISSUE #2885 MADE THIS CLASS A DESIGNED SKILL'S WAITING ROOM AS WELL AS AN
  * UNDESIGNED ONE'S. The 45 Death skills the owner approved on 2026-11-24 were

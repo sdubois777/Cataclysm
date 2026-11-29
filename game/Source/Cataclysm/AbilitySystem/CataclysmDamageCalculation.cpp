@@ -1108,8 +1108,15 @@ FCataclysmDamageResult UCataclysmDamageCalculation::Resolve(
 		const float OwnArmor = Combat
 			? DefenderStat(Defender, TEXT("armor"), Combat->GetArmor(), BlowOf(Hit))
 			: 0.0f;
+		// AND WHAT A SELF BUFF OF AN ALLY'S LAID ON THIS DEFENDER AT ITS CAST: War Shout's share of "your armor by 15%"
+		// (the War weapon skills' slice WS4b, issue #2972, P7), a placed stack because a minion has no stat line to lay an
+		// increase on. A multiplier on the armour the defender has, its summoner's share included, before what is ignored
+		// and removed; nought for every other defender. A judgement: it multiplies the finished armour, where the caster's
+		// own grant joins the increases on its armour line, because a minion's armour has no increases to join.
+		const float IncreasedByAnAlly = UCataclysmAbilitySystemComponent::PlacedArmourIncreasedPercentOn(Defender);
 		const float Armor =
 			(OwnArmor + ArmourFromSummoner)
+			* (1.0f + IncreasedByAnAlly / 100.0f)
 			* (1.0f - Ignored / 100.0f)
 			* (1.0f - Removed / 100.0f);
 		const float BeforeArmour = Damage;
@@ -1388,6 +1395,16 @@ FCataclysmDamageResult UCataclysmDamageCalculation::Resolve(
 		if (!Hit.bCannotBeMitigated || CommandersShare > 1.0f)
 		{
 			Damage *= CommandersShare;
+		}
+
+		// 6a3. WHAT A SELF BUFF OF AN ALLY'S LAID ON THIS DEFENDER AT ITS CAST: Fortress's "nearby allies within 6 meters
+		// take 30% less damage" (the War weapon skills' slice WS4b, issue #2972, P7). A "less" of its own, for every
+		// defender, an Imp with no combat set included, which is why it is here beside step 6a and not inside step 6. It
+		// only lowers, so a blow that cannot be mitigated is not lowered by it (ruled 2026-10-12).
+		const float LessFromAnAlly = UCataclysmAbilitySystemComponent::PlacedDamageTakenLessPercentOn(Defender);
+		if (!Hit.bCannotBeMitigated && LessFromAnAlly > 0.0f)
+		{
+			Damage *= 1.0f - LessFromAnAlly / 100.0f;
 		}
 	}
 

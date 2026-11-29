@@ -1465,6 +1465,16 @@ float UCataclysmSkillEffects::ApplyHit(AActor* Instigator, AActor* Target,
 		}
 	}
 
+	// AND A SHARE OF THE INSTIGATOR'S MAXIMUM HEALTH ON EVERY HIT, while a self buff of its states it: the War Fist's
+	// Unchained Fury, "Every hit deals bonus damage equal to 10% of your maximum HP" (the War weapon skills' slice WS4b,
+	// issue #2972, P12). Added whole to the finished figure, as the next-attack stores above are. NOT A TICK AND NOT A SHARE
+	// STRUCK AT AN ALLY, and not a use a minion cast in the player's name (`NamedCastBy`), which is the minion's blow; a
+	// spell is a hit and is not refused (a judgement: the sentence says "every hit").
+	if (!Arrived.bIsDamageOverTime && !bAShareOnAnAlly && NamedCastBy.IsExplicitlyNull())
+	{
+		Sent += UCataclysmSelfBuffSkill::HitBonusOfMaximumHealthFor(Source);
+	}
+
 	// THE PRICING ENDS BEFORE THE BLOW IS DEALT, so whatever the blow provokes is judged on the player and not on
 	// the gadget. AND A SKILL GADGET'S BLOW ON AN ENEMY IS ANNOUNCED AS `deployable_hit` (S5 e), as a machine's own
 	// blow is in `ACataclysmMinion::AttackTarget`, with the gadget's type tags, landed only when it was not evaded and

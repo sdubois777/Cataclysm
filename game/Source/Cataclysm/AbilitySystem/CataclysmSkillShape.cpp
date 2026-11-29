@@ -1216,6 +1216,81 @@ FCataclysmSkillShapeParams UCataclysmSkillShapes::ParseParams(
 			}
 			Params.StaggerBecomesDamageSeconds = Number;
 		}
+		else if (Key.Equals(TEXT("AllyRadius"), ESearchCase::IgnoreCase))
+		{
+			// THE WAR WEAPON SKILLS' SLICE WS4b (issue #2972, P7): how far from the cast a self buff finds the allies it
+			// lays figures on, at the cast. War Shout's 10 m, Fortress's 6 m, Phalanx Stance's 10 m. Refused at nought or
+			// less, which finds nobody. Whether it gives them anything is asked after the loop.
+			if (Number <= 0.0f)
+			{
+				Fail(FString::Printf(TEXT("AllyRadius=%s must be above nought"), *Value));
+				continue;
+			}
+			Params.AllyRadiusCm = Number * ToCm;
+		}
+		else if (Key.Equals(TEXT("AllySharePercent"), ESearchCase::IgnoreCase))
+		{
+			// Slice WS4b, P7: the share of the row's damage and armour grants each ally receives. War Shout's "half the
+			// bonus". Refused at nought or less, which shares nothing, and above 100, more than the caster has.
+			if (Number <= 0.0f || Number > 100.0f)
+			{
+				Fail(FString::Printf(TEXT("AllySharePercent=%s must be above nought and at most 100"), *Value));
+				continue;
+			}
+			Params.AllySharePercent = Number;
+		}
+		else if (Key.Equals(TEXT("AllyDamageTakenLess"), ESearchCase::IgnoreCase))
+		{
+			// Slice WS4b, P7: Fortress's "nearby allies within 6 meters take 30% less damage". Refused at nought or less,
+			// and at 100 or more, which would make an ally immune.
+			if (Number <= 0.0f || Number >= 100.0f)
+			{
+				Fail(FString::Printf(TEXT("AllyDamageTakenLess=%s must be above nought and below 100"), *Value));
+				continue;
+			}
+			Params.AllyDamageTakenLess = Number;
+		}
+		else if (Key.Equals(TEXT("AllyGadgetsOnly"), ESearchCase::IgnoreCase))
+		{
+			// Slice WS4b, P7 and P8: the allies are the caster's own gadgets. Phalanx Stance's "all active gadgets".
+			Params.bAllyGadgetsOnly = Number != 0.0f;
+		}
+		else if (Key.Equals(TEXT("GadgetHealthPercent"), ESearchCase::IgnoreCase))
+		{
+			// Slice WS4b, P8: Phalanx Stance's "+20% HP" on each gadget found. Refused at nought or less.
+			if (Number <= 0.0f)
+			{
+				Fail(FString::Printf(TEXT("GadgetHealthPercent=%s must be above nought"), *Value));
+				continue;
+			}
+			Params.GadgetHealthPercent = Number;
+		}
+		else if (Key.Equals(TEXT("StoresBlockedDamage"), ESearchCase::IgnoreCase))
+		{
+			// Slice WS4b, P5: Braced Guard's blocked damage, stored for the next attack. Its cap is asked after the loop.
+			Params.bStoresBlockedDamage = Number != 0.0f;
+		}
+		else if (Key.Equals(TEXT("ReflectsBlockedPercent"), ESearchCase::IgnoreCase))
+		{
+			// Slice WS4b, P6: Fortress's "reflected back at the attacker for 500% of the blocked damage". Refused at
+			// nought or less, which reflects nothing.
+			if (Number <= 0.0f)
+			{
+				Fail(FString::Printf(TEXT("ReflectsBlockedPercent=%s must be above nought"), *Value));
+				continue;
+			}
+			Params.ReflectsBlockedPercent = Number;
+		}
+		else if (Key.Equals(TEXT("HitBonusOfMaximumHealth"), ESearchCase::IgnoreCase))
+		{
+			// Slice WS4b, P12: Unchained Fury's "bonus damage equal to 10% of your maximum HP". Refused at nought or less.
+			if (Number <= 0.0f)
+			{
+				Fail(FString::Printf(TEXT("HitBonusOfMaximumHealth=%s must be above nought"), *Value));
+				continue;
+			}
+			Params.HitBonusOfMaximumHealthPercent = Number;
+		}
 		else if (Key.Equals(TEXT("RearHits"), ESearchCase::IgnoreCase))
 		{
 			Params.bRearHits = Number != 0.0f;
@@ -1368,6 +1443,38 @@ FCataclysmSkillShapeParams UCataclysmSkillShapes::ParseParams(
 	if ((Params.StaggerBecomesDamagePercent > 0.0f) != (Params.StaggerBecomesDamageSeconds > 0.0f))
 	{
 		Fail(TEXT("StaggerBecomesDamage and StaggerBecomesDamageSeconds are stated together: a bonus and how long it runs"));
+	}
+
+	// THE WAR WEAPON SKILLS' SLICE WS4b (issue #2972), asked here after every entry for the same reason: the cell may
+	// state them in any order. `check_war_skill_keys_ws4b` in `tools/generate_datatables.py` refuses the same rows, and
+	// holds the shapes that may state each key. `AllyIncreasedDamage` is not asked of here, because an aura states it
+	// with no `AllyRadius`; the generator, which knows the shape, asks a self buff's.
+	const bool bGivesAlliesSomething = Params.AllySharePercent > 0.0f || Params.AllyDamageTakenLess > 0.0f
+		|| Params.GadgetHealthPercent > 0.0f || Params.AllyIncreasedDamage > 0.0f;
+	if (Params.AllyRadiusCm > 0.0f && !bGivesAlliesSomething)
+	{
+		Fail(TEXT("AllyRadius gives its allies nothing: state AllySharePercent, AllyIncreasedDamage, AllyDamageTakenLess "
+				  "or GadgetHealthPercent beside it"));
+	}
+	if (Params.AllyRadiusCm <= 0.0f
+		&& (Params.AllySharePercent > 0.0f || Params.AllyDamageTakenLess > 0.0f || Params.GadgetHealthPercent > 0.0f
+			|| Params.bAllyGadgetsOnly))
+	{
+		Fail(TEXT("AllySharePercent, AllyDamageTakenLess, AllyGadgetsOnly and GadgetHealthPercent need an AllyRadius above "
+				  "nought, or no ally is found"));
+	}
+	if (Params.GadgetHealthPercent > 0.0f && !Params.bAllyGadgetsOnly)
+	{
+		Fail(TEXT("GadgetHealthPercent needs AllyGadgetsOnly=1: the health is raised on gadgets alone"));
+	}
+	if (Params.AllySharePercent > 0.0f
+		&& !Params.Grants.ContainsByPredicate([](const FCataclysmSkillGrant& Grant) { return Grant.IsSharedWithAllies(); }))
+	{
+		Fail(TEXT("AllySharePercent shares the row's damage and armor grants of kind increased, and it states none"));
+	}
+	if (Params.bStoresBlockedDamage && Params.StoreCapPercent <= 0.0f)
+	{
+		Fail(TEXT("StoresBlockedDamage needs a StoreCapPercent above nought, or the store has no ceiling"));
 	}
 
 	if (!Params.bValid && OutError)

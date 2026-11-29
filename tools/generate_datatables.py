@@ -981,10 +981,23 @@ SHAPE_PARAMS = {
     # 2026-11-29, slice WS4a (issue #2972, the WS4 plan's P4): Iron Skin's
     # stagger turned into a timed damage bonus while that bonus is not running
     # (`check_war_skill_keys_ws4a`).
+    #
+    # EIGHT MORE JOINED THE SAME DAY WITH SLICE WS4b (issue #2972): figures laid
+    # on the allies near the caster at the cast (`AllyRadius`,
+    # `AllySharePercent`, `AllyDamageTakenLess`, `AllyGadgetsOnly`; P7) and a
+    # gadget's health raised for the buff (`GadgetHealthPercent`, P8) -- War
+    # Shout, Fortress, Phalanx Stance; blocked damage stored for the next
+    # attack (`StoresBlockedDamage`, P5, Braced Guard) and reflected
+    # (`ReflectsBlockedPercent`, P6, Fortress); and bonus damage on every hit of
+    # a share of maximum health (`HitBonusOfMaximumHealth`, P12, Unchained
+    # Fury) (`check_war_skill_keys_ws4b`).
     "SelfBuff": {"Duration", "Interval", "Radius", "RangeIncrease",
                  "HoldsFervour", "MeleeReachMetres", "EveryBlow",
                  "StrikesOnCritical", "Grants", "KillRefreshesDuration",
-                 "Taunts", "StaggerBecomesDamage", "StaggerBecomesDamageSeconds"},
+                 "Taunts", "StaggerBecomesDamage", "StaggerBecomesDamageSeconds",
+                 "AllyRadius", "AllySharePercent", "AllyDamageTakenLess",
+                 "AllyGadgetsOnly", "GadgetHealthPercent", "StoresBlockedDamage",
+                 "ReflectsBlockedPercent", "HitBonusOfMaximumHealth"},
     # Inexorable walks for three seconds and Everywhere at Once flickers for
     # four, so a movement can now last and repeat. `RearHits` says every blow it
     # lands counts as struck from behind.
@@ -1179,7 +1192,77 @@ def parse_shape_params(text: str, shape: str, where: str) -> dict[str, str]:
     check_a_row_trap(params, shape, where)
     check_a_left_trap_and_a_delay(params, shape, where)
     check_war_skill_keys_ws4a(params, where)
+    check_war_skill_keys_ws4b(params, shape, where)
     return params
+
+
+def grant_is_shared_with_allies(stat: str, kind: str, figure: float, part: tuple[str, str] | None) -> bool:
+    """Whether `AllySharePercent` shares a `Grants` entry with allies. Slice WS4b, P7.
+
+    A `damage` or an `armor` entry of kind `increased`, above nought, with no
+    fourth part: War Shout's `damage:increased:20` and `armor:increased:15`.
+    THE SAME TEST AS `FCataclysmSkillGrant::IsSharedWithAllies` in
+    `CataclysmSkillShape.h`.
+    """
+    return stat in ("damage", "armor") and kind == "increased" and figure > 0.0 and part is None
+
+
+def check_war_skill_keys_ws4b(params: dict[str, str], shape: str, where: str) -> None:
+    """Refuse the War weapon skills' slice WS4b keys where they could not do what they say. Issue #2972.
+
+    `AllyRadius` (P7) is above nought and gives its allies something: an
+    `AllySharePercent` (above nought, at most 100, beside a `Grants` entry it
+    can share, `grant_is_shared_with_allies`), an `AllyIncreasedDamage`, an
+    `AllyDamageTakenLess` (above nought, below 100) or a `GadgetHealthPercent`
+    (above nought, beside `AllyGadgetsOnly=1`); each of those, and
+    `AllyGadgetsOnly`, needs an `AllyRadius`, and a self buff's
+    `AllyIncreasedDamage` needs one too (an aura's needs none: its allies are
+    those inside its `Radius`). `StoresBlockedDamage` (P5) needs a
+    `StoreCapPercent` above nought; `ReflectsBlockedPercent` (P6) and
+    `HitBonusOfMaximumHealth` (P12) are above nought. Every one of them is
+    heard only while a buff runs, so each needs a `Duration` above nought.
+    The engine's `UCataclysmSkillShapes::ParseParams` refuses the same rows,
+    the `Duration` and the self buff's `AllyIncreasedDamage` excepted; which
+    shapes may state each key is `SHAPE_PARAMS`.
+    """
+    def number(key: str) -> float:
+        return float(params.get(key, "0"))
+
+    if "AllyRadius" in params and number("AllyRadius") <= 0.0:
+        raise DataError(f"{where}: AllyRadius={params['AllyRadius']} must be above nought")
+    if "AllySharePercent" in params and not 0.0 < number("AllySharePercent") <= 100.0:
+        raise DataError(f"{where}: AllySharePercent={params['AllySharePercent']} must be above nought and at most 100")
+    if "AllyDamageTakenLess" in params and not 0.0 < number("AllyDamageTakenLess") < 100.0:
+        raise DataError(f"{where}: AllyDamageTakenLess={params['AllyDamageTakenLess']} must be above nought and below "
+                        f"100")
+    for key in ("GadgetHealthPercent", "ReflectsBlockedPercent", "HitBonusOfMaximumHealth"):
+        if key in params and number(key) <= 0.0:
+            raise DataError(f"{where}: {key}={params[key]} must be above nought")
+    gifts = [key for key in ("AllySharePercent", "AllyIncreasedDamage", "AllyDamageTakenLess", "GadgetHealthPercent")
+             if key in params]
+    if "AllyRadius" in params and not gifts:
+        raise DataError(f"{where}: AllyRadius gives its allies nothing: state AllySharePercent, AllyIncreasedDamage, "
+                        f"AllyDamageTakenLess or GadgetHealthPercent beside it")
+    needing = [key for key in ("AllySharePercent", "AllyDamageTakenLess", "GadgetHealthPercent", "AllyGadgetsOnly")
+               if key in params]
+    if shape == "SelfBuff" and "AllyIncreasedDamage" in params:
+        needing.append("AllyIncreasedDamage")
+    if needing and "AllyRadius" not in params:
+        raise DataError(f"{where}: states {', '.join(needing)} and no AllyRadius, so no ally is found")
+    if "GadgetHealthPercent" in params and not is_on(params, "AllyGadgetsOnly"):
+        raise DataError(f"{where}: GadgetHealthPercent needs AllyGadgetsOnly=1: the health is raised on gadgets alone")
+    if "AllySharePercent" in params:
+        entries = grant_entries(params["Grants"], where) if "Grants" in params else []
+        if not any(grant_is_shared_with_allies(*entry) for entry in entries):
+            raise DataError(f"{where}: AllySharePercent shares the row's damage and armor grants of kind increased, "
+                            f"and it states none")
+    if is_on(params, "StoresBlockedDamage") and number("StoreCapPercent") <= 0.0:
+        raise DataError(f"{where}: StoresBlockedDamage needs a StoreCapPercent above nought, or the store has no "
+                        f"ceiling")
+    heard = [key for key in ("AllyRadius", "StoresBlockedDamage", "ReflectsBlockedPercent", "HitBonusOfMaximumHealth")
+             if key in params]
+    if heard and number("Duration") <= 0.0:
+        raise DataError(f"{where}: states {', '.join(heard)} and no Duration above nought, so no buff runs for it")
 
 
 def check_war_skill_keys_ws4a(params: dict[str, str], where: str) -> None:

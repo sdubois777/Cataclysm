@@ -209,6 +209,19 @@ struct CATACLYSM_API FCataclysmSkillGrant
 	/** The tag `scope=` names, or an invalid tag for none. */
 	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Skill Shape")
 	FGameplayTag Scope;
+
+	/**
+	 * Whether `AllySharePercent` shares this grant with allies (the War weapon skills' slice WS4b, issue #2972, P7): a
+	 * `damage` or an `armor` entry of kind `increased`, above nought, with no fourth part. War Shout's
+	 * `damage:increased:20` and `armor:increased:15`. THE SAME TEST AS `grant_is_shared_with_allies` IN
+	 * `tools/generate_datatables.py`.
+	 */
+	bool IsSharedWithAllies() const
+	{
+		return (Stat == FName(TEXT("damage")) || Stat == FName(TEXT("armor"))) && Bucket == ECataclysmStatBucket::Increased
+			&& Value > 0.0f && Scale == ECataclysmStatScale::Fixed && Condition == ECataclysmStatCondition::Always
+			&& !Scope.IsValid();
+	}
 };
 
 /**
@@ -1676,6 +1689,90 @@ struct CATACLYSM_API FCataclysmSkillShapeParams
 	/** The seconds the bonus `StaggerBecomesDamagePercent` grants lasts. See there. */
 	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Skill Shape")
 	float StaggerBecomesDamageSeconds = 0.0f;
+
+	/**
+	 * THE WAR WEAPON SKILLS' SLICE WS4b (issue #2972, the WS4 plan's P7): A SELF BUFF LAYS FIGURES ON ALLIES NEAR IT, AT
+	 * THE CAST, FOR ITS DURATION. `AllyRadius=<metres>` is how far from where the use is cast an ally is found, judged
+	 * ONCE, at the cast (a judgement of the plan, accepted: not followed like an aura). The caster is never among them,
+	 * and an ally refusing buffs from allies is passed over. THE OWNER'S "minions=allies" (2026-11-28): the player's
+	 * minions are allies. What each ally receives is stated by the keys beside it -- `AllySharePercent`,
+	 * `AllyIncreasedDamage`, `AllyDamageTakenLess`, `GadgetHealthPercent` -- and `UCataclysmSelfBuffSkill::
+	 * HelpAlliesAtTheCast` lays it; `EndAbility` takes it back, however the buff ends. Not widened by area of effect, as
+	 * a taunt's reach is the row's own. Nought for every row that states none; the parser refuses nought or less, and an
+	 * `AllyRadius` that gives its allies nothing.
+	 */
+	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Skill Shape")
+	float AllyRadiusCm = 0.0f;
+
+	/**
+	 * `AllySharePercent=<percent>` (slice WS4b, P7): each ally found receives that share of the row's own `damage` and
+	 * `armor` grants of kind `increased` with no fourth part: the damage on its own ability system
+	 * (`UCataclysmAbilitySystemComponent::AddStatModifier`, which a minion's blow reads), the armour as a placed stack of
+	 * `ArmourIncreased`, read at the armour step, because a minion has no stat line to lay a grant on. The War
+	 * Greatsword's War Shout, "Nearby allies within 10 meters also receive half the bonus": 50. Nought for every row that
+	 * states none; the parser refuses nought or less, above 100, and a share of a row whose `Grants` hold nothing to share.
+	 */
+	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Skill Shape")
+	float AllySharePercent = 0.0f;
+
+	/**
+	 * `AllyDamageTakenLess=<percent>` (slice WS4b, P7): each ally found takes that much less damage, a "less" multiplier
+	 * of its own read for every defender (a placed stack of `DamageTakenLess`, step 6a3 of the damage calculation). The
+	 * War Shield's Fortress, "nearby allies within 6 meters take 30% less damage". Nought for every row that states none;
+	 * the parser refuses nought or less, and 100 or more.
+	 */
+	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Skill Shape")
+	float AllyDamageTakenLess = 0.0f;
+
+	/**
+	 * `AllyGadgetsOnly=1` (slice WS4b, P7 and P8): the allies are the caster's own gadgets within `AllyRadius`
+	 * (`ACataclysmMinion::IsGadget`, a placed machine that is not a trap) and nobody else. The War Spear's Phalanx Stance,
+	 * "all active gadgets within 10 meters".
+	 */
+	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Skill Shape")
+	bool bAllyGadgetsOnly = false;
+
+	/**
+	 * `GadgetHealthPercent=<percent>` beside `AllyGadgetsOnly=1` (slice WS4b, P8, the coordinating session's ruled
+	 * reading of Phalanx Stance's "+20% HP"): at the cast each gadget found has its own maximum health raised by that
+	 * percent and its current health raised by the same amount; when the buff ends the maximum goes back down by what was
+	 * added and current health is held at no more than it, never killing the gadget. Nought for every row that states
+	 * none; the parser refuses nought or less, and the key without `AllyGadgetsOnly=1`.
+	 */
+	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Skill Shape")
+	float GadgetHealthPercent = 0.0f;
+
+	/**
+	 * `StoresBlockedDamage=1` beside `StoreCapPercent` (slice WS4b, P5): while the buff runs, what each block of its
+	 * caster's removes is added to a store on the caster's ability system, held at `StoreCapPercent` of weapon damage, and
+	 * the whole store is added to the caster's next hit that is not a spell and not a tick, after the buff has ended as
+	 * well (`UCataclysmAbilitySystemComponent::SpendStoredAbsorbedDamage`). The War Shield's Braced Guard, "Damage blocked
+	 * during this time is stored and added to your next attack as bonus damage up to a cap of 200% weapon damage". NOT
+	 * Martyr's Ember's `StoresFromHitTaken`, which fills from damage that reached health and is spent only while its buff
+	 * runs. The parser refuses it with no `StoreCapPercent` above nought.
+	 */
+	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Skill Shape")
+	bool bStoresBlockedDamage = false;
+
+	/**
+	 * `ReflectsBlockedPercent=<percent>` (slice WS4b, P6): while the buff runs, every block of its caster's deals that
+	 * percent of what the block removed to the attacker, as the worn row "Reflect 20%-100% of damage blocked back at
+	 * attackers" deals its share: a blow returned for one taken, which cannot be retaliated against, cannot critically
+	 * strike and cannot leech. The War Shield's Fortress, "every blocked hit is reflected back at the attacker for 500% of
+	 * the blocked damage". Nought for every row that states none; the parser refuses nought or less.
+	 */
+	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Skill Shape")
+	float ReflectsBlockedPercent = 0.0f;
+
+	/**
+	 * `HitBonusOfMaximumHealth=<percent>` (slice WS4b, P12): while the buff runs, every hit of its caster's that is not a
+	 * tick and not a share struck at an ally deals bonus damage equal to that percent of the caster's maximum health,
+	 * added whole to the finished figure, as Mountain's Wrath's "bonus damage equal to 5% of your Maximum HP" is. The War
+	 * Fist's Unchained Fury, "Every hit deals bonus damage equal to 10% of your maximum HP". Nought for every row that
+	 * states none; the parser refuses nought or less.
+	 */
+	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Skill Shape")
+	float HitBonusOfMaximumHealthPercent = 0.0f;
 
 	/** Whether this row leaves a trap of its own blast: at a move's departure point, or where each scattered shot lands. */
 	bool LeavesATrap() const

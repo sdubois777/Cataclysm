@@ -74,8 +74,14 @@ ApplyError = death.ApplyError
 #: scoped to `State.Staggered`, not the plan's new stat; P4, a stagger turned into a timed damage bonus
 #: (`StaggerBecomesDamage`); P10, an execute and a stagger gated on health (`KillsBelowPercent`, `StaggerAbovePercent`);
 #: P11, armour ignored (`ArmourIgnored`).
+#: Slice WS4b: P5, blocked damage stored for the next attack (`StoresBlockedDamage`, Braced Guard); P6, a blocked hit
+#: reflected (`ReflectsBlockedPercent`, Fortress); P7, figures a self buff lays on the allies near it at the cast
+#: (`AllyRadius`, `AllySharePercent`, `AllyIncreasedDamage`, `AllyDamageTakenLess`, `AllyGadgetsOnly`; War Shout,
+#: Fortress, Phalanx Stance); P8, the caster's gadgets' health raised for the buff (`GadgetHealthPercent`, Phalanx
+#: Stance); P12, bonus damage on every hit of a share of maximum health (`HitBonusOfMaximumHealth`, Unchained Fury).
 BUILT = frozenset({"W1", "W2", "W3", "W4", "W5", "W12", "W10", "W6", "W11", "WallImpact", "ThrownRecall", "W9",
-                   "HeavyArmour", "W8", "LeftTrap", "CastDelay", "Scatter", "P1", "P2", "P3", "P4", "P10", "P11"})
+                   "HeavyArmour", "W8", "LeftTrap", "CastDelay", "Scatter", "P1", "P2", "P3", "P4", "P10", "P11",
+                   "P5", "P6", "P7", "P8", "P12"})
 #: W12, a dash BACKWARD from where the player aims, joined during slice WS1: Recoil Dash's "propel yourself backward 6
 #: meters". The existing Blink goes toward the aim, which would make a 6 m gap-closer, shorter than every Movement skill
 #: before it, and three enemy designs are measured against the shortest gap-closer (`test_enemy_abilities.py`).
@@ -379,6 +385,53 @@ ROWS: tuple[WarRow, ...] = (
                    "Crack your whip with full force against a target up to 6 meters away, dealing heavy damage and "
                    "applying bleed at double its normal damage. The force of the blow also Weakens the target for 2 "
                    "seconds.")),
+    # ---- Slice WS4b (the WS4 plan, accepted 2026-11-29): the owner's "Accept, minions=allies" for War Shout, Fortress and
+    # Unchained Fury, and "Build all as written" for Phalanx Stance and Braced Guard. No sentence is reworded: each is
+    # built as its current sentence says. MINIONS ARE ALLIES (the owner, 2026-11-28).
+    # WAR SHOUT: "increases your damage by 20% and your armor by 15% for 10 seconds" is increased damage and armour, as
+    # Battle Rage's "by N%" is; "Nearby allies within 10 meters also receive half the bonus" is 10% increased damage and
+    # 7.5% increased armour on each ally within 10 m at the cast, for the 10 seconds (P7; judged at the cast, a judgement
+    # of the plan, accepted).
+    WarRow("Greatsword", "Support", "SelfBuff",
+           "Duration=10; Grants=damage:increased:20,armor:increased:15; AllyRadius=10; AllySharePercent=50",
+           needs=("W6", "P7")),
+    # FORTRESS: "All incoming damage is reduced by 60%" is a `more` of -60 on damage taken, as Warcry's "less" is; "Plant
+    # yourself and become an immovable fortress" is both walking refused (`cannot_walk`, P1) and immunity to being moved
+    # (`Immune=Displacement`), the plan's recommendation (a judgement); "every blocked hit is reflected back at the attacker
+    # for 500% of the blocked damage" is P6; "nearby allies within 6 meters take 30% less damage" is P7, the caster not
+    # among them (it has the 60%).
+    WarRow("Shield", "Ultimate", "SelfBuff",
+           "Duration=5; Immune=Displacement; Grants=damage_taken:more:-60,cannot_walk:flat:1; ReflectsBlockedPercent=500; "
+           "AllyRadius=6; AllyDamageTakenLess=30",
+           needs=("W6", "P1", "P6", "P7")),
+    # PHALANX STANCE, as written, by the coordinating session's ruled reading of 2026-11-29: "reducing incoming melee
+    # damage by 25%" is a `more` of -25 on damage taken while the blow is a melee attack (P2's `when=`); "granting all
+    # active gadgets within 10 meters +20% HP and +15% damage for 8 seconds" is, at the cast, each of the caster's gadgets
+    # within 10 m raised to 1.2 times its own maximum health, its current health raised by the same amount and lowered to
+    # the restored maximum at the end, never killing it (P8), and 15% increased damage on each one's own ability system
+    # (P7). Its Tags cell carries Type.Deployable though it places nothing; left as it is for the coordinating session.
+    WarRow("Spear", "Support", "SelfBuff",
+           "Duration=8; Grants=damage_taken:more:-25:when=hit_is_melee_attack; AllyRadius=10; AllyGadgetsOnly=1; "
+           "AllyIncreasedDamage=15; GadgetHealthPercent=20",
+           needs=("W6", "P2", "P7", "P8"),
+           # ITS TAGS LOSE Type.Deployable: it places nothing (the coordinating session's ruling, slice WS4b).
+           tags=("Type.Deployable", "")),
+    # BRACED GUARD, as written: "increasing your block chance to 100% for 3 seconds" is 100 flat points of block chance,
+    # which blocks every blow (block chance has no cap and the roll is drawn below 100; it differs from "set to 100" only
+    # against Overwhelm, a judgement); "Damage blocked during this time is stored and added to your next attack as bonus
+    # damage up to a cap of 200% weapon damage" is P5, a store filled from what each block removed, held at 200% of weapon
+    # damage as it fills, and spent whole on the next hit that is not a spell and not a tick, after the buff as well.
+    WarRow("Shield", "Support", "SelfBuff",
+           "Duration=3; Grants=block_chance:flat:100; StoresBlockedDamage=1; StoreCapPercent=200",
+           needs=("W6", "P5")),
+    # UNCHAINED FURY: "you cannot be stunned, slowed or knocked back" is `Immune=Stun, Slow, Displacement`; "Every hit deals
+    # bonus damage equal to 10% of your maximum HP" is P12, the caster's maximum health, on every hit that is not a tick,
+    # for the 6 seconds; "each punch has a 50% chance to apply bleed" is every blow the caster lands while it runs
+    # (`EveryBlow=1`) rolling W1's 50% for a bleed (judgements of the plan, accepted).
+    WarRow("Fist", "Ultimate", "SelfBuff",
+           "Duration=6; Immune=Stun, Slow, Displacement; EveryBlow=1; Ailment=Bleed; AilmentChance=50; "
+           "HitBonusOfMaximumHealth=10",
+           needs=("W1", "P12")),
 )
 
 
@@ -453,7 +506,21 @@ def plan(book) -> list[Write]:
             held = cell(TAGS) or ""
             pieces = held.split(",")
             names = [piece.strip() for piece in pieces]
-            if put_in in names and taken_out not in names:
+            if not put_in:
+                # A TAG TAKEN OUT AND NONE PUT IN (Phalanx Stance, the coordinating session's ruling: it places nothing,
+                # so gadget rows keyed on Type.Deployable must not reach it). The tag and the comma before it go; the
+                # text of every other tag is kept.
+                if taken_out not in names:
+                    pass
+                elif names.count(taken_out) == 1:
+                    at_index = names.index(taken_out)
+                    kept = pieces[:at_index] + pieces[at_index + 1:]
+                    if at_index == 0 and kept:
+                        kept[0] = kept[0].lstrip()
+                    writes.append(Write(SKILLS_SHEET, at, columns[TAGS], held, ",".join(kept), f"{name} {TAGS}"))
+                else:
+                    raise ApplyError(f"{name} {TAGS} holds {taken_out!r} more than once: {held!r}; refusing")
+            elif put_in in names and taken_out not in names:
                 pass
             elif names.count(taken_out) == 1 and put_in not in names:
                 # IN ITS PLACE, THE TEXT AROUND IT KEPT: only the one tag's own characters change.

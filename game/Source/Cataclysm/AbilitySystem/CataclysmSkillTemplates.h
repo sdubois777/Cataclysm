@@ -1371,7 +1371,81 @@ public:
 	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Skill")
 	int32 StaggersTurnedIntoDamage = 0;
 
+	// ----------------------------------------------------------------------
+	// The War weapon skills' slice WS4b (issue #2972): War Shout, Fortress, Phalanx Stance, Braced Guard, Unchained Fury.
+	// ----------------------------------------------------------------------
+
+	/**
+	 * `Holder` has just blocked a blow from `Attacker` that the block took `DamageBlocked` from: tell its running self
+	 * buffs that hear a block. Called by `UCataclysmAbilitySystemComponent::NoteBlocked`, the one place a resolved blow's
+	 * block is told, before the block's worn rows act. Walked as `TurnAStaggerIntoDamage` walks running skills.
+	 *
+	 * - `StoresBlockedDamage=1` (P5, the War Shield's Braced Guard): `DamageBlocked` is added to the holder's store for
+	 *   its next attack (`UCataclysmAbilitySystemComponent::StoreBlockedDamageForNextAttack`), held at the buff's
+	 *   `StoreCeiling`, `StoreCapPercent` of weapon damage measured as it fills.
+	 * - `ReflectsBlockedPercent=<percent>` (P6, the War Shield's Fortress): that percent of `DamageBlocked` is dealt to
+	 *   `Attacker`, through `UCataclysmSkillEffects::ApplyDirectDamage` with the delivery the worn row "Reflect 20%-100%
+	 *   of damage blocked back at attackers" gives its share: cannot be retaliated against, cannot critically strike,
+	 *   carries no weapon sub-type, cannot leech, marked a blow returned for one taken. Not to an attacker missing, dead
+	 *   or the holder itself. DIRECT DAMAGE AND NOT `UCataclysmRetaliation::Pay`, the WS4 plan's recommendation, because
+	 *   retaliation has scaling stats of its own the sentence does not invoke.
+	 *
+	 * Nothing for a block that removed nothing.
+	 */
+	static void NoteBlockedByHolder(UCataclysmAbilitySystemComponent* Holder, const AActor* Attacker, float DamageBlocked);
+
+	/**
+	 * The bonus damage every hit of `Source`'s carries now from its running self buffs stating `HitBonusOfMaximumHealth`
+	 * (P12, the War Fist's Unchained Fury, "Every hit deals bonus damage equal to 10% of your maximum HP"): each one's
+	 * percent of `Source`'s maximum health, summed; nought with none running, or for an ability system that is not this
+	 * project's own. Read by `UCataclysmSkillEffects::ApplyHit`, which adds it to every hit that is not a tick and not a
+	 * share struck at an ally. Not raised by `buff_potency` (a judgement: it is bonus damage the caster deals, not a
+	 * figure laid on anybody).
+	 */
+	static float HitBonusOfMaximumHealthFor(const UAbilitySystemComponent* Source);
+
+	/** How much damage this buff has reflected at attackers for blocks, this activation. Fortress. Read by tests. */
+	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Skill")
+	float BlockedDamageReflected = 0.0f;
+
+	/** How many allies this activation laid figures on at the cast (`AllyRadius`). War Shout, Fortress, Phalanx Stance. */
+	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Skill")
+	int32 AlliesHelpedAtCast = 0;
+
+	/** Whether this activation laid its figures on `Ally` at the cast and has not yet taken them back. Read by tests. */
+	bool IsHelpingAtTheCast(const AActor* Ally) const;
+
+	/** The maximum health this activation added to `Ally` at the cast (`GadgetHealthPercent`), or nought. Read by tests. */
+	float HealthAddedTo(const AActor* Ally) const;
+
 private:
+	/**
+	 * The allies near the caster at the cast, for a row stating `AllyRadius` (P7, P8): the caster's own gadgets within it
+	 * for `AllyGadgetsOnly=1`, every ally within it of where the use is cast otherwise, never the caster and never one
+	 * refusing buffs from allies. On each: increased damage on its own ability system (`AllyIncreasedDamage`, plus
+	 * `AllySharePercent` of the row's shared damage grants), a placed stack of `ArmourIncreased` (that share of the
+	 * shared armour grants) and one of `DamageTakenLess` (`AllyDamageTakenLess`), each for `Lasts` seconds, and for a
+	 * gadget its maximum and current health raised by `GadgetHealthPercent`. Every figure is raised by the caster's
+	 * `buff_potency`, as a `Grants` figure is (a judgement). Called once, from `ActivateAbility`; `LetAlliesGo` takes it
+	 * all back, from `EndAbility`.
+	 */
+	void HelpAlliesAtTheCast(float Lasts);
+	void LetAlliesGo();
+
+	/** What `HelpAlliesAtTheCast` laid on one ally, to be taken back. */
+	struct FHelpedAtTheCast
+	{
+		TWeakObjectPtr<AActor> Ally;
+		int32 DamageHandle = 0;
+		bool bPlacedStacks = false;
+		float HealthAdded = 0.0f;
+	};
+	TArray<FHelpedAtTheCast> HelpedAtTheCast;
+
+	/** The keys this buff's stacks on its allies are placed under: one a skill, so a second cast refreshes its own. */
+	FName AllyArmourStackKey() const;
+	FName AllyDamageTakenStackKey() const;
+
 	/** The caster's handle for the stagger bonus, and the ability system it is on. Nought and empty while none is on. */
 	int32 StaggerBonusHandle = 0;
 	TWeakObjectPtr<UAbilitySystemComponent> StaggerBonusHolder;
