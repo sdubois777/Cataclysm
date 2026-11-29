@@ -424,7 +424,9 @@ ROWS: tuple[WarRow, ...] = (
     WarRow("Spear", "Support", "SelfBuff",
            "Duration=8; Grants=damage_taken:more:-25:when=hit_is_melee_attack; AllyRadius=10; AllyGadgetsOnly=1; "
            "AllyIncreasedDamage=15; GadgetHealthPercent=20",
-           needs=("W6", "P2", "P7", "P8")),
+           needs=("W6", "P2", "P7", "P8"),
+           # ITS TAGS LOSE Type.Deployable: it places nothing (the coordinating session's ruling, slice WS4b).
+           tags=("Type.Deployable", "")),
     # BRACED GUARD, as written: "increasing your block chance to 100% for 3 seconds" is 100 flat points of block chance,
     # which blocks every blow (block chance has no cap and the roll is drawn below 100; it differs from "set to 100" only
     # against Overwhelm, a judgement); "Damage blocked during this time is stored and added to your next attack as bonus
@@ -611,7 +613,21 @@ def plan(book) -> list[Write]:
             held = cell(TAGS) or ""
             pieces = held.split(",")
             names = [piece.strip() for piece in pieces]
-            if put_in in names and taken_out not in names:
+            if not put_in:
+                # A TAG TAKEN OUT AND NONE PUT IN (Phalanx Stance, the coordinating session's ruling: it places nothing,
+                # so gadget rows keyed on Type.Deployable must not reach it). The tag and the comma before it go; the
+                # text of every other tag is kept.
+                if taken_out not in names:
+                    pass
+                elif names.count(taken_out) == 1:
+                    at_index = names.index(taken_out)
+                    kept = pieces[:at_index] + pieces[at_index + 1:]
+                    if at_index == 0 and kept:
+                        kept[0] = kept[0].lstrip()
+                    writes.append(Write(SKILLS_SHEET, at, columns[TAGS], held, ",".join(kept), f"{name} {TAGS}"))
+                else:
+                    raise ApplyError(f"{name} {TAGS} holds {taken_out!r} more than once: {held!r}; refusing")
+            elif put_in in names and taken_out not in names:
                 pass
             elif names.count(taken_out) == 1 and put_in not in names:
                 # IN ITS PLACE, THE TEXT AROUND IT KEPT: only the one tag's own characters change.

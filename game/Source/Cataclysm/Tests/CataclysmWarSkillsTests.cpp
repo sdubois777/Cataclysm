@@ -5295,6 +5295,92 @@ bool FCataclysmWarSkillsDeathByAThousandCutsRingTest::RunTest(const FString&)
 
 // ---------------------------------------------------------------------------
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmWarSkillsDeathByAThousandCutsCancelTest,
+	"Cataclysm.WarSkills.DeathByAThousandCutsCancelledSetsOffAllFiveMinesTogetherOnTheNextTick",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * The coordinating session's ruling of 2026-11-29 on slice WS4c's judgement: a cancel holds the caster's ability-list
+ * lock, under which a trap's cast is refused, so the mines go off together ONE TICK LATER. A player casts Death by a
+ * Thousand Cuts' own cell; five traps stand, an enemy just outside each one (each inside only its own trap's 3 m blast).
+ * The frenzy is cancelled: straight after, before any tick, all five still stand and no enemy is hurt -- the set-off was
+ * put off, not done and not dropped. One step of the clock (a twentieth of a second, too short for any trap's 0.5 s
+ * arming, so no enemy sets one off): none stands, and all five enemies are hurt, so each of the five went off.
+ */
+bool FCataclysmWarSkillsDeathByAThousandCutsCancelTest::RunTest(const FString&)
+{
+	using namespace CataclysmWarSkillsTest;
+	UWorld* World = MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a world"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+	FWarSkillsRowTrapper Player(World, FVector::ZeroVector);
+	if (!TestTrue(TEXT("set-up: a player"), Player.IsUsable()))
+	{
+		return false;
+	}
+	UCataclysmSelfBuffSkill* Cuts = WarSkillsGrantRowOn<UCataclysmSelfBuffSkill>(
+		Player.System, Player.Character, ECataclysmAbilitySlot::Ultimate, DeathByAThousandCutsCell,
+		TEXT("Death by a Thousand Cuts"), DeathByAThousandCutsTags);
+	if (!TestNotNull(TEXT("set-up: the frenzy granted"), Cuts))
+	{
+		return false;
+	}
+	TestTrue(TEXT("the frenzy is cast"),
+			 Player.System->TryActivateAbility(Cuts->GetCurrentAbilitySpecHandle(), /*bAllowRemoteActivation=*/false)
+				 && Cuts->IsActive());
+
+	const FVector Home = Player.Character->GetActorLocation();
+	TArray<ACataclysmMinion*> Ring;
+	for (const TWeakObjectPtr<ACataclysmMinion>& Each : Cuts->RingTrapsThisCast)
+	{
+		if (Each.IsValid())
+		{
+			Ring.Add(Each.Get());
+		}
+	}
+	if (!TestEqual(TEXT("five traps were left in the ring"), Ring.Num(), 5))
+	{
+		return false;
+	}
+	TArray<ACataclysmEnemyCharacter*> Beside;
+	for (const ACataclysmMinion* Trap : Ring)
+	{
+		Beside.Add(WarSkillsStillMonsterAt(World, WarSkillsOutsideARingTrap(Home, Trap, 1.0f)));
+	}
+	for (const ACataclysmEnemyCharacter* Enemy : Beside)
+	{
+		if (!TestNotNull(TEXT("set-up: an enemy just outside each trap"), Enemy))
+		{
+			return false;
+		}
+	}
+
+	Player.System->CancelAbilityHandle(Cuts->GetCurrentAbilitySpecHandle());
+	TestFalse(TEXT("the frenzy has ended"), Cuts->IsActive());
+	TestEqual(TEXT("straight after the cancel, before any tick, all five still stand"),
+			  ACataclysmMinion::SkillTrapsOf(Player.Character).Num(), 5);
+	for (const ACataclysmEnemyCharacter* Enemy : Beside)
+	{
+		TestEqual(TEXT("and no enemy is hurt yet"), WarSkillsHealthLost(Enemy), 0.0f);
+	}
+
+	CataclysmTestWorld::RunClock(World, 0.05f);
+	TestEqual(TEXT("on the next tick all five went off: none stands"),
+			  ACataclysmMinion::SkillTrapsOf(Player.Character).Num(), 0);
+	int32 Hurt = 0;
+	for (const ACataclysmEnemyCharacter* Enemy : Beside)
+	{
+		Hurt += WarSkillsHealthLost(Enemy) > 0.0f ? 1 : 0;
+	}
+	TestEqual(TEXT("and the enemy beside each of the five is hurt"), Hurt, 5);
+	return true;
+}
+
+// ---------------------------------------------------------------------------
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmWarSkillsDeathByAThousandCutsEndTest,
 	"Cataclysm.WarSkills.DeathByAThousandCutsMinesStillStandingGoOffWhenItsFiveSecondsEnd",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
