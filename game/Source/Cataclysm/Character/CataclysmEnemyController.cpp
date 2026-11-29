@@ -584,11 +584,22 @@ ECataclysmBrainAction ACataclysmEnemyController::Think()
 		FAIMoveRequest Request(Guide->GuideDestination);
 		Request.SetAcceptanceRadius(RoamAcceptanceRadiusCm);
 		Request.SetUsePathfinding(true);
+		bool bRefused = false;
 		if (MoveTo(Request) == EPathFollowingRequestResult::Failed)
 		{
 			Request.SetUsePathfinding(false);
-			MoveTo(Request);
+			bRefused = MoveTo(Request) == EPathFollowingRequestResult::Failed;
 		}
+		// A MOVE REFUSED BOTH WAYS IS LOGGED, once after a move that was accepted: issue #3005, a guide that sat at the
+		// floor's start with nothing in the log to say why.
+		if (bRefused && bGuideMoveAccepted)
+		{
+			UE_LOG(LogCataclysm, Log, TEXT("Demonic Guide: its move to the exit was refused, with and without a path, "
+										   "from X=%.0f Y=%.0f"),
+				   Guide->GetActorLocation().X, Guide->GetActorLocation().Y);
+		}
+		GuideMovesRefused += bRefused ? 1 : 0;
+		bGuideMoveAccepted = !bRefused;
 		LastAction = ECataclysmBrainAction::Guiding;
 		return LastAction;
 	}
