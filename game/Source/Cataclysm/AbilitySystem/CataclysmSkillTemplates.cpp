@@ -171,6 +171,12 @@ void UCataclysmStrikeSkill::ActivateAbility(
 		return;
 	}
 
+	// A ROW THAT PLACES A TRAP (W8, issue #2972, slice WS3) PLACES IT AND SWINGS NOTHING: the trap casts this row later.
+	if (PlaceItsTrapInstead())
+	{
+		return;
+	}
+
 	// A ROW THAT SPENDS EVERY FERVOUR HELD SPENDS IT NOW, ONCE THE USE IS PAID FOR. Issue #2885, the Death draft's N13,
 	// slice DS4: the Wand's Requiem, "spend every Fervour you hold, the Ultimate's 50 among it". The cost was taken by
 	// `ApplyCost` in the commit above; what is spent is that cost and every point left beside it, which the blow then
@@ -1498,6 +1504,13 @@ void UCataclysmProjectileSkill::ActivateAbility(
 		return;
 	}
 
+	// A ROW THAT PLACES A TRAP (W8, issue #2972, slice WS3) PLACES IT AND THROWS NOTHING: the trap casts this row later,
+	// its shot flying from the trap at the enemy that set it off.
+	if (PlaceItsTrapInstead())
+	{
+		return;
+	}
+
 	AActor* Self = Avatar();
 	if (!Self)
 	{
@@ -1518,6 +1531,10 @@ void UCataclysmProjectileSkill::ActivateAbility(
 	// point in CommitAndBegin before the wait began.
 	Destination = AimedPointWithin(ScaledRangeCm());
 
+	// AND IT IS THE POINT THIS USE MARKED, the War weapon skills' shared piece B (issue #2972, slice WS3): a row stating
+	// `CastDelay` resolves here after its delay, and a scattered rack spreads round it. Fixed now, at the press.
+	MarkedPoint = Destination;
+
 	// AND IT LEAVES WHEN THE THROW REACHES ITS RELEASE. Issue #1133. Until then
 	// the shot appeared in the frame the ability activated, before the arm had
 	// moved.
@@ -1526,7 +1543,10 @@ void UCataclysmProjectileSkill::ActivateAbility(
 	// destination, because it is where the projectile physically comes from and
 	// the character may have walked during the wind-up. A shot leaving from
 	// where the character used to stand would be visibly wrong.
-	WhenTheSwingConnects([this]()
+	//
+	// THE RELEASE IS NAMED, SO IT CAN BE HELD (slice WS3's shared piece B): run when the swing connects for every row,
+	// and `CastDelay` seconds after that for a row stating one. See below.
+	const TFunction<void()> Release = [this]()
 	{
 		AActor* Caster = Avatar();
 		if (!Caster)
@@ -1717,7 +1737,89 @@ void UCataclysmProjectileSkill::ActivateAbility(
 				AlsoInFlight.Add(Shot);
 			}
 		}
+	};
+
+	// SHARED PIECE B, A DELAYED CAST AT A DISTANT POINT (the War weapon skills, issue #2972, slice WS3): Artillery
+	// Barrage's "Mark a target location up to 14 meters away. After a 1 second delay, ...". The point is `MarkedPoint`,
+	// fixed above; the use has been paid for; and the release waits the row's `CastDelay` once the swing connects, so a
+	// wind-up and a delay are both waited, one after the other. THE SKILL RUNS FOR THE WHOLE DELAY, so a hit that cancels
+	// a running skill cancels this one too, and `EndAbility` clears the timer: a cancelled delay resolves nothing. A ROW
+	// STATING NO DELAY RELEASES AS IT ALWAYS HAS, in the same call.
+	const float Delay = Params.CastDelaySeconds;
+	WhenTheSwingConnects([this, Release, Delay]()
+	{
+		UWorld* World = GetWorld();
+		if (Delay <= 0.0f || !World)
+		{
+			Release();
+			return;
+		}
+		World->GetTimerManager().SetTimer(CastDelayTimer, FTimerDelegate::CreateWeakLambda(this, [Release]()
+		{
+			Release();
+		}), Delay, /*bLoop=*/false);
 	});
+}
+
+bool UCataclysmProjectileSkill::IsWaitingOutItsCastDelay() const
+{
+	const UWorld* World = GetWorld();
+	return World && World->GetTimerManager().IsTimerActive(CastDelayTimer);
+}
+
+FVector UCataclysmProjectileSkill::ScatterPoint(const FVector& Centre, float RadiusCm, int32 Index, int32 Total)
+{
+	if (RadiusCm <= 0.0f || Total <= 0)
+	{
+		return Centre;
+	}
+	// THE GOLDEN ANGLE, 137.5 degrees, in radians: each throw that far round from the last, so no two line up.
+	static constexpr float ScatterGoldenAngleRadians = 2.39996323f;
+	const int32 Which = FMath::Clamp(Index, 0, Total - 1);
+	const float Share = FMath::Sqrt((static_cast<float>(Which) + 0.5f) / static_cast<float>(Total));
+	const float Angle = ScatterGoldenAngleRadians * static_cast<float>(Which);
+	return Centre + FVector(FMath::Cos(Angle), FMath::Sin(Angle), 0.0f) * (RadiusCm * Share);
+}
+
+bool UCataclysmProjectileSkill::ThrowOneAtTheMarkedArea()
+{
+	AActor* Self = Avatar();
+	if (!Self)
+	{
+		return false;
+	}
+
+	// ITS OWN POINT OF THE MARKED AREA, the next of the spiral (slice WS3, Artillery Barrage's "rain down 18 explosive
+	// bolts on the marked area over 3 seconds"). Landing at once, as a throw with no speed does.
+	const FVector Point = ScatterPoint(Destination, Params.ScatterRadiusCm, ThrowsMade, FMath::Max(1, Params.Count));
+
+	// EVERY ENEMY WITHIN THE ROW'S RADIUS OF IT, as a throw that lands strikes (`Land`), and the row's named effects on
+	// those its blow landed on.
+	const TArray<AActor*> Targets =
+		UCataclysmTargeting::FindEnemiesInSphere(GetWorld(), Self, Point, ScaledRadiusCm(), Params.MaxTargets);
+	HitTargets(Targets);
+	for (AActor* Target : Targets)
+	{
+		if (BlowLandedOn(Target))
+		{
+			ApplyNamedEffectsTo(Target);
+		}
+	}
+
+	// AND THE TRAP IT DEPLOYS WHERE IT LANDED, for a row stating `LeavesTrapWhereItLands=1`: "each bolt deploying a
+	// proximity mine on landing". After the blow, so the bolt's own blast never sets off the mine it laid.
+	if (Params.bLeavesTrapWhereItLands && LeaveTrapAt(Point))
+	{
+		++TrapsLeftThisUse;
+	}
+
+	++ThrowsMade;
+	++Landings;
+	if (ThrowsMade >= Params.Count)
+	{
+		StopThrowing();
+	}
+	return true;
 }
 
 void UCataclysmProjectileSkill::OnProjectileFinished(
@@ -1985,6 +2087,13 @@ bool UCataclysmProjectileSkill::ThrowOne()
 		return false;
 	}
 
+	// A RACK THAT SCATTERS OVER A MARKED AREA THROWS AT THE AREA, NOT AT AN ENEMY (slice WS3, Artillery Barrage), and
+	// so throws whether or not anything is in reach.
+	if (Params.ScatterRadiusCm > 0.0f)
+	{
+		return ThrowOneAtTheMarkedArea();
+	}
+
 	AActor* Self = Avatar();
 	AActor* Target = NextThrowTarget();
 	if (!Self || !Target)
@@ -2094,6 +2203,7 @@ void UCataclysmProjectileSkill::BeginEmptyingTheRack()
 {
 	ThrowsMade = 0;
 	NextTargetIndex = 0;
+	TrapsLeftThisUse = 0;
 
 	// THE FIRST GOES AT ONCE, so a skill with a long interval is not silent for
 	// a third of a second after the button was pressed.
@@ -2178,6 +2288,9 @@ void UCataclysmProjectileSkill::EndAbility(
 	{
 		World->GetTimerManager().ClearTimer(ThrowTimer);
 		World->GetTimerManager().ClearTimer(RackTimer);
+		// AND A RELEASE STILL WAITING OUT ITS `CastDelay` (slice WS3): a use ended or cancelled during its delay resolves
+		// nothing at the point it marked.
+		World->GetTimerManager().ClearTimer(CastDelayTimer);
 	}
 
 	Super::EndAbility(Handle, ActorInfo, ActivationInfo, bReplicateEndAbility,
@@ -4061,6 +4174,9 @@ void UCataclysmMovementSkill::ActivateAbility(
 	// PAID FOR, SO ITS END WILL BE A MOVEMENT SKILL'S END (the Death trees' slice C6b2, 2026-11-25). See `EndAbility`.
 	bPaidForThisUse = true;
 
+	// AND NO DEPARTURE TRAP YET, for this use (slice WS3's shared piece A). See `DepartureTrapLeft`.
+	DepartureTrapLeft = nullptr;
+
 	AActor* Self = Avatar();
 	if (!Self)
 	{
@@ -4448,6 +4564,15 @@ void UCataclysmMovementSkill::ActivateAbility(
 		|| bGraveSwapped)
 	{
 		UCataclysmMovement::NoteRelocatedInstantly(Self, SelfWas);
+	}
+
+	// AND A TRAP AT THE POINT IT LEFT, WHEN THE ROW SAYS SO: the War weapon skills' shared piece A (issue #2972, slice
+	// WS3), Grapple's "leaving a trip mine at your departure point". AT `Start`, where the caster stood when the use was
+	// made, and NOT where it arrived. Placed now that the caster has gone, so the trap was never in the mover's way, and
+	// before the arrival's blow, which it plays no part in. Its cast is the row's own small blast (`RowForALeftTrap`).
+	if (Params.bLeavesTrapAtDeparture)
+	{
+		DepartureTrapLeft = LeaveTrapAt(Start);
 	}
 
 	EnemiesHit = Targets.Num();

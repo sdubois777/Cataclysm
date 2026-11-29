@@ -1722,4 +1722,1252 @@ bool FCataclysmWarSkillsSunderingArcTest::RunTest(const FString&)
 	return true;
 }
 
+// ---------------------------------------------------------------------------
+// W8, a trap that casts its own row (issue #2972, slice WS3): Bolt Trap, Proximity Mine, Snare Line, Impaler, Gut Wire.
+// ---------------------------------------------------------------------------
+
+namespace CataclysmWarSkillsTest
+{
+	/**
+	 * THE FIVE CELLS, AS `game/Data/WeaponSkills.csv` HOLDS THEM for `War_2H_Crossbow_Special`, `War_Dagger_Special`,
+	 * `War_Whip_Special`, `War_Spear_Heavy` and `War_Dagger_Heavy`. `tools/tests/test_war_skills_row_traps.py` compares
+	 * each with the generated table's, because these tests read the cell and not the DataTable asset.
+	 */
+	const TCHAR* const BoltTrapCell =
+		TEXT("PlacesTrap=1; TriggerRadius=3; Range=14; Radius=0.5; Speed=3000; ForcedMovement=Pin; "
+			 "ForcedMovementDuration=2");
+	const TCHAR* const ProximityMineCell = TEXT("PlacesTrap=1; ArmingSeconds=0.5; Radius=3; Angle=360; Ailment=Bleed");
+	// SNARE LINE AND IMPALER AS THE RULINGS OF 2026-11-28 MADE THEM DISTINCT.
+	const TCHAR* const SnareLineCell =
+		TEXT("PlacesTrap=1; TriggerRadius=4; Radius=4; Angle=360; MaxTargets=1; ForcedMovement=Pull,Pin; "
+			 "ForcedMovementDuration=3; Ailment=Bleed");
+	const TCHAR* const ImpalerCell =
+		TEXT("PlacesTrap=1; TriggerRadius=1.5; Radius=2; Angle=360; ForcedMovement=Pin; ForcedMovementDuration=2");
+	const TCHAR* const GutWireCell =
+		TEXT("PlacesTrap=1; ArmingSeconds=0; TriggerRadius=1.5; Radius=1; Angle=360; MaxTargets=1; Ailment=Bleed; "
+			 "AilmentMagnitude=2");
+
+	/** A War row of `Shape` reading `Cell`, made for and sitting on `Slot`, as the weapon slots hand one over. */
+	FCataclysmWeaponSkill WarSkillsTrapRow(const TCHAR* Cell, ECataclysmSkillShape Shape, ECataclysmAbilitySlot Slot,
+										   const TCHAR* Name)
+	{
+		FCataclysmWeaponSkill Row;
+		Row.Slot = Slot;
+		Row.DesignedSlot = Slot;
+		Row.Name = Name;
+		Row.Shape = Shape;
+		Row.Params = UCataclysmSkillShapes::ParseParams(Cell);
+		Row.Tags = UCataclysmSkillShapes::TagsFromCell(
+			TEXT("Item.Weapon.Spear, Element.War, Type.Strike, Type.Melee, Keyword.CC, Type.Trap, Slot.Heavy"));
+		return Row;
+	}
+
+	/**
+	 * `FWarSkillsTrapper` WITH NO SLOT CONVERTED INTO A TRAP: its stat line emptied, so nothing but a W8 row places a
+	 * trap that goes off, a weapon's damage of 100, and mana to spare for a press.
+	 */
+	struct FWarSkillsRowTrapper : public FWarSkillsTrapper
+	{
+		FWarSkillsRowTrapper(UWorld* World, const FVector& Home) : FWarSkillsTrapper(World, Home)
+		{
+			if (!System)
+			{
+				return;
+			}
+			System->SetStatInputs({});
+			System->SetNumericAttributeBase(UCataclysmCombatAttributeSet::GetAttackDamageAttribute(),
+											WarSkillsWeaponDamage);
+			System->SetNumericAttributeBase(UCataclysmVitalAttributeSet::GetMaxManaAttribute(), 10000.0f);
+			System->SetNumericAttributeBase(UCataclysmVitalAttributeSet::GetManaAttribute(), 10000.0f);
+		}
+
+		/** The point `Metres` east of home. */
+		FVector East(float Metres) const
+		{
+			return Character->GetActorLocation() + FVector(Metres * WarSkillsMetre, 0.0f, 0.0f);
+		}
+
+		/** Impaler's trap placed `Metres` east of home, or null. */
+		ACataclysmMinion* PlaceImpaler(float Metres) const
+		{
+			return ACataclysmMinion::PlaceRowTrap(
+				Character, WarSkillsTrapRow(ImpalerCell, ECataclysmSkillShape::Strike, ECataclysmAbilitySlot::Heavy,
+											TEXT("Impaler")),
+				East(Metres));
+		}
+	};
+
+	/** Whether `Trap` is gone or going: a trap used up is destroyed by `ACataclysmMinion::TriggerSkillTrap`. */
+	bool WarSkillsTrapIsSpent(const ACataclysmMinion* Trap)
+	{
+		return !IsValid(Trap) || Trap->IsActorBeingDestroyed();
+	}
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmWarSkillsRowTrapParseTest,
+	"Cataclysm.WarSkills.RowTrapKeysAreReadAndABadValueIsRefused",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * The five rows' cells read with no error and say what their sentences say: each places a trap; Bolt Trap's 3 m detection
+ * radius and its 2 s pin; Proximity Mine's 0.5 s arming and 3 m blast; Gut Wire's instant arming and double bleed;
+ * Impaler's 1.5 m trigger, 2 m circle and 2 s pin; Snare Line's 4 m trigger and strike and its 3 s hold (the rulings
+ * of 2026-11-28). Refused, each with the reason: `PlacesTrap` of
+ * nought or 2, a radius of nought or below, an arming time below nought, and either figure on a row that places no trap.
+ * THE CONTROL: a cell stating none of the three places no trap and keeps the machinery's figures (nought, minus one).
+ */
+bool FCataclysmWarSkillsRowTrapParseTest::RunTest(const FString&)
+{
+	using namespace CataclysmWarSkillsTest;
+	FString Error;
+	const FCataclysmSkillShapeParams Bolt = UCataclysmSkillShapes::ParseParams(BoltTrapCell, &Error);
+	TestTrue(TEXT("Bolt Trap's cell reads with no error"), Bolt.bValid && Error.IsEmpty());
+	TestTrue(TEXT("it places a trap"), Bolt.bPlacesTrap);
+	TestEqual(TEXT("with a 3 m detection radius"), Bolt.TrapTriggerRadiusCm, 300.0f, 0.01f);
+	TestEqual(TEXT("and the machinery's arming time, stating none"), Bolt.TrapArmingSeconds, -1.0f);
+	TestTrue(TEXT("which pins"), Bolt.ForcedMovement.Contains(TEXT("Pin")));
+	TestEqual(TEXT("for 2 seconds"), Bolt.ForcedMovementDuration, 2.0f, 0.001f);
+
+	const FCataclysmSkillShapeParams Mine = UCataclysmSkillShapes::ParseParams(ProximityMineCell, &Error);
+	TestTrue(TEXT("Proximity Mine's cell reads with no error"), Mine.bValid && Error.IsEmpty());
+	TestEqual(TEXT("it arms after 0.5 seconds"), Mine.TrapArmingSeconds, 0.5f, 0.001f);
+	TestEqual(TEXT("with the machinery's trigger radius, stating none"), Mine.TrapTriggerRadiusCm, 0.0f);
+	TestEqual(TEXT("in a 3 m blast"), Mine.RadiusCm, 300.0f, 0.01f);
+
+	const FCataclysmSkillShapeParams Wire = UCataclysmSkillShapes::ParseParams(GutWireCell, &Error);
+	TestTrue(TEXT("Gut Wire's cell reads with no error"), Wire.bValid && Error.IsEmpty());
+	TestEqual(TEXT("it arms at once"), Wire.TrapArmingSeconds, 0.0f);
+	TestEqual(TEXT("its bleed is at double its normal damage"), Wire.AilmentMagnitude, 2.0f, 0.001f);
+
+	const FCataclysmSkillShapeParams Impaler = UCataclysmSkillShapes::ParseParams(ImpalerCell, &Error);
+	TestTrue(TEXT("Impaler's cell reads with no error"), Impaler.bValid && Error.IsEmpty());
+	TestEqual(TEXT("its trap is set off within 1.5 m"), Impaler.TrapTriggerRadiusCm, 150.0f, 0.01f);
+	TestEqual(TEXT("its spikes erupt in a 2 m circle"), Impaler.RadiusCm, 200.0f, 0.01f);
+	TestEqual(TEXT("striking every enemy in it, no cap"), Impaler.MaxTargets, 0);
+	TestEqual(TEXT("and pins for 2 seconds"), Impaler.ForcedMovementDuration, 2.0f, 0.001f);
+
+	const FCataclysmSkillShapeParams Snare = UCataclysmSkillShapes::ParseParams(SnareLineCell, &Error);
+	TestTrue(TEXT("Snare Line's cell reads with no error"), Snare.bValid && Error.IsEmpty());
+	TestEqual(TEXT("its trap is set off within 4 m"), Snare.TrapTriggerRadiusCm, 400.0f, 0.01f);
+	TestEqual(TEXT("and its lash reaches 4 m"), Snare.RadiusCm, 400.0f, 0.01f);
+	TestTrue(TEXT("it drags"), Snare.ForcedMovement.Contains(TEXT("Pull")));
+	TestEqual(TEXT("the whole way, stating no distance"), Snare.ForcedMovementDistanceCm, 0.0f);
+	TestEqual(TEXT("it holds its enemy for 3 seconds"), Snare.ForcedMovementDuration, 3.0f, 0.001f);
+
+	const FCataclysmSkillShapeParams Plain = UCataclysmSkillShapes::ParseParams(TEXT("Radius=1; Angle=360"), &Error);
+	TestTrue(TEXT("control: a cell stating none reads"), Plain.bValid && Error.IsEmpty());
+	TestFalse(TEXT("control: and places no trap"), Plain.bPlacesTrap);
+	TestEqual(TEXT("control: no TriggerRadius is nought"), Plain.TrapTriggerRadiusCm, 0.0f);
+	TestEqual(TEXT("control: no ArmingSeconds is minus one"), Plain.TrapArmingSeconds, -1.0f);
+
+	const auto Refuses = [this](const TCHAR* Cell, const TCHAR* Reason)
+	{
+		FString Why;
+		const FCataclysmSkillShapeParams Read = UCataclysmSkillShapes::ParseParams(Cell, &Why);
+		TestFalse(FString::Printf(TEXT("'%s' is refused"), Cell), Read.bValid);
+		TestTrue(FString::Printf(TEXT("'%s' says '%s' (it said '%s')"), Cell, Reason, *Why), Why.Contains(Reason));
+	};
+	Refuses(TEXT("Radius=1; Angle=360; PlacesTrap=0"), TEXT("PlacesTrap=0 must be 1"));
+	Refuses(TEXT("Radius=1; Angle=360; PlacesTrap=2"), TEXT("PlacesTrap=2 must be 1"));
+	Refuses(TEXT("Radius=1; Angle=360; PlacesTrap=1; TriggerRadius=0"), TEXT("must be above nought"));
+	Refuses(TEXT("Radius=1; Angle=360; PlacesTrap=1; TriggerRadius=-2"), TEXT("must be above nought"));
+	Refuses(TEXT("Radius=1; Angle=360; PlacesTrap=1; ArmingSeconds=-1"), TEXT("must not be below nought"));
+	Refuses(TEXT("Radius=1; Angle=360; TriggerRadius=2"), TEXT("need PlacesTrap=1"));
+	Refuses(TEXT("Radius=1; Angle=360; ArmingSeconds=0"), TEXT("need PlacesTrap=1"));
+	return true;
+}
+
+// ---------------------------------------------------------------------------
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmWarSkillsRowTrapTriggerTest,
+	"Cataclysm.WarSkills.ARowTrapCastsItsRowOnceAtTheEnemyThatComesWithinItsRadiusAfterArmingAndIsSpent",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * Impaler's trap, on a player with NO SLOT CONVERTED into a trap, so only W8 can make it go off. THE FIRST CONTROL: placed
+ * with an enemy half a metre from it, its step does nothing while it arms (its 1 s, the machinery's), and the enemy is
+ * neither hurt nor pinned. Armed, the next step sets it off: the enemy is hurt and pinned (the row's rider), the trap went
+ * off once and is spent, and a second enemy 3 m beyond the first, outside the 2 m circle centred on it (Impaler as ruled
+ * on 2026-11-28; it stood 1.4 m on the trap's other side while the strike was 1 m), is untouched. THE SECOND CONTROL, on a
+ * fresh trap: armed with an enemy 2.5 m away -- outside the
+ * row's 1.5 m, inside the machinery's 3 m -- its step does nothing, the enemy is untouched, and the trap stands.
+ */
+bool FCataclysmWarSkillsRowTrapTriggerTest::RunTest(const FString&)
+{
+	using namespace CataclysmWarSkillsTest;
+	UWorld* World = MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a world"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+	FWarSkillsRowTrapper Player(World, FVector::ZeroVector);
+	if (!TestTrue(TEXT("set-up: a player with no slot converted"), Player.IsUsable()))
+	{
+		return false;
+	}
+	TestFalse(TEXT("set-up: the Heavy slot is not converted into a trap"),
+			  Player.System->SlotIsASkillTrap(ECataclysmAbilitySlot::Heavy));
+
+	ACataclysmMinion* Trap = Player.PlaceImpaler(10.0f);
+	ACataclysmEnemyCharacter* Triggering = WarSkillsMonsterAt(World, Player.East(10.5f), NAME_None);
+	ACataclysmEnemyCharacter* OtherSide = WarSkillsMonsterAt(World, Player.East(13.5f), NAME_None);
+	if (!TestTrue(TEXT("set-up: a trap and two enemies"), Trap && Triggering && OtherSide))
+	{
+		return false;
+	}
+	TestTrue(TEXT("it is a skill trap"), Trap->IsSkillTrap());
+	TestTrue(TEXT("that casts its own row"), Trap->bSkillTrapCastsItsOwnRow);
+	TestFalse(TEXT("which places no trap again"), Trap->SkillTrapOwnRow.Params.bPlacesTrap);
+
+	// THE FIRST CONTROL: NOTHING WHILE IT ARMS.
+	TestFalse(TEXT("control: placed, it is still arming"), Trap->bSkillTrapArmed);
+	TestFalse(TEXT("control: its step does nothing while it arms, an enemy half a metre away"), Trap->StepSkillTrap());
+	TestEqual(TEXT("control: the enemy is not hurt"), WarSkillsHealthLost(Triggering), 0.0f, 0.01f);
+	TestFalse(TEXT("control: nor pinned"), UCataclysmSkillEffects::IsPinned(Triggering));
+	TestFalse(TEXT("control: and the trap stands"), WarSkillsTrapIsSpent(Trap));
+
+	// ARMED: THE ENEMY WITHIN ITS RADIUS SETS IT OFF.
+	Trap->BeginSkillTrapArming(0.0f);
+	TestTrue(TEXT("armed"), Trap->bSkillTrapArmed);
+	TestTrue(TEXT("its step sets it off"), Trap->StepSkillTrap());
+	TestEqual(TEXT("it went off once"), Trap->SkillTrapTriggersMade, 1);
+	TestTrue(FString::Printf(TEXT("the enemy that set it off is hurt (%.1f)"), WarSkillsHealthLost(Triggering)),
+			 WarSkillsHealthLost(Triggering) > 0.0f);
+	TestTrue(TEXT("and pinned, the row's rider"), UCataclysmSkillEffects::IsPinned(Triggering));
+	TestEqual(TEXT("the enemy 3 m beyond it, outside the 2 m circle centred on the first, is untouched"),
+			  WarSkillsHealthLost(OtherSide), 0.0f, 0.01f);
+	TestFalse(TEXT("nor pinned"), UCataclysmSkillEffects::IsPinned(OtherSide));
+	TestTrue(TEXT("and the trap is spent"), WarSkillsTrapIsSpent(Trap));
+
+	// THE SECOND CONTROL, ON A FRESH TRAP: AN ENEMY OUTSIDE THE ROW'S RADIUS.
+	ACataclysmMinion* Fresh = Player.PlaceImpaler(30.0f);
+	ACataclysmEnemyCharacter* Outside = WarSkillsMonsterAt(World, Player.East(32.5f), NAME_None);
+	if (!TestTrue(TEXT("set-up: a fresh trap and an enemy 2.5 m from it"), Fresh && Outside))
+	{
+		return false;
+	}
+	Fresh->BeginSkillTrapArming(0.0f);
+	TestFalse(TEXT("control: armed, its step does nothing for an enemy outside its 1.5 m"), Fresh->StepSkillTrap());
+	TestEqual(TEXT("control: that enemy is untouched"), WarSkillsHealthLost(Outside), 0.0f, 0.01f);
+	TestEqual(TEXT("control: the trap has not gone off"), Fresh->SkillTrapTriggersMade, 0);
+	TestFalse(TEXT("control: and stands"), WarSkillsTrapIsSpent(Fresh));
+	return true;
+}
+
+// ---------------------------------------------------------------------------
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmWarSkillsRowTrapFiguresTest,
+	"Cataclysm.WarSkills.ARowTrapTakesItsRowsArmingAndRadiusAndTheTrapTreeSetsItOff",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * The figures each row gives its trap, and the trap tree reaching it. Gut Wire's trap is armed the moment it is placed;
+ * Proximity Mine's arms 0.5 s after; Bolt Trap's, stating none, after the machinery's 1 s. Impaler's trigger radius is its
+ * 1.5 m; Proximity Mine's, stating none, the machinery's 3 m. A Projectile's trap fires from the trap and a Strike's casts
+ * from its enemy. THE CONTROL OF THE KEY: a row stating no `PlacesTrap` places nothing. And a forced set-off -- Cavalry
+ * Charge's `SetsOffTrapsWithin`, the trap tree's set-offs -- records Impaler's trap for this player with no slot converted,
+ * and not the converted Heavy slot's trap standing beside it, which waits while its slot is not converted.
+ */
+bool FCataclysmWarSkillsRowTrapFiguresTest::RunTest(const FString&)
+{
+	using namespace CataclysmWarSkillsTest;
+	UWorld* World = MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a world"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+	FWarSkillsRowTrapper Player(World, FVector::ZeroVector);
+	if (!TestTrue(TEXT("set-up: a player with no slot converted"), Player.IsUsable()))
+	{
+		return false;
+	}
+	const FCataclysmWeaponSkill Wire =
+		WarSkillsTrapRow(GutWireCell, ECataclysmSkillShape::Strike, ECataclysmAbilitySlot::Heavy, TEXT("Gut Wire"));
+	const FCataclysmWeaponSkill Mine = WarSkillsTrapRow(ProximityMineCell, ECataclysmSkillShape::Strike,
+														ECataclysmAbilitySlot::Special, TEXT("Proximity Mine"));
+	const FCataclysmWeaponSkill Bolt = WarSkillsTrapRow(BoltTrapCell, ECataclysmSkillShape::Projectile,
+														ECataclysmAbilitySlot::Special, TEXT("Bolt Trap"));
+	ACataclysmMinion* WireTrap = ACataclysmMinion::PlaceRowTrap(Player.Character, Wire, Player.East(10.0f));
+	ACataclysmMinion* MineTrap = ACataclysmMinion::PlaceRowTrap(Player.Character, Mine, Player.East(20.0f));
+	ACataclysmMinion* BoltTrap = ACataclysmMinion::PlaceRowTrap(Player.Character, Bolt, Player.East(30.0f));
+	ACataclysmMinion* ImpalerTrap = Player.PlaceImpaler(40.0f);
+	if (!TestTrue(TEXT("set-up: four traps placed"), WireTrap && MineTrap && BoltTrap && ImpalerTrap))
+	{
+		return false;
+	}
+
+	TestTrue(TEXT("Gut Wire's trap is armed the moment it is placed"), WireTrap->bSkillTrapArmed);
+	TestFalse(TEXT("Proximity Mine's is not"), MineTrap->bSkillTrapArmed);
+	TestEqual(TEXT("it arms 0.5 s after placing"),
+			  MineTrap->SkillTrapArmsAtAgeSeconds - MineTrap->GetGameTimeSinceCreation(), 0.5f, 0.01f);
+	TestEqual(TEXT("Bolt Trap's, stating none, after the machinery's 1 s"),
+			  BoltTrap->SkillTrapArmsAtAgeSeconds - BoltTrap->GetGameTimeSinceCreation(),
+			  ACataclysmMinion::SkillTrapArmSeconds, 0.01f);
+	TestEqual(TEXT("Impaler's trigger radius is its 1.5 m"), ImpalerTrap->SkillTrapBaseTriggerRadiusCm(), 150.0f, 0.01f);
+	TestEqual(TEXT("Bolt Trap's is its stated 3 m"), BoltTrap->SkillTrapBaseTriggerRadiusCm(), 300.0f, 0.01f);
+	TestEqual(TEXT("Proximity Mine's, stating none, the machinery's 3 m"), MineTrap->SkillTrapBaseTriggerRadiusCm(),
+			  ACataclysmMinion::SkillTrapTriggerRadiusCm, 0.01f);
+	TestFalse(TEXT("a Projectile's trap fires from the trap"), ACataclysmMinion::RowTrapCastsFromItsEnemy(Bolt));
+	TestTrue(TEXT("a Strike's casts from its enemy"), ACataclysmMinion::RowTrapCastsFromItsEnemy(Mine));
+	TestFalse(TEXT("but a Strike that pulls, Snare Line's, casts from the trap (ruled 2026-11-28)"),
+			  ACataclysmMinion::RowTrapCastsFromItsEnemy(WarSkillsTrapRow(
+				  SnareLineCell, ECataclysmSkillShape::Strike, ECataclysmAbilitySlot::Special, TEXT("Snare Line"))));
+	TestTrue(TEXT("and Impaler, which only pins, casts from its enemy"),
+			 ACataclysmMinion::RowTrapCastsFromItsEnemy(WarSkillsTrapRow(
+				 ImpalerCell, ECataclysmSkillShape::Strike, ECataclysmAbilitySlot::Heavy, TEXT("Impaler"))));
+	TestEqual(TEXT("all four count among the player's skill traps"),
+			  ACataclysmMinion::SkillTrapsOf(Player.Character).Num(), 4);
+
+	const FCataclysmWeaponSkill Unstated = WarSkillsTrapRow(TEXT("Radius=1; Angle=360"), ECataclysmSkillShape::Strike,
+															ECataclysmAbilitySlot::Heavy, TEXT("Plain"));
+	TestNull(TEXT("control of the key: a row stating no PlacesTrap places nothing"),
+			 ACataclysmMinion::PlaceRowTrap(Player.Character, Unstated, Player.East(50.0f)));
+
+	// A FORCED SET-OFF, 60 M EAST, WHERE A FRESH IMPALER TRAP AND A CONVERTED HEAVY SLOT'S TRAP STAND A METRE APART.
+	ACataclysmMinion* SetOff = Player.PlaceImpaler(60.0f);
+	ACataclysmMinion* Converted =
+		ACataclysmMinion::PlaceSkillTrap(Player.Character, ECataclysmAbilitySlot::Heavy, Player.East(61.0f));
+	if (!TestTrue(TEXT("set-up: the two traps 60 m east"), SetOff && Converted))
+	{
+		return false;
+	}
+	const FVector Place = Player.East(60.5f);
+	TestEqual(TEXT("a set-off within 3 m records Impaler's trap and not the unconverted slot's"),
+			  ACataclysmMinion::SetOffSkillTrapsNear(Player.Character, &Place, 300.0f, /*bNearestOnly=*/false,
+													 /*Except=*/nullptr, /*bEvenForADeadPlayer=*/false),
+			  1);
+	TestFalse(TEXT("control: the converted slot's trap was not set off and stands"), WarSkillsTrapIsSpent(Converted));
+	return true;
+}
+
+// ---------------------------------------------------------------------------
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmWarSkillsRowTrapPressTest,
+	"Cataclysm.WarSkills.UsingARowThatPlacesATrapPlacesItAtTheFeetAndSwingsNothing",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * Impaler granted on the Heavy key and used: the use places one trap, at the player's feet, holding Impaler's row with
+ * `PlacesTrap` off, and an enemy a metre away is not struck (the trap is still arming). THE CONTROL: the same strike with
+ * the trap keys taken out, granted on the Special key and used, places no trap.
+ */
+bool FCataclysmWarSkillsRowTrapPressTest::RunTest(const FString&)
+{
+	using namespace CataclysmWarSkillsTest;
+	UWorld* World = MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a world"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+	FWarSkillsRowTrapper Player(World, FVector::ZeroVector);
+	if (!TestTrue(TEXT("set-up: a player"), Player.IsUsable()))
+	{
+		return false;
+	}
+	ACataclysmEnemyCharacter* Near = WarSkillsMonsterAt(World, Player.East(1.0f), NAME_None);
+	if (!TestNotNull(TEXT("set-up: an enemy a metre away"), Near))
+	{
+		return false;
+	}
+	const auto Grant = [&Player](ECataclysmAbilitySlot Slot, const TCHAR* Cell) -> UCataclysmStrikeSkill*
+	{
+		const FGameplayAbilitySpecHandle Handle = Player.System->GiveAbilityInSlot(
+			UCataclysmStrikeSkill::StaticClass(), Slot, /*Level=*/100, Player.Character);
+		FGameplayAbilitySpec* Spec = Handle.IsValid() ? Player.System->FindAbilitySpecFromHandle(Handle) : nullptr;
+		UCataclysmStrikeSkill* Strike = Spec ? Cast<UCataclysmStrikeSkill>(Spec->GetPrimaryInstance()) : nullptr;
+		if (Strike)
+		{
+			Strike->SkillName = TEXT("Impaler");
+			Strike->Params = UCataclysmSkillShapes::ParseParams(Cell);
+			Strike->SkillTags = UCataclysmSkillShapes::TagsFromCell(
+				TEXT("Item.Weapon.Spear, Element.War, Type.Strike, Type.Melee, Keyword.CC, Type.Trap, Slot.Heavy"));
+		}
+		return Strike;
+	};
+	UCataclysmStrikeSkill* Impaler = Grant(ECataclysmAbilitySlot::Heavy, ImpalerCell);
+	UCataclysmStrikeSkill* Plain = Grant(ECataclysmAbilitySlot::Special,
+										 TEXT("Radius=1; Angle=360; MaxTargets=1; ForcedMovement=Pin; "
+											  "ForcedMovementDuration=2"));
+	if (!TestTrue(TEXT("set-up: both strikes granted"), Impaler && Plain))
+	{
+		return false;
+	}
+
+	TestTrue(TEXT("Impaler is used"), Player.System->TryActivateAbility(Impaler->GetCurrentAbilitySpecHandle(),
+																		 /*bAllowRemoteActivation=*/false));
+	const TArray<ACataclysmMinion*> Placed = ACataclysmMinion::SkillTrapsOf(Player.Character);
+	if (!TestEqual(TEXT("the use placed one trap"), Placed.Num(), 1))
+	{
+		return false;
+	}
+	TestTrue(TEXT("which casts its own row"), Placed[0]->bSkillTrapCastsItsOwnRow);
+	TestEqual(TEXT("Impaler's"), Placed[0]->SkillTrapOwnRow.Name, FString(TEXT("Impaler")));
+	TestFalse(TEXT("with PlacesTrap off"), Placed[0]->SkillTrapOwnRow.Params.bPlacesTrap);
+	TestTrue(TEXT("on the Heavy slot"), Placed[0]->SkillTrapSlot == ECataclysmAbilitySlot::Heavy);
+	TestTrue(TEXT("at the player's feet, within a metre"),
+			 FVector::Dist2D(Placed[0]->GetActorLocation(), Player.Character->GetActorLocation()) < WarSkillsMetre);
+	TestEqual(TEXT("and the use swung at nothing: the enemy a metre away is not hurt"), WarSkillsHealthLost(Near), 0.0f,
+			  0.01f);
+	TestFalse(TEXT("nor pinned"), UCataclysmSkillEffects::IsPinned(Near));
+
+	Player.System->TryActivateAbility(Plain->GetCurrentAbilitySpecHandle(), /*bAllowRemoteActivation=*/false);
+	TestEqual(TEXT("control: the same strike without the trap keys places no trap"),
+			  ACataclysmMinion::SkillTrapsOf(Player.Character).Num(), 1);
+	return true;
+}
+
+// ---------------------------------------------------------------------------
+// Snare Line and Impaler made distinct: the owner's "Yes, make them distinct (Rec.)" and the coordinating session's
+// rulings of 2026-11-28. A row trap that pulls or drags casts from the trap (`ACataclysmMinion::RowTrapCastsFromItsEnemy`).
+// ---------------------------------------------------------------------------
+
+namespace CataclysmWarSkillsTest
+{
+	/** The seconds `Creature`'s longest running pin has left, or nought: the pin rides on a gameplay effect. */
+	float WarSkillsPinSecondsLeft(const AActor* Creature)
+	{
+		const UAbilitySystemComponent* System = UCataclysmTargeting::AbilitySystemOf(Creature);
+		if (!System)
+		{
+			return 0.0f;
+		}
+		FGameplayTagContainer Wanted;
+		Wanted.AddTag(UCataclysmSkillEffects::PinnedTag());
+		float Longest = 0.0f;
+		for (const float Seconds :
+			 System->GetActiveEffectsTimeRemaining(FGameplayEffectQuery::MakeQuery_MatchAnyOwningTags(Wanted)))
+		{
+			Longest = FMath::Max(Longest, Seconds);
+		}
+		return Longest;
+	}
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmWarSkillsImpalerCircleTest,
+	"Cataclysm.WarSkills.ImpalersSpikesPinEveryEnemyWithinTwoMetresOfTheEnemyThatSetItOff",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * Impaler as ruled: "When an enemy walks over it, spikes erupt in a 2 meter circle, dealing heavy physical damage to every
+ * enemy in it and pinning them in place for 2 seconds." Its trap, armed, set off by an enemy half a metre from it: that
+ * enemy and a second 1.5 m beyond it -- inside the 2 m circle centred on the first, outside the trap's 1.5 m trigger --
+ * are both hurt and both pinned for 2 s, 2 of 2. THE CONTROL: a third enemy 3 m beyond the first, outside the circle (a
+ * body of 48 cm reaches 2.48 m at most), is neither hurt nor pinned. Its own world and trap.
+ */
+bool FCataclysmWarSkillsImpalerCircleTest::RunTest(const FString&)
+{
+	using namespace CataclysmWarSkillsTest;
+	UWorld* World = MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a world"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+	FWarSkillsRowTrapper Player(World, FVector::ZeroVector);
+	if (!TestTrue(TEXT("set-up: a player with no slot converted"), Player.IsUsable()))
+	{
+		return false;
+	}
+	ACataclysmMinion* Trap = Player.PlaceImpaler(10.0f);
+	ACataclysmEnemyCharacter* Triggering = WarSkillsMonsterAt(World, Player.East(10.5f), NAME_None);
+	ACataclysmEnemyCharacter* Beside = WarSkillsMonsterAt(World, Player.East(12.0f), NAME_None);
+	ACataclysmEnemyCharacter* Beyond = WarSkillsMonsterAt(World, Player.East(13.5f), NAME_None);
+	if (!TestTrue(TEXT("set-up: Impaler's trap and three enemies"), Trap && Triggering && Beside && Beyond))
+	{
+		return false;
+	}
+	TestTrue(TEXT("set-up: Impaler's row casts from its enemy"),
+			 ACataclysmMinion::RowTrapCastsFromItsEnemy(Trap->SkillTrapOwnRow));
+
+	Trap->BeginSkillTrapArming(0.0f);
+	if (!TestTrue(TEXT("armed, its step sets it off"), Trap->StepSkillTrap()))
+	{
+		return false;
+	}
+	TestTrue(TEXT("set off by the enemy half a metre from it"), Trap->SkillTrapTriggeringEnemy.Get() == Triggering);
+
+	const int32 PinnedInside = (UCataclysmSkillEffects::IsPinned(Triggering) ? 1 : 0)
+		+ (UCataclysmSkillEffects::IsPinned(Beside) ? 1 : 0);
+	TestEqual(TEXT("2 of the 2 enemies inside the 2 m circle are pinned"), PinnedInside, 2);
+	TestEqual(TEXT("the enemy that set it off, for 2 seconds"), WarSkillsPinSecondsLeft(Triggering), 2.0f, 0.05f);
+	TestEqual(TEXT("and the one 1.5 m beyond it, for 2 seconds"), WarSkillsPinSecondsLeft(Beside), 2.0f, 0.05f);
+	TestTrue(FString::Printf(TEXT("both are hurt (%.1f and %.1f)"), WarSkillsHealthLost(Triggering),
+							 WarSkillsHealthLost(Beside)),
+			 WarSkillsHealthLost(Triggering) > 0.0f && WarSkillsHealthLost(Beside) > 0.0f);
+
+	// THE CONTROL: 3 M BEYOND THE FIRST, OUTSIDE THE CIRCLE.
+	TestFalse(TEXT("control: the enemy 3 m beyond the first is not pinned"), UCataclysmSkillEffects::IsPinned(Beyond));
+	TestEqual(TEXT("control: nor hurt"), WarSkillsHealthLost(Beyond), 0.0f, 0.01f);
+	return true;
+}
+
+// ---------------------------------------------------------------------------
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmWarSkillsSnareLineDragTest,
+	"Cataclysm.WarSkills.SnareLineDragsTheEnemyThatSetItOffToTheTrapAndHoldsItThere",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * Snare Line as ruled: "When an enemy comes within 4 meters, the whip lashes out, drags it back to the trap and holds it
+ * there for 3 seconds". Its trap, armed, with two enemies inside its 4 m: the one that sets it off 2.5 m east of it, the
+ * nearer, and another 3 m west. After the trigger the enemy that set it off -- shown by identity, the trap's own record of
+ * its triggering enemy -- stands within a metre of the trap, is hurt, and is pinned for 3 s. THE CONTROL: the farther
+ * enemy, inside the trap's 4 m and the lash's 4 m but past the cap of one, has not moved, is not pinned and is not hurt.
+ * The trap and the farther enemy's place are read before the trigger, as a trap used up is destroyed. Its own world.
+ */
+bool FCataclysmWarSkillsSnareLineDragTest::RunTest(const FString&)
+{
+	using namespace CataclysmWarSkillsTest;
+	UWorld* World = MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a world"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+	FWarSkillsRowTrapper Player(World, FVector::ZeroVector);
+	if (!TestTrue(TEXT("set-up: a player with no slot converted"), Player.IsUsable()))
+	{
+		return false;
+	}
+	const FCataclysmWeaponSkill Snare = WarSkillsTrapRow(SnareLineCell, ECataclysmSkillShape::Strike,
+														 ECataclysmAbilitySlot::Special, TEXT("Snare Line"));
+	ACataclysmMinion* Trap = ACataclysmMinion::PlaceRowTrap(Player.Character, Snare, Player.East(10.0f));
+	ACataclysmEnemyCharacter* Triggering = WarSkillsMonsterAt(World, Player.East(12.5f), NAME_None);
+	ACataclysmEnemyCharacter* Farther = WarSkillsMonsterAt(World, Player.East(7.0f), NAME_None);
+	if (!TestTrue(TEXT("set-up: Snare Line's trap and two enemies"), Trap && Triggering && Farther))
+	{
+		return false;
+	}
+	const FVector TrapPlace = Trap->GetActorLocation();
+	const FVector FartherBefore = Farther->GetActorLocation();
+	const float TriggeringFrom = FVector::Dist2D(Triggering->GetActorLocation(), TrapPlace);
+	TestTrue(FString::Printf(TEXT("set-up: both inside the trap's 4 m, the one to set it off nearer (%.0f and %.0f cm)"),
+							 TriggeringFrom, FVector::Dist2D(FartherBefore, TrapPlace)),
+			 TriggeringFrom < FVector::Dist2D(FartherBefore, TrapPlace)
+				 && FVector::Dist2D(FartherBefore, TrapPlace) < 4.0f * WarSkillsMetre);
+	TestFalse(TEXT("set-up: Snare Line's row casts from the trap"),
+			  ACataclysmMinion::RowTrapCastsFromItsEnemy(Trap->SkillTrapOwnRow));
+
+	Trap->BeginSkillTrapArming(0.0f);
+	if (!TestTrue(TEXT("armed, its step sets it off"), Trap->StepSkillTrap()))
+	{
+		return false;
+	}
+	TestTrue(TEXT("set off by the nearer enemy"), Trap->SkillTrapTriggeringEnemy.Get() == Triggering);
+
+	// THE ONE DRAGGED IS THE ONE THAT SET IT OFF.
+	const float Dragged = FVector::Dist2D(Triggering->GetActorLocation(), TrapPlace);
+	TestTrue(FString::Printf(TEXT("it is dragged from %.0f cm to within a metre of the trap (%.0f cm)"), TriggeringFrom,
+							 Dragged),
+			 Dragged < WarSkillsMetre);
+	TestTrue(TEXT("and held there, pinned"), UCataclysmSkillEffects::IsPinned(Triggering));
+	TestEqual(TEXT("for 3 seconds"), WarSkillsPinSecondsLeft(Triggering), 3.0f, 0.05f);
+	TestTrue(FString::Printf(TEXT("and hurt (%.1f)"), WarSkillsHealthLost(Triggering)),
+			 WarSkillsHealthLost(Triggering) > 0.0f);
+
+	// THE CONTROL: THE FARTHER ENEMY, PAST THE CAP OF ONE.
+	TestEqual(TEXT("control: the farther enemy has not moved"),
+			  FVector::Dist(FartherBefore, Farther->GetActorLocation()), 0.0, 1.0);
+	TestFalse(TEXT("control: is not pinned"), UCataclysmSkillEffects::IsPinned(Farther));
+	TestEqual(TEXT("control: and is not hurt"), WarSkillsHealthLost(Farther), 0.0f, 0.01f);
+	return true;
+}
+
+// ---------------------------------------------------------------------------
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmWarSkillsRowTrapStrikeCentreTest,
+	"Cataclysm.WarSkills.ARowTrapThatDoesNotPullStillStrikesAroundTheEnemyThatSetItOff",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * THE GUARD ON THE CONDITION, so it cannot widen silently: a Strike row trap that does not pull, Proximity Mine's 3 m
+ * blast, still casts from the enemy that set it off. Its trap, armed, with the enemy that sets it off 2.5 m east of it; a
+ * second enemy 2.5 m beyond that one (5 m from the trap) and a third 2.8 m west of the trap (5.3 m from the first). The
+ * blast centred on the first hurts the second and not the third; a blast centred on the trap would do the opposite.
+ * Bodies of 48 cm reach 3.48 m at most. Its own world and trap.
+ */
+bool FCataclysmWarSkillsRowTrapStrikeCentreTest::RunTest(const FString&)
+{
+	using namespace CataclysmWarSkillsTest;
+	UWorld* World = MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a world"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+	FWarSkillsRowTrapper Player(World, FVector::ZeroVector);
+	if (!TestTrue(TEXT("set-up: a player with no slot converted"), Player.IsUsable()))
+	{
+		return false;
+	}
+	const FCataclysmWeaponSkill Mine = WarSkillsTrapRow(ProximityMineCell, ECataclysmSkillShape::Strike,
+														ECataclysmAbilitySlot::Special, TEXT("Proximity Mine"));
+	ACataclysmMinion* Trap = ACataclysmMinion::PlaceRowTrap(Player.Character, Mine, Player.East(10.0f));
+	ACataclysmEnemyCharacter* Triggering = WarSkillsMonsterAt(World, Player.East(12.5f), NAME_None);
+	ACataclysmEnemyCharacter* BeyondIt = WarSkillsMonsterAt(World, Player.East(15.0f), NAME_None);
+	ACataclysmEnemyCharacter* BesideTheTrap = WarSkillsMonsterAt(World, Player.East(7.2f), NAME_None);
+	if (!TestTrue(TEXT("set-up: Proximity Mine's trap and three enemies"),
+				  Trap && Triggering && BeyondIt && BesideTheTrap))
+	{
+		return false;
+	}
+
+	Trap->BeginSkillTrapArming(0.0f);
+	if (!TestTrue(TEXT("armed, its step sets it off"), Trap->StepSkillTrap()))
+	{
+		return false;
+	}
+	TestTrue(TEXT("set off by the nearer enemy, 2.5 m east"), Trap->SkillTrapTriggeringEnemy.Get() == Triggering);
+	TestTrue(FString::Printf(TEXT("that enemy is hurt (%.1f)"), WarSkillsHealthLost(Triggering)),
+			 WarSkillsHealthLost(Triggering) > 0.0f);
+	TestTrue(FString::Printf(TEXT("the blast is centred on it: the enemy 2.5 m beyond it, 5 m from the trap, is hurt (%.1f)"),
+							 WarSkillsHealthLost(BeyondIt)),
+			 WarSkillsHealthLost(BeyondIt) > 0.0f);
+	TestEqual(TEXT("and not on the trap: the enemy 2.8 m from the trap, 5.3 m from it, is untouched"),
+			  WarSkillsHealthLost(BesideTheTrap), 0.0f, 0.01f);
+	return true;
+}
+
+// ---------------------------------------------------------------------------
+// The rest of slice WS3 (issue #2972), by the owner's rulings of 2026-11-28: shared piece A, a trap left at a move's
+// departure point; shared piece B, a delayed cast at a marked point; Grapple; Artillery Barrage.
+// ---------------------------------------------------------------------------
+
+namespace CataclysmWarSkillsTest
+{
+	/**
+	 * THE TWO CELLS, AS `game/Data/WeaponSkills.csv` HOLDS THEM for `War_Crossbow_Movement` and `War_Crossbow_Ultimate`.
+	 * `tools/tests/test_war_skills_left_trap_and_delay.py` compares each with the generated table's, because these tests
+	 * read the cell and not the DataTable asset.
+	 */
+	const TCHAR* const GrappleCell = TEXT("Mode=Charge; Range=14; Radius=1.5; LeavesTrapAtDeparture=1; TrapBlastRadius=3");
+	const TCHAR* const ArtilleryBarrageCell =
+		TEXT("Range=14; Radius=1.5; Speed=0; CastDelay=1; Count=18; Duration=3; Interval=0.166; ScatterRadius=6; "
+			 "LeavesTrapWhereItLands=1; TrapBlastRadius=3; ArmingSeconds=0");
+
+	/** The tags of the two Crossbow rows, from the same file. */
+	const TCHAR* const GrappleTags = TEXT("Item.Weapon.Crossbow, Element.War, Keyword.CC, Type.Trap, Slot.Movement");
+	const TCHAR* const ArtilleryBarrageTags =
+		TEXT("Item.Weapon.Crossbow, Element.War, Type.Projectile, Type.AOE.PointBlank, Stat.Offense.Global, Type.Trap, "
+			 "Type.Ranged, Slot.Ultimate");
+
+	/** Grant `T` reading `Cell` into `Slot` of `System`, at level 100, with `Tags`, and return its live instance. */
+	template <typename T>
+	T* WarSkillsGrantRowOn(UCataclysmAbilitySystemComponent* System, AActor* Avatar, ECataclysmAbilitySlot Slot,
+						   const FString& Cell, const TCHAR* Name, const TCHAR* Tags)
+	{
+		const FGameplayAbilitySpecHandle Handle = System->GiveAbilityInSlot(T::StaticClass(), Slot, /*Level=*/100, Avatar);
+		FGameplayAbilitySpec* Spec = Handle.IsValid() ? System->FindAbilitySpecFromHandle(Handle) : nullptr;
+		T* Instance = Spec ? Cast<T>(Spec->GetPrimaryInstance()) : nullptr;
+		if (Instance)
+		{
+			Instance->SkillName = Name;
+			Instance->Params = UCataclysmSkillShapes::ParseParams(Cell);
+			Instance->SkillTags = UCataclysmSkillShapes::TagsFromCell(Tags);
+		}
+		return Instance;
+	}
+
+	/** Use `Skill` aimed at `Aim`, as a free repeat aims (`AimPoint` answers `FreeRepeatAim`), since a test has no cursor. */
+	bool WarSkillsUseAimedAt(UCataclysmAbilitySystemComponent* System, UCataclysmSkillTemplate* Skill, const FVector& Aim)
+	{
+		if (!System || !Skill)
+		{
+			return false;
+		}
+		Skill->bFreeRepeat = true;
+		Skill->FreeRepeatAim = Aim;
+		return System->TryActivateAbility(Skill->GetCurrentAbilitySpecHandle(), /*bAllowRemoteActivation=*/false);
+	}
+
+	/**
+	 * `WarSkillsMonsterAt` with its AI controller taken away, for a test that runs the world's clock: an enemy spawned
+	 * into a world that has begun play is possessed by its AI (`AutoPossessAI`), which would walk it and swing at the
+	 * player while the clock runs.
+	 */
+	ACataclysmEnemyCharacter* WarSkillsStillMonsterAt(UWorld* World, const FVector& At)
+	{
+		ACataclysmEnemyCharacter* Made = WarSkillsMonsterAt(World, At, NAME_None);
+		if (Made)
+		{
+			Made->DetachFromControllerPendingDestroy();
+		}
+		return Made;
+	}
+
+	/** The fewest centimetres between any two of `Traps`, along the floor; a large figure for fewer than two. */
+	float WarSkillsClosestTwo(const TArray<ACataclysmMinion*>& Traps)
+	{
+		float Closest = 1.0e9f;
+		for (int32 First = 0; First < Traps.Num(); ++First)
+		{
+			for (int32 Second = First + 1; Second < Traps.Num(); ++Second)
+			{
+				Closest = FMath::Min(Closest, static_cast<float>(FVector::Dist2D(Traps[First]->GetActorLocation(),
+																				 Traps[Second]->GetActorLocation())));
+			}
+		}
+		return Closest;
+	}
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmWarSkillsLeftTrapParseTest,
+	"Cataclysm.WarSkills.LeftTrapAndCastDelayKeysAreReadAndABadValueIsRefused",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * Grapple's and Artillery Barrage's cells read with no error and say what their sentences say: Grapple leaves a trap at
+ * its departure of a 3 m blast and pulls 14 m; the Barrage marks a point up to 14 m away, waits 1 s, scatters 18 throws
+ * over 6 m and leaves a mine of a 3 m blast, armed at once, where each lands. Refused, each with the reason: either switch
+ * at nought or 2, a blast radius, a delay or a scatter of nought or below, a left trap with no blast radius, a blast radius
+ * with no left trap, a left trap beside `PlacesTrap`, both switches together, a scatter with no rack, a landing trap with
+ * no scatter, and W8's two figures with no trap at all. THE CONTROL: a cell stating none of the five keys leaves no trap,
+ * waits for nothing and scatters nothing.
+ */
+bool FCataclysmWarSkillsLeftTrapParseTest::RunTest(const FString&)
+{
+	using namespace CataclysmWarSkillsTest;
+	FString Error;
+	const FCataclysmSkillShapeParams Grapple = UCataclysmSkillShapes::ParseParams(GrappleCell, &Error);
+	TestTrue(TEXT("Grapple's cell reads with no error"), Grapple.bValid && Error.IsEmpty());
+	TestTrue(TEXT("it leaves a trap at its departure"), Grapple.bLeavesTrapAtDeparture);
+	TestFalse(TEXT("and not where anything lands"), Grapple.bLeavesTrapWhereItLands);
+	TestEqual(TEXT("whose blast is 3 m"), Grapple.TrapBlastRadiusCm, 300.0f, 0.01f);
+	TestTrue(TEXT("a charge"), Grapple.MovementMode == ECataclysmMovementMode::Charge);
+	TestEqual(TEXT("of 14 m"), Grapple.RangeCm, 1400.0f, 0.01f);
+	TestFalse(TEXT("that places no trap instead of moving"), Grapple.bPlacesTrap);
+
+	const FCataclysmSkillShapeParams Barrage = UCataclysmSkillShapes::ParseParams(ArtilleryBarrageCell, &Error);
+	TestTrue(TEXT("Artillery Barrage's cell reads with no error"), Barrage.bValid && Error.IsEmpty());
+	TestEqual(TEXT("it marks a point up to 14 m away"), Barrage.RangeCm, 1400.0f, 0.01f);
+	TestEqual(TEXT("and waits 1 second"), Barrage.CastDelaySeconds, 1.0f, 0.001f);
+	TestEqual(TEXT("then throws 18"), Barrage.Count, 18);
+	TestTrue(TEXT("over no more than 3 seconds"), Barrage.Interval * static_cast<float>(Barrage.Count - 1) <= 3.0f);
+	TestEqual(TEXT("scattered over 6 m"), Barrage.ScatterRadiusCm, 600.0f, 0.01f);
+	TestTrue(TEXT("each leaving a trap where it lands"), Barrage.bLeavesTrapWhereItLands);
+	TestEqual(TEXT("of a 3 m blast"), Barrage.TrapBlastRadiusCm, 300.0f, 0.01f);
+	TestEqual(TEXT("armed at once"), Barrage.TrapArmingSeconds, 0.0f);
+
+	const FCataclysmSkillShapeParams Plain = UCataclysmSkillShapes::ParseParams(TEXT("Range=14; Radius=1.5; Speed=0"),
+																				&Error);
+	TestTrue(TEXT("control: a cell stating none reads"), Plain.bValid && Error.IsEmpty());
+	TestFalse(TEXT("control: and leaves no trap"), Plain.LeavesATrap());
+	TestEqual(TEXT("control: waits for nothing"), Plain.CastDelaySeconds, 0.0f);
+	TestEqual(TEXT("control: and scatters nothing"), Plain.ScatterRadiusCm, 0.0f);
+
+	const auto Refuses = [this](const TCHAR* Cell, const TCHAR* Reason)
+	{
+		FString Why;
+		const FCataclysmSkillShapeParams Read = UCataclysmSkillShapes::ParseParams(Cell, &Why);
+		TestFalse(FString::Printf(TEXT("'%s' is refused"), Cell), Read.bValid);
+		TestTrue(FString::Printf(TEXT("'%s' says '%s' (it said '%s')"), Cell, Reason, *Why), Why.Contains(Reason));
+	};
+	Refuses(TEXT("Mode=Leap; Range=10; Radius=1; LeavesTrapAtDeparture=0; TrapBlastRadius=3"),
+			TEXT("LeavesTrapAtDeparture=0 must be 1"));
+	Refuses(TEXT("Mode=Leap; Range=10; Radius=1; LeavesTrapAtDeparture=2; TrapBlastRadius=3"),
+			TEXT("LeavesTrapAtDeparture=2 must be 1"));
+	Refuses(TEXT("Range=14; Count=2; Interval=1; ScatterRadius=6; LeavesTrapWhereItLands=0; TrapBlastRadius=3"),
+			TEXT("LeavesTrapWhereItLands=0 must be 1"));
+	Refuses(TEXT("Mode=Leap; Range=10; Radius=1; LeavesTrapAtDeparture=1; TrapBlastRadius=0"),
+			TEXT("TrapBlastRadius=0 must be above nought"));
+	Refuses(TEXT("Range=14; Radius=1; CastDelay=0"), TEXT("CastDelay=0 must be above nought"));
+	Refuses(TEXT("Range=14; Radius=1; CastDelay=-1"), TEXT("must be above nought"));
+	Refuses(TEXT("Range=14; Radius=1; Count=2; Interval=1; ScatterRadius=0"), TEXT("ScatterRadius=0 must be above nought"));
+	Refuses(TEXT("Mode=Leap; Range=10; Radius=1; LeavesTrapAtDeparture=1"), TEXT("needs a TrapBlastRadius above nought"));
+	Refuses(TEXT("Mode=Leap; Range=10; Radius=1; TrapBlastRadius=3"), TEXT("TrapBlastRadius needs LeavesTrapAtDeparture=1"));
+	Refuses(TEXT("Radius=1; Angle=360; PlacesTrap=1; LeavesTrapAtDeparture=1; TrapBlastRadius=3"),
+			TEXT("cannot also leave one"));
+	Refuses(TEXT("Range=14; Count=2; Interval=1; ScatterRadius=6; LeavesTrapAtDeparture=1; LeavesTrapWhereItLands=1; "
+				 "TrapBlastRadius=3"),
+			TEXT("a row states one"));
+	Refuses(TEXT("Range=14; Radius=1; ScatterRadius=6"), TEXT("ScatterRadius needs a rack"));
+	Refuses(TEXT("Range=14; Radius=1; Count=18; ScatterRadius=6"), TEXT("ScatterRadius needs a rack"));
+	Refuses(TEXT("Range=14; Radius=1; Count=2; Interval=1; LeavesTrapWhereItLands=1; TrapBlastRadius=3"),
+			TEXT("LeavesTrapWhereItLands needs a ScatterRadius"));
+	Refuses(TEXT("Mode=Leap; Range=10; Radius=1; ArmingSeconds=0"), TEXT("need PlacesTrap=1 or a trap the row leaves"));
+	return true;
+}
+
+// ---------------------------------------------------------------------------
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmWarSkillsDepartureTrapTest,
+	"Cataclysm.WarSkills.AMoveLeavesItsTrapWhereItSetOutFromAndTheTrapStrikesTheFirstEnemyToComeNear",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * SHARED PIECE A on a plain leap, so the piece is shown apart from Grapple's charge: a 10 m leap stating
+ * `LeavesTrapAtDeparture=1; TrapBlastRadius=2`, used aimed 10 m east by a player with no slot converted into a trap. The
+ * player arrives about 10 m east, and one trap stands -- WHERE IT SET OUT FROM, within half a metre of its start, and
+ * not where it arrived. The trap casts its own row: a Strike of a 2 m blast all round that places no trap again, with
+ * the machinery's 3 m trigger radius, not yet armed (the machinery's 1 s). Armed, its step does nothing for an enemy by
+ * the arrival point (THE FIRST CONTROL: the trap is not there); then an enemy a metre from the departure point sets it
+ * off: it is hurt, and the trap is spent. THE CONTROL OF THE KEY: a second player's same leap without the two keys leaves
+ * no trap at all.
+ */
+bool FCataclysmWarSkillsDepartureTrapTest::RunTest(const FString&)
+{
+	using namespace CataclysmWarSkillsTest;
+	UWorld* World = MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a world"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+	FWarSkillsRowTrapper Player(World, FVector::ZeroVector);
+	FWarSkillsRowTrapper Other(World, FVector(0.0f, 60.0f * WarSkillsMetre, 0.0f));
+	if (!TestTrue(TEXT("set-up: two players with no slot converted"), Player.IsUsable() && Other.IsUsable()))
+	{
+		return false;
+	}
+	UCataclysmMovementSkill* Leap = WarSkillsGrantRowOn<UCataclysmMovementSkill>(
+		Player.System, Player.Character, ECataclysmAbilitySlot::Movement,
+		TEXT("Mode=Leap; Range=10; Radius=1; LeavesTrapAtDeparture=1; TrapBlastRadius=2"), TEXT("A Leaving Leap"),
+		GrappleTags);
+	UCataclysmMovementSkill* PlainLeap = WarSkillsGrantRowOn<UCataclysmMovementSkill>(
+		Other.System, Other.Character, ECataclysmAbilitySlot::Movement, TEXT("Mode=Leap; Range=10; Radius=1"),
+		TEXT("A Plain Leap"), GrappleTags);
+	if (!TestTrue(TEXT("set-up: both leaps granted"), Leap && PlainLeap))
+	{
+		return false;
+	}
+
+	const FVector Start = Player.Character->GetActorLocation();
+	TestTrue(TEXT("the leap is used"), WarSkillsUseAimedAt(Player.System, Leap, Player.East(10.0f)));
+	const FVector Arrived = Player.Character->GetActorLocation();
+	TestTrue(FString::Printf(TEXT("the player arrived about 10 m east (%.0f cm)"), FVector::Dist2D(Start, Arrived)),
+			 FVector::Dist2D(Start, Arrived) > 9.0f * WarSkillsMetre);
+	const TArray<ACataclysmMinion*> Left = ACataclysmMinion::SkillTrapsOf(Player.Character);
+	if (!TestEqual(TEXT("one trap stands"), Left.Num(), 1))
+	{
+		return false;
+	}
+	ACataclysmMinion* Trap = Left[0];
+	TestTrue(TEXT("the one the leap records"), Leap->DepartureTrapLeft.Get() == Trap);
+	TestTrue(FString::Printf(TEXT("where the player set out from (%.0f cm off)"),
+							 FVector::Dist2D(Trap->GetActorLocation(), Start)),
+			 FVector::Dist2D(Trap->GetActorLocation(), Start) < 50.0f);
+	TestTrue(TEXT("and not where it arrived"), FVector::Dist2D(Trap->GetActorLocation(), Arrived) > 9.0f * WarSkillsMetre);
+	TestTrue(TEXT("it casts its own row"), Trap->bSkillTrapCastsItsOwnRow);
+	TestTrue(TEXT("a Strike"), Trap->SkillTrapOwnRow.Shape == ECataclysmSkillShape::Strike);
+	TestEqual(TEXT("of a 2 m blast"), Trap->SkillTrapOwnRow.Params.RadiusCm, 200.0f, 0.01f);
+	TestEqual(TEXT("all round"), Trap->SkillTrapOwnRow.Params.AngleDegrees, 360.0f, 0.01f);
+	TestFalse(TEXT("that places no trap again"), Trap->SkillTrapOwnRow.Params.bPlacesTrap);
+	TestFalse(TEXT("and leaves none"), Trap->SkillTrapOwnRow.Params.LeavesATrap());
+	TestTrue(TEXT("on the Movement slot"), Trap->SkillTrapSlot == ECataclysmAbilitySlot::Movement);
+	TestEqual(TEXT("with the machinery's trigger radius"), Trap->SkillTrapBaseTriggerRadiusCm(),
+			  ACataclysmMinion::SkillTrapTriggerRadiusCm, 0.01f);
+	TestFalse(TEXT("and still arming, the machinery's second"), Trap->bSkillTrapArmed);
+
+	Trap->BeginSkillTrapArming(0.0f);
+	ACataclysmEnemyCharacter* ByTheArrival = WarSkillsMonsterAt(World, Arrived + FVector(100.0f, 0.0f, 0.0f), NAME_None);
+	if (!TestNotNull(TEXT("set-up: an enemy by the arrival point"), ByTheArrival))
+	{
+		return false;
+	}
+	TestFalse(TEXT("control: armed, its step does nothing for an enemy by the arrival point"), Trap->StepSkillTrap());
+	TestEqual(TEXT("control: that enemy is untouched"), WarSkillsHealthLost(ByTheArrival), 0.0f, 0.01f);
+
+	ACataclysmEnemyCharacter* ByTheStart = WarSkillsMonsterAt(World, Start + FVector(0.0f, 100.0f, 0.0f), NAME_None);
+	if (!TestNotNull(TEXT("set-up: an enemy a metre from the departure point"), ByTheStart))
+	{
+		return false;
+	}
+	TestTrue(TEXT("an enemy a metre from the departure point sets it off"), Trap->StepSkillTrap());
+	TestTrue(FString::Printf(TEXT("and is hurt (%.1f)"), WarSkillsHealthLost(ByTheStart)),
+			 WarSkillsHealthLost(ByTheStart) > 0.0f);
+	TestTrue(TEXT("and the trap is spent"), WarSkillsTrapIsSpent(Trap));
+
+	TestTrue(TEXT("control: the plain leap is used"),
+			 WarSkillsUseAimedAt(Other.System, PlainLeap, Other.East(10.0f)));
+	TestEqual(TEXT("control of the key: a move without it leaves no trap"),
+			  ACataclysmMinion::SkillTrapsOf(Other.Character).Num(), 0);
+	TestNull(TEXT("control of the key: and records none"), PlainLeap->DepartureTrapLeft.Get());
+	return true;
+}
+
+// ---------------------------------------------------------------------------
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmWarSkillsCastDelayTest,
+	"Cataclysm.WarSkills.ADelayedCastResolvesAtTheMarkedPointAfterItsDelayAndAnAimBeyondRangeIsClamped",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * SHARED PIECE B on a plain landing throw, `Range=14; Radius=2; Speed=0; CastDelay=1`, aimed 8 m east. At the press the
+ * point is marked 8 m east and the use is waiting; NOTHING HAPPENS BEFORE THE DELAY: the enemy standing on the marked
+ * point is untouched at once and at 0.5 seconds. By 1.1 seconds it has been struck, and an enemy a metre from the
+ * thrower -- inside the throw's radius of the THROWER, not of the point -- is untouched (THE FIRST CONTROL: it lands at
+ * the point, not at the caster). AIMED 30 M EAST, the point is marked at 14 m, the row's range: by 1.1 seconds the
+ * enemy at 14 m is struck and the one at 30 m is not. THE CONTROL OF THE KEY: the same throw with no `CastDelay`, aimed
+ * at an enemy 8 m off, strikes it in the same call and is not left waiting.
+ */
+bool FCataclysmWarSkillsCastDelayTest::RunTest(const FString&)
+{
+	using namespace CataclysmWarSkillsTest;
+	UWorld* World = MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a world"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+	const float ControlY = 60.0f * WarSkillsMetre;
+	FWarSkillsFighter Thrower(World, FVector::ZeroVector);
+	FWarSkillsFighter OnThePoint(World, FVector(8.0f * WarSkillsMetre, 0.0f, 0.0f));
+	FWarSkillsFighter BesideTheThrower(World, FVector(0.0f, -1.0f * WarSkillsMetre, 0.0f));
+	FWarSkillsFighter AtTheRange(World, FVector(14.0f * WarSkillsMetre, 0.0f, 0.0f));
+	FWarSkillsFighter BeyondTheRange(World, FVector(30.0f * WarSkillsMetre, 0.0f, 0.0f));
+	FWarSkillsFighter PlainThrower(World, FVector(0.0f, ControlY, 0.0f));
+	FWarSkillsFighter PlainTarget(World, FVector(8.0f * WarSkillsMetre, ControlY, 0.0f));
+	if (!TestTrue(TEXT("set-up: seven fighters"),
+				  Thrower.IsUsable() && OnThePoint.IsUsable() && BesideTheThrower.IsUsable() && AtTheRange.IsUsable()
+					  && BeyondTheRange.IsUsable() && PlainThrower.IsUsable() && PlainTarget.IsUsable()))
+	{
+		return false;
+	}
+	const FString Delayed(TEXT("Range=14; Radius=2; Speed=0; CastDelay=1"));
+	UCataclysmProjectileSkill* Throw = WarSkillsGrantRowOn<UCataclysmProjectileSkill>(
+		Thrower.System, Thrower.Actor, ECataclysmAbilitySlot::Special, Delayed, TEXT("A Delayed Throw"),
+		TEXT("Element.War, Type.Projectile, Slot.Special"));
+	UCataclysmProjectileSkill* PlainThrow = WarSkillsGrantRowOn<UCataclysmProjectileSkill>(
+		PlainThrower.System, PlainThrower.Actor, ECataclysmAbilitySlot::Special, TEXT("Range=14; Radius=2; Speed=0"),
+		TEXT("A Throw At Once"), TEXT("Element.War, Type.Projectile, Slot.Special"));
+	if (!TestTrue(TEXT("set-up: both throws granted"), Throw && PlainThrow))
+	{
+		return false;
+	}
+	const float Full = OnThePoint.Health();
+
+	TestTrue(TEXT("the throw is used"),
+			 WarSkillsUseAimedAt(Thrower.System, Throw, FVector(8.0f * WarSkillsMetre, 0.0f, 0.0f)));
+	TestEqual(TEXT("the point is marked 8 m east"),
+			  static_cast<float>(FVector::Dist2D(Throw->MarkedPoint, FVector(8.0f * WarSkillsMetre, 0.0f, 0.0f))), 0.0f,
+			  1.0f);
+	TestTrue(TEXT("and the use waits out its delay"), Throw->IsWaitingOutItsCastDelay());
+	TestEqual(TEXT("nothing happens at once: the enemy on the point is untouched"), OnThePoint.Health(), Full, 0.01f);
+	CataclysmTestWorld::RunClock(World, 0.5f);
+	TestEqual(TEXT("nor at 0.5 seconds"), OnThePoint.Health(), Full, 0.01f);
+	TestTrue(TEXT("which is still waiting"), Throw->IsWaitingOutItsCastDelay());
+	CataclysmTestWorld::RunClock(World, 0.6f);
+	TestTrue(FString::Printf(TEXT("by 1.1 seconds the enemy on the point is struck (%.1f lost)"),
+							 Full - OnThePoint.Health()),
+			 OnThePoint.Health() < Full);
+	TestEqual(TEXT("control: the enemy a metre from the thrower is untouched: it landed at the point, not the caster"),
+			  BesideTheThrower.Health(), Full, 0.01f);
+	TestFalse(TEXT("and the use is over"), Throw->IsActive());
+
+	const float AtTheRangeWas = AtTheRange.Health();
+	TestTrue(TEXT("the throw is used aimed 30 m east"),
+			 WarSkillsUseAimedAt(Thrower.System, Throw, FVector(30.0f * WarSkillsMetre, 0.0f, 0.0f)));
+	TestEqual(TEXT("the point is marked at 14 m, the row's range"),
+			  static_cast<float>(FVector::Dist2D(Throw->MarkedPoint, FVector(14.0f * WarSkillsMetre, 0.0f, 0.0f))), 0.0f,
+			  1.0f);
+	CataclysmTestWorld::RunClock(World, 1.1f);
+	TestTrue(TEXT("by 1.1 seconds the enemy at 14 m is struck"), AtTheRange.Health() < AtTheRangeWas);
+	TestEqual(TEXT("and the one at 30 m is not"), BeyondTheRange.Health(), Full, 0.01f);
+
+	const float PlainWas = PlainTarget.Health();
+	TestTrue(TEXT("control: the throw with no delay is used"),
+			 WarSkillsUseAimedAt(PlainThrower.System, PlainThrow, FVector(8.0f * WarSkillsMetre, ControlY, 0.0f)));
+	TestTrue(TEXT("control of the key: it strikes in the same call"), PlainTarget.Health() < PlainWas);
+	TestFalse(TEXT("control of the key: and waits for nothing"), PlainThrow->IsWaitingOutItsCastDelay());
+	return true;
+}
+
+// ---------------------------------------------------------------------------
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmWarSkillsGrappleTest,
+	"Cataclysm.WarSkills.GrapplePullsItsUserToTheAimWithinFourteenMetresAndLeavesATripMineWhereItSetOut",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * Grapple's own cell, granted on the Movement key and used aimed 20 m east: "Fire a grappling bolt at a location within
+ * 14 meters and pull yourself there, leaving a trip mine at your departure point." The player is pulled to about 14 m
+ * east (the aim clamped to the range), and one trip mine stands where it set out, holding Grapple's row made a 3 m
+ * blast, Grapple's name and its Crossbow tags, with the machinery's trigger radius. THE CONTROL: aimed 6 m east, within
+ * the range, it is pulled 6 m and not 14, and leaves a second mine where that pull began.
+ */
+bool FCataclysmWarSkillsGrappleTest::RunTest(const FString&)
+{
+	using namespace CataclysmWarSkillsTest;
+	UWorld* World = MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a world"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+	FWarSkillsRowTrapper Player(World, FVector::ZeroVector);
+	if (!TestTrue(TEXT("set-up: a player"), Player.IsUsable()))
+	{
+		return false;
+	}
+	UCataclysmMovementSkill* Grapple = WarSkillsGrantRowOn<UCataclysmMovementSkill>(
+		Player.System, Player.Character, ECataclysmAbilitySlot::Movement, GrappleCell, TEXT("Grapple"), GrappleTags);
+	if (!TestNotNull(TEXT("set-up: Grapple granted"), Grapple))
+	{
+		return false;
+	}
+
+	const FVector Start = Player.Character->GetActorLocation();
+	TestTrue(TEXT("Grapple is used aimed 20 m east"), WarSkillsUseAimedAt(Player.System, Grapple, Player.East(20.0f)));
+	const FVector Arrived = Player.Character->GetActorLocation();
+	TestEqual(TEXT("the player is pulled to 14 m east, the aim clamped to the range"),
+			  static_cast<float>(FVector::Dist2D(Start, Arrived)), 1400.0f, 50.0f);
+	ACataclysmMinion* Mine = Grapple->DepartureTrapLeft.Get();
+	if (!TestNotNull(TEXT("a trip mine was left"), Mine))
+	{
+		return false;
+	}
+	TestTrue(TEXT("where the pull began"), FVector::Dist2D(Mine->GetActorLocation(), Start) < 50.0f);
+	TestEqual(TEXT("Grapple's"), Mine->SkillTrapOwnRow.Name, FString(TEXT("Grapple")));
+	TestEqual(TEXT("a 3 m blast"), Mine->SkillTrapOwnRow.Params.RadiusCm, 300.0f, 0.01f);
+	TestTrue(TEXT("carrying the Crossbow's tag"),
+			 Mine->SkillTrapOwnRow.Tags.HasTagExact(FGameplayTag::RequestGameplayTag(FName(TEXT("Item.Weapon.Crossbow")),
+																					/*ErrorIfNotFound=*/false)));
+	TestEqual(TEXT("with the machinery's trigger radius"), Mine->SkillTrapBaseTriggerRadiusCm(),
+			  ACataclysmMinion::SkillTrapTriggerRadiusCm, 0.01f);
+
+	const FVector SecondStart = Player.Character->GetActorLocation();
+	TestTrue(TEXT("control: Grapple is used aimed 6 m on"),
+			 WarSkillsUseAimedAt(Player.System, Grapple, SecondStart + FVector(6.0f * WarSkillsMetre, 0.0f, 0.0f)));
+	TestEqual(TEXT("control: it is pulled 6 m, not 14"),
+			  static_cast<float>(FVector::Dist2D(SecondStart, Player.Character->GetActorLocation())), 600.0f, 50.0f);
+	TestEqual(TEXT("control: and a second mine stands"), ACataclysmMinion::SkillTrapsOf(Player.Character).Num(), 2);
+	ACataclysmMinion* SecondMine = Grapple->DepartureTrapLeft.Get();
+	TestTrue(TEXT("control: where that pull began"),
+			 SecondMine && FVector::Dist2D(SecondMine->GetActorLocation(), SecondStart) < 50.0f);
+	return true;
+}
+
+// ---------------------------------------------------------------------------
+
+namespace CataclysmWarSkillsTest
+{
+	/**
+	 * Runs the clock a tick at a time until every skill given is waiting out its `CastDelay`, at most `MostSeconds`, and
+	 * returns the seconds that took, MEASURED: the swing's wind-up, since the delay begins only when the swing connects
+	 * (the coordinating session's ruling, window ws3-w1: "the 1 s delay counts from when the swing connects, the way every
+	 * delayed hit in the game waits on its swing"). -1 when the bound is reached first.
+	 */
+	float WarSkillsRunUntilTheDelayBegins(UWorld* World, const TArray<UCataclysmProjectileSkill*>& Skills,
+										  float MostSeconds = 3.0f, float Step = 0.05f)
+	{
+		float Waited = 0.0f;
+		const auto AllWaiting = [&Skills]()
+		{
+			for (const UCataclysmProjectileSkill* Skill : Skills)
+			{
+				if (!Skill || !Skill->IsWaitingOutItsCastDelay())
+				{
+					return false;
+				}
+			}
+			return true;
+		};
+		while (!AllWaiting())
+		{
+			if (Waited >= MostSeconds)
+			{
+				return -1.0f;
+			}
+			CataclysmTestWorld::RunClock(World, Step, Step);
+			Waited += Step;
+		}
+		return Waited;
+	}
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmWarSkillsArtilleryBarrageTest,
+	"Cataclysm.WarSkills.ArtilleryBarrageWaitsASecondThenRainsEighteenBoltsOnTheMarkedAreaEachLeavingAnArmedMine",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * Artillery Barrage's own cell, granted on the Ultimate key and used aimed 20 m east, with no enemy near: the point is
+ * marked 14 m east. THE SECOND'S DELAY BEGINS WHEN THE SWING CONNECTS (ruled, window ws3-w1), so the swing's wind-up is
+ * MEASURED first, by running the clock until the use is waiting out its delay, and logged; nothing is thrown before the
+ * delay ends (at the wind-up plus 0.9 seconds no bolt and no mine). By the wind-up plus 4.2 seconds
+ * all 18 bolts have landed and 18 mines stand, every one armed (armed at once: their steps have run four times a second
+ * since), every one within the 6 m marked area, no two on the same spot, each holding the Barrage's row made a 3 m
+ * blast, and the use is over. THE CONTROL: a second player's same cell without its three mine keys, aimed at an enemy 10
+ * m off, strikes that enemy with its bolts and leaves no mine.
+ */
+bool FCataclysmWarSkillsArtilleryBarrageTest::RunTest(const FString&)
+{
+	using namespace CataclysmWarSkillsTest;
+	UWorld* World = MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a world"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+	FWarSkillsRowTrapper Player(World, FVector::ZeroVector);
+	FWarSkillsRowTrapper Other(World, FVector(0.0f, 80.0f * WarSkillsMetre, 0.0f));
+	if (!TestTrue(TEXT("set-up: two players"), Player.IsUsable() && Other.IsUsable()))
+	{
+		return false;
+	}
+	FString NoMines(ArtilleryBarrageCell);
+	NoMines.ReplaceInline(TEXT("; LeavesTrapWhereItLands=1; TrapBlastRadius=3; ArmingSeconds=0"), TEXT(""));
+	UCataclysmProjectileSkill* Barrage = WarSkillsGrantRowOn<UCataclysmProjectileSkill>(
+		Player.System, Player.Character, ECataclysmAbilitySlot::Ultimate, ArtilleryBarrageCell,
+		TEXT("Artillery Barrage"), ArtilleryBarrageTags);
+	UCataclysmProjectileSkill* Volley = WarSkillsGrantRowOn<UCataclysmProjectileSkill>(
+		Other.System, Other.Character, ECataclysmAbilitySlot::Ultimate, NoMines, TEXT("A Barrage Without Mines"),
+		ArtilleryBarrageTags);
+	ACataclysmEnemyCharacter* Target = WarSkillsStillMonsterAt(World, Other.East(10.0f));
+	if (!TestTrue(TEXT("set-up: both barrages granted, and an enemy for the control"), Barrage && Volley && Target)
+		|| !TestFalse(TEXT("set-up: the control's cell leaves no trap"), Volley->Params.LeavesATrap()))
+	{
+		return false;
+	}
+
+	TestTrue(TEXT("the Barrage is used aimed 20 m east"), WarSkillsUseAimedAt(Player.System, Barrage, Player.East(20.0f)));
+	TestTrue(TEXT("the control is used aimed at its enemy"),
+			 WarSkillsUseAimedAt(Other.System, Volley, Target->GetActorLocation()));
+	TestEqual(TEXT("the point is marked 14 m east, the aim clamped to the range"),
+			  static_cast<float>(FVector::Dist2D(Barrage->MarkedPoint, Player.East(14.0f))), 0.0f, 1.0f);
+	const float WindUp = WarSkillsRunUntilTheDelayBegins(World, {Barrage, Volley});
+	AddInfo(FString::Printf(TEXT("Artillery Barrage: the swing's wind-up, measured, before the delay began: %.2f s"),
+							WindUp));
+	if (!TestTrue(TEXT("the swing connected and both uses began waiting out their second within 3 s"), WindUp >= 0.0f))
+	{
+		return false;
+	}
+	TestEqual(TEXT("and no bolt is thrown while the swing winds up"), Barrage->ThrowsMade, 0);
+
+	CataclysmTestWorld::RunClock(World, 0.9f);
+	TestEqual(TEXT("at the wind-up plus 0.9 seconds no bolt has been thrown"), Barrage->ThrowsMade, 0);
+	TestEqual(TEXT("and no mine stands"), ACataclysmMinion::SkillTrapsOf(Player.Character).Num(), 0);
+	TestEqual(TEXT("and the control's enemy is untouched"), WarSkillsHealthLost(Target), 0.0f, 0.01f);
+
+	CataclysmTestWorld::RunClock(World, 3.3f);
+	TestEqual(TEXT("by the wind-up plus 4.2 seconds all 18 bolts have landed"), Barrage->ThrowsMade, 18);
+	TestEqual(TEXT("each leaving a mine"), Barrage->TrapsLeftThisUse, 18);
+	const TArray<ACataclysmMinion*> Mines = ACataclysmMinion::SkillTrapsOf(Player.Character);
+	TestEqual(TEXT("and 18 mines stand"), Mines.Num(), 18);
+	int32 Armed = 0;
+	int32 InTheArea = 0;
+	int32 BlastsOfThree = 0;
+	for (const ACataclysmMinion* Mine : Mines)
+	{
+		Armed += Mine->bSkillTrapArmed ? 1 : 0;
+		InTheArea += FVector::Dist2D(Mine->GetActorLocation(), Barrage->MarkedPoint) <= 600.0f + 1.0f ? 1 : 0;
+		BlastsOfThree += Mine->bSkillTrapCastsItsOwnRow && Mine->SkillTrapOwnRow.Shape == ECataclysmSkillShape::Strike
+				&& FMath::IsNearlyEqual(Mine->SkillTrapOwnRow.Params.RadiusCm, 300.0f)
+				&& !Mine->SkillTrapOwnRow.Params.bPlacesTrap
+			? 1
+			: 0;
+	}
+	TestEqual(TEXT("every one armed"), Armed, Mines.Num());
+	TestEqual(TEXT("every one within the 6 m marked area"), InTheArea, Mines.Num());
+	TestEqual(TEXT("every one the Barrage's row made a 3 m blast"), BlastsOfThree, Mines.Num());
+	TestTrue(FString::Printf(TEXT("no two on the same spot (closest %.0f cm)"), WarSkillsClosestTwo(Mines)),
+			 WarSkillsClosestTwo(Mines) > 50.0f);
+	TestFalse(TEXT("and the use is over"), Barrage->IsActive());
+
+	TestEqual(TEXT("control: the barrage without mines threw its 18 too"), Volley->ThrowsMade, 18);
+	TestTrue(FString::Printf(TEXT("control: its bolts struck the enemy on its marked point (%.1f lost)"),
+							 WarSkillsHealthLost(Target)),
+			 WarSkillsHealthLost(Target) > 0.0f);
+	TestEqual(TEXT("control of the keys: and it left no mine"), ACataclysmMinion::SkillTrapsOf(Other.Character).Num(), 0);
+	TestEqual(TEXT("control of the keys: nor counted one"), Volley->TrapsLeftThisUse, 0);
+	return true;
+}
+
+// ---------------------------------------------------------------------------
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmWarSkillsArtilleryBarrageCostTest,
+	"Cataclysm.WarSkills.ArtilleryBarrageLogsTheTrapsStandingAndWhatTheirStepsCost",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * THE LOGGING TEST the coordinating session accepted (slice WS3): Artillery Barrage's own cell cast in a test world aimed
+ * 14 m east with no enemy near; the swing's wind-up MEASURED (the clock run until the use waits out its delay, which
+ * begins when the swing connects) and logged, and the clock then run 4.2 seconds. It ASSERTS ONLY WHAT THE BEHAVIOUR
+ * MUST BE -- 18 traps
+ * placed, 18 standing, every one armed -- and LOGS, with no threshold, two timings by `FPlatformTime::Seconds`, with one
+ * enemy standing 40 m off so each step searches and finds nothing in reach:
+ * (1) 240 rounds of `ACataclysmMinion::StepSkillTrap` called directly on each standing trap, the trap's own step and
+ *     nothing else: 240 rounds is 60 seconds of play at the 0.25 s device step;
+ * (2) `CataclysmTestWorld::RunClock` over 10 seconds of world time, 200 timer ticks of 0.05 s: every timer of the world,
+ *     the 0.25 s step of every character (both players and the enemy as well as the 18 mines, 40 steps each) among them.
+ * The count standing after (2) is logged too: the mines live 20 seconds, so all 18 should still stand at 14.2.
+ */
+bool FCataclysmWarSkillsArtilleryBarrageCostTest::RunTest(const FString&)
+{
+	using namespace CataclysmWarSkillsTest;
+	UWorld* World = MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a world"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+	FWarSkillsRowTrapper Player(World, FVector::ZeroVector);
+	if (!TestTrue(TEXT("set-up: a player"), Player.IsUsable()))
+	{
+		return false;
+	}
+	UCataclysmProjectileSkill* Barrage = WarSkillsGrantRowOn<UCataclysmProjectileSkill>(
+		Player.System, Player.Character, ECataclysmAbilitySlot::Ultimate, ArtilleryBarrageCell,
+		TEXT("Artillery Barrage"), ArtilleryBarrageTags);
+	if (!TestNotNull(TEXT("set-up: the Barrage granted"), Barrage))
+	{
+		return false;
+	}
+	TestTrue(TEXT("the Barrage is used"), WarSkillsUseAimedAt(Player.System, Barrage, Player.East(14.0f)));
+	const float WindUp = WarSkillsRunUntilTheDelayBegins(World, {Barrage});
+	AddInfo(FString::Printf(TEXT("Artillery Barrage: the swing's wind-up, measured, before the delay began: %.2f s"),
+							WindUp));
+	if (!TestTrue(TEXT("the swing connected and the use began waiting out its second within 3 s"), WindUp >= 0.0f))
+	{
+		return false;
+	}
+	CataclysmTestWorld::RunClock(World, 4.2f);
+
+	TestEqual(TEXT("18 traps were placed"), Barrage->TrapsLeftThisUse, 18);
+	TArray<ACataclysmMinion*> Traps = ACataclysmMinion::SkillTrapsOf(Player.Character);
+	TestEqual(TEXT("18 stand after the 3 seconds"), Traps.Num(), 18);
+	int32 Armed = 0;
+	for (const ACataclysmMinion* Trap : Traps)
+	{
+		Armed += Trap->bSkillTrapArmed ? 1 : 0;
+	}
+	TestEqual(TEXT("every one armed at once"), Armed, Traps.Num());
+	AddInfo(FString::Printf(TEXT("Artillery Barrage: %d traps placed, %d standing after the 3 s, %d of them armed."),
+							Barrage->TrapsLeftThisUse, Traps.Num(), Armed));
+
+	ACataclysmEnemyCharacter* FarOff = WarSkillsStillMonsterAt(World, Player.East(54.0f));
+	TestNotNull(TEXT("set-up: an enemy 40 m beyond the marked point, for the steps to search past"), FarOff);
+
+	// (1) THE TRAPS' OWN STEPS, CALLED DIRECTLY.
+	static constexpr int32 Rounds = 240;
+	int32 WentOff = 0;
+	const double StepsBegan = FPlatformTime::Seconds();
+	for (int32 Round = 0; Round < Rounds; ++Round)
+	{
+		for (ACataclysmMinion* Trap : Traps)
+		{
+			WentOff += Trap->StepSkillTrap() ? 1 : 0;
+		}
+	}
+	const double StepSeconds = FPlatformTime::Seconds() - StepsBegan;
+	AddInfo(FString::Printf(TEXT("Artillery Barrage: %d rounds of StepSkillTrap on %d traps (%d calls, 60 s of play at "
+								 "the 0.25 s device step) took %.3f ms in all, %.4f ms a round, %.5f ms a call; %d went "
+								 "off."),
+							Rounds, Traps.Num(), Rounds * Traps.Num(), StepSeconds * 1000.0,
+							StepSeconds * 1000.0 / Rounds,
+							Traps.Num() > 0 ? StepSeconds * 1000.0 / (Rounds * Traps.Num()) : 0.0, WentOff));
+
+	// (2) TEN SECONDS OF THE WORLD'S TIMERS.
+	const double ClockBegan = FPlatformTime::Seconds();
+	CataclysmTestWorld::RunClock(World, 10.0f);
+	const double ClockSeconds = FPlatformTime::Seconds() - ClockBegan;
+	AddInfo(FString::Printf(TEXT("Artillery Barrage: RunClock over 10 s of world time (200 timer ticks of 0.05 s, the "
+								 "0.25 s step of every character among them) took %.3f ms with %d traps standing at "
+								 "the start; %d stand at the end."),
+							ClockSeconds * 1000.0, Traps.Num(), ACataclysmMinion::SkillTrapsOf(Player.Character).Num()));
+	return true;
+}
+
 #endif // WITH_AUTOMATION_TESTS

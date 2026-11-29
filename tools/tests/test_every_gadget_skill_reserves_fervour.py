@@ -34,19 +34,28 @@ generator before it reached this check.
 
 WHAT THIS DOES NOT CHECK, and it is the larger half. It cannot know whether a
 skill that SHOULD be a summon or a deployable was built as something else. Ten
-unbuilt skills describe planting something that persists and acts on its own, and
-if one of them is built as a `Projectile` that happens to spawn a mine, this file
-will not notice:
+skills describe planting something that persists and acts on its own.
+
+SEVEN OF THEM WERE BUILT IN THE WAR WEAPON SKILLS' SLICE WS3 (issue #2972) AS ROW
+TRAPS, NOT GADGETS: a Strike or Projectile row stating `PlacesTrap=1` (or, for
+Grapple and Artillery Barrage, a trap the row leaves), which places a skill trap
+that casts the row once and is spent. By the coordinating session's ruling, a
+judgement recorded in `docs/DECISIONS.md`, a row trap reserves NO Fervour -- the
+row's cost and cooldown limit it -- so this file's rule does not apply to them:
 
     Gut Wire            War_Dagger_Heavy        a tripwire that arms
     Impaler             War_Spear_Heavy         a spike trap
     Grapple             War_Crossbow_Movement   leaves a trip mine
-    Vanishing Trap      War_Dagger_Movement     leaves a blade trap
     Bolt Trap           War_2H_Crossbow_Special a trap that fires
     Proximity Mine      War_Dagger_Special      a mine
-    Shield Wall         War_Shield_Special      a barrier that lasts 8 seconds
     Snare Line          War_Whip_Special        a whip trap
     Artillery Barrage   War_Crossbow_Ultimate   deploys a mine per bolt
+
+Three are still unbuilt, and if one is built as something that spawns a device
+outside `Summon` or `Deployable`, this file will not notice:
+
+    Vanishing Trap      War_Dagger_Movement     leaves a blade trap
+    Shield Wall         War_Shield_Special      a barrier that lasts 8 seconds
     Death by a Thousand War_Dagger_Ultimate     scatters 5 mines
       Cuts
 

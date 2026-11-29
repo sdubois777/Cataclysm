@@ -98,7 +98,12 @@ SHAPE_PARAMS: dict[str, tuple[str, ...]] = {
                # `MoreAgainstHeavilyArmoured` joined the same day (Sundering
                # Arc's more against a heavily armoured archetype). No enemy
                # ability uses it.
-               "MoreAgainstHeavilyArmoured"),
+               "MoreAgainstHeavilyArmoured",
+               # The three keys of W8, a trap that casts its own row, joined on
+               # 2026-11-28 with the War weapon skills' slice WS3 (issue #2972:
+               # Proximity Mine, Snare Line, Impaler, Gut Wire). No enemy
+               # ability places a trap.
+               "PlacesTrap", "TriggerRadius", "ArmingSeconds"),
     # A PROJECTILE MAY REPEAT since 2026-09-01. Butcher's Bill throws thirty
     # axes over ten seconds, which needs the Count, Duration and Interval a
     # Summon has always had. No enemy ability uses them on a projectile yet.
@@ -118,7 +123,15 @@ SHAPE_PARAMS: dict[str, tuple[str, ...]] = {
                    # `DisarmsUntilRecalled` joined Projectile on 2026-11-28 with
                    # the War weapon skills (issue #2972, Sundering Throw). No
                    # enemy ability uses it.
-                   "DisarmsUntilRecalled"),
+                   "DisarmsUntilRecalled",
+                   # W8's three keys joined the same way (issue #2972, slice
+                   # WS3: Bolt Trap). No enemy ability places a trap.
+                   "PlacesTrap", "TriggerRadius", "ArmingSeconds",
+                   # A delayed cast at a marked point, a rack scattered over
+                   # it and a trap where each throw lands joined the same
+                   # slice (Artillery Barrage). No enemy ability uses them.
+                   "CastDelay", "ScatterRadius", "LeavesTrapWhereItLands",
+                   "TrapBlastRadius"),
     # `Interval` joined on 2026-09-02 with the Spear's Held Fast, which is
     # the first self buff that repeats. No enemy ability states it yet.
     # `HoldsFervour` joined on 2026-11-24 with slice DS3 (the Death draft's N8,
@@ -153,7 +166,10 @@ SHAPE_PARAMS: dict[str, tuple[str, ...]] = {
                  "Backward",
                  # `SetsOffTrapsWithin` joined the same day (W11, Cavalry
                  # Charge's trap set-off). No enemy ability states it.
-                 "SetsOffTrapsWithin"),
+                 "SetsOffTrapsWithin",
+                 # A trap left at the departure point joined with slice WS3
+                 # (Grapple). No enemy ability leaves a trap.
+                 "LeavesTrapAtDeparture", "TrapBlastRadius"),
     # `Taunts` joined on 2026-11-24 with the Death skills (issue #2885, the
     # Crossbow draft's C3) on Summon and Deployable: what a row raises or places
     # taunts the enemies within the row's Radius of it. No enemy ability uses it.

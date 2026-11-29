@@ -16,12 +16,13 @@
  * reaches something, and swapping weapons visibly changes what is granted, which
  * is the part of issue #36 that can be built and tested today.
  *
- * UNDESIGNED SKILLS: 26. NAMED SKILLS: 198. Those are how many rows of
+ * UNDESIGNED SKILLS: 19. NAMED SKILLS: 198. Those are how many rows of
  * `game/Data/WeaponSkills.csv` carry a skill name and no shape, and how many
- * carry a name at all. The other 172 do have a shape and its parameters -- 56
- * Demonic, 35 War (War's Aura, Blood and Iron, since 2026-11-25, 19 more since the War weapon skills' slice WS1,
+ * carry a name at all. The other 179 do have a shape and its parameters -- 56
+ * Demonic, 42 War (War's Aura, Blood and Iron, since 2026-11-25, 19 more since the War weapon skills' slice WS1,
  * issue #2972, 2026-11-28, and Recoil Dash, Blood Frenzy, Battle Rage, Cavalry Charge, Haymaker, Sundering Throw,
- * Warcry and Sundering Arc since slice WS2), and since issue #2580 the
+ * Warcry and Sundering Arc since slice WS2, and Bolt Trap, Proximity Mine, Snare Line, Impaler and Gut Wire since slice
+ * WS3's W8, and Grapple and Artillery Barrage since the rest of slice WS3), and since issue #2580 the
  * Corrupted Stalker's six kits, one
  * weapon's five rows and the Aura for each of Death, Pestilence, Famine,
  * Celestial, Chaos and Void, and since issue #2885 forty-five more Death rows
@@ -31,7 +32,8 @@
  * its third, 60 after its fourth, and 54 after its fifth, until the Death
  * finish slice A wrote the Effigy whole on 2026-11-26, 53 of 198 until the War weapon skills' slice WS1, 33 and 165
  * with 28 War until slice WS2's Blood Frenzy and Battle Rage, 31 and 167 with 30 War until its Cavalry Charge,
- * Haymaker and Sundering Throw, and 28 and 170 with 33 War until its Warcry and Sundering Arc.)
+ * Haymaker and Sundering Throw, 28 and 170 with 33 War until its Warcry and Sundering Arc, and 26 and 172 with 35
+ * War until slice WS3's five W8 traps, and 21 and 177 with 40 War until its Grapple and Artillery Barrage.)
  *
  * ISSUE #2885 MADE THIS CLASS A DESIGNED SKILL'S WAITING ROOM AS WELL AS AN
  * UNDESIGNED ONE'S. The 45 Death skills the owner approved on 2026-11-24 were

@@ -3546,7 +3546,12 @@ float ACataclysmMinion::SkillTrapArmingSecondsFor(const AActor* Player, const FG
 	// FASTER IS A RATE, so the seconds are divided by one plus the increases, as "Gadgets fire 20%-40% faster" divides a
 	// gadget's clock. 60% faster arms in 1/1.6 of a second. DELAYED FUSE'S EXTRA SECOND IS ADDED FIRST (ruled), so
 	// arming speed shortens the whole delay.
-	const float Seconds = (SkillTrapArmSeconds + SkillTrapTimingFigureOf(Player, TrapArmingSecondsAddedStat, TrapTags))
+	// A W8 TRAP STARTS FROM ITS ROW'S OWN `ArmingSeconds` WHEN IT STATES ONE (issue #2972, slice WS3), changed by every
+	// figure below as the machinery's second is: Proximity Mine's 0.5 s, Gut Wire's nought.
+	const float Stated = (Self && Self->bSkillTrapCastsItsOwnRow && Self->SkillTrapOwnRow.Params.TrapArmingSeconds >= 0.0f)
+		? Self->SkillTrapOwnRow.Params.TrapArmingSeconds
+		: SkillTrapArmSeconds;
+	const float Seconds = (Stated + SkillTrapTimingFigureOf(Player, TrapArmingSecondsAddedStat, TrapTags))
 		/ (1.0f + SkillTrapIncreasesOf(Player, TrapArmingSpeedStat, TrapTags));
 
 	// VOLATILE CASING: LESS FOR EACH OTHER TRAP STANDING, after the division, counted when this one is placed or rearmed,
@@ -3636,7 +3641,8 @@ void ACataclysmMinion::AnnounceTrapArmed()
 	Theirs->ActOnEvent(FName(TEXT("trap_armed")), &TrapTags, /*EventAmount=*/0.0f, /*bLanded=*/true, this);
 }
 
-float ACataclysmMinion::SkillTrapTriggerRadiusCmFor(const AActor* Player, const FGameplayTagContainer& TrapTags)
+float ACataclysmMinion::SkillTrapTriggerRadiusCmFor(const AActor* Player, const FGameplayTagContainer& TrapTags,
+													 float BaseCm)
 {
 	// "INCREASED TRIGGER RADIUS" IS A SIZE, so the radius is multiplied by one plus the increases. NOT the type row's
 	// reach, which `Spawn` lengthens by "Gadgets have 20%-40% increased attack range" because a trap carries
@@ -3650,8 +3656,55 @@ float ACataclysmMinion::SkillTrapTriggerRadiusCmFor(const AActor* Player, const 
 	// and no net reduction, the figure is the old one.
 	const UCataclysmAbilitySystemComponent* Theirs =
 		Cast<const UCataclysmAbilitySystemComponent>(UCataclysmTargeting::AbilitySystemOf(Player));
-	return SkillTrapTriggerRadiusCm
+	// AND FROM `BaseCm`, the constant of T2 for every trap but a W8 trap stating its row's own radius (issue #2972).
+	return BaseCm
 		* (Theirs ? Theirs->MultiplierForStatAgainst(FName(TrapTriggerRadiusStat), TrapTags, /*Target=*/nullptr) : 1.0f);
+}
+
+float ACataclysmMinion::SkillTrapBaseTriggerRadiusCm() const
+{
+	return bSkillTrapCastsItsOwnRow && SkillTrapOwnRow.Params.TrapTriggerRadiusCm > 0.0f
+		? SkillTrapOwnRow.Params.TrapTriggerRadiusCm
+		: SkillTrapTriggerRadiusCm;
+}
+
+bool ACataclysmMinion::SkillTrapStillCasts(const UCataclysmAbilitySystemComponent* Theirs) const
+{
+	// A W8 TRAP CASTS THE ROW IT HOLDS, which no conversion of a slot gave it, so taking a conversion off leaves it as it
+	// is (issue #2972). A converted slot's trap waits while its slot is no longer converted, as it always has.
+	return bSkillTrapCastsItsOwnRow || (Theirs && Theirs->SlotIsASkillTrap(SkillTrapSlot));
+}
+
+bool ACataclysmMinion::RowTrapCastsFromItsEnemy(const FCataclysmWeaponSkill& Row)
+{
+	if (Row.Shape == ECataclysmSkillShape::Projectile)
+	{
+		return false;
+	}
+
+	// A ROW THAT PULLS OR DRAGS CASTS FROM THE TRAP, NOT FROM ITS ENEMY. The coordinating session's ruling of
+	// 2026-11-28, under the owner's "Yes, make them distinct (Rec.)", for Snare Line's "the whip lashes out, drags it
+	// back to the trap and holds it there". WHY, found by reading: `TriggerSkillTrap` hands the triggering enemy's place
+	// to `StartPlayersSkillFromHere` as `CastFromPlace` when this answers true; that becomes the cast's
+	// `FreeRepeatOrigin`; and a pull goes toward `FreeRepeatOrigin` (`UCataclysmSkillTemplate::ApplyForcedMovementTo`
+	// to `UCataclysmSkillEffects::ApplyPullFrom`, the ruling of 2026-10-14 "a gadget's copy hauls its catch to the
+	// gadget"). So a Strike trap centred on its enemy would pull that enemy toward itself, a pull of no length. Answered
+	// false, `CastFromPlace` is null, the cast is made from the trap's own place, and the existing pull hauls its catch
+	// to the trap; the strike is then centred on the trap, so its radius must reach the enemy that set it off.
+	// READ AS `ApplyForcedMovementTo` READS IT: `ForcedMovement` is a comma list, each entry trimmed and compared with
+	// "Pull" or "Drag" ignoring case. NO OTHER ROW IS CHANGED: no other W8 row states a pull or a drag (Impaler, Gut
+	// Wire and Proximity Mine pin or hold nothing), and a Projectile casts from the trap already.
+	TArray<FString> Named;
+	Row.Params.ForcedMovement.ParseIntoArray(Named, TEXT(","), /*InCullEmpty=*/true);
+	for (const FString& One : Named)
+	{
+		const FString Verb = One.TrimStartAndEnd();
+		if (Verb.Equals(TEXT("Pull"), ESearchCase::IgnoreCase) || Verb.Equals(TEXT("Drag"), ESearchCase::IgnoreCase))
+		{
+			return false;
+		}
+	}
+	return true;
 }
 
 TArray<ACataclysmMinion*> ACataclysmMinion::SkillTrapsOf(const AActor* Player)
@@ -3949,7 +4002,8 @@ bool ACataclysmMinion::CreepTowardNearestEnemy(float Seconds)
 		return false;
 	}
 	// NOT WHILE AN ENEMY IS ALREADY WITHIN ITS TRIGGER RADIUS: then it goes off rather than moves.
-	const float Trigger = IsSkillTrap() ? SkillTrapTriggerRadiusCmFor(Player, TypeTags) : ReachCm;
+	const float Trigger =
+		IsSkillTrap() ? SkillTrapTriggerRadiusCmFor(Player, TypeTags, SkillTrapBaseTriggerRadiusCm()) : ReachCm;
 	if (!HostilesWithin(Trigger).IsEmpty())
 	{
 		return false;
@@ -4150,6 +4204,73 @@ ACataclysmMinion* ACataclysmMinion::PlaceSkillTrap(AActor* Player, ECataclysmAbi
 	return Placed;
 }
 
+ACataclysmMinion* ACataclysmMinion::PlaceRowTrap(AActor* Player, const FCataclysmWeaponSkill& Row,
+												 const FVector& Location)
+{
+	// THE SLOT IS THE KEY THE ROW SITS ON, or the one it was made for when it sits on none: `IsSkillTrap` asks for one,
+	// and the skill levels read a trap's slot.
+	const ECataclysmAbilitySlot Slot =
+		Row.Slot != ECataclysmAbilitySlot::None ? Row.Slot : UCataclysmWeaponSkills::DesignedSlotOf(Row);
+	if (!IsValid(Player) || Slot == ECataclysmAbilitySlot::None || !Row.Params.bPlacesTrap)
+	{
+		return nullptr;
+	}
+
+	// PRECISION PLACEMENT'S "You may only have one active trap at a time", as `PlaceSkillTrap` holds it: the oldest
+	// standing trap goes to make room.
+	const int32 MostActive = FMath::FloorToInt(TrapsMostActiveFor(Player));
+	if (MostActive > 0)
+	{
+		TArray<ACataclysmMinion*> Standing = SkillTrapsOf(Player);
+		for (int32 Index = 0; Index <= Standing.Num() - MostActive; ++Index)
+		{
+			Standing[Index]->Destroy();
+		}
+	}
+
+	// THE MACHINERY'S OWN TYPE ROW AND LIFE SPAN (T4), lengthened by the player's `minion_duration` rows naming its tags
+	// as every skill trap's is, and none at all under "Traps do not expire" (M2 (a)).
+	ACataclysmMinion* Placed =
+		Spawn(Player, Location, SkillTrapSeconds, /*bBurns=*/false, FString(SkillTrapTypeName));
+	if (!Placed)
+	{
+		return nullptr;
+	}
+	if (Placed->TypeName != SkillTrapTypeName || !Placed->IsTrap())
+	{
+		UE_LOG(LogCataclysm, Warning,
+			TEXT("The minion type '%s' is missing or is not a trap, so '%s' placed no trap. Run "
+				 "tools/generate_datatable_assets.py."), SkillTrapTypeName, *Row.Name);
+		Placed->Destroy();
+		return nullptr;
+	}
+	if (SkillTrapsDoNotExpireFor(Player))
+	{
+		Placed->SetLifeSpan(0.0f);
+	}
+
+	// THE ROW, HELD WHOLE AND NEVER A TRAP AGAIN, before the arming below reads its `ArmingSeconds`. NO RESERVE: the
+	// header says why.
+	Placed->SkillTrapSlot = Slot;
+	Placed->bSkillTrapCastsItsOwnRow = true;
+	Placed->SkillTrapOwnRow = Row;
+	Placed->SkillTrapOwnRow.Slot = Slot;
+	Placed->SkillTrapOwnRow.Params.bPlacesTrap = false;
+	Placed->BeginSkillTrapArming(SkillTrapArmingSecondsFor(Player, Placed->TypeTags, Placed));
+
+	// AND THE PLAYER IS TOLD, as `PlaceSkillTrap` tells it, with the trap's tags: `trap_placed`, `device_placed` and the
+	// placement Fervour. Not `NoteSkillTrapPlaced`: Trail of Wire copies "the last trap you placed" by its slot.
+	if (UCataclysmAbilitySystemComponent* Theirs =
+			Cast<UCataclysmAbilitySystemComponent>(UCataclysmTargeting::AbilitySystemOf(Player)))
+	{
+		const FGameplayTagContainer TrapTags = Placed->TypeTags;
+		Theirs->ActOnEvent(FName(TEXT("trap_placed")), &TrapTags, /*EventAmount=*/0.0f, /*bLanded=*/true, Placed);
+		Theirs->ActOnEvent(FName(TEXT("device_placed")), &TrapTags, /*EventAmount=*/0.0f, /*bLanded=*/true, Placed);
+		FCataclysmWarFervour::GainOnTrapPlaced(Theirs, TrapTags);
+	}
+	return Placed;
+}
+
 bool ACataclysmMinion::IsSkillTrap() const
 {
 	return SkillTrapSlot != ECataclysmAbilitySlot::None && IsTrap();
@@ -4164,6 +4285,12 @@ bool ACataclysmMinion::SkillTrapCastsAroundItsEnemy(ECataclysmAbilitySlot Slot)
 
 bool ACataclysmMinion::SkillTrapsSkill(FCataclysmWeaponSkill& Out) const
 {
+	// A W8 TRAP'S IS THE ROW IT HOLDS, taken when it was placed, whatever its slot holds now (issue #2972, slice WS3).
+	if (bSkillTrapCastsItsOwnRow)
+	{
+		Out = SkillTrapOwnRow;
+		return true;
+	}
 	const UCataclysmWeaponSlotsComponent* Slots =
 		IsValid(Summoner) ? Summoner->FindComponentByClass<UCataclysmWeaponSlotsComponent>() : nullptr;
 	const ECataclysmAbilitySlot Slot = SkillTrapSlot;
@@ -4205,13 +4332,14 @@ bool ACataclysmMinion::StepSkillTrap()
 	const UCataclysmAbilitySystemComponent* Theirs =
 		Cast<const UCataclysmAbilitySystemComponent>(UCataclysmTargeting::AbilitySystemOf(Player));
 	if (UCataclysmSkillEffects::CannotAct(this) || !IsValid(Player) || UCataclysmSkillEffects::IsDead(Player)
-		|| !Theirs || !Theirs->SlotIsASkillTrap(SkillTrapSlot))
+		|| !Theirs || !SkillTrapStillCasts(Theirs))
 	{
 		return false;
 	}
 
 	// THE FIRST ENEMY WITHIN ITS RADIUS, NEAREST FIRST (T2, M4), by the brain's measure along the floor.
-	const TArray<AActor*> Near = HostilesWithin(SkillTrapTriggerRadiusCmFor(Player, TypeTags));
+	const TArray<AActor*> Near =
+		HostilesWithin(SkillTrapTriggerRadiusCmFor(Player, TypeTags, SkillTrapBaseTriggerRadiusCm()));
 	return !Near.IsEmpty() && TriggerSkillTrap(Near[0]);
 }
 
@@ -4243,15 +4371,26 @@ bool ACataclysmMinion::TriggerSkillTrap(AActor* TriggeringEnemy, bool bEvenForAD
 	// no enemy, at this trap's own place (T11).
 	FCataclysmWeaponSkill AsTheTraps = Skill;
 	AsTheTraps.Tags.AddTag(TagOfATrap());
+	// AND NEVER A TRAP AGAIN: a row stating `PlacesTrap=1` (W8, issue #2972) is cast for what it does, its strike or its
+	// shot, and does not place another trap. A W8 trap holds its row with the flag already off; a converted slot that
+	// holds a W8 row casts that row's effect the same way.
+	AsTheTraps.Params.bPlacesTrap = false;
 	AActor* const Enemy = IsValid(TriggeringEnemy) ? TriggeringEnemy : nullptr;
 	const FVector Place = Enemy ? Enemy->GetActorLocation() : GetActorLocation();
 	// BY THE SENTENCE OF THE SLOT THE SKILL WAS MADE FOR, NOT THE KEY THE TRAP WAS PLACED FROM: ruled 2026-10-25 (Q-L3b,
 	// under O1), so an Ultimate on the Heavy key casts as the Ultimate's sentence says. Issue #837 layer 3.
 	const ECataclysmAbilitySlot SentenceSlot = UCataclysmWeaponSkills::DesignedSlotOf(Skill);
-	const bool bFromThePlace = !Enemy || SkillTrapCastsAroundItsEnemy(SentenceSlot);
+	// A W8 TRAP BY ITS ROW'S SHAPE INSTEAD, whatever its slot (issue #2972): a strike from the triggering enemy's place, a
+	// shot from the trap at that enemy, and a strike that pulls or drags from the trap, so it hauls to the trap
+	// (`RowTrapCastsFromItsEnemy`, ruled 2026-11-28). The slot sentences below are the converted slots'.
+	const bool bFromThePlace = !Enemy
+		|| (bSkillTrapCastsItsOwnRow ? RowTrapCastsFromItsEnemy(Skill) : SkillTrapCastsAroundItsEnemy(SentenceSlot));
 	// THE BASIC ATTACK AND THE HEAVY "FIRE ... AT THE NEAREST ENEMY" (ruled 2026-10-21): at the nearest living enemy now,
-	// which the triggering enemy usually is; the slots cast around it keep the triggering enemy.
-	AActor* const AimedAtEnemy = SkillTrapFiresAtTheNearestEnemy(SentenceSlot) ? SkillTrapNearestEnemyTo(Enemy) : Enemy;
+	// which the triggering enemy usually is; the slots cast around it keep the triggering enemy. A W8 TRAP KEEPS THE
+	// TRIGGERING ENEMY: its rows name "the first enemy" to come near, never the nearest.
+	AActor* const AimedAtEnemy = !bSkillTrapCastsItsOwnRow && SkillTrapFiresAtTheNearestEnemy(SentenceSlot)
+		? SkillTrapNearestEnemyTo(Enemy)
+		: Enemy;
 	// THE ENEMY THAT SET IT OFF, AND NOTHING TAKEN FROM IT YET: `ApplyHit` keeps what the cast's blows take from it, for
 	// the slow's ailment rule (the owner, 2026-10-21; a tenth of maximum health until the ruling of 2026-11-26, more than
 	// nought dealt since).
@@ -4610,7 +4749,7 @@ int32 ACataclysmMinion::SetOffSkillTrapsNear(AActor* Player, const FVector* Plac
 		{
 			return Fired.Get() == Each;
 		});
-		return bSetOffAlready || UCataclysmSkillEffects::CannotAct(Each) || !Theirs->SlotIsASkillTrap(Each->SkillTrapSlot)
+		return bSetOffAlready || UCataclysmSkillEffects::CannotAct(Each) || !Each->SkillTrapStillCasts(Theirs)
 			|| (bSparesTheArming && !Each->bSkillTrapArmed);
 	});
 	if (bNearestOnly && Place)
@@ -4632,7 +4771,8 @@ int32 ACataclysmMinion::SetOffSkillTrapsNear(AActor* Player, const FVector* Plac
 AActor* ACataclysmMinion::SkillTrapEnemyForAForcedTrigger() const
 {
 	// ITS OWN TRIGGER RADIUS, as its step measures it, nearest first and leaving out the dead.
-	const TArray<AActor*> Near = HostilesWithin(SkillTrapTriggerRadiusCmFor(Summoner.Get(), TypeTags));
+	const TArray<AActor*> Near =
+		HostilesWithin(SkillTrapTriggerRadiusCmFor(Summoner.Get(), TypeTags, SkillTrapBaseTriggerRadiusCm()));
 	return Near.IsEmpty() ? nullptr : Near[0];
 }
 
