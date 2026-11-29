@@ -79,9 +79,15 @@ ApplyError = death.ApplyError
 #: (`AllyRadius`, `AllySharePercent`, `AllyIncreasedDamage`, `AllyDamageTakenLess`, `AllyGadgetsOnly`; War Shout,
 #: Fortress, Phalanx Stance); P8, the caster's gadgets' health raised for the buff (`GadgetHealthPercent`, Phalanx
 #: Stance); P12, bonus damage on every hit of a share of maximum health (`HitBonusOfMaximumHealth`, Unchained Fury).
+#: Slice WS4c: P9, a killing blow's gore laying an ailment (`OnDeath=Gore`, `OnDeathAilment`, Skull Splitter); P15, a
+#: departure trap left only when the move passed an enemy (`DepartureTrapNeedsEnemyWithin`, Vanishing Trap); P16, a
+#: left trap with its own life that strikes each enemy once (`TrapLifeSeconds`, `TrapStrikesEach`); P17, a left trap's
+#: ailment (`TrapAilment`, `TrapAilmentMagnitude`); P18, a self buff's ring of traps (`LeavesTrapsInARing`,
+#: `RingRadius`); P19, the ring's magnitude held while the buff runs (`TrapMagnitudeWhileBuffRuns`); P20, the ring's
+#: standing traps set off as the buff ends (`TrapsGoOffAtEnd`) -- the last four Death by a Thousand Cuts'.
 BUILT = frozenset({"W1", "W2", "W3", "W4", "W5", "W12", "W10", "W6", "W11", "WallImpact", "ThrownRecall", "W9",
                    "HeavyArmour", "W8", "LeftTrap", "CastDelay", "Scatter", "P1", "P2", "P3", "P4", "P10", "P11",
-                   "P5", "P6", "P7", "P8", "P12"})
+                   "P5", "P6", "P7", "P8", "P12", "P9", "P15", "P16", "P17", "P18", "P19", "P20"})
 #: W12, a dash BACKWARD from where the player aims, joined during slice WS1: Recoil Dash's "propel yourself backward 6
 #: meters". The existing Blink goes toward the aim, which would make a 6 m gap-closer, shorter than every Movement skill
 #: before it, and three enemy designs are measured against the shortest gap-closer (`test_enemy_abilities.py`).
@@ -430,6 +436,51 @@ ROWS: tuple[WarRow, ...] = (
            "Duration=6; Immune=Stun, Slow, Displacement; EveryBlow=1; Ailment=Bleed; AilmentChance=50; "
            "HitBonusOfMaximumHealth=10",
            needs=("W1", "P12")),
+    # ---- Slice WS4c (the WS4 plan, accepted 2026-11-29): the owner's "Build all as written" for Skull Splitter, Vanishing
+    # Trap and Death by a Thousand Cuts, and "Accept, minions=allies" for Bladestorm, whose sentence is the coordinating
+    # session's CONFIRMED SENTENCES of 2026-11-29, verbatim. The other three sentences are unchanged.
+    # SKULL SPLITTER, as written: "Wind up for 0.5 seconds" is a forced wind-up, `ChargeTime=0.5` with no
+    # `MinDamagePercent`, which roots and cannot be let go early, as Warlord's Decree's channel is; "a single catastrophic
+    # overhead blow dealing 500% weapon damage to a single target" is the cell's 500 and one target, in the Axe Heavy's
+    # cone (Cleaving Blow's 2.5 m and 60 degrees, a judgement); "If the blow kills the target it explodes in a shower of
+    # gore that applies bleed at 15 times its normal damage to all enemies within 5 meters" is P9, read off the killing
+    # blow's record, the dying creature excluded, a tick passed over. The row states no `Ailment`: the sentence gives the
+    # blow none, and the blow's own bleed could never land on what it killed (the plan's section 3, ruled).
+    WarRow("Axe", "Ultimate", "Strike",
+           "ChargeTime=0.5; Radius=2.5; Angle=60; MaxTargets=1; OnDeath=Gore; OnDeathAilment=Bleed; "
+           "OnDeathAilmentMagnitude=15; OnDeathRange=5",
+           needs=("P9",)),
+    # VANISHING TRAP, as written, by the coordinating session's three ruled readings of 2026-11-29: a blink of 12 m (the
+    # sentence's); "through or past an enemy" is an enemy within 1.5 m of the line from departure to arrival (P15); "for 4
+    # seconds" is the trap standing 4 s from placement, armed at once (`ArmingSeconds=0`, P16); "triggers on any enemy that
+    # walks over it" is each enemy struck once by a 1 m blast centred on it and capped to it, the trap staying until its
+    # 4 s end (P16); "applies bleed" is the trap's own `TrapAilment` (P17). "Walks over it" is a trigger radius of 1.5 m,
+    # Gut Wire's (a judgement, as WS3's). The blink states no `Radius`: "Instantly teleport" strikes nobody (a judgement).
+    WarRow("Dagger", "Movement", "Movement",
+           "Mode=Blink; Range=12; LeavesTrapAtDeparture=1; DepartureTrapNeedsEnemyWithin=1.5; TrapBlastRadius=1; "
+           "TriggerRadius=1.5; ArmingSeconds=0; TrapLifeSeconds=4; TrapStrikesEach=1; TrapAilment=Bleed",
+           needs=("LeftTrap", "P15", "P16", "P17")),
+    # DEATH BY A THOUSAND CUTS, as written, by the coordinating session's ruling of 2026-11-29: five mines in a ring of
+    # 3 m round the caster (a judgement), each Proximity Mine's 3 m blast and 0.5 s arming (judgements copied); "30%
+    # increased evasion chance" for 5 s is W6's `evasion:increased:30`; a mine set off during the frenzy lays bleed at
+    # double (P17, P19), and the mines still standing as it ends go off together at bleed's normal damage (P19, P20);
+    # 80% DAMAGE A MINE, so the five come to the Ultimate slot's 400% (ruled, as Artillery Barrage's 22% a bolt).
+    WarRow("Dagger", "Ultimate", "SelfBuff",
+           "Duration=5; Grants=evasion:increased:30; LeavesTrapsInARing=5; RingRadius=3; TrapBlastRadius=3; "
+           "ArmingSeconds=0.5; TrapAilment=Bleed; TrapAilmentMagnitude=2; TrapMagnitudeWhileBuffRuns=1; "
+           "TrapsGoOffAtEnd=1",
+           needs=("W6", "LeftTrap", "P17", "P18", "P19", "P20"),
+           damage=(None, 80.0)),
+    # BLADESTORM: the sentence the coordinating session CONFIRMED on 2026-11-29, verbatim. "Channel to spin" is a spin of
+    # a fixed 3 s striking every 0.5 s, Annihilator's (a judgement: the Strike spin is not held by the key); "within melee
+    # range" is 3 m all round, the Sword Heavy's reach (a judgement); "removes 20% of the target's armor for 6 seconds, up
+    # to 100%" is W3's stacking `ArmourRemoved=20` for 6 s with a cap of 5 stacks, which is the 100%.
+    WarRow("Sword", "Ultimate", "Strike",
+           "Radius=3; Angle=360; Duration=3; Interval=0.5; Ailment=Bleed; ArmourRemoved=20; ArmourRemovedDuration=6; "
+           "ArmourRemovedCap=5",
+           needs=("W3",),
+           reword=("Each strike applies bleed. Enemies hit 5 or more times have all their armor stripped for 6 seconds.",
+                   "Each strike applies bleed and removes 20% of the target's armor for 6 seconds, up to 100%.")),
 )
 
 

@@ -2724,6 +2724,13 @@ void UCataclysmSelfBuffSkill::ActivateAbility(
 	BlockedDamageReflected = 0.0f;
 	HelpAlliesAtTheCast(Lasts);
 
+	// AND A ROW THAT LEAVES TRAPS IN A RING LEAVES THEM NOW, ONCE, round where the use is cast: the War Dagger's Death by a
+	// Thousand Cuts, "Scatter 5 proximity mines in a ring around yourself" (slice WS4c, issue #2972, P18). After the
+	// grants, as the sentence orders "scatter ... and enter a frenzied evasive state" with nothing between them. What is
+	// left of the ring is ended in `EndAbility` (P19, P20).
+	RingTrapsThisCast.Reset();
+	LeaveTrapsInARing();
+
 	// AND A BONUS SCALING BY THE FERVOUR HELD FOLLOWS IT FOR AS LONG AS THE BUFF RUNS. Issue #2885, the Death draft's
 	// N7, slice DS3: the Sword's Cold Blood, "your hits deal 1% more damage for every 4 Fervour you hold". "Hold" is
 	// now, so the bonus granted above is put back each time the pool crosses a whole point, unlike Burning Wrath's
@@ -2830,6 +2837,10 @@ void UCataclysmSelfBuffSkill::EndAbility(
 	LiftGrants();
 	// AND WHAT IT LAID ON ITS ALLIES AT THE CAST, for the same reason, a gadget's raised health lowered again (slice WS4b).
 	LetAlliesGo();
+	// AND THE RING OF TRAPS IT LEFT, AFTER THE GRANTS ARE LIFTED: each still standing set back to its ailment's normal
+	// damage, then set off where it stands, as the row says (slice WS4c, P19 and P20). Death by a Thousand Cuts' "When the
+	// frenzy ends, any remaining mines detonate simultaneously", a cancel included.
+	EndTheRing();
 	LastsThisCast = 0.0f;
 
 	// AND THE REPEAT STOPS FOR THE SAME REASON. A looping timer left running
@@ -3807,6 +3818,132 @@ float UCataclysmSelfBuffSkill::HealthAddedTo(const AActor* Ally) const
 		}
 	}
 	return 0.0f;
+}
+
+FVector UCataclysmSelfBuffSkill::RingTrapPoint(const FVector& Centre, const FVector& Facing, float RadiusCm, int32 Index,
+											   int32 Count)
+{
+	// ALONG THE FLOOR, THE FIRST ALONG THE FACING, THE REST EVENLY ROUND (slice WS4c, P18; "in a ring around yourself").
+	FVector Flat(Facing.X, Facing.Y, 0.0f);
+	if (!Flat.Normalize())
+	{
+		Flat = FVector(1.0f, 0.0f, 0.0f);
+	}
+	const float First = FMath::Atan2(Flat.Y, Flat.X);
+	const float Angle = First + 2.0f * UE_PI * static_cast<float>(Index) / static_cast<float>(FMath::Max(1, Count));
+	return Centre + FVector(FMath::Cos(Angle), FMath::Sin(Angle), 0.0f) * RadiusCm;
+}
+
+int32 UCataclysmSelfBuffSkill::RingTrapsStanding() const
+{
+	int32 Standing = 0;
+	for (const TWeakObjectPtr<ACataclysmMinion>& Each : RingTrapsThisCast)
+	{
+		const ACataclysmMinion* Trap = Each.Get();
+		Standing += IsValid(Trap) && !Trap->IsActorBeingDestroyed() ? 1 : 0;
+	}
+	return Standing;
+}
+
+void UCataclysmSelfBuffSkill::LeaveTrapsInARing()
+{
+	AActor* Self = Avatar();
+	if (!Self || Params.LeavesTrapsInARing <= 0 || Params.RingRadiusCm <= 0.0f)
+	{
+		return;
+	}
+
+	// ROUND WHERE THE USE IS CAST, the caster's own place for a press, THE FIRST ALONG THE AIM, or the way the caster faces
+	// when there is no aim to read. THE ROW'S OWN RADIUS, not widened by area of effect, as a left trap's blast is not (a
+	// judgement). Each trap is the row's own blast (`RowForALeftTrap`), placed as every left trap is (`LeaveTrapAt`).
+	const FVector Centre = CastOrigin();
+	FVector Facing = AimPoint() - Centre;
+	Facing.Z = 0.0f;
+	if (Facing.IsNearlyZero())
+	{
+		Facing = Self->GetActorForwardVector();
+	}
+	for (int32 Index = 0; Index < Params.LeavesTrapsInARing; ++Index)
+	{
+		if (ACataclysmMinion* Left =
+				LeaveTrapAt(RingTrapPoint(Centre, Facing, Params.RingRadiusCm, Index, Params.LeavesTrapsInARing)))
+		{
+			RingTrapsThisCast.Add(TWeakObjectPtr<ACataclysmMinion>(Left));
+		}
+	}
+}
+
+void UCataclysmSelfBuffSkill::EndTheRing()
+{
+	if (RingTrapsThisCast.IsEmpty())
+	{
+		return;
+	}
+
+	// TAKEN OUT FIRST, so an end reached again from inside a trap's cast finds nothing left to end.
+	TArray<TWeakObjectPtr<ACataclysmMinion>> Ring = MoveTemp(RingTrapsThisCast);
+	RingTrapsThisCast.Reset();
+
+	// NOTHING IS SET OFF WHILE THE WORLD IS BEING TORN DOWN: an ability ended by that is no frenzy ending.
+	const UWorld* World = GetWorld();
+	if (!World || World->bIsTearingDown)
+	{
+		return;
+	}
+
+	// P19, THE MAGNITUDE HELD ONLY WHILE THE BUFF RAN: every trap of the ring still standing goes back to its ailment's
+	// normal damage, before any of them goes off. Death by a Thousand Cuts' "Each mine that detonates during the frenzy
+	// applies bleed at double its normal damage", read by the coordinating session's ruling of 2026-11-29: the mines set
+	// off as the frenzy ends lay it at its normal damage. In place of the plan's pointer from each trap to the buff that
+	// placed it: the buff writes the figure onto its own traps as it ends, which says the same with nothing to look up.
+	for (const TWeakObjectPtr<ACataclysmMinion>& Each : Ring)
+	{
+		ACataclysmMinion* Trap = Each.Get();
+		if (Params.bTrapMagnitudeWhileBuffRuns && IsValid(Trap) && !Trap->IsActorBeingDestroyed())
+		{
+			Trap->SkillTrapOwnRow.Params.AilmentMagnitude = 1.0f;
+		}
+	}
+
+	// P20, THE REST GO OFF TOGETHER, each once where it stands, armed or not, and is gone.
+	if (!Params.bTrapsGoOffAtEnd)
+	{
+		return;
+	}
+
+	// NOW, OR ON THE NEXT TICK WHILE THE CASTER'S ABILITY LIST IS LOCKED: a cancel (`CancelAbilityHandle`) and an end
+	// inside another activation hold the engine's list lock, under which a trap's cast is a deferred grant that
+	// `UCataclysmTriggeredSkill::Trigger` refuses (#2472), so every mine would be refused and left standing. Still all
+	// together, a tick later. A judgement of slice WS4c. The magnitudes above are already set back, so a mine an enemy
+	// sets off in between lays bleed at its normal damage, as one going off at the end does.
+	const UCataclysmAbilitySystemComponent* Own =
+		Cast<UCataclysmAbilitySystemComponent>(GetAbilitySystemComponentFromActorInfo());
+	if (Own && Own->AbilityListIsLocked())
+	{
+		const FString Named = SkillName;
+		World->GetTimerManager().SetTimerForNextTick(FTimerDelegate::CreateLambda([Ring, Named]()
+		{
+			SetOffTheRing(Ring, Named);
+		}));
+		return;
+	}
+	SetOffTheRing(Ring, SkillName);
+}
+
+int32 UCataclysmSelfBuffSkill::SetOffTheRing(const TArray<TWeakObjectPtr<ACataclysmMinion>>& Ring, const FString& Named)
+{
+	int32 WentOff = 0;
+	for (const TWeakObjectPtr<ACataclysmMinion>& Each : Ring)
+	{
+		ACataclysmMinion* Trap = Each.Get();
+		if (IsValid(Trap) && !Trap->IsActorBeingDestroyed() && Trap->GoOffWhereItStands())
+		{
+			++WentOff;
+		}
+	}
+	UE_LOG(LogCataclysm, Log, TEXT("%s ended: %d of the %d traps it left in its ring were still standing and went off."),
+		   *Named, WentOff, Ring.Num());
+	return WentOff;
 }
 
 void UCataclysmSelfBuffSkill::HelpAlliesAtTheCast(float Lasts)
@@ -4924,7 +5061,15 @@ void UCataclysmMovementSkill::ActivateAbility(
 	// WS3), Grapple's "leaving a trip mine at your departure point". AT `Start`, where the caster stood when the use was
 	// made, and NOT where it arrived. Placed now that the caster has gone, so the trap was never in the mover's way, and
 	// before the arrival's blow, which it plays no part in. Its cast is the row's own small blast (`RowForALeftTrap`).
-	if (Params.bLeavesTrapAtDeparture)
+	// AND ONLY WHEN THE MOVE PASSED AN ENEMY, FOR A ROW THAT SAYS SO: the War Dagger's Vanishing Trap, "If you teleport
+	// through or past an enemy" (slice WS4c, P15; ruled: an enemy within 1.5 m of the line). THE LINE IS FROM `Start` TO
+	// WHERE THE CASTER ARRIVED, not where it aimed, so a move a wall stopped short asks about the path it covered. Asked
+	// now, after the move and before the arrival's blow, so every enemy that stood on the path is still standing there and
+	// alive. Measured as a charge's line is (`FindEnemiesInLine`), along the floor, the ends clamped.
+	const bool bPassedAnEnemy = Params.DepartureTrapNeedsEnemyWithinCm <= 0.0f
+		|| !UCataclysmTargeting::FindEnemiesInLine(GetWorld(), Self, Start, ArrivedAt,
+												   Params.DepartureTrapNeedsEnemyWithinCm, /*MaxTargets=*/1).IsEmpty();
+	if (Params.bLeavesTrapAtDeparture && bPassedAnEnemy)
 	{
 		DepartureTrapLeft = LeaveTrapAt(Start);
 	}

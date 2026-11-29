@@ -70,6 +70,32 @@ public:
 	static int32 BurstFromDying(AActor* Dying);
 
 	/**
+	 * THE WAR WEAPON SKILLS' SLICE WS4c (issue #2972, the WS4 plan's P9): a creature A SKILL'S OWN BLOW kills explodes in
+	 * gore, when that skill's row states `OnDeath=Gore` beside `OnDeathAilment`, its magnitude and `OnDeathRange`: the
+	 * named ailment is laid at the magnitude on every enemy of the caster within the range of where it fell, and answers
+	 * how many it was laid on. The War Axe's Skull Splitter, "If the blow kills the target it explodes in a shower of gore
+	 * that applies bleed at 15 times its normal damage to all enemies within 5 meters".
+	 *
+	 * WHY IT IS NOT `BurstFromDying`, found by reading (the WS4 plan's section 3, its test plan ruled 2026-11-29): a blow's
+	 * damage and the death it causes come first, inside `UCataclysmSkillEffects::ApplyHit` -- `NotifyIfHealthReachedZero`,
+	 * `HandleDeath`, `UCataclysmSkillEffects::MarkDead` -- and only afterwards does the blow lay its own `Ailment`, which
+	 * `UCataclysmAilments::BlowCanCarryABleed` refuses on a corpse. So a wound the killing blow laid never runs on what it
+	 * killed, and `OnDeath=Burst`, which reads a running wound, can never fire on a killing blow. This reads THE KILLING
+	 * BLOW'S RECORD instead, as `UCataclysmKillFervour::PayForTheKillingBlow` reads it: on record, `KillingBlowDamage`
+	 * above nought, NOT A TICK (so a creature the gore's own bleed kills sets off no second gore), not a share struck at
+	 * an ally.
+	 *
+	 * CALLED FROM `MarkDead` BESIDE THE KILL'S FERVOUR, before the death is recorded, so the dying creature is excluded
+	 * from the search BY NAME, as `BurstFromDying` excludes it. Judgements of slice WS4c: the explosion deals no damage of
+	 * its own (the sentence gives it only the bleed); the ailment is laid in the caster's name and the skill's, whatever
+	 * the neighbour's energy shield, as a ground's ailment is, since no blow carries it; the range is the row's own, not
+	 * widened by area of effect, as no death blast's is; the caster must still be here and the dying creature's enemy.
+	 *
+	 * @return the enemies the ailment was laid on: nought for every death but one a stating skill's blow dealt
+	 */
+	static int32 GoreFromDying(AActor* Dying);
+
+	/**
 	 * The skill whose wound `Dying` carries and whose row bursts it, or null: the test `BurstFromDying` makes before
 	 * it deals anything. Public so a test can ask without a death.
 	 */

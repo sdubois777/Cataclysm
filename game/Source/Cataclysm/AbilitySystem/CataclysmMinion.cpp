@@ -4230,8 +4230,11 @@ ACataclysmMinion* ACataclysmMinion::PlaceRowTrap(AActor* Player, const FCataclys
 
 	// THE MACHINERY'S OWN TYPE ROW AND LIFE SPAN (T4), lengthened by the player's `minion_duration` rows naming its tags
 	// as every skill trap's is, and none at all under "Traps do not expire" (M2 (a)).
-	ACataclysmMinion* Placed =
-		Spawn(Player, Location, SkillTrapSeconds, /*bBurns=*/false, FString(SkillTrapTypeName));
+	// OR THE ROW'S OWN LIFE, slice WS4c (issue #2972, P16): Vanishing Trap's "for 4 seconds", lengthened by the same rows,
+	// and NOT made endless by "Traps do not expire", because the sentence states the window (a judgement).
+	const bool bRowStatesItsLife = Row.Params.TrapLifeSeconds > 0.0f;
+	ACataclysmMinion* Placed = Spawn(Player, Location, bRowStatesItsLife ? Row.Params.TrapLifeSeconds : SkillTrapSeconds,
+									 /*bBurns=*/false, FString(SkillTrapTypeName));
 	if (!Placed)
 	{
 		return nullptr;
@@ -4244,7 +4247,7 @@ ACataclysmMinion* ACataclysmMinion::PlaceRowTrap(AActor* Player, const FCataclys
 		Placed->Destroy();
 		return nullptr;
 	}
-	if (SkillTrapsDoNotExpireFor(Player))
+	if (SkillTrapsDoNotExpireFor(Player) && !bRowStatesItsLife)
 	{
 		Placed->SetLifeSpan(0.0f);
 	}
@@ -4340,7 +4343,58 @@ bool ACataclysmMinion::StepSkillTrap()
 	// THE FIRST ENEMY WITHIN ITS RADIUS, NEAREST FIRST (T2, M4), by the brain's measure along the floor.
 	const TArray<AActor*> Near =
 		HostilesWithin(SkillTrapTriggerRadiusCmFor(Player, TypeTags, SkillTrapBaseTriggerRadiusCm()));
+
+	// OR, FOR A TRAP THAT STRIKES EACH ENEMY ONCE, EVERY ENEMY WITHIN IT NOT YET STRUCK, each once, nearest first: the War
+	// weapon skills' slice WS4c (issue #2972, P16), Vanishing Trap's "triggers on any enemy that walks over it". In one
+	// step, so two enemies arriving together are both struck; the trap stays (`TriggerSkillTrap` does not use it up).
+	if (SkillTrapStrikesEachEnemyOnce())
+	{
+		bool bStruckAny = false;
+		for (AActor* One : Near)
+		{
+			if (IsActorBeingDestroyed())
+			{
+				break;
+			}
+			if (IsValid(One) && !SkillTrapHasStruck(One) && TriggerSkillTrap(One))
+			{
+				bStruckAny = true;
+			}
+		}
+		return bStruckAny;
+	}
 	return !Near.IsEmpty() && TriggerSkillTrap(Near[0]);
+}
+
+bool ACataclysmMinion::SkillTrapStrikesEachEnemyOnce() const
+{
+	return bSkillTrapCastsItsOwnRow && SkillTrapOwnRow.Params.bTrapStrikesEach;
+}
+
+bool ACataclysmMinion::SkillTrapHasStruck(const AActor* Enemy) const
+{
+	return Enemy && SkillTrapEnemiesStruck.ContainsByPredicate(
+		[Enemy](const TWeakObjectPtr<AActor>& Struck) { return Struck.Get() == Enemy; });
+}
+
+bool ACataclysmMinion::GoOffWhereItStands()
+{
+	if (!IsSkillTrap() || IsActorBeingDestroyed())
+	{
+		return false;
+	}
+	// AT ITS OWN PLACE, WITH NO ENEMY (T11): `TriggerSkillTrap` casts from here when it is handed none, armed or not.
+	if (!TriggerSkillTrap(/*TriggeringEnemy=*/nullptr))
+	{
+		return false;
+	}
+	// AND SPENT, whatever kept it: a rearm chance or Reinforced Housing leaves a triggered trap standing, and "any
+	// remaining mines detonate" spends them (slice WS4c, P20; a judgement).
+	if (!IsActorBeingDestroyed())
+	{
+		Destroy();
+	}
+	return true;
 }
 
 bool ACataclysmMinion::TriggerSkillTrap(AActor* TriggeringEnemy, bool bEvenForADeadPlayer)
@@ -4455,6 +4509,16 @@ bool ACataclysmMinion::TriggerSkillTrap(AActor* TriggeringEnemy, bool bEvenForAD
 	// AND THE TAUNTS IT HOLDS END, "until the trap goes off" (Baited, V4a, ruled 2026-11-25): a trap that rearms below is
 	// not destroyed, so its taunts would otherwise run on. A used-up trap's would end by themselves.
 	UCataclysmTaunt::EndTauntsBy(this);
+
+	// OR IT IS NOT USED UP AT ALL: a trap that strikes each enemy once keeps the enemy it struck and stands, armed, until
+	// its life ends. The War weapon skills' slice WS4c (issue #2972, P16), Vanishing Trap's blade trap, "triggers on any
+	// enemy that walks over it for 4 seconds". ONLY FOR A TRIGGERING BY AN ENEMY: one set off with none (a set-off at its
+	// own place) has struck nobody in particular and is used up below as any trap is.
+	if (Enemy && SkillTrapStrikesEachEnemyOnce() && !IsActorBeingDestroyed())
+	{
+		SkillTrapEnemiesStruck.AddUnique(TWeakObjectPtr<AActor>(Enemy));
+		return true;
+	}
 
 	// OR IT REARMS, "Triggered traps have a 25%-50% chance to reset and rearm instead of being consumed" (traps layer 4,
 	// F1 to F3): ROLLED AT EVERY TRIGGER, after the event above, which is raised at every trigger. A trap that passes

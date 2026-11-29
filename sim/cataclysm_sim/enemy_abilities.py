@@ -107,7 +107,11 @@ SHAPE_PARAMS: dict[str, tuple[str, ...]] = {
                # Executioner's Arc's execute and gated stagger, and a share of
                # armour each blow ignores, joined on 2026-11-29 with slice WS4a
                # (issue #2972). No enemy ability uses them.
-               "KillsBelowPercent", "StaggerAbovePercent", "ArmourIgnored"),
+               "KillsBelowPercent", "StaggerAbovePercent", "ArmourIgnored",
+               # Skull Splitter's gore, the ailment a killing blow's explosion
+               # lays, joined on 2026-11-29 with slice WS4c (issue #2972). No
+               # enemy ability uses it.
+               "OnDeathAilment", "OnDeathAilmentMagnitude"),
     # A PROJECTILE MAY REPEAT since 2026-09-01. Butcher's Bill throws thirty
     # axes over ten seconds, which needs the Count, Duration and Interval a
     # Summon has always had. No enemy ability uses them on a projectile yet.
@@ -168,7 +172,15 @@ SHAPE_PARAMS: dict[str, tuple[str, ...]] = {
                  "AllyRadius", "AllySharePercent", "AllyDamageTakenLess",
                  "AllyGadgetsOnly", "GadgetHealthPercent",
                  "StoresBlockedDamage", "ReflectsBlockedPercent",
-                 "HitBonusOfMaximumHealth"),
+                 "HitBonusOfMaximumHealth",
+                 # A ring of traps left at the cast, their own ailment, its
+                 # magnitude held while the buff runs and the rest set off when
+                 # it ends, joined the same day with slice WS4c (issue #2972,
+                 # Death by a Thousand Cuts). No enemy ability uses them.
+                 "LeavesTrapsInARing", "RingRadius", "TrapBlastRadius",
+                 "TriggerRadius", "ArmingSeconds", "TrapAilment",
+                 "TrapAilmentMagnitude", "TrapMagnitudeWhileBuffRuns",
+                 "TrapsGoOffAtEnd"),
     # `MaxTargets` JOINED ON 2026-09-01, and the engine had always read it: all
     # three movement modes that hit anything hand it straight to the targeting
     # search. The Spear's Nail Down impales "the first enemy you reach" where the
@@ -188,7 +200,15 @@ SHAPE_PARAMS: dict[str, tuple[str, ...]] = {
                  "SetsOffTrapsWithin",
                  # A trap left at the departure point joined with slice WS3
                  # (Grapple). No enemy ability leaves a trap.
-                 "LeavesTrapAtDeparture", "TrapBlastRadius"),
+                 "LeavesTrapAtDeparture", "TrapBlastRadius",
+                 # A departure trap left only when the move passed an enemy,
+                 # standing its own life, striking each enemy once and laying
+                 # its own ailment, with W8's two figures, joined with slice
+                 # WS4c (issue #2972, Vanishing Trap). No enemy ability leaves
+                 # a trap.
+                 "TriggerRadius", "ArmingSeconds", "DepartureTrapNeedsEnemyWithin",
+                 "TrapLifeSeconds", "TrapStrikesEach", "TrapAilment",
+                 "TrapAilmentMagnitude"),
     # `Taunts` joined on 2026-11-24 with the Death skills (issue #2885, the
     # Crossbow draft's C3) on Summon and Deployable: what a row raises or places
     # taunts the enemies within the row's Radius of it. No enemy ability uses it.

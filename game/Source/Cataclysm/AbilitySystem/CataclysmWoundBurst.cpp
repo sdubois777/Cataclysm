@@ -2,7 +2,10 @@
 
 #include "AbilitySystem/CataclysmWoundBurst.h"
 
+// The killing blow's record, read by `GoreFromDying` as `UCataclysmKillFervour::PayForTheKillingBlow` reads it.
+#include "AbilitySystem/CataclysmAbilitySystemComponent.h"
 #include "AbilitySystem/CataclysmAilments.h"
+#include "AbilitySystem/CataclysmCombatEvents.h"
 #include "AbilitySystem/CataclysmSkillEffects.h"
 #include "AbilitySystem/CataclysmSkillShape.h"
 #include "AbilitySystem/CataclysmSkillTemplate.h"
@@ -141,4 +144,73 @@ int32 UCataclysmWoundBurst::BurstFromDying(AActor* Dying)
 		*GetNameSafe(Dying), *Skill->SkillName, Damage, Skill->Params.BurstPercentOfMaximumHealth, Maximum, Struck,
 		Skill->Params.OnDeathRangeCm / 100.0f);
 	return Struck;
+}
+
+int32 UCataclysmWoundBurst::GoreFromDying(AActor* Dying)
+{
+	const UCataclysmAbilitySystemComponent* Theirs =
+		IsValid(Dying) ? Cast<UCataclysmAbilitySystemComponent>(UCataclysmTargeting::AbilitySystemOf(Dying)) : nullptr;
+	if (!Theirs)
+	{
+		return 0;
+	}
+
+	// THE BLOW THAT KILLED, AND A BLOW RATHER THAN A TICK, read as the kill's Fervour reads it. A TICK IS PASSED OVER, so
+	// a creature the gore's own bleed kills -- the bleed names this skill -- sets off no second gore (slice WS4c, P9).
+	const FCataclysmLastBlow& Blow = Theirs->GetLastBlow();
+	if (!Blow.IsOnRecord() || Blow.KillingBlowDamage <= 0.0f || Blow.bDamageOverTime || Blow.bAreaSkillShareOnAnAlly)
+	{
+		return 0;
+	}
+	const UCataclysmSkillTemplate* Skill = Cast<const UCataclysmSkillTemplate>(Blow.Skill.Get());
+	if (!Skill || !Skill->Params.OnDeath.Equals(TEXT("Gore"), ESearchCase::IgnoreCase)
+		|| Skill->Params.OnDeathRangeCm <= 0.0f)
+	{
+		// The ordinary case: every death but one a stating skill's blow dealt.
+		return 0;
+	}
+	const FCataclysmAilmentKind* Kind = UCataclysmAilments::KindNamedInASkillRow(Skill->Params.OnDeathAilment);
+	if (!Kind)
+	{
+		UE_LOG(LogCataclysm, Warning, TEXT("'%s' states OnDeath=Gore and OnDeathAilment=%s, which names no ailment, so "
+										   "its gore lays nothing."), *Skill->SkillName, *Skill->Params.OnDeathAilment);
+		return 0;
+	}
+
+	// ITS CASTER, STILL HERE, AND THE DYING CREATURE'S ENEMY: asked of the teams, since a creature being marked dead is no
+	// target to `UCataclysmTargeting::IsHostileTo`.
+	AActor* Caster = Skill->GetAvatarActorFromActorInfo();
+	if (!IsValid(Caster) || UCataclysmTeams::AttitudeBetween(Caster, Dying) != ETeamAttitude::Hostile)
+	{
+		return 0;
+	}
+
+	// EVERY ENEMY OF THE CASTER'S WITHIN THE ROW'S OWN REACH OF WHERE IT FELL, THE DYING CREATURE EXCLUDED BY NAME: it is
+	// not dead yet to the search. "All enemies within 5 meters" are those around it, not it.
+	TArray<AActor*> Caught = UCataclysmTargeting::FindEnemiesInSphere(
+		Dying->GetWorld(), Caster, Dying->GetActorLocation(), Skill->Params.OnDeathRangeCm);
+	Caught.Remove(Dying);
+
+	// AT THE ROW'S MAGNITUDE, the ailment's normal damage where it states none, IN THE CASTER'S NAME AND THE SKILL'S, so
+	// every tick names Skull Splitter. No damage of the explosion's own: the sentence gives it only the bleed.
+	const float Magnitude =
+		Skill->Params.OnDeathAilmentMagnitude > 0.0f ? Skill->Params.OnDeathAilmentMagnitude : 1.0f;
+	int32 Laid = 0;
+	for (AActor* Near : Caught)
+	{
+		if (!IsValid(Near) || UCataclysmSkillEffects::IsDead(Near))
+		{
+			continue;
+		}
+		if (UCataclysmAilments::Apply(Caster, Near, *Kind, Magnitude, Skill))
+		{
+			++Laid;
+		}
+	}
+
+	UE_LOG(LogCataclysm, Display,
+		TEXT("%s's blow killed %s, which exploded in gore: %s at %.1f times laid on %d within %.1f m."),
+		*Skill->SkillName, *GetNameSafe(Dying), *Skill->Params.OnDeathAilment, Magnitude, Laid,
+		Skill->Params.OnDeathRangeCm / 100.0f);
+	return Laid;
 }

@@ -1789,6 +1789,33 @@ public:
 	 */
 	bool TriggerSkillTrap(AActor* TriggeringEnemy, bool bEvenForADeadPlayer = false);
 
+	/**
+	 * THE WAR WEAPON SKILLS' SLICE WS4c (issue #2972, the WS4 plan's P16): whether this is a W8 trap whose row says it
+	 * strikes each enemy once and is not used up (`TrapStrikesEach=1`, copied by `UCataclysmSkillTemplate::
+	 * RowForALeftTrap`). Its step sets it off for every enemy within its trigger radius it has not yet struck, each once;
+	 * a triggering by an enemy leaves it standing and armed, the enemy kept in `SkillTrapEnemiesStruck`; it ends when its
+	 * life does. Vanishing Trap's blade trap.
+	 */
+	bool SkillTrapStrikesEachEnemyOnce() const;
+
+	/** The enemies a trap that strikes each once has struck, each once (P16). Empty for every other trap. Read by tests. */
+	TArray<TWeakObjectPtr<AActor>> SkillTrapEnemiesStruck;
+
+	/** Whether this trap has already struck `Enemy` (P16). */
+	bool SkillTrapHasStruck(const AActor* Enemy) const;
+
+	/**
+	 * THE WAR WEAPON SKILLS' SLICE WS4c (issue #2972, P20): set this skill trap off where it stands, with no enemy
+	 * setting it off (`TriggerSkillTrap` with none, which casts at the trap's own place, T11), and make sure it is gone
+	 * afterwards: a trap a rearm chance or Reinforced Housing would keep standing is destroyed here, because "any remaining
+	 * mines detonate" spends them (a judgement). A trap whose cast cannot start (its player dead, its skill uncastable)
+	 * is left standing, as a trap that cannot cast is everywhere else. Called by `UCataclysmSelfBuffSkill::EndAbility` for
+	 * Death by a Thousand Cuts' mines; public so a test can drive it.
+	 *
+	 * @return whether the cast started
+	 */
+	bool GoOffWhereItStands();
+
 	/** Its age at which it arms, set when it is placed. */
 	float SkillTrapArmsAtAgeSeconds = 0.0f;
 

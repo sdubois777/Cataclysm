@@ -1203,6 +1203,8 @@ protected:
 	 * the trap's: `TrapBlastRadius` all round (Angle 360, centred on the enemy that sets it off, as every W8 Strike trap's
 	 * is), and W8's `TriggerRadius` and `ArmingSeconds` when the row states them. `PlacesTrap` is set so
 	 * `ACataclysmMinion::PlaceRowTrap` takes it; the trap holds it with the flag taken off, as it holds every W8 row.
+	 * SINCE SLICE WS4c also the trap's own `TrapLifeSeconds` and `TrapStrikesEach` (one target a strike when set), and
+	 * `TrapAilment` at `TrapAilmentMagnitude` as the blast's `Ailment` and `AilmentMagnitude`.
 	 */
 	FCataclysmWeaponSkill RowForALeftTrap() const;
 

@@ -4605,4 +4605,832 @@ bool FCataclysmWarSkillsUnchainedFuryTest::RunTest(const FString&)
 	return true;
 }
 
+// ---------------------------------------------------------------------------
+// Slice WS4c (issue #2972, 2026-11-29): Skull Splitter, Vanishing Trap, Death by a Thousand Cuts and Bladestorm, with the
+// WS4 plan's pieces P9 and P15 to P20.
+// ---------------------------------------------------------------------------
+
+namespace CataclysmWarSkillsTest
+{
+	/**
+	 * THE FOUR CELLS, AS `game/Data/WeaponSkills.csv` HOLDS THEM for `War_Axe_Ultimate`, `War_Dagger_Movement`,
+	 * `War_Dagger_Ultimate` and `War_Sword_Ultimate`. `tools/tests/test_war_skills_ws4c.py` compares each with the
+	 * generated table's, because these tests read the cell and not the DataTable asset.
+	 */
+	const TCHAR* const SkullSplitterCell =
+		TEXT("ChargeTime=0.5; Radius=2.5; Angle=60; MaxTargets=1; OnDeath=Gore; OnDeathAilment=Bleed; "
+			 "OnDeathAilmentMagnitude=15; OnDeathRange=5");
+	const TCHAR* const VanishingTrapCell =
+		TEXT("Mode=Blink; Range=12; LeavesTrapAtDeparture=1; DepartureTrapNeedsEnemyWithin=1.5; TrapBlastRadius=1; "
+			 "TriggerRadius=1.5; ArmingSeconds=0; TrapLifeSeconds=4; TrapStrikesEach=1; TrapAilment=Bleed");
+	const TCHAR* const DeathByAThousandCutsCell =
+		TEXT("Duration=5; Grants=evasion:increased:30; LeavesTrapsInARing=5; RingRadius=3; TrapBlastRadius=3; "
+			 "ArmingSeconds=0.5; TrapAilment=Bleed; TrapAilmentMagnitude=2; TrapMagnitudeWhileBuffRuns=1; "
+			 "TrapsGoOffAtEnd=1");
+	const TCHAR* const BladestormCell =
+		TEXT("Radius=3; Angle=360; Duration=3; Interval=0.5; Ailment=Bleed; ArmourRemoved=20; ArmourRemovedDuration=6; "
+			 "ArmourRemovedCap=5");
+
+	/** The tags of the two Dagger rows, from the same file. */
+	const TCHAR* const VanishingTrapTags =
+		TEXT("Item.Weapon.Dagger, Element.War, Keyword.DoT.Bleed, Type.Trap, Slot.Movement");
+	const TCHAR* const DeathByAThousandCutsTags =
+		TEXT("Item.Weapon.Dagger, Element.War, Type.AOE.PointBlank, Keyword.DoT.Bleed, Stat.Defense.Evasion, Type.Trap, "
+			 "Slot.Ultimate");
+
+	/** `WarSkillsStillMonsterAt` with its health set to `Health`, its maximum left at 100000. */
+	ACataclysmEnemyCharacter* WarSkillsStillMonsterWithHealth(UWorld* World, const FVector& At, float Health)
+	{
+		ACataclysmEnemyCharacter* Made = WarSkillsStillMonsterAt(World, At);
+		if (Made && Made->GetAbilitySystemComponent())
+		{
+			Made->GetAbilitySystemComponent()->SetNumericAttributeBase(UCataclysmVitalAttributeSet::GetHealthAttribute(),
+																	   Health);
+		}
+		return Made;
+	}
+
+	/**
+	 * Move `World`'s clock on a twentieth of a second at a time until `Skill` neither holds a swing nor waits for one to
+	 * connect, for at most `MostSeconds`, and answer how long that took: THE WAIT MEASURED, NOT ASSUMED, since a held
+	 * swing's wind-up comes before its blow.
+	 */
+	float WarSkillsRunUntilTheSwingLands(UWorld* World, const UCataclysmStrikeSkill* Skill, float MostSeconds)
+	{
+		const double Began = World->GetTimeSeconds();
+		const int32 MostSteps = FMath::CeilToInt(MostSeconds / 0.05f);
+		for (int32 Step = 0; Step < MostSteps && (Skill->IsHoldingASwing() || Skill->IsWaitingForTheSwingToConnect());
+			 ++Step)
+		{
+			CataclysmTestWorld::RunClock(World, 0.05f);
+		}
+		return static_cast<float>(World->GetTimeSeconds() - Began);
+	}
+
+	/** The point `Metres` further out from `Centre` than `Trap`, along the floor: just outside a ring trap. */
+	FVector WarSkillsOutsideARingTrap(const FVector& Centre, const AActor* Trap, float Metres)
+	{
+		const FVector Out = (Trap->GetActorLocation() - Centre).GetSafeNormal2D();
+		return Trap->GetActorLocation() + Out * (Metres * WarSkillsMetre);
+	}
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmWarSkillsWS4cKeysParseTest,
+	"Cataclysm.WarSkills.TheWS4cKeysAreReadAndABadValueOrAMissingPartnerIsRefused",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * The four cells read with no error and say what their sentences say: Skull Splitter's 0.5 s wind-up, one target, and a
+ * gore of bleed at 15 times within 5 m; Vanishing Trap's 12 m blink, its trap left only past an enemy within 1.5 m,
+ * striking each enemy once with a 1 m blast for 4 s, armed at once, laying bleed; Death by a Thousand Cuts' five mines on
+ * a 3 m ring, Proximity Mine's 3 m blast and 0.5 s arming, bleed at double while the buff runs and the rest set off at its
+ * end; Bladestorm's 20% armour a strike for 6 s to five stacks. `RingTrapPoint` puts the first trap along the facing and
+ * spaces five a fifth of a turn apart. Refused, each with the reason: every new key's bad value, and every new key
+ * without the partner it needs. THE CONTROL: a cell stating none of them gores nothing, holds no departure trap, leaves
+ * no ring and keeps the defaults.
+ */
+bool FCataclysmWarSkillsWS4cKeysParseTest::RunTest(const FString&)
+{
+	using namespace CataclysmWarSkillsTest;
+	FString Error;
+	const FCataclysmSkillShapeParams Split = UCataclysmSkillShapes::ParseParams(SkullSplitterCell, &Error);
+	TestTrue(TEXT("Skull Splitter's cell reads with no error"), Split.bValid && Error.IsEmpty());
+	TestEqual(TEXT("it winds up for 0.5 seconds"), Split.ChargeTime, 0.5f, 0.001f);
+	TestEqual(TEXT("with no floor, so it cannot be let go early"), Split.MinDamagePercent, 0.0f);
+	TestEqual(TEXT("against a single target"), Split.MaxTargets, 1);
+	TestTrue(TEXT("a kill explodes in gore"), Split.OnDeath.Equals(TEXT("Gore")));
+	TestTrue(TEXT("laying bleed"), Split.OnDeathAilment.Equals(TEXT("Bleed")));
+	TestEqual(TEXT("at 15 times its normal damage"), Split.OnDeathAilmentMagnitude, 15.0f, 0.001f);
+	TestEqual(TEXT("within 5 m"), Split.OnDeathRangeCm, 500.0f, 0.01f);
+	TestTrue(TEXT("and the blow itself lays no ailment"), Split.Ailment.IsEmpty());
+
+	const FCataclysmSkillShapeParams Vanish = UCataclysmSkillShapes::ParseParams(VanishingTrapCell, &Error);
+	TestTrue(TEXT("Vanishing Trap's cell reads with no error"), Vanish.bValid && Error.IsEmpty());
+	TestTrue(TEXT("a blink"), Vanish.MovementMode == ECataclysmMovementMode::Blink);
+	TestEqual(TEXT("of 12 m"), Vanish.RangeCm, 1200.0f, 0.01f);
+	TestEqual(TEXT("that strikes nobody itself, stating no radius"), Vanish.RadiusCm, 0.0f);
+	TestTrue(TEXT("leaving a trap where it set out"), Vanish.bLeavesTrapAtDeparture);
+	TestEqual(TEXT("only past an enemy within 1.5 m of its path"), Vanish.DepartureTrapNeedsEnemyWithinCm, 150.0f, 0.01f);
+	TestEqual(TEXT("whose blast is 1 m"), Vanish.TrapBlastRadiusCm, 100.0f, 0.01f);
+	TestEqual(TEXT("set off within 1.5 m"), Vanish.TrapTriggerRadiusCm, 150.0f, 0.01f);
+	TestEqual(TEXT("armed at once"), Vanish.TrapArmingSeconds, 0.0f);
+	TestEqual(TEXT("standing 4 seconds"), Vanish.TrapLifeSeconds, 4.0f, 0.001f);
+	TestTrue(TEXT("striking each enemy once"), Vanish.bTrapStrikesEach);
+	TestTrue(TEXT("and laying bleed"), Vanish.TrapAilment.Equals(TEXT("Bleed")));
+
+	const FCataclysmSkillShapeParams Cuts = UCataclysmSkillShapes::ParseParams(DeathByAThousandCutsCell, &Error);
+	TestTrue(TEXT("Death by a Thousand Cuts' cell reads with no error"), Cuts.bValid && Error.IsEmpty());
+	TestEqual(TEXT("a frenzy of 5 seconds"), Cuts.Duration, 5.0f, 0.001f);
+	TestEqual(TEXT("five mines"), Cuts.LeavesTrapsInARing, 5);
+	TestEqual(TEXT("on a ring of 3 m"), Cuts.RingRadiusCm, 300.0f, 0.01f);
+	TestTrue(TEXT("which leaves traps"), Cuts.LeavesATrap());
+	TestEqual(TEXT("each a 3 m blast"), Cuts.TrapBlastRadiusCm, 300.0f, 0.01f);
+	TestEqual(TEXT("armed after 0.5 seconds"), Cuts.TrapArmingSeconds, 0.5f, 0.001f);
+	TestTrue(TEXT("laying bleed"), Cuts.TrapAilment.Equals(TEXT("Bleed")));
+	TestEqual(TEXT("at double"), Cuts.TrapAilmentMagnitude, 2.0f, 0.001f);
+	TestTrue(TEXT("only while the frenzy runs"), Cuts.bTrapMagnitudeWhileBuffRuns);
+	TestTrue(TEXT("and the rest go off at its end"), Cuts.bTrapsGoOffAtEnd);
+	TestEqual(TEXT("granting one thing"), Cuts.Grants.Num(), 1);
+
+	const FCataclysmSkillShapeParams Storm = UCataclysmSkillShapes::ParseParams(BladestormCell, &Error);
+	TestTrue(TEXT("Bladestorm's cell reads with no error"), Storm.bValid && Error.IsEmpty());
+	TestEqual(TEXT("each strike removes 20% of armour"), Storm.ArmourRemovedPercent, 20.0f, 0.001f);
+	TestEqual(TEXT("for 6 seconds"), Storm.ArmourRemovedSeconds, 6.0f, 0.001f);
+	TestEqual(TEXT("up to five stacks, 100%"), Storm.ArmourRemovedCap, 5);
+
+	// THE RING'S POINTS: the first along the facing, five a fifth of a turn apart, all on the radius.
+	const FVector Centre(100.0f, 200.0f, 50.0f);
+	const FVector First = UCataclysmSelfBuffSkill::RingTrapPoint(Centre, FVector(0.0f, 2.0f, 0.0f), 300.0f, 0, 5);
+	TestTrue(FString::Printf(TEXT("the first trap lies 3 m along the facing (%s)"), *First.ToString()),
+			 First.Equals(Centre + FVector(0.0f, 300.0f, 0.0f), 0.1f));
+	const FVector Second = UCataclysmSelfBuffSkill::RingTrapPoint(Centre, FVector(0.0f, 2.0f, 0.0f), 300.0f, 1, 5);
+	TestEqual(TEXT("the second lies on the same radius"), static_cast<float>(FVector::Dist2D(Second, Centre)), 300.0f,
+			  0.1f);
+	TestEqual(TEXT("a fifth of a turn from the first"), static_cast<float>(FVector::Dist2D(First, Second)),
+			  2.0f * 300.0f * FMath::Sin(UE_PI / 5.0f), 0.1f);
+	TestTrue(TEXT("a facing of no length is read as +X"),
+			 UCataclysmSelfBuffSkill::RingTrapPoint(Centre, FVector::ZeroVector, 300.0f, 0, 5)
+				 .Equals(Centre + FVector(300.0f, 0.0f, 0.0f), 0.1f));
+
+	const FCataclysmSkillShapeParams Plain = UCataclysmSkillShapes::ParseParams(TEXT("Radius=2; Angle=360"), &Error);
+	TestTrue(TEXT("control: a cell stating none reads"), Plain.bValid && Error.IsEmpty());
+	TestTrue(TEXT("control: gores nothing"), Plain.OnDeathAilment.IsEmpty());
+	TestEqual(TEXT("control: holds no departure trap"), Plain.DepartureTrapNeedsEnemyWithinCm, 0.0f);
+	TestEqual(TEXT("control: leaves no ring"), Plain.LeavesTrapsInARing, 0);
+	TestFalse(TEXT("control: and leaves no trap"), Plain.LeavesATrap());
+	TestFalse(TEXT("control: strikes each enemy as any trap does"), Plain.bTrapStrikesEach);
+
+	const auto Refuses = [this](const TCHAR* Cell, const TCHAR* Reason)
+	{
+		FString Why;
+		const FCataclysmSkillShapeParams Read = UCataclysmSkillShapes::ParseParams(Cell, &Why);
+		TestFalse(FString::Printf(TEXT("'%s' is refused"), Cell), Read.bValid);
+		TestTrue(FString::Printf(TEXT("'%s' says '%s' (it said '%s')"), Cell, Reason, *Why), Why.Contains(Reason));
+	};
+	// EVERY NEW KEY'S BAD VALUE.
+	Refuses(TEXT("Radius=1; Angle=60; OnDeath=Gore; OnDeathAilment=Nothing; OnDeathRange=5"),
+			TEXT("OnDeathAilment=Nothing names no ailment"));
+	Refuses(TEXT("Radius=1; Angle=60; OnDeath=Gore; OnDeathAilment=Bleed; OnDeathAilmentMagnitude=0; OnDeathRange=5"),
+			TEXT("OnDeathAilmentMagnitude=0 must be above nought"));
+	Refuses(TEXT("Mode=Blink; Range=12; LeavesTrapAtDeparture=1; TrapBlastRadius=1; DepartureTrapNeedsEnemyWithin=0"),
+			TEXT("DepartureTrapNeedsEnemyWithin=0 must be above nought"));
+	Refuses(TEXT("Mode=Blink; Range=12; LeavesTrapAtDeparture=1; TrapBlastRadius=1; TrapLifeSeconds=0"),
+			TEXT("TrapLifeSeconds=0 must be above nought"));
+	Refuses(TEXT("Mode=Blink; Range=12; LeavesTrapAtDeparture=1; TrapBlastRadius=1; TrapLifeSeconds=4; TrapStrikesEach=2"),
+			TEXT("TrapStrikesEach=2 must be 1"));
+	Refuses(TEXT("Mode=Blink; Range=12; LeavesTrapAtDeparture=1; TrapBlastRadius=1; TrapAilment=Nothing"),
+			TEXT("TrapAilment=Nothing names no ailment"));
+	Refuses(TEXT("Mode=Blink; Range=12; LeavesTrapAtDeparture=1; TrapBlastRadius=1; TrapAilment=Bleed; "
+				 "TrapAilmentMagnitude=-1"),
+			TEXT("TrapAilmentMagnitude=-1 must be above nought"));
+	Refuses(TEXT("Duration=5; LeavesTrapsInARing=1; RingRadius=3; TrapBlastRadius=3"),
+			TEXT("LeavesTrapsInARing=1 must be a whole number of 2 or more"));
+	Refuses(TEXT("Duration=5; LeavesTrapsInARing=2.5; RingRadius=3; TrapBlastRadius=3"),
+			TEXT("LeavesTrapsInARing=2.5 must be a whole number of 2 or more"));
+	Refuses(TEXT("Duration=5; LeavesTrapsInARing=5; RingRadius=0; TrapBlastRadius=3"),
+			TEXT("RingRadius=0 must be above nought"));
+	Refuses(TEXT("Duration=5; LeavesTrapsInARing=5; RingRadius=3; TrapBlastRadius=3; TrapMagnitudeWhileBuffRuns=0"),
+			TEXT("TrapMagnitudeWhileBuffRuns=0 must be 1"));
+	Refuses(TEXT("Duration=5; LeavesTrapsInARing=5; RingRadius=3; TrapBlastRadius=3; TrapsGoOffAtEnd=2"),
+			TEXT("TrapsGoOffAtEnd=2 must be 1"));
+	// EVERY NEW KEY WITHOUT ITS PARTNER.
+	Refuses(TEXT("Radius=1; Angle=60; OnDeath=Gore; OnDeathRange=5"), TEXT("OnDeath=Gore needs an OnDeathAilment"));
+	Refuses(TEXT("Radius=1; Angle=60; OnDeath=Gore; OnDeathAilment=Bleed"), TEXT("OnDeath=Gore needs an OnDeathAilment"));
+	Refuses(TEXT("Radius=1; Angle=60; OnDeathAilment=Bleed"), TEXT("OnDeathAilment needs OnDeath=Gore"));
+	Refuses(TEXT("Radius=1; Angle=60; OnDeathAilmentMagnitude=15"), TEXT("OnDeathAilmentMagnitude needs an OnDeathAilment"));
+	Refuses(TEXT("Mode=Blink; Range=12; DepartureTrapNeedsEnemyWithin=1.5"),
+			TEXT("DepartureTrapNeedsEnemyWithin needs LeavesTrapAtDeparture=1"));
+	Refuses(TEXT("Mode=Leap; Range=10; Radius=1; TrapLifeSeconds=4"), TEXT("need a trap the row leaves"));
+	Refuses(TEXT("Mode=Leap; Range=10; Radius=1; TrapAilment=Bleed"), TEXT("need a trap the row leaves"));
+	Refuses(TEXT("Mode=Blink; Range=12; LeavesTrapAtDeparture=1; TrapBlastRadius=1; TrapStrikesEach=1"),
+			TEXT("TrapStrikesEach needs a TrapLifeSeconds"));
+	Refuses(TEXT("Mode=Blink; Range=12; LeavesTrapAtDeparture=1; TrapBlastRadius=1; TrapAilmentMagnitude=2"),
+			TEXT("TrapAilmentMagnitude needs a TrapAilment"));
+	Refuses(TEXT("Duration=5; LeavesTrapsInARing=5; TrapBlastRadius=3"), TEXT("LeavesTrapsInARing needs a RingRadius"));
+	Refuses(TEXT("Duration=5; RingRadius=3"), TEXT("RingRadius needs LeavesTrapsInARing"));
+	Refuses(TEXT("Duration=5; LeavesTrapsInARing=5; RingRadius=3"), TEXT("needs a TrapBlastRadius above nought"));
+	Refuses(TEXT("Mode=Blink; Range=12; LeavesTrapAtDeparture=1; LeavesTrapsInARing=5; RingRadius=3; TrapBlastRadius=1"),
+			TEXT("LeavesTrapsInARing is a self buff's"));
+	Refuses(TEXT("Duration=5; TrapsGoOffAtEnd=1"), TEXT("need LeavesTrapsInARing"));
+	Refuses(TEXT("Duration=5; TrapMagnitudeWhileBuffRuns=1"), TEXT("need LeavesTrapsInARing"));
+	Refuses(TEXT("Duration=5; LeavesTrapsInARing=5; RingRadius=3; TrapBlastRadius=3; TrapMagnitudeWhileBuffRuns=1"),
+			TEXT("TrapMagnitudeWhileBuffRuns needs a TrapAilmentMagnitude"));
+	return true;
+}
+
+// ---------------------------------------------------------------------------
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmWarSkillsSkullSplitterGoreTest,
+	"Cataclysm.WarSkills.SkullSplittersKillingBlowBleedsTheEnemiesWithinFiveMetresAtFifteenTimesAndNotTheCorpse",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * The WS4 plan's section 3, assertions (a) and (d), as the coordinating session ruled the test plan on 2026-11-29. A
+ * fighter swings Skull Splitter's own cell at a creature 1.5 m ahead left at 1 health. NOTHING LANDS AT THE PRESS: the
+ * swing is held, the target untouched; the clock is run until the swing lands, and THE WAIT IS MEASURED, about 0.5 s.
+ * The blow kills its target. Two enemies 3 m and 4.5 m from it, outside the blow's 2.5 m, now bleed at 15 times what a
+ * plain bleed of the same rig deals a second (THE CONTROL: a second fighter 60 m off swings
+ * `Radius=2.5; Angle=60; MaxTargets=1; Ailment=Bleed` at a full-health creature, a bleed at its normal damage). An enemy
+ * 6 m from the dead target bleeds not at all. The dead target carries no bleed: excluded by name (d). NOT ASSERTED: that
+ * the killed target carries the blow's bleed, which the order of one blow rules out (the plan's section 3).
+ */
+bool FCataclysmWarSkillsSkullSplitterGoreTest::RunTest(const FString&)
+{
+	using namespace CataclysmWarSkillsTest;
+	UWorld* World = MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a world"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+	const float ControlY = 60.0f * WarSkillsMetre;
+	FWarSkillsFighter Splitter(World, FVector::ZeroVector);
+	FWarSkillsFighter Plain(World, FVector(0.0f, ControlY, 0.0f));
+	const FVector TargetAt(1.5f * WarSkillsMetre, 0.0f, 0.0f);
+	ACataclysmEnemyCharacter* Target = WarSkillsStillMonsterWithHealth(World, TargetAt, 1.0f);
+	ACataclysmEnemyCharacter* AtThree = WarSkillsStillMonsterAt(World, TargetAt + FVector(0.0f, 3.0f * WarSkillsMetre, 0.0f));
+	ACataclysmEnemyCharacter* AtFourAndAHalf =
+		WarSkillsStillMonsterAt(World, TargetAt + FVector(0.0f, -4.5f * WarSkillsMetre, 0.0f));
+	ACataclysmEnemyCharacter* AtSix = WarSkillsStillMonsterAt(World, TargetAt + FVector(6.0f * WarSkillsMetre, 0.0f, 0.0f));
+	ACataclysmEnemyCharacter* PlainTarget = WarSkillsStillMonsterAt(World, TargetAt + FVector(0.0f, ControlY, 0.0f));
+	if (!TestTrue(TEXT("set-up: two fighters and five creatures"),
+				  Splitter.IsUsable() && Plain.IsUsable() && Target && AtThree && AtFourAndAHalf && AtSix && PlainTarget))
+	{
+		return false;
+	}
+	Splitter.Set(UCataclysmCombatAttributeSet::GetCritChanceAttribute(), 0.0f);
+	Plain.Set(UCataclysmCombatAttributeSet::GetCritChanceAttribute(), 0.0f);
+	// ON THE HEAVY KEY, here and in the WS4c strikes below: a fighter holds no Fervour for an Ultimate's cost, and the key
+	// changes only the slot's default damage figure, which no assertion reads (both blows here share it).
+	UCataclysmStrikeSkill* Split =
+		Splitter.Grant<UCataclysmStrikeSkill>(ECataclysmAbilitySlot::Heavy, SkullSplitterCell, TEXT("Skull Splitter"));
+	UCataclysmStrikeSkill* PlainStrike = Plain.Grant<UCataclysmStrikeSkill>(ECataclysmAbilitySlot::Heavy,
+		TEXT("Radius=2.5; Angle=60; MaxTargets=1; Ailment=Bleed"), TEXT("A Plain Bleeding Blow"));
+	if (!TestTrue(TEXT("set-up: both strikes granted"), Split && PlainStrike))
+	{
+		return false;
+	}
+
+	TestTrue(TEXT("Skull Splitter is swung"), Splitter.Use(Split));
+	TestTrue(TEXT("at the press it winds up"), Split->IsHoldingASwing());
+	TestFalse(TEXT("and nothing has landed yet"), UCataclysmSkillEffects::IsDead(Target));
+	const float Waited = WarSkillsRunUntilTheSwingLands(World, Split, 2.0f);
+	TestTrue(FString::Printf(TEXT("the blow lands after the 0.5 s wind-up (%.2f s)"), Waited),
+			 Waited >= 0.45f && Waited <= 0.65f);
+	TestTrue(TEXT("the blow killed its target"), UCataclysmSkillEffects::IsDead(Target));
+
+	TestTrue(TEXT("control: the plain blow is swung"), Plain.Use(PlainStrike));
+	WarSkillsRunUntilTheSwingLands(World, PlainStrike, 2.0f);
+	const float Normal = WarSkillsBleedPerSecond(PlainTarget);
+	if (!TestTrue(FString::Printf(TEXT("control: a plain bleed deals %.3f a second"), Normal), Normal > 0.0f))
+	{
+		return false;
+	}
+	TestEqual(TEXT("the enemy 3 m from the dead target bleeds at 15 times"), WarSkillsBleedPerSecond(AtThree),
+			  Normal * 15.0f, Normal * 0.15f);
+	TestEqual(TEXT("and the one 4.5 m from it"), WarSkillsBleedPerSecond(AtFourAndAHalf), Normal * 15.0f, Normal * 0.15f);
+	TestEqual(TEXT("the enemy 6 m from it does not bleed"), WarSkillsBleedPerSecond(AtSix), 0.0f);
+	TestEqual(TEXT("the gore deals no damage of its own to an enemy it bleeds"), WarSkillsHealthLost(AtThree), 0.0f, 0.01f);
+	TestEqual(TEXT("the dead target is not among those bled"), WarSkillsBleedPerSecond(Target), 0.0f);
+	return true;
+}
+
+// ---------------------------------------------------------------------------
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmWarSkillsSkullSplitterSurvivorTest,
+	"Cataclysm.WarSkills.ASkullSplitterBlowThatDoesNotKillExplodesNothingAndBleedsNothing",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * Assertion (b) of the plan's section 3. Skull Splitter's own cell swung at a creature at full health, 1.5 m ahead: the
+ * swing lands (the target is hurt) and the target lives. It carries no bleed -- the row states no `Ailment` -- and an
+ * enemy 3 m from it, inside the gore's 5 m, bleeds not at all.
+ */
+bool FCataclysmWarSkillsSkullSplitterSurvivorTest::RunTest(const FString&)
+{
+	using namespace CataclysmWarSkillsTest;
+	UWorld* World = MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a world"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+	FWarSkillsFighter Splitter(World, FVector::ZeroVector);
+	const FVector TargetAt(1.5f * WarSkillsMetre, 0.0f, 0.0f);
+	ACataclysmEnemyCharacter* Target = WarSkillsStillMonsterAt(World, TargetAt);
+	ACataclysmEnemyCharacter* Near = WarSkillsStillMonsterAt(World, TargetAt + FVector(0.0f, 3.0f * WarSkillsMetre, 0.0f));
+	if (!TestTrue(TEXT("set-up: a fighter and two creatures"), Splitter.IsUsable() && Target && Near))
+	{
+		return false;
+	}
+	Splitter.Set(UCataclysmCombatAttributeSet::GetCritChanceAttribute(), 0.0f);
+	UCataclysmStrikeSkill* Split =
+		Splitter.Grant<UCataclysmStrikeSkill>(ECataclysmAbilitySlot::Heavy, SkullSplitterCell, TEXT("Skull Splitter"));
+	if (!TestNotNull(TEXT("set-up: Skull Splitter granted"), Split))
+	{
+		return false;
+	}
+	TestTrue(TEXT("Skull Splitter is swung"), Splitter.Use(Split));
+	const float Waited = WarSkillsRunUntilTheSwingLands(World, Split, 2.0f);
+	TestTrue(FString::Printf(TEXT("set-up: the swing landed (%.2f s)"), Waited), !Split->IsHoldingASwing());
+	TestTrue(FString::Printf(TEXT("the target is hurt (%.1f)"), WarSkillsHealthLost(Target)),
+			 WarSkillsHealthLost(Target) > 0.0f);
+	TestFalse(TEXT("and lives"), UCataclysmSkillEffects::IsDead(Target));
+	TestEqual(TEXT("it carries no bleed: the blow states none"), WarSkillsBleedPerSecond(Target), 0.0f);
+	TestEqual(TEXT("and nothing near it was bled: no gore without a kill"), WarSkillsBleedPerSecond(Near), 0.0f);
+	return true;
+}
+
+// ---------------------------------------------------------------------------
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmWarSkillsSkullSplitterNoChainTest,
+	"Cataclysm.WarSkills.AnEnemyTheGoresBleedKillsSetsOffNoSecondGore",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * Assertion (c) of the plan's section 3. Skull Splitter kills a creature left at 1 health; a second creature 4 m from it,
+ * also at 1 health, is bled by the gore. A third stands 7.5 m from the dead target -- outside the first gore -- and 3.5 m
+ * from the second. The second is walked (bleed ticks only on a moving carrier, issue #918) and the clock run until the
+ * bleed kills it, the wait bounded and measured. Its killing blow is a TICK, which the killing-blow lookup passes over,
+ * so the third creature is never bled: no second gore. THE SET-UP CONTROLS: the third carried no bleed before, and the
+ * second did die.
+ */
+bool FCataclysmWarSkillsSkullSplitterNoChainTest::RunTest(const FString&)
+{
+	using namespace CataclysmWarSkillsTest;
+	UWorld* World = MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a world"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+	FWarSkillsFighter Splitter(World, FVector::ZeroVector);
+	const FVector TargetAt(1.5f * WarSkillsMetre, 0.0f, 0.0f);
+	ACataclysmEnemyCharacter* Target = WarSkillsStillMonsterWithHealth(World, TargetAt, 1.0f);
+	ACataclysmEnemyCharacter* Bled =
+		WarSkillsStillMonsterWithHealth(World, TargetAt + FVector(0.0f, 4.0f * WarSkillsMetre, 0.0f), 1.0f);
+	ACataclysmEnemyCharacter* Beyond = WarSkillsStillMonsterAt(World, TargetAt + FVector(0.0f, 7.5f * WarSkillsMetre, 0.0f));
+	if (!TestTrue(TEXT("set-up: a fighter and three creatures"), Splitter.IsUsable() && Target && Bled && Beyond))
+	{
+		return false;
+	}
+	Splitter.Set(UCataclysmCombatAttributeSet::GetCritChanceAttribute(), 0.0f);
+	UCataclysmStrikeSkill* Split =
+		Splitter.Grant<UCataclysmStrikeSkill>(ECataclysmAbilitySlot::Heavy, SkullSplitterCell, TEXT("Skull Splitter"));
+	if (!TestNotNull(TEXT("set-up: Skull Splitter granted"), Split))
+	{
+		return false;
+	}
+	TestTrue(TEXT("Skull Splitter is swung"), Splitter.Use(Split));
+	WarSkillsRunUntilTheSwingLands(World, Split, 2.0f);
+	if (!TestTrue(TEXT("set-up: the blow killed its target"), UCataclysmSkillEffects::IsDead(Target))
+		|| !TestTrue(TEXT("set-up: the gore bled the creature 4 m off"), WarSkillsBleedPerSecond(Bled) > 0.0f))
+	{
+		return false;
+	}
+	TestEqual(TEXT("set-up: the creature 7.5 m off, outside the first gore, does not bleed"),
+			  WarSkillsBleedPerSecond(Beyond), 0.0f);
+
+	// WALKED, so the bleed ticks: 5 cm a step along +X, which keeps the third creature within 5 m of it (3.5 m apart at
+	// the start, under 4.7 m after three seconds), and told so, as the bleed movement tests tell theirs.
+	UCataclysmAbilitySystemComponent* BledSystem = WarSkillsSystemOf(Bled);
+	if (!TestNotNull(TEXT("set-up: the bled creature's ability system"), BledSystem))
+	{
+		return false;
+	}
+	const double Began = World->GetTimeSeconds();
+	for (int32 Step = 0; Step < 60 && !UCataclysmSkillEffects::IsDead(Bled); ++Step)
+	{
+		Bled->SetActorLocation(Bled->GetActorLocation() + FVector(5.0f, 0.0f, 0.0f));
+		BledSystem->NoteMovedMetres(0.05f);
+		CataclysmTestWorld::RunClock(World, 0.05f, 0.05f);
+	}
+	const float Took = static_cast<float>(World->GetTimeSeconds() - Began);
+	if (!TestTrue(FString::Printf(TEXT("set-up: the gore's bleed killed the walked creature (%.2f s of walking)"), Took),
+				  UCataclysmSkillEffects::IsDead(Bled)))
+	{
+		return false;
+	}
+	TestTrue(FString::Printf(TEXT("set-up: the third creature was within 5 m of where it fell (%.0f cm)"),
+							 FVector::Dist2D(Bled->GetActorLocation(), Beyond->GetActorLocation())),
+			 FVector::Dist2D(Bled->GetActorLocation(), Beyond->GetActorLocation()) < 4.9f * WarSkillsMetre);
+	TestEqual(TEXT("a death by the gore's bleed sets off no second gore: the third creature does not bleed"),
+			  WarSkillsBleedPerSecond(Beyond), 0.0f);
+	return true;
+}
+
+// ---------------------------------------------------------------------------
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmWarSkillsVanishingTrapPathTest,
+	"Cataclysm.WarSkills.VanishingTrapLeavesItsTrapOnlyWhenTheBlinkPassedAnEnemy",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * P15, the coordinating session's ruled reading of "through or past an enemy": an enemy within 1.5 m of the line from
+ * departure to arrival. Three players blink Vanishing Trap's own cell 10 m east, each on its own lane. The first passes
+ * an enemy standing 1.2 m to the side of its path, half way (clear of the blink's sweep, inside the 1.5 m): it arrives about 10 m east, and one trap stands where it set
+ * out. THE CONTROLS: the second passes an enemy 2 m to the side of its path and leaves no trap; the third passes nobody
+ * and leaves none. Nobody is hurt by the blink itself: it states no radius.
+ */
+bool FCataclysmWarSkillsVanishingTrapPathTest::RunTest(const FString&)
+{
+	using namespace CataclysmWarSkillsTest;
+	UWorld* World = MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a world"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+	FWarSkillsRowTrapper Passing(World, FVector::ZeroVector);
+	FWarSkillsRowTrapper Wide(World, FVector(0.0f, 40.0f * WarSkillsMetre, 0.0f));
+	FWarSkillsRowTrapper Alone(World, FVector(0.0f, 80.0f * WarSkillsMetre, 0.0f));
+	if (!TestTrue(TEXT("set-up: three players"), Passing.IsUsable() && Wide.IsUsable() && Alone.IsUsable()))
+	{
+		return false;
+	}
+	ACataclysmEnemyCharacter* Beside =
+		WarSkillsStillMonsterAt(World, Passing.East(5.0f) + FVector(0.0f, 1.2f * WarSkillsMetre, 0.0f));
+	ACataclysmEnemyCharacter* TooFar =
+		WarSkillsStillMonsterAt(World, Wide.East(5.0f) + FVector(0.0f, 2.0f * WarSkillsMetre, 0.0f));
+	UCataclysmMovementSkill* Vanish = WarSkillsGrantRowOn<UCataclysmMovementSkill>(
+		Passing.System, Passing.Character, ECataclysmAbilitySlot::Movement, VanishingTrapCell, TEXT("Vanishing Trap"),
+		VanishingTrapTags);
+	UCataclysmMovementSkill* WideVanish = WarSkillsGrantRowOn<UCataclysmMovementSkill>(
+		Wide.System, Wide.Character, ECataclysmAbilitySlot::Movement, VanishingTrapCell, TEXT("Vanishing Trap"),
+		VanishingTrapTags);
+	UCataclysmMovementSkill* AloneVanish = WarSkillsGrantRowOn<UCataclysmMovementSkill>(
+		Alone.System, Alone.Character, ECataclysmAbilitySlot::Movement, VanishingTrapCell, TEXT("Vanishing Trap"),
+		VanishingTrapTags);
+	if (!TestTrue(TEXT("set-up: two enemies and three blinks"), Beside && TooFar && Vanish && WideVanish && AloneVanish))
+	{
+		return false;
+	}
+
+	const FVector Start = Passing.Character->GetActorLocation();
+	TestTrue(TEXT("the first blink is used"), WarSkillsUseAimedAt(Passing.System, Vanish, Passing.East(10.0f)));
+	TestTrue(FString::Printf(TEXT("it arrived about 10 m east (%.0f cm)"),
+							 FVector::Dist2D(Start, Passing.Character->GetActorLocation())),
+			 FVector::Dist2D(Start, Passing.Character->GetActorLocation()) > 9.0f * WarSkillsMetre);
+	const TArray<ACataclysmMinion*> Left = ACataclysmMinion::SkillTrapsOf(Passing.Character);
+	if (TestEqual(TEXT("past an enemy 1.2 m from its path, one trap stands"), Left.Num(), 1))
+	{
+		TestTrue(TEXT("the one the blink records"), Vanish->DepartureTrapLeft.Get() == Left[0]);
+		TestTrue(FString::Printf(TEXT("where it set out (%.0f cm off)"), FVector::Dist2D(Left[0]->GetActorLocation(), Start)),
+				 FVector::Dist2D(Left[0]->GetActorLocation(), Start) < 50.0f);
+	}
+	TestEqual(TEXT("the blink itself struck nobody"), WarSkillsHealthLost(Beside), 0.0f, 0.01f);
+
+	TestTrue(TEXT("control: the second blink is used"), WarSkillsUseAimedAt(Wide.System, WideVanish, Wide.East(10.0f)));
+	TestEqual(TEXT("control: past an enemy 2 m from its path, no trap stands"),
+			  ACataclysmMinion::SkillTrapsOf(Wide.Character).Num(), 0);
+	TestNull(TEXT("control: and none is recorded"), WideVanish->DepartureTrapLeft.Get());
+
+	TestTrue(TEXT("control: the third blink is used"), WarSkillsUseAimedAt(Alone.System, AloneVanish, Alone.East(10.0f)));
+	TestEqual(TEXT("control: past nobody, no trap stands"), ACataclysmMinion::SkillTrapsOf(Alone.Character).Num(), 0);
+	return true;
+}
+
+// ---------------------------------------------------------------------------
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmWarSkillsVanishingTrapStrikesEachTest,
+	"Cataclysm.WarSkills.VanishingTrapsTrapStrikesEachEnemyOnceStandsAndIsGoneAtFourSeconds",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * P16 and P17, the coordinating session's ruled readings: the trap stands 4 s from placement and arms at once; each enemy
+ * that walks over it is struck once, by a 1 m blast centred on it and capped to it, and the trap stays until its 4 s end.
+ * A player blinks Vanishing Trap's own cell past an enemy. The trap left casts a Strike of a 1 m blast, one target, that
+ * lays bleed, and is armed at once. Two enemies come within its 1.5 m together: one step strikes BOTH, each hurt and
+ * bleeding, and the trap STANDS (THE CONTROL OF THE KEY: an ordinary trap is spent on its first). A second step strikes
+ * neither again. A third enemy arriving later is struck too. Then the clock is run until the trap is gone, bounded and
+ * measured from the placing: about 4 s, and none of the three was struck again meanwhile.
+ */
+bool FCataclysmWarSkillsVanishingTrapStrikesEachTest::RunTest(const FString&)
+{
+	using namespace CataclysmWarSkillsTest;
+	UWorld* World = MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a world"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+	FWarSkillsRowTrapper Player(World, FVector::ZeroVector);
+	if (!TestTrue(TEXT("set-up: a player"), Player.IsUsable()))
+	{
+		return false;
+	}
+	ACataclysmEnemyCharacter* OnThePath =
+		WarSkillsStillMonsterAt(World, Player.East(5.0f) + FVector(0.0f, 1.2f * WarSkillsMetre, 0.0f));
+	UCataclysmMovementSkill* Vanish = WarSkillsGrantRowOn<UCataclysmMovementSkill>(
+		Player.System, Player.Character, ECataclysmAbilitySlot::Movement, VanishingTrapCell, TEXT("Vanishing Trap"),
+		VanishingTrapTags);
+	if (!TestTrue(TEXT("set-up: an enemy on the path and the blink"), OnThePath && Vanish))
+	{
+		return false;
+	}
+	TestTrue(TEXT("the blink is used"), WarSkillsUseAimedAt(Player.System, Vanish, Player.East(10.0f)));
+	const double PlacedAt = World->GetTimeSeconds();
+	ACataclysmMinion* Trap = Vanish->DepartureTrapLeft.Get();
+	if (!TestNotNull(TEXT("set-up: it left its trap"), Trap))
+	{
+		return false;
+	}
+	TestTrue(TEXT("the trap casts a Strike"), Trap->SkillTrapOwnRow.Shape == ECataclysmSkillShape::Strike);
+	TestEqual(TEXT("of a 1 m blast"), Trap->SkillTrapOwnRow.Params.RadiusCm, 100.0f, 0.01f);
+	TestEqual(TEXT("capped to the one enemy at its centre"), Trap->SkillTrapOwnRow.Params.MaxTargets, 1);
+	TestTrue(TEXT("laying bleed"), Trap->SkillTrapOwnRow.Params.Ailment.Equals(TEXT("Bleed")));
+	TestEqual(TEXT("at its normal damage"), Trap->SkillTrapOwnRow.Params.AilmentMagnitude, 1.0f, 0.001f);
+	TestTrue(TEXT("it strikes each enemy once"), Trap->SkillTrapStrikesEachEnemyOnce());
+	TestTrue(TEXT("armed at once"), Trap->bSkillTrapArmed);
+	TestEqual(TEXT("set off within 1.5 m"), Trap->SkillTrapBaseTriggerRadiusCm(), 150.0f, 0.01f);
+	TestEqual(TEXT("and it has 4 seconds to stand"), Trap->GetLifeSpan(), 4.0f, 0.06f);
+
+	const FVector TrapAt = Trap->GetActorLocation();
+	ACataclysmEnemyCharacter* First = WarSkillsStillMonsterAt(World, TrapAt + FVector(0.0f, 60.0f, 0.0f));
+	ACataclysmEnemyCharacter* Second = WarSkillsStillMonsterAt(World, TrapAt + FVector(0.0f, -90.0f, 0.0f));
+	if (!TestTrue(TEXT("set-up: two enemies within its 1.5 m"), First && Second))
+	{
+		return false;
+	}
+	TestTrue(TEXT("one step sets it off"), Trap->StepSkillTrap());
+	const float FirstLost = WarSkillsHealthLost(First);
+	const float SecondLost = WarSkillsHealthLost(Second);
+	TestTrue(FString::Printf(TEXT("it struck the first (%.1f)"), FirstLost), FirstLost > 0.0f);
+	TestTrue(FString::Printf(TEXT("and the second, in the same step (%.1f)"), SecondLost), SecondLost > 0.0f);
+	TestTrue(TEXT("each bleeds"), WarSkillsBleedPerSecond(First) > 0.0f && WarSkillsBleedPerSecond(Second) > 0.0f);
+	TestEqual(TEXT("it has struck two"), Trap->SkillTrapEnemiesStruck.Num(), 2);
+	TestFalse(TEXT("and it stands"), WarSkillsTrapIsSpent(Trap));
+
+	TestFalse(TEXT("a second step strikes neither again"), Trap->StepSkillTrap());
+	TestEqual(TEXT("the first lost nothing more"), WarSkillsHealthLost(First), FirstLost, 0.01f);
+	TestEqual(TEXT("nor the second"), WarSkillsHealthLost(Second), SecondLost, 0.01f);
+
+	ACataclysmEnemyCharacter* Third = WarSkillsStillMonsterAt(World, TrapAt + FVector(-80.0f, 0.0f, 0.0f));
+	if (!TestNotNull(TEXT("set-up: a third enemy arriving later"), Third))
+	{
+		return false;
+	}
+	TestTrue(TEXT("an enemy arriving later sets it off"), Trap->StepSkillTrap());
+	const float ThirdLost = WarSkillsHealthLost(Third);
+	TestTrue(FString::Printf(TEXT("and is struck (%.1f)"), ThirdLost), ThirdLost > 0.0f);
+	TestEqual(TEXT("it has struck three"), Trap->SkillTrapEnemiesStruck.Num(), 3);
+
+	// THE LIFE, MEASURED: the clock run a twentieth at a time until the trap is gone, at most 7 seconds.
+	for (int32 Step = 0; Step < 140 && !WarSkillsTrapIsSpent(Trap); ++Step)
+	{
+		CataclysmTestWorld::RunClock(World, 0.05f);
+	}
+	const float Stood = static_cast<float>(World->GetTimeSeconds() - PlacedAt);
+	TestTrue(TEXT("the trap is gone"), WarSkillsTrapIsSpent(Trap));
+	TestTrue(FString::Printf(TEXT("after standing about 4 seconds (%.2f s)"), Stood), Stood >= 3.95f && Stood <= 4.15f);
+	TestEqual(TEXT("none was struck again while it stood: the first"), WarSkillsHealthLost(First), FirstLost, 0.01f);
+	TestEqual(TEXT("the second"), WarSkillsHealthLost(Second), SecondLost, 0.01f);
+	TestEqual(TEXT("the third"), WarSkillsHealthLost(Third), ThirdLost, 0.01f);
+	return true;
+}
+
+// ---------------------------------------------------------------------------
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmWarSkillsDeathByAThousandCutsRingTest,
+	"Cataclysm.WarSkills.DeathByAThousandCutsLeavesFiveMinesInARingWhichBleedAtDoubleDuringTheFrenzyAndNormalAtItsEnd",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * P17 to P20, the coordinating session's ruling on Death by a Thousand Cuts. A player casts its own cell. Five traps
+ * stand, each 3 m from the player, evenly spaced (the closest two a fifth of a turn apart, about 3.53 m), each the row's
+ * 3 m blast laying bleed at double, arming in 0.5 s. DURING THE FRENZY an enemy just outside the first trap sets it off:
+ * it bleeds, and four traps stand. An enemy just outside a third trap carries nothing while the frenzy runs. THE FRENZY
+ * ENDS -- cancelled, which is one way it ends (the natural end is the next test), and the clock moved one step, since a
+ * cancel's lock puts the set-off on the next tick -- and every trap still standing goes off at once: none stands, the second enemy is hurt and bleeds, and the first enemy's bleed is TWICE the second's.
+ */
+bool FCataclysmWarSkillsDeathByAThousandCutsRingTest::RunTest(const FString&)
+{
+	using namespace CataclysmWarSkillsTest;
+	UWorld* World = MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a world"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+	FWarSkillsRowTrapper Player(World, FVector::ZeroVector);
+	if (!TestTrue(TEXT("set-up: a player"), Player.IsUsable()))
+	{
+		return false;
+	}
+	UCataclysmSelfBuffSkill* Cuts = WarSkillsGrantRowOn<UCataclysmSelfBuffSkill>(
+		Player.System, Player.Character, ECataclysmAbilitySlot::Ultimate, DeathByAThousandCutsCell,
+		TEXT("Death by a Thousand Cuts"), DeathByAThousandCutsTags);
+	if (!TestNotNull(TEXT("set-up: the frenzy granted"), Cuts))
+	{
+		return false;
+	}
+	TestTrue(TEXT("the frenzy is cast"),
+			 Player.System->TryActivateAbility(Cuts->GetCurrentAbilitySpecHandle(), /*bAllowRemoteActivation=*/false)
+				 && Cuts->IsActive());
+
+	const FVector Home = Player.Character->GetActorLocation();
+	TArray<ACataclysmMinion*> Ring;
+	for (const TWeakObjectPtr<ACataclysmMinion>& Each : Cuts->RingTrapsThisCast)
+	{
+		if (Each.IsValid())
+		{
+			Ring.Add(Each.Get());
+		}
+	}
+	if (!TestEqual(TEXT("five traps were left in the ring"), Ring.Num(), 5))
+	{
+		return false;
+	}
+	TestEqual(TEXT("all five are the player's traps"), ACataclysmMinion::SkillTrapsOf(Player.Character).Num(), 5);
+	for (const ACataclysmMinion* Trap : Ring)
+	{
+		TestEqual(TEXT("a trap lies 3 m from the player"), static_cast<float>(FVector::Dist2D(Trap->GetActorLocation(), Home)),
+				  300.0f, 10.0f);
+	}
+	TestEqual(TEXT("evenly spaced: the closest two a fifth of a turn apart"), WarSkillsClosestTwo(Ring),
+			  2.0f * 300.0f * FMath::Sin(UE_PI / 5.0f), 10.0f);
+	const ACataclysmMinion* AnyTrap = Ring[0];
+	TestTrue(TEXT("each casts a Strike"), AnyTrap->SkillTrapOwnRow.Shape == ECataclysmSkillShape::Strike);
+	TestEqual(TEXT("of a 3 m blast"), AnyTrap->SkillTrapOwnRow.Params.RadiusCm, 300.0f, 0.01f);
+	TestTrue(TEXT("laying bleed"), AnyTrap->SkillTrapOwnRow.Params.Ailment.Equals(TEXT("Bleed")));
+	TestEqual(TEXT("at double while the frenzy runs"), AnyTrap->SkillTrapOwnRow.Params.AilmentMagnitude, 2.0f, 0.001f);
+	TestFalse(TEXT("still arming, its 0.5 s"), AnyTrap->bSkillTrapArmed);
+
+	// DURING THE FRENZY.
+	ACataclysmEnemyCharacter* During = WarSkillsStillMonsterAt(World, WarSkillsOutsideARingTrap(Home, Ring[0], 1.0f));
+	ACataclysmEnemyCharacter* AtTheEnd = WarSkillsStillMonsterAt(World, WarSkillsOutsideARingTrap(Home, Ring[2], 1.0f));
+	if (!TestTrue(TEXT("set-up: two enemies, each outside one trap"), During && AtTheEnd))
+	{
+		return false;
+	}
+	Ring[0]->BeginSkillTrapArming(0.0f);
+	TestTrue(TEXT("during the frenzy the first trap is set off"), Ring[0]->StepSkillTrap());
+	const float Double = WarSkillsBleedPerSecond(During);
+	TestTrue(FString::Printf(TEXT("its enemy bleeds (%.3f a second)"), Double), Double > 0.0f);
+	TestTrue(TEXT("the trap is spent"), WarSkillsTrapIsSpent(Ring[0]));
+	TestEqual(TEXT("four stand"), Cuts->RingTrapsStanding(), 4);
+	TestEqual(TEXT("the enemy by the third trap carries nothing yet"), WarSkillsBleedPerSecond(AtTheEnd), 0.0f);
+
+	// THE FRENZY ENDS, BY A CANCEL. A cancel holds the engine's ability-list lock, under which a trap's cast is refused,
+	// so the ring goes off together on the next tick (`UCataclysmSelfBuffSkill::EndTheRing`): one twentieth of a second,
+	// too short for any mine's 0.5 s arming, so no enemy sets one off in between.
+	Player.System->CancelAbilityHandle(Cuts->GetCurrentAbilitySpecHandle());
+	TestFalse(TEXT("the frenzy has ended"), Cuts->IsActive());
+	CataclysmTestWorld::RunClock(World, 0.05f);
+	TestEqual(TEXT("every remaining trap went off: none stands"), ACataclysmMinion::SkillTrapsOf(Player.Character).Num(),
+			  0);
+	TestTrue(FString::Printf(TEXT("the enemy by the third trap is hurt (%.1f)"), WarSkillsHealthLost(AtTheEnd)),
+			 WarSkillsHealthLost(AtTheEnd) > 0.0f);
+	const float Normal = WarSkillsBleedPerSecond(AtTheEnd);
+	if (!TestTrue(FString::Printf(TEXT("and bleeds (%.3f a second)"), Normal), Normal > 0.0f))
+	{
+		return false;
+	}
+	TestEqual(TEXT("a mine set off during the frenzy bled at twice what the mines going off at its end bleed"), Double,
+			  Normal * 2.0f, Normal * 0.02f);
+	return true;
+}
+
+// ---------------------------------------------------------------------------
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmWarSkillsDeathByAThousandCutsEndTest,
+	"Cataclysm.WarSkills.DeathByAThousandCutsMinesStillStandingGoOffWhenItsFiveSecondsEnd",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * P20 at the frenzy's natural end. A player casts Death by a Thousand Cuts' own cell with nobody near: five traps stand.
+ * The clock is run until the frenzy ends, bounded and measured: about 5 s, and the five traps still stood just before
+ * (no enemy set any off). As it ends, all five go off where they stand, with no enemy to set them off, and none is left.
+ * THE CONTROL OF THE KEY: a second player's same cell without `TrapsGoOffAtEnd=1` keeps its five traps after its frenzy.
+ */
+bool FCataclysmWarSkillsDeathByAThousandCutsEndTest::RunTest(const FString&)
+{
+	using namespace CataclysmWarSkillsTest;
+	UWorld* World = MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a world"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+	FWarSkillsRowTrapper Player(World, FVector::ZeroVector);
+	FWarSkillsRowTrapper Other(World, FVector(0.0f, 60.0f * WarSkillsMetre, 0.0f));
+	if (!TestTrue(TEXT("set-up: two players"), Player.IsUsable() && Other.IsUsable()))
+	{
+		return false;
+	}
+	UCataclysmSelfBuffSkill* Cuts = WarSkillsGrantRowOn<UCataclysmSelfBuffSkill>(
+		Player.System, Player.Character, ECataclysmAbilitySlot::Ultimate, DeathByAThousandCutsCell,
+		TEXT("Death by a Thousand Cuts"), DeathByAThousandCutsTags);
+	UCataclysmSelfBuffSkill* Kept = WarSkillsGrantRowOn<UCataclysmSelfBuffSkill>(
+		Other.System, Other.Character, ECataclysmAbilitySlot::Ultimate,
+		TEXT("Duration=5; Grants=evasion:increased:30; LeavesTrapsInARing=5; RingRadius=3; TrapBlastRadius=3; "
+			 "ArmingSeconds=0.5; TrapAilment=Bleed; TrapAilmentMagnitude=2; TrapMagnitudeWhileBuffRuns=1"),
+		TEXT("A Frenzy Keeping Its Mines"), DeathByAThousandCutsTags);
+	if (!TestTrue(TEXT("set-up: both frenzies granted"), Cuts && Kept))
+	{
+		return false;
+	}
+	TestTrue(TEXT("the frenzy is cast"),
+			 Player.System->TryActivateAbility(Cuts->GetCurrentAbilitySpecHandle(), /*bAllowRemoteActivation=*/false)
+				 && Cuts->IsActive());
+	TestTrue(TEXT("control: the other frenzy is cast"),
+			 Other.System->TryActivateAbility(Kept->GetCurrentAbilitySpecHandle(), /*bAllowRemoteActivation=*/false)
+				 && Kept->IsActive());
+	TestEqual(TEXT("five traps stand"), ACataclysmMinion::SkillTrapsOf(Player.Character).Num(), 5);
+
+	// THE FIVE SECONDS, MEASURED: a twentieth at a time until the frenzy ends, at most 7 seconds, the traps counted on
+	// the step before it ends.
+	const double Began = World->GetTimeSeconds();
+	int32 StandingJustBefore = 0;
+	for (int32 Step = 0; Step < 140 && Cuts->IsActive(); ++Step)
+	{
+		StandingJustBefore = Cuts->RingTrapsStanding();
+		CataclysmTestWorld::RunClock(World, 0.05f);
+	}
+	const float Lasted = static_cast<float>(World->GetTimeSeconds() - Began);
+	TestFalse(TEXT("the frenzy has ended"), Cuts->IsActive());
+	TestTrue(FString::Printf(TEXT("after about 5 seconds (%.2f s)"), Lasted), Lasted >= 4.95f && Lasted <= 5.15f);
+	TestEqual(TEXT("all five still stood just before it ended"), StandingJustBefore, 5);
+	TestEqual(TEXT("as it ended they went off: none is left"), ACataclysmMinion::SkillTrapsOf(Player.Character).Num(), 0);
+	TestFalse(TEXT("control: the other frenzy has ended too"), Kept->IsActive());
+	TestEqual(TEXT("control of the key: a frenzy without TrapsGoOffAtEnd keeps its five"),
+			  ACataclysmMinion::SkillTrapsOf(Other.Character).Num(), 5);
+	return true;
+}
+
+// ---------------------------------------------------------------------------
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmWarSkillsBladestormTest,
+	"Cataclysm.WarSkills.BladestormsStrikesBleedAndEachRemovesTwentyPercentArmourUpToAHundred",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * The coordinating session's confirmed sentence: "Each strike applies bleed and removes 20% of the target's armor for 6
+ * seconds, up to 100%." A fighter spins Bladestorm's own cell beside a creature 2 m off; the clock is run for 3.5 s, past
+ * the 3 s spin, the creature's armour removed read at every step, and the spin has ended. It climbs a strike at a time -- 20, 40, 60 and 80 are
+ * each seen -- and stops at 100, never above. The creature bleeds. An enemy 4.5 m off, outside the melee range, is
+ * untouched. THE CONTROL OF THE CAP: a second fighter's same spin with no `ArmourRemovedCap` (one stack) leaves its
+ * creature at 20.
+ */
+bool FCataclysmWarSkillsBladestormTest::RunTest(const FString&)
+{
+	using namespace CataclysmWarSkillsTest;
+	UWorld* World = MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a world"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+	const float ControlY = 40.0f * WarSkillsMetre;
+	FWarSkillsFighter Spinner(World, FVector::ZeroVector);
+	FWarSkillsFighter Plain(World, FVector(0.0f, ControlY, 0.0f));
+	ACataclysmEnemyCharacter* Spun = WarSkillsStillMonsterAt(World, FVector(2.0f * WarSkillsMetre, 0.0f, 0.0f));
+	ACataclysmEnemyCharacter* OutOfReach = WarSkillsStillMonsterAt(World, FVector(-4.5f * WarSkillsMetre, 0.0f, 0.0f));
+	ACataclysmEnemyCharacter* PlainSpun = WarSkillsStillMonsterAt(World, FVector(2.0f * WarSkillsMetre, ControlY, 0.0f));
+	if (!TestTrue(TEXT("set-up: two fighters and three creatures"),
+				  Spinner.IsUsable() && Plain.IsUsable() && Spun && OutOfReach && PlainSpun))
+	{
+		return false;
+	}
+	UCataclysmStrikeSkill* Storm =
+		Spinner.Grant<UCataclysmStrikeSkill>(ECataclysmAbilitySlot::Heavy, BladestormCell, TEXT("Bladestorm"));
+	UCataclysmStrikeSkill* PlainStorm = Plain.Grant<UCataclysmStrikeSkill>(ECataclysmAbilitySlot::Heavy,
+		TEXT("Radius=3; Angle=360; Duration=3; Interval=0.5; Ailment=Bleed; ArmourRemoved=20; ArmourRemovedDuration=6"),
+		TEXT("A One-Stack Storm"));
+	const UCataclysmAbilitySystemComponent* SpunSystem = WarSkillsSystemOf(Spun);
+	const UCataclysmAbilitySystemComponent* PlainSpunSystem = WarSkillsSystemOf(PlainSpun);
+	if (!TestTrue(TEXT("set-up: both spins granted"), Storm && PlainStorm && SpunSystem && PlainSpunSystem))
+	{
+		return false;
+	}
+	TestTrue(TEXT("Bladestorm is spun"), Spinner.Use(Storm));
+	TestTrue(TEXT("control: the one-stack spin is spun"), Plain.Use(PlainStorm));
+
+	TSet<int32> Seen;
+	float Most = 0.0f;
+	// THREE AND A HALF SECONDS, past the 3 s spin, a twentieth at a time, read at every step.
+	for (int32 Step = 0; Step < 70; ++Step)
+	{
+		const float Now = SpunSystem->ArmourRemovedPercentNow();
+		Seen.Add(FMath::RoundToInt(Now));
+		Most = FMath::Max(Most, Now);
+		CataclysmTestWorld::RunClock(World, 0.05f);
+	}
+	Most = FMath::Max(Most, SpunSystem->ArmourRemovedPercentNow());
+	Seen.Add(FMath::RoundToInt(SpunSystem->ArmourRemovedPercentNow()));
+	TestFalse(TEXT("the spin has ended"), Storm->IsActive());
+	for (const int32 Step : {20, 40, 60, 80})
+	{
+		TestTrue(FString::Printf(TEXT("the armour removed climbed a strike at a time: %d%% was seen"), Step),
+				 Seen.Contains(Step));
+	}
+	TestEqual(TEXT("it stands at 100% as the spin ends"), SpunSystem->ArmourRemovedPercentNow(), 100.0f, 0.01f);
+	TestTrue(FString::Printf(TEXT("and never went above (%.1f)"), Most), Most <= 100.0f + 0.01f);
+	TestTrue(TEXT("the creature bleeds"), WarSkillsBleedPerSecond(Spun) > 0.0f);
+	TestEqual(TEXT("the enemy outside the melee range is untouched"), WarSkillsHealthLost(OutOfReach), 0.0f, 0.01f);
+	TestEqual(TEXT("control of the cap: one stack leaves its creature at 20%"),
+			  PlainSpunSystem->ArmourRemovedPercentNow(), 20.0f, 0.01f);
+	return true;
+}
+
 #endif // WITH_AUTOMATION_TESTS

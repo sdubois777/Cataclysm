@@ -497,7 +497,14 @@ REQUIREMENTS = frozenset({"Burning", "Target", "Stationary", "RearHit"})
 #: the row's `Ailment` (the wound), `BurstPercentOfMaximumHealth` and
 #: `OnDeathRange`, which `check_a_bursting_wound_a_paid_hit_and_an_escape`
 #: asks for.
-ON_DEATHS = frozenset({"Leap", "SpreadDebuff", "Release", "Rise", "Burst"})
+#:
+#: `Gore` JOINED ON 2026-11-29 WITH THE WAR WEAPON SKILLS' SLICE WS4c (issue
+#: #2972, the WS4 plan's P9): the War Axe's Skull Splitter, "If the blow kills
+#: the target it explodes in a shower of gore that applies bleed at 15 times
+#: its normal damage to all enemies within 5 meters". On a Strike, beside
+#: `OnDeathAilment`, its magnitude and `OnDeathRange`; it reads the killing
+#: blow's record, never a running wound (`check_war_skill_keys_ws4c`).
+ON_DEATHS = frozenset({"Leap", "SpreadDebuff", "Release", "Rise", "Burst", "Gore"})
 
 #: How a `RisesAs` value is written: one Minion Types row's name.
 RISEN_KIND = re.compile(r"^[A-Za-z][A-Za-z0-9]*$")
@@ -569,7 +576,7 @@ EFFECT_PICKS = frozenset({"Random"})
 #: The rider text keys that take ONE value and never a comma-separated list.
 #: `Ailment=Poison, Necrosis` would otherwise pass the closed-set check one name
 #: at a time and the engine would read no ailment at all.
-SINGLE_VALUED_TEXT_PARAMS = frozenset({"Ailment", "EffectPick", "GroundAilment"})
+SINGLE_VALUED_TEXT_PARAMS = frozenset({"Ailment", "EffectPick", "GroundAilment", "OnDeathAilment", "TrapAilment"})
 
 #: The name `Effect=` writes on a self buff that draws one buff from the
 #: game's own random-buff pool, `UCataclysmAbilitySystemComponent::
@@ -602,6 +609,10 @@ TEXT_PARAM_VALUES = {
     "EffectPick": EFFECT_PICKS,
     # Sundering Throw's embedded sword (issue #2972): the names `Ailment` takes.
     "GroundAilment": SKILL_ROW_AILMENTS,
+    # Slice WS4c (issue #2972): Skull Splitter's gore (P9) and a left trap's
+    # blast (P17), each an ailment's name as `Ailment` takes.
+    "OnDeathAilment": SKILL_ROW_AILMENTS,
+    "TrapAilment": SKILL_ROW_AILMENTS,
 }
 
 #: The parameters whose value is a name rather than a number.
@@ -826,6 +837,13 @@ ROW_TRAP_PARAMS = frozenset({"PlacesTrap", "TriggerRadius", "ArmingSeconds"})
 #: `ArmingSeconds` are read beside it (`check_a_left_trap_and_a_delay`).
 LEFT_TRAP_SWITCHES = frozenset({"LeavesTrapAtDeparture", "LeavesTrapWhereItLands"})
 
+#: AND A SELF BUFF'S RING OF THEM (slice WS4c, issue #2972, the WS4 plan's
+#: P18): `LeavesTrapsInARing=<count>` beside `RingRadius`, Death by a Thousand
+#: Cuts' "Scatter 5 proximity mines in a ring around yourself". A count, not a
+#: switch, so it is kept apart from the two switches above; every check that
+#: asks whether a row leaves a trap asks this set.
+LEFT_TRAP_KEYS = LEFT_TRAP_SWITCHES | {"LeavesTrapsInARing"}
+
 #: The closed list of shapes, and which parameters each one reads.
 #:
 #: A SHAPE NAMES WHICH TEMPLATE RUNS. It is deliberately NOT read off the Tags
@@ -900,7 +918,12 @@ SHAPE_PARAMS = {
                # before the blow (the WS4 plan's P10), and a share of armour
                # each blow ignores (P11, also on Projectile)
                # (`check_war_skill_keys_ws4a`).
-               "KillsBelowPercent", "StaggerAbovePercent", "ArmourIgnored"},
+               "KillsBelowPercent", "StaggerAbovePercent", "ArmourIgnored",
+               # THE WAR WEAPON SKILLS' SLICE WS4c, 2026-11-29 (issue #2972):
+               # Skull Splitter's gore, the ailment a killing blow's explosion
+               # lays beside `OnDeath=Gore` and `OnDeathRange` (the WS4 plan's
+               # P9) (`check_war_skill_keys_ws4c`).
+               "OnDeathAilment", "OnDeathAilmentMagnitude"},
     # A PROJECTILE MAY NOW REPEAT. Butcher's Bill throws thirty axes over ten
     # seconds, which needs the same Count, Duration and Interval a Summon has
     # always had; before this it could only be written as prose. `TargetMode`
@@ -997,7 +1020,17 @@ SHAPE_PARAMS = {
                  "Taunts", "StaggerBecomesDamage", "StaggerBecomesDamageSeconds",
                  "AllyRadius", "AllySharePercent", "AllyDamageTakenLess",
                  "AllyGadgetsOnly", "GadgetHealthPercent", "StoresBlockedDamage",
-                 "ReflectsBlockedPercent", "HitBonusOfMaximumHealth"},
+                 "ReflectsBlockedPercent", "HitBonusOfMaximumHealth",
+                 # SLICE WS4c, 2026-11-29 (issue #2972): Death by a Thousand
+                 # Cuts' ring of traps left at the cast (P18), each the row's
+                 # own blast with W8's two figures and its own ailment (P17),
+                 # the magnitude held only while the buff runs (P19) and the
+                 # rest set off when it ends (P20)
+                 # (`check_war_skill_keys_ws4c`).
+                 "LeavesTrapsInARing", "RingRadius", "TrapBlastRadius",
+                 "TriggerRadius", "ArmingSeconds", "TrapAilment",
+                 "TrapAilmentMagnitude", "TrapMagnitudeWhileBuffRuns",
+                 "TrapsGoOffAtEnd"},
     # Inexorable walks for three seconds and Everywhere at Once flickers for
     # four, so a movement can now last and repeat. `RearHits` says every blow it
     # lands counts as struck from behind.
@@ -1036,7 +1069,15 @@ SHAPE_PARAMS = {
                  # (`check_a_left_trap_and_a_delay`). The trap keeps the
                  # machinery's 3 m trigger and 1 s arming: no Movement row
                  # states W8's two figures yet, so neither is allowed here.
-                 "LeavesTrapAtDeparture", "TrapBlastRadius"},
+                 "LeavesTrapAtDeparture", "TrapBlastRadius",
+                 # SLICE WS4c, 2026-11-29 (issue #2972): Vanishing Trap's trap,
+                 # left only when the move passed an enemy (P15), standing its
+                 # own life and striking each enemy once (P16), laying its own
+                 # ailment (P17), with W8's two figures, which a Movement row
+                 # now states (`check_war_skill_keys_ws4c`).
+                 "TriggerRadius", "ArmingSeconds", "DepartureTrapNeedsEnemyWithin",
+                 "TrapLifeSeconds", "TrapStrikesEach", "TrapAilment",
+                 "TrapAilmentMagnitude"},
     # Subjugate takes ONE enemy, which is what MaxTargets says everywhere else.
     #
     # `Taunts` JOINED ON 2026-11-24 WITH THE DEATH SKILLS, issue #2885: the
@@ -1193,6 +1234,7 @@ def parse_shape_params(text: str, shape: str, where: str) -> dict[str, str]:
     check_a_left_trap_and_a_delay(params, shape, where)
     check_war_skill_keys_ws4a(params, where)
     check_war_skill_keys_ws4b(params, shape, where)
+    check_war_skill_keys_ws4c(params, where)
     return params
 
 
@@ -1265,6 +1307,75 @@ def check_war_skill_keys_ws4b(params: dict[str, str], shape: str, where: str) ->
         raise DataError(f"{where}: states {', '.join(heard)} and no Duration above nought, so no buff runs for it")
 
 
+def check_war_skill_keys_ws4c(params: dict[str, str], where: str) -> None:
+    """Refuse the War weapon skills' slice WS4c keys where they could not do what they say. Issue #2972.
+
+    `OnDeath=Gore` (Skull Splitter, the WS4 plan's P9) needs an
+    `OnDeathAilment` and an `OnDeathRange` above nought, and `OnDeathAilment`
+    needs `OnDeath=Gore`; `OnDeathAilmentMagnitude` is above nought beside an
+    `OnDeathAilment`. `DepartureTrapNeedsEnemyWithin` (P15) is above nought
+    beside `LeavesTrapAtDeparture=1`. `TrapLifeSeconds` (P16) is above nought,
+    `TrapStrikesEach` is a switch written 1 beside a `TrapLifeSeconds`, and
+    both, with `TrapAilment` (P17), need a trap the row leaves;
+    `TrapAilmentMagnitude` is above nought beside a `TrapAilment`.
+    `LeavesTrapsInARing` (P18) is a whole number of 2 or more beside a
+    `RingRadius` above nought, and needs a `Duration` above nought: the ring is
+    a self buff's. `TrapMagnitudeWhileBuffRuns` (P19, beside a
+    `TrapAilmentMagnitude`) and `TrapsGoOffAtEnd` (P20) are switches written 1
+    that need the ring. The engine's `UCataclysmSkillShapes::ParseParams`
+    refuses the same rows, the `Duration` excepted; which shapes may state each
+    key is `SHAPE_PARAMS`.
+    """
+    def number(key: str) -> float:
+        return float(params.get(key, "0"))
+
+    for key in ("OnDeathAilmentMagnitude", "DepartureTrapNeedsEnemyWithin", "TrapLifeSeconds",
+                "TrapAilmentMagnitude", "RingRadius"):
+        if key in params and number(key) <= 0.0:
+            raise DataError(f"{where}: {key}={params[key]} must be above nought")
+    for switch in ("TrapStrikesEach", "TrapMagnitudeWhileBuffRuns", "TrapsGoOffAtEnd"):
+        if switch in params and number(switch) != 1.0:
+            raise DataError(f"{where}: {switch}={params[switch]} must be 1")
+    gores = params.get("OnDeath") == "Gore"
+    if gores and ("OnDeathAilment" not in params or number("OnDeathRange") <= 0.0):
+        raise DataError(f"{where}: OnDeath=Gore needs an OnDeathAilment and an OnDeathRange above nought, or the gore "
+                        f"lays nothing")
+    if "OnDeathAilment" in params and not gores:
+        raise DataError(f"{where}: OnDeathAilment needs OnDeath=Gore, or no death lays it")
+    if "OnDeathAilmentMagnitude" in params and "OnDeathAilment" not in params:
+        raise DataError(f"{where}: OnDeathAilmentMagnitude needs an OnDeathAilment, or it is the magnitude of nothing")
+    if "DepartureTrapNeedsEnemyWithin" in params and "LeavesTrapAtDeparture" not in params:
+        raise DataError(f"{where}: DepartureTrapNeedsEnemyWithin needs LeavesTrapAtDeparture=1, or there is no "
+                        f"departure trap to hold")
+    if "LeavesTrapsInARing" in params:
+        count = number("LeavesTrapsInARing")
+        if count < 2.0 or count != int(count):
+            raise DataError(f"{where}: LeavesTrapsInARing={params['LeavesTrapsInARing']} must be a whole number of 2 "
+                            f"or more")
+        if "RingRadius" not in params:
+            raise DataError(f"{where}: LeavesTrapsInARing needs a RingRadius above nought, or every trap lies on the "
+                            f"one point")
+        if number("Duration") <= 0.0:
+            raise DataError(f"{where}: LeavesTrapsInARing needs a Duration above nought: the ring is a self buff's")
+    elif "RingRadius" in params:
+        raise DataError(f"{where}: RingRadius needs LeavesTrapsInARing, or no ring is laid")
+    owned = sorted(key for key in ("TrapLifeSeconds", "TrapStrikesEach", "TrapAilment") if key in params)
+    if owned and not LEFT_TRAP_KEYS & set(params):
+        raise DataError(f"{where}: states {', '.join(owned)} and leaves no trap, so no trap reads it")
+    if "TrapStrikesEach" in params and "TrapLifeSeconds" not in params:
+        raise DataError(f"{where}: TrapStrikesEach needs a TrapLifeSeconds above nought: a trap that is never used up "
+                        f"ends only by its life")
+    if "TrapAilmentMagnitude" in params and "TrapAilment" not in params:
+        raise DataError(f"{where}: TrapAilmentMagnitude needs a TrapAilment, or it is the magnitude of nothing")
+    ring_only = sorted(key for key in ("TrapMagnitudeWhileBuffRuns", "TrapsGoOffAtEnd") if key in params)
+    if ring_only and "LeavesTrapsInARing" not in params:
+        raise DataError(f"{where}: states {', '.join(ring_only)} and no LeavesTrapsInARing: only a self buff's ring "
+                        f"has a buff to end")
+    if "TrapMagnitudeWhileBuffRuns" in params and "TrapAilmentMagnitude" not in params:
+        raise DataError(f"{where}: TrapMagnitudeWhileBuffRuns needs a TrapAilmentMagnitude, or there is no magnitude "
+                        f"to hold")
+
+
 def check_war_skill_keys_ws4a(params: dict[str, str], where: str) -> None:
     """Refuse the War weapon skills' slice WS4a keys where they could not do what they say. Issue #2972.
 
@@ -1321,7 +1432,7 @@ def check_a_row_trap(params: dict[str, str], shape: str, where: str) -> None:
     if "PlacesTrap" not in params:
         # A TRAP THE ROW LEAVES READS THE SAME TWO (slice WS3), and
         # `check_a_left_trap_and_a_delay` holds that row.
-        if LEFT_TRAP_SWITCHES & set(params):
+        if LEFT_TRAP_KEYS & set(params):
             return
         for key in ("TriggerRadius", "ArmingSeconds"):
             if key in params:
@@ -1368,14 +1479,14 @@ def check_a_left_trap_and_a_delay(params: dict[str, str], shape: str, where: str
     for key in ("TrapBlastRadius", "CastDelay", "ScatterRadius"):
         if key in params and float(params[key]) <= 0.0:
             raise DataError(f"{where}: {key}={params[key]} must be above nought")
-    leaves = LEFT_TRAP_SWITCHES & set(params)
+    leaves = LEFT_TRAP_KEYS & set(params)
     if leaves and "TrapBlastRadius" not in params:
         raise DataError(
-            f"{where}: states {sorted(leaves)[0]}=1 and no TrapBlastRadius, so the trap's blast strikes nobody")
+            f"{where}: states {sorted(leaves)[0]} and no TrapBlastRadius, so the trap's blast strikes nobody")
     if not leaves and "TrapBlastRadius" in params:
         raise DataError(
-            f"{where}: states TrapBlastRadius and leaves no trap (LeavesTrapAtDeparture=1 or "
-            f"LeavesTrapWhereItLands=1), so nothing reads it")
+            f"{where}: states TrapBlastRadius and leaves no trap (LeavesTrapAtDeparture=1, "
+            f"LeavesTrapWhereItLands=1 or LeavesTrapsInARing), so nothing reads it")
     if leaves and "PlacesTrap" in params:
         raise DataError(f"{where}: a row that places a trap instead of acting cannot also leave one")
     if "LeavesTrapAtDeparture" in params and shape == "Movement":
@@ -19566,6 +19677,14 @@ def shape_searches_with_the_radius(shape: str, params: dict[str, str]) -> bool:
     if shape in {"Strike", "Projectile", "Aura"}:
         return True
     if shape == "Movement":
+        # A BLINK THAT LEAVES ITS TRAP ONLY WHEN IT PASSED AN ENEMY strikes
+        # nobody itself: the War Dagger's Vanishing Trap, "Instantly teleport
+        # ... a blade trap is left at your departure point" (slice WS4c, issue
+        # #2972). Its enemies are read along its path by
+        # `DepartureTrapNeedsEnemyWithin`, and a radius would add a blow at
+        # both ends that the sentence does not give it (a judgement).
+        if params.get("Mode") == "Blink" and "DepartureTrapNeedsEnemyWithin" in params:
+            return False
         return params.get("Mode") != "Flicker"
     return False
 

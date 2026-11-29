@@ -1774,10 +1774,118 @@ struct CATACLYSM_API FCataclysmSkillShapeParams
 	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Skill Shape")
 	float HitBonusOfMaximumHealthPercent = 0.0f;
 
-	/** Whether this row leaves a trap of its own blast: at a move's departure point, or where each scattered shot lands. */
+	/**
+	 * THE WAR WEAPON SKILLS' SLICE WS4c (issue #2972, the WS4 plan's P9): `OnDeathAilment=<name>` beside
+	 * `OnDeath=Gore` and `OnDeathRange` on a Strike. When THIS SKILL'S BLOW kills -- the dying creature's killing-blow
+	 * record names this skill, and the blow was not a tick (`UCataclysmWoundBurst::GoreFromDying`, called from
+	 * `UCataclysmSkillEffects::MarkDead` beside `UCataclysmKillFervour::PayForTheKillingBlow`) -- the named ailment is
+	 * laid at `OnDeathAilmentMagnitude` times its normal damage on every enemy of the caster within `OnDeathRange` of
+	 * where it fell, the dying creature excluded. The War Axe's Skull Splitter, "If the blow kills the target it explodes
+	 * in a shower of gore that applies bleed at 15 times its normal damage to all enemies within 5 meters". Empty for
+	 * every row that states none; the parser refuses a name no ailment has, and the key without `OnDeath=Gore`.
+	 */
+	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Skill Shape")
+	FString OnDeathAilment;
+
+	/**
+	 * `OnDeathAilmentMagnitude=<times>` beside `OnDeathAilment` (slice WS4c, P9): the gore's ailment at that many times
+	 * its normal damage. Nought for a row that states none, which lays it at its normal damage; the parser refuses nought
+	 * or less, and the key with no `OnDeathAilment`.
+	 */
+	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Skill Shape")
+	float OnDeathAilmentMagnitude = 0.0f;
+
+	/**
+	 * `DepartureTrapNeedsEnemyWithin=<metres>` beside `LeavesTrapAtDeparture=1` (slice WS4c, P15): the trap is left only
+	 * when an enemy of the caster's stood within that many metres of the line from the departure point to where the move
+	 * arrived, measured as `UCataclysmTargeting::FindEnemiesInLine` measures a charge's line. The War Dagger's Vanishing
+	 * Trap, "If you teleport through or past an enemy" (the coordinating session's ruled reading: within 1.5 m of the
+	 * line). Centimetres; nought for every row that states none, whose trap is always left. The parser refuses nought or
+	 * less, and the key without `LeavesTrapAtDeparture=1`.
+	 */
+	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Skill Shape")
+	float DepartureTrapNeedsEnemyWithinCm = 0.0f;
+
+	/**
+	 * `TrapLifeSeconds=<seconds>` beside a trap the row leaves (slice WS4c, P16): the trap stands that long from being
+	 * placed, in place of the machinery's `ACataclysmMinion::SkillTrapSeconds`, lengthened by the player's
+	 * `minion_duration` rows as every skill trap's life is and NOT made endless by "Traps do not expire" (a judgement:
+	 * the sentence states the window). Vanishing Trap's "for 4 seconds" (ruled: from placement, armed at once). Nought for
+	 * every row that states none; the parser refuses nought or less, and the key on a row that leaves no trap.
+	 */
+	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Skill Shape")
+	float TrapLifeSeconds = 0.0f;
+
+	/**
+	 * `TrapStrikesEach=1` beside a trap the row leaves and its `TrapLifeSeconds` (slice WS4c, P16): the trap is NOT used
+	 * up when it goes off. It strikes each enemy that comes within its trigger radius ONCE, by its blast centred on that
+	 * enemy and capped to it (one target), keeps the enemies it has struck, and stands until its life ends. Vanishing
+	 * Trap's "triggers on any enemy that walks over it" (the ruled reading). The parser refuses any figure but 1, the key
+	 * with no `TrapLifeSeconds` (a trap that is never spent ends only by its life), and the key on a row that leaves no
+	 * trap.
+	 */
+	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Skill Shape")
+	bool bTrapStrikesEach = false;
+
+	/**
+	 * `TrapAilment=<name>` beside a trap the row leaves (slice WS4c, P17): the ailment the left trap's blast lays on what
+	 * it strikes, copied by `UCataclysmSkillTemplate::RowForALeftTrap` into the blast's own `Ailment`, which copies only
+	 * the blast's numbers otherwise. A key of its own, so the row's `Ailment` is laid by nothing else and Grapple and
+	 * Artillery Barrage are unchanged. Vanishing Trap's "The trap deals physical damage and applies bleed" and Death by a
+	 * Thousand Cuts' mines. Empty for every row that states none; the parser refuses a name no ailment has, and the key
+	 * on a row that leaves no trap.
+	 */
+	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Skill Shape")
+	FString TrapAilment;
+
+	/**
+	 * `TrapAilmentMagnitude=<times>` beside `TrapAilment` (slice WS4c, P17): copied into the blast's `AilmentMagnitude`.
+	 * Death by a Thousand Cuts' "bleed at double its normal damage": 2. Nought for a row that states none, which lays it
+	 * at its normal damage; the parser refuses nought or less, and the key with no `TrapAilment`.
+	 */
+	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Skill Shape")
+	float TrapAilmentMagnitude = 0.0f;
+
+	/**
+	 * `LeavesTrapsInARing=<count>` beside `RingRadius` and `TrapBlastRadius` on a self buff (slice WS4c, P18): at the cast
+	 * the buff leaves that many traps of the row's own blast (`RowForALeftTrap`), evenly spaced on a circle of
+	 * `RingRadius` round where the use is cast, the first along the aim. Death by a Thousand Cuts' "Scatter 5 proximity
+	 * mines in a ring around yourself". Nought for every row that states none; the parser refuses anything but a whole
+	 * number of 2 or more.
+	 */
+	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Skill Shape")
+	int32 LeavesTrapsInARing = 0;
+
+	/** `RingRadius=<metres>` beside `LeavesTrapsInARing` (slice WS4c, P18), in centimetres; refused at nought or less. */
+	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Skill Shape")
+	float RingRadiusCm = 0.0f;
+
+	/**
+	 * `TrapMagnitudeWhileBuffRuns=1` beside `LeavesTrapsInARing` and `TrapAilmentMagnitude` (slice WS4c, P19): the ring's
+	 * traps lay their ailment at `TrapAilmentMagnitude` only while the buff that left them runs; when it ends, every one
+	 * still standing is set back to the ailment's normal damage, before `TrapsGoOffAtEnd` sets them off
+	 * (`UCataclysmSelfBuffSkill::EndAbility`). Death by a Thousand Cuts' "Each mine that detonates during the frenzy
+	 * applies bleed at double its normal damage". The parser refuses any figure but 1, and the key without both partners.
+	 */
+	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Skill Shape")
+	bool bTrapMagnitudeWhileBuffRuns = false;
+
+	/**
+	 * `TrapsGoOffAtEnd=1` beside `LeavesTrapsInARing` (slice WS4c, P20): when the buff ends, a cancel included, every trap
+	 * this cast left that still stands goes off once where it stands, with no enemy setting it off, and is gone
+	 * (`ACataclysmMinion::GoOffWhereItStands`). Death by a Thousand Cuts' "When the frenzy ends, any remaining mines
+	 * detonate simultaneously". The parser refuses any figure but 1, and the key without `LeavesTrapsInARing`.
+	 */
+	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Skill Shape")
+	bool bTrapsGoOffAtEnd = false;
+
+	/**
+	 * Whether this row leaves a trap of its own blast: at a move's departure point, where each scattered shot lands, or
+	 * in a ring round a self buff's caster (slice WS4c).
+	 */
 	bool LeavesATrap() const
 	{
-		return bLeavesTrapAtDeparture || bLeavesTrapWhereItLands;
+		return bLeavesTrapAtDeparture || bLeavesTrapWhereItLands || LeavesTrapsInARing > 0;
 	}
 
 	/** True when every blow the skill lands counts as struck from behind. */

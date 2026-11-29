@@ -4955,6 +4955,13 @@ bool UCataclysmSkillEffects::MarkDead(AActor* Actor)
 	// death pays one skill once. Inert for every death but one a stating skill's blow dealt: a last-blow lookup.
 	UCataclysmKillFervour::PayForTheKillingBlow(Actor);
 
+	// AND THE SKILL WHOSE BLOW KILLED IT EXPLODES IT IN GORE, WHEN ITS ROW SAYS SO, on the same killing-blow record and
+	// beside the Fervour for the same reason. The War weapon skills' slice WS4c (issue #2972, P9): the War Axe's Skull
+	// Splitter, "If the blow kills the target it explodes in a shower of gore that applies bleed at 15 times its normal
+	// damage to all enemies within 5 meters". BEFORE THE TAG, so the dying creature is excluded by name. Inert for every
+	// death but one a stating skill's blow dealt: a last-blow lookup.
+	UCataclysmWoundBurst::GoreFromDying(Actor);
+
 	// A CURSE THAT PASSES ON DOES SO NOW, BEFORE THE DEATH IS RECORDED. The
 	// Wand's Anathema: "anything that dies while damned passes the curse to the
 	// nearest living enemy". Here rather than in each character class, because

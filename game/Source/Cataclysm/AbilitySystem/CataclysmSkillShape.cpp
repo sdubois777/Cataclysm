@@ -451,6 +451,9 @@ FCataclysmSkillShapeParams UCataclysmSkillShapes::ParseParams(
 			// AND WHAT A SKILL'S OWN GROUND LAYS, on 2026-11-28 for the War Greatsword's Sundering Throw (issue #2972):
 			// an ailment's name, checked below against the ailments the game has.
 			TEXT("GroundAilment"),
+			// AND WHAT A KILLING BLOW'S GORE AND A LEFT TRAP'S BLAST LAY, on 2026-11-29 for the War weapon skills' slice
+			// WS4c (issue #2972, P9 and P17): each an ailment's name, checked below as `GroundAilment` is.
+			TEXT("OnDeathAilment"), TEXT("TrapAilment"),
 		};
 		bool bIsNumber = true;
 		for (const TCHAR* const TextKey : TextKeys)
@@ -1291,6 +1294,119 @@ FCataclysmSkillShapeParams UCataclysmSkillShapes::ParseParams(
 			}
 			Params.HitBonusOfMaximumHealthPercent = Number;
 		}
+		// --- The War weapon skills' slice WS4c (issue #2972, 2026-11-29): P9 and P15 to P20 ---------------------------
+		else if (Key.Equals(TEXT("OnDeathAilment"), ESearchCase::IgnoreCase))
+		{
+			// P9, Skull Splitter's gore: the ailment a killing blow's explosion lays. CHECKED HERE as `GroundAilment` is,
+			// because a name this reader did not know would be a gore that silently lays nothing.
+			if (!UCataclysmAilments::KindNamedInASkillRow(Value))
+			{
+				Fail(FString::Printf(TEXT("OnDeathAilment=%s names no ailment"), *Value));
+				continue;
+			}
+			Params.OnDeathAilment = Value;
+		}
+		else if (Key.Equals(TEXT("OnDeathAilmentMagnitude"), ESearchCase::IgnoreCase))
+		{
+			// P9: the gore's ailment at that many times its normal damage. Refused at nought or less.
+			if (Number <= 0.0f)
+			{
+				Fail(FString::Printf(TEXT("OnDeathAilmentMagnitude=%s must be above nought"), *Value));
+				continue;
+			}
+			Params.OnDeathAilmentMagnitude = Number;
+		}
+		else if (Key.Equals(TEXT("DepartureTrapNeedsEnemyWithin"), ESearchCase::IgnoreCase))
+		{
+			// P15, Vanishing Trap's "through or past an enemy": the reach of the path an enemy must stand within. Refused at
+			// nought or less, which would ask for an enemy on a line of no width and leave no trap.
+			if (Number <= 0.0f)
+			{
+				Fail(FString::Printf(TEXT("DepartureTrapNeedsEnemyWithin=%s must be above nought"), *Value));
+				continue;
+			}
+			Params.DepartureTrapNeedsEnemyWithinCm = Number * ToCm;
+		}
+		else if (Key.Equals(TEXT("TrapLifeSeconds"), ESearchCase::IgnoreCase))
+		{
+			// P16: how long a left trap stands. Refused at nought or less: a life of nought is no trap at all.
+			if (Number <= 0.0f)
+			{
+				Fail(FString::Printf(TEXT("TrapLifeSeconds=%s must be above nought"), *Value));
+				continue;
+			}
+			Params.TrapLifeSeconds = Number;
+		}
+		else if (Key.Equals(TEXT("TrapStrikesEach"), ESearchCase::IgnoreCase))
+		{
+			// P16: a left trap that strikes each enemy once and is not used up. A switch written 1.
+			if (Number != 1.0f)
+			{
+				Fail(FString::Printf(TEXT("TrapStrikesEach=%s must be 1"), *Value));
+				continue;
+			}
+			Params.bTrapStrikesEach = true;
+		}
+		else if (Key.Equals(TEXT("TrapAilment"), ESearchCase::IgnoreCase))
+		{
+			// P17: the ailment a left trap's blast lays. Checked as `GroundAilment` is.
+			if (!UCataclysmAilments::KindNamedInASkillRow(Value))
+			{
+				Fail(FString::Printf(TEXT("TrapAilment=%s names no ailment"), *Value));
+				continue;
+			}
+			Params.TrapAilment = Value;
+		}
+		else if (Key.Equals(TEXT("TrapAilmentMagnitude"), ESearchCase::IgnoreCase))
+		{
+			// P17: that ailment at that many times its normal damage. Refused at nought or less.
+			if (Number <= 0.0f)
+			{
+				Fail(FString::Printf(TEXT("TrapAilmentMagnitude=%s must be above nought"), *Value));
+				continue;
+			}
+			Params.TrapAilmentMagnitude = Number;
+		}
+		else if (Key.Equals(TEXT("LeavesTrapsInARing"), ESearchCase::IgnoreCase))
+		{
+			// P18: how many traps a self buff leaves in a ring. A whole number of 2 or more: one trap is no ring.
+			if (Number < 2.0f || Number != FMath::FloorToFloat(Number))
+			{
+				Fail(FString::Printf(TEXT("LeavesTrapsInARing=%s must be a whole number of 2 or more"), *Value));
+				continue;
+			}
+			Params.LeavesTrapsInARing = FMath::FloorToInt(Number);
+		}
+		else if (Key.Equals(TEXT("RingRadius"), ESearchCase::IgnoreCase))
+		{
+			// P18: the ring's radius. Refused at nought or less, which would lay every trap on the one point.
+			if (Number <= 0.0f)
+			{
+				Fail(FString::Printf(TEXT("RingRadius=%s must be above nought"), *Value));
+				continue;
+			}
+			Params.RingRadiusCm = Number * ToCm;
+		}
+		else if (Key.Equals(TEXT("TrapMagnitudeWhileBuffRuns"), ESearchCase::IgnoreCase))
+		{
+			// P19: the ring's magnitude holds only while the buff runs. A switch written 1.
+			if (Number != 1.0f)
+			{
+				Fail(FString::Printf(TEXT("TrapMagnitudeWhileBuffRuns=%s must be 1"), *Value));
+				continue;
+			}
+			Params.bTrapMagnitudeWhileBuffRuns = true;
+		}
+		else if (Key.Equals(TEXT("TrapsGoOffAtEnd"), ESearchCase::IgnoreCase))
+		{
+			// P20: the ring's standing traps go off when the buff ends. A switch written 1.
+			if (Number != 1.0f)
+			{
+				Fail(FString::Printf(TEXT("TrapsGoOffAtEnd=%s must be 1"), *Value));
+				continue;
+			}
+			Params.bTrapsGoOffAtEnd = true;
+		}
 		else if (Key.Equals(TEXT("RearHits"), ESearchCase::IgnoreCase))
 		{
 			Params.bRearHits = Number != 0.0f;
@@ -1414,7 +1530,8 @@ FCataclysmSkillShapeParams UCataclysmSkillShapes::ParseParams(
 	}
 	if (!Params.LeavesATrap() && Params.TrapBlastRadiusCm > 0.0f)
 	{
-		Fail(TEXT("TrapBlastRadius needs LeavesTrapAtDeparture=1 or LeavesTrapWhereItLands=1, or no trap reads it"));
+		Fail(TEXT("TrapBlastRadius needs LeavesTrapAtDeparture=1 or LeavesTrapWhereItLands=1 (or a self buff's "
+				  "LeavesTrapsInARing), or no trap reads it"));
 	}
 	if (Params.LeavesATrap() && Params.bPlacesTrap)
 	{
@@ -1475,6 +1592,62 @@ FCataclysmSkillShapeParams UCataclysmSkillShapes::ParseParams(
 	if (Params.bStoresBlockedDamage && Params.StoreCapPercent <= 0.0f)
 	{
 		Fail(TEXT("StoresBlockedDamage needs a StoreCapPercent above nought, or the store has no ceiling"));
+	}
+
+	// THE WAR WEAPON SKILLS' SLICE WS4c (issue #2972), asked here after every entry for the same reason: the cell may
+	// state them in any order. `check_war_skill_keys_ws4c` in `tools/generate_datatables.py` refuses the same rows, and
+	// holds the shapes that may state each key.
+	const bool bGores = Params.OnDeath.Equals(TEXT("Gore"), ESearchCase::IgnoreCase);
+	if (bGores && (Params.OnDeathAilment.IsEmpty() || Params.OnDeathRangeCm <= 0.0f))
+	{
+		Fail(TEXT("OnDeath=Gore needs an OnDeathAilment and an OnDeathRange above nought, or the gore lays nothing"));
+	}
+	if (!bGores && !Params.OnDeathAilment.IsEmpty())
+	{
+		Fail(TEXT("OnDeathAilment needs OnDeath=Gore, or no death lays it"));
+	}
+	if (Params.OnDeathAilmentMagnitude > 0.0f && Params.OnDeathAilment.IsEmpty())
+	{
+		Fail(TEXT("OnDeathAilmentMagnitude needs an OnDeathAilment, or it is the magnitude of nothing"));
+	}
+	if (Params.DepartureTrapNeedsEnemyWithinCm > 0.0f && !Params.bLeavesTrapAtDeparture)
+	{
+		Fail(TEXT("DepartureTrapNeedsEnemyWithin needs LeavesTrapAtDeparture=1, or there is no departure trap to hold"));
+	}
+	if (!Params.LeavesATrap()
+		&& (Params.TrapLifeSeconds > 0.0f || Params.bTrapStrikesEach || !Params.TrapAilment.IsEmpty()))
+	{
+		Fail(TEXT("TrapLifeSeconds, TrapStrikesEach and TrapAilment need a trap the row leaves, or no trap reads them"));
+	}
+	if (Params.bTrapStrikesEach && Params.TrapLifeSeconds <= 0.0f)
+	{
+		Fail(TEXT("TrapStrikesEach needs a TrapLifeSeconds above nought: a trap that is never used up ends only by its "
+				  "life"));
+	}
+	if (Params.TrapAilmentMagnitude > 0.0f && Params.TrapAilment.IsEmpty())
+	{
+		Fail(TEXT("TrapAilmentMagnitude needs a TrapAilment, or it is the magnitude of nothing"));
+	}
+	if (Params.LeavesTrapsInARing > 0 && Params.RingRadiusCm <= 0.0f)
+	{
+		Fail(TEXT("LeavesTrapsInARing needs a RingRadius above nought, or every trap lies on the one point"));
+	}
+	if (Params.LeavesTrapsInARing <= 0 && Params.RingRadiusCm > 0.0f)
+	{
+		Fail(TEXT("RingRadius needs LeavesTrapsInARing, or no ring is laid"));
+	}
+	if (Params.LeavesTrapsInARing > 0 && (Params.bLeavesTrapAtDeparture || Params.bLeavesTrapWhereItLands))
+	{
+		Fail(TEXT("LeavesTrapsInARing is a self buff's; a move's and a rack's left traps are their own"));
+	}
+	if ((Params.bTrapMagnitudeWhileBuffRuns || Params.bTrapsGoOffAtEnd) && Params.LeavesTrapsInARing <= 0)
+	{
+		Fail(TEXT("TrapMagnitudeWhileBuffRuns and TrapsGoOffAtEnd need LeavesTrapsInARing: only a self buff's ring has a "
+				  "buff to end"));
+	}
+	if (Params.bTrapMagnitudeWhileBuffRuns && Params.TrapAilmentMagnitude <= 0.0f)
+	{
+		Fail(TEXT("TrapMagnitudeWhileBuffRuns needs a TrapAilmentMagnitude, or there is no magnitude to hold"));
 	}
 
 	if (!Params.bValid && OutError)
