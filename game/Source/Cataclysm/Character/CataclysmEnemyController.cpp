@@ -654,6 +654,13 @@ ECataclysmBrainAction ACataclysmEnemyController::Think()
 		return LastAction;
 	}
 
+	// THE LEASH, issue #2998: a minion left more than 20 m behind breaks off whatever it is doing, a charge or a
+	// wind-up included, and walks back noticing nobody until within 10 m. After a stun and fear, which keep their hold.
+	if (LeashToCommander(Driven))
+	{
+		return LastAction;
+	}
+
 	// A CHARGE ALREADY IN FLIGHT OUTRANKS EVERYTHING BELOW, and the brain does
 	// NOTHING while it runs. Issue #499.
 	//
@@ -1826,6 +1833,173 @@ bool ACataclysmEnemyController::ChooseRoamTarget(FVector& OutTarget) const
 	OutTarget = RoamAnchor
 		+ FVector(FMath::Cos(Angle) * Distance, FMath::Sin(Angle) * Distance, 0.0f);
 	return true;
+}
+
+static TAutoConsoleVariable<float> CVarMinionLeashBreakMetres(
+	TEXT("Cataclysm.MinionLeash.BreakMetres"), 20.0f,
+	TEXT("How far from its commander a walking minion may be before it breaks off and walks back. The owner's starting "
+		 "figure, issue #2998."),
+	ECVF_Default);
+static TAutoConsoleVariable<float> CVarMinionLeashResumeMetres(
+	TEXT("Cataclysm.MinionLeash.ResumeMetres"), 10.0f,
+	TEXT("How near a returning minion must come before it fights again. The owner's starting figure, issue #2998."),
+	ECVF_Default);
+static TAutoConsoleVariable<int32> CVarMinionLeashTeleport(
+	TEXT("Cataclysm.MinionLeash.Teleport"), 1,
+	TEXT("1: a returning minion that is far behind or stuck is placed beside its commander. 0: it only walks. Issue #2998."),
+	ECVF_Default);
+static TAutoConsoleVariable<float> CVarMinionLeashTeleportMetres(
+	TEXT("Cataclysm.MinionLeash.TeleportMetres"), 40.0f,
+	TEXT("How far behind a returning minion is placed beside its commander at once. Issue #2998."),
+	ECVF_Default);
+static TAutoConsoleVariable<float> CVarMinionLeashStuckSeconds(
+	TEXT("Cataclysm.MinionLeash.StuckSeconds"), 3.0f,
+	TEXT("How long a returning minion may come no nearer before it is placed beside its commander. Issue #2998."),
+	ECVF_Default);
+
+float ACataclysmEnemyController::LeashBreakCm()
+{
+	return FMath::Max(0.0f, CVarMinionLeashBreakMetres.GetValueOnAnyThread()) * 100.0f;
+}
+
+float ACataclysmEnemyController::LeashResumeCm()
+{
+	// NEVER PAST THE BREAK-OFF DISTANCE, or a returning minion would never be near enough to fight again.
+	return FMath::Clamp(CVarMinionLeashResumeMetres.GetValueOnAnyThread() * 100.0f, 0.0f, LeashBreakCm());
+}
+
+bool ACataclysmEnemyController::LeashTeleports()
+{
+	return CVarMinionLeashTeleport.GetValueOnAnyThread() != 0;
+}
+
+float ACataclysmEnemyController::LeashTeleportCm()
+{
+	return FMath::Max(0.0f, CVarMinionLeashTeleportMetres.GetValueOnAnyThread()) * 100.0f;
+}
+
+float ACataclysmEnemyController::LeashStuckSeconds()
+{
+	return FMath::Max(0.0f, CVarMinionLeashStuckSeconds.GetValueOnAnyThread());
+}
+
+bool ACataclysmEnemyController::LeashToCommander(ACataclysmCharacterBase* Driven)
+{
+	// ONLY A MINION THAT WALKS AND HAS A COMMANDER. A gadget, a trap or a turret stays where it is put and keeps its own
+	// following rule; an ordinary monster has no commander.
+	AActor* Commander = Driven && !Driven->StaysWhereItIsPut() ? UCataclysmCommand::CommanderOf(Driven) : nullptr;
+	if (!IsValid(Commander) || LeashBreakCm() <= 0.0f)
+	{
+		bReturningToCommander = false;
+		return false;
+	}
+
+	const float Distance = FVector::Dist2D(Driven->GetActorLocation(), Commander->GetActorLocation());
+	const UWorld* World = GetWorld();
+	const double Now = World ? World->GetTimeSeconds() : 0.0;
+
+	if (!bReturningToCommander)
+	{
+		if (Distance <= LeashBreakCm())
+		{
+			return false;
+		}
+		// BREAKS OFF: drops its target, and whatever it was winding up or charging, as fear does.
+		bReturningToCommander = true;
+		LeashBestDistanceCm = Distance;
+		LeashProgressAtSeconds = Now;
+		CurrentTarget = nullptr;
+		bHasRoamTarget = false;
+		WindingUpAbility = INDEX_NONE;
+		if (ACataclysmEnemyCharacter* Charger = Cast<ACataclysmEnemyCharacter>(Driven))
+		{
+			Charger->CancelCharge();
+		}
+		DismissWindUpMarker();
+		UE_LOG(LogCataclysm, Log, TEXT("Minion leash: %s is %.1f m from %s, past %.0f m, and walks back."),
+			   *Driven->GetName(), Distance / 100.0f, *Commander->GetName(), LeashBreakCm() / 100.0f);
+	}
+	else if (Distance <= LeashResumeCm())
+	{
+		bReturningToCommander = false;
+		UE_LOG(LogCataclysm, Log, TEXT("Minion leash: %s is back within %.0f m of %s (%.1f m) and fights again."),
+			   *Driven->GetName(), LeashResumeCm() / 100.0f, *Commander->GetName(), Distance / 100.0f);
+		return false;
+	}
+
+	// PROGRESS IS COMING HALF A METRE NEARER THAN EVER BEFORE; the stuck clock restarts when it does.
+	if (Distance < LeashBestDistanceCm - LeashProgressCm)
+	{
+		LeashBestDistanceCm = Distance;
+		LeashProgressAtSeconds = Now;
+	}
+
+	const bool bFarBehind = LeashTeleportCm() > 0.0f && Distance > LeashTeleportCm();
+	const bool bStuck = LeashStuckSeconds() > 0.0f && Now - LeashProgressAtSeconds >= LeashStuckSeconds();
+	if (LeashTeleports() && (bFarBehind || bStuck) && PlaceBesideCommander(Driven, Commander))
+	{
+		const float Placed = FVector::Dist2D(Driven->GetActorLocation(), Commander->GetActorLocation());
+		UE_LOG(LogCataclysm, Log, TEXT("Minion leash: %s was %.1f m from %s (%s) and is placed %.1f m from it."),
+			   *Driven->GetName(), Distance / 100.0f, *Commander->GetName(),
+			   bFarBehind ? TEXT("too far behind") : TEXT("no nearer for too long"), Placed / 100.0f);
+		bReturningToCommander = false;
+		StopMovement();
+		LastAction = ECataclysmBrainAction::Returning;
+		return true;
+	}
+
+	FollowCommander(Driven);
+	LastAction = ECataclysmBrainAction::Returning;
+	return true;
+}
+
+bool ACataclysmEnemyController::PlaceBesideCommander(ACataclysmCharacterBase* Driven, const AActor* Commander)
+{
+	UWorld* World = GetWorld();
+	if (!World || !Driven || !Commander)
+	{
+		return false;
+	}
+
+	const FVector Centre = Commander->GetActorLocation();
+	FVector Away = Driven->GetActorLocation() - Centre;
+	Away.Z = 0.0f;
+	if (!Away.Normalize())
+	{
+		Away = FVector::ForwardVector;
+	}
+
+	UNavigationSystemV1* Navigation = FNavigationSystem::GetCurrent<UNavigationSystemV1>(World);
+	constexpr int32 Directions = 8;
+	for (int32 Turn = 0; Turn < Directions; ++Turn)
+	{
+		FVector Spot = Centre + Away.RotateAngleAxis(360.0f * Turn / Directions, FVector::UpVector)
+								   * LeashPlacedFromCommanderCm;
+
+		// ON THE NAVIGATION MESH WHEN THERE IS ONE, which every dungeon floor has. A world with none is a test world,
+		// and there the fit below is the whole check.
+		if (Navigation)
+		{
+			FNavLocation OnMesh;
+			if (!Navigation->ProjectPointToNavigation(Spot, OnMesh, FVector(100.0f, 100.0f, 250.0f)))
+			{
+				continue;
+			}
+			Spot = OnMesh.Location + FVector(0.0f, 0.0f, Driven->GetSimpleCollisionHalfHeight());
+		}
+
+		// NEVER INSIDE A WALL OR ANOTHER BODY: `FindTeleportSpot` moves the spot out of anything blocking the
+		// minion's collision, and refuses a spot it cannot make fit.
+		if (!World->FindTeleportSpot(Driven, Spot, Driven->GetActorRotation()))
+		{
+			continue;
+		}
+		if (Driven->TeleportTo(Spot, Driven->GetActorRotation(), /*bIsATest=*/false, /*bNoCheck=*/true))
+		{
+			return true;
+		}
+	}
+	return false;
 }
 
 ECataclysmBrainAction ACataclysmEnemyController::FollowCommander(
