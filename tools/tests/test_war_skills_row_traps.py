@@ -5,7 +5,8 @@ skill-trap machinery, but casts the row instead of the slot". `PlacesTrap=1` on 
 `TriggerRadius=<metres>` and `ArmingSeconds=<seconds>` beside it. Five rows need nothing more: Bolt Trap
 (`War_2H_Crossbow_Special`), Proximity Mine (`War_Dagger_Special`), Snare Line (`War_Whip_Special`), Impaler
 (`War_Spear_Heavy`) and Gut Wire (`War_Dagger_Heavy`). Vanishing Trap, Death by a Thousand Cuts, Grapple and Artillery
-Barrage need more than W8 and stay unshaped.
+Barrage need more than W8. Grapple and Artillery Barrage were shaped by the rest of the slice, with a trap a row leaves
+and a delayed cast (`test_war_skills_left_trap_and_delay.py`); the other two stay unshaped.
 
 EACH KEY IS SHOWN BOTH WAYS, accepted and refused. The Unreal tests read the five cells from
 `CataclysmWarSkillsTests.cpp`, compared here with the generated table's.
@@ -54,8 +55,10 @@ ROWS = (
     ("War_Dagger_Heavy", "Gut Wire", "Strike", GUT_WIRE, "GutWireCell", ("Dagger", "Heavy"), ("W8", "W2")),
 )
 
-#: The four trap rows W8 does not complete, by row name.
-NOT_SHAPED = ("War_Dagger_Movement", "War_Dagger_Ultimate", "War_Crossbow_Movement", "War_Crossbow_Ultimate")
+#: The trap rows W8 does not complete, by row name. Grapple (`War_Crossbow_Movement`) and Artillery Barrage
+#: (`War_Crossbow_Ultimate`) were shaped by the rest of slice WS3 (`test_war_skills_left_trap_and_delay.py`); Vanishing
+#: Trap and Death by a Thousand Cuts still need more.
+NOT_SHAPED = ("War_Dagger_Movement", "War_Dagger_Ultimate")
 
 
 def parse(text: str, shape: str) -> dict[str, str]:
@@ -165,7 +168,7 @@ def test_the_generated_rows_and_the_unreal_tests_state_the_five_cells():
         assert joined == cell, f"{constant} holds {joined!r}; the table holds {cell!r}"
 
 
-def test_the_four_trap_rows_w8_does_not_complete_stay_unshaped():
+def test_the_trap_rows_w8_does_not_complete_stay_unshaped():
     rows = generated_rows()
     for row_name in NOT_SHAPED:
         assert rows[row_name]["Shape"] == "", f"{row_name} needs more than W8 and must keep no shape"

@@ -58,15 +58,22 @@ ApplyError = death.ApplyError
 #: Slice WS3: W8, a trap that casts its own row (`PlacesTrap=1`, with `TriggerRadius` and `ArmingSeconds`), on a Strike
 #: or a Projectile. Five of the plan's nine trap rows need nothing more; Vanishing Trap, Death by a Thousand Cuts, Grapple
 #: and Artillery Barrage each need more than W8 and are not listed.
+#: And the rest of slice WS3, by the owner's rulings of 2026-11-28 on Grapple ("Pull + mine (Rec.)") and Artillery Barrage
+#: ("Build as written"): `LeftTrap`, a trap a row leaves beside what it does (`LeavesTrapAtDeparture=1` on a Movement,
+#: `LeavesTrapWhereItLands=1` on a scattered rack, each with `TrapBlastRadius`), the coordinating session's shared piece A;
+#: `CastDelay`, a cast resolved at a marked point after a delay, its shared piece B; and `Scatter`, a rack thrown over
+#: the marked area (`ScatterRadius`). Vanishing Trap and Worldbreaker share A and B and need more; they are not listed.
 BUILT = frozenset({"W1", "W2", "W3", "W4", "W5", "W12", "W10", "W6", "W11", "WallImpact", "ThrownRecall", "W9",
-                   "HeavyArmour", "W8"})
+                   "HeavyArmour", "W8", "LeftTrap", "CastDelay", "Scatter"})
 #: W12, a dash BACKWARD from where the player aims, joined during slice WS1: Recoil Dash's "propel yourself backward 6
 #: meters". The existing Blink goes toward the aim, which would make a 6 m gap-closer, shorter than every Movement skill
 #: before it, and three enemy designs are measured against the shortest gap-closer (`test_enemy_abilities.py`).
 #: `WallImpact` and `ThrownRecall` are the two small additions the plan's section (b) names for Haymaker and Sundering
 #: Throw without a W number.
 #: `HeavyArmour` is a third such addition, Sundering Arc's bonus, which the plan's WS2 row names without a W number.
-KNOWN_PIECES = frozenset({f"W{n}" for n in range(1, 13) if n != 7} | {"WallImpact", "ThrownRecall", "HeavyArmour"})
+#: `LeftTrap`, `CastDelay` and `Scatter` are slice WS3's pieces for Grapple and Artillery Barrage, named above.
+KNOWN_PIECES = frozenset({f"W{n}" for n in range(1, 13) if n != 7}
+                         | {"WallImpact", "ThrownRecall", "HeavyArmour", "LeftTrap", "CastDelay", "Scatter"})
 
 WEAPON, DAMAGE, SLOT = "Weapon Type", "Damage Type", "Slot"
 DESCRIPTION, SHAPE, PARAMS, DAMAGE_PERCENT = "Skill Description", "Shape", "Shape Params", "Damage Percent"
@@ -235,6 +242,38 @@ ROWS: tuple[WarRow, ...] = (
     WarRow("Dagger", "Heavy", "Strike",
            "PlacesTrap=1; ArmingSeconds=0; TriggerRadius=1.5; Radius=1; Angle=360; MaxTargets=1; Ailment=Bleed; "
            "AilmentMagnitude=2", needs=("W8", "W2")),
+    # ---- The rest of slice WS3: the owner's rulings of 2026-11-28 on the two Crossbow trap rows.
+    # GRAPPLE ("Pull + mine (Rec.)"): the sentence becomes the ruling's, verbatim. "Pull yourself there" is a Charge that
+    # arrives at once -- a straight swept move to the aimed point, the grappling line, striking what it crosses as every
+    # Movement row strikes, 1.5 m either side, the narrowest player charge's (a judgement; the Hellhound's corridor is anchored to it) -- not a Leap (a rise and fall touching only where it lands) and
+    # not a Blink (no travel at all). "A trip mine at your departure point" is shared piece A: a trap of a 3 m blast, the
+    # Dagger's Proximity Mine's, at the point left, with the machinery's 3 m trigger and 1 s arming (both judgements).
+    WarRow("Crossbow", "Movement", "Movement", "Mode=Charge; Range=14; Radius=1.5; LeavesTrapAtDeparture=1; TrapBlastRadius=3",
+           needs=("LeftTrap",),
+           reword=("Fire a grappling bolt at a surface or enemy within 15 meters. If fired at a surface, you are instantly "
+                   "pulled to that location and a trip mine is deployed at your departure point. If fired at an enemy, "
+                   "they are pulled to you and land on any active trap at your location.",
+                   "Fire a grappling bolt at a location within 14 meters and pull yourself there, leaving a trip mine at "
+                   "your departure point.")),
+    # ARTILLERY BARRAGE ("Build as written"): 20 m read as 14 m (the accepted reading 4), and the trap-limit sentence the
+    # earlier ruling's "Mines from this ability reserve no Fervour"; the rest verbatim. The marked point is the aim clamped
+    # to 14 m (shared piece B, `CastDelay=1`); 18 bolts thrown 0.166 s apart (the last at 2.82 s, within the 3 s) land at
+    # once on the points of a 6 m circle round it -- Artillery Strike's 6 m blast, the same family's area, a judgement --
+    # each striking 1.5 m round where it lands (a judgement) and leaving a mine of a 3 m blast, Proximity Mine's, armed at
+    # once (`ArmingSeconds=0`) with the machinery's 3 m trigger. A row trap reserves no Fervour (W8). EACH BOLT AND EACH
+    # MINE DEALS 22% (a judgement): 18 bolts are the Ultimate slot's 400% between them, as Butcher's Bill's thirty axes of
+    # 14% are; at the slot's 400% each, one use would be eighteen Ultimates.
+    WarRow("Crossbow", "Ultimate", "Projectile",
+           "Range=14; Radius=1.5; Speed=0; CastDelay=1; Count=18; Duration=3; Interval=0.166; ScatterRadius=6; "
+           "LeavesTrapWhereItLands=1; TrapBlastRadius=3; ArmingSeconds=0",
+           needs=("CastDelay", "Scatter", "LeftTrap"),
+           reword=("Mark a target location up to 20 meters away. After a 1 second delay, rain down 18 explosive bolts on "
+                   "the marked area over 3 seconds, each bolt deploying a proximity mine on landing. All mines are fully "
+                   "armed immediately. Mines from this ability do not count towards your trap limit.",
+                   "Mark a target location up to 14 meters away. After a 1 second delay, rain down 18 explosive bolts on "
+                   "the marked area over 3 seconds, each bolt deploying a proximity mine on landing. All mines are fully "
+                   "armed immediately. Mines from this ability reserve no Fervour."),
+           damage=(None, 22.0)),
     # ENTANGLE: one Cripple figure, 50 (ruled 2026-11-28).
     WarRow("Whip", "Support", "Debuff",
            "Range=10; MaxTargets=1; Effect=Cripple; EffectMagnitude=50; EffectDuration=5; DamageTakenIncreased=20; "

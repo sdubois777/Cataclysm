@@ -712,6 +712,15 @@ def parse_minions(text: str, where: str) -> dict[str, int]:
 #: (`ACataclysmMinion::TriggerSkillTrap`); `check_a_row_trap` holds the rest.
 ROW_TRAP_PARAMS = frozenset({"PlacesTrap", "TriggerRadius", "ArmingSeconds"})
 
+#: THE WAR WEAPON SKILLS' SHARED PIECE A AND ARTILLERY BARRAGE'S MINES (issue
+#: #2972, slice WS3): a trap a row LEAVES beside what it does, rather than in
+#: its place. `LeavesTrapAtDeparture=1` on a Movement (Grapple's trip mine at
+#: its departure point) and `LeavesTrapWhereItLands=1` on a scattered
+#: Projectile rack (a mine where each bolt lands). The trap casts the row's own
+#: small blast of `TrapBlastRadius` metres; W8's `TriggerRadius` and
+#: `ArmingSeconds` are read beside it (`check_a_left_trap_and_a_delay`).
+LEFT_TRAP_SWITCHES = frozenset({"LeavesTrapAtDeparture", "LeavesTrapWhereItLands"})
+
 #: The closed list of shapes, and which parameters each one reads.
 #:
 #: A SHAPE NAMES WHICH TEMPLATE RUNS. It is deliberately NOT read off the Tags
@@ -811,7 +820,13 @@ SHAPE_PARAMS = {
                    # W8 (issue #2972, slice WS3), as on Strike: the row's
                    # trap fires this shot from where it stands at the enemy
                    # that set it off (`check_a_row_trap`).
-                   *ROW_TRAP_PARAMS},
+                   *ROW_TRAP_PARAMS,
+                   # SHARED PIECE B AND ARTILLERY BARRAGE, slice WS3: the
+                   # point is marked at the press and the throw released
+                   # `CastDelay` seconds later; a rack spreads its throws over
+                   # `ScatterRadius` round that point, each leaving a trap of
+                   # `TrapBlastRadius` (`check_a_left_trap_and_a_delay`).
+                   "CastDelay", "ScatterRadius", "LeavesTrapWhereItLands", "TrapBlastRadius"},
     # `Interval` JOINED ON 2026-09-02 WITH THE SPEAR'S HELD FAST, whose
     # sentence has a per-second half: "any pinned enemy within 12 meters is
     # set alight again each second it is held". Until then a self buff was
@@ -883,7 +898,13 @@ SHAPE_PARAMS = {
                  # W11, the same day: Cavalry Charge sets off the caster's skill
                  # traps within this many metres of the slammed enemy on
                  # arrival (`check_war_skill_keys`).
-                 "SetsOffTrapsWithin"},
+                 "SetsOffTrapsWithin",
+                 # SHARED PIECE A, slice WS3 (issue #2972): Grapple leaves a
+                 # trap of this blast at the point it set out from
+                 # (`check_a_left_trap_and_a_delay`). The trap keeps the
+                 # machinery's 3 m trigger and 1 s arming: no Movement row
+                 # states W8's two figures yet, so neither is allowed here.
+                 "LeavesTrapAtDeparture", "TrapBlastRadius"},
     # Subjugate takes ONE enemy, which is what MaxTargets says everywhere else.
     #
     # `Taunts` JOINED ON 2026-11-24 WITH THE DEATH SKILLS, issue #2885: the
@@ -1037,6 +1058,7 @@ def parse_shape_params(text: str, shape: str, where: str) -> dict[str, str]:
     check_war_skill_keys(params, shape, where)
     check_a_self_buff_taunt(params, shape, where)
     check_a_row_trap(params, shape, where)
+    check_a_left_trap_and_a_delay(params, shape, where)
     return params
 
 
@@ -1062,9 +1084,15 @@ def check_a_row_trap(params: dict[str, str], shape: str, where: str) -> None:
     if "ArmingSeconds" in params and float(params["ArmingSeconds"]) < 0.0:
         raise DataError(f"{where}: ArmingSeconds={params['ArmingSeconds']} must not be below nought")
     if "PlacesTrap" not in params:
+        # A TRAP THE ROW LEAVES READS THE SAME TWO (slice WS3), and
+        # `check_a_left_trap_and_a_delay` holds that row.
+        if LEFT_TRAP_SWITCHES & set(params):
+            return
         for key in ("TriggerRadius", "ArmingSeconds"):
             if key in params:
-                raise DataError(f"{where}: states {key} and not PlacesTrap=1, so no trap reads it")
+                raise DataError(
+                    f"{where}: states {key} and not PlacesTrap=1 or a trap the row leaves, "
+                    f"so no trap reads it")
         return
     if shape == "Strike" and float(params.get("Angle", "0")) != 360.0:
         raise DataError(
@@ -1076,6 +1104,66 @@ def check_a_row_trap(params: dict[str, str], shape: str, where: str) -> None:
             raise DataError(
                 f"{where}: a row that places a trap states {clash}={params[clash]}, "
                 f"which nothing holding the trap could carry out")
+
+
+def check_a_left_trap_and_a_delay(params: dict[str, str], shape: str, where: str) -> None:
+    """Refuse a trap a row leaves, a cast delay or a scatter that could not do what it says. Issue #2972, slice WS3.
+
+    `LeavesTrapAtDeparture` and `LeavesTrapWhereItLands` are switches written
+    1. Either needs `TrapBlastRadius` above nought, the blast its trap casts,
+    and the radius is refused without one. A row that places a trap in place of
+    acting (`PlacesTrap=1`) cannot also leave one.
+
+    A MOVE LEAVES ITS TRAP WHERE IT SET OUT FROM, ONCE: a flicker has no one
+    departure and a walked charge (`Mode=Charge` with a `Duration`) leaves the
+    engine's single-arrival path before the trap is placed, so neither may
+    state it.
+
+    A RACK SCATTERS: `ScatterRadius` needs `Count` above 1 beside an
+    `Interval`, and lands each throw at once at its point, so it may state no
+    `Speed` or `Arc` (nothing flies), no `TargetMode` (it aims at the area, not
+    an enemy) and no `Pierce` (it strikes in a radius). `LeavesTrapWhereItLands`
+    needs `ScatterRadius`: those landings are the ones it reads. `CastDelay` must
+    be above nought. The engine's `UCataclysmSkillShapes::ParseParams` refuses
+    the same rows; which shapes may state each key is `SHAPE_PARAMS`.
+    """
+    for switch in sorted(LEFT_TRAP_SWITCHES):
+        if switch in params and float(params[switch]) != 1.0:
+            raise DataError(f"{where}: {switch}={params[switch]} must be 1")
+    for key in ("TrapBlastRadius", "CastDelay", "ScatterRadius"):
+        if key in params and float(params[key]) <= 0.0:
+            raise DataError(f"{where}: {key}={params[key]} must be above nought")
+    leaves = LEFT_TRAP_SWITCHES & set(params)
+    if leaves and "TrapBlastRadius" not in params:
+        raise DataError(
+            f"{where}: states {sorted(leaves)[0]}=1 and no TrapBlastRadius, so the trap's blast strikes nobody")
+    if not leaves and "TrapBlastRadius" in params:
+        raise DataError(
+            f"{where}: states TrapBlastRadius and leaves no trap (LeavesTrapAtDeparture=1 or "
+            f"LeavesTrapWhereItLands=1), so nothing reads it")
+    if leaves and "PlacesTrap" in params:
+        raise DataError(f"{where}: a row that places a trap instead of acting cannot also leave one")
+    if "LeavesTrapAtDeparture" in params and shape == "Movement":
+        mode = params.get("Mode")
+        if mode == "Flicker" or (mode == "Charge" and float(params.get("Duration", "0")) > 0.0):
+            what = "flicker" if mode == "Flicker" else "walked charge"
+            raise DataError(
+                f"{where}: a {what} has no single departure the engine leaves a trap at; "
+                f"LeavesTrapAtDeparture is for a move that arrives once")
+    if "ScatterRadius" in params:
+        if int(float(params.get("Count", "1"))) <= 1 or float(params.get("Interval", "0")) <= 0.0:
+            raise DataError(
+                f"{where}: ScatterRadius needs a rack, a Count above 1 beside an Interval, or it has nothing to "
+                f"scatter")
+        for clash in ("Speed", "Arc", "Pierce", "TargetMode"):
+            if clash in params and (clash == "TargetMode" or float(params[clash]) > 0.0):
+                raise DataError(
+                    f"{where}: a scattered rack lands each throw at once at its own point of the marked area, so it "
+                    f"states no {clash}={params[clash]}")
+    if "LeavesTrapWhereItLands" in params and "ScatterRadius" not in params:
+        raise DataError(
+            f"{where}: LeavesTrapWhereItLands needs a ScatterRadius: a scattered rack's throws are the landings it "
+            f"reads")
 
 
 #: WHAT "HEAVILY ARMOURED" MEANS, the War Greataxe's Sundering Arc (issue

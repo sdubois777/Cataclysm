@@ -126,7 +126,12 @@ SHAPE_PARAMS: dict[str, tuple[str, ...]] = {
                    "DisarmsUntilRecalled",
                    # W8's three keys joined the same way (issue #2972, slice
                    # WS3: Bolt Trap). No enemy ability places a trap.
-                   "PlacesTrap", "TriggerRadius", "ArmingSeconds"),
+                   "PlacesTrap", "TriggerRadius", "ArmingSeconds",
+                   # A delayed cast at a marked point, a rack scattered over
+                   # it and a trap where each throw lands joined the same
+                   # slice (Artillery Barrage). No enemy ability uses them.
+                   "CastDelay", "ScatterRadius", "LeavesTrapWhereItLands",
+                   "TrapBlastRadius"),
     # `Interval` joined on 2026-09-02 with the Spear's Held Fast, which is
     # the first self buff that repeats. No enemy ability states it yet.
     # `HoldsFervour` joined on 2026-11-24 with slice DS3 (the Death draft's N8,
@@ -161,7 +166,10 @@ SHAPE_PARAMS: dict[str, tuple[str, ...]] = {
                  "Backward",
                  # `SetsOffTrapsWithin` joined the same day (W11, Cavalry
                  # Charge's trap set-off). No enemy ability states it.
-                 "SetsOffTrapsWithin"),
+                 "SetsOffTrapsWithin",
+                 # A trap left at the departure point joined with slice WS3
+                 # (Grapple). No enemy ability leaves a trap.
+                 "LeavesTrapAtDeparture", "TrapBlastRadius"),
     # `Taunts` joined on 2026-11-24 with the Death skills (issue #2885, the
     # Crossbow draft's C3) on Summon and Deployable: what a row raises or places
     # taunts the enemies within the row's Radius of it. No enemy ability uses it.

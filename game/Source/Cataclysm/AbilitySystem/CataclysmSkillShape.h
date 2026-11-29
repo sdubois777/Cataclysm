@@ -1541,6 +1541,65 @@ struct CATACLYSM_API FCataclysmSkillShapeParams
 	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Skill Shape")
 	float TrapArmingSeconds = -1.0f;
 
+	/**
+	 * THE WAR WEAPON SKILLS' SHARED PIECE A, A TRAP LEFT AT A MOVE'S DEPARTURE POINT (issue #2972, slice WS3):
+	 * `LeavesTrapAtDeparture=1` on a Movement row that arrives once. When the move is made, a W8 row trap
+	 * (`ACataclysmMinion::PlaceRowTrap`) is placed at the point the caster left, not where it arrived. The trap's cast is
+	 * the row's own small blast, not the move (`UCataclysmSkillTemplate::RowForALeftTrap`): a Strike of
+	 * `TrapBlastRadius` metres all round, centred on the enemy that set it off, at this row's own damage figure and with
+	 * its tags. Grapple's "leaving a trip mine at your departure point". The parser refuses any figure but 1.
+	 */
+	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Skill Shape")
+	bool bLeavesTrapAtDeparture = false;
+
+	/**
+	 * `LeavesTrapWhereItLands=1` on a Projectile row that scatters a rack over a marked area (`ScatterRadius`): each shot
+	 * of the rack places a W8 row trap where it lands, casting the same small blast `bLeavesTrapAtDeparture`'s trap casts.
+	 * Artillery Barrage's "each bolt deploying a proximity mine on landing" (issue #2972, slice WS3). The parser refuses
+	 * any figure but 1, and the key on a row with no `ScatterRadius`, whose shots are the only landings it reads.
+	 */
+	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Skill Shape")
+	bool bLeavesTrapWhereItLands = false;
+
+	/**
+	 * `TrapBlastRadius=<metres>` beside `LeavesTrapAtDeparture=1` or `LeavesTrapWhereItLands=1`: the radius of the strike
+	 * the left trap casts. Centimetres; nought for a row that states none. The parser refuses nought or less, a left trap
+	 * stating none, and a radius on a row that leaves no trap. Its trigger radius and arming time are W8's
+	 * `TriggerRadius` and `ArmingSeconds`, read beside a left trap as beside `PlacesTrap=1`, and the machinery's 3 m and
+	 * 1 s where the row states neither.
+	 */
+	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Skill Shape")
+	float TrapBlastRadiusCm = 0.0f;
+
+	/**
+	 * THE WAR WEAPON SKILLS' SHARED PIECE B, A DELAYED CAST AT A DISTANT POINT (issue #2972, slice WS3):
+	 * `CastDelay=<seconds>` on a Projectile. The point is MARKED WHEN THE SKILL IS USED -- the aim, clamped to the row's
+	 * `Range` as every ranged row's aim is (`UCataclysmSkillTemplate::AimedPointWithin`) -- and nothing more happens
+	 * until this many seconds after the throw would have been released; then the row's effect resolves at the marked point
+	 * as a throw released then would (`UCataclysmProjectileSkill::ActivateAbility`). The use is paid for at once, and the
+	 * skill is running for the whole delay. Artillery Barrage's "After a 1 second delay". Nought for every row that
+	 * states none; the parser refuses nought or less.
+	 */
+	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Skill Shape")
+	float CastDelaySeconds = 0.0f;
+
+	/**
+	 * `ScatterRadius=<metres>` on a Projectile rack (`Count` above 1 beside an `Interval`): each throw of the rack lands at
+	 * once at its own point of a circle this wide round the marked point (`UCataclysmProjectileSkill::ScatterPoint`), and
+	 * strikes in the row's `Radius` there, instead of being thrown at an enemy. Thrown whether or not an enemy is near.
+	 * Artillery Barrage's "rain down 18 explosive bolts on the marked area over 3 seconds" (issue #2972, slice WS3).
+	 * Centimetres, the row's own figure and not widened by area of effect; nought for every row that states none. The
+	 * parser refuses nought or less, and the key on a row that throws no rack.
+	 */
+	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Skill Shape")
+	float ScatterRadiusCm = 0.0f;
+
+	/** Whether this row leaves a trap of its own blast: at a move's departure point, or where each scattered shot lands. */
+	bool LeavesATrap() const
+	{
+		return bLeavesTrapAtDeparture || bLeavesTrapWhereItLands;
+	}
+
 	/** True when every blow the skill lands counts as struck from behind. */
 	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Skill Shape")
 	bool bRearHits = false;

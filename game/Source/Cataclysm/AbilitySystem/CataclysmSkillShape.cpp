@@ -996,6 +996,59 @@ FCataclysmSkillShapeParams UCataclysmSkillShapes::ParseParams(
 			}
 			Params.TrapArmingSeconds = Number;
 		}
+		else if (Key.Equals(TEXT("LeavesTrapAtDeparture"), ESearchCase::IgnoreCase))
+		{
+			// SHARED PIECE A, the War weapon skills (issue #2972, slice WS3): a move leaves a trap where it set out from. A
+			// switch written 1, refused otherwise for the reason `PlacesTrap` is.
+			if (Number != 1.0f)
+			{
+				Fail(FString::Printf(TEXT("LeavesTrapAtDeparture=%s must be 1"), *Value));
+				continue;
+			}
+			Params.bLeavesTrapAtDeparture = true;
+		}
+		else if (Key.Equals(TEXT("LeavesTrapWhereItLands"), ESearchCase::IgnoreCase))
+		{
+			// Each shot of a scattered rack leaves a trap where it lands (Artillery Barrage, slice WS3). A switch written 1.
+			if (Number != 1.0f)
+			{
+				Fail(FString::Printf(TEXT("LeavesTrapWhereItLands=%s must be 1"), *Value));
+				continue;
+			}
+			Params.bLeavesTrapWhereItLands = true;
+		}
+		else if (Key.Equals(TEXT("TrapBlastRadius"), ESearchCase::IgnoreCase))
+		{
+			// The radius of the strike a left trap casts. Refused at nought or less: a blast of nought strikes nobody.
+			if (Number <= 0.0f)
+			{
+				Fail(FString::Printf(TEXT("TrapBlastRadius=%s must be above nought"), *Value));
+				continue;
+			}
+			Params.TrapBlastRadiusCm = Number * ToCm;
+		}
+		else if (Key.Equals(TEXT("CastDelay"), ESearchCase::IgnoreCase))
+		{
+			// SHARED PIECE B (slice WS3): the seconds between marking the point and the effect resolving there. Refused at
+			// nought or less, which would state a delay and wait for nothing.
+			if (Number <= 0.0f)
+			{
+				Fail(FString::Printf(TEXT("CastDelay=%s must be above nought"), *Value));
+				continue;
+			}
+			Params.CastDelaySeconds = Number;
+		}
+		else if (Key.Equals(TEXT("ScatterRadius"), ESearchCase::IgnoreCase))
+		{
+			// A rack's throws spread across a circle this wide round the marked point (slice WS3). Refused at nought or
+			// less, which would land every throw on the one point and is a rack's ordinary shape stated badly.
+			if (Number <= 0.0f)
+			{
+				Fail(FString::Printf(TEXT("ScatterRadius=%s must be above nought"), *Value));
+				continue;
+			}
+			Params.ScatterRadiusCm = Number * ToCm;
+		}
 		else if (Key.Equals(TEXT("RearHits"), ESearchCase::IgnoreCase))
 		{
 			Params.bRearHits = Number != 0.0f;
@@ -1102,9 +1155,40 @@ FCataclysmSkillShapeParams UCataclysmSkillShapes::ParseParams(
 	// A TRAP'S RADIUS OR ARMING TIME ON A ROW THAT PLACES NO TRAP says something nothing reads (W8, issue #2972). Asked
 	// here, after every entry, because the cell may state either before `PlacesTrap`. `check_a_row_trap` in
 	// `tools/generate_datatables.py` refuses the same row, and holds the shapes that may state them.
-	if (!Params.bPlacesTrap && (Params.TrapTriggerRadiusCm > 0.0f || Params.TrapArmingSeconds >= 0.0f))
+	// AND BESIDE A TRAP THE ROW LEAVES (slice WS3's shared piece A and Artillery Barrage), whose trap reads them as a W8
+	// trap does.
+	if (!Params.bPlacesTrap && !Params.LeavesATrap()
+		&& (Params.TrapTriggerRadiusCm > 0.0f || Params.TrapArmingSeconds >= 0.0f))
 	{
-		Fail(TEXT("TriggerRadius and ArmingSeconds need PlacesTrap=1, or no trap reads them"));
+		Fail(TEXT("TriggerRadius and ArmingSeconds need PlacesTrap=1 or a trap the row leaves, or no trap reads them"));
+	}
+
+	// A TRAP THE ROW LEAVES, AND THE RACK THAT SCATTERS (slice WS3), each asked here after every entry for the reason the
+	// two above are: the cell may state them in any order. `check_a_left_trap_and_a_delay` in
+	// `tools/generate_datatables.py` refuses the same rows, and holds the shapes that may state each key.
+	if (Params.LeavesATrap() && Params.TrapBlastRadiusCm <= 0.0f)
+	{
+		Fail(TEXT("a trap the row leaves needs a TrapBlastRadius above nought, or its blast strikes nobody"));
+	}
+	if (!Params.LeavesATrap() && Params.TrapBlastRadiusCm > 0.0f)
+	{
+		Fail(TEXT("TrapBlastRadius needs LeavesTrapAtDeparture=1 or LeavesTrapWhereItLands=1, or no trap reads it"));
+	}
+	if (Params.LeavesATrap() && Params.bPlacesTrap)
+	{
+		Fail(TEXT("a row that places a trap instead of acting cannot also leave one"));
+	}
+	if (Params.bLeavesTrapAtDeparture && Params.bLeavesTrapWhereItLands)
+	{
+		Fail(TEXT("LeavesTrapAtDeparture and LeavesTrapWhereItLands are a move's and a rack's; a row states one"));
+	}
+	if (Params.ScatterRadiusCm > 0.0f && (Params.Count <= 1 || Params.Interval <= 0.0f))
+	{
+		Fail(TEXT("ScatterRadius needs a rack, a Count above 1 beside an Interval, or it has nothing to scatter"));
+	}
+	if (Params.bLeavesTrapWhereItLands && Params.ScatterRadiusCm <= 0.0f)
+	{
+		Fail(TEXT("LeavesTrapWhereItLands needs a ScatterRadius: a scattered rack's shots are the landings it reads"));
 	}
 
 	if (!Params.bValid && OutError)

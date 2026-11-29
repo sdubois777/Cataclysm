@@ -2967,6 +2967,34 @@ bool UCataclysmSkillTemplate::PlaceItsTrapInstead()
 	return true;
 }
 
+FCataclysmWeaponSkill UCataclysmSkillTemplate::RowForALeftTrap() const
+{
+	// THIS SKILL'S OWN ROW, so the mine is this skill's: its name, tags, slot and figures (issue #2972, slice WS3).
+	FCataclysmWeaponSkill Row = RowForItsTrap();
+	Row.Shape = ECataclysmSkillShape::Strike;
+
+	// AND ONLY THE TRAP'S NUMBERS, so nothing of the move or the throw -- a range, a mode, a rack, a delay, a ground --
+	// reaches the strike the trap casts. A blast all round, centred on the enemy that sets it off.
+	FCataclysmSkillShapeParams Blast;
+	Blast.bPlacesTrap = true;
+	Blast.RadiusCm = Params.TrapBlastRadiusCm;
+	Blast.AngleDegrees = 360.0f;
+	Blast.TrapTriggerRadiusCm = Params.TrapTriggerRadiusCm;
+	Blast.TrapArmingSeconds = Params.TrapArmingSeconds;
+	Row.Params = Blast;
+	return Row;
+}
+
+ACataclysmMinion* UCataclysmSkillTemplate::LeaveTrapAt(const FVector& Where)
+{
+	AActor* Self = Avatar();
+	if (!Self || !Params.LeavesATrap())
+	{
+		return nullptr;
+	}
+	return ACataclysmMinion::PlaceRowTrap(Self, RowForALeftTrap(), Where);
+}
+
 FVector UCataclysmSkillTemplate::AimPoint() const
 {
 	// FOLLOW THROUGH'S REPEAT IS AIMED AT THE ENEMY IT WAS MADE FOR, never at the
