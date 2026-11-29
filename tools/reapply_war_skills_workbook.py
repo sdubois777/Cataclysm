@@ -529,7 +529,11 @@ ROWS: tuple[WarRow, ...] = (
     # behind it (a judgement), take 50% less from a blow struck from the far side of the line.
     WarRow("Shield", "Special", "SelfBuff",
            "Duration=8; Terrain=Wall; TerrainSize=4; TerrainDuration=8; WallSheltersPercent=50",
-           needs=("P13",)),
+           needs=("P13",),
+           # ITS TAGS LOSE Type.Deployable (the coordinating session's ruling, slice WS4d): the wall is terrain, not a
+           # gadget minion, so the gadget rules -- the Fervour reserve, the gadget health and damage rows, Phalanx
+           # Stance's buff -- must not reach it. No duration or terrain row keys on Type.Deployable.
+           tags=("Type.Deployable", "")),
     # WHIRLWIND OF STEEL: the sentence the coordinating session CONFIRMED on 2026-11-29, verbatim, its Cripple of 30
     # Skirmish's figure (the coordinator's judgement). A spin of 4 s striking every 0.5 s (Annihilator's beat, a
     # judgement) all round to 7 m, each strike laying bleed and a Cripple of 30 for 1 s, two strikes' worth, so an enemy

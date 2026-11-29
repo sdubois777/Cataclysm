@@ -279,7 +279,10 @@ def test_the_reapply_script_writes_the_four_rows_and_the_two_sentences_verbatim(
         row = by_place[place]
         assert (row.shape, row.params) == (shape, cell), place
         assert row.works, place
-        assert row.tags is None and row.damage is None, place
+        assert row.damage is None, place
+        # SHIELD WALL ALONE LOSES A TAG (the coordinating session's ruling): the wall is terrain, not a gadget minion.
+        expected_tags = ("Type.Deployable", "") if place == ("Shield", "Special") else None
+        assert row.tags == expected_tags, place
         if reworded:
             assert row.reword is not None and sentence.endswith(row.reword[1]), place
         else:
@@ -288,3 +291,14 @@ def test_the_reapply_script_writes_the_four_rows_and_the_two_sentences_verbatim(
         "creating a cloud that Cripples enemies in it by 40% for 3 seconds, and you gain +20% evasion chance while the "
         "cloud lasts.")
     assert by_place[("Whip", "Ultimate")].reword[1] == "Enemies in the zone are Crippled by 30%."
+
+
+def test_shield_walls_tags_lose_type_deployable_and_keep_everything_else():
+    """The coordinating session's WS4d ruling: the wall is terrain, not a gadget minion, so its Tags lose
+    Type.Deployable and the gadget rules (the Fervour reserve, the gadget health and damage rows, Phalanx Stance's buff)
+    do not reach it. Every other tag is kept, in its order."""
+    with WEAPON_SKILLS.open(encoding="utf-8-sig", newline="") as handle:
+        tags = next(row["Tags"] for row in csv.DictReader(handle) if row["Name"] == "War_Shield_Special")
+    names = [piece.strip() for piece in tags.split(",")]
+    assert "Type.Deployable" not in names, tags
+    assert names == ["Item.Weapon.Shield", "Element.War", "Stat.Defense.Global", "Stat.Defense.Ranged", "Slot.Special"]

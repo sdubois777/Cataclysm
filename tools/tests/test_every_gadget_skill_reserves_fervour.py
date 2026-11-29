@@ -59,8 +59,9 @@ The last of them, Shield Wall (`War_Shield_Special`, "a barrier that lasts 8
 seconds"), WAS BUILT IN SLICE WS4d AS A SELF BUFF THAT RAISES A WALL, NOT A
 GADGET: the wall is terrain (`ACataclysmTerrain`, as the Warhammer's Upthrust
 ridge is), which nothing commands, has no health and acts on nobody, so it
-reserves no Fervour and this file's rule does not reach it. Its row still
-carries `Type.Deployable`, left for the coordinating session to rule on.
+reserves no Fervour and this file's rule does not reach it. Its row's Tags
+lost `Type.Deployable` by the coordinating session's ruling of slice WS4d, so
+no gadget row reaches it either.
 
 Two more carry a gadget tag and correctly reserve nothing, because they act on
 gadgets rather than making them: `Cavalry Charge` triggers traps already on the

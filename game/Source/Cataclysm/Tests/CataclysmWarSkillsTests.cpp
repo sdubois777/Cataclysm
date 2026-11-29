@@ -5891,6 +5891,70 @@ bool FCataclysmWarSkillsWorldbreakerBrokenTest::RunTest(const FString&)
 
 // ---------------------------------------------------------------------------
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmWarSkillsWorldbreakerDeathTest,
+	"Cataclysm.WarSkills.ACasterDyingDuringWorldbreakersHoldLandsNothingWhileArtilleryBarragesRainStillFalls",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * The coordinating session's ruling of 2026-11-29: `UCataclysmSkillEffects::MarkDead` ending a held cast is accepted,
+ * and it needs its own test with a control. A fighter uses Worldbreaker's own cell at a creature 6 m east; the wind-up
+ * is measured until the delay begins, and the caster DIES during the 1.5 s hold. 2 s on, nothing has landed: the
+ * creature is untouched and there is no fissure. THE CONTROL: a player 40 m off uses Artillery Barrage's own cell (a
+ * `CastDelay` with no `HoldsDuringDelay`) and DIES during its 1 s delay; its rain still falls, all 18 bolts each leaving
+ * a mine, so the death breaks only a cast whose row holds its caster.
+ */
+bool FCataclysmWarSkillsWorldbreakerDeathTest::RunTest(const FString&)
+{
+	using namespace CataclysmWarSkillsTest;
+	UWorld* World = MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a world"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+	const float Apart = 40.0f * WarSkillsMetre;
+	FWarSkillsFighter Dying(World, FVector::ZeroVector);
+	FWarSkillsRowTrapper Raining(World, FVector(0.0f, Apart, 0.0f));
+	ACataclysmEnemyCharacter* Target = WarSkillsStillMonsterAt(World, FVector(6.0f * WarSkillsMetre, 0.0f, 0.0f));
+	if (!TestTrue(TEXT("set-up: a fighter, a player and a creature"), Dying.IsUsable() && Raining.IsUsable() && Target))
+	{
+		return false;
+	}
+	UCataclysmProjectileSkill* Breaker = WarSkillsGrantRowOn<UCataclysmProjectileSkill>(
+		Dying.System, Dying.Actor, ECataclysmAbilitySlot::Ultimate, WorldbreakerCell, TEXT("Worldbreaker"),
+		WorldbreakerTags);
+	UCataclysmProjectileSkill* Barrage = WarSkillsGrantRowOn<UCataclysmProjectileSkill>(
+		Raining.System, Raining.Character, ECataclysmAbilitySlot::Ultimate, ArtilleryBarrageCell,
+		TEXT("Artillery Barrage"), ArtilleryBarrageTags);
+	if (!TestTrue(TEXT("set-up: both casts granted"), Breaker && Barrage))
+	{
+		return false;
+	}
+	TestTrue(TEXT("Worldbreaker is used"), WarSkillsUseAimedAt(Dying.System, Breaker, Target->GetActorLocation()));
+	TestTrue(TEXT("control: the Barrage is used"), WarSkillsUseAimedAt(Raining.System, Barrage, Raining.East(14.0f)));
+	const float WindUp = WarSkillsRunUntilTheDelayBegins(World, {Breaker, Barrage});
+	if (!TestTrue(FString::Printf(TEXT("both swings connected and both delays began within 3 s (%.2f s)"), WindUp),
+				  WindUp >= 0.0f))
+	{
+		return false;
+	}
+	TestTrue(TEXT("Worldbreaker holds its caster"), UCataclysmProjectileSkill::IsHoldingACast(Dying.Actor));
+	TestFalse(TEXT("control: the Barrage holds nobody"), UCataclysmProjectileSkill::IsHoldingACast(Raining.Character));
+
+	TestTrue(TEXT("Worldbreaker's caster dies during the hold"), UCataclysmSkillEffects::MarkDead(Dying.Actor));
+	TestFalse(TEXT("and its cast has ended"), Breaker->IsActive());
+	TestTrue(TEXT("control: the Barrage's caster dies during its delay"), UCataclysmSkillEffects::MarkDead(Raining.Character));
+
+	CataclysmTestWorld::RunClock(World, 4.2f);
+	TestEqual(TEXT("2 s and more on, Worldbreaker's creature is untouched"), WarSkillsHealthLost(Target), 0.0f, 0.01f);
+	TestEqual(TEXT("and it left no fissure"), WarSkillsZonesOf(World, Dying.Actor), 0);
+	TestEqual(TEXT("control: the dead player's rain still fell, 18 bolts each leaving a mine"), Barrage->TrapsLeftThisUse,
+			  18);
+	return true;
+}
+
+// ---------------------------------------------------------------------------
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmWarSkillsSmokeBombCloudTest,
 	"Cataclysm.WarSkills.SmokeBombsCloudCripplesTheEnemiesInItByFortyAndNotItsCasterOrAnAlly",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
