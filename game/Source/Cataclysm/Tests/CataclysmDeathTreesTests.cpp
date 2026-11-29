@@ -404,6 +404,24 @@ bool FCataclysmDeathTreesScreenTest::RunTest(const FString&)
 	}
 	Screen->SetPlayerStateForTests(State);
 
+	// A DAGGER CARRYING DEATH IN THE FIRST HAND, over the starting Greataxe (Demonic), since the screen lists only the
+	// trees of a worn weapon's damage type (issue #2984). Until then the Soul Collector's tree was shown to a Demonic
+	// character too.
+	FCataclysmItem DeathDagger;
+	DeathDagger.Base = FName(TEXT("Weapon_Dagger"));
+	DeathDagger.DamageTypes = {FName(TEXT("Death"))};
+	FCataclysmItem CameOff;
+	FCataclysmItem AlsoCameOff;
+	const ECataclysmEquipResult Worn =
+		Character->GetEquipment()->EquipInto(DeathDagger, ECataclysmGearSlot::Weapon1, CameOff, AlsoCameOff);
+	if (!TestTrue(TEXT("set-up: the Death dagger is worn"),
+				  Worn == ECataclysmEquipResult::Equipped || Worn == ECataclysmEquipResult::Swapped)
+		|| !TestTrue(TEXT("set-up: and the screen lists the Soul Collector's tree"),
+					 Screen->ListedTrees().Contains(TEXT("Soul Collector"))))
+	{
+		return false;
+	}
+
 	TestTrue(TEXT("the Soul Collector's tree can be shown"), Screen->ShowTree(TEXT("Soul Collector")));
 	TestEqual(TEXT("and it is the one shown"), Screen->GetShownTree(), FString(TEXT("Soul Collector")));
 	const UDataTable* NodeTable = UCataclysmPassiveTree::LoadNodeTable();

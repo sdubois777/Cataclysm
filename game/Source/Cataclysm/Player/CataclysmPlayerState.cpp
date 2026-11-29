@@ -482,6 +482,19 @@ TArray<FName> ACataclysmPlayerState::CarriedDamageTypes() const
 					 : TArray<FName>{GetChosenDamageType()};
 }
 
+TArray<FName> ACataclysmPlayerState::WornWeaponDamageTypes() const
+{
+	const ACataclysmPlayerCharacter* Character = Cast<ACataclysmPlayerCharacter>(GetPawn());
+	const UCataclysmEquipmentComponent* Equipment = Character ? Character->GetEquipment() : nullptr;
+	return Equipment && Equipment->WornWeapons().Num() > 0 ? CarriedDamageTypes() : TArray<FName>();
+}
+
+TArray<FString> ACataclysmPlayerState::ListedTrees() const
+{
+	return UCataclysmPassiveTree::ListedTrees(UCataclysmPassiveTree::LoadNodeTable(), PassiveAllocation,
+											  WornWeaponDamageTypes());
+}
+
 TArray<FString> ACataclysmPlayerState::ReachableTrees() const
 {
 	// THE DAMAGE TYPES THE WORN WEAPONS CARRY, since issue #857 layer 1. The

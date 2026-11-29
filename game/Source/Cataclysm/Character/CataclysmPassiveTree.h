@@ -458,8 +458,11 @@ public:
 
 	/**
 	 * The tree the passive screen opens on: the first reachable tree that is the class chosen for one of these damage
-	 * types (the one holding points), or else the first reachable tree, or else the first tree of all; empty for an
-	 * empty table.
+	 * types (the one holding points), or else the first reachable tree, or else the first tree holding points; empty
+	 * when there is none of those, so the screen lists nothing and says why.
+	 *
+	 * NOT THE FIRST TREE OF ALL ANY MORE, since 2026-11-28 (issue #2984): the screen lists only the trees
+	 * `ListedTrees` names, and the tree it opens on must be one of them.
 	 *
 	 * THE CHOSEN CLASS FIRST since 2026-11-26. The trees are sorted by name, so a Soul Collector opened on the
 	 * Necromancer tree, whose starting node is also called "Fervour" and held 0 of 1: the owner read it as the point
@@ -471,6 +474,18 @@ public:
 	/** Every tree in the table those damage types reach, in the table's order. */
 	static TArray<FString> ReachableTrees(const UDataTable* NodeTable,
 										  const TArray<FName>& DamageTypes);
+
+	/**
+	 * The trees the passive screen lists, in the table's order. The project owner, 2026-11-28 (issue #2984), chosen from
+	 * three options: a tree is listed when its damage type is on a worn weapon (all three classes of that type, the two
+	 * not chosen greyed by the screen), or when it holds points, even after the weapon that opened it came off. Every
+	 * other tree is not listed.
+	 *
+	 * `WornDamageTypes` IS WHAT THE WORN WEAPONS CARRY, AND EMPTY WITH NONE WORN: not `CarriedDamageTypes`, which falls
+	 * back to the creation type with nothing worn. `ACataclysmPlayerState::WornWeaponDamageTypes` gives it.
+	 */
+	static TArray<FString> ListedTrees(const UDataTable* NodeTable, const FCataclysmPassiveAllocation& Allocation,
+									   const TArray<FName>& WornDamageTypes);
 
 	/**
 	 * Whether a tree a character has invested in is currently doing anything.

@@ -76,6 +76,18 @@ TArray<FString> UCataclysmPassiveTreeWidget::AllTrees() const
 	return UCataclysmPassiveTree::TreeNames(NodeTable());
 }
 
+const TCHAR* UCataclysmPassiveTreeWidget::NoTreeListedText =
+	TEXT("No class tree is open. Wear a weapon to open its damage type's three classes.");
+
+TArray<FString> UCataclysmPassiveTreeWidget::ListedTrees() const
+{
+	// FROM THE SCREEN'S OWN NODE TABLE, as every other answer here is; the rule is `ACataclysmPlayerState::ListedTrees`'s.
+	const ACataclysmPlayerState* Player = State();
+	return Player ? UCataclysmPassiveTree::ListedTrees(NodeTable(), Player->GetPassiveAllocation(),
+													   Player->WornWeaponDamageTypes())
+				  : TArray<FString>();
+}
+
 TArray<FString> UCataclysmPassiveTreeWidget::ReachableTrees() const
 {
 	const ACataclysmPlayerState* Player = State();
@@ -86,6 +98,14 @@ bool UCataclysmPassiveTreeWidget::ShowTree(const FString& Tree)
 {
 	if (!AllTrees().Contains(Tree))
 	{
+		return false;
+	}
+	// ONLY A LISTED TREE, issue #2984: the screen lists the trees the character has access to, and a tree it does not
+	// list is refused rather than shown, so nothing can open a tree the list leaves out.
+	if (!ListedTrees().Contains(Tree))
+	{
+		UE_LOG(LogCataclysm, Log, TEXT("The passive screen does not list the %s tree, so it stays on %s."), *Tree,
+			   ShownTree.IsEmpty() ? TEXT("no tree") : *ShownTree);
 		return false;
 	}
 
@@ -207,7 +227,8 @@ FText UCataclysmPassiveTreeWidget::TreeText() const
 {
 	if (ShownTree.IsEmpty())
 	{
-		return FText::FromString(TEXT("Choose a tree."));
+		// NOTHING LISTED SAYS WHY rather than leaving an empty panel: no weapon worn and no point spent (issue #2984).
+		return FText::FromString(ListedTrees().IsEmpty() ? NoTreeListedText : TEXT("Choose a tree."));
 	}
 
 	const ACataclysmPlayerState* Player = State();
@@ -252,8 +273,10 @@ void UCataclysmPassiveTreeWidget::NativeConstruct()
 	{
 		static const FCataclysmPassiveAllocation Nothing;
 		const ACataclysmPlayerState* Player = State();
+		// THE WORN WEAPONS' TYPES, NOT `CarriedDamageTypes`, which answers the creation type with nothing worn: the tree
+		// opened on must be a listed one, or none (issue #2984).
 		ShownTree = UCataclysmPassiveTree::TreeToOpenOn(NodeTable(), Player ? Player->GetPassiveAllocation() : Nothing,
-														Player ? Player->CarriedDamageTypes() : TArray<FName>());
+														Player ? Player->WornWeaponDamageTypes() : TArray<FName>());
 	}
 
 	RefreshDisplay();
@@ -274,7 +297,8 @@ void UCataclysmPassiveTreeWidget::RefreshDisplay()
 	TArray<FName> TreeValues;
 	if (ChoosingOptionFor.IsNone())
 	{
-		for (const FString& Tree : AllTrees())
+		// ONLY THE LISTED TREES, issue #2984: those of a damage type on a worn weapon, and those holding points.
+		for (const FString& Tree : ListedTrees())
 		{
 			TreeValues.Add(FName(*Tree));
 		}
