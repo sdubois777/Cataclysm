@@ -55,10 +55,12 @@ row's cost and cooldown limit it -- so this file's rule does not apply to them:
     Death by a Thousand War_Dagger_Ultimate     leaves 5 mines in a ring (slice WS4c)
       Cuts
 
-One is still unbuilt, and if it is built as something that spawns a device
-outside `Summon` or `Deployable`, this file will not notice:
-
-    Shield Wall         War_Shield_Special      a barrier that lasts 8 seconds
+The last of them, Shield Wall (`War_Shield_Special`, "a barrier that lasts 8
+seconds"), WAS BUILT IN SLICE WS4d AS A SELF BUFF THAT RAISES A WALL, NOT A
+GADGET: the wall is terrain (`ACataclysmTerrain`, as the Warhammer's Upthrust
+ridge is), which nothing commands, has no health and acts on nobody, so it
+reserves no Fervour and this file's rule does not reach it. Its row still
+carries `Type.Deployable`, left for the coordinating session to rule on.
 
 Two more carry a gadget tag and correctly reserve nothing, because they act on
 gadgets rather than making them: `Cavalry Charge` triggers traps already on the
