@@ -37763,6 +37763,88 @@ bool FCataclysmGuideDamageTest::RunTest(const FString& Parameters)
 	return true;
 }
 
+// THE GUIDE'S LOG, issue #3005: the owner saw the guide sit at each floor's start, and nothing in the log said why.
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmGuideLogTest,
+	"Cataclysm.DungeonModifierEffects.TheGuidesLogSaysWhereItIsPlacedAndWhenItWalksWaitsAndReachesTheExit",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * Each line of the guide's log, in a test world: placed, with whether the floor has a navigation mesh (a test world has
+ * none); starts walking, with its walk speed and movement mode; waits beyond 15 m; resumes; its progress after 5 s of
+ * walking; and reaching the exit. Each line asserted as the last the log wrote, so a line written at the wrong moment
+ * fails.
+ *
+ * WHAT A TEST WORLD CANNOT SHOW: whether a move to the exit is refused with and without a path, and a navigation mesh
+ * the exit does or does not land on. A test world has no navigation system, so the answer to the first is the engine's
+ * for a world without one; the count `ACataclysmEnemyController::GuideMovesRefused` is reported, not asserted. The
+ * packaged game's log is where those two lines are read.
+ */
+bool FCataclysmGuideLogTest::RunTest(const FString& Parameters)
+{
+	using namespace CataclysmDungeonModifierEffectsTest;
+
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a test world was created"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+
+	const FPossessedPlayer Player(World);
+	ACataclysmDungeonGameMode* Mode = ADemonicGuideFloor(*this, World, Player);
+	if (!Mode)
+	{
+		return false;
+	}
+	ACataclysmEnemyCharacter* Guide = Mode->DemonicGuideOnTheFloor();
+	AddInfo(FString::Printf(TEXT("PLACED: %s"), *Mode->LastDemonicGuideLine()));
+	TestTrue(TEXT("**its placement line names the floor's entrance**"),
+			 Mode->LastDemonicGuideLine().Contains(TEXT("at floor 2's entrance")));
+	TestTrue(TEXT("**and says whether the floor has a navigation mesh: a test world has none**"),
+			 Mode->LastDemonicGuideLine().Contains(TEXT("the floor has no navigation mesh yet")));
+	TestEqual(TEXT("the phrase, asked of the world directly"),
+			  ACataclysmDungeonGameMode::DemonicGuideNavigationPhrase(World, Mode->CurrentFloor->ExitWorld()),
+			  FString(TEXT("the floor has no navigation mesh yet")));
+
+	StandFromTheGuide(Mode, Player, 100.0f);
+	Beat(Mode, 1);
+	AddInfo(FString::Printf(TEXT("WALKING: %s"), *Mode->LastDemonicGuideLine()));
+	TestTrue(TEXT("**the player beside it: it starts walking**"),
+			 Mode->LastDemonicGuideLine().StartsWith(TEXT("Demonic Guide: starts walking to the exit")));
+	TestTrue(TEXT("with its walk speed"), Mode->LastDemonicGuideLine().Contains(TEXT("walk speed")));
+	TestTrue(TEXT("and its movement mode"), Mode->LastDemonicGuideLine().Contains(TEXT("movement mode")));
+
+	StandFromTheGuide(Mode, Player, 1510.0f);
+	Beat(Mode, 1);
+	TestTrue(FString::Printf(TEXT("**the player 15.1 m off: it waits** (%s)"), *Mode->LastDemonicGuideLine()),
+			 Mode->LastDemonicGuideLine().StartsWith(TEXT("Demonic Guide: waits for the player")));
+
+	StandFromTheGuide(Mode, Player, 100.0f);
+	Beat(Mode, 1);
+	TestTrue(FString::Printf(TEXT("**the player back: it resumes** (%s)"), *Mode->LastDemonicGuideLine()),
+			 Mode->LastDemonicGuideLine().StartsWith(TEXT("Demonic Guide: resumes walking to the exit")));
+
+	Beat(Mode, BeatsFor(ACataclysmDungeonGameMode::DemonicGuideProgressSeconds + 0.1f));
+	AddInfo(FString::Printf(TEXT("PROGRESS: %s"), *Mode->LastDemonicGuideLine()));
+	TestTrue(TEXT("**after 5 s of walking, its progress: in a test world nothing walks, so 0.0 m**"),
+			 Mode->LastDemonicGuideLine().StartsWith(TEXT("Demonic Guide: walked 0.0 m in the last")));
+
+	Guide->SetActorLocation(Mode->CurrentFloor->ExitWorld() + FVector(0.0f, 0.0f, 100.0f));
+	StandFromTheGuide(Mode, Player, 100.0f);
+	Beat(Mode, 1);
+	TestEqual(TEXT("**at the exit: it says it reached it**"), Mode->LastDemonicGuideLine(),
+			  FString(TEXT("Demonic Guide: reached the exit")));
+
+	if (ACataclysmEnemyController* Brain = Cast<ACataclysmEnemyController>(Guide->GetController()))
+	{
+		Guide->SetActorLocation(Mode->CurrentFloor->EntranceWorld() + FVector(0.0f, 0.0f, 100.0f));
+		Brain->Think();
+		AddInfo(FString::Printf(TEXT("MOVES REFUSED IN A TEST WORLD, reported and not asserted: %d"),
+								Brain->GuideMovesRefused));
+	}
+	return true;
+}
+
 // THE GUIDE'S BRAIN WALKS IT TO THE EXIT, NOTICING NOBODY, AND IT WAITS WHILE THE PLAYER IS BEYOND 15 M.
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmGuideWalksTest,
 	"Cataclysm.DungeonModifierEffects.TheGuideHeadsForTheExitAndWaitsBeyondFifteenMetres",
