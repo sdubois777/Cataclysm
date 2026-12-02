@@ -949,6 +949,13 @@ public:
 	 * nothing marked dead. Separate from ShouldShowBarFor because this asks
 	 * about the actor and that asks about the numbers.
 	 */
+	/**
+	 * Whether this actor's HEALTH BAR is never drawn, though its label and hover panel still are: Obsidian Sarcophagi's
+	 * coffin, which cannot be hurt and is nobody's target (issue #2996: "Its health bar should not invite a click"). Not
+	 * `IsOverheadBarCandidate`, which also gates the status lines, rarity words and the hover panel.
+	 */
+	static bool DrawsNoHealthBar(const AActor* Actor);
+
 	static bool IsOverheadBarCandidate(const AActor* Actor,
 									   const AActor* LocalPlayerPawn);
 
