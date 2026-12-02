@@ -2,6 +2,7 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+<<<<<<< HEAD
 ## 2026-12-02 — Four Death modifiers made noticeable in play: Obsidian Sarcophagi's guards and 20 m reach, the Reaper at half the player's speed and hunting only them, Grave Tide rising near the player, Cryptquake's pit drawn flush (#2996, #2988, #2990, #2989)
 
 **Affects:** `CataclysmDungeonModifierEffects.h` and `.cpp`; `CataclysmDungeonGameMode.h` and `.cpp`;
@@ -97,6 +98,8 @@ player. Right now you can distract it by throwing out a minion or gadget."
 
 ---
 
+=======
+>>>>>>> origin/development
 ## 2026-12-02 — Ten War skill sentences no longer name "physical damage", a damage type the game does not have (#3042)
 
 **Affects:** `tools/reapply_war_skills_workbook.py` (`PHYSICAL_DROPPED`, applied on top of a row's own rewording),
