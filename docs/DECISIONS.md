@@ -6,7 +6,7 @@ Decisions made outside the Google Drive documents, newest first.
 
 **Affects:** `game/Source/Cataclysm/Dungeon/CataclysmFloorGenerator.h` (`ArenaSideShare` 0.70 and
 `ArenaWaveDensityMultiplier`) and `.cpp` (`RollShape` shortens an arena's sides after every draw);
-`CataclysmFloorPopulation.cpp` (a wave that walks in on an arena asks for the multiplier times the ordinary density);
+`CataclysmFloorPopulation.cpp` (an arena floor asks for the multiplier times the ordinary density);
 `game/Source/Cataclysm/Tests/CataclysmFloorGeneratorTests.cpp` (a new test; the stairs-walk test no longer asks an arena
 for a least walk) and `CataclysmFloorPopulationTests.cpp` (a new test); `docs/Cataclysm_GDD_v2.md` (Horde Dungeons);
 `tools/tests/test_a_horde_arena_is_smaller.py` (new); this file.
@@ -28,6 +28,11 @@ we should shrink the arena by like... 25-50%." The coordinating session set the 
 area, one constant to tune; and ruled the same day, choosing option (a) of the plan: "keep each wave's creature count and
 raise the walk-in density by 1/(0.7 x 0.7). The owner asked for a smaller space because waves now trickle in, not for
 fewer enemies; the halving of packs on 2026-11-28 already set the count."
+
+**Applied to every population of an arena plan, not only a walk-in wave.** Only a Horde dungeon is carved as an arena,
+and its every floor's wave walks in, so in play the two are the same rule. Asking it of the plan keeps
+`Cataclysm.DungeonMode.AHordeWaveIsHalfWhatTheArenaWouldPlaceOtherwise` true: it populates one arena with the wave on and
+off and requires both to ask for the same count. Found by the sweep before the window.
 
 ### WHY THE GRID AND NOT THE ELLIPSE
 

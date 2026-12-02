@@ -265,8 +265,9 @@ public:
 	 * creatures. The coordinating session ruled on 2026-12-02 that the owner
 	 * asked for a smaller space because waves now trickle in, not for fewer
 	 * enemies; the halving of packs on 2026-11-28 already set the count.
-	 * `FCataclysmFloorPopulator::Populate` applies it to a wave that walks in
-	 * on an arena floor and to nothing else.
+	 * `FCataclysmFloorPopulator::Populate` applies it to every population of
+	 * an arena floor, which in play is a Horde wave walking in, and to nothing
+	 * else.
 	 *
 	 * DEFINED HERE, BESIDE THE SHARE, so the two cannot be changed apart.
 	 */

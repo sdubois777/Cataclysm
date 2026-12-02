@@ -237,11 +237,15 @@ FCataclysmFloorPopulation FCataclysmFloorPopulator::Populate(
 	}
 
 	// A HORDE WAVE KEEPS ITS SIZE IN THE SMALLER ARENA, issue #3020: an arena
-	// floor is about half the area of an ordinary one, so a wave that walks in
-	// on it is that much more crowded. `FCataclysmFloorGenerator::ArenaWaveDensityMultiplier`
-	// says why. Nothing else is crowded: not an ordinary floor, and not an arena
-	// populated the ordinary way.
-	const float Crowding = (Brief.bWaveWalksIn && Plan.Layout == ECataclysmFloorLayout::Arena)
+	// floor is about half the area of an ordinary one, so whatever is placed on
+	// it is that much more crowded. `FCataclysmFloorGenerator::ArenaWaveDensityMultiplier`
+	// says why. EVERY POPULATION OF AN ARENA PLAN, NOT ONLY A WALK-IN WAVE: only a
+	// Horde dungeon is carved as an arena and its every floor's wave walks in, so
+	// in play the two rules are one, and asking it of the plan keeps a wave and
+	// the same arena populated the ordinary way asking for the same count, which
+	// `Cataclysm.DungeonMode.AHordeWaveIsHalfWhatTheArenaWouldPlaceOtherwise`
+	// compares. An ordinary floor is not crowded.
+	const float Crowding = (Plan.Layout == ECataclysmFloorLayout::Arena)
 		? FCataclysmFloorGenerator::ArenaWaveDensityMultiplier
 		: 1.0f;
 	const float Density = EnemiesPerWalkableCell * FMath::Max(0.0f, Scale) * Crowding;

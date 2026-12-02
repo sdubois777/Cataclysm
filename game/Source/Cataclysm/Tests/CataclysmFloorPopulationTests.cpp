@@ -1198,7 +1198,7 @@ bool FCataclysmPopulationBarredCellsTest::RunTest(const FString& Parameters)
 }
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmPopulationArenaWaveTest,
-	"Cataclysm.DungeonEnemies.AHordeWaveInTheSmallerArenaIsCrowdedAndNothingElseIs",
+	"Cataclysm.DungeonEnemies.AnArenaIsCrowdedAndAnOrdinaryFloorIsNot",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
 bool FCataclysmPopulationArenaWaveTest::RunTest(const FString& Parameters)
@@ -1206,11 +1206,10 @@ bool FCataclysmPopulationArenaWaveTest::RunTest(const FString& Parameters)
 	using namespace CataclysmPopulationTest;
 
 	// ISSUE #3020. The arena's grid is 30% shorter per side, and the coordinating
-	// session ruled on 2026-12-02 that a wave keeps its size: a wave that walks in
-	// on an arena asks for `FCataclysmFloorGenerator::ArenaWaveDensityMultiplier`
-	// times the ordinary density. THE TWO CONTROLS are the same arena populated
-	// the ordinary way and an ordinary floor given the same walk-in brief, and
-	// neither may be crowded.
+	// session ruled on 2026-12-02 that a wave keeps its size: an arena floor asks
+	// for `FCataclysmFloorGenerator::ArenaWaveDensityMultiplier` times the
+	// ordinary density, a wave walking in or not. THE CONTROL is an ordinary floor
+	// given the same walk-in brief, which may not be crowded.
 	FCataclysmFloorBrief WalkIn;
 	WalkIn.bOneWave = true;
 	WalkIn.bWaveWalksIn = true;
@@ -1235,7 +1234,7 @@ bool FCataclysmPopulationArenaWaveTest::RunTest(const FString& Parameters)
 		const int32 HallsWanted = FCataclysmFloorPopulator::Populate(Halls, 1.0f, WalkIn).Wanted;
 
 		if (WaveWanted != Crowded
-			|| ArenaWanted != FMath::RoundToInt(static_cast<float>(Arena.FloorCount()) * Ordinary)
+			|| ArenaWanted != Crowded
 			|| HallsWanted != FMath::RoundToInt(static_cast<float>(Halls.FloorCount()) * Ordinary))
 		{
 			AddError(FString::Printf(

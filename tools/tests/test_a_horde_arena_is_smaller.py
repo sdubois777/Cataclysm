@@ -3,12 +3,12 @@
 THE OWNER, 2026-12-02, from a play test: "Horde dungeons are better, but now that
 the spawn rate is slower, we should shrink the arena by like... 25-50%." The
 coordinating session set 30% shorter per side, one constant, and ruled the same
-day that a wave keeps its creature count, so the density of a wave that walks
-into an arena rises by one over the share squared.
+day that a wave keeps its creature count, so an arena floor's density rises by
+one over the share squared.
 
 WHY IT IS A PYTHON TEST. Continuous integration does not build the C++. The
 automation tests `Cataclysm.Dungeon.AnArenaIsShorterOnEachSideAndNothingElseIs`
-and `Cataclysm.DungeonEnemies.AHordeWaveInTheSmallerArenaIsCrowdedAndNothingElseIs`
+and `Cataclysm.DungeonEnemies.AnArenaIsCrowdedAndAnOrdinaryFloorIsNot`
 check the behaviour when the game is built; this reads the source on every pull
 request and holds the three things that would break silently: the share is the
 ruled figure inside the owner's range, the shortening happens after every draw
@@ -91,13 +91,13 @@ def test_the_wave_multiplier_is_one_over_the_share_squared():
         "ArenaWaveDensityMultiplier is no longer one over the share squared, so a wave no longer keeps its size")
 
 
-def test_only_a_walk_in_wave_on_an_arena_is_crowded():
+def test_only_an_arena_is_crowded():
     body = function_body(POPULATION_SOURCE, "FCataclysmFloorPopulation FCataclysmFloorPopulator::Populate(")
     match = re.search(r"const\s+float\s+Crowding\s*=\s*\((.*?)\)\s*\?\s*"
                       r"FCataclysmFloorGenerator::ArenaWaveDensityMultiplier\s*:\s*1\.0f\s*;", body, re.DOTALL)
     assert match is not None, "Populate no longer sets its crowding from ArenaWaveDensityMultiplier"
     condition = match.group(1)
-    assert "Brief.bWaveWalksIn" in condition and "ECataclysmFloorLayout::Arena" in condition, condition
+    assert re.fullmatch(r"\s*Plan\.Layout\s*==\s*ECataclysmFloorLayout::Arena\s*", condition), condition
     assert re.search(r"Density\s*=\s*EnemiesPerWalkableCell\s*\*[^;]*\*\s*Crowding\s*;", body), (
         "the crowding is computed and not applied to the density")
 
