@@ -191,13 +191,12 @@ def test_three_abilities_the_most_a_basic_creature_may_have():
 # The Reaper, which wears it
 # ---------------------------------------------------------------------------
 
-def test_the_reaper_walks_slower_than_the_slowest_class():
-    """The Reaper's row: "slowly stalks the player". The Warden's 2.8 metres a second, the slowest class's 3.5."""
-    from cataclysm_sim.enemy_stats import archetype
-
-    reaper = constant("ReaperWalkSpeedCmPerSecond")
-    assert math.isclose(reaper, archetype("Abyssal Warden").move_speed * CM_PER_METRE)
-    assert reaper < 350.0
+def test_the_reaper_walks_at_half_the_players_speed():
+    """The Reaper's row: "slowly stalks the player". Half the player's walk since issue #2988, the owner, 2026-11-28:
+    "should move at like 50% of the players movespeed". It was the Abyssal Warden's 2.8 metres a second until then."""
+    assert math.isclose(constant("ReaperShareOfPlayersWalk"), 0.5)
+    assert "ReaperWalkSpeedCmPerSecond" not in WRAITH_HEADER.read_text(encoding="utf-8"), (
+        "the fixed walk the owner replaced is back")
 
 
 # ---------------------------------------------------------------------------

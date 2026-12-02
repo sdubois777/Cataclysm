@@ -3995,6 +3995,7 @@ namespace CataclysmSaveLoadTest
 		float BurnSaved = -1.0f;
 		int32 VeinsStandingSaved = -1;
 		int32 VeinsDestroyedSaved = -1;
+		int32 DeathsBeforeSaved = 0;
 		int32 BeaconsStandingSaved = -1;
 		int32 SuccessesSaved = -1;
 		int32 RiftsStandingSaved = -1;
@@ -4053,6 +4054,9 @@ namespace CataclysmSaveLoadTest
 			bAll = bAll && KillOnTheFloor(Test, Player, Mode.InfestedVeinsStanding()[0], TEXT("a vein"));
 			bAll = bAll && KillOnTheFloor(Test, Player, Mode.PlagueBeaconsStanding()[0], TEXT("a beacon"));
 			ACataclysmEnemyCharacter* Coffin = Mode.SarcophagiNow()[0];
+			// COUNTED FROM WHAT IT HELD BEFORE: since issue #2996 a death within 20 m counts, so a kill above may have
+			// counted for this coffin already.
+			DeathsBeforeSaved = Mode.SarcophagusDeathsBeside(Coffin);
 			for (int32 Death = 0; bAll && Death < 2; ++Death)
 			{
 				FCataclysmSavedCreature Record;
@@ -4078,7 +4082,7 @@ namespace CataclysmSaveLoadTest
 				|| !Test.TestEqual(TEXT("set-up: the rift killed is one success"), Mode.AbyssalRiftSuccessesHeld(), 1)
 				|| !Test.TestEqual(TEXT("set-up: one vein counted destroyed"), Mode.InfestedVeinsDestroyedHere(), 1)
 				|| !Test.TestEqual(TEXT("set-up: two paid deaths beside the first coffin"),
-								   Mode.SarcophagusDeathsBeside(Coffin), 2)
+								   Mode.SarcophagusDeathsBeside(Coffin), DeathsBeforeSaved + 2)
 				|| !Test.TestEqual(TEXT("set-up: one patch burns"), Mode.QuarantinePatchesNow().Num(), 1))
 			{
 				return false;
@@ -4158,7 +4162,7 @@ namespace CataclysmSaveLoadTest
 		Test.TestFalse(TEXT("and no guardians came"), Mode.InfestedVeinsGuardiansCame());
 		Test.TestEqual(TEXT("the beacons standing are as saved"), Mode.PlagueBeaconsStanding().Num(),
 					   BeaconsStandingSaved);
-		Test.TestEqual(TEXT("the first coffin holds its two deaths"), DeathsLoaded, 2);
+		Test.TestEqual(TEXT("the first coffin holds its two deaths"), DeathsLoaded, DeathsBeforeSaved + 2);
 		Test.TestFalse(TEXT("and no lord came"), bLordLoaded);
 		Test.TestEqual(TEXT("the statues standing are as saved"), CellsText(Mode.AngelicStatueCellsStanding()),
 					   StatuesSaved);

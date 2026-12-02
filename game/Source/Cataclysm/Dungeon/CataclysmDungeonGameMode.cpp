@@ -2567,6 +2567,8 @@ int32 ACataclysmDungeonGameMode::PopulateFloor()
 				++Spawned;
 			}
 		}
+		// AND OBSIDIAN SARCOPHAGI'S GUARDS, AFTER THE FLOOR'S OWN, as the floor's creatures. Issue #2996.
+		Spawned += RaiseTheSarcophagusGuards(Population);
 		WaveSpawned = Spawned;
 
 		// AND A BARRIER WHOSE SECTION HOLDS NO CREATURE OPENS AT ONCE, now that every creature stands and carries its
@@ -3326,6 +3328,17 @@ void ACataclysmDungeonGameMode::NoteDeathForNothingIsForgotten(
 	NothingIsForgottenDamage += Effects::NothingIsForgottenPortionOf(
 		Abilities->GetNumericAttribute(UCataclysmCombatAttributeSet::GetAttackDamageAttribute()));
 	RefreshFloorModifierPanel();
+}
+
+void ACataclysmDungeonGameMode::StepTheReapersWalk(ACataclysmPlayerCharacter* Player)
+{
+	// HALF THE PLAYER'S WALK, READ ON EVERY BEAT, issue #2988: a speed buff, a slow or gear reaches it within a beat.
+	ACataclysmWraithCharacter* Reaper = Cast<ACataclysmWraithCharacter>(TheReaper.Get());
+	const UCharacterMovementComponent* Theirs = IsValid(Player) ? Player->GetCharacterMovement() : nullptr;
+	if (IsValid(Reaper) && Theirs)
+	{
+		Reaper->FollowThePlayersWalk(Theirs->MaxWalkSpeed);
+	}
 }
 
 void ACataclysmDungeonGameMode::StepTheReaper()
@@ -6304,6 +6317,72 @@ void ACataclysmDungeonGameMode::PlaceTheSarcophagi()
 	RefreshFloorModifierPanel();
 }
 
+int32 ACataclysmDungeonGameMode::RaiseTheSarcophagusGuards(const FCataclysmFloorPopulation& Population)
+{
+	using Effects = UCataclysmDungeonModifierEffects;
+
+	if (!CurrentFloor || !CurrentFloor->IsBuilt() || FloorBrief.bWaveWalksIn || Population.Enemies.IsEmpty()
+		|| !FloorBrief.Modifiers.Contains(FName(Effects::ObsidianSarcophagiKey)))
+	{
+		return 0;
+	}
+
+	// THE FLOOR'S OWN KINDS BUT ITS KEEPER, as Luxury Hoarders' guards are drawn; no Gatekeeper stands guard at Common.
+	TArray<FCataclysmEnemyPlacement> Kinds;
+	for (const FCataclysmEnemyPlacement& Placement : Population.Enemies)
+	{
+		if (Placement.Creature != ECataclysmDungeonCreature::Gatekeeper)
+		{
+			Kinds.Add(Placement);
+		}
+	}
+	if (Kinds.IsEmpty())
+	{
+		return 0;
+	}
+
+	int32 Raised = 0;
+	for (const FSarcophagus& One : Sarcophagi)
+	{
+		const ACataclysmEnemyCharacter* Coffin = One.Coffin.Get();
+		if (!IsValid(Coffin))
+		{
+			continue;
+		}
+		// THE FLOOR CELLS AROUND IT, within the coffin's own zone: Necrotic Bloom's picker, whose reach is that zone's.
+		static_assert(Effects::NecroticBloomWaveWithinCm == Effects::ObsidianSarcophagiRadiusCm,
+					  "The guards stand where Necrotic Bloom's waves do, which is inside the coffin's zone.");
+		const TArray<FIntPoint> Cells = NecroticBloomWaveCells(*CurrentFloor, Coffin->GetActorLocation());
+		if (Cells.IsEmpty())
+		{
+			continue;
+		}
+		for (int32 Guard = 0; Guard < Effects::ObsidianSarcophagiGuardsPerCoffin; ++Guard)
+		{
+			// IN ORDER, NEVER AT RANDOM, so a load builds the same floor: the floor's kinds in turn, its cells in turn.
+			FCataclysmEnemyPlacement Placement = Kinds[(Raised + Guard) % Kinds.Num()];
+			Placement.Cell = Cells[Guard % Cells.Num()];
+			ACataclysmEnemyCharacter* Enemy =
+				SpawnPlacedCreature(Placement, FloorBrief.SightRadiusMultiplier, Effects::ObsidianSarcophagiGuardRung);
+			if (!Enemy)
+			{
+				continue;
+			}
+			Enemy->FloorSection = FloorSections.SectionOf(CurrentFloor->GetPlan(), Placement.Cell);
+			FloorEnemies.Add(Enemy);
+			CurrentWave.Add(Enemy);
+			if (!bKeptTheArena)
+			{
+				UCataclysmBoneGiants::NoteStartedWith(Enemy);
+			}
+			++Raised;
+		}
+	}
+	UE_LOG(LogCataclysm, Log, TEXT("Obsidian Sarcophagi: %d guard(s) placed around %d coffin(s) on floor %d"), Raised,
+		   Sarcophagi.Num(), FloorNumber);
+	return Raised;
+}
+
 void ACataclysmDungeonGameMode::StepObsidianSarcophagi(ACataclysmPlayerCharacter* Player)
 {
 	using Effects = UCataclysmDungeonModifierEffects;
@@ -6374,17 +6453,38 @@ void ACataclysmDungeonGameMode::NoteDeathForObsidianSarcophagi(const FCataclysmD
 		return;
 	}
 
+	// THE NEAREST COFFIN WITHIN `ObsidianSarcophagiDeathCountRadiusCm`, about 20 m since issue #2996, AND ONLY IT:
+	// coffins stand 20 m apart, so a death between two would otherwise count for both.
+	const FSarcophagus* Nearest = nullptr;
+	float NearestCm = Effects::ObsidianSarcophagiDeathCountRadiusCm;
+	for (const FSarcophagus& One : Sarcophagi)
+	{
+		const ACataclysmEnemyCharacter* Coffin = One.Coffin.Get();
+		if (!IsValid(Coffin))
+		{
+			continue;
+		}
+		const float Cm = static_cast<float>(FVector::Dist2D(Coffin->GetActorLocation(), Notice.Location));
+		if (Cm <= NearestCm)
+		{
+			Nearest = &One;
+			NearestCm = Cm;
+		}
+	}
+
 	bool bChanged = false;
 	for (FSarcophagus& One : Sarcophagi)
 	{
 		ACataclysmEnemyCharacter* Coffin = One.Coffin.Get();
-		if (!IsValid(Coffin)
-			|| FVector::Dist2D(Coffin->GetActorLocation(), Notice.Location) > Effects::ObsidianSarcophagiRadiusCm)
+		if (&One != Nearest)
 		{
 			continue;
 		}
 		++One.Deaths;
 		bChanged = true;
+		// ONE LINE A COUNTED DEATH, issue #2996: the play-test could not tell whether the count kept the lord in.
+		UE_LOG(LogCataclysm, Log, TEXT("Obsidian Sarcophagi: a death %.1f m from a coffin on floor %d counted, %d of %d"),
+			   NearestCm / 100.0f, FloorNumber, One.Deaths, Effects::ObsidianSarcophagiDeathsForTheLord);
 		if (!Effects::ObsidianSarcophagiLordIsDue(One.Deaths, One.bLordCame))
 		{
 			continue;
@@ -9499,9 +9599,28 @@ void ACataclysmDungeonGameMode::RaiseOrCancel(ACataclysmFloorObstacle* Obstacle)
 	// A PIT, AND THE SWARM FROM IT, beside it: `BringCreaturesNear` chooses walkable cells near a point, and the pit's
 	// own are Solid by now. Raised by a rule there, so the swarm never holds the floor uncleared.
 	++CryptquakeSections;
-	BringCreaturesNear(Obstacle->GetActorLocation(), Obstacle->HalfWidthCm() + FCataclysmFloorGenerator::CellSizeCm * 0.5f,
-					   Effects::CryptquakeCreaturesPerSection, Effects::CryptquakeCreatureRung,
-					   FloorBrief.SightRadiusMultiplier);
+	const TArray<ACataclysmEnemyCharacter*> Swarm = BringCreaturesNear(
+		Obstacle->GetActorLocation(), Obstacle->HalfWidthCm() + FCataclysmFloorGenerator::CellSizeCm * 0.5f,
+		Effects::CryptquakeCreaturesPerSection, Effects::CryptquakeCreatureRung, FloorBrief.SightRadiusMultiplier);
+
+	// THE SWARM SEEN RISING, issue #2989 (the owner, 2026-11-29, "Hole + swarm (Rec.)": the collapse raises it, both made
+	// visible): a Death mark under each for Grave Tide's second and a half, and a log line for the collapse.
+	if (ACataclysmFloorHazardSource* Source = ACataclysmFloorHazardSource::ForFloor(GetWorld()))
+	{
+		const FName Type = DungeonGameModeTypeOfRow(Effects::CryptquakeKey);
+		for (const ACataclysmEnemyCharacter* Risen : Swarm)
+		{
+			const FVector Feet = Risen->GetActorLocation();
+			if (ACataclysmGroundZone* Mark = ACataclysmGroundZone::SpawnForTheFloor(
+					Source, Feet, Feet, Effects::GraveTideRiseMarkRadiusCm, 0.0f, /*bAffectsEveryone=*/false,
+					/*InDrawnAsType=*/Type))
+			{
+				Mark->SetLifeSpan(Effects::GraveTideRiseMarkSeconds);
+			}
+		}
+	}
+	UE_LOG(LogCataclysm, Log, TEXT("Cryptquake: section %d of %d collapsed on floor %d and %d creature(s) rose beside it"),
+		   CryptquakeSections, Effects::CryptquakeMostSections, FloorNumber, Swarm.Num());
 }
 
 void ACataclysmDungeonGameMode::StepFloorObstacles(ACataclysmPlayerCharacter* Player, bool bHeavensQuake,
@@ -18949,6 +19068,8 @@ void ACataclysmDungeonGameMode::StepFloorRulesThatChange()
 	const bool bTheReaper = FloorBrief.Modifiers.Contains(
 			FName(UCataclysmDungeonModifierEffects::TheReaperKey))
 		&& !FloorBrief.bOneWave && !bTheReaperRaised;
+	// AND A REAPER STANDING, whose walk follows the player's on every beat (issue #2988).
+	const bool bTheReaperStands = TheReaper.IsValid();
 	// AND THE CORRUPTED STALKER, UNTIL IT IS SLAIN IN THIS DUNGEON. Issue #1308.
 	const bool bCorruptedStalker = FloorBrief.Modifiers.Contains(
 			FName(UCataclysmDungeonModifierEffects::CorruptedStalkerKey))
@@ -19149,7 +19270,7 @@ void ACataclysmDungeonGameMode::StepFloorRulesThatChange()
 		&& !bRavenousHoard && !bGraveTide && !bVolatileEvolution && !bRoyalGuard
 		&& !bJudgmentZones && !bMarchOfProgress && !bCommandersAura
 		&& !bAntiMagicZones && !bStarvationCurse && !bTrickOrTreat && !bChaosTouched
-		&& !bTheReaper && !bCorruptedStalker && !bConsumptionDouble && !bBloodBond && !bPlagueConvergence
+		&& !bTheReaper && !bTheReaperStands && !bCorruptedStalker && !bConsumptionDouble && !bBloodBond && !bPlagueConvergence
 		&& !bDivineWrath
 		&& !bEchoes && !bPlagueHarbingers
 		&& !bWingsOfTheHost && !bEternalChorus && !bNecroticBloom && !bGoldenSpires && !bPortalUnleashing
@@ -19346,6 +19467,12 @@ void ACataclysmDungeonGameMode::StepFloorRulesThatChange()
 	if (bTheReaper)
 	{
 		StepTheReaper();
+	}
+
+	// AND A STANDING REAPER'S WALK, half the player's now, on every beat it stands, raised this beat or before. #2988.
+	if (bTheReaper || bTheReaperStands)
+	{
+		StepTheReapersWalk(Player);
 	}
 
 	// AND THE CORRUPTED STALKER, WHICH SPAWNS A CREATURE AND TOUCHES NO STAT OF THE PLAYER'S. Issue #1308.
@@ -19812,7 +19939,7 @@ void ACataclysmDungeonGameMode::StepFloorRulesThatChange()
 	// the order Necrotic Ground's patches already follow.
 	if (bGraveTide)
 	{
-		StepGraveTide();
+		StepGraveTide(Player);
 	}
 
 	// AND ROYAL GUARD AFTER IT, THE SECOND RULE THAT SPAWNS CREATURES. Issues #1820 and
@@ -25770,7 +25897,67 @@ void ACataclysmDungeonGameMode::StepRoyalGuard(ACataclysmPlayerCharacter* Player
 	}
 }
 
-void ACataclysmDungeonGameMode::StepGraveTide()
+bool ACataclysmDungeonGameMode::CellSeesCell(const FCataclysmFloorPlan& Plan, FIntPoint From, FIntPoint To)
+{
+	const FVector2D Start(From.X + 0.5, From.Y + 0.5);
+	const FVector2D End(To.X + 0.5, To.Y + 0.5);
+	const int32 Samples = FMath::Max(1, FMath::CeilToInt(FVector2D::Distance(Start, End) * 4.0));
+	for (int32 Step = 0; Step <= Samples; ++Step)
+	{
+		const FVector2D At = FMath::Lerp(Start, End, static_cast<double>(Step) / Samples);
+		if (!Plan.IsFloor(FIntPoint(FMath::FloorToInt(At.X), FMath::FloorToInt(At.Y))))
+		{
+			return false;
+		}
+	}
+	return true;
+}
+
+TArray<FIntPoint> ACataclysmDungeonGameMode::GraveTideCellsFor(const ACataclysmDungeonFloor& Floor,
+															   const TArray<FIntPoint>& Cells, const FVector& Player,
+															   float SightRadiusCm, bool& bOutInOrder)
+{
+	bOutInOrder = false;
+	using Effects = UCataclysmDungeonModifierEffects;
+
+	const FCataclysmFloorPlan& Plan = Floor.GetPlan();
+	const FIntPoint PlayerCell = Floor.CellOfWorld(Player);
+	TArray<FIntPoint> Hidden;
+	TArray<TPair<float, FIntPoint>> Band;
+	for (const FIntPoint& Cell : Cells)
+	{
+		const float Cm = static_cast<float>(FVector::Dist2D(Floor.WorldOfCell(Cell), Player));
+		if (Cm < Effects::GraveTideNearestCm || Cm > Effects::GraveTideFarthestCm)
+		{
+			continue;
+		}
+		Band.Emplace(Cm, Cell);
+		const bool bBeyondSight = SightRadiusCm > 0.0f && Cm > SightRadiusCm;
+		if (bBeyondSight || !Plan.IsFloor(PlayerCell) || !CellSeesCell(Plan, PlayerCell, Cell))
+		{
+			Hidden.Add(Cell);
+		}
+	}
+	if (!Hidden.IsEmpty())
+	{
+		return Hidden;
+	}
+	if (Band.IsEmpty())
+	{
+		return Cells;
+	}
+	// NONE HIDDEN: THE BAND'S CELLS, THE FARTHEST FIRST, as the owner's ruling falls back.
+	bOutInOrder = true;
+	Band.Sort([](const TPair<float, FIntPoint>& A, const TPair<float, FIntPoint>& B) { return A.Key > B.Key; });
+	TArray<FIntPoint> Farthest;
+	for (const TPair<float, FIntPoint>& One : Band)
+	{
+		Farthest.Add(One.Value);
+	}
+	return Farthest;
+}
+
+void ACataclysmDungeonGameMode::StepGraveTide(ACataclysmPlayerCharacter* Player)
 {
 	using Effects = UCataclysmDungeonModifierEffects;
 
@@ -25799,18 +25986,43 @@ void ACataclysmDungeonGameMode::StepGraveTide()
 	const int32 Wanted = Effects::GraveTideCreaturesInWave(GraveTideWaves);
 	const float Multiplier = Effects::GraveTideDamageMultiplier(GraveTideWaves);
 
+	// IN A BAND AROUND THE PLAYER, OUT OF THEIR SIGHT, issue #2990: of the cells the floor would put its creatures on.
+	TArray<FIntPoint> PopulationCells;
+	for (const FCataclysmEnemyPlacement& Placement : Population.Enemies)
+	{
+		PopulationCells.AddUnique(Placement.Cell);
+	}
+	bool bInOrder = false;
+	const TArray<FIntPoint> Cells = IsValid(Player)
+		? GraveTideCellsFor(*CurrentFloor, PopulationCells, Player->GetActorLocation(), PlayerSightRadius, bInOrder)
+		: PopulationCells;
+	ACataclysmFloorHazardSource* Source = ACataclysmFloorHazardSource::ForFloor(World);
+	const FName Type = DungeonGameModeTypeOfRow(Effects::GraveTideKey);
+
 	int32 Placed = 0;
 	for (int32 Which = 0; Which < Wanted; ++Which)
 	{
-		// DRAWN FROM THE WHOLE POPULATION, so a wave is spread as the floor is rather
-		// than gathered where the list happens to start.
-		const FCataclysmEnemyPlacement& Placement =
-			Population.Enemies[FMath::RandRange(0, Population.Enemies.Num() - 1)];
-		ACataclysmEnemyCharacter* Risen =
-			SpawnPlacedCreature(Placement, FloorBrief.SightRadiusMultiplier);
+		// THE KIND FROM THE WHOLE POPULATION; THE CELL FROM THE BAND, at random among the hidden ones and the farthest
+		// first among the rest.
+		FCataclysmEnemyPlacement Placement = Population.Enemies[FMath::RandRange(0, Population.Enemies.Num() - 1)];
+		Placement.Cell = Cells[bInOrder ? Which % Cells.Num() : FMath::RandRange(0, Cells.Num() - 1)];
+		// NOTICING FROM ANYWHERE ON THE FLOOR, so it comes for the player from the moment it rises (issue #2990).
+		ACataclysmEnemyCharacter* Risen = SpawnPlacedCreature(Placement, Effects::GraveTideSightMultiplier);
 		if (!Risen)
 		{
 			continue;
+		}
+
+		// SEEN RISING: a Death mark under it that goes after `GraveTideRiseMarkSeconds`. It does no damage.
+		if (Source)
+		{
+			const FVector Feet = Risen->GetActorLocation();
+			if (ACataclysmGroundZone* Mark = ACataclysmGroundZone::SpawnForTheFloor(
+					Source, Feet, Feet, Effects::GraveTideRiseMarkRadiusCm, 0.0f, /*bAffectsEveryone=*/false,
+					/*InDrawnAsType=*/Type))
+			{
+				Mark->SetLifeSpan(Effects::GraveTideRiseMarkSeconds);
+			}
 		}
 
 		// THE WAVE'S OWN STRENGTH, SET ONCE. Ravenous Hoard writes the other multiplier
@@ -25831,7 +26043,8 @@ void ACataclysmDungeonGameMode::StepGraveTide()
 
 	++GraveTideWaves;
 	GraveTideSecondsSinceLastWave = 0.0f;
-	UE_LOG(LogCataclysm, Verbose,
+	// LOGGED AT `Log` SINCE ISSUE #2990, so a play-test can see each wave arrive; `Verbose` until then.
+	UE_LOG(LogCataclysm, Log,
 		   TEXT("Grave Tide: wave %d of %d put %d creature%s on floor %d at %.2f "
 				"times their own damage."),
 		   GraveTideWaves, Effects::GraveTideMostWaves, Placed,

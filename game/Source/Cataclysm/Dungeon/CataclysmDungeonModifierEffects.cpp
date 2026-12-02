@@ -2686,7 +2686,8 @@ bool UCataclysmDungeonModifierEffects::GraveTideWaveIsDue(float SecondsSinceLast
 	{
 		return false;
 	}
-	return SecondsSinceLastWave >= GraveTideSecondsBetweenWaves;
+	// THE FIRST AT 10 SECONDS, issue #2990; every one after it on the cadence.
+	return SecondsSinceLastWave >= (WavesSoFar == 0 ? GraveTideFirstWaveSeconds : GraveTideSecondsBetweenWaves);
 }
 
 bool UCataclysmDungeonModifierEffects::NecroticBloomWaveIsDue(float SecondsSinceLastWave,

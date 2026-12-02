@@ -1478,10 +1478,21 @@ public:
 	/**
 	 * The row whose waves of creatures rise through the floor. Issues #1820 and #41.
 	 *
-	 * A WAVE EVERY `GraveTideSecondsBetweenWaves`, each one creature larger than the
-	 * last and each creature placed with a damage multiplier a step above the last
-	 * wave's, up to `GraveTideMostWaves` waves. The creatures are the ones the floor's
-	 * own populator picks; the row's "undead" names no creature this game has.
+	 * THE FIRST WAVE `GraveTideFirstWaveSeconds` INTO THE FLOOR AND ONE EVERY `GraveTideSecondsBetweenWaves` AFTER
+	 * IT, each one creature larger than the last and each creature placed with a damage multiplier a step above the
+	 * last wave's, up to `GraveTideMostWaves` waves. The creatures are of the floor's own kinds; the row's "undead"
+	 * names no creature this game has.
+	 *
+	 * WHERE AND HOW THEY RISE, the owner's ruling of 2026-11-29 (issue #2990, "Yes, all of it (Rec.)"), after a play-test
+	 * that found the tide "doesn't seem to do anything":
+	 * - ON THE FLOOR'S OWN CREATURE CELLS `GraveTideNearestCm` TO `GraveTideFarthestCm` FROM THE PLAYER, OUT OF THEIR
+	 *   SIGHT: a cell the player cannot see along the floor grid, or one beyond the player's sight on a dark floor.
+	 *   With none hidden, the band's farthest cells. With no cell in the band, anywhere the floor would put a creature,
+	 *   as before. Until then a wave stood anywhere on the floor, usually far from the player.
+	 * - THEY COME FOR THE PLAYER FROM THE MOMENT THEY RISE: they notice from anywhere on the floor
+	 *   (`GraveTideSightMultiplier`, the Reaper's), so they walk in.
+	 * - A DEATH MARK `GraveTideRiseMarkRadiusCm` ACROSS UNDER EACH FOR `GraveTideRiseMarkSeconds`, and a log line a wave.
+	 * - THE FIRST WAVE AT 10 SECONDS, so a fast floor still meets one; it was at 30 until then.
 	 */
 	static const TCHAR* GraveTideKey;
 
@@ -2245,6 +2256,11 @@ public:
 	 * - THE SWARM IS `CryptquakeCreaturesPerSection` OF THE FLOOR'S OWN KINDS, at Common, raised by a rule, arriving
 	 *   beside the pit. No skeleton creature exists; one waits for its own work. Raised by a rule, the swarm never holds
 	 *   the floor uncleared nor Lightforged Walls shut (`IsOneOfTheFloorsOwnStanding`).
+	 * - THE OWNER, 2026-11-29 (issue #2989), after a play-test that saw "square areas that are slightly raised" and
+	 *   no skeletons: "Hole + swarm (Rec.)" -- THE PIT STAYS A HOLE YOU WALK AROUND, the collapse raises the swarm beside
+	 *   it, and nothing happens on stepping near it -- and "Flush and dark (Rec.)": the pit is drawn as a near-black
+	 *   plate level with the floor (`ACataclysmFloorObstacle::PitTopAboveFloorCm`), not a plate standing on it. THE
+	 *   SWARM IS SEEN RISING, a Death mark under each for `GraveTideRiseMarkSeconds`, and each collapse is logged.
 	 */
 	static const TCHAR* CryptquakeKey;
 
@@ -2602,8 +2618,12 @@ public:
 	 *
 	 * RULED BY THE COORDINATING SESSION UNDER THE OWNER'S DELEGATION, 2026-09-24:
 	 * - AN ABYSSAL WARDEN AT THE COMMON RUNG (`TheReaperRung`), raised by the rule. A WRAITH SINCE 2026-11-26, the
-	 *   owner's ruling that the Wraith art plays The Reaper, walking at the Warden's 2.8 metres a second with neither
-	 *   its dash nor its pull (`ACataclysmWraithCharacter::BecomeTheReaper`), so "slowly" is still true.
+	 *   owner's ruling that the Wraith art plays The Reaper, with neither its dash nor its pull
+	 *   (`ACataclysmWraithCharacter::BecomeTheReaper`).
+	 * - IT WALKS AT HALF THE PLAYER'S CURRENT SPEED AND HUNTS ONLY THE PLAYER, the owner's ruling of 2026-11-28 (issue
+	 *   #2988): "should move at like 50% of the players movespeed and ONLY target the player". The walk is read every
+	 *   beat (`ACataclysmWraithCharacter::ReaperShareOfPlayersWalk`); no minion, gadget, taunt or order draws it
+	 *   (`ACataclysmEnemyCharacter::HuntsOnlyThePlayer`).
 	 * - IT CANNOT DIE: blows on it resolve and nothing reaches its health
 	 *   (`ACataclysmEnemyCharacter::bCannotBeHurt`).
 	 * - ONCE PER FLOOR CARRYING THE ROW, `TheReaperDelaySeconds` after the floor begins,
@@ -2614,9 +2634,8 @@ public:
 	 *   die".
 	 * - IT GOES WITH THE FLOOR; the next floor carrying the row raises a new one.
 	 *
-	 * "SLOWLY" NEEDED NOTHING OF ITS OWN while it was a Warden, whose designed walk is 2.8 metres a
-	 * second against the slowest class's 3.5. As a Wraith it is held to that same 2.8
-	 * (`ACataclysmWraithCharacter::ReaperWalkSpeedCmPerSecond`). "STALKS" IS `TheReaperSightMultiplier`.
+	 * "SLOWLY" IS HALF THE PLAYER'S WALK since issue #2988; it was the Warden's 2.8 metres a second until then.
+	 * "STALKS" IS `TheReaperSightMultiplier`.
 	 */
 	static const TCHAR* TheReaperKey;
 
@@ -3792,9 +3811,19 @@ public:
 	 *   coffin, deals `ObsidianSarcophagiDamageMorePercent` more, once however many coffins are near, and
 	 *   holds `ObsidianSarcophagiResistancePoints` more all-resistance. With a Trial of Endurance run out as
 	 *   well that is (own + the points) x 2: the coffin's bonus is a resistance the creature holds.
-	 * - `ObsidianSarcophagiDeathsForTheLord` PAID DEATHS of the floor's creatures within the radius of a
-	 *   coffin, whoever killed them, let its Vampire Lord out, once a coffin, beside it. The coffin goes on
-	 *   granting.
+	 * - `ObsidianSarcophagiDeathsForTheLord` PAID DEATHS of the floor's creatures within
+	 *   `ObsidianSarcophagiDeathCountRadiusCm` of a coffin, whoever killed them, let its Vampire Lord out, once a
+	 *   coffin, beside it. The coffin goes on granting. A death counts for the NEAREST coffin within that reach only.
+	 * - EACH COFFIN COMES WITH `ObsidianSarcophagiGuardsPerCoffin` OF THE FLOOR'S CREATURES around it, within
+	 *   `ObsidianSarcophagiRadiusCm`, so its lord can always be earned. Not on a Horde arena, whose waves walk in.
+	 *
+	 * THE OWNER, 2026-11-28 (issue #2996), after a play-test in which the lord never came: "I'm guessing it's because
+	 * there aren't 8 enemies near them. Probably need to increase the range that triggers." and "let's just guarantee
+	 * it comes with enemies around it and make the range closer to 20m". The coordinating session read "the range" as
+	 * the counting range; the bonus zone stays at 6 m. Until then deaths were counted within the bonus zone, 6 m.
+	 * The guards' rung (Common), their number (the deaths a lord takes) and the nearest-coffin rule are the coordinating
+	 * session's judgements, 2026-12-02: coffins stand `EternalChorusApartCm` (20 m) apart, so without it one death
+	 * could count for two.
 	 * - NO VAMPIRE LORD CREATURE EXISTS. What comes is Demon Prince's stand-in: a creature of the floor's own
 	 *   kinds at `DemonPrinceRung`, "Vampire Lord" under its bar, seeing across the floor, one of the floor's
 	 *   creatures and paying normally, until the project owner names a creature for it.
@@ -5090,6 +5119,21 @@ public:
 	 * "periodically" and states no figure.
 	 */
 	static constexpr float GraveTideSecondsBetweenWaves = ArtilleryStrikeSecondsBetween;
+
+	/** How long into a floor the first wave rises: 10 seconds, the owner's ruling of 2026-11-29 (issue #2990). */
+	static constexpr float GraveTideFirstWaveSeconds = 10.0f;
+
+	/** The band around the player a wave rises in: 10 to 25 metres, the owner's ruling of 2026-11-29 (issue #2990). */
+	static constexpr float GraveTideNearestCm = 1000.0f;
+	static constexpr float GraveTideFarthestCm = 2500.0f;
+
+	/** The Death mark drawn under each rising creature: 1.5 seconds (the ruling) and a metre across (a judgement). */
+	static constexpr float GraveTideRiseMarkSeconds = 1.5f;
+	static constexpr float GraveTideRiseMarkRadiusCm = 100.0f;
+
+	static_assert(GraveTideFirstWaveSeconds > 0.0f && GraveTideFirstWaveSeconds < GraveTideSecondsBetweenWaves
+					  && GraveTideNearestCm < GraveTideFarthestCm,
+				  "A first wave later than the cadence, or a band with no width, is not the owner's ruling.");
 
 	/** How many creatures rise in the first wave. A JUDGEMENT. */
 	static constexpr int32 GraveTideFirstWaveCreatures = 3;
@@ -7186,6 +7230,16 @@ public:
 	static constexpr int32 ObsidianSarcophagiDeathsForTheLord = 8;
 	static constexpr int32 ObsidianSarcophagiLordRung = DemonPrinceRung;
 
+	/** How far from a coffin a death counts toward its lord: about 20 m, the owner's ruling of 2026-11-28 (#2996). */
+	static constexpr float ObsidianSarcophagiDeathCountRadiusCm = 2000.0f;
+
+	/** The floor's creatures placed around each coffin, at Common: enough for its lord. Issue #2996, a judgement. */
+	static constexpr int32 ObsidianSarcophagiGuardsPerCoffin = ObsidianSarcophagiDeathsForTheLord;
+	static constexpr int32 ObsidianSarcophagiGuardRung = 0;
+
+	static_assert(ObsidianSarcophagiDeathCountRadiusCm > ObsidianSarcophagiRadiusCm,
+				  "The owner widened the reach a death counts in, beyond the zone the coffin grants in.");
+
 	static_assert(
 		ObsidianSarcophagiPerFloor > 0 && ObsidianSarcophagiPerHordeArena > 0 && ObsidianSarcophagiRadiusCm > 0.0f
 			&& ObsidianSarcophagiDamageMorePercent > 0.0f && ObsidianSarcophagiResistancePoints > 0.0f
@@ -7330,6 +7384,9 @@ public:
 	 * wherever they stand. A JUDGEMENT under the owner's delegation, reading "stalks".
 	 */
 	static constexpr float TheReaperSightMultiplier = VengefulWraithsSightMultiplier;
+
+	/** Grave Tide's creatures notice from anywhere on the floor, the Reaper's figure, so they come for the player. #2990. */
+	static constexpr float GraveTideSightMultiplier = TheReaperSightMultiplier;
 
 	/** What the Corrupted Stalker notices the player from, times its own sight: The Reaper's figure, for "hunts you". */
 	static constexpr float CorruptedStalkerSightMultiplier = VengefulWraithsSightMultiplier;
@@ -7909,8 +7966,9 @@ public:
 	static float RavenousHoardDamageMultiplier(int32 Stacks);
 
 	/**
-	 * Whether Grave Tide's next wave is due: this long since the last one, and fewer
-	 * than `GraveTideMostWaves` waves so far.
+	 * Whether Grave Tide's next wave is due: `GraveTideFirstWaveSeconds` into the floor for the first, and
+	 * `GraveTideSecondsBetweenWaves` since the last for every one after it, and fewer than `GraveTideMostWaves` waves
+	 * so far. The clock is put back to nought at the floor's start and at each wave.
 	 *
 	 * THE CEILING FIRST, so a floor at its limit does no arithmetic.
 	 */

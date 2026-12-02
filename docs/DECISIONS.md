@@ -2,6 +2,101 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-02 — Four Death modifiers made noticeable in play: Obsidian Sarcophagi's guards and 20 m reach, the Reaper at half the player's speed and hunting only them, Grave Tide rising near the player, Cryptquake's pit drawn flush (#2996, #2988, #2990, #2989)
+
+**Affects:** `CataclysmDungeonModifierEffects.h` and `.cpp`; `CataclysmDungeonGameMode.h` and `.cpp`;
+`CataclysmWraithCharacter.h` and `.cpp`; `CataclysmEnemyCharacter.h`; `CataclysmEnemyController.cpp`;
+`CataclysmFloorObstacle.h` and `.cpp`.
+
+From the owner's play-test of 2026-11-28, in which each of the four read as doing nothing, or doing the wrong thing.
+The rulings, verbatim, are in the issues' comments; each is quoted at its rule's key in
+`CataclysmDungeonModifierEffects.h`.
+
+**The judgements below were confirmed by the coordinating session on 2026-12-02, within the owner's delegation of
+unstated numbers:** a paid death counts for the nearest coffin within 20 m only; 8 Common guards per coffin, taken in
+order, never a Gatekeeper, none on a Horde arena; the Reaper at half the player's current walk with no slowest bound,
+so a slowed player slows it, which is accepted; the pit's top half a centimetre above the floor.
+
+**Obsidian Sarcophagi (#2996, the rest of it; the coffin's never-a-target part is in the play-test batch).** The owner,
+2026-11-28: "I'm guessing it's because there aren't 8 enemies near them. Probably need to increase the range that
+triggers." and "let's just guarantee it comes with enemies around it and make the range closer to 20m".
+
+- A paid death of the floor's creatures counts toward a coffin's lord within 20 m of it
+  (`ObsidianSarcophagiDeathCountRadiusCm`); it was 6 m, the coffin's bonus zone, which stays at 6 m. The coordinating
+  session read "the range" as the counting range.
+- **A death counts for the nearest coffin within reach only**, a judgement: coffins stand 20 m apart
+  (`EternalChorusApartCm`), so without it one death between two would count for both.
+- Each coffin on an ordinary floor comes with 8 of the floor's creatures around it, within its 6 m zone, at Common,
+  one of the floor's creatures each (`ObsidianSarcophagiGuardsPerCoffin`). The number is the deaths a lord takes and the
+  rung is Common, both judgements. Their kinds and cells are taken in order, never at random, so a load builds the same
+  floor, and no Gatekeeper stands guard. Not on a Horde arena, whose waves walk in. Luxury Hoarders' guards are the
+  precedent.
+- One log line for each counted death, and one when the guards are placed.
+
+**The Reaper (#2988).** The owner, 2026-11-28: "should move at like 50% of the players movespeed and ONLY target the
+player. Right now you can distract it by throwing out a minion or gadget."
+
+- Its walk is half the player's walk, read on every beat it stands (`ReaperShareOfPlayersWalk`,
+  `StepTheReapersWalk`), so a speed buff, a slow or gear reaches it within a beat. It was the Abyssal Warden's fixed
+  2.8 metres a second. **No slowest bound**, a judgement: half of a player who cannot walk is nought, and that player
+  cannot walk away either.
+- It chooses the player and nothing else (`HuntsOnlyThePlayer`, asked first by `ChooseTarget`), before a taunt, an
+  order, a gadget's choice or a minion's draw.
+- Its scythe still kills only the player: the kill (`NoteHitForTheReaper`) acts only on a blow whose target is the
+  player, so a swing that met a minion in the way hits the minion as any blow would and kills nobody outright.
+
+**Grave Tide (#2990).** The owner, 2026-11-29: "Yes, all of it (Rec.)".
+
+- A wave rises on the floor's own creature cells 10 to 25 metres from the player that the player cannot see: a straight
+  line on the floor grid from the player's cell crosses rock (`CellSeesCell`), or the cell is beyond the player's sight
+  on a dark floor. With none hidden, the band's farthest cells. With no cell in the band, anywhere the floor would put
+  a creature, as before.
+- Its creatures notice from anywhere on the floor, the Reaper's figure, so they walk in on the player at once.
+- A Death mark a metre across under each for 1.5 seconds, and each wave logged at `Log` (it was `Verbose`).
+- The first wave at 10 seconds, then every 30 seconds as before, up to 6.
+
+**Cryptquake (#2989).** The owner, 2026-11-29: "Hole + swarm (Rec.)" and "Flush and dark (Rec.)".
+
+- The pit stays a hole the player walks round; its collapse raises the swarm beside it, as before; stepping near it
+  does nothing.
+- A raised pit is drawn as a near-black plate whose top is half a centimetre above the floor
+  (`ACataclysmFloorObstacle::PitTopAboveFloorCm`, `PitBrightness`), in place of a 6 cm plate standing on the floor,
+  which read as a raised platform. Half a centimetre, rather than nought, so the plate does not flicker against the
+  floor: a judgement. No hole is cut in the floor's mesh.
+- Each swarm creature gets Grave Tide's Death mark, and each collapse is logged.
+- No skeleton creature exists; the swarm is still the floor's own kinds.
+
+**Tests:**
+
+- `Cataclysm.DungeonModifierEffects.EachCoffinComesWithEightOfTheFloorsCreaturesAroundIt`
+- `Cataclysm.DungeonModifierEffects.ADeathWithinTwentyMetresCountsForTheNearestCoffinOnly`
+- `Cataclysm.DungeonModifierEffects.EightDeathsByAMinionBesideACoffinLetItsLordOut`
+- `Cataclysm.DungeonModifierEffects.TheReaperWalksAtHalfThePlayersSpeedReadOnEveryBeat`
+- `Cataclysm.DungeonModifierEffects.TheReaperChoosesThePlayerOverANearerMinionAndATaunt`
+- `Cataclysm.DungeonModifierEffects.AGraveTideWaveRisesOutOfThePlayersSightInABandAroundThemAndComesForThem`
+- `Cataclysm.DungeonModifierEffects.AFloorCellSeesItselfAndNoLineCrossesRock`
+- `Cataclysm.DungeonModifierEffects.ACollapsedPitIsDrawnLevelWithTheFloorAndItsSwarmIsSeenRising`
+
+**What went wrong in window death-w1, and what it teaches:**
+
+- **Two compile errors the Python suite could not see**, because it reads the C++ as text and never compiles it: the
+  Reaper's player-only search named a local `Pawn`, which hides the brain's own member (C4458), and `CellSeesCell` and
+  `GraveTideCellsFor` were declared in a private section the tests cannot reach (C2248). Corrected without changing
+  behaviour.
+- **Two new tests were set up wrong** and the game was right. The Reaper test set the `MovementSpeed` attribute's base,
+  which the player's walk does not follow on its own, and read 460 twice -- the trap window tree-2790-w1 met; it now
+  reads the player free and then Crippled. The Grave Tide test required every risen creature out of sight, which a
+  random population cannot promise (0 of 3 were); the choice is now checked on every walkable cell, both ways.
+- **Three older tests expected behaviour this change rules away**: the Wraith test of the Reaper's walk, and two Grave
+  Tide tests whose reads fell before or past a wave once the first wave came at 10 seconds. **The sweep searched for
+  the constants that changed (`ReaperWalkSpeedCmPerSecond`, the 30 second cadence) and not for the functions whose
+  behaviour changed (`BecomeTheReaper`, and every test that beats a Grave Tide cadence).** The next sweep searches for
+  both.
+
+**Not compiled and not run when this was written.** None has been seen in a packaged game.
+
+---
+
 ## 2026-12-02 — Ten War skill sentences no longer name "physical damage", a damage type the game does not have (#3042)
 
 **Affects:** `tools/reapply_war_skills_workbook.py` (`PHYSICAL_DROPPED`, applied on top of a row's own rewording),
