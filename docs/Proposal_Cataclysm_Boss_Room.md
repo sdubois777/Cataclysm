@@ -44,6 +44,10 @@ coordinating session's rulings marked as its own.
 | Loot, once the floors are gone | Owner: **"Bosses drop more (Rec.)"**. Measured and proposed in "What the 100 to 150 floors drop today" below |
 | Cow Level | Coordinating session: **makes the boss richer, not harder**, as proposed |
 | Leaving between arenas | Coordinating session: **the door seals at the first arena**, as proposed |
+| The ceiling death at high tiers (about 32% at tier 1, 50% at tier 4, 71% at tier 8) | Owner: **"Yes, acceptable"** |
+| The first hoard proposal (75 Masterful items at tier 1, and so on) | Owner: **"Fewer, better items"**: cut the count, and raise rarity or add guaranteed upgrades instead. Coordinating session: about 5 to 8 items of the tier's best rarity at tier 1, at least one a guaranteed upgrade over what the player wears, scaled so the value is comparable. Revised below |
+| The final arena's constant | Coordinating session: **M = 27**, as chosen here, labelled a judgement: it holds the fully invested Explorer's tier 1 win rate |
+| Gold in the hoard | Coordinating session: **none**, because the run ends at the fight |
 
 **What "keep today's win rate" gives up, stated plainly.** Today a player at the
 very top of their tier dies in one Cataclysm dungeon attempt in five or six. With
@@ -401,8 +405,8 @@ deaths a floor in ordinary dungeons).
 | 8 | 7,036 | Cataclysmic 1.5 | 0.7 | 0.01 | Cataclysmic |
 
 Crafting materials: 3,516 from 125 floors with every creature killed, 1,582 at
-45% (`ENEMY_MATERIAL_DROPS`, the same mix). Gold was not measured; see the open
-questions.
+45% (`ENEMY_MATERIAL_DROPS`, the same mix). Gold was not measured: the
+coordinating session ruled that the hoard holds none.
 
 **What the table says.** The floors drop about a thousand times the boss's
 items, almost all at the bottom rarities. Matching the count is not workable
@@ -410,20 +414,56 @@ items, almost all at the bottom rarities. Matching the count is not workable
 their top rarity: about 75 Masterful items at tier 1, 11 Legendary at tier 2, 3
 Mythical at tier 3, and less than one item a run above that.
 
-### Recommendation (proposal)
+### The hoard, revised after "Fewer, better items" (proposal)
 
-**The last arena's boss drops a hoard, on top of its ordinary drops and its
-next-tier piece:**
+**The last arena's boss drops a hoard of a few items of the tier's best
+droppable rarity, some of them guaranteed upgrades, on top of its ordinary drops
+and its next-tier piece, and 1,580 crafting materials (the floors' at 45%; not
+part of the "Fewer, better items" ruling, which was about items, so unchanged).
+No gold:** the run ends at the fight.
 
-1. **Gear: the tier's highest droppable rarity, as many as the floors gave at
-   45% killed, rounded, at least 1**: 75 at tier 1, 11 at tier 2, 3 at tier 3,
-   and 1 at tiers 4 to 8. Lower rarities are not replaced.
-2. **Materials: 1,580**, at the floors' tier mix.
-3. **The +2% item quantity per contribution** applies to the hoard as well, so
-   a boss strengthened by the player's clears still pays more.
+**How value is compared.** By the merchant's price ladder (section VI, "The
+merchant buys a carried piece of gear for gold"): Everyday 1/16 of a pile,
+doubling with each rarity rung to Cataclysmic 8, so one item of a rung is worth
+two of the rung below. The floors' items of the tier's two highest droppable
+rarities, at the 45% kill share, are counted below in items of the tier's best
+rarity by that ladder.
 
-**Judgement:** "pay roughly the same" is read as "the same count of the items a
-player keeps". The 45% is from one set of logs.
+| Tier | Best droppable rarity | Floors' top two rarities at 45%, in best-rarity items | Hoard: items of the best rarity | Of which guaranteed upgrades | Hoard against the floors |
+|---|---|---|---|---|---|
+| 1 | Masterful | 207.5 | **8** | **3** | 4% |
+| 2 | Legendary | 105.9 | **8** | **3** | 8% |
+| 3 | Mythical | 12.9 | **8** | **2** | 62% |
+| 4 | Ascendant | 3.5 | **4** | **1** | 114% |
+| 5 | Cataclysmic | 0.9 | **1** | **1** | 111% |
+| 6 | Cataclysmic | 1.7 | **2** | **1** | 118% |
+| 7 | Cataclysmic | 2.0 | **2** | **1** | 100% |
+| 8 | Cataclysmic | 1.9 | **2** | **1** | 105% |
+
+**What the table says.** From tier 4 up the hoard pays about what the floors'
+best items paid, in two to four items. At tiers 1 and 2 it cannot: the floors'
+value there is about a hundred to two hundred of the tier's best items, nearly
+all of them pieces a player sells, and eight items hold 4% to 8% of it. **That
+is the owner's "Fewer, better items" taken as asked**, and the guaranteed
+upgrades are what replace the rest: at tier 1, three of the eight are certain to
+beat what the player wears. The coordinating session's "about 5 to 8 at tier 1"
+is met at its top end for that reason. **Judgement:** value matched where it can
+be, the count held at 8 where it cannot.
+
+**A guaranteed upgrade (proposal):** an item rolled for one of the player's
+slots whose worn piece is of a lower rarity than the hoard's; where every slot
+already holds that rarity or better, for the slot whose worn piece has the
+lowest Power Score, rolled until it beats that piece's Power Score (at most ten
+rolls, then the best of them). The remaining hoard items are rolled as any drop
+is, at the hoard's rarity.
+
+**Rarity stays at the tier's best droppable rung.** Only the boss's existing
+next-tier piece goes above it (the owner's cap of 2026-11-24). Raising the
+hoard's rarity instead was the other way to read "raise rarity"; it would need
+a second exception to that cap, so it is not proposed.
+
+**The +2% item quantity per contribution** applies to the hoard's count,
+rounded down, so 50 contributions add one item to an eight-item hoard.
 
 ## What changes, if approved
 
@@ -479,14 +519,6 @@ player keeps". The 45% is from one set of logs.
 
 ## Open questions
 
-1. **Tier 1's hoard:** 75 Masterful items is a pile, not a drop. Fewer items at
-   the next rarity up instead?
-2. **Gold:** does gold found in the last dungeon matter, when the run ends with
-   the fight and section II says a run's end keeps the character, not the
-   empire? If it does, the hoard needs a gold line too.
-3. **The ceiling death at high tiers** (61% to 71% at tiers 6 to 8 against the
-   earned boss) follows from "keep today's win rate" and eight arenas. Accept, or
-   lower the earlier arenas there and take the ladder from the Last Stand limits
-   alone?
-4. **The no-tree tier 1 win rate** rises from 40.0% to 46.6% with M = 27. Accept
-   (recommended), or use M = 30 and accept tier 2 above tier 1 for the Explorer?
+None of the owner's questions are open. The constants above are proposals for
+tuning after play: the per-contribution danger (+2%), the ability level every 5
+contributions, the arena constants, the Last Stand limits and the hoard counts.
