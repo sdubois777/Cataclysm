@@ -4,6 +4,7 @@
 
 #if WITH_AUTOMATION_TESTS
 
+#include "AbilitySystem/CataclysmCombatAttributeSet.h"
 #include "AbilitySystem/CataclysmCommand.h"
 #include "AbilitySystem/CataclysmGroundZone.h"
 #include "AbilitySystem/CataclysmProjectile.h"
@@ -18,15 +19,21 @@
 #include "Character/CataclysmEnemyController.h"
 #include "Character/CataclysmGatekeeperCharacter.h"
 #include "Character/CataclysmImpCharacter.h"
+#include "Character/CataclysmPlayerCharacter.h"
 #include "Components/CapsuleComponent.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "Components/StaticMeshComponent.h"
+// For the floor that builds an Imp, which a called Imp's attack damage is compared with. Issue #3040.
+#include "Dungeon/CataclysmDungeonGameMode.h"
 #include "Engine/SkeletalMesh.h"
 #include "Engine/World.h"
 #include "GameFramework/CharacterMovementComponent.h"
 // For the health bar's colour, which a taken Gatekeeper's Imps wear. Issue #2867.
 #include "Interface/CataclysmCombatOverlay.h"
 #include "Misc/ScopeExit.h"
+#include "Player/CataclysmGameMode.h"
+#include "Player/CataclysmPlayerState.h"
+#include "UObject/UnrealType.h"
 #include "Tests/CataclysmTestSkip.h"
 #include "Tests/CataclysmTestWorld.h"
 
@@ -1992,6 +1999,283 @@ bool FCataclysmGatekeeperTakenImpsAreGreenTest::RunTest(const FString&)
 		TestEqual(TEXT("an Imp whose taken Gatekeeper is gone is still green to the commander"), BarOf(Imp, Commander),
 				  Green);
 	}
+	return true;
+}
+
+// --------------------------------------------------------------------------
+
+namespace CataclysmGatekeeperTest
+{
+	/** What an Imp's blows are priced from: its attack damage attribute as it stands. */
+	static float CalledImpAttackDamageOf(const ACataclysmEnemyCharacter* Creature)
+	{
+		const UAbilitySystemComponent* AbilitySystem = UCataclysmTargeting::AbilitySystemOf(Creature);
+		return AbilitySystem
+			? AbilitySystem->GetNumericAttribute(UCataclysmCombatAttributeSet::GetAttackDamageAttribute())
+			: -1.0f;
+	}
+
+	/**
+	 * A player, with its ability system on a player state, as `Cataclysm.AoeStrikesAllies` makes one: too healthy for
+	 * one swipe to kill, and with nothing that could make a blow miss or be soaked -- no evasion, no block chance and
+	 * no energy shield -- so a blow worth something always takes health. Spawned far away and then moved, as
+	 * `SpawnOn` is.
+	 */
+	static ACataclysmPlayerCharacter* SpawnPlayerToStrike(UWorld* World, const FVector& Where)
+	{
+		FActorSpawnParameters Params;
+		Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+		ACataclysmPlayerState* State = World->SpawnActor<ACataclysmPlayerState>();
+		ACataclysmPlayerCharacter* Player = World->SpawnActor<ACataclysmPlayerCharacter>(
+			ACataclysmPlayerCharacter::StaticClass(), FVector(-30000.0f, -30000.0f, 0.0f), FRotator::ZeroRotator,
+			Params);
+		if (!State || !Player)
+		{
+			return nullptr;
+		}
+		Player->SetPlayerState(State);
+		Player->OnRep_PlayerState();
+		if (UAbilitySystemComponent* AbilitySystem = UCataclysmTargeting::AbilitySystemOf(Player))
+		{
+			AbilitySystem->SetNumericAttributeBase(UCataclysmVitalAttributeSet::GetMaxHealthAttribute(), 100000.0f);
+			AbilitySystem->SetNumericAttributeBase(UCataclysmVitalAttributeSet::GetHealthAttribute(), 100000.0f);
+			AbilitySystem->SetNumericAttributeBase(UCataclysmCombatAttributeSet::GetEvasionAttribute(), 0.0f);
+			AbilitySystem->SetNumericAttributeBase(UCataclysmCombatAttributeSet::GetBlockChanceAttribute(), 0.0f);
+			AbilitySystem->SetNumericAttributeBase(UCataclysmVitalAttributeSet::GetEnergyShieldAttribute(), 0.0f);
+		}
+		Player->SetActorLocation(Where);
+		return Player;
+	}
+
+	/**
+	 * The health one ordinary swipe of `Imp`'s takes from `Struck`, through the path an Imp's attack takes in play:
+	 * its own `AttackTarget`, which starts the swipe and leaves the blow waiting, and `LandPendingBasicAttack`, which
+	 * its Tick calls and which deals it once the swipe connects. No world here is ticked, so the clock is moved to the
+	 * moment the blow says it is due -- read off the Imp, not assumed -- and a hundredth past it.
+	 *
+	 * @return the health taken, or -1 when no blow was left waiting or none landed
+	 */
+	static float HealthOneSwipeTakes(FAutomationTestBase& Test, UWorld* World, ACataclysmImpCharacter* Imp,
+									 ACataclysmPlayerCharacter* Struck)
+	{
+		// INSIDE THE IMP'S REACH, so the swing ordered is one the brain would order and the blow is still in reach
+		// when it lands.
+		Struck->SetActorLocation(Imp->GetActorLocation() + FVector(80.0f, 0.0f, 0.0f));
+		const float Before = HealthOf(Struck);
+
+		Imp->AttackTarget(Struck);
+		if (!Test.TestTrue(TEXT("set-up: the swipe left its blow waiting"), Imp->HasPendingBasicAttack()))
+		{
+			return -1.0f;
+		}
+		const double Wait = static_cast<double>(Imp->PendingBasicAttackLandsAtSeconds) - World->GetTimeSeconds();
+		Test.TestTrue(FString::Printf(TEXT("set-up: the blow is due %.3f s after the swipe starts, inside a second"),
+									  Wait),
+					  Wait > 0.0 && Wait < 1.0);
+		AdvanceWorldClock(World, Wait + 0.01);
+		if (!Test.TestTrue(TEXT("set-up: the blow landed when the swipe connected"), Imp->LandPendingBasicAttack()))
+		{
+			return -1.0f;
+		}
+		return Before - HealthOf(Struck);
+	}
+}
+
+/**
+ * A called Imp has an attack damage, and its swipe takes a player's health. Issue #3040.
+ *
+ * WHY IT EXISTS. Until issue #3040 Call the Damned gave the Imps it spawned a team, a commander, a damage type and a
+ * starting maximum, and never an attack damage. A creature's attack damage attribute starts at 0
+ * (`UCataclysmCombatAttributeSet`'s constructor) and only `SetAttackDamage` writes it, and `ApplyHit` prices a
+ * creature's blow from that attribute and deals nothing when it is 0. So a Gatekeeper's Imps swiped at the player for
+ * nothing, and no error said so. The floor, the sandbox, a thrall and a load each call `SetAttackDamage` on the
+ * creatures they make.
+ *
+ * IN A WORLD WITH NO DUNGEON GAME MODE, which is the sandbox's case: a called Imp is given the sandbox's own Imp's
+ * figure, `ACataclysmGameMode::ImpAttackDamage`, read through its reflected property because it is protected.
+ *
+ * THE CONTROL: an Imp spawned bare and given that figure the way the sandbox's spawner gives it, swiping a second
+ * player the same way, takes health. So a called Imp taking none would be the called Imp's fault and not the rig's.
+ */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(
+	FCataclysmGatekeeperCalledImpsStrikeForSomething,
+	"Cataclysm.Gatekeeper.ACalledImpHasAnAttackDamageAndItsSwipeTakesThePlayersHealth",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmGatekeeperCalledImpsStrikeForSomething::RunTest(const FString&)
+{
+	using namespace CataclysmGatekeeperTest;
+	using Gatekeeper_t = ACataclysmGatekeeperCharacter;
+
+	UWorld* World = MakeWorldThatHasBegunPlay();
+	if (!World)
+	{
+		AddError(TEXT("could not make a world"));
+		return false;
+	}
+	ON_SCOPE_EXIT { TearDown(World); };
+
+	// THE SANDBOX'S IMP FIGURE, off the class's defaults: there is no game mode in this world.
+	const FFloatProperty* SandboxFigure =
+		FindFProperty<FFloatProperty>(ACataclysmGameMode::StaticClass(), TEXT("ImpAttackDamage"));
+	if (!TestNotNull(TEXT("set-up: the sandbox's ImpAttackDamage setting"), SandboxFigure))
+	{
+		return false;
+	}
+	const float SandboxImpAttackDamage = SandboxFigure->GetPropertyValue_InContainer(GetDefault<ACataclysmGameMode>());
+	if (!TestTrue(FString::Printf(TEXT("set-up: the sandbox gives an Imp an attack damage (%.2f)"),
+								  SandboxImpAttackDamage),
+				  SandboxImpAttackDamage > 0.0f))
+	{
+		return false;
+	}
+
+	// --- THE CONTROL: AN IMP GIVEN ITS DAMAGE AS THE SANDBOX GIVES IT -----------------------------------------------
+	FActorSpawnParameters Spawn;
+	Spawn.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+	ACataclysmImpCharacter* SandboxImp = World->SpawnActor<ACataclysmImpCharacter>(
+		ACataclysmImpCharacter::StaticClass(), FVector(0.0f, 5000.0f, 0.0f), FRotator::ZeroRotator, Spawn);
+	ACataclysmPlayerCharacter* ControlPlayer = SpawnPlayerToStrike(World, FVector(0.0f, 5200.0f, 0.0f));
+	if (!TestNotNull(TEXT("set-up: a control Imp"), SandboxImp)
+		|| !TestNotNull(TEXT("set-up: a player for the control Imp to swipe"), ControlPlayer))
+	{
+		return false;
+	}
+	SandboxImp->SetAttackDamage(SandboxImpAttackDamage);
+	const float ControlTook = HealthOneSwipeTakes(*this, World, SandboxImp, ControlPlayer);
+	if (!TestTrue(FString::Printf(TEXT("CONTROL: an Imp given the sandbox's figure takes the player's health with one "
+									   "swipe (%.2f)"),
+								  ControlTook),
+				  ControlTook > 0.0f))
+	{
+		return false;
+	}
+
+	// --- THE CALLED IMPS ------------------------------------------------------------------------------------------
+	ACataclysmGatekeeperCharacter* Boss = SpawnGatekeeper(World, FVector::ZeroVector);
+	if (!TestNotNull(TEXT("set-up: a Gatekeeper"), Boss))
+	{
+		return false;
+	}
+	Boss->UseEnemyAbility(Gatekeeper_t::CallTheDamnedAbility, nullptr, Boss->GetActorLocation());
+
+	TArray<ACataclysmImpCharacter*> Called;
+	for (const TWeakObjectPtr<ACataclysmImpCharacter>& Weak : Boss->CalledImps)
+	{
+		if (ACataclysmImpCharacter* Imp = Weak.Get())
+		{
+			Called.Add(Imp);
+		}
+	}
+	if (!TestEqual(TEXT("set-up: one cast called its designed number of Imps"), Called.Num(),
+				   Gatekeeper_t::CallTheDamnedCount))
+	{
+		return false;
+	}
+
+	for (const ACataclysmImpCharacter* Imp : Called)
+	{
+		const float Damage = CalledImpAttackDamageOf(Imp);
+		TestTrue(FString::Printf(TEXT("**a called Imp has an attack damage above 0** (%.2f)"), Damage), Damage > 0.0f);
+		TestEqual(TEXT("and it was given the sandbox Imp's figure, as the sandbox's own Imps are"),
+				  Imp->GetStartingAttackDamage(), SandboxImpAttackDamage, 0.01f);
+	}
+
+	// AND ITS SWIPE TAKES THE PLAYER'S HEALTH, through the path a real Imp's swipe takes.
+	ACataclysmPlayerCharacter* Player = SpawnPlayerToStrike(World, FVector(0.0f, -5000.0f, 0.0f));
+	if (!TestNotNull(TEXT("set-up: a player for a called Imp to swipe"), Player))
+	{
+		return false;
+	}
+	const float Took = HealthOneSwipeTakes(*this, World, Called[0], Player);
+	TestTrue(FString::Printf(TEXT("**a called Imp's swipe takes the player's health** (%.2f)"), Took), Took > 0.0f);
+	return true;
+}
+
+/**
+ * A called Imp on a dungeon floor has the attack damage the floor builds an Imp with. Issue #3040.
+ *
+ * THE FLOOR'S WAY, NOT THE SANDBOX'S: `ACataclysmDungeonGameMode::ApplyDesignedStats` builds an Imp's figures from the
+ * floor's enemy score for its archetype row at its rung (issue #1569), and a called Imp's attack damage is that same
+ * figure at its own rung. A called Imp is Common, so the control is an Imp the floor builds at Common
+ * (`FixedRung` 0), and the two are compared before the rung's scale, `GetStartingAttackDamage`, and as the attribute.
+ *
+ * THE DUNGEON GAME MODE IS SPAWNED INTO THE WORLD, as
+ * `Cataclysm.EnemyStrength.ACreaturePlacedOnAFloorIsBuiltFromTheScore` spawns one, and the Gatekeeper finds it by
+ * walking the level (`ACataclysmDungeonGameMode::InWorld`): a test world has no authority game mode.
+ */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(
+	FCataclysmGatekeeperCalledImpsTakeTheFloorsFigure,
+	"Cataclysm.Gatekeeper.ACalledImpOnAFloorHasTheAttackDamageTheFloorBuildsAnImpWith",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmGatekeeperCalledImpsTakeTheFloorsFigure::RunTest(const FString&)
+{
+	using namespace CataclysmGatekeeperTest;
+	using Gatekeeper_t = ACataclysmGatekeeperCharacter;
+
+	UWorld* World = MakeWorldThatHasBegunPlay();
+	if (!World)
+	{
+		AddError(TEXT("could not make a world"));
+		return false;
+	}
+	ON_SCOPE_EXIT { TearDown(World); };
+
+	ACataclysmDungeonGameMode* Floor = World->SpawnActor<ACataclysmDungeonGameMode>();
+	if (!TestNotNull(TEXT("set-up: a dungeon game mode"), Floor)
+		|| !TestTrue(TEXT("set-up: and it is the one the level holds"), ACataclysmDungeonGameMode::InWorld(World) == Floor))
+	{
+		return false;
+	}
+
+	// --- THE CONTROL: AN IMP THE FLOOR BUILDS, AT COMMON ------------------------------------------------------------
+	FActorSpawnParameters Spawn;
+	Spawn.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+	ACataclysmEnemyCharacter* FloorImp = World->SpawnActor<ACataclysmEnemyCharacter>(
+		ACataclysmDungeonGameMode::ClassFor(ECataclysmDungeonCreature::Imp), FVector(0.0f, 5000.0f, 0.0f),
+		FRotator::ZeroRotator, Spawn);
+	if (!TestNotNull(TEXT("set-up: an Imp for the floor to build"), FloorImp))
+	{
+		return false;
+	}
+	Floor->ApplyDesignedStats(FloorImp, ECataclysmDungeonCreature::Imp, /*FixedRung=*/0);
+	const float FloorsFigure = FloorImp->GetStartingAttackDamage();
+	const float FloorsDamage = CalledImpAttackDamageOf(FloorImp);
+	if (!TestEqual(TEXT("set-up: the floor's Imp is Common"), FloorImp->RarityStep, 0)
+		|| !TestTrue(FString::Printf(TEXT("CONTROL: an Imp the floor builds has an attack damage above 0 (%.2f)"),
+									 FloorsDamage),
+					 FloorsDamage > 0.0f))
+	{
+		return false;
+	}
+
+	// --- THE CALLED IMPS ------------------------------------------------------------------------------------------
+	ACataclysmGatekeeperCharacter* Boss = SpawnGatekeeper(World, FVector::ZeroVector);
+	if (!TestNotNull(TEXT("set-up: a Gatekeeper"), Boss))
+	{
+		return false;
+	}
+	Boss->UseEnemyAbility(Gatekeeper_t::CallTheDamnedAbility, nullptr, Boss->GetActorLocation());
+
+	int32 Called = 0;
+	for (const TWeakObjectPtr<ACataclysmImpCharacter>& Weak : Boss->CalledImps)
+	{
+		const ACataclysmImpCharacter* Imp = Weak.Get();
+		if (!Imp)
+		{
+			continue;
+		}
+		++Called;
+		TestEqual(TEXT("set-up: a called Imp is Common"), Imp->RarityStep, 0);
+		const float Damage = CalledImpAttackDamageOf(Imp);
+		TestTrue(FString::Printf(TEXT("**a called Imp on a floor has an attack damage above 0** (%.2f)"), Damage),
+				 Damage > 0.0f);
+		TestEqual(TEXT("and it is the figure the floor builds a Common Imp with"), Imp->GetStartingAttackDamage(),
+				  FloorsFigure, 0.01f);
+		TestEqual(TEXT("and so is the attribute its blows are priced from"), Damage, FloorsDamage, 0.01f);
+	}
+	TestEqual(TEXT("set-up: one cast called its designed number of Imps"), Called, Gatekeeper_t::CallTheDamnedCount);
 	return true;
 }
 

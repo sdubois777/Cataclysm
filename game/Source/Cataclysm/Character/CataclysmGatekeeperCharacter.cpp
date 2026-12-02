@@ -17,10 +17,12 @@
 #include "Components/CapsuleComponent.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "Components/StaticMeshComponent.h"
+#include "Dungeon/CataclysmDungeonGameMode.h"
 #include "Engine/SkeletalMesh.h"
 #include "Engine/World.h"
 #include "GameFramework/CharacterMovementComponent.h"
 #include "GameplayTagContainer.h"
+#include "Player/CataclysmGameMode.h"
 #include "UObject/SoftObjectPath.h"
 #include "Empire/CataclysmSeedMix.h"
 
@@ -543,6 +545,20 @@ void ACataclysmGatekeeperCharacter::UseEnemyAbility(
 		FRandomStream Stream(CataclysmSeedMix::Mix(static_cast<int32>(GetUniqueID()), CallDrawSalt,
 			static_cast<int32>(World->GetTimeSeconds() * 1000.0f)));
 
+		// THE GAME MODE THAT DECIDES THE IMPS' ATTACK DAMAGE, issue #3040: the dungeon game mode found by walking the
+		// level first, as `ACataclysmEnemyCharacter::AttackTarget` finds it, because a world built for a test has no
+		// authority game mode; then the authority game mode, which is the sandbox's in play; then the class's own
+		// defaults when there is no game mode at all.
+		const ACataclysmGameMode* ModeForCalledImps = ACataclysmDungeonGameMode::InWorld(World);
+		if (!ModeForCalledImps)
+		{
+			ModeForCalledImps = World->GetAuthGameMode<ACataclysmGameMode>();
+		}
+		if (!ModeForCalledImps)
+		{
+			ModeForCalledImps = GetDefault<ACataclysmGameMode>();
+		}
+
 		for (int32 Index2 = 0; Index2 < Arriving; ++Index2)
 		{
 			// WITHIN `Range` OF THE CREATURE, AND OUTSIDE ITS OWN BODY. The
@@ -599,6 +615,13 @@ void ACataclysmGatekeeperCharacter::UseEnemyAbility(
 			{
 				Imp->SetHealth(Abilities->GetNumericAttribute(UCataclysmVitalAttributeSet::GetMaxHealthAttribute()));
 			}
+
+			// AN ATTACK DAMAGE, AS THE FLOOR, THE SANDBOX, A THRALL AND A LOAD EACH GIVE THE CREATURES THEY MAKE. Issue
+			// #3040: until it these Imps were given none, so their attack damage stayed at the attribute's starting 0,
+			// and `ApplyHit` deals nothing for a blow priced from 0. The figure is the one the floor builds an Imp of
+			// this rung with (`ApplyDesignedStats`), or in the sandbox the sandbox's own Imp's; see
+			// `ACataclysmGameMode::CalledImpAttackDamage` and `ModeForCalledImps` above.
+			Imp->SetAttackDamage(ModeForCalledImps->CalledImpAttackDamage(*Imp));
 
 			CalledImps.Add(Imp);
 		}

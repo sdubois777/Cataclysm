@@ -514,6 +514,17 @@ public:
 	 */
 	virtual bool DropsAreChaotic() const { return false; }
 
+	/**
+	 * The attack damage an Imp a creature calls during play is given, before its rung's scale: what `SetAttackDamage`
+	 * is handed. Issue #3040: the Gatekeeper's Call the Damned spawned its Imps with none, so they hit for nothing.
+	 *
+	 * THE SANDBOX'S FIXED FIGURE HERE, `ImpAttackDamage`, the one the sandbox's own Imps are given, because the sandbox
+	 * has no floors (ruled 2026-10-30). `ACataclysmDungeonGameMode` overrides it with what its floor builds an Imp of
+	 * that rung with, as `ApplyDesignedStats` does. Virtual for `DropsAreChaotic`'s reason: a test world has no
+	 * authority game mode, so the caller finds the mode itself and asks it.
+	 */
+	virtual float CalledImpAttackDamage(const ACataclysmEnemyCharacter& /*Imp*/) const { return ImpAttackDamage; }
+
 	// ----------------------------------------------------------------------
 	// WHICH ENCOUNTER THE SANDBOX IS. Issue #525.
 	//

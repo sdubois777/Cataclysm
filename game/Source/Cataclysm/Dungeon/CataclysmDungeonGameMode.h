@@ -1531,6 +1531,14 @@ public:
 							int32 FixedRung = -1) const;
 
 	/**
+	 * The attack damage of an Imp a creature calls on this floor, as `ApplyDesignedStats` builds an Imp's: the floor's
+	 * enemy score for the Imp's archetype row at its own rung (`UCataclysmEnemyStrength::StartingFiguresFor`), and the
+	 * fixed `ImpAttackDamage` when a table is missing. Before the rung's scale, which the creature applies itself.
+	 * Issue #3040. The rung is not rolled and no modifiers are drawn: this gives the damage alone.
+	 */
+	virtual float CalledImpAttackDamage(const ACataclysmEnemyCharacter& Imp) const override;
+
+	/**
 	 * Makes one creature belong to the Cataclysm that sent the dungeon being walked: its `DamageType` becomes
 	 * `FCataclysmDungeonFloorRules::CreatureDamageTypeFor(DungeonCataclysm)`, so its blows meet that Cataclysm's
 	 * resistance, a player's "damage against" that Cataclysm reads it, and a draw of its modifiers made after this pools

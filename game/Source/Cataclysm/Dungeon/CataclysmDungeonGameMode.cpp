@@ -2038,6 +2038,21 @@ void ACataclysmDungeonGameMode::ApplyDesignedStats(
 	}
 }
 
+float ACataclysmDungeonGameMode::CalledImpAttackDamage(const ACataclysmEnemyCharacter& Imp) const
+{
+	// THE FLOOR AND THE FIGURES `ApplyDesignedStats` BUILDS AN IMP WITH, at the rung the Imp already stands at. Issue
+	// #3040. Its fallback is the same too: the kind's fixed figure when a table is missing or has no row.
+	const FCataclysmScoredFloor Floor = UCataclysmEnemyScore::FloorFor(this, DifficultyTierIn(this));
+	FCataclysmStartingFigures Built;
+	if (UCataclysmEnemyStrength::StartingFiguresFor(UCataclysmEnemyRarity::LoadEnemyRarityTable(),
+													 UCataclysmEnemyStrength::LoadEnemyArchetypeTable(),
+													 Imp.ArchetypeRow, Floor, Imp.RarityStep, Built))
+	{
+		return Built.AttackDamage;
+	}
+	return ImpAttackDamage;
+}
+
 void ACataclysmDungeonGameMode::GiveTheDungeonsCataclysm(ACataclysmEnemyCharacter* Enemy) const
 {
 	// THE SENDER'S DAMAGE TYPE, OR NOTHING WRITTEN WHEN NOBODY SENT THE DUNGEON: the creature then keeps its class's
