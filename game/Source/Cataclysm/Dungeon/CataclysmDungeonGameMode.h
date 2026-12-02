@@ -2710,6 +2710,17 @@ public:
 	/** The timer that writes `NavigationSummaryLine`. */
 	FTimerHandle NavigationSummaryTimer;
 
+	/** When the bounds were last widened over a floor, in platform seconds, or below nought when they were not. #3005. */
+	double NavigationWidenedAtSeconds = -1.0;
+
+	/**
+	 * Logs how long the mesh took to finish after `CoverTheFloorWithNavigationBounds` widened the bounds, once, and
+	 * stops listening. Bound to the navigation system's generation-finished event only when the bounds were widened.
+	 * Issue #3005: a whole-floor rebuild on each floor change costs time, and the owner has reported frame rate.
+	 */
+	UFUNCTION()
+	void NoteFloorNavigationBuilt(class ANavigationData* NavData);
+
 	static int32 CoverTheFloorWithNavigationBounds(UWorld* World, const class ACataclysmDungeonFloor& Floor,
 												   int32 BuiltFloorNumber);
 

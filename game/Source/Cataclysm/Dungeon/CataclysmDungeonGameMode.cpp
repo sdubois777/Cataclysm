@@ -1793,7 +1793,16 @@ ACataclysmDungeonFloor* ACataclysmDungeonGameMode::BuildFloor()
 	BuiltArena = ArenaNow;
 	PlaceTheShortcutGates();
 	// AND THE NAVIGATION MESH'S BOUNDS OVER THE FLOOR, issue #3005. See `CoverTheFloorWithNavigationBounds`.
-	CoverTheFloorWithNavigationBounds(GetWorld(), *CurrentFloor, FloorNumber);
+	if (CoverTheFloorWithNavigationBounds(GetWorld(), *CurrentFloor, FloorNumber) > 0)
+	{
+		// AND HOW LONG THE MESH TAKES TO FINISH OVER IT, once. Issue #3005.
+		if (UNavigationSystemV1* Navigation = FNavigationSystem::GetCurrent<UNavigationSystemV1>(GetWorld()))
+		{
+			NavigationWidenedAtSeconds = FPlatformTime::Seconds();
+			Navigation->OnNavigationGenerationFinishedDelegate.AddUniqueDynamic(
+				this, &ACataclysmDungeonGameMode::NoteFloorNavigationBuilt);
+		}
+	}
 	// AND THE FLOOR'S NAVIGATION SUMMARY, ABOUT 30 SECONDS IN, from counts begun now. Issue #3005.
 	ACataclysmEnemyController::RoamMovesRequested = 0;
 	ACataclysmEnemyController::RoamMovesRefused = 0;
@@ -1802,6 +1811,25 @@ ACataclysmDungeonFloor* ACataclysmDungeonGameMode::BuildFloor()
 		UE_LOG(LogCataclysm, Log, TEXT("%s"), *NavigationSummaryLine());
 	}), NavigationSummarySeconds, /*bLoop=*/false);
 	return CurrentFloor;
+}
+
+void ACataclysmDungeonGameMode::NoteFloorNavigationBuilt(ANavigationData* NavData)
+{
+	if (UNavigationSystemV1* Navigation = FNavigationSystem::GetCurrent<UNavigationSystemV1>(GetWorld()))
+	{
+		Navigation->OnNavigationGenerationFinishedDelegate.RemoveDynamic(
+			this, &ACataclysmDungeonGameMode::NoteFloorNavigationBuilt);
+	}
+	if (NavigationWidenedAtSeconds < 0.0)
+	{
+		return;
+	}
+	const ARecastNavMesh* Mesh = Cast<ARecastNavMesh>(NavData);
+	UE_LOG(LogCataclysm, Log, TEXT("Navigation: the mesh over floor %d finished %.2f s after its bounds were widened; it "
+								   "holds %s tile(s)"),
+		   FloorNumber, FPlatformTime::Seconds() - NavigationWidenedAtSeconds,
+		   Mesh ? *FString::FromInt(Mesh->GetNumActiveTiles()) : TEXT("an unknown number of"));
+	NavigationWidenedAtSeconds = -1.0;
 }
 
 FString ACataclysmDungeonGameMode::NavigationSummaryLine() const
