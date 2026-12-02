@@ -10,6 +10,7 @@
 #include "AbilitySystem/CataclysmSkillSlots.h"
 #include "AbilitySystem/CataclysmStatPipeline.h"
 #include "AbilitySystem/CataclysmVitalAttributeSet.h"
+#include "Interface/CataclysmSkillBar.h"
 #include "Misc/ScopeExit.h"
 #include "GameplayEffect.h"
 #include "GameplayTagContainer.h"
@@ -313,6 +314,82 @@ bool FCataclysmCooldownReductionReachesASkillTest::RunTest(const FString&)
  * leave the container empty and every assertion below would pass for the wrong
  * reason.
  */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmUltimateCooldownRowReachesTheBarTest,
+	"Cataclysm.Ability.AnUltimateCooldownRowShortensTheWaitAppliedAndTheBarShowsIt",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * Issue #3011, the owner: "I have a legendary enchantment that reduces my ultimate cd from 15 to 14.2s but I'm not sure it's
+ * working. When I hit the ability it starts ticking down from 15s." A flat `cooldown_reduction` row scoped to
+ * `Slot.Ultimate`, as the enchantment's row is, sized to take a 15 s Ultimate to 14.2 s: the wait worked out is 14.2 s, the
+ * cooldown effect applied with it lasts 14.2 s on `Cooldown.Ultimate` (what the skill bar reads), and the bar's number
+ * reads "14.2". CONTROL: the same 15 s for a skill the row does not name. The reduction always reached the wait; the bar
+ * rounded every wait of ten seconds or more UP to whole seconds, so 14.2 read "15".
+ */
+bool FCataclysmUltimateCooldownRowReachesTheBarTest::RunTest(const FString&)
+{
+	UWorld* World = UWorld::CreateWorld(EWorldType::Game, /*bInformEngineOfWorld=*/false);
+	if (!TestNotNull(TEXT("a world"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+
+	AActor* Actor = World->SpawnActor<AActor>();
+	if (!TestNotNull(TEXT("an actor"), Actor))
+	{
+		return false;
+	}
+	UCataclysmAbilitySystemComponent* AbilitySystem = NewObject<UCataclysmAbilitySystemComponent>(Actor);
+	AbilitySystem->RegisterComponent();
+	UCataclysmCombatAttributeSet* Combat = NewObject<UCataclysmCombatAttributeSet>(Actor);
+	AbilitySystem->AddAttributeSetSubobject(Combat);
+	AbilitySystem->InitAbilityActorInfo(Actor, Actor);
+
+	FGameplayTagContainer Ultimate;
+	Ultimate.AddTag(FGameplayTag::RequestGameplayTag(FName(TEXT("Slot.Ultimate")), /*ErrorIfNotFound=*/false));
+	const FGameplayTag Cooldown = UCataclysmSkillSlots::CooldownTag(ECataclysmAbilitySlot::Ultimate);
+	if (!TestEqual(TEXT("set-up: Slot.Ultimate is a real tag"), Ultimate.Num(), 1)
+		|| !TestTrue(TEXT("set-up: the Ultimate's cooldown tag is a real tag"), Cooldown.IsValid()))
+	{
+		return false;
+	}
+
+	// THE ROW, AS THE ENCHANTMENT'S IS: flat, scoped to the Ultimate slot, sized so 15 s becomes 14.2 s.
+	{
+		FCataclysmStatModifier Row;
+		Row.Bucket = ECataclysmStatBucket::Flat;
+		Row.Source = ECataclysmModifierSource::GearAffix;
+		Row.Value = 100.0f * (15.0f / 14.2f - 1.0f);
+		Row.RequiredTags = Ultimate;
+		FCataclysmStatInputs Inputs;
+		Inputs.Base = 0.0f;
+		Inputs.Modifiers.Add(Row);
+		TMap<FName, FCataclysmStatInputs> Stats;
+		Stats.Add(FName(TEXT("cooldown_reduction")), Inputs);
+		AbilitySystem->SetStatInputs(MoveTemp(Stats));
+	}
+
+	const float Seconds = UCataclysmGameplayAbility::CooldownAfterReduction(AbilitySystem, 15.0f, Ultimate);
+	TestEqual(TEXT("**the Ultimate's 15 s wait is worked out as 14.2 s**"), Seconds, 14.2f, 0.01f);
+	TestEqual(TEXT("CONTROL: a skill the row does not name keeps 15 s"),
+			  UCataclysmGameplayAbility::CooldownAfterReduction(AbilitySystem, 15.0f, FGameplayTagContainer()), 15.0f,
+			  0.001f);
+
+	// THE WAIT APPLIED, as `ApplyCooldown` applies it, and read back as the skill bar reads it.
+	UCataclysmGameplayAbility::ApplyCooldownEffect(AbilitySystem, Cooldown, Seconds);
+	const TArray<TPair<float, float>> Waits = AbilitySystem->GetActiveEffectsTimeRemainingAndDuration(
+		FGameplayEffectQuery::MakeQuery_MatchAnyOwningTags(FGameplayTagContainer(Cooldown)));
+	if (!TestEqual(TEXT("set-up: one cooldown is running on the Ultimate"), Waits.Num(), 1))
+	{
+		return false;
+	}
+	TestEqual(TEXT("**the cooldown applied lasts 14.2 s**"), Waits[0].Value, 14.2f, 0.01f);
+	TestEqual(TEXT("**and the bar's number reads 14.2, not 15**"), UCataclysmSkillBar::CooldownTextFor(Waits[0].Key),
+			  FString(TEXT("14.2")));
+	return true;
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmScopedCooldownRowTest,
 	"Cataclysm.Ability.ACooldownRowScopedToASkillTagShortensOnlyThatSkill",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)

@@ -439,8 +439,9 @@ bool FCataclysmEmpireTreeAccountHeldTest::RunTest(const FString&)
 
 /**
  * A point bought through the game instance comes off the bank and into the tree, and the account record is written:
- * its slot reads back the same tree and bank, and so does a new game instance. A refused buy -- Merchant Guild, which
- * waits on a market -- changes nothing and writes nothing. Prints "BUY".
+ * its slot reads back the same tree and bank, and so does a new game instance. A refused buy -- Merchant Guild, whose
+ * edge is shut (it waited on a market too, which refused it until issue #3015) -- changes nothing and writes nothing.
+ * Prints "BUY".
  */
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmEmpireTreeAccountBuyTest,
 	"Cataclysm.EmpireTree.APointBoughtComesOffTheBankAndTheAccountIsWritten",
@@ -515,7 +516,7 @@ bool FCataclysmEmpireTreeAccountBuyTest::RunTest(const FString&)
 	TestTrue(TEXT("and a new game instance reads the same tree"),
 			 NextSession != nullptr && NextSession->EmpireTree.PointsIn(StructuralIntegrity) == 1);
 	TestFalse(TEXT("Merchant Guild is refused"), bRefusedBought);
-	TestTrue(TEXT("because it waits on a market"), Refusal.Contains(TEXT("a market")));
+	TestTrue(TEXT("because nothing leading to it is invested in"), Refusal.Contains(TEXT("is shut")));
 	TestEqual(TEXT("which writes nothing"), WritesForTheRefusal, 0);
 	TestEqual(TEXT("and changes nothing in the tree"), Account->EmpireTree.Total(), 1);
 	TestTrue(TEXT("or the bank"), Account->EmpireUpgradePoints == 2.5);
