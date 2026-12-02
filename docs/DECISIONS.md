@@ -120,26 +120,34 @@ world's clock moved by hand.
   15 m from it and 12 m from its Imp. A travelling player's Imp does not take the attacker; a standing player's does,
   each case in a world of its own. The attacker is beyond 10 m of the Imp, so a search made from the Imp could not find
   it either: the test sees Guard the Master's own limit.
-- `Cataclysm.MinionLeash.APlayerAtOnePointZeroFiveTimesItsWalkIsNotTravelling`. The player walks 4.2 m in a 1 s step,
-  420 cm/s, 1.05 times its 400. It is not travelling, so its Imp walks at 500 cm/s and still goes after a monster 15 m
-  from the player. Under a strict "above the walk" it would be travelling.
+- `Cataclysm.MinionLeash.APlayerAtOnePointZeroFiveTimesItsWalkIsNotTravelling`. The player moves 1.05 times its
+  measured walk in a 1 s step: 483 cm at 460 cm/s. It is not travelling, so its Imp walks at 1.25 times the walk
+  (575 cm/s at 460) and still goes after a monster 15 m from the player. Under a strict "above the walk" it would be
+  travelling.
 
-**N = 5 s, for the second test.**
+**The tests read the walk; they never assume it.** The possessed player's movement speed attribute sets its walk.
+`ACataclysmPlayerCharacter::DefaultWalkSpeedCmPerSecond`, 400, holds only until the attributes arrive. Window w3039
+measured 460 cm/s at 0ec4ec64c: the two tests that had asserted 400 failed their set-up there, and the other 13 passed.
+Both now check only that the walk is above nought, print it, and work every expected figure out from it.
 
-- The player walks at 400 cm/s; the test checks this as a set-up step. It also blinks 12 m (Veilstep's "up to 12
-  meters") at the end of every second, so it covers 16 m a second.
-- Its travel speed over 3 s therefore reads 1600 cm/s, and the minion walks at 1.5 times that, 2400 cm/s. That closes
-  8 m a second on average.
-- A model of the test's own loop closes the gap from 25 m to 10 m at 3.75 s, with the travel speed at 1600 cm/s.
-- Before the change the minion walked at 600 cm/s against the player's 1600 and never closed.
+**N = 5 s, for the second test.** The figures are at the measured 460 cm/s.
 
-**The margin.** The 1.1 margin moves no assertion of the three speed tests:
+- The player blinks 12 m (Veilstep's "up to 12 meters") at the end of every second, as well as walking, so it covers
+  4.6 m walked and 12 m blinked a second.
+- Its travel speed over 3 s therefore reads the walk plus 1200, 1660 cm/s. The minion walks at 1.5 times that,
+  2490 cm/s, which closes 8.3 m a second on average.
+- A model of the test's own loop closes the gap from 25 m to 10 m at 3.75 s, with the travel speed at 1660 cm/s. The
+  model closes at 3.75 s at 400 cm/s too, and at 3.5 s at 500 and at 600.
+- Before the change the minion walked at 1.5 times the walk, 690 cm/s, against the player's 1660, and never closed.
 
-- the blinks read 3000 and 1600 cm/s, far above 440;
+**The margin.** The 1.1 margin moves no assertion of the three speed tests, at 460 cm/s, where 1.1 times the walk is
+506:
+
+- the blinks read 3000 and 1660 cm/s, far above 506;
 - the walking control reads exactly its walk, 1.0 times.
 
-What tells 1.1 apart from a strict "above the walk" is the test at 1.05 times the walk. 420 cm/s is above 400, so
-without the margin that player would be travelling. It is below 440, so with the margin it is not.
+What tells 1.1 apart from a strict "above the walk" is the test at 1.05 times the walk. 483 cm/s is above 460, so
+without the margin that player would be travelling. It is below 506, so with the margin it is not.
 
 The two existing leash tests that read speed or distance use a player nobody possesses, which has no ability system.
 Its travel speed reads nought, so they are unchanged.
