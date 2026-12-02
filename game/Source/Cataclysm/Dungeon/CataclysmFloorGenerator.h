@@ -234,6 +234,44 @@ public:
 	static constexpr float LeastArenaScale = 0.60f;
 	static constexpr float MostArenaScale = 1.00f;
 
+	/**
+	 * How long an arena floor's sides are, as a share of the sides an ordinary
+	 * floor rolls. Issue #3020.
+	 *
+	 * THE OWNER, 2026-12-02, from a play test: "Horde dungeons are better, but
+	 * now that the spawn rate is slower, we should shrink the arena by like...
+	 * 25-50%." The coordinating session set 30% shorter per side, about half the
+	 * area, as one constant to tune. Only a Horde dungeon's floor is carved as an
+	 * arena (`FCataclysmDungeonFloorRules::LayoutFor`), so this is the Horde
+	 * arena's size: 32 to 48 cells a side becomes 22 to 34.
+	 *
+	 * THE GRID SHRINKS, NOT THE ELLIPSE INSIDE IT. An arena at 0.42 to 0.70 of
+	 * its grid would cover 14% to 38% of it, under `MinOpenFraction`, and the
+	 * generator would throw the attempt away. `RollShape` applies it after every
+	 * draw, so the random stream is drawn exactly as before and a Halls or
+	 * Caverns floor is the same floor for the same seed.
+	 *
+	 * A floor request that names its size keeps that size.
+	 */
+	static constexpr float ArenaSideShare = 0.70f;
+
+	/**
+	 * How much more crowded a Horde wave is in the smaller arena: one over the
+	 * share squared, about 2.04. Issue #3020.
+	 *
+	 * THE WAVE KEEPS ITS SIZE AND ONLY THE SPACE SHRINKS. A floor holds
+	 * `FCataclysmFloorPopulator::EnemiesPerWalkableCell` for each walkable cell,
+	 * so an arena of about half the area would otherwise send waves of half the
+	 * creatures. The coordinating session ruled on 2026-12-02 that the owner
+	 * asked for a smaller space because waves now trickle in, not for fewer
+	 * enemies; the halving of packs on 2026-11-28 already set the count.
+	 * `FCataclysmFloorPopulator::Populate` applies it to a wave that walks in
+	 * on an arena floor and to nothing else.
+	 *
+	 * DEFINED HERE, BESIDE THE SHARE, so the two cannot be changed apart.
+	 */
+	static constexpr float ArenaWaveDensityMultiplier = 1.0f / (ArenaSideShare * ArenaSideShare);
+
 	// ----------------------------------------------------------------------
 	// Halls
 	// ----------------------------------------------------------------------

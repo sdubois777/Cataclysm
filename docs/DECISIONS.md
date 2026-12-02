@@ -2,6 +2,53 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-02 — A Horde arena is 30% shorter per side, and its waves keep their size (#3020)
+
+**Affects:** `game/Source/Cataclysm/Dungeon/CataclysmFloorGenerator.h` (`ArenaSideShare` 0.70 and
+`ArenaWaveDensityMultiplier`) and `.cpp` (`RollShape` shortens an arena's sides after every draw);
+`CataclysmFloorPopulation.cpp` (a wave that walks in on an arena asks for the multiplier times the ordinary density);
+`game/Source/Cataclysm/Tests/CataclysmFloorGeneratorTests.cpp` (a new test; the stairs-walk test no longer asks an arena
+for a least walk) and `CataclysmFloorPopulationTests.cpp` (a new test); `docs/Cataclysm_GDD_v2.md` (Horde Dungeons);
+`tools/tests/test_a_horde_arena_is_smaller.py` (new); this file.
+
+### SAID FIRST
+
+- **NOT BUILT OR RUN IN UNREAL.** The C++ was written without the build machine; the two new automation tests and the
+  changed one need a window. The figures below about the shipped generator come from a Python copy of it, written from
+  the C++ for issue #3036 and not compared with the game's floors cell by cell.
+- **A Horde dungeon gets no third Abyssal Rift any more.** `AbyssalRiftsFor` gives three rifts to a grid of at least
+  1,600 cells; an arena is now at most 34 x 34 = 1,156. Stated, not changed.
+- **A wave is about 94% of its old size, not 100%.** The walkable area shrinks a little more than 0.7 x 0.7 because the
+  grid's one-cell border does not shrink (median walkable cells 664 before, 304 after, in the Python copy).
+
+### THE RULINGS
+
+The owner, from a play test on 2026-12-02, verbatim: "Horde dungeons are better, but now that the spawn rate is slower,
+we should shrink the arena by like... 25-50%." The coordinating session set the arena's side 30% shorter, about half the
+area, one constant to tune; and ruled the same day, choosing option (a) of the plan: "keep each wave's creature count and
+raise the walk-in density by 1/(0.7 x 0.7). The owner asked for a smaller space because waves now trickle in, not for
+fewer enemies; the halving of packs on 2026-11-28 already set the count."
+
+### WHY THE GRID AND NOT THE ELLIPSE
+
+An arena is an ellipse carved inside its grid at 0.6 to 1.0 of it on each axis. Shrinking the ellipse to 0.42 to 0.70
+would cover 14% to 38% of the grid, under `MinOpenFraction` (25%), and the generator would throw the attempt away. So
+the grid's sides are shortened: 32 to 48 cells become 22 to 34. It is done at the end of `RollShape`, after every draw,
+so the random stream is drawn as before and every Halls and Caverns floor is the same floor for its seed; the new test
+rolls one stream as Halls and as an arena and requires every other number to match.
+
+### WHAT ELSE IT MOVED
+
+- **The stairs-walk test** (`Cataclysm.Dungeon.TheWalkToTheStairsIsWorthTaking`) asked every layout for at least 25
+  cells from entrance to exit. In the Python copy, 174 of 1,000 shortened arenas fall under it (18 to 43 cells). A Horde
+  dungeon has no stairs, so the arena is no longer asked for a least walk; its most stays 160.
+- **Re-rolls:** 12 of 1,000 arenas needed a second attempt in the Python copy, against none before.
+  `Cataclysm.Dungeon.AFloorIsMostlyOpenSpaceRatherThanRock` already allows re-rolls.
+- **Unchanged and why:** the Horde sight multiplier (`HordeSightRadiusMultiplier` 30) is checked against the largest
+  Halls floor's diagonal, which a smaller arena stays inside; the rim test
+  (`Cataclysm.FloorBrief.AHordeWaveFormsAroundTheOutsideAndAnOrdinaryFloorDoesNot`) compares a wave against two
+  controls on the same plan, which it should still pass on a smaller one, but it has not been run.
+
 ## 2026-12-02 — The War weapon skills, slice WS4d: a cast can hold its caster through its delay, a self buff can lay ground at its feet, a wall can shelter allies behind it; the last four War skills work and every War row has a shape (issue #2972)
 
 **Affects:** `CataclysmSkillShape.h` and `.cpp` (the keys `HoldsDuringDelay` and `WallSheltersPercent`),

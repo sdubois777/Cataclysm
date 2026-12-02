@@ -1197,4 +1197,56 @@ bool FCataclysmPopulationBarredCellsTest::RunTest(const FString& Parameters)
 	return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmPopulationArenaWaveTest,
+	"Cataclysm.DungeonEnemies.AHordeWaveInTheSmallerArenaIsCrowdedAndNothingElseIs",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmPopulationArenaWaveTest::RunTest(const FString& Parameters)
+{
+	using namespace CataclysmPopulationTest;
+
+	// ISSUE #3020. The arena's grid is 30% shorter per side, and the coordinating
+	// session ruled on 2026-12-02 that a wave keeps its size: a wave that walks in
+	// on an arena asks for `FCataclysmFloorGenerator::ArenaWaveDensityMultiplier`
+	// times the ordinary density. THE TWO CONTROLS are the same arena populated
+	// the ordinary way and an ordinary floor given the same walk-in brief, and
+	// neither may be crowded.
+	FCataclysmFloorBrief WalkIn;
+	WalkIn.bOneWave = true;
+	WalkIn.bWaveWalksIn = true;
+
+	int32 Checked = 0;
+	for (int32 Seed = 1; Seed <= 20; ++Seed)
+	{
+		const FCataclysmFloorPlan Arena = Floor(Seed, 2, ECataclysmFloorLayout::Arena);
+		const FCataclysmFloorPlan Halls = Floor(Seed, 2, ECataclysmFloorLayout::Halls);
+		if (!Arena.IsBuilt() || !Halls.IsBuilt())
+		{
+			continue;
+		}
+		++Checked;
+
+		const float Ordinary = FCataclysmFloorPopulator::EnemiesPerWalkableCell;
+		const int32 Crowded = FMath::RoundToInt(static_cast<float>(Arena.FloorCount()) * Ordinary
+			* FCataclysmFloorGenerator::ArenaWaveDensityMultiplier);
+
+		const int32 WaveWanted = FCataclysmFloorPopulator::Populate(Arena, 1.0f, WalkIn).Wanted;
+		const int32 ArenaWanted = FCataclysmFloorPopulator::Populate(Arena, 1.0f).Wanted;
+		const int32 HallsWanted = FCataclysmFloorPopulator::Populate(Halls, 1.0f, WalkIn).Wanted;
+
+		if (WaveWanted != Crowded
+			|| ArenaWanted != FMath::RoundToInt(static_cast<float>(Arena.FloorCount()) * Ordinary)
+			|| HallsWanted != FMath::RoundToInt(static_cast<float>(Halls.FloorCount()) * Ordinary))
+		{
+			AddError(FString::Printf(
+				TEXT("dungeon %d: the arena's wave asks for %d (expected %d), the arena populated the ordinary way %d, "
+					 "and a halls floor given the walk-in brief %d"),
+				Seed, WaveWanted, Crowded, ArenaWanted, HallsWanted));
+			return false;
+		}
+	}
+	TestEqual(TEXT("set-up: twenty arenas and twenty halls floors were built and populated"), Checked, 20);
+	return true;
+}
+
 #endif // WITH_AUTOMATION_TESTS

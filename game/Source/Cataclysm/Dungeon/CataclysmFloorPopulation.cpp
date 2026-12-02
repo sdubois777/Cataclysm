@@ -236,7 +236,15 @@ FCataclysmFloorPopulation FCataclysmFloorPopulator::Populate(
 		return Out;
 	}
 
-	const float Density = EnemiesPerWalkableCell * FMath::Max(0.0f, Scale);
+	// A HORDE WAVE KEEPS ITS SIZE IN THE SMALLER ARENA, issue #3020: an arena
+	// floor is about half the area of an ordinary one, so a wave that walks in
+	// on it is that much more crowded. `FCataclysmFloorGenerator::ArenaWaveDensityMultiplier`
+	// says why. Nothing else is crowded: not an ordinary floor, and not an arena
+	// populated the ordinary way.
+	const float Crowding = (Brief.bWaveWalksIn && Plan.Layout == ECataclysmFloorLayout::Arena)
+		? FCataclysmFloorGenerator::ArenaWaveDensityMultiplier
+		: 1.0f;
+	const float Density = EnemiesPerWalkableCell * FMath::Max(0.0f, Scale) * Crowding;
 	Out.Wanted = FMath::RoundToInt(static_cast<float>(Plan.FloorCount()) * Density);
 
 	// HOW FAR EVERY CELL IS FROM WHERE THE PLAYER ARRIVES, walked. It answers two
