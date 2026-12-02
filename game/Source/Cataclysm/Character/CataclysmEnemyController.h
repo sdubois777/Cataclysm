@@ -788,28 +788,12 @@ public:
 	static float LeashResumeCm();
 
 	/**
-	 * Whether a returning minion may be placed beside its commander: `Cataclysm.MinionLeash.Teleport`, 1, and 0 turns it
-	 * off. THE COORDINATING SESSION'S JUDGEMENT under the owner's delegation, 2026-11-28, not the owner's figure.
+	 * How fast a returning minion walks, as a share of its commander's walking speed: `Cataclysm.MinionLeash.ReturnSpeedShare`,
+	 * 1.5. THE OWNER, 2026-12-02 (issue #3039): "They should just stop what they're doing and run a little faster to catch
+	 * up"; 1.5 is the coordinating session's figure for "a little faster". Back at
+	 * `UCataclysmCommand::CommandedWalkSpeedShareOfCommander`, 1.25, once it resumes.
 	 */
-	static bool LeashTeleports();
-
-	/** How far behind a returning minion is placed at once: `Cataclysm.MinionLeash.TeleportMetres`, 40, twice the leash. */
-	static float LeashTeleportCm();
-
-	/** How long a returning minion may come no nearer before it is placed: `Cataclysm.MinionLeash.StuckSeconds`, 3. */
-	static float LeashStuckSeconds();
-
-	/** How much nearer a returning minion must come to count as progress, in centimetres. A judgement: half a metre. */
-	static constexpr float LeashProgressCm = 50.0f;
-
-	/** How far from its commander a placed minion stands, in centimetres. A judgement: two metres, outside its body. */
-	static constexpr float LeashPlacedFromCommanderCm = 200.0f;
-
-	/**
-	 * How many times this brain, guiding the player for the floor rule, was refused a move to the exit with and without
-	 * pathfinding. Logged on the first refusal after a move that was accepted. Issue #3005. Read by tests.
-	 */
-	int32 GuideMovesRefused = 0;
+	static float LeashReturnSpeedShare();
 
 	/** Whether this brain's minion is walking back on the leash. Read by tests. */
 	bool IsReturningToCommander() const { return bReturningToCommander; }
@@ -1035,9 +1019,11 @@ private:
 	/**
 	 * The leash, issue #2998. For a minion that walks and has a commander (a summon, a thrall, a permanent raise; not a
 	 * gadget, which stays where it is put): past `LeashBreakCm` it drops its target and any wind-up or charge and walks
-	 * back, noticing nobody, until within `LeashResumeCm`. A returning minion more than `LeashTeleportCm` behind, or one
-	 * that has come no nearer for `LeashStuckSeconds`, is placed beside its commander (`PlaceBesideCommander`) when
-	 * `LeashTeleports`. One log line when it breaks off, when it resumes and when it is placed.
+	 * back, noticing nobody, until within `LeashResumeCm`, walking at `LeashReturnSpeedShare` of its commander's speed
+	 * meanwhile. One log line when it breaks off and when it resumes.
+	 *
+	 * IT IS NEVER PLACED BESIDE ITS COMMANDER. The owner, 2026-12-02 (issue #3039): "I don't want the minion leash to
+	 * teleport your minions to you." Until then a minion 40 m behind, or one no nearer for 3 s, was placed there.
 	 *
 	 * WHY A GAP BETWEEN THE TWO DISTANCES: a minion that turned back at one distance would turn again the moment it
 	 * crossed it, running back and forth, which Last Epoch patched out of its minions in Season 3 (`docs/DECISIONS.md`).
@@ -1046,22 +1032,11 @@ private:
 	 */
 	bool LeashToCommander(ACataclysmCharacterBase* Driven);
 
-	/**
-	 * Place a minion on the navigation mesh beside its commander, never inside a wall or another body. Tries the
-	 * commander's side the minion came from first, then seven more directions around it. False, and nothing moved, when
-	 * no spot fits.
-	 */
-	bool PlaceBesideCommander(ACataclysmCharacterBase* Driven, const AActor* Commander);
-
 	/** Whether the guide's last move to the exit was accepted, so a refusal is logged once after it. #3005. */
 	bool bGuideMoveAccepted = true;
 
 	/** True while the leash holds this brain's minion walking back. */
 	bool bReturningToCommander = false;
-
-	/** The nearest the returning minion has come, and when, for the stuck rule. */
-	float LeashBestDistanceCm = 0.0f;
-	double LeashProgressAtSeconds = 0.0;
 
 	/**
 	 * Take the possessed body out of the crowd when the crowd did not take it in,

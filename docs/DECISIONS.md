@@ -2,6 +2,38 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-02 — The minion leash never teleports: a returning minion walks at 1.5 times the player's speed (#3039)
+
+**Affects:** `ACataclysmEnemyController::LeashToCommander` and the `Cataclysm.MinionLeash.` console variables
+(`CataclysmEnemyController.h` and `.cpp`); `UCataclysmCommand::CommandedWalkSpeedCmPerSecond` (`CataclysmCommand.cpp`);
+`CataclysmMinionLeashTests.cpp`.
+
+**The owner, 2026-12-02, verbatim:** "I don't want the minion leash to teleport your minions to you. They should just
+stop what they're doing and run a little faster to catch up". This overrules the coordinating session's teleport
+fallback recorded in the leash entry of 2026-11-29 (#2998).
+
+**What changed.**
+
+- **The placement is removed**, with its console variables `Cataclysm.MinionLeash.Teleport`, `TeleportMetres` and
+  `StuckSeconds`, its log line, and the tests `AMinionMoreThanFortyMetresBehindIsPlacedBesideItsPlayer` and
+  `AReturningMinionThatComesNoNearerForThreeSecondsIsPlaced`.
+- **A returning minion walks at 1.5 times its commander's speed**, the coordinating session's figure for "a little
+  faster": `Cataclysm.MinionLeash.ReturnSpeedShare`. It is read where every commanded creature's speed is
+  (`CommandedWalkSpeedCmPerSecond`), so summons and thralls alike. Back at 1.25 (#2793) once it is within 10 m and fights
+  again.
+- The break-off at 20 m and the resume at 10 m are unchanged.
+- **What this leaves open:** a minion stuck on terrain is no longer rescued, so a real pathing fault shows instead.
+  #3024 (Skeletal Mages stuck facing walls) must be fixed at its cause.
+
+**Tests:**
+
+- `Cataclysm.MinionLeash.AReturningMinionWalksAtOneAndAHalfTimesThePlayersSpeedAndAtOneAndAQuarterOnceItResumes`
+- `Cataclysm.MinionLeash.AMinionFortyFiveMetresBehindIsNotPlacedBesideItsPlayerAndWalksBack`
+
+**Not compiled and not run when this was written.**
+
+---
+
 ## 2026-11-29 — The War weapon skills, slice WS4c: a killing blow can burst in gore, a blink can leave a trap only past an enemy, a self buff can leave a ring of mines that go off at its end; four more War skills work (issue #2972)
 
 **Affects:** `CataclysmSkillShape.h` and `.cpp` (the keys), `CataclysmWoundBurst.cpp` (the gore from a killing blow),
