@@ -2,8 +2,9 @@
 
 WHY THIS EXISTS. Issue #2742's second slice. The project owner ruled on 2026-11-18 that city upgrades are the first
 thing gold buys and that an upgrade stays instant, and the coordinating session priced them the same day (G4: 10,000
-gold at upgrade tier 1 and difficulty tier 1, 2x and 4x at upgrade tiers 2 and 3, scaled to the run's tier by the same
-scale as a gold pile). The `Cataclysm.CityUpgradePrice.` automation tests check what the game does; continuous
+gold at upgrade tier 1, 2x and 4x at upgrade tiers 2 and 3). It scaled them to the run's difficulty tier until the owner
+ruled, 2026-12-02 (issue #3014): "They're still t1 upgrades though, and should stay at 10k." The
+`Cataclysm.CityUpgradePrice.` automation tests check what the game does; continuous
 integration compiles no C++, so this file checks, by reading it, that the pieces are wired where the rulings put them,
 and that the workbook, the generated table and the design document state the same prices.
 
@@ -13,8 +14,8 @@ WHAT IS CHECKED:
      with a tier ladder at 10,000, 20,000 and 40,000 and the one without none;
   2. the generator refuses a price on a row with no ladder, a missing price, a price that falls with the upgrade tier
      and one that is not a whole number above nought;
-  3. the design document's price at each difficulty tier is the CSV's tier 1 price scaled by `Gold.csv`'s pile column,
-     the scale `UCataclysmCityUpgradeMapping::PriceFor` reads;
+  3. the design document says the price follows the upgrade's own tier and never the difficulty tier, quoting the owner,
+     and `UCataclysmCityUpgradeMapping::PriceFor` reads no difficulty tier (issue #3014);
   4. the empire layer is told the price and the gold held and decides, checking the price last, and holds no price of
      its own;
   5. one function charges -- `UCataclysmCityUpgradePurchase::Buy` -- taking the gold before the run records the
@@ -47,10 +48,8 @@ WORKBOOK = REPO_ROOT / "docs" / "All_Things_Cataclysm.xlsx"
 #: G4: an upgrade's price at upgrade tiers 1, 2 and 3, at difficulty tier 1.
 LADDER_PRICES = (10000, 20000, 40000)
 
-#: The sentence of the design document that states the price at every difficulty tier.
-PRICE_SENTENCE = re.compile(
-    r"Every upgrade costs ([\d,]+) gold at upgrade tier 1 on difficulty tier 1.*?The price follows the run's "
-    r"difficulty tier by the same scale as a gold pile: (.*?), so an upgrade costs", re.S)
+#: The owner's words of issue #3014, which the design document quotes.
+OWNERS_WORDS = "They're still t1 upgrades though, and should stay at 10k."
 
 
 def strip_comments(text: str) -> str:
@@ -179,43 +178,26 @@ def test_the_generator_reads_the_three_prices_and_refuses_a_wrong_one(cells, has
 # 3: the price at each difficulty tier, in the design document and by the pile scale
 # --------------------------------------------------------------------------
 
-def scaled_prices() -> dict[int, int]:
-    """The tier 1 price at each difficulty tier, scaled as `UCataclysmCityUpgradeMapping::PriceFor` scales it."""
-    piles = {int(row["DifficultyTier"]): float(row["GoldPerPile"]) for row in rows("Gold.csv")}
-    tier_one = LADDER_PRICES[0]
-    return {tier: round(tier_one * pile / piles[1]) for tier, pile in piles.items()}
-
-
-def test_the_document_states_the_price_at_every_tier_as_the_pile_scale_gives_it() -> None:
+def test_the_document_states_the_price_follows_the_upgrades_own_tier_and_quotes_the_owner() -> None:
     document = DESIGN_DOCUMENT.read_bytes().decode("utf-8")
-    match = PRICE_SENTENCE.search(document)
-    assert match, (
-        f"{DESIGN_DOCUMENT.name}'s City Upgrades section no longer states the price at every tier in the sentence "
-        "this reads; the comparison below would pass having compared nothing")
-    stated = {1: int(match.group(1).replace(",", ""))}
-    for amount, tier in re.findall(r"([\d,]+) at (?:tier )?(\d)", match.group(2)):
-        stated[int(tier)] = int(amount.replace(",", ""))
-    assert stated == scaled_prices(), (
-        f"{DESIGN_DOCUMENT.name} states {stated} and the CSVs give {scaled_prices()} (the tier 1 price times Gold Per "
-        "Pile over its tier 1 figure). Regenerate the tables or correct the document.")
+    assert OWNERS_WORDS in document, (
+        f"{DESIGN_DOCUMENT.name} no longer quotes the owner's ruling of issue #3014 that a price does not scale")
+    assert ("Every upgrade costs 10,000 gold at upgrade tier 1, and 20,000 and 40,000 at upgrade tiers 2 and 3, at every "
+            "difficulty tier.") in document, (
+        f"{DESIGN_DOCUMENT.name} no longer states the ladder's prices at every difficulty tier")
+    assert "The price follows the run's difficulty tier by the same scale as a gold pile" not in document, (
+        f"{DESIGN_DOCUMENT.name} states the price scales with the difficulty tier again, which issue #3014 reversed")
 
 
-def test_the_price_is_scaled_by_the_pile_column_the_gold_drops_read() -> None:
-    # AT AN UPGRADE TIER SINCE ISSUE #1265: the tier's own gold column, `Gold`, scaled the same way.
+def test_the_price_is_the_upgrade_tiers_own_column_and_reads_no_difficulty_tier() -> None:
+    # AT AN UPGRADE TIER SINCE ISSUE #1265: the tier's own gold column, `Gold`; UNSCALED SINCE ISSUE #3014.
     price = body("Cataclysm/Data/CataclysmCityUpgradeMapping.cpp",
                  "int64 UCataclysmCityUpgradeMapping::PriceFor(FName RowName, int32 DifficultyTier, int32 UpgradeTier)")
-    assert "UCataclysmDropRoll::GoldRow(GoldTable, DifficultyTier)" in price, "the price is not read at the tier asked"
-    assert "UCataclysmDropRoll::GoldRow(GoldTable, 1)" in price, "the price is not scaled against tier 1's pile"
-    assert "PriceAt(Gold, AtTier->GoldPerPile, AtTierOne->GoldPerPile)" in price, (
-        "the price is not the row's gold times the pile at the tier over the pile at tier 1")
     assert "UpgradeTier == 3 ? Row->Tier3Gold : UpgradeTier == 2 ? Row->Tier2Gold : Row->Tier1Gold" in price, (
         "the price does not read the column of the upgrade tier bought or raised to")
-    # SINCE #2741 SLICE 6A THE PRICE IS ASKED ON A CITY WITH THE TREE'S PRICE NODES, so it takes a context and a city;
-    # `tools/tests/test_empire_tree_gold_nodes.py` holds what it does with them.
-    purchase = body("Cataclysm/Player/CataclysmCityUpgradePurchase.cpp",
-                    "int64 UCataclysmCityUpgradePurchase::PriceIn(const UObject* WorldContext, "
-                    "const UCataclysmEmpireRun* Run, FName RowName,")
-    assert "Run->DifficultyTier" in purchase, "a purchase is not priced at the run's own difficulty tier"
+    assert "return Gold;" in price, "the price is not the column's gold as it stands"
+    assert "GoldRow(" not in price and "GoldPerPile" not in price, (
+        "the price reads the Gold sheet's pile column again, scaling it by the difficulty tier (issue #3014)")
 
 
 # --------------------------------------------------------------------------

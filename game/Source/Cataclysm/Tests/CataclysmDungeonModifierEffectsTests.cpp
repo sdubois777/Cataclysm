@@ -27465,8 +27465,11 @@ bool FCataclysmBloodBondDeathTest::RunTest(const FString& Parameters)
 		return false;
 	}
 
-	// THE PLAYER STRUCK IT FIRST, so a death credited by its last blow would name the player.
+	// THE PLAYER STRUCK IT FIRST, so a death credited by its last blow would name the player. The bond flag is cleared
+	// for the blow alone: since issue #3029 a bonded elite is nobody's target and a blow at it is refused before it lands.
+	Elite->bBloodBonded = false;
 	UCataclysmSkillEffects::ApplyHit(Player.Character, Elite, 10.0f);
+	Elite->bBloodBonded = true;
 	UCataclysmCombatEvents* Events = UCataclysmCombatEvents::In(World);
 	if (!TestNotNull(TEXT("the world announces deaths"), Events))
 	{
@@ -38370,6 +38373,221 @@ bool FCataclysmGuideNoTargetTest::RunTest(const FString& Parameters)
 	TestFalse(TEXT("a creature's search for allies passes it over"), CreaturesAllies.Contains(Guide));
 	TestTrue(TEXT("a blow aimed at it is refused"), bUntargetable);
 	TestTrue(TEXT("CONTROL: the same body, not the guide, is the minion's choice"), MinionChoseWhenNoGuide == Guide);
+	return true;
+}
+
+// BLOOD BOND'S BONDED ELITE IS NOBODY'S TARGET (issue #3029, the owner, 2026-12-02: "shouldn't be targetable by you or
+// your minions. It results in them just standing there attacking it forever."): a minion and a thrall 1.5 m from it pass
+// it over, it is no enemy of the player's, the minion's or the thrall's, the player's search and a creature's search
+// for allies pass it over (so no ally's aura or heal reaches it, the coordinating session's judgement), and a blow aimed
+// at it is refused. CONTROL: the same elite, the bond flag cleared, is the minion's choice and the player's enemy.
+// Prints "BOND NO TARGET".
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmBloodBondNoTargetTest,
+	"Cataclysm.DungeonModifierEffects.TheBloodBondedEliteIsNoTargetForThePlayerAMinionOrAThrall",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmBloodBondNoTargetTest::RunTest(const FString& Parameters)
+{
+	using namespace CataclysmDungeonModifierEffectsTest;
+
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a test world was created"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+
+	const FPossessedPlayer Player(World);
+	ACataclysmDungeonGameMode* Mode = ABloodBondFloor(*this, World, Player);
+	ACataclysmEnemyCharacter* Elite = Mode ? ACreatureNoticingAt(World, Mode, Player, 1, 0.5f) : nullptr;
+	if (!TestNotNull(TEXT("a near Elite"), Elite))
+	{
+		return false;
+	}
+	Beat(Mode, 1);
+	if (!TestTrue(TEXT("it was bound"), Mode->BloodBondedOnTheFloor() == Elite))
+	{
+		return false;
+	}
+	const FVector At = Elite->GetActorLocation();
+
+	ACataclysmMinion* Minion = ACataclysmMinion::Spawn(
+		Player.Character, At + FVector(150.0f, 0.0f, 0.0f), /*Lifetime=*/60.0f, /*bBurns=*/false);
+	ACataclysmEnemyCharacter* Thrall = SpawnImpWithHealth(World, At + FVector(-150.0f, 0.0f, 0.0f), 1000.0f);
+	ACataclysmEnemyCharacter* Creature = SpawnImpWithHealth(World, At + FVector(0.0f, 600.0f, 0.0f), 1000.0f);
+	if (!TestNotNull(TEXT("set-up: a minion of the player's"), Minion)
+		|| !TestNotNull(TEXT("set-up: an Imp to take"), Thrall)
+		|| !TestNotNull(TEXT("set-up: an Imp beyond the elite"), Creature)
+		|| !TestTrue(TEXT("set-up: the Imp is taken as the player's thrall"),
+					 UCataclysmCommand::Subjugate(Player.Character, Thrall)))
+	{
+		return false;
+	}
+	const ACataclysmEnemyController* MinionBrain = Cast<ACataclysmEnemyController>(Minion->GetController());
+	if (!TestNotNull(TEXT("set-up: the minion has a brain"), MinionBrain))
+	{
+		return false;
+	}
+
+	const AActor* MinionChose = MinionBrain->ChooseTarget();
+	const TArray<AActor*> PlayersSearch = UCataclysmTargeting::FindEnemiesInSphere(World, Player.Character, At, 400.0f);
+	const TArray<AActor*> CreaturesAllies = UCataclysmTargeting::FindAlliesInSphere(World, Creature, At, 400.0f);
+	const bool bUntargetable = UCataclysmSkillEffects::IsUntargetable(Elite);
+
+	// CONTROL: the same elite, the flag cleared, read by the same brain.
+	Elite->bBloodBonded = false;
+	const AActor* MinionChoseWhenNotBonded = MinionBrain->ChooseTarget();
+	const bool bHostileWhenNotBonded = UCataclysmTargeting::IsHostileTo(Elite, Player.Character);
+	Elite->bBloodBonded = true;
+
+	auto NameOf = [](const AActor* Actor) { return Actor ? Actor->GetName() : FString(TEXT("nothing")); };
+	AddInfo(FString::Printf(TEXT("BOND NO TARGET: the minion chose %s; the player's search found the elite %s, a "
+								 "creature's search for allies %s; untargetable %s; CONTROL: not bonded, the minion "
+								 "chose %s and it is the player's enemy %s"),
+							*NameOf(MinionChose), PlayersSearch.Contains(Elite) ? TEXT("yes") : TEXT("no"),
+							CreaturesAllies.Contains(Elite) ? TEXT("yes") : TEXT("no"),
+							bUntargetable ? TEXT("yes") : TEXT("no"), *NameOf(MinionChoseWhenNotBonded),
+							bHostileWhenNotBonded ? TEXT("yes") : TEXT("no")));
+
+	TestTrue(TEXT("**it is nobody's target**"), UCataclysmTargeting::IsNeverATarget(Elite));
+	TestTrue(TEXT("**the minion does not choose it**"), MinionChose != Elite);
+	TestFalse(TEXT("it is no enemy of the player's"), UCataclysmTargeting::IsHostileTo(Elite, Player.Character));
+	TestFalse(TEXT("nor of the minion's"), UCataclysmTargeting::IsHostileTo(Elite, Minion));
+	TestFalse(TEXT("nor of the thrall's"), UCataclysmTargeting::IsHostileTo(Elite, Thrall));
+	TestFalse(TEXT("a search as the player passes it over"), PlayersSearch.Contains(Elite));
+	TestFalse(TEXT("a creature's search for allies passes it over: no aura or heal"), CreaturesAllies.Contains(Elite));
+	TestTrue(TEXT("a blow aimed at it is refused"), bUntargetable);
+	TestTrue(TEXT("CONTROL: not bonded, it is the minion's choice"), MinionChoseWhenNotBonded == Elite);
+	TestTrue(TEXT("CONTROL: and the player's enemy"), bHostileWhenNotBonded);
+	return true;
+}
+
+// AN ECHO OF THE PAST IS NOBODY'S TARGET AND WALKED THROUGH (issue #3033, the owner, 2026-12-02, "make sure minions can't
+// target them either"; option A, the player and minions pass through it): it is no enemy of the player's or a minion's,
+// a blow aimed at it is refused, and its body carries the guide's pass-through bit. CONTROL: an ordinary Imp on the same
+// floor is the player's enemy and carries the hostile bit. Prints "ECHO NO TARGET".
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmEchoNoTargetTest,
+	"Cataclysm.DungeonModifierEffects.AnEchoOfThePastIsNoTargetAndThePlayerAndMinionsWalkThroughIt",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmEchoNoTargetTest::RunTest(const FString& Parameters)
+{
+	using namespace CataclysmDungeonModifierEffectsTest;
+
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a test world was created"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+
+	const FPossessedPlayer Player(World);
+	ACataclysmDungeonGameMode* Mode = nullptr;
+	if (!TwoDieOnFloorTwo(*this, World, Player, Mode))
+	{
+		return false;
+	}
+	Mode->DungeonModifiers = {EchoesRow};
+	if (!TestTrue(TEXT("floor 3 was reached"), Mode->GoToFloor(3)))
+	{
+		return false;
+	}
+	Mode->ClearFloorEnemies();
+	Beat(Mode, 1);
+	const TArray<ACataclysmEnemyCharacter*> Echoes = Mode->EchoesStandingNow();
+	if (!TestEqual(TEXT("both echoes stand"), Echoes.Num(), 2))
+	{
+		return false;
+	}
+	ACataclysmMinion* Minion = ACataclysmMinion::Spawn(
+		Player.Character, Echoes[0]->GetActorLocation() + FVector(150.0f, 0.0f, 0.0f), /*Lifetime=*/60.0f,
+		/*bBurns=*/false);
+	ACataclysmEnemyCharacter* Imp = SpawnImpWithHealth(World, Echoes[0]->GetActorLocation() + FVector(0.0f, 600.0f, 0.0f),
+													   1000.0f);
+	if (!TestNotNull(TEXT("set-up: a minion of the player's"), Minion) || !TestNotNull(TEXT("set-up: an Imp"), Imp))
+	{
+		return false;
+	}
+
+	auto MaskOf = [](const ACataclysmCharacterBase* Character)
+	{
+		return static_cast<int32>(Character->GetCapsuleComponent()->BodyInstance.GetMaskFilter());
+	};
+	AddInfo(FString::Printf(TEXT("ECHO NO TARGET: echo masks %d and %d; CONTROL: an Imp's mask %d, hostile to the player %s"),
+							MaskOf(Echoes[0]), MaskOf(Echoes[1]), MaskOf(Imp),
+							UCataclysmTargeting::IsHostileTo(Imp, Player.Character) ? TEXT("yes") : TEXT("no")));
+
+	for (ACataclysmEnemyCharacter* Echo : Echoes)
+	{
+		TestTrue(TEXT("**an echo is nobody's target**"), UCataclysmTargeting::IsNeverATarget(Echo));
+		TestFalse(TEXT("no enemy of the player's"), UCataclysmTargeting::IsHostileTo(Echo, Player.Character));
+		TestFalse(TEXT("nor of the minion's"), UCataclysmTargeting::IsHostileTo(Echo, Minion));
+		TestTrue(TEXT("a blow aimed at it is refused"), UCataclysmSkillEffects::IsUntargetable(Echo));
+		TestEqual(TEXT("**its body carries the guide's pass-through bit**"), MaskOf(Echo),
+				  static_cast<int32>(ACataclysmCharacterBase::GuideBodyMaskBit));
+	}
+	TestTrue(TEXT("CONTROL: an ordinary Imp is the player's enemy"),
+			 UCataclysmTargeting::IsHostileTo(Imp, Player.Character));
+	TestEqual(TEXT("CONTROL: and carries the hostile bit"), MaskOf(Imp),
+			  static_cast<int32>(ACataclysmCharacterBase::HostileBodyMaskBit));
+	return true;
+}
+
+// OBSIDIAN SARCOPHAGI'S COFFIN IS NOBODY'S TARGET AND DRAWS NO HEALTH BAR (issue #2996, the owner, 2026-11-28, "the
+// sarcophagi shouldn't be targetable by you or minions"; the coordinating session: hide the health bar only, the label
+// stays): it is no enemy of the player's or a minion's, a blow aimed at it is refused, and the overlay draws no bar over
+// it while it stays a candidate for its label. CONTROL: an ordinary Imp is the player's enemy and draws its bar.
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmCoffinNoTargetTest,
+	"Cataclysm.DungeonModifierEffects.ACoffinIsNoTargetAndDrawsNoHealthBarButKeepsItsLabel",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmCoffinNoTargetTest::RunTest(const FString& Parameters)
+{
+	using namespace CataclysmDungeonModifierEffectsTest;
+
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a test world was created"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+
+	const FPossessedPlayer Player(World);
+	ACataclysmDungeonGameMode* Mode = ACoffinFloor(*this, World, Player, {CoffinsRow}, /*bClear=*/true);
+	if (!Mode)
+	{
+		return false;
+	}
+	const TArray<ACataclysmEnemyCharacter*> Coffins = Mode->SarcophagiNow();
+	if (!TestEqual(TEXT("two coffins on the floor"), Coffins.Num(), 2))
+	{
+		return false;
+	}
+	ACataclysmMinion* Minion = ACataclysmMinion::Spawn(
+		Player.Character, Coffins[0]->GetActorLocation() + FVector(150.0f, 0.0f, 0.0f), /*Lifetime=*/60.0f,
+		/*bBurns=*/false);
+	ACataclysmEnemyCharacter* Imp = SpawnImpWithHealth(World, Coffins[0]->GetActorLocation() + FVector(0.0f, 600.0f, 0.0f),
+													   1000.0f);
+	if (!TestNotNull(TEXT("set-up: a minion of the player's"), Minion) || !TestNotNull(TEXT("set-up: an Imp"), Imp))
+	{
+		return false;
+	}
+
+	for (ACataclysmEnemyCharacter* Coffin : Coffins)
+	{
+		TestTrue(TEXT("**a coffin is nobody's target**"), UCataclysmTargeting::IsNeverATarget(Coffin));
+		TestFalse(TEXT("no enemy of the player's"), UCataclysmTargeting::IsHostileTo(Coffin, Player.Character));
+		TestFalse(TEXT("nor of the minion's"), UCataclysmTargeting::IsHostileTo(Coffin, Minion));
+		TestTrue(TEXT("a blow aimed at it is refused"), UCataclysmSkillEffects::IsUntargetable(Coffin));
+		TestTrue(TEXT("**the overlay draws no health bar over it**"), UCataclysmCombatOverlay::DrawsNoHealthBar(Coffin));
+		TestTrue(TEXT("but it is still a candidate for its label"),
+				 UCataclysmCombatOverlay::IsOverheadBarCandidate(Coffin, Player.Character));
+		TestEqual(TEXT("which still says \"Sarcophagus\""), UCataclysmCombatOverlay::StatusLineFor(Coffin),
+				  FString(TEXT("Sarcophagus")));
+	}
+	TestTrue(TEXT("CONTROL: an ordinary Imp is the player's enemy"),
+			 UCataclysmTargeting::IsHostileTo(Imp, Player.Character));
+	TestFalse(TEXT("CONTROL: and draws its bar"), UCataclysmCombatOverlay::DrawsNoHealthBar(Imp));
 	return true;
 }
 

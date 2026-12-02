@@ -403,8 +403,9 @@ struct CATACLYSM_API FCataclysmEmpireTreeClearPay
  *   a centre capstone opens at 25, 50, 100 or 200 points spent in the WHOLE TREE, and is taken by choosing one of
  *     three options and then spending its one point
  *   a branch capstone opens at 200 points spent in ITS OWN BRANCH (the coordinating session, Q2, 2026-11-18)
- *   a node, or a centre capstone's option, whose system the game does not have is refused, and the refusal names the
- *     system: the owner's scope ruling of 2026-11-18
+ *   a NODE whose system the game does not have is bought like any other and does nothing, marked "not built yet" on the
+ *     screen (issue #3015, 2026-12-02: refused, it shut the path behind it); a centre capstone's OPTION waiting on a
+ *     system is still refused, and the refusal names the system: the owner's scope ruling of 2026-11-18
  *   a point costs one empire upgrade point from the bank, which holds fractions; only whole points are spent
  *   a respec returns every point to the bank and clears the four centre choices, and costs the lethality mode's death
  *     cost in days (Q3)
@@ -840,12 +841,11 @@ public:
 	 * Why a point cannot go into this node, or empty when it can.
 	 *
 	 * A REASON RATHER THAN A BOOLEAN, so the screen and the log say the same thing. In this order, the first that
-	 * applies: no such node; the node waits on a system; it is full; the bank cannot pay for a point; a capstone that has
-	 * not opened, or whose option has not been chosen; nothing leading to it is invested in far enough.
+	 * applies: no such node; it is full; the bank cannot pay for a point; a capstone that has not opened, or whose option
+	 * has not been chosen; nothing leading to it is invested in far enough.
 	 *
-	 * WHAT A NODE WAITS ON COMES BEFORE THE BANK, deliberately, and before the class trees' order would put it. It is
-	 * true whatever the bank holds and for as long as the system is missing, so it is the thing worth telling a player
-	 * looking at the node; "no points" would hide it until they had some.
+	 * A NODE WAITING ON A SYSTEM IS NOT REFUSED, since issue #3015 (2026-12-02): it was, and it shut every node behind it.
+	 * It is bought like any other and grants nothing; the screen marks it "not built yet".
 	 */
 	static FString RefusalForSpending(const UDataTable* NodeTable, const UDataTable* EdgeTable,
 									  const FCataclysmPassiveAllocation& Allocation, FName Node, double Bank);
@@ -861,6 +861,9 @@ public:
 
 	/** The three options a centre capstone offers, empty entries and all. */
 	static TArray<FString> OptionNamesOf(const FCataclysmEmpireTreeNodeRow& Row);
+
+	/** What each of those three options does, from the node table's OptionNDescription columns. Issue #3013. */
+	static TArray<FString> OptionDescriptionsOf(const FCataclysmEmpireTreeNodeRow& Row);
 
 	/**
 	 * Why one of a centre capstone's options cannot be chosen, or empty when it can.

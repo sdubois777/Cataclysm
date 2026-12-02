@@ -164,12 +164,11 @@ namespace CataclysmCityUpgradePurchase
 
 		// REINVESTMENT'S COUNT, now the purchase is accepted and not before (V4): the price charged, borrowed part and all,
 		// in tier 1 gold (V20). Counted whether the node is held or not (V5). The run's bonuses are read again so the next
-		// clear pays with it. Issue #2741 slice 9.
+		// clear pays with it. Issue #2741 slice 9. THE PRICE IS TIER 1 GOLD ALREADY since issue #3014, which stopped prices
+		// scaling with the difficulty tier; until then it was divided by the tier's gold scale here.
 		if (Price > 0)
 		{
-			const double Scale = FMath::Max(1.0e-6, static_cast<double>(UCataclysmDropRoll::GoldScaleFor(Run->DifficultyTier)));
-			// UNROUNDED (V20 as ruled): the division loses nothing.
-			UCataclysmGameInstance::AddGoldSpentOnCityUpgradesFor(WorldContext, static_cast<double>(Price) / Scale);
+			UCataclysmGameInstance::AddGoldSpentOnCityUpgradesFor(WorldContext, static_cast<double>(Price));
 			UCataclysmGameInstance::RefreshEmpireTreeBonuses(WorldContext);
 		}
 

@@ -268,8 +268,8 @@ bool FCataclysmEmpireTreeProwessScreenTest::RunTest(const FString&)
 			  FString(TEXT("1  The Aegis of Hope  (taken with Imperial Prowess)")));
 	TestEqual(TEXT("CONTROL: an option taken as neither"), Plain, FString(TEXT("3  The Hoarder")));
 	TestTrue(TEXT("the line names the extra option"),
-			 Detail.Contains(TEXT("1 The Aegis of Hope (taken with Imperial Prowess); 2 The Delver (chosen); 3 The "
-								  "Hoarder")));
+			 Detail.Contains(TEXT("1 The Aegis of Hope (taken with Imperial Prowess): Your Outposts have 50% increased "
+								  "defenses. 2 The Delver (chosen): ")));
 	return true;
 }
 

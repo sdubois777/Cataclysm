@@ -1075,6 +1075,14 @@ public:
 	 * NOT SAVED. A load raises the echoes still to come afresh; see `ACataclysmDungeonGameMode::WalkStateNow`.
 	 */
 	bool bIsAnEchoOfThePast = false;
+
+	/**
+	 * Blood Bond's bonded elite, set by the game mode when it bonds and cleared before the player's death kills it and
+	 * when the bond is released at a floor or wave change. It makes the elite nobody's target (issue #3029,
+	 * `IsNeverATarget`); `HandleDeath` refuses a creature that is nobody's target, so the flag must be cleared before
+	 * the death. NOT SAVED, as the bond itself is not: a load bonds afresh.
+	 */
+	bool bBloodBonded = false;
 	TWeakObjectPtr<AActor> EchoMovesInOn;
 	float EchoMovesInToCm = 0.0f;
 
@@ -1442,13 +1450,24 @@ public:
 	}
 
 	/**
-	 * Demonic Guide's guide is nobody's target: no minion, thrall, skill or floor rule finds it, and no blow lands on
-	 * it. Issue #2860, the owner's play-test of 2026-11-23. See `ACataclysmCharacterBase::IsNeverATarget`.
+	 * Nobody's target: no minion, thrall, skill, click or floor rule finds it, and no blow lands on it. See
+	 * `ACataclysmCharacterBase::IsNeverATarget`.
 	 *
-	 * THE GUIDE ALONE. The Reaper, an echo, a rift and the floor's other objects that cannot be hurt are still found
-	 * and struck for nothing, as their own rulings have them.
+	 * - Demonic Guide's guide: issue #2860, the owner's play-test of 2026-11-23.
+	 * - Blood Bond's bonded elite (`bBloodBonded`): issue #3029, the owner, 2026-12-02, "shouldn't be targetable by you
+	 *   or your minions. It results in them just standing there attacking it forever." It also receives no ally's aura
+	 *   or heal, which ask the same searches: the coordinating session's judgement, it is a modifier's creature.
+	 * - An echo of the past: issue #3033, the owner, 2026-12-02, "make sure minions can't target them either". It still
+	 *   strikes the player: its one strike is the game mode's own call, which asks only of its target.
+	 * - Obsidian Sarcophagi's coffin answers true in its own class (issue #2996).
+	 *
+	 * The Reaper, a rift and the floor's other objects that cannot be hurt are still found and struck for nothing, as
+	 * their own rulings have them.
 	 */
-	virtual bool IsNeverATarget() const override { return bGuidesThePlayerForTheFloorRule; }
+	virtual bool IsNeverATarget() const override
+	{
+		return bGuidesThePlayerForTheFloorRule || bBloodBonded || bIsAnEchoOfThePast;
+	}
 
 	/**
 	 * Demonic Guide's guide's body, `GuideBodyMaskBit`, which the player and what the player commands pass through and
@@ -1457,7 +1476,9 @@ public:
 	 */
 	virtual uint8 PassThroughBodyMaskBit() const override
 	{
-		return bGuidesThePlayerForTheFloorRule ? GuideBodyMaskBit : Super::PassThroughBodyMaskBit();
+		// AND AN ECHO OF THE PAST'S, since issue #3033: the owner ruled the player walks through them. The player and
+		// minions pass through it, as through the guide; a creature still blocks it (option A, the coordinating session).
+		return bGuidesThePlayerForTheFloorRule || bIsAnEchoOfThePast ? GuideBodyMaskBit : Super::PassThroughBodyMaskBit();
 	}
 	//~ End
 
