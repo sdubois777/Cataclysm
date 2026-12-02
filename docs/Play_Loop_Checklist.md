@@ -226,8 +226,8 @@ The days away are the two numbers after "while away, days": 12 days in the examp
 
 - **Click "Empire upgrade tree"** in the top right corner of the map. The tree's screen opens on the Architect branch,
   one box per node with its name and points: "Structural Integrity  0/10". The line under the title shows the bank:
-  "1.0 empire upgrade points banked: 1 to spend". A node waiting on a system the game does not have yet is greyed --
-  Coinage, in the Treasury branch, waits on gold's slice 6 -- and the cursor on it shows what it waits on.
+  "1 empire upgrade point to spend", whole points only (issue #3012). A node waiting on a system the game does not have
+  yet can still be bought, and the cursor on it says "(not built yet: it does nothing)" (issue #3015).
 - **Click Structural Integrity.** It shows "1/10" and the bank falls by one point.
 - **In the log:**
 
