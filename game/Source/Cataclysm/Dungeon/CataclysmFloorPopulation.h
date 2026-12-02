@@ -246,6 +246,18 @@ public:
 	static constexpr int32 LeastCellsFromEntrance = 8;
 
 	/**
+	 * The entrance keep-out on a floor of this layout, in cells walked: `LeastCellsFromEntrance`, and on an arena that
+	 * times `FCataclysmFloorGenerator::ArenaSideShare`, rounded, which is 6 cells (24 metres).
+	 *
+	 * ISSUE #3020, RULED BY THE COORDINATING SESSION ON 2026-12-02 as its judgement: an arena's sides are 30% shorter,
+	 * and a fixed eight-cell keep-out then holds a larger share of it clear, which pulled a walk-in wave off the middle
+	 * of the smallest arenas. Six cells is still more than the 16 metres the Corrupted Sentinel notices from, the
+	 * furthest any placed creature does; `Cataclysm.DungeonEnemies.NothingIsWaitingWhereThePlayerArrives` asserts both
+	 * keep-outs against it. Every other layout keeps eight.
+	 */
+	static int32 LeastCellsFromEntranceOn(ECataclysmFloorLayout Layout);
+
+	/**
 	 * How far apart, in cells walked, two groups of creatures must stand.
 	 *
 	 * FOUR CELLS IS 16 METRES, which is further than any of these creatures can

@@ -304,8 +304,10 @@ bool FCataclysmPopulationEntranceTest::RunTest(const FString& Parameters)
 				const int32 Away = FromEntrance.IsValidIndex(Index)
 					? FromEntrance[Index] : INDEX_NONE;
 
+				// EACH FLOOR AGAINST ITS OWN LAYOUT'S KEEP-OUT: six cells on an arena since issue #3020, eight on
+				// every other layout. `LeastCellsFromEntranceOn` is what the placement reads.
 				if (Away == INDEX_NONE
-					|| Away < FCataclysmFloorPopulator::LeastCellsFromEntrance)
+					|| Away < FCataclysmFloorPopulator::LeastCellsFromEntranceOn(Layout))
 				{
 					++TooClose;
 				}
@@ -319,9 +321,10 @@ bool FCataclysmPopulationEntranceTest::RunTest(const FString& Parameters)
 
 	TestTrue(TEXT("the sweep actually placed creatures to check"), Checked > 0);
 	TestEqual(FString::Printf(
-		TEXT("no creature stands within %d cells of the entrance; the nearest "
-			 "of %d placed was %d cells away"),
-		FCataclysmFloorPopulator::LeastCellsFromEntrance, Checked, Nearest),
+		TEXT("no creature stands within its layout's keep-out of the entrance (%d cells, %d on an arena); the "
+			 "nearest of %d placed was %d cells away"),
+		FCataclysmFloorPopulator::LeastCellsFromEntrance,
+		FCataclysmFloorPopulator::LeastCellsFromEntranceOn(ECataclysmFloorLayout::Arena), Checked, Nearest),
 		TooClose, 0);
 
 	// AND THE KEEP-OUT IS LARGE ENOUGH TO BE WORTH HAVING. The check above
@@ -334,15 +337,25 @@ bool FCataclysmPopulationEntranceTest::RunTest(const FString& Parameters)
 	// THE CORRUPTED SENTINEL'S NOTICE RADIUS, 1,600 CM SINCE IT BEGAN TO WALK
 	// (2026-11-27), is the furthest any creature placed on a floor notices a
 	// target from. The constant is twice it; this fails if it ever drops below once.
-	const float KeepOutCm = FCataclysmFloorPopulator::LeastCellsFromEntrance
-		* FCataclysmFloorGenerator::CellSizeCm;
+	//
+	// AND THE ARENA'S SHORTER KEEP-OUT, issue #3020: six cells, 2,400 cm, asked the same question.
+	for (const ECataclysmFloorLayout Layout : EveryLayout())
+	{
+		const float KeepOutCm = FCataclysmFloorPopulator::LeastCellsFromEntranceOn(Layout)
+			* FCataclysmFloorGenerator::CellSizeCm;
 
-	TestTrue(FString::Printf(
-		TEXT("the keep-out of %.0f cm is further than the %.0f cm a Corrupted "
-			 "Sentinel notices a target from, so a player who has just arrived "
-			 "is not already being shot at"),
-		KeepOutCm, ACataclysmCorruptedSentinelCharacter::SentinelNoticeRadiusCm),
-		KeepOutCm >= ACataclysmCorruptedSentinelCharacter::SentinelNoticeRadiusCm);
+		TestTrue(FString::Printf(
+			TEXT("%s: the keep-out of %.0f cm is further than the %.0f cm a Corrupted "
+				 "Sentinel notices a target from, so a player who has just arrived "
+				 "is not already being shot at"),
+			CataclysmFloorLayoutName(Layout), KeepOutCm,
+			ACataclysmCorruptedSentinelCharacter::SentinelNoticeRadiusCm),
+			KeepOutCm >= ACataclysmCorruptedSentinelCharacter::SentinelNoticeRadiusCm);
+	}
+	TestEqual(TEXT("an arena's keep-out is six cells, 8 x 0.7 rounded (issue #3020)"),
+			  FCataclysmFloorPopulator::LeastCellsFromEntranceOn(ECataclysmFloorLayout::Arena), 6);
+	TestEqual(TEXT("CONTROL: a halls floor's keep-out is the eight it always was"),
+			  FCataclysmFloorPopulator::LeastCellsFromEntranceOn(ECataclysmFloorLayout::Halls), 8);
 
 	return true;
 }
@@ -694,6 +707,13 @@ bool FCataclysmPopulationDensityTest::RunTest(const FString& Parameters)
 
 	for (const ECataclysmFloorLayout Layout : EveryLayout())
 	{
+		// EACH LAYOUT'S OWN FIGURES, PRINTED, so a run says which layout a shortfall is on. Asked for by the
+		// coordinating session for issue #3020, whose first window found 122 short floors and could not say where.
+		int32 LayoutFloors = 0;
+		int32 LayoutShort = 0;
+		float LayoutWorst = 1.0f;
+		double LayoutTotal = 0.0;
+
 		for (int32 Seed = 1; Seed <= SweepSeeds; ++Seed)
 		{
 			const FCataclysmFloorPlan Plan = Floor(Seed, 1, Layout);
@@ -702,12 +722,14 @@ bool FCataclysmPopulationDensityTest::RunTest(const FString& Parameters)
 				continue;
 			}
 			++Floors;
+			++LayoutFloors;
 
 			const FCataclysmFloorPopulation Population =
 				FCataclysmFloorPopulator::Populate(Plan);
 			if (Population.Enemies.Num() < Population.Wanted)
 			{
 				++ShortFloors;
+				++LayoutShort;
 			}
 
 			// A FLOOR THAT ASKED FOR NOTHING COUNTS AS FULL. Dividing by
@@ -720,7 +742,13 @@ bool FCataclysmPopulationDensityTest::RunTest(const FString& Parameters)
 
 			WorstFilled = FMath::Min(WorstFilled, Filled);
 			TotalFilled += Filled;
+			LayoutWorst = FMath::Min(LayoutWorst, Filled);
+			LayoutTotal += Filled;
 		}
+
+		AddInfo(FString::Printf(TEXT("FILL %s: %d floors, %d short, worst %.3f, mean %.4f"),
+			CataclysmFloorLayoutName(Layout), LayoutFloors, LayoutShort, LayoutWorst,
+			LayoutFloors > 0 ? static_cast<float>(LayoutTotal / LayoutFloors) : 0.0f));
 	}
 
 	TestTrue(TEXT("the sweep actually populated floors to check"), Floors > 0);
@@ -1198,7 +1226,7 @@ bool FCataclysmPopulationBarredCellsTest::RunTest(const FString& Parameters)
 }
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmPopulationArenaWaveTest,
-	"Cataclysm.DungeonEnemies.AnArenaIsCrowdedAndAnOrdinaryFloorIsNot",
+	"Cataclysm.DungeonEnemies.AWaveOnAnArenaIsCrowdedAndNothingElseIs",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
 bool FCataclysmPopulationArenaWaveTest::RunTest(const FString& Parameters)
@@ -1206,13 +1234,16 @@ bool FCataclysmPopulationArenaWaveTest::RunTest(const FString& Parameters)
 	using namespace CataclysmPopulationTest;
 
 	// ISSUE #3020. The arena's grid is 30% shorter per side, and the coordinating
-	// session ruled on 2026-12-02 that a wave keeps its size: an arena floor asks
-	// for `FCataclysmFloorGenerator::ArenaWaveDensityMultiplier` times the
-	// ordinary density, a wave walking in or not. THE CONTROL is an ordinary floor
-	// given the same walk-in brief, which may not be crowded.
+	// session ruled on 2026-12-02 that a wave keeps its size: a wave on an arena,
+	// walking in or gathered, asks for `FCataclysmFloorGenerator::ArenaWaveDensityMultiplier`
+	// times the ordinary density. THE CONTROLS, ruled the same day (option C):
+	// the same arena populated as separate encounters is not crowded, and an
+	// ordinary floor given the walk-in brief is not crowded.
 	FCataclysmFloorBrief WalkIn;
 	WalkIn.bOneWave = true;
 	WalkIn.bWaveWalksIn = true;
+	FCataclysmFloorBrief Gathered;
+	Gathered.bOneWave = true;
 
 	int32 Checked = 0;
 	for (int32 Seed = 1; Seed <= 20; ++Seed)
@@ -1229,18 +1260,24 @@ bool FCataclysmPopulationArenaWaveTest::RunTest(const FString& Parameters)
 		const int32 Crowded = FMath::RoundToInt(static_cast<float>(Arena.FloorCount()) * Ordinary
 			* FCataclysmFloorGenerator::ArenaWaveDensityMultiplier);
 
+		const int32 Plain = FMath::RoundToInt(static_cast<float>(Arena.FloorCount()) * Ordinary);
+
 		const int32 WaveWanted = FCataclysmFloorPopulator::Populate(Arena, 1.0f, WalkIn).Wanted;
+		const int32 GatheredWanted = FCataclysmFloorPopulator::Populate(Arena, 1.0f, Gathered).Wanted;
 		const int32 ArenaWanted = FCataclysmFloorPopulator::Populate(Arena, 1.0f).Wanted;
 		const int32 HallsWanted = FCataclysmFloorPopulator::Populate(Halls, 1.0f, WalkIn).Wanted;
 
 		if (WaveWanted != Crowded
-			|| ArenaWanted != Crowded
+			|| GatheredWanted != Crowded
+			|| ArenaWanted != Plain
+			|| ArenaWanted == Crowded
 			|| HallsWanted != FMath::RoundToInt(static_cast<float>(Halls.FloorCount()) * Ordinary))
 		{
 			AddError(FString::Printf(
-				TEXT("dungeon %d: the arena's wave asks for %d (expected %d), the arena populated the ordinary way %d, "
-					 "and a halls floor given the walk-in brief %d"),
-				Seed, WaveWanted, Crowded, ArenaWanted, HallsWanted));
+				TEXT("dungeon %d: the arena's walk-in wave asks for %d and its gathered wave %d (expected %d); the "
+					 "same arena as separate encounters %d (expected %d, not crowded); a halls floor given the "
+					 "walk-in brief %d"),
+				Seed, WaveWanted, GatheredWanted, Crowded, ArenaWanted, Plain, HallsWanted));
 			return false;
 		}
 	}
