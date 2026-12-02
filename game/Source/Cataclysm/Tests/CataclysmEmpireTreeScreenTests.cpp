@@ -804,6 +804,73 @@ bool FCataclysmEmpireTreeScreenClickTest::RunTest(const FString&)
 }
 
 /**
+ * A node not built yet whose edge is open says so on its tool tip, issue #3015: Scorched Earth, with Imperial Roads full,
+ * reads "Scorched Earth (not built yet: it does nothing)" and is not dimmed, so the player can see it buys nothing and
+ * still opens the nodes behind it. CONTROL: Structural Integrity, which is built, has no tool tip; Merchant Guild, not
+ * built and with its edge shut, names the shut edge. The save writer is not begun, so nothing is written. Prints
+ * "NOT BUILT TIP".
+ */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmEmpireTreeScreenNotBuiltTipTest,
+	"Cataclysm.EmpireTreeScreen.ANodeNotBuiltYetSaysSoOnItsToolTipAndIsNotDimmed",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmEmpireTreeScreenNotBuiltTipTest::RunTest(const FString&)
+{
+	using namespace CataclysmEmpireTreeScreenTest;
+
+	const FName ImperialRoads(TEXT("basic_arch_t3d"));		// 10 points
+	const FName ScorchedEarth(TEXT("keystone_00000019"));	// <- Imperial Roads full; waits on destroying an upgrade
+
+	FTreeScreenScene Scene = MakeScene(/*bSoloSelfFound*/ false, /*bWithARun*/ false);
+	ON_SCOPE_EXIT
+	{
+		if (Scene.World)
+		{
+			Scene.World->DestroyWorld(/*bInformEngineOfWorld=*/false);
+		}
+	};
+	UCataclysmAccountSave* Account = Scene.Account();
+	UCataclysmEmpireTreeWidget* Screen = MakeScreen(Scene);
+	if (!TestTrue(TEXT("set-up: the scene was built"), Scene.IsUsable())
+		|| !TestNotNull(TEXT("set-up: with its account record"), Account)
+		|| !TestNotNull(TEXT("set-up: and the screen"), Screen))
+	{
+		return false;
+	}
+	Account->EmpireUpgradePoints = 3.0;
+	Account->EmpireTree.Add(ImperialRoads, 10);
+
+	const FCataclysmEmpireTreeNodeRow* Row = UCataclysmEmpireTree::FindNode(UCataclysmEmpireTree::LoadNodeTable(), ScorchedEarth);
+	if (!TestNotNull(TEXT("set-up: Scorched Earth's row"), Row)
+		|| !TestFalse(TEXT("set-up: Scorched Earth is not built yet"), Row->WaitsOn.IsEmpty()))
+	{
+		return false;
+	}
+
+	UCataclysmChoiceButton* NotBuilt = NewObject<UCataclysmChoiceButton>();
+	UCataclysmChoiceButton* Built = NewObject<UCataclysmChoiceButton>();
+	UCataclysmChoiceButton* Shut = NewObject<UCataclysmChoiceButton>();
+	Screen->DescribeNodeButtonForTests(*NotBuilt, ScorchedEarth);
+	Screen->DescribeNodeButtonForTests(*Built, StructuralIntegrity);
+	Screen->DescribeNodeButtonForTests(*Shut, MerchantGuild);
+	const FString Tip = NotBuilt->GetToolTipText().ToString();
+
+	AddInfo(FString::Printf(TEXT("NOT BUILT TIP: Scorched Earth \"%s\", dimmed %s; Structural Integrity \"%s\"; Merchant "
+								 "Guild \"%s\""),
+							*Tip, NotBuilt->IsDimmed() ? TEXT("yes") : TEXT("no"),
+							*Built->GetToolTipText().ToString(), *Shut->GetToolTipText().ToString()));
+	TestEqual(TEXT("**Scorched Earth's tool tip says it is not built yet**"), Tip,
+			  UCataclysmPassiveTree::MarkedNotBuiltYet(Row->NodeName));
+	TestTrue(TEXT("in those words"), Tip.Contains(TEXT("not built yet")));
+	TestFalse(TEXT("**and it is not dimmed: it can be bought**"), NotBuilt->IsDimmed());
+	TestTrue(TEXT("CONTROL: a built node has no tool tip"), Built->GetToolTipText().IsEmpty());
+	TestTrue(TEXT("CONTROL: a node not built with its edge shut names the shut edge"),
+			 Shut->GetToolTipText().ToString().Contains(TEXT("is shut")));
+	TestTrue(TEXT("CONTROL: and is dimmed"), Shut->IsDimmed());
+	return true;
+}
+
+/**
  * The coordinating session's S2 of 2026-11-18: buying, choosing and respec are all refused during a walk, one rule for
  * the three, and the screen says why. A purchase in a walk spends nothing -- through the game instance and through a
  * click on the screen; a click on a capstone that has opened offers no options, and says why; Respec is refused on its
