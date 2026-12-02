@@ -4069,6 +4069,9 @@ private:
 	/** The Reaper, on the beat: counts the floor's seconds and raises it when due. */
 	void StepTheReaper();
 
+	/** A standing Reaper's walk, on every beat: half `Player`'s walk now (issue #2988). */
+	void StepTheReapersWalk(class ACataclysmPlayerCharacter* Player);
+
 	/** The Reaper itself: a Wraith at the entrance that cannot be hurt, walking slowly (an Abyssal Warden until
 	 *  2026-11-26). */
 	void RaiseTheReaper();

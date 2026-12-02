@@ -29,6 +29,7 @@
 #include "AbilitySystem/CataclysmTerrain.h"
 #include "AbilitySystem/CataclysmTether.h"
 #include "AbilitySystem/CataclysmMinion.h"
+#include "AbilitySystem/CataclysmTaunt.h"
 #include "AbilitySystem/CataclysmFear.h"
 #include "AbilitySystem/CataclysmSkillEffects.h"
 #include "AbilitySystem/CataclysmSkillSlots.h"
@@ -26844,6 +26845,117 @@ namespace CataclysmDungeonModifierEffectsTest
 	}
 }
 
+// THE REAPER WALKS AT HALF THE PLAYER'S SPEED, READ ON EVERY BEAT (issue #2988, the owner, 2026-11-28: "should move at
+// like 50% of the players movespeed"): the player at 6 metres a second, the Reaper at 3; the player at 4, the Reaper at
+// 2. Until then it walked at a fixed 2.8. Prints "REAPER WALK".
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmReaperWalkTest,
+	"Cataclysm.DungeonModifierEffects.TheReaperWalksAtHalfThePlayersSpeedReadOnEveryBeat",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmReaperWalkTest::RunTest(const FString& Parameters)
+{
+	using namespace CataclysmDungeonModifierEffectsTest;
+
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a test world was created"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+
+	const FPossessedPlayer Player(World);
+	ACataclysmDungeonGameMode* Mode = nullptr;
+	ACataclysmWraithCharacter* Reaper = Cast<ACataclysmWraithCharacter>(TheReaperCame(*this, World, Player, Mode));
+	UAbilitySystemComponent* Theirs = Player.Character->GetAbilitySystemComponent();
+	if (!TestNotNull(TEXT("set-up: the Reaper is a Wraith"), Reaper) || !TestNotNull(TEXT("set-up: the player's abilities"), Theirs))
+	{
+		return false;
+	}
+	const auto WalksAtWhenThePlayerWalksAt = [&](float MetresPerSecond, float& OutPlayerCm)
+	{
+		Theirs->SetNumericAttributeBase(UCataclysmCombatAttributeSet::GetMovementSpeedAttribute(), MetresPerSecond);
+		Beat(Mode, 1);
+		OutPlayerCm = Player.Character->GetCharacterMovement()->MaxWalkSpeed;
+		return Reaper->ACataclysmEnemyCharacter::DesignedWalkSpeedCmPerSecond;
+	};
+	float PlayerFast = 0.0f;
+	float PlayerSlow = 0.0f;
+	const float ReaperFast = WalksAtWhenThePlayerWalksAt(6.0f, PlayerFast);
+	const float ReaperSlow = WalksAtWhenThePlayerWalksAt(4.0f, PlayerSlow);
+
+	AddInfo(FString::Printf(TEXT("REAPER WALK: the player at %.0f cm/s, the Reaper at %.0f; the player at %.0f, the Reaper "
+								 "at %.0f"),
+							PlayerFast, ReaperFast, PlayerSlow, ReaperSlow));
+	TestEqual(TEXT("set-up: the player walks at 6 metres a second"), PlayerFast, 600.0f, 0.5f);
+	TestEqual(TEXT("set-up: and then at 4"), PlayerSlow, 400.0f, 0.5f);
+	TestEqual(TEXT("**the Reaper walks at half the player's 6: 3 metres a second**"), ReaperFast, 300.0f, 0.5f);
+	TestEqual(TEXT("**and at half the player's 4 a beat after the player slowed: 2**"), ReaperSlow, 200.0f, 0.5f);
+	TestEqual(TEXT("the share is a half"), ACataclysmWraithCharacter::ReaperShareOfPlayersWalk, 0.5f, 0.0001f);
+	return true;
+}
+
+// THE REAPER CHOOSES THE PLAYER OVER A NEARER MINION, AND A TAUNT DOES NOT MOVE IT (issue #2988, the owner, 2026-11-28:
+// "ONLY target the player. Right now you can distract it by throwing out a minion or gadget."). CONTROL: an ordinary
+// Imp beside the same minion, taunted by it in the same way, chooses the minion. Prints "REAPER HUNTS".
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmReaperHuntsTest,
+	"Cataclysm.DungeonModifierEffects.TheReaperChoosesThePlayerOverANearerMinionAndATaunt",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmReaperHuntsTest::RunTest(const FString& Parameters)
+{
+	using namespace CataclysmDungeonModifierEffectsTest;
+
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a test world was created"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+
+	const FPossessedPlayer Player(World);
+	ACataclysmDungeonGameMode* Mode = nullptr;
+	ACataclysmEnemyCharacter* Reaper = TheReaperCame(*this, World, Player, Mode);
+	if (!Reaper)
+	{
+		return false;
+	}
+	const FVector ReaperAt = Reaper->GetActorLocation();
+	Player.Character->SetActorLocation(ReaperAt + FVector(900.0f, 0.0f, 0.0f));
+	ACataclysmMinion* Minion = ACataclysmMinion::Spawn(Player.Character, ReaperAt + FVector(150.0f, 0.0f, 0.0f),
+													   /*Lifetime=*/60.0f, /*bBurns=*/false);
+	ACataclysmEnemyCharacter* Imp = SpawnImpWithHealth(World, ReaperAt + FVector(150.0f, 150.0f, 0.0f), 1000.0f);
+	const ACataclysmEnemyController* ReaperBrain = Cast<ACataclysmEnemyController>(Reaper->GetController());
+	const ACataclysmEnemyController* ImpBrain = Imp ? Cast<ACataclysmEnemyController>(Imp->GetController()) : nullptr;
+	if (!TestNotNull(TEXT("set-up: a minion of the player's"), Minion) || !TestNotNull(TEXT("set-up: the Reaper's brain"), ReaperBrain)
+		|| !TestNotNull(TEXT("set-up: an ordinary Imp's brain"), ImpBrain))
+	{
+		return false;
+	}
+	TestTrue(TEXT("set-up: the minion is nearer the Reaper than the player is"),
+			 FVector::Dist(Minion->GetActorLocation(), ReaperAt) < FVector::Dist(Player.Character->GetActorLocation(), ReaperAt));
+
+	const AActor* ChoseBeforeTheTaunt = ReaperBrain->ChooseTarget();
+	const AActor* ImpChoseBeforeTheTaunt = ImpBrain->ChooseTarget();
+	const bool bReaperTaunted = UCataclysmTaunt::ApplyTaunt(Minion, Reaper, 10.0f);
+	const bool bImpTaunted = UCataclysmTaunt::ApplyTaunt(Minion, Imp, 10.0f);
+	const AActor* ChoseWhileTaunted = ReaperBrain->ChooseTarget();
+	const AActor* ImpChoseWhileTaunted = ImpBrain->ChooseTarget();
+
+	auto NameOf = [](const AActor* Actor) { return Actor ? Actor->GetName() : FString(TEXT("nothing")); };
+	AddInfo(FString::Printf(TEXT("REAPER HUNTS: the Reaper chose %s, then %s while taunted (taunt applied %s); CONTROL: "
+								 "the Imp chose %s, then %s (taunt applied %s)"),
+							*NameOf(ChoseBeforeTheTaunt), *NameOf(ChoseWhileTaunted), bReaperTaunted ? TEXT("yes") : TEXT("no"),
+							*NameOf(ImpChoseBeforeTheTaunt), *NameOf(ImpChoseWhileTaunted), bImpTaunted ? TEXT("yes") : TEXT("no")));
+
+	TestTrue(TEXT("**the Reaper chooses the player, not the nearer minion**"), ChoseBeforeTheTaunt == Player.Character);
+	TestTrue(TEXT("**and still the player while the minion taunts it**"), ChoseWhileTaunted == Player.Character);
+	TestTrue(TEXT("it hunts only the player"), Reaper->HuntsOnlyThePlayer());
+	TestTrue(TEXT("CONTROL: the taunt took on the ordinary Imp"), bImpTaunted);
+	TestTrue(TEXT("CONTROL: which then chooses the minion"), ImpChoseWhileTaunted == Minion);
+	TestFalse(TEXT("CONTROL: an ordinary Imp does not hunt only the player"), Imp->HuntsOnlyThePlayer());
+	return true;
+}
+
 // TEN SECONDS INTO A FLOOR CARRYING THE ROW, AT THE ENTRANCE; ONCE; GONE WITH THE FLOOR, AND A NEW
 // ONE ON THE NEXT; NEVER ON A HORDE WAVE.
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmReaperArrivesTest,
@@ -26892,18 +27004,20 @@ bool FCataclysmReaperArrivesTest::RunTest(const FString& Parameters)
 		return false;
 	}
 	// A WRAITH SINCE 2026-11-26, the owner's ruling that the Wraith art plays The Reaper; an Abyssal Warden until then.
-	// It keeps the row's "slowly": the Warden's 2.8 metres a second, under the slowest class, and no dash or pull.
+	// It keeps the row's "slowly" and has no dash or pull. Its walk is half the player's since issue #2988; it was the
+	// Warden's 2.8 metres a second until then.
 	const ACataclysmWraithCharacter* AsWraith = Cast<ACataclysmWraithCharacter>(First);
 	if (!TestNotNull(TEXT("it is a Wraith"), AsWraith))
 	{
 		return false;
 	}
 	TestTrue(TEXT("in the Reaper's form"), AsWraith->bIsTheReaper);
-	TestEqual(TEXT("designed to walk at the Reaper's 2.8 metres a second"), AsWraith->ACataclysmEnemyCharacter::DesignedWalkSpeedCmPerSecond,
-			  ACataclysmWraithCharacter::ReaperWalkSpeedCmPerSecond, 0.01f);
-	TestTrue(*FString::Printf(TEXT("and walking slower than the slowest class's 3.5: %.1f cm/s"),
+	TestEqual(TEXT("designed to walk at half the player's walk"), AsWraith->ACataclysmEnemyCharacter::DesignedWalkSpeedCmPerSecond,
+			  Player.Character->GetCharacterMovement()->MaxWalkSpeed * ACataclysmWraithCharacter::ReaperShareOfPlayersWalk,
+			  0.01f);
+	TestTrue(*FString::Printf(TEXT("and walking slower than the player: %.1f cm/s"),
 							  AsWraith->GetCharacterMovement()->MaxWalkSpeed),
-			 AsWraith->GetCharacterMovement()->MaxWalkSpeed < 350.0f);
+			 AsWraith->GetCharacterMovement()->MaxWalkSpeed < Player.Character->GetCharacterMovement()->MaxWalkSpeed);
 	TestEqual(TEXT("with neither the dash nor the pull"), AsWraith->EnemyAbilities().Num(), 0);
 	TestEqual(TEXT("at the Common rung"), First->RarityStep, Effects::TheReaperRung);
 	TestTrue(TEXT("that cannot be hurt"), First->bCannotBeHurt);

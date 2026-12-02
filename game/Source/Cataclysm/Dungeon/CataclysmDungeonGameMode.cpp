@@ -3330,6 +3330,17 @@ void ACataclysmDungeonGameMode::NoteDeathForNothingIsForgotten(
 	RefreshFloorModifierPanel();
 }
 
+void ACataclysmDungeonGameMode::StepTheReapersWalk(ACataclysmPlayerCharacter* Player)
+{
+	// HALF THE PLAYER'S WALK, READ ON EVERY BEAT, issue #2988: a speed buff, a slow or gear reaches it within a beat.
+	ACataclysmWraithCharacter* Reaper = Cast<ACataclysmWraithCharacter>(TheReaper.Get());
+	const UCharacterMovementComponent* Theirs = IsValid(Player) ? Player->GetCharacterMovement() : nullptr;
+	if (IsValid(Reaper) && Theirs)
+	{
+		Reaper->FollowThePlayersWalk(Theirs->MaxWalkSpeed);
+	}
+}
+
 void ACataclysmDungeonGameMode::StepTheReaper()
 {
 	using Effects = UCataclysmDungeonModifierEffects;
@@ -19032,6 +19043,8 @@ void ACataclysmDungeonGameMode::StepFloorRulesThatChange()
 	const bool bTheReaper = FloorBrief.Modifiers.Contains(
 			FName(UCataclysmDungeonModifierEffects::TheReaperKey))
 		&& !FloorBrief.bOneWave && !bTheReaperRaised;
+	// AND A REAPER STANDING, whose walk follows the player's on every beat (issue #2988).
+	const bool bTheReaperStands = TheReaper.IsValid();
 	// AND THE CORRUPTED STALKER, UNTIL IT IS SLAIN IN THIS DUNGEON. Issue #1308.
 	const bool bCorruptedStalker = FloorBrief.Modifiers.Contains(
 			FName(UCataclysmDungeonModifierEffects::CorruptedStalkerKey))
@@ -19232,7 +19245,7 @@ void ACataclysmDungeonGameMode::StepFloorRulesThatChange()
 		&& !bRavenousHoard && !bGraveTide && !bVolatileEvolution && !bRoyalGuard
 		&& !bJudgmentZones && !bMarchOfProgress && !bCommandersAura
 		&& !bAntiMagicZones && !bStarvationCurse && !bTrickOrTreat && !bChaosTouched
-		&& !bTheReaper && !bCorruptedStalker && !bConsumptionDouble && !bBloodBond && !bPlagueConvergence
+		&& !bTheReaper && !bTheReaperStands && !bCorruptedStalker && !bConsumptionDouble && !bBloodBond && !bPlagueConvergence
 		&& !bDivineWrath
 		&& !bEchoes && !bPlagueHarbingers
 		&& !bWingsOfTheHost && !bEternalChorus && !bNecroticBloom && !bGoldenSpires && !bPortalUnleashing
@@ -19429,6 +19442,12 @@ void ACataclysmDungeonGameMode::StepFloorRulesThatChange()
 	if (bTheReaper)
 	{
 		StepTheReaper();
+	}
+
+	// AND A STANDING REAPER'S WALK, half the player's now, on every beat it stands, raised this beat or before. #2988.
+	if (bTheReaper || bTheReaperStands)
+	{
+		StepTheReapersWalk(Player);
 	}
 
 	// AND THE CORRUPTED STALKER, WHICH SPAWNS A CREATURE AND TOUCHES NO STAT OF THE PLAYER'S. Issue #1308.

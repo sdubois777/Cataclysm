@@ -2602,8 +2602,12 @@ public:
 	 *
 	 * RULED BY THE COORDINATING SESSION UNDER THE OWNER'S DELEGATION, 2026-09-24:
 	 * - AN ABYSSAL WARDEN AT THE COMMON RUNG (`TheReaperRung`), raised by the rule. A WRAITH SINCE 2026-11-26, the
-	 *   owner's ruling that the Wraith art plays The Reaper, walking at the Warden's 2.8 metres a second with neither
-	 *   its dash nor its pull (`ACataclysmWraithCharacter::BecomeTheReaper`), so "slowly" is still true.
+	 *   owner's ruling that the Wraith art plays The Reaper, with neither its dash nor its pull
+	 *   (`ACataclysmWraithCharacter::BecomeTheReaper`).
+	 * - IT WALKS AT HALF THE PLAYER'S CURRENT SPEED AND HUNTS ONLY THE PLAYER, the owner's ruling of 2026-11-28 (issue
+	 *   #2988): "should move at like 50% of the players movespeed and ONLY target the player". The walk is read every
+	 *   beat (`ACataclysmWraithCharacter::ReaperShareOfPlayersWalk`); no minion, gadget, taunt or order draws it
+	 *   (`ACataclysmEnemyCharacter::HuntsOnlyThePlayer`).
 	 * - IT CANNOT DIE: blows on it resolve and nothing reaches its health
 	 *   (`ACataclysmEnemyCharacter::bCannotBeHurt`).
 	 * - ONCE PER FLOOR CARRYING THE ROW, `TheReaperDelaySeconds` after the floor begins,
@@ -2614,9 +2618,8 @@ public:
 	 *   die".
 	 * - IT GOES WITH THE FLOOR; the next floor carrying the row raises a new one.
 	 *
-	 * "SLOWLY" NEEDED NOTHING OF ITS OWN while it was a Warden, whose designed walk is 2.8 metres a
-	 * second against the slowest class's 3.5. As a Wraith it is held to that same 2.8
-	 * (`ACataclysmWraithCharacter::ReaperWalkSpeedCmPerSecond`). "STALKS" IS `TheReaperSightMultiplier`.
+	 * "SLOWLY" IS HALF THE PLAYER'S WALK since issue #2988; it was the Warden's 2.8 metres a second until then.
+	 * "STALKS" IS `TheReaperSightMultiplier`.
 	 */
 	static const TCHAR* TheReaperKey;
 

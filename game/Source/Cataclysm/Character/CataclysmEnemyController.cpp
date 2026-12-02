@@ -341,6 +341,24 @@ AActor* ACataclysmEnemyController::ChooseTarget() const
 	// WHEREVER THE TAUNTER STANDS, as an order is obeyed below, and before the order, the gadget's choice and the draw
 	// of Behind the Veil, each of which a taunt outranks. `UCataclysmTaunt::TaunterOf` answers null for every creature
 	// nothing taunts, and for one whose taunt has ended, and the lines below then run exactly as before.
+	// THE REAPER CHOOSES THE PLAYER AND NOTHING ELSE, BEFORE A TAUNT, AN ORDER OR A DRAW, issue #2988: the owner, "ONLY
+	// target the player. Right now you can distract it by throwing out a minion or gadget." The player it sees, alive and
+	// on the other side; nothing when there is none.
+	if (const ACataclysmEnemyCharacter* Hunter = Cast<ACataclysmEnemyCharacter>(Driven); Hunter && Hunter->HuntsOnlyThePlayer())
+	{
+		const float HunterSight = Driven->NoticesFromCm();
+		for (FConstPlayerControllerIterator It = GetWorld()->GetPlayerControllerIterator(); It; ++It)
+		{
+			APawn* Pawn = It->IsValid() ? (*It)->GetPawn() : nullptr;
+			if (Pawn && !UCataclysmSkillEffects::IsDead(Pawn) && UCataclysmTargeting::IsHostileTo(Pawn, Driven)
+				&& FVector::Dist(Pawn->GetActorLocation(), Driven->GetActorLocation()) <= HunterSight)
+			{
+				return Pawn;
+			}
+		}
+		return nullptr;
+	}
+
 	if (AActor* Taunter = UCataclysmTaunt::TaunterOf(Driven))
 	{
 		return Taunter;
