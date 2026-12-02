@@ -1805,21 +1805,6 @@ private:
 	 */
 	void StepGraveTide(class ACataclysmPlayerCharacter* Player);
 
-	/**
-	 * Where a Grave Tide wave rises (issue #2990): of `Cells`, those `GraveTideNearestCm` to `GraveTideFarthestCm` from
-	 * `Player` that the player cannot see (`CellSeesCell`, or beyond `SightRadiusCm` when that is above nought). With
-	 * none hidden, the band's cells, the farthest first, and `bOutInOrder` true so they are taken in that order. With
-	 * none in the band, `Cells` as they are. Public for tests.
-	 */
-	static TArray<FIntPoint> GraveTideCellsFor(const class ACataclysmDungeonFloor& Floor, const TArray<FIntPoint>& Cells,
-											   const FVector& Player, float SightRadiusCm, bool& bOutInOrder);
-
-	/**
-	 * Whether a straight line from the middle of `From` to the middle of `To` crosses only floor cells: the floor grid's
-	 * own line of sight, which no rock interrupts. Sampled every quarter cell. Pillars and other objects standing on a
-	 * floor cell do not block it. Public for tests.
-	 */
-	static bool CellSeesCell(const struct FCataclysmFloorPlan& Plan, FIntPoint From, FIntPoint To);
 
 	/**
 	 * Volatile Evolution: give every wounded creature its chance of rising a rung of
@@ -3948,6 +3933,21 @@ public:
 	/** The Blackest Shadow, for tests: whether this creature carries the Invisible Stalker buff now. */
 	bool IsAnInvisibleStalker(const ACataclysmEnemyCharacter* Creature) const;
 
+	/**
+	 * Where a Grave Tide wave rises (issue #2990): of `Cells`, those `GraveTideNearestCm` to `GraveTideFarthestCm` from
+	 * `Player` that the player cannot see (`CellSeesCell`, or beyond `SightRadiusCm` when that is above nought). With
+	 * none hidden, the band's cells, the farthest first, and `bOutInOrder` true so they are taken in that order. With
+	 * none in the band, `Cells` as they are. Public for tests.
+	 */
+	static TArray<FIntPoint> GraveTideCellsFor(const class ACataclysmDungeonFloor& Floor, const TArray<FIntPoint>& Cells,
+											   const FVector& Player, float SightRadiusCm, bool& bOutInOrder);
+
+	/**
+	 * Whether a straight line from the middle of `From` to the middle of `To` crosses only floor cells: the floor grid's
+	 * own line of sight, which no rock interrupts. Sampled every quarter cell. Pillars and other objects standing on a
+	 * floor cell do not block it. Public for tests.
+	 */
+	static bool CellSeesCell(const struct FCataclysmFloorPlan& Plan, FIntPoint From, FIntPoint To);
 	/**
 	 * The floor's edge cells farthest from `From`, at most `Count` of them, the farthest first: a
 	 * floor cell with a side on rock or off the grid. Where Plague Convergence's waves arrive.

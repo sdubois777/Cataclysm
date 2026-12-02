@@ -349,11 +349,11 @@ AActor* ACataclysmEnemyController::ChooseTarget() const
 		const float HunterSight = Driven->NoticesFromCm();
 		for (FConstPlayerControllerIterator It = GetWorld()->GetPlayerControllerIterator(); It; ++It)
 		{
-			APawn* Pawn = It->IsValid() ? (*It)->GetPawn() : nullptr;
-			if (Pawn && !UCataclysmSkillEffects::IsDead(Pawn) && UCataclysmTargeting::IsHostileTo(Pawn, Driven)
-				&& FVector::Dist(Pawn->GetActorLocation(), Driven->GetActorLocation()) <= HunterSight)
+			APawn* Hunted = It->IsValid() ? (*It)->GetPawn() : nullptr;
+			if (Hunted && !UCataclysmSkillEffects::IsDead(Hunted) && UCataclysmTargeting::IsHostileTo(Hunted, Driven)
+				&& FVector::Dist(Hunted->GetActorLocation(), Driven->GetActorLocation()) <= HunterSight)
 			{
-				return Pawn;
+				return Hunted;
 			}
 		}
 		return nullptr;
