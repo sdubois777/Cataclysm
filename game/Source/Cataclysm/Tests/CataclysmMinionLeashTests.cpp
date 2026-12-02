@@ -5,7 +5,9 @@
 #if WITH_AUTOMATION_TESTS
 
 #include "AbilitySystem/CataclysmAbilitySystemComponent.h"
+#include "AbilitySystem/CataclysmCombatEvents.h"
 #include "AbilitySystem/CataclysmCommand.h"
+#include "AbilitySystem/CataclysmStatPipeline.h"
 #include "AbilitySystem/CataclysmMinion.h"
 #include "AbilitySystem/CataclysmSkillEffects.h"
 #include "AbilitySystem/CataclysmMovement.h"
@@ -832,6 +834,139 @@ bool FCataclysmMinionLeashTravellingQuarryTest::RunTest(const FString&)
 	Leashed.Brain->Think();
 	TestTrue(TEXT("**the Imp goes after its player's Quarry, 15 m from the travelling player**"),
 			 Leashed.Brain->CurrentTarget.Get() == Enemy);
+	return true;
+}
+
+namespace CataclysmMinionLeashTest
+{
+	/** Guard the Master's flag row on `Abilities`, set by hand as `CataclysmShadowStrikesTests.cpp` sets it. */
+	void GiveGuardTheMaster(UCataclysmAbilitySystemComponent* Abilities)
+	{
+		FCataclysmStatModifier Flag;
+		Flag.Bucket = ECataclysmStatBucket::Flat;
+		Flag.Source = ECataclysmModifierSource::PassiveKeystone;
+		Flag.Value = 1.0f;
+		Flag.Condition = ECataclysmStatCondition::Always;
+		TMap<FName, FCataclysmStatInputs> Made;
+		Made.FindOrAdd(FName(UCataclysmCommand::TurnOnLastAttackerStat)).Modifiers.Add(Flag);
+		Abilities->SetStatInputs(MoveTemp(Made));
+	}
+
+	/**
+	 * One case of the Guard the Master test, in a world of its own. The player, travelling or standing through the
+	 * record, holds Guard the Master, and its last blow came from a monster 15 m from it: 9 m on and 12 m to the side.
+	 * That is 12 m from the Imp, which stands 9 m on. The monster is within the Imp's 15 m notice, so Guard the Master
+	 * names it. It is also beyond 10 m of the Imp, so a search made from the Imp would not find it.
+	 *
+	 * @return 1 when the Imp's brain takes the attacker, 0 when it does not, -1 when the set-up failed (reported)
+	 */
+	int32 GuardTheMasterTakesTheAttacker(FAutomationTestBase& Test, bool bTravelling)
+	{
+		UWorld* World = MakeWorldThatHasBegunPlay();
+		ON_SCOPE_EXIT { World->DestroyWorld(false); };
+		const FTravelLeashed Leashed = SpawnTravelLeashed(Test, World, 9.0f);
+		if (!Leashed.IsComplete())
+		{
+			return -1;
+		}
+		if (bTravelling)
+		{
+			BlinkPlayerThirtyMetres(World, Leashed);
+		}
+		else
+		{
+			StandPlayerOneSecond(World, Leashed);
+		}
+		Leashed.Minion->SetActorLocation(FromPlayer(Leashed, 9.0f, 0.0f));
+		ACataclysmEnemyCharacter* Attacker = SpawnEnemyAt(World, FromPlayer(Leashed, 9.0f, 12.0f));
+		if (!Test.TestNotNull(TEXT("set-up: a monster 15 m from the player and 12 m from its Imp"), Attacker)
+			|| !Test.TestTrue(bTravelling ? TEXT("set-up: the player is travelling")
+										  : TEXT("set-up: the player is not travelling"),
+							  ACataclysmEnemyController::IsCommanderTravelling(Leashed.Player) == bTravelling))
+		{
+			return -1;
+		}
+
+		GiveGuardTheMaster(Leashed.Abilities);
+		FCataclysmLastBlow Blow;
+		Blow.Attacker = Attacker;
+		Blow.WorldSeconds = World->GetTimeSeconds();
+		Leashed.Abilities->RecordLastBlow(MoveTemp(Blow));
+		if (!Test.TestTrue(TEXT("set-up: Guard the Master names the monster as the player's last attacker"),
+						   UCataclysmCommand::CommandersLastAttackerFor(Leashed.Minion) == Attacker))
+		{
+			return -1;
+		}
+
+		Leashed.Brain->Think();
+		return Leashed.Brain->CurrentTarget.Get() == Attacker ? 1 : 0;
+	}
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmMinionLeashGuardTheMasterTest,
+	"Cataclysm.MinionLeash.WhileThePlayerTravelsGuardTheMasterDoesNotSendAMinionAfterAnAttackerFifteenMetresAway",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * Issue #3039, ruling (a): while the player travels, Guard the Master's last attacker is taken only within 10 m of the
+ * player. The player holds Guard the Master, and its last attacker stands 15 m from it and 12 m from its Imp. While the
+ * player travels, the Imp does not take the attacker. CONTROL, in a world of its own: with the player standing, the
+ * Imp does take it, so the travelling case's refusal is the limit's doing.
+ */
+bool FCataclysmMinionLeashGuardTheMasterTest::RunTest(const FString&)
+{
+	using namespace CataclysmMinionLeashTest;
+
+	const int32 Standing = GuardTheMasterTakesTheAttacker(*this, /*bTravelling=*/false);
+	const int32 Travelling = GuardTheMasterTakesTheAttacker(*this, /*bTravelling=*/true);
+	TestEqual(TEXT("CONTROL: with its player standing, the Imp takes the player's last attacker 15 m away"), Standing, 1);
+	TestEqual(TEXT("**while its player travels, the Imp does not take the attacker 15 m from the player**"), Travelling,
+			  0);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmMinionLeashBelowTheMarginTest,
+	"Cataclysm.MinionLeash.APlayerAtOnePointZeroFiveTimesItsWalkIsNotTravelling",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * Issue #3039, ruling (b): travelling means a travel speed above 1.1 times the walk, not merely above it. The player
+ * walks 4.2 m in a 1 s step, 420 cm/s, which is 1.05 times its 400. It is not travelling. Its Imp, 12 m on and not walking
+ * back, walks at 1.25 times the walk, 500, and still goes after a monster 15 m from the player and 3 m from the Imp.
+ * With a strict "above the walk" the player would be travelling: the Imp would walk at 630 and would leave the monster.
+ */
+bool FCataclysmMinionLeashBelowTheMarginTest::RunTest(const FString&)
+{
+	using namespace CataclysmMinionLeashTest;
+
+	UWorld* World = MakeWorldThatHasBegunPlay();
+	ON_SCOPE_EXIT { World->DestroyWorld(false); };
+	const FTravelLeashed Leashed = SpawnTravelLeashed(*this, World, 12.0f);
+	if (!Leashed.IsComplete()
+		|| !TestEqual(TEXT("set-up: the player walks at 400 cm/s"), Leashed.PlayerWalk(), 400.0f, 0.01f))
+	{
+		return false;
+	}
+
+	UCataclysmMovement::SampleStep(Leashed.Player);
+	Leashed.MovePlayer(4.2f * M, /*bRelocated=*/false);
+	World->TimeSeconds += 1.0;
+	UCataclysmMovement::SampleStep(Leashed.Player);
+	ACataclysmEnemyCharacter* Enemy = PlaceImpAndMonster(*this, World, Leashed);
+	if (!Enemy
+		|| !TestEqual(TEXT("set-up: the player's travel speed is 420 cm/s, 1.05 times its walk"),
+					  ACataclysmEnemyController::CommanderTravelSpeedCmPerSecond(Leashed.Player), 420.0f, 0.5f))
+	{
+		return false;
+	}
+
+	TestFalse(TEXT("**at 1.05 times its walk, the player is not travelling**"),
+			  ACataclysmEnemyController::IsCommanderTravelling(Leashed.Player));
+	Leashed.Brain->Think();
+	TestFalse(TEXT("set-up: 12 m off, the Imp is not walking back"), Leashed.Brain->IsReturningToCommander());
+	TestTrue(TEXT("**its Imp still goes after the monster 15 m from the player**"),
+			 Leashed.Brain->CurrentTarget.Get() == Enemy);
+	TestEqual(TEXT("**and walks at 1.25 times the walk, 500 cm/s**"), Leashed.MinionSpeed(), 500.0f, 0.01f);
 	return true;
 }
 

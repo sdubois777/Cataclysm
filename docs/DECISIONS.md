@@ -103,8 +103,8 @@ raise are treated alike.
 In order, the values are the minion, its distance, the commander, the break-off distance, the speed it was given, the
 commander, the commander's travel speed, the window, and the commander's walking speed.
 
-**Tests.** Seven Unreal tests, in `CataclysmMinionLeashTests.cpp`. Each possesses its player, because a player's ability
-system lives on its player state. Each makes the player travel through the real record: samples taken by
+**Tests.** Nine Unreal tests, in `CataclysmMinionLeashTests.cpp`. Each possesses its player, because a player's ability
+system lives on its player state. Each makes the player travel, or stand, through the real record: samples taken by
 `UCataclysmMovement::SampleStep`, a blink as a set position with `UCataclysmMovement::NoteRelocatedInstantly`, and the
 world's clock moved by hand.
 
@@ -115,6 +115,14 @@ world's clock moved by hand.
 - `Cataclysm.MinionLeash.WhileThePlayerStandsAMinionGoesAfterAMonsterFifteenMetresFromThePlayer`
 - `Cataclysm.MinionLeash.WhileThePlayerTravelsAMinionPicksAMonsterEightMetresFromThePlayerNotOneTwelve`
 - `Cataclysm.MinionLeash.WhileThePlayerTravelsAQuarryFifteenMetresFromThePlayerIsStillObeyed`
+- `Cataclysm.MinionLeash.WhileThePlayerTravelsGuardTheMasterDoesNotSendAMinionAfterAnAttackerFifteenMetresAway`. The
+  player holds Guard the Master, set by hand as `CataclysmShadowStrikesTests.cpp` sets it, and its last attacker stands
+  15 m from it and 12 m from its Imp. A travelling player's Imp does not take the attacker; a standing player's does,
+  each case in a world of its own. The attacker is beyond 10 m of the Imp, so a search made from the Imp could not find
+  it either: the test sees Guard the Master's own limit.
+- `Cataclysm.MinionLeash.APlayerAtOnePointZeroFiveTimesItsWalkIsNotTravelling`. The player walks 4.2 m in a 1 s step,
+  420 cm/s, 1.05 times its 400. It is not travelling, so its Imp walks at 500 cm/s and still goes after a monster 15 m
+  from the player. Under a strict "above the walk" it would be travelling.
 
 **N = 5 s, for the second test.**
 
@@ -125,10 +133,13 @@ world's clock moved by hand.
 - A model of the test's own loop closes the gap from 25 m to 10 m at 3.75 s, with the travel speed at 1600 cm/s.
 - Before the change the minion walked at 600 cm/s against the player's 1600 and never closed.
 
-The 1.1 margin moves no assertion of the three speed tests:
+**The margin.** The 1.1 margin moves no assertion of the three speed tests:
 
 - the blinks read 3000 and 1600 cm/s, far above 440;
 - the walking control reads exactly its walk, 1.0 times.
+
+What tells 1.1 apart from a strict "above the walk" is the test at 1.05 times the walk. 420 cm/s is above 400, so
+without the margin that player would be travelling. It is below 440, so with the margin it is not.
 
 The two existing leash tests that read speed or distance use a player nobody possesses, which has no ability system.
 Its travel speed reads nought, so they are unchanged.
