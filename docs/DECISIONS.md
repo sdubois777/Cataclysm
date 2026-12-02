@@ -2,6 +2,132 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-02 — The Gatekeeper's called Imps are given an attack damage: the floor's for an Imp, the sandbox's in the sandbox, and the thrall rule's when the Gatekeeper is taken (#3040)
+
+**Affects:** `ACataclysmGatekeeperCharacter::UseEnemyAbility`, Call the Damned (`CataclysmGatekeeperCharacter.cpp`);
+`ACataclysmGameMode::CalledImpAttackDamage` (`CataclysmGameMode.h`); its override
+`ACataclysmDungeonGameMode::CalledImpAttackDamage` (`CataclysmDungeonGameMode.h` and `.cpp`);
+`CataclysmGatekeeperTests.cpp`.
+
+**The fault, found by reading.** Call the Damned gave the Imps it spawned a team, a commander when taken, a damage type
+and a starting maximum, and never called `SetAttackDamage`. `ACataclysmEnemyCharacter::StartingAttackDamage` is 0 until
+`SetAttackDamage` writes it, `WriteAttackDamage` writes the attribute from it, and the attribute starts at 0
+(`UCataclysmCombatAttributeSet`'s constructor). `UCataclysmSkillEffects::ApplyHit` prices a creature's blow from that
+attribute through `WeaponDamageOf` and returns 0 for a blow worth 0. Nothing else writes a called Imp's attack damage:
+the floor's `GiveTheDungeonsCataclysm` is reached only through `ApplyDesignedStats`, and no spawn hook stamps a
+creature the floor did not place. So a Gatekeeper's Imps swiped for nothing.
+
+**The rulings, by the coordinating session, 2026-12-02, as given:**
+
+1. Tier: the world's tier. CONFIRMED.
+2. Rung: Common, no modifiers. CONFIRMED.
+3. Damage only, health unchanged: CONFIRMED for this change. "Record finding (1) in your DECISIONS entry as an open
+   point, with the reason: called Imps keep 100 health while floor Imps scale."
+4. "A taken Gatekeeper's Imps: they FOLLOW THE THRALL RULE (ThrallStartingFiguresFor), because they fight for the
+   player and should scale as the thrall that called them does. Only if that function cannot give an Imp's figure
+   without new code beyond a call: use the floor figure, and say so in the PR body under 'Not covered'. Add or extend a
+   test for whichever path you build."
+5. The sandbox keeps its fixed figure. CONFIRMED.
+
+**What was built.**
+
+- **A free Gatekeeper on a dungeon floor:** each Imp gets the figure `ApplyDesignedStats` builds an Imp with. That is
+  `UCataclysmEnemyStrength::StartingFiguresFor` for the Imp's archetype row, at its own rung (Common), on
+  `UCataclysmEnemyScore::FloorFor(this, DifficultyTierIn(this))`. When a table is missing, the fallback is the kind's
+  fixed `ImpAttackDamage`, as for floor Imps.
+- **With no dungeon game mode (the sandbox):** the sandbox's own `ImpAttackDamage`.
+- **A taken Gatekeeper** (`UCataclysmCommand::CommanderOf` set, the same test the `SetOwner` branch makes): the thrall
+  rule's figure. The function ruling 4 names is `UCataclysmEnemyStrength::ThrallFiguresFor`, the one
+  `UCataclysmCommand::Subjugate` gives a thrall its figures from. It is called for the Imp's archetype row at
+  `ACataclysmMinion::LevelOfSummonerFor` of the Gatekeeper's commander, with the same three tables. It needed a call
+  and nothing more. When it answers false, because a table is missing, the floor's figure stands.
+- The damage alone in every case: no rung is rolled, no modifiers are drawn, and health is not touched.
+- The game mode is found by walking the level first (`ACataclysmDungeonGameMode::InWorld`), because a test world has
+  no authority game mode; then the authority game mode; then `ACataclysmGameMode`'s class defaults.
+
+**Open point (1), recorded by ruling 3.** Called Imps keep 100 health while floor Imps scale. `SetHealth` is handed
+the Imp's own maximum, which is the vital attribute set's starting `InitMaxHealth(100.0f)`, so a called Imp's health
+is not built from the floor's score or from the thrall rule. The reason it stays here: this change is damage only, and
+`Cataclysm.Gatekeeper.ACalledImpHasAStartingMaximumSoARungChangeRewritesIt` pins a called Imp's health to a bare Imp's.
+
+**Finding (2), traced by reading; decided by the coordinating session on 2026-12-02 and filed as #3051.** The
+per-beat rules that walk every creature in the world already reach a free called Imp, so nothing is needed there. The
+placement rules, and the rules that walk `FloorEnemies` only, miss called Imps and are not fixed here: adding called
+Imps to `FloorEnemies` would change floor clears and living counts, so it needs its own design (#3051). These are the
+things a floor gives the creatures it places, and whether a called Imp misses them. A called Imp is never added to
+`FloorEnemies`. Line numbers
+are in `CataclysmDungeonGameMode.cpp` on this branch.
+
+*At placement (`SpawnPlacedCreature`, 2672, and the population loop around it):*
+
+- `ApplyDesignedStats` (2716):
+  - Rarity rung roll: **missed.** Called Imps stay Common by ruling 2.
+  - Health and armour from the floor's score: **missed.** Open point (1) covers health. The Imp is designed with no
+    armour.
+  - Modifier draw `DrawModifiersForRarity`: **missed.** A Common creature draws none, by ruling 2.
+  - `GiveTheDungeonsCataclysm`: **not missed in effect.** The Gatekeeper copies its own `DamageType`.
+- `Chaos_Illusory_Enemies`, `SetIsAnIllusion` (2734-2740): **missed.**
+- Unstable Dimensions' New Reality, `FloorBrief.EveryCreatureModifier` (2750-2755): **missed.**
+- `SightRadiusMultiplier` from the floor brief (2782): **missed.** The Imp keeps 1.0.
+- The dark floor's rung raise, `RaiseForTheDarkFloor` (2566): **missed.**
+- `NoteThePack` (2570) and `FloorSection` (2574): **missed.**
+- `FloorEnemies`, `CurrentWave` and `UCataclysmBoneGiants::NoteStartedWith` (2575-2581): **missed.**
+
+*Rules that pick among the floor's creatures, run once at population:* `ChooseTheFloorsMedic`,
+`ChooseTheFloorsCommander`, `ChooseThePlagueHarbingers`, `ChooseThePlaguebearer`, `ChooseTheMoraleLeaders`,
+`ChooseTheSealBearers` and `ChooseTheSoulChainBearers` (2595-2617). **Missed.** They read `FloorEnemies` before any
+Imp is called.
+
+*Per-beat rules walking every creature in the world (`TActorIterator`):* these **reach a free called Imp**. Each skips
+a creature that is not hostile to the player, so they do not reach a taken Gatekeeper's Imps. The exception is
+`StepVision`: it skips only invalid creatures and handles a player's followers on a branch of its own, which was not
+traced further.
+
+- March of Progress, `SetFloorDepthDamageMultiplier` (`StepMarchOfProgress`, 22027-22036)
+- Ravenous Hoard, `SetTimeAliveDamageMultiplier` (`StepRavenousHoard`, 25473)
+- Golden Spires (`StepGoldenSpires`, 5993-6007)
+- Trial of Endurance (`StepTrialOfEndurance`, 6105-6116)
+- Obsidian Sarcophagi (`StepObsidianSarcophagi`, 6356)
+- Infection Bloom (`StepInfectionBloom`, 10610-10624)
+- Pestilent Empowerment (`StepPestilentEmpowerment`, 11710-11719)
+- Infernal Beacons (`StepInfernalBeacons`, 13548-13559)
+- Pact of Temptation (`StepPactOfTemptation`, 14403-14414)
+- Vision and Blackest Shadow (`StepVision`, 3878)
+
+*Per-beat rules walking `FloorEnemies` only:* these **miss a called Imp**.
+
+- The Plaguebearer's damage multiplier (`StepPlaguebearer`, 6993-7001)
+- Grim Totems (`ChooseAtGrimTotem`, 14902-14910)
+- Blood Bond's choice (`StepBloodBond`, 3963)
+- Morale Break's panic (`StepMoraleBreak`, 7189)
+- Shadowy Enemies (`StepShadowyEnemies`, 12750 and 12809)
+- Sanctioned Passage's call (`StepSanctionedPassage`, 14232)
+- Divine Wrath (`StepDivineWrath`, 15093)
+- Dirge Resonance's haste (`StepDirgeResonance`, 20104)
+- Floor-change clearing (`ClearFloorEnemies`, 2079). Whether `UCataclysmFloorContents::ClearTheFloor` removes a called
+  Imp at a floor change was **not traced**.
+- The counts read from the list, such as `LivingFloorEnemies` and `BloodGatesPlacedCount`.
+
+*Rules that set one creature they make themselves:* Grave Tide, Soul Harvest, Nothing Is Forgotten, Vengeful Wraiths,
+Carrion Feast, Famished Beasts, the Cursed Abomination and Abyssal Rifts' hunters. They do not concern a called Imp.
+
+**Tests.** Two Unreal tests were written before the fix, and the third with the thrall path:
+
+- `Cataclysm.Gatekeeper.ACalledImpHasAnAttackDamageAndItsSwipeTakesThePlayersHealth`
+- `Cataclysm.Gatekeeper.ACalledImpOnAFloorHasTheAttackDamageTheFloorBuildsAnImpWith`
+- `Cataclysm.Gatekeeper.ATakenGatekeepersCalledImpHasTheThrallRulesAttackDamageAndAFreeOnesTheFloors`
+
+**Python evidence (no Unreal build and no Unreal run when this was written).** The narrow set was 83 files: every file
+in `tools/tests` and `sim/tests` that names one of the edited C++ files, every one that globs the whole C++ tree, and
+`test_a_cpp_file_reaches_the_header_of_every_type_it_qualifies.py`, `test_imp_matches_the_model.py` and
+`test_enemy_rebalance_port.py`. Its result was `1182 passed, 3 skipped in 99.85s`. Its junit file read
+`tests="1185" failures="0" errors="0" skipped="3"`. After a later comment-only edit to `CataclysmGameMode.h`, the 11
+files naming that header printed `383 passed in 36.63s`. `python -m ruff check .` printed `All checks passed!`.
+
+The Unreal window follows, recorded with the pull request.
+
+---
+
 ## 2026-12-02 — The play-test batch: whole points shown, prices by the upgrade's own tier, unbuilt nodes buyable, capstone options described, cooldowns to a tenth, and the bonded elite, echoes and coffins nobody's target (#3011, #3012, #3013, #3014, #3015, #3029, #3033, #2996)
 
 **Affects:** `CataclysmEmpireMapLayout`, `CataclysmEmpireTreeLayout`, `CataclysmEmpireTree` and
