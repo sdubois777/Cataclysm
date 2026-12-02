@@ -8219,6 +8219,470 @@ bool FCataclysmBrandWhoseBlowTest::RunTest(const FString& Parameters)
 }
 
 // ---------------------------------------------------------------------------
+// Brand of the Aggressor's nova is not a blow the player aimed. Issue #3017.
+//
+// WHY THESE EXIST. The nova is dealt with the player as its instigator, and until
+// issue #3017 it carried only `bIsArea`, so it was resolved as any blow in the
+// player's name: it rolled the PLAYER'S OWN critical strike against the player,
+// provoked the player's own retaliation, which is paid to the blow's causer and
+// so to the player again, and gave the player leech from damage done to
+// themselves. The design session found every tier 1 Demonic death in the owner's
+// play logs of 2026-12-02 was this nova. Ruled by the coordinating session the
+// same day: the four flags `UCataclysmSkillEffects::ExplodeForOverkill` sets, and
+// a burn tick is not a hit for the Brand's stacks.
+//
+// EACH CHECK IN ITS OWN WORLD, so a retaliation or a leech payment one test
+// provokes cannot be read by another.
+// ---------------------------------------------------------------------------
+
+namespace CataclysmDungeonModifierEffectsTest
+{
+	/**
+	 * Lands the player's ordinary blows on `Dummy` until the Brand of the Aggressor count is one short of the nova, so
+	 * the caller's next blow erupts. Assumes a floor that has just been built, whose count is nought. Returns false when
+	 * a blow did not land, which would leave the count short and the caller's next blow not the erupting one.
+	 */
+	bool BrandToOneShortOfTheNova(ACataclysmPlayerCharacter* Player, ACataclysmEnemyCharacter* Dummy)
+	{
+		for (int32 Blow = 0; Blow < UCataclysmDungeonModifierEffects::BrandStacksToErupt - 1; ++Blow)
+		{
+			if (UCataclysmSkillEffects::ApplyHit(Player, Dummy, 50.0f) <= 0.0f)
+			{
+				return false;
+			}
+		}
+		return true;
+	}
+}
+
+/**
+ * A player whose critical strike chance is 100%, with the roll pinned so any chance above nought is a critical strike,
+ * erupts: the nova that reaches them is not a critical strike and takes no more than the share the row states.
+ * CONTROL: the same player's own blows on a creature, in the same world, are every one of them critical strikes.
+ *
+ * WHAT FAILS ON THE CODE BEFORE ISSUE #3017, by reading: "the nova is not a critical strike". The nova carried no
+ * `bCannotCriticallyStrike`, so `UCataclysmVitalAttributeSet` read the attacker's chance -- the player's 100 -- and the
+ * roll of 0 beat it. "and takes no more than the share the row states" fails too unless the player's own mitigation
+ * took more than the critical multiplier added, which this test does not pin.
+ */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmBrandNovaNoSelfCritTest,
+	"Cataclysm.DungeonModifierEffects.TheBrandNovaNeverRollsThePlayersOwnCriticalStrike",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmBrandNovaNoSelfCritTest::RunTest(const FString& Parameters)
+{
+	using namespace CataclysmDungeonModifierEffectsTest;
+	using Effects = UCataclysmDungeonModifierEffects;
+	using Vital = UCataclysmVitalAttributeSet;
+
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a test world was created"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+	// AFTER THE WORLD, which sets the roll to 100 as it is made and would replace a pin made before it.
+	const CataclysmTestWorld::FScopedCritRoll AnyChanceCrits(0.0f);
+
+	ACataclysmDungeonGameMode* Mode = World->SpawnActor<ACataclysmDungeonGameMode>();
+	const FPossessedPlayer Player(World);
+	if (!TestNotNull(TEXT("the dungeon game mode spawned"), Mode)
+		|| !TestTrue(TEXT("a possessed player with an ability system"), Player.IsUsable()))
+	{
+		return false;
+	}
+	Mode->StartPlay();
+	UCataclysmCombatEvents* Events = UCataclysmCombatEvents::In(World);
+	ACataclysmEnemyCharacter* Dummy = SpawnCreatureWithHealth(
+		World, Player.Character->GetActorLocation() + FVector(200.0f, 0.0f, 0.0f), 10'000'000.0f);
+	if (!TestNotNull(TEXT("the world announces blows"), Events) || !TestNotNull(TEXT("a creature to hit"), Dummy))
+	{
+		return false;
+	}
+
+	Mode->DungeonModifiers = {BrandOfTheAggressor};
+	Mode->FloorNumber = 1;
+	if (!TestNotNull(TEXT("the branded floor was built"), Mode->BuildFloor()))
+	{
+		return false;
+	}
+
+	// AFTER THE FLOOR IS BUILT, so nothing the floor writes onto the player replaces it.
+	Player.AbilitySystem->SetNumericAttributeBase(UCataclysmCombatAttributeSet::GetCritChanceAttribute(), 100.0f);
+
+	ACataclysmPlayerCharacter* const Hitter = Player.Character;
+	int32 OwnBlows = 0;
+	int32 OwnCriticals = 0;
+	int32 NovaBlows = 0;
+	bool bNovaCritical = false;
+	float NovaLanded = 0.0f;
+	const FDelegateHandle Heard = Events->OnHit.AddLambda(
+		[Hitter, Dummy, &OwnBlows, &OwnCriticals, &NovaBlows, &bNovaCritical, &NovaLanded](
+			const FCataclysmHitNotice& Notice)
+		{
+			if (Notice.Attacker == Hitter && Notice.Target == Dummy && !Notice.bDamageOverTime)
+			{
+				++OwnBlows;
+				OwnCriticals += Notice.bCritical ? 1 : 0;
+			}
+			else if (Notice.Attacker == Hitter && Notice.Target == Hitter && !Notice.bRetaliation)
+			{
+				++NovaBlows;
+				bNovaCritical = bNovaCritical || Notice.bCritical;
+				NovaLanded += Notice.Landed;
+			}
+		});
+	ON_SCOPE_EXIT { Events->OnHit.Remove(Heard); };
+
+	const float Maximum = Player.Read(Vital::GetMaxHealthAttribute());
+	const float Stated = Effects::BrandNovaDamage(Maximum);
+	if (!TestTrue(TEXT("set-up: the player's blows brand them to one short of the nova"),
+				  BrandToOneShortOfTheNova(Player.Character, Dummy))
+		|| !TestTrue(TEXT("set-up: and the blow that reaches the threshold landed"),
+					 UCataclysmSkillEffects::ApplyHit(Player.Character, Dummy, 50.0f) > 0.0f))
+	{
+		return false;
+	}
+
+	AddInfo(FString::Printf(TEXT("BRAND NOVA CRIT: %d of the player's %d blows on the creature were critical; %d nova "
+								 "blow(s), critical %s, landing %.1f against the row's %.1f of maximum %.1f"),
+							OwnCriticals, OwnBlows, NovaBlows, bNovaCritical ? TEXT("YES") : TEXT("no"), NovaLanded,
+							Stated, Maximum));
+
+	// THE CONTROL FIRST: without it, a world in which nobody could critically strike would pass the lines below.
+	TestEqual(TEXT("CONTROL: the player's own blows on the creature all landed"), OwnBlows,
+			  Effects::BrandStacksToErupt);
+	TestEqual(TEXT("CONTROL: and every one of them was a critical strike"), OwnCriticals, OwnBlows);
+
+	if (!TestEqual(TEXT("set-up: the nova struck the player once"), NovaBlows, 1))
+	{
+		return false;
+	}
+	TestFalse(TEXT("the nova is not a critical strike"), bNovaCritical);
+	TestTrue(FString::Printf(TEXT("and takes no more than the share the row states: %.1f of %.1f"), NovaLanded, Stated),
+			 NovaLanded > 0.0f && NovaLanded <= Stated + 0.01f);
+	return true;
+}
+
+/**
+ * A player who retaliates erupts, and the nova provokes no retaliation: no blow returned for a blow taken lands on
+ * the player. CONTROL: a creature's blow on the same player does provoke it, at the creature.
+ *
+ * WHAT FAILS ON THE CODE BEFORE ISSUE #3017, by reading: "the nova provokes no retaliation". The nova carried no
+ * `bCannotBeRetaliatedAgainst`, so the player's retaliation was paid by `UCataclysmRetaliation::Pay` to the effect's
+ * causer, which is the player, and announced as a returned blow landing on the player.
+ */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmBrandNovaNoSelfRetaliationTest,
+	"Cataclysm.DungeonModifierEffects.TheBrandNovaProvokesNoRetaliation",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmBrandNovaNoSelfRetaliationTest::RunTest(const FString& Parameters)
+{
+	using namespace CataclysmDungeonModifierEffectsTest;
+
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a test world was created"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+
+	ACataclysmDungeonGameMode* Mode = World->SpawnActor<ACataclysmDungeonGameMode>();
+	const FPossessedPlayer Player(World);
+	if (!TestNotNull(TEXT("the dungeon game mode spawned"), Mode)
+		|| !TestTrue(TEXT("a possessed player with an ability system"), Player.IsUsable()))
+	{
+		return false;
+	}
+	Mode->StartPlay();
+	UCataclysmCombatEvents* Events = UCataclysmCombatEvents::In(World);
+	ACataclysmEnemyCharacter* Dummy = SpawnCreatureWithHealth(
+		World, Player.Character->GetActorLocation() + FVector(200.0f, 0.0f, 0.0f), 10'000'000.0f);
+	ACataclysmEnemyCharacter* Striker = SpawnCreatureThatCanHit(World, -200.0f);
+	if (!TestNotNull(TEXT("the world announces blows"), Events) || !TestNotNull(TEXT("a creature to hit"), Dummy)
+		|| !TestNotNull(TEXT("and one that can hit the player"), Striker))
+	{
+		return false;
+	}
+
+	Mode->DungeonModifiers = {BrandOfTheAggressor};
+	Mode->FloorNumber = 1;
+	if (!TestNotNull(TEXT("the branded floor was built"), Mode->BuildFloor()))
+	{
+		return false;
+	}
+
+	// HALF OF EVERY BLOW TAKEN, RETURNED. After the floor is built, so nothing the floor writes replaces it.
+	Player.AbilitySystem->SetNumericAttributeBase(UCataclysmCombatAttributeSet::GetRetaliationAttribute(), 50.0f);
+
+	ACataclysmPlayerCharacter* const Struck = Player.Character;
+	int32 ReturnedOntoThePlayer = 0;
+	int32 ReturnedOntoTheStriker = 0;
+	int32 NovaBlows = 0;
+	const FDelegateHandle Heard = Events->OnHit.AddLambda(
+		[Struck, Striker, &ReturnedOntoThePlayer, &ReturnedOntoTheStriker, &NovaBlows](const FCataclysmHitNotice& Notice)
+		{
+			if (Notice.bRetaliation && Notice.Target == Struck)
+			{
+				++ReturnedOntoThePlayer;
+			}
+			else if (Notice.bRetaliation && Notice.Target == Striker)
+			{
+				++ReturnedOntoTheStriker;
+			}
+			else if (Notice.Attacker == Struck && Notice.Target == Struck)
+			{
+				++NovaBlows;
+			}
+		});
+	ON_SCOPE_EXIT { Events->OnHit.Remove(Heard); };
+
+	// THE CONTROL FIRST: a creature's blow is retaliated against, so the player's retaliation is live.
+	if (!TestTrue(TEXT("set-up: the creature's blow on the player landed"),
+				  UCataclysmSkillEffects::ApplyHit(Striker, Player.Character, 5.0f) > 0.0f))
+	{
+		return false;
+	}
+	const int32 ReturnedForTheCreaturesBlow = ReturnedOntoTheStriker;
+
+	if (!TestTrue(TEXT("set-up: the player's blows brand them to one short of the nova"),
+				  BrandToOneShortOfTheNova(Player.Character, Dummy))
+		|| !TestTrue(TEXT("set-up: and the blow that reaches the threshold landed"),
+					 UCataclysmSkillEffects::ApplyHit(Player.Character, Dummy, 50.0f) > 0.0f))
+	{
+		return false;
+	}
+
+	AddInfo(FString::Printf(TEXT("BRAND NOVA RETALIATION: %d returned onto the creature for its blow; %d nova blow(s); "
+								 "%d returned onto the player"),
+							ReturnedForTheCreaturesBlow, NovaBlows, ReturnedOntoThePlayer));
+
+	TestTrue(TEXT("CONTROL: the creature's blow on the player was retaliated against"),
+			 ReturnedForTheCreaturesBlow > 0);
+	if (!TestEqual(TEXT("set-up: the nova struck the player once"), NovaBlows, 1))
+	{
+		return false;
+	}
+	TestEqual(TEXT("the nova provokes no retaliation: nothing is returned onto the player"), ReturnedOntoThePlayer, 0);
+	return true;
+}
+
+/**
+ * A player who leeches erupts, and the nova starts no leech payment: the blow that reaches the threshold starts one,
+ * for the damage it did to the creature, and the nova that blow sets off starts none.
+ *
+ * WHAT FAILS ON THE CODE BEFORE ISSUE #3017, by reading: "only the blow on the creature leeched". The nova carried no
+ * `bCannotLeech`, so `UCataclysmVitalAttributeSet` passed what it took from the player to `UCataclysmLeech::NoteHit`
+ * for the effect's instigator, the player, and a second payment was added. The count is two where this says one.
+ */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmBrandNovaNoSelfLeechTest,
+	"Cataclysm.DungeonModifierEffects.TheBrandNovaLeechesThePlayerNothing",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmBrandNovaNoSelfLeechTest::RunTest(const FString& Parameters)
+{
+	using namespace CataclysmDungeonModifierEffectsTest;
+	using Vital = UCataclysmVitalAttributeSet;
+
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a test world was created"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+
+	ACataclysmDungeonGameMode* Mode = World->SpawnActor<ACataclysmDungeonGameMode>();
+	const FPossessedPlayer Player(World);
+	if (!TestNotNull(TEXT("the dungeon game mode spawned"), Mode)
+		|| !TestTrue(TEXT("a possessed player with an ability system"), Player.IsUsable()))
+	{
+		return false;
+	}
+	Mode->StartPlay();
+	UCataclysmCombatEvents* Events = UCataclysmCombatEvents::In(World);
+	ACataclysmEnemyCharacter* Dummy = SpawnCreatureWithHealth(
+		World, Player.Character->GetActorLocation() + FVector(200.0f, 0.0f, 0.0f), 10'000'000.0f);
+	if (!TestNotNull(TEXT("the world announces blows"), Events) || !TestNotNull(TEXT("a creature to hit"), Dummy))
+	{
+		return false;
+	}
+
+	Mode->DungeonModifiers = {BrandOfTheAggressor};
+	Mode->FloorNumber = 1;
+	if (!TestNotNull(TEXT("the branded floor was built"), Mode->BuildFloor()))
+	{
+		return false;
+	}
+
+	ACataclysmPlayerCharacter* const Erupting = Player.Character;
+	int32 NovaBlows = 0;
+	float NovaLanded = 0.0f;
+	const FDelegateHandle Heard = Events->OnHit.AddLambda(
+		[Erupting, &NovaBlows, &NovaLanded](const FCataclysmHitNotice& Notice)
+		{
+			if (Notice.Attacker == Erupting && Notice.Target == Erupting && !Notice.bRetaliation)
+			{
+				++NovaBlows;
+				NovaLanded += Notice.Landed;
+			}
+		});
+	ON_SCOPE_EXIT { Events->OnHit.Remove(Heard); };
+
+	// THE NINETEEN BLOWS BEFORE THE NOVA LEECH NOTHING, because the leech is given only after them, so the one blow
+	// counted below is the only one with a payment of its own to make.
+	if (!TestTrue(TEXT("set-up: the player's blows brand them to one short of the nova"),
+				  BrandToOneShortOfTheNova(Player.Character, Dummy)))
+	{
+		return false;
+	}
+	Player.AbilitySystem->SetNumericAttributeBase(Vital::GetLifeLeechAttribute(), 10.0f);
+	const int32 PaymentsBefore = Player.AbilitySystem->GetLeechPayments().Num();
+	if (!TestTrue(TEXT("set-up: the blow that reaches the threshold landed"),
+				  UCataclysmSkillEffects::ApplyHit(Player.Character, Dummy, 50.0f) > 0.0f))
+	{
+		return false;
+	}
+	const int32 PaymentsAfter = Player.AbilitySystem->GetLeechPayments().Num();
+
+	AddInfo(FString::Printf(TEXT("BRAND NOVA LEECH: %d nova blow(s) landing %.1f; leech payments %d -> %d"), NovaBlows,
+							NovaLanded, PaymentsBefore, PaymentsAfter));
+
+	if (!TestEqual(TEXT("set-up: the nova struck the player once"), NovaBlows, 1)
+		|| !TestTrue(TEXT("set-up: and took something, so it had something to leech"), NovaLanded > 0.0f))
+	{
+		return false;
+	}
+	// ONE AND NOT NOUGHT, which is the control: the blow on the creature leeched, so the player's leech is live.
+	TestEqual(TEXT("only the blow on the creature leeched: one new payment, none for the nova"),
+			  PaymentsAfter - PaymentsBefore, 1);
+	return true;
+}
+
+/**
+ * A burn the player laid on a creature ticks twenty times and adds no Brand of the Aggressor stack: no nova comes of
+ * it, and the player's own nineteen direct hits after it take nothing, where a single stack left by a tick would have
+ * made the nineteenth erupt. CONTROL: the twentieth direct hit erupts, so hits still brand. Ruled by the coordinating session on
+ * 2026-12-02, issue #3017.
+ *
+ * WHAT FAILS ON THE CODE BEFORE ISSUE #3017, by reading: "twenty burn ticks on a creature set off no nova".
+ * `NoteHitForBrandOfTheAggressor` did not ask `bDamageOverTime`, and a tick is announced with the player as its
+ * attacker and the creature as its target, so each landed tick branded and the twentieth erupted.
+ */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmBrandBurnTickTest,
+	"Cataclysm.DungeonModifierEffects.ABurnTickingOnACreatureAddsNoBrand",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmBrandBurnTickTest::RunTest(const FString& Parameters)
+{
+	using namespace CataclysmDungeonModifierEffectsTest;
+	using Effects = UCataclysmDungeonModifierEffects;
+	using Vital = UCataclysmVitalAttributeSet;
+
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a test world was created"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+
+	ACataclysmDungeonGameMode* Mode = World->SpawnActor<ACataclysmDungeonGameMode>();
+	const FPossessedPlayer Player(World);
+	if (!TestNotNull(TEXT("the dungeon game mode spawned"), Mode)
+		|| !TestTrue(TEXT("a possessed player with an ability system"), Player.IsUsable()))
+	{
+		return false;
+	}
+	Mode->StartPlay();
+	UCataclysmCombatEvents* Events = UCataclysmCombatEvents::In(World);
+	ACataclysmEnemyCharacter* Dummy = SpawnCreatureWithHealth(
+		World, Player.Character->GetActorLocation() + FVector(200.0f, 0.0f, 0.0f), 10'000'000.0f);
+	UCataclysmAbilitySystemComponent* DummySystem =
+		Dummy ? Cast<UCataclysmAbilitySystemComponent>(Dummy->GetAbilitySystemComponent()) : nullptr;
+	const FGameplayTag Burn = UCataclysmSkillEffects::BurnTag();
+	if (!TestNotNull(TEXT("the world announces blows"), Events) || !TestNotNull(TEXT("a creature to burn"), Dummy)
+		|| !TestNotNull(TEXT("with this project's ability system"), DummySystem)
+		|| !TestTrue(TEXT("set-up: the burn tag exists"), Burn.IsValid()))
+	{
+		return false;
+	}
+
+	Mode->DungeonModifiers = {BrandOfTheAggressor};
+	Mode->FloorNumber = 1;
+	if (!TestNotNull(TEXT("the branded floor was built"), Mode->BuildFloor()))
+	{
+		return false;
+	}
+
+	// EVERY TICK OF THE PLAYER'S THAT LANDED ON THE CREATURE, so the test cannot pass on ticks that never reached the
+	// rule as the player's damage on a creature.
+	ACataclysmPlayerCharacter* const Burner = Player.Character;
+	int32 TicksLanded = 0;
+	const FDelegateHandle Heard = Events->OnHit.AddLambda(
+		[Burner, Dummy, &TicksLanded](const FCataclysmHitNotice& Notice)
+		{
+			if (Notice.Attacker == Burner && Notice.Target == Dummy && Notice.bDamageOverTime && Notice.Landed > 0.0f)
+			{
+				++TicksLanded;
+			}
+		});
+	ON_SCOPE_EXIT { Events->OnHit.Remove(Heard); };
+
+	const auto PlayerHealth = [&Player]() { return Player.Read(Vital::GetHealthAttribute()); };
+
+	if (!TestTrue(TEXT("set-up: the player's burn was laid on the creature"),
+				  UCataclysmSkillEffects::ApplyDamageOverTime(Player.Character, Dummy, /*DamagePerTick=*/10.0f,
+															  /*DurationSeconds=*/60.0f, Burn,
+															  /*bScalesWithInstigator=*/false)))
+	{
+		return false;
+	}
+
+	const float BeforeTicks = PlayerHealth();
+	for (int32 Tick = 0; Tick < Effects::BrandStacksToErupt; ++Tick)
+	{
+		if (!TestEqual(FString::Printf(TEXT("set-up: burn tick %d ran"), Tick + 1),
+					   DummySystem->ExecutePeriodicEffectsGrantingForTests(Burn), 1))
+		{
+			return false;
+		}
+	}
+	const float AfterTicks = PlayerHealth();
+	if (!TestEqual(TEXT("set-up: every tick landed on the creature as the player's damage over time"), TicksLanded,
+				   Effects::BrandStacksToErupt))
+	{
+		return false;
+	}
+	TestEqual(FString::Printf(TEXT("twenty burn ticks on a creature set off no nova: %.1f -> %.1f"), BeforeTicks,
+							  AfterTicks),
+			  AfterTicks, BeforeTicks, 0.01f);
+
+	// AND LEFT NO STACK: nineteen direct hits after them take nothing, where one stack left by a tick would have made
+	// the nineteenth erupt.
+	if (!TestTrue(TEXT("set-up: nineteen of the player's own hits landed"),
+				  BrandToOneShortOfTheNova(Player.Character, Dummy)))
+	{
+		return false;
+	}
+	const float AfterNineteen = PlayerHealth();
+	TestEqual(TEXT("the ticks left no stack: nineteen direct hits after them take nothing"), AfterNineteen,
+			  AfterTicks, 0.01f);
+
+	// CONTROL: hits still brand.
+	if (!TestTrue(TEXT("set-up: the twentieth direct hit landed"),
+				  UCataclysmSkillEffects::ApplyHit(Player.Character, Dummy, 50.0f) > 0.0f))
+	{
+		return false;
+	}
+	const float AfterTwenty = PlayerHealth();
+	AddInfo(FString::Printf(TEXT("BRAND BURN TICKS: %d ticks landed; health %.1f -> %.1f after them, %.1f after "
+								 "nineteen hits, %.1f after the twentieth"),
+							TicksLanded, BeforeTicks, AfterTicks, AfterNineteen, AfterTwenty));
+	TestTrue(FString::Printf(TEXT("CONTROL: the twentieth direct hit erupts: %.1f"), AfterNineteen - AfterTwenty),
+			 AfterNineteen - AfterTwenty > 0.0f);
+	return true;
+}
+
+// ---------------------------------------------------------------------------
 // The floor panel's live count. Issues #1820 and #41.
 //
 // WHY THIS EXISTS. Two dungeon rules keep a count that decides what happens to
