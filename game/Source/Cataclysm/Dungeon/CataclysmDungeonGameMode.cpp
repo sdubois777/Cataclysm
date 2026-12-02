@@ -2053,6 +2053,22 @@ float ACataclysmDungeonGameMode::CalledImpAttackDamage(const ACataclysmEnemyChar
 	return ImpAttackDamage;
 }
 
+float ACataclysmDungeonGameMode::CalledImpHealth(const ACataclysmEnemyCharacter& Imp) const
+{
+	// THE SAME FLOOR AND FIGURES AS `CalledImpAttackDamage` ABOVE, and its health rather than its damage. Issue #3040;
+	// the owner, 2026-12-02: "Scale their health too." The kind's fixed figure when a table is missing or has no row,
+	// as `ApplyDesignedStats` falls back to.
+	const FCataclysmScoredFloor Floor = UCataclysmEnemyScore::FloorFor(this, DifficultyTierIn(this));
+	FCataclysmStartingFigures Built;
+	if (UCataclysmEnemyStrength::StartingFiguresFor(UCataclysmEnemyRarity::LoadEnemyRarityTable(),
+													 UCataclysmEnemyStrength::LoadEnemyArchetypeTable(),
+													 Imp.ArchetypeRow, Floor, Imp.RarityStep, Built))
+	{
+		return Built.Health;
+	}
+	return ImpHealth;
+}
+
 void ACataclysmDungeonGameMode::GiveTheDungeonsCataclysm(ACataclysmEnemyCharacter* Enemy) const
 {
 	// THE SENDER'S DAMAGE TYPE, OR NOTHING WRITTEN WHEN NOBODY SENT THE DUNGEON: the creature then keeps its class's

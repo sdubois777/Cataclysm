@@ -614,27 +614,18 @@ void ACataclysmGatekeeperCharacter::UseEnemyAbility(
 			// never reaches them. Common, so they draw no modifiers for it to decide.
 			Imp->DamageType = DamageType;
 
-			// A STARTING MAXIMUM, AS EVERY OTHER CREATURE PLAY SPAWNS HAS ONE: the maximum it arrived with, so its
-			// health in play does not change. Without it a rung change left its maximum where it was -- Volatile
-			// Evolution raised its rung without its rung's health -- and a rule that puts its health share back after
-			// a rung change put it on twice. Found by the sweep of every creature spawn that Famished Beasts' proof Pa
-			// started, 2026-09-30.
-			if (const UAbilitySystemComponent* Abilities = Imp->GetAbilitySystemComponent())
-			{
-				Imp->SetHealth(Abilities->GetNumericAttribute(UCataclysmVitalAttributeSet::GetMaxHealthAttribute()));
-			}
-
-			// AN ATTACK DAMAGE, AS THE FLOOR, THE SANDBOX, A THRALL AND A LOAD EACH GIVE THE CREATURES THEY MAKE. Issue
-			// #3040: until it these Imps were given none, so their attack damage stayed at the attribute's starting 0,
-			// and `ApplyHit` deals nothing for a blow priced from 0. The figure is the one the floor builds an Imp of
-			// this rung with (`ApplyDesignedStats`), or in the sandbox the sandbox's own Imp's; see
-			// `ACataclysmGameMode::CalledImpAttackDamage` and `ModeForCalledImps` above.
+			// ITS HEALTH AND ITS ATTACK DAMAGE, AS THE FLOOR BUILDS AN IMP'S. Issue #3040. Until it these Imps were given no
+			// attack damage, so it stayed at the attribute's starting 0 and `ApplyHit` deals nothing for a blow priced from
+			// 0; and their health was the vital attribute set's starting 100, handed back to `SetHealth` as the maximum
+			// they arrived with. The owner, 2026-12-02: "Scale their health too." So both figures are the ones the floor
+			// builds an Imp of this rung with (`ApplyDesignedStats`), or in the sandbox the sandbox's own Imp's; see
+			// `ACataclysmGameMode::CalledImpHealth`, `CalledImpAttackDamage` and `ModeForCalledImps` above.
 			//
-			// A TAKEN GATEKEEPER'S IMPS TAKE THE THRALL RULE'S FIGURE INSTEAD: what `UCataclysmCommand::Subjugate` gives
+			// A TAKEN GATEKEEPER'S IMPS TAKE THE THRALL RULE'S FIGURES INSTEAD: what `UCataclysmCommand::Subjugate` gives
 			// a thrall, `UCataclysmEnemyStrength::ThrallFiguresFor` for the Imp's archetype row at its commander's level
-			// (`ACataclysmMinion::LevelOfSummonerFor`), the same three tables and the same level read. The damage alone,
-			// as for a free one. When a table is missing the function answers false and the floor's figure stands, as a
-			// thrall keeps its own figures then.
+			// (`ACataclysmMinion::LevelOfSummonerFor`), the same three tables and the same level read. When a table is
+			// missing the function answers false and the floor's figures stand, as a thrall keeps its own figures then.
+			float CalledHealth = ModeForCalledImps->CalledImpHealth(*Imp);
 			float CalledAttackDamage = ModeForCalledImps->CalledImpAttackDamage(*Imp);
 			FCataclysmStartingFigures AsAThrallsImp;
 			if (CallersCommander
@@ -643,8 +634,19 @@ void ACataclysmGatekeeperCharacter::UseEnemyAbility(
 					ACataclysmMinion::LoadTypeTable(), Imp->ArchetypeRow,
 					ACataclysmMinion::LevelOfSummonerFor(CallersCommander), AsAThrallsImp))
 			{
+				CalledHealth = AsAThrallsImp.Health;
 				CalledAttackDamage = AsAThrallsImp.AttackDamage;
 			}
+
+			// IN THE ORDER `ApplyDesignedStats` AND `Subjugate` SET THEM: health, then attack damage. Each setter stores
+			// its figure and recomputes, and `ApplyStartingAttributes` writes the maximum before the current value,
+			// because the vital set clamps health to the maximum.
+			//
+			// THROUGH `SetHealth`, SO IT IS A STARTING MAXIMUM, AS EVERY OTHER CREATURE PLAY SPAWNS HAS ONE. Without one a
+			// rung change left its maximum where it was -- Volatile Evolution raised its rung without its rung's health --
+			// and a rule that puts its health share back after a rung change put it on twice. Found by the sweep of every
+			// creature spawn that Famished Beasts' proof Pa started, 2026-09-30.
+			Imp->SetHealth(CalledHealth);
 			Imp->SetAttackDamage(CalledAttackDamage);
 
 			CalledImps.Add(Imp);

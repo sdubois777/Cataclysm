@@ -1703,6 +1703,12 @@ bool FCataclysmGatekeeperCancelledSweepNeverStarts::RunTest(const FString&)
  * makes without one. A rung change then left the maximum where it was, so Volatile Evolution raised a called Imp's
  * rung without its rung's health, and a rule that puts its health share back after a rung change put it on twice.
  * Found by the sweep Famished Beasts' proof Pa started.
+ *
+ * CHANGED BY ISSUE #3040. This test held a called Imp's maximum to a bare Imp's, the vital attribute set's starting
+ * 100, which was what Call the Damned handed `SetHealth`. The owner, 2026-12-02: "Scale their health too." So a called
+ * Imp on a floor now has the maximum the floor builds a Common Imp with, and this test holds it to that, on a floor:
+ * a dungeon game mode spawned into the world, which the Gatekeeper finds by walking the level. The rung change still
+ * rewrites it, and to the same figure the floor's own Imp reaches at the same rung.
  */
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(
 	FCataclysmGatekeeperCalledImpHasAStartingMaximum,
@@ -1722,24 +1728,36 @@ bool FCataclysmGatekeeperCalledImpHasAStartingMaximum::RunTest(const FString&)
 	}
 	ON_SCOPE_EXIT { TearDown(World); };
 
+	ACataclysmDungeonGameMode* Floor = World->SpawnActor<ACataclysmDungeonGameMode>();
 	ACataclysmGatekeeperCharacter* Boss = SpawnGatekeeper(World, FVector::ZeroVector);
-	if (!Boss)
+	if (!TestNotNull(TEXT("set-up: a dungeon game mode"), Floor) || !TestNotNull(TEXT("set-up: a Gatekeeper"), Boss))
 	{
-		AddError(TEXT("could not spawn a Gatekeeper"));
 		return false;
 	}
 
-	// AN IMP SPAWNED BARE, for the maximum an Imp arrives with.
+	// AN IMP THE FLOOR BUILDS AT COMMON, for the maximum a called Imp should have.
 	FActorSpawnParameters Spawn;
 	Spawn.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
-	const ACataclysmImpCharacter* Bare = World->SpawnActor<ACataclysmImpCharacter>(
-		ACataclysmImpCharacter::StaticClass(), FVector(3000.0f, 0.0f, 0.0f), FRotator::ZeroRotator, Spawn);
-	if (!TestNotNull(TEXT("a bare Imp"), Bare))
+	ACataclysmEnemyCharacter* FloorImp = World->SpawnActor<ACataclysmEnemyCharacter>(
+		ACataclysmDungeonGameMode::ClassFor(ECataclysmDungeonCreature::Imp), FVector(3000.0f, 0.0f, 0.0f),
+		FRotator::ZeroRotator, Spawn);
+	if (!TestNotNull(TEXT("set-up: an Imp for the floor to build"), FloorImp))
 	{
 		return false;
 	}
+	Floor->ApplyDesignedStats(FloorImp, ECataclysmDungeonCreature::Imp, /*FixedRung=*/0);
 	const FGameplayAttribute MaxHealth = UCataclysmVitalAttributeSet::GetMaxHealthAttribute();
-	const float Arrives = Bare->GetAbilitySystemComponent()->GetNumericAttribute(MaxHealth);
+	const float FloorsMaximum = FloorImp->GetAbilitySystemComponent()->GetNumericAttribute(MaxHealth);
+
+	// THE CONTROL: the floor's maximum is not the 100 an Imp arrives with, so a called Imp left at its arrival would
+	// fail here rather than pass by the two being equal.
+	if (!TestTrue(FString::Printf(TEXT("set-up: the floor builds a Common Imp a maximum (%.1f) that is not the vital "
+									   "set's starting 100"),
+								  FloorsMaximum),
+				  FloorsMaximum > 0.0f && !FMath::IsNearlyEqual(FloorsMaximum, 100.0f, 0.01f)))
+	{
+		return false;
+	}
 
 	Boss->UseEnemyAbility(Gatekeeper_t::CallTheDamnedAbility, nullptr, Boss->GetActorLocation());
 	ACataclysmImpCharacter* Called = nullptr;
@@ -1747,18 +1765,24 @@ bool FCataclysmGatekeeperCalledImpHasAStartingMaximum::RunTest(const FString&)
 	{
 		Called = Called ? Called : Weak.Get();
 	}
-	if (!TestNotNull(TEXT("an Imp was called"), Called) || !TestTrue(TEXT("set-up: an Imp arrives with a maximum"),
-																	  Arrives > 0.0f))
+	if (!TestNotNull(TEXT("an Imp was called"), Called))
 	{
 		return false;
 	}
 	const float Before = Called->GetAbilitySystemComponent()->GetNumericAttribute(MaxHealth);
-	TestEqual(TEXT("a called Imp's health is what an Imp arrives with"), Before, Arrives, 0.01f);
+	TestEqual(TEXT("a called Imp's maximum is the one the floor builds a Common Imp with"), Before, FloorsMaximum,
+			  0.01f);
+	TestEqual(TEXT("and it is its starting maximum"), Called->GetStartingMaxHealth(), FloorImp->GetStartingMaxHealth(),
+			  0.01f);
 
-	// A RUNG UP: THE MAXIMUM IS REWRITTEN FROM THE STARTING ONE, AS EVERY OTHER CREATURE'S IS.
+	// A RUNG UP: THE MAXIMUM IS REWRITTEN FROM THE STARTING ONE, AS EVERY OTHER CREATURE'S IS, to the floor Imp's own
+	// maximum at the same rung.
 	Called->SetRarityStep(Called->RarityStep + 1);
+	FloorImp->SetRarityStep(FloorImp->RarityStep + 1);
 	const float After = Called->GetAbilitySystemComponent()->GetNumericAttribute(MaxHealth);
 	TestTrue(*FString::Printf(TEXT("a rung up rewrites its maximum (%.1f, then %.1f)"), Before, After), After > Before);
+	TestEqual(TEXT("to the floor Imp's maximum at the same rung"), After,
+			  FloorImp->GetAbilitySystemComponent()->GetNumericAttribute(MaxHealth), 0.01f);
 	return true;
 }
 
@@ -2283,13 +2307,13 @@ bool FCataclysmGatekeeperCalledImpsTakeTheFloorsFigure::RunTest(const FString&)
 }
 
 /**
- * A taken Gatekeeper's called Imps have the thrall rule's attack damage, and a free one's the floor's. Issue #3040,
- * ruled by the coordinating session 2026-12-02: a taken Gatekeeper's Imps "FOLLOW THE THRALL RULE
+ * A taken Gatekeeper's called Imps have the thrall rule's attack damage and health, and a free one's the floor's.
+ * Issue #3040, ruled by the coordinating session 2026-12-02: a taken Gatekeeper's Imps "FOLLOW THE THRALL RULE
  * (ThrallStartingFiguresFor), because they fight for the player and should scale as the thrall that called them does".
  * The function that rule names is `UCataclysmEnemyStrength::ThrallFiguresFor`, which `UCataclysmCommand::Subjugate`
- * gives a thrall its figures from.
+ * gives a thrall its figures from. The owner, 2026-12-02, of called Imps: "Scale their health too."
  *
- * THE EXPECTED FIGURE is that function's for the Imp's archetype row at the commander's level
+ * THE EXPECTED FIGURES are that function's for the Imp's archetype row at the commander's level
  * (`ACataclysmMinion::LevelOfSummonerFor`), read here from the same tables. THE CONTROL: a free Gatekeeper on the same
  * floor calls Imps with the floor's figure, the one the floor builds a Common Imp with. The two figures are checked to
  * differ first, or the test could not tell which one a taken Gatekeeper's Imp was given.
@@ -2299,7 +2323,7 @@ bool FCataclysmGatekeeperCalledImpsTakeTheFloorsFigure::RunTest(const FString&)
  */
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(
 	FCataclysmGatekeeperTakenCalledImpsFollowTheThrallRule,
-	"Cataclysm.Gatekeeper.ATakenGatekeepersCalledImpHasTheThrallRulesAttackDamageAndAFreeOnesTheFloors",
+	"Cataclysm.Gatekeeper.ATakenGatekeepersCalledImpHasTheThrallRulesFiguresAndAFreeOnesTheFloors",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
 bool FCataclysmGatekeeperTakenCalledImpsFollowTheThrallRule::RunTest(const FString&)
@@ -2334,8 +2358,9 @@ bool FCataclysmGatekeeperTakenCalledImpsFollowTheThrallRule::RunTest(const FStri
 	}
 	Floor->ApplyDesignedStats(FloorImp, ECataclysmDungeonCreature::Imp, /*FixedRung=*/0);
 	const float FloorsFigure = FloorImp->GetStartingAttackDamage();
+	const float FloorsHealth = FloorImp->GetStartingMaxHealth();
 
-	// --- THE CONTROL: A FREE GATEKEEPER'S IMPS HAVE THE FLOOR'S FIGURE ------------------------------------------------
+	// --- THE CONTROL: A FREE GATEKEEPER'S IMPS HAVE THE FLOOR'S FIGURES -----------------------------------------------
 	Gatekeeper_t* Free = SpawnGatekeeper(World, FVector(0.0f, 100.0f * Metre, 0.0f));
 	if (!TestNotNull(TEXT("set-up: a free Gatekeeper"), Free))
 	{
@@ -2350,6 +2375,7 @@ bool FCataclysmGatekeeperTakenCalledImpsFollowTheThrallRule::RunTest(const FStri
 			++FreeCalled;
 			TestEqual(TEXT("CONTROL: a free Gatekeeper's called Imp has the floor's figure"),
 					  Imp->GetStartingAttackDamage(), FloorsFigure, 0.01f);
+			TestEqual(TEXT("CONTROL: and the floor's health"), Imp->GetStartingMaxHealth(), FloorsHealth, 0.01f);
 		}
 	}
 	TestEqual(TEXT("set-up: the free Gatekeeper called its designed number of Imps"), FreeCalled,
@@ -2380,10 +2406,15 @@ bool FCataclysmGatekeeperTakenCalledImpsFollowTheThrallRule::RunTest(const FStri
 		return false;
 	}
 	const float ThrallsFigure = AsAThrallsImp.AttackDamage;
+	const float ThrallsHealth = AsAThrallsImp.Health;
 	if (!TestTrue(FString::Printf(TEXT("set-up: the thrall rule's figure (%.3f) is above 0 and is not the floor's "
 									   "(%.3f), so the two can be told apart"),
 								  ThrallsFigure, FloorsFigure),
-				  ThrallsFigure > 0.0f && !FMath::IsNearlyEqual(ThrallsFigure, FloorsFigure, 0.01f)))
+				  ThrallsFigure > 0.0f && !FMath::IsNearlyEqual(ThrallsFigure, FloorsFigure, 0.01f))
+		|| !TestTrue(FString::Printf(TEXT("set-up: the thrall rule's health (%.1f) is above 0 and is not the floor's "
+										  "(%.1f), so the two can be told apart"),
+									 ThrallsHealth, FloorsHealth),
+					 ThrallsHealth > 0.0f && !FMath::IsNearlyEqual(ThrallsHealth, FloorsHealth, 0.01f)))
 	{
 		return false;
 	}
@@ -2403,9 +2434,101 @@ bool FCataclysmGatekeeperTakenCalledImpsFollowTheThrallRule::RunTest(const FStri
 				  Imp->GetStartingAttackDamage(), ThrallsFigure, 0.01f);
 		const float Damage = CalledImpAttackDamageOf(Imp);
 		TestTrue(FString::Printf(TEXT("and its attack damage is above 0 (%.2f)"), Damage), Damage > 0.0f);
+		TestEqual(TEXT("**and the thrall rule's health, as its starting maximum**"), Imp->GetStartingMaxHealth(),
+				  ThrallsHealth, 0.01f);
+		TestEqual(TEXT("and its maximum is that figure"),
+				  Imp->GetAbilitySystemComponent()->GetNumericAttribute(UCataclysmVitalAttributeSet::GetMaxHealthAttribute()),
+				  ThrallsHealth, 0.01f);
+		TestEqual(TEXT("its current health is its maximum"), HealthOf(Imp), ThrallsHealth, 0.01f);
 	}
 	TestEqual(TEXT("set-up: the taken Gatekeeper called its designed number of Imps"), TakenCalled,
 			  Gatekeeper_t::CallTheDamnedCount);
+	return true;
+}
+
+/**
+ * A called Imp on a dungeon floor arrives at the health the floor builds an Imp with, maximum and current. Issue #3040;
+ * the owner, 2026-12-02: "Scale their health too."
+ *
+ * WHY IT EXISTS. Call the Damned handed `SetHealth` the maximum the Imp arrived with, which is the vital attribute set's
+ * starting 100, so a called Imp had 100 health on every floor while the floor's own Imps scale with its score.
+ *
+ * THE CONTROLS: a bare Imp arrives with the vital set's 100, and the floor builds a Common Imp a maximum that is not
+ * 100. Without the second, a called Imp left at 100 could pass by the two figures being equal.
+ */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(
+	FCataclysmGatekeeperCalledImpsTakeTheFloorsHealth,
+	"Cataclysm.Gatekeeper.ACalledImpOnAFloorArrivesAtTheHealthTheFloorBuildsAnImpWith",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmGatekeeperCalledImpsTakeTheFloorsHealth::RunTest(const FString&)
+{
+	using namespace CataclysmGatekeeperTest;
+	using Gatekeeper_t = ACataclysmGatekeeperCharacter;
+
+	UWorld* World = MakeWorldThatHasBegunPlay();
+	if (!World)
+	{
+		AddError(TEXT("could not make a world"));
+		return false;
+	}
+	ON_SCOPE_EXIT { TearDown(World); };
+
+	ACataclysmDungeonGameMode* Floor = World->SpawnActor<ACataclysmDungeonGameMode>();
+	if (!TestNotNull(TEXT("set-up: a dungeon game mode"), Floor))
+	{
+		return false;
+	}
+	const FGameplayAttribute MaxHealth = UCataclysmVitalAttributeSet::GetMaxHealthAttribute();
+
+	// --- THE CONTROLS ----------------------------------------------------------------------------------------------
+	FActorSpawnParameters Spawn;
+	Spawn.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+	const ACataclysmImpCharacter* Bare = World->SpawnActor<ACataclysmImpCharacter>(
+		ACataclysmImpCharacter::StaticClass(), FVector(0.0f, 5000.0f, 0.0f), FRotator::ZeroRotator, Spawn);
+	ACataclysmEnemyCharacter* FloorImp = World->SpawnActor<ACataclysmEnemyCharacter>(
+		ACataclysmDungeonGameMode::ClassFor(ECataclysmDungeonCreature::Imp), FVector(0.0f, -5000.0f, 0.0f),
+		FRotator::ZeroRotator, Spawn);
+	if (!TestNotNull(TEXT("set-up: a bare Imp"), Bare) || !TestNotNull(TEXT("set-up: an Imp for the floor to build"),
+																	   FloorImp))
+	{
+		return false;
+	}
+	Floor->ApplyDesignedStats(FloorImp, ECataclysmDungeonCreature::Imp, /*FixedRung=*/0);
+	const float Arrives = Bare->GetAbilitySystemComponent()->GetNumericAttribute(MaxHealth);
+	const float FloorsMaximum = FloorImp->GetAbilitySystemComponent()->GetNumericAttribute(MaxHealth);
+	TestEqual(TEXT("CONTROL: a bare Imp arrives with the vital set's starting 100"), Arrives, 100.0f, 0.01f);
+	if (!TestTrue(FString::Printf(TEXT("CONTROL: the floor builds a Common Imp a maximum (%.1f) that is not 100"),
+								  FloorsMaximum),
+				  FloorsMaximum > 0.0f && !FMath::IsNearlyEqual(FloorsMaximum, 100.0f, 0.01f)))
+	{
+		return false;
+	}
+
+	// --- THE CALLED IMPS ------------------------------------------------------------------------------------------
+	ACataclysmGatekeeperCharacter* Boss = SpawnGatekeeper(World, FVector::ZeroVector);
+	if (!TestNotNull(TEXT("set-up: a Gatekeeper"), Boss))
+	{
+		return false;
+	}
+	Boss->UseEnemyAbility(Gatekeeper_t::CallTheDamnedAbility, nullptr, Boss->GetActorLocation());
+
+	int32 Called = 0;
+	for (const TWeakObjectPtr<ACataclysmImpCharacter>& Weak : Boss->CalledImps)
+	{
+		const ACataclysmImpCharacter* Imp = Weak.Get();
+		if (!Imp)
+		{
+			continue;
+		}
+		++Called;
+		TestEqual(TEXT("**a called Imp's maximum health is the floor Imp's**"),
+				  Imp->GetAbilitySystemComponent()->GetNumericAttribute(MaxHealth), FloorsMaximum, 0.01f);
+		TestEqual(TEXT("**and it arrives at it, its current health the same**"), HealthOf(Imp), FloorsMaximum, 0.01f);
+		TestEqual(TEXT("and its starting maximum is the floor Imp's, so a rung change rewrites it"),
+				  Imp->GetStartingMaxHealth(), FloorImp->GetStartingMaxHealth(), 0.01f);
+	}
+	TestEqual(TEXT("set-up: one cast called its designed number of Imps"), Called, Gatekeeper_t::CallTheDamnedCount);
 	return true;
 }
 

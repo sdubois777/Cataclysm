@@ -1539,6 +1539,12 @@ public:
 	virtual float CalledImpAttackDamage(const ACataclysmEnemyCharacter& Imp) const override;
 
 	/**
+	 * The health of an Imp a creature calls on this floor, from the same figures as `CalledImpAttackDamage`, and the
+	 * fixed `ImpHealth` when a table is missing. Issue #3040; the owner, 2026-12-02: "Scale their health too."
+	 */
+	virtual float CalledImpHealth(const ACataclysmEnemyCharacter& Imp) const override;
+
+	/**
 	 * Makes one creature belong to the Cataclysm that sent the dungeon being walked: its `DamageType` becomes
 	 * `FCataclysmDungeonFloorRules::CreatureDamageTypeFor(DungeonCataclysm)`, so its blows meet that Cataclysm's
 	 * resistance, a player's "damage against" that Cataclysm reads it, and a draw of its modifiers made after this pools

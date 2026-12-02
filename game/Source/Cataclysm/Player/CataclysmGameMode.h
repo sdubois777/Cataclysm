@@ -526,6 +526,14 @@ public:
 	 */
 	virtual float CalledImpAttackDamage(const ACataclysmEnemyCharacter& /*Imp*/) const { return ImpAttackDamage; }
 
+	/**
+	 * The health an Imp a creature calls during play is given, before its rung's scale: what `SetHealth` is handed.
+	 * Issue #3040; the owner, 2026-12-02: "Scale their health too." The same shape as `CalledImpAttackDamage`: the
+	 * sandbox's fixed `ImpHealth` here, the one the sandbox's own Imps are given, and on a dungeon floor what the floor
+	 * builds an Imp of that rung with. A TAKEN Gatekeeper's Imps are given the thrall rule's figure instead.
+	 */
+	virtual float CalledImpHealth(const ACataclysmEnemyCharacter& /*Imp*/) const { return ImpHealth; }
+
 	// ----------------------------------------------------------------------
 	// WHICH ENCOUNTER THE SANDBOX IS. Issue #525.
 	//

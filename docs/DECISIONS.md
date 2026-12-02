@@ -2,11 +2,11 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
-## 2026-12-02 — The Gatekeeper's called Imps are given an attack damage: the floor's for an Imp, the sandbox's in the sandbox, and the thrall rule's when the Gatekeeper is taken (#3040)
+## 2026-12-02 — The Gatekeeper's called Imps are given an attack damage and a health: the floor's for an Imp, the sandbox's in the sandbox, and the thrall rule's when the Gatekeeper is taken (#3040)
 
 **Affects:** `ACataclysmGatekeeperCharacter::UseEnemyAbility`, Call the Damned (`CataclysmGatekeeperCharacter.cpp`);
-`ACataclysmGameMode::CalledImpAttackDamage` (`CataclysmGameMode.h`); its override
-`ACataclysmDungeonGameMode::CalledImpAttackDamage` (`CataclysmDungeonGameMode.h` and `.cpp`);
+`ACataclysmGameMode::CalledImpAttackDamage` and `CalledImpHealth` (`CataclysmGameMode.h`); their overrides
+`ACataclysmDungeonGameMode::CalledImpAttackDamage` and `CalledImpHealth` (`CataclysmDungeonGameMode.h` and `.cpp`);
 `CataclysmGatekeeperTests.cpp`.
 
 **The fault, found by reading.** Call the Damned gave the Imps it spawned a team, a commander when taken, a damage type
@@ -15,40 +15,52 @@ and a starting maximum, and never called `SetAttackDamage`. `ACataclysmEnemyChar
 (`UCataclysmCombatAttributeSet`'s constructor). `UCataclysmSkillEffects::ApplyHit` prices a creature's blow from that
 attribute through `WeaponDamageOf` and returns 0 for a blow worth 0. Nothing else writes a called Imp's attack damage:
 the floor's `GiveTheDungeonsCataclysm` is reached only through `ApplyDesignedStats`, and no spawn hook stamps a
-creature the floor did not place. So a Gatekeeper's Imps swiped for nothing.
+creature the floor did not place. So a Gatekeeper's Imps swiped for nothing. The starting maximum it gave them was the
+maximum they arrived with, the vital attribute set's starting `InitMaxHealth(100.0f)`, so their health was 100 on every
+floor.
 
 **The rulings, by the coordinating session, 2026-12-02, as given:**
 
 1. Tier: the world's tier. CONFIRMED.
 2. Rung: Common, no modifiers. CONFIRMED.
 3. Damage only, health unchanged: CONFIRMED for this change. "Record finding (1) in your DECISIONS entry as an open
-   point, with the reason: called Imps keep 100 health while floor Imps scale."
+   point, with the reason: called Imps keep 100 health while floor Imps scale." **Overruled for health by the owner
+   the same day; see 6.**
 4. "A taken Gatekeeper's Imps: they FOLLOW THE THRALL RULE (ThrallStartingFiguresFor), because they fight for the
    player and should scale as the thrall that called them does. Only if that function cannot give an Imp's figure
    without new code beyond a call: use the floor figure, and say so in the PR body under 'Not covered'. Add or extend a
    test for whichever path you build."
 5. The sandbox keeps its fixed figure. CONFIRMED.
+6. **The owner, 2026-12-02: "Scale their health too."** The coordinating session's reading: called Imps get the floor
+   Imp's health as well as its damage, from the same figures (Common, at the world's tier). A taken Gatekeeper's Imps
+   get the thrall rule's health, as their damage does. The starting maximum stays, set through `SetHealth` so a rung
+   change still rewrites it.
 
 **What was built.**
 
-- **A free Gatekeeper on a dungeon floor:** each Imp gets the figure `ApplyDesignedStats` builds an Imp with. That is
-  `UCataclysmEnemyStrength::StartingFiguresFor` for the Imp's archetype row, at its own rung (Common), on
-  `UCataclysmEnemyScore::FloorFor(this, DifficultyTierIn(this))`. When a table is missing, the fallback is the kind's
-  fixed `ImpAttackDamage`, as for floor Imps.
-- **With no dungeon game mode (the sandbox):** the sandbox's own `ImpAttackDamage`.
+- **A free Gatekeeper on a dungeon floor:** each Imp gets the health and the attack damage `ApplyDesignedStats` builds
+  an Imp with. That is `UCataclysmEnemyStrength::StartingFiguresFor` for the Imp's archetype row, at its own rung
+  (Common), on `UCataclysmEnemyScore::FloorFor(this, DifficultyTierIn(this))`. When a table is missing, the fallback is
+  the kind's fixed `ImpHealth` and `ImpAttackDamage`, as for floor Imps.
+- **With no dungeon game mode (the sandbox):** the sandbox's own `ImpAttackDamage`, by ruling 5. **Its own `ImpHealth`
+  too, a judgement:** ruling 5 was given for the damage, and the sandbox's own Imps are given both of its figures.
 - **A taken Gatekeeper** (`UCataclysmCommand::CommanderOf` set, the same test the `SetOwner` branch makes): the thrall
-  rule's figure. The function ruling 4 names is `UCataclysmEnemyStrength::ThrallFiguresFor`, the one
+  rule's health and attack damage. The function ruling 4 names is `UCataclysmEnemyStrength::ThrallFiguresFor`, the one
   `UCataclysmCommand::Subjugate` gives a thrall its figures from. It is called for the Imp's archetype row at
   `ACataclysmMinion::LevelOfSummonerFor` of the Gatekeeper's commander, with the same three tables. It needed a call
-  and nothing more. When it answers false, because a table is missing, the floor's figure stands.
-- The damage alone in every case: no rung is rolled, no modifiers are drawn, and health is not touched.
+  and nothing more. When it answers false, because a table is missing, the floor's figures stand. `Subjugate`'s
+  commander health multiplier (`SetCommanderHealthMultiplier`) is not applied to a called Imp: the ruling names
+  `ThrallFiguresFor`, and a called Imp is the thrall's and not the commander's minion.
+- **The order is the one `ApplyDesignedStats` and `Subjugate` use:** `SetHealth`, then `SetAttackDamage`. `SetHealth`
+  stores the figure as the creature's starting maximum and `ApplyStartingAttributes` writes the maximum and then the
+  current health, because the vital set clamps health to the maximum. So a rung change rewrites the maximum from it,
+  as the 2026-09-30 sweep that Famished Beasts' proof Pa started requires.
+- No rung is rolled and no modifiers are drawn.
 - The game mode is found by walking the level first (`ACataclysmDungeonGameMode::InWorld`), because a test world has
   no authority game mode; then the authority game mode; then `ACataclysmGameMode`'s class defaults.
 
-**Open point (1), recorded by ruling 3.** Called Imps keep 100 health while floor Imps scale. `SetHealth` is handed
-the Imp's own maximum, which is the vital attribute set's starting `InitMaxHealth(100.0f)`, so a called Imp's health
-is not built from the floor's score or from the thrall rule. The reason it stays here: this change is damage only, and
-`Cataclysm.Gatekeeper.ACalledImpHasAStartingMaximumSoARungChangeRewritesIt` pins a called Imp's health to a bare Imp's.
+**Open point (1): ruled by the owner 2026-12-02: scale health too.** It was recorded under ruling 3 as "called Imps
+keep 100 health while floor Imps scale". It is closed by ruling 6, built above.
 
 **Finding (2), traced by reading; decided by the coordinating session on 2026-12-02 and filed as #3051.** The
 per-beat rules that walk every creature in the world already reach a free called Imp, so nothing is needed there. The
@@ -56,14 +68,14 @@ placement rules, and the rules that walk `FloorEnemies` only, miss called Imps a
 Imps to `FloorEnemies` would change floor clears and living counts, so it needs its own design (#3051). These are the
 things a floor gives the creatures it places, and whether a called Imp misses them. A called Imp is never added to
 `FloorEnemies`. Line numbers
-are in `CataclysmDungeonGameMode.cpp` on this branch.
+are in `CataclysmDungeonGameMode.cpp` at 6097a8d3f.
 
 *At placement (`SpawnPlacedCreature`, 2672, and the population loop around it):*
 
 - `ApplyDesignedStats` (2716):
   - Rarity rung roll: **missed.** Called Imps stay Common by ruling 2.
-  - Health and armour from the floor's score: **missed.** Open point (1) covers health. The Imp is designed with no
-    armour.
+  - Health from the floor's score: **given since ruling 6.** Armour: **missed**; the Imp is designed with
+    no armour.
   - Modifier draw `DrawModifiersForRarity`: **missed.** A Common creature draws none, by ruling 2.
   - `GiveTheDungeonsCataclysm`: **not missed in effect.** The Gatekeeper copies its own `DamageType`.
 - `Chaos_Illusory_Enemies`, `SetIsAnIllusion` (2734-2740): **missed.**
@@ -111,18 +123,27 @@ traced further.
 *Rules that set one creature they make themselves:* Grave Tide, Soul Harvest, Nothing Is Forgotten, Vengeful Wraiths,
 Carrion Feast, Famished Beasts, the Cursed Abomination and Abyssal Rifts' hunters. They do not concern a called Imp.
 
-**Tests.** Two Unreal tests were written before the fix, and the third with the thrall path:
+**Tests.** Two Unreal tests were written before the fix, the third with the thrall path, and the fourth with ruling 6:
 
 - `Cataclysm.Gatekeeper.ACalledImpHasAnAttackDamageAndItsSwipeTakesThePlayersHealth`
 - `Cataclysm.Gatekeeper.ACalledImpOnAFloorHasTheAttackDamageTheFloorBuildsAnImpWith`
-- `Cataclysm.Gatekeeper.ATakenGatekeepersCalledImpHasTheThrallRulesAttackDamageAndAFreeOnesTheFloors`
+- `Cataclysm.Gatekeeper.ATakenGatekeepersCalledImpHasTheThrallRulesFiguresAndAFreeOnesTheFloors` (renamed from
+  `...HasTheThrallRulesAttackDamageAndAFreeOnesTheFloors`; it now checks the thrall rule's health as well)
+- `Cataclysm.Gatekeeper.ACalledImpOnAFloorArrivesAtTheHealthTheFloorBuildsAnImpWith`
+
+**A test that changes.** `Cataclysm.Gatekeeper.ACalledImpHasAStartingMaximumSoARungChangeRewritesIt` held a called
+Imp's maximum to a bare Imp's, the vital set's starting 100. The owner, 2026-12-02: "Scale their health too." It now
+runs on a floor and holds the maximum to the one the floor builds a Common Imp with, checks first that this figure is
+not 100, and still checks that a rung up rewrites the maximum, now to the floor Imp's own maximum at the same rung.
 
 **Python evidence (no Unreal build and no Unreal run when this was written).** The narrow set was 83 files: every file
 in `tools/tests` and `sim/tests` that names one of the edited C++ files, every one that globs the whole C++ tree, and
 `test_a_cpp_file_reaches_the_header_of_every_type_it_qualifies.py`, `test_imp_matches_the_model.py` and
 `test_enemy_rebalance_port.py`. Its result was `1182 passed, 3 skipped in 99.85s`. Its junit file read
 `tests="1185" failures="0" errors="0" skipped="3"`. After a later comment-only edit to `CataclysmGameMode.h`, the 11
-files naming that header printed `383 passed in 36.63s`. `python -m ruff check .` printed `All checks passed!`.
+files naming that header printed `383 passed in 36.63s`. `python -m ruff check .` printed `All checks passed!`. With
+ruling 6 built, the same 83 files printed `1182 passed, 3 skipped in 106.30s`, and their junit file read
+`tests="1185" failures="0" errors="0" skipped="3"`.
 
 The Unreal window follows, recorded with the pull request.
 
