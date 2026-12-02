@@ -142,7 +142,11 @@ SHAPE_PARAMS: dict[str, tuple[str, ...]] = {
                    "TrapBlastRadius",
                    # Armor Piercing Bolt's share of armour ignored joined with
                    # slice WS4a (issue #2972). No enemy ability uses it.
-                   "ArmourIgnored"),
+                   "ArmourIgnored",
+                   # Worldbreaker's channel, the caster held while the use
+                   # waits out its delay, joined with slice WS4d (issue #2972).
+                   # No enemy ability uses it.
+                   "HoldsDuringDelay"),
     # `Interval` joined on 2026-09-02 with the Spear's Held Fast, which is
     # the first self buff that repeats. No enemy ability states it yet.
     # `HoldsFervour` joined on 2026-11-24 with slice DS3 (the Death draft's N8,
@@ -180,7 +184,11 @@ SHAPE_PARAMS: dict[str, tuple[str, ...]] = {
                  "LeavesTrapsInARing", "RingRadius", "TrapBlastRadius",
                  "TriggerRadius", "ArmingSeconds", "TrapAilment",
                  "TrapAilmentMagnitude", "TrapMagnitudeWhileBuffRuns",
-                 "TrapsGoOffAtEnd"),
+                 "TrapsGoOffAtEnd",
+                 # Shield Wall's shelter behind the wall the buff raises,
+                 # joined the same day with slice WS4d (issue #2972). No enemy
+                 # ability uses it.
+                 "WallSheltersPercent"),
     # `MaxTargets` JOINED ON 2026-09-01, and the engine had always read it: all
     # three movement modes that hit anything hand it straight to the targeting
     # search. The Spear's Nail Down impales "the first enemy you reach" where the

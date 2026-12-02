@@ -6,6 +6,7 @@
 
 #include "AbilitySystem/CataclysmAbilitySystemComponent.h"
 #include "AbilitySystem/CataclysmAilments.h"
+#include "AbilitySystem/CataclysmAreaShareOnAllies.h"
 #include "AbilitySystem/CataclysmClassResourceAttributeSet.h"
 #include "AbilitySystem/CataclysmCombatAttributeSet.h"
 #include "AbilitySystem/CataclysmDamageCalculation.h"
@@ -23,6 +24,7 @@
 #include "AbilitySystem/CataclysmTargeting.h"
 #include "AbilitySystem/CataclysmTaunt.h"
 #include "AbilitySystem/CataclysmTeams.h"
+#include "AbilitySystem/CataclysmTerrain.h"
 #include "AbilitySystem/CataclysmTriggeredSkill.h"
 #include "AbilitySystem/CataclysmVitalAttributeSet.h"
 #include "AbilitySystem/CataclysmWeaponSkills.h"
@@ -33,6 +35,7 @@
 #include "Player/CataclysmPlayerState.h"
 #include "Tests/CataclysmTestWorld.h"
 #include "Components/BoxComponent.h"
+#include "Components/InstancedStaticMeshComponent.h"
 #include "Components/SphereComponent.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
@@ -4606,6 +4609,154 @@ bool FCataclysmWarSkillsUnchainedFuryTest::RunTest(const FString&)
 }
 
 // ---------------------------------------------------------------------------
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmWarSkillsUnchainedFuryRefusalsTest,
+	"Cataclysm.WarSkills.UnchainedFuryAddsNothingToATickToAShareStruckAtAnAllyOrToAUseCastByAnother",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * THE THREE KINDS OF HIT `UCataclysmSkillEffects::ApplyHit` REFUSES UNCHAINED FURY'S BONUS, each struck once by a fighter
+ * under the rage and once by a plain one, on targets of their own: (1) a damage-over-time tick; (2) a share of an area
+ * skill's blow struck at an ally, marked by `UCataclysmAreaShareOnAllies::MarkAsShare`, as every share in the game is;
+ * and (3) a use cast in the fighter's name by another (`FCataclysmHitDelivery::CastBy`). Each sends and takes exactly
+ * what the plain fighter's same hit does. THE CONTROL, struck first, is an ordinary blow: the raging fighter's sends
+ * 10000 (10% of its 100000 maximum health) more than the plain one's, so a refusal is not a bonus that never applies.
+ *
+ * THE DELIVERIES ARE BUILT HERE, a judgement of the writing session: no tick in the game reaches `ApplyHit` (every one
+ * is dealt through `ApplyDirectDamage`), and the real callers of the other two (`ShareTheBlowWithAllies`, which is
+ * protected, and a gadget's or a trap's cast) need a player and its machines. Each flag is set as those callers set it.
+ */
+bool FCataclysmWarSkillsUnchainedFuryRefusalsTest::RunTest(const FString&)
+{
+	using namespace CataclysmWarSkillsTest;
+	UWorld* World = MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a world"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+	const float Apart = 40.0f * WarSkillsMetre;
+	const FVector RagingHome = FVector::ZeroVector;
+	const FVector PlainHome(0.0f, Apart, 0.0f);
+	FWarSkillsFighter Raging(World, RagingHome);
+	FWarSkillsFighter Plain(World, PlainHome);
+
+	// EACH CHECK STRIKES A TARGET OF ITS OWN, at the same place beside each fighter, so the two blows of one check meet
+	// the same distance and the same defences. The control (0), the tick (1) and the use cast by another (2) strike a
+	// creature each; the share (3) strikes an ally of each fighter's.
+	const FVector Beside[] = {FVector(2.0f * WarSkillsMetre, 0.0f, 0.0f), FVector(0.0f, 2.0f * WarSkillsMetre, 0.0f),
+							  FVector(-2.0f * WarSkillsMetre, 0.0f, 0.0f), FVector(0.0f, -2.0f * WarSkillsMetre, 0.0f)};
+	ACataclysmEnemyCharacter* RagingsCreature[3] = {};
+	ACataclysmEnemyCharacter* PlainsCreature[3] = {};
+	bool bCreaturesMade = true;
+	for (int32 Check = 0; Check < 3; ++Check)
+	{
+		RagingsCreature[Check] = WarSkillsMonsterAt(World, RagingHome + Beside[Check], NAME_None);
+		PlainsCreature[Check] = WarSkillsMonsterAt(World, PlainHome + Beside[Check], NAME_None);
+		bCreaturesMade = bCreaturesMade && RagingsCreature[Check] && PlainsCreature[Check];
+	}
+	FWarSkillsFighter RagingsAlly(World, RagingHome + Beside[3]);
+	FWarSkillsFighter PlainsAlly(World, PlainHome + Beside[3]);
+	AActor* Another = World->SpawnActor<AActor>(FVector(0.0f, -Apart, 0.0f), FRotator::ZeroRotator);
+	if (!TestTrue(TEXT("set-up: two fighters, six creatures, two allies and the other caster"),
+				  Raging.IsUsable() && Plain.IsUsable() && bCreaturesMade && RagingsAlly.IsUsable()
+					  && PlainsAlly.IsUsable() && Another))
+	{
+		return false;
+	}
+	Raging.Set(UCataclysmCombatAttributeSet::GetCritChanceAttribute(), 0.0f);
+	Plain.Set(UCataclysmCombatAttributeSet::GetCritChanceAttribute(), 0.0f);
+	RagingsAlly.Set(UCataclysmCombatAttributeSet::GetEvasionAttribute(), 0.0f);
+	RagingsAlly.Set(UCataclysmCombatAttributeSet::GetBlockChanceAttribute(), 0.0f);
+	PlainsAlly.Set(UCataclysmCombatAttributeSet::GetEvasionAttribute(), 0.0f);
+	PlainsAlly.Set(UCataclysmCombatAttributeSet::GetBlockChanceAttribute(), 0.0f);
+
+	UCataclysmSelfBuffSkill* Rage =
+		Raging.Grant<UCataclysmSelfBuffSkill>(ECataclysmAbilitySlot::Support, UnchainedFuryCell, TEXT("Unchained Fury"));
+	if (!TestTrue(TEXT("Unchained Fury is cast"), Rage && Raging.Use(Rage) && Rage->IsActive()))
+	{
+		return false;
+	}
+	TestEqual(TEXT("set-up: each hit of the raging fighter's carries 10% of 100000"),
+			  UCataclysmSelfBuffSkill::HitBonusOfMaximumHealthFor(Raging.System), 10000.0f, 0.01f);
+
+	const FGameplayTagContainer Fist = UCataclysmSkillShapes::TagsFromCell(TEXT("Item.Weapon.Fist, Element.War, Slot.Heavy"));
+	const auto Strike = [&Fist](const FWarSkillsFighter& Fighter, AActor* Target, const FCataclysmHitDelivery& Delivery)
+	{
+		return UCataclysmSkillEffects::ApplyHit(Fighter.Actor, Target, 100.0f, Fist, Delivery);
+	};
+	// ONE KIND'S TWO BLOWS, the raging fighter's and the plain one's: the same figure sent and the same health taken.
+	const auto NoBonusFor = [this](const TCHAR* Kind, float RagingSent, float PlainSent, float RagingLost,
+								   float PlainLost)
+	{
+		if (!TestTrue(FString::Printf(TEXT("set-up: the plain fighter's %s sends and takes something (%.2f sent, %.2f "
+										   "taken)"), Kind, PlainSent, PlainLost),
+					  PlainSent > 0.0f && PlainLost > 0.0f))
+		{
+			return;
+		}
+		TestEqual(*FString::Printf(TEXT("%s from the raging fighter sends what the plain fighter's sends (%.2f against "
+									   "%.2f)"), Kind, RagingSent, PlainSent),
+				  RagingSent, PlainSent, 0.01f);
+		TestEqual(*FString::Printf(TEXT("and %s from the raging fighter takes what the plain fighter's takes (%.2f "
+									   "against %.2f)"), Kind, RagingLost, PlainLost),
+				  RagingLost, PlainLost, 0.01f);
+	};
+
+	// THE CONTROL: AN ORDINARY BLOW CARRIES THE BONUS.
+	const FCataclysmHitDelivery Ordinary;
+	const float RagingSent = Strike(Raging, RagingsCreature[0], Ordinary);
+	const float PlainSent = Strike(Plain, PlainsCreature[0], Ordinary);
+	const float RagingLost = WarSkillsHealthLost(RagingsCreature[0]);
+	const float PlainLost = WarSkillsHealthLost(PlainsCreature[0]);
+	if (!TestTrue(FString::Printf(TEXT("set-up: the plain ordinary blow sends and takes something (%.2f sent, %.2f "
+									   "taken)"), PlainSent, PlainLost),
+				  PlainSent > 0.0f && PlainLost > 0.0f))
+	{
+		return false;
+	}
+	TestEqual(*FString::Printf(TEXT("control: the raging ordinary blow sends 10000 more than the plain one (%.2f against "
+								   "%.2f)"), RagingSent, PlainSent),
+			  RagingSent - PlainSent, 10000.0f, 0.5f);
+	TestEqual(*FString::Printf(TEXT("control: and its extra loss is 100 times the plain blow's (%.2f against %.2f)"),
+							  RagingLost, PlainLost),
+			  (RagingLost - PlainLost) / PlainLost, 100.0f, 0.5f);
+
+	// (1) A TICK.
+	FCataclysmHitDelivery Tick;
+	Tick.bIsDamageOverTime = true;
+	const float RagingTickSent = Strike(Raging, RagingsCreature[1], Tick);
+	const float PlainTickSent = Strike(Plain, PlainsCreature[1], Tick);
+	NoBonusFor(TEXT("a tick"), RagingTickSent, PlainTickSent, WarSkillsHealthLost(RagingsCreature[1]),
+			   WarSkillsHealthLost(PlainsCreature[1]));
+
+	// (2) A SHARE OF AN AREA SKILL'S BLOW STRUCK AT AN ALLY, half the blow.
+	FCataclysmHitDelivery Share;
+	UCataclysmAreaShareOnAllies::MarkAsShare(Share, 50.0f);
+	const float RagingShareSent = Strike(Raging, RagingsAlly.Actor, Share);
+	const float PlainShareSent = Strike(Plain, PlainsAlly.Actor, Share);
+	NoBonusFor(TEXT("a share struck at an ally"), RagingShareSent, PlainShareSent, 100000.0f - RagingsAlly.Health(),
+			   100000.0f - PlainsAlly.Health());
+	TestEqual(*FString::Printf(TEXT("and the share is half the plain ordinary blow (%.2f against %.2f)"), PlainShareSent,
+							  PlainSent),
+			  PlainShareSent, PlainSent * 0.5f, 0.01f);
+
+	// (3) A USE CAST IN THE FIGHTER'S NAME BY ANOTHER.
+	FCataclysmHitDelivery CastByAnother;
+	CastByAnother.CastBy = Another;
+	const float RagingCastSent = Strike(Raging, RagingsCreature[2], CastByAnother);
+	const float PlainCastSent = Strike(Plain, PlainsCreature[2], CastByAnother);
+	NoBonusFor(TEXT("a use cast by another"), RagingCastSent, PlainCastSent, WarSkillsHealthLost(RagingsCreature[2]),
+			   WarSkillsHealthLost(PlainsCreature[2]));
+
+	// AND THE RAGE STILL RAN THROUGH ALL THREE, so none was refused because it had ended.
+	TestTrue(TEXT("the rage is still running after the three"), Rage->IsActive());
+	TestEqual(TEXT("and each hit of the raging fighter's still carries 10000"),
+			  UCataclysmSelfBuffSkill::HitBonusOfMaximumHealthFor(Raging.System), 10000.0f, 0.01f);
+	return true;
+}
+
+// ---------------------------------------------------------------------------
 // Slice WS4c (issue #2972, 2026-11-29): Skull Splitter, Vanishing Trap, Death by a Thousand Cuts and Bladestorm, with the
 // WS4 plan's pieces P9 and P15 to P20.
 // ---------------------------------------------------------------------------
@@ -5516,6 +5667,856 @@ bool FCataclysmWarSkillsBladestormTest::RunTest(const FString&)
 	TestEqual(TEXT("the enemy outside the melee range is untouched"), WarSkillsHealthLost(OutOfReach), 0.0f, 0.01f);
 	TestEqual(TEXT("control of the cap: one stack leaves its creature at 20%"),
 			  PlainSpunSystem->ArmourRemovedPercentNow(), 20.0f, 0.01f);
+	return true;
+}
+
+// ---------------------------------------------------------------------------
+// The War weapon skills' slice WS4d (issue #2972, 2026-11-29): Worldbreaker (P21), Smoke Bomb (P14), Shield Wall (P13)
+// and Whirlwind of Steel.
+// ---------------------------------------------------------------------------
+
+namespace CataclysmWarSkillsTest
+{
+	/**
+	 * THE FOUR CELLS, AS `game/Data/WeaponSkills.csv` HOLDS THEM for `War_Warhammer_Ultimate`, `War_Dagger_Support`,
+	 * `War_Shield_Special` and `War_Whip_Ultimate`. `tools/tests/test_war_skills_ws4d.py` compares each with the
+	 * generated table's, because these tests read the cell and not the DataTable asset.
+	 */
+	const TCHAR* const WorldbreakerCell =
+		TEXT("Range=8; Radius=8; Speed=0; CastDelay=1.5; HoldsDuringDelay=1; ForcedMovement=Knockdown; "
+			 "ForcedMovementDuration=3; ArmourRemoved=100; ArmourRemovedDuration=6; GroundRadius=2; GroundDuration=10; "
+			 "GroundPercent=10");
+	const TCHAR* const SmokeBombCell =
+		TEXT("Duration=3; GroundRadius=5; GroundDuration=3; GroundPercent=33.3; Effect=Cripple; EffectMagnitude=40; "
+			 "EffectDuration=3; Grants=evasion:flat:20");
+	const TCHAR* const ShieldWallCell =
+		TEXT("Duration=8; Terrain=Wall; TerrainSize=4; TerrainDuration=8; WallSheltersPercent=50");
+	const TCHAR* const WhirlwindOfSteelCell =
+		TEXT("Radius=7; Angle=360; Duration=4; Interval=0.5; Ailment=Bleed; Effect=Cripple; EffectMagnitude=30; "
+			 "EffectDuration=1");
+
+	/** Worldbreaker's tags, from the same file. */
+	const TCHAR* const WorldbreakerTags =
+		TEXT("Item.Weapon.Warhammer, Element.War, Type.AOE.PointBlank, Type.AOE.Persistent, Keyword.CC, "
+			 "Stat.Defense.Armor, Slot.Ultimate");
+
+	/** The Cripple status's tag, as a skill row's `Effect=Cripple` names it. */
+	FGameplayTag WarSkillsCrippleTag()
+	{
+		return UCataclysmSkillShapes::StatusTagFor(TEXT("Cripple"));
+	}
+
+	/** How many ground zones `Owner` has standing in `World`. */
+	int32 WarSkillsZonesOf(UWorld* World, const AActor* Owner)
+	{
+		int32 Count = 0;
+		for (TActorIterator<ACataclysmGroundZone> It(World); It; ++It)
+		{
+			Count += It->GetOwner() == Owner && !It->IsActorBeingDestroyed() ? 1 : 0;
+		}
+		return Count;
+	}
+
+	/**
+	 * Move `World`'s clock on a twentieth of a second at a time until `Skill` is waiting out its `CastDelay` or has
+	 * ended, for at most `MostSeconds`, and answer how long that took: THE WIND-UP MEASURED, NOT ASSUMED, since a swing's
+	 * wind-up comes before the delay begins.
+	 */
+	float WarSkillsRunUntilTheDelayBegins(UWorld* World, const UCataclysmProjectileSkill* Skill, float MostSeconds)
+	{
+		const double Began = World->GetTimeSeconds();
+		const int32 MostSteps = FMath::CeilToInt(MostSeconds / 0.05f);
+		for (int32 Step = 0; Step < MostSteps && Skill->IsActive() && !Skill->IsWaitingOutItsCastDelay(); ++Step)
+		{
+			CataclysmTestWorld::RunClock(World, 0.05f);
+		}
+		return static_cast<float>(World->GetTimeSeconds() - Began);
+	}
+
+	/** What a blow of 100 from `Striker` lands on `Target`, through its defences, as `ApplyDirectDamage` resolves it. */
+	float WarSkillsLandedFrom(AActor* Striker, AActor* Target)
+	{
+		FCataclysmHitDelivery Plain;
+		Plain.bCannotCriticallyStrike = true;
+		FCataclysmDamageResult Resolved;
+		UCataclysmSkillEffects::ApplyDirectDamage(Striker, Target, 100.0f, Plain, &Resolved);
+		return Resolved.bEvaded ? -1.0f : Resolved.Landed();
+	}
+
+	/** Give `Minion` health to spare, the maximum first, which the pool is held to, so no blow here kills it. */
+	void WarSkillsHealthToSpare(ACataclysmMinion* Minion)
+	{
+		if (UCataclysmAbilitySystemComponent* Its = WarSkillsSystemOf(Minion))
+		{
+			Its->SetNumericAttributeBase(UCataclysmVitalAttributeSet::GetMaxHealthAttribute(), 100000.0f);
+			Its->SetNumericAttributeBase(UCataclysmVitalAttributeSet::GetHealthAttribute(), 100000.0f);
+		}
+	}
+
+	/** Fly `Shot` a sixtieth of a second at a time until it finishes, for at most ten seconds. */
+	void WarSkillsFlyOut(ACataclysmProjectile* Shot)
+	{
+		for (int32 Frame = 0; Frame < 600 && Shot && !Shot->bFinished; ++Frame)
+		{
+			Shot->Step(1.0f / 60.0f);
+		}
+	}
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmWarSkillsWS4dKeysParseTest,
+	"Cataclysm.WarSkills.TheWS4dKeysAreReadAndABadValueOrAMissingPartnerIsRefused",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * The four cells read with no error and say what their sentences say: Worldbreaker marks a point up to 8 m away, waits
+ * 1.5 s holding its caster, strikes 8 m round the point, knocks down for 3 s, removes all armour for 6 s and leaves a
+ * 2 m fissure for 10 s at 10% a second; Smoke Bomb lays a 5 m cloud for 3 s carrying a Cripple of 40 for 3 s, and grants
+ * one figure for its 3 s; Shield Wall raises a 4 m wall for 8 s sheltering 50%; Whirlwind of Steel spins 7 m all round
+ * for 4 s every half second, laying bleed and a Cripple of 30. Refused, each with its reason: both new keys' bad values,
+ * and each without its partner. THE CONTROL: a cell stating neither holds nobody and shelters nobody.
+ */
+bool FCataclysmWarSkillsWS4dKeysParseTest::RunTest(const FString&)
+{
+	using namespace CataclysmWarSkillsTest;
+	const auto Reads = [this](const TCHAR* Cell) -> FCataclysmSkillShapeParams
+	{
+		FString Error;
+		const FCataclysmSkillShapeParams Read = UCataclysmSkillShapes::ParseParams(Cell, &Error);
+		TestTrue(FString::Printf(TEXT("'%s' reads with no error (it said '%s')"), Cell, *Error),
+				 Read.bValid && Error.IsEmpty());
+		return Read;
+	};
+
+	const FCataclysmSkillShapeParams Breaker = Reads(WorldbreakerCell);
+	TestEqual(TEXT("Worldbreaker marks a point up to 8 m away"), Breaker.RangeCm, 800.0f, 0.01f);
+	TestEqual(TEXT("lands at once"), Breaker.SpeedCmPerSecond, 0.0f);
+	TestEqual(TEXT("after 1.5 seconds"), Breaker.CastDelaySeconds, 1.5f, 0.001f);
+	TestTrue(TEXT("holding its caster through them"), Breaker.bHoldsDuringDelay);
+	TestEqual(TEXT("strikes 8 m round the point"), Breaker.RadiusCm, 800.0f, 0.01f);
+	TestTrue(TEXT("knocks down"), Breaker.ForcedMovement.Equals(TEXT("Knockdown")));
+	TestEqual(TEXT("for 3 seconds"), Breaker.ForcedMovementDuration, 3.0f, 0.001f);
+	TestEqual(TEXT("removes all armour"), Breaker.ArmourRemovedPercent, 100.0f, 0.001f);
+	TestEqual(TEXT("for 6 seconds"), Breaker.ArmourRemovedSeconds, 6.0f, 0.001f);
+	TestEqual(TEXT("leaves a 2 m fissure"), Breaker.GroundRadiusCm, 200.0f, 0.01f);
+	TestEqual(TEXT("for 10 seconds"), Breaker.GroundDuration, 10.0f, 0.001f);
+	TestEqual(TEXT("at 10% a second"), Breaker.GroundPercent, 10.0f, 0.001f);
+
+	const FCataclysmSkillShapeParams Smoke = Reads(SmokeBombCell);
+	TestTrue(TEXT("Smoke Bomb leaves ground"), Smoke.LeavesGround());
+	TestEqual(TEXT("a cloud of 5 m"), Smoke.GroundRadiusCm, 500.0f, 0.01f);
+	TestEqual(TEXT("lasting 3 seconds"), Smoke.GroundDuration, 3.0f, 0.001f);
+	TestEqual(TEXT("as long as the buff"), Smoke.Duration, Smoke.GroundDuration, 0.001f);
+	TestTrue(TEXT("carrying Cripple"), Smoke.Effect.Equals(TEXT("Cripple")));
+	TestEqual(TEXT("of 40"), Smoke.EffectMagnitude, 40.0f, 0.001f);
+	TestEqual(TEXT("for 3 seconds"), Smoke.EffectDuration, 3.0f, 0.001f);
+	TestEqual(TEXT("and granting one figure"), Smoke.Grants.Num(), 1);
+
+	const FCataclysmSkillShapeParams Wall = Reads(ShieldWallCell);
+	TestTrue(TEXT("Shield Wall raises a wall"), Wall.Terrain.Equals(TEXT("Wall")));
+	TestEqual(TEXT("4 m long"), Wall.TerrainSizeCm, 400.0f, 0.01f);
+	TestEqual(TEXT("standing 8 seconds"), Wall.TerrainDuration, 8.0f, 0.001f);
+	TestEqual(TEXT("sheltering 50%"), Wall.WallSheltersPercent, 50.0f, 0.001f);
+
+	const FCataclysmSkillShapeParams Whirl = Reads(WhirlwindOfSteelCell);
+	TestEqual(TEXT("Whirlwind of Steel reaches 7 m"), Whirl.RadiusCm, 700.0f, 0.01f);
+	TestEqual(TEXT("all round"), Whirl.AngleDegrees, 360.0f, 0.01f);
+	TestEqual(TEXT("for 4 seconds"), Whirl.Duration, 4.0f, 0.001f);
+	TestEqual(TEXT("every half second"), Whirl.Interval, 0.5f, 0.001f);
+	TestTrue(TEXT("laying bleed"), Whirl.Ailment.Equals(TEXT("Bleed")));
+	TestTrue(TEXT("and Cripple"), Whirl.Effect.Equals(TEXT("Cripple")));
+	TestEqual(TEXT("of 30"), Whirl.EffectMagnitude, 30.0f, 0.001f);
+
+	const FCataclysmSkillShapeParams Plain =
+		UCataclysmSkillShapes::ParseParams(TEXT("Range=14; Radius=2; Speed=0; CastDelay=1"));
+	TestFalse(TEXT("control: a delayed cast stating no HoldsDuringDelay holds nobody"), Plain.bHoldsDuringDelay);
+	TestEqual(TEXT("control: and shelters nobody"), Plain.WallSheltersPercent, 0.0f);
+
+	const auto Refuses = [this](const TCHAR* Cell, const TCHAR* Reason)
+	{
+		FString Why;
+		const FCataclysmSkillShapeParams Read = UCataclysmSkillShapes::ParseParams(Cell, &Why);
+		TestFalse(FString::Printf(TEXT("'%s' is refused"), Cell), Read.bValid);
+		TestTrue(FString::Printf(TEXT("'%s' says '%s' (it said '%s')"), Cell, Reason, *Why), Why.Contains(Reason));
+	};
+	Refuses(TEXT("Range=8; Radius=8; Speed=0; CastDelay=1.5; HoldsDuringDelay=0"), TEXT("HoldsDuringDelay=0 must be 1"));
+	Refuses(TEXT("Range=8; Radius=8; Speed=0; CastDelay=1.5; HoldsDuringDelay=2"), TEXT("HoldsDuringDelay=2 must be 1"));
+	Refuses(TEXT("Range=8; Radius=8; Speed=0; HoldsDuringDelay=1"), TEXT("HoldsDuringDelay needs a CastDelay above nought"));
+	Refuses(TEXT("Duration=8; Terrain=Wall; TerrainSize=4; TerrainDuration=8; WallSheltersPercent=0"),
+			TEXT("WallSheltersPercent=0 must be above nought and below 100"));
+	Refuses(TEXT("Duration=8; Terrain=Wall; TerrainSize=4; TerrainDuration=8; WallSheltersPercent=100"),
+			TEXT("WallSheltersPercent=100 must be above nought and below 100"));
+	Refuses(TEXT("Duration=8; WallSheltersPercent=50"), TEXT("WallSheltersPercent needs Terrain=Wall"));
+	Refuses(TEXT("Duration=8; Terrain=Pit; TerrainSize=4; TerrainDuration=8; WallSheltersPercent=50"),
+			TEXT("WallSheltersPercent needs Terrain=Wall"));
+	return true;
+}
+
+// ---------------------------------------------------------------------------
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmWarSkillsWorldbreakerImpactTest,
+	"Cataclysm.WarSkills.WorldbreakerHoldsItsCasterOneAndAHalfSecondsThenKnocksDownStripsArmourAndOpensAFissureAtThePoint",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * THE WS4 PLAN'S LESSON 14, FIRST: a `Speed=0` Projectile after a `CastDelay` lays its knockdown, its armour removal and
+ * its ground. A fighter uses Worldbreaker's own cell aimed 6 m east. Before the cast it holds no cast. The swing's
+ * wind-up is MEASURED (the clock run until the delay begins, bounded); from there the caster IS HELD
+ * (`IsHoldingACast`, the static `PawnCannotWalk` asks), and NOTHING HAPPENS AT THE POINT: the creature on it is
+ * untouched at once and 1.4 s in, still held. The delay is measured to its end, about 1.5 s; then the creature on the
+ * point and one 6 m beyond it (inside the 8 m blast) are struck, knocked down, and carry 100% armour removed; a 2 m
+ * fissure of the caster's stands at the point for about 10 s; and the hold is over. A creature 9 m from the point, behind
+ * the caster, is untouched (THE FIRST CONTROL: it lands at the point, not round the caster). THE CONTROL OF THE KEY: a
+ * second fighter's same delayed cast without `HoldsDuringDelay` waits out its delay holding nobody.
+ */
+bool FCataclysmWarSkillsWorldbreakerImpactTest::RunTest(const FString&)
+{
+	using namespace CataclysmWarSkillsTest;
+	UWorld* World = MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a world"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+	const float ControlY = 60.0f * WarSkillsMetre;
+	FWarSkillsFighter Caster(World, FVector::ZeroVector);
+	FWarSkillsFighter Other(World, FVector(0.0f, ControlY, 0.0f));
+	const FVector Point(6.0f * WarSkillsMetre, 0.0f, 0.0f);
+	ACataclysmEnemyCharacter* OnThePoint = WarSkillsStillMonsterAt(World, Point);
+	ACataclysmEnemyCharacter* InTheBlast = WarSkillsStillMonsterAt(World, FVector(12.0f * WarSkillsMetre, 0.0f, 0.0f));
+	ACataclysmEnemyCharacter* OutsideIt = WarSkillsStillMonsterAt(World, FVector(-3.0f * WarSkillsMetre, 0.0f, 0.0f));
+	if (!TestTrue(TEXT("set-up: two fighters and three creatures"),
+				  Caster.IsUsable() && Other.IsUsable() && OnThePoint && InTheBlast && OutsideIt))
+	{
+		return false;
+	}
+	UCataclysmProjectileSkill* Breaker = WarSkillsGrantRowOn<UCataclysmProjectileSkill>(
+		Caster.System, Caster.Actor, ECataclysmAbilitySlot::Ultimate, WorldbreakerCell, TEXT("Worldbreaker"),
+		WorldbreakerTags);
+	UCataclysmProjectileSkill* Unheld = WarSkillsGrantRowOn<UCataclysmProjectileSkill>(
+		Other.System, Other.Actor, ECataclysmAbilitySlot::Ultimate, TEXT("Range=8; Radius=8; Speed=0; CastDelay=1.5"),
+		TEXT("A Delay That Holds Nobody"), WorldbreakerTags);
+	if (!TestTrue(TEXT("set-up: both casts granted"), Breaker && Unheld))
+	{
+		return false;
+	}
+	TestFalse(TEXT("control: before the cast the caster holds no cast"), UCataclysmProjectileSkill::IsHoldingACast(Caster.Actor));
+
+	TestTrue(TEXT("Worldbreaker is used aimed 6 m east"), WarSkillsUseAimedAt(Caster.System, Breaker, Point));
+	const float WindUp = WarSkillsRunUntilTheDelayBegins(World, Breaker, 2.0f);
+	if (!TestTrue(FString::Printf(TEXT("after the wind-up (%.2f s) it waits out its delay"), WindUp),
+				  Breaker->IsWaitingOutItsCastDelay()))
+	{
+		return false;
+	}
+	TestTrue(TEXT("the point is marked 6 m east"), FVector::Dist2D(Breaker->MarkedPoint, Point) < 1.0f);
+	TestTrue(TEXT("the caster is held: IsHoldingACast, which PawnCannotWalk asks"),
+			 UCataclysmProjectileSkill::IsHoldingACast(Caster.Actor));
+	TestTrue(TEXT("by this cast"), UCataclysmProjectileSkill::HeldCastOn(Caster.Actor) == Breaker);
+	TestEqual(TEXT("nothing at the point at once"), WarSkillsHealthLost(OnThePoint), 0.0f, 0.01f);
+	TestFalse(TEXT("nor knocked down"), UCataclysmSkillEffects::IsKnockedDown(OnThePoint));
+
+	const double DelayBegan = World->GetTimeSeconds();
+	CataclysmTestWorld::RunClock(World, 1.4f);
+	TestEqual(TEXT("nothing at the point 1.4 s into the delay"), WarSkillsHealthLost(OnThePoint), 0.0f, 0.01f);
+	TestTrue(TEXT("and the caster is still held"), UCataclysmProjectileSkill::IsHoldingACast(Caster.Actor));
+
+	for (int32 Step = 0; Step < 10 && Breaker->IsActive(); ++Step)
+	{
+		CataclysmTestWorld::RunClock(World, 0.05f);
+	}
+	const float Delay = static_cast<float>(World->GetTimeSeconds() - DelayBegan);
+	TestFalse(TEXT("the cast has resolved and ended"), Breaker->IsActive());
+	TestTrue(FString::Printf(TEXT("about 1.5 s after the delay began (%.2f s)"), Delay), Delay >= 1.45f && Delay <= 1.6f);
+	TestFalse(TEXT("and the hold is over"), UCataclysmProjectileSkill::IsHoldingACast(Caster.Actor));
+
+	TestTrue(FString::Printf(TEXT("the creature on the point is struck (%.1f)"), WarSkillsHealthLost(OnThePoint)),
+			 WarSkillsHealthLost(OnThePoint) > 0.0f);
+	TestTrue(TEXT("and knocked down"), UCataclysmSkillEffects::IsKnockedDown(OnThePoint));
+	TestEqual(TEXT("and its armour is all removed"), WarSkillsSystemOf(OnThePoint)->ArmourRemovedPercentNow(), 100.0f, 0.01f);
+	TestTrue(TEXT("the creature 6 m beyond, inside the 8 m blast, is struck"), WarSkillsHealthLost(InTheBlast) > 0.0f);
+	TestTrue(TEXT("and knocked down"), UCataclysmSkillEffects::IsKnockedDown(InTheBlast));
+	TestEqual(TEXT("and its armour is all removed"), WarSkillsSystemOf(InTheBlast)->ArmourRemovedPercentNow(), 100.0f, 0.01f);
+	TestEqual(TEXT("control: the creature 9 m from the point is untouched"), WarSkillsHealthLost(OutsideIt), 0.0f, 0.01f);
+	TestFalse(TEXT("control: and not knocked down"), UCataclysmSkillEffects::IsKnockedDown(OutsideIt));
+
+	ACataclysmGroundZone* Fissure = WarSkillsOnlyZoneOf(World, Caster.Actor);
+	if (TestNotNull(TEXT("one fissure of the caster's stands"), Fissure))
+	{
+		TestTrue(TEXT("at the point"), FVector::Dist2D(Fissure->GetActorLocation(), Point) < 50.0f);
+		TestEqual(TEXT("2 m round"), Fissure->RadiusCm, 200.0f, 0.5f);
+		TestEqual(TEXT("for about 10 seconds"), Fissure->GetLifeSpan(), 10.0f, 0.2f);
+	}
+
+	TestTrue(TEXT("control: the cast with no HoldsDuringDelay is used"),
+			 WarSkillsUseAimedAt(Other.System, Unheld, FVector(6.0f * WarSkillsMetre, ControlY, 0.0f)));
+	WarSkillsRunUntilTheDelayBegins(World, Unheld, 2.0f);
+	TestTrue(TEXT("control: it waits out its delay"), Unheld->IsWaitingOutItsCastDelay());
+	TestFalse(TEXT("control of the key: and holds nobody"), UCataclysmProjectileSkill::IsHoldingACast(Other.Actor));
+	return true;
+}
+
+// ---------------------------------------------------------------------------
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmWarSkillsWorldbreakerBrokenTest,
+	"Cataclysm.WarSkills.AWorldbreakerCancelledOrWhoseCasterDiesDuringTheHoldResolvesNothing",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * The ruling's "a death or a cancel resolves nothing". Three fighters, 40 m apart, each use Worldbreaker's own cell at a
+ * creature 6 m east, and each wind-up is measured until the delay begins. The first is CANCELLED during the hold, the
+ * second's caster DIES during it (`UCataclysmSkillEffects::MarkDead`); each use ends at once, holding nobody, and after
+ * 2 s more neither creature has been touched and neither caster left a fissure. THE CONTROL: the third, left alone,
+ * strikes its creature and leaves its fissure, so the rig resolves when nothing breaks the hold.
+ */
+bool FCataclysmWarSkillsWorldbreakerBrokenTest::RunTest(const FString&)
+{
+	using namespace CataclysmWarSkillsTest;
+	UWorld* World = MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a world"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+	const float Apart = 40.0f * WarSkillsMetre;
+	FWarSkillsFighter Cancelled(World, FVector::ZeroVector);
+	FWarSkillsFighter Dying(World, FVector(0.0f, Apart, 0.0f));
+	FWarSkillsFighter Kept(World, FVector(0.0f, 2.0f * Apart, 0.0f));
+	ACataclysmEnemyCharacter* CancelledsTarget = WarSkillsStillMonsterAt(World, FVector(6.0f * WarSkillsMetre, 0.0f, 0.0f));
+	ACataclysmEnemyCharacter* DyingsTarget = WarSkillsStillMonsterAt(World, FVector(6.0f * WarSkillsMetre, Apart, 0.0f));
+	ACataclysmEnemyCharacter* KeptsTarget =
+		WarSkillsStillMonsterAt(World, FVector(6.0f * WarSkillsMetre, 2.0f * Apart, 0.0f));
+	if (!TestTrue(TEXT("set-up: three fighters and three creatures"),
+				  Cancelled.IsUsable() && Dying.IsUsable() && Kept.IsUsable() && CancelledsTarget && DyingsTarget
+					  && KeptsTarget))
+	{
+		return false;
+	}
+	UCataclysmProjectileSkill* First = WarSkillsGrantRowOn<UCataclysmProjectileSkill>(
+		Cancelled.System, Cancelled.Actor, ECataclysmAbilitySlot::Ultimate, WorldbreakerCell, TEXT("Worldbreaker"),
+		WorldbreakerTags);
+	UCataclysmProjectileSkill* Second = WarSkillsGrantRowOn<UCataclysmProjectileSkill>(
+		Dying.System, Dying.Actor, ECataclysmAbilitySlot::Ultimate, WorldbreakerCell, TEXT("Worldbreaker"),
+		WorldbreakerTags);
+	UCataclysmProjectileSkill* Third = WarSkillsGrantRowOn<UCataclysmProjectileSkill>(
+		Kept.System, Kept.Actor, ECataclysmAbilitySlot::Ultimate, WorldbreakerCell, TEXT("Worldbreaker"),
+		WorldbreakerTags);
+	if (!TestTrue(TEXT("set-up: three casts granted"), First && Second && Third))
+	{
+		return false;
+	}
+	TestTrue(TEXT("the first is used"),
+			 WarSkillsUseAimedAt(Cancelled.System, First, CancelledsTarget->GetActorLocation()));
+	TestTrue(TEXT("the second is used"), WarSkillsUseAimedAt(Dying.System, Second, DyingsTarget->GetActorLocation()));
+	TestTrue(TEXT("the third is used"), WarSkillsUseAimedAt(Kept.System, Third, KeptsTarget->GetActorLocation()));
+	WarSkillsRunUntilTheDelayBegins(World, First, 2.0f);
+	WarSkillsRunUntilTheDelayBegins(World, Second, 2.0f);
+	WarSkillsRunUntilTheDelayBegins(World, Third, 2.0f);
+	if (!TestTrue(TEXT("set-up: all three wait out their delay, holding their casters"),
+				  UCataclysmProjectileSkill::IsHoldingACast(Cancelled.Actor)
+					  && UCataclysmProjectileSkill::IsHoldingACast(Dying.Actor)
+					  && UCataclysmProjectileSkill::IsHoldingACast(Kept.Actor)))
+	{
+		return false;
+	}
+
+	Cancelled.System->CancelAbilityHandle(First->GetCurrentAbilitySpecHandle());
+	TestFalse(TEXT("cancelled during the hold, the first has ended"), First->IsActive());
+	TestFalse(TEXT("and holds its caster no more"), UCataclysmProjectileSkill::IsHoldingACast(Cancelled.Actor));
+
+	TestTrue(TEXT("the second's caster dies during the hold"), UCataclysmSkillEffects::MarkDead(Dying.Actor));
+	TestFalse(TEXT("and its cast has ended"), Second->IsActive());
+	TestFalse(TEXT("holding nobody"), UCataclysmProjectileSkill::IsHoldingACast(Dying.Actor));
+
+	CataclysmTestWorld::RunClock(World, 2.0f);
+	TestEqual(TEXT("2 s on, the cancelled cast's creature is untouched"), WarSkillsHealthLost(CancelledsTarget), 0.0f, 0.01f);
+	TestEqual(TEXT("and the dead caster's creature is untouched"), WarSkillsHealthLost(DyingsTarget), 0.0f, 0.01f);
+	TestEqual(TEXT("the cancelled cast left no fissure"), WarSkillsZonesOf(World, Cancelled.Actor), 0);
+	TestEqual(TEXT("nor did the dead caster's"), WarSkillsZonesOf(World, Dying.Actor), 0);
+	TestFalse(TEXT("control: the cast left alone has resolved"), Third->IsActive());
+	TestTrue(TEXT("control: and struck its creature"), WarSkillsHealthLost(KeptsTarget) > 0.0f);
+	TestEqual(TEXT("control: and left its fissure"), WarSkillsZonesOf(World, Kept.Actor), 1);
+	return true;
+}
+
+// ---------------------------------------------------------------------------
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmWarSkillsWorldbreakerDeathTest,
+	"Cataclysm.WarSkills.ACasterDyingDuringWorldbreakersHoldLandsNothingWhileArtilleryBarragesRainStillFalls",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * The coordinating session's ruling of 2026-11-29: `UCataclysmSkillEffects::MarkDead` ending a held cast is accepted,
+ * and it needs its own test with a control. A fighter uses Worldbreaker's own cell at a creature 6 m east; the wind-up
+ * is measured until the delay begins, and the caster DIES during the 1.5 s hold. 2 s on, nothing has landed: the
+ * creature is untouched and there is no fissure. THE CONTROL: a player 40 m off uses Artillery Barrage's own cell (a
+ * `CastDelay` with no `HoldsDuringDelay`) and DIES during its 1 s delay; its rain still falls, all 18 bolts each leaving
+ * a mine, so the death breaks only a cast whose row holds its caster.
+ */
+bool FCataclysmWarSkillsWorldbreakerDeathTest::RunTest(const FString&)
+{
+	using namespace CataclysmWarSkillsTest;
+	UWorld* World = MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a world"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+	const float Apart = 40.0f * WarSkillsMetre;
+	FWarSkillsFighter Dying(World, FVector::ZeroVector);
+	FWarSkillsRowTrapper Raining(World, FVector(0.0f, Apart, 0.0f));
+	ACataclysmEnemyCharacter* Target = WarSkillsStillMonsterAt(World, FVector(6.0f * WarSkillsMetre, 0.0f, 0.0f));
+	if (!TestTrue(TEXT("set-up: a fighter, a player and a creature"), Dying.IsUsable() && Raining.IsUsable() && Target))
+	{
+		return false;
+	}
+	UCataclysmProjectileSkill* Breaker = WarSkillsGrantRowOn<UCataclysmProjectileSkill>(
+		Dying.System, Dying.Actor, ECataclysmAbilitySlot::Ultimate, WorldbreakerCell, TEXT("Worldbreaker"),
+		WorldbreakerTags);
+	UCataclysmProjectileSkill* Barrage = WarSkillsGrantRowOn<UCataclysmProjectileSkill>(
+		Raining.System, Raining.Character, ECataclysmAbilitySlot::Ultimate, ArtilleryBarrageCell,
+		TEXT("Artillery Barrage"), ArtilleryBarrageTags);
+	if (!TestTrue(TEXT("set-up: both casts granted"), Breaker && Barrage))
+	{
+		return false;
+	}
+	TestTrue(TEXT("Worldbreaker is used"), WarSkillsUseAimedAt(Dying.System, Breaker, Target->GetActorLocation()));
+	TestTrue(TEXT("control: the Barrage is used"), WarSkillsUseAimedAt(Raining.System, Barrage, Raining.East(14.0f)));
+	const float WindUp = WarSkillsRunUntilTheDelayBegins(World, {Breaker, Barrage});
+	if (!TestTrue(FString::Printf(TEXT("both swings connected and both delays began within 3 s (%.2f s)"), WindUp),
+				  WindUp >= 0.0f))
+	{
+		return false;
+	}
+	TestTrue(TEXT("Worldbreaker holds its caster"), UCataclysmProjectileSkill::IsHoldingACast(Dying.Actor));
+	TestFalse(TEXT("control: the Barrage holds nobody"), UCataclysmProjectileSkill::IsHoldingACast(Raining.Character));
+
+	TestTrue(TEXT("Worldbreaker's caster dies during the hold"), UCataclysmSkillEffects::MarkDead(Dying.Actor));
+	TestFalse(TEXT("and its cast has ended"), Breaker->IsActive());
+	TestTrue(TEXT("control: the Barrage's caster dies during its delay"), UCataclysmSkillEffects::MarkDead(Raining.Character));
+
+	CataclysmTestWorld::RunClock(World, 4.2f);
+	TestEqual(TEXT("2 s and more on, Worldbreaker's creature is untouched"), WarSkillsHealthLost(Target), 0.0f, 0.01f);
+	TestEqual(TEXT("and it left no fissure"), WarSkillsZonesOf(World, Dying.Actor), 0);
+	TestEqual(TEXT("control: the dead player's rain still fell, 18 bolts each leaving a mine"), Barrage->TrapsLeftThisUse,
+			  18);
+	return true;
+}
+
+// ---------------------------------------------------------------------------
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmWarSkillsSmokeBombCloudTest,
+	"Cataclysm.WarSkills.SmokeBombsCloudCripplesTheEnemiesInItByFortyAndNotItsCasterOrAnAlly",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * P14, the confirmed sentence's "creating a cloud that Cripples enemies in it by 40% for 3 seconds". A player with an
+ * Imp 2 m off casts Smoke Bomb's own cell; a creature stands 3 m off, inside the 5 m cloud, and another 7 m off,
+ * outside it. The cast lays one cloud of the player's at its feet, 5 m round, for about 3 s, carrying Cripple at 40, and
+ * THE PLAYER IS NOT CRIPPLED by its own buff. Before the cloud's first sweep the creature inside is not crippled; after
+ * it, it carries a Cripple stated at 40 and keeps 0.6 of its speed, while the creature outside, the Imp and the player
+ * carry none. THE CONTROL OF THE KEY: a second player's same buff with no ground grants the Cripple to its holder, as a
+ * self buff naming an effect always has, so it is the ground that keeps it off the player.
+ */
+bool FCataclysmWarSkillsSmokeBombCloudTest::RunTest(const FString&)
+{
+	using namespace CataclysmWarSkillsTest;
+	UWorld* World = MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a world"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+	const FWarSkillsCommander Bomber(World, FVector::ZeroVector);
+	const FWarSkillsCommander Other(World, FVector(0.0f, 60.0f * WarSkillsMetre, 0.0f));
+	if (!TestTrue(TEXT("set-up: two players"), Bomber.IsUsable() && Other.IsUsable()))
+	{
+		return false;
+	}
+	ACataclysmMinion* Imp = Bomber.Summon(TEXT("Imp"), 2.0f, 0.0f);
+	ACataclysmEnemyCharacter* Inside = WarSkillsStillMonsterAt(World, FVector(3.0f * WarSkillsMetre, 0.0f, 0.0f));
+	ACataclysmEnemyCharacter* Outside = WarSkillsStillMonsterAt(World, FVector(0.0f, -7.0f * WarSkillsMetre, 0.0f));
+	const FGameplayTag Cripple = WarSkillsCrippleTag();
+	if (!TestTrue(TEXT("set-up: an Imp, two creatures and the Cripple tag"), Imp && Inside && Outside && Cripple.IsValid()))
+	{
+		return false;
+	}
+
+	UCataclysmSelfBuffSkill* Bomb = Bomber.Raise(SmokeBombCell, TEXT("Smoke Bomb"));
+	if (!TestNotNull(TEXT("Smoke Bomb is cast"), Bomb))
+	{
+		return false;
+	}
+	ACataclysmGroundZone* Cloud = Bomb->CloudLaidThisCast();
+	if (!TestNotNull(TEXT("it laid a cloud"), Cloud))
+	{
+		return false;
+	}
+	TestEqual(TEXT("one cloud of the player's"), WarSkillsZonesOf(World, Bomber.Character), 1);
+	TestTrue(TEXT("at its feet"), FVector::Dist2D(Cloud->GetActorLocation(), Bomber.Character->GetActorLocation()) < 1.0f);
+	TestEqual(TEXT("5 m round"), Cloud->RadiusCm, 500.0f, 0.5f);
+	TestEqual(TEXT("for about 3 seconds"), Cloud->GetLifeSpan(), 3.0f, 0.1f);
+	TestTrue(TEXT("carrying Cripple"), Cloud->AppliedEffect == Cripple);
+	TestEqual(TEXT("at 40"), Cloud->AppliedEffectMagnitude, 40.0f, 0.001f);
+	TestFalse(TEXT("the player is not crippled by its own buff"), UCataclysmSkillEffects::HasTag(Bomber.Character, Cripple));
+	TestFalse(TEXT("control: before the cloud sweeps, the creature inside is not crippled"),
+			  UCataclysmSkillEffects::HasTag(Inside, Cripple));
+
+	Cloud->Sweep();
+	TestTrue(TEXT("swept, the creature inside is crippled"), UCataclysmSkillEffects::HasTag(Inside, Cripple));
+	TestEqual(TEXT("stated at 40"), UCataclysmSkillEffects::StatedStrengthOn(Inside, Cripple), 40.0f, 0.01f);
+	TestEqual(TEXT("so it keeps 0.6 of its speed"), UCataclysmSkillEffects::CrippleMultiplierOn(Inside), 0.6f, 0.001f);
+	TestFalse(TEXT("the creature outside the cloud is not"), UCataclysmSkillEffects::HasTag(Outside, Cripple));
+	TestFalse(TEXT("nor the player's Imp, an ally"), UCataclysmSkillEffects::HasTag(Imp, Cripple));
+	TestFalse(TEXT("nor the player"), UCataclysmSkillEffects::HasTag(Bomber.Character, Cripple));
+	TestEqual(TEXT("and the player keeps its whole speed"), UCataclysmSkillEffects::CrippleMultiplierOn(Bomber.Character),
+			  1.0f, 0.001f);
+
+	UCataclysmSelfBuffSkill* NoCloud = Other.Raise(
+		TEXT("Duration=3; Effect=Cripple; EffectMagnitude=40; EffectDuration=3; Grants=evasion:flat:20"),
+		TEXT("A Bomb With No Cloud"));
+	if (!TestNotNull(TEXT("control: the buff with no ground is cast"), NoCloud))
+	{
+		return false;
+	}
+	TestNull(TEXT("control: it lays no cloud"), NoCloud->CloudLaidThisCast());
+	TestTrue(TEXT("control of the key: with no ground, the Cripple goes on its holder"),
+			 UCataclysmSkillEffects::HasTag(Other.Character, Cripple));
+	return true;
+}
+
+// ---------------------------------------------------------------------------
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmWarSkillsSmokeBombEvasionTest,
+	"Cataclysm.WarSkills.SmokeBombGrantsTwentyEvasionForAsLongAsItsCloudLasts",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * The confirmed sentence's "and you gain +20% evasion chance while the cloud lasts", flat points (the coordinating
+ * session's ruling of 2026-11-28). A character wearing an Axe casts Smoke Bomb's own cell. THE CONTROL IS READ BEFORE THE
+ * CAST: its evasion line carries no skill buff's figure. While it runs the line carries a flat 20 from it and the cloud
+ * stands. The clock is run until the buff ends, bounded and measured: about 3 s; by then the line carries nothing and the
+ * cloud is gone too, so the evasion lasted as long as the cloud.
+ */
+bool FCataclysmWarSkillsSmokeBombEvasionTest::RunTest(const FString&)
+{
+	using namespace CataclysmWarSkillsTest;
+	UWorld* World = MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a world"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+	FWarSkillsWearer Wearer(World);
+	if (!TestTrue(TEXT("set-up: a character wearing an Axe"), Wearer.IsUsable()))
+	{
+		return false;
+	}
+	const FName EvasionStat(TEXT("evasion"));
+	const auto SkillBuffFlatOnTheLine = [&Wearer, &EvasionStat]()
+	{
+		float Sum = 0.0f;
+		if (const FCataclysmStatInputs* Line = Wearer.System->GetStatInputs(EvasionStat))
+		{
+			for (const FCataclysmStatModifier& Modifier : Line->Modifiers)
+			{
+				if (Modifier.Source == ECataclysmModifierSource::SkillBuff && Modifier.Bucket == ECataclysmStatBucket::Flat)
+				{
+					Sum += Modifier.Value;
+				}
+			}
+		}
+		return Sum;
+	};
+	TestEqual(TEXT("control: no skill buff's figure on the evasion line before the cast"), SkillBuffFlatOnTheLine(), 0.0f);
+
+	UCataclysmSelfBuffSkill* Bomb = Wearer.GrantBuff(SmokeBombCell, TEXT("Smoke Bomb"));
+	if (!TestTrue(TEXT("Smoke Bomb is cast"), Wearer.Use(Bomb)))
+	{
+		return false;
+	}
+	TestEqual(TEXT("while it runs the evasion line carries a flat 20 from it"), SkillBuffFlatOnTheLine(), 20.0f, 0.001f);
+	TestNotNull(TEXT("and the cloud stands"), Bomb->CloudLaidThisCast());
+
+	const double Began = World->GetTimeSeconds();
+	for (int32 Step = 0; Step < 80 && Bomb->IsActive(); ++Step)
+	{
+		CataclysmTestWorld::RunClock(World, 0.05f);
+	}
+	const float Lasted = static_cast<float>(World->GetTimeSeconds() - Began);
+	TestFalse(TEXT("the buff has ended"), Bomb->IsActive());
+	TestTrue(FString::Printf(TEXT("after about 3 seconds (%.2f s)"), Lasted), Lasted >= 2.95f && Lasted <= 3.1f);
+	TestEqual(TEXT("and the evasion line carries nothing from it"), SkillBuffFlatOnTheLine(), 0.0f);
+	CataclysmTestWorld::RunClock(World, 0.05f);
+	TestEqual(TEXT("and the cloud is gone with it"), WarSkillsZonesOf(World, Wearer.Actor), 0);
+	return true;
+}
+
+// ---------------------------------------------------------------------------
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmWarSkillsShieldWallShelterTest,
+	"Cataclysm.WarSkills.ShieldWallHalvesABlowFromInFrontOfItOnTheMinionAndThePlayerBehindIt",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * P13, the owner's ruling: "allies (minions) behind it, and the player if behind it, take 50% less damage from the
+ * front". A player facing east casts Shield Wall's own cell: one wall of the player's stands, 4 m long ACROSS the aim,
+ * its middle 1 m east of the player, sheltering 50%, solid. Two creatures stand 8 m east (IN FRONT) and 12 m west
+ * (BEHIND). Each strikes for 100 (`ApplyDirectDamage`, its landed figure compared, so energy shield and health alike
+ * count):
+ *   - the Imp 2 m behind the wall takes from the creature in front half what it takes from the one behind;
+ *   - the player, behind its own wall, likewise;
+ *   - THE CONTROLS OF "BEHIND": an Imp 3.5 m to the side, past the wall's end, and one 8 m behind it, past the 5 m the
+ *     shelter reaches, take the same from both creatures.
+ * Before the cast the Imp behind takes the same from both (THE CONTROL OF THE KEY).
+ */
+bool FCataclysmWarSkillsShieldWallShelterTest::RunTest(const FString&)
+{
+	using namespace CataclysmWarSkillsTest;
+	UWorld* World = MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a world"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+	const FWarSkillsCommander Shielder(World, FVector::ZeroVector);
+	if (!TestTrue(TEXT("set-up: a player"), Shielder.IsUsable()))
+	{
+		return false;
+	}
+	// THE PLAYER'S OWN BODY STRUCK FROM THE SAME STATE EACH TIME: health to spare, no evasion and no block.
+	Shielder.System->SetNumericAttributeBase(UCataclysmVitalAttributeSet::GetMaxHealthAttribute(), 100000.0f);
+	Shielder.System->SetNumericAttributeBase(UCataclysmVitalAttributeSet::GetHealthAttribute(), 100000.0f);
+	Shielder.System->SetNumericAttributeBase(UCataclysmCombatAttributeSet::GetEvasionAttribute(), 0.0f);
+	Shielder.System->SetNumericAttributeBase(UCataclysmCombatAttributeSet::GetBlockChanceAttribute(), 0.0f);
+	ACataclysmMinion* Behind = Shielder.Summon(TEXT("Imp"), -2.0f, 0.0f);
+	ACataclysmMinion* Aside = Shielder.Summon(TEXT("Imp"), -2.0f, 3.5f);
+	ACataclysmMinion* TooDeep = Shielder.Summon(TEXT("Imp"), -7.0f, 0.0f);
+	ACataclysmEnemyCharacter* InFront = WarSkillsStillMonsterAt(World, FVector(8.0f * WarSkillsMetre, 0.0f, 0.0f));
+	ACataclysmEnemyCharacter* AtTheBack = WarSkillsStillMonsterAt(World, FVector(-12.0f * WarSkillsMetre, 0.0f, 0.0f));
+	if (!TestTrue(TEXT("set-up: three Imps and two creatures"), Behind && Aside && TooDeep && InFront && AtTheBack))
+	{
+		return false;
+	}
+	WarSkillsHealthToSpare(Behind);
+	WarSkillsHealthToSpare(Aside);
+	WarSkillsHealthToSpare(TooDeep);
+	const float BeforeFront = WarSkillsLandedFrom(InFront, Behind);
+	const float BeforeBack = WarSkillsLandedFrom(AtTheBack, Behind);
+	if (!TestTrue(FString::Printf(TEXT("set-up: a blow lands on the Imp (%.2f)"), BeforeBack), BeforeBack > 0.0f))
+	{
+		return false;
+	}
+	TestEqual(TEXT("control of the key: before the cast the Imp takes the same from the front and the back"), BeforeFront,
+			  BeforeBack, BeforeBack * 0.01f);
+
+	UCataclysmSelfBuffSkill* Shield = Shielder.Raise(ShieldWallCell, TEXT("Shield Wall"));
+	if (!TestNotNull(TEXT("Shield Wall is cast"), Shield))
+	{
+		return false;
+	}
+	ACataclysmTerrain* Wall = Shield->WallRaisedThisCast();
+	if (!TestNotNull(TEXT("it raised a wall"), Wall))
+	{
+		return false;
+	}
+	TestTrue(TEXT("a wall"), Wall->Kind == ECataclysmTerrainKind::Wall);
+	TestTrue(TEXT("the player's"), Wall->GetOwner() == Shielder.Character);
+	const FVector Home = Shielder.Character->GetActorLocation();
+	const FVector NearEnd = Wall->GetActorLocation();
+	const FVector FarEnd = Wall->FarEnd;
+	TestEqual(TEXT("4 m long"), static_cast<float>(FVector::Dist2D(NearEnd, FarEnd)), 400.0f, 1.0f);
+	TestEqual(TEXT("across the aim: both ends 1 m east of the player"), static_cast<float>(NearEnd.X - Home.X), 100.0f, 1.0f);
+	TestEqual(TEXT("both ends"), static_cast<float>(FarEnd.X - Home.X), 100.0f, 1.0f);
+	TestEqual(TEXT("its middle in line with the player"), static_cast<float>((NearEnd.Y + FarEnd.Y) * 0.5f - Home.Y), 0.0f,
+			  1.0f);
+	TestEqual(TEXT("sheltering 50%"), Wall->ShelterLessPercent, 50.0f, 0.001f);
+	TestTrue(TEXT("facing east, the aim"), Wall->ShelterFront.Equals(FVector(1.0f, 0.0f, 0.0f), 0.01f));
+	const UInstancedStaticMeshComponent* Blocks = Wall->FindComponentByClass<UInstancedStaticMeshComponent>();
+	TestTrue(TEXT("solid: one block that collides"), Blocks && Blocks->GetInstanceCount() == 1
+		&& Blocks->GetCollisionEnabled() == ECollisionEnabled::QueryAndPhysics);
+
+	const float BehindFront = WarSkillsLandedFrom(InFront, Behind);
+	const float BehindBack = WarSkillsLandedFrom(AtTheBack, Behind);
+	TestEqual(TEXT("the Imp behind the wall takes half from the creature in front"), BehindFront, BehindBack * 0.5f,
+			  BehindBack * 0.01f);
+	TestTrue(TEXT("and the whole from the creature behind"), FMath::IsNearlyEqual(BehindBack, BeforeBack, BeforeBack * 0.01f));
+	const float PlayerFront = WarSkillsLandedFrom(InFront, Shielder.Character);
+	const float PlayerBack = WarSkillsLandedFrom(AtTheBack, Shielder.Character);
+	if (TestTrue(FString::Printf(TEXT("set-up: a blow lands on the player (%.2f)"), PlayerBack), PlayerBack > 0.0f))
+	{
+		TestEqual(TEXT("the player behind its own wall takes half from the front"), PlayerFront, PlayerBack * 0.5f,
+				  PlayerBack * 0.01f);
+	}
+	TestEqual(TEXT("control: the Imp past the wall's end takes the same from both"), WarSkillsLandedFrom(InFront, Aside),
+			  WarSkillsLandedFrom(AtTheBack, Aside), BeforeBack * 0.01f);
+	TestEqual(TEXT("control: the Imp 8 m behind, past the shelter's 5 m, takes the same from both"),
+			  WarSkillsLandedFrom(InFront, TooDeep), WarSkillsLandedFrom(AtTheBack, TooDeep), BeforeBack * 0.01f);
+	TestTrue(TEXT("the shelter itself: the Imp behind is sheltered from the front"),
+			 Wall->Shelters(Behind, InFront->GetActorLocation()));
+	TestFalse(TEXT("and not from the back"), Wall->Shelters(Behind, AtTheBack->GetActorLocation()));
+	TestFalse(TEXT("and a creature is never sheltered by the player's wall"), Wall->Shelters(AtTheBack,
+		InFront->GetActorLocation()));
+	return true;
+}
+
+// ---------------------------------------------------------------------------
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmWarSkillsShieldWallProjectileTest,
+	"Cataclysm.WarSkills.ShieldWallStopsAProjectileFromInFrontBeforeItReachesTheMinionBehindIt",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * The sentence's "a physical barrier that blocks projectiles". A player facing east casts Shield Wall's own cell with an
+ * Imp 2 m behind it and 1.5 m to the side, inside the wall's length; a creature 8 m east, in line with the Imp, throws a
+ * flying shot at it. The shot is stopped by geometry about the wall, and the Imp is untouched. THE CONTROL: the same
+ * throw at a second player's Imp, 60 m north, with no wall raised, reaches it.
+ */
+bool FCataclysmWarSkillsShieldWallProjectileTest::RunTest(const FString&)
+{
+	using namespace CataclysmWarSkillsTest;
+	UWorld* World = MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a world"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+	const float ControlY = 60.0f * WarSkillsMetre;
+	const FWarSkillsCommander Shielder(World, FVector::ZeroVector);
+	const FWarSkillsCommander Open(World, FVector(0.0f, ControlY, 0.0f));
+	if (!TestTrue(TEXT("set-up: two players"), Shielder.IsUsable() && Open.IsUsable()))
+	{
+		return false;
+	}
+	ACataclysmMinion* Sheltered = Shielder.Summon(TEXT("Imp"), -2.0f, 1.5f);
+	ACataclysmMinion* Exposed = Open.Summon(TEXT("Imp"), -2.0f, 1.5f);
+	ACataclysmEnemyCharacter* Thrower =
+		WarSkillsStillMonsterAt(World, Shielder.Character->GetActorLocation() + FVector(8.0f, 1.5f, 0.0f) * WarSkillsMetre);
+	ACataclysmEnemyCharacter* OpenThrower =
+		WarSkillsStillMonsterAt(World, Open.Character->GetActorLocation() + FVector(8.0f, 1.5f, 0.0f) * WarSkillsMetre);
+	if (!TestTrue(TEXT("set-up: two Imps and two creatures"), Sheltered && Exposed && Thrower && OpenThrower))
+	{
+		return false;
+	}
+	WarSkillsHealthToSpare(Sheltered);
+	WarSkillsHealthToSpare(Exposed);
+	UCataclysmSelfBuffSkill* Shield = Shielder.Raise(ShieldWallCell, TEXT("Shield Wall"));
+	if (!TestTrue(TEXT("Shield Wall is cast and raised its wall"), Shield && Shield->WallRaisedThisCast()))
+	{
+		return false;
+	}
+	const float WallX = static_cast<float>(Shield->WallRaisedThisCast()->GetActorLocation().X);
+
+	const FGameplayTagContainer NoTags;
+	const float ShelteredWas = WarSkillsHealthOf(Sheltered);
+	ACataclysmProjectile* Shot = ACataclysmProjectile::Fire(Thrower, Thrower->GetActorLocation(),
+															Sheltered->GetActorLocation(), /*InRadiusCm=*/30.0f,
+															/*InSpeed=*/2000.0f, /*InPierce=*/0, /*bInReturns=*/false,
+															/*InDamagePercent=*/100.0f, NoTags, /*bInBurns=*/false);
+	if (!TestNotNull(TEXT("the creature throws a shot at the sheltered Imp"), Shot))
+	{
+		return false;
+	}
+	WarSkillsFlyOut(Shot);
+	TestTrue(TEXT("the shot is stopped by geometry"), Shot->bBlockedByGeometry);
+	TestTrue(FString::Printf(TEXT("about the wall (stopped at %.0f, the wall at %.0f)"), Shot->GetActorLocation().X, WallX),
+			 FMath::Abs(static_cast<float>(Shot->GetActorLocation().X) - WallX) < 100.0f);
+	// WHAT THE SHOT REACHED, READ FROM ITS OWN RECORD AND NOT FROM HEALTH. In window ws4d-w1 the control below failed on
+	// health: the open shot reached its Imp and took nothing. The cause is this rig, found by reading the code: these
+	// creatures are never given `SetAttackDamage`, so their attack damage is 0, and `UCataclysmSkillEffects::ApplyHit`
+	// prices a creature's projectile as a share of it, 100% of 0, before any defence is rolled. Every creature play
+	// spawns is given its attack damage, so it is not a game fault. An unchanged health cannot show whether a shot
+	// arrived; the record can.
+	TestTrue(TEXT("and it never reached the Imp behind the wall"), Shot->LastEnemyTouched() != Sheltered);
+	TestEqual(TEXT("which is untouched"), WarSkillsHealthOf(Sheltered), ShelteredWas, 0.01f);
+
+	const float ExposedWas = WarSkillsHealthOf(Exposed);
+	ACataclysmProjectile* OpenShot = ACataclysmProjectile::Fire(OpenThrower, OpenThrower->GetActorLocation(),
+																Exposed->GetActorLocation(), 30.0f, 2000.0f, 0, false,
+																100.0f, NoTags, false);
+	if (!TestNotNull(TEXT("control: the same throw at an Imp with no wall"), OpenShot))
+	{
+		return false;
+	}
+	WarSkillsFlyOut(OpenShot);
+	TestFalse(TEXT("control: nothing stops it"), OpenShot->bBlockedByGeometry);
+	TestTrue(TEXT("control: and it reaches the Imp"), OpenShot->LastEnemyTouched() == Exposed);
+	AddInfo(FString::Printf(TEXT("Shield Wall's control: the open Imp lost %.2f to the shot (the reach is read from the "
+								 "shot's record, not from health)"),
+							ExposedWas - WarSkillsHealthOf(Exposed)));
+	return true;
+}
+
+// ---------------------------------------------------------------------------
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmWarSkillsWhirlwindOfSteelTest,
+	"Cataclysm.WarSkills.WhirlwindOfSteelBleedsAndCripplesByThirtyEveryEnemyWithinSevenMetresForFourSeconds",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * The confirmed sentence: "Spin your whip in a frenzy for 4 seconds, creating a zone of lashing cuts up to 7 meters
+ * around you. Every enemy in range is struck repeatedly, each hit applying bleed. Enemies in the zone are Crippled by
+ * 30%." A fighter spins Whirlwind of Steel's own cell with a creature 5 m east, inside the zone, and one 8.5 m west,
+ * outside it. The clock is run a twentieth at a time until the spin ends, bounded and measured: about 4 s. Throughout,
+ * the creature inside is struck more than once, carries a Cripple stated at 30, and bleeds; the creature outside is
+ * never struck nor crippled. THE CONTROL OF "IN THE ZONE": 1.5 s after the spin the Cripple, laid for a second each
+ * strike, has gone.
+ */
+bool FCataclysmWarSkillsWhirlwindOfSteelTest::RunTest(const FString&)
+{
+	using namespace CataclysmWarSkillsTest;
+	UWorld* World = MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a world"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+	FWarSkillsFighter Spinner(World, FVector::ZeroVector);
+	ACataclysmEnemyCharacter* Inside = WarSkillsStillMonsterAt(World, FVector(5.0f * WarSkillsMetre, 0.0f, 0.0f));
+	ACataclysmEnemyCharacter* Outside = WarSkillsStillMonsterAt(World, FVector(-8.5f * WarSkillsMetre, 0.0f, 0.0f));
+	const FGameplayTag Cripple = WarSkillsCrippleTag();
+	if (!TestTrue(TEXT("set-up: a fighter, two creatures and the Cripple tag"),
+				  Spinner.IsUsable() && Inside && Outside && Cripple.IsValid()))
+	{
+		return false;
+	}
+	// ON THE HEAVY KEY, as Bladestorm's test grants its Ultimate cell: this fighter cannot use its Ultimate key (window
+	// ws4d-w1: "Whirlwind of Steel is spun" failed there). The test is of the cell, which is the same on either key.
+	UCataclysmStrikeSkill* Whirl =
+		Spinner.Grant<UCataclysmStrikeSkill>(ECataclysmAbilitySlot::Heavy, WhirlwindOfSteelCell,
+											 TEXT("Whirlwind of Steel"));
+	if (!TestNotNull(TEXT("set-up: the spin is granted"), Whirl))
+	{
+		return false;
+	}
+	TestTrue(TEXT("Whirlwind of Steel is spun"), Spinner.Use(Whirl));
+
+	const double Began = World->GetTimeSeconds();
+	float MostStated = 0.0f;
+	int32 TimesStruck = 0;
+	float LastLost = WarSkillsHealthLost(Inside);
+	bool bOutsideEverCrippled = false;
+	for (int32 Step = 0; Step < 100 && Whirl->IsActive(); ++Step)
+	{
+		CataclysmTestWorld::RunClock(World, 0.05f);
+		MostStated = FMath::Max(MostStated, UCataclysmSkillEffects::StatedStrengthOn(Inside, Cripple));
+		const float Lost = WarSkillsHealthLost(Inside);
+		TimesStruck += Lost > LastLost + 0.01f ? 1 : 0;
+		LastLost = Lost;
+		bOutsideEverCrippled = bOutsideEverCrippled || UCataclysmSkillEffects::HasTag(Outside, Cripple);
+	}
+	const float Lasted = static_cast<float>(World->GetTimeSeconds() - Began);
+	TestFalse(TEXT("the spin has ended"), Whirl->IsActive());
+	TestTrue(FString::Printf(TEXT("after about 4 seconds (%.2f s)"), Lasted), Lasted >= 3.9f && Lasted <= 4.2f);
+	TestTrue(FString::Printf(TEXT("the creature inside was struck repeatedly (%d times seen)"), TimesStruck),
+			 TimesStruck >= 2);
+	TestEqual(TEXT("and Crippled, stated at 30"), MostStated, 30.0f, 0.01f);
+	TestTrue(TEXT("and it bleeds"), WarSkillsBleedPerSecond(Inside) > 0.0f);
+	TestEqual(TEXT("the creature outside the zone is never struck"), WarSkillsHealthLost(Outside), 0.0f, 0.01f);
+	TestFalse(TEXT("nor crippled"), bOutsideEverCrippled);
+
+	CataclysmTestWorld::RunClock(World, 1.5f);
+	TestFalse(TEXT("control of 'in the zone': 1.5 s after the spin the Cripple has gone"),
+			  UCataclysmSkillEffects::HasTag(Inside, Cripple));
 	return true;
 }
 

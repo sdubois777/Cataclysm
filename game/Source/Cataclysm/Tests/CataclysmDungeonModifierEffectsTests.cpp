@@ -49926,8 +49926,11 @@ bool FCataclysmWildMagicPoolTest::RunTest(const FString& Parameters)
 		WarMovement += bBuilt && Skill.Shape == ECataclysmSkillShape::Movement ? 1 : 0;
 		WarAura += bBuilt && Skill.Shape == ECataclysmSkillShape::Aura ? 1 : 0;
 		WarSummonOrDeployable += bBuilt && bSummonOrDeployable ? 1 : 0;
+		// A ROW HOLDING ITS CASTER THROUGH ITS CAST DELAY COUNTS AS HELD since the War weapon skills' slice WS4d
+		// (Worldbreaker; the coordinating session's ruling of 2026-11-29).
 		WarChannelledOrHeld += bBuilt && bEndsByItself
-				&& ((ChannelTag.IsValid() && Skill.Tags.HasTag(ChannelTag)) || Skill.Params.ChargeTime > 0.0f)
+				&& ((ChannelTag.IsValid() && Skill.Tags.HasTag(ChannelTag)) || Skill.Params.ChargeTime > 0.0f
+					|| Skill.Params.bHoldsDuringDelay)
 			? 1 : 0;
 	}
 	AddInfo(FString::Printf(TEXT("WAR ON THE LOADED TABLE: named %d, no shape %d, movement %d, aura %d, summon or "
@@ -49959,6 +49962,13 @@ bool FCataclysmWildMagicPoolTest::RunTest(const FString& Parameters)
 			  CountOf(War, EWhy::InThePool));
 	TestTrue(TEXT("Blood and Iron is an aura"), Holds(War, EWhy::Aura, TEXT("Blood and Iron")));
 	TestTrue(TEXT("Shield Bash is in the pool"), Holds(War, EWhy::InThePool, TEXT("Shield Bash")));
+	// A CAST THAT HOLDS ITS CASTER THROUGH ITS DELAY IS LEFT OUT AS HELD, AND ONE THAT DELAYS WITHOUT HOLDING STAYS IN
+	// (the coordinating session's ruling of 2026-11-29, the War weapon skills' slice WS4d): a random cast must not root
+	// the player. Worldbreaker states `CastDelay=1.5; HoldsDuringDelay=1`; Artillery Barrage, the control, `CastDelay=1`.
+	TestTrue(TEXT("Worldbreaker, which holds its caster through its delay, is left out as held"),
+			 Holds(War, EWhy::ChannelledOrHeld, TEXT("Worldbreaker")));
+	TestTrue(TEXT("control: Artillery Barrage, which delays without holding, is in the pool"),
+			 Holds(War, EWhy::InThePool, TEXT("Artillery Barrage")));
 	// A TYPE NO ROW CARRIES, AND NO LONGER CELESTIAL: issue #2580 gave Celestial a Warhammer kit and every damage type
 	// but War and Demonic one kit each, so no damage type is without a shaped skill any more.
 	TestEqual(TEXT("a damage type with no skills has an empty pool"), TheWildMagicPool(TEXT("NoSuchType")).Num(), 0);
