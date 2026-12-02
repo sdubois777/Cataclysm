@@ -27421,16 +27421,114 @@ bool FCataclysmGraveTideRisesTest::RunTest(const FString& Parameters)
 							Effects::GraveTideRiseMarkSeconds));
 	TestEqual(TEXT("**the first wave rose at ten seconds**"), Risen, Effects::GraveTideCreaturesInWave(0));
 	TestEqual(TEXT("**every one 10 to 25 metres from the player**"), InTheBand, Risen);
-	TestEqual(TEXT("**every one on a cell the player cannot see**"), OutOfSight, Risen);
+	// NOT "EVERY ONE OUT OF SIGHT" HERE: a wave's cells are a fresh random population, which cannot promise a hidden
+	// cell in the band, and with none the rule takes the band's farthest. Window death-w1 found exactly that (0 of 3
+	// hidden). The choice itself is checked below on every walkable cell, both ways.
 	TestEqual(TEXT("every one noticing from anywhere on the floor"), SeeingAcrossTheFloor, Risen);
 	TestEqual(TEXT("**every one choosing the player**"), ChoosingThePlayer, Risen);
 	TestEqual(TEXT("a mark under each, going after a second and a half"), Marks, Risen);
+
+	// THE CHOICE, ON EVERY WALKABLE CELL OF THE FLOOR AS CANDIDATES, FROM A PLACE WHOSE BAND HOLDS A HIDDEN CELL AND FROM
+	// ONE WHOSE BAND HOLDS NONE. The hidden set is computed here with `CellSeesCell`, which has its own test.
+	const FCataclysmFloorPlan& Plan = Floor.GetPlan();
+	TArray<FIntPoint> Walkable;
+	for (int32 Index = 0; Index < Plan.Cells.Num(); ++Index)
+	{
+		if (Plan.Cells[Index] == ECataclysmFloorCell::Floor)
+		{
+			Walkable.Add(Plan.CellAt(Index));
+		}
+	}
+	const auto BandOf = [&Floor, &Walkable](const FVector& From, TArray<FIntPoint>& OutHidden)
+	{
+		TArray<FIntPoint> Band;
+		OutHidden.Reset();
+		const FIntPoint FromCell = Floor.CellOfWorld(From);
+		for (const FIntPoint& Cell : Walkable)
+		{
+			const float Cm = static_cast<float>(FVector::Dist2D(Floor.WorldOfCell(Cell), From));
+			if (Cm >= Effects::GraveTideNearestCm && Cm <= Effects::GraveTideFarthestCm)
+			{
+				Band.Add(Cell);
+				if (!ACataclysmDungeonGameMode::CellSeesCell(Floor.GetPlan(), FromCell, Cell))
+				{
+					OutHidden.Add(Cell);
+				}
+			}
+		}
+		return Band;
+	};
+	FVector HiddenPlace = FVector::ZeroVector;
+	FVector OpenPlace = FVector::ZeroVector;
+	bool bHiddenPlace = false;
+	bool bOpenPlace = false;
+	int32 HiddenThere = 0;
+	int32 BandThere = 0;
+	TArray<FIntPoint> Hidden;
+	for (int32 Index = 0; Index < Walkable.Num() && (!bHiddenPlace || !bOpenPlace); Index += 7)
+	{
+		const FVector Place = Floor.WorldOfCell(Walkable[Index]);
+		const TArray<FIntPoint> Band = BandOf(Place, Hidden);
+		if (!bHiddenPlace && !Hidden.IsEmpty())
+		{
+			bHiddenPlace = true;
+			HiddenPlace = Place;
+			HiddenThere = Hidden.Num();
+			BandThere = Band.Num();
+		}
+		if (!bOpenPlace && !Band.IsEmpty() && Hidden.IsEmpty())
+		{
+			bOpenPlace = true;
+			OpenPlace = Place;
+		}
+	}
+	AddInfo(FString::Printf(TEXT("TIDE CHOICE: %d walkable cells; a place with %d hidden of %d in its band %s; a place "
+								 "with none hidden %s"),
+							Walkable.Num(), HiddenThere, BandThere, bHiddenPlace ? TEXT("found") : TEXT("NOT found"),
+							bOpenPlace ? TEXT("found") : TEXT("not found")));
+	if (!TestTrue(TEXT("set-up: a place whose band holds a hidden cell"), bHiddenPlace))
+	{
+		return false;
+	}
+	bool bInOrder = true;
+	const TArray<FIntPoint> Chosen =
+		ACataclysmDungeonGameMode::GraveTideCellsFor(Floor, Walkable, HiddenPlace, /*SightRadiusCm=*/0.0f, bInOrder);
+	BandOf(HiddenPlace, Hidden);
+	int32 ChosenHidden = 0;
+	for (const FIntPoint& Cell : Chosen)
+	{
+		ChosenHidden += Hidden.Contains(Cell) ? 1 : 0;
+	}
+	TestTrue(TEXT("set-up: it chose cells"), Chosen.Num() > 0);
+	TestEqual(TEXT("**with a hidden cell in the band, every cell chosen is hidden and in the band**"), ChosenHidden,
+			  Chosen.Num());
+	TestEqual(TEXT("and every hidden one is offered"), Chosen.Num(), Hidden.Num());
+	TestFalse(TEXT("taken at random, not in order"), bInOrder);
+
+	if (!bOpenPlace)
+	{
+		AddInfo(TEXT("TIDE CHOICE: no walkable place on this floor has a band with no hidden cell, so the fallback, the "
+					 "band's farthest first, is not tested here."));
+		return true;
+	}
+	TArray<FIntPoint> NoneHidden;
+	const TArray<FIntPoint> OpenBand = BandOf(OpenPlace, NoneHidden);
+	const TArray<FIntPoint> Fallback =
+		ACataclysmDungeonGameMode::GraveTideCellsFor(Floor, Walkable, OpenPlace, /*SightRadiusCm=*/0.0f, bInOrder);
+	bool bFarthestFirst = Fallback.Num() == OpenBand.Num();
+	for (int32 Index = 1; bFarthestFirst && Index < Fallback.Num(); ++Index)
+	{
+		bFarthestFirst = FVector::Dist2D(Floor.WorldOfCell(Fallback[Index - 1]), OpenPlace)
+			>= FVector::Dist2D(Floor.WorldOfCell(Fallback[Index]), OpenPlace);
+	}
+	TestTrue(TEXT("**with none hidden, the band's cells, farthest first**"), bFarthestFirst);
+	TestTrue(TEXT("taken in that order"), bInOrder);
 	return true;
 }
 
 // THE REAPER WALKS AT HALF THE PLAYER'S SPEED, READ ON EVERY BEAT (issue #2988, the owner, 2026-11-28: "should move at
-// like 50% of the players movespeed"): the player at 6 metres a second, the Reaper at 3; the player at 4, the Reaper at
-// 2. Until then it walked at a fixed 2.8. Prints "REAPER WALK".
+// like 50% of the players movespeed"): half the player's walk, and half the Crippled player's walk a beat after the
+// Cripple. Until then it walked at a fixed 2.8. Prints "REAPER WALK".
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmReaperWalkTest,
 	"Cataclysm.DungeonModifierEffects.TheReaperWalksAtHalfThePlayersSpeedReadOnEveryBeat",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
@@ -27454,25 +27552,32 @@ bool FCataclysmReaperWalkTest::RunTest(const FString& Parameters)
 	{
 		return false;
 	}
-	const auto WalksAtWhenThePlayerWalksAt = [&](float MetresPerSecond, float& OutPlayerCm)
+	// THE PLAYER'S WALK AS PLAY SETS IT, READ AFTER EACH BEAT: free, then Crippled, the slow `RefreshMovementSpeed`
+	// multiplies in. Window death-w1 first set the MovementSpeed attribute's base, which the player's walk does not follow
+	// on its own (it is rebuilt from the stat), and read 460 twice -- the trap tree-2790-w1 met.
+	const auto WalksNow = [&](float& OutPlayerCm)
 	{
-		Theirs->SetNumericAttributeBase(UCataclysmCombatAttributeSet::GetMovementSpeedAttribute(), MetresPerSecond);
 		Beat(Mode, 1);
 		OutPlayerCm = Player.Character->GetCharacterMovement()->MaxWalkSpeed;
 		return Reaper->ACataclysmEnemyCharacter::DesignedWalkSpeedCmPerSecond;
 	};
 	float PlayerFast = 0.0f;
 	float PlayerSlow = 0.0f;
-	const float ReaperFast = WalksAtWhenThePlayerWalksAt(6.0f, PlayerFast);
-	const float ReaperSlow = WalksAtWhenThePlayerWalksAt(4.0f, PlayerSlow);
+	const float ReaperFast = WalksNow(PlayerFast);
+	ACataclysmEnemyCharacter* Crippler = SpawnImpWithHealth(World, Reaper->GetActorLocation() + FVector(3000.0f, 0.0f, 0.0f),
+															100.0f);
+	const bool bCrippled = Crippler
+		&& UCataclysmSkillEffects::ApplyTagForDuration(Crippler, Player.Character, UCataclysmDebuffs::CrippleTag(), 30.0f);
+	const float ReaperSlow = WalksNow(PlayerSlow);
 
-	AddInfo(FString::Printf(TEXT("REAPER WALK: the player at %.0f cm/s, the Reaper at %.0f; the player at %.0f, the Reaper "
-								 "at %.0f"),
-							PlayerFast, ReaperFast, PlayerSlow, ReaperSlow));
-	TestEqual(TEXT("set-up: the player walks at 6 metres a second"), PlayerFast, 600.0f, 0.5f);
-	TestEqual(TEXT("set-up: and then at 4"), PlayerSlow, 400.0f, 0.5f);
-	TestEqual(TEXT("**the Reaper walks at half the player's 6: 3 metres a second**"), ReaperFast, 300.0f, 0.5f);
-	TestEqual(TEXT("**and at half the player's 4 a beat after the player slowed: 2**"), ReaperSlow, 200.0f, 0.5f);
+	AddInfo(FString::Printf(TEXT("REAPER WALK: the player at %.0f cm/s, the Reaper at %.0f; Crippled %s, the player at %.0f, "
+								 "the Reaper at %.0f"),
+							PlayerFast, ReaperFast, bCrippled ? TEXT("yes") : TEXT("no"), PlayerSlow, ReaperSlow));
+	TestTrue(TEXT("set-up: the player walks"), PlayerFast > 0.0f);
+	TestTrue(TEXT("set-up: the Cripple took"), bCrippled);
+	TestTrue(TEXT("set-up: and slowed the player, read after the beat"), PlayerSlow < PlayerFast - 1.0f);
+	TestEqual(TEXT("**the Reaper walks at half the player's walk**"), ReaperFast, PlayerFast * 0.5f, 0.5f);
+	TestEqual(TEXT("**and at half the Crippled player's walk a beat later**"), ReaperSlow, PlayerSlow * 0.5f, 0.5f);
 	TestEqual(TEXT("the share is a half"), ACataclysmWraithCharacter::ReaperShareOfPlayersWalk, 0.5f, 0.0001f);
 	return true;
 }
