@@ -795,6 +795,12 @@ public:
 	 */
 	static float LeashReturnSpeedShare();
 
+	/**
+	 * How many times this brain, guiding the player for the floor rule, was refused a move to the exit with and without
+	 * pathfinding. Logged on the first refusal after a move that was accepted. Issue #3005. Read by tests.
+	 */
+	int32 GuideMovesRefused = 0;
+
 	/** Whether this brain's minion is walking back on the leash. Read by tests. */
 	bool IsReturningToCommander() const { return bReturningToCommander; }
 
