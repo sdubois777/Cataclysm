@@ -5155,8 +5155,9 @@ def enemy_rarities(_book=None) -> list[dict]:
 
     # THE SPAWN WEIGHTS HAVE TO ADD UP TO ONE FLOOR'S WORTH, because they are
     # shares of a floor's population rather than independent chances. The model
-    # reads them out of scoring.DUNGEON_SCORE_MIX, and that file is a port which
-    # has drifted from its source twice, so this is checked rather than assumed.
+    # holds them in enemy_stats.SPAWN_WEIGHTS since issue #3047 (until then it
+    # read them out of scoring.DUNGEON_SCORE_MIX, a port), and a hand-kept table
+    # can be edited out of balance, so this is checked rather than assumed.
     total = sum(row["SpawnWeight"] for row in out)
     if abs(total - 1.0) > 1e-6:
         raise DataError(

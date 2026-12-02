@@ -645,6 +645,34 @@ def cataclysm_boss_piece_rarity(tier: int) -> str:
     return highest_droppable_rarity(min(tier + 1, af.DIFFICULTY_TIERS))
 
 
+def guaranteed_boss_drops(tier: int, floors: int, last_floor: bool) -> dict[str, int]:
+    """The items a placed Boss always drops, by rarity, on top of its ordinary drop. Issue #3047.
+
+    THE OWNER RULED IT ON 2026-12-02, verbatim "Yes, as proposed (Rec.)": "Bosses ... should also have
+    improved/guaranteed drops. Nobody likes doing a hard fight and getting nothing for it." The proposal:
+
+    - the Boss on a dungeon's last floor guarantees 2 + floor(floors / 10) items, 1 + floor(floors / 20) of them at the
+      tier's best droppable rarity (`highest_droppable_rarity`) and the rest one rung below it;
+    - the Boss on an Elite floor that is not the last guarantees 1 item one rung below the best.
+
+    So an Outpost dungeon of 5 to 10 floors gives 2 or 3 (1 at the best), a Bulwark of 15 to 25 gives 3 or 4 (1 or 2), a
+    Sanctuary of 25 to 40 gives 4 to 6 (2 or 3), a Pillar dungeon of 40 to 60 gives 6 to 8 (3 or 4). Depth is the reward
+    axis. Mirrors `UCataclysmDropSpawner::GuaranteedBossDrops`.
+    """
+    if not 1 <= tier <= af.DIFFICULTY_TIERS:
+        raise ValueError(f"tier {tier} is outside 1 to {af.DIFFICULTY_TIERS}")
+    best = highest_droppable_rarity(tier)
+    below = rarity_at_index(max(1, rarity_index(best) - 1))
+    if not last_floor:
+        return {below: 1}
+    total = 2 + max(0, floors) // 10
+    at_best = min(total, 1 + max(0, floors) // 20)
+    out = {best: at_best}
+    if total > at_best:
+        out[below] = out.get(below, 0) + total - at_best
+    return out
+
+
 def rungs_above_the_tier(rarity: str, tier: int) -> int:
     """How far above this tier's own reach a rarity sits. Zero at or below it."""
     return max(0, rarity_index(rarity)

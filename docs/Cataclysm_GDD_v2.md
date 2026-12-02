@@ -4798,17 +4798,21 @@ Dungeon Score = round( (Common × 0.6) + (Elite × 0.2) + (Legendary × 0.15) + 
 
   
 
-**The five weights are how common each rarity is, and they sum to 1.** Cataclysm Boss is absent because it does not appear on an ordinary floor.
+**The five weights price a floor by how common each rarity was when the model was written, and they sum to 1.** Cataclysm Boss is absent because it does not appear on an ordinary floor. Since 2026-12-02 what spawns is drawn from its own weights, which keep the same danger (below).
 
 
 
-**The same five weights decide what actually spawns.** They are not only a way
-of collapsing a floor into one number: each enemy the game places draws its
-rarity from them, so the difficulty a dungeon is priced at and the difficulty it
-presents come from one table rather than two that could drift apart. They reach
-the engine as the SpawnWeight column of `game/Data/EnemyRarities.csv`, generated
-from the model, and `UCataclysmEnemyRarity::RollRarityStep` is what draws.
-Decided on 2026-08-19, issue #508.
+**What actually spawns is drawn from its own weights, and they keep the score's danger.** Each enemy the game
+places draws its rarity from Common 0.59, Elite 0.2, Legendary 0.15, Herald 0.06, Boss 0 and Cataclysm Boss 0: a Boss
+is never rolled but placed, at the exit of a floor that has one, as a Cataclysm Boss is placed at the end of a
+Cataclysm dungeon. The owner, 2026-12-02, verbatim: "Bosses should only appear at the end of every dungeon, or in the
+case of Elite dungeons, in a boss room at the end of every floor guarding the stairs." The coordinating session ruled
+the figures the same day: the Boss rung's 0.01 moved to Herald and 0.01 came from Common, so a rolled creature's
+average rarity weight is still 0.034 of a tier width and a floor is as dangerous as its score says. **The Dungeon
+Score keeps the five weights above, untouched**, because they are a port of the authoritative model. The spawn weights
+reach the engine as the SpawnWeight column of `game/Data/EnemyRarities.csv`, generated from the model, and
+`UCataclysmEnemyRarity::RollRarityStep` is what draws. From 2026-08-19 (issue #508) until 2026-12-02 (issue #3047) the
+spawn weights were the score's five.
 
 
 
