@@ -24418,7 +24418,9 @@ void ACataclysmDungeonGameMode::NoteHitForBrandOfTheAggressor(
 	// traced from what the TESTS land and missed what the RULE lands in reply.
 	// NOR A SHARE OF A POINT-BLANK SKILL'S BLOW ON AN ALLY. Ruled 2026-10-15: it is the
 	// wearer's skill striking its own side, not a blow on an enemy.
-	if (Notice.Attacker != Player || Notice.bAreaSkillShareOnAnAlly
+	// NOR A DAMAGE OVER TIME TICK. Ruled by the coordinating session on 2026-12-02, issue #3017: a burn ticking on a
+	// creature is not the player hitting it, so it adds no stack. Until then every tick that landed counted as a hit.
+	if (Notice.Attacker != Player || Notice.bAreaSkillShareOnAnAlly || Notice.bDamageOverTime
 		|| !Cast<ACataclysmEnemyCharacter>(Notice.Target))
 	{
 		return;
@@ -24461,6 +24463,17 @@ void ACataclysmDungeonGameMode::NoteHitForBrandOfTheAggressor(
 	// `StepArtilleryStrike` and `NoteDeathForHellfire` make.
 	FCataclysmHitDelivery Delivery;
 	Delivery.bIsArea = true;
+	// AND NOT A BLOW THE PLAYER AIMED, SO NONE OF WHAT A BLOW IN THE PLAYER'S NAME READS OFF THE PLAYER. Issue #3017,
+	// ruled by the coordinating session on 2026-12-02: the four flags `UCataclysmSkillEffects::ExplodeForOverkill`
+	// sets. The player is this blow's instigator, so without them it rolled the PLAYER'S OWN critical strike against
+	// the player -- the design session found every tier 1 Demonic death in the owner's play logs of 2026-12-02 was
+	// this nova, among them "the killing blow: 4136 from itself ... critical" -- provoked the player's own retaliation, which is paid to the
+	// blow's causer and so to the player again, gave the player leech from damage done to themselves, and carried
+	// the player's weapon sub-type.
+	Delivery.bCannotCriticallyStrike = true;
+	Delivery.bCannotBeRetaliatedAgainst = true;
+	Delivery.bCannotLeech = true;
+	Delivery.bCarriesNoWeaponSubType = true;
 
 	// THE PLAYER FIRST AND SEPARATELY, because the ally search below excludes the
 	// actor it is asked on behalf of -- its shared gather step drops
