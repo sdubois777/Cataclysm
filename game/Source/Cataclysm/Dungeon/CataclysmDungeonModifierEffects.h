@@ -2256,6 +2256,11 @@ public:
 	 * - THE SWARM IS `CryptquakeCreaturesPerSection` OF THE FLOOR'S OWN KINDS, at Common, raised by a rule, arriving
 	 *   beside the pit. No skeleton creature exists; one waits for its own work. Raised by a rule, the swarm never holds
 	 *   the floor uncleared nor Lightforged Walls shut (`IsOneOfTheFloorsOwnStanding`).
+	 * - THE OWNER, 2026-11-29 (issue #2989), after a play-test that saw "square areas that are slightly raised" and
+	 *   no skeletons: "Hole + swarm (Rec.)" -- THE PIT STAYS A HOLE YOU WALK AROUND, the collapse raises the swarm beside
+	 *   it, and nothing happens on stepping near it -- and "Flush and dark (Rec.)": the pit is drawn as a near-black
+	 *   plate level with the floor (`ACataclysmFloorObstacle::PitTopAboveFloorCm`), not a plate standing on it. THE
+	 *   SWARM IS SEEN RISING, a Death mark under each for `GraveTideRiseMarkSeconds`, and each collapse is logged.
 	 */
 	static const TCHAR* CryptquakeKey;
 

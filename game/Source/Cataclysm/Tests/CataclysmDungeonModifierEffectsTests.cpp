@@ -49078,6 +49078,68 @@ bool FCataclysmCryptquakeCollapsesTest::RunTest(const FString& Parameters)
 	return true;
 }
 
+// A COLLAPSED PIT IS DRAWN LEVEL WITH THE FLOOR AND DARK, AND ITS SWARM IS SEEN RISING (issue #2989, the owner,
+// 2026-11-29: "Hole + swarm (Rec.)" and "Flush and dark (Rec.)"). CONTROL: the warning before it still stands its plate
+// on the floor. Prints "PIT FLUSH".
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmCryptquakePitFlushTest,
+	"Cataclysm.DungeonModifierEffects.ACollapsedPitIsDrawnLevelWithTheFloorAndItsSwarmIsSeenRising",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmCryptquakePitFlushTest::RunTest(const FString& Parameters)
+{
+	using namespace CataclysmDungeonModifierEffectsTest;
+	using Effects = UCataclysmDungeonModifierEffects;
+
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a test world was created"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+
+	const FPossessedPlayer Player(World);
+	ACataclysmDungeonGameMode* Mode = AnObstacleFloor(*this, World, Player, {CryptquakeRow});
+	if (!Mode)
+	{
+		return false;
+	}
+	ACataclysmFloorObstacle* Pit = BeatUntilAWarning(Mode, BeatsFor(Effects::CryptquakeSecondsBetween) + 40);
+	if (!TestNotNull(TEXT("a warning was placed"), Pit))
+	{
+		return false;
+	}
+	const float FloorZ = Pit->FloorHeight();
+	const float WarningTop = Pit->DrawnTopZ() - FloorZ;
+	Beat(Mode, WarningBeats());
+	if (!TestFalse(TEXT("set-up: it collapsed"), Pit->IsWarning()))
+	{
+		return false;
+	}
+	const float PitTop = Pit->DrawnTopZ() - FloorZ;
+	int32 Swarm = 0;
+	for (const TObjectPtr<ACataclysmEnemyCharacter>& Creature : Mode->FloorEnemies)
+	{
+		Swarm += IsValid(Creature) ? 1 : 0;
+	}
+	int32 Marks = 0;
+	for (TActorIterator<ACataclysmGroundZone> It(World); It; ++It)
+	{
+		Marks += IsValid(*It) && FMath::IsNearlyEqual(It->GetLifeSpan(), Effects::GraveTideRiseMarkSeconds, 0.01f) ? 1 : 0;
+	}
+
+	AddInfo(FString::Printf(TEXT("PIT FLUSH: the warning's top %.1f cm above the floor, the pit's %.1f cm; %d risen, %d marks"),
+							WarningTop, PitTop, Swarm, Marks));
+	TestEqual(TEXT("CONTROL: the warning stands its plate on the floor"), WarningTop,
+			  ACataclysmFloorObstacle::PlateThicknessCm, 0.5f);
+	TestEqual(TEXT("**the collapsed pit's top is level with the floor, half a centimetre up**"), PitTop,
+			  ACataclysmFloorObstacle::PitTopAboveFloorCm, 0.25f);
+	TestTrue(TEXT("**not standing on it as it did**"), PitTop < ACataclysmFloorObstacle::PlateThicknessCm - 1.0f);
+	TestTrue(TEXT("and dark: near black"), ACataclysmFloorObstacle::PitBrightness < 0.1f);
+	TestEqual(TEXT("set-up: the swarm rose"), Swarm, Effects::CryptquakeCreaturesPerSection);
+	TestEqual(TEXT("**a mark under each of the swarm, going after a second and a half**"), Marks, Swarm);
+	return true;
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmCryptquakeCapTest,
 	"Cataclysm.DungeonModifierEffects.CryptquakeStopsAtThreeSections",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)

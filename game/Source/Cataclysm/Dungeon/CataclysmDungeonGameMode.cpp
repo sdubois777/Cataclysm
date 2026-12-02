@@ -9593,9 +9593,28 @@ void ACataclysmDungeonGameMode::RaiseOrCancel(ACataclysmFloorObstacle* Obstacle)
 	// A PIT, AND THE SWARM FROM IT, beside it: `BringCreaturesNear` chooses walkable cells near a point, and the pit's
 	// own are Solid by now. Raised by a rule there, so the swarm never holds the floor uncleared.
 	++CryptquakeSections;
-	BringCreaturesNear(Obstacle->GetActorLocation(), Obstacle->HalfWidthCm() + FCataclysmFloorGenerator::CellSizeCm * 0.5f,
-					   Effects::CryptquakeCreaturesPerSection, Effects::CryptquakeCreatureRung,
-					   FloorBrief.SightRadiusMultiplier);
+	const TArray<ACataclysmEnemyCharacter*> Swarm = BringCreaturesNear(
+		Obstacle->GetActorLocation(), Obstacle->HalfWidthCm() + FCataclysmFloorGenerator::CellSizeCm * 0.5f,
+		Effects::CryptquakeCreaturesPerSection, Effects::CryptquakeCreatureRung, FloorBrief.SightRadiusMultiplier);
+
+	// THE SWARM SEEN RISING, issue #2989 (the owner, 2026-11-29, "Hole + swarm (Rec.)": the collapse raises it, both made
+	// visible): a Death mark under each for Grave Tide's second and a half, and a log line for the collapse.
+	if (ACataclysmFloorHazardSource* Source = ACataclysmFloorHazardSource::ForFloor(GetWorld()))
+	{
+		const FName Type = DungeonGameModeTypeOfRow(Effects::CryptquakeKey);
+		for (const ACataclysmEnemyCharacter* Risen : Swarm)
+		{
+			const FVector Feet = Risen->GetActorLocation();
+			if (ACataclysmGroundZone* Mark = ACataclysmGroundZone::SpawnForTheFloor(
+					Source, Feet, Feet, Effects::GraveTideRiseMarkRadiusCm, 0.0f, /*bAffectsEveryone=*/false,
+					/*InDrawnAsType=*/Type))
+			{
+				Mark->SetLifeSpan(Effects::GraveTideRiseMarkSeconds);
+			}
+		}
+	}
+	UE_LOG(LogCataclysm, Log, TEXT("Cryptquake: section %d of %d collapsed on floor %d and %d creature(s) rose beside it"),
+		   CryptquakeSections, Effects::CryptquakeMostSections, FloorNumber, Swarm.Num());
 }
 
 void ACataclysmDungeonGameMode::StepFloorObstacles(ACataclysmPlayerCharacter* Player, bool bHeavensQuake,
