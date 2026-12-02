@@ -121,6 +121,36 @@ RENAMES: dict[tuple[str, str], tuple[str, str]] = {
     ("Fist", "Ultimate"): ("Unstoppable Force", "Unchained Fury"),
 }
 
+#: "PHYSICAL" DROPPED FROM TEN WAR SENTENCES, issue #3042: the game has no physical damage type (decision #1001), so a
+#: sentence must not name one. The coordinating session confirmed the ten on 2026-12-02, verbatim; each loses the word
+#: "physical" and nothing else, as Armor Piercing Bolt's did. Impaler's and Snare Line's sentences, ruled verbatim in
+#: slice WS3, are reopened for this word only. Shield Wall's "a physical barrier" is KEPT by the same ruling: there the
+#: word means a solid wall that blocks bodies, not a damage type. Keyed by (weapon, slot), as `RENAMES` is, so a row no
+#: entry of `ROWS` shapes (Bolt Turret and Ballista, written by `apply_war_gadget_reserves_2026_11_25.py`) is reached
+#: too; (fragment before, fragment after). Applied after a row's own `reword`, on top of it.
+PHYSICAL_DROPPED: dict[tuple[str, str], tuple[str, str]] = {
+    ("Spear", "Heavy"): ("dealing heavy physical damage to every enemy in it",
+                         "dealing heavy damage to every enemy in it"),
+    ("Dagger", "Movement"): ("The trap deals physical damage and applies bleed.",
+                             "The trap deals damage and applies bleed."),
+    ("Warhammer", "Special"): ("The stone deals crushing physical damage in a 4 meter radius on impact",
+                               "The stone deals crushing damage in a 4 meter radius on impact"),
+    ("Crossbow", "Special"): ("dealing physical damage and applying bleed on each hit",
+                              "dealing damage and applying bleed on each hit"),
+    ("Dagger", "Special"): ("dealing heavy physical damage in a 3 meter blast radius",
+                            "dealing heavy damage in a 3 meter blast radius"),
+    ("Fist", "Special"): ("The bolas also deal physical damage on impact",
+                          "The bolas also deal damage on impact"),
+    ("Spear", "Special"): ("dealing enormous physical damage and pinning struck enemies",
+                           "dealing enormous damage and pinning struck enemies"),
+    ("Sword", "Special"): ("dealing physical damage and applying bleed",
+                           "dealing damage and applying bleed"),
+    ("Whip", "Special"): ("dealing a burst of physical damage and applying bleed",
+                          "dealing a burst of damage and applying bleed"),
+    ("2H Crossbow", "Ultimate"): ("dealing catastrophic physical damage in a 6 meter radius",
+                                  "dealing catastrophic damage in a 6 meter radius"),
+}
+
 
 class WarRow(NamedTuple):
     weapon: str
@@ -644,7 +674,11 @@ def plan(book) -> list[Write]:
         if row.reword:
             before_fragment, after_fragment = row.reword
             held = cell(DESCRIPTION) or ""
-            if after_fragment in held and before_fragment not in held:
+            # THE RULED SENTENCE, OR IT WITH "physical" DROPPED (issue #3042): Impaler's and Snare Line's WS3 rulings
+            # are reopened for that word only, so their record here stays as ruled and the later removal is accepted.
+            dropped = PHYSICAL_DROPPED.get((row.weapon, row.slot))
+            after_without_physical = after_fragment.replace(*dropped) if dropped else after_fragment
+            if (after_fragment in held or after_without_physical in held) and before_fragment not in held:
                 pass
             elif held.count(before_fragment) == 1:
                 writes.append(Write(SKILLS_SHEET, at, columns[DESCRIPTION], held,
@@ -661,6 +695,27 @@ def plan(book) -> list[Write]:
                                      f"{after_value!r}; refusing")
                 writes.append(Write(SKILLS_SHEET, at, columns[DAMAGE_PERCENT], held, after_value,
                                     f"{name} {DAMAGE_PERCENT}"))
+    # ISSUE #3042: "physical" dropped from ten sentences, on top of any `reword` a row's entry already wrote to the
+    # same cell (Artillery Strike's and Skirmish's), so the cell is written once with both.
+    for (weapon, slot), (before_fragment, after_fragment) in PHYSICAL_DROPPED.items():
+        rows = found.get((weapon, slot), [])
+        if len(rows) != 1:
+            raise ApplyError(f"War {weapon} {slot} is in the sheet {len(rows)} time(s), not once")
+        at = rows[0]
+        name = f"War {weapon} {slot}"
+        pending = [index for index, write in enumerate(writes)
+                   if write.row == at and write.column == columns[DESCRIPTION]]
+        held = writes[pending[0]].after if pending else (sheet.cell(at, columns[DESCRIPTION]).value or "")
+        if after_fragment in held and before_fragment not in held:
+            continue
+        if held.count(before_fragment) != 1:
+            raise ApplyError(f"{name} {DESCRIPTION} holds neither the ruled sentence nor the one it rewords: {held!r}")
+        if pending:
+            earlier = writes[pending[0]]
+            writes[pending[0]] = earlier._replace(after=held.replace(before_fragment, after_fragment))
+        else:
+            writes.append(Write(SKILLS_SHEET, at, columns[DESCRIPTION], held,
+                                held.replace(before_fragment, after_fragment), f"{name} {DESCRIPTION}"))
     return writes
 
 

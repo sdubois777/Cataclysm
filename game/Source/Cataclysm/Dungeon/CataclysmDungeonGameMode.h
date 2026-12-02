@@ -1800,10 +1800,11 @@ private:
 	 * could arrive on a floor that does not carry the row. A wave here is a handful of
 	 * creatures, where that queue exists for a wave of sixty.
 	 *
-	 * THE FLOOR'S OWN POPULATOR CHOOSES WHERE THEY STAND, so one place decides what a
-	 * cell may hold.
+	 * THE FLOOR'S OWN POPULATOR CHOOSES THE CELLS, and `GraveTideCellsFor` which of them: in a band around `Player`,
+	 * out of their sight (issue #2990).
 	 */
-	void StepGraveTide();
+	void StepGraveTide(class ACataclysmPlayerCharacter* Player);
+
 
 	/**
 	 * Volatile Evolution: give every wounded creature its chance of rising a rung of
@@ -3977,6 +3978,21 @@ public:
 	bool IsAnInvisibleStalker(const ACataclysmEnemyCharacter* Creature) const;
 
 	/**
+	 * Where a Grave Tide wave rises (issue #2990): of `Cells`, those `GraveTideNearestCm` to `GraveTideFarthestCm` from
+	 * `Player` that the player cannot see (`CellSeesCell`, or beyond `SightRadiusCm` when that is above nought). With
+	 * none hidden, the band's cells, the farthest first, and `bOutInOrder` true so they are taken in that order. With
+	 * none in the band, `Cells` as they are. Public for tests.
+	 */
+	static TArray<FIntPoint> GraveTideCellsFor(const class ACataclysmDungeonFloor& Floor, const TArray<FIntPoint>& Cells,
+											   const FVector& Player, float SightRadiusCm, bool& bOutInOrder);
+
+	/**
+	 * Whether a straight line from the middle of `From` to the middle of `To` crosses only floor cells: the floor grid's
+	 * own line of sight, which no rock interrupts. Sampled every quarter cell. Pillars and other objects standing on a
+	 * floor cell do not block it. Public for tests.
+	 */
+	static bool CellSeesCell(const struct FCataclysmFloorPlan& Plan, FIntPoint From, FIntPoint To);
+	/**
 	 * The floor's edge cells farthest from `From`, at most `Count` of them, the farthest first: a
 	 * floor cell with a side on rock or off the grid. Where Plague Convergence's waves arrive.
 	 */
@@ -4112,6 +4128,9 @@ private:
 
 	/** The Reaper, on the beat: counts the floor's seconds and raises it when due. */
 	void StepTheReaper();
+
+	/** A standing Reaper's walk, on every beat: half `Player`'s walk now (issue #2988). */
+	void StepTheReapersWalk(class ACataclysmPlayerCharacter* Player);
 
 	/** The Reaper itself: a Wraith at the entrance that cannot be hurt, walking slowly (an Abyssal Warden until
 	 *  2026-11-26). */
@@ -4825,6 +4844,14 @@ private:
 
 	/** Obsidian Sarcophagi: this arena's coffins, placed where a new arena is populated. */
 	void PlaceTheSarcophagi();
+
+	/**
+	 * Obsidian Sarcophagi's guards, issue #2996: `ObsidianSarcophagiGuardsPerCoffin` of the floor's own kinds around
+	 * each coffin, at Common, on floor cells within `ObsidianSarcophagiRadiusCm`, each one of the floor's creatures.
+	 * The kinds and the cells are taken in order, never at random, so a load builds the same floor. Run where the
+	 * floor's population is spawned, after it, and not on a Horde arena. Returns how many it placed.
+	 */
+	int32 RaiseTheSarcophagusGuards(const struct FCataclysmFloorPopulation& Population);
 
 	/** Every coffin and its zone destroyed and forgotten. */
 	void ForgetTheSarcophagi();
