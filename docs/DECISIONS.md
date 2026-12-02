@@ -2,6 +2,98 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-02 — Every boss floor's Boss is placed at the Boss rung and always pays; a Boss is never rolled; the gem rate rises to 0.0140 (#3047)
+
+**Affects:** `sim/cataclysm_sim/enemy_stats.py` (`SPAWN_WEIGHTS`) and `game/Data/EnemyRarities.csv` (its SpawnWeight
+column); `CataclysmEnemyScore.h` and `.cpp` (`DungeonScoreWeightForStep`); `CataclysmDungeonGameMode.h` and `.cpp`
+(`PopulationRungFor`, `FloorBoss`, `NoteDeathForTheFloorBoss`, `RestoreCreatureRoles`); `CataclysmDroppedItem.h` and
+`.cpp` (`GuaranteedBossDrops`, `SpawnTheBossesGuaranteedDropsFor`, `bAPlacedBossesGuaranteedItem`, `SpawnDropsFor`'s
+`HighestRarity`); `CataclysmDropRoll.h` and `.cpp` (`RollRarityAtLeast`'s and `RollItem`'s highest rarity);
+`sim/cataclysm_sim/loot.py` (`guaranteed_boss_drops`, `GEM_DROPS_PER_GEAR_DROP`, `ENEMY_GEM_DROPS`);
+`docs/All_Things_Cataclysm.xlsx` and `game/Data/EnemyDrops.csv` (six Gem Drops cells) through
+`tools/reapply_gem_rate_workbook.py` (new); `docs/Cataclysm_GDD_v2.md`; tests listed under TESTS; this file.
+
+### SAID FIRST
+
+- **NOT BUILT OR RUN IN UNREAL.** Written without the build machine. The four new automation tests and every changed
+  one have not run; their window is registered with the coordinating session.
+- **`tools/tests/test_datatable_assets_are_current.py` FAILS until the window's editor rebuilds `DT_EnemyRarities` and
+  `DT_EnemyDrops`**, because two CSVs changed. That is the only Python failure this branch expects.
+- **THE WORKBOOK IS A BINARY GIT CANNOT MERGE.** This branch's edit to it is six Gem Drops cells, recorded as data in
+  `tools/reapply_gem_rate_workbook.py`. Whichever branch merges after another that also wrote the workbook takes
+  `development`'s workbook whole and re-runs that script on it, rather than taking either side.
+- **The sealed stairs are not here.** The coordinating session split #3047 on 2026-12-02: this branch is B-1; a boss
+  sealing its floor's stairs is B-2, a later branch.
+
+### THE RULINGS
+
+The owner, 2026-12-02, verbatim: "Bosses should only appear at the end of every dungeon, or in the case of Elite
+dungeons, in a boss room at the end of every floor guarding the stairs", and "Bosses ... should also have
+improved/guaranteed drops. Nobody likes doing a hard fight and getting nothing for it." On the proposal for the drops,
+verbatim: "Yes, as proposed (Rec.)". The coordinating session ruled the same day:
+
+- **Spawn weights** Common 0.59, Elite 0.2, Legendary 0.15, Herald 0.06, Boss 0, Cataclysm Boss 0: the Boss rung's 0.01
+  moved to Herald and 0.01 came from Common, so a rolled creature's average rarity weight stays 0.034 of a tier width.
+  **The Dungeon Score keeps `scoring.DUNGEON_SCORE_MIX`**, a port of the authoritative model, untouched; the game's
+  `DungeonScoreFor` now reads that mix (`DungeonScoreWeightForStep`) instead of the rarity table's SpawnWeight column.
+- **The gem rate, decision 1 (a):** with no rolled Bosses a full clear of tier 8 needs 0.013917 gems a gear drop against
+  0.0136 shipped, so the existing rule (the tier 8 need, rounded up) gives 0.0140.
+- **A Gatekeeper rung set by hand (`GatekeeperRarityStep`, -1 ships) is kept**, the coordinating session accepting this
+  session's judgement: a setting typed for a test or a play-test says which rung it wants.
+
+### WHAT CHANGED IN PLAY
+
+- The Gatekeeper the population places at the exit of every floor whose brief puts a boss there stands at the Boss rung,
+  4: every floor of an Elite dungeon (a Rift's included) and the last floor of any other. Until now it drew its rung like
+  any creature, usually Common. The Cataclysm boss dungeon's last floor (rung 5) and a lair's last floor (rung 4) were
+  already placed and are as they were.
+- No creature rolls the Boss rung.
+- That Boss's death drops its guaranteed items beside its ordinary drop: on a dungeon's last floor 2 + floor(floors / 10),
+  1 + floor(floors / 20) of them at the tier's best droppable rarity and the rest one rung below; on an Elite floor that
+  is not the last, 1 one rung below. Gear only, each exactly its rarity, at the baseline loot quantity, on a stream of
+  its own seeded from the floor, so every other draw of the kill is as it was. Paid once, and not for a creature that
+  pays nothing for its death. A load finds the floor's boss again, so it still pays after one.
+- A kill's gems: 0.0140 of the gear column at tier 8, from 0.0136.
+
+### JUDGEMENTS
+
+- **The Cataclysm Boss does not take these items as well as its own piece.** Its reward is the subject of the Cataclysm
+  boss room proposal (`docs/Proposal_Cataclysm_Boss_Room.md`, pull request #3045: "Bosses drop more (Rec.)"), and giving it
+  both here would settle that ahead of its own branch. A lair's Cursed Abomination and a Rift's last boss stand at a boss
+  floor's exit and do take them.
+- **"One rung below the best" is exactly that rarity**: the roll is given it as both the lowest and the highest it may
+  give, so it is never the best. Without the highest, a roll from that rung up would sometimes give the best.
+- **The floor's boss is the placed Gatekeeper, found by role and not by rung**, so a hand-set rung still pays and a
+  Boss-rung creature the floor did not place does not.
+- **No genre source was consulted for the count formula.** It is the owner's ruling on this project's proposal, shaped by
+  the depth-is-reward rule; a sourced check is owed before it is tuned after play.
+
+### TESTS
+
+New, not yet run: `Cataclysm.PlacedBoss.EveryBossFloorsGatekeeperStandsAtTheBossRung` (with a floor that has no boss
+and a hand-set rung as its controls), `Cataclysm.PlacedBoss.TheGuaranteedCountsAreTheRuledOnes`,
+`Cataclysm.PlacedBoss.ARarityRollCappedAtItsLowestGivesExactlyThatRarity` (with the uncapped roll as its control) and
+`Cataclysm.PlacedBoss.AFloorBossesDeathDropsItsGuaranteedItems` (with a Boss-rung Gatekeeper the floor did not place as
+its control), all in `CataclysmBossFloorTests.cpp`. Python, new: `sim/tests/test_guaranteed_boss_drops.py` and
+`tools/tests/test_bosses_placed_and_paid.py`, which reads the C++ and holds its counts, its rung branch, every place the
+floor's boss is recorded and the death's order to the model, and runs the workbook script's positive control. Each of
+that file's checks and the model's count was guard-proved with `tools/prove_guard.py` in a copy of the tree: eight
+breaks, eight PROVED.
+
+Changed, wording only (a subagent's sweep of every test file found no assertion this changes for certain):
+`Cataclysm.BossFloor.OnlyTheLastFloorOfACataclysmDungeonPlacesTheCataclysmBoss` (it said a boss floor's Gatekeeper
+draws its rung; its assertion, below rung 5, still holds at 4) and the documentation of
+`Cataclysm.AbominationLairs.ALairsLastWaveHoldsTheCursedAbominationAtTheBossRung`. Rewritten earlier on this branch for
+the spawn weights: two tests in `CataclysmEnemyRarityTests.cpp`, the live Dungeon Score in
+`CataclysmPowerScoreLiveTests.cpp`, the gem figures in `CataclysmGemDropsTests.cpp` and `CataclysmDropRollTests.cpp`.
+
+**One test may change with its seed:** `Cataclysm.DungeonMode.AHordeDungeonsLastWaveIsClearedRatherThanThinnedToATenth`
+kills its last wave's Gatekeeper, now at the Boss rung and so carrying the Boss rung's modifier rows. If one of them
+raises a creature on its death, the wave is not cleared. The sweep did not work out which rows that seed draws; the
+window will say.
+
+---
+
 ## 2026-12-02 — Stairs partway along the floor, one dungeon in three a cavern, and a boss room on every boss floor (#3036, #3047)
 
 **Affects:** `game/Source/Cataclysm/Dungeon/CataclysmFloorGenerator.h` and `.cpp` (`FCataclysmFloorRequest::bExitAlongTheWalk`

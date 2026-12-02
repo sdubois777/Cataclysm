@@ -3182,7 +3182,7 @@ So an Extremely Rare material is one material drop in 341, and since five materi
 
   
 
-**A kill can give nothing whatever the enemy was**, including a Cataclysm Boss, because a Poisson draw reaches zero at every mean. At a Boss's rate of 5 that happens about seven kills in a thousand. Whether a boss should be guaranteed at least one item is not decided.
+**A kill can give nothing whatever the enemy was**, including a Cataclysm Boss, because a Poisson draw reaches zero at every mean. The ordinary drop of a Boss can still be nothing; **since 2026-12-02 a placed Boss also drops guaranteed items beside it** (issue #3047, below the Cataclysm Boss's piece), so a hard fight never pays nothing.
 
   
 
@@ -3320,6 +3320,20 @@ Everyday, Quality, Superb and Masterful keep their chances: no tier's cap is bel
 | 2 | Mythical |
 | 3 | Ascendant |
 | 4 to 8 | Cataclysmic |
+
+**A PLACED BOSS ALWAYS DROPS GUARANTEED ITEMS, beside its ordinary drops, and more the deeper its dungeon.** Ruled by the project owner on 2026-12-02 (issue #3047), verbatim "Yes, as proposed (Rec.)", after "Nobody likes doing a hard fight and getting nothing for it." The Boss at the exit of a dungeon's last floor drops 2 + floor(floors / 10) items, 1 + floor(floors / 20) of them at the tier's best droppable rarity and the rest one rung below it. The Boss at the exit of an Elite floor that is not the last drops 1 item, one rung below the best. Each is exactly its rarity, gear only, and neither loot quantity nor the Power Score gap changes how many. Depth is the reward axis, so a deeper dungeon's last boss pays more:
+
+| Floors in the dungeon | Guaranteed items | Of them at the tier's best |
+| :-: | :-: | :-: |
+| 5 to 9 | 2 | 1 |
+| 10 to 19 | 3 | 1 |
+| 20 to 29 | 4 | 2 |
+| 30 to 39 | 5 | 2 |
+| 40 to 49 | 6 | 3 |
+| 50 to 59 | 7 | 3 |
+| 60 to 69 | 8 | 4 |
+
+The Cataclysm Boss takes its one piece above and not these as well: a judgement, recorded in `docs/DECISIONS.md` (2026-12-02, #3047). A lair's Cursed Abomination and a Rift's last boss stand at a boss floor's exit and do take them. `loot.guaranteed_boss_drops` is the model's copy.
 
 **Why the unpenalised reach is one above the tier rather than level with it.** The same reason the affix tier column gives: with it sitting exactly on the tier, the best thing a dungeon produces at full weight is something the player can already make, so the only reason to run one is quantity. The eighth rarity and the eighth tier both being the last means tiers 7 and 8 are unpenalised the whole way up, exactly as affix tiers 6, 7 and 8 all reach T7.
 
@@ -4111,7 +4125,7 @@ Gear has sockets that accept gems. Gems provide stat bonuses and have the same r
   - **Gems stack**, one stack per gem and rarity, in the inventory and the stash, for the reason crafting materials stack.
   - **Two gems of one kind and rarity combine into one of the next rarity**, with no day and no residue, as two upgrade stones combine, for the gold a stone combine of the same rung costs: 50 gold for two Everyday gems, doubled for each rarity above (issue #2830). There is no limit by difficulty tier (the owner, 2026-11-21: "I don't think I want to cap what players can level their stuff to").
   - **A gem in a potion slot gives its stat for the 3 seconds the potion's heal runs.** That is a judgement, to be looked at again before it is built.
-  - **How often gems drop is measured in the simulation, and falls with the difficulty tier.** A kill drops gems on a roll of its own, at the Enemy Drops sheet's Gem Drops column: 0.0136 gems for every gear drop at tier 8 (0.0068 of the gear column before it halved), the least that lets a full clear of tier 8's dungeons fill tier 8's reference character, rounded up (`sim/analyse_gem_drops.py`). **Each tier below 8 drops three quarters of the tier above's gems**: 13%, 18%, 24%, 32%, 42%, 56%, 75% and 100% of tier 8's rate at tiers 1 to 8, so tier 1 drops about one gem an Outpost dungeon and five or six in an average 50-floor dungeon. The project owner ruled on 2026-11-24 (issue #2853), choosing "Milder: tier 1 gets 1/8 (Recommended)": the rate scales by tier, less steeply than halving per tier, tier 1 getting about an eighth and tier 8 keeping its rate. Until then every tier dropped tier 8's rate, and a fresh character held seven gems after one Outpost dungeon, more than tier 1's whole reference character. Three quarters a step is a judgement: one plain step at every tier, and every tier still drops more than a full clear of it needs to fill its reference character, from 1.01 times at tier 8 to 41 times at tier 1.
+  - **How often gems drop is measured in the simulation, and falls with the difficulty tier.** A kill drops gems on a roll of its own, at the Enemy Drops sheet's Gem Drops column: 0.0140 gems for every gear drop at tier 8, the least that lets a full clear of tier 8's dungeons fill tier 8's reference character, rounded up (`sim/analyse_gem_drops.py`). It was 0.0136 from 2026-11-24 (0.0068 of the gear column before it halved) until 2026-12-02, when Boss-rung creatures stopped being rolled (issue #3047) and the need rose to 0.013917; the coordinating session ruled the rule applied again. **Each tier below 8 drops three quarters of the tier above's gems**: 13%, 18%, 24%, 32%, 42%, 56%, 75% and 100% of tier 8's rate at tiers 1 to 8, so tier 1 drops about one gem an Outpost dungeon and five or six in an average 50-floor dungeon. The project owner ruled on 2026-11-24 (issue #2853), choosing "Milder: tier 1 gets 1/8 (Recommended)": the rate scales by tier, less steeply than halving per tier, tier 1 getting about an eighth and tier 8 keeping its rate. Until then every tier dropped tier 8's rate, and a fresh character held seven gems after one Outpost dungeon, more than tier 1's whole reference character. Three quarters a step is a judgement: one plain step at every tier, and every tier still drops more than a full clear of it needs to fill its reference character, from 1.01 times at tier 8 to 41 times at tier 1.
 
   
 

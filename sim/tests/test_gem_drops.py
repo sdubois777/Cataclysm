@@ -51,14 +51,18 @@ def test_the_shipped_rate_is_the_measured_one_rounded_up_and_no_more() -> None:
         "measurement rounded up, so a larger gap means an input moved")
 
 
-def test_tier_eight_keeps_the_gem_rate_a_kill_had_before_the_gear_column_halved() -> None:
-    """The owner's ruling of 2026-11-24: tier 8 keeps today's rate. The gear column halved, so the share of a gear drop
-    doubled to 0.0136, and gems a kill at tier 8 are exactly what they were."""
-    assert loot.ENEMY_GEM_DROPS == GEMS_A_KILL_BEFORE_2853
+def test_tier_eight_drops_the_gear_column_times_the_rate_and_a_little_more_than_before_3047() -> None:
+    """The owner's ruling of 2026-11-24 kept tier 8's gems a kill when the gear column halved (0.0136 of a gear drop).
+    Issue #3047 then took the rolled Bosses out of a full clear, and the coordinating session ruled on 2026-12-02 to
+    apply the rule again: the tier 8 need rounded up, 0.0140. So gems a kill at tier 8 are the gear column times it,
+    a little above what they were."""
+    assert loot.GEM_DROPS_PER_GEAR_DROP == 0.0140
     assert loot.gem_drop_share(8) == 1.0
-    for rarity, gems in GEMS_A_KILL_BEFORE_2853.items():
+    for rarity, before in GEMS_A_KILL_BEFORE_2853.items():
+        gems = loot.ENEMY_GEAR_DROPS[rarity] * loot.GEM_DROPS_PER_GEAR_DROP
+        assert loot.ENEMY_GEM_DROPS[rarity] == pytest.approx(gems, abs=1e-12)
         assert loot.expected_gem_drops(rarity, 8) == pytest.approx(gems, abs=1e-12)
-        assert loot.ENEMY_GEAR_DROPS[rarity] * loot.GEM_DROPS_PER_GEAR_DROP == pytest.approx(gems, abs=1e-12)
+        assert gems > before, rarity
 
 
 def test_tier_one_drops_about_an_eighth_and_each_tier_three_quarters_of_the_next() -> None:

@@ -1588,7 +1588,13 @@ def roll_material_drops_from_kill(enemy_rarity: str, magic_find: float,
 #: How many gems a kill drops for every gear item it drops: the gem column of
 #: the Enemy Drops sheet is the gear column times this.
 #:
-#: 0.0136 SINCE 2026-11-24, TWICE WHAT IT WAS, AND NO KILL DROPS MORE GEMS FOR
+#: 0.0140 SINCE 2026-12-02 (issue #3047): the Boss rung stopped being rolled,
+#: which took the rolled Bosses' gear out of a full clear, and tier 8 then needed
+#: 0.013917 gems a gear drop. The coordinating session ruled to apply the rule
+#: below, that need rounded up. `tools/reapply_gem_rate_workbook.py` wrote the
+#: workbook's Gem Drops column to match.
+#:
+#: 0.0136 FROM 2026-11-24, TWICE WHAT IT WAS, AND NO KILL DROPS MORE GEMS FOR
 #: IT. The owner halved the gear column (issue #2853) and ruled that tier 8
 #: keeps today's gem rate, so the share of a gear drop doubles and the Gem Drops
 #: column, gems a KILL, stays exactly where it was. What a lower tier drops is
@@ -1615,7 +1621,7 @@ def roll_material_drops_from_kill(enemy_rarity: str, magic_find: float,
 #:     one of the next (ruled 2026-11-21);
 #:   - TIER 8 SETS IT: the tier's own rarity is rarest there, so it needs the
 #:     most drops for each gear item. Every lower tier needs less.
-GEM_DROPS_PER_GEAR_DROP = 0.0136
+GEM_DROPS_PER_GEAR_DROP = 0.0140
 
 #: How many gems a kill of each enemy rarity is expected to drop at difficulty
 #: tier 8, before loot quantity: the gear column times
@@ -1624,12 +1630,12 @@ GEM_DROPS_PER_GEAR_DROP = 0.0136
 #: the Gem Drops column of the Enemy Drops sheet, which is authoritative, as the
 #: gear and material columns are. A lower tier drops `gem_drop_share` of it.
 ENEMY_GEM_DROPS: dict[str, float] = {
-    "Common":          0.001088,
-    "Elite":           0.0034,
-    "Legendary":       0.0068,
-    "Herald":          0.0136,
-    "Boss":            0.034,
-    "Cataclysm Boss":  0.0816,
+    "Common":          0.00112,
+    "Elite":           0.0035,
+    "Legendary":       0.007,
+    "Herald":          0.014,
+    "Boss":            0.035,
+    "Cataclysm Boss":  0.084,
 }
 
 #: What each difficulty tier below 8 drops of the gem rate of the tier above it.
