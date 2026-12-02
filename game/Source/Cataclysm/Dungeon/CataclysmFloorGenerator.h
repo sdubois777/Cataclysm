@@ -293,9 +293,10 @@ public:
 	/**
 	 * The boss room's side, in cells, rolled per floor, and its doorway's width. Issue #3047.
 	 *
-	 * PENDING THE COORDINATING SESSION'S RULING (proposed 2026-12-02): 10 to 12 cells, 40 to 48 metres, and a
-	 * doorway 3 cells wide, the widest a corridor is. A square big enough to fight a boss in on a floor of 32 to 48
-	 * cells, and one way in, so the fight is in a room and not in a corridor.
+	 * RULED BY THE COORDINATING SESSION, 2026-12-02, as its judgement: 10 to 12 cells, 40 to 48 metres, and a
+	 * doorway 3 cells wide, the widest a corridor is, facing the side the player comes from. A square big enough to
+	 * fight a boss in on a floor of 32 to 48 cells, and one way in, so the fight is in a room and not in a corridor.
+	 * The genre check asked for before building settled nothing: `docs/DECISIONS.md`, 2026-12-02, #3036 and #3047.
 	 */
 	static constexpr int32 BossRoomLeastSide = 10;
 	static constexpr int32 BossRoomMostSide = 12;

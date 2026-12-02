@@ -69,7 +69,7 @@ def test_the_ruled_figures():
     assert constant(GENERATOR_HEADER, "ExitLeastShareOfLongestWalk", "float") == pytest.approx(0.5)
     assert constant(GENERATOR_HEADER, "ExitMostShareOfLongestWalk", "float") == pytest.approx(0.8)
     assert constant(BRIEF_HEADER, "CavernsOneDungeonIn", "int32") == 3
-    # PENDING THE COORDINATING SESSION'S RULING; change these with the header when it rules.
+    # RULED BY THE COORDINATING SESSION, 2026-12-02, as its judgement.
     assert constant(GENERATOR_HEADER, "BossRoomLeastSide", "int32") == 10
     assert constant(GENERATOR_HEADER, "BossRoomMostSide", "int32") == 12
     assert constant(GENERATOR_HEADER, "BossRoomDoorwayCells", "int32") == 3

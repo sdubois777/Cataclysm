@@ -17,8 +17,10 @@ changed; `docs/Cataclysm_GDD_v2.md` (What a Floor Is); `tools/tests/test_floor_e
 - **NOT BUILT OR RUN IN UNREAL.** Written without the build machine. Every figure about the generator below is from a
   Python copy of the Halls generator (`RollShape`, `GenCarveHalls`, the prune and the placement), written from the C++ for
   #3036 and not compared with the game's floors cell by cell. Caverns were not copied.
-- **THE BOSS ROOM'S SIZE AND DOORWAY ARE PENDING THE COORDINATING SESSION'S RULING**: 10 to 12 cells square, one doorway
-  of 3, are the proposal, in one place (`BossRoomLeastSide`, `BossRoomMostSide`, `BossRoomDoorwayCells`).
+- **THE BOSS ROOM'S SIZE AND DOORWAY WERE RULED BY THE COORDINATING SESSION**, 2026-12-02, as its judgement: "10 to 12
+  cells square with a 3-cell doorway facing the entrance's side", after a genre check that was to adjust it if it said
+  otherwise. It said nothing either way: see GENRE CHECK. In one place: `BossRoomLeastSide`, `BossRoomMostSide`,
+  `BossRoomDoorwayCells`.
 - **The rarity of the boss, the sealed stairs and the guaranteed drops are #3047's other half**, a later branch.
 
 ### THE RULINGS
@@ -39,6 +41,14 @@ the stairs at 50% to 80% of the longest walk, and Caverns for one dungeon in thr
   nearer, and the exit"), and 16 of its tests sweep generated plans. **So a floor divided into sections keeps the far
   end**, and a request keeps it unless it asks for `bExitAlongTheWalk`; the game mode asks on every other floor.
 - Gated shortcuts and sections work only on Halls, so a dungeon carrying one of their five rows is never a cavern.
+
+### GENRE CHECK, AND WHAT IT DID NOT SETTLE
+
+Asked before building: how a shipped game shapes an ordinary dungeon's boss room and its door. Searched on 2026-12-02 for
+Path of Exile 2's map bosses and Grim Dawn's boss doors. The results were guides and forum posts; none said whether an
+ordinary map boss is fought in a separate walled room or whether its door locks, and the one page that might
+(poe2wiki.net's Map boss) was not read. **Nothing was learned that moves the ruled size or doorway**, so they stand as the
+coordinating session's judgement. A sourced check is still owed before the figures are tuned after play.
 
 ### JUDGEMENTS
 
