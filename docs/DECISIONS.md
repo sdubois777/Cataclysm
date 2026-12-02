@@ -164,6 +164,214 @@ The Unreal window follows, recorded with the pull request.
 
 ---
 
+## 2026-12-02 — The packaged game's navigation mesh covered a point: the bounds are widened over each floor, and the guide walks the floor's grid if its way is still refused (#3005)
+
+**Affects:** `ACataclysmDungeonGameMode` (`CoverTheFloorWithNavigationBounds`, `NavigationSummaryLine`,
+`NoteFloorNavigationBuilt`, `DemonicGuideGoalFor`); `ACataclysmEnemyController` (the guide's grid step, the roam
+counters); `ACataclysmDungeonFloor::NextCellTowardTheExit`.
+
+**What the owner saw, 2026-12-02:** Demonic Guide's guide never left the entrance on floors 60 to 62, and "monsters
+don't roam anymore. They just stand there where they were spawned until you aggro them."
+
+**The cause, settled by reading the engine source:**
+
+- The packaged log at the dungeon level's load: "Recreating dtNavMesh instance (RecastNavMesh-Default) due mismatch in
+  number of bytes required to store serialized maxTiles (serialized: 1323, 11 bits) vs calculated required (3, 2 bits)".
+  `FRecastNavMeshGenerator`'s initialisation recreates the mesh and builds it whole, but sized from the navigation bounds
+  it sees, which covered about 3 tiles.
+- `UBrushComponent::CalcBounds` reads a brush's polygons only in the editor (`WITH_EDITOR`). A cooked volume's box comes
+  from its brush's collision, and with none it is a point at the volume's place. `L_Dungeon`'s `NavMeshBoundsVolume`,
+  built by `UCataclysmLevelAuthoring::AddNavMeshBounds` through `UCubeBuilder`, never had its brush collision built.
+- So every packaged game since the first package (2026-11-27) had a mesh only around the middle of the level. The warning
+  is in every packaged log the coordinating session searched. A move to a point projects the point onto the mesh first,
+  with or without a path, so a roam, a flee, a walk to a drop, the guide's walk and the player's click-to-move were
+  refused off that patch; a chase aims at an actor, which is not projected, so creatures still came for the player.
+  Roaming and the guide worked in the editor, where the polygons give the volume its size.
+
+**Rulings by the coordinating session, 2026-12-02:**
+
+- **The run-time repair is this change.** Where a floor finishes building, `CoverTheFloorWithNavigationBounds` gives the
+  volume a collision box over the floor when no volume covers it and tells the navigation system, which resizes and
+  rebuilds the mesh whole (`FRecastNavMeshGenerator::OnNavigationBoundsChanged`). In the editor it changes nothing.
+- **The cooked-volume fix is not:** building the brush collision in `AddNavMeshBounds` and regenerating `L_Dungeon` needs
+  an editor asset step and is issue #3053.
+- **The guide also walks the floor's own grid** when both of its move requests are still refused: the next walkable
+  cell toward the exit, a straight move whose goal is not projected, so it never stands still whatever the mesh does.
+  Its goal is the mesh point nearest the exit, searched a cell (4 m) each way, a judgement.
+- **Logging for the owner's next packaged play:** a line when the bounds are widened; how long the mesh then takes to
+  finish; and, 30 seconds into each floor, the roam moves requested and refused, the mesh's tile room and tiles built,
+  and whether the entrance and the exit land on it. The guide's lines say its goal and, if it walks the grid, whether
+  its own place is on the mesh.
+
+**Tests:**
+
+- `Cataclysm.DungeonFloor.ABoundsVolumeThatCoversAPointIsWidenedOverTheFloorAndTheExitGetsAMesh` -- the only one that
+  reproduces the packaged fault: a volume whose box is a point.
+- `Cataclysm.DungeonFloor.AGuideWhoseGoalMissesTheMeshWalksTheFloorsGridInsteadOfStanding`
+- `Cataclysm.DungeonFloor.TheGuidesGoalIsTheMeshPointNearestTheExit` -- passes on the code before this change too.
+- `Cataclysm.DungeonFloor.StepByStepOnTheGridTheEntranceReachesTheExitOneWalkableNeighbourAtATime`
+
+**Not covered:** no automation test runs a cooked level. The evidence that this works in play is the owner's next
+packaged log. **Not compiled and not run when this was written.**
+
+---
+
+## 2026-12-02 — Four Death modifiers made noticeable in play: Obsidian Sarcophagi's guards and 20 m reach, the Reaper at half the player's speed and hunting only them, Grave Tide rising near the player, Cryptquake's pit drawn flush (#2996, #2988, #2990, #2989)
+
+**Affects:** `CataclysmDungeonModifierEffects.h` and `.cpp`; `CataclysmDungeonGameMode.h` and `.cpp`;
+`CataclysmWraithCharacter.h` and `.cpp`; `CataclysmEnemyCharacter.h`; `CataclysmEnemyController.cpp`;
+`CataclysmFloorObstacle.h` and `.cpp`.
+
+From the owner's play-test of 2026-11-28, in which each of the four read as doing nothing, or doing the wrong thing.
+The rulings, verbatim, are in the issues' comments; each is quoted at its rule's key in
+`CataclysmDungeonModifierEffects.h`.
+
+**The judgements below were confirmed by the coordinating session on 2026-12-02, within the owner's delegation of
+unstated numbers:** a paid death counts for the nearest coffin within 20 m only; 8 Common guards per coffin, taken in
+order, never a Gatekeeper, none on a Horde arena; the Reaper at half the player's current walk with no slowest bound,
+so a slowed player slows it, which is accepted; the pit's top half a centimetre above the floor.
+
+**Obsidian Sarcophagi (#2996, the rest of it; the coffin's never-a-target part is in the play-test batch).** The owner,
+2026-11-28: "I'm guessing it's because there aren't 8 enemies near them. Probably need to increase the range that
+triggers." and "let's just guarantee it comes with enemies around it and make the range closer to 20m".
+
+- A paid death of the floor's creatures counts toward a coffin's lord within 20 m of it
+  (`ObsidianSarcophagiDeathCountRadiusCm`); it was 6 m, the coffin's bonus zone, which stays at 6 m. The coordinating
+  session read "the range" as the counting range.
+- **A death counts for the nearest coffin within reach only**, a judgement: coffins stand 20 m apart
+  (`EternalChorusApartCm`), so without it one death between two would count for both.
+- Each coffin on an ordinary floor comes with 8 of the floor's creatures around it, within its 6 m zone, at Common,
+  one of the floor's creatures each (`ObsidianSarcophagiGuardsPerCoffin`). The number is the deaths a lord takes and the
+  rung is Common, both judgements. Their kinds and cells are taken in order, never at random, so a load builds the same
+  floor, and no Gatekeeper stands guard. Not on a Horde arena, whose waves walk in. Luxury Hoarders' guards are the
+  precedent.
+- One log line for each counted death, and one when the guards are placed.
+
+**The Reaper (#2988).** The owner, 2026-11-28: "should move at like 50% of the players movespeed and ONLY target the
+player. Right now you can distract it by throwing out a minion or gadget."
+
+- Its walk is half the player's walk, read on every beat it stands (`ReaperShareOfPlayersWalk`,
+  `StepTheReapersWalk`), so a speed buff, a slow or gear reaches it within a beat. It was the Abyssal Warden's fixed
+  2.8 metres a second. **No slowest bound**, a judgement: half of a player who cannot walk is nought, and that player
+  cannot walk away either.
+- It chooses the player and nothing else (`HuntsOnlyThePlayer`, asked first by `ChooseTarget`), before a taunt, an
+  order, a gadget's choice or a minion's draw.
+- Its scythe still kills only the player: the kill (`NoteHitForTheReaper`) acts only on a blow whose target is the
+  player, so a swing that met a minion in the way hits the minion as any blow would and kills nobody outright.
+
+**Grave Tide (#2990).** The owner, 2026-11-29: "Yes, all of it (Rec.)".
+
+- A wave rises on the floor's own creature cells 10 to 25 metres from the player that the player cannot see: a straight
+  line on the floor grid from the player's cell crosses rock (`CellSeesCell`), or the cell is beyond the player's sight
+  on a dark floor. With none hidden, the band's farthest cells. With no cell in the band, anywhere the floor would put
+  a creature, as before.
+- Its creatures notice from anywhere on the floor, the Reaper's figure, so they walk in on the player at once.
+- A Death mark a metre across under each for 1.5 seconds, and each wave logged at `Log` (it was `Verbose`).
+- The first wave at 10 seconds, then every 30 seconds as before, up to 6.
+
+**Cryptquake (#2989).** The owner, 2026-11-29: "Hole + swarm (Rec.)" and "Flush and dark (Rec.)".
+
+- The pit stays a hole the player walks round; its collapse raises the swarm beside it, as before; stepping near it
+  does nothing.
+- A raised pit is drawn as a near-black plate whose top is half a centimetre above the floor
+  (`ACataclysmFloorObstacle::PitTopAboveFloorCm`, `PitBrightness`), in place of a 6 cm plate standing on the floor,
+  which read as a raised platform. Half a centimetre, rather than nought, so the plate does not flicker against the
+  floor: a judgement. No hole is cut in the floor's mesh.
+- Each swarm creature gets Grave Tide's Death mark, and each collapse is logged.
+- No skeleton creature exists; the swarm is still the floor's own kinds.
+
+**Tests:**
+
+- `Cataclysm.DungeonModifierEffects.EachCoffinComesWithEightOfTheFloorsCreaturesAroundIt`
+- `Cataclysm.DungeonModifierEffects.ADeathWithinTwentyMetresCountsForTheNearestCoffinOnly`
+- `Cataclysm.DungeonModifierEffects.EightDeathsByAMinionBesideACoffinLetItsLordOut`
+- `Cataclysm.DungeonModifierEffects.TheReaperWalksAtHalfThePlayersSpeedReadOnEveryBeat`
+- `Cataclysm.DungeonModifierEffects.TheReaperChoosesThePlayerOverANearerMinionAndATaunt`
+- `Cataclysm.DungeonModifierEffects.AGraveTideWaveRisesOutOfThePlayersSightInABandAroundThemAndComesForThem`
+- `Cataclysm.DungeonModifierEffects.AFloorCellSeesItselfAndNoLineCrossesRock`
+- `Cataclysm.DungeonModifierEffects.ACollapsedPitIsDrawnLevelWithTheFloorAndItsSwarmIsSeenRising`
+
+**What went wrong in window death-w1, and what it teaches:**
+
+- **Two compile errors the Python suite could not see**, because it reads the C++ as text and never compiles it: the
+  Reaper's player-only search named a local `Pawn`, which hides the brain's own member (C4458), and `CellSeesCell` and
+  `GraveTideCellsFor` were declared in a private section the tests cannot reach (C2248). Corrected without changing
+  behaviour.
+- **Two new tests were set up wrong** and the game was right. The Reaper test set the `MovementSpeed` attribute's base,
+  which the player's walk does not follow on its own, and read 460 twice -- the trap window tree-2790-w1 met; it now
+  reads the player free and then Crippled. The Grave Tide test required every risen creature out of sight, which a
+  random population cannot promise (0 of 3 were); the choice is now checked on every walkable cell, both ways.
+- **Three older tests expected behaviour this change rules away**: the Wraith test of the Reaper's walk, and two Grave
+  Tide tests whose reads fell before or past a wave once the first wave came at 10 seconds. **The sweep searched for
+  the constants that changed (`ReaperWalkSpeedCmPerSecond`, the 30 second cadence) and not for the functions whose
+  behaviour changed (`BecomeTheReaper`, and every test that beats a Grave Tide cadence).** The next sweep searches for
+  both.
+
+**Not compiled and not run when this was written.** None has been seen in a packaged game.
+
+---
+
+## 2026-12-02 — Ten War skill sentences no longer name "physical damage", a damage type the game does not have (#3042)
+
+**Affects:** `tools/reapply_war_skills_workbook.py` (`PHYSICAL_DROPPED`, applied on top of a row's own rewording),
+`docs/All_Things_Cataclysm.xlsx` and `game/Data/WeaponSkills.csv` (ten Skill Description cells),
+`tools/apply_war_gadget_reserves_2026_11_25.py` (accepts its Bolt Turret and Ballista text with "physical" dropped
+since), `tools/tests/test_war_skills_row_traps.py` (Impaler's and Snare Line's pinned sentences), and
+`tools/tests/test_war_sentences_name_no_physical_damage.py` (new).
+
+The game has no physical damage type (decision #1001). Armor Piercing Bolt's and Fortify's sentences were reworded for
+it in slice WS4a; the WS4a entry listed ten more as open, and issue #3042 carried them.
+
+**The coordinating session's ruling, 2026-12-02, verbatim:** "the ten sentences are CONFIRMED verbatim as drafted.
+OPTION (b) for Shield Wall: keep "a physical barrier". There "physical" means a solid wall that blocks bodies, which is
+true and is not a damage type, and the sentence is the owner's. The test forbids "physical damage" (case-insensitive) in
+every War sentence, with your control that it sees all 61 War rows". Each sentence loses the word "physical" and nothing
+else. **Impaler's and Snare Line's sentences, ruled verbatim in slice WS3, are reopened for this word only**; the re-apply
+script keeps their WS3 record as ruled and drops the word on top of it.
+
+The ten clauses, before and after:
+
+| Skill | Before | After |
+|---|---|---|
+| Impaler | "dealing heavy physical damage to every enemy in it" | "dealing heavy damage to every enemy in it" |
+| Vanishing Trap | "The trap deals physical damage and applies bleed." | "The trap deals damage and applies bleed." |
+| Catapult Stone | "The stone deals crushing physical damage in a 4 meter radius on impact" | "The stone deals crushing damage in a 4 meter radius on impact" |
+| Bolt Turret | "dealing physical damage and applying bleed on each hit" | "dealing damage and applying bleed on each hit" |
+| Proximity Mine | "dealing heavy physical damage in a 3 meter blast radius" | "dealing heavy damage in a 3 meter blast radius" |
+| Bolas | "The bolas also deal physical damage on impact" | "The bolas also deal damage on impact" |
+| Ballista | "dealing enormous physical damage and pinning struck enemies" | "dealing enormous damage and pinning struck enemies" |
+| Skirmish | "dealing physical damage and applying bleed" | "dealing damage and applying bleed" |
+| Snare Line | "dealing a burst of physical damage and applying bleed" | "dealing a burst of damage and applying bleed" |
+| Artillery Strike | "dealing catastrophic physical damage in a 6 meter radius" | "dealing catastrophic damage in a 6 meter radius" |
+
+**The guard**: `test_no_war_sentence_names_physical_damage` reads every War row of `game/Data/WeaponSkills.csv` (its
+control, `test_the_check_reads_every_war_row`, requires all 61) and fails on any sentence holding "physical damage" in
+any case; `test_shield_walls_physical_barrier_is_kept_as_ruled` pins Shield Wall as the one sentence saying "physical".
+Proved with `tools/prove_guard.break_and_run`: "physical" put back into Impaler's sentence in the CSV, `PROVED: 2 failed,
+2 passed | restored: 4 passed`, named failures `test_no_war_sentence_names_physical_damage` and
+`test_shield_walls_physical_barrier_is_kept_as_ruled`.
+
+**Evidence**: the re-apply script wrote the ten cells and no other (read back by the script); `generate_datatables.py
+--check` "All 35 DataTable CSVs are up to date"; every Python test reading the weapon skill table or either script,
+`2737 passed, 1 skipped`; ruff `All checks passed!`.
+
+**Window w3042-w1** (every figure registered before its run; the branch first took the tested #3017 head, b761b8f1d,
+which contains the playtest branch ef363bcd8, so #3042 was tested with them):
+1. At 76ec0cada: build `Succeeded - 100 actions, 90 files compiled`, 0 warning or error lines; `Cataclysm.WarSkills.`
+   `70 tests performed, 70 succeeded, 0 failed`.
+2. `DT_WeaponSkills` rebuilt in the editor (c8594d1ed): that asset and `datatable_asset_sources.json` only.
+3. At c8594d1ed: Python `10361 passed, 10 skipped` (the base's 10357 and this change's 4), and the JUnit file agrees
+   (10371 tests, 0 failures, 0 errors, 10 skipped); ruff `All checks passed!`.
+4. At c8594d1ed: the whole Unreal suite `6273 tests performed, 6273 succeeded, 0 failed`, 67 skipped part of what they
+   check, `Test saves: 902 written and deleted, 0 left behind`; no Unreal test is added or removed.
+5. No C++ proof (no C++ reads a description, accepted). The Python guard proved again in a copy of the tree (`git archive
+   76ec0cada`, `REPO_ROOT` the copy): `PROVED: 2 failed, 2 passed | restored: 4 passed`.
+
+**Not covered**: two code comments still quote the old sentences as the rulings stood, and are left as they are, by the
+coordinating session's ruling: `CataclysmWarSkillsTests.cpp` (Impaler) and `CataclysmSkillShape.h` (Vanishing Trap).
+
+---
+
 ## 2026-12-02 — The Brand of the Aggressor nova no longer rolls the player's own critical strike against the player; a burn tick adds no Brand; the death line names the pools the killing blow met (#3017, #3016)
 
 **Affects:** `CataclysmDungeonGameMode.h` and `.cpp` (the nova's delivery, and the Brand's stack guard),

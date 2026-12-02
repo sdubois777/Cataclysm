@@ -838,6 +838,20 @@ public:
 	 */
 	int32 GuideMovesRefused = 0;
 
+	/**
+	 * Every creature's roam moves since the floor began, and those refused with and without a path. Issue #3005: the
+	 * owner, 2026-12-02, "monsters don't roam anymore"; a roam goes to a point, which a missing navigation mesh refuses.
+	 * Reset and logged by `ACataclysmDungeonGameMode` about 30 seconds into each floor. Read by tests.
+	 */
+	static int32 RoamMovesRequested;
+	static int32 RoamMovesRefused;
+
+	/** Whether the guide walks the floor's grid now, its way to the exit refused by the mesh (issue #3005). */
+	bool IsGuideWalkingTheGrid() const { return bGuideWalksTheGrid; }
+
+	/** How near a grid step's cell middle the guide must come before its next step: a quarter cell. Issue #3005. */
+	static constexpr float GuideGridStepAcceptanceCm = 100.0f;
+
 	/** Whether this brain's minion is walking back on the leash. Read by tests. */
 	bool IsReturningToCommander() const { return bReturningToCommander; }
 
@@ -1078,6 +1092,12 @@ private:
 
 	/** Whether the guide's last move to the exit was accepted, so a refusal is logged once after it. #3005. */
 	bool bGuideMoveAccepted = true;
+
+	/** Whether the guide's last move was a step on the floor's grid, so that step's log line is written once. #3005. */
+	bool bGuideWalksTheGrid = false;
+
+	/** Whether `Point` lands on this world's navigation mesh within a cell across and 2.5 m up and down. #3005. */
+	bool IsOnTheNavigationMesh(const FVector& Point) const;
 
 	/** True while the leash holds this brain's minion walking back. */
 	bool bReturningToCommander = false;
