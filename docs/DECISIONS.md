@@ -2,6 +2,54 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-02 — Ten War skill sentences no longer name "physical damage", a damage type the game does not have (#3042)
+
+**Affects:** `tools/reapply_war_skills_workbook.py` (`PHYSICAL_DROPPED`, applied on top of a row's own rewording),
+`docs/All_Things_Cataclysm.xlsx` and `game/Data/WeaponSkills.csv` (ten Skill Description cells),
+`tools/apply_war_gadget_reserves_2026_11_25.py` (accepts its Bolt Turret and Ballista text with "physical" dropped
+since), `tools/tests/test_war_skills_row_traps.py` (Impaler's and Snare Line's pinned sentences), and
+`tools/tests/test_war_sentences_name_no_physical_damage.py` (new).
+
+The game has no physical damage type (decision #1001). Armor Piercing Bolt's and Fortify's sentences were reworded for
+it in slice WS4a; the WS4a entry listed ten more as open, and issue #3042 carried them.
+
+**The coordinating session's ruling, 2026-12-02, verbatim:** "the ten sentences are CONFIRMED verbatim as drafted.
+OPTION (b) for Shield Wall: keep "a physical barrier". There "physical" means a solid wall that blocks bodies, which is
+true and is not a damage type, and the sentence is the owner's. The test forbids "physical damage" (case-insensitive) in
+every War sentence, with your control that it sees all 61 War rows". Each sentence loses the word "physical" and nothing
+else. **Impaler's and Snare Line's sentences, ruled verbatim in slice WS3, are reopened for this word only**; the re-apply
+script keeps their WS3 record as ruled and drops the word on top of it.
+
+The ten clauses, before and after:
+
+| Skill | Before | After |
+|---|---|---|
+| Impaler | "dealing heavy physical damage to every enemy in it" | "dealing heavy damage to every enemy in it" |
+| Vanishing Trap | "The trap deals physical damage and applies bleed." | "The trap deals damage and applies bleed." |
+| Catapult Stone | "The stone deals crushing physical damage in a 4 meter radius on impact" | "The stone deals crushing damage in a 4 meter radius on impact" |
+| Bolt Turret | "dealing physical damage and applying bleed on each hit" | "dealing damage and applying bleed on each hit" |
+| Proximity Mine | "dealing heavy physical damage in a 3 meter blast radius" | "dealing heavy damage in a 3 meter blast radius" |
+| Bolas | "The bolas also deal physical damage on impact" | "The bolas also deal damage on impact" |
+| Ballista | "dealing enormous physical damage and pinning struck enemies" | "dealing enormous damage and pinning struck enemies" |
+| Skirmish | "dealing physical damage and applying bleed" | "dealing damage and applying bleed" |
+| Snare Line | "dealing a burst of physical damage and applying bleed" | "dealing a burst of damage and applying bleed" |
+| Artillery Strike | "dealing catastrophic physical damage in a 6 meter radius" | "dealing catastrophic damage in a 6 meter radius" |
+
+**The guard**: `test_no_war_sentence_names_physical_damage` reads every War row of `game/Data/WeaponSkills.csv` (its
+control, `test_the_check_reads_every_war_row`, requires all 61) and fails on any sentence holding "physical damage" in
+any case; `test_shield_walls_physical_barrier_is_kept_as_ruled` pins Shield Wall as the one sentence saying "physical".
+Proved with `tools/prove_guard.break_and_run`: "physical" put back into Impaler's sentence in the CSV, `PROVED: 2 failed,
+2 passed | restored: 4 passed`, named failures `test_no_war_sentence_names_physical_damage` and
+`test_shield_walls_physical_barrier_is_kept_as_ruled`.
+
+**Evidence**: the re-apply script wrote the ten cells and no other (read back by the script); `generate_datatables.py
+--check` "All 35 DataTable CSVs are up to date"; every Python test reading the weapon skill table or either script,
+`2737 passed, 1 skipped`; ruff `All checks passed!`. The editor step for `DT_WeaponSkills`, the Python of record and
+`Cataclysm.WarSkills.` (data only, by the coordinating session's ruling) follow in the window, recorded with the pull
+request.
+
+---
+
 ## 2026-12-02 — The War weapon skills, slice WS4d: a cast can hold its caster through its delay, a self buff can lay ground at its feet, a wall can shelter allies behind it; the last four War skills work and every War row has a shape (issue #2972)
 
 **Affects:** `CataclysmSkillShape.h` and `.cpp` (the keys `HoldsDuringDelay` and `WallSheltersPercent`),
