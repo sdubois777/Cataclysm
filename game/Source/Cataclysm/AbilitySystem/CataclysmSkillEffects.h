@@ -79,6 +79,24 @@ struct CATACLYSM_API FCataclysmHitDelivery
 	bool bIsConsequenceOfADeath = false;
 
 	/**
+	 * Whether this blow is one a dungeon rule or hazard dealt, and not a blow anybody struck: a feather, a smite, a
+	 * shell, a burn, Echo Chamber's self hit, Brand of the Aggressor's nova, Holy Repercussions' burst. Issue #3048.
+	 * SET BY `FromTheFloor` and by nothing else. The effect is stamped with `UCataclysmSkillEffects::FromTheFloorDataName`,
+	 * the hit announcement carries it as `FCataclysmHitNotice::bFromTheFloor`, `ACataclysmPlayerCharacter::
+	 * OnSomethingWasHit` raises none of `hit_dealt`, `first_hit_dealt` and `critical_strike` for it, and
+	 * `UCataclysmVitalAttributeSet` skips `NoteStruckBy` for it.
+	 *
+	 * THAT MATTERS WHERE THE PLAYER IS THE BLOW'S INSTIGATOR. Echo Chamber's self hit and the nova are dealt in the
+	 * player's name, so without the mark each was announced as a hit the player dealt to the player, and every on-hit row
+	 * the player wears acted with the player as its target. For a blow dealt in the name of the floor's hazard source or
+	 * of a creature nothing reads it today but `NoteStruckBy`'s skip.
+	 *
+	 * A MARK OF ITS OWN, and not `bIsConsequenceOfADeath`, for the reason `bIsAnExplosionAtAnAilmentsEnd` gives: nothing
+	 * died, and that mark would say of these blows something that is not so to whatever reads it next.
+	 */
+	bool bIsFromTheFloor = false;
+
+	/**
 	 * Whether this blow is one returned for a blow taken: a retaliation payment, a reflected melee hit, or a share of a
 	 * blocked blow paid back. Issue #2749, ruled by the coordinating session on 2026-11-18 (B1). The effect is stamped
 	 * with `UCataclysmSkillEffects::RetaliationDataName` and the hit announcement carries it as
@@ -820,6 +838,34 @@ struct CATACLYSM_API FCataclysmHitDelivery
 	{
 		FCataclysmHitDelivery Delivery;
 		Delivery.bIsArea = true;
+		return Delivery;
+	}
+
+	/**
+	 * A blow from the floor: one a dungeon rule or hazard deals, which is not anyone's swing. Issue #3048. EVERY BLOW
+	 * `ACataclysmDungeonGameMode`'s rules deal starts from this, and `tools/tests/test_a_floors_blow_is_nobodys_swing.py`
+	 * fails on a delivery built there any other way, so the next rule cannot forget a flag.
+	 *
+	 * AN AREA BLOW, so it cannot be evaded, which is what every rule that deals one already said. A rule whose blow is
+	 * not area damage -- a burn the player carries rather than stands in -- clears `bIsArea` after, and a burn sets
+	 * `bIsDamageOverTime`.
+	 *
+	 * AND NOTHING READ OFF WHOEVER IT IS DEALT IN THE NAME OF: the floor's hazard source, a creature (Holy
+	 * Repercussions' burst) or the player (Echo Chamber's self hit, Brand of the Aggressor's nova). The overkill
+	 * explosion's flags (`UCataclysmSkillEffects::ExplodeForOverkill`), for the same reason: no critical strike, no
+	 * retaliation provoked from what it strikes, no leech, no weapon sub-type. AND NO PENETRATION, which the explosion
+	 * does not set: the struck character's own armour and resistances meet the blow whole. AND THE MARK
+	 * `bIsFromTheFloor`, which keeps it out of the on-hit events of a player who is its instigator.
+	 */
+	static FCataclysmHitDelivery FromTheFloor()
+	{
+		FCataclysmHitDelivery Delivery = Area();
+		Delivery.bCannotCriticallyStrike = true;
+		Delivery.bCannotBeRetaliatedAgainst = true;
+		Delivery.bCannotLeech = true;
+		Delivery.bCarriesNoWeaponSubType = true;
+		Delivery.bCannotPenetrate = true;
+		Delivery.bIsFromTheFloor = true;
 		return Delivery;
 	}
 };
@@ -2320,6 +2366,14 @@ public:
 	 * `UCataclysmCombatEvents::NoteBlow`. See `FCataclysmHitDelivery::bIsRetaliation`.
 	 */
 	static const TCHAR* RetaliationDataName;
+
+	/**
+	 * The name an effect is stamped under when its blow is one a dungeon rule or hazard dealt, with any value above
+	 * nought. Issue #3048. A plain name and no gameplay tag, as `ConsequenceOfADeathDataName` is. Read by
+	 * `UCataclysmCombatEvents::NoteBlow` and by `UCataclysmVitalAttributeSet::PostGameplayEffectExecute`. See
+	 * `FCataclysmHitDelivery::bIsFromTheFloor`.
+	 */
+	static const TCHAR* FromTheFloorDataName;
 
 	/**
 	 * The name an effect is stamped under when its blow cannot be evaded, with any value above nought. Ruled

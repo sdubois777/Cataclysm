@@ -5015,7 +5015,9 @@ private:
 	 * THE NOVA IS NOT A BLOW THE PLAYER AIMED, though the player is its
 	 * instigator: it cannot critically strike, cannot be retaliated against,
 	 * leeches nothing and carries no weapon sub-type, the four flags
-	 * `UCataclysmSkillEffects::ExplodeForOverkill` sets. Issue #3017.
+	 * `UCataclysmSkillEffects::ExplodeForOverkill` sets. Issue #3017. Since
+	 * issue #3048 it is `FCataclysmHitDelivery::FromTheFloor`, which also
+	 * forbids penetration and keeps it out of the player's own on-hit rows.
 	 *
 	 * THE NOVA REACHES THE PLAYER AND THEIR ALLIES AND NOT THE CREATURES. The row
 	 * says "to you and nearby allies". `UCataclysmTargeting::FindAlliesInSphere`

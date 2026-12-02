@@ -2256,9 +2256,15 @@ void UCataclysmVitalAttributeSet::PostGameplayEffectExecute(
 				// must not use that first hit up. Ruled 2026-10-15.
 				// NOR A TICK OF CONVERTED DAMAGE, which nobody struck. Issue #2664, ruled 2026-11-01: its instigator is
 				// the Masochist that took the blow, so recording it wrote the Masochist down as struck by itself.
+				// NOR A BLOW A DUNGEON RULE OR HAZARD DEALT, which nobody struck. Issue #3048: Echo Chamber's self hit
+				// and Brand of the Aggressor's nova have the player as their instigator, so recording them wrote the
+				// player down as struck by itself. The stamp is `UCataclysmSkillEffects::FromTheFloorDataName`.
+				const bool bFromTheFloor = Data.EffectSpec.GetSetByCallerMagnitude(
+					FName(UCataclysmSkillEffects::FromTheFloorDataName),
+					/*WarnIfNotFound=*/false, 0.0f) > 0.0f;
 				UCataclysmAbilitySystemComponent* Struck =
 					bConsequenceOfADeath || bARowsAnswerToAnEvent || bExplosionAtAnAilmentsEnd || bShareOfAnAllysDamage
-						|| bAreaSkillShareOnAnAlly || Hit.bIsConvertedDamage
+						|| bAreaSkillShareOnAnAlly || Hit.bIsConvertedDamage || bFromTheFloor
 					? nullptr
 					: Cast<UCataclysmAbilitySystemComponent>(GetOwningAbilitySystemComponent());
 				if (Struck)

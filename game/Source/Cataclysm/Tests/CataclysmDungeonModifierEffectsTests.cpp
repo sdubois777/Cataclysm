@@ -51311,11 +51311,8 @@ namespace CataclysmDungeonModifierEffectsTest
 		Player.AbilitySystem->SetNumericAttributeBase(Health,
 			Player.Read(UCataclysmVitalAttributeSet::GetMaxHealthAttribute()));
 		const float Before = Player.Read(Health);
-		FCataclysmHitDelivery Delivery;
-		Delivery.bIsArea = true;
-		Delivery.bCannotCriticallyStrike = true;
-		Delivery.bCannotLeech = true;
-		Delivery.bCannotBeRetaliatedAgainst = true;
+		// THE COPY'S OWN DELIVERY, since issue #3048 a blow from the floor.
+		const FCataclysmHitDelivery Delivery = FCataclysmHitDelivery::FromTheFloor();
 		UCataclysmSkillEffects::ApplyDirectDamage(Player.Character, Player.Character, Damage, Delivery);
 		return Before - Player.Read(Health);
 	}
@@ -68405,6 +68402,1433 @@ bool FCataclysmPartsBuildTest::RunTest(const FString& Parameters)
 	PartsGiveSouls(Mode, Holder, 5);
 	TestEqual(TEXT("five souls replace three on the build, not add to them: 40 x 1.5"), PartsDamageOf(Holder),
 			  Build * PartsSoulsMore(5), 0.01f);
+	return true;
+}
+
+// ---------------------------------------------------------------------------
+// A blow from the floor is nobody's swing. Issue #3048.
+//
+// WHY THESE EXIST. Every blow a dungeon rule or hazard deals is dealt in somebody's name -- the floor's hazard source,
+// a creature, or the player -- and until issue #3048 most of them carried only `bIsArea`, so each was resolved as a
+// blow that somebody swung: it rolled that somebody's critical strike, gave it leech, and provoked the struck
+// character's retaliation, which is paid to the blow's causer. Every rule now starts its delivery from
+// `FCataclysmHitDelivery::FromTheFloor`. One test per rule that deals a blow, each in its own world.
+//
+// THE FLOOR'S HAZARD SOURCE HOLDS NO ATTRIBUTE SET IN PLAY, so it has no critical strike chance and no leech, and a
+// check of either on a hazard's blow could not fail. These tests give it both, and health to be struck back, before the
+// rule's blow, and first land an ordinary area blow of the same dealer on the player as the CONTROL: that one is a
+// critical strike, starts a leech payment and is retaliated against, so all three are live when the rule's blow is
+// found to use none.
+//
+// A TICK OF DAMAGE OVER TIME CAN NEITHER CRITICALLY STRIKE NOR BE RETALIATED AGAINST, whatever its delivery says:
+// `UCataclysmVitalAttributeSet` refuses both for `bIsDamageOverTime`. A tick does leech. So a rule whose blow is a burn
+// is checked for leech alone, against a control tick, and the two halves it cannot reach are not checked at all.
+// ---------------------------------------------------------------------------
+
+namespace CataclysmDungeonModifierEffectsTest
+{
+	/** The retaliation, critical strike chance and life leech these tests give, each where it is given. */
+	const float FloorBlowRetaliationPercent = 50.0f;
+	const float FloorBlowCritChancePercent = 100.0f;
+	const float FloorBlowLifeLeechPercent = 10.0f;
+
+	/**
+	 * Gives the floor's hazard source a combat set and a vital set, a critical strike chance of a hundred, a tenth of
+	 * life leech and ten million health, and answers it; null, with the reason, when it could not.
+	 *
+	 * `ForFloor` MAKES IT WHEN THE FLOOR HAS NONE YET and finds it otherwise, which is how every rule here asks for it
+	 * (Necrotic Ground's `Existing` then finds this one), so the rule deals its blow in the name of the actor armed here.
+	 * ITS ABILITY SYSTEM IS GIVEN ITS ACTOR AS ITS AVATAR, because the hit announcement names a blow's target by the
+	 * avatar of the ability system it lands on, and a blow returned at an actor with no avatar is announced to nobody.
+	 */
+	ACataclysmFloorHazardSource* ArmTheFloorsHazardSource(FAutomationTestBase& Test, UWorld* World)
+	{
+		ACataclysmFloorHazardSource* Source = ACataclysmFloorHazardSource::ForFloor(World);
+		UCataclysmAbilitySystemComponent* Abilities =
+			Source ? Cast<UCataclysmAbilitySystemComponent>(Source->GetAbilitySystemComponent()) : nullptr;
+		if (!Test.TestNotNull(TEXT("set-up: the floor's hazard source, with this project's ability system"), Abilities))
+		{
+			return nullptr;
+		}
+		// Raw pointers, not TObjectPtr: AddAttributeSetSubobject deduces its type from the argument.
+		if (!Abilities->GetSet<UCataclysmCombatAttributeSet>())
+		{
+			UCataclysmCombatAttributeSet* Combat = NewObject<UCataclysmCombatAttributeSet>(Source);
+			Abilities->AddAttributeSetSubobject(Combat);
+		}
+		if (!Abilities->GetSet<UCataclysmVitalAttributeSet>())
+		{
+			UCataclysmVitalAttributeSet* Vitals = NewObject<UCataclysmVitalAttributeSet>(Source);
+			Abilities->AddAttributeSetSubobject(Vitals);
+		}
+		Abilities->InitAbilityActorInfo(Source, Source);
+		Abilities->SetNumericAttributeBase(UCataclysmVitalAttributeSet::GetMaxHealthAttribute(), 10'000'000.0f);
+		Abilities->SetNumericAttributeBase(UCataclysmVitalAttributeSet::GetHealthAttribute(), 10'000'000.0f);
+		Abilities->SetNumericAttributeBase(UCataclysmVitalAttributeSet::GetLifeLeechAttribute(), FloorBlowLifeLeechPercent);
+		Abilities->SetNumericAttributeBase(UCataclysmCombatAttributeSet::GetCritChanceAttribute(),
+										   FloorBlowCritChancePercent);
+		const bool bArmed =
+			Test.TestTrue(TEXT("set-up: the hazard source holds a critical strike chance"),
+						  Abilities->GetNumericAttribute(UCataclysmCombatAttributeSet::GetCritChanceAttribute()) > 0.0f)
+			&& Test.TestEqual(TEXT("set-up: and a tenth of life leech"),
+							  Abilities->GetNumericAttribute(UCataclysmVitalAttributeSet::GetLifeLeechAttribute()),
+							  FloorBlowLifeLeechPercent, 0.001f)
+			&& Test.TestTrue(TEXT("set-up: and health to be struck back"),
+							 Abilities->GetNumericAttribute(UCataclysmVitalAttributeSet::GetHealthAttribute()) > 0.0f);
+		return bArmed ? Source : nullptr;
+	}
+
+	/** Gives a character half of every blow it takes back as retaliation; whether it then holds it. */
+	bool GiveFloorBlowRetaliation(FAutomationTestBase& Test, UAbilitySystemComponent* Abilities)
+	{
+		if (!Test.TestNotNull(TEXT("set-up: an ability system to retaliate with"), Abilities))
+		{
+			return false;
+		}
+		Abilities->SetNumericAttributeBase(UCataclysmCombatAttributeSet::GetRetaliationAttribute(),
+										   FloorBlowRetaliationPercent);
+		return Test.TestEqual(TEXT("set-up: it retaliates"),
+							  Abilities->GetNumericAttribute(UCataclysmCombatAttributeSet::GetRetaliationAttribute()),
+							  FloorBlowRetaliationPercent, 0.001f);
+	}
+
+	/**
+	 * What the blows `Dealer` lands on `Struck` read off `Dealer`, heard from the world's hit announcement while this is
+	 * in scope, and how many blows were returned at `Dealer`. A blow returned for one taken is counted as returned and
+	 * never as `Dealer`'s own.
+	 */
+	struct FFloorBlowWatch
+	{
+		FFloorBlowWatch(UWorld* World, const AActor* InDealer, const AActor* InStruck)
+			: Events(UCataclysmCombatEvents::In(World)), Dealer(InDealer), Struck(InStruck)
+		{
+			if (Events)
+			{
+				Heard = Events->OnHit.AddLambda([this](const FCataclysmHitNotice& Notice) { Hear(Notice); });
+			}
+		}
+
+		~FFloorBlowWatch()
+		{
+			if (Events)
+			{
+				Events->OnHit.Remove(Heard);
+			}
+		}
+
+		void Hear(const FCataclysmHitNotice& Notice)
+		{
+			if (Notice.bRetaliation)
+			{
+				Returned += Notice.Target == Dealer ? 1 : 0;
+				return;
+			}
+			if (Notice.Attacker == Dealer && Notice.Target == Struck)
+			{
+				++Blows;
+				Critical += Notice.bCritical ? 1 : 0;
+				MarkedFromTheFloor += Notice.bFromTheFloor ? 1 : 0;
+				Landed += Notice.Landed;
+			}
+		}
+
+		void Reset()
+		{
+			Blows = 0;
+			Critical = 0;
+			Returned = 0;
+			MarkedFromTheFloor = 0;
+			Landed = 0.0f;
+		}
+
+		/** How many leech payments `Dealer` has running, or -1 when it has no ability system of this project's kind. */
+		int32 LeechPayments() const
+		{
+			const UCataclysmAbilitySystemComponent* Abilities =
+				Cast<UCataclysmAbilitySystemComponent>(UCataclysmTargeting::AbilitySystemOf(Dealer));
+			return Abilities ? Abilities->GetLeechPayments().Num() : -1;
+		}
+
+		UCataclysmCombatEvents* Events = nullptr;
+		const AActor* Dealer = nullptr;
+		const AActor* Struck = nullptr;
+		FDelegateHandle Heard;
+		int32 Blows = 0;
+		int32 Critical = 0;
+		int32 Returned = 0;
+		int32 MarkedFromTheFloor = 0;
+		float Landed = 0.0f;
+	};
+
+	/**
+	 * What the control blow sends: ten, small beside any player these tests make, so the control cannot be what kills
+	 * one, and enough that a tenth of it leeched is more than nought.
+	 */
+	const float FloorBlowControlDamage = 10.0f;
+
+	/**
+	 * THE CONTROL: an ordinary area blow of `Dealer`'s on `Struck`, or an ordinary area tick when `bATick`, built here and
+	 * not by any rule, is heard, starts one leech payment for `Dealer`, and -- unless a tick -- is a critical strike and
+	 * has a blow returned at `Dealer`. Leaves `Watch` reset. False, with the reason, when any of that did not hold.
+	 */
+	bool AnOrdinaryBlowReadsTheDealer(FAutomationTestBase& Test, FFloorBlowWatch& Watch, AActor* Dealer, AActor* Struck,
+									  bool bATick)
+	{
+		Watch.Reset();
+		const int32 LeechBefore = Watch.LeechPayments();
+		FCataclysmHitDelivery Ordinary = FCataclysmHitDelivery::Area();
+		Ordinary.bIsDamageOverTime = bATick;
+		UCataclysmSkillEffects::ApplyDirectDamage(Dealer, Struck, FloorBlowControlDamage, Ordinary);
+		Test.AddInfo(FString::Printf(TEXT("CONTROL: %d ordinary blow(s) landing %.1f, %d critical, %d returned at the "
+										  "dealer; leech payments %d -> %d"),
+									 Watch.Blows, Watch.Landed, Watch.Critical, Watch.Returned, LeechBefore,
+									 Watch.LeechPayments()));
+		bool bLive = Test.TestEqual(TEXT("CONTROL: the ordinary blow was heard once"), Watch.Blows, 1)
+			&& Test.TestTrue(TEXT("CONTROL: and took something"), Watch.Landed > 0.0f);
+		bLive = Test.TestEqual(TEXT("CONTROL: and started a leech payment for its dealer"),
+							   Watch.LeechPayments() - LeechBefore, 1)
+			&& bLive;
+		if (!bATick)
+		{
+			bLive = Test.TestEqual(TEXT("CONTROL: and was a critical strike"), Watch.Critical, 1) && bLive;
+			bLive = Test.TestTrue(TEXT("CONTROL: and had a blow returned at its dealer"), Watch.Returned > 0) && bLive;
+		}
+		Watch.Reset();
+		return bLive;
+	}
+
+	/**
+	 * The rule's blows heard since `Watch` was reset: at least one landed and took something, every one is marked a blow
+	 * from the floor, and its dealer has no more leech payments than `LeechBefore`. Unless a tick: none was a critical
+	 * strike, nothing was returned at the dealer, and `StruckAbilities` still holds the retaliation it was given, so the
+	 * last line is not true of a character that had stopped retaliating.
+	 */
+	void ExpectABlowFromTheFloor(FAutomationTestBase& Test, const TCHAR* What, const FFloorBlowWatch& Watch,
+								 int32 LeechBefore, bool bATick, const UAbilitySystemComponent* StruckAbilities)
+	{
+		Test.AddInfo(FString::Printf(TEXT("%s: %d blow(s) landing %.1f, %d critical, %d returned at the dealer, %d marked "
+										  "from the floor; leech payments %d -> %d"),
+									 What, Watch.Blows, Watch.Landed, Watch.Critical, Watch.Returned,
+									 Watch.MarkedFromTheFloor, LeechBefore, Watch.LeechPayments()));
+		if (!Test.TestTrue(FString::Printf(TEXT("set-up: %s landed and took something"), What),
+						   Watch.Blows > 0 && Watch.Landed > 0.0f))
+		{
+			return;
+		}
+		Test.TestEqual(FString::Printf(TEXT("%s is marked a blow from the floor"), What), Watch.MarkedFromTheFloor,
+					   Watch.Blows);
+		Test.TestEqual(FString::Printf(TEXT("%s leeches its dealer nothing"), What), Watch.LeechPayments(), LeechBefore);
+		if (bATick)
+		{
+			return;
+		}
+		Test.TestEqual(FString::Printf(TEXT("%s is not a critical strike"), What), Watch.Critical, 0);
+		if (Test.TestTrue(TEXT("set-up: the struck character still retaliates"),
+						  StruckAbilities
+							  && StruckAbilities->GetNumericAttribute(UCataclysmCombatAttributeSet::GetRetaliationAttribute())
+								  >= FloorBlowRetaliationPercent - 0.01f))
+		{
+			Test.TestEqual(FString::Printf(TEXT("%s provokes no retaliation"), What), Watch.Returned, 0);
+		}
+	}
+
+	/** How many times one event is raised on an ability system while this is in scope. */
+	struct FFloorBlowEventCount
+	{
+		FFloorBlowEventCount(UCataclysmAbilitySystemComponent* InSystem, const TCHAR* InEvent)
+			: System(InSystem), Event(InEvent)
+		{
+			if (System)
+			{
+				Handle = System->OnActionEvent.AddLambda([this](FName Raised) { Count += Raised == Event ? 1 : 0; });
+			}
+		}
+
+		~FFloorBlowEventCount()
+		{
+			if (System)
+			{
+				System->OnActionEvent.Remove(Handle);
+			}
+		}
+
+		UCataclysmAbilitySystemComponent* System = nullptr;
+		FName Event;
+		int32 Count = 0;
+		FDelegateHandle Handle;
+	};
+
+	/**
+	 * Sets one of the player's stats on its attribute and, when the player holds inputs for it, on their base, as
+	 * `SetPlayerEvasion` does for evasion: a stat the player holds inputs for is asked of those and not read off the
+	 * attribute.
+	 */
+	void SetThePlayersFloorBlowStat(const FPossessedPlayer& Player, const FGameplayAttribute& Attribute, const TCHAR* Stat,
+									float Value)
+	{
+		Player.AbilitySystem->SetNumericAttributeBase(Attribute, Value);
+		if (const FCataclysmStatInputs* Inputs = Player.AbilitySystem->GetStatInputs(FName(Stat)))
+		{
+			const_cast<FCataclysmStatInputs*>(Inputs)->Base = Value;
+		}
+	}
+
+	/** Armour enough that it takes the most the armour step takes, a quarter of a blow left. */
+	const float FloorBlowArmour = 100000.0f;
+}
+
+// ---------------------------------------------------------------------------
+// The floor's hazard source: a single blow.
+// ---------------------------------------------------------------------------
+
+/**
+ * A Wings of the Host feather that lands on the player is not a critical strike, provokes no retaliation and leeches
+ * the hazard source nothing, after the CONTROL. WHAT FAILS ON THE CODE BEFORE ISSUE #3048, by reading: all three. The
+ * feather's delivery carried only `bIsArea` and its type.
+ */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmFloorBlowWingsTest,
+	"Cataclysm.DungeonModifierEffects.AFeatherIsABlowFromTheFloor",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmFloorBlowWingsTest::RunTest(const FString& Parameters)
+{
+	using namespace CataclysmDungeonModifierEffectsTest;
+	using Effects = UCataclysmDungeonModifierEffects;
+
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a test world was created"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+	// AFTER THE WORLD, which sets the roll as it is made and would replace a pin made before it.
+	const CataclysmTestWorld::FScopedCritRoll AnyChanceCrits(0.0f);
+
+	const FPossessedPlayer Player(World);
+	ACataclysmDungeonGameMode* Mode = AWingsFloor(*this, World, Player);
+	if (!Mode || !GiveThePlayerHealthForTypedDamage(*this, Player))
+	{
+		return false;
+	}
+	const TArray<ACataclysmGroundZone*> Marks = AFlyoverIsMarked(*this, Mode);
+	if (Marks.IsEmpty())
+	{
+		return false;
+	}
+	StandOnTheFeather(Player, Marks[0]);
+
+	ACataclysmFloorHazardSource* Source = ArmTheFloorsHazardSource(*this, World);
+	FFloorBlowWatch Watch(World, Source, Player.Character);
+	if (!Source || !GiveFloorBlowRetaliation(*this, Player.AbilitySystem)
+		|| !AnOrdinaryBlowReadsTheDealer(*this, Watch, Source, Player.Character, /*bATick=*/false))
+	{
+		return false;
+	}
+	const int32 LeechBefore = Watch.LeechPayments();
+	Beat(Mode, BeatsFor(Effects::WingsOfTheHostWarningSeconds));
+	ExpectABlowFromTheFloor(*this, TEXT("a Wings of the Host feather"), Watch, LeechBefore, /*bATick=*/false,
+							Player.AbilitySystem);
+	return true;
+}
+
+/**
+ * An Edict of Vigil smite that lands on the player is not a critical strike, provokes no retaliation and leeches the
+ * hazard source nothing, after the CONTROL. WHAT FAILS ON THE CODE BEFORE ISSUE #3048, by reading: all three.
+ */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmFloorBlowVigilTest,
+	"Cataclysm.DungeonModifierEffects.AVigilSmiteIsABlowFromTheFloor",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmFloorBlowVigilTest::RunTest(const FString& Parameters)
+{
+	using namespace CataclysmDungeonModifierEffectsTest;
+	using Effects = UCataclysmDungeonModifierEffects;
+
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a test world was created"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+	const CataclysmTestWorld::FScopedCritRoll AnyChanceCrits(0.0f);
+
+	const FPossessedPlayer Player(World);
+	ACataclysmDungeonGameMode* Mode = ACurseDungeon(*this, World, Player);
+	if (!Mode)
+	{
+		return false;
+	}
+	Mode->DungeonModifiers = {VigilRow};
+	if (!TestTrue(TEXT("floor 2 was reached"), Mode->GoToFloor(2)))
+	{
+		return false;
+	}
+	Mode->ClearFloorEnemies();
+	if (!GiveThePlayerHealthForTypedDamage(*this, Player))
+	{
+		return false;
+	}
+
+	// STILL FOR THREE AND A QUARTER SECONDS: A SMITE IS MARKED WHERE THE PLAYER STANDS, as the Edict's own test marks one.
+	StartTheStandStillClock(Player);
+	CataclysmTestWorld::RunClock(World, 3.25f);
+	Beat(Mode, 1);
+	if (!TestNotNull(TEXT("set-up: a smite is marked"), Mode->EdictOfVigilMarkNow()))
+	{
+		return false;
+	}
+
+	ACataclysmFloorHazardSource* Source = ArmTheFloorsHazardSource(*this, World);
+	FFloorBlowWatch Watch(World, Source, Player.Character);
+	if (!Source || !GiveFloorBlowRetaliation(*this, Player.AbilitySystem)
+		|| !AnOrdinaryBlowReadsTheDealer(*this, Watch, Source, Player.Character, /*bATick=*/false))
+	{
+		return false;
+	}
+	const int32 LeechBefore = Watch.LeechPayments();
+	Beat(Mode, BeatsFor(Effects::EdictOfVigilWarningSeconds));
+	TestNull(TEXT("set-up: the smite landed, which takes its mark away"), Mode->EdictOfVigilMarkNow());
+	ExpectABlowFromTheFloor(*this, TEXT("an Edict of Vigil smite"), Watch, LeechBefore, /*bATick=*/false,
+							Player.AbilitySystem);
+	return true;
+}
+
+/**
+ * An artillery shell that lands on the player is not a critical strike, provokes no retaliation and leeches the hazard
+ * source nothing, after the CONTROL. WHAT FAILS ON THE CODE BEFORE ISSUE #3048, by reading: all three.
+ */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmFloorBlowArtilleryTest,
+	"Cataclysm.DungeonModifierEffects.AnArtilleryShellIsABlowFromTheFloor",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmFloorBlowArtilleryTest::RunTest(const FString& Parameters)
+{
+	using namespace CataclysmDungeonModifierEffectsTest;
+	using Effects = UCataclysmDungeonModifierEffects;
+
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a test world was created"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+	const CataclysmTestWorld::FScopedCritRoll AnyChanceCrits(0.0f);
+
+	ACataclysmDungeonGameMode* Mode = World->SpawnActor<ACataclysmDungeonGameMode>();
+	const FPossessedPlayer Player(World);
+	if (!TestNotNull(TEXT("the dungeon game mode spawned"), Mode)
+		|| !TestTrue(TEXT("a possessed player with an ability system"), Player.IsUsable()))
+	{
+		return false;
+	}
+	Mode->DungeonModifiers = {ArtilleryStrike};
+	Mode->FloorNumber = 1;
+	if (!TestNotNull(TEXT("the floor was built"), Mode->BuildFloor()) || !GiveThePlayerHealthForTypedDamage(*this, Player))
+	{
+		return false;
+	}
+
+	// THE CIRCLE, AND THE PLAYER IN IT, as the shell's typed test lands one.
+	Beat(Mode, BeatsFor(Effects::ArtilleryStrikeSecondsBetween) + 1);
+	ACataclysmGroundZone* Circle = TheOnlyCircle(World);
+	if (!TestNotNull(TEXT("set-up: a circle was placed"), Circle))
+	{
+		return false;
+	}
+	Player.Character->SetActorLocation(Circle->GetActorLocation());
+
+	ACataclysmFloorHazardSource* Source = ArmTheFloorsHazardSource(*this, World);
+	FFloorBlowWatch Watch(World, Source, Player.Character);
+	if (!Source || !GiveFloorBlowRetaliation(*this, Player.AbilitySystem)
+		|| !AnOrdinaryBlowReadsTheDealer(*this, Watch, Source, Player.Character, /*bATick=*/false))
+	{
+		return false;
+	}
+	const int32 LeechBefore = Watch.LeechPayments();
+	Beat(Mode, BeatsFor(Effects::ArtilleryStrikeWarningSeconds) + 1);
+	TestNull(TEXT("set-up: the shell landed, which takes the circle away"), TheOnlyCircle(World));
+	ExpectABlowFromTheFloor(*this, TEXT("an artillery shell"), Watch, LeechBefore, /*bATick=*/false,
+							Player.AbilitySystem);
+	return true;
+}
+
+/**
+ * A second in a Judgment Zone is not a critical strike, provokes no retaliation and leeches the hazard source nothing,
+ * after the CONTROL. Its tick is not damage over time, so all three are asked. WHAT FAILS ON THE CODE BEFORE ISSUE
+ * #3048, by reading: all three.
+ */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmFloorBlowJudgmentZoneTest,
+	"Cataclysm.DungeonModifierEffects.ASecondInAJudgmentZoneIsABlowFromTheFloor",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmFloorBlowJudgmentZoneTest::RunTest(const FString& Parameters)
+{
+	using namespace CataclysmDungeonModifierEffectsTest;
+
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a test world was created"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+	const CataclysmTestWorld::FScopedCritRoll AnyChanceCrits(0.0f);
+
+	const FPossessedPlayer Player(World);
+	ACataclysmDungeonGameMode* Mode = AFloorCarryingTheJudgmentRow(*this, World, Player);
+	if (!Mode || !GiveThePlayerHealthForTypedDamage(*this, Player))
+	{
+		return false;
+	}
+	ACataclysmGroundZone* Zone = BeatUntilAZoneAppears(*this, Mode, World);
+	if (!TestNotNull(TEXT("set-up: radiant ground appeared"), Zone))
+	{
+		return false;
+	}
+	StandWellAway(Player);
+
+	ACataclysmFloorHazardSource* Source = ArmTheFloorsHazardSource(*this, World);
+	FFloorBlowWatch Watch(World, Source, Player.Character);
+	if (!Source || !GiveFloorBlowRetaliation(*this, Player.AbilitySystem)
+		|| !AnOrdinaryBlowReadsTheDealer(*this, Watch, Source, Player.Character, /*bATick=*/false))
+	{
+		return false;
+	}
+	const int32 LeechBefore = Watch.LeechPayments();
+	StandOn(Player, Zone);
+	Beat(Mode, BeatsFor(2.0f));
+	ExpectABlowFromTheFloor(*this, TEXT("a second in a Judgment Zone"), Watch, LeechBefore, /*bATick=*/false,
+							Player.AbilitySystem);
+	return true;
+}
+
+/**
+ * Contagious Touch's charge for a hit the player lands is not a critical strike, provokes no retaliation and leeches
+ * the hazard source nothing, after the CONTROL. WHAT FAILS ON THE CODE BEFORE ISSUE #3048, by reading: all three.
+ */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmFloorBlowContagiousTouchTest,
+	"Cataclysm.DungeonModifierEffects.ContagiousTouchsChargeIsABlowFromTheFloor",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmFloorBlowContagiousTouchTest::RunTest(const FString& Parameters)
+{
+	using namespace CataclysmDungeonModifierEffectsTest;
+
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a test world was created"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+	const CataclysmTestWorld::FScopedCritRoll AnyChanceCrits(0.0f);
+
+	// THREE STACKS AND A CREATURE TO STRIKE, as the charge's own test sets them, BEFORE THE PLAYER RETALIATES, so the
+	// touches that lay the stacks have nothing returned for them.
+	const FPossessedPlayer Player(World);
+	ACataclysmDungeonGameMode* Mode = AContagionFloor(*this, World, Player);
+	ACataclysmEnemyCharacter* Toucher = Mode ? AToucher(World, Player, 200.0f) : nullptr;
+	ACataclysmEnemyCharacter* Struck = Mode
+		? SpawnCreatureWithHealth(World, Player.Character->GetActorLocation() + FVector(0.0f, 200.0f, 0.0f), 50000.0f)
+		: nullptr;
+	if (!TestNotNull(TEXT("set-up: a creature that touches"), Toucher) || !TestNotNull(TEXT("and one to strike"), Struck))
+	{
+		return false;
+	}
+	Struck->GetAbilitySystemComponent()->SetNumericAttributeBase(UCataclysmCombatAttributeSet::GetEvasionAttribute(), 0.0f);
+	Touch(Toucher, Player, 3);
+	if (!TestEqual(TEXT("set-up: three stacks"), Mode->ContagionStacksNow(), 3))
+	{
+		return false;
+	}
+
+	ACataclysmFloorHazardSource* Source = ArmTheFloorsHazardSource(*this, World);
+	FFloorBlowWatch Watch(World, Source, Player.Character);
+	if (!Source || !GiveFloorBlowRetaliation(*this, Player.AbilitySystem)
+		|| !AnOrdinaryBlowReadsTheDealer(*this, Watch, Source, Player.Character, /*bATick=*/false))
+	{
+		return false;
+	}
+	const int32 LeechBefore = Watch.LeechPayments();
+	TestTrue(TEXT("set-up: the player's hit landed"), UCataclysmSkillEffects::ApplyHit(Player.Character, Struck, 100.0f) > 0.0f);
+	ExpectABlowFromTheFloor(*this, TEXT("Contagious Touch's charge"), Watch, LeechBefore, /*bATick=*/false,
+							Player.AbilitySystem);
+	return true;
+}
+
+/**
+ * A Hellfire explosion that catches the player is not a critical strike, provokes no retaliation and leeches the hazard
+ * source nothing, after the CONTROL. WHAT FAILS ON THE CODE BEFORE ISSUE #3048, by reading: all three.
+ */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmFloorBlowHellfireTest,
+	"Cataclysm.DungeonModifierEffects.AHellfireExplosionIsABlowFromTheFloor",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmFloorBlowHellfireTest::RunTest(const FString& Parameters)
+{
+	using namespace CataclysmDungeonModifierEffectsTest;
+	using Effects = UCataclysmDungeonModifierEffects;
+
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a test world was created"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+	const CataclysmTestWorld::FScopedCritRoll AnyChanceCrits(0.0f);
+
+	ACataclysmDungeonGameMode* Mode = World->SpawnActor<ACataclysmDungeonGameMode>();
+	const FPossessedPlayer Player(World);
+	if (!TestNotNull(TEXT("the dungeon game mode spawned"), Mode)
+		|| !TestTrue(TEXT("a possessed player with an ability system"), Player.IsUsable()))
+	{
+		return false;
+	}
+	// THE DEATH ANNOUNCEMENT IS CONNECTED BY StartPlay, which a test world never calls.
+	Mode->StartPlay();
+	FScopedConsoleString Roll(TEXT("Cataclysm.HellfireRoll"), TEXT("0"));
+	if (!TestNotNull(TEXT("set-up: the roll can be pinned"), Roll.Variable))
+	{
+		return false;
+	}
+	Mode->DungeonModifiers = {Hellfire};
+	Mode->FloorNumber = 1;
+	if (!TestNotNull(TEXT("the floor was built"), Mode->BuildFloor()) || !GiveThePlayerHealthForTypedDamage(*this, Player))
+	{
+		return false;
+	}
+
+	ACataclysmFloorHazardSource* Source = ArmTheFloorsHazardSource(*this, World);
+	FFloorBlowWatch Watch(World, Source, Player.Character);
+	if (!Source || !GiveFloorBlowRetaliation(*this, Player.AbilitySystem)
+		|| !AnOrdinaryBlowReadsTheDealer(*this, Watch, Source, Player.Character, /*bATick=*/false))
+	{
+		return false;
+	}
+
+	// A CREATURE KILLED BESIDE THE PLAYER, inside the explosion's reach, worth something, as the explosion's typed test
+	// kills one.
+	ACataclysmEnemyCharacter* Creature = SpawnCreatureWithHealth(
+		World, Player.Character->GetActorLocation() + FVector(Effects::HellfireRadiusCm * 0.5f, 0.0f, 0.0f), 500.0f);
+	if (!TestNotNull(TEXT("set-up: a creature beside the player"), Creature)
+		|| !TestTrue(TEXT("set-up: worth an explosion"), GiveCreatureAttackDamage(Creature, 300.0f) > 0.0f))
+	{
+		return false;
+	}
+	const int32 LeechBefore = Watch.LeechPayments();
+	UCataclysmSkillEffects::ApplyHit(Player.Character, Creature, 100000.0f);
+	TestTrue(TEXT("set-up: the player's blow killed it"), UCataclysmSkillEffects::IsDead(Creature));
+	ExpectABlowFromTheFloor(*this, TEXT("a Hellfire explosion"), Watch, LeechBefore, /*bATick=*/false,
+							Player.AbilitySystem);
+	return true;
+}
+
+/**
+ * A Blood Altar pulse is not a critical strike, provokes no retaliation and leeches the hazard source nothing, after the
+ * CONTROL. WHAT FAILS ON THE CODE BEFORE ISSUE #3048, by reading: all three.
+ */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmFloorBlowBloodAltarTest,
+	"Cataclysm.DungeonModifierEffects.ABloodAltarPulseIsABlowFromTheFloor",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmFloorBlowBloodAltarTest::RunTest(const FString& Parameters)
+{
+	using namespace CataclysmDungeonModifierEffectsTest;
+	using Effects = UCataclysmDungeonModifierEffects;
+
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a test world was created"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+	const CataclysmTestWorld::FScopedCritRoll AnyChanceCrits(0.0f);
+
+	ACataclysmDungeonGameMode* Mode = World->SpawnActor<ACataclysmDungeonGameMode>();
+	const FPossessedPlayer Player(World);
+	if (!TestNotNull(TEXT("the dungeon game mode spawned"), Mode)
+		|| !TestTrue(TEXT("a possessed player with an ability system"), Player.IsUsable()))
+	{
+		return false;
+	}
+	// THE DEATH ANNOUNCEMENT IS CONNECTED BY StartPlay, which a test world never calls.
+	Mode->StartPlay();
+	Mode->DungeonModifiers = {BloodAltar};
+	Mode->FloorNumber = 1;
+	if (!TestNotNull(TEXT("the floor was built"), Mode->BuildFloor()) || !GiveThePlayerHealthForTypedDamage(*this, Player))
+	{
+		return false;
+	}
+
+	// THE ALTAR ON THE FIRST BEAT, ONE DEATH TO FEED IT, AND THE PLAYER AT IT, as the pulse's own test sets them.
+	Beat(Mode, 1);
+	ACataclysmGroundZone* Ring = TheOnlyCircle(World);
+	if (!TestNotNull(TEXT("set-up: one ring was placed on the first beat"), Ring))
+	{
+		return false;
+	}
+	const FVector Altar = Ring->GetActorLocation();
+	ACataclysmEnemyCharacter* Fed = SpawnCreatureWithHealth(World, Altar + FVector(0.0f, 3000.0f, 0.0f), 100.0f);
+	if (!TestNotNull(TEXT("set-up: a creature to die"), Fed))
+	{
+		return false;
+	}
+	UCataclysmSkillEffects::ReduceHealthDirectly(Fed, Fed, 100000.0f);
+	if (!TestTrue(TEXT("set-up: it died without the player"), UCataclysmSkillEffects::IsDead(Fed)))
+	{
+		return false;
+	}
+	Player.Character->SetActorLocation(Altar);
+
+	ACataclysmFloorHazardSource* Source = ArmTheFloorsHazardSource(*this, World);
+	FFloorBlowWatch Watch(World, Source, Player.Character);
+	if (!Source || !GiveFloorBlowRetaliation(*this, Player.AbilitySystem)
+		|| !AnOrdinaryBlowReadsTheDealer(*this, Watch, Source, Player.Character, /*bATick=*/false))
+	{
+		return false;
+	}
+	const int32 LeechBefore = Watch.LeechPayments();
+	// ONE BEAT HAS PASSED, so the pulse comes on the beat that brings the clock to its figure, as in the pulse's test.
+	Beat(Mode, BeatsFor(Effects::BloodAltarSecondsBetweenPulses) - 1);
+	ExpectABlowFromTheFloor(*this, TEXT("a Blood Altar pulse"), Watch, LeechBefore, /*bATick=*/false,
+							Player.AbilitySystem);
+	return true;
+}
+
+// ---------------------------------------------------------------------------
+// The floor's hazard source: a burn. Leech alone; see the block's header above.
+// ---------------------------------------------------------------------------
+
+/**
+ * A second of Plague Convergence's disease leeches the hazard source nothing, after a CONTROL tick that does. WHAT
+ * FAILS ON THE CODE BEFORE ISSUE #3048, by reading: the leech. A tick cannot critically strike or be retaliated against,
+ * so neither is asked.
+ */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmFloorBlowPlagueTest,
+	"Cataclysm.DungeonModifierEffects.ThePlagueDiseaseIsABlowFromTheFloor",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmFloorBlowPlagueTest::RunTest(const FString& Parameters)
+{
+	using namespace CataclysmDungeonModifierEffectsTest;
+
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a test world was created"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+
+	const FPossessedPlayer Player(World);
+	ACataclysmDungeonGameMode* Mode = APlagueFloor(*this, World, Player);
+	if (!Mode || !GiveThePlayerHealthForTypedDamage(*this, Player))
+	{
+		return false;
+	}
+	BeatToTheConvergence(Mode);
+	const TArray<ACataclysmEnemyCharacter*> Converged = ConvergenceCreatures(Mode);
+	if (!TestTrue(TEXT("set-up: a convergence creature came"), !Converged.IsEmpty())
+		|| !TestTrue(TEXT("set-up: its blow landed"), AConvergenceBlowLands(Converged[0], Player))
+		|| !TestTrue(TEXT("set-up: a stack is held"), Mode->PlagueConvergenceDiseaseStacks() > 0))
+	{
+		return false;
+	}
+
+	ACataclysmFloorHazardSource* Source = ArmTheFloorsHazardSource(*this, World);
+	FFloorBlowWatch Watch(World, Source, Player.Character);
+	if (!Source || !AnOrdinaryBlowReadsTheDealer(*this, Watch, Source, Player.Character, /*bATick=*/true))
+	{
+		return false;
+	}
+	const int32 LeechBefore = Watch.LeechPayments();
+	Beat(Mode, BeatsFor(UCataclysmDungeonModifierEffects::PlagueConvergenceSecondsBetweenBurns));
+	ExpectABlowFromTheFloor(*this, TEXT("the plague's disease"), Watch, LeechBefore, /*bATick=*/true,
+							Player.AbilitySystem);
+	return true;
+}
+
+/**
+ * Two seconds of Raw Sewage's burn leech the hazard source nothing, after a CONTROL tick that does. WHAT FAILS ON THE
+ * CODE BEFORE ISSUE #3048, by reading: the leech. A tick cannot critically strike or be retaliated against.
+ */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmFloorBlowRawSewageTest,
+	"Cataclysm.DungeonModifierEffects.RawSewagesBurnIsABlowFromTheFloor",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmFloorBlowRawSewageTest::RunTest(const FString& Parameters)
+{
+	using namespace CataclysmDungeonModifierEffectsTest;
+	using Effects = UCataclysmDungeonModifierEffects;
+
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a test world was created"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+
+	const FPossessedPlayer Player(World);
+	ACataclysmDungeonGameMode* Mode = ASewageFloor(*this, World, Player);
+	if (!Mode || !GiveThePlayerHealthForTypedDamage(*this, Player))
+	{
+		return false;
+	}
+	// TWO STACKS, AND OUT OF THE RIVER, as the burn's own test takes them.
+	StandInTheRiver(Mode, Player, true);
+	Beat(Mode, 1 + BeatsFor(Effects::RawSewageSecondsPerStack));
+	StandInTheRiver(Mode, Player, false);
+	Beat(Mode, 1);
+	if (!TestTrue(TEXT("set-up: stacks are held"), Mode->RawSewageStacksHeld() > 0))
+	{
+		return false;
+	}
+
+	ACataclysmFloorHazardSource* Source = ArmTheFloorsHazardSource(*this, World);
+	FFloorBlowWatch Watch(World, Source, Player.Character);
+	if (!Source || !AnOrdinaryBlowReadsTheDealer(*this, Watch, Source, Player.Character, /*bATick=*/true))
+	{
+		return false;
+	}
+	const int32 LeechBefore = Watch.LeechPayments();
+	Beat(Mode, BeatsFor(2.0f));
+	ExpectABlowFromTheFloor(*this, TEXT("Raw Sewage's burn"), Watch, LeechBefore, /*bATick=*/true, Player.AbilitySystem);
+	return true;
+}
+
+/**
+ * Two seconds under a travelling Swarm of Locusts leech the hazard source nothing, after a CONTROL tick that does. WHAT
+ * FAILS ON THE CODE BEFORE ISSUE #3048, by reading: the leech. A tick cannot critically strike or be retaliated against.
+ */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmFloorBlowLocustsTest,
+	"Cataclysm.DungeonModifierEffects.ASwarmOfLocustsBurnIsABlowFromTheFloor",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmFloorBlowLocustsTest::RunTest(const FString& Parameters)
+{
+	using namespace CataclysmDungeonModifierEffectsTest;
+
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a test world was created"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+
+	const FPossessedPlayer Player(World);
+	ACataclysmDungeonGameMode* Mode = ALocustFloor(*this, World, Player);
+	if (!Mode || !GiveThePlayerHealthForTypedDamage(*this, Player))
+	{
+		return false;
+	}
+	ACataclysmGroundZone* Swarm = ATravellingSwarm(*this, Mode);
+	if (!Swarm)
+	{
+		return false;
+	}
+
+	// UNDER THE SWARM AND IN NO SHELTER, found as the burn's own test finds it.
+	const TArray<ACataclysmGroundZone*> Shelters = Mode->LocustSheltersNow();
+	const auto InAShelter = [&Shelters](const FVector& Where)
+	{
+		return Shelters.ContainsByPredicate([&Where](const ACataclysmGroundZone* Shelter) { return Shelter->Covers(Where); });
+	};
+	FVector Under = Swarm->GetActorLocation();
+	for (const FVector& Offset : {FVector::ZeroVector, FVector(500.0f, 0.0f, 0.0f), FVector(-500.0f, 0.0f, 0.0f),
+								  FVector(0.0f, 500.0f, 0.0f), FVector(0.0f, -500.0f, 0.0f)})
+	{
+		if (!InAShelter(Swarm->GetActorLocation() + Offset))
+		{
+			Under = Swarm->GetActorLocation() + Offset;
+			break;
+		}
+	}
+	if (!TestTrue(TEXT("set-up: a point under the swarm and in no shelter"), Swarm->Covers(Under) && !InAShelter(Under)))
+	{
+		return false;
+	}
+	Player.Character->SetActorLocation(FVector(Under.X, Under.Y, Player.Character->GetActorLocation().Z));
+
+	ACataclysmFloorHazardSource* Source = ArmTheFloorsHazardSource(*this, World);
+	FFloorBlowWatch Watch(World, Source, Player.Character);
+	if (!Source || !AnOrdinaryBlowReadsTheDealer(*this, Watch, Source, Player.Character, /*bATick=*/true))
+	{
+		return false;
+	}
+	const int32 LeechBefore = Watch.LeechPayments();
+	Beat(Mode, BeatsFor(2.0f));
+	ExpectABlowFromTheFloor(*this, TEXT("a Swarm of Locusts' burn"), Watch, LeechBefore, /*bATick=*/true,
+							Player.AbilitySystem);
+	return true;
+}
+
+/**
+ * Two seconds of the Infested Hoard's drain leech the hazard source nothing, after a CONTROL tick that does. WHAT FAILS
+ * ON THE CODE BEFORE ISSUE #3048, by reading: the leech. A tick cannot critically strike or be retaliated against.
+ */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmFloorBlowInfestedHoardTest,
+	"Cataclysm.DungeonModifierEffects.TheInfestationsDrainIsABlowFromTheFloor",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmFloorBlowInfestedHoardTest::RunTest(const FString& Parameters)
+{
+	using namespace CataclysmDungeonModifierEffectsTest;
+
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a test world was created"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+
+	const FPossessedPlayer Player(World);
+	ACataclysmDungeonGameMode* Mode = ATrickOrTreatFloor(*this, World, Player, {HoardRow});
+	if (!Mode || !GiveThePlayerHealthForTypedDamage(*this, Player))
+	{
+		return false;
+	}
+	// THREE INFESTED MATERIALS TAKEN BY HAND, three stacks, as the drain's own test takes them.
+	for (int32 Which = 0; Which < 3; ++Which)
+	{
+		if (!ThePlayerTakesAMaterial(*this, World, Player, /*bInfested=*/true, /*bByHand=*/true))
+		{
+			return false;
+		}
+	}
+	if (!TestTrue(TEXT("set-up: stacks are held"), Mode->InfestedHoardStacksHeld() > 0))
+	{
+		return false;
+	}
+
+	ACataclysmFloorHazardSource* Source = ArmTheFloorsHazardSource(*this, World);
+	FFloorBlowWatch Watch(World, Source, Player.Character);
+	if (!Source || !AnOrdinaryBlowReadsTheDealer(*this, Watch, Source, Player.Character, /*bATick=*/true))
+	{
+		return false;
+	}
+	const int32 LeechBefore = Watch.LeechPayments();
+	Beat(Mode, BeatsFor(2.0f));
+	ExpectABlowFromTheFloor(*this, TEXT("the infestation's drain"), Watch, LeechBefore, /*bATick=*/true,
+							Player.AbilitySystem);
+	return true;
+}
+
+/**
+ * Two seconds touched by a Funereal Procession leech the hazard source nothing, after a CONTROL tick that does. WHAT
+ * FAILS ON THE CODE BEFORE ISSUE #3048, by reading: the leech. A tick cannot critically strike or be retaliated against.
+ */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmFloorBlowProcessionTest,
+	"Cataclysm.DungeonModifierEffects.AFunerealProcessionsTouchIsABlowFromTheFloor",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmFloorBlowProcessionTest::RunTest(const FString& Parameters)
+{
+	using namespace CataclysmDungeonModifierEffectsTest;
+	using Effects = UCataclysmDungeonModifierEffects;
+
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a test world was created"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+
+	const FPossessedPlayer Player(World);
+	ACataclysmDungeonGameMode* Mode = AProcessionFloor(*this, World, Player);
+	if (!Mode || !GiveThePlayerHealthForTypedDamage(*this, Player))
+	{
+		return false;
+	}
+	Beat(Mode, BeatsFor(Effects::FunerealProcessionSecondsBetween));
+	ACataclysmGroundZone* Line = Mode->FunerealProcessionNow();
+	if (!TestNotNull(TEXT("set-up: a procession crossing"), Line))
+	{
+		return false;
+	}
+	// ON ITS HEAD, as the burn's own test stands.
+	const FVector Head = Line->GetActorLocation();
+	Player.Character->SetActorLocation(FVector(Head.X, Head.Y, Player.Character->GetActorLocation().Z));
+
+	ACataclysmFloorHazardSource* Source = ArmTheFloorsHazardSource(*this, World);
+	FFloorBlowWatch Watch(World, Source, Player.Character);
+	if (!Source || !AnOrdinaryBlowReadsTheDealer(*this, Watch, Source, Player.Character, /*bATick=*/true))
+	{
+		return false;
+	}
+	const int32 LeechBefore = Watch.LeechPayments();
+	Beat(Mode, BeatsFor(2.0f));
+	ExpectABlowFromTheFloor(*this, TEXT("a Funereal Procession's touch"), Watch, LeechBefore, /*bATick=*/true,
+							Player.AbilitySystem);
+	return true;
+}
+
+/**
+ * Two seconds in an Infested Vein's ground leech the hazard source nothing, after a CONTROL tick that does. WHAT FAILS
+ * ON THE CODE BEFORE ISSUE #3048, by reading: the leech. A tick cannot critically strike or be retaliated against.
+ */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmFloorBlowVeinsTest,
+	"Cataclysm.DungeonModifierEffects.AnInfestedVeinsBurnIsABlowFromTheFloor",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmFloorBlowVeinsTest::RunTest(const FString& Parameters)
+{
+	using namespace CataclysmDungeonModifierEffectsTest;
+	using Effects = UCataclysmDungeonModifierEffects;
+
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a test world was created"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+
+	const FPossessedPlayer Player(World);
+	ACataclysmDungeonGameMode* Mode = AVeinFloor(*this, World, Player);
+	if (!Mode || !GiveThePlayerHealthForTypedDamage(*this, Player))
+	{
+		return false;
+	}
+	const TArray<ACataclysmEnemyCharacter*> Veins = Mode->InfestedVeinsStanding();
+	if (!TestTrue(TEXT("set-up: a vein stands"), !Veins.IsEmpty()))
+	{
+		return false;
+	}
+	// IN THE FIRST VEIN'S ZONE, as the burn's own test stands.
+	const FVector Near = Veins[0]->GetActorLocation() + FVector(0.5f * Effects::InfestedVeinsRadiusCm, 0.0f, 0.0f);
+	Player.Character->SetActorLocation(FVector(Near.X, Near.Y, Player.Character->GetActorLocation().Z));
+
+	ACataclysmFloorHazardSource* Source = ArmTheFloorsHazardSource(*this, World);
+	FFloorBlowWatch Watch(World, Source, Player.Character);
+	if (!Source || !AnOrdinaryBlowReadsTheDealer(*this, Watch, Source, Player.Character, /*bATick=*/true))
+	{
+		return false;
+	}
+	const int32 LeechBefore = Watch.LeechPayments();
+	Beat(Mode, BeatsFor(2.0f));
+	ExpectABlowFromTheFloor(*this, TEXT("an Infested Vein's burn"), Watch, LeechBefore, /*bATick=*/true,
+							Player.AbilitySystem);
+	return true;
+}
+
+/**
+ * Two seconds of Blood Price's bleed leech the hazard source nothing, after a CONTROL tick that does. WHAT FAILS ON THE
+ * CODE BEFORE ISSUE #3048, by reading: the leech. A tick cannot critically strike or be retaliated against.
+ */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmFloorBlowBloodPriceTest,
+	"Cataclysm.DungeonModifierEffects.BloodPricesBleedIsABlowFromTheFloor",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmFloorBlowBloodPriceTest::RunTest(const FString& Parameters)
+{
+	using namespace CataclysmDungeonModifierEffectsTest;
+	using Effects = UCataclysmDungeonModifierEffects;
+
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a test world was created"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+
+	// ONE OF PANDORA'S BOXES AT A REWARD ROLL: ONE CHOICE, ONE STACK, as the bleed's own test opens two.
+	FScopedConsoleString Roll(TEXT("Cataclysm.PandorasBoxRoll"), TEXT("75"));
+	const FPossessedPlayer Player(World);
+	ACataclysmDungeonGameMode* Mode =
+		ABloodPriceFloor(*this, World, Player, {BloodPriceRow, FName(Effects::PandorasBoxKey)});
+	if (!Mode || !TestTrue(TEXT("set-up: a box"), !Mode->PandorasBoxesNow().IsEmpty()))
+	{
+		return false;
+	}
+	if (!TestTrue(TEXT("set-up: the box opened"),
+				  Mode->ChooseAtFloorObject(Mode->PandorasBoxesNow()[0], FName(Effects::PandorasBoxOpen)))
+		|| !TestTrue(TEXT("set-up: a stack is held"), Mode->BloodPriceStacksHeld() > 0))
+	{
+		return false;
+	}
+
+	ACataclysmFloorHazardSource* Source = ArmTheFloorsHazardSource(*this, World);
+	FFloorBlowWatch Watch(World, Source, Player.Character);
+	if (!Source || !AnOrdinaryBlowReadsTheDealer(*this, Watch, Source, Player.Character, /*bATick=*/true))
+	{
+		return false;
+	}
+	const int32 LeechBefore = Watch.LeechPayments();
+	Beat(Mode, BeatsFor(2.0f));
+	ExpectABlowFromTheFloor(*this, TEXT("Blood Price's bleed"), Watch, LeechBefore, /*bATick=*/true,
+							Player.AbilitySystem);
+	return true;
+}
+
+/**
+ * A second in the necrotic fog leeches the hazard source nothing, after a CONTROL tick that does. WHAT FAILS ON THE
+ * CODE BEFORE ISSUE #3048, by reading: the leech. A tick cannot critically strike or be retaliated against.
+ */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmFloorBlowNecroticTest,
+	"Cataclysm.DungeonModifierEffects.ASecondInTheNecroticFogIsABlowFromTheFloor",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmFloorBlowNecroticTest::RunTest(const FString& Parameters)
+{
+	using namespace CataclysmDungeonModifierEffectsTest;
+	using Effects = UCataclysmDungeonModifierEffects;
+
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a test world was created"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+
+	ACataclysmDungeonGameMode* Mode = World->SpawnActor<ACataclysmDungeonGameMode>();
+	const FPossessedPlayer Player(World);
+	if (!TestNotNull(TEXT("the dungeon game mode spawned"), Mode)
+		|| !TestTrue(TEXT("a possessed player with an ability system"), Player.IsUsable()))
+	{
+		return false;
+	}
+	Mode->DungeonModifiers = {NecroticGround};
+	Mode->FloorNumber = 1;
+	if (!TestNotNull(TEXT("the floor was built"), Mode->BuildFloor()))
+	{
+		return false;
+	}
+	Beat(Mode, BeatsFor(Effects::NecroticGroundSecondsBetweenPatches));
+	ACataclysmGroundZone* First = TheOnlyCircle(World);
+	if (!TestNotNull(TEXT("set-up: one patch on the cadence"), First))
+	{
+		return false;
+	}
+	// INTO THE FOG, AND ONE BEAT FOR ITS HEALING CUT before the health is written, as the fog's typed test does it.
+	Player.Character->SetActorLocation(First->GetActorLocation());
+	Beat(Mode, 1);
+	if (!GiveThePlayerHealthForTypedDamage(*this, Player))
+	{
+		return false;
+	}
+
+	ACataclysmFloorHazardSource* Source = ArmTheFloorsHazardSource(*this, World);
+	FFloorBlowWatch Watch(World, Source, Player.Character);
+	if (!Source || !AnOrdinaryBlowReadsTheDealer(*this, Watch, Source, Player.Character, /*bATick=*/true))
+	{
+		return false;
+	}
+	const int32 LeechBefore = Watch.LeechPayments();
+	Beat(Mode, BeatsFor(Effects::NecroticGroundSecondsBetweenBurns));
+	ExpectABlowFromTheFloor(*this, TEXT("a second in the necrotic fog"), Watch, LeechBefore, /*bATick=*/true,
+							Player.AbilitySystem);
+	return true;
+}
+
+// ---------------------------------------------------------------------------
+// A creature, and the player, as the blow's instigator.
+// ---------------------------------------------------------------------------
+
+/**
+ * A creature's Holy Repercussions burst on the player is not the creature's critical strike, provokes no retaliation
+ * and leeches the creature nothing, after a CONTROL blow of the creature's that is, does and does. The creature is given
+ * a hundred per cent critical strike chance and a tenth of life leech. WHAT FAILS ON THE CODE BEFORE ISSUE #3048, by
+ * reading: all three. ON THAT CODE THE FAILING RUN MAY ALSO RECURSE: the player's retaliation for the burst is a blow
+ * of the player's on the creature, which `NoteHitForHolyRepercussions` does not refuse, so with the roll pinned it
+ * bursts again. How deep that goes before it stops was not established.
+ */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmFloorBlowHolyRepercussionsTest,
+	"Cataclysm.DungeonModifierEffects.AHolyRepercussionsBurstIsABlowFromTheFloor",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmFloorBlowHolyRepercussionsTest::RunTest(const FString& Parameters)
+{
+	using namespace CataclysmDungeonModifierEffectsTest;
+	using Effects = UCataclysmDungeonModifierEffects;
+
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a test world was created"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+	const CataclysmTestWorld::FScopedCritRoll AnyChanceCrits(0.0f);
+
+	ACataclysmDungeonGameMode* Mode = World->SpawnActor<ACataclysmDungeonGameMode>();
+	const FPossessedPlayer Player(World);
+	if (!TestNotNull(TEXT("the dungeon game mode spawned"), Mode)
+		|| !TestTrue(TEXT("a possessed player with an ability system"), Player.IsUsable()))
+	{
+		return false;
+	}
+	// THE ANNOUNCEMENTS ARE CONNECTED BY StartPlay, which a test world never calls.
+	Mode->StartPlay();
+
+	// A CREATURE BESIDE THE PLAYER, INSIDE ITS BURST, as the burst's own test places it.
+	ACataclysmEnemyCharacter* Creature =
+		SpawnCreatureWithHealth(World, Player.Character->GetActorLocation() + FVector(150.0f, 0.0f, 0.0f), 10'000'000.0f);
+	UAbilitySystemComponent* Theirs = Creature ? Creature->GetAbilitySystemComponent() : nullptr;
+	if (!TestNotNull(TEXT("set-up: a creature to hit"), Theirs))
+	{
+		return false;
+	}
+	Creature->SetAttackDamage(40.0f);
+	if (!TestTrue(TEXT("set-up: the player stands inside the burst"),
+				  FVector::Dist(Creature->GetActorLocation(), Player.Character->GetActorLocation())
+					  < Effects::HolyRepercussionsBurstRadiusCm))
+	{
+		return false;
+	}
+	Mode->DungeonModifiers = {HolyRepercussions};
+	Mode->FloorNumber = 1;
+	if (!TestNotNull(TEXT("the floor was built"), Mode->BuildFloor()))
+	{
+		return false;
+	}
+
+	// THE CREATURE'S OWN CRITICAL STRIKE CHANCE AND LEECH, after the floor is built, so nothing the floor writes
+	// replaces them.
+	Theirs->SetNumericAttributeBase(UCataclysmCombatAttributeSet::GetCritChanceAttribute(), FloorBlowCritChancePercent);
+	Theirs->SetNumericAttributeBase(UCataclysmVitalAttributeSet::GetLifeLeechAttribute(), FloorBlowLifeLeechPercent);
+
+	FFloorBlowWatch Watch(World, Creature, Player.Character);
+	if (!GiveFloorBlowRetaliation(*this, Player.AbilitySystem))
+	{
+		return false;
+	}
+	// THE CONTROL WITH A ROLL THAT NEVER BURSTS: the player's retaliation for it is a blow of the player's on the
+	// creature, which a pinned roll of nought would answer with a burst inside the control.
+	{
+		FScopedConsoleString Never(TEXT("Cataclysm.HolyRepercussionsRoll"), TEXT("100"));
+		if (!AnOrdinaryBlowReadsTheDealer(*this, Watch, Creature, Player.Character, /*bATick=*/false))
+		{
+			return false;
+		}
+	}
+
+	FScopedConsoleString Always(TEXT("Cataclysm.HolyRepercussionsRoll"), TEXT("0"));
+	const int32 LeechBefore = Watch.LeechPayments();
+	if (!TestTrue(TEXT("set-up: the player's blow landed"),
+				  UCataclysmSkillEffects::ApplyHit(Player.Character, Creature, 50.0f) > 0.0f))
+	{
+		return false;
+	}
+	ExpectABlowFromTheFloor(*this, TEXT("a Holy Repercussions burst"), Watch, LeechBefore, /*bATick=*/false,
+							Player.AbilitySystem);
+	return true;
+}
+
+/**
+ * An Echo Chamber copy that hits the player is not the player's critical strike, provokes no retaliation, leeches the
+ * player nothing, raises none of the player's `hit_dealt`, and ignores none of the player's armour: with every point of
+ * it ignored by the player's own armour penetration the copy takes what it takes with none ignored. CONTROLS: an
+ * ordinary blow the player deals itself is a critical strike, leeches and is retaliated against; the player's blow on a
+ * creature raises `hit_dealt`; and the player's armour takes something off the copy.
+ *
+ * WHAT FAILS ON THE CODE BEFORE ISSUE #3048, by reading: "raises none of the player's hit_dealt" (the self hit was
+ * announced with the player as its attacker, and `OnSomethingWasHit` raised the event), "is marked a blow from the
+ * floor", and "ignores none of the player's armour" (the self hit carried no `bCannotPenetrate`). The critical strike,
+ * the retaliation and the leech it already refused, since issue #1820; they are asked so that the helper's flags are.
+ */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmFloorBlowEchoChamberTest,
+	"Cataclysm.DungeonModifierEffects.EchoChambersSelfHitIsABlowFromTheFloor",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmFloorBlowEchoChamberTest::RunTest(const FString& Parameters)
+{
+	using namespace CataclysmDungeonModifierEffectsTest;
+	using Effects = UCataclysmDungeonModifierEffects;
+	using Combat = UCataclysmCombatAttributeSet;
+
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a test world was created"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+	const CataclysmTestWorld::FScopedCritRoll AnyChanceCrits(0.0f);
+	const FEchoChamberRollPinned NeverBlocks(TEXT("Cataclysm.BlockRoll"), 100.0f);
+
+	const FPossessedPlayer Player(World);
+	ACataclysmDungeonGameMode* Mode = AnObstacleFloor(*this, World, Player, {EchoChamberRow});
+	if (!Mode)
+	{
+		return false;
+	}
+	const TArray<FCataclysmWeaponSkill> Demonic = EverySkillOf(TEXT("Demonic"));
+	const FCataclysmWeaponSkill* Strike = AStrikeEchoChamberCopies(Demonic, 200.0f);
+	FEchoChamberAnglePinned Pinned(0.0f);
+	ACataclysmEnemyCharacter* Dummy = SpawnCreatureWithHealth(
+		World, Player.Character->GetActorLocation() + FVector(3000.0f, 0.0f, 0.0f), 10'000'000.0f);
+	if (!TestNotNull(TEXT("set-up: a copied strike with a radius of two metres or more"), Strike)
+		|| !TestNotNull(TEXT("set-up: the angle can be pinned"), Pinned.Variable)
+		|| !TestNotNull(TEXT("set-up: the block roll can be pinned"), NeverBlocks.Variable)
+		|| !TestNotNull(TEXT("set-up: a creature far from the copy, to hit"), Dummy))
+	{
+		return false;
+	}
+	Dummy->GetAbilitySystemComponent()->SetNumericAttributeBase(UCataclysmCombatAttributeSet::GetEvasionAttribute(), 0.0f);
+
+	Player.AbilitySystem->SetNumericAttributeBase(UCataclysmVitalAttributeSet::GetMaxHealthAttribute(), 1000.0f);
+	Player.AbilitySystem->SetNumericAttributeBase(UCataclysmVitalAttributeSet::GetHealthAttribute(), 1000.0f);
+	Player.AbilitySystem->SetNumericAttributeBase(Combat::GetCritChanceAttribute(), FloorBlowCritChancePercent);
+	Player.AbilitySystem->SetNumericAttributeBase(UCataclysmVitalAttributeSet::GetLifeLeechAttribute(),
+												  FloorBlowLifeLeechPercent);
+	FFloorBlowWatch Watch(World, Player.Character, Player.Character);
+	FFloorBlowEventCount HitsDealt(Player.AbilitySystem, TEXT("hit_dealt"));
+	if (!GiveFloorBlowRetaliation(*this, Player.AbilitySystem)
+		|| !AnOrdinaryBlowReadsTheDealer(*this, Watch, Player.Character, Player.Character, /*bATick=*/false))
+	{
+		return false;
+	}
+	const int32 HitsBeforeTheControl = HitsDealt.Count;
+	if (!TestTrue(TEXT("CONTROL: the player's blow on the creature landed"),
+				  UCataclysmSkillEffects::ApplyHit(Player.Character, Dummy, 50.0f) > 0.0f)
+		|| !TestEqual(TEXT("CONTROL: and raised hit_dealt once"), HitsDealt.Count - HitsBeforeTheControl, 1))
+	{
+		return false;
+	}
+
+	// THE COPY AT THE PLAYER'S OWN FEET, from full health, as the self hit's own tests aim it.
+	Player.AbilitySystem->SetNumericAttributeBase(UCataclysmVitalAttributeSet::GetHealthAttribute(), 1000.0f);
+	Watch.Reset();
+	const int32 LeechBefore = Watch.LeechPayments();
+	const int32 HitsBefore = HitsDealt.Count;
+	const int32 SelfHitsBefore = Mode->EchoChamberSelfHits();
+	ThePlayerUses(Player, Strike->Name, ECataclysmAbilitySlot::Heavy, Player.Character->GetActorLocation());
+	if (!TestTrue(TEXT("set-up: a copy was made"), Mode->MakeTheEchoChamberCopy())
+		|| !TestEqual(TEXT("set-up: and it hit the player"), Mode->EchoChamberSelfHits(), SelfHitsBefore + 1))
+	{
+		return false;
+	}
+	ExpectABlowFromTheFloor(*this, TEXT("Echo Chamber's self hit"), Watch, LeechBefore, /*bATick=*/false,
+							Player.AbilitySystem);
+	TestEqual(TEXT("Echo Chamber's self hit raises none of the player's hit_dealt"), HitsDealt.Count - HitsBefore, 0);
+
+	// AND IT IGNORES NONE OF THE PLAYER'S ARMOUR. The player is given armour enough that the armour step takes the
+	// most it takes, and the copy is read with none of it ignored and then with all of it ignored.
+	SetThePlayersFloorBlowStat(Player, Combat::GetArmorAttribute(), TEXT("armor"), FloorBlowArmour);
+	SetThePlayersFloorBlowStat(Player, Combat::GetArmorPenetrationAttribute(), TEXT("armor_penetration"), 0.0f);
+	const float NoneIgnored = HealthAnEchoChamberCopyTakes(Mode, Player, *Strike);
+	SetThePlayersFloorBlowStat(Player, Combat::GetArmorPenetrationAttribute(), TEXT("armor_penetration"), 100.0f);
+	const float AllIgnored = HealthAnEchoChamberCopyTakes(Mode, Player, *Strike);
+	const float Stated = 1000.0f * Effects::EchoChamberSelfHitShareOfMaximumHealthPercent / 100.0f;
+	AddInfo(FString::Printf(TEXT("ECHO CHAMBER PENETRATION: the copy takes %.2f with none of %.0f armour ignored and %.2f "
+								 "with all of it ignored, of a stated %.2f"),
+							NoneIgnored, FloorBlowArmour, AllIgnored, Stated));
+	if (!TestTrue(FString::Printf(TEXT("CONTROL: the player's armour takes something off the copy: %.2f of %.2f"),
+								  NoneIgnored, Stated),
+				  NoneIgnored > 0.0f && NoneIgnored < Stated - 0.01f))
+	{
+		return false;
+	}
+	TestEqual(TEXT("the player's own armour penetration ignores none of it"), AllIgnored, NoneIgnored,
+			  NoneIgnored * 0.005f);
+	return true;
+}
+
+/**
+ * Brand of the Aggressor's nova raises none of the player's `hit_dealt`, and ignores none of the player's armour: with
+ * every point of it ignored by the player's own armour penetration the nova takes what it takes with none ignored.
+ * CONTROLS: the blow that reaches the threshold, on a creature, raises `hit_dealt` once; and the player's armour takes
+ * something off the nova. Its critical strike, retaliation and leech are the three tests of issue #3017 above.
+ *
+ * WHAT FAILS ON THE CODE BEFORE ISSUE #3048, by reading: "raises none of the player's hit_dealt" (the threshold blow's
+ * count is two, the second the nova on the player) and "ignores none of the player's armour" (the nova carried no
+ * `bCannotPenetrate`).
+ */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmFloorBlowBrandNovaTest,
+	"Cataclysm.DungeonModifierEffects.TheBrandNovaIsABlowFromTheFloor",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmFloorBlowBrandNovaTest::RunTest(const FString& Parameters)
+{
+	using namespace CataclysmDungeonModifierEffectsTest;
+	using Effects = UCataclysmDungeonModifierEffects;
+	using Vital = UCataclysmVitalAttributeSet;
+	using Combat = UCataclysmCombatAttributeSet;
+
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a test world was created"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+	const CataclysmTestWorld::FScopedCritRoll NeverCritical(100.0f);
+	const FEchoChamberRollPinned NeverBlocks(TEXT("Cataclysm.BlockRoll"), 100.0f);
+
+	ACataclysmDungeonGameMode* Mode = World->SpawnActor<ACataclysmDungeonGameMode>();
+	const FPossessedPlayer Player(World);
+	if (!TestNotNull(TEXT("the dungeon game mode spawned"), Mode)
+		|| !TestTrue(TEXT("a possessed player with an ability system"), Player.IsUsable())
+		|| !TestNotNull(TEXT("set-up: the block roll can be pinned"), NeverBlocks.Variable))
+	{
+		return false;
+	}
+	Mode->StartPlay();
+	ACataclysmEnemyCharacter* Dummy = SpawnCreatureWithHealth(
+		World, Player.Character->GetActorLocation() + FVector(200.0f, 0.0f, 0.0f), 10'000'000.0f);
+	if (!TestNotNull(TEXT("set-up: a creature to hit"), Dummy))
+	{
+		return false;
+	}
+	Dummy->GetAbilitySystemComponent()->SetNumericAttributeBase(UCataclysmCombatAttributeSet::GetEvasionAttribute(), 0.0f);
+	Mode->DungeonModifiers = {BrandOfTheAggressor};
+	Mode->FloorNumber = 1;
+	if (!TestNotNull(TEXT("the branded floor was built"), Mode->BuildFloor()))
+	{
+		return false;
+	}
+
+	// AFTER THE FLOOR IS BUILT, so nothing the floor writes onto the player replaces it.
+	SetThePlayersFloorBlowStat(Player, Combat::GetArmorAttribute(), TEXT("armor"), FloorBlowArmour);
+	FFloorBlowWatch Watch(World, Player.Character, Player.Character);
+	FFloorBlowEventCount HitsDealt(Player.AbilitySystem, TEXT("hit_dealt"));
+
+	// ONE NOVA, FROM FULL HEALTH AND NO ENERGY SHIELD: what it took, and how many hits the threshold blow raised.
+	const auto ANova = [this, &Player, Dummy, &Watch, &HitsDealt](float& Took, int32& HitsRaised) -> bool
+	{
+		Player.AbilitySystem->SetNumericAttributeBase(Vital::GetEnergyShieldAttribute(), 0.0f);
+		Player.AbilitySystem->SetNumericAttributeBase(Vital::GetHealthAttribute(),
+													  Player.Read(Vital::GetMaxHealthAttribute()));
+		if (!TestTrue(TEXT("set-up: the player's blows brand them to one short of the nova"),
+					  BrandToOneShortOfTheNova(Player.Character, Dummy)))
+		{
+			return false;
+		}
+		Watch.Reset();
+		const int32 Before = HitsDealt.Count;
+		if (!TestTrue(TEXT("set-up: the blow that reaches the threshold landed"),
+					  UCataclysmSkillEffects::ApplyHit(Player.Character, Dummy, 50.0f) > 0.0f)
+			|| !TestEqual(TEXT("set-up: the nova struck the player once"), Watch.Blows, 1))
+		{
+			return false;
+		}
+		Took = Watch.Landed;
+		HitsRaised = HitsDealt.Count - Before;
+		return TestEqual(TEXT("the nova is marked a blow from the floor"), Watch.MarkedFromTheFloor, 1);
+	};
+
+	float NoneIgnored = 0.0f;
+	int32 HitsWithNoneIgnored = 0;
+	SetThePlayersFloorBlowStat(Player, Combat::GetArmorPenetrationAttribute(), TEXT("armor_penetration"), 0.0f);
+	if (!ANova(NoneIgnored, HitsWithNoneIgnored))
+	{
+		return false;
+	}
+	float AllIgnored = 0.0f;
+	int32 HitsWithAllIgnored = 0;
+	SetThePlayersFloorBlowStat(Player, Combat::GetArmorPenetrationAttribute(), TEXT("armor_penetration"), 100.0f);
+	if (!ANova(AllIgnored, HitsWithAllIgnored))
+	{
+		return false;
+	}
+
+	const float Stated = Effects::BrandNovaDamage(Player.Read(Vital::GetMaxHealthAttribute()));
+	AddInfo(FString::Printf(TEXT("BRAND NOVA: %.2f with none of %.0f armour ignored and %.2f with all of it ignored, of a "
+								 "stated %.2f; the threshold blows raised hit_dealt %d and %d times"),
+							NoneIgnored, FloorBlowArmour, AllIgnored, Stated, HitsWithNoneIgnored, HitsWithAllIgnored));
+	TestEqual(TEXT("the threshold blow raised hit_dealt once, for the creature, and the nova not at all"),
+			  HitsWithNoneIgnored, 1);
+	if (!TestTrue(FString::Printf(TEXT("CONTROL: the player's armour takes something off the nova: %.2f of %.2f"),
+								  NoneIgnored, Stated),
+				  NoneIgnored > 0.0f && NoneIgnored < Stated - 0.01f))
+	{
+		return false;
+	}
+	TestEqual(TEXT("the player's own armour penetration ignores none of it"), AllIgnored, NoneIgnored,
+			  NoneIgnored * 0.005f);
 	return true;
 }
 

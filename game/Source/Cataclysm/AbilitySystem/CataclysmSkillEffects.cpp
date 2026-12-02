@@ -427,6 +427,7 @@ const TCHAR* UCataclysmSkillEffects::ConvertedDamageDataName = TEXT("Cataclysm.C
 const TCHAR* UCataclysmSkillEffects::DeniedHealingDataName = TEXT("Cataclysm.DeniedHealing");
 const TCHAR* UCataclysmSkillEffects::ConsequenceOfADeathDataName = TEXT("Cataclysm.ConsequenceOfADeath");
 const TCHAR* UCataclysmSkillEffects::RetaliationDataName = TEXT("Cataclysm.Retaliation");
+const TCHAR* UCataclysmSkillEffects::FromTheFloorDataName = TEXT("Cataclysm.FromTheFloor");
 const TCHAR* UCataclysmSkillEffects::CannotBeEvadedDataName = TEXT("Cataclysm.CannotBeEvaded");
 const TCHAR* UCataclysmSkillEffects::CannotBeMitigatedDataName = TEXT("Cataclysm.CannotBeMitigated");
 const TCHAR* UCataclysmSkillEffects::NamedArmorPenetrationDataName =
@@ -2443,6 +2444,13 @@ void UCataclysmSkillEffects::ApplyTypedSpec(UGameplayEffect* Effect,
 	if (Delivery.bIsRetaliation)
 	{
 		Spec.SetSetByCallerMagnitude(FName(RetaliationDataName), 1.0f);
+	}
+
+	// AND WHETHER A DUNGEON RULE OR HAZARD DEALT IT, which fires none of its instigator's on-hit rows and is not recorded
+	// as a first blow. Issue #3048. Not stamped when false, so every other blow is as it was.
+	if (Delivery.bIsFromTheFloor)
+	{
+		Spec.SetSetByCallerMagnitude(FName(FromTheFloorDataName), 1.0f);
 	}
 
 	// AND WHETHER IT CANNOT BE EVADED, which the target reads before it rolls its evasion. Ruled 2026-10-07.

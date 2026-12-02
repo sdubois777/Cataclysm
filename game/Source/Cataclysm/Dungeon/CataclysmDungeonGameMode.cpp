@@ -4094,7 +4094,9 @@ void ACataclysmDungeonGameMode::StepPlagueConvergence(
 		ACataclysmFloorHazardSource* Burning = ACataclysmFloorHazardSource::ForFloor(World);
 		if (Burning && Burn > 0.0f && !UCataclysmSkillEffects::IsDead(Player))
 		{
-			FCataclysmHitDelivery Delivery;
+			// A BLOW FROM THE FLOOR (issue #3048), AND NOT AREA DAMAGE, as before: a disease the player carries.
+			FCataclysmHitDelivery Delivery = FCataclysmHitDelivery::FromTheFloor();
+			Delivery.bIsArea = false;
 			Delivery.bIsDamageOverTime = true;
 			Delivery.DamageType = DungeonGameModeTypeOfRow(Effects::PlagueConvergenceKey);
 			UCataclysmSkillEffects::ApplyDirectDamage(Burning, Player, Burn, Delivery);
@@ -4941,8 +4943,8 @@ void ACataclysmDungeonGameMode::StepWingsOfTheHost(ACataclysmPlayerCharacter* Pl
 			return;
 		}
 		ACataclysmFloorHazardSource* Source = ACataclysmFloorHazardSource::ForFloor(World);
-		FCataclysmHitDelivery Delivery;
-		Delivery.bIsArea = true;
+		// A BLOW FROM THE FLOOR: nothing read off the hazard source, and the player's retaliation not paid to it. Issue #3048.
+		FCataclysmHitDelivery Delivery = FCataclysmHitDelivery::FromTheFloor();
 		Delivery.DamageType = DungeonGameModeTypeOfRow(Effects::WingsOfTheHostKey);
 
 		// THE PLAYER ONLY, and once however the marks lie. The hazard source's enemies are the
@@ -7499,7 +7501,9 @@ void ACataclysmDungeonGameMode::StepRawSewage(
 				* Effects::RawSewagePercentPerSecond(RawSewageStacks) / 100.0f;
 			if (Source && Burn > 0.0f && !UCataclysmSkillEffects::IsDead(Player))
 			{
-				FCataclysmHitDelivery Delivery;
+				// A BLOW FROM THE FLOOR (issue #3048), AND NOT AREA DAMAGE, as before: stacks the player carries.
+				FCataclysmHitDelivery Delivery = FCataclysmHitDelivery::FromTheFloor();
+				Delivery.bIsArea = false;
 				Delivery.bIsDamageOverTime = true;
 				Delivery.DamageType = Type;
 				UCataclysmSkillEffects::ApplyDirectDamage(Source, Player, Burn, Delivery);
@@ -9851,8 +9855,8 @@ void ACataclysmDungeonGameMode::StepSwarmOfLocusts(
 					Effects::SwarmOfLocustsBurn(AbilitySystem->GetNumericAttribute(Vital::GetMaxHealthAttribute()));
 				if (Source && Burn > 0.0f && Swarm->Covers(Feet) && !bSheltered && !UCataclysmSkillEffects::IsDead(Player))
 				{
-					FCataclysmHitDelivery Delivery;
-					Delivery.bIsArea = true;
+					// A BLOW FROM THE FLOOR, a burn. Issue #3048.
+					FCataclysmHitDelivery Delivery = FCataclysmHitDelivery::FromTheFloor();
 					Delivery.bIsDamageOverTime = true;
 					Delivery.DamageType = DungeonGameModeTypeOfRow(Effects::SwarmOfLocustsKey);
 					UCataclysmSkillEffects::ApplyDirectDamage(Source, Player, Burn, Delivery);
@@ -10352,7 +10356,9 @@ void ACataclysmDungeonGameMode::StepInfestedHoard(
 			ACataclysmFloorHazardSource* Source = ACataclysmFloorHazardSource::ForFloor(World);
 			if (Source && Drain > 0.0f && !UCataclysmSkillEffects::IsDead(Player))
 			{
-				FCataclysmHitDelivery Delivery;
+				// A BLOW FROM THE FLOOR (issue #3048), AND NOT AREA DAMAGE, as before: stacks the player carries.
+				FCataclysmHitDelivery Delivery = FCataclysmHitDelivery::FromTheFloor();
+				Delivery.bIsArea = false;
 				Delivery.bIsDamageOverTime = true;
 				Delivery.DamageType = DungeonGameModeTypeOfRow(Effects::InfestedHoardKey);
 				UCataclysmSkillEffects::ApplyDirectDamage(Source, Player, Drain, Delivery);
@@ -10942,8 +10948,8 @@ void ACataclysmDungeonGameMode::StepFunerealProcession(
 				Effects::FunerealProcessionBurn(AbilitySystem->GetNumericAttribute(Vital::GetMaxHealthAttribute()));
 			if (Source && Burn > 0.0f && Line->Covers(Feet) && !UCataclysmSkillEffects::IsDead(Player))
 			{
-				FCataclysmHitDelivery Delivery;
-				Delivery.bIsArea = true;
+				// A BLOW FROM THE FLOOR, a burn. Issue #3048.
+				FCataclysmHitDelivery Delivery = FCataclysmHitDelivery::FromTheFloor();
 				Delivery.bIsDamageOverTime = true;
 				Delivery.DamageType = DungeonGameModeTypeOfRow(Effects::FunerealProcessionKey);
 				UCataclysmSkillEffects::ApplyDirectDamage(Source, Player, Burn, Delivery);
@@ -12605,8 +12611,8 @@ void ACataclysmDungeonGameMode::StepInfestedVeins(
 		const float Burn = Effects::InfestedVeinsBurn(AbilitySystem->GetNumericAttribute(Vital::GetMaxHealthAttribute()));
 		if (bInTheToxicGround && Source && Burn > 0.0f)
 		{
-			FCataclysmHitDelivery Delivery;
-			Delivery.bIsArea = true;
+			// A BLOW FROM THE FLOOR, a burn. Issue #3048.
+			FCataclysmHitDelivery Delivery = FCataclysmHitDelivery::FromTheFloor();
 			Delivery.bIsDamageOverTime = true;
 			Delivery.DamageType = Type;
 			UCataclysmSkillEffects::ApplyDirectDamage(Source, Player, Burn, Delivery);
@@ -14750,7 +14756,9 @@ void ACataclysmDungeonGameMode::StepBloodPrice(ACataclysmPlayerCharacter* Player
 				* Effects::BloodPricePercentPerSecond(BloodPriceStacks) / 100.0f;
 			if (Source && Bleed > 0.0f && !UCataclysmSkillEffects::IsDead(Player))
 			{
-				FCataclysmHitDelivery Delivery;
+				// A BLOW FROM THE FLOOR (issue #3048), AND NOT AREA DAMAGE, as before: stacks the player carries.
+				FCataclysmHitDelivery Delivery = FCataclysmHitDelivery::FromTheFloor();
+				Delivery.bIsArea = false;
 				Delivery.bIsDamageOverTime = true;
 				Delivery.DamageType = DungeonGameModeTypeOfRow(Effects::BloodPriceKey);
 				UCataclysmSkillEffects::ApplyDirectDamage(Source, Player, Bleed, Delivery);
@@ -15597,11 +15605,10 @@ bool ACataclysmDungeonGameMode::MakeTheEchoChamberCopy()
 	{
 		const float MaximumHealth =
 			AbilitySystem->GetNumericAttribute(UCataclysmVitalAttributeSet::GetMaxHealthAttribute());
-		FCataclysmHitDelivery Delivery;
-		Delivery.bIsArea = true;
-		Delivery.bCannotCriticallyStrike = true;
-		Delivery.bCannotLeech = true;
-		Delivery.bCannotBeRetaliatedAgainst = true;
+		// A BLOW FROM THE FLOOR, issue #3048: the area, no critical strike, no leech and no retaliation it carried
+		// already, and now also no weapon sub-type, no penetration and none of the player's on-hit rows, all of which it
+		// read off the player as its instigator until then.
+		FCataclysmHitDelivery Delivery = FCataclysmHitDelivery::FromTheFloor();
 		if (UCataclysmSkillEffects::ApplyDirectDamage(
 				Player, Player, MaximumHealth * Effects::EchoChamberSelfHitShareOfMaximumHealthPercent / 100.0f,
 				Delivery))
@@ -19965,8 +19972,9 @@ void ACataclysmDungeonGameMode::StepEdictOfVigil(
 		// a cost, ruled 2026-10-23. Typed by its row, since the source carries no type (issue #1924).
 		if (ACataclysmFloorHazardSource* Source = ACataclysmFloorHazardSource::ForFloor(World))
 		{
-			FCataclysmHitDelivery Delivery;
-			Delivery.bIsArea = true;
+			// A BLOW FROM THE FLOOR: nothing read off the hazard source, and the player's retaliation not paid to it.
+			// Issue #3048.
+			FCataclysmHitDelivery Delivery = FCataclysmHitDelivery::FromTheFloor();
 			Delivery.DamageType = DungeonGameModeTypeOfRow(Effects::EdictOfVigilKey);
 			const FVector Where = Mark->GetActorLocation();
 			TSet<AActor*> Struck;
@@ -20209,9 +20217,9 @@ void ACataclysmDungeonGameMode::StepArtilleryStrike(
 		// of fire catches whoever stands in it and keeps burning. A shell is one
 		// blow: it cannot be evaded, which is what `bIsArea` says, and an energy
 		// shield should absorb it exactly as it absorbs any other blow, which is
-		// what leaving `bIsDamageOverTime` false says.
-		FCataclysmHitDelivery Delivery;
-		Delivery.bIsArea = true;
+		// what leaving `bIsDamageOverTime` false says. AND A BLOW FROM THE FLOOR, issue #3048: nothing read off the
+		// hazard source, and no retaliation, the player's or a creature's, paid to it.
+		FCataclysmHitDelivery Delivery = FCataclysmHitDelivery::FromTheFloor();
 		// AND TYPED BY THE ROW, since the source carries no type. Issue #1924.
 		Delivery.DamageType = DungeonGameModeTypeOfRow(Effects::ArtilleryStrikeKey);
 
@@ -21422,8 +21430,9 @@ void ACataclysmDungeonGameMode::StepJudgmentZones(
 			break;
 		}
 
-		FCataclysmHitDelivery Delivery;
-		Delivery.bIsArea = true;
+		// A BLOW FROM THE FLOOR: nothing read off the hazard source, and the player's retaliation not paid to it. Issue
+		// #3048. A tick of the ramp but not damage over time, as before.
+		FCataclysmHitDelivery Delivery = FCataclysmHitDelivery::FromTheFloor();
 		Delivery.DamageType = FName(*Row->CataclysmType);
 		UCataclysmSkillEffects::ApplyDirectDamage(Source, Player, Damage, Delivery);
 
@@ -24359,8 +24368,8 @@ void ACataclysmDungeonGameMode::NoteHitForContagiousTouch(const FCataclysmHitNot
 	// FROM THE FLOOR'S HAZARD SOURCE, SO IT IS NEVER HEARD AS THE PLAYER'S OWN HIT and cannot feed itself. TYPED AS THE
 	// ROW, as Raw Sewage's burn is (`DungeonGameModeTypeOfRow(Effects::RawSewageKey)` in `StepRawSewage`). AN AREA
 	// BLOW, so it cannot be evaded, as Brand of the Aggressor's nova is; not damage over time, so a shield meets it.
-	FCataclysmHitDelivery Delivery;
-	Delivery.bIsArea = true;
+	// AND A BLOW FROM THE FLOOR, issue #3048: the player's own retaliation is not paid to the hazard source for it.
+	FCataclysmHitDelivery Delivery = FCataclysmHitDelivery::FromTheFloor();
 	Delivery.DamageType = DungeonGameModeTypeOfRow(Effects::ContagiousTouchKey);
 	UCataclysmSkillEffects::ApplyDirectDamage(Source, Player, Retaliation, Delivery);
 }
@@ -24455,19 +24464,16 @@ void ACataclysmDungeonGameMode::NoteHitForBrandOfTheAggressor(
 	// is what "you erupt" describes; leaving `bIsDamageOverTime` false lets an
 	// energy shield absorb it as it absorbs any other blow. The same two choices
 	// `StepArtilleryStrike` and `NoteDeathForHellfire` make.
-	FCataclysmHitDelivery Delivery;
-	Delivery.bIsArea = true;
+	//
 	// AND NOT A BLOW THE PLAYER AIMED, SO NONE OF WHAT A BLOW IN THE PLAYER'S NAME READS OFF THE PLAYER. Issue #3017,
 	// ruled by the coordinating session on 2026-12-02: the four flags `UCataclysmSkillEffects::ExplodeForOverkill`
 	// sets. The player is this blow's instigator, so without them it rolled the PLAYER'S OWN critical strike against
 	// the player -- the design session found every tier 1 Demonic death in the owner's play logs of 2026-12-02 was
 	// this nova, among them "the killing blow: 4136 from itself ... critical" -- provoked the player's own retaliation, which is paid to the
 	// blow's causer and so to the player again, gave the player leech from damage done to themselves, and carried
-	// the player's weapon sub-type.
-	Delivery.bCannotCriticallyStrike = true;
-	Delivery.bCannotBeRetaliatedAgainst = true;
-	Delivery.bCannotLeech = true;
-	Delivery.bCarriesNoWeaponSubType = true;
+	// the player's weapon sub-type. THOSE FOUR NOW COME FROM `FCataclysmHitDelivery::FromTheFloor`, issue #3048, which
+	// adds no penetration and the mark that keeps the nova out of the player's own on-hit rows.
+	FCataclysmHitDelivery Delivery = FCataclysmHitDelivery::FromTheFloor();
 
 	// THE PLAYER FIRST AND SEPARATELY, because the ally search below excludes the
 	// actor it is asked on behalf of -- its shared gather step drops
@@ -24734,8 +24740,10 @@ void ACataclysmDungeonGameMode::NoteHitForHolyRepercussions(
 		World, Creature, Creature->GetActorLocation(),
 		Effects::HolyRepercussionsBurstRadiusCm);
 
-	FCataclysmHitDelivery Delivery;
-	Delivery.bIsArea = true;
+	// A BLOW FROM THE FLOOR, issue #3048. The creature is its instigator, so until then it rolled the creature's own
+	// critical strike and leech, and the player's retaliation answered it; the rule's burst is none of the creature's
+	// swings. No damage type is written, as before: `NAME_None` asks the creature.
+	FCataclysmHitDelivery Delivery = FCataclysmHitDelivery::FromTheFloor();
 	for (AActor* Target : Caught)
 	{
 		if (!IsValid(Target) || !UCataclysmTargeting::AbilitySystemOf(Target))
@@ -25000,9 +25008,9 @@ void ACataclysmDungeonGameMode::NoteDeathForHellfire(
 	// `Pestilence_Spore_Clouds` beside it. `bIsArea` says it cannot be evaded;
 	// leaving `bIsDamageOverTime` false says an energy shield absorbs it as it
 	// absorbs any other blow. `StepArtilleryStrike` makes the same two choices
-	// for the same reason.
-	FCataclysmHitDelivery Delivery;
-	Delivery.bIsArea = true;
+	// for the same reason. AND A BLOW FROM THE FLOOR, issue #3048: nothing read off the hazard source, and no
+	// retaliation, the player's or a creature's, paid to it.
+	FCataclysmHitDelivery Delivery = FCataclysmHitDelivery::FromTheFloor();
 	// AND TYPED BY THE ROW, since the source carries no type. Issue #1924.
 	Delivery.DamageType = DungeonGameModeTypeOfRow(Effects::HellfireKey);
 
@@ -25280,9 +25288,9 @@ void ACataclysmDungeonGameMode::StepBloodAltar(
 	}
 
 	// DEMONIC, CARRIED BY THE BLOW. The source is shared by every rule on the floor
-	// and holds no type, so the pulse carries its own row's. Issue #1924.
-	FCataclysmHitDelivery Delivery;
-	Delivery.bIsArea = true;
+	// and holds no type, so the pulse carries its own row's. Issue #1924. AND A BLOW FROM THE FLOOR, issue #3048:
+	// nothing read off the hazard source, and the player's retaliation not paid to it.
+	FCataclysmHitDelivery Delivery = FCataclysmHitDelivery::FromTheFloor();
 	Delivery.DamageType = FName(*Row->CataclysmType);
 	const float HealthBefore = AbilitySystem->GetNumericAttribute(HealthAttribute);
 	UCataclysmSkillEffects::ApplyDirectDamage(Source, Player, Damage, Delivery);
@@ -25352,8 +25360,8 @@ void ACataclysmDungeonGameMode::StepNecroticGround(
 		ACataclysmFloorHazardSource* Burning = ACataclysmFloorHazardSource::Existing(World);
 		if (bInTheFog && Burning && Burn > 0.0f)
 		{
-			FCataclysmHitDelivery Delivery;
-			Delivery.bIsArea = true;
+			// A BLOW FROM THE FLOOR, a burn. Issue #3048.
+			FCataclysmHitDelivery Delivery = FCataclysmHitDelivery::FromTheFloor();
 			Delivery.bIsDamageOverTime = true;
 			Delivery.DamageType = Type;
 			UCataclysmSkillEffects::ApplyDirectDamage(Burning, Player, Burn, Delivery);

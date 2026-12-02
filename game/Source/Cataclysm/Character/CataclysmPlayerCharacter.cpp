@@ -1208,6 +1208,15 @@ void ACataclysmPlayerCharacter::OnSomethingWasHit(
 		return;
 	}
 
+	// NOR A BLOW A DUNGEON RULE OR HAZARD DEALT IN THIS CHARACTER'S NAME. Issue #3048: Echo Chamber's self hit and Brand
+	// of the Aggressor's nova are dealt with this character as their instigator, so each reached the three events below
+	// as a hit this character dealt -- to itself, or to an ally -- and every on-hit row it wears acted on that target.
+	// Neither is a blow this character struck.
+	if (Notice.bFromTheFloor)
+	{
+		return;
+	}
+
 	// NOR A BLOW ITS TARGET REFUSED AS IMMUNE TO THIS CHARACTER. Ruled 2026-10-12, for "Enemies that have been
 	// alive for more than 15 seconds become immune to your damage until you disengage for 3 seconds": an immune
 	// enemy feeds no on-hit row, so none of the three events below is raised for a blow it emptied. The blow is
