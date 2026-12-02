@@ -117,27 +117,43 @@ fifteen and is not visible in the fight.
 
 ## What shipped games do, and what each source settles
 
-The owner ruled out Diablo IV's capstone dungeons and Path of Exile 2's
-ascendancy trials as sources. These were read for this proposal:
+**Which sources the owner wants.** The owner, relayed by the coordinating
+session on 2026-12-02, verbatim: "it should definitely research poe2 end game
+bosses, they're incredible. I just meant don't use the ascendancy dungeons or d4
+capstone dungeons as examples becauase they're bad. But the poe2 boss fights are
+the best in the business". So Path of Exile 2's endgame (pinnacle) boss fights
+are the primary source here, and Path of Exile 2's ascendancy trials and Diablo
+IV's capstone dungeons are not used.
 
 | Game | What it does | Source, and how it was read | What it settles here |
 |---|---|---|---|
+| **Path of Exile 2, the pinnacle bosses** | Each endgame mechanic ends in one boss fought in its own arena, reached by collecting that mechanic's fragments and placing them in a device: "Place them into the Realmgate to travel to a Breach Domain." The final pinnacle, the Arbiter of Ash, needs one fragment from each of three Citadel bosses: "Collect 1 of each and travel to the The Burning Monolith". **A boss is made harder by feeding it more of what the player collected**: "Atlas Mechanics Scale up to Difficulty Level 3 by using more of the mechanic respective Splinters in the Realmgate", and the higher levels bring "Enhanced Boss Abilities", "Increased Rarity of Items" and "Additional Unique Items". | maxroll.gg, `poe2/resources/pinnacle-bosses` (marked Early Access, updated 2025-09-11), read 2026-12-02 | **The primary precedent.** A run's end is one arena fight, not a long dungeon; the unlock is assembled from earlier fights (as this game's half-the-quests rule already is); and **what the player brings to the fight raises both the boss's difficulty and its reward**, which is the shape of the contributions below. It also says the extra difficulty arrives as stronger abilities, not only as bigger numbers, which is why Horde and Volatile contributions below add to what the boss does |
+| Path of Exile 2, Xesht, We That Are One | Two phases: "After reaching about half HP, Xesht stops in place with a voice line ... indicating his transition to phase 2", and "From now on, Xesht can use his Arm Smashes". At higher difficulty the same attack comes in greater number: "scaling up to 4 portals at difficulty 4". | maxroll.gg, `poe2/bosses/xesht`, read 2026-12-02 | An intense single fight is built from a phase change at a health threshold, and difficulty can add more copies of an attack. Supports a phase change in every Cataclysm boss, and the count-based contributions (Horde, Volatile) |
+| Path of Exile 2, what a death costs in a pinnacle fight | **Not established.** One guide site says a death ends the fight and the fragments are lost; it looked unreliable and was not read in full. maxroll's page does not say. A PC Gamer article's headline says the developers keep the endgame's severity because "the whole death actually mattering thing is actually important", but its body could not be retrieved. | Search results only | Not relied on for the run-failure rule. Listed so the next reader knows it was looked for |
 | Path of Exile (1), the Maven's Invitations | The Maven "witnessed" bosses the player beat; an invitation then sets the player against those witnessed bosses together. The Atlas invitation holds "all of the 10 Map Bosses The Maven witnessed altogether"; endgame invitations face their bosses "simultaneously". | maxroll.gg, `poe/resources/mavens-invitations`, read 2026-12-02 | **The closest precedent for the owner's lean: the final fight is assembled from what the player did earlier.** It supports tying each contribution to the specific thing defeated |
 | Slay the Spire (1), the keys and the Corrupt Heart | Three keys, each costing the player something (the Ruby key "instead of Smith or Rest"; the Sapphire key "instead of the Relic in the chest"), open a short last act ending in one boss. The Heart has 750 HP and Invincible 300: "Can only lose X more HP this turn." | slaythespire.wiki.gg, pages `Keys` and `Corrupt_Heart`, read 2026-12-02 | **A run's last act can be a short sequence of fights rather than a long walk**, and the unlock can be a set of choices made earlier. The damage cap shows an intense single fight is made by its rules, not only by its numbers |
 | Risk of Rain 2, Mithrix | The final boss fight has four phases; in the fourth "he starts by stealing all players' and their allies' items", and "Damaging him will release the items." | riskofrain2.wiki.gg, page `Mithrix`, read 2026-12-02 (the first 40,000 characters, which hold the whole encounter section) | **A final boss can be built from phases**, and the run's own history can change the fight. Supports keeping the Gatekeeper's phases as the core of the fight |
 | Last Epoch, Monolith corruption | Corruption rises as echoes are cleared and raises enemy health and damage. Community posts give about 0.5% more of each per point; no official formula was found. | forum.lastepoch.com threads found by search on 2026-12-02; **a community figure, not the developer's** | Accumulated clears raising boss health and damage by a small fixed step each is a shipped shape. It does not settle the size of the step |
 | Hades, Extreme Measures; FTL, the Rebel Flagship | Search summaries say Extreme Measures changes each boss encounter (Megaera gains her sisters) rather than only its numbers, and that the Flagship fight has three phases. | **The wiki pages could not be read** (hades.fandom.com refused, hades.wiki.gg page missing, ftl.wiki.gg refused). Search summaries only | Not relied on. Listed so the next reader does not repeat the attempt |
 
-**What the research settles:** that a run can end in a short boss sequence
-instead of a long dungeon (Slay the Spire); that the final fight can be built
-from what the player defeated (the Maven); that small per-clear increases to
-health and damage are a shipped shape (Last Epoch); and that the intensity of a
-single fight comes from phases and rules as much as numbers (Mithrix, the Heart).
+Also tried and **not readable** on 2026-12-02: poe2wiki.net's Arbiter of Ash page
+(bot protection), mobalytics.gg's uber Arbiter guide (refused), and PC Gamer's
+Dawn of the Hunt endgame article (no article text returned).
+
+**What the research settles:** that a run can end in one arena fight, or a short
+sequence of them, instead of a long dungeon (Path of Exile 2's pinnacle bosses,
+Slay the Spire); that the final fight can be built from what the player defeated
+(the Arbiter of Ash's three fragments, the Maven); that what the player brings
+to a boss can raise both its difficulty and its reward, partly as stronger
+abilities (Path of Exile 2's difficulty levels); that small per-clear increases
+to health and damage are a shipped shape (Last Epoch); and that the intensity of
+a single fight comes from phases and rules as much as numbers (Xesht, Mithrix,
+the Heart).
 
 **What it does not settle, and is this game's own judgement:** which statistic
-each sub-type raises, the size of a contribution, how many arenas a tier 8 run
-fights, and how the run's risk is split between arenas. Those are labelled as
-judgements below.
+each sub-type raises, the size of a contribution, how many contributions make an
+ability level, how many arenas a tier 8 run fights, and how the run's risk is
+split between arenas. Those are labelled as judgements below.
 
 ## The fight
 
@@ -162,10 +178,13 @@ judgements below.
    War (the paragraph beginning "An enemy draws its modifiers from its own
    Cataclysm's column"). Each Cataclysm's own boss is later work, one issue per
    Cataclysm.
-5. **Time.** The whole Cataclysm dungeon costs **one day per arena**
+5. **Every boss has at least one phase change, at half its health**, after which
+   it adds an attack, as Path of Exile 2's Xesht does at 50%. The Gatekeeper
+   already fights in phases. **Judgement, from that source.**
+6. **Time.** The whole Cataclysm dungeon costs **one day per arena**
    (proposal), not one per floor. Upgrades that shorten walks do not apply,
    since there is nothing to walk.
-6. **The reward stays.** The last boss still drops one piece of the next tier's
+7. **The reward stays.** The last boss still drops one piece of the next tier's
    best (the paragraph beginning "THE CATACLYSM BOSS ALWAYS DROPS ONE PIECE OF
    THE NEXT TIER'S BEST"). Removing 100 to 150 floors removes the loot those
    floors dropped; see open question 4.
@@ -195,6 +214,15 @@ shape (the same size for every kind, a different form) is the point.
 | Volatile (modifiers change every floor) | One more enemy modifier for every 4 Volatile contributions, drawn from its Cataclysm's column and the Generic one | Volatility becomes a modifier |
 | Cow Level (loot) | **No strength. +10% item quantity from that boss.** | The one contribution that makes the fight richer, not harder. **Judgement; open question 3** |
 
+**Ability levels, from Path of Exile 2's difficulty levels (proposal).** Every
+5 contributions to one boss, of any sub-type, raise it one ability level, up to
+4. Each level strengthens one of that boss's attacks: more projectiles, a larger
+area, or a shorter time between uses, chosen when the boss's attacks are
+designed. This is on top of the statistic each contribution raises. At today's
+average of 9 contributions at tier 1 (below), a tier 1 boss would usually meet
+the player at level 1, and a player who cleared 20 dungeons would meet level 4.
+The numbers 5 and 4 are proposals; the shape is the source's.
+
 **Every contribution also adds +2% item quantity to its boss's drops
 (proposal)**, so a boss made harder by the player's own clearing is also worth
 more. The design keeps depth and reward on one axis ("Depth and reward are the
@@ -217,7 +245,7 @@ existing terms become contributions instead of floors, at the same counts:
 | +5 floors per dungeon absorbed | 5 contributions of that dungeon's sub-type, to its sender's boss |
 | +4 floors per city already lost | 4 contributions per city, spread as the flat 25 are |
 | Power x (1 + 0.05 x cities lost) | Unchanged |
-| Depth limit 110 to 250 floors from tier 2 | **A contribution limit: the old floor limit less 100** (10 at tier 2, 20, 25, 56, 88, 119, 150 at tier 8). **Proposal**: a direct translation, not measured for fairness |
+| Depth limit 110 to 250 floors from tier 2 | **A contribution limit: the old floor limit less 100** (10 at tier 2, 20, 25, 56, 88, 119, 150 at tier 8). A direct translation. **Measured below: it makes tiers 4 to 8 far easier and must be re-tuned** |
 | Takes none of the earned growth | Unchanged |
 
 The game has no Last Stand yet (issue #43), so this is the shape it would be
@@ -280,6 +308,25 @@ lesser arenas each add a little risk; a lesser-arena constant of 1.0 rather than
 | None | 40.0% (Last Stand in 29.9%, 12.9 cities lost, 293 days) | 67.4% (no Last Stand, 1.6 cities lost, 160 days) | 41.6% |
 | Explorer, as designed | 48.4% (387 days, 2.8 cities lost) | 72.4% (356 days, 2.0 cities lost) | 44.0% |
 
+**At tiers 4 and 8 the Last Stand is the usual ending, and the boss-room model
+makes it far easier.** Explorer tree, as designed, 500 campaigns each:
+
+| Tier | Today: won | Boss room, M = 16 | Boss room, M = 30 | Last Stand reached (today / room) |
+|---|---|---|---|---|
+| 4 | 17.6% | 63.0% | 35.4% | 79.0% / 71.6% |
+| 8 | 1.8% | 37.8% | 10.4% | 100% / 100% |
+
+Today a tier 8 Last Stand is 250 floors to walk. The model replaces it with
+eight arenas and at most 150 contributions (the translation in the Last Stand
+table above), and the run is won about twenty times as often at M = 16. **The
+owner ruled the tier ladder on 2026-10-30** ("Falling wins", "Wins fall every
+tier": a few percent at tier 8). **The straight translation of the Last Stand's
+floors into contributions does not keep that ruling**, at either M. The Last
+Stand's contribution constants (the flat 25, 5 per absorbed dungeon, 4 per
+fallen city, the limits by tier) and its share of the lesser arenas' risk must
+be measured again against the ladder before anything is built. That is
+simulation work this proposal has not done.
+
 **What the table says.** With M = 16 the ceiling death chance stays in the
 design's 16% to 21% band, and the tier 1 win rate rises from 40% to 67% with no
 tree. With M = 30 the tier 1 win rate stays where it is, and a player at the
@@ -299,9 +346,10 @@ each contribution. These are figures for the size, not for the sub-type table.
 **Recommendation, a judgement:** M = 16 and keep the ceiling band, accepting a
 higher tier 1 win rate, because the band is a written design rule ("The Final
 Fight Is Never Safe") and the tier 1 win rate was a measurement the owner
-accepted, not a target. Then re-measure the tier ladder ("Wins fall every tier")
-before building, because the Last Stand's ruled win rates were set against
-floors.
+accepted, not a target. **Then, before building, re-tune the Last Stand's
+contribution constants in the simulation until the tier ladder the owner ruled
+on 2026-10-30 holds again**, because the measurement above shows the straight
+translation breaks it.
 
 ## What changes, if approved
 
