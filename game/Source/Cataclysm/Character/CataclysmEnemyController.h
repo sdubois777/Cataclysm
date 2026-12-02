@@ -801,6 +801,14 @@ public:
 	 */
 	int32 GuideMovesRefused = 0;
 
+	/**
+	 * Every creature's roam moves since the floor began, and those refused with and without a path. Issue #3005: the
+	 * owner, 2026-12-02, "monsters don't roam anymore"; a roam goes to a point, which a missing navigation mesh refuses.
+	 * Reset and logged by `ACataclysmDungeonGameMode` about 30 seconds into each floor. Read by tests.
+	 */
+	static int32 RoamMovesRequested;
+	static int32 RoamMovesRefused;
+
 	/** Whether the guide walks the floor's grid now, its way to the exit refused by the mesh (issue #3005). */
 	bool IsGuideWalkingTheGrid() const { return bGuideWalksTheGrid; }
 

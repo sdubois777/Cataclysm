@@ -108,6 +108,7 @@
 #include "GameFramework/CharacterMovementComponent.h"
 #include "NavigationSystem.h"
 #include "NavMesh/NavMeshBoundsVolume.h"
+#include "NavMesh/RecastNavMesh.h"
 #include "Components/BrushComponent.h"
 #include "PhysicsEngine/BodySetup.h"
 #include "GameFramework/Pawn.h"
@@ -1793,7 +1794,37 @@ ACataclysmDungeonFloor* ACataclysmDungeonGameMode::BuildFloor()
 	PlaceTheShortcutGates();
 	// AND THE NAVIGATION MESH'S BOUNDS OVER THE FLOOR, issue #3005. See `CoverTheFloorWithNavigationBounds`.
 	CoverTheFloorWithNavigationBounds(GetWorld(), *CurrentFloor, FloorNumber);
+	// AND THE FLOOR'S NAVIGATION SUMMARY, ABOUT 30 SECONDS IN, from counts begun now. Issue #3005.
+	ACataclysmEnemyController::RoamMovesRequested = 0;
+	ACataclysmEnemyController::RoamMovesRefused = 0;
+	GetWorldTimerManager().SetTimer(NavigationSummaryTimer, FTimerDelegate::CreateWeakLambda(this, [this]()
+	{
+		UE_LOG(LogCataclysm, Log, TEXT("%s"), *NavigationSummaryLine());
+	}), NavigationSummarySeconds, /*bLoop=*/false);
 	return CurrentFloor;
+}
+
+FString ACataclysmDungeonGameMode::NavigationSummaryLine() const
+{
+	UWorld* World = GetWorld();
+	UNavigationSystemV1* Navigation = World ? FNavigationSystem::GetCurrent<UNavigationSystemV1>(World) : nullptr;
+	const ARecastNavMesh* Mesh = Navigation
+		? Cast<ARecastNavMesh>(Navigation->GetDefaultNavDataInstance(FNavigationSystem::DontCreate))
+		: nullptr;
+	const auto Lands = [Navigation](const FVector& Point)
+	{
+		FNavLocation OnMesh;
+		return Navigation && Navigation->ProjectPointToNavigation(Point, OnMesh, FVector(100.0f, 100.0f, 250.0f));
+	};
+	const bool bFloor = CurrentFloor && CurrentFloor->IsBuilt();
+	return FString::Printf(TEXT("Navigation, floor %d: %d roam move(s) requested, %d refused with and without a path; "
+								"the mesh has room for %s tile(s) and holds %s; the entrance %s on it, the exit %s"),
+						   FloorNumber, ACataclysmEnemyController::RoamMovesRequested,
+						   ACataclysmEnemyController::RoamMovesRefused,
+						   Mesh ? *FString::FromInt(Mesh->GetNavMeshTilesCount()) : TEXT("no"),
+						   Mesh ? *FString::FromInt(Mesh->GetNumActiveTiles()) : TEXT("none"),
+						   bFloor && Lands(CurrentFloor->EntranceWorld()) ? TEXT("lands") : TEXT("does not land"),
+						   bFloor && Lands(CurrentFloor->ExitWorld()) ? TEXT("lands") : TEXT("does not land"));
 }
 
 int32 ACataclysmDungeonGameMode::CoverTheFloorWithNavigationBounds(UWorld* World, const ACataclysmDungeonFloor& Built,

@@ -2697,6 +2697,19 @@ public:
 	 * volume covered a point, so the mesh had room for 3 tiles. Returns 1 when it changed a volume, else 0. Called where
 	 * a floor finishes building; public and static for tests, which build a floor with no game mode.
 	 */
+	/**
+	 * One line about 30 seconds into a floor (issue #3005): the roam moves requested and refused since it began, the
+	 * navigation mesh's tile count, and whether the entrance and the exit land on it. The packaged evidence the editor
+	 * cannot give. Public for tests.
+	 */
+	FString NavigationSummaryLine() const;
+
+	/** How long into a floor the summary is logged. Issue #3005, a judgement: long enough for the mesh to be rebuilt. */
+	static constexpr float NavigationSummarySeconds = 30.0f;
+
+	/** The timer that writes `NavigationSummaryLine`. */
+	FTimerHandle NavigationSummaryTimer;
+
 	static int32 CoverTheFloorWithNavigationBounds(UWorld* World, const class ACataclysmDungeonFloor& Floor,
 												   int32 BuiltFloorNumber);
 

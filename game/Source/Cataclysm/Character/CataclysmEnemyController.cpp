@@ -330,6 +330,9 @@ void ACataclysmEnemyController::EndPlay(const EEndPlayReason::Type EndPlayReason
 	Super::EndPlay(EndPlayReason);
 }
 
+int32 ACataclysmEnemyController::RoamMovesRequested = 0;
+int32 ACataclysmEnemyController::RoamMovesRefused = 0;
+
 bool ACataclysmEnemyController::IsOnTheNavigationMesh(const FVector& Point) const
 {
 	const UNavigationSystemV1* Navigation = FNavigationSystem::GetCurrent<UNavigationSystemV1>(GetWorld());
@@ -2184,10 +2187,13 @@ ECataclysmBrainAction ACataclysmEnemyController::Roam()
 	// chosen by the circle rather than by the navigation system has no path to
 	// follow, so without this the request fails and the character stands still
 	// holding a target it never walks to.
+	// COUNTED, AND A MOVE REFUSED BOTH WAYS COUNTED AS REFUSED, issue #3005: until then nothing showed a roam that
+	// never started.
+	++RoamMovesRequested;
 	if (MoveTo(Request) == EPathFollowingRequestResult::Failed)
 	{
 		Request.SetUsePathfinding(false);
-		MoveTo(Request);
+		RoamMovesRefused += MoveTo(Request) == EPathFollowingRequestResult::Failed ? 1 : 0;
 	}
 
 	// HOW LONG THIS LEG IS ALLOWED TO TAKE. The straight-line time at the
