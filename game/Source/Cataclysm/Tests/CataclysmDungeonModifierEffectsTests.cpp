@@ -69992,4 +69992,93 @@ bool FCataclysmFloorBlowHolyRepercussionsCannotAnswerItselfTest::RunTest(const F
 	return true;
 }
 
+/**
+ * The player's retaliation does not provoke a Holy Repercussions burst. With the player retaliating and the roll pinned
+ * to burst on every blow, a creature's ordinary attack on the player has a blow returned at the creature, and no burst
+ * follows. CONTROL, in the same world: the player's own blow on the same creature still brings one burst. Ruled by the
+ * coordinating session for issue #3048: "The burst answers the player's own blows, and retaliation is automatic:
+ * punishing it would charge a retaliation build for being hit."
+ *
+ * A BURST IS COUNTED BY ITS MARK, `bFromTheFloor`, because the creature's own attack is a blow of the creature's on
+ * the player too and must not be counted as one.
+ *
+ * WHAT FAILS ON THE CODE OF 4912010b9, by reading: "no burst follows the returned blow". `UCataclysmRetaliation::Pay`
+ * struck the creature with a blow whose attacker is the player, and `NoteHitForHolyRepercussions` did not ask
+ * `bRetaliation`, so with the roll pinned it burst once. The burst itself carried no-retaliation, so it stopped there.
+ */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmFloorBlowRetaliationProvokesNoHolyBurstTest,
+	"Cataclysm.DungeonModifierEffects.TheirRetaliationDoesNotProvokeAHolyRepercussionsBurst",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmFloorBlowRetaliationProvokesNoHolyBurstTest::RunTest(const FString& Parameters)
+{
+	using namespace CataclysmDungeonModifierEffectsTest;
+
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a test world was created"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+	const CataclysmTestWorld::FScopedCritRoll NeverCritical(100.0f);
+
+	ACataclysmDungeonGameMode* Mode = World->SpawnActor<ACataclysmDungeonGameMode>();
+	const FPossessedPlayer Player(World);
+	if (!TestNotNull(TEXT("the dungeon game mode spawned"), Mode)
+		|| !TestTrue(TEXT("a possessed player with an ability system"), Player.IsUsable()))
+	{
+		return false;
+	}
+	// THE ANNOUNCEMENTS ARE CONNECTED BY StartPlay, which a test world never calls.
+	Mode->StartPlay();
+	ACataclysmEnemyCharacter* Creature =
+		SpawnCreatureWithHealth(World, Player.Character->GetActorLocation() + FVector(150.0f, 0.0f, 0.0f), 10'000'000.0f);
+	if (!TestNotNull(TEXT("set-up: a creature to hit"), Creature))
+	{
+		return false;
+	}
+	Creature->SetAttackDamage(40.0f);
+	Mode->DungeonModifiers = {HolyRepercussions};
+	Mode->FloorNumber = 1;
+	if (!TestNotNull(TEXT("the floor was built"), Mode->BuildFloor())
+		|| !GiveFloorBlowRetaliation(*this, Player.AbilitySystem))
+	{
+		return false;
+	}
+
+	FScopedConsoleString Always(TEXT("Cataclysm.HolyRepercussionsRoll"), TEXT("0"));
+	if (!TestNotNull(TEXT("set-up: the roll can be pinned"), Always.Variable))
+	{
+		return false;
+	}
+	FFloorBlowWatch Watch(World, Creature, Player.Character);
+
+	// THE CREATURE'S ORDINARY ATTACK, AND THE PLAYER'S RETALIATION FOR IT.
+	if (!TestTrue(TEXT("set-up: the creature's attack landed"),
+				  UCataclysmSkillEffects::ApplyHit(Creature, Player.Character, 100.0f) > 0.0f))
+	{
+		return false;
+	}
+	const int32 Returned = Watch.Returned;
+	const int32 BurstsAfterTheReturn = Watch.MarkedFromTheFloor;
+
+	// THE CONTROL: the player's own blow on the same creature.
+	if (!TestTrue(TEXT("CONTROL: the player's own blow landed"),
+				  UCataclysmSkillEffects::ApplyHit(Player.Character, Creature, 50.0f) > 0.0f))
+	{
+		return false;
+	}
+	const int32 BurstsAfterTheSwing = Watch.MarkedFromTheFloor;
+	AddInfo(FString::Printf(TEXT("HOLY REPERCUSSIONS AND RETALIATION: %d blow(s) returned at the creature, %d burst(s) after "
+								 "them; %d burst(s) after the player's own blow"),
+							Returned, BurstsAfterTheReturn, BurstsAfterTheSwing));
+	if (!TestTrue(TEXT("set-up: a blow was returned at the creature"), Returned > 0))
+	{
+		return false;
+	}
+	TestEqual(TEXT("and no burst followed it"), BurstsAfterTheReturn, 0);
+	TestEqual(TEXT("CONTROL: the player's own blow brought one burst"), BurstsAfterTheSwing - BurstsAfterTheReturn, 1);
+	return true;
+}
+
 #endif // WITH_AUTOMATION_TESTS

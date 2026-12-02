@@ -24699,7 +24699,12 @@ void ACataclysmDungeonGameMode::NoteHitForHolyRepercussions(
 		Cast<ACataclysmEnemyCharacter>(Notice.Target);
 	// NOR A SHARE OF A POINT-BLANK SKILL'S BLOW ON AN ALLY. Ruled 2026-10-15: it is the
 	// wearer's skill striking its own side, not a blow on an enemy.
-	if (Notice.Attacker != Player || !Creature || Notice.bAreaSkillShareOnAnAlly)
+	// NOR A BLOW RETURNED FOR ONE TAKEN. Ruled by the coordinating session for issue #3048: "The burst answers the
+	// player's own blows, and retaliation is automatic: punishing it would charge a retaliation build for being hit."
+	// `FCataclysmHitNotice::bRetaliation`, the mark every returned blow's delivery carries (`bIsRetaliation`): a
+	// retaliation payment or reflected melee hit (`UCataclysmRetaliation::Pay`), Vengeful Discharge's pulse
+	// (`PayPulse`), a reflected share of a blocked blow, and the other returned blows that set it.
+	if (Notice.Attacker != Player || !Creature || Notice.bAreaSkillShareOnAnAlly || Notice.bRetaliation)
 	{
 		return;
 	}
