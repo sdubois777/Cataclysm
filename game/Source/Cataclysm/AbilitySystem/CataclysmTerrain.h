@@ -208,8 +208,61 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "Cataclysm|Terrain")
 	void Sweep();
 
+	// ----------------------------------------------------------------------
+	// A wall that shelters what stands behind it. The War weapon skills' slice WS4d (issue #2972, the WS4 plan's P13):
+	// the War Shield's Shield Wall, "reduces incoming damage from the front by 50% for all allies behind it", with the
+	// owner's ruling of 2026-11-28 that minions are allies and that the player behind it is sheltered too.
+	// ----------------------------------------------------------------------
+
+	/**
+	 * Make this wall shelter whoever stands behind it, for as long as it stands. Called once, by the self buff that
+	 * raised it (`UCataclysmSelfBuffSkill::RaiseItsWall`). Nothing for a kind that is not a wall, a front of no length or
+	 * a share of nought or less.
+	 *
+	 * @param Front        the way the wall faces: from its sheltered side toward its front, along the floor. The
+	 *                     raising buff's aim
+	 * @param LessPercent  how much less damage a sheltered defender takes from a blow from the front, below 100
+	 * @param DepthCm      how far behind the wall's line the shelter reaches
+	 */
+	void ShelterBehind(const FVector& Front, float LessPercent, float DepthCm);
+
+	/** How much less damage this wall's shelter lets through, in percent; nought for a wall that shelters nobody. */
+	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Terrain")
+	float ShelterLessPercent = 0.0f;
+
+	/** The way a sheltering wall faces, along the floor, unit length; zero for one that shelters nobody. */
+	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Terrain")
+	FVector ShelterFront = FVector::ZeroVector;
+
+	/** How far behind its line a sheltering wall reaches, in centimetres. */
+	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Terrain")
+	float ShelterDepthCm = 0.0f;
+
+	/**
+	 * Whether this wall shelters `Defender` from a blow struck from `AttackerAt`. HOW "BEHIND" AND "FROM THE FRONT" ARE
+	 * DECIDED, the slice's judgements, all measured along the floor from the middle of the wall's line:
+	 *   - `Defender` is the wall's owner or friendly to it (`UCataclysmTargeting::IsFriendlyTo`, which a player's
+	 *     minions are);
+	 *   - BEHIND: `Defender` stands on the sheltered side of the line (its distance along `ShelterFront` below nought),
+	 *     no further than `ShelterDepthCm` behind it, and within the wall's length to either side of its middle;
+	 *   - FROM THE FRONT: `AttackerAt` lies on the far side of the line (its distance along `ShelterFront` above nought),
+	 *     wherever along it. A blow from behind the line, or from level with it, is not sheltered.
+	 */
+	bool Shelters(const AActor* Defender, const FVector& AttackerAt) const;
+
+	/**
+	 * How much less damage `Defender` takes from a blow struck from `AttackerAt`, from the sheltering walls standing in
+	 * its world: the largest of the walls that shelter it, never their sum (a judgement: two shields are not twice the
+	 * cover). Nought with none. Asked by `UCataclysmVitalAttributeSet` for every blow that is not a tick, the one place
+	 * with both characters in hand, and applied at step 6a4 of the damage calculation.
+	 */
+	static float ShelterLessPercentFor(const AActor* Defender, const FVector& AttackerAt);
+
 protected:
 	virtual void BeginPlay() override;
+
+	/** Takes a sheltering wall out of `ShelteringWalls`, however it ends. */
+	virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
 
 	/**
 	 * An empty root so the actor has a position at all.
@@ -254,4 +307,11 @@ private:
 
 	/** Its lifetime is SetLifeSpan; only the sweep needs a timer of its own. */
 	FTimerHandle SweepTimer;
+
+	/**
+	 * Every wall that shelters, in every world, so a blow asks a handful rather than walking the level's actors. A wall
+	 * joins in `ShelterBehind` and leaves in `EndPlay`; a gone entry is dropped when next asked. Not a `UPROPERTY`, for
+	 * the reason `InsideLastSweep` is not, and as `ACataclysmGroundZone::PullZones` is kept.
+	 */
+	static TArray<TWeakObjectPtr<ACataclysmTerrain>> ShelteringWalls;
 };

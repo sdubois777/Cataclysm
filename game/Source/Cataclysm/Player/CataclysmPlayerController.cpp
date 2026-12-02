@@ -436,9 +436,20 @@ bool ACataclysmPlayerController::PawnCannotWalk() const
 	// still take a step has to be judged by pressing a key. The fifth is the
 	// same: what `CannotWalkByARow` answers under the row is tested, and that
 	// the step is then refused is not.
+	//
+	// AND A SIXTH ON 2026-11-29, BESIDE THE FOURTH AND FOR ITS REASON: a cast
+	// the player is channelling. The War Warhammer's Worldbreaker, "Channel for
+	// 1.5 seconds then bring your hammer down ... at a target location up to 8
+	// meters away", is a delayed cast at a marked point whose row states
+	// `HoldsDuringDelay=1` (the War weapon skills' slice WS4d, issue #2972), and
+	// while it waits out its delay the caster stands where it is, as a held
+	// swing's does. NOT IN `IsPawnStunned`, so no other skill is refused. The
+	// same coverage as the fifth: what `IsHoldingACast` answers is tested; that
+	// the step is then refused is judged by pressing a key.
 	return IsPawnStunned() || IsPawnPinned()
 		|| UCataclysmMovementSkill::IsBeingWalkedByASkill(GetPawn())
 		|| UCataclysmStrikeSkill::IsHoldingASwing(GetPawn())
+		|| UCataclysmProjectileSkill::IsHoldingACast(GetPawn())
 		|| UCataclysmSkillEffects::CannotWalkByARow(GetPawn());
 }
 

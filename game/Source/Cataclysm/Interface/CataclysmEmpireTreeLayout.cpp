@@ -247,8 +247,10 @@ float UCataclysmEmpireTreeLayout::DecorationThicknessPx(float Thickness, float Z
 
 FString UCataclysmEmpireTreeLayout::BankLine(double Banked, bool bTheCharactersOwn)
 {
-	return FString::Printf(TEXT("%s empire upgrade points banked: %d to spend%s"),
-						   *UCataclysmEmpireMapLayout::EmpirePointsText(Banked), UCataclysmEmpireTree::WholePointsIn(Banked),
+	// WHOLE POINTS ONLY, issue #3012: the owner, "Show whole, keep fractions (Rec.)". The fraction the bank keeps is not
+	// shown; until then the line read "3.5 empire upgrade points banked: 3 to spend".
+	const int32 Whole = UCataclysmEmpireTree::WholePointsIn(Banked);
+	return FString::Printf(TEXT("%d empire upgrade point%s to spend%s"), Whole, Whole == 1 ? TEXT("") : TEXT("s"),
 						   bTheCharactersOwn ? TEXT("; this character's own") : TEXT(""));
 }
 
@@ -275,9 +277,11 @@ FString UCataclysmEmpireTreeLayout::NodeDetail(const FCataclysmEmpireTreeNodeRow
 	FString Detail = FString::Printf(TEXT("%s (%s, %d of %d): %s"), *Row.NodeName, *ViewLabel(Row.Branch), Points,
 									 Row.MaxPoints, *Row.Description);
 
-	// A CENTRE CAPSTONE'S THREE OPTIONS, NAMED: a choice that stands until a respec should not be asked for between
-	// things the screen has not named, the class trees' issue #1076.
+	// A CENTRE CAPSTONE'S THREE OPTIONS, NAMED AND DESCRIBED: a choice that stands until a respec should not be asked for
+	// between things the screen has not named, the class trees' issue #1076. AND WHAT EACH DOES, issue #3013: the owner
+	// saw only "the aegis of hope, the delver, the hoarder" with no information on what they do.
 	const TArray<FString> Options = UCataclysmEmpireTree::OptionNamesOf(Row);
+	const TArray<FString> Descriptions = UCataclysmEmpireTree::OptionDescriptionsOf(Row);
 	TArray<FString> Named;
 	for (int32 Index = 0; Index < Options.Num(); ++Index)
 	{
@@ -287,13 +291,16 @@ FString UCataclysmEmpireTreeLayout::NodeDetail(const FCataclysmEmpireTreeNodeRow
 			const FString Extra = ExtraOption == Index + 1 && ChosenOption != Index + 1
 				? FString::Printf(TEXT(" (taken with %s)"), *ExtraGranter)
 				: FString();
-			Named.Add(FString::Printf(TEXT("%d %s%s%s"), Index + 1, *Options[Index],
-									  ChosenOption == Index + 1 ? TEXT(" (chosen)") : TEXT(""), *Extra));
+			const FString Does = Descriptions.IsValidIndex(Index) && !Descriptions[Index].IsEmpty()
+				? FString::Printf(TEXT(": %s"), *Descriptions[Index])
+				: FString(TEXT("."));
+			Named.Add(FString::Printf(TEXT("%d %s%s%s%s"), Index + 1, *Options[Index],
+									  ChosenOption == Index + 1 ? TEXT(" (chosen)") : TEXT(""), *Extra, *Does));
 		}
 	}
 	if (!Named.IsEmpty())
 	{
-		Detail += FString::Printf(TEXT(" Options: %s."), *FString::Join(Named, TEXT("; ")));
+		Detail += FString::Printf(TEXT(" Options: %s"), *FString::Join(Named, TEXT(" ")));
 	}
 
 	if (!Refusal.IsEmpty())

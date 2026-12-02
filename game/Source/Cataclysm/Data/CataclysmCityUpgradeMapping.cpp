@@ -219,20 +219,6 @@ FString UCataclysmCityUpgradeMapping::BranchFor(FName RowName)
 	return Row ? Row->Branch : FString();
 }
 
-int64 UCataclysmCityUpgradeMapping::PriceAt(int32 TierOneGold, float GoldPerPileAtTier, float GoldPerPileAtTierOne)
-{
-	if (TierOneGold <= 0)
-	{
-		return 0;
-	}
-	if (GoldPerPileAtTierOne <= 0.0f || GoldPerPileAtTier <= 0.0f)
-	{
-		return TierOneGold;
-	}
-	return FMath::RoundToInt64(static_cast<double>(TierOneGold) * static_cast<double>(GoldPerPileAtTier)
-							   / static_cast<double>(GoldPerPileAtTierOne));
-}
-
 int64 UCataclysmCityUpgradeMapping::PriceFor(FName RowName, int32 DifficultyTier, int32 UpgradeTier)
 {
 	const FCataclysmCityUpgradeRow* Row = FindCityUpgradeRow(RowName);
@@ -246,17 +232,10 @@ int64 UCataclysmCityUpgradeMapping::PriceFor(FName RowName, int32 DifficultyTier
 		return 0;
 	}
 
-	// THE PILE COLUMN SCALES IT, the one gold drops read (`UCataclysmDropRoll::GoldRow`, which clamps the tier).
-	const UDataTable* GoldTable = UCataclysmDropRoll::LoadGoldTable();
-	const FCataclysmGoldRow* AtTier = UCataclysmDropRoll::GoldRow(GoldTable, DifficultyTier);
-	const FCataclysmGoldRow* AtTierOne = UCataclysmDropRoll::GoldRow(GoldTable, 1);
-	if (AtTier == nullptr || AtTierOne == nullptr)
-	{
-		UE_LOG(LogCataclysm, Error,
-			   TEXT("City upgrade %s is priced at its difficulty tier 1 figure, %d gold, unscaled: the Gold table (%s) "
-					"would not load or has no row for tier %d. Run tools/generate_datatable_assets.py."),
-			   *RowName.ToString(), Gold, UCataclysmDropRoll::GoldTableAssetPath, DifficultyTier);
-		return Gold;
-	}
-	return PriceAt(Gold, AtTier->GoldPerPile, AtTierOne->GoldPerPile);
+	// THE UPGRADE TIER'S OWN COLUMN, UNSCALED, issue #3014. The owner, 2026-12-02: "After I reached t2, city upgrades
+	// started costing 30k gold instead of 10k. They're still t1 upgrades though, and should stay at 10k." Until then the
+	// gold-pile column scaled it by the run's difficulty tier (G4, 2026-11), 10,000 becoming 30,000 at tier 2. The
+	// difficulty tier is no longer read; the parameter stays so the callers are unchanged.
+	static_cast<void>(DifficultyTier);
+	return Gold;
 }

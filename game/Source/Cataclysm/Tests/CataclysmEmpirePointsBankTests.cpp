@@ -804,7 +804,7 @@ bool FCataclysmEmpirePointsAccountV2ReadsTest::RunTest(const FString&)
  * character playing, its partition's bank after a defeat. Prints "MAP LINE".
  */
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmEmpirePointsMapLineTest,
-	"Cataclysm.EmpirePoints.TheMapLineShowsTheBankRoundedDownToATenth",
+	"Cataclysm.EmpirePoints.TheMapLineShowsTheBankRoundedDownToAWholePoint",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
 bool FCataclysmEmpirePointsMapLineTest::RunTest(const FString&)
@@ -817,10 +817,16 @@ bool FCataclysmEmpirePointsMapLineTest::RunTest(const FString&)
 	TestEqual(TEXT("12.96 is rounded down, to 12.9"), Layout::EmpirePointsText(12.96), FString(TEXT("12.9")));
 	TestEqual(TEXT("37.625 reads 37.6"), Layout::EmpirePointsText(37.625), FString(TEXT("37.6")));
 	TestEqual(TEXT("a twentieth reads 0.0"), Layout::EmpirePointsText(0.05), FString(TEXT("0.0")));
-	TestEqual(TEXT("a bank with no award beside it"), Layout::EmpirePointsLine(37.625, 0.0),
-			  FString(TEXT("37.6 empire points banked")));
-	TestEqual(TEXT("a bank with the last award beside it"), Layout::EmpirePointsLine(12.5, 0.5),
-			  FString(TEXT("12.5 empire points banked (+0.5 from the last dungeon defeated)")));
+	// WHOLE POINTS ON THE SCREEN, issue #3012: the owner, "Show whole, keep fractions (Rec.)". The log keeps the tenths
+	// asserted above (`EmpirePointsText`).
+	TestEqual(TEXT("**a bank of 37.625 is shown as 37**"), Layout::EmpirePointsLine(37.625, 0.0),
+			  FString(TEXT("37 empire points banked")));
+	TestEqual(TEXT("**an award below a whole point is not shown beside it**"), Layout::EmpirePointsLine(12.5, 0.5),
+			  FString(TEXT("12 empire points banked")));
+	TestEqual(TEXT("an award of 2.4 is shown as +2"), Layout::EmpirePointsLine(12.5, 2.4),
+			  FString(TEXT("12 empire points banked (+2 from the last dungeon defeated)")));
+	TestEqual(TEXT("CONTROL: 0.99999999, noise below a millionth, is shown as 1"), Layout::EmpirePointsShown(0.99999999),
+			  FString(TEXT("1")));
 
 	FBankScene Scene = MakeScene();
 	if (!TestTrue(TEXT("set-up: the scene was built"), Scene.IsUsable()))
@@ -844,9 +850,9 @@ bool FCataclysmEmpirePointsMapLineTest::RunTest(const FString&)
 
 	AddInfo(FString::Printf(TEXT("MAP LINE: before '%s'; after '%s'; with no world '%s'"), *Before, *After, *NoWorld));
 	TestEqual(TEXT("before any defeat the screen shows an empty bank"), Before,
-			  FString(TEXT("0.0 empire points banked")));
-	TestEqual(TEXT("after a defeat at half the population it shows the half point and where it came from"), After,
-			  FString(TEXT("0.5 empire points banked (+0.5 from the last dungeon defeated)")));
+			  FString(TEXT("0 empire points banked")));
+	TestEqual(TEXT("after a defeat at half the population the half point is banked and not shown (issue #3012)"), After,
+			  FString(TEXT("0 empire points banked")));
 	TestEqual(TEXT("and with no world to find a character in it shows nothing"), NoWorld, FString());
 	return true;
 }

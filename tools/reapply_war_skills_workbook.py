@@ -85,9 +85,14 @@ ApplyError = death.ApplyError
 #: ailment (`TrapAilment`, `TrapAilmentMagnitude`); P18, a self buff's ring of traps (`LeavesTrapsInARing`,
 #: `RingRadius`); P19, the ring's magnitude held while the buff runs (`TrapMagnitudeWhileBuffRuns`); P20, the ring's
 #: standing traps set off as the buff ends (`TrapsGoOffAtEnd`) -- the last four Death by a Thousand Cuts'.
+#: Slice WS4d: P13, a self buff raising a wall across its aim that shelters whoever stands behind it from the front
+#: (`Terrain=Wall` read by a self buff, `WallSheltersPercent`, Shield Wall); P14, a self buff laying its row's ground at
+#: its caster's feet and its `Effect` through it rather than on its caster (Smoke Bomb, no new key); P21, the caster held
+#: still while a delayed cast waits out its delay (`HoldsDuringDelay`, Worldbreaker). With these every one of the WS4
+#: plan's 21 pieces is built.
 BUILT = frozenset({"W1", "W2", "W3", "W4", "W5", "W12", "W10", "W6", "W11", "WallImpact", "ThrownRecall", "W9",
                    "HeavyArmour", "W8", "LeftTrap", "CastDelay", "Scatter", "P1", "P2", "P3", "P4", "P10", "P11",
-                   "P5", "P6", "P7", "P8", "P12", "P9", "P15", "P16", "P17", "P18", "P19", "P20"})
+                   "P5", "P6", "P7", "P8", "P12", "P9", "P15", "P16", "P17", "P18", "P19", "P20", "P13", "P14", "P21"})
 #: W12, a dash BACKWARD from where the player aims, joined during slice WS1: Recoil Dash's "propel yourself backward 6
 #: meters". The existing Blink goes toward the aim, which would make a 6 m gap-closer, shorter than every Movement skill
 #: before it, and three enemy designs are measured against the shortest gap-closer (`test_enemy_abilities.py`).
@@ -483,6 +488,61 @@ ROWS: tuple[WarRow, ...] = (
            needs=("W3",),
            reword=("Each strike applies bleed. Enemies hit 5 or more times have all their armor stripped for 6 seconds.",
                    "Each strike applies bleed and removes 20% of the target's armor for 6 seconds, up to 100%.")),
+    # ---- Slice WS4d (the WS4 plan, accepted 2026-11-29): the owner's "Build all as written" for Worldbreaker, and
+    # "Accept, minions=allies" for Shield Wall, Smoke Bomb and Whirlwind of Steel, whose two reworded sentences are the
+    # coordinating session's CONFIRMED SENTENCES of 2026-11-29, verbatim. Worldbreaker's and Shield Wall's are unchanged.
+    # WORLDBREAKER, as written, by the coordinating session's ruling of 2026-11-29 ("Projectile Speed=0, Range=8,
+    # CastDelay=1.5, HoldsDuringDelay=1, rooting the caster through IsHoldingACast; a death or a cancel resolves
+    # nothing"): the point is marked at the press up to 8 m away (`Range=8`, shared piece B); "Channel for 1.5 seconds" is
+    # the 1.5 s delay with the caster held still through it (P21), refusing no other skill (a judgement: Warlord's
+    # Decree's channel refuses none); the impact lands at once at the point (`Speed=0`) in "a 8 meter radius"; "knocking
+    # them down for 3 seconds" is `ForcedMovement=Knockdown` for 3; "instantly shattering the armor" is W3's
+    # `ArmourRemoved=100` for 6 s, the Warhammer's armour clock (Earthquake's 6 s), laid as the impact lands so it does
+    # not raise the impact itself (a judgement); "a persistent fissure that deals damage per second for 10 seconds" is the
+    # Ground rider, 2 m (Earthquake's fissure) for 10 s at `GroundPercent=10`, 100 divided by 10 (the issue #361 rule).
+    WarRow("Warhammer", "Ultimate", "Projectile",
+           "Range=8; Radius=8; Speed=0; CastDelay=1.5; HoldsDuringDelay=1; ForcedMovement=Knockdown; "
+           "ForcedMovementDuration=3; ArmourRemoved=100; ArmourRemovedDuration=6; GroundRadius=2; GroundDuration=10; "
+           "GroundPercent=10",
+           needs=("CastDelay", "W3", "P21")),
+    # SMOKE BOMB: the sentence the coordinating session CONFIRMED on 2026-11-29, verbatim, from its ruling of 2026-11-28
+    # ("WHILE THE CLOUD LASTS", flat points). A self buff that lays its ground at the caster's feet (P14): the cloud is
+    # the Ground rider, 5 m (Suppressing Fire's Cripple zone, the War Crossbow Support's, a judgement) for 3 s (the
+    # sentence's 3 seconds, a judgement: the cloud and its Cripple last alike), carrying `Effect=Cripple` at 40 for 3 s
+    # onto the enemies in it, never onto the caster; `GroundPercent=33.3` is the issue #361 rule's 100 divided by 3 (the
+    # Support slot deals no damage, so the cloud hurts nobody); "+20% evasion chance while the cloud lasts" is W6's
+    # `evasion:flat:20` for the buff's 3 s, the cloud's life.
+    WarRow("Dagger", "Support", "SelfBuff",
+           "Duration=3; GroundRadius=5; GroundDuration=3; GroundPercent=33.3; Effect=Cripple; EffectMagnitude=40; "
+           "EffectDuration=3; Grants=evasion:flat:20",
+           needs=("W6", "P14"),
+           reword=("creating a cloud that blinds nearby enemies for 3 seconds and reduces their chance to hit you by "
+                   "40%. While inside the cloud your evasion chance is increased by 20% and placing traps costs no "
+                   "arming delay.",
+                   "creating a cloud that Cripples enemies in it by 40% for 3 seconds, and you gain +20% evasion chance "
+                   "while the cloud lasts.")),
+    # SHIELD WALL, as written, by the owner's ruling of 2026-11-28 ("allies (minions) behind it, and the player if behind
+    # it, take 50% less damage from the front"): a self buff that raises a wall at the cast (P13) -- `Terrain=Wall`, 4 m
+    # long (a judgement of the plan), standing 8 s (the sentence's "lasts 8 seconds"), across the aim with its middle 1 m
+    # in front of the caster (a judgement), which blocks movement and projectiles as Upthrust's ridge does -- and
+    # `WallSheltersPercent=50`: the caster and its allies standing behind the wall's line, within its length and up to 5 m
+    # behind it (a judgement), take 50% less from a blow struck from the far side of the line.
+    WarRow("Shield", "Special", "SelfBuff",
+           "Duration=8; Terrain=Wall; TerrainSize=4; TerrainDuration=8; WallSheltersPercent=50",
+           needs=("P13",),
+           # ITS TAGS LOSE Type.Deployable (the coordinating session's ruling, slice WS4d): the wall is terrain, not a
+           # gadget minion, so the gadget rules -- the Fervour reserve, the gadget health and damage rows, Phalanx
+           # Stance's buff -- must not reach it. No duration or terrain row keys on Type.Deployable.
+           tags=("Type.Deployable", "")),
+    # WHIRLWIND OF STEEL: the sentence the coordinating session CONFIRMED on 2026-11-29, verbatim, its Cripple of 30
+    # Skirmish's figure (the coordinator's judgement). A spin of 4 s striking every 0.5 s (Annihilator's beat, a
+    # judgement) all round to 7 m, each strike laying bleed and a Cripple of 30 for 1 s, two strikes' worth, so an enemy
+    # in the zone stays Crippled and one that leaves it recovers a second later (a judgement).
+    WarRow("Whip", "Ultimate", "Strike",
+           "Radius=7; Angle=360; Duration=4; Interval=0.5; Ailment=Bleed; Effect=Cripple; EffectMagnitude=30; "
+           "EffectDuration=1",
+           reword=("Enemies that attempt to move through the zone take double damage.",
+                   "Enemies in the zone are Crippled by 30%.")),
 )
 
 

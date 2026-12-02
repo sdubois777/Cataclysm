@@ -3970,6 +3970,8 @@ void ACataclysmDungeonGameMode::StepBloodBond(ACataclysmPlayerCharacter* Player)
 
 	bBloodBondFormed = true;
 	Nearest->bCannotBeHurt = true;
+	// AND NOBODY'S TARGET, issue #3029: the player and minions attacked it forever.
+	Nearest->bBloodBonded = true;
 	CreaturesRaisedByARule.Add(Nearest);
 	BloodBonded = Nearest;
 	UE_LOG(LogCataclysm, Log, TEXT("Blood Bond: %s is bound to the player on floor %d"),
@@ -3993,6 +3995,8 @@ void ACataclysmDungeonGameMode::NoteDeathForBloodBond(const FCataclysmDeathNotic
 	// this causes finds no bond to act on.
 	BloodBonded.Reset();
 	Bonded->bCannotBeHurt = false;
+	// BEFORE THE DEATH IS WRITTEN: `HandleDeath` refuses a creature that is nobody's target (issue #3029).
+	Bonded->bBloodBonded = false;
 	Bonded->bDiesUnpaid = true;
 	if (UCataclysmAbilitySystemComponent* Its = Cast<UCataclysmAbilitySystemComponent>(
 			UCataclysmTargeting::AbilitySystemOf(Bonded)))
@@ -4439,6 +4443,8 @@ void ACataclysmDungeonGameMode::RaiseTheEchoes(const ACataclysmPlayerCharacter* 
 		// `ACataclysmEnemyCharacter::bIsAnEchoOfThePast`. Until #2740 the brain was destroyed as the echo appeared,
 		// because an echo then never moved.
 		Echo->bIsAnEchoOfThePast = true;
+		// WALKED THROUGH AND NOBODY'S TARGET, issue #3033: the body answers the guide's pass-through bit now it is an echo.
+		Echo->RefreshPassThroughBody();
 		// NOT ON THE FLOOR'S LIST OF CREATURES: a rule that chose from that list -- Blood Bond's one bond, say -- must
 		// not spend itself on a creature that cannot be hurt and is gone once it has struck.
 		Echo->bCannotBeHurt = true;
@@ -26242,6 +26248,7 @@ void ACataclysmDungeonGameMode::ApplyFloorRulesToPlayer()
 		if (ACataclysmEnemyCharacter* Held = BloodBonded.Get())
 		{
 			Held->bCannotBeHurt = false;
+			Held->bBloodBonded = false;
 		}
 		BloodBonded.Reset();
 		bBloodBondFormed = false;

@@ -382,7 +382,8 @@ def test_the_reapply_script_writes_the_four_rows_and_bladestorms_sentence_verbat
     by_place = {(row.weapon, row.slot): row for row in war.ROWS}
     for piece in ("P9", "P15", "P16", "P17", "P18", "P19", "P20"):
         assert piece in war.BUILT and piece in war.KNOWN_PIECES, piece
-    assert "P21" in war.KNOWN_PIECES and "P21" not in war.BUILT, "Worldbreaker's hold is slice WS4d's"
+    # P21, WORLDBREAKER'S HOLD, WAS ASSERTED UNBUILT HERE UNTIL SLICE WS4d BUILT IT (`test_war_skills_ws4d.py`).
+    assert "P21" in war.KNOWN_PIECES and "P21" in war.BUILT
     for _row_name, _skill, shape, cell, _constant, place, _figures in ROWS:
         row = by_place[place]
         assert (row.shape, row.params) == (shape, cell), place

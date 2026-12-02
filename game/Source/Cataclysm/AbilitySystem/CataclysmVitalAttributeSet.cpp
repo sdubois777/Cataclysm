@@ -65,6 +65,8 @@
 #include "AbilitySystem/CataclysmRuntimeEffect.h"
 #include "AbilitySystem/CataclysmSkillTemplates.h"
 #include "AbilitySystem/CataclysmMinion.h"
+// For the shelter a raised Shield Wall gives what stands behind it. The War weapon skills' slice WS4d, issue #2972.
+#include "AbilitySystem/CataclysmTerrain.h"
 // For the Soul a minion's death leaves, Reaper's Embrace's six-piece.
 #include "AbilitySystem/CataclysmReaperSoul.h"
 #include "AbilitySystem/CataclysmRemains.h"
@@ -864,6 +866,20 @@ void UCataclysmVitalAttributeSet::PostGameplayEffectExecute(
 			Hit.OpponentDistanceMetres = UCataclysmSkillEffects::MetresFromWhereItWasStruck(
 				Data.EffectSpec, Data.EffectSpec.GetContext().GetEffectCauser(),
 				CataclysmDefendingBody(*this));
+
+			// AND HOW MUCH LESS OF IT A WALL LETS THROUGH, when a sheltering wall stands between the defender and the
+			// side the blow came from: the War Shield's Shield Wall (the War weapon skills' slice WS4d, issue #2972, P13).
+			// Here for the reason the distance above is: the defender's body and the causer are both in hand. THE CAUSER'S
+			// PLACE, which for a minion's blow is the minion and for a fired shot its firer. NOT FOR A TICK, which comes
+			// from no side (a judgement of the slice). Nought, the ordinary case, when no wall shelters anything.
+			if (!Hit.bIsDamageOverTime)
+			{
+				if (const AActor* Striking = Data.EffectSpec.GetContext().GetEffectCauser())
+				{
+					Hit.ShelteredLessPercent = ACataclysmTerrain::ShelterLessPercentFor(
+						CataclysmDefendingBody(*this), Striking->GetActorLocation());
+				}
+			}
 
 			// AND, FOR A TICK WHOSE FIGURE ITS APPLIER'S STATS PRICED, THE SHARE OF THE APPLIER'S `dot_damage` THAT IS
 			// JUDGED AGAINST THIS CHARACTER NOW. Ruled 2026-10-23 (#2235, Q2 (a)), for "While the enemy is moving, your

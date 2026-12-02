@@ -5022,6 +5022,17 @@ bool UCataclysmSkillEffects::MarkDead(AActor* Actor)
 		Held->BreakTheHold(TEXT("death"));
 	}
 
+	// AND A CAST THIS CHARACTER WAS CHANNELLING IS LOST, for the same reason and at the same moment: the War Warhammer's
+	// Worldbreaker (the War weapon skills' slice WS4d, issue #2972, P21), ruled by the coordinating session on 2026-11-29,
+	// "a death or a cancel resolves nothing". A player's use waiting out its `CastDelay` is not ended by its death
+	// otherwise, so its release would land at the marked point on behalf of a corpse. Only a row stating
+	// `HoldsDuringDelay=1` is found here; Artillery Barrage's delay is left as it was. Inert for every character holding no
+	// such cast: a walk over its own running abilities, as above.
+	if (UCataclysmProjectileSkill* Channelling = UCataclysmProjectileSkill::HeldCastOn(Actor))
+	{
+		Channelling->BreakTheHeldCast(TEXT("death"));
+	}
+
 	// AND A WEAPON THIS CHARACTER LEFT STANDING IN THE GROUND COMES BACK, for the
 	// fifth time for the same reasons and at the same moment. The Greatsword's
 	// Buried Fire leaves the sword planted for up to ten seconds, and the project
