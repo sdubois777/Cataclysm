@@ -57,10 +57,13 @@ verbatim: "Yes, as proposed (Rec.)". The coordinating session ruled the same day
 
 ### JUDGEMENTS
 
-- **The Cataclysm Boss does not take these items as well as its own piece.** Its reward is the subject of the Cataclysm
-  boss room proposal (`docs/Proposal_Cataclysm_Boss_Room.md`, pull request #3045: "Bosses drop more (Rec.)"), and giving it
-  both here would settle that ahead of its own branch. A lair's Cursed Abomination and a Rift's last boss stand at a boss
-  floor's exit and do take them.
+- **The Cataclysm Boss does not take these items as well as its own piece.** Proposed here as a judgement and
+  CONFIRMED by the coordinating session on 2026-12-02: #3045 (`docs/Proposal_Cataclysm_Boss_Room.md`, the section "What
+  the 100 to 150 floors drop today, and what the bosses should drop") gives it its own reward, a hoard of the tier's best
+  rarity with guaranteed upgrades, and giving it both would pay it twice once the hoard is built. **Until then it pays
+  less than a Rift's last boss. That is a known interim gap, and the hoard's implementation closes it.** A lair's Cursed
+  Abomination and a Rift's last boss stand at a boss floor's exit and do take the items; the coordinating session let
+  that stand.
 - **"One rung below the best" is exactly that rarity**: the roll is given it as both the lowest and the highest it may
   give, so it is never the best. Without the highest, a roll from that rung up would sometimes give the best.
 - **The floor's boss is the placed Gatekeeper, found by role and not by rung**, so a hand-set rung still pays and a
