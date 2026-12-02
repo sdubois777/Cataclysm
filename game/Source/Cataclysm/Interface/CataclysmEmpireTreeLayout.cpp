@@ -247,8 +247,10 @@ float UCataclysmEmpireTreeLayout::DecorationThicknessPx(float Thickness, float Z
 
 FString UCataclysmEmpireTreeLayout::BankLine(double Banked, bool bTheCharactersOwn)
 {
-	return FString::Printf(TEXT("%s empire upgrade points banked: %d to spend%s"),
-						   *UCataclysmEmpireMapLayout::EmpirePointsText(Banked), UCataclysmEmpireTree::WholePointsIn(Banked),
+	// WHOLE POINTS ONLY, issue #3012: the owner, "Show whole, keep fractions (Rec.)". The fraction the bank keeps is not
+	// shown; until then the line read "3.5 empire upgrade points banked: 3 to spend".
+	const int32 Whole = UCataclysmEmpireTree::WholePointsIn(Banked);
+	return FString::Printf(TEXT("%d empire upgrade point%s to spend%s"), Whole, Whole == 1 ? TEXT("") : TEXT("s"),
 						   bTheCharactersOwn ? TEXT("; this character's own") : TEXT(""));
 }
 

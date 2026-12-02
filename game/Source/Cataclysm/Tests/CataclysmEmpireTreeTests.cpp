@@ -293,7 +293,7 @@ bool FCataclysmEmpireTreeBankTest::RunTest(const FString& Parameters)
 	TestFalse(TEXT("and not a third from half a point"),
 			  UCataclysmEmpireTree::Spend(Nodes, Edges, Allocation, Pacing, Bank, Reason));
 	TestEqual(TEXT("the refusal says why"), Reason,
-			  FString(TEXT("No empire upgrade point to spend: 0.5 banked, and a node takes whole points.")));
+			  FString(TEXT("No empire upgrade point to spend: a node takes a whole point.")));
 	TestEqual(TEXT("the half stays banked"), Bank, 0.5);
 	TestEqual(TEXT("Pacing holds two"), Allocation.PointsIn(Pacing), 2);
 

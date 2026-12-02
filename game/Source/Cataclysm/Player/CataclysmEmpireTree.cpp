@@ -1409,8 +1409,8 @@ FString UCataclysmEmpireTree::RefusalForSpending(const UDataTable* NodeTable, co
 
 	if (WholePointsIn(Bank) < 1)
 	{
-		return FString::Printf(TEXT("No empire upgrade point to spend: %.1f banked, and a node takes whole points."),
-							   FMath::FloorToDouble(FMath::Max(0.0, Bank) * 10.0 + BankNoise) / 10.0);
+		// NO FRACTION IN THE SENTENCE, issue #3012: the screen shows whole points only.
+		return FString(TEXT("No empire upgrade point to spend: a node takes a whole point."));
 	}
 
 	int32 Threshold = 0;

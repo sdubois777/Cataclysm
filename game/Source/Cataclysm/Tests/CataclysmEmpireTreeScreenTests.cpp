@@ -226,10 +226,10 @@ bool FCataclysmEmpireTreeScreenWordsTest::RunTest(const FString&)
 			  FString(TEXT("The centre  1 point")));
 
 	TestEqual(TEXT("the bank, with the whole points that can be spent"), UCataclysmEmpireTreeLayout::BankLine(3.5, false),
-			  FString(TEXT("3.5 empire upgrade points banked: 3 to spend")));
+			  FString(TEXT("3 empire upgrade points to spend")));
 	TestEqual(TEXT("a Solo Self-Found character's bank says it is its own"),
 			  UCataclysmEmpireTreeLayout::BankLine(1.0, true),
-			  FString(TEXT("1.0 empire upgrade points banked: 1 to spend; this character's own")));
+			  FString(TEXT("1 empire upgrade point to spend; this character's own")));
 
 	TestEqual(TEXT("a branch's points, one"), UCataclysmEmpireTreeLayout::BranchLine(TEXT("Centre"), 1, 26),
 			  FString(TEXT("The centre: 1 point spent here, 26 in the whole tree")));
@@ -761,7 +761,7 @@ bool FCataclysmEmpireTreeScreenClickTest::RunTest(const FString&)
 			  UCataclysmEmpireTree::LoadNodeTable()->GetRowMap().Num());
 	TestTrue(TEXT("Structural Integrity among them"), Screen->ShownNodes().Contains(StructuralIntegrity));
 	TestEqual(TEXT("the bank before"), Screen->BankText().ToString(),
-			  FString(TEXT("3.5 empire upgrade points banked: 3 to spend")));
+			  FString(TEXT("3 empire upgrade points to spend")));
 
 	const bool bBought = Screen->TouchNode(StructuralIntegrity);
 	UCataclysmChoiceButton* Held = NewObject<UCataclysmChoiceButton>();
@@ -774,7 +774,7 @@ bool FCataclysmEmpireTreeScreenClickTest::RunTest(const FString&)
 	TestEqual(TEXT("which the account record holds"), Account->EmpireTree.PointsIn(StructuralIntegrity), 1);
 	TestTrue(TEXT("paid from its bank, 3.5 to 2.5"), Account->EmpireUpgradePoints == 2.5);
 	TestEqual(TEXT("the screen's bank says so"), Screen->BankText().ToString(),
-			  FString(TEXT("2.5 empire upgrade points banked: 2 to spend")));
+			  FString(TEXT("2 empire upgrade points to spend")));
 	TestEqual(TEXT("and its branch line"), Screen->BranchText().ToString(),
 			  FString(TEXT("Architect: 1 point spent here, 1 in the whole tree")));
 	TestTrue(TEXT("and the line under the branch describes the node touched"),
@@ -1293,12 +1293,12 @@ bool FCataclysmEmpireTreeScreenOwnTreeTest::RunTest(const FString&)
 							Account != nullptr ? Account->EmpireUpgradePoints : -1.0));
 
 	TestEqual(TEXT("the screen shows the character's own bank and says so"), Before,
-			  FString(TEXT("2.0 empire upgrade points banked: 2 to spend; this character's own")));
+			  FString(TEXT("2 empire upgrade points to spend; this character's own")));
 	TestTrue(TEXT("a click buys"), bBought);
 	TestEqual(TEXT("in its own tree"), Scene.State->GetOwnEmpireTree().PointsIn(StructuralIntegrity), 1);
 	TestTrue(TEXT("from its own bank"), Scene.State->GetOwnEmpireUpgradePoints() == 1.0);
 	TestEqual(TEXT("which the screen says"), After,
-			  FString(TEXT("1.0 empire upgrade points banked: 1 to spend; this character's own")));
+			  FString(TEXT("1 empire upgrade point to spend; this character's own")));
 	if (Account != nullptr)
 	{
 		TestEqual(TEXT("the account record's tree is not touched"), Account->EmpireTree.Total(), AccountTreeBefore);
