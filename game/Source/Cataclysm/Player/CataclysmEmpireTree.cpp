@@ -1397,10 +1397,9 @@ FString UCataclysmEmpireTree::RefusalForSpending(const UDataTable* NodeTable, co
 		return FString::Printf(TEXT("%s is not a node of the empire upgrade tree."), *Node.ToString());
 	}
 
-	if (!Row->WaitsOn.IsEmpty())
-	{
-		return FString::Printf(TEXT("%s cannot be bought yet: it needs %s."), *Row->NodeName, *Row->WaitsOn);
-	}
+	// A NODE NOT BUILT YET IS BOUGHT LIKE ANY OTHER, issue #3015: refused, it shut the path behind it. The owner: "make
+	// it so you can still buy them even if they don't do anything"; the coordinating session chose that of the two. It
+	// has no effect row, so it grants nothing; the screen marks it "not built yet".
 
 	if (Allocation.PointsIn(Node) >= Row->MaxPoints)
 	{

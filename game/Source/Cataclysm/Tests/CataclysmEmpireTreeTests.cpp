@@ -202,13 +202,20 @@ bool FCataclysmEmpireTreeAnyParentTest::RunTest(const FString& Parameters)
 }
 
 // ---------------------------------------------------------------------------
-// The scope ruling: a node whose system is missing is refused
+// A node not built yet can be bought, and opens the node behind it. Issue #3015
 // ---------------------------------------------------------------------------
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmEmpireTreeWaitsOnTest,
-	"Cataclysm.EmpireTree.ANodeWhoseSystemIsMissingIsRefusedAndSaysWhich",
+	"Cataclysm.EmpireTree.ANodeNotBuiltYetCanBeBoughtAndOpensTheNodeBehindIt",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
+/**
+ * The owner, 2026-12-02 (issue #3015): "There are passives in the empire upgrade tree that can't be bought because they
+ * haven't been built, however they block access to stuff behind them. Either finish the empire upgrade tree or make it so
+ * you can still buy them even if they don't do anything." The coordinating session chose the second. Until then a node
+ * waiting on a system was refused before anything else (the owner's scope ruling of 2026-11-18), and this test asserted
+ * that refusal under the name `ANodeWhoseSystemIsMissingIsRefusedAndSaysWhich`.
+ */
 bool FCataclysmEmpireTreeWaitsOnTest::RunTest(const FString& Parameters)
 {
 	using namespace CataclysmEmpireTreeTestNodes;
@@ -220,38 +227,41 @@ bool FCataclysmEmpireTreeWaitsOnTest::RunTest(const FString& Parameters)
 		return false;
 	}
 
+	// SCORCHED EARTH, NOT BUILT, WITH ITS EDGE SATISFIED: bought.
 	FCataclysmPassiveAllocation Allocation;
+	Allocation.Add(ImperialRoads, 10);
+	TestFalse(TEXT("CONTROL: Scorched Earth still waits on a system"),
+			  UCataclysmEmpireTree::WaitsOn(Nodes, ScorchedEarth).IsEmpty());
+	TestTrue(TEXT("**with Imperial Roads full, nothing refuses Scorched Earth**"),
+			 UCataclysmEmpireTree::RefusalForSpending(Nodes, Edges, Allocation, ScorchedEarth, 50.0).IsEmpty());
 	double Bank = 50.0;
 	FString Reason;
-	// THE SYSTEM IS ASKED BEFORE ANYTHING ELSE, so Merchant Guild's shut edge (Coinage at 2) is not what refuses it.
-	TestFalse(TEXT("Merchant Guild, with a full bank, is refused"),
-			  UCataclysmEmpireTree::Spend(Nodes, Edges, Allocation, MerchantGuild, Bank, Reason));
-	TestEqual(TEXT("and the refusal names the market"), Reason,
-			  FString(TEXT("Merchant Guild cannot be bought yet: it needs a market, which the game does not have.")));
-	TestEqual(TEXT("the bank is untouched"), Bank, 50.0);
-	TestEqual(TEXT("nothing is spent"), Allocation.Total(), 0);
+	TestTrue(TEXT("**and a point goes into it**"),
+			 UCataclysmEmpireTree::Spend(Nodes, Edges, Allocation, ScorchedEarth, Bank, Reason));
+	TestEqual(TEXT("it holds the point"), Allocation.PointsIn(ScorchedEarth), 1);
+	TestEqual(TEXT("which came off the bank"), Bank, 49.0);
 
-	// AND EVEN WITH EVERY EDGE INTO IT SATISFIED. Scorched Earth since issue #2741 slice 9, which built Civic Pride, the
-	// node this read from issue #2832 (Scaffolding before it): a population growth rate is no longer missing.
-	Allocation.Add(ImperialRoads, 10);
-	const FString Waiting = UCataclysmEmpireTree::RefusalForSpending(Nodes, Edges, Allocation, ScorchedEarth, 50.0);
-	TestTrue(TEXT("Scorched Earth, with Imperial Roads full, still waits on destroying a city upgrade"),
-			 Waiting.Contains(TEXT("a city screen action that destroys a city upgrade")));
-	TestTrue(TEXT("Scorched Earth's edge is satisfied, so only its system refuses it"),
-			 UCataclysmEmpireTree::EdgesAllow(Nodes, Edges, Allocation, ScorchedEarth));
+	// MERCHANT GUILD, NOT BUILT, WITH ITS EDGE SHUT: still refused, now by the edge (Coinage at 2), not by the market.
+	FCataclysmPassiveAllocation Empty;
+	const FString Shut = UCataclysmEmpireTree::RefusalForSpending(Nodes, Edges, Empty, MerchantGuild, 50.0);
+	TestFalse(TEXT("Merchant Guild, with nothing leading to it, is refused"), Shut.IsEmpty());
+	TestFalse(FString::Printf(TEXT("by its edge, not by the market (\"%s\")"), *Shut), Shut.Contains(TEXT("a market")));
 
-	// AND CIVIC PRIDE, WITH METROPOLITAN GROWTH AT 8, CAN BE BOUGHT since issue #2741 slice 9.
-	Allocation.Add(MetropolitanGrowth, 8);
-	TestTrue(TEXT("Civic Pride, with Metropolitan Growth at 8, waits on nothing now"),
-			 UCataclysmEmpireTree::RefusalForSpending(Nodes, Edges, Allocation, CivicPride, 50.0).IsEmpty());
-
-	// AND SCAFFOLDING, WITH FOUNDATION FULL, CAN BE BOUGHT since issue #2832.
-	Allocation.Add(Foundation, 10);
-	TestTrue(TEXT("Scaffolding, with Foundation full, waits on nothing now"),
-			 UCataclysmEmpireTree::RefusalForSpending(Nodes, Edges, Allocation, Scaffolding, 50.0).IsEmpty());
-
-	TestTrue(TEXT("a node that can be bought waits on nothing"),
-			 UCataclysmEmpireTree::WaitsOn(Nodes, Foundation).IsEmpty());
+	// GAMBLE, NOT BUILT, OPENS ARCHITECT OF GREED BEHIND IT at 2 points: the path the owner found shut.
+	const FName Gamble(TEXT("basic_0000002h"));
+	const FName ExclusionaryMapping(TEXT("basic_0000002f"));
+	const FName ArchitectOfGreed(TEXT("basic_0000002l"));
+	FCataclysmPassiveAllocation Path;
+	Path.Add(ExclusionaryMapping, 2);
+	TestFalse(TEXT("CONTROL: Gamble waits on a system"), UCataclysmEmpireTree::WaitsOn(Nodes, Gamble).IsEmpty());
+	TestFalse(TEXT("CONTROL: with Gamble empty, Architect of Greed is shut"),
+			  UCataclysmEmpireTree::EdgesAllow(Nodes, Edges, Path, ArchitectOfGreed));
+	double PathBank = 50.0;
+	TestTrue(TEXT("a first point goes into Gamble"),
+			 UCataclysmEmpireTree::Spend(Nodes, Edges, Path, Gamble, PathBank, Reason));
+	TestTrue(TEXT("and a second"), UCataclysmEmpireTree::Spend(Nodes, Edges, Path, Gamble, PathBank, Reason));
+	TestTrue(TEXT("**with Gamble at 2, Architect of Greed is open**"),
+			 UCataclysmEmpireTree::RefusalForSpending(Nodes, Edges, Path, ArchitectOfGreed, PathBank).IsEmpty());
 	return true;
 }
 

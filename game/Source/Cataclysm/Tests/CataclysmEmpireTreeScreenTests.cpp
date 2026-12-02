@@ -757,8 +757,9 @@ bool FCataclysmEmpireTreeScreenClickTest::RunTest(const FString&)
 	TestTrue(TEXT("its box shows it held"), Held->IsChosen());
 	TestFalse(TEXT("and not dimmed, with points left to spend"), Held->IsDimmed());
 
-	// A NODE THE RULES REFUSE: Merchant Guild waits on a market. Its edge is shut as well, so its tool tip and the
-	// screen's refusal, which name the market, are what show the system is the reason, not the dimmed box alone.
+	// A NODE THE RULES REFUSE: Merchant Guild, whose edge (Coinage at 2) is shut. It waits on a market too, which refused
+	// it until issue #3015; a node not built yet is bought like any other now, so the shut edge is what its tool tip and
+	// the screen's refusal name.
 	UCataclysmChoiceButton* Refused = NewObject<UCataclysmChoiceButton>();
 	Screen->DescribeNodeButtonForTests(*Refused, MerchantGuild);
 	Screen->ShowBranch(TEXT("Treasury"));
@@ -768,10 +769,9 @@ bool FCataclysmEmpireTreeScreenClickTest::RunTest(const FString&)
 							*Refused->GetToolTipText().ToString()));
 	TestTrue(TEXT("Merchant Guild's box is dimmed"), Refused->IsDimmed());
 	TestTrue(TEXT("and still clickable"), Refused->IsAvailable());
-	TestTrue(TEXT("its tool tip says it waits on a market"),
-			 Refused->GetToolTipText().ToString().Contains(TEXT("a market")));
+	TestTrue(TEXT("its tool tip says it is shut"), Refused->GetToolTipText().ToString().Contains(TEXT("is shut")));
 	TestFalse(TEXT("a click on it buys nothing"), bRefusedBought);
-	TestTrue(TEXT("and the screen says why"), Screen->RefusalText().ToString().Contains(TEXT("a market")));
+	TestTrue(TEXT("and the screen says why"), Screen->RefusalText().ToString().Contains(TEXT("is shut")));
 	TestEqual(TEXT("the tree is as it was"), Account->EmpireTree.Total(), 1);
 	TestTrue(TEXT("and the bank"), Account->EmpireUpgradePoints == 2.5);
 	return true;

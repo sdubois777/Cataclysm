@@ -18,6 +18,7 @@
 #include "Interface/CataclysmEmpireMapLayout.h"
 #include "Interface/CataclysmEmpireTreeLayout.h"
 #include "Interface/CataclysmPassiveTreeLayout.h"
+#include "Character/CataclysmPassiveTree.h"
 #include "Player/CataclysmEmpireTree.h"
 #include "Player/CataclysmGameInstance.h"
 #include "Player/CataclysmPlayerController.h"
@@ -612,7 +613,12 @@ void UCataclysmEmpireTreeWidget::DescribeNodeButton(UCataclysmChoiceButton& Butt
 	Button.SetDimmed(!Refusal.IsEmpty() && !bAwaitsChoice);
 	// THE MARK IN ITS KIND'S COLOUR, as the approved preview draws it; the label keeps the state's colour.
 	Button.SetMarkColour(UCataclysmEmpireTreeLayout::MarkColourFor(*Row));
-	Button.SetToolTipText(FText::FromString(bAwaitsChoice ? FString() : Refusal));
+	// A NODE NOT BUILT YET SAYS SO when nothing refuses it, as the class tree's do (issue #3015): it can be bought, and
+	// does nothing.
+	const FString Tip = bAwaitsChoice ? FString()
+		: (!Refusal.IsEmpty() ? Refusal
+							  : (Row->WaitsOn.IsEmpty() ? FString() : UCataclysmPassiveTree::MarkedNotBuiltYet(Row->NodeName)));
+	Button.SetToolTipText(FText::FromString(Tip));
 }
 
 void UCataclysmEmpireTreeWidget::DescribeNodeButtonForTests(UCataclysmChoiceButton& Button, FName Node)
