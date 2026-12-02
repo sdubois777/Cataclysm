@@ -3970,6 +3970,8 @@ void ACataclysmDungeonGameMode::StepBloodBond(ACataclysmPlayerCharacter* Player)
 
 	bBloodBondFormed = true;
 	Nearest->bCannotBeHurt = true;
+	// AND NOBODY'S TARGET, issue #3029: the player and minions attacked it forever.
+	Nearest->bBloodBonded = true;
 	CreaturesRaisedByARule.Add(Nearest);
 	BloodBonded = Nearest;
 	UE_LOG(LogCataclysm, Log, TEXT("Blood Bond: %s is bound to the player on floor %d"),
@@ -3993,6 +3995,8 @@ void ACataclysmDungeonGameMode::NoteDeathForBloodBond(const FCataclysmDeathNotic
 	// this causes finds no bond to act on.
 	BloodBonded.Reset();
 	Bonded->bCannotBeHurt = false;
+	// BEFORE THE DEATH IS WRITTEN: `HandleDeath` refuses a creature that is nobody's target (issue #3029).
+	Bonded->bBloodBonded = false;
 	Bonded->bDiesUnpaid = true;
 	if (UCataclysmAbilitySystemComponent* Its = Cast<UCataclysmAbilitySystemComponent>(
 			UCataclysmTargeting::AbilitySystemOf(Bonded)))
@@ -4439,6 +4443,8 @@ void ACataclysmDungeonGameMode::RaiseTheEchoes(const ACataclysmPlayerCharacter* 
 		// `ACataclysmEnemyCharacter::bIsAnEchoOfThePast`. Until #2740 the brain was destroyed as the echo appeared,
 		// because an echo then never moved.
 		Echo->bIsAnEchoOfThePast = true;
+		// WALKED THROUGH AND NOBODY'S TARGET, issue #3033: the body answers the guide's pass-through bit now it is an echo.
+		Echo->RefreshPassThroughBody();
 		// NOT ON THE FLOOR'S LIST OF CREATURES: a rule that chose from that list -- Blood Bond's one bond, say -- must
 		// not spend itself on a creature that cannot be hurt and is gone once it has struck.
 		Echo->bCannotBeHurt = true;
@@ -24412,7 +24418,9 @@ void ACataclysmDungeonGameMode::NoteHitForBrandOfTheAggressor(
 	// traced from what the TESTS land and missed what the RULE lands in reply.
 	// NOR A SHARE OF A POINT-BLANK SKILL'S BLOW ON AN ALLY. Ruled 2026-10-15: it is the
 	// wearer's skill striking its own side, not a blow on an enemy.
-	if (Notice.Attacker != Player || Notice.bAreaSkillShareOnAnAlly
+	// NOR A DAMAGE OVER TIME TICK. Ruled by the coordinating session on 2026-12-02, issue #3017: a burn ticking on a
+	// creature is not the player hitting it, so it adds no stack. Until then every tick that landed counted as a hit.
+	if (Notice.Attacker != Player || Notice.bAreaSkillShareOnAnAlly || Notice.bDamageOverTime
 		|| !Cast<ACataclysmEnemyCharacter>(Notice.Target))
 	{
 		return;
@@ -24455,6 +24463,17 @@ void ACataclysmDungeonGameMode::NoteHitForBrandOfTheAggressor(
 	// `StepArtilleryStrike` and `NoteDeathForHellfire` make.
 	FCataclysmHitDelivery Delivery;
 	Delivery.bIsArea = true;
+	// AND NOT A BLOW THE PLAYER AIMED, SO NONE OF WHAT A BLOW IN THE PLAYER'S NAME READS OFF THE PLAYER. Issue #3017,
+	// ruled by the coordinating session on 2026-12-02: the four flags `UCataclysmSkillEffects::ExplodeForOverkill`
+	// sets. The player is this blow's instigator, so without them it rolled the PLAYER'S OWN critical strike against
+	// the player -- the design session found every tier 1 Demonic death in the owner's play logs of 2026-12-02 was
+	// this nova, among them "the killing blow: 4136 from itself ... critical" -- provoked the player's own retaliation, which is paid to the
+	// blow's causer and so to the player again, gave the player leech from damage done to themselves, and carried
+	// the player's weapon sub-type.
+	Delivery.bCannotCriticallyStrike = true;
+	Delivery.bCannotBeRetaliatedAgainst = true;
+	Delivery.bCannotLeech = true;
+	Delivery.bCarriesNoWeaponSubType = true;
 
 	// THE PLAYER FIRST AND SEPARATELY, because the ally search below excludes the
 	// actor it is asked on behalf of -- its shared gather step drops
@@ -26229,6 +26248,7 @@ void ACataclysmDungeonGameMode::ApplyFloorRulesToPlayer()
 		if (ACataclysmEnemyCharacter* Held = BloodBonded.Get())
 		{
 			Held->bCannotBeHurt = false;
+			Held->bBloodBonded = false;
 		}
 		BloodBonded.Reset();
 		bBloodBondFormed = false;

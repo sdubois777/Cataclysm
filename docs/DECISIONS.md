@@ -56,6 +56,138 @@ rolls one stream as Halls and as an arena and requires every other number to mat
 
 ---
 
+## 2026-12-02 — Ten War skill sentences no longer name "physical damage", a damage type the game does not have (#3042)
+
+**Affects:** `tools/reapply_war_skills_workbook.py` (`PHYSICAL_DROPPED`, applied on top of a row's own rewording),
+`docs/All_Things_Cataclysm.xlsx` and `game/Data/WeaponSkills.csv` (ten Skill Description cells),
+`tools/apply_war_gadget_reserves_2026_11_25.py` (accepts its Bolt Turret and Ballista text with "physical" dropped
+since), `tools/tests/test_war_skills_row_traps.py` (Impaler's and Snare Line's pinned sentences), and
+`tools/tests/test_war_sentences_name_no_physical_damage.py` (new).
+
+The game has no physical damage type (decision #1001). Armor Piercing Bolt's and Fortify's sentences were reworded for
+it in slice WS4a; the WS4a entry listed ten more as open, and issue #3042 carried them.
+
+**The coordinating session's ruling, 2026-12-02, verbatim:** "the ten sentences are CONFIRMED verbatim as drafted.
+OPTION (b) for Shield Wall: keep "a physical barrier". There "physical" means a solid wall that blocks bodies, which is
+true and is not a damage type, and the sentence is the owner's. The test forbids "physical damage" (case-insensitive) in
+every War sentence, with your control that it sees all 61 War rows". Each sentence loses the word "physical" and nothing
+else. **Impaler's and Snare Line's sentences, ruled verbatim in slice WS3, are reopened for this word only**; the re-apply
+script keeps their WS3 record as ruled and drops the word on top of it.
+
+The ten clauses, before and after:
+
+| Skill | Before | After |
+|---|---|---|
+| Impaler | "dealing heavy physical damage to every enemy in it" | "dealing heavy damage to every enemy in it" |
+| Vanishing Trap | "The trap deals physical damage and applies bleed." | "The trap deals damage and applies bleed." |
+| Catapult Stone | "The stone deals crushing physical damage in a 4 meter radius on impact" | "The stone deals crushing damage in a 4 meter radius on impact" |
+| Bolt Turret | "dealing physical damage and applying bleed on each hit" | "dealing damage and applying bleed on each hit" |
+| Proximity Mine | "dealing heavy physical damage in a 3 meter blast radius" | "dealing heavy damage in a 3 meter blast radius" |
+| Bolas | "The bolas also deal physical damage on impact" | "The bolas also deal damage on impact" |
+| Ballista | "dealing enormous physical damage and pinning struck enemies" | "dealing enormous damage and pinning struck enemies" |
+| Skirmish | "dealing physical damage and applying bleed" | "dealing damage and applying bleed" |
+| Snare Line | "dealing a burst of physical damage and applying bleed" | "dealing a burst of damage and applying bleed" |
+| Artillery Strike | "dealing catastrophic physical damage in a 6 meter radius" | "dealing catastrophic damage in a 6 meter radius" |
+
+**The guard**: `test_no_war_sentence_names_physical_damage` reads every War row of `game/Data/WeaponSkills.csv` (its
+control, `test_the_check_reads_every_war_row`, requires all 61) and fails on any sentence holding "physical damage" in
+any case; `test_shield_walls_physical_barrier_is_kept_as_ruled` pins Shield Wall as the one sentence saying "physical".
+Proved with `tools/prove_guard.break_and_run`: "physical" put back into Impaler's sentence in the CSV, `PROVED: 2 failed,
+2 passed | restored: 4 passed`, named failures `test_no_war_sentence_names_physical_damage` and
+`test_shield_walls_physical_barrier_is_kept_as_ruled`.
+
+**Evidence**: the re-apply script wrote the ten cells and no other (read back by the script); `generate_datatables.py
+--check` "All 35 DataTable CSVs are up to date"; every Python test reading the weapon skill table or either script,
+`2737 passed, 1 skipped`; ruff `All checks passed!`. The editor step for `DT_WeaponSkills`, the Python of record and
+`Cataclysm.WarSkills.` (data only, by the coordinating session's ruling) follow in the window, recorded with the pull
+request.
+
+---
+
+## 2026-12-02 — The play-test batch: whole points shown, prices by the upgrade's own tier, unbuilt nodes buyable, capstone options described, cooldowns to a tenth, and the bonded elite, echoes and coffins nobody's target (#3011, #3012, #3013, #3014, #3015, #3029, #3033, #2996)
+
+**Affects:** `CataclysmEmpireMapLayout`, `CataclysmEmpireTreeLayout`, `CataclysmEmpireTree` and
+`CataclysmEmpireTreeWidget` (#3012, #3013, #3015); `CataclysmCityUpgradeMapping` and `CataclysmCityUpgradePurchase`
+(#3014); `CataclysmSkillBar` (#3011); `CataclysmEnemyCharacter.h`, `CataclysmSarcophagusCharacter.h`,
+`CataclysmDungeonGameMode.cpp`, `CataclysmCombatOverlay` and `CataclysmHUD.cpp` (#3029, #3033, #2996);
+`docs/Cataclysm_GDD_v2.md` (#3014).
+
+Each came from the owner's play-test of 2026-12-02. The rulings, as given:
+
+- **#3012, the owner: "Show whole, keep fractions (Rec.)".** The bank keeps its fractions, as ruling (b) of 2026-11-03
+  has it; everything the screen shows is whole points, rounded down; spending is in whole points; no award is rounded.
+  This narrows the "shown rounded down" of ruling (b) from a tenth to a whole point. The map line reads "37 empire
+  points banked", an award below a whole point is not shown beside it, the tree's line reads "3 empire upgrade points
+  to spend", and the refusal no longer names a fraction. The play loop log keeps tenths so a reader can follow the bank.
+- **#3014, the owner: "After I reached t2, city upgrades started costing 30k gold instead of 10k. They're still t1
+  upgrades though, and should stay at 10k."** A price follows the upgrade's own tier and never the run's difficulty
+  tier, a raise included: 10,000, 20,000 and 40,000 at upgrade tiers 1, 2 and 3, at every difficulty tier. This
+  reverses G4 of 2026-11-18 (#2742). **A consequence:** the tier 3 cleanse, the unbranched last resort, costs 40,000 at
+  every difficulty tier; it cost 240,000 at difficulty tier 3 until now. Reinvestment counts the price as charged.
+- **#3015, the coordinating session's choice of the owner's two options ("Either finish the empire upgrade tree or
+  make it so you can still buy them even if they don't do anything"):** a node whose system is not built yet can be
+  bought, and its tooltip marks it "not built yet", so it opens the nodes behind it. Its edges still refuse it.
+- **#3013:** the capstone line says what each option does, "N Name: description", each option's own.
+- **#3011:** the skill bar shows a cooldown to a tenth below 100 seconds, so a 14.2 second Ultimate reads "14.2", and
+  whole seconds rounded up at 100 and above. The cooldown was right; the countdown rounded it up.
+- **#3029, accepted by the coordinating session:** Blood Bond's bonded elite is nobody's target, so neither the player
+  nor a minion attacks it forever, and it receives no ally's aura or heal, which ask the same searches. The flag is
+  cleared before the player's death kills it, because `HandleDeath` refuses a creature that is nobody's target.
+- **#3033, the coordinating session: KEEP the one strike, OPTION A.** An Echo of the Past is nobody's target, and the
+  player and minions pass through it as through Demonic Guide's guide; a creature still blocks it. Its one strike stays,
+  because that strike is the game mode's own call. The ghostly look is its own issue, #3041.
+- **#2996, the coffin part only: hide the HEALTH BAR, the label stays.** Obsidian Sarcophagi's coffin is nobody's
+  target and draws no health bar; its "Sarcophagus" label and hover panel stay. The rest of #2996 comes with the Death
+  modifiers.
+
+**Tests:**
+
+- `Cataclysm.EmpirePoints.TheMapLineShowsTheBankRoundedDownToAWholePoint` (renamed from `...ToATenth`)
+- `Cataclysm.CityUpgradePrice.ATierOneUpgradeCostsItsTierOneGoldAtEveryDifficultyTier` (renamed from
+  `ThePriceIsTheRowsTierOneGoldScaledByThePileColumn`)
+- `Cataclysm.EmpireTree.ANodeNotBuiltYetCanBeBoughtAndOpensTheNodeBehindIt` (renamed from
+  `ANodeWhoseSystemIsMissingIsRefusedAndSaysWhich`)
+- `Cataclysm.Ability.AnUltimateCooldownRowShortensTheWaitAppliedAndTheBarShowsIt`
+- `Cataclysm.DungeonModifierEffects.TheBloodBondedEliteIsNoTargetForThePlayerAMinionOrAThrall`
+- `Cataclysm.DungeonModifierEffects.AnEchoOfThePastIsNoTargetAndThePlayerAndMinionsWalkThroughIt`
+- `Cataclysm.DungeonModifierEffects.ACoffinIsNoTargetAndDrawsNoHealthBarButKeepsItsLabel`
+
+**Not compiled and not run when this was written.**
+
+---
+
+## 2026-12-02 — The minion leash never teleports: a returning minion walks at 1.5 times the player's speed (#3039)
+
+**Affects:** `ACataclysmEnemyController::LeashToCommander` and the `Cataclysm.MinionLeash.` console variables
+(`CataclysmEnemyController.h` and `.cpp`); `UCataclysmCommand::CommandedWalkSpeedCmPerSecond` (`CataclysmCommand.cpp`);
+`CataclysmMinionLeashTests.cpp`.
+
+**The owner, 2026-12-02, verbatim:** "I don't want the minion leash to teleport your minions to you. They should just
+stop what they're doing and run a little faster to catch up". This overrules the coordinating session's teleport
+fallback recorded in the leash entry of 2026-11-29 (#2998).
+
+**What changed.**
+
+- **The placement is removed**, with its console variables `Cataclysm.MinionLeash.Teleport`, `TeleportMetres` and
+  `StuckSeconds`, its log line, and the tests `AMinionMoreThanFortyMetresBehindIsPlacedBesideItsPlayer` and
+  `AReturningMinionThatComesNoNearerForThreeSecondsIsPlaced`.
+- **A returning minion walks at 1.5 times its commander's speed**, the coordinating session's figure for "a little
+  faster": `Cataclysm.MinionLeash.ReturnSpeedShare`. It is read where every commanded creature's speed is
+  (`CommandedWalkSpeedCmPerSecond`), so summons and thralls alike. Back at 1.25 (#2793) once it is within 10 m and fights
+  again.
+- The break-off at 20 m and the resume at 10 m are unchanged.
+- **What this leaves open:** a minion stuck on terrain is no longer rescued, so a real pathing fault shows instead.
+  #3024 (Skeletal Mages stuck facing walls) must be fixed at its cause.
+
+**Tests:**
+
+- `Cataclysm.MinionLeash.AReturningMinionWalksAtOneAndAHalfTimesThePlayersSpeedAndAtOneAndAQuarterOnceItResumes`
+- `Cataclysm.MinionLeash.AMinionFortyFiveMetresBehindIsNotPlacedBesideItsPlayerAndWalksBack`
+
+**Not compiled and not run when this was written.**
+
+---
+
 ## 2026-12-02 — The War weapon skills, slice WS4d: a cast can hold its caster through its delay, a self buff can lay ground at its feet, a wall can shelter allies behind it; the last four War skills work and every War row has a shape (issue #2972)
 
 **Affects:** `CataclysmSkillShape.h` and `.cpp` (the keys `HoldsDuringDelay` and `WallSheltersPercent`),
@@ -45099,6 +45231,8 @@ of 2; the gold half of [#1264](https://github.com/sdubois777/Cataclysm/issues/12
 - **G4, the coordinating session, 2026-11-18:** every upgrade costs 10,000 gold at upgrade tier 1, times the tier scale
   (1, 3, 6, 10, 14, 19, 24, 30, slice 1's), so 30,000 at difficulty tier 2 up to 300,000 at tier 8; upgrade tiers 2 and
   3 at 2 and 4 times, though nothing reaches them.
+  **Reversed on 2026-12-02 (#3014)**, the owner: "They're still t1 upgrades though, and should stay at 10k." A price
+  follows the upgrade's own tier and never the difficulty tier; see the entry of that date.
 - **The owner's reversal of G5, 2026-11-18,** carried over: a Solo Self-Found character earns gold into its own
   balance, so it pays from its own.
 - **The coordinating session's go for phase 1, 2026-11-18:** write the prices as data, record the estimate behind them
@@ -51626,6 +51760,8 @@ per dungeon type are tuning values and are not fixed here."
   3.0`, `FALLEN_CITY: 5.0`, `CATACLYSM: 25.0`).
 - (b) **Fractions are banked, not rounded away**, and shown rounded down. Rounding each award down would erase most
   ordinary dungeons' awards, 1 times a share below one.
+  **Shown as whole points since 2026-12-02 (#3012)**, the owner: "Show whole, keep fractions (Rec.)". The bank still
+  keeps its fractions; see the entry of that date.
 - (c) **Awarded at each defeat, measured at that moment; a dungeon that resolves awards nothing.**
 - (d) **The player sees it**: the award beside the clear, the bank on the empire map's status line.
 - (e) **The simulation**: if it awards the same way the game must match it.

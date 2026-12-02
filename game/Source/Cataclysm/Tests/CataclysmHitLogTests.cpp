@@ -671,6 +671,109 @@ CATACLYSM_HIT_LOG_TEST(FCataclysmHitLogCreatureDeathTest,
 	return true;
 }
 
+/**
+ * The killing blow's clause says the three pools the blow met: the health with its maximum, the energy shield and the
+ * temporary absorb, as `Note` was given them. Issue #3016: a character that died at full health had a death line that
+ * named the blow and said nothing of what stood in front of the health. CONTROL: a death no blow caused says no pools.
+ * Every figure is given, so no world is needed.
+ */
+CATACLYSM_HIT_LOG_TEST(FCataclysmHitLogPoolsBeforeWordsTest,
+	"Cataclysm.HitLog.TheKillingBlowSaysTheHealthShieldAndAbsorbItMet")
+{
+	FCataclysmHitLog::FBlow Met;
+	Met.HealthBefore = 130.0f;
+	Met.MaxHealth = 130.0f;
+	Met.EnergyShieldBefore = 45.0f;
+	Met.AbsorbBefore = 6.5f;
+	TestEqual(TEXT("the pools, as every figure here is said"), FCataclysmHitLog::PoolsBefore(Met),
+			  FString(TEXT("before it: health 130 of 130, energy shield 45, absorb 6.5")));
+
+	FCataclysmHitLog Killed;
+	FCataclysmHitNotice Killing;
+	Killing.Landed = 181.0f;
+	Killing.DealtToHealth = 130.0f;
+	Killed.Note(Killing, /*HealthBefore=*/130.0f, /*MaxHealth=*/130.0f, /*Now=*/20.0, /*EnergyShieldBefore=*/45.0f,
+				/*AbsorbBefore=*/6.5f);
+	TestEqual(TEXT("the killing blow, then the pools it met"), Killed.DeathClause(20.0),
+			  FString(TEXT("the killing blow: 181 from nobody, attack: 130 to health; before it: health 130 of 130, "
+						   "energy shield 45, absorb 6.5")));
+
+	// CONTROL: a blow that did not take the health left is not the killing blow, and its clause names no pools.
+	FCataclysmHitLog Survived;
+	FCataclysmHitNotice Grazing;
+	Grazing.Landed = 10.0f;
+	Grazing.DealtToHealth = 10.0f;
+	Survived.Note(Grazing, 130.0f, 130.0f, 20.0, 45.0f, 6.5f);
+	const FString NoBlow = Survived.DeathClause(20.0);
+	TestTrue(TEXT("CONTROL: a death no blow caused says so"), NoBlow.StartsWith(TEXT("no blow killed it: ")));
+	TestFalse(TEXT("CONTROL: and names no pools"), NoBlow.Contains(TEXT("before it: health")));
+	return true;
+}
+
+/**
+ * A real death: a player holding an energy shield is killed by one creature blow, and the death line says the health,
+ * the energy shield and the absorb the killing blow met -- the shield as it was BEFORE the blow spent it, since the
+ * shield is spent before the blow is announced. Issue #3016.
+ *
+ * WHAT FAILS ON THE CODE BEFORE ISSUE #3016, by reading: "the death line says the pools the killing blow met", because
+ * `DeathClause` said only the blow's description. That code also has no `FCataclysmHitLog::PoolsBefore`, so this file
+ * does not compile against it.
+ */
+CATACLYSM_HIT_LOG_TEST(FCataclysmHitLogDeathPoolsTest,
+	"Cataclysm.HitLog.TheDeathLineSaysThePoolsTheKillingBlowMet")
+{
+	using namespace CataclysmHitLogTest;
+	using Vital = UCataclysmVitalAttributeSet;
+
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a world"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+
+	ACataclysmPlayerCharacter* Player = SpawnHitLogPlayer(World);
+	ACataclysmEnemyCharacter* Creature = SpawnHitLogCreature(World, /*RarityStep=*/0);
+	UAbilitySystemComponent* PlayerSystem = UCataclysmTargeting::AbilitySystemOf(Player);
+	if (!TestNotNull(TEXT("a player"), Player) || !TestNotNull(TEXT("a creature"), Creature)
+		|| !TestNotNull(TEXT("the player's ability system"), PlayerSystem))
+	{
+		return false;
+	}
+
+	// THE MAXIMUM FIRST, which the shield is clamped to.
+	PlayerSystem->SetNumericAttributeBase(Vital::GetMaxEnergyShieldAttribute(), 50.0f);
+	PlayerSystem->SetNumericAttributeBase(Vital::GetEnergyShieldAttribute(), 50.0f);
+	FCataclysmHitLog::FBlow Expected;
+	Expected.HealthBefore = PlayerSystem->GetNumericAttribute(Vital::GetHealthAttribute());
+	Expected.MaxHealth = PlayerSystem->GetNumericAttribute(Vital::GetMaxHealthAttribute());
+	Expected.EnergyShieldBefore = PlayerSystem->GetNumericAttribute(Vital::GetEnergyShieldAttribute());
+	if (!TestTrue(FString::Printf(TEXT("set-up: the player holds an energy shield: %.1f"), Expected.EnergyShieldBefore),
+				  Expected.EnergyShieldBefore > 0.0f))
+	{
+		return false;
+	}
+	const FString Pools = TEXT("; ") + FCataclysmHitLog::PoolsBefore(Expected);
+
+	FHitLogCapture Capture;
+	UCataclysmSkillEffects::ApplyDirectDamage(Creature, Player, 100000.0f);
+	const float ShieldAfter = PlayerSystem->GetNumericAttribute(Vital::GetEnergyShieldAttribute());
+	const TArray<TPair<FString, ELogVerbosity::Type>> Deaths = Capture.Holding({TEXT(" died at ")});
+	const TArray<TPair<FString, ELogVerbosity::Type>> Said =
+		Capture.Holding({TEXT(" died at "), TEXT("; the killing blow: "), Pools});
+
+	AddInfo(FString::Printf(TEXT("HIT LOG DEATH POOLS: shield %.1f -> %.1f; expected [%s]; death line [%s]"),
+							Expected.EnergyShieldBefore, ShieldAfter, *Pools,
+							Deaths.Num() > 0 ? *Deaths[0].Key : TEXT("none")));
+
+	TestTrue(TEXT("set-up: the blow killed the player"), UCataclysmSkillEffects::IsDead(Player));
+	TestTrue(TEXT("set-up: and spent the shield, so the figure said is the one from before it"),
+			 ShieldAfter < Expected.EnergyShieldBefore);
+	TestEqual(TEXT("one death line"), Deaths.Num(), 1);
+	TestEqual(TEXT("the death line says the pools the killing blow met"), Said.Num(), 1);
+	return true;
+}
+
 #undef CATACLYSM_HIT_LOG_TEST
 
 #endif // WITH_AUTOMATION_TESTS
