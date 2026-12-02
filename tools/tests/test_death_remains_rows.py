@@ -226,7 +226,9 @@ def test_the_floor_population_notes_what_the_floor_started_with_on_a_carved_aren
     text = _code((SOURCE / "Dungeon" / "CataclysmDungeonGameMode.cpp").read_text(encoding="utf-8"))
     noted = [match.start() for match in re.finditer(r"UCataclysmBoneGiants::NoteStartedWith\(Enemy\);", text)]
     added = [match.start() for match in re.finditer(r"CurrentWave\.Add\(Enemy\);", text)]
-    assert len(noted) == len(added) == 2
+    # THREE SINCE ISSUE #2996: the floor's own creatures, a Horde wave's, and Obsidian Sarcophagi's guards
+    # (`RaiseTheSarcophagusGuards`), each noted as the floor's starting creatures on a carved arena only.
+    assert len(noted) == len(added) == 3
     for note, add in zip(sorted(noted), sorted(added), strict=True):
         between = text[add:note]
         assert 0 < note - add < 400 and "if (!bKeptTheArena)" in between
