@@ -69832,4 +69832,164 @@ bool FCataclysmFloorBlowBrandNovaTest::RunTest(const FString& Parameters)
 	return true;
 }
 
+/**
+ * A Wings of the Host feather is remembered as the last blow the player took, which Vengeful Discharge's pulse reads
+ * (`UCataclysmRetaliation::PayPulse` asks `LastBlowTakenThisFloor`), and nothing is returned at the hazard source for
+ * it. Ruled by the coordinating session for issue #3048. CONTROL: an ordinary creature blow is remembered as before, at
+ * a figure far from the feather's, so the feather's reading is not the control's left standing.
+ *
+ * WHAT FAILS ON THE CODE OF ab8b2c168, by reading: "the feather is remembered as the last blow taken". The feather
+ * carried the no-retaliation mark, `UCataclysmRetaliation::Pay` was never reached for it, and `Pay` was the only place
+ * the record was written, so the control creature's blow was still the last one remembered.
+ */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmFloorBlowFeedsVengefulDischargeTest,
+	"Cataclysm.DungeonModifierEffects.AFloorBlowIsRememberedForVengefulDischargeAndPaysNoRetaliation",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmFloorBlowFeedsVengefulDischargeTest::RunTest(const FString& Parameters)
+{
+	using namespace CataclysmDungeonModifierEffectsTest;
+	using Effects = UCataclysmDungeonModifierEffects;
+
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a test world was created"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+	const CataclysmTestWorld::FScopedCritRoll NeverCritical(100.0f);
+
+	const FPossessedPlayer Player(World);
+	ACataclysmDungeonGameMode* Mode = AWingsFloor(*this, World, Player);
+	if (!Mode || !GiveThePlayerHealthForTypedDamage(*this, Player))
+	{
+		return false;
+	}
+	const TArray<ACataclysmGroundZone*> Marks = AFlyoverIsMarked(*this, Mode);
+	if (Marks.IsEmpty())
+	{
+		return false;
+	}
+	StandOnTheFeather(Player, Marks[0]);
+
+	ACataclysmFloorHazardSource* Source = ArmTheFloorsHazardSource(*this, World);
+	ACataclysmEnemyCharacter* Striker = SpawnCreatureThatCanHit(World, -200.0f);
+	if (!Source || !TestNotNull(TEXT("set-up: a creature that can hit the player"), Striker)
+		|| !GiveFloorBlowRetaliation(*this, Player.AbilitySystem))
+	{
+		return false;
+	}
+
+	// THE CONTROL: an ordinary creature blow is remembered.
+	if (!TestTrue(TEXT("CONTROL: the creature's blow landed"),
+				  UCataclysmSkillEffects::ApplyHit(Striker, Player.Character, 5.0f) > 0.0f))
+	{
+		return false;
+	}
+	const float AfterTheCreature = Player.AbilitySystem->LastBlowTakenThisFloor();
+	const float Feather = Effects::WingsOfTheHostDamage(HealthForTypedDamage);
+	if (!TestTrue(FString::Printf(TEXT("CONTROL: the creature's blow is remembered: %.1f"), AfterTheCreature),
+				  AfterTheCreature > 0.0f)
+		|| !TestTrue(FString::Printf(TEXT("set-up: and is far from a feather's %.1f"), Feather),
+					 FMath::Abs(AfterTheCreature - Feather) > Feather * 0.1f))
+	{
+		return false;
+	}
+
+	FFloorBlowWatch Watch(World, Source, Player.Character);
+	Beat(Mode, BeatsFor(Effects::WingsOfTheHostWarningSeconds));
+	const float AfterTheFeather = Player.AbilitySystem->LastBlowTakenThisFloor();
+	AddInfo(FString::Printf(TEXT("VENGEFUL DISCHARGE: last blow taken %.1f after the creature, %.1f after %d feather(s) "
+								 "landing %.1f of a stated %.1f; %d returned at the hazard source"),
+							AfterTheCreature, AfterTheFeather, Watch.Blows, Watch.Landed, Feather, Watch.Returned));
+	if (!TestEqual(TEXT("set-up: one feather struck the player"), Watch.Blows, 1))
+	{
+		return false;
+	}
+	TestEqual(TEXT("the feather is remembered as the last blow taken, at what it was worth before the player's defences"),
+			  AfterTheFeather, Feather, Feather * 0.01f);
+	TestEqual(TEXT("and nothing is returned at the hazard source for it"), Watch.Returned, 0);
+	return true;
+}
+
+/**
+ * A Holy Repercussions burst cannot answer itself. With the player retaliating and the roll pinned to burst on every
+ * blow, one blow of the player's on the creature brings exactly one burst, and nothing is returned at the creature for
+ * it. CONTROL: the player's next ordinary blow on the creature still brings a burst, so the roll and the rule are live.
+ *
+ * WHAT FAILS ON THE CODE BEFORE ISSUE #3048, by reading: "one blow brings exactly one burst". The burst carried only
+ * `bIsArea`, so the player's retaliation for it (`UCataclysmRetaliation::Pay`) struck the creature as a blow whose
+ * attacker is the player; `NoteHitForHolyRepercussions` heard a landed blow of the player's on a creature and, with the
+ * roll pinned, burst again; and that burst was paid back in turn. The count is more than one there.
+ */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmFloorBlowHolyRepercussionsCannotAnswerItselfTest,
+	"Cataclysm.DungeonModifierEffects.AHolyRepercussionsBurstCannotAnswerItself",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmFloorBlowHolyRepercussionsCannotAnswerItselfTest::RunTest(const FString& Parameters)
+{
+	using namespace CataclysmDungeonModifierEffectsTest;
+
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a test world was created"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+	const CataclysmTestWorld::FScopedCritRoll NeverCritical(100.0f);
+
+	ACataclysmDungeonGameMode* Mode = World->SpawnActor<ACataclysmDungeonGameMode>();
+	const FPossessedPlayer Player(World);
+	if (!TestNotNull(TEXT("the dungeon game mode spawned"), Mode)
+		|| !TestTrue(TEXT("a possessed player with an ability system"), Player.IsUsable()))
+	{
+		return false;
+	}
+	// THE ANNOUNCEMENTS ARE CONNECTED BY StartPlay, which a test world never calls.
+	Mode->StartPlay();
+	ACataclysmEnemyCharacter* Creature =
+		SpawnCreatureWithHealth(World, Player.Character->GetActorLocation() + FVector(150.0f, 0.0f, 0.0f), 10'000'000.0f);
+	if (!TestNotNull(TEXT("set-up: a creature to hit"), Creature))
+	{
+		return false;
+	}
+	Creature->SetAttackDamage(40.0f);
+	Mode->DungeonModifiers = {HolyRepercussions};
+	Mode->FloorNumber = 1;
+	if (!TestNotNull(TEXT("the floor was built"), Mode->BuildFloor())
+		|| !GiveFloorBlowRetaliation(*this, Player.AbilitySystem))
+	{
+		return false;
+	}
+
+	FScopedConsoleString Always(TEXT("Cataclysm.HolyRepercussionsRoll"), TEXT("0"));
+	if (!TestNotNull(TEXT("set-up: the roll can be pinned"), Always.Variable))
+	{
+		return false;
+	}
+	FFloorBlowWatch Bursts(World, Creature, Player.Character);
+	if (!TestTrue(TEXT("set-up: the player's blow landed"),
+				  UCataclysmSkillEffects::ApplyHit(Player.Character, Creature, 50.0f) > 0.0f))
+	{
+		return false;
+	}
+	const int32 AfterOne = Bursts.Blows;
+	const int32 ReturnedForIt = Bursts.Returned;
+
+	// THE CONTROL: the player's next ordinary blow still brings a burst.
+	if (!TestTrue(TEXT("CONTROL: the player's second blow landed"),
+				  UCataclysmSkillEffects::ApplyHit(Player.Character, Creature, 50.0f) > 0.0f))
+	{
+		return false;
+	}
+	const int32 AfterTwo = Bursts.Blows;
+	AddInfo(FString::Printf(TEXT("HOLY REPERCUSSIONS: %d burst(s) after one blow, %d after two; %d returned at the "
+								 "creature for the first"),
+							AfterOne, AfterTwo, ReturnedForIt));
+	TestEqual(TEXT("one blow of the player's brings exactly one burst"), AfterOne, 1);
+	TestEqual(TEXT("and nothing is returned at the creature for it"), ReturnedForIt, 0);
+	TestEqual(TEXT("CONTROL: the player's second blow brings a second burst"), AfterTwo - AfterOne, 1);
+	return true;
+}
+
 #endif // WITH_AUTOMATION_TESTS

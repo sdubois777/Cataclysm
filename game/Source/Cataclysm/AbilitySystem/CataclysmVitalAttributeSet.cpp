@@ -2390,6 +2390,22 @@ void UCataclysmVitalAttributeSet::PostGameplayEffectExecute(
 							ThornedCreature, Data.EffectSpec.GetContext().GetEffectCauser());
 					}
 				}
+				// BUT A BLOW FROM THE FLOOR IS STILL REMEMBERED AS THE LAST BLOW TAKEN, though nothing is paid back for
+				// it. Ruled by the coordinating session for issue #3048: "The player really took that damage, and a pulse
+				// that answers damage taken should see it." `UCataclysmRetaliation::Pay` is where every other blow is
+				// remembered, and a floor blow carries the no-retaliation mark, so `Pay` is never reached for it: without
+				// this its record (`LastBlowTakenThisFloor`, which Vengeful Discharge's pulse reads) stopped seeing floor
+				// blows when #3048 gave them the mark. The same figure `Pay` is handed, for the same blows it was reached
+				// for before #3048: a hit that got through, never a tick. ONLY A FLOOR BLOW: every other blow carrying the
+				// mark -- a returned blow, a death blast, an overkill explosion -- is remembered as little as before.
+				else if (!Hit.bIsDamageOverTime && bFromTheFloor)
+				{
+					if (UCataclysmAbilitySystemComponent* Remembering =
+							Cast<UCataclysmAbilitySystemComponent>(GetOwningAbilitySystemComponent()))
+					{
+						Remembering->NoteBlowTakenForRetaliation(Hit.Damage);
+					}
+				}
 
 				// AND ANY RUNNING BUFF THAT REACTS TO A BLOW TAKEN IS TOLD, AND
 				// BY WHOM. The Greataxe's Burning Wrath: "while it lasts, any
