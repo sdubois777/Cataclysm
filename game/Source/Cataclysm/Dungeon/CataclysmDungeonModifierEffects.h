@@ -1478,10 +1478,21 @@ public:
 	/**
 	 * The row whose waves of creatures rise through the floor. Issues #1820 and #41.
 	 *
-	 * A WAVE EVERY `GraveTideSecondsBetweenWaves`, each one creature larger than the
-	 * last and each creature placed with a damage multiplier a step above the last
-	 * wave's, up to `GraveTideMostWaves` waves. The creatures are the ones the floor's
-	 * own populator picks; the row's "undead" names no creature this game has.
+	 * THE FIRST WAVE `GraveTideFirstWaveSeconds` INTO THE FLOOR AND ONE EVERY `GraveTideSecondsBetweenWaves` AFTER
+	 * IT, each one creature larger than the last and each creature placed with a damage multiplier a step above the
+	 * last wave's, up to `GraveTideMostWaves` waves. The creatures are of the floor's own kinds; the row's "undead"
+	 * names no creature this game has.
+	 *
+	 * WHERE AND HOW THEY RISE, the owner's ruling of 2026-11-29 (issue #2990, "Yes, all of it (Rec.)"), after a play-test
+	 * that found the tide "doesn't seem to do anything":
+	 * - ON THE FLOOR'S OWN CREATURE CELLS `GraveTideNearestCm` TO `GraveTideFarthestCm` FROM THE PLAYER, OUT OF THEIR
+	 *   SIGHT: a cell the player cannot see along the floor grid, or one beyond the player's sight on a dark floor.
+	 *   With none hidden, the band's farthest cells. With no cell in the band, anywhere the floor would put a creature,
+	 *   as before. Until then a wave stood anywhere on the floor, usually far from the player.
+	 * - THEY COME FOR THE PLAYER FROM THE MOMENT THEY RISE: they notice from anywhere on the floor
+	 *   (`GraveTideSightMultiplier`, the Reaper's), so they walk in.
+	 * - A DEATH MARK `GraveTideRiseMarkRadiusCm` ACROSS UNDER EACH FOR `GraveTideRiseMarkSeconds`, and a log line a wave.
+	 * - THE FIRST WAVE AT 10 SECONDS, so a fast floor still meets one; it was at 30 until then.
 	 */
 	static const TCHAR* GraveTideKey;
 
@@ -5104,6 +5115,21 @@ public:
 	 */
 	static constexpr float GraveTideSecondsBetweenWaves = ArtilleryStrikeSecondsBetween;
 
+	/** How long into a floor the first wave rises: 10 seconds, the owner's ruling of 2026-11-29 (issue #2990). */
+	static constexpr float GraveTideFirstWaveSeconds = 10.0f;
+
+	/** The band around the player a wave rises in: 10 to 25 metres, the owner's ruling of 2026-11-29 (issue #2990). */
+	static constexpr float GraveTideNearestCm = 1000.0f;
+	static constexpr float GraveTideFarthestCm = 2500.0f;
+
+	/** The Death mark drawn under each rising creature: 1.5 seconds (the ruling) and a metre across (a judgement). */
+	static constexpr float GraveTideRiseMarkSeconds = 1.5f;
+	static constexpr float GraveTideRiseMarkRadiusCm = 100.0f;
+
+	static_assert(GraveTideFirstWaveSeconds > 0.0f && GraveTideFirstWaveSeconds < GraveTideSecondsBetweenWaves
+					  && GraveTideNearestCm < GraveTideFarthestCm,
+				  "A first wave later than the cadence, or a band with no width, is not the owner's ruling.");
+
 	/** How many creatures rise in the first wave. A JUDGEMENT. */
 	static constexpr int32 GraveTideFirstWaveCreatures = 3;
 
@@ -7354,6 +7380,9 @@ public:
 	 */
 	static constexpr float TheReaperSightMultiplier = VengefulWraithsSightMultiplier;
 
+	/** Grave Tide's creatures notice from anywhere on the floor, the Reaper's figure, so they come for the player. #2990. */
+	static constexpr float GraveTideSightMultiplier = TheReaperSightMultiplier;
+
 	/** What the Corrupted Stalker notices the player from, times its own sight: The Reaper's figure, for "hunts you". */
 	static constexpr float CorruptedStalkerSightMultiplier = VengefulWraithsSightMultiplier;
 
@@ -7932,8 +7961,9 @@ public:
 	static float RavenousHoardDamageMultiplier(int32 Stacks);
 
 	/**
-	 * Whether Grave Tide's next wave is due: this long since the last one, and fewer
-	 * than `GraveTideMostWaves` waves so far.
+	 * Whether Grave Tide's next wave is due: `GraveTideFirstWaveSeconds` into the floor for the first, and
+	 * `GraveTideSecondsBetweenWaves` since the last for every one after it, and fewer than `GraveTideMostWaves` waves
+	 * so far. The clock is put back to nought at the floor's start and at each wave.
 	 *
 	 * THE CEILING FIRST, so a floor at its limit does no arithmetic.
 	 */

@@ -13101,9 +13101,10 @@ bool FCataclysmGraveTideCadenceTest::RunTest(const FString& Parameters)
 		return false;
 	}
 
+	// THE FIRST WAVE AT TEN SECONDS SINCE ISSUE #2990 (the owner, 2026-11-29); every one after it on the cadence.
 	const int32 BeatsPerWave = BeatsFor(Effects::GraveTideSecondsBetweenWaves);
-	Beat(Mode, BeatsPerWave - 1);
-	TestEqual(TEXT("no wave a beat short of the cadence"), CreaturesNow().Num(), 0);
+	Beat(Mode, BeatsFor(Effects::GraveTideFirstWaveSeconds) - 1);
+	TestEqual(TEXT("no wave a beat short of the first wave's ten seconds"), CreaturesNow().Num(), 0);
 
 	Beat(Mode, 1);
 	const int32 AfterFirst = CreaturesNow().Num();
@@ -13117,6 +13118,31 @@ bool FCataclysmGraveTideCadenceTest::RunTest(const FString& Parameters)
 							  AfterSecond - AfterFirst),
 			  AfterSecond - AfterFirst, Effects::GraveTideCreaturesInWave(1));
 
+	return true;
+}
+
+// THE GRID'S LINE OF SIGHT: A CELL SEES ITSELF, AND NOTHING SEES ACROSS ROCK. Issue #2990. A line from a floor cell to a
+// cell that is not floor is blocked at its end, and the cell sees itself.
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmCellSeesCellTest,
+	"Cataclysm.DungeonModifierEffects.AFloorCellSeesItselfAndNoLineCrossesRock",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmCellSeesCellTest::RunTest(const FString& Parameters)
+{
+	FCataclysmFloorPlan Plan;
+	Plan.Width = 5;
+	Plan.Height = 1;
+	Plan.Cells.Init(ECataclysmFloorCell::Floor, 5);
+	Plan.Cells[2] = ECataclysmFloorCell::Solid;
+
+	TestTrue(TEXT("a cell sees itself"), ACataclysmDungeonGameMode::CellSeesCell(Plan, FIntPoint(0, 0), FIntPoint(0, 0)));
+	TestTrue(TEXT("a cell sees its floor neighbour"),
+			 ACataclysmDungeonGameMode::CellSeesCell(Plan, FIntPoint(0, 0), FIntPoint(1, 0)));
+	TestFalse(TEXT("**no cell sees across rock**"),
+			  ACataclysmDungeonGameMode::CellSeesCell(Plan, FIntPoint(0, 0), FIntPoint(4, 0)));
+	Plan.Cells[2] = ECataclysmFloorCell::Floor;
+	TestTrue(TEXT("CONTROL: with the rock made floor, it does"),
+			 ACataclysmDungeonGameMode::CellSeesCell(Plan, FIntPoint(0, 0), FIntPoint(4, 0)));
 	return true;
 }
 
@@ -26843,6 +26869,99 @@ namespace CataclysmDungeonModifierEffectsTest
 		AsATick.bIsDamageOverTime = true;
 		UCataclysmSkillEffects::ApplyDirectDamage(From, To, Damage, AsATick);
 	}
+}
+
+// A GRAVE TIDE WAVE RISES 10 TO 25 METRES FROM THE PLAYER, OUT OF THEIR SIGHT, AND COMES FOR THEM (issue #2990, the
+// owner, 2026-11-29: "Yes, all of it (Rec.)"): ten seconds into the floor; each creature on a cell in the band that the
+// player's cell cannot see along the floor grid; each noticing from anywhere on the floor and choosing the player; a
+// Death mark under each that goes after a second and a half. Prints "TIDE RISES".
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmGraveTideRisesTest,
+	"Cataclysm.DungeonModifierEffects.AGraveTideWaveRisesOutOfThePlayersSightInABandAroundThemAndComesForThem",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmGraveTideRisesTest::RunTest(const FString& Parameters)
+{
+	using namespace CataclysmDungeonModifierEffectsTest;
+	using Effects = UCataclysmDungeonModifierEffects;
+
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a test world was created"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+
+	const FPossessedPlayer Player(World);
+	ACataclysmDungeonGameMode* Mode = ACurseDungeon(*this, World, Player);
+	if (!Mode)
+	{
+		return false;
+	}
+	Mode->DungeonModifiers = {GraveTide};
+	if (!TestTrue(TEXT("floor 2 was reached"), Mode->GoToFloor(2)))
+	{
+		return false;
+	}
+	Mode->ClearFloorEnemies();
+	const auto CreaturesNow = [World]()
+	{
+		TArray<ACataclysmEnemyCharacter*> Found;
+		for (TActorIterator<ACataclysmEnemyCharacter> It(World); It; ++It)
+		{
+			if (IsValid(*It) && !UCataclysmSkillEffects::IsDead(*It))
+			{
+				Found.Add(*It);
+			}
+		}
+		return Found;
+	};
+	const int32 Before = CreaturesNow().Num();
+	const int32 FirstWaveBeats = BeatsFor(Effects::GraveTideFirstWaveSeconds);
+	Beat(Mode, FirstWaveBeats - 1);
+	TestEqual(TEXT("no wave a beat short of ten seconds"), CreaturesNow().Num(), Before);
+	const FVector PlayerAt = Player.Character->GetActorLocation();
+	Beat(Mode, 1);
+
+	const ACataclysmDungeonFloor& Floor = *Mode->CurrentFloor;
+	const FIntPoint PlayerCell = Floor.CellOfWorld(PlayerAt);
+	int32 Risen = 0;
+	int32 InTheBand = 0;
+	int32 OutOfSight = 0;
+	int32 ChoosingThePlayer = 0;
+	int32 SeeingAcrossTheFloor = 0;
+	for (ACataclysmEnemyCharacter* One : CreaturesNow())
+	{
+		if (One->IsA<ACataclysmFloorSourceCharacter>() || !Mode->FloorEnemies.Contains(One))
+		{
+			continue;
+		}
+		++Risen;
+		const float Cm = static_cast<float>(FVector::Dist2D(One->GetActorLocation(), PlayerAt));
+		InTheBand += Cm >= Effects::GraveTideNearestCm - 100.0f && Cm <= Effects::GraveTideFarthestCm + 100.0f ? 1 : 0;
+		OutOfSight += ACataclysmDungeonGameMode::CellSeesCell(Floor.GetPlan(), PlayerCell,
+															  Floor.CellOfWorld(One->GetActorLocation())) ? 0 : 1;
+		SeeingAcrossTheFloor +=
+			FMath::IsNearlyEqual(One->SightRadiusMultiplier, Effects::GraveTideSightMultiplier, 0.001f) ? 1 : 0;
+		const ACataclysmEnemyController* Brain = Cast<ACataclysmEnemyController>(One->GetController());
+		ChoosingThePlayer += Brain && Brain->ChooseTarget() == Player.Character ? 1 : 0;
+	}
+	int32 Marks = 0;
+	for (TActorIterator<ACataclysmGroundZone> It(World); It; ++It)
+	{
+		Marks += IsValid(*It) && FMath::IsNearlyEqual(It->GetLifeSpan(), Effects::GraveTideRiseMarkSeconds, 0.01f) ? 1 : 0;
+	}
+
+	AddInfo(FString::Printf(TEXT("TIDE RISES: %d risen; %d in the band, %d out of sight, %d seeing across the floor, %d "
+								 "choosing the player; %d marks lasting %.1f s"),
+							Risen, InTheBand, OutOfSight, SeeingAcrossTheFloor, ChoosingThePlayer, Marks,
+							Effects::GraveTideRiseMarkSeconds));
+	TestEqual(TEXT("**the first wave rose at ten seconds**"), Risen, Effects::GraveTideCreaturesInWave(0));
+	TestEqual(TEXT("**every one 10 to 25 metres from the player**"), InTheBand, Risen);
+	TestEqual(TEXT("**every one on a cell the player cannot see**"), OutOfSight, Risen);
+	TestEqual(TEXT("every one noticing from anywhere on the floor"), SeeingAcrossTheFloor, Risen);
+	TestEqual(TEXT("**every one choosing the player**"), ChoosingThePlayer, Risen);
+	TestEqual(TEXT("a mark under each, going after a second and a half"), Marks, Risen);
+	return true;
 }
 
 // THE REAPER WALKS AT HALF THE PLAYER'S SPEED, READ ON EVERY BEAT (issue #2988, the owner, 2026-11-28: "should move at

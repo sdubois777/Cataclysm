@@ -19914,7 +19914,7 @@ void ACataclysmDungeonGameMode::StepFloorRulesThatChange()
 	// the order Necrotic Ground's patches already follow.
 	if (bGraveTide)
 	{
-		StepGraveTide();
+		StepGraveTide(Player);
 	}
 
 	// AND ROYAL GUARD AFTER IT, THE SECOND RULE THAT SPAWNS CREATURES. Issues #1820 and
@@ -25859,7 +25859,67 @@ void ACataclysmDungeonGameMode::StepRoyalGuard(ACataclysmPlayerCharacter* Player
 	}
 }
 
-void ACataclysmDungeonGameMode::StepGraveTide()
+bool ACataclysmDungeonGameMode::CellSeesCell(const FCataclysmFloorPlan& Plan, FIntPoint From, FIntPoint To)
+{
+	const FVector2D Start(From.X + 0.5, From.Y + 0.5);
+	const FVector2D End(To.X + 0.5, To.Y + 0.5);
+	const int32 Samples = FMath::Max(1, FMath::CeilToInt(FVector2D::Distance(Start, End) * 4.0));
+	for (int32 Step = 0; Step <= Samples; ++Step)
+	{
+		const FVector2D At = FMath::Lerp(Start, End, static_cast<double>(Step) / Samples);
+		if (!Plan.IsFloor(FIntPoint(FMath::FloorToInt(At.X), FMath::FloorToInt(At.Y))))
+		{
+			return false;
+		}
+	}
+	return true;
+}
+
+TArray<FIntPoint> ACataclysmDungeonGameMode::GraveTideCellsFor(const ACataclysmDungeonFloor& Floor,
+															   const TArray<FIntPoint>& Cells, const FVector& Player,
+															   float SightRadiusCm, bool& bOutInOrder)
+{
+	bOutInOrder = false;
+	using Effects = UCataclysmDungeonModifierEffects;
+
+	const FCataclysmFloorPlan& Plan = Floor.GetPlan();
+	const FIntPoint PlayerCell = Floor.CellOfWorld(Player);
+	TArray<FIntPoint> Hidden;
+	TArray<TPair<float, FIntPoint>> Band;
+	for (const FIntPoint& Cell : Cells)
+	{
+		const float Cm = static_cast<float>(FVector::Dist2D(Floor.WorldOfCell(Cell), Player));
+		if (Cm < Effects::GraveTideNearestCm || Cm > Effects::GraveTideFarthestCm)
+		{
+			continue;
+		}
+		Band.Emplace(Cm, Cell);
+		const bool bBeyondSight = SightRadiusCm > 0.0f && Cm > SightRadiusCm;
+		if (bBeyondSight || !Plan.IsFloor(PlayerCell) || !CellSeesCell(Plan, PlayerCell, Cell))
+		{
+			Hidden.Add(Cell);
+		}
+	}
+	if (!Hidden.IsEmpty())
+	{
+		return Hidden;
+	}
+	if (Band.IsEmpty())
+	{
+		return Cells;
+	}
+	// NONE HIDDEN: THE BAND'S CELLS, THE FARTHEST FIRST, as the owner's ruling falls back.
+	bOutInOrder = true;
+	Band.Sort([](const TPair<float, FIntPoint>& A, const TPair<float, FIntPoint>& B) { return A.Key > B.Key; });
+	TArray<FIntPoint> Farthest;
+	for (const TPair<float, FIntPoint>& One : Band)
+	{
+		Farthest.Add(One.Value);
+	}
+	return Farthest;
+}
+
+void ACataclysmDungeonGameMode::StepGraveTide(ACataclysmPlayerCharacter* Player)
 {
 	using Effects = UCataclysmDungeonModifierEffects;
 
@@ -25888,18 +25948,43 @@ void ACataclysmDungeonGameMode::StepGraveTide()
 	const int32 Wanted = Effects::GraveTideCreaturesInWave(GraveTideWaves);
 	const float Multiplier = Effects::GraveTideDamageMultiplier(GraveTideWaves);
 
+	// IN A BAND AROUND THE PLAYER, OUT OF THEIR SIGHT, issue #2990: of the cells the floor would put its creatures on.
+	TArray<FIntPoint> PopulationCells;
+	for (const FCataclysmEnemyPlacement& Placement : Population.Enemies)
+	{
+		PopulationCells.AddUnique(Placement.Cell);
+	}
+	bool bInOrder = false;
+	const TArray<FIntPoint> Cells = IsValid(Player)
+		? GraveTideCellsFor(*CurrentFloor, PopulationCells, Player->GetActorLocation(), PlayerSightRadius, bInOrder)
+		: PopulationCells;
+	ACataclysmFloorHazardSource* Source = ACataclysmFloorHazardSource::ForFloor(World);
+	const FName Type = DungeonGameModeTypeOfRow(Effects::GraveTideKey);
+
 	int32 Placed = 0;
 	for (int32 Which = 0; Which < Wanted; ++Which)
 	{
-		// DRAWN FROM THE WHOLE POPULATION, so a wave is spread as the floor is rather
-		// than gathered where the list happens to start.
-		const FCataclysmEnemyPlacement& Placement =
-			Population.Enemies[FMath::RandRange(0, Population.Enemies.Num() - 1)];
-		ACataclysmEnemyCharacter* Risen =
-			SpawnPlacedCreature(Placement, FloorBrief.SightRadiusMultiplier);
+		// THE KIND FROM THE WHOLE POPULATION; THE CELL FROM THE BAND, at random among the hidden ones and the farthest
+		// first among the rest.
+		FCataclysmEnemyPlacement Placement = Population.Enemies[FMath::RandRange(0, Population.Enemies.Num() - 1)];
+		Placement.Cell = Cells[bInOrder ? Which % Cells.Num() : FMath::RandRange(0, Cells.Num() - 1)];
+		// NOTICING FROM ANYWHERE ON THE FLOOR, so it comes for the player from the moment it rises (issue #2990).
+		ACataclysmEnemyCharacter* Risen = SpawnPlacedCreature(Placement, Effects::GraveTideSightMultiplier);
 		if (!Risen)
 		{
 			continue;
+		}
+
+		// SEEN RISING: a Death mark under it that goes after `GraveTideRiseMarkSeconds`. It does no damage.
+		if (Source)
+		{
+			const FVector Feet = Risen->GetActorLocation();
+			if (ACataclysmGroundZone* Mark = ACataclysmGroundZone::SpawnForTheFloor(
+					Source, Feet, Feet, Effects::GraveTideRiseMarkRadiusCm, 0.0f, /*bAffectsEveryone=*/false,
+					/*InDrawnAsType=*/Type))
+			{
+				Mark->SetLifeSpan(Effects::GraveTideRiseMarkSeconds);
+			}
 		}
 
 		// THE WAVE'S OWN STRENGTH, SET ONCE. Ravenous Hoard writes the other multiplier
@@ -25920,7 +26005,8 @@ void ACataclysmDungeonGameMode::StepGraveTide()
 
 	++GraveTideWaves;
 	GraveTideSecondsSinceLastWave = 0.0f;
-	UE_LOG(LogCataclysm, Verbose,
+	// LOGGED AT `Log` SINCE ISSUE #2990, so a play-test can see each wave arrive; `Verbose` until then.
+	UE_LOG(LogCataclysm, Log,
 		   TEXT("Grave Tide: wave %d of %d put %d creature%s on floor %d at %.2f "
 				"times their own damage."),
 		   GraveTideWaves, Effects::GraveTideMostWaves, Placed,

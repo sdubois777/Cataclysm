@@ -1800,10 +1800,26 @@ private:
 	 * could arrive on a floor that does not carry the row. A wave here is a handful of
 	 * creatures, where that queue exists for a wave of sixty.
 	 *
-	 * THE FLOOR'S OWN POPULATOR CHOOSES WHERE THEY STAND, so one place decides what a
-	 * cell may hold.
+	 * THE FLOOR'S OWN POPULATOR CHOOSES THE CELLS, and `GraveTideCellsFor` which of them: in a band around `Player`,
+	 * out of their sight (issue #2990).
 	 */
-	void StepGraveTide();
+	void StepGraveTide(class ACataclysmPlayerCharacter* Player);
+
+	/**
+	 * Where a Grave Tide wave rises (issue #2990): of `Cells`, those `GraveTideNearestCm` to `GraveTideFarthestCm` from
+	 * `Player` that the player cannot see (`CellSeesCell`, or beyond `SightRadiusCm` when that is above nought). With
+	 * none hidden, the band's cells, the farthest first, and `bOutInOrder` true so they are taken in that order. With
+	 * none in the band, `Cells` as they are. Public for tests.
+	 */
+	static TArray<FIntPoint> GraveTideCellsFor(const class ACataclysmDungeonFloor& Floor, const TArray<FIntPoint>& Cells,
+											   const FVector& Player, float SightRadiusCm, bool& bOutInOrder);
+
+	/**
+	 * Whether a straight line from the middle of `From` to the middle of `To` crosses only floor cells: the floor grid's
+	 * own line of sight, which no rock interrupts. Sampled every quarter cell. Pillars and other objects standing on a
+	 * floor cell do not block it. Public for tests.
+	 */
+	static bool CellSeesCell(const struct FCataclysmFloorPlan& Plan, FIntPoint From, FIntPoint To);
 
 	/**
 	 * Volatile Evolution: give every wounded creature its chance of rising a rung of
