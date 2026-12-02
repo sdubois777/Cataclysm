@@ -1520,6 +1520,32 @@ bool FCataclysmPointBoundsWidenedTest::RunTest(const FString& Parameters)
 	FNavLocation Landed;
 	const bool bExitBefore = Navigation->ProjectPointToNavigation(Floor->ExitWorld(), Landed, CataclysmDungeonNavTest::CloseEnough);
 
+	// A MOVE TO A POINT, AS A ROAM IS: an Imp at the entrance asked to walk to the exit, with a path and without. Issue
+	// #3005: the owner saw creatures stand where they spawned.
+	ACataclysmImpCharacter* Walker = World->SpawnActor<ACataclysmImpCharacter>(
+		ACataclysmImpCharacter::StaticClass(),
+		Floor->EntranceWorld() + FVector(0.0, 0.0, ACataclysmImpCharacter::ImpCapsuleHalfHeight + 5.0), FRotator::ZeroRotator,
+		Params);
+	AAIController* WalkerBrain = Walker ? Cast<AAIController>(Walker->GetController()) : nullptr;
+	if (!TestNotNull(TEXT("set-up: an Imp with a brain"), WalkerBrain))
+	{
+		return false;
+	}
+	const auto MoveIsAccepted = [WalkerBrain, Floor]()
+	{
+		FAIMoveRequest Request(Floor->ExitWorld());
+		Request.SetUsePathfinding(true);
+		bool bAccepted = WalkerBrain->MoveTo(Request) != EPathFollowingRequestResult::Failed;
+		if (!bAccepted)
+		{
+			Request.SetUsePathfinding(false);
+			bAccepted = WalkerBrain->MoveTo(Request) != EPathFollowingRequestResult::Failed;
+		}
+		WalkerBrain->StopMovement();
+		return bAccepted;
+	};
+	const bool bMoveBefore = MoveIsAccepted();
+
 	const int32 Changed = ACataclysmDungeonGameMode::CoverTheFloorWithNavigationBounds(World, *Floor, 1);
 	Navigation->Tick(0.1f);
 	UCataclysmLevelAuthoring::BuildNavigation(World);
@@ -1527,18 +1553,23 @@ bool FCataclysmPointBoundsWidenedTest::RunTest(const FString& Parameters)
 	const bool bEntranceAfter =
 		Navigation->ProjectPointToNavigation(Floor->EntranceWorld(), Landed, CataclysmDungeonNavTest::CloseEnough);
 	const bool bExitAfter = Navigation->ProjectPointToNavigation(Floor->ExitWorld(), Landed, CataclysmDungeonNavTest::CloseEnough);
+	const bool bMoveAfter = MoveIsAccepted();
 
 	AddInfo(FString::Printf(TEXT("POINT BOUNDS: the volume covered %s, the exit on the mesh %s; widened %d, it covers %s; "
-								 "entrance %s, exit %s"),
+								 "entrance %s, exit %s; a move to the exit accepted before %s, after %s"),
 							*Size.ToCompactString(), bExitBefore ? TEXT("yes") : TEXT("no"), Changed,
 							*Covers.GetSize().ToCompactString(), bEntranceAfter ? TEXT("yes") : TEXT("no"),
-							bExitAfter ? TEXT("yes") : TEXT("no")));
+							bExitAfter ? TEXT("yes") : TEXT("no"), bMoveBefore ? TEXT("yes") : TEXT("no"),
+							bMoveAfter ? TEXT("yes") : TEXT("no")));
 	TestTrue(TEXT("CONTROL: the volume covered a point"), Size.X < 1.0 && Size.Y < 1.0);
 	TestFalse(TEXT("CONTROL: and the exit had no mesh"), bExitBefore);
 	TestEqual(TEXT("**the volume was widened**"), Changed, 1);
 	TestTrue(TEXT("over the floor"), Covers.IsInsideOrOn(Floor->ExitWorld()) && Covers.IsInsideOrOn(Floor->EntranceWorld()));
 	TestTrue(TEXT("**the entrance lands on the mesh**"), bEntranceAfter);
 	TestTrue(TEXT("**and the exit**"), bExitAfter);
+	TestFalse(TEXT("CONTROL: before, a move to the exit point was refused both ways, as a roam was in the packaged game"),
+			  bMoveBefore);
+	TestTrue(TEXT("**after, it is accepted**"), bMoveAfter);
 	TestEqual(TEXT("a second call finds the floor covered and changes nothing"),
 			  ACataclysmDungeonGameMode::CoverTheFloorWithNavigationBounds(World, *Floor, 1), 0);
 	return true;
