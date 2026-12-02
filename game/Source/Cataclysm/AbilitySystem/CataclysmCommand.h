@@ -188,6 +188,11 @@ public:
 	 * `CommandedWalkSpeedShareOfCommander`. Nought when it has no commander, when it stays where it is put, or when
 	 * its commander is not a character that walks.
 	 *
+	 * AND FASTER TO CATCH UP, issue #3039: while the follower walks back on the leash, or while its commander's travel
+	 * speed (`ACataclysmEnemyController::CommanderTravelSpeedCmPerSecond`, blinks included) is above its walk, it is
+	 * `ACataclysmEnemyController::LeashReturnSpeedShare` of the greater of the two instead. Times the commander's
+	 * `minion_movement_speed` either way.
+	 *
 	 * THE OWNER'S RULING OF 2026-11-20, issue #2793: "Your minions movespeed should be equal to 1.25 of your own. That
 	 * way they actually keep up." EQUAL, AND NOT THE FASTER OF THE TWO, as the coordinating session ruled the same day:
 	 * a thrall that walked faster than this before -- a Hellhound, an Imp, a Brute chasing -- is slowed to it, and so

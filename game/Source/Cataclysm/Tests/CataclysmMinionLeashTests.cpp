@@ -4,14 +4,19 @@
 
 #if WITH_AUTOMATION_TESTS
 
+#include "AbilitySystem/CataclysmAbilitySystemComponent.h"
 #include "AbilitySystem/CataclysmMinion.h"
+#include "AbilitySystem/CataclysmMovement.h"
+#include "AbilitySystem/CataclysmRegeneration.h"
 #include "AbilitySystem/CataclysmTeams.h"
 #include "Character/CataclysmEnemyCharacter.h"
 #include "Character/CataclysmEnemyController.h"
 #include "Character/CataclysmPlayerCharacter.h"
+#include "Player/CataclysmPlayerState.h"
 #include "Tests/CataclysmTestWorld.h"
 #include "Engine/World.h"
 #include "GameFramework/CharacterMovementComponent.h"
+#include "GameFramework/PlayerController.h"
 #include "Misc/ScopeExit.h"
 
 /**
@@ -315,6 +320,308 @@ bool FCataclysmMinionLeashNeverPlacedTest::RunTest(const FString&)
 	Far.Brain->Think();
 	TestTrue(TEXT("3.1 s later and no nearer, it is still walking back"), Far.Brain->IsReturningToCommander());
 	TestEqual(TEXT("**and still not placed: 45 m off**"), Far.MetresApart(), 45.0f, 0.01f);
+	return true;
+}
+
+/**
+ * Issue #3039, reopened 2026-12-02. The owner: "I was able to constantly outrun them by just using my movement ability
+ * and they were never with me". The coordinating session's ruling: a returning minion walks at 1.5 times the GREATER of
+ * its player's walk and the player's travel speed over the last 3 s, measured from the player's position, blinks
+ * included; the 1.25 share applies only while that travel speed is not above the walk.
+ *
+ * THE TRAVEL SPEED IS READ FROM THE PLAYER'S ABILITY SYSTEM, which a player holds through its player state, so these
+ * tests possess their player, as `CataclysmDungeonModifierEffectsTests.cpp`'s `FPossessedPlayer` does. The player is
+ * sampled where a test says so, by `UCataclysmMovement::SampleStep`, as its own 0.25 s step samples it in play, with the
+ * world's clock moved by hand between samples.
+ */
+namespace CataclysmMinionLeashTest
+{
+	/** A possessed player at the origin, its ability system, and an Imp it summoned at `Metres` along X, with its brain. */
+	struct FTravelLeashed
+	{
+		ACataclysmPlayerCharacter* Player = nullptr;
+		UCataclysmAbilitySystemComponent* Abilities = nullptr;
+		ACataclysmMinion* Minion = nullptr;
+		ACataclysmEnemyController* Brain = nullptr;
+
+		bool IsComplete() const { return Player && Abilities && Minion && Brain; }
+
+		float PlayerWalk() const { return Player->GetCharacterMovement()->MaxWalkSpeed; }
+
+		/** Moves the player `Cm` along X. `bRelocated` tells the game it was put there at once, as every blink does. */
+		void MovePlayer(float Cm, bool bRelocated) const
+		{
+			const FVector Was = Player->GetActorLocation();
+			Player->SetActorLocation(Was + FVector(Cm, 0.0f, 0.0f));
+			if (bRelocated)
+			{
+				UCataclysmMovement::NoteRelocatedInstantly(Player, Was);
+			}
+		}
+
+		/** Puts the minion at `X` cm, keeping its own height, where its walk would have taken it. */
+		void PutMinionAtX(double X) const
+		{
+			const FVector At = Minion->GetActorLocation();
+			Minion->SetActorLocation(FVector(X, At.Y, At.Z));
+		}
+
+		/** The minion's walking speed now, refreshed as its tick refreshes it every frame. */
+		float MinionSpeed() const
+		{
+			Minion->RefreshWalkSpeed();
+			return Minion->GetCharacterMovement()->MaxWalkSpeed;
+		}
+
+		float MetresApartFromPlayer() const
+		{
+			return FVector::Dist2D(Minion->GetActorLocation(), Player->GetActorLocation()) / M;
+		}
+	};
+
+	FTravelLeashed SpawnTravelLeashed(FAutomationTestBase& Test, UWorld* World, float Metres)
+	{
+		FTravelLeashed Made;
+		ACataclysmPlayerState* State = World->SpawnActor<ACataclysmPlayerState>();
+		APlayerController* Controller = World->SpawnActor<APlayerController>(APlayerController::StaticClass());
+		FActorSpawnParameters Params;
+		Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+		Made.Player = World->SpawnActor<ACataclysmPlayerCharacter>(ACataclysmPlayerCharacter::StaticClass(),
+																   FVector::ZeroVector, FRotator::ZeroRotator, Params);
+		if (State && Controller && Made.Player)
+		{
+			Controller->SetPlayerState(State);
+			Controller->Possess(Made.Player);
+			Made.Abilities = Cast<UCataclysmAbilitySystemComponent>(Made.Player->GetAbilitySystemComponent());
+			Made.Minion = ACataclysmMinion::Spawn(Made.Player, FVector(Metres * M, 0.0f, 0.0f), /*Lifetime=*/60.0f,
+												  /*bBurns=*/false, TEXT("Imp"));
+			Made.Brain = Made.Minion ? Cast<ACataclysmEnemyController>(Made.Minion->GetController()) : nullptr;
+		}
+		if (!Test.TestTrue(*FString::Printf(TEXT("set-up: a possessed player with an ability system, and its Imp with a "
+												 "brain, %.0f m along"), Metres),
+						   Made.IsComplete()))
+		{
+			return FTravelLeashed();
+		}
+		return Made;
+	}
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmMinionLeashBlinkSpeedTest,
+	"Cataclysm.MinionLeash.APlayerWhoBlinksThirtyMetresInASecondGivesAReturningMinionMoreThanOneAndAHalfTimesItsWalk",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * An Imp 25 m behind its player walks back. The player is put 30 m on in one 1 s step, as a blink puts it, and the game
+ * told so. The player's travel speed reads 3000 cm/s, and the returning Imp walks at 1.5 times that, above 1.5 times the
+ * walk. A second Imp 2 m from where the player landed, not walking back, walks at the same 1.5 times the travel speed:
+ * the 1.25 share is only for a player not travelling faster than it walks. CONTROL: before the blink the returning Imp
+ * walks at exactly 1.5 times the walk, so the rise is the blink's doing.
+ */
+bool FCataclysmMinionLeashBlinkSpeedTest::RunTest(const FString&)
+{
+	using namespace CataclysmMinionLeashTest;
+
+	UWorld* World = MakeWorldThatHasBegunPlay();
+	ON_SCOPE_EXIT { World->DestroyWorld(false); };
+	const FTravelLeashed Leashed = SpawnTravelLeashed(*this, World, -25.0f);
+	if (!Leashed.IsComplete())
+	{
+		return false;
+	}
+	const float Walk = Leashed.PlayerWalk();
+
+	// THE FIRST SAMPLE ONLY REMEMBERS WHERE THE PLAYER STANDS.
+	UCataclysmMovement::SampleStep(Leashed.Player);
+	Leashed.Brain->Think();
+	if (!TestTrue(TEXT("set-up: 25 m behind, the Imp walks back"), Leashed.Brain->IsReturningToCommander()))
+	{
+		return false;
+	}
+	TestEqual(TEXT("CONTROL: before the blink, it walks at exactly 1.5 times its player's walk"), Leashed.MinionSpeed(),
+			  Walk * 1.5f, 0.01f);
+
+	Leashed.MovePlayer(30.0f * M, /*bRelocated=*/true);
+	World->TimeSeconds += 1.0;
+	UCataclysmMovement::SampleStep(Leashed.Player);
+	Leashed.Brain->Think();
+	TestTrue(TEXT("set-up: 55 m behind now, it still walks back"), Leashed.Brain->IsReturningToCommander());
+
+	const float Travel = ACataclysmEnemyController::CommanderTravelSpeedCmPerSecond(Leashed.Player);
+	TestEqual(TEXT("**the player's travel speed counts the blink: 30 m in the 1 s step, 3000 cm/s**"), Travel, 3000.0f,
+			  0.5f);
+	const float Speed = Leashed.MinionSpeed();
+	TestTrue(FString::Printf(TEXT("**the returning Imp walks faster than 1.5 times its player's walk (%.0f cm/s "
+								  "against %.0f)**"),
+							 Speed, Walk * 1.5f),
+			 Speed > Walk * 1.5f + 1.0f);
+	TestEqual(TEXT("**at 1.5 times the travel speed, 4500 cm/s**"), Speed, 4500.0f, 1.0f);
+
+	// A SECOND IMP, A FRESH ACTOR, 2 M FROM WHERE THE PLAYER LANDED: it does not walk back.
+	ACataclysmMinion* Near = ACataclysmMinion::Spawn(Leashed.Player, FVector(28.0f * M, 0.0f, 0.0f),
+													 /*Lifetime=*/60.0f, /*bBurns=*/false, TEXT("Imp"));
+	ACataclysmEnemyController* NearBrain = Near ? Cast<ACataclysmEnemyController>(Near->GetController()) : nullptr;
+	if (!TestNotNull(TEXT("set-up: a second Imp with a brain 2 m from the player"), NearBrain))
+	{
+		return false;
+	}
+	NearBrain->Think();
+	TestFalse(TEXT("set-up: 2 m off, the second Imp is not walking back"), NearBrain->IsReturningToCommander());
+	Near->RefreshWalkSpeed();
+	TestEqual(TEXT("**and while its player travels faster than it walks, it too walks at 1.5 times the travel speed, "
+				   "not 1.25 times the walk**"),
+			  Near->GetCharacterMovement()->MaxWalkSpeed, 4500.0f, 1.0f);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmMinionLeashKeepsUpWithBlinksTest,
+	"Cataclysm.MinionLeash.AMinionBehindAPlayerWhoKeepsBlinkingClosesToTenMetresWithinFiveSeconds",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * An Imp 25 m behind a player who walks at 4 m/s and blinks 12 m (Veilstep's reach, the longest movement skill's) at the
+ * end of every second. Stepped every 0.25 s, the sampler's own step: the clock moves, the player walks and perhaps
+ * blinks, the sampler looks, the Imp walks a step at its speed, and its brain asks whether it is back within 10 m. The
+ * time that takes is measured on the world's clock.
+ *
+ * THE FIGURES. The player covers 4 m walked plus 12 m blinked each second: 16 m/s, so its travel speed over 3 s reads
+ * 1600 cm/s once a whole second has passed, and the Imp walks at 1.5 times that, 2400 cm/s, closing 8 m a second on
+ * average. Stepped exactly as here, a model of this loop closes the 15 m from 25 m to 10 m at 3.75 s; N is 5 s, for
+ * margin. Before the fix the Imp walked at 1.5 times the walk, 600 cm/s, against the player's 1600, and fell 10 m
+ * further behind every second, so it never closed.
+ */
+bool FCataclysmMinionLeashKeepsUpWithBlinksTest::RunTest(const FString&)
+{
+	using namespace CataclysmMinionLeashTest;
+
+	constexpr float Step = UCataclysmRegeneration::StepSeconds;
+	constexpr float BlinkCm = 12.0f * M;
+	constexpr int32 StepsPerBlink = 4;
+	constexpr double WithinSeconds = 5.0;
+	constexpr int32 MostSteps = 40;
+
+	UWorld* World = MakeWorldThatHasBegunPlay();
+	ON_SCOPE_EXIT { World->DestroyWorld(false); };
+	const FTravelLeashed Leashed = SpawnTravelLeashed(*this, World, -25.0f);
+	if (!Leashed.IsComplete())
+	{
+		return false;
+	}
+	const float Walk = Leashed.PlayerWalk();
+	if (!TestEqual(TEXT("set-up: the player walks at 400 cm/s, the figure N was chosen from"), Walk, 400.0f, 0.01f))
+	{
+		return false;
+	}
+
+	const double Start = World->GetTimeSeconds();
+	UCataclysmMovement::SampleStep(Leashed.Player);
+	Leashed.Brain->Think();
+	if (!TestTrue(TEXT("set-up: 25 m behind, the Imp walks back"), Leashed.Brain->IsReturningToCommander()))
+	{
+		return false;
+	}
+
+	double ClosedAfter = -1.0;
+	float LastTravel = 0.0f;
+	float LastSpeed = 0.0f;
+	for (int32 Index = 1; Index <= MostSteps; ++Index)
+	{
+		World->TimeSeconds += Step;
+		Leashed.MovePlayer(Walk * Step, /*bRelocated=*/false);
+		if (Index % StepsPerBlink == 0)
+		{
+			Leashed.MovePlayer(BlinkCm, /*bRelocated=*/true);
+		}
+		UCataclysmMovement::SampleStep(Leashed.Player);
+
+		LastTravel = ACataclysmEnemyController::CommanderTravelSpeedCmPerSecond(Leashed.Player);
+		LastSpeed = Leashed.MinionSpeed();
+		const double PlayerX = Leashed.Player->GetActorLocation().X;
+		Leashed.PutMinionAtX(FMath::Min(PlayerX, Leashed.Minion->GetActorLocation().X + LastSpeed * Step));
+
+		Leashed.Brain->Think();
+		if (!Leashed.Brain->IsReturningToCommander())
+		{
+			ClosedAfter = World->GetTimeSeconds() - Start;
+			break;
+		}
+	}
+
+	AddInfo(FString::Printf(TEXT("Closed to 10 m after %.2f s (-1 for never in %d steps); the player's travel speed "
+								 "then %.0f cm/s, the Imp's speed %.0f cm/s, %.1f m apart."),
+							ClosedAfter, MostSteps, LastTravel, LastSpeed, Leashed.MetresApartFromPlayer()));
+	TestTrue(TEXT("**the Imp closes to within 10 m of a player who keeps blinking**"), ClosedAfter >= 0.0);
+	TestTrue(FString::Printf(TEXT("**within %.0f s (it took %.2f s)**"), WithinSeconds, ClosedAfter),
+			 ClosedAfter >= 0.0 && ClosedAfter <= WithinSeconds);
+	TestEqual(TEXT("and the travel speed it was measured from is 16 m/s: 4 m walked and 12 m blinked each second"),
+			  LastTravel, 1600.0f, 1.0f);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmMinionLeashWalkingPlayerControlTest,
+	"Cataclysm.MinionLeash.AWalkingPlayerGivesAReturningMinionExactlyOneAndAHalfTimesItsWalk",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * CONTROL for the two above. A player walking at its own walking speed for 3 s, sampled every 0.25 s: its travel speed
+ * reads its walk, and an Imp walking back walks at exactly 1.5 times the walk at every step, as before the reopening. A
+ * second Imp 5 m from the player, not walking back, walks at 1.25 times the walk: a walking player's travel speed is not
+ * above its walk.
+ */
+bool FCataclysmMinionLeashWalkingPlayerControlTest::RunTest(const FString&)
+{
+	using namespace CataclysmMinionLeashTest;
+
+	constexpr float Step = UCataclysmRegeneration::StepSeconds;
+
+	UWorld* World = MakeWorldThatHasBegunPlay();
+	ON_SCOPE_EXIT { World->DestroyWorld(false); };
+	const FTravelLeashed Leashed = SpawnTravelLeashed(*this, World, -25.0f);
+	if (!Leashed.IsComplete())
+	{
+		return false;
+	}
+	const float Walk = Leashed.PlayerWalk();
+
+	UCataclysmMovement::SampleStep(Leashed.Player);
+	Leashed.Brain->Think();
+	if (!TestTrue(TEXT("set-up: 25 m behind, the Imp walks back"), Leashed.Brain->IsReturningToCommander()))
+	{
+		return false;
+	}
+
+	int32 StepsAtOneAndAHalf = 0;
+	constexpr int32 Steps = 12;
+	float Travel = 0.0f;
+	for (int32 Index = 1; Index <= Steps; ++Index)
+	{
+		World->TimeSeconds += Step;
+		Leashed.MovePlayer(Walk * Step, /*bRelocated=*/false);
+		UCataclysmMovement::SampleStep(Leashed.Player);
+		Leashed.Brain->Think();
+		Travel = ACataclysmEnemyController::CommanderTravelSpeedCmPerSecond(Leashed.Player);
+		if (Leashed.Brain->IsReturningToCommander() && FMath::IsNearlyEqual(Leashed.MinionSpeed(), Walk * 1.5f, 0.01f))
+		{
+			++StepsAtOneAndAHalf;
+		}
+	}
+	TestEqual(TEXT("the walking player's travel speed is its walk"), Travel, Walk, 0.01f);
+	TestEqual(TEXT("**the returning Imp walked at exactly 1.5 times the walk at every one of the 12 steps**"),
+			  StepsAtOneAndAHalf, Steps);
+
+	ACataclysmMinion* Near = ACataclysmMinion::Spawn(
+		Leashed.Player, Leashed.Player->GetActorLocation() - FVector(5.0f * M, 0.0f, 0.0f), /*Lifetime=*/60.0f,
+		/*bBurns=*/false, TEXT("Imp"));
+	ACataclysmEnemyController* NearBrain = Near ? Cast<ACataclysmEnemyController>(Near->GetController()) : nullptr;
+	if (!TestNotNull(TEXT("set-up: a second Imp with a brain 5 m from the player"), NearBrain))
+	{
+		return false;
+	}
+	NearBrain->Think();
+	TestFalse(TEXT("set-up: 5 m off, the second Imp is not walking back"), NearBrain->IsReturningToCommander());
+	Near->RefreshWalkSpeed();
+	TestEqual(TEXT("**and it walks at 1.25 times the walk**"), Near->GetCharacterMovement()->MaxWalkSpeed, Walk * 1.25f,
+			  0.01f);
 	return true;
 }
 

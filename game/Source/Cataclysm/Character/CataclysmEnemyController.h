@@ -788,12 +788,29 @@ public:
 	static float LeashResumeCm();
 
 	/**
-	 * How fast a returning minion walks, as a share of its commander's walking speed: `Cataclysm.MinionLeash.ReturnSpeedShare`,
-	 * 1.5. THE OWNER, 2026-12-02 (issue #3039): "They should just stop what they're doing and run a little faster to catch
-	 * up"; 1.5 is the coordinating session's figure for "a little faster". Back at
-	 * `UCataclysmCommand::CommandedWalkSpeedShareOfCommander`, 1.25, once it resumes.
+	 * How fast a returning minion walks, as a share of the GREATER of its commander's walking speed and its commander's
+	 * travel speed (`CommanderTravelSpeedCmPerSecond`): `Cataclysm.MinionLeash.ReturnSpeedShare`, 1.5. THE OWNER,
+	 * 2026-12-02 (issue #3039): "They should just stop what they're doing and run a little faster to catch up"; 1.5 is
+	 * the coordinating session's figure for "a little faster". Of the travel speed since the issue was reopened the same
+	 * day ("I was able to constantly outrun them by just using my movement ability"), the coordinating session's ruling.
+	 * Back at `UCataclysmCommand::CommandedWalkSpeedShareOfCommander` of the walk, 1.25, once it resumes, but only
+	 * while the commander's travel speed is not above its walk; see `UCataclysmCommand::CommandedWalkSpeedCmPerSecond`.
 	 */
 	static float LeashReturnSpeedShare();
+
+	/**
+	 * The window over which a commander's travel speed is measured, in seconds: `Cataclysm.MinionLeash.TravelWindowSeconds`,
+	 * 3, the coordinating session's figure (issue #3039). Held above nought and to at most
+	 * `UCataclysmAbilitySystemComponent::LongestTravelWindowSeconds`.
+	 */
+	static float LeashTravelWindowSeconds();
+
+	/**
+	 * How fast `Commander` has travelled over `LeashTravelWindowSeconds`, in centimetres a second, blinks and dashes
+	 * included: `UCataclysmAbilitySystemComponent::TravelSpeedCmPerSecond` on its ability system. Nought for a commander
+	 * with no ability system of this project's, which nothing then samples. Issue #3039.
+	 */
+	static float CommanderTravelSpeedCmPerSecond(const AActor* Commander);
 
 	/**
 	 * How many times this brain, guiding the player for the floor rule, was refused a move to the exit with and without
@@ -1025,8 +1042,9 @@ private:
 	/**
 	 * The leash, issue #2998. For a minion that walks and has a commander (a summon, a thrall, a permanent raise; not a
 	 * gadget, which stays where it is put): past `LeashBreakCm` it drops its target and any wind-up or charge and walks
-	 * back, noticing nobody, until within `LeashResumeCm`, walking at `LeashReturnSpeedShare` of its commander's speed
-	 * meanwhile. One log line when it breaks off and when it resumes.
+	 * back, noticing nobody, until within `LeashResumeCm`, walking at `LeashReturnSpeedShare` of the greater of its
+	 * commander's walking and travel speeds meanwhile. One log line when it breaks off, naming the speed it was given
+	 * and its commander's travel speed, and one when it resumes.
 	 *
 	 * IT IS NEVER PLACED BESIDE ITS COMMANDER. The owner, 2026-12-02 (issue #3039): "I don't want the minion leash to
 	 * teleport your minions to you." Until then a minion 40 m behind, or one no nearer for 3 s, was placed there.

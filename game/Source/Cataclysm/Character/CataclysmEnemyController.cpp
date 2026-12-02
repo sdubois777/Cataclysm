@@ -2,6 +2,8 @@
 
 #include "Character/CataclysmEnemyController.h"
 #include "UObject/ObjectKey.h"
+#include "AbilitySystem/CataclysmAbilitySystemComponent.h"
+#include "GameFramework/Character.h"
 #include "AbilitySystem/CataclysmSkillEffects.h"
 #include "AbilitySystem/CataclysmCastEffect.h"
 // For announcing a creature's ability as a skill used. Issue #41, slice 4.
@@ -1857,13 +1859,33 @@ static TAutoConsoleVariable<float> CVarMinionLeashResumeMetres(
 	ECVF_Default);
 static TAutoConsoleVariable<float> CVarMinionLeashReturnSpeedShare(
 	TEXT("Cataclysm.MinionLeash.ReturnSpeedShare"), 1.5f,
-	TEXT("How fast a returning minion walks, as a share of its commander's walking speed. The coordinating session's figure "
-		 "for the owner's \"a little faster\", issue #3039."),
+	TEXT("How fast a returning minion walks, as a share of the greater of its commander's walking speed and its "
+		 "commander's travel speed over Cataclysm.MinionLeash.TravelWindowSeconds. The coordinating session's figure for "
+		 "the owner's \"a little faster\", issue #3039."),
+	ECVF_Default);
+static TAutoConsoleVariable<float> CVarMinionLeashTravelWindowSeconds(
+	TEXT("Cataclysm.MinionLeash.TravelWindowSeconds"), 3.0f,
+	TEXT("The seconds over which a commander's travel speed, blinks and dashes included, is measured for the minion "
+		 "leash. The coordinating session's figure, issue #3039."),
 	ECVF_Default);
 
 float ACataclysmEnemyController::LeashReturnSpeedShare()
 {
 	return FMath::Max(0.0f, CVarMinionLeashReturnSpeedShare.GetValueOnAnyThread());
+}
+
+float ACataclysmEnemyController::LeashTravelWindowSeconds()
+{
+	// ABOVE NOUGHT, so the speed is always a measurement, and NO LONGER THAN THE STEPS ARE KEPT.
+	return FMath::Clamp(CVarMinionLeashTravelWindowSeconds.GetValueOnAnyThread(), 0.25f,
+						UCataclysmAbilitySystemComponent::LongestTravelWindowSeconds);
+}
+
+float ACataclysmEnemyController::CommanderTravelSpeedCmPerSecond(const AActor* Commander)
+{
+	const UCataclysmAbilitySystemComponent* Abilities =
+		Cast<const UCataclysmAbilitySystemComponent>(UCataclysmTargeting::AbilitySystemOf(Commander));
+	return Abilities ? Abilities->TravelSpeedCmPerSecond(LeashTravelWindowSeconds()) : 0.0f;
 }
 
 float ACataclysmEnemyController::LeashBreakCm()
@@ -1905,8 +1927,17 @@ bool ACataclysmEnemyController::LeashToCommander(ACataclysmCharacterBase* Driven
 			Charger->CancelCharge();
 		}
 		DismissWindUpMarker();
-		UE_LOG(LogCataclysm, Log, TEXT("Minion leash: %s is %.1f m from %s, past %.0f m, and walks back."),
-			   *Driven->GetName(), Distance / 100.0f, *Commander->GetName(), LeashBreakCm() / 100.0f);
+		// THE SPEED IT IS GIVEN, read after the flag is set so it is the returning speed, and what it was measured from.
+		// The given speed is recomputed every frame while it walks back (`RefreshWalkSpeed`); this is its first.
+		const ACharacter* Walker = Cast<ACharacter>(Commander);
+		const float CommanderWalk = Walker && Walker->GetCharacterMovement() ? Walker->GetCharacterMovement()->MaxWalkSpeed
+																			  : 0.0f;
+		UE_LOG(LogCataclysm, Log,
+			   TEXT("Minion leash: %s is %.1f m from %s, past %.0f m, and walks back at %.1f m/s; %s travelled %.1f m/s "
+					"over the last %.1f s and walks at %.1f m/s."),
+			   *Driven->GetName(), Distance / 100.0f, *Commander->GetName(), LeashBreakCm() / 100.0f,
+			   UCataclysmCommand::CommandedWalkSpeedCmPerSecond(Driven) / 100.0f, *Commander->GetName(),
+			   CommanderTravelSpeedCmPerSecond(Commander) / 100.0f, LeashTravelWindowSeconds(), CommanderWalk / 100.0f);
 	}
 	else if (Distance <= LeashResumeCm())
 	{
