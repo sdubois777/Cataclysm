@@ -4782,6 +4782,14 @@ private:
 	/** Obsidian Sarcophagi: this arena's coffins, placed where a new arena is populated. */
 	void PlaceTheSarcophagi();
 
+	/**
+	 * Obsidian Sarcophagi's guards, issue #2996: `ObsidianSarcophagiGuardsPerCoffin` of the floor's own kinds around
+	 * each coffin, at Common, on floor cells within `ObsidianSarcophagiRadiusCm`, each one of the floor's creatures.
+	 * The kinds and the cells are taken in order, never at random, so a load builds the same floor. Run where the
+	 * floor's population is spawned, after it, and not on a Horde arena. Returns how many it placed.
+	 */
+	int32 RaiseTheSarcophagusGuards(const struct FCataclysmFloorPopulation& Population);
+
 	/** Every coffin and its zone destroyed and forgotten. */
 	void ForgetTheSarcophagi();
 

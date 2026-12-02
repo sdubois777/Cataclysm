@@ -2567,6 +2567,8 @@ int32 ACataclysmDungeonGameMode::PopulateFloor()
 				++Spawned;
 			}
 		}
+		// AND OBSIDIAN SARCOPHAGI'S GUARDS, AFTER THE FLOOR'S OWN, as the floor's creatures. Issue #2996.
+		Spawned += RaiseTheSarcophagusGuards(Population);
 		WaveSpawned = Spawned;
 
 		// AND A BARRIER WHOSE SECTION HOLDS NO CREATURE OPENS AT ONCE, now that every creature stands and carries its
@@ -6298,6 +6300,72 @@ void ACataclysmDungeonGameMode::PlaceTheSarcophagi()
 	RefreshFloorModifierPanel();
 }
 
+int32 ACataclysmDungeonGameMode::RaiseTheSarcophagusGuards(const FCataclysmFloorPopulation& Population)
+{
+	using Effects = UCataclysmDungeonModifierEffects;
+
+	if (!CurrentFloor || !CurrentFloor->IsBuilt() || FloorBrief.bWaveWalksIn || Population.Enemies.IsEmpty()
+		|| !FloorBrief.Modifiers.Contains(FName(Effects::ObsidianSarcophagiKey)))
+	{
+		return 0;
+	}
+
+	// THE FLOOR'S OWN KINDS BUT ITS KEEPER, as Luxury Hoarders' guards are drawn; no Gatekeeper stands guard at Common.
+	TArray<FCataclysmEnemyPlacement> Kinds;
+	for (const FCataclysmEnemyPlacement& Placement : Population.Enemies)
+	{
+		if (Placement.Creature != ECataclysmDungeonCreature::Gatekeeper)
+		{
+			Kinds.Add(Placement);
+		}
+	}
+	if (Kinds.IsEmpty())
+	{
+		return 0;
+	}
+
+	int32 Raised = 0;
+	for (const FSarcophagus& One : Sarcophagi)
+	{
+		const ACataclysmEnemyCharacter* Coffin = One.Coffin.Get();
+		if (!IsValid(Coffin))
+		{
+			continue;
+		}
+		// THE FLOOR CELLS AROUND IT, within the coffin's own zone: Necrotic Bloom's picker, whose reach is that zone's.
+		static_assert(Effects::NecroticBloomWaveWithinCm == Effects::ObsidianSarcophagiRadiusCm,
+					  "The guards stand where Necrotic Bloom's waves do, which is inside the coffin's zone.");
+		const TArray<FIntPoint> Cells = NecroticBloomWaveCells(*CurrentFloor, Coffin->GetActorLocation());
+		if (Cells.IsEmpty())
+		{
+			continue;
+		}
+		for (int32 Guard = 0; Guard < Effects::ObsidianSarcophagiGuardsPerCoffin; ++Guard)
+		{
+			// IN ORDER, NEVER AT RANDOM, so a load builds the same floor: the floor's kinds in turn, its cells in turn.
+			FCataclysmEnemyPlacement Placement = Kinds[(Raised + Guard) % Kinds.Num()];
+			Placement.Cell = Cells[Guard % Cells.Num()];
+			ACataclysmEnemyCharacter* Enemy =
+				SpawnPlacedCreature(Placement, FloorBrief.SightRadiusMultiplier, Effects::ObsidianSarcophagiGuardRung);
+			if (!Enemy)
+			{
+				continue;
+			}
+			Enemy->FloorSection = FloorSections.SectionOf(CurrentFloor->GetPlan(), Placement.Cell);
+			FloorEnemies.Add(Enemy);
+			CurrentWave.Add(Enemy);
+			if (!bKeptTheArena)
+			{
+				UCataclysmBoneGiants::NoteStartedWith(Enemy);
+			}
+			++Raised;
+		}
+	}
+	UE_LOG(LogCataclysm, Log, TEXT("Obsidian Sarcophagi: %d guard(s) placed around %d coffin(s) on floor %d"), Raised,
+		   Sarcophagi.Num(), FloorNumber);
+	return Raised;
+}
+
 void ACataclysmDungeonGameMode::StepObsidianSarcophagi(ACataclysmPlayerCharacter* Player)
 {
 	using Effects = UCataclysmDungeonModifierEffects;
@@ -6368,17 +6436,38 @@ void ACataclysmDungeonGameMode::NoteDeathForObsidianSarcophagi(const FCataclysmD
 		return;
 	}
 
+	// THE NEAREST COFFIN WITHIN `ObsidianSarcophagiDeathCountRadiusCm`, about 20 m since issue #2996, AND ONLY IT:
+	// coffins stand 20 m apart, so a death between two would otherwise count for both.
+	const FSarcophagus* Nearest = nullptr;
+	float NearestCm = Effects::ObsidianSarcophagiDeathCountRadiusCm;
+	for (const FSarcophagus& One : Sarcophagi)
+	{
+		const ACataclysmEnemyCharacter* Coffin = One.Coffin.Get();
+		if (!IsValid(Coffin))
+		{
+			continue;
+		}
+		const float Cm = static_cast<float>(FVector::Dist2D(Coffin->GetActorLocation(), Notice.Location));
+		if (Cm <= NearestCm)
+		{
+			Nearest = &One;
+			NearestCm = Cm;
+		}
+	}
+
 	bool bChanged = false;
 	for (FSarcophagus& One : Sarcophagi)
 	{
 		ACataclysmEnemyCharacter* Coffin = One.Coffin.Get();
-		if (!IsValid(Coffin)
-			|| FVector::Dist2D(Coffin->GetActorLocation(), Notice.Location) > Effects::ObsidianSarcophagiRadiusCm)
+		if (&One != Nearest)
 		{
 			continue;
 		}
 		++One.Deaths;
 		bChanged = true;
+		// ONE LINE A COUNTED DEATH, issue #2996: the play-test could not tell whether the count kept the lord in.
+		UE_LOG(LogCataclysm, Log, TEXT("Obsidian Sarcophagi: a death %.1f m from a coffin on floor %d counted, %d of %d"),
+			   NearestCm / 100.0f, FloorNumber, One.Deaths, Effects::ObsidianSarcophagiDeathsForTheLord);
 		if (!Effects::ObsidianSarcophagiLordIsDue(One.Deaths, One.bLordCame))
 		{
 			continue;

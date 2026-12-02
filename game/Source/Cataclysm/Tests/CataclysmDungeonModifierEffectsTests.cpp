@@ -33273,7 +33273,11 @@ bool FCataclysmCoffinsLordTest::RunTest(const FString& Parameters)
 	}
 	ACataclysmEnemyCharacter* Stranger = SpawnImpWithHealth(World, Beside, 100.0f);
 	if (!TestNotNull(TEXT("an Imp not of the floor"), Stranger) || !KillIt(*this, Player, Stranger)
-		|| !KillOneOfTheFloors(Mode->CurrentFloor->EntranceWorld() + FVector(0.0f, 0.0f, 100.0f), /*bPays=*/true))
+		// BEYOND 20 M OF BOTH COFFINS, on the side away from the other: the entrance served until issue #2996 widened
+		// the reach to 20 m, and the entrance is only 20 m from a coffin.
+		|| !KillOneOfTheFloors(CoffinAt + (CoffinAt - Mode->SarcophagiNow()[1]->GetActorLocation()).GetSafeNormal2D()
+								   * (Effects::ObsidianSarcophagiDeathCountRadiusCm + 300.0f),
+							   /*bPays=*/true))
 	{
 		return false;
 	}
@@ -33366,6 +33370,176 @@ namespace CataclysmDungeonModifierEffectsTest
 		UCataclysmSkillEffects::ApplyHit(Player.Character, Victim, 100000.0f);
 		return Test.TestTrue(TEXT("the blow killed it"), UCataclysmSkillEffects::IsDead(Victim));
 	}
+}
+
+// EACH COFFIN COMES WITH EIGHT OF THE FLOOR'S CREATURES AROUND IT (issue #2996, the owner, 2026-11-28: "let's just
+// guarantee it comes with enemies around it"): within the coffin's zone, at Common, each one of the floor's creatures.
+// Prints "COFFIN GUARDS".
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmCoffinGuardsTest,
+	"Cataclysm.DungeonModifierEffects.EachCoffinComesWithEightOfTheFloorsCreaturesAroundIt",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmCoffinGuardsTest::RunTest(const FString& Parameters)
+{
+	using namespace CataclysmDungeonModifierEffectsTest;
+	using Effects = UCataclysmDungeonModifierEffects;
+
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a test world was created"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+
+	const FPossessedPlayer Player(World);
+	ACataclysmDungeonGameMode* Mode = ACoffinFloor(*this, World, Player, {CoffinsRow}, /*bClear=*/false);
+	if (!Mode || !TestEqual(TEXT("two coffins"), Mode->SarcophagiNow().Num(), Effects::ObsidianSarcophagiPerFloor))
+	{
+		return false;
+	}
+
+	TArray<FString> Each;
+	for (const ACataclysmEnemyCharacter* Coffin : Mode->SarcophagiNow())
+	{
+		int32 Around = 0;
+		for (const ACataclysmEnemyCharacter* One : Mode->FloorEnemies)
+		{
+			Around += IsValid(One) && One->RarityStep == Effects::ObsidianSarcophagiGuardRung
+				&& FVector::Dist2D(One->GetActorLocation(), Coffin->GetActorLocation())
+					   <= Effects::ObsidianSarcophagiRadiusCm + 1.0f ? 1 : 0;
+		}
+		Each.Add(FString::FromInt(Around));
+		TestTrue(FString::Printf(TEXT("**at least %d of the floor's creatures at Common within its zone (%d)**"),
+								 Effects::ObsidianSarcophagiGuardsPerCoffin, Around),
+				 Around >= Effects::ObsidianSarcophagiGuardsPerCoffin);
+	}
+	AddInfo(FString::Printf(TEXT("COFFIN GUARDS: %s around the coffins; %d of the floor's creatures in all"),
+							*FString::Join(Each, TEXT(" and ")), Mode->FloorEnemies.Num()));
+	TestEqual(TEXT("the guards are as many as a lord takes"), Effects::ObsidianSarcophagiGuardsPerCoffin,
+			  Effects::ObsidianSarcophagiDeathsForTheLord);
+	return true;
+}
+
+// A DEATH FIFTEEN METRES FROM A COFFIN COUNTS TOWARD ITS LORD, AND A DEATH NEARER THE OTHER COUNTS FOR THAT ONE ONLY
+// (issue #2996, the owner, 2026-11-28: "make the range closer to 20m"). Deaths were counted within the coffin's 6 m zone
+// until then. A death beyond 20 m of both counts for neither. Prints "COFFIN REACH".
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmCoffinReachTest,
+	"Cataclysm.DungeonModifierEffects.ADeathWithinTwentyMetresCountsForTheNearestCoffinOnly",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmCoffinReachTest::RunTest(const FString& Parameters)
+{
+	using namespace CataclysmDungeonModifierEffectsTest;
+	using Effects = UCataclysmDungeonModifierEffects;
+
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a test world was created"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+
+	const FPossessedPlayer Player(World);
+	ACataclysmDungeonGameMode* Mode = ACoffinFloor(*this, World, Player, {CoffinsRow}, /*bClear=*/true);
+	if (!Mode || !TestEqual(TEXT("two coffins"), Mode->SarcophagiNow().Num(), 2))
+	{
+		return false;
+	}
+	ACataclysmEnemyCharacter* First = Mode->SarcophagiNow()[0];
+	ACataclysmEnemyCharacter* Second = Mode->SarcophagiNow()[1];
+	const FVector FirstAt = First->GetActorLocation();
+	const FVector SecondAt = Second->GetActorLocation();
+	const FVector AwayFromSecond = (FirstAt - SecondAt).GetSafeNormal2D();
+
+	const auto KillOneOfTheFloorsAt = [&](const FVector& Where)
+	{
+		ACataclysmEnemyCharacter* Victim = SpawnImpWithHealth(World, Where, 100.0f);
+		if (!TestNotNull(TEXT("an Imp to kill"), Victim))
+		{
+			return false;
+		}
+		Victim->bDiesUnpaid = false;
+		Mode->FloorEnemies.Add(Victim);
+		return KillIt(*this, Player, Victim);
+	};
+
+	// FIFTEEN METRES FROM THE FIRST, ON THE SIDE AWAY FROM THE SECOND: beyond the zone, within the reach.
+	const FVector Fifteen = FirstAt + AwayFromSecond * 1500.0f;
+	// NINE METRES FROM THE SECOND, TOWARD THE FIRST: nearer the second, and within 20 m of the first too when the two
+	// stand under 29 m apart.
+	const FVector NearerTheSecond = SecondAt - AwayFromSecond * 900.0f;
+	// BEYOND THE REACH OF BOTH.
+	const FVector OutOfReach = FirstAt + AwayFromSecond * (Effects::ObsidianSarcophagiDeathCountRadiusCm + 300.0f);
+	if (!KillOneOfTheFloorsAt(Fifteen) || !KillOneOfTheFloorsAt(NearerTheSecond) || !KillOneOfTheFloorsAt(OutOfReach))
+	{
+		return false;
+	}
+
+	AddInfo(FString::Printf(TEXT("COFFIN REACH: coffins %.0f m apart; the first counted %d, the second %d"),
+							FVector::Dist2D(FirstAt, SecondAt) / 100.0f, Mode->SarcophagusDeathsBeside(First),
+							Mode->SarcophagusDeathsBeside(Second)));
+	TestEqual(TEXT("**a death 15 m from the first counts for it**"), Mode->SarcophagusDeathsBeside(First), 1);
+	TestEqual(TEXT("**a death nearer the second counts for the second only**"), Mode->SarcophagusDeathsBeside(Second), 1);
+	TestTrue(TEXT("CONTROL: the reach is wider than the coffin's zone"),
+			 Effects::ObsidianSarcophagiDeathCountRadiusCm > Effects::ObsidianSarcophagiRadiusCm);
+	TestEqual(TEXT("the reach is 20 m"), Effects::ObsidianSarcophagiDeathCountRadiusCm, 2000.0f, 0.001f);
+	return true;
+}
+
+// EIGHT DEATHS BY A MINION'S DAMAGE BESIDE A COFFIN LET ITS LORD OUT, AS THE PLAYER'S OWN DO (issue #2996: "whoever
+// killed them"). Prints "COFFIN MINION".
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmCoffinMinionTest,
+	"Cataclysm.DungeonModifierEffects.EightDeathsByAMinionBesideACoffinLetItsLordOut",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmCoffinMinionTest::RunTest(const FString& Parameters)
+{
+	using namespace CataclysmDungeonModifierEffectsTest;
+	using Effects = UCataclysmDungeonModifierEffects;
+
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a test world was created"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+
+	const FPossessedPlayer Player(World);
+	ACataclysmDungeonGameMode* Mode = ACoffinFloor(*this, World, Player, {CoffinsRow}, /*bClear=*/true);
+	if (!Mode || !TestEqual(TEXT("two coffins"), Mode->SarcophagiNow().Num(), 2))
+	{
+		return false;
+	}
+	ACataclysmEnemyCharacter* Coffin = Mode->SarcophagiNow()[0];
+	const FVector Beside = Coffin->GetActorLocation() + FVector(300.0f, 0.0f, 0.0f);
+	ACataclysmMinion* Minion = ACataclysmMinion::Spawn(Player.Character, Beside + FVector(0.0f, 200.0f, 0.0f),
+													   /*Lifetime=*/60.0f, /*bBurns=*/false);
+	if (!TestNotNull(TEXT("set-up: a minion of the player's"), Minion))
+	{
+		return false;
+	}
+
+	int32 KilledByTheMinion = 0;
+	for (int32 Which = 0; Which < Effects::ObsidianSarcophagiDeathsForTheLord; ++Which)
+	{
+		ACataclysmEnemyCharacter* Victim = SpawnImpWithHealth(World, Beside, 100.0f);
+		if (!TestNotNull(TEXT("an Imp to kill"), Victim))
+		{
+			return false;
+		}
+		Victim->bDiesUnpaid = false;
+		Mode->FloorEnemies.Add(Victim);
+		UCataclysmSkillEffects::ReduceHealthDirectly(Minion, Victim, 1000000.0f);
+		KilledByTheMinion += UCataclysmSkillEffects::IsDead(Victim) ? 1 : 0;
+	}
+
+	AddInfo(FString::Printf(TEXT("COFFIN MINION: %d killed by the minion; %d counted; the lord came %s"),
+							KilledByTheMinion, Mode->SarcophagusDeathsBeside(Coffin),
+							Mode->SarcophagusLordCame(Coffin) ? TEXT("yes") : TEXT("no")));
+	TestEqual(TEXT("set-up: the minion killed each one"), KilledByTheMinion, Effects::ObsidianSarcophagiDeathsForTheLord);
+	TestEqual(TEXT("each counted"), Mode->SarcophagusDeathsBeside(Coffin), Effects::ObsidianSarcophagiDeathsForTheLord);
+	TestTrue(TEXT("**the lord came**"), Mode->SarcophagusLordCame(Coffin));
+	return true;
 }
 
 // THE FIGURES: TWO PORTALS, 600 CM, ONE CREATURE EVERY TEN SECONDS WHILE FEWER THAN FOUR OF ITS OWN STAND.

@@ -3792,9 +3792,19 @@ public:
 	 *   coffin, deals `ObsidianSarcophagiDamageMorePercent` more, once however many coffins are near, and
 	 *   holds `ObsidianSarcophagiResistancePoints` more all-resistance. With a Trial of Endurance run out as
 	 *   well that is (own + the points) x 2: the coffin's bonus is a resistance the creature holds.
-	 * - `ObsidianSarcophagiDeathsForTheLord` PAID DEATHS of the floor's creatures within the radius of a
-	 *   coffin, whoever killed them, let its Vampire Lord out, once a coffin, beside it. The coffin goes on
-	 *   granting.
+	 * - `ObsidianSarcophagiDeathsForTheLord` PAID DEATHS of the floor's creatures within
+	 *   `ObsidianSarcophagiDeathCountRadiusCm` of a coffin, whoever killed them, let its Vampire Lord out, once a
+	 *   coffin, beside it. The coffin goes on granting. A death counts for the NEAREST coffin within that reach only.
+	 * - EACH COFFIN COMES WITH `ObsidianSarcophagiGuardsPerCoffin` OF THE FLOOR'S CREATURES around it, within
+	 *   `ObsidianSarcophagiRadiusCm`, so its lord can always be earned. Not on a Horde arena, whose waves walk in.
+	 *
+	 * THE OWNER, 2026-11-28 (issue #2996), after a play-test in which the lord never came: "I'm guessing it's because
+	 * there aren't 8 enemies near them. Probably need to increase the range that triggers." and "let's just guarantee
+	 * it comes with enemies around it and make the range closer to 20m". The coordinating session read "the range" as
+	 * the counting range; the bonus zone stays at 6 m. Until then deaths were counted within the bonus zone, 6 m.
+	 * The guards' rung (Common), their number (the deaths a lord takes) and the nearest-coffin rule are the coordinating
+	 * session's judgements, 2026-12-02: coffins stand `EternalChorusApartCm` (20 m) apart, so without it one death
+	 * could count for two.
 	 * - NO VAMPIRE LORD CREATURE EXISTS. What comes is Demon Prince's stand-in: a creature of the floor's own
 	 *   kinds at `DemonPrinceRung`, "Vampire Lord" under its bar, seeing across the floor, one of the floor's
 	 *   creatures and paying normally, until the project owner names a creature for it.
@@ -7185,6 +7195,16 @@ public:
 	static constexpr float ObsidianSarcophagiResistancePoints = 15.0f;
 	static constexpr int32 ObsidianSarcophagiDeathsForTheLord = 8;
 	static constexpr int32 ObsidianSarcophagiLordRung = DemonPrinceRung;
+
+	/** How far from a coffin a death counts toward its lord: about 20 m, the owner's ruling of 2026-11-28 (#2996). */
+	static constexpr float ObsidianSarcophagiDeathCountRadiusCm = 2000.0f;
+
+	/** The floor's creatures placed around each coffin, at Common: enough for its lord. Issue #2996, a judgement. */
+	static constexpr int32 ObsidianSarcophagiGuardsPerCoffin = ObsidianSarcophagiDeathsForTheLord;
+	static constexpr int32 ObsidianSarcophagiGuardRung = 0;
+
+	static_assert(ObsidianSarcophagiDeathCountRadiusCm > ObsidianSarcophagiRadiusCm,
+				  "The owner widened the reach a death counts in, beyond the zone the coffin grants in.");
 
 	static_assert(
 		ObsidianSarcophagiPerFloor > 0 && ObsidianSarcophagiPerHordeArena > 0 && ObsidianSarcophagiRadiusCm > 0.0f
