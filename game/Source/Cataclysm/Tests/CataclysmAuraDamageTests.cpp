@@ -414,7 +414,10 @@ bool FCataclysmAuraDamageLivingPyreRowTest::RunTest(const FString& Parameters)
 // over the whole cast, as Living Pyre does. Pyroclasm, Annihilator and Bladestorm spin for 3 s striking every 0.5 s, a
 // swing at the press and six after it (`UCataclysmStrikeSkill::RepeatsInTheSpin`), so their rows state 57.14% a swing:
 // seven come to 399.98. Until then each swing took the slot's 400%, about 3,100% a cast with Pyroclasm's closing hit.
-// The closing 300% that Pyroclasm's and Annihilator's sentences state is their own, and is kept.
+// The closing 300% that Pyroclasm's and Annihilator's sentences state is their own, and is kept: A JUDGEMENT, kept by
+// the coordinating session on 2026-12-02, which makes a cast about 700% for Pyroclasm and Annihilator and 400% for
+// Bladestorm, against Requiem's 375% to 500% (250%, 1% more for each Fervour spent, 50 to 100 Fervour on a 100-point
+// bar; at most 700%).
 //
 // THE CAST IS MEASURED, NOT ADDED UP. Each test spins the generated row's own spin -- its radius, duration, interval,
 // closing hit and Damage Percent -- on the clock, past its end, and reads the health one enemy 2 m away lost. THE

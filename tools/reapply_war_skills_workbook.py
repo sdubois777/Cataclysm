@@ -191,6 +191,9 @@ ROWS: tuple[WarRow, ...] = (
     # that each tick takes the slot's figure): spread over the whole cast as Living Pyre's 66.67% a pulse is over its six.
     # A 3 s spin at 0.5 s swings at once and six times after (`UCataclysmStrikeSkill::RepeatsInTheSpin`). The cell held
     # 300 until 2026-11-28 and was emptied then; this writes it only from empty.
+    # A JUDGEMENT, KEPT BY THE COORDINATING SESSION ON 2026-12-02: the swings share the 400% and the closing hit keeps
+    # its own 300%, so a cast is about 700% for Pyroclasm and Annihilator and 400% for Bladestorm, against Requiem's
+    # 375% to 500% (250%, 1% more for each Fervour spent, 50 to 100 Fervour on a 100-point bar; at most 700%).
     WarRow("Greataxe", "Ultimate", "Strike",
            "Radius=3.5; Angle=360; Duration=3; Interval=0.5; Ailment=Bleed; FinalHitPercent=300; ArmourRemoved=5; "
            "ArmourRemovedDuration=6; ArmourRemovedCap=0", needs=("W3",), damage=(None, 57.14)),

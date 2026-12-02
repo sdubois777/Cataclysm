@@ -657,14 +657,14 @@ namespace
 	{
 		/** Added to the hit beside the weapon's part. */
 		float Added = 0.0f;
-		/** Joins the blow's increases bucket, a fraction: a gear implicit's increases, the Wand's and the Staff's. */
+		/** Joins the blow's increases bucket, a fraction: the spell damage increases that stand alone. */
 		float WholeHitIncreases = 0.0f;
 	};
 
 	/**
 	 * `UCataclysmSkillEffects::SpellDamageOf` split in two by
 	 * `UCataclysmAbilitySystemComponent::SpellDamagePartsForSkill`. THE SAME ADDED FIGURE AS `SpellDamageOf` FOR A LINE
-	 * HOLDING NO IMPLICIT INCREASE, and nought and nought for a source without the combat set, as there. An ability
+	 * HOLDING NO INCREASE THAT STANDS ALONE, and nought and nought for a source without the combat set, as there. An ability
 	 * system this project did not make records no line, so its attribute is the added part and nothing raises the
 	 * whole hit.
 	 */
@@ -735,8 +735,8 @@ float UCataclysmSkillEffects::SkillHitWithNoTarget(
 	{
 		SpellTags.RemoveTags(NamingGadgets);
 	}
-	// IN `ApplyHit`'S TWO PARTS SINCE ISSUE #3019: the spell damage added beside the weapon's part, and a gear
-	// implicit's increased spell damage, which joins the increases and so raises the whole hit.
+	// IN `ApplyHit`'S TWO PARTS SINCE ISSUE #3019: the spell damage added beside the weapon's part, and the increased
+	// spell damage that stands alone, which joins the increases and so raises the whole hit.
 	const FSkillEffectsSpellDamageParts SpellParts = SkillEffectsSpellDamagePartsOf(
 		Source, SpellTags, SkillHealthCostPercent, /*TargetDistanceMetres=*/-1.0f, /*bTargetIsStaggered=*/false,
 		/*Target=*/nullptr, /*EnemiesStruckTogether=*/-1, /*MetresCharged=*/-1.0f, /*ChargeRangeMetres=*/-1.0f);
@@ -1242,7 +1242,7 @@ float UCataclysmSkillEffects::ApplyHit(AActor* Instigator, AActor* Target,
 	//
 	// ON THE WEAPON'S PART AND NOT ON THE SPELL DAMAGE ADDED BELOW. That part
 	// comes from `SkillEffectsSpellDamagePartsOf`, which asks for spell damage as
-	// `SpellDamageOf` does, a gear implicit's increases apart (issue #3019), and so
+	// `SpellDamageOf` does, the increases that stand alone apart (issue #3019), and so
 	// already carries spell damage's own "more" multipliers. Multiplying it by
 	// attack damage's as well would count a node that grants both twice.
 	const float BeforeIncreases =
@@ -1253,13 +1253,13 @@ float UCataclysmSkillEffects::ApplyHit(AActor* Instigator, AActor* Target,
 					  Delivery.EnemiesStruckTogether,
 					  Delivery.MetresCharged, Delivery.ChargeRangeMetres);
 	// AND A SPELL'S SPELL DAMAGE IN TWO PARTS, SINCE ISSUE #3019 (ruled by the coordinating session, 2026-12-02): what
-	// is added beside the weapon's part, `Flat`, and a gear implicit's increased spell damage -- the Wand's 18%, the
-	// Staff's 32% -- which joins the increases bucket below and so raises the WHOLE hit of a spell, the weapon's part
-	// as well, once. Until then the implicit was inside `Flat` and multiplied only the flat spell damage, which only
-	// the Ritualist's class line supplies. Every other increase on the stat stays inside `Flat`: "increased damage"
-	// is written on `attack_damage` and `spell_damage` both, and the first already reaches the whole hit through
-	// `Applying`. See `UCataclysmAbilitySystemComponent::SpellDamagePartsForSkill`. Nought and nought for a blow that
-	// is not a spell.
+	// is added beside the weapon's part, `Flat`, and the increased spell damage that STANDS ALONE -- the Wand's and the
+	// Staff's implicits, the rolled affix, the Ritualist's spell damage nodes -- which joins the increases bucket below
+	// and so raises the WHOLE hit of a spell, the weapon's part as well, once. Until then every increase on the stat
+	// was inside `Flat` and multiplied only the flat spell damage, which only the Ritualist's class line supplies. The
+	// spell half of a pair stays inside `Flat`: "increased damage" is written on `attack_damage` and `spell_damage`
+	// both, and the first already reaches the whole hit through `Applying`. See
+	// `UCataclysmAbilitySystemComponent::SpellDamagePartsForSkill`. Nought and nought for a blow that is not a spell.
 	const FSkillEffectsSpellDamageParts SpellParts = IsSpell(SkillTags)
 		? SkillEffectsSpellDamagePartsOf(Source, TagsForSpellDamage, Delivery.SkillHealthCostPercent,
 										 TargetDistanceMetres, bTargetIsStaggered,

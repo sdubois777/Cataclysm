@@ -7,10 +7,16 @@ THE RULING, the coordinating session's of 2026-12-02 on issue #3019:
    2026-11-28 that each swing takes the slot's figure, which made a cast about 3,100%. A 3 s spin at 0.5 s swings at
    the press and six times after, seven swings, so each row states 57.14% a swing. Pyroclasm's and Annihilator's
    closing 300%, which their sentences state, is their own and is kept.
-2. The Wand's "18% increased spell damage" raises the whole hit of a spell, not only its flat spell damage. In the
-   engine a gear implicit's increased spell damage joins the blow's increases bucket
-   (`UCataclysmAbilitySystemComponent::RaisesAWholeSpellHit`); every other increase on the stat keeps raising the
-   flat spell damage alone, because "increased damage" is written on attack damage and spell damage both.
+   A JUDGEMENT, KEPT BY THE COORDINATING SESSION ON 2026-12-02: the swings share the 400% and the closing hit keeps
+   its own 300%, so a cast is about 700% for Pyroclasm and Annihilator and 400% for Bladestorm, against Requiem's
+   375% to 500% (250%, 1% more for each Fervour spent, 50 to 100 Fervour on a 100-point bar; at most 700%).
+2. "'increased spell damage' raises the WHOLE spell hit wherever it stands ALONE. Your double-count reason applies
+   only to sentences written as an attack row plus a spell row." (the coordinating session, 2026-12-02). In the
+   engine an increase marked `FCataclysmStatModifier::bStandsAlone` joins the blow's increases bucket
+   (`UCataclysmAbilitySystemComponent::RaisesAWholeSpellHit`). The writers mark it from the data: every gear implicit
+   and affix; a passive row whose node, in the same option, writes no `attack_damage` row of the same kind; an
+   enchantment row whose enchantment writes none; a random buff line whose buff has none. The spell half of an
+   attack-plus-spell pair keeps raising the flat spell damage alone.
 
 WHAT THIS READS: the generated `WeaponSkills.csv`, `SkillSlots.csv` and `ItemBases.csv`, the two re-apply scripts that
 write the three cells, and the C++ that counts a spin's swings and splits the spell damage. The Unreal tests measure
@@ -36,6 +42,12 @@ DATA = REPO_ROOT / "game" / "Data"
 WEAPON_SKILLS = DATA / "WeaponSkills.csv"
 SKILL_SLOTS = DATA / "SkillSlots.csv"
 ITEM_BASES = DATA / "ItemBases.csv"
+AFFIXES = DATA / "Affixes.csv"
+PASSIVE_EFFECTS = DATA / "PassiveEffects.csv"
+PASSIVE_NODES = DATA / "PassiveNodes.csv"
+ENCHANTMENT_EFFECTS = DATA / "EnchantmentEffects.csv"
+ITEM = REPO_ROOT / "game" / "Source" / "Cataclysm" / "Items" / "CataclysmItem.cpp"
+PASSIVE_TREE = REPO_ROOT / "game" / "Source" / "Cataclysm" / "Character" / "CataclysmPassiveTree.cpp"
 ABILITIES = REPO_ROOT / "game" / "Source" / "Cataclysm" / "AbilitySystem"
 TEMPLATES = ABILITIES / "CataclysmSkillTemplates.cpp"
 COMPONENT = ABILITIES / "CataclysmAbilitySystemComponent.cpp"
@@ -167,26 +179,95 @@ def test_the_unreal_tests_expect_the_rows_figure_and_count():
     assert "Row.DamagePercent, 66.67f" in source
 
 
+def read(path: pathlib.Path) -> list[dict[str, str]]:
+    with path.open(encoding="utf-8-sig", newline="") as handle:
+        return list(csv.DictReader(handle))
+
+
+def spell_increases_by_whether_they_stand_alone(rows: list[dict[str, str]], key: str, same: tuple[str, ...]):
+    """The engine's rule, read off a CSV: a `spell_damage` increase stands alone unless a row of the same `key` (and
+    the same `same` columns) writes `attack_damage` in the same kind. Answers (standing alone, halves of a pair)."""
+    by_key: dict[str, list[dict[str, str]]] = {}
+    for row in rows:
+        by_key.setdefault(row[key], []).append(row)
+    alone, paired = [], []
+    for row in rows:
+        if row["Stat"] != "spell_damage" or row["ValueKind"] != "increased":
+            continue
+        partner = any(other["Stat"] == "attack_damage" and other["ValueKind"] == row["ValueKind"]
+                      and all(other[column] == row[column] for column in same) for other in by_key[row[key]])
+        (paired if partner else alone).append(row)
+    return alone, paired
+
+
 def test_the_only_implicits_on_spell_damage_are_the_wands_and_the_staffs():
-    """The engine's comment says a gear implicit's increased spell damage is the Wand's 18 and the Staff's 32, the two
-    implicits on the stat. Held here so a new base with one makes somebody decide whether it raises the whole hit."""
+    """Both implicits on the stat stand alone, as every gear line does."""
     found = {}
-    with ITEM_BASES.open(encoding="utf-8-sig", newline="") as handle:
-        for row in csv.DictReader(handle):
-            for index in (1, 2):
-                if row[f"Implicit{index}Stat"] == "spell_damage":
-                    found[row["Name"]] = (row[f"Implicit{index}Kind"], float(row[f"Implicit{index}Value"]))
+    for row in read(ITEM_BASES):
+        for index in (1, 2):
+            if row[f"Implicit{index}Stat"] == "spell_damage":
+                found[row["Name"]] = (row[f"Implicit{index}Kind"], float(row[f"Implicit{index}Value"]))
     assert found == {"Weapon_Wand": ("increased", 18.0), "Weapon_Staff": ("increased", 32.0)}
 
 
-def test_a_gear_implicits_increase_is_what_raises_a_spells_whole_hit():
+def test_the_rolled_spell_damage_affix_exists_and_no_hybrid_affix_has_a_spell_half():
+    """`UCataclysmItemModifiers::ModifiersFor` marks every gear line as standing alone. That is right only while no
+    hybrid affix pairs an attack half with a spell half; a hybrid with a spell half would be a pair and has to be
+    decided before it ships."""
+    rows = read(AFFIXES)
+    by_name = {row["Name"]: row for row in rows}
+    spell = [row for row in rows if row["Stat"] == "spell_damage"]
+    assert [(row["Name"], row["ValueKind"]) for row in spell] == [("Stat_Increased_spell_damage", "increased")]
+    for row in rows:
+        halves = [by_name.get(row[column]) for column in ("HybridPart1", "HybridPart2") if row[column]]
+        assert all(half is None or half["Stat"] != "spell_damage" for half in halves), row["Name"]
+
+
+def test_the_ritualists_fifteen_spell_damage_rows_stand_alone_and_every_other_spell_row_is_half_of_a_pair():
+    """THE RULING NAMES THE RITUALIST'S FIFTEEN, read one at a time on 2026-12-02: each is a sentence of its own about
+    spell damage ("+2% increased Spell Damage per point", some with a condition or a second sentence about something
+    that is not attack damage). The other 77 passive spell damage increases are each the spell half of a node's
+    "increased damage", whose attack half the same node writes in the same option."""
+    alone, paired = spell_increases_by_whether_they_stand_alone(read(PASSIVE_EFFECTS), "Node", ("Option",))
+    assert len(alone) == 15 and len(paired) == 77, (len(alone), len(paired))
+    assert all(row["Node"].startswith("Ritualist_") for row in alone)
+    nodes = {row["Name"]: row for row in read(PASSIVE_NODES)}
+    for row in alone:
+        description = nodes[row["Node"]]["Description"]
+        assert "increased Spell Damage" in description, (row["Name"], description)
+        assert "attack" not in description.lower(), (row["Name"], description)
+
+
+def test_two_enchantment_spell_rows_stand_alone_and_the_rest_are_halves_of_pairs():
+    alone, paired = spell_increases_by_whether_they_stand_alone(read(ENCHANTMENT_EFFECTS), "Enchantment", ())
+    assert sorted(row["Name"] for row in alone) == [
+        "Positive_Mana_Weaver_6_Piece_Bonus_You_gain_an_aura_th#2",
+        "Positive_Spells_deal_10_20_bonus_damage_for_each_active#1",
+    ]
+    assert len(paired) == 41
+
+
+def test_the_writers_mark_what_stands_alone_and_the_rule_reads_the_mark():
     component = COMPONENT.read_text(encoding="utf-8")
     raises = function_body(component, "bool UCataclysmAbilitySystemComponent::RaisesAWholeSpellHit(")
-    assert "ECataclysmModifierSource::GearImplicit" in raises
-    assert "ECataclysmStatBucket::Increased" in raises
+    assert "Row.bStandsAlone" in raises and "ECataclysmStatBucket::Increased" in raises
+    assert "GearImplicit" not in raises, "the rule is the mark now, not the source"
+    assert "Made.Value.bStandsAlone = !bPaired;" in component, "the random buff table's lines are not marked"
+    item = ITEM.read_text(encoding="utf-8")
+    assert "Modifier.bStandsAlone = true;" in item, "the gear lines are not marked"
+    assert "Modifier.bStandsAlone = !Effects.ContainsByPredicate(" in item, "the enchantment rows are not marked"
+    passive = PASSIVE_TREE.read_text(encoding="utf-8")
+    assert "Modifier.bStandsAlone = !(Siblings && Siblings->ContainsByPredicate(" in passive
+    assert "Other->Option == Effect->Option" in passive
+
+
+def test_apply_hit_puts_the_increases_that_stand_alone_on_the_whole_hit():
     effects = EFFECTS.read_text(encoding="utf-8")
     assert re.search(r"\+ TrapIncreases \+ SpellParts\.WholeHitIncreases\)", effects), (
         "ApplyHit's increases bucket no longer carries the whole-hit spell increases")
     assert "SpellParts.WholeHitIncreases + ExtraIncreases" in effects
     spells = SPELL_TESTS.read_text(encoding="utf-8")
-    assert "Modifier.Value = 18.0f;" in spells and "1180.0f" in spells and "1770.0f" in spells
+    for figure in ("1180.0f", "1770.0f", "1600.0f", "1800.0f"):
+        assert figure in spells, figure
+    assert "Stat_Increased_spell_damage" in spells
+    assert "PairHalf.bStandsAlone = false;" in spells and "Alone.bStandsAlone = true;" in spells

@@ -1675,7 +1675,7 @@ public:
 	 * `share_of_range_moved`. -1 for a blow that is not a charge's own, which
 	 * scales that row to nothing.
 	 *
-	 * THE WHOLE LINE, A GEAR IMPLICIT'S INCREASES INCLUDED. `ApplyHit` and
+	 * THE WHOLE LINE, THE INCREASES THAT STAND ALONE INCLUDED. `ApplyHit` and
 	 * `SkillHitWithNoTarget` no longer price a spell from this since issue
 	 * #3019: they take those increases out and put them in the whole hit's
 	 * increases (`UCataclysmAbilitySystemComponent::SpellDamagePartsForSkill`).
@@ -1809,8 +1809,9 @@ public:
 	 * (`UCataclysmAbilitySystemComponent::FlatTheAttributeCannotCarry`, no row naming `Type.Deployable`), in the same
 	 * place; with none worn it is still that exact expression.
 	 *
-	 * AND A GEAR IMPLICIT'S INCREASED SPELL DAMAGE JOINS `A` FOR A SPELL, SINCE ISSUE #3019 (the Wand's 18%, the
-	 * Staff's 32%), and is taken out of `SpellFlat`, as `ApplyHit` prices it: it raises the whole hit of a spell, once.
+	 * AND THE INCREASED SPELL DAMAGE THAT STANDS ALONE JOINS `A` FOR A SPELL, SINCE ISSUE #3019 (the Wand's and the
+	 * Staff's implicits, the rolled affix, the Ritualist's spell damage nodes), and is taken out of `SpellFlat`, as
+	 * `ApplyHit` prices it: it raises the whole hit of a spell, once. The spell half of a pair does not.
 	 * See `UCataclysmAbilitySystemComponent::SpellDamagePartsForSkill`.
 	 *
 	 * WHILE A SKILL GADGET'S BLOW IS PRICED (`FPricingASkillGadgetsBlow`), THE SPELL DAMAGE ROWS NAMING

@@ -1022,7 +1022,7 @@ float UCataclysmAbilitySystemComponent::IncreasesForStat(
 
 bool UCataclysmAbilitySystemComponent::RaisesAWholeSpellHit(const FCataclysmStatModifier& Row)
 {
-	return Row.Source == ECataclysmModifierSource::GearImplicit && Row.Bucket == ECataclysmStatBucket::Increased;
+	return Row.bStandsAlone && Row.Bucket == ECataclysmStatBucket::Increased;
 }
 
 void UCataclysmAbilitySystemComponent::SpellDamagePartsForSkill(
@@ -12081,6 +12081,24 @@ const TArray<UCataclysmAbilitySystemComponent::FRandomBuff>& UCataclysmAbilitySy
 			Buff.Lines.Add(Line(TEXT("movement_speed"), EBucket::Increased, 50.0f));
 			Buff.Lines.Add(Line(UCataclysmItemModifiers::AttackSpeedStat, EBucket::Increased, 50.0f));
 			Buffs.Add(Buff);
+		}
+
+		// A LINE STANDS ALONE UNLESS ITS BUFF ALSO HAS AN `attack_damage` LINE IN THE SAME BUCKET. Issue #3019, ruled
+		// 2026-12-02: Mana Surge's spell damage is a sentence of its own and raises the whole hit of a spell; Tactical
+		// Advantage's "damage" is an attack line and a spell line, and its spell half keeps raising the flat spell
+		// damage alone. Read only for a `spell_damage` increase.
+		for (FRandomBuff& Each : Buffs)
+		{
+			for (FLine& Made : Each.Lines)
+			{
+				const ECataclysmStatBucket MyBucket = Made.Value.Bucket;
+				const bool bPaired = Each.Lines.ContainsByPredicate([&Made, MyBucket](const FLine& Other)
+				{
+					return &Other != &Made && Other.Key == FName(UCataclysmItemModifiers::AttackDamageStat)
+						&& Other.Value.Bucket == MyBucket;
+				});
+				Made.Value.bStandsAlone = !bPaired;
+			}
 		}
 
 		return Buffs;

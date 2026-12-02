@@ -19,6 +19,12 @@ a swing, written with two decimals as Living Pyre's figure is. Pyroclasm's
 closing hit keeps its own 300%, which its sentence states and
 `FinalHitPercent=300` carries.
 
+A JUDGEMENT, KEPT BY THE COORDINATING SESSION ON 2026-12-02: the swings share
+the 400% and the closing hit keeps its own 300%, so a cast is about 700% for
+Pyroclasm and Annihilator and 400% for Bladestorm, against Requiem's 375% to
+500% (250%, 1% more for each Fervour spent, 50 to 100 Fervour on a 100-point
+bar; at most 700%).
+
 THE ONE CELL, KEYED ON CONTENT AND NEVER ON A ROW NUMBER:
 
     Weapon Skills, the row whose Skill Name is "Pyroclasm"
