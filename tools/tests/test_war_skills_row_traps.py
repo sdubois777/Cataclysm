@@ -236,9 +236,10 @@ def test_the_reapply_script_writes_the_two_ruled_sentences_and_replaces_the_old_
                                 "ForcedMovement=Pin; ForcedMovementDuration=2")
     assert snare.tags == ("Type.Deployable", "Type.Trap")
     assert impaler.tags is None, "Impaler's Tags cell is not part of the ruling"
-    # SNARE LINE AND, SINCE SLICE WS4b, PHALANX STANCE (which loses Type.Deployable) are the rows whose Tags it writes.
+    # SNARE LINE AND, SINCE SLICE WS4b, PHALANX STANCE and, SINCE SLICE WS4d, SHIELD WALL (both of which lose
+    # Type.Deployable) are the rows whose Tags it writes.
     tag_writers = [(row.weapon, row.slot) for row in war.ROWS if row.tags]
-    assert tag_writers == [("Whip", "Special"), ("Spear", "Support")], tag_writers
+    assert tag_writers == [("Whip", "Special"), ("Spear", "Support"), ("Shield", "Special")], tag_writers
 
 
 def test_snare_lines_tags_swap_deployable_for_trap_and_keep_everything_else():

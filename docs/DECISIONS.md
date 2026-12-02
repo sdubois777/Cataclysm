@@ -2,6 +2,140 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-02 — The War weapon skills, slice WS4d: a cast can hold its caster through its delay, a self buff can lay ground at its feet, a wall can shelter allies behind it; the last four War skills work and every War row has a shape (issue #2972)
+
+**Affects:** `CataclysmSkillShape.h` and `.cpp` (the keys `HoldsDuringDelay` and `WallSheltersPercent`),
+`CataclysmSkillTemplates.h` and `.cpp` (a held cast and its break on death; a self buff's ground at its caster's feet;
+the wall raised at the cast), `CataclysmSkillEffects.cpp` (a held cast refuses the walk; a self buff laying ground keeps
+its effect off its caster), `CataclysmTerrain.h` and `.cpp` (a wall that shelters, and which side is its front),
+`CataclysmDamageCalculation.h` and `.cpp` and `CataclysmVitalAttributeSet.cpp` (the shelter's share on a blow),
+`CataclysmPlayerController.cpp`, `CataclysmUndesignedSkill.h`, `CataclysmDungeonModifierEffects.cpp` (Wild Magic and
+Echo Chamber leave out a held cast), `tools/generate_datatables.py` and `sim/cataclysm_sim/enemy_abilities.py` (the keys,
+checked), `tools/reapply_war_skills_workbook.py` and `docs/All_Things_Cataclysm.xlsx` (the rows, two reworded sentences
+and Shield Wall's Tags cell), `game/Data/WeaponSkills.csv`, the tests in `CataclysmWarSkillsTests.cpp` and
+`CataclysmDungeonModifierEffectsTests.cpp`, and `tools/tests/test_war_skills_ws4d.py`.
+
+**Closes the shaping of issue #2972: all 61 War rows now have a shape** (none without one, counted from
+`game/Data/WeaponSkills.csv` on 2026-12-02).
+
+### What changes in play
+
+| Skill | Row | What it does now |
+|---|---|---|
+| Worldbreaker (`War_Warhammer_Ultimate`) | Projectile | marks a point up to 8 m away; after the swing, the caster is held for 1.5 s and cannot walk; then an 8 m blast at the point knocks down for 3 s, removes all armour for 6 s and leaves a 2 m fissure dealing damage for 10 s; a cancel or the caster's death during the hold lands nothing |
+| Smoke Bomb (`War_Dagger_Support`) | SelfBuff | a 5 m cloud at the caster's feet for 3 s that Cripples enemies in it by 40% for 3 s; the caster has +20 evasion while it lasts and is not crippled |
+| Shield Wall (`War_Shield_Special`) | SelfBuff | a 4 m wall across the aim, 1 m in front, for 8 s; it blocks walking and projectiles; the caster and its allies behind it take 50% less from blows struck from the far side |
+| Whirlwind of Steel (`War_Whip_Ultimate`) | Strike | a 4 s spin striking everything within 7 m every 0.5 s; each strike bleeds and Cripples by 30% for 1 s |
+
+The cells, as `game/Data/WeaponSkills.csv` holds them:
+
+- Worldbreaker: `Range=8; Radius=8; Speed=0; CastDelay=1.5; HoldsDuringDelay=1; ForcedMovement=Knockdown; ForcedMovementDuration=3; ArmourRemoved=100; ArmourRemovedDuration=6; GroundRadius=2; GroundDuration=10; GroundPercent=10`
+- Smoke Bomb: `Duration=3; GroundRadius=5; GroundDuration=3; GroundPercent=33.3; Effect=Cripple; EffectMagnitude=40; EffectDuration=3; Grants=evasion:flat:20`
+- Shield Wall: `Duration=8; Terrain=Wall; TerrainSize=4; TerrainDuration=8; WallSheltersPercent=50`
+- Whirlwind of Steel: `Radius=7; Angle=360; Duration=4; Interval=0.5; Ailment=Bleed; Effect=Cripple; EffectMagnitude=30; EffectDuration=1`
+
+Shield Wall's Tags cell loses `Type.Deployable`. Smoke Bomb's and Whirlwind of Steel's sentences are the confirmed
+rewordings below; Worldbreaker's and Shield Wall's are unchanged.
+
+### The rulings, verbatim
+
+- **The owner, 2026-11-28, on the WS4 list: "Build all as written"** (Worldbreaker among the nine).
+- **The owner, 2026-11-28: "Accept, minions=allies"**, among them "Shield Wall (Shield Special): allies (minions) behind
+  it, and the player if behind it, take 50% less damage from the front", and "SIMPLIFY with the offered sentences: ...
+  Smoke Bomb (a Cripple cloud plus 20% evasion inside, no blind, no arming clause); ... Whirlwind of Steel (Cripple
+  instead of double damage while moving)".
+- **The coordinating session, 2026-11-29, on the WS4 plan:** "WORLDBREAKER ACCEPTED: Projectile Speed=0, Range=8,
+  CastDelay=1.5, HoldsDuringDelay=1, rooting the caster through IsHoldingACast; a death or a cancel resolves nothing."
+- **The coordinating session's confirmed sentences, 2026-11-29**, written through the re-apply script:
+  - Smoke Bomb: "Hurl a smoke bomb at your feet, creating a cloud that Cripples enemies in it by 40% for 3 seconds, and
+    you gain +20% evasion chance while the cloud lasts."
+  - Whirlwind of Steel (Cripple 30, Skirmish's figure, the coordinator's judgement): "Spin your whip in a frenzy for 4
+    seconds, creating a zone of lashing cuts up to 7 meters around you. Every enemy in range is struck repeatedly, each
+    hit applying bleed. Enemies in the zone are Crippled by 30%."
+- **The coordinating session, 2026-11-29, on WS4d:**
+  - "SHIELD WALL'S TAG: REMOVE Type.Deployable, through the re-apply script. The wall is terrain, not a gadget minion:
+    the gadget rules (the Fervour reserve, gadget health and damage rows, Phalanx's buff) are about placed minions and
+    must not reach it." Checked first: no duration or terrain row keys on `Type.Deployable`.
+  - "MarkDead ENDING A HELD CAST: accepted." The plan had said `CastDelay` already makes a death resolve nothing; reading
+    the code showed it did not (a player's death does not end the skill), so the death now ends a held cast. Rows
+    without `HoldsDuringDelay` are unchanged: Artillery Barrage's rain still falls after its caster dies (tested).
+  - "The judgements are accepted as listed; label each one."
+  - Unchained Fury's three refusals (a damage-over-time tick, a share struck at an ally, a use cast by another) given a
+    test in this slice, "so that 'not covered' item closes before #2972 does".
+- **The coordinating session, 2026-12-02, Wild Magic:** "leave HoldsDuringDelay rows OUT of the Wild Magic and Echo
+  Chamber pools, the same as ChargeTime and Type.Channel rows, for the same reason: a random cast must not root the
+  player." Built as the existing reason "channelled or held"; Worldbreaker is left out, and Artillery Barrage, which
+  delays without holding, stays in (tested).
+
+### The judgements, labelled
+
+| Skill | Judgement |
+|---|---|
+| Worldbreaker | **Judgement:** "Channel" holds the caster from walking and refuses no other skill; the hold is the 1.5 s delay only, not the swing's wind-up before it. |
+| Worldbreaker | **Judgement:** "instantly shattering the armor" is all armour removed (`ArmourRemoved=100`) for 6 s. |
+| Worldbreaker | **Judgement:** the fissure is a ground zone of 2 m for 10 s at 10% a second. |
+| Smoke Bomb | **Judgement:** the cloud's radius is 5 m, copied from Suppressing Fire's Cripple zone. |
+| Smoke Bomb | **Judgement:** the cloud lasts 3 s, matching the Cripple; `GroundPercent=33.3` is the 100-divided-by-duration rule, and the Support slot deals no damage, so the cloud hurts nobody. |
+| Smoke Bomb | **Judgement:** "+20% evasion chance" is 20 flat points of evasion (`evasion:flat:20`), the coordinating session's ruling on Smoke Bomb's evasion. |
+| Shield Wall | **Judgement:** the wall is 4 m long, across the aim (or the caster's facing), its middle 1 m in front. |
+| Shield Wall | **Judgement:** "behind" is the wall's owner or a friend of it, on the caster's side of the wall's line, within 5 m of it and within the wall's length either side of its middle; "from the front" is an attacker strictly on the far side of the line. |
+| Shield Wall | **Judgement:** a damage-over-time tick is never sheltered; two walls do not stack (the larger applies); the wall stands its own 8 s whatever happens to the buff. |
+| Whirlwind of Steel | **Judgement:** a strike every 0.5 s, Annihilator's beat; each Cripple lasts 1 s, so an enemy is crippled while in range and recovers a second after leaving. |
+
+### Evidence (window ws4d-w1, every figure registered before its run)
+
+1. At b7f67495d (WS4d with development's WS4c, #3010, merged; identical to 646549701): build `Succeeded - 100 actions,
+   90 files compiled`, 0 warning or error lines; `Cataclysm.WarSkills.` **`70 tests performed, 68 succeeded, 2
+   failed`, NOT AS REGISTERED.** Both failures were in the tests' set-up; no game code changed:
+   - `ShieldWallStopsAProjectileFromInFrontBeforeItReachesTheMinionBehindIt`: the wall half passed (the shot was stopped
+     by geometry at the wall); the control failed, "control: and it reaches the Imp", on health. **Why, established by
+     reading the code and the logged figure:** the test's bare creature never had `SetAttackDamage` called, so its
+     attack damage was 0, and `UCataclysmSkillEffects::ApplyHit` turned its 100% projectile into 0 before any defence
+     was rolled. The shot did reach the Imp. This is the test rig, not a game fault: every creature play spawns
+     through the floor, the sandbox, a thrall or a save is given its attack damage. The test now reads what each shot
+     reached from its own record (`LastEnemyTouched`). A separate, unverified lead the reading found -- the Gatekeeper's
+     Call the Damned Imps appear never to be given attack damage -- is issue #3040, not fixed here.
+   - `WhirlwindOfSteelBleedsAndCripplesByThirtyEveryEnemyWithinSevenMetresForFourSeconds`: "is spun" failed; the test
+     fighter cannot use the Ultimate key. It is granted on the Heavy key, as Bladestorm's test grants its Ultimate cell.
+   At 966776691 (those two fixes): build `Succeeded - 4 actions, 1 file compiled`; `70 tests performed, 70 succeeded,
+   0 failed`; the control logged "the open Imp lost 0.00 to the shot".
+2. `DT_WeaponSkills` rebuilt in the editor (aefd7a956): that asset and `datatable_asset_sources.json` only.
+3. At aefd7a956: Python `10357 passed, 10 skipped`, and the JUnit file agrees (10367 tests, 0 failures, 0 errors, 10
+   skipped); ruff `All checks passed!`.
+4. At aefd7a956: the whole Unreal suite `6262 tests performed, 6262 succeeded, 0 failed`, 67 skipped part of what they
+   check, `Test saves: 899 written and deleted, 0 left behind`. Every table-wide test outside the WarSkills group that
+   reads the weapon skill table had been checked against the four rows before the window and was predicted to pass; all
+   did.
+5. **Proof call 1, PROVED as predicted**: prefix `Cataclysm.WarSkills.`, four breaks (Unchained Fury's refusal line
+   bypassed whenever the blow carries damage, which lifts all three refusals at once; every delayed cast holding its
+   caster; Smoke Bomb's cloud laid only above 1000 s; the wall never raised). With the breaks in, 70 performed, 63
+   succeeded, 7 failed: `UnchainedFuryAddsNothingToATickToAShareStruckAtAnAllyOrToAUseCastByAnother`,
+   `WorldbreakerHoldsItsCasterOneAndAHalfSecondsThenKnocksDownStripsArmourAndOpensAFissureAtThePoint`,
+   `ACasterDyingDuringWorldbreakersHoldLandsNothingWhileArtilleryBarragesRainStillFalls`,
+   `SmokeBombsCloudCripplesTheEnemiesInItByFortyAndNotItsCasterOrAnAlly`,
+   `SmokeBombGrantsTwentyEvasionForAsLongAsItsCloudLasts`,
+   `ShieldWallHalvesABlowFromInFrontOfItOnTheMinionAndThePlayerBehindIt`,
+   `ShieldWallStopsAProjectileFromInFrontBeforeItReachesTheMinionBehindIt`. Restored: 70 of 70.
+6. **Proof call 2, PROVED as predicted**: prefix `Cataclysm.WarSkills.` and
+   `Cataclysm.DungeonModifierEffects.WildMagicPoolIsCountedFromTheRealTableAndEachExclusionNamesWhatItRemoved`, five
+   breaks (a death never breaking a held cast; Smoke Bomb's Cripple put on its caster; a blow from behind the wall
+   sheltered too; the cast-by-another refusal alone bypassed; a held cast left out of Wild Magic only when it also
+   charges, which put Worldbreaker back in the pool). With the breaks in, 71 performed, 65 succeeded, 6 failed:
+   `AWorldbreakerCancelledOrWhoseCasterDiesDuringTheHoldResolvesNothing`, the dying-caster test, the Smoke Bomb cloud
+   test, the Shield Wall shelter test and the Unchained Fury refusal test named above, and
+   `WildMagicPoolIsCountedFromTheRealTableAndEachExclusionNamesWhatItRemoved`. Restored: 71 of 71.
+7. After the window, the comment in the Shield Wall projectile test was corrected to name the cause established above
+   (comment only; the Python of record below is at the commit that carries it). The tests' code did not change.
+
+**Not covered**: Whirlwind of Steel's test cannot be failed by breaking WS4d code (WS4d added only its row). The parsers
+are not proved by the C++ proofs (the Python generator tests cover the same refusals). The tick, share and cast-by-another
+hits in Unchained Fury's refusal test are built by hand: no game tick goes through `ApplyHit`, the real share caller is
+protected, and only a minion casts for another in play. **Needing a keypress, deferred until War is in the draw**:
+Worldbreaker's walk refused during the hold; Shield Wall standing across the aim, blocking walking and shots and halving
+frontal blows in play; Smoke Bomb's cloud seen and enemies slowed in it; Whirlwind's slow while in range.
+
+---
+
 ## 2026-11-29 — The War weapon skills, slice WS4c: a killing blow can burst in gore, a blink can leave a trap only past an enemy, a self buff can leave a ring of mines that go off at its end; four more War skills work (issue #2972)
 
 **Affects:** `CataclysmSkillShape.h` and `.cpp` (the keys), `CataclysmWoundBurst.cpp` (the gore from a killing blow),

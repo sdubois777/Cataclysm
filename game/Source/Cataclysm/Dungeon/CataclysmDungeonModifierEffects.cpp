@@ -3624,7 +3624,11 @@ ECataclysmWildMagicLeftOut UCataclysmDungeonModifierEffects::WildMagicLeavesOut(
 
 	// ErrorIfNotFound IS FALSE, as `CommitAndBegin` asks for its tags: a test may run before the tag table loads.
 	const FGameplayTag Channel = FGameplayTag::RequestGameplayTag(TEXT("Type.Channel"), /*ErrorIfNotFound=*/false);
-	if ((Channel.IsValid() && Skill.Tags.HasTag(Channel)) || Skill.Params.ChargeTime > 0.0f)
+	// A ROW THAT HOLDS ITS CASTER THROUGH ITS CAST DELAY (`HoldsDuringDelay`, Worldbreaker) IS HELD TOO: the coordinating
+	// session's ruling of 2026-11-29 (the War weapon skills' slice WS4d), for the reason a channel is left out -- a random
+	// cast must not root the player. A delay that does not hold (Artillery Barrage) stays in the pool.
+	if ((Channel.IsValid() && Skill.Tags.HasTag(Channel)) || Skill.Params.ChargeTime > 0.0f
+		|| Skill.Params.bHoldsDuringDelay)
 	{
 		return ECataclysmWildMagicLeftOut::ChannelledOrHeld;
 	}

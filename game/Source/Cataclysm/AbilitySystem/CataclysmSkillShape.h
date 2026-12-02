@@ -1880,6 +1880,32 @@ struct CATACLYSM_API FCataclysmSkillShapeParams
 	bool bTrapsGoOffAtEnd = false;
 
 	/**
+	 * THE WAR WEAPON SKILLS' SLICE WS4d (issue #2972, the WS4 plan's P21): `HoldsDuringDelay=1` beside `CastDelay` on a
+	 * Projectile. While the use waits out its delay the caster cannot walk, as a held swing roots its caster:
+	 * `UCataclysmProjectileSkill::IsHoldingACast`, which `ACataclysmPlayerController::PawnCannotWalk` asks beside
+	 * `UCataclysmStrikeSkill::IsHoldingASwing`. Other skills are not refused (Warlord's Decree's channel refuses none),
+	 * and a death breaks the hold and resolves nothing (`UCataclysmSkillEffects::MarkDead`), as a cancel does. The War
+	 * Warhammer's Worldbreaker, "Channel for 1.5 seconds then bring your hammer down ... at a target location up to 8
+	 * meters away", as the coordinating session ruled on 2026-11-29. The parser refuses any figure but 1, and the key with
+	 * no `CastDelay`.
+	 */
+	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Skill Shape")
+	bool bHoldsDuringDelay = false;
+
+	/**
+	 * `WallSheltersPercent=<percent>` beside `Terrain=Wall`, `TerrainSize` and `TerrainDuration` on a self buff (slice
+	 * WS4d, P13): at the cast the buff raises its wall across its aim in front of the caster
+	 * (`UCataclysmSelfBuffSkill::RaiseItsWall`), and for as long as the wall stands, the caster and every ally of the
+	 * caster's standing BEHIND it take this much less damage from a blow struck from IN FRONT of it
+	 * (`ACataclysmTerrain::ShelterLessPercentFor`, step 6a4 of the damage calculation). The War Shield's Shield Wall,
+	 * "reduces incoming damage from the front by 50% for all allies behind it", with the owner's ruling that minions are
+	 * allies and the player behind it is sheltered too. Nought for every row that states none; the parser refuses nought
+	 * or less, 100 or more, and the key with no `Terrain=Wall`.
+	 */
+	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Skill Shape")
+	float WallSheltersPercent = 0.0f;
+
+	/**
 	 * Whether this row leaves a trap of its own blast: at a move's departure point, where each scattered shot lands, or
 	 * in a ring round a self buff's caster (slice WS4c).
 	 */

@@ -963,7 +963,12 @@ SHAPE_PARAMS = {
                    "CastDelay", "ScatterRadius", "LeavesTrapWhereItLands", "TrapBlastRadius",
                    # SLICE WS4a (issue #2972): Armor Piercing Bolt's share of
                    # the target's armour each blow ignores (P11).
-                   "ArmourIgnored"},
+                   "ArmourIgnored",
+                   # SLICE WS4d, 2026-11-29 (issue #2972): Worldbreaker's
+                   # channel, the caster held still while the use waits out
+                   # its `CastDelay` (the WS4 plan's P21)
+                   # (`check_war_skill_keys_ws4d`).
+                   "HoldsDuringDelay"},
     # `Interval` JOINED ON 2026-09-02 WITH THE SPEAR'S HELD FAST, whose
     # sentence has a per-second half: "any pinned enemy within 12 meters is
     # set alight again each second it is held". Until then a self buff was
@@ -1030,7 +1035,13 @@ SHAPE_PARAMS = {
                  "LeavesTrapsInARing", "RingRadius", "TrapBlastRadius",
                  "TriggerRadius", "ArmingSeconds", "TrapAilment",
                  "TrapAilmentMagnitude", "TrapMagnitudeWhileBuffRuns",
-                 "TrapsGoOffAtEnd"},
+                 "TrapsGoOffAtEnd",
+                 # SLICE WS4d, 2026-11-29 (issue #2972): Shield Wall's
+                 # shelter behind the wall the buff raises at the cast from
+                 # the `Terrain=Wall` rider (P13). Smoke Bomb's cloud (P14)
+                 # needs no key: a self buff now lays the Ground riders at the
+                 # cast (`check_war_skill_keys_ws4d`).
+                 "WallSheltersPercent"},
     # Inexorable walks for three seconds and Everywhere at Once flickers for
     # four, so a movement can now last and repeat. `RearHits` says every blow it
     # lands counts as struck from behind.
@@ -1235,6 +1246,7 @@ def parse_shape_params(text: str, shape: str, where: str) -> dict[str, str]:
     check_war_skill_keys_ws4a(params, where)
     check_war_skill_keys_ws4b(params, shape, where)
     check_war_skill_keys_ws4c(params, where)
+    check_war_skill_keys_ws4d(params, where)
     return params
 
 
@@ -1374,6 +1386,45 @@ def check_war_skill_keys_ws4c(params: dict[str, str], where: str) -> None:
     if "TrapMagnitudeWhileBuffRuns" in params and "TrapAilmentMagnitude" not in params:
         raise DataError(f"{where}: TrapMagnitudeWhileBuffRuns needs a TrapAilmentMagnitude, or there is no magnitude "
                         f"to hold")
+
+
+def check_war_skill_keys_ws4d(params: dict[str, str], where: str) -> None:
+    """Refuse the War weapon skills' slice WS4d keys where they could not do what they say. Issue #2972.
+
+    `HoldsDuringDelay` (Worldbreaker, the WS4 plan's P21) is a switch written
+    1 beside a `CastDelay` above nought: the caster is held only while the use
+    waits out its delay. `WallSheltersPercent` (Shield Wall, P13) is above
+    nought and below 100, beside `Terrain=Wall` with a `TerrainSize` and a
+    `TerrainDuration` above nought (the wall the self buff raises at the cast)
+    and a `Duration` above nought (the buff that raises it). The engine's
+    `UCataclysmSkillShapes::ParseParams` refuses the same rows, the figures of
+    the wall and the buff excepted; which shapes may state each key is
+    `SHAPE_PARAMS`. Smoke Bomb's cloud (P14) needs no key and so no check here:
+    a self buff stating the Ground riders lays them at its caster's feet, and
+    `tools/tests/test_burning_ground_damage.py` already holds every row stating
+    `GroundRadius` to its `GroundDuration` and `GroundPercent`.
+    """
+    def number(key: str) -> float:
+        return float(params.get(key, "0"))
+
+    if "HoldsDuringDelay" in params:
+        if number("HoldsDuringDelay") != 1.0:
+            raise DataError(f"{where}: HoldsDuringDelay={params['HoldsDuringDelay']} must be 1")
+        if number("CastDelay") <= 0.0:
+            raise DataError(f"{where}: HoldsDuringDelay needs a CastDelay above nought, or there is no delay to hold "
+                            f"the caster through")
+    if "WallSheltersPercent" in params:
+        if not 0.0 < number("WallSheltersPercent") < 100.0:
+            raise DataError(f"{where}: WallSheltersPercent={params['WallSheltersPercent']} must be above nought and "
+                            f"below 100")
+        if params.get("Terrain") != "Wall":
+            raise DataError(f"{where}: WallSheltersPercent needs Terrain=Wall, or there is no wall to shelter behind")
+        if number("TerrainSize") <= 0.0 or number("TerrainDuration") <= 0.0:
+            raise DataError(f"{where}: WallSheltersPercent needs a TerrainSize and a TerrainDuration above nought, or "
+                            f"the wall is raised with no length or no life")
+        if number("Duration") <= 0.0:
+            raise DataError(f"{where}: WallSheltersPercent needs a Duration above nought: the wall is raised by a "
+                            f"buff's cast")
 
 
 def check_war_skill_keys_ws4a(params: dict[str, str], where: str) -> None:
