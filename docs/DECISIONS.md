@@ -44,9 +44,22 @@ Proved with `tools/prove_guard.break_and_run`: "physical" put back into Impaler'
 
 **Evidence**: the re-apply script wrote the ten cells and no other (read back by the script); `generate_datatables.py
 --check` "All 35 DataTable CSVs are up to date"; every Python test reading the weapon skill table or either script,
-`2737 passed, 1 skipped`; ruff `All checks passed!`. The editor step for `DT_WeaponSkills`, the Python of record and
-`Cataclysm.WarSkills.` (data only, by the coordinating session's ruling) follow in the window, recorded with the pull
-request.
+`2737 passed, 1 skipped`; ruff `All checks passed!`.
+
+**Window w3042-w1** (every figure registered before its run; the branch first took the tested #3017 head, b761b8f1d,
+which contains the playtest branch ef363bcd8, so #3042 was tested with them):
+1. At 76ec0cada: build `Succeeded - 100 actions, 90 files compiled`, 0 warning or error lines; `Cataclysm.WarSkills.`
+   `70 tests performed, 70 succeeded, 0 failed`.
+2. `DT_WeaponSkills` rebuilt in the editor (c8594d1ed): that asset and `datatable_asset_sources.json` only.
+3. At c8594d1ed: Python `10361 passed, 10 skipped` (the base's 10357 and this change's 4), and the JUnit file agrees
+   (10371 tests, 0 failures, 0 errors, 10 skipped); ruff `All checks passed!`.
+4. At c8594d1ed: the whole Unreal suite `6273 tests performed, 6273 succeeded, 0 failed`, 67 skipped part of what they
+   check, `Test saves: 902 written and deleted, 0 left behind`; no Unreal test is added or removed.
+5. No C++ proof (no C++ reads a description, accepted). The Python guard proved again in a copy of the tree (`git archive
+   76ec0cada`, `REPO_ROOT` the copy): `PROVED: 2 failed, 2 passed | restored: 4 passed`.
+
+**Not covered**: two code comments still quote the old sentences as the rulings stood, and are left as they are, by the
+coordinating session's ruling: `CataclysmWarSkillsTests.cpp` (Impaler) and `CataclysmSkillShape.h` (Vanishing Trap).
 
 ---
 
