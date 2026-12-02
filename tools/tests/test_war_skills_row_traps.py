@@ -68,8 +68,9 @@ ROWS = (
 
 #: The trap rows W8 does not complete, by row name. Grapple (`War_Crossbow_Movement`) and Artillery Barrage
 #: (`War_Crossbow_Ultimate`) were shaped by the rest of slice WS3 (`test_war_skills_left_trap_and_delay.py`); Vanishing
-#: Trap and Death by a Thousand Cuts still need more.
-NOT_SHAPED = ("War_Dagger_Movement", "War_Dagger_Ultimate")
+#: Trap and Death by a Thousand Cuts were shaped by slice WS4c (`test_war_skills_ws4c.py`) with the pieces W8 lacked,
+#: and neither states `PlacesTrap`: each LEAVES its traps beside what it does.
+NOT_W8 = ("War_Dagger_Movement", "War_Dagger_Ultimate")
 
 
 def parse(text: str, shape: str) -> dict[str, str]:
@@ -143,11 +144,20 @@ def test_the_controls_of_the_refusals_are_accepted():
     assert "PlacesTrap" not in parse("Radius=1; Angle=90", "Strike")
 
 
+#: SINCE SLICE WS4c a Movement's and a self buff's LEFT trap read W8's two figures too (Vanishing Trap's 1.5 m trigger
+#: and instant arming, Death by a Thousand Cuts' 0.5 s arming); `PlacesTrap` stays the Strike's and the Projectile's.
+SHAPES_READING_A_TRAPS_FIGURES = {"PlacesTrap": (), "TriggerRadius": ("SelfBuff", "Movement"),
+                                  "ArmingSeconds": ("SelfBuff", "Movement")}
+
+
 @pytest.mark.parametrize("key", sorted(gen.ROW_TRAP_PARAMS))
 @pytest.mark.parametrize("shape", ["SelfBuff", "Movement", "Summon", "Deployable", "Aura", "Debuff"])
 def test_each_key_is_the_strike_and_the_projectile_alone(key, shape):
-    """Only the two shapes whose cast the trap's trigger makes accept the keys; elsewhere they would do nothing."""
-    assert f"has no parameter '{key}'" in refused(f"Radius=3; {key}=1", shape)
+    """Only the shapes whose trap reads the keys accept them; elsewhere they would do nothing."""
+    if shape in SHAPES_READING_A_TRAPS_FIGURES[key]:
+        assert key in gen.SHAPE_PARAMS[shape]
+    else:
+        assert f"has no parameter '{key}'" in refused(f"Radius=3; {key}=1", shape)
 
 
 def test_the_simulation_mirror_holds_the_three_keys_on_the_same_two_shapes():
@@ -180,10 +190,14 @@ def test_the_generated_rows_and_the_unreal_tests_state_the_five_cells():
         assert joined == cell, f"{constant} holds {joined!r}; the table holds {cell!r}"
 
 
-def test_the_trap_rows_w8_does_not_complete_stay_unshaped():
+def test_the_trap_rows_w8_does_not_complete_leave_their_traps_rather_than_place_one():
+    """UNSHAPED UNTIL SLICE WS4c. Each is shaped now, keeps `Type.Trap`, and leaves its traps (no `PlacesTrap`)."""
     rows = generated_rows()
-    for row_name in NOT_SHAPED:
-        assert rows[row_name]["Shape"] == "", f"{row_name} needs more than W8 and must keep no shape"
+    for row_name in NOT_W8:
+        params = parse(rows[row_name]["ShapeParams"], rows[row_name]["Shape"])
+        assert rows[row_name]["Shape"] in ("Movement", "SelfBuff"), row_name
+        assert "PlacesTrap" not in params, f"{row_name} leaves its traps beside what it does; it places none instead"
+        assert gen.LEFT_TRAP_KEYS & set(params), row_name
         assert "Type.Trap" in rows[row_name]["Tags"], row_name
 
 

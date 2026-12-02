@@ -1418,7 +1418,42 @@ public:
 	/** The maximum health this activation added to `Ally` at the cast (`GadgetHealthPercent`), or nought. Read by tests. */
 	float HealthAddedTo(const AActor* Ally) const;
 
+	/**
+	 * THE WAR WEAPON SKILLS' SLICE WS4c (issue #2972, P18): the traps this activation left in a ring at the cast, for a
+	 * row stating `LeavesTrapsInARing`, in the order laid (the first along the aim). Emptied as each cast begins. Read by
+	 * `EndAbility` for `TrapMagnitudeWhileBuffRuns` and `TrapsGoOffAtEnd` (P19, P20), and by tests.
+	 */
+	TArray<TWeakObjectPtr<ACataclysmMinion>> RingTrapsThisCast;
+
+	/**
+	 * Where the `Index`th of this row's `LeavesTrapsInARing` traps goes round `Centre`: on a circle of `RingRadius`, the
+	 * first along `Facing` (along the floor), the rest evenly spaced going round. Public and static so a test can check
+	 * the spacing without a cast. `Facing` of no length is read as +X.
+	 */
+	static FVector RingTrapPoint(const FVector& Centre, const FVector& Facing, float RadiusCm, int32 Index, int32 Count);
+
+	/**
+	 * How many of the traps this activation left in its ring still stand (P18). Read by tests.
+	 */
+	int32 RingTrapsStanding() const;
+
 private:
+	/** Lay this row's ring of traps at the cast (P18), into `RingTrapsThisCast`. Nothing for a row stating none. */
+	void LeaveTrapsInARing();
+
+	/**
+	 * As the buff ends, however it ends: the ring's traps still standing are set back to their ailment's normal damage
+	 * (P19), then set off where they stand (P20), each as its row states. After the grants are lifted.
+	 */
+	void EndTheRing();
+
+	/**
+	 * Set off each trap of `Ring` still standing where it stands (`ACataclysmMinion::GoOffWhereItStands`), and answer how
+	 * many went off. Static, so the next tick's set-off `EndTheRing` defers under a locked ability list holds nothing of
+	 * this instance. `Named` is the skill's name, for the log.
+	 */
+	static int32 SetOffTheRing(const TArray<TWeakObjectPtr<ACataclysmMinion>>& Ring, const FString& Named);
+
 	/**
 	 * The allies near the caster at the cast, for a row stating `AllyRadius` (P7, P8): the caster's own gadgets within it
 	 * for `AllyGadgetsOnly=1`, every ally within it of where the use is cast otherwise, never the caster and never one

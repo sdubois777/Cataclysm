@@ -37,9 +37,10 @@ skill that SHOULD be a summon or a deployable was built as something else. Ten
 skills describe planting something that persists and acts on its own.
 
 SEVEN OF THEM WERE BUILT IN THE WAR WEAPON SKILLS' SLICE WS3 (issue #2972) AS ROW
-TRAPS, NOT GADGETS: a Strike or Projectile row stating `PlacesTrap=1` (or, for
-Grapple and Artillery Barrage, a trap the row leaves), which places a skill trap
-that casts the row once and is spent. By the coordinating session's ruling, a
+TRAPS, NOT GADGETS, AND TWO MORE IN SLICE WS4c: a Strike or Projectile row stating
+`PlacesTrap=1` (or, for Grapple, Artillery Barrage, Vanishing Trap and Death by a
+Thousand Cuts, a trap the row leaves), which places a skill trap that casts the
+row's blast (Vanishing Trap's strikes each enemy once and stands its 4 seconds). By the coordinating session's ruling, a
 judgement recorded in `docs/DECISIONS.md`, a row trap reserves NO Fervour -- the
 row's cost and cooldown limit it -- so this file's rule does not apply to them:
 
@@ -50,14 +51,14 @@ row's cost and cooldown limit it -- so this file's rule does not apply to them:
     Proximity Mine      War_Dagger_Special      a mine
     Snare Line          War_Whip_Special        a whip trap
     Artillery Barrage   War_Crossbow_Ultimate   deploys a mine per bolt
+    Vanishing Trap      War_Dagger_Movement     leaves a blade trap (slice WS4c)
+    Death by a Thousand War_Dagger_Ultimate     leaves 5 mines in a ring (slice WS4c)
+      Cuts
 
-Three are still unbuilt, and if one is built as something that spawns a device
+One is still unbuilt, and if it is built as something that spawns a device
 outside `Summon` or `Deployable`, this file will not notice:
 
-    Vanishing Trap      War_Dagger_Movement     leaves a blade trap
     Shield Wall         War_Shield_Special      a barrier that lasts 8 seconds
-    Death by a Thousand War_Dagger_Ultimate     scatters 5 mines
-      Cuts
 
 Two more carry a gadget tag and correctly reserve nothing, because they act on
 gadgets rather than making them: `Cavalry Charge` triggers traps already on the

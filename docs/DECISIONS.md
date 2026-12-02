@@ -2,6 +2,117 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-11-29 — The War weapon skills, slice WS4c: a killing blow can burst in gore, a blink can leave a trap only past an enemy, a self buff can leave a ring of mines that go off at its end; four more War skills work (issue #2972)
+
+**Affects:** `CataclysmSkillShape.h` and `.cpp` (the keys), `CataclysmWoundBurst.cpp` (the gore from a killing blow),
+`CataclysmSkillTemplates.h` and `.cpp` (the blink's path test, the ring of traps and its end), `CataclysmMinion.h` and
+`.cpp` (a trap's own life, striking each enemy once, going off where it stands), `CataclysmUndesignedSkill.h`,
+`tools/generate_datatables.py` and `sim/cataclysm_sim/enemy_abilities.py` (the keys, checked),
+`tools/reapply_war_skills_workbook.py` and `docs/All_Things_Cataclysm.xlsx` (the rows and Bladestorm's reworded
+sentence), `game/Data/WeaponSkills.csv`, the tests in `CataclysmWarSkillsTests.cpp`,
+`tools/tests/test_war_skills_ws4c.py`, and `CataclysmSkillShapeTests.cpp` (the radius check's exemption of
+Vanishing Trap, below).
+
+Part of issue #2972, which stays open for slice WS4d.
+
+### What changes in play
+
+| Skill | Row | What it does now |
+|---|---|---|
+| Skull Splitter (`War_Axe_Ultimate`) | Strike | a forced 0.5 s wind-up, then 500% to one target; if the blow kills it, every enemy within 5 m of the corpse bleeds at 15 times; a creature the gore's bleed later kills sets off no second gore |
+| Vanishing Trap (`War_Dagger_Movement`) | Movement | a blink of 12 m; only if the path passed within 1.5 m of an enemy, a trap is left where the caster set out; it is armed at once, stands 4 s, and strikes each enemy that comes within 1.5 m once, with a 1 m blast that bleeds |
+| Death by a Thousand Cuts (`War_Dagger_Ultimate`) | SelfBuff | 5 s of 30% increased evasion; five mines in a ring of 3 m round the caster, each a 3 m blast arming in 0.5 s; a mine set off during the frenzy bleeds at double; the mines still standing when it ends go off together at normal bleed |
+| Bladestorm (`War_Sword_Ultimate`) | Strike | a 3 s spin striking all round to 3 m every 0.5 s; each strike bleeds and removes 20% armour for 6 s, up to 100% |
+
+The cells, as `game/Data/WeaponSkills.csv` holds them:
+
+- Skull Splitter: `ChargeTime=0.5; Radius=2.5; Angle=60; MaxTargets=1; OnDeath=Gore; OnDeathAilment=Bleed; OnDeathAilmentMagnitude=15; OnDeathRange=5`
+- Vanishing Trap: `Mode=Blink; Range=12; LeavesTrapAtDeparture=1; DepartureTrapNeedsEnemyWithin=1.5; TrapBlastRadius=1; TriggerRadius=1.5; ArmingSeconds=0; TrapLifeSeconds=4; TrapStrikesEach=1; TrapAilment=Bleed`
+- Death by a Thousand Cuts: `Duration=5; Grants=evasion:increased:30; LeavesTrapsInARing=5; RingRadius=3; TrapBlastRadius=3; ArmingSeconds=0.5; TrapAilment=Bleed; TrapAilmentMagnitude=2; TrapMagnitudeWhileBuffRuns=1; TrapsGoOffAtEnd=1` (Damage Percent 80 a mine)
+- Bladestorm: `Radius=3; Angle=360; Duration=3; Interval=0.5; Ailment=Bleed; ArmourRemoved=20; ArmourRemovedDuration=6; ArmourRemovedCap=5`
+
+### The rulings, verbatim
+
+- **The owner, 2026-11-28, on the WS4 list: "Build all as written"** (Skull Splitter, Vanishing Trap and Death by a
+  Thousand Cuts among the nine).
+- **The owner, 2026-11-28: "Accept, minions=allies"**, with "SIMPLIFY with the offered sentences: ... Bladestorm (20%
+  armour a strike, up to 100%)".
+- **The coordinating session, 2026-11-29, on the WS4 plan:** "DEATH BY A THOUSAND CUTS ACCEPTED: double bleed for mines
+  set off during the buff, normal at the end, 80% a mine." "SKULL SPLITTER test plan ACCEPTED (a killing blow lays no
+  bleed on the corpse; the gore piece hangs on the killing-blow lookup)."
+- **The coordinating session's confirmed sentence, 2026-11-29**, written through the re-apply script: Bladestorm:
+  "Channel to spin in a ferocious whirlwind of steel, striking all enemies within melee range repeatedly. Each strike
+  applies bleed and removes 20% of the target's armor for 6 seconds, up to 100%."
+- **The coordinating session, 2026-11-29, Vanishing Trap**: "sentence unchanged; three readings ACCEPTED as the
+  coordinator's judgements: past an enemy = within 1.5 m of the line; it stands 4 s and arms at once; each enemy struck
+  once by a 1 m blast centred on it and capped to it, the trap staying until its 4 s end."
+- **The coordinating session, 2026-11-29, on WS4c:** "WS4c is accepted. The cancel's deferred set-off is RULED as you
+  built it: under the locked ability list the mines go off together one tick later. Give it a test: cancel the buff and
+  find all five set off on the next tick. All the other judgements are accepted as listed; label each one."
+
+### The judgements, labelled
+
+| Skill | Judgement |
+|---|---|
+| Skull Splitter | **Judgement:** the blow's cone is the Axe Heavy's, Cleaving Blow's 2.5 m and 60 degrees. |
+| Skull Splitter | **Judgement:** "Wind up for 0.5 seconds" is a forced wind-up that roots and cannot be let go early, as Warlord's Decree's channel is. |
+| Skull Splitter | **Judgement:** the gore is read off the killing blow's record; the dying creature is excluded and a death by a damage-over-time tick sets off no gore. |
+| Vanishing Trap | **Judgement:** "walks over it" is a trigger radius of 1.5 m, Gut Wire's. |
+| Vanishing Trap | **Judgement:** "Instantly teleport" strikes nobody; the blink states no radius. |
+| Death by a Thousand Cuts | **Judgement:** the ring's radius is 3 m round the caster. |
+| Death by a Thousand Cuts | **Judgement:** each mine's 3 m blast and 0.5 s arming are Proximity Mine's. |
+| Death by a Thousand Cuts | **Judgement, ruled:** a cancel holds the caster's ability-list lock, under which a trap's cast is refused, so the mines still standing go off together one tick later. |
+| Bladestorm | **Judgement:** "Channel to spin" is a spin of a fixed 3 s striking every 0.5 s, Annihilator's. |
+| Bladestorm | **Judgement:** "within melee range" is 3 m all round, the Sword Heavy's reach. |
+
+Vanishing Trap's sentence still says "physical damage"; it is on the WS4a entry's open list and is not changed here.
+
+### Evidence (window ws4c-w1, every figure registered before its run)
+
+1. At 76630a85d (WS4c with WS4b's 071bf1967 merged): build `Succeeded - 100 actions, 90 files compiled`, 0 warning or
+   error lines; `Cataclysm.WarSkills.` `60 tests performed, 60 succeeded, 0 failed`.
+2. `DT_WeaponSkills` rebuilt in the editor (80dfb3b94): that asset and `datatable_asset_sources.json` only.
+3. At 80dfb3b94: Python `10319 passed, 10 skipped`, and the JUnit file agrees (10329 tests, 0 failures, 0 errors, 10
+   skipped); ruff `All checks passed!`.
+4. **At 80dfb3b94, the whole Unreal suite, NOT AS REGISTERED**: `6252 tests performed, 6251 succeeded, 1 failed`, 67
+   skipped part of what they check, `Test saves: 899 written and deleted, 0 left behind`. The failure was
+   `Cataclysm.SkillShape.EveryShapeThatSearchesWithItsRadiusStatesOne`: "War_Dagger_Movement is shape 'Movement', which
+   finds who it hits with its radius, and states a radius of 0cm." Vanishing Trap states no radius on purpose (its blink
+   strikes nobody, a judgement above), and that table-wide check asks every movement row but a Flicker for one. **It was
+   not predicted because the proof design read only the `Cataclysm.WarSkills.` tests.** The coordinating session ruled:
+   the check exempts Vanishing Trap by name, with the reason, and asserts the row was seen and skipped, so the exemption
+   cannot pass a second row (ec556ea25). Re-run, narrowed by that ruling: at ec556ea25, Python `10319 passed, 10
+   skipped` (JUnit: 10329 tests, 0 failures, 0 errors, 10 skipped), ruff clean; build `Succeeded - 4 actions, 1 file
+   compiled: Module.Cataclysm.46.cpp` (the unity file holding `CataclysmSkillShapeTests.cpp`); `Cataclysm.SkillShape.`
+   `11 tests performed, 11 succeeded, 0 failed` (11 registered from the source, the suite's own log having been
+   replaced by the proof run's). No second whole suite was run.
+5. **Proof call 1, PROVED as predicted**: prefix `Cataclysm.WarSkills.`, five breaks (the gore's search radius times
+   0.25; Vanishing Trap's path reach times 2; its trap's life times 2; the cancel's next-tick deferral never taken; a ring
+   without `TrapsGoOffAtEnd` also going off). With the breaks in, 60 performed, 53 succeeded, 7 failed:
+   `SkullSplittersKillingBlowBleedsTheEnemiesWithinFiveMetresAtFifteenTimesAndNotTheCorpse`,
+   `AnEnemyTheGoresBleedKillsSetsOffNoSecondGore`, `VanishingTrapLeavesItsTrapOnlyWhenTheBlinkPassedAnEnemy`,
+   `VanishingTrapsTrapStrikesEachEnemyOnceStandsAndIsGoneAtFourSeconds`,
+   `DeathByAThousandCutsLeavesFiveMinesInARingWhichBleedAtDoubleDuringTheFrenzyAndNormalAtItsEnd`,
+   `DeathByAThousandCutsCancelledSetsOffAllFiveMinesTogetherOnTheNextTick`,
+   `DeathByAThousandCutsMinesStillStandingGoOffWhenItsFiveSecondsEnd`. Restored: 60 of 60.
+6. **Proof call 2, PROVED as predicted**: five breaks (a death by a bleed tick allowed to gore; every blink counted as
+   passing an enemy; a trap's struck-once check never holding; the mines' bleed never set back to normal at the end; the
+   set-off always deferred). With the breaks in, 60 performed, 55 succeeded, 5 failed: the no-second-gore test, both
+   Vanishing Trap tests, and the ring and natural-end Death by a Thousand Cuts tests named above. Restored: 60 of 60.
+   Two calls only, by the coordinating session's ruling.
+7. Development merged after the window (9b0f86af6; development then held only WS4a and WS4b, squashed as #3008 and
+   #3009, whose tree equals the 071bf1967 WS4c already contained): every conflict resolved to WS4c's side, and the merged
+   tree is identical to ec556ea25 (`git diff --quiet ec556ea25 9b0f86af6` exits 0).
+
+**Not covered**, by name: the ring's count, radius and even spacing; the double bleed during the frenzy; Vanishing
+Trap's one-target blast; its not-used-up guard (each has a guard WS4c added that neither proof call breaks, the
+coordinating session ruling two calls only); Bladestorm's armour removal and cap (older code: WS4c added only its row);
+Skull Splitter's no-kill test's armour half (older strike code). The parsers are not proved by the C++ proofs (the Python
+generator tests cover the same refusals). **Needing a keypress, deferred until War is in the draw**: the gore, the blink's
+trap and the ring as seen in play.
+
+---
+
 ## 2026-11-29 — The War weapon skills, slice WS4b: a self buff can help allies near its caster, raise its gadgets' health, store and reflect blocked damage, and add a share of maximum health to every hit; five more War skills work (issue #2972)
 
 **Affects:** `CataclysmSkillShape.h` and `.cpp` (the keys), `CataclysmSkillTemplates.h` and `.cpp` (allies helped at the

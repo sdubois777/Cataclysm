@@ -3007,6 +3007,24 @@ FCataclysmWeaponSkill UCataclysmSkillTemplate::RowForALeftTrap() const
 	Blast.AngleDegrees = 360.0f;
 	Blast.TrapTriggerRadiusCm = Params.TrapTriggerRadiusCm;
 	Blast.TrapArmingSeconds = Params.TrapArmingSeconds;
+
+	// AND THE SLICE WS4c KEYS THAT ARE THE TRAP'S OWN (issue #2972), each copied by name because this blast copies
+	// nothing else: its life and its striking each enemy once (P16, read by `ACataclysmMinion::PlaceRowTrap` and the
+	// trap's step), and the ailment its blast lays (P17), at the row's stated magnitude or the ailment's normal damage.
+	// A TRAP THAT STRIKES EACH ENEMY ONCE STRIKES THAT ENEMY ALONE: "each enemy struck once, by a 1 m blast centred on it
+	// and capped to it" (the coordinating session's ruled reading of Vanishing Trap), so its blast takes one target, the
+	// enemy at its centre, which is the nearest.
+	Blast.TrapLifeSeconds = Params.TrapLifeSeconds;
+	Blast.bTrapStrikesEach = Params.bTrapStrikesEach;
+	if (Params.bTrapStrikesEach)
+	{
+		Blast.MaxTargets = 1;
+	}
+	if (!Params.TrapAilment.IsEmpty())
+	{
+		Blast.Ailment = Params.TrapAilment;
+		Blast.AilmentMagnitude = Params.TrapAilmentMagnitude > 0.0f ? Params.TrapAilmentMagnitude : 1.0f;
+	}
 	Row.Params = Blast;
 	return Row;
 }

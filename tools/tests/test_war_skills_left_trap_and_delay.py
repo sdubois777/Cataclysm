@@ -62,7 +62,8 @@ ROWS = (
 NEW_KEYS = {
     "LeavesTrapAtDeparture": {"Movement"},
     "LeavesTrapWhereItLands": {"Projectile"},
-    "TrapBlastRadius": {"Movement", "Projectile"},
+    # AND A SELF BUFF'S RING SINCE SLICE WS4c (Death by a Thousand Cuts, `test_war_skills_ws4c.py`).
+    "TrapBlastRadius": {"Movement", "Projectile", "SelfBuff"},
     "CastDelay": {"Projectile"},
     "ScatterRadius": {"Projectile"},
 }
@@ -106,8 +107,10 @@ def test_the_two_cells_are_accepted_and_say_what_the_sentences_say():
     ("Mode=Leap; Range=10; Radius=1; TrapBlastRadius=3", "leaves no trap"),
     ("Mode=Flicker; Range=10; Duration=4; Interval=0.33; LeavesTrapAtDeparture=1; TrapBlastRadius=3", "a flicker"),
     ("Mode=Charge; Range=10; Radius=2; Duration=1; LeavesTrapAtDeparture=1; TrapBlastRadius=3", "a walked charge"),
-    ("Mode=Leap; Range=10; Radius=1; LeavesTrapAtDeparture=1; TrapBlastRadius=3; TriggerRadius=2",
-     "has no parameter 'TriggerRadius'"),
+    # A MOVEMENT ROW READS W8'S TWO FIGURES SINCE SLICE WS4c (Vanishing Trap), so this cell, refused until then for
+    # stating `TriggerRadius`, is refused now only when the figure is bad.
+    ("Mode=Leap; Range=10; Radius=1; LeavesTrapAtDeparture=1; TrapBlastRadius=3; TriggerRadius=0",
+     "TriggerRadius=0 must be above nought"),
 ])
 def test_a_bad_departure_trap_is_refused_with_the_reason(text, says):
     assert says in refused(text, "Movement")
