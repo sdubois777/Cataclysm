@@ -107,6 +107,9 @@
 #include "Misc/ScopeExit.h"
 #include "GameFramework/CharacterMovementComponent.h"
 #include "NavigationSystem.h"
+#include "NavMesh/NavMeshBoundsVolume.h"
+#include "Components/BrushComponent.h"
+#include "PhysicsEngine/BodySetup.h"
 #include "GameFramework/Pawn.h"
 #include "GameFramework/PlayerController.h"
 #include "UObject/Class.h"
@@ -1788,7 +1791,65 @@ ACataclysmDungeonFloor* ACataclysmDungeonGameMode::BuildFloor()
 	}
 	BuiltArena = ArenaNow;
 	PlaceTheShortcutGates();
+	// AND THE NAVIGATION MESH'S BOUNDS OVER THE FLOOR, issue #3005. See `CoverTheFloorWithNavigationBounds`.
+	CoverTheFloorWithNavigationBounds(GetWorld(), *CurrentFloor, FloorNumber);
 	return CurrentFloor;
+}
+
+int32 ACataclysmDungeonGameMode::CoverTheFloorWithNavigationBounds(UWorld* World, const ACataclysmDungeonFloor& Built,
+																	int32 BuiltFloorNumber)
+{
+	UNavigationSystemV1* Navigation = World ? FNavigationSystem::GetCurrent<UNavigationSystemV1>(World) : nullptr;
+	if (!Navigation || !Built.IsBuilt())
+	{
+		return 0;
+	}
+
+	// THE FLOOR'S BOX, from under its ground to over its walls, with a cell's margin on every side.
+	const float Margin = FCataclysmFloorGenerator::CellSizeCm;
+	const FVector Extent = Built.Extent() + FVector(Margin, Margin, Margin);
+	const FBox Floor = FBox::BuildAABB(
+		Built.GetActorLocation() + FVector(0.0f, 0.0f, ACataclysmDungeonFloor::WallHeightCm * 0.5f), Extent);
+
+	ANavMeshBoundsVolume* First = nullptr;
+	for (TActorIterator<ANavMeshBoundsVolume> It(World); It; ++It)
+	{
+		const FBox Covers = It->GetComponentsBoundingBox(/*bNonColliding=*/true);
+		if (Covers.IsValid && Covers.IsInsideOrOn(Floor.Min) && Covers.IsInsideOrOn(Floor.Max))
+		{
+			return 0;
+		}
+		First = First ? First : *It;
+	}
+	UBrushComponent* Brush = First ? First->GetBrushComponent() : nullptr;
+	if (!Brush)
+	{
+		return 0;
+	}
+
+	// IN A PACKAGED GAME A BOUNDS VOLUME'S BOX COMES FROM ITS BRUSH'S COLLISION, NOT ITS POLYGONS (the polygons are
+	// editor data: `UBrushComponent::CalcBounds`), and the dungeon level's volume, built by `UCubeBuilder` from a script,
+	// was saved with none. Its box was then a point, the engine sized the mesh for 3 tiles -- "calculated required (3, 2
+	// bits)" in the owner's log of 2026-12-02 -- and the exit, and most of every floor, had no mesh. So the volume is
+	// given a box over the floor, and the navigation system told, which resizes the mesh and rebuilds it whole
+	// (`FRecastNavMeshGenerator::OnNavigationBoundsChanged`). In the editor the polygons give the volume its size and this
+	// does nothing.
+	const FBox Had = First->GetComponentsBoundingBox(/*bNonColliding=*/true);
+	if (!Brush->BrushBodySetup)
+	{
+		Brush->BrushBodySetup = NewObject<UBodySetup>(Brush);
+	}
+	FKBoxElem Box(Floor.GetSize().X, Floor.GetSize().Y, Floor.GetSize().Z);
+	Box.Center = Brush->GetComponentTransform().InverseTransformPosition(Floor.GetCenter());
+	Brush->BrushBodySetup->AggGeom.BoxElems.Reset();
+	Brush->BrushBodySetup->AggGeom.BoxElems.Add(Box);
+	Brush->UpdateBounds();
+	Navigation->OnNavigationBoundsUpdated(First);
+	UE_LOG(LogCataclysm, Log, TEXT("Navigation: the bounds volume covered %s, short of floor %d's %s; it covers the floor "
+								   "now and the mesh is rebuilt over it"),
+		   Had.IsValid ? *Had.GetSize().ToCompactString() : TEXT("nothing"), BuiltFloorNumber,
+		   *Floor.GetSize().ToCompactString());
+	return 1;
 }
 
 int32 ACataclysmDungeonGameMode::BringFollowersTo(APawn* Leader)

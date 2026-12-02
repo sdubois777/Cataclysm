@@ -2691,6 +2691,15 @@ public:
 	 */
 	static FVector DemonicGuideGoalFor(UWorld* World, const class ACataclysmDungeonFloor& Floor);
 
+	/**
+	 * Gives the navigation mesh bounds over the floor just built when no bounds volume covers it, and tells the
+	 * navigation system, which resizes and rebuilds the mesh. Issue #3005: in the packaged game the dungeon level's
+	 * volume covered a point, so the mesh had room for 3 tiles. Returns 1 when it changed a volume, else 0. Called where
+	 * a floor finishes building; public and static for tests, which build a floor with no game mode.
+	 */
+	static int32 CoverTheFloorWithNavigationBounds(UWorld* World, const class ACataclysmDungeonFloor& Floor,
+												   int32 BuiltFloorNumber);
+
 	/** How far each way the guide's goal is searched for on the mesh: a whole cell, 4 m. Issue #3005, a judgement. */
 	static constexpr float DemonicGuideGoalSearchCm = 400.0f;
 
