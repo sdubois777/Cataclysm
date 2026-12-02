@@ -6421,8 +6421,11 @@ bool FCataclysmWarSkillsShieldWallProjectileTest::RunTest(const FString&)
 	TestTrue(FString::Printf(TEXT("about the wall (stopped at %.0f, the wall at %.0f)"), Shot->GetActorLocation().X, WallX),
 			 FMath::Abs(static_cast<float>(Shot->GetActorLocation().X) - WallX) < 100.0f);
 	// WHAT THE SHOT REACHED, READ FROM ITS OWN RECORD AND NOT FROM HEALTH. In window ws4d-w1 the control below failed on
-	// health: the open shot did not lower its Imp's health. Why is not established here (a creature with no archetype
-	// row may deal nothing with a projectile); an unchanged health cannot show whether a shot arrived, the record can.
+	// health: the open shot reached its Imp and took nothing. The cause is this rig, found by reading the code: these
+	// creatures are never given `SetAttackDamage`, so their attack damage is 0, and `UCataclysmSkillEffects::ApplyHit`
+	// prices a creature's projectile as a share of it, 100% of 0, before any defence is rolled. Every creature play
+	// spawns is given its attack damage, so it is not a game fault. An unchanged health cannot show whether a shot
+	// arrived; the record can.
 	TestTrue(TEXT("and it never reached the Imp behind the wall"), Shot->LastEnemyTouched() != Sheltered);
 	TestEqual(TEXT("which is untouched"), WarSkillsHealthOf(Sheltered), ShelteredWas, 0.01f);
 
