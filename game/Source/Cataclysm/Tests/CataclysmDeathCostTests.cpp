@@ -402,8 +402,8 @@ bool FCataclysmDeathCostFellsTest::RunTest(const FString& Parameters)
 							 "and %s fell."), DayOfTheDeath, *CityName, *CityName));
 	// NOTHING IN THE EIGHT DAYS THAT RAN AFTER IT -- the walk's three and the death's five -- HIT A CITY OR MOVED A
 	// DUNGEON, which is what lets the screen still show the death. By the code: the scene's map holds nothing else
-	// and a Dungeon City never resolves. A WAVE DOES COME: the city's fall brings its own at the death's resolve, eight
-	// dungeons, since the owner's ruling of 2026-11-24 on issue #2865 ("surges from cities falling should happen
+	// and a Dungeon City never resolves. A WAVE DOES COME: the city's fall brings its own at the death's resolve, four
+	// dungeons since issue #3018 (eight until then), since the owner's ruling of 2026-11-24 on issue #2865 ("surges from cities falling should happen
 	// regardless"), and the board then holds ordinary dungeons, so no empty-board wave follows. No dungeon of it runs
 	// out within 15 days (the shortest timer is 15.3), and a Siege's daily share sets neither `LastHitDay` nor
 	// `LastMoveDay`. Earlier on issue #2865 the wave was the empty board's, at the end of the next day; before that

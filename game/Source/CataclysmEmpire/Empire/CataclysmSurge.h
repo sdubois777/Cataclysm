@@ -842,6 +842,24 @@ public:
 	static constexpr bool bSurgeOnCityFall = true;
 
 	/**
+	 * Dungeons in a surge a city's fall fires, in place of the scheduled size. `config.city_fall_surge_count`.
+	 *
+	 * 4 SINCE ISSUE #3018 (2026-12-02); UNTIL THEN A FALL'S WAVE WAS THE SCHEDULED SIZE, `DungeonsPerSurge`, 8. Ruled
+	 * by the coordinating session under the owner's delegation of numbers: "a fall's surge is 4, keeping the owner's
+	 * 2026-11-24 rule that every fall brings one". Every fall still brings a surge (`bSurgeOnCityFall`); only its size
+	 * changed. Measured in the simulation (`docs/Proposal_Playtest_2026-12-02.md`, section 1): at tier 1 with no tree
+	 * the 90th-percentile peak of dungeons standing went from 140 to 74 and the mean from 21.5 to 15.7, with the win
+	 * rate unchanged. A whole surge on every fall was what turned a bad stretch into a board of over a hundred.
+	 *
+	 * IT REPLACES THE STARTING SIZE AND NOTHING AFTER IT: a swelling run's growth, `MostDungeonsPerSurge` and the
+	 * lethality multiplier apply to it as to any wave, so Heretic makes it trunc(4 x 1.25) = 5. That order is the
+	 * implementing session's judgement, the one the coordinating session made for `ExtraDungeonsOnEmptyBoard`.
+	 * `Simulation.surge_count(from_city_fall=True)` starts from `city_fall_surge_count`, which
+	 * `tools/tests/test_surge_port.py` holds equal.
+	 */
+	static constexpr int32 DungeonsPerCityFallSurge = 4;
+
+	/**
 	 * Whether a surge fired by a city falling also advances the escalation
 	 * counter. `config.city_fall_advances_escalation`.
 	 *
@@ -1653,9 +1671,13 @@ public:
 	 * @param bFromEmptyBoard  true for a surge an empty board fires, which brings
 	 *                         `ExtraDungeonsOnEmptyBoard` more, before the cap and
 	 *                         the lethality multiplier. Issue #2865.
+	 * @param bFromCityFall    true for a surge a city's fall fires, which starts from
+	 *                         `DungeonsPerCityFallSurge` rather than the scheduled
+	 *                         size, before the growth, the cap and the lethality
+	 *                         multiplier. Issue #3018.
 	 */
 	UFUNCTION(BlueprintPure, Category = "Cataclysm|Empire")
-	int32 DungeonsInNextSurge(bool bFromEmptyBoard = false) const;
+	int32 DungeonsInNextSurge(bool bFromEmptyBoard = false, bool bFromCityFall = false) const;
 
 	/** How many days there will be between this surge and the one after it. */
 	UFUNCTION(BlueprintPure, Category = "Cataclysm|Empire")
@@ -1741,7 +1763,8 @@ public:
 	 * model did from issue #1432; the model's `city_fall_surge_braked` gives that rule back there, and ships off.
 	 *
 	 * SO TWO CITIES FALLING ON ONE DAY BRING TWO WAVES, and a fall on a day the clock has already surged brings one
-	 * more. Each fall's wave is the scheduled size (`DungeonsInNextSurge()`), and each advances the escalation counter
+	 * more. Each fall's wave is `DungeonsPerCityFallSurge`, 4, since issue #3018 (`DungeonsInNextSurge(false, true)`;
+	 * the scheduled size, 8, until then), and each advances the escalation counter
 	 * (`bCityFallAdvancesEscalation`). The city falls and becomes a Dungeon City first either way.
 	 *
 	 * IT DOES NOT ASK WHAT STANDS ON THE BOARD, unlike the empty-board rule.
@@ -2250,6 +2273,10 @@ public:
 	 *                       earlier wave or a fall: this wave makes at most
 	 *                       `QuestSiegesPerDay` less this, and a further War Quest
 	 *                       roll is made Basic. 0 by default. Issue #51 slice B4.
+	 * @param bFromCityFall  true for a surge a city's fall fired: the wave is
+	 *                       `DungeonsInNextSurge(bFromEmptyBoard, true)`, starting
+	 *                       from `DungeonsPerCityFallSurge`. False by default.
+	 *                       Issue #3018.
 	 */
 	TArray<FCataclysmDungeon> RollWave(
 		const UCataclysmEmpireMap& Map, int32 Day, int32 FirstDungeonId,
@@ -2259,5 +2286,5 @@ public:
 		const TFunction<ECataclysmType()>& DrawCataclysm =
 			TFunction<ECataclysmType()>(),
 		bool bFromEmptyBoard = false, int32 RiftSeed = 0,
-		int32 QuestSiegesAlreadyToday = 0) const;
+		int32 QuestSiegesAlreadyToday = 0, bool bFromCityFall = false) const;
 };

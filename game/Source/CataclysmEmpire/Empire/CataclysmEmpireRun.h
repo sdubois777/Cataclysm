@@ -2295,7 +2295,8 @@ private:
 	 * Rolls a wave onto the map and starts its timers.
 	 *
 	 * @param Today         the day it lands on
-	 * @param bFromCityFall whether a city falling caused it
+	 * @param bFromCityFall whether a city falling caused it, which sizes the wave from
+	 *                      `UCataclysmSurgeScheduler::DungeonsPerCityFallSurge` (#3018)
 	 * @param OutReport     the day's report, to record what arrived
 	 * @param bFromEmptyBoard whether an empty board fired it, which brings `ExtraDungeonsOnEmptyBoard` more (#2865)
 	 */

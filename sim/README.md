@@ -420,6 +420,8 @@ on what evidence at the time.
   and in the game until 2026-10-13. No sweep moves it. A Quest dungeon and a
   Fallen City dungeon stay as they were.
 - **A city falling triggers a surge**, and optionally advances the escalation.
+  Every fall brings one (the owner, 2026-11-24), of `city_fall_surge_count`
+  dungeons, 4, in place of the scheduled size since issue #3018 (2026-12-02).
 - **An empty board triggers a surge too, however it emptied.** The project owner
   ruled on 2026-09-07, verbatim, "Anytime there are no longer dungeons on the
   board, a surge happens." A dungeon the player cleared and a dungeon that

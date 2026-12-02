@@ -394,6 +394,22 @@ class TuningConfig:
     #: into the game by issue #2380. False is the owner's ruling of 2026-11-24,
     #: and ships. Kept so the earlier rule can still be measured.
     city_fall_surge_braked: bool = False
+    #: Dungeons in a surge a city's fall fires, in place of the scheduled size
+    #: (`surge_opening_count` / `surge_dungeon_count`). The growth,
+    #: `surge_count_max` and `surge_dungeon_multiplier` apply to it as to any
+    #: wave; see `Simulation.surge_count`.
+    #:
+    #: 4 SINCE ISSUE #3018 (2026-12-02); UNTIL THEN A FALL'S WAVE WAS THE
+    #: SCHEDULED SIZE, 8. Ruled by the coordinating session under the owner's
+    #: delegation of numbers: "a fall's surge is 4, keeping the owner's
+    #: 2026-11-24 rule that every fall brings one". Measured in
+    #: `docs/Proposal_Playtest_2026-12-02.md`, section 1: at tier 1 with no tree
+    #: the 90th-percentile peak of dungeons standing went from 140 to 74 and the
+    #: mean from 21.5 to 15.7, with the win rate unchanged. Set it to
+    #: `surge_dungeon_count` to measure the earlier rule. The game's
+    #: `UCataclysmSurgeScheduler::DungeonsPerCityFallSurge` is held equal by
+    #: `tools/tests/test_surge_port.py`.
+    city_fall_surge_count: int = 4
     # Does a fall-triggered surge also advance the escalation counter? If it
     # does, losing a city permanently speeds the game up -- a death spiral.
     city_fall_advances_escalation: bool = True

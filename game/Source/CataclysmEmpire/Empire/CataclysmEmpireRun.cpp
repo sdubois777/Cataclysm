@@ -875,7 +875,8 @@ void UCataclysmEmpireRun::FireSurge(int32 Today, bool bFromCityFall,
 						 SiegesStanding,
 						 [this]() { return RollCataclysm(); }, bFromEmptyBoard,
 						 /* RiftSeed: a Rift's own draws, issue #51 slice B2 */ CorruptedStalkerSeed,
-						 /* the day's War Quest Sieges so far, slice B4 */ QuestSiegesMadeOn(Today));
+						 /* the day's War Quest Sieges so far, slice B4 */ QuestSiegesMadeOn(Today),
+						 /* a fall's wave is `DungeonsPerCityFallSurge`, issue #3018 */ bFromCityFall);
 
 	for (FCataclysmDungeon& Dungeon : Wave)
 	{
@@ -1757,6 +1758,9 @@ void UCataclysmEmpireRun::CityFell(int32 CityId, FCataclysmDayReport& OutReport)
 	// two cities falling on one day bring two. From issue #2380 until then
 	// `IsDueOnCityFall` refused a fall inside `LeastIntervalDays` (25) of the
 	// last surge, as `Simulation._fall` did from issue #1432.
+	//
+	// OF FOUR DUNGEONS AND NOT THE SCHEDULED EIGHT, since issue #3018: `FireSurge` hands the flag on to `RollWave`,
+	// which sizes the wave from `UCataclysmSurgeScheduler::DungeonsPerCityFallSurge`.
 	//
 	// AFTER EVERYTHING ABOVE: the city is down, its ordinary dungeons are
 	// absorbed, its Quest dungeons have moved and its Dungeon City stands

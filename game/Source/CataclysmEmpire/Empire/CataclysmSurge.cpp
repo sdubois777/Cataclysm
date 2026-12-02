@@ -677,7 +677,7 @@ float UCataclysmSurgeScheduler::DungeonMultiplier() const
 	return LethalityRung == 2 ? HereticDungeonMultiplier : 1.0f;
 }
 
-int32 UCataclysmSurgeScheduler::DungeonsInNextSurge(bool bFromEmptyBoard) const
+int32 UCataclysmSurgeScheduler::DungeonsInNextSurge(bool bFromEmptyBoard, bool bFromCityFall) const
 {
 	// THE OPENING WAVE HAS ITS OWN SIZE, since 2026-10-20 in the game and
 	// 2026-10-16 in the model: at `SurgeIndex` 0 the wave starts from
@@ -693,6 +693,14 @@ int32 UCataclysmSurgeScheduler::DungeonsInNextSurge(bool bFromEmptyBoard) const
 	// `bCityFallAdvancesEscalation` is true.
 	float Count = static_cast<float>(SurgeIndex == 0 ? OpeningDungeonsPerSurge
 													 : DungeonsPerSurge);
+
+	// A CITY'S FALL BRINGS ITS OWN SIZE, `DungeonsPerCityFallSurge`, in place of either: issue #3018, ruled under the
+	// owner's delegation of numbers, "a fall's surge is 4". Only the starting size: the growth, the cap and the
+	// lethality multiplier below apply to it as to any wave. `Simulation.surge_count(from_city_fall=True)` does the same.
+	if (bFromCityFall)
+	{
+		Count = static_cast<float>(DungeonsPerCityFallSurge);
+	}
 
 	if (Mode == ECataclysmSurgeMode::Swelling || Mode == ECataclysmSurgeMode::Both)
 	{
@@ -1678,7 +1686,7 @@ TArray<FCataclysmDungeon> UCataclysmSurgeScheduler::RollWave(
 	FRandomStream& Stream, const TArray<int32>& DungeonsPerCity,
 	const TArray<int32>& SiegesPerCityNow,
 	const TFunction<ECataclysmType()>& DrawCataclysm, bool bFromEmptyBoard, int32 RiftSeed,
-	int32 QuestSiegesAlreadyToday) const
+	int32 QuestSiegesAlreadyToday, bool bFromCityFall) const
 {
 	TArray<FCataclysmDungeon> Wave;
 
@@ -1690,7 +1698,7 @@ TArray<FCataclysmDungeon> UCataclysmSurgeScheduler::RollWave(
 	TArray<ECataclysmType> Senders;
 
 	const TArray<int32> Targets =
-		PickTargets(Map, DungeonsInNextSurge(bFromEmptyBoard), Stream, DungeonsPerCity,
+		PickTargets(Map, DungeonsInNextSurge(bFromEmptyBoard, bFromCityFall), Stream, DungeonsPerCity,
 					DrawCataclysm, &Senders);
 
 	Wave.Reserve(Targets.Num());

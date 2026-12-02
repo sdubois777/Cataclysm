@@ -818,8 +818,15 @@ class Simulation:
 
     # -- surges ----------------------------------------------------------
 
-    def surge_count(self, from_empty_board: bool = False) -> int:
+    def surge_count(self, from_empty_board: bool = False,
+                    from_city_fall: bool = False) -> int:
         """Dungeons in the next surge.
+
+        A CITY'S FALL STARTS FROM `city_fall_surge_count`, 4, in place of the
+        scheduled size: issue #3018 (2026-12-02), ruled under the owner's
+        delegation of numbers. Only the starting size; the growth, the cap and
+        the lethality multiplier apply to it as to any wave, as the game's
+        `UCataclysmSurgeScheduler::DungeonsInNextSurge` does.
 
         AN EMPTY-BOARD SURGE IS THE SCHEDULED SIZE PLUS
         `empty_board_surge_extra` when `empty_board_surge_larger` is on: the
@@ -843,6 +850,8 @@ class Simulation:
         # `surge_dungeon_count`. See `TuningConfig.surge_opening_count`.
         n = float(cfg.surge_opening_count if self.surge_index == 0
                   else cfg.surge_dungeon_count)
+        if from_city_fall:
+            n = float(cfg.city_fall_surge_count)
         if cfg.surge_mode in (SurgeMode.SWELLING, SurgeMode.BOTH):
             n += cfg.surge_count_growth * self.surge_index
         if from_empty_board and cfg.empty_board_surge_larger:
@@ -897,7 +906,8 @@ class Simulation:
         pats = [PATTERNS.get(t, PATTERN_DEFAULT) for t in self.active_types]
         cmults = [p.count_mult for p in pats]
         volume = sum(cmults) ** cfg.cataclysm_volume_exponent
-        count = max(1, int(round(self.surge_count(from_empty_board) * volume)))
+        count = max(1, int(round(self.surge_count(from_empty_board, from_city_fall)
+                                 * volume)))
         quest_chance = self.quest_chance(volume)
         # THE DAY'S, NOT THE WAVE'S, since 2026-11-25: the Quest Sieges already
         # made today by an earlier wave or a fall count. See

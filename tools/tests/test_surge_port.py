@@ -213,6 +213,66 @@ class TestWhatACityFallingDoes:
     def test_a_fall_fires_a_surge_in_both(self, surge_header, model):
         assert flag(surge_header, "bSurgeOnCityFall") == model.surge_on_city_fall
 
+    def test_a_falls_surge_is_four_in_both(self, surge_header, model):
+        """A city's fall brings a surge of 4 and not the scheduled 8, in both
+        halves: issue #3018, ruled 2026-12-02 under the owner's delegation of
+        numbers, "a fall's surge is 4".
+
+        THE NUMBER: `DungeonsPerCityFallSurge` and `city_fall_surge_count`, both
+        4, and below the scheduled size, so the two cannot be the same constant.
+
+        THE MODEL'S HALF, READ AS CODE: `surge_count` replaces its starting size
+        with `city_fall_surge_count` when `from_city_fall`, BEFORE the growth and
+        the cap; `trigger_surge` passes the flag it was given.
+
+        THE GAME'S HALF, READ AS CODE ONLY: `DungeonsInNextSurge` replaces its
+        starting size with `DungeonsPerCityFallSurge` when `bFromCityFall`, before
+        the cap; `RollWave` sizes its wave with that flag; and `FireSurge` hands
+        `RollWave` the flag it was called with, which `CityFell` sets true.
+
+        WHAT THIS CANNOT SAY: that a fall in a run lands four. That is
+        `Cataclysm.EmpireRun.ACitysFallBringsAWaveOfFourAndTheClocksKeepsItsOwnSize`
+        and the fall tests beside it.
+        """
+        import inspect
+
+        from cataclysm_sim.engine import Simulation
+
+        assert (number(surge_header, "DungeonsPerCityFallSurge")
+                == model.city_fall_surge_count == 4)
+        assert model.city_fall_surge_count < model.surge_dungeon_count, (
+            "CONTROL: a fall's size equals the scheduled one, so nothing below "
+            "can tell which a wave read")
+
+        counted = inspect.getsource(Simulation.surge_count)
+        replaced = counted.index("n = float(cfg.city_fall_surge_count)")
+        assert replaced < counted.index("n += cfg.surge_count_growth"), (
+            "the model sets a fall's size after the growth, so it throws the growth away")
+        assert replaced < counted.index("n = min(n, float(cfg.surge_count_max))")
+        triggered = inspect.getsource(Simulation.trigger_surge)
+        assert "self.surge_count(from_empty_board, from_city_fall)" in triggered, (
+            "Simulation.trigger_surge no longer sizes its wave with the fall's flag")
+
+        source = read(REPO_ROOT / "game" / "Source" / "CataclysmEmpire"
+                      / "Empire" / "CataclysmSurge.cpp")
+        body = body_of(source, "int32 UCataclysmSurgeScheduler::DungeonsInNextSurge(")
+        replaced = body.index(
+            "if (bFromCityFall) { Count = static_cast<float>(DungeonsPerCityFallSurge); }")
+        assert replaced < body.index("Count += CountGrowthPerSurge * SurgeIndex;"), (
+            "the game sets a fall's size after the growth")
+        assert replaced < body.index(
+            "Count = FMath::Min(Count, static_cast<float>(MostDungeonsPerSurge));")
+        assert "DungeonsInNextSurge(bFromEmptyBoard, bFromCityFall)" in body_of(
+            source, "TArray<FCataclysmDungeon> UCataclysmSurgeScheduler::RollWave("), (
+            "RollWave no longer sizes its wave with the fall's flag")
+
+        run = read(REPO_ROOT / "game" / "Source" / "CataclysmEmpire"
+                   / "Empire" / "CataclysmEmpireRun.cpp")
+        fire = body_of(run, "void UCataclysmEmpireRun::FireSurge(")
+        assert re.search(r"QuestSiegesMadeOn\(Today\)\s*,\s*bFromCityFall\s*\)\s*;", fire), (
+            "UCataclysmEmpireRun::FireSurge no longer hands RollWave its "
+            "bFromCityFall, so a fall's wave is the scheduled size. Issue #3018")
+
     def test_a_fall_escalates_in_both(self, surge_header, model):
         assert (flag(surge_header, "bCityFallAdvancesEscalation")
                 == model.city_fall_advances_escalation)
@@ -390,7 +450,8 @@ class TestWhatAnEmptyBoardDoes:
         added = body.index("Count += static_cast<float>(ExtraDungeonsOnEmptyBoard);")
         assert added < body.index("Count = FMath::Min(Count, static_cast<float>(MostDungeonsPerSurge));"), (
             "the game adds the empty board's dungeons after the cap")
-        assert "DungeonsInNextSurge(bFromEmptyBoard)" in body_of(
+        # A CITY'S FALL IS THE SECOND FLAG SINCE ISSUE #3018, so the call carries both.
+        assert "DungeonsInNextSurge(bFromEmptyBoard, bFromCityFall)" in body_of(
             source, "TArray<FCataclysmDungeon> UCataclysmSurgeScheduler::RollWave("), (
             "RollWave no longer sizes its wave with the empty board's flag")
 
