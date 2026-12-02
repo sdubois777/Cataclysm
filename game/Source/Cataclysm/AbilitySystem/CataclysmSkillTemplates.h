@@ -839,6 +839,31 @@ public:
 	bool IsWaitingOutItsCastDelay() const;
 
 	/**
+	 * THE WAR WEAPON SKILLS' SLICE WS4d (issue #2972, the WS4 plan's P21): the running projectile skill of `Who`'s whose
+	 * row states `HoldsDuringDelay=1` and which is waiting out its `CastDelay` now, or null when there is none. Built as
+	 * `UCataclysmStrikeSkill::HeldSwingOn` is: a skill that lasts IS an active ability for as long as it lasts, so the
+	 * running abilities are asked and nothing has to be registered or cleared. Only the delay holds: the swing's wind-up
+	 * before it does not, and the hold ends as the effect resolves.
+	 */
+	static UCataclysmProjectileSkill* HeldCastOn(const AActor* Who);
+
+	/**
+	 * Whether `Who` is held still by a cast it is channelling (`HeldCastOn` answers one). READ BY THE MOVEMENT GATE,
+	 * `ACataclysmPlayerController::PawnCannotWalk`, beside `UCataclysmStrikeSkill::IsHoldingASwing`: Worldbreaker's
+	 * "Channel for 1.5 seconds" roots its caster as a held swing does, and refuses no other skill. Public and static so a
+	 * test can ask it, since no automation test reaches the controller's gate.
+	 */
+	static bool IsHoldingACast(const AActor* Who);
+
+	/**
+	 * Lose the cast this skill is holding: the use ends as a cancelled one, so the release waiting out its `CastDelay` is
+	 * cleared and nothing resolves at the marked point. Called by `UCataclysmSkillEffects::MarkDead` for the dying
+	 * character's held cast (Worldbreaker, ruled 2026-11-29: "a death or a cancel resolves nothing"). Nothing for a skill
+	 * holding no cast. `Why` is for the log.
+	 */
+	void BreakTheHeldCast(const FString& Why);
+
+	/**
 	 * Where throw `Index` of a scattered rack of `Total` lands, round `Centre` within `RadiusCm`, along the floor at
 	 * `Centre`'s height (slice WS3, Artillery Barrage). A SUNFLOWER SPIRAL, each point a golden angle round from the last
 	 * and at the square root of its share of the radius, so the throws cover the circle evenly, never land on one another,
@@ -1437,7 +1462,52 @@ public:
 	 */
 	int32 RingTrapsStanding() const;
 
+	// ----------------------------------------------------------------------
+	// The War weapon skills' slice WS4d (issue #2972): Smoke Bomb's cloud (P14) and Shield Wall's wall (P13).
+	// ----------------------------------------------------------------------
+
+	/**
+	 * P14: the ground zone this activation laid at its caster's feet, for a row stating `GroundRadius` and
+	 * `GroundDuration`, or null when it laid none or the zone has gone. A SELF BUFF STATING GROUND LAYS ITS `Effect`
+	 * THROUGH THAT GROUND, on the enemies standing in it, and NOT ON ITS CASTER (`ActivateAbility`). The War Dagger's
+	 * Smoke Bomb, "creating a cloud that Cripples enemies in it by 40% for 3 seconds". Read by tests.
+	 */
+	ACataclysmGroundZone* CloudLaidThisCast() const;
+
+	/**
+	 * P13: the wall this activation raised for a row stating `Terrain=Wall`, or null when it raised none or the wall has
+	 * gone. Read by tests.
+	 */
+	ACataclysmTerrain* WallRaisedThisCast() const;
+
+	/**
+	 * How far in front of the caster a self buff's wall stands, along the aim, in centimetres: its middle 1 m out, so the
+	 * wall's near face (`ACataclysmTerrain`'s 1 m thickness) is half a metre from the caster. Shield Wall's "Plant your
+	 * shield firmly in the ground", a JUDGEMENT of slice WS4d (the WS4 plan's 1 m in front, ruled with the plan).
+	 */
+	static constexpr float WallStandsOffCm = 100.0f;
+
+	/**
+	 * How far behind its wall a self buff's shelter reaches, in centimetres: 5 m. Shield Wall's "all allies behind it", a
+	 * JUDGEMENT of slice WS4d (the WS4 plan's "up to 5 m behind its line").
+	 */
+	static constexpr float WallShelterDepthCm = 500.0f;
+
 private:
+	/**
+	 * P13: for a row stating `Terrain=Wall`, raise the wall at the cast: `TerrainSize` long (the row's own figure, not
+	 * widened by area of effect, as a wall's length never is), ACROSS the aim with its middle `WallStandsOffCm` in front
+	 * of where the use is cast, standing `TerrainDuration` (through `LeaveTerrainAlong`, so a wall's life is lengthened
+	 * and shortened as every terrain's is); and for a row stating `WallSheltersPercent`, tell it to shelter whoever stands
+	 * behind it (`ACataclysmTerrain::ShelterBehind`). The aim is the caster's facing when there is no aim to read. The
+	 * wall stands its own life, whatever happens to the buff. Nothing for a row stating no wall.
+	 */
+	void RaiseItsWall();
+
+	/** What `CloudLaidThisCast` and `WallRaisedThisCast` answer. */
+	TWeakObjectPtr<ACataclysmGroundZone> CloudThisCast;
+	TWeakObjectPtr<ACataclysmTerrain> WallThisCast;
+
 	/** Lay this row's ring of traps at the cast (P18), into `RingTrapsThisCast`. Nothing for a row stating none. */
 	void LeaveTrapsInARing();
 

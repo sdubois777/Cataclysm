@@ -333,10 +333,9 @@ def test_the_reapply_script_writes_the_six_rows_and_their_sentences_verbatim():
     by_place = {(row.weapon, row.slot): row for row in war.ROWS}
     for piece in ("P1", "P2", "P3", "P4", "P10", "P11"):
         assert piece in war.BUILT and piece in war.KNOWN_PIECES, piece
-    # P5 WAS IN THIS LIST UNTIL SLICE WS4b BUILT IT (Braced Guard's store), AND P9 UNTIL SLICE WS4c BUILT IT (Skull
-    # Splitter's gore); P21 is still a later slice's.
-    for piece in ("P21",):
-        assert piece in war.KNOWN_PIECES and piece not in war.BUILT, piece
+    # P5 WAS IN THIS LIST UNTIL SLICE WS4b BUILT IT (Braced Guard's store), P9 UNTIL SLICE WS4c BUILT IT (Skull
+    # Splitter's gore), AND P21 UNTIL SLICE WS4d BUILT IT (Worldbreaker's hold): every one of the 21 is built now.
+    assert {f"P{n}" for n in range(1, 22)} <= war.BUILT
     for _row_name, _skill, shape, cell, _constant, place, sentence in ROWS:
         row = by_place[place]
         assert (row.shape, row.params) == (shape, cell), place

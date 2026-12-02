@@ -1406,6 +1406,16 @@ FCataclysmDamageResult UCataclysmDamageCalculation::Resolve(
 		{
 			Damage *= 1.0f - LessFromAnAlly / 100.0f;
 		}
+
+		// 6a4. A WALL THAT SHELTERS THIS DEFENDER FROM THE SIDE THE BLOW CAME FROM: the War Shield's Shield Wall, "reduces
+		// incoming damage from the front by 50% for all allies behind it" (the War weapon skills' slice WS4d, issue #2972,
+		// P13). A "less" of its own, for every defender, an Imp included, beside 6a3 and for its reasons; the vital set
+		// works out the share, which only it can (`FCataclysmIncomingHit::ShelteredLessPercent`). Held below 100.
+		const float Sheltered = FMath::Clamp(Hit.ShelteredLessPercent, 0.0f, 99.0f);
+		if (!Hit.bCannotBeMitigated && Sheltered > 0.0f)
+		{
+			Damage *= 1.0f - Sheltered / 100.0f;
+		}
 	}
 
 	// 6a2. A BLEED AGAINST A STANDING ENERGY SHIELD DEALS NOTHING, AND USES NOTHING UP. The project owner,

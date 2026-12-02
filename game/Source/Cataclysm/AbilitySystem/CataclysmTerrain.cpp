@@ -463,3 +463,102 @@ void ACataclysmTerrain::Sweep()
 	LastSweepCount = Held;
 	++TicksElapsed;
 }
+
+// --------------------------------------------------------------------------
+// A wall that shelters what stands behind it: the War weapon skills' slice WS4d (issue #2972, P13), Shield Wall.
+// --------------------------------------------------------------------------
+
+TArray<TWeakObjectPtr<ACataclysmTerrain>> ACataclysmTerrain::ShelteringWalls;
+
+void ACataclysmTerrain::ShelterBehind(const FVector& Front, float LessPercent, float DepthCm)
+{
+	FVector Flat(Front.X, Front.Y, 0.0f);
+	if (Kind != ECataclysmTerrainKind::Wall || LessPercent <= 0.0f || DepthCm <= 0.0f || !Flat.Normalize())
+	{
+		return;
+	}
+
+	// HELD BELOW 100, as the row's parser holds it, so a figure that reached here some other way never makes whoever
+	// stands behind the wall immune.
+	ShelterLessPercent = FMath::Min(LessPercent, 99.0f);
+	ShelterFront = Flat;
+	ShelterDepthCm = DepthCm;
+	ShelteringWalls.AddUnique(TWeakObjectPtr<ACataclysmTerrain>(this));
+}
+
+bool ACataclysmTerrain::Shelters(const AActor* Defender, const FVector& AttackerAt) const
+{
+	const AActor* Raiser = GetOwner();
+	if (ShelterLessPercent <= 0.0f || !IsValid(Defender) || !IsValid(Raiser) || ShelterFront.IsNearlyZero())
+	{
+		return false;
+	}
+
+	// ITS OWNER, OR ONE OF ITS OWNER'S SIDE: "all allies behind it", and the player behind it too (ruled 2026-11-28).
+	if (Defender != Raiser && !UCataclysmTargeting::IsFriendlyTo(Defender, Raiser))
+	{
+		return false;
+	}
+
+	// ALONG THE FLOOR, FROM THE MIDDLE OF THE WALL'S LINE. The near end is the actor's own place, the far end `FarEnd`.
+	const FVector Near = GetActorLocation();
+	const FVector Along(FarEnd.X - Near.X, FarEnd.Y - Near.Y, 0.0f);
+	const float LengthCm = static_cast<float>(Along.Size());
+	if (LengthCm <= 0.0f)
+	{
+		return false;
+	}
+	const FVector AlongUnit = Along / LengthCm;
+	const FVector Middle(Near.X + Along.X * 0.5f, Near.Y + Along.Y * 0.5f, 0.0f);
+
+	// BEHIND: on the sheltered side, no deeper than the shelter reaches, within the wall's length to either side.
+	const FVector Where = Defender->GetActorLocation();
+	const FVector ToDefender(Where.X - Middle.X, Where.Y - Middle.Y, 0.0f);
+	const float DefenderDepth = static_cast<float>(FVector::DotProduct(ToDefender, ShelterFront));
+	const float DefenderSide = static_cast<float>(FVector::DotProduct(ToDefender, AlongUnit));
+	if (DefenderDepth >= 0.0f || DefenderDepth < -ShelterDepthCm || FMath::Abs(DefenderSide) > LengthCm * 0.5f)
+	{
+		return false;
+	}
+
+	// FROM THE FRONT: the blow was struck from the far side of the line.
+	const FVector ToAttacker(AttackerAt.X - Middle.X, AttackerAt.Y - Middle.Y, 0.0f);
+	return FVector::DotProduct(ToAttacker, ShelterFront) > 0.0;
+}
+
+float ACataclysmTerrain::ShelterLessPercentFor(const AActor* Defender, const FVector& AttackerAt)
+{
+	const UWorld* World = IsValid(Defender) ? Defender->GetWorld() : nullptr;
+	if (!World || ShelteringWalls.IsEmpty())
+	{
+		// The ordinary case, every blow in the game but one landing near a raised Shield Wall.
+		return 0.0f;
+	}
+
+	ShelteringWalls.RemoveAll([](const TWeakObjectPtr<ACataclysmTerrain>& Wall)
+	{
+		return !Wall.IsValid();
+	});
+
+	float Most = 0.0f;
+	for (const TWeakObjectPtr<ACataclysmTerrain>& Each : ShelteringWalls)
+	{
+		const ACataclysmTerrain* Wall = Each.Get();
+		if (Wall && Wall->GetWorld() == World && !Wall->IsActorBeingDestroyed() && Wall->Shelters(Defender, AttackerAt))
+		{
+			Most = FMath::Max(Most, Wall->ShelterLessPercent);
+		}
+	}
+	return Most;
+}
+
+void ACataclysmTerrain::EndPlay(const EEndPlayReason::Type EndPlayReason)
+{
+	// OUT OF THE REGISTER, and any entry already gone with it, so it never grows past what stands.
+	ShelteringWalls.RemoveAll([this](const TWeakObjectPtr<ACataclysmTerrain>& Wall)
+	{
+		return !Wall.IsValid() || Wall.Get() == this;
+	});
+
+	Super::EndPlay(EndPlayReason);
+}

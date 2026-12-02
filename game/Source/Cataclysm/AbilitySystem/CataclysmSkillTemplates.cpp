@@ -1767,6 +1767,53 @@ bool UCataclysmProjectileSkill::IsWaitingOutItsCastDelay() const
 	return World && World->GetTimerManager().IsTimerActive(CastDelayTimer);
 }
 
+UCataclysmProjectileSkill* UCataclysmProjectileSkill::HeldCastOn(const AActor* Who)
+{
+	const UAbilitySystemComponent* AbilitySystem = UCataclysmTargeting::AbilitySystemOf(Who);
+	if (!AbilitySystem)
+	{
+		return nullptr;
+	}
+
+	for (const FGameplayAbilitySpec& Spec : AbilitySystem->GetActivatableAbilities())
+	{
+		if (!Spec.IsActive())
+		{
+			continue;
+		}
+
+		// A ROW THAT SAYS SO, WAITING OUT ITS DELAY NOW (the War weapon skills' slice WS4d, P21). Artillery Barrage waits
+		// out a delay too and holds nobody: its row states no `HoldsDuringDelay`. The timer is what says whether the
+		// delay is still running, so the hold ends the moment the effect resolves, and with any end of the use.
+		UCataclysmProjectileSkill* Running = Cast<UCataclysmProjectileSkill>(Spec.GetPrimaryInstance());
+		if (Running && Running->Params.bHoldsDuringDelay && Running->IsWaitingOutItsCastDelay())
+		{
+			return Running;
+		}
+	}
+
+	return nullptr;
+}
+
+bool UCataclysmProjectileSkill::IsHoldingACast(const AActor* Who)
+{
+	return HeldCastOn(Who) != nullptr;
+}
+
+void UCataclysmProjectileSkill::BreakTheHeldCast(const FString& Why)
+{
+	if (!IsActive() || !IsWaitingOutItsCastDelay())
+	{
+		return;
+	}
+
+	UE_LOG(LogCataclysm, Log, TEXT("'%s' lost the cast it was channelling to %s; nothing resolves at the marked point."),
+		   *SkillName, *Why);
+
+	// ENDED AS A CANCELLED USE, which `EndAbility` answers by clearing `CastDelayTimer`: the release never runs.
+	EndAbility(GetCurrentAbilitySpecHandle(), GetCurrentActorInfo(), GetCurrentActivationInfo(), true, true);
+}
+
 FVector UCataclysmProjectileSkill::ScatterPoint(const FVector& Centre, float RadiusCm, int32 Index, int32 Total)
 {
 	if (RadiusCm <= 0.0f || Total <= 0)
@@ -2731,6 +2778,17 @@ void UCataclysmSelfBuffSkill::ActivateAbility(
 	RingTrapsThisCast.Reset();
 	LeaveTrapsInARing();
 
+	// AND A ROW STATING GROUND LAYS IT NOW, ONCE, AT ITS CASTER'S FEET (the War weapon skills' slice WS4d, issue #2972,
+	// P14): the War Dagger's Smoke Bomb, "Hurl a smoke bomb at your feet, creating a cloud that Cripples enemies in it".
+	// Where the use is cast, as a ring is laid; the row's own `GroundRadius`, `GroundDuration` and `GroundPercent`, through
+	// `LeaveGroundAt`, so the zone carries the row's `Effect` at its `EffectMagnitude` for its `EffectDuration`
+	// (`LeaveZoneAlong`) and sweeps the caster's enemies alone. The effect is therefore NOT granted to the caster below.
+	CloudThisCast = Params.LeavesGround() ? LeaveGroundAt(CastOrigin()) : nullptr;
+
+	// AND A ROW STATING A WALL RAISES IT NOW, ONCE (slice WS4d, P13): the War Shield's Shield Wall.
+	WallThisCast = nullptr;
+	RaiseItsWall();
+
 	// AND A BONUS SCALING BY THE FERVOUR HELD FOLLOWS IT FOR AS LONG AS THE BUFF RUNS. Issue #2885, the Death draft's
 	// N7, slice DS3: the Sword's Cold Blood, "your hits deal 1% more damage for every 4 Fervour you hold". "Hold" is
 	// now, so the bonus granted above is put back each time the pool crosses a whole point, unlike Burning Wrath's
@@ -2749,7 +2807,11 @@ void UCataclysmSelfBuffSkill::ActivateAbility(
 	// AND NOT TO ITS HOLDER WHEN THE ROW LAYS IT WITH EVERY BLOW. Issue #2885, the Death draft's N17, slice DS4: the
 	// Spear's Grim Reach names `Effect=Cripple` for what its holder's hits lay, and granted here it would Cripple the
 	// player, as the draft and slice DS2's entry both warned. `NoteBlowLanded` lays it on what each blow hits instead.
-	if (!Params.bEveryBlow)
+	//
+	// AND NOT WHEN THE ROW LAYS IT THROUGH ITS GROUND (the War weapon skills' slice WS4d, issue #2972, P14): Smoke Bomb's
+	// `Effect=Cripple` is what its cloud lays on the enemies standing in it, laid above, and granted here it would Cripple
+	// the player, as the WS4 plan's lesson 9 warned.
+	if (!Params.bEveryBlow && !Params.LeavesGround())
 	{
 		UCataclysmSkillEffects::ApplyTagForDuration(
 			Self, Self, UCataclysmSkillShapes::StatusTagFor(Params.Effect),
@@ -3871,6 +3933,60 @@ void UCataclysmSelfBuffSkill::LeaveTrapsInARing()
 			RingTrapsThisCast.Add(TWeakObjectPtr<ACataclysmMinion>(Left));
 		}
 	}
+}
+
+ACataclysmGroundZone* UCataclysmSelfBuffSkill::CloudLaidThisCast() const
+{
+	return CloudThisCast.Get();
+}
+
+ACataclysmTerrain* UCataclysmSelfBuffSkill::WallRaisedThisCast() const
+{
+	return WallThisCast.Get();
+}
+
+void UCataclysmSelfBuffSkill::RaiseItsWall()
+{
+	AActor* Self = Avatar();
+	if (!Self || ACataclysmTerrain::KindFromCell(Params.Terrain) != ECataclysmTerrainKind::Wall
+		|| Params.TerrainSizeCm <= 0.0f)
+	{
+		// Every self buff but Shield Wall. Groundbreaker states `Terrain=Fissure`, which its blows crack, not its cast.
+		return;
+	}
+
+	// ACROSS THE AIM, IN FRONT OF WHERE THE USE IS CAST (the WS4 plan's P13): the aim along the floor, or the way the
+	// caster faces when there is no aim to read, as a ring's first trap is placed. Upthrust's ridge runs ALONG its aim;
+	// this one stands across it, so its two ends are worked out here.
+	const FVector Centre = CastOrigin();
+	FVector Front = AimPoint() - Centre;
+	Front.Z = 0.0f;
+	if (!Front.Normalize())
+	{
+		Front = Self->GetActorForwardVector();
+		Front.Z = 0.0f;
+		if (!Front.Normalize())
+		{
+			Front = FVector(1.0f, 0.0f, 0.0f);
+		}
+	}
+	const FVector Across(-Front.Y, Front.X, 0.0f);
+	const FVector Middle = Centre + Front * WallStandsOffCm;
+	const float HalfLengthCm = Params.TerrainSizeCm * 0.5f;
+	ACataclysmTerrain* Wall = LeaveTerrainAlong(Middle - Across * HalfLengthCm, Middle + Across * HalfLengthCm);
+	if (!Wall)
+	{
+		return;
+	}
+	WallThisCast = Wall;
+
+	// AND IT SHELTERS WHOEVER STANDS BEHIND IT, FROM THE FRONT, when the row says so: Shield Wall's 50.
+	if (Params.WallSheltersPercent > 0.0f)
+	{
+		Wall->ShelterBehind(Front, Params.WallSheltersPercent, WallShelterDepthCm);
+	}
+	UE_LOG(LogCataclysm, Verbose, TEXT("'%s' raised a wall %.0f cm long across its aim, sheltering %.0f%% behind it."),
+		   *SkillName, Params.TerrainSizeCm, Params.WallSheltersPercent);
 }
 
 void UCataclysmSelfBuffSkill::EndTheRing()
