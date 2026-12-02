@@ -577,7 +577,9 @@ bool FCataclysmCityUpgradePriceScreenTest::RunTest(const FString&)
 				PoorButton = UCataclysmCityScreenLayout::ButtonTextFor(Poor[Index]);
 			}
 		}
-		ShortAtTierTwo += !TierTwo[Index].bShortOfGold && TierTwo[Index].Price == 10000 ? 1 : 0;
+		// BOUGHT AT 10,000, as the tier 1 count is (`bCanBuy`): an upgrade not built yet is refused for that and is not short
+		// of gold either, so "not short" alone counted its 10,000 too, 23 against 19.
+		ShortAtTierTwo += TierTwo[Index].bCanBuy && TierTwo[Index].Price == 10000 ? 1 : 0;
 	}
 
 	Scene.Instance->BankGold(Scene.Partition, 25000);
