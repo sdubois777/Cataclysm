@@ -2,6 +2,58 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-02 — The packaged game's navigation mesh covered a point: the bounds are widened over each floor, and the guide walks the floor's grid if its way is still refused (#3005)
+
+**Affects:** `ACataclysmDungeonGameMode` (`CoverTheFloorWithNavigationBounds`, `NavigationSummaryLine`,
+`NoteFloorNavigationBuilt`, `DemonicGuideGoalFor`); `ACataclysmEnemyController` (the guide's grid step, the roam
+counters); `ACataclysmDungeonFloor::NextCellTowardTheExit`.
+
+**What the owner saw, 2026-12-02:** Demonic Guide's guide never left the entrance on floors 60 to 62, and "monsters
+don't roam anymore. They just stand there where they were spawned until you aggro them."
+
+**The cause, settled by reading the engine source:**
+
+- The packaged log at the dungeon level's load: "Recreating dtNavMesh instance (RecastNavMesh-Default) due mismatch in
+  number of bytes required to store serialized maxTiles (serialized: 1323, 11 bits) vs calculated required (3, 2 bits)".
+  `FRecastNavMeshGenerator`'s initialisation recreates the mesh and builds it whole, but sized from the navigation bounds
+  it sees, which covered about 3 tiles.
+- `UBrushComponent::CalcBounds` reads a brush's polygons only in the editor (`WITH_EDITOR`). A cooked volume's box comes
+  from its brush's collision, and with none it is a point at the volume's place. `L_Dungeon`'s `NavMeshBoundsVolume`,
+  built by `UCataclysmLevelAuthoring::AddNavMeshBounds` through `UCubeBuilder`, never had its brush collision built.
+- So every packaged game since the first package (2026-11-27) had a mesh only around the middle of the level. The warning
+  is in every packaged log the coordinating session searched. A move to a point projects the point onto the mesh first,
+  with or without a path, so a roam, a flee, a walk to a drop, the guide's walk and the player's click-to-move were
+  refused off that patch; a chase aims at an actor, which is not projected, so creatures still came for the player.
+  Roaming and the guide worked in the editor, where the polygons give the volume its size.
+
+**Rulings by the coordinating session, 2026-12-02:**
+
+- **The run-time repair is this change.** Where a floor finishes building, `CoverTheFloorWithNavigationBounds` gives the
+  volume a collision box over the floor when no volume covers it and tells the navigation system, which resizes and
+  rebuilds the mesh whole (`FRecastNavMeshGenerator::OnNavigationBoundsChanged`). In the editor it changes nothing.
+- **The cooked-volume fix is not:** building the brush collision in `AddNavMeshBounds` and regenerating `L_Dungeon` needs
+  an editor asset step and is issue #3053.
+- **The guide also walks the floor's own grid** when both of its move requests are still refused: the next walkable
+  cell toward the exit, a straight move whose goal is not projected, so it never stands still whatever the mesh does.
+  Its goal is the mesh point nearest the exit, searched a cell (4 m) each way, a judgement.
+- **Logging for the owner's next packaged play:** a line when the bounds are widened; how long the mesh then takes to
+  finish; and, 30 seconds into each floor, the roam moves requested and refused, the mesh's tile room and tiles built,
+  and whether the entrance and the exit land on it. The guide's lines say its goal and, if it walks the grid, whether
+  its own place is on the mesh.
+
+**Tests:**
+
+- `Cataclysm.DungeonFloor.ABoundsVolumeThatCoversAPointIsWidenedOverTheFloorAndTheExitGetsAMesh` -- the only one that
+  reproduces the packaged fault: a volume whose box is a point.
+- `Cataclysm.DungeonFloor.AGuideWhoseGoalMissesTheMeshWalksTheFloorsGridInsteadOfStanding`
+- `Cataclysm.DungeonFloor.TheGuidesGoalIsTheMeshPointNearestTheExit` -- passes on the code before this change too.
+- `Cataclysm.DungeonFloor.StepByStepOnTheGridTheEntranceReachesTheExitOneWalkableNeighbourAtATime`
+
+**Not covered:** no automation test runs a cooked level. The evidence that this works in play is the owner's next
+packaged log. **Not compiled and not run when this was written.**
+
+---
+
 ## 2026-12-02 — The Brand of the Aggressor nova no longer rolls the player's own critical strike against the player; a burn tick adds no Brand; the death line names the pools the killing blow met (#3017, #3016)
 
 **Affects:** `CataclysmDungeonGameMode.h` and `.cpp` (the nova's delivery, and the Brand's stack guard),
