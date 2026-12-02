@@ -777,6 +777,170 @@ CATACLYSM_CONDITIONAL_TEST(FCataclysmSpellDamageRolledAffixTest,
 	return true;
 }
 
+namespace CataclysmConditionalDamageTest
+{
+	/** The two hand-made enchantments, and their drawback. */
+	const TCHAR* const SpellAloneEnchantment = TEXT("Positive_Test_Spell_Damage_Alone");
+	const TCHAR* const DamagePairEnchantment = TEXT("Positive_Test_Increased_Damage_Pair");
+	const TCHAR* const NothingDrawback = TEXT("Negative_Test_Nothing");
+
+	/** A table of `RowType` from a CSV string, or null when the import reports a problem. */
+	template <typename RowType>
+	UDataTable* ConditionalDamageTableFrom(FAutomationTestBase& Test, const TCHAR* Contents)
+	{
+		UDataTable* Table = NewObject<UDataTable>();
+		Table->RowStruct = RowType::StaticStruct();
+		const TArray<FString> Problems = Table->CreateTableFromCSVString(Contents);
+		for (const FString& Problem : Problems)
+		{
+			Test.AddError(Problem);
+		}
+		return Problems.Num() == 0 ? Table : nullptr;
+	}
+
+	/** The two enchantments as benefits that belong to no set, so each is granted as one piece's own. */
+	UDataTable* MakeStandAlonePositiveTable(FAutomationTestBase& Test)
+	{
+		return ConditionalDamageTableFrom<FCataclysmEnchantmentRow>(Test, TEXT(
+			"Name,Effect,EnchantmentType,Weight,Tags,IsNegative,RollsDown,SetId\r\n"
+			"Positive_Test_Spell_Damage_Alone,Spells deal 25% increased damage,Generic,1.0,,False,,0\r\n"
+			"Positive_Test_Increased_Damage_Pair,40% increased damage,Generic,1.0,,False,,0\r\n"));
+	}
+
+	/** A drawback with no effect row, so it grants nothing. */
+	UDataTable* MakeStandAloneNegativeTable(FAutomationTestBase& Test)
+	{
+		return ConditionalDamageTableFrom<FCataclysmEnchantmentRow>(Test, TEXT(
+			"Name,Effect,EnchantmentType,Weight,Tags,IsNegative,RollsDown,SetId\r\n"
+			"Negative_Test_Nothing,Nothing,Generic,0.0,,True,,0\r\n"));
+	}
+
+	/**
+	 * Their effect rows, each stating one figure: the first enchantment states spell damage alone (25); the second is
+	 * "increased damage", an attack row and a spell row of 40, as the authored pairs are written.
+	 */
+	UDataTable* MakeStandAloneEnchantmentEffectTable(FAutomationTestBase& Test)
+	{
+		return ConditionalDamageTableFrom<FCataclysmEnchantmentEffectRow>(Test, TEXT(
+			"Name,Enchantment,Stat,ValueKind,ValueLow,ValueHigh,RequiredTags,Condition,ConditionValue,Scale,ScaleStep,"
+			"Action,ActionEvent,FractionOf,ScaleMaxSteps,StackSeconds,ScaleOffset,EverySeconds,EveryNth,ScaleStepHigh,"
+			"StackSecondsHigh,Condition2,ConditionValue2,ConditionValueHigh,TriggerCooldown,EventValue,Ailment,DamageShare,"
+			"ChancePercent\r\n"
+			"Positive_Test_Spell_Damage_Alone#1,Positive_Test_Spell_Damage_Alone,spell_damage,increased,25.0,25.0,,,0.0,,"
+			"0.0,,,,0,0.0,0.0,0.0,0,0.0,0.0,,0.0,0.0,0.0,0.0,,0.0,0.0\r\n"
+			"Positive_Test_Increased_Damage_Pair#1,Positive_Test_Increased_Damage_Pair,attack_damage,increased,40.0,40.0,,,"
+			"0.0,,0.0,,,,0,0.0,0.0,0.0,0,0.0,0.0,,0.0,0.0,0.0,0.0,,0.0,0.0\r\n"
+			"Positive_Test_Increased_Damage_Pair#2,Positive_Test_Increased_Damage_Pair,spell_damage,increased,40.0,40.0,,,"
+			"0.0,,0.0,,,,0,0.0,0.0,0.0,0,0.0,0.0,,0.0,0.0,0.0,0.0,,0.0,0.0\r\n"));
+	}
+
+	/** What one worn piece carrying `Positive` grants, through the enchantment granting path. */
+	TMap<FName, TArray<FCataclysmStatModifier>> GrantedByOnePieceCarrying(
+		const TCHAR* Positive, const UDataTable* Effects, const UDataTable* Positives, const UDataTable* Negatives)
+	{
+		FCataclysmItem Piece;
+		Piece.Base = FName(TEXT("Weapon_Wand"));
+		FCataclysmRolledEnchantment Rolled;
+		Rolled.Positive = FName(Positive);
+		Rolled.Negative = FName(NothingDrawback);
+		Piece.Enchantments.Add(Rolled);
+		Piece.EnchantmentCount = 1;
+		TMap<FName, TArray<FCataclysmStatModifier>> Totals;
+		UCataclysmItemModifiers::AccumulateEnchantmentsInto(Totals, {Piece}, Effects, Positives, Negatives);
+		return Totals;
+	}
+
+	/**
+	 * One spell hit at 100% from a FRESH attacker in a fresh world: weapon 1,000, its `spell_damage` line `Rows`, its
+	 * attribute `Attribute`, against a fresh Demonic target. -1 when the world or the target could not be made.
+	 */
+	float OneSpellHitWithTheLine(const TArray<FCataclysmStatModifier>& Rows, float Attribute)
+	{
+		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+		if (!World)
+		{
+			return -1.0f;
+		}
+		ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+		FCaster Attacker(World);
+		ACataclysmEnemyCharacter* Target = SpawnTarget(World, TEXT("Demonic"));
+		if (!Target)
+		{
+			return -1.0f;
+		}
+		RecordTheSpellDamageLine(Attacker, Rows, Attribute);
+		return HealthLostTo(Attacker, Target, SpellTags());
+	}
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmSpellDamageEnchantmentStandsAloneTest,
+	"Cataclysm.ConditionalDamage.AStandaloneSpellDamageEnchantmentRaisesTheWholeHitAndAPairedOneOnlyTheFlatPart",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * Issue #3019, the coordinating session's ask of 2026-12-02: "a standalone spell-damage enchantment raises the whole
+ * hit, and a paired one (the same enchantment also writing attack damage) does not." Two hand-made enchantments, each on
+ * its own worn piece, granted through `UCataclysmItemModifiers::AccumulateEnchantmentsInto`, the path every worn
+ * enchantment's rows take.
+ *
+ * THE STANDALONE ONE: its spell row is marked, and a spell hit with that row on the line, from a weapon of 1,000 and no
+ * flat spell damage, is 1,000 x (1 + its value). THE PAIRED ONE: its spell row is not marked, and with 500 flat spell
+ * damage beside it the hit is 1,000 + 500 x (1 + its value) -- the flat part alone. Its attack row is left off the line,
+ * so the hit shows what the spell half reaches by itself. THE CONTROL: the paired enchantment's attack row arrives on its
+ * own stat. Each hit is a fresh attacker in a fresh world.
+ */
+bool FCataclysmSpellDamageEnchantmentStandsAloneTest::RunTest(const FString&)
+{
+	using namespace CataclysmConditionalDamageTest;
+
+	CataclysmTestWorld::SilenceCriticalStrikes();
+
+	UDataTable* Effects = MakeStandAloneEnchantmentEffectTable(*this);
+	UDataTable* Positives = MakeStandAlonePositiveTable(*this);
+	UDataTable* Negatives = MakeStandAloneNegativeTable(*this);
+	if (!Effects || !Positives || !Negatives)
+	{
+		return false;
+	}
+
+	// THE STANDALONE ENCHANTMENT.
+	const TMap<FName, TArray<FCataclysmStatModifier>> Alone =
+		GrantedByOnePieceCarrying(SpellAloneEnchantment, Effects, Positives, Negatives);
+	const TArray<FCataclysmStatModifier> AloneSpell = SpellDamageIncreasesIn(Alone);
+	if (!TestEqual(TEXT("set-up: the standalone enchantment grants one spell damage increase"), AloneSpell.Num(), 1)
+		|| !TestTrue(TEXT("set-up: of more than nought"), AloneSpell.Num() == 1 && AloneSpell[0].Value > 0.0f))
+	{
+		return false;
+	}
+	TestTrue(TEXT("the standalone enchantment's spell row stands alone"), AloneSpell[0].bStandsAlone);
+	TestFalse(TEXT("and it writes no attack damage"), Alone.Contains(FName(TEXT("attack_damage"))));
+	const float AloneValue = AloneSpell[0].Value;
+	TestEqual(FString::Printf(TEXT("a spell hit with it is raised on the whole: 1,000 x (1 + %.1f%%)"), AloneValue),
+			  OneSpellHitWithTheLine(AloneSpell, 0.0f), 1000.0f * (1.0f + AloneValue / 100.0f), 0.1f);
+
+	// THE PAIRED ENCHANTMENT.
+	const TMap<FName, TArray<FCataclysmStatModifier>> Pair =
+		GrantedByOnePieceCarrying(DamagePairEnchantment, Effects, Positives, Negatives);
+	const TArray<FCataclysmStatModifier> PairSpell = SpellDamageIncreasesIn(Pair);
+	const TArray<FCataclysmStatModifier>* PairAttack = Pair.Find(FName(TEXT("attack_damage")));
+	if (!TestEqual(TEXT("set-up: the paired enchantment grants one spell damage increase"), PairSpell.Num(), 1)
+		|| !TestTrue(TEXT("set-up: of more than nought"), PairSpell.Num() == 1 && PairSpell[0].Value > 0.0f))
+	{
+		return false;
+	}
+	TestTrue(TEXT("control: the paired enchantment's attack row arrives on its own stat"),
+			 PairAttack && PairAttack->Num() == 1 && FMath::IsNearlyEqual((*PairAttack)[0].Value, PairSpell[0].Value));
+	TestFalse(TEXT("the paired enchantment's spell row does not stand alone"), PairSpell[0].bStandsAlone);
+	const float PairValue = PairSpell[0].Value;
+	TArray<FCataclysmStatModifier> PairLine = PairSpell;
+	PairLine.Add(FlatSpellDamageRow(500.0f));
+	TestEqual(FString::Printf(TEXT("a spell hit with it raises the flat part alone: 1,000 + 500 x (1 + %.1f%%)"),
+							  PairValue),
+			  OneSpellHitWithTheLine(PairLine, 500.0f * (1.0f + PairValue / 100.0f)),
+			  1000.0f + 500.0f * (1.0f + PairValue / 100.0f), 0.1f);
+	return true;
+}
+
 CATACLYSM_CONDITIONAL_TEST(FCataclysmConditionalDamageReadsTest,
 	"Cataclysm.ConditionalDamage.NothingToReadMeansNoChange")
 {

@@ -271,3 +271,7 @@ def test_apply_hit_puts_the_increases_that_stand_alone_on_the_whole_hit():
         assert figure in spells, figure
     assert "Stat_Increased_spell_damage" in spells
     assert "PairHalf.bStandsAlone = false;" in spells and "Alone.bStandsAlone = true;" in spells
+    # THE ENCHANTMENT ROWS' MARK HAS ITS OWN UNREAL TEST, through the real granting path (the coordinating session's ask
+    # of 2026-12-02).
+    assert "AStandaloneSpellDamageEnchantmentRaisesTheWholeHitAndAPairedOneOnlyTheFlatPart" in spells
+    assert "UCataclysmItemModifiers::AccumulateEnchantmentsInto(Totals, {Piece}, Effects, Positives, Negatives);" in spells
