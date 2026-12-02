@@ -243,9 +243,35 @@ bool FCataclysmEmpireTreeScreenWordsTest::RunTest(const FString&)
 			  FString(TEXT("Structural Integrity  2/10")));
 	const FString CapstoneLine = UCataclysmEmpireTreeLayout::NodeDetail(*Capstone, 1, 2, FString());
 	AddInfo(FString::Printf(TEXT("WORDS: \"%s\""), *CapstoneLine));
-	TestEqual(TEXT("a capstone's line names its three options and which was chosen"), CapstoneLine,
+	// AND WHAT EACH OPTION DOES, from the node table, issue #3013: the owner saw only the three names.
+	TestEqual(TEXT("**a capstone's line names its three options, which was chosen, and what each does**"), CapstoneLine,
 			  FString(TEXT("Foundations of the Empire (The centre, 1 of 1): Choose one empire-wide capstone as you enter "
-						   "Tier 1. Options: 1 The Aegis of Hope; 2 The Delver (chosen); 3 The Hoarder.")));
+						   "Tier 1. Options: 1 The Aegis of Hope: Your Outposts have 50% increased defenses. 2 The Delver "
+						   "(chosen): Reduces the number of days to clear a dungeon by 5, to a minimum of 1. 3 The Hoarder: "
+						   "Magic Find increased by 25% and loot quantity by 100%.")));
+
+	// EVERY CAPSTONE IN THE TABLE: each option's description is in its line. Four centre capstones, three options each.
+	int32 OptionsDescribed = 0;
+	Nodes->ForeachRow<FCataclysmEmpireTreeNodeRow>(TEXT("CapstoneDescriptions"),
+		[this, &OptionsDescribed](const FName& Key, const FCataclysmEmpireTreeNodeRow& Row)
+		{
+			const TArray<FString> Names = UCataclysmEmpireTree::OptionNamesOf(Row);
+			const TArray<FString> Descriptions = UCataclysmEmpireTree::OptionDescriptionsOf(Row);
+			const FString Line = UCataclysmEmpireTreeLayout::NodeDetail(Row, 0, 0, FString());
+			for (int32 Index = 0; Index < Names.Num(); ++Index)
+			{
+				if (Names[Index].IsEmpty())
+				{
+					continue;
+				}
+				TestFalse(FString::Printf(TEXT("%s's option %s has a description"), *Row.NodeName, *Names[Index]),
+						  Descriptions[Index].IsEmpty());
+				TestTrue(FString::Printf(TEXT("**%s's line says what %s does**"), *Row.NodeName, *Names[Index]),
+						 Line.Contains(Descriptions[Index]));
+				++OptionsDescribed;
+			}
+		});
+	TestEqual(TEXT("CONTROL: twelve options were checked, three for each of the four capstones"), OptionsDescribed, 12);
 	TestTrue(TEXT("a node's line ends with why it cannot take a point"),
 			 UCataclysmEmpireTreeLayout::NodeDetail(*Integrity, 0, 0, TEXT("No points to spend."))
 				 .EndsWith(TEXT(". No points to spend.")));

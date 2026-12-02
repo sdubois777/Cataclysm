@@ -1464,6 +1464,11 @@ TArray<FString> UCataclysmEmpireTree::OptionNamesOf(const FCataclysmEmpireTreeNo
 	return {Row.Option1Name, Row.Option2Name, Row.Option3Name};
 }
 
+TArray<FString> UCataclysmEmpireTree::OptionDescriptionsOf(const FCataclysmEmpireTreeNodeRow& Row)
+{
+	return {Row.Option1Description, Row.Option2Description, Row.Option3Description};
+}
+
 FString UCataclysmEmpireTree::RefusalForChoosingOption(const UDataTable* NodeTable,
 													   const FCataclysmPassiveAllocation& Allocation, FName Node,
 													   int32 Option)

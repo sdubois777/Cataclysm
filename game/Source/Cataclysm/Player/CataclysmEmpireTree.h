@@ -862,6 +862,9 @@ public:
 	/** The three options a centre capstone offers, empty entries and all. */
 	static TArray<FString> OptionNamesOf(const FCataclysmEmpireTreeNodeRow& Row);
 
+	/** What each of those three options does, from the node table's OptionNDescription columns. Issue #3013. */
+	static TArray<FString> OptionDescriptionsOf(const FCataclysmEmpireTreeNodeRow& Row);
+
 	/**
 	 * Why one of a centre capstone's options cannot be chosen, or empty when it can.
 	 *
