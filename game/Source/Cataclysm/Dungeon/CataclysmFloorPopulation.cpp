@@ -263,8 +263,8 @@ FCataclysmFloorPopulation FCataclysmFloorPopulator::Populate(
 	// dungeon's ordinary creatures are drawn from the same numbers a plain
 	// dungeon's are.
 	//
-	// IN ITS BOSS ROOM WHEN THE FLOOR HAS ONE, issue #3047: on the room's boss spot, between the doorway and the
-	// stairs. A plan with no boss room puts it on the exit, as before.
+	// IN ITS BOSS ROOM WHEN THE FLOOR HAS ONE, issue #3047: on the room's boss spot, which is the stairs, against the
+	// room's far wall. A plan with no boss room puts it on the exit, as before.
 	if (Brief.bBossAtTheExit)
 	{
 		const FIntPoint BossCell =
