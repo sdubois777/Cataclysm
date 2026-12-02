@@ -14042,10 +14042,11 @@ bool FCataclysmGraveTideFloorChangeTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("the panel counts no wave on the new floor"), PanelLine(),
 			  FString::Printf(TEXT("wave 0 of %d"), Effects::GraveTideMostWaves));
 
-	// AND THE CLOCK STARTS AGAIN: a beat short of the cadence puts nothing down.
+	// AND THE CLOCK STARTS AGAIN: a beat short of the new floor's first wave, ten seconds since issue #2990, puts nothing
+	// down.
 	const int32 OnArrival = CreaturesNow().Num();
-	Beat(Mode, BeatsPerWave - 1);
-	TestEqual(TEXT("a beat short of the cadence on the new floor, no wave"),
+	Beat(Mode, BeatsFor(Effects::GraveTideFirstWaveSeconds) - 1);
+	TestEqual(TEXT("a beat short of the first wave on the new floor, no wave"),
 			  CreaturesNow().Num(), OnArrival);
 	Beat(Mode, 1);
 	TestEqual(FString::Printf(TEXT("and the new floor's first wave is three: %d"),
