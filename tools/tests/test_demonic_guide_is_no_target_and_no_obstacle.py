@@ -101,7 +101,9 @@ def test_the_search_refuses_nobodys_target_on_every_side() -> None:
 
 def test_the_guide_is_nobodys_target_and_a_blow_at_it_is_refused() -> None:
     enemy = squeeze(code(ENEMY_H))
-    assert ("virtual bool IsNeverATarget() const override { return bGuidesThePlayerForTheFloorRule; }"
+    # AND BLOOD BOND'S BONDED ELITE AND AN ECHO OF THE PAST since issues #3029 and #3033.
+    assert ("virtual bool IsNeverATarget() const override { return bGuidesThePlayerForTheFloorRule || bBloodBonded "
+            "|| bIsAnEchoOfThePast; }"
             in enemy), "Demonic Guide's guide is no longer the character that is nobody's target"
     base = squeeze(code(BASE_H))
     assert "virtual bool IsNeverATarget() const { return false; }" in base, (
@@ -192,7 +194,9 @@ def test_a_body_is_written_at_begin_play_and_with_its_side() -> None:
     assert "TeamId == UCataclysmTeams::IdFor(ECataclysmTeam::Players) ? CommandedBodyMaskBit : 0" in side
     assert ("virtual uint8 PassThroughBodyMaskBit() const override { return PlayerBodyMaskBit; }"
             in squeeze(code(PLAYER_H))), "the player is no longer the player's body"
-    assert ("return bGuidesThePlayerForTheFloorRule ? GuideBodyMaskBit : Super::PassThroughBodyMaskBit();"
+    # AND AN ECHO OF THE PAST'S BODY since issue #3033: the player and minions walk through it.
+    assert ("return bGuidesThePlayerForTheFloorRule || bIsAnEchoOfThePast ? GuideBodyMaskBit "
+            ": Super::PassThroughBodyMaskBit();"
             in squeeze(code(ENEMY_H))), "the guide is no longer the guide's body, or a thrall no longer a commanded one"
 
 
