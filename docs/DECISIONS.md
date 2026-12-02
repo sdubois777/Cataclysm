@@ -2,6 +2,67 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-02 — Stairs partway along the floor, one dungeon in three a cavern, and a boss room on every boss floor (#3036, #3047)
+
+**Affects:** `game/Source/Cataclysm/Dungeon/CataclysmFloorGenerator.h` and `.cpp` (`FCataclysmFloorRequest::bExitAlongTheWalk`
+and `bBossRoom`; the ends placed in a random room and 50% to 80% along the walk; `GenBuildBossRoom`; shortcuts and
+section lines kept out of the room); `CataclysmFloorPlan.h` and `.cpp` (`BossRoom`, `BossSpot`);
+`CataclysmFloorBrief.h` and `.cpp` (`CavernsOneDungeonIn`, `bLayoutChosenByHand`, `bNeedsHalls`, `LayoutFor`);
+`CataclysmDungeonGameMode.h` and `.cpp` (`FloorWantsSections`, `ModifiersNeedHalls`, the request's two flags);
+`CataclysmFloorPopulation.cpp` (the boss on its spot, nothing else in the room); five new automation tests and one
+changed; `docs/Cataclysm_GDD_v2.md` (What a Floor Is); `tools/tests/test_floor_exits_and_boss_rooms.py` (new); this file.
+
+### SAID FIRST
+
+- **NOT BUILT OR RUN IN UNREAL.** Written without the build machine. Every figure about the generator below is from a
+  Python copy of the Halls generator (`RollShape`, `GenCarveHalls`, the prune and the placement), written from the C++ for
+  #3036 and not compared with the game's floors cell by cell. Caverns were not copied.
+- **THE BOSS ROOM'S SIZE AND DOORWAY ARE PENDING THE COORDINATING SESSION'S RULING**: 10 to 12 cells square, one doorway
+  of 3, are the proposal, in one place (`BossRoomLeastSide`, `BossRoomMostSide`, `BossRoomDoorwayCells`).
+- **The rarity of the boss, the sealed stairs and the guaranteed drops are #3047's other half**, a later branch.
+
+### THE RULINGS
+
+The owner, 2026-12-02, verbatim: "we need to make the floors actually procedurally generated. Right now they seem mostly
+the same and I can basically tell where the exit is going to be when I load in"; "100+ floors of walking from one corner
+to the opposite one isn't fun"; and on #3047, "for Elite dungeons and normal dungeons anytime there's a boss, it should
+have it's own "Boss Room" with the stairs." The coordinating session ruled the same day: the entrance in a random room,
+the stairs at 50% to 80% of the longest walk, and Caverns for one dungeon in three.
+
+### WHAT WAS FOUND
+
+- The ends were the two ends of the floor's longest walk, found from the first walkable cell in row order
+  (`GenPlaceEndsFarApart`), so the entrance tended to the grid's bottom-right and the stairs to its top-left: 71% of 400
+  Halls floors put the stairs in one quarter.
+- Every non-Horde dungeon was Halls: `Layout` defaults to Halls and only the console chose Caverns.
+- The section search is built on the stairs being at the far end ("the far part is every cell with nine tenths or more
+  nearer, and the exit"), and 16 of its tests sweep generated plans. **So a floor divided into sections keeps the far
+  end**, and a request keeps it unless it asks for `bExitAlongTheWalk`; the game mode asks on every other floor.
+- Gated shortcuts and sections work only on Halls, so a dungeon carrying one of their five rows is never a cavern.
+
+### JUDGEMENTS
+
+- **The Caverns draw applies to dungeons entered from the empire map.** The sandbox level and a game mode a test builds
+  carve what their `Layout` says, as a layout typed at the console does. Every dungeon of a run is an empire dungeon.
+  Several game-mode tests set `Layout` to Halls and assert it on random seeds; this keeps them meaningful.
+- **A cavern's entrance** is a random cell with walkable ground on all eight sides, since a cavern has no rooms.
+- **A boss room cuts off what it cuts off:** its wall can part the floor, and the part without the entrance is filled. A
+  site that cuts off more than a tenth of the floor is taken only if no other does. Python copy, 120 Halls floors with
+  the stairs partway along: a room on every floor; cells cut off, median 9.5, at most 203 (13 and 433 taking the first
+  site). With the stairs at the far end: median 0, at most 48; 4 floors needed a second attempt.
+
+### TESTS
+
+New: `Cataclysm.Dungeon.TheStairsArePartwayAlongTheFloorAndInNoOneCorner` (with the far ends as its control, Halls
+only, the layout measured), `Cataclysm.Dungeon.ABossFloorHasABossRoomHoldingTheStairsAndAFloorWithoutABossHasNone`,
+`Cataclysm.Dungeon.NoShortcutOrSectionLineOpensOrClosesTheBossRoom`,
+`Cataclysm.DungeonEnemies.TheBossStandsInItsRoomAndNothingElseDoes`,
+`Cataclysm.FloorBrief.OneDungeonInThreeIsACavernUnlessItsLayoutIsKeptOrItNeedsHalls`. Changed:
+`Cataclysm.FloorBrief.EveryFloorOfAHordeDungeonIsOneOpenSpace`'s control now marks its layout as chosen, because "an ordinary
+dungeon keeps the layout it was given" is about a layout given.
+
+---
+
 ## 2026-12-02 — The War weapon skills, slice WS4d: a cast can hold its caster through its delay, a self buff can lay ground at its feet, a wall can shelter allies behind it; the last four War skills work and every War row has a shape (issue #2972)
 
 **Affects:** `CataclysmSkillShape.h` and `.cpp` (the keys `HoldsDuringDelay` and `WallSheltersPercent`),

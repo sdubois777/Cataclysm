@@ -3008,6 +3008,20 @@ public:
 	 * between those two sections is closed; a creature with no section is never parted from anything.
 	 */
 	bool FloorGetsSections(const FCataclysmFloorPlan& Plan) const;
+
+	/**
+	 * `FloorGetsSections` asked of the brief alone, before the floor is carved: the same condition with the brief's
+	 * layout in place of the plan's. The floor generator is asked to keep the stairs at the far end of a floor this
+	 * answers yes for, because the section search is built on that. Issue #3036.
+	 */
+	bool FloorWantsSections() const;
+
+	/**
+	 * Whether the dungeon carries a row that works only on a Halls floor: gated shortcuts (Warzone Control Points,
+	 * Soul Chains, The Labrynth) or sections (Lightforged Walls, Fragmented Reality). Such a dungeon is never carved
+	 * as caverns. Issue #3036.
+	 */
+	static bool ModifiersNeedHalls(const TArray<FName>& Modifiers);
 	const FCataclysmFloorSections& FloorSectionsNow() const { return FloorSections; }
 	bool SectionBarrierIsClosed(int32 Barrier) const
 	{

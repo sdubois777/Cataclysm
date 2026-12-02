@@ -818,6 +818,9 @@ bool FCataclysmFloorBriefHordeLayoutTest::RunTest(const FString& Parameters)
 		FCataclysmDungeonIdentity Plain =
 			Dungeon(ECataclysmDungeonSubType::None);
 		Plain.Layout = static_cast<ECataclysmFloorLayout>(Which);
+		// CHOSEN BY HAND, so one dungeon in three is not made a cavern under it (issue #3036): "keeps the layout it was
+		// given" is a statement about a layout given.
+		Plain.bLayoutChosenByHand = true;
 
 		for (int32 Floor = 1; Floor <= SweepFloors; ++Floor)
 		{
@@ -2760,6 +2763,52 @@ bool FCataclysmFloorBriefEnteringCarriesTheBossesTest::RunTest(const FString& Pa
 	TestEqual(TEXT("CONTROL: before entering the game mode holds one boss"), Before, 1);
 	TestEqual(TEXT("entering a dungeon holding four bosses carries four"), Inside, 4);
 	TestEqual(TEXT("and leaving puts it back to one"), After, 1);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmFloorBriefCavernsTest,
+	"Cataclysm.FloorBrief.OneDungeonInThreeIsACavernUnlessItsLayoutIsKeptOrItNeedsHalls",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmFloorBriefCavernsTest::RunTest(const FString& Parameters)
+{
+	using namespace CataclysmFloorBriefTest;
+
+	// ISSUE #3036, the coordinating session's ruling of 2026-12-02: Caverns for one dungeon in three, from the
+	// dungeon's seed, every floor of it alike. THE CONTROLS: the same seeds with the layout kept, and with a row that
+	// needs Halls, are never caverns; a Horde dungeon is an arena whatever its seed.
+	constexpr int32 Dungeons = 300;
+	int32 Caverns = 0;
+	for (int32 Seed = 1; Seed <= Dungeons; ++Seed)
+	{
+		FCataclysmDungeonIdentity Drawn = Dungeon(ECataclysmDungeonSubType::None, Seed);
+		Drawn.Layout = ECataclysmFloorLayout::Halls;
+		const ECataclysmFloorLayout First = FCataclysmDungeonFloorRules::BriefFor(Drawn, 1).Layout;
+		Caverns += (First == ECataclysmFloorLayout::Caverns) ? 1 : 0;
+		if (FCataclysmDungeonFloorRules::BriefFor(Drawn, SweepFloors).Layout != First)
+		{
+			AddError(FString::Printf(TEXT("dungeon %d: its first and last floors are carved differently"), Seed));
+			return false;
+		}
+
+		FCataclysmDungeonIdentity Kept = Drawn;
+		Kept.bLayoutChosenByHand = true;
+		FCataclysmDungeonIdentity NeedsHalls = Drawn;
+		NeedsHalls.bNeedsHalls = true;
+		FCataclysmDungeonIdentity Horde = Drawn;
+		Horde.SubType = ECataclysmDungeonSubType::Horde;
+		if (FCataclysmDungeonFloorRules::BriefFor(Kept, 1).Layout != ECataclysmFloorLayout::Halls
+			|| FCataclysmDungeonFloorRules::BriefFor(NeedsHalls, 1).Layout != ECataclysmFloorLayout::Halls
+			|| FCataclysmDungeonFloorRules::BriefFor(Horde, 1).Layout != ECataclysmFloorLayout::Arena)
+		{
+			AddError(FString::Printf(TEXT("dungeon %d: a kept layout, a dungeon that needs Halls, or a Horde dungeon "
+										  "was carved otherwise"), Seed));
+			return false;
+		}
+	}
+	// A THIRD, TO WITHIN WHAT 300 DRAWS ALLOW: about 27 either side is two and a half standard deviations.
+	TestTrue(FString::Printf(TEXT("about one dungeon in three is a cavern: %d of %d"), Caverns, Dungeons),
+			 Caverns >= 73 && Caverns <= 127);
 	return true;
 }
 

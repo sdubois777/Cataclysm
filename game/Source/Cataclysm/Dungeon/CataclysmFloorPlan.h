@@ -168,6 +168,44 @@ struct CATACLYSM_API FCataclysmFloorPlan
 	/** The stairs down. `(-1, -1)` when the floor is empty. */
 	FIntPoint Exit = FIntPoint(-1, -1);
 
+	/**
+	 * The floor's boss room, or an empty rectangle when it has none. `Min` is its first cell and `Max` one past its
+	 * last, as `FIntRect` reads. Issue #3047.
+	 *
+	 * THE OWNER, 2026-12-02: "for Elite dungeons and normal dungeons anytime there's a boss, it should have it's own
+	 * \"Boss Room\" with the stairs." A floor asked for one (`FCataclysmFloorRequest::bBossRoom`) gets a walled
+	 * rectangle with one doorway, holding `Exit` and `BossSpot`. The wall is the ring of cells just outside the
+	 * rectangle; the doorway is the run of ring cells left open.
+	 */
+	FIntRect BossRoom = FIntRect(0, 0, 0, 0);
+
+	/** Where the floor's boss stands: inside `BossRoom`, between its doorway and the stairs. `(-1, -1)` with no room. */
+	FIntPoint BossSpot = FIntPoint(-1, -1);
+
+	/** Whether the floor has a boss room. */
+	bool HasBossRoom() const
+	{
+		return BossRoom.Area() > 0;
+	}
+
+	/** Whether a cell is inside the boss room. False on a floor with none. */
+	bool IsInBossRoom(FIntPoint Cell) const
+	{
+		return HasBossRoom() && Cell.X >= BossRoom.Min.X && Cell.Y >= BossRoom.Min.Y && Cell.X < BossRoom.Max.X
+			&& Cell.Y < BossRoom.Max.Y;
+	}
+
+	/**
+	 * Whether a cell is inside the boss room or on the ring of cells around it, its wall and its doorway. Nothing
+	 * carved after the floor is generated may open a second way in, and no section line may close the doorway, so
+	 * both ask this. False on a floor with none.
+	 */
+	bool IsInBossRoomOrItsWall(FIntPoint Cell) const
+	{
+		return HasBossRoom() && Cell.X >= BossRoom.Min.X - 1 && Cell.Y >= BossRoom.Min.Y - 1
+			&& Cell.X <= BossRoom.Max.X && Cell.Y <= BossRoom.Max.Y;
+	}
+
 	/** Which family carved it. */
 	ECataclysmFloorLayout Layout = ECataclysmFloorLayout::Halls;
 

@@ -3,6 +3,7 @@
 #include "Dungeon/CataclysmFloorGenerator.h"
 
 #include "Math/RandomStream.h"
+#include "Misc/Optional.h"
 
 namespace
 {
@@ -352,7 +353,8 @@ namespace
 			}
 			if (!Plan.IsFloor(Cell))
 			{
-				if (Avoid.Contains(Cell))
+				// NOR THE BOSS ROOM'S WALL: a corridor through it would be a second way in. Issue #3047.
+				if (Avoid.Contains(Cell) || Plan.IsInBossRoomOrItsWall(Cell))
 				{
 					return false;
 				}
@@ -429,9 +431,327 @@ namespace
 		});
 	}
 
-	/** Large rectangular rooms joined by connections two cells across. */
+	// ------------------------------------------------------------------------------------------------------------
+	// Where the entrance and the stairs go, and the boss room. Issues #3036 and #3047.
+	// ------------------------------------------------------------------------------------------------------------
+
+	/**
+	 * Fills every walkable cell that cannot be walked to from `Keep`.
+	 *
+	 * NOT `GenKeepLargestRegion`. A boss room's wall can cut a floor in two, and the part the player arrives in is the
+	 * part that stays, whatever its size.
+	 */
+	void GenKeepRegionOf(FCataclysmFloorPlan& Plan, FIntPoint Keep)
+	{
+		const TArray<int32> Distance = CataclysmFloorDistancesFrom(Plan, Keep);
+		for (int32 Index = 0; Index < Plan.Cells.Num(); ++Index)
+		{
+			if (Plan.Cells[Index] == ECataclysmFloorCell::Floor && Distance[Index] == INDEX_NONE)
+			{
+				Plan.Cells[Index] = ECataclysmFloorCell::Solid;
+			}
+		}
+	}
+
+	/**
+	 * Where the player arrives: the middle of a random room, issue #3036. A floor with no rooms, a cavern, takes a
+	 * random walkable cell with walkable ground on all eight sides, so the player arrives in the open; failing that,
+	 * any walkable cell. `(-1, -1)` on a floor with none.
+	 */
+	FIntPoint GenChooseEntrance(const FCataclysmFloorPlan& Plan, FRandomStream& Stream, const TArray<FIntRect>& Rooms)
+	{
+		TArray<FIntPoint> Candidates;
+		for (const FIntRect& Room : Rooms)
+		{
+			const FIntPoint Middle = GenCentreOf(Room);
+			if (Plan.IsFloor(Middle))
+			{
+				Candidates.Add(Middle);
+			}
+		}
+		if (Candidates.IsEmpty())
+		{
+			for (int32 Index = 0; Index < Plan.Cells.Num(); ++Index)
+			{
+				const FIntPoint Cell = Plan.CellAt(Index);
+				bool bOpenAllRound = Plan.IsFloor(Cell);
+				for (int32 Y = -1; Y <= 1 && bOpenAllRound; ++Y)
+				{
+					for (int32 X = -1; X <= 1 && bOpenAllRound; ++X)
+					{
+						bOpenAllRound = Plan.IsFloor(Cell + FIntPoint(X, Y));
+					}
+				}
+				if (bOpenAllRound)
+				{
+					Candidates.Add(Cell);
+				}
+			}
+		}
+		if (Candidates.IsEmpty())
+		{
+			for (int32 Index = 0; Index < Plan.Cells.Num(); ++Index)
+			{
+				if (Plan.Cells[Index] == ECataclysmFloorCell::Floor)
+				{
+					Candidates.Add(Plan.CellAt(Index));
+				}
+			}
+		}
+		return Candidates.IsEmpty() ? FIntPoint(-1, -1) : Candidates[Stream.RandRange(0, Candidates.Num() - 1)];
+	}
+
+	/**
+	 * Every walkable cell between `ExitLeastShareOfLongestWalk` and `ExitMostShareOfLongestWalk` of the longest walk
+	 * from the entrance, in row order. Issue #3036.
+	 */
+	TArray<FIntPoint> GenCellsAlongTheWalk(const FCataclysmFloorPlan& Plan, const TArray<int32>& FromEntrance)
+	{
+		int32 Longest = 0;
+		for (const int32 Away : FromEntrance)
+		{
+			Longest = FMath::Max(Longest, Away);
+		}
+		const int32 Least = FMath::CeilToInt(Longest * FGen::ExitLeastShareOfLongestWalk);
+		const int32 Most = FMath::FloorToInt(Longest * FGen::ExitMostShareOfLongestWalk);
+
+		TArray<FIntPoint> Along;
+		for (int32 Index = 0; Index < FromEntrance.Num(); ++Index)
+		{
+			if (Plan.Cells[Index] == ECataclysmFloorCell::Floor && FromEntrance[Index] >= Least
+				&& FromEntrance[Index] <= Most)
+			{
+				Along.Add(Plan.CellAt(Index));
+			}
+		}
+		return Along;
+	}
+
+	/**
+	 * Builds the floor's boss room around one of `Sites`, and puts the stairs and the boss's spot in it. Issue #3047.
+	 *
+	 * THE ROOM, ITS WALL, ITS ONE DOORWAY. A square `BossRoomLeastSide` to `BossRoomMostSide` cells, rolled, is carved
+	 * around the site, and the ring of cells just outside it is filled, so the room is cut off. Then
+	 * `BossRoomDoorwayCells` cells of the ring are opened on the side the player comes from: of the ring's side cells
+	 * whose outside neighbour can still be walked to from the entrance, the one with that neighbour nearest the
+	 * entrance, walked. Whatever the wall cut off from the entrance is filled. The stairs go on the room cell
+	 * furthest from the doorway's middle, walked, and the boss's spot halfway between the two.
+	 *
+	 * A SITE IS REFUSED, and the next tried, when the room and its wall would hold the entrance, or the wall would
+	 * leave the room unreachable. After `BossRoomTries` refusals the floor's attempt fails and the generator
+	 * re-rolls, as it does for a floor too small.
+	 *
+	 * A SITE WHOSE WALL CUTS OFF MORE THAN A TENTH OF THE FLOOR IS KEPT ONLY AS A FALLBACK: the next is tried, and if
+	 * none cuts off a tenth or less the one that cut off least is taken. A Python copy of this generator measured on
+	 * 120 Halls floors, stairs partway along: a median of 9.5 cells cut off and at most 203, against 13 and 433 when
+	 * the first site was taken.
+	 *
+	 * @return whether a room was built; `Plan` is untouched when it was not
+	 */
+	bool GenBuildBossRoom(FCataclysmFloorPlan& Plan, FRandomStream& Stream, const TArray<FIntPoint>& Sites)
+	{
+		const int32 Side = Stream.RandRange(FGen::BossRoomLeastSide, FGen::BossRoomMostSide);
+
+		// THE WALL STAYS INSIDE THE GRID'S SOLID BORDER: the room's first cell at least 2 in, its last at most 3 from
+		// the far edge.
+		const int32 MostMinX = Plan.Width - 2 - Side;
+		const int32 MostMinY = Plan.Height - 2 - Side;
+		if (MostMinX < 2 || MostMinY < 2 || Sites.IsEmpty())
+		{
+			return false;
+		}
+
+		TOptional<FCataclysmFloorPlan> Fallback;
+		int32 FallbackCutOff = MAX_int32;
+		for (int32 Try = 0; Try < FGen::BossRoomTries; ++Try)
+		{
+			const FIntPoint Site = Sites[Stream.RandRange(0, Sites.Num() - 1)];
+			const FIntPoint Min(FMath::Clamp(Site.X - Side / 2, 2, MostMinX), FMath::Clamp(Site.Y - Side / 2, 2, MostMinY));
+			const FIntRect Room(Min, Min + FIntPoint(Side, Side));
+
+			FCataclysmFloorPlan Trial = Plan;
+			Trial.BossRoom = Room;
+			if (Trial.IsInBossRoomOrItsWall(Trial.Entrance))
+			{
+				continue;
+			}
+
+			GenCarveRect(Trial, Room);
+			for (int32 Y = Room.Min.Y - 1; Y <= Room.Max.Y; ++Y)
+			{
+				for (int32 X = Room.Min.X - 1; X <= Room.Max.X; ++X)
+				{
+					const FIntPoint Cell(X, Y);
+					if (!Trial.IsInBossRoom(Cell))
+					{
+						Trial.Fill(Cell);
+					}
+				}
+			}
+
+			// THE DOORWAY'S MIDDLE: the side cell, corners left out, whose outside neighbour is nearest the entrance.
+			const TArray<int32> FromEntrance = CataclysmFloorDistancesFrom(Trial, Trial.Entrance);
+			struct FSide
+			{
+				FIntPoint First;
+				FIntPoint Along;
+				FIntPoint Outward;
+			};
+			const FSide Sides[4] = {
+				{FIntPoint(Room.Min.X, Room.Min.Y - 1), FIntPoint(1, 0), FIntPoint(0, -1)},
+				{FIntPoint(Room.Min.X, Room.Max.Y), FIntPoint(1, 0), FIntPoint(0, 1)},
+				{FIntPoint(Room.Min.X - 1, Room.Min.Y), FIntPoint(0, 1), FIntPoint(-1, 0)},
+				{FIntPoint(Room.Max.X, Room.Min.Y), FIntPoint(0, 1), FIntPoint(1, 0)},
+			};
+			int32 BestSide = INDEX_NONE;
+			int32 BestStep = 0;
+			int32 BestAway = MAX_int32;
+			for (int32 Which = 0; Which < 4; ++Which)
+			{
+				for (int32 Step = 0; Step < Side; ++Step)
+				{
+					const FIntPoint OnTheRing = Sides[Which].First + FIntPoint(Sides[Which].Along.X * Step,
+																			   Sides[Which].Along.Y * Step);
+					const int32 Outside = Trial.IndexOf(OnTheRing + Sides[Which].Outward);
+					if (Outside == INDEX_NONE || Trial.Cells[Outside] != ECataclysmFloorCell::Floor
+						|| FromEntrance[Outside] == INDEX_NONE)
+					{
+						continue;
+					}
+					if (FromEntrance[Outside] < BestAway)
+					{
+						BestAway = FromEntrance[Outside];
+						BestSide = Which;
+						BestStep = Step;
+					}
+				}
+			}
+			if (BestSide == INDEX_NONE)
+			{
+				continue;
+			}
+
+			// THE DOORWAY ITSELF, `BossRoomDoorwayCells` cells along that side around its middle, kept on the side.
+			const FSide& Door = Sides[BestSide];
+			const int32 Half = FGen::BossRoomDoorwayCells / 2;
+			const int32 FirstStep = FMath::Clamp(BestStep - Half, 0, Side - FGen::BossRoomDoorwayCells);
+			for (int32 Step = FirstStep; Step < FirstStep + FGen::BossRoomDoorwayCells; ++Step)
+			{
+				Trial.Carve(Door.First + FIntPoint(Door.Along.X * Step, Door.Along.Y * Step));
+			}
+			const FIntPoint DoorMiddle = Door.First + FIntPoint(Door.Along.X * BestStep, Door.Along.Y * BestStep);
+
+			const int32 BeforeCutting = Trial.FloorCount();
+			GenKeepRegionOf(Trial, Trial.Entrance);
+			GenPruneDeadEnds(Trial);
+			const int32 CutOff = BeforeCutting - Trial.FloorCount();
+			if (!Trial.IsFloor(Trial.Entrance))
+			{
+				continue;
+			}
+
+			// EVERY ROOM CELL CAN BE WALKED TO, and the stairs go on the one furthest from the doorway.
+			const TArray<int32> FromDoor = CataclysmFloorDistancesFrom(Trial, DoorMiddle);
+			const TArray<int32> Reached = CataclysmFloorDistancesFrom(Trial, Trial.Entrance);
+			bool bAllReached = true;
+			FIntPoint Furthest(-1, -1);
+			int32 FurthestAway = -1;
+			for (int32 Y = Room.Min.Y; Y < Room.Max.Y; ++Y)
+			{
+				for (int32 X = Room.Min.X; X < Room.Max.X; ++X)
+				{
+					const int32 Index = Trial.IndexOf(FIntPoint(X, Y));
+					bAllReached = bAllReached && Reached[Index] != INDEX_NONE;
+					if (FromDoor[Index] > FurthestAway)
+					{
+						FurthestAway = FromDoor[Index];
+						Furthest = FIntPoint(X, Y);
+					}
+				}
+			}
+			if (!bAllReached || !Trial.IsInBossRoom(Furthest))
+			{
+				continue;
+			}
+
+			Trial.Exit = Furthest;
+			const FIntPoint Halfway((DoorMiddle.X + Furthest.X) / 2, (DoorMiddle.Y + Furthest.Y) / 2);
+			Trial.BossSpot = (Trial.IsInBossRoom(Halfway) && Halfway != Furthest) ? Halfway : GenCentreOf(Room);
+			if (CutOff * 10 <= BeforeCutting)
+			{
+				Plan = MoveTemp(Trial);
+				return true;
+			}
+			if (CutOff < FallbackCutOff)
+			{
+				FallbackCutOff = CutOff;
+				Fallback = MoveTemp(Trial);
+			}
+		}
+		if (Fallback.IsSet())
+		{
+			Plan = MoveTemp(Fallback.GetValue());
+			return true;
+		}
+		return false;
+	}
+
+	/**
+	 * Puts the entrance and the stairs on a floor that is not an arena, and its boss room when it is asked for one.
+	 * Issues #3036 and #3047.
+	 *
+	 * `bAlongTheWalk` IS THE RULE OF ISSUE #3036: the entrance in a random room, the stairs on a random cell between
+	 * `ExitLeastShareOfLongestWalk` and `ExitMostShareOfLongestWalk` of the longest walk from it. Without it the ends
+	 * are the two ends of the longest walk, as every floor's were before: a floor divided into sections keeps that,
+	 * because the section search is built on the stairs being at the far end.
+	 *
+	 * @return false when the floor has nowhere to put them; the generator then re-rolls
+	 */
+	bool GenPlaceEnds(FCataclysmFloorPlan& Plan, FRandomStream& Stream, const TArray<FIntRect>& Rooms,
+					  bool bAlongTheWalk, bool bBossRoom)
+	{
+		TArray<FIntPoint> Sites;
+		if (bAlongTheWalk)
+		{
+			Plan.Entrance = GenChooseEntrance(Plan, Stream, Rooms);
+			if (!Plan.IsFloor(Plan.Entrance))
+			{
+				return false;
+			}
+			Sites = GenCellsAlongTheWalk(Plan, CataclysmFloorDistancesFrom(Plan, Plan.Entrance));
+			if (Sites.IsEmpty())
+			{
+				return false;
+			}
+			if (!bBossRoom)
+			{
+				Plan.Exit = Sites[Stream.RandRange(0, Sites.Num() - 1)];
+				return true;
+			}
+		}
+		else
+		{
+			if (!GenPlaceEndsFarApart(Plan))
+			{
+				return false;
+			}
+			if (!bBossRoom)
+			{
+				return true;
+			}
+			Sites.Add(Plan.Exit);
+		}
+		return GenBuildBossRoom(Plan, Stream, Sites);
+	}
+
+	/**
+	 * Large rectangular rooms joined by connections two cells across.
+	 *
+	 * `OutRooms` RECEIVES THE ROOMS IT CARVED, so the entrance can be put in one (issue #3036). Reading them draws
+	 * nothing, so the floor is carved exactly as before.
+	 */
 	void GenCarveHalls(FCataclysmFloorPlan& Plan, FRandomStream& Stream,
-					   const FCataclysmFloorShape& Shape)
+					   const FCataclysmFloorShape& Shape, TArray<FIntRect>& OutRooms)
 	{
 		// Split the grid in half repeatedly, stopping when neither half would
 		// still be MinLeafSide across. The split point is anywhere that leaves
@@ -523,6 +843,7 @@ namespace
 			Rooms.Add(Room);
 			GenCarveRect(Plan, Room);
 		}
+		OutRooms = Rooms;
 
 		if (Rooms.Num() <= 1)
 		{
@@ -1108,8 +1429,9 @@ namespace
 			}
 			const int32 Before = Nearer[FromEntrance[Index]];
 			Search.bInNear[Index] = Before * FGen::SectionLeastAreaOneIn < Walkable;
+			// THE BOSS ROOM AND ITS DOORWAY ARE IN THE FAR PART, so no line closes the one way to the boss. Issue #3047.
 			Search.bInFar[Index] = Before * FGen::SectionLeastAreaOneIn >= (FGen::SectionLeastAreaOneIn - 1) * Walkable
-				|| Index == ExitIndex;
+				|| Index == ExitIndex || Plan.IsInBossRoomOrItsWall(Plan.CellAt(Index));
 		}
 
 		Search.bLineMayClose.Init(true, Search.Lines.Num());
@@ -1771,6 +2093,7 @@ FCataclysmFloorPlan FCataclysmFloorGenerator::Generate(const FCataclysmFloorRequ
 
 		Plan.Reset(Shape.Width, Shape.Height);
 		Plan.Layout = Request.Layout;
+		TArray<FIntRect> Rooms;
 		Plan.Seed = Seed;
 		Plan.Attempts = Attempt;
 		Plan.Shape = Shape;
@@ -1785,7 +2108,7 @@ FCataclysmFloorPlan FCataclysmFloorGenerator::Generate(const FCataclysmFloorRequ
 			break;
 		case ECataclysmFloorLayout::Halls:
 		default:
-			GenCarveHalls(Plan, Stream, Shape);
+			GenCarveHalls(Plan, Stream, Shape, Rooms);
 			break;
 		}
 
@@ -1796,9 +2119,14 @@ FCataclysmFloorPlan FCataclysmFloorGenerator::Generate(const FCataclysmFloorRequ
 		// the pruning was moved here.
 		GenKeepLargestRegion(Plan);
 		GenPruneDeadEnds(Plan);
-		GenPlaceEndsFarApart(Plan);
 
-		if (Plan.IsBuilt() && Plan.FloorCount() >= EnoughFloor)
+		// THE ENDS, AND THE BOSS ROOM. An arena keeps the two ends of its longest walk and gets no boss room: only a
+		// Horde dungeon is carved as one, and it has no stairs. Issues #3036 and #3047.
+		const bool bEnds = (Request.Layout == ECataclysmFloorLayout::Arena)
+			? GenPlaceEndsFarApart(Plan)
+			: GenPlaceEnds(Plan, Stream, Rooms, Request.bExitAlongTheWalk, Request.bBossRoom);
+
+		if (bEnds && Plan.IsBuilt() && Plan.FloorCount() >= EnoughFloor)
 		{
 			return Plan;
 		}

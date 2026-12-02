@@ -4446,11 +4446,15 @@ A floor is **one level of the dungeon**: a single connected space with one entra
 
   - **Halls** — large rectangular rooms joined by corridors two cells wide.
   - **Caverns** — rounded chambers with no straight walls.
-  - **Arena** — one open space. This is what a Horde dungeon is carved as, and what a boss floor uses. A Horde dungeon carves one of these and fights all of its waves in it; see **Horde Dungeons** below.
+  - **Arena** — one open space. This is what a Horde dungeon is carved as, and nothing else is (a boss floor has a boss room instead; see below). A Horde dungeon carves one of these and fights all of its waves in it; see **Horde Dungeons** below.
 
   
 
-Which family each Cataclysm uses still has to be chosen. That there is a choice to make is settled.
+**One dungeon in three is carved as Caverns, and the rest as Halls**, every floor of a dungeon alike, which one drawn from the dungeon's seed; a Horde dungeon is an Arena. A dungeon that carries a row working only on Halls (Warzone Control Points, Soul Chains, The Labrynth, Lightforged Walls, Fragmented Reality) stays Halls. Which family each Cataclysm uses can still be chosen later. The owner, 2026-12-02, verbatim: "we need to make the floors actually procedurally generated. Right now they seem mostly the same and I can basically tell where the exit is going to be when I load in"; the coordinating session ruled Caverns for one dungeon in three the same day. Issue [#3036](https://github.com/sdubois777/Cataclysm/issues/3036).
+
+**The player arrives in a random room, and the stairs are partway along the floor.** The stairs stand on a random cell between 50% and 80% of the longest walk from where the player arrived. Until 2026-12-02 the two were the ends of the floor's longest walk, found from the grid's top-left, so the stairs were in the same quarter of the grid on most floors (71% of 400 Halls floors, measured in a Python copy of the generator) and the walk to them was the whole floor; partway along, no quarter holds them more than another and the walk is about half. A floor divided into sections keeps the far end, because sections are built on it. The owner, the same day: "100+ floors of walking from one corner to the opposite one isn't fun." Issue #3036.
+
+**Every floor with a boss has a boss room holding the boss and the stairs.** The owner, 2026-12-02, verbatim: "for Elite dungeons and normal dungeons anytime there's a boss, it should have it's own "Boss Room" with the stairs." It is a walled square of 10 to 12 cells (40 to 48 metres) with one doorway three cells wide, facing the way the player comes; the stairs stand against its far wall and the boss between the doorway and the stairs; no other creature is placed in it, and nothing carved later (a gated shortcut) opens a second way in or closes the doorway (a section line). An Elite dungeon has one on every floor and every other dungeon on its last; a Horde dungeon has none. The size and the doorway are pending the coordinating session's ruling. Issue [#3047](https://github.com/sdubois777/Cataclysm/issues/3047).
 
   
 

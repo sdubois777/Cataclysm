@@ -1692,6 +1692,14 @@ FCataclysmDungeonIdentity ACataclysmDungeonGameMode::DungeonIdentity() const
 	// See `ChooseModifiers`. Everything downstream -- a Volatile re-draw, the
 	// Unstable Dimensions extra, the enemy score -- treats the two the same.
 	Dungeon.Modifiers = ChooseModifiers(Dungeon.ModifierScore);
+	// ONE EMPIRE DUNGEON IN THREE IS A CAVERN (`FCataclysmDungeonFloorRules::LayoutFor`), issue #3036. THE LAYOUT IS
+	// KEPT AS SET when it was typed at the console, and when no empire dungeon is bound: the sandbox level and a game
+	// mode a test builds carve what `Layout` says, which is what they set it for. Every dungeon of a run is an empire
+	// dungeon. A dungeon whose rows need Halls is never a cavern.
+	Dungeon.bLayoutChosenByHand = (GCataclysmDungeonLayoutOverride >= 0
+		&& GCataclysmDungeonLayoutOverride < static_cast<int32>(ECataclysmFloorLayout::Count))
+		|| BoundDungeon() == nullptr;
+	Dungeon.bNeedsHalls = ModifiersNeedHalls(Dungeon.Modifiers);
 	Dungeon.ModifierPool = DungeonModifierPool;
 	Dungeon.EveryBuiltModifier = DungeonEveryBuiltModifier;
 	// AND THE DUNGEON'S OWN SEED, NOT THE DARK FLOOR'S, for an Ascendant's Edicts, which are drawn once for the whole
@@ -1770,6 +1778,12 @@ ACataclysmDungeonFloor* ACataclysmDungeonGameMode::BuildFloor()
 	// read. A Horde dungeon is one open space on every floor and every other
 	// dungeon is carved by whatever the setting or the console variable said.
 	Request.Layout = FloorBrief.Layout;
+
+	// THE STAIRS' PLACE AND THE BOSS ROOM. Issues #3036 and #3047. The entrance in a random room and the stairs
+	// partway along the floor, except on a floor that will be divided into sections, which keeps them at the far end.
+	// A boss room on every floor whose brief puts a boss at the exit; the generator gives an arena none.
+	Request.bExitAlongTheWalk = !FloorWantsSections();
+	Request.bBossRoom = FloorBrief.bBossAtTheExit;
 
 	// THE GATED SHORTCUTS ARE CARVED INTO THE PLAN BEFORE IT IS BUILT, on floors that carry Warzone Control Points,
 	// Soul Chains or The Labrynth, so the floor's blocks, walls and navigation mesh are made with them. Issues #1820
@@ -7945,6 +7959,27 @@ void ACataclysmDungeonGameMode::UnblockCellsAndDestroyPillars(const TArray<FIntP
 // Lightforged Walls' sections: a Halls floor in two or three sections, each sealed by a barrier of pillars until the
 // creatures the floor placed in it are slain. Issues #1820 and #41. Ruled 2026-10-08.
 // ---------------------------------------------------------------------------
+
+bool ACataclysmDungeonGameMode::FloorWantsSections() const
+{
+	FCataclysmFloorPlan AsBriefed;
+	AsBriefed.Layout = FloorBrief.Layout;
+	return FloorGetsSections(AsBriefed);
+}
+
+bool ACataclysmDungeonGameMode::ModifiersNeedHalls(const TArray<FName>& Modifiers)
+{
+	using Effects = UCataclysmDungeonModifierEffects;
+	for (const TCHAR* Key : {Effects::WarzoneControlPointsKey, Effects::SoulChainsKey, Effects::LabrynthKey,
+							 Effects::LightforgedWallsKey, Effects::FragmentedRealityKey})
+	{
+		if (Modifiers.Contains(FName(Key)))
+		{
+			return true;
+		}
+	}
+	return false;
+}
 
 bool ACataclysmDungeonGameMode::FloorGetsSections(const FCataclysmFloorPlan& Plan) const
 {
