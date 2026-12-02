@@ -2,6 +2,46 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-02 — An Echo of the Past is drawn ghostly and partly see-through: a generated translucent material on every mesh slot (#3041)
+
+**Affects:** `tools/generate_ghost_material.py` (new; builds the material M_EchoGhost in the Effects folder, generated in the window);
+`ACataclysmEnemyCharacter::WearTheGhostLook` (`CataclysmEnemyCharacter.h` and `.cpp`); `ACataclysmDungeonGameMode::RaiseTheEchoes`.
+
+**The owner, 2026-12-02 (#3033, the look split into #3041):** echoes are "drawn at a ghostly, partly see-through opacity".
+
+**What changed.**
+
+- **A generated material**, unlit and translucent, flagged for skeletal meshes, with a `Tint` and an `Opacity`
+  parameter. It is generated rather than hand-made for the reason `M_TelegraphMarker` is: a `.uasset` cannot be
+  reviewed in a diff.
+- **Every slot of every mesh an echo carries** -- its body and any weapon or prop -- gets its own dynamic instance of
+  it when the echo is raised, as the Corrupted Stalker's copies are tinted. A weapon left opaque would float solid
+  beside a ghost.
+- If the material cannot be loaded the echo is drawn solid and one warning is logged: an echo that cannot be ghostly is
+  still an echo.
+
+**Judgements, the coordinating session's under the owner's delegation of unstated numbers, not read off another game:**
+
+- **Opacity 0.35 where the body faces the camera, rising to twice that at its silhouette** through a Fresnel term
+  (exponent 3). A flat opacity makes a body a uniform pale smear whose shape is hard to read; a brighter rim keeps the
+  creature's outline while its middle shows the floor behind it. That is the usual way a "spectral" look is built in a
+  real-time engine; the figures are this game's own.
+- **Unlit, a pale blue grey (sRGB B4C8DC)**, so an echo is the same colour in a dark room and a bright one and reads as
+  not a living creature. It loses the body's textures: an echo is a pale silhouette of the creature that died.
+
+**Tests:**
+
+- `Cataclysm.DungeonModifierEffects.TheGhostLookPutsTheGhostMaterialOnEverySlotBelowFullOpacity`, on the engine's
+  skeletal cube, which every checkout has
+- `Cataclysm.DungeonModifierEffects.AnEchoRaisedByTheFloorIsDrawnGhostly`, which reports its check as skipped where the
+  creature art is absent
+- `tools/tests/test_echo_ghost_material.py`: the generator and the game name the same asset, parameters, opacity and
+  tint; the material is unlit, translucent and used with skeletal meshes; an echo is given the look when it is raised
+
+**Not compiled and not run when this was written; the asset is not generated yet.** The owner has not seen it.
+
+---
+
 ## 2026-12-02 — The War weapon skills, slice WS4d: a cast can hold its caster through its delay, a self buff can lay ground at its feet, a wall can shelter allies behind it; the last four War skills work and every War row has a shape (issue #2972)
 
 **Affects:** `CataclysmSkillShape.h` and `.cpp` (the keys `HoldsDuringDelay` and `WallSheltersPercent`),

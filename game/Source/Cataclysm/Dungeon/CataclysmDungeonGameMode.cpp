@@ -4445,6 +4445,8 @@ void ACataclysmDungeonGameMode::RaiseTheEchoes(const ACataclysmPlayerCharacter* 
 		Echo->bDiesUnpaid = true;
 		Echo->bRaisedByARule = true;
 		CreaturesRaisedByARule.Add(Echo);
+		// DRAWN GHOSTLY AND PARTLY SEE-THROUGH, issue #3041: the owner, 2026-12-02.
+		Echo->WearTheGhostLook();
 		FEchoStanding Standing;
 		Standing.Echo = Echo;
 		Standing.Which = Which;

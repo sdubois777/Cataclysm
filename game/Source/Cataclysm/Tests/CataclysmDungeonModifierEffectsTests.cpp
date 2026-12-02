@@ -63,6 +63,11 @@
 #include "Character/CataclysmSuccubusCharacter.h"
 #include "Character/CataclysmEnemyRarity.h"
 #include "Components/CapsuleComponent.h"
+#include "Components/MeshComponent.h"
+#include "Engine/SkeletalMesh.h"
+#include "Materials/MaterialInstanceDynamic.h"
+#include "Materials/MaterialInterface.h"
+#include "Tests/CataclysmTestSkip.h"
 #include "Character/CataclysmPlayerCharacter.h"
 #include "AbilitySystem/CataclysmAllResistanceAttributeSet.h"
 #include "AbilitySystem/CataclysmTeams.h"
@@ -28827,6 +28832,150 @@ bool FCataclysmEchoesRiseTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("an echo's brain stands it still while it waits"), ThinksOnce(BrainOf(Echoes[0])),
 			  static_cast<int32>(ECataclysmBrainAction::Idle));
 	TestNull(TEXT("and notices nobody of its own"), BrainOf(Echoes[0]) ? BrainOf(Echoes[0])->CurrentTarget.Get() : nullptr);
+	return true;
+}
+
+namespace CataclysmDungeonModifierEffectsTest
+{
+	/** What a creature's mesh slots are drawn with: how many slots, and how many wear the ghost material at below 1. */
+	struct FGhostSlots
+	{
+		int32 Slots = 0;
+		int32 Ghostly = 0;
+		float HighestOpacity = 0.0f;
+	};
+
+	FGhostSlots GhostSlotsOf(const ACataclysmEnemyCharacter* Creature)
+	{
+		FGhostSlots Out;
+		const UMaterialInterface* Ghost =
+			LoadObject<UMaterialInterface>(nullptr, ACataclysmEnemyCharacter::GhostMaterialPath);
+		TArray<UMeshComponent*> Meshes;
+		Creature->GetComponents<UMeshComponent>(Meshes);
+		for (const UMeshComponent* Mesh : Meshes)
+		{
+			for (int32 Slot = 0; Slot < Mesh->GetNumMaterials(); ++Slot)
+			{
+				++Out.Slots;
+				const UMaterialInstanceDynamic* Instance = Cast<UMaterialInstanceDynamic>(Mesh->GetMaterial(Slot));
+				float Opacity = 1.0f;
+				if (Ghost && Instance && Instance->Parent == Ghost
+					&& Instance->GetScalarParameterValue(ACataclysmEnemyCharacter::GhostOpacityParameter, Opacity)
+					&& Opacity < 1.0f)
+				{
+					++Out.Ghostly;
+					Out.HighestOpacity = FMath::Max(Out.HighestOpacity, Opacity);
+				}
+			}
+		}
+		return Out;
+	}
+}
+
+// AN ECHO'S EVERY MESH SLOT IS DRAWN WITH THE GHOST MATERIAL BELOW FULL OPACITY (issue #3041, the owner, 2026-12-02:
+// echoes are "drawn at a ghostly, partly see-through opacity"). The body is the engine's own skeletal cube, which every
+// checkout has, so this half runs where the creature art is absent. CONTROL: before the call, no slot is ghostly.
+// Prints "GHOST LOOK".
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmGhostLookTest,
+	"Cataclysm.DungeonModifierEffects.TheGhostLookPutsTheGhostMaterialOnEverySlotBelowFullOpacity",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmGhostLookTest::RunTest(const FString& Parameters)
+{
+	using namespace CataclysmDungeonModifierEffectsTest;
+
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a test world was created"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+
+	const UMaterialInterface* Ghost =
+		LoadObject<UMaterialInterface>(nullptr, ACataclysmEnemyCharacter::GhostMaterialPath);
+	USkeletalMesh* Cube = LoadObject<USkeletalMesh>(nullptr, TEXT("/Engine/EngineMeshes/SkeletalCube.SkeletalCube"));
+	ACataclysmEnemyCharacter* Imp = SpawnImpWithHealth(World, FVector(0.0f, 0.0f, 100.0f), 100.0f);
+	if (!TestNotNull(TEXT("set-up: the ghost material loads (tools/generate_ghost_material.py)"), Ghost)
+		|| !TestNotNull(TEXT("set-up: the engine's skeletal cube loads"), Cube)
+		|| !TestNotNull(TEXT("set-up: an Imp"), Imp) || !TestNotNull(TEXT("set-up: with a mesh"), Imp->GetMesh()))
+	{
+		return false;
+	}
+	Imp->GetMesh()->SetSkeletalMesh(Cube);
+
+	const FGhostSlots Before = GhostSlotsOf(Imp);
+	const int32 Changed = Imp->WearTheGhostLook();
+	const FGhostSlots After = GhostSlotsOf(Imp);
+	FLinearColor Tint = FLinearColor::Black;
+	const UMaterialInstanceDynamic* First = Cast<UMaterialInstanceDynamic>(Imp->GetMesh()->GetMaterial(0));
+	const bool bTinted = First && First->GetVectorParameterValue(ACataclysmEnemyCharacter::GhostTintParameter, Tint);
+
+	AddInfo(FString::Printf(TEXT("GHOST LOOK: %d slots, %d ghostly before; the call changed %d; after, %d ghostly, the "
+								 "highest opacity %.2f; tint %s"),
+							Before.Slots, Before.Ghostly, Changed, After.Ghostly, After.HighestOpacity, *Tint.ToString()));
+
+	TestTrue(TEXT("set-up: the cube has at least one slot"), After.Slots >= 1);
+	TestEqual(TEXT("CONTROL: before the call no slot is ghostly"), Before.Ghostly, 0);
+	TestEqual(TEXT("the call says it changed every slot"), Changed, After.Slots);
+	TestEqual(TEXT("**every slot wears the ghost material below full opacity**"), After.Ghostly, After.Slots);
+	TestEqual(TEXT("at the ghost opacity"), After.HighestOpacity, ACataclysmEnemyCharacter::GhostOpacity, 0.001f);
+	TestTrue(TEXT("and the ghost tint"), bTinted && Tint.Equals(ACataclysmEnemyCharacter::GhostTint, 0.001f));
+	return true;
+}
+
+// AN ECHO RAISED BY THE FLOOR IS DRAWN GHOSTLY (issue #3041): every slot of every mesh it carries wears the ghost
+// material below full opacity. Where the creature art is absent an Imp has no mesh slot, so this half is reported as
+// skipped and the test above carries the check. Prints "ECHO GHOSTLY".
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmEchoGhostlyTest,
+	"Cataclysm.DungeonModifierEffects.AnEchoRaisedByTheFloorIsDrawnGhostly",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmEchoGhostlyTest::RunTest(const FString& Parameters)
+{
+	using namespace CataclysmDungeonModifierEffectsTest;
+
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a test world was created"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+
+	const FPossessedPlayer Player(World);
+	ACataclysmDungeonGameMode* Mode = nullptr;
+	if (!TwoDieOnFloorTwo(*this, World, Player, Mode))
+	{
+		return false;
+	}
+	Mode->DungeonModifiers = {EchoesRow};
+	if (!TestTrue(TEXT("floor 3 was reached"), Mode->GoToFloor(3)))
+	{
+		return false;
+	}
+	Mode->ClearFloorEnemies();
+	Beat(Mode, 1);
+	const TArray<ACataclysmEnemyCharacter*> Echoes = Mode->EchoesStandingNow();
+	if (!TestEqual(TEXT("both echoes stand"), Echoes.Num(), 2))
+	{
+		return false;
+	}
+
+	int32 Slots = 0;
+	int32 Ghostly = 0;
+	for (const ACataclysmEnemyCharacter* Echo : Echoes)
+	{
+		const FGhostSlots Each = GhostSlotsOf(Echo);
+		Slots += Each.Slots;
+		Ghostly += Each.Ghostly;
+	}
+	AddInfo(FString::Printf(TEXT("ECHO GHOSTLY: %d slots across the two echoes, %d ghostly"), Slots, Ghostly));
+	if (Slots == 0)
+	{
+		CataclysmTestSkip::ReportSkippedHalf(*this, TEXT("an echo's slots are not checked: the Imp's art is absent, so its "
+														 "mesh has none. The skeletal cube test checks the call itself."));
+		return true;
+	}
+	TestEqual(TEXT("**every slot of every echo is ghostly**"), Ghostly, Slots);
 	return true;
 }
 
