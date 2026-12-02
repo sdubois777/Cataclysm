@@ -388,6 +388,20 @@ struct CATACLYSM_API FCataclysmIncomingHit
 	float OpponentDistanceMetres = -1.0f;
 
 	/**
+	 * How much less of this blow the defender takes because a wall shelters it from the side the blow came from, in
+	 * percent: the War Shield's Shield Wall, "reduces incoming damage from the front by 50% for all allies behind it"
+	 * (the War weapon skills' slice WS4d, issue #2972, the WS4 plan's P13). Nought for every blow but one struck from in
+	 * front of a sheltering wall at a defender behind it.
+	 *
+	 * FILLED IN ONE PLACE, `UCataclysmVitalAttributeSet`, beside `OpponentDistanceMetres` and for its reason: it is the
+	 * only place with both characters in hand. Asked of `ACataclysmTerrain::ShelterLessPercentFor` with the effect's
+	 * causer's position, and left at nought for a tick, which comes from no side. Applied at step 6a4 of `Resolve`, a
+	 * "less" of its own beside an ally's self buff's, and not to a blow that cannot be mitigated.
+	 */
+	UPROPERTY(BlueprintReadWrite, Category = "Cataclysm|Damage")
+	float ShelteredLessPercent = 0.0f;
+
+	/**
 	 * Whether whoever threw the blow is staggered. Issue #45.
 	 *
 	 * READ OFF THE EFFECT'S CAUSER AS AN ACTOR, not as an enemy creature. A

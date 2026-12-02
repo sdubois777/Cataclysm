@@ -1407,6 +1407,29 @@ FCataclysmSkillShapeParams UCataclysmSkillShapes::ParseParams(
 			}
 			Params.bTrapsGoOffAtEnd = true;
 		}
+		// --- The War weapon skills' slice WS4d (issue #2972, 2026-11-29): P21 and P13 -----------------------------------
+		else if (Key.Equals(TEXT("HoldsDuringDelay"), ESearchCase::IgnoreCase))
+		{
+			// P21, Worldbreaker's "Channel for 1.5 seconds": the caster cannot walk while the use waits out its
+			// `CastDelay`. A switch written 1. Whether a `CastDelay` stands beside it is asked after the loop.
+			if (Number != 1.0f)
+			{
+				Fail(FString::Printf(TEXT("HoldsDuringDelay=%s must be 1"), *Value));
+				continue;
+			}
+			Params.bHoldsDuringDelay = true;
+		}
+		else if (Key.Equals(TEXT("WallSheltersPercent"), ESearchCase::IgnoreCase))
+		{
+			// P13, Shield Wall's "reduces incoming damage from the front by 50% for all allies behind it". Refused at
+			// nought or less, which shelters nobody, and at 100 or more, which would make whoever stands behind it immune.
+			if (Number <= 0.0f || Number >= 100.0f)
+			{
+				Fail(FString::Printf(TEXT("WallSheltersPercent=%s must be above nought and below 100"), *Value));
+				continue;
+			}
+			Params.WallSheltersPercent = Number;
+		}
 		else if (Key.Equals(TEXT("RearHits"), ESearchCase::IgnoreCase))
 		{
 			Params.bRearHits = Number != 0.0f;
@@ -1648,6 +1671,18 @@ FCataclysmSkillShapeParams UCataclysmSkillShapes::ParseParams(
 	if (Params.bTrapMagnitudeWhileBuffRuns && Params.TrapAilmentMagnitude <= 0.0f)
 	{
 		Fail(TEXT("TrapMagnitudeWhileBuffRuns needs a TrapAilmentMagnitude, or there is no magnitude to hold"));
+	}
+
+	// THE WAR WEAPON SKILLS' SLICE WS4d (issue #2972), asked here after every entry for the same reason: the cell may
+	// state them in any order. `check_war_skill_keys_ws4d` in `tools/generate_datatables.py` refuses the same rows, and
+	// holds the shapes that may state each key.
+	if (Params.bHoldsDuringDelay && Params.CastDelaySeconds <= 0.0f)
+	{
+		Fail(TEXT("HoldsDuringDelay needs a CastDelay above nought, or there is no delay to hold the caster through"));
+	}
+	if (Params.WallSheltersPercent > 0.0f && !Params.Terrain.Equals(TEXT("Wall"), ESearchCase::IgnoreCase))
+	{
+		Fail(TEXT("WallSheltersPercent needs Terrain=Wall, or there is no wall to shelter behind"));
 	}
 
 	if (!Params.bValid && OutError)
