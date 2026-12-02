@@ -426,6 +426,19 @@ public:
 	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Skill")
 	int32 SwingsMade = 0;
 
+	/**
+	 * HOW MANY SWINGS A SPIN MAKES AFTER ITS FIRST, ITS FINAL HIT LEFT OUT: one every `Interval` up to and including the
+	 * one due at `Duration`, so `Duration / Interval` rounded down. Six for the three spinning Ultimates' 3 s at 0.5 s,
+	 * so their cast is seven swings and a final hit where the row states one. Nought for a strike that does not spin.
+	 * Issue #3019: a row spreading a total over the whole cast -- Pyroclasm's, Annihilator's and Bladestorm's 57.14% a
+	 * swing, the Ultimate's 400% over seven -- needs the count to be the same on every cast.
+	 */
+	int32 RepeatsInTheSpin() const;
+
+	/** How many of those swings this spin has made, its first swing and its final hit left out. Read by tests. */
+	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Skill")
+	int32 SpinRepeatsMade = 0;
+
 	/** What the eruption dealt, in total. Read by tests. */
 	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Skill")
 	float Erupted = 0.0f;

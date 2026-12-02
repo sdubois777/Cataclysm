@@ -13,7 +13,8 @@ here is found by its Weapon Type, Damage Type (War) and Slot, never by position,
 - its Shape and Shape Params, ONLY when every code piece it needs is in `BUILT` (the plan's keys W1 to W11). A row still
   waiting keeps an empty Shape, so the game grants the "not designed yet" placeholder;
 - the sentence the coordinating session's rulings of 2026-11-28 reword, as one fragment replaced by another;
-- a Damage Percent cell changed by a ruling (Annihilator's 300 is its final hit, `FinalHitPercent=300`);
+- a Damage Percent cell changed by a ruling (Annihilator's 300 is its final hit, `FinalHitPercent=300`, and since
+  issue #3019 Annihilator's and Bladestorm's swings share the Ultimate's 400%, 57.14% a swing);
 - Shape Params an earlier run wrote and a later ruling replaces (`replaces`: Impaler and Snare Line, 2026-11-28);
 - one tag of a weapon skill's Tags cell swapped for another in its place, every other tag kept (Snare Line's
   `Type.Deployable` became `Type.Trap`, 2026-11-28).
@@ -185,10 +186,14 @@ ROWS: tuple[WarRow, ...] = (
            "AilmentChance=40", needs=("W1",)),
     WarRow("Greataxe", "Movement", "Movement", "Mode=Leap; Range=10; Radius=5; Ailment=Bleed; Stagger=1",
            needs=("W5",)),
-    # ANNIHILATOR: the ticks take the slot's figure and the 300 is the final hit (ruled 2026-11-28), as Pyroclasm.
+    # ANNIHILATOR: the 300 is the final hit (ruled 2026-11-28), as Pyroclasm's. ITS SEVEN SWINGS SHARE THE ULTIMATE'S
+    # 400%, 57.14% a swing (issue #3019, ruled by the coordinating session 2026-12-02, reopening its ruling of 2026-11-28
+    # that each tick takes the slot's figure): spread over the whole cast as Living Pyre's 66.67% a pulse is over its six.
+    # A 3 s spin at 0.5 s swings at once and six times after (`UCataclysmStrikeSkill::RepeatsInTheSpin`). The cell held
+    # 300 until 2026-11-28 and was emptied then; this writes it only from empty.
     WarRow("Greataxe", "Ultimate", "Strike",
            "Radius=3.5; Angle=360; Duration=3; Interval=0.5; Ailment=Bleed; FinalHitPercent=300; ArmourRemoved=5; "
-           "ArmourRemovedDuration=6; ArmourRemovedCap=0", needs=("W3",), damage=(300.0, None)),
+           "ArmourRemovedDuration=6; ArmourRemovedCap=0", needs=("W3",), damage=(None, 57.14)),
     WarRow("Greatsword", "Ultimate", "Strike",
            "ChargeTime=1; Radius=8; Angle=360; ForcedMovement=Knockdown; ForcedMovementDuration=2; "
            "DamageTakenIncreased=40; DamageTakenIncreasedDuration=8", needs=("W4",)),
@@ -487,7 +492,9 @@ ROWS: tuple[WarRow, ...] = (
            "ArmourRemovedCap=5",
            needs=("W3",),
            reword=("Each strike applies bleed. Enemies hit 5 or more times have all their armor stripped for 6 seconds.",
-                   "Each strike applies bleed and removes 20% of the target's armor for 6 seconds, up to 100%.")),
+                   "Each strike applies bleed and removes 20% of the target's armor for 6 seconds, up to 100%."),
+           # ITS SEVEN STRIKES SHARE THE ULTIMATE'S 400%, 57.14% a strike, as Annihilator's swings do (issue #3019).
+           damage=(None, 57.14)),
     # ---- Slice WS4d (the WS4 plan, accepted 2026-11-29): the owner's "Build all as written" for Worldbreaker, and
     # "Accept, minions=allies" for Shield Wall, Smoke Bomb and Whirlwind of Steel, whose two reworded sentences are the
     # coordinating session's CONFIRMED SENTENCES of 2026-11-29, verbatim. Worldbreaker's and Shield Wall's are unchanged.

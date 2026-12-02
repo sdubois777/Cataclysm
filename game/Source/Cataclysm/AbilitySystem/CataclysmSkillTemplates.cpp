@@ -353,6 +353,7 @@ void UCataclysmStrikeSkill::ActivateAbility(
 			return;
 		}
 
+		SpinRepeatsMade = 0;
 		World->GetTimerManager().SetTimer(
 			RepeatTimer, this, &UCataclysmStrikeSkill::Repeat,
 			Params.Interval, /*bLoop=*/true, /*InFirstDelay=*/Params.Interval);
@@ -360,6 +361,17 @@ void UCataclysmStrikeSkill::ActivateAbility(
 			FinishTimer, this, &UCataclysmStrikeSkill::Finish,
 			Params.Duration, /*bLoop=*/false);
 	});
+}
+
+int32 UCataclysmStrikeSkill::RepeatsInTheSpin() const
+{
+	if (Params.Duration <= 0.0f || Params.Interval <= 0.0f)
+	{
+		return 0;
+	}
+	// A HAIR ADDED BEFORE ROUNDING DOWN, so a quotient that float division leaves a little under a whole number still
+	// counts the swing due at the end. 3 / 0.5 is exact; the hair is for rows with less tidy figures.
+	return FMath::FloorToInt(Params.Duration / Params.Interval + 1.0e-3f);
 }
 
 const TCHAR* UCataclysmStrikeSkill::MeleeArcFullCircleStat = TEXT("melee_arc_full_circle");
@@ -646,6 +658,13 @@ int32 UCataclysmStrikeSkill::SwingOnce(float DamagePercent)
 
 void UCataclysmStrikeSkill::Repeat()
 {
+	// NO SWING PAST THE SPIN'S COUNT, issue #3019. A frame long enough to cover two intervals runs this more than once
+	// in one tick, and could otherwise run it past the swing due at `Duration` before `Finish` clears the timer.
+	if (SpinRepeatsMade >= RepeatsInTheSpin())
+	{
+		return;
+	}
+	++SpinRepeatsMade;
 	SwingOnce();
 }
 
@@ -656,8 +675,25 @@ void UCataclysmStrikeSkill::Finish()
 		World->GetTimerManager().ClearTimer(RepeatTimer);
 	}
 
+	// AND THE SWING DUE AT THIS INSTANT, IF THE REPEAT HAS NOT MADE IT YET. Issue #3019. The last repeat and this
+	// finish fall due at the same moment -- `Duration` is a whole number of intervals for every spinning row -- and the
+	// engine's timer heap does not say which of two timers due together runs first. When this ran first it cleared the
+	// repeat and the cast was a swing short: six swings rather than seven for a 3 s spin at 0.5 s, so a row spreading a
+	// total over the cast dealt six sevenths of it. Made here, the count is the same whichever ran first.
+	if (SpinRepeatsMade < RepeatsInTheSpin())
+	{
+		++SpinRepeatsMade;
+		SwingOnce();
+
+		// A SWING THAT ENDED THE SKILL ENDS THE SPIN, as the first swing's does above: no final hit after it.
+		if (!IsActive())
+		{
+			return;
+		}
+	}
+
 	// Pyroclasm: "the final hit at the end of the spin deals 300% weapon damage
-	// to all affected enemies". Its own figure, so it overrides the slot's 400%.
+	// to all affected enemies". Its own figure, so it overrides the row's figure a swing.
 	if (Params.FinalHitPercent > 0.0f)
 	{
 		SwingOnce(Params.FinalHitPercent);

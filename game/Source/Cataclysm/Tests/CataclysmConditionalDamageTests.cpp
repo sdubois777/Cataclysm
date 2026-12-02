@@ -364,6 +364,192 @@ CATACLYSM_CONDITIONAL_TEST(FCataclysmSpellDamageTest,
 	return true;
 }
 
+// --------------------------------------------------------------------------
+// The Wand's "18% increased spell damage" raises the whole hit of a spell. Issue #3019, ruled by the coordinating
+// session on 2026-12-02. Until then it multiplied the flat spell damage alone, which only the Ritualist's class line
+// supplies, so for every other class the Wand's implicit was worth nothing. A gear implicit's increased spell damage
+// now joins the blow's increases bucket for a spell: `(weapon + flat spell) x (1 + increases)`, the design's three
+// buckets, so it raises the weapon's part and the flat spell damage both, once.
+//
+// THE LINE IS RECORDED AS `UCataclysmPlayerClassStats::ApplyTo` RECORDS ONE, a `spell_damage` line whose rows carry
+// their source, with the attribute set to what that refresh would write. The attacker's weapon is its attack damage
+// attribute, 1,000, as the tests above have it. Every figure is a whole number, on the target pool's 0.0625 grid.
+// EACH TEST HAS ITS OWN WORLD AND ATTACKER.
+// --------------------------------------------------------------------------
+
+namespace CataclysmConditionalDamageTest
+{
+	/** The Wand's implicit, "18% increased spell damage", as an item records it (`ItemBases.csv`, `Weapon_Wand`). */
+	FCataclysmStatModifier WandsSpellDamageImplicit()
+	{
+		FCataclysmStatModifier Modifier;
+		Modifier.Bucket = ECataclysmStatBucket::Increased;
+		Modifier.Source = ECataclysmModifierSource::GearImplicit;
+		Modifier.Value = 18.0f;
+		return Modifier;
+	}
+
+	/** Flat spell damage of this size, as an enchantment adds it. */
+	FCataclysmStatModifier FlatSpellDamageRow(float Value)
+	{
+		FCataclysmStatModifier Modifier;
+		Modifier.Bucket = ECataclysmStatBucket::Flat;
+		Modifier.Source = ECataclysmModifierSource::Enchantment;
+		Modifier.Value = Value;
+		return Modifier;
+	}
+
+	/** Record `Rows` as the attacker's `spell_damage` line on a base of nothing, and its attribute as `Attribute`. */
+	void RecordTheSpellDamageLine(FCaster& Attacker, const TArray<FCataclysmStatModifier>& Rows, float Attribute)
+	{
+		FCataclysmStatInputs Line;
+		Line.Base = 0.0f;
+		Line.Modifiers = Rows;
+		TMap<FName, FCataclysmStatInputs> Stats;
+		Stats.Add(FName(TEXT("spell_damage")), Line);
+		Attacker.AbilitySystem->SetStatInputs(MoveTemp(Stats));
+		Attacker.AbilitySystem->SetAttackDamageIncreases(0.0f);
+		Attacker.Combat->SetSpellDamage(Attribute);
+	}
+}
+
+CATACLYSM_CONDITIONAL_TEST(FCataclysmWandSpellDamageWholeHitTest,
+	"Cataclysm.ConditionalDamage.AWandsIncreasedSpellDamageRaisesTheWholeHitOfASpell")
+{
+	using namespace CataclysmConditionalDamageTest;
+
+	CataclysmTestWorld::SilenceCriticalStrikes();
+
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a world to fight in"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+
+	FCaster Attacker(World);
+	ACataclysmEnemyCharacter* Target = SpawnTarget(World, TEXT("Demonic"));
+	const FGameplayTagContainer Spell = SpellTags();
+	if (!TestNotNull(TEXT("a target"), Target)
+		|| !TestTrue(TEXT("the Type.Spell tag exists in the vocabulary"), UCataclysmSkillEffects::IsSpell(Spell)))
+	{
+		return false;
+	}
+
+	// A WAND AND NOTHING ELSE ON THE LINE: no flat spell damage, so the attribute the refresh writes is nought.
+	RecordTheSpellDamageLine(Attacker, {WandsSpellDamageImplicit()}, 0.0f);
+
+	// THE CONTROL: A BLOW THAT IS NOT A SPELL IS NOT RAISED.
+	const float Strike = HealthLostTo(Attacker, Target, FGameplayTagContainer());
+	TestEqual(TEXT("control: a blow that is not a spell deals the weapon's 1,000, not raised"), Strike, 1000.0f, 0.1f);
+
+	// THE SPELL: 1,000 x (1 + 0.18). Before #3019 it was 1,000 + 0 x 1.18 = 1,000.
+	const float WandSpell = HealthLostTo(Attacker, Target, Spell);
+	TestEqual(TEXT("a spell's whole hit is raised by the Wand's 18%: 1,000 x 1.18 = 1,180"), WandSpell, 1180.0f, 0.1f);
+	return true;
+}
+
+CATACLYSM_CONDITIONAL_TEST(FCataclysmWandSpellDamageFlatPartTest,
+	"Cataclysm.ConditionalDamage.AWandsIncreasedSpellDamageStillRaisesASpellsFlatSpellDamageByItsEighteenPercent")
+{
+	using namespace CataclysmConditionalDamageTest;
+
+	CataclysmTestWorld::SilenceCriticalStrikes();
+
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a world to fight in"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+
+	FCaster Attacker(World);
+	ACataclysmEnemyCharacter* Target = SpawnTarget(World, TEXT("Demonic"));
+	if (!TestNotNull(TEXT("a target"), Target))
+	{
+		return false;
+	}
+
+	// NO WEAPON DAMAGE, so the whole hit is the spell damage: 500 flat and the Wand's 18%, which the refresh writes as
+	// 590. THE SAME FIGURE BEFORE AND AFTER #3019: the flat part is raised by the 18% once, as it was.
+	Attacker.Combat->SetAttackDamage(0.0f);
+	RecordTheSpellDamageLine(Attacker, {FlatSpellDamageRow(500.0f), WandsSpellDamageImplicit()}, 590.0f);
+
+	TestEqual(TEXT("a spell's flat spell damage is raised by the Wand's 18% as before: 500 x 1.18 = 590"),
+			  HealthLostTo(Attacker, Target, SpellTags()), 590.0f, 0.1f);
+	TestEqual(TEXT("and a blow that is not a spell takes none of it"),
+			  HealthLostTo(Attacker, Target, FGameplayTagContainer()), 0.0f, 0.01f);
+	return true;
+}
+
+CATACLYSM_CONDITIONAL_TEST(FCataclysmWandSpellDamageBothPartsTest,
+	"Cataclysm.ConditionalDamage.AWandsIncreasedSpellDamageRaisesTheWeaponAndTheFlatSpellDamageOnceTogether")
+{
+	using namespace CataclysmConditionalDamageTest;
+
+	CataclysmTestWorld::SilenceCriticalStrikes();
+
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a world to fight in"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+
+	FCaster Attacker(World);
+	ACataclysmEnemyCharacter* Target = SpawnTarget(World, TEXT("Demonic"));
+	if (!TestNotNull(TEXT("a target"), Target))
+	{
+		return false;
+	}
+
+	// THE WEAPON'S 1,000 AND 500 FLAT SPELL DAMAGE UNDER THE WAND'S 18%: (1,000 + 500) x 1.18 = 1,770. Before #3019 it
+	// was 1,000 + 500 x 1.18 = 1,590.
+	RecordTheSpellDamageLine(Attacker, {FlatSpellDamageRow(500.0f), WandsSpellDamageImplicit()}, 590.0f);
+
+	TestEqual(TEXT("(1,000 + 500) x 1.18 = 1,770, the 18% on both parts once"),
+			  HealthLostTo(Attacker, Target, SpellTags()), 1770.0f, 0.1f);
+	TestEqual(TEXT("control: a blow that is not a spell is the weapon's 1,000"),
+			  HealthLostTo(Attacker, Target, FGameplayTagContainer()), 1000.0f, 0.1f);
+	return true;
+}
+
+CATACLYSM_CONDITIONAL_TEST(FCataclysmSpellDamageOtherIncreasesTest,
+	"Cataclysm.ConditionalDamage.AnIncreaseOnSpellDamageThatIsNotAGearImplicitStillRaisesTheFlatSpellDamageAlone")
+{
+	using namespace CataclysmConditionalDamageTest;
+
+	CataclysmTestWorld::SilenceCriticalStrikes();
+
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a world to fight in"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+
+	FCaster Attacker(World);
+	ACataclysmEnemyCharacter* Target = SpawnTarget(World, TEXT("Demonic"));
+	if (!TestNotNull(TEXT("a target"), Target))
+	{
+		return false;
+	}
+
+	// THE BOUNDARY OF #3019. A passive node's "20% increased damage" is written on `attack_damage` and `spell_damage`
+	// both; this is its `spell_damage` row, unconditional, with 500 flat spell damage beside it, which the refresh
+	// writes as 600. The row raises the flat spell damage, 500 x 1.2, and not the weapon's part, which the
+	// `attack_damage` row would reach: 1,000 + 600 = 1,600, as before #3019.
+	FCataclysmStatModifier PassiveIncrease;
+	PassiveIncrease.Bucket = ECataclysmStatBucket::Increased;
+	PassiveIncrease.Source = ECataclysmModifierSource::PassiveKeystone;
+	PassiveIncrease.Value = 20.0f;
+	RecordTheSpellDamageLine(Attacker, {FlatSpellDamageRow(500.0f), PassiveIncrease}, 600.0f);
+
+	TestEqual(TEXT("a passive node's increase on spell damage raises the flat spell damage alone: 1,000 + 500 x 1.2"),
+			  HealthLostTo(Attacker, Target, SpellTags()), 1600.0f, 0.1f);
+	return true;
+}
+
 CATACLYSM_CONDITIONAL_TEST(FCataclysmConditionalDamageReadsTest,
 	"Cataclysm.ConditionalDamage.NothingToReadMeansNoChange")
 {

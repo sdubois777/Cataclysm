@@ -1674,6 +1674,12 @@ public:
 	 * bonus damage proportional to distance traveled", which is scaled by
 	 * `share_of_range_moved`. -1 for a blow that is not a charge's own, which
 	 * scales that row to nothing.
+	 *
+	 * THE WHOLE LINE, A GEAR IMPLICIT'S INCREASES INCLUDED. `ApplyHit` and
+	 * `SkillHitWithNoTarget` no longer price a spell from this since issue
+	 * #3019: they take those increases out and put them in the whole hit's
+	 * increases (`UCataclysmAbilitySystemComponent::SpellDamagePartsForSkill`).
+	 * For a line holding no such increase the two agree.
 	 */
 	static float SpellDamageOf(const UAbilitySystemComponent* Source,
 							   const FGameplayTagContainer& SkillTags,
@@ -1802,6 +1808,10 @@ public:
 	 * IN ITS PLACE the flat attack damage rows the attribute cannot carry
 	 * (`UCataclysmAbilitySystemComponent::FlatTheAttributeCannotCarry`, no row naming `Type.Deployable`), in the same
 	 * place; with none worn it is still that exact expression.
+	 *
+	 * AND A GEAR IMPLICIT'S INCREASED SPELL DAMAGE JOINS `A` FOR A SPELL, SINCE ISSUE #3019 (the Wand's 18%, the
+	 * Staff's 32%), and is taken out of `SpellFlat`, as `ApplyHit` prices it: it raises the whole hit of a spell, once.
+	 * See `UCataclysmAbilitySystemComponent::SpellDamagePartsForSkill`.
 	 *
 	 * WHILE A SKILL GADGET'S BLOW IS PRICED (`FPricingASkillGadgetsBlow`), THE SPELL DAMAGE ROWS NAMING
 	 * `Type.Deployable` ARE LEFT OUT (Q-S2), as `ApplyHit` leaves them out of a gadget's blow: "Gadgets deal ..." is
