@@ -7,6 +7,7 @@
 #include "AbilitySystem/CataclysmCombatAttributeSet.h"
 #include "AbilitySystem/CataclysmCommand.h"
 #include "AbilitySystem/CataclysmGroundZone.h"
+#include "AbilitySystem/CataclysmMinion.h"
 #include "AbilitySystem/CataclysmProjectile.h"
 #include "AbilitySystem/CataclysmSkillEffects.h"
 #include "AbilitySystem/CataclysmSkillShape.h"
@@ -23,8 +24,10 @@
 #include "Components/CapsuleComponent.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "Components/StaticMeshComponent.h"
+#include "Character/CataclysmEnemyRarity.h"
 // For the floor that builds an Imp, which a called Imp's attack damage is compared with. Issue #3040.
 #include "Dungeon/CataclysmDungeonGameMode.h"
+#include "Dungeon/CataclysmEnemyStrength.h"
 #include "Engine/SkeletalMesh.h"
 #include "Engine/World.h"
 #include "GameFramework/CharacterMovementComponent.h"
@@ -2276,6 +2279,133 @@ bool FCataclysmGatekeeperCalledImpsTakeTheFloorsFigure::RunTest(const FString&)
 		TestEqual(TEXT("and so is the attribute its blows are priced from"), Damage, FloorsDamage, 0.01f);
 	}
 	TestEqual(TEXT("set-up: one cast called its designed number of Imps"), Called, Gatekeeper_t::CallTheDamnedCount);
+	return true;
+}
+
+/**
+ * A taken Gatekeeper's called Imps have the thrall rule's attack damage, and a free one's the floor's. Issue #3040,
+ * ruled by the coordinating session 2026-12-02: a taken Gatekeeper's Imps "FOLLOW THE THRALL RULE
+ * (ThrallStartingFiguresFor), because they fight for the player and should scale as the thrall that called them does".
+ * The function that rule names is `UCataclysmEnemyStrength::ThrallFiguresFor`, which `UCataclysmCommand::Subjugate`
+ * gives a thrall its figures from.
+ *
+ * THE EXPECTED FIGURE is that function's for the Imp's archetype row at the commander's level
+ * (`ACataclysmMinion::LevelOfSummonerFor`), read here from the same tables. THE CONTROL: a free Gatekeeper on the same
+ * floor calls Imps with the floor's figure, the one the floor builds a Common Imp with. The two figures are checked to
+ * differ first, or the test could not tell which one a taken Gatekeeper's Imp was given.
+ *
+ * TAKEN AS `Cataclysm.Gatekeeper.ATakenGatekeepersImpsFightForItsCommanderAndAFreeOnesDoNot` takes one: by a creature on
+ * the Players team, through `UCataclysmCommand::Subjugate`.
+ */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(
+	FCataclysmGatekeeperTakenCalledImpsFollowTheThrallRule,
+	"Cataclysm.Gatekeeper.ATakenGatekeepersCalledImpHasTheThrallRulesAttackDamageAndAFreeOnesTheFloors",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmGatekeeperTakenCalledImpsFollowTheThrallRule::RunTest(const FString&)
+{
+	using namespace CataclysmGatekeeperTest;
+	using Gatekeeper_t = ACataclysmGatekeeperCharacter;
+	constexpr float Metre = 100.0f;
+
+	UWorld* World = MakeWorldThatHasBegunPlay();
+	if (!World)
+	{
+		AddError(TEXT("could not make a world"));
+		return false;
+	}
+	ON_SCOPE_EXIT { TearDown(World); };
+
+	ACataclysmDungeonGameMode* Floor = World->SpawnActor<ACataclysmDungeonGameMode>();
+	if (!TestNotNull(TEXT("set-up: a dungeon game mode"), Floor))
+	{
+		return false;
+	}
+
+	// THE FLOOR'S FIGURE, from an Imp the floor builds at Common.
+	FActorSpawnParameters Spawn;
+	Spawn.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+	ACataclysmEnemyCharacter* FloorImp = World->SpawnActor<ACataclysmEnemyCharacter>(
+		ACataclysmDungeonGameMode::ClassFor(ECataclysmDungeonCreature::Imp), FVector(0.0f, -100.0f * Metre, 0.0f),
+		FRotator::ZeroRotator, Spawn);
+	if (!TestNotNull(TEXT("set-up: an Imp for the floor to build"), FloorImp))
+	{
+		return false;
+	}
+	Floor->ApplyDesignedStats(FloorImp, ECataclysmDungeonCreature::Imp, /*FixedRung=*/0);
+	const float FloorsFigure = FloorImp->GetStartingAttackDamage();
+
+	// --- THE CONTROL: A FREE GATEKEEPER'S IMPS HAVE THE FLOOR'S FIGURE ------------------------------------------------
+	Gatekeeper_t* Free = SpawnGatekeeper(World, FVector(0.0f, 100.0f * Metre, 0.0f));
+	if (!TestNotNull(TEXT("set-up: a free Gatekeeper"), Free))
+	{
+		return false;
+	}
+	Free->UseEnemyAbility(Gatekeeper_t::CallTheDamnedAbility, nullptr, Free->GetActorLocation());
+	int32 FreeCalled = 0;
+	for (const TWeakObjectPtr<ACataclysmImpCharacter>& Weak : Free->CalledImps)
+	{
+		if (const ACataclysmImpCharacter* Imp = Weak.Get())
+		{
+			++FreeCalled;
+			TestEqual(TEXT("CONTROL: a free Gatekeeper's called Imp has the floor's figure"),
+					  Imp->GetStartingAttackDamage(), FloorsFigure, 0.01f);
+		}
+	}
+	TestEqual(TEXT("set-up: the free Gatekeeper called its designed number of Imps"), FreeCalled,
+			  Gatekeeper_t::CallTheDamnedCount);
+
+	// --- A GATEKEEPER TAKEN BY A COMMANDER ON THE PLAYERS TEAM --------------------------------------------------------
+	Gatekeeper_t* Taken = SpawnGatekeeper(World, FVector::ZeroVector);
+	ACataclysmEnemyCharacter* Commander = SpawnOn(World, ECataclysmTeam::Players, FVector(5.0f * Metre, 0.0f, 0.0f));
+	if (!TestNotNull(TEXT("set-up: a Gatekeeper to take"), Taken) || !TestNotNull(TEXT("set-up: a commander"), Commander))
+	{
+		return false;
+	}
+	if (!TestTrue(TEXT("set-up: the commander takes the Gatekeeper"), UCataclysmCommand::Subjugate(Commander, Taken))
+		|| !TestTrue(TEXT("set-up: the Gatekeeper is now the commander's"),
+					 UCataclysmCommand::CommanderOf(Taken) == Commander))
+	{
+		return false;
+	}
+
+	// THE THRALL RULE'S FIGURE for an Imp at this commander's level.
+	FCataclysmStartingFigures AsAThrallsImp;
+	if (!TestTrue(TEXT("set-up: the thrall rule gives an Imp's figures at the commander's level"),
+				  UCataclysmEnemyStrength::ThrallFiguresFor(
+					  UCataclysmEnemyRarity::LoadEnemyRarityTable(), UCataclysmEnemyStrength::LoadEnemyArchetypeTable(),
+					  ACataclysmMinion::LoadTypeTable(), FName(TEXT("Imp")),
+					  ACataclysmMinion::LevelOfSummonerFor(Commander), AsAThrallsImp)))
+	{
+		return false;
+	}
+	const float ThrallsFigure = AsAThrallsImp.AttackDamage;
+	if (!TestTrue(FString::Printf(TEXT("set-up: the thrall rule's figure (%.3f) is above 0 and is not the floor's "
+									   "(%.3f), so the two can be told apart"),
+								  ThrallsFigure, FloorsFigure),
+				  ThrallsFigure > 0.0f && !FMath::IsNearlyEqual(ThrallsFigure, FloorsFigure, 0.01f)))
+	{
+		return false;
+	}
+
+	Taken->UseEnemyAbility(Gatekeeper_t::CallTheDamnedAbility, nullptr, Taken->GetActorLocation());
+	int32 TakenCalled = 0;
+	for (const TWeakObjectPtr<ACataclysmImpCharacter>& Weak : Taken->CalledImps)
+	{
+		const ACataclysmImpCharacter* Imp = Weak.Get();
+		if (!Imp)
+		{
+			continue;
+		}
+		++TakenCalled;
+		TestEqual(TEXT("set-up: a taken Gatekeeper's called Imp is Common"), Imp->RarityStep, 0);
+		TestEqual(TEXT("**a taken Gatekeeper's called Imp has the thrall rule's figure**"),
+				  Imp->GetStartingAttackDamage(), ThrallsFigure, 0.01f);
+		const float Damage = CalledImpAttackDamageOf(Imp);
+		TestTrue(FString::Printf(TEXT("and its attack damage is above 0 (%.2f)"), Damage), Damage > 0.0f);
+	}
+	TestEqual(TEXT("set-up: the taken Gatekeeper called its designed number of Imps"), TakenCalled,
+			  Gatekeeper_t::CallTheDamnedCount);
 	return true;
 }
 

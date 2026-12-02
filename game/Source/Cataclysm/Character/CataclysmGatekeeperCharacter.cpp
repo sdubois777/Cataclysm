@@ -5,6 +5,7 @@
 #include "Character/CataclysmCreatureAnimInstance.h"
 #include "AbilitySystem/CataclysmCommand.h"
 #include "AbilitySystem/CataclysmGroundZone.h"
+#include "AbilitySystem/CataclysmMinion.h"
 #include "AbilitySystem/CataclysmProjectile.h"
 #include "AbilitySystem/CataclysmSkillEffects.h"
 #include "AbilitySystem/CataclysmSkillShape.h"
@@ -17,7 +18,9 @@
 #include "Components/CapsuleComponent.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "Components/StaticMeshComponent.h"
+#include "Character/CataclysmEnemyRarity.h"
 #include "Dungeon/CataclysmDungeonGameMode.h"
+#include "Dungeon/CataclysmEnemyStrength.h"
 #include "Engine/SkeletalMesh.h"
 #include "Engine/World.h"
 #include "GameFramework/CharacterMovementComponent.h"
@@ -559,6 +562,11 @@ void ACataclysmGatekeeperCharacter::UseEnemyAbility(
 			ModeForCalledImps = GetDefault<ACataclysmGameMode>();
 		}
 
+		// WHO COMMANDS THIS GATEKEEPER, when it has been taken: its Imps then follow the thrall rule (issue #3040, ruled
+		// by the coordinating session 2026-12-02), because they fight for the commander and scale as the thrall that
+		// called them does. The same commander the `SetOwner` branch below asks about.
+		const AActor* CallersCommander = UCataclysmCommand::CommanderOf(this);
+
 		for (int32 Index2 = 0; Index2 < Arriving; ++Index2)
 		{
 			// WITHIN `Range` OF THE CREATURE, AND OUTSIDE ITS OWN BODY. The
@@ -621,7 +629,23 @@ void ACataclysmGatekeeperCharacter::UseEnemyAbility(
 			// and `ApplyHit` deals nothing for a blow priced from 0. The figure is the one the floor builds an Imp of
 			// this rung with (`ApplyDesignedStats`), or in the sandbox the sandbox's own Imp's; see
 			// `ACataclysmGameMode::CalledImpAttackDamage` and `ModeForCalledImps` above.
-			Imp->SetAttackDamage(ModeForCalledImps->CalledImpAttackDamage(*Imp));
+			//
+			// A TAKEN GATEKEEPER'S IMPS TAKE THE THRALL RULE'S FIGURE INSTEAD: what `UCataclysmCommand::Subjugate` gives
+			// a thrall, `UCataclysmEnemyStrength::ThrallFiguresFor` for the Imp's archetype row at its commander's level
+			// (`ACataclysmMinion::LevelOfSummonerFor`), the same three tables and the same level read. The damage alone,
+			// as for a free one. When a table is missing the function answers false and the floor's figure stands, as a
+			// thrall keeps its own figures then.
+			float CalledAttackDamage = ModeForCalledImps->CalledImpAttackDamage(*Imp);
+			FCataclysmStartingFigures AsAThrallsImp;
+			if (CallersCommander
+				&& UCataclysmEnemyStrength::ThrallFiguresFor(
+					UCataclysmEnemyRarity::LoadEnemyRarityTable(), UCataclysmEnemyStrength::LoadEnemyArchetypeTable(),
+					ACataclysmMinion::LoadTypeTable(), Imp->ArchetypeRow,
+					ACataclysmMinion::LevelOfSummonerFor(CallersCommander), AsAThrallsImp))
+			{
+				CalledAttackDamage = AsAThrallsImp.AttackDamage;
+			}
+			Imp->SetAttackDamage(CalledAttackDamage);
 
 			CalledImps.Add(Imp);
 		}

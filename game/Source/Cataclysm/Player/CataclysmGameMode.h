@@ -521,7 +521,8 @@ public:
 	 * THE SANDBOX'S FIXED FIGURE HERE, `ImpAttackDamage`, the one the sandbox's own Imps are given, because the sandbox
 	 * has no floors (ruled 2026-10-30). `ACataclysmDungeonGameMode` overrides it with what its floor builds an Imp of
 	 * that rung with, as `ApplyDesignedStats` does. Virtual for `DropsAreChaotic`'s reason: a test world has no
-	 * authority game mode, so the caller finds the mode itself and asks it.
+	 * authority game mode, so the caller finds the mode itself and asks it. A TAKEN Gatekeeper's Imps are given the thrall
+	 * rule's figure instead (`UCataclysmEnemyStrength::ThrallFiguresFor`); the Gatekeeper decides that, not the mode.
 	 */
 	virtual float CalledImpAttackDamage(const ACataclysmEnemyCharacter& /*Imp*/) const { return ImpAttackDamage; }
 
