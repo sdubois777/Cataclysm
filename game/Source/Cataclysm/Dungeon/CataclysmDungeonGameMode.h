@@ -5036,6 +5036,14 @@ private:
 	 * `FCataclysmHitNotice::Landed` is what reached the target after every
 	 * mitigation step and is zero for a blow that was evaded or wholly stopped.
 	 *
+	 * AND A HIT, NOT A DAMAGE OVER TIME TICK. Ruled by the coordinating session
+	 * on 2026-12-02, issue #3017: a burn ticking on a creature adds no stack.
+	 *
+	 * THE NOVA IS NOT A BLOW THE PLAYER AIMED, though the player is its
+	 * instigator: it cannot critically strike, cannot be retaliated against,
+	 * leeches nothing and carries no weapon sub-type, the four flags
+	 * `UCataclysmSkillEffects::ExplodeForOverkill` sets. Issue #3017.
+	 *
 	 * THE NOVA REACHES THE PLAYER AND THEIR ALLIES AND NOT THE CREATURES. The row
 	 * says "to you and nearby allies". `UCataclysmTargeting::FindAlliesInSphere`
 	 * answers the allies and **excludes the actor it is asked on behalf of** --

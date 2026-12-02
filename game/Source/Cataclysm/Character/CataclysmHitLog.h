@@ -79,6 +79,14 @@ struct CATACLYSM_API FCataclysmHitLog
 
 		/** How many ticks a second's total holds. Nought for a single blow. */
 		int32 Ticks = 0;
+
+		/**
+		 * The energy shield and the temporary absorb held before the blow, which `DeathClause` says beside the health.
+		 * Issue #3016: a character that died at full health had a death line that said nothing of what stood in front of
+		 * its health when the blow came. Nought unless `Note` was given them; no blow's own line says them.
+		 */
+		float EnergyShieldBefore = 0.0f;
+		float AbsorbBefore = 0.0f;
 	};
 
 	/** "CataclysmBruteCharacter_3 (Boss)", "itself", "nobody", or another actor's object name. */
@@ -126,8 +134,17 @@ struct CATACLYSM_API FCataclysmHitLog
 	 * Notes a blow the character took at world time `Now`, and answers the lines to say now: every second's total
 	 * that has run out by `Now`, then this blow's own line unless it is damage over time, which is added to its
 	 * attacker's and ailment's total instead. A blow that landed nought answers only the totals that ran out.
+	 * `EnergyShieldBefore` and `AbsorbBefore` are what those two pools held before the blow, kept for `DeathClause`
+	 * only. Issue #3016.
 	 */
-	TArray<FString> Note(const FCataclysmHitNotice& Notice, float HealthBefore, float MaxHealth, double Now);
+	TArray<FString> Note(const FCataclysmHitNotice& Notice, float HealthBefore, float MaxHealth, double Now,
+						 float EnergyShieldBefore = 0.0f, float AbsorbBefore = 0.0f);
+
+	/**
+	 * "before it: health 130 of 130, energy shield 0.0, absorb 0.0": the three pools a blow met, as `DeathClause` says
+	 * them after the killing blow. Issue #3016. Figures as every line here says them.
+	 */
+	static FString PoolsBefore(const FBlow& Blow);
 
 	/** The lines of every total that has run `WindowSeconds` or more by `Now`, which are then closed. */
 	TArray<FString> Due(double Now);
@@ -139,8 +156,9 @@ struct CATACLYSM_API FCataclysmHitLog
 	bool HasOpenTotals() const { return Totals.Num() > 0; }
 
 	/**
-	 * What killed the character, for its death line at world time `Now`: "the killing blow: <description>" when the
-	 * last blow noted came at `Now` and took at least the health held before it; otherwise "no blow killed it: health
+	 * What killed the character, for its death line at world time `Now`: "the killing blow: <description>; <the pools
+	 * before it>" (`PoolsBefore`, since issue #3016) when the last blow noted came at `Now` and took at least the health
+	 * held before it; otherwise "no blow killed it: health
 	 * reached zero another way (a cost, a debt or a direct write)", and the last blow taken and how long before, or
 	 * that none was.
 	 */
