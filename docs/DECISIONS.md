@@ -2,6 +2,51 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-02 — A city's fall brings a Surge of 4 dungeons, not the scheduled 8 (#3018)
+
+**Affects:** `CataclysmSurge.h` and `.cpp` (`DungeonsPerCityFallSurge`, `DungeonsInNextSurge` and `RollWave` told a wave
+is a fall's), `CataclysmEmpireRun.h` and `.cpp` (`FireSurge` passes it), `sim/cataclysm_sim/config.py`
+(`city_fall_surge_count`) and `engine.py` (`surge_count`), `docs/Cataclysm_GDD_v2.md`, `sim/README.md`, the tests in
+`CataclysmEmpireRunTests.cpp`, `sim/tests/test_a_city_falls_surge_is_four.py` and `tools/tests/test_surge_port.py`.
+
+The owner's playtest report of 2026-12-02: "the amount of dungeons standing seems to have gotten out of hand". The design
+session found a city's fall bringing a full Surge of 8 drives it (docs/Proposal_Playtest_2026-12-02.md, section 1).
+
+**The coordinating session's ruling, under the owner's delegation of numbers, verbatim:** "a fall's surge is 4, keeping
+the owner's 2026-11-24 rule that every fall brings one: peak 74, mean 21.5 to 15.7, win rate unchanged."
+
+**A judgement, accepted by the coordinating session on 2026-12-02:** 4 is the STARTING size of a fall's wave; swelling
+growth, the cap of 14 and Heretic's multiplier still apply after it, as for every other wave (as the empty board's +4 was
+built on 2026-11-24). So a fall brings 5 at Heretic, and 5 at swelling index 3. Before this there was no separate figure:
+a fall's wave was the scheduled size.
+
+**Measured with the simulation** (1,000 campaigns per rule, tier 1, no tree, the `triage` policy,
+`cataclysm_volume_exponent = 0`; dungeons standing counted at the end of every day of the empire, the days a walk settles
+on exit included):
+
+| A fall's Surge | Standing, mean over the days | Peak, median | Peak, 90th percentile | Won | Cities lost |
+|---|---|---|---|---|---|
+| 8 (before) | 22.4 | 57 | 140 | 41.5% | 10.8 |
+| 4 (after) | 16.2 | 32 | 74 | 41.4% | 7.7 |
+
+The proposal's figures, for comparison:
+
+| A fall's Surge | Standing, mean | Peak, median | Peak, 90th percentile | Won |
+|---|---|---|---|---|
+| 8 | 21.5 | 56 | 140 | 41.5% |
+| 4 | 15.7 | 31 | 74 | 41.4% |
+
+The 90th-percentile peaks, the win rates and the cities lost match exactly. **The means differ from the proposal's by 0.5
+to 0.9, and the medians by one, because the proposal did not record its counting method**; a first count taken once per
+step, which missed the days a walk settles, gave 14.3 and a peak of 83 and was discarded. The script that measured it is
+not in `sim/` (the rule in `sim/tests/test_analysis_scripts.py` that every `analyse_*.py` is run and checked by a test);
+its method is the one stated above.
+
+**Evidence**: Python, every `sim/tests` file and 215 `tools/tests` files reading what changed: `6910 passed, 6 skipped`
+(JUnit agrees); ruff clean. The Unreal window follows, recorded with the pull request.
+
+---
+
 ## 2026-12-02 — The War weapon skills, slice WS4d: a cast can hold its caster through its delay, a self buff can lay ground at its feet, a wall can shelter allies behind it; the last four War skills work and every War row has a shape (issue #2972)
 
 **Affects:** `CataclysmSkillShape.h` and `.cpp` (the keys `HoldsDuringDelay` and `WallSheltersPercent`),
