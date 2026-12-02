@@ -77,6 +77,22 @@ player. Right now you can distract it by throwing out a minion or gadget."
 - `Cataclysm.DungeonModifierEffects.AFloorCellSeesItselfAndNoLineCrossesRock`
 - `Cataclysm.DungeonModifierEffects.ACollapsedPitIsDrawnLevelWithTheFloorAndItsSwarmIsSeenRising`
 
+**What went wrong in window death-w1, and what it teaches:**
+
+- **Two compile errors the Python suite could not see**, because it reads the C++ as text and never compiles it: the
+  Reaper's player-only search named a local `Pawn`, which hides the brain's own member (C4458), and `CellSeesCell` and
+  `GraveTideCellsFor` were declared in a private section the tests cannot reach (C2248). Corrected without changing
+  behaviour.
+- **Two new tests were set up wrong** and the game was right. The Reaper test set the `MovementSpeed` attribute's base,
+  which the player's walk does not follow on its own, and read 460 twice -- the trap window tree-2790-w1 met; it now
+  reads the player free and then Crippled. The Grave Tide test required every risen creature out of sight, which a
+  random population cannot promise (0 of 3 were); the choice is now checked on every walkable cell, both ways.
+- **Three older tests expected behaviour this change rules away**: the Wraith test of the Reaper's walk, and two Grave
+  Tide tests whose reads fell before or past a wave once the first wave came at 10 seconds. **The sweep searched for
+  the constants that changed (`ReaperWalkSpeedCmPerSecond`, the 30 second cadence) and not for the functions whose
+  behaviour changed (`BecomeTheReaper`, and every test that beats a Grave Tide cadence).** The next sweep searches for
+  both.
+
 **Not compiled and not run when this was written.** None has been seen in a packaged game.
 
 ---

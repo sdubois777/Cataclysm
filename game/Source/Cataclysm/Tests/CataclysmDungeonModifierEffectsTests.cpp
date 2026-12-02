@@ -13895,7 +13895,8 @@ bool FCataclysmGraveTideBothRulesTest::RunTest(const FString& Parameters)
 	}
 
 	const int32 BeatsPerWave = BeatsFor(Effects::GraveTideSecondsBetweenWaves);
-	Beat(Mode, BeatsPerWave);
+	// THE FIRST WAVE AT TEN SECONDS SINCE ISSUE #2990, THEN THE CADENCE, so the second wave rises as the stack starts.
+	Beat(Mode, BeatsFor(Effects::GraveTideFirstWaveSeconds));
 	const TArray<ACataclysmEnemyCharacter*> First = CreaturesNow();
 	Beat(Mode, BeatsPerWave);
 
@@ -14000,7 +14001,8 @@ bool FCataclysmGraveTideFloorChangeTest::RunTest(const FString& Parameters)
 	}
 
 	const int32 BeatsPerWave = BeatsFor(Effects::GraveTideSecondsBetweenWaves);
-	Beat(Mode, BeatsPerWave * 2);
+	// THE FIRST WAVE AT TEN SECONDS SINCE ISSUE #2990, THEN ONE CADENCE: two waves, at 10 and 40 seconds.
+	Beat(Mode, BeatsFor(Effects::GraveTideFirstWaveSeconds) + BeatsPerWave);
 
 	// AND PART OF A THIRD CADENCE, SO THE CLOCK IS NOT AT ZERO WHEN THE STAIRS ARE
 	// TAKEN. A wave sets the clock to zero as it rises, so a test that stops on the beat
