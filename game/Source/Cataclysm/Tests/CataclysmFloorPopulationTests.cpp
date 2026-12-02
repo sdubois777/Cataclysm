@@ -1205,7 +1205,7 @@ bool FCataclysmPopulationBossRoomTest::RunTest(const FString& Parameters)
 {
 	using namespace CataclysmPopulationTest;
 
-	// ISSUE #3047. A boss floor's Gatekeeper stands on the boss room's spot, between the doorway and the stairs, and no
+	// ISSUE #3047. A boss floor's Gatekeeper stands on the boss room's spot, the stairs, and no
 	// other creature is placed in the room or its doorway. THE CONTROL is the same plan populated without the boss rule:
 	// no Gatekeeper, and the room still empty.
 	FCataclysmFloorBrief Boss;

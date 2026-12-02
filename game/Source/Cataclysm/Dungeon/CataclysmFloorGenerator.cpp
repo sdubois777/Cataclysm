@@ -528,14 +528,14 @@ namespace
 	}
 
 	/**
-	 * Builds the floor's boss room around one of `Sites`, and puts the stairs and the boss's spot in it. Issue #3047.
+	 * Builds the floor's boss room around one of `Sites`, and puts the stairs, with the boss's spot on them, in it. Issue #3047.
 	 *
 	 * THE ROOM, ITS WALL, ITS ONE DOORWAY. A square `BossRoomLeastSide` to `BossRoomMostSide` cells, rolled, is carved
 	 * around the site, and the ring of cells just outside it is filled, so the room is cut off. Then
 	 * `BossRoomDoorwayCells` cells of the ring are opened on the side the player comes from: of the ring's side cells
 	 * whose outside neighbour can still be walked to from the entrance, the one with that neighbour nearest the
 	 * entrance, walked. Whatever the wall cut off from the entrance is filled. The stairs go on the room cell
-	 * furthest from the doorway's middle, walked, and the boss's spot halfway between the two.
+	 * furthest from the doorway's middle, walked, and the boss stands on them.
 	 *
 	 * A SITE IS REFUSED, and the next tried, when the room and its wall would hold the entrance, or the wall would
 	 * leave the room unreachable. After `BossRoomTries` refusals the floor's attempt fails and the generator
@@ -674,9 +674,11 @@ namespace
 				continue;
 			}
 
+			// THE BOSS STANDS ON THE STAIRS, as every floor's boss stood before the room: the player crosses the room to
+			// it. Every rule that reads the boss against the exit -- the exit's light under Shadowy Enemies, the guide --
+			// holds as it did.
 			Trial.Exit = Furthest;
-			const FIntPoint Halfway((DoorMiddle.X + Furthest.X) / 2, (DoorMiddle.Y + Furthest.Y) / 2);
-			Trial.BossSpot = (Trial.IsInBossRoom(Halfway) && Halfway != Furthest) ? Halfway : GenCentreOf(Room);
+			Trial.BossSpot = Furthest;
 			if (CutOff * 10 <= BeforeCutting)
 			{
 				Plan = MoveTemp(Trial);

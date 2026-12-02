@@ -179,7 +179,10 @@ struct CATACLYSM_API FCataclysmFloorPlan
 	 */
 	FIntRect BossRoom = FIntRect(0, 0, 0, 0);
 
-	/** Where the floor's boss stands: inside `BossRoom`, between its doorway and the stairs. `(-1, -1)` with no room. */
+	/**
+	 * Where the floor's boss stands: on the stairs, against the room's far wall, as a floor's boss stood before the room.
+	 * Kept as its own field so the rule can move without the callers changing. `(-1, -1)` with no room.
+	 */
 	FIntPoint BossSpot = FIntPoint(-1, -1);
 
 	/** Whether the floor has a boss room. */

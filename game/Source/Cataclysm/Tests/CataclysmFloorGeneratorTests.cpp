@@ -2262,7 +2262,7 @@ bool FCataclysmFloorBossRoomTest::RunTest(const FString& Parameters)
 	using namespace CataclysmFloorEndsTest;
 
 	// ISSUE #3047. The owner, 2026-12-02: "anytime there's a boss, it should have it's own \"Boss Room\" with the
-	// stairs." A walled square with one doorway, holding the stairs and the boss's spot; nothing else on the floor
+	// stairs." A walled square with one doorway, holding the stairs with the boss on them; nothing else on the floor
 	// changes how a room is asked for. Both layouts, both ways of placing the stairs.
 	int32 Rooms = 0;
 	for (const ECataclysmFloorLayout Layout : {ECataclysmFloorLayout::Halls, ECataclysmFloorLayout::Caverns})
@@ -2286,7 +2286,8 @@ bool FCataclysmFloorBossRoomTest::RunTest(const FString& Parameters)
 					return false;
 				}
 
-				// THE STAIRS AND THE BOSS'S SPOT ARE IN IT, THE ENTRANCE IS NOT, EVERY CELL OF IT CAN BE WALKED TO.
+				// THE STAIRS ARE IN IT AND THE BOSS STANDS ON THEM, THE ENTRANCE IS NOT IN IT, EVERY CELL OF IT CAN BE
+				// WALKED TO.
 				const TArray<int32> FromEntrance = CataclysmFloorDistancesFrom(Plan, Plan.Entrance);
 				bool bAllReached = true;
 				for (int32 Y = Room.Min.Y; Y < Room.Max.Y; ++Y)
@@ -2313,13 +2314,13 @@ bool FCataclysmFloorBossRoomTest::RunTest(const FString& Parameters)
 					&& (Open.Last().X - Open[0].X) + (Open.Last().Y - Open[0].Y)
 						== FCataclysmFloorGenerator::BossRoomDoorwayCells - 1
 					&& (Open.Last().X == Open[0].X || Open.Last().Y == Open[0].Y);
-				if (!Plan.IsInBossRoom(Plan.Exit) || !Plan.IsInBossRoom(Plan.BossSpot) || Plan.BossSpot == Plan.Exit
+				if (!Plan.IsInBossRoom(Plan.Exit) || Plan.BossSpot != Plan.Exit
 					|| Plan.IsInBossRoomOrItsWall(Plan.Entrance) || !bAllReached || !bOneDoorway)
 				{
-					AddError(FString::Printf(TEXT("%s: stairs in the room %d, boss's spot in it %d and apart %d, entrance "
+					AddError(FString::Printf(TEXT("%s: stairs in the room %d, the boss's spot on them %d, entrance "
 												  "outside %d, every cell reached %d, %d open wall cells"),
 											 *Where, Plan.IsInBossRoom(Plan.Exit) ? 1 : 0,
-											 Plan.IsInBossRoom(Plan.BossSpot) ? 1 : 0, Plan.BossSpot != Plan.Exit ? 1 : 0,
+											 Plan.BossSpot == Plan.Exit ? 1 : 0,
 											 Plan.IsInBossRoomOrItsWall(Plan.Entrance) ? 0 : 1, bAllReached ? 1 : 0,
 											 Open.Num()));
 					return false;

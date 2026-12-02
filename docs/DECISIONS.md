@@ -52,6 +52,10 @@ coordinating session's judgement. A sourced check is still owed before the figur
 
 ### JUDGEMENTS
 
+- **The boss stands on the stairs, inside its room, as a floor's boss stood before.** Found by the sweep before the
+  window: `Cataclysm.DungeonModifierEffects.ShadowyEnemiesLightsTheExitWhereTheBossStands` requires the boss within the 4-metre light the row puts on the exit, and other
+  rules read the boss against the exit. A spot halfway between the doorway and the stairs would have left it unlit under
+  that row. The player crosses the room to reach it.
 - **The Caverns draw applies to dungeons entered from the empire map.** The sandbox level and a game mode a test builds
   carve what their `Layout` says, as a layout typed at the console does. Every dungeon of a run is an empire dungeon.
   Several game-mode tests set `Layout` to Halls and assert it on random seeds; this keeps them meaningful.
