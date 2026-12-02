@@ -226,10 +226,10 @@ bool FCataclysmEmpireTreeScreenWordsTest::RunTest(const FString&)
 			  FString(TEXT("The centre  1 point")));
 
 	TestEqual(TEXT("the bank, with the whole points that can be spent"), UCataclysmEmpireTreeLayout::BankLine(3.5, false),
-			  FString(TEXT("3.5 empire upgrade points banked: 3 to spend")));
+			  FString(TEXT("3 empire upgrade points to spend")));
 	TestEqual(TEXT("a Solo Self-Found character's bank says it is its own"),
 			  UCataclysmEmpireTreeLayout::BankLine(1.0, true),
-			  FString(TEXT("1.0 empire upgrade points banked: 1 to spend; this character's own")));
+			  FString(TEXT("1 empire upgrade point to spend; this character's own")));
 
 	TestEqual(TEXT("a branch's points, one"), UCataclysmEmpireTreeLayout::BranchLine(TEXT("Centre"), 1, 26),
 			  FString(TEXT("The centre: 1 point spent here, 26 in the whole tree")));
@@ -243,9 +243,35 @@ bool FCataclysmEmpireTreeScreenWordsTest::RunTest(const FString&)
 			  FString(TEXT("Structural Integrity  2/10")));
 	const FString CapstoneLine = UCataclysmEmpireTreeLayout::NodeDetail(*Capstone, 1, 2, FString());
 	AddInfo(FString::Printf(TEXT("WORDS: \"%s\""), *CapstoneLine));
-	TestEqual(TEXT("a capstone's line names its three options and which was chosen"), CapstoneLine,
+	// AND WHAT EACH OPTION DOES, from the node table, issue #3013: the owner saw only the three names.
+	TestEqual(TEXT("**a capstone's line names its three options, which was chosen, and what each does**"), CapstoneLine,
 			  FString(TEXT("Foundations of the Empire (The centre, 1 of 1): Choose one empire-wide capstone as you enter "
-						   "Tier 1. Options: 1 The Aegis of Hope; 2 The Delver (chosen); 3 The Hoarder.")));
+						   "Tier 1. Options: 1 The Aegis of Hope: Your Outposts have 50% increased defenses. 2 The Delver "
+						   "(chosen): Reduces the number of days to clear a dungeon by 5, to a minimum of 1. 3 The Hoarder: "
+						   "Magic Find increased by 25% and loot quantity by 100%.")));
+
+	// EVERY CAPSTONE IN THE TABLE: each option's description is in its line. Four centre capstones, three options each.
+	int32 OptionsDescribed = 0;
+	Nodes->ForeachRow<FCataclysmEmpireTreeNodeRow>(TEXT("CapstoneDescriptions"),
+		[this, &OptionsDescribed](const FName& Key, const FCataclysmEmpireTreeNodeRow& Row)
+		{
+			const TArray<FString> Names = UCataclysmEmpireTree::OptionNamesOf(Row);
+			const TArray<FString> Descriptions = UCataclysmEmpireTree::OptionDescriptionsOf(Row);
+			const FString Line = UCataclysmEmpireTreeLayout::NodeDetail(Row, 0, 0, FString());
+			for (int32 Index = 0; Index < Names.Num(); ++Index)
+			{
+				if (Names[Index].IsEmpty())
+				{
+					continue;
+				}
+				TestFalse(FString::Printf(TEXT("%s's option %s has a description"), *Row.NodeName, *Names[Index]),
+						  Descriptions[Index].IsEmpty());
+				TestTrue(FString::Printf(TEXT("**%s's line says what %s does**"), *Row.NodeName, *Names[Index]),
+						 Line.Contains(Descriptions[Index]));
+				++OptionsDescribed;
+			}
+		});
+	TestEqual(TEXT("CONTROL: twelve options were checked, three for each of the four capstones"), OptionsDescribed, 12);
 	TestTrue(TEXT("a node's line ends with why it cannot take a point"),
 			 UCataclysmEmpireTreeLayout::NodeDetail(*Integrity, 0, 0, TEXT("No points to spend."))
 				 .EndsWith(TEXT(". No points to spend.")));
@@ -735,7 +761,7 @@ bool FCataclysmEmpireTreeScreenClickTest::RunTest(const FString&)
 			  UCataclysmEmpireTree::LoadNodeTable()->GetRowMap().Num());
 	TestTrue(TEXT("Structural Integrity among them"), Screen->ShownNodes().Contains(StructuralIntegrity));
 	TestEqual(TEXT("the bank before"), Screen->BankText().ToString(),
-			  FString(TEXT("3.5 empire upgrade points banked: 3 to spend")));
+			  FString(TEXT("3 empire upgrade points to spend")));
 
 	const bool bBought = Screen->TouchNode(StructuralIntegrity);
 	UCataclysmChoiceButton* Held = NewObject<UCataclysmChoiceButton>();
@@ -748,7 +774,7 @@ bool FCataclysmEmpireTreeScreenClickTest::RunTest(const FString&)
 	TestEqual(TEXT("which the account record holds"), Account->EmpireTree.PointsIn(StructuralIntegrity), 1);
 	TestTrue(TEXT("paid from its bank, 3.5 to 2.5"), Account->EmpireUpgradePoints == 2.5);
 	TestEqual(TEXT("the screen's bank says so"), Screen->BankText().ToString(),
-			  FString(TEXT("2.5 empire upgrade points banked: 2 to spend")));
+			  FString(TEXT("2 empire upgrade points to spend")));
 	TestEqual(TEXT("and its branch line"), Screen->BranchText().ToString(),
 			  FString(TEXT("Architect: 1 point spent here, 1 in the whole tree")));
 	TestTrue(TEXT("and the line under the branch describes the node touched"),
@@ -757,8 +783,9 @@ bool FCataclysmEmpireTreeScreenClickTest::RunTest(const FString&)
 	TestTrue(TEXT("its box shows it held"), Held->IsChosen());
 	TestFalse(TEXT("and not dimmed, with points left to spend"), Held->IsDimmed());
 
-	// A NODE THE RULES REFUSE: Merchant Guild waits on a market. Its edge is shut as well, so its tool tip and the
-	// screen's refusal, which name the market, are what show the system is the reason, not the dimmed box alone.
+	// A NODE THE RULES REFUSE: Merchant Guild, whose edge (Coinage at 2) is shut. It waits on a market too, which refused
+	// it until issue #3015; a node not built yet is bought like any other now, so the shut edge is what its tool tip and
+	// the screen's refusal name.
 	UCataclysmChoiceButton* Refused = NewObject<UCataclysmChoiceButton>();
 	Screen->DescribeNodeButtonForTests(*Refused, MerchantGuild);
 	Screen->ShowBranch(TEXT("Treasury"));
@@ -768,12 +795,78 @@ bool FCataclysmEmpireTreeScreenClickTest::RunTest(const FString&)
 							*Refused->GetToolTipText().ToString()));
 	TestTrue(TEXT("Merchant Guild's box is dimmed"), Refused->IsDimmed());
 	TestTrue(TEXT("and still clickable"), Refused->IsAvailable());
-	TestTrue(TEXT("its tool tip says it waits on a market"),
-			 Refused->GetToolTipText().ToString().Contains(TEXT("a market")));
+	TestTrue(TEXT("its tool tip says it is shut"), Refused->GetToolTipText().ToString().Contains(TEXT("is shut")));
 	TestFalse(TEXT("a click on it buys nothing"), bRefusedBought);
-	TestTrue(TEXT("and the screen says why"), Screen->RefusalText().ToString().Contains(TEXT("a market")));
+	TestTrue(TEXT("and the screen says why"), Screen->RefusalText().ToString().Contains(TEXT("is shut")));
 	TestEqual(TEXT("the tree is as it was"), Account->EmpireTree.Total(), 1);
 	TestTrue(TEXT("and the bank"), Account->EmpireUpgradePoints == 2.5);
+	return true;
+}
+
+/**
+ * A node not built yet whose edge is open says so on its tool tip, issue #3015: Scorched Earth, with Imperial Roads full,
+ * reads "Scorched Earth (not built yet: it does nothing)" and is not dimmed, so the player can see it buys nothing and
+ * still opens the nodes behind it. CONTROL: Structural Integrity, which is built, has no tool tip; Merchant Guild, not
+ * built and with its edge shut, names the shut edge. The save writer is not begun, so nothing is written. Prints
+ * "NOT BUILT TIP".
+ */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmEmpireTreeScreenNotBuiltTipTest,
+	"Cataclysm.EmpireTreeScreen.ANodeNotBuiltYetSaysSoOnItsToolTipAndIsNotDimmed",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmEmpireTreeScreenNotBuiltTipTest::RunTest(const FString&)
+{
+	using namespace CataclysmEmpireTreeScreenTest;
+
+	const FName ImperialRoads(TEXT("basic_arch_t3d"));		// 10 points
+	const FName ScorchedEarth(TEXT("keystone_00000019"));	// <- Imperial Roads full; waits on destroying an upgrade
+
+	FTreeScreenScene Scene = MakeScene(/*bSoloSelfFound*/ false, /*bWithARun*/ false);
+	ON_SCOPE_EXIT
+	{
+		if (Scene.World)
+		{
+			Scene.World->DestroyWorld(/*bInformEngineOfWorld=*/false);
+		}
+	};
+	UCataclysmAccountSave* Account = Scene.Account();
+	UCataclysmEmpireTreeWidget* Screen = MakeScreen(Scene);
+	if (!TestTrue(TEXT("set-up: the scene was built"), Scene.IsUsable())
+		|| !TestNotNull(TEXT("set-up: with its account record"), Account)
+		|| !TestNotNull(TEXT("set-up: and the screen"), Screen))
+	{
+		return false;
+	}
+	Account->EmpireUpgradePoints = 3.0;
+	Account->EmpireTree.Add(ImperialRoads, 10);
+
+	const FCataclysmEmpireTreeNodeRow* Row = UCataclysmEmpireTree::FindNode(UCataclysmEmpireTree::LoadNodeTable(), ScorchedEarth);
+	if (!TestNotNull(TEXT("set-up: Scorched Earth's row"), Row)
+		|| !TestFalse(TEXT("set-up: Scorched Earth is not built yet"), Row->WaitsOn.IsEmpty()))
+	{
+		return false;
+	}
+
+	UCataclysmChoiceButton* NotBuilt = NewObject<UCataclysmChoiceButton>();
+	UCataclysmChoiceButton* Built = NewObject<UCataclysmChoiceButton>();
+	UCataclysmChoiceButton* Shut = NewObject<UCataclysmChoiceButton>();
+	Screen->DescribeNodeButtonForTests(*NotBuilt, ScorchedEarth);
+	Screen->DescribeNodeButtonForTests(*Built, StructuralIntegrity);
+	Screen->DescribeNodeButtonForTests(*Shut, MerchantGuild);
+	const FString Tip = NotBuilt->GetToolTipText().ToString();
+
+	AddInfo(FString::Printf(TEXT("NOT BUILT TIP: Scorched Earth \"%s\", dimmed %s; Structural Integrity \"%s\"; Merchant "
+								 "Guild \"%s\""),
+							*Tip, NotBuilt->IsDimmed() ? TEXT("yes") : TEXT("no"),
+							*Built->GetToolTipText().ToString(), *Shut->GetToolTipText().ToString()));
+	TestEqual(TEXT("**Scorched Earth's tool tip says it is not built yet**"), Tip,
+			  UCataclysmPassiveTree::MarkedNotBuiltYet(Row->NodeName));
+	TestTrue(TEXT("in those words"), Tip.Contains(TEXT("not built yet")));
+	TestFalse(TEXT("**and it is not dimmed: it can be bought**"), NotBuilt->IsDimmed());
+	TestTrue(TEXT("CONTROL: a built node has no tool tip"), Built->GetToolTipText().IsEmpty());
+	TestTrue(TEXT("CONTROL: a node not built with its edge shut names the shut edge"),
+			 Shut->GetToolTipText().ToString().Contains(TEXT("is shut")));
+	TestTrue(TEXT("CONTROL: and is dimmed"), Shut->IsDimmed());
 	return true;
 }
 
@@ -1267,12 +1360,12 @@ bool FCataclysmEmpireTreeScreenOwnTreeTest::RunTest(const FString&)
 							Account != nullptr ? Account->EmpireUpgradePoints : -1.0));
 
 	TestEqual(TEXT("the screen shows the character's own bank and says so"), Before,
-			  FString(TEXT("2.0 empire upgrade points banked: 2 to spend; this character's own")));
+			  FString(TEXT("2 empire upgrade points to spend; this character's own")));
 	TestTrue(TEXT("a click buys"), bBought);
 	TestEqual(TEXT("in its own tree"), Scene.State->GetOwnEmpireTree().PointsIn(StructuralIntegrity), 1);
 	TestTrue(TEXT("from its own bank"), Scene.State->GetOwnEmpireUpgradePoints() == 1.0);
 	TestEqual(TEXT("which the screen says"), After,
-			  FString(TEXT("1.0 empire upgrade points banked: 1 to spend; this character's own")));
+			  FString(TEXT("1 empire upgrade point to spend; this character's own")));
 	if (Account != nullptr)
 	{
 		TestEqual(TEXT("the account record's tree is not touched"), Account->EmpireTree.Total(), AccountTreeBefore);

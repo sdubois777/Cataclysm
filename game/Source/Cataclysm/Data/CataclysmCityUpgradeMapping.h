@@ -116,25 +116,15 @@ public:
 	static FString BranchFor(FName RowName);
 
 	/**
-	 * What the upgrade costs in gold at a difficulty tier. Issue #2742's second slice, ruled 2026-11-18 (G4).
+	 * What the upgrade costs in gold. Issue #2742's second slice.
 	 *
-	 * THE ROW'S `Tier1Gold` SCALED BY THE GOLD SHEET'S PILE COLUMN: times Gold Per Pile at `DifficultyTier` over Gold
-	 * Per Pile at tier 1, so 10,000 at tier 1 is 30,000 at tier 2 and 300,000 at tier 8. ONE SCALE FOR BOTH, read from
-	 * the pile column rather than a second column kept equal to it, so an upgrade costs the same number of walks at
-	 * every tier. That is a judgement, and `docs/DECISIONS.md` records it.
+	 * THE UPGRADE TIER'S OWN COLUMN, AND NOTHING ELSE: `Tier1Gold` for a purchase, `Tier2Gold` or `Tier3Gold` for a raise
+	 * to that tier (issue #1265, ruled 2026-11-22). `DifficultyTier` IS NOT READ since issue #3014: the owner, 2026-12-02,
+	 * "They're still t1 upgrades though, and should stay at 10k." Until then the price was scaled by the Gold sheet's
+	 * pile column at the run's difficulty tier (G4, 2026-11-18), 10,000 at tier 1 becoming 30,000 at tier 2.
 	 *
-	 * AT AN UPGRADE TIER, its own column: `Tier1Gold` for a purchase, `Tier2Gold` or `Tier3Gold` for a raise to that
-	 * tier (issue #1265, ruled 2026-11-22), each scaled the same way.
-	 *
-	 * @return 0 for a row the table does not hold or one with no price at that tier (the cleanse above tier 1). The
-	 *         row's unscaled price, with an error logged, when the Gold table will not load.
+	 * @return 0 for a row the table does not hold or one with no price at that tier (the cleanse above tier 1).
 	 */
 	static int64 PriceFor(FName RowName, int32 DifficultyTier, int32 UpgradeTier = 1);
 
-	/**
-	 * `PriceFor`'s arithmetic without the tables: `TierOneGold` times `GoldPerPileAtTier` over `GoldPerPileAtTierOne`,
-	 * rounded to a whole gold. Nought for a price of nought or less; the price unscaled when the tier 1 pile is not
-	 * above nought, which the generator refuses.
-	 */
-	static int64 PriceAt(int32 TierOneGold, float GoldPerPileAtTier, float GoldPerPileAtTierOne);
 };

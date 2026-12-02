@@ -235,7 +235,9 @@ FString UCataclysmSkillBar::CooldownTextFor(float Remaining)
 	}
 
 	// TENTHS BELOW TEN SECONDS, WHOLE SECONDS ABOVE. See the header for why.
-	if (Remaining < 10.0f)
+	// TENTHS BELOW A HUNDRED SECONDS, issue #3011: rounded up to whole seconds from ten, a 14.2 s wait read "15", and
+	// the owner could not see a 15-to-14.2 s enchantment working. "99.9" is still four characters.
+	if (Remaining < 100.0f)
 	{
 		return FString::Printf(TEXT("%.1f"), Remaining);
 	}

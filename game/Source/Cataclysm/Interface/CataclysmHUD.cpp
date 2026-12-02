@@ -1077,7 +1077,8 @@ void ACataclysmHUD::DrawOverheadBars()
 	{
 		const ACataclysmCharacterBase* Character = *It;
 		if (!UCataclysmCombatOverlay::IsOverheadBarCandidate(Character,
-															 LocalPawn))
+															 LocalPawn)
+			|| UCataclysmCombatOverlay::DrawsNoHealthBar(Character))
 		{
 			continue;
 		}

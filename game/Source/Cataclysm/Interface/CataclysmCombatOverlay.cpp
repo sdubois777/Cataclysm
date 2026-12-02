@@ -1,6 +1,7 @@
 // Copyright Stephen Dubois. All Rights Reserved.
 
 #include "Interface/CataclysmCombatOverlay.h"
+#include "Character/CataclysmSarcophagusCharacter.h"
 #include "Interface/CataclysmHUD.h"
 #include "AbilitySystem/CataclysmAbilitySystemComponent.h"
 #include "AbilitySystem/CataclysmStacks.h"
@@ -459,6 +460,11 @@ float UCataclysmCombatOverlay::BarFractionFor(float Current, float Maximum)
 	}
 
 	return FMath::Clamp(Current / Maximum, 0.0f, 1.0f);
+}
+
+bool UCataclysmCombatOverlay::DrawsNoHealthBar(const AActor* Actor)
+{
+	return Actor != nullptr && Actor->IsA<ACataclysmSarcophagusCharacter>();
 }
 
 bool UCataclysmCombatOverlay::IsOverheadBarCandidate(

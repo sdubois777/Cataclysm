@@ -11,7 +11,7 @@
 #include "Character/CataclysmPlayerCharacter.h"
 #include "Tests/CataclysmTestWorld.h"
 #include "Engine/World.h"
-#include "HAL/IConsoleManager.h"
+#include "GameFramework/CharacterMovementComponent.h"
 #include "Misc/ScopeExit.h"
 
 /**
@@ -20,12 +20,12 @@
  * THE OWNER, 2026-11-28, verbatim: "We also need to implement some sort of tether for all minions. Something like, once
  * you get 20m away from them they move to catch up back to within 10m or something." Past 20 m a minion that walks drops
  * its target and walks back to its commander noticing nobody, and fights again within 10 m (both the owner's starting
- * figures, as console variables). THE COORDINATING SESSION'S JUDGEMENT, the same day: a returning minion more than 40 m
- * behind, or one that has come no nearer for 3 s, is placed beside its commander; `Cataclysm.MinionLeash.Teleport 0`
- * turns that off.
+ * figures, as console variables). A returning minion walks at 1.5 times its player's speed, and is NEVER placed beside
+ * it: the owner, 2026-12-02 (issue #3039), "I don't want the minion leash to teleport your minions to you". Until then a
+ * minion 40 m behind, or no nearer for 3 s, was placed there.
  *
  * NO AUTOMATION TEST TICKS A WALKING WORLD (`CataclysmMinionFollowSpeedTests.cpp` says why), so a test moves the minion
- * where the walk would have taken it and asks the brain again, and moves the world's clock for the stuck rule.
+ * where the walk would have taken it and asks the brain again.
  *
  * A PLAYER NOBODY POSSESSES, at the origin, and an Imp it summoned: the minion table's ordinary walking row.
  */
@@ -34,29 +34,6 @@ namespace CataclysmMinionLeashTest
 	using CataclysmTestWorld::MakeWorldThatHasBegunPlay;
 
 	constexpr float M = 100.0f;
-
-	/** Pins one of the leash's console variables for the life of this object, at the console's priority. */
-	struct FPinnedLeashVariable
-	{
-		FPinnedLeashVariable(const TCHAR* Name, float Value)
-			: Variable(IConsoleManager::Get().FindConsoleVariable(Name))
-		{
-			if (Variable)
-			{
-				Previous = Variable->GetFloat();
-				Variable->Set(Value, ECVF_SetByConsole);
-			}
-		}
-		~FPinnedLeashVariable()
-		{
-			if (Variable)
-			{
-				Variable->Set(Previous, ECVF_SetByConsole);
-			}
-		}
-		IConsoleVariable* Variable = nullptr;
-		float Previous = 0.0f;
-	};
 
 	/** A player at the origin and a minion of `Row` it summoned at `Where`, with its brain. One set-up check. */
 	struct FLeashed
@@ -261,80 +238,83 @@ bool FCataclysmMinionLeashGadgetTest::RunTest(const FString&)
 	return true;
 }
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmMinionLeashFarBehindTest,
-	"Cataclysm.MinionLeash.AMinionMoreThanFortyMetresBehindIsPlacedBesideItsPlayer",
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmMinionLeashReturnSpeedTest,
+	"Cataclysm.MinionLeash.AReturningMinionWalksAtOneAndAHalfTimesThePlayersSpeedAndAtOneAndAQuarterOnceItResumes",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
 /**
- * The coordinating session's fallback. An Imp 45 m from its player is placed beside it at once, about 2 m off, and is no
- * longer returning. CONTROL: with `Cataclysm.MinionLeash.Teleport 0`, the same Imp walks back and stays 45 m off.
+ * Issue #3039, the owner: "They should just stop what they're doing and run a little faster to catch up". An Imp 25 m
+ * off breaks off and walks at 1.5 times its player's speed; brought within 10 m it fights again and walks at 1.25 times.
+ * CONTROL: before it breaks off, 15 m off, it walks at 1.25 times, so the 1.5 is the leash's doing.
  */
-bool FCataclysmMinionLeashFarBehindTest::RunTest(const FString&)
+bool FCataclysmMinionLeashReturnSpeedTest::RunTest(const FString&)
 {
 	using namespace CataclysmMinionLeashTest;
 
 	UWorld* World = MakeWorldThatHasBegunPlay();
 	ON_SCOPE_EXIT { World->DestroyWorld(false); };
-	const FLeashed Walker = SpawnLeashed(*this, World, 45.0f);
-	if (!Walker.IsComplete())
+	const FLeashed Leashed = SpawnLeashed(*this, World, 15.0f);
+	if (!Leashed.IsComplete())
 	{
 		return false;
 	}
+	const float PlayerSpeed = Leashed.Player->GetCharacterMovement()->MaxWalkSpeed;
+	const auto MinionSpeed = [&Leashed]()
 	{
-		FPinnedLeashVariable NoTeleport(TEXT("Cataclysm.MinionLeash.Teleport"), 0.0f);
-		if (!TestNotNull(TEXT("set-up: the teleport console variable exists"), NoTeleport.Variable))
-		{
-			return false;
-		}
-		const ECataclysmBrainAction Action = Walker.Brain->Think();
-		TestEqual(FString::Printf(TEXT("CONTROL: with the teleport off, 45 m off it walks back (%s)"), *ActionName(Action)),
-				  static_cast<int32>(Action), static_cast<int32>(ECataclysmBrainAction::Returning));
-		TestEqual(TEXT("CONTROL: and it is still 45 m off"), Walker.MetresApart(), 45.0f, 0.01f);
-	}
+		Leashed.Minion->RefreshWalkSpeed();
+		return Leashed.Minion->GetCharacterMovement()->MaxWalkSpeed;
+	};
 
-	const ECataclysmBrainAction Action = Walker.Brain->Think();
-	TestEqual(FString::Printf(TEXT("with the teleport on, the brain says Returning (%s)"), *ActionName(Action)),
-			  static_cast<int32>(Action), static_cast<int32>(ECataclysmBrainAction::Returning));
-	TestTrue(FString::Printf(TEXT("**more than 40 m behind, it is placed beside its player** (now %.2f m off)"),
-							 Walker.MetresApart()),
-			 Walker.MetresApart() <= ACataclysmEnemyController::LeashPlacedFromCommanderCm / M + 1.0f);
-	TestFalse(TEXT("and it is no longer returning"), Walker.Brain->IsReturningToCommander());
+	Leashed.Brain->Think();
+	TestEqual(TEXT("CONTROL: 15 m off and not returning, it walks at 1.25 times its player's speed"), MinionSpeed(),
+			  PlayerSpeed * 1.25f, 0.01f);
+
+	Leashed.MoveMinionTo(25.0f);
+	Leashed.Brain->Think();
+	if (!TestTrue(TEXT("set-up: 25 m off, it walks back"), Leashed.Brain->IsReturningToCommander()))
+	{
+		return false;
+	}
+	TestEqual(TEXT("**walking back, it walks at 1.5 times its player's speed**"), MinionSpeed(), PlayerSpeed * 1.5f,
+			  0.01f);
+
+	Leashed.MoveMinionTo(9.0f);
+	Leashed.Brain->Think();
+	TestFalse(TEXT("set-up: 9 m off, it fights again"), Leashed.Brain->IsReturningToCommander());
+	TestEqual(TEXT("**and walks at 1.25 times again**"), MinionSpeed(), PlayerSpeed * 1.25f, 0.01f);
 	return true;
 }
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmMinionLeashStuckTest,
-	"Cataclysm.MinionLeash.AReturningMinionThatComesNoNearerForThreeSecondsIsPlaced",
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmMinionLeashNeverPlacedTest,
+	"Cataclysm.MinionLeash.AMinionFortyFiveMetresBehindIsNotPlacedBesideItsPlayerAndWalksBack",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
 /**
- * The stuck rule. An Imp 25 m off starts walking back; 2.9 s later, no nearer, it is still walking; at 3.1 s, still no
- * nearer, it is placed beside its player. CONTROL: at 2.9 s it had not been moved.
+ * Issue #3039, the owner: "I don't want the minion leash to teleport your minions to you." An Imp 45 m off walks back and
+ * stays 45 m off; 3.1 s later, no nearer, it still walks back and has not been moved. Until #3039 it was placed beside
+ * its player in both cases.
  */
-bool FCataclysmMinionLeashStuckTest::RunTest(const FString&)
+bool FCataclysmMinionLeashNeverPlacedTest::RunTest(const FString&)
 {
 	using namespace CataclysmMinionLeashTest;
 
 	UWorld* World = MakeWorldThatHasBegunPlay();
 	ON_SCOPE_EXIT { World->DestroyWorld(false); };
-	const FLeashed Stuck = SpawnLeashed(*this, World, 25.0f);
-	if (!Stuck.IsComplete()
-		|| !TestEqual(TEXT("set-up: it starts walking back"), static_cast<int32>(Stuck.Brain->Think()),
-					  static_cast<int32>(ECataclysmBrainAction::Returning)))
+	const FLeashed Far = SpawnLeashed(*this, World, 45.0f);
+	if (!Far.IsComplete())
 	{
 		return false;
 	}
 
-	World->TimeSeconds += 2.9;
-	Stuck.Brain->Think();
-	TestEqual(TEXT("CONTROL: 2.9 s later and no nearer, it has not been placed"), Stuck.MetresApart(), 25.0f, 0.01f);
-	TestTrue(TEXT("CONTROL: and it is still returning"), Stuck.Brain->IsReturningToCommander());
+	const ECataclysmBrainAction Action = Far.Brain->Think();
+	TestEqual(FString::Printf(TEXT("45 m off, it walks back (%s)"), *ActionName(Action)), static_cast<int32>(Action),
+			  static_cast<int32>(ECataclysmBrainAction::Returning));
+	TestEqual(TEXT("**and it is not placed beside its player: still 45 m off**"), Far.MetresApart(), 45.0f, 0.01f);
 
-	World->TimeSeconds += 0.2;
-	Stuck.Brain->Think();
-	TestTrue(FString::Printf(TEXT("**3.1 s with no progress, it is placed beside its player** (now %.2f m off)"),
-							 Stuck.MetresApart()),
-			 Stuck.MetresApart() <= ACataclysmEnemyController::LeashPlacedFromCommanderCm / M + 1.0f);
-	TestFalse(TEXT("and it is no longer returning"), Stuck.Brain->IsReturningToCommander());
+	World->TimeSeconds += 3.1;
+	Far.Brain->Think();
+	TestTrue(TEXT("3.1 s later and no nearer, it is still walking back"), Far.Brain->IsReturningToCommander());
+	TestEqual(TEXT("**and still not placed: 45 m off**"), Far.MetresApart(), 45.0f, 0.01f);
 	return true;
 }
 

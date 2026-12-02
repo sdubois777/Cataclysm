@@ -9,6 +9,7 @@
 #include "AbilitySystem/CataclysmCombatAttributeSet.h"
 #include "AbilitySystem/CataclysmNecromancerArmy.h"
 #include "AbilitySystem/CataclysmMinion.h"
+#include "Character/CataclysmEnemyController.h"
 #include "AbilitySystem/CataclysmSkillEffects.h"
 #include "AbilitySystem/CataclysmTargeting.h"
 #include "AbilitySystem/CataclysmTeams.h"
@@ -350,7 +351,12 @@ float UCataclysmCommand::CommandedWalkSpeedCmPerSecond(const AActor* Follower)
 	// AND RAISED BY THE COMMANDER'S `minion_movement_speed`, Hasty Dead (the Death trees' slice C6d1, 2026-11-25): one plus
 	// its increases, times its more rows, with the follower's own tags, as every minion stat is read.
 	const ACataclysmMinion* Minion = Cast<const ACataclysmMinion>(Follower);
-	return Movement->MaxWalkSpeed * CommandedWalkSpeedShareOfCommander
+	// FASTER WHILE IT WALKS BACK ON THE LEASH, issue #3039: the owner's "run a little faster to catch up", at
+	// `ACataclysmEnemyController::LeashReturnSpeedShare`, and back at the ordinary share once it fights again.
+	const ACataclysmEnemyController* Brain = Cast<const ACataclysmEnemyController>(Body->GetController());
+	const float Share = Brain && Brain->IsReturningToCommander() ? ACataclysmEnemyController::LeashReturnSpeedShare()
+															 : CommandedWalkSpeedShareOfCommander;
+	return Movement->MaxWalkSpeed * Share
 		* SummonerMultiplierFor(Commander, TEXT("minion_movement_speed"),
 								Minion ? Minion->TypeTags : ThrallMinionTags());
 }
