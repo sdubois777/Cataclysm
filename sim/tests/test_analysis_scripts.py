@@ -130,7 +130,8 @@ def penetration_run():
                                   "analyse_enemy_burn_and_thorns.py",
                                   "analyse_placement_seeds.py",
                                   "analyse_gem_drops.py",
-                                  "analyse_power_gap_rewards.py"])
+                                  "analyse_power_gap_rewards.py",
+                                  "analyse_boss_room.py"])
 def test_the_script_runs_and_prints_something(name):
     printed, _ = run(name)
     assert len(printed.splitlines()) > 20, printed
@@ -4010,3 +4011,26 @@ def test_the_shipped_rate_fills_every_tiers_reference_character(gem_drops_run):
         reach, needed = (int(part.split("|")[-1]) for part in row.split(" of "))
         assert reach >= needed, row
 
+
+# --------------------------------------------------------------------------
+# analyse_boss_room.py -- issue #3037
+# --------------------------------------------------------------------------
+
+def test_the_boss_room_script_puts_the_shipped_engine_back():
+    """It swaps three `Simulation` methods for its model and must restore them,
+    or every campaign run after it in this process would fight boss arenas."""
+    from cataclysm_sim.engine import Simulation
+    before = (Simulation.death_chance, Simulation._deepen_cataclysm,
+              Simulation._open_last_stand)
+    run("analyse_boss_room.py")
+    assert (Simulation.death_chance, Simulation._deepen_cataclysm,
+            Simulation._open_last_stand) == before
+
+
+def test_the_boss_room_death_rises_with_contributions_and_arenas():
+    """The two things the model exists to show: a contribution makes the fight
+    deadlier, and so does an extra arena at the same contributions."""
+    _, ns = run("analyse_boss_room.py")
+    power = scoring.PLAYER_MAX_SCORES[4]
+    assert ns["room_death"](power, 4, 4, 20) > ns["room_death"](power, 4, 4, 0)
+    assert ns["room_death"](power, 4, 4, 8) > ns["room_death"](power, 4, 3, 8)
