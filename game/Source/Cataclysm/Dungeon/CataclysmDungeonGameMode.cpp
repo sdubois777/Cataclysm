@@ -6826,7 +6826,11 @@ void ACataclysmDungeonGameMode::PlaceTheGuide()
 	Guide->bRaisedByARule = true;
 	CreaturesRaisedByARule.Add(Guide);
 	Guide->bGuidesThePlayerForTheFloorRule = true;
-	Guide->GuideDestination = CurrentFloor->ExitWorld();
+	Guide->GuideDestination = DemonicGuideGoalFor(GetWorld(), *CurrentFloor);
+	// THE GOAL CHOSEN AND HOW FAR IT IS FROM THE EXIT, issue #3005.
+	LogDemonicGuide(FString::Printf(TEXT("Demonic Guide: walks to X=%.0f Y=%.0f Z=%.0f, %.1f m from the exit"),
+									Guide->GuideDestination.X, Guide->GuideDestination.Y, Guide->GuideDestination.Z,
+									FVector::Dist(Guide->GuideDestination, CurrentFloor->ExitWorld()) / 100.0f));
 	// AT ITS SHARE OF THE PLAYER'S DEFAULT WALK UNTIL THE FIRST STEP READS THE PLAYER'S OWN. Issue #2790.
 	Guide->SetGuideWalkSpeed(ACataclysmPlayerCharacter::DefaultWalkSpeedCmPerSecond
 							 * Effects::DemonicGuideWalkShareOfPlayer);
@@ -7298,6 +7302,20 @@ void ACataclysmDungeonGameMode::LogDemonicGuide(const FString& Line)
 	UE_LOG(LogCataclysm, Log, TEXT("%s"), *Line);
 }
 
+FVector ACataclysmDungeonGameMode::DemonicGuideGoalFor(UWorld* World, const ACataclysmDungeonFloor& Floor)
+{
+	const FVector Exit = Floor.ExitWorld();
+	UNavigationSystemV1* Navigation = World ? FNavigationSystem::GetCurrent<UNavigationSystemV1>(World) : nullptr;
+	FNavLocation OnMesh;
+	if (Navigation && Navigation->GetDefaultNavDataInstance(FNavigationSystem::DontCreate)
+		&& Navigation->ProjectPointToNavigation(Exit, OnMesh,
+												FVector(DemonicGuideGoalSearchCm, DemonicGuideGoalSearchCm, 250.0f)))
+	{
+		return OnMesh.Location;
+	}
+	return Exit;
+}
+
 FString ACataclysmDungeonGameMode::DemonicGuideNavigationPhrase(UWorld* World, const FVector& Point)
 {
 	UNavigationSystemV1* Navigation = World ? FNavigationSystem::GetCurrent<UNavigationSystemV1>(World) : nullptr;
@@ -7335,7 +7353,7 @@ void ACataclysmDungeonGameMode::StepDemonicGuide(
 		// ONCE IT WAITS, IT WAITS UNTIL THE PLAYER IS BACK INSIDE ITS CHAIN, so a player who stopped is never left to
 		// chase it from outside the chain. It starts waiting beyond 15 m, as ruled in 2026-09. Issue #2790.
 		bWaits = Apart > Effects::DemonicGuideWaitsBeyondCm || (Guide->bGuideWaits && bBeyond);
-		Guide->GuideDestination = CurrentFloor->ExitWorld();
+		Guide->GuideDestination = DemonicGuideGoalFor(World, *CurrentFloor);
 		Guide->bGuideWaits = bWaits;
 
 		// THE GUIDE'S LOG, issue #3005: a line when it starts walking, waits, resumes or reaches the exit, and its

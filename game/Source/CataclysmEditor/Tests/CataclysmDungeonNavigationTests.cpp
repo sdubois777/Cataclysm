@@ -1,6 +1,8 @@
 // Copyright Stephen Dubois. All Rights Reserved.
 
 #include "Misc/AutomationTest.h"
+#include "Dungeon/CataclysmDungeonGameMode.h"
+#include "Character/CataclysmEnemyController.h"
 
 #if WITH_AUTOMATION_TESTS
 
@@ -1367,4 +1369,102 @@ bool FCataclysmCrowdDeadCreatureLeavesTest::RunTest(const FString& Parameters)
 	return true;
 }
 
+
+// ---------------------------------------------------------------------------
+// Demonic Guide's way to the exit on a real navigation mesh. Issue #3005
+// ---------------------------------------------------------------------------
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmGuideOffTheMeshTest,
+	"Cataclysm.DungeonFloor.AGuideWhoseGoalMissesTheMeshWalksTheFloorsGridInsteadOfStanding",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * The owner's play of 2026-12-02 (issue #3005): on floors 60 to 62 the guide's goal, the exit, did not land on the
+ * navigation mesh, every move request to it was refused "with and without a path", and the guide stood at the entrance
+ * for minutes. Here an Imp made the floor's guide at the entrance of a floor with a real mesh, its goal put two
+ * metres under the exit where no mesh is, thinks once: its move is accepted, on the floor's grid, and nothing is
+ * refused. Until the fix it was refused and stood. CONTROL: with its goal on the mesh it walks the mesh's path, not the
+ * grid. Prints "GUIDE OFF THE MESH".
+ */
+bool FCataclysmGuideOffTheMeshTest::RunTest(const FString& Parameters)
+{
+	using namespace CataclysmDungeonNavTest;
+
+	FNavigableFloor Setup = Build(3, ECataclysmFloorLayout::Halls);
+	if (!TestTrue(FString::Printf(TEXT("a navigable floor was set up: %s"), *Setup.Trouble), Setup.IsReady()))
+	{
+		TearDown(Setup);
+		return false;
+	}
+	FActorSpawnParameters Params;
+	Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+	const FVector Start = Setup.Floor->EntranceWorld() + FVector(0.0, 0.0, ACataclysmImpCharacter::ImpCapsuleHalfHeight + 5.0);
+	ACataclysmImpCharacter* Guide = Setup.World->SpawnActor<ACataclysmImpCharacter>(
+		ACataclysmImpCharacter::StaticClass(), Start, FRotator::ZeroRotator, Params);
+	ACataclysmEnemyController* Brain = Guide ? Cast<ACataclysmEnemyController>(Guide->GetController()) : nullptr;
+	if (!TestNotNull(TEXT("set-up: an Imp at the entrance"), Guide) || !TestNotNull(TEXT("set-up: with its brain"), Brain))
+	{
+		TearDown(Setup);
+		return false;
+	}
+	Guide->bGuidesThePlayerForTheFloorRule = true;
+
+	// OFF THE MESH, AS PLAY FOUND IT: two metres under the exit, beyond the search's 2.5 m up and down.
+	Guide->GuideDestination = Setup.Floor->ExitWorld() - FVector(0.0, 0.0, 2000.0);
+	Brain->Think();
+	const bool bOnTheGrid = Brain->IsGuideWalkingTheGrid();
+	const int32 Refused = Brain->GuideMovesRefused;
+	const UPathFollowingComponent* Following = Brain->GetPathFollowingComponent();
+	const bool bMoving = Following && Following->GetStatus() == EPathFollowingStatus::Moving;
+
+	// CONTROL: the same guide with its goal on the mesh.
+	Brain->StopMovement();
+	Guide->GuideDestination = Setup.Floor->ExitWorld();
+	Brain->Think();
+	const bool bControlOnTheGrid = Brain->IsGuideWalkingTheGrid();
+	const int32 ControlRefused = Brain->GuideMovesRefused;
+
+	AddInfo(FString::Printf(TEXT("GUIDE OFF THE MESH: on the grid %s, moving %s, refused %d; CONTROL, goal on the mesh: "
+								 "on the grid %s, refused %d"),
+							bOnTheGrid ? TEXT("yes") : TEXT("no"), bMoving ? TEXT("yes") : TEXT("no"), Refused,
+							bControlOnTheGrid ? TEXT("yes") : TEXT("no"), ControlRefused - Refused));
+	TestEqual(TEXT("**its move is not refused**"), Refused, 0);
+	TestTrue(TEXT("**it walks the floor's grid**"), bOnTheGrid);
+	TestTrue(TEXT("and is moving"), bMoving);
+	TestFalse(TEXT("CONTROL: with its goal on the mesh it walks the mesh's path, not the grid"), bControlOnTheGrid);
+	TestEqual(TEXT("CONTROL: and nothing is refused"), ControlRefused, Refused);
+	TearDown(Setup);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmGuideGoalOnTheMeshTest,
+	"Cataclysm.DungeonFloor.TheGuidesGoalIsTheMeshPointNearestTheExit",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * `ACataclysmDungeonGameMode::DemonicGuideGoalFor` (issue #3005): on a floor with a real mesh, the guide's goal lands
+ * on the mesh and is within a cell of the exit. Prints "GUIDE GOAL".
+ */
+bool FCataclysmGuideGoalOnTheMeshTest::RunTest(const FString& Parameters)
+{
+	using namespace CataclysmDungeonNavTest;
+
+	FNavigableFloor Setup = Build(3, ECataclysmFloorLayout::Halls);
+	if (!TestTrue(FString::Printf(TEXT("a navigable floor was set up: %s"), *Setup.Trouble), Setup.IsReady()))
+	{
+		TearDown(Setup);
+		return false;
+	}
+	const FVector Exit = Setup.Floor->ExitWorld();
+	const FVector Goal = ACataclysmDungeonGameMode::DemonicGuideGoalFor(Setup.World, *Setup.Floor);
+	FNavLocation Landed;
+	const bool bOnTheMesh = Setup.Navigation->ProjectPointToNavigation(Goal, Landed, FVector(10.0, 10.0, 50.0));
+	const float Apart = static_cast<float>(FVector::Dist2D(Goal, Exit));
+	AddInfo(FString::Printf(TEXT("GUIDE GOAL: %s, %.0f cm from the exit, on the mesh %s"), *Goal.ToCompactString(),
+							Apart, bOnTheMesh ? TEXT("yes") : TEXT("no")));
+	TestTrue(TEXT("**the goal lands on the mesh**"), bOnTheMesh);
+	TestTrue(TEXT("**within a cell of the exit**"), Apart <= ACataclysmDungeonGameMode::DemonicGuideGoalSearchCm);
+	TearDown(Setup);
+	return true;
+}
 #endif // WITH_AUTOMATION_TESTS

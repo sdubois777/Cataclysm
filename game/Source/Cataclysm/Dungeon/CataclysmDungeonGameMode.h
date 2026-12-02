@@ -2683,6 +2683,17 @@ public:
 	 */
 	static FString DemonicGuideNavigationPhrase(UWorld* World, const FVector& Point);
 
+	/**
+	 * Where Demonic Guide's guide walks to: the point of the navigation mesh nearest the exit, searched
+	 * `DemonicGuideGoalSearchCm` each way and 2.5 m up and down, or the exit itself when no mesh is that near or there is
+	 * none. Issue #3005: a goal that does not land on the mesh is refused by every move request, and the owner's play
+	 * of 2026-12-02 found the exit missed the mesh on floors 60 to 62.
+	 */
+	static FVector DemonicGuideGoalFor(UWorld* World, const class ACataclysmDungeonFloor& Floor);
+
+	/** How far each way the guide's goal is searched for on the mesh: a whole cell, 4 m. Issue #3005, a judgement. */
+	static constexpr float DemonicGuideGoalSearchCm = 400.0f;
+
 	/** Demonic Guide, for tests: the footprints the floor's guide leaves, or null. Issue #2862. */
 	class ACataclysmGuideFootprints* DemonicGuideFootprintsOnTheFloor() const { return DemonicGuideFootprints.Get(); }
 
