@@ -63,6 +63,55 @@ coordinating session's ruling: `CataclysmWarSkillsTests.cpp` (Impaler) and `Cata
 
 ---
 
+## 2026-12-02 — The Brand of the Aggressor nova no longer rolls the player's own critical strike against the player; a burn tick adds no Brand; the death line names the pools the killing blow met (#3017, #3016)
+
+**Affects:** `CataclysmDungeonGameMode.h` and `.cpp` (the nova's delivery, and the Brand's stack guard),
+`CataclysmCombatEvents.h` and `.cpp` (`FCataclysmHitNotice::AbsorbedByShield` and `AbsorbedByTemporary`),
+`CataclysmHitLog.h` and `.cpp` (`PoolsBefore`, and the killing blow's clause), `CataclysmPlayerCharacter.cpp` (what the
+hit log is told), and the tests in `CataclysmDungeonModifierEffectsTests.cpp` and `CataclysmHitLogTests.cpp`.
+
+**The fault**, found by the design session (docs/Proposal_Playtest_2026-12-02.md) and confirmed by reading: the Brand of
+the Aggressor's fire nova was delivered to the player with only `bIsArea` set, and the player was its instigator. So it
+rolled the PLAYER'S OWN critical strike against the player, paid the player's own retaliation back onto the player, and
+leeched for the player from damage done to themselves. Every tier 1 Demonic death in the owner's play logs of 2026-12-02
+was this nova, among them "the killing blow: 4136 from itself ... critical". #3016 ("I died even though I had full
+health") is the same blow: one critical nova can kill from full health.
+
+**The coordinating session's ruling, 2026-12-02:** give the nova the four flags the overkill explosion sets
+(`bCannotCriticallyStrike`, `bCannotBeRetaliatedAgainst`, `bCannotLeech`, `bCarriesNoWeaponSubType`); burn ticks do NOT
+count as hitting an enemy for the Brand's stacks; a test reproduces the self-crit first.
+
+**Found by reading:** a burn tick DID add a Brand stack until now: the stack guard never asked `bDamageOverTime`, and a
+tick is announced with the player as attacker. It now returns on a tick.
+
+**For #3016**: the death line already named the killing source and what landed; it now also says what the player held
+before the killing blow: "; before it: health H of M, energy shield E, absorb A".
+
+**Left for #3048**, found while doing this and filed there: Echo Chamber's self hit, the Holy Repercussions burst and the
+floor hazards' blows carried the same kind of fault.
+
+### Evidence (window w3017-w1, every figure registered before its run)
+
+1. At b761b8f1d (#3017 with the playtest branch, ef363bcd8, merged): build `Succeeded - 100 actions, 90 files
+   compiled`, 0 warning or error lines; `Cataclysm.DungeonModifierEffects.` 797 and `Cataclysm.HitLog.` 10: `807 tests
+   performed, 807 succeeded, 0 failed`.
+2. At b761b8f1d: Python `10357 passed, 10 skipped`, and the JUnit file agrees (10367 tests, 0 failures, 0 errors, 10
+   skipped); ruff `All checks passed!`.
+3. At b761b8f1d: the whole Unreal suite `6273 tests performed, 6273 succeeded, 0 failed` (the playtest window's measured
+   6267 and these 6), 67 skipped part of what they check, `Test saves: 902 written and deleted, 0 left behind`: the six
+   new tests write none, as registered from reading (their game mode is spawned, so `StartPlay` never starts the save
+   writer).
+4. **The proof, PROVED as predicted**: one call, prefix `Cataclysm.DungeonModifierEffects.+Cataclysm.HitLog.`, two
+   breaks (the nova's three flags set back to false; the damage-over-time clause of the Brand's stack guard made never
+   true). With the breaks in, 807 performed, 803 succeeded, 4 failed:
+   `TheBrandNovaNeverRollsThePlayersOwnCriticalStrike`, `TheBrandNovaProvokesNoRetaliation`,
+   `TheBrandNovaLeechesThePlayerNothing`, `ABurnTickingOnACreatureAddsNoBrand`. Restored: 807 of 807.
+
+**Not covered**: the death line's pools are not proved by a C++ guard proof (the coordinating session ruled one call);
+the two hit-log tests stand without one.
+
+---
+
 ## 2026-12-02 — The play-test batch: whole points shown, prices by the upgrade's own tier, unbuilt nodes buyable, capstone options described, cooldowns to a tenth, and the bonded elite, echoes and coffins nobody's target (#3011, #3012, #3013, #3014, #3015, #3029, #3033, #2996)
 
 **Affects:** `CataclysmEmpireMapLayout`, `CataclysmEmpireTreeLayout`, `CataclysmEmpireTree` and
