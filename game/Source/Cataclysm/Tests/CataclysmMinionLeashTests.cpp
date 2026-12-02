@@ -5,7 +5,9 @@
 #if WITH_AUTOMATION_TESTS
 
 #include "AbilitySystem/CataclysmAbilitySystemComponent.h"
+#include "AbilitySystem/CataclysmCommand.h"
 #include "AbilitySystem/CataclysmMinion.h"
+#include "AbilitySystem/CataclysmSkillEffects.h"
 #include "AbilitySystem/CataclysmMovement.h"
 #include "AbilitySystem/CataclysmRegeneration.h"
 #include "AbilitySystem/CataclysmTeams.h"
@@ -622,6 +624,214 @@ bool FCataclysmMinionLeashWalkingPlayerControlTest::RunTest(const FString&)
 	Near->RefreshWalkSpeed();
 	TestEqual(TEXT("**and it walks at 1.25 times the walk**"), Near->GetCharacterMovement()->MaxWalkSpeed, Walk * 1.25f,
 			  0.01f);
+	return true;
+}
+
+/**
+ * Issue #3039, the owner's further answer: "The minions stick with me as long as I don't use a movement ability but when
+ * they all stop to attack or wander off to attack something they lose out since I'm just rushing through the levels."
+ * The coordinating session's ruling: while the player is TRAVELLING (`ACataclysmEnemyController::IsCommanderTravelling`,
+ * travel speed above 1.1 times the walk), a minion picks from its ordinary search and from Guard the Master only what is
+ * within 10 m of the PLAYER, measured from the player. A Quarry order, a taunt and a gadget are exempt.
+ *
+ * THE PLAYER IS MADE TRAVELLING THROUGH THE REAL RECORD: sampled where it stands, put 30 m on at once as a blink puts it
+ * (and the game told so), and sampled again 1 s later, so its travel speed reads 3000 cm/s. Standing, it is sampled
+ * twice 1 s apart where it stands, 0 cm/s. The minion and the monsters are then placed relative to where the player is.
+ */
+namespace CataclysmMinionLeashTest
+{
+	/** The player travelling through the record: 30 m blinked in a 1 s step. */
+	void BlinkPlayerThirtyMetres(UWorld* World, const FTravelLeashed& Leashed)
+	{
+		UCataclysmMovement::SampleStep(Leashed.Player);
+		Leashed.MovePlayer(30.0f * M, /*bRelocated=*/true);
+		World->TimeSeconds += 1.0;
+		UCataclysmMovement::SampleStep(Leashed.Player);
+	}
+
+	/** The player standing, through the record: sampled twice, 1 s apart, where it stands. */
+	void StandPlayerOneSecond(UWorld* World, const FTravelLeashed& Leashed)
+	{
+		UCataclysmMovement::SampleStep(Leashed.Player);
+		World->TimeSeconds += 1.0;
+		UCataclysmMovement::SampleStep(Leashed.Player);
+	}
+
+	/** A point `X` and `Y` metres from where the player now stands, at the height the test stands everyone at. */
+	FVector FromPlayer(const FTravelLeashed& Leashed, float X, float Y)
+	{
+		const FVector Player = Leashed.Player->GetActorLocation();
+		return FVector(Player.X + X * M, Player.Y + Y * M, 0.0f);
+	}
+
+	/** A monster at `Where`, with health to be fought. */
+	ACataclysmEnemyCharacter* SpawnEnemyAt(UWorld* World, const FVector& Where)
+	{
+		FActorSpawnParameters Params;
+		Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+		ACataclysmEnemyCharacter* Enemy = World->SpawnActor<ACataclysmEnemyCharacter>(
+			ACataclysmEnemyCharacter::StaticClass(), Where, FRotator::ZeroRotator, Params);
+		if (Enemy)
+		{
+			Enemy->SetGenericTeamId(UCataclysmTeams::IdFor(ECataclysmTeam::Monsters));
+			Enemy->SetHealth(100000.0f);
+		}
+		return Enemy;
+	}
+
+	/** The Imp put 12 m on from the player and a monster spawned 15 m on, 3 m from the Imp. Null when not made. */
+	ACataclysmEnemyCharacter* PlaceImpAndMonster(FAutomationTestBase& Test, UWorld* World, const FTravelLeashed& Leashed)
+	{
+		Leashed.Minion->SetActorLocation(FromPlayer(Leashed, 12.0f, 0.0f));
+		ACataclysmEnemyCharacter* Enemy = SpawnEnemyAt(World, FromPlayer(Leashed, 15.0f, 0.0f));
+		Test.TestNotNull(TEXT("set-up: a monster 15 m from the player and 3 m from its Imp"), Enemy);
+		return Enemy;
+	}
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmMinionLeashTravellingIgnoresFarTest,
+	"Cataclysm.MinionLeash.WhileThePlayerTravelsAMinionLeavesAMonsterFifteenMetresFromThePlayerAndFollows",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * A travelling player, its Imp 12 m on, a monster 15 m from the player and 3 m from the Imp, well within the Imp's
+ * notice. The Imp does not choose the monster and follows its player. Before the ruling it went after the monster.
+ */
+bool FCataclysmMinionLeashTravellingIgnoresFarTest::RunTest(const FString&)
+{
+	using namespace CataclysmMinionLeashTest;
+
+	UWorld* World = MakeWorldThatHasBegunPlay();
+	ON_SCOPE_EXIT { World->DestroyWorld(false); };
+	const FTravelLeashed Leashed = SpawnTravelLeashed(*this, World, 12.0f);
+	if (!Leashed.IsComplete())
+	{
+		return false;
+	}
+	BlinkPlayerThirtyMetres(World, Leashed);
+	ACataclysmEnemyCharacter* Enemy = PlaceImpAndMonster(*this, World, Leashed);
+	if (!Enemy
+		|| !TestTrue(TEXT("set-up: the player is travelling"),
+					 ACataclysmEnemyController::IsCommanderTravelling(Leashed.Player)))
+	{
+		return false;
+	}
+
+	const ECataclysmBrainAction Action = Leashed.Brain->Think();
+	TestFalse(TEXT("set-up: 12 m off, the Imp is not walking back"), Leashed.Brain->IsReturningToCommander());
+	TestNull(TEXT("**the Imp does not choose the monster 15 m from its travelling player**"),
+			 Leashed.Brain->CurrentTarget.Get());
+	TestEqual(FString::Printf(TEXT("**and it follows its player** (%s)"), *ActionName(Action)),
+			  static_cast<int32>(Action), static_cast<int32>(ECataclysmBrainAction::Following));
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmMinionLeashStandingKeepsFarTest,
+	"Cataclysm.MinionLeash.WhileThePlayerStandsAMinionGoesAfterAMonsterFifteenMetresFromThePlayer",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/** CONTROL for the test above: the same places, the player standing. The Imp chooses the monster 3 m from it. */
+bool FCataclysmMinionLeashStandingKeepsFarTest::RunTest(const FString&)
+{
+	using namespace CataclysmMinionLeashTest;
+
+	UWorld* World = MakeWorldThatHasBegunPlay();
+	ON_SCOPE_EXIT { World->DestroyWorld(false); };
+	const FTravelLeashed Leashed = SpawnTravelLeashed(*this, World, 12.0f);
+	if (!Leashed.IsComplete())
+	{
+		return false;
+	}
+	StandPlayerOneSecond(World, Leashed);
+	ACataclysmEnemyCharacter* Enemy = PlaceImpAndMonster(*this, World, Leashed);
+	if (!Enemy
+		|| !TestFalse(TEXT("set-up: the player is not travelling"),
+					  ACataclysmEnemyController::IsCommanderTravelling(Leashed.Player)))
+	{
+		return false;
+	}
+
+	Leashed.Brain->Think();
+	TestTrue(TEXT("**with its player standing, the Imp goes after the monster 3 m from it**"),
+			 Leashed.Brain->CurrentTarget.Get() == Enemy);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmMinionLeashTravellingPicksNearPlayerTest,
+	"Cataclysm.MinionLeash.WhileThePlayerTravelsAMinionPicksAMonsterEightMetresFromThePlayerNotOneTwelve",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * A travelling player, its Imp 10 m on, monster A 12 m on (2 m from the Imp, 12 m from the player) and monster B 8 m to
+ * the side of the player (8 m from it, about 12.8 m from the Imp). The Imp chooses B, within 10 m of the player, and not
+ * A, the nearer to the Imp. Before the ruling it chose A, nearest to itself.
+ */
+bool FCataclysmMinionLeashTravellingPicksNearPlayerTest::RunTest(const FString&)
+{
+	using namespace CataclysmMinionLeashTest;
+
+	UWorld* World = MakeWorldThatHasBegunPlay();
+	ON_SCOPE_EXIT { World->DestroyWorld(false); };
+	const FTravelLeashed Leashed = SpawnTravelLeashed(*this, World, 12.0f);
+	if (!Leashed.IsComplete())
+	{
+		return false;
+	}
+	BlinkPlayerThirtyMetres(World, Leashed);
+	Leashed.Minion->SetActorLocation(FromPlayer(Leashed, 10.0f, 0.0f));
+	ACataclysmEnemyCharacter* Far = SpawnEnemyAt(World, FromPlayer(Leashed, 12.0f, 0.0f));
+	ACataclysmEnemyCharacter* Near = SpawnEnemyAt(World, FromPlayer(Leashed, 0.0f, 8.0f));
+	if (!TestNotNull(TEXT("set-up: monster A, 12 m from the player"), Far)
+		|| !TestNotNull(TEXT("set-up: monster B, 8 m from the player"), Near)
+		|| !TestTrue(TEXT("set-up: the player is travelling"),
+					 ACataclysmEnemyController::IsCommanderTravelling(Leashed.Player)))
+	{
+		return false;
+	}
+
+	const AActor* Chosen = Leashed.Brain->ChooseTarget();
+	TestFalse(TEXT("**the Imp does not choose monster A, 12 m from its travelling player, though A is 2 m from it**"),
+			  Chosen == Far);
+	TestTrue(TEXT("**it chooses monster B, 8 m from the player**"), Chosen == Near);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmMinionLeashTravellingQuarryTest,
+	"Cataclysm.MinionLeash.WhileThePlayerTravelsAQuarryFifteenMetresFromThePlayerIsStillObeyed",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * The exemption. A travelling player, its Imp 12 m on, a monster 15 m on that the player marked as its Quarry. The Imp
+ * chooses the marked monster: the player chose it, so the 10 m limit does not apply to it.
+ */
+bool FCataclysmMinionLeashTravellingQuarryTest::RunTest(const FString&)
+{
+	using namespace CataclysmMinionLeashTest;
+
+	UWorld* World = MakeWorldThatHasBegunPlay();
+	ON_SCOPE_EXIT { World->DestroyWorld(false); };
+	const FTravelLeashed Leashed = SpawnTravelLeashed(*this, World, 12.0f);
+	if (!Leashed.IsComplete())
+	{
+		return false;
+	}
+	BlinkPlayerThirtyMetres(World, Leashed);
+	ACataclysmEnemyCharacter* Enemy = PlaceImpAndMonster(*this, World, Leashed);
+	if (!Enemy
+		|| !TestTrue(TEXT("set-up: the player is travelling"),
+					 ACataclysmEnemyController::IsCommanderTravelling(Leashed.Player))
+		|| !TestTrue(TEXT("set-up: the player's Quarry mark lands on the monster"),
+					 UCataclysmSkillEffects::ApplyNamedEffect(Leashed.Player, Enemy, UCataclysmCommand::QuarryTag(),
+															  /*DurationSeconds=*/12.0f, /*Magnitude=*/0.0f, NAME_None))
+		|| !TestTrue(TEXT("set-up: and the Imp is ordered onto it"),
+					 UCataclysmCommand::OrderedTargetFor(Leashed.Minion) == Enemy))
+	{
+		return false;
+	}
+
+	Leashed.Brain->Think();
+	TestTrue(TEXT("**the Imp goes after its player's Quarry, 15 m from the travelling player**"),
+			 Leashed.Brain->CurrentTarget.Get() == Enemy);
 	return true;
 }
 

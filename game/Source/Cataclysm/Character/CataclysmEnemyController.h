@@ -763,6 +763,10 @@ public:
 	 * SEARCHED FROM UCataclysmTargetCandidates's LISTS, NOT A PHYSICS SPHERE,
 	 * since issue #1547. They list Madness beside the sides for the reason above:
 	 * a maddened creature is a target for its own side as well.
+	 *
+	 * WHILE ITS COMMANDER IS TRAVELLING (`IsCommanderTravelling`), a follower that walks takes from Guard the Master and
+	 * from the search only what is within `LeashResumeCm` of the commander, the search then made from the commander.
+	 * A taunt, a Quarry order and a gadget are exempt. Issue #3039.
 	 */
 	UFUNCTION(BlueprintCallable, Category = "Cataclysm|AI")
 	AActor* ChooseTarget() const;
@@ -811,6 +815,22 @@ public:
 	 * with no ability system of this project's, which nothing then samples. Issue #3039.
 	 */
 	static float CommanderTravelSpeedCmPerSecond(const AActor* Commander);
+
+	/** The share of its walk a commander must travel above to be travelling: `Cataclysm.MinionLeash.TravelThresholdShare`, 1.1. */
+	static float LeashTravelThresholdShare();
+
+	/**
+	 * Whether `Commander` is TRAVELLING: its travel speed (`CommanderTravelSpeedCmPerSecond`) above
+	 * `LeashTravelThresholdShare` times its walking speed now. False for a commander that is not a walking character.
+	 * Issue #3039, the coordinating session's ruling: ONE predicate for both things it decides, so they cannot disagree.
+	 * While it holds, a commanded follower walks at `LeashReturnSpeedShare` of the travel speed
+	 * (`UCataclysmCommand::CommandedWalkSpeedCmPerSecond`), and a follower that walks picks from its ordinary search and
+	 * from Guard the Master only what stands within `LeashResumeCm` of the commander (`ChooseTarget`).
+	 *
+	 * THE MARGIN IS FOR MEASUREMENT, NOT DESIGN: a player walking at its walking speed measures about its walk, and a
+	 * strict "above the walk" would flip on noise. 1.1 is the coordinating session's figure.
+	 */
+	static bool IsCommanderTravelling(const AActor* Commander);
 
 	/**
 	 * How many times this brain, guiding the player for the floor rule, was refused a move to the exit with and without

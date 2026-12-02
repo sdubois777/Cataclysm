@@ -369,11 +369,34 @@ AActor* ACataclysmEnemyController::ChooseTarget() const
 		return Ordered;
 	}
 
+	// WHILE ITS COMMANDER IS TRAVELLING, A FOLLOWER THAT WALKS FIGHTS ONLY WHAT IS NEAR THE COMMANDER. Issue #3039, the
+	// owner: "when they all stop to attack or wander off to attack something they lose out since I'm just rushing through
+	// the levels". The coordinating session's ruling: while `IsCommanderTravelling`, Guard the Master's last attacker and
+	// the ordinary search below take only what is within `LeashResumeCm` of the COMMANDER, measured from the commander.
+	// BELOW THE TAUNT AND THE QUARRY ORDER, which are exempt: an enemy forces the one and the player chose the other. A
+	// gadget, which stays where it is put, is exempt too. Null for every creature nobody commands, which is every monster.
+	const AActor* TravellingCommander = nullptr;
+	if (!Driven->StaysWhereItIsPut())
+	{
+		const AActor* Commander = UCataclysmCommand::CommanderOf(Driven);
+		if (IsValid(Commander) && IsCommanderTravelling(Commander))
+		{
+			TravellingCommander = Commander;
+		}
+	}
+
 	// AND, WHERE THE COMMANDER HOLDS GUARD THE MASTER, THE LAST ENEMY THAT HIT THE COMMANDER: the Death trees' slice
-	// C6e (2026-11-25), as planned, after a Quarry order and before everything below. Null for everything else.
+	// C6e (2026-11-25), as planned, after a Quarry order and before everything below. Null for everything else. While
+	// the commander travels, only one within `LeashResumeCm` of it, centre to centre; one further off falls through to
+	// the search, which is held to the same distance.
 	if (AActor* LastAttacker = UCataclysmCommand::CommandersLastAttackerFor(Driven))
 	{
-		return LastAttacker;
+		if (!TravellingCommander
+			|| FVector::Dist2D(LastAttacker->GetActorLocation(), TravellingCommander->GetActorLocation())
+				<= LeashResumeCm())
+		{
+			return LastAttacker;
+		}
 	}
 
 	// AND A GADGET WHOSE SUMMONER'S ROW SAYS SO TAKES THE ENEMY WITH THE MOST HEALTH WITHIN ITS REACH. Ruled
@@ -432,10 +455,14 @@ AActor* ACataclysmEnemyController::ChooseTarget() const
 	// `Exclusive/GameThread/EnemyTargetSearch`, the figure the sphere was measured
 	// by, so captures from before and after the change compare directly.
 	CSV_SCOPED_TIMING_STAT_EXCLUSIVE(EnemyTargetSearch);
+	// FROM THE COMMANDER, AND ONLY `LeashResumeCm` OUT, WHILE IT TRAVELS (issue #3039, above): the nearest hostile to the
+	// commander within that distance, as the search measures it. From the follower, as far as it notices, otherwise.
+	const FVector SearchFrom = TravellingCommander ? TravellingCommander->GetActorLocation() : Driven->GetActorLocation();
+	const float SearchCm = TravellingCommander ? LeashResumeCm() : Sight;
 	AActor* Nearest = nullptr;
 	if (UCataclysmTargetCandidates* Candidates = UCataclysmTargetCandidates::In(GetWorld()))
 	{
-		Nearest = Candidates->NearestHostile(Driven, Driven->GetActorLocation(), Sight);
+		Nearest = Candidates->NearestHostile(Driven, SearchFrom, SearchCm);
 	}
 	else
 	{
@@ -447,7 +474,7 @@ AActor* ACataclysmEnemyController::ChooseTarget() const
 		// #2553). Left so deliberately: no test's world reaches this route, so a
 		// filter here could not be shown to work, and a preview is not play.
 		const TArray<AActor*> Nearby = UCataclysmTargeting::FindEnemiesInSphere(
-			GetWorld(), Driven, Driven->GetActorLocation(), Sight, /*MaxTargets=*/1);
+			GetWorld(), Driven, SearchFrom, SearchCm, /*MaxTargets=*/1);
 
 		Nearest = Nearby.IsEmpty() ? nullptr : Nearby[0];
 	}
@@ -1868,6 +1895,12 @@ static TAutoConsoleVariable<float> CVarMinionLeashTravelWindowSeconds(
 	TEXT("The seconds over which a commander's travel speed, blinks and dashes included, is measured for the minion "
 		 "leash. The coordinating session's figure, issue #3039."),
 	ECVF_Default);
+static TAutoConsoleVariable<float> CVarMinionLeashTravelThresholdShare(
+	TEXT("Cataclysm.MinionLeash.TravelThresholdShare"), 1.1f,
+	TEXT("A commander is travelling while its travel speed over Cataclysm.MinionLeash.TravelWindowSeconds is above this "
+		 "share of its walking speed: its followers then walk at the leash's return share of that travel speed and fight "
+		 "only what is within Cataclysm.MinionLeash.ResumeMetres of it. The coordinating session's figure, issue #3039."),
+	ECVF_Default);
 
 float ACataclysmEnemyController::LeashReturnSpeedShare()
 {
@@ -1886,6 +1919,23 @@ float ACataclysmEnemyController::CommanderTravelSpeedCmPerSecond(const AActor* C
 	const UCataclysmAbilitySystemComponent* Abilities =
 		Cast<const UCataclysmAbilitySystemComponent>(UCataclysmTargeting::AbilitySystemOf(Commander));
 	return Abilities ? Abilities->TravelSpeedCmPerSecond(LeashTravelWindowSeconds()) : 0.0f;
+}
+
+float ACataclysmEnemyController::LeashTravelThresholdShare()
+{
+	return FMath::Max(0.0f, CVarMinionLeashTravelThresholdShare.GetValueOnAnyThread());
+}
+
+bool ACataclysmEnemyController::IsCommanderTravelling(const AActor* Commander)
+{
+	// A COMMANDER THAT IS NOT A WALKING CHARACTER HAS NO WALK TO COMPARE AGAINST, so it is never travelling.
+	const ACharacter* Walker = Cast<const ACharacter>(Commander);
+	const UCharacterMovementComponent* Movement = Walker ? Walker->GetCharacterMovement() : nullptr;
+	if (!Movement || Movement->MaxWalkSpeed <= 0.0f)
+	{
+		return false;
+	}
+	return CommanderTravelSpeedCmPerSecond(Commander) > LeashTravelThresholdShare() * Movement->MaxWalkSpeed;
 }
 
 float ACataclysmEnemyController::LeashBreakCm()
