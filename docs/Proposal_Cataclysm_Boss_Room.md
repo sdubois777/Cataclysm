@@ -1,9 +1,10 @@
 # Proposal: the Cataclysm dungeon as a boss room per active Cataclysm
 
-**Status: a proposal for the project owner, not a decision.** Nothing here is
-built, and nothing here changes `docs/Cataclysm_GDD_v2.md` until the owner rules.
-**Every number in this document is a proposal or a measurement of a scratch
-model, and says which.** Issue
+**Status: the owner has ruled on the shape (2026-12-02, below); nothing is built
+yet, and `docs/Cataclysm_GDD_v2.md` is not changed by this file.** **Every number
+in this document is a proposal or a measurement, and says which.** The
+measurements of the final fight come from `sim/analyse_boss_room.py`, a model of
+this proposal laid over the shipped simulation. Issue
 [#3037](https://github.com/sdubois777/Cataclysm/issues/3037); it interacts with
 [#3034](https://github.com/sdubois777/Cataclysm/issues/3034) (a death in the
 Cataclysm dungeon does not end the run in the game).
@@ -30,11 +31,28 @@ case of multiple cataclysms, 1 floor per boss", with dungeons beaten or consumed
 giving "the boss health/damage/etc. Maybe a different stat based on what type of
 dungeon contributed." This proposal is that lean with the details filled in.
 
-**The one decision this needs from the owner before anything else:** a single
-fight is a flatter function of the player's power than 130 floors are, so the
-boss room cannot keep both today's campaign win rate and today's "16% to 21%
-death at the tier's ceiling" rule with one setting. See "The trade-off the owner
-has to rule on" below.
+## The owner's rulings, 2026-12-02
+
+Relayed by the coordinating session; the owner's answers verbatim, the
+coordinating session's rulings marked as its own.
+
+| Question | Ruling |
+|---|---|
+| Keep today's campaign win rate, or keep the 16% to 21% death at a tier's ceiling? | Owner: **"Keep today's win rate"**. The "Final Fight Is Never Safe" band of 16% to 21% is replaced: a player at the tier's ceiling now dies in about a third of attempts at tier 1, and more at higher tiers (the tuned figures below) |
+| How many arenas? | Owner: **"One per active Cataclysm (Rec.)"**. Eight at tier 8 |
+| When to build the lost-run path (#3034)? | Owner: **"With the boss room (Rec.)"**. Not before |
+| Loot, once the floors are gone | Owner: **"Bosses drop more (Rec.)"**. Measured and proposed in "What the 100 to 150 floors drop today" below |
+| Cow Level | Coordinating session: **makes the boss richer, not harder**, as proposed |
+| Leaving between arenas | Coordinating session: **the door seals at the first arena**, as proposed |
+
+**What "keep today's win rate" gives up, stated plainly.** Today a player at the
+very top of their tier dies in one Cataclysm dungeon attempt in five or six. With
+the tuned constants below, that player dies in 32% of attempts at tier 1 and in
+71% at tier 8 against the earned boss, because every extra arena adds risk and
+the earlier arenas had to be made harder to keep the tier ladder falling. The
+ceiling player is a measuring point, not a common player: most of the time a
+player is below the ceiling, and for them the campaign win rates below are what
+they meet.
 
 ## What exists today
 
@@ -245,7 +263,7 @@ existing terms become contributions instead of floors, at the same counts:
 | +5 floors per dungeon absorbed | 5 contributions of that dungeon's sub-type, to its sender's boss |
 | +4 floors per city already lost | 4 contributions per city, spread as the flat 25 are |
 | Power x (1 + 0.05 x cities lost) | Unchanged |
-| Depth limit 110 to 250 floors from tier 2 | **A contribution limit: the old floor limit less 100** (10 at tier 2, 20, 25, 56, 88, 119, 150 at tier 8). A direct translation. **Measured below: it makes tiers 4 to 8 far easier and must be re-tuned** |
+| Depth limit 110 to 250 floors from tier 2 | **A contribution limit by tier, measured** (below): 10, 20, 25 at tiers 2 to 4 (the old floor limit less 100), and 28, 44, 60, 75 at tiers 5 to 8 (half of that). None at tier 1, which had no floor limit |
 | Takes none of the earned growth | Unchanged |
 
 The game has no Last Stand yet (issue #43), so this is the shape it would be
@@ -253,16 +271,15 @@ built in, not a change to built code.
 
 ## The run-failure rule (#3034)
 
-**Recommendation: keep the written rule. A death in any arena of the Cataclysm
-dungeon, or of the Last Stand, ends the run as failed.** It is the design today
-("It is one run in five, not one attempt in five ... There is no retry") and
-the simulation already does it (`engine.py` lines 1934-1938). The boss room
-makes it fairer than it is today: the run is decided by one fight the player can
-see coming, not by a death on floor 117 of 130.
+**A death in any arena of the Cataclysm dungeon, or of the Last Stand, ends the
+run as failed.** It is the design today ("It is one run in five, not one attempt
+in five ... There is no retry") and the simulation already does it (`engine.py`
+lines 1934-1938). **The owner ruled on 2026-12-02 that it is built with the boss
+room, not before** ("With the boss room (Rec.)").
 
 **What the game is missing is larger than one line.** No code ends a run as
 lost: there is no counterpart of `BeginTheRunAfterAWin` for a loss, and the
-capital falling does not end a run either. So #3034 needs three things:
+capital falling does not end a run either. So the boss-room build needs:
 
 1. A lost-run path: the run's empire is discarded and the next run begins at the
    same tier against the same Cataclysms (section "Ending a Run").
@@ -272,94 +289,152 @@ capital falling does not end a run either. So #3034 needs three things:
    is replaced by one that finds the run ended.
 3. The capital falling (the Last Stand's trigger) is #43's.
 
-**Recommended order:** build the lost-run path (item 1) now, because the run's
-other ending needs it anyway; wire the Cataclysm-dungeon death to it (item 2)
-in the same change as the boss room. Wiring it now, against today's 130-floor
-dungeon, would end the owner's play-test runs after two hours of walking, for a
-dungeon this proposal replaces. **Open question 1** asks the owner to choose.
+## How hard the fight is: the tuned constants
 
-## The trade-off the owner has to rule on
+### The model
 
-A scratch version of the simulation (`Simulation.death_chance` replaced for
-Cataclysm dungeons only; not committed) models each arena's death chance as
-0.010 x M x (D - 1), where D is today's Overwhelm damage multiplier against a
-125-floor Cataclysm boss times 1.02 per contribution, and M is the new constant.
-Earlier arenas use M = 1.5 (they are the Boss rung and mostly a warm-up in this
-model). One day per arena. Everything else is the simulation's default.
+`sim/analyse_boss_room.py` replaces, for Cataclysm-type dungeons only, the
+simulation's death chance and walk; everything else is the shipped engine. Each
+arena's death chance is `min(0.95, 0.01 x M x (D - 1))`, where `D` is today's
+Overwhelm damage multiplier against the last-floor boss of a 125-floor Cataclysm
+dungeon times 1.02 per contribution (the contributions spread evenly over the
+arenas), and `M` is the arena's risk constant. The walk is one day per arena.
+**The model cannot tell health from damage from armour; it sees only the size of
+each contribution.** Its figures are for the size of the fight, not for the
+sub-type table.
 
-**At the tier's ceiling**, with each tier's average contribution count (9 at
-tier 1, 4 to 4.5 above it, from the runs above):
+### Why the constants had to change: what was measured before the ruling
 
-| M | T1 | T2 | T3 | T4 | T5 | T6 | T7 | T8 |
-|---|---|---|---|---|---|---|---|---|
-| 16 | 19.2% | 16.4% | 17.3% | 18.7% | 19.6% | 20.6% | 22.0% | 22.8% |
-| 16, no contributions | 13.4% | 15.1% | 16.4% | 18.0% | 19.0% | 20.1% | 21.5% | 22.3% |
-| 30 | 36.0% | 29.7% | 30.4% | 32.0% | 32.6% | 33.5% | 34.9% | 35.5% |
+About seven tenths of today's run-ending risk at a tier's ceiling is the walk, not
+the boss (the table under "The simulation" above). So one constant cannot keep
+both today's campaign win rate and the 16% to 21% ceiling band. Measured before
+the ruling, tier 1, no tree, `triage`, 1,000 campaigns: **today 40.0% won; boss
+room with M = 16, 67.4% (ceiling death 19%); with M = 30, 41.6% (ceiling death
+36%)**. The owner chose today's win rate.
 
-With M = 16, tiers 7 and 8 sit 1 to 2 points above the 21% band because seven
-lesser arenas each add a little risk; a lesser-arena constant of 1.0 rather than
-1.5 would bring them in. That is a tuning detail, not a design question.
+The first translation of the Last Stand (limits of the old floor limit less 100
+at every tier, earlier arenas at M = 1.5) made the high tiers far easier:
+Explorer, 500 campaigns, tier 4 from 17.6% won to 35.4% at M = 30, tier 8 from
+1.8% to 10.4%. That broke the ladder the owner ruled on 2026-10-30.
 
-**Over campaigns** (tier 1, `triage` policy, 1,000 campaigns each for no tree,
-500 for Explorer):
+### The tuned constants (proposal, measured)
 
-| Tree | Today: won | Boss room, M = 16: won | Boss room, M = 30: won |
+| Constant | Value |
+|---|---|
+| Final arena risk M | **27** at every tier |
+| Earlier arenas' risk | **25 at tier 2** (one earlier arena), **15 at tiers 3 to 8** |
+| Danger per contribution | +2% |
+| Last Stand contribution limit | 10, 20, 25, 28, 44, 60, 75 at tiers 2 to 8; none at tier 1 |
+| Walk | 1 day per arena |
+
+**Measured 2026-12-02**, the 2026-10-30 ladder's world (`analyse_surge_cadence.py`'s
+settings at the shipped cadence: 12 opening dungeons then 8 every 90 days,
+escalation 0.10, crafts of 12 days for 0.04), the Explorer as designed, the
+`chase_quests` policy, the bottom of each tier (`power_start_frac` 0.0), seeds
+0 to 999 for both columns:
+
+| Tier | Today: won | Boss rooms: won | Of which through the Last Stand (today / rooms) |
 |---|---|---|---|
-| None | 40.0% (Last Stand in 29.9%, 12.9 cities lost, 293 days) | 67.4% (no Last Stand, 1.6 cities lost, 160 days) | 41.6% |
-| Explorer, as designed | 48.4% (387 days, 2.8 cities lost) | 72.4% (356 days, 2.0 cities lost) | 44.0% |
+| 1 | 47.8% | 46.3% | 0.1% / 0.1% |
+| 2 | 34.6% | 37.6% | 6.4% / 1.8% |
+| 3 | 30.6% | 28.5% | 18.9% / 13.6% |
+| 4 | 21.3% | 17.6% | 18.3% / 14.7% |
+| 5 | 10.2% | 10.4% | 10.2% / 10.4% |
+| 6 | 5.6% | 5.9% | 5.6% / 5.9% |
+| 7 | 3.8% | 4.4% | 3.8% / 4.4% |
+| 8 | 1.7% | 1.8% | 1.7% / 1.8% |
 
-**At tiers 4 and 8 the Last Stand is the usual ending, and the boss-room model
-makes it far easier.** Explorer tree, as designed, 500 campaigns each:
+**What the table says.** With the boss rooms, wins fall at every step from tier 1
+to tier 8, and tier 8 is won 1.8% of the time: both parts of the 2026-10-30
+ruling hold, as they do today. With 1,000 campaigns a figure near
+40% is known to about plus or minus 3 points and one near 5% to about 1.4, so the
+steps from tier 6 to tier 8 are inside the noise, as they were on 2026-10-30.
 
-| Tier | Today: won | Boss room, M = 16 | Boss room, M = 30 | Last Stand reached (today / room) |
-|---|---|---|---|---|
-| 4 | 17.6% | 63.0% | 35.4% | 79.0% / 71.6% |
-| 8 | 1.8% | 37.8% | 10.4% | 100% / 100% |
+**The no-tree player under `triage` at tier 1** (the setting the owner's
+"keep today's win rate" was shown on): today 40.0%, boss rooms with these
+constants 46.6% (1,000 campaigns). M = 30 kept it at 41.6% but left the
+Explorer's tier 1 at about 40% against today's 47.8%, and tier 2 above tier 1.
+**Judgement:** 27 holds the Explorer's ladder, which is the one the owner ruled
+on, at the cost of 6.6 points at tier 1 for the no-tree player.
 
-Today a tier 8 Last Stand is 250 floors to walk. The model replaces it with
-eight arenas and at most 150 contributions (the translation in the Last Stand
-table above), and the run is won about twenty times as often at M = 16. **The
-owner ruled the tier ladder on 2026-10-30** ("Falling wins", "Wins fall every
-tier": a few percent at tier 8). **The straight translation of the Last Stand's
-floors into contributions does not keep that ruling**, at either M. The Last
-Stand's contribution constants (the flat 25, 5 per absorbed dungeon, 4 per
-fallen city, the limits by tier) and its share of the lesser arenas' risk must
-be measured again against the ladder before anything is built. That is
-simulation work this proposal has not done.
+**What a player at the tier's ceiling meets** (the earned boss, 9 contributions
+at tier 1 and 4 above): death 32.4%, 40.6%, 42.4%, 50.2%, 56.0%, 61.4%, 67.0%,
+70.7% at tiers 1 to 8. This is the cost of "keep today's win rate" with one
+arena per active Cataclysm. At tiers 5 to 8 the earned boss is rarely the
+ending: the Last Stand is reached in 99.9% to 100% of these campaigns.
 
-**What the table says.** With M = 16 the ceiling death chance stays in the
-design's 16% to 21% band, and the tier 1 win rate rises from 40% to 67% with no
-tree. With M = 30 the tier 1 win rate stays where it is, and a player at the
-ceiling dies in about a third of attempts. They differ because 130 floors of
-per-floor risk punish a player below the ceiling far more than one fight does.
+**Why the campaigns change length.** Today the earned dungeon costs about 134
+days to walk with no tree, and the empire falls apart during it: 29.9% of those
+no-tree tier 1 campaigns reach the Last Stand. With boss rooms a no-tree tier 1
+campaign ends about 130 days sooner and loses 11 fewer cities (measured before
+the ruling at M = 16; the walk does not depend on M).
 
-**Why the campaigns shorten with no tree.** Today the earned dungeon costs about
-134 days to walk with no tree, and the empire falls apart during it: 29.9% of
-those campaigns reach the Last Stand. With the boss room the run ends about 130
-days sooner and loses 11 fewer cities. That is the owner's complaint showing up
-in the numbers.
+**How to repeat it:** `CATACLYSM_BOSS_ROOM_TRIALS=1000 python sim/analyse_boss_room.py`
+prints both columns of the table and the ceiling figures.
 
-**The model's limit, stated first when these figures are quoted:** the
-simulation cannot tell health from damage from armour; it sees only the size of
-each contribution. These are figures for the size, not for the sub-type table.
+## What the 100 to 150 floors drop today, and what the bosses should drop
 
-**Recommendation, a judgement:** M = 16 and keep the ceiling band, accepting a
-higher tier 1 win rate, because the band is a written design rule ("The Final
-Fight Is Never Safe") and the tier 1 win rate was a measurement the owner
-accepted, not a target. **Then, before building, re-tune the Last Stand's
-contribution constants in the simulation until the tier ladder the owner ruled
-on 2026-10-30 holds again**, because the measurement above shows the straight
-translation breaks it.
+**The owner ruled on 2026-12-02: "Bosses drop more (Rec.)".**
+
+**Measured** (scratch script over `sim/cataclysm_sim/loot.py`, not committed): a
+floor holds about 236 creatures (0.24 per walkable cell,
+`CataclysmFloorPopulation.h` line 226, times a mean of 985 walkable cells over 200
+floors from the Python re-implementation of the floor generator described in
+`docs/Proposal_Playtest_2026-12-02.md`, section 4; the design document's drop
+section quotes "a tier 1 floor of about 258 creatures"). Their rarities follow
+the spawn weights (Common 0.6, Elite 0.2, Legendary 0.15, Herald 0.04, Boss
+0.01); each kill drops its rarity's expected gear count (`ENEMY_GEAR_DROPS`) at
+its rarity's magic find (`ENEMY_MAGIC_FIND`), with the tier's rarity distribution
+(`loot.rarity_distribution`). Loot quantity 100, no player magic find, 125 floors.
+**The owner's logs show about 45% of a floor's creatures killed** (68 to 139
+deaths a floor in ordinary dungeons).
+
+| Tier | Gear from 125 floors, every creature killed | Of which the tier's highest droppable rarity | That rarity at 45% killed | The Cataclysm Boss's own 6 drops, that rarity | The boss's next-tier piece |
+|---|---|---|---|---|---|
+| 1 | 7,036 | Masterful 165.5 | 74.5 | 0.32 | Legendary |
+| 2 | 7,036 | Legendary 25.4 | 11.4 | 0.06 | Mythical |
+| 3 | 7,036 | Mythical 6.4 | 2.9 | 0.02 | Ascendant |
+| 4 | 7,036 | Ascendant 1.7 | 0.8 | 0.01 | Cataclysmic |
+| 5 | 7,036 | Cataclysmic 0.5 | 0.2 | 0.00 | Cataclysmic |
+| 6 | 7,036 | Cataclysmic 0.9 | 0.4 | 0.00 | Cataclysmic |
+| 7 | 7,036 | Cataclysmic 1.7 | 0.7 | 0.01 | Cataclysmic |
+| 8 | 7,036 | Cataclysmic 1.5 | 0.7 | 0.01 | Cataclysmic |
+
+Crafting materials: 3,516 from 125 floors with every creature killed, 1,582 at
+45% (`ENEMY_MATERIAL_DROPS`, the same mix). Gold was not measured; see the open
+questions.
+
+**What the table says.** The floors drop about a thousand times the boss's
+items, almost all at the bottom rarities. Matching the count is not workable
+(thousands of items from one kill). What the floors give that a player keeps is
+their top rarity: about 75 Masterful items at tier 1, 11 Legendary at tier 2, 3
+Mythical at tier 3, and less than one item a run above that.
+
+### Recommendation (proposal)
+
+**The last arena's boss drops a hoard, on top of its ordinary drops and its
+next-tier piece:**
+
+1. **Gear: the tier's highest droppable rarity, as many as the floors gave at
+   45% killed, rounded, at least 1**: 75 at tier 1, 11 at tier 2, 3 at tier 3,
+   and 1 at tiers 4 to 8. Lower rarities are not replaced.
+2. **Materials: 1,580**, at the floors' tier mix.
+3. **The +2% item quantity per contribution** applies to the hoard as well, so
+   a boss strengthened by the player's clears still pays more.
+
+**Judgement:** "pay roughly the same" is read as "the same count of the items a
+player keeps". The 45% is from one set of logs.
 
 ## What changes, if approved
 
 ### The design document
 
-- Sections "Last Stand", "The Final Fight Is Never Safe", "Dungeon Basics"
-  (the floor-growth bullets), the Dungeon Types table's Cataclysm row, "How many
-  Cataclysms must be finished" (its last paragraph on depth), and the Cataclysm
-  Boss drop paragraph: floors replaced by arenas and contributions.
-- A `docs/DECISIONS.md` entry with the sources above and the owner's ruling.
+- Sections "Last Stand", "The Final Fight Is Never Safe" (the 16% to 21% band is
+  replaced by the ceiling figures above), "Dungeon Basics" (the floor-growth
+  bullets), the Dungeon Types table's Cataclysm row, "How many Cataclysms must
+  be finished" (its last paragraph on depth), and the Cataclysm Boss drop
+  paragraph: floors replaced by arenas, contributions and the hoard.
+- A `docs/DECISIONS.md` entry with the sources above and the owner's rulings.
 
 ### The game (C++)
 
@@ -376,6 +451,8 @@ translation breaks it.
   `CataclysmFloorBrief.cpp` and `CataclysmFloorPopulation.cpp` get an arena
   floor kind.
 - The lost-run path and the death wiring from the #3034 section.
+- The hoard drop beside the next-tier piece (`CataclysmDroppedItem.cpp` lines
+  865-882).
 - The empire map marker (`CataclysmEmpireMapLayout.cpp` lines 323-328 and
   656-791) lists each arena's boss and its contributions.
 - Unreal test groups that pin today's behaviour and would be rewritten:
@@ -385,9 +462,9 @@ translation breaks it.
 
 ### The simulation
 
-- `combat.py`: a boss-room death chance beside `death_chance`, with the new
-  constant M (`TuningConfig.boss_room_risk_multiplier`, proposal 16) and the
-  lesser arenas' constant (proposal 1.5).
+- `combat.py`: a boss-room death chance beside `death_chance`, from
+  `sim/analyse_boss_room.py`'s `room_death`, with the constants in the table
+  above moved into `TuningConfig`.
 - `engine.py`: `_deepen_cataclysm` counts contributions by sender and sub-type
   rather than floors; `_open_last_stand` produces contributions with the limit
   table above; the walk is one day per arena.
@@ -400,21 +477,16 @@ translation breaks it.
   `test_power_threshold.py`; in `tools/tests`, `test_surge_port.py`
   (`TestTheEarnedBossDungeon`) and `test_the_last_stand_figures_are_consistent.py`.
 
-## Open questions for the owner
+## Open questions
 
-1. **#3034's order:** wire "a death ends the run" now, against today's 130-floor
-   dungeon, or together with the boss room? (Recommended: together; build the
-   lost-run path now.)
-2. **The trade-off:** keep the 16% to 21% ceiling band (M = 16, tier 1 wins
-   rise to about 67% with no tree) or keep today's win rate (M = 30, a ceiling
-   player dies in about a third of attempts)? (Recommended: keep the band.)
-3. **Cow Level:** should it make the boss richer instead of harder, as proposed,
-   or raise a statistic like the others?
-4. **Loot:** removing 100 to 150 floors removes their drops. Is the +2% item
-   quantity per contribution, and the next-tier piece, enough, or should the
-   bosses drop more?
-5. **Tier 8's eight arenas:** is eight fights in a row right, or should the
-   count stop lower (for example at the number of Cataclysms whose quests were
-   finished, 1 to 4)?
-6. **Leaving:** may the player leave between arenas, giving up the attempt
-   without failing the run? (Proposed: no; the door seals at the first arena.)
+1. **Tier 1's hoard:** 75 Masterful items is a pile, not a drop. Fewer items at
+   the next rarity up instead?
+2. **Gold:** does gold found in the last dungeon matter, when the run ends with
+   the fight and section II says a run's end keeps the character, not the
+   empire? If it does, the hoard needs a gold line too.
+3. **The ceiling death at high tiers** (61% to 71% at tiers 6 to 8 against the
+   earned boss) follows from "keep today's win rate" and eight arenas. Accept, or
+   lower the earlier arenas there and take the ladder from the Last Stand limits
+   alone?
+4. **The no-tree tier 1 win rate** rises from 40.0% to 46.6% with M = 27. Accept
+   (recommended), or use M = 30 and accept tier 2 above tier 1 for the Explorer?
