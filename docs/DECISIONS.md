@@ -39,7 +39,37 @@ skill gets its own figure, accounting for what makes it differ.
   300%, Reaping Arc's 200%, Grim Swath's 200% or Backswing's 175%, so the method sets all four, and each description
   changes in the same commit to state the new figure. A ramp keeps its ratio, as a roll keeps its spread, so its top
   moves with its floor.
-- **Ailment damage is not changed here**, and is counted as it is now: flat, from `game/Data/StatusEffects.csv`.
+- **Ailment damage is not changed here**, and is counted as it is now: flat, from `game/Data/StatusEffects.csv`. The
+  owner confirmed the flat base the same day; see the next section.
+
+**THE OWNER'S ANSWER ON AILMENTS**, 2026-12-03. The owner's message, verbatim: "Burn and bleed damage should be
+automatically scaling based on your equipment/stats or in the case of enemies their stats. If it's something an enemy
+doesn't apply then yes it should scale by tier." It could be read two ways, one of which reverses the owner's ruling
+of 2026-08-24 ("2026-08-24 — An ailment's damage is a flat amount, and each ailment is best in a different situation"),
+so the coordinating session put a multiple-choice question to the owner. The question, verbatim as the owner saw it:
+
+> "Correction first: I told you burn and bleed add less every tier. That was measured with no gear. Your gear already
+> has three damage-over-time stats that multiply ailments, about 13x from tier 1 to tier 8 (enemy health grows about
+> 16x), and skill level raises them too. Only the base is flat (burn 25/s), which you chose on 2026-08-24 over a share
+> of the hit. With that known, which do you want?"
+
+- Option 1, **chosen**: "Keep flat base + DoT gear (Recommended)", described as "Ailments grow by building
+  damage-over-time gear and skill levels, as now. Nothing changes for the player. Only floor-rule ailments (Spore
+  Clouds' poison) start scaling with tier."
+- Option 2: "Base = share of the hit", described as "Path of Exile 2's shape: burn deals 20% of the hit per second.
+  Grows automatically with weapon damage. The DoT gear stats must then be cut: with both, burn reached about 13x an
+  enemy's health at tier 8. Ailment Heavy skills lose 5-35 points of hit damage."
+
+Two notes on that text. **"About 16x" is the coordinating session's rounding of 15.9**, the 2026-08-24 entry's figure
+for enemy health from tier 1 to tier 8; the "about 13x" is that entry's 13.4. **Option 2's "lose 5-35 points" was
+wrong.** The recomputed Heavy table it summarised (Path of Exile 2's per-second shares at this game's durations, the
+slot's scale re-solved) has 19 rows with an ailment: 14 fall, by 3 (Impale, 151 to 148) to 38 (Searing Lash, 290 to
+252); 4 rise (Gut Wire, Cleaving Blow, Rending Strike, Gravetouch, by 3 to 27); and Sundering Arc is unchanged. The
+owner chose the other option, so the wrong figure did not decide the answer.
+
+So, for the player, an ailment's base stays flat and grows with the three damage over time stats on gear and with
+skill level, and this entry's figures stand. An ailment that no player and no enemy applies scales with the tier: today
+that is Spore Clouds' poison, a floor rule, which is a later branch's work.
 
 **THE METHOD** (`tools/skill_damage.py`). Find D, the row's Damage Percent, so that one use at reference conditions is
 worth its budget:
