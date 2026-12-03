@@ -109,6 +109,22 @@ public:
 	 */
 	static bool SharesAnOwnerChain(const AActor* A, const AActor* B);
 
+	/**
+	 * Whether `Actor` is `Owner` or is owned by it, however many links away: `Owner` is `Actor` itself or appears on
+	 * `Actor`'s `GetOwner()` chain. False when either is null.
+	 *
+	 * ONE DIRECTION, UNLIKE `SharesAnOwnerChain`. "A kill made by anything the player owns" asks whether the killer
+	 * leads up to the player, never whether the player leads up to the killer. A minion, trap or gadget is spawned with
+	 * its summoner as its owner (`ACataclysmMinion::Spawn`), so it answers true for the summoner, and so does a minion
+	 * one of the player's minions made. The floor's hazard source is spawned with no owner, and an enemy's summon is
+	 * owned by that enemy, so neither answers true for the player.
+	 *
+	 * READ BY THE TEN DUNGEON FLOOR RULES THAT COUNT THE PLAYER'S KILLS, from Blood Gates to Mortal Decay. The project
+	 * owner ruled on 2026-12-03 that kills by the player's minions, traps and gadgets count for all ten: "All ten
+	 * count". See `docs/DECISIONS.md`.
+	 */
+	static bool IsOwnedBy(const AActor* Actor, const AActor* Owner);
+
 	/** The `Status.Debuff.Madness` tag, requested by name. Invalid if the workbook drops it. */
 	static FGameplayTag MadnessTag();
 

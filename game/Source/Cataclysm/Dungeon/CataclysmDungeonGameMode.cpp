@@ -3616,15 +3616,16 @@ void ACataclysmDungeonGameMode::NoteDeathForNothingIsForgotten(
 		return;
 	}
 
-	// "THAT THE PLAYER KILLS", read as Vengeful Wraiths and Blood Gates read it; and never a
-	// marked creature, whose second death pays nothing.
+	// "THAT THE PLAYER KILLS", read as Vengeful Wraiths and Blood Gates read it: a kill by the player or by anything
+	// the player owns, `UCataclysmTeams::IsOwnedBy`, ruled 2026-12-03 ("All ten count"). And never a marked creature,
+	// whose second death pays nothing.
 	ACataclysmEnemyCharacter* Fallen = Cast<ACataclysmEnemyCharacter>(Notice.Victim);
 	UWorld* World = GetWorld();
 	APlayerController* Controller = World ? World->GetFirstPlayerController() : nullptr;
 	const APawn* Player = Controller ? Controller->GetPawn() : nullptr;
 	// NOR A KILL MADE BY A SHARE OF A POINT-BLANK SKILL'S BLOW ON AN ALLY. Ruled 2026-10-15:
 	// it is the wearer's skill striking its own side, not a kill of an enemy.
-	if (!Fallen || !Fallen->PaysForItsDeath() || !Player || Notice.Killer != Player || Notice.bByAnAreaSkillShareOnAnAlly)
+	if (!Fallen || !Fallen->PaysForItsDeath() || !Player || !UCataclysmTeams::IsOwnedBy(Notice.Killer, Player) || Notice.bByAnAreaSkillShareOnAnAlly)
 	{
 		return;
 	}
@@ -16619,14 +16620,16 @@ void ACataclysmDungeonGameMode::NoteDeathForRuleOfChaos(const FCataclysmDeathNot
 	}
 
 	// "A KILL" AS BLOOD GATES COUNTS ONE, the same four tests in the same words: the killer on the notice is the
-	// player, the creature pays for its death, and it is not one a rule raised. See `NoteDeathForBloodGates`.
+	// player or something the player owns (`UCataclysmTeams::IsOwnedBy`, ruled 2026-12-03, "All ten count"), the
+	// creature pays for its death, and it is not one a rule raised. See `NoteDeathForBloodGates`. A kill by the player's
+	// minion clears the PLAYER's cooldowns: the rule reads `Player` below, never the killer.
 	ACataclysmEnemyCharacter* Fallen = Cast<ACataclysmEnemyCharacter>(Notice.Victim);
 	UWorld* World = GetWorld();
 	APlayerController* Controller = World ? World->GetFirstPlayerController() : nullptr;
 	ACataclysmPlayerCharacter* Player = Controller ? Cast<ACataclysmPlayerCharacter>(Controller->GetPawn()) : nullptr;
 	// NOR A KILL MADE BY A SHARE OF A POINT-BLANK SKILL'S BLOW ON AN ALLY. Ruled 2026-10-15:
 	// it is the wearer's skill striking its own side, not a kill of an enemy.
-	if (!Fallen || !Fallen->PaysForItsDeath() || !Player || Notice.Killer != Player || Notice.bByAnAreaSkillShareOnAnAlly
+	if (!Fallen || !Fallen->PaysForItsDeath() || !Player || !UCataclysmTeams::IsOwnedBy(Notice.Killer, Player) || Notice.bByAnAreaSkillShareOnAnAlly
 		|| CreaturesRaisedByARule.Contains(Fallen))
 	{
 		return;
@@ -16762,9 +16765,11 @@ void ACataclysmDungeonGameMode::NoteDeathForBloodGates(
 	}
 
 	// "THE PLAYER HAS SLAIN": the killer on the notice, the question Vengeful Wraiths
-	// asks. A minion's kill is the minion's unless its summoner holds Conduit, which
-	// `UCataclysmCombatEvents::NoteBlow` decides in one place (issue #1515). A MARKED
-	// creature is the floor's dead brought back, and is not counted.
+	// asks, answered by `UCataclysmTeams::IsOwnedBy`: the player, or a minion, trap or
+	// gadget the player owns. The project owner's report of 2026-12-03 was that kills by
+	// minions, traps and gadgets did not open the stairs, and the ruling that day was
+	// "All ten count". Until then a minion's kill counted only under Conduit (issue #1515).
+	// A MARKED creature is the floor's dead brought back, and is not counted.
 	ACataclysmEnemyCharacter* Fallen = Cast<ACataclysmEnemyCharacter>(Notice.Victim);
 	UWorld* World = GetWorld();
 	APlayerController* Controller = World ? World->GetFirstPlayerController() : nullptr;
@@ -16773,7 +16778,7 @@ void ACataclysmDungeonGameMode::NoteDeathForBloodGates(
 	// so it cannot seal again stairs the player had opened. Issues #1820 and #41.
 	// NOR A KILL MADE BY A SHARE OF A POINT-BLANK SKILL'S BLOW ON AN ALLY. Ruled 2026-10-15:
 	// it is the wearer's skill striking its own side, not a kill of an enemy.
-	if (Fallen && Fallen->PaysForItsDeath() && Player && Notice.Killer == Player && !Notice.bByAnAreaSkillShareOnAnAlly
+	if (Fallen && Fallen->PaysForItsDeath() && Player && UCataclysmTeams::IsOwnedBy(Notice.Killer, Player) && !Notice.bByAnAreaSkillShareOnAnAlly
 		&& !CreaturesRaisedByARule.Contains(Fallen))
 	{
 		++BloodGatesSlain;
@@ -21566,24 +21571,22 @@ void ACataclysmDungeonGameMode::NoteDeathForDemonPrince(
 		return;
 	}
 
-	// "WHEN YOU SLAY AN ENEMY", WHICH IS NOW ONE QUESTION. The killer on the notice
-	// is the player only when the player really killed it: a minion's kill is credited
-	// to the minion unless its summoner holds the Conduit keystone, which
-	// `UCataclysmCombatEvents::NoteBlow` decides in one place. Issue #1515.
+	// "WHEN YOU SLAY AN ENEMY", WHICH IS ONE QUESTION: is the killer on the notice the
+	// player, or something the player owns. `UCataclysmTeams::IsOwnedBy` answers it.
+	// The killer is a minion, trap or gadget when one of those struck the last blow
+	// (`UCataclysmCombatEvents::AttackerOf`), and its owner chain leads to the player.
+	// Ruled 2026-12-03, "All ten count": a minion build does not avoid this rule's
+	// punishment. Until then a minion's kill brought a prince only under the Conduit
+	// keystone (issue #1515), whose floor-rule effect that ruling removed.
 	//
-	// THIS USED TO ASK TWICE, and the second question was written pending exactly that
-	// correction. A minion's blow was credited to its summoner, so the killer alone
-	// counted a minion's kill as the player's, and a second check on the actor that
-	// dealt the blow refused it. That check is gone with this change, because a minion's
-	// kill now fails the first question by itself -- and a summoner who HAS taken the
-	// keystone should bring a prince from its minion's kill, which the second check
-	// would have gone on refusing.
+	// THERE IS NO SECOND CHECK ON THE ACTOR THAT DEALT THE BLOW, and there must not be:
+	// a check on the dealer would refuse exactly the kills the ruling counts.
 	APlayerController* Controller = World->GetFirstPlayerController();
 	const ACataclysmPlayerCharacter* Player =
 		Controller ? Cast<ACataclysmPlayerCharacter>(Controller->GetPawn()) : nullptr;
 	// NOR A KILL MADE BY A SHARE OF A POINT-BLANK SKILL'S BLOW ON AN ALLY. Ruled 2026-10-15:
 	// it is the wearer's skill striking its own side, not a kill of an enemy.
-	if (!Player || Notice.Killer != Player || Notice.bByAnAreaSkillShareOnAnAlly)
+	if (!Player || !UCataclysmTeams::IsOwnedBy(Notice.Killer, Player) || Notice.bByAnAreaSkillShareOnAnAlly)
 	{
 		return;
 	}
@@ -21679,20 +21682,22 @@ void ACataclysmDungeonGameMode::NoteDeathForEpidemic(
 		return;
 	}
 
-	// "WHEN YOU KILL", WHICH IS ONE QUESTION. The killer on the notice is the player only
-	// when the player really killed it: a minion's kill is credited to the minion unless
-	// its summoner holds the Conduit keystone, which `UCataclysmCombatEvents::NoteBlow`
-	// decides in one place. Issue #1515, and `NoteDeathForDemonPrince` above says the same.
+	// "WHEN YOU KILL", WHICH IS ONE QUESTION: is the killer on the notice the player, or
+	// something the player owns (`UCataclysmTeams::IsOwnedBy`). Ruled 2026-12-03, "All ten
+	// count", and `NoteDeathForDemonPrince` above says the same. Until then a minion's kill
+	// spread only under the Conduit keystone (issue #1515).
+	//
+	// THE SPREAD STILL STARTS FROM THE PLAYER, for a minion's kill too: the search and
+	// `SpreadOne` below read `Player`, never the killer.
 	//
 	// SO THERE IS NO SECOND CHECK ON THE ACTOR THAT DEALT THE BLOW, and there must not be:
-	// a summoner who HAS taken that keystone should spread a disease from its minion's
-	// kill, and a check on the dealer would go on refusing it.
+	// a check on the dealer would refuse exactly the kills the ruling counts.
 	APlayerController* Controller = World->GetFirstPlayerController();
 	ACataclysmPlayerCharacter* Player =
 		Controller ? Cast<ACataclysmPlayerCharacter>(Controller->GetPawn()) : nullptr;
 	// NOR A KILL MADE BY A SHARE OF A POINT-BLANK SKILL'S BLOW ON AN ALLY. Ruled 2026-10-15:
 	// it is the wearer's skill striking its own side, not a kill of an enemy.
-	if (!Player || Notice.Killer != Player || Notice.bByAnAreaSkillShareOnAnAlly)
+	if (!Player || !UCataclysmTeams::IsOwnedBy(Notice.Killer, Player) || Notice.bByAnAreaSkillShareOnAnAlly)
 	{
 		return;
 	}
@@ -22081,21 +22086,17 @@ void ACataclysmDungeonGameMode::NoteDeathForVengefulWraiths(
 		}
 	}
 
-	// "THE ONE WHO KILLED THEM", WHICH IS ONE QUESTION. The killer on the notice is the
-	// player only when the player really killed it: a minion's kill is credited to the
-	// minion unless its summoner holds the Conduit keystone, which
-	// `UCataclysmCombatEvents::NoteBlow` decides in one place. Issue #1515.
-	//
-	// SO A MINION'S KILL RAISES NOTHING UNLESS THAT KEYSTONE IS HELD, and there is no
-	// second check on the actor that dealt the blow. A summoner who HAS taken it should
-	// raise a wraith from its minion's kill; one who has not should not, because the whole
-	// point of that change was that such a kill is the minion's own.
+	// "THE ONE WHO KILLED THEM", WHICH IS ONE QUESTION: is the killer on the notice the
+	// player, or something the player owns (`UCataclysmTeams::IsOwnedBy`). Ruled
+	// 2026-12-03, "All ten count": a kill by the player's minion, trap or gadget raises a
+	// wraith as the player's own does, with or without the Conduit keystone, whose
+	// floor-rule effect that ruling removed (issue #1515 had made it the only way).
 	APlayerController* Controller = World->GetFirstPlayerController();
 	const ACataclysmPlayerCharacter* Player =
 		Controller ? Cast<ACataclysmPlayerCharacter>(Controller->GetPawn()) : nullptr;
 	// NOR A KILL MADE BY A SHARE OF A POINT-BLANK SKILL'S BLOW ON AN ALLY. Ruled 2026-10-15:
 	// it is the wearer's skill striking its own side, not a kill of an enemy.
-	if (!Player || Notice.Killer != Player || Notice.bByAnAreaSkillShareOnAnAlly)
+	if (!Player || !UCataclysmTeams::IsOwnedBy(Notice.Killer, Player) || Notice.bByAnAreaSkillShareOnAnAlly)
 	{
 		return;
 	}
@@ -22177,14 +22178,15 @@ void ACataclysmDungeonGameMode::NoteDeathForVoidParasite(const FCataclysmDeathNo
 		return;
 	}
 
-	// THE PLAYER'S KILL, READ AS DEMON PRINCE READS IT: a minion's kill is the minion's own unless its
-	// summoner holds the Conduit keystone, which `UCataclysmCombatEvents::NoteBlow` decides. Issue #1515.
+	// THE PLAYER'S KILL, READ AS DEMON PRINCE READS IT: the player's, or one by anything the player owns
+	// (`UCataclysmTeams::IsOwnedBy`). Ruled 2026-12-03, "All ten count"; until then a minion's kill counted only under
+	// the Conduit keystone (issue #1515).
 	APlayerController* Controller = World->GetFirstPlayerController();
 	const ACataclysmPlayerCharacter* Player =
 		Controller ? Cast<ACataclysmPlayerCharacter>(Controller->GetPawn()) : nullptr;
 	// NOR A KILL MADE BY A SHARE OF A POINT-BLANK SKILL'S BLOW ON AN ALLY. Ruled 2026-10-15:
 	// it is the wearer's skill striking its own side, not a kill of an enemy.
-	if (!Player || Notice.Killer != Player || Notice.bByAnAreaSkillShareOnAnAlly)
+	if (!Player || !UCataclysmTeams::IsOwnedBy(Notice.Killer, Player) || Notice.bByAnAreaSkillShareOnAnAlly)
 	{
 		return;
 	}
@@ -22757,16 +22759,17 @@ void ACataclysmDungeonGameMode::NoteDeathForMarchOfProgress(
 	bMarchOfProgressCommanderSlain = true;
 	RefreshFloorModifierPanel();
 
-	// AND THE PLAYER IS PAID ONLY IF THEY STRUCK THE LAST BLOW. "Killing the Commander"
-	// is the row. `NoteDeathForDemonPrince` and three other listeners ask the same
-	// question the same way, for rows that say "when you kill".
+	// AND THE PLAYER IS PAID ONLY IF THEY, OR SOMETHING THEY OWN, STRUCK THE LAST BLOW.
+	// "Killing the Commander" is the row; a minion, trap or gadget of the player's counts,
+	// ruled 2026-12-03 ("All ten count"), through `UCataclysmTeams::IsOwnedBy`. The other
+	// nine listeners that count the player's kills ask the same question the same way.
 	UWorld* World = GetWorld();
 	APlayerController* Controller = World ? World->GetFirstPlayerController() : nullptr;
 	ACataclysmPlayerCharacter* Player =
 		Controller ? Cast<ACataclysmPlayerCharacter>(Controller->GetPawn()) : nullptr;
 	// NOR A KILL MADE BY A SHARE OF A POINT-BLANK SKILL'S BLOW ON AN ALLY. Ruled 2026-10-15:
 	// it is the wearer's skill striking its own side, not a kill of an enemy.
-	if (!Player || Notice.Killer != Player || Notice.bByAnAreaSkillShareOnAnAlly)
+	if (!Player || !UCataclysmTeams::IsOwnedBy(Notice.Killer, Player) || Notice.bByAnAreaSkillShareOnAnAlly)
 	{
 		return;
 	}
@@ -22810,9 +22813,10 @@ void ACataclysmDungeonGameMode::NoteDeathForBloodForgedChampions(
 
 	// NO KILLER IS ASKED FOR. The row says "nearby dying allies" and names nobody, so a
 	// creature killed by another creature, by burning ground or by another floor rule
-	// feeds a champion exactly as the player's own kill does. The four listeners above
-	// each ask `Notice.Killer != Player` because their rows say "when you kill"; a check
-	// here would be their habit carried into a row that does not have it.
+	// feeds a champion exactly as the player's own kill does. The ten listeners that
+	// count the player's kills each ask `UCataclysmTeams::IsOwnedBy(Notice.Killer, Player)`
+	// because their rows say "when you kill"; a check here would be their habit carried
+	// into a row that does not have it.
 
 	UWorld* World = GetWorld();
 	APlayerController* Controller = World ? World->GetFirstPlayerController() : nullptr;
@@ -25096,11 +25100,11 @@ void ACataclysmDungeonGameMode::NoteDeathForLeechSpores(
 	// "reaping enemies". A creature whose death names anyone else as its killer,
 	// or nobody, leaves no cloud.
 	//
-	// A MINION'S KILL LEAVES ONE ONLY WITH THE CONDUIT KEYSTONE, since issue
-	// #1515. It used to leave one always, because the killer on the notice was
-	// the summoner for a minion's blow; the project owner ruled on 2026-09-17
-	// that a minion's kill is the minion's unless that keystone says otherwise,
-	// and `UCataclysmCombatEvents::NoteBlow` is where that is decided.
+	// A KILL BY ANYTHING THE PLAYER OWNS LEAVES ONE TOO: a minion, trap or
+	// gadget, through `UCataclysmTeams::IsOwnedBy`. The project owner ruled on
+	// 2026-12-03, "All ten count", so a minion build does not avoid this rule's
+	// cloud. From 2026-09-17 (issue #1515) a minion's kill left one only under
+	// the Conduit keystone; that floor-rule part of the keystone is gone.
 	//
 	// THE SAME ROUTE TO THE PLAYER THE BEAT TAKES, so the two cannot disagree
 	// about whose floor this is.
@@ -25110,7 +25114,7 @@ void ACataclysmDungeonGameMode::NoteDeathForLeechSpores(
 	const APawn* Player = Controller ? Controller->GetPawn() : nullptr;
 	// NOR A KILL MADE BY A SHARE OF A POINT-BLANK SKILL'S BLOW ON AN ALLY. Ruled 2026-10-15:
 	// it is the wearer's skill striking its own side, not a kill of an enemy.
-	if (!World || !Player || Notice.Killer != Player || Notice.bByAnAreaSkillShareOnAnAlly)
+	if (!World || !Player || !UCataclysmTeams::IsOwnedBy(Notice.Killer, Player) || Notice.bByAnAreaSkillShareOnAnAlly)
 	{
 		return;
 	}
@@ -25555,7 +25559,9 @@ void ACataclysmDungeonGameMode::NoteDeathForMortalDecay(
 	// DIFFERS FROM THE TWO LISTENERS ABOVE. "the player must give death his due
 	// souls by reaping enemies" names who does the killing, so a creature that
 	// dies to a patch of burning ground, to another creature, or to anything
-	// else on the floor buys nothing.
+	// else on the floor buys nothing. The player's minions, traps and gadgets
+	// reap for the player, through `UCataclysmTeams::IsOwnedBy`: ruled
+	// 2026-12-03, "All ten count".
 	//
 	// THE SAME ROUTE TO THE PLAYER THE BEAT TAKES, so the two cannot disagree
 	// about whose floor this is.
@@ -25565,7 +25571,7 @@ void ACataclysmDungeonGameMode::NoteDeathForMortalDecay(
 	const APawn* Player = Controller ? Controller->GetPawn() : nullptr;
 	// NOR A KILL MADE BY A SHARE OF A POINT-BLANK SKILL'S BLOW ON AN ALLY. Ruled 2026-10-15:
 	// it is the wearer's skill striking its own side, not a kill of an enemy.
-	if (!World || !Player || Notice.Killer != Player || Notice.bByAnAreaSkillShareOnAnAlly)
+	if (!World || !Player || !UCataclysmTeams::IsOwnedBy(Notice.Killer, Player) || Notice.bByAnAreaSkillShareOnAnAlly)
 	{
 		return;
 	}

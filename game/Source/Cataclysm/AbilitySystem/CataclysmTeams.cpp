@@ -47,6 +47,25 @@ bool UCataclysmTeams::SharesAnOwnerChain(const AActor* A, const AActor* B)
 	return false;
 }
 
+bool UCataclysmTeams::IsOwnedBy(const AActor* Actor, const AActor* Owner)
+{
+	if (!Actor || !Owner)
+	{
+		return false;
+	}
+
+	// THE ACTOR ITSELF FIRST, so the player's own kill is still the player's; then each owner in turn.
+	for (const AActor* Link = Actor; Link; Link = Link->GetOwner())
+	{
+		if (Link == Owner)
+		{
+			return true;
+		}
+	}
+
+	return false;
+}
+
 bool UCataclysmTeams::ShareSideIgnoringMadness(const AActor* A, const AActor* B)
 {
 	if (!A || !B)

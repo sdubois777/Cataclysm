@@ -1103,6 +1103,56 @@ namespace CataclysmDungeonModifierEffectsTest
 	}
 
 	/**
+	 * A minion summoned by `Summoner` beside `Victim`, of the minion type `TypeName` (empty: a plain minion, as the
+	 * Conduit tests summon one), or null with the reason reported. Owned by the summoner, as every minion, trap and
+	 * gadget is (`ACataclysmMinion::Spawn`).
+	 */
+	ACataclysmMinion* AMinionFor(FAutomationTestBase& Test, AActor* Summoner, const ACataclysmEnemyCharacter* Victim,
+								 const FString& TypeName = FString())
+	{
+		ACataclysmMinion* Minion = (Summoner && Victim)
+			? ACataclysmMinion::Spawn(Summoner, Victim->GetActorLocation() + FVector(0.0f, 300.0f, 0.0f),
+									  /*Lifetime=*/20.0f, /*bBurns=*/false, TypeName)
+			: nullptr;
+		if (!Test.TestNotNull(*FString::Printf(TEXT("set-up: a minion of type '%s' was summoned"), *TypeName), Minion))
+		{
+			return nullptr;
+		}
+		if (!TypeName.IsEmpty() && !Test.TestEqual(TEXT("set-up: of the type asked for (DT_MinionTypes needs the row: run "
+														 "tools/generate_datatable_assets.py)"),
+												   Minion->TypeName, TypeName))
+		{
+			return nullptr;
+		}
+		return Minion;
+	}
+
+	/**
+	 * Kill `Victim` with a blow `Minion` deals in `Summoner`'s name, which is how a minion's, trap's or gadget's blow
+	 * names what dealt it (`MinionDelivery` in CataclysmMinion.cpp). The killer the death notice then carries is the
+	 * minion, through `UCataclysmCombatEvents::AttackerOf`, unless the summoner holds Conduit. The pattern of the three
+	 * Conduit tests.
+	 *
+	 * THE EMPTY TAG CONTAINER IS THE FOURTH ARGUMENT AND THE DELIVERY THE FIFTH. `ApplyHit` takes the blow's skill tags
+	 * before its delivery.
+	 */
+	bool TheMinionKills(FAutomationTestBase& Test, AActor* Summoner, ACataclysmMinion* Minion,
+						ACataclysmEnemyCharacter* Victim)
+	{
+		FCataclysmHitDelivery Delivery;
+		Delivery.DealtBy = Minion;
+		UCataclysmSkillEffects::ApplyHit(Summoner, Victim, 100000.0f, FGameplayTagContainer(), Delivery);
+		return Test.TestTrue(TEXT("the minion's blow killed it"), UCataclysmSkillEffects::IsDead(Victim));
+	}
+
+	/** Kill `Victim` with a plain minion the player summoned. Ruled 2026-12-03 to count as the player's kill. */
+	bool AMinionKills(FAutomationTestBase& Test, const FPossessedPlayer& Player, ACataclysmEnemyCharacter* Victim)
+	{
+		ACataclysmMinion* Minion = AMinionFor(Test, Player.Character, Victim);
+		return Minion && TheMinionKills(Test, Player.Character, Minion, Victim);
+	}
+
+	/**
 	 * The floor every Judgment Zones test starts from. Issues #1820 and #41.
 	 *
 	 * EMPTIED OF THE CREATURES STARTING PLAY PUT THERE, so nothing on the floor is fighting
@@ -15749,29 +15799,25 @@ bool FCataclysmDemonPrinceOtherKillerTest::RunTest(const FString& Parameters)
 }
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmDemonPrinceMinionKillTest,
-	"Cataclysm.DungeonModifierEffects.AKillDealtByASummonedMinionBringsNoPrince",
+	"Cataclysm.DungeonModifierEffects.AKillDealtByASummonedMinionBringsAPrinceWithoutConduit",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
 bool FCataclysmDemonPrinceMinionKillTest::RunTest(const FString& Parameters)
 {
 	using namespace CataclysmDungeonModifierEffectsTest;
 
-	// A MINION'S KILL IS NOT THE PLAYER'S, under the project owner's decision that a
-	// minion's hits are the minion's own.
+	// A KILL BY THE PLAYER'S MINION BRINGS A PRINCE, WITHOUT THE CONDUIT KEYSTONE. The
+	// project owner ruled on 2026-12-03, "All ten count": the ten floor rules that count the
+	// player's kills count a kill by anything the player owns, rewards and punishments
+	// alike. The killer on the notice is still the minion (`UCataclysmCombatEvents::
+	// AttackerOf`); the rule asks `UCataclysmTeams::IsOwnedBy`, which follows the minion's
+	// owner chain to the player.
 	//
-	// HOW THE RULE REFUSES IT, SINCE ISSUE #1515. The killer on the notice is the minion:
-	// `UCataclysmCombatEvents::NoteBlow` credits a blow dealt by a minion to that minion
-	// unless its summoner holds the Conduit keystone. So the rule's own check that the
-	// killer is the player is what turns this kill away, and the second check it used to
-	// carry -- on the actor that dealt the blow -- is gone with this change.
-	//
-	// WHAT THIS TEST USED TO SAY, AND WHY IT IS WORTH RECORDING. Until 2026-09-17 a
-	// minion's blow was credited to its summoner, the killer here WAS the player, and only
-	// that second check told them apart. The comment then said this case would fail when
-	// Conduit made a minion's kill the player's. It did not fail: the default moved the
-	// other way, and
-	// `Cataclysm.DungeonModifierEffects.AKillDealtByAMinionUnderConduitBringsOne` is the
-	// case that now holds the keystone's half.
+	// WHAT THIS TEST USED TO SAY. Its name was `AKillDealtByASummonedMinionBringsNoPrince`,
+	// and it held the other half of the ruling of 2026-09-17 (issue #1515): without Conduit
+	// a minion's kill brought nothing. That floor-rule part of Conduit is gone, so the
+	// expectation turned round. `AKillDealtByAMinionUnderConduitBringsOne` still passes,
+	// because under the keystone the killer is the player.
 	//
 	// THE DELIVERY IS BUILT BY HAND rather than by driving a minion's own attack, so the
 	// blow lands for a stated figure and the case is about the crediting.
@@ -15846,8 +15892,8 @@ bool FCataclysmDemonPrinceMinionKillTest::RunTest(const FString& Parameters)
 		return false;
 	}
 
-	TestEqual(TEXT("a kill dealt by a minion brings nothing"),
-			  LivingCreatures(World).Num(), Before - 1);
+	TestEqual(TEXT("a kill dealt by a minion brings a prince without the keystone: one died and one rose"),
+			  LivingCreatures(World).Num(), Before);
 
 	return true;
 }
@@ -16903,16 +16949,17 @@ bool FCataclysmEpidemicOtherKillerTest::RunTest(const FString& Parameters)
 }
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmEpidemicMinionKillTest,
-	"Cataclysm.DungeonModifierEffects.AKillDealtByAMinionSpreadsNothingWithoutConduit",
+	"Cataclysm.DungeonModifierEffects.AKillDealtByAMinionSpreadsWithoutConduit",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
 bool FCataclysmEpidemicMinionKillTest::RunTest(const FString& Parameters)
 {
 	using namespace CataclysmDungeonModifierEffectsTest;
 
-	// A MINION'S KILL IS THE MINION'S OWN, since issue #1515. The killer on the notice is
-	// the minion unless its summoner holds the Conduit keystone, so this rule's single
-	// question refuses it without any check of its own on the actor that dealt the blow.
+	// A KILL BY THE PLAYER'S MINION SPREADS THE DISEASE, WITHOUT THE CONDUIT KEYSTONE.
+	// Ruled 2026-12-03, "All ten count"; the rule asks `UCataclysmTeams::IsOwnedBy`. This
+	// test was `AKillDealtByAMinionSpreadsNothingWithoutConduit` until then, the half of
+	// issue #1515 that the ruling removed.
 	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
 	if (!TestNotNull(TEXT("a test world was created"), World))
 	{
@@ -16985,8 +17032,8 @@ bool FCataclysmEpidemicMinionKillTest::RunTest(const FString& Parameters)
 		return false;
 	}
 
-	TestFalse(TEXT("a minion's kill spreads nothing without the keystone"),
-			  Carries(Catcher, Disease));
+	TestTrue(TEXT("a minion's kill spreads without the keystone"),
+			 Carries(Catcher, Disease));
 
 	return true;
 }
@@ -18706,12 +18753,13 @@ bool FCataclysmWraithOtherKillerTest::RunTest(const FString& Parameters)
 	return true;
 }
 
-// A MINION'S KILL IS THE MINION'S OWN. `UCataclysmCombatEvents::NoteBlow` credits it
-// that way unless the summoner holds the Conduit keystone, issue #1515, so this rule
-// asks one question and gets the right answer without a second check. Reading a
-// minion's kill as the summoner's here would put back the credit that change removed.
+// A KILL BY THE PLAYER'S MINION LEAVES A WRAITH, WITHOUT THE CONDUIT KEYSTONE. Ruled
+// 2026-12-03, "All ten count"; the rule asks `UCataclysmTeams::IsOwnedBy`, which follows
+// the minion's owner chain to the player. This test was
+// `AKillDealtByAMinionLeavesNoWraithWithoutConduit` until then, the half of issue #1515
+// that the ruling removed.
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmWraithMinionKillTest,
-	"Cataclysm.DungeonModifierEffects.AKillDealtByAMinionLeavesNoWraithWithoutConduit",
+	"Cataclysm.DungeonModifierEffects.AKillDealtByAMinionLeavesAWraithWithoutConduit",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
 bool FCataclysmWraithMinionKillTest::RunTest(const FString& Parameters)
@@ -18761,8 +18809,8 @@ bool FCataclysmWraithMinionKillTest::RunTest(const FString& Parameters)
 		return false;
 	}
 
-	TestEqual(TEXT("a kill dealt by a minion leaves nothing"), WraithsPanelLine(Mode),
-			  FString(TEXT("0 wraith(s) risen")));
+	TestEqual(TEXT("a kill dealt by a minion leaves a wraith without the keystone"), WraithsPanelLine(Mode),
+			  FString(TEXT("1 wraith(s) risen")));
 	return true;
 }
 
@@ -70213,6 +70261,541 @@ bool FCataclysmHazardBlowsProvokeNoRetaliationTest::RunTest(const FString& Param
 		ExpectNoRetaliationFor(*this, TEXT("a Hellfire explosion"), Lost, Returned,
 							   ReturnedForACreaturesBlow(*this, World, Player, Counted));
 	}
+	return true;
+}
+
+// ---------------------------------------------------------------------------
+// THE TEN FLOOR RULES THAT COUNT THE PLAYER'S KILLS COUNT A KILL BY ANYTHING THE PLAYER OWNS. The project owner's report
+// of 2026-12-03 was that with Blood Gates, kills by minions, traps and gadgets did not count towards opening the stairs;
+// asked whether the other nine rules should count them too, knowing five of them punish a kill and that it removes the
+// floor-rule part of the Conduit keystone, the owner answered "All ten count". Each rule asks
+// `UCataclysmTeams::IsOwnedBy(Notice.Killer, Player)`. Blood Gates' tests name a minion, a trap and a gadget, and two
+// controls that must not count: a blow from the floor's hazard source, which has no owner, and a blow from an ENEMY's
+// summon, whose owner chain ends at that enemy. Demon Prince, Epidemic and Vengeful Wraiths are covered by their three
+// minion-kill tests, whose expectation this change turned round.
+// ---------------------------------------------------------------------------
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmBloodGatesMinionKillTest,
+	"Cataclysm.DungeonModifierEffects.AKillByThePlayersMinionCountsForTheBloodGatesAndAHazardOrAnEnemysSummonDoesNot",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmBloodGatesMinionKillTest::RunTest(const FString& Parameters)
+{
+	using namespace CataclysmDungeonModifierEffectsTest;
+
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a test world was created"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+
+	const FPossessedPlayer Player(World);
+	ACataclysmDungeonGameMode* Mode = AFloorCarryingTheBloodGatesRow(*this, World, Player);
+	if (!Mode)
+	{
+		return false;
+	}
+
+	TArray<ACataclysmEnemyCharacter*> Placed;
+	for (int32 Index = 0; Index < 4; ++Index)
+	{
+		Placed.Add(PlaceCreatureAtRung(World, Mode, FVector(400.0f * (Index + 1), 0.0f, 0.0f), 0));
+		if (!TestNotNull(TEXT("a creature was placed"), Placed.Last()))
+		{
+			return false;
+		}
+	}
+
+	// THE FIRST CONTROL: A BLOW FROM THE FLOOR'S HAZARD SOURCE, the actor every floor rule's blow is dealt in the name of.
+	// It is spawned with no owner, so its chain never reaches the player.
+	ACataclysmFloorHazardSource* Hazard = ACataclysmFloorHazardSource::ForFloor(World);
+	if (!TestNotNull(TEXT("the floor's hazard source"), Hazard)
+		|| !TestNull(TEXT("which has no owner"), Hazard->GetOwner()))
+	{
+		return false;
+	}
+	UCataclysmSkillEffects::ApplyDirectDamage(Hazard, Placed[0], 1000000.0f);
+	if (!TestTrue(TEXT("set-up: the hazard's blow killed the first creature"), UCataclysmSkillEffects::IsDead(Placed[0])))
+	{
+		return false;
+	}
+	TestEqual(TEXT("a kill by the floor's hazard is not counted, and three are left to count"), GatesPanelLine(Mode),
+			  FString(TEXT("blood gates: 0 of 3 slain, open at 2")));
+
+	// THE SECOND CONTROL: A MINION AN ENEMY SUMMONED, so the owner chain is walked and ends at someone other than the
+	// player. The summoner is not one of the floor's creatures, so it does not move the panel's figures.
+	ACataclysmEnemyCharacter* EnemySummoner = SpawnImpWithHealth(World, FVector(-600.0f, 600.0f, 0.0f), 100.0f);
+	if (!TestNotNull(TEXT("an enemy that summons"), EnemySummoner)
+		|| !TestTrue(TEXT("and hits for something"), GiveCreatureAttackDamage(EnemySummoner, 100.0f) > 0.0f))
+	{
+		return false;
+	}
+	ACataclysmMinion* EnemysSummon = AMinionFor(*this, EnemySummoner, Placed[1]);
+	if (!EnemysSummon
+		|| !TestTrue(TEXT("set-up: the enemy's summon is not on the player's owner chain"),
+					 EnemysSummon->GetOwner() == EnemySummoner)
+		|| !TheMinionKills(*this, EnemySummoner, EnemysSummon, Placed[1]))
+	{
+		return false;
+	}
+	TestEqual(TEXT("a kill by an enemy's summon is not counted"), GatesPanelLine(Mode),
+			  FString(TEXT("blood gates: 0 of 2 slain, open at 1")));
+
+	// AND THE PLAYER'S MINION, WHICH IS THE OWNER'S REPORT.
+	if (!AMinionKills(*this, Player, Placed[2]))
+	{
+		return false;
+	}
+	TestEqual(TEXT("a kill by the player's minion is counted, and opens the gate"), GatesPanelLine(Mode),
+			  FString(TEXT("blood gates: open")));
+	TestEqual(TEXT("and the stairs lead down"), TakeTheStairs(*this, Mode), 2);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmBloodGatesTrapKillTest,
+	"Cataclysm.DungeonModifierEffects.AKillByThePlayersTrapCountsForTheBloodGates",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmBloodGatesTrapKillTest::RunTest(const FString& Parameters)
+{
+	using namespace CataclysmDungeonModifierEffectsTest;
+
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a test world was created"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+
+	const FPossessedPlayer Player(World);
+	ACataclysmDungeonGameMode* Mode = AFloorCarryingTheBloodGatesRow(*this, World, Player);
+	if (!Mode)
+	{
+		return false;
+	}
+
+	TArray<ACataclysmEnemyCharacter*> Placed;
+	for (int32 Index = 0; Index < 4; ++Index)
+	{
+		Placed.Add(PlaceCreatureAtRung(World, Mode, FVector(400.0f * (Index + 1), 0.0f, 0.0f), 0));
+		if (!TestNotNull(TEXT("a creature was placed"), Placed.Last()))
+		{
+			return false;
+		}
+	}
+
+	// THE CONTROL: ANOTHER CREATURE'S KILL, on the same floor first.
+	if (!ACreatureKills(*this, World, Placed[0]))
+	{
+		return false;
+	}
+	TestEqual(TEXT("a creature's kill is not counted"), GatesPanelLine(Mode),
+			  FString(TEXT("blood gates: 0 of 3 slain, open at 2")));
+
+	ACataclysmMinion* Trap = AMinionFor(*this, Player.Character, Placed[1], ACataclysmMinion::SkillTrapTypeName);
+	if (!Trap || !TestTrue(TEXT("set-up: it is a trap"), Trap->IsTrap())
+		|| !TheMinionKills(*this, Player.Character, Trap, Placed[1]))
+	{
+		return false;
+	}
+	TestEqual(TEXT("a kill by the player's trap is counted"), GatesPanelLine(Mode),
+			  FString(TEXT("blood gates: 1 of 3 slain, open at 2")));
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmBloodGatesGadgetKillTest,
+	"Cataclysm.DungeonModifierEffects.AKillByThePlayersGadgetCountsForTheBloodGates",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmBloodGatesGadgetKillTest::RunTest(const FString& Parameters)
+{
+	using namespace CataclysmDungeonModifierEffectsTest;
+
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a test world was created"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+
+	const FPossessedPlayer Player(World);
+	ACataclysmDungeonGameMode* Mode = AFloorCarryingTheBloodGatesRow(*this, World, Player);
+	if (!Mode)
+	{
+		return false;
+	}
+
+	TArray<ACataclysmEnemyCharacter*> Placed;
+	for (int32 Index = 0; Index < 4; ++Index)
+	{
+		Placed.Add(PlaceCreatureAtRung(World, Mode, FVector(400.0f * (Index + 1), 0.0f, 0.0f), 0));
+		if (!TestNotNull(TEXT("a creature was placed"), Placed.Last()))
+		{
+			return false;
+		}
+	}
+
+	if (!ACreatureKills(*this, World, Placed[0]))
+	{
+		return false;
+	}
+	TestEqual(TEXT("a creature's kill is not counted"), GatesPanelLine(Mode),
+			  FString(TEXT("blood gates: 0 of 3 slain, open at 2")));
+
+	ACataclysmMinion* Gadget = AMinionFor(*this, Player.Character, Placed[1], ACataclysmMinion::SkillGadgetTypeName);
+	if (!Gadget || !TestTrue(TEXT("set-up: it is a gadget"), Gadget->IsGadget())
+		|| !TheMinionKills(*this, Player.Character, Gadget, Placed[1]))
+	{
+		return false;
+	}
+	TestEqual(TEXT("a kill by the player's gadget is counted"), GatesPanelLine(Mode),
+			  FString(TEXT("blood gates: 1 of 3 slain, open at 2")));
+	return true;
+}
+
+// RULE OF CHAOS: A KILL BY THE PLAYER'S MINION CLEARS THE PLAYER'S COOLDOWNS, and a creature's kill before it clears
+// nothing. Set up as `UnderRuleOfChaosAKillByThePlayerClearsEveryCooldownAndReturnsSpentUses` sets up.
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmRuleOfChaosMinionKillTest,
+	"Cataclysm.DungeonModifierEffects.UnderRuleOfChaosAKillByThePlayersMinionClearsThePlayersCooldowns",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmRuleOfChaosMinionKillTest::RunTest(const FString& Parameters)
+{
+	using namespace CataclysmDungeonModifierEffectsTest;
+	using Rules = FCataclysmDungeonFloorRules;
+
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a test world was created"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+
+	const FPossessedPlayer Player(World);
+	ACataclysmDungeonGameMode* Mode = ACurseDungeon(*this, World, Player);
+	if (!Mode)
+	{
+		return false;
+	}
+	int32 Floor = 0;
+	if (!GoToAFloorThatDrew(*this, Mode, {RuleOfChaosRow}, Rules::RuleOfChaosKillsClearCooldowns, Floor))
+	{
+		return false;
+	}
+	if (!TestNotNull(TEXT("a movement skill was granted to the player"), RuleOfChaosGrantStep(Player)))
+	{
+		return false;
+	}
+	const int32 Cooling = RuleOfChaosPutEverySlotOnCooldown(Player);
+	if (!TestTrue(FString::Printf(TEXT("set-up: a slot is cooling down (%d)"), Cooling), Cooling > 0))
+	{
+		return false;
+	}
+
+	const TArray<FVector> Places = RuleOfChaosFreePlaces(Mode, Player, 3);
+	if (!TestEqual(TEXT("set-up: the floor has three free places to stand a creature"), Places.Num(), 3))
+	{
+		return false;
+	}
+	ACataclysmEnemyCharacter* Others = PlaceCreatureAtRung(World, Mode, Places[0], 0);
+	ACataclysmEnemyCharacter* Mine = PlaceCreatureAtRung(World, Mode, Places[1], 0);
+	ACataclysmEnemyCharacter* Slayer = SpawnImpWithHealth(World, Places[2], 100.0f);
+	if (!RuleOfChaosPlacedWell(*this, Mode, Player, {Others, Mine, Slayer})
+		|| !TestTrue(TEXT("set-up: the creature that kills hits for something"),
+					 GiveCreatureAttackDamage(Slayer, 100.0f) > 0.0f))
+	{
+		return false;
+	}
+
+	// THE CONTROL: A CREATURE'S KILL.
+	UCataclysmSkillEffects::ApplyHit(Slayer, Others, 100000.0f);
+	if (!TestTrue(TEXT("set-up: another creature's blow killed the first creature"),
+				  UCataclysmSkillEffects::IsDead(Others)))
+	{
+		return false;
+	}
+	TestEqual(TEXT("a creature's kill clears nothing"), RuleOfChaosSlotsCoolingDown(Player), Cooling);
+	TestEqual(TEXT("and is not counted"), Mode->RuleOfChaosKillsCount(), 0);
+
+	if (!AMinionKills(*this, Player, Mine))
+	{
+		return false;
+	}
+	TestEqual(TEXT("a kill by the player's minion is counted"), Mode->RuleOfChaosKillsCount(), 1);
+	TestEqual(TEXT("and leaves none of the PLAYER's slots cooling down"), RuleOfChaosSlotsCoolingDown(Player), 0);
+	return true;
+}
+
+// NOTHING IS FORGOTTEN: A KILL BY THE PLAYER'S MINION FEEDS THE VOID; a creature's kill before it feeds nothing.
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmVoidMinionKillTest,
+	"Cataclysm.DungeonModifierEffects.AKillByThePlayersMinionFeedsTheVoid",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmVoidMinionKillTest::RunTest(const FString& Parameters)
+{
+	using namespace CataclysmDungeonModifierEffectsTest;
+
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a test world was created"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+
+	const FPossessedPlayer Player(World);
+	ACataclysmDungeonGameMode* Mode = AFloorCarryingTheVoidRow(*this, World, Player);
+	if (!Mode)
+	{
+		return false;
+	}
+
+	ACataclysmEnemyCharacter* ByAnother = PlaceCreatureAtRung(World, Mode, FVector(400.0f, 0.0f, 0.0f), 0);
+	ACataclysmEnemyCharacter* ByTheMinion = PlaceCreatureAtRung(World, Mode, FVector(800.0f, 0.0f, 0.0f), 0);
+	if (!TestNotNull(TEXT("a creature for another to kill"), ByAnother)
+		|| !TestNotNull(TEXT("a creature for the minion to kill"), ByTheMinion)
+		|| !ACreatureKills(*this, World, ByAnother))
+	{
+		return false;
+	}
+	TestEqual(TEXT("a creature's kill feeds nothing"), Mode->NothingIsForgottenHealthHeld(), 0.0f, 0.0001f);
+
+	const FVoidFigures Figures = VoidFiguresOf(ByTheMinion);
+	if (!TestTrue(TEXT("set-up: the creature has a maximum health"), Figures.Health > 0.0f)
+		|| !AMinionKills(*this, Player, ByTheMinion))
+	{
+		return false;
+	}
+	TestEqual(TEXT("a kill by the player's minion feeds 5% of its maximum health"),
+			  Mode->NothingIsForgottenHealthHeld(), Figures.Health * 0.05f, 0.01f);
+	return true;
+}
+
+// VOID PARASITE: A KILL BY THE PLAYER'S MINION LEAVES A VOIDLING, with the roll at nothing; a creature's kill leaves none.
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmParasiteMinionKillTest,
+	"Cataclysm.DungeonModifierEffects.AKillByThePlayersMinionLeavesAVoidling",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmParasiteMinionKillTest::RunTest(const FString& Parameters)
+{
+	using namespace CataclysmDungeonModifierEffectsTest;
+
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a test world was created"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+
+	const FPossessedPlayer Player(World);
+	ACataclysmDungeonGameMode* Mode = AParasiteFloor(*this, World, Player);
+	if (!Mode)
+	{
+		return false;
+	}
+	FScopedConsoleString Roll(TEXT("Cataclysm.VoidParasiteRoll"), TEXT("0"));
+	if (!TestNotNull(TEXT("the roll can be pinned"), Roll.Variable))
+	{
+		return false;
+	}
+
+	const FVector Where = Mode->CurrentFloor->EntranceWorld() + FVector(0.0f, 0.0f, 100.0f);
+	ACataclysmEnemyCharacter* Killer = SpawnCreatureThatCanHit(World, Where.X + 300.0f);
+	ACataclysmEnemyCharacter* ByAnother = SpawnImpWithHealth(World, Where, 100.0f);
+	if (!TestNotNull(TEXT("a creature that can hit"), Killer) || !TestNotNull(TEXT("an Imp for it"), ByAnother))
+	{
+		return false;
+	}
+	UCataclysmSkillEffects::ApplyHit(Killer, ByAnother, 100000.0f);
+	if (!TestTrue(TEXT("set-up: the creature killed the Imp"), UCataclysmSkillEffects::IsDead(ByAnother)))
+	{
+		return false;
+	}
+	TestEqual(TEXT("a creature's kill leaves no voidling"), Mode->VoidlingsNow().Num(), 0);
+
+	ACataclysmEnemyCharacter* ByTheMinion = SpawnImpWithHealth(World, Where, 100.0f);
+	if (!TestNotNull(TEXT("an Imp for the minion"), ByTheMinion) || !AMinionKills(*this, Player, ByTheMinion))
+	{
+		return false;
+	}
+	TestEqual(TEXT("a kill by the player's minion leaves one"), Mode->VoidlingsNow().Num(), 1);
+	return true;
+}
+
+// MARCH OF PROGRESS: THE PLAYER'S MINION KILLING THE COMMANDER PAYS THE ARMOUR. The control, another creature killing
+// the floor's one Commander, is `ACommanderKilledByAnythingElsePaysNothing`: a floor has one Commander, so one test
+// cannot hold both.
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmMarchMinionKillTest,
+	"Cataclysm.DungeonModifierEffects.KillingTheCommanderWithThePlayersMinionPaysArmour",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmMarchMinionKillTest::RunTest(const FString& Parameters)
+{
+	using namespace CataclysmDungeonModifierEffectsTest;
+
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a test world was created"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+
+	const FPossessedPlayer Player(World);
+	ACataclysmDungeonGameMode* Mode = AFloorCarryingTheMarchRow(*this, World, Player);
+	if (!Mode)
+	{
+		return false;
+	}
+
+	ACataclysmEnemyCharacter* Commander = PlaceCreatureAtRung(World, Mode, FVector(400.0f, 0.0f, 0.0f), 2);
+	if (!TestNotNull(TEXT("a Commander"), Commander))
+	{
+		return false;
+	}
+	Mode->ChooseTheFloorsCommander();
+	if (!TestSamePtr(TEXT("the Elite is the Commander"), Mode->TheFloorsCommander(), Commander)
+		|| !AMinionKills(*this, Player, Commander))
+	{
+		return false;
+	}
+
+	Beat(Mode, 1);
+	TestEqual(TEXT("the player's minion's kill is counted"), Mode->CommandersKilledThisRun(), 1);
+	TestTrue(TEXT("and armour reaches the player"), ArmourRuleOn(Player) > 0.0f);
+	return true;
+}
+
+// MORTAL DECAY: A KILL BY THE PLAYER'S MINION SLOWS IT; a creature's kill before it does not. Set up as
+// `ReapingAnEnemySlowsMortalDecayAndOtherDeathsDoNot` sets up.
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmMortalDecayMinionKillTest,
+	"Cataclysm.DungeonModifierEffects.AKillByThePlayersMinionSlowsMortalDecay",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmMortalDecayMinionKillTest::RunTest(const FString& Parameters)
+{
+	using namespace CataclysmDungeonModifierEffectsTest;
+	using Effects = UCataclysmDungeonModifierEffects;
+	using Vital = UCataclysmVitalAttributeSet;
+
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a test world was created"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+
+	ACataclysmDungeonGameMode* Mode = World->SpawnActor<ACataclysmDungeonGameMode>();
+	const FPossessedPlayer Player(World);
+	if (!TestNotNull(TEXT("the dungeon game mode spawned"), Mode)
+		|| !TestTrue(TEXT("a possessed player with an ability system"), Player.IsUsable()))
+	{
+		return false;
+	}
+	Mode->StartPlay();
+	if (!TestNotNull(TEXT("the death announcer exists"), UCataclysmCombatEvents::In(World)))
+	{
+		return false;
+	}
+
+	const int32 CeilingFloor = FMath::RoundToInt(
+		Effects::MortalDecayMostPercentPerSecond / Effects::MortalDecayPercentPerSecondPerFloor);
+	Mode->DungeonModifiers = {MortalDecay};
+	Mode->FloorNumber = CeilingFloor;
+	if (!TestNotNull(TEXT("the floor was built"), Mode->BuildFloor()))
+	{
+		return false;
+	}
+	// EMPTIED, so no creature the floor placed is under a sigil that stops the kill.
+	Mode->ClearFloorEnemies();
+
+	const auto SappedOnOneBeat = [&Player, Mode]() -> float
+	{
+		const float Before = Player.Read(Vital::GetHealthAttribute());
+		Mode->Tick(ACataclysmDungeonGameMode::SecondsBetweenWaveChecks);
+		return Before - Player.Read(Vital::GetHealthAttribute());
+	};
+	const float AtFullRate = SappedOnOneBeat();
+	if (!TestTrue(TEXT("the decay saps something to begin with"), AtFullRate > 0.0f))
+	{
+		return false;
+	}
+
+	ACataclysmEnemyCharacter* ByAnother = SpawnImpWithHealth(World, FVector(600.0f, 0.0f, 0.0f), 100.0f);
+	if (!TestNotNull(TEXT("a creature for another to kill"), ByAnother) || !ACreatureKills(*this, World, ByAnother))
+	{
+		return false;
+	}
+	TestEqual(TEXT("a creature's kill leaves the rate alone"), SappedOnOneBeat(), AtFullRate, 0.01f);
+
+	ACataclysmEnemyCharacter* ByTheMinion = SpawnImpWithHealth(World, FVector(1200.0f, 0.0f, 0.0f), 100.0f);
+	if (!TestNotNull(TEXT("a creature for the minion"), ByTheMinion) || !AMinionKills(*this, Player, ByTheMinion))
+	{
+		return false;
+	}
+	TestEqual(TEXT("a kill by the player's minion slows the decay by the share the constant states"), SappedOnOneBeat(),
+			  AtFullRate * (1.0f - Effects::MortalDecaySlowPercent / 100.0f), 0.01f);
+	return true;
+}
+
+// LEECH SPORES: A KILL BY THE PLAYER'S MINION LEAVES A CLOUD; a creature's kill before it leaves none.
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmLeechSporesMinionKillTest,
+	"Cataclysm.DungeonModifierEffects.AKillByThePlayersMinionLeavesALeechSporesCloud",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmLeechSporesMinionKillTest::RunTest(const FString& Parameters)
+{
+	using namespace CataclysmDungeonModifierEffectsTest;
+
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a test world was created"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+
+	ACataclysmDungeonGameMode* Mode = World->SpawnActor<ACataclysmDungeonGameMode>();
+	const FPossessedPlayer Player(World);
+	if (!TestNotNull(TEXT("the dungeon game mode spawned"), Mode)
+		|| !TestTrue(TEXT("a possessed player with an ability system"), Player.IsUsable()))
+	{
+		return false;
+	}
+	Mode->StartPlay();
+	Mode->DungeonModifiers = {LeechSpores};
+	Mode->FloorNumber = 1;
+	if (!TestNotNull(TEXT("the floor was built"), Mode->BuildFloor()))
+	{
+		return false;
+	}
+	Mode->ClearFloorEnemies();
+
+	const auto Clouds = [World]()
+	{
+		int32 Count = 0;
+		for (TActorIterator<ACataclysmGroundZone> It(World); It; ++It)
+		{
+			if (IsValid(*It))
+			{
+				++Count;
+			}
+		}
+		return Count;
+	};
+	const int32 Before = Clouds();
+
+	ACataclysmEnemyCharacter* ByAnother = SpawnImpWithHealth(World, FVector(1500.0f, 0.0f, 0.0f), 100.0f);
+	if (!TestNotNull(TEXT("a creature for another to kill"), ByAnother) || !ACreatureKills(*this, World, ByAnother))
+	{
+		return false;
+	}
+	TestEqual(TEXT("a creature's kill leaves no cloud"), Clouds(), Before);
+
+	ACataclysmEnemyCharacter* ByTheMinion = SpawnImpWithHealth(World, FVector(2500.0f, 0.0f, 0.0f), 100.0f);
+	if (!TestNotNull(TEXT("a creature for the minion"), ByTheMinion) || !AMinionKills(*this, Player, ByTheMinion))
+	{
+		return false;
+	}
+	TestEqual(TEXT("a kill by the player's minion leaves one"), Clouds(), Before + 1);
 	return true;
 }
 

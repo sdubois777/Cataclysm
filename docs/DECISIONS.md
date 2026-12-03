@@ -2,6 +2,100 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-03 — Kills by the player's minions, traps and gadgets count for Blood Gates and for the nine other floor rules that count the player's kills
+
+**Affects:** `game/Source/Cataclysm/AbilitySystem/CataclysmTeams.h` and `.cpp` (new `UCataclysmTeams::IsOwnedBy`);
+`game/Source/Cataclysm/Dungeon/CataclysmDungeonGameMode.cpp` (the ten rules' killer test and their comments) and `.h`
+(the comments on Demon Prince, Epidemic, Blood-Forged Champions, Vengeful Wraiths, Blood Gates and Mortal Decay);
+`game/Source/Cataclysm/Dungeon/CataclysmDungeonModifierEffects.h` (the comments on Demon Prince, Vengeful Wraiths and
+Blood Gates); `game/Source/Cataclysm/AbilitySystem/CataclysmCombatEvents.h` and `.cpp` (comments on `AttackerOf`
+only); `game/Source/Cataclysm/Tests/CataclysmDungeonModifierEffectsTests.cpp` (a helper, nine new tests, three tests
+turned round and renamed); this file.
+
+### THE OWNER'S REPORT AND THE RULINGS
+
+The project owner's report, 2026-12-03, verbatim: "With Blood Gates, minion/traps/gadget kills don't count towards how
+many enemies you need to kill to open the stairs."
+
+The coordinating session ruled for Blood Gates the same day: a kill made by anything the player owns counts, and every
+other exclusion stays. It then asked the owner whether the nine other floor rules that count only the player's own
+kills should also count kills by minions, traps and gadgets. The owner answered "Yes". The coordinating session put
+the question again with two facts the first did not carry. The question, verbatim:
+
+> "You said kills by your minions, traps and gadgets should count for all ten floor rules that count your kills. Two
+> things you may not have had in front of you: (1) Five of those rules punish a kill: Demon Prince (a prince can spawn
+> from the corpse), Vengeful Wraiths (a wraith can spawn), Void Parasite (a voidling can spawn), Leech Spores (a spore
+> cloud at the corpse) and Nothing Is Forgotten (the kill strengthens the final boss). The other five reward a kill:
+> Blood Gates, Rule of Chaos, Mortal Decay, March of Progress and Epidemic. (2) On 2026-09-17 you ruled that a minion's
+> kill counts on these rules only with the Ritualist keystone Conduit. Counting all owned kills removes that part of
+> Conduit; Conduit's own text never mentions floor rules, so its text would not change. Which do you want?"
+
+The answer: "All ten count". The option it chose said, verbatim: "Minions, traps and gadgets trigger every one of the
+ten rules, rewards and punishments alike, so a minion build cannot avoid a floor's punishing rule. Conduit loses its
+floor-rule effect and keeps everything else."
+
+**SUPERSEDED IN PART: the entry of 2026-09-17, "A minion's hit and kill are the minion's own, and the Conduit keystone
+is what makes them the summoner's" (issue [#1515](https://github.com/sdubois777/Cataclysm/issues/1515)).** Its
+floor-rule part, that a minion's kill counted for a floor rule only under Conduit, no longer holds for these ten rules.
+Everything else in it stands: a minion's blow is still the minion's own for on-hit and on-kill effects and kill
+credit, and Conduit still turns those back on.
+
+### WHAT CHANGES IN PLAY
+
+| Floor rule | What a kill by the player's minion, trap or gadget now does |
+|---|---|
+| Blood Gates | counts towards the kills that open the stairs |
+| Rule of Chaos (its kill change) | clears the PLAYER's cooldowns and returns the player's spent uses |
+| Nothing Is Forgotten | adds part of the creature's health and attack to what the final boss receives |
+| Demon Prince | may bring a prince from the corpse |
+| Epidemic | may spread the creature's debuffs, with the player as the source |
+| Vengeful Wraiths | may raise a wraith |
+| Void Parasite | may leave a voidling |
+| March of Progress | killing the Commander pays the armour |
+| Leech Spores | leaves a spore cloud at the corpse |
+| Mortal Decay | slows the affliction for its window |
+
+Each rule keeps every other exclusion it had: a death that pays nothing, a creature a rule raised, and a share of a
+point-blank skill's blow on an ally. Blood-Forged Champions and every rule that names no killer are unchanged, and so
+are the Corrupted Stalker and the Consumption double, which read their own kills.
+
+### HOW
+
+`UCataclysmTeams::IsOwnedBy(Actor, Owner)` is true when `Owner` is `Actor` or appears on `Actor`'s owner chain. Each of
+the ten rules asks `IsOwnedBy(Notice.Killer, Player)` where it asked `Notice.Killer == Player`. A minion, trap or gadget
+is spawned with its summoner as its owner (`ACataclysmMinion::Spawn`), and its blow names it as the killer
+(`UCataclysmCombatEvents::AttackerOf`), so its kill leads to the player. It is ONE DIRECTION, unlike
+`UCataclysmTeams::SharesAnOwnerChain`, which also answers true when the player is owned by the killer.
+
+Two actors that must not count, and do not: the floor's hazard source (`ACataclysmFloorHazardSource::ForFloor`) is
+spawned with no owner, and an enemy's summon is owned by that enemy.
+
+No rule acts on the killer itself: after the test each uses the player, the victim and the death's place. So a minion
+that kills never receives an effect meant for the player.
+
+### JUDGEMENTS OF THIS CHANGE
+
+- Demon Prince, Epidemic and Vengeful Wraiths get no new test of their own. Their tests that a minion's kill did NOT
+  count without Conduit were turned round and renamed (`AKillDealtByASummonedMinionBringsAPrinceWithoutConduit`,
+  `AKillDealtByAMinionSpreadsWithoutConduit`, `AKillDealtByAMinionLeavesAWraithWithoutConduit`), and each of those
+  rules already has a test that a creature's kill counts for nothing. Their three tests under Conduit stay and pass
+  unchanged, because under the keystone the killer is the player.
+- Each of the other six rules gets its own test rather than one test over a table of them, so a failure names the
+  rule.
+- March of Progress's test has no creature-kill control inside it, because a floor has one Commander;
+  `ACommanderKilledByAnythingElsePaysNothing` is that control.
+
+### NOT COVERED BY A TEST
+
+Read from the code, not measured: the buried weapon, Shadow Images and Bone Giants were not confirmed to be spawned
+with the player as their owner. A kill by one of those counts only if its owner chain reaches the player.
+
+### Evidence
+
+(filled in after the runs)
+
+---
+
 ## 2026-12-03 — A new character carries only the weapon it chose, and a one-handed weapon goes to hand 1 when the weapon there comes off
 
 **Affects:** `game/Source/Cataclysm/Character/CataclysmPlayerCharacter.cpp`
@@ -171337,6 +171431,16 @@ of them without touching any:
 
 With Conduit taken, every row of that table reads as the "before" column again.
 That is the keystone's whole effect, and it is why it is worth a keystone.
+
+**SUPERSEDED IN PART ON 2026-12-03.** The rows for the floor rules that count the
+player's kills (`NoteDeathForDemonPrince`, `NoteDeathForLeechSpores` and
+`NoteDeathForMortalDecay` above, and Blood Gates, Rule of Chaos, Nothing Is
+Forgotten, Epidemic, Vengeful Wraiths, Void Parasite and March of Progress) no
+longer hold: the project owner ruled "All ten count", so a kill by the player's
+minion, trap or gadget counts for those ten whether or not the summoner holds
+Conduit. See the entry of 2026-12-03, "Kills by the player's minions, traps and
+gadgets count for Blood Gates and for the nine other floor rules that count the
+player's kills". The rows for on-hit and on-kill effects stand.
 
 ### ONE LOOKUP, IN THE ONE PLACE A BLOW BECOMES A RECORD
 

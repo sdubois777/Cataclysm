@@ -1558,14 +1558,13 @@ public:
 	 * the Succubus and the Gatekeeper. Ruled: the slain creature's own kind, raised to the
 	 * rung below the first boss rung, until the project owner names a creature for it.
 	 *
-	 * THE KILL MUST BE THE PLAYER'S OWN, WHICH IS TWO TESTS AND NOT ONE. The row says
-	 * "when you slay an enemy". A minion's blow is credited to its summoner --
-	 * `FCataclysmHitNotice::Attacker` says so in `CataclysmCombatEvents.h` -- so the
-	 * killer being the player is true of a minion's kill as well. The rule also requires
-	 * the blow's dealer not to be a minion, which is the field that tells them apart.
-	 * Ruled under the project owner's decision that a minion's hits are the minion's own;
-	 * the Conduit keystone may change that, and this rule reads the dealer, so it would
-	 * follow whatever that change decides.
+	 * THE KILL MUST BE THE PLAYER'S, OR BY SOMETHING THE PLAYER OWNS. The row says "when
+	 * you slay an enemy". The killer on the death notice is the minion, trap or gadget
+	 * when one of those struck the last blow, and `UCataclysmTeams::IsOwnedBy` follows its
+	 * owner chain to the player. The project owner ruled on 2026-12-03, "All ten count",
+	 * knowing this rule punishes a kill: a minion build does not avoid it. THIS SAID UNTIL
+	 * THEN that the rule refused a blow dealt by a minion, which had stopped being the
+	 * code when issue #1515 left only a Conduit keystone exception.
 	 */
 	static const TCHAR* DemonPrinceKey;
 
@@ -1653,12 +1652,10 @@ public:
 	 * what the row describes in play. So the rule asks who killed the creature, and a
 	 * kill that was not the player's raises nothing at all.
 	 *
-	 * A MINION'S KILL WITHOUT THE CONDUIT KEYSTONE RAISES NOTHING, and that is deliberate
-	 * rather than an oversight. `UCataclysmCombatEvents::NoteBlow` credits a minion's
-	 * blow to the minion unless its summoner holds Conduit, issue #1515, so asking
-	 * `Notice.Killer` is already the whole question. Reading a minion's kill as the
-	 * summoner's here would put back by hand the credit that change took away and would
-	 * leave the keystone meaning nothing in this rule.
+	 * A KILL BY THE PLAYER'S MINION, TRAP OR GADGET RAISES ONE as the player's own kill
+	 * does, with or without the Conduit keystone: the rule asks
+	 * `UCataclysmTeams::IsOwnedBy(Notice.Killer, Player)`. The project owner ruled on
+	 * 2026-12-03, "All ten count", which removed the floor-rule part of issue #1515.
 	 */
 	static const TCHAR* VengefulWraithsKey;
 
@@ -1939,9 +1936,10 @@ public:
 	 *   count and the target. SO ONCE NO UNMARKED CREATURE STANDS, THE GATE IS OPEN: a
 	 *   count that kept the other deaths could leave a player on a floor they could never
 	 *   leave, which is why this reading replaced it.
-	 * - "THE PLAYER HAS SLAIN" is the killer on the death notice, and a minion's kill
-	 *   counts only when its summoner holds the Conduit keystone, as Vengeful Wraiths
-	 *   reads it.
+	 * - "THE PLAYER HAS SLAIN" is the killer on the death notice when it is the player or
+	 *   something the player owns (`UCataclysmTeams::IsOwnedBy`): a minion, trap or gadget
+	 *   of the player's counts. The owner's report and ruling of 2026-12-03, "All ten
+	 *   count"; until then a minion's kill counted only under the Conduit keystone.
 	 * - A MARKED CREATURE (one brought back from the dead) is neither placed nor slain.
 	 * - THE LAST FLOOR IS NOT SEALED: its stairs lead out, not to a next level.
 	 *

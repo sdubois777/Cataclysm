@@ -2344,15 +2344,11 @@ private:
 	 * THE FIRST OF THESE LISTENERS TO ASK WHO DID THE KILLING. The nine above it fire on
 	 * any creature's death; this row's sentence is "when you slay an enemy".
 	 *
-	 * WHICH IS TWO QUESTIONS, NOT ONE. `FCataclysmDeathNotice::Killer` is the blow's
-	 * instigator, and a minion's blow is credited to its summoner, so the killer is the
-	 * player when a minion lands the blow as well. `KillingCauser` is the actor that
-	 * dealt it, which is the minion itself for a minion's blow, so the rule asks for the
-	 * killer to be the player AND the dealer not to be a minion.
-	 *
-	 * RULED UNDER THE PROJECT OWNER'S DECISION that a minion's hits are the minion's own.
-	 * If the Conduit keystone later makes a minion's kill the player's, this reads the
-	 * dealer and would follow it.
+	 * WHICH IS ONE QUESTION: is the killer on the notice the player, or something the
+	 * player owns (`UCataclysmTeams::IsOwnedBy`). A kill by the player's minion, trap or
+	 * gadget brings a prince as the player's own does. The project owner ruled on
+	 * 2026-12-03, "All ten count", for the ten floor rules that count the player's kills;
+	 * until then a minion's kill counted only under the Conduit keystone (issue #1515).
 	 */
 	void NoteDeathForDemonPrince(const struct FCataclysmDeathNotice& Notice);
 
@@ -2360,10 +2356,9 @@ private:
 	 * Epidemic: pass a dead creature's debuffs to the creature beside it, and end a chain
 	 * of five by killing everything within the same reach. Issues #1820 and #41.
 	 *
-	 * THE KILL MUST BE THE PLAYER'S OWN, which is ONE question since issue #1515: the
-	 * killer on the notice is the player only when the player really killed it, and a
-	 * minion's kill is credited to the minion unless its summoner holds the Conduit
-	 * keystone. A summoner who holds it spreads the disease from its minion's kill.
+	 * THE KILL MUST BE THE PLAYER'S, OR BY SOMETHING THE PLAYER OWNS: one question,
+	 * `UCataclysmTeams::IsOwnedBy`. Ruled 2026-12-03, "All ten count"; until then a
+	 * minion's kill spread a disease only under the Conduit keystone (issue #1515).
 	 *
 	 * IT REFUSES TO ROLL WHILE ITS OWN MASS KILL IS RUNNING. Those deaths are real --
 	 * health to zero and `HandleDeath`, so the loot and the experience are paid -- and a
@@ -2385,8 +2380,9 @@ private:
 	 * Blood-Forged Champions, on any creature's death: feed the nearest Elite.
 	 *
 	 * IT ASKS FOR NO KILLER, AND THE ABSENCE IS THE RULE RATHER THAN AN OVERSIGHT. The
-	 * four death listeners above all ask "did the player do this", because their rows say
-	 * "when you kill" or "when you slay". This row says "nearby dying allies" and names
+	 * ten death listeners that count the player's kills all ask "did the player, or
+	 * something the player owns, do this", because their rows say "when you kill" or
+	 * "when you slay". This row says "nearby dying allies" and names
 	 * nobody, so a creature killed by another creature, by burning ground or by another
 	 * floor rule feeds a champion exactly as the player's own kill does. Ruled under the
 	 * project owner's delegation.
@@ -2397,11 +2393,10 @@ private:
 	 * Vengeful Wraiths, on a creature the PLAYER killed: it may stand back up as a wraith.
 	 *
 	 * IT ASKS WHO KILLED, AND THE ROW IS WHY. "The one who killed them" needs a killer, so
-	 * a kill by another creature or by burning ground raises nothing. A minion's kill
-	 * without the Conduit keystone raises nothing either, because
-	 * `UCataclysmCombatEvents::NoteBlow` credits that blow to the minion -- issue #1515 --
-	 * and reading it as the summoner's here would put back by hand the credit that change
-	 * took away.
+	 * a kill by another creature or by burning ground raises nothing. A kill by the
+	 * player's minion, trap or gadget raises one as the player's own does
+	 * (`UCataclysmTeams::IsOwnedBy`), with or without the Conduit keystone: ruled
+	 * 2026-12-03, "All ten count", which removed the floor-rule part of issue #1515.
 	 *
 	 * WHAT IT ASKS DECIDES WHETHER A WRAITH RISES, NOT WHOM IT CHASES. The creature AI
 	 * picks targets by sight and takes no named quarry, so what makes a wraith a hunter is
@@ -2457,7 +2452,9 @@ private:
 	/**
 	 * Demonic Blood Gates, on every death. Issues #1820 and #41.
 	 *
-	 * COUNTS THE PLAYER'S KILLS OF UNMARKED CREATURES, and nothing else: a death to any
+	 * COUNTS THE PLAYER'S KILLS OF UNMARKED CREATURES, and nothing else. A kill by the
+	 * player's minion, trap or gadget is the player's (`UCataclysmTeams::IsOwnedBy`), ruled
+	 * 2026-12-03 ("All ten count"). A death to any
 	 * other cause changes nothing here, and is seen only because the creature stops
 	 * standing, which lowers `BloodGatesPlacedCount`. Refreshes the panel on every death
 	 * on a floor carrying the row, because either kind of death can move its figures.
@@ -5217,9 +5214,12 @@ private:
 	 * enemies", so a creature killed by a patch of burning ground, by another
 	 * creature, or by anything else buys the player nothing.
 	 *
-	 * A MINION'S KILL COUNTS, AND THAT NEEDS NO CODE HERE. `FCataclysmDeathNotice
-	 * ::Killer` is credited to the SUMMONER for a minion's blow -- its own
-	 * comment says so -- so a Ritualist reaping through its imps is reaping.
+	 * A MINION'S KILL COUNTS: the killer on the notice is the minion, trap or
+	 * gadget that struck (`UCataclysmCombatEvents::AttackerOf`), and
+	 * `UCataclysmTeams::IsOwnedBy` follows its owner chain to the player, so a
+	 * Ritualist reaping through its imps is reaping. Ruled 2026-12-03, "All ten
+	 * count". THIS SAID THE KILLER WAS THE SUMMONER until then, which had not
+	 * been true since issue #1515 made a minion's blow its own.
 	 *
 	 * NO COUNT OF KILLS IS KEPT, AND NOTHING NEEDS ONE. The row asks for the
 	 * affliction to be slowed temporarily rather than for souls to be tallied,
