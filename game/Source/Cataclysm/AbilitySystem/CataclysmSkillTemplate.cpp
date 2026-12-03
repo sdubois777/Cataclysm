@@ -2825,8 +2825,8 @@ float UCataclysmSkillTemplate::ScalingUnits(int32 ConsumedCount,
 	if (Params.ScalingSource.Equals(TEXT("Fervour"), ESearchCase::IgnoreCase))
 	{
 		// THE FERVOUR HELD AS THE BLOW LANDS. Issue #2885, the Death draft's N7, slice DS3: the Greataxe's Grim Swath,
-		// "200% weapon damage, 1% more for every 2 Fervour you hold, to at most 350%", written as `MoreDamagePer=0.5;
-		// ScalingSource=Fervour; MaxDamagePercent=350`. Every point held is a unit, so 100 held is 50% more. Read here,
+		// "208% weapon damage, 1% more for every 2 Fervour you hold, to at most 364%", written as `MoreDamagePer=0.5;
+		// ScalingSource=Fervour; MaxDamagePercent=364` (200% and 350% until the per-skill damage ruling of 2026-12-03). Every point held is a unit, so 100 held is 50% more. Read here,
 		// at the blow, after the use's own Fervour cost was paid (`CommitAndBegin`), which is "what you hold" when it
 		// lands; the draft's judgement that it reads before Soul Fuel spends is about a node not built.
 		return FervourHeldBy(Avatar());
