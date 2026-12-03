@@ -913,11 +913,14 @@ bool FCataclysmCreationReachesARealCharacterTest::RunTest(const FString&)
 	TestEqual(TEXT("the weapon slots component carries the chosen damage type"),
 			  Slots->GetDamageType(), FString(TEXT("Demonic")));
 
-	// THE OLD WEAPON WENT INTO THE BAG RATHER THAN BEING DESTROYED, which is
-	// the rule `UCataclysmWearing` exists to keep and the one failure here that
-	// a player could not undo.
-	TestEqual(TEXT("one carried slot was used by the axe that came off"),
-			  Inventory->NumFreeSlots(), FreeBefore - 1);
+	// THE STARTING GREATAXE DID NOT GO INTO THE BAG. It was the weapon made at
+	// creation (`bMadeAtCreation`), put on at `BeginPlay` before anybody chose,
+	// and a choice replaces it. Until the project owner's report of 2026-12-03
+	// ("every character I start gets a greataxe still") this asserted the axe
+	// went into the bag; a weapon not made at creation still does, which
+	// `AWeaponTheCharacterDidNotGetAtCreationStillGoesIntoTheBag` holds.
+	TestEqual(TEXT("no carried slot was used: the starting axe is not kept"),
+			  Inventory->NumFreeSlots(), FreeBefore);
 
 	bool bFoundTheAxe = false;
 	for (const FCataclysmCarriedSlot& Slot : Inventory->GetSlots())
@@ -928,7 +931,7 @@ bool FCataclysmCreationReachesARealCharacterTest::RunTest(const FString&)
 			break;
 		}
 	}
-	TestTrue(TEXT("and the Greataxe is the item in it"), bFoundTheAxe);
+	TestFalse(TEXT("and no Greataxe is in the bag"), bFoundTheAxe);
 
 	// APPLYING THE SAME CHOICE AGAIN CHANGES NOTHING. Possession runs more than
 	// once on a listen server and the confirm button can be pressed twice, so
@@ -936,10 +939,82 @@ bool FCataclysmCreationReachesARealCharacterTest::RunTest(const FString&)
 	TestTrue(TEXT("applying it a second time succeeds"),
 			 Character->ApplyCreationChoice());
 	TestEqual(TEXT("and put no second Staff anywhere"),
-			  Inventory->NumFreeSlots(), FreeBefore - 1);
+			  Inventory->NumFreeSlots(), FreeBefore);
 	TestEqual(TEXT("and the character still holds one Staff"),
 			  Equipment->EquippedWeaponType(), FString(TEXT("Staff")));
 
+	return true;
+}
+
+/**
+ * A WEAPON THE CHARACTER DID NOT GET AT CREATION STILL GOES INTO THE BAG. The control for the change made after the
+ * project owner's report of 2026-12-03: a creation drops only a weapon made at creation (`bMadeAtCreation`), and every
+ * other weapon that comes off is kept, which is the rule `UCataclysmWearing` keeps. A plain Sword is worn in place of
+ * the starting Greataxe, then a Staff is chosen.
+ */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmCreationKeepsAFoundWeaponTest,
+	"Cataclysm.Creation.AWeaponTheCharacterDidNotGetAtCreationStillGoesIntoTheBag",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmCreationKeepsAFoundWeaponTest::RunTest(const FString&)
+{
+	using namespace CataclysmCreationTest;
+
+	UWorld* World = MakeWorldThatHasBegunPlay();
+	ON_SCOPE_EXIT { World->DestroyWorld(false); };
+
+	ACataclysmPlayerCharacter* Character = SpawnPossessedPlayer(World);
+	if (!TestNotNull(TEXT("a possessed player character"), Character))
+	{
+		return false;
+	}
+	UCataclysmEquipmentComponent* Equipment = Character->GetEquipment();
+	UCataclysmInventoryComponent* Inventory = Character->GetInventory();
+	ACataclysmPlayerState* State = Character->GetPlayerState<ACataclysmPlayerState>();
+	if (!Equipment || !Inventory || !State)
+	{
+		AddError(TEXT("The spawned character is missing one of its components."));
+		return false;
+	}
+
+	// A SWORD THE CHARACTER FOUND, worn in place of the starting Greataxe, which is set aside and not bagged so the bag
+	// holds nothing before the choice.
+	FCataclysmItem Found;
+	Found.Base = FName(TEXT("Weapon_Sword"));
+	Found.DamageTypes = {FName(TEXT("Demonic"))};
+	FCataclysmItem CameOff;
+	FCataclysmItem AlsoCameOff;
+	ECataclysmGearSlot WentTo = ECataclysmGearSlot::Weapon1;
+	Equipment->Equip(Found, CameOff, AlsoCameOff, WentTo);
+	if (!TestEqual(TEXT("set-up: the found Sword is worn"), Equipment->EquippedWeaponType(), FString(TEXT("Sword")))
+		|| !TestFalse(TEXT("set-up: the Sword was not made at creation"), Found.bMadeAtCreation))
+	{
+		return false;
+	}
+	const int32 FreeBefore = Inventory->NumFreeSlots();
+
+	FString Reason;
+	if (!TestTrue(TEXT("a Staff carrying Demonic is a legal choice"),
+				  State->ChooseAtCreation(UCataclysmWeaponSkills::LoadGeneratedTable(),
+										  UCataclysmItemModifiers::LoadBaseTable(),
+										  FName(TEXT("Staff")), FName(TEXT("Demonic")), Reason)))
+	{
+		AddError(Reason);
+		return false;
+	}
+	if (!TestTrue(TEXT("the choice is applied"), Character->ApplyCreationChoice()))
+	{
+		return false;
+	}
+
+	TestEqual(TEXT("the character now holds the Staff"), Equipment->EquippedWeaponType(), FString(TEXT("Staff")));
+	TestEqual(TEXT("one carried slot was used by the Sword that came off"), Inventory->NumFreeSlots(), FreeBefore - 1);
+	int32 Swords = 0;
+	for (const FCataclysmCarriedSlot& Slot : Inventory->GetSlots())
+	{
+		Swords += Slot.Item.Base == FName(TEXT("Weapon_Sword")) ? 1 : 0;
+	}
+	TestEqual(TEXT("and the found Sword is the item in it"), Swords, 1);
 	return true;
 }
 

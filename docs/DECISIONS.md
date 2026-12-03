@@ -2,6 +2,148 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-03 — A new character carries only the weapon it chose, and a one-handed weapon goes to hand 1 when the weapon there comes off
+
+**Affects:** `game/Source/Cataclysm/Character/CataclysmPlayerCharacter.cpp`
+(`ACataclysmPlayerCharacter::ApplyCreationChoice`); `game/Source/Cataclysm/Items/CataclysmEquipmentComponent.cpp`
+(`UCataclysmEquipmentComponent::Equip`); `game/Source/Cataclysm/Tests/CataclysmFirstHandTests.cpp` (new, four tests);
+`game/Source/Cataclysm/Tests/CataclysmSaveLoadTests.cpp` (one new test);
+`game/Source/Cataclysm/Tests/CataclysmCharacterCreationTests.cpp` (one test changed by the ruling, one new);
+`game/Source/Cataclysm/Tests/CataclysmEquipmentTests.cpp` (three tests name the slot, assertions unchanged);
+`game/Source/Cataclysm/Tests/CataclysmSecondWeaponPressTests.cpp`, `CataclysmSkillDefaultsTests.cpp` and
+`CataclysmWeaponMeshTests.cpp` (seven tests that pinned the old slot order, see "The first run"); comments only in
+`CataclysmWeaponMeshTests.cpp`, `CataclysmCarriedDamageTypesTests.cpp` and `CataclysmSkillPoolTests.cpp`; this file.
+
+### SAID FIRST
+
+**THE FIRST WHOLE RUN FAILED SEVEN TESTS.** They pinned the old order, in which the first weapon worn sat in hand 2.
+The sweep before that run had read only the equipment tests. The seven were changed as ruled below and the window
+was run again; the figures under "Evidence" are from that second run.
+
+**CHARACTERS ALREADY MADE ARE NOT REPAIRED.** A character created before this change keeps the starting Greataxe in its
+bag, and one whose creation left its weapon alone in hand 2 keeps it there. Nothing on load moves either.
+
+### THE OWNER'S REPORTS
+
+> "I've noticed every character I start gets a greataxe still. Regardless of what I picked at the start." Corrected
+> the same day: "I still get the weapon I pick. But there's always a greataxe in my inventory. It's not urgent."
+
+> "if you have no weapons equipped and equip a 1h weapon, it goes to weapon 2"
+
+The owner's packaged log of 2026-12-03 (`Cataclysm-backup-2026.12.03-05.16.57.log`, 03:19:37) shows both at the
+creation of one character: "Weapon change: Greataxe", then "Weapon change: Dagger", with "hand 1 empty, hand 2
+Weapon_Dagger", and the Greataxe entering the bag.
+
+### WHAT CHANGED
+
+1. **The weapon made at creation is dropped, not carried, when the creation choice replaces it.** The pawn wears the
+   starting Greataxe from `BeginPlay` (`GiveStartingWeapon`, which marks it `bMadeAtCreation`) before anybody chooses.
+   `ApplyCreationChoice` put every weapon that came off into the bag, so every new character carried that Greataxe.
+   Now a weapon that comes off with `bMadeAtCreation` set is dropped, and is not counted in the check for room in the
+   bag. **This narrows the rule that #2733's creation work kept, that a weapon taken off goes into the bag rather than
+   being destroyed** (the old assertion in `TheChoiceReachesARealCharacterAndChangesWhatItHolds`, "one carried slot was
+   used by the axe that came off"). Every other weapon that comes off is still carried:
+   `AWeaponTheCharacterDidNotGetAtCreationStillGoesIntoTheBag` holds that.
+2. **A one-handed weapon goes to hand 1 when the weapon held there comes off anyway.** `Equip` put a weapon in the first
+   free weapon slot. A two-handed weapon is held in Weapon1 with Weapon2 empty, so Weapon2 was the first free slot,
+   and `EquipInto` then took the two-handed weapon off: the new weapon stood alone in hand 2. Now, when Weapon2 is the
+   first free slot, Weapon1 is held, and the held weapon cannot stand beside the new one
+   (`WeaponsComingOffFor` returns 1), the weapon goes to Weapon1. A weapon that can stand beside the held one still
+   goes to the free hand 2.
+
+### THE RULING THIS REVERSES
+
+**The slot half of the entry "2026-10-25 — A single weapon worn is drawn in the right hand, whichever weapon slot holds
+it; the slot it sits in is left as it is".** A coordinating session ruled then that the slot is left as it is and only
+the drawing changes. The coordinating session ruled on 2026-12-03 that the owner's report outranks that session's
+ruling: the owner has reported a lone weapon in the hand-2 box as a fault twice, in September and on 2026-12-03.
+**The drawing half stands**: a lone weapon placed in hand 2 is still drawn in the right hand.
+
+Its two reasons, and what became of them:
+- **Q-E1, three tests reached EquipInto's #1214 branch through `Equip`.** `Cataclysm.Equipment.NoListenerSeesAHalfFinishedWeaponSwap`,
+  `EveryChangeToWhatIsWornIsAnnounced` and `EveryChangeToWhatIsWornRaisesTheChangeCount` now reach it by calling
+  `EquipInto` with Weapon2 named, the path a weapon placed on the hand-2 box of the paper doll takes. Their assertions
+  are unchanged, and each carries a comment saying why it names the slot.
+- **Q-E2, the order of worn weapons.** With two different one-handed weapons, the first one worn is now in Weapon1, so
+  it is listed first (`WornWeapons()`, `EquippedWeaponType`), and the keys favour its type. Before this the first one
+  sat alone in Weapon2, the second went to Weapon1, and the keys favoured the second. The owner's skills-page item,
+  choosing the basic attack there (queued with the session working on the crash and the Demonic Guide), makes that
+  choice the player's.
+
+**Unchanged on purpose:** a weapon placed on the hand-2 box of the paper doll (`UCataclysmWearing::WearHeldInto`) goes
+to hand 2. The player named the slot.
+
+The design document's sentence "There is no primary hand, and the pair stays unordered", under "A hit's sub-type is
+the one every weapon actually swung agrees on", is about one swing blending two weapons; it still reads true, and
+nothing in `docs/Cataclysm_GDD_v2.md` says which slot a lone weapon sits in, so the design document is unchanged.
+
+### THE PATHS READ
+
+| Path | Today, before this change |
+|---|---|
+| Both hands empty, a weapon worn from the bag with no slot named | hand 1 (H1, passes before and after) |
+| Over a two-handed weapon, worn from the bag with no slot named (right press on a bag cell, the `equip` command) | hand 2 (H2) |
+| The creation choice over the starting Greataxe | hand 2 (H3), the owner's log |
+| A character loaded wearing a two-handed weapon (`RestoreWornGear`) | hand 2 (H4); the test makes the load's two calls and reads no save file |
+| Placed on a paper-doll box (`WearHeldInto`) | the box named, unchanged |
+
+Taking a two-handed weapon off and then wearing a one-handed one does not reproduce it: the equipment component keeps
+no state but its slots, so the next weapon goes to Weapon1.
+
+### REGISTRATION
+
+On development `765892bce` (6361 Unreal tests, 67 partly skipped, 922 test saves; 10571 Python tests by collection):
+- Whole Unreal suite: 6367 (six new tests), 67 partly skipped, test saves 922 to 926 with 0 left behind.
+- Python: 10571 (none added).
+- Guard proof, the greataxe condition broken with `false &&`: `Cataclysm.SaveLoad.ANewCharacterCarriesNoGreataxeItDidNotChoose`
+  and `Cataclysm.Creation.TheChoiceReachesARealCharacterAndChangesWhatItHolds` fail;
+  `Cataclysm.Creation.AWeaponTheCharacterDidNotGetAtCreationStillGoesIntoTheBag` passes.
+- Guard proof, the new `Equip` condition broken with `false &&`: H2, H3 and H4 fail; H1 and the three equipment tests
+  pass.
+
+### THE FIRST RUN
+
+On `149aa83ca`, whole Unreal suite: 6367 performed, 6360 succeeded, 7 failed. Every one asserted the old order:
+
+| Test | Fix, as the coordinating session ruled 2026-12-03 |
+|---|---|
+| `Cataclysm.SecondWeaponPress.ASecondPressAfterASaveAndLoadKeepsTheFirstWeaponsSkills`, `ASkillChoiceMadeBeforeTheSecondPressStaysOnTheBar`, `TwoRightPressesFromTheGreataxeKeepTheFirstWeaponsSkillsOnTheBar` | the shared helper now expects the Axe, worn first, in hand 1 and the Fist in hand 2 |
+| `Cataclysm.SkillDefaults.AnUnbuiltSkillKeepsItsKeyOverABuiltOne`, `ASecondWeaponOfTheCreationTypeLeavesAnotherTypesKeys` | the expected hands swapped to (Axe, Fist) |
+| `Cataclysm.SkillDefaults.ASecondWeaponClickedOnFromTheBagLeavesEveryKeyAsItWas` | the hands swapped, and its control replaced (below) |
+| `Cataclysm.WeaponMesh.ALoneOneHandedWeaponInTheSecondSlotIsDrawnInTheRightHand` | places the sword with `EquipInto` naming Weapon2, since `Equip` no longer leaves it there |
+
+**The control in `ASecondWeaponClickedOnFromTheBagLeavesEveryKeyAsItWas` had stopped being one.** It asserted that the
+default fill of the pool is not the Axe's. With the first weapon worn now in hand 1, the default fill is the Axe's,
+so a kept fill and a recomputed one are the same keys and the test could not tell them apart. It now builds a second
+player whose Fist is placed in Weapon1 ahead of the Axe, checks that this player's default fill is not the Axe's, and
+asserts that every key still holds the Axe's skill. The KEYS proof below shows that player is what catches the break.
+
+**The sweep after it**, of every file under `game/Source/Cataclysm/Tests` for `Equip` with no slot named followed by a
+slot, order or key read, found no other test at risk, and three comments describing the old placement, corrected.
+It read code and re-ran nothing on its own; it relies on the second whole run below.
+
+### EVIDENCE
+
+On `ecaa86f1d`, one window, lock held 11:22:21 to 11:50:18, LFS pointer files in the worktree 0 before the run:
+- Build: 7 actions, 4 unity files compiled. Final build after the proofs: nothing compiled.
+- The new and changed tests' groups, narrow: 140 performed, 140 succeeded, 0 failed; 194 test saves written and
+  deleted, 0 left behind.
+- Whole Unreal suite: **6367 performed, 6367 succeeded, 0 failed**, 67 skipped part of what they check; 922 test saves
+  written and deleted, 0 left behind; 0 "Package is unloadable" lines. The registered 922 to 926 saves: 922.
+- Python, in the worktree, JUnit: **10571 tests, 0 failures, 0 errors, 10 skipped**. A first Python run in a
+  `git archive` copy failed 11 git-dependent tests and was discarded.
+- Guard proofs, `prove_cpp_guard`, each filter checked to select exactly one test per name:
+
+| Proof | Break | Failed with it in | Restored |
+|---|---|---|---|
+| GREATAXE | both `bMadeAtCreation` checks in `ApplyCreationChoice` behind `false &&` | `ANewCharacterCarriesNoGreataxeItDidNotChoose`, `TheChoiceReachesARealCharacterAndChangesWhatItHolds`; `AWeaponTheCharacterDidNotGetAtCreationStillGoesIntoTheBag` passed | 3 of 3 pass |
+| HAND1 | the new condition in `Equip` behind `false &&` | H2, H3, H4; H1 and the three equipment tests passed | 7 of 7 pass |
+| KEYS | `FillWithChoices` given no remembered defaults | `ASecondWeaponClickedOnFromTheBagLeavesEveryKeyAsItWas`, on the second player's keys check only | 1 of 1 passes |
+
+All three PROVED, as predicted.
+
+---
+
 ## 2026-12-03 — A skill in effect at a kill that dealt the creature no damage earns a quarter of the kill's skill experience (#3030)
 
 **Affects:** `ACataclysmPlayerState::GrantSkillExperience`, and the new `NoteSkillUsed` and `SkillRowsInEffectAt`
