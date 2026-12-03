@@ -168,7 +168,35 @@ summoner moves. No other test was checked.
   - Its junit file read `tests="3099" failures="0" errors="0" skipped="5"`.
 - `python -m ruff check .` printed `All checks passed!` both times.
 
-The Unreal window follows, recorded with the pull request.
+### Evidence (window w3039-w1, every figure registered before its run)
+
+The branch carries the guide window's tested head, 1874ccbed, merged at 0ec4ec64c before the window.
+
+1. The first run, at 0ec4ec64c: `Cataclysm.MinionLeash.` 15 performed, 13 succeeded. The two tests that asserted a walk
+   of 400 cm/s failed their set-up at the measured 460. The coordinating session ruled a change to the tests only (they
+   read the walk), committed as 70645843a. The window re-ran from there.
+2. At 70645843a: build `Succeeded - 4 actions, 1 file compiled`; `Cataclysm.MinionLeash.` `15 tests performed, 15
+   succeeded, 0 failed`, no test saves left behind.
+3. At 70645843a: Python `10368 passed, 10 skipped`, and the JUnit file agrees (10378 tests, 0 failures, 0 errors, 10
+   skipped).
+4. At 70645843a: the whole Unreal suite `6294 tests performed, 6294 succeeded, 0 failed` (the guide window's measured
+   6285 and these 9), 67 skipped part of what they check, `Test saves: 909 written and deleted, 0 left behind`.
+5. Two proof calls, both PROVED as predicted, each on `Cataclysm.MinionLeash.`:
+   - **The travel record and the margin** (the record measures each step from the walk's place, which a blink moves, so
+     a blink adds nothing; the margin is 1.1 times 0.9, so a player at its walk reads as travelling): 8 named
+     failures, `APlayerWhoBlinksThirtyMetresInASecondGivesAReturningMinionMoreThanOneAndAHalfTimesItsWalk`,
+     `AMinionBehindAPlayerWhoKeepsBlinkingClosesToTenMetresWithinFiveSeconds`,
+     `WhileThePlayerTravelsAMinionLeavesAMonsterFifteenMetresFromThePlayerAndFollows`,
+     `WhileThePlayerTravelsAMinionPicksAMonsterEightMetresFromThePlayerNotOneTwelve`,
+     `WhileThePlayerTravelsAQuarryFifteenMetresFromThePlayerIsStillObeyed`,
+     `WhileThePlayerTravelsGuardTheMasterDoesNotSendAMinionAfterAnAttackerFifteenMetresAway`,
+     `AWalkingPlayerGivesAReturningMinionExactlyOneAndAHalfTimesItsWalk`,
+     `APlayerAtOnePointZeroFiveTimesItsWalkIsNotTravelling`; restored 15 of 15.
+   - **The return speed, the travelling search and Guard the Master's limit** (the travel term of the speed times
+     nought; the search made from the minion rather than the player; the limit times 100): 5 named failures, the blink
+     test, the keeps-blinking test, `WhileThePlayerTravelsAMinionLeavesAMonsterFifteenMetresFromThePlayerAndFollows`,
+     `WhileThePlayerTravelsAMinionPicksAMonsterEightMetresFromThePlayerNotOneTwelve`,
+     `WhileThePlayerTravelsGuardTheMasterDoesNotSendAMinionAfterAnAttackerFifteenMetresAway`; restored 15 of 15.
 
 ---
 
