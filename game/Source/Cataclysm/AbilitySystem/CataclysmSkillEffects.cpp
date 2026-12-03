@@ -651,6 +651,46 @@ namespace
 		}
 		return Named;
 	}
+
+	/** A spell's spell damage in the two parts a blow is priced from. Issue #3019. */
+	struct FSkillEffectsSpellDamageParts
+	{
+		/** Added to the hit beside the weapon's part. */
+		float Added = 0.0f;
+		/** Joins the blow's increases bucket, a fraction: the spell damage increases that stand alone. */
+		float WholeHitIncreases = 0.0f;
+	};
+
+	/**
+	 * `UCataclysmSkillEffects::SpellDamageOf` split in two by
+	 * `UCataclysmAbilitySystemComponent::SpellDamagePartsForSkill`. THE SAME ADDED FIGURE AS `SpellDamageOf` FOR A LINE
+	 * HOLDING NO INCREASE THAT STANDS ALONE, and nought and nought for a source without the combat set, as there. An ability
+	 * system this project did not make records no line, so its attribute is the added part and nothing raises the
+	 * whole hit.
+	 */
+	FSkillEffectsSpellDamageParts SkillEffectsSpellDamagePartsOf(
+		const UAbilitySystemComponent* Source, const FGameplayTagContainer& SkillTags, float SkillHealthCostPercent,
+		float TargetDistanceMetres, bool bTargetIsStaggered, const AActor* Target, int32 EnemiesStruckTogether,
+		float MetresCharged, float ChargeRangeMetres)
+	{
+		FSkillEffectsSpellDamageParts Parts;
+		const FGameplayAttribute Spell = UCataclysmCombatAttributeSet::GetSpellDamageAttribute();
+		if (!Source || !Source->HasAttributeSetForAttribute(Spell))
+		{
+			return Parts;
+		}
+		const float FromAttribute = Source->GetNumericAttribute(Spell);
+		const UCataclysmAbilitySystemComponent* Cataclysm = Cast<const UCataclysmAbilitySystemComponent>(Source);
+		if (!Cataclysm)
+		{
+			Parts.Added = FMath::Max(0.0f, FromAttribute);
+			return Parts;
+		}
+		Cataclysm->SpellDamagePartsForSkill(SkillTags, FromAttribute, SkillHealthCostPercent, TargetDistanceMetres,
+											bTargetIsStaggered, Target, EnemiesStruckTogether, MetresCharged,
+											ChargeRangeMetres, Parts.Added, Parts.WholeHitIncreases);
+		return Parts;
+	}
 }
 
 float UCataclysmSkillEffects::SkillHitWithNoTarget(
@@ -695,19 +735,20 @@ float UCataclysmSkillEffects::SkillHitWithNoTarget(
 	{
 		SpellTags.RemoveTags(NamingGadgets);
 	}
-	const float SpellFlat = SpellDamageOf(Source, SpellTags, SkillHealthCostPercent,
-										  /*TargetDistanceMetres=*/-1.0f, /*bTargetIsStaggered=*/false,
-										  /*Target=*/nullptr, /*EnemiesStruckTogether=*/-1,
-										  /*MetresCharged=*/-1.0f, /*ChargeRangeMetres=*/-1.0f);
+	// IN `ApplyHit`'S TWO PARTS SINCE ISSUE #3019: the spell damage added beside the weapon's part, and the increased
+	// spell damage that stands alone, which joins the increases and so raises the whole hit.
+	const FSkillEffectsSpellDamageParts SpellParts = SkillEffectsSpellDamagePartsOf(
+		Source, SpellTags, SkillHealthCostPercent, /*TargetDistanceMetres=*/-1.0f, /*bTargetIsStaggered=*/false,
+		/*Target=*/nullptr, /*EnemiesStruckTogether=*/-1, /*MetresCharged=*/-1.0f, /*ChargeRangeMetres=*/-1.0f);
 
 	// AND `ApplyHit`'S BRACKET: the weapon part at the skill's percent, the spell damage beside it, and one plus the
 	// line's increases on both, each lookup asked once.
 	const float Folded = IncreasesBehindAttackDamage(Source);
 	const float WeaponPart = WeaponDamageOf(Source) / FMath::Max(1.0f + Folded, UE_KINDA_SMALL_NUMBER)
 		* MoreForSkill(Source, SkillTags, SkillHealthCostPercent, MetresMovedBeforeBlow);
-	return (WeaponPart * DamagePercent / 100.0f + SpellFlat)
+	return (WeaponPart * DamagePercent / 100.0f + SpellParts.Added)
 		* (1.0f + IncreasesForSkill(Source, SkillTags, SkillHealthCostPercent, MetresMovedBeforeBlow)
-		   + ExtraIncreases);
+		   + SpellParts.WholeHitIncreases + ExtraIncreases);
 }
 
 float UCataclysmSkillEffects::DamageAgainstTypeOf(
@@ -1200,7 +1241,8 @@ float UCataclysmSkillEffects::ApplyHit(AActor* Instigator, AActor* Target,
 	// debuff. Before this line none of them reached an attack.
 	//
 	// ON THE WEAPON'S PART AND NOT ON THE SPELL DAMAGE ADDED BELOW. That part
-	// comes from `SpellDamageOf`, which asks for spell damage in full and so
+	// comes from `SkillEffectsSpellDamagePartsOf`, which asks for spell damage as
+	// `SpellDamageOf` does, the increases that stand alone apart (issue #3019), and so
 	// already carries spell damage's own "more" multipliers. Multiplying it by
 	// attack damage's as well would count a node that grants both twice.
 	const float BeforeIncreases =
@@ -1210,12 +1252,21 @@ float UCataclysmSkillEffects::ApplyHit(AActor* Instigator, AActor* Target,
 					  bTargetIsStaggered, AilmentTarget,
 					  Delivery.EnemiesStruckTogether,
 					  Delivery.MetresCharged, Delivery.ChargeRangeMetres);
-	const float Flat = IsSpell(SkillTags)
-		? SpellDamageOf(Source, TagsForSpellDamage, Delivery.SkillHealthCostPercent,
-						TargetDistanceMetres, bTargetIsStaggered,
-						AilmentTarget, Delivery.EnemiesStruckTogether,
-						Delivery.MetresCharged, Delivery.ChargeRangeMetres)
-		: 0.0f;
+	// AND A SPELL'S SPELL DAMAGE IN TWO PARTS, SINCE ISSUE #3019 (ruled by the coordinating session, 2026-12-02): what
+	// is added beside the weapon's part, `Flat`, and the increased spell damage that STANDS ALONE -- the Wand's and the
+	// Staff's implicits, the rolled affix, the Ritualist's spell damage nodes -- which joins the increases bucket below
+	// and so raises the WHOLE hit of a spell, the weapon's part as well, once. Until then every increase on the stat
+	// was inside `Flat` and multiplied only the flat spell damage, which only the Ritualist's class line supplies. The
+	// spell half of a pair stays inside `Flat`: "increased damage" is written on `attack_damage` and `spell_damage`
+	// both, and the first already reaches the whole hit through `Applying`. See
+	// `UCataclysmAbilitySystemComponent::SpellDamagePartsForSkill`. Nought and nought for a blow that is not a spell.
+	const FSkillEffectsSpellDamageParts SpellParts = IsSpell(SkillTags)
+		? SkillEffectsSpellDamagePartsOf(Source, TagsForSpellDamage, Delivery.SkillHealthCostPercent,
+										 TargetDistanceMetres, bTargetIsStaggered,
+										 AilmentTarget, Delivery.EnemiesStruckTogether,
+										 Delivery.MetresCharged, Delivery.ChargeRangeMetres)
+		: FSkillEffectsSpellDamageParts();
+	const float Flat = SpellParts.Added;
 
 	// THE SAME FOUR FACTS THE TWO CALLS ABOVE ALREADY USE. Issue #1729. They were
 	// computed for `MoreForSkill` and `SpellDamageOf` and then stopped here, so a
@@ -1336,7 +1387,7 @@ float UCataclysmSkillEffects::ApplyHit(AActor* Instigator, AActor* Target,
 	const float Damage = ModifiedDamage(
 		Source,
 		(BeforeIncreases * DamagePercent / 100.0f + Flat + GadgetFlat + TrapsEnemyHealthFlat + LineFlat + BloodPriceFlat)
-			* (1.0f + Applying + Conditional + Bought + TrapIncreases)
+			* (1.0f + Applying + Conditional + Bought + TrapIncreases + SpellParts.WholeHitIncreases)
 			* TrapMore
 			// AND THE EFFECTIVENESS THE USE SPENT, a "more" on the whole blow.
 			// Issue #1833, timed grants. One for every other blow.

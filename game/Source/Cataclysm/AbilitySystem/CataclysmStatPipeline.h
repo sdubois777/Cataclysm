@@ -5124,6 +5124,21 @@ struct CATACLYSM_API FCataclysmStatModifier
 	 */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Cataclysm|Stats")
 	float ReachMetres = -1.0f;
+
+	/**
+	 * Whether this row is a sentence of its own, rather than one half of a sentence written as an `attack_damage`
+	 * row and a `spell_damage` row. Issue #3019, ruled by the coordinating session on 2026-12-02: "'increased spell
+	 * damage' raises the WHOLE spell hit wherever it stands ALONE". READ ONLY FOR A `spell_damage` INCREASE
+	 * (`UCataclysmAbilitySystemComponent::RaisesAWholeSpellHit`); every other stat ignores it.
+	 *
+	 * SET BY THE WRITER THAT KNOWS THE SENTENCE, read from the data where it can be: a gear implicit or affix always
+	 * (no hybrid affix has a spell half); a passive row when its node, in the same option, writes no `attack_damage`
+	 * increase; an enchantment row when its enchantment writes none; a random buff's line when its buff writes none.
+	 * FALSE BY DEFAULT, which keeps a row's old reach -- the flat spell damage alone -- for every writer that does not
+	 * say otherwise, the empire tree's and a skill buff's "damage" among them, which are pairs.
+	 */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Cataclysm|Stats")
+	bool bStandsAlone = false;
 };
 
 /**
