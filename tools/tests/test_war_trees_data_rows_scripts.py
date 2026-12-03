@@ -23,7 +23,15 @@ sys.path.insert(0, str(REPO_ROOT / "tools"))
 import apply_war_trees_sentences_2026_11_27 as sentences  # noqa: E402
 import reapply_war_trees_data_rows_workbook as rows  # noqa: E402
 
-WORKBOOK = REPO_ROOT / "docs" / "All_Things_Cataclysm.xlsx"
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+import without_the_saboteur_rework  # noqa: E402
+
+#: THE WORKBOOK AND THE TREE FILES WITH THE SABOTEUR REWORK TAKEN OUT: its slice (b), 2026-12-03, rewrote Steady Power's,
+#: Overcharge's, Overclock's, Rapid Deployment's and Hot Deploy's rows and Reinforced Housing's sentence, which these two
+#: scripts wrote. `without_the_saboteur_rework.py` says why. The generated tables are not taken back, so the two checks
+#: on them hold the rework's version of what it rewrote.
+WORKBOOK = without_the_saboteur_rework.workbook()
+TREES = without_the_saboteur_rework.every_tree()
 DATA = REPO_ROOT / "game" / "Data"
 
 
@@ -105,7 +113,9 @@ def test_the_generated_csv_holds_every_row_once():
                   float(row.cond_value or 0), row.scale or "", float(row.cap or 0), row.action or "",
                   row.action_event or "", float(row.stack_seconds or 0), float(row.min_points or 0), row.ailment or "",
                   row.cond2 or "", float(row.max_points or 0))
-        assert written.count(wanted) == 1, wanted
+        # A ROW THE SABOTEUR REWORK REWROTE IS GONE FROM THE TABLE, held rather than skipped.
+        replaced = (node, row.stat or "", row.action_event or "") in without_the_saboteur_rework.REPLACED
+        assert written.count(wanted) == (0 if replaced else 1), wanted
 
 
 def _workbook_without_the_rows(tmp_path) -> pathlib.Path:
@@ -153,8 +163,8 @@ def _sentence_of(folder: pathlib.Path, tree: str, node: str) -> str:
 
 def test_the_tree_files_hold_the_ruled_sentences():
     for each in sentences.SENTENCES:
-        assert _sentence_of(sentences.DOCS, each.tree, each.node) == each.after, each.ruling
-    assert sentences.apply(check_only=True)[-1] == "every sentence is already written; nothing written"
+        assert _sentence_of(TREES, each.tree, each.node) == each.after, each.ruling
+    assert sentences.apply(TREES, check_only=True)[-1] == "every sentence is already written; nothing written"
 
 
 def test_the_ruled_sentences_are_the_decisions_entrys_words():
@@ -169,14 +179,15 @@ def test_the_generated_node_table_holds_the_ruled_sentences():
     with open(DATA / "PassiveNodes.csv", encoding="utf-8", newline="") as handle:
         described = {row["Name"]: row["Description"] for row in csv.DictReader(handle)}
     for each in sentences.SENTENCES:
-        assert described[f"{each.tree}_{each.node}"] == each.after, each.ruling
+        # THE REWORK'S OWN SENTENCE where it rewrote this one: Reinforced Housing's, slice (b).
+        assert described[f"{each.tree}_{each.node}"] == without_the_saboteur_rework.sentence_now(each.after), each.ruling
 
 
 def _tree_files_before(tmp_path) -> pathlib.Path:
     folder = tmp_path / "docs"
     folder.mkdir()
     for tree in {each.tree for each in sentences.SENTENCES}:
-        path = sentences.DOCS / f"{tree}_Class_Tree_Final.json"
+        path = TREES / f"{tree}_Class_Tree_Final.json"
         text = path.read_bytes().decode("utf-8")
         for each in sentences.SENTENCES:
             if each.tree == tree:
@@ -192,7 +203,7 @@ def test_the_sentence_script_writes_each_once_and_keeps_the_rest_of_the_file(tmp
     # 26 SINCE THE RIDERS' SENTENCES (2026-11-27); 37 SINCE WINDOW 2'S ELEVEN SABOTEUR SENTENCES (2026-11-28).
     assert first[-1] == "written" and sum(1 for line in first if line.endswith(": written")) == 37, first
     after = (folder / "Bulwark_Class_Tree_Final.json").read_bytes()
-    assert after == (sentences.DOCS / "Bulwark_Class_Tree_Final.json").read_bytes() != before
+    assert after == (TREES / "Bulwark_Class_Tree_Final.json").read_bytes() != before
     assert sentences.apply(folder)[-1] == "every sentence is already written; nothing written"
 
 

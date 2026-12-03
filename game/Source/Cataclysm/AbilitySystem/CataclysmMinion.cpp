@@ -557,6 +557,7 @@ bool ACataclysmMinion::IsGadget() const
 
 const TCHAR* ACataclysmMinion::GadgetsTargetMostHealthStat = TEXT("gadgets_target_most_health");
 
+const TCHAR* ACataclysmMinion::GadgetExtraReserveStat = TEXT("gadget_extra_reserve");
 const TCHAR* ACataclysmMinion::GadgetEmpowerCostLessStat = TEXT("gadget_empower_cost_less");
 const TCHAR* ACataclysmMinion::GadgetEmpowerFreeEverySecondsStat = TEXT("gadget_empower_free_every_seconds");
 const TCHAR* ACataclysmMinion::GadgetSurvivesLethalOnceStat = TEXT("gadget_survives_lethal_once");
@@ -585,34 +586,6 @@ namespace CataclysmWarTreesW2
 	{
 		const UCataclysmAbilitySystemComponent* Cataclysm = Cast<const UCataclysmAbilitySystemComponent>(Theirs);
 		return Cataclysm ? FMath::Max(0.0f, Cataclysm->StatForSkill(FName(Stat), FGameplayTagContainer(), 0.0f)) : 0.0f;
-	}
-
-	/** Take exactly `Cost` from the pool, or nothing when it holds less: whether it was taken. */
-	bool TakeFervourExactly(UAbilitySystemComponent* Theirs, float Cost)
-	{
-		if (!Theirs || !Theirs->GetSet<UCataclysmClassResourceAttributeSet>())
-		{
-			return false;
-		}
-		if (Cost <= 0.0f)
-		{
-			return true;
-		}
-		const FGameplayAttribute Pool = UCataclysmClassResourceAttributeSet::GetClassResourceAttribute();
-		const float Before = Theirs->GetNumericAttribute(Pool);
-		if (Before < Cost)
-		{
-			return false;
-		}
-		const FCataclysmFervourSource FervourLogSource(Theirs, TEXT("gadget or trap cost"));
-		Theirs->ApplyModToAttribute(Pool, EGameplayModOp::Additive, -Cost);
-		const float Spent = Before - Theirs->GetNumericAttribute(Pool);
-		FCataclysmWarFervour::NoteFervourSpentOrDrained(Theirs, Spent);
-		if (UCataclysmAbilitySystemComponent* Spending = Cast<UCataclysmAbilitySystemComponent>(Theirs))
-		{
-			Spending->NoteFervourSpent(Spent);
-		}
-		return true;
 	}
 }
 
@@ -743,38 +716,36 @@ void ACataclysmMinion::FillGadgetReadings(FCataclysmStatConditions& State) const
 	State.bGadgetReprieved = bJuryRigged;
 }
 
-float ACataclysmMinion::Empower(float NominalFervour, float HealthPercentPerFervour, bool bFree)
+float ACataclysmMinion::HoldGadgetExtraReserve()
+{
+	const float Extra = IsGadget() ? SummonersGadgetStat(GadgetExtraReserveStat) : 0.0f;
+	return Extra > 0.0f && UCataclysmCommand::HoldExtraReserve(Summoner, this, Extra, TEXT("Steady Power")) ? Extra : 0.0f;
+}
+
+float ACataclysmMinion::ReserveForEmpowerment(float NominalFervour, bool bFree, const TCHAR* Why)
 {
 	if (NominalFervour <= 0.0f || !IsValid(Summoner))
 	{
+		return -1.0f;
+	}
+	// RAPID DEPLOYMENT LOWERS THE RESERVE, never below nought; ITS FREE EMPOWERMENT RESERVES NOTHING.
+	const float Reserve =
+		bFree ? 0.0f : FMath::Max(0.0f, NominalFervour - SummonersGadgetStat(GadgetEmpowerCostLessStat));
+	return UCataclysmCommand::HoldExtraReserve(Summoner, this, Reserve, Why) ? Reserve : -1.0f;
+}
+
+float ACataclysmMinion::Empower(float NominalFervour, float HealthPercentPerFervour, bool bFree)
+{
+	const float Reserved = ReserveForEmpowerment(NominalFervour, bFree, TEXT("Overcharge"));
+	if (Reserved < 0.0f)
+	{
 		return 0.0f;
 	}
-	UAbilitySystemComponent* Theirs = UCataclysmTargeting::AbilitySystemOf(Summoner);
-	const float Cost = bFree ? 0.0f : FMath::Max(0.0f, NominalFervour - SummonersGadgetStat(GadgetEmpowerCostLessStat));
-	float Paid = 0.0f;
-	if (Cost > 0.0f && Theirs && Theirs->GetSet<UCataclysmClassResourceAttributeSet>())
+	// THE WHOLE NOMINAL FIGURE COUNTED, A REDUCED OR FREE RESERVE INCLUDED.
+	EmpoweredFervour += NominalFervour;
+	if (AbilitySystemComponent && HealthPercentPerFervour > 0.0f)
 	{
-		const FGameplayAttribute Pool = UCataclysmClassResourceAttributeSet::GetClassResourceAttribute();
-		const float Before = Theirs->GetNumericAttribute(Pool);
-		const float Taken = FMath::Min(Cost, FMath::Max(0.0f, Before));
-		if (Taken > 0.0f)
-		{
-			const FCataclysmFervourSource FervourLogSource(Theirs, TEXT("empower"));
-			Theirs->ApplyModToAttribute(Pool, EGameplayModOp::Additive, -Taken);
-			Paid = Before - Theirs->GetNumericAttribute(Pool);
-			FCataclysmWarFervour::NoteFervourSpentOrDrained(Theirs, Paid);
-			if (UCataclysmAbilitySystemComponent* Spending = Cast<UCataclysmAbilitySystemComponent>(Theirs))
-			{
-				Spending->NoteFervourSpent(Paid);
-			}
-		}
-	}
-	// A SHORT POOL EMPOWERS WITH WHAT IT PAID, AS "consumes" READS; A REDUCED OR FREE COST STILL COUNTS THE WHOLE FIGURE.
-	const float Counted = (Cost > 0.0f && Paid < Cost) ? NominalFervour * Paid / Cost : NominalFervour;
-	EmpoweredFervour += Counted;
-	if (AbilitySystemComponent && HealthPercentPerFervour > 0.0f && Counted > 0.0f)
-	{
-		const float Raise = 1.0f + HealthPercentPerFervour / 100.0f * Counted;
+		const float Raise = 1.0f + HealthPercentPerFervour / 100.0f * NominalFervour;
 		const FGameplayAttribute MaxHealth = UCataclysmVitalAttributeSet::GetMaxHealthAttribute();
 		const FGameplayAttribute HealthNow = UCataclysmVitalAttributeSet::GetHealthAttribute();
 		const float Maximum = AbilitySystemComponent->GetNumericAttribute(MaxHealth) * Raise;
@@ -783,19 +754,18 @@ float ACataclysmMinion::Empower(float NominalFervour, float HealthPercentPerFerv
 			AbilitySystemComponent->GetNumericAttribute(HealthNow) * Raise);
 		SpawnedMaxHealth = Maximum;
 	}
-	return Paid;
+	return Reserved;
 }
 
-void ACataclysmMinion::BeginOverclock(float NominalFervour, float Seconds, bool bFree)
+float ACataclysmMinion::BeginOverclock(float NominalFervour, bool bFree)
 {
-	if (NominalFervour <= 0.0f || Seconds <= 0.0f)
+	const float Reserved = ReserveForEmpowerment(NominalFervour, bFree, TEXT("Overclock"));
+	if (Reserved < 0.0f)
 	{
-		return;
+		return 0.0f;
 	}
-	const float Cost = bFree ? 0.0f : FMath::Max(0.0f, NominalFervour - SummonersGadgetStat(GadgetEmpowerCostLessStat));
-	OverclockFervourLeft = NominalFervour;
-	OverclockSecondsLeft = Seconds;
-	OverclockPaidShare = NominalFervour > 0.0f ? Cost / NominalFervour : 0.0f;
+	OverclockFervourDrained += NominalFervour;
+	return Reserved;
 }
 
 bool ACataclysmMinion::TryJuryRig()
@@ -818,32 +788,6 @@ void ACataclysmMinion::StepGadgetReadings(float StepSeconds)
 	const FGameplayAttribute HealthNow = UCataclysmVitalAttributeSet::GetHealthAttribute();
 	const float Maximum = AbilitySystemComponent->GetNumericAttribute(UCataclysmVitalAttributeSet::GetMaxHealthAttribute());
 	const float Health = AbilitySystemComponent->GetNumericAttribute(HealthNow);
-
-	// OVERCLOCK: this step's share of what is left, paid by the summoner at its paid share, counted whole.
-	if (OverclockSecondsLeft > 0.0f && OverclockFervourLeft > 0.0f)
-	{
-		const float Share = FMath::Min(1.0f, StepSeconds / OverclockSecondsLeft);
-		const float ThisStep = OverclockFervourLeft * Share;
-		OverclockFervourLeft -= ThisStep;
-		OverclockSecondsLeft = FMath::Max(0.0f, OverclockSecondsLeft - StepSeconds);
-		float Counted = ThisStep;
-		UAbilitySystemComponent* Theirs = IsValid(Summoner) ? UCataclysmTargeting::AbilitySystemOf(Summoner) : nullptr;
-		const float Cost = ThisStep * OverclockPaidShare;
-		if (Cost > 0.0f && Theirs && Theirs->GetSet<UCataclysmClassResourceAttributeSet>())
-		{
-			const FGameplayAttribute Pool = UCataclysmClassResourceAttributeSet::GetClassResourceAttribute();
-			const float Before = Theirs->GetNumericAttribute(Pool);
-			const float Taken = FMath::Min(Cost, FMath::Max(0.0f, Before));
-			if (Taken > 0.0f)
-			{
-				const FCataclysmFervourSource FervourLogSource(Theirs, TEXT("overclock"), /*bPerSecond=*/true);
-				Theirs->ApplyModToAttribute(Pool, EGameplayModOp::Additive, -Taken);
-				FCataclysmWarFervour::NoteFervourSpentOrDrained(Theirs, Before - Theirs->GetNumericAttribute(Pool));
-			}
-			Counted = ThisStep * (Taken / Cost);
-		}
-		OverclockFervourDrained += Counted;
-	}
 
 	// THE FALL BELOW A QUARTER, stamped on the step that first finds it there, again after a rise above (Last Stand).
 	const bool bBelowQuarter = Maximum > 0.0f && Health < Maximum * 0.25f;
@@ -1351,6 +1295,7 @@ ACataclysmMinion* ACataclysmMinion::PlaceSkillGadget(AActor* Player, ECataclysmA
 	Placed->SkillGadgetSlot = Slot;
 	Placed->SkillGadgetPlacedAtSeconds = Placed->GetWorld()->GetTimeSeconds();
 	UCataclysmCommand::HoldReserve(Player, Placed, Reserve);
+	Placed->HoldGadgetExtraReserve();
 
 	// AND THE PLAYER IS TOLD, with the gadget's tags and the gadget, as a trap's placing is told: the event a gadget's
 	// placing had none of until slice C (2026-11-24). Then the Saboteur's Fervour for it, after the reserve is held, so
@@ -3872,9 +3817,19 @@ void ACataclysmMinion::AbsorbGadget(ACataclysmMinion* Absorbed)
 		Mine->SetNumericAttributeBase(Health, Mine->GetNumericAttribute(Health) + Its->GetNumericAttribute(Health));
 	}
 
-	// BOTH RESERVES HELD HERE (BT4), released together when this one dies: a dead follower holds nothing.
-	ReservedFervour += Absorbed->ReservedFervour;
+	// BOTH RESERVES HELD HERE (BT4), released together when this one dies: a dead follower holds nothing. THE ABSORBED
+	// ONE'S WHOLE RESERVE, ITS BASE AND ITS EXTRA, GOES INTO THIS ONE'S EXTRA (the Saboteur rework's slice (b),
+	// 2026-12-03), so a later level change of this one's skill, which lowers only the base, cannot cut it. The known
+	// limit, a judgement: the absorbed gadget's base is then held at the figure it had when bolted, and a later level
+	// change does not lower it.
+	ExtraReservedFervour += Absorbed->ReservedFervourInAll();
 	Absorbed->ReservedFervour = 0.0f;
+	Absorbed->ExtraReservedFervour = 0.0f;
+
+	// AND WHAT ITS RESERVE PAID FOR (slice (b)): Overcharge's and Overclock's Fervour, which this one's damage and attack
+	// speed read. Its health needs nothing more: the empowered maximum was added above.
+	EmpoweredFervour += Absorbed->EmpoweredFervour;
+	OverclockFervourDrained += Absorbed->OverclockFervourDrained;
 
 	// THE LATER OF THE TWO LIVES (BT4), so bolting never shortens one. Nought is "never expires".
 	const float MyLife = GetLifeSpan();
@@ -4603,13 +4558,17 @@ bool ACataclysmMinion::TriggerSkillTrap(AActor* TriggeringEnemy, bool bEvenForAD
 	// STAYS where it is and is ARMED AGAIN after the ordinary arming time, so it cannot trigger twice on one step; it
 	// keeps the life span it was placed with and still counts among its player's traps; and, not used up, it is not
 	// kept among the used-up traps, so a later blow of its cast finds it standing.
-	// OR REINFORCED HOUSING (window 2, ruled 2026-11-27): "Traps are not consumed when triggered. Instead each
-	// subsequent trigger costs 15 Fervour, reduced by 1 Fervour per point"; with too little, the trap is used up. The
-	// first triggering is free; each later one pays here, after it, and only a whole payment keeps the trap.
-	const float ReuseCost = ReinforcedHousingCostFor(Player);
-	if (!IsActorBeingDestroyed() && ReuseCost >= 0.0f
-		&& (SkillTrapTriggersMade <= 1 || CataclysmWarTreesW2::TakeFervourExactly(Theirs, ReuseCost)))
+	// OR REINFORCED HOUSING, since the Saboteur rework's slice (b), 2026-12-03: "Traps are not consumed when triggered.
+	// After its first trigger a trap reserves 15 more Fervour while it stands, reduced by 1 per point; with no room for
+	// that reserve, the trap is used up." HELD ONCE, on this trap, and released with it; every trigger after it keeps
+	// the trap and takes nothing. Until slice (b) each later trigger paid that figure from the pool. ASKED AGAIN AT A
+	// LATER TRIGGER ONLY WHEN IT WAS NEVER HELD, for a trap the rearm roll below kept after the reserve had no room.
+	const float ReuseReserve = ReinforcedHousingCostFor(Player);
+	if (!IsActorBeingDestroyed() && ReuseReserve >= 0.0f
+		&& (bReinforcedHousingHeld
+			|| UCataclysmCommand::HoldExtraReserve(Player, this, ReuseReserve, TEXT("Reinforced Housing"))))
 	{
+		bReinforcedHousingHeld = true;
 		BeginSkillTrapArming(SkillTrapArmingSecondsFor(Player, TypeTags, this));
 		return true;
 	}
