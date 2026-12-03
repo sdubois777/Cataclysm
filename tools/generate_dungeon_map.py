@@ -195,6 +195,22 @@ def make_dungeon_level():
              "cover a floor {} cm across. Enemies would stop pathing outside it "
              "and nothing would report why.".format(extent, FLOOR_WIDTH_CM))
 
+    # AND THE SIZE A PACKAGED GAME WILL SEE. Issue #3053. In the editor the
+    # extent above comes from the brush's polygons; a packaged game has no
+    # polygons and takes the volume's box from the brush's collision. Saved
+    # without one, the box is a point at the volume's place and the navigation
+    # mesh is sized for 3 tiles -- and the extent above still reads full size,
+    # which is how the level shipped that way unnoticed.
+    collision = unreal.CataclysmLevelAuthoring.get_volume_collision_extent(nav)
+    log("NavMeshBounds collision extent {} (half sizes, cm), the size a packaged "
+        "game sizes the navigation mesh by.".format(collision))
+    if (abs(collision.x - extent.x) > 1.0 or abs(collision.y - extent.y) > 1.0
+            or abs(collision.z - extent.z) > 1.0):
+        fail("The navigation bounds volume's collision has extent {}, not the "
+             "brush's {}. A packaged game would size its navigation mesh by the "
+             "collision, and most of every floor would have none.".format(
+                 collision, extent))
+
     # The level names its own game mode, rather than the project default naming
     # it, so opening L_Sandbox still gives the sandbox.
     game_mode = unreal.load_class(None, GAME_MODE_CLASS)

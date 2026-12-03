@@ -184,6 +184,49 @@ it in a machine is spawned with a 20 s life span, so it still removes "stands un
 
 ---
 
+## 2026-12-02 — The dungeon level's navigation bounds carry their brush's collision, and the run-time repair stays as a guard (#3053)
+
+**Affects:** `UCataclysmLevelAuthoring::AddNavMeshBounds` and the new `GetVolumeCollisionExtent`
+(`CataclysmLevelAuthoring.h` and `.cpp`); `CataclysmEditor.Build.cs` (`BSPUtils`); `tools/generate_dungeon_map.py`;
+`game/Content/Maps/L_Dungeon.umap`, regenerated; `ACataclysmDungeonGameMode::CoverTheFloorWithNavigationBounds`,
+unchanged.
+
+**The cause, read from the engine source.** `UBrushComponent::CalcBounds` sizes a brush from its polygons only in the
+editor (`WITH_EDITOR`); a packaged game sizes it from `BrushBodySetup`, and with no collision the box is a point at the
+volume's place. `AddNavMeshBounds` ran `UCubeBuilder::Build`, which makes the polygons and stops. The editor's own volume
+factory (`UActorFactory::CreateBrushForVolumeActor`) goes on to call `FBSPOps::csgPrepMovingBrush`, which builds the
+brush's BSP and from it the collision (`UBrushComponent::BuildSimpleBrushCollision`); a script-built volume never had
+that step, and loading a level does not supply it (`UBrushComponent::PostLoad` only adjusts flags). So `L_Dungeon`
+shipped a point, and every packaged game sized its navigation mesh for 3 tiles (#3005).
+
+**What changed.** `AddNavMeshBounds` calls `FBSPOps::csgPrepMovingBrush` after building the brush, as the factory does.
+`GetVolumeCollisionExtent` reports the collision's size, which `GetVolumeExtent` cannot see in the editor, and the map's
+generator now fails when the collision is not the brush's size. `L_Dungeon` is regenerated with it.
+
+**`CoverTheFloorWithNavigationBounds` STAYS, unchanged, as a guard.** A judgement, not read off another game:
+
+- With the level fixed it costs one box comparison per floor and changes nothing, because the volume covers the floor.
+- It still covers what the fix does not: a level saved before the fix, another level that uses the dungeon game mode, and
+  a floor larger than the saved volume. The map's generator checks the volume against the largest floor its numbers
+  give, and `tools/tests/test_the_dungeon_map_covers_a_whole_floor.py` holds those numbers to the C++; but nothing makes
+  anyone regenerate the saved level when the floor grows.
+- Its log line is the check on this fix in play: in a packaged log after this change, "Navigation: the bounds volume
+  covered ..." means the saved volume still fell short of a floor, and should not appear.
+
+**Tests:** `Cataclysm.DungeonFloor.AnAuthoredBoundsVolumeCarriesCollisionTheSizeOfItsBrush` (the authoring step) and
+`Cataclysm.DungeonFloor.TheDungeonLevelsBoundsVolumeCarriesCollisionTheSizeOfItsBrush` (the saved level; it fails on
+the level saved before this change).
+
+**Window navbounds-w1, 2026-12-03, at `15a7c291a`:** the saved-level test failed on the level saved before the change
+(brush 12400 by 10000 by 800, collision nothing in 0 elements); `generate_dungeon_map.py` regenerated `L_Dungeon.umap`
+alone, its collision 12400 by 10000 by 800 like its brush; both tests then passed. Unreal 6312 performed, 6312
+succeeded, 67 partly skipped, 910 saves, 0 left behind; Python 10411 passed, 10 skipped. A guard proof (the
+`csgPrepMovingBrush` call removed) failed the authoring test alone, the saved level being a control, and passed
+restored. The proof in play is the owner's next packaged log: no "Recreating dtNavMesh ... maxTiles" warning at dungeon
+load, and no "Navigation: the bounds volume covered ..." line.
+
+---
+
 ## 2026-12-02 — A Horde arena is 30% shorter per side, and its waves keep their size (#3020)
 
 **Affects:** `game/Source/Cataclysm/Dungeon/CataclysmFloorGenerator.h` (`ArenaSideShare` 0.70 and

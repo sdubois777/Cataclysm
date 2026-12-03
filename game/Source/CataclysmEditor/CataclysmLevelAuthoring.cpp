@@ -2,8 +2,10 @@
 
 #include "CataclysmLevelAuthoring.h"
 #include "NavMesh/NavMeshBoundsVolume.h"
+#include "BSPOps.h"
 #include "Builders/CubeBuilder.h"
 #include "Components/BrushComponent.h"
+#include "PhysicsEngine/BodySetup.h"
 #include "Engine/Polys.h"
 #include "Engine/World.h"
 #include "Model.h"
@@ -40,9 +42,28 @@ ANavMeshBoundsVolume* UCataclysmLevelAuthoring::AddNavMeshBounds(UWorld* World, 
 	Volume->BrushBuilder = Builder;
 
 	Builder->Build(World, Volume);
+
+	// AND THE BRUSH'S COLLISION, WHICH IS WHAT A PACKAGED GAME SIZES THE VOLUME BY. Issue #3053.
+	// `UBrushComponent::CalcBounds` reads the brush's polygons only in the editor; a packaged game takes the box from
+	// `BrushBodySetup`, and with none it is a point at the volume's place. `L_Dungeon`'s volume was saved without one,
+	// so every packaged game sized its navigation mesh for 3 tiles. `UCubeBuilder::Build` makes the polygons and stops
+	// there; the editor's own volume factory (`UActorFactory::CreateBrushForVolumeActor`) then calls this, which builds
+	// the brush's BSP and from it the collision (`UBrushComponent::BuildSimpleBrushCollision`).
+	FBSPOps::csgPrepMovingBrush(Volume);
 	Volume->ReregisterAllComponents();
 
 	return Volume;
+}
+
+FVector UCataclysmLevelAuthoring::GetVolumeCollisionExtent(const ANavMeshBoundsVolume* Volume)
+{
+	const UBrushComponent* Brush = Volume ? Volume->GetBrushComponent() : nullptr;
+	const UBodySetup* Collision = Brush ? Brush->BrushBodySetup.Get() : nullptr;
+	if (!Collision || Collision->AggGeom.GetElementCount() == 0)
+	{
+		return FVector::ZeroVector;
+	}
+	return Collision->AggGeom.CalcAABB(Brush->GetComponentTransform()).GetExtent();
 }
 
 FVector UCataclysmLevelAuthoring::GetVolumeExtent(const ANavMeshBoundsVolume* Volume)
