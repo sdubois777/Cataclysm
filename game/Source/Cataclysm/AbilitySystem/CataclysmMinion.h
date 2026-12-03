@@ -248,15 +248,34 @@ public:
 	void FillGadgetReadings(struct FCataclysmStatConditions& State) const;
 
 	/**
-	 * Empower this gadget with `NominalFervour` (Overcharge): the summoner pays it less `gadget_empower_cost_less`, or
-	 * nothing when `bFree`, and the gadget counts the whole nominal figure (a judgement: the cost is what Rapid Deployment
-	 * lowers, not the bonus). Its maximum health and health are raised by `HealthPercentPerFervour` for each Fervour.
-	 * Returns what the summoner paid.
+	 * Empower this gadget with `NominalFervour` (Overcharge): this gadget reserves it, less `gadget_empower_cost_less`,
+	 * or nothing when `bFree`, while it stands (`UCataclysmCommand::HoldExtraReserve`), and counts the whole nominal
+	 * figure (a judgement: the reserve is what Rapid Deployment lowers, not the bonus). Its maximum health and health
+	 * are raised by `HealthPercentPerFervour` for each Fervour counted.
+	 *
+	 * RESERVED, NOT SPENT, since the Saboteur rework's slice (b), 2026-12-03 (the owner's ruling that nodes which drained
+	 * or spent Fervour reserve it instead). WITH NO ROOM FOR THE RESERVE NOTHING IS EMPOWERED, and the gadget stands
+	 * as placed (the coordinating session's ruling, as Steady Power's extra).
+	 *
+	 * Returns what was reserved; nought when nothing was empowered, or when it was free.
 	 */
 	float Empower(float NominalFervour, float HealthPercentPerFervour, bool bFree);
 
-	/** Begin Overclock's drain: `NominalFervour` over `Seconds`, paid as `Empower` pays, counted as it is drained. */
-	void BeginOverclock(float NominalFervour, float Seconds, bool bFree);
+	/**
+	 * Overclock this gadget with `NominalFervour`: reserved as `Empower` reserves, and counted whole at once in
+	 * `OverclockFervourDrained`, so the attack speed it buys is there from the placing. Until slice (b) it was drained
+	 * from the pool over 10 seconds and counted as it was drained. With no room, nothing is overclocked.
+	 *
+	 * Returns what was reserved, as `Empower` does.
+	 */
+	float BeginOverclock(float NominalFervour, bool bFree);
+
+	/**
+	 * What `Empower` and `BeginOverclock` reserve for `NominalFervour`, held on this gadget and named `Why` in the
+	 * Fervour log: the figure less Rapid Deployment's `gadget_empower_cost_less`, never below nought, or nought when
+	 * `bFree`. Returns what was reserved, or -1 when nothing could be: no figure, no summoner, or no room.
+	 */
+	float ReserveForEmpowerment(float NominalFervour, bool bFree, const TCHAR* Why);
 
 	/**
 	 * Jury Rigged's save, asked where a blow would destroy this gadget: when its summoner holds
@@ -264,7 +283,16 @@ public:
 	 */
 	bool TryJuryRig();
 
+	/**
+	 * Steady Power, "Each active gadget reserves 2 more Fervour while it stands" (the Saboteur rework's slice (b),
+	 * 2026-12-03): this gadget holds its summoner's `gadget_extra_reserve` on top of its own reserve, when it fits.
+	 * With no room it stands with its own reserve only. Called where a gadget is placed, after its own reserve is held
+	 * and before `gadget_placed` is raised. Returns what was held.
+	 */
+	float HoldGadgetExtraReserve();
+
 	/** The stats window 2 reads off the summoner for its gadgets, by name. */
+	static const TCHAR* GadgetExtraReserveStat;
 	static const TCHAR* GadgetEmpowerCostLessStat;
 	static const TCHAR* GadgetEmpowerFreeEverySecondsStat;
 	static const TCHAR* GadgetSurvivesLethalOnceStat;
@@ -326,14 +354,12 @@ public:
 	static bool CoordinatedStrikeReachesEveryGadgetFor(const AActor* Player);
 	static bool PowerSurgeFor(const AActor* Player);
 
-	/** Overclock's step, the fall below a quarter, and Persistent Systems' regeneration, run by `GadgetStep`. */
+	/** The fall below a quarter, Power Surge and Persistent Systems' regeneration, run by `GadgetStep`. */
 	void StepGadgetReadings(float StepSeconds);
 
 	float EmpoweredFervour = 0.0f;
+	/** Overclock's Fervour, reserved whole at the placing since slice (b); the name kept from when it was drained. */
 	float OverclockFervourDrained = 0.0f;
-	float OverclockFervourLeft = 0.0f;
-	float OverclockSecondsLeft = 0.0f;
-	float OverclockPaidShare = 1.0f;
 	float FellBelowQuarterAtSeconds = -1.0f;
 	bool bWasBelowQuarter = false;
 	bool bJuryRigged = false;
@@ -1864,6 +1890,9 @@ public:
 
 	/** How many times it has triggered: once before it is used up, or more for a trap that rearms. Read by tests. */
 	int32 SkillTrapTriggersMade = 0;
+
+	/** Whether Reinforced Housing's reserve is held on this trap, from the trigger that first found room for it. */
+	bool bReinforcedHousingHeld = false;
 
 	/**
 	 * The skill trap whose cast `Delivery` is a blow of, or null, read as `SkillGadgetCasting` reads a gadget: the actor

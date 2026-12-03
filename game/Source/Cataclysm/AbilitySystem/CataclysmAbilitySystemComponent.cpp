@@ -1721,10 +1721,14 @@ FCataclysmStatConditions UCataclysmAbilitySystemComponent::CurrentConditions(
 
 	// AND HOW MANY OF THEM ARE DEPLOYABLE MACHINES. Issue #1833, deployable
 	// Part 3: "Each active gadget increases your evasion chance by 5%-10%".
+	// AND WHAT THE GADGETS AMONG THEM RESERVE, base and extra, for Hot Deploy (the Saboteur rework's slice (b),
+	// 2026-12-03): nought, not unread, for a character commanding none.
+	State.GadgetsReservedFervour = 0.0f;
 	for (const AActor* Each : Commanded)
 	{
 		const ACataclysmMinion* Minion = Cast<ACataclysmMinion>(Each);
 		State.DeployablesActive += Minion && Minion->IsDeployable() ? 1 : 0;
+		State.GadgetsReservedFervour += Minion && Minion->IsGadget() ? Minion->ReservedFervourInAll() : 0.0f;
 
 		// AND WHICH OF THE MACHINES ARE TRAPS. Ruled 2026-10-07. A trap is not
 		// a gadget for `gadgets_active`; the count above is unchanged and still
@@ -10606,7 +10610,7 @@ void UCataclysmAbilitySystemComponent::ActOnEvent(
 				}
 				else
 				{
-					Placed->BeginOverclock(Action.Percent, Action.EventValue, bFree);
+					Placed->BeginOverclock(Action.Percent, bFree);
 				}
 			}
 			continue;

@@ -3394,6 +3394,15 @@ enum class ECataclysmStatScale : uint8
 		UMETA(DisplayName = "Per Trap Maximum Fervour Could Hold"),
 
 	/**
+	 * `Value` per `ScaleStep` Fervour THE WEARER'S GADGETS RESERVE, every gadget it commands, each one's base and extra
+	 * (`ACataclysmCharacterBase::ReservedFervourInAll`): Hot Deploy, "+2% gadget attack speed per point for every 10
+	 * Fervour your gadgets reserve, counting at most 50", its cap the row's `ScaleMaxSteps`. The Saboteur rework's slice
+	 * (b), 2026-12-03, which took away the Fervour spent that Hot Deploy read before.
+	 */
+	PerFervourGadgetsReserve
+		UMETA(DisplayName = "Per Fervour Gadgets Reserve"),
+
+	/**
 	 * `Value` per hostile character the character STRUCK IN THE LAST 3 SECONDS: Dancing Blades, "each unique enemy you
 	 * have hit in the last 3 seconds drains 2 additional Fervour per second". The War trees' slice E1 (2026-11-27). Read
 	 * from `EnemiesStruckRecently`, which `WithEnemiesInReach` counts when a row asks: every hostile within
@@ -4349,8 +4358,11 @@ struct CATACLYSM_API FCataclysmStatConditions
 	/** THE CHARACTER'S OWN seconds since it moved, never a gadget's. The War trees' window 2 (2026-11-28), Siege Mode. */
 	float PlayerSecondsSinceMoved = -1.0f;
 
-	/** The class resource spent in the last 5 seconds, or -1 unread. Hot Deploy (window 2). */
+	/** The class resource spent in the last 5 seconds, or -1 unread. Hot Deploy (window 2) until slice (b). */
 	float FervourSpentRecently = -1.0f;
+
+	/** The Fervour the character's gadgets reserve, base and extra, or -1 unread. Hot Deploy since slice (b). */
+	float GadgetsReservedFervour = -1.0f;
 
 	/** The evasion attribute, or -1 unread. Callous Setup (window 2). */
 	float Evasion = -1.0f;
