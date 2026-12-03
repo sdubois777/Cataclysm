@@ -57,7 +57,7 @@ Demonic_Abyssal_Rifts,Demonic,Abyssal Rifts,10.0,"Portals to the Abyss tear open
 Demonic_Blood_Altar,Demonic,Blood Altar,15.0,Slaying enemies contributes to the blood altar. The altar sends out damaging pulses that grow stronger with the number of enemies slain.
 Demonic_Blood_Gates,Demonic,Blood Gates,10.0,Doors leading to the next level in a dungeon are sealed shut until the player has slain enough enemies to open them
 Demonic_Blood_Price,Demonic,Blood Price,5.0,"Interacting with chests, shrines, or levers costs a percentage of current HP. Gain a permanent, uncleansable stack of bleed each time."
-Demonic_Demonic_Guide,Demonic,Demonic Guide,10.0,Player's are chained to a demonic guide. Straying too far from their guide will cause the player to take increased damage.
+Demonic_Demonic_Guide,Demonic,Demonic Guide,10.0,"Players are chained to a demonic guide that walks to the exit. Straying too far from it, more than 12 meters, makes them take increased damage and lose 2% of their maximum health every second."
 Demonic_Hellfire,Demonic,Hellfire,10.0,Enemies have a chance to explode in hellfire when killed.
 Demonic_Infernal_Beacons,Demonic,Infernal Beacons,10.0,Each floor contains an Infernal Beacon. Enemies in the dungeon gain a stacking power score buff per beacon activated while the player gains a stacking magic find buff.
 Demonic_Infernal_Seals,Demonic,Infernal Seals,10.0,The door on each floor is locked by a particular seal. The seals are held by powerful enemies on each floor and the player must collect all 4 pieces of the seal in order to unlock the door to the next floor.

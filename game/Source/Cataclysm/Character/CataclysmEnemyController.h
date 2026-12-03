@@ -355,6 +355,18 @@ public:
 	 */
 	void LeaveTheCrowdAtDeath();
 
+	/**
+	 * Takes Demonic Guide's guide out of the Detour crowd, the same way `LeaveTheCrowdAtDeath` takes out the dead: its
+	 * walk stopped, then its component set to `ECrowdSimulationState::Disabled`. Called by the brain the first time it
+	 * thinks for a guide. Does nothing for a body not in the crowd. Whether it left is `bGuideLeftTheCrowd`.
+	 *
+	 * WHY. The owner, 2026-12-02: "It gets surrounded by my minions and can't move." The guide's body has passed through
+	 * the player's minions since issue #2861, but a crowd agent is steered round every other agent near it whatever the
+	 * bodies do, so a ring of minions left it no way the crowd would steer it. Out of the crowd it walks its path as a
+	 * plain follower, which nothing but its own collision stops, and its collision stops on no character.
+	 */
+	void LeaveTheCrowdAsTheGuide();
+
 	/** Seconds between one pass of the thinking and the next. */
 	static constexpr float ThinkIntervalSeconds = 0.25f;
 
@@ -899,6 +911,9 @@ public:
 	/** Whether the guide walks the floor's grid now, its way to the exit refused by the mesh (issue #3005). */
 	bool IsGuideWalkingTheGrid() const { return bGuideWalksTheGrid; }
 
+	/** Whether this brain has taken its guide out of the crowd (`LeaveTheCrowdAsTheGuide`). For tests and the log. */
+	bool HasGuideLeftTheCrowd() const { return bGuideLeftTheCrowd; }
+
 	/** How near a grid step's cell middle the guide must come before its next step: a quarter cell. Issue #3005. */
 	static constexpr float GuideGridStepAcceptanceCm = 100.0f;
 
@@ -1148,6 +1163,9 @@ private:
 
 	/** Whether the guide's last move was a step on the floor's grid, so that step's log line is written once. #3005. */
 	bool bGuideWalksTheGrid = false;
+
+	/** Whether `LeaveTheCrowdAsTheGuide` has run for this brain's guide, so the brain asks it once. */
+	bool bGuideLeftTheCrowd = false;
 
 	/** Whether `Point` lands on this world's navigation mesh within a cell across and 2.5 m up and down. #3005. */
 	bool IsOnTheNavigationMesh(const FVector& Point) const;

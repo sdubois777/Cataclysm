@@ -532,6 +532,14 @@ public:
 	void RefreshPassThroughBody();
 
 	/**
+	 * Whether this character's capsule passes through every other character's, both ways, whatever its bits say: it
+	 * ignores the `ECC_Pawn` channel, which every character's capsule is. Its object type stays `ECC_Pawn`, so a target
+	 * search still finds it. Nought here; Demonic Guide's guide answers true, the owner's ruling of 2026-12-02: "It
+	 * should also be able to phase through you/minion/enemies/etc." Read by `RefreshPassThroughBody`.
+	 */
+	virtual bool PassesThroughEveryBody() const { return false; }
+
+	/**
 	 * A HOSTILE CREATURE'S BODY, 8: the Shadow's Hollow Step, the Death trees' slice C6e (2026-11-25), as ruled (H1).
 	 * Put on the capsule's mask filter of a creature on the monsters' side whose own pass-through bit is nought, and
 	 * NOT one of `PassThroughBodyMaskBits`, so nothing moves through it unless `SetMovesThroughHostiles` says so, and

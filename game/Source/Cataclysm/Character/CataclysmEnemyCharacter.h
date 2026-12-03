@@ -1471,8 +1471,9 @@ public:
 
 	/**
 	 * Demonic Guide's guide's body, `GuideBodyMaskBit`, which the player and what the player commands pass through and
-	 * which passes through them; a creature still blocks it and it still blocks a creature. Issue #2861. Every other
-	 * creature answers as the base does: nought, or the commanded body once it is a thrall.
+	 * which passes through them. Issue #2861. Since 2026-12-02 the guide passes through creatures as well, both ways, by
+	 * `PassesThroughEveryBody` below, which the bit alone cannot say. Every other creature answers as the base does:
+	 * nought, or the commanded body once it is a thrall.
 	 */
 	virtual uint8 PassThroughBodyMaskBit() const override
 	{
@@ -1480,6 +1481,14 @@ public:
 		// minions pass through it, as through the guide; a creature still blocks it (option A, the coordinating session).
 		return bGuidesThePlayerForTheFloorRule || bIsAnEchoOfThePast ? GuideBodyMaskBit : Super::PassThroughBodyMaskBit();
 	}
+
+	/**
+	 * DEMONIC GUIDE'S GUIDE PASSES THROUGH EVERY BODY, A CREATURE'S INCLUDED, AND EVERY BODY THROUGH IT. The owner,
+	 * 2026-12-02: "It should also be able to phase through you/minion/enemies/etc." This reverses, for the guide only,
+	 * the 2026-11-24 judgement that a creature blocks it. An echo of the past is not included: its ruling (issue #3033,
+	 * option A) keeps a creature blocking it.
+	 */
+	virtual bool PassesThroughEveryBody() const override { return bGuidesThePlayerForTheFloorRule; }
 	//~ End
 
 	// ----------------------------------------------------------------------
