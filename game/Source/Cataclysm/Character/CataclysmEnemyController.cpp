@@ -35,6 +35,9 @@
 #include "Engine/World.h"
 #include "GameFramework/CharacterMovementComponent.h"
 #include "NavigationSystem.h"
+#include "Dungeon/CataclysmDungeonFloor.h"
+#include "Dungeon/CataclysmDungeonGameMode.h"
+#include "EngineUtils.h"
 // The crowd every creature walks in, and the manager that simulates it. Issue #761.
 #include "Navigation/CrowdFollowingComponent.h"
 #include "Navigation/CrowdManager.h"
@@ -327,6 +330,19 @@ void ACataclysmEnemyController::EndPlay(const EEndPlayReason::Type EndPlayReason
 	Super::EndPlay(EndPlayReason);
 }
 
+int32 ACataclysmEnemyController::RoamMovesRequested = 0;
+int32 ACataclysmEnemyController::RoamMovesRefused = 0;
+
+bool ACataclysmEnemyController::IsOnTheNavigationMesh(const FVector& Point) const
+{
+	const UNavigationSystemV1* Navigation = FNavigationSystem::GetCurrent<UNavigationSystemV1>(GetWorld());
+	FNavLocation OnMesh;
+	return Navigation
+		&& Navigation->ProjectPointToNavigation(Point, OnMesh,
+												FVector(ACataclysmDungeonGameMode::DemonicGuideGoalSearchCm,
+														ACataclysmDungeonGameMode::DemonicGuideGoalSearchCm, 250.0f));
+}
+
 AActor* ACataclysmEnemyController::ChooseTarget() const
 {
 	const ACataclysmCharacterBase* Driven = Body();
@@ -608,6 +624,37 @@ ECataclysmBrainAction ACataclysmEnemyController::Think()
 			Request.SetUsePathfinding(false);
 			bRefused = MoveTo(Request) == EPathFollowingRequestResult::Failed;
 		}
+		// REFUSED BOTH WAYS, IT WALKS THE FLOOR'S OWN GRID, issue #3005. A move to a point is refused, with or without a
+		// path, when the point does not land on the navigation mesh: the engine projects the goal onto the mesh first.
+		// The owner's play of 2026-12-02 found every guide refused so on floors 60 to 62, standing at the entrance for
+		// minutes. So the guide steps to the next walkable cell toward the exit, a straight move whose goal is not
+		// projected, which the engine accepts with or without a mesh there.
+		bool bOnTheGrid = false;
+		if (bRefused)
+		{
+			const ACataclysmDungeonFloor* Floor = nullptr;
+			for (TActorIterator<ACataclysmDungeonFloor> It(GetWorld()); It && !Floor; ++It)
+			{
+				Floor = IsValid(*It) && It->IsBuilt() ? *It : nullptr;
+			}
+			if (Floor)
+			{
+				FAIMoveRequest Step(Floor->NextCellTowardTheExit(Guide->GetActorLocation()));
+				Step.SetAcceptanceRadius(GuideGridStepAcceptanceCm);
+				Step.SetUsePathfinding(false);
+				Step.SetProjectGoalLocation(false);
+				bOnTheGrid = MoveTo(Step) != EPathFollowingRequestResult::Failed;
+				bRefused = !bOnTheGrid;
+			}
+		}
+		if (bOnTheGrid && !bGuideWalksTheGrid)
+		{
+			UE_LOG(LogCataclysm, Log, TEXT("Demonic Guide: the navigation mesh refused its way to the exit, so it walks "
+										   "the floor's grid toward it, from X=%.0f Y=%.0f; its own place %s the mesh"),
+				   Guide->GetActorLocation().X, Guide->GetActorLocation().Y,
+				   IsOnTheNavigationMesh(Guide->GetActorLocation()) ? TEXT("is on") : TEXT("is not on"));
+		}
+		bGuideWalksTheGrid = bOnTheGrid;
 		// A MOVE REFUSED BOTH WAYS IS LOGGED, once after a move that was accepted: issue #3005, a guide that sat at the
 		// floor's start with nothing in the log to say why.
 		if (bRefused && bGuideMoveAccepted)
@@ -2158,10 +2205,13 @@ ECataclysmBrainAction ACataclysmEnemyController::Roam()
 	// chosen by the circle rather than by the navigation system has no path to
 	// follow, so without this the request fails and the character stands still
 	// holding a target it never walks to.
+	// COUNTED, AND A MOVE REFUSED BOTH WAYS COUNTED AS REFUSED, issue #3005: until then nothing showed a roam that
+	// never started.
+	++RoamMovesRequested;
 	if (MoveTo(Request) == EPathFollowingRequestResult::Failed)
 	{
 		Request.SetUsePathfinding(false);
-		MoveTo(Request);
+		RoamMovesRefused += MoveTo(Request) == EPathFollowingRequestResult::Failed ? 1 : 0;
 	}
 
 	// HOW LONG THIS LEG IS ALLOWED TO TAKE. The straight-line time at the

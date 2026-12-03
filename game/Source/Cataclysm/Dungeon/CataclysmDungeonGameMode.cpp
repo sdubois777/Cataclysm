@@ -107,6 +107,10 @@
 #include "Misc/ScopeExit.h"
 #include "GameFramework/CharacterMovementComponent.h"
 #include "NavigationSystem.h"
+#include "NavMesh/NavMeshBoundsVolume.h"
+#include "NavMesh/RecastNavMesh.h"
+#include "Components/BrushComponent.h"
+#include "PhysicsEngine/BodySetup.h"
 #include "GameFramework/Pawn.h"
 #include "GameFramework/PlayerController.h"
 #include "UObject/Class.h"
@@ -1788,7 +1792,123 @@ ACataclysmDungeonFloor* ACataclysmDungeonGameMode::BuildFloor()
 	}
 	BuiltArena = ArenaNow;
 	PlaceTheShortcutGates();
+	// AND THE NAVIGATION MESH'S BOUNDS OVER THE FLOOR, issue #3005. See `CoverTheFloorWithNavigationBounds`.
+	if (CoverTheFloorWithNavigationBounds(GetWorld(), *CurrentFloor, FloorNumber) > 0)
+	{
+		// AND HOW LONG THE MESH TAKES TO FINISH OVER IT, once. Issue #3005.
+		if (UNavigationSystemV1* Navigation = FNavigationSystem::GetCurrent<UNavigationSystemV1>(GetWorld()))
+		{
+			NavigationWidenedAtSeconds = FPlatformTime::Seconds();
+			Navigation->OnNavigationGenerationFinishedDelegate.AddUniqueDynamic(
+				this, &ACataclysmDungeonGameMode::NoteFloorNavigationBuilt);
+		}
+	}
+	// AND THE FLOOR'S NAVIGATION SUMMARY, ABOUT 30 SECONDS IN, from counts begun now. Issue #3005.
+	ACataclysmEnemyController::RoamMovesRequested = 0;
+	ACataclysmEnemyController::RoamMovesRefused = 0;
+	GetWorldTimerManager().SetTimer(NavigationSummaryTimer, FTimerDelegate::CreateWeakLambda(this, [this]()
+	{
+		UE_LOG(LogCataclysm, Log, TEXT("%s"), *NavigationSummaryLine());
+	}), NavigationSummarySeconds, /*bLoop=*/false);
 	return CurrentFloor;
+}
+
+void ACataclysmDungeonGameMode::NoteFloorNavigationBuilt(ANavigationData* NavData)
+{
+	if (UNavigationSystemV1* Navigation = FNavigationSystem::GetCurrent<UNavigationSystemV1>(GetWorld()))
+	{
+		Navigation->OnNavigationGenerationFinishedDelegate.RemoveDynamic(
+			this, &ACataclysmDungeonGameMode::NoteFloorNavigationBuilt);
+	}
+	if (NavigationWidenedAtSeconds < 0.0)
+	{
+		return;
+	}
+	const ARecastNavMesh* Mesh = Cast<ARecastNavMesh>(NavData);
+	UE_LOG(LogCataclysm, Log, TEXT("Navigation: the mesh over floor %d finished %.2f s after its bounds were widened; it "
+								   "holds %s tile(s)"),
+		   FloorNumber, FPlatformTime::Seconds() - NavigationWidenedAtSeconds,
+		   Mesh ? *FString::FromInt(Mesh->GetNumActiveTiles()) : TEXT("an unknown number of"));
+	NavigationWidenedAtSeconds = -1.0;
+}
+
+FString ACataclysmDungeonGameMode::NavigationSummaryLine() const
+{
+	UWorld* World = GetWorld();
+	UNavigationSystemV1* Navigation = World ? FNavigationSystem::GetCurrent<UNavigationSystemV1>(World) : nullptr;
+	const ARecastNavMesh* Mesh = Navigation
+		? Cast<ARecastNavMesh>(Navigation->GetDefaultNavDataInstance(FNavigationSystem::DontCreate))
+		: nullptr;
+	const auto Lands = [Navigation](const FVector& Point)
+	{
+		FNavLocation OnMesh;
+		return Navigation && Navigation->ProjectPointToNavigation(Point, OnMesh, FVector(100.0f, 100.0f, 250.0f));
+	};
+	const bool bFloor = CurrentFloor && CurrentFloor->IsBuilt();
+	return FString::Printf(TEXT("Navigation, floor %d: %d roam move(s) requested, %d refused with and without a path; "
+								"the mesh has room for %s tile(s) and holds %s; the entrance %s on it, the exit %s"),
+						   FloorNumber, ACataclysmEnemyController::RoamMovesRequested,
+						   ACataclysmEnemyController::RoamMovesRefused,
+						   Mesh ? *FString::FromInt(Mesh->GetNavMeshTilesCount()) : TEXT("no"),
+						   Mesh ? *FString::FromInt(Mesh->GetNumActiveTiles()) : TEXT("none"),
+						   bFloor && Lands(CurrentFloor->EntranceWorld()) ? TEXT("lands") : TEXT("does not land"),
+						   bFloor && Lands(CurrentFloor->ExitWorld()) ? TEXT("lands") : TEXT("does not land"));
+}
+
+int32 ACataclysmDungeonGameMode::CoverTheFloorWithNavigationBounds(UWorld* World, const ACataclysmDungeonFloor& Built,
+																	int32 BuiltFloorNumber)
+{
+	UNavigationSystemV1* Navigation = World ? FNavigationSystem::GetCurrent<UNavigationSystemV1>(World) : nullptr;
+	if (!Navigation || !Built.IsBuilt())
+	{
+		return 0;
+	}
+
+	// THE FLOOR'S BOX, from under its ground to over its walls, with a cell's margin on every side.
+	const float Margin = FCataclysmFloorGenerator::CellSizeCm;
+	const FVector Extent = Built.Extent() + FVector(Margin, Margin, Margin);
+	const FBox Floor = FBox::BuildAABB(
+		Built.GetActorLocation() + FVector(0.0f, 0.0f, ACataclysmDungeonFloor::WallHeightCm * 0.5f), Extent);
+
+	ANavMeshBoundsVolume* First = nullptr;
+	for (TActorIterator<ANavMeshBoundsVolume> It(World); It; ++It)
+	{
+		const FBox Covers = It->GetComponentsBoundingBox(/*bNonColliding=*/true);
+		if (Covers.IsValid && Covers.IsInsideOrOn(Floor.Min) && Covers.IsInsideOrOn(Floor.Max))
+		{
+			return 0;
+		}
+		First = First ? First : *It;
+	}
+	UBrushComponent* Brush = First ? First->GetBrushComponent() : nullptr;
+	if (!Brush)
+	{
+		return 0;
+	}
+
+	// IN A PACKAGED GAME A BOUNDS VOLUME'S BOX COMES FROM ITS BRUSH'S COLLISION, NOT ITS POLYGONS (the polygons are
+	// editor data: `UBrushComponent::CalcBounds`), and the dungeon level's volume, built by `UCubeBuilder` from a script,
+	// was saved with none. Its box was then a point, the engine sized the mesh for 3 tiles -- "calculated required (3, 2
+	// bits)" in the owner's log of 2026-12-02 -- and the exit, and most of every floor, had no mesh. So the volume is
+	// given a box over the floor, and the navigation system told, which resizes the mesh and rebuilds it whole
+	// (`FRecastNavMeshGenerator::OnNavigationBoundsChanged`). In the editor the polygons give the volume its size and this
+	// does nothing.
+	const FBox Had = First->GetComponentsBoundingBox(/*bNonColliding=*/true);
+	if (!Brush->BrushBodySetup)
+	{
+		Brush->BrushBodySetup = NewObject<UBodySetup>(Brush);
+	}
+	FKBoxElem Box(Floor.GetSize().X, Floor.GetSize().Y, Floor.GetSize().Z);
+	Box.Center = Brush->GetComponentTransform().InverseTransformPosition(Floor.GetCenter());
+	Brush->BrushBodySetup->AggGeom.BoxElems.Reset();
+	Brush->BrushBodySetup->AggGeom.BoxElems.Add(Box);
+	Brush->UpdateBounds();
+	Navigation->OnNavigationBoundsUpdated(First);
+	UE_LOG(LogCataclysm, Log, TEXT("Navigation: the bounds volume covered %s, short of floor %d's %s; it covers the floor "
+								   "now and the mesh is rebuilt over it"),
+		   Had.IsValid ? *Had.GetSize().ToCompactString() : TEXT("nothing"), BuiltFloorNumber,
+		   *Floor.GetSize().ToCompactString());
+	return 1;
 }
 
 int32 ACataclysmDungeonGameMode::BringFollowersTo(APawn* Leader)
@@ -6926,7 +7046,11 @@ void ACataclysmDungeonGameMode::PlaceTheGuide()
 	Guide->bRaisedByARule = true;
 	CreaturesRaisedByARule.Add(Guide);
 	Guide->bGuidesThePlayerForTheFloorRule = true;
-	Guide->GuideDestination = CurrentFloor->ExitWorld();
+	Guide->GuideDestination = DemonicGuideGoalFor(GetWorld(), *CurrentFloor);
+	// THE GOAL CHOSEN AND HOW FAR IT IS FROM THE EXIT, issue #3005.
+	LogDemonicGuide(FString::Printf(TEXT("Demonic Guide: walks to X=%.0f Y=%.0f Z=%.0f, %.1f m from the exit"),
+									Guide->GuideDestination.X, Guide->GuideDestination.Y, Guide->GuideDestination.Z,
+									FVector::Dist(Guide->GuideDestination, CurrentFloor->ExitWorld()) / 100.0f));
 	// AT ITS SHARE OF THE PLAYER'S DEFAULT WALK UNTIL THE FIRST STEP READS THE PLAYER'S OWN. Issue #2790.
 	Guide->SetGuideWalkSpeed(ACataclysmPlayerCharacter::DefaultWalkSpeedCmPerSecond
 							 * Effects::DemonicGuideWalkShareOfPlayer);
@@ -7398,6 +7522,20 @@ void ACataclysmDungeonGameMode::LogDemonicGuide(const FString& Line)
 	UE_LOG(LogCataclysm, Log, TEXT("%s"), *Line);
 }
 
+FVector ACataclysmDungeonGameMode::DemonicGuideGoalFor(UWorld* World, const ACataclysmDungeonFloor& Floor)
+{
+	const FVector Exit = Floor.ExitWorld();
+	UNavigationSystemV1* Navigation = World ? FNavigationSystem::GetCurrent<UNavigationSystemV1>(World) : nullptr;
+	FNavLocation OnMesh;
+	if (Navigation && Navigation->GetDefaultNavDataInstance(FNavigationSystem::DontCreate)
+		&& Navigation->ProjectPointToNavigation(Exit, OnMesh,
+												FVector(DemonicGuideGoalSearchCm, DemonicGuideGoalSearchCm, 250.0f)))
+	{
+		return OnMesh.Location;
+	}
+	return Exit;
+}
+
 FString ACataclysmDungeonGameMode::DemonicGuideNavigationPhrase(UWorld* World, const FVector& Point)
 {
 	UNavigationSystemV1* Navigation = World ? FNavigationSystem::GetCurrent<UNavigationSystemV1>(World) : nullptr;
@@ -7435,7 +7573,7 @@ void ACataclysmDungeonGameMode::StepDemonicGuide(
 		// ONCE IT WAITS, IT WAITS UNTIL THE PLAYER IS BACK INSIDE ITS CHAIN, so a player who stopped is never left to
 		// chase it from outside the chain. It starts waiting beyond 15 m, as ruled in 2026-09. Issue #2790.
 		bWaits = Apart > Effects::DemonicGuideWaitsBeyondCm || (Guide->bGuideWaits && bBeyond);
-		Guide->GuideDestination = CurrentFloor->ExitWorld();
+		Guide->GuideDestination = DemonicGuideGoalFor(World, *CurrentFloor);
 		Guide->bGuideWaits = bWaits;
 
 		// THE GUIDE'S LOG, issue #3005: a line when it starts walking, waits, resumes or reaches the exit, and its

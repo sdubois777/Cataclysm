@@ -2684,6 +2684,50 @@ public:
 	 */
 	static FString DemonicGuideNavigationPhrase(UWorld* World, const FVector& Point);
 
+	/**
+	 * Where Demonic Guide's guide walks to: the point of the navigation mesh nearest the exit, searched
+	 * `DemonicGuideGoalSearchCm` each way and 2.5 m up and down, or the exit itself when no mesh is that near or there is
+	 * none. Issue #3005: a goal that does not land on the mesh is refused by every move request, and the owner's play
+	 * of 2026-12-02 found the exit missed the mesh on floors 60 to 62.
+	 */
+	static FVector DemonicGuideGoalFor(UWorld* World, const class ACataclysmDungeonFloor& Floor);
+
+	/**
+	 * Gives the navigation mesh bounds over the floor just built when no bounds volume covers it, and tells the
+	 * navigation system, which resizes and rebuilds the mesh. Issue #3005: in the packaged game the dungeon level's
+	 * volume covered a point, so the mesh had room for 3 tiles. Returns 1 when it changed a volume, else 0. Called where
+	 * a floor finishes building; public and static for tests, which build a floor with no game mode.
+	 */
+	/**
+	 * One line about 30 seconds into a floor (issue #3005): the roam moves requested and refused since it began, the
+	 * navigation mesh's tile count, and whether the entrance and the exit land on it. The packaged evidence the editor
+	 * cannot give. Public for tests.
+	 */
+	FString NavigationSummaryLine() const;
+
+	/** How long into a floor the summary is logged. Issue #3005, a judgement: long enough for the mesh to be rebuilt. */
+	static constexpr float NavigationSummarySeconds = 30.0f;
+
+	/** The timer that writes `NavigationSummaryLine`. */
+	FTimerHandle NavigationSummaryTimer;
+
+	/** When the bounds were last widened over a floor, in platform seconds, or below nought when they were not. #3005. */
+	double NavigationWidenedAtSeconds = -1.0;
+
+	/**
+	 * Logs how long the mesh took to finish after `CoverTheFloorWithNavigationBounds` widened the bounds, once, and
+	 * stops listening. Bound to the navigation system's generation-finished event only when the bounds were widened.
+	 * Issue #3005: a whole-floor rebuild on each floor change costs time, and the owner has reported frame rate.
+	 */
+	UFUNCTION()
+	void NoteFloorNavigationBuilt(class ANavigationData* NavData);
+
+	static int32 CoverTheFloorWithNavigationBounds(UWorld* World, const class ACataclysmDungeonFloor& Floor,
+												   int32 BuiltFloorNumber);
+
+	/** How far each way the guide's goal is searched for on the mesh: a whole cell, 4 m. Issue #3005, a judgement. */
+	static constexpr float DemonicGuideGoalSearchCm = 400.0f;
+
 	/** Demonic Guide, for tests: the footprints the floor's guide leaves, or null. Issue #2862. */
 	class ACataclysmGuideFootprints* DemonicGuideFootprintsOnTheFloor() const { return DemonicGuideFootprints.Get(); }
 
