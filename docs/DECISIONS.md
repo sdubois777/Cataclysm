@@ -81,7 +81,52 @@ necrotic fog, not some random spots here and there at the start."
 
 ### Evidence
 
-(filled in from the runs)
+THE TWO WENT TO THE MACHINE AS ONE WINDOW, 2026-12-03, on the Necrotic Ground branch, which carries the Demon
+Prince branch under it, merged with development `0d7a84742` (merge `268963694`). Every figure below was
+registered before its run.
+
+**ONE FAILURE WAS FOUND IN THE WINDOW AND FIXED IN IT.** The first narrow run (`Cataclysm.DungeonModifierEffects.`,
+on `268963694`): 808 performed, 807 succeeded, 1 failed: `OnAHordeDungeonsNextFloorNoZoneTheRulesPlacedRemains`,
+"Expected 'the death left a Withered Ground patch and a Leech Spores cloud: ... 5 plain zones' to be 2". A
+diagnostic run of that test alone, with a temporary line printing each plain zone, named the three extra zones:
+drawn in Death, 100 cm across, 1.5 s of life, no damage. They are Grave Tide's rise marks
+(`GraveTideRiseMarkRadiusCm`, `GraveTideRiseMarkSeconds`, issue #3054), not Necrotic Ground's. The game code was
+right and the test was weak: **ITS OLD "FOG" COUNTER TOOK EVERY ZONE DRAWN IN DEATH, so since #3054 its check
+"Necrotic Ground placed a patch of fog" could be met by Grave Tide's marks alone.** Fixed in `2582fa66d`, the
+test file only: the marks are counted by their own colour and size and asserted ("Grave Tide marked its rising
+creatures"), so any other zone drawn in Death -- a Necrotic Ground patch, which must not exist since #3026 -- lands
+in the plain count and fails it. The temporary line was removed before the commit (`grep -r DIAG_PLAIN game/Source`:
+0 lines). No test was added or renamed. The narrow rerun on `2582fa66d`: 808 performed, 808 succeeded, 0 failed;
+saves 566 written and deleted, 0 left behind; the test's line reads "3 rise marks and 2 plain zones".
+
+**The whole Unreal suite at `2582fa66d`:** 6323 tests performed, 6323 succeeded, 0 failed; 67 skipped part of what
+they check; test saves 911 written and deleted, 0 left behind; 0 "Package is unloadable" lines; the Git LFS
+pointer check printed 0 before every run. 911 and not the 910 registered: the 910 was measured before the
+navigation bounds change (#3070) joined development, so the one extra save is that change's or this one's; it was
+not attributed, and none was left behind.
+
+**Python of record at `2582fa66d`:** 10455 passed, 10 skipped in 933.43 s; JUnit tests=10465 failures=0 errors=0
+skipped=10; ruff: All checks passed. The tenth skip is
+`test_the_real_check_refuses_this_checkout_when_it_has_no_binaries`, which skips in a checkout whose Unreal modules
+are built, as this one was by the window. Collected ids: 10460 at development `0d7a84742`, 10465 on the merge.
+
+**Guard proofs, every one PROVED as registered before the runs** (`prove_cpp_guard`, each prefix one test's whole
+name under `Cataclysm.DungeonModifierEffects.`; each failed 1 of 1 with the break in and passed 1 of 1 restored):
+
+| Break | Failed with it in |
+|---|---|
+| CD1 a prince's own death not refused (`if (false && Slain->bIsADemonPrince)`) | `APrincesOwnDeathBringsNoPrince` |
+| CD2 the risen creature not marked (`bIsADemonPrince = false`) | `SlayingACreatureBringsAPrinceOfItsOwnKindAtHerald` |
+| CD3 a ceiling of one put back (`|| DemonPrincesRisen > 0`) | `EveryKillTheRollPassesBringsAPrinceWithNoCeilingAFloor` |
+| CD4 the name under the bar taken out of `StatusLineFor` | `SlayingACreatureBringsAPrinceOfItsOwnKindAtHerald` |
+| CN1 a creature that cannot move regenerates in the fog | `NecroticGroundsFogHealsNoCreatureThatCannotMoveAndEveryOneThatWalks` |
+| CN2 the first burn moved to the second beat | `APlayerFiftyMetresFromTheStartIsCutAndBurnedOnTheFirstBeatAndAgainAtOneSecond` |
+| CN3 the fog hidden rather than destroyed with the floor | `TheWholeFloorIsOneFogTheFloorOwnsFromItsFirstBeatAndAFloorWithoutTheRowHasNone` |
+
+The Python guard proofs N1-N3 (`prove_guard`, a `git archive` copy of `fe959f7db`) each failed 1 of 228 with the
+break in and passed 228 of 228 restored: `test_necrotic_ground_places_no_patch_and_heals_no_creature_that_cannot_move`,
+`test_the_floor_panel_says_what_the_necrotic_fog_does_and_counts_no_patch` and
+`test_the_necrotic_fog_goes_with_the_floor_with_or_without_a_player`.
 
 ---
 
@@ -150,11 +195,19 @@ never rolls again.
 
 - **A prince's mark does not survive a save and load**: a reloaded prince stands at its rung with no name under its
   bar, and its death may bring a prince. The Vampire Lord's mark has the same gap. Saving it means a new role in
-  `RaisedByOf` and its restore; reported to the coordinating session rather than built here.
+  `RaisedByOf` and its restore; reported to the coordinating session rather than built here. Issue
+  [#3071](https://github.com/sdubois777/Cataclysm/issues/3071), for after Necrotic Ground.
 
 ### Evidence
 
-(filled in from the runs)
+The Demon Prince change went to the machine with Necrotic Ground's, as one window; the evidence is recorded once,
+in the Necrotic Ground entry above (2026-12-03): the whole Unreal suite at `2582fa66d`, 6323 performed and 0
+failed, and CD1-CD4 each PROVED as registered.
+
+The Python guard proofs D1-D3 (`prove_guard`, a `git archive` copy of `b954b0495`) each failed 1 of 225 with the
+break in and passed 225 of 225 restored: `test_a_risen_prince_is_marked_and_its_own_death_brings_none`,
+`test_the_floor_panel_says_how_many_princes_have_risen_and_no_ceiling` and
+`test_demon_princes_chance_is_five_and_there_is_no_ceiling_a_floor`.
 
 ---
 
