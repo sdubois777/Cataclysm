@@ -117,7 +117,16 @@ def stated_multipliers(damage_type: str | None = None) -> dict[str, float]:
                 continue
             match = re.search(r"(\d+)%\s+weapon damage",
                               row["SkillDescription"] or "", re.I)
-            if match:
+            roll = dict(re.findall(r"(DamageRollMin|DamageRollMax)=([\d.]+)",
+                                   row["ShapeParams"] or ""))
+            if match and len(roll) == 2:
+                # A ROW THAT ROLLS ITS DAMAGE IS WORTH ITS ROLL'S MIDDLE: the
+                # per-skill damage ruling of 2026-12-03 sets the middle and
+                # keeps the roll's spread around it, so its two ends are not
+                # figures a band holds. Wild Lash rolls 59% to 531%.
+                found[row["SkillName"]] = (float(roll["DamageRollMin"])
+                                           + float(roll["DamageRollMax"])) / 2
+            elif match:
                 found[row["SkillName"]] = float(match.group(1))
     return found
 

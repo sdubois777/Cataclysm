@@ -226,12 +226,12 @@ ROWS: tuple[DeathRow, ...] = (
         cooldown=10, mana=18, needs=('N7', 'N8')),
     DeathRow(
         'Sword', 'Heavy', 'Mercy Stroke',
-        ('One slow, deliberate stroke at a single enemy for 300% weapon damage. If the stroke kills, the '
+        ('One slow, deliberate stroke at a single enemy for 281% weapon damage. If the stroke kills, the '
          'sword is ready to strike again at once.'),
         ('Item.Weapon.Sword, Element.Death, Type.Strike, Type.Melee, Trigger.OnKill'),
         'Strike',
         ('Radius=2.5; Angle=60; MaxTargets=1; RefundsCooldown=Self'),
-        crit=10, damage=300, cooldown=4, mana=15, needs=('N9',)),
+        crit=10, damage=281, cooldown=4, mana=15, needs=('N9',)),
     DeathRow(
         'Sword', 'Ultimate', 'Danse Macabre',
         ('Dance with death for 4 seconds. You flicker between every enemy within 10 meters, striking each '
@@ -285,7 +285,7 @@ ROWS: tuple[DeathRow, ...] = (
          'Keyword.DoT.Necrosis, Keyword.Summon'),
         'Strike',
         ('Radius=4.5; Angle=140; Ailment=Necrosis; Detonates=1; CommandStrike=1'),
-        mana=17, cooldown=1.7, needs=('N3', 'N4')),
+        damage=197, mana=18, cooldown=1.8, needs=('N3', 'N4')),
     DeathRow(
         'Greatsword', 'Ultimate', 'Barrow Guard',
         ('Plant the greatsword and call up two Barrow Guards, skeleton warriors that fight beside you '
@@ -335,14 +335,14 @@ ROWS: tuple[DeathRow, ...] = (
         mana=36, cooldown=8, needs=('N5', 'C3')),
     DeathRow(
         'Greataxe', 'Heavy', 'Grim Swath',
-        ('Mow a wide swath in front of you for 200% weapon damage, 1% more for every 2 Fervour you hold, '
-         'to at most 350%. Every enemy it kills gives you 2 more Fervour.'),
+        ('Mow a wide swath in front of you for 208% weapon damage, 1% more for every 2 Fervour you hold, '
+         'to at most 364%. Every enemy it kills gives you 2 more Fervour.'),
         ('Item.Weapon.Greataxe, Element.Death, Type.Strike, Type.Melee, Type.AOE.PointBlank, '
          'Stat.Offense.Global, Stat.Resource.ClassResource, Trigger.OnKill'),
         'Strike',
-        ('Radius=4; Angle=160; MoreDamagePer=0.5; ScalingSource=Fervour; MaxDamagePercent=350; '
+        ('Radius=4; Angle=160; MoreDamagePer=0.5; ScalingSource=Fervour; MaxDamagePercent=364; '
          'KillFervour=2'),
-        damage=200, mana=14, cooldown=1.4, needs=('N6', 'N7')),
+        damage=208, mana=19, cooldown=1.9, needs=('N6', 'N7')),
     DeathRow(
         'Greataxe', 'Ultimate', 'Exhume',
         ('Hew one enemy within 4 meters for 400% weapon damage and drag a Bone Reaper up out of the ground'
@@ -390,7 +390,7 @@ ROWS: tuple[DeathRow, ...] = (
          'Keyword.Summon, Type.Ranged'),
         'Projectile',
         ('Range=14; Radius=1.2; Pierce=99; Speed=2400; Ailment=Necrosis; Detonates=1'),
-        mana=38, cooldown=3.8, needs=('N3',)),
+        damage=132, mana=27, cooldown=2.7, needs=('N3',)),
     DeathRow(
         'Staff', 'Ultimate', 'Bone Choir',
         ('Call two Skeletal Mages up out of the ground at a point up to 12 meters away, in a burst of '
@@ -449,7 +449,7 @@ ROWS: tuple[DeathRow, ...] = (
         'Projectile',
         ('Range=14; Radius=1; Speed=2600; Ailment=Necrosis; OnDeath=Leap; OnDeathRange=8; '
          'KillFervour=2'),
-        mana=13, cooldown=1.3, needs=('N6',)),
+        damage=278, mana=15, cooldown=1.5, needs=('N6',)),
     DeathRow(
         'Wand', 'Ultimate', 'Requiem',
         ("Sing the requiem and spend every Fervour you hold, the Ultimate's 50 among it. A wave of grave-"
@@ -496,7 +496,7 @@ ROWS: tuple[DeathRow, ...] = (
         'Strike',
         ('Radius=2; Angle=60; MaxTargets=1; Ailment=Bleed; OnDeath=Burst; '
          'BurstPercentOfMaximumHealth=10; OnDeathRange=4'),
-        mana=13, cooldown=1.3, needs=('N14', 'N16')),
+        damage=279, mana=15, cooldown=1.5, needs=('N14', 'N16')),
     DeathRow(
         'Fist', 'Ultimate', 'Quietus',
         ('Deliver the quietus to one enemy for 400% weapon damage. In the same instant every Poison, Bleed'
@@ -539,7 +539,7 @@ ROWS: tuple[DeathRow, ...] = (
         ('Item.Weapon.Whip, Element.Death, Type.Strike, Type.Melee, Keyword.DoT.Necrosis, Keyword.CC'),
         'Strike',
         ('Radius=5; Angle=45; Ailment=Necrosis; ForcedMovement=Pull; ForcedMovementDistance=2'),
-        mana=18, cooldown=1.8, needs=()),
+        damage=233, mana=16, cooldown=1.6, needs=()),
     DeathRow(
         'Whip', 'Ultimate', 'Last Toll',
         ('Crack the whip in a ring 12 meters wide. Every enemy it catches is dragged to your feet for 350%'
@@ -580,13 +580,13 @@ ROWS: tuple[DeathRow, ...] = (
         mana=30, cooldown=10, needs=('N17', 'N21')),
     DeathRow(
         'Spear', 'Heavy', 'Reaping Arc',
-        ('Sweep the spear through a third of a circle in front of you, 7 meters deep, for 200% weapon '
+        ('Sweep the spear through a third of a circle in front of you, 7 meters deep, for 252% weapon '
          'damage, giving Necrosis to everything it strikes.'),
         ('Item.Weapon.Spear, Element.Death, Type.Strike, Type.Melee, Type.AOE.PointBlank, '
          'Keyword.DoT.Necrosis'),
         'Strike',
         ('Radius=7; Angle=120; Ailment=Necrosis'),
-        damage=200, mana=15, cooldown=1.5, needs=()),
+        damage=252, mana=19, cooldown=1.9, needs=()),
     DeathRow(
         'Spear', 'Ultimate', 'Pale Rider',
         ('Ride as Death rides. You charge 14 meters in 1.5 seconds and nothing turns you aside: everything'
@@ -635,7 +635,7 @@ ROWS: tuple[DeathRow, ...] = (
         'Projectile',
         ('Range=14; Radius=0.4; Pierce=0; Speed=3000; CritChanceAgainst=5; CritChanceAgainstMax=20; '
          'EffectDuration=4'),
-        mana=13, cooldown=1.3, needs=('C1',)),
+        damage=298, mana=15, cooldown=1.5, needs=('C1',)),
     DeathRow(
         'Crossbow', 'Ultimate', 'None Spared',
         ('Take aim at everything within 14 meters and loose 12 bolts over 1.5 seconds, each at the next '
