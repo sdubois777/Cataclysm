@@ -924,6 +924,14 @@ FString UCataclysmCombatOverlay::SarcophagusTextFor(const AActor* Actor)
 	return Enemy && Enemy->bIsAVampireLord ? FString(TEXT("Vampire Lord")) : FString();
 }
 
+FString UCataclysmCombatOverlay::DemonPrinceTextFor(const AActor* Actor)
+{
+	const ACataclysmEnemyCharacter* Enemy = Cast<ACataclysmEnemyCharacter>(Actor);
+	return Enemy && Enemy->bIsADemonPrince && !UCataclysmSkillEffects::IsDead(Actor)
+		? FString(TEXT("Demon Prince"))
+		: FString();
+}
+
 FString UCataclysmCombatOverlay::PortalTextFor(const AActor* Actor)
 {
 	if (!Actor || UCataclysmSkillEffects::IsDead(Actor))
@@ -1193,7 +1201,7 @@ FString UCataclysmCombatOverlay::StatusLineFor(const AActor* Actor)
 		 {BoltedTextFor(Actor), SecondSelfTextFor(Actor), HarbingerTextFor(Actor), SealBearerTextFor(Actor), RisenTextFor(Actor), GuideTextFor(Actor),
 		  ChorusTextFor(Actor), BloomTextFor(Actor),
 		  SpireTextFor(Actor), BeaconTextFor(Actor), VeinTextFor(Actor), VoidlingTextFor(Actor),
-		  SarcophagusTextFor(Actor), PortalTextFor(Actor), CursedAbominationTextFor(Actor), CarcassTextFor(Actor),
+		  SarcophagusTextFor(Actor), DemonPrinceTextFor(Actor), PortalTextFor(Actor), CursedAbominationTextFor(Actor), CarcassTextFor(Actor),
 		  RiftTextFor(Actor), RiftAltarTextFor(Actor),
 		  InfectionBloomTextFor(Actor), PlaguebearerTextFor(Actor), MoraleBreakTextFor(Actor),
 		  ContagiousTouchTextFor(Actor), FamishedBeastsTextFor(Actor), RelicSpiritTextFor(Actor),
