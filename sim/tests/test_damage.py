@@ -224,15 +224,21 @@ def test_hits_to_kill_counts_more_damage_reduction():
     assert dm.hits_to_kill(hit(damage=100.0), halved) == 20.0
 
 
-def test_hits_to_kill_counts_a_shield_that_absorbs_damage_over_time():
-    """500 shield taken first, then 1,000 health, at 100 a tick: 15 ticks.
-    Without the enchantment the tick ignores the shield: 10."""
-    tick = hit(damage=100.0, is_damage_over_time=True)
-    absorbing = dm.Defender(health=1000.0, energy_shield=500.0,
-                            shield_absorbs_damage_over_time=True)
-    ignored = dm.Defender(health=1000.0, energy_shield=500.0)
-    assert dm.hits_to_kill(tick, absorbing) == 15.0
-    assert dm.hits_to_kill(tick, ignored) == 10.0
+def test_hits_to_kill_counts_a_shield_that_bleeds_drain():
+    """A defender carrying `bleed_drains_energy_shield` (issue #2944's name for
+    the field): 500 shield taken first, then 1,000 health, at 100 a bleed tick:
+    15 ticks. Without it a bleed deals nothing while the shield stands, so the
+    defender never dies: infinity.
+
+    THE FIELD MUST SURVIVE EVERY HIT. Until issue #3065 `hits_to_kill` rebuilt
+    the defender from eight fields and dropped this one after the first tick, so
+    the shield stopped being drained and the count was infinity here too."""
+    tick = hit(damage=100.0, is_damage_over_time=True, is_bleed=True)
+    drained = dm.Defender(health=1000.0, energy_shield=500.0,
+                          bleed_drains_energy_shield=True)
+    held_off = dm.Defender(health=1000.0, energy_shield=500.0)
+    assert dm.hits_to_kill(tick, drained) == 15.0
+    assert dm.hits_to_kill(tick, held_off) == float("inf")
 
 
 def test_hits_to_kill_spends_mana_that_absorbs_damage_over_time_once():
@@ -246,11 +252,11 @@ def test_hits_to_kill_spends_mana_that_absorbs_damage_over_time_once():
 
 def test_hits_to_kill_spends_mana_and_then_the_absorbing_shield():
     """Mana before the shield, as `resolve` orders them: 200 mana, 300 shield,
-    then 1,000 health, at 100 a tick: 15 ticks."""
+    then 1,000 health, at 100 a tick: 15 ticks. The shield takes the tick with no
+    flag: since issue #2944 every tick that is not a bleed meets it."""
     tick = hit(damage=100.0, is_damage_over_time=True)
     d = dm.Defender(health=1000.0, mana=200.0, energy_shield=300.0,
-                    mana_absorbs_damage_over_time=True,
-                    shield_absorbs_damage_over_time=True)
+                    mana_absorbs_damage_over_time=True)
     assert dm.hits_to_kill(tick, d) == 15.0
 
 
