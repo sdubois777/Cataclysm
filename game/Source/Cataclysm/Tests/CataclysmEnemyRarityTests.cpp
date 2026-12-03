@@ -52,14 +52,15 @@ namespace CataclysmEnemyRarityTest
 // ---------------------------------------------------------------------------
 
 /**
- * The five that spawn sum to one, and a Cataclysm Boss carries none.
+ * The four that spawn sum to one, and a Boss and a Cataclysm Boss carry none.
  *
  * THE NUMBERS ARE WRITTEN HERE RATHER THAN READ FROM THE TABLE UNDER TEST, so a
- * table that lost a value fails instead of agreeing with itself. They come from
- * the Dungeon Score Formula section of `docs/Cataclysm_GDD_v2.md`, which states
- * all five and says outright: "The five weights are how common each rarity is,
- * and they sum to 1. Cataclysm Boss is absent because it does not appear on an
- * ordinary floor."
+ * table that lost a value fails instead of agreeing with itself. They are the
+ * coordinating session's ruling of 2026-12-02 on issue #3047: the Boss rung is
+ * placed at a floor's exit and never rolled, its 0.01 moved to Herald and 0.01
+ * taken from Common, which keeps the average rarity weight of a rolled creature
+ * where it was. Until then they were the Dungeon Score's five weights, which the
+ * score keeps (`UCataclysmEnemyScore::DungeonScoreWeightForStep`).
  */
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmSpawnWeightsTest,
 	"Cataclysm.EnemyRarity.TheSpawnWeightsAreTheDesignedMix",
@@ -85,11 +86,11 @@ bool FCataclysmSpawnWeightsTest::RunTest(const FString&)
 	};
 
 	const FCase Cases[] = {
-		{ CommonStep,        TEXT("Common"),         0.60f },
+		{ CommonStep,        TEXT("Common"),         0.59f },
 		{ EliteStep,         TEXT("Elite"),          0.20f },
 		{ LegendaryStep,     TEXT("Legendary"),      0.15f },
-		{ HeraldStep,        TEXT("Herald"),         0.04f },
-		{ BossStep,          TEXT("Boss"),           0.01f },
+		{ HeraldStep,        TEXT("Herald"),         0.06f },
+		{ BossStep,          TEXT("Boss"),           0.00f },
 		{ CataclysmBossStep, TEXT("Cataclysm Boss"), 0.00f },
 	};
 
@@ -104,19 +105,20 @@ bool FCataclysmSpawnWeightsTest::RunTest(const FString&)
 
 	TestEqual(TEXT("and the six together are one floor's worth"), Total, 1.0f);
 
-	// THE FIVE THAT SPAWN ARE THE FIVE THE DESIGN NAMES, in order and with no
-	// sixth. A Cataclysm Boss appearing here would be a second one met on an
-	// ordinary floor.
+	// THE FOUR THAT SPAWN ARE THE BOTTOM FOUR RUNGS, in order and with no fifth.
+	// A Boss or a Cataclysm Boss appearing here would be one met where it was
+	// not placed. Issue #3047.
 	TArray<int32> Steps;
 	FRarity::SpawnableSteps(Table, Steps);
 
-	TestEqual(TEXT("five rarities can be drawn"), Steps.Num(), 5);
-	if (Steps.Num() == 5)
+	TestEqual(TEXT("four rarities can be drawn"), Steps.Num(), 4);
+	if (Steps.Num() == 4)
 	{
-		TestEqual(TEXT("and they are the bottom five rungs, lowest first"),
+		TestEqual(TEXT("and they are the bottom four rungs, lowest first"),
 			Steps, TArray<int32>({ CommonStep, EliteStep, LegendaryStep,
-								   HeraldStep, BossStep }));
+								   HeraldStep }));
 	}
+	TestFalse(TEXT("a Boss is not among them"), Steps.Contains(BossStep));
 	TestFalse(TEXT("a Cataclysm Boss is not among them"),
 		Steps.Contains(CataclysmBossStep));
 
@@ -152,14 +154,15 @@ bool FCataclysmSpawnWeightsTest::RunTest(const FString&)
 // ---------------------------------------------------------------------------
 
 /**
- * A draw follows the weights, and never produces a Cataclysm Boss.
+ * A draw follows the weights, and never produces a Boss or a Cataclysm Boss.
  *
  * OVER TWENTY THOUSAND DRAWS, WITH A TOLERANCE WORKED OUT RATHER THAN GUESSED.
  * The standard error on a share p over n draws is sqrt(p(1-p)/n), which for the
- * commonest rung is 0.0035 and for the rarest is 0.0007. A tolerance of 0.02 is
- * more than five standard errors on every rung, so a correct draw fails this
- * about never, while a rung whose weight was dropped or doubled misses by far
- * more than that: Boss at 0.01 doubled to 0.02 is fifteen standard errors out.
+ * commonest rung is 0.0035 and for the rarest that spawns, Herald at 0.06, is
+ * 0.0017. A tolerance of 0.02 is more than five standard errors on every rung,
+ * so a correct draw fails this about never, while a rung whose weight was
+ * dropped or doubled misses by far more than that: Herald at 0.06 doubled to
+ * 0.12 is thirty-five standard errors out.
  *
  * A FIXED SEED, so a failure can be reproduced. The draw itself is what is under
  * test, not the seed.
@@ -198,24 +201,25 @@ bool FCataclysmRarityDrawTest::RunTest(const FString&)
 			Share, Expected, 0.02f);
 	}
 
-	// NEVER A CATACLYSM BOSS, AND THIS IS EXACT RATHER THAN WITHIN A TOLERANCE.
-	// Its weight is zero, so one appearing at all is a fault rather than an
-	// unlucky sample.
+	// NEVER A BOSS OR A CATACLYSM BOSS, AND THIS IS EXACT RATHER THAN WITHIN A
+	// TOLERANCE. Both weigh zero, so one appearing at all is a fault rather than
+	// an unlucky sample. A Boss is placed at a floor's exit since issue #3047.
+	TestEqual(TEXT("a Boss was never drawn"), Drawn.FindRef(BossStep), 0);
 	TestEqual(TEXT("a Cataclysm Boss was never drawn"),
 		Drawn.FindRef(CataclysmBossStep), 0);
 
-	// AND EVERY OTHER RUNG WAS DRAWN AT LEAST ONCE, or a draw that always
-	// answered Common would pass the tolerances above for four of the five.
-	for (int32 Step = CommonStep; Step <= BossStep; ++Step)
+	// AND EVERY RUNG THAT SPAWNS WAS DRAWN AT LEAST ONCE, or a draw that always
+	// answered Common would pass the tolerances above for three of the four.
+	for (int32 Step = CommonStep; Step <= HeraldStep; ++Step)
 	{
 		TestTrue(FString::Printf(TEXT("step %d was drawn at least once"), Step),
 			Drawn.FindRef(Step) > 0);
 	}
 
-	// A BOSS IS RARE BUT REACHABLE, which is the whole reason the weights are
-	// not flat. One in a hundred over twenty thousand draws is about 200.
-	TestTrue(TEXT("a Boss is rarer than a Common"),
-		Drawn.FindRef(BossStep) < Drawn.FindRef(CommonStep));
+	// A HERALD IS RARE BUT REACHABLE, which is the whole reason the weights are
+	// not flat. Six in a hundred over twenty thousand draws is about 1,200.
+	TestTrue(TEXT("a Herald is rarer than a Common"),
+		Drawn.FindRef(HeraldStep) < Drawn.FindRef(CommonStep));
 
 	return true;
 }

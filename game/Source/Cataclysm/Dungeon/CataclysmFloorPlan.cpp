@@ -26,6 +26,8 @@ void FCataclysmFloorPlan::Reset(int32 InWidth, int32 InHeight)
 	Cells.Init(ECataclysmFloorCell::Solid, Width * Height);
 	Entrance = FIntPoint(-1, -1);
 	Exit = FIntPoint(-1, -1);
+	BossRoom = FIntRect(0, 0, 0, 0);
+	BossSpot = FIntPoint(-1, -1);
 }
 
 int32 FCataclysmFloorPlan::FloorCount() const

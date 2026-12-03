@@ -328,20 +328,18 @@ def test_the_spawn_weights_are_the_designed_mix(rarity_rows) -> None:
     """How common each rarity is on a floor, checked against the design.
 
     THE NUMBERS ARE WRITTEN HERE RATHER THAN READ FROM THE MODEL, unlike the
-    multiplier test above, and deliberately. The model reads them out of
-    `scoring.DUNGEON_SCORE_MIX`, which is a port that has drifted from its source
-    twice, so a check that read the same place would agree with itself. These
-    five come from the Dungeon Score Formula section of
-    `docs/Cataclysm_GDD_v2.md`, which states them and says outright: "The five
-    weights are how common each rarity is, and they sum to 1. Cataclysm Boss is
-    absent because it does not appear on an ordinary floor."
+    multiplier test above, and deliberately, so a table edited out of the ruling
+    fails rather than agreeing with itself. They are the coordinating session's
+    ruling of 2026-12-02 on issue #3047: the Boss rung is placed at a floor's exit
+    and never rolled, its 0.01 moved to Herald and 0.01 taken from Common. Until
+    then they were the Dungeon Score's five weights, which the score keeps.
     """
     designed = {
-        "Common": 0.60,
+        "Common": 0.59,
         "Elite": 0.20,
         "Legendary": 0.15,
-        "Herald": 0.04,
-        "Boss": 0.01,
+        "Herald": 0.06,
+        "Boss": 0.00,
         "Cataclysm Boss": 0.00,
     }
 
@@ -349,8 +347,7 @@ def test_the_spawn_weights_are_the_designed_mix(rarity_rows) -> None:
         written = float(rarity_rows[rarity]["SpawnWeight"])
         assert written == pytest.approx(weight, abs=TOLERANCE), (
             f"{rarity}: EnemyRarities.csv column SpawnWeight reads {written} "
-            f"and the Dungeon Score Formula section of "
-            f"docs/Cataclysm_GDD_v2.md says {weight}.")
+            f"and the ruling of 2026-12-02 (issue #3047) says {weight}.")
 
 
 def test_the_spawn_weights_sum_to_one_floor(rarity_rows) -> None:
@@ -366,43 +363,56 @@ def test_the_spawn_weights_sum_to_one_floor(rarity_rows) -> None:
         f"the SpawnWeight column of EnemyRarities.csv sums to {total}, not 1.")
 
 
-def test_a_cataclysm_boss_is_placed_rather_than_drawn(rarity_rows) -> None:
-    """Its weight is zero, and that is the design rather than an omission.
+def test_a_boss_and_a_cataclysm_boss_are_placed_rather_than_drawn(rarity_rows) -> None:
+    """Their weights are zero, and that is the design rather than an omission.
 
-    The Dungeon Score Formula section says a Cataclysm Boss "does not appear on
-    an ordinary floor". One is placed at the end of a Cataclysm dungeon, so any
-    weight at all would be a chance of meeting a second.
+    A Cataclysm Boss is placed once at the end of a Cataclysm dungeon, and since
+    issue #3047 a Boss is placed at a floor's exit where the floor has one; the
+    owner, 2026-12-02: "Bosses should only appear at the end of every dungeon, or
+    in the case of Elite dungeons, in a boss room at the end of every floor
+    guarding the stairs." Any weight would be a chance of meeting one elsewhere.
     """
-    written = float(rarity_rows["Cataclysm Boss"]["SpawnWeight"])
-    assert written == 0.0, (
-        f"EnemyRarities.csv gives Cataclysm Boss a SpawnWeight of {written}. "
-        "It is placed rather than drawn, so a weight makes it possible to meet "
-        "one on an ordinary floor.")
+    for rarity in ("Boss", "Cataclysm Boss"):
+        written = float(rarity_rows[rarity]["SpawnWeight"])
+        assert written == 0.0, (
+            f"EnemyRarities.csv gives {rarity} a SpawnWeight of {written}. "
+            "It is placed rather than drawn, so a weight makes it possible to "
+            "meet one where it was not placed.")
 
-    # AND IT IS THE ONLY ONE WITH NONE, or a rung dropped by accident would look
-    # like this rule rather than like the mistake it is.
+    # AND THEY ARE THE ONLY ONES WITH NONE, or a rung dropped by accident would
+    # look like this rule rather than like the mistake it is.
     without = [rarity for rarity, row in rarity_rows.items()
                if float(row["SpawnWeight"]) == 0.0]
-    assert without == ["Cataclysm Boss"], (
-        f"these rarities carry no spawn weight at all: {without}. Only "
+    assert without == ["Boss", "Cataclysm Boss"], (
+        f"these rarities carry no spawn weight at all: {without}. Only Boss and "
         "Cataclysm Boss should, and a rung that lost its weight can never be "
         "met by a player.")
 
 
-def test_the_model_reads_the_weights_rather_than_copying_them() -> None:
-    """`enemy_stats.spawn_weight` must not hold a second copy of the five.
+def test_the_spawn_weights_keep_the_score_mixs_danger() -> None:
+    """The spawn weights are their own table since issue #3047, and still price a floor as the score does.
 
-    A COPY WOULD BE A SECOND ANSWER. The weights are the same five numbers the
-    Dungeon Score collapses a floor by, so a separate table would let the
-    difficulty a dungeon is priced at drift from the difficulty it presents.
+    UNTIL 2026-12-02 THEY WERE `scoring.DUNGEON_SCORE_MIX` ITSELF. The Boss rung
+    then stopped being rolled, and the coordinating session ruled the Dungeon
+    Score keeps the upstream mix untouched, so the two differ on purpose. What
+    must not drift is the danger a rolled creature brings: the average rarity
+    weight (`scoring.RARITY_WEIGHTS`, a share of a tier width) over the spawn
+    weights equals the same average over the score mix, 0.034. And the two agree
+    on every rung the ruling did not move.
     """
     stats = model()
+    rarity_weights = stats.scoring.RARITY_WEIGHTS
+    mix = dict(stats.scoring.DUNGEON_SCORE_MIX)
 
-    for rarity, weight in stats.scoring.DUNGEON_SCORE_MIX:
-        assert stats.spawn_weight(rarity) == weight, (
-            f"enemy_stats.spawn_weight({rarity!r}) does not answer what "
-            f"scoring.DUNGEON_SCORE_MIX holds for it, so the two have drifted.")
-
+    spawned = sum(stats.spawn_weight(r) * rarity_weights[r] for r in stats.RARITY_ORDER)
+    priced = sum(w * rarity_weights[r] for r, w in mix.items())
+    assert spawned == pytest.approx(priced, abs=1e-9), (
+        f"a rolled creature averages {spawned:.4f} of a tier width and the Dungeon "
+        f"Score prices it at {priced:.4f}: a floor is no longer as dangerous as "
+        "its score says")
+    for rarity in ("Elite", "Legendary"):
+        assert stats.spawn_weight(rarity) == mix[rarity], rarity
+    assert stats.spawn_weight("Boss") == 0.0
     assert stats.spawn_weight("Cataclysm Boss") == 0.0
 
     with pytest.raises(ValueError):

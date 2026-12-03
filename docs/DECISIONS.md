@@ -222,6 +222,404 @@ passing with it out (`proved`), against `tools/tests/test_skill_damage.py`:
 
 ---
 
+## 2026-12-03 — A new character carries only the weapon it chose, and a one-handed weapon goes to hand 1 when the weapon there comes off
+
+**Affects:** `game/Source/Cataclysm/Character/CataclysmPlayerCharacter.cpp`
+(`ACataclysmPlayerCharacter::ApplyCreationChoice`); `game/Source/Cataclysm/Items/CataclysmEquipmentComponent.cpp`
+(`UCataclysmEquipmentComponent::Equip`); `game/Source/Cataclysm/Tests/CataclysmFirstHandTests.cpp` (new, four tests);
+`game/Source/Cataclysm/Tests/CataclysmSaveLoadTests.cpp` (one new test);
+`game/Source/Cataclysm/Tests/CataclysmCharacterCreationTests.cpp` (one test changed by the ruling, one new);
+`game/Source/Cataclysm/Tests/CataclysmEquipmentTests.cpp` (three tests name the slot, assertions unchanged);
+`game/Source/Cataclysm/Tests/CataclysmSecondWeaponPressTests.cpp`, `CataclysmSkillDefaultsTests.cpp` and
+`CataclysmWeaponMeshTests.cpp` (seven tests that pinned the old slot order, see "The first run"); comments only in
+`CataclysmWeaponMeshTests.cpp`, `CataclysmCarriedDamageTypesTests.cpp` and `CataclysmSkillPoolTests.cpp`; this file.
+
+### SAID FIRST
+
+**THE FIRST WHOLE RUN FAILED SEVEN TESTS.** They pinned the old order, in which the first weapon worn sat in hand 2.
+The sweep before that run had read only the equipment tests. The seven were changed as ruled below and the window
+was run again; the figures under "Evidence" are from that second run.
+
+**CHARACTERS ALREADY MADE ARE NOT REPAIRED.** A character created before this change keeps the starting Greataxe in its
+bag, and one whose creation left its weapon alone in hand 2 keeps it there. Nothing on load moves either.
+
+### THE OWNER'S REPORTS
+
+> "I've noticed every character I start gets a greataxe still. Regardless of what I picked at the start." Corrected
+> the same day: "I still get the weapon I pick. But there's always a greataxe in my inventory. It's not urgent."
+
+> "if you have no weapons equipped and equip a 1h weapon, it goes to weapon 2"
+
+The owner's packaged log of 2026-12-03 (`Cataclysm-backup-2026.12.03-05.16.57.log`, 03:19:37) shows both at the
+creation of one character: "Weapon change: Greataxe", then "Weapon change: Dagger", with "hand 1 empty, hand 2
+Weapon_Dagger", and the Greataxe entering the bag.
+
+### WHAT CHANGED
+
+1. **The weapon made at creation is dropped, not carried, when the creation choice replaces it.** The pawn wears the
+   starting Greataxe from `BeginPlay` (`GiveStartingWeapon`, which marks it `bMadeAtCreation`) before anybody chooses.
+   `ApplyCreationChoice` put every weapon that came off into the bag, so every new character carried that Greataxe.
+   Now a weapon that comes off with `bMadeAtCreation` set is dropped, and is not counted in the check for room in the
+   bag. **This narrows the rule that #2733's creation work kept, that a weapon taken off goes into the bag rather than
+   being destroyed** (the old assertion in `TheChoiceReachesARealCharacterAndChangesWhatItHolds`, "one carried slot was
+   used by the axe that came off"). Every other weapon that comes off is still carried:
+   `AWeaponTheCharacterDidNotGetAtCreationStillGoesIntoTheBag` holds that.
+2. **A one-handed weapon goes to hand 1 when the weapon held there comes off anyway.** `Equip` put a weapon in the first
+   free weapon slot. A two-handed weapon is held in Weapon1 with Weapon2 empty, so Weapon2 was the first free slot,
+   and `EquipInto` then took the two-handed weapon off: the new weapon stood alone in hand 2. Now, when Weapon2 is the
+   first free slot, Weapon1 is held, and the held weapon cannot stand beside the new one
+   (`WeaponsComingOffFor` returns 1), the weapon goes to Weapon1. A weapon that can stand beside the held one still
+   goes to the free hand 2.
+
+### THE RULING THIS REVERSES
+
+**The slot half of the entry "2026-10-25 — A single weapon worn is drawn in the right hand, whichever weapon slot holds
+it; the slot it sits in is left as it is".** A coordinating session ruled then that the slot is left as it is and only
+the drawing changes. The coordinating session ruled on 2026-12-03 that the owner's report outranks that session's
+ruling: the owner has reported a lone weapon in the hand-2 box as a fault twice, in September and on 2026-12-03.
+**The drawing half stands**: a lone weapon placed in hand 2 is still drawn in the right hand.
+
+Its two reasons, and what became of them:
+- **Q-E1, three tests reached EquipInto's #1214 branch through `Equip`.** `Cataclysm.Equipment.NoListenerSeesAHalfFinishedWeaponSwap`,
+  `EveryChangeToWhatIsWornIsAnnounced` and `EveryChangeToWhatIsWornRaisesTheChangeCount` now reach it by calling
+  `EquipInto` with Weapon2 named, the path a weapon placed on the hand-2 box of the paper doll takes. Their assertions
+  are unchanged, and each carries a comment saying why it names the slot.
+- **Q-E2, the order of worn weapons.** With two different one-handed weapons, the first one worn is now in Weapon1, so
+  it is listed first (`WornWeapons()`, `EquippedWeaponType`), and the keys favour its type. Before this the first one
+  sat alone in Weapon2, the second went to Weapon1, and the keys favoured the second. The owner's skills-page item,
+  choosing the basic attack there (queued with the session working on the crash and the Demonic Guide), makes that
+  choice the player's.
+
+**Unchanged on purpose:** a weapon placed on the hand-2 box of the paper doll (`UCataclysmWearing::WearHeldInto`) goes
+to hand 2. The player named the slot.
+
+The design document's sentence "There is no primary hand, and the pair stays unordered", under "A hit's sub-type is
+the one every weapon actually swung agrees on", is about one swing blending two weapons; it still reads true, and
+nothing in `docs/Cataclysm_GDD_v2.md` says which slot a lone weapon sits in, so the design document is unchanged.
+
+### THE PATHS READ
+
+| Path | Today, before this change |
+|---|---|
+| Both hands empty, a weapon worn from the bag with no slot named | hand 1 (H1, passes before and after) |
+| Over a two-handed weapon, worn from the bag with no slot named (right press on a bag cell, the `equip` command) | hand 2 (H2) |
+| The creation choice over the starting Greataxe | hand 2 (H3), the owner's log |
+| A character loaded wearing a two-handed weapon (`RestoreWornGear`) | hand 2 (H4); the test makes the load's two calls and reads no save file |
+| Placed on a paper-doll box (`WearHeldInto`) | the box named, unchanged |
+
+Taking a two-handed weapon off and then wearing a one-handed one does not reproduce it: the equipment component keeps
+no state but its slots, so the next weapon goes to Weapon1.
+
+### REGISTRATION
+
+On development `765892bce` (6361 Unreal tests, 67 partly skipped, 922 test saves; 10571 Python tests by collection):
+- Whole Unreal suite: 6367 (six new tests), 67 partly skipped, test saves 922 to 926 with 0 left behind.
+- Python: 10571 (none added).
+- Guard proof, the greataxe condition broken with `false &&`: `Cataclysm.SaveLoad.ANewCharacterCarriesNoGreataxeItDidNotChoose`
+  and `Cataclysm.Creation.TheChoiceReachesARealCharacterAndChangesWhatItHolds` fail;
+  `Cataclysm.Creation.AWeaponTheCharacterDidNotGetAtCreationStillGoesIntoTheBag` passes.
+- Guard proof, the new `Equip` condition broken with `false &&`: H2, H3 and H4 fail; H1 and the three equipment tests
+  pass.
+
+### THE FIRST RUN
+
+On `149aa83ca`, whole Unreal suite: 6367 performed, 6360 succeeded, 7 failed. Every one asserted the old order:
+
+| Test | Fix, as the coordinating session ruled 2026-12-03 |
+|---|---|
+| `Cataclysm.SecondWeaponPress.ASecondPressAfterASaveAndLoadKeepsTheFirstWeaponsSkills`, `ASkillChoiceMadeBeforeTheSecondPressStaysOnTheBar`, `TwoRightPressesFromTheGreataxeKeepTheFirstWeaponsSkillsOnTheBar` | the shared helper now expects the Axe, worn first, in hand 1 and the Fist in hand 2 |
+| `Cataclysm.SkillDefaults.AnUnbuiltSkillKeepsItsKeyOverABuiltOne`, `ASecondWeaponOfTheCreationTypeLeavesAnotherTypesKeys` | the expected hands swapped to (Axe, Fist) |
+| `Cataclysm.SkillDefaults.ASecondWeaponClickedOnFromTheBagLeavesEveryKeyAsItWas` | the hands swapped, and its control replaced (below) |
+| `Cataclysm.WeaponMesh.ALoneOneHandedWeaponInTheSecondSlotIsDrawnInTheRightHand` | places the sword with `EquipInto` naming Weapon2, since `Equip` no longer leaves it there |
+
+**The control in `ASecondWeaponClickedOnFromTheBagLeavesEveryKeyAsItWas` had stopped being one.** It asserted that the
+default fill of the pool is not the Axe's. With the first weapon worn now in hand 1, the default fill is the Axe's,
+so a kept fill and a recomputed one are the same keys and the test could not tell them apart. It now builds a second
+player whose Fist is placed in Weapon1 ahead of the Axe, checks that this player's default fill is not the Axe's, and
+asserts that every key still holds the Axe's skill. The KEYS proof below shows that player is what catches the break.
+
+**The sweep after it**, of every file under `game/Source/Cataclysm/Tests` for `Equip` with no slot named followed by a
+slot, order or key read, found no other test at risk, and three comments describing the old placement, corrected.
+It read code and re-ran nothing on its own; it relies on the second whole run below.
+
+### EVIDENCE
+
+On `ecaa86f1d`, one window, lock held 11:22:21 to 11:50:18, LFS pointer files in the worktree 0 before the run:
+- Build: 7 actions, 4 unity files compiled. Final build after the proofs: nothing compiled.
+- The new and changed tests' groups, narrow: 140 performed, 140 succeeded, 0 failed; 194 test saves written and
+  deleted, 0 left behind.
+- Whole Unreal suite: **6367 performed, 6367 succeeded, 0 failed**, 67 skipped part of what they check; 922 test saves
+  written and deleted, 0 left behind; 0 "Package is unloadable" lines. The registered 922 to 926 saves: 922.
+- Python, in the worktree, JUnit: **10571 tests, 0 failures, 0 errors, 10 skipped**. A first Python run in a
+  `git archive` copy failed 11 git-dependent tests and was discarded.
+- Guard proofs, `prove_cpp_guard`, each filter checked to select exactly one test per name:
+
+| Proof | Break | Failed with it in | Restored |
+|---|---|---|---|
+| GREATAXE | both `bMadeAtCreation` checks in `ApplyCreationChoice` behind `false &&` | `ANewCharacterCarriesNoGreataxeItDidNotChoose`, `TheChoiceReachesARealCharacterAndChangesWhatItHolds`; `AWeaponTheCharacterDidNotGetAtCreationStillGoesIntoTheBag` passed | 3 of 3 pass |
+| HAND1 | the new condition in `Equip` behind `false &&` | H2, H3, H4; H1 and the three equipment tests passed | 7 of 7 pass |
+| KEYS | `FillWithChoices` given no remembered defaults | `ASecondWeaponClickedOnFromTheBagLeavesEveryKeyAsItWas`, on the second player's keys check only | 1 of 1 passes |
+
+All three PROVED, as predicted.
+
+---
+
+## 2026-12-03 — A skill in effect at a kill that dealt the creature no damage earns a quarter of the kill's skill experience (#3030)
+
+**Affects:** `ACataclysmPlayerState::GrantSkillExperience`, and the new `NoteSkillUsed` and `SkillRowsInEffectAt`
+(`CataclysmPlayerState.cpp`); `UCataclysmSkillTemplate::CommitAndBegin`, which records each use
+(`CataclysmSkillTemplate.cpp`); `UCataclysmAbilitySystemComponent::AuraReservationHolders`; two constants in
+`UCataclysmSkillLevels` (`CataclysmSkillLevels.h`) and their port in `sim/cataclysm_sim/skill_levels.py`; the
+sentence "WHAT EARNS A SKILL EXPERIENCE" in `docs/Cataclysm_GDD_v2.md`, "What a Skill Levels"; seven new tests in
+`CataclysmSkillLevelsTests.cpp`.
+
+### What changes in play
+
+| What | Before | Now |
+|---|---|---|
+| An aura switched on when a creature dies, that removed none of its health | earns nothing | earns 0.25 of the kill's skill experience |
+| A buff, curse or other skill used in the 10 seconds before the death, that removed none of its health | earns nothing | earns 0.25 |
+| The same skill used more than 10 seconds before, and not an aura that is on | earns nothing | unchanged |
+| A skill that removed health | its share of the health removed | unchanged; no quarter on top |
+| The basic attack | earns nothing | unchanged |
+| A skill on the bar never used | earns nothing | unchanged |
+
+The quarter is taken from the kill after `skill_experience_gain` raises it, as every share is, and it takes nothing
+from the damage shares: a kill where an aura was on and one skill removed all the health pays that skill the whole kill
+and the aura a quarter beside it.
+
+### The rulings, verbatim
+
+- **Issue #3030** reports that skills which never hit a creature never gain experience. Until this entry the design
+  said so on purpose: "a skill that deals no damage does not level" (GDD, "What a Skill Levels"; the 2026-11-19 entry
+  for #2764 lists it as a judgement).
+- **The project owner, 2026-12-03,** asked to choose between the rules in the plan, answered: "your rec". The rule
+  recommended was the one above, with both figures below.
+- **Kept out, by the same ruling:** a level of a non-damaging skill making its effect stronger. A level lowers its mana
+  cost, Fervour cost and reservation by 0.9642 as any level does, and does nothing else for it yet.
+
+### Research
+
+| Game | What it does | Source |
+|---|---|---|
+| Path of Exile | A support gem is never used to hit and still gains experience; Enlighten, Empower and Enhance Support each read "This Gem gains (0—100)% increased Experience" | poedb.tw/us/Experience, read 2026-12-03 |
+| Last Epoch | "Specialized skills will earn XP." and "XP is earned the same way as character levels are". The page states no condition that the skill be used | maxroll.gg/last-epoch/resources/experience-guide, read 2026-12-03 |
+| Torchlight Infinite | Nothing found on skill experience | tlidb.com/en/Skill |
+
+**What the research settles:** in both games a skill that never hits still levels from kills. **What it does not
+settle:** both games level a skill whether or not it is used, and this game levels skills by use. Not confirmed from a
+page the fetch tool can read: the figure often quoted for Path of Exile, that every socketed gem gains 10% of the
+character's experience; it is not relied on here.
+
+### The judgements
+
+- **The share, 0.25 (`NonDamagingShare`).** The price of a skill level is already 0.25 of the character's experience
+  (`PriceShareOfTheCharacters`), so a skill in effect at every kill levels at the pace a skill dealing a quarter of
+  the damage does. A judgement.
+- **The window, 10 seconds (`SkillInEffectSeconds`).** The support buffs last 3 to 10 seconds by their text, so 10
+  covers a buff running at the kill and a curse or utility skill used during the fight. A judgement.
+- **An aura counts for as long as it holds its reservation,** however long ago it was switched on. A timed aura holds no
+  reservation, so it counts by the window, as any other use.
+- **A use is a press that passed both commits** in `CommitAndBegin`, so a press the cost or the cooldown refused is not
+  one, and Follow Through's free repeat is not one (issue #1515). The time of each skill's last use is not saved: a
+  load starts with no skill in effect.
+
+### Guard proofs
+
+Run with `prove_cpp_guard`, prefix `Cataclysm.SkillLevels.`, on 854e84bf2, after the whole Unreal run of that head
+(6374 performed, 6374 succeeded, 0 failed). Each restored half: 19 tests performed, 19 succeeded, 0 failed.
+
+| Break | What it breaks | Failed with the break in |
+|---|---|---|
+| W | a skill used in the window not counted as in effect | ASkillNeverUsedEarnsNothingFromAKill, ASkillUsedElevenSecondsBeforeEarnsNothingAndOneUsedNineSecondsBeforeEarns, ASkillUsedTwoSecondsBeforeAKillItDidNotHurtEarnsAQuarterOfIt, IncreasedSkillExperienceGainRaisesTheQuarterToo, TheBasicAttackUsedAtAKillEarnsNothingAndAnAurasSwitchOnCountsAsAUse |
+| A | an aura holding its reservation not counted as in effect | AnAuraSwitchedOnEarnsAQuarterHoweverLongAgoAndOneSwitchedOffDoesNot |
+| D | the quarter paid also to a skill in effect that removed health | TwoDamagingSkillsKeepTheirSharesWhenBothWereUsedInTheWindow |
+| E | the window's two bounds joined by "or", so any use at any time counts | AnAuraSwitchedOnEarnsAQuarterHoweverLongAgoAndOneSwitchedOffDoesNot, ASkillUsedElevenSecondsBeforeEarnsNothingAndOneUsedNineSecondsBeforeEarns |
+
+**Proof D was predicted to fail 2 tests and failed 1.** Predicted: ASkillUsedTwoSecondsBeforeAKillItDidNotHurtEarnsAQuarterOfIt
+and TwoDamagingSkillsKeepTheirSharesWhenBothWereUsedInTheWindow. Failed: TwoDamagingSkillsKeepTheirSharesWhenBothWereUsedInTheWindow
+alone. The reason, read from the test and not shown by a run: ASkillUsedTwoSecondsBeforeAKillItDidNotHurtEarnsAQuarterOfIt
+records a use only for the buff (`CataclysmSkillLevelsTests.cpp`, the `NoteSkillUsed` call for `Buff`), so `Row_Heavy`,
+which removed all the health, is not in effect, break D pays it nothing, and its assertion of 1000 still holds. The
+prediction was wrong; the test was not changed. **D is guarded by TwoDamagingSkillsKeepTheirSharesWhenBothWereUsedInTheWindow
+alone.**
+
+---
+
+## 2026-12-03 — The shield bar names the leech part of its absorb "overleech", and the cursor on the bar says where each part comes from (#3035)
+
+**Affects:** `game/Source/Cataclysm/Interface/CataclysmCombatOverlay.h` and `.cpp` (`ShieldBarTextFor` takes the
+leech part; `LeechAbsorbOf`, `AbsorbPopupLinesFor`, `LeechAbsorbSourceOf`, `AbsorbPopupLinesOf` and `IsOverBar`, new);
+`game/Source/Cataclysm/Character/CataclysmPassiveTree.h` and `.cpp` (`LargestRowSourceFor`, new);
+`game/Source/Cataclysm/Interface/CataclysmHUD.h` and `.cpp` (`DrawPopupLinesAbove`, the skill box's pop-up drawing
+made callable by any caller; the shield bar passes the leech part and draws the pop-up while the cursor is on it);
+`game/Source/Cataclysm/Tests/CataclysmShieldBarAbsorbTests.cpp`, new; `docs/Cataclysm_GDD_v2.md`, "HUD Elements".
+
+| Before | After |
+|---|---|
+| The bar read "85 / 85  +1084 absorb" whatever put the absorb there, and nothing on screen said where it came from | The leech part reads "overleech": "85 / 85  +1084 overleech", or "+1084 overleech  +200 absorb" beside another source. With the cursor on the bar, a pop-up gives each part, the leech part's cap and decay, and that damage takes the absorb first |
+
+**WHY.** The owner's playtest report of 2026-12-02, on a Berserker at 3802 maximum health: "I have no idea what this
++absorbed thing is on my energy shield bar or how i'm getting it." The figure was Open Wounds' (`Berserker_trunk_006`)
+leech overheal, below its cap of 30% of maximum health, 1140.6.
+
+**WHAT PUTS POINTS IN THE ABSORB**, found by reading `UCataclysmAbilitySystemComponent` and searching `game/Data`:
+leech overheal (`NoteLeechHealed`, `leech_overheal_absorb_percent_of_maximum_health`: Open Wounds 30, Eternal
+Hunger 100; the largest row, not the sum), any heal's overheal (`NoteOverheal`,
+`overheal_absorb_percent_of_maximum_health`, the enchantment "Overheal converts to a temporary shield") and a timed
+grant (`GrantTemporaryAbsorb` through the `temporary_absorb` pool action, the enchantment "Every 12 seconds gain a
+shield"). The leech part was already counted on its own (`LeechAbsorbHeld`), so naming it needs no new state.
+
+**THE RULINGS**, the coordinating session's, 2026-12-03:
+
+- The word is "overleech", the issue's own example. **A judgement.** The rest keeps "absorb".
+- The overheal part and the timed grant's part share one figure and nothing records which added what, so the pop-up
+  does not split them. Only enchantment rows grant either, so it says "Absorb from your enchantments (overheal or a
+  timed shield)". **It does not name the rows**: a worn row's modifier carries no row name and the timed grant is a
+  pool action, so naming them would take a walk over the worn items' enchantments that this change does not add.
+- The leech part is named by the node or capstone option whose row grants the cap the character holds: "Overleech from
+  Open Wounds", "Overleech from Eternal Hunger". A stat row (`FCataclysmStatModifier`) carries no node name, so
+  `UCataclysmPassiveTree::LargestRowSourceFor` walks the player state's allocation over the runtime tables
+  (`LoadNodeTable`, `LoadEffectTable`) with the same choices `AccumulateInto` makes -- a dormant tree, an option not
+  taken and a threshold not reached count nothing -- and takes the largest row, as `NoteLeechHealed` does. The name is
+  used only when that row's value is the cap the ability system holds; otherwise, and for a character with no player
+  state, the line says "from your passive tree".
+- The order the pop-up states is the damage path's, read in `UCataclysmDamageCalculation::Resolve`: step 6b takes the
+  temporary absorb before every pool, before the mana of step 7 (damage over time on a character with the row that
+  says so), the energy shield of step 8 and health. So the line reads "Damage takes it first, before energy shield and
+  health".
+
+**THE GENRE.** Last Epoch shows ward as an overlay on the health globe, and hovering the globe gives a tooltip with
+health, maximum health and ward (a community guide, forum.lastepoch.com/t/community-game-guide/26057/3, found by
+search and not fetched; it may be out of date). Diablo 4's Barrier is drawn as a coloured layer on the health orb
+(icy-veins.com/d4/guides/barrier-status-effect, found by search); none of the guides found mention its amount in a
+tooltip. What this settles: a buffer drawn on a bar is given a name, and the place for its details is a tooltip on
+the bar. The word and the pop-up's wording are judgements.
+
+---
+
+## 2026-12-03 — A floor rule's blow carries nothing of the character it is dealt in the name of: every one starts from one helper that states eight exclusions, which also stops Holy Repercussions and the player's retaliation answering each other until the game crashes (#3048)
+
+**Affects:** `UCataclysmDungeonModifierEffects::ARulesBlow` (new, `CataclysmDungeonModifierEffects.h` and `.cpp`);
+`CataclysmDungeonGameMode.cpp` (all 19 deliveries it declares); `CataclysmGroundZone.cpp` (a floor rule's patch);
+`CataclysmDungeonModifierEffectsTests.cpp` (four new tests, and the Echo Chamber control helper);
+`tools/tests/test_a_floor_rules_blow_goes_through_its_helper.py` (new).
+
+**The fault**, filed while doing #3017: a floor rule deals its blows in the name of a character, and the blow carried
+whatever that character could add. Holy Repercussions' burst rolled the creature's own critical strike and leeched for
+it, and the player's retaliation answered it. The floor's hazard source's blows (an artillery shell, a feather, a
+Hellfire explosion and four more) provoked the player's retaliation, paid to the hazard source and to anyone in the
+retaliation's radius. The Echo Chamber copy's self hit and the Brand of the Aggressor nova carried the player's own
+armour penetration. Of the 20 deliveries, two set some exclusions by hand (Brand four, Echo Chamber three) and eighteen
+set none.
+
+**The coordinating session's ruling, 2026-12-03, a judgement and not derived:** all eight exclusion flags, under the rule
+"a floor rule's blow carries only what its row states, and nothing of the character it is dealt in the name of". It
+extends #3017's four flags on the Brand nova, which is the ruled precedent. The eight are `bCannotCriticallyStrike`,
+`bCannotBeRetaliatedAgainst`, `bCannotLeech`, `bCarriesNoWeaponSubType`, `bCannotPenetrate`, `bCarriesNoAilmentChance`,
+`bCarriesNoTargetDistance` and `bCarriesNoTargetState`. No genre source was looked up for it; it is this game's rule for
+its own floor rules.
+
+**The row check, the ruling's condition:** every row a floor-rule blow comes from was read for anything a flag would
+remove. None states a critical strike, a penetration, a weapon sub-type, or an ailment the dealer's chance would lay.
+Blood Price's bleed is laid as the rule's own damage-over-time blow, which no flag touches.
+
+**The sweep, the ruling's third point:** every `.cpp` and `.h` under `game/Source` outside the tests. Floor rules' blows
+are declared in two files: 19 in `CataclysmDungeonGameMode.cpp` and 1 in `CataclysmGroundZone.cpp`, the zone's sweep,
+which takes the helper only when the zone's owner is the floor's hazard source; a zone a character left keeps the
+ordinary delivery. Every damage call in the game mode passes one of the 19. Out of scope, as no delivery is involved:
+Weaken and Poison laid through `UCataclysmAilments::Apply`, Insanity Bursts' stun and named effect, and the Infernal Rain
+fireball, which deals no damage.
+
+**What acts today.** All 20 sites deal through `UCataclysmSkillEffects::ApplyDirectDamage`. Five flags are read there:
+critical strike, retaliation, leech, weapon sub-type and penetration. The other three are read only by `ApplyHit`, so on
+these sites they change nothing; they are set so that a rule later dealt through `ApplyHit` is covered too. A flag also
+changes nothing where the dealer has nothing to give: the hazard source has no attribute sets, so on its blows only
+retaliation changes, and retaliation never answers damage over time, so the ticks change nothing measured here.
+
+**Left for its own branch, the ruling's second point:** a rule's blow dealt in the player's name still raises the
+player's own `hit_dealt` and `critical_strike` rows, because `ACataclysmPlayerCharacter::OnSomethingWasHit` returns only
+for a tick, an evaded blow, a death's consequence, an immune refusal and a blow by someone else.
+
+**Tests:**
+
+- `Cataclysm.DungeonModifierEffects.AFloorRulesBlowCarriesNothingOfItsDealer` (T1): the helper states each of the eight,
+  and an ordinary delivery states none.
+- `Cataclysm.DungeonModifierEffects.AHolyRepercussionsBurstCarriesNothingOfTheCreatureThatAnswers` (T2): no critical
+  strike, no leech payment and no retaliation; the controls are the same creature's own blow.
+- `Cataclysm.DungeonModifierEffects.EchoChamberSelfHitDoesNotCarryThePlayersArmourPenetration` (T3): the same health
+  lost with 100% penetration as with none, against 2,000 armour; the control is the delivery the copy carried before.
+- `Cataclysm.DungeonModifierEffects.AShellAFeatherAndAHellfireExplosionProvokeNoRetaliation` (T4): the control in each
+  world is a creature's blow on the same player, read after the hazard.
+
+  **T4 differs from the accepted plan**, and the coordinating session accepted the change on 2026-12-03. The plan
+  stood a creature carrying Thorns of Glass beside the player. That cannot see a returned blow: Thorns of Glass answers
+  blows its own wearer takes, and a blow the player returns onto the floor's hazard source is announced nowhere,
+  because the hazard source has no attribute sets. T4 instead gives the player retaliation with a 30 m radius and
+  stands a creature 2 m away, so every blow the player returns is also dealt to that creature and announced there. The
+  control is read after the hazard, so beats that put the player's retaliation back to nothing would fail the control
+  and not pass the line that says nothing was returned.
+- `tools/tests/test_a_floor_rules_blow_goes_through_its_helper.py`: P1, the 19 and the 1 start from the helper, every
+  damage call in the game mode passes a declared delivery, and no other file declares a delivery beside a floor rule's
+  hazard source or row key; P2, the helper sets all eight. Its self-tests show a bare declaration, the helper named only
+  in a comment, a call with no delivery, and a flag commented out of the helper are each reported.
+
+**Not covered:** four hazard blows have no behavioural test: the Edict of Vigil smite, Judgment Zones, Contagious Touch
+and the Blood Altar pulse. T1 and P1 cover them; the coordinating session accepted that. Nothing tests the Brand nova's
+or the Echo copy's weapon sub-type, or the Brand nova's penetration; T3 tests the same flag on the Echo copy.
+
+**A crash this fixes, found by the guard proof.** Breaking `bCannotBeRetaliatedAgainst` in the helper crashed the
+test run in T2 with `EXCEPTION_STACK_OVERFLOW`. The call stack in the engine log repeats this cycle:
+`ACataclysmDungeonGameMode::NoteHitForHolyRepercussions` (the creature's burst) -> `UCataclysmSkillEffects::ApplyDirectDamage`
+on the player -> `UCataclysmVitalAttributeSet::PostGameplayEffectExecute` -> `UCataclysmRetaliation::Pay` (the player's
+retaliation) -> `ApplyDirectDamage` on the creature -> `PostGameplayEffectExecute` -> `UCataclysmCombatEvents::NoteBlow`
+-> `ACataclysmDungeonGameMode::OnSomethingWasHit` -> `NoteHitForHolyRepercussions` again. The burst and the player's
+retaliation answer each other until the stack runs out.
+
+**The same cycle is very probably reachable on `development` before this change**, for a player with retaliation on a
+floor carrying Holy Repercussions: the burst set only `bIsArea` there, so the player's retaliation could answer it, as
+it does in the broken half. **That is inferred from the code and from the broken half. It was not run on
+`development`.**
+
+**Evidence**, on `77d5c3bde`:
+
+| Run | Registered | Measured |
+|---|---|---|
+| Build | | `Build: Succeeded - 102 actions, 92 files compiled` |
+| `Cataclysm.DungeonModifierEffects.` | 815 | 815 performed, 815 succeeded, 0 failed; 572 saves written and deleted, 0 left behind |
+| Whole Unreal suite | 6359, 67 partly skipped, 922 saves | 6359 performed, 6359 succeeded, 0 failed; 67 skipped part of what they check; 922 written and deleted, 0 left behind; 0 `Package is unloadable` lines |
+| Python, `python -u -m pytest --junit-xml=...` | 10559 | `10549 passed, 10 skipped`; JUnit tests=10559 failures=0 errors=0 skipped=10 |
+| Final build | nothing to compile | `Build: Succeeded - target already up to date, 0 actions, nothing compiled` |
+
+LFS pointer files were 0 before each Unreal run.
+
+**Guard proofs.** Python, in a `git archive` copy of `c92efb377`, command
+`python -m pytest tools/tests/test_a_floor_rules_blow_goes_through_its_helper.py`; each named exactly the predicted test:
+
+| Break | Named failure | Result |
+|---|---|---|
+| PM1: the delivery in `StepWingsOfTheHost` declared bare | `test_every_floor_rule_delivery_starts_from_the_helper` | PROVED: 1 failed, 14 passed; restored 15 passed |
+| PM2: `bCannotPenetrate = false` in the helper | `test_the_helper_states_all_eight_exclusions` | PROVED: 1 failed, 14 passed; restored 15 passed |
+| PM3: the ground zone's helper call made a comment | `test_every_floor_rule_delivery_starts_from_the_helper` | PROVED: 1 failed, 14 passed; restored 15 passed |
+
+C++, `prove_cpp_guard`, two flags set to false in the helper per call, as the coordinating session ruled:
+
+| Break | Filter | Named failures | Result |
+|---|---|---|---|
+| CM2+CM3: `bCannotCriticallyStrike`, `bCannotLeech` | `Cataclysm.DungeonModifierEffects.` | T1, T2, `TheBrandNovaNeverRollsThePlayersOwnCriticalStrike`, `TheBrandNovaLeechesThePlayerNothing` | PROVED: 815 performed, 4 failed; restored 815 performed, 0 failed |
+| CM1+CM4, first run: `bCannotBeRetaliatedAgainst`, `bCannotPenetrate` | `Cataclysm.DungeonModifierEffects.` | T1 failed, then T2 crashed the run (above) | NO MEASUREMENT |
+| CM1+CM4, rerun | T1, T3, T4 and `TheBrandNovaProvokesNoRetaliation` by full name, joined with `+`; each was checked to select one test | those four | PROVED: 4 performed, 4 failed; restored 4 performed, 0 failed |
+
+Which flag each failure reads, from the rerun's broken-half log: T1's two lines read `bCannotBeRetaliatedAgainst` and
+`bCannotPenetrate`; T3 reads penetration (the copy took 48.03 against the expected 13.72); T4's three lines (shell,
+feather, Hellfire, each "provokes no retaliation", 1 against 0) and the Brand nova's line read retaliation. **For
+CM2+CM3 the per-flag lines of T1 and T2 are not available:** `prove_cpp_guard` writes both halves to
+`game/Saved/Logs/Cataclysm.log`, so the restored half overwrote the broken half's lines. The rerun passed a `tester=`
+wrapper that copied the log after each half. Each of those two flags also has a test that only that flag reaches:
+`TheBrandNovaNeverRollsThePlayersOwnCriticalStrike` and `TheBrandNovaLeechesThePlayerNothing`.
+
+---
+
 ## 2026-12-03 — A city's fall brings a surge of 4 dungeons where the clock's brings 8
 
 **Affects:** `game/Source/CataclysmEmpire/Empire/CataclysmSurge.h` (`UCataclysmSurgeScheduler::DungeonsOnCityFall`, new;
@@ -2563,6 +2961,212 @@ fallback recorded in the leash entry of 2026-11-29 (#2998).
 - `Cataclysm.MinionLeash.AMinionFortyFiveMetresBehindIsNotPlacedBesideItsPlayerAndWalksBack`
 
 **Not compiled and not run when this was written.**
+
+---
+
+## 2026-12-02 — Every boss floor's Boss is placed at the Boss rung and always pays; a Boss is never rolled; the gem rate rises to 0.0140 (#3047)
+
+**Affects:** `sim/cataclysm_sim/enemy_stats.py` (`SPAWN_WEIGHTS`) and `game/Data/EnemyRarities.csv` (its SpawnWeight
+column); `CataclysmEnemyScore.h` and `.cpp` (`DungeonScoreWeightForStep`); `CataclysmDungeonGameMode.h` and `.cpp`
+(`PopulationRungFor`, `FloorBoss`, `NoteDeathForTheFloorBoss`, `RestoreCreatureRoles`); `CataclysmDroppedItem.h` and
+`.cpp` (`GuaranteedBossDrops`, `SpawnTheBossesGuaranteedDropsFor`, `bAPlacedBossesGuaranteedItem`, `SpawnDropsFor`'s
+`HighestRarity`); `CataclysmDropRoll.h` and `.cpp` (`RollRarityAtLeast`'s and `RollItem`'s highest rarity);
+`sim/cataclysm_sim/loot.py` (`guaranteed_boss_drops`, `GEM_DROPS_PER_GEAR_DROP`, `ENEMY_GEM_DROPS`);
+`docs/All_Things_Cataclysm.xlsx` and `game/Data/EnemyDrops.csv` (six Gem Drops cells) through
+`tools/reapply_gem_rate_workbook.py` (new); `docs/Cataclysm_GDD_v2.md`; tests listed under TESTS; this file.
+
+### SAID FIRST
+
+- **BUILT AND RUN IN UNREAL ON dd234ef57, 2026-12-03.** This entry was written without the build machine and said so;
+  that is no longer true. The editor rebuilt `DT_EnemyRarities` and `DT_EnemyDrops` from their changed CSVs in
+  a16494bfc, so `tools/tests/test_datatable_assets_are_current.py` passes. Two stops came first: the guaranteed drops'
+  test built its game mode without beginning play, so nothing heard the boss die (fixed in that test, 78f37e099), and
+  four tests asked for a floor by hand or compared with the same seed without sections (f3e90e89d, and ruling 11
+  restated in the entry below). The window on dd234ef57: the thirteen dungeon, boss, drop and rarity groups 1011
+  performed, 0 failed; the whole suite 6366 performed, 0 failed, 67 partly skipped, 920 test saves written and deleted,
+  0 left behind, no package unloadable; Python 10662 tests, 0 failures. This entry's two guard proofs, the placed Boss
+  rolling its rung and the count one rung below set to 2, each PROVED (9 performed, 0 failed with the code restored).
+- **THE WORKBOOK IS A BINARY GIT CANNOT MERGE.** This branch's edit to it is six Gem Drops cells, recorded as data in
+  `tools/reapply_gem_rate_workbook.py`. Whichever branch merges after another that also wrote the workbook takes
+  `development`'s workbook whole and re-runs that script on it, rather than taking either side.
+- **The sealed stairs are not here.** The coordinating session split #3047 on 2026-12-02: this branch is B-1; a boss
+  sealing its floor's stairs is B-2, a later branch.
+
+### THE RULINGS
+
+The owner, 2026-12-02, verbatim: "Bosses should only appear at the end of every dungeon, or in the case of Elite
+dungeons, in a boss room at the end of every floor guarding the stairs", and "Bosses ... should also have
+improved/guaranteed drops. Nobody likes doing a hard fight and getting nothing for it." On the proposal for the drops,
+verbatim: "Yes, as proposed (Rec.)". The coordinating session ruled the same day:
+
+- **Spawn weights** Common 0.59, Elite 0.2, Legendary 0.15, Herald 0.06, Boss 0, Cataclysm Boss 0: the Boss rung's 0.01
+  moved to Herald and 0.01 came from Common, so a rolled creature's average rarity weight stays 0.034 of a tier width.
+  **The Dungeon Score keeps `scoring.DUNGEON_SCORE_MIX`**, a port of the authoritative model, untouched; the game's
+  `DungeonScoreFor` now reads that mix (`DungeonScoreWeightForStep`) instead of the rarity table's SpawnWeight column.
+- **The gem rate, decision 1 (a):** with no rolled Bosses a full clear of tier 8 needs 0.013917 gems a gear drop against
+  0.0136 shipped, so the existing rule (the tier 8 need, rounded up) gives 0.0140.
+- **A Gatekeeper rung set by hand (`GatekeeperRarityStep`, -1 ships) is kept**, the coordinating session accepting this
+  session's judgement: a setting typed for a test or a play-test says which rung it wants.
+
+### WHAT CHANGED IN PLAY
+
+- The Gatekeeper the population places at the exit of every floor whose brief puts a boss there stands at the Boss rung,
+  4: every floor of an Elite dungeon (a Rift's included) and the last floor of any other. Until now it drew its rung like
+  any creature, usually Common. The Cataclysm boss dungeon's last floor (rung 5) and a lair's last floor (rung 4) were
+  already placed and are as they were.
+- No creature rolls the Boss rung.
+- That Boss's death drops its guaranteed items beside its ordinary drop: on a dungeon's last floor 2 + floor(floors / 10),
+  1 + floor(floors / 20) of them at the tier's best droppable rarity and the rest one rung below; on an Elite floor that
+  is not the last, 1 one rung below. Gear only, each exactly its rarity, at the baseline loot quantity, on a stream of
+  its own seeded from the floor, so every other draw of the kill is as it was. Paid once, and not for a creature that
+  pays nothing for its death. A load finds the floor's boss again, so it still pays after one.
+- A kill's gems: 0.0140 of the gear column at tier 8, from 0.0136.
+
+### JUDGEMENTS
+
+- **The Cataclysm Boss does not take these items as well as its own piece.** Proposed here as a judgement and
+  CONFIRMED by the coordinating session on 2026-12-02: #3045 (`docs/Proposal_Cataclysm_Boss_Room.md`, the section "What
+  the 100 to 150 floors drop today, and what the bosses should drop") gives it its own reward, a hoard of the tier's best
+  rarity with guaranteed upgrades, and giving it both would pay it twice once the hoard is built. **Until then it pays
+  less than a Rift's last boss. That is a known interim gap, and the hoard's implementation closes it.** A lair's Cursed
+  Abomination and a Rift's last boss stand at a boss floor's exit and do take the items; the coordinating session let
+  that stand.
+- **"One rung below the best" is exactly that rarity**: the roll is given it as both the lowest and the highest it may
+  give, so it is never the best. Without the highest, a roll from that rung up would sometimes give the best.
+- **The floor's boss is the placed Gatekeeper, found by role and not by rung**, so a hand-set rung still pays and a
+  Boss-rung creature the floor did not place does not.
+- **No genre source was consulted for the count formula.** It is the owner's ruling on this project's proposal, shaped by
+  the depth-is-reward rule; a sourced check is owed before it is tuned after play.
+
+### TESTS
+
+New, not yet run: `Cataclysm.PlacedBoss.EveryBossFloorsGatekeeperStandsAtTheBossRung` (with a floor that has no boss
+and a hand-set rung as its controls), `Cataclysm.PlacedBoss.TheGuaranteedCountsAreTheRuledOnes`,
+`Cataclysm.PlacedBoss.ARarityRollCappedAtItsLowestGivesExactlyThatRarity` (with the uncapped roll as its control) and
+`Cataclysm.PlacedBoss.AFloorBossesDeathDropsItsGuaranteedItems` (with a Boss-rung Gatekeeper the floor did not place as
+its control), all in `CataclysmBossFloorTests.cpp`. Python, new: `sim/tests/test_guaranteed_boss_drops.py` and
+`tools/tests/test_bosses_placed_and_paid.py`, which reads the C++ and holds its counts, its rung branch, every place the
+floor's boss is recorded and the death's order to the model, and runs the workbook script's positive control. Each of
+that file's checks and the model's count was guard-proved with `tools/prove_guard.py` in a copy of the tree: eight
+breaks, eight PROVED.
+
+Changed, wording only (a subagent's sweep of every test file found no assertion this changes for certain):
+`Cataclysm.BossFloor.OnlyTheLastFloorOfACataclysmDungeonPlacesTheCataclysmBoss` (it said a boss floor's Gatekeeper
+draws its rung; its assertion, below rung 5, still holds at 4) and the documentation of
+`Cataclysm.AbominationLairs.ALairsLastWaveHoldsTheCursedAbominationAtTheBossRung`. Rewritten earlier on this branch for
+the spawn weights: two tests in `CataclysmEnemyRarityTests.cpp`, the live Dungeon Score in
+`CataclysmPowerScoreLiveTests.cpp`, the gem figures in `CataclysmGemDropsTests.cpp` and `CataclysmDropRollTests.cpp`.
+
+**One test may change with its seed:** `Cataclysm.DungeonMode.AHordeDungeonsLastWaveIsClearedRatherThanThinnedToATenth`
+kills its last wave's Gatekeeper, now at the Boss rung and so carrying the Boss rung's modifier rows. If one of them
+raises a creature on its death, the wave is not cleared. The sweep did not work out which rows that seed draws; the
+window will say.
+
+---
+
+## 2026-12-02 — Stairs partway along the floor, one dungeon in three a cavern, and a boss room on every boss floor (#3036, #3047)
+
+**Affects:** `game/Source/Cataclysm/Dungeon/CataclysmFloorGenerator.h` and `.cpp` (`FCataclysmFloorRequest::bExitAlongTheWalk`
+and `bBossRoom`; the ends placed in a random room and 50% to 80% along the walk; `GenBuildBossRoom`; shortcuts and
+section lines kept out of the room); `CataclysmFloorPlan.h` and `.cpp` (`BossRoom`, `BossSpot`);
+`CataclysmFloorBrief.h` and `.cpp` (`CavernsOneDungeonIn`, `bLayoutChosenByHand`, `bNeedsHalls`, `LayoutFor`);
+`CataclysmDungeonGameMode.h` and `.cpp` (`FloorWantsSections`, `ModifiersNeedHalls`, the request's two flags,
+`FloorRequestFor`, and `PlanWithSectionBarriersOpen`'s comment);
+`CataclysmFloorPopulation.cpp` (the boss on its spot, nothing else in the room); five new automation tests and one
+changed; `docs/Cataclysm_GDD_v2.md` (What a Floor Is); `tools/tests/test_floor_exits_and_boss_rooms.py` (new); this file.
+
+### SAID FIRST
+
+- **BUILT AND RUN IN UNREAL ON dd234ef57, 2026-12-03**, after this entry was written without the build machine; the
+  window's figures are in the entry above. This entry's two guard proofs PROVED: no boss room (3 named failures; 65
+  performed, 0 failed with the code restored) and the stairs band and the caverns draw broken together (2; 50 and 0).
+  **Every figure about the generator below is still from a Python copy of the Halls generator** (`RollShape`,
+  `GenCarveHalls`, the prune and the placement), written from the C++ for #3036 and not compared with the game's floors
+  cell by cell. Caverns were not copied.
+- **THE BOSS ROOM'S SIZE AND DOORWAY WERE RULED BY THE COORDINATING SESSION**, 2026-12-02, as its judgement: "10 to 12
+  cells square with a 3-cell doorway facing the entrance's side", after a genre check that was to adjust it if it said
+  otherwise. It said nothing either way: see GENRE CHECK. In one place: `BossRoomLeastSide`, `BossRoomMostSide`,
+  `BossRoomDoorwayCells`.
+- **The sealed stairs are #3047's other half (B-2)**, a later branch. The rarity of the boss and the guaranteed drops
+  were planned for that half too when this entry was written, and are built on this branch in the entry above (B-1).
+
+### THE RULINGS
+
+The owner, 2026-12-02, verbatim: "we need to make the floors actually procedurally generated. Right now they seem mostly
+the same and I can basically tell where the exit is going to be when I load in"; "100+ floors of walking from one corner
+to the opposite one isn't fun"; and on #3047, "for Elite dungeons and normal dungeons anytime there's a boss, it should
+have it's own "Boss Room" with the stairs." The coordinating session ruled the same day: the entrance in a random room,
+the stairs at 50% to 80% of the longest walk, and Caverns for one dungeon in three.
+
+### WHAT WAS FOUND
+
+- The ends were the two ends of the floor's longest walk, found from the first walkable cell in row order
+  (`GenPlaceEndsFarApart`), so the entrance tended to the grid's bottom-right and the stairs to its top-left: 71% of 400
+  Halls floors put the stairs in one quarter.
+- Every non-Horde dungeon was Halls: `Layout` defaults to Halls and only the console chose Caverns.
+- The section search is built on the stairs being at the far end ("the far part is every cell with nine tenths or more
+  nearer, and the exit"), and 16 of its tests sweep generated plans. **So a floor divided into sections keeps the far
+  end**, and a request keeps it unless it asks for `bExitAlongTheWalk`; the game mode asks on every other floor.
+- Gated shortcuts and sections work only on Halls, so a dungeon carrying one of their five rows is never a cavern.
+
+### GENRE CHECK, AND WHAT IT DID NOT SETTLE
+
+Asked before building: how a shipped game shapes an ordinary dungeon's boss room and its door. Searched on 2026-12-02 for
+Path of Exile 2's map bosses and Grim Dawn's boss doors. The results were guides and forum posts; none said whether an
+ordinary map boss is fought in a separate walled room or whether its door locks, and the one page that might
+(poe2wiki.net's Map boss) was not read. **Nothing was learned that moves the ruled size or doorway**, so they stand as the
+coordinating session's judgement. A sourced check is still owed before the figures are tuned after play.
+
+### JUDGEMENTS
+
+- **The boss stands on the stairs, inside its room, as a floor's boss stood before.** Found by the sweep before the
+  window: `Cataclysm.DungeonModifierEffects.ShadowyEnemiesLightsTheExitWhereTheBossStands` requires the boss within the 4-metre light the row puts on the exit, and other
+  rules read the boss against the exit. A spot halfway between the doorway and the stairs would have left it unlit under
+  that row. The player crosses the room to reach it.
+- **The Caverns draw applies to dungeons entered from the empire map.** The sandbox level and a game mode a test builds
+  carve what their `Layout` says, as a layout typed at the console does. Every dungeon of a run is an empire dungeon.
+  Several game-mode tests set `Layout` to Halls and assert it on random seeds; this keeps them meaningful.
+- **A cavern's entrance** is a random cell with walkable ground on all eight sides, since a cavern has no rooms.
+- **A boss room cuts off what it cuts off:** its wall can part the floor, and the part without the entrance is filled. A
+  site that cuts off more than a tenth of the floor is taken only if no other does. Python copy, 120 Halls floors with
+  the stairs partway along: a room on every floor; cells cut off, median 9.5, at most 203 (13 and 433 taking the first
+  site). With the stairs at the far end: median 0, at most 48; 4 floors needed a second attempt.
+
+### RULING 11 OF 2026-10-08, RESTATED
+
+Ruling 11 of "2026-10-08 — Lightforged Walls seals each section of a Halls floor behind a barrier of pillars until the
+creatures placed in it are slain, and the row is Built" said, verbatim: "Every call that asks the populator during play
+which kinds the floor holds goes through one helper that passes the plan with the still-closed barriers' cells walkable,
+so the answer is what it is on the same floor without sections." **Since #3036 that is not true:** a floor that will be
+divided into sections keeps its stairs at the far end and the same seed without them puts the stairs partway along, so
+the two are different floors, and the creatures placed on them differ. It now reads: **the answer is the whole floor's,
+the plan the generator gave the floor with every closed barrier's cells walkable.** What the ruling was for is
+unchanged; that entry's own reason was that a plan with a barrier closed "would answer for the open sections alone".
+Ruling 11 was a labelled judgement by the coordinating session under the owner's delegation, not an owner's ruling, so
+this branch restates it; the coordinating session accepted the restatement on 2026-12-03. The A+B-1 window's whole run
+found it: two tests asserted the old sentence and failed (see TESTS).
+
+### TESTS
+
+New: `Cataclysm.Dungeon.TheStairsArePartwayAlongTheFloorAndInNoOneCorner` (with the far ends as its control, Halls
+only, the layout measured), `Cataclysm.Dungeon.ABossFloorHasABossRoomHoldingTheStairsAndAFloorWithoutABossHasNone`,
+`Cataclysm.Dungeon.NoShortcutOrSectionLineOpensOrClosesTheBossRoom`,
+`Cataclysm.DungeonEnemies.TheBossStandsInItsRoomAndNothingElseDoes`,
+`Cataclysm.FloorBrief.OneDungeonInThreeIsACavernUnlessItsLayoutIsKeptOrItNeedsHalls`. Changed:
+`Cataclysm.FloorBrief.EveryFloorOfAHordeDungeonIsOneOpenSpace`'s control now marks its layout as chosen, because "an ordinary
+dungeon keeps the layout it was given" is about a layout given.
+
+Changed after the A+B-1 window's whole run of 2026-12-03 failed four of them, each now citing that run:
+`Cataclysm.DungeonMode.TheConsoleCanAskForAnotherFloorOfTheSameDungeon` and
+`Cataclysm.DungeonModifierEffects.ThoseInTheDarkTheDarkFloorIsItsOwnFloorAndAFloorBuiltWithoutAFallIsWhatItWas` built a
+floor request by hand without the two new flags; they now ask `ACataclysmDungeonGameMode::FloorRequestFor`, the one
+function `BuildFloor` takes its request from, and check the floor number in it.
+`Cataclysm.DungeonModifierEffects.LightforgedWallsAPopulationAskedDuringPlayIsThatOfTheWholeFloorWithNoBarrierClosed`,
+renamed from `...IsThatOfTheSameFloorWithoutSections`, compares with the generator's plan for the floor instead of the
+same seed without the row, and checks that the plan with its barriers open is that plan; and
+`Cataclysm.DungeonModifierEffects.FragmentedRealityTheFragmentedSectionIsNeverTheEntrancesAndNoBarrierStands` checks
+that the row alone places the populator's creatures for its own plan, where it compared with the floor without the row.
+`tools/tests/test_floor_exits_and_boss_rooms.py` checks that `BuildFloor` takes its request from `FloorRequestFor`.
 
 ---
 

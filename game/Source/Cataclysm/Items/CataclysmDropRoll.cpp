@@ -901,10 +901,12 @@ ECataclysmRarity UCataclysmDropRoll::RollRarityAtLeast(const UDataTable* GearRar
 													   int32 DifficultyTier,
 													   float MagicFind,
 													   ECataclysmRarity Lowest,
-													   FRandomStream& Stream)
+													   FRandomStream& Stream,
+													   ECataclysmRarity Highest)
 {
 	const int32 From = LadderIndex(Lowest);
-	if (From <= 0)
+	const bool bNoLimit = Highest == ECataclysmRarity::Cataclysmic;
+	if (From <= 0 && bNoLimit)
 	{
 		return RollRarity(GearRarityTable, DifficultyTier, MagicFind, Stream);
 	}
@@ -913,8 +915,10 @@ ECataclysmRarity UCataclysmDropRoll::RollRarityAtLeast(const UDataTable* GearRar
 	// slice 5b (D6).
 	TArray<float> Shares;
 	RarityDistribution(GearRarityTable, DifficultyTier, MagicFind, Shares);
+	// AND UP TO `Highest`, issue #3047: the rungs above it are cut off as the rungs below `Lowest` are.
+	const int32 Through = FMath::Min(Shares.Num() - 1, FMath::Max(FMath::Max(0, From), LadderIndex(Highest)));
 	float Reachable = 0.0f;
-	for (int32 Rung = From; Rung < Shares.Num(); ++Rung)
+	for (int32 Rung = FMath::Max(0, From); Rung <= Through; ++Rung)
 	{
 		Reachable += Shares[Rung];
 	}
@@ -932,7 +936,7 @@ ECataclysmRarity UCataclysmDropRoll::RollRarityAtLeast(const UDataTable* GearRar
 	// ONE DRAW, rarest last: the rung whose running share first passes it.
 	const float Draw = Stream.FRand() * Reachable;
 	float Running = 0.0f;
-	for (int32 Rung = From; Rung < Shares.Num(); ++Rung)
+	for (int32 Rung = FMath::Max(0, From); Rung <= Through; ++Rung)
 	{
 		Running += Shares[Rung];
 		if (Draw < Running)
@@ -940,7 +944,7 @@ ECataclysmRarity UCataclysmDropRoll::RollRarityAtLeast(const UDataTable* GearRar
 			return RarityAt(Rung);
 		}
 	}
-	return RarityAt(Shares.Num() - 1);
+	return RarityAt(Through);
 }
 
 // ---------------------------------------------------------------------------
@@ -2316,7 +2320,8 @@ bool UCataclysmDropRoll::RollItem(const UDataTable* BaseTable,
 								  float MagicFind, FRandomStream& Stream,
 								  FCataclysmItem& OutItem, bool bChaoticTiers,
 								  const UDataTable* EnchantmentEffectTable,
-								  ECataclysmRarity LowestRarity)
+								  ECataclysmRarity LowestRarity,
+								  ECataclysmRarity HighestRarity)
 {
 	OutItem = FCataclysmItem();
 
@@ -2338,9 +2343,10 @@ bool UCataclysmDropRoll::RollItem(const UDataTable* BaseTable,
 
 	// THE RARITY IS ROLLED FIRST AND THE CONTENTS FOLLOW FROM IT. From a lowest rarity when one is given, which only The
 	// High Roller's extra item gives (issue #2741 slice 5b); everything after takes the rarity as it does for any drop.
-	const ECataclysmRarity Rarity = LowestRarity == ECataclysmRarity::Everyday
+	const ECataclysmRarity Rarity =
+		(LowestRarity == ECataclysmRarity::Everyday && HighestRarity == ECataclysmRarity::Cataclysmic)
 		? RollRarity(GearRarityTable, DifficultyTier, MagicFind, Stream)
-		: RollRarityAtLeast(GearRarityTable, DifficultyTier, MagicFind, LowestRarity, Stream);
+		: RollRarityAtLeast(GearRarityTable, DifficultyTier, MagicFind, LowestRarity, Stream, HighestRarity);
 
 	OutItem.Base = Base;
 	OutItem.GearLevel = GearLevelGateFor(GearRarityTable, Rarity);

@@ -1091,8 +1091,9 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmSkillDefaultsSecondClickedTest,
 
 /**
  * From the Greataxe: a Demonic Axe clicked on from the bag, then a Demonic Fist clicked on: every key still holds the
- * Axe's skill, and the Fist's are in the pool. CONTROL: the default fill of that pool is the Fist's or not the Axe's,
- * so a fill that forgot the keys would have moved them.
+ * Axe's skill, and the Fist's are in the pool. A SECOND PLAYER, since 2026-12-03: the Axe placed on the hand-2 box,
+ * then the Fist clicked on, which takes the first hand. CONTROL: the default fill of that player's pool is not the
+ * Axe's, so a fill that forgot the keys would have moved them, and every key there still holds the Axe's skill.
  */
 bool FCataclysmSkillDefaultsSecondClickedTest::RunTest(const FString&)
 {
@@ -1111,19 +1112,35 @@ bool FCataclysmSkillDefaultsSecondClickedTest::RunTest(const FString&)
 	const TMap<ECataclysmAbilitySlot, FName> Rows = RowsOnKeys(Carrier.Slots);
 	AddInfo(FString::Printf(TEXT("SECOND WEAPON CLICKED: %s"), *Described(Rows)));
 	TestEqual(TEXT("both weapons are worn"), Carrier.Equipment->WornWeaponTypes().Num(), 2);
-	// FROM THE GREATAXE, read from `Equip` and `EquipInto`: the Axe takes the empty second hand and the Greataxe comes
-	// off; the Fist then takes the first hand, now empty.
-	ExpectHands(*this, Carrier, TEXT("Weapon_Fist"), TEXT("Weapon_Axe"), TEXT("Weapon_Axe"));
+	// FROM THE GREATAXE, read from `Equip` since 2026-12-03 (docs/DECISIONS.md, "A new character carries only the weapon it chose"): the Axe
+	// takes the first hand, which the Greataxe empties as it comes off; the Fist then takes the free second hand.
+	ExpectHands(*this, Carrier, TEXT("Weapon_Axe"), TEXT("Weapon_Fist"), TEXT("Weapon_Axe"));
 	TestTrue(TEXT("**every key still holds the Demonic Axe's skill**"), EveryWeaponKeyIs(Rows, TEXT("Demonic_Axe_")));
 	TestTrue(TEXT("and the Fist's skills are in the pool"), PoolHolds(Carrier.Slots, TEXT("Demonic_Fist_Heavy")));
 
+	// CONTROL, since 2026-12-03: an arrangement where a fill that forgot the keys WOULD move them. With the Axe in the
+	// first hand the pool lists the Axe first and its default fill is the Axe's, so the checks above cannot tell a fill
+	// that kept the keys from one that forgot them. A second player: the Axe placed on the hand-2 box over the Greataxe,
+	// which comes off, then the Fist clicked on from the bag, which takes the empty first hand. The pool then lists the
+	// Fist first, so its default fill is not the Axe's, and the keys must still hold the Axe's.
+	const FDefaultsCarrier Reversed = SpawnDefaultsCarrier(*this, World);
+	if (!Reversed.IsComplete()
+		|| !FirstThenSecondFromTheBag(*this, Reversed, DefaultsWeapon(TEXT("Weapon_Axe"), {Demonic}), TEXT("Demonic_Axe_"),
+									  DefaultsWeapon(TEXT("Weapon_Fist"), {Demonic}), ECataclysmGearSlot::Weapon2,
+									  ECataclysmGearSlot::Count))
+	{
+		return false;
+	}
+	ExpectHands(*this, Reversed, TEXT("Weapon_Fist"), TEXT("Weapon_Axe"), TEXT("Weapon_Axe"));
 	TMap<ECataclysmAbilitySlot, FName> Default;
-	for (const FCataclysmWeaponSkill& Skill : UCataclysmWeaponSkills::DefaultFillFrom(Carrier.Slots->GetSkillPool()))
+	for (const FCataclysmWeaponSkill& Skill : UCataclysmWeaponSkills::DefaultFillFrom(Reversed.Slots->GetSkillPool()))
 	{
 		Default.Add(Skill.Slot, Skill.RowName);
 	}
-	TestFalse(TEXT("CONTROL: the default fill of the same pool is not the Axe's"),
+	TestFalse(TEXT("CONTROL: with the Fist in the first hand, the default fill of the pool is not the Axe's"),
 			  EveryWeaponKeyIs(Default, TEXT("Demonic_Axe_")));
+	TestTrue(TEXT("**and every key on that player still holds the Demonic Axe's skill**"),
+			 EveryWeaponKeyIs(RowsOnKeys(Reversed.Slots), TEXT("Demonic_Axe_")));
 	return true;
 }
 
@@ -1189,7 +1206,8 @@ bool FCataclysmSkillDefaultsUnbuiltKeptTest::RunTest(const FString&)
 	}
 	const TMap<ECataclysmAbilitySlot, FName> Rows = RowsOnKeys(Carrier.Slots);
 	AddInfo(FString::Printf(TEXT("UNBUILT FIRST, BUILT SECOND: %s"), *Described(Rows)));
-	ExpectHands(*this, Carrier, TEXT("Weapon_Fist"), TEXT("Weapon_Axe"), TEXT("Weapon_Axe"));
+	// The Axe in the first hand and the Fist in the second, since 2026-12-03 (docs/DECISIONS.md, "A new character carries only the weapon it chose").
+	ExpectHands(*this, Carrier, TEXT("Weapon_Axe"), TEXT("Weapon_Fist"), TEXT("Weapon_Axe"));
 	TestTrue(TEXT("**every key still holds the Demonic Axe's not-built skill**"),
 			 EveryWeaponKeyIs(Rows, TEXT("Demonic_Axe_")));
 
@@ -1229,7 +1247,8 @@ bool FCataclysmSkillDefaultsOtherTypeFirstTest::RunTest(const FString&)
 	}
 	const TMap<ECataclysmAbilitySlot, FName> Rows = RowsOnKeys(Carrier.Slots);
 	AddInfo(FString::Printf(TEXT("WAR FIRST, DEMONIC SECOND: %s"), *Described(Rows)));
-	ExpectHands(*this, Carrier, TEXT("Weapon_Fist"), TEXT("Weapon_Axe"), TEXT("Weapon_Axe"));
+	// The Axe in the first hand and the Fist in the second, since 2026-12-03 (docs/DECISIONS.md, "A new character carries only the weapon it chose").
+	ExpectHands(*this, Carrier, TEXT("Weapon_Axe"), TEXT("Weapon_Fist"), TEXT("Weapon_Axe"));
 	TestTrue(TEXT("**every key still holds the War Axe's skill**"), EveryWeaponKeyIs(Rows, TEXT("War_Axe_")));
 	TestTrue(TEXT("and the Fist's skills are in the pool"), PoolHolds(Carrier.Slots, TEXT("Demonic_Fist_Heavy")));
 	return true;

@@ -3391,6 +3391,9 @@ public:
 	/** Whether `Holder` holds a reservation now. */
 	bool HoldsAuraReservation(const UObject* Holder) const;
 
+	/** Everything holding a reservation now: the auras switched on. Issue #3030. */
+	TArray<const UObject*> AuraReservationHolders() const;
+
 	/** What `Holder` holds now, after any reprice; nought for a holder with no hold. */
 	float AuraReservationOf(const UObject* Holder) const;
 

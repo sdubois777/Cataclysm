@@ -22,6 +22,20 @@ struct CATACLYSM_API FCataclysmFloorRequest
 
 	/** Cells down, or 0 to let the floor's seed decide. */
 	int32 Height = 0;
+	/**
+	 * Whether the floor gets a boss room around its stairs. Issue #3047. The game mode asks for one on a floor whose
+	 * brief puts a boss at the exit, except an arena: a Horde dungeon has no stairs. Ignored by the arena layout.
+	 */
+	bool bBossRoom = false;
+
+	/**
+	 * Whether the entrance goes in a random room and the stairs on a random cell `ExitLeastShareOfLongestWalk` to
+	 * `ExitMostShareOfLongestWalk` along the longest walk from it, issue #3036. False keeps the two ends of the
+	 * floor's longest walk, which every floor had before and a floor divided into sections still needs: the section
+	 * search is built on the stairs being at the far end. The game mode asks for it on every other floor. Ignored by
+	 * the arena layout.
+	 */
+	bool bExitAlongTheWalk = false;
 };
 
 /**
@@ -298,6 +312,37 @@ public:
 
 	/** How many times generation may re-roll before returning what it has. */
 	static constexpr int32 MaxAttempts = 8;
+
+	// ----------------------------------------------------------------------
+	// Where the entrance and the stairs go, and the boss room. Issues #3036 and #3047.
+	// ----------------------------------------------------------------------
+
+	/**
+	 * How far along the floor the stairs may be, as shares of the longest walk from the entrance. Issue #3036.
+	 *
+	 * THE OWNER, 2026-12-02: "Right now they seem mostly the same and I can basically tell where the exit is going
+	 * to be when I load in", and "100+ floors of walking from one corner to the opposite one isn't fun." Until then
+	 * the entrance and the stairs were the two ends of the floor's longest walk, found from the grid's top-left, so
+	 * the stairs were in the same corner of the grid on most floors. The coordinating session ruled the entrance in
+	 * a random room and the stairs on a random cell this far along: 50% to 80%. An arena keeps the far ends.
+	 */
+	static constexpr float ExitLeastShareOfLongestWalk = 0.5f;
+	static constexpr float ExitMostShareOfLongestWalk = 0.8f;
+
+	/**
+	 * The boss room's side, in cells, rolled per floor, and its doorway's width. Issue #3047.
+	 *
+	 * RULED BY THE COORDINATING SESSION, 2026-12-02, as its judgement: 10 to 12 cells, 40 to 48 metres, and a
+	 * doorway 3 cells wide, the widest a corridor is, facing the side the player comes from. A square big enough to
+	 * fight a boss in on a floor of 32 to 48 cells, and one way in, so the fight is in a room and not in a corridor.
+	 * The genre check asked for before building settled nothing: `docs/DECISIONS.md`, 2026-12-02, #3036 and #3047.
+	 */
+	static constexpr int32 BossRoomLeastSide = 10;
+	static constexpr int32 BossRoomMostSide = 12;
+	static constexpr int32 BossRoomDoorwayCells = 3;
+
+	/** How many places a floor tries for its boss room before the attempt is re-rolled. */
+	static constexpr int32 BossRoomTries = 16;
 
 	// ----------------------------------------------------------------------
 

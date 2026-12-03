@@ -886,7 +886,14 @@ bool FCataclysmEquipmentRaisesItsChange::RunTest(const FString& Parameters)
 	Equipment->Equip(Plain(TwoHandedBase), Removed, AlsoRemoved, Slot);
 	TestEqual(TEXT("wearing a two-handed weapon is announced"), Announced, 5);
 
-	Equipment->Equip(Plain(OneHandedBase), Removed, AlsoRemoved, Slot);
+	// NAMES Weapon2 SINCE 2026-12-03. `Equip` now puts a one-handed weapon in
+	// Weapon1 when the two-handed weapon held there comes off anyway (the project
+	// owner's report of 2026-12-03, ruled by the coordinating session; see
+	// docs/DECISIONS.md, "A new character carries only the weapon it chose").
+	// Placing a weapon on the hand-2 box of the paper doll still names Weapon2,
+	// and that is how EquipInto's branch for a one-hander beside a two-hander
+	// (issue #1214) is reached now.
+	Equipment->EquipInto(Plain(OneHandedBase), ECataclysmGearSlot::Weapon2, Removed, AlsoRemoved);
 	TestEqual(TEXT("and swapping a one-hander in over it is announced once, "
 				   "not twice"), Announced, 6);
 
@@ -2119,7 +2126,14 @@ bool FCataclysmEquipmentCountsItsChanges::RunTest(const FString& Parameters)
 	// minded, and
 	// Cataclysm.Equipment.NoListenerSeesAHalfFinishedWeaponSwap is where that
 	// is checked.
-	Equipment->Equip(Plain(OneHandedBase), Removed, AlsoRemoved, Where);
+	// NAMES Weapon2 SINCE 2026-12-03. `Equip` now puts a one-handed weapon in
+	// Weapon1 when the two-handed weapon held there comes off anyway (the project
+	// owner's report of 2026-12-03, ruled by the coordinating session; see
+	// docs/DECISIONS.md, "A new character carries only the weapon it chose").
+	// Placing a weapon on the hand-2 box of the paper doll still names Weapon2,
+	// and that is how EquipInto's branch for a one-hander beside a two-hander
+	// (issue #1214) is reached now.
+	Equipment->EquipInto(Plain(OneHandedBase), ECataclysmGearSlot::Weapon2, Removed, AlsoRemoved);
 	const int32 AfterOneHanded = Equipment->ChangeCount();
 	TestTrue(TEXT("a one-hander over a two-hander raises it"),
 		AfterOneHanded > AfterTwoHanded);
@@ -2211,9 +2225,16 @@ bool FCataclysmEquipmentSwapIsWhole::RunTest(const FString& Parameters)
 		WornWhenTold.Add(Equipment->EquippedWeaponType());
 	});
 
-	// A Sword goes to Weapon2, because Equip fills the first FREE slot and the
-	// Greatsword is in Weapon1. That is what reaches the branch under test.
-	Equipment->Equip(Plain(OneHandedBase), Removed, AlsoRemoved, Where);
+	// A Sword placed in Weapon2 beside the Greatsword in Weapon1. That is what
+	// reaches the branch under test.
+	// NAMES Weapon2 SINCE 2026-12-03. `Equip` now puts a one-handed weapon in
+	// Weapon1 when the two-handed weapon held there comes off anyway (the project
+	// owner's report of 2026-12-03, ruled by the coordinating session; see
+	// docs/DECISIONS.md, "A new character carries only the weapon it chose").
+	// Placing a weapon on the hand-2 box of the paper doll still names Weapon2,
+	// and that is how EquipInto's branch for a one-hander beside a two-hander
+	// (issue #1214) is reached now.
+	Equipment->EquipInto(Plain(OneHandedBase), ECataclysmGearSlot::Weapon2, Removed, AlsoRemoved);
 
 	TestEqual(TEXT("swapping a one-hander in over a two-hander tells the "
 				   "listeners once"), WornWhenTold.Num(), 1);
