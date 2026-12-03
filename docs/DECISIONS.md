@@ -198,6 +198,107 @@ and no row's figures differ from this branch's before the merge.
 
 ---
 
+## 2026-12-03 — A Demon Prince and a Vampire Lord keep their marks through a save and load: each is a saved field on the creature, run record version 23 (#3071)
+
+**Affects:** `game/Source/Cataclysm/Save/CataclysmSaveRecords.h` (`FCataclysmSavedCreature::bIsADemonPrince` and
+`bIsAVampireLord`; the run record's `SchemaVersionNow` 22 to 23), `game/Source/Cataclysm/Dungeon/CataclysmDungeonGameMode.cpp`
+(`CreatureRolesInto` writes both marks, `RestoreCreatureRoles` sets them again), `game/Tests/SaveFixtures/Run_v23.json`
+(replacing `Run_v22.json`: the first saved creature a lord, the second a prince), the nine C++ test files and
+`docs/Save_System_Design.md` and the fixtures `README.md` that name the run file,
+`game/Source/Cataclysm/Tests/CataclysmSaveLoadTests.cpp` (two round trips), and
+`tools/tests/test_a_demon_prince_and_a_vampire_lord_are_saved_as_one.py`.
+
+**Files deleted:** `game/Tests/SaveFixtures/Run_v22.json`, the run file at the version the game now refuses.
+
+### What was wrong
+
+A creature risen as a Demon Prince (issue #3027) and a coffin's Vampire Lord (Obsidian Sarcophagi) are marked by a
+flag on the creature, `bIsADemonPrince` and `bIsAVampireLord`. A save wrote neither. Both creatures are the floor's
+own, so a load put each back as an ordinary creature of its kind, at its rung and with its sight, but unmarked: no
+"Demon Prince" or "Vampire Lord" under the bar, and a prince's death could bring another prince, which the rule
+forbids ("a prince never brings a prince", ruled 2026-12-02). Found by the session writing #3027; issue #3071.
+
+### What changed
+
+Each mark is a saved field on the creature, written by `CreatureRolesInto` from the creature's flag and set again by
+`RestoreCreatureRoles` when the record carries it. A record without the mark takes nothing away, as the wraith's
+branch beside it only adds. **The copy of the Vengeful Wraith's saved mark (issue #2725), not the route the issue
+proposed.** The issue proposed a prince role and a lord role in `RaisedByOf` and its restore. **A `RaisedBy` tag puts
+the creature back raised by a rule**: the restore sets `bRaisedByARule` and puts it in the rule's list, and the stairs'
+seal and the floor's clear do not count a creature raised by a rule. A prince and a lord are the floor's own
+creatures, added to `FloorEnemies` and counted by both, so a tag would have changed how both count for the stairs and
+the clear, not only restored a name. The route was accepted by the coordinating session on 2026-12-03.
+
+**The Vampire Lord's mark does nothing but the name.** `bIsAVampireLord` is set once (`NoteDeathForObsidianSarcophagi`) and
+read once (`UCataclysmCombatOverlay`, "Vampire Lord" under the bar). The lord's rung and its sight across the floor are
+the creature's own saved figures, and "this coffin's lord has come" is the coffin's `bLordCame`, saved in the floor's
+rule state; all three already came back.
+
+**Run record version 23, with no upgrade step:** a field added to a record takes a version (the fixtures README), and
+by the owner's ruling of 2026-11-27 ("Remove; old saves reset") a version 22 run is refused. No other open branch
+raised the run record above 22 when this was written (the coordinating session's check of every remote branch,
+2026-12-03).
+
+### Known behaviour, not changed
+
+**The floor panel's "princes: N risen" reads 0 after a load** while a prince may stand. `DemonPrincesRisen` is not
+saved, by the coordinating session's ruling of 2026-12-03: since #3027 removed the ceiling it feeds only the panel and
+the log, and the Vengeful Wraiths' and Blood-Forged Champions' counts of a floor's risings are not saved either.
+
+### Evidence
+
+THE WINDOW, 2026-12-03, on `ad2c68159`: this branch's `8f764c6c0` merged with development `21430a32d`. Every figure
+below was registered before its run, and the one that did not match is named first.
+
+**ONE FIGURE DID NOT MATCH ITS REGISTRATION: THE NARROW RUN WROTE 194 TEST SAVES, NOT 193.** The narrow run was
+`Cataclysm.SaveLoad.+Cataclysm.SaveRecords.`: 101 performed, 101 succeeded, 0 failed; 194 saves written and deleted,
+0 left behind. The window stopped there until the coordinating session accepted a corrected figure. The 193 was
+derived as an older whole-suite log's 189 for those groups plus 2 for each new round trip. Each test's own saves,
+read from the running "Test saves" line each test's end logs (issue #2677), against that log (`C:/wtp`, 2026-12-02):
+- the 99 tests in both saved the same each;
+- `ADemonPrinceComesBackNamedAndItsDeathStillBringsNone` wrote 2;
+- `AVampireLordComesBackNamedAndItsDeathBringsAPrinceAsBeforeTheLoad` wrote 3.
+
+The third save is the lord test's `GoToFloor(2)`: a floor change writes a run record, and
+`ARulesCreaturesAndCountersComeBackAfterALoad`, which also goes to floor 2 before one round trip, wrote 3 in the same
+log. **Supported by that comparison, not proven save by save**: the log does not name what each save was for. The
+whole suite's registration was corrected from 915 to 916 before it ran.
+
+| Step | Registered | Measured |
+|---|---|---|
+| Git LFS pointer files before each Unreal run | 0 | 0, every run |
+| Build | files compiled | `Build: Succeeded - 66 actions, 61 files compiled` (the saved creature's header changed) |
+| Narrow run | 101 / 101, 193 saves | 101 / 101, **194** saves, 0 left behind (above) |
+| Whole Unreal suite | 6347 / 6347, 67 partly skipped, 916 saves, 0 left behind | `6347 tests performed, 6347 succeeded, 0 failed`; 67 skipped part of what they check; `Test saves: 916 written and deleted, 0 left behind` |
+| Python of record, beside it | 10474, 0 failed | `10464 passed, 10 skipped in 944.63s`; JUnit tests=10474 failures=0 errors=0 skipped=10 |
+| `ruff check .` | clean | All checks passed |
+| "Package is unloadable" lines | 0 | 0, every run |
+| Last build, after the proofs | nothing compiled | `Build: Succeeded - target already up to date, 0 actions, nothing compiled` |
+
+The two new tests' own lines in the narrow run:
+- "LOAD DEMON PRINCE: ... the prince marked, line "Demon Prince"; 1 marked after the load; its death: 0 marked, 210
+  standing (211 before); an ordinary death: 1 marked".
+- "LOAD VAMPIRE LORD: ... the lord marked, line "Vampire Lord"; 1 marked prince(s) after the load; its death: 2 (the
+  first lord's, unloaded: 1)".
+
+**Guard proofs, every one PROVED as registered** (`prove_cpp_guard`, the prefix the two new tests' whole names joined
+by `+`; each restored half 2 of 2):
+
+| Break | Failed with it in |
+|---|---|
+| CM1 the prince's mark not written (`Record.bIsADemonPrince = false;`) | both new tests: the lord test's saved prince came back unmarked |
+| CM2 the lord's mark not written (`Record.bIsAVampireLord = false;`) | `AVampireLordComesBackNamedAndItsDeathBringsAPrinceAsBeforeTheLoad` |
+| CM3 the prince's mark not restored (`if (false && Saved.bIsADemonPrince)`) | both new tests |
+| CM4 the lord's mark not restored (`if (false && Saved.bIsAVampireLord)`) | `AVampireLordComesBackNamedAndItsDeathBringsAPrinceAsBeforeTheLoad` |
+
+The Python guard proofs PM1-PM4 (`prove_guard`, a `git archive` copy of `8f764c6c0`) each failed exactly the
+predicted 1 of 5 checks in `test_a_demon_prince_and_a_vampire_lord_are_saved_as_one.py` with the break in and passed
+5 of 5 restored: PM1 the prince's mark not written, PM2 a mark read in `RaisedByOf`, PM3 the committed file's prince
+set false, PM4 the lord's field without `SaveGame`. They ran before the coordinating session had seen their
+predictions, which were written in the proof script before each run; accepted on that basis.
+
+---
+
 ## 2026-12-02 — A straight-flying player projectile flies its whole range along the aim, and Grapple, Reel, Retch Rush and Severing Rush pass through enemy bodies
 
 **Affects:** `CataclysmSkillShape.h` and `.cpp` (`LandsAtAim`, `FliesItsWholeRange`, and `PassesThroughEnemies` read by

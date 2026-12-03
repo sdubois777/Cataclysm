@@ -1039,7 +1039,7 @@ bool FCataclysmEmpireTreeScoutsLeftTest::RunTest(const FString&)
 
 /**
  * The committed files read the slice 9 figures they state: `Account_v8.json` 75000.5 spent, `Character_v18.json`
- * 50000.25 (unrounded doubles, V20), and `Run_v22.json` its first city bailed out and its second not, 2 bonus clears and
+ * 50000.25 (unrounded doubles, V20), and `Run_v23.json` its first city bailed out and its second not, 2 bonus clears and
  * the bribe spent. Its half on the files from before slice 9 (`Account_v6.json`, `Character_v13.json`, `Run_v14.json`)
  * went with the save migrations on 2026-11-27 (issue #2928 slice 12), and the test's name lost "ThePreviousFilesMigrate".
  * Prints "NINE FILES".
@@ -1059,12 +1059,12 @@ bool FCataclysmEmpireTreeNineSavesFilesTest::RunTest(const FString&)
 		ReadFixture<UCataclysmAccountSave>(*this, TEXT("Account_v8.json"), AccountResult);
 	const UCataclysmCharacterSave* Character =
 		ReadFixture<UCataclysmCharacterSave>(*this, TEXT("Character_v18.json"), CharacterResult);
-	const UCataclysmRunSave* Run = ReadFixture<UCataclysmRunSave>(*this, TEXT("Run_v22.json"), RunResult);
+	const UCataclysmRunSave* Run = ReadFixture<UCataclysmRunSave>(*this, TEXT("Run_v23.json"), RunResult);
 	if (!Account || !Character || !Run)
 	{
 		return false;
 	}
-	AddInfo(FString::Printf(TEXT("NINE FILES: account v8 %s %.2f; character v18 %s %.2f; run v22 %s, %d cities first %d "
+	AddInfo(FString::Printf(TEXT("NINE FILES: account v8 %s %.2f; character v18 %s %.2f; run v23 %s, %d cities first %d "
 								 "second %d, %d, %d"),
 							FCataclysmSaveStorage::Describe(AccountResult), Account->GoldSpentOnCityUpgrades,
 							FCataclysmSaveStorage::Describe(CharacterResult), Character->GoldSpentOnCityUpgrades,
@@ -1078,7 +1078,7 @@ bool FCataclysmEmpireTreeNineSavesFilesTest::RunTest(const FString&)
 	TestEqual(TEXT("with 75000.5 spent, the fraction kept"), Account->GoldSpentOnCityUpgrades, 75000.5);
 	TestEqual(TEXT("Character_v18.json is read"), static_cast<int32>(CharacterResult), Loaded);
 	TestEqual(TEXT("with 50000.25 spent, the fraction kept"), Character->GoldSpentOnCityUpgrades, 50000.25);
-	TestEqual(TEXT("Run_v22.json is read"), static_cast<int32>(RunResult), Loaded);
+	TestEqual(TEXT("Run_v23.json is read"), static_cast<int32>(RunResult), Loaded);
 	TestTrue(TEXT("its first city bailed out and its second not"),
 			 Run->Cities.Num() >= 2 && Run->Cities[0].bBailedOut && !Run->Cities[1].bBailedOut);
 	TestEqual(TEXT("2 bonus clears"), Run->BonusDungeonsCleared, 2);

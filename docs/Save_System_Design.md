@@ -331,7 +331,7 @@ refusing every old character for is worth saying so in the change.
 ### Testing it
 
 **One committed example file per record, at its current version**, in
-`game/Tests/SaveFixtures/` (`Account_v8.json`, `Character_v18.json`, `Run_v22.json`),
+`game/Tests/SaveFixtures/` (`Account_v8.json`, `Character_v18.json`, `Run_v23.json`),
 and its `README.md` says what to do when a version is raised. The files are written
 by hand rather than by the code that reads them, because a test that writes a save
 with the current code and reads it back proves only that the code agrees with
