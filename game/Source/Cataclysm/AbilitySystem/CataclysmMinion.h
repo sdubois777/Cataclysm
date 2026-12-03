@@ -2368,6 +2368,15 @@ public:
 	FName EffectDamageTypeItsBlowsLay = NAME_None;
 
 	/**
+	 * The damage over time this minion's blows lay, told by the skill that made it (`TeachTheRowsEffectsTo`): the Bolt
+	 * Turret's Bleed, "applying bleed on each hit", the Saboteur rework's slice (a), 2026-12-02. Empty for every other
+	 * minion. LAID AS A SUMMONED IMP LAYS ITS BURN (`bBurnsWhatItHits`), a judgement of that slice: the Status Effects
+	 * table's figure, not scaled by the minion's stats, multiplied on a creature by `LevelFactorOnCreatures`, dealt by the
+	 * minion and crediting `SummoningSkillRow`; by a blow that landed, as `EffectTagsItsBlowsLay`'s are.
+	 */
+	TArray<FGameplayTag> DamageOverTimeTagsItsBlowsLay;
+
+	/**
 	 * Lay every effect in `EffectTagsItsBlowsLay` on `Target`; answers how many were laid. Called by `AttackTarget` for
 	 * a blow that landed. Public so a test can lay them without a swing.
 	 */

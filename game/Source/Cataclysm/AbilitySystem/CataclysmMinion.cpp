@@ -2423,6 +2423,29 @@ void ACataclysmMinion::AttackTarget(AActor* Target)
 		LayTheEffectsItsBlowsLay(Target);
 	}
 
+	// AND THE DAMAGE OVER TIME IT WAS TAUGHT, on a blow that landed and on a target still alive. The Bolt Turret's Bleed,
+	// the Saboteur rework's slice (a), 2026-12-02. AS THE IMP'S BURN ABOVE, a judgement of that slice: the table's figure,
+	// not scaled by this minion (`bScalesWithInstigator` false), sized on a creature by the skill's level at the making,
+	// dealt by this minion and crediting the row that made it. A SECOND BLOW's bleed goes through `ApplyDamageOverTime`'s
+	// rule, unchanged here: the strongest wins, and an equal or weaker one refreshes how long the running one lasts.
+	if (!DamageOverTimeTagsItsBlowsLay.IsEmpty() && !Resolved.bEvaded && !Resolved.bRefusedByImmunityToAttacker
+		&& !UCataclysmSkillEffects::IsDead(Target))
+	{
+		const float OnThisTarget = Cast<const ACataclysmEnemyCharacter>(Target) ? LevelFactorOnCreatures : 1.0f;
+		for (const FGameplayTag& DamageOverTimeTag : DamageOverTimeTagsItsBlowsLay)
+		{
+			const FCataclysmStatusEffectNumbers Numbers = UCataclysmSkillEffects::NumbersForEffectTag(DamageOverTimeTag);
+			if (Numbers.bUsable)
+			{
+				UCataclysmSkillEffects::ApplyDamageOverTime(
+					this, Target, Numbers.DamagePerTickAgainst(Dealt) * FMath::Max(0.0f, OnThisTarget),
+					Numbers.DurationSeconds, DamageOverTimeTag, /*bScalesWithInstigator=*/false, /*DealtBy=*/this,
+					/*Skill=*/nullptr, /*DamageType=*/NAME_None, /*bIsConvertedDamage=*/false,
+					/*SkillTagsWithNoSkill=*/nullptr, /*SkillRowWithNoSkill=*/SummoningSkillRow);
+			}
+		}
+	}
+
 	++AttacksMade;
 
 	// AND A GADGET WHOSE BLOW KILLED FIRES A BURST, WHERE ITS SUMMONER'S ROW SAYS SO. Ruled 2026-10-13 by the

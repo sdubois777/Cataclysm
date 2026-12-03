@@ -1608,6 +1608,16 @@ protected:
 	float AppliedEffectSeconds(const FGameplayTag& EffectTag) const;
 
 	/**
+	 * Teach `Minion` the effects this skill's row names, for its blows to lay: each named effect beside the seconds it
+	 * lasts, as `NamedEffectTags` and `AppliedEffectSeconds` give them, and each damage over time the row names, which
+	 * `NamedEffectTags` leaves out, into `DamageOverTimeTagsItsBlowsLay`. Read now, once, as a minion's row and level
+	 * factor are. ONE FUNCTION FOR BOTH MAKERS, a summon skill whose row states `MinionsLayEffect=1` and a Deployable skill
+	 * whose row states an `Effect`, so the two cannot drift apart again: the Saboteur rework's slice (a), 2026-12-02,
+	 * found the Bolt Turret's `Effect=Bleed` taught to nothing, because only the summon path taught a minion anything.
+	 */
+	void TeachTheRowsEffectsTo(ACataclysmMinion* Minion) const;
+
+	/**
 	 * Apply every effect this skill names to one target.
 	 *
 	 * @param DurationScale  multiplies the duration. The Debuff template passes

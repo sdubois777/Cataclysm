@@ -2022,6 +2022,41 @@ float UCataclysmSkillTemplate::AppliedEffectSeconds(
 		* OwnDurationMultiplier(/*bIsBuff=*/false);
 }
 
+void UCataclysmSkillTemplate::TeachTheRowsEffectsTo(ACataclysmMinion* Minion) const
+{
+	if (!Minion)
+	{
+		return;
+	}
+
+	// THE NAMED EFFECTS, as the summon path taught them since issue #2885 (Bone Choir's mages' Cripple).
+	Minion->EffectTagsItsBlowsLay.Reset();
+	Minion->EffectSecondsItsBlowsLay.Reset();
+	for (const FGameplayTag& EffectTag : NamedEffectTags())
+	{
+		Minion->EffectTagsItsBlowsLay.Add(EffectTag);
+		Minion->EffectSecondsItsBlowsLay.Add(AppliedEffectSeconds(EffectTag));
+	}
+	Minion->EffectMagnitudeItsBlowsLay = Params.EffectMagnitude;
+	Minion->EffectDamageTypeItsBlowsLay = DamageTypeName();
+
+	// AND EACH DAMAGE OVER TIME THE ROW NAMES, which `NamedEffectTags` leaves out because it is laid through
+	// `ApplyDamageOverTime` and not granted as a tag. The same reading of the cell: comma separated, trimmed, a name no
+	// sheet carries skipped, and `bUsable` the sheet's answer to "is this damage over time". The Bolt Turret's
+	// `Effect=Bleed`, "applying bleed on each hit", the Saboteur rework's slice (a), 2026-12-02.
+	Minion->DamageOverTimeTagsItsBlowsLay.Reset();
+	TArray<FString> Named;
+	Params.Effect.ParseIntoArray(Named, TEXT(","), /*InCullEmpty=*/true);
+	for (const FString& One : Named)
+	{
+		const FGameplayTag Tag = UCataclysmSkillShapes::StatusTagFor(One.TrimStartAndEnd());
+		if (Tag.IsValid() && UCataclysmSkillEffects::NumbersForEffectTag(Tag).bUsable)
+		{
+			Minion->DamageOverTimeTagsItsBlowsLay.AddUnique(Tag);
+		}
+	}
+}
+
 FName UCataclysmSkillTemplate::DamageTypeName() const
 {
 	return UCataclysmDamageCalculation::DamageTypeFromTags(SkillTags);

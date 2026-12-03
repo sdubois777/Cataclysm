@@ -6057,6 +6057,15 @@ ACataclysmMinion* UCataclysmDeployableSkill::DeployOne(const FString& InTypeName
 		Machine->SummoningSkillRow = UCataclysmSkillLevels::RowThatLevels(this);
 		Machine->LevelFactorOnCreatures = static_cast<float>(UCataclysmSkillLevels::LevelFactorOf(this));
 
+		// AND ITS BLOWS LAY THE ROW'S EFFECT, WHEN THE ROW STATES ONE, through the function a summon skill calls
+		// (`TeachTheRowsEffectsTo`). The Bolt Turret's sentence, "dealing damage and applying bleed on each hit", and its
+		// `Effect=Bleed`, which until the Saboteur rework's slice (a), 2026-12-02, reached nothing. The only Deployable
+		// row stating an `Effect` then. Nothing a Deployable skill does itself reads the cell: it hits nobody.
+		if (!Params.Effect.IsEmpty())
+		{
+			TeachTheRowsEffectsTo(Machine);
+		}
+
 		// "RESERVES 5 FERVOUR WHILE IT STANDS." Issue #1934, the owner's approval of 2026-11-25. Through `HoldReserve`,
 		// as every maker's, so the reserve reaches `ReservedFervourOf`, what is spendable is cut to it at once, and
 		// everything that reads the reserve sees a machine as it sees an imp.
@@ -6373,17 +6382,11 @@ void UCataclysmSummonSkill::RecordTheSkillOn(ACataclysmMinion* Minion) const
 	// AND ITS BLOWS LAY THE ROW'S EFFECT, WHEN THE ROW SAYS SO. Issue #2885, the Death draft's N11: Bone Choir's mages,
 	// "every bolt they throw Cripple what they hit, 20% slower for 2 seconds". Each effect the skill itself would lay,
 	// for the seconds it would lay it, read now, once; the generator refuses `MinionsLayEffect` with no `Effect`.
+	// THROUGH THE ONE FUNCTION A DEPLOYABLE SKILL CALLS TOO (`TeachTheRowsEffectsTo`), since the Saboteur rework's
+	// slice (a), 2026-12-02.
 	if (Params.bMinionsLayEffect)
 	{
-		Minion->EffectTagsItsBlowsLay.Reset();
-		Minion->EffectSecondsItsBlowsLay.Reset();
-		for (const FGameplayTag& EffectTag : NamedEffectTags())
-		{
-			Minion->EffectTagsItsBlowsLay.Add(EffectTag);
-			Minion->EffectSecondsItsBlowsLay.Add(AppliedEffectSeconds(EffectTag));
-		}
-		Minion->EffectMagnitudeItsBlowsLay = Params.EffectMagnitude;
-		Minion->EffectDamageTypeItsBlowsLay = DamageTypeName();
+		TeachTheRowsEffectsTo(Minion);
 	}
 }
 

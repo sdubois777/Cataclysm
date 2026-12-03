@@ -9,6 +9,7 @@
 #include "AbilitySystem/CataclysmCombatAttributeSet.h"
 #include "AbilitySystem/CataclysmCommand.h"
 #include "AbilitySystem/CataclysmDamageCalculation.h"
+#include "AbilitySystem/CataclysmDebuffs.h"
 #include "AbilitySystem/CataclysmMinion.h"
 #include "AbilitySystem/CataclysmRuntimeEffect.h"
 #include "AbilitySystem/CataclysmSkillEffects.h"
@@ -1635,6 +1636,89 @@ bool FCataclysmSkillLevelSourcesBoltTurretTest::RunTest(const FString&)
 			  TookAtOne > 0.0f ? TookAtThree / TookAtOne : 0.0f, static_cast<float>(Levels::DamageFactor(3)), 1.0e-3f);
 	TestEqual(TEXT("A TURRET PLACED BEFORE THE LEVEL KEEPS THE FACTOR IT WAS PLACED WITH"), TookLater, TookAtOne,
 			  1.0e-3f);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmSkillLevelSourcesBoltTurretBleedTest,
+	"Cataclysm.SkillLevelSources.ABoltTurretsBlowLaysBleedSizedByItsLevelAndCreditingBoltTurret",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * A turret Bolt Turret places lays Bleed with its blow, as its sentence says ("dealing damage and applying bleed on each
+ * hit") and its row states (`Effect=Bleed`). The Saboteur rework's slice (a), 2026-12-02: `DeployOne` taught its machines
+ * nothing, so the turret never bled anything. Laid AS A SUMMONED IMP LAYS ITS BURN, the slice's judgement, accepted by the
+ * coordinating session the same day: the Status Effects table's figure (`DoT_Bleed`, 20 a second, at the one-second base
+ * tick a minion's damage over time keeps, since none of its applier's stats reach it), multiplied on a creature by the
+ * turret's `LevelFactorOnCreatures`, and crediting the row that placed it (`SummoningSkillRow`), so its ticks earn Bolt
+ * Turret experience as the blow does.
+ *
+ * A SECOND BLOW ON A CREATURE ALREADY BLEEDING, AS `ApplyDamageOverTime` RULES IT TODAY and this slice leaves it: the
+ * strongest application wins (issue #1503), and an equal or weaker one leaves the running bleed's figure alone and only
+ * refreshes how long it runs; the table states Bleed as "One stack only". So the level 1 turret's blow on the creature
+ * the level 3 turret bled leaves the level 3 figure running, which the last check holds.
+ */
+bool FCataclysmSkillLevelSourcesBoltTurretBleedTest::RunTest(const FString&)
+{
+	using namespace CataclysmSkillLevelSourcesTest;
+
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a world"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+
+	FSourcesPlayer Player =
+		SourcesPlayerIn(World, FVector(0.0f, -10.0f * SourcesM, 0.0f), TEXT("War"), TEXT("Crossbow"));
+	UCataclysmDeployableSkill* Turrets =
+		Player.IsUsable() ? SourcesSkillOfRow<UCataclysmDeployableSkill>(Player.Abilities, SourcesBoltTurret) : nullptr;
+	ACataclysmEnemyCharacter* AtOne = SourcesStruckCreature(World, FVector(3.0f * SourcesM, 0.0f, 0.0f));
+	ACataclysmEnemyCharacter* AtThree = SourcesStruckCreature(World, FVector(6.0f * SourcesM, 0.0f, 0.0f));
+	const FGameplayTag Bleed = UCataclysmDebuffs::BleedTag();
+	if (!TestTrue(TEXT("set-up: a possessed player holding the War Crossbow's Bolt Turret, two creatures and the Bleed "
+					   "tag. If the skill is missing, DT_WeaponSkills may be older than game/Data/WeaponSkills.csv"),
+				  Turrets && AtOne && AtThree && Bleed.IsValid()))
+	{
+		return false;
+	}
+
+	ACataclysmMinion* First = Turrets->DeployOne(TEXT("BoltTurret"));
+	Player.State->SetSkillExperience(SourcesBoltTurret, Levels::ExperienceToReach(3));
+	ACataclysmMinion* Second = Turrets->DeployOne(TEXT("BoltTurret"));
+	if (!TestTrue(TEXT("set-up: two turrets placed, at levels 1 and 3"), First && Second))
+	{
+		return false;
+	}
+	TestFalse(TEXT("CONTROL: NEITHER CREATURE BLEEDS BEFORE A BLOW"),
+			  SourcesRunning(AtOne, Bleed) != nullptr || SourcesRunning(AtThree, Bleed) != nullptr);
+
+	const float TookAtOne = SourcesSwingOf(First, AtOne);
+	const float TookAtThree = SourcesSwingOf(Second, AtThree);
+	const float TickAtOne = SourcesPerTickOf(SourcesRunning(AtOne, Bleed));
+	const float TickAtThree = SourcesPerTickOf(SourcesRunning(AtThree, Bleed));
+	const FName RowAtOne = SourcesRowOf(SourcesRunning(AtOne, Bleed));
+	const FName RowAtThree = SourcesRowOf(SourcesRunning(AtThree, Bleed));
+	const float Table = UCataclysmSkillEffects::BleedNumbers().FlatDamagePerTick;
+	AddInfo(FString::Printf(TEXT("BOLT TURRET BLEED: blows took %.3f and %.3f; the table's %.3f a tick; bleeds %.4f and "
+								 "%.4f a tick (factors %.4f and %.4f); rows '%s' and '%s'"),
+							TookAtOne, TookAtThree, Table, TickAtOne, TickAtThree, First->LevelFactorOnCreatures,
+							Second->LevelFactorOnCreatures, *RowAtOne.ToString(), *RowAtThree.ToString()));
+
+	TestTrue(TEXT("set-up: each blow landed and took health"), TookAtOne > 0.0f && TookAtThree > 0.0f);
+	TestEqual(TEXT("CONTROL: THE TABLE STATES 20 A TICK"), Table, 20.0f, 1.0e-3f);
+	TestEqual(TEXT("A TURRET WAS TAUGHT ONE DAMAGE OVER TIME, AND IT IS BLEED"),
+			  First->DamageOverTimeTagsItsBlowsLay.Num() == 1 && First->DamageOverTimeTagsItsBlowsLay[0] == Bleed, true);
+	TestEqual(TEXT("THE LEVEL 1 TURRET'S BLOW LAYS BLEED AT THE TABLE'S FIGURE TIMES ITS FACTOR"), TickAtOne,
+			  Table * First->LevelFactorOnCreatures, 1.0e-3f);
+	TestEqual(TEXT("THE LEVEL 3 TURRET'S AT THE TABLE'S FIGURE TIMES ITS FACTOR, 1.0567 SQUARED"), TickAtThree,
+			  Table * static_cast<float>(Levels::DamageFactor(3)), 1.0e-3f);
+	TestEqual(TEXT("THE BLEED CREDITS BOLT TURRET"), RowAtOne, SourcesBoltTurret);
+	TestEqual(TEXT("AND THE LEVEL 3 TURRET'S"), RowAtThree, SourcesBoltTurret);
+
+	// A SECOND, WEAKER APPLICATION, from the level 1 turret on the creature the level 3 one bled: the stronger stays.
+	SourcesSwingOf(First, AtThree);
+	TestEqual(TEXT("A WEAKER SECOND BLEED LEAVES THE STRONGER ONE'S FIGURE RUNNING"),
+			  SourcesPerTickOf(SourcesRunning(AtThree, Bleed)), TickAtThree, 1.0e-3f);
 	return true;
 }
 
