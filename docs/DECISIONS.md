@@ -59,10 +59,16 @@ find it to skip. An echo of the past is not the guide and keeps its body.
 
 ### The drain: research and the judgement
 
-Path of Exile's Delve darkness takes 2% of life a second per stack, rising the longer the player stays out of the
-light; Fortnite's storm takes 1 to 10 a second by phase; PUBG's zone rises with time spent outside it. The shape they
+Path of Exile's Delve darkness, re-fetched 2026-12-03 at the coordinating session's request from
+`https://poedb.tw/us/Darkness` (its community wiki section; `www.poewiki.net/wiki/Darkness` refused the fetch with a
+bot-protection page): a stacking debuff out of the light, "gaining a stack every 0.25 seconds", where "Each stack deals
+2% of your eHP per second" (life and energy shield; 0.5% at 75% darkness resistance), so with nothing to mitigate it
+"you will die in darkness at 20 stacks (5 seconds)", and "Stepping into a lit area clears the debuff". The page marks
+the 2% "[confirmation needed because of 3.5.0 change]". So Delve's 2% is per stack and escalates to death in about
+five seconds; this game's 2% is flat and takes fifty. Fortnite's storm takes 1 to 10 a second by phase; PUBG's zone rises with time spent outside it. The shape they
 share is a low start and recovery the moment the player is back. No Diablo, Last Epoch or World of Warcraft source
-was found, and Apex's figures were not verified. JUDGEMENT, not derived: a flat 2% of maximum health a second, from
+was found, and Apex's figures were not verified. JUDGEMENT, not derived, ACCEPTED by the coordinating session on 2026-12-03 as a play-test figure for the owner to hear:
+a flat 2% of maximum health a second, from
 the first full second beyond, with no escalation; just below Suffering Aura's 2.5%, and fifty seconds from full
 health to nothing with no regeneration, so it presses without killing a player who turns round. The distance stays
 the ruled 12 m. The tether's colour and the ring's size are judgements too.
