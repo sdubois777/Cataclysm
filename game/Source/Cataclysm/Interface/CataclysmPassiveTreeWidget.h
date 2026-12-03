@@ -117,7 +117,9 @@ public:
 	 * it still drawn as locked.
 	 *
 	 * A CLICK ON A CAPSTONE THAT HAS OPENED NOW OFFERS ITS THREE OPTIONS instead
-	 * of spending, and a click on anything else spends as it always did.
+	 * of spending, and a click on anything else spends as it always did. Since
+	 * 2026-12-02 the options are left by the list's Back entry; a click on another
+	 * node still leaves them too, and spends into that node as it always did.
 	 *
 	 * IT NEVER COMMITS A CHOICE. The choice is permanent -- every capstone's own
 	 * description says so -- so a player has to see the three names and pick
@@ -145,6 +147,42 @@ public:
 	 */
 	UFUNCTION(BlueprintPure, Category = "Cataclysm|Passives")
 	FName GetCapstoneAwaitingAChoice() const { return ChoosingOptionFor; }
+
+	/**
+	 * Press the tree list's entry carrying `Value`, as a click on it does: a tree's name shows that tree, an option
+	 * asks before it is taken, Confirm takes it, Cancel goes back to the three options, and Back goes back to the tree
+	 * names choosing and spending nothing.
+	 *
+	 * A CAPSTONE'S OPTION IS ASKED ABOUT BEFORE IT IS TAKEN, AND THE OPTIONS CAN BE LEFT, since 2026-12-02. The project
+	 * owner: "yeah do the same with the class passive capstones as well. All of these screens will change at a later
+	 * point, but for testing it would be nice. Right now when you pick a capstone, it doesn't let you exit the capstone
+	 * options and you have to click a random passive node to get back to the screen with all of the class options so
+	 * you can spec into another tree". On this screen taking the option is the purchase -- it spends the capstone's
+	 * point with it (issue #1075) -- so the question, "Buy <capstone> with <option>?", is asked on the option's press.
+	 * An option the rules would refuse, and any option of a capstone whose option is already taken, is not asked about:
+	 * the press goes straight to `ChooseOption`, which says why or does nothing new.
+	 *
+	 * PUBLIC SO A TEST CAN PRESS IT; `HandleTreeClicked` is bound by reflection to buttons no headless test can reach.
+	 *
+	 * @return true when the press did what it names: a tree shown, a question asked, the option taken, or a Cancel or
+	 *         Back that had something to leave
+	 */
+	UFUNCTION(BlueprintCallable, Category = "Cataclysm|Passives")
+	bool PressListEntry(FName Value);
+
+	/** The option of `GetCapstoneAwaitingAChoice` whose taking is being asked about, or 0. */
+	UFUNCTION(BlueprintPure, Category = "Cataclysm|Passives")
+	int32 GetOptionAwaitingConfirmation() const { return ConfirmingOption; }
+
+	/** What the tree list holds right now, in order: the listed trees, or a capstone's options and Back, or Confirm,
+	 *  Cancel and Back while an option's taking is asked about. A headless test has no list to read. */
+	TArray<FName> ListValues() const;
+
+	/**
+	 * What is drawn under `Node`'s mark: its taken option's name, "(not yet active)" after it while the capstone's point
+	 * is not in. Empty for a node that is not a capstone or whose option is not taken. The owner, 2026-12-02.
+	 */
+	FString ChosenOptionCaptionFor(FName Node) const;
 
 	/**
 	 * A capstone option as a value the tree list's buttons can carry, and back.
@@ -524,20 +562,47 @@ private:
 	/** Write the name of `LastTouched` into `NodeNameLabel` and put it beside that node's mark. */
 	void PlaceNodeName();
 
+	/** One label per capstone of the tree shown, under its mark, for its taken option. The owner, 2026-12-02. */
+	UPROPERTY(Transient)
+	TArray<TObjectPtr<UTextBlock>> ChosenOptionLabels;
+
+	/** The capstone each of `ChosenOptionLabels` is for. */
+	TArray<FName> ChosenOptionLabelNodes;
+
+	/** Write each capstone's taken option under its mark, or hide the label when none is taken. */
+	void PlaceChosenOptionLabels();
+
+	/**
+	 * The option of `ChoosingOptionFor` whose taking is being asked about, or 0. Since 2026-12-02.
+	 *
+	 * CLEARED BY ANY CLICK ON THE GRAPH and by every entry of the list but the option that sets it.
+	 */
+	int32 ConfirmingOption = 0;
+
+	/**
+	 * True while a press of one of the tree list's own buttons is being handled, and a rebuild of the list then
+	 * wanted: the rebuild waits for the next frame (`NativeTick`), since emptying the list under its own child's click
+	 * tears down the widget whose event is still being dispatched. Since 2026-12-02, when Back, Confirm and Cancel
+	 * became entries that change what the list holds.
+	 */
+	bool bPressingTheList = false;
+	bool bListRebuildPending = false;
+
 	/**
 	 * The capstone whose three options are in the tree list, or NAME_None.
 	 * Issue #1064. See `GetCapstoneAwaitingAChoice`.
 	 *
-	 * CLEARED BY A CLICK ON ANY NODE, which is what puts the tree names back and
-	 * is also what keeps the rebuild safe: the tree list is emptied and refilled
-	 * from a click on a button that lives on the GRAPH, never from one of its
-	 * own children. Emptying a panel from inside its own child's click handler
-	 * tears down the Slate widget whose event is still being dispatched, which
-	 * is the hazard `FillPanel` already warns about.
+	 * CLEARED BY A CLICK ON ANY NODE, which puts the tree names back, and since
+	 * 2026-12-02 by the list's own Back entry. Emptying a panel from inside its
+	 * own child's click handler tears down the Slate widget whose event is still
+	 * being dispatched, which is the hazard `FillPanel` already warns about, so a
+	 * press of the list's own entry that changes the list leaves the rebuild to
+	 * the next frame (`bPressingTheList`).
 	 *
-	 * SO CHOOSING AN OPTION LEAVES THE LIST ALONE. The three values do not
-	 * change when one of them is taken, and `FillPanel` rebuilds only when the
-	 * values differ, so the buttons are relabelled in place.
+	 * AN OPTION TAKEN BY CONFIRM PUTS THE TREE NAMES BACK, since 2026-12-02. A
+	 * press of an option of a capstone whose option is already taken leaves the
+	 * list alone: the values do not change, and `FillPanel` rebuilds only when
+	 * they differ, so the buttons are relabelled in place.
 	 */
 	UPROPERTY(Transient)
 	FName ChoosingOptionFor;
