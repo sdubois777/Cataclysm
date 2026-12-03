@@ -54,6 +54,20 @@ struct CATACLYSM_API FCataclysmDungeonIdentity
 	/** Which family carves an ordinary floor of it. */
 	ECataclysmFloorLayout Layout = ECataclysmFloorLayout::Halls;
 
+	/**
+	 * Whether `Layout` is to be kept as it is: it was typed at the console (`Cataclysm.DungeonLayout`), or no empire
+	 * dungeon is bound, so it is the sandbox's or a test's setting. Otherwise one dungeon in three is a cavern
+	 * (`FCataclysmDungeonFloorRules::LayoutFor`). Issue #3036.
+	 */
+	bool bLayoutChosenByHand = false;
+
+	/**
+	 * Whether the dungeon carries a row that works only on a Halls floor: gated shortcuts (Warzone Control Points,
+	 * Soul Chains, The Labrynth) or sections (Lightforged Walls, Fragmented Reality). Such a dungeon is never made a
+	 * cavern. The game mode answers it from the dungeon's modifiers. Issue #3036.
+	 */
+	bool bNeedsHalls = false;
+
 	/** The run's difficulty tier, 1 to 8. It sets how many modifiers a floor carries. */
 	int32 DifficultyTier = 1;
 
@@ -267,6 +281,12 @@ struct CATACLYSM_API FCataclysmFloorBrief
 	 */
 	static constexpr float HordeWavePackShare = 0.5f;
 
+	/** One dungeon in this many is carved as caverns. Issue #3036, the coordinating session's ruling of 2026-12-02. */
+	static constexpr int32 CavernsOneDungeonIn = 3;
+
+	/** Mixed into the dungeon's seed to draw whether it is a cavern, so the draw is its own. Issue #3036. */
+	static constexpr int32 CavernsSalt = 0x636176;
+
 	/**
 	 * Whether this floor is the same space the floor before it was.
 	 *
@@ -399,7 +419,11 @@ public:
 	 * A wave of creatures in a warren of rooms is not a wave; it is the ordinary
 	 * floor with the rooms full.
 	 *
-	 * EVERY OTHER SUB-TYPE TAKES THE DUNGEON'S OWN LAYOUT, unchanged.
+	 * **ONE DUNGEON IN THREE IS A CAVERN**, issue #3036: the owner, 2026-12-02, "we need to make the floors actually
+	 * procedurally generated. Right now they seem mostly the same", and the coordinating session ruled Caverns for one
+	 * dungeon in three. Every floor of a dungeon shares its layout; which dungeons are caverns is drawn from the
+	 * dungeon's seed (`CavernsOneDungeonIn`). A layout chosen by hand is kept, and a dungeon that needs Halls
+	 * (`FCataclysmDungeonIdentity::bNeedsHalls`) keeps Halls.
 	 */
 	static ECataclysmFloorLayout LayoutFor(const FCataclysmDungeonIdentity& Dungeon,
 										   int32 FloorNumber);

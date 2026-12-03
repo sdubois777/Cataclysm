@@ -636,10 +636,11 @@ bool FCataclysmDungeonModeFloorControlTest::RunTest(const FString& Parameters)
 			return false;
 		}
 
-		FCataclysmFloorRequest Request;
-		Request.DungeonSeed = Mode->DungeonSeed;
-		Request.FloorNumber = 40;
-		Request.Layout = Mode->Layout;
+		// THE GAME'S OWN REQUEST, from the brief `BuildFloor` just decided, and the floor number checked in it. Built
+		// here by hand from the seed, floor number and layout until the A+B-1 window of 2026-12-03, where it failed
+		// because issues #3036 and #3047 had added the stairs' place and the boss room to the game's request.
+		const FCataclysmFloorRequest Request = Mode->FloorRequestFor(Mode->DungeonSeed);
+		TestEqual(TEXT("the request the game builds from is for floor 40"), Request.FloorNumber, 40);
 
 		TestTrue(TEXT("and the floor built is floor 40"),
 				 Floor->GetPlan().Cells

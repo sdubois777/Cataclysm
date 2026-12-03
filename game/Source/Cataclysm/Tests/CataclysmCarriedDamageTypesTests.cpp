@@ -566,8 +566,9 @@ bool FCataclysmCarriedTypesStartingWeaponTest::RunTest(const FString&)
 		AddError(Reason);
 		return false;
 	}
-	// READ AS THE ONE WORN WEAPON, NOT AT Weapon1 (ruled 2026-10-25 after window t88w): `Equip` puts it in the first
-	// free candidate slot, which beside the two-handed Greataxe in Weapon1 is Weapon2, and the Greataxe comes off.
+	// READ AS THE ONE WORN WEAPON, NOT AT A SLOT (ruled 2026-10-25 after window t88w). Until 2026-12-03 `Equip` put
+	// it in Weapon2 beside the two-handed Greataxe in Weapon1, and the Greataxe came off; since then it goes to
+	// Weapon1, the hand the Greataxe empties (docs/DECISIONS.md, "A new character carries only the weapon it chose").
 	const TArray<FCataclysmItem> Worn = Carrier.Equipment->WornWeapons();
 	const FCataclysmItem* InWeapon1 = Carrier.Equipment->EquippedAt(ECataclysmGearSlot::Weapon1);
 	const FCataclysmItem* InWeapon2 = Carrier.Equipment->EquippedAt(ECataclysmGearSlot::Weapon2);

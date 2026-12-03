@@ -556,11 +556,16 @@ public:
 	 * tier, the one answer the words leave.
 	 *
 	 * Everyday is the ordinary roll, `RollRarity`, with no extra draw.
+	 *
+	 * `Highest` IS THE RAREST IT MAY ROLL, issue #3047: the rungs from `Lowest` to it, renormalized. Cataclysmic, the
+	 * default, is no limit and rolls exactly what it rolled before. `Highest` equal to `Lowest` gives that rarity: a
+	 * placed Boss's guaranteed item "one rung below" the tier's best is exactly that.
 	 */
 	static ECataclysmRarity RollRarityAtLeast(const UDataTable* GearRarityTable,
 											  int32 DifficultyTier, float MagicFind,
 											  ECataclysmRarity Lowest,
-											  FRandomStream& Stream);
+											  FRandomStream& Stream,
+											  ECataclysmRarity Highest = ECataclysmRarity::Cataclysmic);
 
 	// -----------------------------------------------------------------------
 	// How many sockets it has
@@ -1110,6 +1115,8 @@ public:
 	 * @param LowestRarity  the lowest rarity it may roll, through
 	 *        `RollRarityAtLeast`; Everyday, every caller but The High Roller's,
 	 *        is the ordinary roll and draws exactly what it drew before
+	 * @param HighestRarity  the rarest it may roll, through `RollRarityAtLeast`; Cataclysmic, every caller's but a
+	 *        placed Boss's guaranteed items (issue #3047), is no limit
 	 * @return false when a table is missing or the pool cannot fill the item
 	 */
 	static bool RollItem(const UDataTable* BaseTable,
@@ -1124,7 +1131,8 @@ public:
 						 float MagicFind, FRandomStream& Stream,
 						 FCataclysmItem& OutItem, bool bChaoticTiers = false,
 						 const UDataTable* EnchantmentEffectTable = nullptr,
-						 ECataclysmRarity LowestRarity = ECataclysmRarity::Everyday);
+						 ECataclysmRarity LowestRarity = ECataclysmRarity::Everyday,
+						 ECataclysmRarity HighestRarity = ECataclysmRarity::Cataclysmic);
 
 	// -----------------------------------------------------------------------
 	// What a kill drops
@@ -1182,8 +1190,8 @@ public:
 	 *
 	 * LOOT QUANTITY RAISES IT, as it raises gear and materials: a gem is loot, and the design's loot quantity
 	 * sources are increases to how much drops. The column is tier 8's: the gear column times the share
-	 * `sim/analyse_gem_drops.py` measured (`loot.GEM_DROPS_PER_GEAR_DROP`, 0.0136 of the halved gear column, which is
-	 * the 0.0068 of the column before it halved, so a tier 8 kill drops what it did). `loot.expected_gem_drops`.
+	 * `sim/analyse_gem_drops.py` measured (`loot.GEM_DROPS_PER_GEAR_DROP`, 0.0140 of the halved gear column since issue
+	 * #3047, the tier 8 need rounded up once rolled Bosses left a full clear). `loot.expected_gem_drops`.
 	 */
 	UFUNCTION(BlueprintPure, Category = "Cataclysm|Drop")
 	static float ExpectedGemDrops(const UDataTable* EnemyDropTable, FName EnemyRarity, float LootQuantity,

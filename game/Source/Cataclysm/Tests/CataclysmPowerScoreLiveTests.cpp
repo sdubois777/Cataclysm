@@ -425,8 +425,8 @@ bool FCataclysmPowerScoreLiveDungeonTest::RunTest(const FString&)
 	double Sum = 0.0;
 	for (int32 Step = 0; Step < UCataclysmEnemyScore::RarityStepCount; ++Step)
 	{
-		const double Weight = FMath::RoundToDouble(static_cast<double>(UCataclysmEnemyRarity::SpawnWeightForStep(
-			UCataclysmEnemyRarity::LoadEnemyRarityTable(), Step)) * 10000.0) / 10000.0;
+		// THE SCORE MODEL'S WEIGHTS, not the spawn weights, since issue #3047.
+		const double Weight = UCataclysmEnemyScore::DungeonScoreWeightForStep(Step);
 		Sum += static_cast<double>(UCataclysmEnemyScore::ScoreFor(ByHand, Step)) * Weight;
 	}
 	const int32 Expected = static_cast<int32>(FMath::FloorToDouble(Sum + 0.5));

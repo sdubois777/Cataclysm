@@ -231,13 +231,20 @@ public:
 	 * already rounded, times its weight, summed from Common up, then rounded half up. The floor number `Floor` carries
 	 * is ignored: any floor of a dungeon gives the same score.
 	 *
-	 * THE WEIGHTS ARE THE RARITY TABLE'S `SpawnWeight`, the same numbers that draw the spawns, not retyped. Each is
-	 * read as the nearest ten-thousandth, so a float's 0.6 is the score model's 0.6 and a total ending in exactly .5
-	 * rounds as the model rounds it. A Cataclysm Boss weighs 0 there and adds nothing.
-	 *
-	 * @return 0 when the rarity table cannot be loaded
+	 * THE WEIGHTS ARE THE SCORE MODEL'S, `DungeonScoreWeightForStep`, AND NOT THE SPAWN WEIGHTS SINCE ISSUE #3047.
+	 * Until then they were the rarity table's `SpawnWeight`, the same numbers. On 2026-12-02 the Boss rung stopped
+	 * being rolled (its spawn weight went to 0, Herald's to 0.06 and Common's to 0.59), and the coordinating session
+	 * ruled that the Dungeon Score keeps the upstream mix untouched, so the two are now separate.
 	 */
 	static int32 DungeonScoreFor(const FCataclysmScoredFloor& Floor);
+
+	/**
+	 * The Dungeon Score's weight for one rarity step: `sim/cataclysm_sim/scoring.py`'s `DUNGEON_SCORE_MIX`, which is a
+	 * port of the private DungeonSimulator and is not edited here. Common 0.6, Elite 0.2, Legendary 0.15, Herald 0.04,
+	 * Boss 0.01, Cataclysm Boss and anything else 0. `tools/tests/test_the_dungeon_score_is_the_simulations.py`
+	 * compares the two. Issue #3047.
+	 */
+	static double DungeonScoreWeightForStep(int32 Step);
 
 	/**
 	 * A dungeon standing on the empire map as a scored floor, at its middle floor: the run's difficulty tier, the
