@@ -543,7 +543,13 @@ int32 UCataclysmRemains::Detonate(AActor* Caster, ACataclysmRemainsMarker* Remai
 		}
 		// PLAGUE PIT: "pass every ailment their creature died with, for the time it had left, to each enemy the blast
 		// hits". A damage over time ailment as a spread copy, the caster its applier; any other through the ailment's
-		// own application, with its seconds left where that application takes seconds (Cripple's).
+		// own application, AS A PLAIN APPLICATION AT A MAGNITUDE OF ONE, for its seconds left: Cripple at its row's 30%,
+		// Weaken at its 20%, Shred at its 10, Madness as itself. The coordinating session's ruling of 2026-12-03.
+		// Until then this passed `UCataclysmAilments::NormalMagnitude`, which is 100: a percent meant for an
+		// application's magnitude percent, read here as a multiple, so a passed Cripple slowed by 80% for 37.5 times
+		// its seconds left, a Weaken took 80% for 125 seconds, a Madness ran 300 seconds and a Shred stated 1000.
+		// A STUN IS NOT PASSED: `Apply` refuses Stun at any magnitude, and the owner ruled the same day "Corpses can't
+		// be stunned". Its record stays on the remains, because Festering counts it.
 		if (bPasses)
 		{
 			for (const FCataclysmRemainsAilment& Held : Remains->Ailments)
@@ -564,7 +570,7 @@ int32 UCataclysmRemains::Detonate(AActor* Caster, ACataclysmRemainsMarker* Remai
 				}
 				else if (const FCataclysmAilmentKind* Kind = UCataclysmAilments::KindNamed(Held.Ailment))
 				{
-					UCataclysmAilments::Apply(Caster, Enemy, *Kind, UCataclysmAilments::NormalMagnitude,
+					UCataclysmAilments::Apply(Caster, Enemy, *Kind, /*Magnitude=*/1.0f,
 											  /*Skill=*/nullptr, NAME_None, Held.SecondsLeft);
 				}
 			}
