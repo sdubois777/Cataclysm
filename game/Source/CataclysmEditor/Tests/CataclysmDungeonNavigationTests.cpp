@@ -2450,6 +2450,44 @@ namespace CataclysmBoundsCollisionTest
 	{
 		return A.Equals(B, /*Tolerance=*/1.0);
 	}
+
+	/**
+	 * A SAVED LEVEL'S ONE BOUNDS VOLUME CARRIES COLLISION THE SIZE OF ITS BRUSH. The level is loaded, not opened or played.
+	 * Shared by `L_Dungeon`'s test (issue #3053) and `L_Sandbox`'s (issue #3069), whose assertions are word for word the
+	 * same, so a failure names the same line in either. Prints "<Label>: the brush ..., the collision ... in N element(s)".
+	 */
+	bool CheckSavedLevel(FAutomationTestBase& Test, const TCHAR* LevelObjectPath, const TCHAR* Label)
+	{
+		const UWorld* Level = LoadObject<UWorld>(nullptr, LevelObjectPath);
+		if (!Test.TestNotNull(FString::Printf(TEXT("set-up: %s loads"), LevelObjectPath), Level)
+			|| !Test.TestNotNull(TEXT("set-up: with a level"), Level->PersistentLevel.Get()))
+		{
+			return false;
+		}
+		TArray<const ANavMeshBoundsVolume*> Volumes;
+		for (const AActor* Actor : Level->PersistentLevel->Actors)
+		{
+			if (const ANavMeshBoundsVolume* Volume = Cast<ANavMeshBoundsVolume>(Actor))
+			{
+				Volumes.Add(Volume);
+			}
+		}
+		if (!Test.TestEqual(TEXT("set-up: the level holds one bounds volume"), Volumes.Num(), 1))
+		{
+			return false;
+		}
+		const FBrushAndCollision Measured = Read(*Volumes[0]);
+
+		Test.AddInfo(FString::Printf(TEXT("%s: the brush %s, the collision %s in %d element(s)"), Label,
+									 *Measured.BrushExtent.ToCompactString(), *Measured.CollisionExtent.ToCompactString(),
+									 Measured.CollisionElements));
+		Test.TestTrue(TEXT("CONTROL: the brush covers more than a point"),
+					  Measured.BrushExtent.X > 1000.0 && Measured.BrushExtent.Y > 1000.0);
+		Test.TestTrue(TEXT("**the volume has collision**"), Measured.CollisionElements > 0);
+		Test.TestTrue(TEXT("**the collision is the brush's size, so a packaged game sizes the mesh as the editor does**"),
+					  Matches(Measured.CollisionExtent, Measured.BrushExtent));
+		return true;
+	}
 }
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmAuthoredBoundsCollisionTest,
@@ -2501,32 +2539,22 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmDungeonLevelBoundsCollisionTest,
  */
 bool FCataclysmDungeonLevelBoundsCollisionTest::RunTest(const FString& Parameters)
 {
-	const UWorld* DungeonLevel = LoadObject<UWorld>(nullptr, TEXT("/Game/Maps/L_Dungeon.L_Dungeon"));
-	if (!TestNotNull(TEXT("set-up: L_Dungeon loads"), DungeonLevel) || !TestNotNull(TEXT("set-up: with a level"), DungeonLevel->PersistentLevel.Get()))
-	{
-		return false;
-	}
-	TArray<const ANavMeshBoundsVolume*> Volumes;
-	for (const AActor* Actor : DungeonLevel->PersistentLevel->Actors)
-	{
-		if (const ANavMeshBoundsVolume* Volume = Cast<ANavMeshBoundsVolume>(Actor))
-		{
-			Volumes.Add(Volume);
-		}
-	}
-	if (!TestEqual(TEXT("set-up: the level holds one bounds volume"), Volumes.Num(), 1))
-	{
-		return false;
-	}
-	const CataclysmBoundsCollisionTest::FBrushAndCollision Measured = CataclysmBoundsCollisionTest::Read(*Volumes[0]);
+	return CataclysmBoundsCollisionTest::CheckSavedLevel(*this, TEXT("/Game/Maps/L_Dungeon.L_Dungeon"),
+														 TEXT("DUNGEON LEVEL BOUNDS"));
+}
 
-	AddInfo(FString::Printf(TEXT("DUNGEON LEVEL BOUNDS: the brush %s, the collision %s in %d element(s)"),
-							*Measured.BrushExtent.ToCompactString(), *Measured.CollisionExtent.ToCompactString(),
-							Measured.CollisionElements));
-	TestTrue(TEXT("CONTROL: the brush covers more than a point"), Measured.BrushExtent.X > 1000.0 && Measured.BrushExtent.Y > 1000.0);
-	TestTrue(TEXT("**the volume has collision**"), Measured.CollisionElements > 0);
-	TestTrue(TEXT("**the collision is the brush's size, so a packaged game sizes the mesh as the editor does**"),
-			 CataclysmBoundsCollisionTest::Matches(Measured.CollisionExtent, Measured.BrushExtent));
-	return true;
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmSandboxLevelBoundsCollisionTest,
+	"Cataclysm.DungeonFloor.TheSandboxLevelsBoundsVolumeCarriesCollisionTheSizeOfItsBrush",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * Issue #3069, the same check on the saved `L_Sandbox`, which `tools/generate_input_assets.py` builds through the same
+ * `AddNavMeshBounds`. The level is cooked, though nothing in a packaged game opens it since issue #2733 slice 2. Before
+ * the level was regenerated with collision this failed: its volume had none. Prints "SANDBOX LEVEL BOUNDS".
+ */
+bool FCataclysmSandboxLevelBoundsCollisionTest::RunTest(const FString& Parameters)
+{
+	return CataclysmBoundsCollisionTest::CheckSavedLevel(*this, TEXT("/Game/Maps/L_Sandbox.L_Sandbox"),
+														 TEXT("SANDBOX LEVEL BOUNDS"));
 }
 #endif // WITH_AUTOMATION_TESTS

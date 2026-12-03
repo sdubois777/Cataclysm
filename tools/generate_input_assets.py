@@ -547,6 +547,20 @@ def make_sandbox_level():
              "cover a floor {}cm across. Click-to-move would not work."
              .format(extent, FLOOR_EXTENT))
 
+    # A packaged game sizes the volume by its collision, not its brush: the
+    # brush's polygons are read only in the editor. A volume with no collision
+    # is a point there, and the navigation mesh covers none of the floor.
+    # Issue #3069; the same check guards the dungeon in generate_dungeon_map.py.
+    collision = unreal.CataclysmLevelAuthoring.get_volume_collision_extent(nav)
+    log("NavMeshBounds collision extent {} (half sizes, cm), the size a packaged "
+        "game sizes the navigation mesh by.".format(collision))
+    if (abs(collision.x - extent.x) > 1.0 or abs(collision.y - extent.y) > 1.0
+            or abs(collision.z - extent.z) > 1.0):
+        fail("The navigation bounds volume's collision has extent {}, not the "
+             "brush's {}. A packaged game would size its navigation mesh by the "
+             "collision, and most of the floor would have none."
+             .format(collision, extent))
+
     # Build the navigation mesh before saving. Creating the bounds volume above
     # only starts an asynchronous build; saving straight afterwards stores a
     # navigation mesh with no data in it, and then click-to-move calls
