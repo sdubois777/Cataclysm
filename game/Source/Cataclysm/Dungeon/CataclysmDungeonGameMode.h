@@ -2758,6 +2758,9 @@ public:
 	/** Demonic Guide, for tests: the footprints the floor's guide leaves, or null. Issue #2862. */
 	class ACataclysmGuideFootprints* DemonicGuideFootprintsOnTheFloor() const { return DemonicGuideFootprints.Get(); }
 
+	/** Demonic Guide, for tests: the tether drawn from a strayed player to the guide, or null while none is. */
+	class ACataclysmDeviceWire* DemonicGuideTetherOnTheFloor() const { return DemonicGuideTether.Get(); }
+
 	/** The Plaguebearer on this floor, or null; and the stacks every other creature carries. Issues #1820 and #41. */
 	ACataclysmEnemyCharacter* PlaguebearerOnTheFloor() const { return Plaguebearer.Get(); }
 	int32 PlaguebearerStacksNow() const { return PlaguebearerStacks; }
@@ -6679,11 +6682,13 @@ private:
 	int32 RawSewagePanelStacks = -1;
 
 	/**
-	 * Demonic Guide: the guide, the zone drawn as its chain, the damage taken last written on the player, and what
-	 * the panel last showed. Issues #1820 and #41.
+	 * Demonic Guide: the guide, the tether drawn while the player is beyond its chain, the seconds counted towards the
+	 * next second's drain, the damage taken last written on the player, and what the panel last showed. Issues #1820
+	 * and #41; the tether and the drain since the owner's ruling of 2026-12-02.
 	 */
 	TWeakObjectPtr<ACataclysmEnemyCharacter> DemonicGuide;
-	TWeakObjectPtr<class ACataclysmGroundZone> DemonicGuideChain;
+	TWeakObjectPtr<class ACataclysmDeviceWire> DemonicGuideTether;
+	float DemonicGuideSecondsBeyond = 0.0f;
 
 	/** What the guide's log last said it was doing, so a line is written on a change and not every beat. #3005. */
 	enum class EDemonicGuideLogged : uint8 { Nothing, Walking, Waiting, AtTheExit };
