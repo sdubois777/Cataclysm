@@ -40,6 +40,366 @@ log: no "Recreating dtNavMesh ... maxTiles" warning at dungeon load.
 
 ---
 
+## 2026-12-02 — A Horde arena is 30% shorter per side, and its waves keep their size (#3020)
+
+**Affects:** `game/Source/Cataclysm/Dungeon/CataclysmFloorGenerator.h` (`ArenaSideShare` 0.70 and
+`ArenaWaveDensityMultiplier`) and `.cpp` (`RollShape` shortens an arena's sides after every draw);
+`CataclysmFloorPopulation.h` and `.cpp` (a wave on an arena asks for the multiplier times the ordinary density; an
+arena's entrance keep-out is 6 cells, `LeastCellsFromEntranceOn`; `FCataclysmFloorPopulation::FullSize`, new); `CataclysmDungeonGameMode.cpp` (its population log line
+names the floor's keep-out); `game/Source/Cataclysm/Tests/CataclysmFloorGeneratorTests.cpp` (a new test; the stairs-walk
+test no longer asks an arena for a least walk), `CataclysmFloorPopulationTests.cpp` (a new test; the keep-out and fill
+tests changed; the fill test populates an arena as a Horde walk-in wave) and `CataclysmFloorBriefTests.cpp` (the crowd test's cross-floor line removed; the wave test's keep-out);
+`docs/Cataclysm_GDD_v2.md` (Horde Dungeons); `tools/tests/test_a_horde_arena_is_smaller.py` (new); this file.
+
+### SAID FIRST
+
+- **TWO WINDOWS FAILED AND THE CHANGE WAS REVISED TWICE; THE SECOND REVISION HAS NOT BEEN RUN.**
+  - The first window, h3020-window (base c8594d1ed, branch head 21313c791): the build, the two new tests (2 of 2) and
+    the Python of record (10,368 passed, 10 skipped) matched. The whole suite performed 6,275 with 3 failures where none
+    were registered. See THE FIRST WINDOW below.
+  - The second, h3020-arena-window (head 1c8742939, after merging the minion leash fix b0a6faa14): the build, the two
+    new tests, the Python of record (10,374 passed, 10 skipped) and the whole suite's counts (6,296 performed, 67 partly
+    skipped, 909 saves, 0 left) matched. One test failed where none was registered,
+    `Cataclysm.DungeonEnemies.ABiggerFloorHoldsMoreCreatures`. See THE SECOND WINDOW below.
+- The figures below about the shipped generator and populator come from Python copies of them, written from the C++ for
+  issues #3036 and #3020 and not compared with the game's floors cell by cell; the populator's copy reproduces the first
+  window's figures (below).
+- **A Horde dungeon gets no third Abyssal Rift any more.** `AbyssalRiftsFor` gives three rifts to a grid of at least
+  1,600 cells; an arena is now at most 34 x 34 = 1,156. Stated, not changed.
+- **A wave is about 94% of its old size, not 100%.** The walkable area shrinks a little more than 0.7 x 0.7 because the
+  grid's one-cell border does not shrink (median walkable cells 664 before, 304 after, in the Python copy).
+
+### THE RULINGS
+
+The owner, from a play test on 2026-12-02, verbatim: "Horde dungeons are better, but now that the spawn rate is slower,
+we should shrink the arena by like... 25-50%." The coordinating session set the arena's side 30% shorter, about half the
+area, one constant to tune; and ruled the same day, choosing option (a) of the plan: "keep each wave's creature count and
+raise the walk-in density by 1/(0.7 x 0.7). The owner asked for a smaller space because waves now trickle in, not for
+fewer enemies; the halving of packs on 2026-11-28 already set the count."
+
+**CROWD A WAVE ON AN ARENA AND NOTHING ELSE, AND SHORTEN AN ARENA'S ENTRANCE KEEP-OUT TO 6 CELLS (option C).** The
+coordinating session's ruling of 2026-12-02, as its judgement within the owner's delegation, after the first window: in
+play an arena is only ever a Horde floor, and its walk-in wave already places its full count, so crowding the wave and
+nothing else is the change the owner asked for, and it leaves the populations play never makes (an arena populated as
+separate encounters, which only the console and the tests make) as they were. Any wave, walking in or gathered, so
+`Cataclysm.DungeonMode.AHordeWaveIsHalfWhatTheArenaWouldPlaceOtherwise`, which compares the two on one arena, still sees
+the same count. The keep-out: 8 cells x 0.7, rounded, is 6 cells, 24 metres, still more than the Corrupted Sentinel's 16
+metre notice radius, the furthest any placed creature notices from; `NothingIsWaitingWhereThePlayerArrives` asserts both
+keep-outs against it. Pack spacing (4 cells) and pack radius (3) are unchanged everywhere, so the Sentinel's spacing rule
+is untouched.
+
+The branch first crowded every population of an arena plan. That was replaced, as THE FIRST WINDOW explains.
+
+### THE FIRST WINDOW, AND WHAT CHANGED AFTER IT
+
+Three tests failed in the whole suite, each from this change:
+
+- `Cataclysm.DungeonEnemies.ABiggerFloorHoldsMoreCreatures`: "360 floors, 122 short, worst 0.370, mean 0.8740".
+- `Cataclysm.FloorBrief.AHordeFloorsCreaturesAreOneCrowdAndNotSeveralEncounters`: "the loosest wave averages 9.2 cells
+  from its site and the tightest ordinary floor 6.5".
+- `Cataclysm.FloorBrief.AHordeWaveFormsAroundTheOutsideAndAnOrdinaryFloorDoesNot`: dungeons 6 and 12, 2.78 and 2.82
+  cells off centre against a bound of 2.75 (a 22-cell arena's width over 8).
+
+**A CORRECTION TO WHAT THE STOP REPORT SAID.** It said a crowded arena wave is placed short in play, as low as 37%. It is
+not: the fill test populates every arena with the ordinary brief, pack spacing on, which play never does. A Python copy
+of `FCataclysmFloorPopulator::Populate` over the Python arena copy measured the walk-in wave as built on 120 arenas: 0
+short. The copy reproduces the window: ordinary-brief arenas worst 0.370 (and 0.850 before #3020, the header's figure);
+the crowd line 9.2 against 6.5; ten of the twelve rim lines exactly, both failures included.
+
+Predicted by the copy for the change first ruled (all three placement distances times 0.7): the fill test still fails
+(worst 0.564, 73 of 120 short) and the crowd line still fails (9.3 against 7.2); only the rim test passes. For option C:
+the fill test passes (arenas worst 0.826, mean 1.026, 9 of 120 short) and the rim test passes (none over); the crowd
+line still fails (9.2 against 6.6).
+
+**THE CROWD TEST'S CROSS-FLOOR LINE IS REMOVED**, by the coordinating session's ruling of 2026-12-02. It asserted that the
+loosest wave on any floor was tighter than the tightest ordinary floor on another. Since #3020 a wave is crowded, so it
+compared the largest arena's 214-creature wave with the smallest arena's few creatures, which no longer measures one
+crowd. The per-floor check (each wave tighter than its own floor's ordinary population) stays and holds on all twelve
+seeds; the worst per-floor ratio is printed with its seed ("CROWD: ...") and not asserted, because a second assertion of
+the same ratio could not fail on its own. The all-seeds figures from the Python copy, each seed's wave spread over its
+own floor's ordinary spread in cells (creatures wave/ordinary):
+
+| Seed | As first built | Option C |
+| --: | :-- | :-- |
+| 1 | 7.2 / 11.0 (161/103) | 7.2 / 10.5 (161/83) |
+| 2 | 8.7 / 13.6 (206/145) | 8.7 / 14.2 (206/109) |
+| 3 | 7.1 / 9.0 (122/63) | 7.1 / 8.6 (122/67) |
+| 4 | 8.7 / 13.1 (169/78) | 8.7 / 14.1 (169/80) |
+| 5 | 6.1 / 7.5 (88/36) | 6.1 / 10.3 (88/44) |
+| 6 | 6.0 / 7.6 (100/72) | 6.0 / 8.6 (100/49) |
+| 7 | 9.2 / 12.1 (214/137) | 9.2 / 14.1 (214/108) |
+| 8 | 7.9 / 10.6 (158/119) | 7.9 / 11.1 (158/78) |
+| 9 | 6.9 / 7.4 (128/71) | 6.9 / 9.0 (128/69) |
+| 10 | 8.8 / 11.8 (227/162) | 8.8 / 14.1 (227/117) |
+| 11 | 5.4 / 6.5 (75/45) | 5.4 / 6.6 (75/37) |
+| 12 | 8.1 / 11.1 (153/85) | 8.1 / 13.0 (153/80) |
+
+The fill test now prints each layout's figures ("FILL <layout>: ..."), so a shortfall says which layout it is on.
+`AnArenaIsCrowdedAndAnOrdinaryFloorIsNot` is renamed `AWaveOnAnArenaIsCrowdedAndNothingElseIs`: a walk-in and a gathered
+wave on an arena ask for the crowded count, and the same arena as separate encounters and a halls floor given the
+walk-in brief do not.
+
+### THE SECOND WINDOW, AND WHAT CHANGED AFTER IT
+
+The fill test failed: "FILL Arena: 120 floors, 12 short, worst 0.633, mean 1.0172", against a bound of 0.75. The Python
+copy had predicted a worst of about 0.826, so **the copy does not reproduce the game's arenas closely enough to predict
+this test**, and no figure from it is evidence. Which arena gave 0.633 is not known: the test printed only each layout's
+totals.
+
+**PLAY NEVER POPULATES AN ARENA THAT WAY**, read from the code at 1c8742939:
+- The populator's one call outside the tests, `ACataclysmDungeonGameMode::FloorPopulationNow`, passes the member
+  `FloorBrief`. Only `FCataclysmDungeonFloorRules::BriefFor` writes it.
+- `BriefFor` takes the layout from `LayoutFor`, which gives Arena to a Horde dungeon and to nothing else. It takes the
+  wave flags from `OneWave` and `WaveWalksIn`, both true for a Horde dungeon on every floor.
+- Every other dungeon is carved in the game mode's `Layout` (Halls, `EditDefaultsOnly`, set nowhere else) unless the
+  console variable `Cataclysm.DungeonLayout` says otherwise.
+- So an arena populated as separate encounters is made only by that console variable and by the tests. The fill test
+  populated every arena that way, with the default brief.
+
+**THE CHANGE**, by the coordinating session's ruling of 2026-12-02:
+- The fill test populates each layout with the brief play gives it: Halls and Caverns as separate encounters, an arena
+  as a Horde walk-in wave. The bounds are unchanged: the worst floor at least 0.75, the mean at least 0.99.
+- A walk-in wave places half of each group (`HordeWavePackShare`), so its creatures cannot say whether the floor had
+  room. `FCataclysmFloorPopulation::FullSize` records the count placement reached: each group's full size and any
+  escort, added after that group is placed. It is never the goal. The loop ends when it reaches `Wanted` or when it has
+  tried every candidate cell, so a floor that runs out of room ends below `Wanted`. The test reads fill as `FullSize`
+  over `Wanted`.
+- On Halls and Caverns `FullSize` equals the creatures placed, and the test asserts that.
+- Printed and not asserted: the arena as separate encounters ("console only, not asserted"). Each line now names its
+  worst floor: seed, walkable cells, cells beyond the keep-out, wanted, reached, placed.
+
+A Horde wave's fill was measured by nothing before this. `AWaveKeepsEveryPromiseAnOrdinaryFloorMakes` measures a
+gathered wave at four fifths, and play never gathers a wave on an arena.
+
+### WHY THE GRID AND NOT THE ELLIPSE
+
+An arena is an ellipse carved inside its grid at 0.6 to 1.0 of it on each axis. Shrinking the ellipse to 0.42 to 0.70
+would cover 14% to 38% of the grid, under `MinOpenFraction` (25%), and the generator would throw the attempt away. So
+the grid's sides are shortened: 32 to 48 cells become 22 to 34. It is done at the end of `RollShape`, after every draw,
+so the random stream is drawn as before and every Halls and Caverns floor is the same floor for its seed; the new test
+rolls one stream as Halls and as an arena and requires every other number to match.
+
+### WHAT ELSE IT MOVED
+
+- **The stairs-walk test** (`Cataclysm.Dungeon.TheWalkToTheStairsIsWorthTaking`) asked every layout for at least 25
+  cells from entrance to exit. In the Python copy, 174 of 1,000 shortened arenas fall under it (18 to 43 cells). A Horde
+  dungeon has no stairs, so the arena is no longer asked for a least walk; its most stays 160.
+- **Re-rolls:** 12 of 1,000 arenas needed a second attempt in the Python copy, against none before.
+  `Cataclysm.Dungeon.AFloorIsMostlyOpenSpaceRatherThanRock` already allows re-rolls.
+- **Unchanged and why:** the Horde sight multiplier (`HordeSightRadiusMultiplier` 30) is checked against the largest
+  Halls floor's diagonal, which a smaller arena stays inside. The rim test's bound (a floor's width over 8) is unchanged;
+  the first window put two arenas just over it, and the 6-cell keep-out brings them inside in the Python copy.
+
+---
+
+## 2026-12-02 — Pyroclasm, Annihilator and Bladestorm share the Ultimate's 400% over their swings, and increased spell damage that stands alone raises the whole spell hit (#3019)
+
+**Affects:** `CataclysmSkillTemplates.h` and `.cpp` (a spin's swing count, `RepeatsInTheSpin`, and the swing due as it
+finishes), `CataclysmStatPipeline.h` (`FCataclysmStatModifier::bStandsAlone`), `CataclysmAbilitySystemComponent.h` and
+`.cpp` (`SpellDamagePartsForSkill`, `RaisesAWholeSpellHit`, the random buff lines' mark), `CataclysmSkillEffects.h` and
+`.cpp` (`ApplyHit` and `SkillHitWithNoTarget` price a spell's spell damage in two parts), `CataclysmItem.cpp` (gear lines
+and enchantment rows marked), `CataclysmPassiveTree.cpp` (passive rows marked), `tools/reapply_war_skills_workbook.py`
+and the new `tools/reapply_pyroclasm_whole_cast_workbook_edit.py` with `docs/All_Things_Cataclysm.xlsx` (three Damage
+Percent cells), `game/Data/WeaponSkills.csv`, the tests in `CataclysmAuraDamageTests.cpp`,
+`CataclysmConditionalDamageTests.cpp` and `CataclysmSkillAssignmentTests.cpp`, the new
+`tools/tests/test_spinning_ultimates_and_the_wands_spell_damage.py`, and the exemption comments in
+`tools/tests/test_a_skill_deals_the_damage_its_description_states.py`.
+
+### What changes in play
+
+| What | Before | Now |
+|---|---|---|
+| Pyroclasm (`Demonic_Greataxe_Ultimate`) | each swing the Ultimate slot's 400%, six or seven swings and a closing 300% | 57.14% a swing, seven swings (399.98%) and its own closing 300%: about 700% a cast |
+| Annihilator (`War_Greataxe_Ultimate`) | as Pyroclasm | as Pyroclasm: about 700% a cast |
+| Bladestorm (`War_Sword_Ultimate`) | each strike 400%, six or seven strikes | 57.14% a strike, seven strikes: 399.98% a cast |
+| A spin of any row (also Pandemic and Whirlwind of Steel) | six or seven swings for a 3 s spin at 0.5 s, by the engine's timer order | always seven (nine for Whirlwind of Steel's 4 s) |
+| "Increased spell damage" that stands alone (the Wand's 18% and the Staff's 32% implicits, the rolled affix, the Ritualist's 15 spell damage rows, two enchantment rows, Mana Surge) | multiplied the flat spell damage only, which only the Ritualist's class line supplies | joins the increases bucket of the whole spell hit: `(weapon x percent + flat spell) x (1 + increases)` |
+| The spell half of an attack-plus-spell "increased damage" pair (77 passive rows, 41 enchantment rows, the empire tree, Tactical Advantage, a skill buff's `damage` grant) | the flat spell damage only | unchanged: the flat spell damage only |
+
+The three cells, as `game/Data/WeaponSkills.csv` holds them: Pyroclasm, Annihilator and Bladestorm each state a Damage
+Percent of 57.14 (400 / 7, to two decimals as Living Pyre's 66.67 is 400 / 6). Their Shape Params are unchanged.
+Pandemic (`Pestilence_Fist_Ultimate`) and Whirlwind of Steel (`War_Whip_Ultimate`) state no figure and still take the
+Ultimate's 400% a swing.
+
+### The rulings, verbatim
+
+- **The coordinating session, 2026-12-02, on issue #3019:** "spread those three Ultimates' 400% over the whole cast as
+  Living Pyre does (reopening the coordinating session's 2026-11-28 ruling), and make the Wand's "18% increased spell
+  damage" apply to the whole spell hit (today it multiplies only flat spell damage). At equal weapon damage the Death
+  Wand kit is 0.9x Demonic's, so no Death row changes yet; measure again after."
+- **The coordinating session, 2026-12-02, on the swings and the closing hit:** "KEEP AS BUILT."
+- **The coordinating session, 2026-12-02, on what raises the whole hit:** "'increased spell damage' raises the WHOLE
+  spell hit wherever it stands ALONE. Your double-count reason applies only to sentences written as an attack row plus
+  a spell row. So:
+  - the rolled affix 'Increased spell damage' (Affixes.csv) FOLLOWS the Wand: whole spell hit;
+  - the Ritualist's 15 STANDALONE spell rows follow too, if each is a sentence of its own about spell damage (check each
+    row's sentence);
+  - every attack-plus-spell pair stays as it is, the spell half on flat spell damage only.
+  Measure what this does to the Ritualist with the damage model, and report the change in its kit's output before and
+  after, so a large jump is seen before it ships."
+- **The coordinating session, 2026-12-02, on the follow-up:** "The three extra standalone sources (the 'for each active
+  buff' enchantment, Mana Weaver's 6-piece, the Mana Surge buff) are ACCEPTED under the same principle. Name them in
+  DECISIONS."
+- **The coordinating session, 2026-12-02:** "The Ritualist jump (+5% to +54% a hit, worked arithmetic): ACCEPTED, shipped
+  as the consequence of a fault being fixed. Put the table in the PR and in DECISIONS, labelled worked arithmetic, not a
+  model run."
+- **The coordinating session, 2026-12-02:** the seven-swing exactness and its side effect on Pandemic and Whirlwind of
+  Steel accepted, "name both in the PR".
+
+### The judgements, labelled
+
+| What | Judgement |
+|---|---|
+| The three spins | **Judgement, kept by the coordinating session on 2026-12-02:** the swings share the 400% and the closing hit keeps its own 300%, so a cast is about 700% for Pyroclasm and Annihilator and 400% for Bladestorm, against Requiem's 375% to 500% (250%, 1% more for each Fervour spent, 50 to 100 Fervour on a 100-point bar; at most 700%, read from Requiem's row). |
+| The swing count | **Judgement:** a spin swings once at the press and once every `Interval` up to and including the one due at `Duration` (`RepeatsInTheSpin` = Duration / Interval rounded down, 6), so seven swings for 3 s at 0.5 s. `Finish` makes the swing due at that instant if the repeat timer has not, and `Repeat` stops at the count. |
+| 57.14 | **Judgement:** 400 / 7 written to two decimals, as Living Pyre's 66.67 is; seven swings deal 399.98. |
+| Standing alone | **Judgement, read from the data:** a `spell_damage` increase stands alone unless the same source also writes `attack_damage` in the same kind: the same node in the same option for a passive row, the same enchantment for an enchantment row, the same buff for a random buff line. Every gear implicit and affix line stands alone (no hybrid affix has a spell half, held by a Python test). A writer that does not mark (the empire tree, a skill buff's `damage` grant) keeps the old reach. |
+
+### The sources that stand alone
+
+- The Wand's implicit (18% at its top, 7% at +0) and the Staff's (32%), the only two implicits on the stat.
+- The rolled affix `Stat_Increased_spell_damage`, "Increased spell damage", the only `spell_damage` affix.
+- **The Ritualist's 15 rows, all standalone**, each read on 2026-12-02: none of their 14 nodes writes attack damage
+  (`Ritualist_basic_spine_003#1`, `spine_002#1`, `a_stem0#1`, `a_a0#1`, `a_a0#2`, `c_stem2#1`, `c_b1#1`, `d_stem2#1`,
+  `d_b0#1`, `spine_010#1`, `d_b2#1`, `a_stem1#1`, `c_a2#1`, `a_b2#1`, `d_a2#1`). Each sentence opens "+2% (or +1%)
+  increased Spell Damage per point", some with a condition or a scale; where a node has a second sentence it is about
+  something that is not attack damage (a debuff's length, enemies' damage, Energy Shield leech, minion damage, a debuff
+  spreading), and `a_a0#2` is the same node's "+20% increased Spell Damage against enemies carrying your curse". The
+  other **77** passive spell damage increases are each the spell half of a pair.
+- **Three more, accepted under the same principle:** the enchantment "Spells deal 10%-20% bonus damage for each active
+  buff" (`Positive_Spells_deal_10_20_bonus_damage_for_each_active#1`), Mana Weaver's 6-piece "1% for every 100 maximum
+  mana" (`Positive_Mana_Weaver_6_Piece_Bonus_You_gain_an_aura_th#2`), and the random buff Mana Surge's line. The other
+  **41** enchantment spell damage increases are each the spell half of a pair; the random buff Tactical Advantage's is
+  too.
+
+### What it does to the Ritualist: WORKED ARITHMETIC, NOT A MODEL RUN
+
+No model in `sim/` applies spell damage to a hit (`sim/cataclysm_sim/player_damage.py` and `scoring.py` never read
+`spell_damage`), and the engine's own pricer cannot run outside the editor. So the engine's per-hit bracket is evaluated
+by hand for one stated character:
+
+- development, before #3019: `W x D + F x (1 + S + I)`
+- `a9e6e165e`, the implicit alone on the whole hit: `(W x D + F x (1 + S)) x (1 + I)`
+- now: `(W x D + F) x (1 + S + I)`
+
+`W` weapon damage, `D` the skill's percent / 100, `F` flat spell damage, `S` the Ritualist's standalone spell damage
+rows, `I` the Wand's implicit. **Assumptions:** level 100, so `F` = 10 + 1.5 x 99 = 158.5 (the Ritualist's class line in
+`game/Data/ClassStats.csv`, counted as `sim/cataclysm_sim/character.py`'s `Scaling.at` counts it); one Wand; every one
+of the 15 nodes at its maximum points; no attack damage increases, no "more" multipliers, no critical strikes, no
+pairs. `S` is 100% for the unconditional rows alone and 306% with every condition held at a stated reading: 75 Fervour
+held, 10 m to the target, 2 minions, 1,278 maximum mana. A +0 Wand is `W` 15 and `I` 7% (`Implicit1AtZero`,
+`Implicit2AtZero`); the top Wand is `W` 38 and `I` 18%. Per hit only: cast times, minions and per-second figures are not
+modelled, and whether Whisper of Madness's Debuff deals the Special slot's 150% is not established. The script is
+`ritualist_spell_hit.py` in the session's scratchpad, run as `python ritualist_spell_hit.py C:/wtd3`; it is not in the
+repository.
+
+```
+F (flat spell damage, level 100) = 158.5; standalone Ritualist rows: 15
+  S, unconditional nodes at max points: 100%
+  S, every node at max points, conditions held: 306%
++0 Wand (playtest): W=15, implicit 7%; unconditional nodes at max points (S=100%)
+  skill                                      development  a9e6e165e       now  now/dev
+  Foul Wake / Vesselstep (Movement 100%)           343.1      355.2     359.1    1.047
+  Whisper of Madness slot (Special 150%)           350.6      363.3     374.7    1.069
+  Malefice / Compel (Heavy 250%)                   365.6      379.3     405.7    1.110
+  Anathema (Ultimate 350%)                         380.6      395.4     436.8    1.148
++0 Wand (playtest): W=15, implicit 7%; every node at max points, conditions held (S=306%)
+  Foul Wake / Vesselstep (Movement 100%)           669.6      704.6     716.6    1.070
+  Whisper of Madness slot (Special 150%)           677.1      712.6     747.5    1.104
+  Malefice / Compel (Heavy 250%)                   692.1      728.7     809.5    1.170
+  Anathema (Ultimate 350%)                         707.1      744.7     871.4    1.232
+top Wand (stated implicits): W=38, implicit 18%; unconditional nodes at max points (S=100%)
+  Foul Wake / Vesselstep (Movement 100%)           383.5      418.9     428.4    1.117
+  Whisper of Madness slot (Special 150%)           402.5      441.3     469.8    1.167
+  Malefice / Compel (Heavy 250%)                   440.5      486.2     552.6    1.254
+  Anathema (Ultimate 350%)                         478.5      531.0     635.5    1.328
+top Wand (stated implicits): W=38, implicit 18%; every node at max points, conditions held (S=306%)
+  Foul Wake / Vesselstep (Movement 100%)           710.0      804.2     833.2    1.173
+  Whisper of Madness slot (Special 150%)           729.0      826.6     913.7    1.253
+  Malefice / Compel (Heavy 250%)                   767.0      871.4    1074.8    1.401
+  Anathema (Ultimate 350%)                         805.0      916.3    1236.0    1.535
+```
+
+A Ritualist's spell hit rises by 5% to 54% against development: most for a high-percent skill on a strong Wand with
+every condition held, because the flat spell damage dominates a Ritualist's hit and the increases now reach the
+weapon's part too.
+
+### The seven swings, and what they do to Pandemic and Whirlwind of Steel
+
+A spin's last repeat and its finish fall due at the same instant for every spinning row (each lasts a whole number of
+intervals, held by a Python test), and the engine's timer heap does not order two timers due together; when the finish
+ran first it cleared the repeat and the cast was a swing short. The existing test
+`Cataclysm.HitCancels.ASpinEndedFromOutsideMakesNoFurtherSwingAndNoFinalHitEvenWithTheEnginesTimerSweepOff` asserted
+only "at least seven swings, its final hit among them" for that reason. Now `Finish` makes the swing due at that instant
+when the repeat has not, so every cast is seven swings for a 3 s spin at 0.5 s. **Side effect, accepted:** Pandemic (3 s
+at 0.5 s) and Whirlwind of Steel (4 s at 0.5 s), whose rows state no figure and take the Ultimate's 400% a swing, now
+always make seven and nine swings, where they made six or seven and eight or nine.
+
+### Evidence
+
+1. Python, the narrow set at the first commit's tree (`a9e6e165e`): 217 files, every `tools/tests` and `sim/tests` file
+   naming the weapon skill table, the workbook, the War re-apply script or an edited C++ file, plus the files that glob
+   the source or the data: `4819 passed, 6 skipped in 686.01s`; the JUnit file agrees (4825 tests, 0 failures, 0
+   errors, 6 skipped). Ruff `All checks passed!`.
+2. Python, the narrow set at the follow-up's tree: 234 files, `1 failed, 5049 passed, 6 skipped in 562.36s` (JUnit: 5056
+   tests, 1 failure). The failure was `tools/tests/test_value_kinds_match_the_engine.py::test_the_parser_read_every_comparison_in_both_readers`:
+   the passive pairing compared the kind column with `ValueKind.Equals(`, which that parser counts as a reader of the
+   kind. Both pairings now use `Compare(..., IgnoreCase) == 0` (in `f5dfd2e75`). Then that file and the new one: `17
+   passed`; every file naming `CataclysmItem.cpp`, `CataclysmPassiveTree` or `ValueKind` (65 files): `2220 passed in
+   203.12s`. Ruff `All checks passed!`.
+3. Both re-apply scripts run with `--check` on the edited workbook write nothing (their positive control).
+
+The Unreal window follows, recorded with the pull request.
+
+**Not covered:** `Repeat`'s stop at the count cannot be reached by a test whose clock steps 0.05 s, shorter than the
+0.5 s interval; the enchantment rows' and the random buff lines' marks have no Unreal test (the passive rows' and the
+gear lines' do); `SkillHitWithNoTarget`'s new term has no test of its own; the Ritualist figures are arithmetic, not a
+measurement.
+
+---
+
+## 2026-12-02 — An Echo of the Past is drawn ghostly and partly see-through: a generated translucent material on every mesh slot (#3041)
+
+**Affects:** `tools/generate_ghost_material.py` (new; builds the material M_EchoGhost in the Effects folder, generated in the window);
+`ACataclysmEnemyCharacter::WearTheGhostLook` (`CataclysmEnemyCharacter.h` and `.cpp`); `ACataclysmDungeonGameMode::RaiseTheEchoes`.
+
+**The owner, 2026-12-02 (#3033, the look split into #3041):** echoes are "drawn at a ghostly, partly see-through opacity".
+
+**What changed.**
+
+- **A generated material**, unlit and translucent, flagged for skeletal meshes, with a `Tint` and an `Opacity`
+  parameter. It is generated rather than hand-made for the reason `M_TelegraphMarker` is: a `.uasset` cannot be
+  reviewed in a diff.
+- **Every slot of every mesh an echo carries** -- its body and any weapon or prop -- gets its own dynamic instance of
+  it when the echo is raised, as the Corrupted Stalker's copies are tinted. A weapon left opaque would float solid
+  beside a ghost.
+- If the material cannot be loaded the echo is drawn solid and one warning is logged: an echo that cannot be ghostly is
+  still an echo.
+
+**Judgements, the coordinating session's under the owner's delegation of unstated numbers, not read off another game:**
+
+- **Opacity 0.35 where the body faces the camera, rising to twice that at its silhouette** through a Fresnel term
+  (exponent 3). A flat opacity makes a body a uniform pale smear whose shape is hard to read; a brighter rim keeps the
+  creature's outline while its middle shows the floor behind it. That is the usual way a "spectral" look is built in a
+  real-time engine; the figures are this game's own.
+- **Unlit, a pale blue grey (sRGB B4C8DC)**, so an echo is the same colour in a dark room and a bright one and reads as
+  not a living creature. It loses the body's textures: an echo is a pale silhouette of the creature that died.
+
+**Tests:**
+
+- `Cataclysm.DungeonModifierEffects.TheGhostLookPutsTheGhostMaterialOnEverySlotBelowFullOpacity`, on the engine's
+  skeletal cube, which every checkout has
+- `Cataclysm.DungeonModifierEffects.AnEchoRaisedByTheFloorIsDrawnGhostly`, which checks in full in every checkout: an
+  echo always carries the stand-in cylinder body every creature is built with, so it has at least one slot
+- `tools/tests/test_echo_ghost_material.py`: the generator and the game name the same asset, parameters, opacity and
+  tint; the material is unlit, translucent and used with skeletal meshes; an echo is given the look when it is raised
+
+**Window ghost-w1, at 5c44d9e29:** M_EchoGhost generated; Unreal 6296 performed, 6296 succeeded, 67 partly skipped,
+910 saves, 0 left behind; one guard proof (the material never put on a slot) failed exactly the two tests above and
+passed restored. The owner has not seen it in play.
+
+---
+
 ## 2026-12-02 — The minions keep up with a player who uses movement skills: they walk at 1.5 times the player's measured travel speed, and while the player travels they fight only within 10 m of the player (#3039)
 
 **Affects:** `ACataclysmEnemyController::IsCommanderTravelling`, `CommanderTravelSpeedCmPerSecond`,

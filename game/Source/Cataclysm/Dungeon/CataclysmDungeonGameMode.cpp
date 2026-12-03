@@ -2764,7 +2764,7 @@ int32 ACataclysmDungeonGameMode::PopulateFloor()
 		Population.HowMany(ECataclysmDungeonCreature::Wraith),
 		Population.HowMany(ECataclysmDungeonCreature::Lich),
 		CurrentFloor->GetPlan().FloorCount(), Population.Wanted,
-		FCataclysmFloorPopulator::LeastCellsFromEntrance,
+		FCataclysmFloorPopulator::LeastCellsFromEntranceOn(CurrentFloor->GetPlan().Layout),
 		FloorBrief.bWaveWalksIn
 			? TEXT("one wave arriving around the outside")
 			: (FloorBrief.bOneWave
@@ -4584,6 +4584,8 @@ void ACataclysmDungeonGameMode::RaiseTheEchoes(const ACataclysmPlayerCharacter* 
 		Echo->bDiesUnpaid = true;
 		Echo->bRaisedByARule = true;
 		CreaturesRaisedByARule.Add(Echo);
+		// DRAWN GHOSTLY AND PARTLY SEE-THROUGH, issue #3041: the owner, 2026-12-02.
+		Echo->WearTheGhostLook();
 		FEchoStanding Standing;
 		Standing.Echo = Echo;
 		Standing.Which = Which;

@@ -1028,6 +1028,36 @@ public:
 	void SetGuideWalkSpeed(float CmPerSecond);
 
 	/**
+	 * Draws this creature as an Echo of the Past: ghostly and partly see-through. The owner, 2026-12-02 (issue #3041,
+	 * split from #3033): echoes are "drawn at a ghostly, partly see-through opacity".
+	 *
+	 * EVERY SLOT OF EVERY MESH IT CARRIES -- its body and any weapon or prop -- gets its own dynamic instance of
+	 * `GhostMaterialPath`, with `GhostTint` and `GhostOpacity` set, as the Corrupted Stalker's copies are tinted
+	 * (`ACataclysmCorruptedStalkerCharacter::WearTheCopiesTint`). A weapon left opaque would float solid beside a
+	 * ghost. The material is built by `tools/generate_ghost_material.py`.
+	 *
+	 * Returns how many slots it changed: nought when the material cannot be loaded, which is logged once, or when the
+	 * creature has no mesh with a slot, which a creature whose art is absent has not.
+	 */
+	int32 WearTheGhostLook();
+
+	/** Built by tools/generate_ghost_material.py: unlit, translucent, used with skeletal meshes. */
+	static const TCHAR* GhostMaterialPath;
+
+	/** The material's two parameters, named by that script. */
+	static const FName GhostTintParameter;
+	static const FName GhostOpacityParameter;
+
+	/** A pale blue grey, sRGB B4C8DC, set on every echo; the material's own default is the same. A judgement. */
+	static const FLinearColor GhostTint;
+
+	/**
+	 * How opaque an echo is where its surface faces the camera; its silhouette is drawn at twice this. A judgement:
+	 * enough to show the floor behind it, and the creature's shape still reads. The material's default is the same.
+	 */
+	static constexpr float GhostOpacity = 0.35f;
+
+	/**
 	 * Whether Echoes of the Past raised this creature as an echo of the last floor's dead, whom it moves in on, and how
 	 * close it comes. Issue #2740, the owner's ruling of 2026-11-18.
 	 *

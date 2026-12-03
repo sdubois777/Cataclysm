@@ -11,6 +11,7 @@
 #include "AbilitySystem/CataclysmResistanceAttributeSet.h"
 #include "AbilitySystem/CataclysmSkillEffects.h"
 #include "AbilitySystem/CataclysmSkillShape.h"
+#include "AbilitySystem/CataclysmSkillSlots.h"
 #include "AbilitySystem/CataclysmSkillTemplate.h"
 #include "AbilitySystem/CataclysmSkillTemplates.h"
 #include "AbilitySystem/CataclysmVitalAttributeSet.h"
@@ -35,6 +36,11 @@
  *   no damage either. `UCataclysmSkillTemplate::GetDamagePercent` answers nought for an aura stating no figure.
  *
  *   Living Pyre, #2875, "400% spread over 6 pulses (Recommended)": its row states 66.67% a pulse.
+ *
+ *   AND THE THREE SPINNING ULTIMATES, #3019, ruled by the coordinating session on 2026-12-02: Pyroclasm, Annihilator
+ *   and Bladestorm spread the same 400% over the whole cast as Living Pyre does, 57.14% a swing over seven swings.
+ *   They are Strikes and not auras; they are here because the rule they follow is Living Pyre's and because this
+ *   file reads the generated rows. Their tests are at the end, after Living Pyre's whole-cast control.
  *
  * WHY THE GENERATED ROWS AND NOT A ROW TYPED INTO THE TEST. Every older aura test grants the template with parameters
  * written in the test, so it proves the machinery and says nothing about what the sheet supplies; a radius of 10 m
@@ -400,6 +406,299 @@ bool FCataclysmAuraDamageLivingPyreRowTest::RunTest(const FString& Parameters)
 	Pyre->Pulse();
 	TestEqual(TEXT("and the next pulse is 8% hotter: 66.67 times 1.08, 72.0036"), BeforeTheHotter - Near.Health(),
 			  66.67f * 1.08f, 0.01f);
+	return true;
+}
+
+// ---------------------------------------------------------------------------
+// Issue #3019, ruled by the coordinating session on 2026-12-02: the three spinning Ultimates spread the Ultimate's 400%
+// over the whole cast, as Living Pyre does. Pyroclasm, Annihilator and Bladestorm spin for 3 s striking every 0.5 s, a
+// swing at the press and six after it (`UCataclysmStrikeSkill::RepeatsInTheSpin`), so their rows state 57.14% a swing:
+// seven come to 399.98. Until then each swing took the slot's 400%, about 3,100% a cast with Pyroclasm's closing hit.
+// The closing 300% that Pyroclasm's and Annihilator's sentences state is their own, and is kept: A JUDGEMENT, kept by
+// the coordinating session on 2026-12-02, which makes a cast about 700% for Pyroclasm and Annihilator and 400% for
+// Bladestorm, against Requiem's 375% to 500% (250%, 1% more for each Fervour spent, 50 to 100 Fervour on a 100-point
+// bar; at most 700%).
+//
+// THE CAST IS MEASURED, NOT ADDED UP. Each test spins the generated row's own spin -- its radius, duration, interval,
+// closing hit and Damage Percent -- on the clock, past its end, and reads the health one enemy 2 m away lost. THE
+// ROW'S RIDERS ARE LEFT OFF -- Pyroclasm's burn and burning ground, the bleed and the armour removed -- so the health
+// lost is the swings' alone; each rider has its own tests. Each test has its own world.
+//
+// THE SWING COUNT IS READ TOO. The last repeat and the finish fall due at the same instant, and until this issue the
+// engine's timer order decided whether the cast was six swings or seven; `UCataclysmStrikeSkill::Finish` now makes
+// the swing due at that instant if the repeat has not.
+// ---------------------------------------------------------------------------
+
+namespace CataclysmAuraDamageTest
+{
+	/** The generated Skill Slots table's Ultimate figure, or -1 when it holds no Ultimate row. */
+	float AuraDamageUltimateSlotPercent()
+	{
+		const FCataclysmSkillSlotNumbers Numbers =
+			UCataclysmSkillSlots::NumbersFor(UCataclysmSkillSlots::LoadGeneratedTable(), ECataclysmAbilitySlot::Ultimate);
+		return Numbers.bFound ? Numbers.DamagePercent : -1.0f;
+	}
+
+	/** What one spin of a generated row took from one enemy, and how it swung. */
+	struct FAuraDamageSpinOutcome
+	{
+		bool bGranted = false;
+		bool bUsed = false;
+		bool bEnded = false;
+		float Lost = 0.0f;
+		int32 SwingsMade = 0;
+		int32 SpinRepeatsMade = 0;
+		int32 RepeatsInTheSpin = 0;
+		/** The world seconds the clock was run for, read off the world before and after. */
+		float SecondsRun = 0.0f;
+	};
+
+	/**
+	 * The generated row granted to a fresh caster in its designed slot at level 100, stamped as a weapon's grant stamps
+	 * it, and spun once beside one enemy 2 m along +X with 10,000 health. THE SPIN AND NOTHING BESIDE IT: after the
+	 * stamp the parameters are written again from the row's own radius, duration, interval and closing hit, so no burn,
+	 * ground, bleed or armour removal adds to the health lost. The row's Damage Percent stays as the stamp left it. The
+	 * clock is run half a second past the spin's duration.
+	 */
+	FAuraDamageSpinOutcome AuraDamageSpinTheRow(UWorld* World, const FCataclysmWeaponSkill& Row)
+	{
+		FAuraDamageSpinOutcome Outcome;
+		if (Row.Shape != ECataclysmSkillShape::Strike)
+		{
+			return Outcome;
+		}
+		FAuraDamageFighter Caster(World, FVector::ZeroVector);
+		FAuraDamageFighter Near(World, FVector(2.0f * AuraDamageMetre, 0.0f, 0.0f));
+		Near.Set(UCataclysmVitalAttributeSet::GetMaxHealthAttribute(), 10000.0f);
+		Near.Set(UCataclysmVitalAttributeSet::GetHealthAttribute(), 10000.0f);
+		// THE ULTIMATE'S FERVOUR.
+		Caster.Set(UCataclysmClassResourceAttributeSet::GetMaxClassResourceAttribute(), 100.0f);
+		Caster.Set(UCataclysmClassResourceAttributeSet::GetClassResourceAttribute(), 100.0f);
+
+		const FGameplayAbilitySpecHandle Handle = Caster.AbilitySystem->GiveAbilityInSlot(
+			UCataclysmStrikeSkill::StaticClass(), UCataclysmWeaponSkills::DesignedSlotOf(Row), /*Level=*/100,
+			Caster.Actor);
+		FGameplayAbilitySpec* Spec =
+			Handle.IsValid() ? Caster.AbilitySystem->FindAbilitySpecFromHandle(Handle) : nullptr;
+		UCataclysmStrikeSkill* Spin = Spec ? Cast<UCataclysmStrikeSkill>(Spec->GetPrimaryInstance()) : nullptr;
+		if (!Spin)
+		{
+			return Outcome;
+		}
+		UCataclysmWeaponSkills::StampOnto(*Spin, Row);
+		FString Cell = FString::Printf(TEXT("Radius=%.2f; Angle=360; Duration=%.2f; Interval=%.2f"),
+									   Row.Params.RadiusCm / AuraDamageMetre, Row.Params.Duration, Row.Params.Interval);
+		if (Row.Params.FinalHitPercent > 0.0f)
+		{
+			Cell += FString::Printf(TEXT("; FinalHitPercent=%.2f"), Row.Params.FinalHitPercent);
+		}
+		Spin->Params = UCataclysmSkillShapes::ParseParams(Cell);
+		Outcome.bGranted = true;
+		Outcome.RepeatsInTheSpin = Spin->RepeatsInTheSpin();
+
+		const float Before = Near.Health();
+		Outcome.bUsed = Caster.AbilitySystem->TryActivateAbility(Handle, /*bAllowRemoteActivation=*/false);
+		const double ClockBefore = World->GetTimeSeconds();
+		CataclysmTestWorld::RunClock(World, Row.Params.Duration + 0.5f);
+		Outcome.SecondsRun = static_cast<float>(World->GetTimeSeconds() - ClockBefore);
+		Outcome.Lost = Before - Near.Health();
+		Outcome.SwingsMade = Spin->SwingsMade;
+		Outcome.SpinRepeatsMade = Spin->SpinRepeatsMade;
+		Outcome.bEnded = !Spin->IsActive();
+		return Outcome;
+	}
+}
+
+/**
+ * THE CONTROL: LIVING PYRE'S WHOLE CAST, UNCHANGED BY ISSUE #3019. Its row lasts 6 s and pulses every second, six
+ * pulses of 66.67%: 400.02, the Ultimate slot's 400 to within the rounding of its figure. A holder at the origin and one
+ * enemy 2 m along +X with 1,000 health; the six pulses are `Pulse` called by the test, with no blow taken between them,
+ * so none is hotter than the first.
+ */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmAuraDamageLivingPyreWholeCastTest,
+	"Cataclysm.AuraDamage.LivingPyresSixPulsesTogetherAreTheUltimatesFourHundred",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmAuraDamageLivingPyreWholeCastTest::RunTest(const FString& Parameters)
+{
+	using namespace CataclysmAuraDamageTest;
+
+	UWorld* World = UWorld::CreateWorld(EWorldType::Game, /*bInformEngineOfWorld=*/false);
+	ON_SCOPE_EXIT { World->DestroyWorld(false); };
+	const CataclysmTestWorld::FScopedCritRoll NeverCritical(100.0f);
+
+	const FCataclysmWeaponSkill Row = AuraDamageRow(TEXT("Fist"), TEXT("Demonic"), ECataclysmAbilitySlot::Ultimate);
+	const float Ultimate = AuraDamageUltimateSlotPercent();
+	if (!TestEqual(TEXT("set-up: the Demonic Fist Ultimate row is Living Pyre"), Row.Name, FString(TEXT("Living Pyre")))
+		|| !TestEqual(TEXT("set-up: its row states 66.67% a pulse"), Row.DamagePercent, 66.67f, 0.001f)
+		|| !TestEqual(TEXT("set-up: it lasts 6 s"), Row.Params.Duration, 6.0f, 0.001f)
+		|| !TestEqual(TEXT("set-up: and pulses every second"), Row.Params.Interval, 1.0f, 0.001f)
+		|| !TestEqual(TEXT("set-up: the Ultimate slot's figure is 400"), Ultimate, 400.0f, 0.001f))
+	{
+		return false;
+	}
+	const int32 PulsesInTheCast = FMath::FloorToInt(Row.Params.Duration / Row.Params.Interval + 1.0e-3f);
+	TestEqual(TEXT("its cast is six pulses"), PulsesInTheCast, 6);
+
+	FAuraDamageFighter Holder(World, FVector::ZeroVector);
+	FAuraDamageFighter Near(World, FVector(2.0f * AuraDamageMetre, 0.0f, 0.0f));
+	Near.Set(UCataclysmVitalAttributeSet::GetMaxHealthAttribute(), 1000.0f);
+	Near.Set(UCataclysmVitalAttributeSet::GetHealthAttribute(), 1000.0f);
+	Holder.Set(UCataclysmClassResourceAttributeSet::GetMaxClassResourceAttribute(), 100.0f);
+	Holder.Set(UCataclysmClassResourceAttributeSet::GetClassResourceAttribute(), 100.0f);
+	UCataclysmAuraSkill* Pyre = AuraDamageActivatedFromTheRow(Holder, Row);
+	if (!TestNotNull(TEXT("set-up: the row is granted and lit"), Pyre))
+	{
+		return false;
+	}
+
+	const float Before = Near.Health();
+	for (int32 Index = 0; Index < PulsesInTheCast; ++Index)
+	{
+		Pyre->Pulse();
+	}
+	const float Lost = Before - Near.Health();
+	TestEqual(TEXT("its six pulses take 6 x 66.67 = 400.02 from a weapon dealing 100"), Lost, 6.0f * 66.67f, 0.05f);
+	TestEqual(TEXT("which is the Ultimate slot's 400 to within the rounding of 66.67"), Lost, Ultimate, 0.05f);
+	return true;
+}
+
+/**
+ * PYROCLASM'S WHOLE CAST, #3019. Seven swings of the row's 57.14% and its closing hit's own 300%: 399.98 + 300 =
+ * 699.98 from a weapon dealing 100, and the seven swings alone the Ultimate slot's 400 to within the rounding of
+ * 57.14. Before #3019 the row stated no figure and each swing took the slot's 400.
+ */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmAuraDamagePyroclasmWholeCastTest,
+	"Cataclysm.AuraDamage.PyroclasmsSevenSwingsTogetherAreTheUltimatesFourHundredBesideItsClosingThreeHundred",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmAuraDamagePyroclasmWholeCastTest::RunTest(const FString& Parameters)
+{
+	using namespace CataclysmAuraDamageTest;
+
+	UWorld* World = UWorld::CreateWorld(EWorldType::Game, /*bInformEngineOfWorld=*/false);
+	ON_SCOPE_EXIT { World->DestroyWorld(false); };
+	const CataclysmTestWorld::FScopedCritRoll NeverCritical(100.0f);
+
+	const FCataclysmWeaponSkill Row = AuraDamageRow(TEXT("Greataxe"), TEXT("Demonic"), ECataclysmAbilitySlot::Ultimate);
+	const float Ultimate = AuraDamageUltimateSlotPercent();
+	if (!TestEqual(TEXT("set-up: the Demonic Greataxe Ultimate row is Pyroclasm"), Row.Name, FString(TEXT("Pyroclasm")))
+		|| !TestEqual(TEXT("set-up: its row states 57.14% a swing. If -1, DT_WeaponSkills is older than the CSV"),
+					  Row.DamagePercent, 57.14f, 0.001f)
+		|| !TestEqual(TEXT("set-up: it spins for 3 s"), Row.Params.Duration, 3.0f, 0.001f)
+		|| !TestEqual(TEXT("set-up: swinging every 0.5 s"), Row.Params.Interval, 0.5f, 0.001f)
+		|| !TestEqual(TEXT("set-up: with its own closing 300%"), Row.Params.FinalHitPercent, 300.0f, 0.001f)
+		|| !TestEqual(TEXT("set-up: the Ultimate slot's figure is 400"), Ultimate, 400.0f, 0.001f))
+	{
+		return false;
+	}
+
+	const FAuraDamageSpinOutcome Spun = AuraDamageSpinTheRow(World, Row);
+	if (!TestTrue(TEXT("set-up: the row is granted as a Strike"), Spun.bGranted)
+		|| !TestTrue(TEXT("set-up: and spun"), Spun.bUsed))
+	{
+		return false;
+	}
+	TestTrue(FString::Printf(TEXT("the clock ran past the 3 s spin (%.2f s)"), Spun.SecondsRun), Spun.SecondsRun > 3.0f);
+	TestTrue(TEXT("the spin has ended by its own timer"), Spun.bEnded);
+	TestEqual(TEXT("a 3 s spin at 0.5 s makes six swings after its first"), Spun.RepeatsInTheSpin, 6);
+	TestEqual(TEXT("and made all six"), Spun.SpinRepeatsMade, 6);
+	TestEqual(TEXT("so seven swings and the closing hit, eight in all"), Spun.SwingsMade, 8);
+	TestEqual(TEXT("the cast takes 7 x 57.14 + 300 = 699.98"), Spun.Lost, 7.0f * 57.14f + 300.0f, 0.05f);
+	TestEqual(TEXT("its seven swings together are the Ultimate slot's 400, as Living Pyre's six pulses are"),
+			  Spun.Lost - Row.Params.FinalHitPercent, Ultimate, 0.05f);
+	return true;
+}
+
+/**
+ * ANNIHILATOR'S WHOLE CAST, #3019: Pyroclasm's shape on the War Greataxe, seven swings of 57.14% and its closing hit's
+ * own 300%, 699.98 from a weapon dealing 100.
+ */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmAuraDamageAnnihilatorWholeCastTest,
+	"Cataclysm.AuraDamage.AnnihilatorsSevenSwingsTogetherAreTheUltimatesFourHundredBesideItsClosingThreeHundred",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmAuraDamageAnnihilatorWholeCastTest::RunTest(const FString& Parameters)
+{
+	using namespace CataclysmAuraDamageTest;
+
+	UWorld* World = UWorld::CreateWorld(EWorldType::Game, /*bInformEngineOfWorld=*/false);
+	ON_SCOPE_EXIT { World->DestroyWorld(false); };
+	const CataclysmTestWorld::FScopedCritRoll NeverCritical(100.0f);
+
+	const FCataclysmWeaponSkill Row = AuraDamageRow(TEXT("Greataxe"), TEXT("War"), ECataclysmAbilitySlot::Ultimate);
+	const float Ultimate = AuraDamageUltimateSlotPercent();
+	if (!TestEqual(TEXT("set-up: the War Greataxe Ultimate row is Annihilator"), Row.Name,
+				   FString(TEXT("Annihilator")))
+		|| !TestEqual(TEXT("set-up: its row states 57.14% a swing. If -1, DT_WeaponSkills is older than the CSV"),
+					  Row.DamagePercent, 57.14f, 0.001f)
+		|| !TestEqual(TEXT("set-up: it spins for 3 s"), Row.Params.Duration, 3.0f, 0.001f)
+		|| !TestEqual(TEXT("set-up: swinging every 0.5 s"), Row.Params.Interval, 0.5f, 0.001f)
+		|| !TestEqual(TEXT("set-up: with its own closing 300%"), Row.Params.FinalHitPercent, 300.0f, 0.001f)
+		|| !TestEqual(TEXT("set-up: the Ultimate slot's figure is 400"), Ultimate, 400.0f, 0.001f))
+	{
+		return false;
+	}
+
+	const FAuraDamageSpinOutcome Spun = AuraDamageSpinTheRow(World, Row);
+	if (!TestTrue(TEXT("set-up: the row is granted as a Strike"), Spun.bGranted)
+		|| !TestTrue(TEXT("set-up: and spun"), Spun.bUsed))
+	{
+		return false;
+	}
+	TestTrue(FString::Printf(TEXT("the clock ran past the 3 s spin (%.2f s)"), Spun.SecondsRun), Spun.SecondsRun > 3.0f);
+	TestTrue(TEXT("the spin has ended by its own timer"), Spun.bEnded);
+	TestEqual(TEXT("a 3 s spin at 0.5 s makes six swings after its first"), Spun.RepeatsInTheSpin, 6);
+	TestEqual(TEXT("and made all six"), Spun.SpinRepeatsMade, 6);
+	TestEqual(TEXT("so seven swings and the closing hit, eight in all"), Spun.SwingsMade, 8);
+	TestEqual(TEXT("the cast takes 7 x 57.14 + 300 = 699.98"), Spun.Lost, 7.0f * 57.14f + 300.0f, 0.05f);
+	TestEqual(TEXT("its seven swings together are the Ultimate slot's 400, as Living Pyre's six pulses are"),
+			  Spun.Lost - Row.Params.FinalHitPercent, Ultimate, 0.05f);
+	return true;
+}
+
+/**
+ * BLADESTORM'S WHOLE CAST, #3019: seven strikes of 57.14% and no closing hit, 399.98 from a weapon dealing 100, the
+ * Ultimate slot's 400 to within the rounding of 57.14.
+ */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmAuraDamageBladestormWholeCastTest,
+	"Cataclysm.AuraDamage.BladestormsSevenStrikesTogetherAreTheUltimatesFourHundred",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmAuraDamageBladestormWholeCastTest::RunTest(const FString& Parameters)
+{
+	using namespace CataclysmAuraDamageTest;
+
+	UWorld* World = UWorld::CreateWorld(EWorldType::Game, /*bInformEngineOfWorld=*/false);
+	ON_SCOPE_EXIT { World->DestroyWorld(false); };
+	const CataclysmTestWorld::FScopedCritRoll NeverCritical(100.0f);
+
+	const FCataclysmWeaponSkill Row = AuraDamageRow(TEXT("Sword"), TEXT("War"), ECataclysmAbilitySlot::Ultimate);
+	const float Ultimate = AuraDamageUltimateSlotPercent();
+	if (!TestEqual(TEXT("set-up: the War Sword Ultimate row is Bladestorm"), Row.Name, FString(TEXT("Bladestorm")))
+		|| !TestEqual(TEXT("set-up: its row states 57.14% a strike. If -1, DT_WeaponSkills is older than the CSV"),
+					  Row.DamagePercent, 57.14f, 0.001f)
+		|| !TestEqual(TEXT("set-up: it spins for 3 s"), Row.Params.Duration, 3.0f, 0.001f)
+		|| !TestEqual(TEXT("set-up: striking every 0.5 s"), Row.Params.Interval, 0.5f, 0.001f)
+		|| !TestEqual(TEXT("set-up: with no closing hit"), Row.Params.FinalHitPercent, 0.0f, 0.001f)
+		|| !TestEqual(TEXT("set-up: the Ultimate slot's figure is 400"), Ultimate, 400.0f, 0.001f))
+	{
+		return false;
+	}
+
+	const FAuraDamageSpinOutcome Spun = AuraDamageSpinTheRow(World, Row);
+	if (!TestTrue(TEXT("set-up: the row is granted as a Strike"), Spun.bGranted)
+		|| !TestTrue(TEXT("set-up: and spun"), Spun.bUsed))
+	{
+		return false;
+	}
+	TestTrue(FString::Printf(TEXT("the clock ran past the 3 s spin (%.2f s)"), Spun.SecondsRun), Spun.SecondsRun > 3.0f);
+	TestTrue(TEXT("the spin has ended by its own timer"), Spun.bEnded);
+	TestEqual(TEXT("a 3 s spin at 0.5 s makes six strikes after its first"), Spun.RepeatsInTheSpin, 6);
+	TestEqual(TEXT("and made all six"), Spun.SpinRepeatsMade, 6);
+	TestEqual(TEXT("so seven strikes in all"), Spun.SwingsMade, 7);
+	TestEqual(TEXT("the cast takes 7 x 57.14 = 399.98"), Spun.Lost, 7.0f * 57.14f, 0.05f);
+	TestEqual(TEXT("which is the Ultimate slot's 400, as Living Pyre's six pulses are"), Spun.Lost, Ultimate, 0.05f);
 	return true;
 }
 
