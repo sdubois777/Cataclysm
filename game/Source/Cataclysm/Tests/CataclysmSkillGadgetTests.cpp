@@ -734,10 +734,15 @@ CATACLYSM_TEST(FCataclysmSkillGadgetCastsTest,
 	TestEqual(TEXT("the enemy beyond the reach is still untouched"), GadgetTestHealthOf(Far), 50000.0f, 0.001f);
 	TestEqual(TEXT("and the cast was not the gadget's own blow"), Gadget->AttacksMade, 0);
 
-	// ONCE PER ITS CLOCK: the Heavy slot's 1.5 s, the row stating none.
-	const float Base = UCataclysmSkillSlots::NumbersFor(
-		UCataclysmSkillSlots::LoadGeneratedTable(), ECataclysmAbilitySlot::Heavy).Cooldown;
-	TestEqual(TEXT("the clock is the Heavy slot's cooldown"), GadgetTestClockLength(Gadget), Base, 0.001f);
+	// ONCE PER ITS CLOCK: Searing Lash's own cooldown. It stated none and took the Heavy slot's 1.5 s until 2026-12-03,
+	// when every weapon skill came to state its own (`tools/skill_costs.py`); read from the row, so a re-priced row
+	// moves the clock and this with it.
+	const float Base = Lash.Cooldown;
+	if (!TestTrue(*FString::Printf(TEXT("set-up: Searing Lash states its own cooldown: %.2f"), Base), Base > 0.1f))
+	{
+		return false;
+	}
+	TestEqual(TEXT("the clock is the skill's own cooldown"), GadgetTestClockLength(Gadget), Base, 0.001f);
 	GadgetTestPass(World, Base - 0.1f);
 	GadgetTestStep(Gadget);
 	TestEqual(TEXT("a tenth of a second short of the clock, nothing"), Gadget->SkillGadgetCastsMade, 1);
@@ -768,8 +773,12 @@ CATACLYSM_TEST(FCataclysmSkillGadgetClockTest,
 	{
 		return false;
 	}
-	const float Base = UCataclysmSkillSlots::NumbersFor(
-		UCataclysmSkillSlots::LoadGeneratedTable(), ECataclysmAbilitySlot::Heavy).Cooldown;
+	// SEARING LASH'S OWN COOLDOWN, which it states since 2026-12-03; until then the Heavy slot's.
+	const float Base = Lash.Cooldown;
+	if (!TestTrue(*FString::Printf(TEXT("set-up: Searing Lash states its own cooldown: %.2f"), Base), Base > 0.1f))
+	{
+		return false;
+	}
 	FGadgetTestRow Reduction;
 	Reduction.Stat = FName(TEXT("cooldown_reduction"));
 	Reduction.Value = 50.0f;
@@ -859,8 +868,8 @@ CATACLYSM_TEST(FCataclysmSkillGadgetManaWeaverTest,
 	TestTrue(TEXT("control: Mana Weaver's ten-piece flag holds for the player's own Ultimate"),
 		HeldUltimate->UltimateCostDoublesByARow(Rig.System));
 
-	const float Base = UCataclysmSkillSlots::NumbersFor(
-		UCataclysmSkillSlots::LoadGeneratedTable(), ECataclysmAbilitySlot::Ultimate).Cooldown;
+	// THE GATHERING'S OWN COOLDOWN, which it states since 2026-12-03; until then the Ultimate slot's 20 s.
+	const float Base = Gathering.Cooldown;
 	const FVector At(0.0f, 30.0f * M, 0.0f);
 	ACataclysmMinion* Gadget = GadgetTestPlace(*this, Rig, ECataclysmAbilitySlot::Ultimate, At);
 	ACataclysmEnemyCharacter* Near = GadgetTestEnemy(World, At + FVector(4.0f * M, 0.0f, 0.0f));
@@ -873,7 +882,7 @@ CATACLYSM_TEST(FCataclysmSkillGadgetManaWeaverTest,
 	{
 		return false;
 	}
-	TestTrue(*FString::Printf(TEXT("the Ultimate gadget's clock is the Ultimate slot's %.1f s and not nought: %.3f"),
+	TestTrue(*FString::Printf(TEXT("the Ultimate gadget's clock is the skill's own %.1f s and not nought: %.3f"),
 							  Base, GadgetTestClockLength(Gadget)),
 		Base > 0.0f && FMath::IsNearlyEqual(GadgetTestClockLength(Gadget), Base, 0.001f));
 	GadgetTestPass(World, Base - 0.1f);
