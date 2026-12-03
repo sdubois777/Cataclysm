@@ -2,6 +2,89 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-03 — Necrotic Ground makes the whole floor fog from its first beat: the player is always cut and burned, every creature that can move regenerates, and one fog the floor owns is drawn over it (#3026)
+
+**Affects:** `game/Source/Cataclysm/Dungeon/CataclysmDungeonModifierEffects.h` and `.cpp` (the dungeon rules'
+figures: the patch cadence, cap, size, spread and first reach removed with `NecroticGroundPatchIsDue`; the fog's
+drawing figures added; Infection Bloom's and Quarantine Breach's patch figures re-homed to `InfernalRainRadiusCm`,
+their values unchanged), `game/Source/Cataclysm/Dungeon/CataclysmDungeonGameMode.h` and `.cpp` (`StepNecroticGround`,
+the floor panel's line, the floor reset, `NecroticGroundFogNow` in place of
+`ANecroticPatchHereWouldReachACreatureThatCannotMove`), `game/Source/Cataclysm/Character/CataclysmEnemyModifiers.h`
+(a comment that named the patch cadence), `game/Source/Cataclysm/Tests/CataclysmDungeonModifierEffectsTests.cpp` (the
+automation tests for these rules) and `tools/tests/test_dungeon_modifier_rules_are_the_rows.py` (the Python checks
+that hold each rule to its design row). Issue [#3026](https://github.com/sdubois777/Cataclysm/issues/3026).
+**Supersedes the patches** of "2026-09-17 — Necrotic Ground spreads a fog that halves the healing of a player standing
+in it, heals the creatures in it, and burns the player once a second however many patches cover them": the cadence of
+five seconds, the cap of twelve, the patch of three metres, the first patch near the player, and "N of 12" on the
+panel. Its healing cut, its regeneration and its burn stand. **Keeps the rule of** "2026-10-24 — A creature that
+cannot move is given a light under Shadowy Enemies, and Necrotic Ground puts no patch over one (#2334)" in a new
+form: no patch is placed anywhere now, and the fog does not heal a creature that cannot move.
+
+### The owner's report, verbatim (2026-12-02)
+
+"Necrotic Ground - idk what this one is doing, it looks like nothing. The entire floor should be covered in a
+necrotic fog, not some random spots here and there at the start."
+
+### The rulings (the coordinating session, 2026-12-02, under the owner's delegation of unstated numbers)
+
+1. The whole floor is fog from the floor's first beat. The player always has the healing cut and the burn of 1% of
+   maximum health a second. The patches, their timer and "N of 12" go. Issue #2334 is kept: a creature that cannot
+   move does not regenerate.
+2. Creature regeneration stays at 10% a second, in one named constant, and is logged. The owner is being asked
+   whether ten stands, so the tests read the constant and not a literal.
+3. Drawn as a floor-owned height fog in Death's colour from `game/Data/ElementVisuals.csv`, low and dense for the
+   top-down camera, destroyed when the floor clears. No new asset.
+4. A panel line saying what the fog does. The row's text stays as written.
+
+### What changes in play
+
+| What | Before | Now |
+|---|---|---|
+| Where the fog is | patches of 3 m, the first 5 s into the floor within 12 m of the player, one more every 5 s, 12 at most | **the whole floor, from its first beat** |
+| The player's healing cut, 50 | while a patch covered them | **always on a floor with the row** |
+| The burn, 1% of maximum health a second | on the floor's once-a-second clock, if a patch covered them at that beat | **always, the first on the floor's first beat** |
+| A creature's regeneration, 10% of its maximum a second | while a patch covered it | **every creature on the player's other side that can move, wherever it stands** |
+| A creature that cannot move (a floor source) | no patch was placed over it | **the fog does not heal it** |
+| What is drawn | each patch as a ground zone in Death's colours | **one height fog the floor owns, in Death's colour, low and thick** |
+| The floor panel | "N of 12" | **"Necrotic fog: your healing -50%, you take 1% of max health a second; enemies regain 10% a second"** |
+| The log | nothing when a patch appeared | **one line when the floor's fog is drawn, with the three figures** |
+
+### Judgements of this change
+
+- **THE FOG IS AN `UExponentialHeightFogComponent` THE GAME MODE OWNS**, made on the floor's first beat with its base
+  at the player's feet. The ruling allowed it or a local fog volume. A height fog covers everything under it, which
+  is the whole floor with nothing to size, and `game/Content/Maps/L_Dungeon.umap` holds no height fog of its own
+  (searched for the class name: no match), so this one is the scene's only height fog and the renderer draws it.
+- **ITS LOOK IS A JUDGEMENT, AND IT IS UNVERIFIED ON SCREEN.** Density 2.0 at the floor, height falloff 2.0, opacity
+  at most 0.7, start distance 0, tinted with Death's primary colour as its inscattering colour. Meant as thick at a
+  creature's feet and thin by its head. The engine's default density is 0.02. No test world draws a frame, so how it
+  looks from the play camera is not checked here. The figures are `NecroticGroundFogDensity`,
+  `NecroticGroundFogHeightFalloff` and `NecroticGroundFogMostOpacity`, to be tuned from a look in the editor.
+- **THE FOG GOES AT THE TOP OF THE FLOOR RESET, WITH OR WITHOUT A PLAYER**, beside the zones the floor's rules placed
+  (issue #1925). The per-floor clocks reset only when a player stands, and a Horde wave shares its arena, so a fog
+  left there would cover a floor whose rules do not hold it.
+- **"EVERY CREATURE" IS RAVENOUS HOARD'S WALK**: each `ACataclysmEnemyCharacter` hostile to the player, which turns
+  away the dead and never reaches the player's minions.
+- **THE PANEL LINE NAMES THE FIGURES FROM THE CONSTANTS**, so it follows them if the owner moves the regeneration.
+- **THE ROW'S WORD "spreading" STAYS.** No pinned test forced a change. The Python check that read "a spreading
+  necrotic fog" now reads "the dungeon floor is covered", the words the whole-floor fog comes from.
+- **INFECTION BLOOM'S AND QUARANTINE BREACH'S PATCH SIZES** were declared as Necrotic Ground's patch, which this
+  change removes. Both now name `InfernalRainRadiusCm`, which Necrotic Ground's patch was; Infection Bloom's spread is
+  its own patch-width. No figure moved: 300 cm and 600 cm before and after.
+- **THE TEST OF ISSUE #2251** (`ANewPatchExactlyOnAnOldOneIsStillToldApartFromIt`) and its two helpers are deleted.
+  They told a new fog patch apart from an old one, and no fog patch exists now.
+
+### Not done here
+
+- **How the fog looks from the play camera.** A screenshot in a test window, or the owner's next play, says whether
+  the density and falloff need tuning.
+
+### Evidence
+
+(filled in from the runs)
+
+---
+
 ## 2026-12-02 — Demon Prince brings a prince from any kill the player makes, five in a hundred, with no ceiling a floor; the prince is named under its bar and its own death brings none (#3027)
 
 **Affects:** `game/Source/Cataclysm/Dungeon/CataclysmDungeonModifierEffects.h` and `.cpp` (the dungeon rules'

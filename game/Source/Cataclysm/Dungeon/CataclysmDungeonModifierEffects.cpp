@@ -2631,16 +2631,6 @@ bool UCataclysmDungeonModifierEffects::BloodAltarPulseIsDue(float SecondsSinceLa
 	return SecondsSinceLastPulse >= BloodAltarSecondsBetweenPulses;
 }
 
-bool UCataclysmDungeonModifierEffects::NecroticGroundPatchIsDue(
-	float SecondsSinceLastPatch, int32 PatchesAlive)
-{
-	if (PatchesAlive >= NecroticGroundMostPatches)
-	{
-		return false;
-	}
-	return SecondsSinceLastPatch >= NecroticGroundSecondsBetweenPatches;
-}
-
 float UCataclysmDungeonModifierEffects::NecroticGroundBurn(float MaximumHealth)
 {
 	if (MaximumHealth <= 0.0f)
