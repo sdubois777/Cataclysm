@@ -603,6 +603,11 @@ void UCataclysmItemModifiers::AccumulateInto(
 		Modifier.Bucket = Bucket;
 		Modifier.Source = Source;
 		Modifier.Value = Value;
+		// EVERY IMPLICIT AND AFFIX LINE IS A SENTENCE OF ITS OWN, so a `spell_damage` increase among them -- the Wand's
+		// and the Staff's implicits, the rolled "Increased spell damage" -- raises the whole hit of a spell. Issue #3019,
+		// ruled 2026-12-02. A hybrid's two halves name two stats, and no hybrid has a spell half
+		// (`tools/tests/test_spinning_ultimates_and_the_wands_spell_damage.py` holds that).
+		Modifier.bStandsAlone = true;
 		Totals.FindOrAdd(Stat).Add(Modifier);
 	};
 
@@ -1997,6 +2002,20 @@ int32 UCataclysmItemModifiers::AccumulateEnchantmentsInto(
 				Modifier.ScaleStep = 0.0f;
 				Modifier.ScaleMaxSteps = 0;
 			}
+
+			// A ROW STANDS ALONE UNLESS ITS ENCHANTMENT ALSO WRITES `attack_damage` IN THE SAME KIND. Issue #3019, ruled
+			// 2026-12-02: "increased damage" is written as an attack row and a spell row, and the spell half of that pair
+			// keeps raising the flat spell damage alone; a spell damage increase an enchantment states by itself -- "Spells
+			// deal 10%-20% bonus damage for each active buff", Mana Weaver's "1% for every 100 maximum mana" -- raises the
+			// whole hit of a spell. Read only for a `spell_damage` increase. ASKED OF THE ROWS GRANTED TOGETHER and of
+			// the same enchantment's name, since a held random buff's rows come here in one list.
+			Modifier.bStandsAlone = !Effects.ContainsByPredicate(
+				[Effect](const FCataclysmEnchantmentEffectRow* Other)
+				{
+					return Other && Other != Effect && Other->Enchantment == Effect->Enchantment
+						&& Other->Stat.Equals(UCataclysmItemModifiers::AttackDamageStat, ESearchCase::IgnoreCase)
+						&& Other->ValueKind.Compare(Effect->ValueKind, ESearchCase::IgnoreCase) == 0;
+				});
 			Totals.FindOrAdd(FName(*Effect->Stat)).Add(Modifier);
 			++Added;
 		}
