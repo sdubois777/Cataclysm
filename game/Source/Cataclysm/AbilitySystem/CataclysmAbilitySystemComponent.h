@@ -504,6 +504,39 @@ public:
 	float IncreasesForStat(FName Stat, const FGameplayTagContainer& Tags) const;
 
 	/**
+	 * Spell damage for one spell's blow, in the two parts `UCataclysmSkillEffects::ApplyHit` prices a spell from.
+	 * Issue #3019, ruled by the coordinating session on 2026-12-02: "'increased spell damage' raises the WHOLE spell hit
+	 * wherever it stands ALONE". Until then every increase on the stat multiplied the flat spell damage alone -- which
+	 * only the Ritualist's class line supplies, so for every other class the Wand's implicit was worth nothing.
+	 *
+	 * `OutAdded` is the spell damage added to the hit beside the weapon's part: the line's figure, asked as
+	 * `StatForSkill` asks it with the same facts, with the rows that raise the whole hit left out of it.
+	 * `OutWholeHitIncreases` is those rows' increases, A FRACTION, which join the blow's increases bucket, so they raise
+	 * the weapon's part and the added spell damage both, once.
+	 *
+	 * THE ROWS THAT RAISE THE WHOLE HIT ARE THE INCREASES THAT STAND ALONE (`RaisesAWholeSpellHit`, reading
+	 * `FCataclysmStatModifier::bStandsAlone`): the Wand's and the Staff's implicits, the rolled affix "Increased spell
+	 * damage", the Ritualist's spell damage nodes, and an enchantment or random buff stating spell damage alone. NOT THE
+	 * SPELL HALF OF A PAIR. "Increased damage" on a passive node, an enchantment, the empire tree or a buff is written as
+	 * two rows, one on `attack_damage` and one on `spell_damage` (ruled 2026-08-25), and the `attack_damage` one already
+	 * reaches the whole hit; taking the `spell_damage` one there too would count the sentence twice on every spell, so
+	 * it keeps multiplying the added spell damage alone.
+	 *
+	 * NOTHING RECORDED MEANS THE CALLER'S FIGURE AND NO WHOLE-HIT INCREASE, for the reason `StatForSkill` returns its
+	 * fallback. A REMOVED STAT ADDS NOTHING AND RAISES NOTHING.
+	 */
+	void SpellDamagePartsForSkill(const FGameplayTagContainer& SkillTags, float Fallback,
+								  float SkillHealthCostPercent, float TargetDistanceMetres, bool bTargetIsStaggered,
+								  const AActor* Target, int32 EnemiesStruckTogether, float MetresCharged,
+								  float ChargeRangeMetres, float& OutAdded, float& OutWholeHitIncreases) const;
+
+	/**
+	 * Whether a `spell_damage` row raises a spell's whole hit rather than its added spell damage: an increase whose
+	 * writer marked it as standing alone. See above.
+	 */
+	static bool RaisesAWholeSpellHit(const FCataclysmStatModifier& Row);
+
+	/**
 	 * A stat's whole multiplier, `(1 + increases) * more`, judged against the
 	 * character being struck. Issue #1515, for minion damage.
 	 *

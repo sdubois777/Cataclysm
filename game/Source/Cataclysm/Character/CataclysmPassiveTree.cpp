@@ -1189,9 +1189,11 @@ int32 UCataclysmPassiveTree::AccumulateInto(
 	const UDataTable* EffectTable, const TArray<FName>& DamageTypes)
 {
 	int32 Added = 0;
+	// EVERY ROW BY ITS NODE, FOR TELLING A SENTENCE OF ITS OWN FROM HALF OF A PAIR. Issue #3019; see below.
+	const TMap<FName, TArray<const FCataclysmPassiveEffectRow*>> RowsOfEachNode = EffectsByNode(EffectTable);
 	ForEachCountedPassiveEffectRow(
 		Allocation, NodeTable, EffectTable, DamageTypes,
-		[&Totals, &Added](const FCataclysmPassiveEffectRow& Row, FName, int32 Paid)
+		[&Totals, &Added, &RowsOfEachNode](const FCataclysmPassiveEffectRow& Row, FName, int32 Paid)
 		{
 			const FCataclysmPassiveEffectRow* Effect = &Row;
 
@@ -1231,6 +1233,22 @@ int32 UCataclysmPassiveTree::AccumulateInto(
 			else
 			{
 				Modifier.Bucket = ECataclysmStatBucket::Increased;
+			}
+
+			// A ROW STANDS ALONE UNLESS ITS NODE, IN THE SAME OPTION, ALSO WRITES `attack_damage` IN THE SAME KIND. Issue
+			// #3019, ruled 2026-12-02: "'increased spell damage' raises the WHOLE spell hit wherever it stands ALONE".
+			// A node's "increased damage" is written as an attack row and a spell row (ruled 2026-08-25), and the spell
+			// half of that pair keeps raising the flat spell damage alone; a node stating spell damage by itself -- the
+			// Ritualist's fifteen -- raises the whole hit of a spell. Read only for a `spell_damage` increase.
+			{
+				const TArray<const FCataclysmPassiveEffectRow*>* Siblings = RowsOfEachNode.Find(FName(*Effect->Node));
+				Modifier.bStandsAlone = !(Siblings && Siblings->ContainsByPredicate(
+					[Effect](const FCataclysmPassiveEffectRow* Other)
+					{
+						return Other && Other != Effect && Other->Option == Effect->Option
+							&& Other->Stat.Equals(TEXT("attack_damage"), ESearchCase::IgnoreCase)
+							&& Other->ValueKind.Compare(Effect->ValueKind, ESearchCase::IgnoreCase) == 0;
+					}));
 			}
 
 			for (const FString& Tag : SplitTags(Effect->RequiredTags))
