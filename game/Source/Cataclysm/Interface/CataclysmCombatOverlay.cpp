@@ -41,6 +41,8 @@
 #include "Character/CataclysmEnemyModifiers.h"
 #include "Character/CataclysmEnemyCharacter.h"
 #include "Character/CataclysmPlayerCharacter.h"
+#include "Character/CataclysmPassiveTree.h"
+#include "Player/CataclysmPlayerState.h"
 #include "AbilitySystemComponent.h"
 #include "AbilitySystemGlobals.h"
 #include "Engine/World.h"
@@ -1364,7 +1366,8 @@ namespace CataclysmAbsorbPopup
 }
 
 TArray<FString> UCataclysmCombatOverlay::AbsorbPopupLinesFor(float Absorb, float LeechPart, float LeechCapPercent,
-															  float MaxHealth, float LeechDecayPercentPerSecond)
+															  float MaxHealth, float LeechDecayPercentPerSecond,
+															  const FString& LeechSource)
 {
 	TArray<FString> Lines;
 	if (Absorb <= 0.0f)
@@ -1378,10 +1381,11 @@ TArray<FString> UCataclysmCombatOverlay::AbsorbPopupLinesFor(float Absorb, float
 	{
 		// ITS CAP, WHEN ONE IS KNOWN: the largest row's per cent of the whole maximum health, as `NoteLeechHealed` caps it.
 		const float Cap = MaxHealth * LeechCapPercent / 100.0f;
+		const FString Source = LeechSource.IsEmpty() ? FString(TEXT("your passive tree")) : LeechSource;
 		Lines.Add(LeechCapPercent > 0.0f && MaxHealth > 0.0f
-			? FString::Printf(TEXT("Overleech from your passive tree: %d of at most %d (%s of maximum health)"),
+			? FString::Printf(TEXT("Overleech from %s: %d of at most %d (%s of maximum health)"), *Source,
 							  FigureFor(Leech), FigureFor(Cap), *CataclysmAbsorbPopup::PercentText(LeechCapPercent))
-			: FString::Printf(TEXT("Overleech from your passive tree: %d"), FigureFor(Leech)));
+			: FString::Printf(TEXT("Overleech from %s: %d"), *Source, FigureFor(Leech)));
 		if (LeechDecayPercentPerSecond > 0.0f)
 		{
 			// "NOT LEECHING" IS NO LEECH PAYMENT IN THE LAST SECOND, as `DecayLeechAbsorb` reads it.
@@ -1391,7 +1395,7 @@ TArray<FString> UCataclysmCombatOverlay::AbsorbPopupLinesFor(float Absorb, float
 	}
 	if (Rest >= AbsorbPartFloor || Lines.IsEmpty())
 	{
-		Lines.Add(FString::Printf(TEXT("Absorb from overheal or a timed shield: %d"),
+		Lines.Add(FString::Printf(TEXT("Absorb from your enchantments (overheal or a timed shield): %d"),
 								  FigureFor(Lines.IsEmpty() ? Absorb : Rest)));
 	}
 
@@ -1399,6 +1403,26 @@ TArray<FString> UCataclysmCombatOverlay::AbsorbPopupLinesFor(float Absorb, float
 	// mana of step 7, the energy shield of step 8 and health.
 	Lines.Add(TEXT("Damage takes it first, before energy shield and health"));
 	return Lines;
+}
+
+FString UCataclysmCombatOverlay::LeechAbsorbSourceOf(const AActor* Actor)
+{
+	const APawn* Pawn = Cast<APawn>(Actor);
+	const ACataclysmPlayerState* State = Pawn ? Pawn->GetPlayerState<ACataclysmPlayerState>() : nullptr;
+	const UCataclysmAbilitySystemComponent* Absorbing =
+		Cast<UCataclysmAbilitySystemComponent>(UCataclysmTargeting::AbilitySystemOf(Actor));
+	if (!State || !Absorbing)
+	{
+		return FString();
+	}
+	float Value = 0.0f;
+	const FString Source = UCataclysmPassiveTree::LargestRowSourceFor(
+		State->GetPassiveAllocation(), UCataclysmPassiveTree::LoadNodeTable(), UCataclysmPassiveTree::LoadEffectTable(),
+		State->CarriedDamageTypes(), FString(UCataclysmAbilitySystemComponent::LeechOverhealAbsorbCapStat), Value);
+	// ONLY A ROW THAT GRANTS THE CAP HELD. `RefreshAttributes` counts a reduced allocation when gear that paid for
+	// points is off, so the allocation's largest row can be one the ability system does not hold.
+	const float Held = Absorbing->LargestOfItsRows(FName(UCataclysmAbilitySystemComponent::LeechOverhealAbsorbCapStat));
+	return !Source.IsEmpty() && FMath::IsNearlyEqual(Value, Held, 0.01f) ? Source : FString();
 }
 
 TArray<FString> UCataclysmCombatOverlay::AbsorbPopupLinesOf(const AActor* Actor)
@@ -1415,7 +1439,8 @@ TArray<FString> UCataclysmCombatOverlay::AbsorbPopupLinesOf(const AActor* Actor)
 	return AbsorbPopupLinesFor(
 		TemporaryAbsorbOf(Actor), LeechAbsorbOf(Actor),
 		Absorbing->LargestOfItsRows(FName(UCataclysmAbilitySystemComponent::LeechOverhealAbsorbCapStat)), MaxHealth,
-		Absorbing->LargestOfItsRows(FName(UCataclysmAbilitySystemComponent::LeechOverhealAbsorbDecayStat)));
+		Absorbing->LargestOfItsRows(FName(UCataclysmAbilitySystemComponent::LeechOverhealAbsorbDecayStat)),
+		LeechAbsorbOf(Actor) >= AbsorbPartFloor ? LeechAbsorbSourceOf(Actor) : FString());
 }
 
 bool UCataclysmCombatOverlay::IsOverBar(const FVector2D& Point, float Left, float Top, float Width, float Height)

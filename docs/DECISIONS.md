@@ -5,7 +5,8 @@ Decisions made outside the Google Drive documents, newest first.
 ## 2026-12-03 — The shield bar names the leech part of its absorb "overleech", and the cursor on the bar says where each part comes from (#3035)
 
 **Affects:** `game/Source/Cataclysm/Interface/CataclysmCombatOverlay.h` and `.cpp` (`ShieldBarTextFor` takes the
-leech part; `LeechAbsorbOf`, `AbsorbPopupLinesFor`, `AbsorbPopupLinesOf` and `IsOverBar`, new);
+leech part; `LeechAbsorbOf`, `AbsorbPopupLinesFor`, `LeechAbsorbSourceOf`, `AbsorbPopupLinesOf` and `IsOverBar`, new);
+`game/Source/Cataclysm/Character/CataclysmPassiveTree.h` and `.cpp` (`LargestRowSourceFor`, new);
 `game/Source/Cataclysm/Interface/CataclysmHUD.h` and `.cpp` (`DrawPopupLinesAbove`, the skill box's pop-up drawing
 made callable by any caller; the shield bar passes the leech part and draws the pop-up while the cursor is on it);
 `game/Source/Cataclysm/Tests/CataclysmShieldBarAbsorbTests.cpp`, new; `docs/Cataclysm_GDD_v2.md`, "HUD Elements".
@@ -29,9 +30,16 @@ shield"). The leech part was already counted on its own (`LeechAbsorbHeld`), so 
 
 - The word is "overleech", the issue's own example. **A judgement.** The rest keeps "absorb".
 - The overheal part and the timed grant's part share one figure and nothing records which added what, so the pop-up
-  does not split them: it says "Absorb from overheal or a timed shield".
-- The leech part is named "from your passive tree" and not by its node: a stat row (`FCataclysmStatModifier`) carries
-  no node name.
+  does not split them. Only enchantment rows grant either, so it says "Absorb from your enchantments (overheal or a
+  timed shield)". **It does not name the rows**: a worn row's modifier carries no row name and the timed grant is a
+  pool action, so naming them would take a walk over the worn items' enchantments that this change does not add.
+- The leech part is named by the node or capstone option whose row grants the cap the character holds: "Overleech from
+  Open Wounds", "Overleech from Eternal Hunger". A stat row (`FCataclysmStatModifier`) carries no node name, so
+  `UCataclysmPassiveTree::LargestRowSourceFor` walks the player state's allocation over the runtime tables
+  (`LoadNodeTable`, `LoadEffectTable`) with the same choices `AccumulateInto` makes -- a dormant tree, an option not
+  taken and a threshold not reached count nothing -- and takes the largest row, as `NoteLeechHealed` does. The name is
+  used only when that row's value is the cap the ability system holds; otherwise, and for a character with no player
+  state, the line says "from your passive tree".
 - The order the pop-up states is the damage path's, read in `UCataclysmDamageCalculation::Resolve`: step 6b takes the
   temporary absorb before every pool, before the mana of step 7 (damage over time on a character with the row that
   says so), the energy shield of step 8 and health. So the line reads "Damage takes it first, before energy shield and

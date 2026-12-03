@@ -1048,14 +1048,27 @@ public:
 	 * The lines of the pop-up over the shield bar while an absorb is held: each part, where it comes from, and the
 	 * order damage takes it in. Issue #3035. Empty with nothing held.
 	 *
-	 * THE LEECH PART, "Overleech from your passive tree", with its cap (`LeechCapPercent` of `MaxHealth`) and, when it
-	 * decays, its decay. NAMED BY THE TREE AND NOT THE NODE: a stat row carries no node name (`FCataclysmStatModifier`),
-	 * ruled 2026-12-03. THE REST, "Absorb from overheal or a timed shield": those two share one figure and nothing
-	 * records which added what, so it is not split. THE ORDER is `UCataclysmDamageCalculation::Resolve`'s, step 6b:
-	 * the absorb is taken before every pool, so before energy shield and health.
+	 * THE LEECH PART, "Overleech from <LeechSource>", with its cap (`LeechCapPercent` of `MaxHealth`) and, when it
+	 * decays, its decay. `LeechSource` is the node or capstone option granting the cap (`LeechAbsorbSourceOf`); empty
+	 * reads "your passive tree". THE REST, "Absorb from your enchantments (overheal or a timed shield)": only
+	 * enchantment rows grant those two, they share one figure and nothing records which row added what, so it is
+	 * neither split nor named by row. THE ORDER is `UCataclysmDamageCalculation::Resolve`'s, step 6b: the absorb is
+	 * taken before every pool, so before energy shield and health.
 	 */
 	static TArray<FString> AbsorbPopupLinesFor(float Absorb, float LeechPart, float LeechCapPercent, float MaxHealth,
-											   float LeechDecayPercentPerSecond);
+											   float LeechDecayPercentPerSecond,
+											   const FString& LeechSource = FString());
+
+	/**
+	 * The node or capstone option granting this actor's overleech cap: "Open Wounds", "Eternal Hunger". Issue #3035.
+	 *
+	 * READ FROM THE RUNTIME TABLES (`UCataclysmPassiveTree::LoadNodeTable`, `LoadEffectTable`) with the player state's
+	 * allocation and carried damage types, through `UCataclysmPassiveTree::LargestRowSourceFor`. EMPTY, so the pop-up
+	 * says "your passive tree", for an actor with no player state, no counted row, or a counted row whose value is not
+	 * the cap the ability system holds -- a cap granted some other way, or points gear no longer pays for -- so the
+	 * name it gives is never one that does not grant the figure shown beside it.
+	 */
+	static FString LeechAbsorbSourceOf(const AActor* Actor);
 
 	/** `AbsorbPopupLinesFor` with this actor's own figures. Empty for an actor holding no absorb. */
 	static TArray<FString> AbsorbPopupLinesOf(const AActor* Actor);

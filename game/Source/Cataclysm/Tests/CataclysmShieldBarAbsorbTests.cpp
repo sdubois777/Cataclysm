@@ -14,11 +14,16 @@
 #include "AbilitySystem/CataclysmVitalAttributeSet.h"
 #include "Interface/CataclysmCombatOverlay.h"
 #include "Interface/CataclysmHUD.h"
+#include "Character/CataclysmPassiveTree.h"
+#include "Character/CataclysmPlayerCharacter.h"
+#include "Items/CataclysmEquipmentComponent.h"
+#include "Player/CataclysmPlayerState.h"
 #include "Tests/CataclysmTestWorld.h"
 #include "Engine/Engine.h"
 #include "Engine/Font.h"
 #include "Engine/World.h"
 #include "GameFramework/Actor.h"
+#include "GameFramework/PlayerController.h"
 #include "GameplayTagContainer.h"
 #include "Misc/ScopeExit.h"
 
@@ -154,16 +159,19 @@ CATACLYSM_SHIELD_BAR_TEST(FCataclysmShieldBarAbsorbPopupLinesTest,
 			  Joined(FOverlay::AbsorbPopupLinesFor(1084.0f, 1084.0f, 30.0f, 3802.0f, 1.0f)), Joined({Leech, Decay, Order}));
 	TestEqual(TEXT("**both: the leech part, its decay, the rest, and the order**"),
 			  Joined(FOverlay::AbsorbPopupLinesFor(1284.0f, 1084.0f, 30.0f, 3802.0f, 1.0f)),
-			  Joined({Leech, Decay, FString(TEXT("Absorb from overheal or a timed shield: 200")), Order}));
+			  Joined({Leech, Decay, FString(TEXT("Absorb from your enchantments (overheal or a timed shield): 200")), Order}));
 	TestEqual(TEXT("**no leech: the rest alone, and the order**"),
 			  Joined(FOverlay::AbsorbPopupLinesFor(200.0f, 0.0f, 0.0f, 3802.0f, 0.0f)),
-			  Joined({FString(TEXT("Absorb from overheal or a timed shield: 200")), Order}));
+			  Joined({FString(TEXT("Absorb from your enchantments (overheal or a timed shield): 200")), Order}));
 	TestEqual(TEXT("**a leech part with no cap known says its figure alone, and no decay when there is none**"),
 			  Joined(FOverlay::AbsorbPopupLinesFor(1084.0f, 1084.0f, 0.0f, 3802.0f, 0.0f)),
 			  Joined({FString(TEXT("Overleech from your passive tree: 1084")), Order}));
 	TestEqual(TEXT("**a cap that is not whole is written to one decimal**"),
 			  FOverlay::AbsorbPopupLinesFor(10.0f, 10.0f, 12.5f, 1000.0f, 0.0f)[0],
 			  FString(TEXT("Overleech from your passive tree: 10 of at most 125 (12.5% of maximum health)")));
+	TestEqual(TEXT("**a source named by the lookup takes the place of the tree**"),
+			  FOverlay::AbsorbPopupLinesFor(1084.0f, 1084.0f, 100.0f, 3802.0f, 1.0f, TEXT("Eternal Hunger"))[0],
+			  FString(TEXT("Overleech from Eternal Hunger: 1084 of at most 3802 (100% of maximum health)")));
 	TestEqual(TEXT("CONTROL: nothing held, no pop-up"), FOverlay::AbsorbPopupLinesFor(0.0f, 0.0f, 30.0f, 3802.0f, 1.0f).Num(),
 			  0);
 	return true;
@@ -199,6 +207,7 @@ CATACLYSM_SHIELD_BAR_TEST(FCataclysmShieldBarLeechWorldTest,
 										 FOverlay::LeechAbsorbOf(Leecher.Actor)),
 			  FString(TEXT("3000 overleech")));
 	const TArray<FString> Lines = FOverlay::AbsorbPopupLinesOf(Leecher.Actor);
+	// AN ACTOR WITH NO PLAYER STATE HAS NO ALLOCATION TO NAME A NODE FROM, so it reads "your passive tree".
 	TestEqual(TEXT("**the pop-up's first line gives the part and its cap, 30% of 100,000**"),
 			  Lines.IsEmpty() ? FString() : Lines[0],
 			  FString(TEXT("Overleech from your passive tree: 3000 of at most 30000 (30% of maximum health)")));
@@ -209,7 +218,7 @@ CATACLYSM_SHIELD_BAR_TEST(FCataclysmShieldBarLeechWorldTest,
 										 FOverlay::LeechAbsorbOf(Leecher.Actor)),
 			  FString(TEXT("3000 overleech  +2000 absorb")));
 	TestTrue(TEXT("**and the pop-up names the rest**"),
-			 FOverlay::AbsorbPopupLinesOf(Leecher.Actor).Contains(FString(TEXT("Absorb from overheal or a timed shield: 2000"))));
+			 FOverlay::AbsorbPopupLinesOf(Leecher.Actor).Contains(FString(TEXT("Absorb from your enchantments (overheal or a timed shield): 2000"))));
 
 	const FAbsorbHolder Shielded(World);
 	Shielded.System->GrantTemporaryAbsorb(5000.0f);
@@ -227,6 +236,148 @@ CATACLYSM_SHIELD_BAR_TEST(FCataclysmShieldBarLeechWorldTest,
 			  Joined({FString(TEXT("Overleech from your passive tree: 3000 of at most 100000 (100% of maximum health)")),
 							   FString(TEXT("It loses 1% of maximum health a second once you have not leeched for a second")),
 							   FString(TEXT("Damage takes it first, before energy shield and health"))}));
+	return true;
+}
+
+namespace CataclysmShieldBarAbsorbTest
+{
+	/** Open Wounds' point, and the War capstone with `Option` chosen when it is above nought (no point at all at -1). */
+	FCataclysmPassiveAllocation OpenWoundsAnd(int32 Option)
+	{
+		FCataclysmPassiveAllocation Allocation;
+		Allocation.Add(FName(TEXT("Berserker_trunk_006")), 1);
+		if (Option >= 0)
+		{
+			Allocation.Add(FName(TEXT("Berserker_capstone_200")), 1);
+			if (Option > 0)
+			{
+				Allocation.SetChosenOption(FName(TEXT("Berserker_capstone_200")), Option);
+			}
+		}
+		return Allocation;
+	}
+
+	/** `LargestRowSourceFor` the overleech cap, on the tables the game loads, as "name = value". */
+	FString CapSourceOf(const FCataclysmPassiveAllocation& Allocation, const TArray<FName>& DamageTypes)
+	{
+		float Value = 0.0f;
+		const FString Name = UCataclysmPassiveTree::LargestRowSourceFor(
+			Allocation, UCataclysmPassiveTree::LoadNodeTable(), UCataclysmPassiveTree::LoadEffectTable(), DamageTypes,
+			FString(UCataclysmAbilitySystemComponent::LeechOverhealAbsorbCapStat), Value);
+		return FString::Printf(TEXT("%s = %g"), *Name, Value);
+	}
+
+	/** A War player at level 100 holding `Allocation`, refreshed, at full health. */
+	struct FLeechingPlayer
+	{
+		FLeechingPlayer(UWorld* World, const FCataclysmPassiveAllocation& Allocation)
+		{
+			State = World->SpawnActor<ACataclysmPlayerState>();
+			APlayerController* Controller = World->SpawnActor<APlayerController>();
+			Character = World->SpawnActor<ACataclysmPlayerCharacter>(FVector::ZeroVector, FRotator::ZeroRotator);
+			if (!State || !Controller || !Character)
+			{
+				return;
+			}
+			Controller->SetPlayerState(State);
+			Controller->Possess(Character);
+			State->SetCreationChoice(FName(TEXT("Greataxe")), FName(TEXT("War")));
+			State->SetLevelAndExperience(100, 0);
+			System = State->GetCataclysmAbilitySystemComponent();
+			UCataclysmEquipmentComponent* Equipment = Character->GetEquipment();
+			if (!System || !Equipment)
+			{
+				return;
+			}
+			State->SetPassiveAllocation(Allocation, TArray<FName>());
+			Equipment->RefreshAttributes(System);
+			System->SetNumericAttributeBase(UCataclysmVitalAttributeSet::GetHealthAttribute(),
+											System->GetNumericAttribute(UCataclysmVitalAttributeSet::GetMaxHealthAttribute()));
+		}
+		bool IsUsable() const { return State && Character && System; }
+
+		ACataclysmPlayerState* State = nullptr;
+		ACataclysmPlayerCharacter* Character = nullptr;
+		UCataclysmAbilitySystemComponent* System = nullptr;
+	};
+}
+
+CATACLYSM_SHIELD_BAR_TEST(FCataclysmShieldBarCapSourceTest,
+	"Cataclysm.ShieldBar.TheOverleechCapIsNamedByTheNodeOrOptionGrantingItsLargestRow")
+{
+	// THE LOOKUP ON THE RUNTIME TABLES. Open Wounds' row gives 30; Final Oath's third option, Eternal Hunger, gives 100
+	// and is named by its option. THE CONTROLS: the capstone with another option chosen, or none, counts only Open
+	// Wounds, and the tree a carried damage type does not reach counts nothing.
+	using namespace CataclysmShieldBarAbsorbTest;
+	if (!TestNotNull(TEXT("set-up: the node table loads"), UCataclysmPassiveTree::LoadNodeTable())
+		|| !TestNotNull(TEXT("set-up: the effect table loads"), UCataclysmPassiveTree::LoadEffectTable()))
+	{
+		return false;
+	}
+	const TArray<FName> War = {FName(TEXT("War"))};
+	TestEqual(TEXT("**Open Wounds alone: its node's name and 30**"), CapSourceOf(OpenWoundsAnd(-1), War),
+			  FString(TEXT("Open Wounds = 30")));
+	TestEqual(TEXT("**and Eternal Hunger chosen: the option's name and the larger 100**"),
+			  CapSourceOf(OpenWoundsAnd(3), War), FString(TEXT("Eternal Hunger = 100")));
+	TestEqual(TEXT("CONTROL: the capstone with Ragnarok chosen counts only Open Wounds"),
+			  CapSourceOf(OpenWoundsAnd(1), War), FString(TEXT("Open Wounds = 30")));
+	TestEqual(TEXT("CONTROL: the capstone with no option chosen counts only Open Wounds"),
+			  CapSourceOf(OpenWoundsAnd(0), War), FString(TEXT("Open Wounds = 30")));
+	TestEqual(TEXT("CONTROL: carrying only Demonic, the Berserker tree counts nothing"),
+			  CapSourceOf(OpenWoundsAnd(3), {FName(TEXT("Demonic"))}), FString(TEXT(" = 0")));
+	return true;
+}
+
+CATACLYSM_SHIELD_BAR_TEST(FCataclysmShieldBarEternalHungerTest,
+	"Cataclysm.ShieldBar.APlayerHoldingEternalHungerSeesItNamedWithItsCapInThePopUp")
+{
+	// A WAR PLAYER WITH OPEN WOUNDS AND ETERNAL HUNGER, leeching 100 at full health: the pop-up names Eternal Hunger
+	// and its 100% cap. THE CONTROL: the same points with Ragnarok chosen name Open Wounds and 30%.
+	using namespace CataclysmShieldBarAbsorbTest;
+	using FOverlay = UCataclysmCombatOverlay;
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("set-up: a world"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(false); };
+
+	const auto FirstLineAfterLeeching = [this](const FLeechingPlayer& Player) -> FString
+	{
+		FGameplayTagContainer Leeching;
+		Leeching.AddTag(UCataclysmFervour::LeechTag());
+		UCataclysmRegeneration::TopUp(*Player.System, UCataclysmVitalAttributeSet::GetHealthAttribute(),
+									  UCataclysmVitalAttributeSet::GetMaxHealthAttribute(), 100.0f, Leeching);
+		const TArray<FString> Lines = FOverlay::AbsorbPopupLinesOf(Player.Character);
+		AddInfo(FString::Printf(TEXT("POP-UP: %s"), *Joined(Lines)));
+		return Lines.IsEmpty() ? FString() : Lines[0];
+	};
+	const auto Expected = [](const FLeechingPlayer& Player, const TCHAR* Name, float Percent) -> FString
+	{
+		const float MaxHealth = Player.System->GetNumericAttribute(UCataclysmVitalAttributeSet::GetMaxHealthAttribute());
+		return FString::Printf(TEXT("Overleech from %s: 100 of at most %d (%d%% of maximum health)"), Name,
+							   FMath::RoundToInt(MaxHealth * Percent / 100.0f), FMath::RoundToInt(Percent));
+	};
+
+	const FLeechingPlayer Hungry(World, OpenWoundsAnd(3));
+	if (!TestTrue(TEXT("set-up: a War player"), Hungry.IsUsable()))
+	{
+		return false;
+	}
+	TestEqual(TEXT("**the source is Eternal Hunger**"), FOverlay::LeechAbsorbSourceOf(Hungry.Character),
+			  FString(TEXT("Eternal Hunger")));
+	TestEqual(TEXT("**the pop-up names it, with its 100% cap**"), FirstLineAfterLeeching(Hungry),
+			  Expected(Hungry, TEXT("Eternal Hunger"), 100.0f));
+
+	const FLeechingPlayer Ragnarok(World, OpenWoundsAnd(1));
+	if (!TestTrue(TEXT("set-up: a second War player"), Ragnarok.IsUsable()))
+	{
+		return false;
+	}
+	TestEqual(TEXT("CONTROL: with Ragnarok chosen the source is Open Wounds"),
+			  FOverlay::LeechAbsorbSourceOf(Ragnarok.Character), FString(TEXT("Open Wounds")));
+	TestEqual(TEXT("CONTROL: and the pop-up names it, with its 30% cap"), FirstLineAfterLeeching(Ragnarok),
+			  Expected(Ragnarok, TEXT("Open Wounds"), 30.0f));
 	return true;
 }
 
