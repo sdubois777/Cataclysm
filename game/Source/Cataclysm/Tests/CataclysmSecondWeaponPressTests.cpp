@@ -165,9 +165,10 @@ namespace CataclysmSecondWeaponPressTest
 	}
 
 	/**
-	 * What the owner sees after the second press, checked from every side: the Axe in the second hand and the Fist in
-	 * the first (read from `Equip`: the first right press puts the Axe in the empty second hand and takes the Greataxe
-	 * off, the second puts the Fist in the now empty first hand), every key still holding the Axe's skill, the bar
+	 * What the owner sees after the second press, checked from every side: the Axe in the first hand and the Fist in
+	 * the second (read from `Equip` since 2026-12-03: the first right press puts the Axe in the first hand, which the
+	 * Greataxe empties as it comes off, and the second puts the Fist in the free second hand; docs/DECISIONS.md, "A new character carries only the weapon it chose"),
+	 * every key still holding the Axe's skill, the bar
 	 * showing on each key the name of the skill the weapon slots hold there, and the bar the same as after the first
 	 * press.
 	 */
@@ -176,8 +177,8 @@ namespace CataclysmSecondWeaponPressTest
 	{
 		const FCataclysmItem* First = Presser.Equipment->EquippedAt(ECataclysmGearSlot::Weapon1);
 		const FCataclysmItem* Second = Presser.Equipment->EquippedAt(ECataclysmGearSlot::Weapon2);
-		Test.TestTrue(TEXT("**the Fist is in the first hand**"), First && First->Base == FistBase);
-		Test.TestTrue(TEXT("**and the Axe is still in the second**"), Second && Second->Base == AxeBase);
+		Test.TestTrue(TEXT("**the Axe is still in the first hand**"), First && First->Base == AxeBase);
+		Test.TestTrue(TEXT("**and the Fist is in the second**"), Second && Second->Base == FistBase);
 
 		const TMap<ECataclysmAbilitySlot, FName> Rows = RowsOnKeys(Presser);
 		Test.TestTrue(TEXT("**every key still holds the Demonic Axe's skill**"), EveryWeaponKeyIs(Rows, TEXT("Demonic_Axe_")));
