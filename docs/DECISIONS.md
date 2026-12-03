@@ -2,6 +2,204 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-02 — The minions keep up with a player who uses movement skills: they walk at 1.5 times the player's measured travel speed, and while the player travels they fight only within 10 m of the player (#3039)
+
+**Affects:** `ACataclysmEnemyController::IsCommanderTravelling`, `CommanderTravelSpeedCmPerSecond`,
+`LeashTravelWindowSeconds`, `LeashTravelThresholdShare`, `ChooseTarget`, `LeashToCommander` and the
+`Cataclysm.MinionLeash.` console variables (`CataclysmEnemyController.h` and `.cpp`);
+`UCataclysmCommand::CommandedWalkSpeedCmPerSecond` (`CataclysmCommand.h` and `.cpp`);
+`UCataclysmAbilitySystemComponent::NoteTravelSampleAt` and `TravelSpeedCmPerSecond`
+(`CataclysmAbilitySystemComponent.h` and `.cpp`); `UCataclysmMovement::SampleStep` (`CataclysmMovement.h` and `.cpp`);
+`CataclysmMinionLeashTests.cpp`; `tools/tests/test_charge_and_placed_action_names_match_the_engine.py`.
+
+**The owner, 2026-12-02, verbatim, after playing development 92dda922f (packaged):** "the minion catch up speed is
+still too slow. I was able to constantly outrun them by just using my movement ability and they were never with me."
+
+**The owner, the same day, verbatim, asked further:** "The minions stick with me as long as I don't use a movement
+ability but when they all stop to attack or wander off to attack something they lose out since I'm just rushing through
+the levels."
+
+This follows the entry below, "The minion leash never teleports", in which a returning minion walked at 1.5 times the
+player's walking speed. A player chaining a movement skill travels faster than that.
+
+**The coordinating session's rulings, within the owner's delegation (the owner had ruled out teleporting), verbatim as
+given:**
+
+- The speed:
+  - "A returning minion's speed is 1.5 times the GREATER of the player's walk speed and the player's actual travel
+    speed over the last 3 seconds, measured from the player's position, so dashes and blinks count."
+  - "The slower 1.25 share inside 10 m applies only while the player's measured travel speed is not above their walk."
+  - "Keep the console variables; add one for the 3 s window."
+  - "Log line: when a minion starts walking back, print the speed it was given and the player's measured travel speed."
+- The targeting:
+  - "While the player is TRAVELLING (measured travel speed over the 3 s window above their walk speed), a minion picks a
+    target only within 10 m of the PLAYER (ResumeMetres), measured from the player, not from the minion. A target it
+    already has that is more than 10 m from the player is dropped, and the minion follows."
+  - "When the player is not travelling, targeting is as today."
+  - "The catch-up speed stays as already ruled: 1.5 times the greater of walk and measured travel."
+  - "(a) While the player travels, the 10 m-of-the-PLAYER limit (ResumeMetres, measured from the player) applies to the
+    ordinary search (NearestHostile) and to Guard the Master's last attacker. EXEMPT: a Quarry order (the player chose
+    that target), a taunt (an enemy forces it, which is its mechanic) and gadgets (they do not move)."
+- The margin:
+  - "(b) "Travelling" is ONE predicate for both the speed and the targeting, WITH A MARGIN: measured travel speed above
+    1.1 x MaxWalkSpeed, not strictly above it. Add the console variable Cataclysm.MinionLeash.TravelThresholdShare = 1.1
+    beside TravelWindowSeconds. Put the predicate in one static function, used by both CommandedWalkSpeedCmPerSecond and
+    ChooseTarget, so the two can never disagree."
+
+**A judgement, accepted by the coordinating session:** every commanded follower, thralls included, moves at 1.5 times
+the player's travel speed while the player travels, whether or not it is walking back. The speed is read in
+`CommandedWalkSpeedCmPerSecond`, where every commanded creature's speed is read, so a summon, a thrall and a permanent
+raise are treated alike.
+
+**What was built.**
+
+- **The travel record.** Nothing in the game recorded the player's recent positions or speed. The Demonic Guide's pace
+  is a share of the player's `MaxWalkSpeed`; it is not measured. The nearest thing was the movement sampler,
+  `UCataclysmMovement::SampleStep`, on every character's 0.25 s step. Its own position cannot serve: each relocation
+  moves `LastSampledLocation` by `NoteRelocatedInstantly`, so a blink is deliberately not "walked" (#2388). So
+  `SampleStep` now also hands the same position to `UCataclysmAbilitySystemComponent::NoteTravelSampleAt`. That keeps a
+  second place which no relocation moves, and records each step's flat distance, its world time, and the seconds since
+  the step before. Steps older than 10 s are dropped (`LongestTravelWindowSeconds`).
+- **Travel speed, defined.** It is the sum of the flat distances of the steps that ended less than the window ago,
+  divided by the sum of those steps' own seconds. It is path length over sampled time, not straight-line displacement.
+  - A blink is one step with a large jump, so it is counted whole.
+  - A steady walk reads its own speed however the timer's steps fall.
+  - A step is counted whole or not at all.
+  - The answer is nought with no step in the window, or no world.
+  - A player's travel speed is read from the ability system its player state holds. A commander with no ability system
+    of this project's reads nought.
+- **When it updates.** The player is sampled every 0.25 s. The speed is worked out when it is asked for. A minion asks
+  every frame (`ACataclysmMinion::RefreshWalkSpeed` from its Tick), and so does a thrall
+  (`ACataclysmEnemyCharacter::RefreshWalkSpeed` from its Tick). So a returning minion's speed follows the player's
+  blinks for as long as they go on.
+- **Travelling.** `ACataclysmEnemyController::IsCommanderTravelling` is the one predicate: travel speed above
+  `Cataclysm.MinionLeash.TravelThresholdShare` times the commander's `MaxWalkSpeed` now. It is false for a commander
+  that is not a walking character.
+- **The speed.** A commanded follower walks at `ReturnSpeedShare` times the greater of the commander's walk and its
+  travel speed while it walks back on the leash, or while the commander is travelling. Otherwise it walks at 1.25 times
+  the walk. Either way it is times the commander's `minion_movement_speed`, as before.
+- **The targeting.** In `ChooseTarget`, while the commander is travelling, a follower that walks is limited:
+  - Guard the Master's last attacker counts only if it is within `ResumeMetres` of the commander. One further off falls
+    through to the search.
+  - The ordinary search is made from the commander's position, `ResumeMetres` out, rather than from the follower over
+    its notice radius.
+  - A taunt and a Quarry order are asked before this and are exempt. So is a gadget, which stays where it is put.
+  - A target already held is dropped with no code of its own: `Think` chooses afresh on every 0.25 s pass, and nothing
+    holds a target between passes.
+- **The two distances differ.** The search counts a body whose capsule reaches into the sphere (`NearestHostile`), so
+  for it "within 10 m" is a capsule's edge within 10 m. Guard the Master's limit is measured flat, centre to centre. The
+  two differ by about one capsule radius.
+
+**Console variables.**
+
+- `Cataclysm.MinionLeash.BreakMetres`, 20 (unchanged)
+- `Cataclysm.MinionLeash.ResumeMetres`, 10 (unchanged)
+- `Cataclysm.MinionLeash.ReturnSpeedShare`, 1.5 (unchanged figure; its help text names the travel speed)
+- `Cataclysm.MinionLeash.TravelWindowSeconds`, 3.0, held between 0.25 and 10
+- `Cataclysm.MinionLeash.TravelThresholdShare`, 1.1
+
+**The log line**, when a minion breaks off and walks back:
+`Minion leash: %s is %.1f m from %s, past %.0f m, and walks back at %.1f m/s; %s travelled %.1f m/s over the last %.1f s and walks at %.1f m/s.`
+In order, the values are the minion, its distance, the commander, the break-off distance, the speed it was given, the
+commander, the commander's travel speed, the window, and the commander's walking speed.
+
+**Tests.** Nine Unreal tests, in `CataclysmMinionLeashTests.cpp`. Each possesses its player, because a player's ability
+system lives on its player state. Each makes the player travel, or stand, through the real record: samples taken by
+`UCataclysmMovement::SampleStep`, a blink as a set position with `UCataclysmMovement::NoteRelocatedInstantly`, and the
+world's clock moved by hand.
+
+- `Cataclysm.MinionLeash.APlayerWhoBlinksThirtyMetresInASecondGivesAReturningMinionMoreThanOneAndAHalfTimesItsWalk`
+- `Cataclysm.MinionLeash.AMinionBehindAPlayerWhoKeepsBlinkingClosesToTenMetresWithinFiveSeconds`
+- `Cataclysm.MinionLeash.AWalkingPlayerGivesAReturningMinionExactlyOneAndAHalfTimesItsWalk`
+- `Cataclysm.MinionLeash.WhileThePlayerTravelsAMinionLeavesAMonsterFifteenMetresFromThePlayerAndFollows`
+- `Cataclysm.MinionLeash.WhileThePlayerStandsAMinionGoesAfterAMonsterFifteenMetresFromThePlayer`
+- `Cataclysm.MinionLeash.WhileThePlayerTravelsAMinionPicksAMonsterEightMetresFromThePlayerNotOneTwelve`
+- `Cataclysm.MinionLeash.WhileThePlayerTravelsAQuarryFifteenMetresFromThePlayerIsStillObeyed`
+- `Cataclysm.MinionLeash.WhileThePlayerTravelsGuardTheMasterDoesNotSendAMinionAfterAnAttackerFifteenMetresAway`. The
+  player holds Guard the Master, set by hand as `CataclysmShadowStrikesTests.cpp` sets it, and its last attacker stands
+  15 m from it and 12 m from its Imp. A travelling player's Imp does not take the attacker; a standing player's does,
+  each case in a world of its own. The attacker is beyond 10 m of the Imp, so a search made from the Imp could not find
+  it either: the test sees Guard the Master's own limit.
+- `Cataclysm.MinionLeash.APlayerAtOnePointZeroFiveTimesItsWalkIsNotTravelling`. The player moves 1.05 times its
+  measured walk in a 1 s step: 483 cm at 460 cm/s. It is not travelling, so its Imp walks at 1.25 times the walk
+  (575 cm/s at 460) and still goes after a monster 15 m from the player. Under a strict "above the walk" it would be
+  travelling.
+
+**The tests read the walk; they never assume it.** The possessed player's movement speed attribute sets its walk.
+`ACataclysmPlayerCharacter::DefaultWalkSpeedCmPerSecond`, 400, holds only until the attributes arrive. Window w3039
+measured 460 cm/s at 0ec4ec64c: the two tests that had asserted 400 failed their set-up there, and the other 13 passed.
+Both now check only that the walk is above nought, print it, and work every expected figure out from it.
+
+**N = 5 s, for the second test.** The figures are at the measured 460 cm/s.
+
+- The player blinks 12 m (Veilstep's "up to 12 meters") at the end of every second, as well as walking, so it covers
+  4.6 m walked and 12 m blinked a second.
+- Its travel speed over 3 s therefore reads the walk plus 1200, 1660 cm/s. The minion walks at 1.5 times that,
+  2490 cm/s, which closes 8.3 m a second on average.
+- A model of the test's own loop closes the gap from 25 m to 10 m at 3.75 s, with the travel speed at 1660 cm/s. The
+  model closes at 3.75 s at 400 cm/s too, and at 3.5 s at 500 and at 600.
+- Before the change the minion walked at 1.5 times the walk, 690 cm/s, against the player's 1660, and never closed.
+
+**The margin.** The 1.1 margin moves no assertion of the three speed tests, at 460 cm/s, where 1.1 times the walk is
+506:
+
+- the blinks read 3000 and 1660 cm/s, far above 506;
+- the walking control reads exactly its walk, 1.0 times.
+
+What tells 1.1 apart from a strict "above the walk" is the test at 1.05 times the walk. 483 cm/s is above 460, so
+without the margin that player would be travelling. It is below 506, so with the margin it is not.
+
+The two existing leash tests that read speed or distance use a player nobody possesses, which has no ability system.
+Its travel speed reads nought, so they are unchanged.
+
+**A risk not swept.** `CataclysmTestWorld::RunClock` runs the timers, and with them each character's 0.25 s step and its
+sampler. So a test elsewhere that relocates a commander, runs the clock, and then reads a minion's walking speed now
+sees that relocation as travel. The Bone Choir mage test in `CataclysmDeathSkillsTests.cpp` reads the speed before its
+summoner moves. No other test was checked.
+
+**Python evidence (no Unreal build and no Unreal run when this was written).**
+
+- **The speed part.** The narrow set was 135 files: every file in `tools/tests` and `sim/tests` that names an edited
+  C++ file, and every one that globs the whole C++ tree.
+  - It printed `3187 passed, 5 skipped in 158.52s (0:02:38)`.
+  - Its junit file read `tests="3192" failures="0" errors="0" skipped="5"`.
+- **The targeting part.** The same kind of set, for the files that part edits, was 124 files.
+  - It printed `3094 passed, 5 skipped in 112.00s (0:01:52)`.
+  - Its junit file read `tests="3099" failures="0" errors="0" skipped="5"`.
+- `python -m ruff check .` printed `All checks passed!` both times.
+
+### Evidence (window w3039-w1, every figure registered before its run)
+
+The branch carries the guide window's tested head, 1874ccbed, merged at 0ec4ec64c before the window.
+
+1. The first run, at 0ec4ec64c: `Cataclysm.MinionLeash.` 15 performed, 13 succeeded. The two tests that asserted a walk
+   of 400 cm/s failed their set-up at the measured 460. The coordinating session ruled a change to the tests only (they
+   read the walk), committed as 70645843a. The window re-ran from there.
+2. At 70645843a: build `Succeeded - 4 actions, 1 file compiled`; `Cataclysm.MinionLeash.` `15 tests performed, 15
+   succeeded, 0 failed`, no test saves left behind.
+3. At 70645843a: Python `10368 passed, 10 skipped`, and the JUnit file agrees (10378 tests, 0 failures, 0 errors, 10
+   skipped).
+4. At 70645843a: the whole Unreal suite `6294 tests performed, 6294 succeeded, 0 failed` (the guide window's measured
+   6285 and these 9), 67 skipped part of what they check, `Test saves: 909 written and deleted, 0 left behind`.
+5. Two proof calls, both PROVED as predicted, each on `Cataclysm.MinionLeash.`:
+   - **The travel record and the margin** (the record measures each step from the walk's place, which a blink moves, so
+     a blink adds nothing; the margin is 1.1 times 0.9, so a player at its walk reads as travelling): 8 named
+     failures, `APlayerWhoBlinksThirtyMetresInASecondGivesAReturningMinionMoreThanOneAndAHalfTimesItsWalk`,
+     `AMinionBehindAPlayerWhoKeepsBlinkingClosesToTenMetresWithinFiveSeconds`,
+     `WhileThePlayerTravelsAMinionLeavesAMonsterFifteenMetresFromThePlayerAndFollows`,
+     `WhileThePlayerTravelsAMinionPicksAMonsterEightMetresFromThePlayerNotOneTwelve`,
+     `WhileThePlayerTravelsAQuarryFifteenMetresFromThePlayerIsStillObeyed`,
+     `WhileThePlayerTravelsGuardTheMasterDoesNotSendAMinionAfterAnAttackerFifteenMetresAway`,
+     `AWalkingPlayerGivesAReturningMinionExactlyOneAndAHalfTimesItsWalk`,
+     `APlayerAtOnePointZeroFiveTimesItsWalkIsNotTravelling`; restored 15 of 15.
+   - **The return speed, the travelling search and Guard the Master's limit** (the travel term of the speed times
+     nought; the search made from the minion rather than the player; the limit times 100): 5 named failures, the blink
+     test, the keeps-blinking test, `WhileThePlayerTravelsAMinionLeavesAMonsterFifteenMetresFromThePlayerAndFollows`,
+     `WhileThePlayerTravelsAMinionPicksAMonsterEightMetresFromThePlayerNotOneTwelve`,
+     `WhileThePlayerTravelsGuardTheMasterDoesNotSendAMinionAfterAnAttackerFifteenMetresAway`; restored 15 of 15.
+
+---
+
 ## 2026-12-02 — The packaged game's navigation mesh covered a point: the bounds are widened over each floor, and the guide walks the floor's grid if its way is still refused (#3005)
 
 **Affects:** `ACataclysmDungeonGameMode` (`CoverTheFloorWithNavigationBounds`, `NavigationSummaryLine`,
