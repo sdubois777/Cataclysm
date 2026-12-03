@@ -55,6 +55,129 @@ A damage over time that is not an ailment (no `UCataclysmAilments::KindWithTag`)
 
 ---
 
+## 2026-12-02 — A straight-flying player projectile flies its whole range along the aim, and Grapple, Reel, Retch Rush and Severing Rush pass through enemy bodies
+
+**Affects:** `CataclysmSkillShape.h` and `.cpp` (`LandsAtAim`, `FliesItsWholeRange`, and `PassesThroughEnemies` read by
+any charge), `CataclysmSkillTemplates.cpp` (`UCataclysmProjectileSkill::ActivateAbility`'s destination, and the instant
+charge's move), `CataclysmProjectile.h` and `.cpp` (one Log line for every shot a skill fired, `WhyItStopped`,
+`SkillRangeWhenFiredCm`), `CataclysmBasicAttack.cpp` (a comment), `CataclysmWarSkillsTests.cpp` (two new tests, two cells),
+`tools/generate_datatables.py` (`LandsAtAim`, `check_a_shot_that_lands_at_its_aim`, `PassesThroughEnemies` allowed on
+any charge), `tools/reapply_war_skills_workbook.py`, `tools/reapply_death_skills_workbook.py`, the new
+`tools/reapply_lands_at_aim_and_passes_through_workbook_edit.py`, `docs/All_Things_Cataclysm.xlsx` and
+`game/Data/WeaponSkills.csv` (nine Shape Params cells), and three Python test files.
+
+### SAID FIRST
+
+- **THE GENRE SOURCES ARE WEAK, and this says exactly what was and was not found.** One page read states the rule
+  for straight projectiles; nothing read states it for Last Epoch or Diablo; and there is a real counter-example in
+  Path of Exile. See "The sources" below.
+- **Not compiled and no Unreal test run when this was written.** The Python suite and lint were run; the figures are
+  in the pull request.
+
+### What changes in play
+
+| What | Before | Now |
+|---|---|---|
+| A straight-flying player projectile aimed nearer than its range | ended at the aimed point: a bolt aimed at the floor 3 m ahead flew 3 m | flies its whole range along the aim, unless it strikes something first |
+| The same, aimed past its range, or with no cursor | its whole range | unchanged |
+| A lob (Catapult Stone, Artillery Strike), a beam with no speed (Grasping Dead, Compel, Suppressing Fire, Worldbreaker, Artillery Barrage), a trap's placement, a scattered rack | ends at the aimed point | unchanged |
+| Dark Star, Bile Flask, Nightshade, Blood Pyre, Sundering Throw | end at the aimed point | unchanged, now by `LandsAtAim=1` |
+| Butcher's Bill, Restless Spirits, None Spared | each shot flies to the enemy it picked | unchanged: a rack has no player aim (ruled) |
+| A trap's or gadget's cast of a straight row, aimed at the enemy that set it off | ended at that enemy's place | flies its whole range toward it (ruled: accepted) |
+| Enemy projectiles (Lich, Succubus, Corrupted Sentinel, Brute, Gatekeeper) | end where their target stood | unchanged: they call `ACataclysmProjectile::Fire` themselves |
+| Grapple, Reel, Retch Rush, Severing Rush | the instant charge's swept move stopped at the first enemy body on the line | the move passes through enemy bodies and arrives where it was sent; the line is struck as before |
+| Flashpoint, Pale Stride, Emberhaul, Lean Lunge, Lunge, Cavalry Charge, Nail Down | stop at their enemy | unchanged (ruled) |
+
+The straight-flying rows: Siege Bolt, Armor Piercing Bolt, Wraith Knife, Carom, Harrower, Emberhurl, Spinning Axe,
+Thrown Axe, Soul Lance, Bolas, Skewer, Skirmish, Malefice, Hungering Soul, Marrow Lance, Tether, Gallows Chain, Hammer
+of Dawn, Coffin Nail, and the basic attacks of the Wand, Crossbow, Staff and Two-Handed Crossbow.
+
+### The rulings, verbatim
+
+- **The owner, 2026-12-02**, after "Armor piercing bolt seems to have an incredibly short range", choosing "Full range,
+  pierce too": "Every straight-flying player projectile flies its full range in the aimed direction, piercing ones
+  included (this reverses the 2026-10-07 judgement that a piercing shot ends at the cursor). Lobbed shots, traps and
+  placed areas still land at the cursor."
+- **The coordinating session, 2026-12-02:** "straight-flying" is a speed above nought, no `Arc`, no `PlacesTrap`, no
+  `CastDelay` and no `ScatterRadius`; the five rows whose sentences send them "at a point" or "at a target location"
+  keep landing at the aim through a row key, `LandsAtAim=1`, "the owner's 'placed areas still land at the cursor'";
+  the racks are left; a trap's or gadget's straight shot flies its whole range; enemies are unchanged.
+- **The owner, 2026-12-02:** "Grapple doesn't let you move past enemies, you just get stuck on the first one you hit."
+  **The coordinating session:** a defect against the row ("pull yourself there"); Grapple, Retch Rush and Severing Rush
+  get `PassesThroughEnemies=1`; Reel only if its sentence promises arriving at the point regardless of enemies.
+
+**Reel is given the key.** Its sentence: "Throw the whip to a point up to 12 meters away and haul yourself to it. Every
+enemy the line crosses is dragged along with you and dumped at your feet, set alight." It arrives at the point, and the
+enemies it crosses are moved with it (the engine applies `Drag` after the caster has moved), so none of them is an
+obstacle in the sentence.
+
+### Why the charge stopped
+
+An instant charge moves with `UCataclysmMovement::MoveWithoutSticking`, a swept move, and an enemy capsule blocks it.
+`PassesThroughEnemies=1` already existed for Wraithwalk, but only the walked charge (`BeginAdvance`) read it and the
+generator refused it on anything else. The instant charge now reads it as well, and the generator allows it on any
+charge. A charge's targets were already found along the whole line from its start to its end before the move, so the
+key adds the passing and no blow.
+
+### The sources
+
+What was read, and what could not be:
+
+- **Path of Exile, read in a browser:** poewiki.net/wiki/Projectile: projectiles "travel independently of their
+  creator until they collide with an enemy or obstacle, or reach their travel distance limit of 15 metres". Nothing on
+  the page ties the distance to the cursor. poewiki.net/wiki/Explosive_Concoction, a thrown flask: its projectiles "are
+  ground-targeted, cannot collide with enemies" -- the placed-area case.
+- **Path of Exile, a counter-example, read by a research agent of this session from poedb skill text and not by the
+  writer:** Tornado Shot "travels until it reaches the targeted location". A straight projectile in that game that
+  stops at its aim, so the rule there is a default with exceptions.
+- **Last Epoch, read in a browser:** the official wiki's Fireball page says "Cast a ball of fire towards the target",
+  which states a direction and no rule. Forum threads found by the agent contradict each other.
+- **Diablo: no source found.** The fan wikis refused automated reading, and the official pages read say nothing on it.
+
+What the research settles: a default of a straight projectile flying until it hits something or reaches its distance,
+and a ground-targeted thrown flask landing at its aim, both in Path of Exile. What it does not settle, and the owner
+ruled: that this game has no straight-flying exception like Tornado Shot.
+
+### The 2026-10-07 judgement reversed
+
+"Pierce ends at the cursor", a judgement in the 2026-10-07 entry on `projectile_pierce_all` and confirmed by the
+coordinating session that day, is reversed by the owner's ruling above. That entry now says so. A piercing straight
+shot flies its whole range too.
+
+### The line a finished shot logs
+
+Every shot a skill fired writes one line at Log level, which a packaged game records:
+
+    Projectile of '<firer>' (row <row>) from <skill>, fired at (x, y, z): sent <cm> cm of a skill range of <cm> cm,
+    flew <cm> cm out, and stopped because <reason>.
+
+The reason is one of: it struck an enemy, it ran out of pierces, something solid blocked it, it reached the end of
+its range, it came back to where it started, it had nothing left to glance to, a void aura consumed it. A shot no skill
+fired, an enemy's own, writes none.
+
+### The workbook
+
+Nine Shape Params cells, each found by its row's content. Sundering Throw and Grapple are written by
+`tools/reapply_war_skills_workbook.py`, and Nightshade and Severing Rush by `tools/reapply_death_skills_workbook.py`;
+each keeps its cell from before as its own earlier value, so it rewrites it. The other five -- Dark Star, Bile Flask,
+Blood Pyre, Retch Rush and Reel -- are written by `tools/reapply_lands_at_aim_and_passes_through_workbook_edit.py`.
+**Two other branches write the Weapon Skills sheet at the time of writing (the Saboteur work and the per-skill costs);
+whichever lands later re-runs its scripts on the merged workbook.** Each script run again on its own output writes
+nothing, which is its positive control.
+
+### Tests
+
+- `Cataclysm.WarSkills.AStraightBoltAimedNearerThanItsRangeFliesItsWholeRangeWhileALobAndAPlacedShotLandAtTheAim`:
+  Armor Piercing Bolt's cell aimed 4 m flies 14 m and stops at the end of its range; a `LandsAtAim` shot and a lob,
+  both aimed 4 m, stop 4 m out.
+- `Cataclysm.WarSkills.GrappleAimedPastACreatureOnItsLineArrivesAtTheAimAndACellStatingNoPassingStopsAtIt`.
+- `tools/tests/test_full_range_shots_and_charges_through_enemies.py`, and the changed refusal in
+  `tools/tests/test_death_skill_shape_keys.py`.
+
+**Not run when this was written.**
+
+---
+
 ## 2026-12-02 — A moving player's minions walk ahead of it toward the cursor, and look for enemies there first
 
 **Affects:** `CataclysmEnemyController.h` and `.cpp` (`LeadPointOf`, `LeadPointFor`, `IsCommanderMovingForTheLead`,
@@ -129636,7 +129759,9 @@ Every judged number, and the reading not taken:
 - **No enemy is struck twice by one shot.** Not taken: an enemy glanced from that stands inside the blast
   takes both.
 - **"All" is 99 enemies.** Not taken: no limit at all.
-- **Pierce ends at the cursor.** Not taken: the spell flies its whole range.
+- **Pierce ends at the cursor.** Not taken: the spell flies its whole range. **REVERSED by the owner on 2026-12-02:**
+  every straight-flying player projectile flies its whole range along the aim, piercing ones included. See the entry
+  of that date.
 - **The pierce line is as wide as the skill's radius**: 1 m to each side for Malefice, 1.5 m for Compel. Not
   taken: a narrow bolt 0.4 m to each side, the width of a shot that does not pierce.
 - **A spell with both rows pierces and does not ricochet.** Not taken: it ricochets after its last pierce.
