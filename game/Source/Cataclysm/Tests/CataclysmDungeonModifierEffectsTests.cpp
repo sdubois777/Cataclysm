@@ -40090,6 +40090,40 @@ bool FCataclysmGuideDrainTest::RunTest(const FString& Parameters)
 	const float Apart = FVector::Dist(Player.Character->GetActorLocation(),
 									  Mode->DemonicGuideOnTheFloor()->GetActorLocation());
 	const float BeforeTheSecond = Player.Read(Vital::GetHealthAttribute());
+
+	// WHAT EACH SECOND SHOULD TAKE: the 2% sent, through every factor `UCataclysmDamageCalculation::Resolve` applies to
+	// a damage over time tick, each read here from the player as Resolve reads it (a stat's rows on its attribute),
+	// so a factor nobody expected fails the check instead of hiding inside it. Ruled 2026-12-03 by the coordinating
+	// session after window guide-w1 found 11.0 taken of 10.2 sent: the guide's own 25% more damage taken multiplies
+	// the drain, and a level 20 Ravager's armour (91.5) and damage reduction (3.95%) lower it. A tick is never
+	// evaded or critical; it can be blocked, so the block chance is read and must be nothing. Every other factor
+	// Resolve names (ailment riders, marks, holds, an ally's share) is one this test never places.
+	using Combat = UCataclysmCombatAttributeSet;
+	using Calc = UCataclysmDamageCalculation;
+	const auto StatNow = [&Player](const TCHAR* Stat, const FGameplayAttribute& Attribute)
+	{
+		return Player.AbilitySystem->StatForSkill(FName(Stat), FGameplayTagContainer(), Player.Read(Attribute));
+	};
+	const int32 Tier = ACataclysmGameMode::DifficultyTierIn(Player.Character);
+	const FCataclysmDungeonModifierRow* GuideTableRow = UCataclysmDungeonModifierTable::FindRow(
+		UCataclysmDungeonModifierTable::LoadDungeonModifierTable(), FName(Effects::DemonicGuideKey));
+	const FName DrainType = GuideTableRow ? FName(*GuideTableRow->CataclysmType) : NAME_None;
+	const float BlockChance = StatNow(TEXT("block_chance"), Combat::GetBlockChanceAttribute());
+	const float ArmourMet = Calc::ArmorReduction(StatNow(TEXT("armor"), Combat::GetArmorAttribute()), Tier);
+	const float ResistanceMet = Calc::EffectiveResistanceUnderCap(
+		Calc::ResistanceBeforeTheCapFor(Player.AbilitySystem, DrainType, Tier), 0.0f,
+		Calc::ResistanceCapOf(Player.AbilitySystem));
+	const float ReductionMet = Calc::EffectiveDamageReduction(
+		StatNow(TEXT("damage_reduction"), Combat::GetDamageReductionAttribute()));
+	const float ReductionMoreMet =
+		FMath::Clamp(Player.Read(Combat::GetDamageReductionMoreAttribute()), 0.0f, Calc::MoreDamageReductionCap);
+	const float TakenPercent = StatNow(Calc::DamageTakenStat, Combat::GetDamageTakenAttribute());
+	const float DotTakenPercent = StatNow(Calc::DamageOverTimeTakenStat, Combat::GetDamageOverTimeTakenAttribute());
+	const float SentEachSecond = Maximum * Effects::DemonicGuideStrayHealthPercentPerSecond / 100.0f;
+	const float Expected = SentEachSecond * (1.0f - ArmourMet / 100.0f) * (1.0f - ResistanceMet / 100.0f)
+		* (1.0f - ReductionMet / 100.0f) * (1.0f - ReductionMoreMet / 100.0f) * (TakenPercent / 100.0f)
+		* (DotTakenPercent / 100.0f);
+
 	Beat(Mode, 1);
 	const float AfterOne = Player.Read(Vital::GetHealthAttribute());
 	const FString FirstLine = Mode->LastDemonicGuideLine();
@@ -40110,14 +40144,26 @@ bool FCataclysmGuideDrainTest::RunTest(const FString& Parameters)
 							Maximum, AtFirst, Within, bTetherWithin ? TEXT("yes") : TEXT("no"), Spanned, Apart,
 							BeforeTheSecond, AfterOne, AfterTwo, DamageTaken, *FirstLine,
 							bTetherBack ? TEXT("yes") : TEXT("no"), Back, BackLater));
+	AddInfo(FString::Printf(TEXT("GUIDE DRAIN FACTORS: sent %.4f a second; type %s, tier %d; block chance %.2f; armour "
+								 "met %.4f%%; resistance met %.4f%%; damage reduction met %.4f%%, more %.4f%%; damage "
+								 "taken %.2f%% (the guide's rule %.2f); damage over time taken %.2f%%; expected %.4f a "
+								 "second; took %.4f then %.4f"),
+							SentEachSecond, *DrainType.ToString(), Tier, BlockChance, ArmourMet, ResistanceMet,
+							ReductionMet, ReductionMoreMet, TakenPercent, DamageTaken, DotTakenPercent, Expected,
+							BeforeTheSecond - AfterOne, AfterOne - AfterTwo));
 	TestEqual(TEXT("within 12 m, no health is lost"), Within, AtFirst, 0.001f);
 	TestFalse(TEXT("and no tether is drawn"), bTetherWithin);
 	TestNotNull(TEXT("**beyond it, a tether is drawn**"), Tether);
 	TestEqual(TEXT("from the player to the guide"), Spanned, Apart, 1.0f);
 	TestEqual(TEXT("nothing is lost before a whole second beyond it"), BeforeTheSecond, AtFirst, 0.001f);
 	TestTrue(TEXT("**at the second, health is lost**"), AfterOne < BeforeTheSecond);
-	TestTrue(TEXT("no more than the 2% sent"),
-			 BeforeTheSecond - AfterOne <= Maximum * Effects::DemonicGuideStrayHealthPercentPerSecond / 100.0f + 0.01f);
+	TestEqual(TEXT("the drain is typed as the row, Demonic"), DrainType, FName(TEXT("Demonic")));
+	TestEqual(TEXT("nothing blocks a tick here"), BlockChance, 0.0f, 0.001f);
+	TestEqual(TEXT("**the damage taken read beyond 12 m holds the guide's 25%**"), TakenPercent,
+			  100.0f + Effects::DemonicGuideDamageTakenMorePercent, 0.001f);
+	TestEqual(TEXT("**the first second takes the 2% sent through every factor the calculation applies**"),
+			  BeforeTheSecond - AfterOne, Expected, 0.01f);
+	TestEqual(TEXT("**and so does the next**"), AfterOne - AfterTwo, Expected, 0.01f);
 	TestTrue(FString::Printf(TEXT("**the log says 2%% of maximum health was sent** (\"%s\")"), *FirstLine),
 			 FirstLine.StartsWith(TEXT("Demonic Guide: the player strayed")) && FirstLine.Contains(Sent));
 	TestTrue(TEXT("**and again at the next second**"), AfterTwo < AfterOne);
