@@ -377,10 +377,14 @@ public:
 	 *                   passes its row's, because its instigator is the floor's
 	 *                   shared hazard source. The other shapes do not read it.
 	 *                   Issue #1924
-	 * @param Seconds    Cripple's duration in place of its row's, or 0 for the
-	 *                   row's. The applier's increases to its duration still
-	 *                   apply. Issue #1833 group E part 1: "a 2-4 second slow".
-	 *                   The other shapes do not read it
+	 * @param Seconds    the duration in place of the row's, or 0 for the
+	 *                   row's: for Cripple, Weaken, Madness and Shred. The
+	 *                   magnitude still scales or extends it as it scales the
+	 *                   row's, and the applier's increases to Cripple's and
+	 *                   Weaken's duration still apply. Issue #1833 group E part
+	 *                   1, "a 2-4 second slow", for Cripple; Plague Pit's "for
+	 *                   the time it had left" for the other three (2026-12-03).
+	 *                   The damage over time shapes do not read it
 	 * @param SkillTagsWithNoSkill  the tags of the skill a damage-over-time ailment's ticks are ticks of, when no
 	 *                   skill object is handed in: a ground zone's own ailment, which carries its zone's skill's tags
 	 *                   and no skill name (ruled 2026-11-01, J2). Handed to
