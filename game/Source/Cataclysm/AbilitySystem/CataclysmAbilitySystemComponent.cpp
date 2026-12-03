@@ -764,6 +764,19 @@ int32 UCataclysmAbilitySystemComponent::RepriceAuraReservations()
 	return LetGo;
 }
 
+TArray<const UObject*> UCataclysmAbilitySystemComponent::AuraReservationHolders() const
+{
+	TArray<const UObject*> Holders;
+	for (const FAuraReservation& Held : AuraReservations)
+	{
+		if (const UObject* Holder = Held.Holder.Get())
+		{
+			Holders.AddUnique(Holder);
+		}
+	}
+	return Holders;
+}
+
 float UCataclysmAbilitySystemComponent::AuraReservationOf(const UObject* Holder) const
 {
 	const FAuraReservation* Held = AuraReservations.FindByPredicate([Holder](const FAuraReservation& Each)
