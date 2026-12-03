@@ -51,7 +51,41 @@ A damage over time that is not an ailment (no `UCataclysmAilments::KindWithTag`)
 
 ### Evidence
 
-(filled in from the runs)
+THE WINDOW, 2026-12-03, on `a3ef6419a`: this branch's `4c8d6fd43` merged with development `f759e452c` (`a4b6963b6`),
+then with development `610495b16`. Every figure below was registered before its run, and every one matched.
+
+**THE FIRST MERGE COMMITTED CONFLICT MARKERS, AND WAS AMENDED BEFORE IT WAS PUSHED.** On merging `f759e452c`,
+`tools/resolve_decisions_log.py` refused (git had made two conflict hunks in this file, and the tool resolves one). The
+command piped the tool's output into `tail`, so the chain read `tail`'s exit status and went on to commit a merge holding
+conflict markers in this file. A grep for markers found them before the push; the file was rebuilt as development's
+copy with this entry inserted above its first entry, and the unpushed commit was amended (`a4b6963b6`: 0 markers, 0
+lines removed against either parent, and the code diff equal to development's own). The second merge ran the tool with
+no pipe: it exited 0 with 0 markers left.
+
+| Step | Registered | Measured |
+|---|---|---|
+| Git LFS pointer files before the Unreal runs | 0 | 0 of 142 |
+| Build | files compiled, including `CataclysmMinion.cpp` and `CataclysmSkillLevelSourcesTests.cpp` | `Build: Succeeded - 102 actions, 92 files compiled` (the worktree's first build); both files' unity files (`Module.Cataclysm.5.cpp`, `Module.Cataclysm.47.cpp`) compiled |
+| Narrow run `Cataclysm.SkillLevelSources.` | 24 / 24, 0 saves | `24 tests performed, 24 succeeded, 0 failed`; `Test saves: 0 written and deleted, 0 left behind` |
+| Whole Unreal suite | 6350 / 6350, 67 partly skipped, 916 saves, 0 left behind | `6350 tests performed, 6350 succeeded, 0 failed`; 67 skipped part of what they check; `Test saves: 916 written and deleted, 0 left behind` |
+| Python of record on `a3ef6419a`, beside it | 10493, 0 failed | `10483 passed, 10 skipped in 963.73s`; JUnit tests=10493 failures=0 errors=0 skipped=10 |
+| `ruff check .` | clean | All checks passed |
+| "Package is unloadable" lines | 0 | 0, every run |
+| Last build, after the proof | nothing compiled | `Build: Succeeded - target already up to date, 0 actions, nothing compiled` |
+
+The new test's own line in the narrow run: "BOLT TURRET THROUGH A SHIELD: health taken 236.250 (no shield), 0.000
+(100,000 shield, which took 236.250), 235.250 (shield of 1); bleeding: 1, 0, 1".
+
+**Guard proofs, every one PROVED as registered.**
+
+| Break | Failed with it in | Restored |
+|---|---|---|
+| CM1 (`prove_cpp_guard`): the bleed check in `AttackTarget` replaced by `false` | `ABoltTurretsBlowLaysNoBleedThroughAStandingEnergyShield` only, of the two Bolt Turret bleed tests | 2 of 2 |
+| PM1 (`prove_guard`, a `git archive` copy of `4c8d6fd43`): the bleed check replaced by `false` | `test_a_taught_bleed_asks_whether_the_blow_reached_health` only, 1 of 9 | 9 of 9 |
+| PM2: PM1, and the same call added after the damage over time is laid | the same one test, 1 of 9 | 9 of 9 |
+| PM3: the bleed check turned into a line comment | the same one test, 1 of 9 | 9 of 9 |
+
+The alive-and-landed check (`BlowCanCarryAnAilment`) has no proof, as stated above: no row reaches it.
 
 ---
 
