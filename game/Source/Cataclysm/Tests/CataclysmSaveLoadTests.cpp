@@ -9315,6 +9315,7 @@ namespace CataclysmSaveLoadTest
 	{
 		int32 Outcome = -1;
 		FString Worn;
+		int32 AxesWorn = -1;
 		int32 AxesCarried = -1;
 		int32 AxesRecorded = -1;
 		bool bRecordRead = false;
@@ -9374,6 +9375,12 @@ namespace CataclysmSaveLoadTest
 		const UCataclysmCharacterSave* Record = UGameplayStatics::DoesSaveGameExist(CharacterSlot, UserIndex)
 			? Read<UCataclysmCharacterSave>(CharacterSlot) : nullptr;
 		Out.Worn = Equipment->EquippedWeaponType();
+		Out.AxesWorn = 0;
+		for (const ECataclysmGearSlot Hand : {ECataclysmGearSlot::Weapon1, ECataclysmGearSlot::Weapon2})
+		{
+			const FCataclysmItem* InHand = Equipment->EquippedAt(Hand);
+			Out.AxesWorn += InHand && InHand->Base == FName(TEXT("Weapon_Greataxe")) ? 1 : 0;
+		}
 		Out.AxesCarried = GreataxesIn(Inventory->GetSlots());
 		Out.bRecordRead = Record != nullptr;
 		Out.AxesRecorded = Record ? GreataxesIn(Record->CarriedSlots) : -1;
@@ -9391,22 +9398,24 @@ bool FCataclysmSaveLoadNewCharacterCarriesNoAxeTest::RunTest(const FString&)
 
 	const FNewCharactersWeapons Dagger = MakeANewCharacterChoosing(*this, FName(TEXT("Dagger")), FName(TEXT("War")));
 	const FNewCharactersWeapons Axe = MakeANewCharacterChoosing(*this, FName(TEXT("Greataxe")), FName(TEXT("Demonic")));
-	AddInfo(FString::Printf(TEXT("NEW CHARACTER'S WEAPONS: a Dagger chosen: outcome %d, wears %s, Greataxes carried %d, "
-								 "in its record %d (record %s); CONTROL, a Greataxe chosen: outcome %d, wears %s, "
-								 "carried %d, in its record %d (record %s)"),
-							Dagger.Outcome, *Dagger.Worn, Dagger.AxesCarried, Dagger.AxesRecorded,
-							Dagger.bRecordRead ? TEXT("read") : TEXT("ABSENT"), Axe.Outcome, *Axe.Worn, Axe.AxesCarried,
-							Axe.AxesRecorded, Axe.bRecordRead ? TEXT("read") : TEXT("ABSENT")));
+	AddInfo(FString::Printf(TEXT("NEW CHARACTER'S WEAPONS: a Dagger chosen: outcome %d, wears %s, Greataxes worn %d, "
+								 "carried %d, in its record %d (record %s); CONTROL, a Greataxe chosen: outcome %d, "
+								 "wears %s, worn %d, carried %d, in its record %d (record %s)"),
+							Dagger.Outcome, *Dagger.Worn, Dagger.AxesWorn, Dagger.AxesCarried, Dagger.AxesRecorded,
+							Dagger.bRecordRead ? TEXT("read") : TEXT("ABSENT"), Axe.Outcome, *Axe.Worn, Axe.AxesWorn,
+							Axe.AxesCarried, Axe.AxesRecorded, Axe.bRecordRead ? TEXT("read") : TEXT("ABSENT")));
 
 	const int32 Created = static_cast<int32>(ACataclysmGameMode::EPendingLoad::Created);
 	TestEqual(TEXT("a character choosing the Dagger is made"), Dagger.Outcome, Created);
 	TestEqual(TEXT("and wears the Dagger"), Dagger.Worn, FString(TEXT("Dagger")));
+	TestEqual(TEXT("and wears no Greataxe in either hand"), Dagger.AxesWorn, 0);
 	TestEqual(TEXT("and carries no Greataxe it did not choose"), Dagger.AxesCarried, 0);
 	TestTrue(TEXT("its record was written at once"), Dagger.bRecordRead);
 	TestEqual(TEXT("and its record carries no Greataxe either"), Dagger.AxesRecorded, 0);
 
 	TestEqual(TEXT("CONTROL: a character choosing the Greataxe is made"), Axe.Outcome, Created);
 	TestEqual(TEXT("CONTROL: and wears it"), Axe.Worn, FString(TEXT("Greataxe")));
+	TestEqual(TEXT("CONTROL: one Greataxe, in a hand"), Axe.AxesWorn, 1);
 	TestEqual(TEXT("CONTROL: and carries no second one"), Axe.AxesCarried, 0);
 	TestEqual(TEXT("CONTROL: nor does its record"), Axe.AxesRecorded, 0);
 	return true;
