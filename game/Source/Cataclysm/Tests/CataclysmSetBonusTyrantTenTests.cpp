@@ -850,8 +850,9 @@ bool FCataclysmTyrantTenFixedClockTest::RunTest(const FString& Parameters)
 	Rig.Holds({TyrantsUltimateEvery(), Reduction, TyrantsUltimateIncrease(TEXT("minion_attack_speed"), 50.0f)});
 
 	// THE CONTROLS: the cooldown row shortens the player's own Ultimate, and the attack speed row reaches the minion.
-	const float Base = UCataclysmSkillSlots::NumbersFor(
-		UCataclysmSkillSlots::LoadGeneratedTable(), ECataclysmAbilitySlot::Ultimate).Cooldown;
+	// The Gathering's own cooldown, which it states since 2026-12-03 (`tools/skill_costs.py`); the Ultimate slot's
+	// until then.
+	const float Base = Gathering.Cooldown;
 	const float AfterRows = UCataclysmGameplayAbility::CooldownAfterReduction(Rig.System, Base, Gathering.Tags);
 	TestTrue(*FString::Printf(TEXT("control: the reduction row shortens the Ultimate cooldown from %.3f to %.3f"),
 							  Base, AfterRows),
@@ -1022,9 +1023,17 @@ bool FCataclysmTyrantTenOnlyItsMinionTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("and it has cast nothing for its slot either"), Gadget->SkillGadgetCastsMade, 0);
 	TestEqual(TEXT("so its enemy keeps its health"), TyrantsUltimateLost(GadgetEnemy), 0.0f, 0.001f);
 
-	// AND THE GADGET'S OWN CASTS, COUNTED: once on its first step, again at its Heavy clock and not before.
-	const float HeavyBase = UCataclysmSkillSlots::NumbersFor(
-		UCataclysmSkillSlots::LoadGeneratedTable(), ECataclysmAbilitySlot::Heavy).Cooldown;
+	// AND THE GADGET'S OWN CASTS, COUNTED: once on its first step, again at its Heavy clock and not before. The clock is
+	// the held Heavy skill's own cooldown, read from its row: Searing Lash stated none and took the Heavy slot's 1.5 s
+	// until 2026-12-03, when every weapon skill came to state its own (`tools/skill_costs.py`).
+	FCataclysmWeaponSkill HeavyHeld;
+	if (!TestTrue(TEXT("set-up: the player holds a Heavy skill"), Rig.HeldRow(ECataclysmAbilitySlot::Heavy, HeavyHeld))
+		|| !TestTrue(*FString::Printf(TEXT("set-up: it states its own cooldown: %.2f"), HeavyHeld.Cooldown),
+					 HeavyHeld.Cooldown > 0.1f))
+	{
+		return false;
+	}
+	const float HeavyBase = HeavyHeld.Cooldown;
 	ACataclysmMinion::GadgetStep(Gadget);
 	TestEqual(TEXT("the gadget's own first step casts its Heavy once"), Gadget->SkillGadgetCastsMade, 1);
 	TestTrue(TEXT("and strikes its enemy"), TyrantsUltimateLost(GadgetEnemy) > 0.0f);
@@ -1032,7 +1041,7 @@ bool FCataclysmTyrantTenOnlyItsMinionTest::RunTest(const FString& Parameters)
 	float Remaining = 0.0f;
 	float Clock = 0.0f;
 	Gadget->SkillGadgetClock(Remaining, Clock);
-	TestEqual(TEXT("its clock is the Heavy slot's cooldown, as before"), Clock, HeavyBase, 0.001f);
+	TestEqual(TEXT("its clock is the held Heavy skill's own cooldown, as before"), Clock, HeavyBase, 0.001f);
 	TyrantsUltimatePass(World, HeavyBase - 0.1f);
 	ACataclysmMinion::GadgetStep(Gadget);
 	TestEqual(TEXT("a tenth of a second short of it, nothing"), Gadget->SkillGadgetCastsMade, 1);
