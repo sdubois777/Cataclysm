@@ -997,6 +997,11 @@ FCataclysmSkillShapeParams UCataclysmSkillShapes::ParseParams(
 		{
 			Params.bPassesThroughEnemies = Number != 0.0f;
 		}
+		else if (Key.Equals(TEXT("LandsAtAim"), ESearchCase::IgnoreCase))
+		{
+			// A straight shot that still ends at the aimed point, the owner's "placed areas" of 2026-12-02.
+			Params.bLandsAtAim = Number != 0.0f;
+		}
 		else if (Key.Equals(TEXT("Backward"), ESearchCase::IgnoreCase))
 		{
 			// W12, the War weapon skills (issue #2972): a blink away from the aim.
