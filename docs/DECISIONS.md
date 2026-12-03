@@ -2,6 +2,247 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-02 — Pyroclasm, Annihilator and Bladestorm share the Ultimate's 400% over their swings, and increased spell damage that stands alone raises the whole spell hit (#3019)
+
+**Affects:** `CataclysmSkillTemplates.h` and `.cpp` (a spin's swing count, `RepeatsInTheSpin`, and the swing due as it
+finishes), `CataclysmStatPipeline.h` (`FCataclysmStatModifier::bStandsAlone`), `CataclysmAbilitySystemComponent.h` and
+`.cpp` (`SpellDamagePartsForSkill`, `RaisesAWholeSpellHit`, the random buff lines' mark), `CataclysmSkillEffects.h` and
+`.cpp` (`ApplyHit` and `SkillHitWithNoTarget` price a spell's spell damage in two parts), `CataclysmItem.cpp` (gear lines
+and enchantment rows marked), `CataclysmPassiveTree.cpp` (passive rows marked), `tools/reapply_war_skills_workbook.py`
+and the new `tools/reapply_pyroclasm_whole_cast_workbook_edit.py` with `docs/All_Things_Cataclysm.xlsx` (three Damage
+Percent cells), `game/Data/WeaponSkills.csv`, the tests in `CataclysmAuraDamageTests.cpp`,
+`CataclysmConditionalDamageTests.cpp` and `CataclysmSkillAssignmentTests.cpp`, the new
+`tools/tests/test_spinning_ultimates_and_the_wands_spell_damage.py`, and the exemption comments in
+`tools/tests/test_a_skill_deals_the_damage_its_description_states.py`.
+
+### What changes in play
+
+| What | Before | Now |
+|---|---|---|
+| Pyroclasm (`Demonic_Greataxe_Ultimate`) | each swing the Ultimate slot's 400%, six or seven swings and a closing 300% | 57.14% a swing, seven swings (399.98%) and its own closing 300%: about 700% a cast |
+| Annihilator (`War_Greataxe_Ultimate`) | as Pyroclasm | as Pyroclasm: about 700% a cast |
+| Bladestorm (`War_Sword_Ultimate`) | each strike 400%, six or seven strikes | 57.14% a strike, seven strikes: 399.98% a cast |
+| A spin of any row (also Pandemic and Whirlwind of Steel) | six or seven swings for a 3 s spin at 0.5 s, by the engine's timer order | always seven (nine for Whirlwind of Steel's 4 s) |
+| "Increased spell damage" that stands alone (the Wand's 18% and the Staff's 32% implicits, the rolled affix, the Ritualist's 15 spell damage rows, two enchantment rows, Mana Surge) | multiplied the flat spell damage only, which only the Ritualist's class line supplies | joins the increases bucket of the whole spell hit: `(weapon x percent + flat spell) x (1 + increases)` |
+| The spell half of an attack-plus-spell "increased damage" pair (77 passive rows, 41 enchantment rows, the empire tree, Tactical Advantage, a skill buff's `damage` grant) | the flat spell damage only | unchanged: the flat spell damage only |
+
+The three cells, as `game/Data/WeaponSkills.csv` holds them: Pyroclasm, Annihilator and Bladestorm each state a Damage
+Percent of 57.14 (400 / 7, to two decimals as Living Pyre's 66.67 is 400 / 6). Their Shape Params are unchanged.
+Pandemic (`Pestilence_Fist_Ultimate`) and Whirlwind of Steel (`War_Whip_Ultimate`) state no figure and still take the
+Ultimate's 400% a swing.
+
+### The rulings, verbatim
+
+- **The coordinating session, 2026-12-02, on issue #3019:** "spread those three Ultimates' 400% over the whole cast as
+  Living Pyre does (reopening the coordinating session's 2026-11-28 ruling), and make the Wand's "18% increased spell
+  damage" apply to the whole spell hit (today it multiplies only flat spell damage). At equal weapon damage the Death
+  Wand kit is 0.9x Demonic's, so no Death row changes yet; measure again after."
+- **The coordinating session, 2026-12-02, on the swings and the closing hit:** "KEEP AS BUILT."
+- **The coordinating session, 2026-12-02, on what raises the whole hit:** "'increased spell damage' raises the WHOLE
+  spell hit wherever it stands ALONE. Your double-count reason applies only to sentences written as an attack row plus
+  a spell row. So:
+  - the rolled affix 'Increased spell damage' (Affixes.csv) FOLLOWS the Wand: whole spell hit;
+  - the Ritualist's 15 STANDALONE spell rows follow too, if each is a sentence of its own about spell damage (check each
+    row's sentence);
+  - every attack-plus-spell pair stays as it is, the spell half on flat spell damage only.
+  Measure what this does to the Ritualist with the damage model, and report the change in its kit's output before and
+  after, so a large jump is seen before it ships."
+- **The coordinating session, 2026-12-02, on the follow-up:** "The three extra standalone sources (the 'for each active
+  buff' enchantment, Mana Weaver's 6-piece, the Mana Surge buff) are ACCEPTED under the same principle. Name them in
+  DECISIONS."
+- **The coordinating session, 2026-12-02:** "The Ritualist jump (+5% to +54% a hit, worked arithmetic): ACCEPTED, shipped
+  as the consequence of a fault being fixed. Put the table in the PR and in DECISIONS, labelled worked arithmetic, not a
+  model run."
+- **The coordinating session, 2026-12-02:** the seven-swing exactness and its side effect on Pandemic and Whirlwind of
+  Steel accepted, "name both in the PR".
+
+### The judgements, labelled
+
+| What | Judgement |
+|---|---|
+| The three spins | **Judgement, kept by the coordinating session on 2026-12-02:** the swings share the 400% and the closing hit keeps its own 300%, so a cast is about 700% for Pyroclasm and Annihilator and 400% for Bladestorm, against Requiem's 375% to 500% (250%, 1% more for each Fervour spent, 50 to 100 Fervour on a 100-point bar; at most 700%, read from Requiem's row). |
+| The swing count | **Judgement:** a spin swings once at the press and once every `Interval` up to and including the one due at `Duration` (`RepeatsInTheSpin` = Duration / Interval rounded down, 6), so seven swings for 3 s at 0.5 s. `Finish` makes the swing due at that instant if the repeat timer has not, and `Repeat` stops at the count. |
+| 57.14 | **Judgement:** 400 / 7 written to two decimals, as Living Pyre's 66.67 is; seven swings deal 399.98. |
+| Standing alone | **Judgement, read from the data:** a `spell_damage` increase stands alone unless the same source also writes `attack_damage` in the same kind: the same node in the same option for a passive row, the same enchantment for an enchantment row, the same buff for a random buff line. Every gear implicit and affix line stands alone (no hybrid affix has a spell half, held by a Python test). A writer that does not mark (the empire tree, a skill buff's `damage` grant) keeps the old reach. |
+
+### The sources that stand alone
+
+- The Wand's implicit (18% at its top, 7% at +0) and the Staff's (32%), the only two implicits on the stat.
+- The rolled affix `Stat_Increased_spell_damage`, "Increased spell damage", the only `spell_damage` affix.
+- **The Ritualist's 15 rows, all standalone**, each read on 2026-12-02: none of their 14 nodes writes attack damage
+  (`Ritualist_basic_spine_003#1`, `spine_002#1`, `a_stem0#1`, `a_a0#1`, `a_a0#2`, `c_stem2#1`, `c_b1#1`, `d_stem2#1`,
+  `d_b0#1`, `spine_010#1`, `d_b2#1`, `a_stem1#1`, `c_a2#1`, `a_b2#1`, `d_a2#1`). Each sentence opens "+2% (or +1%)
+  increased Spell Damage per point", some with a condition or a scale; where a node has a second sentence it is about
+  something that is not attack damage (a debuff's length, enemies' damage, Energy Shield leech, minion damage, a debuff
+  spreading), and `a_a0#2` is the same node's "+20% increased Spell Damage against enemies carrying your curse". The
+  other **77** passive spell damage increases are each the spell half of a pair.
+- **Three more, accepted under the same principle:** the enchantment "Spells deal 10%-20% bonus damage for each active
+  buff" (`Positive_Spells_deal_10_20_bonus_damage_for_each_active#1`), Mana Weaver's 6-piece "1% for every 100 maximum
+  mana" (`Positive_Mana_Weaver_6_Piece_Bonus_You_gain_an_aura_th#2`), and the random buff Mana Surge's line. The other
+  **41** enchantment spell damage increases are each the spell half of a pair; the random buff Tactical Advantage's is
+  too.
+
+### What it does to the Ritualist: WORKED ARITHMETIC, NOT A MODEL RUN
+
+No model in `sim/` applies spell damage to a hit (`sim/cataclysm_sim/player_damage.py` and `scoring.py` never read
+`spell_damage`), and the engine's own pricer cannot run outside the editor. So the engine's per-hit bracket is evaluated
+by hand for one stated character:
+
+- development, before #3019: `W x D + F x (1 + S + I)`
+- `a9e6e165e`, the implicit alone on the whole hit: `(W x D + F x (1 + S)) x (1 + I)`
+- now: `(W x D + F) x (1 + S + I)`
+
+`W` weapon damage, `D` the skill's percent / 100, `F` flat spell damage, `S` the Ritualist's standalone spell damage
+rows, `I` the Wand's implicit. **Assumptions:** level 100, so `F` = 10 + 1.5 x 99 = 158.5 (the Ritualist's class line in
+`game/Data/ClassStats.csv`, counted as `sim/cataclysm_sim/character.py`'s `Scaling.at` counts it); one Wand; every one
+of the 15 nodes at its maximum points; no attack damage increases, no "more" multipliers, no critical strikes, no
+pairs. `S` is 100% for the unconditional rows alone and 306% with every condition held at a stated reading: 75 Fervour
+held, 10 m to the target, 2 minions, 1,278 maximum mana. A +0 Wand is `W` 15 and `I` 7% (`Implicit1AtZero`,
+`Implicit2AtZero`); the top Wand is `W` 38 and `I` 18%. Per hit only: cast times, minions and per-second figures are not
+modelled, and whether Whisper of Madness's Debuff deals the Special slot's 150% is not established. The script is
+`ritualist_spell_hit.py` in the session's scratchpad, run as `python ritualist_spell_hit.py C:/wtd3`; it is not in the
+repository.
+
+```
+F (flat spell damage, level 100) = 158.5; standalone Ritualist rows: 15
+  S, unconditional nodes at max points: 100%
+  S, every node at max points, conditions held: 306%
++0 Wand (playtest): W=15, implicit 7%; unconditional nodes at max points (S=100%)
+  skill                                      development  a9e6e165e       now  now/dev
+  Foul Wake / Vesselstep (Movement 100%)           343.1      355.2     359.1    1.047
+  Whisper of Madness slot (Special 150%)           350.6      363.3     374.7    1.069
+  Malefice / Compel (Heavy 250%)                   365.6      379.3     405.7    1.110
+  Anathema (Ultimate 350%)                         380.6      395.4     436.8    1.148
++0 Wand (playtest): W=15, implicit 7%; every node at max points, conditions held (S=306%)
+  Foul Wake / Vesselstep (Movement 100%)           669.6      704.6     716.6    1.070
+  Whisper of Madness slot (Special 150%)           677.1      712.6     747.5    1.104
+  Malefice / Compel (Heavy 250%)                   692.1      728.7     809.5    1.170
+  Anathema (Ultimate 350%)                         707.1      744.7     871.4    1.232
+top Wand (stated implicits): W=38, implicit 18%; unconditional nodes at max points (S=100%)
+  Foul Wake / Vesselstep (Movement 100%)           383.5      418.9     428.4    1.117
+  Whisper of Madness slot (Special 150%)           402.5      441.3     469.8    1.167
+  Malefice / Compel (Heavy 250%)                   440.5      486.2     552.6    1.254
+  Anathema (Ultimate 350%)                         478.5      531.0     635.5    1.328
+top Wand (stated implicits): W=38, implicit 18%; every node at max points, conditions held (S=306%)
+  Foul Wake / Vesselstep (Movement 100%)           710.0      804.2     833.2    1.173
+  Whisper of Madness slot (Special 150%)           729.0      826.6     913.7    1.253
+  Malefice / Compel (Heavy 250%)                   767.0      871.4    1074.8    1.401
+  Anathema (Ultimate 350%)                         805.0      916.3    1236.0    1.535
+```
+
+A Ritualist's spell hit rises by 5% to 54% against development: most for a high-percent skill on a strong Wand with
+every condition held, because the flat spell damage dominates a Ritualist's hit and the increases now reach the
+weapon's part too.
+
+### The seven swings, and what they do to Pandemic and Whirlwind of Steel
+
+A spin's last repeat and its finish fall due at the same instant for every spinning row (each lasts a whole number of
+intervals, held by a Python test), and the engine's timer heap does not order two timers due together; when the finish
+ran first it cleared the repeat and the cast was a swing short. The existing test
+`Cataclysm.HitCancels.ASpinEndedFromOutsideMakesNoFurtherSwingAndNoFinalHitEvenWithTheEnginesTimerSweepOff` asserted
+only "at least seven swings, its final hit among them" for that reason. Now `Finish` makes the swing due at that instant
+when the repeat has not, so every cast is seven swings for a 3 s spin at 0.5 s. **Side effect, accepted:** Pandemic (3 s
+at 0.5 s) and Whirlwind of Steel (4 s at 0.5 s), whose rows state no figure and take the Ultimate's 400% a swing, now
+always make seven and nine swings, where they made six or seven and eight or nine.
+
+### Evidence
+
+1. Python, the narrow set at the first commit's tree (`a9e6e165e`): 217 files, every `tools/tests` and `sim/tests` file
+   naming the weapon skill table, the workbook, the War re-apply script or an edited C++ file, plus the files that glob
+   the source or the data: `4819 passed, 6 skipped in 686.01s`; the JUnit file agrees (4825 tests, 0 failures, 0
+   errors, 6 skipped). Ruff `All checks passed!`.
+2. Python, the narrow set at the follow-up's tree: 234 files, `1 failed, 5049 passed, 6 skipped in 562.36s` (JUnit: 5056
+   tests, 1 failure). The failure was `tools/tests/test_value_kinds_match_the_engine.py::test_the_parser_read_every_comparison_in_both_readers`:
+   the passive pairing compared the kind column with `ValueKind.Equals(`, which that parser counts as a reader of the
+   kind. Both pairings now use `Compare(..., IgnoreCase) == 0` (in `f5dfd2e75`). Then that file and the new one: `17
+   passed`; every file naming `CataclysmItem.cpp`, `CataclysmPassiveTree` or `ValueKind` (65 files): `2220 passed in
+   203.12s`. Ruff `All checks passed!`.
+3. Both re-apply scripts run with `--check` on the edited workbook write nothing (their positive control).
+
+4. **The Unreal window (w3019-w1)**, at the merged head `a6870b11e` (development `fc8436ed9` and the ghost branch
+   `4ce207b25` merged in) and then `7e5378821`, which adds only the editor step's outputs.
+   - Build: `Build: Succeeded - 100 actions, 90 files compiled`.
+   - The two groups, `Cataclysm.AuraDamage.+Cataclysm.ConditionalDamage.`, run first, before the editor step: `47 tests
+     performed`, 3 failed. They were the three spins' tests, each on its set-up check alone ("its row states 57.14% ...
+     If -1, DT_WeaponSkills is older than the CSV" read -1), because the merged `WeaponSkills.csv` was not yet in the
+     table asset.
+   - The editor step (`tools/generate_datatable_assets.py`) then rewrote `DT_WeaponSkills.uasset` and
+     `datatable_asset_sources.json` and nothing else (`7e5378821`).
+   - The two groups again: `Tests: 47 tests performed, 47 succeeded, 0 failed`, `Test saves: 0 written and deleted, 0
+     left behind`.
+   - The whole Python suite at `7e5378821`: `10394 passed, 10 skipped in 1173.22s`; the JUnit file agrees (10404 tests,
+     0 failures, 0 errors, 10 skipped). Ruff `All checks passed!`.
+   - The whole Unreal suite at `7e5378821`: `Tests: 6308 tests performed, 6308 succeeded, 0 failed. 67 skipped part of
+     what they check`, `Test saves: 910 written and deleted, 0 left behind`.
+5. **Guard proofs, both PROVED as registered**, `prove_cpp_guard` with the prefix above, every break string found once:
+
+   | Call | Breaks | With the break in | Restored |
+   |---|---|---|---|
+   | 1 | `Finish` never makes the swing due as it finishes; the increases that stand alone left out of the whole hit's bracket; the passive pairing never finding a partner, so every passive spell row stands alone, a pair's half included | 47 performed, 37 succeeded, 10 failed, the 10 registered | 47 performed, 47 succeeded |
+   | 2 | the swing count one too many; the rule reading the source (a gear implicit) rather than the mark, as `a9e6e165e` did; gear lines marked only below nought; the enchantment pairing never finding a partner | 47 performed, 41 succeeded, 6 failed, the 6 registered | 47 performed, 47 succeeded |
+
+   Call 1's named failures: the three spins' tests (`AnnihilatorsSevenSwings...`, `BladestormsSevenStrikes...`,
+   `PyroclasmsSevenSwings...`), `ANodeStatingSpellDamageAloneRaisesTheWholeHitOfASpell`,
+   `APassiveSpellRowStandsAloneUnlessItsNodeAlsoWritesAttackDamage`,
+   `AStandaloneSpellDamageEnchantmentRaisesTheWholeHitAndAPairedOneOnlyTheFlatPart`,
+   `AWandsImplicitAndTheRolledSpellDamageAffixStandAloneAndRaiseTheWholeHitOfASpell` and the three
+   `AWandsIncreasedSpellDamage...` tests. Call 2's: the three spins' tests,
+   `ANodeStatingSpellDamageAloneRaisesTheWholeHitOfASpell`,
+   `AStandaloneSpellDamageEnchantmentRaisesTheWholeHitAndAPairedOneOnlyTheFlatPart` and
+   `AWandsImplicitAndTheRolledSpellDamageAffixStandAloneAndRaiseTheWholeHitOfASpell`.
+6. The design workbook could not be merged: development's copy was taken whole and both re-apply scripts run on it.
+   `WeaponSkills.csv` is byte-identical to git's own merge, and no CSV in the merge commit differs from git's automatic
+   merge of its two parents (`git merge-tree --write-tree b3aa2b52a 4ce207b25`); only the workbook and this file do.
+
+**Not covered:** `Repeat`'s stop at the count cannot be reached by a test whose clock steps 0.05 s, shorter than the
+0.5 s interval; the enchantment rows' and the random buff lines' marks have no Unreal test (the passive rows' and the
+gear lines' do); `SkillHitWithNoTarget`'s new term has no test of its own; the Ritualist figures are arithmetic, not a
+measurement.
+
+---
+
+## 2026-12-02 — An Echo of the Past is drawn ghostly and partly see-through: a generated translucent material on every mesh slot (#3041)
+
+**Affects:** `tools/generate_ghost_material.py` (new; builds the material M_EchoGhost in the Effects folder, generated in the window);
+`ACataclysmEnemyCharacter::WearTheGhostLook` (`CataclysmEnemyCharacter.h` and `.cpp`); `ACataclysmDungeonGameMode::RaiseTheEchoes`.
+
+**The owner, 2026-12-02 (#3033, the look split into #3041):** echoes are "drawn at a ghostly, partly see-through opacity".
+
+**What changed.**
+
+- **A generated material**, unlit and translucent, flagged for skeletal meshes, with a `Tint` and an `Opacity`
+  parameter. It is generated rather than hand-made for the reason `M_TelegraphMarker` is: a `.uasset` cannot be
+  reviewed in a diff.
+- **Every slot of every mesh an echo carries** -- its body and any weapon or prop -- gets its own dynamic instance of
+  it when the echo is raised, as the Corrupted Stalker's copies are tinted. A weapon left opaque would float solid
+  beside a ghost.
+- If the material cannot be loaded the echo is drawn solid and one warning is logged: an echo that cannot be ghostly is
+  still an echo.
+
+**Judgements, the coordinating session's under the owner's delegation of unstated numbers, not read off another game:**
+
+- **Opacity 0.35 where the body faces the camera, rising to twice that at its silhouette** through a Fresnel term
+  (exponent 3). A flat opacity makes a body a uniform pale smear whose shape is hard to read; a brighter rim keeps the
+  creature's outline while its middle shows the floor behind it. That is the usual way a "spectral" look is built in a
+  real-time engine; the figures are this game's own.
+- **Unlit, a pale blue grey (sRGB B4C8DC)**, so an echo is the same colour in a dark room and a bright one and reads as
+  not a living creature. It loses the body's textures: an echo is a pale silhouette of the creature that died.
+
+**Tests:**
+
+- `Cataclysm.DungeonModifierEffects.TheGhostLookPutsTheGhostMaterialOnEverySlotBelowFullOpacity`, on the engine's
+  skeletal cube, which every checkout has
+- `Cataclysm.DungeonModifierEffects.AnEchoRaisedByTheFloorIsDrawnGhostly`, which checks in full in every checkout: an
+  echo always carries the stand-in cylinder body every creature is built with, so it has at least one slot
+- `tools/tests/test_echo_ghost_material.py`: the generator and the game name the same asset, parameters, opacity and
+  tint; the material is unlit, translucent and used with skeletal meshes; an echo is given the look when it is raised
+
+**Window ghost-w1, at 5c44d9e29:** M_EchoGhost generated; Unreal 6296 performed, 6296 succeeded, 67 partly skipped,
+910 saves, 0 left behind; one guard proof (the material never put on a slot) failed exactly the two tests above and
+passed restored. The owner has not seen it in play.
+
+---
+
 ## 2026-12-02 — The minions keep up with a player who uses movement skills: they walk at 1.5 times the player's measured travel speed, and while the player travels they fight only within 10 m of the player (#3039)
 
 **Affects:** `ACataclysmEnemyController::IsCommanderTravelling`, `CommanderTravelSpeedCmPerSecond`,
@@ -17788,7 +18029,7 @@ No row or code depends on this entry yet.
 - `game/Data/PassiveEffects.csv` (364 rows, a `ScaleMaxSteps` column) and `game/Data/PassiveNodes.csv`, generated.
   **The editor step must rebuild `DT_PassiveEffects` and `DT_PassiveNodes`** before any real-row test can pass.
 - The Masochist's C++: `CataclysmFervour`, `CataclysmDebuffs`, `CataclysmStigmata` (new), `CataclysmNova`,
-  `CataclysmStacks`, `CataclysmRetaliation`, `CataclysmSkillEffects`, `CataclysmAbilitySystemComponent`.
+  `CataclysmStacks`, `CataclysmSkillEffects`, `CataclysmAbilitySystemComponent`.
 - The Ravager's C++: `CataclysmDamageCalculation`, `CataclysmGameplayAbility`, `CataclysmFervour`,
   `CataclysmPlayerCharacter`, `CataclysmBasicAttack`, `CataclysmSkillTemplates`, `CataclysmStatPipeline`,
   `CataclysmAbilitySystemComponent`, `CataclysmDebuffs`, `CataclysmEnemyCharacter`.

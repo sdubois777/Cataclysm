@@ -26,7 +26,9 @@ WHAT IT DOES. For each .cpp named:
 
 WHAT FAILS AND WHAT IS A NOTE. A use that needs the complete type FAILS: a declaration by value, `Type::`, `sizeof`,
 a construction `Type(` or `Type{`, and the type as the argument of `Cast`, `CastChecked`, `ExactCast`, `NewObject`,
-`SpawnActor`, `CreateDefaultSubobject`, `GetSubsystem`, `FindComponentByClass`, `IsA`, `TArray`, `TSet` or `TOptional`.
+`SpawnActor`, `CreateDefaultSubobject`, `GetSubsystem`, `FindComponentByClass`, `IsA`, `TArray`, `TSet`, `TOptional`,
+`FindRow`, `GetAllRows`, `ForeachRow`, `GetDefault`, `GetMutableDefault`, `LoadObject`, `FindObject`, `MakeShared` or
+`MakeUnique` (issue #2922).
 Every other use -- a pointer or a reference, a forward declaration, a weak pointer -- is a NOTE and does not fail,
 because a forward declaration is enough for it. A note still deserves a look: MEMBER ACCESS THROUGH SUCH A POINTER
 needs the header, and this check cannot see which variable holds which type.
@@ -63,8 +65,13 @@ _DEFINITION = re.compile(
     r"|\busing\s+([FUAIE][A-Z]\w*)\s*="
     r"|DECLARE_\w*DELEGATE\w*\(\s*(F[A-Z]\w*)")
 _NAME = re.compile(r"\b([FUAIE][A-Z][A-Za-z0-9_]*)\b")
+# ENGINE TEMPLATES WHOSE BODY NEEDS THE WHOLE TYPE: they call `T::StaticClass()` or `T::StaticStruct()`, or construct a
+# T. Issue #2922 added the second line: `FindRow<FCataclysmAffixRow>` with only a forward declaration in view cost a
+# build, because `UDataTable::FindRow` calls `T::StaticStruct()`, and this list did not have it.
 _NEEDS_THE_TYPE_AS_ARGUMENT = ("Cast", "CastChecked", "ExactCast", "NewObject", "SpawnActor", "CreateDefaultSubobject",
-                               "GetSubsystem", "FindComponentByClass", "IsA", "TArray", "TSet", "TOptional")
+                               "GetSubsystem", "FindComponentByClass", "IsA", "TArray", "TSet", "TOptional",
+                               "FindRow", "GetAllRows", "ForeachRow", "GetDefault", "GetMutableDefault", "LoadObject",
+                               "FindObject", "MakeShared", "MakeUnique")
 
 
 def _key(path: pathlib.Path | str) -> str:

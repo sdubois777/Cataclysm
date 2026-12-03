@@ -491,9 +491,14 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmSkillAssignmentNumbersTest,
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
 /**
- * Q7: Pyroclasm on the Heavy key reads the Ultimate slot's 400% damage, 20 second cooldown, 150 mana at level 100 and
- * 50 Fervour, and not the Heavy slot's. Molten Cleave on its own key is the control, read first. The Whole Weight, which
- * states its own 350%, keeps it on the Heavy key. Every figure is the slot table's, read here.
+ * Q7: Pyroclasm on the Heavy key reads the Ultimate slot's 20 second cooldown, 150 mana at level 100 and 50 Fervour,
+ * and not the Heavy slot's. Molten Cleave on its own key is the control, read first. Every figure is the slot table's,
+ * read here.
+ *
+ * ITS DAMAGE IS ITS ROW'S OWN SINCE ISSUE #3019, and so a row's own figure is shown winning twice. Until then Pyroclasm
+ * stated none and read the Ultimate slot's 400% here; the coordinating session's ruling of 2026-12-02 gave its swings
+ * 57.14% each, the Ultimate's 400% over its seven. The Whole Weight, which states its own 350%, keeps it on the Heavy
+ * key as before.
  */
 bool FCataclysmSkillAssignmentNumbersTest::RunTest(const FString&)
 {
@@ -543,8 +548,9 @@ bool FCataclysmSkillAssignmentNumbersTest::RunTest(const FString&)
 	}
 	TestTrue(TEXT("its key is Heavy and the slot it was made for is Ultimate"),
 			 Moved->Slot == ECataclysmAbilitySlot::Heavy && Moved->GetDesignedSlot() == ECataclysmAbilitySlot::Ultimate);
-	TestEqual(TEXT("Pyroclasm on the Heavy key deals the Ultimate slot's damage"), Moved->GetDamagePercent(),
-			  Ultimate.DamagePercent, 0.001f);
+	TestEqual(TEXT("Pyroclasm on the Heavy key deals its row's own 57.14% a swing (issue #3019)"),
+			  Moved->GetDamagePercent(), 57.14f, 0.001f);
+	TestNotEqual(TEXT("and not the Heavy slot's figure"), Moved->GetDamagePercent(), Heavy.DamagePercent);
 	TestEqual(TEXT("waits the Ultimate slot's cooldown"), Moved->GetBaseCooldown(), Ultimate.Cooldown, 0.001f);
 	// AT THE CHARACTER'S LEVEL, NOT THE ABILITY'S, since issue #2749: this read `Moved->GetAbilityLevel()`, which is 1
 	// for every skill the weapon slots grant.

@@ -1020,6 +1020,58 @@ float UCataclysmAbilitySystemComponent::IncreasesForStat(
 			   .SumOfIncreases / 100.0f;
 }
 
+bool UCataclysmAbilitySystemComponent::RaisesAWholeSpellHit(const FCataclysmStatModifier& Row)
+{
+	return Row.bStandsAlone && Row.Bucket == ECataclysmStatBucket::Increased;
+}
+
+void UCataclysmAbilitySystemComponent::SpellDamagePartsForSkill(
+	const FGameplayTagContainer& SkillTags, float Fallback, float SkillHealthCostPercent, float TargetDistanceMetres,
+	bool bTargetIsStaggered, const AActor* Target, int32 EnemiesStruckTogether, float MetresCharged,
+	float ChargeRangeMetres, float& OutAdded, float& OutWholeHitIncreases) const
+{
+	OutAdded = FMath::Max(0.0f, Fallback);
+	OutWholeHitIncreases = 0.0f;
+
+	const FCataclysmStatInputs* Inputs = StatInputs.Find(FName(TEXT("spell_damage")));
+	if (!Inputs)
+	{
+		// NOTHING RECORDED, so the caller's attribute is the whole answer, as `StatForSkill` answers it.
+		return;
+	}
+
+	// THE STATE `StatForSkill` BUILDS FOR `UCataclysmSkillEffects::SpellDamageOf`, fact for fact: the skill's cost, no
+	// blow context and no metres moved before the blow, the target's distance, stagger and ailments, the count struck
+	// and the charge. Built from the WHOLE line, so a row reading the enemies in reach is judged as it was.
+	const FCataclysmStatConditions State = WithEnemiesInReach(
+		Inputs->Modifiers,
+		WithTargetState(
+			Inputs->Modifiers, Target,
+			CurrentConditions(SkillHealthCostPercent, FCataclysmBlowContext(),
+							  /*MetresMovedBeforeBlow=*/-1.0f, TargetDistanceMetres, bTargetIsStaggered,
+							  EnemiesStruckTogether, MetresCharged, ChargeRangeMetres)));
+
+	TArray<FCataclysmStatModifier> Added;
+	TArray<FCataclysmStatModifier> Whole;
+	for (const FCataclysmStatModifier& Row : Inputs->Modifiers)
+	{
+		(RaisesAWholeSpellHit(Row) ? Whole : Added).Add(Row);
+	}
+
+	// THE ADDED PART IS THE LINE'S OWN PIPELINE PASS WITH THE WHOLE-HIT ROWS LEFT OUT, its base, flat rows, other
+	// increases, "more" rows and removals all as `StatForSkill` reads them.
+	const FCataclysmStatBreakdown AddedPart = UCataclysmStatPipeline::Evaluate(Inputs->Base, Added, SkillTags, State);
+	OutAdded = FMath::Max(0.0f, AddedPart.Final);
+	if (AddedPart.RemovedCount > 0 || Whole.IsEmpty())
+	{
+		return;
+	}
+
+	// PERCENTAGE POINTS OUT OF THE PIPELINE AND A FRACTION OUT OF HERE, as `IncreasesForStat` converts them. A base of
+	// nought: only the increases are asked for.
+	OutWholeHitIncreases = UCataclysmStatPipeline::Evaluate(0.0f, Whole, SkillTags, State).SumOfIncreases / 100.0f;
+}
+
 bool UCataclysmAbilitySystemComponent::IsStatRemoved(
 	FName Stat, const FGameplayTagContainer& Tags) const
 {
@@ -12088,6 +12140,24 @@ const TArray<UCataclysmAbilitySystemComponent::FRandomBuff>& UCataclysmAbilitySy
 			Buff.Lines.Add(Line(TEXT("movement_speed"), EBucket::Increased, 50.0f));
 			Buff.Lines.Add(Line(UCataclysmItemModifiers::AttackSpeedStat, EBucket::Increased, 50.0f));
 			Buffs.Add(Buff);
+		}
+
+		// A LINE STANDS ALONE UNLESS ITS BUFF ALSO HAS AN `attack_damage` LINE IN THE SAME BUCKET. Issue #3019, ruled
+		// 2026-12-02: Mana Surge's spell damage is a sentence of its own and raises the whole hit of a spell; Tactical
+		// Advantage's "damage" is an attack line and a spell line, and its spell half keeps raising the flat spell
+		// damage alone. Read only for a `spell_damage` increase.
+		for (FRandomBuff& Each : Buffs)
+		{
+			for (FLine& Made : Each.Lines)
+			{
+				const ECataclysmStatBucket MyBucket = Made.Value.Bucket;
+				const bool bPaired = Each.Lines.ContainsByPredicate([&Made, MyBucket](const FLine& Other)
+				{
+					return &Other != &Made && Other.Key == FName(UCataclysmItemModifiers::AttackDamageStat)
+						&& Other.Value.Bucket == MyBucket;
+				});
+				Made.Value.bStandsAlone = !bPaired;
+			}
 		}
 
 		return Buffs;
