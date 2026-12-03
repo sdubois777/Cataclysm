@@ -164,6 +164,12 @@ private:
 	void DrawSkillPopup(const struct FCataclysmSkillBarSlot& Slot, const FVector2D& BoxOrigin);
 
 	/**
+	 * A pop-up of `Lines` on the skill box's backing, above the point `Origin` and held inside the screen: what
+	 * `DrawSkillPopup` draws, for any caller. The shield bar's absorb pop-up is the second (issue #3035).
+	 */
+	void DrawPopupLinesAbove(const TArray<FString>& Lines, const FVector2D& Origin);
+
+	/**
 	 * The empire status bar, one line in the top left corner: dungeons standing, the next surge, cities at risk.
 	 * Issue #49. Nothing while no empire run is bound. `UCataclysmEmpireStatusBar` decides what it says, where it goes
 	 * and how small it may be shrunk; this measures the line and draws it.
