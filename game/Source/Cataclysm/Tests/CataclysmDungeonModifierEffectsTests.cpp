@@ -15576,8 +15576,7 @@ bool FCataclysmDemonPrinceRiseTest::RunTest(const FString& Parameters)
 	// four of these tests failed on "the blow killed it", with the log showing over a
 	// hundred creatures in the world. What is left here is what the test spawns.
 	Mode->ClearFloorEnemies();
-	TestEqual(TEXT("a floor just built has had no prince"), PanelLine(),
-			  FString::Printf(TEXT("prince 0 of %d"), Effects::DemonPrincesPerFloor));
+	TestEqual(TEXT("a floor just built has had no prince"), PanelLine(), FString(TEXT("princes: 0 risen")));
 
 	ACataclysmEnemyCharacter* Slain =
 		SpawnImpWithHealth(World, FVector(600.0f, 0.0f, 0.0f), 100.0f);
@@ -15627,8 +15626,12 @@ bool FCataclysmDemonPrinceRiseTest::RunTest(const FString& Parameters)
 			 Mode->FloorEnemies.Contains(Risen[0]));
 	TestEqual(TEXT("the floor's list grew by one"), Mode->FloorEnemies.Num(),
 			  FloorEnemiesBefore + 1);
-	TestEqual(TEXT("and the panel counts it"), PanelLine(),
-			  FString::Printf(TEXT("prince 1 of %d"), Effects::DemonPrincesPerFloor));
+	TestEqual(TEXT("and the panel counts it"), PanelLine(), FString(TEXT("princes: 1 risen")));
+	// AND IT IS NAMED, issue #3027 (ruled 2026-12-02): the owner never noticed one, because it looked like any Imp.
+	TestTrue(TEXT("it is marked a Demon Prince"), Risen[0]->bIsADemonPrince);
+	TestEqual(TEXT("\"Demon Prince\" under its bar"), UCataclysmCombatOverlay::StatusLineFor(Risen[0]),
+			  FString(TEXT("Demon Prince")));
+	TestFalse(TEXT("CONTROL: the creature it rose from was not marked"), Slain->bIsADemonPrince);
 
 	return true;
 }
@@ -16053,16 +16056,17 @@ bool FCataclysmDemonPrinceConduitKillTest::RunTest(const FString& Parameters)
 }
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmDemonPrinceCeilingTest,
-	"Cataclysm.DungeonModifierEffects.OnlyOnePrinceAFloorHoweverManyDie",
+	"Cataclysm.DungeonModifierEffects.EveryKillTheRollPassesBringsAPrinceWithNoCeilingAFloor",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
 bool FCataclysmDemonPrinceCeilingTest::RunTest(const FString& Parameters)
 {
 	using namespace CataclysmDungeonModifierEffectsTest;
-	using Effects = UCataclysmDungeonModifierEffects;
 
-	// THE CEILING, RULED AND NOT STATED BY THE ROW: one a floor, so a floor cannot fill
-	// with them however many creatures the player kills.
+	// NO CEILING A FLOOR, as Dead Rising has none. Issue #3027, the coordinating session's ruling of 2026-12-02 on the
+	// owner's "Not sure why there would only be one of them popping out but it should be more." THIS TEST WAS
+	// `OnlyOnePrinceAFloorHoweverManyDie` until then, holding the ceiling of one this ruling removes: with the roll
+	// pinned under the chance, three kills now bring three.
 	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
 	if (!TestNotNull(TEXT("a test world was created"), World))
 	{
@@ -16131,12 +16135,87 @@ bool FCataclysmDemonPrinceCeilingTest::RunTest(const FString& Parameters)
 		Risen += LivingCreatures(World).Num() - (Before - 1);
 	}
 
-	TestEqual(FString::Printf(TEXT("three kills brought %d"), Risen), Risen,
-			  Effects::DemonPrincesPerFloor);
-	TestEqual(TEXT("and the panel says the floor has had its one"), PanelLine(),
-			  FString::Printf(TEXT("prince %d of %d"), Effects::DemonPrincesPerFloor,
-							  Effects::DemonPrincesPerFloor));
+	TestEqual(FString::Printf(TEXT("three kills brought %d"), Risen), Risen, 3);
+	TestEqual(TEXT("and the panel counts three"), PanelLine(), FString(TEXT("princes: 3 risen")));
 
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmDemonPrinceNoChainTest,
+	"Cataclysm.DungeonModifierEffects.APrincesOwnDeathBringsNoPrince",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmDemonPrinceNoChainTest::RunTest(const FString& Parameters)
+{
+	using namespace CataclysmDungeonModifierEffectsTest;
+
+	// A PRINCE'S OWN DEATH BRINGS NONE, as a creature risen under Dead Rising never rolls again. Issue #3027, ruled
+	// 2026-12-02: with no ceiling a floor, this is what keeps one prince from starting a chain. The roll stays pinned
+	// under the chance, so the prince's death would bring one if the mark did not refuse it.
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a test world was created"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+
+	ACataclysmDungeonGameMode* Mode = World->SpawnActor<ACataclysmDungeonGameMode>();
+	const FPossessedPlayer Player(World);
+	if (!TestNotNull(TEXT("the dungeon game mode spawned"), Mode)
+		|| !TestTrue(TEXT("a possessed player with an ability system"), Player.IsUsable()))
+	{
+		return false;
+	}
+	Mode->StartPlay();
+	if (!TestNotNull(TEXT("the world announces deaths"), UCataclysmCombatEvents::In(World)))
+	{
+		return false;
+	}
+	FScopedConsoleString Roll(TEXT("Cataclysm.DemonPrinceRoll"), TEXT("0"));
+	if (!TestNotNull(TEXT("the prince roll can be pinned"), Roll.Variable))
+	{
+		return false;
+	}
+	const auto PanelLine = [Mode]()
+	{
+		const TMap<FName, FString> Counting = Mode->LiveCountsForTheFloor();
+		const FString* Line = Counting.Find(DemonPrince);
+		return Line ? *Line : FString(TEXT("no line"));
+	};
+
+	Mode->DungeonModifiers = {DemonPrince};
+	Mode->FloorNumber = 1;
+	if (!TestNotNull(TEXT("the floor was built"), Mode->BuildFloor()))
+	{
+		return false;
+	}
+	// EMPTIED FOR THE REASON WRITTEN IN THE TESTS ABOVE: this test counts what its own kills bring.
+	Mode->ClearFloorEnemies();
+
+	// TWO IMPS OF 100 HEALTH, ONE MARKED AS A PRINCE BY HAND. A risen prince stands at the Herald rung and draws that
+	// rung's modifiers, some of which keep a creature from dying to one blow, so the marked creature is an ordinary
+	// Imp: the mark is the whole of what the rule reads. The unmarked one is THE CONTROL, killed first.
+	const auto KillAndCountWhatRose = [&](ACataclysmEnemyCharacter* Slain)
+	{
+		const int32 Before = LivingCreatures(World).Num();
+		UCataclysmSkillEffects::ApplyHit(Player.Character, Slain, 100000.0f);
+		return UCataclysmSkillEffects::IsDead(Slain) ? LivingCreatures(World).Num() - (Before - 1) : -1;
+	};
+	ACataclysmEnemyCharacter* Plain = SpawnImpWithHealth(World, FVector(600.0f, 0.0f, 0.0f), 100.0f);
+	ACataclysmEnemyCharacter* Prince = SpawnImpWithHealth(World, FVector(900.0f, 0.0f, 0.0f), 100.0f);
+	if (!TestTrue(TEXT("two Imps to slay"), Plain && Prince))
+	{
+		return false;
+	}
+	Prince->bIsADemonPrince = true;
+
+	const int32 FromThePlain = KillAndCountWhatRose(Plain);
+	const int32 FromThePrince = KillAndCountWhatRose(Prince);
+	AddInfo(FString::Printf(TEXT("Demon Prince: the plain Imp's death brought %d, the prince's %d; the panel says %s"),
+							FromThePlain, FromThePrince, *PanelLine()));
+	TestEqual(TEXT("CONTROL: THE PLAIN IMP'S DEATH BROUGHT ONE"), FromThePlain, 1);
+	TestEqual(TEXT("THE PRINCE'S DEATH BROUGHT NOTHING"), FromThePrince, 0);
+	TestEqual(TEXT("and the panel counts the one"), PanelLine(), FString(TEXT("princes: 1 risen")));
 	return true;
 }
 
@@ -16222,17 +16301,17 @@ bool FCataclysmDemonPrinceNoKindTest::RunTest(const FString& Parameters)
 }
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmDemonPrinceFloorChangeTest,
-	"Cataclysm.DungeonModifierEffects.AFloorChangeLetsTheNextFloorHaveItsOwnPrince",
+	"Cataclysm.DungeonModifierEffects.AFloorChangeStartsThePrinceCountAgain",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
 bool FCataclysmDemonPrinceFloorChangeTest::RunTest(const FString& Parameters)
 {
 	using namespace CataclysmDungeonModifierEffectsTest;
-	using Effects = UCataclysmDungeonModifierEffects;
 
-	// ONE A FLOOR AND NOT ONE A DUNGEON. The count goes at the stairs, so the next floor
-	// may have its own. A Horde dungeon's next wave is used, because there the creatures
-	// live through the change and nothing else about the floor is replaced.
+	// THE COUNT GOES AT THE STAIRS. Until issue #3027 (ruled 2026-12-02) this held a ceiling of one a floor and was
+	// `AFloorChangeLetsTheNextFloorHaveItsOwnPrince`; with no ceiling, what a floor change does is start the panel's
+	// count again. A Horde dungeon's next wave is used, because there the creatures live through the change and nothing
+	// else about the floor is replaced.
 	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
 	if (!TestNotNull(TEXT("a test world was created"), World))
 	{
@@ -16296,10 +16375,9 @@ bool FCataclysmDemonPrinceFloorChangeTest::RunTest(const FString& Parameters)
 	// and this test counts what its own kills bring.
 	Mode->ClearFloorEnemies();
 
-	if (!TestEqual(TEXT("the first floor has its one"), KillAnImpAndCountWhatRose(600.0f),
-				   Effects::DemonPrincesPerFloor)
-		|| !TestEqual(TEXT("and a second kill on that floor brings nothing"),
-					  KillAnImpAndCountWhatRose(900.0f), 0))
+	if (!TestEqual(TEXT("the first floor's first kill brings one"), KillAnImpAndCountWhatRose(600.0f), 1)
+		|| !TestEqual(TEXT("and its second kill another"), KillAnImpAndCountWhatRose(900.0f), 1)
+		|| !TestEqual(TEXT("which the panel counts"), PanelLine(), FString(TEXT("princes: 2 risen"))))
 	{
 		return false;
 	}
@@ -16309,29 +16387,25 @@ bool FCataclysmDemonPrinceFloorChangeTest::RunTest(const FString& Parameters)
 		return false;
 	}
 	Mode->ClearFloorEnemies();
-	TestEqual(TEXT("the new floor counts none"), PanelLine(),
-			  FString::Printf(TEXT("prince 0 of %d"), Effects::DemonPrincesPerFloor));
+	TestEqual(TEXT("THE NEW FLOOR COUNTS NONE"), PanelLine(), FString(TEXT("princes: 0 risen")));
 
-	TestEqual(TEXT("and the new floor may have its own"),
-			  KillAnImpAndCountWhatRose(1200.0f), Effects::DemonPrincesPerFloor);
-	TestEqual(TEXT("which the panel counts"), PanelLine(),
-			  FString::Printf(TEXT("prince %d of %d"), Effects::DemonPrincesPerFloor,
-							  Effects::DemonPrincesPerFloor));
+	TestEqual(TEXT("and its kill brings one"), KillAnImpAndCountWhatRose(1200.0f), 1);
+	TestEqual(TEXT("which the panel counts from nought"), PanelLine(), FString(TEXT("princes: 1 risen")));
 
 	return true;
 }
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmDemonPrincePanelTest,
-	"Cataclysm.DungeonModifierEffects.TheFloorPanelSaysWhetherThePrinceHasRisen",
+	"Cataclysm.DungeonModifierEffects.TheFloorPanelCountsThePrincesRisen",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
 bool FCataclysmDemonPrincePanelTest::RunTest(const FString& Parameters)
 {
 	using namespace CataclysmDungeonModifierEffectsTest;
-	using Effects = UCataclysmDungeonModifierEffects;
 
-	// WHAT THE PLAYER IS TOLD: a count against its ceiling, the shape Grave Tide's waves
-	// use, because this row has a ceiling of one and Royal Guard's guards have none.
+	// WHAT THE PLAYER IS TOLD: "princes: N risen", a count with no ceiling, the shape Royal Guard's guards use. Issue
+	// #3027, ruled 2026-12-02: the owner read "prince 1 of 1" as a rule that brings only one. This test was
+	// `TheFloorPanelSaysWhetherThePrinceHasRisen` until then.
 	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
 	if (!TestNotNull(TEXT("a test world was created"), World))
 	{
@@ -16381,8 +16455,7 @@ bool FCataclysmDemonPrincePanelTest::RunTest(const FString& Parameters)
 	// hundred creatures in the world. What is left here is what the test spawns.
 	Mode->ClearFloorEnemies();
 
-	TestEqual(TEXT("a floor just built has had none"), PanelLine(),
-			  FString::Printf(TEXT("prince 0 of %d"), Effects::DemonPrincesPerFloor));
+	TestEqual(TEXT("a floor just built has had none"), PanelLine(), FString(TEXT("princes: 0 risen")));
 
 	ACataclysmEnemyCharacter* Slain =
 		SpawnImpWithHealth(World, FVector(600.0f, 0.0f, 0.0f), 100.0f);
@@ -16396,9 +16469,7 @@ bool FCataclysmDemonPrincePanelTest::RunTest(const FString& Parameters)
 	{
 		return false;
 	}
-	TestEqual(TEXT("and then the floor has had its one"), PanelLine(),
-			  FString::Printf(TEXT("prince %d of %d"), Effects::DemonPrincesPerFloor,
-							  Effects::DemonPrincesPerFloor));
+	TestEqual(TEXT("AND THEN IT COUNTS ONE RISEN"), PanelLine(), FString(TEXT("princes: 1 risen")));
 
 	// AND A FLOOR WITHOUT THE ROW SAYS NOTHING OF PRINCES.
 	Mode->DungeonModifiers = {DeathsEmbrace};

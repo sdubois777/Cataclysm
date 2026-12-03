@@ -21306,15 +21306,17 @@ void ACataclysmDungeonGameMode::NoteDeathForDemonPrince(
 		return;
 	}
 
-	// ONE A FLOOR. The ceiling is asked first, so a floor that has had its own does no
-	// further work on any death.
-	if (!Effects::DemonPrinceMayRise(DemonPrincesRisen))
+	// NO CEILING A FLOOR since 2026-12-02 (issue #3027): the coordinating session's ruling on the owner's "it should be
+	// more. Like the dead rising chance." Until then one a floor, asked here first.
+	ACataclysmEnemyCharacter* Slain = Cast<ACataclysmEnemyCharacter>(Notice.Victim);
+	if (!Slain)
 	{
 		return;
 	}
 
-	ACataclysmEnemyCharacter* Slain = Cast<ACataclysmEnemyCharacter>(Notice.Victim);
-	if (!Slain)
+	// AND A PRINCE'S OWN DEATH BRINGS NONE, as a creature risen under Dead Rising never rolls again: with no ceiling,
+	// this is what keeps one prince from starting a chain. Ruled 2026-12-02.
+	if (Slain->bIsADemonPrince)
 	{
 		return;
 	}
@@ -21381,14 +21383,18 @@ void ACataclysmDungeonGameMode::NoteDeathForDemonPrince(
 	// The refill both calls end in is right here: what rises has not been fought yet.
 	Risen->SetRarityStep(Effects::DemonPrinceRung);
 	Risen->DrawModifiersForRarity();
+	// MARKED, so "Demon Prince" stands under its bar and its own death brings none. Ruled 2026-12-02 (issue #3027).
+	Risen->bIsADemonPrince = true;
 	FloorEnemies.Add(Risen);
 	++DemonPrincesRisen;
 
+	// ONE LINE A PRINCE, naming it as the bar does; the floor panel's count is the notice on screen, there being no
+	// other floor notice to use. Ruled 2026-12-02 (issue #3027).
 	UE_LOG(LogCataclysm, Log,
-		   TEXT("Demon Prince: the player's kill of %s (%s) brought one of its own kind "
-				"at rarity step %d"),
+		   TEXT("Demon Prince: the player's kill of %s (%s) brought a Demon Prince of its own kind "
+				"at rarity step %d on floor %d, %d risen on this floor"),
 		   *Slain->GetName(), CataclysmDungeonCreatureName(Kind),
-		   Effects::DemonPrinceRung);
+		   Effects::DemonPrinceRung, FloorNumber, DemonPrincesRisen);
 
 	RefreshFloorModifierPanel();
 }
@@ -24447,14 +24453,12 @@ TMap<FName, FString> ACataclysmDungeonGameMode::LiveCountsForTheFloor() const
 		Counting.Add(Guarding, FString::Printf(TEXT("guards %d"), RoyalGuardGuardsArrived));
 	}
 
-	// AND WHETHER THIS FLOOR'S ONE HAS RISEN. A count of one against its ceiling, the
-	// shape Grave Tide's waves use, because this row has a ceiling and Royal Guard's
-	// guards do not.
+	// AND HOW MANY PRINCES HAVE RISEN, a count with no ceiling since 2026-12-02 (issue #3027): the owner read "prince 1
+	// of 1" as a rule that brings one. The shape Royal Guard's guards use, for the same reason.
 	const FName Prince(Effects::DemonPrinceKey);
 	if (FloorBrief.Modifiers.Contains(Prince))
 	{
-		Counting.Add(Prince, FString::Printf(TEXT("prince %d of %d"), DemonPrincesRisen,
-											 Effects::DemonPrincesPerFloor));
+		Counting.Add(Prince, FString::Printf(TEXT("princes: %d risen"), DemonPrincesRisen));
 	}
 
 	// AND THE CHAIN, WITH THE LORD BESIDE IT. Two numbers on one line because the row has

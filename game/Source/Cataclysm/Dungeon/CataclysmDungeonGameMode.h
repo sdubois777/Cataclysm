@@ -6061,12 +6061,12 @@ private:
 	int32 RoyalGuardGuardsArrived = 0;
 
 	/**
-	 * Demon Prince: how many have risen on this floor, which the floor panel shows and
-	 * which is the whole of the rule's state. Issues #1820 and #41.
+	 * Demon Prince: how many have risen on this floor, which the floor panel shows. Issues
+	 * #1820 and #41.
 	 *
-	 * A COUNT AND NOT A RECORD OF CREATURES, unlike the two rules above. The ceiling is
-	 * per floor rather than per creature -- a creature that has died cannot be asked
-	 * again -- so there is nothing to remember about anybody. It goes at the stairs.
+	 * A COUNT AND NOT A RECORD OF CREATURES, unlike the two rules above. It held a ceiling
+	 * of one a floor until 2026-12-02 (issue #3027) and is now only shown; a prince is
+	 * marked on itself (`ACataclysmEnemyCharacter::bIsADemonPrince`). It goes at the stairs.
 	 */
 	int32 DemonPrincesRisen = 0;
 

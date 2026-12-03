@@ -2516,8 +2516,8 @@ def test_demon_prince_row_states_no_number_of_its_own():
 
     assert "%" not in words, words
     assert not [c for c in words if c.isdigit()], (
-        "The Demon Prince row now states a number. Check DemonPrinceChancePercent, "
-        "DemonPrincesPerFloor and DemonPrinceRung against it and update "
+        "The Demon Prince row now states a number. Check DemonPrinceChancePercent "
+        "and DemonPrinceRung against it, and the absence of a ceiling a floor, and update "
         "docs/DECISIONS.md. " + words)
 
 
@@ -2550,21 +2550,60 @@ def test_demon_prince_row_still_says_a_kill_you_made_brings_one_from_the_corpse(
         "creature died on because it did. " + words)
 
 
-def test_demon_princes_chance_is_its_own_number_and_not_another_rules():
-    """The chance is a judgement of its own, deliberately not bound to a neighbour.
+def test_demon_princes_chance_is_five_and_there_is_no_ceiling_a_floor():
+    """The chance is a judgement of its own, five, and a floor may have any number of princes.
 
-    TEN IS THE HOUSE FIGURE for a chance on a death or a hit, and this row starts from it.
-    Binding it to another rule's constant would say the two must move together, which the
-    ruling did not say. Royal Guard's fifty is not a precedent either: that row states its
-    own figure and this one does not.
+    ISSUE #3027, THE COORDINATING SESSION'S RULING OF 2026-12-02 on the owner's "Not sure why
+    there would only be one of them popping out but it should be more. Like the dead rising
+    chance.": no ceiling a floor, as Dead Rising has none, and the chance down from the house
+    figure of ten to five, a play-test figure. Its own number, not bound to a neighbour's
+    constant, which would say the two must move together.
     """
     text = EFFECTS_HEADER.read_text(encoding="utf-8")
 
-    assert re.search(r"\bDemonPrinceChancePercent\s*=\s*\d+(?:\.\d+)?f\s*;", text), (
-        "DemonPrinceChancePercent is no longer a number of its own. If it is now another "
-        "rule's figure, say why in docs/DECISIONS.md.")
-    assert re.search(r"\bDemonPrincesPerFloor\s*=\s*\d+\s*;", text), (
-        "DemonPrincesPerFloor is no longer a number of its own.")
+    assert re.search(r"\bDemonPrinceChancePercent\s*=\s*5\.0f\s*;", text), (
+        "DemonPrinceChancePercent is no longer 5. The figure is a play-test judgement of "
+        "2026-12-02 (issue #3027); if it moved on purpose, say so in docs/DECISIONS.md.")
+    assert "DemonPrincesPerFloor" not in text, (
+        "A ceiling a floor is back in CataclysmDungeonModifierEffects.h. The ruling of "
+        "2026-12-02 (issue #3027) removed it, on the owner's \"it should be more\".")
+
+
+GAME_MODE_SOURCE = EFFECTS_DIR / "CataclysmDungeonGameMode.cpp"
+
+
+def _body_of(source: str, signature: str) -> str:
+    """The text of one function in `source`, from its signature to the next top-level brace."""
+    start = source.index(signature)
+    end = source.index("\n}\n", start)
+    return source[start:end]
+
+
+def test_a_risen_prince_is_marked_and_its_own_death_brings_none():
+    """The listener marks what rises and refuses a marked creature's death.
+
+    WITH NO CEILING, THE MARK IS WHAT STOPS A CHAIN: a prince's death would otherwise roll
+    again, as Dead Rising's risen do not. The mark is also what puts "Demon Prince" under the
+    bar. The Unreal tests `APrincesOwnDeathBringsNoPrince` and
+    `SlayingACreatureBringsAPrinceOfItsOwnKindAtHerald` hold the behaviour; this holds that
+    the listener still reads and writes the mark, so a reader sees where.
+    """
+    body = _body_of(GAME_MODE_SOURCE.read_text(encoding="utf-8").replace("\r\n", "\n"),
+                    "void ACataclysmDungeonGameMode::NoteDeathForDemonPrince(")
+
+    assert re.search(r"if \(Slain->bIsADemonPrince\)\s*\{\s*return;", body), (
+        "NoteDeathForDemonPrince no longer refuses a prince's own death.")
+    assert "Risen->bIsADemonPrince = true;" in body, (
+        "NoteDeathForDemonPrince no longer marks the creature that rose.")
+    assert "DemonPrincesRisen" in body
+
+
+def test_the_floor_panel_says_how_many_princes_have_risen_and_no_ceiling():
+    """"princes: N risen", with no "of": the owner read "prince 1 of 1" as a rule that brings one."""
+    source = GAME_MODE_SOURCE.read_text(encoding="utf-8")
+
+    assert 'TEXT("princes: %d risen"), DemonPrincesRisen' in source
+    assert "prince %d of %d" not in source
 
 
 def test_demon_princes_rung_is_the_shared_ceiling_and_not_a_third_number():

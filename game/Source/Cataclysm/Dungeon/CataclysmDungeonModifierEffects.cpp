@@ -2997,11 +2997,6 @@ bool UCataclysmDungeonModifierEffects::DemonPrinceRises(float Roll)
 	return Roll < DemonPrinceChancePercent;
 }
 
-bool UCataclysmDungeonModifierEffects::DemonPrinceMayRise(int32 RisenSoFar)
-{
-	return RisenSoFar < DemonPrincesPerFloor;
-}
-
 bool UCataclysmDungeonModifierEffects::EpidemicSpreads(float Roll)
 {
 	return Roll < EpidemicSpreadChancePercent;

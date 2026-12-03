@@ -2,6 +2,79 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-02 — Demon Prince brings a prince from any kill the player makes, five in a hundred, with no ceiling a floor; the prince is named under its bar and its own death brings none (#3027)
+
+**Affects:** `game/Source/Cataclysm/Dungeon/CataclysmDungeonModifierEffects.h` and `.cpp` (the dungeon rules'
+figures: `DemonPrinceChancePercent` 10 to 5, `DemonPrincesPerFloor` and `DemonPrinceMayRise` removed),
+`game/Source/Cataclysm/Dungeon/CataclysmDungeonGameMode.h` and `.cpp` (`NoteDeathForDemonPrince`, the floor panel's
+line, the count's comment), `game/Source/Cataclysm/Character/CataclysmEnemyCharacter.h` (`bIsADemonPrince`),
+`game/Source/Cataclysm/Interface/CataclysmCombatOverlay.h` and `.cpp` (`DemonPrinceTextFor`, the line under a
+creature's bar), `game/Source/Cataclysm/Tests/CataclysmDungeonModifierEffectsTests.cpp` (the automation tests for
+these rules) and `tools/tests/test_dungeon_modifier_rules_are_the_rows.py` (the Python checks that hold each rule to
+its design row). Issue [#3027](https://github.com/sdubois777/Cataclysm/issues/3027). **Supersedes the ceiling of
+one a floor and the chance of ten** in "2026-09-17 — A creature the player kills has one chance in ten of bringing a
+greater one of its own kind out of its corpse, at most one a floor"; the rest of that entry stands.
+
+### The owner's report, verbatim (2026-12-02)
+
+"Demon Prince - This never seems to trigger and it reads "prince 1 of 1". Not sure why there would only be one of
+them popping out but it should be more. Like the dead rising chance."
+
+### What was found
+
+The rule did fire: the owner's five backup logs hold 38 "Demon Prince: the player's kill of ..." lines, about one a
+floor. With ten in a hundred on each kill, the one prince came within about ten kills and the ceiling of one ended
+the rule for the floor. What rose was an ordinary-looking creature of the slain one's kind at the Herald rung, with
+nothing on screen to say so, so the owner never saw one. The ceiling of one was a session's judgement of 2026-09-17,
+not the owner's figure. Dead Rising (`Death_Dead_Rising`) has no ceiling a floor, and a creature that rose under it
+never rolls again.
+
+### The rulings, verbatim (the coordinating session, 2026-12-02, under the owner's delegation of unstated numbers)
+
+1. "No per-floor cap, like Dead Rising. Chance 5% on each kill the player makes (the row says "Occassionally"; 10%
+   with no cap would put about 19 Herald-rung creatures on a 191-creature floor). A play-test figure; say so in
+   DECISIONS."
+2. "A creature that rose as a prince never brings a prince (mark it, as Dead Rising marks its risen)."
+3. "Visible: the risen creature is NAMED "Demon Prince" over its head (or its kind plus "Prince", your choice; state
+   it), shown regardless of the usual rarity-name rule, and one floor-notice/log line when it rises, using whatever
+   notice mechanism already exists (no new VFX asset)."
+4. "Panel: "princes: N risen" (no "of")."
+
+### What changes in play
+
+| What | Before | Now |
+|---|---|---|
+| Chance on each kill the player makes | 10 in 100 | **5 in 100, a play-test figure** |
+| Princes a floor | at most 1 | no ceiling |
+| A prince's own death | could bring another prince until the floor's one had risen | brings none |
+| The risen creature | looked like any creature of its kind | "Demon Prince" under its health bar |
+| The floor panel | "prince 1 of 1" | "princes: N risen" |
+| The log line | "brought one of its own kind at rarity step 3" | "brought a Demon Prince of its own kind at rarity step 3 on floor F, N risen on this floor" |
+
+### Judgements of this change
+
+- **THE NAME IS "Demon Prince"**, not the kind plus "Prince": the row calls it "a demonic prince", and one name tells
+  the player it is the same rule whichever kind rose.
+- **THE NAME STANDS ON THE LINE UNDER THE HEALTH BAR** (`UCataclysmCombatOverlay::StatusLineFor`), where the
+  Vampire Lord's stands. `ACataclysmHUD` draws that line for every creature with a health bar over it and asks no
+  rarity question; the rarity name above the bar has its own rule (`ShouldShowRarityNameFor`), which this leaves alone.
+- **THE NOTICE IS THE FLOOR PANEL'S COUNT AND THE LOG LINE.** The game has no other floor notice to use; no new one
+  is made here.
+- **THE MARK IS A FLAG ON THE CREATURE** (`ACataclysmEnemyCharacter::bIsADemonPrince`), as `bIsAVampireLord` is,
+  because no Demon Prince creature exists.
+
+### Not done here
+
+- **A prince's mark does not survive a save and load**: a reloaded prince stands at its rung with no name under its
+  bar, and its death may bring a prince. The Vampire Lord's mark has the same gap. Saving it means a new role in
+  `RaisedByOf` and its restore; reported to the coordinating session rather than built here.
+
+### Evidence
+
+(filled in from the runs)
+
+---
+
 ## 2026-12-02 — Pyroclasm, Annihilator and Bladestorm share the Ultimate's 400% over their swings, and increased spell damage that stands alone raises the whole spell hit (#3019)
 
 **Affects:** `CataclysmSkillTemplates.h` and `.cpp` (a spin's swing count, `RepeatsInTheSpin`, and the swing due as it

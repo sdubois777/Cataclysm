@@ -1546,9 +1546,10 @@ public:
 	 * The row where a creature the PLAYER kills can bring a greater one out of its corpse.
 	 * Issues #1820 and #41.
 	 *
-	 * A KILL THE PLAYER MADE HAS `DemonPrinceChancePercent` OF BRINGING ONE, at most
-	 * `DemonPrincesPerFloor` a floor. What rises is a creature of the slain one's own kind
-	 * at `DemonPrinceRung`, standing where it died.
+	 * A KILL THE PLAYER MADE HAS `DemonPrinceChancePercent` OF BRINGING ONE, with no ceiling
+	 * a floor since 2026-12-02 (issue #3027); a prince's own death brings none. What rises is
+	 * a creature of the slain one's own kind at `DemonPrinceRung`, standing where it died,
+	 * with "Demon Prince" under its bar.
 	 *
 	 * "A DEMONIC PRINCE" NAMES NO CREATURE THIS GAME HAS. The seven kinds a floor places
 	 * are the Imp, the Hellhound, the Brute, the Abyssal Warden, the Corrupted Sentinel,
@@ -5270,15 +5271,15 @@ public:
 	 * A JUDGEMENT, ruled under the project owner's delegation. The row says
 	 * "Occassionally" -- its own spelling -- and states no figure.
 	 *
-	 * ITS OWN NUMBER, STARTING FROM THE HOUSE FIGURE. Ten is what this library uses
-	 * wherever a row says a chance on a death or a hit: `SporeCloudsChancePercentOnDeath`,
-	 * `HellfireChancePercentOnDeath` and `HolyRepercussionsChancePercentOnHit`. Royal
-	 * Guard's fifty is not a precedent for it: that figure is stated by that row.
+	 * FIVE, A PLAY-TEST FIGURE, WITH NO CEILING A FLOOR. The coordinating session's ruling of
+	 * 2026-12-02 (issue #3027), on the owner's "Not sure why there would only be one of them
+	 * popping out but it should be more. Like the dead rising chance.": Dead Rising has no
+	 * ceiling, so neither has this, and the chance came down from the house figure of ten
+	 * so a floor of about 190 creatures sees about nine princes rather than nineteen. A
+	 * creature that rose as a prince brings none (`ACataclysmEnemyCharacter::bIsADemonPrince`),
+	 * as a creature that rose under Dead Rising never rolls again.
 	 */
-	static constexpr float DemonPrinceChancePercent = 10.0f;
-
-	/** How many may rise on one floor. A JUDGEMENT: one, so a floor cannot fill. */
-	static constexpr int32 DemonPrincesPerFloor = 1;
+	static constexpr float DemonPrinceChancePercent = 5.0f;
 
 	/**
 	 * The rung the risen creature stands at: the same ceiling the other two rules use.
@@ -5290,9 +5291,8 @@ public:
 	static constexpr int32 DemonPrinceRung = VolatileEvolutionHighestRung;
 
 	static_assert(
-		DemonPrinceChancePercent > 0.0f && DemonPrinceChancePercent <= 100.0f
-			&& DemonPrincesPerFloor > 0,
-		"A chance of nothing, or no creature allowed to rise at all, is not the row.");
+		DemonPrinceChancePercent > 0.0f && DemonPrinceChancePercent <= 100.0f,
+		"A chance of nothing is not the row.");
 
 	/**
 	 * The chance a kill the player made passes the corpse's debuffs on.
@@ -8166,13 +8166,6 @@ public:
 
 	/** Whether a roll of 0 to 100 brings a greater creature out of a corpse. */
 	static bool DemonPrinceRises(float Roll);
-
-	/**
-	 * Whether another may rise on a floor that has already had this many.
-	 *
-	 * THE CEILING IS HERE AND NOWHERE ELSE, so there is one place it can be wrong.
-	 */
-	static bool DemonPrinceMayRise(int32 RisenSoFar);
 
 	/** Whether a roll of 0 to 100 passes the corpse's debuffs on. */
 	static bool EpidemicSpreads(float Roll);
