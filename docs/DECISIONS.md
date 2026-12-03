@@ -2,6 +2,59 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-03 — A Demon Prince and a Vampire Lord keep their marks through a save and load: each is a saved field on the creature, run record version 23 (#3071)
+
+**Affects:** `game/Source/Cataclysm/Save/CataclysmSaveRecords.h` (`FCataclysmSavedCreature::bIsADemonPrince` and
+`bIsAVampireLord`; the run record's `SchemaVersionNow` 22 to 23), `game/Source/Cataclysm/Dungeon/CataclysmDungeonGameMode.cpp`
+(`CreatureRolesInto` writes both marks, `RestoreCreatureRoles` sets them again), `game/Tests/SaveFixtures/Run_v23.json`
+(replacing `Run_v22.json`: the first saved creature a lord, the second a prince), the nine C++ test files and
+`docs/Save_System_Design.md` and the fixtures `README.md` that name the run file,
+`game/Source/Cataclysm/Tests/CataclysmSaveLoadTests.cpp` (two round trips), and
+`tools/tests/test_a_demon_prince_and_a_vampire_lord_are_saved_as_one.py`.
+
+**Files deleted:** `game/Tests/SaveFixtures/Run_v22.json`, the run file at the version the game now refuses.
+
+### What was wrong
+
+A creature risen as a Demon Prince (issue #3027) and a coffin's Vampire Lord (Obsidian Sarcophagi) are marked by a
+flag on the creature, `bIsADemonPrince` and `bIsAVampireLord`. A save wrote neither. Both creatures are the floor's
+own, so a load put each back as an ordinary creature of its kind, at its rung and with its sight, but unmarked: no
+"Demon Prince" or "Vampire Lord" under the bar, and a prince's death could bring another prince, which the rule
+forbids ("a prince never brings a prince", ruled 2026-12-02). Found by the session writing #3027; issue #3071.
+
+### What changed
+
+Each mark is a saved field on the creature, written by `CreatureRolesInto` from the creature's flag and set again by
+`RestoreCreatureRoles` when the record carries it. A record without the mark takes nothing away, as the wraith's
+branch beside it only adds. **The copy of the Vengeful Wraith's saved mark (issue #2725), not the route the issue
+proposed.** The issue proposed a prince role and a lord role in `RaisedByOf` and its restore. **A `RaisedBy` tag puts
+the creature back raised by a rule**: the restore sets `bRaisedByARule` and puts it in the rule's list, and the stairs'
+seal and the floor's clear do not count a creature raised by a rule. A prince and a lord are the floor's own
+creatures, added to `FloorEnemies` and counted by both, so a tag would have changed how both count for the stairs and
+the clear, not only restored a name. The route was accepted by the coordinating session on 2026-12-03.
+
+**The Vampire Lord's mark does nothing but the name.** `bIsAVampireLord` is set once (`NoteDeathForObsidianSarcophagi`) and
+read once (`UCataclysmCombatOverlay`, "Vampire Lord" under the bar). The lord's rung and its sight across the floor are
+the creature's own saved figures, and "this coffin's lord has come" is the coffin's `bLordCame`, saved in the floor's
+rule state; all three already came back.
+
+**Run record version 23, with no upgrade step:** a field added to a record takes a version (the fixtures README), and
+by the owner's ruling of 2026-11-27 ("Remove; old saves reset") a version 22 run is refused. No other open branch
+raised the run record above 22 when this was written (the coordinating session's check of every remote branch,
+2026-12-03).
+
+### Known behaviour, not changed
+
+**The floor panel's "princes: N risen" reads 0 after a load** while a prince may stand. `DemonPrincesRisen` is not
+saved, by the coordinating session's ruling of 2026-12-03: since #3027 removed the ceiling it feeds only the panel and
+the log, and the Vengeful Wraiths' and Blood-Forged Champions' counts of a floor's risings are not saved either.
+
+### Evidence
+
+(filled in from the runs)
+
+---
+
 ## 2026-12-03 — Necrotic Ground makes the whole floor fog from its first beat: the player is always cut and burned, every creature that can move regenerates, and one fog the floor owns is drawn over it (#3026)
 
 **Affects:** `game/Source/Cataclysm/Dungeon/CataclysmDungeonModifierEffects.h` and `.cpp` (the dungeon rules'

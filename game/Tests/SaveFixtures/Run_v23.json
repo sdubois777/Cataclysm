@@ -1,5 +1,5 @@
 {
-	"SchemaVersion": 22,
+	"SchemaVersion": 23,
 	"RunId": "1D3F5A7B9C0E2468ACE013579BDF2468",
 	"Day": 118,
 	"PartialDay": 0.25,
@@ -198,7 +198,9 @@
 				"RaisedBy": "ChaosSpawn",
 				"RaisedGroup": 0,
 				"CarrionFeederOwnMaxHealth": 0,
-				"bIsVengefulWraith": true
+				"bIsVengefulWraith": true,
+				"bIsADemonPrince": false,
+				"bIsAVampireLord": true
 			},
 			{
 				"ArchetypeRow": "AbyssalWarden",
@@ -255,7 +257,9 @@
 				"RaisedBy": "None",
 				"RaisedGroup": -1,
 				"CarrionFeederOwnMaxHealth": 412.5,
-				"bIsVengefulWraith": false
+				"bIsVengefulWraith": false,
+				"bIsADemonPrince": true,
+				"bIsAVampireLord": false
 			}
 		],
 		"GroundItems": [
