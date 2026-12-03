@@ -13,7 +13,15 @@ teleport); this file.
 
 ### SAID FIRST
 
-- **NOT RUN.** Nothing here has been built or run yet.
+- **THE 30-MINION WALK TEST DID NOT FAIL BEFORE THE FIX.** With the old placement put back (guard break F, window
+  followers-w1, 2026-12-03) it passed. So it does not reproduce the owner's stall, and issue #3024 stays open until the
+  owner's next play. The two placement tests did fail with the old placement put back: thirty Imps stood with
+  overlapping capsules.
+- **Window followers-w1, at f569481d4 on development 48a096d5a.** Two builds failed first, both on lines this change
+  added: 5bcc6187e (the controller header gave a member a default from an enum it sees only declared) and d9c19a59d (the
+  leash report passed a const world to `UCrowdManager::GetCurrent`). At f569481d4: the 5 named tests 5 of 5; the
+  whole Unreal suite 6315 performed, 6315 succeeded, 67 partly skipped, 910 saves written and deleted, 0 left behind;
+  Python 10433 passed, 10 skipped; guard proof F PROVED, failing the two placement tests as predicted.
 - **The navigation mesh is asked only when it is not still building.** At a floor change in a packaged game the new
   floor's mesh finished 0.5 to 1.9 s after the floor was built (the owner's log of 2026-12-02), so a mesh asked at the
   moment of placement answers for the floor before. A candidate is then held to its floor cell and to its capsule being
