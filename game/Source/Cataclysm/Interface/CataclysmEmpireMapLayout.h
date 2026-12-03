@@ -352,7 +352,16 @@ public:
 	// ----------------------------------------------------------------------
 
 	/**
-	 * A number of empire upgrade points as the screen shows it: ROUNDED DOWN TO A TENTH, "12.5", "0.3", "1.0".
+	 * A number of empire upgrade points as the SCREEN shows it: WHOLE POINTS, ROUNDED DOWN, "12", "0", "1". The owner,
+	 * 2026-12-02 (issue #3012), "Show whole, keep fractions (Rec.)": the bank keeps its fractions, and what is shown is the
+	 * whole points that can be spent, so nothing is shown that cannot be spent. `UCataclysmEmpireTree::WholePointsIn`.
+	 */
+	static FString EmpirePointsShown(double Points);
+
+	/**
+	 * A number of empire upgrade points ROUNDED DOWN TO A TENTH, "12.5", "0.3", "1.0", for the PLAY LOOP LOG, which keeps
+	 * the fraction so a reader can follow the bank. The screen shows `EmpirePointsShown` since issue #3012; this was the
+	 * screen's figure until then.
 	 *
 	 * DOWN AND NOT TO THE NEAREST, so the screen never shows a point the bank does not hold: the bank keeps fractions
 	 * (ruled 2026-11-03), and a figure rounded up could promise a tree node that cannot yet be bought. A TENTH AND NOT A

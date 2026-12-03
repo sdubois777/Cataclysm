@@ -221,6 +221,14 @@ public:
 	FVector ExitWorld() const { return WorldOfCell(Plan.Exit); }
 
 	/**
+	 * The middle of the walkable cell beside `From`'s cell that is one step nearer the exit on the floor grid, or the
+	 * exit itself from the exit's cell, from a cell that is not walkable, or when no neighbour is nearer. Four
+	 * neighbours, never a diagonal, so a step never cuts a corner of rock. Issue #3005: what Demonic Guide's guide
+	 * walks to when the navigation mesh refuses its way to the exit, so it moves with or without a mesh there.
+	 */
+	FVector NextCellTowardTheExit(const FVector& From) const;
+
+	/**
 	 * How far the floor reaches from its middle, in centimetres, on each axis.
 	 *
 	 * What a navigation bounds volume has to cover. Z reaches from under the

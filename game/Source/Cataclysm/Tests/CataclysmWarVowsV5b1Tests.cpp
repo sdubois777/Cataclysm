@@ -221,10 +221,11 @@ CATACLYSM_WAR_VOWS_V5B1_TEST(FCataclysmWarVowsV5b1ExpiredTest,
 }
 
 CATACLYSM_WAR_VOWS_V5B1_TEST(FCataclysmWarVowsV5b1HandedOverTest,
-	"Cataclysm.WarVowsV5b1.AWarPlayerTakingScrapMinesIsHandedBothActions")
+	"Cataclysm.WarVowsV5b1.AWarPlayerTakingScrapMinesIsHandedTheDestroyedActionOnly")
 {
-	// A LEVEL 100 WAR PLAYER THROUGH `SetPassiveAllocation`: Scrap Mines (Second Oath 2) hands over two scrap actions, on
-	// `gadget_destroyed` and `gadget_expired`, at 200% within 3 m. THE CONTROL: Trail of Wire (option 1) hands over none.
+	// A LEVEL 100 WAR PLAYER THROUGH `SetPassiveAllocation`: Scrap Mines (Second Oath 2) hands over one scrap action, on
+	// `gadget_destroyed`, at 200% within 3 m. THE CONTROL: Trail of Wire (option 1) hands over none. Until the Saboteur
+	// rework (slice (a), 2026-12-02) it handed over a second on `gadget_expired`; the gadgets now stand until destroyed.
 	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
 	if (!TestNotNull(TEXT("a world"), World))
 	{
@@ -273,11 +274,9 @@ CATACLYSM_WAR_VOWS_V5B1_TEST(FCataclysmWarVowsV5b1HandedOverTest,
 	TestEqual(TEXT("control: Trail of Wire hands over no scrap action"), Scraps().Num(), 0);
 	Take(2);
 	const TArray<FCataclysmPoolAction> Found = Scraps();
-	if (TestEqual(TEXT("Scrap Mines hands over two"), Found.Num(), 2))
+	if (TestEqual(TEXT("Scrap Mines hands over one"), Found.Num(), 1))
 	{
-		TArray<FName> Events = {Found[0].Event, Found[1].Event};
-		TestTrue(TEXT("one on gadget_destroyed"), Events.Contains(FName(TEXT("gadget_destroyed"))));
-		TestTrue(TEXT("and one on gadget_expired"), Events.Contains(FName(TEXT("gadget_expired"))));
+		TestEqual(TEXT("on gadget_destroyed"), Found[0].Event, FName(TEXT("gadget_destroyed")));
 		TestEqual(TEXT("at 200%"), Found[0].Percent, 200.0f, 0.001f);
 		TestEqual(TEXT("within 3 m"), Found[0].EventValue, 3.0f, 0.001f);
 	}

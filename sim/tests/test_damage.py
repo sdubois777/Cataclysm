@@ -210,6 +210,56 @@ def test_a_shield_larger_than_the_hit_stops_all_of_it():
     assert r.absorbed_by_shield == pytest.approx(1000.0)
 
 
+# --------------------------------------------------------------------------
+# hits_to_kill keeps every field of the defender it is given. Issue #3065.
+# It used to rebuild the defender for each hit from a list of eight fields and
+# dropped the rest, so these counted the defender as if it lacked them.
+# --------------------------------------------------------------------------
+
+
+def test_hits_to_kill_counts_more_damage_reduction():
+    """Half the damage taken, so twice the hits: 1,000 health, 100 a hit."""
+    halved = dm.Defender(health=1000.0, damage_reduction_more=(50.0,))
+    assert dm.hits_to_kill(hit(damage=100.0), dm.Defender(health=1000.0)) == 10.0
+    assert dm.hits_to_kill(hit(damage=100.0), halved) == 20.0
+
+
+def test_hits_to_kill_counts_a_shield_that_bleeds_drain():
+    """A defender carrying `bleed_drains_energy_shield` (issue #2944's name for
+    the field): 500 shield taken first, then 1,000 health, at 100 a bleed tick:
+    15 ticks. Without it a bleed deals nothing while the shield stands, so the
+    defender never dies: infinity.
+
+    THE FIELD MUST SURVIVE EVERY HIT. Until issue #3065 `hits_to_kill` rebuilt
+    the defender from eight fields and dropped this one after the first tick, so
+    the shield stopped being drained and the count was infinity here too."""
+    tick = hit(damage=100.0, is_damage_over_time=True, is_bleed=True)
+    drained = dm.Defender(health=1000.0, energy_shield=500.0,
+                          bleed_drains_energy_shield=True)
+    held_off = dm.Defender(health=1000.0, energy_shield=500.0)
+    assert dm.hits_to_kill(tick, drained) == 15.0
+    assert dm.hits_to_kill(tick, held_off) == float("inf")
+
+
+def test_hits_to_kill_spends_mana_that_absorbs_damage_over_time_once():
+    """300 mana taken first, then 1,000 health, at 100 a tick: 13 ticks.
+    Mana is a pool spent once, as the shield is, not a fresh 300 every tick,
+    which would make the defender never die (infinity)."""
+    tick = hit(damage=100.0, is_damage_over_time=True)
+    d = dm.Defender(health=1000.0, mana=300.0, mana_absorbs_damage_over_time=True)
+    assert dm.hits_to_kill(tick, d) == 13.0
+
+
+def test_hits_to_kill_spends_mana_and_then_the_absorbing_shield():
+    """Mana before the shield, as `resolve` orders them: 200 mana, 300 shield,
+    then 1,000 health, at 100 a tick: 15 ticks. The shield takes the tick with no
+    flag: since issue #2944 every tick that is not a bleed meets it."""
+    tick = hit(damage=100.0, is_damage_over_time=True)
+    d = dm.Defender(health=1000.0, mana=200.0, energy_shield=300.0,
+                    mana_absorbs_damage_over_time=True)
+    assert dm.hits_to_kill(tick, d) == 15.0
+
+
 def test_hits_to_kill_depletes_the_shield_instead_of_reusing_it():
     """A shield is spent once. Dividing the combined pool by one hit's damage
     treats it as absorbing its whole value again on every hit, which made the
@@ -619,23 +669,58 @@ def test_armor_and_energy_shield_both_change_the_outcome():
 # What makes energy shield a distinct defence, read out of the enchantment data
 # --------------------------------------------------------------------------
 
-def test_energy_shield_ignores_damage_over_time_by_default():
-    """`EnchantmentsNegative.csv` line 165 is "Energy shield can now be effected
-    by bleed". It is a NEGATIVE enchantment, which is only a drawback if the
-    shield normally is not affected. That proves the default."""
-    d = plain(energy_shield=5000.0)
-    r = dm.resolve(hit(is_damage_over_time=True), d,
-                   force_evade=False, force_block=False)
+def _resolved(attacker, defender):
+    return dm.resolve(attacker, defender, force_evade=False, force_block=False)
+
+
+def test_energy_shield_absorbs_a_tick_that_is_not_a_bleed():
+    """The project owner, 2026-09-18: "every DoT except bleed reaches ES". A tick
+    with no ailment -- a ground zone's, a hazard's -- is not a bleed, so the
+    shield takes it. Until issue #2944 the simulation let no tick reach it."""
+    r = _resolved(hit(is_damage_over_time=True), plain(energy_shield=5000.0))
+    assert r.absorbed_by_shield == pytest.approx(1000.0)
+    assert r.dealt_to_health == 0.0
+
+
+def test_a_bleed_deals_nothing_while_the_shield_stands():
+    """The project owner, 2026-11-26: "Bleed deals no damage while the target has
+    energy shield." Neither to the shield nor to health."""
+    r = _resolved(hit(is_damage_over_time=True, is_bleed=True), plain(energy_shield=5000.0))
     assert r.absorbed_by_shield == 0.0
+    assert r.dealt_to_health == 0.0
+
+
+def test_a_bleed_deals_to_health_once_the_shield_is_gone():
+    """The control for the test above: the same bleed, no shield, all of it to health."""
+    r = _resolved(hit(is_damage_over_time=True, is_bleed=True), plain(energy_shield=0.0))
     assert r.dealt_to_health == pytest.approx(1000.0)
 
 
-def test_an_enchantment_can_take_that_immunity_away():
-    d = plain(energy_shield=5000.0, shield_absorbs_damage_over_time=True)
-    r = dm.resolve(hit(is_damage_over_time=True), d,
-                   force_evade=False, force_block=False)
-    assert r.absorbed_by_shield == pytest.approx(1000.0)
+def test_a_bleed_held_off_by_the_shield_uses_no_mana():
+    """It "must not use anything up either" (ruled 2026-11-26), so a character
+    taking damage over time from mana first pays nothing for it."""
+    d = plain(mana=5000.0, energy_shield=5000.0, mana_absorbs_damage_over_time=True)
+    r = _resolved(hit(is_damage_over_time=True, is_bleed=True), d)
+    assert r.absorbed_by_mana == 0.0
+    assert r.absorbed_by_shield == 0.0
     assert r.dealt_to_health == 0.0
+
+
+def test_bleed_drains_energy_shield_makes_a_bleed_come_off_the_shield():
+    """The drawback "Energy shield can now be effected by bleed", the game's
+    `bleed_drains_energy_shield` since 2026-11-26: its holder's bleed comes off
+    the shield one for one, then off health."""
+    d = plain(energy_shield=600.0, bleed_drains_energy_shield=True)
+    r = _resolved(hit(is_damage_over_time=True, is_bleed=True), d)
+    assert r.absorbed_by_shield == pytest.approx(600.0)
+    assert r.dealt_to_health == pytest.approx(400.0)
+
+
+def test_a_void_splinter_tick_passes_the_shield_by_to_health():
+    """Ruled 2026-11-26: a Void Splinter ignores the energy shield."""
+    r = _resolved(hit(is_damage_over_time=True, ignores_energy_shield=True), plain(energy_shield=5000.0))
+    assert r.absorbed_by_shield == 0.0
+    assert r.dealt_to_health == pytest.approx(1000.0)
 
 
 def test_energy_shield_still_absorbs_ordinary_hits():
@@ -648,11 +733,14 @@ def test_energy_shield_still_absorbs_ordinary_hits():
 
 def test_energy_shield_is_not_simply_extra_health():
     """The point of the whole rule. A shielded character and one with the same
-    total in health alone must behave differently against damage over time."""
+    total in health alone must behave differently against damage over time.
+    Since issue #2944 the difference is the bleed: a standing shield holds it off
+    entirely, while the same total in health dies to it."""
     shielded = dm.Defender(health=1000.0, energy_shield=1000.0)
     healthy = dm.Defender(health=2000.0)
-    dot = hit(damage=500.0, is_damage_over_time=True)
-    assert dm.hits_to_kill(dot, shielded) < dm.hits_to_kill(dot, healthy)
+    bleed = hit(damage=500.0, is_damage_over_time=True, is_bleed=True)
+    assert dm.hits_to_kill(bleed, healthy) == 4.0
+    assert dm.hits_to_kill(bleed, shielded) == float("inf")
 
 
 # --------------------------------------------------------------------------
@@ -690,8 +778,7 @@ def test_mana_absorbs_before_energy_shield():
     """Both can be active at once. Mana is the earlier step, so it takes the
     damage over time first and the shield only sees what is left."""
     d = plain(mana=400.0, energy_shield=5000.0,
-              mana_absorbs_damage_over_time=True,
-              shield_absorbs_damage_over_time=True)
+              mana_absorbs_damage_over_time=True)
     r = dm.resolve(hit(is_damage_over_time=True), d,
                    force_evade=False, force_block=False)
     assert r.absorbed_by_mana == pytest.approx(400.0)

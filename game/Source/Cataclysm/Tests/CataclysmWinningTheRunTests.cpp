@@ -1212,7 +1212,7 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmWinningTheRunCommittedFileTest,
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
 /**
- * `Run_v22.json` reads into the four values it states, none of them a default, so each is read and not re-defaulted. It
+ * `Run_v23.json` reads into the four values it states, none of them a default, so each is read and not re-defaulted. It
  * read `Run_v5.json` until the run record went to version 6 on 2026-11-17 (issue #2733 slice 3), `Run_v6.json` until it
  * went to version 7 on 2026-11-18 (issue #2742), `Run_v7.json` until it went to version 8 the same day (issue #2749,
  * B10), `Run_v8.json` until it went to version 9 on 2026-11-19 (issue #2741 slice 3b), and `Run_v9.json` until it
@@ -1223,7 +1223,7 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmWinningTheRunCommittedFileTest,
  * to version 16 the same day (issue #2838), and `Run_v16.json` until it went to version 17 the same day (issue
  * #2840), and `Run_v17.json` until it went to version 18 on 2026-11-24 (issue #2848), and `Run_v18.json` until it
  * went to version 19 the same day (issue #51), and `Run_v19.json` until it went to version 20 on 2026-11-25 (issue
- * #2864), and `Run_v20.json` until it went to version 21 the same day (issue #51 slice B4), and `Run_v21.json` until it went to version 22 the same day (issue #51 slice B5).
+ * #2864), and `Run_v20.json` until it went to version 21 the same day (issue #51 slice B4), and `Run_v21.json` until it went to version 22 the same day (issue #51 slice B5), and `Run_v22.json` until it went to version 23 on 2026-12-03 (issue #3071).
  * Prints "WIN FILE".
  */
 bool FCataclysmWinningTheRunCommittedFileTest::RunTest(const FString& Parameters)
@@ -1231,7 +1231,7 @@ bool FCataclysmWinningTheRunCommittedFileTest::RunTest(const FString& Parameters
 	const CataclysmTestRun::FBuiltAsWritten BuiltAsWrittenWholeTest; // Issue #2928: a win reads the character's draw (`BeginTheRunAfterAWin`), so this test holds the named list throughout.
 	FString Text;
 	FString Reason;
-	if (!CataclysmSaveFixtures::Read(TEXT("Run_v22.json"), Text, Reason))
+	if (!CataclysmSaveFixtures::Read(TEXT("Run_v23.json"), Text, Reason))
 	{
 		AddError(Reason);
 		return false;
@@ -1242,7 +1242,7 @@ bool FCataclysmWinningTheRunCommittedFileTest::RunTest(const FString& Parameters
 		Text, UCataclysmRunSave::StaticClass(), GetTransientPackage(), Result, Message));
 	if (Read == nullptr)
 	{
-		AddError(FString::Printf(TEXT("Run_v22.json would not load: %s -- %s"),
+		AddError(FString::Printf(TEXT("Run_v23.json would not load: %s -- %s"),
 			FCataclysmSaveStorage::Describe(Result), *Message));
 		return false;
 	}

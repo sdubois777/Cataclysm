@@ -101,7 +101,9 @@ def test_the_search_refuses_nobodys_target_on_every_side() -> None:
 
 def test_the_guide_is_nobodys_target_and_a_blow_at_it_is_refused() -> None:
     enemy = squeeze(code(ENEMY_H))
-    assert ("virtual bool IsNeverATarget() const override { return bGuidesThePlayerForTheFloorRule; }"
+    # AND BLOOD BOND'S BONDED ELITE AND AN ECHO OF THE PAST since issues #3029 and #3033.
+    assert ("virtual bool IsNeverATarget() const override { return bGuidesThePlayerForTheFloorRule || bBloodBonded "
+            "|| bIsAnEchoOfThePast; }"
             in enemy), "Demonic Guide's guide is no longer the character that is nobody's target"
     base = squeeze(code(BASE_H))
     assert "virtual bool IsNeverATarget() const { return false; }" in base, (
@@ -149,6 +151,11 @@ def test_the_bodies_block_the_pairs_the_issue_names_and_no_others() -> None:
     The table is the owner's issue: the player and what it commands pass through each other, the guide passes
     through both, a creature blocks and is blocked by all three, and -- a judgement -- two commanded bodies still
     block each other.
+
+    THE BITS ALONE, since 2026-12-02. The owner then ruled the guide passes through creatures as well ("It should also
+    be able to phase through you/minion/enemies/etc."), which the bits cannot say, because a creature carries none. The
+    guide's capsule ignores every character's channel instead; `test_demonic_guide_straying.py` checks that, and the
+    Unreal test `TheGuideWalksThroughThePlayerItsMinionAndACreatureAndEachThroughIt` sweeps the bodies.
     """
     moves = body(code(BASE_CPP), "uint8 ACataclysmCharacterBase::MovesThroughMaskFor(", "CataclysmCharacterBase.cpp")
     assert "OwnBit != 0 ? static_cast<uint8>(PassThroughBodyMaskBits & ~OwnBit)" in moves, (
@@ -192,7 +199,9 @@ def test_a_body_is_written_at_begin_play_and_with_its_side() -> None:
     assert "TeamId == UCataclysmTeams::IdFor(ECataclysmTeam::Players) ? CommandedBodyMaskBit : 0" in side
     assert ("virtual uint8 PassThroughBodyMaskBit() const override { return PlayerBodyMaskBit; }"
             in squeeze(code(PLAYER_H))), "the player is no longer the player's body"
-    assert ("return bGuidesThePlayerForTheFloorRule ? GuideBodyMaskBit : Super::PassThroughBodyMaskBit();"
+    # AND AN ECHO OF THE PAST'S BODY since issue #3033: the player and minions walk through it.
+    assert ("return bGuidesThePlayerForTheFloorRule || bIsAnEchoOfThePast ? GuideBodyMaskBit "
+            ": Super::PassThroughBodyMaskBit();"
             in squeeze(code(ENEMY_H))), "the guide is no longer the guide's body, or a thrall no longer a commanded one"
 
 

@@ -49,8 +49,11 @@ namespace CataclysmCityUpgradePriceTest
 	/** The upgrade every purchase here buys: built, and the sheet's first row. */
 	const TCHAR* const Row = TEXT("Architect_Increase_max_defense_by_20");
 
-	/** What a priced row costs at difficulty tiers 1 to 8: 10,000 times 1, 3, 6, 10, 14, 19, 24 and 30. */
-	const int64 PriceByTier[8] = { 10000, 30000, 60000, 100000, 140000, 190000, 240000, 300000 };
+	/**
+	 * What a priced row costs at difficulty tiers 1 to 8: 10,000 at every one, since issue #3014 (the owner: "They're still
+	 * t1 upgrades though, and should stay at 10k"). It was 10,000 times 1, 3, 6, 10, 14, 19, 24 and 30 until then.
+	 */
+	const int64 PriceByTier[8] = { 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000 };
 
 	/** A world with this project's game instance, a possessed player of one partition, and a run on the instance. */
 	struct FPriceScene
@@ -152,14 +155,15 @@ namespace CataclysmCityUpgradePriceTest
 // ---------------------------------------------------------------------------
 
 /**
- * A priced row costs 10,000 gold at difficulty tier 1 and the Gold sheet's pile scale above it: 30,000 at tier 2 up to
- * 300,000 at tier 8, a tier outside 1 to 8 held inside them. All 23 rows with a tier ladder carry 10,000, 20,000 and
- * 40,000 in the table; the unbranched last resort, the cleanse, carries 40,000 at tier 1 and nothing above since issue
- * #2838, and an unknown row costs nothing. The run's own tier picks the price.
- * Prints "PRICE".
+ * A priced row costs 10,000 gold at EVERY difficulty tier, issue #3014: the owner, "After I reached t2, city upgrades
+ * started costing 30k gold instead of 10k. They're still t1 upgrades though, and should stay at 10k." Until then the Gold
+ * sheet's pile column scaled it, 30,000 at tier 2 up to 300,000 at tier 8, and this test was named
+ * `ThePriceIsTheRowsTierOneGoldScaledByThePileColumn`. All 23 rows with a tier ladder carry 10,000, 20,000 and 40,000 in
+ * the table; the unbranched last resort, the cleanse, carries 40,000 at tier 1 and nothing above since issue #2838, and
+ * an unknown row costs nothing. Prints "PRICE".
  */
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmCityUpgradePriceByTierTest,
-	"Cataclysm.CityUpgradePrice.ThePriceIsTheRowsTierOneGoldScaledByThePileColumn",
+	"Cataclysm.CityUpgradePrice.ATierOneUpgradeCostsItsTierOneGoldAtEveryDifficultyTier",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
 bool FCataclysmCityUpgradePriceByTierTest::RunTest(const FString&)
@@ -218,28 +222,23 @@ bool FCataclysmCityUpgradePriceByTierTest::RunTest(const FString&)
 		Each.Add(FString::Printf(TEXT("%lld"), Price));
 	}
 	AddInfo(FString::Printf(TEXT("PRICE: %d rows priced 10,000/20,000/40,000, %d at 40,000/0/0, %d otherwise%s; tiers 1-8 %s; "
-								 "tier 0 %lld, tier 99 %lld, no such row %lld; a tier 3 run %lld, no run %lld; "
-								 "PriceAt 10,000 x 30/10 = %lld"),
+								 "tier 0 %lld, tier 99 %lld, no such row %lld; a tier 3 run %lld, no run %lld"),
 							Priced, TierOneOnly, Wrong, FirstWrong.IsEmpty() ? TEXT("") : *(TEXT(" (") + FirstWrong + TEXT(")")),
-							*FString::Join(Each, TEXT(" ")), BelowOne, AboveEight, NoSuchRow, InTheRun, NoRun,
-							UCataclysmCityUpgradeMapping::PriceAt(10000, 30.0f, 10.0f)));
+							*FString::Join(Each, TEXT(" ")), BelowOne, AboveEight, NoSuchRow, InTheRun, NoRun));
 
 	TestEqual(TEXT("23 rows are priced 10,000, 20,000 and 40,000"), Priced, 23);
 	TestEqual(TEXT("one, the unbranched last resort, is priced 40,000 at tier 1 only"), TierOneOnly, 1);
 	TestEqual(TEXT("and no row is priced otherwise"), Wrong, 0);
 	for (int32 Index = 0; Index < 8; ++Index)
 	{
-		TestEqual(FString::Printf(TEXT("the price at tier %d"), Index + 1), ByTier[Index], PriceByTier[Index]);
+		TestEqual(FString::Printf(TEXT("**the price at difficulty tier %d is 10,000**"), Index + 1), ByTier[Index],
+				  PriceByTier[Index]);
 	}
-	TestEqual(TEXT("a tier below 1 is priced as tier 1"), BelowOne, PriceByTier[0]);
-	TestEqual(TEXT("a tier above 8 as tier 8"), AboveEight, PriceByTier[7]);
+	TestEqual(TEXT("a tier below 1 is 10,000"), BelowOne, PriceByTier[0]);
+	TestEqual(TEXT("a tier above 8 is 10,000"), AboveEight, PriceByTier[7]);
 	TestEqual(TEXT("a row the table does not hold costs nothing"), NoSuchRow, static_cast<int64>(0));
-	TestEqual(TEXT("a run's price is at its own tier"), InTheRun, PriceByTier[2]);
-	TestEqual(TEXT("and with no run, at tier 1"), NoRun, PriceByTier[0]);
-	TestEqual(TEXT("the arithmetic: 10,000 x 30 / 10"), UCataclysmCityUpgradeMapping::PriceAt(10000, 30.0f, 10.0f),
-			  static_cast<int64>(30000));
-	TestEqual(TEXT("a price of nought stays nought"), UCataclysmCityUpgradeMapping::PriceAt(0, 30.0f, 10.0f),
-			  static_cast<int64>(0));
+	TestEqual(TEXT("**a tier 3 run's price is 10,000**"), InTheRun, PriceByTier[2]);
+	TestEqual(TEXT("and with no run, 10,000"), NoRun, PriceByTier[0]);
 	return true;
 }
 
@@ -505,7 +504,8 @@ bool FCataclysmCityUpgradePriceShortTest::RunTest(const FString&)
 /**
  * The city screen shows each price, the balance and what is missing. With 25,000 held every built upgrade can be
  * bought, each priced 10,000, its button "<sentence>  --  10,000 gold"; with 5,000 held each is short of gold, its
- * button saying "Costs 10,000 gold; 5,000 more needed."; at difficulty tier 2 each costs 30,000. The slot line ends with
+ * button saying "Costs 10,000 gold; 5,000 more needed."; at difficulty tier 2 each still costs 10,000 (issue #3014; it was
+ * 30,000). The slot line ends with
  * the balance where there is one. And the play loop line names what was bought, where, for how much and what is left.
  * Prints "SCREEN".
  */
@@ -577,7 +577,9 @@ bool FCataclysmCityUpgradePriceScreenTest::RunTest(const FString&)
 				PoorButton = UCataclysmCityScreenLayout::ButtonTextFor(Poor[Index]);
 			}
 		}
-		ShortAtTierTwo += TierTwo[Index].bShortOfGold && TierTwo[Index].Price == 30000 ? 1 : 0;
+		// BOUGHT AT 10,000, as the tier 1 count is (`bCanBuy`): an upgrade not built yet is refused for that and is not short
+		// of gold either, so "not short" alone counted its 10,000 too, 23 against 19.
+		ShortAtTierTwo += TierTwo[Index].bCanBuy && TierTwo[Index].Price == 10000 ? 1 : 0;
 	}
 
 	Scene.Instance->BankGold(Scene.Partition, 25000);
@@ -590,7 +592,7 @@ bool FCataclysmCityUpgradePriceScreenTest::RunTest(const FString&)
 																	 10000, -1);
 
 	AddInfo(FString::Printf(TEXT("SCREEN: with 25,000 %d buyable, every one 10,000 %s, button \"%s\"; with 5,000 %d "
-								 "short, refusals right %s, button \"%s\"; at tier 2 %d short at 30,000; not built \"%s\"; "
+								 "short, refusals right %s, button \"%s\"; at tier 2 %d affordable at 10,000; not built \"%s\"; "
 								 "slots \"%s\" / without a balance \"%s\"; line \"%s\" / \"%s\""),
 							Buyable, bEveryRichPriceRight ? TEXT("yes") : TEXT("NO"), *RichButton, Short,
 							bEveryPoorRefusalRight ? TEXT("yes") : TEXT("NO"), *PoorButton, ShortAtTierTwo,
@@ -606,7 +608,7 @@ bool FCataclysmCityUpgradePriceScreenTest::RunTest(const FString&)
 	TestEqual(TEXT("with 5,000 every one is short of gold"), Short, UCataclysmCityUpgradeRules::BuiltEffectCount() - 1);
 	TestTrue(TEXT("each saying the price and what is missing"), bEveryPoorRefusalRight);
 	TestTrue(TEXT("on its button"), PoorButton.EndsWith(TEXT("  --  Costs 10,000 gold; 5,000 more needed.")));
-	TestEqual(TEXT("at tier 2 each costs 30,000, which 25,000 does not reach"), ShortAtTierTwo,
+	TestEqual(TEXT("**at tier 2 each still costs 10,000, which 25,000 reaches** (issue #3014)"), ShortAtTierTwo,
 			  UCataclysmCityUpgradeRules::BuiltEffectCount() - 1);
 	TestFalse(TEXT("set-up: a line for an upgrade that is not built was read"), NotBuiltLine.IsEmpty());
 	TestFalse(TEXT("an upgrade that is not built shows no price"), NotBuiltLine.Contains(TEXT("10,000")));

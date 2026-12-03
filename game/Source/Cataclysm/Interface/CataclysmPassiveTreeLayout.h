@@ -171,6 +171,42 @@ public:
 	 */
 	static FVector2D NameCaptionPosition(FVector2D MarkCentre, FVector2D MarkSize);
 
+	//~ A centre capstone's chosen option, and the step before its point is bought. Both tree screens. The owner,
+	//~ 2026-12-02: "yes, show the chosen option and confirm", and for the class trees "yeah do the same with the class
+	//~ passive capstones as well". `docs/DECISIONS.md`.
+
+	/** What is drawn under a capstone's mark once an option is chosen: the option's name, "The Aegis of Hope", and
+	 *  "The Aegis of Hope (not yet active)" while the capstone's point is not bought. */
+	static FString ChosenOptionCaption(const FString& Option, bool bActive);
+
+	/** The same on the capstone's tool tip: "Chosen: The Aegis of Hope.", and while its point is not bought "Chosen:
+	 *  The Aegis of Hope. Not yet active: its point is not bought." */
+	static FString ChosenOptionTip(const FString& Option, bool bActive);
+
+	/** The question asked before a capstone's point is bought: "Buy Foundations of the Empire with The Aegis of Hope?".
+	 *  It names the two and makes no other claim, the same on both screens (the coordinating session, 2026-12-02). */
+	static FString CapstonePurchaseQuestion(const FString& Capstone, const FString& Option);
+
+	/**
+	 * Where the chosen option's name is drawn: under the capstone's mark, centred on it.
+	 *
+	 * @return the point the caption's top edge sits on, halfway across it
+	 */
+	static FVector2D ChosenOptionCaptionPosition(FVector2D MarkCentre, FVector2D MarkSize);
+
+	/**
+	 * The three entries a screen's list holds besides trees, views and options: Confirm and Cancel while a capstone's
+	 * purchase is being asked about, and Back, which leaves a capstone's options for the list they replaced. Each begins
+	 * with a space, which no tree's or view's name does, and none is " Option<n>", so neither screen's `OptionFromValue`
+	 * reads one as an option.
+	 */
+	static FName ConfirmEntry();
+	static FName CancelEntry();
+	static FName BackEntry();
+
+	/** What one of those three entries says on its button: "Confirm", "Cancel", "Back". Empty for any other value. */
+	static FString EntryLabel(FName Entry);
+
 	/** The rectangle one tree's nodes occupy. `bAny` is false for a tree with
 	 *  no nodes, which has no centre and cannot be fitted to. */
 	static FCataclysmTreeExtent ExtentOf(const UDataTable* NodeTable,

@@ -2631,16 +2631,6 @@ bool UCataclysmDungeonModifierEffects::BloodAltarPulseIsDue(float SecondsSinceLa
 	return SecondsSinceLastPulse >= BloodAltarSecondsBetweenPulses;
 }
 
-bool UCataclysmDungeonModifierEffects::NecroticGroundPatchIsDue(
-	float SecondsSinceLastPatch, int32 PatchesAlive)
-{
-	if (PatchesAlive >= NecroticGroundMostPatches)
-	{
-		return false;
-	}
-	return SecondsSinceLastPatch >= NecroticGroundSecondsBetweenPatches;
-}
-
 float UCataclysmDungeonModifierEffects::NecroticGroundBurn(float MaximumHealth)
 {
 	if (MaximumHealth <= 0.0f)
@@ -2686,7 +2676,8 @@ bool UCataclysmDungeonModifierEffects::GraveTideWaveIsDue(float SecondsSinceLast
 	{
 		return false;
 	}
-	return SecondsSinceLastWave >= GraveTideSecondsBetweenWaves;
+	// THE FIRST AT 10 SECONDS, issue #2990; every one after it on the cadence.
+	return SecondsSinceLastWave >= (WavesSoFar == 0 ? GraveTideFirstWaveSeconds : GraveTideSecondsBetweenWaves);
 }
 
 bool UCataclysmDungeonModifierEffects::NecroticBloomWaveIsDue(float SecondsSinceLastWave,
@@ -2994,11 +2985,6 @@ int32 UCataclysmDungeonModifierEffects::RoyalGuardRungForGuards(int32 RarityStep
 bool UCataclysmDungeonModifierEffects::DemonPrinceRises(float Roll)
 {
 	return Roll < DemonPrinceChancePercent;
-}
-
-bool UCataclysmDungeonModifierEffects::DemonPrinceMayRise(int32 RisenSoFar)
-{
-	return RisenSoFar < DemonPrincesPerFloor;
 }
 
 bool UCataclysmDungeonModifierEffects::EpidemicSpreads(float Roll)

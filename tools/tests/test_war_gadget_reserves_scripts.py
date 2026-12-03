@@ -22,7 +22,12 @@ sys.path.insert(0, str(REPO_ROOT / "tools"))
 
 import apply_war_gadget_reserves_2026_11_25 as caps  # noqa: E402
 
-WORKBOOK = REPO_ROOT / "docs" / "All_Things_Cataclysm.xlsx"
+sys.path.insert(0, str(REPO_ROOT / "tools" / "tests"))
+import without_the_saboteur_rework  # noqa: E402
+
+#: WITH THE SABOTEUR REWORK OF 2026-12-02 TAKEN OUT, which raised these three rows' reserves from 5 and took their
+#: durations away. `without_the_saboteur_rework.py` says why.
+WORKBOOK = without_the_saboteur_rework.workbook()
 ROWS = {"War_Crossbow_Special": "Bolt Turret", "War_Spear_Special": "Ballista", "War_Spear_Ultimate": "Iron Fortress"}
 
 
@@ -45,12 +50,16 @@ def test_the_workbook_holds_the_edits():
 
 
 def test_the_generated_csv_holds_them():
+    """No cap, as this script left them; the reserve is the Saboteur rework's of 2026-12-02 (15, 20 and 20), which
+    `test_reapply_saboteur_rework_workbook.py` holds in full."""
+    reserves = {"War_Crossbow_Special": "FervourReserve=15", "War_Spear_Special": "FervourReserve=20",
+                "War_Spear_Ultimate": "FervourReserve=20"}
     with open(REPO_ROOT / "game" / "Data" / "WeaponSkills.csv", encoding="utf-8", newline="") as handle:
         rows = {row["Name"]: row for row in csv.DictReader(handle) if row["Name"] in ROWS}
     assert set(rows) == set(ROWS)
     for name, row in rows.items():
         assert "MaxActive" not in row["ShapeParams"], name
-        assert "FervourReserve=5" in row["ShapeParams"], name
+        assert reserves[name] in row["ShapeParams"], name
         assert "may stand" not in row["SkillDescription"], name
 
 

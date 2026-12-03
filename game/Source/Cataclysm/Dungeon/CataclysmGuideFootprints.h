@@ -33,6 +33,15 @@ class UWorld;
  * drawn in the engine's default and does not fade, and it still goes at the end of its life; the log says so once.
  *
  * NOTHING COLLIDES WITH A PRINT AND NOTHING FINDS ONE: no collision, no ability system, no shadow.
+ *
+ * EACH PRINT IS DRAWN WHOLE (`ACataclysmTelegraphMarker::DrawWhole`). Until 2026-12-02 a print set only the material's
+ * colour and opacity, and the material's band test then drew it fully transparent once the world clock passed a
+ * ten-thousandth of a second: the owner never saw a print, while every test, whose world clock reads nought, counted
+ * them shown.
+ *
+ * AND THE GUIDE'S STEADY RING, `Marker`: a ring at the guide's feet in the prints' yellow, moved with it every beat by
+ * `MarkGuideAt` and never drawn again, so it does not flash. The owner, 2026-12-02: "that flashing pulse effect it has
+ * is super annoying"; it replaces the chain's ground zone, which was spawned again every metre the guide walked.
  */
 UCLASS()
 class CATACLYSM_API ACataclysmGuideFootprints : public AActor
@@ -58,6 +67,21 @@ public:
 	 * @return how many prints this step laid
 	 */
 	int32 Step(const FVector& FeetAt, const FRotator& Facing, float Seconds, bool bGuideWaits);
+
+	/**
+	 * Puts the guide's steady ring at `FeetAt`, the bottom of its capsule, and shows it. Its paint is made the first
+	 * time and never again; only its place changes. PUBLIC SO A TEST CAN DRIVE IT, as `Step` is.
+	 */
+	void MarkGuideAt(const FVector& FeetAt);
+
+	/** The guide's steady ring, for tests: one component for the trail's whole life. */
+	const UStaticMeshComponent* GuideMarker() const { return Marker; }
+
+	/** The ring's material instance, null until it is first drawn or with no material. For tests. */
+	const UMaterialInstanceDynamic* GuideMarkerPaint() const { return MarkerPaint; }
+
+	/** The material instance of the print laid last, null when none has been laid or with no material. For tests. */
+	const UMaterialInstanceDynamic* NewestPrintPaint() const;
 
 	/** How many prints are on the floor now. */
 	int32 PrintsShown() const;
@@ -100,6 +124,14 @@ private:
 	/** Each print's material instance, made the first time it is drawn; null while it has not been or with no material. */
 	UPROPERTY()
 	TArray<TObjectPtr<UMaterialInstanceDynamic>> Paints;
+
+	/** The guide's steady ring, made in the constructor, hidden until `MarkGuideAt` first places it. */
+	UPROPERTY()
+	TObjectPtr<UStaticMeshComponent> Marker;
+
+	/** The ring's material instance, made the first time it is drawn. */
+	UPROPERTY()
+	TObjectPtr<UMaterialInstanceDynamic> MarkerPaint;
 
 	/** The telegraph markers' material, found by path in the constructor; null when it is not there. */
 	UPROPERTY()

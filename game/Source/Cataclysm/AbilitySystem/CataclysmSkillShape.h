@@ -1383,6 +1383,15 @@ struct CATACLYSM_API FCataclysmSkillShapeParams
 	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Skill Shape")
 	float FervourReserve = 0.0f;
 
+	/**
+	 * What each TRAP a Deployable row places reserves, where `FervourReserve` is what each gadget reserves; 0 when the
+	 * row states none, and its traps then reserve `FervourReserve` as before. The Saboteur rework's slice (a), approved
+	 * 2026-12-02: Iron Fortress's ballistas stand until destroyed and reserve 20 each, while its spike traps keep a
+	 * trap's life and reserve 5 each (`UCataclysmDeployableSkill::FervourReserveOfKind`).
+	 */
+	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Skill Shape")
+	float TrapFervourReserve = 0.0f;
+
 	/** Percent of maximum health the target must be under, checked after the hit. */
 	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Skill Shape")
 	float HealthThresholdPercent = 0.0f;
@@ -1473,13 +1482,37 @@ struct CATACLYSM_API FCataclysmSkillShapeParams
 	bool bUntargetable = false;
 
 	/**
-	 * True when a walked charge passes through enemy bodies for its walk: `PassesThroughEnemies=1`, the Staff's
-	 * Wraithwalk, "straight through anything in the way". The same passing Hollow Step's `movement_passes_through_enemies`
-	 * gives a walked charge (`UCataclysmMovementSkill::BeginAdvance`), stated by the row instead of worn. The Death skills
-	 * merge, 2026-11-26. The generator refuses it on anything but a walked charge.
+	 * True when a charge passes through enemy bodies for its move: `PassesThroughEnemies=1`, the Staff's Wraithwalk,
+	 * "straight through anything in the way". The same passing Hollow Step's `movement_passes_through_enemies` gives a
+	 * charge, stated by the row instead of worn. The Death skills merge, 2026-11-26, for a walked charge
+	 * (`UCataclysmMovementSkill::BeginAdvance`); SINCE 2026-12-02 an instant charge reads it too, so Grapple, Reel, Retch
+	 * Rush and Severing Rush arrive where they were sent rather than against the first enemy body on the line (the
+	 * owner's report: "Grapple doesn't let you move past enemies"). The generator refuses it on anything but a charge.
 	 */
 	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Skill Shape")
 	bool bPassesThroughEnemies = false;
+
+	/**
+	 * True when a projectile that flies straight still ends at the point it was aimed at, as it did for every
+	 * projectile before 2026-12-02: `LandsAtAim=1`. The owner ruled that day that every straight-flying player
+	 * projectile flies its whole range along the aim, and that placed areas still land at the cursor; the five rows whose
+	 * sentences send them "at a point" or "at a target location" -- Dark Star, Bile Flask, Nightshade, Blood Pyre and
+	 * Sundering Throw -- state this. See `FliesItsWholeRange`. The generator refuses it where it would change nothing.
+	 */
+	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Skill Shape")
+	bool bLandsAtAim = false;
+
+	/**
+	 * Whether a projectile shot of these parameters flies its whole range along the aim, ruled by the owner on
+	 * 2026-12-02, rather than ending at the point aimed at. True for a shot that flies straight: a speed above nought,
+	 * no arc, no trap placed in its stead, no delay before it resolves, no scatter, and no `LandsAtAim`. A lob, a beam
+	 * (no speed), a trap, a delayed cast, a scattered rack and a placed area keep ending at the aimed point.
+	 */
+	bool FliesItsWholeRange() const
+	{
+		return SpeedCmPerSecond > 0.0f && ArcHeightFraction <= 0.0f && !bPlacesTrap && CastDelaySeconds <= 0.0f
+			&& ScatterRadiusCm <= 0.0f && !bLandsAtAim;
+	}
 
 	/**
 	 * True when the player fights unarmed until the weapon is retrieved. On a Strike (the Demonic Greatsword's Buried

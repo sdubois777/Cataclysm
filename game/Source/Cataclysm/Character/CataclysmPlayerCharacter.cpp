@@ -1508,7 +1508,16 @@ void ACataclysmPlayerCharacter::NoteBlowTakenInTheHitLog(const FCataclysmHitNoti
 		AbilitySystem->GetNumericAttribute(UCataclysmVitalAttributeSet::GetHealthAttribute());
 	const float MaxHealth =
 		AbilitySystem->GetNumericAttribute(UCataclysmVitalAttributeSet::GetMaxHealthAttribute());
-	SayHitLogLines(HitLog.Note(Notice, HealthBefore, MaxHealth, World->GetTimeSeconds()));
+	// AND THE ENERGY SHIELD AND THE TEMPORARY ABSORB BEFORE IT, WHICH ARE NOT WHAT THEY HOLD NOW: both are spent before
+	// the blow is announced, so what each took is added back. For the death line. Issue #3016.
+	const float EnergyShieldBefore =
+		AbilitySystem->GetNumericAttribute(UCataclysmVitalAttributeSet::GetEnergyShieldAttribute())
+		+ Notice.AbsorbedByShield;
+	const UCataclysmAbilitySystemComponent* Absorbing = Cast<const UCataclysmAbilitySystemComponent>(AbilitySystem);
+	const float AbsorbBefore = (Absorbing != nullptr ? Absorbing->TemporaryAbsorbHeld() : 0.0f)
+		+ Notice.AbsorbedByTemporary;
+	SayHitLogLines(HitLog.Note(Notice, HealthBefore, MaxHealth, World->GetTimeSeconds(), EnergyShieldBefore,
+							   AbsorbBefore));
 
 	// AND A DAMAGE OVER TIME TOTAL IS SAID WHEN ITS SECOND RUNS OUT, by a timer that runs only while one is open, so a
 	// burn that stops is not left unsaid until the next blow. A quarter of a second, so a total is said at most that
@@ -2620,6 +2629,7 @@ void ACataclysmPlayerCharacter::Revive()
 		// `UCataclysmRegeneration::TopUp`, so they never removed any Fervour of
 		// their own accord -- that is exactly why this line has to exist rather
 		// than falling out of the refill.
+		const FCataclysmFervourSource FervourLogSource(AbilitySystem, TEXT("emptied on respawn"));
 		AbilitySystem->SetNumericAttributeBase(
 			UCataclysmClassResourceAttributeSet::GetClassResourceAttribute(),
 			0.0f);

@@ -10,6 +10,7 @@
 #include "Items/CataclysmDroppedItem.h"
 #include "Dungeon/CataclysmEnemyScore.h"
 #include "Dungeon/CataclysmPowerGapRewards.h"
+#include "Player/CataclysmEmpireTree.h"
 #include "Player/CataclysmGameInstance.h"
 #include "Save/CataclysmSaveRecords.h"
 
@@ -352,18 +353,25 @@ FString UCataclysmEmpireMapLayout::EmpirePointsText(double Points)
 	return FString::Printf(TEXT("%.1f"), Tenths / 10.0);
 }
 
+FString UCataclysmEmpireMapLayout::EmpirePointsShown(double Points)
+{
+	return FString::Printf(TEXT("%d"), UCataclysmEmpireTree::WholePointsIn(Points));
+}
+
 FString UCataclysmEmpireMapLayout::EmpirePointsLine(double Banked, double LastAwarded)
 {
-	const FString Bank = FString::Printf(TEXT("%s empire points banked"), *EmpirePointsText(Banked));
+	// WHOLE POINTS, issue #3012: the owner, "Show whole, keep fractions (Rec.)".
+	const FString Bank = FString::Printf(TEXT("%s empire points banked"), *EmpirePointsShown(Banked));
 
-	// AN AWARD OF NOTHING IS NOT SHOWN: no clear yet this session, or a defeat with nobody left living. Shown, "+0.0"
-	// would read as a fault in the award rather than as the rule.
-	if (LastAwarded <= 0.0)
+	// AN AWARD BELOW A WHOLE POINT IS NOT SHOWN: no clear yet this session, a defeat with nobody left living, or a clear
+	// worth a fraction, which the bank keeps and the screen does not show (issue #3012). Shown, "+0" would read as a
+	// fault in the award rather than as the rule.
+	if (UCataclysmEmpireTree::WholePointsIn(LastAwarded) < 1)
 	{
 		return Bank;
 	}
 
-	return FString::Printf(TEXT("%s (+%s from the last dungeon defeated)"), *Bank, *EmpirePointsText(LastAwarded));
+	return FString::Printf(TEXT("%s (+%s from the last dungeon defeated)"), *Bank, *EmpirePointsShown(LastAwarded));
 }
 
 FString UCataclysmEmpireMapLayout::EmpirePointsLineIn(const UObject* WorldContext, const UCataclysmEmpireRun* Run)

@@ -200,6 +200,7 @@ float UCataclysmFervour::RaisePool(UAbilitySystemComponent* AbilitySystem, float
 	{
 		return 0.0f;
 	}
+	const FCataclysmFervourSource FervourLogSource(AbilitySystem, TEXT("gain"));
 	AbilitySystem->ApplyModToAttribute(Pool, EGameplayModOp::Additive, Added);
 	return AbilitySystem->GetNumericAttribute(Pool) - Before;
 }
@@ -534,6 +535,7 @@ float UCataclysmFervour::Move(UAbilitySystemComponent* AbilitySystem,
 	// full-bar return below, so a hit taken at a full bar still reaches it.
 	if (Moved > 0.0f)
 	{
+		const FCataclysmFervourSource FervourLogSource(AbilitySystem, TEXT("moved with health"));
 		RaisePool(AbilitySystem, Moved);
 		return AbilitySystem->GetNumericAttribute(Pool) - Before;
 	}
@@ -548,6 +550,7 @@ float UCataclysmFervour::Move(UAbilitySystemComponent* AbilitySystem,
 	}
 
 	// A LOSS, written as it was.
+	const FCataclysmFervourSource FervourLogSource(AbilitySystem, TEXT("moved with health"));
 	AbilitySystem->ApplyModToAttribute(Pool, EGameplayModOp::Additive, Change);
 
 	// MEASURED RATHER THAN ASSUMED, so a caller reporting what it did says what
@@ -669,6 +672,7 @@ float UCataclysmFervour::GainPerSecondStep(
 	{
 		return 0.0f;
 	}
+	const FCataclysmFervourSource FervourLogSource(AbilitySystem, TEXT("gain per second"), /*bPerSecond=*/true);
 	RaisePool(AbilitySystem, Gain);
 	return AbilitySystem->GetNumericAttribute(Pool) - Before;
 }
@@ -810,6 +814,7 @@ float UCataclysmFervour::DecayStep(ACataclysmCharacterBase* Character,
 		return 0.0f;
 	}
 
+	const FCataclysmFervourSource FervourLogSource(Cataclysm, TEXT("decay"), /*bPerSecond=*/true);
 	Cataclysm->ApplyModToAttribute(Pool, EGameplayModOp::Additive, Change);
 	const float Moved = Cataclysm->GetNumericAttribute(Pool) - Before;
 	// AND WHAT IT TOOK, KEPT FOR RECLAIMED (the Death trees' slice C4b2, as ruled: both decays count).
@@ -869,6 +874,7 @@ float UCataclysmFervour::GainForCast(UAbilitySystemComponent* AbilitySystem)
 	{
 		return 0.0f;
 	}
+	const FCataclysmFervourSource FervourLogSource(AbilitySystem, TEXT("gain per cast"));
 	RaisePool(AbilitySystem, Gain);
 	return AbilitySystem->GetNumericAttribute(Pool) - Before;
 }
@@ -927,6 +933,7 @@ float UCataclysmFervour::GainOnDroppingLow(UAbilitySystemComponent* AbilitySyste
 	{
 		return 0.0f;
 	}
+	const FCataclysmFervourSource FervourLogSource(AbilitySystem, TEXT("gain on dropping low"));
 	RaisePool(AbilitySystem, Gain);
 	return AbilitySystem->GetNumericAttribute(Pool) - Before;
 }
@@ -996,6 +1003,7 @@ float UCataclysmFervour::RestoreHealthOnKill(UAbilitySystemComponent* AbilitySys
 	const float Spend =
 		FMath::Clamp(Held - KillRestoreCost, 0.0f, Resource->MaximumClassResourceAsked())
 		- Held;
+	const FCataclysmFervourSource FervourLogSource(AbilitySystem, TEXT("spent on health on a kill"));
 	AbilitySystem->ApplyModToAttribute(Pool, EGameplayModOp::Additive, Spend);
 
 	// `TopUp` IS WHAT THE LIFE LEECH HEALS WITH, so this healing obeys the same
@@ -1166,6 +1174,7 @@ float UCataclysmFervour::BuyDamageForEnemiesStruckTogether(
 	// file is clamped, for the reason `Move` gives.
 	const float Spend =
 		FMath::Clamp(Held - Cost, 0.0f, Resource->MaximumClassResourceAsked()) - Held;
+	const FCataclysmFervourSource FervourLogSource(AbilitySystem, TEXT("spent on damage for enemies struck together"));
 	AbilitySystem->ApplyModToAttribute(Pool, EGameplayModOp::Additive, Spend);
 
 	return PercentPerEnemy * static_cast<float>(Beyond);
@@ -1217,6 +1226,7 @@ float UCataclysmFervour::GainForEnemiesHit(UAbilitySystemComponent* AbilitySyste
 	{
 		return 0.0f;
 	}
+	const FCataclysmFervourSource FervourLogSource(AbilitySystem, TEXT("gain for enemies hit"));
 	RaisePool(AbilitySystem, Gain);
 	return AbilitySystem->GetNumericAttribute(Pool) - Before;
 }
@@ -1278,6 +1288,7 @@ float UCataclysmFervour::GainOnMinionDeath(UAbilitySystemComponent* AbilitySyste
 	{
 		return 0.0f;
 	}
+	const FCataclysmFervourSource FervourLogSource(AbilitySystem, TEXT("gain on a minion's death"));
 	RaisePool(AbilitySystem, Gain);
 	return AbilitySystem->GetNumericAttribute(Pool) - Before;
 }
@@ -1315,6 +1326,7 @@ float UCataclysmFervour::GainStated(UAbilitySystemComponent* AbilitySystem, floa
 	// SCALED FIRST BY HOW FAST THE CLASS RESOURCE GENERATES (ruled 2026-10-07), then THE WHOLE GAIN TO `RaisePool`, which
 	// clamps it at the full bar after reserves and gives what does not fit to Overflow, as every gain in this file does
 	// (the Death trees' slice C6c). Issue #2885, N6; through `RaisePool` since the Death skills merge, obligation 4.
+	const FCataclysmFervourSource FervourLogSource(AbilitySystem, TEXT("gain stated by a row"));
 	return RaisePool(AbilitySystem, UCataclysmAbilitySystemComponent::ClassResourceGainScaled(AbilitySystem, Stated));
 }
 
@@ -1336,6 +1348,7 @@ float UCataclysmFervour::SpendAll(UAbilitySystemComponent* AbilitySystem)
 
 	// TAKEN AS THE COST IS, through `ApplyModToAttribute`, so the pool's own clamp at nought is what it meets. Issue
 	// #2885, N13.
+	const FCataclysmFervourSource FervourLogSource(AbilitySystem, TEXT("spend all"));
 	AbilitySystem->ApplyModToAttribute(Pool, EGameplayModOp::Additive, -HeldBefore);
 	return FMath::Max(0.0f, HeldBefore - AbilitySystem->GetNumericAttribute(Pool));
 }
@@ -1386,6 +1399,7 @@ float UCataclysmFervour::GainOnEnemyDeathNearby(UAbilitySystemComponent* Ability
 	{
 		return 0.0f;
 	}
+	const FCataclysmFervourSource FervourLogSource(AbilitySystem, TEXT("gain on an enemy's death nearby"));
 	RaisePool(AbilitySystem, Gain);
 	return AbilitySystem->GetNumericAttribute(Pool) - Before;
 }
@@ -1456,6 +1470,7 @@ float UCataclysmFervour::GainOnOwnKill(UAbilitySystemComponent* AbilitySystem, c
 	{
 		return 0.0f;
 	}
+	const FCataclysmFervourSource FervourLogSource(AbilitySystem, TEXT("gain on a kill"));
 	RaisePool(AbilitySystem, Gain);
 
 	// AND SPIRIT VOLLEY'S SPIRITS, one for each whole Fervour the kill paid (the Death finish slice A, 2026-11-26, #2908).
@@ -1604,6 +1619,7 @@ float UCataclysmFervour::GainOnCriticalStrike(UAbilitySystemComponent* AbilitySy
 	{
 		return 0.0f;
 	}
+	const FCataclysmFervourSource FervourLogSource(AbilitySystem, TEXT("gain on a critical strike"));
 	RaisePool(AbilitySystem, Gain);
 	return AbilitySystem->GetNumericAttribute(Pool) - Before;
 }
@@ -1857,6 +1873,7 @@ float UCataclysmFervour::KillDecayStep(UAbilitySystemComponent* AbilitySystem, f
 		return 0.0f;
 	}
 
+	const FCataclysmFervourSource FervourLogSource(Cataclysm, TEXT("decay after a kill"), /*bPerSecond=*/true);
 	Cataclysm->ApplyModToAttribute(Pool, EGameplayModOp::Additive, Change);
 	const float Moved = Cataclysm->GetNumericAttribute(Pool) - Before;
 	// AND WHAT IT TOOK, KEPT FOR RECLAIMED (the Death trees' slice C4b2, as ruled: both decays count).

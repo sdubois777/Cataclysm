@@ -167,6 +167,11 @@ void UCataclysmMovement::SampleStep(ACataclysmCharacterBase* Character)
 
 	const FVector Now = Character->GetActorLocation();
 
+	// AND THE SAME PLACE FOR ITS TRAVEL SPEED, issue #3039: a second record beside the walk, which a relocation does not
+	// shift, so the minion leash sees a blink as ground its commander covered. Before the walk's own reading, so the
+	// first sample starts both.
+	Cataclysm->NoteTravelSampleAt(Now);
+
 	if (!Cataclysm->HasSampledLocation())
 	{
 		// NOTHING TO COMPARE AGAINST YET. Remember where it is and report standing

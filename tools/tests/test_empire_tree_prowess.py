@@ -150,7 +150,9 @@ def test_every_chain_test_adds_what_the_new_steps_write() -> None:
 
 def test_the_screen_offers_the_extra_option_and_the_game_instance_saves_it() -> None:
     widget = code(WIDGET)
-    clicked = flat(body(widget, "void UCataclysmEmpireTreeWidget::HandleBranchClicked(FName Value)", "the tree screen"))
+    # THE LIST'S PRESS SINCE 2026-12-02, which `HandleBranchClicked` hands every click to (its entry in
+    # test_hooks_no_headless_test_can_drive_still_call_their_jobs.py says so).
+    clicked = flat(body(widget, "bool UCataclysmEmpireTreeWidget::PressListEntry(FName Value)", "the tree screen"))
     assert ("if (bChoosingExtraOption) { ChooseExtraOption(ChoosingOptionFor, Option); } else { ChooseOption(ChoosingOptionFor, "
             "Option); }") in clicked, "a click in the list does not take the extra option through its own call"
     touched = flat(body(widget, "bool UCataclysmEmpireTreeWidget::TouchNode(FName Node)", "the tree screen"))

@@ -666,6 +666,17 @@ public:
 	static bool BuyEmpireTreePoint(const UObject* WorldContext, FName Node, FString& OutReason);
 
 	/**
+	 * Why `BuyEmpireTreePoint` would refuse this node now, or empty when it would buy it; nothing is bought or written.
+	 *
+	 * THE SAME STEPS AS `BuyEmpireTreePoint`, IN THE SAME ORDER, through the same functions: whose tree, the walk refusal,
+	 * the tables, and `UCataclysmEmpireTree::RefusalForSpending`, which is the refusal `Spend` gives. A test buys after
+	 * every empty answer and is refused after every sentence (`Cataclysm.EmpireTreeScreen.`). The empire tree screen asks it
+	 * before putting "Buy <capstone> with <option>?" to the player, so a purchase the rules refuse shows its refusal at
+	 * once rather than a question whose answer is no. The owner, 2026-12-02: "yes, show the chosen option and confirm".
+	 */
+	static FString RefusalForBuyingEmpireTreePoint(const UObject* WorldContext, FName Node);
+
+	/**
 	 * Chooses one of a centre capstone's three options in the tree `EmpireTreeHeldBy` reads, and has the record
 	 * written. The rules and refusals are `UCataclysmEmpireTree::ChooseOption`'s, and refused during a walk
 	 * (`EmpireTreeChangeRefusal`). Says a PLAY LOOP line (`FCataclysmPlayLoopLog::TreeOptionLine`). Issue #2741 slice 1b.

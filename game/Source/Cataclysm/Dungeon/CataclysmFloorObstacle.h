@@ -93,6 +93,22 @@ public:
 	/** How thick the warning marker and a pit's floor plate are. */
 	static constexpr float PlateThicknessCm = 6.0f;
 
+	/**
+	 * How far a raised pit's dark plate stands above the floor: half a centimetre, so it reads as level with the floor
+	 * and does not flicker against it. The owner, 2026-11-29 (issue #2989): "Flush and dark (Rec.)", after a play-test
+	 * that saw "square areas that are slightly raised". Until then it stood `PlateThicknessCm` up. A judgement.
+	 */
+	static constexpr float PitTopAboveFloorCm = 0.5f;
+
+	/** How bright a raised pit's plate is, as a share of its Cataclysm's colour: near black, "dark". A judgement. */
+	static constexpr float PitBrightness = 0.05f;
+
+	/** The height of the top of what is drawn, in world centimetres. Read by tests. */
+	float DrawnTopZ() const;
+
+	/** The floor's height under it. Read by tests. */
+	float FloorHeight() const { return FloorZ; }
+
 	/** The collision profile a pillar uses. */
 	static const FName PillarProfile;
 
@@ -118,6 +134,9 @@ private:
 	float FloorZ = 0.0f;
 	bool bRaised = false;
 
-	/** Sets what is drawn: the thin plate, or a pillar's full height. */
-	void DrawAs(bool bFullHeight, float Brightness);
+	/**
+	 * Sets what is drawn: the thin plate, or a pillar's full height. `bSunk` sinks the plate so its top stands
+	 * `PitTopAboveFloorCm` above the floor, which a raised pit is drawn as (issue #2989).
+	 */
+	void DrawAs(bool bFullHeight, float Brightness, bool bSunk = false);
 };

@@ -1020,6 +1020,58 @@ float UCataclysmAbilitySystemComponent::IncreasesForStat(
 			   .SumOfIncreases / 100.0f;
 }
 
+bool UCataclysmAbilitySystemComponent::RaisesAWholeSpellHit(const FCataclysmStatModifier& Row)
+{
+	return Row.bStandsAlone && Row.Bucket == ECataclysmStatBucket::Increased;
+}
+
+void UCataclysmAbilitySystemComponent::SpellDamagePartsForSkill(
+	const FGameplayTagContainer& SkillTags, float Fallback, float SkillHealthCostPercent, float TargetDistanceMetres,
+	bool bTargetIsStaggered, const AActor* Target, int32 EnemiesStruckTogether, float MetresCharged,
+	float ChargeRangeMetres, float& OutAdded, float& OutWholeHitIncreases) const
+{
+	OutAdded = FMath::Max(0.0f, Fallback);
+	OutWholeHitIncreases = 0.0f;
+
+	const FCataclysmStatInputs* Inputs = StatInputs.Find(FName(TEXT("spell_damage")));
+	if (!Inputs)
+	{
+		// NOTHING RECORDED, so the caller's attribute is the whole answer, as `StatForSkill` answers it.
+		return;
+	}
+
+	// THE STATE `StatForSkill` BUILDS FOR `UCataclysmSkillEffects::SpellDamageOf`, fact for fact: the skill's cost, no
+	// blow context and no metres moved before the blow, the target's distance, stagger and ailments, the count struck
+	// and the charge. Built from the WHOLE line, so a row reading the enemies in reach is judged as it was.
+	const FCataclysmStatConditions State = WithEnemiesInReach(
+		Inputs->Modifiers,
+		WithTargetState(
+			Inputs->Modifiers, Target,
+			CurrentConditions(SkillHealthCostPercent, FCataclysmBlowContext(),
+							  /*MetresMovedBeforeBlow=*/-1.0f, TargetDistanceMetres, bTargetIsStaggered,
+							  EnemiesStruckTogether, MetresCharged, ChargeRangeMetres)));
+
+	TArray<FCataclysmStatModifier> Added;
+	TArray<FCataclysmStatModifier> Whole;
+	for (const FCataclysmStatModifier& Row : Inputs->Modifiers)
+	{
+		(RaisesAWholeSpellHit(Row) ? Whole : Added).Add(Row);
+	}
+
+	// THE ADDED PART IS THE LINE'S OWN PIPELINE PASS WITH THE WHOLE-HIT ROWS LEFT OUT, its base, flat rows, other
+	// increases, "more" rows and removals all as `StatForSkill` reads them.
+	const FCataclysmStatBreakdown AddedPart = UCataclysmStatPipeline::Evaluate(Inputs->Base, Added, SkillTags, State);
+	OutAdded = FMath::Max(0.0f, AddedPart.Final);
+	if (AddedPart.RemovedCount > 0 || Whole.IsEmpty())
+	{
+		return;
+	}
+
+	// PERCENTAGE POINTS OUT OF THE PIPELINE AND A FRACTION OUT OF HERE, as `IncreasesForStat` converts them. A base of
+	// nought: only the increases are asked for.
+	OutWholeHitIncreases = UCataclysmStatPipeline::Evaluate(0.0f, Whole, SkillTags, State).SumOfIncreases / 100.0f;
+}
+
 bool UCataclysmAbilitySystemComponent::IsStatRemoved(
 	FName Stat, const FGameplayTagContainer& Tags) const
 {
@@ -2853,6 +2905,65 @@ void UCataclysmAbilitySystemComponent::NoteSampledAt(const FVector& Where)
 	bHasSampledLocation = true;
 }
 
+void UCataclysmAbilitySystemComponent::NoteTravelSampleAt(const FVector& Where)
+{
+	// NO WORLD MEANS NO CLOCK, and a step that cannot be timed cannot be a speed.
+	const UWorld* World = GetWorld();
+	if (!World)
+	{
+		return;
+	}
+	const double Now = World->GetTimeSeconds();
+
+	// THE FIRST SAMPLE ONLY REMEMBERS THE PLACE AND THE TIME: there is no step yet.
+	if (bHasTravelSampleLocation)
+	{
+		FCataclysmTravelStep Step;
+		Step.EndedAtSeconds = Now;
+		// FLAT, as the walk is measured: a fall is not getting away.
+		Step.Cm = static_cast<float>(FVector::Dist2D(LastTravelSampleLocation, Where));
+		Step.Seconds = static_cast<float>(FMath::Max(0.0, Now - LastTravelSampleAtSeconds));
+		TravelSteps.Add(Step);
+	}
+	LastTravelSampleLocation = Where;
+	LastTravelSampleAtSeconds = Now;
+	bHasTravelSampleLocation = true;
+
+	// AND NOTHING OLDER THAN THE LONGEST WINDOW IS KEPT, so the list stays at about forty steps.
+	int32 Stale = 0;
+	while (Stale < TravelSteps.Num() && Now - TravelSteps[Stale].EndedAtSeconds >= LongestTravelWindowSeconds)
+	{
+		++Stale;
+	}
+	if (Stale > 0)
+	{
+		TravelSteps.RemoveAt(0, Stale);
+	}
+}
+
+float UCataclysmAbilitySystemComponent::TravelSpeedCmPerSecond(float WindowSeconds) const
+{
+	const UWorld* World = GetWorld();
+	const float Window = FMath::Min(WindowSeconds, LongestTravelWindowSeconds);
+	if (!World || Window <= 0.0f)
+	{
+		return 0.0f;
+	}
+	const double Now = World->GetTimeSeconds();
+
+	double Cm = 0.0;
+	double Seconds = 0.0;
+	for (const FCataclysmTravelStep& Step : TravelSteps)
+	{
+		if (Now - Step.EndedAtSeconds < Window)
+		{
+			Cm += Step.Cm;
+			Seconds += Step.Seconds;
+		}
+	}
+	return Seconds > 0.0 ? static_cast<float>(Cm / Seconds) : 0.0f;
+}
+
 void UCataclysmAbilitySystemComponent::NoteRelocatedInstantly(const FVector& Displacement)
 {
 	// NOT GROUND WALKED. Until issue #2388 nothing in the game called this, and it stamped the clock only, so the
@@ -4278,8 +4389,8 @@ void UCataclysmAbilitySystemComponent::NoteGadgetStruck()
 	ActOnEvent(FName(TEXT("gadget_struck")));
 }
 
-const TCHAR* UCataclysmAbilitySystemComponent::CannotBeTargetedWhileMovingStat = TEXT("cannot_be_targeted_while_moving");
-const TCHAR* UCataclysmAbilitySystemComponent::ThinAirBrokenSecondsStat = TEXT("cannot_be_targeted_broken_seconds");
+const TCHAR* UCataclysmAbilitySystemComponent::CannotBeTargetedBeyondMetresWhileMovingStat =
+	TEXT("cannot_be_targeted_beyond_metres_while_moving");
 
 float UCataclysmAbilitySystemComponent::SecondsSinceLandedHitTaken() const
 {
@@ -4291,18 +4402,21 @@ float UCataclysmAbilitySystemComponent::SecondsSinceLandedHitTaken() const
 	return FMath::Max(0.0f, World->GetTimeSeconds() - LastLandedHitTakenAtSeconds);
 }
 
-bool UCataclysmAbilitySystemComponent::IsHiddenByThinAir() const
+float UCataclysmAbilitySystemComponent::ThinAirHidesBeyondMetres() const
 {
 	// MOVING FIRST, a flag: a character standing still is never hidden, and the pipeline is not asked for it.
-	if (!IsMoving()
-		|| StatForSkill(FName(CannotBeTargetedWhileMovingStat), FGameplayTagContainer(), /*Fallback=*/0.0f) <= 0.0f)
+	if (!IsMoving())
 	{
-		return false;
+		return 0.0f;
 	}
-	// BROKEN FOR THE ROW'S SECONDS AFTER A LANDED BLOW; a blow before then, or none, leaves it whole.
-	const float Since = SecondsSinceLandedHitTaken();
-	const float Broken = StatForSkill(FName(ThinAirBrokenSecondsStat), FGameplayTagContainer(), /*Fallback=*/0.0f);
-	return Since < 0.0f || Since >= Broken;
+	return FMath::Max(0.0f, StatForSkill(FName(CannotBeTargetedBeyondMetresWhileMovingStat), FGameplayTagContainer(),
+										 /*Fallback=*/0.0f));
+}
+
+bool UCataclysmAbilitySystemComponent::IsHiddenByThinAirFrom(double DistanceSquaredCm) const
+{
+	const double BeyondCm = static_cast<double>(ThinAirHidesBeyondMetres()) * 100.0;
+	return BeyondCm > 0.0 && DistanceSquaredCm > BeyondCm * BeyondCm;
 }
 
 void UCataclysmAbilitySystemComponent::MarkWithDeathmark(float Percent, float Seconds)
@@ -5709,6 +5823,7 @@ float UCataclysmAbilitySystemComponent::TakeFervourForLethalSave()
 	}
 	const FGameplayAttribute Pool = UCataclysmClassResourceAttributeSet::GetClassResourceAttribute();
 	const float Held = GetNumericAttribute(Pool);
+	const FCataclysmFervourSource FervourLogSource(this, TEXT("lethal save"));
 	ApplyModToAttribute(Pool, EGameplayModOp::Additive, -Held);
 	FervourLethalSaveNextAllowedSeconds = GetWorld()->GetTimeSeconds()
 		+ StatForSkill(FName(FervourLethalSaveEverySecondsStat), FGameplayTagContainer(), 0.0f);
@@ -10317,6 +10432,7 @@ void UCataclysmAbilitySystemComponent::ActOnEvent(
 				if (Before < Ceiling)
 				{
 					NoteTriggerFired(Action);
+					const FCataclysmFervourSource FervourLogSource(this, TEXT("gain on an event, held to the bar"));
 					UCataclysmFervour::GainStated(
 						this, FMath::Min(Ceiling - Before, Action.Percent * EventAmount / Maximum * 100.0f));
 					if (GetNumericAttribute(Pool) > Ceiling)
@@ -12031,6 +12147,24 @@ const TArray<UCataclysmAbilitySystemComponent::FRandomBuff>& UCataclysmAbilitySy
 			Buffs.Add(Buff);
 		}
 
+		// A LINE STANDS ALONE UNLESS ITS BUFF ALSO HAS AN `attack_damage` LINE IN THE SAME BUCKET. Issue #3019, ruled
+		// 2026-12-02: Mana Surge's spell damage is a sentence of its own and raises the whole hit of a spell; Tactical
+		// Advantage's "damage" is an attack line and a spell line, and its spell half keeps raising the flat spell
+		// damage alone. Read only for a `spell_damage` increase.
+		for (FRandomBuff& Each : Buffs)
+		{
+			for (FLine& Made : Each.Lines)
+			{
+				const ECataclysmStatBucket MyBucket = Made.Value.Bucket;
+				const bool bPaired = Each.Lines.ContainsByPredicate([&Made, MyBucket](const FLine& Other)
+				{
+					return &Other != &Made && Other.Key == FName(UCataclysmItemModifiers::AttackDamageStat)
+						&& Other.Value.Bucket == MyBucket;
+				});
+				Made.Value.bStandsAlone = !bPaired;
+			}
+		}
+
 		return Buffs;
 	}();
 	return Table;
@@ -12770,6 +12904,7 @@ void UCataclysmAbilitySystemComponent::ApplyPoolAction(
 	const float Change = FMath::Max(Floor, Current + Amount) - Current;
 	if (!FMath::IsNearlyZero(Change))
 	{
+		const FCataclysmFervourSource FervourLogSource(this, TEXT("pool action"));
 		ApplyModToAttribute(Held, EGameplayModOp::Additive, Change);
 
 		// A DRAIN OF FERVOUR, for Crimson Tide's heal for every 10 Fervour drained (2026-11-25).

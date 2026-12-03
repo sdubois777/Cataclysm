@@ -891,8 +891,8 @@ bool FCataclysmFloorBriefHordeCrowdTest::RunTest(const FString& Parameters)
 	// other break, reversing the sort that orders candidate cells by distance
 	// from the wave site, also fails it.
 	int32 Measured = 0;
-	float WorstWaveSpread = 0.0f;
-	float BestOrdinarySpread = 1000.0f;
+	float WorstRatio = 0.0f;
+	int32 WorstRatioSeed = INDEX_NONE;
 
 	// FEWER SEEDS THAN THE REST OF THIS FILE, because the closeness measurement
 	// runs a breadth-first search from every group on the floor and an Arena
@@ -973,8 +973,11 @@ bool FCataclysmFloorBriefHordeCrowdTest::RunTest(const FString& Parameters)
 		const float CrowdSpread = MeanDistanceFrom(Crowd, Crowd.WaveSite);
 		const float SpreadSpread = MeanDistanceFrom(Spread, Crowd.WaveSite);
 
-		WorstWaveSpread = FMath::Max(WorstWaveSpread, CrowdSpread);
-		BestOrdinarySpread = FMath::Min(BestOrdinarySpread, SpreadSpread);
+		if (SpreadSpread > 0.0f && CrowdSpread / SpreadSpread > WorstRatio)
+		{
+			WorstRatio = CrowdSpread / SpreadSpread;
+			WorstRatioSeed = Seed;
+		}
 
 		if (CrowdSpread >= SpreadSpread)
 		{
@@ -990,14 +993,14 @@ bool FCataclysmFloorBriefHordeCrowdTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("every floor in the sweep was measured"),
 			  Measured, CrowdSeeds);
 
-	// THE TWO NUMBERS, SO THE MARGIN IS ON RECORD rather than only the
-	// comparison. The check above is per floor and this says how far apart the
-	// two populations are across the sweep.
-	TestTrue(FString::Printf(
-				 TEXT("the loosest wave averages %.1f cells from its site and "
-					  "the tightest ordinary floor %.1f"),
-				 WorstWaveSpread, BestOrdinarySpread),
-			 WorstWaveSpread < BestOrdinarySpread);
+	// THE MARGIN, ON RECORD AND NOT ASSERTED: the worst of the per-floor ratios above, each wave's spread over its own
+	// floor's ordinary spread, which the per-floor check already holds below one. ISSUE #3020, the coordinating
+	// session's ruling of 2026-12-02: this line used to ASSERT that the loosest wave on any floor was tighter than the
+	// tightest ordinary floor on another, and since an arena's wave is crowded that compares waves of twice the
+	// creatures on the largest arenas with a few creatures on the smallest, which no longer measures one crowd. A
+	// second assertion of the per-floor ratio could not fail on its own, so the figure is printed instead.
+	AddInfo(FString::Printf(TEXT("CROWD: the worst wave's spread is %.2f of its own floor's ordinary spread (dungeon %d)"),
+							WorstRatio, WorstRatioSeed));
 
 	return true;
 }
@@ -1211,8 +1214,8 @@ bool FCataclysmFloorBriefHordeRimTest::RunTest(const FString& Parameters)
 		// one bunched on one side does not.
 		//
 		// **AN EIGHTH OF THE FLOOR'S WIDTH, AND IT IS NOT ZERO ON PURPOSE.** A
-		// ring is not perfectly even, because `LeastCellsFromEntrance` keeps
-		// every creature eight cells clear of where the player arrives, so the
+		// ring is not perfectly even, because the arena's keep-out (`LeastCellsFromEntranceOn`, six
+		// cells since issue #3020) keeps every creature clear of where the player arrives, so the
 		// arc of the rim nearest the entrance is empty and the weight is pulled
 		// away from it. Measured over this sweep the worst is a few cells; a
 		// wave bunched along one edge of a 45-cell floor is about twenty. The
@@ -1586,15 +1589,16 @@ bool FCataclysmFloorBriefWaveKeepsPromisesTest::RunTest(const FString& Parameter
 			// It stands on the way down, which the floor generator puts a long
 			// way from the entrance, so it clears the keep-out too. The check
 			// below covers it rather than skipping it.
+			// THE ARENA'S KEEP-OUT, six cells since issue #3020, which is what the placement reads.
 			if (FromEntrance[Index]
-				< FCataclysmFloorPopulator::LeastCellsFromEntrance)
+				< FCataclysmFloorPopulator::LeastCellsFromEntranceOn(Plan.Layout))
 			{
 				AddError(FString::Printf(
 					TEXT("a %s on floor 4 of dungeon %d waits %d cells from "
 						 "where the player arrives, inside the %d cell keep-out"),
 					CataclysmDungeonCreatureName(Placement.Creature), Seed,
 					FromEntrance[Index],
-					FCataclysmFloorPopulator::LeastCellsFromEntrance));
+					FCataclysmFloorPopulator::LeastCellsFromEntranceOn(Plan.Layout)));
 				return false;
 			}
 

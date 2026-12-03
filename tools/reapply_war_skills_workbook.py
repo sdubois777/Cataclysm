@@ -13,7 +13,8 @@ here is found by its Weapon Type, Damage Type (War) and Slot, never by position,
 - its Shape and Shape Params, ONLY when every code piece it needs is in `BUILT` (the plan's keys W1 to W11). A row still
   waiting keeps an empty Shape, so the game grants the "not designed yet" placeholder;
 - the sentence the coordinating session's rulings of 2026-11-28 reword, as one fragment replaced by another;
-- a Damage Percent cell changed by a ruling (Annihilator's 300 is its final hit, `FinalHitPercent=300`);
+- a Damage Percent cell changed by a ruling (Annihilator's 300 is its final hit, `FinalHitPercent=300`, and since
+  issue #3019 Annihilator's and Bladestorm's swings share the Ultimate's 400%, 57.14% a swing);
 - Shape Params an earlier run wrote and a later ruling replaces (`replaces`: Impaler and Snare Line, 2026-11-28);
 - one tag of a weapon skill's Tags cell swapped for another in its place, every other tag kept (Snare Line's
   `Type.Deployable` became `Type.Trap`, 2026-11-28).
@@ -121,6 +122,36 @@ RENAMES: dict[tuple[str, str], tuple[str, str]] = {
     ("Fist", "Ultimate"): ("Unstoppable Force", "Unchained Fury"),
 }
 
+#: "PHYSICAL" DROPPED FROM TEN WAR SENTENCES, issue #3042: the game has no physical damage type (decision #1001), so a
+#: sentence must not name one. The coordinating session confirmed the ten on 2026-12-02, verbatim; each loses the word
+#: "physical" and nothing else, as Armor Piercing Bolt's did. Impaler's and Snare Line's sentences, ruled verbatim in
+#: slice WS3, are reopened for this word only. Shield Wall's "a physical barrier" is KEPT by the same ruling: there the
+#: word means a solid wall that blocks bodies, not a damage type. Keyed by (weapon, slot), as `RENAMES` is, so a row no
+#: entry of `ROWS` shapes (Bolt Turret and Ballista, written by `apply_war_gadget_reserves_2026_11_25.py`) is reached
+#: too; (fragment before, fragment after). Applied after a row's own `reword`, on top of it.
+PHYSICAL_DROPPED: dict[tuple[str, str], tuple[str, str]] = {
+    ("Spear", "Heavy"): ("dealing heavy physical damage to every enemy in it",
+                         "dealing heavy damage to every enemy in it"),
+    ("Dagger", "Movement"): ("The trap deals physical damage and applies bleed.",
+                             "The trap deals damage and applies bleed."),
+    ("Warhammer", "Special"): ("The stone deals crushing physical damage in a 4 meter radius on impact",
+                               "The stone deals crushing damage in a 4 meter radius on impact"),
+    ("Crossbow", "Special"): ("dealing physical damage and applying bleed on each hit",
+                              "dealing damage and applying bleed on each hit"),
+    ("Dagger", "Special"): ("dealing heavy physical damage in a 3 meter blast radius",
+                            "dealing heavy damage in a 3 meter blast radius"),
+    ("Fist", "Special"): ("The bolas also deal physical damage on impact",
+                          "The bolas also deal damage on impact"),
+    ("Spear", "Special"): ("dealing enormous physical damage and pinning struck enemies",
+                           "dealing enormous damage and pinning struck enemies"),
+    ("Sword", "Special"): ("dealing physical damage and applying bleed",
+                           "dealing damage and applying bleed"),
+    ("Whip", "Special"): ("dealing a burst of physical damage and applying bleed",
+                          "dealing a burst of damage and applying bleed"),
+    ("2H Crossbow", "Ultimate"): ("dealing catastrophic physical damage in a 6 meter radius",
+                                  "dealing catastrophic damage in a 6 meter radius"),
+}
+
 
 class WarRow(NamedTuple):
     weapon: str
@@ -185,10 +216,17 @@ ROWS: tuple[WarRow, ...] = (
            "AilmentChance=40", needs=("W1",)),
     WarRow("Greataxe", "Movement", "Movement", "Mode=Leap; Range=10; Radius=5; Ailment=Bleed; Stagger=1",
            needs=("W5",)),
-    # ANNIHILATOR: the ticks take the slot's figure and the 300 is the final hit (ruled 2026-11-28), as Pyroclasm.
+    # ANNIHILATOR: the 300 is the final hit (ruled 2026-11-28), as Pyroclasm's. ITS SEVEN SWINGS SHARE THE ULTIMATE'S
+    # 400%, 57.14% a swing (issue #3019, ruled by the coordinating session 2026-12-02, reopening its ruling of 2026-11-28
+    # that each tick takes the slot's figure): spread over the whole cast as Living Pyre's 66.67% a pulse is over its six.
+    # A 3 s spin at 0.5 s swings at once and six times after (`UCataclysmStrikeSkill::RepeatsInTheSpin`). The cell held
+    # 300 until 2026-11-28 and was emptied then; this writes it only from empty.
+    # A JUDGEMENT, KEPT BY THE COORDINATING SESSION ON 2026-12-02: the swings share the 400% and the closing hit keeps
+    # its own 300%, so a cast is about 700% for Pyroclasm and Annihilator and 400% for Bladestorm, against Requiem's
+    # 375% to 500% (250%, 1% more for each Fervour spent, 50 to 100 Fervour on a 100-point bar; at most 700%).
     WarRow("Greataxe", "Ultimate", "Strike",
            "Radius=3.5; Angle=360; Duration=3; Interval=0.5; Ailment=Bleed; FinalHitPercent=300; ArmourRemoved=5; "
-           "ArmourRemovedDuration=6; ArmourRemovedCap=0", needs=("W3",), damage=(300.0, None)),
+           "ArmourRemovedDuration=6; ArmourRemovedCap=0", needs=("W3",), damage=(None, 57.14)),
     WarRow("Greatsword", "Ultimate", "Strike",
            "ChargeTime=1; Radius=8; Angle=360; ForcedMovement=Knockdown; ForcedMovementDuration=2; "
            "DamageTakenIncreased=40; DamageTakenIncreasedDuration=8", needs=("W4",)),
@@ -228,10 +266,16 @@ ROWS: tuple[WarRow, ...] = (
     # embedding itself in the ground. Enemies that walk over the embedded sword take bleed damage. Recall the sword after
     # 5 seconds." Reading 10: it returns by itself at 5 s, the ground round the sword's GroundDuration. The 2 m round
     # the sword is a judgement, as Earthquake's fissure is; GroundPercent is 100 divided by GroundDuration (issue #361).
+    # AND IT STILL LANDS AT THE TARGET LOCATION (`LandsAtAim=1`): the owner's ruling of 2026-12-02 sends every
+    # straight-flying player projectile its whole range along the aim, and keeps placed areas landing at the cursor;
+    # the coordinating session ruled this row, whose sentence says "at a target location", one of the five that keep
+    # landing there. The cell before it is `replaces`.
     WarRow("Greatsword", "Special", "Projectile",
-           "Range=12; Radius=1.5; Pierce=99; Speed=1800; GroundRadius=2; GroundDuration=5; GroundPercent=20; "
-           "GroundAilment=Bleed; DisarmsUntilRecalled=1",
-           needs=("ThrownRecall",)),
+           "Range=12; Radius=1.5; Pierce=99; Speed=1800; LandsAtAim=1; GroundRadius=2; GroundDuration=5; "
+           "GroundPercent=20; GroundAilment=Bleed; DisarmsUntilRecalled=1",
+           needs=("ThrownRecall",),
+           replaces=("Range=12; Radius=1.5; Pierce=99; Speed=1800; GroundRadius=2; GroundDuration=5; GroundPercent=20; "
+                     "GroundAilment=Bleed; DisarmsUntilRecalled=1")),
     # WARCRY (W9 and W6): the coordinating session's ruling of 2026-11-28, the owner's "Accept, minions=allies". The
     # taunt, then a plain self buff: 20% less damage taken (a `more` of -20 on damage_taken, "less" being a multiplier of
     # its own) and 25% increased damage, both for the 5 seconds. The whole sentence is the ruling's, verbatim.
@@ -311,8 +355,14 @@ ROWS: tuple[WarRow, ...] = (
     # Movement row strikes, 1.5 m either side, the narrowest player charge's (a judgement; the Hellhound's corridor is anchored to it) -- not a Leap (a rise and fall touching only where it lands) and
     # not a Blink (no travel at all). "A trip mine at your departure point" is shared piece A: a trap of a 3 m blast, the
     # Dagger's Proximity Mine's, at the point left, with the machinery's 3 m trigger and 1 s arming (both judgements).
-    WarRow("Crossbow", "Movement", "Movement", "Mode=Charge; Range=14; Radius=1.5; LeavesTrapAtDeparture=1; TrapBlastRadius=3",
+    # AND IT PASSES THROUGH ENEMY BODIES ON THE WAY (`PassesThroughEnemies=1`), so it arrives where it was aimed: the
+    # owner's report of 2026-12-02, "Grapple doesn't let you move past enemies, you just get stuck on the first one you
+    # hit", ruled a defect against "pull yourself there" by the coordinating session that day. The cell before it is
+    # `replaces`.
+    WarRow("Crossbow", "Movement", "Movement",
+           "Mode=Charge; Range=14; Radius=1.5; LeavesTrapAtDeparture=1; TrapBlastRadius=3; PassesThroughEnemies=1",
            needs=("LeftTrap",),
+           replaces="Mode=Charge; Range=14; Radius=1.5; LeavesTrapAtDeparture=1; TrapBlastRadius=3",
            reword=("Fire a grappling bolt at a surface or enemy within 15 meters. If fired at a surface, you are instantly "
                    "pulled to that location and a trip mine is deployed at your departure point. If fired at an enemy, "
                    "they are pulled to you and land on any active trap at your location.",
@@ -487,7 +537,9 @@ ROWS: tuple[WarRow, ...] = (
            "ArmourRemovedCap=5",
            needs=("W3",),
            reword=("Each strike applies bleed. Enemies hit 5 or more times have all their armor stripped for 6 seconds.",
-                   "Each strike applies bleed and removes 20% of the target's armor for 6 seconds, up to 100%.")),
+                   "Each strike applies bleed and removes 20% of the target's armor for 6 seconds, up to 100%."),
+           # ITS SEVEN STRIKES SHARE THE ULTIMATE'S 400%, 57.14% a strike, as Annihilator's swings do (issue #3019).
+           damage=(None, 57.14)),
     # ---- Slice WS4d (the WS4 plan, accepted 2026-11-29): the owner's "Build all as written" for Worldbreaker, and
     # "Accept, minions=allies" for Shield Wall, Smoke Bomb and Whirlwind of Steel, whose two reworded sentences are the
     # coordinating session's CONFIRMED SENTENCES of 2026-11-29, verbatim. Worldbreaker's and Shield Wall's are unchanged.
@@ -644,7 +696,11 @@ def plan(book) -> list[Write]:
         if row.reword:
             before_fragment, after_fragment = row.reword
             held = cell(DESCRIPTION) or ""
-            if after_fragment in held and before_fragment not in held:
+            # THE RULED SENTENCE, OR IT WITH "physical" DROPPED (issue #3042): Impaler's and Snare Line's WS3 rulings
+            # are reopened for that word only, so their record here stays as ruled and the later removal is accepted.
+            dropped = PHYSICAL_DROPPED.get((row.weapon, row.slot))
+            after_without_physical = after_fragment.replace(*dropped) if dropped else after_fragment
+            if (after_fragment in held or after_without_physical in held) and before_fragment not in held:
                 pass
             elif held.count(before_fragment) == 1:
                 writes.append(Write(SKILLS_SHEET, at, columns[DESCRIPTION], held,
@@ -661,6 +717,27 @@ def plan(book) -> list[Write]:
                                      f"{after_value!r}; refusing")
                 writes.append(Write(SKILLS_SHEET, at, columns[DAMAGE_PERCENT], held, after_value,
                                     f"{name} {DAMAGE_PERCENT}"))
+    # ISSUE #3042: "physical" dropped from ten sentences, on top of any `reword` a row's entry already wrote to the
+    # same cell (Artillery Strike's and Skirmish's), so the cell is written once with both.
+    for (weapon, slot), (before_fragment, after_fragment) in PHYSICAL_DROPPED.items():
+        rows = found.get((weapon, slot), [])
+        if len(rows) != 1:
+            raise ApplyError(f"War {weapon} {slot} is in the sheet {len(rows)} time(s), not once")
+        at = rows[0]
+        name = f"War {weapon} {slot}"
+        pending = [index for index, write in enumerate(writes)
+                   if write.row == at and write.column == columns[DESCRIPTION]]
+        held = writes[pending[0]].after if pending else (sheet.cell(at, columns[DESCRIPTION]).value or "")
+        if after_fragment in held and before_fragment not in held:
+            continue
+        if held.count(before_fragment) != 1:
+            raise ApplyError(f"{name} {DESCRIPTION} holds neither the ruled sentence nor the one it rewords: {held!r}")
+        if pending:
+            earlier = writes[pending[0]]
+            writes[pending[0]] = earlier._replace(after=held.replace(before_fragment, after_fragment))
+        else:
+            writes.append(Write(SKILLS_SHEET, at, columns[DESCRIPTION], held,
+                                held.replace(before_fragment, after_fragment), f"{name} {DESCRIPTION}"))
     return writes
 
 

@@ -1210,8 +1210,9 @@ protected:
 
 	/**
 	 * Place the trap this skill leaves (`RowForALeftTrap`) at `Where`, for its avatar, through
-	 * `ACataclysmMinion::PlaceRowTrap`, which reserves no Fervour (W8's judgement, after the ruled "Mines from this
-	 * ability reserve no Fervour"). Null, with nothing placed, for a row that leaves no trap or no avatar.
+	 * `ACataclysmMinion::PlaceRowTrap`, reserving no Fervour (W8's judgement, after the ruled "Mines from this ability
+	 * reserve no Fervour", kept when the Saboteur rework of 2026-12-02 gave a trap skill's own trap a reserve). Null,
+	 * with nothing placed, for a row that leaves no trap or no avatar.
 	 */
 	ACataclysmMinion* LeaveTrapAt(const FVector& Where);
 
@@ -1605,6 +1606,16 @@ protected:
 	 * ground does.
 	 */
 	float AppliedEffectSeconds(const FGameplayTag& EffectTag) const;
+
+	/**
+	 * Teach `Minion` the effects this skill's row names, for its blows to lay: each named effect beside the seconds it
+	 * lasts, as `NamedEffectTags` and `AppliedEffectSeconds` give them, and each damage over time the row names, which
+	 * `NamedEffectTags` leaves out, into `DamageOverTimeTagsItsBlowsLay`. Read now, once, as a minion's row and level
+	 * factor are. ONE FUNCTION FOR BOTH MAKERS, a summon skill whose row states `MinionsLayEffect=1` and a Deployable skill
+	 * whose row states an `Effect`, so the two cannot drift apart again: the Saboteur rework's slice (a), 2026-12-02,
+	 * found the Bolt Turret's `Effect=Bleed` taught to nothing, because only the summon path taught a minion anything.
+	 */
+	void TeachTheRowsEffectsTo(ACataclysmMinion* Minion) const;
 
 	/**
 	 * Apply every effect this skill names to one target.

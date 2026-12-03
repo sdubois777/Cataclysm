@@ -54,6 +54,9 @@
 #include "Animation/AnimSequence.h"
 #include "Components/CapsuleComponent.h"
 #include "Components/SkeletalMeshComponent.h"
+#include "Components/MeshComponent.h"
+#include "Materials/MaterialInstanceDynamic.h"
+#include "Materials/MaterialInterface.h"
 #include "Components/StaticMeshComponent.h"
 #include "GameFramework/CharacterMovementComponent.h"
 #include "Engine/StaticMesh.h"
@@ -1454,6 +1457,50 @@ void ACataclysmEnemyCharacter::RefreshWalkSpeed()
 	{
 		Movement->MaxWalkSpeed = Wanted;
 	}
+}
+
+const TCHAR* ACataclysmEnemyCharacter::GhostMaterialPath = TEXT("/Game/Effects/M_EchoGhost.M_EchoGhost");
+const FName ACataclysmEnemyCharacter::GhostTintParameter(TEXT("Tint"));
+const FName ACataclysmEnemyCharacter::GhostOpacityParameter(TEXT("Opacity"));
+// sRGB B4C8DC IN LINEAR, written out rather than converted while statics are made, which would depend on another
+// file's table being made first. tools/generate_ghost_material.py converts the same three channels.
+const FLinearColor ACataclysmEnemyCharacter::GhostTint(0.4564f, 0.5776f, 0.7157f, 1.0f);
+
+int32 ACataclysmEnemyCharacter::WearTheGhostLook()
+{
+	UMaterialInterface* Ghost = LoadObject<UMaterialInterface>(nullptr, GhostMaterialPath);
+	if (!Ghost)
+	{
+		// ONCE, AND THE ECHO IS DRAWN AS IT WAS: an echo that cannot be ghostly is still an echo.
+		static bool bWarned = false;
+		if (!bWarned)
+		{
+			bWarned = true;
+			UE_LOG(LogCataclysm, Warning, TEXT("Echoes of the Past: %s did not load, so echoes are drawn solid. Run "
+											   "tools/generate_ghost_material.py."),
+				   GhostMaterialPath);
+		}
+		return 0;
+	}
+
+	int32 Changed = 0;
+	TArray<UMeshComponent*> Meshes;
+	GetComponents<UMeshComponent>(Meshes);
+	for (UMeshComponent* Body : Meshes)
+	{
+		// EACH SLOT ITS OWN INSTANCE, so one echo's look is never written to an asset another body shares.
+		for (int32 Slot = 0; Slot < Body->GetNumMaterials(); ++Slot)
+		{
+			if (UMaterialInstanceDynamic* Instance = UMaterialInstanceDynamic::Create(Ghost, this))
+			{
+				Instance->SetVectorParameterValue(GhostTintParameter, GhostTint);
+				Instance->SetScalarParameterValue(GhostOpacityParameter, GhostOpacity);
+				Body->SetMaterial(Slot, Instance);
+				++Changed;
+			}
+		}
+	}
+	return Changed;
 }
 
 void ACataclysmEnemyCharacter::SetGuideWalkSpeed(float CmPerSecond)

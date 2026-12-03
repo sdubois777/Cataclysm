@@ -18,6 +18,7 @@
 #include "Interface/CataclysmEmpireMapLayout.h"
 #include "Interface/CataclysmEmpireTreeLayout.h"
 #include "Interface/CataclysmPassiveTreeLayout.h"
+#include "Character/CataclysmPassiveTree.h"
 #include "Player/CataclysmEmpireTree.h"
 #include "Player/CataclysmGameInstance.h"
 #include "Player/CataclysmPlayerController.h"
@@ -114,6 +115,7 @@ bool UCataclysmEmpireTreeWidget::ShowBranch(const FString& Branch)
 	LastTouched = NAME_None;
 	ChoosingOptionFor = NAME_None;
 	bChoosingExtraOption = false;
+	ConfirmingPurchaseOf = NAME_None;
 	bAwaitingTheSecondRespecPress = false;
 
 	// THE SAME DRAWING, FITTED TO THE VIEW: every view draws the whole tree, so nothing is rebuilt.
@@ -162,6 +164,9 @@ bool UCataclysmEmpireTreeWidget::ChooseExtraOption(FName Node, int32 Option)
 bool UCataclysmEmpireTreeWidget::TouchNode(FName Node)
 {
 	bAwaitingTheSecondRespecPress = false;
+	// ANY OTHER PRESS CANCELS A PURCHASE BEING ASKED ABOUT, as it cancels the respec's second press. A click on the same
+	// capstone asks again below.
+	ConfirmingPurchaseOf = NAME_None;
 
 	if (UCataclysmEmpireTree::AwaitsAnOptionChoice(NodeTable(), Allocation(), Node))
 	{
@@ -217,15 +222,102 @@ bool UCataclysmEmpireTreeWidget::TouchNode(FName Node)
 		return true;
 	}
 
-	// ANY OTHER NODE PUTS THE VIEWS BACK, which is also the way out of the options without deciding. Safe to rebuild the
-	// list from here: this click came from a button on the graph, not from one of the list's own children.
+	// A CENTRE CAPSTONE WITH ITS OPTION CHOSEN ASKS BEFORE ITS POINT IS BOUGHT, naming the option. The owner, 2026-12-02:
+	// "yes, show the chosen option and confirm". They bought Foundations of the Empire's point thinking the choice had
+	// been skipped; The Aegis of Hope had been chosen two days before, and the click bought with no word of it. A
+	// purchase the rules refuse is not asked about (`AsksBeforeBuying`): `BuyPoint` below says why at once.
 	ChoosingOptionFor = NAME_None;
 	bChoosingExtraOption = false;
+	if (AsksBeforeBuying(Node))
+	{
+		const FCataclysmEmpireTreeNodeRow* Row = UCataclysmEmpireTree::FindNode(NodeTable(), Node);
+		const TArray<FString> Names = UCataclysmEmpireTree::OptionNamesOf(*Row);
+		const int32 Chosen = Allocation().ChosenOptionIn(Node);
+		LastTouched = Node;
+		ConfirmingPurchaseOf = Node;
+		LastRefusal = UCataclysmPassiveTreeLayout::CapstonePurchaseQuestion(
+			Row->NodeName, Names.IsValidIndex(Chosen - 1) ? Names[Chosen - 1] : FString());
+		RefreshDisplay();
+		return true;
+	}
+
+	// ANY OTHER NODE PUTS THE VIEWS BACK. Safe to rebuild the list from here: this click came from a button on the graph,
+	// not from one of the list's own children. The way out of the options without deciding is the list's Back entry
+	// since 2026-12-02; until then it was this, and it bought a point.
 	return BuyPoint(Node);
+}
+
+bool UCataclysmEmpireTreeWidget::AsksBeforeBuying(FName Node) const
+{
+	if (!UCataclysmEmpireTree::IsCentreCapstone(NodeTable(), Node))
+	{
+		return false;
+	}
+	const FCataclysmEmpireTreeNodeRow* Row = UCataclysmEmpireTree::FindNode(NodeTable(), Node);
+	const FCataclysmPassiveAllocation& Spent = Allocation();
+	return Row && Spent.ChosenOptionIn(Node) > 0 && Spent.PointsIn(Node) < Row->MaxPoints
+		&& UCataclysmGameInstance::RefusalForBuyingEmpireTreePoint(Context(), Node).IsEmpty();
+}
+
+bool UCataclysmEmpireTreeWidget::PressListEntry(FName Value)
+{
+	bAwaitingTheSecondRespecPress = false;
+
+	// CONFIRM BUYS THE POINT ASKED ABOUT, through the game instance, as any other purchase is.
+	if (Value == UCataclysmPassiveTreeLayout::ConfirmEntry())
+	{
+		const FName Node = ConfirmingPurchaseOf;
+		ConfirmingPurchaseOf = NAME_None;
+		if (Node.IsNone())
+		{
+			RefreshDisplay();
+			return false;
+		}
+		return BuyPoint(Node);
+	}
+
+	// CANCEL AND BACK SPEND NOTHING AND CHOOSE NOTHING: the views come back. On this screen Cancel is the way back from
+	// the question, so the question's list has no Back beside it; Back is the way out of a capstone's options.
+	if (Value == UCataclysmPassiveTreeLayout::CancelEntry() || Value == UCataclysmPassiveTreeLayout::BackEntry())
+	{
+		const bool bWasOffered = Value == UCataclysmPassiveTreeLayout::CancelEntry() ? !ConfirmingPurchaseOf.IsNone()
+																					 : !ChoosingOptionFor.IsNone();
+		ConfirmingPurchaseOf = NAME_None;
+		ChoosingOptionFor = NAME_None;
+		bChoosingExtraOption = false;
+		LastRefusal.Reset();
+		RefreshDisplay();
+		return bWasOffered;
+	}
+
+	const int32 Option = OptionFromValue(Value);
+	if (Option > 0)
+	{
+		if (!ChoosingOptionFor.IsNone())
+		{
+			// THE LIST STAYS: its three values do not change, so it is relabelled in place, not emptied under the click.
+			// Imperial Prowess's extra option goes through its own call (issue #2741 slice 8).
+			if (bChoosingExtraOption)
+			{
+				ChooseExtraOption(ChoosingOptionFor, Option);
+			}
+			else
+			{
+				ChooseOption(ChoosingOptionFor, Option);
+			}
+			// TRUE WHEN THE OPTION PRESSED IS THE ONE THE TREE NOW HOLDS, as the choice or as the extra one.
+			return Allocation().ChosenOptionIn(ChoosingOptionFor) == Option
+				|| Allocation().ExtraOptionIn(ChoosingOptionFor) == Option;
+		}
+		return false;
+	}
+	return ShowBranch(Value.ToString());
 }
 
 bool UCataclysmEmpireTreeWidget::PressRespec()
 {
+	// A PURCHASE BEING ASKED ABOUT IS CANCELLED by this press, as by any other.
+	ConfirmingPurchaseOf = NAME_None;
 	if (!bAwaitingTheSecondRespecPress)
 	{
 		// A RESPEC THE RULES WOULD REFUSE SAYS SO NOW, and asks for no second press: during a walk, with nothing spent or
@@ -429,21 +521,7 @@ void UCataclysmEmpireTreeWidget::FillList()
 		return;
 	}
 
-	TArray<FName> Values;
-	if (ChoosingOptionFor.IsNone())
-	{
-		for (const FString& View : UCataclysmEmpireTreeLayout::Views())
-		{
-			Values.Add(FName(*View));
-		}
-	}
-	else
-	{
-		for (int32 Option = 1; Option <= UCataclysmEmpireTree::CapstoneOptions; ++Option)
-		{
-			Values.Add(OptionValue(Option));
-		}
-	}
+	const TArray<FName> Values = ListValues();
 
 	// REBUILT ONLY WHEN THE VALUES CHANGED, the class tree screen's rule: emptying the list from inside one of its own
 	// children's click would tear down the button whose event is still being dispatched.
@@ -452,6 +530,13 @@ void UCataclysmEmpireTreeWidget::FillList()
 	{
 		const UCataclysmChoiceButton* Existing = Cast<UCataclysmChoiceButton>(BranchBox->GetChildAt(Index));
 		bNeedsBuilding = !Existing || Existing->GetChoiceValue() != Values[Index];
+	}
+	// AND SO A PRESS OF ONE OF THEM THAT CHANGES THE VALUES -- Back, Confirm, Cancel -- LEAVES THE REBUILD TO THE NEXT
+	// FRAME (`NativeTick`), when no click of the list's is being dispatched.
+	if (bNeedsBuilding && bPressingTheList)
+	{
+		bListRebuildPending = true;
+		return;
 	}
 	if (bNeedsBuilding)
 	{
@@ -482,6 +567,14 @@ void UCataclysmEmpireTreeWidget::FillList()
 			continue;
 		}
 		const FName Value = Button->GetChoiceValue();
+		// CONFIRM, CANCEL AND BACK SAY WHAT THEY DO; the question they answer is the line under the branch.
+		const FString Entry = UCataclysmPassiveTreeLayout::EntryLabel(Value);
+		if (!Entry.IsEmpty())
+		{
+			Button->SetChoice(Value, FText::FromString(Entry), false, true);
+			Button->SetDimmed(false);
+			continue;
+		}
 		const int32 Option = OptionFromValue(Value);
 		if (Option > 0)
 		{
@@ -519,27 +612,40 @@ int32 UCataclysmEmpireTreeWidget::OptionFromValue(FName Value)
 	return FCString::Atoi(*Text.RightChop(FString(TEXT(" Option")).Len()));
 }
 
+TArray<FName> UCataclysmEmpireTreeWidget::ListValues() const
+{
+	TArray<FName> Values;
+	// CONFIRM AND CANCEL WHILE A CAPSTONE'S PURCHASE IS ASKED ABOUT. The owner, 2026-12-02.
+	if (!ConfirmingPurchaseOf.IsNone())
+	{
+		Values.Add(UCataclysmPassiveTreeLayout::ConfirmEntry());
+		Values.Add(UCataclysmPassiveTreeLayout::CancelEntry());
+		return Values;
+	}
+	if (ChoosingOptionFor.IsNone())
+	{
+		for (const FString& View : UCataclysmEmpireTreeLayout::Views())
+		{
+			Values.Add(FName(*View));
+		}
+		return Values;
+	}
+	for (int32 Option = 1; Option <= UCataclysmEmpireTree::CapstoneOptions; ++Option)
+	{
+		Values.Add(OptionValue(Option));
+	}
+	// AND BACK, the way out of the options that chooses and spends nothing. The owner, 2026-12-02, of the class tree
+	// screen, where the only way out was a click on another node: "it doesn't let you exit the capstone options". This
+	// screen had the same fault, and its other node bought a point.
+	Values.Add(UCataclysmPassiveTreeLayout::BackEntry());
+	return Values;
+}
+
 void UCataclysmEmpireTreeWidget::HandleBranchClicked(FName Value)
 {
-	const int32 Option = OptionFromValue(Value);
-	if (Option > 0)
-	{
-		if (!ChoosingOptionFor.IsNone())
-		{
-			// THE LIST STAYS: its three values do not change, so it is relabelled in place, not emptied under the click.
-			// Imperial Prowess's extra option goes through its own call (issue #2741 slice 8).
-			if (bChoosingExtraOption)
-			{
-				ChooseExtraOption(ChoosingOptionFor, Option);
-			}
-			else
-			{
-				ChooseOption(ChoosingOptionFor, Option);
-			}
-		}
-		return;
-	}
-	ShowBranch(Value.ToString());
+	// FROM ONE OF THE LIST'S OWN BUTTONS, so a press that changes what the list holds rebuilds it on the next frame.
+	TGuardValue<bool> FromTheList(bPressingTheList, true);
+	PressListEntry(Value);
 }
 
 void UCataclysmEmpireTreeWidget::HandleNodeClicked(FName Node)
@@ -612,7 +718,21 @@ void UCataclysmEmpireTreeWidget::DescribeNodeButton(UCataclysmChoiceButton& Butt
 	Button.SetDimmed(!Refusal.IsEmpty() && !bAwaitsChoice);
 	// THE MARK IN ITS KIND'S COLOUR, as the approved preview draws it; the label keeps the state's colour.
 	Button.SetMarkColour(UCataclysmEmpireTreeLayout::MarkColourFor(*Row));
-	Button.SetToolTipText(FText::FromString(bAwaitsChoice ? FString() : Refusal));
+	// A NODE NOT BUILT YET SAYS SO when nothing refuses it, as the class tree's do (issue #3015): it can be bought, and
+	// does nothing.
+	FString Tip = bAwaitsChoice ? FString()
+		: (!Refusal.IsEmpty() ? Refusal
+							  : (Row->WaitsOn.IsEmpty() ? FString() : UCataclysmPassiveTree::MarkedNotBuiltYet(Row->NodeName)));
+	// A CENTRE CAPSTONE'S CHOSEN OPTION IS NAMED FIRST, "not yet active" while its point is not bought. The owner,
+	// 2026-12-02: "yes, show the chosen option and confirm".
+	const TArray<FString> Names = UCataclysmEmpireTree::OptionNamesOf(*Row);
+	const int32 Chosen = Spent.ChosenOptionIn(Node);
+	if (UCataclysmEmpireTree::IsCentreCapstone(NodeTable(), Node) && Names.IsValidIndex(Chosen - 1))
+	{
+		const FString Said = UCataclysmPassiveTreeLayout::ChosenOptionTip(Names[Chosen - 1], Points >= Row->MaxPoints);
+		Tip = Tip.IsEmpty() ? Said : Said + TEXT(" ") + Tip;
+	}
+	Button.SetToolTipText(FText::FromString(Tip));
 }
 
 void UCataclysmEmpireTreeWidget::DescribeNodeButtonForTests(UCataclysmChoiceButton& Button, FName Node)
@@ -662,6 +782,13 @@ void UCataclysmEmpireTreeWidget::FitToBranch()
 void UCataclysmEmpireTreeWidget::NativeTick(const FGeometry& MyGeometry, float InDeltaTime)
 {
 	Super::NativeTick(MyGeometry, InDeltaTime);
+
+	// THE LIST A PRESS OF ITS OWN CHANGED, rebuilt now that no click of its is being dispatched (`bListRebuildPending`).
+	if (bListRebuildPending)
+	{
+		bListRebuildPending = false;
+		RefreshDisplay();
+	}
 
 	// FITTED AGAIN WHEN THE PANEL CHANGED SIZE, the class tree screen's issue #1078: the panel gives up the height the
 	// labels under it take, and a zoom fitted to an older size hides nodes behind the panel's edge.
@@ -726,6 +853,8 @@ void UCataclysmEmpireTreeWidget::BuildGraph()
 	DecorationLabelCentres.Reset();
 	DecorationLabelSizes.Reset();
 	NodeNameLabel = nullptr;
+	ChosenOptionLabels.Reset();
+	ChosenOptionLabelNodes.Reset();
 
 	if (!GraphCanvas)
 	{
@@ -858,6 +987,31 @@ void UCataclysmEmpireTreeWidget::BuildGraph()
 	// THE LABELS OVER THE NODES, as the builder draws them.
 	AddDecorations(/*bBelowTheNodes=*/false);
 
+	// ONE LABEL UNDER EACH CENTRE CAPSTONE'S MARK, for its chosen option, hit-test invisible as the name below is. Made
+	// for all four and left empty while none is chosen (`PlaceChosenOptionLabels`). The owner, 2026-12-02.
+	for (const FName& Node : ShownNodes())
+	{
+		if (!UCataclysmEmpireTree::IsCentreCapstone(NodeTable(), Node))
+		{
+			continue;
+		}
+		UTextBlock* Label = NewObject<UTextBlock>(this);
+		if (!Label)
+		{
+			continue;
+		}
+		Label->SetVisibility(ESlateVisibility::Collapsed);
+		if (UCanvasPanelSlot* Placement = Cast<UCanvasPanelSlot>(GraphCanvas->AddChild(Label)))
+		{
+			// HALFWAY ACROSS ITS TOP EDGE, so `ChosenOptionCaptionPosition` centres it under the mark.
+			Placement->SetAnchors(FAnchors(0.0f, 0.0f));
+			Placement->SetAlignment(FVector2D(0.5, 0.0));
+			Placement->SetAutoSize(true);
+		}
+		ChosenOptionLabels.Add(Label);
+		ChosenOptionLabelNodes.Add(Node);
+	}
+
 	// THE NAME OF THE NODE HOVERED OR SELECTED, ADDED LAST SO IT IS DRAWN OVER THE MARKS, and hit-test invisible so a
 	// click meant for a mark under it reaches the mark. The class tree screen's label.
 	NodeNameLabel = NewObject<UTextBlock>(this);
@@ -876,7 +1030,55 @@ void UCataclysmEmpireTreeWidget::BuildGraph()
 FString UCataclysmEmpireTreeWidget::NodeNameCaptionText() const
 {
 	const FCataclysmEmpireTreeNodeRow* Row = UCataclysmEmpireTree::FindNode(NodeTable(), LastTouched);
-	return Row ? UCataclysmEmpireTreeLayout::NodeLabel(*Row, Allocation().PointsIn(LastTouched)) : FString();
+	if (!Row)
+	{
+		return FString();
+	}
+	// AND A CENTRE CAPSTONE'S CHOSEN OPTION AFTER ITS COUNT: "Foundations of the Empire  0/1: The Aegis of Hope (not yet
+	// active)". The owner, 2026-12-02.
+	const FString Label = UCataclysmEmpireTreeLayout::NodeLabel(*Row, Allocation().PointsIn(LastTouched));
+	const FString Chosen = ChosenOptionCaptionFor(LastTouched);
+	return Chosen.IsEmpty() ? Label : FString::Printf(TEXT("%s: %s"), *Label, *Chosen);
+}
+
+FString UCataclysmEmpireTreeWidget::ChosenOptionCaptionFor(FName Node) const
+{
+	if (!UCataclysmEmpireTree::IsCentreCapstone(NodeTable(), Node))
+	{
+		return FString();
+	}
+	const FCataclysmEmpireTreeNodeRow* Row = UCataclysmEmpireTree::FindNode(NodeTable(), Node);
+	const TArray<FString> Names = UCataclysmEmpireTree::OptionNamesOf(*Row);
+	const int32 Chosen = Allocation().ChosenOptionIn(Node);
+	if (!Names.IsValidIndex(Chosen - 1) || Names[Chosen - 1].IsEmpty())
+	{
+		return FString();
+	}
+	return UCataclysmPassiveTreeLayout::ChosenOptionCaption(Names[Chosen - 1],
+															Allocation().PointsIn(Node) >= Row->MaxPoints);
+}
+
+void UCataclysmEmpireTreeWidget::PlaceChosenOptionLabels()
+{
+	for (int32 Index = 0; Index < ChosenOptionLabels.Num(); ++Index)
+	{
+		UTextBlock* Label = ChosenOptionLabels[Index];
+		const FCataclysmEmpireTreeNodeRow* Row = ChosenOptionLabelNodes.IsValidIndex(Index)
+			? UCataclysmEmpireTree::FindNode(NodeTable(), ChosenOptionLabelNodes[Index])
+			: nullptr;
+		if (!Label || !Row)
+		{
+			continue;
+		}
+		const FString Caption = ChosenOptionCaptionFor(ChosenOptionLabelNodes[Index]);
+		Label->SetText(FText::FromString(Caption));
+		Label->SetVisibility(Caption.IsEmpty() ? ESlateVisibility::Collapsed : ESlateVisibility::HitTestInvisible);
+		if (UCanvasPanelSlot* Placement = Cast<UCanvasPanelSlot>(Label->Slot))
+		{
+			Placement->SetPosition(UCataclysmPassiveTreeLayout::ChosenOptionCaptionPosition(NodeCentreOnPanel(*Row),
+																							MarkSizeOnPanel(*Row)));
+		}
+	}
 }
 
 void UCataclysmEmpireTreeWidget::PlaceNodeName()
@@ -999,6 +1201,8 @@ void UCataclysmEmpireTreeWidget::PlaceGraph()
 		PlacePiece(Line, *From, *To, UCataclysmPassiveTreeLayout::MarkEdgeThicknessPx * BuiltMarkScale * Zoom);
 	}
 
+	// EACH CENTRE CAPSTONE'S CHOSEN OPTION, UNDER ITS MARK, moved with the view and rewritten with a choice or a purchase.
+	PlaceChosenOptionLabels();
 	PlaceNodeName();
 }
 

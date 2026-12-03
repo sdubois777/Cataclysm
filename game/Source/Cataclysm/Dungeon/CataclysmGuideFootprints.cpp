@@ -6,6 +6,8 @@
 #include "Character/CataclysmCharacterBase.h"
 // For the player's default walk, which the pool is sized against. Issue #2862.
 #include "Character/CataclysmPlayerCharacter.h"
+// For `DrawWhole` and `DrawAsRing`, which every mesh drawn with the marker material needs. 2026-12-02.
+#include "AbilitySystem/CataclysmTelegraphMarker.h"
 #include "Components/SceneComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Dungeon/CataclysmDungeonModifierEffects.h"
@@ -87,6 +89,23 @@ ACataclysmGuideFootprints::ACataclysmGuideFootprints()
 	}
 	Paints.Init(nullptr, Prints.Num());
 	Ages.Init(-1.0f, Prints.Num());
+
+	// AND THE GUIDE'S STEADY RING, made once like the prints and hidden until the first beat places it.
+	Marker = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("GuideMarker"));
+	Marker->SetupAttachment(Root);
+	Marker->SetMobility(EComponentMobility::Movable);
+	Marker->SetUsingAbsoluteLocation(true);
+	Marker->SetUsingAbsoluteRotation(true);
+	Marker->SetUsingAbsoluteScale(true);
+	Marker->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	Marker->SetGenerateOverlapEvents(false);
+	Marker->SetCanEverAffectNavigation(false);
+	Marker->SetCastShadow(false);
+	Marker->SetVisibility(false);
+	if (FoundMesh.Succeeded())
+	{
+		Marker->SetStaticMesh(FoundMesh.Object);
+	}
 }
 
 ACataclysmGuideFootprints* ACataclysmGuideFootprints::Begin(UWorld* World, const FVector& Where)
@@ -97,7 +116,53 @@ ACataclysmGuideFootprints* ACataclysmGuideFootprints::Begin(UWorld* World, const
 	}
 	FActorSpawnParameters Parameters;
 	Parameters.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
-	return World->SpawnActor<ACataclysmGuideFootprints>(Where, FRotator::ZeroRotator, Parameters);
+	ACataclysmGuideFootprints* Trail =
+		World->SpawnActor<ACataclysmGuideFootprints>(Where, FRotator::ZeroRotator, Parameters);
+	// SAID IN THE LOG, 2026-12-02: the owner saw no prints, and the packaged log said nothing about them either way.
+	UE_LOG(LogCataclysm, Log, TEXT("Demonic Guide: its footprints begin at X=%.0f Y=%.0f Z=%.0f, a pool of %d, %s"),
+		   Where.X, Where.Y, Where.Z, Trail ? Trail->PoolSize() : 0,
+		   !Trail ? TEXT("but the trail could not be spawned")
+				  : (Trail->PrintMaterial ? TEXT("drawn with the telegraph markers' material")
+										  : TEXT("but the material was not found")));
+	return Trail;
+}
+
+void ACataclysmGuideFootprints::MarkGuideAt(const FVector& FeetAt)
+{
+	using Effects = UCataclysmDungeonModifierEffects;
+
+	if (!Marker)
+	{
+		return;
+	}
+	// THE PAINT ONCE: the ring's colour, opacity and shape never change, so nothing is drawn again as it moves.
+	if (!MarkerPaint && PrintMaterial)
+	{
+		MarkerPaint = Marker->CreateDynamicMaterialInstance(0, PrintMaterial);
+		if (MarkerPaint)
+		{
+			MarkerPaint->SetVectorParameterValue(
+				GuideFootprintsColourParameter, FLinearColor(FColor::FromHex(Effects::DemonicGuideFootprintColourHex)));
+			MarkerPaint->SetScalarParameterValue(GuideFootprintsOpacityParameter,
+												 Effects::DemonicGuideFootprintOpacity);
+			ACataclysmTelegraphMarker::DrawAsRing(MarkerPaint, Effects::DemonicGuideMarkerRadiusCm,
+												  Effects::DemonicGuideMarkerWidthCm);
+		}
+	}
+	// THE CYLINDER IS A 100 CM BLOCK, as a print's is: the ring's diameter across, flat.
+	const float Across = 2.0f * Effects::DemonicGuideMarkerRadiusCm / ACataclysmCharacterBase::BasicShapeSize;
+	Marker->SetWorldScale3D(FVector(Across, Across, PrintThicknessCm / ACataclysmCharacterBase::BasicShapeSize));
+	Marker->SetWorldLocationAndRotation(FeetAt + FVector(0.0f, 0.0f, PrintLiftCm), FRotator::ZeroRotator);
+	Marker->SetVisibility(true);
+}
+
+const UMaterialInstanceDynamic* ACataclysmGuideFootprints::NewestPrintPaint() const
+{
+	if (Laid <= 0 || Paints.IsEmpty())
+	{
+		return nullptr;
+	}
+	return Paints[(NextSlot + Paints.Num() - 1) % Paints.Num()];
 }
 
 float ACataclysmGuideFootprints::OpacityAtAge(float AgeSeconds)
@@ -212,6 +277,13 @@ void ACataclysmGuideFootprints::LayAt(const FVector& Centre, const FVector& Alon
 	Ages[Slot] = 0.0f;
 	Print->SetVisibility(true);
 	Paint(Slot);
+	// THE FIRST PRINT IS SAID IN THE LOG, 2026-12-02, with where it lies, so a play log shows the trail was laid.
+	if (Laid == 0)
+	{
+		UE_LOG(LogCataclysm, Log, TEXT("Demonic Guide: its first footprint is laid at X=%.0f Y=%.0f Z=%.0f, %s"),
+			   Where.X, Where.Y, Where.Z,
+			   Paints[Slot] ? TEXT("drawn whole") : TEXT("in the engine's default material"));
+	}
 	++Laid;
 }
 
@@ -237,6 +309,8 @@ void ACataclysmGuideFootprints::Paint(int32 Slot)
 		// THE COLOUR ONCE, WHEN THE INSTANCE IS MADE: it never changes. The opacity on every beat.
 		Instance = Prints[Slot]->CreateDynamicMaterialInstance(0, PrintMaterial);
 		Paints[Slot] = Instance;
+		// DRAWN WHOLE, or the material's band test draws it transparent once the world clock runs. See the header.
+		ACataclysmTelegraphMarker::DrawWhole(Instance);
 		if (Instance)
 		{
 			Instance->SetVectorParameterValue(

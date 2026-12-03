@@ -316,9 +316,9 @@ TArray<FCataclysmPlayerEffect> UCataclysmPlayerEffects::EntriesFor(const AActor*
 			Held.SecondsLeft = BloodPriceHolder->BloodPriceSecondsLeft();
 			Buffs.Add(Held);
 		}
-		// AND THIN AIR WHILE IT HIDES THE PLAYER (the Saboteur's Thin Air, 2026-11-25): no seconds, since it lasts while
-		// the player moves.
-		if (BloodPriceHolder->IsHiddenByThinAir())
+		// AND THIN AIR WHILE THE PLAYER MOVES HOLDING IT (the Saboteur's Thin Air, 2026-11-25, as the rework of 2026-12-02
+		// made it): no seconds, since it lasts while the player moves.
+		if (BloodPriceHolder->ThinAirHidesBeyondMetres() > 0.0f)
 		{
 			FCataclysmPlayerEffect Hidden;
 			Hidden.Name = TEXT("Thin Air");

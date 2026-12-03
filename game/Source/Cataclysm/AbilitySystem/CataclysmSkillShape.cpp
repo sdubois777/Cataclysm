@@ -941,6 +941,11 @@ FCataclysmSkillShapeParams UCataclysmSkillShapes::ParseParams(
 		{
 			Params.FervourReserve = Number;
 		}
+		// The Saboteur rework's slice (a), 2026-12-02: what each trap a Deployable row places reserves.
+		else if (Key.Equals(TEXT("TrapFervourReserve"), ESearchCase::IgnoreCase))
+		{
+			Params.TrapFervourReserve = Number;
+		}
 		else if (Key.Equals(TEXT("HealthThresholdPercent"), ESearchCase::IgnoreCase))
 		{
 			Params.HealthThresholdPercent = Number;
@@ -991,6 +996,11 @@ FCataclysmSkillShapeParams UCataclysmSkillShapes::ParseParams(
 		else if (Key.Equals(TEXT("PassesThroughEnemies"), ESearchCase::IgnoreCase))
 		{
 			Params.bPassesThroughEnemies = Number != 0.0f;
+		}
+		else if (Key.Equals(TEXT("LandsAtAim"), ESearchCase::IgnoreCase))
+		{
+			// A straight shot that still ends at the aimed point, the owner's "placed areas" of 2026-12-02.
+			Params.bLandsAtAim = Number != 0.0f;
 		}
 		else if (Key.Equals(TEXT("Backward"), ESearchCase::IgnoreCase))
 		{

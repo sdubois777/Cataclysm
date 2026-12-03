@@ -1028,6 +1028,36 @@ public:
 	void SetGuideWalkSpeed(float CmPerSecond);
 
 	/**
+	 * Draws this creature as an Echo of the Past: ghostly and partly see-through. The owner, 2026-12-02 (issue #3041,
+	 * split from #3033): echoes are "drawn at a ghostly, partly see-through opacity".
+	 *
+	 * EVERY SLOT OF EVERY MESH IT CARRIES -- its body and any weapon or prop -- gets its own dynamic instance of
+	 * `GhostMaterialPath`, with `GhostTint` and `GhostOpacity` set, as the Corrupted Stalker's copies are tinted
+	 * (`ACataclysmCorruptedStalkerCharacter::WearTheCopiesTint`). A weapon left opaque would float solid beside a
+	 * ghost. The material is built by `tools/generate_ghost_material.py`.
+	 *
+	 * Returns how many slots it changed: nought when the material cannot be loaded, which is logged once, or when the
+	 * creature has no mesh with a slot, which a creature whose art is absent has not.
+	 */
+	int32 WearTheGhostLook();
+
+	/** Built by tools/generate_ghost_material.py: unlit, translucent, used with skeletal meshes. */
+	static const TCHAR* GhostMaterialPath;
+
+	/** The material's two parameters, named by that script. */
+	static const FName GhostTintParameter;
+	static const FName GhostOpacityParameter;
+
+	/** A pale blue grey, sRGB B4C8DC, set on every echo; the material's own default is the same. A judgement. */
+	static const FLinearColor GhostTint;
+
+	/**
+	 * How opaque an echo is where its surface faces the camera; its silhouette is drawn at twice this. A judgement:
+	 * enough to show the floor behind it, and the creature's shape still reads. The material's default is the same.
+	 */
+	static constexpr float GhostOpacity = 0.35f;
+
+	/**
 	 * Whether Echoes of the Past raised this creature as an echo of the last floor's dead, whom it moves in on, and how
 	 * close it comes. Issue #2740, the owner's ruling of 2026-11-18.
 	 *
@@ -1045,6 +1075,14 @@ public:
 	 * NOT SAVED. A load raises the echoes still to come afresh; see `ACataclysmDungeonGameMode::WalkStateNow`.
 	 */
 	bool bIsAnEchoOfThePast = false;
+
+	/**
+	 * Blood Bond's bonded elite, set by the game mode when it bonds and cleared before the player's death kills it and
+	 * when the bond is released at a floor or wave change. It makes the elite nobody's target (issue #3029,
+	 * `IsNeverATarget`); `HandleDeath` refuses a creature that is nobody's target, so the flag must be cleared before
+	 * the death. NOT SAVED, as the bond itself is not: a load bonds afresh.
+	 */
+	bool bBloodBonded = false;
 	TWeakObjectPtr<AActor> EchoMovesInOn;
 	float EchoMovesInToCm = 0.0f;
 
@@ -1412,23 +1450,45 @@ public:
 	}
 
 	/**
-	 * Demonic Guide's guide is nobody's target: no minion, thrall, skill or floor rule finds it, and no blow lands on
-	 * it. Issue #2860, the owner's play-test of 2026-11-23. See `ACataclysmCharacterBase::IsNeverATarget`.
+	 * Nobody's target: no minion, thrall, skill, click or floor rule finds it, and no blow lands on it. See
+	 * `ACataclysmCharacterBase::IsNeverATarget`.
 	 *
-	 * THE GUIDE ALONE. The Reaper, an echo, a rift and the floor's other objects that cannot be hurt are still found
-	 * and struck for nothing, as their own rulings have them.
+	 * - Demonic Guide's guide: issue #2860, the owner's play-test of 2026-11-23.
+	 * - Blood Bond's bonded elite (`bBloodBonded`): issue #3029, the owner, 2026-12-02, "shouldn't be targetable by you
+	 *   or your minions. It results in them just standing there attacking it forever." It also receives no ally's aura
+	 *   or heal, which ask the same searches: the coordinating session's judgement, it is a modifier's creature.
+	 * - An echo of the past: issue #3033, the owner, 2026-12-02, "make sure minions can't target them either". It still
+	 *   strikes the player: its one strike is the game mode's own call, which asks only of its target.
+	 * - Obsidian Sarcophagi's coffin answers true in its own class (issue #2996).
+	 *
+	 * The Reaper, a rift and the floor's other objects that cannot be hurt are still found and struck for nothing, as
+	 * their own rulings have them.
 	 */
-	virtual bool IsNeverATarget() const override { return bGuidesThePlayerForTheFloorRule; }
+	virtual bool IsNeverATarget() const override
+	{
+		return bGuidesThePlayerForTheFloorRule || bBloodBonded || bIsAnEchoOfThePast;
+	}
 
 	/**
 	 * Demonic Guide's guide's body, `GuideBodyMaskBit`, which the player and what the player commands pass through and
-	 * which passes through them; a creature still blocks it and it still blocks a creature. Issue #2861. Every other
-	 * creature answers as the base does: nought, or the commanded body once it is a thrall.
+	 * which passes through them. Issue #2861. Since 2026-12-02 the guide passes through creatures as well, both ways, by
+	 * `PassesThroughEveryBody` below, which the bit alone cannot say. Every other creature answers as the base does:
+	 * nought, or the commanded body once it is a thrall.
 	 */
 	virtual uint8 PassThroughBodyMaskBit() const override
 	{
-		return bGuidesThePlayerForTheFloorRule ? GuideBodyMaskBit : Super::PassThroughBodyMaskBit();
+		// AND AN ECHO OF THE PAST'S, since issue #3033: the owner ruled the player walks through them. The player and
+		// minions pass through it, as through the guide; a creature still blocks it (option A, the coordinating session).
+		return bGuidesThePlayerForTheFloorRule || bIsAnEchoOfThePast ? GuideBodyMaskBit : Super::PassThroughBodyMaskBit();
 	}
+
+	/**
+	 * DEMONIC GUIDE'S GUIDE PASSES THROUGH EVERY BODY, A CREATURE'S INCLUDED, AND EVERY BODY THROUGH IT. The owner,
+	 * 2026-12-02: "It should also be able to phase through you/minion/enemies/etc." This reverses, for the guide only,
+	 * the 2026-11-24 judgement that a creature blocks it. An echo of the past is not included: its ruling (issue #3033,
+	 * option A) keeps a creature blocking it.
+	 */
+	virtual bool PassesThroughEveryBody() const override { return bGuidesThePlayerForTheFloorRule; }
 	//~ End
 
 	// ----------------------------------------------------------------------
@@ -1756,6 +1816,24 @@ public:
 	 */
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Cataclysm|Enemy")
 	bool bIsAVampireLord = false;
+
+	/**
+	 * Whether this creature rose out of a corpse under the Demon Prince floor rule. Issue #3027, the coordinating
+	 * session's ruling of 2026-12-02. It puts "Demon Prince" under the health bar, as `bIsAVampireLord` puts its name,
+	 * and its own death brings no prince (`ACataclysmDungeonGameMode::NoteDeathForDemonPrince`), as a creature risen
+	 * under Dead Rising never rolls again. A FLAG ON A CREATURE OF THE SLAIN ONE'S KIND, BECAUSE NO DEMON PRINCE
+	 * CREATURE EXISTS. Permanent, for the reason `bIsVengefulWraith` gives.
+	 */
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Cataclysm|Enemy")
+	bool bIsADemonPrince = false;
+
+	/**
+	 * Whether this creature's brain chooses the player and nothing else: no minion, gadget, decoy or thrall, and no
+	 * taunt, order or draw moves it. False for every creature but The Reaper (`ACataclysmWraithCharacter`), the owner's
+	 * ruling of 2026-11-28 (issue #2988): "ONLY target the player. Right now you can distract it by throwing out a
+	 * minion or gadget." Asked first by `ACataclysmEnemyController::ChooseTarget`.
+	 */
+	virtual bool HuntsOnlyThePlayer() const { return false; }
 
 	/**
 	 * Whether a portal of the Portal Unleashing floor rule sent this creature. Issues #1820 and #41. It puts

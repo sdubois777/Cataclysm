@@ -38,6 +38,13 @@ refuses if any cell other than the ones it meant to write changed. A cell holdin
 wrote there, before a ruling changed it, is its own and is rewritten (`SUPERSEDED`): the four ranges the coordinating
 session's ruling of 2026-11-24 brought down to 14 m.
 
+MANA COST AND COOLDOWN, since 2026-12-03. Every row states its own, priced by the method in `tools/skill_costs.py`
+(`tools/reapply_skill_costs_workbook.py` writes the same figures for every weapon skill; `docs/DECISIONS.md` has the
+entry). Until then 39 rows left both empty and the other six left Mana Cost empty, taking their slot's. The six cooldowns the coordinating session ruled
+before the method, Cold Blood, Grave Muster, Hemlock, Death Grip and Carrion Crows at 10 s and Mercy Stroke at 4 s,
+are kept: the method fills only what a row leaves empty. `tools/tests/test_skill_costs.py` holds these figures to the
+method's, so a change to either is seen.
+
 Run against a workbook already carrying the edit, it reports nothing to write and writes nothing, which is its
 positive control. AFTERWARDS the DataTable assets need the editor step,
 `python tools/run_editor_python.py tools/generate_datatable_assets.py`, as any change to a generated CSV does:
@@ -144,6 +151,14 @@ SUPERSEDED: dict[tuple[str, str], dict[str, object]] = {
     ("Staff", "Movement"): {PARAMS: (
         'Mode=Charge; Range=12; Duration=1; Radius=1.5; Untargetable=1; Effect=Cripple; EffectMagnitude=30; '
         'EffectDuration=3')},
+    # SEVERING RUSH'S AND NIGHTSHADE'S SHAPE PARAMS, as the merged script wrote them before the coordinating session's
+    # rulings of 2026-12-02. Severing Rush, "Rush 12 meters through everything in your way", passes through enemy bodies
+    # (`PassesThroughEnemies=1`, the ruling on the owner's "Grapple doesn't let you move past enemies"). Nightshade,
+    # "Flick a vial of nightshade at a point up to 12 meters away", keeps landing at its aim (`LandsAtAim=1`) under the
+    # owner's ruling that straight-flying player projectiles fly their whole range and placed areas land at the cursor.
+    ("Fist", "Movement"): {PARAMS: 'Mode=Charge; Range=12; Radius=2; Knockback=2; Ailment=Bleed'},
+    ("Fist", "Special"): {PARAMS: (
+        'Range=12; Radius=2; Speed=2000; Ailment=Poison; Effect=Cripple; EffectMagnitude=20; EffectDuration=4')},
 }
 
 
@@ -208,7 +223,7 @@ ROWS: tuple[DeathRow, ...] = (
         ('Item.Weapon.Sword, Element.Death, Type.Buff, Stat.Offense.Global, Stat.Resource.ClassResource'),
         'SelfBuff',
         ('Duration=6; MoreDamagePer=0.25; ScalingSource=Fervour; HoldsFervour=1'),
-        cooldown=10, needs=('N7', 'N8')),
+        cooldown=10, mana=18, needs=('N7', 'N8')),
     DeathRow(
         'Sword', 'Heavy', 'Mercy Stroke',
         ('One slow, deliberate stroke at a single enemy for 300% weapon damage. If the stroke kills, the '
@@ -216,7 +231,7 @@ ROWS: tuple[DeathRow, ...] = (
         ('Item.Weapon.Sword, Element.Death, Type.Strike, Type.Melee, Trigger.OnKill'),
         'Strike',
         ('Radius=2.5; Angle=60; MaxTargets=1; RefundsCooldown=Self'),
-        crit=10, damage=300, cooldown=4, needs=('N9',)),
+        crit=10, damage=300, cooldown=4, mana=15, needs=('N9',)),
     DeathRow(
         'Sword', 'Ultimate', 'Danse Macabre',
         ('Dance with death for 4 seconds. You flicker between every enemy within 10 meters, striking each '
@@ -228,7 +243,7 @@ ROWS: tuple[DeathRow, ...] = (
         'Movement',
         ('Mode=Flicker; Range=10; Duration=4; Interval=0.33; RearHits=1; Untargetable=1; '
          'DurationPer=0.5; ScalingSource=Kill; MaxDuration=8; KillFervour=5'),
-        damage=30, needs=('N6', 'N10')),
+        damage=30, mana=68, cooldown=12, needs=('N6', 'N10')),
     DeathRow(
         'Sword', 'Movement', 'Pale Stride',
         ('Lunge at the first enemy within 12 meters and cut it as you arrive, Crippling it so it moves and'
@@ -238,7 +253,7 @@ ROWS: tuple[DeathRow, ...] = (
         'Movement',
         ('Mode=Charge; Range=12; Radius=1.5; MaxTargets=1; Requires=Target; RefundsCooldown=Self; '
          'Effect=Cripple; EffectMagnitude=30; EffectDuration=3'),
-        needs=('N22',)),
+        mana=13, cooldown=4.4, needs=('N22',)),
     DeathRow(
         'Sword', 'Special', 'Death Warrant',
         ("Sign an enemy's death warrant from up to 15 meters away. For 10 seconds it is Crippled, moving "
@@ -249,7 +264,7 @@ ROWS: tuple[DeathRow, ...] = (
         'Debuff',
         ('Range=15; Radius=1.5; MaxTargets=1; EffectDuration=10; Effect=Cripple; EffectMagnitude=30;'
          ' OnDeath=SpreadDebuff; OnDeathRange=10; KillFervour=10'),
-        needs=('N6',)),
+        mana=30, cooldown=10, needs=('N6',)),
     DeathRow(
         'Greatsword', 'Support', 'Grave Muster',
         ('Call your dead to muster for 8 seconds. Grave-cold spreads 8 meters around you: enemies within '
@@ -260,7 +275,7 @@ ROWS: tuple[DeathRow, ...] = (
         'Aura',
         ('Radius=8; Duration=8; Interval=1; Effect=Cripple; EffectMagnitude=20; '
          'AllyIncreasedDamage=25'),
-        cooldown=10, needs=()),
+        cooldown=10, mana=24, needs=()),
     DeathRow(
         'Greatsword', 'Heavy', 'Gravebell',
         ('Swing the greatsword through a wide arc like a tolling bell, giving Necrosis to everything it '
@@ -270,7 +285,7 @@ ROWS: tuple[DeathRow, ...] = (
          'Keyword.DoT.Necrosis, Keyword.Summon'),
         'Strike',
         ('Radius=4.5; Angle=140; Ailment=Necrosis; Detonates=1; CommandStrike=1'),
-        needs=('N3', 'N4')),
+        mana=17, cooldown=1.7, needs=('N3', 'N4')),
     DeathRow(
         'Greatsword', 'Ultimate', 'Barrow Guard',
         ('Plant the greatsword and call up two Barrow Guards, skeleton warriors that fight beside you '
@@ -283,7 +298,7 @@ ROWS: tuple[DeathRow, ...] = (
         'Summon',
         ('Count=2; Radius=5; Minions=BarrowGuard:2; FervourReserve=10; Permanent=1; Effect=Cripple; '
          'EffectMagnitude=30; EffectDuration=4; Taunts=1'),
-        damage=300, fervour=20, needs=('N1', 'N2', 'C3')),
+        damage=300, fervour=20, mana=113, cooldown=15, needs=('N1', 'N2', 'C3')),
     DeathRow(
         'Greatsword', 'Movement', 'Barrow Leap',
         ('Leap to a point up to 10 meters away and land in a burst of grave-cold, Crippling every enemy '
@@ -293,7 +308,7 @@ ROWS: tuple[DeathRow, ...] = (
         'Movement',
         ('Mode=Leap; Range=10; Radius=4; Effect=Cripple; EffectMagnitude=30; EffectDuration=3; '
          'Detonates=1'),
-        needs=('N3', 'N22')),
+        mana=18, cooldown=4, needs=('N3', 'N22')),
     DeathRow(
         'Greatsword', 'Special', 'Wailing Host',
         ('Five wailing shades tear out of the ground at a point up to 10 meters away and hurl themselves '
@@ -302,7 +317,7 @@ ROWS: tuple[DeathRow, ...] = (
         ('Item.Weapon.Greatsword, Element.Death, Type.Minion, Type.Summon, Keyword.Summon'),
         'Summon',
         ('Range=10; Radius=3; Count=5; Duration=6; Minions=Shade:5; FervourReserve=3'),
-        needs=()),
+        mana=40, cooldown=6, needs=()),
     DeathRow(
         'Greataxe', 'Support', 'Death Rattle',
         ('Rattle the bones of up to 8 enemies within 5 meters of a point up to 12 meters away. For 8 '
@@ -317,7 +332,7 @@ ROWS: tuple[DeathRow, ...] = (
         # husk from the one Death Summon row raising it (Shallow Graves) and the generator can refuse a kind none raises.
         ('Range=12; Radius=5; MaxTargets=8; EffectDuration=8; Effect=Cripple; EffectMagnitude=20; '
          'OnDeath=Rise; RisesAs=Husk'),
-        needs=('N5', 'C3')),
+        mana=36, cooldown=8, needs=('N5', 'C3')),
     DeathRow(
         'Greataxe', 'Heavy', 'Grim Swath',
         ('Mow a wide swath in front of you for 200% weapon damage, 1% more for every 2 Fervour you hold, '
@@ -327,7 +342,7 @@ ROWS: tuple[DeathRow, ...] = (
         'Strike',
         ('Radius=4; Angle=160; MoreDamagePer=0.5; ScalingSource=Fervour; MaxDamagePercent=350; '
          'KillFervour=2'),
-        damage=200, needs=('N6', 'N7')),
+        damage=200, mana=14, cooldown=1.4, needs=('N6', 'N7')),
     DeathRow(
         'Greataxe', 'Ultimate', 'Exhume',
         ('Hew one enemy within 4 meters for 400% weapon damage and drag a Bone Reaper up out of the ground'
@@ -338,7 +353,7 @@ ROWS: tuple[DeathRow, ...] = (
         'Summon',
         ('Range=4; Radius=2.5; MaxTargets=1; Count=1; Minions=BoneReaper:1; FervourReserve=15; '
          'Permanent=1'),
-        damage=400, fervour=15, needs=('N1', 'N2')),
+        damage=400, fervour=15, mana=75, cooldown=12, needs=('N1', 'N2')),
     DeathRow(
         'Greataxe', 'Movement', 'Open Grave',
         ('Leap to a point up to 9 meters away and break the ground open into a grave 5 meters across. '
@@ -349,7 +364,7 @@ ROWS: tuple[DeathRow, ...] = (
         'Movement',
         ('Mode=Leap; Range=9; Radius=5; Terrain=Pit; TerrainSize=5; TerrainDuration=6; '
          'ForcedMovement=Knockdown; ForcedMovementDuration=1; Detonates=1'),
-        needs=('N3',)),
+        mana=21, cooldown=3.8, needs=('N3',)),
     DeathRow(
         'Greataxe', 'Special', 'Shallow Graves',
         ('Four husks claw out of shallow graves at a point up to 10 meters away and lurch at the nearest '
@@ -358,7 +373,7 @@ ROWS: tuple[DeathRow, ...] = (
         ('Item.Weapon.Greataxe, Element.Death, Type.Minion, Type.Summon, Keyword.Summon, Keyword.CC'),
         'Summon',
         ('Range=10; Radius=4; Count=4; Duration=8; Minions=Husk:4; FervourReserve=3; Taunts=1'),
-        needs=('C3',)),
+        mana=36, cooldown=8, needs=('C3',)),
     DeathRow(
         'Staff', 'Support', 'Grasping Dead',
         ('Hands of the dead claw up out of the ground at a point up to 14 meters away and seize every '
@@ -366,7 +381,7 @@ ROWS: tuple[DeathRow, ...] = (
         ('Item.Weapon.Staff, Element.Death, Type.Spell, Type.Debuff, Keyword.CC, Type.Ranged'),
         'Projectile',
         ('Range=14; Radius=5; Pierce=0; Speed=0; ForcedMovement=Pin; ForcedMovementDuration=2'),
-        needs=()),
+        mana=9, cooldown=2, needs=()),
     DeathRow(
         'Staff', 'Heavy', 'Marrow Lance',
         ('Drive a lance of bone up out of the ground along a line up to 14 meters long, giving Necrosis to'
@@ -375,7 +390,7 @@ ROWS: tuple[DeathRow, ...] = (
          'Keyword.Summon, Type.Ranged'),
         'Projectile',
         ('Range=14; Radius=1.2; Pierce=99; Speed=2400; Ailment=Necrosis; Detonates=1'),
-        needs=('N3',)),
+        mana=38, cooldown=3.8, needs=('N3',)),
     DeathRow(
         'Staff', 'Ultimate', 'Bone Choir',
         ('Call two Skeletal Mages up out of the ground at a point up to 12 meters away, in a burst of '
@@ -387,7 +402,7 @@ ROWS: tuple[DeathRow, ...] = (
         'Summon',
         ('Range=12; Count=2; Radius=5; Minions=SkeletalMage:2; FervourReserve=10; Permanent=1; '
          'Effect=Cripple; EffectMagnitude=20; EffectDuration=2; MinionsLayEffect=1'),
-        damage=300, fervour=20, needs=('N1', 'N2', 'N11')),
+        damage=300, fervour=20, mana=113, cooldown=15, needs=('N1', 'N2', 'N11')),
     DeathRow(
         'Staff', 'Movement', 'Wraithwalk',
         ('Leave your body and drift up to 12 meters in one second, straight through anything in the way. '
@@ -397,7 +412,7 @@ ROWS: tuple[DeathRow, ...] = (
         'Movement',
         ('Mode=Charge; Range=12; Duration=1; Radius=1.5; Untargetable=1; PassesThroughEnemies=1; Effect=Cripple; '
          'EffectMagnitude=30; EffectDuration=3'),
-        needs=('N18', 'N22')),
+        mana=16, cooldown=4.4, needs=('N18', 'N22')),
     DeathRow(
         'Staff', 'Special', 'Grave Mouth',
         ('Tear open a grave-mouth at a point up to 12 meters away. For 4 seconds a wisp flies out of it '
@@ -408,7 +423,7 @@ ROWS: tuple[DeathRow, ...] = (
         'Summon',
         ('Range=12; Radius=3; Count=1; Duration=4; Interval=0.5; MaxActive=8; Minions=Wisp:1; '
          'FervourReserve=2; CollapseBursts=1'),
-        needs=('N12',)),
+        mana=24, cooldown=4, needs=('N12',)),
     DeathRow(
         'Wand', 'Support', 'Soul Snare',
         ('Snare the souls of up to 6 enemies within 4 meters of a point up to 14 meters away. For 10 '
@@ -423,7 +438,7 @@ ROWS: tuple[DeathRow, ...] = (
         # generator refuses a `RisesAs` no Death Summon row raises. Slice DS4 built N12, and both rows are whole.
         ('Range=14; Radius=4; MaxTargets=6; EffectDuration=10; Effect=Shred; EffectMagnitude=15; '
          'OnDeath=Rise; RisesAs=Wisp'),
-        needs=('N5', 'N12')),
+        mana=45, cooldown=10, needs=('N5', 'N12')),
     DeathRow(
         'Wand', 'Heavy', 'Hungering Soul',
         ('Loose a hungering soul at an enemy up to 14 meters away. It lodges in it, giving it Necrosis, '
@@ -434,7 +449,7 @@ ROWS: tuple[DeathRow, ...] = (
         'Projectile',
         ('Range=14; Radius=1; Speed=2600; Ailment=Necrosis; OnDeath=Leap; OnDeathRange=8; '
          'KillFervour=2'),
-        needs=('N6',)),
+        mana=13, cooldown=1.3, needs=('N6',)),
     DeathRow(
         'Wand', 'Ultimate', 'Requiem',
         ("Sing the requiem and spend every Fervour you hold, the Ultimate's 50 among it. A wave of grave-"
@@ -445,7 +460,7 @@ ROWS: tuple[DeathRow, ...] = (
         'Strike',
         ('Radius=14; Angle=360; Effect=Cripple; EffectMagnitude=40; EffectDuration=6; '
          'SpendsAllFervour=1; MoreDamagePer=1; ScalingSource=FervourSpent; MaxDamagePercent=700'),
-        damage=250, needs=('N13',)),
+        damage=250, mana=117, cooldown=15.6, needs=('N13',)),
     DeathRow(
         'Wand', 'Movement', 'Grave Return',
         ('Leave a shade of yourself where you stand. For 8 seconds you may return to it from anywhere '
@@ -454,7 +469,7 @@ ROWS: tuple[DeathRow, ...] = (
         ('Item.Weapon.Wand, Element.Death, Type.Spell, Type.AOE.PointBlank, Keyword.Summon'),
         'Movement',
         ('Mode=Recall; Range=14; Radius=3; EffectDuration=8; Knockback=3; Detonates=1'),
-        needs=('N3',)),
+        mana=17, cooldown=4.8, needs=('N3',)),
     DeathRow(
         'Wand', 'Special', 'Restless Spirits',
         ('Let six restless spirits loose over 2 seconds. Each flies at the nearest enemy within 12 meters '
@@ -464,7 +479,7 @@ ROWS: tuple[DeathRow, ...] = (
         'Projectile',
         ('Range=12; Radius=1; Speed=1800; Count=6; Duration=2; Interval=0.33; TargetMode=Nearest; '
          'Ailment=Necrosis; KillFervour=1'),
-        damage=25, needs=('N6',)),
+        damage=25, mana=8, cooldown=0.8, needs=('N6',)),
     DeathRow(
         'Fist', 'Support', 'Hemlock',
         ('Coat your knuckles in hemlock for 6 seconds. Every blow you land while it lasts Poisons what it '
@@ -472,7 +487,7 @@ ROWS: tuple[DeathRow, ...] = (
         ('Item.Weapon.Fist, Element.Death, Type.Buff, Keyword.DoT.Poison, Trigger.OnHit'),
         'SelfBuff',
         ('Duration=6; Ailment=Poison; EveryBlow=1'),
-        cooldown=10, needs=('N17',)),
+        cooldown=10, mana=18, needs=('N17',)),
     DeathRow(
         'Fist', 'Heavy', 'Gravetouch',
         ('Lay a hand of grave-cold on one enemy and open a wound that Bleeds. If it dies while the wound '
@@ -481,7 +496,7 @@ ROWS: tuple[DeathRow, ...] = (
         'Strike',
         ('Radius=2; Angle=60; MaxTargets=1; Ailment=Bleed; OnDeath=Burst; '
          'BurstPercentOfMaximumHealth=10; OnDeathRange=4'),
-        needs=('N14', 'N16')),
+        mana=13, cooldown=1.3, needs=('N14', 'N16')),
     DeathRow(
         'Fist', 'Ultimate', 'Quietus',
         ('Deliver the quietus to one enemy for 400% weapon damage. In the same instant every Poison, Bleed'
@@ -491,24 +506,24 @@ ROWS: tuple[DeathRow, ...] = (
          'Keyword.DoT.Bleed, Keyword.DoT.Necrosis'),
         'Strike',
         ('Radius=2.5; Angle=60; MaxTargets=1; CashInRadius=10'),
-        damage=400, needs=('N15',)),
+        damage=400, mana=75, cooldown=12, needs=('N15',)),
     DeathRow(
         'Fist', 'Movement', 'Severing Rush',
         ('Rush 12 meters through everything in your way, knocking each enemy 2 meters aside and opening a '
          'Bleed on it. A Bleed hurts only while its victim moves, so whatever chases you pays for it.'),
         ('Item.Weapon.Fist, Element.Death, Type.Strike, Type.Melee, Keyword.Charge, Keyword.DoT.Bleed'),
         'Movement',
-        ('Mode=Charge; Range=12; Radius=2; Knockback=2; Ailment=Bleed'),
-        needs=('N16',)),
+        ('Mode=Charge; Range=12; Radius=2; Knockback=2; Ailment=Bleed; PassesThroughEnemies=1'),
+        mana=17, cooldown=4.4, needs=('N16',)),
     DeathRow(
         'Fist', 'Special', 'Nightshade',
         ('Flick a vial of nightshade at a point up to 12 meters away. Everything within 2 meters of where '
          'it breaks is Poisoned and Crippled, moving and attacking 20% slower for 4 seconds.'),
         ('Item.Weapon.Fist, Element.Death, Type.Projectile, Keyword.DoT.Poison, Type.Debuff, Type.Ranged'),
         'Projectile',
-        ('Range=12; Radius=2; Speed=2000; Ailment=Poison; Effect=Cripple; EffectMagnitude=20; '
+        ('Range=12; Radius=2; Speed=2000; LandsAtAim=1; Ailment=Poison; Effect=Cripple; EffectMagnitude=20; '
          'EffectDuration=4'),
-        needs=()),
+        mana=11, cooldown=1.1, needs=()),
     DeathRow(
         'Whip', 'Support', 'Death Grip',
         ('For 6 seconds every blow you land drags what it hits 1 meter toward you. Each drag within 5 '
@@ -516,7 +531,7 @@ ROWS: tuple[DeathRow, ...] = (
         ('Item.Weapon.Whip, Element.Death, Type.Buff, Keyword.CC, Trigger.OnHit'),
         'SelfBuff',
         ('Duration=6; ForcedMovement=Pull; ForcedMovementDistance=1; EveryBlow=1'),
-        cooldown=10, needs=('N17',)),
+        cooldown=10, mana=18, needs=('N17',)),
     DeathRow(
         'Whip', 'Heavy', 'Soul Lash',
         ('Lash everything in a long, narrow cone up to 5 meters away, giving it Necrosis and dragging it 2'
@@ -524,7 +539,7 @@ ROWS: tuple[DeathRow, ...] = (
         ('Item.Weapon.Whip, Element.Death, Type.Strike, Type.Melee, Keyword.DoT.Necrosis, Keyword.CC'),
         'Strike',
         ('Radius=5; Angle=45; Ailment=Necrosis; ForcedMovement=Pull; ForcedMovementDistance=2'),
-        needs=()),
+        mana=18, cooldown=1.8, needs=()),
     DeathRow(
         'Whip', 'Ultimate', 'Last Toll',
         ('Crack the whip in a ring 12 meters wide. Every enemy it catches is dragged to your feet for 350%'
@@ -535,7 +550,7 @@ ROWS: tuple[DeathRow, ...] = (
         'Strike',
         ('Radius=12; Angle=360; ForcedMovement=Pull, Knockdown; ForcedMovementDuration=1.5; '
          'Ailment=Necrosis; KillFervour=5'),
-        damage=350, needs=('N6',)),
+        damage=350, mana=205, cooldown=27.3, needs=('N6',)),
     DeathRow(
         'Whip', 'Movement', 'Soul Herd',
         ('Leap to a point up to 12 meters away and crack the whip as you land, dragging every enemy within'
@@ -543,7 +558,7 @@ ROWS: tuple[DeathRow, ...] = (
         ('Item.Weapon.Whip, Element.Death, Type.AOE.PointBlank, Keyword.CC'),
         'Movement',
         ('Mode=Leap; Range=12; Radius=6; ForcedMovement=Pull; ForcedMovementDistance=3'),
-        needs=()),
+        mana=21, cooldown=4.4, needs=()),
     DeathRow(
         'Whip', 'Special', 'Gallows Chain',
         ('Hurl a chain at the first enemy within 14 meters and haul it to your feet, Crippled, moving and '
@@ -552,7 +567,7 @@ ROWS: tuple[DeathRow, ...] = (
         'Projectile',
         ('Range=14; Radius=0.5; Pierce=0; Speed=2400; ForcedMovement=Pull; '
          'ForcedMovementDistance=12; Effect=Cripple; EffectMagnitude=30; EffectDuration=3'),
-        needs=()),
+        mana=9, cooldown=0.9, needs=()),
     DeathRow(
         'Spear', 'Support', 'Grim Reach',
         ('Shift your grip to the end of the spear for 10 seconds. While it lasts your attacks reach 3 '
@@ -562,7 +577,7 @@ ROWS: tuple[DeathRow, ...] = (
         'SelfBuff',
         ('Duration=10; MeleeReachMetres=3; Effect=Cripple; EffectMagnitude=30; EffectDuration=4; '
          'EveryBlow=1'),
-        needs=('N17', 'N21')),
+        mana=30, cooldown=10, needs=('N17', 'N21')),
     DeathRow(
         'Spear', 'Heavy', 'Reaping Arc',
         ('Sweep the spear through a third of a circle in front of you, 7 meters deep, for 200% weapon '
@@ -571,7 +586,7 @@ ROWS: tuple[DeathRow, ...] = (
          'Keyword.DoT.Necrosis'),
         'Strike',
         ('Radius=7; Angle=120; Ailment=Necrosis'),
-        damage=200, needs=()),
+        damage=200, mana=15, cooldown=1.5, needs=()),
     DeathRow(
         'Spear', 'Ultimate', 'Pale Rider',
         ('Ride as Death rides. You charge 14 meters in 1.5 seconds and nothing turns you aside: everything'
@@ -582,7 +597,7 @@ ROWS: tuple[DeathRow, ...] = (
         'Movement',
         ('Mode=Charge; Range=14; Duration=1.5; Radius=2.5; Immune=CrowdControl; Effect=Cripple; '
          'EffectMagnitude=50; EffectDuration=4; KillFervour=5'),
-        damage=300, needs=('N6', 'N22')),
+        damage=300, mana=84, cooldown=12, needs=('N6', 'N22')),
     DeathRow(
         'Spear', 'Movement', 'Pale Vault',
         ('Vault on the spear to a point up to 10 meters away and land point first, striking every enemy '
@@ -591,7 +606,7 @@ ROWS: tuple[DeathRow, ...] = (
         ('Item.Weapon.Spear, Element.Death, Type.AOE.PointBlank, Type.Debuff'),
         'Movement',
         ('Mode=Leap; Range=10; Radius=3; Effect=Cripple; EffectMagnitude=30; EffectDuration=4'),
-        damage=150, needs=('N22',)),
+        damage=150, mana=19, cooldown=4, needs=('N22',)),
     DeathRow(
         'Spear', 'Special', 'Soul Lance',
         ('Throw the spear through a line up to 14 meters long. It passes through every enemy in the line, '
@@ -600,7 +615,7 @@ ROWS: tuple[DeathRow, ...] = (
          'Type.Ranged'),
         'Projectile',
         ('Range=14; Radius=1; Pierce=99; Speed=2400; HitFervour=1; HitFervourPerCast=4'),
-        needs=('N19',)),
+        mana=15, cooldown=1.5, needs=('N19',)),
     DeathRow(
         'Crossbow', 'Support', 'Carrion Crows',
         ('Loose the carrion crows for 8 seconds. Each time you land a critical strike, a crow dives at the'
@@ -609,7 +624,7 @@ ROWS: tuple[DeathRow, ...] = (
         ('Item.Weapon.Crossbow, Element.Death, Type.Buff, Stat.Offense.Crit, Trigger.OnCrit, Type.Ranged'),
         'SelfBuff',
         ('Duration=8; Radius=10; StrikesOnCritical=1'),
-        damage=40, cooldown=10, needs=('C2',)),
+        damage=40, cooldown=10, mana=24, needs=('C2',)),
     DeathRow(
         'Crossbow', 'Heavy', 'Coffin Nail',
         ('Drive a coffin nail into the first enemy in a line up to 14 meters away. The nail stays in: for '
@@ -620,7 +635,7 @@ ROWS: tuple[DeathRow, ...] = (
         'Projectile',
         ('Range=14; Radius=0.4; Pierce=0; Speed=3000; CritChanceAgainst=5; CritChanceAgainstMax=20; '
          'EffectDuration=4'),
-        needs=('C1',)),
+        mana=13, cooldown=1.3, needs=('C1',)),
     DeathRow(
         'Crossbow', 'Ultimate', 'None Spared',
         ('Take aim at everything within 14 meters and loose 12 bolts over 1.5 seconds, each at the next '
@@ -630,7 +645,7 @@ ROWS: tuple[DeathRow, ...] = (
         'Projectile',
         ('Range=14; Radius=0.4; Pierce=0; Speed=3000; Count=12; Duration=1.5; Interval=0.125; '
          'TargetMode=All'),
-        crit=100, damage=35, needs=()),
+        crit=100, damage=35, mana=79, cooldown=12, needs=()),
     DeathRow(
         'Crossbow', 'Movement', 'Parting Shot',
         ('Leap to a point up to 10 meters away and loose a bolt as you land at the nearest enemy within 10'
@@ -639,7 +654,7 @@ ROWS: tuple[DeathRow, ...] = (
         'Movement',
         ('Mode=Leap; Range=10; Radius=10; MaxTargets=1; Effect=Cripple; EffectMagnitude=30; '
          'EffectDuration=3'),
-        needs=('N22',)),
+        mana=13, cooldown=4, needs=('N22',)),
     DeathRow(
         'Crossbow', 'Special', 'Effigy',
         ('Loose a bolt of grave-iron into the ground up to 14 meters away, and an effigy of you rises '
@@ -653,7 +668,7 @@ ROWS: tuple[DeathRow, ...] = (
         # The Death finish slice A, 2026-11-26.
         ('Range=14; Radius=8; Count=1; Duration=5; Interval=1; Minions=Effigy:1; '
          'FervourReserve=5; Taunts=1; SiphonsAround=1'),
-        needs=('C3', 'C4', 'DeployableReserve')),
+        mana=24, cooldown=5, needs=('C3', 'C4', 'DeployableReserve')),
 )
 
 #: The Minion Types sheet's columns, by header, in the order its rows are written.

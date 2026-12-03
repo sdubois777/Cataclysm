@@ -491,9 +491,18 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmSkillAssignmentNumbersTest,
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
 /**
- * Q7: Pyroclasm on the Heavy key reads the Ultimate slot's 400% damage, 20 second cooldown, 150 mana at level 100 and
- * 50 Fervour, and not the Heavy slot's. Molten Cleave on its own key is the control, read first. The Whole Weight, which
- * states its own 350%, keeps it on the Heavy key. Every figure is the slot table's, read here.
+ * Q7: Pyroclasm on the Heavy key reads the Ultimate slot's 50 Fervour, and not the Heavy slot's. Molten Cleave on its
+ * own key is the control, read first. The slot figures are the slot table's, read here.
+ *
+ * ITS COOLDOWN AND MANA ARE ITS ROW'S OWN SINCE 2026-12-03, when every weapon skill came to state both
+ * (`tools/skill_costs.py`): Pyroclasm waits 37.9 s and costs 284 mana at level 100, Molten Cleave waits 4.2 s. Until
+ * then both stated none and read their slot's, and this test checked the slot's figures. What it still shows is the same
+ * rule: a skill on another key keeps what it was made with, and never takes the key's slot figures.
+ *
+ * ITS DAMAGE IS ITS ROW'S OWN SINCE ISSUE #3019, and so a row's own figure is shown winning twice. Until then Pyroclasm
+ * stated none and read the Ultimate slot's 400% here; the coordinating session's ruling of 2026-12-02 gave its swings
+ * 57.14% each, the Ultimate's 400% over its seven. The Whole Weight, which states its own 350%, keeps it on the Heavy
+ * key as before.
  */
 bool FCataclysmSkillAssignmentNumbersTest::RunTest(const FString&)
 {
@@ -527,7 +536,7 @@ bool FCataclysmSkillAssignmentNumbersTest::RunTest(const FString&)
 	}
 	TestEqual(TEXT("control: Molten Cleave deals the Heavy slot's damage"), Cleave->GetDamagePercent(),
 			  Heavy.DamagePercent, 0.001f);
-	TestEqual(TEXT("control: and waits the Heavy slot's cooldown"), Cleave->GetBaseCooldown(), Heavy.Cooldown, 0.001f);
+	TestEqual(TEXT("control: and waits its row's own 4.2 s (2026-12-03)"), Cleave->GetBaseCooldown(), 4.2f, 0.001f);
 
 	FString Reason;
 	if (!TestTrue(TEXT("set-up: Pyroclasm is chosen for the Heavy key"),
@@ -543,14 +552,17 @@ bool FCataclysmSkillAssignmentNumbersTest::RunTest(const FString&)
 	}
 	TestTrue(TEXT("its key is Heavy and the slot it was made for is Ultimate"),
 			 Moved->Slot == ECataclysmAbilitySlot::Heavy && Moved->GetDesignedSlot() == ECataclysmAbilitySlot::Ultimate);
-	TestEqual(TEXT("Pyroclasm on the Heavy key deals the Ultimate slot's damage"), Moved->GetDamagePercent(),
-			  Ultimate.DamagePercent, 0.001f);
-	TestEqual(TEXT("waits the Ultimate slot's cooldown"), Moved->GetBaseCooldown(), Ultimate.Cooldown, 0.001f);
+	TestEqual(TEXT("Pyroclasm on the Heavy key deals its row's own 57.14% a swing (issue #3019)"),
+			  Moved->GetDamagePercent(), 57.14f, 0.001f);
+	TestNotEqual(TEXT("and not the Heavy slot's figure"), Moved->GetDamagePercent(), Heavy.DamagePercent);
+	TestEqual(TEXT("waits its row's own 37.9 s (2026-12-03)"), Moved->GetBaseCooldown(), 37.9f, 0.001f);
+	TestNotEqual(TEXT("and not the Heavy slot's cooldown"), Moved->GetBaseCooldown(), Heavy.Cooldown);
 	// AT THE CHARACTER'S LEVEL, NOT THE ABILITY'S, since issue #2749: this read `Moved->GetAbilityLevel()`, which is 1
 	// for every skill the weapon slots grant.
-	TestEqual(TEXT("costs the Ultimate slot's mana at the character's level"), Moved->GetManaCost(),
-			  UCataclysmSkillSlots::ManaCostAtLevel(Ultimate.ManaCostAtLevel100, Carrier.State->GetCharacterLevel()),
-			  0.001f);
+	TestEqual(TEXT("costs its row's own 284 mana, at the character's level"), Moved->GetManaCost(),
+			  UCataclysmSkillSlots::ManaCostAtLevel(284.0f, Carrier.State->GetCharacterLevel()), 0.001f);
+	TestNotEqual(TEXT("and not the Heavy slot's mana"), Moved->GetManaCost(),
+				 UCataclysmSkillSlots::ManaCostAtLevel(Heavy.ManaCostAtLevel100, Carrier.State->GetCharacterLevel()));
 	TestEqual(TEXT("and the Ultimate slot's Fervour"), Moved->FervourCostFor(Carrier.AbilitySystem),
 			  Ultimate.FervourCost, 0.001f);
 	const FCataclysmWeaponSkill* HeldEntry = HeldOnKey(Carrier.Slots, ECataclysmAbilitySlot::Heavy);
@@ -1063,7 +1075,9 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmSkillAssignmentAuraKeyTest,
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
 /**
- * Q-L3a, "Add Cooldown.Aura": Molten Cleave chosen for the Aura key waits its own 1.5 seconds, under `Cooldown.Aura`.
+ * Q-L3a, "Add Cooldown.Aura": Molten Cleave chosen for the Aura key waits its own 4.2 seconds, under `Cooldown.Aura`.
+ * Its row's own figure since 2026-12-03, when every weapon skill came to state its cooldown (`tools/skill_costs.py`);
+ * until then it stated none and waited the Heavy slot's 1.5.
  * The control, read first: Conflagration, the aura on its own Aura key, has no cooldown, and its cooldown being
  * committed applies no effect at all, so it is ready again at once. The cooldown is committed by the ability's own
  * `ApplyCooldown`, the call a press commits, because a press of a strike waits on clips and targets.
@@ -1079,8 +1093,7 @@ bool FCataclysmSkillAssignmentAuraKeyTest::RunTest(const FString&)
 	{
 		return false;
 	}
-	const float HeavySeconds = UCataclysmSkillSlots::NumbersFor(UCataclysmSkillSlots::LoadGeneratedTable(),
-																ECataclysmAbilitySlot::Heavy).Cooldown;
+	const float OwnSeconds = 4.2f;
 	UWorld* World = MakeWorldThatHasBegunPlay();
 	ON_SCOPE_EXIT { World->DestroyWorld(false); };
 	const FSkillAssignmentCarrier Carrier = SpawnAssignmentCarrier(*this, World);
@@ -1114,13 +1127,12 @@ bool FCataclysmSkillAssignmentAuraKeyTest::RunTest(const FString&)
 	{
 		return false;
 	}
-	TestEqual(TEXT("its cooldown is the Heavy slot's, the slot it was made for"), Cleave->GetBaseCooldown(),
-			  HeavySeconds, 0.001f);
+	TestEqual(TEXT("its cooldown is its row's own 4.2 s"), Cleave->GetBaseCooldown(), OwnSeconds, 0.001f);
 	Cleave->ApplyCooldown(Cleave->GetCurrentAbilitySpecHandle(), Cleave->GetCurrentActorInfo(),
 						  FGameplayAbilityActivationInfo());
 	TestFalse(TEXT("committed, it is on cooldown"), KeyIsReady(Cleave));
-	TestEqual(TEXT("for its own 1.5 seconds, under Cooldown.Aura"),
-			  CooldownLengthOn(Carrier.AbilitySystem, ECataclysmAbilitySlot::Aura), HeavySeconds, 0.001f);
+	TestEqual(TEXT("for its own 4.2 seconds, under Cooldown.Aura"),
+			  CooldownLengthOn(Carrier.AbilitySystem, ECataclysmAbilitySlot::Aura), OwnSeconds, 0.001f);
 	TestEqual(TEXT("and nothing waits under Cooldown.Heavy"),
 			  CooldownLengthOn(Carrier.AbilitySystem, ECataclysmAbilitySlot::Heavy), 0.0f, 0.001f);
 	return true;
@@ -1566,6 +1578,9 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmSkillCostAtTheCharactersLevelTest,
  * and nothing raised it, so a character paid the level 1 cost at every level. The coordinating session ruled the fix on
  * 2026-11-19: the cost reads the character's level from its player state. The basic attack's mana on hit rides the same
  * level.
+ *
+ * THE FIGURE IS MOLTEN CLEAVE'S OWN 42 MANA AT LEVEL 100 since 2026-12-03, when every weapon skill came to state its
+ * cost (`tools/skill_costs.py`); until then it stated none and this read the Heavy slot's 15.
  */
 bool FCataclysmSkillCostAtTheCharactersLevelTest::RunTest(const FString&)
 {
@@ -1598,9 +1613,11 @@ bool FCataclysmSkillCostAtTheCharactersLevelTest::RunTest(const FString&)
 		return false;
 	}
 
+	const float CleaveAtLevel100 = 42.0f;
+
 	// A NEW CHARACTER, AT LEVEL 1.
 	Carrier.State->SetLevelAndExperience(1, 0);
-	const float AtOne = UCataclysmSkillSlots::ManaCostAtLevel(Heavy.ManaCostAtLevel100, 1);
+	const float AtOne = UCataclysmSkillSlots::ManaCostAtLevel(CleaveAtLevel100, 1);
 	TestEqual(TEXT("at level 1 it costs the level 1 figure"), Cleave->ManaCostFor(Carrier.AbilitySystem), AtOne, 0.001f);
 	TestEqual(TEXT("and says so"), Cleave->GetManaCost(), AtOne, 0.001f);
 
@@ -1610,7 +1627,7 @@ bool FCataclysmSkillCostAtTheCharactersLevelTest::RunTest(const FString&)
 	{
 		return false;
 	}
-	const float AtTwo = UCataclysmSkillSlots::ManaCostAtLevel(Heavy.ManaCostAtLevel100, 2);
+	const float AtTwo = UCataclysmSkillSlots::ManaCostAtLevel(CleaveAtLevel100, 2);
 	TestEqual(TEXT("at level 2 it costs the level 2 figure"), Cleave->ManaCostFor(Carrier.AbilitySystem), AtTwo, 0.001f);
 	TestTrue(FString::Printf(TEXT("which is more than at level 1: %.3f against %.3f"), AtTwo, AtOne), AtTwo > AtOne);
 	TestEqual(TEXT("though the ability level is still 1"), Cleave->GetAbilityLevel(), 1);
@@ -1618,7 +1635,7 @@ bool FCataclysmSkillCostAtTheCharactersLevelTest::RunTest(const FString&)
 	// AND AT LEVEL 20, the sandbox's, where the level 1 figure was being charged.
 	Carrier.State->SetLevelAndExperience(20, 0);
 	TestEqual(TEXT("at level 20 it costs the level 20 figure"), Cleave->ManaCostFor(Carrier.AbilitySystem),
-			  UCataclysmSkillSlots::ManaCostAtLevel(Heavy.ManaCostAtLevel100, 20), 0.001f);
+			  UCataclysmSkillSlots::ManaCostAtLevel(CleaveAtLevel100, 20), 0.001f);
 	TestEqual(TEXT("and the basic attack pays the level 20 mana on hit"), Swing->GetManaOnHit(),
 			  UCataclysmSkillSlots::ManaOnHitAtLevel(Basic.ManaOnHitAtLevel100, 20), 0.001f);
 	TestTrue(TEXT("which is more than the level 1 figure it paid before"),

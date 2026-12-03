@@ -29,6 +29,7 @@
 #include "AbilitySystem/CataclysmTerrain.h"
 #include "AbilitySystem/CataclysmTether.h"
 #include "AbilitySystem/CataclysmMinion.h"
+#include "AbilitySystem/CataclysmTaunt.h"
 #include "AbilitySystem/CataclysmFear.h"
 #include "AbilitySystem/CataclysmSkillEffects.h"
 #include "AbilitySystem/CataclysmSkillSlots.h"
@@ -63,6 +64,13 @@
 #include "Character/CataclysmSuccubusCharacter.h"
 #include "Character/CataclysmEnemyRarity.h"
 #include "Components/CapsuleComponent.h"
+#include "Components/ExponentialHeightFogComponent.h"
+#include "UObject/UObjectIterator.h"
+#include "Components/MeshComponent.h"
+#include "Engine/SkeletalMesh.h"
+#include "Materials/MaterialInstanceDynamic.h"
+#include "Materials/MaterialInterface.h"
+#include "Tests/CataclysmTestSkip.h"
 #include "Character/CataclysmPlayerCharacter.h"
 #include "AbilitySystem/CataclysmAllResistanceAttributeSet.h"
 #include "AbilitySystem/CataclysmTeams.h"
@@ -89,6 +97,8 @@
 #include "Dungeon/CataclysmHarvestedSoul.h"
 // For the footprints Demonic Guide's guide leaves. Issue #2862.
 #include "Dungeon/CataclysmGuideFootprints.h"
+// Demonic Guide's tether, 2026-12-02.
+#include "AbilitySystem/CataclysmDeviceWire.h"
 #include "Engine/DataTable.h"
 #include "GameplayTagsManager.h"
 #include "Engine/TargetPoint.h"
@@ -113,6 +123,7 @@
 #include "Player/CataclysmPlayerState.h"
 #include "Tests/CataclysmTestSwings.h"
 #include "Tests/CataclysmTestWorld.h"
+#include "Tests/CataclysmMarkerMaterialTest.h"
 #include "Dungeon/CataclysmEnemyScore.h"
 #include "Dungeon/CataclysmEnemyStrength.h"
 #include "Character/CataclysmCorruptedStalkerCharacter.h"
@@ -8219,6 +8230,470 @@ bool FCataclysmBrandWhoseBlowTest::RunTest(const FString& Parameters)
 }
 
 // ---------------------------------------------------------------------------
+// Brand of the Aggressor's nova is not a blow the player aimed. Issue #3017.
+//
+// WHY THESE EXIST. The nova is dealt with the player as its instigator, and until
+// issue #3017 it carried only `bIsArea`, so it was resolved as any blow in the
+// player's name: it rolled the PLAYER'S OWN critical strike against the player,
+// provoked the player's own retaliation, which is paid to the blow's causer and
+// so to the player again, and gave the player leech from damage done to
+// themselves. The design session found every tier 1 Demonic death in the owner's
+// play logs of 2026-12-02 was this nova. Ruled by the coordinating session the
+// same day: the four flags `UCataclysmSkillEffects::ExplodeForOverkill` sets, and
+// a burn tick is not a hit for the Brand's stacks.
+//
+// EACH CHECK IN ITS OWN WORLD, so a retaliation or a leech payment one test
+// provokes cannot be read by another.
+// ---------------------------------------------------------------------------
+
+namespace CataclysmDungeonModifierEffectsTest
+{
+	/**
+	 * Lands the player's ordinary blows on `Dummy` until the Brand of the Aggressor count is one short of the nova, so
+	 * the caller's next blow erupts. Assumes a floor that has just been built, whose count is nought. Returns false when
+	 * a blow did not land, which would leave the count short and the caller's next blow not the erupting one.
+	 */
+	bool BrandToOneShortOfTheNova(ACataclysmPlayerCharacter* Player, ACataclysmEnemyCharacter* Dummy)
+	{
+		for (int32 Blow = 0; Blow < UCataclysmDungeonModifierEffects::BrandStacksToErupt - 1; ++Blow)
+		{
+			if (UCataclysmSkillEffects::ApplyHit(Player, Dummy, 50.0f) <= 0.0f)
+			{
+				return false;
+			}
+		}
+		return true;
+	}
+}
+
+/**
+ * A player whose critical strike chance is 100%, with the roll pinned so any chance above nought is a critical strike,
+ * erupts: the nova that reaches them is not a critical strike and takes no more than the share the row states.
+ * CONTROL: the same player's own blows on a creature, in the same world, are every one of them critical strikes.
+ *
+ * WHAT FAILS ON THE CODE BEFORE ISSUE #3017, by reading: "the nova is not a critical strike". The nova carried no
+ * `bCannotCriticallyStrike`, so `UCataclysmVitalAttributeSet` read the attacker's chance -- the player's 100 -- and the
+ * roll of 0 beat it. "and takes no more than the share the row states" fails too unless the player's own mitigation
+ * took more than the critical multiplier added, which this test does not pin.
+ */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmBrandNovaNoSelfCritTest,
+	"Cataclysm.DungeonModifierEffects.TheBrandNovaNeverRollsThePlayersOwnCriticalStrike",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmBrandNovaNoSelfCritTest::RunTest(const FString& Parameters)
+{
+	using namespace CataclysmDungeonModifierEffectsTest;
+	using Effects = UCataclysmDungeonModifierEffects;
+	using Vital = UCataclysmVitalAttributeSet;
+
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a test world was created"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+	// AFTER THE WORLD, which sets the roll to 100 as it is made and would replace a pin made before it.
+	const CataclysmTestWorld::FScopedCritRoll AnyChanceCrits(0.0f);
+
+	ACataclysmDungeonGameMode* Mode = World->SpawnActor<ACataclysmDungeonGameMode>();
+	const FPossessedPlayer Player(World);
+	if (!TestNotNull(TEXT("the dungeon game mode spawned"), Mode)
+		|| !TestTrue(TEXT("a possessed player with an ability system"), Player.IsUsable()))
+	{
+		return false;
+	}
+	Mode->StartPlay();
+	UCataclysmCombatEvents* Events = UCataclysmCombatEvents::In(World);
+	ACataclysmEnemyCharacter* Dummy = SpawnCreatureWithHealth(
+		World, Player.Character->GetActorLocation() + FVector(200.0f, 0.0f, 0.0f), 10'000'000.0f);
+	if (!TestNotNull(TEXT("the world announces blows"), Events) || !TestNotNull(TEXT("a creature to hit"), Dummy))
+	{
+		return false;
+	}
+
+	Mode->DungeonModifiers = {BrandOfTheAggressor};
+	Mode->FloorNumber = 1;
+	if (!TestNotNull(TEXT("the branded floor was built"), Mode->BuildFloor()))
+	{
+		return false;
+	}
+
+	// AFTER THE FLOOR IS BUILT, so nothing the floor writes onto the player replaces it.
+	Player.AbilitySystem->SetNumericAttributeBase(UCataclysmCombatAttributeSet::GetCritChanceAttribute(), 100.0f);
+
+	ACataclysmPlayerCharacter* const Hitter = Player.Character;
+	int32 OwnBlows = 0;
+	int32 OwnCriticals = 0;
+	int32 NovaBlows = 0;
+	bool bNovaCritical = false;
+	float NovaLanded = 0.0f;
+	const FDelegateHandle Heard = Events->OnHit.AddLambda(
+		[Hitter, Dummy, &OwnBlows, &OwnCriticals, &NovaBlows, &bNovaCritical, &NovaLanded](
+			const FCataclysmHitNotice& Notice)
+		{
+			if (Notice.Attacker == Hitter && Notice.Target == Dummy && !Notice.bDamageOverTime)
+			{
+				++OwnBlows;
+				OwnCriticals += Notice.bCritical ? 1 : 0;
+			}
+			else if (Notice.Attacker == Hitter && Notice.Target == Hitter && !Notice.bRetaliation)
+			{
+				++NovaBlows;
+				bNovaCritical = bNovaCritical || Notice.bCritical;
+				NovaLanded += Notice.Landed;
+			}
+		});
+	ON_SCOPE_EXIT { Events->OnHit.Remove(Heard); };
+
+	const float Maximum = Player.Read(Vital::GetMaxHealthAttribute());
+	const float Stated = Effects::BrandNovaDamage(Maximum);
+	if (!TestTrue(TEXT("set-up: the player's blows brand them to one short of the nova"),
+				  BrandToOneShortOfTheNova(Player.Character, Dummy))
+		|| !TestTrue(TEXT("set-up: and the blow that reaches the threshold landed"),
+					 UCataclysmSkillEffects::ApplyHit(Player.Character, Dummy, 50.0f) > 0.0f))
+	{
+		return false;
+	}
+
+	AddInfo(FString::Printf(TEXT("BRAND NOVA CRIT: %d of the player's %d blows on the creature were critical; %d nova "
+								 "blow(s), critical %s, landing %.1f against the row's %.1f of maximum %.1f"),
+							OwnCriticals, OwnBlows, NovaBlows, bNovaCritical ? TEXT("YES") : TEXT("no"), NovaLanded,
+							Stated, Maximum));
+
+	// THE CONTROL FIRST: without it, a world in which nobody could critically strike would pass the lines below.
+	TestEqual(TEXT("CONTROL: the player's own blows on the creature all landed"), OwnBlows,
+			  Effects::BrandStacksToErupt);
+	TestEqual(TEXT("CONTROL: and every one of them was a critical strike"), OwnCriticals, OwnBlows);
+
+	if (!TestEqual(TEXT("set-up: the nova struck the player once"), NovaBlows, 1))
+	{
+		return false;
+	}
+	TestFalse(TEXT("the nova is not a critical strike"), bNovaCritical);
+	TestTrue(FString::Printf(TEXT("and takes no more than the share the row states: %.1f of %.1f"), NovaLanded, Stated),
+			 NovaLanded > 0.0f && NovaLanded <= Stated + 0.01f);
+	return true;
+}
+
+/**
+ * A player who retaliates erupts, and the nova provokes no retaliation: no blow returned for a blow taken lands on
+ * the player. CONTROL: a creature's blow on the same player does provoke it, at the creature.
+ *
+ * WHAT FAILS ON THE CODE BEFORE ISSUE #3017, by reading: "the nova provokes no retaliation". The nova carried no
+ * `bCannotBeRetaliatedAgainst`, so the player's retaliation was paid by `UCataclysmRetaliation::Pay` to the effect's
+ * causer, which is the player, and announced as a returned blow landing on the player.
+ */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmBrandNovaNoSelfRetaliationTest,
+	"Cataclysm.DungeonModifierEffects.TheBrandNovaProvokesNoRetaliation",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmBrandNovaNoSelfRetaliationTest::RunTest(const FString& Parameters)
+{
+	using namespace CataclysmDungeonModifierEffectsTest;
+
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a test world was created"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+
+	ACataclysmDungeonGameMode* Mode = World->SpawnActor<ACataclysmDungeonGameMode>();
+	const FPossessedPlayer Player(World);
+	if (!TestNotNull(TEXT("the dungeon game mode spawned"), Mode)
+		|| !TestTrue(TEXT("a possessed player with an ability system"), Player.IsUsable()))
+	{
+		return false;
+	}
+	Mode->StartPlay();
+	UCataclysmCombatEvents* Events = UCataclysmCombatEvents::In(World);
+	ACataclysmEnemyCharacter* Dummy = SpawnCreatureWithHealth(
+		World, Player.Character->GetActorLocation() + FVector(200.0f, 0.0f, 0.0f), 10'000'000.0f);
+	ACataclysmEnemyCharacter* Striker = SpawnCreatureThatCanHit(World, -200.0f);
+	if (!TestNotNull(TEXT("the world announces blows"), Events) || !TestNotNull(TEXT("a creature to hit"), Dummy)
+		|| !TestNotNull(TEXT("and one that can hit the player"), Striker))
+	{
+		return false;
+	}
+
+	Mode->DungeonModifiers = {BrandOfTheAggressor};
+	Mode->FloorNumber = 1;
+	if (!TestNotNull(TEXT("the branded floor was built"), Mode->BuildFloor()))
+	{
+		return false;
+	}
+
+	// HALF OF EVERY BLOW TAKEN, RETURNED. After the floor is built, so nothing the floor writes replaces it.
+	Player.AbilitySystem->SetNumericAttributeBase(UCataclysmCombatAttributeSet::GetRetaliationAttribute(), 50.0f);
+
+	ACataclysmPlayerCharacter* const Struck = Player.Character;
+	int32 ReturnedOntoThePlayer = 0;
+	int32 ReturnedOntoTheStriker = 0;
+	int32 NovaBlows = 0;
+	const FDelegateHandle Heard = Events->OnHit.AddLambda(
+		[Struck, Striker, &ReturnedOntoThePlayer, &ReturnedOntoTheStriker, &NovaBlows](const FCataclysmHitNotice& Notice)
+		{
+			if (Notice.bRetaliation && Notice.Target == Struck)
+			{
+				++ReturnedOntoThePlayer;
+			}
+			else if (Notice.bRetaliation && Notice.Target == Striker)
+			{
+				++ReturnedOntoTheStriker;
+			}
+			else if (Notice.Attacker == Struck && Notice.Target == Struck)
+			{
+				++NovaBlows;
+			}
+		});
+	ON_SCOPE_EXIT { Events->OnHit.Remove(Heard); };
+
+	// THE CONTROL FIRST: a creature's blow is retaliated against, so the player's retaliation is live.
+	if (!TestTrue(TEXT("set-up: the creature's blow on the player landed"),
+				  UCataclysmSkillEffects::ApplyHit(Striker, Player.Character, 5.0f) > 0.0f))
+	{
+		return false;
+	}
+	const int32 ReturnedForTheCreaturesBlow = ReturnedOntoTheStriker;
+
+	if (!TestTrue(TEXT("set-up: the player's blows brand them to one short of the nova"),
+				  BrandToOneShortOfTheNova(Player.Character, Dummy))
+		|| !TestTrue(TEXT("set-up: and the blow that reaches the threshold landed"),
+					 UCataclysmSkillEffects::ApplyHit(Player.Character, Dummy, 50.0f) > 0.0f))
+	{
+		return false;
+	}
+
+	AddInfo(FString::Printf(TEXT("BRAND NOVA RETALIATION: %d returned onto the creature for its blow; %d nova blow(s); "
+								 "%d returned onto the player"),
+							ReturnedForTheCreaturesBlow, NovaBlows, ReturnedOntoThePlayer));
+
+	TestTrue(TEXT("CONTROL: the creature's blow on the player was retaliated against"),
+			 ReturnedForTheCreaturesBlow > 0);
+	if (!TestEqual(TEXT("set-up: the nova struck the player once"), NovaBlows, 1))
+	{
+		return false;
+	}
+	TestEqual(TEXT("the nova provokes no retaliation: nothing is returned onto the player"), ReturnedOntoThePlayer, 0);
+	return true;
+}
+
+/**
+ * A player who leeches erupts, and the nova starts no leech payment: the blow that reaches the threshold starts one,
+ * for the damage it did to the creature, and the nova that blow sets off starts none.
+ *
+ * WHAT FAILS ON THE CODE BEFORE ISSUE #3017, by reading: "only the blow on the creature leeched". The nova carried no
+ * `bCannotLeech`, so `UCataclysmVitalAttributeSet` passed what it took from the player to `UCataclysmLeech::NoteHit`
+ * for the effect's instigator, the player, and a second payment was added. The count is two where this says one.
+ */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmBrandNovaNoSelfLeechTest,
+	"Cataclysm.DungeonModifierEffects.TheBrandNovaLeechesThePlayerNothing",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmBrandNovaNoSelfLeechTest::RunTest(const FString& Parameters)
+{
+	using namespace CataclysmDungeonModifierEffectsTest;
+	using Vital = UCataclysmVitalAttributeSet;
+
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a test world was created"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+
+	ACataclysmDungeonGameMode* Mode = World->SpawnActor<ACataclysmDungeonGameMode>();
+	const FPossessedPlayer Player(World);
+	if (!TestNotNull(TEXT("the dungeon game mode spawned"), Mode)
+		|| !TestTrue(TEXT("a possessed player with an ability system"), Player.IsUsable()))
+	{
+		return false;
+	}
+	Mode->StartPlay();
+	UCataclysmCombatEvents* Events = UCataclysmCombatEvents::In(World);
+	ACataclysmEnemyCharacter* Dummy = SpawnCreatureWithHealth(
+		World, Player.Character->GetActorLocation() + FVector(200.0f, 0.0f, 0.0f), 10'000'000.0f);
+	if (!TestNotNull(TEXT("the world announces blows"), Events) || !TestNotNull(TEXT("a creature to hit"), Dummy))
+	{
+		return false;
+	}
+
+	Mode->DungeonModifiers = {BrandOfTheAggressor};
+	Mode->FloorNumber = 1;
+	if (!TestNotNull(TEXT("the branded floor was built"), Mode->BuildFloor()))
+	{
+		return false;
+	}
+
+	ACataclysmPlayerCharacter* const Erupting = Player.Character;
+	int32 NovaBlows = 0;
+	float NovaLanded = 0.0f;
+	const FDelegateHandle Heard = Events->OnHit.AddLambda(
+		[Erupting, &NovaBlows, &NovaLanded](const FCataclysmHitNotice& Notice)
+		{
+			if (Notice.Attacker == Erupting && Notice.Target == Erupting && !Notice.bRetaliation)
+			{
+				++NovaBlows;
+				NovaLanded += Notice.Landed;
+			}
+		});
+	ON_SCOPE_EXIT { Events->OnHit.Remove(Heard); };
+
+	// THE NINETEEN BLOWS BEFORE THE NOVA LEECH NOTHING, because the leech is given only after them, so the one blow
+	// counted below is the only one with a payment of its own to make.
+	if (!TestTrue(TEXT("set-up: the player's blows brand them to one short of the nova"),
+				  BrandToOneShortOfTheNova(Player.Character, Dummy)))
+	{
+		return false;
+	}
+	Player.AbilitySystem->SetNumericAttributeBase(Vital::GetLifeLeechAttribute(), 10.0f);
+	const int32 PaymentsBefore = Player.AbilitySystem->GetLeechPayments().Num();
+	if (!TestTrue(TEXT("set-up: the blow that reaches the threshold landed"),
+				  UCataclysmSkillEffects::ApplyHit(Player.Character, Dummy, 50.0f) > 0.0f))
+	{
+		return false;
+	}
+	const int32 PaymentsAfter = Player.AbilitySystem->GetLeechPayments().Num();
+
+	AddInfo(FString::Printf(TEXT("BRAND NOVA LEECH: %d nova blow(s) landing %.1f; leech payments %d -> %d"), NovaBlows,
+							NovaLanded, PaymentsBefore, PaymentsAfter));
+
+	if (!TestEqual(TEXT("set-up: the nova struck the player once"), NovaBlows, 1)
+		|| !TestTrue(TEXT("set-up: and took something, so it had something to leech"), NovaLanded > 0.0f))
+	{
+		return false;
+	}
+	// ONE AND NOT NOUGHT, which is the control: the blow on the creature leeched, so the player's leech is live.
+	TestEqual(TEXT("only the blow on the creature leeched: one new payment, none for the nova"),
+			  PaymentsAfter - PaymentsBefore, 1);
+	return true;
+}
+
+/**
+ * A burn the player laid on a creature ticks twenty times and adds no Brand of the Aggressor stack: no nova comes of
+ * it, and the player's own nineteen direct hits after it take nothing, where a single stack left by a tick would have
+ * made the nineteenth erupt. CONTROL: the twentieth direct hit erupts, so hits still brand. Ruled by the coordinating session on
+ * 2026-12-02, issue #3017.
+ *
+ * WHAT FAILS ON THE CODE BEFORE ISSUE #3017, by reading: "twenty burn ticks on a creature set off no nova".
+ * `NoteHitForBrandOfTheAggressor` did not ask `bDamageOverTime`, and a tick is announced with the player as its
+ * attacker and the creature as its target, so each landed tick branded and the twentieth erupted.
+ */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmBrandBurnTickTest,
+	"Cataclysm.DungeonModifierEffects.ABurnTickingOnACreatureAddsNoBrand",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmBrandBurnTickTest::RunTest(const FString& Parameters)
+{
+	using namespace CataclysmDungeonModifierEffectsTest;
+	using Effects = UCataclysmDungeonModifierEffects;
+	using Vital = UCataclysmVitalAttributeSet;
+
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a test world was created"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+
+	ACataclysmDungeonGameMode* Mode = World->SpawnActor<ACataclysmDungeonGameMode>();
+	const FPossessedPlayer Player(World);
+	if (!TestNotNull(TEXT("the dungeon game mode spawned"), Mode)
+		|| !TestTrue(TEXT("a possessed player with an ability system"), Player.IsUsable()))
+	{
+		return false;
+	}
+	Mode->StartPlay();
+	UCataclysmCombatEvents* Events = UCataclysmCombatEvents::In(World);
+	ACataclysmEnemyCharacter* Dummy = SpawnCreatureWithHealth(
+		World, Player.Character->GetActorLocation() + FVector(200.0f, 0.0f, 0.0f), 10'000'000.0f);
+	UCataclysmAbilitySystemComponent* DummySystem =
+		Dummy ? Cast<UCataclysmAbilitySystemComponent>(Dummy->GetAbilitySystemComponent()) : nullptr;
+	const FGameplayTag Burn = UCataclysmSkillEffects::BurnTag();
+	if (!TestNotNull(TEXT("the world announces blows"), Events) || !TestNotNull(TEXT("a creature to burn"), Dummy)
+		|| !TestNotNull(TEXT("with this project's ability system"), DummySystem)
+		|| !TestTrue(TEXT("set-up: the burn tag exists"), Burn.IsValid()))
+	{
+		return false;
+	}
+
+	Mode->DungeonModifiers = {BrandOfTheAggressor};
+	Mode->FloorNumber = 1;
+	if (!TestNotNull(TEXT("the branded floor was built"), Mode->BuildFloor()))
+	{
+		return false;
+	}
+
+	// EVERY TICK OF THE PLAYER'S THAT LANDED ON THE CREATURE, so the test cannot pass on ticks that never reached the
+	// rule as the player's damage on a creature.
+	ACataclysmPlayerCharacter* const Burner = Player.Character;
+	int32 TicksLanded = 0;
+	const FDelegateHandle Heard = Events->OnHit.AddLambda(
+		[Burner, Dummy, &TicksLanded](const FCataclysmHitNotice& Notice)
+		{
+			if (Notice.Attacker == Burner && Notice.Target == Dummy && Notice.bDamageOverTime && Notice.Landed > 0.0f)
+			{
+				++TicksLanded;
+			}
+		});
+	ON_SCOPE_EXIT { Events->OnHit.Remove(Heard); };
+
+	const auto PlayerHealth = [&Player]() { return Player.Read(Vital::GetHealthAttribute()); };
+
+	if (!TestTrue(TEXT("set-up: the player's burn was laid on the creature"),
+				  UCataclysmSkillEffects::ApplyDamageOverTime(Player.Character, Dummy, /*DamagePerTick=*/10.0f,
+															  /*DurationSeconds=*/60.0f, Burn,
+															  /*bScalesWithInstigator=*/false)))
+	{
+		return false;
+	}
+
+	const float BeforeTicks = PlayerHealth();
+	for (int32 Tick = 0; Tick < Effects::BrandStacksToErupt; ++Tick)
+	{
+		if (!TestEqual(FString::Printf(TEXT("set-up: burn tick %d ran"), Tick + 1),
+					   DummySystem->ExecutePeriodicEffectsGrantingForTests(Burn), 1))
+		{
+			return false;
+		}
+	}
+	const float AfterTicks = PlayerHealth();
+	if (!TestEqual(TEXT("set-up: every tick landed on the creature as the player's damage over time"), TicksLanded,
+				   Effects::BrandStacksToErupt))
+	{
+		return false;
+	}
+	TestEqual(FString::Printf(TEXT("twenty burn ticks on a creature set off no nova: %.1f -> %.1f"), BeforeTicks,
+							  AfterTicks),
+			  AfterTicks, BeforeTicks, 0.01f);
+
+	// AND LEFT NO STACK: nineteen direct hits after them take nothing, where one stack left by a tick would have made
+	// the nineteenth erupt.
+	if (!TestTrue(TEXT("set-up: nineteen of the player's own hits landed"),
+				  BrandToOneShortOfTheNova(Player.Character, Dummy)))
+	{
+		return false;
+	}
+	const float AfterNineteen = PlayerHealth();
+	TestEqual(TEXT("the ticks left no stack: nineteen direct hits after them take nothing"), AfterNineteen,
+			  AfterTicks, 0.01f);
+
+	// CONTROL: hits still brand.
+	if (!TestTrue(TEXT("set-up: the twentieth direct hit landed"),
+				  UCataclysmSkillEffects::ApplyHit(Player.Character, Dummy, 50.0f) > 0.0f))
+	{
+		return false;
+	}
+	const float AfterTwenty = PlayerHealth();
+	AddInfo(FString::Printf(TEXT("BRAND BURN TICKS: %d ticks landed; health %.1f -> %.1f after them, %.1f after "
+								 "nineteen hits, %.1f after the twentieth"),
+							TicksLanded, BeforeTicks, AfterTicks, AfterNineteen, AfterTwenty));
+	TestTrue(FString::Printf(TEXT("CONTROL: the twentieth direct hit erupts: %.1f"), AfterNineteen - AfterTwenty),
+			 AfterNineteen - AfterTwenty > 0.0f);
+	return true;
+}
+
+// ---------------------------------------------------------------------------
 // The floor panel's live count. Issues #1820 and #41.
 //
 // WHY THIS EXISTS. Two dungeon rules keep a count that decides what happens to
@@ -11694,7 +12169,7 @@ bool FCataclysmSameArenaZonesTest::RunTest(const FString& Parameters)
 	// A HORDE DUNGEON'S WAVES SHARE ONE ARENA, AND UNTIL ISSUE #1925 EVERY RULE'S
 	// ZONES STAYED ON THE NEXT WAVE. `GoToFloor` clears the world only when the next
 	// floor is a new arena, and the per-floor reset forgot each rule's zones without
-	// destroying them. This puts all nine rules that place zones on one Horde
+	// destroying them. This puts all eight rules that place zones on one Horde
 	// floor, lets each place some, and goes to the next wave. It carries Ravenous Hoard
 	// as well, which places no zone and whose growth on a creature the change must undo.
 	//
@@ -11734,10 +12209,10 @@ bool FCataclysmSameArenaZonesTest::RunTest(const FString& Parameters)
 
 	const TArray<FName> ZoneRules = {InfernalRain, HallowedGroundfall, SingularityWells,
 									 GraspingTentacles, WitheredGround, FungalOvergrowth,
-									 LeechSpores, ArtilleryStrike, NecroticGround};
+									 LeechSpores, ArtilleryStrike};
 	Mode->DungeonSubType = ECataclysmDungeonSubType::Horde;
-	// AND RAVENOUS HOARD, GRAVE TIDE AND VOLATILE EVOLUTION, WHICH PLACE NO ZONE.
-	// Issues #1820 and #41.
+	// AND RAVENOUS HOARD AND VOLATILE EVOLUTION, WHICH PLACE NO ZONE, AND GRAVE TIDE, WHOSE ONLY ZONE IS THE DEATH
+	// MARK UNDER EACH RISING CREATURE (issue #3054), counted below under its own name. Issues #1820 and #41.
 	TArray<FName> Rules = ZoneRules;
 	Rules.Add(RavenousHoard);
 	Rules.Add(GraveTide);
@@ -11746,6 +12221,9 @@ bool FCataclysmSameArenaZonesTest::RunTest(const FString& Parameters)
 	Rules.Add(DemonPrince);
 	Rules.Add(Epidemic);
 	Rules.Add(BloodForgedChampions);
+	// AND NECROTIC GROUND, WHICH SINCE ISSUE #3026 PLACES NO ZONE EITHER: its fog is one component the floor owns, and
+	// it must go with the wave as the zones do.
+	Rules.Add(NecroticGround);
 	Mode->DungeonModifiers = Rules;
 	if (!TestTrue(TEXT("the first floor was reached"), Mode->GoToFloor(1)))
 	{
@@ -11832,17 +12310,15 @@ bool FCataclysmSameArenaZonesTest::RunTest(const FString& Parameters)
 	}
 
 	// WHAT EACH RULE LEFT, TOLD APART BY WHAT ONLY THAT RULE'S ZONES CARRY. Since issue
-	// #1924 a zone that deals damage carries its row's type, and Grasping Tentacles and
-	// Necrotic Ground pass their rows' types as colours. The Withered Ground patch and
+	// #1924 a zone that deals damage carries its row's type, and Grasping Tentacles
+	// passes its row's type as a colour. The Withered Ground patch and
 	// the Leech Spores cloud carry neither and are the same size, so they are counted
 	// together.
 	ACataclysmFloorHazardSource* Source = ACataclysmFloorHazardSource::Existing(World);
 	if (!TestNotNull(TEXT("the rules made the floor's hazard source"), Source)
 		|| !TestTrue(TEXT("the helping mushroom is not drawn in the tentacles' Void, so "
 						  "the two are told apart"),
-					 FName(Effects::FungalOvergrowthBoostDrawnAs) != FName(TEXT("Void")))
-		|| !TestTrue(TEXT("nor in the fog's Death, so those two are told apart too"),
-					 FName(Effects::FungalOvergrowthBoostDrawnAs) != FName(TEXT("Death"))))
+					 FName(Effects::FungalOvergrowthBoostDrawnAs) != FName(TEXT("Void"))))
 	{
 		return false;
 	}
@@ -11853,7 +12329,7 @@ bool FCataclysmSameArenaZonesTest::RunTest(const FString& Parameters)
 	int32 Tentacles = 0;
 	int32 Circles = 0;
 	int32 Mushrooms = 0;
-	int32 Fog = 0;
+	int32 RiseMarks = 0;
 	int32 Plain = 0;
 	for (TActorIterator<ACataclysmGroundZone> It(World); It; ++It)
 	{
@@ -11878,9 +12354,10 @@ bool FCataclysmSameArenaZonesTest::RunTest(const FString& Parameters)
 		{
 			++Tentacles;
 		}
-		else if (It->DrawnAsType == FName(TEXT("Death")))
+		else if (It->DrawnAsType == FName(TEXT("Death"))
+				 && FMath::IsNearlyEqual(It->RadiusCm, Effects::GraveTideRiseMarkRadiusCm))
 		{
-			++Fog;
+			++RiseMarks;
 		}
 		else if (It->DrawnAsType == FName(Effects::FungalOvergrowthBoostDrawnAs))
 		{
@@ -11897,8 +12374,8 @@ bool FCataclysmSameArenaZonesTest::RunTest(const FString& Parameters)
 	}
 	const FString Found = FString::Printf(
 		TEXT("%d patches, %d craters, %d wells, %d tentacles, %d circles, %d mushrooms, "
-			 "%d patches of fog and %d plain zones"),
-		Patches, Craters, Wells, Tentacles, Circles, Mushrooms, Fog, Plain);
+			 "%d rise marks and %d plain zones"),
+		Patches, Craters, Wells, Tentacles, Circles, Mushrooms, RiseMarks, Plain);
 	AddInfo(FString::Printf(TEXT("the rules placed %s"), *Found));
 	if (!TestTrue(FString::Printf(TEXT("Infernal Rain placed a patch: %s"), *Found),
 				  Patches > 0)
@@ -11914,14 +12391,20 @@ bool FCataclysmSameArenaZonesTest::RunTest(const FString& Parameters)
 					  Circles, 1)
 		|| !TestTrue(FString::Printf(TEXT("Fungal Overgrowth placed a mushroom: %s"), *Found),
 					 Mushrooms > 0)
-		|| !TestTrue(FString::Printf(TEXT("Necrotic Ground placed a patch of fog: %s"),
-									 *Found),
-					 Fog > 0)
+		|| !TestTrue(FString::Printf(TEXT("Grave Tide marked its rising creatures: %s"), *Found),
+					 RiseMarks > 0)
 		|| !TestEqual(FString::Printf(TEXT("the death left a Withered Ground patch and a "
 										   "Leech Spores cloud: %s"), *Found),
 					  Plain, 2)
 		|| !TestTrue(TEXT("and the control is not the rules'"),
 					 Control->GetOwner() != Source))
+	{
+		return false;
+	}
+
+	// AND NECROTIC GROUND DREW ITS FOG, WHICH IS NO ZONE. Issue #3026.
+	const TWeakObjectPtr<UExponentialHeightFogComponent> LastWavesFog = Mode->NecroticGroundFogNow();
+	if (!TestTrue(TEXT("Necrotic Ground drew its fog"), LastWavesFog.IsValid()))
 	{
 		return false;
 	}
@@ -11947,6 +12430,8 @@ bool FCataclysmSameArenaZonesTest::RunTest(const FString& Parameters)
 								   "%d of %d"), Remaining, RuleZones.Num()),
 			  Remaining, 0);
 	TestTrue(TEXT("and the zone a creature placed is still there"), Control.IsValid());
+	TestFalse(TEXT("and the fog the last wave drew is gone"), LastWavesFog.IsValid());
+	TestNull(TEXT("so the wave holds no fog until its own first beat"), Mode->NecroticGroundFogNow());
 
 	// AND RAVENOUS HOARD'S GROWTH IS GONE FROM THE CREATURE THAT LIVED THROUGH THE
 	// CHANGE, with the panel's count back to nothing.
@@ -11972,125 +12457,56 @@ bool FCataclysmSameArenaZonesTest::RunTest(const FString& Parameters)
 }
 
 // ---------------------------------------------------------------------------
-// Necrotic Ground. Issues #1820 and #41
+// Necrotic Ground. Issues #1820, #41 and #3026
 // ---------------------------------------------------------------------------
 
 namespace CataclysmDungeonModifierEffectsTest
 {
-	/** Every live ground zone in the world, as the zones themselves. */
-	TArray<ACataclysmGroundZone*> LiveZonesIn(UWorld* World)
+	/**
+	 * How many height fogs stand in `World`, registered and not destroyed. Issue #3026: Necrotic Ground draws one over
+	 * the whole floor. COUNTED IN THE WORLD AND NOT ASKED OF THE GAME MODE, so a second fog, or one a floor change left
+	 * behind, is seen even when the game mode has forgotten it.
+	 */
+	int32 FogsIn(const UWorld* World)
 	{
-		TArray<ACataclysmGroundZone*> Found;
-		for (TActorIterator<ACataclysmGroundZone> It(World); It; ++It)
+		int32 Count = 0;
+		for (TObjectIterator<UExponentialHeightFogComponent> It; It; ++It)
 		{
-			if (IsValid(*It))
+			if (IsValid(*It) && It->IsRegistered() && It->GetWorld() == World)
 			{
-				Found.Add(*It);
+				++Count;
 			}
 		}
-		return Found;
+		return Count;
 	}
 
 	/**
-	 * The zone that is in `After` and was not in `Before`, or null. TOLD APART BY WHICH ZONE IT IS. Issue #2251.
-	 *
-	 * THE FOG TEST USED TO TELL IT APART BY WHERE IT IS, and failed once in a whole-suite run: a later patch is put
-	 * one patch-width from a random earlier patch at a random angle, the engine's random draw has 32,768 values on
-	 * this platform, and nothing stops a patch landing exactly on an earlier one. A patch there is still a new patch.
+	 * What the floor panel says for Necrotic Ground, built from the rule's figures. Issue #3026. The words are pinned
+	 * by `tools/tests/test_dungeon_modifier_rules_are_the_rows.py`, the figures by the rule library: the regeneration
+	 * is read from its constant because the owner is being asked whether ten stands.
 	 */
-	ACataclysmGroundZone* TheZoneThatIsNew(const TArray<ACataclysmGroundZone*>& Before,
-										   const TArray<ACataclysmGroundZone*>& After)
+	FString NecroticFogPanelLine()
 	{
-		for (ACataclysmGroundZone* Zone : After)
-		{
-			if (!Before.Contains(Zone))
-			{
-				return Zone;
-			}
-		}
-		return nullptr;
-	}
-
-	/** THE OLD WAY, kept for the test that shows what was wrong with it: whether any centre in `After` is new. */
-	bool ACentreIsNew(const TArray<ACataclysmGroundZone*>& Before, const TArray<ACataclysmGroundZone*>& After)
-	{
-		for (const ACataclysmGroundZone* Zone : After)
-		{
-			const FVector Centre = Zone->GetActorLocation();
-			if (!Before.ContainsByPredicate([&Centre](const ACataclysmGroundZone* Old)
-				{
-					return Old->GetActorLocation().Equals(Centre, 0.01);
-				}))
-			{
-				return true;
-			}
-		}
-		return false;
+		using Effects = UCataclysmDungeonModifierEffects;
+		return FString::Printf(
+			TEXT("Necrotic fog: your healing -%g%%, you take %g%% of max health a second; enemies regain %g%% a second"),
+			Effects::NecroticGroundHealingLessPercent, Effects::NecroticGroundPercentPerSecond,
+			Effects::NecroticGroundCreatureRegenPercentPerSecond);
 	}
 }
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmNewPatchOnAnOldOneTest,
-	"Cataclysm.DungeonModifierEffects.ANewPatchExactlyOnAnOldOneIsStillToldApartFromIt",
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmNecroticFogDrawnTest,
+	"Cataclysm.DungeonModifierEffects.TheWholeFloorIsOneFogTheFloorOwnsFromItsFirstBeatAndAFloorWithoutTheRowHasNone",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
-bool FCataclysmNewPatchOnAnOldOneTest::RunTest(const FString& Parameters)
+bool FCataclysmNecroticFogDrawnTest::RunTest(const FString& Parameters)
 {
 	using namespace CataclysmDungeonModifierEffectsTest;
 	using Effects = UCataclysmDungeonModifierEffects;
 
-	// THE CASE THE FOG TEST MET ONCE, MADE BY HAND SO IT HAPPENS EVERY TIME. Issue #2251. Two patches a patch-width
-	// apart, then a third put exactly on the first, which is what a repeated pick and a repeated angle give.
-	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
-	if (!TestNotNull(TEXT("a test world was created"), World))
-	{
-		return false;
-	}
-	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
-	ACataclysmFloorHazardSource* Source = ACataclysmFloorHazardSource::ForFloor(World);
-	if (!TestNotNull(TEXT("set-up: the floor's hazard source"), Source))
-	{
-		return false;
-	}
-	const auto APatchAt = [Source](const FVector& Where)
-	{
-		return ACataclysmGroundZone::SpawnForTheFloor(Source, Where, Where, Effects::NecroticGroundPatchRadiusCm, 0.0f);
-	};
-	const FVector Here(0.0, 0.0, 0.0);
-	ACataclysmGroundZone* First = APatchAt(Here);
-	ACataclysmGroundZone* Second = APatchAt(Here + FVector(Effects::NecroticGroundSpreadCm, 0.0, 0.0));
-	if (!TestNotNull(TEXT("set-up: a first patch"), First) || !TestNotNull(TEXT("set-up: a second"), Second))
-	{
-		return false;
-	}
-	const TArray<ACataclysmGroundZone*> Before = LiveZonesIn(World);
-	ACataclysmGroundZone* OnTheFirst = APatchAt(Here);
-	const TArray<ACataclysmGroundZone*> After = LiveZonesIn(World);
-	if (!TestNotNull(TEXT("set-up: a third patch exactly on the first"), OnTheFirst)
-		|| !TestEqual(TEXT("set-up: three patches"), After.Num(), 3))
-	{
-		return false;
-	}
-
-	// BY WHERE IT IS, IT CANNOT BE TOLD APART: this is the assertion that failed.
-	TestFalse(TEXT("control: no centre is new, so the old way finds no new patch"), ACentreIsNew(Before, After));
-	// BY WHICH ZONE IT IS, IT CAN.
-	TestTrue(TEXT("the zone that is new is the third"), TheZoneThatIsNew(Before, After) == OnTheFirst);
-	TestNull(TEXT("and with nothing added there is none"), TheZoneThatIsNew(After, After));
-	return true;
-}
-
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmNecroticSpreadTest,
-	"Cataclysm.DungeonModifierEffects.TheFogSpreadsOnItsCadenceFromPatchToPatchUpToItsCap",
-	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
-
-bool FCataclysmNecroticSpreadTest::RunTest(const FString& Parameters)
-{
-	using namespace CataclysmDungeonModifierEffectsTest;
-	using Effects = UCataclysmDungeonModifierEffects;
-
-	// "COVERED IN A SPREADING NECROTIC FOG", AS RULED: the first patch one cadence in,
-	// near the player but not on them; every later one touching a patch already there;
-	// twelve at most, each lasting the floor.
+	// ISSUE #3026, THE OWNER: "The entire floor should be covered in a necrotic fog, not some random spots here and
+	// there at the start." So one fog the floor owns, drawn on the floor's first beat, low and thick and in Death's
+	// colour, and no ground zone at all; and none on a floor without the row.
 	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
 	if (!TestNotNull(TEXT("a test world was created"), World))
 	{
@@ -12109,82 +12525,153 @@ bool FCataclysmNecroticSpreadTest::RunTest(const FString& Parameters)
 
 	Mode->DungeonModifiers = {NecroticGround};
 	Mode->FloorNumber = 1;
-	if (!TestNotNull(TEXT("the floor was built"), Mode->BuildFloor()))
+	if (!TestNotNull(TEXT("the floor was built"), Mode->BuildFloor())
+		|| !TestTrue(TEXT("and it carries the fog"), Mode->FloorBrief.Modifiers.Contains(NecroticGround)))
 	{
 		return false;
 	}
 
-	const FVector Feet = Player.Character->GetActorLocation();
-	Beat(Mode, BeatsFor(Effects::NecroticGroundSecondsBetweenPatches) - 1);
-	TestEqual(TEXT("no fog a beat short of one cadence"), ZonesOnTheFloor(World), 0);
+	TestEqual(TEXT("no fog before the floor's first beat"), FogsIn(World), 0);
 	Beat(Mode, 1);
-	ACataclysmGroundZone* First = TheOnlyCircle(World);
-	if (!TestNotNull(TEXT("one patch on the cadence"), First))
+	UExponentialHeightFogComponent* Fog = Mode->NecroticGroundFogNow();
+	if (!TestNotNull(TEXT("the first beat drew the fog"), Fog))
 	{
 		return false;
 	}
-	const double FirstAway = FVector::Dist2D(First->GetActorLocation(), Feet);
-	TestFalse(TEXT("the first patch is not on the player"), First->Covers(Feet));
-	TestTrue(FString::Printf(TEXT("and it is near them: %.1f cm of %.1f"), FirstAway,
-							 Effects::NecroticGroundFirstPatchWithinCm),
-			 FirstAway <= Effects::NecroticGroundFirstPatchWithinCm + 0.5);
-	TestEqual(TEXT("a patch is as wide as the figure says"), First->RadiusCm,
-			  Effects::NecroticGroundPatchRadiusCm, 0.01f);
-	TestTrue(TEXT("and lasts the floor"), First->bLastsTheFloor);
-	TestEqual(TEXT("and carries no damage of its own"), First->DamagePerTick, 0.0f, 0.001f);
-	TestEqual(TEXT("and is drawn in Death's colours"), First->DrawnAsType,
-			  FName(TEXT("Death")));
-
-	// EACH LATER PATCH IS ONE PATCH-WIDTH FROM A PATCH ALREADY THERE, which is what
-	// "touching" means for two circles of one size. THE WIDTH IS READ OFF THE PATCH
-	// AND NOT OFF `NecroticGroundSpreadCm`, so a spread that stopped meaning touching
-	// fails here rather than agreeing with itself.
-	const double Touching = 2.0 * First->RadiusCm;
-	TArray<ACataclysmGroundZone*> Before = LiveZonesIn(World);
-	for (int32 Expected = 2; Expected <= Effects::NecroticGroundMostPatches; ++Expected)
+	TestEqual(TEXT("one fog in the world, the floor's"), FogsIn(World), 1);
+	TestTrue(TEXT("and the floor owns it"), Fog->GetOwner() == Mode);
+	TestEqual(TEXT("thick at the floor"), Fog->FogDensity, Effects::NecroticGroundFogDensity, 0.0001f);
+	TestEqual(TEXT("thinning as it rises"), Fog->FogHeightFalloff, Effects::NecroticGroundFogHeightFalloff, 0.0001f);
+	TestEqual(TEXT("hiding at most its share"), Fog->FogMaxOpacity, Effects::NecroticGroundFogMostOpacity, 0.0001f);
+	TestTrue(FString::Printf(TEXT("its base is under the player's centre, at their feet: %.1f against %.1f"),
+							 Fog->GetComponentLocation().Z, Player.Character->GetActorLocation().Z),
+			 Fog->GetComponentLocation().Z < Player.Character->GetActorLocation().Z);
+	FLinearColor Primary;
+	FLinearColor Secondary;
+	if (TestTrue(TEXT("Death has a row in DT_ElementVisuals"),
+				 UCataclysmElementVisuals::ColoursFor(FName(TEXT("Death")), Primary, Secondary)))
 	{
-		Beat(Mode, BeatsFor(Effects::NecroticGroundSecondsBetweenPatches));
-		const TArray<ACataclysmGroundZone*> After = LiveZonesIn(World);
-		if (!TestEqual(FString::Printf(TEXT("patch %d appeared on its cadence"), Expected),
-					   After.Num(), Expected))
-		{
-			return false;
-		}
-		// TOLD APART BY WHICH ZONE IT IS AND NOT BY WHERE IT IS. Issue #2251: a new patch can land exactly on an
-		// old one, and comparing centres then found no new patch. The test above makes that case by hand.
-		const ACataclysmGroundZone* Newest = TheZoneThatIsNew(Before, After);
-		if (!TestNotNull(TEXT("the new patch is told apart from the old"), Newest))
-		{
-			return false;
-		}
-		double ClosestToTouching = TNumericLimits<double>::Max();
-		for (const ACataclysmGroundZone* Old : Before)
-		{
-			ClosestToTouching = FMath::Min(ClosestToTouching,
-				FMath::Abs(FVector::Dist2D(Old->GetActorLocation(), Newest->GetActorLocation()) - Touching));
-		}
-		TestTrue(FString::Printf(TEXT("patch %d touches one already there: %.3f cm off "
-									  "one patch-width"), Expected, ClosestToTouching),
-				 ClosestToTouching < 0.5);
-		Before = After;
+		TestTrue(FString::Printf(TEXT("the fog is tinted Death's primary colour: %s against %s"),
+								 *Fog->FogInscatteringLuminance.ToString(), *Primary.ToString()),
+				 Fog->FogInscatteringLuminance.Equals(Primary, 0.0001f));
 	}
 
-	Beat(Mode, BeatsFor(Effects::NecroticGroundSecondsBetweenPatches) * 3);
-	TestEqual(TEXT("and the fog stops at its cap"), ZonesOnTheFloor(World),
-			  Effects::NecroticGroundMostPatches);
+	// FIFTEEN SECONDS, THREE OF THE OLD CADENCE'S PATCHES: still the one fog, and no ground zone at all.
+	Beat(Mode, BeatsFor(15.0f));
+	TestEqual(TEXT("still one fog fifteen seconds on"), FogsIn(World), 1);
+	TestTrue(TEXT("and the same one"), Mode->NecroticGroundFogNow() == Fog);
+	TestEqual(TEXT("and the rule put down no ground zone: the fog is not patches"), ZonesOnTheFloor(World), 0);
 
-	TMap<FName, FString> Counting = Mode->LiveCountsForTheFloor();
+	// THE PANEL SAYS WHAT THE FOG DOES TO EACH SIDE AND COUNTS NOTHING; it said "N of 12" while the fog was patches.
+	const TMap<FName, FString> Counting = Mode->LiveCountsForTheFloor();
 	const FString* Line = Counting.Find(NecroticGround);
-	TestEqual(TEXT("the floor panel counts the patches"),
-			  Line ? *Line : FString(TEXT("no line")),
-			  FString::Printf(TEXT("%d of %d"), Effects::NecroticGroundMostPatches,
-							  Effects::NecroticGroundMostPatches));
+	TestEqual(TEXT("the floor panel's line"), Line ? *Line : FString(TEXT("no line")), NecroticFogPanelLine());
 
+	// A FLOOR WITHOUT THE ROW HAS NO FOG, on arriving and after its beats.
+	const TWeakObjectPtr<UExponentialHeightFogComponent> FirstFloorsFog = Fog;
+	Mode->DungeonModifiers = {RavenousHoard};
+	if (!TestTrue(TEXT("the second floor was reached"), Mode->GoToFloor(2))
+		|| !TestFalse(TEXT("and it does not carry the fog"), Mode->FloorBrief.Modifiers.Contains(NecroticGround)))
+	{
+		return false;
+	}
+	TestFalse(TEXT("the first floor's fog is gone on arriving"), FirstFloorsFog.IsValid());
+	Beat(Mode, BeatsFor(Effects::NecroticGroundSecondsBetweenBurns) + 1);
+	TestEqual(TEXT("and no fog stands on a floor without the row"), FogsIn(World), 0);
+	TestNull(TEXT("and the floor holds none"), Mode->NecroticGroundFogNow());
+	TestFalse(TEXT("and the panel has no fog line"), Mode->LiveCountsForTheFloor().Contains(NecroticGround));
+
+	// AND A LATER FLOOR WITH THE ROW DRAWS ONE AGAIN: ONE, AND NOT A SECOND.
+	Mode->DungeonModifiers = {NecroticGround};
+	if (!TestTrue(TEXT("the third floor was reached"), Mode->GoToFloor(3))
+		|| !TestTrue(TEXT("and it carries the fog"), Mode->FloorBrief.Modifiers.Contains(NecroticGround)))
+	{
+		return false;
+	}
+	Beat(Mode, 1);
+	TestEqual(TEXT("a floor with the row again holds one fog"), FogsIn(World), 1);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmNecroticFirstBeatTest,
+	"Cataclysm.DungeonModifierEffects.APlayerFiftyMetresFromTheStartIsCutAndBurnedOnTheFirstBeatAndAgainAtOneSecond",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmNecroticFirstBeatTest::RunTest(const FString& Parameters)
+{
+	using namespace CataclysmDungeonModifierEffectsTest;
+	using Effects = UCataclysmDungeonModifierEffects;
+	using Vital = UCataclysmVitalAttributeSet;
+
+	// "THE PLAYER ALWAYS HAS THE HEALING CUT AND THE 1%-A-SECOND BURN", ruled for issue #3026. Fifty metres from where
+	// the floor put them, where none of the old patches could reach on the first beat: the first patch came five
+	// seconds in, within twelve metres of the player.
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a test world was created"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+
+	ACataclysmDungeonGameMode* Mode = World->SpawnActor<ACataclysmDungeonGameMode>();
+	const FPossessedPlayer Player(World);
+	if (!TestNotNull(TEXT("the dungeon game mode spawned"), Mode)
+		|| !TestTrue(TEXT("a possessed player with an ability system"),
+					 Player.IsUsable()))
+	{
+		return false;
+	}
+
+	Mode->DungeonModifiers = {NecroticGround};
+	Mode->FloorNumber = 1;
+	if (!TestNotNull(TEXT("the floor was built"), Mode->BuildFloor())
+		|| !TestTrue(TEXT("and it carries the fog"), Mode->FloorBrief.Modifiers.Contains(NecroticGround)))
+	{
+		return false;
+	}
+
+	const FVector Start = Player.Character->GetActorLocation();
+	Player.Character->SetActorLocation(Start + FVector(5000.0f, 0.0f, 0.0f));
+	if (!TestEqual(TEXT("set-up: fifty metres from the start"),
+				   FVector::Dist2D(Player.Character->GetActorLocation(), Start), 5000.0, 1.0))
+	{
+		return false;
+	}
+	const auto Reduction = [&Player]()
+	{
+		return Player.Read(Vital::GetHealingReceivedReductionAttribute());
+	};
+	const FGameplayAttribute Health = Vital::GetHealthAttribute();
+	TestEqual(TEXT("nothing cut before the first beat"), Reduction(), 0.0f, 0.01f);
+	const float BeforeTheFirst = Player.Read(Health);
+
+	Beat(Mode, 1);
+	TestEqual(TEXT("the first beat cuts healing received by the row's figure"), Reduction(),
+			  Effects::NecroticGroundHealingLessPercent, 0.01f);
+	TestTrue(FString::Printf(TEXT("and the first beat burns: %.2f to %.2f"), BeforeTheFirst, Player.Read(Health)),
+			 Player.Read(Health) < BeforeTheFirst - 0.01f);
+
+	// THE NEXT BURN A SECOND LATER AND NOT BEFORE. Measured at a hundred thousand maximum health, written after the
+	// first beat because the cut works the player's stats out again.
+	if (!GiveThePlayerHealthForTypedDamage(*this, Player))
+	{
+		return false;
+	}
+	const float Full = Player.Read(Health);
+	Beat(Mode, BeatsFor(Effects::NecroticGroundSecondsBetweenBurns) - 1);
+	TestEqual(TEXT("no burn in the rest of the first second"), Player.Read(Health), Full, 0.01f);
+	Beat(Mode, 1);
+	const float Lost = Full - Player.Read(Health);
+	const float OneBurn = Effects::NecroticGroundBurn(HealthForTypedDamage);
+	TestTrue(FString::Printf(TEXT("at one second the fog burns again: %.1f, one burn being %.1f before defences"),
+							 Lost, OneBurn),
+			 Lost > 1.0f && Lost <= OneBurn + 0.5f);
+	TestEqual(TEXT("and the cut still stands"), Reduction(), Effects::NecroticGroundHealingLessPercent, 0.01f);
 	return true;
 }
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmNecroticHealingTest,
-	"Cataclysm.DungeonModifierEffects.StandingInTheFogCutsHealingReceivedByHalfAndLeavingRestoresIt",
+	"Cataclysm.DungeonModifierEffects.TheFogsHealingCutAddsToDeathsEmbraceAndAFloorWithoutTheRowCutsNothing",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
 bool FCataclysmNecroticHealingTest::RunTest(const FString& Parameters)
@@ -12193,9 +12680,9 @@ bool FCataclysmNecroticHealingTest::RunTest(const FString& Parameters)
 	using Effects = UCataclysmDungeonModifierEffects;
 	using Vital = UCataclysmVitalAttributeSet;
 
-	// "REDUCES YOUR HEALING EFFECTIVENESS BY 50% WHILE STANDING IN IT", read as the amount
-	// of health restored, which is what `HealingReceivedReduction` holds. Then, on a
-	// floor carrying Death's Embrace as well, the two add, as ruled.
+	// "REDUCES YOUR HEALING EFFECTIVENESS BY 50%", read as the amount of health restored, which is what
+	// `HealingReceivedReduction` holds. On a floor carrying Death's Embrace as well the two add, as ruled; on the next
+	// floor, carrying the Embrace alone, the fog's share is gone and the Embrace's stays.
 	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
 	if (!TestNotNull(TEXT("a test world was created"), World))
 	{
@@ -12212,68 +12699,39 @@ bool FCataclysmNecroticHealingTest::RunTest(const FString& Parameters)
 		return false;
 	}
 
-	Mode->DungeonModifiers = {NecroticGround};
+	Mode->DungeonModifiers = {NecroticGround, DeathsEmbrace};
 	Mode->FloorNumber = 1;
-	if (!TestNotNull(TEXT("the floor was built"), Mode->BuildFloor()))
+	if (!TestNotNull(TEXT("the floor was built"), Mode->BuildFloor())
+		|| !TestTrue(TEXT("and it carries the fog"), Mode->FloorBrief.Modifiers.Contains(NecroticGround))
+		|| !TestTrue(TEXT("and Death's Embrace"), Mode->FloorBrief.Modifiers.Contains(DeathsEmbrace)))
 	{
 		return false;
 	}
-
 	const auto Reduction = [&Player]()
 	{
 		return Player.Read(Vital::GetHealingReceivedReductionAttribute());
 	};
-	TestEqual(TEXT("nothing cut before the fog"), Reduction(), 0.0f, 0.01f);
 
-	Beat(Mode, BeatsFor(Effects::NecroticGroundSecondsBetweenPatches));
-	ACataclysmGroundZone* Patch = TheOnlyCircle(World);
-	if (!TestNotNull(TEXT("one patch on the cadence"), Patch))
-	{
-		return false;
-	}
-	TestEqual(TEXT("nothing cut while the player stands outside it"), Reduction(), 0.0f,
-			  0.01f);
+	// ONE EMBRACE STACK IS TEN SECONDS ON THE FLOOR.
+	Beat(Mode, BeatsFor(Effects::DeathsEmbraceSecondsPerStack));
+	TestEqual(FString::Printf(TEXT("in the fog at one Embrace stack the two add: %.1f"), Reduction()),
+			  Reduction(), Effects::DeathsEmbracePercentPerStack + Effects::NecroticGroundHealingLessPercent, 0.01f);
 
-	Player.Character->SetActorLocation(Patch->GetActorLocation());
-	Beat(Mode, 1);
-	TestEqual(TEXT("standing in the fog cuts healing received by the row's 50"),
-			  Reduction(), Effects::NecroticGroundHealingLessPercent, 0.01f);
-
-	Player.Character->SetActorLocation(
-		Patch->GetActorLocation() + FVector(20000.0f, 0.0f, 0.0f));
-	Beat(Mode, 1);
-	TestEqual(TEXT("and leaving the fog puts it back"), Reduction(), 0.0f, 0.01f);
-
-	// WITH DEATH'S EMBRACE: one stack is ten seconds on the floor, by which time the fog
-	// has spread to a second patch.
-	Mode->DungeonModifiers = {NecroticGround, DeathsEmbrace};
+	Mode->DungeonModifiers = {DeathsEmbrace};
 	if (!TestTrue(TEXT("the next floor was reached"), Mode->GoToFloor(2))
-		|| !TestTrue(TEXT("and it carries the fog"),
-					 Mode->FloorBrief.Modifiers.Contains(NecroticGround))
-		|| !TestTrue(TEXT("and Death's Embrace"),
-					 Mode->FloorBrief.Modifiers.Contains(DeathsEmbrace)))
+		|| !TestFalse(TEXT("and it does not carry the fog"), Mode->FloorBrief.Modifiers.Contains(NecroticGround))
+		|| !TestTrue(TEXT("and it carries Death's Embrace"), Mode->FloorBrief.Modifiers.Contains(DeathsEmbrace)))
 	{
 		return false;
 	}
 	Beat(Mode, BeatsFor(Effects::DeathsEmbraceSecondsPerStack));
-	ACataclysmGroundZone* Next = AnyZone(World);
-	if (!TestNotNull(TEXT("the next floor has fog"), Next))
-	{
-		return false;
-	}
-	Player.Character->SetActorLocation(Next->GetActorLocation());
-	Beat(Mode, 1);
-	TestEqual(FString::Printf(TEXT("in the fog at one Embrace stack the two add: %.1f"),
-							  Reduction()),
-			  Reduction(),
-			  Effects::DeathsEmbracePercentPerStack + Effects::NecroticGroundHealingLessPercent,
-			  0.01f);
-
+	TestEqual(FString::Printf(TEXT("without the row only the Embrace cuts: %.1f"), Reduction()),
+			  Reduction(), Effects::DeathsEmbracePercentPerStack, 0.01f);
 	return true;
 }
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmNecroticRegenTest,
-	"Cataclysm.DungeonModifierEffects.ACreatureInTheFogRegainsATenthOfItsMaximumHealthASecondAndOneOutsideDoesNot",
+	"Cataclysm.DungeonModifierEffects.EveryCreatureNearOrFarRegainsATenthOfItsMaximumHealthASecondFromTheFirstBeat",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
 bool FCataclysmNecroticRegenTest::RunTest(const FString& Parameters)
@@ -12282,8 +12740,9 @@ bool FCataclysmNecroticRegenTest::RunTest(const FString& Parameters)
 	using Effects = UCataclysmDungeonModifierEffects;
 	using Vital = UCataclysmVitalAttributeSet;
 
-	// "ENEMIES STANDING IN THE FOG REGEN THEIR HEALTH AT 10%/S": a tenth of the creature's
-	// own maximum a second, and nothing for one standing elsewhere on the floor.
+	// "ENEMIES STANDING IN THE FOG REGEN THEIR HEALTH AT 10%/S", and since issue #3026 the fog is the whole floor: a
+	// creature three metres from the player and one two hundred metres away each regain a tenth of their own maximum
+	// in the floor's first second. Until then only a creature a patch covered did.
 	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
 	if (!TestNotNull(TEXT("a test world was created"), World))
 	{
@@ -12302,49 +12761,34 @@ bool FCataclysmNecroticRegenTest::RunTest(const FString& Parameters)
 
 	Mode->DungeonModifiers = {NecroticGround};
 	Mode->FloorNumber = 1;
-	if (!TestNotNull(TEXT("the floor was built"), Mode->BuildFloor()))
+	if (!TestNotNull(TEXT("the floor was built"), Mode->BuildFloor())
+		|| !TestTrue(TEXT("and it carries the fog"), Mode->FloorBrief.Modifiers.Contains(NecroticGround)))
 	{
 		return false;
 	}
 
-	Beat(Mode, BeatsFor(Effects::NecroticGroundSecondsBetweenPatches));
-	ACataclysmGroundZone* Patch = TheOnlyCircle(World);
-	if (!TestNotNull(TEXT("one patch on the cadence"), Patch))
+	const FVector Feet = Player.Character->GetActorLocation();
+	ACataclysmEnemyCharacter* Near = SpawnCreatureWithHealth(World, Feet + FVector(300.0f, 0.0f, 0.0f), 1000.0f);
+	ACataclysmEnemyCharacter* Far = SpawnCreatureWithHealth(World, Feet + FVector(20000.0f, 0.0f, 0.0f), 1000.0f);
+	if (!TestNotNull(TEXT("a creature near the player"), Near) || !TestNotNull(TEXT("and one far away"), Far))
 	{
 		return false;
 	}
-	const FVector Centre = Patch->GetActorLocation();
-
-	ACataclysmEnemyCharacter* Inside = SpawnCreatureWithHealth(World, Centre, 1000.0f);
-	ACataclysmEnemyCharacter* Outside =
-		SpawnCreatureWithHealth(World, Centre + FVector(20000.0f, 0.0f, 0.0f), 1000.0f);
-	if (!TestNotNull(TEXT("a creature stands in the fog"), Inside)
-		|| !TestNotNull(TEXT("and one far from it"), Outside))
+	for (ACataclysmEnemyCharacter* Creature : {Near, Far})
 	{
-		return false;
+		Creature->GetAbilitySystemComponent()->SetNumericAttributeBase(Vital::GetHealthAttribute(), 500.0f);
 	}
-	for (ACataclysmEnemyCharacter* Creature : {Inside, Outside})
-	{
-		Creature->GetAbilitySystemComponent()->SetNumericAttributeBase(
-			Vital::GetHealthAttribute(), 500.0f);
-	}
-	if (!TestEqual(TEXT("the creature in the fog is at half health"), HealthOf(Inside),
-				   500.0f, 0.01f)
-		|| !TestEqual(TEXT("and so is the one outside"), HealthOf(Outside), 500.0f, 0.01f))
+	if (!TestEqual(TEXT("set-up: the near creature is at half health"), HealthOf(Near), 500.0f, 0.01f)
+		|| !TestEqual(TEXT("set-up: and so is the far one"), HealthOf(Far), 500.0f, 0.01f))
 	{
 		return false;
 	}
 
-	// ONE SECOND, AND NO NEW PATCH IN IT: the next is a whole cadence away.
 	Beat(Mode, BeatsFor(1.0f));
-	const float Expected =
-		500.0f + 1000.0f * Effects::NecroticGroundCreatureRegenPercentPerSecond / 100.0f;
-	TestEqual(FString::Printf(TEXT("the creature in the fog regained a tenth in a second: "
-								   "%.1f"), HealthOf(Inside)),
-			  HealthOf(Inside), Expected, 0.5f);
-	TestEqual(TEXT("and the creature outside regained nothing"), HealthOf(Outside), 500.0f,
-			  0.01f);
-
+	const float Expected = 500.0f + 1000.0f * Effects::NecroticGroundCreatureRegenPercentPerSecond / 100.0f;
+	TestEqual(FString::Printf(TEXT("the near creature regained a tenth in a second: %.1f"), HealthOf(Near)),
+			  HealthOf(Near), Expected, 0.5f);
+	TestEqual(FString::Printf(TEXT("and so did the far one: %.1f"), HealthOf(Far)), HealthOf(Far), Expected, 0.5f);
 	return true;
 }
 
@@ -12357,10 +12801,9 @@ bool FCataclysmNecroticBurnTest::RunTest(const FString& Parameters)
 	using namespace CataclysmDungeonModifierEffectsTest;
 	using Effects = UCataclysmDungeonModifierEffects;
 	using Resist = UCataclysmResistanceAttributeSet;
-	using Vital = UCataclysmVitalAttributeSet;
 
-	// THE BURN: once a second for a player in the fog, Death damage, and ONCE however many
-	// patches cover the player, which is why the rule deals it rather than each patch.
+	// THE BURN: once a second, Death damage, so Death resistance meets it and Void resistance does not. Since issue
+	// #3026 the player is always in the fog, so no step into it comes first.
 	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
 	if (!TestNotNull(TEXT("a test world was created"), World))
 	{
@@ -12379,24 +12822,14 @@ bool FCataclysmNecroticBurnTest::RunTest(const FString& Parameters)
 
 	Mode->DungeonModifiers = {NecroticGround};
 	Mode->FloorNumber = 1;
-	if (!TestNotNull(TEXT("the floor was built"), Mode->BuildFloor()))
+	if (!TestNotNull(TEXT("the floor was built"), Mode->BuildFloor())
+		|| !TestTrue(TEXT("and it carries the fog"), Mode->FloorBrief.Modifiers.Contains(NecroticGround)))
 	{
 		return false;
 	}
 
-	Beat(Mode, BeatsFor(Effects::NecroticGroundSecondsBetweenPatches));
-	ACataclysmGroundZone* First = TheOnlyCircle(World);
-	if (!TestNotNull(TEXT("one patch on the cadence"), First))
-	{
-		return false;
-	}
-	const FVector InFog = First->GetActorLocation();
-	Player.Character->SetActorLocation(InFog);
-	const FVector Feet = Player.Character->GetActorLocation();
-
-	// INTO THE FOG FIRST, AND ONE BEAT FOR ITS HEALING CUT. Entering works the player's
-	// stats out again, which would put back a maximum health or a resistance written
-	// before it; staying in the fog changes nothing, so nothing is worked out again.
+	// THE FIRST BEAT FIRST, FOR ITS HEALING CUT, which works the player's stats out again and would put back a maximum
+	// health or a resistance written before it. It also burns once; each measured second below holds one burn.
 	Beat(Mode, 1);
 	if (!GiveThePlayerHealthForTypedDamage(*this, Player))
 	{
@@ -12428,51 +12861,6 @@ bool FCataclysmNecroticBurnTest::RunTest(const FString& Parameters)
 	TestTrue(FString::Printf(TEXT("and a second costs one burn at most: %.1f of %.1f"),
 							 LostWithVoid.GetValue(), OneBurn),
 			 LostWithVoid.GetValue() <= OneBurn + 0.5f);
-
-	// TWO PATCHES ON THE PLAYER. The rule places the second; the test moves it onto the
-	// player. BOTH ENDS MOVE: a patch covers the segment from its location to `FarEnd`, and
-	// a circle's far end is its own centre, so moving the actor alone would stretch it.
-	for (int32 Waited = 0; Waited <= BeatsFor(Effects::NecroticGroundSecondsBetweenPatches)
-						   && ZonesOnTheFloor(World) < 2; ++Waited)
-	{
-		Beat(Mode, 1);
-	}
-	ACataclysmGroundZone* Second = nullptr;
-	for (TActorIterator<ACataclysmGroundZone> It(World); It; ++It)
-	{
-		if (IsValid(*It) && *It != First)
-		{
-			Second = *It;
-		}
-	}
-	if (!TestNotNull(TEXT("the fog spread to a second patch"), Second))
-	{
-		return false;
-	}
-	Second->SetActorLocation(InFog);
-	Second->FarEnd = InFog;
-	if (!TestTrue(TEXT("the first patch covers the player"), First->Covers(Feet))
-		|| !TestTrue(TEXT("and so does the second"), Second->Covers(Feet)))
-	{
-		return false;
-	}
-	const float BeforeTwo = Player.Read(Vital::GetHealthAttribute());
-	OneSecondInTheFog();
-	const float LostInTwo = BeforeTwo - Player.Read(Vital::GetHealthAttribute());
-	TestEqual(FString::Printf(TEXT("two patches on the player still burn once a second: "
-								   "%.1f against one patch's %.1f"),
-							  LostInTwo, LostWithVoid.GetValue()),
-			  LostInTwo, LostWithVoid.GetValue(), 0.5f);
-
-	// AND OUTSIDE THE FOG, NOTHING. The beat after leaving takes the cut off and works the
-	// stats out again, so the measured second starts after it.
-	Player.Character->SetActorLocation(InFog + FVector(20000.0f, 0.0f, 0.0f));
-	Beat(Mode, 1);
-	const float BeforeOutside = Player.Read(Vital::GetHealthAttribute());
-	OneSecondInTheFog();
-	TestEqual(TEXT("a second outside the fog costs nothing"),
-			  Player.Read(Vital::GetHealthAttribute()), BeforeOutside, 0.01f);
-
 	return true;
 }
 
@@ -13100,9 +13488,10 @@ bool FCataclysmGraveTideCadenceTest::RunTest(const FString& Parameters)
 		return false;
 	}
 
+	// THE FIRST WAVE AT TEN SECONDS SINCE ISSUE #2990 (the owner, 2026-11-29); every one after it on the cadence.
 	const int32 BeatsPerWave = BeatsFor(Effects::GraveTideSecondsBetweenWaves);
-	Beat(Mode, BeatsPerWave - 1);
-	TestEqual(TEXT("no wave a beat short of the cadence"), CreaturesNow().Num(), 0);
+	Beat(Mode, BeatsFor(Effects::GraveTideFirstWaveSeconds) - 1);
+	TestEqual(TEXT("no wave a beat short of the first wave's ten seconds"), CreaturesNow().Num(), 0);
 
 	Beat(Mode, 1);
 	const int32 AfterFirst = CreaturesNow().Num();
@@ -13116,6 +13505,31 @@ bool FCataclysmGraveTideCadenceTest::RunTest(const FString& Parameters)
 							  AfterSecond - AfterFirst),
 			  AfterSecond - AfterFirst, Effects::GraveTideCreaturesInWave(1));
 
+	return true;
+}
+
+// THE GRID'S LINE OF SIGHT: A CELL SEES ITSELF, AND NOTHING SEES ACROSS ROCK. Issue #2990. A line from a floor cell to a
+// cell that is not floor is blocked at its end, and the cell sees itself.
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmCellSeesCellTest,
+	"Cataclysm.DungeonModifierEffects.AFloorCellSeesItselfAndNoLineCrossesRock",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmCellSeesCellTest::RunTest(const FString& Parameters)
+{
+	FCataclysmFloorPlan Plan;
+	Plan.Width = 5;
+	Plan.Height = 1;
+	Plan.Cells.Init(ECataclysmFloorCell::Floor, 5);
+	Plan.Cells[2] = ECataclysmFloorCell::Solid;
+
+	TestTrue(TEXT("a cell sees itself"), ACataclysmDungeonGameMode::CellSeesCell(Plan, FIntPoint(0, 0), FIntPoint(0, 0)));
+	TestTrue(TEXT("a cell sees its floor neighbour"),
+			 ACataclysmDungeonGameMode::CellSeesCell(Plan, FIntPoint(0, 0), FIntPoint(1, 0)));
+	TestFalse(TEXT("**no cell sees across rock**"),
+			  ACataclysmDungeonGameMode::CellSeesCell(Plan, FIntPoint(0, 0), FIntPoint(4, 0)));
+	Plan.Cells[2] = ECataclysmFloorCell::Floor;
+	TestTrue(TEXT("CONTROL: with the rock made floor, it does"),
+			 ACataclysmDungeonGameMode::CellSeesCell(Plan, FIntPoint(0, 0), FIntPoint(4, 0)));
 	return true;
 }
 
@@ -13404,7 +13818,8 @@ bool FCataclysmGraveTideBothRulesTest::RunTest(const FString& Parameters)
 	}
 
 	const int32 BeatsPerWave = BeatsFor(Effects::GraveTideSecondsBetweenWaves);
-	Beat(Mode, BeatsPerWave);
+	// THE FIRST WAVE AT TEN SECONDS SINCE ISSUE #2990, THEN THE CADENCE, so the second wave rises as the stack starts.
+	Beat(Mode, BeatsFor(Effects::GraveTideFirstWaveSeconds));
 	const TArray<ACataclysmEnemyCharacter*> First = CreaturesNow();
 	Beat(Mode, BeatsPerWave);
 
@@ -13509,7 +13924,8 @@ bool FCataclysmGraveTideFloorChangeTest::RunTest(const FString& Parameters)
 	}
 
 	const int32 BeatsPerWave = BeatsFor(Effects::GraveTideSecondsBetweenWaves);
-	Beat(Mode, BeatsPerWave * 2);
+	// THE FIRST WAVE AT TEN SECONDS SINCE ISSUE #2990, THEN ONE CADENCE: two waves, at 10 and 40 seconds.
+	Beat(Mode, BeatsFor(Effects::GraveTideFirstWaveSeconds) + BeatsPerWave);
 
 	// AND PART OF A THIRD CADENCE, SO THE CLOCK IS NOT AT ZERO WHEN THE STAIRS ARE
 	// TAKEN. A wave sets the clock to zero as it rises, so a test that stops on the beat
@@ -13549,10 +13965,11 @@ bool FCataclysmGraveTideFloorChangeTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("the panel counts no wave on the new floor"), PanelLine(),
 			  FString::Printf(TEXT("wave 0 of %d"), Effects::GraveTideMostWaves));
 
-	// AND THE CLOCK STARTS AGAIN: a beat short of the cadence puts nothing down.
+	// AND THE CLOCK STARTS AGAIN: a beat short of the new floor's first wave, ten seconds since issue #2990, puts nothing
+	// down.
 	const int32 OnArrival = CreaturesNow().Num();
-	Beat(Mode, BeatsPerWave - 1);
-	TestEqual(TEXT("a beat short of the cadence on the new floor, no wave"),
+	Beat(Mode, BeatsFor(Effects::GraveTideFirstWaveSeconds) - 1);
+	TestEqual(TEXT("a beat short of the first wave on the new floor, no wave"),
 			  CreaturesNow().Num(), OnArrival);
 	Beat(Mode, 1);
 	TestEqual(FString::Printf(TEXT("and the new floor's first wave is three: %d"),
@@ -15077,8 +15494,7 @@ bool FCataclysmDemonPrinceRiseTest::RunTest(const FString& Parameters)
 	// four of these tests failed on "the blow killed it", with the log showing over a
 	// hundred creatures in the world. What is left here is what the test spawns.
 	Mode->ClearFloorEnemies();
-	TestEqual(TEXT("a floor just built has had no prince"), PanelLine(),
-			  FString::Printf(TEXT("prince 0 of %d"), Effects::DemonPrincesPerFloor));
+	TestEqual(TEXT("a floor just built has had no prince"), PanelLine(), FString(TEXT("princes: 0 risen")));
 
 	ACataclysmEnemyCharacter* Slain =
 		SpawnImpWithHealth(World, FVector(600.0f, 0.0f, 0.0f), 100.0f);
@@ -15128,8 +15544,12 @@ bool FCataclysmDemonPrinceRiseTest::RunTest(const FString& Parameters)
 			 Mode->FloorEnemies.Contains(Risen[0]));
 	TestEqual(TEXT("the floor's list grew by one"), Mode->FloorEnemies.Num(),
 			  FloorEnemiesBefore + 1);
-	TestEqual(TEXT("and the panel counts it"), PanelLine(),
-			  FString::Printf(TEXT("prince 1 of %d"), Effects::DemonPrincesPerFloor));
+	TestEqual(TEXT("and the panel counts it"), PanelLine(), FString(TEXT("princes: 1 risen")));
+	// AND IT IS NAMED, issue #3027 (ruled 2026-12-02): the owner never noticed one, because it looked like any Imp.
+	TestTrue(TEXT("it is marked a Demon Prince"), Risen[0]->bIsADemonPrince);
+	TestEqual(TEXT("\"Demon Prince\" under its bar"), UCataclysmCombatOverlay::StatusLineFor(Risen[0]),
+			  FString(TEXT("Demon Prince")));
+	TestFalse(TEXT("CONTROL: the creature it rose from was not marked"), Slain->bIsADemonPrince);
 
 	return true;
 }
@@ -15554,16 +15974,17 @@ bool FCataclysmDemonPrinceConduitKillTest::RunTest(const FString& Parameters)
 }
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmDemonPrinceCeilingTest,
-	"Cataclysm.DungeonModifierEffects.OnlyOnePrinceAFloorHoweverManyDie",
+	"Cataclysm.DungeonModifierEffects.EveryKillTheRollPassesBringsAPrinceWithNoCeilingAFloor",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
 bool FCataclysmDemonPrinceCeilingTest::RunTest(const FString& Parameters)
 {
 	using namespace CataclysmDungeonModifierEffectsTest;
-	using Effects = UCataclysmDungeonModifierEffects;
 
-	// THE CEILING, RULED AND NOT STATED BY THE ROW: one a floor, so a floor cannot fill
-	// with them however many creatures the player kills.
+	// NO CEILING A FLOOR, as Dead Rising has none. Issue #3027, the coordinating session's ruling of 2026-12-02 on the
+	// owner's "Not sure why there would only be one of them popping out but it should be more." THIS TEST WAS
+	// `OnlyOnePrinceAFloorHoweverManyDie` until then, holding the ceiling of one this ruling removes: with the roll
+	// pinned under the chance, three kills now bring three.
 	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
 	if (!TestNotNull(TEXT("a test world was created"), World))
 	{
@@ -15632,12 +16053,87 @@ bool FCataclysmDemonPrinceCeilingTest::RunTest(const FString& Parameters)
 		Risen += LivingCreatures(World).Num() - (Before - 1);
 	}
 
-	TestEqual(FString::Printf(TEXT("three kills brought %d"), Risen), Risen,
-			  Effects::DemonPrincesPerFloor);
-	TestEqual(TEXT("and the panel says the floor has had its one"), PanelLine(),
-			  FString::Printf(TEXT("prince %d of %d"), Effects::DemonPrincesPerFloor,
-							  Effects::DemonPrincesPerFloor));
+	TestEqual(FString::Printf(TEXT("three kills brought %d"), Risen), Risen, 3);
+	TestEqual(TEXT("and the panel counts three"), PanelLine(), FString(TEXT("princes: 3 risen")));
 
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmDemonPrinceNoChainTest,
+	"Cataclysm.DungeonModifierEffects.APrincesOwnDeathBringsNoPrince",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmDemonPrinceNoChainTest::RunTest(const FString& Parameters)
+{
+	using namespace CataclysmDungeonModifierEffectsTest;
+
+	// A PRINCE'S OWN DEATH BRINGS NONE, as a creature risen under Dead Rising never rolls again. Issue #3027, ruled
+	// 2026-12-02: with no ceiling a floor, this is what keeps one prince from starting a chain. The roll stays pinned
+	// under the chance, so the prince's death would bring one if the mark did not refuse it.
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a test world was created"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+
+	ACataclysmDungeonGameMode* Mode = World->SpawnActor<ACataclysmDungeonGameMode>();
+	const FPossessedPlayer Player(World);
+	if (!TestNotNull(TEXT("the dungeon game mode spawned"), Mode)
+		|| !TestTrue(TEXT("a possessed player with an ability system"), Player.IsUsable()))
+	{
+		return false;
+	}
+	Mode->StartPlay();
+	if (!TestNotNull(TEXT("the world announces deaths"), UCataclysmCombatEvents::In(World)))
+	{
+		return false;
+	}
+	FScopedConsoleString Roll(TEXT("Cataclysm.DemonPrinceRoll"), TEXT("0"));
+	if (!TestNotNull(TEXT("the prince roll can be pinned"), Roll.Variable))
+	{
+		return false;
+	}
+	const auto PanelLine = [Mode]()
+	{
+		const TMap<FName, FString> Counting = Mode->LiveCountsForTheFloor();
+		const FString* Line = Counting.Find(DemonPrince);
+		return Line ? *Line : FString(TEXT("no line"));
+	};
+
+	Mode->DungeonModifiers = {DemonPrince};
+	Mode->FloorNumber = 1;
+	if (!TestNotNull(TEXT("the floor was built"), Mode->BuildFloor()))
+	{
+		return false;
+	}
+	// EMPTIED FOR THE REASON WRITTEN IN THE TESTS ABOVE: this test counts what its own kills bring.
+	Mode->ClearFloorEnemies();
+
+	// TWO IMPS OF 100 HEALTH, ONE MARKED AS A PRINCE BY HAND. A risen prince stands at the Herald rung and draws that
+	// rung's modifiers, some of which keep a creature from dying to one blow, so the marked creature is an ordinary
+	// Imp: the mark is the whole of what the rule reads. The unmarked one is THE CONTROL, killed first.
+	const auto KillAndCountWhatRose = [&](ACataclysmEnemyCharacter* Slain)
+	{
+		const int32 Before = LivingCreatures(World).Num();
+		UCataclysmSkillEffects::ApplyHit(Player.Character, Slain, 100000.0f);
+		return UCataclysmSkillEffects::IsDead(Slain) ? LivingCreatures(World).Num() - (Before - 1) : -1;
+	};
+	ACataclysmEnemyCharacter* Plain = SpawnImpWithHealth(World, FVector(600.0f, 0.0f, 0.0f), 100.0f);
+	ACataclysmEnemyCharacter* Prince = SpawnImpWithHealth(World, FVector(900.0f, 0.0f, 0.0f), 100.0f);
+	if (!TestTrue(TEXT("two Imps to slay"), Plain && Prince))
+	{
+		return false;
+	}
+	Prince->bIsADemonPrince = true;
+
+	const int32 FromThePlain = KillAndCountWhatRose(Plain);
+	const int32 FromThePrince = KillAndCountWhatRose(Prince);
+	AddInfo(FString::Printf(TEXT("Demon Prince: the plain Imp's death brought %d, the prince's %d; the panel says %s"),
+							FromThePlain, FromThePrince, *PanelLine()));
+	TestEqual(TEXT("CONTROL: THE PLAIN IMP'S DEATH BROUGHT ONE"), FromThePlain, 1);
+	TestEqual(TEXT("THE PRINCE'S DEATH BROUGHT NOTHING"), FromThePrince, 0);
+	TestEqual(TEXT("and the panel counts the one"), PanelLine(), FString(TEXT("princes: 1 risen")));
 	return true;
 }
 
@@ -15723,17 +16219,17 @@ bool FCataclysmDemonPrinceNoKindTest::RunTest(const FString& Parameters)
 }
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmDemonPrinceFloorChangeTest,
-	"Cataclysm.DungeonModifierEffects.AFloorChangeLetsTheNextFloorHaveItsOwnPrince",
+	"Cataclysm.DungeonModifierEffects.AFloorChangeStartsThePrinceCountAgain",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
 bool FCataclysmDemonPrinceFloorChangeTest::RunTest(const FString& Parameters)
 {
 	using namespace CataclysmDungeonModifierEffectsTest;
-	using Effects = UCataclysmDungeonModifierEffects;
 
-	// ONE A FLOOR AND NOT ONE A DUNGEON. The count goes at the stairs, so the next floor
-	// may have its own. A Horde dungeon's next wave is used, because there the creatures
-	// live through the change and nothing else about the floor is replaced.
+	// THE COUNT GOES AT THE STAIRS. Until issue #3027 (ruled 2026-12-02) this held a ceiling of one a floor and was
+	// `AFloorChangeLetsTheNextFloorHaveItsOwnPrince`; with no ceiling, what a floor change does is start the panel's
+	// count again. A Horde dungeon's next wave is used, because there the creatures live through the change and nothing
+	// else about the floor is replaced.
 	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
 	if (!TestNotNull(TEXT("a test world was created"), World))
 	{
@@ -15797,10 +16293,9 @@ bool FCataclysmDemonPrinceFloorChangeTest::RunTest(const FString& Parameters)
 	// and this test counts what its own kills bring.
 	Mode->ClearFloorEnemies();
 
-	if (!TestEqual(TEXT("the first floor has its one"), KillAnImpAndCountWhatRose(600.0f),
-				   Effects::DemonPrincesPerFloor)
-		|| !TestEqual(TEXT("and a second kill on that floor brings nothing"),
-					  KillAnImpAndCountWhatRose(900.0f), 0))
+	if (!TestEqual(TEXT("the first floor's first kill brings one"), KillAnImpAndCountWhatRose(600.0f), 1)
+		|| !TestEqual(TEXT("and its second kill another"), KillAnImpAndCountWhatRose(900.0f), 1)
+		|| !TestEqual(TEXT("which the panel counts"), PanelLine(), FString(TEXT("princes: 2 risen"))))
 	{
 		return false;
 	}
@@ -15810,29 +16305,25 @@ bool FCataclysmDemonPrinceFloorChangeTest::RunTest(const FString& Parameters)
 		return false;
 	}
 	Mode->ClearFloorEnemies();
-	TestEqual(TEXT("the new floor counts none"), PanelLine(),
-			  FString::Printf(TEXT("prince 0 of %d"), Effects::DemonPrincesPerFloor));
+	TestEqual(TEXT("THE NEW FLOOR COUNTS NONE"), PanelLine(), FString(TEXT("princes: 0 risen")));
 
-	TestEqual(TEXT("and the new floor may have its own"),
-			  KillAnImpAndCountWhatRose(1200.0f), Effects::DemonPrincesPerFloor);
-	TestEqual(TEXT("which the panel counts"), PanelLine(),
-			  FString::Printf(TEXT("prince %d of %d"), Effects::DemonPrincesPerFloor,
-							  Effects::DemonPrincesPerFloor));
+	TestEqual(TEXT("and its kill brings one"), KillAnImpAndCountWhatRose(1200.0f), 1);
+	TestEqual(TEXT("which the panel counts from nought"), PanelLine(), FString(TEXT("princes: 1 risen")));
 
 	return true;
 }
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmDemonPrincePanelTest,
-	"Cataclysm.DungeonModifierEffects.TheFloorPanelSaysWhetherThePrinceHasRisen",
+	"Cataclysm.DungeonModifierEffects.TheFloorPanelCountsThePrincesRisen",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
 bool FCataclysmDemonPrincePanelTest::RunTest(const FString& Parameters)
 {
 	using namespace CataclysmDungeonModifierEffectsTest;
-	using Effects = UCataclysmDungeonModifierEffects;
 
-	// WHAT THE PLAYER IS TOLD: a count against its ceiling, the shape Grave Tide's waves
-	// use, because this row has a ceiling of one and Royal Guard's guards have none.
+	// WHAT THE PLAYER IS TOLD: "princes: N risen", a count with no ceiling, the shape Royal Guard's guards use. Issue
+	// #3027, ruled 2026-12-02: the owner read "prince 1 of 1" as a rule that brings only one. This test was
+	// `TheFloorPanelSaysWhetherThePrinceHasRisen` until then.
 	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
 	if (!TestNotNull(TEXT("a test world was created"), World))
 	{
@@ -15882,8 +16373,7 @@ bool FCataclysmDemonPrincePanelTest::RunTest(const FString& Parameters)
 	// hundred creatures in the world. What is left here is what the test spawns.
 	Mode->ClearFloorEnemies();
 
-	TestEqual(TEXT("a floor just built has had none"), PanelLine(),
-			  FString::Printf(TEXT("prince 0 of %d"), Effects::DemonPrincesPerFloor));
+	TestEqual(TEXT("a floor just built has had none"), PanelLine(), FString(TEXT("princes: 0 risen")));
 
 	ACataclysmEnemyCharacter* Slain =
 		SpawnImpWithHealth(World, FVector(600.0f, 0.0f, 0.0f), 100.0f);
@@ -15897,9 +16387,7 @@ bool FCataclysmDemonPrincePanelTest::RunTest(const FString& Parameters)
 	{
 		return false;
 	}
-	TestEqual(TEXT("and then the floor has had its one"), PanelLine(),
-			  FString::Printf(TEXT("prince %d of %d"), Effects::DemonPrincesPerFloor,
-							  Effects::DemonPrincesPerFloor));
+	TestEqual(TEXT("AND THEN IT COUNTS ONE RISEN"), PanelLine(), FString(TEXT("princes: 1 risen")));
 
 	// AND A FLOOR WITHOUT THE ROW SAYS NOTHING OF PRINCES.
 	Mode->DungeonModifiers = {DeathsEmbrace};
@@ -26844,6 +27332,315 @@ namespace CataclysmDungeonModifierEffectsTest
 	}
 }
 
+// A GRAVE TIDE WAVE RISES 10 TO 25 METRES FROM THE PLAYER, OUT OF THEIR SIGHT, AND COMES FOR THEM (issue #2990, the
+// owner, 2026-11-29: "Yes, all of it (Rec.)"): ten seconds into the floor; each creature on a cell in the band that the
+// player's cell cannot see along the floor grid; each noticing from anywhere on the floor and choosing the player; a
+// Death mark under each that goes after a second and a half. Prints "TIDE RISES".
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmGraveTideRisesTest,
+	"Cataclysm.DungeonModifierEffects.AGraveTideWaveRisesOutOfThePlayersSightInABandAroundThemAndComesForThem",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmGraveTideRisesTest::RunTest(const FString& Parameters)
+{
+	using namespace CataclysmDungeonModifierEffectsTest;
+	using Effects = UCataclysmDungeonModifierEffects;
+
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a test world was created"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+
+	const FPossessedPlayer Player(World);
+	ACataclysmDungeonGameMode* Mode = ACurseDungeon(*this, World, Player);
+	if (!Mode)
+	{
+		return false;
+	}
+	Mode->DungeonModifiers = {GraveTide};
+	if (!TestTrue(TEXT("floor 2 was reached"), Mode->GoToFloor(2)))
+	{
+		return false;
+	}
+	Mode->ClearFloorEnemies();
+	const auto CreaturesNow = [World]()
+	{
+		TArray<ACataclysmEnemyCharacter*> Found;
+		for (TActorIterator<ACataclysmEnemyCharacter> It(World); It; ++It)
+		{
+			if (IsValid(*It) && !UCataclysmSkillEffects::IsDead(*It))
+			{
+				Found.Add(*It);
+			}
+		}
+		return Found;
+	};
+	const int32 Before = CreaturesNow().Num();
+	const int32 FirstWaveBeats = BeatsFor(Effects::GraveTideFirstWaveSeconds);
+	Beat(Mode, FirstWaveBeats - 1);
+	TestEqual(TEXT("no wave a beat short of ten seconds"), CreaturesNow().Num(), Before);
+	const FVector PlayerAt = Player.Character->GetActorLocation();
+	Beat(Mode, 1);
+
+	const ACataclysmDungeonFloor& Floor = *Mode->CurrentFloor;
+	const FIntPoint PlayerCell = Floor.CellOfWorld(PlayerAt);
+	int32 Risen = 0;
+	int32 InTheBand = 0;
+	int32 OutOfSight = 0;
+	int32 ChoosingThePlayer = 0;
+	int32 SeeingAcrossTheFloor = 0;
+	for (ACataclysmEnemyCharacter* One : CreaturesNow())
+	{
+		if (One->IsA<ACataclysmFloorSourceCharacter>() || !Mode->FloorEnemies.Contains(One))
+		{
+			continue;
+		}
+		++Risen;
+		const float Cm = static_cast<float>(FVector::Dist2D(One->GetActorLocation(), PlayerAt));
+		InTheBand += Cm >= Effects::GraveTideNearestCm - 100.0f && Cm <= Effects::GraveTideFarthestCm + 100.0f ? 1 : 0;
+		OutOfSight += ACataclysmDungeonGameMode::CellSeesCell(Floor.GetPlan(), PlayerCell,
+															  Floor.CellOfWorld(One->GetActorLocation())) ? 0 : 1;
+		SeeingAcrossTheFloor +=
+			FMath::IsNearlyEqual(One->SightRadiusMultiplier, Effects::GraveTideSightMultiplier, 0.001f) ? 1 : 0;
+		const ACataclysmEnemyController* Brain = Cast<ACataclysmEnemyController>(One->GetController());
+		ChoosingThePlayer += Brain && Brain->ChooseTarget() == Player.Character ? 1 : 0;
+	}
+	int32 Marks = 0;
+	for (TActorIterator<ACataclysmGroundZone> It(World); It; ++It)
+	{
+		Marks += IsValid(*It) && FMath::IsNearlyEqual(It->GetLifeSpan(), Effects::GraveTideRiseMarkSeconds, 0.01f) ? 1 : 0;
+	}
+
+	AddInfo(FString::Printf(TEXT("TIDE RISES: %d risen; %d in the band, %d out of sight, %d seeing across the floor, %d "
+								 "choosing the player; %d marks lasting %.1f s"),
+							Risen, InTheBand, OutOfSight, SeeingAcrossTheFloor, ChoosingThePlayer, Marks,
+							Effects::GraveTideRiseMarkSeconds));
+	TestEqual(TEXT("**the first wave rose at ten seconds**"), Risen, Effects::GraveTideCreaturesInWave(0));
+	TestEqual(TEXT("**every one 10 to 25 metres from the player**"), InTheBand, Risen);
+	// NOT "EVERY ONE OUT OF SIGHT" HERE: a wave's cells are a fresh random population, which cannot promise a hidden
+	// cell in the band, and with none the rule takes the band's farthest. Window death-w1 found exactly that (0 of 3
+	// hidden). The choice itself is checked below on every walkable cell, both ways.
+	TestEqual(TEXT("every one noticing from anywhere on the floor"), SeeingAcrossTheFloor, Risen);
+	TestEqual(TEXT("**every one choosing the player**"), ChoosingThePlayer, Risen);
+	TestEqual(TEXT("a mark under each, going after a second and a half"), Marks, Risen);
+
+	// THE CHOICE, ON EVERY WALKABLE CELL OF THE FLOOR AS CANDIDATES, FROM A PLACE WHOSE BAND HOLDS A HIDDEN CELL AND FROM
+	// ONE WHOSE BAND HOLDS NONE. The hidden set is computed here with `CellSeesCell`, which has its own test.
+	const FCataclysmFloorPlan& Plan = Floor.GetPlan();
+	TArray<FIntPoint> Walkable;
+	for (int32 Index = 0; Index < Plan.Cells.Num(); ++Index)
+	{
+		if (Plan.Cells[Index] == ECataclysmFloorCell::Floor)
+		{
+			Walkable.Add(Plan.CellAt(Index));
+		}
+	}
+	const auto BandOf = [&Floor, &Walkable](const FVector& From, TArray<FIntPoint>& OutHidden)
+	{
+		TArray<FIntPoint> Band;
+		OutHidden.Reset();
+		const FIntPoint FromCell = Floor.CellOfWorld(From);
+		for (const FIntPoint& Cell : Walkable)
+		{
+			const float Cm = static_cast<float>(FVector::Dist2D(Floor.WorldOfCell(Cell), From));
+			if (Cm >= Effects::GraveTideNearestCm && Cm <= Effects::GraveTideFarthestCm)
+			{
+				Band.Add(Cell);
+				if (!ACataclysmDungeonGameMode::CellSeesCell(Floor.GetPlan(), FromCell, Cell))
+				{
+					OutHidden.Add(Cell);
+				}
+			}
+		}
+		return Band;
+	};
+	FVector HiddenPlace = FVector::ZeroVector;
+	FVector OpenPlace = FVector::ZeroVector;
+	bool bHiddenPlace = false;
+	bool bOpenPlace = false;
+	int32 HiddenThere = 0;
+	int32 BandThere = 0;
+	TArray<FIntPoint> Hidden;
+	for (int32 Index = 0; Index < Walkable.Num() && (!bHiddenPlace || !bOpenPlace); Index += 7)
+	{
+		const FVector Place = Floor.WorldOfCell(Walkable[Index]);
+		const TArray<FIntPoint> Band = BandOf(Place, Hidden);
+		if (!bHiddenPlace && !Hidden.IsEmpty())
+		{
+			bHiddenPlace = true;
+			HiddenPlace = Place;
+			HiddenThere = Hidden.Num();
+			BandThere = Band.Num();
+		}
+		if (!bOpenPlace && !Band.IsEmpty() && Hidden.IsEmpty())
+		{
+			bOpenPlace = true;
+			OpenPlace = Place;
+		}
+	}
+	AddInfo(FString::Printf(TEXT("TIDE CHOICE: %d walkable cells; a place with %d hidden of %d in its band %s; a place "
+								 "with none hidden %s"),
+							Walkable.Num(), HiddenThere, BandThere, bHiddenPlace ? TEXT("found") : TEXT("NOT found"),
+							bOpenPlace ? TEXT("found") : TEXT("not found")));
+	if (!TestTrue(TEXT("set-up: a place whose band holds a hidden cell"), bHiddenPlace))
+	{
+		return false;
+	}
+	bool bInOrder = true;
+	const TArray<FIntPoint> Chosen =
+		ACataclysmDungeonGameMode::GraveTideCellsFor(Floor, Walkable, HiddenPlace, /*SightRadiusCm=*/0.0f, bInOrder);
+	BandOf(HiddenPlace, Hidden);
+	int32 ChosenHidden = 0;
+	for (const FIntPoint& Cell : Chosen)
+	{
+		ChosenHidden += Hidden.Contains(Cell) ? 1 : 0;
+	}
+	TestTrue(TEXT("set-up: it chose cells"), Chosen.Num() > 0);
+	TestEqual(TEXT("**with a hidden cell in the band, every cell chosen is hidden and in the band**"), ChosenHidden,
+			  Chosen.Num());
+	TestEqual(TEXT("and every hidden one is offered"), Chosen.Num(), Hidden.Num());
+	TestFalse(TEXT("taken at random, not in order"), bInOrder);
+
+	if (!bOpenPlace)
+	{
+		AddInfo(TEXT("TIDE CHOICE: no walkable place on this floor has a band with no hidden cell, so the fallback, the "
+					 "band's farthest first, is not tested here."));
+		return true;
+	}
+	TArray<FIntPoint> NoneHidden;
+	const TArray<FIntPoint> OpenBand = BandOf(OpenPlace, NoneHidden);
+	const TArray<FIntPoint> Fallback =
+		ACataclysmDungeonGameMode::GraveTideCellsFor(Floor, Walkable, OpenPlace, /*SightRadiusCm=*/0.0f, bInOrder);
+	bool bFarthestFirst = Fallback.Num() == OpenBand.Num();
+	for (int32 Index = 1; bFarthestFirst && Index < Fallback.Num(); ++Index)
+	{
+		bFarthestFirst = FVector::Dist2D(Floor.WorldOfCell(Fallback[Index - 1]), OpenPlace)
+			>= FVector::Dist2D(Floor.WorldOfCell(Fallback[Index]), OpenPlace);
+	}
+	TestTrue(TEXT("**with none hidden, the band's cells, farthest first**"), bFarthestFirst);
+	TestTrue(TEXT("taken in that order"), bInOrder);
+	return true;
+}
+
+// THE REAPER WALKS AT HALF THE PLAYER'S SPEED, READ ON EVERY BEAT (issue #2988, the owner, 2026-11-28: "should move at
+// like 50% of the players movespeed"): half the player's walk, and half the Crippled player's walk a beat after the
+// Cripple. Until then it walked at a fixed 2.8. Prints "REAPER WALK".
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmReaperWalkTest,
+	"Cataclysm.DungeonModifierEffects.TheReaperWalksAtHalfThePlayersSpeedReadOnEveryBeat",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmReaperWalkTest::RunTest(const FString& Parameters)
+{
+	using namespace CataclysmDungeonModifierEffectsTest;
+
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a test world was created"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+
+	const FPossessedPlayer Player(World);
+	ACataclysmDungeonGameMode* Mode = nullptr;
+	ACataclysmWraithCharacter* Reaper = Cast<ACataclysmWraithCharacter>(TheReaperCame(*this, World, Player, Mode));
+	UAbilitySystemComponent* Theirs = Player.Character->GetAbilitySystemComponent();
+	if (!TestNotNull(TEXT("set-up: the Reaper is a Wraith"), Reaper) || !TestNotNull(TEXT("set-up: the player's abilities"), Theirs))
+	{
+		return false;
+	}
+	// THE PLAYER'S WALK AS PLAY SETS IT, READ AFTER EACH BEAT: free, then Crippled, the slow `RefreshMovementSpeed`
+	// multiplies in. Window death-w1 first set the MovementSpeed attribute's base, which the player's walk does not follow
+	// on its own (it is rebuilt from the stat), and read 460 twice -- the trap tree-2790-w1 met.
+	const auto WalksNow = [&](float& OutPlayerCm)
+	{
+		Beat(Mode, 1);
+		OutPlayerCm = Player.Character->GetCharacterMovement()->MaxWalkSpeed;
+		return Reaper->ACataclysmEnemyCharacter::DesignedWalkSpeedCmPerSecond;
+	};
+	float PlayerFast = 0.0f;
+	float PlayerSlow = 0.0f;
+	const float ReaperFast = WalksNow(PlayerFast);
+	ACataclysmEnemyCharacter* Crippler = SpawnImpWithHealth(World, Reaper->GetActorLocation() + FVector(3000.0f, 0.0f, 0.0f),
+															100.0f);
+	const bool bCrippled = Crippler
+		&& UCataclysmSkillEffects::ApplyTagForDuration(Crippler, Player.Character, UCataclysmDebuffs::CrippleTag(), 30.0f);
+	const float ReaperSlow = WalksNow(PlayerSlow);
+
+	AddInfo(FString::Printf(TEXT("REAPER WALK: the player at %.0f cm/s, the Reaper at %.0f; Crippled %s, the player at %.0f, "
+								 "the Reaper at %.0f"),
+							PlayerFast, ReaperFast, bCrippled ? TEXT("yes") : TEXT("no"), PlayerSlow, ReaperSlow));
+	TestTrue(TEXT("set-up: the player walks"), PlayerFast > 0.0f);
+	TestTrue(TEXT("set-up: the Cripple took"), bCrippled);
+	TestTrue(TEXT("set-up: and slowed the player, read after the beat"), PlayerSlow < PlayerFast - 1.0f);
+	TestEqual(TEXT("**the Reaper walks at half the player's walk**"), ReaperFast, PlayerFast * 0.5f, 0.5f);
+	TestEqual(TEXT("**and at half the Crippled player's walk a beat later**"), ReaperSlow, PlayerSlow * 0.5f, 0.5f);
+	TestEqual(TEXT("the share is a half"), ACataclysmWraithCharacter::ReaperShareOfPlayersWalk, 0.5f, 0.0001f);
+	return true;
+}
+
+// THE REAPER CHOOSES THE PLAYER OVER A NEARER MINION, AND A TAUNT DOES NOT MOVE IT (issue #2988, the owner, 2026-11-28:
+// "ONLY target the player. Right now you can distract it by throwing out a minion or gadget."). CONTROL: an ordinary
+// Imp beside the same minion, taunted by it in the same way, chooses the minion. Prints "REAPER HUNTS".
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmReaperHuntsTest,
+	"Cataclysm.DungeonModifierEffects.TheReaperChoosesThePlayerOverANearerMinionAndATaunt",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmReaperHuntsTest::RunTest(const FString& Parameters)
+{
+	using namespace CataclysmDungeonModifierEffectsTest;
+
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a test world was created"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+
+	const FPossessedPlayer Player(World);
+	ACataclysmDungeonGameMode* Mode = nullptr;
+	ACataclysmEnemyCharacter* Reaper = TheReaperCame(*this, World, Player, Mode);
+	if (!Reaper)
+	{
+		return false;
+	}
+	const FVector ReaperAt = Reaper->GetActorLocation();
+	Player.Character->SetActorLocation(ReaperAt + FVector(900.0f, 0.0f, 0.0f));
+	ACataclysmMinion* Minion = ACataclysmMinion::Spawn(Player.Character, ReaperAt + FVector(150.0f, 0.0f, 0.0f),
+													   /*Lifetime=*/60.0f, /*bBurns=*/false);
+	ACataclysmEnemyCharacter* Imp = SpawnImpWithHealth(World, ReaperAt + FVector(150.0f, 150.0f, 0.0f), 1000.0f);
+	const ACataclysmEnemyController* ReaperBrain = Cast<ACataclysmEnemyController>(Reaper->GetController());
+	const ACataclysmEnemyController* ImpBrain = Imp ? Cast<ACataclysmEnemyController>(Imp->GetController()) : nullptr;
+	if (!TestNotNull(TEXT("set-up: a minion of the player's"), Minion) || !TestNotNull(TEXT("set-up: the Reaper's brain"), ReaperBrain)
+		|| !TestNotNull(TEXT("set-up: an ordinary Imp's brain"), ImpBrain))
+	{
+		return false;
+	}
+	TestTrue(TEXT("set-up: the minion is nearer the Reaper than the player is"),
+			 FVector::Dist(Minion->GetActorLocation(), ReaperAt) < FVector::Dist(Player.Character->GetActorLocation(), ReaperAt));
+
+	const AActor* ChoseBeforeTheTaunt = ReaperBrain->ChooseTarget();
+	const AActor* ImpChoseBeforeTheTaunt = ImpBrain->ChooseTarget();
+	const bool bReaperTaunted = UCataclysmTaunt::ApplyTaunt(Minion, Reaper, 10.0f);
+	const bool bImpTaunted = UCataclysmTaunt::ApplyTaunt(Minion, Imp, 10.0f);
+	const AActor* ChoseWhileTaunted = ReaperBrain->ChooseTarget();
+	const AActor* ImpChoseWhileTaunted = ImpBrain->ChooseTarget();
+
+	auto NameOf = [](const AActor* Actor) { return Actor ? Actor->GetName() : FString(TEXT("nothing")); };
+	AddInfo(FString::Printf(TEXT("REAPER HUNTS: the Reaper chose %s, then %s while taunted (taunt applied %s); CONTROL: "
+								 "the Imp chose %s, then %s (taunt applied %s)"),
+							*NameOf(ChoseBeforeTheTaunt), *NameOf(ChoseWhileTaunted), bReaperTaunted ? TEXT("yes") : TEXT("no"),
+							*NameOf(ImpChoseBeforeTheTaunt), *NameOf(ImpChoseWhileTaunted), bImpTaunted ? TEXT("yes") : TEXT("no")));
+
+	TestTrue(TEXT("**the Reaper chooses the player, not the nearer minion**"), ChoseBeforeTheTaunt == Player.Character);
+	TestTrue(TEXT("**and still the player while the minion taunts it**"), ChoseWhileTaunted == Player.Character);
+	TestTrue(TEXT("it hunts only the player"), Reaper->HuntsOnlyThePlayer());
+	TestTrue(TEXT("CONTROL: the taunt took on the ordinary Imp"), bImpTaunted);
+	TestTrue(TEXT("CONTROL: which then chooses the minion"), ImpChoseWhileTaunted == Minion);
+	TestFalse(TEXT("CONTROL: an ordinary Imp does not hunt only the player"), Imp->HuntsOnlyThePlayer());
+	return true;
+}
+
 // TEN SECONDS INTO A FLOOR CARRYING THE ROW, AT THE ENTRANCE; ONCE; GONE WITH THE FLOOR, AND A NEW
 // ONE ON THE NEXT; NEVER ON A HORDE WAVE.
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmReaperArrivesTest,
@@ -26892,18 +27689,20 @@ bool FCataclysmReaperArrivesTest::RunTest(const FString& Parameters)
 		return false;
 	}
 	// A WRAITH SINCE 2026-11-26, the owner's ruling that the Wraith art plays The Reaper; an Abyssal Warden until then.
-	// It keeps the row's "slowly": the Warden's 2.8 metres a second, under the slowest class, and no dash or pull.
+	// It keeps the row's "slowly" and has no dash or pull. Its walk is half the player's since issue #2988; it was the
+	// Warden's 2.8 metres a second until then.
 	const ACataclysmWraithCharacter* AsWraith = Cast<ACataclysmWraithCharacter>(First);
 	if (!TestNotNull(TEXT("it is a Wraith"), AsWraith))
 	{
 		return false;
 	}
 	TestTrue(TEXT("in the Reaper's form"), AsWraith->bIsTheReaper);
-	TestEqual(TEXT("designed to walk at the Reaper's 2.8 metres a second"), AsWraith->ACataclysmEnemyCharacter::DesignedWalkSpeedCmPerSecond,
-			  ACataclysmWraithCharacter::ReaperWalkSpeedCmPerSecond, 0.01f);
-	TestTrue(*FString::Printf(TEXT("and walking slower than the slowest class's 3.5: %.1f cm/s"),
+	TestEqual(TEXT("designed to walk at half the player's walk"), AsWraith->ACataclysmEnemyCharacter::DesignedWalkSpeedCmPerSecond,
+			  Player.Character->GetCharacterMovement()->MaxWalkSpeed * ACataclysmWraithCharacter::ReaperShareOfPlayersWalk,
+			  0.01f);
+	TestTrue(*FString::Printf(TEXT("and walking slower than the player: %.1f cm/s"),
 							  AsWraith->GetCharacterMovement()->MaxWalkSpeed),
-			 AsWraith->GetCharacterMovement()->MaxWalkSpeed < 350.0f);
+			 AsWraith->GetCharacterMovement()->MaxWalkSpeed < Player.Character->GetCharacterMovement()->MaxWalkSpeed);
 	TestEqual(TEXT("with neither the dash nor the pull"), AsWraith->EnemyAbilities().Num(), 0);
 	TestEqual(TEXT("at the Common rung"), First->RarityStep, Effects::TheReaperRung);
 	TestTrue(TEXT("that cannot be hurt"), First->bCannotBeHurt);
@@ -27460,8 +28259,11 @@ bool FCataclysmBloodBondDeathTest::RunTest(const FString& Parameters)
 		return false;
 	}
 
-	// THE PLAYER STRUCK IT FIRST, so a death credited by its last blow would name the player.
+	// THE PLAYER STRUCK IT FIRST, so a death credited by its last blow would name the player. The bond flag is cleared
+	// for the blow alone: since issue #3029 a bonded elite is nobody's target and a blow at it is refused before it lands.
+	Elite->bBloodBonded = false;
 	UCataclysmSkillEffects::ApplyHit(Player.Character, Elite, 10.0f);
+	Elite->bBloodBonded = true;
 	UCataclysmCombatEvents* Events = UCataclysmCombatEvents::In(World);
 	if (!TestNotNull(TEXT("the world announces deaths"), Events))
 	{
@@ -28827,6 +29629,150 @@ bool FCataclysmEchoesRiseTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("an echo's brain stands it still while it waits"), ThinksOnce(BrainOf(Echoes[0])),
 			  static_cast<int32>(ECataclysmBrainAction::Idle));
 	TestNull(TEXT("and notices nobody of its own"), BrainOf(Echoes[0]) ? BrainOf(Echoes[0])->CurrentTarget.Get() : nullptr);
+	return true;
+}
+
+namespace CataclysmDungeonModifierEffectsTest
+{
+	/** What a creature's mesh slots are drawn with: how many slots, and how many wear the ghost material at below 1. */
+	struct FGhostSlots
+	{
+		int32 Slots = 0;
+		int32 Ghostly = 0;
+		float HighestOpacity = 0.0f;
+	};
+
+	FGhostSlots GhostSlotsOf(const ACataclysmEnemyCharacter* Creature)
+	{
+		FGhostSlots Out;
+		const UMaterialInterface* Ghost =
+			LoadObject<UMaterialInterface>(nullptr, ACataclysmEnemyCharacter::GhostMaterialPath);
+		TArray<UMeshComponent*> Meshes;
+		Creature->GetComponents<UMeshComponent>(Meshes);
+		for (const UMeshComponent* Mesh : Meshes)
+		{
+			for (int32 Slot = 0; Slot < Mesh->GetNumMaterials(); ++Slot)
+			{
+				++Out.Slots;
+				const UMaterialInstanceDynamic* Instance = Cast<UMaterialInstanceDynamic>(Mesh->GetMaterial(Slot));
+				float Opacity = 1.0f;
+				if (Ghost && Instance && Instance->Parent == Ghost
+					&& Instance->GetScalarParameterValue(ACataclysmEnemyCharacter::GhostOpacityParameter, Opacity)
+					&& Opacity < 1.0f)
+				{
+					++Out.Ghostly;
+					Out.HighestOpacity = FMath::Max(Out.HighestOpacity, Opacity);
+				}
+			}
+		}
+		return Out;
+	}
+}
+
+// AN ECHO'S EVERY MESH SLOT IS DRAWN WITH THE GHOST MATERIAL BELOW FULL OPACITY (issue #3041, the owner, 2026-12-02:
+// echoes are "drawn at a ghostly, partly see-through opacity"). The body is the engine's own skeletal cube, which every
+// checkout has, so this half runs where the creature art is absent. CONTROL: before the call, no slot is ghostly.
+// Prints "GHOST LOOK".
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmGhostLookTest,
+	"Cataclysm.DungeonModifierEffects.TheGhostLookPutsTheGhostMaterialOnEverySlotBelowFullOpacity",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmGhostLookTest::RunTest(const FString& Parameters)
+{
+	using namespace CataclysmDungeonModifierEffectsTest;
+
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a test world was created"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+
+	const UMaterialInterface* Ghost =
+		LoadObject<UMaterialInterface>(nullptr, ACataclysmEnemyCharacter::GhostMaterialPath);
+	USkeletalMesh* Cube = LoadObject<USkeletalMesh>(nullptr, TEXT("/Engine/EngineMeshes/SkeletalCube.SkeletalCube"));
+	ACataclysmEnemyCharacter* Imp = SpawnImpWithHealth(World, FVector(0.0f, 0.0f, 100.0f), 100.0f);
+	if (!TestNotNull(TEXT("set-up: the ghost material loads (tools/generate_ghost_material.py)"), Ghost)
+		|| !TestNotNull(TEXT("set-up: the engine's skeletal cube loads"), Cube)
+		|| !TestNotNull(TEXT("set-up: an Imp"), Imp) || !TestNotNull(TEXT("set-up: with a mesh"), Imp->GetMesh()))
+	{
+		return false;
+	}
+	Imp->GetMesh()->SetSkeletalMesh(Cube);
+
+	const FGhostSlots Before = GhostSlotsOf(Imp);
+	const int32 Changed = Imp->WearTheGhostLook();
+	const FGhostSlots After = GhostSlotsOf(Imp);
+	FLinearColor Tint = FLinearColor::Black;
+	const UMaterialInstanceDynamic* First = Cast<UMaterialInstanceDynamic>(Imp->GetMesh()->GetMaterial(0));
+	const bool bTinted = First && First->GetVectorParameterValue(ACataclysmEnemyCharacter::GhostTintParameter, Tint);
+
+	AddInfo(FString::Printf(TEXT("GHOST LOOK: %d slots, %d ghostly before; the call changed %d; after, %d ghostly, the "
+								 "highest opacity %.2f; tint %s"),
+							Before.Slots, Before.Ghostly, Changed, After.Ghostly, After.HighestOpacity, *Tint.ToString()));
+
+	TestTrue(TEXT("set-up: the cube has at least one slot"), After.Slots >= 1);
+	TestEqual(TEXT("CONTROL: before the call no slot is ghostly"), Before.Ghostly, 0);
+	TestEqual(TEXT("the call says it changed every slot"), Changed, After.Slots);
+	TestEqual(TEXT("**every slot wears the ghost material below full opacity**"), After.Ghostly, After.Slots);
+	TestEqual(TEXT("at the ghost opacity"), After.HighestOpacity, ACataclysmEnemyCharacter::GhostOpacity, 0.001f);
+	TestTrue(TEXT("and the ghost tint"), bTinted && Tint.Equals(ACataclysmEnemyCharacter::GhostTint, 0.001f));
+	return true;
+}
+
+// AN ECHO RAISED BY THE FLOOR IS DRAWN GHOSTLY (issue #3041): every slot of every mesh it carries wears the ghost
+// material below full opacity. Where the creature art is absent an Imp has no mesh slot, so this half is reported as
+// skipped and the test above carries the check. Prints "ECHO GHOSTLY".
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmEchoGhostlyTest,
+	"Cataclysm.DungeonModifierEffects.AnEchoRaisedByTheFloorIsDrawnGhostly",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmEchoGhostlyTest::RunTest(const FString& Parameters)
+{
+	using namespace CataclysmDungeonModifierEffectsTest;
+
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a test world was created"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+
+	const FPossessedPlayer Player(World);
+	ACataclysmDungeonGameMode* Mode = nullptr;
+	if (!TwoDieOnFloorTwo(*this, World, Player, Mode))
+	{
+		return false;
+	}
+	Mode->DungeonModifiers = {EchoesRow};
+	if (!TestTrue(TEXT("floor 3 was reached"), Mode->GoToFloor(3)))
+	{
+		return false;
+	}
+	Mode->ClearFloorEnemies();
+	Beat(Mode, 1);
+	const TArray<ACataclysmEnemyCharacter*> Echoes = Mode->EchoesStandingNow();
+	if (!TestEqual(TEXT("both echoes stand"), Echoes.Num(), 2))
+	{
+		return false;
+	}
+
+	int32 Slots = 0;
+	int32 Ghostly = 0;
+	for (const ACataclysmEnemyCharacter* Echo : Echoes)
+	{
+		const FGhostSlots Each = GhostSlotsOf(Echo);
+		Slots += Each.Slots;
+		Ghostly += Each.Ghostly;
+	}
+	AddInfo(FString::Printf(TEXT("ECHO GHOSTLY: %d slots across the two echoes, %d ghostly"), Slots, Ghostly));
+	if (Slots == 0)
+	{
+		CataclysmTestSkip::ReportSkippedHalf(*this, TEXT("an echo's slots are not checked: the Imp's art is absent, so its "
+														 "mesh has none. The skeletal cube test checks the call itself."));
+		return true;
+	}
+	TestEqual(TEXT("**every slot of every echo is ghostly**"), Ghostly, Slots);
 	return true;
 }
 
@@ -33273,7 +34219,11 @@ bool FCataclysmCoffinsLordTest::RunTest(const FString& Parameters)
 	}
 	ACataclysmEnemyCharacter* Stranger = SpawnImpWithHealth(World, Beside, 100.0f);
 	if (!TestNotNull(TEXT("an Imp not of the floor"), Stranger) || !KillIt(*this, Player, Stranger)
-		|| !KillOneOfTheFloors(Mode->CurrentFloor->EntranceWorld() + FVector(0.0f, 0.0f, 100.0f), /*bPays=*/true))
+		// BEYOND 20 M OF BOTH COFFINS, on the side away from the other: the entrance served until issue #2996 widened
+		// the reach to 20 m, and the entrance is only 20 m from a coffin.
+		|| !KillOneOfTheFloors(CoffinAt + (CoffinAt - Mode->SarcophagiNow()[1]->GetActorLocation()).GetSafeNormal2D()
+								   * (Effects::ObsidianSarcophagiDeathCountRadiusCm + 300.0f),
+							   /*bPays=*/true))
 	{
 		return false;
 	}
@@ -33366,6 +34316,176 @@ namespace CataclysmDungeonModifierEffectsTest
 		UCataclysmSkillEffects::ApplyHit(Player.Character, Victim, 100000.0f);
 		return Test.TestTrue(TEXT("the blow killed it"), UCataclysmSkillEffects::IsDead(Victim));
 	}
+}
+
+// EACH COFFIN COMES WITH EIGHT OF THE FLOOR'S CREATURES AROUND IT (issue #2996, the owner, 2026-11-28: "let's just
+// guarantee it comes with enemies around it"): within the coffin's zone, at Common, each one of the floor's creatures.
+// Prints "COFFIN GUARDS".
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmCoffinGuardsTest,
+	"Cataclysm.DungeonModifierEffects.EachCoffinComesWithEightOfTheFloorsCreaturesAroundIt",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmCoffinGuardsTest::RunTest(const FString& Parameters)
+{
+	using namespace CataclysmDungeonModifierEffectsTest;
+	using Effects = UCataclysmDungeonModifierEffects;
+
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a test world was created"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+
+	const FPossessedPlayer Player(World);
+	ACataclysmDungeonGameMode* Mode = ACoffinFloor(*this, World, Player, {CoffinsRow}, /*bClear=*/false);
+	if (!Mode || !TestEqual(TEXT("two coffins"), Mode->SarcophagiNow().Num(), Effects::ObsidianSarcophagiPerFloor))
+	{
+		return false;
+	}
+
+	TArray<FString> Each;
+	for (const ACataclysmEnemyCharacter* Coffin : Mode->SarcophagiNow())
+	{
+		int32 Around = 0;
+		for (const ACataclysmEnemyCharacter* One : Mode->FloorEnemies)
+		{
+			Around += IsValid(One) && One->RarityStep == Effects::ObsidianSarcophagiGuardRung
+				&& FVector::Dist2D(One->GetActorLocation(), Coffin->GetActorLocation())
+					   <= Effects::ObsidianSarcophagiRadiusCm + 1.0f ? 1 : 0;
+		}
+		Each.Add(FString::FromInt(Around));
+		TestTrue(FString::Printf(TEXT("**at least %d of the floor's creatures at Common within its zone (%d)**"),
+								 Effects::ObsidianSarcophagiGuardsPerCoffin, Around),
+				 Around >= Effects::ObsidianSarcophagiGuardsPerCoffin);
+	}
+	AddInfo(FString::Printf(TEXT("COFFIN GUARDS: %s around the coffins; %d of the floor's creatures in all"),
+							*FString::Join(Each, TEXT(" and ")), Mode->FloorEnemies.Num()));
+	TestEqual(TEXT("the guards are as many as a lord takes"), Effects::ObsidianSarcophagiGuardsPerCoffin,
+			  Effects::ObsidianSarcophagiDeathsForTheLord);
+	return true;
+}
+
+// A DEATH FIFTEEN METRES FROM A COFFIN COUNTS TOWARD ITS LORD, AND A DEATH NEARER THE OTHER COUNTS FOR THAT ONE ONLY
+// (issue #2996, the owner, 2026-11-28: "make the range closer to 20m"). Deaths were counted within the coffin's 6 m zone
+// until then. A death beyond 20 m of both counts for neither. Prints "COFFIN REACH".
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmCoffinReachTest,
+	"Cataclysm.DungeonModifierEffects.ADeathWithinTwentyMetresCountsForTheNearestCoffinOnly",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmCoffinReachTest::RunTest(const FString& Parameters)
+{
+	using namespace CataclysmDungeonModifierEffectsTest;
+	using Effects = UCataclysmDungeonModifierEffects;
+
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a test world was created"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+
+	const FPossessedPlayer Player(World);
+	ACataclysmDungeonGameMode* Mode = ACoffinFloor(*this, World, Player, {CoffinsRow}, /*bClear=*/true);
+	if (!Mode || !TestEqual(TEXT("two coffins"), Mode->SarcophagiNow().Num(), 2))
+	{
+		return false;
+	}
+	ACataclysmEnemyCharacter* First = Mode->SarcophagiNow()[0];
+	ACataclysmEnemyCharacter* Second = Mode->SarcophagiNow()[1];
+	const FVector FirstAt = First->GetActorLocation();
+	const FVector SecondAt = Second->GetActorLocation();
+	const FVector AwayFromSecond = (FirstAt - SecondAt).GetSafeNormal2D();
+
+	const auto KillOneOfTheFloorsAt = [&](const FVector& Where)
+	{
+		ACataclysmEnemyCharacter* Victim = SpawnImpWithHealth(World, Where, 100.0f);
+		if (!TestNotNull(TEXT("an Imp to kill"), Victim))
+		{
+			return false;
+		}
+		Victim->bDiesUnpaid = false;
+		Mode->FloorEnemies.Add(Victim);
+		return KillIt(*this, Player, Victim);
+	};
+
+	// FIFTEEN METRES FROM THE FIRST, ON THE SIDE AWAY FROM THE SECOND: beyond the zone, within the reach.
+	const FVector Fifteen = FirstAt + AwayFromSecond * 1500.0f;
+	// NINE METRES FROM THE SECOND, TOWARD THE FIRST: nearer the second, and within 20 m of the first too when the two
+	// stand under 29 m apart.
+	const FVector NearerTheSecond = SecondAt - AwayFromSecond * 900.0f;
+	// BEYOND THE REACH OF BOTH.
+	const FVector OutOfReach = FirstAt + AwayFromSecond * (Effects::ObsidianSarcophagiDeathCountRadiusCm + 300.0f);
+	if (!KillOneOfTheFloorsAt(Fifteen) || !KillOneOfTheFloorsAt(NearerTheSecond) || !KillOneOfTheFloorsAt(OutOfReach))
+	{
+		return false;
+	}
+
+	AddInfo(FString::Printf(TEXT("COFFIN REACH: coffins %.0f m apart; the first counted %d, the second %d"),
+							FVector::Dist2D(FirstAt, SecondAt) / 100.0f, Mode->SarcophagusDeathsBeside(First),
+							Mode->SarcophagusDeathsBeside(Second)));
+	TestEqual(TEXT("**a death 15 m from the first counts for it**"), Mode->SarcophagusDeathsBeside(First), 1);
+	TestEqual(TEXT("**a death nearer the second counts for the second only**"), Mode->SarcophagusDeathsBeside(Second), 1);
+	TestTrue(TEXT("CONTROL: the reach is wider than the coffin's zone"),
+			 Effects::ObsidianSarcophagiDeathCountRadiusCm > Effects::ObsidianSarcophagiRadiusCm);
+	TestEqual(TEXT("the reach is 20 m"), Effects::ObsidianSarcophagiDeathCountRadiusCm, 2000.0f, 0.001f);
+	return true;
+}
+
+// EIGHT DEATHS BY A MINION'S DAMAGE BESIDE A COFFIN LET ITS LORD OUT, AS THE PLAYER'S OWN DO (issue #2996: "whoever
+// killed them"). Prints "COFFIN MINION".
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmCoffinMinionTest,
+	"Cataclysm.DungeonModifierEffects.EightDeathsByAMinionBesideACoffinLetItsLordOut",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmCoffinMinionTest::RunTest(const FString& Parameters)
+{
+	using namespace CataclysmDungeonModifierEffectsTest;
+	using Effects = UCataclysmDungeonModifierEffects;
+
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a test world was created"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+
+	const FPossessedPlayer Player(World);
+	ACataclysmDungeonGameMode* Mode = ACoffinFloor(*this, World, Player, {CoffinsRow}, /*bClear=*/true);
+	if (!Mode || !TestEqual(TEXT("two coffins"), Mode->SarcophagiNow().Num(), 2))
+	{
+		return false;
+	}
+	ACataclysmEnemyCharacter* Coffin = Mode->SarcophagiNow()[0];
+	const FVector Beside = Coffin->GetActorLocation() + FVector(300.0f, 0.0f, 0.0f);
+	ACataclysmMinion* Minion = ACataclysmMinion::Spawn(Player.Character, Beside + FVector(0.0f, 200.0f, 0.0f),
+													   /*Lifetime=*/60.0f, /*bBurns=*/false);
+	if (!TestNotNull(TEXT("set-up: a minion of the player's"), Minion))
+	{
+		return false;
+	}
+
+	int32 KilledByTheMinion = 0;
+	for (int32 Which = 0; Which < Effects::ObsidianSarcophagiDeathsForTheLord; ++Which)
+	{
+		ACataclysmEnemyCharacter* Victim = SpawnImpWithHealth(World, Beside, 100.0f);
+		if (!TestNotNull(TEXT("an Imp to kill"), Victim))
+		{
+			return false;
+		}
+		Victim->bDiesUnpaid = false;
+		Mode->FloorEnemies.Add(Victim);
+		UCataclysmSkillEffects::ReduceHealthDirectly(Minion, Victim, 1000000.0f);
+		KilledByTheMinion += UCataclysmSkillEffects::IsDead(Victim) ? 1 : 0;
+	}
+
+	AddInfo(FString::Printf(TEXT("COFFIN MINION: %d killed by the minion; %d counted; the lord came %s"),
+							KilledByTheMinion, Mode->SarcophagusDeathsBeside(Coffin),
+							Mode->SarcophagusLordCame(Coffin) ? TEXT("yes") : TEXT("no")));
+	TestEqual(TEXT("set-up: the minion killed each one"), KilledByTheMinion, Effects::ObsidianSarcophagiDeathsForTheLord);
+	TestEqual(TEXT("each counted"), Mode->SarcophagusDeathsBeside(Coffin), Effects::ObsidianSarcophagiDeathsForTheLord);
+	TestTrue(TEXT("**the lord came**"), Mode->SarcophagusLordCame(Coffin));
+	return true;
 }
 
 // THE FIGURES: TWO PORTALS, 600 CM, ONE CREATURE EVERY TEN SECONDS WHILE FEWER THAN FOUR OF ITS OWN STAND.
@@ -35407,8 +36527,8 @@ bool FCataclysmInfectionFiguresTest::RunTest(const FString& Parameters)
 	using Effects = UCataclysmDungeonModifierEffects;
 
 	TestEqual(TEXT("one bloom a floor"), Effects::InfectionBloomsPerFloor, 1);
-	TestEqual(TEXT("a patch is Necrotic Ground's"), Effects::InfectionBloomPatchRadiusCm,
-			  Effects::NecroticGroundPatchRadiusCm, 0.001f);
+	TestEqual(TEXT("a patch is Infernal Rain's"), Effects::InfectionBloomPatchRadiusCm,
+			  Effects::InfernalRainRadiusCm, 0.001f);
 	TestEqual(TEXT("eight patches at most"), Effects::InfectionBloomMostPatches, 8);
 	TestEqual(TEXT("a wave of three"), Effects::InfectionBloomWaveCreatures, 3);
 	TestEqual(TEXT("a surge of four"), Effects::InfectionBloomSurgeCreatures, 4);
@@ -35728,8 +36848,8 @@ bool FCataclysmQuarantineFiguresTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("one containment a floor"), Effects::QuarantineBreachPerFloor, 1);
 	TestEqual(TEXT("five held"), Effects::QuarantineBreachHeld, 5);
 	TestEqual(TEXT("released at rung 2"), Effects::QuarantineBreachRung, 2);
-	TestEqual(TEXT("a patch is Necrotic Ground's"), Effects::QuarantineBreachPatchRadiusCm,
-			  Effects::NecroticGroundPatchRadiusCm, 0.001f);
+	TestEqual(TEXT("a patch is Infernal Rain's"), Effects::QuarantineBreachPatchRadiusCm,
+			  Effects::InfernalRainRadiusCm, 0.001f);
 	TestEqual(TEXT("it burns what a vein's ground burns"), Effects::QuarantineBreachPatchBurn(1000.0f),
 			  Effects::InfestedVeinsBurn(1000.0f), 0.0001f);
 	TestTrue(TEXT("and burns something"), Effects::QuarantineBreachPatchBurn(1000.0f) > 0.0f);
@@ -37678,6 +38798,8 @@ bool FCataclysmGuideFiguresTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("a 12 m chain"), Effects::DemonicGuideChainCm, 1200.0f, 0.001f);
 	TestEqual(TEXT("it waits beyond 15 m"), Effects::DemonicGuideWaitsBeyondCm, 1500.0f, 0.001f);
 	TestEqual(TEXT("25% more damage taken"), Effects::DemonicGuideDamageTakenMorePercent, 25.0f, 0.001f);
+	TestEqual(TEXT("2% of maximum health lost a second beyond it, ruled 2026-12-02"),
+			  Effects::DemonicGuideStrayHealthPercentPerSecond, 2.0f, 0.001f);
 	TestEqual(TEXT("it walks at 0.8 of the player's speed"), Effects::DemonicGuideWalkShareOfPlayer, 0.8f, 0.001f);
 	return true;
 }
@@ -37719,7 +38841,10 @@ bool FCataclysmGuideRaisedTest::RunTest(const FString& Parameters)
 
 	StandFromTheGuide(Mode, Player, 100.0f);
 	Beat(Mode, 1);
-	TestEqual(TEXT("its chain drawn"), ZonesOnTheFloor(World), 1);
+	// NO ZONE FOR ITS CHAIN SINCE 2026-12-02, "that flashing pulse effect it has is super annoying": a steady ring.
+	TestEqual(TEXT("no zone drawn for its chain"), ZonesOnTheFloor(World), 0);
+	const ACataclysmGuideFootprints* Trail = Mode->DemonicGuideFootprintsOnTheFloor();
+	TestTrue(TEXT("its steady ring shown"), Trail && Trail->GuideMarker() && Trail->GuideMarker()->IsVisible());
 	TestEqual(TEXT("the panel"), Mode->LiveCountsForTheFloor().FindRef(GuideRow),
 			  FString(TEXT("demonic guide: within its chain")));
 	return true;
@@ -37755,7 +38880,8 @@ bool FCataclysmGuideDamageTest::RunTest(const FString& Parameters)
 	Beat(Mode, 1);
 	TestEqual(TEXT("25% more damage taken at 12.1 m"), GuideDamageTakenOn(Player), 25.0f, 0.001f);
 	TestEqual(TEXT("the panel"), Mode->LiveCountsForTheFloor().FindRef(GuideRow),
-			  FString(TEXT("demonic guide: beyond its chain, 25% more damage taken")));
+			  FString(TEXT("demonic guide: beyond its chain, 25% more damage taken and 2% of maximum health lost a "
+						   "second")));
 
 	StandFromTheGuide(Mode, Player, 1100.0f);
 	Beat(Mode, 1);
@@ -37887,7 +39013,8 @@ bool FCataclysmGuideWalksTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("and stands"), static_cast<int32>(Brain->Think()),
 			  static_cast<int32>(ECataclysmBrainAction::Idle));
 	TestEqual(TEXT("the panel"), Mode->LiveCountsForTheFloor().FindRef(GuideRow),
-			  FString(TEXT("demonic guide: beyond its chain, 25% more damage taken; it waits for you")));
+			  FString(TEXT("demonic guide: beyond its chain, 25% more damage taken and 2% of maximum health lost a "
+						   "second; it waits for you")));
 	return true;
 }
 
@@ -38032,6 +39159,8 @@ bool FCataclysmGuideWaitTest::RunTest(const FString& Parameters)
 	TestTrue(TEXT("and at 12.1 m, outside its chain"), bAt1210);
 	TestFalse(TEXT("it walks on at 11.9 m, inside its chain"), bAt1190);
 	TestEqual(TEXT("heading for the exit"), static_cast<int32>(Then), static_cast<int32>(ECataclysmBrainAction::Guiding));
+	TestNull(TEXT("and it follows nobody, so a minion lead (2026-12-02) cannot send it anywhere"),
+			 UCataclysmCommand::CommanderOf(Guide));
 	TestFalse(TEXT("CONTROL: having walked on, it does not wait at 14.9 m"), bAgainAt1490);
 	return true;
 }
@@ -38077,7 +39206,11 @@ bool FCataclysmGuideFloorTest::RunTest(const FString& Parameters)
 	StandFromTheGuide(Mode, Player, 100.0f);
 	Beat(Mode, 1);
 	TestEqual(TEXT("no damage taken beside the new guide"), GuideDamageTakenOn(Player), 0.0f, 0.001f);
-	TestEqual(TEXT("one chain drawn"), ZonesOnTheFloor(World), 1);
+	TestEqual(TEXT("no zone drawn for its chain"), ZonesOnTheFloor(World), 0);
+	TestNull(TEXT("and no tether beside it"), Mode->DemonicGuideTetherOnTheFloor());
+	const ACataclysmGuideFootprints* Trail = Mode->DemonicGuideFootprintsOnTheFloor();
+	TestTrue(TEXT("the new guide's steady ring is shown"),
+			 Trail && Trail->GuideMarker() && Trail->GuideMarker()->IsVisible());
 	return true;
 }
 
@@ -38224,6 +39357,221 @@ bool FCataclysmGuideNoTargetTest::RunTest(const FString& Parameters)
 	return true;
 }
 
+// BLOOD BOND'S BONDED ELITE IS NOBODY'S TARGET (issue #3029, the owner, 2026-12-02: "shouldn't be targetable by you or
+// your minions. It results in them just standing there attacking it forever."): a minion and a thrall 1.5 m from it pass
+// it over, it is no enemy of the player's, the minion's or the thrall's, the player's search and a creature's search
+// for allies pass it over (so no ally's aura or heal reaches it, the coordinating session's judgement), and a blow aimed
+// at it is refused. CONTROL: the same elite, the bond flag cleared, is the minion's choice and the player's enemy.
+// Prints "BOND NO TARGET".
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmBloodBondNoTargetTest,
+	"Cataclysm.DungeonModifierEffects.TheBloodBondedEliteIsNoTargetForThePlayerAMinionOrAThrall",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmBloodBondNoTargetTest::RunTest(const FString& Parameters)
+{
+	using namespace CataclysmDungeonModifierEffectsTest;
+
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a test world was created"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+
+	const FPossessedPlayer Player(World);
+	ACataclysmDungeonGameMode* Mode = ABloodBondFloor(*this, World, Player);
+	ACataclysmEnemyCharacter* Elite = Mode ? ACreatureNoticingAt(World, Mode, Player, 1, 0.5f) : nullptr;
+	if (!TestNotNull(TEXT("a near Elite"), Elite))
+	{
+		return false;
+	}
+	Beat(Mode, 1);
+	if (!TestTrue(TEXT("it was bound"), Mode->BloodBondedOnTheFloor() == Elite))
+	{
+		return false;
+	}
+	const FVector At = Elite->GetActorLocation();
+
+	ACataclysmMinion* Minion = ACataclysmMinion::Spawn(
+		Player.Character, At + FVector(150.0f, 0.0f, 0.0f), /*Lifetime=*/60.0f, /*bBurns=*/false);
+	ACataclysmEnemyCharacter* Thrall = SpawnImpWithHealth(World, At + FVector(-150.0f, 0.0f, 0.0f), 1000.0f);
+	ACataclysmEnemyCharacter* Creature = SpawnImpWithHealth(World, At + FVector(0.0f, 600.0f, 0.0f), 1000.0f);
+	if (!TestNotNull(TEXT("set-up: a minion of the player's"), Minion)
+		|| !TestNotNull(TEXT("set-up: an Imp to take"), Thrall)
+		|| !TestNotNull(TEXT("set-up: an Imp beyond the elite"), Creature)
+		|| !TestTrue(TEXT("set-up: the Imp is taken as the player's thrall"),
+					 UCataclysmCommand::Subjugate(Player.Character, Thrall)))
+	{
+		return false;
+	}
+	const ACataclysmEnemyController* MinionBrain = Cast<ACataclysmEnemyController>(Minion->GetController());
+	if (!TestNotNull(TEXT("set-up: the minion has a brain"), MinionBrain))
+	{
+		return false;
+	}
+
+	const AActor* MinionChose = MinionBrain->ChooseTarget();
+	const TArray<AActor*> PlayersSearch = UCataclysmTargeting::FindEnemiesInSphere(World, Player.Character, At, 400.0f);
+	const TArray<AActor*> CreaturesAllies = UCataclysmTargeting::FindAlliesInSphere(World, Creature, At, 400.0f);
+	const bool bUntargetable = UCataclysmSkillEffects::IsUntargetable(Elite);
+
+	// CONTROL: the same elite, the flag cleared, read by the same brain.
+	Elite->bBloodBonded = false;
+	const AActor* MinionChoseWhenNotBonded = MinionBrain->ChooseTarget();
+	const bool bHostileWhenNotBonded = UCataclysmTargeting::IsHostileTo(Elite, Player.Character);
+	Elite->bBloodBonded = true;
+
+	auto NameOf = [](const AActor* Actor) { return Actor ? Actor->GetName() : FString(TEXT("nothing")); };
+	AddInfo(FString::Printf(TEXT("BOND NO TARGET: the minion chose %s; the player's search found the elite %s, a "
+								 "creature's search for allies %s; untargetable %s; CONTROL: not bonded, the minion "
+								 "chose %s and it is the player's enemy %s"),
+							*NameOf(MinionChose), PlayersSearch.Contains(Elite) ? TEXT("yes") : TEXT("no"),
+							CreaturesAllies.Contains(Elite) ? TEXT("yes") : TEXT("no"),
+							bUntargetable ? TEXT("yes") : TEXT("no"), *NameOf(MinionChoseWhenNotBonded),
+							bHostileWhenNotBonded ? TEXT("yes") : TEXT("no")));
+
+	TestTrue(TEXT("**it is nobody's target**"), UCataclysmTargeting::IsNeverATarget(Elite));
+	TestTrue(TEXT("**the minion does not choose it**"), MinionChose != Elite);
+	TestFalse(TEXT("it is no enemy of the player's"), UCataclysmTargeting::IsHostileTo(Elite, Player.Character));
+	TestFalse(TEXT("nor of the minion's"), UCataclysmTargeting::IsHostileTo(Elite, Minion));
+	TestFalse(TEXT("nor of the thrall's"), UCataclysmTargeting::IsHostileTo(Elite, Thrall));
+	TestFalse(TEXT("a search as the player passes it over"), PlayersSearch.Contains(Elite));
+	TestFalse(TEXT("a creature's search for allies passes it over: no aura or heal"), CreaturesAllies.Contains(Elite));
+	TestTrue(TEXT("a blow aimed at it is refused"), bUntargetable);
+	TestTrue(TEXT("CONTROL: not bonded, it is the minion's choice"), MinionChoseWhenNotBonded == Elite);
+	TestTrue(TEXT("CONTROL: and the player's enemy"), bHostileWhenNotBonded);
+	return true;
+}
+
+// AN ECHO OF THE PAST IS NOBODY'S TARGET AND WALKED THROUGH (issue #3033, the owner, 2026-12-02, "make sure minions can't
+// target them either"; option A, the player and minions pass through it): it is no enemy of the player's or a minion's,
+// a blow aimed at it is refused, and its body carries the guide's pass-through bit. CONTROL: an ordinary Imp on the same
+// floor is the player's enemy and carries the hostile bit. Prints "ECHO NO TARGET".
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmEchoNoTargetTest,
+	"Cataclysm.DungeonModifierEffects.AnEchoOfThePastIsNoTargetAndThePlayerAndMinionsWalkThroughIt",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmEchoNoTargetTest::RunTest(const FString& Parameters)
+{
+	using namespace CataclysmDungeonModifierEffectsTest;
+
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a test world was created"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+
+	const FPossessedPlayer Player(World);
+	ACataclysmDungeonGameMode* Mode = nullptr;
+	if (!TwoDieOnFloorTwo(*this, World, Player, Mode))
+	{
+		return false;
+	}
+	Mode->DungeonModifiers = {EchoesRow};
+	if (!TestTrue(TEXT("floor 3 was reached"), Mode->GoToFloor(3)))
+	{
+		return false;
+	}
+	Mode->ClearFloorEnemies();
+	Beat(Mode, 1);
+	const TArray<ACataclysmEnemyCharacter*> Echoes = Mode->EchoesStandingNow();
+	if (!TestEqual(TEXT("both echoes stand"), Echoes.Num(), 2))
+	{
+		return false;
+	}
+	ACataclysmMinion* Minion = ACataclysmMinion::Spawn(
+		Player.Character, Echoes[0]->GetActorLocation() + FVector(150.0f, 0.0f, 0.0f), /*Lifetime=*/60.0f,
+		/*bBurns=*/false);
+	ACataclysmEnemyCharacter* Imp = SpawnImpWithHealth(World, Echoes[0]->GetActorLocation() + FVector(0.0f, 600.0f, 0.0f),
+													   1000.0f);
+	if (!TestNotNull(TEXT("set-up: a minion of the player's"), Minion) || !TestNotNull(TEXT("set-up: an Imp"), Imp))
+	{
+		return false;
+	}
+
+	auto MaskOf = [](const ACataclysmCharacterBase* Character)
+	{
+		return static_cast<int32>(Character->GetCapsuleComponent()->BodyInstance.GetMaskFilter());
+	};
+	AddInfo(FString::Printf(TEXT("ECHO NO TARGET: echo masks %d and %d; CONTROL: an Imp's mask %d, hostile to the player %s"),
+							MaskOf(Echoes[0]), MaskOf(Echoes[1]), MaskOf(Imp),
+							UCataclysmTargeting::IsHostileTo(Imp, Player.Character) ? TEXT("yes") : TEXT("no")));
+
+	for (ACataclysmEnemyCharacter* Echo : Echoes)
+	{
+		TestTrue(TEXT("**an echo is nobody's target**"), UCataclysmTargeting::IsNeverATarget(Echo));
+		TestFalse(TEXT("no enemy of the player's"), UCataclysmTargeting::IsHostileTo(Echo, Player.Character));
+		TestFalse(TEXT("nor of the minion's"), UCataclysmTargeting::IsHostileTo(Echo, Minion));
+		TestTrue(TEXT("a blow aimed at it is refused"), UCataclysmSkillEffects::IsUntargetable(Echo));
+		TestEqual(TEXT("**its body carries the guide's pass-through bit**"), MaskOf(Echo),
+				  static_cast<int32>(ACataclysmCharacterBase::GuideBodyMaskBit));
+	}
+	TestTrue(TEXT("CONTROL: an ordinary Imp is the player's enemy"),
+			 UCataclysmTargeting::IsHostileTo(Imp, Player.Character));
+	TestEqual(TEXT("CONTROL: and carries the hostile bit"), MaskOf(Imp),
+			  static_cast<int32>(ACataclysmCharacterBase::HostileBodyMaskBit));
+	return true;
+}
+
+// OBSIDIAN SARCOPHAGI'S COFFIN IS NOBODY'S TARGET AND DRAWS NO HEALTH BAR (issue #2996, the owner, 2026-11-28, "the
+// sarcophagi shouldn't be targetable by you or minions"; the coordinating session: hide the health bar only, the label
+// stays): it is no enemy of the player's or a minion's, a blow aimed at it is refused, and the overlay draws no bar over
+// it while it stays a candidate for its label. CONTROL: an ordinary Imp is the player's enemy and draws its bar.
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmCoffinNoTargetTest,
+	"Cataclysm.DungeonModifierEffects.ACoffinIsNoTargetAndDrawsNoHealthBarButKeepsItsLabel",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmCoffinNoTargetTest::RunTest(const FString& Parameters)
+{
+	using namespace CataclysmDungeonModifierEffectsTest;
+
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a test world was created"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+
+	const FPossessedPlayer Player(World);
+	ACataclysmDungeonGameMode* Mode = ACoffinFloor(*this, World, Player, {CoffinsRow}, /*bClear=*/true);
+	if (!Mode)
+	{
+		return false;
+	}
+	const TArray<ACataclysmEnemyCharacter*> Coffins = Mode->SarcophagiNow();
+	if (!TestEqual(TEXT("two coffins on the floor"), Coffins.Num(), 2))
+	{
+		return false;
+	}
+	ACataclysmMinion* Minion = ACataclysmMinion::Spawn(
+		Player.Character, Coffins[0]->GetActorLocation() + FVector(150.0f, 0.0f, 0.0f), /*Lifetime=*/60.0f,
+		/*bBurns=*/false);
+	ACataclysmEnemyCharacter* Imp = SpawnImpWithHealth(World, Coffins[0]->GetActorLocation() + FVector(0.0f, 600.0f, 0.0f),
+													   1000.0f);
+	if (!TestNotNull(TEXT("set-up: a minion of the player's"), Minion) || !TestNotNull(TEXT("set-up: an Imp"), Imp))
+	{
+		return false;
+	}
+
+	for (ACataclysmEnemyCharacter* Coffin : Coffins)
+	{
+		TestTrue(TEXT("**a coffin is nobody's target**"), UCataclysmTargeting::IsNeverATarget(Coffin));
+		TestFalse(TEXT("no enemy of the player's"), UCataclysmTargeting::IsHostileTo(Coffin, Player.Character));
+		TestFalse(TEXT("nor of the minion's"), UCataclysmTargeting::IsHostileTo(Coffin, Minion));
+		TestTrue(TEXT("a blow aimed at it is refused"), UCataclysmSkillEffects::IsUntargetable(Coffin));
+		TestTrue(TEXT("**the overlay draws no health bar over it**"), UCataclysmCombatOverlay::DrawsNoHealthBar(Coffin));
+		TestTrue(TEXT("but it is still a candidate for its label"),
+				 UCataclysmCombatOverlay::IsOverheadBarCandidate(Coffin, Player.Character));
+		TestEqual(TEXT("which still says \"Sarcophagus\""), UCataclysmCombatOverlay::StatusLineFor(Coffin),
+				  FString(TEXT("Sarcophagus")));
+	}
+	TestTrue(TEXT("CONTROL: an ordinary Imp is the player's enemy"),
+			 UCataclysmTargeting::IsHostileTo(Imp, Player.Character));
+	TestFalse(TEXT("CONTROL: and draws its bar"), UCataclysmCombatOverlay::DrawsNoHealthBar(Imp));
+	return true;
+}
+
 // THE GUIDE TAKES NO DAMAGE FROM THE PLAYER'S HIT AND DOES NOT DIE (issue #2860): a blow of 100,000% of the player's
 // weapon damage is refused before anything is sent, its health stays at its maximum, and its death called outright
 // leaves it standing on the floor. CONTROL: the same blow kills an ordinary Imp. Prints "GUIDE UNHURT".
@@ -38294,10 +39642,13 @@ bool FCataclysmGuideUnhurtTest::RunTest(const FString& Parameters)
 	return true;
 }
 
-// THE GUIDE PASSES THROUGH THE PLAYER AND THE PLAYER'S MINION, BOTH WAYS, AND A CREATURE STILL BLOCKS IT, BOTH WAYS
-// (issue #2861). Each body is swept onto another as a step of its movement sweeps it. Prints "GUIDE BODY".
+// THE GUIDE PASSES THROUGH THE PLAYER, THE PLAYER'S MINION AND A CREATURE, EACH BOTH WAYS (issue #2861, and the
+// owner's ruling of 2026-12-02, "It should also be able to phase through you/minion/enemies/etc.", which reversed for
+// the guide the judgement that a creature blocks it). Each body is swept onto another as a step of its movement sweeps
+// it. CONTROL: the same creature swept onto the player is still stopped by the player, so the creature's sweep is one
+// that stops on a body at all. Prints "GUIDE BODY".
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmGuideBodyTest,
-	"Cataclysm.DungeonModifierEffects.TheGuideWalksThroughThePlayerAndItsMinionAndACreatureStillBlocksIt",
+	"Cataclysm.DungeonModifierEffects.TheGuideWalksThroughThePlayerItsMinionAndACreatureAndEachThroughIt",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
 bool FCataclysmGuideBodyTest::RunTest(const FString& Parameters)
@@ -38350,19 +39701,27 @@ bool FCataclysmGuideBodyTest::RunTest(const FString& Parameters)
 	Creature->SetActorLocation(CreatureAt);
 	const AActor* GuideMetTheCreature = GuideBodySweep(Guide, At, CreatureAt, bGuideReachedTheCreature);
 	Guide->SetActorLocation(At);
+	// THE CONTROL'S LINE, FROM THE CREATURE TO THE PLAYER, passes about 2 m from the guide and the minion, clear of both.
+	bool bCreatureReachedThePlayer = false;
+	const AActor* CreatureMetThePlayer = GuideBodySweep(Creature, CreatureAt, PlayerAt, bCreatureReachedThePlayer);
+	Creature->SetActorLocation(CreatureAt);
 
 	auto NameOf = [](const AActor* Actor) { return Actor ? Actor->GetName() : FString(TEXT("nothing")); };
 	AddInfo(FString::Printf(TEXT("GUIDE BODY: the minion met %s, the player %s; the guide met %s going to the minion and "
-								 "%s going to the player; CONTROL: the Imp met %s, the guide going to the Imp %s"),
+								 "%s going to the player; the Imp met %s, the guide going to the Imp %s; CONTROL: the "
+								 "Imp going to the player met %s"),
 							*NameOf(MinionMet), *NameOf(PlayerMet), *NameOf(GuideMetTheMinion),
-							*NameOf(GuideMetThePlayer), *NameOf(CreatureMet), *NameOf(GuideMetTheCreature)));
+							*NameOf(GuideMetThePlayer), *NameOf(CreatureMet), *NameOf(GuideMetTheCreature),
+							*NameOf(CreatureMetThePlayer)));
 
 	TestTrue(TEXT("the minion walks through the guide"), MinionMet != Guide && bMinionArrived);
 	TestTrue(TEXT("so does the player"), PlayerMet != Guide && bPlayerArrived);
 	TestTrue(TEXT("the guide walks through the minion"), GuideMetTheMinion != Minion && bGuideReachedTheMinion);
 	TestTrue(TEXT("and through the player"), GuideMetThePlayer != Player.Character && bGuideReachedThePlayer);
-	TestTrue(TEXT("CONTROL: a creature is still stopped by the guide"), CreatureMet == Guide && !bCreatureArrived);
-	TestTrue(TEXT("CONTROL: and the guide by a creature"), GuideMetTheCreature == Creature && !bGuideReachedTheCreature);
+	TestTrue(TEXT("**a creature walks through the guide**"), CreatureMet != Guide && bCreatureArrived);
+	TestTrue(TEXT("**and the guide through a creature**"), GuideMetTheCreature != Creature && bGuideReachedTheCreature);
+	TestTrue(TEXT("CONTROL: the same creature is still stopped by the player"),
+			 CreatureMetThePlayer == Player.Character && !bCreatureReachedThePlayer);
 	return true;
 }
 
@@ -38580,6 +39939,309 @@ bool FCataclysmGuideFootprintsPoolTest::RunTest(const FString& Parameters)
 	TestTrue(TEXT("never more on the floor than the pool"), ShownWalking <= Pool);
 	TestEqual(TEXT("one trail actor, not one a print"), Trails, 1);
 	TestEqual(TEXT("a jump lays one print where it lands, not the gap"), LaidByTheJump, 1);
+	return true;
+}
+
+// ---------------------------------------------------------------------------
+// Demonic Guide after the owner's play of 2026-12-02: the straying drain and its tether, the steady ring in place of
+// the chain's zone, and a trail the game draws.
+// ---------------------------------------------------------------------------
+
+namespace CataclysmDungeonModifierEffectsTest
+{
+	// THE MARKER MATERIAL'S READING, shared with the remains disc's test since 2026-12-03.
+	using CataclysmMarkerMaterialTest::MarkerMaterialShows;
+	using CataclysmMarkerMaterialTest::WellIntoAFloorSeconds;
+}
+
+// THE GUIDE'S TRAIL, ITS RING AND ITS TETHER ARE DRAWN ONCE THE WORLD CLOCK RUNS. The owner, 2026-12-02: "I thought we
+// discussed it leaving yellow footprints at one point?" The prints were laid -- every test counted them -- and drawn
+// fully transparent: each print set only the marker material's colour and opacity, and the material's band test then
+// hides the mesh once its clock passes a ten-thousandth of a second. Here the print laid last, the ring at its rim and
+// the tether to a strayed player are each read at 100 s and show at their opacity. CONTROLS, on an instance of the same
+// material given only a colour and an opacity, as a print was: at 100 s it shows nothing, which is the owner's floor, and
+// at nought it shows its opacity, which is why the tests that counted prints passed. Prints "GUIDE DRAWN".
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmGuideDrawnTest,
+	"Cataclysm.DungeonModifierEffects.TheGuidesFootprintsRingAndTetherAreDrawnOnceTheWorldClockRuns",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmGuideDrawnTest::RunTest(const FString& Parameters)
+{
+	using namespace CataclysmDungeonModifierEffectsTest;
+	using Effects = UCataclysmDungeonModifierEffects;
+
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a test world was created"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+
+	const FPossessedPlayer Player(World);
+	ACataclysmDungeonGameMode* Mode = ADemonicGuideFloor(*this, World, Player);
+	if (!Mode)
+	{
+		return false;
+	}
+	ACataclysmGuideFootprints* Trail = Mode->DemonicGuideFootprintsOnTheFloor();
+	if (!TestNotNull(TEXT("set-up: its footprints were begun"), Trail))
+	{
+		return false;
+	}
+	WalkTheGuideAlong(Mode, Player, 4, 85.0f);
+	StandFromTheGuide(Mode, Player, 1300.0f);
+	Beat(Mode, 1);
+	const ACataclysmDeviceWire* Tether = Mode->DemonicGuideTetherOnTheFloor();
+	if (!TestTrue(TEXT("set-up: prints were laid"), Trail->PrintsLaid() > 0)
+		|| !TestNotNull(TEXT("set-up: the newest print has its paint"), Trail->NewestPrintPaint())
+		|| !TestNotNull(TEXT("set-up: the ring has its paint"), Trail->GuideMarkerPaint())
+		|| !TestNotNull(TEXT("set-up: a tether to the strayed player"), Tether)
+		|| !TestNotNull(TEXT("set-up: with its paint"), Tether->GetPaint()))
+	{
+		return false;
+	}
+
+	// THE RING AT ITS RIM: the cylinder's own space runs 50 to an edge, and the band is the outer width of the radius.
+	const double Half = ACataclysmCharacterBase::BasicShapeSize * 0.5;
+	const FVector OnTheRim(Half * (1.0 - 0.5 * Effects::DemonicGuideMarkerWidthCm / Effects::DemonicGuideMarkerRadiusCm),
+						   0.0, 0.0);
+	const float Print = MarkerMaterialShows(Trail->NewestPrintPaint(), FVector::ZeroVector, WellIntoAFloorSeconds);
+	const float Ring = MarkerMaterialShows(Trail->GuideMarkerPaint(), OnTheRim, WellIntoAFloorSeconds);
+	const float RingMiddle = MarkerMaterialShows(Trail->GuideMarkerPaint(), FVector::ZeroVector, WellIntoAFloorSeconds);
+	const float Wire = MarkerMaterialShows(Tether->GetPaint(), FVector::ZeroVector, WellIntoAFloorSeconds);
+	// THE NEWEST PRINT'S OWN OPACITY, which its age has lowered from the figure by the beats since it was laid.
+	TArray<FVector> PrintsAt;
+	TArray<float> PrintsOpacity;
+	Trail->ShownPrints(PrintsAt, PrintsOpacity);
+	const float NewestOpacity = PrintsOpacity.IsEmpty() ? -1.0f : PrintsOpacity.Last();
+
+	// THE CONTROLS: the same material, told only a colour and an opacity.
+	UMaterialInterface* Material = Trail->NewestPrintPaint()->Parent;
+	UMaterialInstanceDynamic* AsBefore = UMaterialInstanceDynamic::Create(Material, GetTransientPackage());
+	if (!TestNotNull(TEXT("set-up: an instance as a print's was"), AsBefore))
+	{
+		return false;
+	}
+	AsBefore->SetScalarParameterValue(TEXT("Opacity"), Effects::DemonicGuideFootprintOpacity);
+	const float BeforeAtAHundred = MarkerMaterialShows(AsBefore, FVector::ZeroVector, WellIntoAFloorSeconds);
+	const float BeforeAtNought = MarkerMaterialShows(AsBefore, FVector::ZeroVector, 0.0);
+
+	AddInfo(FString::Printf(TEXT("GUIDE DRAWN: at %.0f s the newest print shows %.3f of its opacity %.3f, the ring at its "
+								 "rim %.2f and in its middle %.2f, the tether %.2f; CONTROL, colour and opacity only: "
+								 "%.2f at %.0f s, %.2f at nought"),
+							WellIntoAFloorSeconds, Print, NewestOpacity, Ring, RingMiddle, Wire, BeforeAtAHundred,
+							WellIntoAFloorSeconds, BeforeAtNought));
+	TestTrue(TEXT("set-up: the newest print is drawn at some opacity"), NewestOpacity > 0.0f);
+	TestEqual(TEXT("**the newest print shows at its opacity**"), Print, NewestOpacity, 0.001f);
+	TestEqual(TEXT("**the ring shows at its rim**"), Ring, Effects::DemonicGuideFootprintOpacity, 0.001f);
+	TestEqual(TEXT("and not in its middle, so it is a ring"), RingMiddle, 0.0f, 0.001f);
+	TestEqual(TEXT("**the tether shows whole**"), Wire, 1.0f, 0.001f);
+	TestEqual(TEXT("CONTROL: told only a colour and an opacity, the material shows nothing once its clock runs"),
+			  BeforeAtAHundred, 0.0f, 0.001f);
+	TestEqual(TEXT("CONTROL: and its opacity at nought, which is what a test world's clock reads"),
+			  BeforeAtNought, Effects::DemonicGuideFootprintOpacity, 0.001f);
+	return true;
+}
+
+// BEYOND 12 M FROM THE GUIDE THE PLAYER LOSES 2% OF MAXIMUM HEALTH EVERY SECOND, WITH A TETHER DRAWN TO IT. The owner's
+// ruling of 2026-12-02, on "You don't take damage if you move away from it": "Damage over time ... you lose a share of
+// your maximum health every second (figure delegated), with a visible tether/warning, and the increased damage taken
+// stays too." At 11.9 m for two seconds: no health lost and no tether. At 12.1 m: the tether at once, spanning the
+// player and the guide, and the increased damage taken; no loss in the first three quarters of a second; at the second,
+// 2% of maximum health sent, and health lower; at the next second, again. Back at 11 m: the tether gone and nothing
+// more lost over two seconds. Prints "GUIDE DRAIN".
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmGuideDrainTest,
+	"Cataclysm.DungeonModifierEffects.BeyondTwelveMetresFromTheGuideThePlayerLosesTwoPercentOfMaximumHealthASecondOnATether",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmGuideDrainTest::RunTest(const FString& Parameters)
+{
+	using namespace CataclysmDungeonModifierEffectsTest;
+	using Effects = UCataclysmDungeonModifierEffects;
+	using Vital = UCataclysmVitalAttributeSet;
+
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a test world was created"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+
+	const FPossessedPlayer Player(World);
+	ACataclysmDungeonGameMode* Mode = ADemonicGuideFloor(*this, World, Player);
+	if (!Mode)
+	{
+		return false;
+	}
+	const float Maximum = Player.Read(Vital::GetMaxHealthAttribute());
+	const int32 BeatsASecond = FMath::RoundToInt(1.0f / ACataclysmDungeonGameMode::SecondsBetweenWaveChecks);
+	const FString Sent = FString::Printf(TEXT("sent %.1f, %.1f%% of maximum health"),
+										 Maximum * Effects::DemonicGuideStrayHealthPercentPerSecond / 100.0f,
+										 Effects::DemonicGuideStrayHealthPercentPerSecond);
+
+	StandFromTheGuide(Mode, Player, 1190.0f);
+	const float AtFirst = Player.Read(Vital::GetHealthAttribute());
+	Beat(Mode, 2 * BeatsASecond);
+	const float Within = Player.Read(Vital::GetHealthAttribute());
+	const bool bTetherWithin = Mode->DemonicGuideTetherOnTheFloor() != nullptr;
+
+	StandFromTheGuide(Mode, Player, 1210.0f);
+	Beat(Mode, BeatsASecond - 1);
+	const ACataclysmDeviceWire* Tether = Mode->DemonicGuideTetherOnTheFloor();
+	const float Spanned = Tether ? Tether->GetLengthCm() : -1.0f;
+	const float Apart = FVector::Dist(Player.Character->GetActorLocation(),
+									  Mode->DemonicGuideOnTheFloor()->GetActorLocation());
+	const float BeforeTheSecond = Player.Read(Vital::GetHealthAttribute());
+
+	// WHAT EACH SECOND SHOULD TAKE: the 2% sent, through every factor `UCataclysmDamageCalculation::Resolve` applies to
+	// a damage over time tick, each read here from the player as Resolve reads it (a stat's rows on its attribute),
+	// so a factor nobody expected fails the check instead of hiding inside it. Ruled 2026-12-03 by the coordinating
+	// session after window guide-w1 found 11.0 taken of 10.2 sent: the guide's own 25% more damage taken multiplies
+	// the drain, and a level 20 Ravager's armour (91.5) and damage reduction (3.95%) lower it. A tick is never
+	// evaded or critical; it can be blocked, so the block chance is read and must be nothing. Every other factor
+	// Resolve names (ailment riders, marks, holds, an ally's share) is one this test never places.
+	using Combat = UCataclysmCombatAttributeSet;
+	using Calc = UCataclysmDamageCalculation;
+	const auto StatNow = [&Player](const TCHAR* Stat, const FGameplayAttribute& Attribute)
+	{
+		return Player.AbilitySystem->StatForSkill(FName(Stat), FGameplayTagContainer(), Player.Read(Attribute));
+	};
+	const int32 Tier = ACataclysmGameMode::DifficultyTierIn(Player.Character);
+	const FCataclysmDungeonModifierRow* GuideTableRow = UCataclysmDungeonModifierTable::FindRow(
+		UCataclysmDungeonModifierTable::LoadDungeonModifierTable(), FName(Effects::DemonicGuideKey));
+	const FName DrainType = GuideTableRow ? FName(*GuideTableRow->CataclysmType) : NAME_None;
+	const float BlockChance = StatNow(TEXT("block_chance"), Combat::GetBlockChanceAttribute());
+	const float ArmourMet = Calc::ArmorReduction(StatNow(TEXT("armor"), Combat::GetArmorAttribute()), Tier);
+	const float ResistanceMet = Calc::EffectiveResistanceUnderCap(
+		Calc::ResistanceBeforeTheCapFor(Player.AbilitySystem, DrainType, Tier), 0.0f,
+		Calc::ResistanceCapOf(Player.AbilitySystem));
+	const float ReductionMet = Calc::EffectiveDamageReduction(
+		StatNow(TEXT("damage_reduction"), Combat::GetDamageReductionAttribute()));
+	const float ReductionMoreMet =
+		FMath::Clamp(Player.Read(Combat::GetDamageReductionMoreAttribute()), 0.0f, Calc::MoreDamageReductionCap);
+	const float TakenPercent = StatNow(Calc::DamageTakenStat, Combat::GetDamageTakenAttribute());
+	const float DotTakenPercent = StatNow(Calc::DamageOverTimeTakenStat, Combat::GetDamageOverTimeTakenAttribute());
+	const float SentEachSecond = Maximum * Effects::DemonicGuideStrayHealthPercentPerSecond / 100.0f;
+	const float Expected = SentEachSecond * (1.0f - ArmourMet / 100.0f) * (1.0f - ResistanceMet / 100.0f)
+		* (1.0f - ReductionMet / 100.0f) * (1.0f - ReductionMoreMet / 100.0f) * (TakenPercent / 100.0f)
+		* (DotTakenPercent / 100.0f);
+
+	Beat(Mode, 1);
+	const float AfterOne = Player.Read(Vital::GetHealthAttribute());
+	const FString FirstLine = Mode->LastDemonicGuideLine();
+	Beat(Mode, BeatsASecond);
+	const float AfterTwo = Player.Read(Vital::GetHealthAttribute());
+	const float DamageTaken = GuideDamageTakenOn(Player);
+
+	StandFromTheGuide(Mode, Player, 1100.0f);
+	Beat(Mode, 1);
+	const bool bTetherBack = Mode->DemonicGuideTetherOnTheFloor() != nullptr;
+	const float Back = Player.Read(Vital::GetHealthAttribute());
+	Beat(Mode, 2 * BeatsASecond);
+	const float BackLater = Player.Read(Vital::GetHealthAttribute());
+
+	AddInfo(FString::Printf(TEXT("GUIDE DRAIN: maximum %.0f; within: %.1f to %.1f, tether %s; beyond: tether %.0f cm for "
+								 "%.0f cm apart, %.1f before the second, %.1f after it, %.1f after the next, %.0f%% more "
+								 "damage taken, \"%s\"; back: tether %s, %.1f then %.1f"),
+							Maximum, AtFirst, Within, bTetherWithin ? TEXT("yes") : TEXT("no"), Spanned, Apart,
+							BeforeTheSecond, AfterOne, AfterTwo, DamageTaken, *FirstLine,
+							bTetherBack ? TEXT("yes") : TEXT("no"), Back, BackLater));
+	AddInfo(FString::Printf(TEXT("GUIDE DRAIN FACTORS: sent %.4f a second; type %s, tier %d; block chance %.2f; armour "
+								 "met %.4f%%; resistance met %.4f%%; damage reduction met %.4f%%, more %.4f%%; damage "
+								 "taken %.2f%% (the guide's rule %.2f); damage over time taken %.2f%%; expected %.4f a "
+								 "second; took %.4f then %.4f"),
+							SentEachSecond, *DrainType.ToString(), Tier, BlockChance, ArmourMet, ResistanceMet,
+							ReductionMet, ReductionMoreMet, TakenPercent, DamageTaken, DotTakenPercent, Expected,
+							BeforeTheSecond - AfterOne, AfterOne - AfterTwo));
+	TestEqual(TEXT("within 12 m, no health is lost"), Within, AtFirst, 0.001f);
+	TestFalse(TEXT("and no tether is drawn"), bTetherWithin);
+	TestNotNull(TEXT("**beyond it, a tether is drawn**"), Tether);
+	TestEqual(TEXT("from the player to the guide"), Spanned, Apart, 1.0f);
+	TestEqual(TEXT("nothing is lost before a whole second beyond it"), BeforeTheSecond, AtFirst, 0.001f);
+	TestTrue(TEXT("**at the second, health is lost**"), AfterOne < BeforeTheSecond);
+	TestEqual(TEXT("the drain is typed as the row, Demonic"), DrainType, FName(TEXT("Demonic")));
+	TestEqual(TEXT("nothing blocks a tick here"), BlockChance, 0.0f, 0.001f);
+	TestEqual(TEXT("**the damage taken read beyond 12 m holds the guide's 25%**"), TakenPercent,
+			  100.0f + Effects::DemonicGuideDamageTakenMorePercent, 0.001f);
+	TestEqual(TEXT("**the first second takes the 2% sent through every factor the calculation applies**"),
+			  BeforeTheSecond - AfterOne, Expected, 0.01f);
+	TestEqual(TEXT("**and so does the next**"), AfterOne - AfterTwo, Expected, 0.01f);
+	TestTrue(FString::Printf(TEXT("**the log says 2%% of maximum health was sent** (\"%s\")"), *FirstLine),
+			 FirstLine.StartsWith(TEXT("Demonic Guide: the player strayed")) && FirstLine.Contains(Sent));
+	TestTrue(TEXT("**and again at the next second**"), AfterTwo < AfterOne);
+	TestEqual(TEXT("the increased damage taken stays"), DamageTaken, Effects::DemonicGuideDamageTakenMorePercent, 0.001f);
+	TestFalse(TEXT("back within it, the tether is gone"), bTetherBack);
+	// AT LEAST, AND NOT EXACTLY: the player's own regeneration may give some back once nothing drains it.
+	TestTrue(TEXT("and nothing more is lost"), BackLater >= Back - 0.001f);
+	return true;
+}
+
+// THE GUIDE IS MARKED BY ONE STEADY RING AND NO ZONE IS DRAWN FOR ITS CHAIN. The owner, 2026-12-02: "that flashing
+// pulse effect it has is super annoying". The chain was a ground zone of 12 m, destroyed and spawned again every metre
+// the guide walked, so its drawing started again each time. Walking the guide twelve beats of 85 cm, 10.2 m in all, past
+// the ten metres over which the old chain would have been drawn ten times (the coordinating session's figure,
+// 2026-12-02): no ground zone stands after any beat, and the ring is the same component throughout, shown, and at the
+// guide's feet after each. Prints "GUIDE RING".
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmGuideSteadyRingTest,
+	"Cataclysm.DungeonModifierEffects.TheGuideIsMarkedByOneSteadyRingAndNoZoneIsDrawnForItsChain",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmGuideSteadyRingTest::RunTest(const FString& Parameters)
+{
+	using namespace CataclysmDungeonModifierEffectsTest;
+	using Effects = UCataclysmDungeonModifierEffects;
+
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a test world was created"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+
+	const FPossessedPlayer Player(World);
+	ACataclysmDungeonGameMode* Mode = ADemonicGuideFloor(*this, World, Player);
+	if (!Mode)
+	{
+		return false;
+	}
+	ACataclysmEnemyCharacter* Guide = Mode->DemonicGuideOnTheFloor();
+	const ACataclysmGuideFootprints* Trail = Mode->DemonicGuideFootprintsOnTheFloor();
+	const UCapsuleComponent* Body = Guide->GetCapsuleComponent();
+	if (!TestNotNull(TEXT("set-up: its footprints"), Trail) || !TestNotNull(TEXT("set-up: its capsule"), Body))
+	{
+		return false;
+	}
+	StandFromTheGuide(Mode, Player, 100.0f);
+	Beat(Mode, 1);
+	const UStaticMeshComponent* First = Trail->GuideMarker();
+
+	int32 MostZones = 0;
+	int32 BeatsShown = 0;
+	int32 BeatsTheSameRing = 0;
+	double FurthestFromTheFeet = 0.0;
+	constexpr int32 Beats = 12;
+	for (int32 Index = 0; Index < Beats; ++Index)
+	{
+		WalkTheGuideAlong(Mode, Player, 1, 85.0f);
+		MostZones = FMath::Max(MostZones, ZonesOnTheFloor(World));
+		const UStaticMeshComponent* Ring = Trail->GuideMarker();
+		BeatsTheSameRing += Ring == First ? 1 : 0;
+		BeatsShown += Ring && Ring->IsVisible() ? 1 : 0;
+		const FVector At = Guide->GetActorLocation();
+		const FVector Feet(At.X, At.Y, At.Z - Body->GetScaledCapsuleHalfHeight() + ACataclysmGuideFootprints::PrintLiftCm);
+		FurthestFromTheFeet = FMath::Max(FurthestFromTheFeet, Ring ? FVector::Dist(Ring->GetComponentLocation(), Feet)
+																   : TNumericLimits<double>::Max());
+	}
+
+	AddInfo(FString::Printf(TEXT("GUIDE RING: over %d beats, at most %d zone(s); the same ring %d times, shown %d times, "
+								 "at most %.1f cm from the guide's feet; its radius %.0f cm"),
+							Beats, MostZones, BeatsTheSameRing, BeatsShown, FurthestFromTheFeet,
+							Effects::DemonicGuideMarkerRadiusCm));
+	TestEqual(TEXT("**no ground zone is drawn for its chain on any beat**"), MostZones, 0);
+	TestNotNull(TEXT("its ring was made"), First);
+	TestEqual(TEXT("**the same ring after every beat, never drawn again**"), BeatsTheSameRing, Beats);
+	TestEqual(TEXT("shown after every beat"), BeatsShown, Beats);
+	TestTrue(TEXT("and at the guide's feet after every beat"), FurthestFromTheFeet < 1.0);
 	return true;
 }
 
@@ -48668,6 +50330,68 @@ bool FCataclysmCryptquakeCollapsesTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("nor Lightforged Walls shut"), Mode->LightforgedWallsStanding(), 0);
 	TestEqual(TEXT("the panel"), Mode->LiveCountsForTheFloor().FindRef(CryptquakeRow),
 			  FString(TEXT("cryptquake: 1 of 3 sections")));
+	return true;
+}
+
+// A COLLAPSED PIT IS DRAWN LEVEL WITH THE FLOOR AND DARK, AND ITS SWARM IS SEEN RISING (issue #2989, the owner,
+// 2026-11-29: "Hole + swarm (Rec.)" and "Flush and dark (Rec.)"). CONTROL: the warning before it still stands its plate
+// on the floor. Prints "PIT FLUSH".
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmCryptquakePitFlushTest,
+	"Cataclysm.DungeonModifierEffects.ACollapsedPitIsDrawnLevelWithTheFloorAndItsSwarmIsSeenRising",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmCryptquakePitFlushTest::RunTest(const FString& Parameters)
+{
+	using namespace CataclysmDungeonModifierEffectsTest;
+	using Effects = UCataclysmDungeonModifierEffects;
+
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a test world was created"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+
+	const FPossessedPlayer Player(World);
+	ACataclysmDungeonGameMode* Mode = AnObstacleFloor(*this, World, Player, {CryptquakeRow});
+	if (!Mode)
+	{
+		return false;
+	}
+	ACataclysmFloorObstacle* Pit = BeatUntilAWarning(Mode, BeatsFor(Effects::CryptquakeSecondsBetween) + 40);
+	if (!TestNotNull(TEXT("a warning was placed"), Pit))
+	{
+		return false;
+	}
+	const float FloorZ = Pit->FloorHeight();
+	const float WarningTop = Pit->DrawnTopZ() - FloorZ;
+	Beat(Mode, WarningBeats());
+	if (!TestFalse(TEXT("set-up: it collapsed"), Pit->IsWarning()))
+	{
+		return false;
+	}
+	const float PitTop = Pit->DrawnTopZ() - FloorZ;
+	int32 Swarm = 0;
+	for (const TObjectPtr<ACataclysmEnemyCharacter>& Creature : Mode->FloorEnemies)
+	{
+		Swarm += IsValid(Creature) ? 1 : 0;
+	}
+	int32 Marks = 0;
+	for (TActorIterator<ACataclysmGroundZone> It(World); It; ++It)
+	{
+		Marks += IsValid(*It) && FMath::IsNearlyEqual(It->GetLifeSpan(), Effects::GraveTideRiseMarkSeconds, 0.01f) ? 1 : 0;
+	}
+
+	AddInfo(FString::Printf(TEXT("PIT FLUSH: the warning's top %.1f cm above the floor, the pit's %.1f cm; %d risen, %d marks"),
+							WarningTop, PitTop, Swarm, Marks));
+	TestEqual(TEXT("CONTROL: the warning stands its plate on the floor"), WarningTop,
+			  ACataclysmFloorObstacle::PlateThicknessCm, 0.5f);
+	TestEqual(TEXT("**the collapsed pit's top is level with the floor, half a centimetre up**"), PitTop,
+			  ACataclysmFloorObstacle::PitTopAboveFloorCm, 0.25f);
+	TestTrue(TEXT("**not standing on it as it did**"), PitTop < ACataclysmFloorObstacle::PlateThicknessCm - 1.0f);
+	TestTrue(TEXT("and dark: near black"), ACataclysmFloorObstacle::PitBrightness < 0.1f);
+	TestEqual(TEXT("set-up: the swarm rose"), Swarm, Effects::CryptquakeCreaturesPerSection);
+	TestEqual(TEXT("**a mark under each of the swarm, going after a second and a half**"), Marks, Swarm);
 	return true;
 }
 
@@ -63840,15 +65564,14 @@ bool FCataclysmShadowyLightsAStillCreatureTest::RunTest(const FString& Parameter
 	return true;
 }
 
-// NECROTIC GROUND PUTS NO PATCH WHERE IT WOULD REACH A CREATURE THAT CANNOT MOVE. Issue #2334.
+// NECROTIC GROUND'S FOG HEALS NO CREATURE THAT CANNOT MOVE. Issue #2334, kept by issue #3026.
 //
-// THE PLAYER IS RINGED BY PLAGUE BEACONS, FLOOR SOURCES, 4 METRES APART, out to 16 metres, so every place the first patch
-// can fall -- 3 to 12 metres from the player -- is within a patch's 3 metres of one: the corner of a 4 metre square is
-// 2.83 metres from the nearest of its four. So no patch can appear. THE SAME RING OF CORRUPTED SENTINELS IS NOT SPARED
-// since they began to walk (the owner's "Walk everywhere", 2026-11-27; the coordinating session's ruling that day): the
-// first patch appears, as it does for THE CONTROL, the same ring of Imps.
+// SINCE ISSUE #3026 THE FOG IS THE WHOLE FLOOR, so no player can lead a creature out of it, and one that never moves
+// would be healed for good. A PLAGUE BEACON, A FLOOR SOURCE, held at half health through a second of fog regains
+// nothing. A CORRUPTED SENTINEL, which walks since the owner's "Walk everywhere" (2026-11-27), regains its tenth, as
+// does THE CONTROL, an Imp. Until #3026 this rule kept the fog's patches off a beacon's ground instead.
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmNecroticSparesAStillCreatureTest,
-	"Cataclysm.DungeonModifierEffects.NecroticGroundPutsNoPatchWhereItWouldReachACreatureThatCannotMove",
+	"Cataclysm.DungeonModifierEffects.NecroticGroundsFogHealsNoCreatureThatCannotMoveAndEveryOneThatWalks",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
 bool FCataclysmNecroticSparesAStillCreatureTest::RunTest(const FString& Parameters)
@@ -63856,73 +65579,73 @@ bool FCataclysmNecroticSparesAStillCreatureTest::RunTest(const FString& Paramete
 	using namespace CataclysmDungeonModifierEffectsTest;
 	using namespace CataclysmStillCreatureTest;
 	using Effects = UCataclysmDungeonModifierEffects;
+	using Vital = UCataclysmVitalAttributeSet;
 
 	// THE ROW IS THE NAMESPACE'S `NecroticGround`, the same key; a local of that name would hide it (C4459).
-	for (UClass* Ringed : {ACataclysmBeaconCharacter::StaticClass(), ACataclysmCorruptedSentinelCharacter::StaticClass(),
-						   ACataclysmImpCharacter::StaticClass()})
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a test world was created"), World))
 	{
-		const bool bStill = Ringed == ACataclysmBeaconCharacter::StaticClass();
-		const bool bSentinels = Ringed == ACataclysmCorruptedSentinelCharacter::StaticClass();
-		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
-		if (!TestNotNull(TEXT("a test world was created"), World))
-		{
-			return false;
-		}
-		ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
 
-		ACataclysmDungeonGameMode* Mode = World->SpawnActor<ACataclysmDungeonGameMode>();
-		const FPossessedPlayer Player(World);
-		if (!TestNotNull(TEXT("the dungeon game mode spawned"), Mode) || !TestTrue(TEXT("a player"), Player.IsUsable()))
-		{
-			return false;
-		}
-		Mode->DungeonModifiers = {NecroticGround};
-		Mode->FloorNumber = 1;
-		if (!TestNotNull(TEXT("the floor was built"), Mode->BuildFloor()))
-		{
-			return false;
-		}
+	ACataclysmDungeonGameMode* Mode = World->SpawnActor<ACataclysmDungeonGameMode>();
+	const FPossessedPlayer Player(World);
+	if (!TestNotNull(TEXT("the dungeon game mode spawned"), Mode) || !TestTrue(TEXT("a player"), Player.IsUsable()))
+	{
+		return false;
+	}
+	Mode->DungeonModifiers = {NecroticGround};
+	Mode->FloorNumber = 1;
+	if (!TestNotNull(TEXT("the floor was built"), Mode->BuildFloor()))
+	{
+		return false;
+	}
 
-		const FVector Feet = Player.Character->GetActorLocation();
-		int32 Ring = 0;
-		for (int32 X = -4; X <= 4; ++X)
-		{
-			for (int32 Y = -4; Y <= 4; ++Y)
-			{
-				const FVector Offset(X * 400.0f, Y * 400.0f, 0.0f);
-				if (Offset.Size2D() > 100.0f && SpawnStill(World, Ringed, Feet + Offset))
-				{
-					++Ring;
-				}
-			}
-		}
-		if (!TestEqual(TEXT("set-up: the ring was placed whole"), Ring, 80))
+	const FVector Feet = Player.Character->GetActorLocation();
+	ACataclysmEnemyCharacter* Beacon = SpawnStill(World, ACataclysmBeaconCharacter::StaticClass(),
+												 Feet + FVector(400.0f, 0.0f, 0.0f));
+	ACataclysmEnemyCharacter* Sentinel = SpawnStill(World, ACataclysmCorruptedSentinelCharacter::StaticClass(),
+												   Feet + FVector(0.0f, 400.0f, 0.0f));
+	ACataclysmEnemyCharacter* Imp = SpawnStill(World, ACataclysmImpCharacter::StaticClass(),
+											  Feet + FVector(-400.0f, 0.0f, 0.0f));
+	if (!TestNotNull(TEXT("set-up: a beacon"), Beacon) || !TestNotNull(TEXT("set-up: a Sentinel"), Sentinel)
+		|| !TestNotNull(TEXT("set-up: an Imp"), Imp))
+	{
+		return false;
+	}
+	if (!TestTrue(TEXT("set-up: the beacon cannot move"), ACataclysmDungeonGameMode::CreatureCannotMove(Beacon))
+		|| !TestFalse(TEXT("set-up: the Sentinel can"), ACataclysmDungeonGameMode::CreatureCannotMove(Sentinel))
+		|| !TestFalse(TEXT("set-up: and so can the Imp"), ACataclysmDungeonGameMode::CreatureCannotMove(Imp))
+		|| !TestTrue(TEXT("set-up: the beacon is on the player's other side, so only the rule spares it"),
+					 UCataclysmTargeting::IsHostileTo(Beacon, Player.Character)))
+	{
+		return false;
+	}
+
+	TMap<ACataclysmEnemyCharacter*, float> Maximum;
+	for (ACataclysmEnemyCharacter* Creature : {Beacon, Sentinel, Imp})
+	{
+		UAbilitySystemComponent* System = Creature->GetAbilitySystemComponent();
+		const float Max = System ? System->GetNumericAttribute(Vital::GetMaxHealthAttribute()) : 0.0f;
+		if (!TestTrue(FString::Printf(TEXT("set-up: %s has health to regain"), *Creature->GetName()), Max > 0.0f))
 		{
 			return false;
 		}
+		System->SetNumericAttributeBase(Vital::GetHealthAttribute(), Max / 2.0f);
+		Maximum.Add(Creature, Max);
+	}
 
-		Beat(Mode, BeatsFor(Effects::NecroticGroundSecondsBetweenPatches) * 3);
-		if (bStill)
-		{
-			TestEqual(TEXT("ringed by beacons, no patch was put down in three cadences"), ZonesOnTheFloor(World), 0);
-			TestTrue(TEXT("and a patch on a beacon's feet is refused"),
-					 Mode->ANecroticPatchHereWouldReachACreatureThatCannotMove(Player.Character,
-																			  Feet + FVector(400.0f, 0.0f, 0.0f)));
-		}
-		else if (bSentinels)
-		{
-			TestTrue(TEXT("ringed by Sentinels, which walk now, the fog spread"), ZonesOnTheFloor(World) > 0);
-			TestFalse(TEXT("and a patch on a Sentinel's feet is not refused"),
-					  Mode->ANecroticPatchHereWouldReachACreatureThatCannotMove(Player.Character,
-																			   Feet + FVector(400.0f, 0.0f, 0.0f)));
-		}
-		else
-		{
-			TestTrue(TEXT("CONTROL: ringed by Imps, the fog spread"), ZonesOnTheFloor(World) > 0);
-			TestFalse(TEXT("CONTROL: and a patch on an Imp's feet is not refused"),
-					  Mode->ANecroticPatchHereWouldReachACreatureThatCannotMove(Player.Character,
-																			   Feet + FVector(400.0f, 0.0f, 0.0f)));
-		}
+	Beat(Mode, BeatsFor(1.0f));
+	TestEqual(FString::Printf(TEXT("the beacon regained nothing: %.1f of %.1f"), HealthOf(Beacon), Maximum[Beacon]),
+			  HealthOf(Beacon), Maximum[Beacon] / 2.0f, 0.01f);
+	for (ACataclysmEnemyCharacter* Walker : {Sentinel, Imp})
+	{
+		const float Max = Maximum[Walker];
+		const float Expected = Max / 2.0f + Max * Effects::NecroticGroundCreatureRegenPercentPerSecond / 100.0f;
+		TestEqual(FString::Printf(TEXT("%s, which walks, regained a tenth: %.1f of %.1f"), *Walker->GetName(),
+								  HealthOf(Walker), Max),
+				  HealthOf(Walker), Expected, 0.5f);
 	}
 	return true;
 }
@@ -64967,7 +66690,9 @@ namespace CataclysmDungeonModifierEffectsTest
 	}
 }
 
-// SIX CHOICES IN THE RULED ORDER, EACH WITH ITS SLOT'S COOLDOWN AND ITS SHAPE'S REACH.
+// SIX CHOICES IN THE RULED ORDER, EACH WITH ITS SKILL'S OWN COOLDOWN AND ITS SHAPE'S REACH. Each skill took its slot's
+// cooldown until 2026-12-03, when every weapon skill came to state its own (`tools/skill_costs.py`); the test's name
+// is the one it was registered under.
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmCorruptedStalkerChoicesTest,
 	"Cataclysm.DungeonModifierEffects.TheCorruptedStalkersChoicesAreInTheRuledOrderWithTheirSlotsCooldowns",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
@@ -65006,10 +66731,17 @@ bool FCataclysmCorruptedStalkerChoicesTest::RunTest(const FString& Parameters)
 		return false;
 	}
 	const auto At = [&Choices](Slot Each) { return Choices[StalkerChoiceIndex(Each)]; };
-	TestEqual(TEXT("the heavy skill's cooldown is its slot's 1.5 s"), At(Slot::Heavy).CooldownSeconds, 1.5f, 0.01f);
-	TestEqual(TEXT("the special's is 5 s"), At(Slot::Special).CooldownSeconds, 5.0f, 0.01f);
-	TestEqual(TEXT("the movement skill's is 5 s"), At(Slot::Movement).CooldownSeconds, 5.0f, 0.01f);
-	TestEqual(TEXT("the ultimate's is 20 s"), At(Slot::Ultimate).CooldownSeconds, 20.0f, 0.01f);
+	// THE ROWS' OWN FIGURES, read from the skills the Stalker holds, each checked to be stated rather than the -1 that
+	// means "the slot's".
+	for (const Slot Each : {Slot::Heavy, Slot::Special, Slot::Movement, Slot::Ultimate})
+	{
+		const FCataclysmWeaponSkill* Held = Stalker->SkillIn(Each);
+		const float Own = Held ? Held->Cooldown : -1.0f;
+		TestTrue(FString::Printf(TEXT("the %s skill states its own cooldown: %.2f"), *UEnum::GetValueAsString(Each), Own),
+				 Own > 0.0f);
+		TestEqual(FString::Printf(TEXT("and the %s choice waits it"), *UEnum::GetValueAsString(Each)),
+				  At(Each).CooldownSeconds, Own, 0.01f);
+	}
 	TestTrue(FString::Printf(TEXT("the support skill's is at least its buff's 10 s: %.2f"),
 							 At(Slot::Support).CooldownSeconds), At(Slot::Support).CooldownSeconds >= 10.0f - 0.01f);
 	TestEqual(TEXT("the movement skill reaches only beyond 15 m"), At(Slot::Movement).MinRangeCm,
