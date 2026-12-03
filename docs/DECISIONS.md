@@ -2,6 +2,44 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-02 — The dungeon level's navigation bounds carry their brush's collision, and the run-time repair stays as a guard (#3053)
+
+**Affects:** `UCataclysmLevelAuthoring::AddNavMeshBounds` and the new `GetVolumeCollisionExtent`
+(`CataclysmLevelAuthoring.h` and `.cpp`); `CataclysmEditor.Build.cs` (`BSPUtils`); `tools/generate_dungeon_map.py`;
+`game/Content/Maps/L_Dungeon.umap`, regenerated; `ACataclysmDungeonGameMode::CoverTheFloorWithNavigationBounds`,
+unchanged.
+
+**The cause, read from the engine source.** `UBrushComponent::CalcBounds` sizes a brush from its polygons only in the
+editor (`WITH_EDITOR`); a packaged game sizes it from `BrushBodySetup`, and with no collision the box is a point at the
+volume's place. `AddNavMeshBounds` ran `UCubeBuilder::Build`, which makes the polygons and stops. The editor's own volume
+factory (`UActorFactory::CreateBrushForVolumeActor`) goes on to call `FBSPOps::csgPrepMovingBrush`, which builds the
+brush's BSP and from it the collision (`UBrushComponent::BuildSimpleBrushCollision`); a script-built volume never had
+that step, and loading a level does not supply it (`UBrushComponent::PostLoad` only adjusts flags). So `L_Dungeon`
+shipped a point, and every packaged game sized its navigation mesh for 3 tiles (#3005).
+
+**What changed.** `AddNavMeshBounds` calls `FBSPOps::csgPrepMovingBrush` after building the brush, as the factory does.
+`GetVolumeCollisionExtent` reports the collision's size, which `GetVolumeExtent` cannot see in the editor, and the map's
+generator now fails when the collision is not the brush's size. `L_Dungeon` is regenerated with it.
+
+**`CoverTheFloorWithNavigationBounds` STAYS, unchanged, as a guard.** A judgement, not read off another game:
+
+- With the level fixed it costs one box comparison per floor and changes nothing, because the volume covers the floor.
+- It still covers what the fix does not: a level saved before the fix, another level that uses the dungeon game mode, and
+  a floor larger than the saved volume. The map's generator checks the volume against the largest floor its numbers
+  give, and `tools/tests/test_the_dungeon_map_covers_a_whole_floor.py` holds those numbers to the C++; but nothing makes
+  anyone regenerate the saved level when the floor grows.
+- Its log line is the check on this fix in play: in a packaged log after this change, "Navigation: the bounds volume
+  covered ..." means the saved volume still fell short of a floor, and should not appear.
+
+**Tests:** `Cataclysm.DungeonFloor.AnAuthoredBoundsVolumeCarriesCollisionTheSizeOfItsBrush` (the authoring step) and
+`Cataclysm.DungeonFloor.TheDungeonLevelsBoundsVolumeCarriesCollisionTheSizeOfItsBrush` (the saved level; it fails on
+the level saved before this change).
+
+**Not run when this was written; the level is not regenerated yet.** The proof in play is the owner's next packaged
+log: no "Recreating dtNavMesh ... maxTiles" warning at dungeon load.
+
+---
+
 ## 2026-12-02 — The minions keep up with a player who uses movement skills: they walk at 1.5 times the player's measured travel speed, and while the player travels they fight only within 10 m of the player (#3039)
 
 **Affects:** `ACataclysmEnemyController::IsCommanderTravelling`, `CommanderTravelSpeedCmPerSecond`,
