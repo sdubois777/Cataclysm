@@ -101,9 +101,23 @@ saves 566 written and deleted, 0 left behind; the test's line reads "3 rise mark
 
 **The whole Unreal suite at `2582fa66d`:** 6323 tests performed, 6323 succeeded, 0 failed; 67 skipped part of what
 they check; test saves 911 written and deleted, 0 left behind; 0 "Package is unloadable" lines; the Git LFS
-pointer check printed 0 before every run. 911 and not the 910 registered: the 910 was measured before the
-navigation bounds change (#3070) joined development, so the one extra save is that change's or this one's; it was
-not attributed, and none was left behind.
+pointer check printed 0 before every run.
+
+**911 saves and not the 910 registered: the extra save is this change's, from the new Demon Prince test
+`APrincesOwnDeathBringsNoPrince`.** The 910 was measured on development `0d7a84742`, which already holds the
+navigation bounds change (#3070); the Saboteur window and the followers window both measured 910 there. At the end of
+every test the engine log records the run's "Test saves" line so far (issue #2677), so each test's own saves are that
+line less the previous test's. Two narrow runs of `Cataclysm.DungeonModifierEffects.` were compared test by test: this
+change's rerun at `2582fa66d` (808 tests, 566 saves) and another session's run at development `bd8024d2e` plus the
+minion-lead branch, `720f7928c` (807 tests in the group, 565 saves). The 799 tests in both wrote the same number of
+saves each. The 4 prince tests only on this branch wrote one each (`AFloorChangeStartsThePrinceCountAgain`,
+`APrincesOwnDeathBringsNoPrince`, `EveryKillTheRollPassesBringsAPrinceWithNoCeilingAFloor`,
+`TheFloorPanelCountsThePrincesRisen`), and the 3 prince tests they replace wrote one each
+(`AFloorChangeLetsTheNextFloorHaveItsOwnPrince`, `OnlyOnePrinceAFloorHoweverManyDie`,
+`TheFloorPanelSaysWhetherThePrinceHasRisen`); the Necrotic Ground tests, new and removed, wrote none. 4 less 3 is the
+one save. `CataclysmDungeonModifierEffectsTests.cpp` is the only test file this change touches. **The limit: this
+compares two narrow runs, not the two whole-suite runs, because both whole-suite engine logs were overwritten by the
+runs after them.** None was left behind.
 
 **Python of record at `2582fa66d`:** 10455 passed, 10 skipped in 933.43 s; JUnit tests=10465 failures=0 errors=0
 skipped=10; ruff: All checks passed. The tenth skip is
