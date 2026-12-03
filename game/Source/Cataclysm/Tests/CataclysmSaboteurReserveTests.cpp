@@ -714,6 +714,8 @@ CATACLYSM_SABOTEUR_RESERVE_TEST(FCataclysmSaboteurReserveLevelChangeTest,
 		return false;
 	}
 	const FName Heavy = UCataclysmSkillLevels::RowInSlot(Player.Character, ECataclysmAbilitySlot::Heavy);
+	// THE CHARACTER FIRST: a skill's level is capped by the character's, and the shared set-up's level 10 holds it at 4.
+	Player.State->SetLevelAndExperience(UCataclysmSkillLevels::PairedCharacterLevel(10), 0);
 	Player.State->SetSkillExperience(Heavy, UCataclysmSkillLevels::ExperienceToReach(10));
 	if (!TestEqual(TEXT("set-up: the Heavy slot's skill is at level 10"), Player.State->SkillLevelOf(Heavy), 10))
 	{
@@ -754,6 +756,8 @@ CATACLYSM_SABOTEUR_RESERVE_TEST(FCataclysmSaboteurReserveBoltedLevelChangeTest,
 	TestEqual(TEXT("and 2 + 17 more"), Into->ExtraReservedFervour, 19.0f, 0.001f);
 	TestEqual(TEXT("so the player still reserves 34"), Player.Reserved(), 34.0f, 0.001f);
 	const FName Heavy = UCataclysmSkillLevels::RowInSlot(Player.Character, ECataclysmAbilitySlot::Heavy);
+	// THE CHARACTER FIRST: a skill's level is capped by the character's, and the shared set-up's level 10 holds it at 4.
+	Player.State->SetLevelAndExperience(UCataclysmSkillLevels::PairedCharacterLevel(10), 0);
 	Player.State->SetSkillExperience(Heavy, UCataclysmSkillLevels::ExperienceToReach(10));
 	TestEqual(TEXT("a level change re-prices its own base"), Into->ReservedFervour, 15.0f * SaboteurReserveAtTen, 0.01f);
 	TestEqual(TEXT("and keeps the 19"), Into->ExtraReservedFervour, 19.0f, 0.001f);
