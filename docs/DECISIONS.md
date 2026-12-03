@@ -204,6 +204,26 @@ character's experience; it is not relied on here.
   one, and Follow Through's free repeat is not one (issue #1515). The time of each skill's last use is not saved: a
   load starts with no skill in effect.
 
+### Guard proofs
+
+Run with `prove_cpp_guard`, prefix `Cataclysm.SkillLevels.`, on 854e84bf2, after the whole Unreal run of that head
+(6374 performed, 6374 succeeded, 0 failed). Each restored half: 19 tests performed, 19 succeeded, 0 failed.
+
+| Break | What it breaks | Failed with the break in |
+|---|---|---|
+| W | a skill used in the window not counted as in effect | ASkillNeverUsedEarnsNothingFromAKill, ASkillUsedElevenSecondsBeforeEarnsNothingAndOneUsedNineSecondsBeforeEarns, ASkillUsedTwoSecondsBeforeAKillItDidNotHurtEarnsAQuarterOfIt, IncreasedSkillExperienceGainRaisesTheQuarterToo, TheBasicAttackUsedAtAKillEarnsNothingAndAnAurasSwitchOnCountsAsAUse |
+| A | an aura holding its reservation not counted as in effect | AnAuraSwitchedOnEarnsAQuarterHoweverLongAgoAndOneSwitchedOffDoesNot |
+| D | the quarter paid also to a skill in effect that removed health | TwoDamagingSkillsKeepTheirSharesWhenBothWereUsedInTheWindow |
+| E | the window's two bounds joined by "or", so any use at any time counts | AnAuraSwitchedOnEarnsAQuarterHoweverLongAgoAndOneSwitchedOffDoesNot, ASkillUsedElevenSecondsBeforeEarnsNothingAndOneUsedNineSecondsBeforeEarns |
+
+**Proof D was predicted to fail 2 tests and failed 1.** Predicted: ASkillUsedTwoSecondsBeforeAKillItDidNotHurtEarnsAQuarterOfIt
+and TwoDamagingSkillsKeepTheirSharesWhenBothWereUsedInTheWindow. Failed: TwoDamagingSkillsKeepTheirSharesWhenBothWereUsedInTheWindow
+alone. The reason, read from the test and not shown by a run: ASkillUsedTwoSecondsBeforeAKillItDidNotHurtEarnsAQuarterOfIt
+records a use only for the buff (`CataclysmSkillLevelsTests.cpp`, the `NoteSkillUsed` call for `Buff`), so `Row_Heavy`,
+which removed all the health, is not in effect, break D pays it nothing, and its assertion of 1000 still holds. The
+prediction was wrong; the test was not changed. **D is guarded by TwoDamagingSkillsKeepTheirSharesWhenBothWereUsedInTheWindow
+alone.**
+
 ---
 
 ## 2026-12-03 — The shield bar names the leech part of its absorb "overleech", and the cursor on the bar says where each part comes from (#3035)
