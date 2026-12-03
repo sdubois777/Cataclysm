@@ -354,7 +354,40 @@ always make seven and nine swings, where they made six or seven and eight or nin
    203.12s`. Ruff `All checks passed!`.
 3. Both re-apply scripts run with `--check` on the edited workbook write nothing (their positive control).
 
-The Unreal window follows, recorded with the pull request.
+4. **The Unreal window (w3019-w1)**, at the merged head `a6870b11e` (development `fc8436ed9` and the ghost branch
+   `4ce207b25` merged in) and then `7e5378821`, which adds only the editor step's outputs.
+   - Build: `Build: Succeeded - 100 actions, 90 files compiled`.
+   - The two groups, `Cataclysm.AuraDamage.+Cataclysm.ConditionalDamage.`, run first, before the editor step: `47 tests
+     performed`, 3 failed. They were the three spins' tests, each on its set-up check alone ("its row states 57.14% ...
+     If -1, DT_WeaponSkills is older than the CSV" read -1), because the merged `WeaponSkills.csv` was not yet in the
+     table asset.
+   - The editor step (`tools/generate_datatable_assets.py`) then rewrote `DT_WeaponSkills.uasset` and
+     `datatable_asset_sources.json` and nothing else (`7e5378821`).
+   - The two groups again: `Tests: 47 tests performed, 47 succeeded, 0 failed`, `Test saves: 0 written and deleted, 0
+     left behind`.
+   - The whole Python suite at `7e5378821`: `10394 passed, 10 skipped in 1173.22s`; the JUnit file agrees (10404 tests,
+     0 failures, 0 errors, 10 skipped). Ruff `All checks passed!`.
+   - The whole Unreal suite at `7e5378821`: `Tests: 6308 tests performed, 6308 succeeded, 0 failed. 67 skipped part of
+     what they check`, `Test saves: 910 written and deleted, 0 left behind`.
+5. **Guard proofs, both PROVED as registered**, `prove_cpp_guard` with the prefix above, every break string found once:
+
+   | Call | Breaks | With the break in | Restored |
+   |---|---|---|---|
+   | 1 | `Finish` never makes the swing due as it finishes; the increases that stand alone left out of the whole hit's bracket; the passive pairing never finding a partner, so every passive spell row stands alone, a pair's half included | 47 performed, 37 succeeded, 10 failed, the 10 registered | 47 performed, 47 succeeded |
+   | 2 | the swing count one too many; the rule reading the source (a gear implicit) rather than the mark, as `a9e6e165e` did; gear lines marked only below nought; the enchantment pairing never finding a partner | 47 performed, 41 succeeded, 6 failed, the 6 registered | 47 performed, 47 succeeded |
+
+   Call 1's named failures: the three spins' tests (`AnnihilatorsSevenSwings...`, `BladestormsSevenStrikes...`,
+   `PyroclasmsSevenSwings...`), `ANodeStatingSpellDamageAloneRaisesTheWholeHitOfASpell`,
+   `APassiveSpellRowStandsAloneUnlessItsNodeAlsoWritesAttackDamage`,
+   `AStandaloneSpellDamageEnchantmentRaisesTheWholeHitAndAPairedOneOnlyTheFlatPart`,
+   `AWandsImplicitAndTheRolledSpellDamageAffixStandAloneAndRaiseTheWholeHitOfASpell` and the three
+   `AWandsIncreasedSpellDamage...` tests. Call 2's: the three spins' tests,
+   `ANodeStatingSpellDamageAloneRaisesTheWholeHitOfASpell`,
+   `AStandaloneSpellDamageEnchantmentRaisesTheWholeHitAndAPairedOneOnlyTheFlatPart` and
+   `AWandsImplicitAndTheRolledSpellDamageAffixStandAloneAndRaiseTheWholeHitOfASpell`.
+6. The design workbook could not be merged: development's copy was taken whole and both re-apply scripts run on it.
+   `WeaponSkills.csv` is byte-identical to git's own merge, and no CSV in the merge commit differs from git's automatic
+   merge of its two parents (`git merge-tree --write-tree b3aa2b52a 4ce207b25`); only the workbook and this file do.
 
 **Not covered:** `Repeat`'s stop at the count cannot be reached by a test whose clock steps 0.05 s, shorter than the
 0.5 s interval; the enchantment rows' and the random buff lines' marks have no Unreal test (the passive rows' and the
@@ -18191,7 +18224,7 @@ No row or code depends on this entry yet.
 - `game/Data/PassiveEffects.csv` (364 rows, a `ScaleMaxSteps` column) and `game/Data/PassiveNodes.csv`, generated.
   **The editor step must rebuild `DT_PassiveEffects` and `DT_PassiveNodes`** before any real-row test can pass.
 - The Masochist's C++: `CataclysmFervour`, `CataclysmDebuffs`, `CataclysmStigmata` (new), `CataclysmNova`,
-  `CataclysmStacks`, `CataclysmRetaliation`, `CataclysmSkillEffects`, `CataclysmAbilitySystemComponent`.
+  `CataclysmStacks`, `CataclysmSkillEffects`, `CataclysmAbilitySystemComponent`.
 - The Ravager's C++: `CataclysmDamageCalculation`, `CataclysmGameplayAbility`, `CataclysmFervour`,
   `CataclysmPlayerCharacter`, `CataclysmBasicAttack`, `CataclysmSkillTemplates`, `CataclysmStatPipeline`,
   `CataclysmAbilitySystemComponent`, `CataclysmDebuffs`, `CataclysmEnemyCharacter`.
