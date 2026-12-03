@@ -327,23 +327,36 @@ int32 UCataclysmEnemyScore::MiddleFloorOf(int32 TotalFloors)
 	return FMath::Max(1, FMath::CeilToInt(FMath::Max(1, TotalFloors) / 2.0));
 }
 
+double UCataclysmEnemyScore::DungeonScoreWeightForStep(int32 Step)
+{
+	switch (Step)
+	{
+	case 0:
+		return 0.6;
+	case 1:
+		return 0.2;
+	case 2:
+		return 0.15;
+	case 3:
+		return 0.04;
+	case 4:
+		return 0.01;
+	default:
+		return 0.0;
+	}
+}
+
 int32 UCataclysmEnemyScore::DungeonScoreFor(const FCataclysmScoredFloor& Floor)
 {
-	const UDataTable* Rarities = UCataclysmEnemyRarity::LoadEnemyRarityTable();
-	if (Rarities == nullptr)
-	{
-		return 0;
-	}
 	FCataclysmScoredFloor Middle = Floor;
 	Middle.FloorNumber = MiddleFloorOf(Floor.TotalFloors);
 
-	// AS THE MODEL SUMS IT: each rarity's rounded score times its weight, from Common up, in doubles.
+	// AS THE MODEL SUMS IT: each rarity's rounded score times its weight, from Common up, in doubles. The weights are
+	// the score model's own, not the spawn weights (issue #3047).
 	double Sum = 0.0;
 	for (int32 Step = 0; Step < RarityStepCount; ++Step)
 	{
-		const double Weight =
-			FMath::RoundToDouble(static_cast<double>(UCataclysmEnemyRarity::SpawnWeightForStep(Rarities, Step)) * 10000.0)
-			/ 10000.0;
+		const double Weight = DungeonScoreWeightForStep(Step);
 		if (Weight > 0.0)
 		{
 			Sum += static_cast<double>(ScoreFor(Middle, Step)) * Weight;

@@ -90,6 +90,16 @@ ECataclysmFloorLayout FCataclysmDungeonFloorRules::LayoutFor(
 		return ECataclysmFloorLayout::Arena;
 	}
 
+	// ONE DUNGEON IN THREE IS A CAVERN, from the dungeon's seed, unless the layout was chosen by hand, the dungeon
+	// needs Halls, or it was set to something other than Halls already. Issue #3036.
+	if (!Dungeon.bLayoutChosenByHand && !Dungeon.bNeedsHalls && Dungeon.Layout == ECataclysmFloorLayout::Halls
+		&& FCataclysmFloorGenerator::SeedForFloor(Dungeon.DungeonSeed, FCataclysmFloorBrief::CavernsSalt)
+				% FCataclysmFloorBrief::CavernsOneDungeonIn
+			== 0)
+	{
+		return ECataclysmFloorLayout::Caverns;
+	}
+
 	return Dungeon.Layout;
 }
 

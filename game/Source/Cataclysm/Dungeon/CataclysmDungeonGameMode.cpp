@@ -1700,6 +1700,14 @@ FCataclysmDungeonIdentity ACataclysmDungeonGameMode::DungeonIdentity() const
 	// See `ChooseModifiers`. Everything downstream -- a Volatile re-draw, the
 	// Unstable Dimensions extra, the enemy score -- treats the two the same.
 	Dungeon.Modifiers = ChooseModifiers(Dungeon.ModifierScore);
+	// ONE EMPIRE DUNGEON IN THREE IS A CAVERN (`FCataclysmDungeonFloorRules::LayoutFor`), issue #3036. THE LAYOUT IS
+	// KEPT AS SET when it was typed at the console, and when no empire dungeon is bound: the sandbox level and a game
+	// mode a test builds carve what `Layout` says, which is what they set it for. Every dungeon of a run is an empire
+	// dungeon. A dungeon whose rows need Halls is never a cavern.
+	Dungeon.bLayoutChosenByHand = (GCataclysmDungeonLayoutOverride >= 0
+		&& GCataclysmDungeonLayoutOverride < static_cast<int32>(ECataclysmFloorLayout::Count))
+		|| BoundDungeon() == nullptr;
+	Dungeon.bNeedsHalls = ModifiersNeedHalls(Dungeon.Modifiers);
 	Dungeon.ModifierPool = DungeonModifierPool;
 	Dungeon.EveryBuiltModifier = DungeonEveryBuiltModifier;
 	// AND THE DUNGEON'S OWN SEED, NOT THE DARK FLOOR'S, for an Ascendant's Edicts, which are drawn once for the whole
@@ -1710,6 +1718,31 @@ FCataclysmDungeonIdentity ACataclysmDungeonGameMode::DungeonIdentity() const
 	// AND WHO SENT IT, whose creatures every one it places is. Slice B3, 2026-11-25.
 	Dungeon.Cataclysm = DungeonCataclysm;
 	return Dungeon;
+}
+
+FCataclysmFloorRequest ACataclysmDungeonGameMode::FloorRequestFor(int32 DungeonSeedToUse) const
+{
+	FCataclysmFloorRequest Request;
+	Request.DungeonSeed = DungeonSeedToUse;
+
+	// THE BRIEF'S FLOOR NUMBER AND NOT `ChooseFloorNumber`. They are the same
+	// number for every dungeon but a Horde one, whose every floor is carved as
+	// floor 1 because every floor of it is the same arena. Without this a save
+	// taken on wave 5 and loaded back would build floor 5's shape and put the
+	// player in an arena they had never been in.
+	Request.FloorNumber = FloorBrief.CarvedAsFloorNumber;
+
+	// THE BRIEF'S LAYOUT AND NOT `ChooseLayout`, which the brief has already
+	// read. A Horde dungeon is one open space on every floor and every other
+	// dungeon is carved by whatever the setting or the console variable said.
+	Request.Layout = FloorBrief.Layout;
+
+	// THE STAIRS' PLACE AND THE BOSS ROOM. Issues #3036 and #3047. The entrance in a random room and the stairs
+	// partway along the floor, except on a floor that will be divided into sections, which keeps them at the far end.
+	// A boss room on every floor whose brief puts a boss at the exit; the generator gives an arena none.
+	Request.bExitAlongTheWalk = !FloorWantsSections();
+	Request.bBossRoom = FloorBrief.bBossAtTheExit;
+	return Request;
 }
 
 ACataclysmDungeonFloor* ACataclysmDungeonGameMode::BuildFloor()
@@ -1762,22 +1795,9 @@ ACataclysmDungeonFloor* ACataclysmDungeonGameMode::BuildFloor()
 		return CurrentFloor;
 	}
 
-	FCataclysmFloorRequest Request;
 	// THE DARK FLOOR'S OWN SEED WHILE THE PLAYER IS ON IT. The plan's seed is made from this and the floor number,
 	// and the population, the gated shortcuts and every stream a rule makes from the plan's seed follow it.
-	Request.DungeonSeed = SeedNow;
-
-	// THE BRIEF'S FLOOR NUMBER AND NOT `ChooseFloorNumber`. They are the same
-	// number for every dungeon but a Horde one, whose every floor is carved as
-	// floor 1 because every floor of it is the same arena. Without this a save
-	// taken on wave 5 and loaded back would build floor 5's shape and put the
-	// player in an arena they had never been in.
-	Request.FloorNumber = FloorBrief.CarvedAsFloorNumber;
-
-	// THE BRIEF'S LAYOUT AND NOT `ChooseLayout`, which the brief has already
-	// read. A Horde dungeon is one open space on every floor and every other
-	// dungeon is carved by whatever the setting or the console variable said.
-	Request.Layout = FloorBrief.Layout;
+	const FCataclysmFloorRequest Request = FloorRequestFor(SeedNow);
 
 	// THE GATED SHORTCUTS ARE CARVED INTO THE PLAN BEFORE IT IS BUILT, on floors that carry Warzone Control Points,
 	// Soul Chains or The Labrynth, so the floor's blocks, walls and navigation mesh are made with them. Issues #1820
@@ -2763,8 +2783,9 @@ int32 ACataclysmDungeonGameMode::PopulateFloor()
 	// the populator is asked about the plan, as it always was.
 	//
 	// ONLY WHERE BARRIERS STAND. A floor in sections for Fragmented Reality alone closes nothing, so nothing is barred
-	// and its creatures are those of the same floor without the row. Ruled 2026-10-08: barriers stand only with
-	// Lightforged Walls.
+	// and its creatures are the populator's for its own plan. Ruled 2026-10-08: barriers stand only with Lightforged
+	// Walls. (Not "those of the same floor without the row", as this said until 2026-12-03: since issue #3036 that
+	// floor puts its stairs elsewhere. See `PlanWithSectionBarriersOpen`.)
 	TSet<FIntPoint> NoCreatureOn;
 	if (SectionBarriersStandOnThisFloor())
 	{
@@ -2846,9 +2867,15 @@ int32 ACataclysmDungeonGameMode::PopulateFloor()
 				{
 					NoteTheCataclysmBoss(Enemy);
 				}
+				// AND THE FLOOR'S PLACED BOSS, whose death drops its guaranteed items. Issue #3047.
+				else if (Placement.Creature == ECataclysmDungeonCreature::Gatekeeper
+						 && Placement.Pack == INDEX_NONE && FloorBrief.bBossAtTheExit)
+				{
+					FloorBoss = Enemy;
+				}
 
 				// AND THE BOSS OF A RIFT'S LAST FLOOR, the one Gatekeeper the population places there (at the exit, at
-				// most one: `FCataclysmFloorPopulator`), which the Rift's seal waits for. At its drawn rung. Issue #51
+				// most one: `FCataclysmFloorPopulator`), which the Rift's seal waits for. At the Boss rung since issue #3047, as every floor's boss. Issue #51
 				// slice B1. NOT IN `ContinueTheWaveArriving`: a Rift is Elite, never a Horde, and a Horde floor has no
 				// stairs to seal.
 				if (Placement.Creature == ECataclysmDungeonCreature::Gatekeeper && IsARift() && IsOnTheLastFloor())
@@ -3328,6 +3355,12 @@ int32 ACataclysmDungeonGameMode::ContinueTheWaveArriving(bool bReleaseEverything
 			if (PlacedRung == CataclysmBossRung)
 			{
 				NoteTheCataclysmBoss(Enemy);
+			}
+			// AND THE LAST WAVE'S PLACED BOSS, whose death drops its guaranteed items. Issue #3047.
+			else if (WaveStillToArrive[Index].Creature == ECataclysmDungeonCreature::Gatekeeper
+					 && WaveStillToArrive[Index].Pack == INDEX_NONE && FloorBrief.bBossAtTheExit)
+			{
+				FloorBoss = Enemy;
 			}
 			// A LAIR'S LAST WAVE: its Gatekeeper is the Cursed Abomination. HERE, because a Horde's waves skip the
 			// ordinary path's boss noting. Issue #51 slice B5.
@@ -5933,9 +5966,22 @@ int32 ACataclysmDungeonGameMode::PopulationRungFor(const FCataclysmEnemyPlacemen
 	}
 
 	// A LAIR'S LAST-FLOOR GATEKEEPER, ITS CURSED ABOMINATION, IS PLACED AT THE BOSS RUNG (L3, the coordinating session,
-	// 2026-11-25), where every other Gatekeeper draws one, so the lair's step multiplies a boss and never a Common.
-	// Issue #51 slice B5.
+	// 2026-11-25), so the lair's step multiplies a boss and never a Common. Issue #51 slice B5.
 	if (Placement.Creature == ECataclysmDungeonCreature::Gatekeeper && IsALair() && IsOnTheLastFloor())
+	{
+		return ACataclysmEnemyCharacter::FirstBossRarityStep;
+	}
+
+	// EVERY FLOOR'S BOSS STANDS AT THE BOSS RUNG, issue #3047. The owner, 2026-12-02: "Bosses should only appear at the
+	// end of every dungeon, or in the case of Elite dungeons, in a boss room at the end of every floor guarding the
+	// stairs." The Boss rung's spawn weight is 0 since then, so it is placed here and never drawn. The floor's boss is
+	// the Gatekeeper the population stands at the exit, on a floor whose brief puts one there; no pack is made of
+	// Gatekeepers. Until then that Gatekeeper drew its rung like any creature, usually Common.
+	//
+	// A GATEKEEPER RUNG SET BY HAND IS KEPT (`GatekeeperRarityStep`, -1 ships), a judgement the coordinating session
+	// accepted on 2026-12-02: a setting typed for a test or a play-test says which rung it wants.
+	if (Placement.Creature == ECataclysmDungeonCreature::Gatekeeper && Placement.Pack == INDEX_NONE
+		&& FloorBrief.bBossAtTheExit && GatekeeperRarityStep < 0)
 	{
 		return ACataclysmEnemyCharacter::FirstBossRarityStep;
 	}
@@ -5955,6 +6001,30 @@ void ACataclysmDungeonGameMode::ForgetTheCataclysmBoss()
 {
 	CataclysmBoss = nullptr;
 	bCataclysmBossPlaced = false;
+	// AND THE FLOOR'S PLACED BOSS, forgotten at the same two moments. Issue #3047.
+	FloorBoss = nullptr;
+}
+
+void ACataclysmDungeonGameMode::NoteDeathForTheFloorBoss(const FCataclysmDeathNotice& Notice)
+{
+	ACataclysmEnemyCharacter* Boss = FloorBoss.Get();
+	if (Notice.Victim == nullptr || Notice.Victim != Boss || CurrentFloor == nullptr)
+	{
+		return;
+	}
+	// PAID FOR ONCE: forgotten now, so a second notice of the same death drops nothing more.
+	FloorBoss = nullptr;
+	if (!Boss->PaysForItsDeath())
+	{
+		return;
+	}
+	FRandomStream Stream(FCataclysmFloorGenerator::SeedForFloor(CurrentFloor->GetPlan().Seed, FloorBossDropsSalt));
+	const int32 Floors = ChooseTotalFloors();
+	const bool bLastFloor = IsTheFinalFloorForItsBoss();
+	const int32 Spawned = UCataclysmDropSpawner::SpawnTheBossesGuaranteedDropsFor(
+		GetWorld(), Floors, bLastFloor, Boss->GetActorLocation(), Stream);
+	UE_LOG(LogCataclysm, Log, TEXT("Boss: the placed Boss died on floor %d of %d (%s); its guaranteed items: %d dropped"),
+		   FloorNumber, Floors, bLastFloor ? TEXT("the last") : TEXT("not the last"), Spawned);
 }
 
 ACataclysmEnemyCharacter* ACataclysmDungeonGameMode::CataclysmBossNow() const
@@ -8412,6 +8482,27 @@ void ACataclysmDungeonGameMode::UnblockCellsAndDestroyPillars(const TArray<FIntP
 // Lightforged Walls' sections: a Halls floor in two or three sections, each sealed by a barrier of pillars until the
 // creatures the floor placed in it are slain. Issues #1820 and #41. Ruled 2026-10-08.
 // ---------------------------------------------------------------------------
+
+bool ACataclysmDungeonGameMode::FloorWantsSections() const
+{
+	FCataclysmFloorPlan AsBriefed;
+	AsBriefed.Layout = FloorBrief.Layout;
+	return FloorGetsSections(AsBriefed);
+}
+
+bool ACataclysmDungeonGameMode::ModifiersNeedHalls(const TArray<FName>& Modifiers)
+{
+	using Effects = UCataclysmDungeonModifierEffects;
+	for (const TCHAR* Key : {Effects::WarzoneControlPointsKey, Effects::SoulChainsKey, Effects::LabrynthKey,
+							 Effects::LightforgedWallsKey, Effects::FragmentedRealityKey})
+	{
+		if (Modifiers.Contains(FName(Key)))
+		{
+			return true;
+		}
+	}
+	return false;
+}
 
 bool ACataclysmDungeonGameMode::FloorGetsSections(const FCataclysmFloorPlan& Plan) const
 {
@@ -17595,6 +17686,15 @@ void ACataclysmDungeonGameMode::RestoreCreatureRoles(ACataclysmEnemyCharacter& C
 		MakeTheCursedAbomination(&Creature, /*bScale=*/false);
 	}
 
+	// AND THE FLOOR'S PLACED BOSS, FOUND THE SAME WAY, so its guaranteed items still drop after a load: the floor's own
+	// Gatekeeper on a floor whose brief puts a boss at the exit, not the Cataclysm Boss. A boss dead at the save has no
+	// record and was paid for when it died. NO SAVED FIELD IS ADDED. Issue #3047.
+	if (FloorBrief.bBossAtTheExit && !IsTheCataclysmBossFloor() && Creature.IsA<ACataclysmGatekeeperCharacter>()
+		&& !Saved.bRisenFromTheDead && Saved.RaisedBy == NAME_None)
+	{
+		FloorBoss = &Creature;
+	}
+
 	// AND A CLOSED SOUL CHAINS GATE'S BEARER, back on its gate, which then has bearers again. Issue #753, Group 3c-1.
 	if (Saved.SoulChainsGate != INDEX_NONE)
 	{
@@ -21521,6 +21621,8 @@ void ACataclysmDungeonGameMode::OnSomethingDied(
 	NoteDeathForTheConsumptionDouble(Notice);
 	// AND THE CATACLYSM BOSS, WHOEVER KILLED IT: the stairs it sealed are open. Issue #1324 slice 6d.
 	NoteDeathForTheCataclysmBoss(Notice);
+	// AND A PLACED BOSS, WHOEVER KILLED IT: its guaranteed items. Issue #3047.
+	NoteDeathForTheFloorBoss(Notice);
 	// AND A RIFT'S ALTAR OR ITS BOSS, WHOEVER KILLED IT: the panel says so at once. Issue #51 slice B1.
 	NoteDeathForTheRift(Notice);
 	NoteDeathForBloodBond(Notice);

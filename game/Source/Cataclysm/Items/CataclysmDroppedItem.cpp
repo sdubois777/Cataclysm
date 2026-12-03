@@ -634,7 +634,9 @@ int32 UCataclysmDropSpawner::SpawnDropsFor(UWorld* World, int32 EnemyRarityStep,
 										   ECataclysmRarity LowestRarity,
 										   float MaterialsMore,
 										   bool bTheCataclysmBossesPiece,
-										   float GearMore)
+										   float GearMore,
+										   ECataclysmRarity HighestRarity,
+										   bool bAPlacedBossesGuaranteedItem)
 {
 	if (!World)
 	{
@@ -744,7 +746,7 @@ int32 UCataclysmDropSpawner::SpawnDropsFor(UWorld* World, int32 EnemyRarityStep,
 										  PositiveEnchantments,
 										  NegativeEnchantments, Slot,
 										  DifficultyTier, Together, Stream, Item,
-										  bChaotic, EnchantmentEffects, LowestRarity))
+										  bChaotic, EnchantmentEffects, LowestRarity, HighestRarity))
 		{
 			// RollItem has already said why. One item failing to roll is not a
 			// reason to drop the rest on the floor unspawned.
@@ -768,6 +770,7 @@ int32 UCataclysmDropSpawner::SpawnDropsFor(UWorld* World, int32 EnemyRarityStep,
 		Drop->bDroppedByARaisedCreature = bMarked;
 		Drop->bInfested = bInfested;
 		Drop->bTheCataclysmBossesPiece = bTheCataclysmBossesPiece; // Issue #2853: the Cataclysm Boss's one piece.
+		Drop->bAPlacedBossesGuaranteedItem = bAPlacedBossesGuaranteedItem; // Issue #3047: a placed Boss's guaranteed item.
 		Drop->DisplayName = UCataclysmItemName::NameOf(Item, Bases, Affixes);
 		if (bInfested)
 		{
@@ -879,6 +882,55 @@ int32 UCataclysmDropSpawner::SpawnTheCataclysmBossesPieceFor(UWorld* World, int3
 						 /*bInfested=*/false, /*GearCountGiven=*/1, /*MaterialCountGiven=*/0,
 						 /*LowTierMaterialExtraChance=*/0.0f, UCataclysmDropRoll::CataclysmBossPieceRarity(Tier),
 						 /*MaterialsMore=*/1.0f, /*bTheCataclysmBossesPiece=*/true);
+}
+
+void UCataclysmDropSpawner::GuaranteedBossDrops(int32 Floors, bool bLastFloor, int32& OutAtTheBest,
+												int32& OutOneRungBelow)
+{
+	// THE OWNER'S RULING OF 2026-12-02, issue #3047: see the header. A floor count below nought counts as nought.
+	const int32 Deep = FMath::Max(0, Floors);
+	if (!bLastFloor)
+	{
+		OutAtTheBest = 0;
+		OutOneRungBelow = 1;
+		return;
+	}
+	const int32 Total = 2 + Deep / 10;
+	OutAtTheBest = FMath::Min(Total, 1 + Deep / 20);
+	OutOneRungBelow = Total - OutAtTheBest;
+}
+
+int32 UCataclysmDropSpawner::SpawnTheBossesGuaranteedDropsFor(UWorld* World, int32 Floors, bool bLastFloor,
+															  const FVector& At, FRandomStream& Stream, bool bMarked)
+{
+	if (!World)
+	{
+		return 0;
+	}
+	int32 AtTheBest = 0;
+	int32 OneRungBelow = 0;
+	GuaranteedBossDrops(Floors, bLastFloor, AtTheBest, OneRungBelow);
+
+	// EACH AT EXACTLY ITS RARITY: that rarity as both the lowest and the highest the roll may give. The tier's best is
+	// its cap, so nothing rarer can roll there anyway; the one below would otherwise sometimes roll the best.
+	const int32 Tier = ACataclysmGameMode::DifficultyTierIn(World);
+	const ECataclysmRarity Best = UCataclysmDropRoll::HighestDroppableRarity(Tier);
+	const ECataclysmRarity Below = static_cast<ECataclysmRarity>(FMath::Max(0, static_cast<int32>(Best) - 1));
+	int32 Spawned = 0;
+	for (const TPair<ECataclysmRarity, int32>& Batch : {TPair<ECataclysmRarity, int32>(Best, AtTheBest),
+														 TPair<ECataclysmRarity, int32>(Below, OneRungBelow)})
+	{
+		if (Batch.Value <= 0)
+		{
+			continue;
+		}
+		Spawned += SpawnDropsFor(World, FirstBossRarityStep, /*MagicFind=*/0.0f, UCataclysmDropRoll::BaselineLootQuantity,
+								 At, Stream, bMarked, /*bInfested=*/false, /*GearCountGiven=*/Batch.Value,
+								 /*MaterialCountGiven=*/0, /*LowTierMaterialExtraChance=*/0.0f, Batch.Key,
+								 /*MaterialsMore=*/1.0f, /*bTheCataclysmBossesPiece=*/false, /*GearMore=*/1.0f, Batch.Key,
+								 /*bAPlacedBossesGuaranteedItem=*/true);
+	}
+	return Spawned;
 }
 
 bool UCataclysmDropSpawner::GoldDropsIn(const UWorld* World)

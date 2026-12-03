@@ -288,20 +288,39 @@ FCataclysmFloorPopulation FCataclysmFloorPopulator::Populate(
 	// IT DRAWS NO NUMBERS. The stream is created after this, so an Elite
 	// dungeon's ordinary creatures are drawn from the same numbers a plain
 	// dungeon's are.
+	//
+	// IN ITS BOSS ROOM WHEN THE FLOOR HAS ONE, issue #3047: on the room's boss spot, which is the stairs, against the
+	// room's far wall. A plan with no boss room puts it on the exit, as before.
 	if (Brief.bBossAtTheExit)
 	{
-		const int32 ExitIndex = Plan.IndexOf(Plan.Exit);
-		if (ExitIndex != INDEX_NONE && Plan.IsFloor(Plan.Exit))
+		const FIntPoint BossCell =
+			(Plan.HasBossRoom() && Plan.IsFloor(Plan.BossSpot)) ? Plan.BossSpot : Plan.Exit;
+		const int32 BossIndex = Plan.IndexOf(BossCell);
+		if (BossIndex != INDEX_NONE && Plan.IsFloor(BossCell))
 		{
 			FCataclysmEnemyPlacement Boss;
-			Boss.Cell = Plan.Exit;
+			Boss.Cell = BossCell;
 			Boss.Creature = ECataclysmDungeonCreature::Gatekeeper;
 
 			// `Pack` STAYS `INDEX_NONE`. A boss is not one of the groups the
 			// floor is made of, so it is in no group and `PackCount` does not
 			// count it.
 			Out.Enemies.Add(Boss);
-			Occupied.Add(ExitIndex);
+			Occupied.Add(BossIndex);
+		}
+	}
+
+	// THE BOSS ROOM HOLDS THE BOSS AND NOTHING ELSE, issue #3047: its cells and its doorway are held as though a
+	// creature stood there, so no group and no Succubus is placed in it. IT DRAWS NO NUMBERS, and a plan with no boss
+	// room adds nothing, so every other floor is placed exactly as before.
+	if (Plan.HasBossRoom())
+	{
+		for (int32 Index = 0; Index < Plan.Cells.Num(); ++Index)
+		{
+			if (Plan.IsInBossRoomOrItsWall(Plan.CellAt(Index)))
+			{
+				Occupied.Add(Index);
+			}
 		}
 	}
 
@@ -461,6 +480,12 @@ FCataclysmFloorPopulation FCataclysmFloorPopulator::Populate(
 		// have stood on one, and may differ in every group after it. `Nearby[0]` below is still the site itself,
 		// which the Succubus rule relies on.
 		if (!NoCreatureOn.IsEmpty() && NoCreatureOn.Contains(Plan.CellAt(SiteIndex)))
+		{
+			continue;
+		}
+
+		// NOR IN THE BOSS ROOM OR ITS DOORWAY, which hold the boss alone. Issue #3047. False on a floor with none.
+		if (Plan.IsInBossRoomOrItsWall(Plan.CellAt(SiteIndex)))
 		{
 			continue;
 		}
