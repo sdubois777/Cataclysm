@@ -212,6 +212,7 @@ float UCataclysmSkillTemplate::SpendSoulFuel(UCataclysmAbilitySystemComponent* A
 	{
 		return 0.0f;
 	}
+	const FCataclysmFervourSource FervourLogSource(AbilitySystem, TEXT("soul fuel"));
 	AbilitySystem->ApplyModToAttribute(Pool, EGameplayModOp::Additive, -Spend);
 	const float Spent = FMath::Max(0.0f, Held - AbilitySystem->GetNumericAttribute(Pool));
 
@@ -1101,12 +1102,20 @@ FString UCataclysmSkillTemplate::PressRefusalLine(const UAbilitySystemComponent*
 	const bool bLocked = Cataclysm && GetDesignedSlot() != ECataclysmAbilitySlot::BasicAttack
 		&& Cataclysm->StatForSkill(FName(UCataclysmSkillSlots::LockedStat), SkillTags, 0.0f) > 0.0f;
 
-	return FString::Printf(TEXT("%s in %s: %s; %s; %s; locked %s; cannot act %s; feared %s; weapon planted %s"),
+	// AND, FOR A TRAP SKILL, WHETHER ITS TRAP CAN BE PLACED, which `CanActivateAbility` asks since the Saboteur
+	// rework's slice (a) (2026-12-02): its reserve against the pool's room.
+	const FString TrapPart = Params.bPlacesTrap
+		? FString::Printf(TEXT("; trap reserving %.0f can be placed %s"),
+						  ACataclysmMinion::SkillTrapReserveFor(Who, RowForItsTrap().Slot),
+						  YesNo(ACataclysmMinion::RowTrapCanBePlaced(Who, RowForItsTrap().Slot)))
+		: FString();
+
+	return FString::Printf(TEXT("%s in %s: %s; %s; %s; locked %s; cannot act %s; feared %s; weapon planted %s%s"),
 						   *SkillName, *CataclysmAbilitySlots::Tag(Slot).ToString(),
 						   *FervourFiguresFor(AbilitySystem, Who, FervourCostFor(AbilitySystem)), *CostPart,
 						   *ChargesPart, YesNo(bLocked), YesNo(Who && UCataclysmSkillEffects::CannotAct(Who)),
 						   YesNo(Who && UCataclysmFear::IsFeared(Who)),
-						   YesNo(Who && ACataclysmPlantedWeapon::HeldBy(Who) != nullptr));
+						   YesNo(Who && ACataclysmPlantedWeapon::HeldBy(Who) != nullptr), *TrapPart);
 }
 
 bool UCataclysmSkillTemplate::CanActivateAbility(
@@ -1342,6 +1351,17 @@ bool UCataclysmSkillTemplate::CanActivateAbility(
 		&& UCataclysmCommand::ThingsCommandedInSightOf(
 			   ActorInfo ? ActorInfo->AvatarActor.Get() : Avatar(),
 			   ScaledRangeCm()).IsEmpty())
+	{
+		return false;
+	}
+
+	// A TRAP SKILL WHOSE TRAP CANNOT BE PLACED IS REFUSED HERE, BEFORE ANYTHING IS SPENT. The Saboteur rework's slice
+	// (a), approved 2026-12-02: a trap skill's trap reserves Fervour (`ACataclysmMinion::PlaceRowTrap`), and the press
+	// is paid in `CommitAndBegin` before the trap is placed, so a pool with no room would otherwise take the mana and
+	// start the cooldown for nothing. `PressRefusalLine` says so when it refuses.
+	if (Params.bPlacesTrap
+		&& !ACataclysmMinion::RowTrapCanBePlaced(ActorInfo ? ActorInfo->AvatarActor.Get() : Avatar(),
+												 RowForItsTrap().Slot))
 	{
 		return false;
 	}
@@ -2000,6 +2020,50 @@ float UCataclysmSkillTemplate::AppliedEffectSeconds(
 	// Shred six seconds, which is exactly what that row's sentence says.
 	return UCataclysmSkillEffects::NumbersForEffectTag(EffectTag).DurationSeconds
 		* OwnDurationMultiplier(/*bIsBuff=*/false);
+}
+
+void UCataclysmSkillTemplate::TeachTheRowsEffectsTo(ACataclysmMinion* Minion) const
+{
+	if (!Minion)
+	{
+		return;
+	}
+
+	// THE NAMED EFFECTS, as the summon path taught them since issue #2885 (Bone Choir's mages' Cripple).
+	Minion->EffectTagsItsBlowsLay.Reset();
+	Minion->EffectSecondsItsBlowsLay.Reset();
+	for (const FGameplayTag& EffectTag : NamedEffectTags())
+	{
+		Minion->EffectTagsItsBlowsLay.Add(EffectTag);
+		Minion->EffectSecondsItsBlowsLay.Add(AppliedEffectSeconds(EffectTag));
+	}
+	Minion->EffectMagnitudeItsBlowsLay = Params.EffectMagnitude;
+	Minion->EffectDamageTypeItsBlowsLay = DamageTypeName();
+
+	// AND EACH DAMAGE OVER TIME THE ROW NAMES, which `NamedEffectTags` leaves out because it is laid through
+	// `ApplyDamageOverTime` and not granted as a tag. The same reading of the cell: comma separated, trimmed, a name no
+	// sheet carries skipped, and `bUsable` the sheet's answer to "is this damage over time". The Bolt Turret's
+	// `Effect=Bleed`, "applying bleed on each hit", the Saboteur rework's slice (a), 2026-12-02.
+	//
+	// UNDER THE AILMENT'S OWN TAG, `Keyword.DoT.Bleed`, WHERE THE ROW NAMES AN AILMENT. `StatusTagFor` gives the name
+	// tag, `Status.DoT.Bleed`, which reaches the same sheet row, so the figures were right; but every rule that knows a
+	// bleed asks for the ailment's tag (`UCataclysmDebuffs::BleedTag`, the strongest-wins refresh, immunity), so a bleed
+	// laid under the name tag was a second, separate effect nothing recognised as one. Found by the Saboteur rework's
+	// Unreal window of 2026-12-03. A name no ailment has keeps the name tag, as before.
+	Minion->DamageOverTimeTagsItsBlowsLay.Reset();
+	TArray<FString> Named;
+	Params.Effect.ParseIntoArray(Named, TEXT(","), /*InCullEmpty=*/true);
+	for (const FString& One : Named)
+	{
+		const FCataclysmAilmentKind* Kind = UCataclysmAilments::KindNamedInASkillRow(One.TrimStartAndEnd());
+		const FGameplayTag Tag = Kind
+			? FGameplayTag::RequestGameplayTag(FName(Kind->TagName), /*ErrorIfNotFound=*/false)
+			: UCataclysmSkillShapes::StatusTagFor(One.TrimStartAndEnd());
+		if (Tag.IsValid() && UCataclysmSkillEffects::NumbersForEffectTag(Tag).bUsable)
+		{
+			Minion->DamageOverTimeTagsItsBlowsLay.AddUnique(Tag);
+		}
+	}
 }
 
 FName UCataclysmSkillTemplate::DamageTypeName() const
@@ -3036,7 +3100,10 @@ ACataclysmMinion* UCataclysmSkillTemplate::LeaveTrapAt(const FVector& Where)
 	{
 		return nullptr;
 	}
-	return ACataclysmMinion::PlaceRowTrap(Self, RowForALeftTrap(), Where);
+	// RESERVING NOTHING, still, after the Saboteur rework's slice (a) gave a trap skill's trap a reserve (2026-12-02):
+	// a left trap is a by-product of a move or a volley (Q5 of that approval), and Artillery Barrage states "Mines from
+	// this ability reserve no Fervour".
+	return ACataclysmMinion::PlaceRowTrap(Self, RowForALeftTrap(), Where, /*bReservesFervour=*/false);
 }
 
 FVector UCataclysmSkillTemplate::AimPoint() const

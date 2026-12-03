@@ -368,6 +368,7 @@ bool FCataclysmSaveApply::PlacementInto(
 	{
 		if (Resource->HasAttributeSetForAttribute(UCataclysmClassResourceAttributeSet::GetClassResourceAttribute()))
 		{
+			const FCataclysmFervourSource FervourLogSource(Resource, TEXT("loaded"));
 			Resource->SetNumericAttributeBase(UCataclysmClassResourceAttributeSet::GetClassResourceAttribute(),
 											  Saved.ClassResource);
 		}

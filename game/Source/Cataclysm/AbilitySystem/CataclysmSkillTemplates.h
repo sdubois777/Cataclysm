@@ -2736,6 +2736,16 @@ public:
 	float FervourReserveOfOne() const;
 
 	/**
+	 * What one machine of the minion type `TypeName` reserves for `Self` now: the row's `TrapFervourReserve` for a
+	 * trap when the row states one, and its `FervourReserve` otherwise, levelled and reduced as `FervourReserveOfOne`
+	 * is. The Saboteur rework's slice (a), approved 2026-12-02, for Iron Fortress's two kinds.
+	 */
+	float FervourReserveOfKind(const AActor* Self, const FString& TypeName) const;
+
+	/** What the whole set one use places reserves for `Self`: each kind's count times `FervourReserveOfKind`. */
+	float FervourReserveOfSet(const AActor* Self) const;
+
+	/**
 	 * Whether any machine this skill places is a gadget (`ACataclysmMinion::TypeIsAGadget`). A use that cannot fit its
 	 * whole set's reserve then moves every gadget the caster commands to the aimed point instead, at the use's cost and
 	 * cooldown (V5g, ruled G3). A set of traps alone is refused as before, and traps never move.

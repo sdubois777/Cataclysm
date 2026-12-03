@@ -8,6 +8,7 @@
 #include "AbilitySystem/CataclysmAilments.h"
 #include "AbilitySystem/CataclysmAreaShareOnAllies.h"
 #include "AbilitySystem/CataclysmClassResourceAttributeSet.h"
+#include "AbilitySystem/CataclysmCommand.h"
 #include "AbilitySystem/CataclysmCombatAttributeSet.h"
 #include "AbilitySystem/CataclysmDamageCalculation.h"
 #include "AbilitySystem/CataclysmGroundZone.h"
@@ -2120,6 +2121,82 @@ bool FCataclysmWarSkillsRowTrapPressTest::RunTest(const FString&)
 	Player.System->TryActivateAbility(Plain->GetCurrentAbilitySpecHandle(), /*bAllowRemoteActivation=*/false);
 	TestEqual(TEXT("control: the same strike without the trap keys places no trap"),
 			  ACataclysmMinion::SkillTrapsOf(Player.Character).Num(), 1);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmWarSkillsRowTrapReservesTest,
+	"Cataclysm.WarSkills.ATrapSkillsTrapReservesASkillTrapsFervourAndAPressWithNoRoomIsRefused",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * THE SABOTEUR REWORK'S SLICE (a), 2026-12-02: a trap skill's trap reserves what a skill trap of its slot does
+ * (`ACataclysmMinion::SkillTrapReserveFor`), and a press whose trap has no room in the pool is refused before it is paid
+ * for. Impaler granted on the Heavy key, as in the test above, used by a player whose pool of 100 is empty of reserves:
+ * one trap placed, reserving that figure. A second player whose pool is half that figure: the press is refused, no trap
+ * is placed and no mana is taken. THE CONTROL is the first player, the same press with room.
+ */
+bool FCataclysmWarSkillsRowTrapReservesTest::RunTest(const FString&)
+{
+	using namespace CataclysmWarSkillsTest;
+	UWorld* World = MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a world"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+	const auto Impaler = [](FWarSkillsRowTrapper& Player) -> UCataclysmStrikeSkill*
+	{
+		const FGameplayAbilitySpecHandle Handle = Player.System->GiveAbilityInSlot(
+			UCataclysmStrikeSkill::StaticClass(), ECataclysmAbilitySlot::Heavy, /*Level=*/100, Player.Character);
+		FGameplayAbilitySpec* Spec = Handle.IsValid() ? Player.System->FindAbilitySpecFromHandle(Handle) : nullptr;
+		UCataclysmStrikeSkill* Strike = Spec ? Cast<UCataclysmStrikeSkill>(Spec->GetPrimaryInstance()) : nullptr;
+		if (Strike)
+		{
+			Strike->SkillName = TEXT("Impaler");
+			Strike->Params = UCataclysmSkillShapes::ParseParams(ImpalerCell);
+			Strike->SkillTags = UCataclysmSkillShapes::TagsFromCell(
+				TEXT("Item.Weapon.Spear, Element.War, Type.Strike, Type.Melee, Keyword.CC, Type.Trap, Slot.Heavy"));
+		}
+		return Strike;
+	};
+	const auto Press = [](FWarSkillsRowTrapper& Player, UCataclysmStrikeSkill* Skill)
+	{
+		return Player.System->TryActivateAbility(Skill->GetCurrentAbilitySpecHandle(),
+												 /*bAllowRemoteActivation=*/false);
+	};
+
+	FWarSkillsRowTrapper Roomy(World, FVector::ZeroVector);
+	FWarSkillsRowTrapper Cramped(World, FVector(5000.0f, 0.0f, 0.0f));
+	if (!TestTrue(TEXT("set-up: two players"), Roomy.IsUsable() && Cramped.IsUsable()))
+	{
+		return false;
+	}
+	UCataclysmStrikeSkill* RoomyImpaler = Impaler(Roomy);
+	UCataclysmStrikeSkill* CrampedImpaler = Impaler(Cramped);
+	if (!TestTrue(TEXT("set-up: Impaler granted to both"), RoomyImpaler && CrampedImpaler))
+	{
+		return false;
+	}
+	const float Reserve = ACataclysmMinion::SkillTrapReserveFor(Roomy.Character, ECataclysmAbilitySlot::Heavy);
+	if (!TestTrue(TEXT("set-up: a skill trap of the Heavy slot reserves some Fervour"), Reserve > 0.0f))
+	{
+		return false;
+	}
+
+	TestTrue(TEXT("control: with room, Impaler is used"), Press(Roomy, RoomyImpaler));
+	TestEqual(TEXT("control: and places one trap"), ACataclysmMinion::SkillTrapsOf(Roomy.Character).Num(), 1);
+	TestEqual(*FString::Printf(TEXT("which reserves %.2f Fervour"), Reserve),
+			  UCataclysmCommand::ReservedFervourOf(Roomy.Character), Reserve, 0.001f);
+
+	Cramped.System->SetNumericAttributeBase(UCataclysmClassResourceAttributeSet::GetMaxClassResourceAttribute(),
+											Reserve * 0.5f);
+	Cramped.System->SetNumericAttributeBase(UCataclysmClassResourceAttributeSet::GetClassResourceAttribute(),
+											Reserve * 0.5f);
+	const float ManaBefore = Cramped.System->GetNumericAttribute(UCataclysmVitalAttributeSet::GetManaAttribute());
+	TestFalse(TEXT("with no room for the trap's reserve, the press is refused"), Press(Cramped, CrampedImpaler));
+	TestEqual(TEXT("no trap is placed"), ACataclysmMinion::SkillTrapsOf(Cramped.Character).Num(), 0);
+	TestEqual(TEXT("and no mana is taken"),
+			  Cramped.System->GetNumericAttribute(UCataclysmVitalAttributeSet::GetManaAttribute()), ManaBefore, 0.001f);
 	return true;
 }
 

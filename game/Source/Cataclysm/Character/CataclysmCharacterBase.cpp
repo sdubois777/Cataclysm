@@ -2,6 +2,8 @@
 
 #include "Character/CataclysmCharacterBase.h"
 #include "AbilitySystem/CataclysmAbilitySystemComponent.h"
+#include "AbilitySystem/CataclysmClassResourceAttributeSet.h"
+#include "AbilitySystem/CataclysmCommand.h"
 // For the aura that puts a debuff on whatever stands near. Issue #1057.
 #include "AbilitySystem/CataclysmContagion.h"
 // For holding the debuffs on a character still. Issue #1070.
@@ -126,6 +128,20 @@ void ACataclysmCharacterBase::EndPlay(const EEndPlayReason::Type EndPlayReason)
 	// outlives the character, so an ending there never came for a player.
 	UCataclysmSharedBuffs::TakeBackAll(Cast<UCataclysmAbilitySystemComponent>(
 		UCataclysmTargeting::AbilitySystemOf(this)));
+
+	// THE FERVOUR LOG'S RELEASE LINE, for a follower that held a reserve back from a player. The Saboteur rework, slice
+	// (a), 2026-12-02. What its commander's followers hold back after it goes is their total less this one, when it is
+	// still among them.
+	if (ReservedFervour > 0.0f)
+	{
+		if (const AActor* Commander = UCataclysmCommand::CommanderOf(this))
+		{
+			const bool bStillCounted = UCataclysmCommand::ThingsCommandedBy(Commander).Contains(this);
+			UCataclysmClassResourceAttributeSet::LogReserve(
+				Commander, UCataclysmCommand::KindForLog(this), -ReservedFervour,
+				UCataclysmCommand::ReservedFervourOf(Commander) - (bStillCounted ? ReservedFervour : 0.0f));
+		}
+	}
 
 	Super::EndPlay(EndPlayReason);
 }

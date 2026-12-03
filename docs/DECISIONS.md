@@ -85,7 +85,7 @@ The rules, chosen by the row's Slot and Shape:
 | Ultimate | 38 | 150 × V / 800 | 20 × V / 800 s, held to 12 to 40 s |
 | Buff (SelfBuff, and an Aura shape outside the Aura slot) | 32 | 3 a second of Duration | Duration |
 | Debuff | 11 | 3 a second of what it lasts, × 1.5 over an area | what it lasts |
-| Summon or Deployable | 7 | 20 + 4 a minion | Duration |
+| Summon or Deployable | 7 | 20 + 4 a minion | Duration; the slot's reference cooldown for one that stands until destroyed (judgement 9) |
 | Trap (by name) | 5 | the War session's figures | the War session's figures |
 
 Every row: mana is rounded halves up to a whole number, at least 1; the cooldown is rounded halves up to 0.1 s, at
@@ -126,6 +126,25 @@ is a judgement about this game's numbers.
 8. **An Ultimate with no damage of its own** (Fortress, Unchained Fury, Iron Fortress) takes the slot's reference, 150
    mana and 20 s.
 
+**A JUDGEMENT RULED AFTER THE MERGE WITH DEVELOPMENT** (`0d7a84742`, which carries the Saboteur rework's slice (a)):
+
+9. **A summon or machine that states no `Duration`, because it stands until destroyed, takes its slot's reference
+   cooldown** from `game/Data/SkillSlots.csv`. Slice (a) took `Duration` off Bolt Turret and Ballista, so "cooldown =
+   Duration" fell to the 0.5 s floor; it gives them 5 s, the Special slot's, at 24 mana each. Before the merge the
+   method gave them 5.0 and 8.0 s from their old 5 s and 8 s lives. The coordinating session ruled it on 2026-12-03
+   and asked that it be labelled a judgement. Its reason: slice (a) kept the gadgets at their slot's cost (its Q2), so
+   they were not made as quick to use as the traps the owner made cheap on purpose, and a 0.5 s floor would undo that
+   by accident. The summons in the Ultimate slot that stand (Barrow Guard, Exhume, Subjugate, Bone Choir, Iron
+   Fortress) take the Ultimate rule and are not affected.
+
+   **WHAT A MACHINE PRESS DOES WHEN ITS RESERVE HAS NO ROOM**, read from `UCataclysmDeployableSkill` in
+   `CataclysmSkillTemplates.cpp` on this merge, not changed here:
+   - **When one of the caster's gadgets stands** (`MovesInsteadOfPlacing`): the press places nothing, moves every
+     gadget to the aimed point, **spends no mana** and starts the cooldown. The same holds when the mana cannot be paid.
+   - **When none stands**: the press is paid for (`CommitAndBegin`, mana and cooldown), then the whole set's reserve is
+     checked, and **nothing is placed**. A "DEPLOY REFUSED" line is logged and `bRefusedForRoom` is set. The code's
+     comment cites issue #1934's Q1 ruling of 2026-11-25: "the press is spent, as a refused Summon Imp's is".
+
 **WHAT IS KEPT.** Six cooldowns the coordinating session ruled before the method: Cold Blood, Grave Muster, Hemlock,
 Death Grip and Carrion Crows at 10 s, and Mercy Stroke at 4 s. The method gives them 6, 8, 6, 6, 8 and 1.5 s. Their mana
 is the method's. `tools/tests/test_skill_costs.py` names the six, so a seventh kept figure fails a test rather than
@@ -165,9 +184,192 @@ Pandemic until level 29.
 **WHAT A WHOLE KIT SPENDS.** At the slots' reference figures, pressing all five priced slots on cooldown costs 35.75 mana
 a second. With each skill's own figures, across the 38 weapon kits it is 17.2 to 37.5, 34.1 at the median.
 
-**THE WORKBOOK.** The War session's branch writes the trap rows' figures too. `tools/reapply_skill_costs_workbook.py`
-writes only empty cells and gives the trap rows the same figures, so both scripts can run in either order and running
-either again writes nothing. Whichever branch lands second re-runs its own script on the merged workbook.
+**THE WORKBOOK.** The Saboteur rework (`tools/reapply_saboteur_rework_workbook.py`, merged before this) wrote the five
+trap rows' figures first. `tools/reapply_skill_costs_workbook.py` writes only empty cells, so on the merged workbook it
+left those ten cells alone, and they equal the method's figures. Its other 364 writes were all to empty cells. Running
+either script again writes nothing.
+
+---
+
+## 2026-12-02 — The Saboteur rework, slice (a): gadgets stand until destroyed and reserve more, the trap skills are cheap and fast and their traps reserve Fervour, Thin Air is evasion while moving and unseen beyond 10 metres, and every change to a player's Fervour is logged
+
+**Affects:** `tools/reapply_saboteur_rework_workbook.py` (new) with `docs/All_Things_Cataclysm.xlsx` (Weapon Skills,
+Enchantments, Enchantment Effects and Passive Effects) and `docs/Saboteur_Class_Tree_Final.json` (three sentences),
+`game/Data/WeaponSkills.csv`, `PassiveEffects.csv`, `PassiveNodes.csv`, `EnchantmentsPositive.csv` and
+`EnchantmentEffects.csv`, `tools/generate_datatables.py` (the Deployable shape allows `TrapFervourReserve`),
+`CataclysmSkillShape.h` and `.cpp` (`TrapFervourReserve`), `CataclysmSkillTemplates.h` and `.cpp`
+(`UCataclysmDeployableSkill::DeployOne`'s life span, `FervourReserveOfKind`, `FervourReserveOfSet`),
+`CataclysmMinion.h` and `.cpp` (`PlaceRowTrap` reserves, `RowTrapCanBePlaced`), `CataclysmSkillTemplate.h` and `.cpp`
+(`CanActivateAbility` refuses a trap that cannot be placed, `PressRefusalLine`, `LeaveTrapAt`),
+`CataclysmAbilitySystemComponent.h` and `.cpp` (`ThinAirHidesBeyondMetres`, `IsHiddenByThinAirFrom`),
+`CataclysmTargetCandidates.cpp`, `CataclysmPlayerEffects.cpp`, `CataclysmPlayerClassStats.cpp` (the stat registry),
+`CataclysmEnchantmentRenames.cpp` and `tools/tests/enchantment_row_names.txt` (one renamed row); for the Fervour log,
+`CataclysmClassResourceAttributeSet.h` and `.cpp` (`PostAttributeChange`, `LogReserve`, `FCataclysmFervourSource`),
+`CataclysmCommand.h` and `.cpp` (`KindForLog`, the hold's line), `CataclysmCharacterBase.cpp` (the release's line) and
+a named source beside every write of the pool in eleven files; `tools/tests/without_the_saboteur_rework.py` and the
+older checks it serves; and the tests named below.
+
+### What changes in play
+
+| What | Before | Now |
+|---|---|---|
+| Bolt Turret (`War_Crossbow_Special`) | lasts 5 s, reserves 5 Fervour | stands until destroyed, reserves 15 |
+| Ballista (`War_Spear_Special`) | lasts 8 s, reserves 5 | stands until destroyed, reserves 20 |
+| Iron Fortress (`War_Spear_Ultimate`) | five machines, 5 each (25), all for 20 s | ballistas stand until destroyed at 20 each; spike traps last 20 s at 5 each (55) |
+| Proximity Mine, Gut Wire, Impaler, Bolt Trap, Snare Line | the slot's mana and cooldown (Heavy 15 and 1.5 s, Special 40 and 5 s); the trap reserves nothing | their own: 8 and 0.5 s, 6 and 0.5 s, 8 and 1 s, 10 and 1 s, 10 and 2 s; each trap reserves a skill trap's 5 Fervour, levelled |
+| A trap-skill press with no room for its trap | (nothing reserved, so always placed) | refused before it is paid for, unless Precision Placement or Calculated Chaos makes room |
+| Thin Air (`Saboteur_basic_trunk_013`) | cannot be targeted while moving; a landed blow breaks it for 2 s | while moving, +15% evasion, and a creature more than 10 m away cannot choose the player as its target |
+| Tinkerer's 6-point clause | gadgets last 20% longer a point beyond 6 | gadgets have 8% increased HP a point beyond 6 |
+| Scrap Mines (the Second Oath) | a gadget that expires or is destroyed leaves a trap | a gadget that is destroyed leaves a trap |
+| "Gadgets last 30%-60% longer" | `minion_duration` | "Gadgets have a 30%-60% chance to silence enemies they hit": `apply_status` Silence on `deployable_hit`, `Type.Gadget`; Weight 4.0 and Tags `Type.Deployable` unchanged (renamed row, aliased) |
+| The five trap skills' sentences | said nothing of a reserve | end "Each trap it places reserves 5 Fervour while it stands." |
+| Bolt Turret's turret | its row's `Effect=Bleed` reached nothing, so it never bled anything | each landed blow lays Bleed, under the ailment's own tag `Keyword.DoT.Bleed`: the table's 20 a second times the turret's level factor, crediting Bolt Turret |
+| Bolt Turret, Ballista, Iron Fortress | the machines' blows earned their skill nothing | each blow on a creature credits the skill that placed the machine, sized by its level at placing |
+| "Gadgets that survive for 15 seconds ... for the rest of their duration" | | "... for as long as they stand" (same row) |
+
+THE MANA COST IS THE COLUMN'S OWN UNIT, the level-100 figure that `UCataclysmSkillSlots::ManaCostAtLevel` scales by the
+character's level, as the slots' 15 and 40 are. So a Proximity Mine costs a fifth of what the Special slot's skills cost
+at every level: the default pool is 50 + 6 a level, 644 at level 100, so a mine at 8 is about 1.2% of it at every level
+(0.6 mana at level 1). The proposal's line "a mine at 8 is 7 to 13% of the pool" read 8 as a flat cost and is wrong;
+the proposal now says so. The figures it approved are in the column's unit and are written as approved.
+
+### The rulings, verbatim
+
+- **The project owner, from the playtest, relayed by the coordinating session:** (1) gadgets stand until destroyed;
+  (2) nodes that drain or spend Fervour reserve instead; a log line for every Fervour change; (3) "traps don't need to
+  cost 40 mana and have a 5s cooldown ... Do NOT change the slot defaults"; (4) Thin Air: "replace the untargetability
+  with evasion ... 'While moving, +X% evasion chance and enemies more than 10 metres away cannot target you.'"
+- **The coordinating session, 2026-12-02:** "Approved as proposed: Q1 ... Q6", every figure, the log design, one
+  re-apply script and three slices; "If the example shows the Ultimate is reachable, build without waiting for me." The
+  worked example showed it reachable (a ceiling of 138 with three turrets and six traps out, 50 held in 9 to 18 s).
+  **Corrected by the coordinating session the same day:** the example assumed every turret blow lands, and the
+  owner's log shows many Bolt Turret blows against Wraiths evaded ("sent 15882.0, landed 0.0, 0.0 to health,
+  evaded"). So the 18 s of the half-busy case is the honest estimate, and the turrets' hit rate is unmeasured.
+- **The coordinating session, 2026-12-02, after the first build:** the Bolt Turret's blows must earn Bolt Turret
+  experience (stamp the row and level factor in `DeployOne` for every Deployable machine); the duplicate gadget-health
+  benefit is replaced by a different effect that no other gadget enchantment grants, "Change the text and the effect
+  rows only. Never its Weight or Tags"; and "Each trap it places reserves 5 Fervour while it stands." is added to the
+  five trap skills' sentences.
+- **The coordinating session, 2026-12-02, on the Bolt Turret's bleed:** "go ahead with the Bolt Turret bleed path as
+  you described it. It is approved, and following the imp's burn is the right precedent".
+- **The coordinating session's amendments, 2026-12-02:** Proximity Mine and Gut Wire take a 0.5 s cooldown, not none
+  (every skill row has a 0.5 s floor, which keeps traps in the triggered-skill pool); Vanishing Trap's and Grapple's
+  costs belong to the design session's movement rule; and the Fervour log is part of this slice, on the owner's
+  request, so the next playtest measures the economy.
+- **Q1:** the Death Crossbow's Effigy keeps its 5 s. **Q2:** the gadgets keep their slot's cost. **Q5:** Vanishing Trap
+  and Grapple keep their movement cost, and the traps they leave reserve nothing. **Q6:** the converted-slot traps are
+  left as they are.
+
+### Judgements of this slice
+
+- **THE REPLACED BENEFIT SILENCES, A JUDGEMENT.** No other gadget benefit applies a status. Cripple and the other
+  ailments were rejected because a gadget's hit (`deployable_hit`) carries an amount of 0, and `BlowCanCarryAnAilment`
+  refuses an ailment on a blow of 0, so the row would never land; Silence is not an ailment and takes the chance form.
+  30 to 60 keeps the old row's numbers.
+- **A MACHINE KEEPS ITS SKILL'S LEVEL FROM WHEN IT WAS PLACED**, as an imp keeps Summon Imp's; a trap skill's trap
+  already credited its skill through the cast, and a test now holds that.
+- **A MACHINE'S BLEED IS LAID AS A SUMMONED IMP LAYS ITS BURN, A JUDGEMENT** (accepted by the coordinating session the
+  same day): the Status Effects table's figure, not scaled by the machine's stats, multiplied on a creature by
+  `LevelFactorOnCreatures`, dealt by the machine and crediting `SummoningSkillRow`; only by a blow that landed and on a
+  target still alive. The imp's burn was the only minion damage over time in the game. One helper,
+  `UCataclysmSkillTemplate::TeachTheRowsEffectsTo`, teaches a minion both the named effects and the damage over time,
+  called by the summon path under `MinionsLayEffect` and by `DeployOne` when the row states an `Effect`, so the two
+  makers cannot drift apart again. A second bleed follows `ApplyDamageOverTime`'s rule, unchanged: the strongest wins,
+  and an equal or weaker one only refreshes how long the running one lasts. A name in the row's `Effect` cell that
+  is an ailment is taught under that ailment's own tag, as a player skill's `Ailment=` reaches it.
+- **THE FERVOUR LOG'S OUTERMOST NAME WINS**, so `RaisePool` called by a named gain keeps the caller's name, and the
+  regeneration step's per-second name covers health coming back taking Fervour with it.
+- **ONLY A PLAYER'S POOL IS LOGGED** (the ability system's owner is a player state); a creature wearing a player's
+  build has its own and is not.
+
+- **A ROW THAT STATES A DURATION KEEPS IT**, gadget or not, and a gadget with none stands; a trap with none lasts
+  `SkillTrapSeconds`. That is how Q1 is held without naming the Effigy.
+- **A LEFT TRAP RESERVES NOTHING** (`LeaveTrapAt` passes `bReservesFervour` false): Vanishing Trap's, Grapple's and
+  Artillery Barrage's, the last of which states "Mines from this ability reserve no Fervour".
+- **WITH PRECISION PLACEMENT, `RowTrapCanBePlaced` ANSWERS YES** without measuring what the trap it takes away gives
+  back, since that is a skill trap reserving what this one will.
+- **A TRAP SKILL'S TRAP THAT FINDS NO ROOM IS PLACED UNRESERVED UNDER CALCULATED CHAOS**, as a converted-slot trap is,
+  until slice (b) rewrites that keystone.
+
+### Not done here, and why
+
+- **`SecondsSinceLandedHitTaken` is no longer read by anything**; it is kept, and its comment says so.
+- Slice (b), the seven nodes that drained or spent Fervour, is a separate change. The Fervour log, planned as slice
+  (c), is in this one on the owner's request.
+- **A write of the pool through a gameplay effect names no source** and is logged as `unnamed`, which is how the log
+  shows a gap. A per-second sum still waiting when the drains stop is written with the next change, not on a timer.
+- **A level that lowers a reserve already held** (`UCataclysmSkillLevels`) writes no reserve line.
+- **A machine's bleed does not ask whether the blow reached health.** "Bleed should be the only ailment that
+  doesn't apply against energy shield" is checked by `UCataclysmAilments::BlowCanCarryABleed` on a player skill's
+  path and not on a minion's. Issue [#3072](https://github.com/sdubois777/Cataclysm/issues/3072), by the
+  coordinating session's ruling not widened into this slice.
+
+### Research
+
+The proposal's research table (approved with it): reserving the resource per live thing is shipped practice (Path of
+Exile 1's mines reserve mana until detonated, poedb.tw/us/Mine; Path of Exile 2's persistent minions reserve Spirit,
+poe2db.tw/us/Spirit). Spam traps have no cooldown and are paced by mana in Diablo II (classic.battle.net, assassin
+traps: mana 3-20, no cooldown), Last Epoch (Explosive Trap, no cooldown, 1.0 patch notes) and Path of Exile 1 since
+3.3.0 (poedb.tw/us/Fire_Trap: 6-20 mana a throw). Traps that hold enemies keep a cooldown in Path of Exile 1
+(poedb.tw/us/Bear_Trap) and 2 (poe2db.tw/us/Traps). **What it does not settle:** every game found keeps a count cap or
+a duration on turrets beside any reserve; a pool-only limit on standing gadgets is this game's (the owner's ruling of
+2026-11-20, no count caps on what reserves). About 26 turrets fit a pool of 100 at the 75% reduction cap. That is the
+named risk, to be measured with the Fervour log.
+
+### Evidence
+
+THE WINDOW OF 2026-12-03 FOUND TWO FAILURES IN THIS SLICE, BOTH FIXED IN IT.
+
+1. **No Bolt Turret, Ballista or Iron Fortress ballista was placed at all.** `UCataclysmDeployableSkill::DeployOne`
+   passed the life span of nought that means "stands until destroyed" to `ACataclysmMinion::Spawn`, which refuses a
+   life span of nought. The first narrow run (eight groups, 508 tests, on `5d95e1224`) failed six:
+   `TheShippedBoltTurretStandsUntilDestroyedAndARowStatingADurationKeepsIt`,
+   `TheShippedDeployablesReserveTheirRowsFervourAndThePoolIsTheirOnlyLimit`, `IronFortressPlacesItsWholeSetOrNoneOfIt`,
+   `ABoltTurretsBlowCreditsBoltTurretAndIsScaledByItsLevel`,
+   `ABoltTurretsBlowLaysBleedSizedByItsLevelAndCreditingBoltTurret` and
+   `TheBallistaAndIronFortresssMachinesCreditTheSkillThatPlacedThem`. Fixed in `4ccd52110`: a machine that stands is
+   spawned with one second and given `SetLifeSpan(0.0f)`, the engine's "never expires", as
+   `ACataclysmMinion::PlaceSkillGadget` places its gadget. The narrow rerun: 508 performed, 507 succeeded, 1 failed.
+2. **The Bolt Turret's bleed was laid under the wrong tag.** `TeachTheRowsEffectsTo` resolved `Effect=Bleed` with
+   `UCataclysmSkillShapes::StatusTagFor`, which gives `Status.DoT.Bleed`. That reaches the same Status Effects row, so
+   the figures were right (temporary log lines showed 20.00 a tick at level 1 and 22.33 at level 3), but
+   `UCataclysmDebuffs::BleedTag`, the strongest-wins refresh and ailment immunity all ask for `Keyword.DoT.Bleed`, so
+   the bleed was a separate effect nothing recognised as one. Fixed in `9bb4e34ef`: a name that is an ailment
+   (`UCataclysmAilments::KindNamedInASkillRow`) is taught under that ailment's own tag; any other name keeps the name
+   tag. The temporary log lines were removed before the commit. The narrow rerun: 508 performed, 508 succeeded,
+   0 failed; saves 5 written and deleted, 0 left behind.
+
+**Python of record at `9bb4e34ef`:** 10450 passed, 10 skipped in 924.32 s; JUnit tests=10460 failures=0 errors=0
+skipped=10. Ten skips and not nine: `test_the_real_check_refuses_this_checkout_when_it_has_no_binaries` skips in a
+checkout whose Unreal modules are built, which this one was by the window. ruff: All checks passed.
+
+**The editor step** regenerated the five tables (`DT_WeaponSkills`, `DT_PassiveEffects`, `DT_PassiveNodes`,
+`DT_EnchantmentsPositive`, `DT_EnchantmentEffects`) and `game/Data/datatable_asset_sources.json`, committed in
+`5d95e1224`; none is Git LFS pointer text.
+
+**The whole Unreal suite at `9bb4e34ef`:** 6320 tests performed, 6320 succeeded, 0 failed; 67 skipped part of what
+they check; test saves 910 written and deleted, 0 left behind; 0 "Package is unloadable" lines; the Git LFS pointer
+check printed 0 before every run. The two tests holding the summon path through the same helper passed in it:
+`Cataclysm.DeathSkills.AMinionTaughtTheRowsEffectLaysItWithItsBlowAndOneNotTaughtLaysNone` and
+`Cataclysm.DeathSkills.BoneChoirRaisesTwoPermanentMagesWhoseBurstAndBlowsCrippleByTwenty`.
+
+**Guard proofs, every one PROVED as registered before the runs** (`prove_cpp_guard`, then `prove_guard` in a
+`git archive` copy of `9bb4e34ef`):
+
+| Break | Failed with it in | Restored |
+|---|---|---|
+| C1 the Fervour log's source name -> always `unnamed` | 3 of 3 `Cataclysm.FervourLog.`: all three, as predicted | 3 of 3 passed |
+| C2 a trap's reserve read from the gadget's column | 1 of 6 `Cataclysm.FervourReserve.`: `IronFortressPlacesItsWholeSetOrNoneOfIt` | 6 of 6 |
+| C3 a gadget's life span 0 -> 20 in `DeployOne` | 1 of 2: `TheShippedBoltTurretStandsUntilDestroyedAndARowStatingADurationKeepsIt` | 2 of 2 |
+| C4 `CanActivateAbility` does not ask whether the trap fits | 1 of 1: `ATrapSkillsTrapReservesASkillTrapsFervourAndAPressWithNoRoomIsRefused` | 1 of 1 |
+| C5 `PlaceRowTrap` reserves nothing | 1 of 1: the same test | 1 of 1 |
+| C6 Thin Air hides at every distance | 1 of 2 `Cataclysm.ThinAir.`: `AMovingPlayerIsPassedOverByACreaturesSearchFromBeyondTenMetres` | 2 of 2 |
+| C7 a machine credits no skill | 3 of 23 `Cataclysm.SkillLevelSources.`: `ABoltTurretsBlowCreditsBoltTurretAndIsScaledByItsLevel`, `TheBallistaAndIronFortresssMachinesCreditTheSkillThatPlacedThem`, `ABoltTurretsBlowLaysBleedSizedByItsLevelAndCreditingBoltTurret` | 23 of 23 |
+| C8 `DeployOne` teaches the machine nothing | 1 of 23: `ABoltTurretsBlowLaysBleedSizedByItsLevelAndCreditingBoltTurret` | 23 of 23 |
+| P1 one write of the pool names no source | 1 of 4: `test_every_function_writing_the_pool_names_a_source` | 4 of 4 |
+
+C3's break was dry-run against the fixed `DeployOne` before the window's proofs: it matches exactly once, and with
+it in a machine is spawned with a 20 s life span, so it still removes "stands until destroyed".
 
 ---
 

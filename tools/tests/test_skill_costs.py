@@ -85,6 +85,9 @@ def test_the_six_ruled_cooldowns_are_kept_and_differ_from_the_method():
     ("Death Rattle", "debuff", 36, 8.0),      # 3 x 8 s x 1.5 over an area
     ("Grasping Dead", "debuff", 9, 2.0),      # no damage, so a debuff over its 2 s pin
     ("Wailing Host", "summon", 40, 6.0),      # 20 + 4 x 5 shades
+    # A machine that stands until destroyed states no Duration and waits its slot's 5 s (judgement 9), not the floor.
+    ("Bolt Turret", "summon", 24, 5.0),
+    ("Ballista", "summon", 24, 5.0),
     # ULTIMATE: 150 x V / 800, and 20 x V / 800 held to 12 to 40 s.
     ("Extinction", "ultimate", 164, 21.9),
     ("Butcher's Bill", "ultimate", 79, 12.0),

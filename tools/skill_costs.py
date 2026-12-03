@@ -102,6 +102,12 @@ def slot_damage_percents(path: pathlib.Path = SKILL_SLOTS_CSV) -> dict[str, floa
         return {row["Slot"]: float(row["DamagePercent"]) for row in csv.DictReader(handle)}
 
 
+def slot_cooldowns(path: pathlib.Path = SKILL_SLOTS_CSV) -> dict[str, float]:
+    """Each slot's reference cooldown in seconds, from `game/Data/SkillSlots.csv`."""
+    with path.open(encoding="utf-8", newline="") as handle:
+        return {row["Slot"]: float(row["Cooldown"]) for row in csv.DictReader(handle)}
+
+
 def shape_params(text: str | None) -> dict[str, str]:
     """`Key=Value; Key=Value` as a dictionary, keys and values trimmed."""
     params: dict[str, str] = {}
@@ -228,9 +234,14 @@ def price(name: str, slot: str, shape: str, damage_percent: float | None, params
         return Price("debuff", value, round_mana(MANA_PER_SECOND_OF_EFFECT * lasts * share), round_cooldown(lasts))
 
     if shape in ("Summon", "Deployable"):
+        # Judgement, ruled 2026-12-03: a summon or machine that states no Duration stands until destroyed, and takes
+        # its slot's reference cooldown rather than the 0.5 s floor, which would make Bolt Turret and Ballista as
+        # quick to place as the traps the owner made cheap on purpose (the Saboteur rework's slice (a), 2026-12-02).
+        lasts = number(params, "Duration")
+        seconds = lasts if lasts > 0.0 else slot_cooldowns()[slot]
         return Price("summon", value,
                      round_mana(SUMMON_MANA_BASE + SUMMON_MANA_PER_MINION * minion_count(params)),
-                     round_cooldown(number(params, "Duration")))
+                     round_cooldown(seconds))
 
     return Price("damage", value, round_mana(DAMAGE_MANA_PER_VALUE * value),
                  round_cooldown(DAMAGE_SECONDS_PER_VALUE * value))

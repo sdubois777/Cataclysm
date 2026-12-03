@@ -5,6 +5,10 @@
 // forwarder below asks instead of reading the attribute. Issue #1515.
 #include "AbilitySystem/CataclysmAbilitySystemComponent.h"
 #include "AbilitySystem/CataclysmCommand.h"
+#include "AbilitySystem/CataclysmTargeting.h"
+#include "Cataclysm.h"
+#include "Engine/World.h"
+#include "GameFramework/PlayerState.h"
 #include "GameplayEffectExtension.h"
 #include "Net/UnrealNetwork.h"
 
@@ -252,6 +256,117 @@ void UCataclysmClassResourceAttributeSet::PostGameplayEffectExecute(
 		// reads the second write.
 		SetClassResource(
 			FMath::Clamp(GetClassResource(), 0.0f, MaximumClassResourceAsked()));
+	}
+}
+
+namespace CataclysmFervourLog
+{
+	/** The player whose pool `Set` is, or null: its ability system belongs to a player state. */
+	const AActor* PlayerOf(const UAbilitySystemComponent* AbilitySystem)
+	{
+		return AbilitySystem && Cast<APlayerState>(AbilitySystem->GetOwnerActor())
+			? AbilitySystem->GetAvatarActor()
+			: nullptr;
+	}
+
+	/** The class line's maximum with its rows, which is what reserves are held back from. */
+	float MaximumOf(const UAbilitySystemComponent* AbilitySystem, float Fallback)
+	{
+		const UCataclysmAbilitySystemComponent* Cataclysm = Cast<UCataclysmAbilitySystemComponent>(AbilitySystem);
+		return Cataclysm ? Cataclysm->MaximumClassResource() : Fallback;
+	}
+}
+
+void UCataclysmClassResourceAttributeSet::PostAttributeChange(const FGameplayAttribute& Attribute, float OldValue,
+															  float NewValue)
+{
+	Super::PostAttributeChange(Attribute, OldValue, NewValue);
+
+	if (Attribute != GetClassResourceAttribute() || FMath::IsNearlyEqual(OldValue, NewValue, 0.0001f))
+	{
+		return;
+	}
+	const UAbilitySystemComponent* AbilitySystem = GetOwningAbilitySystemComponent();
+	const AActor* Player = CataclysmFervourLog::PlayerOf(AbilitySystem);
+	if (!Player)
+	{
+		return;
+	}
+	const UWorld* World = Player->GetWorld();
+	const double Now = World ? World->GetTimeSeconds() : 0.0;
+	const float Change = NewValue - OldValue;
+	if (FervourSource && bFervourSourcePerSecond)
+	{
+		if (FervourSumsSince < 0.0)
+		{
+			FervourSumsSince = Now;
+		}
+		FervourSums.FindOrAdd(FervourSource) += Change;
+		if (Now - FervourSumsSince >= 1.0)
+		{
+			FlushFervourSums(Now, NewValue);
+		}
+		return;
+	}
+	FlushFervourSums(Now, OldValue);
+	UE_LOG(LogCataclysm, Log, TEXT("FERVOUR %s: %.1f -> %.1f (%+.1f), reserved %.1f, max %.1f"),
+		   FervourSource ? FervourSource : TEXT("unnamed"), OldValue, NewValue, Change,
+		   UCataclysmCommand::ReservedFervourOf(Player),
+		   CataclysmFervourLog::MaximumOf(AbilitySystem, GetMaxClassResource()));
+}
+
+void UCataclysmClassResourceAttributeSet::FlushFervourSums(double Now, float Held)
+{
+	if (FervourSumsSince < 0.0)
+	{
+		return;
+	}
+	const UAbilitySystemComponent* AbilitySystem = GetOwningAbilitySystemComponent();
+	const AActor* Player = CataclysmFervourLog::PlayerOf(AbilitySystem);
+	const float Reserved = Player ? UCataclysmCommand::ReservedFervourOf(Player) : 0.0f;
+	const float Maximum = CataclysmFervourLog::MaximumOf(AbilitySystem, GetMaxClassResource());
+	for (const TPair<FString, float>& Sum : FervourSums)
+	{
+		UE_LOG(LogCataclysm, Log, TEXT("FERVOUR %s over %.1f s: %+.1f in all, now %.1f, reserved %.1f, max %.1f"),
+			   *Sum.Key, Now - FervourSumsSince, Sum.Value, Held, Reserved, Maximum);
+	}
+	FervourSums.Reset();
+	FervourSumsSince = -1.0;
+}
+
+void UCataclysmClassResourceAttributeSet::LogReserve(const AActor* Commander, const FString& Kind, float Change,
+													 float ReservedAfter)
+{
+	const UAbilitySystemComponent* AbilitySystem = UCataclysmTargeting::AbilitySystemOf(Commander);
+	const UCataclysmClassResourceAttributeSet* Set =
+		AbilitySystem ? AbilitySystem->GetSet<UCataclysmClassResourceAttributeSet>() : nullptr;
+	if (!Set || FMath::IsNearlyZero(Change) || !CataclysmFervourLog::PlayerOf(AbilitySystem))
+	{
+		return;
+	}
+	UE_LOG(LogCataclysm, Log, TEXT("FERVOUR RESERVE %s %+.1f: reserved %.1f of %.1f"), *Kind, Change, ReservedAfter,
+		   CataclysmFervourLog::MaximumOf(AbilitySystem, Set->GetMaxClassResource()));
+}
+
+FCataclysmFervourSource::FCataclysmFervourSource(const UAbilitySystemComponent* AbilitySystem, const TCHAR* Name,
+												 bool bPerSecond)
+{
+	const UCataclysmClassResourceAttributeSet* Set =
+		AbilitySystem ? AbilitySystem->GetSet<UCataclysmClassResourceAttributeSet>() : nullptr;
+	if (Set && !Set->FervourSource && Name)
+	{
+		Named = Set;
+		Set->FervourSource = Name;
+		Set->bFervourSourcePerSecond = bPerSecond;
+	}
+}
+
+FCataclysmFervourSource::~FCataclysmFervourSource()
+{
+	if (Named)
+	{
+		Named->FervourSource = nullptr;
+		Named->bFervourSourcePerSecond = false;
 	}
 }
 

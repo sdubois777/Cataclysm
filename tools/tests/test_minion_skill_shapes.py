@@ -178,15 +178,25 @@ def test_iron_fortress_states_its_health_override():
     assert float(params_of(row)["HealthPercent"]) == 150.0
 
 
-@pytest.mark.parametrize("skill,seconds", [
-    ("Bolt Turret", 5), ("Ballista", 8), ("Iron Fortress", 20),
+@pytest.mark.parametrize("skill,words", [
+    ("Bolt Turret", "stands until destroyed"), ("Ballista", "stands until destroyed"),
+    ("Iron Fortress", "ballistas stand until destroyed"),
 ])
-def test_the_durations_that_were_only_in_prose_are_now_in_the_data(skill, seconds):
+def test_the_war_machines_state_no_duration_and_say_they_stand_until_destroyed(skill, words):
+    """THE SABOTEUR REWORK'S SLICE (a), 2026-12-02, on the owner's ruling from the playtest: the gadgets stand until
+    destroyed, so their rows state no `Duration` and their sentences say so. Until then this test held the 5, 8 and 20
+    seconds that were once only in their prose. Iron Fortress's spike traps last a skill trap's 20 seconds in code
+    (`ACataclysmMinion::SkillTrapSeconds`)."""
     row = next(r for r in minion_skills() if r["SkillName"] == skill)
-    assert float(params_of(row)["Duration"]) == float(seconds)
-    assert f"{seconds} second" in row["SkillDescription"], (
-        "the description no longer states this duration, so the two have "
-        "drifted apart")
+    assert "Duration" not in params_of(row)
+    assert words in row["SkillDescription"], (
+        "the description no longer says the machine stands until destroyed, so the two have drifted apart")
+
+
+def test_the_effigy_keeps_its_duration():
+    """THE CONTROL, the rework's Q1: a row that states a duration keeps it, and the Death Crossbow's Effigy states 5."""
+    row = next(r for r in minion_skills() if r["SkillName"] == "Effigy")
+    assert float(params_of(row)["Duration"]) == 5.0
 
 
 # --------------------------------------------------------------------------
