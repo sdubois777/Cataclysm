@@ -20,7 +20,6 @@ WHAT IS CHECKED:
 
 from __future__ import annotations
 
-import csv
 import pathlib
 import re
 import sys
@@ -79,18 +78,22 @@ def test_the_automation_tests_figures_are_the_simulations() -> None:
     assert ("1", "Basic", "Timed", "50", "0.0", "201") in rows, "the table no longer holds the simulation's self-test"
 
 
-def test_the_port_reads_the_rarity_tables_weights_which_are_the_simulations() -> None:
-    port = body(code(SOURCE / "Dungeon" / "CataclysmEnemyScore.cpp"), "int32 UCataclysmEnemyScore::DungeonScoreFor(")
-    assert "UCataclysmEnemyRarity::SpawnWeightForStep(Rarities, Step)" in port
+def test_the_port_weighs_by_the_simulations_score_mix_and_not_the_spawn_weights() -> None:
+    """Since issue #3047 the spawn weights are their own table (Boss 0) and the Dungeon Score keeps the upstream mix,
+    the coordinating session's ruling of 2026-12-02. The port's weights are read back step by step and compared."""
+    source = code(SOURCE / "Dungeon" / "CataclysmEnemyScore.cpp")
+    port = body(source, "int32 UCataclysmEnemyScore::DungeonScoreFor(")
+    assert "DungeonScoreWeightForStep(Step)" in port
+    assert "SpawnWeightForStep" not in port, "the Dungeon Score reads the spawn weights again"
     assert "ScoreFor(Middle, Step)" in port
     assert "FMath::FloorToDouble(Sum + 0.5)" in port, "the total is not rounded half up as the model rounds it"
-    with (REPO_ROOT / "game" / "Data" / "EnemyRarities.csv").open(encoding="utf-8", newline="") as handle:
-        table = {row["Name"]: float(row["SpawnWeight"]) for row in csv.DictReader(handle)}
+    weights = body(source, "double UCataclysmEnemyScore::DungeonScoreWeightForStep(")
+    cases = {int(step): float(value) for step, value in re.findall(r"case\s+(\d+)\s*:\s*return\s+([\d.]+)\s*;", weights)}
+    order = ["Common", "Elite", "Legendary", "Herald", "Boss"]
     mix = dict(scoring.DUNGEON_SCORE_MIX)
-    for name, weight in mix.items():
-        assert table.get(name) == weight, f"{name}: the rarity table weighs {table.get(name)}, the simulation {weight}"
-    assert all(weight == 0.0 for name, weight in table.items() if name not in mix), (
-        f"a rarity outside the simulation's mix carries a weight: {table}")
+    assert cases == {step: mix[name] for step, name in enumerate(order)}, cases
+    assert set(mix) == set(order), "the simulation's mix names a rarity the port does not weigh"
+    assert re.search(r"default\s*:\s*return\s+0\.0\s*;", weights), "a step outside the mix is not weighed 0"
 
 
 def test_every_screen_that_offers_a_dungeon_shows_both_scores() -> None:

@@ -107,7 +107,7 @@
       "asset": "DT_EnemyDrops",
       "csv": "EnemyDrops.csv",
       "rows": 6,
-      "csv_sha256": "3d0a4f8857a37d4d000ad93b836ad4961e1066d8d75078d257ec3441b28aecda"
+      "csv_sha256": "0ccb109a7ba1a432922d073e7138e6a80d405dc44239264fec8ab8547aef300c"
     },
     {
       "asset": "DT_EnemyModifiers",
@@ -119,7 +119,7 @@
       "asset": "DT_EnemyRarities",
       "csv": "EnemyRarities.csv",
       "rows": 6,
-      "csv_sha256": "a56a3c5674ff25a590a5cc89dfbb57a075a3ef777d783e4bb04dd47b093967ca"
+      "csv_sha256": "a9b0a2ce9a8a7c00459b2b476aa5c7555e6ccc76af1e0f0818564c312a8cdcb2"
     },
     {
       "asset": "DT_GearRarity",
