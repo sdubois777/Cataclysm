@@ -2123,7 +2123,8 @@ void ACataclysmEnemyController::WatchTheLeash(const ACataclysmCharacterBase* Dri
 void ACataclysmEnemyController::ReportTheLeash(const ACataclysmCharacterBase* Driven, const AActor* Commander,
 											   const float DistanceCm, const TCHAR* Lead) const
 {
-	const UWorld* World = GetWorld();
+	// NOT CONST: `UCrowdManager::GetCurrent` takes a world it may change. The build of window followers-w1 failed on it.
+	UWorld* World = GetWorld();
 	if (!Driven || !Commander || !World)
 	{
 		return;
