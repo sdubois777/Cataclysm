@@ -266,10 +266,16 @@ ROWS: tuple[WarRow, ...] = (
     # embedding itself in the ground. Enemies that walk over the embedded sword take bleed damage. Recall the sword after
     # 5 seconds." Reading 10: it returns by itself at 5 s, the ground round the sword's GroundDuration. The 2 m round
     # the sword is a judgement, as Earthquake's fissure is; GroundPercent is 100 divided by GroundDuration (issue #361).
+    # AND IT STILL LANDS AT THE TARGET LOCATION (`LandsAtAim=1`): the owner's ruling of 2026-12-02 sends every
+    # straight-flying player projectile its whole range along the aim, and keeps placed areas landing at the cursor;
+    # the coordinating session ruled this row, whose sentence says "at a target location", one of the five that keep
+    # landing there. The cell before it is `replaces`.
     WarRow("Greatsword", "Special", "Projectile",
-           "Range=12; Radius=1.5; Pierce=99; Speed=1800; GroundRadius=2; GroundDuration=5; GroundPercent=20; "
-           "GroundAilment=Bleed; DisarmsUntilRecalled=1",
-           needs=("ThrownRecall",)),
+           "Range=12; Radius=1.5; Pierce=99; Speed=1800; LandsAtAim=1; GroundRadius=2; GroundDuration=5; "
+           "GroundPercent=20; GroundAilment=Bleed; DisarmsUntilRecalled=1",
+           needs=("ThrownRecall",),
+           replaces=("Range=12; Radius=1.5; Pierce=99; Speed=1800; GroundRadius=2; GroundDuration=5; GroundPercent=20; "
+                     "GroundAilment=Bleed; DisarmsUntilRecalled=1")),
     # WARCRY (W9 and W6): the coordinating session's ruling of 2026-11-28, the owner's "Accept, minions=allies". The
     # taunt, then a plain self buff: 20% less damage taken (a `more` of -20 on damage_taken, "less" being a multiplier of
     # its own) and 25% increased damage, both for the 5 seconds. The whole sentence is the ruling's, verbatim.
@@ -349,8 +355,14 @@ ROWS: tuple[WarRow, ...] = (
     # Movement row strikes, 1.5 m either side, the narrowest player charge's (a judgement; the Hellhound's corridor is anchored to it) -- not a Leap (a rise and fall touching only where it lands) and
     # not a Blink (no travel at all). "A trip mine at your departure point" is shared piece A: a trap of a 3 m blast, the
     # Dagger's Proximity Mine's, at the point left, with the machinery's 3 m trigger and 1 s arming (both judgements).
-    WarRow("Crossbow", "Movement", "Movement", "Mode=Charge; Range=14; Radius=1.5; LeavesTrapAtDeparture=1; TrapBlastRadius=3",
+    # AND IT PASSES THROUGH ENEMY BODIES ON THE WAY (`PassesThroughEnemies=1`), so it arrives where it was aimed: the
+    # owner's report of 2026-12-02, "Grapple doesn't let you move past enemies, you just get stuck on the first one you
+    # hit", ruled a defect against "pull yourself there" by the coordinating session that day. The cell before it is
+    # `replaces`.
+    WarRow("Crossbow", "Movement", "Movement",
+           "Mode=Charge; Range=14; Radius=1.5; LeavesTrapAtDeparture=1; TrapBlastRadius=3; PassesThroughEnemies=1",
            needs=("LeftTrap",),
+           replaces="Mode=Charge; Range=14; Radius=1.5; LeavesTrapAtDeparture=1; TrapBlastRadius=3",
            reword=("Fire a grappling bolt at a surface or enemy within 15 meters. If fired at a surface, you are instantly "
                    "pulled to that location and a trip mine is deployed at your departure point. If fired at an enemy, "
                    "they are pulled to you and land on any active trap at your location.",

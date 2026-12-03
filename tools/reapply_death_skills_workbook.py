@@ -151,6 +151,14 @@ SUPERSEDED: dict[tuple[str, str], dict[str, object]] = {
     ("Staff", "Movement"): {PARAMS: (
         'Mode=Charge; Range=12; Duration=1; Radius=1.5; Untargetable=1; Effect=Cripple; EffectMagnitude=30; '
         'EffectDuration=3')},
+    # SEVERING RUSH'S AND NIGHTSHADE'S SHAPE PARAMS, as the merged script wrote them before the coordinating session's
+    # rulings of 2026-12-02. Severing Rush, "Rush 12 meters through everything in your way", passes through enemy bodies
+    # (`PassesThroughEnemies=1`, the ruling on the owner's "Grapple doesn't let you move past enemies"). Nightshade,
+    # "Flick a vial of nightshade at a point up to 12 meters away", keeps landing at its aim (`LandsAtAim=1`) under the
+    # owner's ruling that straight-flying player projectiles fly their whole range and placed areas land at the cursor.
+    ("Fist", "Movement"): {PARAMS: 'Mode=Charge; Range=12; Radius=2; Knockback=2; Ailment=Bleed'},
+    ("Fist", "Special"): {PARAMS: (
+        'Range=12; Radius=2; Speed=2000; Ailment=Poison; Effect=Cripple; EffectMagnitude=20; EffectDuration=4')},
 }
 
 
@@ -505,7 +513,7 @@ ROWS: tuple[DeathRow, ...] = (
          'Bleed on it. A Bleed hurts only while its victim moves, so whatever chases you pays for it.'),
         ('Item.Weapon.Fist, Element.Death, Type.Strike, Type.Melee, Keyword.Charge, Keyword.DoT.Bleed'),
         'Movement',
-        ('Mode=Charge; Range=12; Radius=2; Knockback=2; Ailment=Bleed'),
+        ('Mode=Charge; Range=12; Radius=2; Knockback=2; Ailment=Bleed; PassesThroughEnemies=1'),
         mana=17, cooldown=4.4, needs=('N16',)),
     DeathRow(
         'Fist', 'Special', 'Nightshade',
@@ -513,7 +521,7 @@ ROWS: tuple[DeathRow, ...] = (
          'it breaks is Poisoned and Crippled, moving and attacking 20% slower for 4 seconds.'),
         ('Item.Weapon.Fist, Element.Death, Type.Projectile, Keyword.DoT.Poison, Type.Debuff, Type.Ranged'),
         'Projectile',
-        ('Range=12; Radius=2; Speed=2000; Ailment=Poison; Effect=Cripple; EffectMagnitude=20; '
+        ('Range=12; Radius=2; Speed=2000; LandsAtAim=1; Ailment=Poison; Effect=Cripple; EffectMagnitude=20; '
          'EffectDuration=4'),
         mana=11, cooldown=1.1, needs=()),
     DeathRow(

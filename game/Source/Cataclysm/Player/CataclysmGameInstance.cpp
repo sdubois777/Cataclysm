@@ -1030,8 +1030,34 @@ FString UCataclysmGameInstance::EmpireTreeChangeRefusal(const UObject* WorldCont
 	return FString();
 }
 
+FString UCataclysmGameInstance::RefusalForBuyingEmpireTreePoint(const UObject* WorldContext, FName Node)
+{
+	FCataclysmHeldEmpireTree Held;
+	if (!EmpireTreeHeldBy(WorldContext, Held))
+	{
+		return Held.Why;
+	}
+	const FString Walking = EmpireTreeChangeRefusal(WorldContext);
+	if (!Walking.IsEmpty())
+	{
+		return Walking;
+	}
+
+	const UDataTable* Nodes = UCataclysmEmpireTree::LoadNodeTable();
+	const UDataTable* Edges = UCataclysmEmpireTree::LoadEdgeTable();
+	if (Nodes == nullptr || Edges == nullptr)
+	{
+		return CataclysmGameInstanceEmpireTree::TablesMissing;
+	}
+
+	// `UCataclysmEmpireTree::Spend` refuses with this same sentence, so asking it here answers what the spend will do.
+	return UCataclysmEmpireTree::RefusalForSpending(Nodes, Edges, *Held.Allocation, Node, *Held.Bank);
+}
+
 bool UCataclysmGameInstance::BuyEmpireTreePoint(const UObject* WorldContext, FName Node, FString& OutReason)
 {
+	// THE SAME STEPS, IN THE SAME ORDER, AS `RefusalForBuyingEmpireTreePoint`, which the screen asks before it asks the
+	// player: whose tree, the walk refusal, the tables, then `Spend`, whose refusal is `RefusalForSpending`'s.
 	FCataclysmHeldEmpireTree Held;
 	if (!EmpireTreeHeldBy(WorldContext, Held))
 	{

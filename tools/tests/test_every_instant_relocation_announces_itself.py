@@ -30,7 +30,9 @@ SITES = (
     ("AbilitySystem/CataclysmSkillTemplates.cpp", "void UCataclysmMovementSkill::ActivateAbility(", 3),
     ("AbilitySystem/CataclysmSkillTemplates.cpp", "void UCataclysmMovementSkill::FlickerOnce(", 1),
     ("Character/CataclysmEnemyModifiers.cpp", "bool UCataclysmEnemyModifiers::PhaseStep(", 1),
-    ("Dungeon/CataclysmDungeonGameMode.cpp", "int32 ACataclysmDungeonGameMode::BringFollowersTo(", 1),
+    # MOVED FROM BringFollowersTo, WHICH NOW CALLS IT, by issue #3024 (2026-12-03): the placement is its own function so
+    # a test on a floor with a navigation mesh can call it.
+    ("Dungeon/CataclysmDungeonGameMode.cpp", "int32 ACataclysmDungeonGameMode::PlaceFollowersAround(", 1),
     ("Dungeon/CataclysmDungeonGameMode.cpp", "bool ACataclysmDungeonGameMode::PlaceAtEntrance(", 1),
     ("Dungeon/CataclysmDungeonGameMode.cpp", "void ACataclysmDungeonGameMode::StepRealityRifts(", 1),
     ("Dungeon/CataclysmDungeonGameMode.cpp", "void ACataclysmDungeonGameMode::StepTheRealityChamber(", 1),

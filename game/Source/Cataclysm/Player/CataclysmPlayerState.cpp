@@ -580,11 +580,9 @@ bool ACataclysmPlayerState::SpendPassivePoint(FName Node, FString& OutReason)
 	return true;
 }
 
-bool ACataclysmPlayerState::ChoosePassiveOption(FName Node, int32 Option,
-												FString& OutReason)
+bool ACataclysmPlayerState::TryPassiveOption(const UDataTable* NodeTable, FName Node, int32 Option,
+											 FCataclysmPassiveAllocation& OutAttempt, FString& OutReason) const
 {
-	const UDataTable* NodeTable = UCataclysmPassiveTree::LoadNodeTable();
-
 	// REFUSED FOR AN UNREACHABLE TREE, WHICH IT WAS NOT UNTIL ISSUE #1075. This
 	// act now spends a point, so it has to obey the rule spending obeys.
 	if (!ReachesTreeOf(NodeTable, Node, OutReason))
@@ -596,9 +594,9 @@ bool ACataclysmPlayerState::ChoosePassiveOption(FName Node, int32 Option,
 	// #1075. The choice is permanent, so a character that made it and then found
 	// it had no point left would be committed for ever to an option it could not
 	// turn on. Nothing is written to this character until both have passed.
-	FCataclysmPassiveAllocation Attempt = PassiveAllocation;
+	OutAttempt = PassiveAllocation;
 
-	if (!UCataclysmPassiveTree::ChooseOption(NodeTable, Attempt, Node, Option,
+	if (!UCataclysmPassiveTree::ChooseOption(NodeTable, OutAttempt, Node, Option,
 											 OutReason))
 	{
 		return false;
@@ -617,16 +615,38 @@ bool ACataclysmPlayerState::ChoosePassiveOption(FName Node, int32 Option,
 	// refuse an act that used to succeed and that does no harm.
 	const FCataclysmPassiveNodeRow* Row =
 		UCataclysmPassiveTree::FindNode(NodeTable, Node);
-	const bool bNeedsThePoint = Row && Attempt.PointsIn(Node) < Row->MaxPoints;
+	const bool bNeedsThePoint = Row && OutAttempt.PointsIn(Node) < Row->MaxPoints;
 
-	if (bNeedsThePoint
-		&& !UCataclysmPassiveTree::Spend(
-			   NodeTable, UCataclysmPassiveTree::LoadEdgeTable(), Attempt, Node,
-			   PassivePointsAvailable(), OutReason))
+	return !bNeedsThePoint
+		|| UCataclysmPassiveTree::Spend(
+			   NodeTable, UCataclysmPassiveTree::LoadEdgeTable(), OutAttempt, Node,
+			   PassivePointsAvailable(), OutReason);
+}
+
+FString ACataclysmPlayerState::RefusalForChoosingPassiveOption(FName Node, int32 Option) const
+{
+	// THE STEPS `ChoosePassiveOption` TAKES, ON A COPY THAT IS THROWN AWAY, so the class tree screen asks "Buy <capstone>
+	// with <option>?" only when taking it would succeed. The owner, 2026-12-02.
+	FCataclysmPassiveAllocation Attempt;
+	FString Reason;
+	return TryPassiveOption(UCataclysmPassiveTree::LoadNodeTable(), Node, Option, Attempt, Reason) ? FString() : Reason;
+}
+
+bool ACataclysmPlayerState::ChoosePassiveOption(FName Node, int32 Option,
+												FString& OutReason)
+{
+	const UDataTable* NodeTable = UCataclysmPassiveTree::LoadNodeTable();
+
+	// THE CHOICE AND ITS POINT, BOTH OR NEITHER, through the one function `RefusalForChoosingPassiveOption` asks, so the
+	// screen's question and this act cannot disagree.
+	FCataclysmPassiveAllocation Attempt;
+	if (!TryPassiveOption(NodeTable, Node, Option, Attempt, OutReason))
 	{
 		return false;
 	}
 
+	const FCataclysmPassiveNodeRow* Row =
+		UCataclysmPassiveTree::FindNode(NodeTable, Node);
 	PassiveAllocation = Attempt;
 
 	// A CHOICE TURNS ON THAT OPTION'S EFFECT ROWS, so it moves the stat line for

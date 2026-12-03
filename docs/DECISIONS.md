@@ -161,9 +161,8 @@ ruled the trap figures and this exception, and kept the Heavy-slot traps' 250% d
   Wraith Knife, Carom).
 - V does not count a charge that hits every enemy on its line (`PassesThroughEnemies=1`), though it counts a projectile's
   `Pierce` (up to 4): the charge is one hit at the Movement slot's 100% times its radius's area factor, whatever the 12 to 14 m
-  line holds. The rows carrying the key once the full-range change (`fix/flat-projectiles-fly-full-range`) lands:
-  Severing Rush, Retch Rush, Reel, Grapple and Wraithwalk. The coordinating session asked for this line on
-  2026-12-03; no figure changes.
+  line holds. The rows carrying the key since the full-range change (#3078) merged: Severing Rush, Retch Rush,
+  Reel, Grapple and Wraithwalk. The coordinating session asked for this line on 2026-12-03; no figure changes.
 - V counts Butcher's Bill's 30 axes and not how quickly they are thrown, which attack speed shortens.
 - A summoning Ultimate's V comes from its damage percent, not from what its minions do.
 - A skill that needs a condition first, such as Touch Off needing a burning enemy, is not discounted.
@@ -190,9 +189,640 @@ Pandemic until level 29.
 a second. With each skill's own figures, across the 38 weapon kits it is 17.2 to 37.5, 34.1 at the median.
 
 **THE WORKBOOK.** The Saboteur rework (`tools/reapply_saboteur_rework_workbook.py`, merged before this) wrote the five
-trap rows' figures first. `tools/reapply_skill_costs_workbook.py` writes only empty cells, so on the merged workbook it
-left those ten cells alone, and they equal the method's figures. Its other 364 writes were all to empty cells. Running
-either script again writes nothing.
+trap rows' figures first. Both scripts that write these figures write only empty cells, so they left those ten cells
+alone, and they equal the method's figures. On development's workbook at `f759e452c`, after the full-range change
+(#3078), `tools/reapply_death_skills_workbook.py` wrote 84 cells, the Mana Cost and Cooldown of the Death rows, and
+`tools/reapply_skill_costs_workbook.py` wrote the other 280: 364 writes, all to empty cells. Running either
+again writes nothing. The regenerated `WeaponSkills.csv` differs from development's in those 364 cells and no other,
+and no row's figures differ from this branch's before the merge.
+
+---
+
+## 2026-12-02 — A straight-flying player projectile flies its whole range along the aim, and Grapple, Reel, Retch Rush and Severing Rush pass through enemy bodies
+
+**Affects:** `CataclysmSkillShape.h` and `.cpp` (`LandsAtAim`, `FliesItsWholeRange`, and `PassesThroughEnemies` read by
+any charge), `CataclysmSkillTemplates.cpp` (`UCataclysmProjectileSkill::ActivateAbility`'s destination, and the instant
+charge's move), `CataclysmProjectile.h` and `.cpp` (one Log line for every shot a skill fired, `WhyItStopped`,
+`SkillRangeWhenFiredCm`), `CataclysmBasicAttack.cpp` (a comment), `CataclysmWarSkillsTests.cpp` (two new tests, two cells),
+`tools/generate_datatables.py` (`LandsAtAim`, `check_a_shot_that_lands_at_its_aim`, `PassesThroughEnemies` allowed on
+any charge), `tools/reapply_war_skills_workbook.py`, `tools/reapply_death_skills_workbook.py`, the new
+`tools/reapply_lands_at_aim_and_passes_through_workbook_edit.py`, `docs/All_Things_Cataclysm.xlsx` and
+`game/Data/WeaponSkills.csv` (nine Shape Params cells), and three Python test files.
+
+### SAID FIRST
+
+- **THE GENRE SOURCES ARE WEAK, and this says exactly what was and was not found.** One page read states the rule
+  for straight projectiles; nothing read states it for Last Epoch or Diablo; and there is a real counter-example in
+  Path of Exile. See "The sources" below.
+- **Not compiled and no Unreal test run when this was written.** The Python suite and lint were run; the figures are
+  in the pull request.
+
+### What changes in play
+
+| What | Before | Now |
+|---|---|---|
+| A straight-flying player projectile aimed nearer than its range | ended at the aimed point: a bolt aimed at the floor 3 m ahead flew 3 m | flies its whole range along the aim, unless it strikes something first |
+| The same, aimed past its range, or with no cursor | its whole range | unchanged |
+| A lob (Catapult Stone, Artillery Strike), a beam with no speed (Grasping Dead, Compel, Suppressing Fire, Worldbreaker, Artillery Barrage), a trap's placement, a scattered rack | ends at the aimed point | unchanged |
+| Dark Star, Bile Flask, Nightshade, Blood Pyre, Sundering Throw | end at the aimed point | unchanged, now by `LandsAtAim=1` |
+| Butcher's Bill, Restless Spirits, None Spared | each shot flies to the enemy it picked | unchanged: a rack has no player aim (ruled) |
+| A trap's or gadget's cast of a straight row, aimed at the enemy that set it off | ended at that enemy's place | flies its whole range toward it (ruled: accepted) |
+| Enemy projectiles (Lich, Succubus, Corrupted Sentinel, Brute, Gatekeeper) | end where their target stood | unchanged: they call `ACataclysmProjectile::Fire` themselves |
+| Grapple, Reel, Retch Rush, Severing Rush | the instant charge's swept move stopped at the first enemy body on the line | the move passes through enemy bodies and arrives where it was sent; the line is struck as before |
+| Flashpoint, Pale Stride, Emberhaul, Lean Lunge, Lunge, Cavalry Charge, Nail Down | stop at their enemy | unchanged (ruled) |
+
+The straight-flying rows: Siege Bolt, Armor Piercing Bolt, Wraith Knife, Carom, Harrower, Emberhurl, Spinning Axe,
+Thrown Axe, Soul Lance, Bolas, Skewer, Skirmish, Malefice, Hungering Soul, Marrow Lance, Tether, Gallows Chain, Hammer
+of Dawn, Coffin Nail, and the basic attacks of the Wand, Crossbow, Staff and Two-Handed Crossbow.
+
+### The rulings, verbatim
+
+- **The owner, 2026-12-02**, after "Armor piercing bolt seems to have an incredibly short range", choosing "Full range,
+  pierce too": "Every straight-flying player projectile flies its full range in the aimed direction, piercing ones
+  included (this reverses the 2026-10-07 judgement that a piercing shot ends at the cursor). Lobbed shots, traps and
+  placed areas still land at the cursor."
+- **The coordinating session, 2026-12-02:** "straight-flying" is a speed above nought, no `Arc`, no `PlacesTrap`, no
+  `CastDelay` and no `ScatterRadius`; the five rows whose sentences send them "at a point" or "at a target location"
+  keep landing at the aim through a row key, `LandsAtAim=1`, "the owner's 'placed areas still land at the cursor'";
+  the racks are left; a trap's or gadget's straight shot flies its whole range; enemies are unchanged.
+- **The owner, 2026-12-02:** "Grapple doesn't let you move past enemies, you just get stuck on the first one you hit."
+  **The coordinating session:** a defect against the row ("pull yourself there"); Grapple, Retch Rush and Severing Rush
+  get `PassesThroughEnemies=1`; Reel only if its sentence promises arriving at the point regardless of enemies.
+
+**Reel is given the key.** Its sentence: "Throw the whip to a point up to 12 meters away and haul yourself to it. Every
+enemy the line crosses is dragged along with you and dumped at your feet, set alight." It arrives at the point, and the
+enemies it crosses are moved with it (the engine applies `Drag` after the caster has moved), so none of them is an
+obstacle in the sentence.
+
+### Why the charge stopped
+
+An instant charge moves with `UCataclysmMovement::MoveWithoutSticking`, a swept move, and an enemy capsule blocks it.
+`PassesThroughEnemies=1` already existed for Wraithwalk, but only the walked charge (`BeginAdvance`) read it and the
+generator refused it on anything else. The instant charge now reads it as well, and the generator allows it on any
+charge. A charge's targets were already found along the whole line from its start to its end before the move, so the
+key adds the passing and no blow.
+
+### The sources
+
+What was read, and what could not be:
+
+- **Path of Exile, read in a browser:** poewiki.net/wiki/Projectile: projectiles "travel independently of their
+  creator until they collide with an enemy or obstacle, or reach their travel distance limit of 15 metres". Nothing on
+  the page ties the distance to the cursor. poewiki.net/wiki/Explosive_Concoction, a thrown flask: its projectiles "are
+  ground-targeted, cannot collide with enemies" -- the placed-area case.
+- **Path of Exile, a counter-example, read by a research agent of this session from poedb skill text and not by the
+  writer:** Tornado Shot "travels until it reaches the targeted location". A straight projectile in that game that
+  stops at its aim, so the rule there is a default with exceptions.
+- **Last Epoch, read in a browser:** the official wiki's Fireball page says "Cast a ball of fire towards the target",
+  which states a direction and no rule. Forum threads found by the agent contradict each other.
+- **Diablo: no source found.** The fan wikis refused automated reading, and the official pages read say nothing on it.
+
+What the research settles: a default of a straight projectile flying until it hits something or reaches its distance,
+and a ground-targeted thrown flask landing at its aim, both in Path of Exile. What it does not settle, and the owner
+ruled: that this game has no straight-flying exception like Tornado Shot.
+
+### The 2026-10-07 judgement reversed
+
+"Pierce ends at the cursor", a judgement in the 2026-10-07 entry on `projectile_pierce_all` and confirmed by the
+coordinating session that day, is reversed by the owner's ruling above. That entry now says so. A piercing straight
+shot flies its whole range too.
+
+### The line a finished shot logs
+
+Every shot a skill fired writes one line at Log level, which a packaged game records:
+
+    Projectile of '<firer>' (row <row>) from <skill>, fired at (x, y, z): sent <cm> cm of a skill range of <cm> cm,
+    flew <cm> cm out, and stopped because <reason>.
+
+The reason is one of: it struck an enemy, it ran out of pierces, something solid blocked it, it reached the end of
+its range, it came back to where it started, it had nothing left to glance to, a void aura consumed it. A shot no skill
+fired, an enemy's own, writes none.
+
+### The workbook
+
+Nine Shape Params cells, each found by its row's content. Sundering Throw and Grapple are written by
+`tools/reapply_war_skills_workbook.py`, and Nightshade and Severing Rush by `tools/reapply_death_skills_workbook.py`;
+each keeps its cell from before as its own earlier value, so it rewrites it. The other five -- Dark Star, Bile Flask,
+Blood Pyre, Retch Rush and Reel -- are written by `tools/reapply_lands_at_aim_and_passes_through_workbook_edit.py`.
+**Two other branches write the Weapon Skills sheet at the time of writing (the Saboteur work and the per-skill costs);
+whichever lands later re-runs its scripts on the merged workbook.** Each script run again on its own output writes
+nothing, which is its positive control.
+
+### Tests
+
+- `Cataclysm.WarSkills.AStraightBoltAimedNearerThanItsRangeFliesItsWholeRangeWhileALobAndAPlacedShotLandAtTheAim`:
+  Armor Piercing Bolt's cell aimed 4 m flies 14 m and stops at the end of its range; a `LandsAtAim` shot and a lob,
+  both aimed 4 m, stop 4 m out.
+- `Cataclysm.WarSkills.GrappleAimedPastACreatureOnItsLineArrivesAtTheAimAndACellStatingNoPassingStopsAtIt`.
+- `tools/tests/test_full_range_shots_and_charges_through_enemies.py`, and the changed refusal in
+  `tools/tests/test_death_skill_shape_keys.py`.
+
+**Not run when this was written.**
+
+---
+
+## 2026-12-02 — A moving player's minions walk ahead of it toward the cursor, and look for enemies there first
+
+**Affects:** `CataclysmEnemyController.h` and `.cpp` (`LeadPointOf`, `LeadPointFor`, `IsCommanderMovingForTheLead`,
+`LeadAheadCm`, `LeadMovingShare`, the console variables `Cataclysm.MinionLead.AheadMetres` and
+`Cataclysm.MinionLead.MovingShare`, `FollowCommander`, `ChooseTarget`, and the leash's call to `FollowCommander`), the
+new `CataclysmMinionLeadTests.cpp`, one line added to the Demonic Guide's wait test in
+`CataclysmDungeonModifierEffectsTests.cpp`, and the section "How a minion follows" in `docs/Cataclysm_GDD_v2.md`.
+
+### What changes in play
+
+| What | Before | Now |
+|---|---|---|
+| A player's minion with nothing to fight, the player moving | walks to within 3 m of the player | walks to within 3 m of a point 6 m ahead of the player toward the cursor, or of the cursor when it is nearer; with the cursor over nothing, or within 1 m of the player, 6 m along the player's walk |
+| The same, the player standing | walks to within 3 m of the player | unchanged |
+| What a player's minion goes after while the player moves | the nearest enemy it notices (15 m for an Imp), measured from itself | first the nearest enemy within 10 m of that point ahead; only with none there, what it chose before |
+| While the player travels (blinks and dashes, issue #3039) | only enemies within 10 m of the player | within 10 m of the player or of the point ahead, the point ahead asked first |
+| A minion walking back on the leash (issue #2998) | walks to the player | unchanged: to the player, not the point ahead |
+| A gadget, a trap or a turret; a monster's minions; a taken Gatekeeper's Imps; the Demonic Guide | | unchanged: none of them is led |
+
+"Moving" is the player's velocity across the floor above half its walking speed, or the player travelling as issue
+#3039 measures it, so a player chaining blinks at a velocity of nought is moving. Only a player's own pawn leads: a
+commander driven by anything other than the game's player controller does not.
+
+### The rulings, verbatim
+
+- **The project owner, 2026-12-02:** "You know what the biggest problem is with minions in arpgs? They're always lagging
+  behind. They never move ahead of you to clear the way so you end up stopping and waiting for them to get close enough
+  to aggro on what's ahead. If you can come up with a solid fix for this, that would be incredible. Maybe instead of
+  following the player, we switch their target to the cursor? Idk, that's my first thought"
+- **The project owner, 2026-12-02**, asked which approach to take, chose: "Lead toward cursor (Recommended)".
+- **The coordinating session, 2026-12-02,** set the shape: a lead point 6 m toward the cursor, put on the navigation
+  mesh; the follow goes to it while the player moves; the search is centred on it as well as on the player, and #3039's
+  rule becomes "within 10 m of the commander OR of the lead point"; ranged minions attack from their own reach; the
+  leash, the gadgets and the Demonic Guide are unchanged; one log line when a commander's lead starts and one when it
+  stops.
+- **The coordinating session, 2026-12-02,** on the registration: velocity above half the walk is accepted, and "a
+  commander for whom IsCommanderTravelling is true also counts as moving", because "a blink leaves velocity at 0"; the
+  players' team only, so "only a player-controlled commander leads"; the point-ahead search first, then the ordinary
+  search.
+
+### What the research settles, and what it does not
+
+Re-read on 2026-12-02 before this entry was written.
+
+- **Last Epoch** changed exactly this in Season 3, "Beneath Ancient Skies" (patch notes, forum, 15 August 2025): minions
+  stopped running back and forth between a target and the summoner, and "Minions run in front of the player towards
+  their destination", using the mouse position on mouse and keyboard and a spot up to 5 m ahead on a gamepad.
+  <https://forum.lastepoch.com/t/last-epoch-beneath-ancient-skies-patch-notes/78635>. The player request that preceded
+  it (October 2020) asked for minions that follow the cursor rather than the player:
+  <https://forum.lastepoch.com/t/minions-should-follow-the-mousecursor-and-not-the-player/25460>.
+- **Path of Exile** (staff, Mark_GGG, January 2014) made a minion's aggro centre "sticky" on the place the player
+  targeted rather than on the player: <https://www.pathofexile.com/forum/view-thread/777375/filter-account-type/staff>.
+  Players of Path of Exile 2 in December 2024 still reported minions "trailing far behind even just standard walking
+  speeds": <https://www.pathofexile.com/forum/view-thread/3661619>. That is a 2014 system and a player's complaint, not a
+  current design statement.
+- **Diablo IV** players asked in June 2023 for minions to move and attack toward the cursor; the thread has no developer
+  answer: <https://eu.forums.blizzard.com/en/d4/t/minions-need-priority-moveattack-to-cursor/4209>.
+
+The research settles the shape: lead toward the cursor while the player moves, with a fixed distance when there is no
+cursor (Last Epoch's 5 m). It does not settle the figures here, which are judgements, labelled below.
+
+### The judgements, labelled
+
+- **6 m ahead**, the coordinating session's figure, a metre further than Last Epoch's 5 m for a gamepad. The research
+  gives no figure for a mouse. With the 10 m search around it, a minion may be drawn to an enemy up to 16 m ahead of the
+  player.
+- **10 m around the point ahead**, the leash's resume distance (`LeashResumeCm`), so one figure says how far from the
+  player's path a minion may be drawn, travelling or not.
+- **1 m**: a cursor nearer the player than that gives a direction that turns by a large angle for a small move of the
+  mouse, so the walk's direction is used instead.
+- **Half the walking speed** for "moving": a player who has just stopped, or is turning on the spot, is under it.
+- **Velocity and not the #3039 travel speed** decides "moving" for a walk, because the travel record keeps distances and
+  not directions and is measured over 3 seconds; travelling is added for blinks, which leave the velocity at nought.
+
+### What the 15 tests of issue #3039 do and do not show
+
+**They pass, and that shows only that the rule before the lead is unchanged.** Every one of them drives the player with
+the engine's plain player controller and moves it by setting its place, so it is not a pawn of the game's player
+controller and its velocity is nought: it never has a point ahead, and the "OR of the lead point" half of the rule is
+never asked. `WhileThePlayerTravelsAMinionLeavesAMonsterFifteenMetresFromThePlayerAndFollows` is left as it is; for a
+player who leads, the monster 15 m ahead is 9 m from the point ahead and IS chosen, which the new test
+`Cataclysm.MinionLead.WhileThePlayerTravelsAMonsterNearTheLeadPointIsChosen` checks.
+
+---
+
+## 2026-12-03 — Necrotic Ground makes the whole floor fog from its first beat: the player is always cut and burned, every creature that can move regenerates, and one fog the floor owns is drawn over it (#3026)
+
+**Affects:** `game/Source/Cataclysm/Dungeon/CataclysmDungeonModifierEffects.h` and `.cpp` (the dungeon rules'
+figures: the patch cadence, cap, size, spread and first reach removed with `NecroticGroundPatchIsDue`; the fog's
+drawing figures added; Infection Bloom's and Quarantine Breach's patch figures re-homed to `InfernalRainRadiusCm`,
+their values unchanged), `game/Source/Cataclysm/Dungeon/CataclysmDungeonGameMode.h` and `.cpp` (`StepNecroticGround`,
+the floor panel's line, the floor reset, `NecroticGroundFogNow` in place of
+`ANecroticPatchHereWouldReachACreatureThatCannotMove`), `game/Source/Cataclysm/Character/CataclysmEnemyModifiers.h`
+(a comment that named the patch cadence), `game/Source/Cataclysm/Tests/CataclysmDungeonModifierEffectsTests.cpp` (the
+automation tests for these rules) and `tools/tests/test_dungeon_modifier_rules_are_the_rows.py` (the Python checks
+that hold each rule to its design row). Issue [#3026](https://github.com/sdubois777/Cataclysm/issues/3026).
+**Supersedes the patches** of "2026-09-17 — Necrotic Ground spreads a fog that halves the healing of a player standing
+in it, heals the creatures in it, and burns the player once a second however many patches cover them": the cadence of
+five seconds, the cap of twelve, the patch of three metres, the first patch near the player, and "N of 12" on the
+panel. Its healing cut, its regeneration and its burn stand. **Keeps the rule of** "2026-10-24 — A creature that
+cannot move is given a light under Shadowy Enemies, and Necrotic Ground puts no patch over one (#2334)" in a new
+form: no patch is placed anywhere now, and the fog does not heal a creature that cannot move.
+
+### The owner's report, verbatim (2026-12-02)
+
+"Necrotic Ground - idk what this one is doing, it looks like nothing. The entire floor should be covered in a
+necrotic fog, not some random spots here and there at the start."
+
+### The rulings (the coordinating session, 2026-12-02, under the owner's delegation of unstated numbers)
+
+1. The whole floor is fog from the floor's first beat. The player always has the healing cut and the burn of 1% of
+   maximum health a second. The patches, their timer and "N of 12" go. Issue #2334 is kept: a creature that cannot
+   move does not regenerate.
+2. Creature regeneration stays at 10% a second, in one named constant, and is logged. The owner is being asked
+   whether ten stands, so the tests read the constant and not a literal.
+3. Drawn as a floor-owned height fog in Death's colour from `game/Data/ElementVisuals.csv`, low and dense for the
+   top-down camera, destroyed when the floor clears. No new asset.
+4. A panel line saying what the fog does. The row's text stays as written.
+
+### What changes in play
+
+| What | Before | Now |
+|---|---|---|
+| Where the fog is | patches of 3 m, the first 5 s into the floor within 12 m of the player, one more every 5 s, 12 at most | **the whole floor, from its first beat** |
+| The player's healing cut, 50 | while a patch covered them | **always on a floor with the row** |
+| The burn, 1% of maximum health a second | on the floor's once-a-second clock, if a patch covered them at that beat | **always, the first on the floor's first beat** |
+| A creature's regeneration, 10% of its maximum a second | while a patch covered it | **every creature on the player's other side that can move, wherever it stands** |
+| A creature that cannot move (a floor source) | no patch was placed over it | **the fog does not heal it** |
+| What is drawn | each patch as a ground zone in Death's colours | **one height fog the floor owns, in Death's colour, low and thick** |
+| The floor panel | "N of 12" | **"Necrotic fog: your healing -50%, you take 1% of max health a second; enemies regain 10% a second"** |
+| The log | nothing when a patch appeared | **one line when the floor's fog is drawn, with the three figures** |
+
+### Judgements of this change
+
+- **THE FOG IS AN `UExponentialHeightFogComponent` THE GAME MODE OWNS**, made on the floor's first beat with its base
+  at the player's feet. The ruling allowed it or a local fog volume. A height fog covers everything under it, which
+  is the whole floor with nothing to size, and `game/Content/Maps/L_Dungeon.umap` holds no height fog of its own
+  (searched for the class name: no match), so this one is the scene's only height fog and the renderer draws it.
+- **ITS LOOK IS A JUDGEMENT, AND IT IS UNVERIFIED ON SCREEN.** Density 2.0 at the floor, height falloff 2.0, opacity
+  at most 0.7, start distance 0, tinted with Death's primary colour as its inscattering colour. Meant as thick at a
+  creature's feet and thin by its head. The engine's default density is 0.02. No test world draws a frame, so how it
+  looks from the play camera is not checked here. The figures are `NecroticGroundFogDensity`,
+  `NecroticGroundFogHeightFalloff` and `NecroticGroundFogMostOpacity`, to be tuned from a look in the editor.
+- **THE FOG GOES AT THE TOP OF THE FLOOR RESET, WITH OR WITHOUT A PLAYER**, beside the zones the floor's rules placed
+  (issue #1925). The per-floor clocks reset only when a player stands, and a Horde wave shares its arena, so a fog
+  left there would cover a floor whose rules do not hold it.
+- **"EVERY CREATURE" IS RAVENOUS HOARD'S WALK**: each `ACataclysmEnemyCharacter` hostile to the player, which turns
+  away the dead and never reaches the player's minions.
+- **THE PANEL LINE NAMES THE FIGURES FROM THE CONSTANTS**, so it follows them if the owner moves the regeneration.
+- **THE ROW'S WORD "spreading" STAYS.** No pinned test forced a change. The Python check that read "a spreading
+  necrotic fog" now reads "the dungeon floor is covered", the words the whole-floor fog comes from.
+- **INFECTION BLOOM'S AND QUARANTINE BREACH'S PATCH SIZES** were declared as Necrotic Ground's patch, which this
+  change removes. Both now name `InfernalRainRadiusCm`, which Necrotic Ground's patch was; Infection Bloom's spread is
+  its own patch-width. No figure moved: 300 cm and 600 cm before and after.
+- **THE TEST OF ISSUE #2251** (`ANewPatchExactlyOnAnOldOneIsStillToldApartFromIt`) and its two helpers are deleted.
+  They told a new fog patch apart from an old one, and no fog patch exists now.
+
+### Not done here
+
+- **How the fog looks from the play camera.** A screenshot in a test window, or the owner's next play, says whether
+  the density and falloff need tuning.
+
+### Evidence
+
+THE TWO WENT TO THE MACHINE AS ONE WINDOW, 2026-12-03, on the Necrotic Ground branch, which carries the Demon
+Prince branch under it, merged with development `0d7a84742` (merge `268963694`). Every figure below was
+registered before its run.
+
+**ONE FAILURE WAS FOUND IN THE WINDOW AND FIXED IN IT.** The first narrow run (`Cataclysm.DungeonModifierEffects.`,
+on `268963694`): 808 performed, 807 succeeded, 1 failed: `OnAHordeDungeonsNextFloorNoZoneTheRulesPlacedRemains`,
+"Expected 'the death left a Withered Ground patch and a Leech Spores cloud: ... 5 plain zones' to be 2". A
+diagnostic run of that test alone, with a temporary line printing each plain zone, named the three extra zones:
+drawn in Death, 100 cm across, 1.5 s of life, no damage. They are Grave Tide's rise marks
+(`GraveTideRiseMarkRadiusCm`, `GraveTideRiseMarkSeconds`, issue #3054), not Necrotic Ground's. The game code was
+right and the test was weak: **ITS OLD "FOG" COUNTER TOOK EVERY ZONE DRAWN IN DEATH, so since #3054 its check
+"Necrotic Ground placed a patch of fog" could be met by Grave Tide's marks alone.** Fixed in `2582fa66d`, the
+test file only: the marks are counted by their own colour and size and asserted ("Grave Tide marked its rising
+creatures"), so any other zone drawn in Death -- a Necrotic Ground patch, which must not exist since #3026 -- lands
+in the plain count and fails it. The temporary line was removed before the commit (`grep -r DIAG_PLAIN game/Source`:
+0 lines). No test was added or renamed. The narrow rerun on `2582fa66d`: 808 performed, 808 succeeded, 0 failed;
+saves 566 written and deleted, 0 left behind; the test's line reads "3 rise marks and 2 plain zones".
+
+**The whole Unreal suite at `2582fa66d`:** 6323 tests performed, 6323 succeeded, 0 failed; 67 skipped part of what
+they check; test saves 911 written and deleted, 0 left behind; 0 "Package is unloadable" lines; the Git LFS
+pointer check printed 0 before every run.
+
+**911 saves and not the 910 registered: the extra save is this change's, from the new Demon Prince test
+`APrincesOwnDeathBringsNoPrince`.** The 910 was measured on development `0d7a84742`, which already holds the
+navigation bounds change (#3070); the Saboteur window and the followers window both measured 910 there. At the end of
+every test the engine log records the run's "Test saves" line so far (issue #2677), so each test's own saves are that
+line less the previous test's. Two narrow runs of `Cataclysm.DungeonModifierEffects.` were compared test by test: this
+change's rerun at `2582fa66d` (808 tests, 566 saves) and another session's run at development `bd8024d2e` plus the
+minion-lead branch, `720f7928c` (807 tests in the group, 565 saves). The 799 tests in both wrote the same number of
+saves each. The 4 prince tests only on this branch wrote one each (`AFloorChangeStartsThePrinceCountAgain`,
+`APrincesOwnDeathBringsNoPrince`, `EveryKillTheRollPassesBringsAPrinceWithNoCeilingAFloor`,
+`TheFloorPanelCountsThePrincesRisen`), and the 3 prince tests they replace wrote one each
+(`AFloorChangeLetsTheNextFloorHaveItsOwnPrince`, `OnlyOnePrinceAFloorHoweverManyDie`,
+`TheFloorPanelSaysWhetherThePrinceHasRisen`); the Necrotic Ground tests, new and removed, wrote none. 4 less 3 is the
+one save. `CataclysmDungeonModifierEffectsTests.cpp` is the only test file this change touches. **The limit: this
+compares two narrow runs, not the two whole-suite runs, because both whole-suite engine logs were overwritten by the
+runs after them.** None was left behind.
+
+**Python of record at `2582fa66d`:** 10455 passed, 10 skipped in 933.43 s; JUnit tests=10465 failures=0 errors=0
+skipped=10; ruff: All checks passed. The tenth skip is
+`test_the_real_check_refuses_this_checkout_when_it_has_no_binaries`, which skips in a checkout whose Unreal modules
+are built, as this one was by the window. Collected ids: 10460 at development `0d7a84742`, 10465 on the merge.
+
+**Guard proofs, every one PROVED as registered before the runs** (`prove_cpp_guard`, each prefix one test's whole
+name under `Cataclysm.DungeonModifierEffects.`; each failed 1 of 1 with the break in and passed 1 of 1 restored):
+
+| Break | Failed with it in |
+|---|---|
+| CD1 a prince's own death not refused (`if (false && Slain->bIsADemonPrince)`) | `APrincesOwnDeathBringsNoPrince` |
+| CD2 the risen creature not marked (`bIsADemonPrince = false`) | `SlayingACreatureBringsAPrinceOfItsOwnKindAtHerald` |
+| CD3 a ceiling of one put back (`|| DemonPrincesRisen > 0`) | `EveryKillTheRollPassesBringsAPrinceWithNoCeilingAFloor` |
+| CD4 the name under the bar taken out of `StatusLineFor` | `SlayingACreatureBringsAPrinceOfItsOwnKindAtHerald` |
+| CN1 a creature that cannot move regenerates in the fog | `NecroticGroundsFogHealsNoCreatureThatCannotMoveAndEveryOneThatWalks` |
+| CN2 the first burn moved to the second beat | `APlayerFiftyMetresFromTheStartIsCutAndBurnedOnTheFirstBeatAndAgainAtOneSecond` |
+| CN3 the fog hidden rather than destroyed with the floor | `TheWholeFloorIsOneFogTheFloorOwnsFromItsFirstBeatAndAFloorWithoutTheRowHasNone` |
+
+The Python guard proofs N1-N3 (`prove_guard`, a `git archive` copy of `fe959f7db`) each failed 1 of 228 with the
+break in and passed 228 of 228 restored: `test_necrotic_ground_places_no_patch_and_heals_no_creature_that_cannot_move`,
+`test_the_floor_panel_says_what_the_necrotic_fog_does_and_counts_no_patch` and
+`test_the_necrotic_fog_goes_with_the_floor_with_or_without_a_player`.
+
+---
+
+## 2026-12-02 — Demon Prince brings a prince from any kill the player makes, five in a hundred, with no ceiling a floor; the prince is named under its bar and its own death brings none (#3027)
+
+**Affects:** `game/Source/Cataclysm/Dungeon/CataclysmDungeonModifierEffects.h` and `.cpp` (the dungeon rules'
+figures: `DemonPrinceChancePercent` 10 to 5, `DemonPrincesPerFloor` and `DemonPrinceMayRise` removed),
+`game/Source/Cataclysm/Dungeon/CataclysmDungeonGameMode.h` and `.cpp` (`NoteDeathForDemonPrince`, the floor panel's
+line, the count's comment), `game/Source/Cataclysm/Character/CataclysmEnemyCharacter.h` (`bIsADemonPrince`),
+`game/Source/Cataclysm/Interface/CataclysmCombatOverlay.h` and `.cpp` (`DemonPrinceTextFor`, the line under a
+creature's bar), `game/Source/Cataclysm/Tests/CataclysmDungeonModifierEffectsTests.cpp` (the automation tests for
+these rules) and `tools/tests/test_dungeon_modifier_rules_are_the_rows.py` (the Python checks that hold each rule to
+its design row). Issue [#3027](https://github.com/sdubois777/Cataclysm/issues/3027). **Supersedes the ceiling of
+one a floor and the chance of ten** in "2026-09-17 — A creature the player kills has one chance in ten of bringing a
+greater one of its own kind out of its corpse, at most one a floor"; the rest of that entry stands.
+
+### The owner's report, verbatim (2026-12-02)
+
+"Demon Prince - This never seems to trigger and it reads "prince 1 of 1". Not sure why there would only be one of
+them popping out but it should be more. Like the dead rising chance."
+
+### What was found
+
+The rule did fire: the owner's five backup logs hold 38 "Demon Prince: the player's kill of ..." lines, about one a
+floor. With ten in a hundred on each kill, the one prince came within about ten kills and the ceiling of one ended
+the rule for the floor. What rose was an ordinary-looking creature of the slain one's kind at the Herald rung, with
+nothing on screen to say so, so the owner never saw one. The ceiling of one was a session's judgement of 2026-09-17,
+not the owner's figure. Dead Rising (`Death_Dead_Rising`) has no ceiling a floor, and a creature that rose under it
+never rolls again.
+
+### The rulings, verbatim (the coordinating session, 2026-12-02, under the owner's delegation of unstated numbers)
+
+1. "No per-floor cap, like Dead Rising. Chance 5% on each kill the player makes (the row says "Occassionally"; 10%
+   with no cap would put about 19 Herald-rung creatures on a 191-creature floor). A play-test figure; say so in
+   DECISIONS."
+2. "A creature that rose as a prince never brings a prince (mark it, as Dead Rising marks its risen)."
+3. "Visible: the risen creature is NAMED "Demon Prince" over its head (or its kind plus "Prince", your choice; state
+   it), shown regardless of the usual rarity-name rule, and one floor-notice/log line when it rises, using whatever
+   notice mechanism already exists (no new VFX asset)."
+4. "Panel: "princes: N risen" (no "of")."
+
+### What changes in play
+
+| What | Before | Now |
+|---|---|---|
+| Chance on each kill the player makes | 10 in 100 | **5 in 100, a play-test figure** |
+| Princes a floor | at most 1 | no ceiling |
+| A prince's own death | could bring another prince until the floor's one had risen | brings none |
+| The risen creature | looked like any creature of its kind | "Demon Prince" under its health bar |
+| The floor panel | "prince 1 of 1" | "princes: N risen" |
+| The log line | "brought one of its own kind at rarity step 3" | "brought a Demon Prince of its own kind at rarity step 3 on floor F, N risen on this floor" |
+
+### Judgements of this change
+
+- **THE NAME IS "Demon Prince"**, not the kind plus "Prince": the row calls it "a demonic prince", and one name tells
+  the player it is the same rule whichever kind rose.
+- **THE NAME STANDS ON THE LINE UNDER THE HEALTH BAR** (`UCataclysmCombatOverlay::StatusLineFor`), where the
+  Vampire Lord's stands. `ACataclysmHUD` draws that line for every creature with a health bar over it and asks no
+  rarity question; the rarity name above the bar has its own rule (`ShouldShowRarityNameFor`), which this leaves alone.
+- **THE NOTICE IS THE FLOOR PANEL'S COUNT AND THE LOG LINE.** The game has no other floor notice to use; no new one
+  is made here.
+- **THE MARK IS A FLAG ON THE CREATURE** (`ACataclysmEnemyCharacter::bIsADemonPrince`), as `bIsAVampireLord` is,
+  because no Demon Prince creature exists.
+
+### Not done here
+
+- **A prince's mark does not survive a save and load**: a reloaded prince stands at its rung with no name under its
+  bar, and its death may bring a prince. The Vampire Lord's mark has the same gap. Saving it means a new role in
+  `RaisedByOf` and its restore; reported to the coordinating session rather than built here. Issue
+  [#3071](https://github.com/sdubois777/Cataclysm/issues/3071), for after Necrotic Ground.
+
+### Evidence
+
+The Demon Prince change went to the machine with Necrotic Ground's, as one window; the evidence is recorded once,
+in the Necrotic Ground entry above (2026-12-03): the whole Unreal suite at `2582fa66d`, 6323 performed and 0
+failed, and CD1-CD4 each PROVED as registered.
+
+The Python guard proofs D1-D3 (`prove_guard`, a `git archive` copy of `b954b0495`) each failed 1 of 225 with the
+break in and passed 225 of 225 restored: `test_a_risen_prince_is_marked_and_its_own_death_brings_none`,
+`test_the_floor_panel_says_how_many_princes_have_risen_and_no_ceiling` and
+`test_demon_princes_chance_is_five_and_there_is_no_ceiling_a_floor`.
+
+---
+
+## 2026-12-03 — Followers brought to a new floor each stand on a free point of their own, and the leash logs a stalled minion (#3024)
+
+**Affects:** `game/Source/Cataclysm/Dungeon/CataclysmDungeonGameMode.h` and `.cpp` (`PlaceFollowersAround`, new, with
+`FollowerRingStepCm`, `FollowerSearchCm` and `FollowerFarthestCm`; `BringFollowersTo` now calls it);
+`game/Source/Cataclysm/Character/CataclysmEnemyController.h` and `.cpp` (`MoveTo` keeps its answer; `WatchTheLeash` and
+`ReportTheLeash`, new); `game/Source/CataclysmEditor/Tests/CataclysmDungeonNavigationTests.cpp` (four new tests, group
+`Cataclysm.FollowerPlacement.`); `tools/tests/test_every_instant_relocation_announces_itself.py` (the call moved with the
+teleport); this file.
+
+### SAID FIRST
+
+- **THE 30-MINION WALK TEST DID NOT FAIL BEFORE THE FIX.** With the old placement put back (guard break F, window
+  followers-w1, 2026-12-03) it passed. So it does not reproduce the owner's stall, and issue #3024 stays open until the
+  owner's next play. The two placement tests did fail with the old placement put back: thirty Imps stood with
+  overlapping capsules.
+- **Window followers-w1, at f569481d4 on development 48a096d5a.** Two builds failed first, both on lines this change
+  added: 5bcc6187e (the controller header gave a member a default from an enum it sees only declared) and d9c19a59d (the
+  leash report passed a const world to `UCrowdManager::GetCurrent`). At f569481d4: the 5 named tests 5 of 5; the
+  whole Unreal suite 6315 performed, 6315 succeeded, 67 partly skipped, 910 saves written and deleted, 0 left behind;
+  Python 10433 passed, 10 skipped; guard proof F PROVED, failing the two placement tests as predicted.
+- **CORRECTED 2026-12-03, BEFORE MERGE: THE MESH IS NOT ASKED AT A FLOOR CHANGE BECAUSE THE CALLER SAYS SO, NOT
+  BECAUSE THE NAVIGATION SYSTEM SAYS IT IS BUILDING.** This entry first said the mesh was asked only when
+  `IsNavigationBuildInProgress` answered false, and that in play it answered true. The engine source says otherwise:
+  the floor is rebuilt in the same frame the followers are placed, its changed geometry reaches the mesh generator only
+  on a later tick (`UNavigationSystemV1::Tick` calls `RebuildDirtyAreas`, NavigationSystem.cpp in UE 5.8, about lines
+  1686 and 4881), and `IsNavigationBuildInProgress` (about line 4889) asks only for the generator's running or pending
+  dirty tiles (RecastNavMeshGenerator.cpp about line 7764). So in that frame it would answer false, and the mesh, still
+  covering the floor before, would have been asked. `PlaceFollowersAround` now takes `bMeshIsCurrent` from its caller;
+  `BringFollowersTo` passes false; the tests pass true or false explicitly. Ruled by the coordinating session on
+  2026-12-03.
+- **MEASURED IN WINDOW followers-w2: in the frame the floor is rebuilt, `IsNavigationBuildInProgress` answers no and
+  `HasDirtyAreasQueued` answers yes, with 892 dirty areas.** The fourth test below printed it, in the named run, the
+  whole suite and the guard proof alike: "straight after the rebuild IsNavigationBuildInProgress no,
+  HasDirtyAreasQueued yes, 892 dirty area(s), the mesh reaches the new entrance no". So the old check would have asked a
+  mesh that did not reach the new entrance, as the engine reading said. The rebuilt floor's changes are queued as dirty
+  areas in that same frame; they reach the generator's tiles only on a later tick. `HasDirtyAreasQueued` could therefore
+  have told a stale mesh where `IsNavigationBuildInProgress` could not; the caller-supplied `false` stands as ruled.
+  The session predicted `HasDirtyAreasQueued` no before the run, and that prediction was wrong. **The comment in
+  `BringFollowersTo` was left as tested**: it is still true and does not mention the queued dirty areas, and changing a
+  `.cpp` after the window would have put an untested file in the head. Ruled by the coordinating session on 2026-12-03.
+- **Window followers-w2, at f56d1707e on development 0d7a84742.** Build succeeded, 90 files compiled, 0 compiler
+  warnings. The 6 named tests 6 of 6. The whole Unreal suite 6326 performed, 6326 succeeded, 67 partly skipped, 910
+  saves written and deleted, 0 left behind. Python 10450 passed, 10 skipped (10460 collected, 0 failed). Guard proof G,
+  `BringFollowersTo` passing `true` again: PROVED, failing only the fourth test as predicted, all four passing
+  restored. The broken half's log was replaced by the restored half's, so which assertion failed with the break in is
+  not kept. The fourth test's print: 30 moved, 0 overlapping, 0 on the entrance, 30 within 12 m, farthest 3.2 m; after
+  the 25 m walk all 30 within 10 m after 3.80 s; the rebuild seen finished 0.50 s after the lock was let go.
+- **At a floor change the mesh is not asked.** In a packaged game the new floor's mesh finished 0.5 to 1.9 s after the
+  floor was built (the owner's log of 2026-12-02). A candidate is held to its floor cell and to its capsule being clear
+  of the world and of every body, both read from the floor as built. The first and third new tests build the mesh and
+  are told it is current, so the mesh check runs there; the second has no navigation system; the fourth rebuilds a floor
+  under a mesh built for another and places the followers through `BringFollowersTo`, the call play makes.
+- **Whether this is the whole of #3024 is not known.** The owner's report (below) says the minions that stop are the ones
+  in the corner. Stacked bodies are what the placement put in that corner; a stall with some other cause would remain,
+  and the two leash lines are there to name it.
+
+### THE REPORT AND THE RULING
+
+The owner, 2026-12-02: "The minions that stop moving when I enter a new floor are the ones in the corner, usually around
+4-8 of them". The owner's packaged log of that day showed silent stalls clustered 8 to 10 s after a floor change, and
+stuck lines reading a 60 cm penetration, two Imps' capsules with coincident middles: `BringFollowersTo` put every follower on one of at most eight points
+on a 1.5 m ring around the entrance, `Spots[Moved % Spots.Num()]`, with `TeleportTo`'s check off. Thirty minions stood
+about four to a point.
+
+The coordinating session ruled on 2026-12-03 that each follower gets its own point: candidates spreading outward from
+the entrance, each on a floor cell, projected to the navigation mesh, with the follower's capsule free of world geometry
+and of every body already placed; no point shared; if the floor runs out of free points within a stated distance, log
+it and place on the nearest free point found rather than stacking. Keep `TeleportTo`. It also approved the placement
+log line and the two leash lines, and asked for the 30-minion corner test and a no-overlap test.
+
+### WHAT CHANGES
+
+| | Before | After |
+|---|---|---|
+| Where a follower stands | One of at most 8 points on a 1.5 m ring, shared | The nearest free candidate of its own |
+| The candidates | 8, one ring | Rings 80 cm apart out to 40 m, points 80 cm apart round each, nearest first |
+| What is checked | The point's floor cell | Floor cell; mesh (only when the caller says it is current, never at a floor change); the capsule clear of the world, the player and every follower placed |
+| No room within 12 m | (never asked) | A warning, and the nearest free point beyond it, out to 40 m; past that, the entrance itself, with a warning |
+| Log | none | One line per follower placed, and the two leash lines |
+
+### THE SHAPE: RINGS, NEAREST FIRST
+
+Rings and not a spiral. It is the shape of the engine's own point generator for "somewhere near here",
+`UEnvQueryGenerator_Donut` (`Engine/Source/Runtime/AIModule/Classes/EnvironmentQuery/Generators/
+EnvQueryGenerator_Donut.h`): rings of points between an inner and an outer radius, optionally a spiral, projected to the
+navigation mesh by the projected-points generator it derives from. Read from the engine source on 2026-12-03. Each ring
+here holds as many points as fit 80 cm apart round it, and every other ring is turned half a step so the points do not
+line up in spokes. Nearest first, so the followers fill the space around the player before they reach for space further
+away.
+
+**JUDGEMENTS, NOT DERIVED:** 80 cm between rings and between points (an Imp is 60 cm across; a wider body skips the
+points its capsule does not fit); 12 m before the floor is said to have run out of room (three cells); 40 m before the
+search stops.
+
+**THE ENGINE'S OWN CHECK STAYS OFF**, `TeleportTo`'s `bNoCheck` true, because the check above replaces it. The engine's
+would nudge a follower away from the followers still standing where the last floor left them, which are about to move.
+
+### THE LOG LINES
+
+- `Followers: placed <name> at X Y Z, <m> m from the entrance; floor under it at <Z or nothing>; capsule overlaps
+  <something or nothing>; on the navmesh <yes, N cm across / no / not asked, the mesh may not cover this floor yet / not
+  asked, there is no navigation system>.` One per
+  follower, written once all of them stand, so the overlap is read against all of them.
+- `Minion leash, still returning: ...` every 2 s while a minion walks back, and `Minion leash, not closing: gained
+  <m> m in <s> s; ...` once when a returning minion gains less than 1 m in 5 s. Both carry the minion, where it is, its
+  distance to its commander, its speed against its walk speed, its movement mode, the last `MoveTo` answer and the time
+  since one was accepted, the path follower's status, the path's points and whether it is partial, whether the crowd
+  holds it and its simulation state, whether it is on the mesh and how far off, whether it cannot act, and its target.
+
+### THE TESTS
+
+- `Cataclysm.FollowerPlacement.ThirtyMinionsBroughtToACornerEntranceEachStandApartOnTheMesh`: on a floor whose entrance
+  is moved to a room's corner, thirty Imps are placed; no two capsules overlap, the player's included; every one is on
+  a floor cell and on the mesh.
+- `Cataclysm.FollowerPlacement.ThirtyMinionsBroughtToACornerEntranceWithNoMeshEachStandApartOnTheFloorClearOfWalls`:
+  the same thirty Imps on the same floor with no navigation system, `PlaceFollowersAround` told the mesh is not current;
+  no two capsules overlap, every one is on a floor cell, and no capsule touches world geometry. Asked for by the
+  coordinating session on 2026-12-03.
+- `Cataclysm.FollowerPlacement.ThirtyMinionsFromACornerEntranceAreAllWithinTenMetresEightSecondsAfterA25MetreWalk`: the
+  same thirty, then the world ticked whole while the player is moved 25 m along the mesh's path at its walking speed;
+  within 8 s of its stopping every Imp is within 10 m.
+- `Cataclysm.FollowerPlacement.ThirtyMinionsBroughtDownByTheGameModeAsTheFloorIsRebuiltStandApartNearTheEntranceAndFollow`:
+  a mesh is built over a first floor that is rock for four cells each way around the corner; the floor actor is
+  rebuilt in the same frame from the plan with ground there; `BringFollowersTo` on a game mode places the thirty while a
+  navigation build lock is held. It prints what `IsNavigationBuildInProgress`, `HasDirtyAreasQueued` and
+  `GetNumDirtyAreas` answered straight after the rebuild, and whether the mesh reached the new entrance. It asserts no
+  two capsules overlap, none is on the entrance (where a follower with no free point goes), every one is on a floor cell
+  within 12 m; then, the lock let go with a rebuild and the player moved 25 m along the floor's cells, every Imp is
+  within 10 m within 30 s. It asserts nothing about when the rebuild finishes. Ruled by the coordinating session on
+  2026-12-03. It guards `BringFollowersTo`'s `false`: with `true` put back it failed and the other three passed (guard
+  proof G, window followers-w2).
+- Kept: `Cataclysm.DungeonStairs.AThrallAndAnImpComeDownWithThePlayerAndAGadgetDoesNot` (each follower within 2 m of the
+  player; the nearest ring is 80 cm out) and `Cataclysm.DungeonStairs.LeavingTheDungeonEndsEveryThrallImpAndGadget`.
+
+---
+
+## 2026-12-02 — A capstone's chosen option is shown on both tree screens, taking or buying it asks first, and Back leaves a capstone's options
+
+**Affects:** `CataclysmPassiveTreeLayout.h` and `.cpp` (the shared words: `ChosenOptionCaption`, `ChosenOptionTip`,
+`CapstonePurchaseQuestion`, `ChosenOptionCaptionPosition`, and the list entries `ConfirmEntry`, `CancelEntry`,
+`BackEntry`, `EntryLabel`), `CataclysmEmpireTreeWidget.h` and `.cpp` and `CataclysmPassiveTreeWidget.h` and `.cpp` (a
+label under each capstone's mark, the hover name and tool tip, the question, `PressListEntry`, `ListValues`, and a list
+rebuild deferred to the next frame when one of the list's own buttons asks for it), `CataclysmEmpireTree.h` and `.cpp`
+(`IsCentreCapstone`), `CataclysmGameInstance.h` and `.cpp` (`RefusalForBuyingEmpireTreePoint`),
+`CataclysmPlayerState.h` and `.cpp` (`RefusalForChoosingPassiveOption`, and `TryPassiveOption`, which it and
+`ChoosePassiveOption` share), the tests in `CataclysmEmpireTreeScreenTests.cpp` and `CataclysmPassiveTreeTests.cpp`,
+`tools/tests/test_hooks_no_headless_test_can_drive_still_call_their_jobs.py` (two click handlers added) and
+`tools/tests/test_empire_tree_prowess.py` (reads `PressListEntry`).
+
+### What changes in play
+
+| What | Before | Now |
+|---|---|---|
+| A capstone with an option chosen (empire tree centre, class trees) | drawn like any other node; nothing named the choice | the option's name under its mark, after its name and count when hovered or touched, and first on its tool tip ("Chosen: The Aegis of Hope."); "(not yet active)" while the capstone's point is not in |
+| Buying a centre capstone's point on the empire tree, its option chosen | the click bought it, naming nothing | the click asks "Buy Foundations of the Empire with The Aegis of Hope?", the list holding Confirm and Cancel; Confirm buys, Cancel and any other press buy nothing |
+| Taking a capstone's option on a class tree (which spends its point, #1075) | the option's press took it | the press asks "Buy The First Vow with Water to Blood?", the list holding Confirm, Cancel and Back; Confirm takes it and its point and puts the tree names back, Cancel goes back to the three options, Back to the tree names |
+| A purchase or option the rules refuse | refused with its reason | the same: not asked about, refused at once with the same reason |
+| Leaving a capstone's options without deciding | only by clicking another node, which also spends a point in that node when it can take one (on the empire tree, buys one) | the options list ends with Back, which puts the views or the tree names back, choosing and spending nothing; a click on another node still works as before |
+
+The words "The choice is permanent" already on screen (the class tree's offer line, which every capstone row of the
+design workbook carries) are unchanged. The new question names the capstone and the option and adds no claim.
+
+### The rulings, verbatim
+
+- **The project owner, 2026-12-02**, after buying Foundations of the Empire's point and thinking the game had skipped
+  the choice, when The Aegis of Hope had been chosen on 2026-11-30: "yes, show the chosen option and confirm."
+- **The project owner, 2026-12-02**, on the class tree screens: "yeah do the same with the class passive capstones as
+  well. All of these screens will change at a later point, but for testing it would be nice. Right now when you pick a
+  capstone, it doesn't let you exit the capstone options and you have to click a random passive node to get back to the
+  screen with all of the class options so you can spec into another tree"
+- **The coordinating session, 2026-12-02:** "Class tree confirmation on the OPTION press, because taking the option is
+  the spend (ChoosePassiveOption, #1075). Confirm / Cancel / Back on the class tree; Confirm / Cancel on the empire tree;
+  Back as the fourth entry of both options lists."
+- **The coordinating session, 2026-12-02:** "RefusalForChoosingPassiveOption as a const check that ChoosePassiveOption
+  itself uses, so the two cannot disagree."
+- **The coordinating session, 2026-12-02**, on the question's words: "the question should name the capstone and the
+  option and add no claim, the same on both screens. The game's existing wording stays aligned with the workbook, and
+  any change to it is the owner's to make, not ours."
+
+**These screens are expected to be replaced.** The owner's words above say so; this is a working version for play-testing
+and is built in plain C++ widgets, with no Widget Blueprint change and no editor step.
+
+### The judgements, labelled
+
+- **Which capstones show a chosen option.** On the empire tree, the four centre capstones, the only nodes there with
+  options. On a class tree, every capstone (four a tree); the owner's sentence names the class capstones as a whole.
+- **"(not yet active)" on a class tree.** Taking the option spends the point with it, so a class capstone reads "not yet
+  active" only when an allocation handed in holds the option without the point. The words are shared with the empire
+  tree rather than kept apart for a case play does not reach.
+- **A question is asked only when the act would succeed.** `RefusalForBuyingEmpireTreePoint` and
+  `RefusalForChoosingPassiveOption` take the same steps as the purchase and the choice, on nothing that is kept, so a
+  refused act shows its reason at once rather than a question whose answer is no.
+- **Not researched against the genre.** This is a confirmation step and a label, not a formula, affix or mechanic, so the
+  rule in `CLAUDE.md` about researching shipped games before proposing one does not apply to it.
 
 ---
 
@@ -129272,7 +129902,9 @@ Every judged number, and the reading not taken:
 - **No enemy is struck twice by one shot.** Not taken: an enemy glanced from that stands inside the blast
   takes both.
 - **"All" is 99 enemies.** Not taken: no limit at all.
-- **Pierce ends at the cursor.** Not taken: the spell flies its whole range.
+- **Pierce ends at the cursor.** Not taken: the spell flies its whole range. **REVERSED by the owner on 2026-12-02:**
+  every straight-flying player projectile flies its whole range along the aim, piercing ones included. See the entry
+  of that date.
 - **The pierce line is as wide as the skill's radius**: 1 m to each side for Malefice, 1.5 m for Compel. Not
   taken: a narrow bolt 0.4 m to each side, the width of a shot that does not pierce.
 - **A spell with both rows pierces and does not ricochet.** Not taken: it ricochets after its last pierce.

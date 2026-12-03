@@ -33,6 +33,7 @@
 #include "Character/CataclysmTargetCandidates.h"
 #include "Dungeon/CataclysmDungeonModifierEffects.h"
 #include "Items/CataclysmDroppedItem.h"
+#include "Player/CataclysmPlayerController.h"
 #include "Components/CapsuleComponent.h"
 #include "Engine/World.h"
 #include "GameFramework/CharacterMovementComponent.h"
@@ -257,7 +258,15 @@ FPathFollowingRequestResult ACataclysmEnemyController::MoveTo(const FAIMoveReque
 
 	// COUNTED BEFORE IT IS MADE, so a walk a world with no navigation could not make is still one the brain ordered.
 	++MovesOrdered;
-	return Super::MoveTo(MoveRequest, OutPath);
+	const FPathFollowingRequestResult Result = Super::MoveTo(MoveRequest, OutPath);
+	// KEPT FOR THE LEASH'S LOG LINES, issue #3024: what the last walk asked answered, and when one was last accepted.
+	bAnyMoveAsked = true;
+	LastMoveResult = Result.Code;
+	if (Result.Code == EPathFollowingRequestResult::RequestSuccessful && GetWorld())
+	{
+		LastMoveAcceptedAt = GetWorld()->GetTimeSeconds();
+	}
+	return Result;
 }
 
 float ACataclysmEnemyController::FirstThinkDelaySeconds(uint32 PossessionsBefore)
@@ -419,15 +428,23 @@ AActor* ACataclysmEnemyController::ChooseTarget() const
 		}
 	}
 
+	// AND WHILE ITS PLAYER MOVES, THE POINT AHEAD IT IS LED TO (`LeadPointFor`), which the travelling rule below and the
+	// search both read. 2026-12-02, the owner: "They never move ahead of you to clear the way". False for a gadget, for
+	// every creature nobody commands, and for a follower whose commander is not a player's pawn.
+	FVector LeadPoint = FVector::ZeroVector;
+	const bool bLeads = LeadPointFor(Driven, LeadPoint);
+
 	// AND, WHERE THE COMMANDER HOLDS GUARD THE MASTER, THE LAST ENEMY THAT HIT THE COMMANDER: the Death trees' slice
 	// C6e (2026-11-25), as planned, after a Quarry order and before everything below. Null for everything else. While
-	// the commander travels, only one within `LeashResumeCm` of it, centre to centre; one further off falls through to
-	// the search, which is held to the same distance.
+	// the commander travels, only one within `LeashResumeCm` of it, or of the lead point when it leads, centre to centre
+	// (the coordinating session's ruling of 2026-12-02); one further off falls through to the search, which is held to
+	// the same distances.
 	if (AActor* LastAttacker = UCataclysmCommand::CommandersLastAttackerFor(Driven))
 	{
 		if (!TravellingCommander
 			|| FVector::Dist2D(LastAttacker->GetActorLocation(), TravellingCommander->GetActorLocation())
-				<= LeashResumeCm())
+				<= LeashResumeCm()
+			|| (bLeads && FVector::Dist2D(LastAttacker->GetActorLocation(), LeadPoint) <= LeashResumeCm()))
 		{
 			return LastAttacker;
 		}
@@ -496,7 +513,18 @@ AActor* ACataclysmEnemyController::ChooseTarget() const
 	AActor* Nearest = nullptr;
 	if (UCataclysmTargetCandidates* Candidates = UCataclysmTargetCandidates::In(GetWorld()))
 	{
-		Nearest = Candidates->NearestHostile(Driven, SearchFrom, SearchCm);
+		// AHEAD FIRST WHILE IT IS LED: the nearest hostile within `LeashResumeCm` of the lead point, and only with none
+		// there the search above. The coordinating session's ruling of 2026-12-02: first, so a minion clears the way the
+		// player is going rather than turning back to something behind. The world with no subsystems below has no lead
+		// search, as it has no threat filter; no test's world reaches it.
+		if (bLeads)
+		{
+			Nearest = Candidates->NearestHostile(Driven, LeadPoint, LeashResumeCm());
+		}
+		if (!Nearest)
+		{
+			Nearest = Candidates->NearestHostile(Driven, SearchFrom, SearchCm);
+		}
 	}
 	else
 	{
@@ -2003,6 +2031,158 @@ bool ACataclysmEnemyController::IsCommanderTravelling(const AActor* Commander)
 	return CommanderTravelSpeedCmPerSecond(Commander) > LeashTravelThresholdShare() * Movement->MaxWalkSpeed;
 }
 
+static TAutoConsoleVariable<float> CVarMinionLeadAheadMetres(
+	TEXT("Cataclysm.MinionLead.AheadMetres"), 6.0f,
+	TEXT("How far ahead of its moving player, toward the cursor, a minion is led. The coordinating session's figure, "
+		 "2026-12-02, for the owner's \"They never move ahead of you to clear the way\"."),
+	ECVF_Default);
+static TAutoConsoleVariable<float> CVarMinionLeadMovingShare(
+	TEXT("Cataclysm.MinionLead.MovingShare"), 0.5f,
+	TEXT("A player leads its minions while its horizontal velocity is above this share of its walking speed, or while it "
+		 "is travelling (Cataclysm.MinionLeash.TravelThresholdShare). The coordinating session's figure, 2026-12-02."),
+	ECVF_Default);
+
+float ACataclysmEnemyController::LeadAheadCm()
+{
+	return FMath::Max(0.0f, CVarMinionLeadAheadMetres.GetValueOnAnyThread()) * 100.0f;
+}
+
+float ACataclysmEnemyController::LeadMovingShare()
+{
+	return FMath::Max(0.0f, CVarMinionLeadMovingShare.GetValueOnAnyThread());
+}
+
+bool ACataclysmEnemyController::IsCommanderMovingForTheLead(const AActor* Commander)
+{
+	// A COMMANDER THAT IS NOT A WALKING CHARACTER HAS NO WALK TO COMPARE AGAINST, as `IsCommanderTravelling` says.
+	const ACharacter* Walker = Cast<const ACharacter>(Commander);
+	const UCharacterMovementComponent* Movement = Walker ? Walker->GetCharacterMovement() : nullptr;
+	if (!Movement || Movement->MaxWalkSpeed <= 0.0f)
+	{
+		return false;
+	}
+	// THE VELOCITY NOW, which a walk gives at once and a stop takes away at once; OR TRAVELLING, which a blink gives at a
+	// velocity of nought. The coordinating session's ruling of 2026-12-02: the owner's #3039 complaint was minions left
+	// behind a player chaining movement skills.
+	return Movement->Velocity.Size2D() > LeadMovingShare() * Movement->MaxWalkSpeed || IsCommanderTravelling(Commander);
+}
+
+/**
+ * Whether each commander's lead was on when it was last asked, so a line is logged only when it changes. A NAME NO OTHER
+ * FILE USES, because a unity build joins this file to others and a file-local name can meet its double there.
+ */
+static TMap<FObjectKey, bool>& MinionLeadCommandersLeading()
+{
+	static TMap<FObjectKey, bool> Leading;
+	return Leading;
+}
+
+bool ACataclysmEnemyController::LeadPointOf(const AActor* Commander, FVector& OutPoint)
+{
+	bool bLeads = false;
+	FVector Point = FVector::ZeroVector;
+
+	// ONLY A PLAYER'S PAWN LEADS, AND ONLY WHILE IT MOVES. The coordinating session's ruling of 2026-12-02: a monster's
+	// minions, and a taken Gatekeeper's Imps, follow as before.
+	const APawn* Pawn = Cast<const APawn>(Commander);
+	const ACataclysmPlayerController* Player =
+		Pawn ? Cast<const ACataclysmPlayerController>(Pawn->GetController()) : nullptr;
+	const ACharacter* Walker = Cast<const ACharacter>(Commander);
+	const UCharacterMovementComponent* Movement = Walker ? Walker->GetCharacterMovement() : nullptr;
+	if (Player && Movement && IsCommanderMovingForTheLead(Commander))
+	{
+		const FVector From = Commander->GetActorLocation();
+		const float Ahead = LeadAheadCm();
+
+		// TOWARD THE CURSOR, `LeadAheadCm` out or to the cursor when it is nearer; along the walk when the cursor points
+		// at nothing or within `LeadCursorNoiseCm` of the player; nowhere with neither.
+		FVector Direction = FVector::ZeroVector;
+		float Distance = Ahead;
+		FVector Cursor;
+		if (Player->AimPointUnderCursor(Cursor))
+		{
+			const FVector ToCursor(Cursor.X - From.X, Cursor.Y - From.Y, 0.0f);
+			const float CursorCm = static_cast<float>(ToCursor.Size());
+			if (CursorCm > LeadCursorNoiseCm)
+			{
+				Direction = ToCursor / CursorCm;
+				Distance = FMath::Min(CursorCm, Ahead);
+			}
+		}
+		if (Direction.IsZero())
+		{
+			const FVector Walk(Movement->Velocity.X, Movement->Velocity.Y, 0.0f);
+			Direction = Walk.GetSafeNormal();
+		}
+
+		if (!Direction.IsZero())
+		{
+			Point = From + Direction * Distance;
+			bLeads = true;
+
+			// REACHABLE: cut short where a navigation ray from the player meets the mesh's edge, then put on the mesh.
+			// A world with no navigation mesh, every test's, takes the point as it is.
+			UWorld* World = Commander->GetWorld();
+			UNavigationSystemV1* Navigation = FNavigationSystem::GetCurrent<UNavigationSystemV1>(World);
+			if (Navigation && Navigation->GetDefaultNavDataInstance(FNavigationSystem::DontCreate))
+			{
+				FVector Hit;
+				if (UNavigationSystemV1::NavigationRaycast(World, From, Point, Hit))
+				{
+					Point = Hit;
+				}
+				FNavLocation OnMesh;
+				if (Navigation->ProjectPointToNavigation(Point, OnMesh, FVector(100.0f, 100.0f, 250.0f)))
+				{
+					Point = FVector(OnMesh.Location.X, OnMesh.Location.Y, From.Z);
+				}
+				else
+				{
+					bLeads = false;
+				}
+			}
+		}
+	}
+
+	// ONE LINE WHEN A COMMANDER'S LEAD STARTS AND ONE WHEN IT STOPS, as the coordinating session asked.
+	if (Commander)
+	{
+		bool& bWasLeading = MinionLeadCommandersLeading().FindOrAdd(FObjectKey(Commander), false);
+		if (bWasLeading != bLeads)
+		{
+			bWasLeading = bLeads;
+			if (bLeads)
+			{
+				UE_LOG(LogCataclysm, Log, TEXT("Minion lead: %s moves, and its minions are led to X=%.0f Y=%.0f, %.1f m ahead."),
+					   *Commander->GetName(), Point.X, Point.Y,
+					   FVector::Dist2D(Point, Commander->GetActorLocation()) / 100.0f);
+			}
+			else
+			{
+				UE_LOG(LogCataclysm, Log, TEXT("Minion lead: %s has stopped leading, and its minions follow it."),
+					   *Commander->GetName());
+			}
+		}
+	}
+
+	if (bLeads)
+	{
+		OutPoint = Point;
+	}
+	return bLeads;
+}
+
+bool ACataclysmEnemyController::LeadPointFor(const ACataclysmCharacterBase* Follower, FVector& OutPoint)
+{
+	// A GADGET STAYS WHERE IT IS PUT and is led nowhere.
+	if (!Follower || Follower->StaysWhereItIsPut())
+	{
+		return false;
+	}
+	const AActor* Commander = UCataclysmCommand::CommanderOf(Follower);
+	return IsValid(Commander) && LeadPointOf(Commander, OutPoint);
+}
+
 float ACataclysmEnemyController::LeashBreakCm()
 {
 	return FMath::Max(0.0f, CVarMinionLeashBreakMetres.GetValueOnAnyThread()) * 100.0f;
@@ -2026,6 +2206,7 @@ bool ACataclysmEnemyController::LeashToCommander(ACataclysmCharacterBase* Driven
 	}
 
 	const float Distance = FVector::Dist2D(Driven->GetActorLocation(), Commander->GetActorLocation());
+	bool bJustBrokeOff = false;
 	if (!bReturningToCommander)
 	{
 		if (Distance <= LeashBreakCm())
@@ -2034,6 +2215,7 @@ bool ACataclysmEnemyController::LeashToCommander(ACataclysmCharacterBase* Driven
 		}
 		// BREAKS OFF: drops its target, and whatever it was winding up or charging, as fear does.
 		bReturningToCommander = true;
+		bJustBrokeOff = true;
 		CurrentTarget = nullptr;
 		bHasRoamTarget = false;
 		WindingUpAbility = INDEX_NONE;
@@ -2062,13 +2244,156 @@ bool ACataclysmEnemyController::LeashToCommander(ACataclysmCharacterBase* Driven
 		return false;
 	}
 
-	FollowCommander(Driven);
+	// TO THE COMMANDER AND NOT TO ITS LEAD POINT: the leash is unchanged by the lead (2026-12-02).
+	FollowCommander(Driven, /*bMayLead=*/false);
 	LastAction = ECataclysmBrainAction::Returning;
+	// AFTER THE WALK IS ASKED, so the lines carry what this think's `MoveTo` answered. Issue #3024.
+	WatchTheLeash(Driven, Commander, Distance, bJustBrokeOff);
 	return true;
 }
 
+void ACataclysmEnemyController::WatchTheLeash(const ACataclysmCharacterBase* Driven, const AActor* Commander,
+											  const float DistanceCm, const bool bJustBrokeOff)
+{
+	const UWorld* World = GetWorld();
+	if (!World)
+	{
+		return;
+	}
+	const float Now = World->GetTimeSeconds();
+	if (bJustBrokeOff)
+	{
+		LeashNextReportAt = Now + LeashReportSeconds;
+		LeashProgressSince = Now;
+		LeashProgressFromCm = DistanceCm;
+		bLeashNotClosingSaid = false;
+		return;
+	}
+
+	// NOT CLOSING: under a metre gained in five seconds. Said once per walk back; a minion that closes the metre starts a
+	// new window, so it is said again if it stalls again.
+	if (LeashProgressFromCm - DistanceCm >= LeashNotClosingCm)
+	{
+		LeashProgressSince = Now;
+		LeashProgressFromCm = DistanceCm;
+		bLeashNotClosingSaid = false;
+	}
+	else if (!bLeashNotClosingSaid && Now - LeashProgressSince >= LeashNotClosingSeconds)
+	{
+		bLeashNotClosingSaid = true;
+		ReportTheLeash(Driven, Commander, DistanceCm,
+					   *FString::Printf(TEXT("Minion leash, not closing: gained %.1f m in %.1f s;"),
+										(LeashProgressFromCm - DistanceCm) / 100.0f, Now - LeashProgressSince));
+	}
+
+	if (Now >= LeashNextReportAt)
+	{
+		LeashNextReportAt = Now + LeashReportSeconds;
+		ReportTheLeash(Driven, Commander, DistanceCm, TEXT("Minion leash, still returning:"));
+	}
+}
+
+void ACataclysmEnemyController::ReportTheLeash(const ACataclysmCharacterBase* Driven, const AActor* Commander,
+											   const float DistanceCm, const TCHAR* Lead) const
+{
+	// NOT CONST: `UCrowdManager::GetCurrent` takes a world it may change. The build of window followers-w1 failed on it.
+	UWorld* World = GetWorld();
+	if (!Driven || !Commander || !World)
+	{
+		return;
+	}
+	const FVector At = Driven->GetActorLocation();
+
+	const UCharacterMovementComponent* Movement = Driven->GetCharacterMovement();
+	const float SpeedCm = Movement ? static_cast<float>(Movement->Velocity.Size2D()) : 0.0f;
+	const float MostCm = Movement ? Movement->MaxWalkSpeed : 0.0f;
+	const FString Mode = Movement ? Movement->GetMovementName() : FString(TEXT("none"));
+
+	const TCHAR* Asked = TEXT("none asked");
+	if (bAnyMoveAsked)
+	{
+		Asked = LastMoveResult == EPathFollowingRequestResult::RequestSuccessful ? TEXT("RequestSuccessful")
+			  : LastMoveResult == EPathFollowingRequestResult::AlreadyAtGoal	 ? TEXT("AlreadyAtGoal")
+																				 : TEXT("Failed");
+	}
+
+	const UPathFollowingComponent* Follower = GetPathFollowingComponent();
+	const TCHAR* Status = TEXT("none");
+	int32 PathPoints = 0;
+	bool bPartial = false;
+	if (Follower)
+	{
+		switch (Follower->GetStatus())
+		{
+			case EPathFollowingStatus::Idle:
+				Status = TEXT("Idle");
+				break;
+			case EPathFollowingStatus::Waiting:
+				Status = TEXT("Waiting");
+				break;
+			case EPathFollowingStatus::Paused:
+				Status = TEXT("Paused");
+				break;
+			case EPathFollowingStatus::Moving:
+				Status = TEXT("Moving");
+				break;
+		}
+		if (const FNavPathSharedPtr Walked = Follower->GetPath())
+		{
+			PathPoints = Walked->GetPathPoints().Num();
+			bPartial = Walked->IsPartial();
+		}
+	}
+
+	const UCrowdFollowingComponent* Crowd = Cast<UCrowdFollowingComponent>(Follower);
+	const UCrowdManager* Manager = UCrowdManager::GetCurrent(World);
+	const bool bHeld = Crowd && Manager && Manager->IsAgentValid(Crowd);
+	const TCHAR* Simulation = TEXT("none");
+	if (Crowd)
+	{
+		switch (Crowd->GetCrowdSimulationState())
+		{
+			case ECrowdSimulationState::Enabled:
+				Simulation = TEXT("Enabled");
+				break;
+			case ECrowdSimulationState::ObstacleOnly:
+				Simulation = TEXT("ObstacleOnly");
+				break;
+			case ECrowdSimulationState::Disabled:
+				Simulation = TEXT("Disabled");
+				break;
+		}
+	}
+
+	FString OnTheMesh = TEXT("no");
+	if (const UNavigationSystemV1* Navigation = FNavigationSystem::GetCurrent<UNavigationSystemV1>(World))
+	{
+		FNavLocation Landed;
+		if (Navigation->ProjectPointToNavigation(At, Landed,
+												 FVector(ACataclysmDungeonGameMode::DemonicGuideGoalSearchCm,
+														 ACataclysmDungeonGameMode::DemonicGuideGoalSearchCm, 250.0f)))
+		{
+			OnTheMesh = FString::Printf(TEXT("yes, %.0f cm across"), FVector::Dist2D(At, Landed.Location));
+		}
+	}
+
+	const FString SinceAccepted = LastMoveAcceptedAt < 0.0f
+		? FString(TEXT("never"))
+		: FString::Printf(TEXT("%.1f s"), World->GetTimeSeconds() - LastMoveAcceptedAt);
+
+	UE_LOG(LogCataclysm, Log,
+		   TEXT("%s %s at %.0f %.0f %.0f, %.1f m from %s; speed %.0f of %.0f cm/s, %s; last move %s, %s since one was "
+				"accepted; path following %s, %d point(s)%s; crowd agent %s, %s; on the navmesh %s; cannot act %s; "
+				"target %s."),
+		   Lead, *Driven->GetName(), At.X, At.Y, At.Z, DistanceCm / 100.0f, *Commander->GetName(), SpeedCm, MostCm,
+		   *Mode, Asked, *SinceAccepted, Status, PathPoints, bPartial ? TEXT(", partial") : TEXT(""),
+		   bHeld ? TEXT("held") : TEXT("not held"), Simulation, *OnTheMesh,
+		   UCataclysmSkillEffects::CannotAct(Driven) ? TEXT("yes") : TEXT("no"),
+		   IsValid(CurrentTarget) ? *CurrentTarget->GetName() : TEXT("none"));
+}
+
 ECataclysmBrainAction ACataclysmEnemyController::FollowCommander(
-	ACataclysmCharacterBase* Driven)
+	ACataclysmCharacterBase* Driven, bool bMayLead)
 {
 	// A DEPLOYED GADGET IS REFUSED BEFORE ANYTHING ELSE IS ASKED. See the
 	// header for why this tests the flag rather than the walk speed.
@@ -2085,11 +2410,18 @@ ECataclysmBrainAction ACataclysmEnemyController::FollowCommander(
 		return ECataclysmBrainAction::Idle;
 	}
 
+	// WHILE ITS PLAYER MOVES, TO THE POINT AHEAD (`LeadPointFor`), and to the commander otherwise. 2026-12-02, the owner:
+	// "They never move ahead of you to clear the way". The goal is kept for tests, which tick no walk.
+	FVector LeadPoint = FVector::ZeroVector;
+	const bool bLeads = bMayLead && LeadPointFor(Driven, LeadPoint);
+	const FVector Goal = bLeads ? LeadPoint : Commander->GetActorLocation();
+	LastFollowGoal = Goal;
+	bLastFollowLed = bLeads;
+
 	// HORIZONTAL DISTANCE, for the reason the chase in Think records: capsule
 	// centres sit at different heights and a 3D distance charges the follow
 	// for a height difference nobody chose.
-	const float Distance = FVector::Dist2D(
-		Driven->GetActorLocation(), Commander->GetActorLocation());
+	const float Distance = FVector::Dist2D(Driven->GetActorLocation(), Goal);
 
 	if (Distance <= FollowDistanceCm)
 	{
@@ -2106,8 +2438,17 @@ ECataclysmBrainAction ACataclysmEnemyController::FollowCommander(
 	FaceTravelDirection(Driven);
 
 	// MOVETOACTOR RATHER THAN MOVETOLOCATION, because the commander moves --
-	// which in a Horde dungeon is the whole of the problem being fixed.
-	FAIMoveRequest Request(Commander);
+	// which in a Horde dungeon is the whole of the problem being fixed. A LEAD
+	// POINT IS A PLACE, asked for again on every pass as the player moves it.
+	FAIMoveRequest Request;
+	if (bLeads)
+	{
+		Request.SetGoalLocation(LeadPoint);
+	}
+	else
+	{
+		Request.SetGoalActor(Commander);
+	}
 	Request.SetAcceptanceRadius(FollowDistanceCm);
 	Request.SetUsePathfinding(true);
 
@@ -2119,9 +2460,15 @@ ECataclysmBrainAction ACataclysmEnemyController::FollowCommander(
 
 	// A STRAIGHT LINE WHEN THERE IS NO NAVIGATION MESH, the same fallback the
 	// chase uses and for the same reason.
+	// A LEAD POINT is not put on the mesh first on that second try, as the guide's grid step is not (issue #3005): the
+	// engine refuses a move to a place it cannot project, with or without a path. A move to the commander is unchanged.
 	if (MoveTo(Request) == EPathFollowingRequestResult::Failed)
 	{
 		Request.SetUsePathfinding(false);
+		if (bLeads)
+		{
+			Request.SetProjectGoalLocation(false);
+		}
 		MoveTo(Request);
 	}
 

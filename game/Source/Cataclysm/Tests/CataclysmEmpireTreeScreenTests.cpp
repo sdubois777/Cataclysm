@@ -289,6 +289,39 @@ bool FCataclysmEmpireTreeScreenWordsTest::RunTest(const FString&)
 			  FString(TEXT("Respec: 5 days of the run")));
 	TestEqual(TEXT("and after its first press"), UCataclysmEmpireTreeLayout::RespecLabel(10, true),
 			  FString(TEXT("Press again to respec: 10 days of the run")));
+
+	// A CAPSTONE'S CHOSEN OPTION AND THE QUESTION BEFORE ITS PURCHASE, the owner's 2026-12-02 ruling: "yes, show the
+	// chosen option and confirm". The class tree screen says the same words.
+	TestEqual(TEXT("a chosen option under its capstone's mark, its point bought"),
+			  UCataclysmPassiveTreeLayout::ChosenOptionCaption(TEXT("The Delver"), true), FString(TEXT("The Delver")));
+	TestEqual(TEXT("and before"), UCataclysmPassiveTreeLayout::ChosenOptionCaption(TEXT("The Delver"), false),
+			  FString(TEXT("The Delver (not yet active)")));
+	TestEqual(TEXT("its tool tip, its point bought"), UCataclysmPassiveTreeLayout::ChosenOptionTip(TEXT("The Delver"), true),
+			  FString(TEXT("Chosen: The Delver.")));
+	TestEqual(TEXT("and before"), UCataclysmPassiveTreeLayout::ChosenOptionTip(TEXT("The Delver"), false),
+			  FString(TEXT("Chosen: The Delver. Not yet active: its point is not bought.")));
+	TestEqual(TEXT("the question before a capstone's purchase"),
+			  UCataclysmPassiveTreeLayout::CapstonePurchaseQuestion(TEXT("Foundations of the Empire"), TEXT("The Delver")),
+			  FString(TEXT("Buy Foundations of the Empire with The Delver?")));
+	TestEqual(TEXT("the list's Confirm entry says so"),
+			  UCataclysmPassiveTreeLayout::EntryLabel(UCataclysmPassiveTreeLayout::ConfirmEntry()), FString(TEXT("Confirm")));
+	TestEqual(TEXT("and Cancel"), UCataclysmPassiveTreeLayout::EntryLabel(UCataclysmPassiveTreeLayout::CancelEntry()),
+			  FString(TEXT("Cancel")));
+	TestEqual(TEXT("and Back"), UCataclysmPassiveTreeLayout::EntryLabel(UCataclysmPassiveTreeLayout::BackEntry()),
+			  FString(TEXT("Back")));
+	TestTrue(TEXT("CONTROL: a view's name is no entry"), UCataclysmPassiveTreeLayout::EntryLabel(FName(TEXT("Centre"))).IsEmpty());
+	TestEqual(TEXT("and none of the three is an option"),
+			  UCataclysmEmpireTreeWidget::OptionFromValue(UCataclysmPassiveTreeLayout::ConfirmEntry())
+				  + UCataclysmEmpireTreeWidget::OptionFromValue(UCataclysmPassiveTreeLayout::CancelEntry())
+				  + UCataclysmEmpireTreeWidget::OptionFromValue(UCataclysmPassiveTreeLayout::BackEntry()),
+			  0);
+	TestFalse(TEXT("and none of them is a view"),
+			  UCataclysmEmpireTreeLayout::Views().ContainsByPredicate([](const FString& View)
+				  { return !UCataclysmPassiveTreeLayout::EntryLabel(FName(*View)).IsEmpty(); }));
+	const FVector2D Under = UCataclysmPassiveTreeLayout::ChosenOptionCaptionPosition(FVector2D(400.0, 300.0),
+																					 FVector2D(40.0, 40.0));
+	TestEqual(TEXT("the chosen option's caption is centred under the mark"), Under.X, 400.0);
+	TestTrue(TEXT("below its bottom edge"), Under.Y > 320.0);
 	return true;
 }
 
@@ -991,8 +1024,9 @@ bool FCataclysmEmpireTreeScreenWalkTest::RunTest(const FString&)
 /**
  * A click on a centre capstone that has opened puts its three options in the list rather than buying, and says so;
  * its box is not dimmed and carries no refusal. Choosing an option goes through the game instance and stands; the next
- * click on the capstone buys its point. The option values the list's buttons carry come back as their numbers, and a
- * branch's name is no option. Prints "CAPSTONE".
+ * click on the capstone asks before buying, naming the option, and Confirm buys its point (the owner, 2026-12-02: "yes,
+ * show the chosen option and confirm"; until then that click bought). The option values the list's buttons carry come
+ * back as their numbers, and a branch's name is no option. Prints "CAPSTONE".
  */
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmEmpireTreeScreenCapstoneTest,
 	"Cataclysm.EmpireTreeScreen.ACapstoneClickOffersItsOptionsAndAChoiceStands",
@@ -1037,12 +1071,16 @@ bool FCataclysmEmpireTreeScreenCapstoneTest::RunTest(const FString&)
 
 	const bool bChosen = Screen->ChooseOption(Foundations, 2);
 	const FString Described = Screen->DescriptionText().ToString();
-	const bool bBought = Screen->TouchNode(Foundations);
+	const bool bAsked = Screen->TouchNode(Foundations);
+	const FString Question = Screen->RefusalText().ToString();
+	const int32 PointsWhileAsking = Account->EmpireTree.PointsIn(Foundations);
+	const bool bBought = Screen->PressListEntry(UCataclysmPassiveTreeLayout::ConfirmEntry());
 
-	AddInfo(FString::Printf(TEXT("CAPSTONE: offered %s (%s), \"%s\"; chosen %s; \"%s\"; then a click %s, %d point(s), "
-								 "option %d, %g banked"),
+	AddInfo(FString::Printf(TEXT("CAPSTONE: offered %s (%s), \"%s\"; chosen %s; \"%s\"; then a click %s, \"%s\", %d "
+								 "point(s); Confirm %s, %d point(s), option %d, %g banked"),
 							bOffered ? TEXT("yes") : TEXT("no"), *Awaiting.ToString(), *Offer,
-							bChosen ? TEXT("yes") : TEXT("no"), *Described, bBought ? TEXT("bought") : TEXT("refused"),
+							bChosen ? TEXT("yes") : TEXT("no"), *Described, bAsked ? TEXT("asked") : TEXT("did nothing"),
+							*Question, PointsWhileAsking, bBought ? TEXT("bought") : TEXT("refused"),
 							Account->EmpireTree.PointsIn(Foundations), Account->EmpireTree.ChosenOptionIn(Foundations),
 							Account->EmpireUpgradePoints));
 
@@ -1055,10 +1093,313 @@ bool FCataclysmEmpireTreeScreenCapstoneTest::RunTest(const FString&)
 	TestTrue(TEXT("the second option is chosen"), bChosen);
 	TestEqual(TEXT("and the tree holds it"), Account->EmpireTree.ChosenOptionIn(Foundations), 2);
 	TestTrue(TEXT("the line names it chosen"), Described.Contains(TEXT("2 The Delver (chosen)")));
-	TestTrue(TEXT("the next click buys the capstone's point"), bBought);
+	TestTrue(TEXT("**the next click asks before buying**"), bAsked);
+	TestEqual(TEXT("**naming the option**"), Question, FString(TEXT("Buy Foundations of the Empire with The Delver?")));
+	TestEqual(TEXT("**and buys nothing yet**"), PointsWhileAsking, 0);
+	TestTrue(TEXT("Confirm buys the capstone's point"), bBought);
 	TestEqual(TEXT("which the tree holds"), Account->EmpireTree.PointsIn(Foundations), 1);
 	TestTrue(TEXT("paid from the bank"), Account->EmpireUpgradePoints == 1.0);
 	TestTrue(TEXT("and the options have left the list"), Screen->GetCapstoneAwaitingAChoice().IsNone());
+	return true;
+}
+
+/**
+ * A centre capstone's chosen option is named under its mark, beside its name when it is touched, and first on its tool
+ * tip: "(not yet active)" while its point is not bought, and plainly once it is. The owner, 2026-12-02: they bought
+ * Foundations of the Empire's point thinking the choice had been skipped, because the screen never showed The Aegis of
+ * Hope chosen. CONTROL: before a choice, and on a capstone with none, nothing is named. The choice and the purchase go
+ * through `ChooseOption` and `BuyPoint`, not through the question, which `BuyingACapstonesPointAsksFirstAndNamesTheOption`
+ * tests. Prints "CHOSEN".
+ */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmEmpireTreeScreenChosenOptionShownTest,
+	"Cataclysm.EmpireTreeScreen.AChosenCapstoneOptionIsNamedBesideItsMarkAndOnItsToolTip",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmEmpireTreeScreenChosenOptionShownTest::RunTest(const FString&)
+{
+	using namespace CataclysmEmpireTreeScreenTest;
+
+	const FName EdictsOfPower(TEXT("capstone_0000000n"));	// the centre, at 50: nothing chosen here
+
+	FTreeScreenScene Scene = MakeScene(/*bSoloSelfFound*/ false, /*bWithARun*/ false);
+	ON_SCOPE_EXIT
+	{
+		if (Scene.World)
+		{
+			Scene.World->DestroyWorld(/*bInformEngineOfWorld=*/false);
+		}
+	};
+	UCataclysmAccountSave* Account = Scene.Account();
+	UCataclysmEmpireTreeWidget* Screen = MakeScreen(Scene);
+	if (!TestTrue(TEXT("set-up: the scene was built"), Scene.IsUsable())
+		|| !TestNotNull(TEXT("set-up: with its account record"), Account)
+		|| !TestNotNull(TEXT("set-up: and the screen"), Screen))
+	{
+		return false;
+	}
+	SpendTwentyFiveInArchitect(Account->EmpireTree);
+	Account->EmpireUpgradePoints = 2.0;
+	Screen->ShowBranch(TEXT("Centre"));
+
+	const FString CaptionBefore = Screen->ChosenOptionCaptionFor(Foundations);
+
+	const bool bChosen = Screen->ChooseOption(Foundations, 1);
+	UCataclysmChoiceButton* Unbought = NewObject<UCataclysmChoiceButton>();
+	Screen->DescribeNodeButtonForTests(*Unbought, Foundations);
+	const FString CaptionUnbought = Screen->ChosenOptionCaptionFor(Foundations);
+	const FString NameUnbought = Screen->NodeNameCaptionText();
+	const FString TipUnbought = Unbought->GetToolTipText().ToString();
+
+	const bool bBought = Screen->BuyPoint(Foundations);
+	UCataclysmChoiceButton* Bought = NewObject<UCataclysmChoiceButton>();
+	Screen->DescribeNodeButtonForTests(*Bought, Foundations);
+	const FString CaptionBought = Screen->ChosenOptionCaptionFor(Foundations);
+	const FString NameBought = Screen->NodeNameCaptionText();
+	const FString TipBought = Bought->GetToolTipText().ToString();
+
+	AddInfo(FString::Printf(TEXT("CHOSEN: before \"%s\"; chosen %s: under the mark \"%s\", beside it \"%s\", tip \"%s\"; "
+								 "bought %s: \"%s\", \"%s\", \"%s\"; Edicts of Power \"%s\", Structural Integrity \"%s\""),
+							*CaptionBefore, bChosen ? TEXT("yes") : TEXT("no"), *CaptionUnbought, *NameUnbought,
+							*TipUnbought, bBought ? TEXT("yes") : TEXT("no"), *CaptionBought, *NameBought, *TipBought,
+							*Screen->ChosenOptionCaptionFor(EdictsOfPower),
+							*Screen->ChosenOptionCaptionFor(StructuralIntegrity)));
+
+	TestTrue(TEXT("CONTROL: before a choice nothing is named under the capstone"), CaptionBefore.IsEmpty());
+	TestTrue(TEXT("set-up: The Aegis of Hope is chosen"), bChosen);
+	TestEqual(TEXT("**its name is under the capstone's mark, not yet active**"), CaptionUnbought,
+			  FString(TEXT("The Aegis of Hope (not yet active)")));
+	TestTrue(TEXT("**and beside its name**"), NameUnbought.EndsWith(TEXT(": The Aegis of Hope (not yet active)")));
+	TestTrue(TEXT("after the name and count"), NameUnbought.StartsWith(TEXT("Foundations of the Empire")));
+	TestTrue(TEXT("**and first on its tool tip**"),
+			 TipUnbought.StartsWith(TEXT("Chosen: The Aegis of Hope. Not yet active: its point is not bought.")));
+	TestTrue(TEXT("set-up: the capstone's point is bought"), bBought);
+	TestEqual(TEXT("once bought it is named plainly under the mark"), CaptionBought, FString(TEXT("The Aegis of Hope")));
+	TestTrue(TEXT("and beside the name"), NameBought.EndsWith(TEXT(": The Aegis of Hope")));
+	// STARTS WITH, because a full node's tool tip goes on to say it is full.
+	TestTrue(TEXT("and first on the tool tip"), TipBought.StartsWith(TEXT("Chosen: The Aegis of Hope.")));
+	TestFalse(TEXT("without \"not yet active\""), TipBought.Contains(TEXT("not yet active")));
+	TestTrue(TEXT("CONTROL: a capstone with nothing chosen names nothing"),
+			 Screen->ChosenOptionCaptionFor(EdictsOfPower).IsEmpty());
+	TestTrue(TEXT("CONTROL: nor does a node that is no capstone"),
+			 Screen->ChosenOptionCaptionFor(StructuralIntegrity).IsEmpty());
+	return true;
+}
+
+/**
+ * A click on a centre capstone whose option is chosen asks before buying its point: "Buy Foundations of the Empire with
+ * The Delver?", the list holding Confirm and Cancel, nothing bought. Cancel buys nothing and puts the views back; a click
+ * on another node cancels the question and buys that node as it always did; Confirm buys the capstone's point through the
+ * game instance. A purchase the rules refuse is not asked about: with an empty bank the click says why at once. And
+ * `UCataclysmGameInstance::RefusalForBuyingEmpireTreePoint`, which the question is asked behind, agrees with the purchase:
+ * empty and it buys, a sentence and it is refused with that sentence. The owner, 2026-12-02. Prints "ASK".
+ */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmEmpireTreeScreenAskBeforeBuyingTest,
+	"Cataclysm.EmpireTreeScreen.BuyingACapstonesPointAsksFirstAndNamesTheOption",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmEmpireTreeScreenAskBeforeBuyingTest::RunTest(const FString&)
+{
+	using namespace CataclysmEmpireTreeScreenTest;
+
+	FTreeScreenScene Scene = MakeScene(/*bSoloSelfFound*/ false, /*bWithARun*/ false);
+	ON_SCOPE_EXIT
+	{
+		if (Scene.World)
+		{
+			Scene.World->DestroyWorld(/*bInformEngineOfWorld=*/false);
+		}
+	};
+	UCataclysmAccountSave* Account = Scene.Account();
+	UCataclysmEmpireTreeWidget* Screen = MakeScreen(Scene);
+	if (!TestTrue(TEXT("set-up: the scene was built"), Scene.IsUsable())
+		|| !TestNotNull(TEXT("set-up: with its account record"), Account)
+		|| !TestNotNull(TEXT("set-up: and the screen"), Screen))
+	{
+		return false;
+	}
+	SpendTwentyFiveInArchitect(Account->EmpireTree);
+	Account->EmpireUpgradePoints = 2.0;
+	Screen->ShowBranch(TEXT("Centre"));
+	if (!TestTrue(TEXT("set-up: The Delver is chosen"), Screen->ChooseOption(Foundations, 2)))
+	{
+		return false;
+	}
+	const TArray<FName> QuestionList({ UCataclysmPassiveTreeLayout::ConfirmEntry(), UCataclysmPassiveTreeLayout::CancelEntry() });
+
+	// AN EMPTY BANK: refused, and said at once rather than asked.
+	Account->EmpireUpgradePoints = 0.0;
+	const FString Poor = UCataclysmGameInstance::RefusalForBuyingEmpireTreePoint(Scene.World, Foundations);
+	FString PoorDirectly;
+	const bool bPoorBoughtDirectly = UCataclysmGameInstance::BuyEmpireTreePoint(Scene.World, Foundations, PoorDirectly);
+	const bool bPoorClick = Screen->TouchNode(Foundations);
+	const FName PoorPending = Screen->GetPurchaseAwaitingConfirmation();
+	const FString PoorSaid = Screen->RefusalText().ToString();
+
+	// THE BANK FILLED: asked.
+	Account->EmpireUpgradePoints = 2.0;
+	const FString Ready = UCataclysmGameInstance::RefusalForBuyingEmpireTreePoint(Scene.World, Foundations);
+	const bool bAsked = Screen->TouchNode(Foundations);
+	const FName Pending = Screen->GetPurchaseAwaitingConfirmation();
+	const FString Question = Screen->RefusalText().ToString();
+	const TArray<FName> ListWhileAsking = Screen->ListValues();
+	const int32 PointsWhileAsking = Account->EmpireTree.PointsIn(Foundations);
+	const double BankWhileAsking = Account->EmpireUpgradePoints;
+
+	// CANCEL.
+	const bool bCancelled = Screen->PressListEntry(UCataclysmPassiveTreeLayout::CancelEntry());
+	const FName PendingAfterCancel = Screen->GetPurchaseAwaitingConfirmation();
+	const FString SaidAfterCancel = Screen->RefusalText().ToString();
+	const TArray<FName> ListAfterCancel = Screen->ListValues();
+	const int32 PointsAfterCancel = Account->EmpireTree.PointsIn(Foundations);
+
+	// ANOTHER NODE'S CLICK, WHILE ASKING.
+	Screen->TouchNode(Foundations);
+	const bool bOtherBought = Screen->TouchNode(MasonryTechniques);
+	const FName PendingAfterOther = Screen->GetPurchaseAwaitingConfirmation();
+	const int32 PointsAfterOther = Account->EmpireTree.PointsIn(Foundations);
+
+	// CONFIRM.
+	const bool bAskedAgain = Screen->TouchNode(Foundations);
+	const bool bConfirmed = Screen->PressListEntry(UCataclysmPassiveTreeLayout::ConfirmEntry());
+	const FName PendingAfterConfirm = Screen->GetPurchaseAwaitingConfirmation();
+	const FString SaidAfterConfirm = Screen->RefusalText().ToString();
+	const bool bConfirmWithNothingAsked = Screen->PressListEntry(UCataclysmPassiveTreeLayout::ConfirmEntry());
+
+	// FULL: refused, with the sentence the refusal function gives.
+	const FString Full = UCataclysmGameInstance::RefusalForBuyingEmpireTreePoint(Scene.World, Foundations);
+	const bool bFullClick = Screen->TouchNode(Foundations);
+	const FString FullSaid = Screen->RefusalText().ToString();
+
+	AddInfo(FString::Printf(TEXT("ASK: empty bank \"%s\", bought directly %s (\"%s\"), a click %s, pending %s, \"%s\"; "
+								 "filled \"%s\", a click %s, pending %s, \"%s\", list of %d, %d point(s), %g banked; "
+								 "Cancel %s, pending %s, \"%s\", list of %d, %d point(s); another node %s, pending %s, %d "
+								 "point(s); asked again %s, Confirm %s, pending %s, \"%s\", %d point(s), %g banked; Confirm "
+								 "with nothing asked %s; full \"%s\", a click %s, \"%s\""),
+							*Poor, bPoorBoughtDirectly ? TEXT("yes") : TEXT("no"), *PoorDirectly,
+							bPoorClick ? TEXT("did something") : TEXT("refused"), *PoorPending.ToString(), *PoorSaid,
+							*Ready, bAsked ? TEXT("asked") : TEXT("did nothing"), *Pending.ToString(), *Question,
+							ListWhileAsking.Num(), PointsWhileAsking, BankWhileAsking,
+							bCancelled ? TEXT("yes") : TEXT("no"), *PendingAfterCancel.ToString(), *SaidAfterCancel,
+							ListAfterCancel.Num(), PointsAfterCancel, bOtherBought ? TEXT("bought") : TEXT("refused"),
+							*PendingAfterOther.ToString(), PointsAfterOther, bAskedAgain ? TEXT("yes") : TEXT("no"),
+							bConfirmed ? TEXT("bought") : TEXT("refused"), *PendingAfterConfirm.ToString(),
+							*SaidAfterConfirm, Account->EmpireTree.PointsIn(Foundations), Account->EmpireUpgradePoints,
+							bConfirmWithNothingAsked ? TEXT("did something") : TEXT("did nothing"), *Full,
+							bFullClick ? TEXT("bought") : TEXT("refused"), *FullSaid));
+
+	TestFalse(TEXT("an empty bank: the refusal function gives a sentence"), Poor.IsEmpty());
+	TestFalse(TEXT("and the purchase is refused"), bPoorBoughtDirectly);
+	TestEqual(TEXT("with that sentence"), PoorDirectly, Poor);
+	TestFalse(TEXT("**a click the rules refuse is not asked about**"), bPoorClick);
+	TestTrue(TEXT("nothing is pending"), PoorPending.IsNone());
+	TestEqual(TEXT("and the screen says why at once"), PoorSaid, Poor);
+
+	TestTrue(TEXT("the bank filled: the refusal function says nothing"), Ready.IsEmpty());
+	TestTrue(TEXT("**the click asks**"), bAsked);
+	TestEqual(TEXT("**about Foundations of the Empire**"), Pending, Foundations);
+	TestEqual(TEXT("**naming the option**"), Question, FString(TEXT("Buy Foundations of the Empire with The Delver?")));
+	TestEqual(TEXT("**the list holds Confirm and Cancel**"), ListWhileAsking, QuestionList);
+	TestEqual(TEXT("**nothing bought while asking**"), PointsWhileAsking, 0);
+	TestTrue(TEXT("nor paid"), BankWhileAsking == 2.0);
+
+	TestTrue(TEXT("Cancel was answering a question"), bCancelled);
+	TestTrue(TEXT("and leaves nothing pending"), PendingAfterCancel.IsNone());
+	TestTrue(TEXT("and the question goes"), SaidAfterCancel.IsEmpty());
+	TestEqual(TEXT("the views come back"), ListAfterCancel.Num(), UCataclysmEmpireTreeLayout::Views().Num());
+	TestEqual(TEXT("and nothing is bought"), PointsAfterCancel, 0);
+
+	TestTrue(TEXT("another node's click buys that node"), bOtherBought);
+	TestTrue(TEXT("and cancels the question"), PendingAfterOther.IsNone());
+	TestEqual(TEXT("buying nothing in the capstone"), PointsAfterOther, 0);
+
+	TestTrue(TEXT("the capstone's click asks again"), bAskedAgain);
+	TestTrue(TEXT("Confirm buys"), bConfirmed);
+	TestEqual(TEXT("the capstone's point"), Account->EmpireTree.PointsIn(Foundations), 1);
+	TestTrue(TEXT("paid from the bank: 2, less Masonry Techniques' point and this one"), Account->EmpireUpgradePoints == 0.0);
+	TestTrue(TEXT("nothing pending after"), PendingAfterConfirm.IsNone());
+	TestTrue(TEXT("and the question is not left on screen"), SaidAfterConfirm.IsEmpty());
+	TestFalse(TEXT("CONTROL: Confirm with nothing asked does nothing"), bConfirmWithNothingAsked);
+	TestEqual(TEXT("and buys nothing"), Account->EmpireTree.PointsIn(Foundations), 1);
+
+	TestFalse(TEXT("full: the refusal function gives a sentence"), Full.IsEmpty());
+	TestFalse(TEXT("and the click is refused, not asked"), bFullClick);
+	TestEqual(TEXT("with that sentence"), FullSaid, Full);
+	return true;
+}
+
+/**
+ * Back is the way out of a centre capstone's options: the list ends with it, and pressing it puts the views back,
+ * choosing nothing and buying nothing; the capstone still awaits its choice. The owner, 2026-12-02, of the class tree
+ * screen, whose only way out was a click on another node: "it doesn't let you exit the capstone options". This screen
+ * had the same fault, and its other node bought a point. CONTROL: Back with no options shown does nothing. Prints "BACK".
+ */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmEmpireTreeScreenBackTest,
+	"Cataclysm.EmpireTreeScreen.BackLeavesACapstonesOptionsForTheViewsAndChangesNothing",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmEmpireTreeScreenBackTest::RunTest(const FString&)
+{
+	using namespace CataclysmEmpireTreeScreenTest;
+
+	FTreeScreenScene Scene = MakeScene(/*bSoloSelfFound*/ false, /*bWithARun*/ false);
+	ON_SCOPE_EXIT
+	{
+		if (Scene.World)
+		{
+			Scene.World->DestroyWorld(/*bInformEngineOfWorld=*/false);
+		}
+	};
+	UCataclysmAccountSave* Account = Scene.Account();
+	UCataclysmEmpireTreeWidget* Screen = MakeScreen(Scene);
+	if (!TestTrue(TEXT("set-up: the scene was built"), Scene.IsUsable())
+		|| !TestNotNull(TEXT("set-up: with its account record"), Account)
+		|| !TestNotNull(TEXT("set-up: and the screen"), Screen))
+	{
+		return false;
+	}
+	SpendTwentyFiveInArchitect(Account->EmpireTree);
+	Account->EmpireUpgradePoints = 2.0;
+	Screen->ShowBranch(TEXT("Centre"));
+
+	const bool bOffered = Screen->TouchNode(Foundations);
+	const TArray<FName> Offered = Screen->ListValues();
+	const bool bBack = Screen->PressListEntry(UCataclysmPassiveTreeLayout::BackEntry());
+	const TArray<FName> AfterBack = Screen->ListValues();
+	const FName AwaitingAfterBack = Screen->GetCapstoneAwaitingAChoice();
+	const FString SaidAfterBack = Screen->RefusalText().ToString();
+	const bool bBackAgain = Screen->PressListEntry(UCataclysmPassiveTreeLayout::BackEntry());
+
+	TArray<FName> Views;
+	for (const FString& View : UCataclysmEmpireTreeLayout::Views())
+	{
+		Views.Add(FName(*View));
+	}
+
+	AddInfo(FString::Printf(TEXT("BACK: offered %s, a list of %d ending %s; Back %s, a list of %d, awaiting %s, \"%s\"; "
+								 "%d point(s) in the capstone, option %d, %g banked, branch %s; Back again %s"),
+							bOffered ? TEXT("yes") : TEXT("no"), Offered.Num(),
+							Offered.Num() > 0 ? *Offered.Last().ToString() : TEXT("nothing"),
+							bBack ? TEXT("left the options") : TEXT("did nothing"), AfterBack.Num(),
+							*AwaitingAfterBack.ToString(), *SaidAfterBack, Account->EmpireTree.PointsIn(Foundations),
+							Account->EmpireTree.ChosenOptionIn(Foundations), Account->EmpireUpgradePoints,
+							*Screen->GetShownBranch(), bBackAgain ? TEXT("did something") : TEXT("did nothing")));
+
+	TestTrue(TEXT("set-up: the capstone's click offers its options"), bOffered);
+	TestEqual(TEXT("**the options' list has four entries**"), Offered.Num(), UCataclysmEmpireTree::CapstoneOptions + 1);
+	TestTrue(TEXT("**and ends with Back**"), Offered.Num() > 0 && Offered.Last() == UCataclysmPassiveTreeLayout::BackEntry());
+	TestTrue(TEXT("**Back leaves the options**"), bBack);
+	TestEqual(TEXT("**the views come back**"), AfterBack, Views);
+	TestTrue(TEXT("nothing is offered"), AwaitingAfterBack.IsNone());
+	TestTrue(TEXT("and the offer's line goes"), SaidAfterBack.IsEmpty());
+	TestEqual(TEXT("NOTHING BOUGHT"), Account->EmpireTree.PointsIn(Foundations), 0);
+	TestEqual(TEXT("nothing chosen"), Account->EmpireTree.ChosenOptionIn(Foundations), 0);
+	TestTrue(TEXT("nothing paid"), Account->EmpireUpgradePoints == 2.0);
+	TestEqual(TEXT("the tree holds its 25 points"), Account->EmpireTree.Total(), 25);
+	TestEqual(TEXT("and the view stays the centre"), Screen->GetShownBranch(), FString(TEXT("Centre")));
+	TestTrue(TEXT("the capstone still awaits its choice"),
+			 UCataclysmEmpireTree::AwaitsAnOptionChoice(UCataclysmEmpireTree::LoadNodeTable(), Account->EmpireTree,
+														Foundations));
+	TestFalse(TEXT("CONTROL: Back with no options shown does nothing"), bBackAgain);
 	return true;
 }
 

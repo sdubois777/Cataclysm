@@ -214,6 +214,22 @@ public:
 	int32 LegsFlown() const { return bReturning ? 2 : 1; }
 
 	/**
+	 * Why its flight ended, in the words the line `Finish` logs: it struck an enemy, it ran out of pierces, something
+	 * solid blocked it, it reached the end of its range, it came back to where it started, or a void aura consumed it.
+	 * Read once it has finished; while it flies it names the end of its range, which is how a flight ends when nothing
+	 * else ends it first. Owner report of 2026-12-02: "Armor piercing bolt seems to have an incredibly short range",
+	 * and the packaged log had no line saying how far a bolt flew or why it stopped.
+	 */
+	const TCHAR* WhyItStopped() const { return StopReason; }
+
+	/**
+	 * The firing skill's range with its increases (`UCataclysmSkillTemplate::ScaledRangeCm`), read when it was fired,
+	 * or -1 for a shot no skill fired (an enemy's own shot, a test's). The line `Finish` logs prints it beside the
+	 * range this shot was given, so a shot sent short of its skill's range shows as one.
+	 */
+	float SkillRangeWhenFiredCm() const { return ScaledRangeAtFireCm; }
+
+	/**
 	 * What the skill's Radius parameter means for this projectile.
 	 *
 	 * IT MEANS TWO DIFFERENT THINGS, and which one depends on Pierce. For a
@@ -815,6 +831,18 @@ private:
 	 * This one guards the detonation and the broadcast, which must happen once.
 	 */
 	bool bFinishedAndSettled = false;
+
+	/** See `WhyItStopped`. Set at each place that ends the flight, just before it calls `Finish`. */
+	const TCHAR* StopReason = TEXT("it reached the end of its range");
+
+	/** See `SkillRangeWhenFiredCm`. */
+	float ScaledRangeAtFireCm = -1.0f;
+
+	/**
+	 * True once a glancing throw has struck the last enemy it will touch, which sets its range to nothing so a throw
+	 * that returns still comes back. `Step` then reads the end of its range, and this keeps the reason the glance gave.
+	 */
+	bool bEndedByItsLastGlance = false;
 
 	/**
 	 * Who it has already hit on this leg.

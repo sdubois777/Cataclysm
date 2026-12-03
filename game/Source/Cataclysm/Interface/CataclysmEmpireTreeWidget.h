@@ -34,6 +34,13 @@ struct FCataclysmHeldEmpireTree;
  * each with its points; a branch's view fits the same drawing to that branch. A click on a centre capstone that has
  * opened puts its three options in the list in place of the views.
  *
+ * A CHOSEN OPTION IS ON THE SCREEN, AND ITS PURCHASE IS ASKED ABOUT, since 2026-12-02. The owner bought Foundations of
+ * the Empire's point not knowing The Aegis of Hope had been chosen on an earlier visit, and ruled "yes, show the chosen
+ * option and confirm". Each centre capstone shows its chosen option under its mark, "(not yet active)" until its point
+ * is bought, and on its tool tip and hover name; a click to buy that point asks first, with Confirm and Cancel in the
+ * list. The options list ends with Back, which leaves it for the views choosing and spending nothing; until then the
+ * only way out was a click on another node, which bought a point there. `docs/DECISIONS.md`.
+ *
  * IT READS ONE THING AND CHANGES IT THROUGH THREE. The tree and bank are `UCataclysmGameInstance::EmpireTreeHeldBy`'s
  * -- the lethality mode's, or a Solo Self-Found character's own -- and every change goes through
  * `BuyEmpireTreePoint`, `ChooseEmpireTreeOption` or `RespecEmpireTree`, which save, say the PLAY LOOP lines, and refuse
@@ -92,11 +99,12 @@ public:
 	/**
 	 * What a click on a node means: on a centre capstone that has opened and awaits a choice, its three options are put
 	 * in the list (and nothing is bought); on an earlier centre milestone while Imperial Prowess's extra option is open
-	 * there, its options are put in the list as that extra option (issue #2741 slice 8); on any other node, a point is
-	 * bought. Public so a test can drive the click,
-	 * for the reason `UCataclysmPassiveTreeWidget::TouchNode` gives.
+	 * there, its options are put in the list as that extra option (issue #2741 slice 8); on a centre capstone whose option
+	 * is chosen and whose point the rules would sell, the list asks "Buy <capstone> with <option>?" with Confirm and
+	 * Cancel, and nothing is bought (the owner, 2026-12-02); on any other node, a point is bought. Public so a test can
+	 * drive the click, for the reason `UCataclysmPassiveTreeWidget::TouchNode` gives.
 	 *
-	 * @return true when a point was bought or the options were put in the list
+	 * @return true when a point was bought, the options were put in the list, or the purchase was asked about
 	 */
 	UFUNCTION(BlueprintCallable, Category = "Cataclysm|EmpireTree")
 	bool TouchNode(FName Node);
@@ -121,6 +129,45 @@ public:
 	/** The centre capstone whose three options are in the list, or none. */
 	UFUNCTION(BlueprintPure, Category = "Cataclysm|EmpireTree")
 	FName GetCapstoneAwaitingAChoice() const { return ChoosingOptionFor; }
+
+	/**
+	 * What a press of one of the list's entries does: a view shows it; an option is chosen (or taken as Imperial
+	 * Prowess's extra option); Back leaves a capstone's options for the views, choosing and spending nothing; Confirm
+	 * buys the capstone point asked about, and Cancel puts the views back without buying it.
+	 *
+	 * PUBLIC SO A TEST CAN PRESS THE LIST, for the reason `TouchNode` is: `HandleBranchClicked` is bound by reflection to
+	 * buttons no headless test can reach, and is one line calling this.
+	 *
+	 * @return true when the press did what its entry names; false for a refused choice or purchase, or an entry the
+	 *         list does not hold now
+	 */
+	UFUNCTION(BlueprintCallable, Category = "Cataclysm|EmpireTree")
+	bool PressListEntry(FName Value);
+
+	/**
+	 * The centre capstone whose point the list is asking whether to buy ("Buy Foundations of the Empire with The Aegis of
+	 * Hope?", with Confirm and Cancel), or none. The owner, 2026-12-02: "yes, show the chosen option and confirm".
+	 *
+	 * SET BY A CLICK ON A CENTRE CAPSTONE WITH AN OPTION CHOSEN AND ITS POINT NOT BOUGHT, when the purchase would be
+	 * allowed (`UCataclysmGameInstance::RefusalForBuyingEmpireTreePoint`). A purchase the rules refuse asks nothing: the
+	 * click shows the refusal at once, as any other node's does. CLEARED BY ANY OTHER PRESS: another node, a view,
+	 * Respec, Back, Cancel or Confirm.
+	 */
+	UFUNCTION(BlueprintPure, Category = "Cataclysm|EmpireTree")
+	FName GetPurchaseAwaitingConfirmation() const { return ConfirmingPurchaseOf; }
+
+	/** What the list holds now, in order: the six views; a capstone's three options and Back; or Confirm and Cancel. For
+	 *  tests, and what `FillList` draws. */
+	TArray<FName> ListValues() const;
+
+	/**
+	 * What is drawn under a centre capstone's mark: its chosen option's name, "(not yet active)" after it while the
+	 * capstone's point is not bought (`UCataclysmPassiveTreeLayout::ChosenOptionCaption`). Empty for a node that is no
+	 * centre capstone, or one with no option chosen. Shown whether or not the point is bought, so a choice made on an
+	 * earlier visit is on the screen (the owner bought Foundations of the Empire's point on 2026-12-02 not knowing The
+	 * Aegis of Hope had been chosen on 2026-11-30).
+	 */
+	FString ChosenOptionCaptionFor(FName Node) const;
 
 	/** A capstone option as a value the list's buttons can carry, and back; `UCataclysmPassiveTreeWidget`'s scheme. */
 	static FName OptionValue(int32 Option);
@@ -275,6 +322,14 @@ protected:
 	UPROPERTY(Transient)
 	TObjectPtr<UTextBlock> NodeNameLabel;
 
+	/** One label under each centre capstone's mark, saying its chosen option (`ChosenOptionCaptionFor`), and the capstone
+	 *  each is for. Plain text made here, as `NodeNameLabel` is: no Widget Blueprint holds them. */
+	UPROPERTY(Transient)
+	TArray<TObjectPtr<UTextBlock>> ChosenOptionLabels;
+
+	UPROPERTY(Transient)
+	TArray<FName> ChosenOptionLabelNodes;
+
 private:
 	UFUNCTION()
 	void HandleBranchClicked(FName Value);
@@ -373,6 +428,28 @@ private:
 	/** Whether `ChoosingOptionFor`'s options are offered as Imperial Prowess's extra option. Issue #2741 slice 8. */
 	UPROPERTY(Transient)
 	bool bChoosingExtraOption = false;
+
+	/** See `GetPurchaseAwaitingConfirmation`. */
+	UPROPERTY(Transient)
+	FName ConfirmingPurchaseOf;
+
+	/** Whether a click on a capstone with this node should ask before buying: a centre capstone, an option chosen, its
+	 *  point not bought, and a purchase the rules would allow. */
+	bool AsksBeforeBuying(FName Node) const;
+
+	/** Put the chosen option's name under each centre capstone's mark. */
+	void PlaceChosenOptionLabels();
+
+	/**
+	 * Whether the press being handled came from one of the list's own buttons, and whether the list must be rebuilt on
+	 * the next frame because of it.
+	 *
+	 * BACK, CONFIRM AND CANCEL CHANGE WHAT THE LIST HOLDS, and the list is the panel their button lives in. Emptying a
+	 * panel from inside its own child's click tears down the widget whose event is still being dispatched (the hazard
+	 * `FillList` was written around), so a press from the list marks the rebuild and `NativeTick` does it.
+	 */
+	bool bPressingTheList = false;
+	bool bListRebuildPending = false;
 
 	UPROPERTY(Transient)
 	TArray<TObjectPtr<UCataclysmChoiceButton>> NodeButtons;
