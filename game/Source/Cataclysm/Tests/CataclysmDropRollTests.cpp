@@ -2067,15 +2067,16 @@ bool FCataclysmGearDropsHalvedTest::RunTest(const FString& Parameters)
 		return false;
 	}
 
-	// EACH RUNG BEFORE ISSUE #2853: its gear, its gems at tier 8, its gold piles and its materials.
+	// EACH RUNG BEFORE ISSUE #2853: its gear, its gold piles and its materials; and its gems at tier 8 NOW, which
+	// #2853 kept as they were and issue #3047 raised to the gear column times 0.0140 (ruled 2026-12-02).
 	struct FBefore { const TCHAR* Key; float Gear; float Gems; float Gold; float Materials; };
 	const FBefore Rows[] = {
-		{ TEXT("Common"),          0.16f, 0.001088f,  0.16f, 0.04f },
-		{ TEXT("Elite"),           0.5f,  0.0034f,    0.5f,  0.125f },
-		{ TEXT("Legendary"),       1.0f,  0.0068f,    1.0f,  0.25f },
-		{ TEXT("Herald"),          2.0f,  0.0136f,    2.0f,  0.5f },
-		{ TEXT("Boss"),            5.0f,  0.034f,     5.0f,  1.25f },
-		{ TEXT("Cataclysm_Boss"), 12.0f,  0.0816f,   12.0f,  3.0f },
+		{ TEXT("Common"),          0.16f, 0.00112f,   0.16f, 0.04f },
+		{ TEXT("Elite"),           0.5f,  0.0035f,    0.5f,  0.125f },
+		{ TEXT("Legendary"),       1.0f,  0.007f,     1.0f,  0.25f },
+		{ TEXT("Herald"),          2.0f,  0.014f,     2.0f,  0.5f },
+		{ TEXT("Boss"),            5.0f,  0.035f,     5.0f,  1.25f },
+		{ TEXT("Cataclysm_Boss"), 12.0f,  0.084f,    12.0f,  3.0f },
 	};
 	TArray<FString> Said;
 	for (const FBefore& Row : Rows)
@@ -2085,7 +2086,7 @@ bool FCataclysmGearDropsHalvedTest::RunTest(const FString& Parameters)
 		Said.Add(FString::Printf(TEXT("%s %.2f (was %.2f)"), Row.Key, Gear, Row.Gear));
 		TestEqual(*FString::Printf(TEXT("**a %s drops half the gear it did: %.3f**"), Row.Key, Row.Gear * 0.5f),
 			Gear, Row.Gear * 0.5f, 1.0e-6f);
-		TestEqual(*FString::Printf(TEXT("and the same gems at tier 8: %.6f"), Row.Gems),
+		TestEqual(*FString::Printf(TEXT("and its gems at tier 8 are the gear column times 0.0140: %.6f"), Row.Gems),
 			FDrop::ExpectedGemDrops(Drops, Key, FDrop::BaselineLootQuantity, 8), Row.Gems, 1.0e-7f);
 		TestEqual(*FString::Printf(TEXT("and the same gold piles: %.2f"), Row.Gold),
 			FDrop::ExpectedGoldDrops(Drops, Key), Row.Gold, 1.0e-6f);

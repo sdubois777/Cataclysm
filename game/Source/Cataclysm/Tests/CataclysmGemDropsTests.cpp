@@ -25,8 +25,8 @@
  *
  * Ruled by the coordinating session on 2026-11-21 (the plan's section 3d): a Gem Drops column on the Enemy Drops sheet,
  * measured in the simulation; the gear's rarity roll and tier gate; which gem evenly among the 28. The rate is
- * `sim/analyse_gem_drops.py`'s: the gear column times 0.0136 at tier 8 (0.0068 of the gear column before it halved,
- * issue #2853), and three quarters of the tier above's below it, ruled by the owner on 2026-11-24 (issue #2853).
+ * `sim/analyse_gem_drops.py`'s: the gear column times 0.0140 at tier 8 since issue #3047 (0.0136 from issue #2853,
+ * 0.0068 of the gear column before it halved), and three quarters of the tier above's below it, ruled by the owner on 2026-11-24 (issue #2853).
  *
  * A WORLD BUILT BY A TEST HAS NO GAME MODE, so the difficulty tier is 1 there. The names are read from the generated
  * `DT_Gems`, the rates from `DT_EnemyDrops`.
@@ -37,7 +37,7 @@ namespace CataclysmGemDropsTest
 	const FName Life(TEXT("Gem_Of_Life"));
 
 	/** The share of a gear drop a gem is at tier 8, as `loot.GEM_DROPS_PER_GEAR_DROP` holds it. */
-	constexpr float GemsPerGearDrop = 0.0136f;
+	constexpr float GemsPerGearDrop = 0.0140f;
 
 	/** The share of tier 8's gems a tier 1 kill drops, `loot.gem_drop_share(1)`: 0.75 to the 7th, 2187 / 16384. */
 	constexpr float TierOneShare = 0.13348388671875f;
@@ -101,10 +101,9 @@ bool FCataclysmGemDropsRateTest::RunTest(const FString&)
 	}
 	AddInfo(FString::Printf(TEXT("GEM DROPS:%s"), *Table));
 
-	TestEqual(TEXT("a Cataclysm Boss drops 0.0816 gems at tier 8, the measurement's 6 x 0.0136, as it did before the gear "
-				   "column halved"),
+	TestEqual(TEXT("a Cataclysm Boss drops 0.084 gems at tier 8, the measurement's 6 x 0.0140 (issue #3047)"),
 			  UCataclysmDropRoll::ExpectedGemDrops(Drops, UCataclysmDropSpawner::EnemyRarityForStep(Drops, 5), 100.0f, 8),
-			  0.0816f, 1e-6f);
+			  0.084f, 1e-6f);
 	TestEqual(TEXT("no loot quantity, no gems"),
 			  UCataclysmDropRoll::ExpectedGemDrops(Drops, UCataclysmDropSpawner::EnemyRarityForStep(Drops, 5), 0.0f, 8),
 			  0.0f);

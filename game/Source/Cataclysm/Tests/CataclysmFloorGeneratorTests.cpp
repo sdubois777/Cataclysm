@@ -2171,6 +2171,246 @@ bool FCataclysmFloorSectionsWiderTest::RunTest(const FString& Parameters)
 }
 
 // ---------------------------------------------------------------------------
+// The stairs are partway along the floor, and a boss floor has a boss room. Issues #3036 and #3047.
+// ---------------------------------------------------------------------------
+
+namespace CataclysmFloorEndsTest
+{
+	FCataclysmFloorPlan Ask(int32 DungeonSeed, ECataclysmFloorLayout Layout, bool bAlongTheWalk, bool bBossRoom)
+	{
+		FCataclysmFloorRequest Request;
+		Request.DungeonSeed = DungeonSeed;
+		Request.FloorNumber = 1;
+		Request.Layout = Layout;
+		Request.bExitAlongTheWalk = bAlongTheWalk;
+		Request.bBossRoom = bBossRoom;
+		return FCataclysmFloorGenerator::Generate(Request);
+	}
+
+	/** Which quarter of the grid a cell is in, 0 to 3. */
+	int32 QuarterOf(const FCataclysmFloorPlan& Plan, FIntPoint Cell)
+	{
+		return (Cell.X * 2 >= Plan.Width ? 1 : 0) + (Cell.Y * 2 >= Plan.Height ? 2 : 0);
+	}
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmFloorStairsAlongTheWalkTest,
+	"Cataclysm.Dungeon.TheStairsArePartwayAlongTheFloorAndInNoOneCorner",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmFloorStairsAlongTheWalkTest::RunTest(const FString& Parameters)
+{
+	using namespace CataclysmFloorTest;
+	using namespace CataclysmFloorEndsTest;
+
+	// ISSUE #3036. The owner, 2026-12-02: "I can basically tell where the exit is going to be when I load in." The
+	// stairs go on a cell 50% to 80% along the longest walk from the entrance. THE CONTROL is the same seeds with the
+	// ends at the far ends of the floor, as every floor had them before: a Python copy of this generator put the
+	// stairs in one quarter of the grid on 283 of 400 such floors.
+	for (const ECataclysmFloorLayout Layout : {ECataclysmFloorLayout::Halls, ECataclysmFloorLayout::Caverns})
+	{
+		int32 Along[4] = {0, 0, 0, 0};
+		int32 FarApart[4] = {0, 0, 0, 0};
+		for (int32 Seed = 1; Seed <= SweepSeeds; ++Seed)
+		{
+			const FCataclysmFloorPlan Plan = Ask(Seed, Layout, /*bAlongTheWalk=*/true, /*bBossRoom=*/false);
+			if (!Plan.IsBuilt())
+			{
+				AddError(FString::Printf(TEXT("%s dungeon %d: no floor was built"), CataclysmFloorLayoutName(Layout),
+										 Seed));
+				return false;
+			}
+			const TArray<int32> FromEntrance = CataclysmFloorDistancesFrom(Plan, Plan.Entrance);
+			int32 Longest = 0;
+			for (const int32 Away : FromEntrance)
+			{
+				Longest = FMath::Max(Longest, Away);
+			}
+			const int32 Walk = FromEntrance[Plan.IndexOf(Plan.Exit)];
+			const int32 Least = FMath::CeilToInt(Longest * FCataclysmFloorGenerator::ExitLeastShareOfLongestWalk);
+			const int32 Most = FMath::FloorToInt(Longest * FCataclysmFloorGenerator::ExitMostShareOfLongestWalk);
+			if (Walk < Least || Walk > Most)
+			{
+				AddError(FString::Printf(TEXT("%s dungeon %d: the stairs are %d cells along a longest walk of %d, "
+											  "outside %d to %d"),
+										 CataclysmFloorLayoutName(Layout), Seed, Walk, Longest, Least, Most));
+				return false;
+			}
+			++Along[QuarterOf(Plan, Plan.Exit)];
+
+			const FCataclysmFloorPlan Old = Ask(Seed, Layout, /*bAlongTheWalk=*/false, /*bBossRoom=*/false);
+			++FarApart[QuarterOf(Old, Old.Exit)];
+		}
+
+		int32 MostInOneQuarter = 0;
+		int32 OldMostInOneQuarter = 0;
+		for (int32 Quarter = 0; Quarter < 4; ++Quarter)
+		{
+			MostInOneQuarter = FMath::Max(MostInOneQuarter, Along[Quarter]);
+			OldMostInOneQuarter = FMath::Max(OldMostInOneQuarter, FarApart[Quarter]);
+		}
+		AddInfo(FString::Printf(TEXT("%s: stairs by quarter %d/%d/%d/%d partway along; %d/%d/%d/%d at the far ends"),
+								CataclysmFloorLayoutName(Layout), Along[0], Along[1], Along[2], Along[3], FarApart[0],
+								FarApart[1], FarApart[2], FarApart[3]));
+		TestTrue(FString::Printf(TEXT("%s: no quarter holds the stairs on more than %d of %d floors (%d)"),
+								 CataclysmFloorLayoutName(Layout), SweepSeeds * 2 / 5, SweepSeeds, MostInOneQuarter),
+				 MostInOneQuarter <= SweepSeeds * 2 / 5);
+		// THE CONTROL IS ASKED OF HALLS ONLY, the layout the Python copy measured; a cavern's far ends are logged.
+		if (Layout == ECataclysmFloorLayout::Halls)
+		{
+			TestTrue(FString::Printf(TEXT("CONTROL: with the stairs at the far ends one quarter held them on more than "
+										  "half of the Halls floors (%d)"), OldMostInOneQuarter),
+					 OldMostInOneQuarter > SweepSeeds / 2);
+		}
+	}
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmFloorBossRoomTest,
+	"Cataclysm.Dungeon.ABossFloorHasABossRoomHoldingTheStairsAndAFloorWithoutABossHasNone",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmFloorBossRoomTest::RunTest(const FString& Parameters)
+{
+	using namespace CataclysmFloorTest;
+	using namespace CataclysmFloorEndsTest;
+
+	// ISSUE #3047. The owner, 2026-12-02: "anytime there's a boss, it should have it's own \"Boss Room\" with the
+	// stairs." A walled square with one doorway, holding the stairs with the boss on them; nothing else on the floor
+	// changes how a room is asked for. Both layouts, both ways of placing the stairs.
+	int32 Rooms = 0;
+	for (const ECataclysmFloorLayout Layout : {ECataclysmFloorLayout::Halls, ECataclysmFloorLayout::Caverns})
+	{
+		for (const bool bAlongTheWalk : {true, false})
+		{
+			for (int32 Seed = 1; Seed <= SweepSeeds; ++Seed)
+			{
+				const FCataclysmFloorPlan Plan = Ask(Seed, Layout, bAlongTheWalk, /*bBossRoom=*/true);
+				const FString Where = FString::Printf(TEXT("%s dungeon %d (%s)"), CataclysmFloorLayoutName(Layout),
+													  Seed, bAlongTheWalk ? TEXT("partway") : TEXT("far end"));
+				const FIntRect Room = Plan.BossRoom;
+				const int32 Side = Room.Max.X - Room.Min.X;
+				if (!Plan.IsBuilt() || !Plan.HasBossRoom() || Side != Room.Max.Y - Room.Min.Y
+					|| Side < FCataclysmFloorGenerator::BossRoomLeastSide
+					|| Side > FCataclysmFloorGenerator::BossRoomMostSide)
+				{
+					AddError(FString::Printf(TEXT("%s: built %d, a boss room %d, %dx%d cells"), *Where,
+											 Plan.IsBuilt() ? 1 : 0, Plan.HasBossRoom() ? 1 : 0, Side,
+											 Room.Max.Y - Room.Min.Y));
+					return false;
+				}
+
+				// THE STAIRS ARE IN IT AND THE BOSS STANDS ON THEM, THE ENTRANCE IS NOT IN IT, EVERY CELL OF IT CAN BE
+				// WALKED TO.
+				const TArray<int32> FromEntrance = CataclysmFloorDistancesFrom(Plan, Plan.Entrance);
+				bool bAllReached = true;
+				for (int32 Y = Room.Min.Y; Y < Room.Max.Y; ++Y)
+				{
+					for (int32 X = Room.Min.X; X < Room.Max.X; ++X)
+					{
+						bAllReached = bAllReached && FromEntrance[Plan.IndexOf(FIntPoint(X, Y))] != INDEX_NONE;
+					}
+				}
+				// ITS WALL IS SOLID BUT FOR ONE DOORWAY OF `BossRoomDoorwayCells` CELLS IN A ROW.
+				TArray<FIntPoint> Open;
+				for (int32 Y = Room.Min.Y - 1; Y <= Room.Max.Y; ++Y)
+				{
+					for (int32 X = Room.Min.X - 1; X <= Room.Max.X; ++X)
+					{
+						const FIntPoint Cell(X, Y);
+						if (!Plan.IsInBossRoom(Cell) && Plan.IsFloor(Cell))
+						{
+							Open.Add(Cell);
+						}
+					}
+				}
+				const bool bOneDoorway = Open.Num() == FCataclysmFloorGenerator::BossRoomDoorwayCells
+					&& (Open.Last().X - Open[0].X) + (Open.Last().Y - Open[0].Y)
+						== FCataclysmFloorGenerator::BossRoomDoorwayCells - 1
+					&& (Open.Last().X == Open[0].X || Open.Last().Y == Open[0].Y);
+				if (!Plan.IsInBossRoom(Plan.Exit) || Plan.BossSpot != Plan.Exit
+					|| Plan.IsInBossRoomOrItsWall(Plan.Entrance) || !bAllReached || !bOneDoorway)
+				{
+					AddError(FString::Printf(TEXT("%s: stairs in the room %d, the boss's spot on them %d, entrance "
+												  "outside %d, every cell reached %d, %d open wall cells"),
+											 *Where, Plan.IsInBossRoom(Plan.Exit) ? 1 : 0,
+											 Plan.BossSpot == Plan.Exit ? 1 : 0,
+											 Plan.IsInBossRoomOrItsWall(Plan.Entrance) ? 0 : 1, bAllReached ? 1 : 0,
+											 Open.Num()));
+					return false;
+				}
+
+				// THE CONTROL: the same floor not asked for a room has none.
+				TestFalse(Where + TEXT(": the same floor without a boss has no boss room"),
+						  Ask(Seed, Layout, bAlongTheWalk, /*bBossRoom=*/false).HasBossRoom());
+				++Rooms;
+			}
+		}
+	}
+	TestEqual(TEXT("set-up: every floor asked was built with its room and compared"), Rooms, 4 * SweepSeeds);
+
+	// AN ARENA HAS NONE: only a Horde dungeon is carved as one, and it has no stairs.
+	TestFalse(TEXT("an arena asked for a boss room has none"),
+			  Ask(1, ECataclysmFloorLayout::Arena, /*bAlongTheWalk=*/true, /*bBossRoom=*/true).HasBossRoom());
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmFloorBossRoomKeptTest,
+	"Cataclysm.Dungeon.NoShortcutOrSectionLineOpensOrClosesTheBossRoom",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmFloorBossRoomKeptTest::RunTest(const FString& Parameters)
+{
+	using namespace CataclysmFloorEndsTest;
+
+	// ISSUE #3047. A gated shortcut carved through the room's wall would be a second way in, and a section line across
+	// its doorway would close the one way to the boss. Halls floors with the stairs at the far end, which is what a
+	// floor divided into sections keeps.
+	int32 Shortcuts = 0;
+	int32 Boundaries = 0;
+	for (int32 Seed = 1; Seed <= 20; ++Seed)
+	{
+		const FCataclysmFloorPlan Plan = Ask(Seed, ECataclysmFloorLayout::Halls, /*bAlongTheWalk=*/false,
+											 /*bBossRoom=*/true);
+		if (!TestTrue(FString::Printf(TEXT("dungeon %d: a boss room was built"), Seed), Plan.HasBossRoom()))
+		{
+			return false;
+		}
+		FRandomStream Stream(Seed);
+		for (const FCataclysmFloorShortcut& One : FCataclysmFloorGenerator::FindShortcuts(Plan, Stream, 4, TSet<FIntPoint>()))
+		{
+			++Shortcuts;
+			for (const FIntPoint& Cell : One.NewCells)
+			{
+				if (Plan.IsInBossRoomOrItsWall(Cell))
+				{
+					AddError(FString::Printf(TEXT("dungeon %d: a shortcut carves (%d, %d), in the boss room or its wall"),
+											 Seed, Cell.X, Cell.Y));
+					return false;
+				}
+			}
+		}
+		for (const TArray<FIntPoint>& Boundary : FCataclysmFloorGenerator::FindSections(Plan).Boundaries)
+		{
+			++Boundaries;
+			for (const FIntPoint& Cell : Boundary)
+			{
+				if (Plan.IsInBossRoomOrItsWall(Cell))
+				{
+					AddError(FString::Printf(TEXT("dungeon %d: a section line closes (%d, %d), in the boss room or its "
+												  "doorway"), Seed, Cell.X, Cell.Y));
+					return false;
+				}
+			}
+		}
+	}
+	// SET-UP: the two searches found something to check, or the test checked nothing.
+	TestTrue(FString::Printf(TEXT("set-up: shortcuts were found to check (%d)"), Shortcuts), Shortcuts > 0);
+	TestTrue(FString::Printf(TEXT("set-up: section lines were found to check (%d)"), Boundaries), Boundaries > 0);
+	return true;
+}
+
+// ---------------------------------------------------------------------------
 // A Horde arena is smaller, and nothing else is
 // ---------------------------------------------------------------------------
 

@@ -3281,7 +3281,10 @@ bool ACataclysmPlayerCharacter::ApplyCreationChoice()
 	int32 WeaponsWorn = 0;
 	for (const ECataclysmGearSlot WeaponSlot : UCataclysmGearSlots::WeaponSlots())
 	{
-		if (!Equipment->SlotIsEmpty(WeaponSlot))
+		// THE WEAPON MADE AT CREATION IS NOT COUNTED: it is dropped below, not
+		// carried, so it needs no room in the bag.
+		const FCataclysmItem* Worn = Equipment->EquippedAt(WeaponSlot);
+		if (Worn && !Worn->bMadeAtCreation)
 		{
 			++WeaponsWorn;
 		}
@@ -3319,6 +3322,17 @@ bool ACataclysmPlayerCharacter::ApplyCreationChoice()
 	for (const FCataclysmItem& Removed : {CameOff, AlsoCameOff})
 	{
 		if (Removed.Base.IsNone())
+		{
+			continue;
+		}
+
+		// THE WEAPON MADE AT CREATION IS DROPPED, NOT CARRIED. The project owner,
+		// 2026-12-03: "every character I start gets a greataxe still. Regardless
+		// of what I picked at the start." It is the starting Greataxe worn from
+		// `BeginPlay` (`GiveStartingWeapon`), before anybody chose, and the choice
+		// replaces it. Every other weapon that comes off is carried, the rule
+		// `UCataclysmWearing` keeps.
+		if (Removed.bMadeAtCreation)
 		{
 			continue;
 		}
