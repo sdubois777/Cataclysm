@@ -342,6 +342,28 @@ struct CATACLYSM_API FCataclysmSavedCreature
 	 */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, SaveGame, Category = "Cataclysm|Save")
 	bool bIsVengefulWraith = false;
+
+	/**
+	 * WHETHER IT IS A DEMON PRINCE, `ACataclysmEnemyCharacter::bIsADemonPrince`, written by
+	 * `ACataclysmDungeonGameMode::CreatureRolesInto` and put back by `RestoreCreatureRoles`. Issue #3071. Until then a
+	 * prince came back from a load as an ordinary creature of its kind at the prince's rung: no "Demon Prince" under its
+	 * bar, and its death could bring another prince, which the rule forbids (ruled 2026-12-02, issue #3027).
+	 *
+	 * A FIELD OF ITS OWN AND NOT A `RaisedBy` TAG, as the wraith's is: a prince is one of the floor's creatures, which
+	 * the stairs' seal and the floor's clear count, and a `RaisedBy` tag would put it back as raised by a rule
+	 * (`bRaisedByARule`), which they do not count. RUN RECORD VERSION 23.
+	 */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, SaveGame, Category = "Cataclysm|Save")
+	bool bIsADemonPrince = false;
+
+	/**
+	 * WHETHER IT IS A VAMPIRE LORD, `ACataclysmEnemyCharacter::bIsAVampireLord`, written and put back as
+	 * `bIsADemonPrince` is, for the same reason. Issue #3071. The mark puts "Vampire Lord" under the bar and does
+	 * nothing else; the lord's rung and sight are the creature's own saved figures, and "its coffin's lord has come" is
+	 * the coffin's, in the floor's rule state. RUN RECORD VERSION 23.
+	 */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, SaveGame, Category = "Cataclysm|Save")
+	bool bIsAVampireLord = false;
 };
 
 /**
@@ -2048,8 +2070,12 @@ public:
 	 * when the lair appeared, so each dungeon carries that count (`FCataclysmDungeon::CitiesFallenBefore`, 0 for a
 	 * dungeon that is not a lair). The upgrade step to version 22 (removed 2026-11-27) wrote 0 into every dungeon: no version 21 run recorded it, and a
 	 * lair loaded from one has an Abomination of the base strength.
+	 *
+	 * 23 SINCE 2026-12-03. Issue #3071: a saved creature says whether it is a Demon Prince and whether it is a Vampire
+	 * Lord (`FCataclysmSavedCreature::bIsADemonPrince`, `bIsAVampireLord`). No upgrade step, by the owner's ruling of
+	 * 2026-11-27 ("Remove; old saves reset"): a version 22 run is refused.
 	 */
-	static constexpr int32 SchemaVersionNow = 22;
+	static constexpr int32 SchemaVersionNow = 23;
 
 	virtual FName RecordType() const override { return TypeName; }
 	virtual int32 CurrentSchemaVersion() const override { return SchemaVersionNow; }

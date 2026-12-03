@@ -64,6 +64,7 @@
 #include "Player/CataclysmPlayerController.h"
 #include "Player/CataclysmPlayerState.h"
 #include "GameFramework/GameModeBase.h"
+#include "Interface/CataclysmCombatOverlay.h"
 #include "Save/CataclysmSaveApply.h"
 #include "Save/CataclysmSaveGather.h"
 #include "Save/CataclysmSaveLoad.h"
@@ -5873,6 +5874,291 @@ bool FCataclysmSaveLoadVengefulWraithTest::RunTest(const FString&)
 						  Risen->RuleDamagePartFrom(ACataclysmEnemyCharacter::VengefulWraithsDamageSource).IncreasedPercent,
 						  0.0f, 0.01f);
 				TestFalse(TEXT("CONTROL: and it pays nothing, as a risen creature"), Risen->PaysForItsDeath());
+			});
+	});
+}
+
+namespace CataclysmSaveLoadTest
+{
+	/** The living creatures in `World` marked a Demon Prince. Issue #3071. */
+	int32 DemonPrincesStanding(UWorld& World)
+	{
+		int32 Count = 0;
+		for (TActorIterator<ACataclysmEnemyCharacter> It(&World); It; ++It)
+		{
+			Count += IsValid(*It) && !UCataclysmSkillEffects::IsDead(*It) && It->bIsADemonPrince ? 1 : 0;
+		}
+		return Count;
+	}
+
+	/**
+	 * The living creature nearest `Where`, within a metre, that `Matches` accepts, or null: how the tests below find a
+	 * creature after a load by where it was saved, without asking the mark under test. Issue #3071.
+	 */
+	template <typename FMatches>
+	ACataclysmEnemyCharacter* StandingNear(UWorld& World, const FVector& Where, FMatches&& Matches)
+	{
+		ACataclysmEnemyCharacter* Nearest = nullptr;
+		float NearestCm = 100.0f;
+		for (TActorIterator<ACataclysmEnemyCharacter> It(&World); It; ++It)
+		{
+			const float Cm = IsValid(*It) ? FVector::Dist2D(It->GetActorLocation(), Where) : TNumericLimits<float>::Max();
+			if (Cm <= NearestCm && !UCataclysmSkillEffects::IsDead(*It) && Matches(**It))
+			{
+				Nearest = *It;
+				NearestCm = Cm;
+			}
+		}
+		return Nearest;
+	}
+}
+
+/**
+ * A DEMON PRINCE COMES BACK FROM A LOAD A PRINCE, AND ITS DEATH STILL BRINGS NONE. Issue #3071. One of floor 1's
+ * creatures is killed by the player on a dungeon carrying Demon Prince, the roll pinned to rise, so a prince stands; the
+ * save is written and loaded into a new world. The prince is found after the load by where it stood and its rung, not
+ * by its mark: it is marked a prince, "Demon Prince" stands under its bar, and the player's kill of it, the roll still
+ * pinned to rise, brings no prince (ruled 2026-12-02, issue #3027). THE CONTROL is the kill of an ordinary creature
+ * after it, which brings one, so the roll rises in the loaded world and the prince's refusal is its mark's doing. Until
+ * #3071 the load lost the mark: no name, and the prince's death brought another. Prints "LOAD DEMON PRINCE".
+ */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmSaveLoadDemonPrinceTest,
+	"Cataclysm.SaveLoad.ADemonPrinceComesBackNamedAndItsDeathStillBringsNone",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmSaveLoadDemonPrinceTest::RunTest(const FString&)
+{
+	using namespace CataclysmSaveLoadTest;
+	using Effects = UCataclysmDungeonModifierEffects;
+
+	FPinnedConsoleValue PrinceRises(TEXT("Cataclysm.DemonPrinceRoll"), TEXT("0"));
+	if (!TestNotNull(TEXT("set-up: the prince roll can be pinned"), PrinceRises.Variable))
+	{
+		return false;
+	}
+
+	FVector PrinceAt = FVector::ZeroVector;
+	return WithTheSeedPutBack(*this, [this, &PrinceAt]()
+	{
+		return ARoundTripOfRows(*this, {FName(Effects::DemonPrinceKey)},
+			[this, &PrinceAt](ACataclysmDungeonGameMode& Mode, ACataclysmPlayerCharacter& Player, UWorld& World,
+							  FPinnedDungeonSeed&)
+			{
+				ACataclysmEnemyCharacter* Victim = nullptr;
+				for (const TObjectPtr<ACataclysmEnemyCharacter>& Enemy : Mode.FloorEnemies)
+				{
+					if (!Victim && IsValid(Enemy) && !UCataclysmSkillEffects::IsDead(Enemy) && Enemy->PaysForItsDeath()
+						&& !Enemy->bRaisedByARule && !Enemy->bCannotBeHurt)
+					{
+						Victim = Enemy.Get();
+					}
+				}
+				if (!KillOnTheFloor(*this, Player, Victim, TEXT("a creature of floor 1")))
+				{
+					return false;
+				}
+				ACataclysmEnemyCharacter* Prince = nullptr;
+				for (const TObjectPtr<ACataclysmEnemyCharacter>& Enemy : Mode.FloorEnemies)
+				{
+					if (IsValid(Enemy) && !UCataclysmSkillEffects::IsDead(Enemy) && Enemy->bIsADemonPrince)
+					{
+						Prince = Enemy.Get();
+					}
+				}
+				if (!TestEqual(TEXT("set-up: the kill brought one prince"), DemonPrincesStanding(World), 1)
+					|| !TestNotNull(TEXT("set-up: on the floor's list"), Prince))
+				{
+					return false;
+				}
+				PrinceAt = Prince->GetActorLocation();
+				return TestEqual(TEXT("set-up: at the prince's rung"), Prince->RarityStep, Effects::DemonPrinceRung);
+			},
+			[this, &PrinceAt](ACataclysmDungeonGameMode& Mode, ACataclysmPlayerCharacter& Player, UWorld& World,
+							  const FCataclysmLoadReport& Report)
+			{
+				ACataclysmEnemyCharacter* Prince = StandingNear(World, PrinceAt, [](const ACataclysmEnemyCharacter& One)
+				{
+					return One.RarityStep == Effects::DemonPrinceRung;
+				});
+				const int32 PrincesLoaded = DemonPrincesStanding(World);
+				const FString Line = Prince ? UCataclysmCombatOverlay::StatusLineFor(Prince) : FString(TEXT("(none)"));
+				if (!TestNotNull(TEXT("set-up: a creature at the prince's rung stands where the prince stood"), Prince))
+				{
+					return;
+				}
+				const bool bPrinceMarked = Prince->bIsADemonPrince;
+				const int32 StandingBefore = Mode.LivingFloorEnemies();
+				const bool bKilled = KillOnTheFloor(*this, Player, Prince, TEXT("the loaded prince"));
+				const int32 PrincesAfterItsDeath = DemonPrincesStanding(World);
+				const int32 StandingAfter = Mode.LivingFloorEnemies();
+
+				// THE CONTROL: an ordinary creature's death, the roll still pinned to rise.
+				ACataclysmEnemyCharacter* Ordinary = nullptr;
+				for (const TObjectPtr<ACataclysmEnemyCharacter>& Enemy : Mode.FloorEnemies)
+				{
+					if (!Ordinary && IsValid(Enemy) && !UCataclysmSkillEffects::IsDead(Enemy) && Enemy->PaysForItsDeath()
+						&& !Enemy->bRaisedByARule && !Enemy->bCannotBeHurt && !Enemy->bIsADemonPrince)
+					{
+						Ordinary = Enemy.Get();
+					}
+				}
+				const bool bControlKilled = KillOnTheFloor(*this, Player, Ordinary, TEXT("an ordinary creature"));
+				const int32 PrincesAfterTheControl = DemonPrincesStanding(World);
+
+				AddInfo(FString::Printf(TEXT("LOAD DEMON PRINCE: %s (%s); the prince %s, line \"%s\"; %d marked after the "
+											 "load; its death: %d marked, %d standing (%d before); an ordinary death: %d "
+											 "marked"),
+										FCataclysmSaveLoad::Describe(Report.Outcome), *Report.Why,
+										bPrinceMarked ? TEXT("marked") : TEXT("NOT MARKED"), *Line, PrincesLoaded,
+										PrincesAfterItsDeath, StandingAfter, StandingBefore, PrincesAfterTheControl));
+				TestTrue(TEXT("the loaded prince is marked a prince"), bPrinceMarked);
+				TestTrue(TEXT("\"Demon Prince\" stands under its bar"), Line.Contains(TEXT("Demon Prince")));
+				TestEqual(TEXT("it is the one prince standing"), PrincesLoaded, 1);
+				if (bKilled)
+				{
+					TestEqual(TEXT("its death brought no prince"), PrincesAfterItsDeath, 0);
+					TestEqual(TEXT("and nothing rose in its place"), StandingAfter, StandingBefore - 1);
+				}
+				if (bControlKilled)
+				{
+					TestEqual(TEXT("CONTROL: an ordinary creature's death after the load brought one"),
+							  PrincesAfterTheControl, 1);
+				}
+			});
+	});
+}
+
+/**
+ * A VAMPIRE LORD COMES BACK FROM A LOAD A LORD, AND ITS DEATH BRINGS A PRINCE AS AN UNLOADED LORD'S DOES. Issue #3071,
+ * and the coordinating session's addition of 2026-12-03. A dungeon carries Obsidian Sarcophagi and Demon Prince; floor 2
+ * on the first pinned seed with two coffins; creatures killed beside each coffin until both lords have come, the prince
+ * roll pinned not to rise. Then, pinned to rise, the first lord is killed WITHOUT A LOAD: one prince. The save is written
+ * with the second lord and that prince standing, and loaded into a new world. The lord is found by where it stood and
+ * its sight, thirty times its kind's, not by its mark: it is marked a lord and not a prince, "Vampire Lord" stands under
+ * its bar, and the player's kill of it brings exactly one prince, as the first lord's did. The prince saved beside it
+ * comes back marked, so it is the one marked prince before the lord's death. Prints "LOAD VAMPIRE LORD".
+ */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmSaveLoadVampireLordTest,
+	"Cataclysm.SaveLoad.AVampireLordComesBackNamedAndItsDeathBringsAPrinceAsBeforeTheLoad",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmSaveLoadVampireLordTest::RunTest(const FString&)
+{
+	using namespace CataclysmSaveLoadTest;
+	using Effects = UCataclysmDungeonModifierEffects;
+
+	FPinnedConsoleValue PrinceRoll(TEXT("Cataclysm.DemonPrinceRoll"), TEXT("99"));
+	if (!TestNotNull(TEXT("set-up: the prince roll can be pinned"), PrinceRoll.Variable))
+	{
+		return false;
+	}
+
+	FVector LordAt = FVector::ZeroVector;
+	int32 PrincesFromTheFirstLord = -1;
+	return WithTheSeedPutBack(*this, [this, &PrinceRoll, &LordAt, &PrincesFromTheFirstLord]()
+	{
+		return ARoundTripOfRows(*this, {FName(Effects::ObsidianSarcophagiKey), FName(Effects::DemonPrinceKey)},
+			[this, &PrinceRoll, &LordAt, &PrincesFromTheFirstLord](ACataclysmDungeonGameMode& Mode,
+																   ACataclysmPlayerCharacter& Player, UWorld& World,
+																   FPinnedDungeonSeed& PinnedSeed)
+			{
+				// FLOOR 2 ON THE FIRST PINNED SEED WHOSE FLOOR HOLDS TWO COFFINS, as the rule creatures' round trip finds one.
+				int32 Seed = INDEX_NONE;
+				for (int32 Pinned = 1; Pinned <= 20 && Seed == INDEX_NONE; ++Pinned)
+				{
+					PinnedSeed.Pin(Pinned);
+					if (Mode.GoToFloor(2) && Mode.SarcophagiNow().Num() >= 2)
+					{
+						Seed = Pinned;
+					}
+				}
+				if (!TestTrue(TEXT("set-up: a seed from 1 to 20 places two coffins on floor 2"), Seed != INDEX_NONE))
+				{
+					return false;
+				}
+
+				// EACH COFFIN'S LORD, by creatures of the floor killed beside it until it comes.
+				const TArray<ACataclysmEnemyCharacter*> Coffins = Mode.SarcophagiNow();
+				for (int32 Which = 0; Which < 2; ++Which)
+				{
+					for (int32 Death = 0; Death < 2 * Effects::ObsidianSarcophagiDeathsForTheLord
+										  && !Mode.SarcophagusLordCame(Coffins[Which]); ++Death)
+					{
+						FCataclysmSavedCreature Record;
+						Record.ArchetypeRow = FName(TEXT("Brute"));
+						Record.Location = Coffins[Which]->GetActorLocation() + FVector(300.0f, 50.0f * Death, 0.0f);
+						Record.Health = 100.0f;
+						Record.MaxHealth = 100.0f;
+						ACataclysmEnemyCharacter* Beside = FCataclysmSaveApply::CreatureInto(World, Record);
+						if (Beside)
+						{
+							Beside->bDiesUnpaid = false;
+							Mode.FloorEnemies.Add(Beside);
+						}
+						if (!KillOnTheFloor(*this, Player, Beside, TEXT("a creature beside a coffin")))
+						{
+							return false;
+						}
+					}
+				}
+				TArray<ACataclysmEnemyCharacter*> Lords;
+				for (const TObjectPtr<ACataclysmEnemyCharacter>& Enemy : Mode.FloorEnemies)
+				{
+					if (IsValid(Enemy) && !UCataclysmSkillEffects::IsDead(Enemy) && Enemy->bIsAVampireLord)
+					{
+						Lords.Add(Enemy.Get());
+					}
+				}
+				if (!TestEqual(TEXT("set-up: both coffins' lords came"), Lords.Num(), 2)
+					|| !TestEqual(TEXT("set-up: and no prince, the roll pinned not to rise"), DemonPrincesStanding(World), 0))
+				{
+					return false;
+				}
+
+				// THE FIRST LORD'S DEATH WITHOUT A LOAD, the roll now pinned to rise.
+				PrinceRoll.Variable->Set(TEXT("0"), ECVF_SetByConsole);
+				if (!KillOnTheFloor(*this, Player, Lords[0], TEXT("the first lord")))
+				{
+					return false;
+				}
+				PrincesFromTheFirstLord = DemonPrincesStanding(World);
+				LordAt = Lords[1]->GetActorLocation();
+				return TestEqual(TEXT("set-up: the first lord's death, without a load, brought one prince"),
+								 PrincesFromTheFirstLord, 1);
+			},
+			[this, &LordAt, &PrincesFromTheFirstLord](ACataclysmDungeonGameMode&, ACataclysmPlayerCharacter& Player,
+													  UWorld& World, const FCataclysmLoadReport& Report)
+			{
+				ACataclysmEnemyCharacter* Lord = StandingNear(World, LordAt, [](const ACataclysmEnemyCharacter& One)
+				{
+					return FMath::IsNearlyEqual(One.SightRadiusMultiplier, Effects::VengefulWraithsSightMultiplier);
+				});
+				const int32 PrincesLoaded = DemonPrincesStanding(World);
+				const FString Line = Lord ? UCataclysmCombatOverlay::StatusLineFor(Lord) : FString(TEXT("(none)"));
+				if (!TestNotNull(TEXT("set-up: a creature seeing across the floor stands where the lord stood"), Lord))
+				{
+					return;
+				}
+				const bool bLordMarked = Lord->bIsAVampireLord;
+				const bool bLordAPrince = Lord->bIsADemonPrince;
+				const bool bKilled = KillOnTheFloor(*this, Player, Lord, TEXT("the loaded lord"));
+				const int32 PrincesAfter = DemonPrincesStanding(World);
+
+				AddInfo(FString::Printf(TEXT("LOAD VAMPIRE LORD: %s (%s); the lord %s%s, line \"%s\"; %d marked prince(s) "
+											 "after the load; its death: %d (the first lord's, unloaded: %d)"),
+										FCataclysmSaveLoad::Describe(Report.Outcome), *Report.Why,
+										bLordMarked ? TEXT("marked") : TEXT("NOT MARKED"),
+										bLordAPrince ? TEXT(", MARKED A PRINCE") : TEXT(""), *Line, PrincesLoaded,
+										PrincesAfter, PrincesFromTheFirstLord));
+				TestTrue(TEXT("the loaded lord is marked a lord"), bLordMarked);
+				TestFalse(TEXT("and not a prince"), bLordAPrince);
+				TestTrue(TEXT("\"Vampire Lord\" stands under its bar"), Line.Contains(TEXT("Vampire Lord")));
+				TestEqual(TEXT("the prince saved beside it came back marked, the one prince standing"), PrincesLoaded, 1);
+				if (bKilled)
+				{
+					TestEqual(TEXT("its death brought one prince, as the first lord's did without a load"),
+							  PrincesAfter - PrincesLoaded, PrincesFromTheFirstLord);
+				}
 			});
 	});
 }
@@ -12088,7 +12374,7 @@ bool FCataclysmTravelReturnLineTest::RunTest(const FString&)
 }
 
 /**
- * `Run_v22.json` reads into the award, the clear and the days away it states (it read `Run_v6.json` until the run record
+ * `Run_v23.json` reads into the award, the clear and the days away it states (it read `Run_v6.json` until the run record
  * went to version 7 on 2026-11-18, issue #2742, `Run_v7.json` until it went to version 8 the same day, issue #2749
  * B10, `Run_v8.json` until it went to version 9 on 2026-11-19, issue #2741 slice 3b, and `Run_v9.json` until it went
  * to version 10 the same day, issue #2725, and `Run_v10.json` until it went to version 11 on 2026-11-20, issue #2741
@@ -12097,7 +12383,7 @@ bool FCataclysmTravelReturnLineTest::RunTest(const FString&)
  * and `Run_v14.json` until it went to version 15 the same day, issue #2741 slice 9, and `Run_v15.json` until it went to
  * version 16 the same day, issue #2838, and `Run_v16.json` until it went to version 17 the same day, issue #2840,
  * and `Run_v17.json` until it went to version 18 on 2026-11-24, issue #2848, and `Run_v18.json` until it went to
- * version 19 the same day, issue #51, and `Run_v19.json` until it went to version 20 on 2026-11-25, issue #2864, `Run_v20.json` until it went to version 21 the same day, issue #51 slice B4, `Run_v21.json` until it went to version 22 the same day, issue #51 slice B5, and the
+ * version 19 the same day, issue #51, and `Run_v19.json` until it went to version 20 on 2026-11-25, issue #2864, `Run_v20.json` until it went to version 21 the same day, issue #51 slice B4, `Run_v21.json` until it went to version 22 the same day, issue #51 slice B5, `Run_v22.json` until it went to version 23 on 2026-12-03, issue #3071, and the
  * fourteen hold the same values). Every value but one is not a default, so each is read and not re-defaulted; THE ONE IS `bEndedInAClear`, false, because the run it describes last came back
  * from a death -- on day 103, at 15 days, felling cities 17 and 23, which the summary lists -- and a fixture describes a
  * state play reaches. The test of the return line reads a true one. Prints "TRAVEL FILE".
@@ -12110,7 +12396,7 @@ bool FCataclysmTravelCommittedFileTest::RunTest(const FString&)
 {
 	FString Text;
 	FString Reason;
-	if (!CataclysmSaveFixtures::Read(TEXT("Run_v22.json"), Text, Reason))
+	if (!CataclysmSaveFixtures::Read(TEXT("Run_v23.json"), Text, Reason))
 	{
 		AddError(Reason);
 		return false;
@@ -12121,7 +12407,7 @@ bool FCataclysmTravelCommittedFileTest::RunTest(const FString&)
 		Text, UCataclysmRunSave::StaticClass(), GetTransientPackage(), Result, Message));
 	if (Read == nullptr)
 	{
-		AddError(FString::Printf(TEXT("Run_v22.json would not load: %s -- %s"), FCataclysmSaveStorage::Describe(Result),
+		AddError(FString::Printf(TEXT("Run_v23.json would not load: %s -- %s"), FCataclysmSaveStorage::Describe(Result),
 								 *Message));
 		return false;
 	}
