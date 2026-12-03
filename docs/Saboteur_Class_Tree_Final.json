@@ -199,7 +199,7 @@
       "data": {
         "kind": "basic",
         "name": "Tinkerer",
-        "description": "+3% gadget damage per point. At 6 points: Gadgets remain active 20% longer per point invested beyond 6.",
+        "description": "+3% gadget damage per point. At 6 points: Gadgets have 8% increased HP per point invested beyond 6.",
         "currentPoints": 0,
         "color": "#94a3b8",
         "maxPoints": 8
@@ -1218,7 +1218,7 @@
           },
           {
             "name": "Scrap Mines",
-            "description": "When one of your gadgets expires or is destroyed, it leaves a trap where it stood. The trap fires that gadget's attack once, at double damage, at the first enemy to come within 3 metres."
+            "description": "When one of your gadgets is destroyed, it leaves a trap where it stood. The trap fires that gadget's attack once, at double damage, at the first enemy to come within 3 metres."
           },
           {
             "name": "Cat's Cradle",
@@ -1371,7 +1371,7 @@
       "data": {
         "kind": "keystone",
         "name": "Thin Air",
-        "description": "You cannot be targeted while moving. Taking damage breaks this effect for 2 seconds.",
+        "description": "While moving, +15% evasion chance and enemies more than 10 metres away cannot target you.",
         "currentPoints": 0,
         "color": "#cbd5e1",
         "maxPoints": 1

@@ -27,6 +27,7 @@ sys.path.insert(0, str(REPO_ROOT / "sim"))
 
 import generate_datatables as gen  # noqa: E402
 import reapply_war_skills_workbook as war  # noqa: E402
+import reapply_saboteur_rework_workbook as saboteur  # noqa: E402
 from cataclysm_sim import enemy_abilities  # noqa: E402
 
 WHERE = "Weapon Skills row (War W8)"
@@ -224,7 +225,9 @@ def test_the_reapply_script_writes_the_five_rows_whole():
 def test_the_two_ruled_rows_carry_their_shape_and_sentence_verbatim(row_name, skill, cell, sentence):
     row = generated_rows()[row_name]
     assert (row["SkillName"], row["Shape"], row["ShapeParams"]) == (skill, "Strike", cell)
-    assert row["SkillDescription"] == sentence
+    # AND THE SABOTEUR REWORK'S CLAUSE AFTER IT, the coordinating session's ruling of 2026-12-02 for the five trap skills,
+    # written by `tools/reapply_saboteur_rework_workbook.py`: the ruled sentence is otherwise unchanged.
+    assert row["SkillDescription"] == sentence + saboteur.TRAP_RESERVE_CLAUSE
 
 
 def test_the_reapply_script_writes_the_two_ruled_sentences_and_replaces_the_old_cells():

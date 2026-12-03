@@ -221,6 +221,16 @@ const TMap<FName, FName>& FCataclysmEnchantmentRenames::Aliases()
 		 TEXT("Positive_Your_auras_reserve_30_50_less_mana")},
 		{TEXT("Negative_Your_auras_cost_100_200_increased_mana_per_sec"),
 		 TEXT("Negative_Your_auras_reserve_50_100_increased_mana")},
+		//
+		// AND ONE ON 2026-12-02, the Saboteur rework approved by the coordinating
+		// session that day under the owner's ruling that gadgets stand until
+		// destroyed: a gadget has no life to lengthen, so "Gadgets last 30%-60%
+		// longer" became "Gadgets have a 30%-60% chance to silence enemies they
+		// hit", the same range (`tools/reapply_saboteur_rework_workbook.py`, which
+		// says why a silence). The old name was not itself renamed from an earlier
+		// one, so nothing chains.
+		{TEXT("Positive_Gadgets_last_30_60_longer"),
+		 TEXT("Positive_Gadgets_have_a_30_60_chance_to_silence_enemies")},
 	};
 	return Table;
 }

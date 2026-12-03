@@ -154,6 +154,7 @@ float FCataclysmBerserkerStates::DrainStep(ACataclysmCharacterBase* Character, f
 				FMath::Clamp(Before - PerSecond * SecondsInStep, 0.0f, Resource->MaximumClassResourceAsked()) - Before;
 			if (!FMath::IsNearlyZero(Change))
 			{
+				const FCataclysmFervourSource FervourLogSource(Cataclysm, TEXT("berserking drain"), /*bPerSecond=*/true);
 				Cataclysm->ApplyModToAttribute(Pool, EGameplayModOp::Additive, Change);
 				Moved = Cataclysm->GetNumericAttribute(Pool) - Before;
 				// A DRAIN, for Crimson Tide (2026-11-25).
@@ -211,6 +212,7 @@ float FCataclysmBerserkerStates::SpendBerserking(UAbilitySystemComponent* Abilit
 	{
 		return 0.0f;
 	}
+	const FCataclysmFervourSource FervourLogSource(Cataclysm, TEXT("berserking spend"));
 	Cataclysm->ApplyModToAttribute(Pool, EGameplayModOp::Additive, -Consumed);
 	// A SPEND, for Crimson Tide (2026-11-25).
 	FCataclysmWarFervour::NoteFervourSpentOrDrained(Cataclysm, Consumed);

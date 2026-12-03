@@ -498,7 +498,7 @@ Saboteur_basic_trap_stem_001#1,Saboteur_basic_trap_stem_001,trap_arming_speed,in
 Saboteur_basic_trunk_007#1,Saboteur_basic_trunk_007,area_of_effect,increased,3.0,Type.Trap,,0.0,,0.0,0,-1.0,0,0,,,,0.0,0.0,0.0,0,,0.0,0.0,0.0,,0.0,0,0.0,0
 Saboteur_basic_trunk_008#1,Saboteur_basic_trunk_008,attack_damage,increased,3.0,Type.Gadget,,0.0,,0.0,0,-1.0,0,0,,,,0.0,0.0,0.0,0,,0.0,0.0,0.0,,0.0,0,0.0,0
 Saboteur_basic_trunk_008#2,Saboteur_basic_trunk_008,spell_damage,increased,3.0,Type.Gadget,,0.0,,0.0,0,-1.0,0,0,,,,0.0,0.0,0.0,0,,0.0,0.0,0.0,,0.0,0,0.0,0
-Saboteur_basic_trunk_008#3,Saboteur_basic_trunk_008,minion_duration,increased,20.0,Type.Gadget,,0.0,,0.0,0,-1.0,7,0,,,,0.0,0.0,0.0,0,,0.0,0.0,0.0,,0.0,7,0.0,0
+Saboteur_basic_trunk_008#3,Saboteur_basic_trunk_008,minion_health,increased,8.0,Type.Gadget,,0.0,,0.0,0,-1.0,7,0,,,,0.0,0.0,0.0,0,,0.0,0.0,0.0,,0.0,7,0.0,0
 Saboteur_basic_trunk_004#1,Saboteur_basic_trunk_004,evasion,flat,1.0,,,0.0,,0.0,0,-1.0,0,0,,,,0.0,0.0,0.0,0,,0.0,0.0,0.0,,0.0,0,0.0,0
 Saboteur_basic_trunk_011#1,Saboteur_basic_trunk_011,movement_speed,increased,1.0,,,0.0,,0.0,0,-1.0,0,0,,,,0.0,0.0,0.0,0,,0.0,0.0,0.0,,0.0,0,0.0,0
 Saboteur_basic_trunk_011#2,Saboteur_basic_trunk_011,movement_speed,increased,2.0,,class_resource_above,50.0,,0.0,0,-1.0,5,0,,,,0.0,0.0,0.0,0,,0.0,0.0,0.0,,0.0,1,0.0,0
@@ -538,8 +538,8 @@ Saboteur_basic_gadget_stem_001#1,Saboteur_basic_gadget_stem_001,minion_attack_sp
 Saboteur_basic_trap_ql_003#1,Saboteur_basic_trap_ql_003,minion_damage,increased,15.0,Type.Trap,,0.0,,0.0,0,-1.0,0,0,,,,0.0,0.0,0.0,0,,0.0,0.0,0.0,,0.0,0,0.0,0
 Saboteur_basic_trap_ql_003#2,Saboteur_basic_trap_ql_003,trap_arming_seconds_added,flat,1.0,,,0.0,,0.0,0,-1.0,1,0,,,,0.0,0.0,0.0,0,,0.0,0.0,0.0,,0.0,0,0.0,0
 Saboteur_basic_trap_ql_003#3,Saboteur_basic_trap_ql_003,traps_not_set_off_while_arming,flat,1.0,,,0.0,,0.0,0,-1.0,1,0,,,,0.0,0.0,0.0,0,,0.0,0.0,0.0,,0.0,0,0.0,0
-Saboteur_basic_trunk_013#1,Saboteur_basic_trunk_013,cannot_be_targeted_while_moving,flat,1.0,,,0.0,,0.0,0,-1.0,0,0,,,,0.0,0.0,0.0,0,,0.0,0.0,0.0,,0.0,0,0.0,0
-Saboteur_basic_trunk_013#2,Saboteur_basic_trunk_013,cannot_be_targeted_broken_seconds,flat,2.0,,,0.0,,0.0,0,-1.0,0,0,,,,0.0,0.0,0.0,0,,0.0,0.0,0.0,,0.0,0,0.0,0
+Saboteur_basic_trunk_013#1,Saboteur_basic_trunk_013,evasion,flat,15.0,,while_moving,0.0,,0.0,0,-1.0,0,0,,,,0.0,0.0,0.0,0,,0.0,0.0,0.0,,0.0,0,0.0,0
+Saboteur_basic_trunk_013#2,Saboteur_basic_trunk_013,cannot_be_targeted_beyond_metres_while_moving,flat,10.0,,,0.0,,0.0,0,-1.0,0,0,,,,0.0,0.0,0.0,0,,0.0,0.0,0.0,,0.0,0,0.0,0
 Saboteur_basic_trunk_003#1,Saboteur_basic_trunk_003,class_resource,flat,5.0,,,0.0,,0.0,0,-1.0,0,0,,,,0.0,0.0,0.0,0,,0.0,0.0,0.0,,0.0,0,0.0,0
 Saboteur_basic_trunk_003#2,Saboteur_basic_trunk_003,class_resource,increased,10.0,,,0.0,,0.0,0,-1.0,6,0,,,,0.0,0.0,0.0,0,,0.0,0.0,0.0,,0.0,0,0.0,0
 Bulwark_capstone_25#1,Bulwark_capstone_25,,,2.0,,,0.0,,0.0,1,-1.0,0,0,health,block,maximum,0.0,0.0,0.0,0,,0.0,0.25,0.0,,0.0,0,0.0,0
@@ -583,10 +583,9 @@ Saboteur_capstone_100#3,Saboteur_capstone_100,trap_creep_reach_metres,flat,10.0,
 Saboteur_capstone_200#2,Saboteur_capstone_200,,,4.0,,,0.0,,0.0,1,-1.0,0,0,copy_last_trap_at_kill,kill,,0.0,0.0,0.0,0,,0.0,0.0,10.0,,0.0,0,0.0,0
 Saboteur_capstone_200#3,Saboteur_capstone_200,,,10.0,,,0.0,,0.0,3,-1.0,0,0,crossfire,hit_dealt,,0.0,0.0,0.0,0,,0.0,0.0,15.0,,0.0,0,0.0,0
 Saboteur_capstone_50#2,Saboteur_capstone_50,,,200.0,,,0.0,,0.0,2,-1.0,0,0,scrap_mine,gadget_destroyed,,0.0,0.0,0.0,0,,0.0,0.0,3.0,,0.0,0,0.0,0
-Saboteur_capstone_50#3,Saboteur_capstone_50,,,200.0,,,0.0,,0.0,2,-1.0,0,0,scrap_mine,gadget_expired,,0.0,0.0,0.0,0,,0.0,0.0,3.0,,0.0,0,0.0,0
-Saboteur_capstone_50#4,Saboteur_capstone_50,device_wire_reach_metres,flat,10.0,,,0.0,,0.0,3,-1.0,0,0,,,,0.0,0.0,0.0,0,,0.0,0.0,0.0,,0.0,0,0.0,0
-Saboteur_capstone_50#5,Saboteur_capstone_50,device_wire_pin_seconds,flat,1.0,,,0.0,,0.0,3,-1.0,0,0,,,,0.0,0.0,0.0,0,,0.0,0.0,0.0,,0.0,0,0.0,0
-Saboteur_capstone_50#6,Saboteur_capstone_50,device_wire_repin_seconds,flat,4.0,,,0.0,,0.0,3,-1.0,0,0,,,,0.0,0.0,0.0,0,,0.0,0.0,0.0,,0.0,0,0.0,0
+Saboteur_capstone_50#3,Saboteur_capstone_50,device_wire_reach_metres,flat,10.0,,,0.0,,0.0,3,-1.0,0,0,,,,0.0,0.0,0.0,0,,0.0,0.0,0.0,,0.0,0,0.0,0
+Saboteur_capstone_50#4,Saboteur_capstone_50,device_wire_pin_seconds,flat,1.0,,,0.0,,0.0,3,-1.0,0,0,,,,0.0,0.0,0.0,0,,0.0,0.0,0.0,,0.0,0,0.0,0
+Saboteur_capstone_50#5,Saboteur_capstone_50,device_wire_repin_seconds,flat,4.0,,,0.0,,0.0,3,-1.0,0,0,,,,0.0,0.0,0.0,0,,0.0,0.0,0.0,,0.0,0,0.0,0
 Saboteur_capstone_25#3,Saboteur_capstone_25,gadget_follow_within_metres,flat,8.0,,,0.0,,0.0,2,-1.0,0,0,,,,0.0,0.0,0.0,0,,0.0,0.0,0.0,,0.0,0,0.0,0
 Bulwark_keystone_jg_final#1,Bulwark_keystone_jg_final,,,2.0,,,0.0,,0.0,0,-1.0,0,0,titanfall,big_hit_taken,,0.0,0.0,0.0,0,,0.0,30.0,20.0,,0.0,0,0.0,0
 Saboteur_capstone_100#4,Saboteur_capstone_100,gadget_bolt_reach_metres,flat,4.0,,,0.0,,0.0,2,-1.0,0,0,,,,0.0,0.0,0.0,0,,0.0,0.0,0.0,,0.0,0,0.0,0
