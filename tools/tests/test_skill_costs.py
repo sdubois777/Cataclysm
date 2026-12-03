@@ -90,6 +90,10 @@ def test_the_six_ruled_cooldowns_are_kept_and_differ_from_the_method():
     ("Butcher's Bill", "ultimate", 79, 12.0),
     ("Pandemic", "ultimate", 300, 40.0),      # mana held at the 40 s share
     ("Fortress", "ultimate", 150, 20.0),      # no damage of its own: the slot's reference
+    # A spin swings at the press and each 0.5 s after: 7 swings in 3 s (`RepeatsInTheSpin`, plus the press).
+    ("Pyroclasm", "ultimate", 284, 37.9),     # 57.14% x 7 x 2 (3.5 m) + 300% x 2 + its ground, V 1,514
+    ("Annihilator", "ultimate", 262, 35.0),
+    ("Bladestorm", "ultimate", 112, 15.0),
     # TRAPS: the War session's figures.
     ("Proximity Mine", "trap", 8, 0.5),
     ("Gut Wire", "trap", 6, 0.5),
@@ -172,3 +176,9 @@ def test_the_script_fills_an_empty_cell_keeps_a_stated_one_and_refuses_text(work
     book.save(copy)
     with pytest.raises(workbook_script.ApplyError, match="not a number"):
         workbook_script.apply(copy)
+
+
+def test_a_spin_counts_the_swing_at_the_press_and_a_pulse_does_not():
+    spin = skill_costs.value_of("Heavy", "Strike", 100.0, {"Duration": "3", "Interval": "0.5"}, {})
+    pulses = skill_costs.value_of("Heavy", "Aura", 100.0, {"Duration": "3", "Interval": "0.5"}, {})
+    assert (spin, pulses) == (700.0, 600.0)

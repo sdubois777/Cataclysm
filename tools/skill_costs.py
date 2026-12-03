@@ -19,6 +19,7 @@ entry, the research and every judgement; the short form:
 - TRAPS: the five trap rows take the War session's figures, a ruled exception (`TRAP_FIGURES`).
 - JUDGEMENTS ON TOP OF THE RULING, each named where it is applied and recorded in the decisions entry:
   - `Pierce=99` is how a row says "passes through everything"; pierce counts at most `PIERCE_COUNTED_AT_MOST` times.
+  - A Strike-shaped spin counts the swing at the press too: 1 + floor(Duration / Interval), as the game swings.
   - An Ultimate's mana is held to the same share of the reference as its cooldown's highest, 300 mana at 40 s.
   - A strike or projectile that deals no damage (two Support rows that pin or cripple) is priced as a debuff over what
     it lasts, rather than at the 1 mana and 0.5 s a damage rule gives a value of zero.
@@ -153,6 +154,11 @@ def value_of(slot: str, shape: str, damage_percent: float | None, params: dict[s
         hits = 1.0 if states_damage else 0.0
     elif count > 0.0:
         hits = count
+    elif duration > 0.0 and interval > 0.0 and shape == "Strike":
+        # A SPIN SWINGS ONCE AT THE PRESS AND ONCE EACH INTERVAL AFTER: `UCataclysmStrikeSkill::RepeatsInTheSpin`
+        # (CataclysmSkillTemplates.cpp, line 366) is floor(Duration / Interval) with the same hair added. A correction
+        # to the ruled "Duration / Interval", ruled 2026-12-03; it is why Pyroclasm's swing is 400 / 7.
+        hits = 1.0 + math.floor(duration / interval + 1.0e-3)
     elif duration > 0.0 and interval > 0.0:
         hits = duration / interval
     else:

@@ -64,8 +64,9 @@ in play.
 - V = damage percent × hits × A, plus the closing hit (`FinalHitPercent`) × A, plus the ground's damage (damage percent
   × `GroundPercent` / 100 × `GroundDuration` × A for the ground's radius).
 - Damage percent is the row's own, or the slot's when the row states none, as the game reads it.
-- Hits are `Count`, or `Duration` / `Interval`, or 1. A summon, deployable, buff or debuff counts one hit only when it
-  states a damage percent of its own.
+- Hits are `Count`; or, for a Strike-shaped spin, 1 + floor(`Duration` / `Interval`), the swing at the press and one
+  each interval after; or `Duration` / `Interval` for anything else that repeats; or 1. A summon, deployable, buff or
+  debuff counts one hit only when it states a damage percent of its own.
 - A, the area factor: 1.0 up to 1 m, 1.5 up to 3 m, 2.0 up to 6 m, 2.5 beyond. A cone scales the part above 1 by its
   share of a circle. × (1 + 0.25 per pierce). `MaxTargets=1` sets A to 1.
 - × 1.25 when the skill moves, stuns or knocks back what it hits. Damage from ailments is not counted.
@@ -88,13 +89,15 @@ skills with a cooldown above zero (`UCataclysmTriggeredSkill::HeldSkillsToTrigge
 skill spends 10 mana a second at level 100, which is the Heavy Attack's 15 mana every 1.5 s, the rate "What a Skill
 Costs" says regeneration alone affords.
 
-**JUDGEMENTS MADE BY THIS BRANCH ON TOP OF THE RULING**, sent to the coordinating session on 2026-12-03 with the
-figures below. These are this branch's own choices, not read off another game:
+**RULINGS ON TOP OF THE FIRST RULING.** This branch put each of the first six below to the coordinating session on
+2026-12-03 with the figures shown, and the coordinating session ruled each that day. None is read off another game; each
+is a judgement about this game's numbers.
 
 1. **Movement prices its damage at the damage rate, 0.05.** The method was proposed at 0.06, and the ruling moved the
    damage rate to 0.05 without restating movement. This makes Grapple 16 mana and Vanishing Trap 13, one less each than
    the figures quoted in the ruling; the cooldowns, 4.8 s and 4.4 s, are as quoted.
-2. **Rounding**, which the method never stated: as above. Quench is 1.4 s, where the proposal's table showed 1.5.
+2. **Rounding**, which the method never stated: as above. The figures are level 100 figures; the level scaling applies
+   after. Quench is 1.4 s, where the proposal's table showed 1.5.
 3. **`Pierce=99` counts as 4 pierces.** Eight projectiles write 99 to mean "every enemy in its path". Read literally,
    Marrow Lance would be 483 mana and 48 s; counted as 4 it is 38 mana and 3.8 s.
 4. **An Ultimate's mana is held to the same share as its 40 s cooldown**, at most 300. Pandemic and Whirlwind of Steel
@@ -104,9 +107,18 @@ figures below. These are this branch's own choices, not read off another game:
 5. **A strike or projectile with no damage is priced as a debuff.** Grasping Dead (a 2 s pin over 5 m) and Suppressing
    Fire (a 4 s crippling ground over 5 m) are Support rows, whose slot deals 0%, so the damage rule gave them 1 mana and
    0.5 s. As debuffs they are 9 mana and 2 s, and 18 mana and 4 s.
-6. **A timed Aura shape outside the Aura slot is priced as a buff**: Grave Muster, Grave Shroud, Fevered Blood, Coin of
+6. **A spin counts the swing at the press: a correction to the first ruling's "Duration ÷ Interval".** The game swings a
+   Strike-shaped spin once at the press and then `UCataclysmStrikeSkill::RepeatsInTheSpin` more times, which is
+   floor(Duration / Interval) (`CataclysmSkillTemplates.cpp`, line 366). A 3 s spin at 0.5 s swings 7 times, not 6,
+   which is why Pyroclasm's swing is 400 / 7. Pyroclasm becomes 284 mana and 37.9 s (from 262 and 35.0), Annihilator 262
+   and 35.0 (from 241 and 32.1), Bladestorm 112 and 15.0 (from 96 and 12.9). Pandemic swings 7 times and Whirlwind of
+   Steel 9 times; both stay at 300 and 40 s. An Aura's pulses are unchanged: Living Pyre's six pulses already match.
+
+**TWO MORE JUDGEMENTS OF THIS BRANCH'S, not put to a ruling separately:**
+
+7. **A timed Aura shape outside the Aura slot is priced as a buff**: Grave Muster, Grave Shroud, Fevered Blood, Coin of
    Misrule and Aegis of Dawn. An Ultimate's Aura shape (Living Pyre) takes the Ultimate rule.
-7. **An Ultimate with no damage of its own** (Fortress, Unchained Fury, Iron Fortress) takes the slot's reference, 150
+8. **An Ultimate with no damage of its own** (Fortress, Unchained Fury, Iron Fortress) takes the slot's reference, 150
    mana and 20 s.
 
 **WHAT IS KEPT.** Six cooldowns the coordinating session ruled before the method: Cold Blood, Grave Muster, Hemlock,
@@ -126,6 +138,24 @@ ruled the trap figures and this exception, and kept the Heavy-slot traps' 250% d
 - V counts Butcher's Bill's 30 axes and not how quickly they are thrown, which attack speed shortens.
 - A summoning Ultimate's V comes from its damage percent, not from what its minions do.
 - A skill that needs a condition first, such as Touch Off needing a burning enemy, is not discounted.
+
+**NO SKILL COSTS MORE THAN A FULL MANA POOL**, checked 2026-12-03 because the coordinating session made it the condition
+for the 300-mana limit. A cost at level L is the level 100 figure × (50 + 6 × (L − 1)) / 644
+(`UCataclysmSkillSlots::ManaCostAtLevel`), so a 300-mana skill costs 23.3 at level 1. Neither the data nor the design
+document gives a level at which a slot unlocks, so every slot counts from level 1. Against each class's `max_mana` line
+in `game/Data/ClassStats.csv`, at every level from 1 to 100:
+
+| Class | Pool at level 1 / 100 | Largest share of the pool a 300-mana skill takes | With one aura reserving 50, castable from level |
+|---|---|---|---|
+| Ravager | 40 / 436 | 0.69, at level 100 | 29 |
+| Default (the Masochist and every class without its own line) | 50 / 644 | 0.47 | 9 |
+| Saboteur | 60 / 753 | 0.40 | 5 |
+| Necromancer | 70 / 961 | 0.33 | 2 |
+| Ritualist | 90 / 1,278 | 0.26 | 1 |
+
+No skill is above any class's full pool at any level. The last column is information for the owner, not a change: an aura
+reserves a flat 50 at its skill level 1, so a Ravager with one aura on cannot cast Worldbreaker, Whirlwind of Steel or
+Pandemic until level 29.
 
 **WHAT A WHOLE KIT SPENDS.** At the slots' reference figures, pressing all five priced slots on cooldown costs 35.75 mana
 a second. With each skill's own figures, across the 38 weapon kits it is 17.2 to 37.5, 34.1 at the median.
