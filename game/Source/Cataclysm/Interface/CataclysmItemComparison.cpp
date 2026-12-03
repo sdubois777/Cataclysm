@@ -133,12 +133,20 @@ namespace
 	/** The basic attack a set of gear swings and its damage percent, as `BasicHitOf` and `BasicHitOnAFamilyOf` price
 	 *  it; false with no worn weapon that supplies one. */
 	bool ComparisonBasicAttackOf(const UCataclysmEquipmentComponent& Wearing, FName CreationDamageType,
-					   FCataclysmWeaponSkill& OutBasic, float& OutPercent, FString& OutWeaponType)
+					   FName BasicAttackChoice, FCataclysmWeaponSkill& OutBasic, float& OutPercent,
+					   FString& OutWeaponType)
 	{
-		// THE FIRST WORN WEAPON'S, as the player's basic attack is: `UCataclysmWeaponSlotsComponent` takes the first
-		// entry of `WornWeaponTypes` for it.
+		// THE CHOSEN WORN WEAPON'S, OR THE FIRST WORN ONE THAT HAS ONE, as the player's basic attack is since the skills
+		// page item of 2026-12-03: `UCataclysmWeaponSlotsComponent::BasicAttackWeaponFrom` picks for both.
 		const TArray<FString> WeaponTypes = Wearing.WornWeaponTypes();
 		if (WeaponTypes.IsEmpty())
+		{
+			return false;
+		}
+		const UDataTable* BaseTable = UCataclysmItemModifiers::LoadBaseTable();
+		const FString BasicFrom =
+			UCataclysmWeaponSlotsComponent::BasicAttackWeaponFrom(BaseTable, WeaponTypes, BasicAttackChoice);
+		if (BasicFrom.IsEmpty())
 		{
 			return false;
 		}
@@ -149,8 +157,7 @@ namespace
 			UCataclysmEquipmentComponent::CarriedDamageTypesOf(Wearing.WornWeapons(), CreationDamageType),
 			CreationDamageType);
 		OutBasic = UCataclysmWeaponSlotsComponent::BasicAttackCarrying(
-			UCataclysmItemModifiers::LoadBaseTable(), WeaponTypes[0],
-			DamageTypes.IsEmpty() ? FString() : DamageTypes[0]);
+			BaseTable, BasicFrom, DamageTypes.IsEmpty() ? FString() : DamageTypes[0]);
 		if (OutBasic.Slot == ECataclysmAbilitySlot::None)
 		{
 			return false;
@@ -165,18 +172,21 @@ namespace
 				UCataclysmSkillSlots::LoadGeneratedTable(), UCataclysmWeaponSkills::DesignedSlotOf(OutBasic));
 			OutPercent = Numbers.bFound ? Numbers.DamagePercent : 0.0f;
 		}
+		// THE SUB-TYPE STAYS THE FIRST WORN WEAPON'S, as `GetEquippedWeaponType` is: the choice picks the form only.
 		OutWeaponType = WeaponTypes[0];
 		return true;
 	}
 }
 
 float UCataclysmItemComparison::BasicHitOf(const UAbilitySystemComponent* AbilitySystem,
-										   const UCataclysmEquipmentComponent& Wearing, FName CreationDamageType)
+										   const UCataclysmEquipmentComponent& Wearing, FName CreationDamageType,
+										   FName BasicAttackChoice)
 {
 	FCataclysmWeaponSkill Basic;
 	float Percent = 0.0f;
 	FString WeaponType;
-	if (!AbilitySystem || !ComparisonBasicAttackOf(Wearing, CreationDamageType, Basic, Percent, WeaponType))
+	if (!AbilitySystem
+		|| !ComparisonBasicAttackOf(Wearing, CreationDamageType, BasicAttackChoice, Basic, Percent, WeaponType))
 	{
 		return 0.0f;
 	}
@@ -185,12 +195,14 @@ float UCataclysmItemComparison::BasicHitOf(const UAbilitySystemComponent* Abilit
 
 float UCataclysmItemComparison::BasicHitOnAFamilyOf(const UAbilitySystemComponent* AbilitySystem,
 													const UCataclysmEquipmentComponent& Wearing,
-													FName CreationDamageType, FName Family)
+													FName CreationDamageType, FName Family,
+													FName BasicAttackChoice)
 {
 	FCataclysmWeaponSkill Basic;
 	float Percent = 0.0f;
 	FString WeaponType;
-	if (!AbilitySystem || !ComparisonBasicAttackOf(Wearing, CreationDamageType, Basic, Percent, WeaponType))
+	if (!AbilitySystem
+		|| !ComparisonBasicAttackOf(Wearing, CreationDamageType, BasicAttackChoice, Basic, Percent, WeaponType))
 	{
 		return 0.0f;
 	}
@@ -259,13 +271,15 @@ FCataclysmComparisonReading UCataclysmItemComparison::ReadingOf(const TArray<FCa
 		Reading.Figures.Add(UCataclysmCharacterSheetLayout::FigureFor(Stat, Gathered));
 	}
 	const FName Creation = bNumbers ? Numbers.CreationDamageType : FName();
-	Reading.BasicHit = BasicHitOf(Gathered, *Wardrobe, Creation);
+	// THE PLAYER'S CHOSEN BASIC ATTACK WEAPON, read off the live character: the wardrobe belongs to no actor.
+	const FName BasicChoice = UCataclysmWeaponSlotsComponent::BasicAttackChoiceOf(Live.GetOwner());
+	Reading.BasicHit = BasicHitOf(Gathered, *Wardrobe, Creation, BasicChoice);
 
 	// AND THE HIT ON EACH OF THE RUN'S FAMILIES, the coordinating session's ruling of 2026-11-19.
 	Reading.Families = Families ? *Families : RunFamiliesIn(&Live);
 	for (const FName Family : Reading.Families)
 	{
-		Reading.FamilyHits.Add(BasicHitOnAFamilyOf(Gathered, *Wardrobe, Creation, Family));
+		Reading.FamilyHits.Add(BasicHitOnAFamilyOf(Gathered, *Wardrobe, Creation, Family, BasicChoice));
 	}
 	Reading.bRead = true;
 	return Reading;

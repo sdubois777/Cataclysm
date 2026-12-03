@@ -890,6 +890,48 @@ public:
 							 const UDataTable* Table, int32& OutRefused);
 
 	// ----------------------------------------------------------------------
+	// Which held weapon gives the basic attack. The skills page item of 2026-12-03.
+	// ----------------------------------------------------------------------
+
+	/**
+	 * The weapon TYPE the player chose to give the basic attack, or None for no choice. The skills page's Basic column.
+	 *
+	 * A TYPE AND NOT A HAND, so it means the same weapon whichever hand it is in. KEPT WHEN THAT WEAPON COMES OFF, as a
+	 * skill choice is (Q5 of 2026-10-25): the fill falls back to the first held weapon that has a basic attack
+	 * (`UCataclysmWeaponSlotsComponent::BasicAttackWeaponFrom`) and wearing the weapon again brings it back.
+	 *
+	 * THE FORM ONLY (ruling 3, option A): the chosen weapon's shape, name and tags. The damage and the swing speed stay
+	 * the blend of every held weapon. SAVED with the character (`UCataclysmCharacterSave::BasicAttackWeaponType`,
+	 * record version 19).
+	 */
+	FName GetBasicAttackWeaponType() const { return BasicAttackWeaponType; }
+
+	/**
+	 * FOR A SAVE RESTORE AND A TEST: sets the choice as data. Says nothing, saves nothing and fills nothing; a restore's
+	 * one announcement fills the keys from it, as `RestoreSkillChoices`' choices are.
+	 */
+	void SetBasicAttackWeaponType(FName WeaponType) { BasicAttackWeaponType = WeaponType; }
+
+	/**
+	 * The player choosing which held weapon gives the basic attack, from the skills page's Basic column: recorded, the
+	 * keys filled again at once, a PLAY LOOP line and a write of the character record
+	 * (`ECataclysmSaveTrigger::CharacterBuildChanged`), as `ChooseSkill` does.
+	 *
+	 * REFUSED, WITH `OutReason` and saying and saving nothing, for what `RefusalForBasicAttackWeapon` refuses.
+	 */
+	bool ChooseBasicAttackWeapon(FName WeaponType, FString& OutReason);
+
+	/**
+	 * Why `WeaponType` may not give the basic attack, in one sentence, or empty when it may: no weapon named, a type
+	 * not held now, a type with no basic attack (the Shield). A static, so the screen can ask it of any held set.
+	 *
+	 * @param BaseTable  the Item Bases table, for which types have a basic attack
+	 * @param WornTypes  the weapon types held now, as `UCataclysmWeaponSlotsComponent::GetWornWeaponTypes` gives them
+	 */
+	static FString RefusalForBasicAttackWeapon(FName WeaponType, const UDataTable* BaseTable,
+											   const TArray<FString>& WornTypes);
+
+	// ----------------------------------------------------------------------
 	// Skill levels. Issue #2764, ruled 2026-11-19: a skill levels as it is used. `UCataclysmSkillLevels` holds the
 	// numbers; this holds each skill's total experience, by skill row, and nothing else, so a level can never disagree
 	// with the experience it comes from.
@@ -1202,6 +1244,13 @@ protected:
 	 */
 	UPROPERTY(Replicated, VisibleAnywhere, Category = "Cataclysm|Skills")
 	TArray<FCataclysmSkillChoice> RememberedDefaults;
+
+	/**
+	 * See `GetBasicAttackWeaponType`. Written by `ChooseBasicAttackWeapon` and `SetBasicAttackWeaponType`, and by nothing
+	 * else. REPLICATED, as `SkillAssignment` is, because a client's fill reads it.
+	 */
+	UPROPERTY(Replicated, VisibleAnywhere, Category = "Cataclysm|Skills")
+	FName BasicAttackWeaponType;
 
 	/** See `GetSkillExperience`. Issue #2764. Written by `GrantSkillExperience`, `RestoreSkillExperience` and
 	 *  `SetSkillExperience`, and by nothing else. */

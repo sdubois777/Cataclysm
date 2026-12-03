@@ -1,5 +1,5 @@
 {
-	"SchemaVersion": 18,
+	"SchemaVersion": 19,
 	"CharacterId": "5C0B1A4E5B7F4D2E9A3C6F81D24E7B03",
 	"CharacterName": "Vesper",
 	"Partition": {
@@ -352,6 +352,7 @@
 			"SkillRow": "War_Greatsword_Special"
 		}
 	],
+	"BasicAttackWeaponType": "Greatsword",
 	"SkillExperience": [
 		{
 			"SkillRow": "War_Greatsword_Heavy",

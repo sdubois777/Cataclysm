@@ -218,7 +218,9 @@ namespace CataclysmSaveRecordTest
 			// THIS LIST IS THE CURRENT SHAPE OF EACH RECORD, and an out-of-date
 			// file here would leave the completeness check below comparing a
 			// record against a fixture that no longer describes it. Issue #50.
-			// CHARACTER IS AT v18 SINCE 2026-11-25, when a Solo Self-Found character came to count the
+			// CHARACTER IS AT v19 SINCE 2026-12-03, when a character came to keep which held weapon gives the
+			// basic attack (the skills page item).
+			// CHARACTER WAS AT v18 FROM 2026-11-25, when a Solo Self-Found character came to count the
 			// tier 1 gold it spends at the forge, which Treasury Synergy reads (#47 slice F6a);
 			// Character_v17.json is a migration input now.
 			// CHARACTER WAS AT v17 FROM 2026-11-24, when a character came to keep what each skill key
@@ -233,7 +235,7 @@ namespace CataclysmSaveRecordTest
 			// hold a gem (issue #46), and at v12 from 2026-11-21, when its allocations came to
 			// hold Imperial Prowess's extra option (slice 8). The older files were deleted with
 			// the save migrations on 2026-11-27 (issue #2928 slice 12).
-			{ UCataclysmCharacterSave::StaticClass(), TEXT("Character_v18.json") },
+			{ UCataclysmCharacterSave::StaticClass(), TEXT("Character_v19.json") },
 			{ UCataclysmRunSave::StaticClass(),       TEXT("Run_v23.json") },
 		};
 	}
@@ -680,7 +682,7 @@ bool FCataclysmSaveCharacterFixtureReadsCorrectly::RunTest(const FString&)
 {
 	FString Text;
 	FString Reason;
-	if (!CataclysmSaveFixtures::Read(TEXT("Character_v18.json"), Text, Reason))
+	if (!CataclysmSaveFixtures::Read(TEXT("Character_v19.json"), Text, Reason))
 	{
 		AddError(Reason);
 		return false;
@@ -693,12 +695,12 @@ bool FCataclysmSaveCharacterFixtureReadsCorrectly::RunTest(const FString&)
 
 	if (Read == nullptr)
 	{
-		AddError(FString::Printf(TEXT("Character_v18.json would not load: %s -- %s"),
+		AddError(FString::Printf(TEXT("Character_v19.json would not load: %s -- %s"),
 			FCataclysmSaveStorage::Describe(Result), *Message));
 		return false;
 	}
 
-	// THE CURRENT VERSION SINCE `Character_v18.json` BECAME THE COMMITTED FILE (#47 slice F6a); it was 17 from issue #837 slice 1, 16 from issue #2849, 15 from issue #2848, 14 from issue #2741 slice 9, 13 from issue #46,
+	// THE CURRENT VERSION SINCE `Character_v19.json` BECAME THE COMMITTED FILE (the skills page item of 2026-12-03); it was 18 from #47 slice F6a, 17 from issue #837 slice 1, 16 from issue #2849, 15 from issue #2848, 14 from issue #2741 slice 9, 13 from issue #46,
 	// the gems window, 12 from issue #2741 slice 8, 11 from issue #2741 slice 6e, 10 from issue #2764, 9 from issue #2741 slice 1c, 8 until then. Read from the record rather
 	// than written here, because gems slice G2 also moves the character record and the second to merge renumbers.
 	TestEqual(TEXT("it says it is the current version"), Read->SchemaVersion, UCataclysmCharacterSave::SchemaVersionNow);
@@ -707,6 +709,9 @@ bool FCataclysmSaveCharacterFixtureReadsCorrectly::RunTest(const FString&)
 		CataclysmSaveFixtures::CommittedCharacterOrderSeed);
 	// TRUE AND NOT FALSE, the default, so a mark that was not read cannot pass. Issue #2688.
 	TestTrue(TEXT("the Consumption mark in the file"), Read->bMarkedByConsumption);
+	// THE BASIC ATTACK'S WEAPON, VERSION 19, a type and not None, the default, so a field that was not read cannot pass.
+	// The skills page item of 2026-12-03.
+	TestEqual(TEXT("the basic attack's weapon in the file"), Read->BasicAttackWeaponType, FName(TEXT("Greatsword")));
 	// AND THE BUILD CAPTURED AT THE CROSSING, VERSION 6, read back field by field with values the record's own fields
 	// do not hold (level 41 and not 42, Ferocity 9 and not 10, the Heavy key and not the Ultimate), so a build read
 	// from the record's fields instead of its own cannot pass. Issue #2688.
@@ -1237,7 +1242,7 @@ bool FCataclysmSaveCharacterFixtureKeepsWornGear::RunTest(const FString&)
 {
 	FString Text;
 	FString Reason;
-	if (!CataclysmSaveFixtures::Read(TEXT("Character_v18.json"), Text, Reason))
+	if (!CataclysmSaveFixtures::Read(TEXT("Character_v19.json"), Text, Reason))
 	{
 		AddError(Reason);
 		return false;
@@ -1249,7 +1254,7 @@ bool FCataclysmSaveCharacterFixtureKeepsWornGear::RunTest(const FString&)
 		Text, UCataclysmCharacterSave::StaticClass(), GetTransientPackage(), Result, Message));
 	if (Read == nullptr)
 	{
-		AddError(FString::Printf(TEXT("Character_v18.json would not load: %s -- %s"),
+		AddError(FString::Printf(TEXT("Character_v19.json would not load: %s -- %s"),
 			FCataclysmSaveStorage::Describe(Result), *Message));
 		return false;
 	}

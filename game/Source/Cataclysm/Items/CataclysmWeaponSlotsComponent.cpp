@@ -25,6 +25,42 @@ UCataclysmWeaponSlotsComponent::UCataclysmWeaponSlotsComponent()
 	DamageTypes.Add(TEXT("Demonic"));
 }
 
+FString UCataclysmWeaponSlotsComponent::BasicAttackWeaponFrom(const UDataTable* BaseTable,
+																const TArray<FString>& WornTypes, FName ChosenType)
+{
+	// THE CHOICE FIRST, WHILE IT IS WORN AND SWINGS. A choice that is not worn falls through to the default and is not
+	// forgotten: the player state keeps it, so wearing that weapon again brings its basic attack back.
+	if (!ChosenType.IsNone())
+	{
+		for (const FString& WeaponType : WornTypes)
+		{
+			if (WeaponType.Equals(ChosenType.ToString(), ESearchCase::IgnoreCase)
+				&& UCataclysmWeaponSkills::BasicAttackFor(BaseTable, WeaponType).Slot != ECataclysmAbilitySlot::None)
+			{
+				return WeaponType;
+			}
+		}
+	}
+
+	// THE FIRST WORN WEAPON THAT HAS ONE, ruling 4: a Shield has none, so a Shield in hand 1 and a Sword in hand 2
+	// swing the Sword rather than nothing.
+	for (const FString& WeaponType : WornTypes)
+	{
+		if (UCataclysmWeaponSkills::BasicAttackFor(BaseTable, WeaponType).Slot != ECataclysmAbilitySlot::None)
+		{
+			return WeaponType;
+		}
+	}
+	return FString();
+}
+
+FName UCataclysmWeaponSlotsComponent::BasicAttackChoiceOf(const AActor* Owner)
+{
+	const UCataclysmWeaponSlotsComponent* Slots =
+		Owner ? Owner->FindComponentByClass<UCataclysmWeaponSlotsComponent>() : nullptr;
+	return Slots ? Slots->GetBasicAttackChoice() : NAME_None;
+}
+
 FCataclysmWeaponSkill UCataclysmWeaponSlotsComponent::BasicAttackCarrying(const UDataTable* BaseTable,
 																		   const FString& WeaponType,
 																		   const FString& DamageType)
@@ -333,7 +369,12 @@ int32 UCataclysmWeaponSlotsComponent::FillSlotsFromWeaponTypes(
 
 	// THE ELEMENT TAG IS ADDED IN `BasicAttackCarrying`, which says why, so the tooltip's comparison (issue #832)
 	// prices a basic attack with the tags this one is granted with.
-	const FCataclysmWeaponSkill Basic = BasicAttackCarrying(ItemBaseTable, EquippedWeaponType, GetDamageType());
+	//
+	// FROM THE CHOSEN WEAPON, OR THE FIRST WORN ONE THAT HAS A BASIC ATTACK (`BasicAttackWeaponFrom`), since the skills
+	// page item of 2026-12-03. Not from `EquippedWeaponType`, which stays the first worn type for the sub-type and the
+	// hands. Only the form comes from here: the damage and swing speed are every worn weapon's, gathered elsewhere.
+	BasicAttackWeaponType = BasicAttackWeaponFrom(ItemBaseTable, WornWeaponTypes, BasicAttackChoice);
+	const FCataclysmWeaponSkill Basic = BasicAttackCarrying(ItemBaseTable, BasicAttackWeaponType, GetDamageType());
 	if (Basic.Slot != ECataclysmAbilitySlot::None)
 	{
 		AvailableSkills.Add(Basic);
@@ -535,6 +576,7 @@ void UCataclysmWeaponSlotsComponent::UnequipWeapon()
 
 	AvailableSkills.Reset();
 	EquippedWeaponType.Reset();
+	BasicAttackWeaponType.Reset();
 	// AND THE POOL AND THE WEAPON TYPES IT CAME FROM, issue #837 layer 2. The damage types stay: they are what the
 	// worn weapons carry, which the next fill is handed, and not something a weapon coming off takes away here.
 	WornWeaponTypes.Reset();

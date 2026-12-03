@@ -12,15 +12,16 @@
 #include "Components/Button.h"
 #include "Components/PanelWidget.h"
 #include "Components/TextBlock.h"
+#include "Components/VerticalBox.h"
 #include "Data/CataclysmDataRows.h"
 #include "Engine/DataTable.h"
 #include "Interface/CataclysmChoiceButton.h"
 #include "Interface/CataclysmSkillBar.h"
 #include "Items/CataclysmEquipmentComponent.h"
+#include "Items/CataclysmItem.h"
 #include "Items/CataclysmWeaponSlotsComponent.h"
 #include "Player/CataclysmPlayerState.h"
 
-const TCHAR* UCataclysmSkillAssignmentWidget::BasicAttackLine = TEXT("Basic attack: from the weapon");
 const TCHAR* UCataclysmSkillAssignmentWidget::NoSlotSelectedRefusal = TEXT("Click a slot first, then a skill.");
 const TCHAR* UCataclysmSkillAssignmentWidget::NotBuiltYetMark = TEXT(", not built yet");
 const TCHAR* UCataclysmSkillAssignmentWidget::ClearLabelText = TEXT("Clear the slot");
@@ -35,6 +36,61 @@ namespace
 	{
 		return Skill.Name.IsEmpty() ? Skill.RowName.ToString() : Skill.Name;
 	}
+}
+
+FString UCataclysmSkillAssignmentWidget::BasicAttackLineFor(const FString& WeaponType)
+{
+	return WeaponType.IsEmpty() ? FString(TEXT("Basic attack: none"))
+								: FString::Printf(TEXT("Basic attack: from the %s"), *WeaponType);
+}
+
+const TArray<ECataclysmAbilitySlot>& UCataclysmSkillAssignmentWidget::ColumnOrder()
+{
+	// THE OWNER'S ORDER, AND SUPPORT LAST: their list was "Basic, Heavy, Special, Aura, Ultimate, Movement", which left
+	// Support out, and it was ruled on 2026-12-03 to go at the end rather than be left off a page that must show every
+	// skill.
+	static const TArray<ECataclysmAbilitySlot> Order = {
+		ECataclysmAbilitySlot::BasicAttack, ECataclysmAbilitySlot::Heavy,   ECataclysmAbilitySlot::Special,
+		ECataclysmAbilitySlot::Aura,        ECataclysmAbilitySlot::Ultimate, ECataclysmAbilitySlot::Movement,
+		ECataclysmAbilitySlot::Support,
+	};
+	return Order;
+}
+
+TArray<FCataclysmSkillScreenColumn> UCataclysmSkillAssignmentWidget::ColumnsFor(
+	const TArray<FCataclysmWeaponSkill>& Pool, const TArray<FCataclysmWeaponSkill>& BasicAttacks)
+{
+	TArray<FCataclysmSkillScreenColumn> Columns;
+	for (const ECataclysmAbilitySlot Slot : ColumnOrder())
+	{
+		Columns.AddDefaulted_GetRef().Slot = Slot;
+	}
+
+	// BY THE SLOT A SKILL WAS MADE FOR AND NOT THE KEY IT SITS ON: a skill moved to another key keeps its slot's rules
+	// (layer 3's O1), and the page is where the player looks for it by kind.
+	auto Place = [&Columns](const FCataclysmWeaponSkill& Skill)
+	{
+		const ECataclysmAbilitySlot Designed = UCataclysmWeaponSkills::DesignedSlotOf(Skill);
+		if (FCataclysmSkillScreenColumn* Column = Columns.FindByPredicate(
+				[Designed](const FCataclysmSkillScreenColumn& Each) { return Each.Slot == Designed; }))
+		{
+			Column->Skills.Add(Skill);
+		}
+	};
+	for (const FCataclysmWeaponSkill& Basic : BasicAttacks)
+	{
+		Place(Basic);
+	}
+	for (const FCataclysmWeaponSkill& Skill : Pool)
+	{
+		// THE BASIC COLUMN IS THE HELD WEAPONS' AND NOTHING ELSE'S: a pool entry made for the basic key, which the
+		// matrix does not make today, would be a second button for one weapon.
+		if (UCataclysmWeaponSkills::DesignedSlotOf(Skill) != ECataclysmAbilitySlot::BasicAttack)
+		{
+			Place(Skill);
+		}
+	}
+	return Columns;
 }
 
 FString FCataclysmSkillScreenRow::AsLine() const
@@ -119,15 +175,39 @@ void UCataclysmSkillAssignmentWidget::ReadModel()
 {
 	ShownRows.Reset();
 	ShownPool.Reset();
+	ShownColumns.Reset();
+	ShownBasicFrom.Reset();
 
 	const ACataclysmPlayerState* State = ShownState();
 	const UCataclysmWeaponSlotsComponent* Slots = ShownWeaponSlots();
 	const TArray<FCataclysmSkillChoice> Choices =
 		State ? State->GetSkillAssignment() : TArray<FCataclysmSkillChoice>();
+	TArray<FCataclysmWeaponSkill> BasicAttacks;
 	if (Slots)
 	{
 		ShownPool = Slots->GetSkillPool();
+		ShownBasicFrom = Slots->GetBasicAttackWeaponType();
+
+		// ONE BASIC ATTACK PER HELD WEAPON TYPE THAT HAS ONE, in slot order: two Daggers are one choice, because the
+		// choice is a type, and a Shield has none. With the element it is granted with, as the slots grant it.
+		const UDataTable* BaseTable = UCataclysmItemModifiers::LoadBaseTable();
+		TSet<FString> Seen;
+		for (const FString& WeaponType : Slots->GetWornWeaponTypes())
+		{
+			if (Seen.Contains(WeaponType.ToLower()))
+			{
+				continue;
+			}
+			Seen.Add(WeaponType.ToLower());
+			const FCataclysmWeaponSkill Basic =
+				UCataclysmWeaponSlotsComponent::BasicAttackCarrying(BaseTable, WeaponType, Slots->GetDamageType());
+			if (Basic.Slot != ECataclysmAbilitySlot::None)
+			{
+				BasicAttacks.Add(Basic);
+			}
+		}
 	}
+	ShownColumns = ColumnsFor(ShownPool, BasicAttacks);
 
 	// THE SIX KEYS IN THE SKILL BAR'S ORDER, so the screen and the bar read alike (ruled Q8). The basic attack is not
 	// one of them: it comes from the weapon and cannot be chosen (layer 3's O2).
@@ -164,7 +244,7 @@ void UCataclysmSkillAssignmentWidget::RedrawPanels()
 	{
 		SlotBox->ClearChildren();
 		SlotButtons.Reset();
-		AddLine(BasicAttackLine, LineColour);
+		AddLine(BasicAttackLineFor(ShownBasicFrom), LineColour);
 		for (const FCataclysmSkillScreenRow& Row : ShownRows)
 		{
 			if (UCataclysmChoiceButton* Button =
@@ -182,38 +262,65 @@ void UCataclysmSkillAssignmentWidget::RedrawPanels()
 		}
 	}
 
+	// ONE COLUMN PER SLOT, its heading and then its skills (the skills page item of 2026-12-03). The Basic column's
+	// buttons choose the weapon the basic attack comes from; every other column's put a skill on the selected key.
 	if (PoolBox)
 	{
 		PoolBox->ClearChildren();
 		PoolButtons.Reset();
-		for (const FCataclysmWeaponSkill& Skill : ShownPool)
+		for (const FCataclysmSkillScreenColumn& Column : ShownColumns)
 		{
-			if (UCataclysmChoiceButton* Button =
-					ButtonClass ? CreateWidget<UCataclysmChoiceButton>(this, ButtonClass) : nullptr)
+			UVerticalBox* Box = NewObject<UVerticalBox>(this);
+			if (!Box)
 			{
-				Button->OnChoiceClicked.AddDynamic(this, &UCataclysmSkillAssignmentWidget::HandleSkillClicked);
-				Button->OnChoiceHovered.AddDynamic(this, &UCataclysmSkillAssignmentWidget::HandleSkillHovered);
-				DescribePoolButton(*Button, Skill);
-				PoolBox->AddChild(Button);
+				continue;
+			}
+			Box->AddChild(MakeLine(ACataclysmPlayerState::SkillSlotName(Column.Slot), LineColour));
+			const bool bBasic = Column.Slot == ECataclysmAbilitySlot::BasicAttack;
+			for (const FCataclysmWeaponSkill& Skill : Column.Skills)
+			{
+				UCataclysmChoiceButton* Button =
+					ButtonClass ? CreateWidget<UCataclysmChoiceButton>(this, ButtonClass) : nullptr;
+				if (!Button)
+				{
+					continue;
+				}
+				if (bBasic)
+				{
+					Button->OnChoiceClicked.AddDynamic(this, &UCataclysmSkillAssignmentWidget::HandleBasicClicked);
+					DescribeBasicButton(*Button, Skill);
+				}
+				else
+				{
+					Button->OnChoiceClicked.AddDynamic(this, &UCataclysmSkillAssignmentWidget::HandleSkillClicked);
+					Button->OnChoiceHovered.AddDynamic(this, &UCataclysmSkillAssignmentWidget::HandleSkillHovered);
+					DescribePoolButton(*Button, Skill);
+				}
+				Box->AddChild(Button);
 				PoolButtons.Add(Button);
 			}
+			PoolBox->AddChild(Box);
 		}
 	}
 }
 
 void UCataclysmSkillAssignmentWidget::AddLine(const FString& Text, const FSlateColor& Colour)
 {
-	UTextBlock* Line = SlotBox ? NewObject<UTextBlock>(this) : nullptr;
-	if (!Line)
+	if (SlotBox)
 	{
-		return;
+		SlotBox->AddChild(MakeLine(Text, Colour));
 	}
+}
+
+UTextBlock* UCataclysmSkillAssignmentWidget::MakeLine(const FString& Text, const FSlateColor& Colour)
+{
+	UTextBlock* Line = NewObject<UTextBlock>(this);
 	Line->SetText(FText::FromString(Text));
 	FSlateFontInfo Font = Line->GetFont();
 	Font.Size = LineFontSize;
 	Line->SetFont(Font);
 	Line->SetColorAndOpacity(Colour);
-	SlotBox->AddChild(Line);
+	return Line;
 }
 
 void UCataclysmSkillAssignmentWidget::WriteLabels()
@@ -298,6 +405,30 @@ bool UCataclysmSkillAssignmentWidget::PickSkill(FName SkillRow)
 	return true;
 }
 
+bool UCataclysmSkillAssignmentWidget::PickBasicAttack(FName WeaponType)
+{
+	ACataclysmPlayerState* State = ShownState();
+	if (!State)
+	{
+		LastRefusal = TEXT("There is no character to choose a basic attack for.");
+		WriteLabels();
+		return false;
+	}
+
+	// NO KEY NEED BE SELECTED: the basic attack has one key, and the choice is of the weapon. The player state decides
+	// and says why not, as for a skill.
+	FString Reason;
+	if (!State->ChooseBasicAttackWeapon(WeaponType, Reason))
+	{
+		LastRefusal = Reason;
+		WriteLabels();
+		return false;
+	}
+	LastRefusal.Reset();
+	Refresh();
+	return true;
+}
+
 bool UCataclysmSkillAssignmentWidget::ClearSelectedSlot()
 {
 	ACataclysmPlayerState* State = ShownState();
@@ -347,6 +478,11 @@ void UCataclysmSkillAssignmentWidget::HandleClearClicked()
 	ClearSelectedSlot();
 }
 
+void UCataclysmSkillAssignmentWidget::HandleBasicClicked(FName Value)
+{
+	PickBasicAttack(Value);
+}
+
 // ---------------------------------------------------------------------------
 // What a button says
 // ---------------------------------------------------------------------------
@@ -386,6 +522,17 @@ void UCataclysmSkillAssignmentWidget::DescribePoolButton(UCataclysmChoiceButton&
 	Button.SetToolTipText(FText::FromString(ToolTipFor(Skill, OnKey, Holder)));
 }
 
+void UCataclysmSkillAssignmentWidget::DescribeBasicButton(UCataclysmChoiceButton& Button,
+															  const FCataclysmWeaponSkill& Basic) const
+{
+	// THE WEAPON'S NAME FIRST, because every basic attack is called "Basic Attack": "Crossbow: Basic Attack, in use".
+	const bool bInUse = Basic.WeaponType.Equals(ShownBasicFrom, ESearchCase::IgnoreCase);
+	const FString Label = FString::Printf(TEXT("%s: %s%s"), *Basic.WeaponType, *SkillScreenName(Basic),
+										  bInUse ? TEXT(", in use") : TEXT(""));
+	Button.SetChoice(FName(*Basic.WeaponType), FText::FromString(Label), /*bInChosen=*/bInUse, /*bInAvailable=*/true);
+	Button.SetToolTipText(FText::FromString(ToolTipFor(Basic, ECataclysmAbilitySlot::None)));
+}
+
 void UCataclysmSkillAssignmentWidget::DescribeButtonForTests(UCataclysmChoiceButton& Button, FName Value,
 															 bool bIsSlot)
 {
@@ -403,6 +550,16 @@ void UCataclysmSkillAssignmentWidget::DescribeButtonForTests(UCataclysmChoiceBut
 			ShownPool.FindByPredicate([Value](const FCataclysmWeaponSkill& Each) { return Each.RowName == Value; }))
 	{
 		DescribePoolButton(Button, *Skill);
+		return;
+	}
+	// A BASIC ATTACK, BY ITS WEAPON TYPE: the Basic column's buttons carry the type, and a basic attack has no row.
+	const FCataclysmSkillScreenColumn* Basic = ShownColumns.FindByPredicate(
+		[](const FCataclysmSkillScreenColumn& Each) { return Each.Slot == ECataclysmAbilitySlot::BasicAttack; });
+	const FCataclysmWeaponSkill* Held = Basic ? Basic->Skills.FindByPredicate([Value](const FCataclysmWeaponSkill& Each)
+		{ return Each.WeaponType.Equals(Value.ToString(), ESearchCase::IgnoreCase); }) : nullptr;
+	if (Held)
+	{
+		DescribeBasicButton(Button, *Held);
 	}
 }
 

@@ -230,6 +230,12 @@ struct CATACLYSM_API FCataclysmPlayLoopLog
 	static FString SkillChosenLine(const FString& Skill, const FString& Slot);
 
 	/**
+	 * The basic attack's weapon chosen: "the basic attack now comes from the Crossbow". Said by
+	 * `ACataclysmPlayerState::ChooseBasicAttackWeapon`, which the skills page's Basic column calls; never by a load.
+	 */
+	static FString BasicAttackChosenLine(const FString& WeaponType);
+
+	/**
 	 * A key's choice forgotten: "forgot the Heavy slot's skill choice: it shows its default again". Said by
 	 * `ACataclysmPlayerState::ForgetSkillChoice`.
 	 */
