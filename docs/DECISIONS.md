@@ -2533,10 +2533,15 @@ column); `CataclysmEnemyScore.h` and `.cpp` (`DungeonScoreWeightForStep`); `Cata
 
 ### SAID FIRST
 
-- **NOT BUILT OR RUN IN UNREAL.** Written without the build machine. The four new automation tests and every changed
-  one have not run; their window is registered with the coordinating session.
-- **`tools/tests/test_datatable_assets_are_current.py` FAILS until the window's editor rebuilds `DT_EnemyRarities` and
-  `DT_EnemyDrops`**, because two CSVs changed. That is the only Python failure this branch expects.
+- **BUILT AND RUN IN UNREAL ON dd234ef57, 2026-12-03.** This entry was written without the build machine and said so;
+  that is no longer true. The editor rebuilt `DT_EnemyRarities` and `DT_EnemyDrops` from their changed CSVs in
+  a16494bfc, so `tools/tests/test_datatable_assets_are_current.py` passes. Two stops came first: the guaranteed drops'
+  test built its game mode without beginning play, so nothing heard the boss die (fixed in that test, 78f37e099), and
+  four tests asked for a floor by hand or compared with the same seed without sections (f3e90e89d, and ruling 11
+  restated in the entry below). The window on dd234ef57: the thirteen dungeon, boss, drop and rarity groups 1011
+  performed, 0 failed; the whole suite 6366 performed, 0 failed, 67 partly skipped, 920 test saves written and deleted,
+  0 left behind, no package unloadable; Python 10662 tests, 0 failures. This entry's two guard proofs, the placed Boss
+  rolling its rung and the count one rung below set to 2, each PROVED (9 performed, 0 failed with the code restored).
 - **THE WORKBOOK IS A BINARY GIT CANNOT MERGE.** This branch's edit to it is six Gem Drops cells, recorded as data in
   `tools/reapply_gem_rate_workbook.py`. Whichever branch merges after another that also wrote the workbook takes
   `development`'s workbook whole and re-runs that script on it, rather than taking either side.
@@ -2628,14 +2633,18 @@ changed; `docs/Cataclysm_GDD_v2.md` (What a Floor Is); `tools/tests/test_floor_e
 
 ### SAID FIRST
 
-- **NOT BUILT OR RUN IN UNREAL.** Written without the build machine. Every figure about the generator below is from a
-  Python copy of the Halls generator (`RollShape`, `GenCarveHalls`, the prune and the placement), written from the C++ for
-  #3036 and not compared with the game's floors cell by cell. Caverns were not copied.
+- **BUILT AND RUN IN UNREAL ON dd234ef57, 2026-12-03**, after this entry was written without the build machine; the
+  window's figures are in the entry above. This entry's two guard proofs PROVED: no boss room (3 named failures; 65
+  performed, 0 failed with the code restored) and the stairs band and the caverns draw broken together (2; 50 and 0).
+  **Every figure about the generator below is still from a Python copy of the Halls generator** (`RollShape`,
+  `GenCarveHalls`, the prune and the placement), written from the C++ for #3036 and not compared with the game's floors
+  cell by cell. Caverns were not copied.
 - **THE BOSS ROOM'S SIZE AND DOORWAY WERE RULED BY THE COORDINATING SESSION**, 2026-12-02, as its judgement: "10 to 12
   cells square with a 3-cell doorway facing the entrance's side", after a genre check that was to adjust it if it said
   otherwise. It said nothing either way: see GENRE CHECK. In one place: `BossRoomLeastSide`, `BossRoomMostSide`,
   `BossRoomDoorwayCells`.
-- **The rarity of the boss, the sealed stairs and the guaranteed drops are #3047's other half**, a later branch.
+- **The sealed stairs are #3047's other half (B-2)**, a later branch. The rarity of the boss and the guaranteed drops
+  were planned for that half too when this entry was written, and are built on this branch in the entry above (B-1).
 
 ### THE RULINGS
 
