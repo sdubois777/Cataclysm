@@ -409,10 +409,13 @@ CATACLYSM_TEST(FCataclysmWeaponSwapRedrawsTest,
 				// THE COMPONENT CHOOSES THE SLOT AND TELLS YOU WHICH. `Equip`'s
 				// fourth parameter is an OUTPUT, not a request: it takes the
 				// first free candidate slot, and `EquipInto` is the one that
-				// takes a slot you name. That matters here, because a
-				// two-handed weapon occupies Weapon1 and leaves Weapon2 reading
-				// as empty, so a one-handed weapon swapped in over it lands in
-				// **Weapon2**, with Weapon1 empty.
+				// takes a slot you name. That matters here: a two-handed
+				// weapon occupies Weapon1 and leaves Weapon2 reading as empty.
+				// Until 2026-12-03 a one-handed weapon swapped in over it
+				// landed in Weapon2, with Weapon1 empty; since then it lands in
+				// **Weapon1**, the hand the two-hander empties
+				// (docs/DECISIONS.md, "A new character carries only the weapon it chose"). This test reads the slot back
+				// from `SwappedInto` rather than assuming either.
 				//
 				// THE SLOT IS MEANINGLESS BY DESIGN, AND THE DRAWING FOLLOWS THE
 				// ONE WEAPON WORN. UCataclysmEquipmentComponent says so where it
@@ -630,17 +633,22 @@ namespace CataclysmWeaponMeshTest
 			&& Equipment->SlotIsEmpty(ECataclysmGearSlot::Weapon2));
 	}
 
-	/** A sword put on with `Equip` over a greatsword, as a player does. `Equip`
-	 *  leaves it in Weapon2 with Weapon1 empty, and that is measured, not assumed.
-	 *  One set-up check. */
+	/** A sword placed on the hand-2 box of the paper doll over a greatsword, as a
+	 *  player does with `UCataclysmWearing::WearHeldInto`. The greatsword comes off
+	 *  and the sword is left in Weapon2 with Weapon1 empty, and that is measured,
+	 *  not assumed. One set-up check.
+	 *
+	 *  NAMES Weapon2 SINCE 2026-12-03. `Equip` with no slot named now puts the sword
+	 *  in Weapon1, the hand the greatsword empties (docs/DECISIONS.md, "A new character carries only the weapon it chose"); a weapon placed on
+	 *  the hand-2 box is how a lone weapon reaches Weapon2 now. */
 	bool WearSwordOverGreatsword(FAutomationTestBase& Test, UCataclysmEquipmentComponent* Equipment)
 	{
 		FCataclysmItem Removed;
 		FCataclysmItem AlsoRemoved;
 		ECataclysmGearSlot Slot = ECataclysmGearSlot::Count;
 		Equipment->Equip(Plain(TwoHandedBase), Removed, AlsoRemoved, Slot);
-		Equipment->Equip(Plain(OneHandedBase), Removed, AlsoRemoved, Slot);
-		return Test.TestTrue(TEXT("set-up: Equip leaves the sword in Weapon2 with Weapon1 empty"),
+		Equipment->EquipInto(Plain(OneHandedBase), ECataclysmGearSlot::Weapon2, Removed, AlsoRemoved);
+		return Test.TestTrue(TEXT("set-up: the sword placed in Weapon2 leaves it there with Weapon1 empty"),
 			Equipment->SlotIsEmpty(ECataclysmGearSlot::Weapon1)
 			&& HandHolds(Equipment->EquippedAt(ECataclysmGearSlot::Weapon2), OneHandedBase));
 	}
@@ -686,7 +694,7 @@ CATACLYSM_TEST(FCataclysmLoneWeaponDrawnRightTest,
 	TestTrue(TEXT("control: a lone sword in Weapon1 is drawn in the right hand"), HandHolds(Right, OneHandedBase));
 	TestNull(TEXT("control: and the left hand draws nothing"), Left);
 
-	// THE RULE: THE SAME SWORD IN Weapon2, AS Equip LEAVES IT OVER A TWO-HANDER.
+	// THE RULE: THE SAME SWORD IN Weapon2, PLACED THERE OVER A TWO-HANDER.
 	if (!WearSwordOverGreatsword(*this, InSecond))
 	{
 		return false;
