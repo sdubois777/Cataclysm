@@ -240,9 +240,12 @@ SHAPE_PARAMS: dict[str, tuple[str, ...]] = {
     # `SiphonsAround` joined on 2026-11-26 with the Death Crossbow's Effigy (the
     # Death finish slice A): what the row places widens its placer's Siphon. No
     # enemy ability uses it.
+    # `TrapFervourReserve` joined on 2026-12-02 with the Saboteur rework's slice
+    # (a): what each trap a Deployable row places reserves (Iron Fortress's spike
+    # traps). No enemy ability uses it.
     "Deployable": ("Range", "Radius", "Count", "MaxActive", "Duration",
                    "Interval", "Minions", "HealthPercent", "FervourReserve",
-                   "Taunts", "SiphonsAround"),
+                   "TrapFervourReserve", "Taunts", "SiphonsAround"),
     "Aura": ("Radius", "Duration", "Interval"),
     # `SpreadWhen` and `SpreadRadius` joined on 2026-09-02 with the
     # Wand's Hex of Cinders. No enemy ability states either yet.

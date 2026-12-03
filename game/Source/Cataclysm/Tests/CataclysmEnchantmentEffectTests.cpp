@@ -8761,17 +8761,22 @@ bool FCataclysmGadgetDamageRowsTest::RunTest(const FString&)
 }
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmGadgetBodyRowsTest,
-	"Cataclysm.Enchantments.TheGadgetHealthDurationAndSpeedRowsReachMachinesOnly",
+	"Cataclysm.Enchantments.TheGadgetHealthAndSpeedRowsReachMachinesOnly",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
 /**
- * Issue #1833, deployable Part 1: three rows scoped to `Type.Gadget` on the
- * summoner's minion stats reach a ballista and not an imp, because a minion is
- * asked with its own type tags.
+ * Issue #1833, deployable Part 1: rows scoped to `Type.Gadget` on the summoner's
+ * minion stats reach a ballista and not an imp, because a minion is asked with
+ * its own type tags.
  *
  * "Gadgets have 40%-70% increased HP" at 70: 1.7 times the maximum health.
- * "Gadgets last 30%-60% longer" at 60: 1.6 times the life span.
  * "Gadgets fire 20%-40% faster" at 40: the attack interval scaled by 1 / 1.4.
+ *
+ * A third row, "Gadgets last 30%-60% longer" on `minion_duration`, was checked
+ * here until the Saboteur rework (slice (a), 2026-12-02): the gadgets now stand
+ * until destroyed, and it became a chance to silence on a gadget's hit, which
+ * `TheGadgetSilenceRowSilencesWhatABallistaHitsAtItsChance` holds. This test was
+ * named for the duration row until then.
  */
 bool FCataclysmGadgetBodyRowsTest::RunTest(const FString&)
 {
@@ -8788,12 +8793,6 @@ bool FCataclysmGadgetBodyRowsTest::RunTest(const FString&)
 		Health.MaxHealthOf(TEXT("Ballista")) / Plain.MaxHealthOf(TEXT("Ballista")), 1.7f, 0.001f);
 	TestEqual(TEXT("health: an imp is unchanged"),
 		Health.MaxHealthOf(TEXT("Imp")) / Plain.MaxHealthOf(TEXT("Imp")), 1.0f, 0.001f);
-
-	FSummoner Longer(Scope.World, TEXT("Positive_Gadgets_last_30_60_longer"));
-	TestEqual(TEXT("duration: a ballista lasts 1.6 times"),
-		Longer.LifeOf(TEXT("Ballista")) / Plain.LifeOf(TEXT("Ballista")), 1.6f, 0.001f);
-	TestEqual(TEXT("duration: an imp is unchanged"),
-		Longer.LifeOf(TEXT("Imp")) / Plain.LifeOf(TEXT("Imp")), 1.0f, 0.001f);
 
 	FSummoner Faster(Scope.World, TEXT("Positive_Gadgets_fire_20_40_faster"));
 	TestEqual(TEXT("speed: a ballista's interval is scaled by 1 / 1.4"),
@@ -12846,6 +12845,64 @@ bool FCataclysmGadgetStaggerRowTest::RunTest(const FString&)
 	Scope.World->TimeSeconds += 5.5f;
 	Ballista->AttackTarget(Later);
 	TestTrue(TEXT("5.5 seconds later a blow staggers again"), Carries(Later, Staggered));
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmGadgetSilenceRowTest,
+	"Cataclysm.Enchantments.TheGadgetSilenceRowSilencesWhatABallistaHitsAtItsChance",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * "Gadgets have a 30%-60% chance to silence enemies they hit": an `apply_status` row naming Silence on
+ * `deployable_hit`, its value the chance. The Saboteur rework's slice (a), 2026-12-02: the row was "Gadgets last
+ * 30%-60% longer", which a gadget standing until destroyed emptied; it became health first, and the coordinating
+ * session ruled that a second gadget-health benefit beside "Gadgets have 40%-70% increased HP" does not ship. A SILENCE
+ * AND NOT A CRIPPLE, a judgement: `deployable_hit` carries an amount of nought, and every ailment a status row lays
+ * is refused a blow that dealt nought (`BlowCanCarryAnAilment`), while a silence is crowd control and is not asked.
+ *
+ * WORN at the top of its roll, 60, with the status roll pinned: a ballista's blow at a roll of 59 silences; at 61 it
+ * does not; and an imp's blow at a roll of 0 does not, because an imp raises `minion_hit` and not `deployable_hit`.
+ */
+bool FCataclysmGadgetSilenceRowTest::RunTest(const FString&)
+{
+	using namespace CataclysmDeployableTest;
+	using namespace CataclysmDeployablePart2Test;
+	using namespace CataclysmApplyStatusRowTest;
+	FWorld Scope;
+	if (!TestNotNull(TEXT("a world"), Scope.World)
+		|| !TestTrue(TEXT("the State.Silenced tag exists"), UCataclysmSilence::SilencedTag().IsValid()))
+	{
+		return false;
+	}
+	FSummoner Summoner(Scope.World, TEXT("Positive_Gadgets_have_a_30_60_chance_to_silence_enemies"));
+	ACataclysmMinion* Ballista = Summoner.Make(TEXT("Ballista"));
+	ACataclysmMinion* Imp = Summoner.Make(TEXT("Imp"));
+	ACataclysmEnemyCharacter* Under = Victim(Summoner);
+	ACataclysmEnemyCharacter* Over = Victim(Summoner);
+	ACataclysmEnemyCharacter* ByImp = Victim(Summoner);
+	if (!TestNotNull(TEXT("a ballista"), Ballista) || !TestNotNull(TEXT("an imp"), Imp)
+		|| !TestTrue(TEXT("three creatures"), Under && Over && ByImp))
+	{
+		return false;
+	}
+
+	{
+		const FPinned Roll(TEXT("Cataclysm.StatusRoll"), 59.0f);
+		Ballista->AttackTarget(Under);
+	}
+	TestTrue(TEXT("a ballista's blow at a roll of 59 silences. If not, DT_EnchantmentEffects may be older than the "
+				  "rows: run tools/generate_datatable_assets.py"),
+		UCataclysmSilence::IsSilenced(Under));
+	{
+		const FPinned Roll(TEXT("Cataclysm.StatusRoll"), 61.0f);
+		Ballista->AttackTarget(Over);
+	}
+	TestFalse(TEXT("at a roll of 61 it does not"), UCataclysmSilence::IsSilenced(Over));
+	{
+		const FPinned Roll(TEXT("Cataclysm.StatusRoll"), 0.0f);
+		Imp->AttackTarget(ByImp);
+	}
+	TestFalse(TEXT("an imp's blow at a roll of 0 does not: the row is a gadget's"), UCataclysmSilence::IsSilenced(ByImp));
 	return true;
 }
 

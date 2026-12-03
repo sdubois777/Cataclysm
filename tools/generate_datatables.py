@@ -1147,9 +1147,15 @@ SHAPE_PARAMS = {
     # the enemies around it too". What the row places widens its placer's
     # Siphon (`FCataclysmSiphon::Step`); `check_siphons_around` refuses it on
     # a row that places nothing.
+    #
+    # `TrapFervourReserve` JOINED ON 2026-12-02, the Saboteur rework's slice
+    # (a): what each TRAP a row places reserves, where `FervourReserve` is what
+    # each gadget reserves. Iron Fortress places both, and its ballistas stand
+    # until destroyed (20 each) while its spike traps keep a trap's life (5
+    # each), so one figure could no longer say both.
     "Deployable": {"Range", "Radius", "Count", "MaxActive", "Duration",
                    "Interval", "Minions", "HealthPercent", "FervourReserve",
-                   "Taunts", "SiphonsAround"},
+                   "TrapFervourReserve", "Taunts", "SiphonsAround"},
     "Aura": {"Radius", "Duration", "Interval"},
     # `KillFervour` JOINED ON 2026-11-24, slice DS3, N6: the Sword's Death
     # Warrant, "if it dies while the warrant holds, you gain 10 Fervour". A

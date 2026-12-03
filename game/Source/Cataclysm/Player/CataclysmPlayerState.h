@@ -693,6 +693,16 @@ public:
 	bool ChoosePassiveOption(FName Node, int32 Option, FString& OutReason);
 
 	/**
+	 * Why `ChoosePassiveOption` would refuse this option now, or empty when it would take it; nothing is changed.
+	 *
+	 * THE SAME FUNCTION `ChoosePassiveOption` RUNS (`TryPassiveOption`), on a copy that is thrown away, so the two cannot
+	 * disagree. The class tree screen asks it before putting "Buy <capstone> with <option>?" to the player, so an option
+	 * the rules refuse shows its refusal at once. The owner, 2026-12-02: "yeah do the same with the class passive
+	 * capstones as well".
+	 */
+	FString RefusalForChoosingPassiveOption(FName Node, int32 Option) const;
+
+	/**
 	 * Return every passive point, so they can be spent again.
 	 *
 	 * WHAT THE TRAINER SELLS, at a cost in days that nothing charges yet. The
@@ -1016,6 +1026,14 @@ public:
 	 */
 	bool ReachesTreeOf(const UDataTable* NodeTable, FName Node,
 					   FString& OutReason) const;
+
+	/**
+	 * Take a capstone's option, and its point when it does not hold one, on `OutAttempt`, a copy of this character's
+	 * allocation; this character is not changed. False with `OutReason` saying why when either act is refused.
+	 * `ChoosePassiveOption` keeps the copy; `RefusalForChoosingPassiveOption` throws it away.
+	 */
+	bool TryPassiveOption(const UDataTable* NodeTable, FName Node, int32 Option,
+						  FCataclysmPassiveAllocation& OutAttempt, FString& OutReason) const;
 
 protected:
 	/**

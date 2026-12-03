@@ -1383,6 +1383,15 @@ struct CATACLYSM_API FCataclysmSkillShapeParams
 	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Skill Shape")
 	float FervourReserve = 0.0f;
 
+	/**
+	 * What each TRAP a Deployable row places reserves, where `FervourReserve` is what each gadget reserves; 0 when the
+	 * row states none, and its traps then reserve `FervourReserve` as before. The Saboteur rework's slice (a), approved
+	 * 2026-12-02: Iron Fortress's ballistas stand until destroyed and reserve 20 each, while its spike traps keep a
+	 * trap's life and reserve 5 each (`UCataclysmDeployableSkill::FervourReserveOfKind`).
+	 */
+	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Skill Shape")
+	float TrapFervourReserve = 0.0f;
+
 	/** Percent of maximum health the target must be under, checked after the hit. */
 	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Skill Shape")
 	float HealthThresholdPercent = 0.0f;

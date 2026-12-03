@@ -21,11 +21,13 @@
 #include "Misc/ScopeExit.h"
 
 /**
- * THIN AIR AND CALCULATED, the C5 plan, accepted as written by the coordinating session on 2026-11-25.
+ * THIN AIR AND CALCULATED, the C5 plan, accepted as written by the coordinating session on 2026-11-25; THIN AIR AS THE
+ * SABOTEUR REWORK OF 2026-12-02 REWROTE IT on the owner's ruling 4: "While moving, +15% evasion chance and enemies more
+ * than 10 metres away cannot target you."
  *
  * WHAT IS EXERCISED THROUGH ITS REAL SITE: a creature's search for the nearest hostile
  * (`UCataclysmTargetCandidates::NearestHostile`, which `ACataclysmEnemyController::ChooseTarget` asks on every think),
- * and the player's effects line (`UCataclysmPlayerEffects::EntriesFor`). Moving and the landed blow are told to the
+ * and the player's effects line (`UCataclysmPlayerEffects::EntriesFor`). Moving and a landed blow are told to the
  * player's ability system as the movement sampler and the damage step tell it (`NoteMovedMetres`, `NoteDidNotMove`,
  * `NoteHitTaken`). THE ROWS are read through THE GENERATED TABLE and judged by the pipeline.
  *
@@ -56,25 +58,21 @@ namespace CataclysmThinAirTest
 
 		bool IsUsable() const { return Character && System; }
 
-		/** REPLACES THE WHOLE STAT LINE with Thin Air's flag, when `bFlag`, and its seconds. */
-		void Holds(bool bFlag, float BrokenSeconds) const
+		/** REPLACES THE WHOLE STAT LINE with Thin Air's metres, or with nothing for 0. */
+		void Holds(float BeyondMetres) const
 		{
 			TMap<FName, FCataclysmStatInputs> Stats;
-			const auto Add = [&Stats](const TCHAR* Stat, float Value)
+			if (BeyondMetres > 0.0f)
 			{
 				FCataclysmStatModifier Row;
 				Row.Bucket = ECataclysmStatBucket::Flat;
 				Row.Source = ECataclysmModifierSource::PassiveKeystone;
-				Row.Value = Value;
-				FCataclysmStatInputs& Line = Stats.FindOrAdd(FName(Stat));
+				Row.Value = BeyondMetres;
+				FCataclysmStatInputs& Line =
+					Stats.FindOrAdd(FName(UCataclysmAbilitySystemComponent::CannotBeTargetedBeyondMetresWhileMovingStat));
 				Line.Base = 0.0f;
 				Line.Modifiers.Add(Row);
-			};
-			if (bFlag)
-			{
-				Add(UCataclysmAbilitySystemComponent::CannotBeTargetedWhileMovingStat, 1.0f);
 			}
-			Add(UCataclysmAbilitySystemComponent::ThinAirBrokenSecondsStat, BrokenSeconds);
 			System->SetStatInputs(MoveTemp(Stats));
 		}
 
@@ -89,24 +87,26 @@ namespace CataclysmThinAirTest
 		UCataclysmAbilitySystemComponent* System = nullptr;
 	};
 
-	/** What `Creature`'s search for the nearest hostile within 10 m finds. */
+	/** What `Creature`'s search for the nearest hostile within 20 m finds: wider than Thin Air's 10 m. */
 	AActor* ThinAirFoundBy(UWorld* World, const ACataclysmEnemyCharacter* Creature)
 	{
 		UCataclysmTargetCandidates* Candidates = UCataclysmTargetCandidates::In(World);
-		return Candidates ? Candidates->NearestHostile(Creature, Creature->GetActorLocation(), 10.0f * ThinAirMetre)
+		return Candidates ? Candidates->NearestHostile(Creature, Creature->GetActorLocation(), 20.0f * ThinAirMetre)
 						  : nullptr;
 	}
 
-	/** What the generated rows of `Node` at `Points` give `Stat`, judged by the pipeline. */
+	/** What the generated rows of `Node` at `Points` give `Stat`, judged by the pipeline, moving or not. */
 	FCataclysmStatBreakdown ThinAirGenerated(const UDataTable* Nodes, const UDataTable* Effects, const TCHAR* Node,
-											 int32 Points, const TCHAR* Stat)
+											 int32 Points, const TCHAR* Stat, bool bMoving = false)
 	{
 		FCataclysmPassiveAllocation Allocation;
 		Allocation.Add(FName(Node), Points);
 		const TMap<FName, TArray<FCataclysmStatModifier>> Granted =
 			UCataclysmPassiveTree::ModifiersFor(Allocation, Nodes, Effects, {FName(TEXT("War"))});
 		const TArray<FCataclysmStatModifier>* Rows = Granted.Find(FName(Stat));
-		return Rows ? UCataclysmStatPipeline::Evaluate(0.0f, *Rows, FGameplayTagContainer(), FCataclysmStatConditions())
+		FCataclysmStatConditions Conditions;
+		Conditions.bIsMoving = bMoving;
+		return Rows ? UCataclysmStatPipeline::Evaluate(0.0f, *Rows, FGameplayTagContainer(), Conditions)
 					: FCataclysmStatBreakdown();
 	}
 }
@@ -121,13 +121,13 @@ namespace CataclysmThinAirTest
 // ---------------------------------------------------------------------------
 
 CATACLYSM_THIN_AIR_TEST(FCataclysmThinAirSearchTest,
-	"Cataclysm.ThinAir.AMovingPlayerIsPassedOverByACreaturesSearchUntilABlowLands")
+	"Cataclysm.ThinAir.AMovingPlayerIsPassedOverByACreaturesSearchFromBeyondTenMetres")
 {
 	using namespace CataclysmThinAirTest;
-	// A CREATURE 3 M FROM A PLAYER, and nothing else hostile to it. THE CONTROLS: without Thin Air's flag a moving player
-	// is found; with it, a player standing still is found. With it and moving, the search finds nothing, and the effects
-	// line shows "Thin Air". An evaded blow leaves it whole; a landed blow breaks it, so the player is found 1.5 s later
-	// and is hidden again 2.5 s after the blow.
+	// A CREATURE 11 M FROM A PLAYER, and nothing else hostile to it, searching 20 m. THE CONTROLS: without Thin Air a
+	// moving player is found; with it, a player standing still is found. With it and moving, the search finds nothing,
+	// and the effects line shows "Thin Air". The creature moved to 9 m finds the player, the rule's other side. A landed
+	// blow no longer breaks it: back at 11 m the player is still passed over (the rework dropped the old clause).
 	UWorld* World = MakeWorldThatHasBegunPlay();
 	if (!TestNotNull(TEXT("a world"), World))
 	{
@@ -136,7 +136,7 @@ CATACLYSM_THIN_AIR_TEST(FCataclysmThinAirSearchTest,
 	ON_SCOPE_EXIT { World->DestroyWorld(false); };
 	const FThinAirPlayer Player(World);
 	ACataclysmEnemyCharacter* Creature =
-		World->SpawnActor<ACataclysmEnemyCharacter>(FVector(3.0f * ThinAirMetre, 0.0f, 0.0f), FRotator::ZeroRotator);
+		World->SpawnActor<ACataclysmEnemyCharacter>(FVector(11.0f * ThinAirMetre, 0.0f, 0.0f), FRotator::ZeroRotator);
 	if (!TestTrue(TEXT("set-up: a player"), Player.IsUsable()) || !TestNotNull(TEXT("set-up: a creature"), Creature)
 		|| !TestNotNull(TEXT("set-up: the world has the target lists"), UCataclysmTargetCandidates::In(World)))
 	{
@@ -145,28 +145,27 @@ CATACLYSM_THIN_AIR_TEST(FCataclysmThinAirSearchTest,
 	Creature->SetGenericTeamId(UCataclysmTeams::IdFor(ECataclysmTeam::Monsters));
 	AActor* const Them = Player.Character;
 
-	Player.Holds(/*bFlag=*/false, 2.0f);
+	Player.Holds(0.0f);
 	Player.System->NoteMovedMetres(1.0f);
-	TestEqual(TEXT("control: without the flag a moving player is found"), ThinAirFoundBy(World, Creature), Them);
+	TestEqual(TEXT("control: without Thin Air a moving player 11 m away is found"), ThinAirFoundBy(World, Creature), Them);
 	TestFalse(TEXT("control: and nothing is shown"), Player.ShowsThinAir());
 
-	Player.Holds(/*bFlag=*/true, 2.0f);
+	Player.Holds(10.0f);
 	Player.System->NoteDidNotMove();
-	TestEqual(TEXT("control: with the flag a player standing still is found"), ThinAirFoundBy(World, Creature), Them);
+	TestEqual(TEXT("control: with it a player standing still 11 m away is found"), ThinAirFoundBy(World, Creature), Them);
+	TestFalse(TEXT("control: and nothing is shown while standing still"), Player.ShowsThinAir());
 
 	Player.System->NoteMovedMetres(1.0f);
-	TestNull(TEXT("with the flag and moving, the search finds nothing"), ThinAirFoundBy(World, Creature));
+	TestNull(TEXT("with it and moving, a searcher 11 m away finds nothing"), ThinAirFoundBy(World, Creature));
 	TestTrue(TEXT("and the effects line shows Thin Air"), Player.ShowsThinAir());
 
-	Player.System->NoteHitTaken(/*bLanded=*/false);
-	TestNull(TEXT("an evaded blow does not break it"), ThinAirFoundBy(World, Creature));
+	Creature->SetActorLocation(FVector(9.0f * ThinAirMetre, 0.0f, 0.0f));
+	TestEqual(TEXT("a searcher 9 m away finds the moving player"), ThinAirFoundBy(World, Creature), Them);
 
+	Creature->SetActorLocation(FVector(11.0f * ThinAirMetre, 0.0f, 0.0f));
 	Player.System->NoteHitTaken(/*bLanded=*/true);
-	World->TimeSeconds += 1.5f;
-	TestEqual(TEXT("1.5 s after a landed blow the player is found"), ThinAirFoundBy(World, Creature), Them);
-	TestFalse(TEXT("and Thin Air is not shown"), Player.ShowsThinAir());
-	World->TimeSeconds += 1.0f;
-	TestNull(TEXT("2.5 s after it, the player is hidden again"), ThinAirFoundBy(World, Creature));
+	World->TimeSeconds += 0.5f;
+	TestNull(TEXT("a landed blow does not break it: 11 m away still finds nothing"), ThinAirFoundBy(World, Creature));
 	return true;
 }
 
@@ -178,8 +177,9 @@ CATACLYSM_THIN_AIR_TEST(FCataclysmThinAirRowsTest,
 	"Cataclysm.ThinAir.TheGeneratedRowsGiveThinAirAndCalculatedTheirFigures")
 {
 	using namespace CataclysmThinAirTest;
-	// THE GENERATED ROWS, judged by the pipeline. Thin Air at its one point: the flag and 2 seconds. Calculated: 25
-	// maximum Fervour and no increase at 5 points (the control), 30 and 10% increased at 6 (the ruled rewording).
+	// THE GENERATED ROWS, judged by the pipeline. Thin Air at its one point: 15 evasion while moving and none standing
+	// still (the control), and 10 metres. Calculated: 25 maximum Fervour and no increase at 5 points (the control), 30
+	// and 10% increased at 6 (the ruled rewording).
 	const UDataTable* Nodes = UCataclysmPassiveTree::LoadNodeTable();
 	const UDataTable* Effects = UCataclysmPassiveTree::LoadEffectTable();
 	if (!TestNotNull(TEXT("set-up: the node table loads"), Nodes)
@@ -200,13 +200,14 @@ CATACLYSM_THIN_AIR_TEST(FCataclysmThinAirRowsTest,
 			ThinAirRows, CalculatedRows));
 		return false;
 	}
-	TestEqual(TEXT("Thin Air: the flag"),
-			  ThinAirGenerated(Nodes, Effects, ThinAir, 1, UCataclysmAbilitySystemComponent::CannotBeTargetedWhileMovingStat)
-				  .Final,
-			  1.0f, 0.001f);
-	TestEqual(TEXT("and 2 seconds"),
-			  ThinAirGenerated(Nodes, Effects, ThinAir, 1, UCataclysmAbilitySystemComponent::ThinAirBrokenSecondsStat).Final,
-			  2.0f, 0.001f);
+	TestEqual(TEXT("Thin Air: 15 evasion while moving"),
+			  ThinAirGenerated(Nodes, Effects, ThinAir, 1, TEXT("evasion"), /*bMoving=*/true).Final, 15.0f, 0.001f);
+	TestEqual(TEXT("control: and none standing still"),
+			  ThinAirGenerated(Nodes, Effects, ThinAir, 1, TEXT("evasion"), /*bMoving=*/false).Final, 0.0f, 0.001f);
+	TestEqual(TEXT("and 10 metres"),
+			  ThinAirGenerated(Nodes, Effects, ThinAir, 1,
+							   UCataclysmAbilitySystemComponent::CannotBeTargetedBeyondMetresWhileMovingStat).Final,
+			  10.0f, 0.001f);
 	const FCataclysmStatBreakdown AtFive = ThinAirGenerated(Nodes, Effects, Calculated, 5, TEXT("class_resource"));
 	const FCataclysmStatBreakdown AtSix = ThinAirGenerated(Nodes, Effects, Calculated, 6, TEXT("class_resource"));
 	TestEqual(TEXT("control: Calculated at 5 points, 25 maximum Fervour"), AtFive.Flat, 25.0f, 0.001f);

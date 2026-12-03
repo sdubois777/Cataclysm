@@ -110,6 +110,7 @@ bool UCataclysmPassiveTreeWidget::ShowTree(const FString& Tree)
 	}
 
 	ShownTree = Tree;
+	ConfirmingOption = 0;
 
 	// THE REFUSAL IS CLEARED BY CHANGING TREE. It was about a node in the tree
 	// being left, so keeping it would leave a sentence on screen about something
@@ -173,6 +174,10 @@ bool UCataclysmPassiveTreeWidget::ChooseOption(FName Node, int32 Option)
 
 bool UCataclysmPassiveTreeWidget::TouchNode(FName Node)
 {
+	// ANY CLICK ON THE GRAPH CANCELS AN OPTION'S TAKING BEING ASKED ABOUT. A click on the same capstone offers its
+	// options again below.
+	ConfirmingOption = 0;
+
 	const ACataclysmPlayerState* Player = State();
 	static const FCataclysmPassiveAllocation Nothing;
 	const FCataclysmPassiveAllocation& Allocation =
@@ -198,10 +203,11 @@ bool UCataclysmPassiveTreeWidget::TouchNode(FName Node)
 		return true;
 	}
 
-	// ANY OTHER NODE PUTS THE TREE NAMES BACK, which is also the way out of the
-	// option list without deciding. It is safe to rebuild that list from here
-	// because this click came from a button on the graph rather than from one of
-	// the list's own children; see `ChoosingOptionFor` in the header.
+	// ANY OTHER NODE PUTS THE TREE NAMES BACK, and spends into that node. It is
+	// safe to rebuild that list from here because this click came from a button
+	// on the graph rather than from one of the list's own children; see
+	// `ChoosingOptionFor` in the header. Until 2026-12-02 this was the only way
+	// out of the option list without deciding; the list's Back entry is now.
 	ChoosingOptionFor = NAME_None;
 	return SpendInto(Node);
 }
@@ -293,25 +299,8 @@ void UCataclysmPassiveTreeWidget::RefreshDisplay()
 	// and building a third for a decision made four times a tree would be more
 	// machinery than the decision needs. A click on any node puts the tree names
 	// back; see `ChoosingOptionFor` in the header for why the rebuild is safe in
-	// that direction and not the other.
-	TArray<FName> TreeValues;
-	if (ChoosingOptionFor.IsNone())
-	{
-		// ONLY THE LISTED TREES, issue #2984: those of a damage type on a worn weapon, and those holding points.
-		for (const FString& Tree : ListedTrees())
-		{
-			TreeValues.Add(FName(*Tree));
-		}
-	}
-	else
-	{
-		for (int32 Option = 1; Option <= UCataclysmPassiveTree::CapstoneOptions;
-			 ++Option)
-		{
-			TreeValues.Add(OptionValue(Option));
-		}
-	}
-	FillPanel(TreeBox, TreeValues, /*bTrees=*/true);
+	// that direction and not the other. `ListValues` says what it holds.
+	FillPanel(TreeBox, ListValues(), /*bTrees=*/true);
 
 	// THE GRAPH IS BUILT ONLY WHEN THE TREE ON IT CHANGED. Making 74 buttons and
 	// 69 lines is work for a click; a refresh happens on every spend as well,
@@ -435,6 +424,15 @@ void UCataclysmPassiveTreeWidget::FillPanel(UPanelWidget* Panel,
 		}
 	}
 
+	// AND SO A PRESS OF ONE OF THE TREE LIST'S OWN BUTTONS THAT CHANGES WHAT IT HOLDS -- an option asked about, Confirm,
+	// Cancel, Back -- LEAVES THE REBUILD TO THE NEXT FRAME (`NativeTick`), when no click of the list's is being
+	// dispatched. Since 2026-12-02.
+	if (bNeedsBuilding && bTrees && bPressingTheList)
+	{
+		bListRebuildPending = true;
+		return;
+	}
+
 	if (bNeedsBuilding)
 	{
 		Panel->ClearChildren();
@@ -485,6 +483,16 @@ void UCataclysmPassiveTreeWidget::FillPanel(UPanelWidget* Panel,
 
 		if (bTrees)
 		{
+			// CONFIRM, CANCEL AND BACK SAY WHAT THEY DO; the question they answer is the line under the tree.
+			const FString Entry = UCataclysmPassiveTreeLayout::EntryLabel(Value);
+			if (!Entry.IsEmpty())
+			{
+				Button->SetChoice(Value, FText::FromString(Entry), false, true);
+				Button->SetDimmed(false);
+				Button->SetToolTipText(FText::GetEmpty());
+				continue;
+			}
+
 			// A CAPSTONE'S THREE OPTIONS ARE IN THIS LIST WHILE ONE IS BEING
 			// DECIDED, so its own names go on the buttons rather than the value
 			// that carries them. Issue #1064.
@@ -580,27 +588,135 @@ int32 UCataclysmPassiveTreeWidget::OptionFromValue(FName Value)
 	return FCString::Atoi(*Text.RightChop(FString(TEXT(" Option")).Len()));
 }
 
-void UCataclysmPassiveTreeWidget::HandleTreeClicked(FName Tree)
+TArray<FName> UCataclysmPassiveTreeWidget::ListValues() const
 {
-	// THE SAME LIST CARRIES A CAPSTONE'S OPTIONS WHILE ONE IS BEING DECIDED, so
-	// this handler has two jobs. Issue #1064.
-	const int32 Option = OptionFromValue(Tree);
+	TArray<FName> Values;
+	if (ChoosingOptionFor.IsNone())
+	{
+		// ONLY THE LISTED TREES, issue #2984: those of a damage type on a worn weapon, and those holding points.
+		for (const FString& Tree : ListedTrees())
+		{
+			Values.Add(FName(*Tree));
+		}
+		return Values;
+	}
+
+	// CONFIRM AND CANCEL WHILE AN OPTION'S TAKING IS ASKED ABOUT, and Back. The owner, 2026-12-02.
+	if (ConfirmingOption > 0)
+	{
+		Values.Add(UCataclysmPassiveTreeLayout::ConfirmEntry());
+		Values.Add(UCataclysmPassiveTreeLayout::CancelEntry());
+		Values.Add(UCataclysmPassiveTreeLayout::BackEntry());
+		return Values;
+	}
+
+	for (int32 Option = 1; Option <= UCataclysmPassiveTree::CapstoneOptions; ++Option)
+	{
+		Values.Add(OptionValue(Option));
+	}
+	// AND BACK, the way out of the options that takes and spends nothing. The owner, 2026-12-02: "it doesn't let you
+	// exit the capstone options and you have to click a random passive node to get back".
+	Values.Add(UCataclysmPassiveTreeLayout::BackEntry());
+	return Values;
+}
+
+bool UCataclysmPassiveTreeWidget::PressListEntry(FName Value)
+{
+	// CONFIRM TAKES THE OPTION ASKED ABOUT, and with it the capstone's point (issue #1075); taken, the tree names come
+	// back. Refused, the three options come back with the reason under the tree.
+	if (Value == UCataclysmPassiveTreeLayout::ConfirmEntry())
+	{
+		const int32 Option = ConfirmingOption;
+		ConfirmingOption = 0;
+		if (ChoosingOptionFor.IsNone() || Option <= 0)
+		{
+			RefreshDisplay();
+			return false;
+		}
+		// THE QUESTION IS NOT LEFT ON SCREEN AFTER IT IS ANSWERED: a choice that succeeds writes no sentence of its own.
+		LastRefusal.Reset();
+		const FName Capstone = ChoosingOptionFor;
+		const bool bTaken = ChooseOption(Capstone, Option);
+		if (bTaken)
+		{
+			ChoosingOptionFor = NAME_None;
+			RefreshDisplay();
+		}
+		return bTaken;
+	}
+
+	// CANCEL GOES BACK TO THE THREE OPTIONS, with the line that offered them, and takes nothing.
+	if (Value == UCataclysmPassiveTreeLayout::CancelEntry())
+	{
+		const bool bWasAsking = ConfirmingOption > 0;
+		ConfirmingOption = 0;
+		const ACataclysmPlayerState* Player = State();
+		if (bWasAsking && Player
+			&& UCataclysmPassiveTree::AwaitsAnOptionChoice(NodeTable(), Player->GetPassiveAllocation(), ChoosingOptionFor))
+		{
+			// THE GRAPH CLICK'S OWN OFFER, so the line is the one the player first read.
+			return TouchNode(ChoosingOptionFor);
+		}
+		LastRefusal.Reset();
+		RefreshDisplay();
+		return bWasAsking;
+	}
+
+	// BACK PUTS THE TREE NAMES BACK, TAKING AND SPENDING NOTHING.
+	if (Value == UCataclysmPassiveTreeLayout::BackEntry())
+	{
+		const bool bWasOffered = !ChoosingOptionFor.IsNone();
+		ConfirmingOption = 0;
+		ChoosingOptionFor = NAME_None;
+		LastRefusal.Reset();
+		RefreshDisplay();
+		return bWasOffered;
+	}
+
+	// THE SAME LIST CARRIES A CAPSTONE'S OPTIONS WHILE ONE IS BEING DECIDED. Issue #1064.
+	const int32 Option = OptionFromValue(Value);
 	if (Option > 0)
 	{
-		if (!ChoosingOptionFor.IsNone())
+		if (ChoosingOptionFor.IsNone())
 		{
-			// THE LIST IS LEFT STANDING WHETHER THE CHOICE TOOK OR NOT. Its
-			// three values do not change, so `FillPanel` relabels the buttons in
-			// place rather than emptying the panel this click came out of. What
-			// changes is that the taken option is now marked, and the other two
-			// refuse with "the choice is permanent".
-			ChooseOption(ChoosingOptionFor, Option);
+			return false;
 		}
-		return;
+
+		const ACataclysmPlayerState* Player = State();
+		const int32 AlreadyTaken = Player ? Player->GetPassiveAllocation().ChosenOptionIn(ChoosingOptionFor) : 0;
+
+		// ASKED ABOUT ONLY WHEN TAKING IT WOULD SUCCEED AND NOTHING IS TAKEN YET. A capstone whose option is taken
+		// keeps its list standing and relabelled in place: the taken option does nothing new, and the other two refuse
+		// with "the choice is permanent". An option the rules refuse says why at once.
+		if (Player && AlreadyTaken == 0
+			&& Player->RefusalForChoosingPassiveOption(ChoosingOptionFor, Option).IsEmpty())
+		{
+			const FCataclysmPassiveNodeRow* Row = UCataclysmPassiveTree::FindNode(NodeTable(), ChoosingOptionFor);
+			const TArray<FString> Names = Row ? UCataclysmPassiveTree::OptionNamesOf(*Row) : TArray<FString>();
+			ConfirmingOption = Option;
+			LastTouched = ChoosingOptionFor;
+			LastRefusal = UCataclysmPassiveTreeLayout::CapstonePurchaseQuestion(
+				Row ? Row->NodeName : ChoosingOptionFor.ToString(),
+				Names.IsValidIndex(Option - 1) ? Names[Option - 1] : FString::Printf(TEXT("%d"), Option));
+			RefreshDisplay();
+			return true;
+		}
+
+		ChooseOption(ChoosingOptionFor, Option);
+		return Player && Player->GetPassiveAllocation().ChosenOptionIn(ChoosingOptionFor) == Option;
 	}
 
 	ChoosingOptionFor = NAME_None;
-	ShowTree(Tree.ToString());
+	ConfirmingOption = 0;
+	return ShowTree(Value.ToString());
+}
+
+void UCataclysmPassiveTreeWidget::HandleTreeClicked(FName Tree)
+{
+	// ONE LINE, AND WHAT IT CALLS IS PUBLIC ON PURPOSE, as `HandleNodeClicked`'s is. From one of the list's own buttons,
+	// so a press that changes what the list holds rebuilds it on the next frame. Since 2026-12-02.
+	TGuardValue<bool> FromTheList(bPressingTheList, true);
+	PressListEntry(Tree);
 }
 
 void UCataclysmPassiveTreeWidget::HandleNodeClicked(FName Node)
@@ -702,6 +818,14 @@ void UCataclysmPassiveTreeWidget::NativeTick(const FGeometry& MyGeometry,
 											 float InDeltaTime)
 {
 	Super::NativeTick(MyGeometry, InDeltaTime);
+
+	// THE TREE LIST A PRESS OF ITS OWN CHANGED, rebuilt now that no click of its is being dispatched
+	// (`bListRebuildPending`). Since 2026-12-02.
+	if (bListRebuildPending)
+	{
+		bListRebuildPending = false;
+		RefreshDisplay();
+	}
 
 	// THE PANEL THE TREE IS DRAWN ON CHANGES SIZE WHILE THE SCREEN IS OPEN.
 	// Issue #1078. It is the one child of the screen's vertical box with a Fill
@@ -824,6 +948,18 @@ void UCataclysmPassiveTreeWidget::DescribeNodeButton(
 	{
 		ToolTip = UCataclysmPassiveTree::MarkedNotBuiltYet(Row->NodeName);
 	}
+
+	// A CAPSTONE'S TAKEN OPTION IS NAMED FIRST, "Chosen: Water to Blood.", as the empire tree's centre capstones do. The
+	// owner, 2026-12-02: "yeah do the same with the class passive capstones as well".
+	const TArray<FString> Options = UCataclysmPassiveTree::OptionNamesOf(*Row);
+	const int32 Chosen = Allocation.ChosenOptionIn(Node);
+	if (Row->Kind == UCataclysmPassiveTree::CapstoneKind && Options.IsValidIndex(Chosen - 1)
+		&& !Options[Chosen - 1].IsEmpty())
+	{
+		const FString Said = UCataclysmPassiveTreeLayout::ChosenOptionTip(Options[Chosen - 1],
+																		  Allocation.PointsIn(Node) >= Row->MaxPoints);
+		ToolTip = ToolTip.IsEmpty() ? Said : Said + TEXT(" ") + ToolTip;
+	}
 	Button.SetToolTipText(FText::FromString(ToolTip));
 }
 
@@ -890,6 +1026,8 @@ void UCataclysmPassiveTreeWidget::BuildGraph()
 	EdgeImages.Reset();
 	EdgeEnds.Reset();
 	NodeNameLabel = nullptr;
+	ChosenOptionLabels.Reset();
+	ChosenOptionLabelNodes.Reset();
 	BuiltTree = ShownTree;
 	BuiltMarkScale = UCataclysmPassiveTreeLayout::MarkScaleFor(NodeTable(), ShownTree);
 
@@ -966,6 +1104,32 @@ void UCataclysmPassiveTreeWidget::BuildGraph()
 		NodeButtonNames.Add(Node);
 	}
 
+	// ONE LABEL UNDER EACH CAPSTONE'S MARK, for its taken option, hit-test invisible as the name below is. Made for every
+	// capstone of the tree and left hidden while none is taken (`PlaceChosenOptionLabels`). The owner, 2026-12-02.
+	for (const FName& Node : UCataclysmPassiveTree::NodesIn(NodeTable(), ShownTree))
+	{
+		const FCataclysmPassiveNodeRow* Row = UCataclysmPassiveTree::FindNode(NodeTable(), Node);
+		if (!Row || Row->Kind != UCataclysmPassiveTree::CapstoneKind)
+		{
+			continue;
+		}
+		UTextBlock* Label = NewObject<UTextBlock>(this);
+		if (!Label)
+		{
+			continue;
+		}
+		Label->SetVisibility(ESlateVisibility::Collapsed);
+		if (UCanvasPanelSlot* Placement = Cast<UCanvasPanelSlot>(GraphCanvas->AddChild(Label)))
+		{
+			// HALFWAY ACROSS ITS TOP EDGE, so `ChosenOptionCaptionPosition` centres it under the mark.
+			Placement->SetAnchors(FAnchors(0.0f, 0.0f));
+			Placement->SetAlignment(FVector2D(0.5, 0.0));
+			Placement->SetAutoSize(true);
+		}
+		ChosenOptionLabels.Add(Label);
+		ChosenOptionLabelNodes.Add(Node);
+	}
+
 	// THE NAME OF THE NODE HOVERED OR SELECTED, ADDED LAST SO IT IS DRAWN OVER THE MARKS. Since 2026-11-24. Hit-test
 	// invisible, so a click meant for a mark under it reaches the mark. Aligned to the middle of its own left edge, so
 	// `NameCaptionPosition` puts it beside the mark, level with its centre.
@@ -1004,7 +1168,59 @@ FString UCataclysmPassiveTreeWidget::NodeNameCaptionText() const
 	{
 		Caption += FString::Printf(TEXT("  (%d add%s nothing)"), Idle, Idle == 1 ? TEXT("s") : TEXT(""));
 	}
+
+	// AND A CAPSTONE'S TAKEN OPTION AFTER ITS COUNT: "Blood Price  1/1: Water to Blood". The owner, 2026-12-02.
+	const FString Chosen = ChosenOptionCaptionFor(LastTouched);
+	if (!Chosen.IsEmpty())
+	{
+		Caption += FString::Printf(TEXT(": %s"), *Chosen);
+	}
 	return Caption;
+}
+
+FString UCataclysmPassiveTreeWidget::ChosenOptionCaptionFor(FName Node) const
+{
+	const FCataclysmPassiveNodeRow* Row = UCataclysmPassiveTree::FindNode(NodeTable(), Node);
+	const ACataclysmPlayerState* Player = State();
+	if (!Row || !Player || Row->Kind != UCataclysmPassiveTree::CapstoneKind)
+	{
+		return FString();
+	}
+	const FCataclysmPassiveAllocation& Allocation = Player->GetPassiveAllocation();
+	const TArray<FString> Names = UCataclysmPassiveTree::OptionNamesOf(*Row);
+	const int32 Chosen = Allocation.ChosenOptionIn(Node);
+	if (!Names.IsValidIndex(Chosen - 1) || Names[Chosen - 1].IsEmpty())
+	{
+		return FString();
+	}
+	// "(not yet active)" ONLY WHILE ITS POINT IS NOT IN, which on this screen follows only from points given back: taking
+	// the option spends the point with it (issue #1075).
+	return UCataclysmPassiveTreeLayout::ChosenOptionCaption(Names[Chosen - 1],
+															Allocation.PointsIn(Node) >= Row->MaxPoints);
+}
+
+void UCataclysmPassiveTreeWidget::PlaceChosenOptionLabels()
+{
+	for (int32 Index = 0; Index < ChosenOptionLabels.Num(); ++Index)
+	{
+		UTextBlock* Label = ChosenOptionLabels[Index];
+		const FName Node = ChosenOptionLabelNodes.IsValidIndex(Index) ? ChosenOptionLabelNodes[Index] : NAME_None;
+		const FCataclysmPassiveNodeRow* Row = UCataclysmPassiveTree::FindNode(NodeTable(), Node);
+		if (!Label || !Row)
+		{
+			continue;
+		}
+		const FString Caption = ChosenOptionCaptionFor(Node);
+		Label->SetText(FText::FromString(Caption));
+		Label->SetVisibility(Caption.IsEmpty() ? ESlateVisibility::Collapsed : ESlateVisibility::HitTestInvisible);
+		if (UCanvasPanelSlot* Placement = Cast<UCanvasPanelSlot>(Label->Slot))
+		{
+			const FVector2D Centre = UCataclysmPassiveTreeLayout::ScreenPositionFor(
+				FVector2D(Row->PositionX, Row->PositionY), Focus, Zoom, CanvasSize());
+			Placement->SetPosition(UCataclysmPassiveTreeLayout::ChosenOptionCaptionPosition(
+				Centre, UCataclysmPassiveTreeLayout::MarkSizeForNode(NodeTable(), Node) * BuiltMarkScale * Zoom));
+		}
+	}
 }
 
 FVector2D UCataclysmPassiveTreeWidget::NodeNameCaptionPositionForTests() const
@@ -1140,6 +1356,9 @@ void UCataclysmPassiveTreeWidget::PlaceGraph()
 		}
 		Line->SetRenderTransformAngle(Angle);
 	}
+
+	// EACH CAPSTONE'S TAKEN OPTION, UNDER ITS MARK, moved with the view and rewritten with a choice. Since 2026-12-02.
+	PlaceChosenOptionLabels();
 
 	// THE NAME BESIDE THE NODE HOVERED OR SELECTED MOVES WITH THE VIEW, and its count changes with a spend.
 	PlaceNodeName();
