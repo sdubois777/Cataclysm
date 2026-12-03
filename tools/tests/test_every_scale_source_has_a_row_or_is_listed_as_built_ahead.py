@@ -142,7 +142,13 @@ EFFECT_TABLES = (REPO_ROOT / "game" / "Data" / "EnchantmentEffects.csv",
 #: have", which the rework replaced with Thronged. The engine still reads the
 #: scale, and a row may name it again. So `EXPECTED_NAMED_BY_A_ROW` does not
 #: move: one name gained its row and one lost its only one.
-BUILT_AHEAD_OF_THEIR_ROWS: set[str] = {"damage_reduction"}
+#: AND `class_resource_spent_recently` JOINED ON 2026-12-03, LEFT BEHIND as
+#: `damage_reduction` was: its one row was Hot Deploy's, "for every 10 Fervour
+#: spent in the last 5 seconds", which the Saboteur rework's slice (b) moved to
+#: `gadget_reserved_fervour`. Kept, not deleted, by the coordinating session's
+#: ruling of that day. `EXPECTED_NAMED_BY_A_ROW` does not move: one name lost its
+#: only row and the new one gained it.
+BUILT_AHEAD_OF_THEIR_ROWS: set[str] = {"damage_reduction", "class_resource_spent_recently"}
 
 #: A scale source many effect rows name. The control.
 KNOWN_USED = "debuffs_carried"
@@ -231,6 +237,8 @@ KNOWN_USED = "debuffs_carried"
 #: `class_resource_spent_recently`, `class_resource_above_half`, `evasion`, `evasion_before_removal`,
 #: `trap_kinds_active`, `player_seconds_stationary`, `gadget_empowered_fervour`, `gadget_overclock_fervour` and
 #: `traps_maximum_fervour_could_hold`. 69 sources; `damage_reduction` is still the one no row names.
+#: STILL 68 AFTER THE SABOTEUR REWORK'S SLICE (b) (2026-12-03): `gadget_reserved_fervour` arrived with Hot Deploy's row
+#: and `class_resource_spent_recently` lost it. 70 sources; those two are the ones no row names.
 EXPECTED_NAMED_BY_A_ROW = 68
 
 

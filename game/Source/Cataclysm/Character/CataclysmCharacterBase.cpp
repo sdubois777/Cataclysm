@@ -132,14 +132,14 @@ void ACataclysmCharacterBase::EndPlay(const EEndPlayReason::Type EndPlayReason)
 	// THE FERVOUR LOG'S RELEASE LINE, for a follower that held a reserve back from a player. The Saboteur rework, slice
 	// (a), 2026-12-02. What its commander's followers hold back after it goes is their total less this one, when it is
 	// still among them.
-	if (ReservedFervour > 0.0f)
+	if (ReservedFervourInAll() > 0.0f)
 	{
 		if (const AActor* Commander = UCataclysmCommand::CommanderOf(this))
 		{
 			const bool bStillCounted = UCataclysmCommand::ThingsCommandedBy(Commander).Contains(this);
 			UCataclysmClassResourceAttributeSet::LogReserve(
-				Commander, UCataclysmCommand::KindForLog(this), -ReservedFervour,
-				UCataclysmCommand::ReservedFervourOf(Commander) - (bStillCounted ? ReservedFervour : 0.0f));
+				Commander, UCataclysmCommand::KindForLog(this), -ReservedFervourInAll(),
+				UCataclysmCommand::ReservedFervourOf(Commander) - (bStillCounted ? ReservedFervourInAll() : 0.0f));
 		}
 	}
 

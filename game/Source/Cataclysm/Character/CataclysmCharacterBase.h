@@ -730,8 +730,26 @@ public:
 	 *
 	 * ZERO FOR A MINION SPAWNED DIRECTLY, which nothing in play does, and for a
 	 * War gadget, which the owner's no-War mandate leaves to issue #1934.
+	 *
+	 * THE BASE ONLY. What passive nodes add on top is `ExtraReservedFervour`, and
+	 * everything that totals what a follower holds back reads `ReservedFervourInAll`.
 	 */
 	float ReservedFervour = 0.0f;
+
+	/**
+	 * The Fervour this character holds back on top of `ReservedFervour`, or zero:
+	 * the Saboteur's nodes that reserve instead of draining (the rework's slice
+	 * (b), 2026-12-03), held by `UCataclysmCommand::HoldExtraReserve`, and what a
+	 * gadget bolted into this one held (`ACataclysmMinion::AbsorbGadget`).
+	 *
+	 * A FIELD OF ITS OWN SO A SKILL'S LEVEL CHANGE LEAVES IT ALONE:
+	 * `UCataclysmSkillLevels` lowers `ReservedFervour` to what one made now holds,
+	 * and a node's extra is not what the skill's level sets.
+	 */
+	float ExtraReservedFervour = 0.0f;
+
+	/** Everything this character holds back: the base and the extra. */
+	float ReservedFervourInAll() const { return ReservedFervour + ExtraReservedFervour; }
 
 protected:
 	virtual void BeginPlay() override;
