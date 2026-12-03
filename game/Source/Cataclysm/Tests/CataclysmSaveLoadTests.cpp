@@ -9296,6 +9296,122 @@ bool FCataclysmSaveLoadNewCharacterTest::RunTest(const FString&)
 	return true;
 }
 
+/**
+ * A NEW CHARACTER CARRIES NO GREATAXE IT DID NOT CHOOSE. The project owner, 2026-12-03, on the packaged build of
+ * development b829b420b: "I've noticed every character I start gets a greataxe still. Regardless of what I picked at
+ * the start." The pawn wears the starting Greataxe from `BeginPlay` (`ACataclysmPlayerCharacter::GiveStartingWeapon`),
+ * and the creation (`ACataclysmPlayerCharacter::ApplyCreationChoice`) put it in the bag when it gave the chosen weapon,
+ * so the new character's record carried it as well. The owner's packaged log of that day shows it: the creation left
+ * "hand 1 empty, hand 2 Weapon_Dagger", and the owner later wore the Greataxe from the bag. Prints "NEW CHARACTER'S
+ * WEAPONS".
+ *
+ * CONTROL: a character that chose the Greataxe wears it, so the creation changes nothing it carries, before this
+ * change and after it.
+ */
+namespace CataclysmSaveLoadTest
+{
+	/** What a character made from the screen wears and carries, read live and from the record written at once. */
+	struct FNewCharactersWeapons
+	{
+		int32 Outcome = -1;
+		FString Worn;
+		int32 AxesCarried = -1;
+		int32 AxesRecorded = -1;
+		bool bRecordRead = false;
+	};
+
+	int32 GreataxesIn(const TArray<FCataclysmCarriedSlot>& Slots)
+	{
+		int32 Axes = 0;
+		for (const FCataclysmCarriedSlot& Slot : Slots)
+		{
+			Axes += Slot.Item.Base == FName(TEXT("Weapon_Greataxe")) ? 1 : 0;
+		}
+		return Axes;
+	}
+
+	FNewCharactersWeapons MakeANewCharacterChoosing(FAutomationTestBase& Test, FName WeaponType, FName DamageType)
+	{
+		FNewCharactersWeapons Out;
+		FLoadScene Scene = MakeScene();
+		if (!Test.TestTrue(TEXT("set-up: the world was built"), Scene.IsUsable()))
+		{
+			if (Scene.World)
+			{
+				Scene.World->DestroyWorld(false);
+			}
+			return Out;
+		}
+		ON_SCOPE_EXIT { Scene.World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+		const FString RunSlot = Scene.Writer->RunSlotName();
+		const FString CharacterSlot = Scene.Writer->CharacterSlotName();
+		ON_SCOPE_EXIT { Delete(RunSlot); Delete(CharacterSlot); };
+		ACataclysmGameMode* Mode = AGameModeIn(Scene);
+		UCataclysmEquipmentComponent* Equipment = Scene.Character->GetEquipment();
+		UCataclysmInventoryComponent* Inventory = Scene.Character->GetInventory();
+		if (!Test.TestNotNull(TEXT("set-up: a game mode"), Mode) || !Equipment || !Inventory)
+		{
+			return Out;
+		}
+		// THE STATE THE OWNER BEGAN IN: the starting Greataxe worn from `BeginPlay`, and none carried.
+		Test.TestEqual(TEXT("set-up: the pawn wears the starting Greataxe before the creation"),
+					   Equipment->EquippedWeaponType(), FString(TEXT("Greataxe")));
+		Test.TestEqual(TEXT("set-up: and carries no Greataxe"), GreataxesIn(Inventory->GetSlots()), 0);
+
+		FCataclysmPendingCreation& Creation = Scene.Instance->PendingCreation;
+		Creation.bPending = true;
+		Creation.Name = TEXT("Gizmo Ash");
+		Creation.WeaponType = WeaponType;
+		Creation.DamageType = DamageType;
+		Out.Outcome = static_cast<int32>(Mode->LoadThePendingCharacter());
+
+		// THE WRITE IS ASYNCHRONOUS, so waited for, as `Delete` waits.
+		const double GiveUpAt = FPlatformTime::Seconds() + 2.0;
+		while (FCataclysmSaveStorage::HasAWriteInFlight(CharacterSlot) && FPlatformTime::Seconds() < GiveUpAt)
+		{
+			FPlatformProcess::Sleep(0.01f);
+		}
+		const UCataclysmCharacterSave* Record = UGameplayStatics::DoesSaveGameExist(CharacterSlot, UserIndex)
+			? Read<UCataclysmCharacterSave>(CharacterSlot) : nullptr;
+		Out.Worn = Equipment->EquippedWeaponType();
+		Out.AxesCarried = GreataxesIn(Inventory->GetSlots());
+		Out.bRecordRead = Record != nullptr;
+		Out.AxesRecorded = Record ? GreataxesIn(Record->CarriedSlots) : -1;
+		return Out;
+	}
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmSaveLoadNewCharacterCarriesNoAxeTest,
+	"Cataclysm.SaveLoad.ANewCharacterCarriesNoGreataxeItDidNotChoose",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmSaveLoadNewCharacterCarriesNoAxeTest::RunTest(const FString&)
+{
+	using namespace CataclysmSaveLoadTest;
+
+	const FNewCharactersWeapons Dagger = MakeANewCharacterChoosing(*this, FName(TEXT("Dagger")), FName(TEXT("War")));
+	const FNewCharactersWeapons Axe = MakeANewCharacterChoosing(*this, FName(TEXT("Greataxe")), FName(TEXT("Demonic")));
+	AddInfo(FString::Printf(TEXT("NEW CHARACTER'S WEAPONS: a Dagger chosen: outcome %d, wears %s, Greataxes carried %d, "
+								 "in its record %d (record %s); CONTROL, a Greataxe chosen: outcome %d, wears %s, "
+								 "carried %d, in its record %d (record %s)"),
+							Dagger.Outcome, *Dagger.Worn, Dagger.AxesCarried, Dagger.AxesRecorded,
+							Dagger.bRecordRead ? TEXT("read") : TEXT("ABSENT"), Axe.Outcome, *Axe.Worn, Axe.AxesCarried,
+							Axe.AxesRecorded, Axe.bRecordRead ? TEXT("read") : TEXT("ABSENT")));
+
+	const int32 Created = static_cast<int32>(ACataclysmGameMode::EPendingLoad::Created);
+	TestEqual(TEXT("a character choosing the Dagger is made"), Dagger.Outcome, Created);
+	TestEqual(TEXT("and wears the Dagger"), Dagger.Worn, FString(TEXT("Dagger")));
+	TestEqual(TEXT("and carries no Greataxe it did not choose"), Dagger.AxesCarried, 0);
+	TestTrue(TEXT("its record was written at once"), Dagger.bRecordRead);
+	TestEqual(TEXT("and its record carries no Greataxe either"), Dagger.AxesRecorded, 0);
+
+	TestEqual(TEXT("CONTROL: a character choosing the Greataxe is made"), Axe.Outcome, Created);
+	TestEqual(TEXT("CONTROL: and wears it"), Axe.Worn, FString(TEXT("Greataxe")));
+	TestEqual(TEXT("CONTROL: and carries no second one"), Axe.AxesCarried, 0);
+	TestEqual(TEXT("CONTROL: nor does its record"), Axe.AxesRecorded, 0);
+	return true;
+}
+
 // ---------------------------------------------------------------------------
 // A new character's level, and a continued character's pools. Issue #2744.
 // ---------------------------------------------------------------------------
