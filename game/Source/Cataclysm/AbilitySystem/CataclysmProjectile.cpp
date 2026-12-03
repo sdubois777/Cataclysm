@@ -66,6 +66,22 @@ namespace
 	constexpr float CataclysmProjectileLingerSeconds = 0.01f;
 }
 
+/**
+ * Why a flight ended, in the words the line `ACataclysmProjectile::Finish` logs and `WhyItStopped` answers. NAMED, NOT
+ * ANONYMOUS, because a unity build joins this file with others. The end of its range is also the header's starting
+ * value of `StopReason`, written there as the same words.
+ */
+namespace CataclysmProjectileStopReasons
+{
+	static const TCHAR* const StruckAnEnemy = TEXT("it struck an enemy");
+	static const TCHAR* const OutOfPierces = TEXT("it ran out of pierces");
+	static const TCHAR* const Blocked = TEXT("something solid blocked it");
+	static const TCHAR* const EndOfRange = TEXT("it reached the end of its range");
+	static const TCHAR* const CameBack = TEXT("it came back to where it started");
+	static const TCHAR* const NothingLeftToGlanceTo = TEXT("it had nothing left to glance to");
+	static const TCHAR* const ConsumedByAVoidAura = TEXT("a void aura consumed it");
+}
+
 ACataclysmProjectile::ACataclysmProjectile()
 {
 	PrimaryActorTick.bCanEverTick = true;
@@ -308,6 +324,10 @@ ACataclysmProjectile* ACataclysmProjectile::Fire(
 		// AND THE SHARE OF ARMOUR ITS ROW'S BLOWS IGNORE, read the same way and for the same reason: the War Crossbow's
 		// Armor Piercing Bolt (issue #2972, slice WS4a, `ArmourIgnored`). Nought for every other row.
 		Projectile->ArmourIgnoredPercent = Firing->Params.ArmourIgnoredPercent;
+
+		// AND THE SKILL'S RANGE WITH ITS INCREASES, read now while the use is live, for the line `Finish` logs: a shot
+		// given less than this was sent short of its skill's range. The owner's report of 2026-12-02.
+		Projectile->ScaledRangeAtFireCm = Firing->ScaledRangeCm();
 	}
 	Projectile->bBurns = bInBurns;
 
@@ -428,11 +448,13 @@ bool ACataclysmProjectile::Step(float DeltaSeconds)
 		if (HitAlongStep(Previous, Reached) || bFinished)
 		{
 			// Stopped on an enemy, or ran out of pierces part way through.
+			StopReason = bPierces ? CataclysmProjectileStopReasons::OutOfPierces : CataclysmProjectileStopReasons::StruckAnEnemy;
 			Finish();
 			return false;
 		}
 		if (bBlockedByGeometry)
 		{
+			StopReason = CataclysmProjectileStopReasons::Blocked;
 			Finish();
 			return false;
 		}
@@ -442,6 +464,13 @@ bool ACataclysmProjectile::Step(float DeltaSeconds)
 			{
 				BeginReturn();
 				continue;
+			}
+			// A GLANCING THROW THAT RAN OUT OF ENEMIES ARRIVES HERE TOO, its range set to nothing, and has already said
+			// so; only a flight nothing else ended is named by where it got to.
+			if (!bEndedByItsLastGlance || bReturning)
+			{
+				StopReason = bReturning ? CataclysmProjectileStopReasons::CameBack
+										: CataclysmProjectileStopReasons::EndOfRange;
 			}
 			Finish();
 			return false;
@@ -605,6 +634,8 @@ bool ACataclysmProjectile::HitAlongStep(const FVector& Previous,
 				// throw that returns still comes back: Carom "glances ... onward
 				// through three more ... then returns to your hand".
 				RemainingRangeCm = 0.0f;
+				StopReason = CataclysmProjectileStopReasons::NothingLeftToGlanceTo;
+				bEndedByItsLastGlance = true;
 				return false;
 			}
 
@@ -620,6 +651,8 @@ bool ACataclysmProjectile::HitAlongStep(const FVector& Previous,
 			{
 				HitOne(Target);
 				RemainingRangeCm = 0.0f;
+				StopReason = CataclysmProjectileStopReasons::StruckAnEnemy;
+				bEndedByItsLastGlance = true;
 				return false;
 			}
 
@@ -1011,6 +1044,7 @@ bool ACataclysmProjectile::TakenByAVoidAura(const FVector& From, const FVector& 
 	bConsumedByAVoidAura = true;
 	bDetonatesWhenItStops = false;
 	UCataclysmCombatOverlay::RecordProjectileConsumed(this, GetActorLocation());
+	StopReason = CataclysmProjectileStopReasons::ConsumedByAVoidAura;
 	Finish();
 	return true;
 }
@@ -1130,6 +1164,22 @@ void ACataclysmProjectile::Finish()
 			}
 			LandedContacts = LandedBefore + (bAnyLanded ? 1 : 0);
 		}
+	}
+
+	// ONE LINE FOR EVERY SHOT A SKILL FIRED: WHO, WHICH ROW, FROM WHERE, HOW FAR IT WAS SENT AGAINST ITS SKILL'S RANGE,
+	// HOW FAR IT GOT, AND WHY IT STOPPED. The owner's report of 2026-12-02, "Armor piercing bolt seems to have an
+	// incredibly short range", could not be answered from the packaged log, which said nothing about a bolt's flight.
+	// AT LOG AND NOT VERBOSE, so a packaged game writes it. NOT FOR A SHOT NO SKILL FIRED -- an enemy's own shot, a
+	// test's -- whose range has no skill figure to be compared with. The distance is the flat one out to the furthest
+	// point reached, the one a range is measured in, so a shot that came back reports how far out it got.
+	if (ScaledRangeAtFireCm >= 0.0f)
+	{
+		UE_LOG(LogCataclysm, Log,
+			TEXT("Projectile of '%s' (row %s) from %s, fired at (%.0f, %.0f, %.0f): sent %.0f cm of a skill range of %.0f "
+				 "cm, flew %.0f cm out, and stopped because %s."),
+			*GetNameSafe(GetOwner()), *FiringSkillRow.ToString(), *GetNameSafe(FiringSkill.Get()), StartedAt.X,
+			StartedAt.Y, StartedAt.Z, TotalRangeCm, ScaledRangeAtFireCm, FVector::Dist2D(StartedAt, FurthestReached),
+			StopReason);
 	}
 
 	OnFinished.Broadcast(this);
