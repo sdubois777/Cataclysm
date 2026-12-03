@@ -1486,16 +1486,16 @@ int32 ACataclysmEnemyCharacter::WearTheGhostLook()
 	int32 Changed = 0;
 	TArray<UMeshComponent*> Meshes;
 	GetComponents<UMeshComponent>(Meshes);
-	for (UMeshComponent* Mesh : Meshes)
+	for (UMeshComponent* Body : Meshes)
 	{
 		// EACH SLOT ITS OWN INSTANCE, so one echo's look is never written to an asset another body shares.
-		for (int32 Slot = 0; Slot < Mesh->GetNumMaterials(); ++Slot)
+		for (int32 Slot = 0; Slot < Body->GetNumMaterials(); ++Slot)
 		{
 			if (UMaterialInstanceDynamic* Instance = UMaterialInstanceDynamic::Create(Ghost, this))
 			{
 				Instance->SetVectorParameterValue(GhostTintParameter, GhostTint);
 				Instance->SetScalarParameterValue(GhostOpacityParameter, GhostOpacity);
-				Mesh->SetMaterial(Slot, Instance);
+				Body->SetMaterial(Slot, Instance);
 				++Changed;
 			}
 		}
