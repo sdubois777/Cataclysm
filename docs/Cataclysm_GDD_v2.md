@@ -2493,7 +2493,7 @@ The full weapon-and-damage-type matrix is 398 rows. Building each skill by hand 
 | Shape | What it does | Numbers it reads |
 | :-: | :-: | :-: |
 | Strike | Hits everything in a cone or ring around the caster. An angle of 360 is a ring. An enemy is in the cone when any part of its body is, so a narrow swing reaches a creature beside the character; its centre must still be within the radius, which is the reach. With a duration and an interval it repeats, which is what a spin is. | Radius, Angle, MaxTargets, Duration, Interval |
-| Projectile | Sends something out toward where the player is aiming. One that pierces travels a line and hits what it passes; one that does not lands and hits in a radius there. | Range, Radius, Pierce, Returns, Speed |
+| Projectile | Sends something out toward where the player is aiming. One that flies straight goes its whole range along the aim, wherever the cursor stands, unless it strikes something first (the owner, 2026-12-02); a lob, a beam with no speed, a trap, a delayed cast and a placed area (`LandsAtAim=1`) end at the aimed point. One that pierces hits what it passes along its line; one that does not hits in a radius where it stops. | Range, Radius, Pierce, Returns, Speed, LandsAtAim |
 | Self Buff | Grants the caster an effect for a duration. | Duration, Radius |
 | Movement | Moves the caster. A leap hits where it lands, a charge hits everything on the way, a blink hits at both ends and nothing between. | Mode, Range, Radius |
 | Summon | Spawns minions that fight for the caster. They walk to the enemy. With a duration and an interval it spawns over time and collapses at the end, which is what a rift is. | Range, Radius, Count, MaxActive, Duration, Interval, Minions |

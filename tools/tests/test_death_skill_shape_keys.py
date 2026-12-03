@@ -656,14 +656,20 @@ def test_a_walked_charge_passing_through_enemies_is_accepted():
     assert parse(WRAITHWALK, "Movement")["PassesThroughEnemies"] == "1"
 
 
+def test_an_instant_charge_passing_through_enemies_is_accepted():
+    """Since 2026-12-02 an instant charge reads the key too: Grapple, Reel, Retch Rush and Severing Rush state it, by the
+    coordinating session's ruling on the owner's "Grapple doesn't let you move past enemies". Until then this cell was
+    refused as stating a key only a walked charge read."""
+    assert parse("Mode=Charge; Range=12; Radius=2; PassesThroughEnemies=1", "Movement")["PassesThroughEnemies"] == "1"
+
+
 @pytest.mark.parametrize("shape, text", [
-    ("Movement", "Mode=Charge; Range=12; Radius=2; PassesThroughEnemies=1"),
     ("Movement", "Mode=Leap; Range=10; Radius=3; PassesThroughEnemies=1"),
     ("Movement", "Mode=Flicker; Range=10; Duration=4; Interval=0.33; PassesThroughEnemies=1"),
     ("Strike", "Radius=2; Angle=60; PassesThroughEnemies=1"),
 ])
-def test_passing_through_enemies_is_refused_off_a_walked_charge(shape, text):
-    assert "only a walked charge" in refused(text, shape)
+def test_passing_through_enemies_is_refused_off_a_charge(shape, text):
+    assert "only a charge reads" in refused(text, shape)
 
 
 def test_the_wraithwalk_row_states_it_in_the_generated_table():
