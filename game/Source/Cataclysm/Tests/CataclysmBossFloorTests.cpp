@@ -5,6 +5,7 @@
 #if WITH_AUTOMATION_TESTS
 
 #include "AbilitySystem/CataclysmCombatAttributeSet.h"
+#include "AbilitySystem/CataclysmCombatEvents.h"
 #include "AbilitySystem/CataclysmSkillEffects.h"
 #include "AbilitySystem/CataclysmVitalAttributeSet.h"
 #include "AbilitySystemComponent.h"
@@ -950,6 +951,19 @@ bool FCataclysmPlacedBossDropsTest::RunTest(const FString& Parameters)
 	ACataclysmDungeonGameMode* Mode = Scene.Mode;
 	if (!TestNotNull(TEXT("the dungeon game mode spawned"), Mode)
 		|| !TestTrue(TEXT("a possessed player"), Player.IsUsable()))
+	{
+		return false;
+	}
+	// PLAY BEGUN ON THE GAME MODE, in this test alone. The game mode hears a death only through the death listener
+	// `StartPlay` binds (`OnSomethingDied`), and the boss's guaranteed items are dropped from there
+	// (`NoteDeathForTheFloorBoss`). `MakeBossFloorScene` spawns the game mode without beginning play, which the five
+	// BossFloor tests do not need: the Cataclysm Boss's seal reads the creature, not a death notice. This test's first
+	// run, in the A+B-1 window of 2026-12-03, failed for that reason: both bosses died and dropped 0 items, and the log
+	// had no "Boss: the placed Boss died" line. Issue #3047.
+	Mode->StartPlay();
+	const UCataclysmCombatEvents* Events = UCataclysmCombatEvents::In(World);
+	if (!TestTrue(TEXT("set-up: beginning play bound the game mode to the death announcer, so it hears the bosses die"),
+				  Events != nullptr && Events->OnDeath.IsBoundToObject(Mode)))
 	{
 		return false;
 	}
