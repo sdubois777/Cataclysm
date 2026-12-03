@@ -1544,15 +1544,31 @@ public:
 	 *   later, and whether or not that slot is converted into a trap (`SkillTrapStillCasts`);
 	 * - ITS ARMING TIME AND TRIGGER RADIUS ARE THE ROW'S `ArmingSeconds` and `TriggerRadius` when it states them, in place
 	 *   of `SkillTrapArmSeconds` and `SkillTrapTriggerRadiusCm`, and the player's rows change them as they change those;
-	 * - IT RESERVES NO FERVOUR: the row's own cost and cooldown, paid by the use, are what limit it. A judgement, after the
-	 *   ruled "Mines from this ability reserve no Fervour" on Artillery Barrage, the one trap row ruled on;
+	 * - IT RESERVES `SkillTrapReserveFor` ITS SLOT, as a skill trap does, when `bReservesFervour` (a trap skill's own
+	 *   trap). The Saboteur rework's slice (a), approved 2026-12-02, reversed this list's judgement of 2026-11-29 that it
+	 *   reserved nothing and that the row's cost and cooldown limited it: the owner ruled the trap skills cheap and fast,
+	 *   so the reserve is now the limit. With no room it is placed reserving nothing under Calculated Chaos, as
+	 *   `PlaceSkillTrap`'s is, and otherwise nothing is placed (`RowTrapCanBePlaced` refuses the press first). A LEFT TRAP
+	 *   (`UCataclysmSkillTemplate::LeaveTrapAt`: Vanishing Trap, Grapple, Artillery Barrage) passes false and reserves
+	 *   nothing, after the ruled "Mines from this ability reserve no Fervour";
 	 * - Scattershot makes no copy of it and Trail of Wire's "the last trap you placed" is not told of it, because both
 	 *   copy a trap by its slot, and a copy of an unconverted slot would never go off.
 	 * Precision Placement's one-trap limit holds for it, as for any skill trap. Raises `trap_placed` and `device_placed`
 	 * and earns the placement Fervour, as `PlaceSkillTrap` does. Null, with nothing placed, for a player gone, a row with
-	 * no slot or no `PlacesTrap`, or a missing type row.
+	 * no slot or no `PlacesTrap`, a missing type row, or a reserve that does not fit.
 	 */
-	static ACataclysmMinion* PlaceRowTrap(AActor* Player, const FCataclysmWeaponSkill& Row, const FVector& Location);
+	static ACataclysmMinion* PlaceRowTrap(AActor* Player, const FCataclysmWeaponSkill& Row, const FVector& Location,
+										  bool bReservesFervour = true);
+
+	/**
+	 * Whether a trap skill's trap for `Player`'s `Slot` can be placed now: its reserve (`SkillTrapReserveFor`) fits the
+	 * pool, or Precision Placement will take a standing trap away to make room, or Calculated Chaos places it reserving
+	 * nothing. Asked by `UCataclysmSkillTemplate::CanActivateAbility` so a press that would place nothing is refused
+	 * before it is paid for. The Saboteur rework's slice (a), approved 2026-12-02. A JUDGEMENT: with Precision Placement
+	 * this answers yes without measuring what the trap taken away gives back, since the one taken away is a skill trap
+	 * reserving what this one will.
+	 */
+	static bool RowTrapCanBePlaced(const AActor* Player, ECataclysmAbilitySlot Slot);
 
 	/** Whether this trap casts a row it holds (W8), rather than what its player's slot holds. */
 	bool bSkillTrapCastsItsOwnRow = false;
@@ -2314,8 +2330,12 @@ public:
 	 * Issue #2764, slice 2b, by the owner's ruling of 2026-11-19 ("Yes, they scale too"): a minion a levelling skill
 	 * summons credits that skill with what its blows take from a creature (`FCataclysmHitDelivery::SkillRowToCredit`),
 	 * as a ground zone credits the skill that left it. KEPT AS A ROW, NOT READ OFF `SummonedBy`, because the skill can go
-	 * before the minion does. None for a minion no skill made -- a risen imp, a Warhound, Tyrant's Minion, a gadget or a
-	 * trap -- which credits nothing (the coordinating session's judgement 3, accepted 2026-11-19).
+	 * before the minion does. None for a minion no skill made -- a risen imp, a Warhound, Tyrant's Minion -- which
+	 * credits nothing (the coordinating session's judgement 3, accepted 2026-11-19). None too for a converted slot's
+	 * skill gadget or skill trap, and a trap skill's trap: each credits through the skill it casts, not its own blow.
+	 *
+	 * AND THE DEPLOYABLE SKILL THAT PLACED A WAR MACHINE, since the Saboteur rework's slice (a) (2026-12-02):
+	 * `UCataclysmDeployableSkill::DeployOne` records it, on the owner's report "Bolt turret isn't gaining experience".
 	 */
 	FName SummoningSkillRow;
 
@@ -2346,6 +2366,15 @@ public:
 
 	/** The summoning skill's damage type, which a Shred among those effects cuts the resistance of. */
 	FName EffectDamageTypeItsBlowsLay = NAME_None;
+
+	/**
+	 * The damage over time this minion's blows lay, told by the skill that made it (`TeachTheRowsEffectsTo`): the Bolt
+	 * Turret's Bleed, "applying bleed on each hit", the Saboteur rework's slice (a), 2026-12-02. Empty for every other
+	 * minion. LAID AS A SUMMONED IMP LAYS ITS BURN (`bBurnsWhatItHits`), a judgement of that slice: the Status Effects
+	 * table's figure, not scaled by the minion's stats, multiplied on a creature by `LevelFactorOnCreatures`, dealt by the
+	 * minion and crediting `SummoningSkillRow`; by a blow that landed, as `EffectTagsItsBlowsLay`'s are.
+	 */
+	TArray<FGameplayTag> DamageOverTimeTagsItsBlowsLay;
 
 	/**
 	 * Lay every effect in `EffectTagsItsBlowsLay` on `Target`; answers how many were laid. Called by `AttackTarget` for

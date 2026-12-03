@@ -221,7 +221,7 @@ Positive_Gadgets_deal_5_10_increased_damage_for_each_se,"Gadgets deal 5%-10% inc
 Positive_When_a_gadget_is_destroyed_the_nearest_active_t,"When a gadget is destroyed, the nearest active trap within 10 meters is triggered immediately",Generic,4.0,"Type.Deployable, Type.Trap",False,,0
 Positive_Gadgets_apply_a_15_25_armor_reduction_to_enemi,Gadgets apply a 15%-25% armor reduction to enemies they hit for 3 seconds,Generic,4.0,"Type.Deployable, Stat.Defense.Armor",False,,0
 Positive_Each_active_gadget_increases_your_evasion_chance,Each active gadget increases your evasion chance by 5%-10%,Generic,4.0,"Type.Deployable, Stat.Defense.Evasion",False,,0
-Positive_Gadgets_that_survive_for_15_seconds_gain_a_perma,Gadgets that survive for 15 seconds gain a permanent 20%-40% damage bonus for the rest of their duration,Generic,4.0,Type.Deployable,False,,0
+Positive_Gadgets_that_survive_for_15_seconds_gain_a_perma,Gadgets that survive for 15 seconds gain a permanent 20%-40% damage bonus for as long as they stand,Generic,4.0,Type.Deployable,False,,0
 Positive_Gadgets_apply_a_1_2_second_stagger_to_enemies_th,"Gadgets apply a 1-2 second stagger to enemies they hit, once every 5 seconds",Generic,4.0,"Type.Deployable, Keyword.CC",False,,0
 Positive_Each_active_gadget_increases_trap_damage_by_10,Each active gadget increases trap damage by 10%-20%,Generic,4.0,"Type.Trap, Type.Deployable",False,,0
 Positive_Your_basic_attack_is_converted_into_a_placeable,"Your basic attack is converted into a placeable trap. When triggered, it fires your basic attack at the nearest enemy. Scales off trap damage. Shares your basic attack cooldown across all placed copies.",Generic,4.0,"Type.Trap, Slot.Basic",False,,0
@@ -325,7 +325,7 @@ Positive_Traps_apply_a_20_35_slow_to_triggered_enemies,Traps apply a 20%-35% slo
 Positive_Gadgets_fire_20_40_faster,Gadgets fire 20%-40% faster,Generic,4.0,Type.Deployable,False,,0
 Positive_Gadgets_deal_20_40_increased_damage,Gadgets deal 20%-40% increased damage,Generic,4.0,Type.Deployable,False,,0
 Positive_Gadgets_have_40_70_increased_HP,Gadgets have 40%-70% increased HP,Generic,4.0,Type.Deployable,False,,0
-Positive_Gadgets_last_30_60_longer,Gadgets last 30%-60% longer,Generic,4.0,Type.Deployable,False,,0
+Positive_Gadgets_have_a_30_60_chance_to_silence_enemies,Gadgets have a 30%-60% chance to silence enemies they hit,Generic,4.0,Type.Deployable,False,,0
 Positive_Gadgets_have_20_40_increased_attack_range,Gadgets have 20%-40% increased attack range,Generic,4.0,Type.Deployable,False,,0
 Positive_Your_special_ability_is_converted_into_a_placeab,"Your special ability is converted into a placeable trap. When triggered, it activates your special ability centered on the triggering enemy. Scales off trap damage. All placed copies share the special ability cooldown.",Generic,4.0,"Type.Trap, Slot.Special",False,,0
 Positive_Your_support_ability_is_converted_into_a_placeab,"Your support ability is converted into a placeable trap. When triggered, it activates your support ability centered on the triggering enemy. Scales off trap damage. All placed copies share the support ability cooldown.",Generic,4.0,"Type.Trap, Slot.Support, Type.Buff",False,,0

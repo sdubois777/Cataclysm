@@ -119,6 +119,9 @@ void UCataclysmRegeneration::TopUp(UAbilitySystemComponent& AbilitySystem,
 								   float CeilingShare,
 								   bool bFromAPotion)
 {
+	// A RESTORE THAT MOVES FERVOUR, a gain to the class resource or health coming back taking Fervour with it, is named
+	// for the Fervour log; a regeneration step's own name wins over this one. The Saboteur rework, slice (a), 2026-12-02.
+	const FCataclysmFervourSource FervourLogSource(&AbilitySystem, bFromAPotion ? TEXT("potion") : TEXT("restored"));
 	if (Gain <= 0.0f)
 	{
 		return;
@@ -548,6 +551,10 @@ void UCataclysmRegeneration::ApplyStep(AActor* Character, float SecondsInStep,
 	{
 		return;
 	}
+
+	// EVERY CHANGE THIS STEP MAKES TO THE CLASS RESOURCE IS SUMMED INTO THE FERVOUR LOG'S LINE A SECOND, health
+	// regenerating taking Fervour with it included. The Saboteur rework, slice (a), 2026-12-02.
+	const FCataclysmFervourSource FervourLogSource(AbilitySystem, TEXT("regeneration"), /*bPerSecond=*/true);
 
 	// THE LIVE MAXIMUM FIRST, so the pool below fills to it. Issue #1815: "Each
 	// active minion reduces your maximum HP by 3%-6%" moves with a count no event

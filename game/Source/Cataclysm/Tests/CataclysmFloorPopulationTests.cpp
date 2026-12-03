@@ -304,8 +304,10 @@ bool FCataclysmPopulationEntranceTest::RunTest(const FString& Parameters)
 				const int32 Away = FromEntrance.IsValidIndex(Index)
 					? FromEntrance[Index] : INDEX_NONE;
 
+				// EACH FLOOR AGAINST ITS OWN LAYOUT'S KEEP-OUT: six cells on an arena since issue #3020, eight on
+				// every other layout. `LeastCellsFromEntranceOn` is what the placement reads.
 				if (Away == INDEX_NONE
-					|| Away < FCataclysmFloorPopulator::LeastCellsFromEntrance)
+					|| Away < FCataclysmFloorPopulator::LeastCellsFromEntranceOn(Layout))
 				{
 					++TooClose;
 				}
@@ -319,9 +321,10 @@ bool FCataclysmPopulationEntranceTest::RunTest(const FString& Parameters)
 
 	TestTrue(TEXT("the sweep actually placed creatures to check"), Checked > 0);
 	TestEqual(FString::Printf(
-		TEXT("no creature stands within %d cells of the entrance; the nearest "
-			 "of %d placed was %d cells away"),
-		FCataclysmFloorPopulator::LeastCellsFromEntrance, Checked, Nearest),
+		TEXT("no creature stands within its layout's keep-out of the entrance (%d cells, %d on an arena); the "
+			 "nearest of %d placed was %d cells away"),
+		FCataclysmFloorPopulator::LeastCellsFromEntrance,
+		FCataclysmFloorPopulator::LeastCellsFromEntranceOn(ECataclysmFloorLayout::Arena), Checked, Nearest),
 		TooClose, 0);
 
 	// AND THE KEEP-OUT IS LARGE ENOUGH TO BE WORTH HAVING. The check above
@@ -334,15 +337,25 @@ bool FCataclysmPopulationEntranceTest::RunTest(const FString& Parameters)
 	// THE CORRUPTED SENTINEL'S NOTICE RADIUS, 1,600 CM SINCE IT BEGAN TO WALK
 	// (2026-11-27), is the furthest any creature placed on a floor notices a
 	// target from. The constant is twice it; this fails if it ever drops below once.
-	const float KeepOutCm = FCataclysmFloorPopulator::LeastCellsFromEntrance
-		* FCataclysmFloorGenerator::CellSizeCm;
+	//
+	// AND THE ARENA'S SHORTER KEEP-OUT, issue #3020: six cells, 2,400 cm, asked the same question.
+	for (const ECataclysmFloorLayout Layout : EveryLayout())
+	{
+		const float KeepOutCm = FCataclysmFloorPopulator::LeastCellsFromEntranceOn(Layout)
+			* FCataclysmFloorGenerator::CellSizeCm;
 
-	TestTrue(FString::Printf(
-		TEXT("the keep-out of %.0f cm is further than the %.0f cm a Corrupted "
-			 "Sentinel notices a target from, so a player who has just arrived "
-			 "is not already being shot at"),
-		KeepOutCm, ACataclysmCorruptedSentinelCharacter::SentinelNoticeRadiusCm),
-		KeepOutCm >= ACataclysmCorruptedSentinelCharacter::SentinelNoticeRadiusCm);
+		TestTrue(FString::Printf(
+			TEXT("%s: the keep-out of %.0f cm is further than the %.0f cm a Corrupted "
+				 "Sentinel notices a target from, so a player who has just arrived "
+				 "is not already being shot at"),
+			CataclysmFloorLayoutName(Layout), KeepOutCm,
+			ACataclysmCorruptedSentinelCharacter::SentinelNoticeRadiusCm),
+			KeepOutCm >= ACataclysmCorruptedSentinelCharacter::SentinelNoticeRadiusCm);
+	}
+	TestEqual(TEXT("an arena's keep-out is six cells, 8 x 0.7 rounded (issue #3020)"),
+			  FCataclysmFloorPopulator::LeastCellsFromEntranceOn(ECataclysmFloorLayout::Arena), 6);
+	TestEqual(TEXT("CONTROL: a halls floor's keep-out is the eight it always was"),
+			  FCataclysmFloorPopulator::LeastCellsFromEntranceOn(ECataclysmFloorLayout::Halls), 8);
 
 	return true;
 }
@@ -687,13 +700,87 @@ bool FCataclysmPopulationDensityTest::RunTest(const FString& Parameters)
 	// that gave up; the average across the sweep catches placement getting worse
 	// everywhere at once, which a per-floor limit set below the worst case would
 	// not notice.
+	//
+	// **EACH LAYOUT IS POPULATED WITH THE BRIEF PLAY GIVES IT**, issue #3020, the coordinating session's ruling of
+	// 2026-12-02. Halls and Caverns as separate encounters, as every non-Horde floor is. An arena as a Horde wave that
+	// walks in, because `FCataclysmDungeonFloorRules::LayoutFor` gives Arena only to a Horde dungeon, whose every
+	// floor is one walk-in wave (`OneWave`, `WaveWalksIn`). The arena was populated as separate encounters here
+	// until then, which only the console variable `Cataclysm.DungeonLayout` makes in play; since #3020's smaller
+	// arena that reached 0.633 at worst. It is still printed, and not asserted.
+	//
+	// **FILLED IS `FullSize` OVER `Wanted`**, the count placement reached and not the creatures standing, because a
+	// walk-in wave places half of each group by design. On Halls and Caverns the two are the same number, and that
+	// is asserted below, so the field is checked where its answer is known.
+	FCataclysmFloorBrief HordeWave;
+	HordeWave.bOneWave = true;
+	HordeWave.bWaveWalksIn = true;
+
 	int32 ShortFloors = 0;
 	int32 Floors = 0;
+	int32 FullSizeDiffers = 0;
 	float WorstFilled = 1.0f;
 	double TotalFilled = 0.0;
 
+	/** One layout's figures under one brief, and its worst floor, printed so a shortfall says where it is. */
+	struct FFillTally
+	{
+		int32 Floors = 0;
+		int32 Short = 0;
+		float Worst = 1.0f;
+		double Total = 0.0;
+		int32 WorstSeed = 0;
+		int32 WorstWalkable = 0;
+		int32 WorstBeyondKeepOut = 0;
+		int32 WorstWanted = 0;
+		int32 WorstReached = 0;
+		int32 WorstPlaced = 0;
+
+		float Add(int32 Seed, const FCataclysmFloorPlan& Plan, const FCataclysmFloorPopulation& Population)
+		{
+			// A FLOOR THAT ASKED FOR NOTHING COUNTS AS FULL. Dividing by
+			// `Wanted` when it is zero is the one way this measurement can go
+			// wrong, and it would go wrong silently.
+			const float Filled = (Population.Wanted > 0)
+				? static_cast<float>(Population.FullSize) / static_cast<float>(Population.Wanted)
+				: 1.0f;
+			++Floors;
+			Short += (Population.FullSize < Population.Wanted) ? 1 : 0;
+			Total += Filled;
+			if (Filled < Worst || WorstSeed == 0)
+			{
+				Worst = FMath::Min(Worst, Filled);
+				WorstSeed = Seed;
+				WorstWalkable = Plan.FloorCount();
+				WorstBeyondKeepOut = 0;
+				for (const int32 Away : CataclysmFloorDistancesFrom(Plan, Plan.Entrance))
+				{
+					WorstBeyondKeepOut += (Away != INDEX_NONE
+						&& Away >= FCataclysmFloorPopulator::LeastCellsFromEntranceOn(Plan.Layout)) ? 1 : 0;
+				}
+				WorstWanted = Population.Wanted;
+				WorstReached = Population.FullSize;
+				WorstPlaced = Population.Enemies.Num();
+			}
+			return Filled;
+		}
+
+		FString Line(const TCHAR* What) const
+		{
+			return FString::Printf(TEXT("FILL %s: %d floors, %d short, worst %.3f, mean %.4f; worst seed %d: %d walkable, ")
+				TEXT("%d beyond the keep-out, wanted %d, reached %d, placed %d"),
+				What, Floors, Short, Worst, Floors > 0 ? static_cast<float>(Total / Floors) : 0.0f, WorstSeed,
+				WorstWalkable, WorstBeyondKeepOut, WorstWanted, WorstReached, WorstPlaced);
+		}
+	};
+
 	for (const ECataclysmFloorLayout Layout : EveryLayout())
 	{
+		// EACH LAYOUT'S OWN FIGURES, PRINTED, so a run says which layout a shortfall is on. Asked for by the
+		// coordinating session for issue #3020, whose first window found 122 short floors and could not say where.
+		const bool bArena = Layout == ECataclysmFloorLayout::Arena;
+		FFillTally InPlay;
+		FFillTally ConsoleOnly;
+
 		for (int32 Seed = 1; Seed <= SweepSeeds; ++Seed)
 		{
 			const FCataclysmFloorPlan Plan = Floor(Seed, 1, Layout);
@@ -703,27 +790,41 @@ bool FCataclysmPopulationDensityTest::RunTest(const FString& Parameters)
 			}
 			++Floors;
 
-			const FCataclysmFloorPopulation Population =
-				FCataclysmFloorPopulator::Populate(Plan);
-			if (Population.Enemies.Num() < Population.Wanted)
+			const FCataclysmFloorPopulation Population = bArena
+				? FCataclysmFloorPopulator::Populate(Plan, 1.0f, HordeWave)
+				: FCataclysmFloorPopulator::Populate(Plan);
+			if (Population.FullSize < Population.Wanted)
 			{
 				++ShortFloors;
 			}
+			if (!bArena && Population.FullSize != Population.Enemies.Num())
+			{
+				++FullSizeDiffers;
+			}
 
-			// A FLOOR THAT ASKED FOR NOTHING COUNTS AS FULL. Dividing by
-			// `Wanted` when it is zero is the one way this measurement can go
-			// wrong, and it would go wrong silently.
-			const float Filled = (Population.Wanted > 0)
-				? static_cast<float>(Population.Enemies.Num())
-					/ static_cast<float>(Population.Wanted)
-				: 1.0f;
-
+			const float Filled = InPlay.Add(Seed, Plan, Population);
 			WorstFilled = FMath::Min(WorstFilled, Filled);
 			TotalFilled += Filled;
+
+			if (bArena)
+			{
+				ConsoleOnly.Add(Seed, Plan, FCataclysmFloorPopulator::Populate(Plan));
+			}
+		}
+
+		AddInfo(InPlay.Line(bArena
+			? TEXT("Arena (the Horde walk-in wave, as play populates it)") : CataclysmFloorLayoutName(Layout)));
+		if (bArena)
+		{
+			AddInfo(ConsoleOnly.Line(TEXT("Arena (separate encounters, console only, not asserted)")));
 		}
 	}
 
 	TestTrue(TEXT("the sweep actually populated floors to check"), Floors > 0);
+
+	// THE NEW FIELD WHERE ITS ANSWER IS KNOWN: on a floor whose groups are not halved and that has no boss, the
+	// count reached is the creatures placed.
+	TestEqual(TEXT("on every Halls and Caverns floor the count reached is the creatures placed"), FullSizeDiffers, 0);
 
 	const float MeanFilled = (Floors > 0)
 		? static_cast<float>(TotalFilled / Floors) : 0.0f;
@@ -1194,6 +1295,66 @@ bool FCataclysmPopulationBarredCellsTest::RunTest(const FString& Parameters)
 	// THE CONTROL FOR THE GATEKEEPER: the same floor not asked for a boss has none.
 	TestEqual(TEXT("the same floor without the boss rule holds no Gatekeeper"),
 			  With.HowMany(ECataclysmDungeonCreature::Gatekeeper), 0);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmPopulationArenaWaveTest,
+	"Cataclysm.DungeonEnemies.AWaveOnAnArenaIsCrowdedAndNothingElseIs",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmPopulationArenaWaveTest::RunTest(const FString& Parameters)
+{
+	using namespace CataclysmPopulationTest;
+
+	// ISSUE #3020. The arena's grid is 30% shorter per side, and the coordinating
+	// session ruled on 2026-12-02 that a wave keeps its size: a wave on an arena,
+	// walking in or gathered, asks for `FCataclysmFloorGenerator::ArenaWaveDensityMultiplier`
+	// times the ordinary density. THE CONTROLS, ruled the same day (option C):
+	// the same arena populated as separate encounters is not crowded, and an
+	// ordinary floor given the walk-in brief is not crowded.
+	FCataclysmFloorBrief WalkIn;
+	WalkIn.bOneWave = true;
+	WalkIn.bWaveWalksIn = true;
+	FCataclysmFloorBrief Gathered;
+	Gathered.bOneWave = true;
+
+	int32 Checked = 0;
+	for (int32 Seed = 1; Seed <= 20; ++Seed)
+	{
+		const FCataclysmFloorPlan Arena = Floor(Seed, 2, ECataclysmFloorLayout::Arena);
+		const FCataclysmFloorPlan Halls = Floor(Seed, 2, ECataclysmFloorLayout::Halls);
+		if (!Arena.IsBuilt() || !Halls.IsBuilt())
+		{
+			continue;
+		}
+		++Checked;
+
+		const float Ordinary = FCataclysmFloorPopulator::EnemiesPerWalkableCell;
+		const int32 Crowded = FMath::RoundToInt(static_cast<float>(Arena.FloorCount()) * Ordinary
+			* FCataclysmFloorGenerator::ArenaWaveDensityMultiplier);
+
+		const int32 Plain = FMath::RoundToInt(static_cast<float>(Arena.FloorCount()) * Ordinary);
+
+		const int32 WaveWanted = FCataclysmFloorPopulator::Populate(Arena, 1.0f, WalkIn).Wanted;
+		const int32 GatheredWanted = FCataclysmFloorPopulator::Populate(Arena, 1.0f, Gathered).Wanted;
+		const int32 ArenaWanted = FCataclysmFloorPopulator::Populate(Arena, 1.0f).Wanted;
+		const int32 HallsWanted = FCataclysmFloorPopulator::Populate(Halls, 1.0f, WalkIn).Wanted;
+
+		if (WaveWanted != Crowded
+			|| GatheredWanted != Crowded
+			|| ArenaWanted != Plain
+			|| ArenaWanted == Crowded
+			|| HallsWanted != FMath::RoundToInt(static_cast<float>(Halls.FloorCount()) * Ordinary))
+		{
+			AddError(FString::Printf(
+				TEXT("dungeon %d: the arena's walk-in wave asks for %d and its gathered wave %d (expected %d); the "
+					 "same arena as separate encounters %d (expected %d, not crowded); a halls floor given the "
+					 "walk-in brief %d"),
+				Seed, WaveWanted, GatheredWanted, Crowded, ArenaWanted, Plain, HallsWanted));
+			return false;
+		}
+	}
+	TestEqual(TEXT("set-up: twenty arenas and twenty halls floors were built and populated"), Checked, 20);
 	return true;
 }
 
