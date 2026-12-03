@@ -15,6 +15,7 @@
 // Dungeon/ was included by any file here before issue #2074. It is here because the record
 // of which floor rule last burned whom lives on the floor hazard source, the one owner every
 // floor rule's zones share, and a zone asks it before it burns.
+#include "Dungeon/CataclysmDungeonModifierEffects.h"
 #include "Dungeon/CataclysmFloorHazardSource.h"
 #include "Components/SceneComponent.h"
 // For the walking speed of the character a following patch follows. Ruled 2026-10-06.
@@ -454,7 +455,12 @@ void ACataclysmGroundZone::Sweep()
 		// rather than striking one target, so it cannot be evaded; and it is
 		// damage over time, which restarts an energy shield's refill wait. Issue
 		// #513. It is not a bleed, so the shield absorbs it (issue #2014).
-		FCataclysmHitDelivery Delivery;
+		// A FLOOR RULE'S PATCH STARTS FROM THE FLOOR RULE'S BLOW, which carries nothing of the character it is dealt in the
+		// name of. Issue #3048. Its owner is then the floor's shared hazard source; a zone a character left keeps the
+		// ordinary delivery.
+		FCataclysmHitDelivery Delivery = Cast<ACataclysmFloorHazardSource>(Source)
+			? UCataclysmDungeonModifierEffects::ARulesBlow()
+			: FCataclysmHitDelivery();
 		Delivery.bIsArea = true;
 		Delivery.bIsDamageOverTime = true;
 		// AND ITS OWN TYPE WHEN IT HAS ONE, which a floor rule's patch does. The

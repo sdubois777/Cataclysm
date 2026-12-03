@@ -369,6 +369,60 @@ bool FCataclysmSurgeCityFallTest::RunTest(const FString& Parameters)
 	return true;
 }
 
+/**
+ * A city's fall brings a wave of 4 where the clock's brings 8: issue #3018, the coordinating session's ruling of
+ * 2026-12-03 under the owner's delegation of numbers. `DungeonsInNextSurge(false, true)` starts from
+ * `DungeonsOnCityFall` in place of `DungeonsPerSurge`, or of `OpeningDungeonsPerSurge` before the first wave; growth,
+ * the cap and the lethality multiplier then apply as to any wave (judgements of the same day), so Heretic makes it
+ * trunc(4 x 1.25) = 5 and a swelling run grows it by `CountGrowthPerSurge` a surge. CONTROL: each from the clock, 12, 8,
+ * 10 and the clock's grown wave.
+ *
+ * NO ACTOR AND NO WORLD. Every figure is a count written by hand.
+ */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmSurgeCityFallWaveTest,
+	"Cataclysm.Surge.ACityFallsWaveIsFourWhereTheClocksIsEight",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmSurgeCityFallWaveTest::RunTest(const FString& Parameters)
+{
+	using namespace CataclysmSurgeTest;
+
+	TestEqual(TEXT("the constant is 4"), UCataclysmSurgeScheduler::DungeonsOnCityFall, 4);
+
+	UCataclysmSurgeScheduler* Scheduler = MakeScheduler(ECataclysmSurgeMode::Static);
+	TestEqual(TEXT("a fall before the opening wave: 4, not the opening 12"),
+			  Scheduler->DungeonsInNextSurge(/* bFromEmptyBoard */ false, /* bFromCityFall */ true), 4);
+	TestEqual(TEXT("CONTROL: the opening wave from the clock: 12"), Scheduler->DungeonsInNextSurge(), 12);
+
+	Scheduler->RecordSurge(0);
+	TestEqual(TEXT("a fall after the opening wave: 4"),
+			  Scheduler->DungeonsInNextSurge(/* bFromEmptyBoard */ false, /* bFromCityFall */ true), 4);
+	TestEqual(TEXT("CONTROL: the clock's wave after the opening one: 8"), Scheduler->DungeonsInNextSurge(), 8);
+
+	UCataclysmSurgeScheduler* Heretic = MakeScheduler(ECataclysmSurgeMode::Static);
+	Heretic->LethalityRung = 2;
+	Heretic->RecordSurge(0);
+	TestEqual(TEXT("at Heretic, the multiplier applies: trunc(4 x 1.25) = 5"),
+			  Heretic->DungeonsInNextSurge(/* bFromEmptyBoard */ false, /* bFromCityFall */ true), 5);
+	TestEqual(TEXT("CONTROL: at Heretic from the clock, 8 x 1.25 = 10"), Heretic->DungeonsInNextSurge(), 10);
+
+	// NOT SHIPPED (the run's mode is Static), and held because the ruling says growth applies to a fall's wave too.
+	UCataclysmSurgeScheduler* Swelling = MakeScheduler(ECataclysmSurgeMode::Swelling);
+	for (int32 Day = 0; Day < 5; ++Day)
+	{
+		Swelling->RecordSurge(Day * 100);
+	}
+	const float Growth = UCataclysmSurgeScheduler::CountGrowthPerSurge * static_cast<float>(Swelling->SurgeIndex);
+	TestEqual(TEXT("set-up: five surges recorded"), Swelling->SurgeIndex, 5);
+	TestEqual(TEXT("in a swelling run a fall's wave grows as any wave does: trunc(4 + 0.5 x 5) = 6"),
+			  Swelling->DungeonsInNextSurge(/* bFromEmptyBoard */ false, /* bFromCityFall */ true),
+			  FMath::TruncToInt(4.0f + Growth));
+	TestEqual(TEXT("CONTROL: the clock's wave grows the same: trunc(8 + 0.5 x 5) = 10"),
+			  Swelling->DungeonsInNextSurge(), FMath::TruncToInt(8.0f + Growth));
+
+	return true;
+}
+
 // ---------------------------------------------------------------------------
 // The wave
 // ---------------------------------------------------------------------------
@@ -3002,6 +3056,27 @@ bool FCataclysmSurgeQuestCampaignTest::RunTest(const FString& Parameters)
 	int32 Days = 0;
 	int32 CampaignsWithOne = 0;
 
+	// WHERE EACH DUNGEON CAME FROM, so a run shows what moves the share rather than
+	// leaving that to a reading of the code. Issue #3018: a fall's wave of 4 rather
+	// than 8 took the share this test counted from 16.3% on development to 18.7%,
+	// against its ceiling of 18%. Every place the run adds a dungeon to the day's
+	// `Spawned` is one of these, and the day report lists each but the wave's own.
+	enum ESource : int32 { SurgeWave, DeathLair, WarSiege, FallenCity, RiftSent, Unknown, SourceCount };
+	const TCHAR* const SourceNames[SourceCount] = {
+		TEXT("surge wave"), TEXT("Death's lair on a fall"), TEXT("War's siege on a fall"),
+		TEXT("Fallen City"), TEXT("sent by a Rift"), TEXT("unknown")};
+	int32 SeenFrom[SourceCount] = {};
+	int32 QuestFrom[SourceCount] = {};
+
+	// DUNGEONS GONE BEFORE THE TEST READ THE BOARD, which no share here can count.
+	int32 WaveAbsorbedTheDayItArrived = 0;
+	int32 OtherAbsorbedTheDayItArrived = 0;
+	int32 GoneTheDayItArrivedNotAbsorbed = 0;
+	// AND THOSE ABSORBED ON A LATER DAY, by the kind the test saw: the header says no
+	// Quest dungeon is ever absorbed (`FCataclysmDayReport::Absorbed`).
+	int32 AbsorbedLaterBasic = 0;
+	int32 AbsorbedLaterQuest = 0;
+
 	for (int32 Seed = 1; Seed <= Campaigns; ++Seed)
 	{
 		UCataclysmEmpireRun* Run = NewObject<UCataclysmEmpireRun>();
@@ -3013,27 +3088,44 @@ bool FCataclysmSurgeQuestCampaignTest::RunTest(const FString& Parameters)
 			return false;
 		}
 
-		TSet<int32> Counted;
-		TSet<int32> SentByRifts; // Issue #51 slice B2: no surge rolled these.
+		TMap<int32, ECataclysmDungeonType> Counted;
+		// NO SURGE ROLLED THESE: a dungeon a Rift sent (issue #51 slice B2), the Quest
+		// Siege War sends when a city falls (slice B4) and the Quest lair Death sends
+		// when one falls. Each day report lists them, and `SurgeDungeons` counts none.
+		// A Fallen City dungeon is left out by its kind (issue #1324 slice 2).
+		TSet<int32> SentByRifts;
+		TSet<int32> SentByWarOnAFall;
+		TSet<int32> SentByDeathOnAFall;
+		// WHAT A SURGE WAVE LANDED: the day's `Spawned` less the three lists above. The
+		// report gives the wave's dungeons as a count only, not as a list.
+		TSet<int32> LandedByAWave;
+		bool bOpeningWave = true;
 		int32 Here = 0;
 
 		auto RecordWhatIsNew = [&](const UCataclysmEmpireRun& Live)
 		{
 			for (const FCataclysmDungeon& Dungeon : Live.Dungeons)
 			{
-				// A FALLEN CITY IS NOT A DUNGEON A SURGE ROLLED, so counting it
-				// would dilute the share this test is measuring with dungeons
-				// the roll never saw. Issue #1324 slice 2 is what creates them.
-				// NOR IS A DUNGEON A RIFT SENT, since issue #51 slice B2.
-				if (Dungeon.Type == ECataclysmDungeonType::FallenCity
-					|| SentByRifts.Contains(Dungeon.DungeonId))
+				if (Counted.Contains(Dungeon.DungeonId))
 				{
 					continue;
 				}
+				Counted.Add(Dungeon.DungeonId, Dungeon.Type);
 
-				bool bAlready = false;
-				Counted.Add(Dungeon.DungeonId, &bAlready);
-				if (bAlready)
+				// THE FIRST WAVE FIRES AT RUN START, and nothing else adds a dungeon then.
+				const ESource Source =
+					Dungeon.Type == ECataclysmDungeonType::FallenCity ? FallenCity
+					: SentByRifts.Contains(Dungeon.DungeonId) ? RiftSent
+					: SentByWarOnAFall.Contains(Dungeon.DungeonId) ? WarSiege
+					: SentByDeathOnAFall.Contains(Dungeon.DungeonId) ? DeathLair
+					: (bOpeningWave || LandedByAWave.Contains(Dungeon.DungeonId)) ? SurgeWave
+					: Unknown;
+				++SeenFrom[Source];
+				QuestFrom[Source] += Dungeon.Type == ECataclysmDungeonType::Quest ? 1 : 0;
+
+				// ONLY WHAT A SURGE ROLLED IS MEASURED, and an unknown source is counted
+				// with it rather than dropped, so it cannot hide; the Info line names it.
+				if (Source != SurgeWave && Source != Unknown)
 				{
 					continue;
 				}
@@ -3086,13 +3178,58 @@ bool FCataclysmSurgeQuestCampaignTest::RunTest(const FString& Parameters)
 		// THE FIRST WAVE FIRES AT RUN START, so the board is read before any day
 		// passes as well as after each one.
 		RecordWhatIsNew(*Run);
+		bOpeningWave = false;
 
 		int32 Advanced = 0;
 		while (Advanced < MostDays && Run->Map->ExposedCities().Num() >= 2)
 		{
-			SentByRifts.Append(Run->AdvanceDay().RiftSent);
+			const FCataclysmDayReport DayReport = Run->AdvanceDay();
+			SentByRifts.Append(DayReport.RiftSent);
+			SentByWarOnAFall.Append(DayReport.WarSiegeOnAFall);
+			SentByDeathOnAFall.Append(DayReport.LairOnAFall);
+			for (const int32 Id : DayReport.Spawned)
+			{
+				if (!SentByRifts.Contains(Id) && !SentByWarOnAFall.Contains(Id)
+					&& !SentByDeathOnAFall.Contains(Id))
+				{
+					LandedByAWave.Add(Id);
+				}
+			}
 			++Advanced;
 			RecordWhatIsNew(*Run);
+
+			// WHAT ARRIVED TODAY AND IS ALREADY GONE was never on the board the test
+			// reads, so its kind cannot be read; it is counted here instead.
+			for (const int32 Id : DayReport.Spawned)
+			{
+				if (Counted.Contains(Id))
+				{
+					continue;
+				}
+				if (DayReport.Absorbed.Contains(Id))
+				{
+					if (LandedByAWave.Contains(Id))
+					{
+						++WaveAbsorbedTheDayItArrived;
+					}
+					else
+					{
+						++OtherAbsorbedTheDayItArrived;
+					}
+				}
+				else
+				{
+					++GoneTheDayItArrivedNotAbsorbed;
+				}
+			}
+			for (const int32 Id : DayReport.Absorbed)
+			{
+				if (const ECataclysmDungeonType* Kind = Counted.Find(Id))
+				{
+					AbsorbedLaterBasic += *Kind == ECataclysmDungeonType::Basic ? 1 : 0;
+					AbsorbedLaterQuest += *Kind == ECataclysmDungeonType::Quest ? 1 : 0;
+				}
+			}
 		}
 
 		Days += Advanced;
@@ -3105,6 +3242,30 @@ bool FCataclysmSurgeQuestCampaignTest::RunTest(const FString& Parameters)
 		Campaigns, Days, Rolled, Quests,
 		Rolled > 0 ? 100.0f * Quests / Rolled : 0.0f, CampaignsWithOne,
 		Campaigns));
+
+	// THE BREAKDOWN, one line a source: dungeons seen, and how many were Quest.
+	for (int32 Source = 0; Source < SourceCount; ++Source)
+	{
+		AddInfo(FString::Printf(TEXT("from %s: %d seen, %d Quest"),
+								SourceNames[Source], SeenFrom[Source], QuestFrom[Source]));
+	}
+
+	// AS THIS TEST COUNTED BEFORE ISSUE #3018: everything but the Fallen City and
+	// what Rifts sent, so War's sieges and Death's lairs were counted as rolled.
+	const int32 RolledAsBefore = Rolled + SeenFrom[WarSiege] + SeenFrom[DeathLair];
+	const int32 QuestsAsBefore = Quests + QuestFrom[WarSiege] + QuestFrom[DeathLair];
+	AddInfo(FString::Printf(
+		TEXT("counted as before issue #3018: %d of %d were Quest (%.1f%%); as asserted, the "
+			 "surge waves and any unknown source: %d of %d (%.1f%%)"),
+		QuestsAsBefore, RolledAsBefore,
+		RolledAsBefore > 0 ? 100.0f * QuestsAsBefore / RolledAsBefore : 0.0f,
+		Quests, Rolled, Rolled > 0 ? 100.0f * Quests / Rolled : 0.0f));
+	AddInfo(FString::Printf(
+		TEXT("absorbed the day they arrived, kind not readable: %d a surge wave landed, %d "
+			 "from elsewhere; gone the day they arrived but not absorbed: %d. Absorbed on a "
+			 "later day: %d Basic, %d Quest"),
+		WaveAbsorbedTheDayItArrived, OtherAbsorbedTheDayItArrived,
+		GoneTheDayItArrivedNotAbsorbed, AbsorbedLaterBasic, AbsorbedLaterQuest));
 
 	// THE SAMPLE HAS TO BE BIG ENOUGH FOR THE SHARE TO MEAN ANYTHING. A handful
 	// of dungeons would satisfy the band below whatever the roll did.
