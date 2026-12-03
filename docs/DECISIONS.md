@@ -171,9 +171,12 @@ Mercy Stroke's 4 s is a ruled cooldown; the method keeps all three.
   now reads a rolled row at its roll's middle, 295% for Wild Lash, since the middle is the figure the method sets.
 - **Gut Wire is the slot's highest figure, 311%, and its cooldown is the trap's ruled 0.5 s.** The method values one
   use; the cost of a trap is a ruled exception, so this row deals the most per second of any Heavy skill.
-- **Ailments are worth little next to a hit at tier 4**, because their damage is flat: an ailment adds 0.5 to 9.4
-  points of weapon damage to one use of a Heavy row, and 19 to Carom, whose burn reaches four targets, against hits of
-  106% to 311%. That question is with the owner.
+- **An ailment's base is flat, by the owner's ruling of 2026-08-24, and it grows with the three damage over time stats
+  on the applier's gear.** The method values it at reference conditions with those stats at 1, where an ailment adds
+  0.5 to 9.4 points of weapon damage to one use of a Heavy row, and 19 to Carom, whose burn reaches four targets,
+  against hits of 106% to 311%. It does not shrink with the tier for a character who builds into those stats: the
+  2026-08-24 entry measured them growing 13.4 times from tier 1 to tier 8 at twelve affix slots, against enemy health's
+  15.9. The owner kept the flat base on 2026-12-03; see THE OWNER'S ANSWER ON AILMENTS.
 - **The other slots keep their figures** until their batches: Special, Movement, Support and Aura, then Ultimate.
 
 **PROOFS**, through `tools/prove_guard.py` in an archive of commit `2b83211cf`, each failing with the break in and

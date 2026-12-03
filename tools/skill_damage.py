@@ -30,8 +30,10 @@ different Shape Params already holds moves to the nearest free figure (the tie-b
 roll takes the method's figure as the roll's middle and keeps the roll's spread; a charged or Fervour-scaled ramp keeps
 its ratio, so its maximum moves with its minimum (ruled Q5).
 
-AILMENTS ARE COUNTED AS THEY ARE: flat, from `game/Data/StatusEffects.csv`, one stack, refreshed. The coordinating
-session took the question of their worth to the owner on 2026-12-03 and ruled that this change does not alter them.
+AILMENTS ARE COUNTED AS THEY ARE: flat, from `game/Data/StatusEffects.csv`, one stack, refreshed. An ailment's base is
+flat by the owner's ruling of 2026-08-24, kept by the owner on 2026-12-03 ("Keep flat base + DoT gear"), and it grows
+with the three damage over time stats on the applier's gear. The method values it at reference conditions with those
+stats at 1, where it is worth 0.5% to 9.4% of weapon damage a use (Carom, whose burn reaches four targets, 19%).
 
 THE SLOTS IT COVERS: `BATCH_SLOTS`. The method is built slot by slot, because each slot has its own budget, middle and
 band; a slot not yet in `BATCH_SLOTS` keeps the figures it had.
