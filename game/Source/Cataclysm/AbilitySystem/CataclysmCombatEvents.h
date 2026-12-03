@@ -85,6 +85,15 @@ struct CATACLYSM_API FCataclysmHitNotice
 	float DealtToHealth = 0.0f;
 
 	/**
+	 * The parts of `Landed` the energy shield and the temporary absorb took: `FCataclysmDamageResult`'s own two figures.
+	 * Issue #3016. Both pools are already spent when the blow is announced -- `UCataclysmVitalAttributeSet` writes them
+	 * before `UCataclysmCombatEvents::NoteBlow` and writes health after it -- so what each held BEFORE the blow is what
+	 * it holds now plus these. Read by the player's hit log for its death line.
+	 */
+	float AbsorbedByShield = 0.0f;
+	float AbsorbedByTemporary = 0.0f;
+
+	/**
 	 * The blow's figure as it was handed to the target's defences: `FCataclysmIncomingHit::Damage`, before evasion, the
 	 * critical strike multiplier, block, armour, resistance and every pool, so a critical blow can land more than this.
 	 * Set for every blow, an evaded one included. Issue #2749, ruled by the coordinating session on 2026-11-19, so the

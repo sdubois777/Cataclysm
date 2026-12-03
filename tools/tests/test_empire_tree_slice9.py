@@ -116,9 +116,10 @@ def test_reinvestment_counts_the_accepted_price_in_tier_one_gold_and_adds_to_vet
     accepted = buy.find("if (Result != ECataclysmCityUpgradeResult::Bought)")
     counted = buy.find("UCataclysmGameInstance::AddGoldSpentOnCityUpgradesFor(")
     assert -1 < accepted < counted, "the count is added before the run accepts the purchase (V4)"
-    assert ("AddGoldSpentOnCityUpgradesFor(WorldContext, static_cast<double>(Price) / Scale);" in buy
-            and "UCataclysmDropRoll::GoldScaleFor(Run->DifficultyTier)" in buy), (
-        "the count is not the price charged in tier 1 gold, unrounded (V20)")
+    # THE PRICE IS TIER 1 GOLD AS IT STANDS since issue #3014, which stopped prices scaling with the difficulty tier.
+    assert ("AddGoldSpentOnCityUpgradesFor(WorldContext, static_cast<double>(Price));" in buy
+            and "GoldScaleFor(" not in buy), (
+        "the count is not the price charged, unrounded (V20), or it divides by a tier's gold scale again (#3014)")
     for held in (code(SOURCE / "Cataclysm" / "Save" / "CataclysmSaveRecords.h"),
                  code(SOURCE / "Cataclysm" / "Player" / "CataclysmPlayerState.h")):
         assert "int64 GoldSpentOnCityUpgrades" not in held and "int64 OwnGoldSpentOnCityUpgrades" not in held, (

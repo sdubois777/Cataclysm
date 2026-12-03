@@ -421,8 +421,8 @@ bool FCataclysmEmpireTreeRestoresCivicPrideTest::RunTest(const FString&)
 /**
  * Reinvestment's count (V2, V4, V5, V20): ONE 10,000 UPGRADE ADDS EXACTLY 10,000 AT TWO TIERS, the coordinating
  * session's test for V20. At difficulty tier 2, with 20,000 already counted and the node held, a purchase accepted adds
- * its price charged, 30,000, over tier 2's gold scale, 3, unrounded: 10,000; and the run's share is read again at once,
- * 0.01 at 30,000. A purchase the run refuses, a second
+ * its price charged, 10,000, as it is: prices do not scale with the difficulty tier since issue #3014 (it was 30,000, over
+ * tier 2's gold scale, 3); and the run's share is read again at once, 0.01 at 30,000. A purchase the run refuses, a second
  * on the city building the first, adds nothing. A Solo Self-Found character at tier 1 counts its own 10,000, and its
  * mode's account counts nothing. Prints "REINVESTMENT COUNT".
  */
@@ -456,7 +456,6 @@ bool FCataclysmEmpireTreeRestoresCountTest::RunTest(const FString&)
 	const float ShareBefore = Scene.Run->TreeBonuses.EmpirePointsFromSpending;
 
 	const int64 Price = UCataclysmCityUpgradePurchase::PriceIn(Scene.World, Scene.Run, RowName, 0);
-	const double Scale = UCataclysmDropRoll::GoldScaleFor(2);
 	const ECataclysmCityUpgradeResult Bought = UCataclysmCityUpgradePurchase::Buy(Scene.World, Scene.Run, 0, RowName);
 	const double Counted = Account->GoldSpentOnCityUpgrades - 20000.0;
 	const float ShareAfter = Scene.Run->TreeBonuses.EmpirePointsFromSpending;
@@ -469,17 +468,16 @@ bool FCataclysmEmpireTreeRestoresCountTest::RunTest(const FString&)
 	FCataclysmCharacterPartition Mode = Own.Partition;
 	Mode.bSoloSelfFound = false;
 	const UCataclysmAccountSave* ModeAccount = Own.Instance->AccountFor(Mode);
-	AddInfo(FString::Printf(TEXT("REINVESTMENT COUNT: tier 2 price %lld at scale %.4f, %s, counted %.4f, share %.3f to "
+	AddInfo(FString::Printf(TEXT("REINVESTMENT COUNT: tier 2 price %lld, %s, counted %.4f, share %.3f to "
 								 "%.3f; refused %s, count %.4f; own %s, own count %.4f, the mode's account %.4f"),
-							Price, Scale, *UCataclysmCityUpgradeRules::ResultText(Bought), Counted, ShareBefore, ShareAfter,
+							Price, *UCataclysmCityUpgradeRules::ResultText(Bought), Counted, ShareBefore, ShareAfter,
 							*UCataclysmCityUpgradeRules::ResultText(Refused), AfterTheRefusal,
 							*UCataclysmCityUpgradeRules::ResultText(OwnBought), Own.State->GetOwnGoldSpentOnCityUpgrades(),
 							ModeAccount ? ModeAccount->GoldSpentOnCityUpgrades : -1.0));
 
 	TestEqual(TEXT("the purchase is accepted"), Answer(Bought), Answer(ECataclysmCityUpgradeResult::Bought));
-	TestEqual(TEXT("it counts its price over the tier's gold scale, unrounded"), Counted,
-			  static_cast<double>(Price) / FMath::Max(1.0e-6, Scale));
-	TestEqual(TEXT("which is exactly 10,000 at tier 2: 30,000 over 3"), Counted, 10000.0);
+	TestEqual(TEXT("it counts the price it charged"), Counted, static_cast<double>(Price));
+	TestEqual(TEXT("which is exactly 10,000 at tier 2"), Counted, 10000.0);
 	TestEqual(TEXT("CONTROL: 20,000 counted is no whole step"), ShareBefore, 0.0f, 1.0e-6f);
 	TestEqual(TEXT("and the run reads 0.01 at 30,000, at once"), ShareAfter, 0.01f, 1.0e-6f);
 	TestEqual(TEXT("a refused purchase is refused"), Answer(Refused), Answer(ECataclysmCityUpgradeResult::BuildUnderWay));

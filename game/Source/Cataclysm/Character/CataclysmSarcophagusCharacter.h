@@ -20,4 +20,11 @@ UCLASS()
 class CATACLYSM_API ACataclysmSarcophagusCharacter : public ACataclysmFloorSourceCharacter
 {
 	GENERATED_BODY()
+
+public:
+	/**
+	 * A coffin is nobody's target: the owner, 2026-11-28 (issue #2996), "the sarcophagi shouldn't be targetable by you
+	 * or minions". It cannot be hurt already; this stops the player and minions spending their attacks on it.
+	 */
+	virtual bool IsNeverATarget() const override { return true; }
 };

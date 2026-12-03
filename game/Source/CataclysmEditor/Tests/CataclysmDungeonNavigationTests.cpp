@@ -1,6 +1,10 @@
 // Copyright Stephen Dubois. All Rights Reserved.
 
 #include "Misc/AutomationTest.h"
+#include "Misc/ScopeExit.h"
+#include "NavMesh/NavMeshBoundsVolume.h"
+#include "Dungeon/CataclysmDungeonGameMode.h"
+#include "Character/CataclysmEnemyController.h"
 
 #if WITH_AUTOMATION_TESTS
 
@@ -1367,4 +1371,207 @@ bool FCataclysmCrowdDeadCreatureLeavesTest::RunTest(const FString& Parameters)
 	return true;
 }
 
+
+// ---------------------------------------------------------------------------
+// Demonic Guide's way to the exit on a real navigation mesh. Issue #3005
+// ---------------------------------------------------------------------------
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmGuideOffTheMeshTest,
+	"Cataclysm.DungeonFloor.AGuideWhoseGoalMissesTheMeshWalksTheFloorsGridInsteadOfStanding",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * The owner's play of 2026-12-02 (issue #3005): on floors 60 to 62 the guide's goal, the exit, did not land on the
+ * navigation mesh, every move request to it was refused "with and without a path", and the guide stood at the entrance
+ * for minutes. Here an Imp made the floor's guide at the entrance of a floor with a real mesh, its goal put two
+ * metres under the exit where no mesh is, thinks once: its move is accepted, on the floor's grid, and nothing is
+ * refused. Until the fix it was refused and stood. CONTROL: with its goal on the mesh it walks the mesh's path, not the
+ * grid. Prints "GUIDE OFF THE MESH".
+ */
+bool FCataclysmGuideOffTheMeshTest::RunTest(const FString& Parameters)
+{
+	using namespace CataclysmDungeonNavTest;
+
+	FNavigableFloor Setup = Build(3, ECataclysmFloorLayout::Halls);
+	if (!TestTrue(FString::Printf(TEXT("a navigable floor was set up: %s"), *Setup.Trouble), Setup.IsReady()))
+	{
+		TearDown(Setup);
+		return false;
+	}
+	FActorSpawnParameters Params;
+	Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+	const FVector Start = Setup.Floor->EntranceWorld() + FVector(0.0, 0.0, ACataclysmImpCharacter::ImpCapsuleHalfHeight + 5.0);
+	ACataclysmImpCharacter* Guide = Setup.World->SpawnActor<ACataclysmImpCharacter>(
+		ACataclysmImpCharacter::StaticClass(), Start, FRotator::ZeroRotator, Params);
+	ACataclysmEnemyController* Brain = Guide ? Cast<ACataclysmEnemyController>(Guide->GetController()) : nullptr;
+	if (!TestNotNull(TEXT("set-up: an Imp at the entrance"), Guide) || !TestNotNull(TEXT("set-up: with its brain"), Brain))
+	{
+		TearDown(Setup);
+		return false;
+	}
+	Guide->bGuidesThePlayerForTheFloorRule = true;
+
+	// OFF THE MESH, AS PLAY FOUND IT: two metres under the exit, beyond the search's 2.5 m up and down.
+	Guide->GuideDestination = Setup.Floor->ExitWorld() - FVector(0.0, 0.0, 2000.0);
+	Brain->Think();
+	const bool bOnTheGrid = Brain->IsGuideWalkingTheGrid();
+	const int32 Refused = Brain->GuideMovesRefused;
+	const UPathFollowingComponent* Following = Brain->GetPathFollowingComponent();
+	const bool bMoving = Following && Following->GetStatus() == EPathFollowingStatus::Moving;
+
+	// CONTROL: the same guide with its goal on the mesh.
+	Brain->StopMovement();
+	Guide->GuideDestination = Setup.Floor->ExitWorld();
+	Brain->Think();
+	const bool bControlOnTheGrid = Brain->IsGuideWalkingTheGrid();
+	const int32 ControlRefused = Brain->GuideMovesRefused;
+
+	AddInfo(FString::Printf(TEXT("GUIDE OFF THE MESH: on the grid %s, moving %s, refused %d; CONTROL, goal on the mesh: "
+								 "on the grid %s, refused %d"),
+							bOnTheGrid ? TEXT("yes") : TEXT("no"), bMoving ? TEXT("yes") : TEXT("no"), Refused,
+							bControlOnTheGrid ? TEXT("yes") : TEXT("no"), ControlRefused - Refused));
+	TestEqual(TEXT("**its move is not refused**"), Refused, 0);
+	TestTrue(TEXT("**it walks the floor's grid**"), bOnTheGrid);
+	TestTrue(TEXT("and is moving"), bMoving);
+	TestFalse(TEXT("CONTROL: with its goal on the mesh it walks the mesh's path, not the grid"), bControlOnTheGrid);
+	TestEqual(TEXT("CONTROL: and nothing is refused"), ControlRefused, Refused);
+	TearDown(Setup);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmGuideGoalOnTheMeshTest,
+	"Cataclysm.DungeonFloor.TheGuidesGoalIsTheMeshPointNearestTheExit",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * `ACataclysmDungeonGameMode::DemonicGuideGoalFor` (issue #3005): on a floor with a real mesh, the guide's goal lands
+ * on the mesh and is within a cell of the exit. Prints "GUIDE GOAL".
+ */
+bool FCataclysmGuideGoalOnTheMeshTest::RunTest(const FString& Parameters)
+{
+	using namespace CataclysmDungeonNavTest;
+
+	FNavigableFloor Setup = Build(3, ECataclysmFloorLayout::Halls);
+	if (!TestTrue(FString::Printf(TEXT("a navigable floor was set up: %s"), *Setup.Trouble), Setup.IsReady()))
+	{
+		TearDown(Setup);
+		return false;
+	}
+	const FVector Exit = Setup.Floor->ExitWorld();
+	const FVector Goal = ACataclysmDungeonGameMode::DemonicGuideGoalFor(Setup.World, *Setup.Floor);
+	FNavLocation Landed;
+	const bool bOnTheMesh = Setup.Navigation->ProjectPointToNavigation(Goal, Landed, FVector(10.0, 10.0, 50.0));
+	const float Apart = static_cast<float>(FVector::Dist2D(Goal, Exit));
+	AddInfo(FString::Printf(TEXT("GUIDE GOAL: %s, %.0f cm from the exit, on the mesh %s"), *Goal.ToCompactString(),
+							Apart, bOnTheMesh ? TEXT("yes") : TEXT("no")));
+	TestTrue(TEXT("**the goal lands on the mesh**"), bOnTheMesh);
+	TestTrue(TEXT("**within a cell of the exit**"), Apart <= ACataclysmDungeonGameMode::DemonicGuideGoalSearchCm);
+	TearDown(Setup);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmPointBoundsWidenedTest,
+	"Cataclysm.DungeonFloor.ABoundsVolumeThatCoversAPointIsWidenedOverTheFloorAndTheExitGetsAMesh",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * The cause of issue #3005, reproduced in the editor. In the owner's packaged game of 2026-12-02 the dungeon level's
+ * bounds volume covered a point -- in a packaged game a volume's box comes from its brush's collision, which the saved
+ * volume lacked -- so the engine sized the mesh for 3 tiles and the exit had none. Here a bounds volume with no brush,
+ * whose box is likewise a point, stands over a built floor: the exit has no mesh. After
+ * `ACataclysmDungeonGameMode::CoverTheFloorWithNavigationBounds` and a rebuild, the volume covers the floor and the
+ * entrance and the exit both land on the mesh. Prints "POINT BOUNDS".
+ */
+bool FCataclysmPointBoundsWidenedTest::RunTest(const FString& Parameters)
+{
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a test world was created"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(false); };
+	ACataclysmDungeonFloor* Floor = World->SpawnActor<ACataclysmDungeonFloor>(FVector::ZeroVector, FRotator::ZeroRotator);
+	FCataclysmFloorRequest Request;
+	Request.DungeonSeed = 3;
+	Request.FloorNumber = 1;
+	Request.Layout = ECataclysmFloorLayout::Halls;
+	if (!TestNotNull(TEXT("set-up: the floor actor"), Floor)
+		|| !TestTrue(TEXT("set-up: the floor built"), Floor->Build(FCataclysmFloorGenerator::Generate(Request))))
+	{
+		return false;
+	}
+	// A VOLUME WITH NO BRUSH: its box is a point at its own place, as the packaged game's was.
+	FActorSpawnParameters Params;
+	Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+	ANavMeshBoundsVolume* Volume = World->SpawnActor<ANavMeshBoundsVolume>(
+		FVector(0.0, 0.0, ACataclysmDungeonFloor::WallHeightCm * 0.5), FRotator::ZeroRotator, Params);
+	if (!TestNotNull(TEXT("set-up: a bounds volume"), Volume))
+	{
+		return false;
+	}
+	FNavigationSystem::AddNavigationSystemToWorld(*World, FNavigationSystemRunMode::GameMode, nullptr, true, true);
+	UNavigationSystemV1* Navigation = FNavigationSystem::GetCurrent<UNavigationSystemV1>(World);
+	if (!TestNotNull(TEXT("set-up: a navigation system"), Navigation))
+	{
+		return false;
+	}
+	UCataclysmLevelAuthoring::BuildNavigation(World);
+	const FVector Size = Volume->GetComponentsBoundingBox(true).GetSize();
+	FNavLocation Landed;
+	const bool bExitBefore = Navigation->ProjectPointToNavigation(Floor->ExitWorld(), Landed, CataclysmDungeonNavTest::CloseEnough);
+
+	// A MOVE TO A POINT, AS A ROAM IS: an Imp at the entrance asked to walk to the exit, with a path and without. Issue
+	// #3005: the owner saw creatures stand where they spawned.
+	ACataclysmImpCharacter* Walker = World->SpawnActor<ACataclysmImpCharacter>(
+		ACataclysmImpCharacter::StaticClass(),
+		Floor->EntranceWorld() + FVector(0.0, 0.0, ACataclysmImpCharacter::ImpCapsuleHalfHeight + 5.0), FRotator::ZeroRotator,
+		Params);
+	AAIController* WalkerBrain = Walker ? Cast<AAIController>(Walker->GetController()) : nullptr;
+	if (!TestNotNull(TEXT("set-up: an Imp with a brain"), WalkerBrain))
+	{
+		return false;
+	}
+	const auto MoveIsAccepted = [WalkerBrain, Floor]()
+	{
+		FAIMoveRequest Request(Floor->ExitWorld());
+		Request.SetUsePathfinding(true);
+		bool bAccepted = WalkerBrain->MoveTo(Request) != EPathFollowingRequestResult::Failed;
+		if (!bAccepted)
+		{
+			Request.SetUsePathfinding(false);
+			bAccepted = WalkerBrain->MoveTo(Request) != EPathFollowingRequestResult::Failed;
+		}
+		WalkerBrain->StopMovement();
+		return bAccepted;
+	};
+	const bool bMoveBefore = MoveIsAccepted();
+
+	const int32 Changed = ACataclysmDungeonGameMode::CoverTheFloorWithNavigationBounds(World, *Floor, 1);
+	Navigation->Tick(0.1f);
+	UCataclysmLevelAuthoring::BuildNavigation(World);
+	const FBox Covers = Volume->GetComponentsBoundingBox(true);
+	const bool bEntranceAfter =
+		Navigation->ProjectPointToNavigation(Floor->EntranceWorld(), Landed, CataclysmDungeonNavTest::CloseEnough);
+	const bool bExitAfter = Navigation->ProjectPointToNavigation(Floor->ExitWorld(), Landed, CataclysmDungeonNavTest::CloseEnough);
+	const bool bMoveAfter = MoveIsAccepted();
+
+	AddInfo(FString::Printf(TEXT("POINT BOUNDS: the volume covered %s, the exit on the mesh %s; widened %d, it covers %s; "
+								 "entrance %s, exit %s; a move to the exit accepted before %s, after %s"),
+							*Size.ToCompactString(), bExitBefore ? TEXT("yes") : TEXT("no"), Changed,
+							*Covers.GetSize().ToCompactString(), bEntranceAfter ? TEXT("yes") : TEXT("no"),
+							bExitAfter ? TEXT("yes") : TEXT("no"), bMoveBefore ? TEXT("yes") : TEXT("no"),
+							bMoveAfter ? TEXT("yes") : TEXT("no")));
+	TestTrue(TEXT("CONTROL: the volume covered a point"), Size.X < 1.0 && Size.Y < 1.0);
+	TestFalse(TEXT("CONTROL: and the exit had no mesh"), bExitBefore);
+	TestEqual(TEXT("**the volume was widened**"), Changed, 1);
+	TestTrue(TEXT("over the floor"), Covers.IsInsideOrOn(Floor->ExitWorld()) && Covers.IsInsideOrOn(Floor->EntranceWorld()));
+	TestTrue(TEXT("**the entrance lands on the mesh**"), bEntranceAfter);
+	TestTrue(TEXT("**and the exit**"), bExitAfter);
+	TestFalse(TEXT("CONTROL: before, a move to the exit point was refused both ways, as a roam was in the packaged game"),
+			  bMoveBefore);
+	TestTrue(TEXT("**after, it is accepted**"), bMoveAfter);
+	TestEqual(TEXT("a second call finds the floor covered and changes nothing"),
+			  ACataclysmDungeonGameMode::CoverTheFloorWithNavigationBounds(World, *Floor, 1), 0);
+	return true;
+}
 #endif // WITH_AUTOMATION_TESTS

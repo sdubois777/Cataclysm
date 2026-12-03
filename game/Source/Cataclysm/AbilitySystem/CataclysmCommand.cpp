@@ -9,6 +9,7 @@
 #include "AbilitySystem/CataclysmCombatAttributeSet.h"
 #include "AbilitySystem/CataclysmNecromancerArmy.h"
 #include "AbilitySystem/CataclysmMinion.h"
+#include "Character/CataclysmEnemyController.h"
 #include "AbilitySystem/CataclysmSkillEffects.h"
 #include "AbilitySystem/CataclysmTargeting.h"
 #include "AbilitySystem/CataclysmTeams.h"
@@ -350,7 +351,21 @@ float UCataclysmCommand::CommandedWalkSpeedCmPerSecond(const AActor* Follower)
 	// AND RAISED BY THE COMMANDER'S `minion_movement_speed`, Hasty Dead (the Death trees' slice C6d1, 2026-11-25): one plus
 	// its increases, times its more rows, with the follower's own tags, as every minion stat is read.
 	const ACataclysmMinion* Minion = Cast<const ACataclysmMinion>(Follower);
-	return Movement->MaxWalkSpeed * CommandedWalkSpeedShareOfCommander
+	// FASTER WHILE IT WALKS BACK ON THE LEASH, issue #3039: the owner's "run a little faster to catch up", at
+	// `ACataclysmEnemyController::LeashReturnSpeedShare` of the GREATER of the commander's walk and its travel speed
+	// over the last few seconds, blinks and dashes included, as the coordinating session ruled when the owner outran
+	// their minions with a movement skill. The same while the commander is travelling
+	// (`ACataclysmEnemyController::IsCommanderTravelling`, the one predicate `ChooseTarget` also asks), whether or not
+	// the follower is walking back, every commanded follower and thralls included: a judgement accepted by the
+	// coordinating session. The ordinary share of the walk only otherwise.
+	const ACataclysmEnemyController* Brain = Cast<const ACataclysmEnemyController>(Body->GetController());
+	const float Walk = Movement->MaxWalkSpeed;
+	const float Travel = ACataclysmEnemyController::CommanderTravelSpeedCmPerSecond(Commander);
+	const bool bCatchingUp =
+		(Brain && Brain->IsReturningToCommander()) || ACataclysmEnemyController::IsCommanderTravelling(Commander);
+	const float Paced = bCatchingUp ? ACataclysmEnemyController::LeashReturnSpeedShare() * FMath::Max(Walk, Travel)
+									: CommandedWalkSpeedShareOfCommander * Walk;
+	return Paced
 		* SummonerMultiplierFor(Commander, TEXT("minion_movement_speed"),
 								Minion ? Minion->TypeTags : ThrallMinionTags());
 }

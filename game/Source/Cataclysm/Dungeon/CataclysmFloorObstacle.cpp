@@ -100,7 +100,8 @@ void ACataclysmFloorObstacle::Raise()
 	{
 		// A PIT IS DRAWN AS A DARK PLATE and blocked by a box no one sees: full height, so the Warden's charge meets it,
 		// and "InvisibleWall", so a shot's Visibility trace passes over.
-		DrawAs(/*bFullHeight=*/false, /*Brightness=*/0.2f);
+		// FLUSH AND DARK SINCE ISSUE #2989: level with the floor and near black, a hole rather than a platform.
+		DrawAs(/*bFullHeight=*/false, PitBrightness, /*bSunk=*/true);
 		Blocker = NewObject<UBoxComponent>(this, TEXT("PitBlocker"));
 		Blocker->SetCanEverAffectNavigation(false);
 		Blocker->SetMobility(EComponentMobility::Movable);
@@ -123,7 +124,12 @@ void ACataclysmFloorObstacle::Raise()
 	NavBlock->RegisterComponent();
 }
 
-void ACataclysmFloorObstacle::DrawAs(bool bFullHeight, float Brightness)
+float ACataclysmFloorObstacle::DrawnTopZ() const
+{
+	return Drawn ? static_cast<float>(Drawn->Bounds.Origin.Z + Drawn->Bounds.BoxExtent.Z) : FloorZ;
+}
+
+void ACataclysmFloorObstacle::DrawAs(bool bFullHeight, float Brightness, bool bSunk)
 {
 	using namespace CataclysmFloorObstacle;
 	const float Tall = bFullHeight ? ACataclysmDungeonFloor::WallHeightCm : PlateThicknessCm;
@@ -133,7 +139,7 @@ void ACataclysmFloorObstacle::DrawAs(bool bFullHeight, float Brightness)
 	// THE ENGINE CUBE IS CENTRED ON ITS ORIGIN, and the root is the cube, so the actor stands half its height up for
 	// the shape to rest on the floor rather than half in it.
 	FVector Where = GetActorLocation();
-	Where.Z = FloorZ + Tall * 0.5f;
+	Where.Z = bSunk ? FloorZ + PitTopAboveFloorCm - Tall * 0.5f : FloorZ + Tall * 0.5f;
 	SetActorLocation(Where, /*bSweep=*/false);
 
 	// COLOURED BY THE ROW'S TYPE, through the same table every element's effects read, so a Celestial pillar and a

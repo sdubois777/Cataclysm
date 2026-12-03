@@ -2905,6 +2905,65 @@ void UCataclysmAbilitySystemComponent::NoteSampledAt(const FVector& Where)
 	bHasSampledLocation = true;
 }
 
+void UCataclysmAbilitySystemComponent::NoteTravelSampleAt(const FVector& Where)
+{
+	// NO WORLD MEANS NO CLOCK, and a step that cannot be timed cannot be a speed.
+	const UWorld* World = GetWorld();
+	if (!World)
+	{
+		return;
+	}
+	const double Now = World->GetTimeSeconds();
+
+	// THE FIRST SAMPLE ONLY REMEMBERS THE PLACE AND THE TIME: there is no step yet.
+	if (bHasTravelSampleLocation)
+	{
+		FCataclysmTravelStep Step;
+		Step.EndedAtSeconds = Now;
+		// FLAT, as the walk is measured: a fall is not getting away.
+		Step.Cm = static_cast<float>(FVector::Dist2D(LastTravelSampleLocation, Where));
+		Step.Seconds = static_cast<float>(FMath::Max(0.0, Now - LastTravelSampleAtSeconds));
+		TravelSteps.Add(Step);
+	}
+	LastTravelSampleLocation = Where;
+	LastTravelSampleAtSeconds = Now;
+	bHasTravelSampleLocation = true;
+
+	// AND NOTHING OLDER THAN THE LONGEST WINDOW IS KEPT, so the list stays at about forty steps.
+	int32 Stale = 0;
+	while (Stale < TravelSteps.Num() && Now - TravelSteps[Stale].EndedAtSeconds >= LongestTravelWindowSeconds)
+	{
+		++Stale;
+	}
+	if (Stale > 0)
+	{
+		TravelSteps.RemoveAt(0, Stale);
+	}
+}
+
+float UCataclysmAbilitySystemComponent::TravelSpeedCmPerSecond(float WindowSeconds) const
+{
+	const UWorld* World = GetWorld();
+	const float Window = FMath::Min(WindowSeconds, LongestTravelWindowSeconds);
+	if (!World || Window <= 0.0f)
+	{
+		return 0.0f;
+	}
+	const double Now = World->GetTimeSeconds();
+
+	double Cm = 0.0;
+	double Seconds = 0.0;
+	for (const FCataclysmTravelStep& Step : TravelSteps)
+	{
+		if (Now - Step.EndedAtSeconds < Window)
+		{
+			Cm += Step.Cm;
+			Seconds += Step.Seconds;
+		}
+	}
+	return Seconds > 0.0 ? static_cast<float>(Cm / Seconds) : 0.0f;
+}
+
 void UCataclysmAbilitySystemComponent::NoteRelocatedInstantly(const FVector& Displacement)
 {
 	// NOT GROUND WALKED. Until issue #2388 nothing in the game called this, and it stamped the clock only, so the

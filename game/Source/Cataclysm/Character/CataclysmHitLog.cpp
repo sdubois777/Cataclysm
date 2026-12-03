@@ -160,6 +160,15 @@ FString FCataclysmHitLog::Line(const FBlow& Blow)
 						   Blow.Ticks > 0 ? TEXT("the first") : TEXT("it"));
 }
 
+FString FCataclysmHitLog::PoolsBefore(const FBlow& Blow)
+{
+	using CataclysmHitLog::NumberText;
+
+	return FString::Printf(TEXT("before it: health %s of %s, energy shield %s, absorb %s"),
+						   *NumberText(Blow.HealthBefore), *NumberText(Blow.MaxHealth),
+						   *NumberText(Blow.EnergyShieldBefore), *NumberText(Blow.AbsorbBefore));
+}
+
 FString FCataclysmHitLog::OutgoingLine(const FCataclysmHitNotice& Notice)
 {
 	using CataclysmHitLog::NumberText;
@@ -206,7 +215,7 @@ FString FCataclysmHitLog::CreatureDeathLine(const AActor* Creature, float Health
 }
 
 TArray<FString> FCataclysmHitLog::Note(const FCataclysmHitNotice& Notice, float HealthBefore, float MaxHealth,
-									   double Now)
+									   double Now, float EnergyShieldBefore, float AbsorbBefore)
 {
 	// THE TOTALS THAT HAVE RUN OUT FIRST, so the lines come out in the order the blows were taken.
 	TArray<FString> Lines = Due(Now);
@@ -216,7 +225,9 @@ TArray<FString> FCataclysmHitLog::Note(const FCataclysmHitNotice& Notice, float 
 		return Lines;
 	}
 
-	const FBlow Blow = BlowOf(Notice, HealthBefore, MaxHealth);
+	FBlow Blow = BlowOf(Notice, HealthBefore, MaxHealth);
+	Blow.EnergyShieldBefore = EnergyShieldBefore;
+	Blow.AbsorbBefore = AbsorbBefore;
 	LastBlow = Blow;
 	LastBlowAt = Now;
 	bLastBlowTookTheHealthLeft = Blow.ToHealth > 0.0f && Blow.ToHealth >= HealthBefore;
@@ -285,7 +296,8 @@ FString FCataclysmHitLog::DeathClause(double Now) const
 	// noted here, just before that write. A blow noted at another moment did not kill.
 	if (bLastBlowTookTheHealthLeft && LastBlowAt == Now)
 	{
-		return TEXT("the killing blow: ") + Description(LastBlow);
+		// AND WHAT IT MET: the health, the energy shield and the temporary absorb before it. Issue #3016.
+		return TEXT("the killing blow: ") + Description(LastBlow) + TEXT("; ") + PoolsBefore(LastBlow);
 	}
 
 	const FString Other = TEXT("no blow killed it: health reached zero another way (a cost, a debt or a direct write)");

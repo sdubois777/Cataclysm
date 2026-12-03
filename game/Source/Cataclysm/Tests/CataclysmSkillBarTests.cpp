@@ -329,13 +329,18 @@ bool FCataclysmSkillBarCooldownTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("just under a second still shows something"),
 			  UCataclysmSkillBar::CooldownTextFor(0.4f), FString(TEXT("0.4")));
 
-	// ROUNDED UP ABOVE TEN SECONDS. Rounding down would show "12" for a wait of
-	// 12.9 seconds and "12" again a second later, so the number would appear to
-	// stall, and it would read "0" for the last whole second of the wait.
-	TestEqual(TEXT("a long wait is shown in whole seconds, rounded up"),
-			  UCataclysmSkillBar::CooldownTextFor(12.1f), FString(TEXT("13")));
-	TestEqual(TEXT("exactly ten seconds is a whole number"),
-			  UCataclysmSkillBar::CooldownTextFor(10.0f), FString(TEXT("10")));
+	// TENTHS UP TO A HUNDRED SECONDS, issue #3011: a 14.2 s Ultimate read "15" when
+	// tenths stopped at ten, and the owner's enchantment looked unchanged.
+	TestEqual(TEXT("**a 14.2 s wait reads 14.2, not 15**"),
+			  UCataclysmSkillBar::CooldownTextFor(14.2f), FString(TEXT("14.2")));
+	TestEqual(TEXT("ten seconds is shown to a tenth"),
+			  UCataclysmSkillBar::CooldownTextFor(10.0f), FString(TEXT("10.0")));
+
+	// ROUNDED UP FROM A HUNDRED SECONDS. Rounding down would show "120" for a wait
+	// of 120.9 seconds and "120" again a second later, so the number would appear
+	// to stall.
+	TestEqual(TEXT("a wait of a hundred seconds or more is shown in whole seconds, rounded up"),
+			  UCataclysmSkillBar::CooldownTextFor(120.1f), FString(TEXT("121")));
 
 	// AND THE NUMBER FITS THE BOX AT EVERY LENGTH A COOLDOWN CAN BE. The longest
 	// designed wait is far under a thousand seconds, so four characters is the

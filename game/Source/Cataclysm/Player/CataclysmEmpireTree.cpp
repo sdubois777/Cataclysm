@@ -1397,10 +1397,9 @@ FString UCataclysmEmpireTree::RefusalForSpending(const UDataTable* NodeTable, co
 		return FString::Printf(TEXT("%s is not a node of the empire upgrade tree."), *Node.ToString());
 	}
 
-	if (!Row->WaitsOn.IsEmpty())
-	{
-		return FString::Printf(TEXT("%s cannot be bought yet: it needs %s."), *Row->NodeName, *Row->WaitsOn);
-	}
+	// A NODE NOT BUILT YET IS BOUGHT LIKE ANY OTHER, issue #3015: refused, it shut the path behind it. The owner: "make
+	// it so you can still buy them even if they don't do anything"; the coordinating session chose that of the two. It
+	// has no effect row, so it grants nothing; the screen marks it "not built yet".
 
 	if (Allocation.PointsIn(Node) >= Row->MaxPoints)
 	{
@@ -1410,8 +1409,8 @@ FString UCataclysmEmpireTree::RefusalForSpending(const UDataTable* NodeTable, co
 
 	if (WholePointsIn(Bank) < 1)
 	{
-		return FString::Printf(TEXT("No empire upgrade point to spend: %.1f banked, and a node takes whole points."),
-							   FMath::FloorToDouble(FMath::Max(0.0, Bank) * 10.0 + BankNoise) / 10.0);
+		// NO FRACTION IN THE SENTENCE, issue #3012: the screen shows whole points only.
+		return FString(TEXT("No empire upgrade point to spend: a node takes a whole point."));
 	}
 
 	int32 Threshold = 0;
@@ -1463,6 +1462,11 @@ bool UCataclysmEmpireTree::Spend(const UDataTable* NodeTable, const UDataTable* 
 TArray<FString> UCataclysmEmpireTree::OptionNamesOf(const FCataclysmEmpireTreeNodeRow& Row)
 {
 	return {Row.Option1Name, Row.Option2Name, Row.Option3Name};
+}
+
+TArray<FString> UCataclysmEmpireTree::OptionDescriptionsOf(const FCataclysmEmpireTreeNodeRow& Row)
+{
+	return {Row.Option1Description, Row.Option2Description, Row.Option3Description};
 }
 
 FString UCataclysmEmpireTree::RefusalForChoosingOption(const UDataTable* NodeTable,
