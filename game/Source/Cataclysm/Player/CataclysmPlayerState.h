@@ -911,13 +911,31 @@ public:
 	 * A creature's death, shared among the skills that hurt it: `KillExperience`, the figure the character itself was
 	 * granted, times the share of the creature's health each skill removed. The share is measured against
 	 * `MaxHealth`, or against everything the skills removed when that is more -- a creature that healed -- so the
-	 * shares never pass the whole kill. A PLAY LOOP line says each skill level gained. Nothing for a kill worth nothing
-	 * or a creature no skill hurt.
+	 * shares never pass the whole kill. A PLAY LOOP line says each skill level gained. Nothing for a kill worth nothing.
+	 *
+	 * AND A QUARTER TO EVERY SKILL IN EFFECT THAT REMOVED NONE OF ITS HEALTH (`SkillRowsInEffectAt`): issue #3030, the
+	 * owner's ruling of 2026-12-03. `UCataclysmSkillLevels::NonDamagingShare` of the raised kill, whatever the skills
+	 * that hurt it took, so the total paid to skills can pass the kill's. A skill that removed health keeps its damage
+	 * share and is not paid the quarter as well.
 	 *
 	 * THE KILL IS RAISED BY `SkillExperienceGainFactor` BEFORE IT IS SHARED (issue #2803), so an increase to
 	 * `skill_experience_gain` raises every skill's share alike. The character's own grant does not read it.
 	 */
 	void GrantSkillExperience(int64 KillExperience, const TMap<FName, float>& HealthRemovedBySkill, float MaxHealth);
+
+	/**
+	 * Records that the skill of `SkillRow` was used at `WorldSeconds`. Issue #3030. Called by
+	 * `UCataclysmSkillTemplate::CommitAndBegin` once a use has paid, with `UCataclysmSkillLevels::RowThatLevels`, so the
+	 * basic attack is never recorded. NOT SAVED: a save between a use and a kill loses at most
+	 * `SkillInEffectSeconds` of credit.
+	 */
+	void NoteSkillUsed(FName SkillRow, double WorldSeconds);
+
+	/**
+	 * The skills in effect at `WorldSeconds`: each used within `UCataclysmSkillLevels::SkillInEffectSeconds` before it
+	 * (that many seconds counts), and each aura switched on now (its ability system's reservation holders). Issue #3030.
+	 */
+	TSet<FName> SkillRowsInEffectAt(double WorldSeconds) const;
 
 	/**
 	 * The stat that raises the experience every skill earns from a kill, asked as a percentage over a base of 100 with
@@ -1189,6 +1207,9 @@ protected:
 	 *  `SetSkillExperience`, and by nothing else. */
 	UPROPERTY(VisibleAnywhere, Category = "Cataclysm|Skills")
 	TMap<FName, double> SkillExperience;
+
+	/** When each skill was last used, in world seconds. See `NoteSkillUsed`. Not saved. Issue #3030. */
+	TMap<FName, double> SkillLastUsedSeconds;
 
 	/** Every skill's level now, by row, for `SaySkillLevelsGained` to compare against. */
 	TMap<FName, int32> SkillLevelsNow() const;
