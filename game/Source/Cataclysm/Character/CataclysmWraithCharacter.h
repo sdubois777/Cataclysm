@@ -222,23 +222,35 @@ public:
 	//
 	// THE OWNER'S RULING OF 2026-11-26: the Wraith art plays The Reaper dungeon modifier, an Abyssal Warden until then.
 	// THE ROW'S OWN WORDS STILL RULE IT: "The embodiment of death slowly stalks the player. If they are hit by his
-	// scythe, they instantly die." So the Reaper is a Wraith that WALKS AT THE WARDEN'S 2.8 METRES A SECOND, under the
-	// slowest class's 3.5, and USES NEITHER THE DASH NOR THE PULL, either of which would make a blow that kills outright
-	// impossible to escape. It wears Helm2, one of the three helms the owner kept for it, so it reads as no ordinary
-	// Wraith. A JUDGEMENT.
+	// scythe, they instantly die." It USES NEITHER THE DASH NOR THE PULL, either of which would make a blow that kills
+	// outright impossible to escape, and wears Helm2, one of the three helms the owner kept for it. A JUDGEMENT.
+	//
+	// IT WALKS AT HALF THE PLAYER'S CURRENT SPEED AND HUNTS ONLY THE PLAYER, the owner's ruling of 2026-11-28 (issue
+	// #2988): "should move at like 50% of the players movespeed and ONLY target the player. Right now you can distract
+	// it by throwing out a minion or gadget." Until then it walked at the Abyssal Warden's fixed 2.8 metres a second.
 	// ----------------------------------------------------------------------
 
-	/** The Reaper's walk: the Abyssal Warden's 2.8 metres a second, which is what made "slowly" true before. */
-	static constexpr float ReaperWalkSpeedCmPerSecond = 280.0f;
+	/** The Reaper's walk as a share of the player's current walk, read every beat (`FollowThePlayersWalk`). */
+	static constexpr float ReaperShareOfPlayersWalk = 0.5f;
 
-	static_assert(ReaperWalkSpeedCmPerSecond < 350.0f,
-		"The Reaper must be slower than the slowest class's 3.5 metres a second: its row says it slowly stalks, and one "
-		"blow of it kills.");
+	static_assert(ReaperShareOfPlayersWalk > 0.0f && ReaperShareOfPlayersWalk < 1.0f,
+		"The Reaper must be slower than the player it stalks: its row says it slowly stalks, and one blow of it kills.");
+
+	/**
+	 * Sets the Reaper's walk to `ReaperShareOfPlayersWalk` of the player's walk now, through `RefreshWalkSpeed`, so its
+	 * own slows still apply on top. Called by `ACataclysmDungeonGameMode::StepTheReapersWalk` on every beat, which is how a
+	 * player's speed buff, slow or gear reaches it. No slowest bound: half of a player who cannot walk is nought, and
+	 * that player cannot walk away either. A judgement.
+	 */
+	void FollowThePlayersWalk(float PlayerWalkCmPerSecond);
+
+	/** The Reaper hunts only the player (issue #2988); every other Wraith chooses as any creature does. */
+	virtual bool HuntsOnlyThePlayer() const override { return bIsTheReaper; }
 
 	static const TCHAR* ReaperHelmMeshPath;
 
-	/** Makes this Wraith the Reaper: the slow walk, no dash or pull, and the Reaper's helm. Called by
-	 *  `ACataclysmDungeonGameMode::RaiseTheReaper` after the spawn. */
+	/** Makes this Wraith the Reaper: no dash or pull, and the Reaper's helm. Its walk is the player's, set by
+	 *  `FollowThePlayersWalk`. Called by `ACataclysmDungeonGameMode::RaiseTheReaper` after the spawn. */
 	void BecomeTheReaper();
 
 	/** Whether this Wraith is the Reaper. Read by tests and by `EnemyAbilities`. */

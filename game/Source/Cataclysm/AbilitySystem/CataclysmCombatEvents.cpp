@@ -239,6 +239,9 @@ void UCataclysmCombatEvents::NoteBlow(const FGameplayEffectModCallbackData& Data
 	}
 	Notice.Landed = Outcome.Landed();
 	Notice.DealtToHealth = Outcome.DealtToHealth;
+	// AND WHAT THE SHIELD AND THE TEMPORARY ABSORB TOOK, so a listener can say what they held before it. Issue #3016.
+	Notice.AbsorbedByShield = Outcome.AbsorbedByShield;
+	Notice.AbsorbedByTemporary = Outcome.AbsorbedByTemporary;
 	// AND WHAT WAS SENT: the figure the defender's calculation was given, which nothing changes after it. Issue #2749.
 	Notice.Sent = Hit.Damage;
 	Notice.bCritical = Outcome.bWasCritical;

@@ -90,6 +90,12 @@ def apply(path: pathlib.Path = WORKBOOK, check_only: bool = False) -> list[str]:
         cell = sheet.cell(rows[0], header.index(edit.column) + 1)
         if cell.value == edit.after:
             report.append(f"{edit.skill} {edit.column}: already written; left alone")
+        elif isinstance(edit.after, str) and cell.value == edit.after.replace("physical damage", "damage", 1):
+            # WRITTEN, AND "physical" DROPPED SINCE by issue #3042 (`PHYSICAL_DROPPED` in
+            # `reapply_war_skills_workbook.py`, the coordinating session's ruling of 2026-12-02): the game has no
+            # physical damage type. That later edit is not somebody else's to refuse.
+            report.append(f"{edit.skill} {edit.column}: already written, with 'physical' dropped since (#3042); "
+                          "left alone")
         elif cell.value == edit.before:
             writes.append((cell, edit.after))
             report.append(f"{edit.skill} {edit.column}: written")

@@ -107,6 +107,10 @@
 #include "Misc/ScopeExit.h"
 #include "GameFramework/CharacterMovementComponent.h"
 #include "NavigationSystem.h"
+#include "NavMesh/NavMeshBoundsVolume.h"
+#include "NavMesh/RecastNavMesh.h"
+#include "Components/BrushComponent.h"
+#include "PhysicsEngine/BodySetup.h"
 #include "GameFramework/Pawn.h"
 #include "GameFramework/PlayerController.h"
 #include "UObject/Class.h"
@@ -1788,7 +1792,123 @@ ACataclysmDungeonFloor* ACataclysmDungeonGameMode::BuildFloor()
 	}
 	BuiltArena = ArenaNow;
 	PlaceTheShortcutGates();
+	// AND THE NAVIGATION MESH'S BOUNDS OVER THE FLOOR, issue #3005. See `CoverTheFloorWithNavigationBounds`.
+	if (CoverTheFloorWithNavigationBounds(GetWorld(), *CurrentFloor, FloorNumber) > 0)
+	{
+		// AND HOW LONG THE MESH TAKES TO FINISH OVER IT, once. Issue #3005.
+		if (UNavigationSystemV1* Navigation = FNavigationSystem::GetCurrent<UNavigationSystemV1>(GetWorld()))
+		{
+			NavigationWidenedAtSeconds = FPlatformTime::Seconds();
+			Navigation->OnNavigationGenerationFinishedDelegate.AddUniqueDynamic(
+				this, &ACataclysmDungeonGameMode::NoteFloorNavigationBuilt);
+		}
+	}
+	// AND THE FLOOR'S NAVIGATION SUMMARY, ABOUT 30 SECONDS IN, from counts begun now. Issue #3005.
+	ACataclysmEnemyController::RoamMovesRequested = 0;
+	ACataclysmEnemyController::RoamMovesRefused = 0;
+	GetWorldTimerManager().SetTimer(NavigationSummaryTimer, FTimerDelegate::CreateWeakLambda(this, [this]()
+	{
+		UE_LOG(LogCataclysm, Log, TEXT("%s"), *NavigationSummaryLine());
+	}), NavigationSummarySeconds, /*bLoop=*/false);
 	return CurrentFloor;
+}
+
+void ACataclysmDungeonGameMode::NoteFloorNavigationBuilt(ANavigationData* NavData)
+{
+	if (UNavigationSystemV1* Navigation = FNavigationSystem::GetCurrent<UNavigationSystemV1>(GetWorld()))
+	{
+		Navigation->OnNavigationGenerationFinishedDelegate.RemoveDynamic(
+			this, &ACataclysmDungeonGameMode::NoteFloorNavigationBuilt);
+	}
+	if (NavigationWidenedAtSeconds < 0.0)
+	{
+		return;
+	}
+	const ARecastNavMesh* Mesh = Cast<ARecastNavMesh>(NavData);
+	UE_LOG(LogCataclysm, Log, TEXT("Navigation: the mesh over floor %d finished %.2f s after its bounds were widened; it "
+								   "holds %s tile(s)"),
+		   FloorNumber, FPlatformTime::Seconds() - NavigationWidenedAtSeconds,
+		   Mesh ? *FString::FromInt(Mesh->GetNumActiveTiles()) : TEXT("an unknown number of"));
+	NavigationWidenedAtSeconds = -1.0;
+}
+
+FString ACataclysmDungeonGameMode::NavigationSummaryLine() const
+{
+	UWorld* World = GetWorld();
+	UNavigationSystemV1* Navigation = World ? FNavigationSystem::GetCurrent<UNavigationSystemV1>(World) : nullptr;
+	const ARecastNavMesh* Mesh = Navigation
+		? Cast<ARecastNavMesh>(Navigation->GetDefaultNavDataInstance(FNavigationSystem::DontCreate))
+		: nullptr;
+	const auto Lands = [Navigation](const FVector& Point)
+	{
+		FNavLocation OnMesh;
+		return Navigation && Navigation->ProjectPointToNavigation(Point, OnMesh, FVector(100.0f, 100.0f, 250.0f));
+	};
+	const bool bFloor = CurrentFloor && CurrentFloor->IsBuilt();
+	return FString::Printf(TEXT("Navigation, floor %d: %d roam move(s) requested, %d refused with and without a path; "
+								"the mesh has room for %s tile(s) and holds %s; the entrance %s on it, the exit %s"),
+						   FloorNumber, ACataclysmEnemyController::RoamMovesRequested,
+						   ACataclysmEnemyController::RoamMovesRefused,
+						   Mesh ? *FString::FromInt(Mesh->GetNavMeshTilesCount()) : TEXT("no"),
+						   Mesh ? *FString::FromInt(Mesh->GetNumActiveTiles()) : TEXT("none"),
+						   bFloor && Lands(CurrentFloor->EntranceWorld()) ? TEXT("lands") : TEXT("does not land"),
+						   bFloor && Lands(CurrentFloor->ExitWorld()) ? TEXT("lands") : TEXT("does not land"));
+}
+
+int32 ACataclysmDungeonGameMode::CoverTheFloorWithNavigationBounds(UWorld* World, const ACataclysmDungeonFloor& Built,
+																	int32 BuiltFloorNumber)
+{
+	UNavigationSystemV1* Navigation = World ? FNavigationSystem::GetCurrent<UNavigationSystemV1>(World) : nullptr;
+	if (!Navigation || !Built.IsBuilt())
+	{
+		return 0;
+	}
+
+	// THE FLOOR'S BOX, from under its ground to over its walls, with a cell's margin on every side.
+	const float Margin = FCataclysmFloorGenerator::CellSizeCm;
+	const FVector Extent = Built.Extent() + FVector(Margin, Margin, Margin);
+	const FBox Floor = FBox::BuildAABB(
+		Built.GetActorLocation() + FVector(0.0f, 0.0f, ACataclysmDungeonFloor::WallHeightCm * 0.5f), Extent);
+
+	ANavMeshBoundsVolume* First = nullptr;
+	for (TActorIterator<ANavMeshBoundsVolume> It(World); It; ++It)
+	{
+		const FBox Covers = It->GetComponentsBoundingBox(/*bNonColliding=*/true);
+		if (Covers.IsValid && Covers.IsInsideOrOn(Floor.Min) && Covers.IsInsideOrOn(Floor.Max))
+		{
+			return 0;
+		}
+		First = First ? First : *It;
+	}
+	UBrushComponent* Brush = First ? First->GetBrushComponent() : nullptr;
+	if (!Brush)
+	{
+		return 0;
+	}
+
+	// IN A PACKAGED GAME A BOUNDS VOLUME'S BOX COMES FROM ITS BRUSH'S COLLISION, NOT ITS POLYGONS (the polygons are
+	// editor data: `UBrushComponent::CalcBounds`), and the dungeon level's volume, built by `UCubeBuilder` from a script,
+	// was saved with none. Its box was then a point, the engine sized the mesh for 3 tiles -- "calculated required (3, 2
+	// bits)" in the owner's log of 2026-12-02 -- and the exit, and most of every floor, had no mesh. So the volume is
+	// given a box over the floor, and the navigation system told, which resizes the mesh and rebuilds it whole
+	// (`FRecastNavMeshGenerator::OnNavigationBoundsChanged`). In the editor the polygons give the volume its size and this
+	// does nothing.
+	const FBox Had = First->GetComponentsBoundingBox(/*bNonColliding=*/true);
+	if (!Brush->BrushBodySetup)
+	{
+		Brush->BrushBodySetup = NewObject<UBodySetup>(Brush);
+	}
+	FKBoxElem Box(Floor.GetSize().X, Floor.GetSize().Y, Floor.GetSize().Z);
+	Box.Center = Brush->GetComponentTransform().InverseTransformPosition(Floor.GetCenter());
+	Brush->BrushBodySetup->AggGeom.BoxElems.Reset();
+	Brush->BrushBodySetup->AggGeom.BoxElems.Add(Box);
+	Brush->UpdateBounds();
+	Navigation->OnNavigationBoundsUpdated(First);
+	UE_LOG(LogCataclysm, Log, TEXT("Navigation: the bounds volume covered %s, short of floor %d's %s; it covers the floor "
+								   "now and the mesh is rebuilt over it"),
+		   Had.IsValid ? *Had.GetSize().ToCompactString() : TEXT("nothing"), BuiltFloorNumber,
+		   *Floor.GetSize().ToCompactString());
+	return 1;
 }
 
 int32 ACataclysmDungeonGameMode::BringFollowersTo(APawn* Leader)
@@ -2567,6 +2687,8 @@ int32 ACataclysmDungeonGameMode::PopulateFloor()
 				++Spawned;
 			}
 		}
+		// AND OBSIDIAN SARCOPHAGI'S GUARDS, AFTER THE FLOOR'S OWN, as the floor's creatures. Issue #2996.
+		Spawned += RaiseTheSarcophagusGuards(Population);
 		WaveSpawned = Spawned;
 
 		// AND A BARRIER WHOSE SECTION HOLDS NO CREATURE OPENS AT ONCE, now that every creature stands and carries its
@@ -3326,6 +3448,17 @@ void ACataclysmDungeonGameMode::NoteDeathForNothingIsForgotten(
 	NothingIsForgottenDamage += Effects::NothingIsForgottenPortionOf(
 		Abilities->GetNumericAttribute(UCataclysmCombatAttributeSet::GetAttackDamageAttribute()));
 	RefreshFloorModifierPanel();
+}
+
+void ACataclysmDungeonGameMode::StepTheReapersWalk(ACataclysmPlayerCharacter* Player)
+{
+	// HALF THE PLAYER'S WALK, READ ON EVERY BEAT, issue #2988: a speed buff, a slow or gear reaches it within a beat.
+	ACataclysmWraithCharacter* Reaper = Cast<ACataclysmWraithCharacter>(TheReaper.Get());
+	const UCharacterMovementComponent* Theirs = IsValid(Player) ? Player->GetCharacterMovement() : nullptr;
+	if (IsValid(Reaper) && Theirs)
+	{
+		Reaper->FollowThePlayersWalk(Theirs->MaxWalkSpeed);
+	}
 }
 
 void ACataclysmDungeonGameMode::StepTheReaper()
@@ -6306,6 +6439,72 @@ void ACataclysmDungeonGameMode::PlaceTheSarcophagi()
 	RefreshFloorModifierPanel();
 }
 
+int32 ACataclysmDungeonGameMode::RaiseTheSarcophagusGuards(const FCataclysmFloorPopulation& Population)
+{
+	using Effects = UCataclysmDungeonModifierEffects;
+
+	if (!CurrentFloor || !CurrentFloor->IsBuilt() || FloorBrief.bWaveWalksIn || Population.Enemies.IsEmpty()
+		|| !FloorBrief.Modifiers.Contains(FName(Effects::ObsidianSarcophagiKey)))
+	{
+		return 0;
+	}
+
+	// THE FLOOR'S OWN KINDS BUT ITS KEEPER, as Luxury Hoarders' guards are drawn; no Gatekeeper stands guard at Common.
+	TArray<FCataclysmEnemyPlacement> Kinds;
+	for (const FCataclysmEnemyPlacement& Placement : Population.Enemies)
+	{
+		if (Placement.Creature != ECataclysmDungeonCreature::Gatekeeper)
+		{
+			Kinds.Add(Placement);
+		}
+	}
+	if (Kinds.IsEmpty())
+	{
+		return 0;
+	}
+
+	int32 Raised = 0;
+	for (const FSarcophagus& One : Sarcophagi)
+	{
+		const ACataclysmEnemyCharacter* Coffin = One.Coffin.Get();
+		if (!IsValid(Coffin))
+		{
+			continue;
+		}
+		// THE FLOOR CELLS AROUND IT, within the coffin's own zone: Necrotic Bloom's picker, whose reach is that zone's.
+		static_assert(Effects::NecroticBloomWaveWithinCm == Effects::ObsidianSarcophagiRadiusCm,
+					  "The guards stand where Necrotic Bloom's waves do, which is inside the coffin's zone.");
+		const TArray<FIntPoint> Cells = NecroticBloomWaveCells(*CurrentFloor, Coffin->GetActorLocation());
+		if (Cells.IsEmpty())
+		{
+			continue;
+		}
+		for (int32 Guard = 0; Guard < Effects::ObsidianSarcophagiGuardsPerCoffin; ++Guard)
+		{
+			// IN ORDER, NEVER AT RANDOM, so a load builds the same floor: the floor's kinds in turn, its cells in turn.
+			FCataclysmEnemyPlacement Placement = Kinds[(Raised + Guard) % Kinds.Num()];
+			Placement.Cell = Cells[Guard % Cells.Num()];
+			ACataclysmEnemyCharacter* Enemy =
+				SpawnPlacedCreature(Placement, FloorBrief.SightRadiusMultiplier, Effects::ObsidianSarcophagiGuardRung);
+			if (!Enemy)
+			{
+				continue;
+			}
+			Enemy->FloorSection = FloorSections.SectionOf(CurrentFloor->GetPlan(), Placement.Cell);
+			FloorEnemies.Add(Enemy);
+			CurrentWave.Add(Enemy);
+			if (!bKeptTheArena)
+			{
+				UCataclysmBoneGiants::NoteStartedWith(Enemy);
+			}
+			++Raised;
+		}
+	}
+	UE_LOG(LogCataclysm, Log, TEXT("Obsidian Sarcophagi: %d guard(s) placed around %d coffin(s) on floor %d"), Raised,
+		   Sarcophagi.Num(), FloorNumber);
+	return Raised;
+}
+
 void ACataclysmDungeonGameMode::StepObsidianSarcophagi(ACataclysmPlayerCharacter* Player)
 {
 	using Effects = UCataclysmDungeonModifierEffects;
@@ -6376,17 +6575,38 @@ void ACataclysmDungeonGameMode::NoteDeathForObsidianSarcophagi(const FCataclysmD
 		return;
 	}
 
+	// THE NEAREST COFFIN WITHIN `ObsidianSarcophagiDeathCountRadiusCm`, about 20 m since issue #2996, AND ONLY IT:
+	// coffins stand 20 m apart, so a death between two would otherwise count for both.
+	const FSarcophagus* Nearest = nullptr;
+	float NearestCm = Effects::ObsidianSarcophagiDeathCountRadiusCm;
+	for (const FSarcophagus& One : Sarcophagi)
+	{
+		const ACataclysmEnemyCharacter* Coffin = One.Coffin.Get();
+		if (!IsValid(Coffin))
+		{
+			continue;
+		}
+		const float Cm = static_cast<float>(FVector::Dist2D(Coffin->GetActorLocation(), Notice.Location));
+		if (Cm <= NearestCm)
+		{
+			Nearest = &One;
+			NearestCm = Cm;
+		}
+	}
+
 	bool bChanged = false;
 	for (FSarcophagus& One : Sarcophagi)
 	{
 		ACataclysmEnemyCharacter* Coffin = One.Coffin.Get();
-		if (!IsValid(Coffin)
-			|| FVector::Dist2D(Coffin->GetActorLocation(), Notice.Location) > Effects::ObsidianSarcophagiRadiusCm)
+		if (&One != Nearest)
 		{
 			continue;
 		}
 		++One.Deaths;
 		bChanged = true;
+		// ONE LINE A COUNTED DEATH, issue #2996: the play-test could not tell whether the count kept the lord in.
+		UE_LOG(LogCataclysm, Log, TEXT("Obsidian Sarcophagi: a death %.1f m from a coffin on floor %d counted, %d of %d"),
+			   NearestCm / 100.0f, FloorNumber, One.Deaths, Effects::ObsidianSarcophagiDeathsForTheLord);
 		if (!Effects::ObsidianSarcophagiLordIsDue(One.Deaths, One.bLordCame))
 		{
 			continue;
@@ -6828,7 +7048,11 @@ void ACataclysmDungeonGameMode::PlaceTheGuide()
 	Guide->bRaisedByARule = true;
 	CreaturesRaisedByARule.Add(Guide);
 	Guide->bGuidesThePlayerForTheFloorRule = true;
-	Guide->GuideDestination = CurrentFloor->ExitWorld();
+	Guide->GuideDestination = DemonicGuideGoalFor(GetWorld(), *CurrentFloor);
+	// THE GOAL CHOSEN AND HOW FAR IT IS FROM THE EXIT, issue #3005.
+	LogDemonicGuide(FString::Printf(TEXT("Demonic Guide: walks to X=%.0f Y=%.0f Z=%.0f, %.1f m from the exit"),
+									Guide->GuideDestination.X, Guide->GuideDestination.Y, Guide->GuideDestination.Z,
+									FVector::Dist(Guide->GuideDestination, CurrentFloor->ExitWorld()) / 100.0f));
 	// AT ITS SHARE OF THE PLAYER'S DEFAULT WALK UNTIL THE FIRST STEP READS THE PLAYER'S OWN. Issue #2790.
 	Guide->SetGuideWalkSpeed(ACataclysmPlayerCharacter::DefaultWalkSpeedCmPerSecond
 							 * Effects::DemonicGuideWalkShareOfPlayer);
@@ -7300,6 +7524,20 @@ void ACataclysmDungeonGameMode::LogDemonicGuide(const FString& Line)
 	UE_LOG(LogCataclysm, Log, TEXT("%s"), *Line);
 }
 
+FVector ACataclysmDungeonGameMode::DemonicGuideGoalFor(UWorld* World, const ACataclysmDungeonFloor& Floor)
+{
+	const FVector Exit = Floor.ExitWorld();
+	UNavigationSystemV1* Navigation = World ? FNavigationSystem::GetCurrent<UNavigationSystemV1>(World) : nullptr;
+	FNavLocation OnMesh;
+	if (Navigation && Navigation->GetDefaultNavDataInstance(FNavigationSystem::DontCreate)
+		&& Navigation->ProjectPointToNavigation(Exit, OnMesh,
+												FVector(DemonicGuideGoalSearchCm, DemonicGuideGoalSearchCm, 250.0f)))
+	{
+		return OnMesh.Location;
+	}
+	return Exit;
+}
+
 FString ACataclysmDungeonGameMode::DemonicGuideNavigationPhrase(UWorld* World, const FVector& Point)
 {
 	UNavigationSystemV1* Navigation = World ? FNavigationSystem::GetCurrent<UNavigationSystemV1>(World) : nullptr;
@@ -7337,7 +7575,7 @@ void ACataclysmDungeonGameMode::StepDemonicGuide(
 		// ONCE IT WAITS, IT WAITS UNTIL THE PLAYER IS BACK INSIDE ITS CHAIN, so a player who stopped is never left to
 		// chase it from outside the chain. It starts waiting beyond 15 m, as ruled in 2026-09. Issue #2790.
 		bWaits = Apart > Effects::DemonicGuideWaitsBeyondCm || (Guide->bGuideWaits && bBeyond);
-		Guide->GuideDestination = CurrentFloor->ExitWorld();
+		Guide->GuideDestination = DemonicGuideGoalFor(World, *CurrentFloor);
 		Guide->bGuideWaits = bWaits;
 
 		// THE GUIDE'S LOG, issue #3005: a line when it starts walking, waits, resumes or reaches the exit, and its
@@ -9501,9 +9739,28 @@ void ACataclysmDungeonGameMode::RaiseOrCancel(ACataclysmFloorObstacle* Obstacle)
 	// A PIT, AND THE SWARM FROM IT, beside it: `BringCreaturesNear` chooses walkable cells near a point, and the pit's
 	// own are Solid by now. Raised by a rule there, so the swarm never holds the floor uncleared.
 	++CryptquakeSections;
-	BringCreaturesNear(Obstacle->GetActorLocation(), Obstacle->HalfWidthCm() + FCataclysmFloorGenerator::CellSizeCm * 0.5f,
-					   Effects::CryptquakeCreaturesPerSection, Effects::CryptquakeCreatureRung,
-					   FloorBrief.SightRadiusMultiplier);
+	const TArray<ACataclysmEnemyCharacter*> Swarm = BringCreaturesNear(
+		Obstacle->GetActorLocation(), Obstacle->HalfWidthCm() + FCataclysmFloorGenerator::CellSizeCm * 0.5f,
+		Effects::CryptquakeCreaturesPerSection, Effects::CryptquakeCreatureRung, FloorBrief.SightRadiusMultiplier);
+
+	// THE SWARM SEEN RISING, issue #2989 (the owner, 2026-11-29, "Hole + swarm (Rec.)": the collapse raises it, both made
+	// visible): a Death mark under each for Grave Tide's second and a half, and a log line for the collapse.
+	if (ACataclysmFloorHazardSource* Source = ACataclysmFloorHazardSource::ForFloor(GetWorld()))
+	{
+		const FName Type = DungeonGameModeTypeOfRow(Effects::CryptquakeKey);
+		for (const ACataclysmEnemyCharacter* Risen : Swarm)
+		{
+			const FVector Feet = Risen->GetActorLocation();
+			if (ACataclysmGroundZone* Mark = ACataclysmGroundZone::SpawnForTheFloor(
+					Source, Feet, Feet, Effects::GraveTideRiseMarkRadiusCm, 0.0f, /*bAffectsEveryone=*/false,
+					/*InDrawnAsType=*/Type))
+			{
+				Mark->SetLifeSpan(Effects::GraveTideRiseMarkSeconds);
+			}
+		}
+	}
+	UE_LOG(LogCataclysm, Log, TEXT("Cryptquake: section %d of %d collapsed on floor %d and %d creature(s) rose beside it"),
+		   CryptquakeSections, Effects::CryptquakeMostSections, FloorNumber, Swarm.Num());
 }
 
 void ACataclysmDungeonGameMode::StepFloorObstacles(ACataclysmPlayerCharacter* Player, bool bHeavensQuake,
@@ -18951,6 +19208,8 @@ void ACataclysmDungeonGameMode::StepFloorRulesThatChange()
 	const bool bTheReaper = FloorBrief.Modifiers.Contains(
 			FName(UCataclysmDungeonModifierEffects::TheReaperKey))
 		&& !FloorBrief.bOneWave && !bTheReaperRaised;
+	// AND A REAPER STANDING, whose walk follows the player's on every beat (issue #2988).
+	const bool bTheReaperStands = TheReaper.IsValid();
 	// AND THE CORRUPTED STALKER, UNTIL IT IS SLAIN IN THIS DUNGEON. Issue #1308.
 	const bool bCorruptedStalker = FloorBrief.Modifiers.Contains(
 			FName(UCataclysmDungeonModifierEffects::CorruptedStalkerKey))
@@ -19151,7 +19410,7 @@ void ACataclysmDungeonGameMode::StepFloorRulesThatChange()
 		&& !bRavenousHoard && !bGraveTide && !bVolatileEvolution && !bRoyalGuard
 		&& !bJudgmentZones && !bMarchOfProgress && !bCommandersAura
 		&& !bAntiMagicZones && !bStarvationCurse && !bTrickOrTreat && !bChaosTouched
-		&& !bTheReaper && !bCorruptedStalker && !bConsumptionDouble && !bBloodBond && !bPlagueConvergence
+		&& !bTheReaper && !bTheReaperStands && !bCorruptedStalker && !bConsumptionDouble && !bBloodBond && !bPlagueConvergence
 		&& !bDivineWrath
 		&& !bEchoes && !bPlagueHarbingers
 		&& !bWingsOfTheHost && !bEternalChorus && !bNecroticBloom && !bGoldenSpires && !bPortalUnleashing
@@ -19348,6 +19607,12 @@ void ACataclysmDungeonGameMode::StepFloorRulesThatChange()
 	if (bTheReaper)
 	{
 		StepTheReaper();
+	}
+
+	// AND A STANDING REAPER'S WALK, half the player's now, on every beat it stands, raised this beat or before. #2988.
+	if (bTheReaper || bTheReaperStands)
+	{
+		StepTheReapersWalk(Player);
 	}
 
 	// AND THE CORRUPTED STALKER, WHICH SPAWNS A CREATURE AND TOUCHES NO STAT OF THE PLAYER'S. Issue #1308.
@@ -19814,7 +20079,7 @@ void ACataclysmDungeonGameMode::StepFloorRulesThatChange()
 	// the order Necrotic Ground's patches already follow.
 	if (bGraveTide)
 	{
-		StepGraveTide();
+		StepGraveTide(Player);
 	}
 
 	// AND ROYAL GUARD AFTER IT, THE SECOND RULE THAT SPAWNS CREATURES. Issues #1820 and
@@ -24420,7 +24685,9 @@ void ACataclysmDungeonGameMode::NoteHitForBrandOfTheAggressor(
 	// traced from what the TESTS land and missed what the RULE lands in reply.
 	// NOR A SHARE OF A POINT-BLANK SKILL'S BLOW ON AN ALLY. Ruled 2026-10-15: it is the
 	// wearer's skill striking its own side, not a blow on an enemy.
-	if (Notice.Attacker != Player || Notice.bAreaSkillShareOnAnAlly
+	// NOR A DAMAGE OVER TIME TICK. Ruled by the coordinating session on 2026-12-02, issue #3017: a burn ticking on a
+	// creature is not the player hitting it, so it adds no stack. Until then every tick that landed counted as a hit.
+	if (Notice.Attacker != Player || Notice.bAreaSkillShareOnAnAlly || Notice.bDamageOverTime
 		|| !Cast<ACataclysmEnemyCharacter>(Notice.Target))
 	{
 		return;
@@ -24463,6 +24730,17 @@ void ACataclysmDungeonGameMode::NoteHitForBrandOfTheAggressor(
 	// `StepArtilleryStrike` and `NoteDeathForHellfire` make.
 	FCataclysmHitDelivery Delivery;
 	Delivery.bIsArea = true;
+	// AND NOT A BLOW THE PLAYER AIMED, SO NONE OF WHAT A BLOW IN THE PLAYER'S NAME READS OFF THE PLAYER. Issue #3017,
+	// ruled by the coordinating session on 2026-12-02: the four flags `UCataclysmSkillEffects::ExplodeForOverkill`
+	// sets. The player is this blow's instigator, so without them it rolled the PLAYER'S OWN critical strike against
+	// the player -- the design session found every tier 1 Demonic death in the owner's play logs of 2026-12-02 was
+	// this nova, among them "the killing blow: 4136 from itself ... critical" -- provoked the player's own retaliation, which is paid to the
+	// blow's causer and so to the player again, gave the player leech from damage done to themselves, and carried
+	// the player's weapon sub-type.
+	Delivery.bCannotCriticallyStrike = true;
+	Delivery.bCannotBeRetaliatedAgainst = true;
+	Delivery.bCannotLeech = true;
+	Delivery.bCarriesNoWeaponSubType = true;
 
 	// THE PLAYER FIRST AND SEPARATELY, because the ally search below excludes the
 	// actor it is asked on behalf of -- its shared gather step drops
@@ -25759,7 +26037,67 @@ void ACataclysmDungeonGameMode::StepRoyalGuard(ACataclysmPlayerCharacter* Player
 	}
 }
 
-void ACataclysmDungeonGameMode::StepGraveTide()
+bool ACataclysmDungeonGameMode::CellSeesCell(const FCataclysmFloorPlan& Plan, FIntPoint From, FIntPoint To)
+{
+	const FVector2D Start(From.X + 0.5, From.Y + 0.5);
+	const FVector2D End(To.X + 0.5, To.Y + 0.5);
+	const int32 Samples = FMath::Max(1, FMath::CeilToInt(FVector2D::Distance(Start, End) * 4.0));
+	for (int32 Step = 0; Step <= Samples; ++Step)
+	{
+		const FVector2D At = FMath::Lerp(Start, End, static_cast<double>(Step) / Samples);
+		if (!Plan.IsFloor(FIntPoint(FMath::FloorToInt(At.X), FMath::FloorToInt(At.Y))))
+		{
+			return false;
+		}
+	}
+	return true;
+}
+
+TArray<FIntPoint> ACataclysmDungeonGameMode::GraveTideCellsFor(const ACataclysmDungeonFloor& Floor,
+															   const TArray<FIntPoint>& Cells, const FVector& Player,
+															   float SightRadiusCm, bool& bOutInOrder)
+{
+	bOutInOrder = false;
+	using Effects = UCataclysmDungeonModifierEffects;
+
+	const FCataclysmFloorPlan& Plan = Floor.GetPlan();
+	const FIntPoint PlayerCell = Floor.CellOfWorld(Player);
+	TArray<FIntPoint> Hidden;
+	TArray<TPair<float, FIntPoint>> Band;
+	for (const FIntPoint& Cell : Cells)
+	{
+		const float Cm = static_cast<float>(FVector::Dist2D(Floor.WorldOfCell(Cell), Player));
+		if (Cm < Effects::GraveTideNearestCm || Cm > Effects::GraveTideFarthestCm)
+		{
+			continue;
+		}
+		Band.Emplace(Cm, Cell);
+		const bool bBeyondSight = SightRadiusCm > 0.0f && Cm > SightRadiusCm;
+		if (bBeyondSight || !Plan.IsFloor(PlayerCell) || !CellSeesCell(Plan, PlayerCell, Cell))
+		{
+			Hidden.Add(Cell);
+		}
+	}
+	if (!Hidden.IsEmpty())
+	{
+		return Hidden;
+	}
+	if (Band.IsEmpty())
+	{
+		return Cells;
+	}
+	// NONE HIDDEN: THE BAND'S CELLS, THE FARTHEST FIRST, as the owner's ruling falls back.
+	bOutInOrder = true;
+	Band.Sort([](const TPair<float, FIntPoint>& A, const TPair<float, FIntPoint>& B) { return A.Key > B.Key; });
+	TArray<FIntPoint> Farthest;
+	for (const TPair<float, FIntPoint>& One : Band)
+	{
+		Farthest.Add(One.Value);
+	}
+	return Farthest;
+}
+
+void ACataclysmDungeonGameMode::StepGraveTide(ACataclysmPlayerCharacter* Player)
 {
 	using Effects = UCataclysmDungeonModifierEffects;
 
@@ -25788,18 +26126,43 @@ void ACataclysmDungeonGameMode::StepGraveTide()
 	const int32 Wanted = Effects::GraveTideCreaturesInWave(GraveTideWaves);
 	const float Multiplier = Effects::GraveTideDamageMultiplier(GraveTideWaves);
 
+	// IN A BAND AROUND THE PLAYER, OUT OF THEIR SIGHT, issue #2990: of the cells the floor would put its creatures on.
+	TArray<FIntPoint> PopulationCells;
+	for (const FCataclysmEnemyPlacement& Placement : Population.Enemies)
+	{
+		PopulationCells.AddUnique(Placement.Cell);
+	}
+	bool bInOrder = false;
+	const TArray<FIntPoint> Cells = IsValid(Player)
+		? GraveTideCellsFor(*CurrentFloor, PopulationCells, Player->GetActorLocation(), PlayerSightRadius, bInOrder)
+		: PopulationCells;
+	ACataclysmFloorHazardSource* Source = ACataclysmFloorHazardSource::ForFloor(World);
+	const FName Type = DungeonGameModeTypeOfRow(Effects::GraveTideKey);
+
 	int32 Placed = 0;
 	for (int32 Which = 0; Which < Wanted; ++Which)
 	{
-		// DRAWN FROM THE WHOLE POPULATION, so a wave is spread as the floor is rather
-		// than gathered where the list happens to start.
-		const FCataclysmEnemyPlacement& Placement =
-			Population.Enemies[FMath::RandRange(0, Population.Enemies.Num() - 1)];
-		ACataclysmEnemyCharacter* Risen =
-			SpawnPlacedCreature(Placement, FloorBrief.SightRadiusMultiplier);
+		// THE KIND FROM THE WHOLE POPULATION; THE CELL FROM THE BAND, at random among the hidden ones and the farthest
+		// first among the rest.
+		FCataclysmEnemyPlacement Placement = Population.Enemies[FMath::RandRange(0, Population.Enemies.Num() - 1)];
+		Placement.Cell = Cells[bInOrder ? Which % Cells.Num() : FMath::RandRange(0, Cells.Num() - 1)];
+		// NOTICING FROM ANYWHERE ON THE FLOOR, so it comes for the player from the moment it rises (issue #2990).
+		ACataclysmEnemyCharacter* Risen = SpawnPlacedCreature(Placement, Effects::GraveTideSightMultiplier);
 		if (!Risen)
 		{
 			continue;
+		}
+
+		// SEEN RISING: a Death mark under it that goes after `GraveTideRiseMarkSeconds`. It does no damage.
+		if (Source)
+		{
+			const FVector Feet = Risen->GetActorLocation();
+			if (ACataclysmGroundZone* Mark = ACataclysmGroundZone::SpawnForTheFloor(
+					Source, Feet, Feet, Effects::GraveTideRiseMarkRadiusCm, 0.0f, /*bAffectsEveryone=*/false,
+					/*InDrawnAsType=*/Type))
+			{
+				Mark->SetLifeSpan(Effects::GraveTideRiseMarkSeconds);
+			}
 		}
 
 		// THE WAVE'S OWN STRENGTH, SET ONCE. Ravenous Hoard writes the other multiplier
@@ -25820,7 +26183,8 @@ void ACataclysmDungeonGameMode::StepGraveTide()
 
 	++GraveTideWaves;
 	GraveTideSecondsSinceLastWave = 0.0f;
-	UE_LOG(LogCataclysm, Verbose,
+	// LOGGED AT `Log` SINCE ISSUE #2990, so a play-test can see each wave arrive; `Verbose` until then.
+	UE_LOG(LogCataclysm, Log,
 		   TEXT("Grave Tide: wave %d of %d put %d creature%s on floor %d at %.2f "
 				"times their own damage."),
 		   GraveTideWaves, Effects::GraveTideMostWaves, Placed,

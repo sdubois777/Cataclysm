@@ -617,4 +617,72 @@ bool FCataclysmFloorExtentTest::RunTest(const FString& Parameters)
 	return true;
 }
 
+
+// ---------------------------------------------------------------------------
+// The grid's way to the exit. Issue #3005
+// ---------------------------------------------------------------------------
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmFloorGridWayToTheExitTest,
+	"Cataclysm.DungeonFloor.StepByStepOnTheGridTheEntranceReachesTheExitOneWalkableNeighbourAtATime",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * `ACataclysmDungeonFloor::NextCellTowardTheExit`, what Demonic Guide's guide walks when the navigation mesh refuses
+ * its way (issue #3005): from the entrance, each step is a walkable cell beside the last, never a diagonal, one nearer
+ * the exit, and the walk reaches the exit in exactly as many steps as the floor's own distance says. Every layout, a
+ * handful of seeds each. Prints "GRID WAY".
+ */
+bool FCataclysmFloorGridWayToTheExitTest::RunTest(const FString& Parameters)
+{
+	using namespace CataclysmDungeonFloorTest;
+
+	UWorld* World = MakeWorldThatHasBegunPlay();
+	ACataclysmDungeonFloor* Floor = SpawnFloor(World);
+	if (!TestNotNull(TEXT("a test world was created"), World) || !TestNotNull(TEXT("the floor actor spawned"), Floor))
+	{
+		if (World)
+		{
+			World->DestroyWorld(false);
+		}
+		return false;
+	}
+
+	int32 Floors = 0;
+	int32 Reached = 0;
+	int32 BadSteps = 0;
+	for (const ECataclysmFloorLayout Layout : EveryLayout())
+	{
+		for (int32 Seed = 1; Seed <= 4; ++Seed)
+		{
+			if (!Floor->Build(PlanFor(Seed, Layout)))
+			{
+				continue;
+			}
+			++Floors;
+			const FCataclysmFloorPlan& Plan = Floor->GetPlan();
+			const TArray<int32> Distances = CataclysmFloorDistancesFrom(Plan, Plan.Exit);
+			const int32 Expected = Distances[Plan.IndexOf(Plan.Entrance)];
+			FIntPoint Here = Plan.Entrance;
+			int32 Steps = 0;
+			while (Here != Plan.Exit && Steps <= Expected)
+			{
+				const FIntPoint Next = Floor->CellOfWorld(Floor->NextCellTowardTheExit(Floor->WorldOfCell(Here)));
+				const FIntPoint Moved = Next - Here;
+				BadSteps += !Plan.IsFloor(Next) || FMath::Abs(Moved.X) + FMath::Abs(Moved.Y) != 1 ? 1 : 0;
+				Here = Next;
+				++Steps;
+			}
+			Reached += Here == Plan.Exit && Steps == Expected ? 1 : 0;
+		}
+	}
+	AddInfo(FString::Printf(TEXT("GRID WAY: %d floors, %d reached the exit in their distance, %d bad steps"), Floors,
+							Reached, BadSteps));
+	TestTrue(TEXT("set-up: floors were built"), Floors > 0);
+	TestEqual(TEXT("**every floor's entrance reaches its exit in exactly its distance**"), Reached, Floors);
+	TestEqual(TEXT("**every step is to a walkable cell beside the last**"), BadSteps, 0);
+	TestEqual(TEXT("from the exit the next point is the exit"),
+			  Floor->CellOfWorld(Floor->NextCellTowardTheExit(Floor->ExitWorld())), Floor->GetPlan().Exit);
+	World->DestroyWorld(false);
+	return true;
+}
 #endif // WITH_AUTOMATION_TESTS

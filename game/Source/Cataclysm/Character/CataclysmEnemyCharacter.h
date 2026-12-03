@@ -1809,6 +1809,14 @@ public:
 	bool bIsAVampireLord = false;
 
 	/**
+	 * Whether this creature's brain chooses the player and nothing else: no minion, gadget, decoy or thrall, and no
+	 * taunt, order or draw moves it. False for every creature but The Reaper (`ACataclysmWraithCharacter`), the owner's
+	 * ruling of 2026-11-28 (issue #2988): "ONLY target the player. Right now you can distract it by throwing out a
+	 * minion or gadget." Asked first by `ACataclysmEnemyController::ChooseTarget`.
+	 */
+	virtual bool HuntsOnlyThePlayer() const { return false; }
+
+	/**
 	 * Whether a portal of the Portal Unleashing floor rule sent this creature. Issues #1820 and #41. It puts
 	 * "Abomination" under the health bar.
 	 *

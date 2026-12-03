@@ -379,18 +379,23 @@ float ACataclysmWraithCharacter::PlayFlinchClip(UAnimSequence* Clip)
 	return PlayOneShot(Clip);
 }
 
-void ACataclysmWraithCharacter::BecomeTheReaper()
+void ACataclysmWraithCharacter::FollowThePlayersWalk(float PlayerWalkCmPerSecond)
 {
-	bIsTheReaper = true;
+	const float Walk = FMath::Max(0.0f, PlayerWalkCmPerSecond) * ReaperShareOfPlayersWalk;
 
 	// THE WALK BOTH WHERE IT IS SET AND WHERE IT IS READ BACK: the base class captured the designed walk in BeginPlay,
 	// which has already run, and `RefreshWalkSpeed` rebuilds the speed from that capture.
-	ACataclysmEnemyCharacter::DesignedWalkSpeedCmPerSecond = ReaperWalkSpeedCmPerSecond;
+	ACataclysmEnemyCharacter::DesignedWalkSpeedCmPerSecond = Walk;
 	if (UCharacterMovementComponent* Movement = GetCharacterMovement())
 	{
-		Movement->MaxWalkSpeed = ReaperWalkSpeedCmPerSecond;
+		Movement->MaxWalkSpeed = Walk;
 	}
 	RefreshWalkSpeed();
+}
+
+void ACataclysmWraithCharacter::BecomeTheReaper()
+{
+	bIsTheReaper = true;
 
 	if (Helm)
 	{

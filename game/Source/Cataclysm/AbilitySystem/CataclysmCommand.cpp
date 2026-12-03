@@ -352,11 +352,20 @@ float UCataclysmCommand::CommandedWalkSpeedCmPerSecond(const AActor* Follower)
 	// its increases, times its more rows, with the follower's own tags, as every minion stat is read.
 	const ACataclysmMinion* Minion = Cast<const ACataclysmMinion>(Follower);
 	// FASTER WHILE IT WALKS BACK ON THE LEASH, issue #3039: the owner's "run a little faster to catch up", at
-	// `ACataclysmEnemyController::LeashReturnSpeedShare`, and back at the ordinary share once it fights again.
+	// `ACataclysmEnemyController::LeashReturnSpeedShare` of the GREATER of the commander's walk and its travel speed
+	// over the last few seconds, blinks and dashes included, as the coordinating session ruled when the owner outran
+	// their minions with a movement skill. The same while the commander is travelling
+	// (`ACataclysmEnemyController::IsCommanderTravelling`, the one predicate `ChooseTarget` also asks), whether or not
+	// the follower is walking back, every commanded follower and thralls included: a judgement accepted by the
+	// coordinating session. The ordinary share of the walk only otherwise.
 	const ACataclysmEnemyController* Brain = Cast<const ACataclysmEnemyController>(Body->GetController());
-	const float Share = Brain && Brain->IsReturningToCommander() ? ACataclysmEnemyController::LeashReturnSpeedShare()
-															 : CommandedWalkSpeedShareOfCommander;
-	return Movement->MaxWalkSpeed * Share
+	const float Walk = Movement->MaxWalkSpeed;
+	const float Travel = ACataclysmEnemyController::CommanderTravelSpeedCmPerSecond(Commander);
+	const bool bCatchingUp =
+		(Brain && Brain->IsReturningToCommander()) || ACataclysmEnemyController::IsCommanderTravelling(Commander);
+	const float Paced = bCatchingUp ? ACataclysmEnemyController::LeashReturnSpeedShare() * FMath::Max(Walk, Travel)
+									: CommandedWalkSpeedShareOfCommander * Walk;
+	return Paced
 		* SummonerMultiplierFor(Commander, TEXT("minion_movement_speed"),
 								Minion ? Minion->TypeTags : ThrallMinionTags());
 }

@@ -12,6 +12,7 @@
 #include "Animation/AnimSequence.h"
 #include "Character/CataclysmEnemyCharacter.h"
 #include "Character/CataclysmWraithCharacter.h"
+#include "Character/CataclysmPlayerCharacter.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/SkeletalMesh.h"
@@ -293,11 +294,14 @@ CATACLYSM_WRAITH_TEST(FCataclysmWraithReaperTest, "Cataclysm.Wraith.AsTheReaperI
 	TestTrue(TEXT("CONTROL: and walks faster than any class"), Wraith->GetCharacterMovement()->MaxWalkSpeed > 460.0f);
 
 	Wraith->BecomeTheReaper();
+	// ITS WALK IS HALF THE PLAYER'S SINCE ISSUE #2988, set on every beat by the game mode; here from the player's default.
+	Wraith->FollowThePlayersWalk(ACataclysmPlayerCharacter::DefaultWalkSpeedCmPerSecond);
 	TestTrue(TEXT("it is the Reaper"), Wraith->bIsTheReaper);
 	TestEqual(TEXT("with neither"), Wraith->EnemyAbilities().Num(), 0);
-	TestTrue(*FString::Printf(TEXT("walking slower than the slowest class: %.1f cm/s"),
-							  Wraith->GetCharacterMovement()->MaxWalkSpeed),
-			 Wraith->GetCharacterMovement()->MaxWalkSpeed < 350.0f);
+	TestEqual(*FString::Printf(TEXT("walking at half the player's walk: %.1f cm/s"), Wraith->GetCharacterMovement()->MaxWalkSpeed),
+			  Wraith->GetCharacterMovement()->MaxWalkSpeed,
+			  ACataclysmPlayerCharacter::DefaultWalkSpeedCmPerSecond * ACataclysmWraithCharacter::ReaperShareOfPlayersWalk, 0.5f);
+	TestTrue(TEXT("slower than the slowest class"), Wraith->GetCharacterMovement()->MaxWalkSpeed < 350.0f);
 	return true;
 }
 
