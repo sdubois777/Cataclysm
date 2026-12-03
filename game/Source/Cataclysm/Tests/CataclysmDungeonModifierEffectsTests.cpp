@@ -70557,6 +70557,107 @@ bool FCataclysmBloodGatesDeathBlastKillTest::RunTest(const FString& Parameters)
 	return true;
 }
 
+// A KILL BY THE PLAYER'S MINION'S EXPLOSION COUNTS FOR THE BLOOD GATES. The second of the two blasts a dying minion
+// deals: under `minion_explodes_on_death` (Every One Bursts) `ACataclysmMinion::HandleDeath` calls `Explode`, which
+// deals its damage with the minion as `DealtBy` (`MinionDelivery`) and destroys the minion only after its damage loop.
+// The case above measures Shared Ruin's blast, which the death handling deals before `HandleDeath`; this one measures the
+// explosion, which is dealt inside it.
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmBloodGatesExplosionKillTest,
+	"Cataclysm.DungeonModifierEffects.AKillByThePlayersMinionsExplosionCountsForTheBloodGates",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmBloodGatesExplosionKillTest::RunTest(const FString& Parameters)
+{
+	using namespace CataclysmDungeonModifierEffectsTest;
+
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a test world was created"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+
+	const FPossessedPlayer Player(World);
+	ACataclysmDungeonGameMode* Mode = AFloorCarryingTheBloodGatesRow(*this, World, Player);
+	if (!Mode)
+	{
+		return false;
+	}
+
+	TArray<ACataclysmEnemyCharacter*> Placed;
+	for (int32 Index = 0; Index < 4; ++Index)
+	{
+		Placed.Add(PlaceCreatureAtRung(World, Mode, FVector(400.0f * (Index + 1), 0.0f, 0.0f), 0));
+		if (!TestNotNull(TEXT("a creature was placed"), Placed.Last()))
+		{
+			return false;
+		}
+	}
+
+	if (!ACreatureKills(*this, World, Placed[0]))
+	{
+		return false;
+	}
+	TestEqual(TEXT("a creature's kill is not counted"), GatesPanelLine(Mode),
+			  FString(TEXT("blood gates: 0 of 3 slain, open at 2")));
+
+	// THE ONE STAT EVERY ONE BURSTS GRANTS, ON THE PLAYER. `SetStatInputs` replaces the character's stat lines, which is
+	// harmless because this player takes no other row.
+	FCataclysmStatModifier Held;
+	Held.Bucket = ECataclysmStatBucket::Flat;
+	Held.Source = ECataclysmModifierSource::PassiveKeystone;
+	Held.Value = 1.0f;
+	TMap<FName, FCataclysmStatInputs> Inputs;
+	Inputs.FindOrAdd(FName(TEXT("minion_explodes_on_death"))).Modifiers = {Held};
+	Player.AbilitySystem->SetStatInputs(MoveTemp(Inputs));
+
+	// AN IMP, WHOSE TYPE ROW STATES WHAT ITS EXPLOSION IS WORTH, with a one-metre radius as its summoning skill would
+	// record one: it reaches the creature half a metre away and not the ones four metres away.
+	ACataclysmMinion* Imp = ACataclysmMinion::Spawn(
+		Player.Character, Placed[1]->GetActorLocation() + FVector(0.0f, 50.0f, 0.0f), /*Lifetime=*/20.0f,
+		/*bBurns=*/false, TEXT("Imp"));
+	if (!TestNotNull(TEXT("set-up: the player's imp was summoned"), Imp))
+	{
+		return false;
+	}
+	Imp->RecordExplosionRadius(100.0f);
+	UAbilitySystemComponent* ImpsSystem = UCataclysmTargeting::AbilitySystemOf(Imp);
+	if (!TestNotNull(TEXT("set-up: the imp has an ability system"), ImpsSystem)
+		|| !TestTrue(TEXT("set-up: and its death will explode"), Imp->ExplodesOnDeath()))
+	{
+		return false;
+	}
+
+	// THE CREATURE BESIDE IT IS LEFT ONE POINT OF HEALTH, so any explosion that lands kills it. What an imp's explosion
+	// is worth is its type row's figure raised by the player's level, and a placed creature's health is not set to it.
+	UAbilitySystemComponent* VictimsSystem = UCataclysmTargeting::AbilitySystemOf(Placed[1]);
+	if (!TestNotNull(TEXT("set-up: the creature has an ability system"), VictimsSystem))
+	{
+		return false;
+	}
+	VictimsSystem->SetNumericAttributeBase(UCataclysmVitalAttributeSet::GetHealthAttribute(), 1.0f);
+	if (!TestFalse(TEXT("set-up: the creature beside it is alive before the imp dies"),
+				   UCataclysmSkillEffects::IsDead(Placed[1])))
+	{
+		return false;
+	}
+
+	// THE IMP DIES AS ANYTHING ELSE DOES, its health written to nothing.
+	ImpsSystem->SetNumericAttributeBase(UCataclysmVitalAttributeSet::GetHealthAttribute(), 0.0f);
+
+	if (!TestFalse(TEXT("set-up: the imp exploded, which destroys it at once"), IsValid(Imp))
+		|| !TestTrue(TEXT("set-up: the explosion killed the creature beside it"),
+					 UCataclysmSkillEffects::IsDead(Placed[1]))
+		|| !TestFalse(TEXT("set-up: and not the creatures four metres away"),
+					  UCataclysmSkillEffects::IsDead(Placed[2]) || UCataclysmSkillEffects::IsDead(Placed[3])))
+	{
+		return false;
+	}
+	TestEqual(TEXT("a kill by the player's minion's explosion is counted"), GatesPanelLine(Mode),
+			  FString(TEXT("blood gates: 1 of 3 slain, open at 2")));
+	return true;
+}
+
 // RULE OF CHAOS: A KILL BY THE PLAYER'S MINION CLEARS THE PLAYER'S COOLDOWNS, and a creature's kill before it clears
 // nothing. Set up as `UnderRuleOfChaosAKillByThePlayerClearsEveryCooldownAndReturnsSpentUses` sets up.
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmRuleOfChaosMinionKillTest,
