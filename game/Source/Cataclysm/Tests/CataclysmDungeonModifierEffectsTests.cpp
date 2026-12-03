@@ -15811,7 +15811,7 @@ bool FCataclysmDemonPrinceMinionKillTest::RunTest(const FString& Parameters)
 	// player's kills count a kill by anything the player owns, rewards and punishments
 	// alike. The killer on the notice is still the minion (`UCataclysmCombatEvents::
 	// AttackerOf`); the rule asks `UCataclysmTeams::IsOwnedBy`, which follows the minion's
-	// owner chain to the player.
+	// commander to the player.
 	//
 	// WHAT THIS TEST USED TO SAY. Its name was `AKillDealtByASummonedMinionBringsNoPrince`,
 	// and it held the other half of the ruling of 2026-09-17 (issue #1515): without Conduit
@@ -18755,7 +18755,7 @@ bool FCataclysmWraithOtherKillerTest::RunTest(const FString& Parameters)
 
 // A KILL BY THE PLAYER'S MINION LEAVES A WRAITH, WITHOUT THE CONDUIT KEYSTONE. Ruled
 // 2026-12-03, "All ten count"; the rule asks `UCataclysmTeams::IsOwnedBy`, which follows
-// the minion's owner chain to the player. This test was
+// the minion's commander to the player. This test was
 // `AKillDealtByAMinionLeavesNoWraithWithoutConduit` until then, the half of issue #1515
 // that the ruling removed.
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmWraithMinionKillTest,
@@ -70281,8 +70281,8 @@ bool FCataclysmHazardBlowsProvokeNoRetaliationTest::RunTest(const FString& Param
 // asked whether the other nine rules should count them too, knowing five of them punish a kill and that it removes the
 // floor-rule part of the Conduit keystone, the owner answered "All ten count". Each rule asks
 // `UCataclysmTeams::IsOwnedBy(Notice.Killer, Player)`. Blood Gates' tests name a minion, a trap and a gadget, and two
-// controls that must not count: a blow from the floor's hazard source, which has no owner, and a blow from an ENEMY's
-// summon, whose owner chain ends at that enemy. Demon Prince, Epidemic and Vengeful Wraiths are covered by their three
+// controls that must not count: a blow from the floor's hazard source, which answers to nobody, and a blow from an ENEMY's
+// summon, which answers to that enemy. Demon Prince, Epidemic and Vengeful Wraiths are covered by their three
 // minion-kill tests, whose expectation this change turned round.
 // ---------------------------------------------------------------------------
 
@@ -70334,7 +70334,7 @@ bool FCataclysmBloodGatesMinionKillTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("a kill by the floor's hazard is not counted, and three are left to count"), GatesPanelLine(Mode),
 			  FString(TEXT("blood gates: 0 of 3 slain, open at 2")));
 
-	// THE SECOND CONTROL: A MINION AN ENEMY SUMMONED, so the owner chain is walked and ends at someone other than the
+	// THE SECOND CONTROL: A MINION AN ENEMY SUMMONED, so the chain of command is walked and ends at someone other than the
 	// player. The summoner is not one of the floor's creatures, so it does not move the panel's figures.
 	ACataclysmEnemyCharacter* EnemySummoner = SpawnImpWithHealth(World, FVector(-600.0f, 600.0f, 0.0f), 100.0f);
 	if (!TestNotNull(TEXT("an enemy that summons"), EnemySummoner)
@@ -70344,8 +70344,8 @@ bool FCataclysmBloodGatesMinionKillTest::RunTest(const FString& Parameters)
 	}
 	ACataclysmMinion* EnemysSummon = AMinionFor(*this, EnemySummoner, Placed[1]);
 	if (!EnemysSummon
-		|| !TestTrue(TEXT("set-up: the enemy's summon is not on the player's owner chain"),
-					 EnemysSummon->GetOwner() == EnemySummoner)
+		|| !TestTrue(TEXT("set-up: the enemy's summon answers to the enemy, not the player"),
+					 UCataclysmCommand::CommanderOf(EnemysSummon) == EnemySummoner)
 		|| !TheMinionKills(*this, EnemySummoner, EnemysSummon, Placed[1]))
 	{
 		return false;

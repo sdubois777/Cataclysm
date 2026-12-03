@@ -1561,7 +1561,7 @@ public:
 	 * THE KILL MUST BE THE PLAYER'S, OR BY SOMETHING THE PLAYER OWNS. The row says "when
 	 * you slay an enemy". The killer on the death notice is the minion, trap or gadget
 	 * when one of those struck the last blow, and `UCataclysmTeams::IsOwnedBy` follows its
-	 * owner chain to the player. The project owner ruled on 2026-12-03, "All ten count",
+	 * commander to the player. The project owner ruled on 2026-12-03, "All ten count",
 	 * knowing this rule punishes a kill: a minion build does not avoid it. THIS SAID UNTIL
 	 * THEN that the rule refused a blow dealt by a minion, which had stopped being the
 	 * code when issue #1515 left only a Conduit keystone exception.

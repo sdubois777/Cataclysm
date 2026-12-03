@@ -61,14 +61,28 @@ are the Corrupted Stalker and the Consumption double, which read their own kills
 
 ### HOW
 
-`UCataclysmTeams::IsOwnedBy(Actor, Owner)` is true when `Owner` is `Actor` or appears on `Actor`'s owner chain. Each of
-the ten rules asks `IsOwnedBy(Notice.Killer, Player)` where it asked `Notice.Killer == Player`. A minion, trap or gadget
-is spawned with its summoner as its owner (`ACataclysmMinion::Spawn`), and its blow names it as the killer
-(`UCataclysmCombatEvents::AttackerOf`), so its kill leads to the player. It is ONE DIRECTION, unlike
+`UCataclysmTeams::IsOwnedBy(Actor, Owner)` is true when `Owner` is `Actor` or appears on `Actor`'s chain of command:
+`UCataclysmCommand::CommanderOf` followed at most `MostLinksOfCommand` (8) times, false at a destroyed link. Each of the
+ten rules asks `IsOwnedBy(Notice.Killer, Player)` where it asked `Notice.Killer == Player`. It is ONE DIRECTION, unlike
 `UCataclysmTeams::SharesAnOwnerChain`, which also answers true when the player is owned by the killer.
 
-Two actors that must not count, and do not: the floor's hazard source (`ACataclysmFloorHazardSource::ForFloor`) is
-spawned with no owner, and an enemy's summon is owned by that enemy.
+**THE CHAIN OF COMMAND, NOT THE OWNER CHAIN, AND THE FIRST VERSION GOT THIS WRONG.** A minion, trap or gadget is spawned
+with its summoner as its owner (`ACataclysmMinion::Spawn`), but it is possessed by its AI controller as it spawns, and
+`APawn::PossessedBy` makes that controller its owner, so its owner chain never reaches the player. The first version of
+`IsOwnedBy` walked `GetOwner()`, and the first Unreal run of the ten rules' tests failed all twelve that name a minion,
+trap or gadget's kill. `CommanderOf` answers a minion's `Summoner` field, a thrall's owner (set by `Subjugate` after
+possession), and nobody past a possessing controller. The same mistake is recorded once before, for Insanity Bursts
+(the comment above its search for a living minion, `CataclysmDungeonGameMode.cpp`).
+
+What arrives as the killer, read from the code:
+
+| What struck the last blow | `Notice.Killer` | Steps of `CommanderOf` to the player |
+|---|---|---|
+| A minion's own blow, including a deployed machine's (Bolt Turret, Ballista) and a trap's or gadget's own blow (`MinionDelivery`, which names it as `DealtBy`) | that minion, trap or gadget (`UCataclysmCombatEvents::AttackerOf`) | one: its `Summoner`, the player who placed it (`ACataclysmMinion::Spawn`, called with the player by `PlaceSkillGadget`, `PlaceSkillTrap`, `PlaceSkillTrapCopy`, `PlaceRowTrap` and `UCataclysmDeployableSkill::DeployOne`) |
+| A skill gadget or skill trap casting the player's skill (`StartPlayersSkillFromHere`, `UCataclysmTriggeredSkill::Trigger`) | the player: the cast is the player's own ability, and the gadget or trap is carried only as `CastBy`, never as `DealtBy` | none: the first check, `Actor == Owner`. These kills counted before this change too |
+
+Two actors that must not count, and do not: the floor's hazard source (`ACataclysmFloorHazardSource::ForFloor`) answers to
+nobody, and an enemy's summon answers to that enemy.
 
 No rule acts on the killer itself: after the test each uses the player, the victim and the death's place. So a minion
 that kills never receives an effect meant for the player.
@@ -87,8 +101,10 @@ that kills never receives an effect meant for the player.
 
 ### NOT COVERED BY A TEST
 
-Read from the code, not measured: the buried weapon, Shadow Images and Bone Giants were not confirmed to be spawned
-with the player as their owner. A kill by one of those counts only if its owner chain reaches the player.
+Read from the code, not measured: the buried weapon, Shadow Images and Bone Giants were not confirmed to answer to the
+player through `CommanderOf`. A kill by one of those counts only if its chain of command reaches the player. A kill by
+a minion's death blast names the dying minion as `DealtBy`; `IsOwnedBy` answers false for a link that is no longer
+`IsValid`, and whether the dying minion is still valid when the death notice is read was not checked.
 
 ### Evidence
 

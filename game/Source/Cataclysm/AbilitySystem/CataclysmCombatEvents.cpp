@@ -80,8 +80,8 @@ AActor* UCataclysmCombatEvents::AttackerOf(
 	// on: its on-hit and on-kill effects and its kill credit all ask "was this
 	// hit mine" and read the answer from here. THE DUNGEON FLOOR RULES THAT
 	// COUNT THE PLAYER'S KILLS ARE NO LONGER AMONG THEM: since the owner's
-	// ruling of 2026-12-03, "All ten count", they follow the killer's owner
-	// chain (`UCataclysmTeams::IsOwnedBy`), so a minion's kill counts for them
+	// ruling of 2026-12-03, "All ten count", they follow the killer's chain
+	// of command (`UCataclysmTeams::IsOwnedBy`), so a minion's kill counts for them
 	// whether or not the summoner holds Conduit.
 	//
 	// BOTH ANSWERS ARE STATED, AND THAT IS NOT VERBOSITY. This chose between the

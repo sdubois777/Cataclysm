@@ -5259,7 +5259,7 @@ private:
 	 *
 	 * A MINION'S KILL COUNTS: the killer on the notice is the minion, trap or
 	 * gadget that struck (`UCataclysmCombatEvents::AttackerOf`), and
-	 * `UCataclysmTeams::IsOwnedBy` follows its owner chain to the player, so a
+	 * `UCataclysmTeams::IsOwnedBy` follows its commander to the player, so a
 	 * Ritualist reaping through its imps is reaping. Ruled 2026-12-03, "All ten
 	 * count". THIS SAID THE KILLER WAS THE SUMMONER until then, which had not
 	 * been true since issue #1515 made a minion's blow its own.

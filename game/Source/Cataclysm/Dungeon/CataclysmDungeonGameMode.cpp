@@ -21676,7 +21676,7 @@ void ACataclysmDungeonGameMode::NoteDeathForDemonPrince(
 	// "WHEN YOU SLAY AN ENEMY", WHICH IS ONE QUESTION: is the killer on the notice the
 	// player, or something the player owns. `UCataclysmTeams::IsOwnedBy` answers it.
 	// The killer is a minion, trap or gadget when one of those struck the last blow
-	// (`UCataclysmCombatEvents::AttackerOf`), and its owner chain leads to the player.
+	// (`UCataclysmCombatEvents::AttackerOf`), and it answers to the player.
 	// Ruled 2026-12-03, "All ten count": a minion build does not avoid this rule's
 	// punishment. Until then a minion's kill brought a prince only under the Conduit
 	// keystone (issue #1515), whose floor-rule effect that ruling removed.

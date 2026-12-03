@@ -110,14 +110,21 @@ public:
 	static bool SharesAnOwnerChain(const AActor* A, const AActor* B);
 
 	/**
-	 * Whether `Actor` is `Owner` or is owned by it, however many links away: `Owner` is `Actor` itself or appears on
-	 * `Actor`'s `GetOwner()` chain. False when either is null.
+	 * Whether `Actor` is `Owner` or answers to it, however many links away: `Owner` is `Actor` itself or appears on
+	 * `Actor`'s chain of command, `UCataclysmCommand::CommanderOf` followed at most `MostLinksOfCommand` times. False
+	 * when either is null, and when the chain reaches a destroyed actor before `Owner`.
+	 *
+	 * THE CHAIN OF COMMAND AND NOT THE `GetOwner()` CHAIN. A minion, trap or gadget is spawned with its summoner as its
+	 * owner (`ACataclysmMinion::Spawn`), but it is possessed by its AI controller as it spawns, and
+	 * `APawn::PossessedBy` makes that controller its owner, so its owner chain never reaches the summoner.
+	 * `CommanderOf` answers a minion's `Summoner` field instead, a thrall's owner, and nobody past a possessing
+	 * controller. Written first with the owner chain, which counted no minion's kill at all; the first Unreal run of
+	 * the ten rules' tests found it on 2026-12-03.
 	 *
 	 * ONE DIRECTION, UNLIKE `SharesAnOwnerChain`. "A kill made by anything the player owns" asks whether the killer
-	 * leads up to the player, never whether the player leads up to the killer. A minion, trap or gadget is spawned with
-	 * its summoner as its owner (`ACataclysmMinion::Spawn`), so it answers true for the summoner, and so does a minion
-	 * one of the player's minions made. The floor's hazard source is spawned with no owner, and an enemy's summon is
-	 * owned by that enemy, so neither answers true for the player.
+	 * answers to the player, never whether the player answers to the killer. A minion, trap or gadget answers to its
+	 * summoner, and so does a minion one of the player's thralls made. The floor's hazard source answers to nobody, and
+	 * an enemy's summon answers to that enemy, so neither answers true for the player.
 	 *
 	 * READ BY THE TEN DUNGEON FLOOR RULES THAT COUNT THE PLAYER'S KILLS, from Blood Gates to Mortal Decay. The project
 	 * owner ruled on 2026-12-03 that kills by the player's minions, traps and gadgets count for all ten: "All ten

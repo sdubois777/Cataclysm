@@ -1,6 +1,7 @@
 // Copyright Stephen Dubois. All Rights Reserved.
 
 #include "AbilitySystem/CataclysmTeams.h"
+#include "AbilitySystem/CataclysmCommand.h"
 #include "AbilitySystem/CataclysmSkillEffects.h"
 #include "GameFramework/Actor.h"
 #include "GameplayTagsManager.h"
@@ -54,13 +55,22 @@ bool UCataclysmTeams::IsOwnedBy(const AActor* Actor, const AActor* Owner)
 		return false;
 	}
 
-	// THE ACTOR ITSELF FIRST, so the player's own kill is still the player's; then each owner in turn.
-	for (const AActor* Link = Actor; Link; Link = Link->GetOwner())
+	// THE ACTOR ITSELF FIRST, so the player's own kill is still the player's; then each commander in turn, at most
+	// `MostLinksOfCommand` steps as `TopCommanderOf` climbs. BY COMMANDER AND NOT BY OWNER: a minion's owner is the AI
+	// controller that possessed it (see `AttitudeBetween` below), and `CommanderOf` answers its summoner instead. A
+	// destroyed link answers to nobody and owns nothing.
+	const AActor* Link = Actor;
+	for (int32 Step = 0; Step <= UCataclysmCommand::MostLinksOfCommand; ++Step)
 	{
+		if (!IsValid(Link))
+		{
+			return false;
+		}
 		if (Link == Owner)
 		{
 			return true;
 		}
+		Link = UCataclysmCommand::CommanderOf(Link);
 	}
 
 	return false;
