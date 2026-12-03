@@ -56,15 +56,44 @@ def struct_blocks(text):
 
 
 def without_comments(text):
-    return re.sub(r"//[^\n]*", "", re.sub(r"/\*.*?\*/", "", text, flags=re.S))
+    """The text with every `//` and `/* */` comment removed, found by reading it in order rather than by pattern.
+
+    Issue #2995: the struct bodies used to be read with their comments, so a comment inside `FCataclysmFloorBrief` that
+    named `FCataclysmFloorPopulation::Wanted` made the brief count as carrying cells. A pattern cannot strip comments
+    safely: `//` inside a string literal is not a comment, and `/*` inside a `//` comment opens nothing. So this reads
+    the text one character at a time, skipping string and character literals whole. A line comment ends before its
+    newline; a block comment becomes one space, so the tokens either side of it stay apart. A code line that begins
+    with `*`, a dereference, is code.
+    """
+    out, index, length = [], 0, len(text)
+    while index < length:
+        char = text[index]
+        pair = text[index:index + 2]
+        if pair == "//":
+            end = text.find("\n", index)
+            index = length if end == -1 else end
+        elif pair == "/*":
+            end = text.find("*/", index + 2)
+            index = length if end == -1 else end + 2
+            out.append(" ")
+        elif char in "\"'":
+            end = index + 1
+            while end < length and text[end] != char:
+                end += 2 if text[end] == "\\" else 1
+            out.append(text[index:end + 1])
+            index = end + 1
+        else:
+            out.append(char)
+            index += 1
+    return "".join(out)
 
 
-def kept_members():
-    """The game mode's members that keep a cell or a position, by name."""
+def carriers_in(texts):
+    """The struct names, across the given header texts, that carry a cell or a position, to any depth."""
     carriers = set()
     bodies = {}
-    for header in DUNGEON.glob("*.h"):
-        for name, _, _, body in struct_blocks(header.read_text(encoding="utf-8")):
+    for text in texts:
+        for name, _, _, body in struct_blocks(without_comments(text)):
             bodies[name] = body
             if re.search(r"\bFIntPoint\b", body) or POSITION_FIELD.search(body):
                 carriers.add(name)
@@ -77,7 +106,13 @@ def kept_members():
             if name not in carriers and any(re.search(rf"\b{carrier}\b", body) for carrier in carriers):
                 carriers.add(name)
                 grew = True
-    text = HEADER.read_text(encoding="utf-8")
+    return carriers
+
+
+def kept_members():
+    """The game mode's members that keep a cell or a position, by name."""
+    carriers = carriers_in(header.read_text(encoding="utf-8") for header in DUNGEON.glob("*.h"))
+    text = without_comments(HEADER.read_text(encoding="utf-8"))
     outside, cursor = [], 0
     for _, start, end, _ in struct_blocks(text):
         if start >= cursor:
@@ -85,7 +120,7 @@ def kept_members():
             cursor = end
     outside.append(text[cursor:])
     members = {}
-    for found in DECLARATION.finditer(without_comments("".join(outside))):
+    for found in DECLARATION.finditer("".join(outside)):
         kind, name = found.group(1), found.group(2)
         if (re.search(r"\bFIntPoint\b", kind) or re.match(r"(TArray|TSet)<FVector>", kind)
                 or any(re.search(rf"\b{carrier}\b", kind) for carrier in carriers)):
@@ -117,3 +152,40 @@ def test_every_kept_cell_is_held_from_obstacles_or_named_harmless():
     assert not stale, f"HARMLESS names {stale}, which the header no longer keeps; remove them."
     both = sorted(set(HARMLESS) & read)
     assert not both, f"{both} are both held and named harmless; say which."
+
+
+# ISSUE #2995: WHAT DECIDES A CARRIER IS CODE, NEVER A COMMENT. Each case below is a pair of made-up headers: the
+# control has the type in a member and must count, the case under test has the same name only in a comment.
+CELL_CARRIER = "struct FCataclysmPackSites\n{\n\tTArray<FIntPoint> Sites;\n};\n"
+
+
+def test_a_real_member_of_a_carrier_type_still_makes_a_carrier():
+    brief = "struct FCataclysmBrief\n{\n\tFCataclysmPackSites Wanted;\n};\n"
+    assert carriers_in([CELL_CARRIER, brief]) == {"FCataclysmPackSites", "FCataclysmBrief"}
+
+
+def test_a_line_comment_naming_a_carrier_type_does_not_make_a_carrier():
+    brief = "struct FCataclysmBrief\n{\n\t// The count FCataclysmPackSites::Sites is given.\n\tint32 Wanted = 0;\n};\n"
+    assert carriers_in([CELL_CARRIER, brief]) == {"FCataclysmPackSites"}
+
+
+def test_a_block_comment_naming_a_carrier_type_does_not_make_a_carrier():
+    brief = ("struct FCataclysmBrief\n{\n\t/** As FCataclysmPackSites, a FIntPoint\n\t * for each pack.\n\t */\n"
+             "\tint32 Wanted = 0;\n};\n")
+    assert carriers_in([CELL_CARRIER, brief]) == {"FCataclysmPackSites"}
+
+
+def test_a_line_that_begins_with_a_star_is_code_and_not_a_comment():
+    # A dereference opening a line, as the issue warns: stripping by line prefix would drop it.
+    text = "void F()\n{\n\t*Out = FIntPoint(1, 2); // a cell\n}\n"
+    assert without_comments(text) == "void F()\n{\n\t*Out = FIntPoint(1, 2); \n}\n"
+
+
+def test_a_slash_pair_inside_a_string_is_not_a_comment():
+    text = 'const TCHAR* Url = TEXT("http://a/*b*/"); FIntPoint Cell;\n'
+    assert without_comments(text) == text
+
+
+def test_a_block_opener_inside_a_line_comment_opens_nothing():
+    text = "// see a/*\nFIntPoint Cell;\n// */\n"
+    assert without_comments(text) == "\nFIntPoint Cell;\n\n"
