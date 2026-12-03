@@ -125,7 +125,7 @@ def test_take_out_refuses_a_copy_that_does_not_hold_the_rework(taken_out):
 def test_the_renamed_enchantment_keeps_its_old_name_as_an_alias():
     """The one row name that changes, computed by the generator's own `row_name`, and the alias pinned for saves."""
     assert rework.OLD_LONGER == "Positive_Gadgets_last_30_60_longer"
-    assert rework.NEW_LONGER == "Positive_Your_gadgets_have_30_60_increased_HP"
+    assert rework.NEW_LONGER == "Positive_Gadgets_have_a_30_60_chance_to_silence_enemies"
     assert rework.SURVIVE == "Positive_Gadgets_that_survive_for_15_seconds_gain_a_perma"
     pins = (REPO_ROOT / "tools" / "tests" / "enchantment_row_names.txt").read_text(encoding="utf-8")
     assert f"{rework.OLD_LONGER} -> {rework.NEW_LONGER}" in pins.splitlines()
@@ -148,6 +148,24 @@ def test_the_generated_weapon_skills_carry_the_rework():
                                  ("War_2H_Crossbow_Special", 10, 1), ("War_Whip_Special", 10, 2)):
         assert (float(rows[name]["ManaCost"]), float(rows[name]["Cooldown"])) == (mana, cooldown), name
         assert "PlacesTrap=1" in rows[name]["ShapeParams"], name
+        # THE RULED CLAUSE, the coordinating session's of 2026-12-02, at the end of each trap skill's sentence, once.
+        assert rows[name]["SkillDescription"].endswith(" Each trap it places reserves 5 Fervour while it stands."), name
+        assert rows[name]["SkillDescription"].count("reserves 5 Fervour") == 1, name
+
+
+def test_the_replaced_enchantment_silences_on_a_gadgets_hit_and_keeps_its_weight_and_tags():
+    """"Gadgets last 30%-60% longer" became a chance to silence on a gadget's hit: `apply_status` "Silence" on
+    `deployable_hit`, 30 to 60, on `Type.Gadget`. Its benefit row keeps the Weight and Tags it had ("Change the text
+    and the effect rows only. Never its Weight or Tags"): 4.0 and `Type.Deployable`, as the base held them."""
+    (effect,) = [row for row in _csv("EnchantmentEffects.csv") if row["Enchantment"] == rework.NEW_LONGER]
+    assert (effect["Stat"], effect["Action"], effect["ActionEvent"], effect["Ailment"]) == (
+        "", "apply_status", "deployable_hit", "Silence")
+    assert (float(effect["ValueLow"]), float(effect["ValueHigh"]), effect["RequiredTags"]) == (30.0, 60.0, "Type.Gadget")
+    (benefit,) = [row for row in _csv("EnchantmentsPositive.csv") if row["Name"] == rework.NEW_LONGER]
+    assert benefit["Effect"] == "Gadgets have a 30%-60% chance to silence enemies they hit"
+    assert (benefit["EnchantmentType"], float(benefit["Weight"]), benefit["Tags"]) == ("Generic", 4.0, "Type.Deployable")
+    names = {row["Enchantment"] for row in _csv("EnchantmentEffects.csv")}
+    assert rework.OLD_LONGER not in names and "Positive_Your_gadgets_have_30_60_increased_HP" not in names
 
 
 def test_the_slot_defaults_are_not_touched():

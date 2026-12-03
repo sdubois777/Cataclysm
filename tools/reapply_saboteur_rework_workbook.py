@@ -23,8 +23,14 @@ the Fervour log, extend this script or stand beside it.
          2026-12-02: every skill row has a 0.5 s floor, which keeps a trap skill in the triggered-skill pool
          (`HeldSkillsToTrigger` in CataclysmTriggeredSkill.cpp takes only skills with a cooldown above 0). Vanishing
          Trap's and Grapple's costs are the design session's movement rule, and this script does not write them.
-  2. TWO ENCHANTMENTS that read a gadget's life. "Gadgets last 30%-60% longer" becomes "Your gadgets have 30%-60%
-     increased HP", its effect `minion_duration` -> `minion_health`, the same range. Its sentence changes inside the
+       - The five trap skills' sentences each gain "Each trap it places reserves 5 Fervour while it stands." (the
+         coordinating session's ruling of 2026-12-02).
+  2. TWO ENCHANTMENTS that read a gadget's life. "Gadgets last 30%-60% longer" becomes "Gadgets have a 30%-60% chance
+     to silence enemies they hit": its effect `minion_duration` increased becomes `apply_status` "Silence" on
+     `deployable_hit`, the same 30 to 60, now a chance, and still on `Type.Gadget`. A judgement under the coordinating
+     session's ruling of 2026-12-02, which refused a second gadget-health benefit ("Your gadgets have 30%-60% increased
+     HP" was this script's first answer); `NEW_LONGER_TEXT` says why a silence and not a cripple. Its Weight and Tags
+     are not touched. Its sentence changes inside the
      first 48 characters, so its row name changes; `FCataclysmEnchantmentRenames::Aliases()` and
      `tools/tests/enchantment_row_names.txt` carry the old name, which this script does not write. "... for the rest of
      their duration" becomes "... for as long as they stand"; the change is past the 48th character, so the name
@@ -150,10 +156,45 @@ TRAP_CELLS: tuple[SkillCell, ...] = tuple(
     for cell in (SkillCell(skill, TRAP_SKILL_SHAPES[skill], "Mana Cost", None, mana),
                  SkillCell(skill, TRAP_SKILL_SHAPES[skill], "Cooldown", None, cooldown)))
 
-SKILL_CELLS = GADGET_CELLS + TRAP_CELLS
+#: THE CLAUSE EACH TRAP SKILL'S SENTENCE GAINS, the coordinating session's ruling of 2026-12-02: "Each trap it places
+#: reserves 5 Fervour while it stands." (`ACataclysmMinion::SkillTrapFervourReserve`, the reserve the five already hold.)
+TRAP_RESERVE_CLAUSE = " Each trap it places reserves 5 Fervour while it stands."
+
+#: Each trap skill's sentence as the rework found it.
+TRAP_SENTENCES: tuple[tuple[str, str], ...] = (
+    ("Proximity Mine",
+     "Plant a concealed proximity mine at your current location. The mine arms after 0.5 seconds and detonates when "
+     "an enemy enters its trigger radius, dealing heavy damage in a 3 meter blast radius and applying a bleed to all "
+     "enemies caught in the explosion."),
+    ("Gut Wire",
+     "Slash a razor-thin tripwire across the ground directly in front of you, instantly arming a close-range trap that "
+     "triggers on the next enemy to cross it. The trap deals heavy bleed damage and applies bleed at double its normal "
+     "damage."),
+    ("Impaler",
+     "Drive your spear into the ground with force, creating a spike trap. When an enemy walks over it, spikes erupt in "
+     "a 2 meter circle, dealing heavy damage to every enemy in it and pinning them in place for 2 seconds."),
+    ("Bolt Trap",
+     "Plant a bolt trap on the ground that fires a bolt at the first enemy to enter its 3 meter detection radius, "
+     "dealing heavy damage and pinning them in place for 2 seconds."),
+    ("Snare Line",
+     "Lay a whip trap on the ground. When an enemy comes within 4 meters, the whip lashes out, drags it back to the "
+     "trap and holds it there for 3 seconds, dealing a burst of damage and applying bleed."),
+)
+
+TRAP_SENTENCE_CELLS: tuple[SkillCell, ...] = tuple(
+    SkillCell(skill, TRAP_SKILL_SHAPES[skill], "Skill Description", sentence, sentence + TRAP_RESERVE_CLAUSE)
+    for skill, sentence in TRAP_SENTENCES)
+
+SKILL_CELLS = GADGET_CELLS + TRAP_CELLS + TRAP_SENTENCE_CELLS
 
 OLD_LONGER_TEXT = "Gadgets last 30%-60% longer"
-NEW_LONGER_TEXT = "Your gadgets have 30%-60% increased HP"
+#: THE REPLACEMENT, A JUDGEMENT under the coordinating session's ruling of 2026-12-02 ("do not ship two gadget-HP
+#: benefits ... a different effect that no other gadget enchantment already grants ... keep the same 30-60 range if it
+#: fits"): a chance to silence on a gadget's hit, `apply_status` "Silence" on `deployable_hit`, whose value is the
+#: chance. No other gadget enchantment silences. NOT A CRIPPLE, which was looked at first: `deployable_hit` carries an
+#: amount of nought, and every ailment a status row lays is refused a blow that dealt nought (`BlowCanCarryAnAilment`);
+#: a silence is crowd control and is not asked. Until this ruling it was "Your gadgets have 30%-60% increased HP".
+NEW_LONGER_TEXT = "Gadgets have a 30%-60% chance to silence enemies they hit"
 OLD_SURVIVE_TEXT = ("Gadgets that survive for 15 seconds gain a permanent 20%-40% damage bonus for the rest of their "
                     "duration")
 NEW_SURVIVE_TEXT = "Gadgets that survive for 15 seconds gain a permanent 20%-40% damage bonus for as long as they stand"
@@ -163,6 +204,21 @@ NEW_LONGER = enchantment_key("Positive", NEW_LONGER_TEXT)
 SURVIVE = enchantment_key("Positive", OLD_SURVIVE_TEXT)
 assert SURVIVE == enchantment_key("Positive", NEW_SURVIVE_TEXT), "the survive sentence's row name must not change"
 assert OLD_LONGER != NEW_LONGER
+
+#: The replaced enchantment's effect row, each column (before, after). Its Weight and Tags, on the Enchantments sheet,
+#: are not touched (the ruling: "Change the text and the effect rows only").
+LONGER_EFFECT: dict[str, tuple[object, object]] = {
+    "Enchantment": (OLD_LONGER, NEW_LONGER),
+    "Effect": (OLD_LONGER_TEXT, NEW_LONGER_TEXT),
+    "Stat": ("minion_duration", None),
+    "Value Kind": ("increased", None),
+    "Value Low": (30, 30),
+    "Value High": (60, 60),
+    "Required Tags": ("Type.Gadget", "Type.Gadget"),
+    "Action": (None, "apply_status"),
+    "Action Event": (None, "deployable_hit"),
+    "Ailment": (None, "Silence"),
+}
 
 SABOTEUR = "Saboteur_"
 TINKERER = SABOTEUR + "basic_trunk_008"
@@ -293,14 +349,7 @@ def _enchantments(book, plan: _Plan) -> None:
     effects = book["Enchantment Effects"]
     h = _headers(effects)
     for old, new, values in (
-            (OLD_LONGER, NEW_LONGER, {
-                "Enchantment": (OLD_LONGER, NEW_LONGER),
-                "Effect": (OLD_LONGER_TEXT, NEW_LONGER_TEXT),
-                "Stat": ("minion_duration", "minion_health"),
-                "Value Kind": ("increased", "increased"),
-                "Value Low": (30, 30),
-                "Value High": (60, 60),
-                "Required Tags": ("Type.Gadget", "Type.Gadget")}),
+            (OLD_LONGER, NEW_LONGER, LONGER_EFFECT),
             (SURVIVE, SURVIVE, {
                 "Effect": (OLD_SURVIVE_TEXT, NEW_SURVIVE_TEXT),
                 "Stat": ("attack_damage", "attack_damage")})):
@@ -473,8 +522,11 @@ def take_out(path: pathlib.Path, folder: pathlib.Path | None = None) -> None:
     effects = book["Enchantment Effects"]
     h = _headers(effects)
     row = _one_row(effects, h["Enchantment"], (NEW_LONGER,))
-    for column, value in (("Enchantment", OLD_LONGER), ("Effect", OLD_LONGER_TEXT), ("Stat", "minion_duration")):
-        effects.cell(row, h[column]).value = value
+    for column, (before, after) in LONGER_EFFECT.items():
+        if not _same(effects.cell(row, h[column]).value, after):
+            raise RulingError(f"Enchantment Effects {NEW_LONGER} {column} does not hold the rework's value; cannot take "
+                              "it out")
+        effects.cell(row, h[column]).value = before
     row = _one_row(effects, h["Enchantment"], (SURVIVE,))
     if effects.cell(row, h["Effect"]).value != NEW_SURVIVE_TEXT:
         raise RulingError(f"Enchantment Effects {SURVIVE} does not hold the rework's sentence; cannot take it out")
