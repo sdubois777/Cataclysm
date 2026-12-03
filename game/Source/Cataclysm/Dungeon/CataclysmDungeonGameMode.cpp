@@ -47,6 +47,8 @@
 #include "Dungeon/CataclysmHarvestedSoul.h"
 // For the footprints Demonic Guide's guide leaves. Issue #2862.
 #include "Dungeon/CataclysmGuideFootprints.h"
+// Demonic Guide's tether to a strayed player, 2026-12-02.
+#include "AbilitySystem/CataclysmDeviceWire.h"
 #include "Interface/CataclysmCreaturePanel.h"
 #include "Items/CataclysmDropRoll.h"
 #include "Items/CataclysmDroppedItem.h"
@@ -7007,9 +7009,9 @@ void ACataclysmDungeonGameMode::ForgetTheGuide()
 	{
 		Guide->Destroy();
 	}
-	if (ACataclysmGroundZone* Chain = DemonicGuideChain.Get())
+	if (ACataclysmDeviceWire* Tether = DemonicGuideTether.Get())
 	{
-		Chain->Destroy();
+		Tether->Destroy();
 	}
 	// AND ITS FOOTPRINTS, WHICH LAST AS LONG AS IT DOES. Issue #2862.
 	if (ACataclysmGuideFootprints* Footprints = DemonicGuideFootprints.Get())
@@ -7017,7 +7019,8 @@ void ACataclysmDungeonGameMode::ForgetTheGuide()
 		Footprints->Destroy();
 	}
 	DemonicGuide = nullptr;
-	DemonicGuideChain = nullptr;
+	DemonicGuideTether = nullptr;
+	DemonicGuideSecondsBeyond = 0.0f;
 	DemonicGuideFootprints = nullptr;
 	DemonicGuidePanelKey = -1;
 }
@@ -7629,28 +7632,16 @@ void ACataclysmDungeonGameMode::StepDemonicGuide(
 			Guide->SetGuideWalkSpeed(PlayerMovement->MaxWalkSpeed * Effects::DemonicGuideWalkShareOfPlayer);
 		}
 
-		// THE CHAIN, DRAWN AGAIN AROUND THE GUIDE once it has moved from where it was drawn. It does nothing itself.
-		ACataclysmFloorHazardSource* Source = ACataclysmFloorHazardSource::ForFloor(World);
-		ACataclysmGroundZone* Chain = DemonicGuideChain.Get();
-		const FVector Where(At.X, At.Y, CurrentFloor->WorldOfCell(CurrentFloor->CellOfWorld(At)).Z);
-		if (Source && (!Chain || FVector::Dist2D(Chain->GetActorLocation(), Where) > Effects::DemonicGuideChainRedrawCm))
-		{
-			if (Chain)
-			{
-				Chain->Destroy();
-			}
-			DemonicGuideChain = ACataclysmGroundZone::SpawnForTheFloor(
-				Source, Where, Where, Effects::DemonicGuideChainCm, 0.0f, /*bAffectsEveryone=*/false,
-				/*InDrawnAsType=*/DungeonGameModeTypeOfRow(Effects::DemonicGuideKey));
-		}
-
-		// AND ITS FOOTPRINTS: printed along where it walked since the last beat, at its feet, and aged by this beat
-		// unless it waits for the player. Issue #2862.
+		// ITS FOOTPRINTS: printed along where it walked since the last beat, at its feet, and aged by this beat unless it
+		// waits for the player. Issue #2862. AND ITS STEADY RING, moved to its feet. Until 2026-12-02 the chain was
+		// drawn instead as a ground zone of its radius, spawned again every metre the guide walked, which the owner saw
+		// as "that flashing pulse effect it has is super annoying".
 		if (ACataclysmGuideFootprints* Footprints = DemonicGuideFootprints.Get())
 		{
 			const UCapsuleComponent* Body = Guide->GetCapsuleComponent();
 			const FVector Feet(At.X, At.Y, At.Z - (Body ? Body->GetScaledCapsuleHalfHeight() : 0.0f));
 			Footprints->Step(Feet, Guide->GetActorRotation(), BeatSeconds, bWaits);
+			Footprints->MarkGuideAt(Feet);
 		}
 	}
 
@@ -7660,6 +7651,66 @@ void ACataclysmDungeonGameMode::StepDemonicGuide(
 	{
 		DemonicGuideApplied = Wanted;
 		ApplyChangingFloorEffects(Player, AbilitySystem);
+	}
+
+	// THE TETHER, FROM THE PLAYER TO THE GUIDE WHILE THE PLAYER IS BEYOND ITS CHAIN, and gone once the player is back:
+	// the warning the owner's ruling of 2026-12-02 asks for beside the drain. Stretched again every beat, never spawned
+	// again while it stands.
+	ACataclysmDeviceWire* Tether = DemonicGuideTether.Get();
+	if (bBeyond && IsValid(Guide))
+	{
+		if (Tether)
+		{
+			Tether->Span(Player->GetActorLocation(), Guide->GetActorLocation());
+		}
+		else
+		{
+			DemonicGuideTether = ACataclysmDeviceWire::Stretch(World, this, Player->GetActorLocation(),
+															   Guide->GetActorLocation(),
+															   Effects::DemonicGuideTetherColourHex);
+		}
+	}
+	else if (Tether)
+	{
+		Tether->Destroy();
+		DemonicGuideTether = nullptr;
+	}
+
+	// AND THE DRAIN, ONCE A SECOND WHILE BEYOND IT, from the first full second: a share of maximum health dealt as damage
+	// over time typed as the row, Raw Sewage's and Plague Convergence's pattern, which demonic resistance meets. The
+	// owner's ruling of 2026-12-02; the figure is delegated, see `DemonicGuideStrayHealthPercentPerSecond`.
+	if (bBeyond)
+	{
+		DemonicGuideSecondsBeyond += BeatSeconds;
+		if (DemonicGuideSecondsBeyond >= 1.0f)
+		{
+			DemonicGuideSecondsBeyond -= 1.0f;
+			ACataclysmFloorHazardSource* Source = ACataclysmFloorHazardSource::ForFloor(World);
+			const FGameplayAttribute HealthAttribute = UCataclysmVitalAttributeSet::GetHealthAttribute();
+			const float MaximumHealth =
+				AbilitySystem->GetNumericAttribute(UCataclysmVitalAttributeSet::GetMaxHealthAttribute());
+			const float Drain = MaximumHealth * Effects::DemonicGuideStrayHealthPercentPerSecond / 100.0f;
+			if (Source && Drain > 0.0f && !UCataclysmSkillEffects::IsDead(Player))
+			{
+				FCataclysmHitDelivery Delivery;
+				Delivery.bIsDamageOverTime = true;
+				Delivery.DamageType = DungeonGameModeTypeOfRow(Effects::DemonicGuideKey);
+				const float HealthBefore = AbilitySystem->GetNumericAttribute(HealthAttribute);
+				UCataclysmSkillEffects::ApplyDirectDamage(Source, Player, Drain, Delivery);
+				LogDemonicGuide(FString::Printf(
+					TEXT("Demonic Guide: the player strayed %.1f m from it; sent %.1f, %.1f%% of maximum health %.0f; "
+						 "took %.1f of health %.1f"),
+					IsValid(Guide) ? FVector::Dist2D(Player->GetActorLocation(), Guide->GetActorLocation()) / 100.0f
+								   : 0.0f,
+					Drain, Effects::DemonicGuideStrayHealthPercentPerSecond, MaximumHealth,
+					FMath::Max(0.0f, HealthBefore - AbilitySystem->GetNumericAttribute(HealthAttribute)),
+					HealthBefore));
+			}
+		}
+	}
+	else
+	{
+		DemonicGuideSecondsBeyond = 0.0f;
 	}
 
 	const int32 Key = (IsValid(Guide) ? 4 : 0) + (bWaits ? 2 : 0) + (bBeyond ? 1 : 0);
@@ -23193,8 +23244,9 @@ TMap<FName, FString> ACataclysmDungeonGameMode::LiveCountsForTheFloor() const
 	if (FloorBrief.Modifiers.Contains(GuideRow) && DemonicGuide.IsValid())
 	{
 		const FString Chain = DemonicGuideApplied > 0.0f
-			? FString::Printf(TEXT("beyond its chain, %d%% more damage taken"),
-							  FMath::RoundToInt(Effects::DemonicGuideDamageTakenMorePercent))
+			? FString::Printf(TEXT("beyond its chain, %d%% more damage taken and %s%% of maximum health lost a second"),
+							  FMath::RoundToInt(Effects::DemonicGuideDamageTakenMorePercent),
+							  *FString::SanitizeFloat(Effects::DemonicGuideStrayHealthPercentPerSecond, 0))
 			: FString(TEXT("within its chain"));
 		Counting.Add(GuideRow, FString::Printf(TEXT("demonic guide: %s%s"), *Chain,
 											   DemonicGuide->bGuideWaits ? TEXT("; it waits for you") : TEXT("")));
@@ -26359,12 +26411,16 @@ void ACataclysmDungeonGameMode::ApplyFloorRulesToPlayer()
 		SingularityWells.Empty();
 		SingularityWellsSlowApplied = 0.0f;
 
-		// AND DEMONIC GUIDE'S DAMAGE TAKEN AND ITS CHAIN, for Singularity Wells' reason: the call above has taken the
-		// damage off the character, and the chain went with the rules' other zones. The next beat draws the chain
-		// again and puts the damage back if the player is still beyond it. The guide is kept; a new arena replaces it.
-		// Issues #1820 and #41.
+		// AND DEMONIC GUIDE'S DAMAGE TAKEN, ITS TETHER AND ITS DRAIN'S CLOCK, for Singularity Wells' reason: the call
+		// above has taken the damage off the character. The next beat draws the tether again and puts the damage back
+		// if the player is still beyond the chain. The guide is kept; a new arena replaces it. Issues #1820 and #41.
 		DemonicGuideApplied = 0.0f;
-		DemonicGuideChain = nullptr;
+		if (ACataclysmDeviceWire* Tether = DemonicGuideTether.Get())
+		{
+			Tether->Destroy();
+		}
+		DemonicGuideTether = nullptr;
+		DemonicGuideSecondsBeyond = 0.0f;
 		DemonicGuidePanelKey = -1;
 
 		// AND WITHERED GROUND FORGETS ITS PATCHES AND ITS REDUCTION. Issue #41.

@@ -3244,8 +3244,9 @@ public:
 	 * The row whose floor has a guide the player must keep near: it walks to the exit, and a player further from it
 	 * than its chain takes more damage. Issues #1820 and #41.
 	 *
-	 * "Player's are chained to a demonic guide. Straying too far from their guide will cause the player to take
-	 * increased damage."
+	 * "Players are chained to a demonic guide that walks to the exit. Straying too far from it, more than 12 meters,
+	 * makes them take increased damage and lose 2% of their maximum health every second." The row's sentence since
+	 * 2026-12-02 (`tools/reapply_demonic_guide_straying_workbook_edit.py`); until then it named no figure and no drain.
 	 *
 	 * RULED BY THE COORDINATING SESSION UNDER THE OWNER'S DELEGATION, 2026-09-25 AND 2026-09-26. The row states no
 	 * figure; every figure here is a play-test value:
@@ -3256,8 +3257,16 @@ public:
 	 *   INSIDE ITS CHAIN. Issue #2790: it walked at the Imp's own 650 cm/s against the player's 400, and walked on again
 	 *   at 15 m, outside its chain, so a player following it could not get back inside. The creature brain walks it;
 	 *   see `bGuidesThePlayerForTheFloorRule` and `ACataclysmEnemyCharacter::GuideWalkSpeedCmPerSecond`.
-	 * - BEYOND `DemonicGuideChainCm` FROM IT, THE PLAYER TAKES `DemonicGuideDamageTakenMorePercent` MORE DAMAGE.
-	 * - THE CHAIN IS DRAWN as a zone of that radius around the guide. Nothing holds the player back.
+	 * - BEYOND `DemonicGuideChainCm` FROM IT, THE PLAYER TAKES `DemonicGuideDamageTakenMorePercent` MORE DAMAGE, AND
+	 *   LOSES `DemonicGuideStrayHealthPercentPerSecond` OF MAXIMUM HEALTH EVERY SECOND, dealt as damage over time typed
+	 *   as the row. The owner's ruling of 2026-12-02, on "You don't take damage if you move away from it": "Damage over
+	 *   time ... while you are beyond the distance, you lose a share of your maximum health every second (figure
+	 *   delegated), with a visible tether/warning, and the increased damage taken stays too."
+	 * - WHILE THE PLAYER IS BEYOND IT, A TETHER IS DRAWN FROM THE PLAYER TO THE GUIDE (`ACataclysmDeviceWire`, in
+	 *   `DemonicGuideTetherColourHex`), and taken away when the player is back. Nothing holds the player back.
+	 * - THE GUIDE IS MARKED BY A STEADY RING AT ITS FEET, moved with it and never drawn again, the footprints' yellow.
+	 *   Until 2026-12-02 its chain was a ground zone of the chain's radius, spawned again every metre the guide walked,
+	 *   and the owner found "that flashing pulse effect it has is super annoying".
 	 */
 	static const TCHAR* DemonicGuideKey;
 
@@ -6833,13 +6842,34 @@ public:
 	static constexpr float RawSewageDryAroundTheEntranceCm = 600.0f;
 
 	/**
-	 * Demonic Guide's figures, every one a play-test value. See the key. The redraw distance is this change's
-	 * judgement: the chain is only drawn, and the damage is measured from the guide itself.
+	 * Demonic Guide's figures, every one a play-test value. See the key.
 	 */
 	static constexpr float DemonicGuideChainCm = 1200.0f;
 	static constexpr float DemonicGuideWaitsBeyondCm = 1500.0f;
 	static constexpr float DemonicGuideDamageTakenMorePercent = 25.0f;
-	static constexpr float DemonicGuideChainRedrawCm = 100.0f;
+
+	/**
+	 * THE SHARE OF MAXIMUM HEALTH A STRAYED PLAYER LOSES EVERY SECOND, from the first full second beyond the chain, and
+	 * none once back within it. The owner ruled the drain on 2026-12-02 and delegated the figure. WHAT THE RESEARCH
+	 * SETTLES: shipped games that damage a player for leaving an area start low when straying is expected and brief --
+	 * Path of Exile's Delve darkness at 2% of life a second a stack, Fortnite's first storms at 1 a second of 100 health
+	 * -- and recovery is instant on the way back. THE FIGURE IS A JUDGEMENT: 2% a second, flat, just below the 2.5% a
+	 * second the owner chose for Suffering Aura, which Raw Sewage also reaches at five stacks, so a full-health player
+	 * who strays has 50 seconds before the drain alone would kill them, with the increased damage taken on top.
+	 * Flat rather than rising, because the guide waits for a player beyond `DemonicGuideWaitsBeyondCm`: a player who
+	 * strays is fighting, not lost, and a ramp would punish a long fight rather than the straying.
+	 */
+	static constexpr float DemonicGuideStrayHealthPercentPerSecond = 2.0f;
+
+	/** The tether's colour, sRGB hex: the telegraph's red family, so it reads as a warning. A judgement. */
+	static constexpr const TCHAR* DemonicGuideTetherColourHex = TEXT("E0301E");
+
+	/**
+	 * THE STEADY RING AT THE GUIDE'S FEET: its radius and the width of its band, in centimetres. A little wider than
+	 * the Imp's body so it shows round it from the camera, and drawn in the footprints' yellow. Judgements.
+	 */
+	static constexpr float DemonicGuideMarkerRadiusCm = 90.0f;
+	static constexpr float DemonicGuideMarkerWidthCm = 14.0f;
 
 	/**
 	 * THE GUIDE'S WALK, AS A SHARE OF THE PLAYER'S OWN WALK SPEED, read at every step: 320 cm/s against the player's
@@ -6849,6 +6879,11 @@ public:
 	 * second at the default speed.
 	 */
 	static constexpr float DemonicGuideWalkShareOfPlayer = 0.8f;
+
+	static_assert(DemonicGuideStrayHealthPercentPerSecond > 0.0f && DemonicGuideStrayHealthPercentPerSecond < 100.0f,
+		"A drain of nothing would not be felt, and one of everything would kill in a second.");
+	static_assert(DemonicGuideMarkerWidthCm > 0.0f && DemonicGuideMarkerWidthCm < DemonicGuideMarkerRadiusCm,
+		"The guide's ring must have a band, and one narrower than its radius, or it is a solid disc.");
 
 	static_assert(DemonicGuideWaitsBeyondCm > DemonicGuideChainCm,
 		"A guide that waited before the player was beyond its chain would never let the chain be felt.");

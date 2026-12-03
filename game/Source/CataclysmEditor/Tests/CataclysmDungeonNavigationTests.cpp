@@ -36,6 +36,8 @@
 
 // The crowd on a navigable floor. Issue #761. (AIController.h is above.)
 #include "Character/CataclysmImpCharacter.h"
+// The ring of the player's and the monsters' Imps round the guide, 2026-12-02.
+#include "AbilitySystem/CataclysmTeams.h"
 #include "Engine/World.h"
 #include "Navigation/CrowdFollowingComponent.h"
 #include "Navigation/CrowdManager.h"
@@ -1435,6 +1437,126 @@ bool FCataclysmGuideOffTheMeshTest::RunTest(const FString& Parameters)
 	TestTrue(TEXT("and is moving"), bMoving);
 	TestFalse(TEXT("CONTROL: with its goal on the mesh it walks the mesh's path, not the grid"), bControlOnTheGrid);
 	TestEqual(TEXT("CONTROL: and nothing is refused"), ControlRefused, Refused);
+	TearDown(Setup);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmGuideLeavesTheCrowdTest,
+	"Cataclysm.Crowd.TheGuideLeavesTheCrowdAndWalksOutOfARingOfMinionsAndCreatures",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * The owner, 2026-12-02: "It gets surrounded by my minions and can't move." On a floor with a real mesh, an Imp made the
+ * floor's guide stands inside a ring of eight Imps a metre from it, four on the player's side (commanded bodies) and
+ * four on the monsters' side (creatures), packed closer than the guide is wide. It thinks once, sent six metres across
+ * the square: it has left the Detour crowd, so no agent near it steers it aside, and its walk is under way. Then its
+ * path follower and its movement are ticked, as `ClickedWalk` ticks the player's, for four seconds: it ends more than
+ * three metres from where it stood, out through the ring.
+ *
+ * IN THE GROUP `Cataclysm.Crowd.` AND IN THIS FILE, for `ACreatureThatDiesLeavesTheCrowd...`'s reason: only on a real
+ * mesh does the crowd hold anyone. CONTROL: every Imp of the ring is still held by the crowd, so the guide did not leave
+ * by the crowd emptying. Prints "GUIDE RING".
+ */
+bool FCataclysmGuideLeavesTheCrowdTest::RunTest(const FString& Parameters)
+{
+	using namespace CataclysmDungeonNavTest;
+
+	FNavigableFloor Setup = Build(3, ECataclysmFloorLayout::Halls);
+	if (!TestTrue(FString::Printf(TEXT("a navigable floor was set up: %s"), *Setup.Trouble), Setup.IsReady()))
+	{
+		TearDown(Setup);
+		return false;
+	}
+	const FIntPoint Corner = OpenSquareCorner(Setup.Floor->GetPlan(), 2);
+	const UCrowdManager* Manager = UCrowdManager::GetCurrent(Setup.World);
+	if (!TestTrue(TEXT("set-up: an open square"), Corner.X >= 0)
+		|| !TestNotNull(TEXT("set-up: the floor's navigation system has a crowd manager"), Manager))
+	{
+		TearDown(Setup);
+		return false;
+	}
+
+	const FVector Origin = Setup.Floor->WorldOfCell(Corner);
+	const double Up = ACataclysmImpCharacter::ImpCapsuleHalfHeight + 5.0;
+	FActorSpawnParameters Params;
+	Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+	ACataclysmImpCharacter* Guide = Setup.World->SpawnActor<ACataclysmImpCharacter>(
+		ACataclysmImpCharacter::StaticClass(), Origin + FVector(0.0, 0.0, Up), FRotator::ZeroRotator, Params);
+	ACataclysmEnemyController* Brain = Guide ? Cast<ACataclysmEnemyController>(Guide->GetController()) : nullptr;
+	UCrowdFollowingComponent* GuideCrowd = CrowdFollowingOf(Guide);
+	if (!TestNotNull(TEXT("set-up: an Imp to be the guide"), Guide) || !TestNotNull(TEXT("set-up: with its brain"), Brain)
+		|| !TestNotNull(TEXT("set-up: walking through a crowd-following component"), GuideCrowd))
+	{
+		TearDown(Setup);
+		return false;
+	}
+
+	// THE RING: EIGHT IMPS A METRE OUT, alternately the player's and the monsters'. 78 cm apart centre to centre, so
+	// the gaps between their 30 cm bodies are narrower than the guide's own 60 cm.
+	constexpr int32 RingImps = 8;
+	constexpr double RingCm = 100.0;
+	TArray<ACataclysmImpCharacter*> Ring;
+	for (int32 Index = 0; Index < RingImps; ++Index)
+	{
+		const double Angle = 2.0 * UE_DOUBLE_PI * Index / RingImps;
+		const FVector Where = Origin + FVector(RingCm * FMath::Cos(Angle), RingCm * FMath::Sin(Angle), Up);
+		if (ACataclysmImpCharacter* Imp = Setup.World->SpawnActor<ACataclysmImpCharacter>(
+				ACataclysmImpCharacter::StaticClass(), Where, FRotator::ZeroRotator, Params))
+		{
+			if (Index % 2 == 0)
+			{
+				Imp->SetGenericTeamId(UCataclysmTeams::IdFor(ECataclysmTeam::Players));
+			}
+			Ring.Add(Imp);
+		}
+	}
+	if (!TestEqual(TEXT("set-up: the ring's eight Imps spawned"), Ring.Num(), RingImps)
+		|| !TestTrue(TEXT("set-up: before it is the guide, the crowd holds it"), Manager->IsAgentValid(GuideCrowd)))
+	{
+		TearDown(Setup);
+		return false;
+	}
+
+	// MADE THE GUIDE, as `ACataclysmDungeonGameMode::PlaceTheGuide` makes one: the flag, then its body.
+	Guide->bGuidesThePlayerForTheFloorRule = true;
+	Guide->RefreshPassThroughBody();
+	Guide->GuideDestination = Origin + FVector(600.0, 0.0, Up);
+	Brain->Think();
+	const bool bLeft = Brain->HasGuideLeftTheCrowd();
+	const bool bHeldAfter = Manager->IsAgentValid(GuideCrowd);
+	const bool bCrowdMode = GuideCrowd->IsCrowdSimulationEnabled();
+	const bool bWalking = GuideCrowd->GetStatus() == EPathFollowingStatus::Moving;
+	int32 RingHeld = 0;
+	for (const ACataclysmImpCharacter* Imp : Ring)
+	{
+		const UCrowdFollowingComponent* Crowd = CrowdFollowingOf(Imp);
+		RingHeld += Crowd && Manager->IsAgentValid(Crowd) ? 1 : 0;
+	}
+
+	// FOUR SECONDS OF ITS WALK, its follower and its movement ticked and the world's clock moved with them.
+	UCharacterMovementComponent* Movement = Guide->GetCharacterMovement();
+	const FVector StoodAt = Guide->GetActorLocation();
+	constexpr int32 Frames = 120;
+	for (int32 Frame = 0; Frame < Frames && Movement; ++Frame)
+	{
+		Setup.World->TimeSeconds += ClickedWalkStepSeconds;
+		GuideCrowd->TickComponent(ClickedWalkStepSeconds, LEVELTICK_All, nullptr);
+		Movement->TickComponent(ClickedWalkStepSeconds, LEVELTICK_All, nullptr);
+	}
+	const double WalkedCm = FVector::Dist2D(StoodAt, Guide->GetActorLocation());
+
+	AddInfo(FString::Printf(TEXT("GUIDE RING: left the crowd %s, held after %s, crowd mode %s, walking %s, walked %.0f cm "
+								 "in %d frames; CONTROL: %d of %d of the ring held"),
+							bLeft ? TEXT("yes") : TEXT("no"), bHeldAfter ? TEXT("yes") : TEXT("no"),
+							bCrowdMode ? TEXT("yes") : TEXT("no"), bWalking ? TEXT("yes") : TEXT("no"), WalkedCm,
+							Frames, RingHeld, Ring.Num()));
+	TestTrue(TEXT("**the guide's brain took it out of the crowd**"), bLeft);
+	TestFalse(TEXT("**the crowd no longer holds it**"), bHeldAfter);
+	TestFalse(TEXT("and it is out of crowd mode"), bCrowdMode);
+	TestTrue(TEXT("its walk is under way"), bWalking);
+	TestTrue(FString::Printf(TEXT("**it walked out through the ring: %.0f cm, more than 300**"), WalkedCm),
+			 WalkedCm > 300.0);
+	TestEqual(TEXT("CONTROL: the crowd still holds every Imp of the ring"), RingHeld, RingImps);
 	TearDown(Setup);
 	return true;
 }

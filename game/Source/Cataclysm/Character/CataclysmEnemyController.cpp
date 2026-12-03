@@ -235,6 +235,21 @@ void ACataclysmEnemyController::LeaveTheCrowdAtDeath()
 	Crowd->SetCrowdSimulationState(ECrowdSimulationState::Disabled);
 }
 
+void ACataclysmEnemyController::LeaveTheCrowdAsTheGuide()
+{
+	bGuideLeftTheCrowd = true;
+	UCrowdFollowingComponent* Crowd = Cast<UCrowdFollowingComponent>(GetPathFollowingComponent());
+	if (!Crowd || Crowd->GetCrowdSimulationState() == ECrowdSimulationState::Disabled)
+	{
+		return;
+	}
+	// THE WALK FIRST, for `LeaveTheCrowdAtDeath`'s reason: the state is refused while path following is not idle.
+	StopMovement();
+	Crowd->SetCrowdSimulationState(ECrowdSimulationState::Disabled);
+	UE_LOG(LogCataclysm, Log, TEXT("Demonic Guide: %s leaves the crowd, so no body near it steers it aside"),
+		   *GetNameSafe(GetPawn()));
+}
+
 bool ACataclysmEnemyController::IsDrivenByACrowdAgent(const AActor* Actor)
 {
 	// NAMED SO AS TO HIDE NOTHING: `Body` is a member function of this class, and
@@ -635,6 +650,11 @@ ECataclysmBrainAction ACataclysmEnemyController::Think()
 	{
 		CurrentTarget = nullptr;
 		bHasRoamTarget = false;
+		// OUT OF THE CROWD, ONCE, before its first walk: 2026-12-02, "It gets surrounded by my minions and can't move".
+		if (!bGuideLeftTheCrowd)
+		{
+			LeaveTheCrowdAsTheGuide();
+		}
 		if (Guide->bGuideWaits
 			|| FVector::Dist2D(Guide->GetActorLocation(), Guide->GuideDestination) <= RoamAcceptanceRadiusCm)
 		{
