@@ -2,7 +2,7 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
-## 2026-12-03 — A floor rule's blow carries nothing of the character it is dealt in the name of: every one starts from one helper that states eight exclusions (#3048)
+## 2026-12-03 — A floor rule's blow carries nothing of the character it is dealt in the name of: every one starts from one helper that states eight exclusions, which also stops Holy Repercussions and the player's retaliation answering each other until the game crashes (#3048)
 
 **Affects:** `UCataclysmDungeonModifierEffects::ARulesBlow` (new, `CataclysmDungeonModifierEffects.h` and `.cpp`);
 `CataclysmDungeonGameMode.cpp` (all 19 deliveries it declares); `CataclysmGroundZone.cpp` (a floor rule's patch);
@@ -72,7 +72,55 @@ for a tick, an evaded blow, a death's consequence, an immune refusal and a blow 
 and the Blood Altar pulse. T1 and P1 cover them; the coordinating session accepted that. Nothing tests the Brand nova's
 or the Echo copy's weapon sub-type, or the Brand nova's penetration; T3 tests the same flag on the Echo copy.
 
-**Not compiled and not run when this was written.**
+**A crash this fixes, found by the guard proof.** Breaking `bCannotBeRetaliatedAgainst` in the helper crashed the
+test run in T2 with `EXCEPTION_STACK_OVERFLOW`. The call stack in the engine log repeats this cycle:
+`ACataclysmDungeonGameMode::NoteHitForHolyRepercussions` (the creature's burst) -> `UCataclysmSkillEffects::ApplyDirectDamage`
+on the player -> `UCataclysmVitalAttributeSet::PostGameplayEffectExecute` -> `UCataclysmRetaliation::Pay` (the player's
+retaliation) -> `ApplyDirectDamage` on the creature -> `PostGameplayEffectExecute` -> `UCataclysmCombatEvents::NoteBlow`
+-> `ACataclysmDungeonGameMode::OnSomethingWasHit` -> `NoteHitForHolyRepercussions` again. The burst and the player's
+retaliation answer each other until the stack runs out.
+
+**The same cycle is very probably reachable on `development` before this change**, for a player with retaliation on a
+floor carrying Holy Repercussions: the burst set only `bIsArea` there, so the player's retaliation could answer it, as
+it does in the broken half. **That is inferred from the code and from the broken half. It was not run on
+`development`.**
+
+**Evidence**, on `77d5c3bde`:
+
+| Run | Registered | Measured |
+|---|---|---|
+| Build | | `Build: Succeeded - 102 actions, 92 files compiled` |
+| `Cataclysm.DungeonModifierEffects.` | 815 | 815 performed, 815 succeeded, 0 failed; 572 saves written and deleted, 0 left behind |
+| Whole Unreal suite | 6359, 67 partly skipped, 922 saves | 6359 performed, 6359 succeeded, 0 failed; 67 skipped part of what they check; 922 written and deleted, 0 left behind; 0 `Package is unloadable` lines |
+| Python, `python -u -m pytest --junit-xml=...` | 10559 | `10549 passed, 10 skipped`; JUnit tests=10559 failures=0 errors=0 skipped=10 |
+| Final build | nothing to compile | `Build: Succeeded - target already up to date, 0 actions, nothing compiled` |
+
+LFS pointer files were 0 before each Unreal run.
+
+**Guard proofs.** Python, in a `git archive` copy of `c92efb377`, command
+`python -m pytest tools/tests/test_a_floor_rules_blow_goes_through_its_helper.py`; each named exactly the predicted test:
+
+| Break | Named failure | Result |
+|---|---|---|
+| PM1: the delivery in `StepWingsOfTheHost` declared bare | `test_every_floor_rule_delivery_starts_from_the_helper` | PROVED: 1 failed, 14 passed; restored 15 passed |
+| PM2: `bCannotPenetrate = false` in the helper | `test_the_helper_states_all_eight_exclusions` | PROVED: 1 failed, 14 passed; restored 15 passed |
+| PM3: the ground zone's helper call made a comment | `test_every_floor_rule_delivery_starts_from_the_helper` | PROVED: 1 failed, 14 passed; restored 15 passed |
+
+C++, `prove_cpp_guard`, two flags set to false in the helper per call, as the coordinating session ruled:
+
+| Break | Filter | Named failures | Result |
+|---|---|---|---|
+| CM2+CM3: `bCannotCriticallyStrike`, `bCannotLeech` | `Cataclysm.DungeonModifierEffects.` | T1, T2, `TheBrandNovaNeverRollsThePlayersOwnCriticalStrike`, `TheBrandNovaLeechesThePlayerNothing` | PROVED: 815 performed, 4 failed; restored 815 performed, 0 failed |
+| CM1+CM4, first run: `bCannotBeRetaliatedAgainst`, `bCannotPenetrate` | `Cataclysm.DungeonModifierEffects.` | T1 failed, then T2 crashed the run (above) | NO MEASUREMENT |
+| CM1+CM4, rerun | T1, T3, T4 and `TheBrandNovaProvokesNoRetaliation` by full name, joined with `+`; each was checked to select one test | those four | PROVED: 4 performed, 4 failed; restored 4 performed, 0 failed |
+
+Which flag each failure reads, from the rerun's broken-half log: T1's two lines read `bCannotBeRetaliatedAgainst` and
+`bCannotPenetrate`; T3 reads penetration (the copy took 48.03 against the expected 13.72); T4's three lines (shell,
+feather, Hellfire, each "provokes no retaliation", 1 against 0) and the Brand nova's line read retaliation. **For
+CM2+CM3 the per-flag lines of T1 and T2 are not available:** `prove_cpp_guard` writes both halves to
+`game/Saved/Logs/Cataclysm.log`, so the restored half overwrote the broken half's lines. The rerun passed a `tester=`
+wrapper that copied the log after each half. Each of those two flags also has a test that only that flag reaches:
+`TheBrandNovaNeverRollsThePlayersOwnCriticalStrike` and `TheBrandNovaLeechesThePlayerNothing`.
 
 ---
 
