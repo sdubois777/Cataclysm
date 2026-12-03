@@ -8,7 +8,12 @@ Decisions made outside the Google Drive documents, newest first.
 outside the Aura slot), `game/Data/WeaponSkills.csv`, regenerated, and `DT_WeaponSkills`, which needs the editor step;
 `tools/skill_costs.py`, the method, new; `tools/reapply_skill_costs_workbook.py`, which writes it, new;
 `tools/reapply_death_skills_workbook.py`, whose 45 rows now carry the same figures; `tools/tests/test_skill_costs.py`,
-new; `docs/Cataclysm_GDD_v2.md`, "What a Skill Costs". No C++ changes.
+new; `docs/Cataclysm_GDD_v2.md`, "What a Skill Costs". No game code changes. Nine Unreal tests that expected a
+skill to wait or pay its slot's figure now expect the skill's own, read from its row where the test holds one:
+`CataclysmSkillAssignmentTests.cpp` (three), `CataclysmSkillGadgetTests.cpp` (three), `CataclysmDeathSkillsTests.cpp`
+(Grim Reach's cooldown, now 10 s), `CataclysmSetBonusTyrantTenTests.cpp` and `CataclysmDungeonModifierEffectsTests.cpp`
+(the Corrupted Stalker's choices); one more control in `CataclysmSetBonusTyrantTenTests.cpp` reads The Gathering's own
+cooldown in place of the Ultimate slot's.
 
 | Before | After |
 |---|---|
