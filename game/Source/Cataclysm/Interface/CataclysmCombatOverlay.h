@@ -1028,8 +1028,40 @@ public:
 	/**
 	 * The figures on the shield bar: the pool's own, then "+25 absorb" while a temporary absorb is held, or
 	 * "25 absorb" alone for a character with no energy shield. An absorb of less than one point reads as one.
+	 *
+	 * THE LEECH PART IS NAMED APART, AS "overleech". Issue #3035, the owner's report of 2026-12-02: "I have no idea
+	 * what this +absorbed thing is on my energy shield bar or how i'm getting it." `LeechPart` is the share of
+	 * `Absorb` that leech overheal put there (`UCataclysmAbilitySystemComponent::LeechAbsorbHeld`), and it reads
+	 * "+1084 overleech"; the rest still reads "absorb", so a mixed absorb reads "+1084 overleech  +200 absorb". The
+	 * word is a judgement, the issue's own example. A part below `AbsorbPartFloor` is not shown, so the two parts'
+	 * floating-point difference never prints a stray "+1 absorb".
 	 */
-	static FString ShieldBarTextFor(float Shield, float MaxShield, float Absorb);
+	static FString ShieldBarTextFor(float Shield, float MaxShield, float Absorb, float LeechPart = 0.0f);
+
+	/** The least a part of the absorb holds to be named on the bar or in its pop-up. See `ShieldBarTextFor`. */
+	static constexpr float AbsorbPartFloor = 0.01f;
+
+	/** The leech part of this actor's temporary absorb, never more than the whole; 0 for another ability system. */
+	static float LeechAbsorbOf(const AActor* Actor);
+
+	/**
+	 * The lines of the pop-up over the shield bar while an absorb is held: each part, where it comes from, and the
+	 * order damage takes it in. Issue #3035. Empty with nothing held.
+	 *
+	 * THE LEECH PART, "Overleech from your passive tree", with its cap (`LeechCapPercent` of `MaxHealth`) and, when it
+	 * decays, its decay. NAMED BY THE TREE AND NOT THE NODE: a stat row carries no node name (`FCataclysmStatModifier`),
+	 * ruled 2026-12-03. THE REST, "Absorb from overheal or a timed shield": those two share one figure and nothing
+	 * records which added what, so it is not split. THE ORDER is `UCataclysmDamageCalculation::Resolve`'s, step 6b:
+	 * the absorb is taken before every pool, so before energy shield and health.
+	 */
+	static TArray<FString> AbsorbPopupLinesFor(float Absorb, float LeechPart, float LeechCapPercent, float MaxHealth,
+											   float LeechDecayPercentPerSecond);
+
+	/** `AbsorbPopupLinesFor` with this actor's own figures. Empty for an actor holding no absorb. */
+	static TArray<FString> AbsorbPopupLinesOf(const AActor* Actor);
+
+	/** Whether `Point` lies on a bar drawn at `Left`, `Top`, `Width` by `Height`, edges included. */
+	static bool IsOverBar(const FVector2D& Point, float Left, float Top, float Width, float Height);
 
 	/** The same for an energy shield. False when the actor has no shield set. */
 	static bool ShieldOf(const AActor* Actor, float& OutShield,

@@ -2,6 +2,50 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-03 — The shield bar names the leech part of its absorb "overleech", and the cursor on the bar says where each part comes from (#3035)
+
+**Affects:** `game/Source/Cataclysm/Interface/CataclysmCombatOverlay.h` and `.cpp` (`ShieldBarTextFor` takes the
+leech part; `LeechAbsorbOf`, `AbsorbPopupLinesFor`, `AbsorbPopupLinesOf` and `IsOverBar`, new);
+`game/Source/Cataclysm/Interface/CataclysmHUD.h` and `.cpp` (`DrawPopupLinesAbove`, the skill box's pop-up drawing
+made callable by any caller; the shield bar passes the leech part and draws the pop-up while the cursor is on it);
+`game/Source/Cataclysm/Tests/CataclysmShieldBarAbsorbTests.cpp`, new; `docs/Cataclysm_GDD_v2.md`, "HUD Elements".
+
+| Before | After |
+|---|---|
+| The bar read "85 / 85  +1084 absorb" whatever put the absorb there, and nothing on screen said where it came from | The leech part reads "overleech": "85 / 85  +1084 overleech", or "+1084 overleech  +200 absorb" beside another source. With the cursor on the bar, a pop-up gives each part, the leech part's cap and decay, and that damage takes the absorb first |
+
+**WHY.** The owner's playtest report of 2026-12-02, on a Berserker at 3802 maximum health: "I have no idea what this
++absorbed thing is on my energy shield bar or how i'm getting it." The figure was Open Wounds' (`Berserker_trunk_006`)
+leech overheal, below its cap of 30% of maximum health, 1140.6.
+
+**WHAT PUTS POINTS IN THE ABSORB**, found by reading `UCataclysmAbilitySystemComponent` and searching `game/Data`:
+leech overheal (`NoteLeechHealed`, `leech_overheal_absorb_percent_of_maximum_health`: Open Wounds 30, Eternal
+Hunger 100; the largest row, not the sum), any heal's overheal (`NoteOverheal`,
+`overheal_absorb_percent_of_maximum_health`, the enchantment "Overheal converts to a temporary shield") and a timed
+grant (`GrantTemporaryAbsorb` through the `temporary_absorb` pool action, the enchantment "Every 12 seconds gain a
+shield"). The leech part was already counted on its own (`LeechAbsorbHeld`), so naming it needs no new state.
+
+**THE RULINGS**, the coordinating session's, 2026-12-03:
+
+- The word is "overleech", the issue's own example. **A judgement.** The rest keeps "absorb".
+- The overheal part and the timed grant's part share one figure and nothing records which added what, so the pop-up
+  does not split them: it says "Absorb from overheal or a timed shield".
+- The leech part is named "from your passive tree" and not by its node: a stat row (`FCataclysmStatModifier`) carries
+  no node name.
+- The order the pop-up states is the damage path's, read in `UCataclysmDamageCalculation::Resolve`: step 6b takes the
+  temporary absorb before every pool, before the mana of step 7 (damage over time on a character with the row that
+  says so), the energy shield of step 8 and health. So the line reads "Damage takes it first, before energy shield and
+  health".
+
+**THE GENRE.** Last Epoch shows ward as an overlay on the health globe, and hovering the globe gives a tooltip with
+health, maximum health and ward (a community guide, forum.lastepoch.com/t/community-game-guide/26057/3, found by
+search and not fetched; it may be out of date). Diablo 4's Barrier is drawn as a coloured layer on the health orb
+(icy-veins.com/d4/guides/barrier-status-effect, found by search); none of the guides found mention its amount in a
+tooltip. What this settles: a buffer drawn on a bar is given a name, and the place for its details is a tooltip on
+the bar. The word and the pop-up's wording are judgements.
+
+---
+
 ## 2026-12-03 — A machine's bleed needs a blow that reached health, as a player's does: no bleed through a standing energy shield (#3072)
 
 **Affects:** `CataclysmMinion.cpp` (`ACataclysmMinion::AttackTarget`, the loop that lays each damage over time a

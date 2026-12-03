@@ -1313,18 +1313,114 @@ float UCataclysmCombatOverlay::AbsorbSegmentFractionFor(float Absorb, float MaxS
 	return Absorb / (FMath::Max(0.0f, MaxShield) + Absorb);
 }
 
-FString UCataclysmCombatOverlay::ShieldBarTextFor(float Shield, float MaxShield, float Absorb)
+FString UCataclysmCombatOverlay::ShieldBarTextFor(float Shield, float MaxShield, float Absorb, float LeechPart)
 {
 	if (Absorb <= 0.0f)
 	{
 		return PoolTextFor(Shield, MaxShield);
 	}
 
-	// NEVER ROUNDED AWAY, the rule `FigureFor` follows for a damage number.
-	const int32 AbsorbFigure = FigureFor(Absorb);
-	return MaxShield > 0.0f
-		? FString::Printf(TEXT("%s  +%d absorb"), *PoolTextFor(Shield, MaxShield), AbsorbFigure)
-		: FString::Printf(TEXT("%d absorb"), AbsorbFigure);
+	// THE LEECH PART NAMED APART, issue #3035, and never more than the whole. NEVER ROUNDED AWAY, the rule `FigureFor`
+	// follows for a damage number.
+	const float Leech = FMath::Clamp(LeechPart, 0.0f, Absorb);
+	const float Rest = Absorb - Leech;
+	TArray<FString> Parts;
+	if (Leech >= AbsorbPartFloor)
+	{
+		Parts.Add(FString::Printf(TEXT("%d overleech"), FigureFor(Leech)));
+	}
+	if (Rest >= AbsorbPartFloor || Parts.IsEmpty())
+	{
+		Parts.Add(FString::Printf(TEXT("%d absorb"), FigureFor(Parts.IsEmpty() ? Absorb : Rest)));
+	}
+
+	// EACH PART AFTER THE POOL'S FIGURES TAKES A "+"; WITH NO ENERGY SHIELD THE FIRST STANDS ALONE, as before.
+	FString Text = MaxShield > 0.0f ? PoolTextFor(Shield, MaxShield) : FString();
+	for (int32 Index = 0; Index < Parts.Num(); ++Index)
+	{
+		const bool bFirstAlone = Text.IsEmpty() && Index == 0;
+		Text += bFirstAlone ? Parts[Index] : FString::Printf(TEXT("  +%s"), *Parts[Index]);
+	}
+	return Text;
+}
+
+float UCataclysmCombatOverlay::LeechAbsorbOf(const AActor* Actor)
+{
+	const UCataclysmAbilitySystemComponent* Absorbing =
+		Cast<UCataclysmAbilitySystemComponent>(UCataclysmTargeting::AbilitySystemOf(Actor));
+	return Absorbing ? FMath::Clamp(Absorbing->LeechAbsorbHeld(), 0.0f, FMath::Max(0.0f, Absorbing->TemporaryAbsorbHeld()))
+					 : 0.0f;
+}
+
+namespace CataclysmAbsorbPopup
+{
+	/** A percentage as the pop-up writes it: whole when it is whole, else to one decimal. */
+	FString PercentText(float Percent)
+	{
+		return FMath::IsNearlyEqual(Percent, FMath::RoundToFloat(Percent), 0.001f)
+			? FString::Printf(TEXT("%d%%"), FMath::RoundToInt(Percent))
+			: FString::Printf(TEXT("%.1f%%"), Percent);
+	}
+}
+
+TArray<FString> UCataclysmCombatOverlay::AbsorbPopupLinesFor(float Absorb, float LeechPart, float LeechCapPercent,
+															  float MaxHealth, float LeechDecayPercentPerSecond)
+{
+	TArray<FString> Lines;
+	if (Absorb <= 0.0f)
+	{
+		return Lines;
+	}
+	const float Leech = FMath::Clamp(LeechPart, 0.0f, Absorb);
+	const float Rest = Absorb - Leech;
+
+	if (Leech >= AbsorbPartFloor)
+	{
+		// ITS CAP, WHEN ONE IS KNOWN: the largest row's per cent of the whole maximum health, as `NoteLeechHealed` caps it.
+		const float Cap = MaxHealth * LeechCapPercent / 100.0f;
+		Lines.Add(LeechCapPercent > 0.0f && MaxHealth > 0.0f
+			? FString::Printf(TEXT("Overleech from your passive tree: %d of at most %d (%s of maximum health)"),
+							  FigureFor(Leech), FigureFor(Cap), *CataclysmAbsorbPopup::PercentText(LeechCapPercent))
+			: FString::Printf(TEXT("Overleech from your passive tree: %d"), FigureFor(Leech)));
+		if (LeechDecayPercentPerSecond > 0.0f)
+		{
+			// "NOT LEECHING" IS NO LEECH PAYMENT IN THE LAST SECOND, as `DecayLeechAbsorb` reads it.
+			Lines.Add(FString::Printf(TEXT("It loses %s of maximum health a second once you have not leeched for a second"),
+									  *CataclysmAbsorbPopup::PercentText(LeechDecayPercentPerSecond)));
+		}
+	}
+	if (Rest >= AbsorbPartFloor || Lines.IsEmpty())
+	{
+		Lines.Add(FString::Printf(TEXT("Absorb from overheal or a timed shield: %d"),
+								  FigureFor(Lines.IsEmpty() ? Absorb : Rest)));
+	}
+
+	// THE ORDER THE DAMAGE PATH USES: `UCataclysmDamageCalculation::Resolve`, step 6b, takes the absorb before the
+	// mana of step 7, the energy shield of step 8 and health.
+	Lines.Add(TEXT("Damage takes it first, before energy shield and health"));
+	return Lines;
+}
+
+TArray<FString> UCataclysmCombatOverlay::AbsorbPopupLinesOf(const AActor* Actor)
+{
+	const UCataclysmAbilitySystemComponent* Absorbing =
+		Cast<UCataclysmAbilitySystemComponent>(UCataclysmTargeting::AbilitySystemOf(Actor));
+	if (!Absorbing)
+	{
+		return TArray<FString>();
+	}
+	float Health = 0.0f;
+	float MaxHealth = 0.0f;
+	VitalsOf(Actor, Health, MaxHealth);
+	return AbsorbPopupLinesFor(
+		TemporaryAbsorbOf(Actor), LeechAbsorbOf(Actor),
+		Absorbing->LargestOfItsRows(FName(UCataclysmAbilitySystemComponent::LeechOverhealAbsorbCapStat)), MaxHealth,
+		Absorbing->LargestOfItsRows(FName(UCataclysmAbilitySystemComponent::LeechOverhealAbsorbDecayStat)));
+}
+
+bool UCataclysmCombatOverlay::IsOverBar(const FVector2D& Point, float Left, float Top, float Width, float Height)
+{
+	return Point.X >= Left && Point.X <= Left + Width && Point.Y >= Top && Point.Y <= Top + Height;
 }
 
 bool UCataclysmCombatOverlay::ShieldOf(const AActor* Actor, float& OutShield,
