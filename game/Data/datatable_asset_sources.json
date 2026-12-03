@@ -47,7 +47,7 @@
       "asset": "DT_DungeonModifiers",
       "csv": "DungeonModifiers.csv",
       "rows": 123,
-      "csv_sha256": "741aa85a75b0e553099428aec79f23644b4be3d048119142bba3c12dbdc56334"
+      "csv_sha256": "9c7d5d88880fca416ce1beb69bce62a64d03a05f51fe6e639766250198991739"
     },
     {
       "asset": "DT_ElementVisuals",
