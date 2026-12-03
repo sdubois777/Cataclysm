@@ -515,8 +515,8 @@ public:
 	 *
 	 * ONE IMPLEMENTATION, BECAUSE THE ANSWER HAS TO BE THE SAME EVERYWHERE.
 	 * `NoteBlow` below asks it for the hit record and the announcement, and
-	 * everything that asks "was this hit mine" -- on-hit and on-kill effects,
-	 * kill credit and four dungeon floor rules -- reads that answer. Issue
+	 * everything that asks "was this hit mine" -- on-hit and on-kill effects
+	 * and kill credit -- reads that answer. Issue
 	 * #1515 made this a real question by giving a minion its own instigator;
 	 * before that, leaving the instigator alone was the same as naming the
 	 * summoner.
@@ -525,6 +525,13 @@ public:
 	 * `UCataclysmVitalAttributeSet` opens a window on the attacker when a Boss
 	 * is struck, and working the answer out a second time there is exactly how
 	 * the keystone would quietly stop applying to one of the two.
+	 *
+	 * THE DUNGEON FLOOR RULES THAT COUNT THE PLAYER'S KILLS DO NOT DEPEND ON
+	 * CONDUIT. They read this answer and then ask `UCataclysmTeams::IsOwnedBy`
+	 * whether the killer is the player or something the player owns, so a
+	 * minion's kill counts for them with or without the keystone. The project
+	 * owner ruled on 2026-12-03, "All ten count"; until then four of them
+	 * counted a minion's kill only under Conduit.
 	 */
 	static AActor* AttackerOf(const FGameplayEffectContextHandle& Context);
 
