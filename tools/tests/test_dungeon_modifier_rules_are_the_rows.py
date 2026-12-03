@@ -2090,8 +2090,8 @@ def test_necrotic_ground_row_still_states_the_healing_cut_the_rule_uses():
     """The fog's first figure is READ OFF THE ROW, not judged.
 
     "reduces your healing effectiveness by 50% while standing in it".
-    `NecroticGroundHealingLessPercent` is that 50, written while the player stands in a
-    patch into the stat Death's Embrace also writes.
+    `NecroticGroundHealingLessPercent` is that 50, written from the floor's first beat, because
+    since issue #3026 the fog is the whole floor, into the stat Death's Embrace also writes.
 
     IF THE ROW'S NUMBER MOVES, THE RULE'S MUST. The automation tests build their
     expectation from the constant, so they would agree with themselves at any value, and
@@ -2124,17 +2124,18 @@ def test_necrotic_ground_row_still_states_the_regeneration_the_rule_uses():
         "whatever the row now says. " + words)
 
 
-def test_necrotic_ground_row_still_says_a_spreading_fog_that_hurts_and_no_third_figure():
+def test_necrotic_ground_row_still_says_the_floor_is_covered_by_a_fog_that_hurts_and_no_third_figure():
     """The words the rule's shape is read from, and the figures it was not given.
 
-    "A SPREADING NECROTIC FOG" is why patches keep appearing, each touching one already
-    there, up to a cap. "DEALS DAMAGE OVER TIME" is why the fog burns once a second
-    rather than once on entering.
+    "THE DUNGEON FLOOR IS COVERED" is why the fog is the whole floor from its first beat:
+    issue #3026, the owner's "The entire floor should be covered in a necrotic fog". Until
+    then the rule read "spreading" as patches that spread up to a cap; the row's word is
+    kept as written, and nothing in the rule reads it now. "DEALS DAMAGE OVER TIME" is why
+    the fog burns once a second.
 
-    THE ROW STATES TWO FIGURES AND NO THIRD. The cadence, the cap, the patch size and the
-    burn's share are judgements in docs/DECISIONS.md. If the row ever states one of them,
-    this fails, so the constant is read off the row instead and the entry stops calling
-    it a judgement.
+    THE ROW STATES TWO FIGURES AND NO THIRD. The burn's share and the fog's look are
+    judgements in docs/DECISIONS.md. If the row ever states one of them, this fails, so
+    the constant is read off the row instead and the entry stops calling it a judgement.
     """
     words = flat(rows()["Death_Necrotic_Ground"]["Description"])
     lowered = words.lower()
@@ -2142,9 +2143,9 @@ def test_necrotic_ground_row_still_says_a_spreading_fog_that_hurts_and_no_third_
     read = [f"{constant('NecroticGroundHealingLessPercent'):g}",
             f"{constant('NecroticGroundCreatureRegenPercentPerSecond'):g}"]
 
-    assert "a spreading necrotic fog" in lowered, (
-        "The Necrotic Ground row no longer says the fog spreads. The rule places a new "
-        "patch every NecroticGroundSecondsBetweenPatches because it does; re-read the "
+    assert "the dungeon floor is covered" in lowered, (
+        "The Necrotic Ground row no longer says the floor is covered. The rule makes the "
+        "whole floor fog from its first beat because it does (issue #3026); re-read the "
         "ruling in docs/DECISIONS.md. " + words)
     assert "deals damage over time" in lowered, (
         "The Necrotic Ground row no longer says the fog deals damage over time. The rule "
@@ -2156,29 +2157,21 @@ def test_necrotic_ground_row_still_says_a_spreading_fog_that_hurts_and_no_third_
         "for this rule: read it off the row instead. " + words)
 
 
-def test_necrotic_grounds_patch_size_first_reach_and_burn_are_still_derivations():
-    """Three figures the row does not state, held as derivations and not as numbers.
+def test_necrotic_grounds_burn_is_still_a_derivation():
+    """A figure the row does not state, held as a derivation and not as a number.
 
-    EACH WAS COPIED FROM A RULE THAT ANSWERED THE SAME QUESTION, so a later change to
-    that rule carries this one:
+    THE BURN IS SINGULARITY WELLS' SHARE, `SingularityWellsPercentPerSecond`, the lower of
+    the two shares the floor's burning zones take, because the fog also halves healing. A
+    later change to that rule carries this one. Until issue #3026 this also held the
+    patch's size and the first patch's reach, which went with the patches.
 
-    - a patch is as wide as Infernal Rain's, `InfernalRainRadiusCm`, the figure this
-      project uses for a thing at a point on the floor;
-    - the first patch lands where Infernal Rain's does, within `InfernalRainFallsWithinCm`
-      of the player and never on them;
-    - the burn is Singularity Wells' share, `SingularityWellsPercentPerSecond`, the lower
-      of the two shares the floor's burning zones take, because the fog also halves
-      healing.
-
-    REPLACING ANY OF THEM WITH A LITERAL WOULD BREAK THAT LINK SILENTLY, which is what this
+    REPLACING IT WITH A LITERAL WOULD BREAK THAT LINK SILENTLY, which is what this
     notices. The same shape as
     `test_brand_of_the_aggressor_nova_radius_is_still_a_derivation` above.
     """
     text = EFFECTS_HEADER.read_text(encoding="utf-8")
 
     derivations = {
-        "NecroticGroundPatchRadiusCm": "InfernalRainRadiusCm",
-        "NecroticGroundFirstPatchWithinCm": "InfernalRainFallsWithinCm",
         "NecroticGroundPercentPerSecond": "SingularityWellsPercentPerSecond",
     }
     lost = [f"{name} is no longer declared as {source}"
@@ -2516,8 +2509,8 @@ def test_demon_prince_row_states_no_number_of_its_own():
 
     assert "%" not in words, words
     assert not [c for c in words if c.isdigit()], (
-        "The Demon Prince row now states a number. Check DemonPrinceChancePercent, "
-        "DemonPrincesPerFloor and DemonPrinceRung against it and update "
+        "The Demon Prince row now states a number. Check DemonPrinceChancePercent "
+        "and DemonPrinceRung against it, and the absence of a ceiling a floor, and update "
         "docs/DECISIONS.md. " + words)
 
 
@@ -2550,21 +2543,60 @@ def test_demon_prince_row_still_says_a_kill_you_made_brings_one_from_the_corpse(
         "creature died on because it did. " + words)
 
 
-def test_demon_princes_chance_is_its_own_number_and_not_another_rules():
-    """The chance is a judgement of its own, deliberately not bound to a neighbour.
+def test_demon_princes_chance_is_five_and_there_is_no_ceiling_a_floor():
+    """The chance is a judgement of its own, five, and a floor may have any number of princes.
 
-    TEN IS THE HOUSE FIGURE for a chance on a death or a hit, and this row starts from it.
-    Binding it to another rule's constant would say the two must move together, which the
-    ruling did not say. Royal Guard's fifty is not a precedent either: that row states its
-    own figure and this one does not.
+    ISSUE #3027, THE COORDINATING SESSION'S RULING OF 2026-12-02 on the owner's "Not sure why
+    there would only be one of them popping out but it should be more. Like the dead rising
+    chance.": no ceiling a floor, as Dead Rising has none, and the chance down from the house
+    figure of ten to five, a play-test figure. Its own number, not bound to a neighbour's
+    constant, which would say the two must move together.
     """
     text = EFFECTS_HEADER.read_text(encoding="utf-8")
 
-    assert re.search(r"\bDemonPrinceChancePercent\s*=\s*\d+(?:\.\d+)?f\s*;", text), (
-        "DemonPrinceChancePercent is no longer a number of its own. If it is now another "
-        "rule's figure, say why in docs/DECISIONS.md.")
-    assert re.search(r"\bDemonPrincesPerFloor\s*=\s*\d+\s*;", text), (
-        "DemonPrincesPerFloor is no longer a number of its own.")
+    assert re.search(r"\bDemonPrinceChancePercent\s*=\s*5\.0f\s*;", text), (
+        "DemonPrinceChancePercent is no longer 5. The figure is a play-test judgement of "
+        "2026-12-02 (issue #3027); if it moved on purpose, say so in docs/DECISIONS.md.")
+    assert "DemonPrincesPerFloor" not in text, (
+        "A ceiling a floor is back in CataclysmDungeonModifierEffects.h. The ruling of "
+        "2026-12-02 (issue #3027) removed it, on the owner's \"it should be more\".")
+
+
+GAME_MODE_SOURCE = EFFECTS_DIR / "CataclysmDungeonGameMode.cpp"
+
+
+def _body_of(source: str, signature: str) -> str:
+    """The text of one function in `source`, from its signature to the next top-level brace."""
+    start = source.index(signature)
+    end = source.index("\n}\n", start)
+    return source[start:end]
+
+
+def test_a_risen_prince_is_marked_and_its_own_death_brings_none():
+    """The listener marks what rises and refuses a marked creature's death.
+
+    WITH NO CEILING, THE MARK IS WHAT STOPS A CHAIN: a prince's death would otherwise roll
+    again, as Dead Rising's risen do not. The mark is also what puts "Demon Prince" under the
+    bar. The Unreal tests `APrincesOwnDeathBringsNoPrince` and
+    `SlayingACreatureBringsAPrinceOfItsOwnKindAtHerald` hold the behaviour; this holds that
+    the listener still reads and writes the mark, so a reader sees where.
+    """
+    body = _body_of(GAME_MODE_SOURCE.read_text(encoding="utf-8").replace("\r\n", "\n"),
+                    "void ACataclysmDungeonGameMode::NoteDeathForDemonPrince(")
+
+    assert re.search(r"if \(Slain->bIsADemonPrince\)\s*\{\s*return;", body), (
+        "NoteDeathForDemonPrince no longer refuses a prince's own death.")
+    assert "Risen->bIsADemonPrince = true;" in body, (
+        "NoteDeathForDemonPrince no longer marks the creature that rose.")
+    assert "DemonPrincesRisen" in body
+
+
+def test_the_floor_panel_says_how_many_princes_have_risen_and_no_ceiling():
+    """"princes: N risen", with no "of": the owner read "prince 1 of 1" as a rule that brings one."""
+    source = GAME_MODE_SOURCE.read_text(encoding="utf-8")
+
+    assert 'TEXT("princes: %d risen"), DemonPrincesRisen' in source
+    assert "prince %d of %d" not in source
 
 
 def test_demon_princes_rung_is_the_shared_ceiling_and_not_a_third_number():
@@ -4810,15 +4842,17 @@ def test_warzone_control_points_row_still_captures_holds_and_names_what_is_not_b
 def test_demonic_guide_row_still_chains_the_player_to_a_guide():
     """The phrases the rule's readings rest on.
 
-    "Player's are chained to a demonic guide. Straying too far from their guide will cause the player to take
-    increased damage." A DEMONIC GUIDE is the Imp the rule raises; CHAINED is the zone drawn around it; STRAYING TOO
-    FAR is the distance past the chain; INCREASED DAMAGE is the damage taken. If any of them changes, the reading
-    must be revisited.
+    "Players are chained to a demonic guide that walks to the exit. Straying too far from it, more than 12 meters,
+    makes them take increased damage and lose 2% of their maximum health every second." A DEMONIC GUIDE is the Imp the
+    rule raises; CHAINED is the distance it is measured from; STRAYING TOO FAR is the distance past the chain;
+    INCREASED DAMAGE is the damage taken; and the MAXIMUM HEALTH EVERY SECOND is the drain the owner ruled on
+    2026-12-02. If any of them changes, the reading must be revisited.
     """
     words = flat(rows()["Demonic_Demonic_Guide"]["Description"])
     lower = words.lower()
 
-    for phrase in ("chained to a demonic guide", "straying too far", "take increased damage"):
+    for phrase in ("chained to a demonic guide", "straying too far", "take increased damage",
+                   "of their maximum health every second"):
         assert phrase in lower, (
             f"Demonic_Demonic_Guide no longer says {phrase.upper()!r}. A reading of the rule rests on it; see "
             "DemonicGuideKey in CataclysmDungeonModifierEffects.h. " + words)
@@ -5257,3 +5291,76 @@ def test_echo_chamber_row_still_says_a_copy_in_a_random_direction_that_can_also_
         assert phrase in lower, (
             f"Chaos_Echo_Chamber no longer says {phrase.upper()!r}. A reading of the rule rests on it; see "
             "EchoChamberKey in CataclysmDungeonModifierEffects.h. " + words)
+
+
+def _code_of(body: str) -> str:
+    """`body` without its line comments, so a name only a comment carries is not read as code."""
+    return "\n".join(line for line in body.splitlines() if not line.strip().startswith("//"))
+
+
+def test_necrotic_ground_places_no_patch_and_heals_no_creature_that_cannot_move():
+    """The fog is the whole floor, and a creature that cannot move is still not healed by it.
+
+    ISSUE #3026, THE OWNER: "The entire floor should be covered in a necrotic fog, not some
+    random spots here and there at the start." So the step places no ground zone and draws
+    one height fog, and it heals every creature on the player's other side but one that
+    cannot move: issue #2334's rule, kept, because nobody can lead such a creature out of a
+    fog that covers everything. The Unreal tests
+    `TheWholeFloorIsOneFogTheFloorOwnsFromItsFirstBeatAndAFloorWithoutTheRowHasNone` and
+    `NecroticGroundsFogHealsNoCreatureThatCannotMoveAndEveryOneThatWalks` act on it; this
+    is the check that runs without the editor. Comments are left out of what it reads.
+    """
+    source = GAME_MODE_SOURCE.read_text(encoding="utf-8")
+    code = _code_of(_body_of(source, "void ACataclysmDungeonGameMode::StepNecroticGround("))
+
+    assert "SpawnForTheFloor" not in code, (
+        "StepNecroticGround places a ground zone again. Since issue #3026 the fog is the "
+        "whole floor, drawn as one height fog, and not patches.")
+    assert "NewObject<UExponentialHeightFogComponent>" in code, (
+        "StepNecroticGround no longer draws its height fog. Issue #3026.")
+    assert "CreatureCannotMove(Creature)" in code, (
+        "StepNecroticGround no longer asks whether a creature can move before healing it. "
+        "Issue #2334: a creature that cannot move is not healed by a fog nobody can lead it "
+        "out of.")
+
+
+def test_the_floor_panel_says_what_the_necrotic_fog_does_and_counts_no_patch():
+    """The panel's words for the fog, and no count of patches. Issue #3026.
+
+    "N of 12" counted patches; the fog is the whole floor, so the line says what it does to
+    each side, with the figures read from the rule library. The Unreal test
+    `TheWholeFloorIsOneFogTheFloorOwnsFromItsFirstBeatAndAFloorWithoutTheRowHasNone`
+    compares the line the game builds; this holds its words.
+    """
+    source = GAME_MODE_SOURCE.read_text(encoding="utf-8")
+    words = ('TEXT("Necrotic fog: your healing -%g%%, you take %g%% of max health a second; '
+             'enemies regain %g%% a second")')
+
+    assert words in _code_of(source), (
+        "The floor panel's line for Necrotic Ground is not " + words + ". Issue #3026.")
+    assert "NecroticGroundMostPatches" not in source, (
+        "CataclysmDungeonGameMode.cpp names NecroticGroundMostPatches again; the fog has no "
+        "patches since issue #3026.")
+
+
+def test_the_necrotic_fog_goes_with_the_floor_with_or_without_a_player():
+    """The floor's reset destroys the fog before it asks whether a player stands. Issue #3026.
+
+    A Horde wave's next floor shares the arena, so a fog left standing would cover a floor
+    whose rules do not hold it. The zones the rules placed go at the top of the same
+    function for the same reason (issue #1925), with or without a player, and the fog goes
+    beside them.
+    """
+    source = GAME_MODE_SOURCE.read_text(encoding="utf-8")
+    code = _code_of(_body_of(source, "void ACataclysmDungeonGameMode::ApplyFloorRulesToPlayer()"))
+
+    destroyed = code.find("NecroticGroundFog->DestroyComponent();")
+    asks_for_a_player = code.find("if (ACataclysmPlayerCharacter* Player")
+    assert destroyed != -1, (
+        "ApplyFloorRulesToPlayer no longer destroys Necrotic Ground's fog, so it would stay on "
+        "the next floor. Issue #3026.")
+    assert asks_for_a_player != -1, (
+        "ApplyFloorRulesToPlayer no longer asks whether a player stands; re-read this check.")
+    assert destroyed < asks_for_a_player, (
+        "ApplyFloorRulesToPlayer destroys Necrotic Ground's fog only once a player stands; it "
+        "must go with or without one, beside the rules' zones. Issue #3026.")

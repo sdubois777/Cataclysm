@@ -59,6 +59,38 @@ public:
 	virtual void PreAttributeChange(const FGameplayAttribute& Attribute, float& NewValue) override;
 	virtual void PostGameplayEffectExecute(const FGameplayEffectModCallbackData& Data) override;
 
+	/**
+	 * THE FERVOUR LOG: ONE LINE FOR EVERY CHANGE TO A PLAYER'S POOL. The Saboteur rework, slice (a), 2026-12-02, on the
+	 * project owner's request after the playtest of that day, so the next playtest measures the economy:
+	 *
+	 *     FERVOUR <source>: <old> -> <new> (<change>), reserved <R>, max <M>
+	 *
+	 * `<source>` is the name an `FCataclysmFervourSource` set for the change under way, and `unnamed` when none did, so
+	 * a path that names nothing shows in the log rather than hiding. `<M>` is the class line's maximum with its rows
+	 * (`UCataclysmAbilitySystemComponent::MaximumClassResource`), and `<R>` what the player's followers hold back of it.
+	 * A source named as PER SECOND is summed instead and written once a second, as
+	 *
+	 *     FERVOUR <source> over <T> s: <sum> in all, now <new>, reserved <R>, max <M>
+	 *
+	 * so the log stays readable at sixty frames a second. A change that is not per second writes what is waiting first,
+	 * so the lines keep their order. A sum still waiting when the per-second changes stop is written with the next change
+	 * to the pool, and not before: nothing runs on a timer for it.
+	 *
+	 * A PLAYER'S POOL ONLY: the ability system's owner is a player state. A creature wearing a player's build (the
+	 * Consumption Double, a Corrupted Stalker) has its own ability system and is not logged.
+	 */
+	virtual void PostAttributeChange(const FGameplayAttribute& Attribute, float OldValue, float NewValue) override;
+
+	/**
+	 * `FERVOUR RESERVE <kind> <+/-amount>: reserved <R> of <M>`, for a player commander: a follower's reserve held
+	 * (`UCataclysmCommand::HoldReserve`) or released (`ACataclysmCharacterBase::EndPlay`). `ReservedAfter` is what the
+	 * commander's followers hold back once this change is counted. Nothing for a commander that is not a player.
+	 */
+	static void LogReserve(const AActor* Commander, const FString& Kind, float Change, float ReservedAfter);
+
+	/** The source named for the change under way, or null when none is. For the Fervour log's tests. */
+	const TCHAR* FervourSourceNow() const { return FervourSource; }
+
 	UPROPERTY(BlueprintReadOnly, Category = "Class Resource", ReplicatedUsing = OnRep_ClassResource)
 	FGameplayAttributeData ClassResource;
 	ATTRIBUTE_ACCESSORS(UCataclysmClassResourceAttributeSet, ClassResource)
@@ -814,4 +846,38 @@ protected:
 	UFUNCTION() void OnRep_FervourOnMinionDeath(const FGameplayAttributeData& OldValue);
 	UFUNCTION() void OnRep_CarnageFromDamageTaken(const FGameplayAttributeData& OldValue);
 	UFUNCTION() void OnRep_CarnageHasNoMaximum(const FGameplayAttributeData& OldValue);
+
+private:
+	friend struct FCataclysmFervourSource;
+
+	/** Writes every per-second sum waiting, and empties them. */
+	void FlushFervourSums(double Now, float Held);
+
+	/** Set by `FCataclysmFervourSource` for the length of a change; mutable because the guard is given a const set. */
+	mutable const TCHAR* FervourSource = nullptr;
+	mutable bool bFervourSourcePerSecond = false;
+
+	/** The per-second changes summed by source since `FervourSumsSince`, in world seconds; below nought when none are. */
+	TMap<FString, float> FervourSums;
+	double FervourSumsSince = -1.0;
+};
+
+/**
+ * NAMES THE SOURCE OF EVERY CHANGE TO THE POOL MADE WHILE IT LIVES, for the Fervour log
+ * (`UCataclysmClassResourceAttributeSet::PostAttributeChange`). The Saboteur rework, slice (a), 2026-12-02.
+ *
+ * THE OUTERMOST NAME WINS: a guard made while another is alive names nothing, so `RaisePool` called from a source that
+ * names itself keeps the caller's name, and names itself only for a caller that names nothing. A guard for an ability
+ * system with no class resource set does nothing. `tools/tests/test_fervour_log_sources.py` fails on a function that
+ * writes the pool and makes no guard.
+ */
+struct CATACLYSM_API FCataclysmFervourSource
+{
+	FCataclysmFervourSource(const UAbilitySystemComponent* AbilitySystem, const TCHAR* Name, bool bPerSecond = false);
+	~FCataclysmFervourSource();
+	FCataclysmFervourSource(const FCataclysmFervourSource&) = delete;
+	FCataclysmFervourSource& operator=(const FCataclysmFervourSource&) = delete;
+
+private:
+	const UCataclysmClassResourceAttributeSet* Named = nullptr;
 };

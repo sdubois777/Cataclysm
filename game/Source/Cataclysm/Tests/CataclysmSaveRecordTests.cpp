@@ -234,7 +234,7 @@ namespace CataclysmSaveRecordTest
 			// hold Imperial Prowess's extra option (slice 8). The older files were deleted with
 			// the save migrations on 2026-11-27 (issue #2928 slice 12).
 			{ UCataclysmCharacterSave::StaticClass(), TEXT("Character_v18.json") },
-			{ UCataclysmRunSave::StaticClass(),       TEXT("Run_v22.json") },
+			{ UCataclysmRunSave::StaticClass(),       TEXT("Run_v23.json") },
 		};
 	}
 }
@@ -863,7 +863,7 @@ bool FCataclysmSaveRunFixtureKeepsTheFloor::RunTest(const FString&)
 {
 	FString Text;
 	FString Reason;
-	if (!CataclysmSaveFixtures::Read(TEXT("Run_v22.json"), Text, Reason))
+	if (!CataclysmSaveFixtures::Read(TEXT("Run_v23.json"), Text, Reason))
 	{
 		AddError(Reason);
 		return false;
@@ -876,7 +876,7 @@ bool FCataclysmSaveRunFixtureKeepsTheFloor::RunTest(const FString&)
 
 	if (Read == nullptr)
 	{
-		AddError(FString::Printf(TEXT("Run_v22.json would not load: %s -- %s"),
+		AddError(FString::Printf(TEXT("Run_v23.json would not load: %s -- %s"),
 			FCataclysmSaveStorage::Describe(Result), *Message));
 		return false;
 	}
@@ -970,7 +970,7 @@ bool FCataclysmSaveRunFileWithoutThePartOfADay::RunTest(const FString&)
 {
 	FString Text;
 	FString Reason;
-	if (!CataclysmSaveFixtures::Read(TEXT("Run_v22.json"), Text, Reason))
+	if (!CataclysmSaveFixtures::Read(TEXT("Run_v23.json"), Text, Reason))
 	{
 		AddError(Reason);
 		return false;
@@ -992,7 +992,7 @@ bool FCataclysmSaveRunFileWithoutThePartOfADay::RunTest(const FString&)
 	}
 	else
 	{
-		AddError(TEXT("Run_v22.json no longer carries a PartialDay line to "
+		AddError(TEXT("Run_v23.json no longer carries a PartialDay line to "
 					  "remove, so this test would prove nothing. If the field "
 					  "was renamed, rename it here."));
 		return false;
@@ -1054,7 +1054,7 @@ bool FCataclysmSaveRunFixtureKeepsTheSchedule::RunTest(const FString&)
 {
 	FString Text;
 	FString Reason;
-	if (!CataclysmSaveFixtures::Read(TEXT("Run_v22.json"), Text, Reason))
+	if (!CataclysmSaveFixtures::Read(TEXT("Run_v23.json"), Text, Reason))
 	{
 		AddError(Reason);
 		return false;
@@ -1068,7 +1068,7 @@ bool FCataclysmSaveRunFixtureKeepsTheSchedule::RunTest(const FString&)
 
 	if (Read == nullptr)
 	{
-		AddError(FString::Printf(TEXT("Run_v22.json would not load: %s -- %s"),
+		AddError(FString::Printf(TEXT("Run_v23.json would not load: %s -- %s"),
 			FCataclysmSaveStorage::Describe(Result), *Message));
 		return false;
 	}
@@ -1129,7 +1129,7 @@ bool FCataclysmSaveRunFileWithoutTheSchedule::RunTest(const FString&)
 {
 	FString Text;
 	FString Reason;
-	if (!CataclysmSaveFixtures::Read(TEXT("Run_v22.json"), Text, Reason))
+	if (!CataclysmSaveFixtures::Read(TEXT("Run_v23.json"), Text, Reason))
 	{
 		AddError(Reason);
 		return false;
@@ -1168,7 +1168,7 @@ bool FCataclysmSaveRunFileWithoutTheSchedule::RunTest(const FString&)
 		if (!bRemoved)
 		{
 			AddError(FString::Printf(
-				TEXT("Run_v22.json no longer carries the line `%s`, so this test "
+				TEXT("Run_v23.json no longer carries the line `%s`, so this test "
 					 "would prove nothing. If the field was renamed or its value "
 					 "changed, change it here too."), *Line));
 			return false;
@@ -1402,7 +1402,7 @@ bool FCataclysmSaveRunFixtureKeepsTheDarkFloor::RunTest(const FString&)
 {
 	FString Text;
 	FString Reason;
-	if (!CataclysmSaveFixtures::Read(TEXT("Run_v22.json"), Text, Reason))
+	if (!CataclysmSaveFixtures::Read(TEXT("Run_v23.json"), Text, Reason))
 	{
 		AddError(Reason);
 		return false;
@@ -1415,7 +1415,7 @@ bool FCataclysmSaveRunFixtureKeepsTheDarkFloor::RunTest(const FString&)
 										GetTransientPackage(), Result, Message));
 	if (Read == nullptr)
 	{
-		AddError(FString::Printf(TEXT("Run_v22.json would not load: %s -- %s"),
+		AddError(FString::Printf(TEXT("Run_v23.json would not load: %s -- %s"),
 			FCataclysmSaveStorage::Describe(Result), *Message));
 		return false;
 	}
@@ -1442,7 +1442,7 @@ bool FCataclysmSaveRunFileWithoutTheDarkFloor::RunTest(const FString&)
 {
 	FString Text;
 	FString Reason;
-	if (!CataclysmSaveFixtures::Read(TEXT("Run_v22.json"), Text, Reason))
+	if (!CataclysmSaveFixtures::Read(TEXT("Run_v23.json"), Text, Reason))
 	{
 		AddError(Reason);
 		return false;
@@ -1464,7 +1464,7 @@ bool FCataclysmSaveRunFileWithoutTheDarkFloor::RunTest(const FString&)
 	}
 	else
 	{
-		AddError(TEXT("Run_v22.json no longer carries the two dark floor lines to remove, so this test would prove "
+		AddError(TEXT("Run_v23.json no longer carries the two dark floor lines to remove, so this test would prove "
 					  "nothing. If a field was renamed, rename it here."));
 		return false;
 	}

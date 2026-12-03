@@ -19,7 +19,12 @@ sys.path.insert(0, str(REPO_ROOT / "tools"))
 
 import reapply_war_saboteur_rows_workbook as rows  # noqa: E402
 
-WORKBOOK = REPO_ROOT / "docs" / "All_Things_Cataclysm.xlsx"
+sys.path.insert(0, str(REPO_ROOT / "tools" / "tests"))
+import without_the_saboteur_rework  # noqa: E402
+
+#: WITH THE SABOTEUR REWORK OF 2026-12-02 TAKEN OUT, which rewrote cells this script wrote.
+#: `without_the_saboteur_rework.py` says why.
+WORKBOOK = without_the_saboteur_rework.workbook()
 #: 26 until the C1 plan's slice of 2026-11-25 took over Hair Trigger's, Hair Wire's and Minefield's rows
 #: (`tools/reapply_war_saboteur_trap_timing_workbook.py`), and 23 until the C5 plan's took over Calculated's
 #: (`tools/reapply_war_saboteur_thin_air_workbook.py`), and 22 until window death3-w1's second pass took over Slippery's
@@ -93,7 +98,10 @@ def test_the_generated_csv_holds_the_rows():
         for row in wanted:
             key = (node, row.stat or "", float(row.value), row.tags or "", row.cond or "", row.scale or "",
                    float(row.min_points or 0), float(row.per_point_from or 0), row.action or "")
-            assert written.count(key) == 1, key
+            # A ROW THE SABOTEUR REWORK OF 2026-12-02 REWROTE IS GONE FROM THE TABLE, and that is held rather than
+            # skipped: Tinkerer's `minion_duration`.
+            replaced = (node, row.stat or "", "") in without_the_saboteur_rework.REPLACED
+            assert written.count(key) == (0 if replaced else 1), key
 
 
 def _workbook_without_the_rows(tmp_path) -> pathlib.Path:

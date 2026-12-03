@@ -13,6 +13,7 @@ import json
 import pathlib
 import shutil
 import sys
+import tempfile
 
 import openpyxl
 import pytest
@@ -23,8 +24,18 @@ sys.path.insert(0, str(REPO_ROOT / "tools"))
 import apply_war_vow_sentences_2026_11_25 as sentences  # noqa: E402
 import reapply_war_vows_v1_workbook as rows  # noqa: E402
 
+sys.path.insert(0, str(REPO_ROOT / "tools" / "tests"))
+import without_the_saboteur_rework  # noqa: E402
+
 WORKBOOK = REPO_ROOT / "docs" / "All_Things_Cataclysm.xlsx"
-DOCS = REPO_ROOT / "docs"
+#: THE TREE FILES AS THIS SCRIPT LEFT THEM: Berserker's and Bulwark's from `docs/`, and the Saboteur's with the
+#: Saboteur rework of 2026-12-02 taken out, which rewrote Scrap Mines' sentence after this script wrote it.
+#: `without_the_saboteur_rework.py` says why.
+DOCS = pathlib.Path(tempfile.mkdtemp(prefix="war_vows_v1_trees_"))
+for _tree in ("Berserker", "Bulwark"):
+    shutil.copy(REPO_ROOT / "docs" / f"{_tree}_Class_Tree_Final.json", DOCS / f"{_tree}_Class_Tree_Final.json")
+shutil.copy(without_the_saboteur_rework.docs() / "Saboteur_Class_Tree_Final.json",
+            DOCS / "Saboteur_Class_Tree_Final.json")
 #: 9 until the second slice, V2a, took over Unstoppable's two rows and Ragnarok's drain row the same day
 #: (`tools/reapply_war_vows_v2a_workbook.py`, whose tests now hold Unstoppable's conditions).
 #: 6 until the third slice, V3a, took over Eternal Hunger's leech row and Wrath Incarnate's armour row the same day

@@ -35,7 +35,8 @@ WEAPON_SKILLS = REPO_ROOT / "game" / "Data" / "WeaponSkills.csv"
 
 CAVALRY_CHARGE = "Mode=Charge; Range=8; Radius=1.5; MaxTargets=1; ForcedMovement=Drag; SetsOffTrapsWithin=3"
 HAYMAKER = "Radius=2.5; Angle=60; MaxTargets=1; Knockback=4; WallImpactPercent=100"
-SUNDERING_THROW = ("Range=12; Radius=1.5; Pierce=99; Speed=1800; GroundRadius=2; GroundDuration=5; GroundPercent=20; "
+SUNDERING_THROW = ("Range=12; Radius=1.5; Pierce=99; Speed=1800; LandsAtAim=1; GroundRadius=2; GroundDuration=5; "
+                   "GroundPercent=20; "
                    "GroundAilment=Bleed; DisarmsUntilRecalled=1")
 
 #: (row name, skill name, shape, cell, the constant in the Unreal tests that holds the cell)

@@ -27,6 +27,7 @@ sys.path.insert(0, str(REPO_ROOT / "sim"))
 
 import generate_datatables as gen  # noqa: E402
 import reapply_war_skills_workbook as war  # noqa: E402
+import reapply_saboteur_rework_workbook as saboteur  # noqa: E402
 from cataclysm_sim import enemy_abilities  # noqa: E402
 
 WHERE = "Weapon Skills row (War W8)"
@@ -42,11 +43,14 @@ PROXIMITY_MINE = "PlacesTrap=1; ArmingSeconds=0.5; Radius=3; Angle=360; Ailment=
 SNARE_LINE = ("PlacesTrap=1; TriggerRadius=4; Radius=4; Angle=360; MaxTargets=1; ForcedMovement=Pull,Pin; "
               "ForcedMovementDuration=3; Ailment=Bleed")
 IMPALER = "PlacesTrap=1; TriggerRadius=1.5; Radius=2; Angle=360; ForcedMovement=Pin; ForcedMovementDuration=2"
+#: The two sentences as ruled in slice WS3, with the word "physical" dropped since by issue #3042 (the coordinating
+#: session's ruling of 2026-12-02, which reopens these two rulings for that word only): the game has no physical damage
+#: type.
 SNARE_LINE_SENTENCE = ("Lay a whip trap on the ground. When an enemy comes within 4 meters, the whip lashes out, drags it "
-                       "back to the trap and holds it there for 3 seconds, dealing a burst of physical damage and applying "
+                       "back to the trap and holds it there for 3 seconds, dealing a burst of damage and applying "
                        "bleed.")
 IMPALER_SENTENCE = ("Drive your spear into the ground with force, creating a spike trap. When an enemy walks over it, "
-                    "spikes erupt in a 2 meter circle, dealing heavy physical damage to every enemy in it and pinning "
+                    "spikes erupt in a 2 meter circle, dealing heavy damage to every enemy in it and pinning "
                     "them in place for 2 seconds.")
 #: Snare Line's Tags cell in the workbook before the ruling, and what the ruling makes it: `Type.Deployable` replaced by
 #: `Type.Trap` in its place, nothing else. The generated table adds the slot tag at the end.
@@ -221,14 +225,20 @@ def test_the_reapply_script_writes_the_five_rows_whole():
 def test_the_two_ruled_rows_carry_their_shape_and_sentence_verbatim(row_name, skill, cell, sentence):
     row = generated_rows()[row_name]
     assert (row["SkillName"], row["Shape"], row["ShapeParams"]) == (skill, "Strike", cell)
-    assert row["SkillDescription"] == sentence
+    # AND THE SABOTEUR REWORK'S CLAUSE AFTER IT, the coordinating session's ruling of 2026-12-02 for the five trap skills,
+    # written by `tools/reapply_saboteur_rework_workbook.py`: the ruled sentence is otherwise unchanged.
+    assert row["SkillDescription"] == sentence + saboteur.TRAP_RESERVE_CLAUSE
 
 
 def test_the_reapply_script_writes_the_two_ruled_sentences_and_replaces_the_old_cells():
     by_place = {(row.weapon, row.slot): row for row in war.ROWS}
     snare, impaler = by_place[("Whip", "Special")], by_place[("Spear", "Heavy")]
-    assert snare.reword is not None and snare.reword[1] == SNARE_LINE_SENTENCE
-    assert impaler.reword is not None and impaler.reword[1] == IMPALER_SENTENCE
+    # THE WS3 RECORD KEEPS THE SENTENCE AS RULED, "physical" included; the script then drops that word (issue #3042,
+    # `PHYSICAL_DROPPED`), and what it writes is the pinned sentence.
+    assert snare.reword is not None
+    assert snare.reword[1].replace(*war.PHYSICAL_DROPPED[("Whip", "Special")]) == SNARE_LINE_SENTENCE
+    assert impaler.reword is not None
+    assert impaler.reword[1].replace(*war.PHYSICAL_DROPPED[("Spear", "Heavy")]) == IMPALER_SENTENCE
     # WHAT AN EARLIER RUN WROTE, which is all the script will overwrite in their Shape Params cells.
     assert snare.replaces == ("PlacesTrap=1; TriggerRadius=1.5; Radius=1; Angle=360; MaxTargets=1; ForcedMovement=Pin; "
                               "ForcedMovementDuration=3; Ailment=Bleed")

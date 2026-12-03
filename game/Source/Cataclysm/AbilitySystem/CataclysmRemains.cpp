@@ -1,6 +1,8 @@
 // Copyright Stephen Dubois. All Rights Reserved.
 
 #include "AbilitySystem/CataclysmRemains.h"
+// For `DrawWhole`, which every mesh drawn with the marker material needs. 2026-12-02.
+#include "AbilitySystem/CataclysmTelegraphMarker.h"
 
 #include "AbilitySystem/CataclysmAbilitySystemComponent.h"
 #include "AbilitySystem/CataclysmAilments.h"
@@ -186,6 +188,9 @@ void ACataclysmRemainsMarker::ShowDisc(float FloorBelowCm)
 		{
 			Paint->SetVectorParameterValue(RemainsDiscColourParameter, NameColour());
 			Paint->SetScalarParameterValue(RemainsDiscOpacityParameter, 1.0f);
+			// DRAWN WHOLE, 2026-12-02: told only a colour and an opacity, the marker material's band test draws the disc
+			// fully transparent once the world clock passes a ten-thousandth of a second. See `DrawWhole`.
+			ACataclysmTelegraphMarker::DrawWhole(Paint);
 		}
 	}
 }

@@ -445,7 +445,31 @@ void ACataclysmTelegraphMarker::ApplyRingShapes(UMaterialInstanceDynamic* Band,
 	// A LANE'S BANDS ARE RECTANGLES and the material measures distance
 	// radially, so hollowing one out would cut an oval from a rectangle. Lanes
 	// keep the stacked discs they have always had; issue #553 covers it.
-	if (!Band || IsLane() || BandRadiusCm <= 0.0f || WidthCm <= 0.0f)
+	if (IsLane())
+	{
+		return;
+	}
+	DrawAsRing(Band, BandRadiusCm, WidthCm);
+}
+
+void ACataclysmTelegraphMarker::DrawWhole(UMaterialInstanceDynamic* Paint)
+{
+	if (!Paint)
+	{
+		return;
+	}
+	// NO SWEEP: `Where` is nought everywhere. PROGRESS PINNED AT 1, as a ring's is, so the answer does not depend on
+	// the clock. AND A BAND OF 2, so `Progress - SweepBand` is -1 and every pixel passes `Where >= Progress - SweepBand`.
+	Paint->SetVectorParameterValue(TelegraphSweepOriginParameter, FLinearColor(FVector::ZeroVector));
+	Paint->SetVectorParameterValue(TelegraphSweepScaleParameter, FLinearColor(FVector::ZeroVector));
+	Paint->SetScalarParameterValue(TelegraphSweepStartParameter, -1.0f);
+	Paint->SetScalarParameterValue(TelegraphSweepDurationParameter, 0.0001f);
+	Paint->SetScalarParameterValue(TelegraphSweepBandParameter, 2.0f);
+}
+
+void ACataclysmTelegraphMarker::DrawAsRing(UMaterialInstanceDynamic* Band, float BandRadiusCm, float WidthCm)
+{
+	if (!Band || BandRadiusCm <= 0.0f || WidthCm <= 0.0f)
 	{
 		return;
 	}

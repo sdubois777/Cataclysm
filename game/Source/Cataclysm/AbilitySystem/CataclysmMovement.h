@@ -82,6 +82,9 @@ public:
 	 * compare against yet, so it reports standing still, which also starts the
 	 * clock: a character that never moves then reads a real number of seconds
 	 * rather than "never".
+	 *
+	 * AND IT GIVES THE SAME PLACE TO `UCataclysmAbilitySystemComponent::NoteTravelSampleAt`, the travel speed the
+	 * minion leash reads (issue #3039), which counts a relocation as ground covered where the walk does not.
 	 */
 	static void SampleStep(ACataclysmCharacterBase* Character);
 

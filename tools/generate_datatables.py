@@ -408,9 +408,12 @@ SHAPE_RIDERS = {
                        "REFUND_TARGETS. What triggers it is the row's Trigger "
                        "tag",
     "Untargetable": "1 if the caster cannot be hit while the skill runs",
-    "PassesThroughEnemies": "1 if a walked charge passes through enemy bodies "
-                            "for its walk, as Hollow Step's "
+    "PassesThroughEnemies": "1 if a charge passes through enemy bodies "
+                            "for its move, as Hollow Step's "
                             "movement_passes_through_enemies makes it",
+    "LandsAtAim": "1 if a projectile that flies straight still ends at the "
+                  "point it was aimed at, as a placed area does, rather than "
+                  "flying its whole range along the aim",
 
     # --- Added 2026-11-17 for the Corrupted Stalker's kits, issue #2580 -----
     #
@@ -968,7 +971,13 @@ SHAPE_PARAMS = {
                    # channel, the caster held still while the use waits out
                    # its `CastDelay` (the WS4 plan's P21)
                    # (`check_war_skill_keys_ws4d`).
-                   "HoldsDuringDelay"},
+                   "HoldsDuringDelay",
+                   # THE OWNER'S RULING OF 2026-12-02: a straight-flying
+                   # projectile flies its whole range along the aim, and a
+                   # placed area still lands at the cursor. The five rows whose
+                   # sentences send them to a point state this
+                   # (`check_a_shot_that_lands_at_its_aim`).
+                   "LandsAtAim"},
     # `Interval` JOINED ON 2026-09-02 WITH THE SPEAR'S HELD FAST, whose
     # sentence has a per-second half: "any pinned enemy within 12 meters is
     # set alight again each second it is held". Until then a self buff was
@@ -1138,9 +1147,15 @@ SHAPE_PARAMS = {
     # the enemies around it too". What the row places widens its placer's
     # Siphon (`FCataclysmSiphon::Step`); `check_siphons_around` refuses it on
     # a row that places nothing.
+    #
+    # `TrapFervourReserve` JOINED ON 2026-12-02, the Saboteur rework's slice
+    # (a): what each TRAP a row places reserves, where `FervourReserve` is what
+    # each gadget reserves. Iron Fortress places both, and its ballistas stand
+    # until destroyed (20 each) while its spike traps keep a trap's life (5
+    # each), so one figure could no longer say both.
     "Deployable": {"Range", "Radius", "Count", "MaxActive", "Duration",
                    "Interval", "Minions", "HealthPercent", "FervourReserve",
-                   "Taunts", "SiphonsAround"},
+                   "TrapFervourReserve", "Taunts", "SiphonsAround"},
     "Aura": {"Radius", "Duration", "Interval"},
     # `KillFervour` JOINED ON 2026-11-24, slice DS3, N6: the Sword's Death
     # Warrant, "if it dies while the warrant holds, you gain 10 Fervour". A
@@ -1243,6 +1258,7 @@ def parse_shape_params(text: str, shape: str, where: str) -> dict[str, str]:
     check_a_self_buff_taunt(params, shape, where)
     check_a_row_trap(params, shape, where)
     check_a_left_trap_and_a_delay(params, shape, where)
+    check_a_shot_that_lands_at_its_aim(params, shape, where)
     check_war_skill_keys_ws4a(params, where)
     check_war_skill_keys_ws4b(params, shape, where)
     check_war_skill_keys_ws4c(params, where)
@@ -1501,6 +1517,33 @@ def check_a_row_trap(params: dict[str, str], shape: str, where: str) -> None:
             raise DataError(
                 f"{where}: a row that places a trap states {clash}={params[clash]}, "
                 f"which nothing holding the trap could carry out")
+
+
+def check_a_shot_that_lands_at_its_aim(params: dict[str, str], shape: str, where: str) -> None:
+    """Refuse `LandsAtAim=1` where the shot would end at its aim without it.
+
+    The owner's ruling of 2026-12-02: every straight-flying player projectile
+    flies its whole range along the aim, and lobbed shots, traps and placed
+    areas still land at the cursor. `FCataclysmSkillShapeParams::
+    FliesItsWholeRange` is the engine's reading of "straight-flying": a speed
+    above nought, no `Arc`, no `PlacesTrap`, no `CastDelay` and no
+    `ScatterRadius`. A row with any of those already ends at its aim, so the key
+    there would say nothing and is refused rather than left to mislead.
+    """
+    if not is_on(params, "LandsAtAim"):
+        return
+    straight = (shape == "Projectile"
+                and float(params.get("Speed", "0")) > 0.0
+                and float(params.get("Arc", "0")) <= 0.0
+                and not is_on(params, "PlacesTrap")
+                and float(params.get("CastDelay", "0")) <= 0.0
+                and float(params.get("ScatterRadius", "0")) <= 0.0)
+    if not straight:
+        raise DataError(
+            f"{where}: a {shape} states LandsAtAim={params['LandsAtAim']}, which "
+            f"only a projectile that flies straight reads (a Speed above "
+            f"nought, no Arc, no PlacesTrap, no CastDelay and no ScatterRadius). "
+            f"Anything else already ends where it was aimed")
 
 
 def check_a_left_trap_and_a_delay(params: dict[str, str], shape: str, where: str) -> None:
@@ -1790,8 +1833,10 @@ def check_a_bursting_wound_a_paid_hit_and_an_escape(params: dict[str, str], shap
     stating a `Duration`) -- and by nothing else, so on any other move or shape
     it would make its caster untouchable for no time at all. `PassesThroughEnemies=1`
     (the Death skills merge: Wraithwalk's "straight through anything in the
-    way") is read by a walked charge alone, which already strikes what it
-    walks into, so the key adds the passing and no blow.
+    way") is read by a charge, walked or instant, which already strikes the
+    line it crosses, so the key adds the passing and no blow. An instant charge
+    reads it since 2026-12-02 (Grapple, Reel, Retch Rush, Severing Rush: the
+    owner's "Grapple doesn't let you move past enemies").
     """
     if params.get("OnDeath") == "Burst":
         if not (params.get("Ailment") or "").strip():
@@ -1870,15 +1915,13 @@ def check_a_bursting_wound_a_paid_hit_and_an_escape(params: dict[str, str], shap
                 f"Duration) read, for as long as they run. Anything else would "
                 f"make its caster untouchable for no time at all")
     if is_on(params, "PassesThroughEnemies"):
-        walked = shape == "Movement" and params.get("Mode") == "Charge" and float(
-            params.get("Duration", "0")) > 0.0
-        if not walked:
+        charge = shape == "Movement" and params.get("Mode") == "Charge"
+        if not charge:
             raise DataError(
                 f"{where}: a {shape} states PassesThroughEnemies="
-                f"{params['PassesThroughEnemies']}, which only a walked charge "
-                f"(a Charge stating a Duration) reads. Another move would pass "
-                f"through enemies and also strike the line, which is Hollow "
-                f"Step's and not what this key says")
+                f"{params['PassesThroughEnemies']}, which only a charge reads. "
+                f"Another move would pass through enemies and also strike the "
+                f"line, which is Hollow Step's and not what this key says")
 
 
 def check_a_bursting_rift_and_a_buff_on_every_blow(params: dict[str, str],

@@ -23,6 +23,14 @@ const TCHAR* CataclysmDungeonCreatureName(ECataclysmDungeonCreature Creature)
 	}
 }
 
+int32 FCataclysmFloorPopulator::LeastCellsFromEntranceOn(ECataclysmFloorLayout Layout)
+{
+	// SEE THE HEADER. Issue #3020.
+	return Layout == ECataclysmFloorLayout::Arena
+		? FMath::RoundToInt(static_cast<float>(LeastCellsFromEntrance) * FCataclysmFloorGenerator::ArenaSideShare)
+		: LeastCellsFromEntrance;
+}
+
 ECataclysmDungeonCreature FCataclysmFloorPopulator::EscortFor(ECataclysmType Cataclysm)
 {
 	return Cataclysm == ECataclysmType::Death ? ECataclysmDungeonCreature::Lich : ECataclysmDungeonCreature::Succubus;
@@ -236,7 +244,25 @@ FCataclysmFloorPopulation FCataclysmFloorPopulator::Populate(
 		return Out;
 	}
 
-	const float Density = EnemiesPerWalkableCell * FMath::Max(0.0f, Scale);
+	// A HORDE WAVE KEEPS ITS SIZE IN THE SMALLER ARENA, issue #3020: an arena
+	// floor is about half the area of an ordinary one, so a wave placed on it
+	// asks for `FCataclysmFloorGenerator::ArenaWaveDensityMultiplier` times the
+	// ordinary density. A WAVE ON AN ARENA AND NOTHING ELSE, the coordinating
+	// session's ruling of 2026-12-02 (option C): in play an arena is only ever a
+	// Horde floor, whose wave walks in, so this is the whole of what play crowds.
+	// ANY WAVE, walking in or gathered, so a Horde wave and the same arena's
+	// gathered wave ask for the same count, which
+	// `Cataclysm.DungeonMode.AHordeWaveIsHalfWhatTheArenaWouldPlaceOtherwise`
+	// compares. An arena populated as separate encounters, which only the console
+	// and the tests make, is not crowded: with its pack spacing on it cannot hold
+	// twice the density (a copy of this function measured 120 of 120 such arenas
+	// short, the worst at 0.370). An ordinary floor is not crowded.
+	const float Crowding = (Plan.Layout == ECataclysmFloorLayout::Arena && Brief.bOneWave)
+		? FCataclysmFloorGenerator::ArenaWaveDensityMultiplier
+		: 1.0f;
+	// THE ENTRANCE KEEP-OUT FOR THIS LAYOUT: six cells on an arena, eight elsewhere. Issue #3020; see the header.
+	const int32 KeepOut = LeastCellsFromEntranceOn(Plan.Layout);
+	const float Density = EnemiesPerWalkableCell * FMath::Max(0.0f, Scale) * Crowding;
 	Out.Wanted = FMath::RoundToInt(static_cast<float>(Plan.FloorCount()) * Density);
 
 	// HOW FAR EVERY CELL IS FROM WHERE THE PLAYER ARRIVES, walked. It answers two
@@ -326,7 +352,7 @@ FCataclysmFloorPopulation FCataclysmFloorPopulator::Populate(
 	for (int32 Index = 0; Index < FromEntrance.Num(); ++Index)
 	{
 		if (FromEntrance[Index] != INDEX_NONE
-			&& FromEntrance[Index] >= LeastCellsFromEntrance)
+			&& FromEntrance[Index] >= KeepOut)
 		{
 			Candidates.Add(Index);
 		}
@@ -501,7 +527,7 @@ FCataclysmFloorPopulation FCataclysmFloorPopulator::Populate(
 
 		const TArray<TPair<int32, int32>> Nearby = CataclysmCellsNear(
 			FromSite, FromEntrance, Occupied,
-			MostCellsFromPackSite, LeastCellsFromEntrance);
+			MostCellsFromPackSite, KeepOut);
 
 		// FEWER CELLS THAN THE GROUP WANTS MEANS A SMALLER GROUP. It does not
 		// mean a creature standing in rock, and it does not mean the group is
@@ -573,5 +599,7 @@ FCataclysmFloorPopulation FCataclysmFloorPopulator::Populate(
 		}
 	}
 
+	// WHAT THE LOOP REACHED, NOT WHAT IT AIMED AT. Below `Out.Wanted` exactly when the loop ran out of candidates first.
+	Out.FullSize = Budget;
 	return Out;
 }

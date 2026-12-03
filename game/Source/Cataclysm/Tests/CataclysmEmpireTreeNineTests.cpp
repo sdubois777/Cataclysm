@@ -421,8 +421,8 @@ bool FCataclysmEmpireTreeRestoresCivicPrideTest::RunTest(const FString&)
 /**
  * Reinvestment's count (V2, V4, V5, V20): ONE 10,000 UPGRADE ADDS EXACTLY 10,000 AT TWO TIERS, the coordinating
  * session's test for V20. At difficulty tier 2, with 20,000 already counted and the node held, a purchase accepted adds
- * its price charged, 30,000, over tier 2's gold scale, 3, unrounded: 10,000; and the run's share is read again at once,
- * 0.01 at 30,000. A purchase the run refuses, a second
+ * its price charged, 10,000, as it is: prices do not scale with the difficulty tier since issue #3014 (it was 30,000, over
+ * tier 2's gold scale, 3); and the run's share is read again at once, 0.01 at 30,000. A purchase the run refuses, a second
  * on the city building the first, adds nothing. A Solo Self-Found character at tier 1 counts its own 10,000, and its
  * mode's account counts nothing. Prints "REINVESTMENT COUNT".
  */
@@ -456,7 +456,6 @@ bool FCataclysmEmpireTreeRestoresCountTest::RunTest(const FString&)
 	const float ShareBefore = Scene.Run->TreeBonuses.EmpirePointsFromSpending;
 
 	const int64 Price = UCataclysmCityUpgradePurchase::PriceIn(Scene.World, Scene.Run, RowName, 0);
-	const double Scale = UCataclysmDropRoll::GoldScaleFor(2);
 	const ECataclysmCityUpgradeResult Bought = UCataclysmCityUpgradePurchase::Buy(Scene.World, Scene.Run, 0, RowName);
 	const double Counted = Account->GoldSpentOnCityUpgrades - 20000.0;
 	const float ShareAfter = Scene.Run->TreeBonuses.EmpirePointsFromSpending;
@@ -469,17 +468,16 @@ bool FCataclysmEmpireTreeRestoresCountTest::RunTest(const FString&)
 	FCataclysmCharacterPartition Mode = Own.Partition;
 	Mode.bSoloSelfFound = false;
 	const UCataclysmAccountSave* ModeAccount = Own.Instance->AccountFor(Mode);
-	AddInfo(FString::Printf(TEXT("REINVESTMENT COUNT: tier 2 price %lld at scale %.4f, %s, counted %.4f, share %.3f to "
+	AddInfo(FString::Printf(TEXT("REINVESTMENT COUNT: tier 2 price %lld, %s, counted %.4f, share %.3f to "
 								 "%.3f; refused %s, count %.4f; own %s, own count %.4f, the mode's account %.4f"),
-							Price, Scale, *UCataclysmCityUpgradeRules::ResultText(Bought), Counted, ShareBefore, ShareAfter,
+							Price, *UCataclysmCityUpgradeRules::ResultText(Bought), Counted, ShareBefore, ShareAfter,
 							*UCataclysmCityUpgradeRules::ResultText(Refused), AfterTheRefusal,
 							*UCataclysmCityUpgradeRules::ResultText(OwnBought), Own.State->GetOwnGoldSpentOnCityUpgrades(),
 							ModeAccount ? ModeAccount->GoldSpentOnCityUpgrades : -1.0));
 
 	TestEqual(TEXT("the purchase is accepted"), Answer(Bought), Answer(ECataclysmCityUpgradeResult::Bought));
-	TestEqual(TEXT("it counts its price over the tier's gold scale, unrounded"), Counted,
-			  static_cast<double>(Price) / FMath::Max(1.0e-6, Scale));
-	TestEqual(TEXT("which is exactly 10,000 at tier 2: 30,000 over 3"), Counted, 10000.0);
+	TestEqual(TEXT("it counts the price it charged"), Counted, static_cast<double>(Price));
+	TestEqual(TEXT("which is exactly 10,000 at tier 2"), Counted, 10000.0);
 	TestEqual(TEXT("CONTROL: 20,000 counted is no whole step"), ShareBefore, 0.0f, 1.0e-6f);
 	TestEqual(TEXT("and the run reads 0.01 at 30,000, at once"), ShareAfter, 0.01f, 1.0e-6f);
 	TestEqual(TEXT("a refused purchase is refused"), Answer(Refused), Answer(ECataclysmCityUpgradeResult::BuildUnderWay));
@@ -1041,7 +1039,7 @@ bool FCataclysmEmpireTreeScoutsLeftTest::RunTest(const FString&)
 
 /**
  * The committed files read the slice 9 figures they state: `Account_v8.json` 75000.5 spent, `Character_v18.json`
- * 50000.25 (unrounded doubles, V20), and `Run_v22.json` its first city bailed out and its second not, 2 bonus clears and
+ * 50000.25 (unrounded doubles, V20), and `Run_v23.json` its first city bailed out and its second not, 2 bonus clears and
  * the bribe spent. Its half on the files from before slice 9 (`Account_v6.json`, `Character_v13.json`, `Run_v14.json`)
  * went with the save migrations on 2026-11-27 (issue #2928 slice 12), and the test's name lost "ThePreviousFilesMigrate".
  * Prints "NINE FILES".
@@ -1061,12 +1059,12 @@ bool FCataclysmEmpireTreeNineSavesFilesTest::RunTest(const FString&)
 		ReadFixture<UCataclysmAccountSave>(*this, TEXT("Account_v8.json"), AccountResult);
 	const UCataclysmCharacterSave* Character =
 		ReadFixture<UCataclysmCharacterSave>(*this, TEXT("Character_v18.json"), CharacterResult);
-	const UCataclysmRunSave* Run = ReadFixture<UCataclysmRunSave>(*this, TEXT("Run_v22.json"), RunResult);
+	const UCataclysmRunSave* Run = ReadFixture<UCataclysmRunSave>(*this, TEXT("Run_v23.json"), RunResult);
 	if (!Account || !Character || !Run)
 	{
 		return false;
 	}
-	AddInfo(FString::Printf(TEXT("NINE FILES: account v8 %s %.2f; character v18 %s %.2f; run v22 %s, %d cities first %d "
+	AddInfo(FString::Printf(TEXT("NINE FILES: account v8 %s %.2f; character v18 %s %.2f; run v23 %s, %d cities first %d "
 								 "second %d, %d, %d"),
 							FCataclysmSaveStorage::Describe(AccountResult), Account->GoldSpentOnCityUpgrades,
 							FCataclysmSaveStorage::Describe(CharacterResult), Character->GoldSpentOnCityUpgrades,
@@ -1080,7 +1078,7 @@ bool FCataclysmEmpireTreeNineSavesFilesTest::RunTest(const FString&)
 	TestEqual(TEXT("with 75000.5 spent, the fraction kept"), Account->GoldSpentOnCityUpgrades, 75000.5);
 	TestEqual(TEXT("Character_v18.json is read"), static_cast<int32>(CharacterResult), Loaded);
 	TestEqual(TEXT("with 50000.25 spent, the fraction kept"), Character->GoldSpentOnCityUpgrades, 50000.25);
-	TestEqual(TEXT("Run_v22.json is read"), static_cast<int32>(RunResult), Loaded);
+	TestEqual(TEXT("Run_v23.json is read"), static_cast<int32>(RunResult), Loaded);
 	TestTrue(TEXT("its first city bailed out and its second not"),
 			 Run->Cities.Num() >= 2 && Run->Cities[0].bBailedOut && !Run->Cities[1].bBailedOut);
 	TestEqual(TEXT("2 bonus clears"), Run->BonusDungeonsCleared, 2);

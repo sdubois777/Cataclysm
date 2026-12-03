@@ -188,6 +188,12 @@ public:
 	 * `CommandedWalkSpeedShareOfCommander`. Nought when it has no commander, when it stays where it is put, or when
 	 * its commander is not a character that walks.
 	 *
+	 * AND FASTER TO CATCH UP, issue #3039: while the follower walks back on the leash, or while its commander is
+	 * travelling (`ACataclysmEnemyController::IsCommanderTravelling`: its travel speed, blinks included, above
+	 * `Cataclysm.MinionLeash.TravelThresholdShare` of its walk), it is `ACataclysmEnemyController::LeashReturnSpeedShare`
+	 * of the greater of the walk and the travel speed instead. Times the commander's
+	 * `minion_movement_speed` either way.
+	 *
 	 * THE OWNER'S RULING OF 2026-11-20, issue #2793: "Your minions movespeed should be equal to 1.25 of your own. That
 	 * way they actually keep up." EQUAL, AND NOT THE FASTER OF THE TWO, as the coordinating session ruled the same day:
 	 * a thrall that walked faster than this before -- a Hellhound, an Imp, a Brute chasing -- is slowed to it, and so
@@ -593,6 +599,12 @@ public:
 	 */
 	static void HoldReserve(const AActor* Commander, ACataclysmCharacterBase* Follower,
 							float Reserve, const FGameplayTagContainer* SpendingTags = nullptr);
+
+	/**
+	 * What the Fervour log calls a follower in its `FERVOUR RESERVE` lines: a minion's type name (`Ballista`,
+	 * `SkillTrap`), and the class name of anything else. The Saboteur rework, slice (a), 2026-12-02.
+	 */
+	static FString KindForLog(const AActor* Follower);
 
 	/**
 	 * The stat holding percentage points ADDED to the health threshold a blow

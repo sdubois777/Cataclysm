@@ -238,6 +238,27 @@ public:
 	 */
 	void Dismiss();
 
+	/**
+	 * Sets `Paint`, an instance of `/Game/Effects/M_TelegraphMarker`, to draw its whole mesh at the opacity it is
+	 * given, whatever the world clock reads. Safe on null.
+	 *
+	 * EVERY MESH DRAWN WITH THE MARKER MATERIAL THAT IS NOT A SWEEPING FILL NEEDS THIS. Since issue #552 the material
+	 * multiplies the opacity by a band test, drawn only where `Where >= Progress - SweepBand`
+	 * (`tools/generate_telegraph_material.py`). Left at its defaults -- no sweep, no band, a start time of nought --
+	 * `Progress` is 1 once the world clock passes a ten-thousandth of a second and `Where` is 0, so the test fails and
+	 * the mesh is drawn fully transparent. An automation test's world clock reads nought, which is why a test that
+	 * counted a mesh as shown passed while the game drew nothing: Demonic Guide's footprints, which the owner never
+	 * saw (2026-12-02). A band of 2, past the whole of `Where`'s range of 0 to 1, keeps the test clear of rounding.
+	 */
+	static void DrawWhole(UMaterialInstanceDynamic* Paint);
+
+	/**
+	 * Sets `Band` to draw only the outermost `WidthCm` of a disc of `BandRadiusCm` on the engine's cylinder: a ring,
+	 * shown from the first frame, whatever the world clock reads. The rings of a circle's warning are drawn this way.
+	 * Safe on null, and does nothing for a radius or width that is not positive.
+	 */
+	static void DrawAsRing(UMaterialInstanceDynamic* Band, float BandRadiusCm, float WidthCm);
+
 	/** How wide it is, in centimetres. Its radius when round, half its width
 	 *  when it is a lane. Read by tests. */
 	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Telegraph")

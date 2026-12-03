@@ -147,6 +147,17 @@ struct FCataclysmAuraShare
 };
 
 /**
+ * One step of a character's travel, as `UCataclysmAbilitySystemComponent::NoteTravelSampleAt` recorded it: when it
+ * ended, in world seconds, how far it went, in flat centimetres, and how long it took, in seconds. Issue #3039.
+ */
+struct FCataclysmTravelStep
+{
+	double EndedAtSeconds = 0.0;
+	float Cm = 0.0f;
+	float Seconds = 0.0f;
+};
+
+/**
  * Raised by `UCataclysmAbilitySystemComponent::ActOnEvent` for every event, with
  * the event's name. Issue #1821.
  */
@@ -491,6 +502,39 @@ public:
 	 *              a skill does not
 	 */
 	float IncreasesForStat(FName Stat, const FGameplayTagContainer& Tags) const;
+
+	/**
+	 * Spell damage for one spell's blow, in the two parts `UCataclysmSkillEffects::ApplyHit` prices a spell from.
+	 * Issue #3019, ruled by the coordinating session on 2026-12-02: "'increased spell damage' raises the WHOLE spell hit
+	 * wherever it stands ALONE". Until then every increase on the stat multiplied the flat spell damage alone -- which
+	 * only the Ritualist's class line supplies, so for every other class the Wand's implicit was worth nothing.
+	 *
+	 * `OutAdded` is the spell damage added to the hit beside the weapon's part: the line's figure, asked as
+	 * `StatForSkill` asks it with the same facts, with the rows that raise the whole hit left out of it.
+	 * `OutWholeHitIncreases` is those rows' increases, A FRACTION, which join the blow's increases bucket, so they raise
+	 * the weapon's part and the added spell damage both, once.
+	 *
+	 * THE ROWS THAT RAISE THE WHOLE HIT ARE THE INCREASES THAT STAND ALONE (`RaisesAWholeSpellHit`, reading
+	 * `FCataclysmStatModifier::bStandsAlone`): the Wand's and the Staff's implicits, the rolled affix "Increased spell
+	 * damage", the Ritualist's spell damage nodes, and an enchantment or random buff stating spell damage alone. NOT THE
+	 * SPELL HALF OF A PAIR. "Increased damage" on a passive node, an enchantment, the empire tree or a buff is written as
+	 * two rows, one on `attack_damage` and one on `spell_damage` (ruled 2026-08-25), and the `attack_damage` one already
+	 * reaches the whole hit; taking the `spell_damage` one there too would count the sentence twice on every spell, so
+	 * it keeps multiplying the added spell damage alone.
+	 *
+	 * NOTHING RECORDED MEANS THE CALLER'S FIGURE AND NO WHOLE-HIT INCREASE, for the reason `StatForSkill` returns its
+	 * fallback. A REMOVED STAT ADDS NOTHING AND RAISES NOTHING.
+	 */
+	void SpellDamagePartsForSkill(const FGameplayTagContainer& SkillTags, float Fallback,
+								  float SkillHealthCostPercent, float TargetDistanceMetres, bool bTargetIsStaggered,
+								  const AActor* Target, int32 EnemiesStruckTogether, float MetresCharged,
+								  float ChargeRangeMetres, float& OutAdded, float& OutWholeHitIncreases) const;
+
+	/**
+	 * Whether a `spell_damage` row raises a spell's whole hit rather than its added spell damage: an increase whose
+	 * writer marked it as standing alone. See above.
+	 */
+	static bool RaisesAWholeSpellHit(const FCataclysmStatModifier& Row);
 
 	/**
 	 * A stat's whole multiplier, `(1 + increases) * more`, judged against the
@@ -3735,6 +3779,29 @@ public:
 	void NoteSampledAt(const FVector& Where);
 
 	/**
+	 * Record where a movement sample has just seen this character, for its travel speed. Issue #3039.
+	 *
+	 * THE PATH AS THE SAMPLES SAW IT, A BLINK INCLUDED. The flat distance from where the previous call saw the
+	 * character is kept with the world time and the seconds since that call. Unlike `NoteSampledAt`'s position, the
+	 * place remembered here is NOT moved by `NoteRelocatedInstantly`, so a blink, a dash or a leap is counted in full:
+	 * the leash asks how fast the character is getting away, not how far it walked. The first call only remembers the
+	 * place, and so does a call with no world. Called by `UCataclysmMovement::SampleStep`, on the 0.25-second step.
+	 */
+	void NoteTravelSampleAt(const FVector& Where);
+
+	/**
+	 * How fast this character has travelled over the last `WindowSeconds`, in centimetres a second. Issue #3039.
+	 *
+	 * THE SUM OF THE DISTANCES `NoteTravelSampleAt` RECORDED in the steps that ended less than `WindowSeconds` ago,
+	 * divided by the sum of those steps' own seconds. A step is counted whole or not at all. Nought with no such step,
+	 * or no world. `WindowSeconds` is held to at most `LongestTravelWindowSeconds`, which is as long as steps are kept.
+	 */
+	float TravelSpeedCmPerSecond(float WindowSeconds) const;
+
+	/** How long `NoteTravelSampleAt`'s steps are kept, in seconds, and so the longest window that can be asked. #3039. */
+	static constexpr float LongestTravelWindowSeconds = 10.0f;
+
+	/**
 	 * How far this character has moved since its own last attack, in metres.
 	 * Issue #41, slice 2.
 	 *
@@ -4851,21 +4918,30 @@ public:
 	/**
 	 * Seconds since a blow that LANDED on this character, a tick of damage over time included, or -1 if none has: what
 	 * `NoteHitTaken` stamps when its blow landed, so an evaded blow is not one. "Taking damage", as Thin Air's sentence
-	 * says it (the Saboteur's Thin Air, 2026-11-25).
+	 * said it (the Saboteur's Thin Air, 2026-11-25). NOTHING IN THE GAME READS IT since the Saboteur rework of 2026-12-02
+	 * took that clause out of Thin Air; it is kept as the one clock of a landed blow, for the next reader.
 	 */
 	float SecondsSinceLandedHitTaken() const;
 
 	/**
-	 * THIN AIR (`Saboteur_basic_trunk_013`, ruled by the coordinating session on 2026-11-25, the C5 plan): "You cannot
-	 * be targeted while moving. Taking damage breaks this effect for 2 seconds." Whether this character holds
-	 * `CannotBeTargetedWhileMovingStat`, is moving (`IsMoving`), and has had no landed blow within
-	 * `ThinAirBrokenSecondsStat`. Read for a player candidate by `UCataclysmTargetCandidates::NearestHostile`, which then
-	 * passes it over, and by the effects line, which shows "Thin Air" while it holds.
+	 * THIN AIR (`Saboteur_basic_trunk_013`), as the Saboteur rework of 2026-12-02 rewrote it on the owner's ruling 4:
+	 * "While moving, +15% evasion chance and enemies more than 10 metres away cannot target you." The metres beyond which
+	 * this character cannot be chosen as a target now: `CannotBeTargetedBeyondMetresWhileMovingStat` while it is moving
+	 * (`IsMoving`), and 0 -- hidden at no distance -- while it stands still or holds none. Its evasion is an ordinary
+	 * `evasion` row under `while_moving` and is not read here. Read by the effects line, which shows "Thin Air" while it
+	 * is above 0. It replaced the C5 plan's flag broken for 2 seconds by a landed blow (2026-11-25).
 	 */
-	bool IsHiddenByThinAir() const;
+	float ThinAirHidesBeyondMetres() const;
 
-	static const TCHAR* CannotBeTargetedWhileMovingStat;
-	static const TCHAR* ThinAirBrokenSecondsStat;
+	/**
+	 * Whether Thin Air hides this character from a searcher `DistanceSquaredCm` away, in square centimetres: further
+	 * than `ThinAirHidesBeyondMetres`, when that is above 0. Read for a player candidate by
+	 * `UCataclysmTargetCandidates::NearestHostile`, which then passes it over. CHOOSING A TARGET ONLY, as the old rule
+	 * was: a creature already attacking keeps its target.
+	 */
+	bool IsHiddenByThinAirFrom(double DistanceSquaredCm) const;
+
+	static const TCHAR* CannotBeTargetedBeyondMetresWhileMovingStat;
 
 	/**
 	 * Record that this character has just been hit, whatever became of the
@@ -7926,6 +8002,17 @@ protected:
 
 	/** Whether a movement sample has looked at this character yet. Issue #41. */
 	bool bHasSampledLocation = false;
+
+	/**
+	 * Where `NoteTravelSampleAt` last saw this character, never moved by a relocation, and when. Issue #3039.
+	 * Meaningless until the flag is true. Not replicated and not saved: the next sample rebuilds it.
+	 */
+	FVector LastTravelSampleLocation = FVector::ZeroVector;
+	double LastTravelSampleAtSeconds = 0.0;
+	bool bHasTravelSampleLocation = false;
+
+	/** The steps `NoteTravelSampleAt` recorded, oldest first, none older than `LongestTravelWindowSeconds`. #3039. */
+	TArray<FCataclysmTravelStep> TravelSteps;
 
 	/**
 	 * When the health this character owes falls due, in world seconds.

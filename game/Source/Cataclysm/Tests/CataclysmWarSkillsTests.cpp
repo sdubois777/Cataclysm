@@ -8,6 +8,7 @@
 #include "AbilitySystem/CataclysmAilments.h"
 #include "AbilitySystem/CataclysmAreaShareOnAllies.h"
 #include "AbilitySystem/CataclysmClassResourceAttributeSet.h"
+#include "AbilitySystem/CataclysmCommand.h"
 #include "AbilitySystem/CataclysmCombatAttributeSet.h"
 #include "AbilitySystem/CataclysmDamageCalculation.h"
 #include "AbilitySystem/CataclysmGroundZone.h"
@@ -198,8 +199,8 @@ namespace CataclysmWarSkillsTest
 		TEXT("Mode=Charge; Range=8; Radius=1.5; MaxTargets=1; ForcedMovement=Drag; SetsOffTrapsWithin=3");
 	const TCHAR* const HaymakerCell = TEXT("Radius=2.5; Angle=60; MaxTargets=1; Knockback=4; WallImpactPercent=100");
 	const TCHAR* const SunderingThrowCell =
-		TEXT("Range=12; Radius=1.5; Pierce=99; Speed=1800; GroundRadius=2; GroundDuration=5; GroundPercent=20; "
-			 "GroundAilment=Bleed; DisarmsUntilRecalled=1");
+		TEXT("Range=12; Radius=1.5; Pierce=99; Speed=1800; LandsAtAim=1; GroundRadius=2; GroundDuration=5; "
+			 "GroundPercent=20; GroundAilment=Bleed; DisarmsUntilRecalled=1");
 
 	/**
 	 * A fighter a sphere search finds, carrying health, mana and a weapon's damage: the rig of
@@ -2123,6 +2124,82 @@ bool FCataclysmWarSkillsRowTrapPressTest::RunTest(const FString&)
 	return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmWarSkillsRowTrapReservesTest,
+	"Cataclysm.WarSkills.ATrapSkillsTrapReservesASkillTrapsFervourAndAPressWithNoRoomIsRefused",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * THE SABOTEUR REWORK'S SLICE (a), 2026-12-02: a trap skill's trap reserves what a skill trap of its slot does
+ * (`ACataclysmMinion::SkillTrapReserveFor`), and a press whose trap has no room in the pool is refused before it is paid
+ * for. Impaler granted on the Heavy key, as in the test above, used by a player whose pool of 100 is empty of reserves:
+ * one trap placed, reserving that figure. A second player whose pool is half that figure: the press is refused, no trap
+ * is placed and no mana is taken. THE CONTROL is the first player, the same press with room.
+ */
+bool FCataclysmWarSkillsRowTrapReservesTest::RunTest(const FString&)
+{
+	using namespace CataclysmWarSkillsTest;
+	UWorld* World = MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a world"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+	const auto Impaler = [](FWarSkillsRowTrapper& Player) -> UCataclysmStrikeSkill*
+	{
+		const FGameplayAbilitySpecHandle Handle = Player.System->GiveAbilityInSlot(
+			UCataclysmStrikeSkill::StaticClass(), ECataclysmAbilitySlot::Heavy, /*Level=*/100, Player.Character);
+		FGameplayAbilitySpec* Spec = Handle.IsValid() ? Player.System->FindAbilitySpecFromHandle(Handle) : nullptr;
+		UCataclysmStrikeSkill* Strike = Spec ? Cast<UCataclysmStrikeSkill>(Spec->GetPrimaryInstance()) : nullptr;
+		if (Strike)
+		{
+			Strike->SkillName = TEXT("Impaler");
+			Strike->Params = UCataclysmSkillShapes::ParseParams(ImpalerCell);
+			Strike->SkillTags = UCataclysmSkillShapes::TagsFromCell(
+				TEXT("Item.Weapon.Spear, Element.War, Type.Strike, Type.Melee, Keyword.CC, Type.Trap, Slot.Heavy"));
+		}
+		return Strike;
+	};
+	const auto Press = [](FWarSkillsRowTrapper& Player, UCataclysmStrikeSkill* Skill)
+	{
+		return Player.System->TryActivateAbility(Skill->GetCurrentAbilitySpecHandle(),
+												 /*bAllowRemoteActivation=*/false);
+	};
+
+	FWarSkillsRowTrapper Roomy(World, FVector::ZeroVector);
+	FWarSkillsRowTrapper Cramped(World, FVector(5000.0f, 0.0f, 0.0f));
+	if (!TestTrue(TEXT("set-up: two players"), Roomy.IsUsable() && Cramped.IsUsable()))
+	{
+		return false;
+	}
+	UCataclysmStrikeSkill* RoomyImpaler = Impaler(Roomy);
+	UCataclysmStrikeSkill* CrampedImpaler = Impaler(Cramped);
+	if (!TestTrue(TEXT("set-up: Impaler granted to both"), RoomyImpaler && CrampedImpaler))
+	{
+		return false;
+	}
+	const float Reserve = ACataclysmMinion::SkillTrapReserveFor(Roomy.Character, ECataclysmAbilitySlot::Heavy);
+	if (!TestTrue(TEXT("set-up: a skill trap of the Heavy slot reserves some Fervour"), Reserve > 0.0f))
+	{
+		return false;
+	}
+
+	TestTrue(TEXT("control: with room, Impaler is used"), Press(Roomy, RoomyImpaler));
+	TestEqual(TEXT("control: and places one trap"), ACataclysmMinion::SkillTrapsOf(Roomy.Character).Num(), 1);
+	TestEqual(*FString::Printf(TEXT("which reserves %.2f Fervour"), Reserve),
+			  UCataclysmCommand::ReservedFervourOf(Roomy.Character), Reserve, 0.001f);
+
+	Cramped.System->SetNumericAttributeBase(UCataclysmClassResourceAttributeSet::GetMaxClassResourceAttribute(),
+											Reserve * 0.5f);
+	Cramped.System->SetNumericAttributeBase(UCataclysmClassResourceAttributeSet::GetClassResourceAttribute(),
+											Reserve * 0.5f);
+	const float ManaBefore = Cramped.System->GetNumericAttribute(UCataclysmVitalAttributeSet::GetManaAttribute());
+	TestFalse(TEXT("with no room for the trap's reserve, the press is refused"), Press(Cramped, CrampedImpaler));
+	TestEqual(TEXT("no trap is placed"), ACataclysmMinion::SkillTrapsOf(Cramped.Character).Num(), 0);
+	TestEqual(TEXT("and no mana is taken"),
+			  Cramped.System->GetNumericAttribute(UCataclysmVitalAttributeSet::GetManaAttribute()), ManaBefore, 0.001f);
+	return true;
+}
+
 // ---------------------------------------------------------------------------
 // Snare Line and Impaler made distinct: the owner's "Yes, make them distinct (Rec.)" and the coordinating session's
 // rulings of 2026-11-28. A row trap that pulls or drags casts from the trap (`ACataclysmMinion::RowTrapCastsFromItsEnemy`).
@@ -2347,7 +2424,8 @@ namespace CataclysmWarSkillsTest
 	 * `tools/tests/test_war_skills_left_trap_and_delay.py` compares each with the generated table's, because these tests
 	 * read the cell and not the DataTable asset.
 	 */
-	const TCHAR* const GrappleCell = TEXT("Mode=Charge; Range=14; Radius=1.5; LeavesTrapAtDeparture=1; TrapBlastRadius=3");
+	const TCHAR* const GrappleCell =
+		TEXT("Mode=Charge; Range=14; Radius=1.5; LeavesTrapAtDeparture=1; TrapBlastRadius=3; PassesThroughEnemies=1");
 	const TCHAR* const ArtilleryBarrageCell =
 		TEXT("Range=14; Radius=1.5; Speed=0; CastDelay=1; Count=18; Duration=3; Interval=0.166; ScatterRadius=6; "
 			 "LeavesTrapWhereItLands=1; TrapBlastRadius=3; ArmingSeconds=0");
@@ -3797,6 +3875,178 @@ bool FCataclysmWarSkillsArmorPiercingBoltTest::RunTest(const FString&)
 	TestTrue(TEXT("set-up: both strikes landed"), PiercedLost > 0.0f && StruckLighterLost > 0.0f);
 	TestEqual(TEXT("a strike ignoring 40% into 500 armour takes what a plain strike into 300 takes"), PiercedLost,
 			  StruckLighterLost, StruckLighterLost * 0.005f);
+	return true;
+}
+
+// ---------------------------------------------------------------------------
+// The owner's rulings of 2026-12-02: a straight-flying player projectile flies its whole range along the aim, while a
+// lob and a placed area still land at it; and a charge stating `PassesThroughEnemies=1` arrives past an enemy body.
+// ---------------------------------------------------------------------------
+
+namespace CataclysmWarSkillsTest
+{
+	/** The shot `Firer` has in the world, or null: run the clock a step at a time, at most two seconds, until it is out. */
+	ACataclysmProjectile* WarSkillsShotLeaving(UWorld* World, const AActor* Firer)
+	{
+		for (int32 Step = 0; Step < 40; ++Step)
+		{
+			for (TActorIterator<ACataclysmProjectile> It(World); It; ++It)
+			{
+				if (IsValid(*It) && It->GetOwner() == Firer)
+				{
+					return *It;
+				}
+			}
+			CataclysmTestWorld::RunClock(World, 0.05f, 0.05f);
+		}
+		return nullptr;
+	}
+
+	/** Step `Shot` until it stops, and answer how far out it got along the floor: from where it started to the furthest. */
+	float WarSkillsFlownOut(ACataclysmProjectile* Shot)
+	{
+		for (int32 Step = 0; Step < 400 && Shot->Step(0.05f); ++Step)
+		{
+		}
+		return static_cast<float>(FVector::Dist2D(Shot->StartedAt, Shot->FurthestReached));
+	}
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmWarSkillsStraightShotFullRangeTest,
+	"Cataclysm.WarSkills.AStraightBoltAimedNearerThanItsRangeFliesItsWholeRangeWhileALobAndAPlacedShotLandAtTheAim",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * The owner, 2026-12-02, after "Armor piercing bolt seems to have an incredibly short range": "Every straight-flying
+ * player projectile flies its full range in the aimed direction ... Lobbed shots, traps and placed areas still land at
+ * the cursor." Armor Piercing Bolt's own cell, aimed 4 m east, flies its whole 14 m and stops because it reached the end
+ * of its range, its skill's range of 14 m beside it. THE TWO CONTROLS, each aimed 4 m east by a player of its own: a
+ * straight shot stating `LandsAtAim=1` (Bile Flask's figures) and a lob (Catapult Stone's) both stop 4 m out.
+ */
+bool FCataclysmWarSkillsStraightShotFullRangeTest::RunTest(const FString&)
+{
+	using namespace CataclysmWarSkillsTest;
+	UWorld* World = MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a world"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+	const float Lane = 15.0f * WarSkillsMetre;
+	FWarSkillsRowTrapper Bowman(World, FVector::ZeroVector);
+	FWarSkillsRowTrapper Placer(World, FVector(0.0f, Lane, 0.0f));
+	FWarSkillsRowTrapper Lobber(World, FVector(0.0f, 2.0f * Lane, 0.0f));
+	if (!TestTrue(TEXT("set-up: three players"), Bowman.IsUsable() && Placer.IsUsable() && Lobber.IsUsable()))
+	{
+		return false;
+	}
+	const TCHAR* const Tags = TEXT("Item.Weapon.Crossbow, Element.War, Type.Projectile, Type.Ranged, Slot.Heavy");
+	UCataclysmProjectileSkill* Bolt = WarSkillsGrantRowOn<UCataclysmProjectileSkill>(
+		Bowman.System, Bowman.Character, ECataclysmAbilitySlot::Heavy, ArmorPiercingBoltCell, TEXT("Armor Piercing Bolt"),
+		Tags);
+	UCataclysmProjectileSkill* Placed = WarSkillsGrantRowOn<UCataclysmProjectileSkill>(
+		Placer.System, Placer.Character, ECataclysmAbilitySlot::Heavy,
+		TEXT("Range=12; Radius=3; Speed=1400; LandsAtAim=1"), TEXT("A Placed Flask"), Tags);
+	UCataclysmProjectileSkill* Lob = WarSkillsGrantRowOn<UCataclysmProjectileSkill>(
+		Lobber.System, Lobber.Character, ECataclysmAbilitySlot::Heavy, TEXT("Range=12; Radius=4; Speed=1400; Arc=0.25"),
+		TEXT("A Lobbed Stone"), Tags);
+	if (!TestTrue(TEXT("set-up: three skills granted"), Bolt && Placed && Lob))
+	{
+		return false;
+	}
+	TestTrue(TEXT("set-up: the bolt flies straight"), Bolt->Params.FliesItsWholeRange());
+	TestFalse(TEXT("set-up: the placed flask does not"), Placed->Params.FliesItsWholeRange());
+	TestFalse(TEXT("set-up: nor does the lob"), Lob->Params.FliesItsWholeRange());
+
+	TestTrue(TEXT("the bolt is fired aimed 4 m east"), WarSkillsUseAimedAt(Bowman.System, Bolt, Bowman.East(4.0f)));
+	ACataclysmProjectile* BoltShot = WarSkillsShotLeaving(World, Bowman.Character);
+	if (TestNotNull(TEXT("the bolt is in the air"), BoltShot))
+	{
+		const float Flown = WarSkillsFlownOut(BoltShot);
+		UE_LOG(LogTemp, Display, TEXT("FULL RANGE: the bolt aimed 4 m flew %.0f cm and stopped because %s"), Flown,
+			   BoltShot->WhyItStopped());
+		TestEqual(TEXT("it flies its whole 14 m, not the 4 m it was aimed at"), Flown, 1400.0f, 5.0f);
+		TestEqual(TEXT("and stops because it reached the end of its range"), FString(BoltShot->WhyItStopped()),
+				  FString(TEXT("it reached the end of its range")));
+		TestEqual(TEXT("its skill's range, read when it was fired, is 14 m"), BoltShot->SkillRangeWhenFiredCm(), 1400.0f,
+				  0.5f);
+	}
+
+	TestTrue(TEXT("control: the placed flask is thrown aimed 4 m east"),
+			 WarSkillsUseAimedAt(Placer.System, Placed, Placer.East(4.0f)));
+	ACataclysmProjectile* PlacedShot = WarSkillsShotLeaving(World, Placer.Character);
+	if (TestNotNull(TEXT("control: the flask is in the air"), PlacedShot))
+	{
+		TestEqual(TEXT("control: it lands 4 m out, at its aim"), WarSkillsFlownOut(PlacedShot), 400.0f, 5.0f);
+	}
+
+	TestTrue(TEXT("control: the stone is lobbed aimed 4 m east"),
+			 WarSkillsUseAimedAt(Lobber.System, Lob, Lobber.East(4.0f)));
+	ACataclysmProjectile* LobShot = WarSkillsShotLeaving(World, Lobber.Character);
+	if (TestNotNull(TEXT("control: the stone is in the air"), LobShot))
+	{
+		TestEqual(TEXT("control: it lands 4 m out, at its aim"), WarSkillsFlownOut(LobShot), 400.0f, 5.0f);
+	}
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmWarSkillsGrapplePassesEnemiesTest,
+	"Cataclysm.WarSkills.GrappleAimedPastACreatureOnItsLineArrivesAtTheAimAndACellStatingNoPassingStopsAtIt",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * The owner, 2026-12-02: "Grapple doesn't let you move past enemies, you just get stuck on the first one you hit."
+ * Grapple's own cell, which states `PassesThroughEnemies=1` since that day, used aimed 10 m east with a creature standing
+ * 5 m east on the line: the player arrives 10 m east, past it. THE CONTROL, a second player in a lane of its own with a
+ * creature at the same distance, uses Grapple's cell with that key taken out and stops short of the creature, which is
+ * what every Grapple did before.
+ */
+bool FCataclysmWarSkillsGrapplePassesEnemiesTest::RunTest(const FString&)
+{
+	using namespace CataclysmWarSkillsTest;
+	UWorld* World = MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a world"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+	const float Lane = 15.0f * WarSkillsMetre;
+	FWarSkillsRowTrapper Player(World, FVector::ZeroVector);
+	FWarSkillsRowTrapper Stopped(World, FVector(0.0f, Lane, 0.0f));
+	ACataclysmEnemyCharacter* OnTheLine = WarSkillsStillMonsterAt(World, FVector(5.0f * WarSkillsMetre, 0.0f, 0.0f));
+	ACataclysmEnemyCharacter* OnTheOtherLine =
+		WarSkillsStillMonsterAt(World, FVector(5.0f * WarSkillsMetre, Lane, 0.0f));
+	if (!TestTrue(TEXT("set-up: two players and two creatures"),
+				  Player.IsUsable() && Stopped.IsUsable() && OnTheLine && OnTheOtherLine))
+	{
+		return false;
+	}
+	FString NoPassing(GrappleCell);
+	NoPassing.ReplaceInline(TEXT("; PassesThroughEnemies=1"), TEXT(""));
+	UCataclysmMovementSkill* Grapple = WarSkillsGrantRowOn<UCataclysmMovementSkill>(
+		Player.System, Player.Character, ECataclysmAbilitySlot::Movement, GrappleCell, TEXT("Grapple"), GrappleTags);
+	UCataclysmMovementSkill* Stuck = WarSkillsGrantRowOn<UCataclysmMovementSkill>(
+		Stopped.System, Stopped.Character, ECataclysmAbilitySlot::Movement, NoPassing, TEXT("Grapple"), GrappleTags);
+	if (!TestTrue(TEXT("set-up: both granted"), Grapple && Stuck)
+		|| !TestTrue(TEXT("set-up: Grapple's cell passes through enemies"), Grapple->Params.bPassesThroughEnemies)
+		|| !TestFalse(TEXT("set-up: the control's does not"), Stuck->Params.bPassesThroughEnemies))
+	{
+		return false;
+	}
+
+	const FVector Start = Player.Character->GetActorLocation();
+	TestTrue(TEXT("Grapple is used aimed 10 m east"), WarSkillsUseAimedAt(Player.System, Grapple, Player.East(10.0f)));
+	const float Moved = static_cast<float>(FVector::Dist2D(Start, Player.Character->GetActorLocation()));
+	UE_LOG(LogTemp, Display, TEXT("GRAPPLE PAST A CREATURE: moved %.0f cm"), Moved);
+	TestEqual(TEXT("the player arrives 10 m east, past the creature 5 m east"), Moved, 1000.0f, 50.0f);
+
+	const FVector StoppedStart = Stopped.Character->GetActorLocation();
+	TestTrue(TEXT("control: the cell with no passing is used aimed 10 m east"),
+			 WarSkillsUseAimedAt(Stopped.System, Stuck, Stopped.East(10.0f)));
+	const float StoppedMoved = static_cast<float>(FVector::Dist2D(StoppedStart, Stopped.Character->GetActorLocation()));
+	UE_LOG(LogTemp, Display, TEXT("GRAPPLE CONTROL: moved %.0f cm"), StoppedMoved);
+	TestTrue(FString::Printf(TEXT("control: it stops short of the creature 5 m east (moved %.0f cm)"), StoppedMoved),
+			 StoppedMoved < 500.0f);
 	return true;
 }
 

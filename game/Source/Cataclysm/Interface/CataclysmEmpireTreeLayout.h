@@ -120,8 +120,9 @@ public:
 	static float DecorationThicknessPx(float Thickness, float Zoom);
 
 	/**
-	 * The bank, as the screen's first line says it: "12.5 empire upgrade points banked: 12 to spend", the bank rounded
-	 * down to a tenth as the map shows it and the whole points a node can take. A Solo Self-Found character's adds
+	 * The bank, as the screen's first line says it: "12 empire upgrade points to spend", the whole points a node can take
+	 * and nothing else (issue #3012: the owner, "Show whole, keep fractions (Rec.)"; it read "12.5 empire upgrade points
+	 * banked: 12 to spend" until then). A Solo Self-Found character's adds
 	 * "; this character's own", since its tree is shared with no other character.
 	 */
 	static FString BankLine(double Banked, bool bTheCharactersOwn);

@@ -1085,11 +1085,12 @@ const TArray<FString>& UCataclysmPlayerClassStats::StatsWithNoAttribute()
 		TEXT("trap_arming_seconds_added"),
 		TEXT("trap_arming_seconds_less_per_other_trap"),
 		TEXT("traps_not_set_off_while_arming"),
-		// THIN AIR, ruled by the coordinating session on 2026-11-25 (the C5 plan): the flag and the seconds a landed
-		// blow breaks it for, read off the player with no tags by
-		// UCataclysmAbilitySystemComponent::IsHiddenByThinAir. No gameplay attribute and no base.
-		TEXT("cannot_be_targeted_while_moving"),
-		TEXT("cannot_be_targeted_broken_seconds"),
+		// THIN AIR, the Saboteur rework of 2026-12-02 (the owner's ruling 4): the metres beyond which a moving
+		// player cannot be chosen as a target, read off the player with no tags by
+		// UCataclysmAbilitySystemComponent::IsHiddenByThinAirFrom. No gameplay attribute and no base. It replaced
+		// the C5 plan's flag and break seconds (2026-11-25), `cannot_be_targeted_while_moving` and
+		// `cannot_be_targeted_broken_seconds`; its evasion is an ordinary `evasion` row under `while_moving`.
+		TEXT("cannot_be_targeted_beyond_metres_while_moving"),
 		// Issue #2787, the owner's rulings of 2026-11-20: what raised a count cap
 		// lowers the reserve instead. The percent LESS one minion, gadget or trap
 		// reserves, a negative row being that many percent more, read with the

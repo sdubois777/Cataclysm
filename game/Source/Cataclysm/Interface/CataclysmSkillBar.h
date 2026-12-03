@@ -376,11 +376,12 @@ public:
 	/**
 	 * The wait written as a number, or nothing at all when there is no wait.
 	 *
-	 * ONE DECIMAL BELOW TEN SECONDS AND WHOLE SECONDS ABOVE IT. A judgement, and
-	 * the reason is that a whole number spends its last second reading "1" and
-	 * then jumps to nothing, so the player cannot tell a wait that is nearly done
-	 * from one that has just under a second to go. Above ten seconds the tenths
-	 * are noise and the extra character does not fit the box.
+	 * ONE DECIMAL BELOW A HUNDRED SECONDS AND WHOLE SECONDS, ROUNDED UP, ABOVE IT.
+	 * A whole number spends its last second reading "1" and then jumps to nothing,
+	 * so the player cannot tell a wait that is nearly done from one that has just
+	 * under a second to go. The bound was ten seconds until issue #3011: a 14.2 s
+	 * wait then read "15", and a cooldown shortened by an enchantment looked
+	 * unchanged. "99.9" is four characters, the most the box holds.
 	 */
 	static FString CooldownTextFor(float Remaining);
 

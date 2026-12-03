@@ -872,7 +872,10 @@ MULTIPLIES = re.compile(r"multiplicative|\b(?:is|are) doubled\b|\d+\s*%\s+(?:mor
 #: AND TO 1231 ON 2026-11-28, THE WAR TREES' WINDOW 2 (`E4_NODES` in `tools/reapply_war_trees_data_rows_workbook.py`),
 #: on 1181: 50 rows on 27 Saboteur nodes that had none, the data rows and engine slice E4's.
 #: AND TO 1232 ON 2026-11-28, THE WAR WEAPON SKILLS' SLICE WS1 (issue #2972): Colossus's one row (`WS1_NODES`).
-AUTHORED_ROWS = 1232
+#: AND TO 1231 ON 2026-12-02, THE SABOTEUR REWORK'S SLICE (a) (`tools/reapply_saboteur_rework_workbook.py`): Scrap
+#: Mines' `gadget_expired` row taken out, since the gadgets now stand until destroyed. Thin Air's two rows are replaced
+#: by two and Tinkerer's is rewritten in place.
+AUTHORED_ROWS = 1231
 
 #: How many of the 441 nodes have an authored effect.
 #:
@@ -3658,8 +3661,8 @@ VALUE_FORMS = {
     # VOLATILE CASING, the Saboteur's trap timing, 2026-11-25: "reduces the arming delay of all your other
     # traps by 0.1 seconds per point".
     "trap_arming_seconds_less_per_other_trap": "by {value:g} seconds per point",
-    # THIN AIR, 2026-11-25: "Taking damage breaks this effect for 2 seconds".
-    "cannot_be_targeted_broken_seconds": "breaks this effect for {value:g} seconds",
+    # THIN AIR, the Saboteur rework's slice (a), 2026-12-02: "enemies more than 10 metres away cannot target you".
+    "cannot_be_targeted_beyond_metres_while_moving": "more than {value:g} metres away cannot target you",
     "crit_armor_fervour_cost": "drain an additional {value:g} Fervour",
     "crit_armor_stack_cap": ("up to {value:g} times", "instead of {value:g}"),
     "crit_armor_seconds": "{value:g}-second armor reduction",
@@ -3904,8 +3907,6 @@ VALUE_IN_WORDS = {
     ("Saboteur_capstone_25", "gadget_follow_within_metres"): ("staying within 8 metres of you", 8.0),
     ("Saboteur_basic_trap_ql_003", "trap_arming_seconds_added"): ("1 second additional arming delay", 1.0),
     ("Saboteur_basic_trap_ql_003", "traps_not_set_off_while_arming"): ("cannot be accidentally triggered", 1.0),
-    # THIN AIR, 2026-11-25: "You cannot be targeted while moving", a flag.
-    ("Saboteur_basic_trunk_013", "cannot_be_targeted_while_moving"): ("cannot be targeted while moving", 1.0),
     ("Bulwark_basic_jg_resolve_001", "fervour_lost_to_regeneration", "", "flat", "6"): ("reduced to 1 per 150", -4.0),
     ("Bulwark_basic_jg_resolve_001", "regeneration_per_fervour_loss", "", "flat", "6"): ("reduced to 1 per 150", 50.0),
     # IRON CONSTITUTION, slice D, 2026-11-24: "At 5 points: Gain HP equal to 10%

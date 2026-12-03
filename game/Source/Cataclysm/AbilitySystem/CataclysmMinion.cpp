@@ -604,6 +604,7 @@ namespace CataclysmWarTreesW2
 		{
 			return false;
 		}
+		const FCataclysmFervourSource FervourLogSource(Theirs, TEXT("gadget or trap cost"));
 		Theirs->ApplyModToAttribute(Pool, EGameplayModOp::Additive, -Cost);
 		const float Spent = Before - Theirs->GetNumericAttribute(Pool);
 		FCataclysmWarFervour::NoteFervourSpentOrDrained(Theirs, Spent);
@@ -669,6 +670,7 @@ void ACataclysmMinion::StepUnreservedSkillTrap(float StepSeconds)
 	const float Before = Theirs->GetNumericAttribute(Pool);
 	if (Drain > 0.0f && Before > 0.0f)
 	{
+		const FCataclysmFervourSource FervourLogSource(Theirs, TEXT("unreserved skill trap"), /*bPerSecond=*/true);
 		Theirs->ApplyModToAttribute(Pool, EGameplayModOp::Additive, -FMath::Min(Drain, Before));
 		FCataclysmWarFervour::NoteFervourSpentOrDrained(Theirs, Before - Theirs->GetNumericAttribute(Pool));
 	}
@@ -757,6 +759,7 @@ float ACataclysmMinion::Empower(float NominalFervour, float HealthPercentPerFerv
 		const float Taken = FMath::Min(Cost, FMath::Max(0.0f, Before));
 		if (Taken > 0.0f)
 		{
+			const FCataclysmFervourSource FervourLogSource(Theirs, TEXT("empower"));
 			Theirs->ApplyModToAttribute(Pool, EGameplayModOp::Additive, -Taken);
 			Paid = Before - Theirs->GetNumericAttribute(Pool);
 			FCataclysmWarFervour::NoteFervourSpentOrDrained(Theirs, Paid);
@@ -833,6 +836,7 @@ void ACataclysmMinion::StepGadgetReadings(float StepSeconds)
 			const float Taken = FMath::Min(Cost, FMath::Max(0.0f, Before));
 			if (Taken > 0.0f)
 			{
+				const FCataclysmFervourSource FervourLogSource(Theirs, TEXT("overclock"), /*bPerSecond=*/true);
 				Theirs->ApplyModToAttribute(Pool, EGameplayModOp::Additive, -Taken);
 				FCataclysmWarFervour::NoteFervourSpentOrDrained(Theirs, Before - Theirs->GetNumericAttribute(Pool));
 			}
@@ -2417,6 +2421,43 @@ void ACataclysmMinion::AttackTarget(AActor* Target)
 	if (!EffectTagsItsBlowsLay.IsEmpty() && !Resolved.bEvaded && !Resolved.bRefusedByImmunityToAttacker)
 	{
 		LayTheEffectsItsBlowsLay(Target);
+	}
+
+	// AND THE DAMAGE OVER TIME IT WAS TAUGHT, on a blow that landed and on a target still alive. The Bolt Turret's Bleed,
+	// the Saboteur rework's slice (a), 2026-12-02. AS THE IMP'S BURN ABOVE, a judgement of that slice: the table's figure,
+	// not scaled by this minion (`bScalesWithInstigator` false), sized on a creature by the skill's level at the making,
+	// dealt by this minion and crediting the row that made it. A SECOND BLOW's bleed goes through `ApplyDamageOverTime`'s
+	// rule, unchanged here: the strongest wins, and an equal or weaker one refreshes how long the running one lasts.
+	//
+	// AN AILMENT PASSES THE SAME TWO CHECKS A PLAYER'S BLOW ASKS OF IT (`UCataclysmAilments::RollOnLandedBlow`), issue
+	// #3072: the blow landed something on a target still alive (`BlowCanCarryAnAilment`), and a bleed only from a blow
+	// that reached health (`BlowCanCarryABleed`), "bleed should be the only ailment that doesn't apply against energy
+	// shield" (the owner, 2026-11-26). THE PREDICATES AND NOT `UCataclysmAilments::Apply`, which would size the bleed by
+	// the applier's stats; this keeps the minion's own figure. A damage over time that is not an ailment is not asked.
+	if (!DamageOverTimeTagsItsBlowsLay.IsEmpty() && !Resolved.bEvaded && !Resolved.bRefusedByImmunityToAttacker
+		&& !UCataclysmSkillEffects::IsDead(Target))
+	{
+		const float OnThisTarget = Cast<const ACataclysmEnemyCharacter>(Target) ? LevelFactorOnCreatures : 1.0f;
+		for (const FGameplayTag& DamageOverTimeTag : DamageOverTimeTagsItsBlowsLay)
+		{
+			const FCataclysmAilmentKind* Ailment = UCataclysmAilments::KindWithTag(DamageOverTimeTag);
+			if (Ailment
+				&& (!UCataclysmAilments::BlowCanCarryAnAilment(Target, Resolved.Landed())
+					|| (UCataclysmAilments::IsBleed(*Ailment)
+						&& !UCataclysmAilments::BlowCanCarryABleed(Target, Resolved.DealtToHealth))))
+			{
+				continue;
+			}
+			const FCataclysmStatusEffectNumbers Numbers = UCataclysmSkillEffects::NumbersForEffectTag(DamageOverTimeTag);
+			if (Numbers.bUsable)
+			{
+				UCataclysmSkillEffects::ApplyDamageOverTime(
+					this, Target, Numbers.DamagePerTickAgainst(Dealt) * FMath::Max(0.0f, OnThisTarget),
+					Numbers.DurationSeconds, DamageOverTimeTag, /*bScalesWithInstigator=*/false, /*DealtBy=*/this,
+					/*Skill=*/nullptr, /*DamageType=*/NAME_None, /*bIsConvertedDamage=*/false,
+					/*SkillTagsWithNoSkill=*/nullptr, /*SkillRowWithNoSkill=*/SummoningSkillRow);
+			}
+		}
 	}
 
 	++AttacksMade;
@@ -4204,8 +4245,25 @@ ACataclysmMinion* ACataclysmMinion::PlaceSkillTrap(AActor* Player, ECataclysmAbi
 	return Placed;
 }
 
+bool ACataclysmMinion::RowTrapCanBePlaced(const AActor* Player, ECataclysmAbilitySlot Slot)
+{
+	if (!IsValid(Player) || Slot == ECataclysmAbilitySlot::None)
+	{
+		return false;
+	}
+	if (UCataclysmCommand::HasRoomToReserve(Player, SkillTrapReserveFor(Player, Slot)))
+	{
+		return true;
+	}
+	// PRECISION PLACEMENT TAKES THE OLDEST AWAY FIRST, and Calculated Chaos places one reserving nothing. The header
+	// says why the first is not measured.
+	const int32 MostActive = FMath::FloorToInt(TrapsMostActiveFor(Player));
+	return (MostActive > 0 && SkillTrapsOf(Player).Num() >= MostActive)
+		|| UnreservedTrapDrainPerSecondFor(Player) > 0.0f;
+}
+
 ACataclysmMinion* ACataclysmMinion::PlaceRowTrap(AActor* Player, const FCataclysmWeaponSkill& Row,
-												 const FVector& Location)
+												 const FVector& Location, bool bReservesFervour)
 {
 	// THE SLOT IS THE KEY THE ROW SITS ON, or the one it was made for when it sits on none: `IsSkillTrap` asks for one,
 	// and the skill levels read a trap's slot.
@@ -4226,6 +4284,19 @@ ACataclysmMinion* ACataclysmMinion::PlaceRowTrap(AActor* Player, const FCataclys
 		{
 			Standing[Index]->Destroy();
 		}
+	}
+
+	// A TRAP SKILL'S TRAP RESERVES WHAT A SKILL TRAP OF ITS SLOT DOES, the Saboteur rework's slice (a) (approved
+	// 2026-12-02), and is placed reserving nothing under Calculated Chaos when the pool has no room, as `PlaceSkillTrap`
+	// places one. Asked after Precision Placement has taken the oldest away, as there. A left trap reserves nothing.
+	const float Reserve = bReservesFervour ? SkillTrapReserveFor(Player, Slot) : 0.0f;
+	const bool bNoRoom = bReservesFervour && !UCataclysmCommand::HasRoomToReserve(Player, Reserve);
+	if (bNoRoom && UnreservedTrapDrainPerSecondFor(Player) <= 0.0f)
+	{
+		UE_LOG(LogCataclysm, Log,
+			TEXT("TRAP REFUSED: '%s' has no room in its pool for a trap reserving %.0f Fervour: %s. Nothing was placed."),
+			*Row.Name, Reserve, *UCataclysmSkillTemplate::ReservedFervourByKindText(Player));
+		return nullptr;
 	}
 
 	// THE MACHINERY'S OWN TYPE ROW AND LIFE SPAN (T4), lengthened by the player's `minion_duration` rows naming its tags
@@ -4252,14 +4323,21 @@ ACataclysmMinion* ACataclysmMinion::PlaceRowTrap(AActor* Player, const FCataclys
 		Placed->SetLifeSpan(0.0f);
 	}
 
-	// THE ROW, HELD WHOLE AND NEVER A TRAP AGAIN, before the arming below reads its `ArmingSeconds`. NO RESERVE: the
-	// header says why.
+	// THE ROW, HELD WHOLE AND NEVER A TRAP AGAIN, before the arming below reads its `ArmingSeconds`.
 	Placed->SkillTrapSlot = Slot;
 	Placed->bSkillTrapCastsItsOwnRow = true;
 	Placed->SkillTrapOwnRow = Row;
 	Placed->SkillTrapOwnRow.Slot = Slot;
 	Placed->SkillTrapOwnRow.Params.bPlacesTrap = false;
 	Placed->BeginSkillTrapArming(SkillTrapArmingSecondsFor(Player, Placed->TypeTags, Placed));
+
+	// ITS RESERVE, and the spendable Fervour cut to what is left; NONE FOR ONE CALCULATED CHAOS PLACED, which is marked
+	// so its drain finds it, AND NONE FOR A LEFT TRAP, which is not so marked and drains nothing.
+	Placed->bSkillTrapUnreserved = bNoRoom;
+	if (bReservesFervour && !bNoRoom)
+	{
+		UCataclysmCommand::HoldReserve(Player, Placed, Reserve);
+	}
 
 	// AND THE PLAYER IS TOLD, as `PlaceSkillTrap` tells it, with the trap's tags: `trap_placed`, `device_placed` and the
 	// placement Fervour. Not `NoteSkillTrapPlaced`: Trail of Wire copies "the last trap you placed" by its slot.

@@ -158,7 +158,8 @@ bool FCataclysmCityUpgradeRaisePurchaseTest::RunTest(const FString&)
 	TestEqual(TEXT("the cleanse has no tier to raise to"), Cleanse, ECataclysmCityUpgradeResult::NoTierToRaiseTo);
 	TestEqual(TEXT("at tier 3"), AtTop, ECataclysmCityUpgradeResult::AtTheTopTier);
 	TestEqual(TEXT("tier 2 costs its Tier 2 Gold"), PriceAtOne, static_cast<int64>(20000));
-	TestEqual(TEXT("scaled at difficulty tier 2 as a purchase is, three times"), PriceAtTwo, static_cast<int64>(60000));
+	TestEqual(TEXT("**and the same at difficulty tier 2: no raise scales with the tier** (issue #3014; it was 60,000)"),
+			  PriceAtTwo, static_cast<int64>(20000));
 	TestEqual(TEXT("tier 3 costs its Tier 3 Gold"), TierThreeAtOne, static_cast<int64>(40000));
 	TestEqual(TEXT("tier 2 takes 12 days"), DaysTwo, 12);
 	TestEqual(TEXT("tier 3 takes 24"), DaysThree, 24);
