@@ -24,7 +24,12 @@ sys.path.insert(0, str(REPO_ROOT / "tools"))
 import generate_datatables as gen  # noqa: E402
 import reapply_war_vows_v5b1_workbook as rows  # noqa: E402
 
-WORKBOOK = REPO_ROOT / "docs" / "All_Things_Cataclysm.xlsx"
+sys.path.insert(0, str(REPO_ROOT / "tools" / "tests"))
+import without_the_saboteur_rework  # noqa: E402
+
+#: WITH THE SABOTEUR REWORK OF 2026-12-02 TAKEN OUT, which rewrote cells this script wrote.
+#: `without_the_saboteur_rework.py` says why.
+WORKBOOK = without_the_saboteur_rework.workbook()
 
 
 def test_the_script_lists_scrap_mines_two_rows():
@@ -40,11 +45,14 @@ def test_the_workbook_holds_the_rows():
 
 
 def test_the_generated_csv_holds_the_rows():
+    """The `gadget_destroyed` row, and since the Saboteur rework of 2026-12-02 not the `gadget_expired` one: the
+    gadgets stand until destroyed, and that rework took the row out (`without_the_saboteur_rework.REPLACED`)."""
+    assert ("Saboteur_capstone_50", "", "gadget_expired") in without_the_saboteur_rework.REPLACED
     with open(REPO_ROOT / "game" / "Data" / "PassiveEffects.csv", encoding="utf-8", newline="") as handle:
         written = sorted((row["ActionEvent"], float(row["ValuePerPoint"]), float(row["EventValue"]), row["FractionOf"])
                          for row in csv.DictReader(handle)
                          if row["Node"] == "Saboteur_capstone_50" and row["Action"] == "scrap_mine")
-    assert written == [("gadget_destroyed", 200.0, 3.0, ""), ("gadget_expired", 200.0, 3.0, "")]
+    assert written == [("gadget_destroyed", 200.0, 3.0, "")]
 
 
 def _workbook_without_ours(tmp_path) -> pathlib.Path:
