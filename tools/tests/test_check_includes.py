@@ -8,6 +8,8 @@ from __future__ import annotations
 import pathlib
 import sys
 
+import pytest
+
 REPO_ROOT = pathlib.Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO_ROOT / "tools"))
 
@@ -63,6 +65,30 @@ def test_a_cast_to_a_class_with_only_a_forward_declaration_in_view_fails(tmp_pat
                                '\tUThing* Thing = Cast<UThing>(Any);\n}\n')
     assert [(use.name, use.line) for use in report.failing()] == [("UThing", 5)]
     assert [(use.name, use.line) for use in report.notes()] == [("UThing", 5)]
+
+
+FIND_ROW = ('\n\nvoid Use(UDataTable* Table)\n{\n'
+            '\tconst FDefined* Row = Table->FindRow<FDefined>(FName("Row"), TEXT("Use"), false);\n}\n')
+
+
+def test_find_row_with_only_a_forward_declaration_in_view_fails(tmp_path):
+    """Issue #2922, window ar-w1 of 2026-11-25: `FindRow<FCataclysmAffixRow>` calls `T::StaticStruct()`, needs the
+    whole struct, and cost a build while this check reported nothing."""
+    report = _report(tmp_path, '#include "Kinds/Forward.h"' + FIND_ROW)
+    assert [(use.name, use.line) for use in report.failing()] == [("FDefined", 5)]
+
+
+def test_find_row_with_the_defining_header_included_is_not_a_use(tmp_path):
+    """The control for the test above: the same file, the defining header included instead."""
+    report = _report(tmp_path, '#include "Kinds/Defined.h"' + FIND_ROW)
+    assert report.uses == []
+
+
+@pytest.mark.parametrize("template", ["FindRow", "GetAllRows", "ForeachRow", "GetDefault", "GetMutableDefault",
+                                      "LoadObject", "FindObject", "MakeShared", "MakeUnique"])
+def test_every_engine_template_that_needs_the_whole_type_fails_with_a_forward_declaration(tmp_path, template):
+    report = _report(tmp_path, f'#include "Kinds/Forward.h"\n\nvoid Use()\n{{\n\tauto Got = {template}<FDefined>();\n}}\n')
+    assert [(use.name, use.line) for use in report.failing()] == [("FDefined", 5)]
 
 
 def test_a_pointer_or_reference_with_only_a_forward_declaration_is_a_note(tmp_path):
