@@ -601,6 +601,35 @@ public:
 							float Reserve, const FGameplayTagContainer* SpendingTags = nullptr);
 
 	/**
+	 * Hold `Extra` more on a follower already holding its own reserve, when it
+	 * fits (`HasRoomToReserve`): whether it was held. Nothing is held when it
+	 * does not fit. Added to `ExtraReservedFervour`, logged as a reserve named
+	 * for `Why`, and the commander's Fervour cut to what is left spendable. The
+	 * Saboteur rework's slice (b), 2026-12-03: Steady Power, Overcharge,
+	 * Overclock and Reinforced Housing reserve instead of draining or spending.
+	 *
+	 * AND A HOLD FOR BOUND OFFERING, as `HoldReserve` is: its share of `Extra`
+	 * counts as Fervour spent, through `CountHeldBackAsSpent`. The coordinating
+	 * session's ruling of 2026-12-03: these extras are "Fervour you hold back for
+	 * a minion, gadget or trap". With no spending tags, as a skill gadget's or
+	 * trap's own hold has none.
+	 *
+	 * True for nought or less, with nothing held: there was nothing to fit.
+	 */
+	static bool HoldExtraReserve(const AActor* Commander, ACataclysmCharacterBase* Follower, float Extra,
+								 const TCHAR* Why);
+
+	/**
+	 * Bound Offering's spend for `HeldBack` Fervour just held back by
+	 * `Commander`'s follower: `ReservedFervourSpentPercentStat` per cent of it,
+	 * through `UCataclysmAbilitySystemComponent::NoteFervourSpent`, taking nothing
+	 * from the pool. Nothing without the stat, or for nought or less. The one call
+	 * `HoldReserve` and `HoldExtraReserve` share.
+	 */
+	static void CountHeldBackAsSpent(const AActor* Commander, float HeldBack,
+									 const FGameplayTagContainer* SpendingTags);
+
+	/**
 	 * What the Fervour log calls a follower in its `FERVOUR RESERVE` lines: a minion's type name (`Ballista`,
 	 * `SkillTrap`), and the class name of anything else. The Saboteur rework, slice (a), 2026-12-02.
 	 */

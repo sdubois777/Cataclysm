@@ -246,6 +246,8 @@ namespace
 		{ TEXT("gadget_empowered_fervour"), ECataclysmStatScale::PerFervourGadgetEmpowered },
 		{ TEXT("gadget_overclock_fervour"), ECataclysmStatScale::PerFervourGadgetOverclocked },
 		{ TEXT("traps_maximum_fervour_could_hold"), ECataclysmStatScale::PerTrapMaximumFervourCouldHold },
+		// THE SABOTEUR REWORK'S SLICE (B), 2026-12-03: Hot Deploy.
+		{ TEXT("gadget_reserved_fervour"), ECataclysmStatScale::PerFervourGadgetsReserve },
 		{ TEXT("enemies_struck_recently"), ECataclysmStatScale::PerEnemyStruckRecently },
 		{ TEXT("enemies_that_struck_you_recently"), ECataclysmStatScale::PerEnemyThatStruckYouRecently },
 		{ TEXT("remains_in_reach"),    ECataclysmStatScale::PerOwnRemainsInReach },
@@ -2498,6 +2500,7 @@ float UCataclysmStatPipeline::UncappedScaledValue(const FCataclysmStatModifier& 
 	case ECataclysmStatScale::PerFervourGadgetEmpowered:
 	case ECataclysmStatScale::PerFervourGadgetOverclocked:
 	case ECataclysmStatScale::PerTrapMaximumFervourCouldHold:
+	case ECataclysmStatScale::PerFervourGadgetsReserve:
 	{
 		float Reading = -1.0f;
 		switch (Modifier.Scale)
@@ -2524,6 +2527,9 @@ float UCataclysmStatPipeline::UncappedScaledValue(const FCataclysmStatModifier& 
 			break;
 		case ECataclysmStatScale::PerTrapMaximumFervourCouldHold:
 			Reading = State.TrapsMaximumFervourCouldHold;
+			break;
+		case ECataclysmStatScale::PerFervourGadgetsReserve:
+			Reading = State.GadgetsReservedFervour;
 			break;
 		default:
 			Reading = State.PlayerSecondsSinceMoved;
