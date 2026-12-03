@@ -779,6 +779,10 @@ public:
 	 * WHILE ITS COMMANDER IS TRAVELLING (`IsCommanderTravelling`), a follower that walks takes from Guard the Master and
 	 * from the search only what is within `LeashResumeCm` of the commander, the search then made from the commander.
 	 * A taunt, a Quarry order and a gadget are exempt. Issue #3039.
+	 *
+	 * WHILE ITS PLAYER MOVES (`LeadPointFor`), the nearest hostile within `LeashResumeCm` of the lead point is asked for
+	 * BEFORE the ordinary search, and while the player travels Guard the Master's attacker within `LeashResumeCm` of the
+	 * lead point is kept as well as one within it of the player. 2026-12-02, the coordinating session's ruling.
 	 */
 	UFUNCTION(BlueprintCallable, Category = "Cataclysm|AI")
 	AActor* ChooseTarget() const;
@@ -843,6 +847,52 @@ public:
 	 * strict "above the walk" would flip on noise. 1.1 is the coordinating session's figure.
 	 */
 	static bool IsCommanderTravelling(const AActor* Commander);
+
+	// ---- The lead: a player's minions walk ahead of it, toward the cursor, while it moves. 2026-12-02 ----------------
+
+	/** How far ahead of its player a minion is led, in centimetres: `Cataclysm.MinionLead.AheadMetres`, 6. */
+	static float LeadAheadCm();
+
+	/** The share of its walking speed a player's velocity must be above to lead: `Cataclysm.MinionLead.MovingShare`, 0.5. */
+	static float LeadMovingShare();
+
+	/**
+	 * How near its player the cursor's point may be before its direction is not used: 1 m. A judgement, recorded in
+	 * `docs/DECISIONS.md`: a point that close turns the direction by a large angle for a small move of the mouse.
+	 */
+	static constexpr float LeadCursorNoiseCm = 100.0f;
+
+	/**
+	 * Whether `Commander` is moving for the lead: its movement component's horizontal velocity above `LeadMovingShare`
+	 * of its walking speed, OR travelling (`IsCommanderTravelling`), which a blink makes true at a velocity of nought.
+	 * False for a commander that is not a walking character.
+	 */
+	static bool IsCommanderMovingForTheLead(const AActor* Commander);
+
+	/**
+	 * The point `Commander`'s minions walk to and search from while it moves, or false when there is none. 2026-12-02,
+	 * the owner: "They never move ahead of you to clear the way". See `docs/DECISIONS.md`.
+	 *
+	 * ONLY A COMMANDER THAT IS THE PAWN OF AN `ACataclysmPlayerController` LEADS, and only while it is moving
+	 * (`IsCommanderMovingForTheLead`). A monster's minions, and a taken Gatekeeper's Imps, which follow the Gatekeeper,
+	 * follow as before. The coordinating session's ruling.
+	 *
+	 * THE POINT: the commander's place plus `LeadAheadCm` toward the cursor (`AimPointUnderCursor`), or the cursor
+	 * itself when it is nearer than that. With no cursor point, or one within `LeadCursorNoiseCm`, `LeadAheadCm` along
+	 * the horizontal velocity; with neither, there is no lead. Where the world has a navigation mesh the point is cut
+	 * short where a navigation ray from the commander meets an edge, then put on the mesh; a point that cannot be put on
+	 * it is no lead. It keeps the commander's height. Logs a line when a commander's lead starts and when it stops.
+	 */
+	static bool LeadPointOf(const AActor* Commander, FVector& OutPoint);
+
+	/** `LeadPointOf` the commander of `Follower`, false for a follower that stays where it is put or has no commander. */
+	static bool LeadPointFor(const ACataclysmCharacterBase* Follower, FVector& OutPoint);
+
+	/** Where the last follow walked to, or stood at: the lead point when `bLastFollowLed`, else the commander. Tests. */
+	FVector LastFollowGoal = FVector::ZeroVector;
+
+	/** Whether the last follow walked to the lead point rather than to the commander. Read by tests. */
+	bool bLastFollowLed = false;
 
 	/**
 	 * How many times this brain, guiding the player for the floor rule, was refused a move to the exit with and without
@@ -1085,8 +1135,11 @@ private:
 	 * IT OUTRANKS ROAMING. A creature with somebody to follow has somewhere to
 	 * be, and wandering a circle around where it was summoned instead is what
 	 * this replaces.
+	 *
+	 * WHILE A PLAYER MOVES IT WALKS TO THE LEAD POINT (`LeadPointFor`) INSTEAD, with the same acceptance distance, when
+	 * `bMayLead`. The leash passes false: a minion walking back goes to its commander, as issue #2998 ruled.
 	 */
-	ECataclysmBrainAction FollowCommander(ACataclysmCharacterBase* Driven);
+	ECataclysmBrainAction FollowCommander(ACataclysmCharacterBase* Driven, bool bMayLead = true);
 
 	/**
 	 * The leash, issue #2998. For a minion that walks and has a commander (a summon, a thrall, a permanent raise; not a

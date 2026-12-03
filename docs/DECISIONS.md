@@ -92,6 +92,91 @@ beats of 85 cm, 10.2 m.
 
 ---
 
+## 2026-12-02 — A moving player's minions walk ahead of it toward the cursor, and look for enemies there first
+
+**Affects:** `CataclysmEnemyController.h` and `.cpp` (`LeadPointOf`, `LeadPointFor`, `IsCommanderMovingForTheLead`,
+`LeadAheadCm`, `LeadMovingShare`, the console variables `Cataclysm.MinionLead.AheadMetres` and
+`Cataclysm.MinionLead.MovingShare`, `FollowCommander`, `ChooseTarget`, and the leash's call to `FollowCommander`), the
+new `CataclysmMinionLeadTests.cpp`, one line added to the Demonic Guide's wait test in
+`CataclysmDungeonModifierEffectsTests.cpp`, and the section "How a minion follows" in `docs/Cataclysm_GDD_v2.md`.
+
+### What changes in play
+
+| What | Before | Now |
+|---|---|---|
+| A player's minion with nothing to fight, the player moving | walks to within 3 m of the player | walks to within 3 m of a point 6 m ahead of the player toward the cursor, or of the cursor when it is nearer; with the cursor over nothing, or within 1 m of the player, 6 m along the player's walk |
+| The same, the player standing | walks to within 3 m of the player | unchanged |
+| What a player's minion goes after while the player moves | the nearest enemy it notices (15 m for an Imp), measured from itself | first the nearest enemy within 10 m of that point ahead; only with none there, what it chose before |
+| While the player travels (blinks and dashes, issue #3039) | only enemies within 10 m of the player | within 10 m of the player or of the point ahead, the point ahead asked first |
+| A minion walking back on the leash (issue #2998) | walks to the player | unchanged: to the player, not the point ahead |
+| A gadget, a trap or a turret; a monster's minions; a taken Gatekeeper's Imps; the Demonic Guide | | unchanged: none of them is led |
+
+"Moving" is the player's velocity across the floor above half its walking speed, or the player travelling as issue
+#3039 measures it, so a player chaining blinks at a velocity of nought is moving. Only a player's own pawn leads: a
+commander driven by anything other than the game's player controller does not.
+
+### The rulings, verbatim
+
+- **The project owner, 2026-12-02:** "You know what the biggest problem is with minions in arpgs? They're always lagging
+  behind. They never move ahead of you to clear the way so you end up stopping and waiting for them to get close enough
+  to aggro on what's ahead. If you can come up with a solid fix for this, that would be incredible. Maybe instead of
+  following the player, we switch their target to the cursor? Idk, that's my first thought"
+- **The project owner, 2026-12-02**, asked which approach to take, chose: "Lead toward cursor (Recommended)".
+- **The coordinating session, 2026-12-02,** set the shape: a lead point 6 m toward the cursor, put on the navigation
+  mesh; the follow goes to it while the player moves; the search is centred on it as well as on the player, and #3039's
+  rule becomes "within 10 m of the commander OR of the lead point"; ranged minions attack from their own reach; the
+  leash, the gadgets and the Demonic Guide are unchanged; one log line when a commander's lead starts and one when it
+  stops.
+- **The coordinating session, 2026-12-02,** on the registration: velocity above half the walk is accepted, and "a
+  commander for whom IsCommanderTravelling is true also counts as moving", because "a blink leaves velocity at 0"; the
+  players' team only, so "only a player-controlled commander leads"; the point-ahead search first, then the ordinary
+  search.
+
+### What the research settles, and what it does not
+
+Re-read on 2026-12-02 before this entry was written.
+
+- **Last Epoch** changed exactly this in Season 3, "Beneath Ancient Skies" (patch notes, forum, 15 August 2025): minions
+  stopped running back and forth between a target and the summoner, and "Minions run in front of the player towards
+  their destination", using the mouse position on mouse and keyboard and a spot up to 5 m ahead on a gamepad.
+  <https://forum.lastepoch.com/t/last-epoch-beneath-ancient-skies-patch-notes/78635>. The player request that preceded
+  it (October 2020) asked for minions that follow the cursor rather than the player:
+  <https://forum.lastepoch.com/t/minions-should-follow-the-mousecursor-and-not-the-player/25460>.
+- **Path of Exile** (staff, Mark_GGG, January 2014) made a minion's aggro centre "sticky" on the place the player
+  targeted rather than on the player: <https://www.pathofexile.com/forum/view-thread/777375/filter-account-type/staff>.
+  Players of Path of Exile 2 in December 2024 still reported minions "trailing far behind even just standard walking
+  speeds": <https://www.pathofexile.com/forum/view-thread/3661619>. That is a 2014 system and a player's complaint, not a
+  current design statement.
+- **Diablo IV** players asked in June 2023 for minions to move and attack toward the cursor; the thread has no developer
+  answer: <https://eu.forums.blizzard.com/en/d4/t/minions-need-priority-moveattack-to-cursor/4209>.
+
+The research settles the shape: lead toward the cursor while the player moves, with a fixed distance when there is no
+cursor (Last Epoch's 5 m). It does not settle the figures here, which are judgements, labelled below.
+
+### The judgements, labelled
+
+- **6 m ahead**, the coordinating session's figure, a metre further than Last Epoch's 5 m for a gamepad. The research
+  gives no figure for a mouse. With the 10 m search around it, a minion may be drawn to an enemy up to 16 m ahead of the
+  player.
+- **10 m around the point ahead**, the leash's resume distance (`LeashResumeCm`), so one figure says how far from the
+  player's path a minion may be drawn, travelling or not.
+- **1 m**: a cursor nearer the player than that gives a direction that turns by a large angle for a small move of the
+  mouse, so the walk's direction is used instead.
+- **Half the walking speed** for "moving": a player who has just stopped, or is turning on the spot, is under it.
+- **Velocity and not the #3039 travel speed** decides "moving" for a walk, because the travel record keeps distances and
+  not directions and is measured over 3 seconds; travelling is added for blinks, which leave the velocity at nought.
+
+### What the 15 tests of issue #3039 do and do not show
+
+**They pass, and that shows only that the rule before the lead is unchanged.** Every one of them drives the player with
+the engine's plain player controller and moves it by setting its place, so it is not a pawn of the game's player
+controller and its velocity is nought: it never has a point ahead, and the "OR of the lead point" half of the rule is
+never asked. `WhileThePlayerTravelsAMinionLeavesAMonsterFifteenMetresFromThePlayerAndFollows` is left as it is; for a
+player who leads, the monster 15 m ahead is 9 m from the point ahead and IS chosen, which the new test
+`Cataclysm.MinionLead.WhileThePlayerTravelsAMonsterNearTheLeadPointIsChosen` checks.
+
+---
+
 ## 2026-12-03 — Necrotic Ground makes the whole floor fog from its first beat: the player is always cut and burned, every creature that can move regenerates, and one fog the floor owns is drawn over it (#3026)
 
 **Affects:** `game/Source/Cataclysm/Dungeon/CataclysmDungeonModifierEffects.h` and `.cpp` (the dungeon rules'

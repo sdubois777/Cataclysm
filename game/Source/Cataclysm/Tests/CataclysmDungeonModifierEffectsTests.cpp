@@ -39159,6 +39159,8 @@ bool FCataclysmGuideWaitTest::RunTest(const FString& Parameters)
 	TestTrue(TEXT("and at 12.1 m, outside its chain"), bAt1210);
 	TestFalse(TEXT("it walks on at 11.9 m, inside its chain"), bAt1190);
 	TestEqual(TEXT("heading for the exit"), static_cast<int32>(Then), static_cast<int32>(ECataclysmBrainAction::Guiding));
+	TestNull(TEXT("and it follows nobody, so a minion lead (2026-12-02) cannot send it anywhere"),
+			 UCataclysmCommand::CommanderOf(Guide));
 	TestFalse(TEXT("CONTROL: having walked on, it does not wait at 14.9 m"), bAgainAt1490);
 	return true;
 }
