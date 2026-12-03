@@ -13,7 +13,9 @@ and `.cpp` (`DrawWhole`, `DrawAsRing`), `CataclysmDeviceWire.h` and `.cpp` (a co
 (`PassesThroughEveryBody`), `CataclysmEnemyController.h` and `.cpp` (`LeaveTheCrowdAsTheGuide`), the new
 `tools/reapply_demonic_guide_straying_workbook_edit.py` with `docs/All_Things_Cataclysm.xlsx` (one Description cell)
 and `game/Data/DungeonModifiers.csv`, `docs/Cataclysm_GDD_v2.md` (the guide passes through monsters), the tests in
-`CataclysmDungeonModifierEffectsTests.cpp` and `CataclysmDungeonNavigationTests.cpp`, the new
+`CataclysmDungeonModifierEffectsTests.cpp`, `CataclysmDungeonNavigationTests.cpp` and `CataclysmRemainsTests.cpp`,
+the new test header `game/Source/Cataclysm/Tests/CataclysmMarkerMaterialTest.h` (the material reading both test files
+share), the new
 `tools/tests/test_demonic_guide_straying.py` and `tools/tests/test_marker_material_draws_what_it_is_told.py`, and
 `tools/tests/test_dungeon_modifier_rules_are_the_rows.py`.
 
@@ -77,7 +79,10 @@ owner asked. Minions, thralls and the player are unchanged against creatures.
 
 **Not run:** no Unreal build, no Unreal test and no DataTable asset rebuild yet; `DT_DungeonModifiers` needs the editor
 step. The Unreal tests that cover this (`Cataclysm.DungeonModifierEffects.TheGuide...`, `...BeyondTwelveMetres...`,
-`Cataclysm.Crowd.TheGuideLeavesTheCrowd...`) wait for a machine window.
+`Cataclysm.Crowd.TheGuideLeavesTheCrowd...` and `Cataclysm.Remains.TheDiscIsDrawnOnceTheWorldClockRuns`) wait for a
+machine window. Each mesh drawn with the marker material has a test that reads it at a clock of 100 s: the prints, the
+ring and the tether (a device wire) in the first, the remains disc in the last. The steady-ring test walks the guide 12
+beats of 85 cm, 10.2 m.
 
 ---
 

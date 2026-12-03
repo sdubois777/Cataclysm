@@ -121,6 +121,7 @@
 #include "Player/CataclysmPlayerState.h"
 #include "Tests/CataclysmTestSwings.h"
 #include "Tests/CataclysmTestWorld.h"
+#include "Tests/CataclysmMarkerMaterialTest.h"
 #include "Dungeon/CataclysmEnemyScore.h"
 #include "Dungeon/CataclysmEnemyStrength.h"
 #include "Character/CataclysmCorruptedStalkerCharacter.h"
@@ -39960,49 +39961,9 @@ bool FCataclysmGuideFootprintsPoolTest::RunTest(const FString& Parameters)
 
 namespace CataclysmDungeonModifierEffectsTest
 {
-	/**
-	 * How much of its opacity a mesh drawn with `/Game/Effects/M_TelegraphMarker` shows at `Local`, a point in the
-	 * mesh's own space, when the world clock reads `WorldSeconds`: `Opacity` times the material's sweep mask, or -1 when
-	 * a parameter cannot be read. Each parameter resolves through the parent material when the instance does not set
-	 * it, so a parameter left alone is read at the material's own default.
-	 *
-	 * THE MASK AS `tools/generate_telegraph_material.py` BUILDS IT, term for term (`sweep_mask`):
-	 *     Progress = saturate((Time - SweepStartTime) / max(SweepDuration, 0.0001))
-	 *     Where    = length((LocalPosition - SweepOrigin) * SweepScale)
-	 *     inside   = 1 - ceil(saturate(Where - Progress))
-	 *     after    = 1 - ceil(saturate((Progress - SweepBand) - Where))
-	 * `tools/tests/test_marker_material_draws_what_it_is_told.py` holds the generator to the same terms.
-	 */
-	float MarkerMaterialShows(const UMaterialInstanceDynamic* Paint, const FVector& Local, double WorldSeconds)
-	{
-		if (!Paint)
-		{
-			return -1.0f;
-		}
-		float Opacity = 0.0f;
-		float Start = 0.0f;
-		float Duration = 0.0f;
-		float Band = 0.0f;
-		FLinearColor Origin;
-		FLinearColor Scale;
-		if (!Paint->GetScalarParameterValue(FMaterialParameterInfo(TEXT("Opacity")), Opacity)
-			|| !Paint->GetScalarParameterValue(FMaterialParameterInfo(TEXT("SweepStartTime")), Start)
-			|| !Paint->GetScalarParameterValue(FMaterialParameterInfo(TEXT("SweepDuration")), Duration)
-			|| !Paint->GetScalarParameterValue(FMaterialParameterInfo(TEXT("SweepBand")), Band)
-			|| !Paint->GetVectorParameterValue(FMaterialParameterInfo(TEXT("SweepOrigin")), Origin)
-			|| !Paint->GetVectorParameterValue(FMaterialParameterInfo(TEXT("SweepScale")), Scale))
-		{
-			return -1.0f;
-		}
-		const double Progress = FMath::Clamp((WorldSeconds - Start) / FMath::Max<double>(Duration, 0.0001), 0.0, 1.0);
-		const double Where = ((Local - FVector(Origin.R, Origin.G, Origin.B)) * FVector(Scale.R, Scale.G, Scale.B)).Size();
-		const double Inside = 1.0 - FMath::CeilToDouble(FMath::Clamp(Where - Progress, 0.0, 1.0));
-		const double After = 1.0 - FMath::CeilToDouble(FMath::Clamp((Progress - Band) - Where, 0.0, 1.0));
-		return static_cast<float>(Opacity * Inside * After);
-	}
-
-	/** The clock the checks below read the material at: well into a floor, as the game's is. */
-	constexpr double WellIntoAFloorSeconds = 100.0;
+	// THE MARKER MATERIAL'S READING, shared with the remains disc's test since 2026-12-03.
+	using CataclysmMarkerMaterialTest::MarkerMaterialShows;
+	using CataclysmMarkerMaterialTest::WellIntoAFloorSeconds;
 }
 
 // THE GUIDE'S TRAIL, ITS RING AND ITS TETHER ARE DRAWN ONCE THE WORLD CLOCK RUNS. The owner, 2026-12-02: "I thought we
@@ -40183,9 +40144,10 @@ bool FCataclysmGuideDrainTest::RunTest(const FString& Parameters)
 
 // THE GUIDE IS MARKED BY ONE STEADY RING AND NO ZONE IS DRAWN FOR ITS CHAIN. The owner, 2026-12-02: "that flashing
 // pulse effect it has is super annoying". The chain was a ground zone of 12 m, destroyed and spawned again every metre
-// the guide walked, so its drawing started again each time. Walking the guide ten beats of 85 cm, 8.5 m in all: no ground
-// zone stands after any beat, and the ring is the same component throughout, shown, and at the guide's feet after each.
-// Prints "GUIDE RING".
+// the guide walked, so its drawing started again each time. Walking the guide twelve beats of 85 cm, 10.2 m in all, past
+// the ten metres over which the old chain would have been drawn ten times (the coordinating session's figure,
+// 2026-12-02): no ground zone stands after any beat, and the ring is the same component throughout, shown, and at the
+// guide's feet after each. Prints "GUIDE RING".
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmGuideSteadyRingTest,
 	"Cataclysm.DungeonModifierEffects.TheGuideIsMarkedByOneSteadyRingAndNoZoneIsDrawnForItsChain",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
@@ -40223,7 +40185,7 @@ bool FCataclysmGuideSteadyRingTest::RunTest(const FString& Parameters)
 	int32 BeatsShown = 0;
 	int32 BeatsTheSameRing = 0;
 	double FurthestFromTheFeet = 0.0;
-	constexpr int32 Beats = 10;
+	constexpr int32 Beats = 12;
 	for (int32 Index = 0; Index < Beats; ++Index)
 	{
 		WalkTheGuideAlong(Mode, Player, 1, 85.0f);
