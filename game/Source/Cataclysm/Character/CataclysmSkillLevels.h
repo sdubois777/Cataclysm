@@ -69,6 +69,20 @@ public:
 	/** The share of the character's experience to the paired character level that a skill level costs. A judgement. */
 	static constexpr double PriceShareOfTheCharacters = 0.25;
 
+	/**
+	 * The share of a kill's skill experience a skill earns when it removed none of the creature's health but was in
+	 * effect at the death: an aura switched on, or a skill used within `SkillInEffectSeconds`. Issue #3030, the owner's
+	 * ruling of 2026-12-03 ("your rec"). A JUDGEMENT: equal to `PriceShareOfTheCharacters`, so a skill in effect at
+	 * every kill levels at the pace that price was chosen for.
+	 */
+	static constexpr double NonDamagingShare = 0.25;
+
+	/**
+	 * How long after its use a skill counts as in effect at a death, in seconds. Issue #3030. A JUDGEMENT: the longest
+	 * Support buff's stated time, War Shout's 10 seconds.
+	 */
+	static constexpr double SkillInEffectSeconds = 10.0;
+
 	/** The character level Path of Exile pairs with this skill level, clamped to 1 and `MaxLevel`. */
 	static int32 PairedCharacterLevel(int32 SkillLevel);
 

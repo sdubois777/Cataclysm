@@ -37,6 +37,8 @@ def constant(name: str) -> str:
     ("DamageFactorPerLevel", "DAMAGE_FACTOR_PER_LEVEL"),
     ("CostFactorPerLevel", "COST_FACTOR_PER_LEVEL"),
     ("PriceShareOfTheCharacters", "PRICE_SHARE_OF_THE_CHARACTERS"),
+    ("NonDamagingShare", "NON_DAMAGING_SHARE"),
+    ("SkillInEffectSeconds", "SKILL_IN_EFFECT_SECONDS"),
 ])
 def test_each_constant_is_the_same(cpp: str, python: str) -> None:
     assert float(constant(cpp)) == float(getattr(py, python)), (
