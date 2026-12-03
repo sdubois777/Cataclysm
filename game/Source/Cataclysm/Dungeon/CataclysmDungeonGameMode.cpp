@@ -2120,7 +2120,8 @@ int32 ACataclysmDungeonGameMode::PlaceFollowersAround(UWorld* World, const ACata
 		const bool bGround = World->LineTraceSingleByObjectType(Under, At, At - FVector(0.0f, 0.0f, 1000.0f),
 																FCollisionObjectQueryParams(ECC_WorldStatic), Alone);
 		const bool bOverlaps = CapsuleBlockedAt(*World, *Body, At, Alone);
-		FString OnTheMesh = TEXT("not asked, the mesh is still building");
+		FString OnTheMesh = Navigation ? TEXT("not asked, the mesh is still building")
+									   : TEXT("not asked, there is no navigation system");
 		if (Navigation && bAskTheMesh)
 		{
 			FNavLocation Landed;

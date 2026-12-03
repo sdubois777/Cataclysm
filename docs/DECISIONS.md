@@ -7,7 +7,7 @@ Decisions made outside the Google Drive documents, newest first.
 **Affects:** `game/Source/Cataclysm/Dungeon/CataclysmDungeonGameMode.h` and `.cpp` (`PlaceFollowersAround`, new, with
 `FollowerRingStepCm`, `FollowerSearchCm` and `FollowerFarthestCm`; `BringFollowersTo` now calls it);
 `game/Source/Cataclysm/Character/CataclysmEnemyController.h` and `.cpp` (`MoveTo` keeps its answer; `WatchTheLeash` and
-`ReportTheLeash`, new); `game/Source/CataclysmEditor/Tests/CataclysmDungeonNavigationTests.cpp` (two new tests, group
+`ReportTheLeash`, new); `game/Source/CataclysmEditor/Tests/CataclysmDungeonNavigationTests.cpp` (three new tests, group
 `Cataclysm.FollowerPlacement.`); `tools/tests/test_every_instant_relocation_announces_itself.py` (the call moved with the
 teleport); this file.
 
@@ -17,8 +17,8 @@ teleport); this file.
 - **The navigation mesh is asked only when it is not still building.** At a floor change in a packaged game the new
   floor's mesh finished 0.5 to 1.9 s after the floor was built (the owner's log of 2026-12-02), so a mesh asked at the
   moment of placement answers for the floor before. A candidate is then held to its floor cell and to its capsule being
-  clear of the world and of every body, both read from the floor as built. In the tests the mesh is built, so the mesh
-  check runs there.
+  clear of the world and of every body, both read from the floor as built. Two of the three new tests build the mesh, so
+  the mesh check runs there; the third has no navigation system, so it takes the path play takes.
 - **Whether this is the whole of #3024 is not known.** The owner's report (below) says the minions that stop are the ones
   in the corner. Stacked bodies are what the placement put in that corner; a stall with some other cause would remain,
   and the two leash lines are there to name it.
@@ -80,6 +80,10 @@ would nudge a follower away from the followers still standing where the last flo
 - `Cataclysm.FollowerPlacement.ThirtyMinionsBroughtToACornerEntranceEachStandApartOnTheMesh`: on a floor whose entrance
   is moved to a room's corner, thirty Imps are placed; no two capsules overlap, the player's included; every one is on
   a floor cell and on the mesh.
+- `Cataclysm.FollowerPlacement.ThirtyMinionsBroughtToACornerEntranceWithNoMeshEachStandApartOnTheFloorClearOfWalls`:
+  the path play takes, where the mesh is not asked. The same thirty Imps on the same floor with no navigation system; no
+  two capsules overlap, every one is on a floor cell, and no capsule touches world geometry. Asked for by the
+  coordinating session on 2026-12-03.
 - `Cataclysm.FollowerPlacement.ThirtyMinionsFromACornerEntranceAreAllWithinTenMetresEightSecondsAfterA25MetreWalk`: the
   same thirty, then the world ticked whole while the player is moved 25 m along the mesh's path at its walking speed;
   within 8 s of its stopping every Imp is within 10 m.

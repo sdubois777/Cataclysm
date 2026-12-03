@@ -1625,21 +1625,55 @@ namespace CataclysmFollowerPlacementTest
 		int32 Moved = 0;
 	};
 
-	bool BringThirtyDown(FAutomationTestBase& Test, FBroughtDown& Out)
+	/**
+	 * The same floor with no navigation system at all, so nothing is asked of a mesh: the branch
+	 * `PlaceFollowersAround` takes in play, where the new floor's mesh is still building when the followers arrive. A
+	 * world with no mesh and a world whose mesh is building take the same branch, `bAskTheMesh` false.
+	 */
+	FNavigableFloor BuildWithNoMesh(TFunctionRef<void(FCataclysmFloorPlan&)> ChangeThePlan)
+	{
+		FNavigableFloor Out;
+		Out.World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+		Out.Floor = Out.World ? Out.World->SpawnActor<ACataclysmDungeonFloor>(FVector::ZeroVector, FRotator::ZeroRotator)
+							  : nullptr;
+		if (!Out.Floor)
+		{
+			Out.Trouble = TEXT("no test world or no floor actor");
+			return Out;
+		}
+		FCataclysmFloorRequest Request;
+		Request.DungeonSeed = 3;
+		Request.FloorNumber = 1;
+		Request.Layout = ECataclysmFloorLayout::Halls;
+		FCataclysmFloorPlan Plan = FCataclysmFloorGenerator::Generate(Request);
+		ChangeThePlan(Plan);
+		if (!Out.Floor->Build(Plan))
+		{
+			Out.Trouble = TEXT("the floor did not build");
+		}
+		return Out;
+	}
+
+	bool BringThirtyDown(FAutomationTestBase& Test, FBroughtDown& Out, const bool bWithAMesh = true)
 	{
 		FIntPoint Corner(-1, -1);
-		Out.Setup = Build(3, ECataclysmFloorLayout::Halls, [&Corner](FCataclysmFloorPlan& Plan)
+		const auto ToTheCorner = [&Corner](FCataclysmFloorPlan& Plan)
 		{
 			Corner = RoomCorner(Plan);
 			if (Corner.X >= 0)
 			{
 				Plan.Entrance = Corner;
 			}
-		});
+		};
+		Out.Setup = bWithAMesh ? Build(3, ECataclysmFloorLayout::Halls, ToTheCorner) : BuildWithNoMesh(ToTheCorner);
 		Out.Corner = Corner;
-		if (!Test.TestTrue(*FString::Printf(TEXT("set-up: a navigable floor: %s"), *Out.Setup.Trouble),
-						   Out.Setup.IsReady())
-			|| !Test.TestTrue(TEXT("set-up: its entrance is a room's corner"), Corner.X >= 0))
+		const bool bReady = bWithAMesh ? Out.Setup.IsReady()
+									   : Out.Setup.World && Out.Setup.Floor && Out.Setup.Trouble.IsEmpty();
+		if (!Test.TestTrue(*FString::Printf(TEXT("set-up: the floor: %s"), *Out.Setup.Trouble), bReady)
+			|| !Test.TestTrue(TEXT("set-up: its entrance is a room's corner"), Corner.X >= 0)
+			|| !Test.TestTrue(TEXT("set-up: a navigation system exactly when one was asked for"),
+							  (FNavigationSystem::GetCurrent<UNavigationSystemV1>(Out.Setup.World) != nullptr)
+								  == bWithAMesh))
 		{
 			return false;
 		}
@@ -1757,6 +1791,74 @@ bool FCataclysmFollowersStandApartTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("**no two capsules overlap, the player's included**"), Overlapping, 0);
 	TestEqual(TEXT("**every follower stands on the navigation mesh**"), OnMesh, Minions);
 	TestEqual(TEXT("every follower stands on a floor cell"), OnFloor, Minions);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmFollowersStandApartWithNoMeshTest,
+	"Cataclysm.FollowerPlacement.ThirtyMinionsBroughtToACornerEntranceWithNoMeshEachStandApartOnTheFloorClearOfWalls",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * THE PATH PLAY TAKES. In the owner's game the new floor's navigation mesh is still building when the followers arrive,
+ * so `PlaceFollowersAround` does not ask it. Asked for by the coordinating session on 2026-12-03 so that path has a
+ * test. The same corner entrance and thirty Imps as the test above, on a floor with no navigation system: no two
+ * capsules overlap, the player's included; every Imp stands on a floor cell; and no Imp's capsule touches world
+ * geometry, read with every pawn left out of the query. Prints "FOLLOWERS PLACED, NO MESH".
+ */
+bool FCataclysmFollowersStandApartWithNoMeshTest::RunTest(const FString& Parameters)
+{
+	using namespace CataclysmFollowerPlacementTest;
+
+	FBroughtDown Down;
+	ON_SCOPE_EXIT { TearDown(Down.Setup); };
+	if (!BringThirtyDown(*this, Down, /*bWithAMesh=*/false))
+	{
+		return false;
+	}
+
+	TestEqual(TEXT("every one of the thirty was moved"), Down.Moved, Minions);
+
+	TArray<const APawn*> Bodies;
+	for (const APawn* Body : Down.Followers)
+	{
+		Bodies.Add(Body);
+	}
+	Bodies.Add(Down.Player);
+	int32 Overlapping = 0;
+	double NearestGapCm = 1.0e9;
+	for (int32 A = 0; A < Bodies.Num(); ++A)
+	{
+		for (int32 B = A + 1; B < Bodies.Num(); ++B)
+		{
+			const double Gap = FVector::Dist2D(Bodies[A]->GetActorLocation(), Bodies[B]->GetActorLocation())
+				- RadiusOf(Bodies[A]) - RadiusOf(Bodies[B]);
+			NearestGapCm = FMath::Min(NearestGapCm, Gap);
+			Overlapping += Gap < -0.5 ? 1 : 0;
+		}
+	}
+
+	// THE WALLS, AND NOTHING ELSE: a query for world-static objects only, with each Imp's own capsule.
+	int32 OnFloor = 0;
+	int32 ClearOfWalls = 0;
+	for (const APawn* Body : Down.Followers)
+	{
+		const FVector At = Body->GetActorLocation();
+		OnFloor += Down.Setup.Floor->GetPlan().IsFloor(Down.Setup.Floor->CellOfWorld(At)) ? 1 : 0;
+		const UCapsuleComponent* Capsule = Body->FindComponentByClass<UCapsuleComponent>();
+		const bool bTouches = Capsule
+			&& Down.Setup.World->OverlapAnyTestByObjectType(
+				At, FQuat::Identity, FCollisionObjectQueryParams(ECC_WorldStatic),
+				FCollisionShape::MakeCapsule(Capsule->GetScaledCapsuleRadius(), Capsule->GetScaledCapsuleHalfHeight()),
+				FCollisionQueryParams(SCENE_QUERY_STAT(CataclysmFollowerWallTest), false, Body));
+		ClearOfWalls += Capsule && !bTouches ? 1 : 0;
+	}
+
+	AddInfo(FString::Printf(TEXT("FOLLOWERS PLACED, NO MESH: entrance cell %s; %d moved; %d overlapping pair(s), "
+								 "nearest gap %.1f cm; %d on a floor cell, %d clear of walls"),
+							*Down.Corner.ToString(), Down.Moved, Overlapping, NearestGapCm, OnFloor, ClearOfWalls));
+	TestEqual(TEXT("**no two capsules overlap, the player's included**"), Overlapping, 0);
+	TestEqual(TEXT("**every follower stands on a floor cell**"), OnFloor, Minions);
+	TestEqual(TEXT("**every follower's capsule is clear of the walls**"), ClearOfWalls, Minions);
 	return true;
 }
 
