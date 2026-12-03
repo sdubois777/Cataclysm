@@ -32,6 +32,10 @@ MAX_LEVEL = 20
 DAMAGE_FACTOR_PER_LEVEL = 1.0567
 COST_FACTOR_PER_LEVEL = 0.9642
 PRICE_SHARE_OF_THE_CHARACTERS = 0.25
+# A skill in effect at a kill that removed none of its health -- an aura switched on, or a skill used in the last
+# SKILL_IN_EFFECT_SECONDS -- earns NON_DAMAGING_SHARE of the kill. Issue #3030, the owner's ruling of 2026-12-03.
+NON_DAMAGING_SHARE = 0.25
+SKILL_IN_EFFECT_SECONDS = 10.0
 
 #: Path of Exile's "Requires Level" for gem levels 1 to 20, the same for Fireball and Cleave (poedb.tw, 2026-11-19).
 PAIRED_CHARACTER_LEVELS = (1, 2, 4, 7, 11, 16, 20, 24, 28, 32, 36, 40, 44, 48, 52, 56, 60, 64, 67, 70)
