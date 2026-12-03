@@ -9,12 +9,16 @@ Decisions made outside the Google Drive documents, newest first.
 (`UCataclysmEquipmentComponent::Equip`); `game/Source/Cataclysm/Tests/CataclysmFirstHandTests.cpp` (new, four tests);
 `game/Source/Cataclysm/Tests/CataclysmSaveLoadTests.cpp` (one new test);
 `game/Source/Cataclysm/Tests/CataclysmCharacterCreationTests.cpp` (one test changed by the ruling, one new);
-`game/Source/Cataclysm/Tests/CataclysmEquipmentTests.cpp` (three tests name the slot, assertions unchanged); this file.
+`game/Source/Cataclysm/Tests/CataclysmEquipmentTests.cpp` (three tests name the slot, assertions unchanged);
+`game/Source/Cataclysm/Tests/CataclysmSecondWeaponPressTests.cpp`, `CataclysmSkillDefaultsTests.cpp` and
+`CataclysmWeaponMeshTests.cpp` (seven tests that pinned the old slot order, see "The first run"); comments only in
+`CataclysmWeaponMeshTests.cpp`, `CataclysmCarriedDamageTypesTests.cpp` and `CataclysmSkillPoolTests.cpp`; this file.
 
 ### SAID FIRST
 
-**NOT COMPILED AND NOT RUN.** This entry was written before the Unreal window. The registration below is what the
-window is to measure; its results are to be added under it.
+**THE FIRST WHOLE RUN FAILED SEVEN TESTS.** They pinned the old order, in which the first weapon worn sat in hand 2.
+The sweep before that run had read only the equipment tests. The seven were changed as ruled below and the window
+was run again; the figures under "Evidence" are from that second run.
 
 **CHARACTERS ALREADY MADE ARE NOT REPAIRED.** A character created before this change keeps the starting Greataxe in its
 bag, and one whose creation left its weapon alone in hand 2 keeps it there. Nothing on load moves either.
@@ -96,6 +100,47 @@ On development `765892bce` (6361 Unreal tests, 67 partly skipped, 922 test saves
   `Cataclysm.Creation.AWeaponTheCharacterDidNotGetAtCreationStillGoesIntoTheBag` passes.
 - Guard proof, the new `Equip` condition broken with `false &&`: H2, H3 and H4 fail; H1 and the three equipment tests
   pass.
+
+### THE FIRST RUN
+
+On `149aa83ca`, whole Unreal suite: 6367 performed, 6360 succeeded, 7 failed. Every one asserted the old order:
+
+| Test | Fix, as the coordinating session ruled 2026-12-03 |
+|---|---|
+| `Cataclysm.SecondWeaponPress.ASecondPressAfterASaveAndLoadKeepsTheFirstWeaponsSkills`, `ASkillChoiceMadeBeforeTheSecondPressStaysOnTheBar`, `TwoRightPressesFromTheGreataxeKeepTheFirstWeaponsSkillsOnTheBar` | the shared helper now expects the Axe, worn first, in hand 1 and the Fist in hand 2 |
+| `Cataclysm.SkillDefaults.AnUnbuiltSkillKeepsItsKeyOverABuiltOne`, `ASecondWeaponOfTheCreationTypeLeavesAnotherTypesKeys` | the expected hands swapped to (Axe, Fist) |
+| `Cataclysm.SkillDefaults.ASecondWeaponClickedOnFromTheBagLeavesEveryKeyAsItWas` | the hands swapped, and its control replaced (below) |
+| `Cataclysm.WeaponMesh.ALoneOneHandedWeaponInTheSecondSlotIsDrawnInTheRightHand` | places the sword with `EquipInto` naming Weapon2, since `Equip` no longer leaves it there |
+
+**The control in `ASecondWeaponClickedOnFromTheBagLeavesEveryKeyAsItWas` had stopped being one.** It asserted that the
+default fill of the pool is not the Axe's. With the first weapon worn now in hand 1, the default fill is the Axe's,
+so a kept fill and a recomputed one are the same keys and the test could not tell them apart. It now builds a second
+player whose Fist is placed in Weapon1 ahead of the Axe, checks that this player's default fill is not the Axe's, and
+asserts that every key still holds the Axe's skill. The KEYS proof below shows that player is what catches the break.
+
+**The sweep after it**, of every file under `game/Source/Cataclysm/Tests` for `Equip` with no slot named followed by a
+slot, order or key read, found no other test at risk, and three comments describing the old placement, corrected.
+It read code and re-ran nothing on its own; it relies on the second whole run below.
+
+### EVIDENCE
+
+On `ecaa86f1d`, one window, lock held 11:22:21 to 11:50:18, LFS pointer files in the worktree 0 before the run:
+- Build: 7 actions, 4 unity files compiled. Final build after the proofs: nothing compiled.
+- The new and changed tests' groups, narrow: 140 performed, 140 succeeded, 0 failed; 194 test saves written and
+  deleted, 0 left behind.
+- Whole Unreal suite: **6367 performed, 6367 succeeded, 0 failed**, 67 skipped part of what they check; 922 test saves
+  written and deleted, 0 left behind; 0 "Package is unloadable" lines. The registered 922 to 926 saves: 922.
+- Python, in the worktree, JUnit: **10571 tests, 0 failures, 0 errors, 10 skipped**. A first Python run in a
+  `git archive` copy failed 11 git-dependent tests and was discarded.
+- Guard proofs, `prove_cpp_guard`, each filter checked to select exactly one test per name:
+
+| Proof | Break | Failed with it in | Restored |
+|---|---|---|---|
+| GREATAXE | both `bMadeAtCreation` checks in `ApplyCreationChoice` behind `false &&` | `ANewCharacterCarriesNoGreataxeItDidNotChoose`, `TheChoiceReachesARealCharacterAndChangesWhatItHolds`; `AWeaponTheCharacterDidNotGetAtCreationStillGoesIntoTheBag` passed | 3 of 3 pass |
+| HAND1 | the new condition in `Equip` behind `false &&` | H2, H3, H4; H1 and the three equipment tests passed | 7 of 7 pass |
+| KEYS | `FillWithChoices` given no remembered defaults | `ASecondWeaponClickedOnFromTheBagLeavesEveryKeyAsItWas`, on the second player's keys check only | 1 of 1 passes |
+
+All three PROVED, as predicted.
 
 ---
 
