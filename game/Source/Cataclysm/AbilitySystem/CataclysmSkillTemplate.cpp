@@ -386,6 +386,19 @@ bool UCataclysmSkillTemplate::CommitAndBegin(
 		return false;
 	}
 
+	// A USE, RECORDED FOR THE EXPERIENCE A SKILL IN EFFECT EARNS AT A KILL. Issue #3030. Past both commits, so a press
+	// the cost or the cooldown refused is not a use; and not for Follow Through's free repeat, which is not a use
+	// (issue #1515). The row is `RowThatLevels`, so the basic attack is never recorded.
+	if (!bFreeRepeat)
+	{
+		const UAbilitySystemComponent* Using = GetAbilitySystemComponentFromActorInfo();
+		if (ACataclysmPlayerState* User = Using ? Cast<ACataclysmPlayerState>(Using->GetOwnerActor()) : nullptr)
+		{
+			const UWorld* World = User->GetWorld();
+			User->NoteSkillUsed(UCataclysmSkillLevels::RowThatLevels(this), World ? World->GetTimeSeconds() : 0.0);
+		}
+	}
+
 	// A SKILL TAGGED `Type.Channel` IS A CHANNEL FROM HERE UNTIL IT ENDS. Ruled
 	// 2026-10-08. THE ONE PLACE THE STATE IS SET, and `EndAbility` is the one
 	// place it is cleared; every designed skill begins here and ends there.
