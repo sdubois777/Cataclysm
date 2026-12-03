@@ -574,5 +574,7 @@ FCataclysmFloorPopulation FCataclysmFloorPopulator::Populate(
 		}
 	}
 
+	// WHAT THE LOOP REACHED, NOT WHAT IT AIMED AT. Below `Out.Wanted` exactly when the loop ran out of candidates first.
+	Out.FullSize = Budget;
 	return Out;
 }

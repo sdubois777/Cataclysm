@@ -114,6 +114,25 @@ struct CATACLYSM_API FCataclysmFloorPopulation
 	int32 Wanted = 0;
 
 	/**
+	 * How many creatures the groups placed would have held at their full size: the count placement REACHED, and
+	 * never the goal it aimed at. Issue #3020.
+	 *
+	 * **THE COUNT REACHED, SO IT CAN FALL SHORT OF `Wanted`.** `Populate` adds each group's full size, and any
+	 * escort's one, only after it has placed that group. It stops when this reaches `Wanted` or when it has tried
+	 * every candidate cell. A floor that runs out of room tries every candidate and stops with this below
+	 * `Wanted`. It may also end a little above `Wanted`, because the last group is added whole.
+	 *
+	 * **A HORDE WAVE IS WHY IT EXISTS.** A wave that walks in places half of each group
+	 * (`FCataclysmFloorBrief::HordeWavePackShare`), so `Enemies` is about half of `Wanted` by design and cannot say
+	 * whether the floor had room for what its density asked. This can, and
+	 * `Cataclysm.DungeonEnemies.ABiggerFloorHoldsMoreCreatures` reads it for an arena's walk-in wave.
+	 *
+	 * ON EVERY OTHER FLOOR IT IS THE CREATURES PLACED, NOT COUNTING THE BOSS: a group's full size is what it placed.
+	 * The boss is not one of the groups the density counts.
+	 */
+	int32 FullSize = 0;
+
+	/**
 	 * Where a GATHERED wave stands, or `(-1, -1)` when there is not one.
 	 *
 	 * **IT IS `(-1, -1)` FOR A HORDE FLOOR, WHICH IS NOT A MISSING VALUE.** A

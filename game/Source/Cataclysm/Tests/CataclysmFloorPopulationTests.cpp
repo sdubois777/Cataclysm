@@ -700,19 +700,86 @@ bool FCataclysmPopulationDensityTest::RunTest(const FString& Parameters)
 	// that gave up; the average across the sweep catches placement getting worse
 	// everywhere at once, which a per-floor limit set below the worst case would
 	// not notice.
+	//
+	// **EACH LAYOUT IS POPULATED WITH THE BRIEF PLAY GIVES IT**, issue #3020, the coordinating session's ruling of
+	// 2026-12-02. Halls and Caverns as separate encounters, as every non-Horde floor is. An arena as a Horde wave that
+	// walks in, because `FCataclysmDungeonFloorRules::LayoutFor` gives Arena only to a Horde dungeon, whose every
+	// floor is one walk-in wave (`OneWave`, `WaveWalksIn`). The arena was populated as separate encounters here
+	// until then, which only the console variable `Cataclysm.DungeonLayout` makes in play; since #3020's smaller
+	// arena that reached 0.633 at worst. It is still printed, and not asserted.
+	//
+	// **FILLED IS `FullSize` OVER `Wanted`**, the count placement reached and not the creatures standing, because a
+	// walk-in wave places half of each group by design. On Halls and Caverns the two are the same number, and that
+	// is asserted below, so the field is checked where its answer is known.
+	FCataclysmFloorBrief HordeWave;
+	HordeWave.bOneWave = true;
+	HordeWave.bWaveWalksIn = true;
+
 	int32 ShortFloors = 0;
 	int32 Floors = 0;
+	int32 FullSizeDiffers = 0;
 	float WorstFilled = 1.0f;
 	double TotalFilled = 0.0;
+
+	/** One layout's figures under one brief, and its worst floor, printed so a shortfall says where it is. */
+	struct FFillTally
+	{
+		int32 Floors = 0;
+		int32 Short = 0;
+		float Worst = 1.0f;
+		double Total = 0.0;
+		int32 WorstSeed = 0;
+		int32 WorstWalkable = 0;
+		int32 WorstBeyondKeepOut = 0;
+		int32 WorstWanted = 0;
+		int32 WorstReached = 0;
+		int32 WorstPlaced = 0;
+
+		float Add(int32 Seed, const FCataclysmFloorPlan& Plan, const FCataclysmFloorPopulation& Population)
+		{
+			// A FLOOR THAT ASKED FOR NOTHING COUNTS AS FULL. Dividing by
+			// `Wanted` when it is zero is the one way this measurement can go
+			// wrong, and it would go wrong silently.
+			const float Filled = (Population.Wanted > 0)
+				? static_cast<float>(Population.FullSize) / static_cast<float>(Population.Wanted)
+				: 1.0f;
+			++Floors;
+			Short += (Population.FullSize < Population.Wanted) ? 1 : 0;
+			Total += Filled;
+			if (Filled < Worst || WorstSeed == 0)
+			{
+				Worst = FMath::Min(Worst, Filled);
+				WorstSeed = Seed;
+				WorstWalkable = Plan.FloorCount();
+				WorstBeyondKeepOut = 0;
+				for (const int32 Away : CataclysmFloorDistancesFrom(Plan, Plan.Entrance))
+				{
+					WorstBeyondKeepOut += (Away != INDEX_NONE
+						&& Away >= FCataclysmFloorPopulator::LeastCellsFromEntranceOn(Plan.Layout)) ? 1 : 0;
+				}
+				WorstWanted = Population.Wanted;
+				WorstReached = Population.FullSize;
+				WorstPlaced = Population.Enemies.Num();
+			}
+			return Filled;
+		}
+
+		FString Line(const TCHAR* What) const
+		{
+			return FString::Printf(TEXT("FILL %s: %d floors, %d short, worst %.3f, mean %.4f; worst seed %d: %d walkable, ")
+				TEXT("%d beyond the keep-out, wanted %d, reached %d, placed %d"),
+				What, Floors, Short, Worst, Floors > 0 ? static_cast<float>(Total / Floors) : 0.0f, WorstSeed,
+				WorstWalkable, WorstBeyondKeepOut, WorstWanted, WorstReached, WorstPlaced);
+		}
+	};
 
 	for (const ECataclysmFloorLayout Layout : EveryLayout())
 	{
 		// EACH LAYOUT'S OWN FIGURES, PRINTED, so a run says which layout a shortfall is on. Asked for by the
 		// coordinating session for issue #3020, whose first window found 122 short floors and could not say where.
-		int32 LayoutFloors = 0;
-		int32 LayoutShort = 0;
-		float LayoutWorst = 1.0f;
-		double LayoutTotal = 0.0;
+		const bool bArena = Layout == ECataclysmFloorLayout::Arena;
+		FFillTally InPlay;
+		FFillTally ConsoleOnly;
 
 		for (int32 Seed = 1; Seed <= SweepSeeds; ++Seed)
 		{
@@ -722,36 +789,42 @@ bool FCataclysmPopulationDensityTest::RunTest(const FString& Parameters)
 				continue;
 			}
 			++Floors;
-			++LayoutFloors;
 
-			const FCataclysmFloorPopulation Population =
-				FCataclysmFloorPopulator::Populate(Plan);
-			if (Population.Enemies.Num() < Population.Wanted)
+			const FCataclysmFloorPopulation Population = bArena
+				? FCataclysmFloorPopulator::Populate(Plan, 1.0f, HordeWave)
+				: FCataclysmFloorPopulator::Populate(Plan);
+			if (Population.FullSize < Population.Wanted)
 			{
 				++ShortFloors;
-				++LayoutShort;
+			}
+			if (!bArena && Population.FullSize != Population.Enemies.Num())
+			{
+				++FullSizeDiffers;
 			}
 
-			// A FLOOR THAT ASKED FOR NOTHING COUNTS AS FULL. Dividing by
-			// `Wanted` when it is zero is the one way this measurement can go
-			// wrong, and it would go wrong silently.
-			const float Filled = (Population.Wanted > 0)
-				? static_cast<float>(Population.Enemies.Num())
-					/ static_cast<float>(Population.Wanted)
-				: 1.0f;
-
+			const float Filled = InPlay.Add(Seed, Plan, Population);
 			WorstFilled = FMath::Min(WorstFilled, Filled);
 			TotalFilled += Filled;
-			LayoutWorst = FMath::Min(LayoutWorst, Filled);
-			LayoutTotal += Filled;
+
+			if (bArena)
+			{
+				ConsoleOnly.Add(Seed, Plan, FCataclysmFloorPopulator::Populate(Plan));
+			}
 		}
 
-		AddInfo(FString::Printf(TEXT("FILL %s: %d floors, %d short, worst %.3f, mean %.4f"),
-			CataclysmFloorLayoutName(Layout), LayoutFloors, LayoutShort, LayoutWorst,
-			LayoutFloors > 0 ? static_cast<float>(LayoutTotal / LayoutFloors) : 0.0f));
+		AddInfo(InPlay.Line(bArena
+			? TEXT("Arena (the Horde walk-in wave, as play populates it)") : CataclysmFloorLayoutName(Layout)));
+		if (bArena)
+		{
+			AddInfo(ConsoleOnly.Line(TEXT("Arena (separate encounters, console only, not asserted)")));
+		}
 	}
 
 	TestTrue(TEXT("the sweep actually populated floors to check"), Floors > 0);
+
+	// THE NEW FIELD WHERE ITS ANSWER IS KNOWN: on a floor whose groups are not halved and that has no boss, the
+	// count reached is the creatures placed.
+	TestEqual(TEXT("on every Halls and Caverns floor the count reached is the creatures placed"), FullSizeDiffers, 0);
 
 	const float MeanFilled = (Floors > 0)
 		? static_cast<float>(TotalFilled / Floors) : 0.0f;

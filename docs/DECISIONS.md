@@ -7,17 +7,22 @@ Decisions made outside the Google Drive documents, newest first.
 **Affects:** `game/Source/Cataclysm/Dungeon/CataclysmFloorGenerator.h` (`ArenaSideShare` 0.70 and
 `ArenaWaveDensityMultiplier`) and `.cpp` (`RollShape` shortens an arena's sides after every draw);
 `CataclysmFloorPopulation.h` and `.cpp` (a wave on an arena asks for the multiplier times the ordinary density; an
-arena's entrance keep-out is 6 cells, `LeastCellsFromEntranceOn`); `CataclysmDungeonGameMode.cpp` (its population log line
+arena's entrance keep-out is 6 cells, `LeastCellsFromEntranceOn`; `FCataclysmFloorPopulation::FullSize`, new); `CataclysmDungeonGameMode.cpp` (its population log line
 names the floor's keep-out); `game/Source/Cataclysm/Tests/CataclysmFloorGeneratorTests.cpp` (a new test; the stairs-walk
 test no longer asks an arena for a least walk), `CataclysmFloorPopulationTests.cpp` (a new test; the keep-out and fill
-tests changed) and `CataclysmFloorBriefTests.cpp` (the crowd test's cross-floor line removed; the wave test's keep-out);
+tests changed; the fill test populates an arena as a Horde walk-in wave) and `CataclysmFloorBriefTests.cpp` (the crowd test's cross-floor line removed; the wave test's keep-out);
 `docs/Cataclysm_GDD_v2.md` (Horde Dungeons); `tools/tests/test_a_horde_arena_is_smaller.py` (new); this file.
 
 ### SAID FIRST
 
-- **THE FIRST WINDOW FAILED AND THE CHANGE WAS REVISED; THE REVISION HAS NOT BEEN RUN.** Window h3020-window (base
-  c8594d1ed, branch head 21313c791): build, the two new tests (2 of 2), the Python of record (10,368 passed, 10 skipped)
-  matched; the whole suite performed 6,275 with 3 failures where none were registered. See THE FIRST WINDOW below.
+- **TWO WINDOWS FAILED AND THE CHANGE WAS REVISED TWICE; THE SECOND REVISION HAS NOT BEEN RUN.**
+  - The first window, h3020-window (base c8594d1ed, branch head 21313c791): the build, the two new tests (2 of 2) and
+    the Python of record (10,368 passed, 10 skipped) matched. The whole suite performed 6,275 with 3 failures where none
+    were registered. See THE FIRST WINDOW below.
+  - The second, h3020-arena-window (head 1c8742939, after merging the minion leash fix b0a6faa14): the build, the two
+    new tests, the Python of record (10,374 passed, 10 skipped) and the whole suite's counts (6,296 performed, 67 partly
+    skipped, 909 saves, 0 left) matched. One test failed where none was registered,
+    `Cataclysm.DungeonEnemies.ABiggerFloorHoldsMoreCreatures`. See THE SECOND WINDOW below.
 - The figures below about the shipped generator and populator come from Python copies of them, written from the C++ for
   issues #3036 and #3020 and not compared with the game's floors cell by cell; the populator's copy reproduces the first
   window's figures (below).
@@ -95,6 +100,38 @@ The fill test now prints each layout's figures ("FILL <layout>: ..."), so a shor
 `AnArenaIsCrowdedAndAnOrdinaryFloorIsNot` is renamed `AWaveOnAnArenaIsCrowdedAndNothingElseIs`: a walk-in and a gathered
 wave on an arena ask for the crowded count, and the same arena as separate encounters and a halls floor given the
 walk-in brief do not.
+
+### THE SECOND WINDOW, AND WHAT CHANGED AFTER IT
+
+The fill test failed: "FILL Arena: 120 floors, 12 short, worst 0.633, mean 1.0172", against a bound of 0.75. The Python
+copy had predicted a worst of about 0.826, so **the copy does not reproduce the game's arenas closely enough to predict
+this test**, and no figure from it is evidence. Which arena gave 0.633 is not known: the test printed only each layout's
+totals.
+
+**PLAY NEVER POPULATES AN ARENA THAT WAY**, read from the code at 1c8742939:
+- The populator's one call outside the tests, `ACataclysmDungeonGameMode::FloorPopulationNow`, passes the member
+  `FloorBrief`. Only `FCataclysmDungeonFloorRules::BriefFor` writes it.
+- `BriefFor` takes the layout from `LayoutFor`, which gives Arena to a Horde dungeon and to nothing else. It takes the
+  wave flags from `OneWave` and `WaveWalksIn`, both true for a Horde dungeon on every floor.
+- Every other dungeon is carved in the game mode's `Layout` (Halls, `EditDefaultsOnly`, set nowhere else) unless the
+  console variable `Cataclysm.DungeonLayout` says otherwise.
+- So an arena populated as separate encounters is made only by that console variable and by the tests. The fill test
+  populated every arena that way, with the default brief.
+
+**THE CHANGE**, by the coordinating session's ruling of 2026-12-02:
+- The fill test populates each layout with the brief play gives it: Halls and Caverns as separate encounters, an arena
+  as a Horde walk-in wave. The bounds are unchanged: the worst floor at least 0.75, the mean at least 0.99.
+- A walk-in wave places half of each group (`HordeWavePackShare`), so its creatures cannot say whether the floor had
+  room. `FCataclysmFloorPopulation::FullSize` records the count placement reached: each group's full size and any
+  escort, added after that group is placed. It is never the goal. The loop ends when it reaches `Wanted` or when it has
+  tried every candidate cell, so a floor that runs out of room ends below `Wanted`. The test reads fill as `FullSize`
+  over `Wanted`.
+- On Halls and Caverns `FullSize` equals the creatures placed, and the test asserts that.
+- Printed and not asserted: the arena as separate encounters ("console only, not asserted"). Each line now names its
+  worst floor: seed, walkable cells, cells beyond the keep-out, wanted, reached, placed.
+
+A Horde wave's fill was measured by nothing before this. `AWaveKeepsEveryPromiseAnOrdinaryFloorMakes` measures a
+gathered wave at four fifths, and play never gathers a wave on an arena.
 
 ### WHY THE GRID AND NOT THE ELLIPSE
 
