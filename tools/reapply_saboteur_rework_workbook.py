@@ -16,10 +16,13 @@ the Fervour log, extend this script or stand beside it.
          from 5 for each of its five machines to 20 for each ballista and 5 for each spike trap (a new key,
          `TrapFervourReserve`), 25 -> 55 for the set.
        - The five trap skills get a Mana Cost and a Cooldown of their own, where they took their slot's (Heavy 15 and
-         1.5 s, Special 40 and 5 s): Proximity Mine 8 and none, Gut Wire 6 and none, Impaler 8 and 1 s, Bolt Trap 10
+         1.5 s, Special 40 and 5 s): Proximity Mine 8 and 0.5 s, Gut Wire 6 and 0.5 s, Impaler 8 and 1 s, Bolt Trap 10
          and 1 s, Snare Line 10 and 2 s. THE MANA COST IS IN THE COLUMN'S OWN UNIT, the level-100 figure that
          `UCataclysmSkillSlots::ManaCostAtLevel` scales by level, as the slots' 15 and 40 are. The slot defaults are
-         not touched (the owner's words).
+         not touched (the owner's words). THE 0.5 S, NOT NONE, is the coordinating session's amendment of
+         2026-12-02: every skill row has a 0.5 s floor, which keeps a trap skill in the triggered-skill pool
+         (`HeldSkillsToTrigger` in CataclysmTriggeredSkill.cpp takes only skills with a cooldown above 0). Vanishing
+         Trap's and Grapple's costs are the design session's movement rule, and this script does not write them.
   2. TWO ENCHANTMENTS that read a gadget's life. "Gadgets last 30%-60% longer" becomes "Your gadgets have 30%-60%
      increased HP", its effect `minion_duration` -> `minion_health`, the same range. Its sentence changes inside the
      first 48 characters, so its row name changes; `FCataclysmEnchantmentRenames::Aliases()` and
@@ -130,8 +133,8 @@ GADGET_CELLS: tuple[SkillCell, ...] = (
 
 #: (skill, its own Mana Cost, its own Cooldown in seconds). Each took its slot's before: an empty cell.
 TRAP_SKILLS: tuple[tuple[str, float, float], ...] = (
-    ("Proximity Mine", 8, 0),
-    ("Gut Wire", 6, 0),
+    ("Proximity Mine", 8, 0.5),
+    ("Gut Wire", 6, 0.5),
     ("Impaler", 8, 1),
     ("Bolt Trap", 10, 1),
     ("Snare Line", 10, 2),
@@ -437,6 +440,76 @@ def apply(path: pathlib.Path = WORKBOOK, folder: pathlib.Path = DOCS, check_only
     else:
         report.append("written")
     return report
+
+
+# --------------------------------------------------------------------------
+# Taking it out again
+# --------------------------------------------------------------------------
+
+def take_out(path: pathlib.Path, folder: pathlib.Path | None = None) -> None:
+    """Put a workbook, and the tree file in `folder` when given, back as they stood before slice (a).
+
+    THE RULING READ BACKWARDS, FOR TESTS, as `tools/apply_aura_reservation_2026_11_27.py`'s `take_out` is: a test that
+    holds an earlier script to reproducing the repository's files compares against a copy with this taken out, and
+    `tools/tests/test_reapply_saboteur_rework_workbook.py` starts from one. Every value must hold this script's own new
+    value, so a copy that does not hold the rework is refused rather than half undone. Scrap Mines' expiry row is put
+    back directly below its `gadget_destroyed` row, where it stood.
+    """
+    book = openpyxl.load_workbook(path)
+
+    sheet = book["Weapon Skills"]
+    h = _headers(sheet)
+    for each in SKILL_CELLS:
+        (row,) = [r for r in _rows_where(sheet, h["Skill Name"], (each.skill,))
+                  if sheet.cell(r, h["Shape"]).value == each.shape]
+        if not _same(sheet.cell(row, h[each.column]).value, each.after):
+            raise RulingError(f"Weapon Skills {each.skill} {each.column} does not hold the rework's value; cannot "
+                              "take it out")
+        sheet.cell(row, h[each.column]).value = each.before
+
+    sheet = book["Enchantments"]
+    for old, new in ((OLD_LONGER_TEXT, NEW_LONGER_TEXT), (OLD_SURVIVE_TEXT, NEW_SURVIVE_TEXT)):
+        sheet.cell(_one_row(sheet, 1, (new,)), 1).value = old
+    effects = book["Enchantment Effects"]
+    h = _headers(effects)
+    row = _one_row(effects, h["Enchantment"], (NEW_LONGER,))
+    for column, value in (("Enchantment", OLD_LONGER), ("Effect", OLD_LONGER_TEXT), ("Stat", "minion_duration")):
+        effects.cell(row, h[column]).value = value
+    row = _one_row(effects, h["Enchantment"], (SURVIVE,))
+    if effects.cell(row, h["Effect"]).value != NEW_SURVIVE_TEXT:
+        raise RulingError(f"Enchantment Effects {SURVIVE} does not hold the rework's sentence; cannot take it out")
+    effects.cell(row, h["Effect"]).value = OLD_SURVIVE_TEXT
+
+    sheet = book["Passive Effects"]
+    h = _headers(sheet)
+    for node, stat, values in PASSIVE_CELLS:
+        (row,) = [r for r in _rows_where(sheet, h["Node"], (node,))
+                  if sheet.cell(r, h["Stat"]).value == _FOUND_AFTER[(node, stat)]]
+        for column, (before, after) in values.items():
+            if not _same(sheet.cell(row, h[column]).value, after):
+                raise RulingError(f"Passive Effects {node} {column} does not hold the rework's value; cannot take it "
+                                  "out")
+            sheet.cell(row, h[column]).value = before
+    (destroyed,) = [r for r in _rows_where(sheet, h["Node"], (OATH,))
+                    if sheet.cell(r, h["Action Event"]).value == "gadget_destroyed"
+                    and _same(sheet.cell(r, h["Option"]).value, SCRAP_MINES_OPTION)]
+    if any(sheet.cell(r, h["Action Event"]).value == "gadget_expired" for r in _rows_where(sheet, h["Node"], (OATH,))):
+        raise RulingError("Passive Effects still holds Scrap Mines' gadget_expired row; cannot take the rework out")
+    sheet.insert_rows(destroyed + 1)
+    for column in h.values():
+        sheet.cell(destroyed + 1, column).value = sheet.cell(destroyed, column).value
+    sheet.cell(destroyed + 1, h["Action Event"]).value = "gadget_expired"
+    book.save(path)
+
+    if folder is None:
+        return
+    tree = folder / TREE
+    text = tree.read_bytes().decode("utf-8")
+    for each in SENTENCES:
+        if text.count(_quoted(each.after)) != 1:
+            raise RulingError(f"{TREE} {each.name!r} does not hold the rework's sentence; cannot take it out")
+        text = text.replace(_quoted(each.after), _quoted(each.before))
+    tree.write_bytes(text.encode("utf-8"))
 
 
 def main(argv: list[str] | None = None) -> int:

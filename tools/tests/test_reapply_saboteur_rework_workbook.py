@@ -144,7 +144,7 @@ def test_the_generated_weapon_skills_carry_the_rework():
                                                 "TrapFervourReserve=5; HealthPercent=150")):
         assert rows[name]["ShapeParams"] == params, name
         assert "Duration=" not in rows[name]["ShapeParams"]
-    for name, mana, cooldown in (("War_Dagger_Special", 8, 0), ("War_Dagger_Heavy", 6, 0), ("War_Spear_Heavy", 8, 1),
+    for name, mana, cooldown in (("War_Dagger_Special", 8, 0.5), ("War_Dagger_Heavy", 6, 0.5), ("War_Spear_Heavy", 8, 1),
                                  ("War_2H_Crossbow_Special", 10, 1), ("War_Whip_Special", 10, 2)):
         assert (float(rows[name]["ManaCost"]), float(rows[name]["Cooldown"])) == (mana, cooldown), name
         assert "PlacesTrap=1" in rows[name]["ShapeParams"], name
