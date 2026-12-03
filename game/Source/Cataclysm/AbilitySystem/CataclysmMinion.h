@@ -2330,8 +2330,12 @@ public:
 	 * Issue #2764, slice 2b, by the owner's ruling of 2026-11-19 ("Yes, they scale too"): a minion a levelling skill
 	 * summons credits that skill with what its blows take from a creature (`FCataclysmHitDelivery::SkillRowToCredit`),
 	 * as a ground zone credits the skill that left it. KEPT AS A ROW, NOT READ OFF `SummonedBy`, because the skill can go
-	 * before the minion does. None for a minion no skill made -- a risen imp, a Warhound, Tyrant's Minion, a gadget or a
-	 * trap -- which credits nothing (the coordinating session's judgement 3, accepted 2026-11-19).
+	 * before the minion does. None for a minion no skill made -- a risen imp, a Warhound, Tyrant's Minion -- which
+	 * credits nothing (the coordinating session's judgement 3, accepted 2026-11-19). None too for a converted slot's
+	 * skill gadget or skill trap, and a trap skill's trap: each credits through the skill it casts, not its own blow.
+	 *
+	 * AND THE DEPLOYABLE SKILL THAT PLACED A WAR MACHINE, since the Saboteur rework's slice (a) (2026-12-02):
+	 * `UCataclysmDeployableSkill::DeployOne` records it, on the owner's report "Bolt turret isn't gaining experience".
 	 */
 	FName SummoningSkillRow;
 

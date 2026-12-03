@@ -6049,6 +6049,14 @@ ACataclysmMinion* UCataclysmDeployableSkill::DeployOne(const FString& InTypeName
 	{
 		Deployed.Add(Machine);
 
+		// THE ROW AND THE LEVEL FACTOR OF THE SKILL THAT PLACED IT, READ NOW, ONCE, as Summon Imp records them on an imp
+		// (`UCataclysmSummonSkill::RecordTheSkillOn`): its blows credit this skill with experience, and on a creature are
+		// multiplied by this skill's level at the placing. The owner's report from the playtest, "Bolt turret isn't gaining
+		// experience", the Saboteur rework's slice (a), 2026-12-02: this recorded neither, so every machine's blow credited
+		// nothing and kept factor 1. Every machine a Deployable skill places, Iron Fortress's spike traps included.
+		Machine->SummoningSkillRow = UCataclysmSkillLevels::RowThatLevels(this);
+		Machine->LevelFactorOnCreatures = static_cast<float>(UCataclysmSkillLevels::LevelFactorOf(this));
+
 		// "RESERVES 5 FERVOUR WHILE IT STANDS." Issue #1934, the owner's approval of 2026-11-25. Through `HoldReserve`,
 		// as every maker's, so the reserve reaches `ReservedFervourOf`, what is spendable is cut to it at once, and
 		// everything that reads the reserve sees a machine as it sees an imp.
