@@ -59,9 +59,41 @@ had when bolted.
 A gadget made by a skill template (`UCataclysmDeployableSkill::DeployOne`, the Bolt Turret and the Ballista) holds its
 extra through the same `HoldGadgetExtraReserve` as a placed skill gadget; no test deploys one.
 
+Hot Deploy's cap ("up to 50") has no guard proof of its own. It is the row's `ScaleMaxSteps` of 5, applied by the
+same generic clamp in `UCataclysmStatPipeline` that every capped scale uses and that other groups' proofs already
+cover; a break in that clamp would fail tests far outside this slice. `HotDeployAtEightPointsCountsWhatGadgetsReserveUpToFifty`
+does test the figure: four gadgets reserving 60 give 0.8, where an uncapped reading would give 0.96.
+
 ### Evidence
 
-(filled in after the runs)
+Measured 2026-12-03 in worktree `C:/wtsb`, branch head `1007adb9d`, with development `f0bc369d3` merged in.
+
+- Build: `Build: Succeeded - 102 actions, 92 files compiled`.
+- Editor step (`python tools/run_editor_python.py tools/generate_datatable_assets.py`): `rebuilt 2 DataTable assets and
+  left 33 already current` (`DT_PassiveEffects` 1231 rows, `DT_PassiveNodes` 661 rows), committed as `66e16c89b`.
+- The first narrow run found two tests wrong: the shared set-up's character level 10 caps a skill at level 4, so
+  `ALevelChangeRepricesTheBaseAndKeepsTheExtra` and `ABoltedGadgetsWholeReserveSurvivesALevelChange` measured the
+  level-4 price. Both now raise the character to `UCataclysmSkillLevels::PairedCharacterLevel(10)` first (`1007adb9d`).
+  The other 13 tests set no skill experience and assert level-1 prices.
+- Narrow run, `Cataclysm.SaboteurReserve.+Cataclysm.StatExemption.+Cataclysm.WarTreesE4`: `57 tests performed, 57
+  succeeded, 0 failed` (15, 37 and 5); `Test saves: 0 written and deleted, 0 left behind`.
+- Whole Unreal suite: `6397 tests performed, 6397 succeeded, 0 failed. 67 skipped part of what they check`; `Test saves:
+  923 written and deleted, 0 left behind`; 0 `Package is unloadable`.
+- Whole Python suite after the editor step: `10667 passed, 10 skipped in 1237.91s`; JUnit tests 10677, failures 0,
+  errors 0, skipped 10. The tenth skip is `test_the_real_check_refuses_this_checkout_when_it_has_no_binaries`, which
+  skips because the window built this checkout's modules.
+- Guard proofs (`prove_cpp_guard`, prefix `Cataclysm.SaboteurReserve.`), each PROVED, each failing exactly the tests
+  predicted before the run and all 15 passing with the file restored:
+
+| Break | Tests that failed with it in |
+|---|---|
+| Steady Power's extra never held (`HoldGadgetExtraReserve`) | 6: Steady Power, a gadget's death, both level changes, Bound Offering, five fully built gadgets |
+| Overcharge's and Overclock's reserve never held (`ReserveForEmpowerment`) | 7: Overcharge, Overclock, both Rapid Deployment tests, a gadget's death, the bolted empowerment, five fully built gadgets |
+| Reinforced Housing keeps the trap without reserving (`TriggerSkillTrap`) | 2: both Reinforced Housing tests |
+| Bolting moves only the absorbed gadget's extra (`AbsorbGadget`) | 2: both bolted-gadget tests |
+| A level change also zeroes the extra (`UCataclysmSkillLevels::RepriceReservesOf`) | 2: both level-change tests |
+
+- Final build: `Build: Succeeded - target already up to date, 0 actions, nothing compiled`.
 
 ---
 
