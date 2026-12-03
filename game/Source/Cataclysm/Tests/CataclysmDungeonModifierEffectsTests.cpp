@@ -66690,7 +66690,9 @@ namespace CataclysmDungeonModifierEffectsTest
 	}
 }
 
-// SIX CHOICES IN THE RULED ORDER, EACH WITH ITS SLOT'S COOLDOWN AND ITS SHAPE'S REACH.
+// SIX CHOICES IN THE RULED ORDER, EACH WITH ITS SKILL'S OWN COOLDOWN AND ITS SHAPE'S REACH. Each skill took its slot's
+// cooldown until 2026-12-03, when every weapon skill came to state its own (`tools/skill_costs.py`); the test's name
+// is the one it was registered under.
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmCorruptedStalkerChoicesTest,
 	"Cataclysm.DungeonModifierEffects.TheCorruptedStalkersChoicesAreInTheRuledOrderWithTheirSlotsCooldowns",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
@@ -66729,10 +66731,17 @@ bool FCataclysmCorruptedStalkerChoicesTest::RunTest(const FString& Parameters)
 		return false;
 	}
 	const auto At = [&Choices](Slot Each) { return Choices[StalkerChoiceIndex(Each)]; };
-	TestEqual(TEXT("the heavy skill's cooldown is its slot's 1.5 s"), At(Slot::Heavy).CooldownSeconds, 1.5f, 0.01f);
-	TestEqual(TEXT("the special's is 5 s"), At(Slot::Special).CooldownSeconds, 5.0f, 0.01f);
-	TestEqual(TEXT("the movement skill's is 5 s"), At(Slot::Movement).CooldownSeconds, 5.0f, 0.01f);
-	TestEqual(TEXT("the ultimate's is 20 s"), At(Slot::Ultimate).CooldownSeconds, 20.0f, 0.01f);
+	// THE ROWS' OWN FIGURES, read from the skills the Stalker holds, each checked to be stated rather than the -1 that
+	// means "the slot's".
+	for (const Slot Each : {Slot::Heavy, Slot::Special, Slot::Movement, Slot::Ultimate})
+	{
+		const FCataclysmWeaponSkill* Held = Stalker->SkillIn(Each);
+		const float Own = Held ? Held->Cooldown : -1.0f;
+		TestTrue(FString::Printf(TEXT("the %s skill states its own cooldown: %.2f"), *UEnum::GetValueAsString(Each), Own),
+				 Own > 0.0f);
+		TestEqual(FString::Printf(TEXT("and the %s choice waits it"), *UEnum::GetValueAsString(Each)),
+				  At(Each).CooldownSeconds, Own, 0.01f);
+	}
 	TestTrue(FString::Printf(TEXT("the support skill's is at least its buff's 10 s: %.2f"),
 							 At(Slot::Support).CooldownSeconds), At(Slot::Support).CooldownSeconds >= 10.0f - 0.01f);
 	TestEqual(TEXT("the movement skill reaches only beyond 15 m"), At(Slot::Movement).MinRangeCm,

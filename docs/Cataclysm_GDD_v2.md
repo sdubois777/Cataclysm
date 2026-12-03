@@ -741,7 +741,11 @@ At difficulty tier 8 that puts an ordinary hit at 1,681, a Heavy Attack at 4,202
 
 ### **What a Skill Costs**
 
-Two things limit how often a skill is used: a cooldown in seconds, and a mana cost. Both belong to the slot, and a skill states its own only when it differs, exactly as it does for damage. The stat source table above already says the base cooldown comes from the skill being used.
+Two things limit how often a skill is used: a cooldown in seconds, and a mana cost. **Each skill states its own** (ruled 2026-12-03), priced from what one use of it delivers, so a bigger skill costs more and comes back more slowly. The stat source table above already says the base cooldown comes from the skill being used.
+
+  
+
+**The table below is the slots' reference figures, not what a skill pays.** It is what a typical skill in each slot was designed around, and the pricing method is built on it: a damage skill pressed on cooldown spends 10 mana a second, the Heavy Attack's 15 every 1.5 seconds, and an Ultimate is priced against a 400% hit over a 6 m area at 150 mana and 20 seconds. The method, its constants and every judgement made on top of it are in `docs/DECISIONS.md` (2026-12-03) and `tools/skill_costs.py`. The game still falls back to a slot's figure for a skill stating none; since that ruling no named skill outside the Aura slot does.
 
   
 
@@ -798,7 +802,7 @@ The basic attack returns 6 mana each time it lands. At a typical 1.3 attacks per
 
   
 
-Using every skill the moment it returns costs 35.75 mana per second, the same for all three because the costs are flat. So a character can spend everything for roughly half a minute and must then choose which skills to keep using. The Ritualist is the exception and is meant to be: sustaining its whole kit is what its mana pool and regeneration are for.
+Using every skill the moment it returns costs 35.75 mana per second at the slots' reference figures, the same for all three classes because the costs are flat. With each skill's own figures it depends on the weapon: across the 38 weapon kits, one weapon's five priced skills cost 17.2 to 37.5 mana per second, 34.1 at the median (measured 2026-12-03). So a character can spend everything for roughly half a minute and must then choose which skills to keep using. The Ritualist is the exception and is meant to be: sustaining its whole kit is what its mana pool and regeneration are for.
 
   
 
