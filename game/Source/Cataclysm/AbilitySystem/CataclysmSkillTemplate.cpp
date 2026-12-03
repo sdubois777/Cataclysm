@@ -1053,14 +1053,14 @@ FString UCataclysmSkillTemplate::ReservedFervourByKindText(const AActor* Command
 			TPair<int32, float>& Kind =
 				Minions.FindOrAdd(Minion->TypeName.IsEmpty() ? FString(TEXT("untyped minion")) : Minion->TypeName);
 			++Kind.Key;
-			Kind.Value += Minion->ReservedFervour;
+			Kind.Value += Minion->ReservedFervourInAll();
 		}
 		else
 		{
 			++Thralls;
-			HeldByThralls += Body->ReservedFervour;
+			HeldByThralls += Body->ReservedFervourInAll();
 		}
-		Counted += Body->ReservedFervour;
+		Counted += Body->ReservedFervourInAll();
 	}
 	const float Total = UCataclysmCommand::ReservedFervourOf(Commander);
 	FString Text = FString::Printf(TEXT("reserved %.0f: %d thralls %.0f"), Total, Thralls, HeldByThralls);

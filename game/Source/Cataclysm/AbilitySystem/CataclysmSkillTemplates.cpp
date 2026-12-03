@@ -6128,6 +6128,9 @@ ACataclysmMinion* UCataclysmDeployableSkill::DeployOne(const FString& InTypeName
 			}
 			else
 			{
+				// STEADY POWER'S EXTRA FIRST, after the machine's own reserve and before the event Overcharge and Overclock
+				// act on (the Saboteur rework's slice (b), 2026-12-03).
+				Machine->HoldGadgetExtraReserve();
 				Theirs->ActOnEvent(FName(TEXT("gadget_placed")), &MachineTags,
 								   /*EventAmount=*/0.0f, /*bLanded=*/true, Machine);
 				FCataclysmWarFervour::GainOnGadgetPlaced(Theirs, MachineTags);

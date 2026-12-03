@@ -154,7 +154,7 @@ float FCataclysmBerserkerStates::DrainStep(ACataclysmCharacterBase* Character, f
 				FMath::Clamp(Before - PerSecond * SecondsInStep, 0.0f, Resource->MaximumClassResourceAsked()) - Before;
 			if (!FMath::IsNearlyZero(Change))
 			{
-				const FCataclysmFervourSource FervourLogSource(Cataclysm, TEXT("berserking drain"), /*bPerSecond=*/true);
+				const FCataclysmFervourSource FervourLogSource(Cataclysm, TEXT("fervour drain"), /*bPerSecond=*/true);
 				Cataclysm->ApplyModToAttribute(Pool, EGameplayModOp::Additive, Change);
 				Moved = Cataclysm->GetNumericAttribute(Pool) - Before;
 				// A DRAIN, for Crimson Tide (2026-11-25).

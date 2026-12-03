@@ -7655,6 +7655,9 @@ SCALES = {
     "gadget_overclock_fervour": (0.0, 1000.0, "an amount of the class resource"),
     # AND PRECISION PLACEMENT'S "for every 4 traps your maximum Fervour could hold", read at the last trap's placing.
     "traps_maximum_fervour_could_hold": (0.0, 1000.0, "a number of traps"),
+    # AND HOT DEPLOY'S "for every 10 Fervour your gadgets reserve" since the Saboteur rework's slice (b), 2026-12-03:
+    # what every gadget the wearer commands holds back, base and extra.
+    "gadget_reserved_fervour": (0.0, 1000.0, "an amount of the class resource"),
 
     # "For each creature's remains within 6 metres of you" is `remains_in_reach`
     # with a step of 1: Mantle of Bone, slice D of the Death finish
@@ -9779,7 +9782,9 @@ ECHO_STRIKE_LATER_ACTION = "echo_strike_later"
 #: the gadget just placed. Forward Operating Base, the War trees' window 2 (2026-11-28). Its value is 100, the whole rule.
 GADGETS_PULLED_TO_PLACED_ACTION = "gadgets_pulled_to_placed"
 #: AND `gadget_empowered` (Overcharge: the value in Fervour, the Event Value the health per cent for each) and
-#: `gadget_overclocked` (Overclock: the value in Fervour, drained over the Event Value in seconds), on `gadget_placed`.
+#: `gadget_overclocked` (Overclock: the value in Fervour, and no Event Value), on `gadget_placed`. Each value is RESERVED
+#: by the gadget while it stands since the Saboteur rework's slice (b), 2026-12-03; until then Overcharge's was spent
+#: and Overclock's drained over the Event Value in seconds.
 GADGET_EMPOWERED_ACTION = "gadget_empowered"
 GADGET_OVERCLOCKED_ACTION = "gadget_overclocked"
 #: AND `gadget_explodes_for_share_of_maximum_health` (Volatile Construction: the value the share of the destroyed gadget's
@@ -13003,11 +13008,19 @@ def _effect_row(raw, headers: dict[str, int], index: int, name: str,
                 f"Enchantment Effects row {index}: {name} reaches "
                 f"{event_value:g} metres. The radius is above 0 and up to "
                 f"{MAX_RETALIATION_PULSE_METRES:g}.")
-    elif action in (GADGET_EMPOWERED_ACTION, GADGET_OVERCLOCKED_ACTION):
-        # OR OVERCHARGE'S HEALTH PER CENT FOR EACH FERVOUR, AND OVERCLOCK'S
-        # SECONDS, required. The War trees' window 2 (2026-11-28).
-        what = ("the health per cent for each Fervour"
-                if action == GADGET_EMPOWERED_ACTION else "the seconds the drain lasts")
+    elif action == GADGET_OVERCLOCKED_ACTION:
+        # OR OVERCLOCK, WHICH READS NONE since the Saboteur rework's slice (b),
+        # 2026-12-03: it reserves its Fervour at once, where it drained it over
+        # the Event Value in seconds.
+        if event_value_text:
+            raise DataError(
+                f"Enchantment Effects row {index}: {name} states an Event Value on "
+                f"{action}. Overclock reserves its Fervour at once and reads none, "
+                f"so it would be dropped.")
+    elif action == GADGET_EMPOWERED_ACTION:
+        # OR OVERCHARGE'S HEALTH PER CENT FOR EACH FERVOUR, required. The War
+        # trees' window 2 (2026-11-28).
+        what = "the health per cent for each Fervour"
         if not event_value_text:
             raise DataError(
                 f"Enchantment Effects row {index}: {name} pays {action} and "

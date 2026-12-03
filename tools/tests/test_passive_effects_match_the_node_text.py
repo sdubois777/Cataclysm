@@ -2927,8 +2927,12 @@ SCALE_WORDS = {
     "evasion_before_removal": (("you would have had",), "for every {value:g}% of evasion", None),
     "trap_kinds_active": (("unique trap type",), None, None),
     "player_seconds_stationary": (("second you have stood still",), None, None),
-    "gadget_empowered_fervour": (("per fervour consumed",), None, None),
-    "gadget_overclock_fervour": (("fervour drained",), None, None),
+    # SINCE THE SABOTEUR REWORK'S SLICE (b), 2026-12-03, Overcharge's "per Fervour reserved" and Overclock's "for each
+    # Fervour reserved", where each consumed or drained; and Hot Deploy's "for every 10 Fervour your gadgets reserve" on
+    # its own scale, `gadget_reserved_fervour`. `class_resource_spent_recently` has no row since then and is kept.
+    "gadget_empowered_fervour": (("per fervour reserved",), None, None),
+    "gadget_overclock_fervour": (("for each fervour reserved",), None, None),
+    "gadget_reserved_fervour": (("fervour your gadgets reserve",), "for every {value:g} fervour", None),
     "traps_maximum_fervour_could_hold": (("your maximum fervour could hold",), "for every {value:g} traps", None),
 }
 
@@ -3678,10 +3682,13 @@ VALUE_FORMS = {
     # THE SABOTEUR'S FLAT FIGURES OF THE WAR TREES' WINDOW 2 (2026-11-28), as their sentences write them: Rapid
     # Deployment's "by 1 per point" and "Once every 15 seconds"; Reinforced Housing's "costs 15 Fervour, reduced by 1
     # Fervour per point"; Calculated Chaos's "drains 5 Fervour per second"; and Concealed's "stunned for 1 second".
+    # SINCE THE SABOTEUR REWORK'S SLICE (b), 2026-12-03: Steady Power's "reserves 2 more Fervour", and Reinforced
+    # Housing's "reserves 15 more Fervour while it stands, reduced by 1 per point", where it cost 15.
     "gadget_empower_cost_less": "by {value:g} per point",
     "gadget_empower_free_every_seconds": "every {value:g} seconds",
-    "trap_reuse_fervour_cost": "costs {value:g} Fervour",
-    "trap_reuse_fervour_cost_less": "reduced by {value:g} Fervour per point",
+    "gadget_extra_reserve": "reserves {value:g} more Fervour",
+    "trap_reuse_fervour_cost": "reserves {value:g} more Fervour",
+    "trap_reuse_fervour_cost_less": "reduced by {value:g} per point",
     "trap_unreserved_drain_per_second": "drains {value:g} Fervour per second",
     "trap_first_trigger_stun_seconds": "stunned for {value:g} second",
 }
@@ -4490,8 +4497,10 @@ ACTION_VALUE_FORMS = {
     # COLOSSUS, the War weapon skills' slice WS1 (issue #2972, 2026-11-28): the 25 is the potency at an empty pool,
     # "scaling down to 25% potency at minimum Fervour".
     "cast_earthquake_by_fervour": ("{value:g}% potency",),
-    "gadget_empowered": ("consumes {value:g} Fervour",),
-    "gadget_overclocked": ("drains {value:g} Fervour",),
+    # BOTH "reserves 1 Fervour per point" since the Saboteur rework's slice (b), 2026-12-03, where Overcharge consumed
+    # and Overclock drained.
+    "gadget_empowered": ("reserves {value:g} Fervour",),
+    "gadget_overclocked": ("reserves {value:g} Fervour",),
     "gadget_explodes_for_share_of_maximum_health": ("+{value:g}% of its maximum HP",),
     "gadgets_attack_hit_enemy": ("+{value:g}% bonus damage",),
 }
@@ -5570,10 +5579,11 @@ FIXED_FROM_THE_FIRST_POINT = frozenset({
     ("Bulwark_basic_jg_t1_002", ""),
     ("Bulwark_basic_tw_stem_004", "retaliation_radius_metres"),
     # AND THE WAR TREES' WINDOW 2 (2026-11-28), each one figure whatever the points: Steady Power's "Each active gadget
-    # drains 1 Fervour per second" (the 4% beside it is the per-point one); Overcharge's and Overclock's "+5% ... per
-    # Fervour consumed" and "+5% attack speed for each Fervour drained", whose "per point" is in the Fervour the action
-    # already multiplies; and Reinforced Housing's cost of 15, from which its own stat takes 1 a point.
-    ("Saboteur_basic_gadget_sus_001", "fervour_drain_per_second"),
+    # reserves 2 more Fervour while it stands" (the 4% beside it is the per-point one; until the Saboteur rework's slice
+    # (b), 2026-12-03, it drained 1 a second); Overcharge's and Overclock's "+10% ... per Fervour reserved" and "+10%
+    # attack speed for each Fervour reserved", whose "per point" is in the Fervour the action already multiplies; and
+    # Reinforced Housing's reserve of 15, from which its own stat takes 1 a point.
+    ("Saboteur_basic_gadget_sus_001", "gadget_extra_reserve"),
     ("Saboteur_basic_gadget_stem_004", "attack_damage"),
     ("Saboteur_basic_gadget_stem_004", "spell_damage"),
     ("Saboteur_basic_gadget_dep_002", "minion_attack_speed"),
