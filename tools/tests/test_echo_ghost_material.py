@@ -98,6 +98,6 @@ def test_every_mesh_slot_gets_its_own_instance() -> None:
     start = cpp.index("int32 ACataclysmEnemyCharacter::WearTheGhostLook()")
     body = cpp[start:cpp.index("\n}\n", start)]
     assert "GetComponents<UMeshComponent>(Meshes);" in body, "only one mesh is drawn ghostly, not every one it carries"
-    assert "for (int32 Slot = 0; Slot < Mesh->GetNumMaterials(); ++Slot)" in body
+    assert "for (int32 Slot = 0; Slot < Body->GetNumMaterials(); ++Slot)" in body
     assert "UMaterialInstanceDynamic::Create(Ghost, this)" in body, "a slot does not get its own instance"
-    assert "Mesh->SetMaterial(Slot, Instance);" in body
+    assert "Body->SetMaterial(Slot, Instance);" in body
