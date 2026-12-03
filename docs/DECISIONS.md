@@ -54,6 +54,128 @@ the bar. The word and the pop-up's wording are judgements.
 
 ---
 
+## 2026-12-03 — A floor rule's blow carries nothing of the character it is dealt in the name of: every one starts from one helper that states eight exclusions, which also stops Holy Repercussions and the player's retaliation answering each other until the game crashes (#3048)
+
+**Affects:** `UCataclysmDungeonModifierEffects::ARulesBlow` (new, `CataclysmDungeonModifierEffects.h` and `.cpp`);
+`CataclysmDungeonGameMode.cpp` (all 19 deliveries it declares); `CataclysmGroundZone.cpp` (a floor rule's patch);
+`CataclysmDungeonModifierEffectsTests.cpp` (four new tests, and the Echo Chamber control helper);
+`tools/tests/test_a_floor_rules_blow_goes_through_its_helper.py` (new).
+
+**The fault**, filed while doing #3017: a floor rule deals its blows in the name of a character, and the blow carried
+whatever that character could add. Holy Repercussions' burst rolled the creature's own critical strike and leeched for
+it, and the player's retaliation answered it. The floor's hazard source's blows (an artillery shell, a feather, a
+Hellfire explosion and four more) provoked the player's retaliation, paid to the hazard source and to anyone in the
+retaliation's radius. The Echo Chamber copy's self hit and the Brand of the Aggressor nova carried the player's own
+armour penetration. Of the 20 deliveries, two set some exclusions by hand (Brand four, Echo Chamber three) and eighteen
+set none.
+
+**The coordinating session's ruling, 2026-12-03, a judgement and not derived:** all eight exclusion flags, under the rule
+"a floor rule's blow carries only what its row states, and nothing of the character it is dealt in the name of". It
+extends #3017's four flags on the Brand nova, which is the ruled precedent. The eight are `bCannotCriticallyStrike`,
+`bCannotBeRetaliatedAgainst`, `bCannotLeech`, `bCarriesNoWeaponSubType`, `bCannotPenetrate`, `bCarriesNoAilmentChance`,
+`bCarriesNoTargetDistance` and `bCarriesNoTargetState`. No genre source was looked up for it; it is this game's rule for
+its own floor rules.
+
+**The row check, the ruling's condition:** every row a floor-rule blow comes from was read for anything a flag would
+remove. None states a critical strike, a penetration, a weapon sub-type, or an ailment the dealer's chance would lay.
+Blood Price's bleed is laid as the rule's own damage-over-time blow, which no flag touches.
+
+**The sweep, the ruling's third point:** every `.cpp` and `.h` under `game/Source` outside the tests. Floor rules' blows
+are declared in two files: 19 in `CataclysmDungeonGameMode.cpp` and 1 in `CataclysmGroundZone.cpp`, the zone's sweep,
+which takes the helper only when the zone's owner is the floor's hazard source; a zone a character left keeps the
+ordinary delivery. Every damage call in the game mode passes one of the 19. Out of scope, as no delivery is involved:
+Weaken and Poison laid through `UCataclysmAilments::Apply`, Insanity Bursts' stun and named effect, and the Infernal Rain
+fireball, which deals no damage.
+
+**What acts today.** All 20 sites deal through `UCataclysmSkillEffects::ApplyDirectDamage`. Five flags are read there:
+critical strike, retaliation, leech, weapon sub-type and penetration. The other three are read only by `ApplyHit`, so on
+these sites they change nothing; they are set so that a rule later dealt through `ApplyHit` is covered too. A flag also
+changes nothing where the dealer has nothing to give: the hazard source has no attribute sets, so on its blows only
+retaliation changes, and retaliation never answers damage over time, so the ticks change nothing measured here.
+
+**Left for its own branch, the ruling's second point:** a rule's blow dealt in the player's name still raises the
+player's own `hit_dealt` and `critical_strike` rows, because `ACataclysmPlayerCharacter::OnSomethingWasHit` returns only
+for a tick, an evaded blow, a death's consequence, an immune refusal and a blow by someone else.
+
+**Tests:**
+
+- `Cataclysm.DungeonModifierEffects.AFloorRulesBlowCarriesNothingOfItsDealer` (T1): the helper states each of the eight,
+  and an ordinary delivery states none.
+- `Cataclysm.DungeonModifierEffects.AHolyRepercussionsBurstCarriesNothingOfTheCreatureThatAnswers` (T2): no critical
+  strike, no leech payment and no retaliation; the controls are the same creature's own blow.
+- `Cataclysm.DungeonModifierEffects.EchoChamberSelfHitDoesNotCarryThePlayersArmourPenetration` (T3): the same health
+  lost with 100% penetration as with none, against 2,000 armour; the control is the delivery the copy carried before.
+- `Cataclysm.DungeonModifierEffects.AShellAFeatherAndAHellfireExplosionProvokeNoRetaliation` (T4): the control in each
+  world is a creature's blow on the same player, read after the hazard.
+
+  **T4 differs from the accepted plan**, and the coordinating session accepted the change on 2026-12-03. The plan
+  stood a creature carrying Thorns of Glass beside the player. That cannot see a returned blow: Thorns of Glass answers
+  blows its own wearer takes, and a blow the player returns onto the floor's hazard source is announced nowhere,
+  because the hazard source has no attribute sets. T4 instead gives the player retaliation with a 30 m radius and
+  stands a creature 2 m away, so every blow the player returns is also dealt to that creature and announced there. The
+  control is read after the hazard, so beats that put the player's retaliation back to nothing would fail the control
+  and not pass the line that says nothing was returned.
+- `tools/tests/test_a_floor_rules_blow_goes_through_its_helper.py`: P1, the 19 and the 1 start from the helper, every
+  damage call in the game mode passes a declared delivery, and no other file declares a delivery beside a floor rule's
+  hazard source or row key; P2, the helper sets all eight. Its self-tests show a bare declaration, the helper named only
+  in a comment, a call with no delivery, and a flag commented out of the helper are each reported.
+
+**Not covered:** four hazard blows have no behavioural test: the Edict of Vigil smite, Judgment Zones, Contagious Touch
+and the Blood Altar pulse. T1 and P1 cover them; the coordinating session accepted that. Nothing tests the Brand nova's
+or the Echo copy's weapon sub-type, or the Brand nova's penetration; T3 tests the same flag on the Echo copy.
+
+**A crash this fixes, found by the guard proof.** Breaking `bCannotBeRetaliatedAgainst` in the helper crashed the
+test run in T2 with `EXCEPTION_STACK_OVERFLOW`. The call stack in the engine log repeats this cycle:
+`ACataclysmDungeonGameMode::NoteHitForHolyRepercussions` (the creature's burst) -> `UCataclysmSkillEffects::ApplyDirectDamage`
+on the player -> `UCataclysmVitalAttributeSet::PostGameplayEffectExecute` -> `UCataclysmRetaliation::Pay` (the player's
+retaliation) -> `ApplyDirectDamage` on the creature -> `PostGameplayEffectExecute` -> `UCataclysmCombatEvents::NoteBlow`
+-> `ACataclysmDungeonGameMode::OnSomethingWasHit` -> `NoteHitForHolyRepercussions` again. The burst and the player's
+retaliation answer each other until the stack runs out.
+
+**The same cycle is very probably reachable on `development` before this change**, for a player with retaliation on a
+floor carrying Holy Repercussions: the burst set only `bIsArea` there, so the player's retaliation could answer it, as
+it does in the broken half. **That is inferred from the code and from the broken half. It was not run on
+`development`.**
+
+**Evidence**, on `77d5c3bde`:
+
+| Run | Registered | Measured |
+|---|---|---|
+| Build | | `Build: Succeeded - 102 actions, 92 files compiled` |
+| `Cataclysm.DungeonModifierEffects.` | 815 | 815 performed, 815 succeeded, 0 failed; 572 saves written and deleted, 0 left behind |
+| Whole Unreal suite | 6359, 67 partly skipped, 922 saves | 6359 performed, 6359 succeeded, 0 failed; 67 skipped part of what they check; 922 written and deleted, 0 left behind; 0 `Package is unloadable` lines |
+| Python, `python -u -m pytest --junit-xml=...` | 10559 | `10549 passed, 10 skipped`; JUnit tests=10559 failures=0 errors=0 skipped=10 |
+| Final build | nothing to compile | `Build: Succeeded - target already up to date, 0 actions, nothing compiled` |
+
+LFS pointer files were 0 before each Unreal run.
+
+**Guard proofs.** Python, in a `git archive` copy of `c92efb377`, command
+`python -m pytest tools/tests/test_a_floor_rules_blow_goes_through_its_helper.py`; each named exactly the predicted test:
+
+| Break | Named failure | Result |
+|---|---|---|
+| PM1: the delivery in `StepWingsOfTheHost` declared bare | `test_every_floor_rule_delivery_starts_from_the_helper` | PROVED: 1 failed, 14 passed; restored 15 passed |
+| PM2: `bCannotPenetrate = false` in the helper | `test_the_helper_states_all_eight_exclusions` | PROVED: 1 failed, 14 passed; restored 15 passed |
+| PM3: the ground zone's helper call made a comment | `test_every_floor_rule_delivery_starts_from_the_helper` | PROVED: 1 failed, 14 passed; restored 15 passed |
+
+C++, `prove_cpp_guard`, two flags set to false in the helper per call, as the coordinating session ruled:
+
+| Break | Filter | Named failures | Result |
+|---|---|---|---|
+| CM2+CM3: `bCannotCriticallyStrike`, `bCannotLeech` | `Cataclysm.DungeonModifierEffects.` | T1, T2, `TheBrandNovaNeverRollsThePlayersOwnCriticalStrike`, `TheBrandNovaLeechesThePlayerNothing` | PROVED: 815 performed, 4 failed; restored 815 performed, 0 failed |
+| CM1+CM4, first run: `bCannotBeRetaliatedAgainst`, `bCannotPenetrate` | `Cataclysm.DungeonModifierEffects.` | T1 failed, then T2 crashed the run (above) | NO MEASUREMENT |
+| CM1+CM4, rerun | T1, T3, T4 and `TheBrandNovaProvokesNoRetaliation` by full name, joined with `+`; each was checked to select one test | those four | PROVED: 4 performed, 4 failed; restored 4 performed, 0 failed |
+
+Which flag each failure reads, from the rerun's broken-half log: T1's two lines read `bCannotBeRetaliatedAgainst` and
+`bCannotPenetrate`; T3 reads penetration (the copy took 48.03 against the expected 13.72); T4's three lines (shell,
+feather, Hellfire, each "provokes no retaliation", 1 against 0) and the Brand nova's line read retaliation. **For
+CM2+CM3 the per-flag lines of T1 and T2 are not available:** `prove_cpp_guard` writes both halves to
+`game/Saved/Logs/Cataclysm.log`, so the restored half overwrote the broken half's lines. The rerun passed a `tester=`
+wrapper that copied the log after each half. Each of those two flags also has a test that only that flag reaches:
+`TheBrandNovaNeverRollsThePlayersOwnCriticalStrike` and `TheBrandNovaLeechesThePlayerNothing`.
+
+---
+
 ## 2026-12-03 — A city's fall brings a surge of 4 dungeons where the clock's brings 8
 
 **Affects:** `game/Source/CataclysmEmpire/Empire/CataclysmSurge.h` (`UCataclysmSurgeScheduler::DungeonsOnCityFall`, new;
