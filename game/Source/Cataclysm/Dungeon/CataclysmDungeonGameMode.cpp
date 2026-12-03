@@ -17694,6 +17694,20 @@ void ACataclysmDungeonGameMode::RestoreCreatureRoles(ACataclysmEnemyCharacter& C
 		ApplyVengefulWraithFigures(&Creature);
 	}
 
+	// AND A DEMON PRINCE AND A VAMPIRE LORD, MARKED AGAIN: the name under the bar, and for a prince the refusal of a
+	// prince on its own death (`NoteDeathForDemonPrince`). Issue #3071. The marks only: both are the floor's creatures,
+	// which the load already put back with their rung and sight, and neither rule keeps a list of them. The floor
+	// panel's "princes: N risen" is a count of this floor's risings and is not saved, as the wraiths' is not.
+	// Set and never cleared, as the wraith's branch above only adds: a record without the mark takes nothing away.
+	if (Saved.bIsADemonPrince)
+	{
+		Creature.bIsADemonPrince = true;
+	}
+	if (Saved.bIsAVampireLord)
+	{
+		Creature.bIsAVampireLord = true;
+	}
+
 	// AND A CREATURE A RULE RAISED IN PLAY, BACK IN THAT RULE, since Group 3d-3a (Q5 of 3d, ruled 2026-10-31). Raised by
 	// a rule by both marks, as `BringCreaturesNear` raises it, so the stairs' seal and the clear do not count it, as they
 	// did not before the save; on the floor's list, where the load put it and `BringCreaturesNear` puts one; paying for
@@ -17982,6 +17996,10 @@ void ACataclysmDungeonGameMode::CreatureRolesInto(const ACataclysmEnemyCharacter
 	// A VENGEFUL WRAITH: one in the rule's list carrying the rule's mark, as the Plaguebearer above is the rule's
 	// bearer only while the rule holds it. Issue #2725.
 	Record.bIsVengefulWraith = Creature.bIsVengefulWraith && VengefulWraiths.Contains(Mutable);
+
+	// A DEMON PRINCE AND A VAMPIRE LORD: their marks, which are all either rule keeps of them. Issue #3071.
+	Record.bIsADemonPrince = Creature.bIsADemonPrince;
+	Record.bIsAVampireLord = Creature.bIsAVampireLord;
 
 	// 3d-3b: a Carrion Feast feeder's own maximum health.
 	const int32 AsFeeder = CarrionFeeders.IndexOfByPredicate(
