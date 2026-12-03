@@ -4918,21 +4918,30 @@ public:
 	/**
 	 * Seconds since a blow that LANDED on this character, a tick of damage over time included, or -1 if none has: what
 	 * `NoteHitTaken` stamps when its blow landed, so an evaded blow is not one. "Taking damage", as Thin Air's sentence
-	 * says it (the Saboteur's Thin Air, 2026-11-25).
+	 * said it (the Saboteur's Thin Air, 2026-11-25). NOTHING IN THE GAME READS IT since the Saboteur rework of 2026-12-02
+	 * took that clause out of Thin Air; it is kept as the one clock of a landed blow, for the next reader.
 	 */
 	float SecondsSinceLandedHitTaken() const;
 
 	/**
-	 * THIN AIR (`Saboteur_basic_trunk_013`, ruled by the coordinating session on 2026-11-25, the C5 plan): "You cannot
-	 * be targeted while moving. Taking damage breaks this effect for 2 seconds." Whether this character holds
-	 * `CannotBeTargetedWhileMovingStat`, is moving (`IsMoving`), and has had no landed blow within
-	 * `ThinAirBrokenSecondsStat`. Read for a player candidate by `UCataclysmTargetCandidates::NearestHostile`, which then
-	 * passes it over, and by the effects line, which shows "Thin Air" while it holds.
+	 * THIN AIR (`Saboteur_basic_trunk_013`), as the Saboteur rework of 2026-12-02 rewrote it on the owner's ruling 4:
+	 * "While moving, +15% evasion chance and enemies more than 10 metres away cannot target you." The metres beyond which
+	 * this character cannot be chosen as a target now: `CannotBeTargetedBeyondMetresWhileMovingStat` while it is moving
+	 * (`IsMoving`), and 0 -- hidden at no distance -- while it stands still or holds none. Its evasion is an ordinary
+	 * `evasion` row under `while_moving` and is not read here. Read by the effects line, which shows "Thin Air" while it
+	 * is above 0. It replaced the C5 plan's flag broken for 2 seconds by a landed blow (2026-11-25).
 	 */
-	bool IsHiddenByThinAir() const;
+	float ThinAirHidesBeyondMetres() const;
 
-	static const TCHAR* CannotBeTargetedWhileMovingStat;
-	static const TCHAR* ThinAirBrokenSecondsStat;
+	/**
+	 * Whether Thin Air hides this character from a searcher `DistanceSquaredCm` away, in square centimetres: further
+	 * than `ThinAirHidesBeyondMetres`, when that is above 0. Read for a player candidate by
+	 * `UCataclysmTargetCandidates::NearestHostile`, which then passes it over. CHOOSING A TARGET ONLY, as the old rule
+	 * was: a creature already attacking keeps its target.
+	 */
+	bool IsHiddenByThinAirFrom(double DistanceSquaredCm) const;
+
+	static const TCHAR* CannotBeTargetedBeyondMetresWhileMovingStat;
 
 	/**
 	 * Record that this character has just been hit, whatever became of the

@@ -4389,8 +4389,8 @@ void UCataclysmAbilitySystemComponent::NoteGadgetStruck()
 	ActOnEvent(FName(TEXT("gadget_struck")));
 }
 
-const TCHAR* UCataclysmAbilitySystemComponent::CannotBeTargetedWhileMovingStat = TEXT("cannot_be_targeted_while_moving");
-const TCHAR* UCataclysmAbilitySystemComponent::ThinAirBrokenSecondsStat = TEXT("cannot_be_targeted_broken_seconds");
+const TCHAR* UCataclysmAbilitySystemComponent::CannotBeTargetedBeyondMetresWhileMovingStat =
+	TEXT("cannot_be_targeted_beyond_metres_while_moving");
 
 float UCataclysmAbilitySystemComponent::SecondsSinceLandedHitTaken() const
 {
@@ -4402,18 +4402,21 @@ float UCataclysmAbilitySystemComponent::SecondsSinceLandedHitTaken() const
 	return FMath::Max(0.0f, World->GetTimeSeconds() - LastLandedHitTakenAtSeconds);
 }
 
-bool UCataclysmAbilitySystemComponent::IsHiddenByThinAir() const
+float UCataclysmAbilitySystemComponent::ThinAirHidesBeyondMetres() const
 {
 	// MOVING FIRST, a flag: a character standing still is never hidden, and the pipeline is not asked for it.
-	if (!IsMoving()
-		|| StatForSkill(FName(CannotBeTargetedWhileMovingStat), FGameplayTagContainer(), /*Fallback=*/0.0f) <= 0.0f)
+	if (!IsMoving())
 	{
-		return false;
+		return 0.0f;
 	}
-	// BROKEN FOR THE ROW'S SECONDS AFTER A LANDED BLOW; a blow before then, or none, leaves it whole.
-	const float Since = SecondsSinceLandedHitTaken();
-	const float Broken = StatForSkill(FName(ThinAirBrokenSecondsStat), FGameplayTagContainer(), /*Fallback=*/0.0f);
-	return Since < 0.0f || Since >= Broken;
+	return FMath::Max(0.0f, StatForSkill(FName(CannotBeTargetedBeyondMetresWhileMovingStat), FGameplayTagContainer(),
+										 /*Fallback=*/0.0f));
+}
+
+bool UCataclysmAbilitySystemComponent::IsHiddenByThinAirFrom(double DistanceSquaredCm) const
+{
+	const double BeyondCm = static_cast<double>(ThinAirHidesBeyondMetres()) * 100.0;
+	return BeyondCm > 0.0 && DistanceSquaredCm > BeyondCm * BeyondCm;
 }
 
 void UCataclysmAbilitySystemComponent::MarkWithDeathmark(float Percent, float Seconds)

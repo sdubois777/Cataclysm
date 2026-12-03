@@ -1101,12 +1101,20 @@ FString UCataclysmSkillTemplate::PressRefusalLine(const UAbilitySystemComponent*
 	const bool bLocked = Cataclysm && GetDesignedSlot() != ECataclysmAbilitySlot::BasicAttack
 		&& Cataclysm->StatForSkill(FName(UCataclysmSkillSlots::LockedStat), SkillTags, 0.0f) > 0.0f;
 
-	return FString::Printf(TEXT("%s in %s: %s; %s; %s; locked %s; cannot act %s; feared %s; weapon planted %s"),
+	// AND, FOR A TRAP SKILL, WHETHER ITS TRAP CAN BE PLACED, which `CanActivateAbility` asks since the Saboteur
+	// rework's slice (a) (2026-12-02): its reserve against the pool's room.
+	const FString TrapPart = Params.bPlacesTrap
+		? FString::Printf(TEXT("; trap reserving %.0f can be placed %s"),
+						  ACataclysmMinion::SkillTrapReserveFor(Who, RowForItsTrap().Slot),
+						  YesNo(ACataclysmMinion::RowTrapCanBePlaced(Who, RowForItsTrap().Slot)))
+		: FString();
+
+	return FString::Printf(TEXT("%s in %s: %s; %s; %s; locked %s; cannot act %s; feared %s; weapon planted %s%s"),
 						   *SkillName, *CataclysmAbilitySlots::Tag(Slot).ToString(),
 						   *FervourFiguresFor(AbilitySystem, Who, FervourCostFor(AbilitySystem)), *CostPart,
 						   *ChargesPart, YesNo(bLocked), YesNo(Who && UCataclysmSkillEffects::CannotAct(Who)),
 						   YesNo(Who && UCataclysmFear::IsFeared(Who)),
-						   YesNo(Who && ACataclysmPlantedWeapon::HeldBy(Who) != nullptr));
+						   YesNo(Who && ACataclysmPlantedWeapon::HeldBy(Who) != nullptr), *TrapPart);
 }
 
 bool UCataclysmSkillTemplate::CanActivateAbility(
@@ -1342,6 +1350,17 @@ bool UCataclysmSkillTemplate::CanActivateAbility(
 		&& UCataclysmCommand::ThingsCommandedInSightOf(
 			   ActorInfo ? ActorInfo->AvatarActor.Get() : Avatar(),
 			   ScaledRangeCm()).IsEmpty())
+	{
+		return false;
+	}
+
+	// A TRAP SKILL WHOSE TRAP CANNOT BE PLACED IS REFUSED HERE, BEFORE ANYTHING IS SPENT. The Saboteur rework's slice
+	// (a), approved 2026-12-02: a trap skill's trap reserves Fervour (`ACataclysmMinion::PlaceRowTrap`), and the press
+	// is paid in `CommitAndBegin` before the trap is placed, so a pool with no room would otherwise take the mana and
+	// start the cooldown for nothing. `PressRefusalLine` says so when it refuses.
+	if (Params.bPlacesTrap
+		&& !ACataclysmMinion::RowTrapCanBePlaced(ActorInfo ? ActorInfo->AvatarActor.Get() : Avatar(),
+												 RowForItsTrap().Slot))
 	{
 		return false;
 	}
@@ -3036,7 +3055,10 @@ ACataclysmMinion* UCataclysmSkillTemplate::LeaveTrapAt(const FVector& Where)
 	{
 		return nullptr;
 	}
-	return ACataclysmMinion::PlaceRowTrap(Self, RowForALeftTrap(), Where);
+	// RESERVING NOTHING, still, after the Saboteur rework's slice (a) gave a trap skill's trap a reserve (2026-12-02):
+	// a left trap is a by-product of a move or a volley (Q5 of that approval), and Artillery Barrage states "Mines from
+	// this ability reserve no Fervour".
+	return ACataclysmMinion::PlaceRowTrap(Self, RowForALeftTrap(), Where, /*bReservesFervour=*/false);
 }
 
 FVector UCataclysmSkillTemplate::AimPoint() const

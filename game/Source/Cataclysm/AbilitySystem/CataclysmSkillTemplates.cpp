@@ -5928,6 +5928,34 @@ float UCataclysmDeployableSkill::FervourReserveOfOne() const
 	return Self ? FervourReserveFor(Self, Params, SkillTags, this) : 0.0f;
 }
 
+float UCataclysmDeployableSkill::FervourReserveOfKind(const AActor* Self, const FString& TypeName) const
+{
+	if (!Self)
+	{
+		return 0.0f;
+	}
+	// A TRAP TAKES THE ROW'S TRAP FIGURE WHEN IT STATES ONE. The Saboteur rework's slice (a), approved 2026-12-02:
+	// Iron Fortress's ballistas stand until destroyed and reserve 20 each, its spike traps keep a trap's life and
+	// reserve 5 each. Levelled and reduced as the gadget figure is, through the same helper.
+	if (Params.TrapFervourReserve > 0.0f && !ACataclysmMinion::TypeIsAGadget(TypeName))
+	{
+		FCataclysmSkillShapeParams ForATrap = Params;
+		ForATrap.FervourReserve = Params.TrapFervourReserve;
+		return FervourReserveFor(Self, ForATrap, SkillTags, this);
+	}
+	return FervourReserveFor(Self, Params, SkillTags, this);
+}
+
+float UCataclysmDeployableSkill::FervourReserveOfSet(const AActor* Self) const
+{
+	float Whole = 0.0f;
+	for (const FCataclysmMinionSpawn& Kind : Params.Minions)
+	{
+		Whole += FervourReserveOfKind(Self, Kind.Type) * static_cast<float>(FMath::Max(0, Kind.Count));
+	}
+	return Whole;
+}
+
 bool UCataclysmDeployableSkill::MovesInsteadOfPlacing(const FGameplayAbilitySpecHandle Handle,
 													   const FGameplayAbilityActorInfo* ActorInfo) const
 {
@@ -5944,13 +5972,7 @@ bool UCataclysmDeployableSkill::MovesInsteadOfPlacing(const FGameplayAbilitySpec
 	{
 		return false;
 	}
-	int32 Machines = 0;
-	for (const FCataclysmMinionSpawn& Kind : Params.Minions)
-	{
-		Machines += FMath::Max(0, Kind.Count);
-	}
-	if (!UCataclysmCommand::HasRoomToReserve(Self, FervourReserveFor(Self, Params, SkillTags, this)
-										   * static_cast<float>(Machines)))
+	if (!UCataclysmCommand::HasRoomToReserve(Self, FervourReserveOfSet(Self)))
 	{
 		return true;
 	}
@@ -5996,7 +6018,7 @@ ACataclysmMinion* UCataclysmDeployableSkill::DeployOne(const FString& InTypeName
 	// issue #2787 ("that's limiting on its own"): a War machine reserves its row's Fervour, so it loses the count cap
 	// it kept while it reserved nothing. A machine that does not fit is refused, nothing is made and nothing is
 	// destroyed, as Summon Imp's is. `ActivateAbility` asks for a whole set before placing any of it.
-	const float Reserve = FervourReserveFor(Self, Params, SkillTags, this);
+	const float Reserve = FervourReserveOfKind(Self, InTypeName);
 	if (!UCataclysmCommand::HasRoomToReserve(Self, Reserve))
 	{
 		bRefusedForRoom = true;
@@ -6006,10 +6028,18 @@ ACataclysmMinion* UCataclysmDeployableSkill::DeployOne(const FString& InTypeName
 		return nullptr;
 	}
 
-	// A deployable with no Duration is not permanent, it is undesigned. Twenty
-	// seconds matches what the summon template uses for the same case, so an
-	// undesigned row behaves the same way whichever shape it names.
-	const float Lifetime = Params.Duration > 0.0f ? Params.Duration : 20.0f;
+	// A GADGET WITH NO DURATION STANDS UNTIL IT IS DESTROYED, the owner's ruling from the playtest, built by the
+	// Saboteur rework's slice (a) (approved 2026-12-02): Bolt Turret, Ballista and Iron Fortress's ballistas state no
+	// Duration, and the reserve they hold for as long as they stand is the only limit on them. A life span of nought
+	// is the engine's "never expires", as the converted-slot gadget's (`ACataclysmMinion::PlaceSkillGadget`).
+	//
+	// A ROW THAT STATES A DURATION KEEPS IT, gadget or not: the Death Crossbow's Effigy lasts its 5 seconds (Q1 of the
+	// same approval: a standing taunt for good was not what the owner's ruling meant). AND A TRAP WITH NONE LASTS
+	// TWENTY SECONDS, as every trap does (`ACataclysmMinion::SkillTrapSeconds`); this said that twenty was what an
+	// undesigned row got, before a gadget could stand.
+	const float Lifetime = Params.Duration > 0.0f
+		? Params.Duration
+		: (ACataclysmMinion::TypeIsAGadget(InTypeName) ? 0.0f : ACataclysmMinion::SkillTrapSeconds);
 
 	ACataclysmMinion* Machine = ACataclysmMinion::Spawn(
 		Self, DeployLocation, Lifetime, Params.bBurns, InTypeName,
@@ -6126,18 +6156,20 @@ void UCataclysmDeployableSkill::ActivateAbility(
 	{
 		Machines += FMath::Max(0, Kind.Count);
 	}
-	const float Each = FervourReserveFor(Self, Params, SkillTags, this);
+	// EACH KIND AT ITS OWN FIGURE since the Saboteur rework's slice (a), 2026-12-02: Iron Fortress's set is two
+	// ballistas at 20 and three spike traps at 5, 55 in all.
+	const float Whole = FervourReserveOfSet(Self);
 	// A SET OF TRAPS ALONE THAT CANNOT FIT, or a gadget set with no gadget standing to move, is refused as before: a
 	// gadget set with a gadget to move never reaches here (`MovesInsteadOfPlacing` above).
-	if (!UCataclysmCommand::HasRoomToReserve(Self, Each * static_cast<float>(Machines)))
+	if (!UCataclysmCommand::HasRoomToReserve(Self, Whole))
 	{
 		bRefusedForRoom = true;
 		const UCataclysmAbilitySystemComponent* Pool =
 			Cast<UCataclysmAbilitySystemComponent>(UCataclysmTargeting::AbilitySystemOf(Self));
 		UE_LOG(LogCataclysm, Log,
-			TEXT("DEPLOY REFUSED: '%s' places %d machines reserving %.0f Fervour each, %.0f in all, and the pool has no "
+			TEXT("DEPLOY REFUSED: '%s' places %d machines reserving %.0f Fervour in all, and the pool has no "
 				 "room: %s, against a maximum of %.0f. Nothing was placed."),
-			*SkillName, Machines, Each, Each * static_cast<float>(Machines),
+			*SkillName, Machines, Whole,
 			*UCataclysmSkillTemplate::ReservedFervourByKindText(Self), Pool ? Pool->MaximumClassResource() : 0.0f);
 		EndAbility(Handle, ActorInfo, ActivationInfo, true, false);
 		return;

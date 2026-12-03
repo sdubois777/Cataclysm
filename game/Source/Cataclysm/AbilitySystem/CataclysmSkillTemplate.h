@@ -1210,8 +1210,9 @@ protected:
 
 	/**
 	 * Place the trap this skill leaves (`RowForALeftTrap`) at `Where`, for its avatar, through
-	 * `ACataclysmMinion::PlaceRowTrap`, which reserves no Fervour (W8's judgement, after the ruled "Mines from this
-	 * ability reserve no Fervour"). Null, with nothing placed, for a row that leaves no trap or no avatar.
+	 * `ACataclysmMinion::PlaceRowTrap`, reserving no Fervour (W8's judgement, after the ruled "Mines from this ability
+	 * reserve no Fervour", kept when the Saboteur rework of 2026-12-02 gave a trap skill's own trap a reserve). Null,
+	 * with nothing placed, for a row that leaves no trap or no avatar.
 	 */
 	ACataclysmMinion* LeaveTrapAt(const FVector& Where);
 

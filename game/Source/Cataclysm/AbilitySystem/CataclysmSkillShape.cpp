@@ -941,6 +941,11 @@ FCataclysmSkillShapeParams UCataclysmSkillShapes::ParseParams(
 		{
 			Params.FervourReserve = Number;
 		}
+		// The Saboteur rework's slice (a), 2026-12-02: what each trap a Deployable row places reserves.
+		else if (Key.Equals(TEXT("TrapFervourReserve"), ESearchCase::IgnoreCase))
+		{
+			Params.TrapFervourReserve = Number;
+		}
 		else if (Key.Equals(TEXT("HealthThresholdPercent"), ESearchCase::IgnoreCase))
 		{
 			Params.HealthThresholdPercent = Number;
