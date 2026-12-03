@@ -31,8 +31,24 @@ teleport); this file.
   dirty tiles (RecastNavMeshGenerator.cpp about line 7764). So in that frame it would answer false, and the mesh, still
   covering the floor before, would have been asked. `PlaceFollowersAround` now takes `bMeshIsCurrent` from its caller;
   `BringFollowersTo` passes false; the tests pass true or false explicitly. Ruled by the coordinating session on
-  2026-12-03. What the navigation system actually answers in that frame is printed by the fourth test below and is not
-  recorded here until a window has run it.
+  2026-12-03.
+- **MEASURED IN WINDOW followers-w2: in the frame the floor is rebuilt, `IsNavigationBuildInProgress` answers no and
+  `HasDirtyAreasQueued` answers yes, with 892 dirty areas.** The fourth test below printed it, in the named run, the
+  whole suite and the guard proof alike: "straight after the rebuild IsNavigationBuildInProgress no,
+  HasDirtyAreasQueued yes, 892 dirty area(s), the mesh reaches the new entrance no". So the old check would have asked a
+  mesh that did not reach the new entrance, as the engine reading said. The rebuilt floor's changes are queued as dirty
+  areas in that same frame; they reach the generator's tiles only on a later tick. `HasDirtyAreasQueued` could therefore
+  have told a stale mesh where `IsNavigationBuildInProgress` could not; the caller-supplied `false` stands as ruled.
+  The session predicted `HasDirtyAreasQueued` no before the run, and that prediction was wrong. **The comment in
+  `BringFollowersTo` was left as tested**: it is still true and does not mention the queued dirty areas, and changing a
+  `.cpp` after the window would have put an untested file in the head. Ruled by the coordinating session on 2026-12-03.
+- **Window followers-w2, at f56d1707e on development 0d7a84742.** Build succeeded, 90 files compiled, 0 compiler
+  warnings. The 6 named tests 6 of 6. The whole Unreal suite 6326 performed, 6326 succeeded, 67 partly skipped, 910
+  saves written and deleted, 0 left behind. Python 10450 passed, 10 skipped (10460 collected, 0 failed). Guard proof G,
+  `BringFollowersTo` passing `true` again: PROVED, failing only the fourth test as predicted, all four passing
+  restored. The broken half's log was replaced by the restored half's, so which assertion failed with the break in is
+  not kept. The fourth test's print: 30 moved, 0 overlapping, 0 on the entrance, 30 within 12 m, farthest 3.2 m; after
+  the 25 m walk all 30 within 10 m after 3.80 s; the rebuild seen finished 0.50 s after the lock was let go.
 - **At a floor change the mesh is not asked.** In a packaged game the new floor's mesh finished 0.5 to 1.9 s after the
   floor was built (the owner's log of 2026-12-02). A candidate is held to its floor cell and to its capsule being clear
   of the world and of every body, both read from the floor as built. The first and third new tests build the mesh and
@@ -115,8 +131,8 @@ would nudge a follower away from the followers still standing where the last flo
   two capsules overlap, none is on the entrance (where a follower with no free point goes), every one is on a floor cell
   within 12 m; then, the lock let go with a rebuild and the player moved 25 m along the floor's cells, every Imp is
   within 10 m within 30 s. It asserts nothing about when the rebuild finishes. Ruled by the coordinating session on
-  2026-12-03. It is meant to guard `BringFollowersTo`'s `false`: told the mesh is current, the stale mesh should
-  reject every point within 12 m. That is a prediction until window followers-w2's guard proof has run.
+  2026-12-03. It guards `BringFollowersTo`'s `false`: with `true` put back it failed and the other three passed (guard
+  proof G, window followers-w2).
 - Kept: `Cataclysm.DungeonStairs.AThrallAndAnImpComeDownWithThePlayerAndAGadgetDoesNot` (each follower within 2 m of the
   player; the nearest ring is 80 cm out) and `Cataclysm.DungeonStairs.LeavingTheDungeonEndsEveryThrallImpAndGadget`.
 
