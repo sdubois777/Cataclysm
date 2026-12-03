@@ -426,6 +426,15 @@ class Attacker:
     #: Damage over time -- bleed, poison, burn and the rest. Routed differently
     #: from a hit: see the energy shield and mana notes on Defender.
     is_damage_over_time: bool = False
+    #: Whether this tick is a bleed. The energy shield takes every tick but a
+    #: bleed's (the project owner, 2026-09-18: "every DoT except bleed reaches
+    #: ES"), and a bleed deals nothing while the shield stands (2026-11-26). The
+    #: game's `FCataclysmIncomingHit::bIsBleed`. Issue #2944.
+    is_bleed: bool = False
+    #: Whether this blow or tick passes the energy shield by to health: a Void
+    #: Splinter's tick (ruled 2026-11-26). The game's
+    #: `FCataclysmIncomingHit::bIgnoresEnergyShield`. Issue #2944.
+    ignores_energy_shield: bool = False
     #: Percentage points of stun chance added by gear, on top of whatever the
     #: weapon sub-type provides. This is the affix family blunt needs in order to
     #: scale, and it does not exist yet: see issue #79.
@@ -524,10 +533,13 @@ class Defender:
     # tables, where an enchantment that REMOVES a property proves the property
     # exists by default.
     #
-    #: Energy shield ignores damage over time. Proven by a NEGATIVE enchantment,
-    #: `EnchantmentsNegative.csv` line 165, "Energy shield can now be effected by
-    #: bleed" -- which is only a drawback if the shield normally is not.
-    shield_absorbs_damage_over_time: bool = False
+    #: A bleed comes off the energy shield, then health, as any other tick does,
+    #: instead of dealing nothing while the shield stands. The drawback "Energy
+    #: shield can now be effected by bleed", ruled 2026-11-26 so that the row
+    #: stays a drawback. The game's stat `bleed_drains_energy_shield`, which was
+    #: `shield_absorbs_damage_over_time` until that day; this field had the old
+    #: name and the old rule (no tick reached the shield) until issue #2944.
+    bleed_drains_energy_shield: bool = False
 
     #: Damage over time hits mana before health. From a POSITIVE enchantment,
     #: `EnchantmentsPositive.csv` line 201, "DoTs deal damage to your mana pool
@@ -778,6 +790,17 @@ def resolve(attacker: Attacker, defender: Defender,
         defender.damage_reduction_more) / 100.0
     after_reduction = damage
 
+    # 5a. A BLEED AGAINST A STANDING ENERGY SHIELD DEALS NOTHING, AND USES
+    # NOTHING UP. The project owner, 2026-11-26: "Bleed deals no damage while
+    # the target has energy shield." Decided before the mana below, as the
+    # game's step 6a2 is, so the mana does not pay for a tick that does nothing.
+    # Not on a defender carrying `bleed_drains_energy_shield`, and not for a
+    # tick that ignores the shield. Issue #2944.
+    if (attacker.is_bleed and not attacker.ignores_energy_shield
+            and defender.energy_shield > 0.0
+            and not defender.bleed_drains_energy_shield):
+        damage = 0.0
+
     # 6. Mana, but only for damage over time and only if the character has built
     # for it. From "DoTs deal damage to your mana pool first".
     absorbed_by_mana = 0.0
@@ -785,11 +808,22 @@ def resolve(attacker: Attacker, defender: Defender,
         absorbed_by_mana = min(defender.mana, damage)
         damage -= absorbed_by_mana
 
-    # 7. Energy shield. It ignores damage over time unless an enchantment has
-    # taken that immunity away, which is what makes it a distinct defence rather
-    # than a second health bar. Magic weapons strip more of it per hit.
-    shield_applies = (not attacker.is_damage_over_time
-                      or defender.shield_absorbs_damage_over_time)
+    # 7. Energy shield, as the game's step 8 has it since 2026-11-26 (issue
+    # #2944). It absorbs every hit and every tick but a bleed's: the project
+    # owner, 2026-09-18, "every DoT except bleed reaches ES", which reversed the
+    # rule of 2026-08-02 that no tick reached it. A tick with no ailment is not a
+    # bleed, so the shield takes it. A bleed reaches the shield only on a
+    # defender carrying `bleed_drains_energy_shield`. A blow or tick that ignores
+    # the shield, a Void Splinter's, passes it by to health. Magic weapons strip
+    # more of it per hit.
+    #
+    # NOT MODELLED, said here so nobody reads it as covered: the Warded keystone
+    # (`shield_absorbs_what_bypasses_it`, which makes the shield take what would
+    # bypass it), the Masochist's converted damage (a bleed that is not held
+    # off), the temporary absorb, and the defender's own "energy shield takes
+    # increased damage" stat. The game has all four.
+    shield_applies = ((not attacker.is_bleed or defender.bleed_drains_energy_shield)
+                      and not attacker.ignores_energy_shield)
     magic = 1.0 + SUBTYPE_BONUS / 100.0 if attacker.subtype == "Magic" else 1.0
 
     absorbed = 0.0
