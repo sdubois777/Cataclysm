@@ -10,7 +10,8 @@ Decisions made outside the Google Drive documents, newest first.
 `sim/cataclysm_sim/config.py` (`city_fall_surge_count`, new) and `sim/cataclysm_sim/engine.py` (`surge_count` takes
 `from_city_fall`); `docs/Cataclysm_GDD_v2.md`, the paragraph "Every city that falls brings a Surge of its own at once".
 Tests: `sim/tests/test_a_city_falls_surge_is_four.py`, new; `tools/tests/test_surge_port.py`, one test new and one
-assertion updated for `RollWave`'s new call; `CataclysmSurgeTests.cpp`, one test new; `CataclysmEmpireRunTests.cpp`, five tests that
+assertion updated for `RollWave`'s new call; `CataclysmSurgeTests.cpp`, one test new and
+`Cataclysm.Surge.ACampaignActuallyLandsQuestDungeons` changed (below); `CataclysmEmpireRunTests.cpp`, five tests that
 counted a fall's wave of 8 now count 4. Issue [#3018](https://github.com/sdubois777/Cataclysm/issues/3018).
 
 | Before | After |
@@ -57,6 +58,32 @@ with the change patched in by a scratch script, so the simulation's day loop did
 
 **WHAT THE PLAYER SEES.** The empire map's "Next surge in N days, bringing D" and the run's `Describe` line both name
 the clock's next surge, which stays 8. No screen names the size of a fall's surge.
+
+**A SEEDED TEST THIS CHANGE MOVED, AND WHAT IT HAD BEEN COUNTING.** `Cataclysm.Surge.ACampaignActuallyLandsQuestDungeons`
+plays 20 seeded campaigns and asserts that the Quest share among the dungeons a surge rolled lies between half and one
+and a half times `QuestChance`, 6% to 18%. It left out Fallen City dungeons and the dungeons Rifts send, but counted the
+Quest lair Death sends when a city falls (`FCataclysmDayReport::LairOnAFall`, `MakeLairOnAFall`) and the Quest Siege War
+sends on a fall (`WarSiegeOnAFall`), neither of which a surge rolls. On development it read 16.3% (4,637 dungeons, 757
+Quest) against the ceiling of 18%; on this change it read 18.7% (2,971, 556) and failed, because a fall's wave of 4 rolls
+fewer dungeons beside the same lairs. The test now counts only what a surge wave landed: the day report's `Spawned`
+less `RiftSent`, `WarSiegeOnAFall` and `LairOnAFall`, the Fallen City dungeon by its kind, and everything standing after
+`Begin`. It names every other dungeon's source in Info lines. The band is unchanged. Measured on this change at
+`d1650b083`, the 20 campaigns, 8,473 days:
+
+| Where a dungeon came from | Seen | Quest |
+|---|---|---|
+| A surge wave (asserted) | 2,743 | 328 (12.0%) |
+| Death's lair on a fall | 228 | 228 |
+| War's siege on a fall | 0 | 0 |
+| A Fallen City dungeon | 459 | 0 |
+| Sent by a Rift | 2,315 | 0 |
+| Unknown | 0 | 0 |
+
+Counted as before, the surge waves plus Death's lairs and War's sieges, it is 556 of 2,971, 18.7%. The test reads the
+board at the end of each day, so a dungeon absorbed by a fall on the day it arrived is never seen: 25 a surge wave
+landed, whose kind cannot be read once they are gone, and none from elsewhere. 2,173 dungeons absorbed on a later day
+were all Basic and none Quest, as `FCataclysmDayReport::Absorbed` says. War's sieges are 0 in these seeds; they are
+left out by the same rule.
 
 ---
 
