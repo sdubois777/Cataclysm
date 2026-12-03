@@ -2,6 +2,69 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-03 — The Saboteur rework, slice (b): the nodes that drained or spent Fervour reserve it instead, while their gadget or trap stands; Calculated Chaos keeps its drain
+
+**Affects:** `tools/reapply_saboteur_rework_workbook.py` (slice (b)'s cells and six sentences) with
+`docs/All_Things_Cataclysm.xlsx` (Passive Effects) and `docs/Saboteur_Class_Tree_Final.json`, `game/Data/PassiveEffects.csv`
+and `PassiveNodes.csv`; `tools/generate_datatables.py` (`gadget_overclocked` refuses an Event Value; the scale
+`gadget_reserved_fervour`); `CataclysmCharacterBase.h` and `.cpp` (`ExtraReservedFervour`, `ReservedFervourInAll`, the
+release line); `CataclysmCommand.h` and `.cpp` (`HoldExtraReserve`, `CountHeldBackAsSpent`, the totals);
+`CataclysmMinion.h` and `.cpp` (`HoldGadgetExtraReserve`, `ReserveForEmpowerment`, `Empower`, `BeginOverclock`,
+Reinforced Housing in `TriggerSkillTrap`, `AbsorbGadget`; the overclock drain and `TakeFervourExactly` deleted);
+`CataclysmSkillTemplates.cpp` (`DeployOne`), `CataclysmSkillTemplate.cpp`, `CataclysmBoneGiants.cpp`,
+`CataclysmDetonation.cpp` (the totals read base and extra); `CataclysmStatPipeline.h` and `.cpp`
+(`PerFervourGadgetsReserve`); `CataclysmAbilitySystemComponent.cpp` (`GadgetsReservedFervour`); `CataclysmBerserkerStates.cpp`
+(the log label "fervour drain"); `CataclysmPlayerClassStats.cpp` (`gadget_extra_reserve`); the new
+`CataclysmSaboteurReserveTests.cpp`, `CataclysmStatExemptionTests.cpp`; and the Python checks named below.
+
+### What changes in play
+
+| Node | Before | Now |
+|---|---|---|
+| Steady Power (`Saboteur_basic_gadget_sus_001`) | each active gadget drains 1 Fervour a second | each gadget reserves 2 more while it stands |
+| Overcharge (`Saboteur_basic_gadget_stem_004`) | a gadget placed spends 2 a point, for +5% damage and +5% health a Fervour | it reserves 1 a point while it stands, for +10% damage and +10% health a Fervour |
+| Overclock (`Saboteur_basic_gadget_dep_002`) | a gadget placed drains 2 a point over 10 s, +5% attack speed a Fervour drained | it reserves 1 a point at once, +10% attack speed a Fervour |
+| Rapid Deployment (`Saboteur_basic_gadget_dep_005`) | empowerment costs 1 less a point; at 6 points one free every 15 s | empowerment reserves 0.5 less a point, never below 0; at 6 points one reserves nothing every 15 s |
+| Reinforced Housing (`Saboteur_basic_trap_ql_002`) | each later trigger costs 15, less 1 a point | after its first trigger a trap reserves 15 more, less 1 a point; with no room the trap is used up |
+| Hot Deploy (`Saboteur_basic_gadget_dep_001`) | +2% gadget attack speed a point for every 10 Fervour spent in the last 5 s | for every 10 Fervour your gadgets reserve, counting at most 50 |
+| Calculated Chaos (`Saboteur_keystone_trap_deep_002`) | an unreserved trap drains 5 a second | unchanged: the one named exception |
+| Bound Offering (`SoulCollector_basic_d_c0`) | counted a share of a follower's reserve as spent | counts the same share of every extra above as well |
+
+### The rulings, verbatim
+
+- **The project owner, from the playtest, relayed by the coordinating session:** nodes that drain or spend Fervour
+  reserve instead.
+- **The coordinating session, 2026-12-03:** Rapid Deployment 0.5 a point; Hot Deploy capped at 50; Calculated Chaos
+  keeps "unreserved skill trap"; the drain's log label "fervour drain".
+- **ASK 2, Bound Offering:** "OVERRULED. The extras COUNT. ... So HoldExtraReserve counts its share the way HoldReserve
+  does, through the same call."
+- **ASK 3, the detonation:** "CONFIRMED. It reads base + extra, like every other total. Say in DECISIONS that it changes
+  nothing unless a gadget can be detonated."
+- **`class_resource_spent_recently`:** "KEEP the scale and list it as unused ... Do not delete it in this slice."
+
+### Judgements of this slice
+
+Every figure above is the coordinating session's judgement under the owner's delegation of numbers, not a figure the
+design stated. THE FERVOUR OVERCHARGE AND OVERCLOCK COUNT (`EmpoweredFervour`, `OverclockFervourDrained`) is the full
+figure before Rapid Deployment, 1 a point, as the ruling of 2026-11-28 has it ("Rapid Deployment cuts only what the
+player pays"): always a whole number, so their rows give 10% for each 1 Fervour, as the sentences say. A first plan
+of this slice stepped them every 0.5 Fervour at 5%; that judgement is withdrawn (accepted by the coordinating session,
+2026-12-03). THE DETONATION reads a follower's base and extra; that changes nothing in play unless a gadget can be
+detonated. THE ABSORBED GADGET'S BASE (Bolted Together) moves into the surviving gadget's extra, so a later level change
+of the surviving gadget's skill cannot cut it; the known limit is that the absorbed base is then held at the figure it
+had when bolted.
+
+### Not covered by a test
+
+A gadget made by a skill template (`UCataclysmDeployableSkill::DeployOne`, the Bolt Turret and the Ballista) holds its
+extra through the same `HoldGadgetExtraReserve` as a placed skill gadget; no test deploys one.
+
+### Evidence
+
+(filled in after the runs)
+
+---
+
 ## 2026-12-03 — A new character carries only the weapon it chose, and a one-handed weapon goes to hand 1 when the weapon there comes off
 
 **Affects:** `game/Source/Cataclysm/Character/CataclysmPlayerCharacter.cpp`
