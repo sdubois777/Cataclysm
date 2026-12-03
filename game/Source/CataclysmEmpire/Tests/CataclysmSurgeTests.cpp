@@ -369,6 +369,60 @@ bool FCataclysmSurgeCityFallTest::RunTest(const FString& Parameters)
 	return true;
 }
 
+/**
+ * A city's fall brings a wave of 4 where the clock's brings 8: issue #3018, the coordinating session's ruling of
+ * 2026-12-03 under the owner's delegation of numbers. `DungeonsInNextSurge(false, true)` starts from
+ * `DungeonsOnCityFall` in place of `DungeonsPerSurge`, or of `OpeningDungeonsPerSurge` before the first wave; growth,
+ * the cap and the lethality multiplier then apply as to any wave (judgements of the same day), so Heretic makes it
+ * trunc(4 x 1.25) = 5 and a swelling run grows it by `CountGrowthPerSurge` a surge. CONTROL: each from the clock, 12, 8,
+ * 10 and the clock's grown wave.
+ *
+ * NO ACTOR AND NO WORLD. Every figure is a count written by hand.
+ */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmSurgeCityFallWaveTest,
+	"Cataclysm.Surge.ACityFallsWaveIsFourWhereTheClocksIsEight",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmSurgeCityFallWaveTest::RunTest(const FString& Parameters)
+{
+	using namespace CataclysmSurgeTest;
+
+	TestEqual(TEXT("the constant is 4"), UCataclysmSurgeScheduler::DungeonsOnCityFall, 4);
+
+	UCataclysmSurgeScheduler* Scheduler = MakeScheduler(ECataclysmSurgeMode::Static);
+	TestEqual(TEXT("a fall before the opening wave: 4, not the opening 12"),
+			  Scheduler->DungeonsInNextSurge(/* bFromEmptyBoard */ false, /* bFromCityFall */ true), 4);
+	TestEqual(TEXT("CONTROL: the opening wave from the clock: 12"), Scheduler->DungeonsInNextSurge(), 12);
+
+	Scheduler->RecordSurge(0);
+	TestEqual(TEXT("a fall after the opening wave: 4"),
+			  Scheduler->DungeonsInNextSurge(/* bFromEmptyBoard */ false, /* bFromCityFall */ true), 4);
+	TestEqual(TEXT("CONTROL: the clock's wave after the opening one: 8"), Scheduler->DungeonsInNextSurge(), 8);
+
+	UCataclysmSurgeScheduler* Heretic = MakeScheduler(ECataclysmSurgeMode::Static);
+	Heretic->LethalityRung = 2;
+	Heretic->RecordSurge(0);
+	TestEqual(TEXT("at Heretic, the multiplier applies: trunc(4 x 1.25) = 5"),
+			  Heretic->DungeonsInNextSurge(/* bFromEmptyBoard */ false, /* bFromCityFall */ true), 5);
+	TestEqual(TEXT("CONTROL: at Heretic from the clock, 8 x 1.25 = 10"), Heretic->DungeonsInNextSurge(), 10);
+
+	// NOT SHIPPED (the run's mode is Static), and held because the ruling says growth applies to a fall's wave too.
+	UCataclysmSurgeScheduler* Swelling = MakeScheduler(ECataclysmSurgeMode::Swelling);
+	for (int32 Day = 0; Day < 5; ++Day)
+	{
+		Swelling->RecordSurge(Day * 100);
+	}
+	const float Growth = UCataclysmSurgeScheduler::CountGrowthPerSurge * static_cast<float>(Swelling->SurgeIndex);
+	TestEqual(TEXT("set-up: five surges recorded"), Swelling->SurgeIndex, 5);
+	TestEqual(TEXT("in a swelling run a fall's wave grows as any wave does: trunc(4 + 0.5 x 5) = 6"),
+			  Swelling->DungeonsInNextSurge(/* bFromEmptyBoard */ false, /* bFromCityFall */ true),
+			  FMath::TruncToInt(4.0f + Growth));
+	TestEqual(TEXT("CONTROL: the clock's wave grows the same: trunc(8 + 0.5 x 5) = 10"),
+			  Swelling->DungeonsInNextSurge(), FMath::TruncToInt(8.0f + Growth));
+
+	return true;
+}
+
 // ---------------------------------------------------------------------------
 // The wave
 // ---------------------------------------------------------------------------

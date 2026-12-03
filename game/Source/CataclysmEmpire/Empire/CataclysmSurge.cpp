@@ -677,7 +677,7 @@ float UCataclysmSurgeScheduler::DungeonMultiplier() const
 	return LethalityRung == 2 ? HereticDungeonMultiplier : 1.0f;
 }
 
-int32 UCataclysmSurgeScheduler::DungeonsInNextSurge(bool bFromEmptyBoard) const
+int32 UCataclysmSurgeScheduler::DungeonsInNextSurge(bool bFromEmptyBoard, bool bFromCityFall) const
 {
 	// THE OPENING WAVE HAS ITS OWN SIZE, since 2026-10-20 in the game and
 	// 2026-10-16 in the model: at `SurgeIndex` 0 the wave starts from
@@ -693,6 +693,14 @@ int32 UCataclysmSurgeScheduler::DungeonsInNextSurge(bool bFromEmptyBoard) const
 	// `bCityFallAdvancesEscalation` is true.
 	float Count = static_cast<float>(SurgeIndex == 0 ? OpeningDungeonsPerSurge
 													 : DungeonsPerSurge);
+
+	// A CITY'S FALL STARTS FROM `DungeonsOnCityFall`, 4, IN PLACE OF EITHER: issue #3018, the coordinating session's
+	// ruling of 2026-12-03 under the owner's delegation of numbers. Growth, the cap and the lethality multiplier below
+	// apply to it as to any wave (a judgement of the same day), so Heretic makes it 5. Every fall still brings one.
+	if (bFromCityFall)
+	{
+		Count = static_cast<float>(DungeonsOnCityFall);
+	}
 
 	if (Mode == ECataclysmSurgeMode::Swelling || Mode == ECataclysmSurgeMode::Both)
 	{
@@ -770,6 +778,9 @@ bool UCataclysmSurgeScheduler::IsDueOnCityFall(int32 Day) const
 	// the same change (`city_fall_surge_braked`, off).
 	//
 	// THE DAY IS STILL TAKEN, so the callers and the port check keep their shape and a later rule can read it.
+	//
+	// IT DECIDES WHETHER AND NOT HOW MANY: the wave a fall brings starts from `DungeonsOnCityFall`, 4, in place of the
+	// scheduled `DungeonsPerSurge`, 8, since issue #3018 (2026-12-03). See `DungeonsInNextSurge`.
 	(void)Day;
 	return bSurgeOnCityFall;
 }
@@ -1678,7 +1689,7 @@ TArray<FCataclysmDungeon> UCataclysmSurgeScheduler::RollWave(
 	FRandomStream& Stream, const TArray<int32>& DungeonsPerCity,
 	const TArray<int32>& SiegesPerCityNow,
 	const TFunction<ECataclysmType()>& DrawCataclysm, bool bFromEmptyBoard, int32 RiftSeed,
-	int32 QuestSiegesAlreadyToday) const
+	int32 QuestSiegesAlreadyToday, bool bFromCityFall) const
 {
 	TArray<FCataclysmDungeon> Wave;
 
@@ -1690,7 +1701,7 @@ TArray<FCataclysmDungeon> UCataclysmSurgeScheduler::RollWave(
 	TArray<ECataclysmType> Senders;
 
 	const TArray<int32> Targets =
-		PickTargets(Map, DungeonsInNextSurge(bFromEmptyBoard), Stream, DungeonsPerCity,
+		PickTargets(Map, DungeonsInNextSurge(bFromEmptyBoard, bFromCityFall), Stream, DungeonsPerCity,
 					DrawCataclysm, &Senders);
 
 	Wave.Reserve(Targets.Num());

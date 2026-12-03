@@ -394,6 +394,16 @@ class TuningConfig:
     #: into the game by issue #2380. False is the owner's ruling of 2026-11-24,
     #: and ships. Kept so the earlier rule can still be measured.
     city_fall_surge_braked: bool = False
+    #: How many dungeons a city fall's surge starts from, in place of
+    #: `surge_dungeon_count` (or `surge_opening_count` at `surge_index` 0). Issue
+    #: #3018, ruled 2026-12-03 by the coordinating session under the owner's
+    #: delegation of numbers: every fall still brings a surge, but of 4 rather than
+    #: the scheduled 8, because each fall's 8 hit more cities, which fell and
+    #: brought 8 more. Growth, `surge_count_max` and the lethality multiplier then
+    #: apply as to any wave, so Heretic makes it 5 (judgements of the same day,
+    #: measured only under STATIC surges at Standard). `CataclysmSurge.h`,
+    #: `DungeonsOnCityFall`, holds the game's figure.
+    city_fall_surge_count: int = 4
     # Does a fall-triggered surge also advance the escalation counter? If it
     # does, losing a city permanently speeds the game up -- a death spiral.
     city_fall_advances_escalation: bool = True
