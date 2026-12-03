@@ -294,6 +294,28 @@ HOOKS = {
         },
         "questions": set(),
     },
+    # THE TREE LIST'S CLICK, AND THE EMPIRE TREE'S BRANCH LIST'S, ARE THE SAME KIND OF HOOK. Since 2026-12-02 each
+    # list holds Confirm, Cancel and Back beside a capstone's options -- the owner: "yes, show the chosen option and
+    # confirm" -- and every press goes to a public `PressListEntry`, which automation tests drive. This says the
+    # buttons reach it. `TGuardValue` is not a `UCataclysm` call, so the pinned-jobs check has nothing else to find.
+    "UCataclysmPassiveTreeWidget::HandleTreeClicked": {
+        "file": (REPO_ROOT / "game" / "Source" / "Cataclysm" / "Interface"
+                 / "CataclysmPassiveTreeWidget.cpp"),
+        "jobs": {
+            "PressListEntry(Tree)":
+                "a tree shown, a capstone's option asked about before it is taken, Confirm, Cancel and Back",
+        },
+        "questions": set(),
+    },
+    "UCataclysmEmpireTreeWidget::HandleBranchClicked": {
+        "file": (REPO_ROOT / "game" / "Source" / "Cataclysm" / "Interface"
+                 / "CataclysmEmpireTreeWidget.cpp"),
+        "jobs": {
+            "PressListEntry(Value)":
+                "a view shown, a capstone's option chosen, a purchase confirmed or cancelled, and Back",
+        },
+        "questions": set(),
+    },
     # A FOURTH HOOK, AND IT IS AN ATTRIBUTE SET'S NOTIFICATION. Issue #1070. It
     # fires on every write to health, which is what a health THRESHOLD BEING
     # CROSSED needs, and two capstone options now hang off it: one watches half
