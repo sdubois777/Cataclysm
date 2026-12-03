@@ -117,6 +117,351 @@ rolls one stream as Halls and as an arena and requires every other number to mat
 
 ---
 
+## 2026-12-02 — The minions keep up with a player who uses movement skills: they walk at 1.5 times the player's measured travel speed, and while the player travels they fight only within 10 m of the player (#3039)
+
+**Affects:** `ACataclysmEnemyController::IsCommanderTravelling`, `CommanderTravelSpeedCmPerSecond`,
+`LeashTravelWindowSeconds`, `LeashTravelThresholdShare`, `ChooseTarget`, `LeashToCommander` and the
+`Cataclysm.MinionLeash.` console variables (`CataclysmEnemyController.h` and `.cpp`);
+`UCataclysmCommand::CommandedWalkSpeedCmPerSecond` (`CataclysmCommand.h` and `.cpp`);
+`UCataclysmAbilitySystemComponent::NoteTravelSampleAt` and `TravelSpeedCmPerSecond`
+(`CataclysmAbilitySystemComponent.h` and `.cpp`); `UCataclysmMovement::SampleStep` (`CataclysmMovement.h` and `.cpp`);
+`CataclysmMinionLeashTests.cpp`; `tools/tests/test_charge_and_placed_action_names_match_the_engine.py`.
+
+**The owner, 2026-12-02, verbatim, after playing development 92dda922f (packaged):** "the minion catch up speed is
+still too slow. I was able to constantly outrun them by just using my movement ability and they were never with me."
+
+**The owner, the same day, verbatim, asked further:** "The minions stick with me as long as I don't use a movement
+ability but when they all stop to attack or wander off to attack something they lose out since I'm just rushing through
+the levels."
+
+This follows the entry below, "The minion leash never teleports", in which a returning minion walked at 1.5 times the
+player's walking speed. A player chaining a movement skill travels faster than that.
+
+**The coordinating session's rulings, within the owner's delegation (the owner had ruled out teleporting), verbatim as
+given:**
+
+- The speed:
+  - "A returning minion's speed is 1.5 times the GREATER of the player's walk speed and the player's actual travel
+    speed over the last 3 seconds, measured from the player's position, so dashes and blinks count."
+  - "The slower 1.25 share inside 10 m applies only while the player's measured travel speed is not above their walk."
+  - "Keep the console variables; add one for the 3 s window."
+  - "Log line: when a minion starts walking back, print the speed it was given and the player's measured travel speed."
+- The targeting:
+  - "While the player is TRAVELLING (measured travel speed over the 3 s window above their walk speed), a minion picks a
+    target only within 10 m of the PLAYER (ResumeMetres), measured from the player, not from the minion. A target it
+    already has that is more than 10 m from the player is dropped, and the minion follows."
+  - "When the player is not travelling, targeting is as today."
+  - "The catch-up speed stays as already ruled: 1.5 times the greater of walk and measured travel."
+  - "(a) While the player travels, the 10 m-of-the-PLAYER limit (ResumeMetres, measured from the player) applies to the
+    ordinary search (NearestHostile) and to Guard the Master's last attacker. EXEMPT: a Quarry order (the player chose
+    that target), a taunt (an enemy forces it, which is its mechanic) and gadgets (they do not move)."
+- The margin:
+  - "(b) "Travelling" is ONE predicate for both the speed and the targeting, WITH A MARGIN: measured travel speed above
+    1.1 x MaxWalkSpeed, not strictly above it. Add the console variable Cataclysm.MinionLeash.TravelThresholdShare = 1.1
+    beside TravelWindowSeconds. Put the predicate in one static function, used by both CommandedWalkSpeedCmPerSecond and
+    ChooseTarget, so the two can never disagree."
+
+**A judgement, accepted by the coordinating session:** every commanded follower, thralls included, moves at 1.5 times
+the player's travel speed while the player travels, whether or not it is walking back. The speed is read in
+`CommandedWalkSpeedCmPerSecond`, where every commanded creature's speed is read, so a summon, a thrall and a permanent
+raise are treated alike.
+
+**What was built.**
+
+- **The travel record.** Nothing in the game recorded the player's recent positions or speed. The Demonic Guide's pace
+  is a share of the player's `MaxWalkSpeed`; it is not measured. The nearest thing was the movement sampler,
+  `UCataclysmMovement::SampleStep`, on every character's 0.25 s step. Its own position cannot serve: each relocation
+  moves `LastSampledLocation` by `NoteRelocatedInstantly`, so a blink is deliberately not "walked" (#2388). So
+  `SampleStep` now also hands the same position to `UCataclysmAbilitySystemComponent::NoteTravelSampleAt`. That keeps a
+  second place which no relocation moves, and records each step's flat distance, its world time, and the seconds since
+  the step before. Steps older than 10 s are dropped (`LongestTravelWindowSeconds`).
+- **Travel speed, defined.** It is the sum of the flat distances of the steps that ended less than the window ago,
+  divided by the sum of those steps' own seconds. It is path length over sampled time, not straight-line displacement.
+  - A blink is one step with a large jump, so it is counted whole.
+  - A steady walk reads its own speed however the timer's steps fall.
+  - A step is counted whole or not at all.
+  - The answer is nought with no step in the window, or no world.
+  - A player's travel speed is read from the ability system its player state holds. A commander with no ability system
+    of this project's reads nought.
+- **When it updates.** The player is sampled every 0.25 s. The speed is worked out when it is asked for. A minion asks
+  every frame (`ACataclysmMinion::RefreshWalkSpeed` from its Tick), and so does a thrall
+  (`ACataclysmEnemyCharacter::RefreshWalkSpeed` from its Tick). So a returning minion's speed follows the player's
+  blinks for as long as they go on.
+- **Travelling.** `ACataclysmEnemyController::IsCommanderTravelling` is the one predicate: travel speed above
+  `Cataclysm.MinionLeash.TravelThresholdShare` times the commander's `MaxWalkSpeed` now. It is false for a commander
+  that is not a walking character.
+- **The speed.** A commanded follower walks at `ReturnSpeedShare` times the greater of the commander's walk and its
+  travel speed while it walks back on the leash, or while the commander is travelling. Otherwise it walks at 1.25 times
+  the walk. Either way it is times the commander's `minion_movement_speed`, as before.
+- **The targeting.** In `ChooseTarget`, while the commander is travelling, a follower that walks is limited:
+  - Guard the Master's last attacker counts only if it is within `ResumeMetres` of the commander. One further off falls
+    through to the search.
+  - The ordinary search is made from the commander's position, `ResumeMetres` out, rather than from the follower over
+    its notice radius.
+  - A taunt and a Quarry order are asked before this and are exempt. So is a gadget, which stays where it is put.
+  - A target already held is dropped with no code of its own: `Think` chooses afresh on every 0.25 s pass, and nothing
+    holds a target between passes.
+- **The two distances differ.** The search counts a body whose capsule reaches into the sphere (`NearestHostile`), so
+  for it "within 10 m" is a capsule's edge within 10 m. Guard the Master's limit is measured flat, centre to centre. The
+  two differ by about one capsule radius.
+
+**Console variables.**
+
+- `Cataclysm.MinionLeash.BreakMetres`, 20 (unchanged)
+- `Cataclysm.MinionLeash.ResumeMetres`, 10 (unchanged)
+- `Cataclysm.MinionLeash.ReturnSpeedShare`, 1.5 (unchanged figure; its help text names the travel speed)
+- `Cataclysm.MinionLeash.TravelWindowSeconds`, 3.0, held between 0.25 and 10
+- `Cataclysm.MinionLeash.TravelThresholdShare`, 1.1
+
+**The log line**, when a minion breaks off and walks back:
+`Minion leash: %s is %.1f m from %s, past %.0f m, and walks back at %.1f m/s; %s travelled %.1f m/s over the last %.1f s and walks at %.1f m/s.`
+In order, the values are the minion, its distance, the commander, the break-off distance, the speed it was given, the
+commander, the commander's travel speed, the window, and the commander's walking speed.
+
+**Tests.** Nine Unreal tests, in `CataclysmMinionLeashTests.cpp`. Each possesses its player, because a player's ability
+system lives on its player state. Each makes the player travel, or stand, through the real record: samples taken by
+`UCataclysmMovement::SampleStep`, a blink as a set position with `UCataclysmMovement::NoteRelocatedInstantly`, and the
+world's clock moved by hand.
+
+- `Cataclysm.MinionLeash.APlayerWhoBlinksThirtyMetresInASecondGivesAReturningMinionMoreThanOneAndAHalfTimesItsWalk`
+- `Cataclysm.MinionLeash.AMinionBehindAPlayerWhoKeepsBlinkingClosesToTenMetresWithinFiveSeconds`
+- `Cataclysm.MinionLeash.AWalkingPlayerGivesAReturningMinionExactlyOneAndAHalfTimesItsWalk`
+- `Cataclysm.MinionLeash.WhileThePlayerTravelsAMinionLeavesAMonsterFifteenMetresFromThePlayerAndFollows`
+- `Cataclysm.MinionLeash.WhileThePlayerStandsAMinionGoesAfterAMonsterFifteenMetresFromThePlayer`
+- `Cataclysm.MinionLeash.WhileThePlayerTravelsAMinionPicksAMonsterEightMetresFromThePlayerNotOneTwelve`
+- `Cataclysm.MinionLeash.WhileThePlayerTravelsAQuarryFifteenMetresFromThePlayerIsStillObeyed`
+- `Cataclysm.MinionLeash.WhileThePlayerTravelsGuardTheMasterDoesNotSendAMinionAfterAnAttackerFifteenMetresAway`. The
+  player holds Guard the Master, set by hand as `CataclysmShadowStrikesTests.cpp` sets it, and its last attacker stands
+  15 m from it and 12 m from its Imp. A travelling player's Imp does not take the attacker; a standing player's does,
+  each case in a world of its own. The attacker is beyond 10 m of the Imp, so a search made from the Imp could not find
+  it either: the test sees Guard the Master's own limit.
+- `Cataclysm.MinionLeash.APlayerAtOnePointZeroFiveTimesItsWalkIsNotTravelling`. The player moves 1.05 times its
+  measured walk in a 1 s step: 483 cm at 460 cm/s. It is not travelling, so its Imp walks at 1.25 times the walk
+  (575 cm/s at 460) and still goes after a monster 15 m from the player. Under a strict "above the walk" it would be
+  travelling.
+
+**The tests read the walk; they never assume it.** The possessed player's movement speed attribute sets its walk.
+`ACataclysmPlayerCharacter::DefaultWalkSpeedCmPerSecond`, 400, holds only until the attributes arrive. Window w3039
+measured 460 cm/s at 0ec4ec64c: the two tests that had asserted 400 failed their set-up there, and the other 13 passed.
+Both now check only that the walk is above nought, print it, and work every expected figure out from it.
+
+**N = 5 s, for the second test.** The figures are at the measured 460 cm/s.
+
+- The player blinks 12 m (Veilstep's "up to 12 meters") at the end of every second, as well as walking, so it covers
+  4.6 m walked and 12 m blinked a second.
+- Its travel speed over 3 s therefore reads the walk plus 1200, 1660 cm/s. The minion walks at 1.5 times that,
+  2490 cm/s, which closes 8.3 m a second on average.
+- A model of the test's own loop closes the gap from 25 m to 10 m at 3.75 s, with the travel speed at 1660 cm/s. The
+  model closes at 3.75 s at 400 cm/s too, and at 3.5 s at 500 and at 600.
+- Before the change the minion walked at 1.5 times the walk, 690 cm/s, against the player's 1660, and never closed.
+
+**The margin.** The 1.1 margin moves no assertion of the three speed tests, at 460 cm/s, where 1.1 times the walk is
+506:
+
+- the blinks read 3000 and 1660 cm/s, far above 506;
+- the walking control reads exactly its walk, 1.0 times.
+
+What tells 1.1 apart from a strict "above the walk" is the test at 1.05 times the walk. 483 cm/s is above 460, so
+without the margin that player would be travelling. It is below 506, so with the margin it is not.
+
+The two existing leash tests that read speed or distance use a player nobody possesses, which has no ability system.
+Its travel speed reads nought, so they are unchanged.
+
+**A risk not swept.** `CataclysmTestWorld::RunClock` runs the timers, and with them each character's 0.25 s step and its
+sampler. So a test elsewhere that relocates a commander, runs the clock, and then reads a minion's walking speed now
+sees that relocation as travel. The Bone Choir mage test in `CataclysmDeathSkillsTests.cpp` reads the speed before its
+summoner moves. No other test was checked.
+
+**Python evidence (no Unreal build and no Unreal run when this was written).**
+
+- **The speed part.** The narrow set was 135 files: every file in `tools/tests` and `sim/tests` that names an edited
+  C++ file, and every one that globs the whole C++ tree.
+  - It printed `3187 passed, 5 skipped in 158.52s (0:02:38)`.
+  - Its junit file read `tests="3192" failures="0" errors="0" skipped="5"`.
+- **The targeting part.** The same kind of set, for the files that part edits, was 124 files.
+  - It printed `3094 passed, 5 skipped in 112.00s (0:01:52)`.
+  - Its junit file read `tests="3099" failures="0" errors="0" skipped="5"`.
+- `python -m ruff check .` printed `All checks passed!` both times.
+
+### Evidence (window w3039-w1, every figure registered before its run)
+
+The branch carries the guide window's tested head, 1874ccbed, merged at 0ec4ec64c before the window.
+
+1. The first run, at 0ec4ec64c: `Cataclysm.MinionLeash.` 15 performed, 13 succeeded. The two tests that asserted a walk
+   of 400 cm/s failed their set-up at the measured 460. The coordinating session ruled a change to the tests only (they
+   read the walk), committed as 70645843a. The window re-ran from there.
+2. At 70645843a: build `Succeeded - 4 actions, 1 file compiled`; `Cataclysm.MinionLeash.` `15 tests performed, 15
+   succeeded, 0 failed`, no test saves left behind.
+3. At 70645843a: Python `10368 passed, 10 skipped`, and the JUnit file agrees (10378 tests, 0 failures, 0 errors, 10
+   skipped).
+4. At 70645843a: the whole Unreal suite `6294 tests performed, 6294 succeeded, 0 failed` (the guide window's measured
+   6285 and these 9), 67 skipped part of what they check, `Test saves: 909 written and deleted, 0 left behind`.
+5. Two proof calls, both PROVED as predicted, each on `Cataclysm.MinionLeash.`:
+   - **The travel record and the margin** (the record measures each step from the walk's place, which a blink moves, so
+     a blink adds nothing; the margin is 1.1 times 0.9, so a player at its walk reads as travelling): 8 named
+     failures, `APlayerWhoBlinksThirtyMetresInASecondGivesAReturningMinionMoreThanOneAndAHalfTimesItsWalk`,
+     `AMinionBehindAPlayerWhoKeepsBlinkingClosesToTenMetresWithinFiveSeconds`,
+     `WhileThePlayerTravelsAMinionLeavesAMonsterFifteenMetresFromThePlayerAndFollows`,
+     `WhileThePlayerTravelsAMinionPicksAMonsterEightMetresFromThePlayerNotOneTwelve`,
+     `WhileThePlayerTravelsAQuarryFifteenMetresFromThePlayerIsStillObeyed`,
+     `WhileThePlayerTravelsGuardTheMasterDoesNotSendAMinionAfterAnAttackerFifteenMetresAway`,
+     `AWalkingPlayerGivesAReturningMinionExactlyOneAndAHalfTimesItsWalk`,
+     `APlayerAtOnePointZeroFiveTimesItsWalkIsNotTravelling`; restored 15 of 15.
+   - **The return speed, the travelling search and Guard the Master's limit** (the travel term of the speed times
+     nought; the search made from the minion rather than the player; the limit times 100): 5 named failures, the blink
+     test, the keeps-blinking test, `WhileThePlayerTravelsAMinionLeavesAMonsterFifteenMetresFromThePlayerAndFollows`,
+     `WhileThePlayerTravelsAMinionPicksAMonsterEightMetresFromThePlayerNotOneTwelve`,
+     `WhileThePlayerTravelsGuardTheMasterDoesNotSendAMinionAfterAnAttackerFifteenMetresAway`; restored 15 of 15.
+
+---
+
+## 2026-12-02 — The packaged game's navigation mesh covered a point: the bounds are widened over each floor, and the guide walks the floor's grid if its way is still refused (#3005)
+
+**Affects:** `ACataclysmDungeonGameMode` (`CoverTheFloorWithNavigationBounds`, `NavigationSummaryLine`,
+`NoteFloorNavigationBuilt`, `DemonicGuideGoalFor`); `ACataclysmEnemyController` (the guide's grid step, the roam
+counters); `ACataclysmDungeonFloor::NextCellTowardTheExit`.
+
+**What the owner saw, 2026-12-02:** Demonic Guide's guide never left the entrance on floors 60 to 62, and "monsters
+don't roam anymore. They just stand there where they were spawned until you aggro them."
+
+**The cause, settled by reading the engine source:**
+
+- The packaged log at the dungeon level's load: "Recreating dtNavMesh instance (RecastNavMesh-Default) due mismatch in
+  number of bytes required to store serialized maxTiles (serialized: 1323, 11 bits) vs calculated required (3, 2 bits)".
+  `FRecastNavMeshGenerator`'s initialisation recreates the mesh and builds it whole, but sized from the navigation bounds
+  it sees, which covered about 3 tiles.
+- `UBrushComponent::CalcBounds` reads a brush's polygons only in the editor (`WITH_EDITOR`). A cooked volume's box comes
+  from its brush's collision, and with none it is a point at the volume's place. `L_Dungeon`'s `NavMeshBoundsVolume`,
+  built by `UCataclysmLevelAuthoring::AddNavMeshBounds` through `UCubeBuilder`, never had its brush collision built.
+- So every packaged game since the first package (2026-11-27) had a mesh only around the middle of the level. The warning
+  is in every packaged log the coordinating session searched. A move to a point projects the point onto the mesh first,
+  with or without a path, so a roam, a flee, a walk to a drop, the guide's walk and the player's click-to-move were
+  refused off that patch; a chase aims at an actor, which is not projected, so creatures still came for the player.
+  Roaming and the guide worked in the editor, where the polygons give the volume its size.
+
+**Rulings by the coordinating session, 2026-12-02:**
+
+- **The run-time repair is this change.** Where a floor finishes building, `CoverTheFloorWithNavigationBounds` gives the
+  volume a collision box over the floor when no volume covers it and tells the navigation system, which resizes and
+  rebuilds the mesh whole (`FRecastNavMeshGenerator::OnNavigationBoundsChanged`). In the editor it changes nothing.
+- **The cooked-volume fix is not:** building the brush collision in `AddNavMeshBounds` and regenerating `L_Dungeon` needs
+  an editor asset step and is issue #3053.
+- **The guide also walks the floor's own grid** when both of its move requests are still refused: the next walkable
+  cell toward the exit, a straight move whose goal is not projected, so it never stands still whatever the mesh does.
+  Its goal is the mesh point nearest the exit, searched a cell (4 m) each way, a judgement.
+- **Logging for the owner's next packaged play:** a line when the bounds are widened; how long the mesh then takes to
+  finish; and, 30 seconds into each floor, the roam moves requested and refused, the mesh's tile room and tiles built,
+  and whether the entrance and the exit land on it. The guide's lines say its goal and, if it walks the grid, whether
+  its own place is on the mesh.
+
+**Tests:**
+
+- `Cataclysm.DungeonFloor.ABoundsVolumeThatCoversAPointIsWidenedOverTheFloorAndTheExitGetsAMesh` -- the only one that
+  reproduces the packaged fault: a volume whose box is a point.
+- `Cataclysm.DungeonFloor.AGuideWhoseGoalMissesTheMeshWalksTheFloorsGridInsteadOfStanding`
+- `Cataclysm.DungeonFloor.TheGuidesGoalIsTheMeshPointNearestTheExit` -- passes on the code before this change too.
+- `Cataclysm.DungeonFloor.StepByStepOnTheGridTheEntranceReachesTheExitOneWalkableNeighbourAtATime`
+
+**Not covered:** no automation test runs a cooked level. The evidence that this works in play is the owner's next
+packaged log. **Not compiled and not run when this was written.**
+
+---
+
+## 2026-12-02 — Four Death modifiers made noticeable in play: Obsidian Sarcophagi's guards and 20 m reach, the Reaper at half the player's speed and hunting only them, Grave Tide rising near the player, Cryptquake's pit drawn flush (#2996, #2988, #2990, #2989)
+
+**Affects:** `CataclysmDungeonModifierEffects.h` and `.cpp`; `CataclysmDungeonGameMode.h` and `.cpp`;
+`CataclysmWraithCharacter.h` and `.cpp`; `CataclysmEnemyCharacter.h`; `CataclysmEnemyController.cpp`;
+`CataclysmFloorObstacle.h` and `.cpp`.
+
+From the owner's play-test of 2026-11-28, in which each of the four read as doing nothing, or doing the wrong thing.
+The rulings, verbatim, are in the issues' comments; each is quoted at its rule's key in
+`CataclysmDungeonModifierEffects.h`.
+
+**The judgements below were confirmed by the coordinating session on 2026-12-02, within the owner's delegation of
+unstated numbers:** a paid death counts for the nearest coffin within 20 m only; 8 Common guards per coffin, taken in
+order, never a Gatekeeper, none on a Horde arena; the Reaper at half the player's current walk with no slowest bound,
+so a slowed player slows it, which is accepted; the pit's top half a centimetre above the floor.
+
+**Obsidian Sarcophagi (#2996, the rest of it; the coffin's never-a-target part is in the play-test batch).** The owner,
+2026-11-28: "I'm guessing it's because there aren't 8 enemies near them. Probably need to increase the range that
+triggers." and "let's just guarantee it comes with enemies around it and make the range closer to 20m".
+
+- A paid death of the floor's creatures counts toward a coffin's lord within 20 m of it
+  (`ObsidianSarcophagiDeathCountRadiusCm`); it was 6 m, the coffin's bonus zone, which stays at 6 m. The coordinating
+  session read "the range" as the counting range.
+- **A death counts for the nearest coffin within reach only**, a judgement: coffins stand 20 m apart
+  (`EternalChorusApartCm`), so without it one death between two would count for both.
+- Each coffin on an ordinary floor comes with 8 of the floor's creatures around it, within its 6 m zone, at Common,
+  one of the floor's creatures each (`ObsidianSarcophagiGuardsPerCoffin`). The number is the deaths a lord takes and the
+  rung is Common, both judgements. Their kinds and cells are taken in order, never at random, so a load builds the same
+  floor, and no Gatekeeper stands guard. Not on a Horde arena, whose waves walk in. Luxury Hoarders' guards are the
+  precedent.
+- One log line for each counted death, and one when the guards are placed.
+
+**The Reaper (#2988).** The owner, 2026-11-28: "should move at like 50% of the players movespeed and ONLY target the
+player. Right now you can distract it by throwing out a minion or gadget."
+
+- Its walk is half the player's walk, read on every beat it stands (`ReaperShareOfPlayersWalk`,
+  `StepTheReapersWalk`), so a speed buff, a slow or gear reaches it within a beat. It was the Abyssal Warden's fixed
+  2.8 metres a second. **No slowest bound**, a judgement: half of a player who cannot walk is nought, and that player
+  cannot walk away either.
+- It chooses the player and nothing else (`HuntsOnlyThePlayer`, asked first by `ChooseTarget`), before a taunt, an
+  order, a gadget's choice or a minion's draw.
+- Its scythe still kills only the player: the kill (`NoteHitForTheReaper`) acts only on a blow whose target is the
+  player, so a swing that met a minion in the way hits the minion as any blow would and kills nobody outright.
+
+**Grave Tide (#2990).** The owner, 2026-11-29: "Yes, all of it (Rec.)".
+
+- A wave rises on the floor's own creature cells 10 to 25 metres from the player that the player cannot see: a straight
+  line on the floor grid from the player's cell crosses rock (`CellSeesCell`), or the cell is beyond the player's sight
+  on a dark floor. With none hidden, the band's farthest cells. With no cell in the band, anywhere the floor would put
+  a creature, as before.
+- Its creatures notice from anywhere on the floor, the Reaper's figure, so they walk in on the player at once.
+- A Death mark a metre across under each for 1.5 seconds, and each wave logged at `Log` (it was `Verbose`).
+- The first wave at 10 seconds, then every 30 seconds as before, up to 6.
+
+**Cryptquake (#2989).** The owner, 2026-11-29: "Hole + swarm (Rec.)" and "Flush and dark (Rec.)".
+
+- The pit stays a hole the player walks round; its collapse raises the swarm beside it, as before; stepping near it
+  does nothing.
+- A raised pit is drawn as a near-black plate whose top is half a centimetre above the floor
+  (`ACataclysmFloorObstacle::PitTopAboveFloorCm`, `PitBrightness`), in place of a 6 cm plate standing on the floor,
+  which read as a raised platform. Half a centimetre, rather than nought, so the plate does not flicker against the
+  floor: a judgement. No hole is cut in the floor's mesh.
+- Each swarm creature gets Grave Tide's Death mark, and each collapse is logged.
+- No skeleton creature exists; the swarm is still the floor's own kinds.
+
+**Tests:**
+
+- `Cataclysm.DungeonModifierEffects.EachCoffinComesWithEightOfTheFloorsCreaturesAroundIt`
+- `Cataclysm.DungeonModifierEffects.ADeathWithinTwentyMetresCountsForTheNearestCoffinOnly`
+- `Cataclysm.DungeonModifierEffects.EightDeathsByAMinionBesideACoffinLetItsLordOut`
+- `Cataclysm.DungeonModifierEffects.TheReaperWalksAtHalfThePlayersSpeedReadOnEveryBeat`
+- `Cataclysm.DungeonModifierEffects.TheReaperChoosesThePlayerOverANearerMinionAndATaunt`
+- `Cataclysm.DungeonModifierEffects.AGraveTideWaveRisesOutOfThePlayersSightInABandAroundThemAndComesForThem`
+- `Cataclysm.DungeonModifierEffects.AFloorCellSeesItselfAndNoLineCrossesRock`
+- `Cataclysm.DungeonModifierEffects.ACollapsedPitIsDrawnLevelWithTheFloorAndItsSwarmIsSeenRising`
+
+**What went wrong in window death-w1, and what it teaches:**
+
+- **Two compile errors the Python suite could not see**, because it reads the C++ as text and never compiles it: the
+  Reaper's player-only search named a local `Pawn`, which hides the brain's own member (C4458), and `CellSeesCell` and
+  `GraveTideCellsFor` were declared in a private section the tests cannot reach (C2248). Corrected without changing
+  behaviour.
+- **Two new tests were set up wrong** and the game was right. The Reaper test set the `MovementSpeed` attribute's base,
+  which the player's walk does not follow on its own, and read 460 twice -- the trap window tree-2790-w1 met; it now
+  reads the player free and then Crippled. The Grave Tide test required every risen creature out of sight, which a
+  random population cannot promise (0 of 3 were); the choice is now checked on every walkable cell, both ways.
+- **Three older tests expected behaviour this change rules away**: the Wraith test of the Reaper's walk, and two Grave
+  Tide tests whose reads fell before or past a wave once the first wave came at 10 seconds. **The sweep searched for
+  the constants that changed (`ReaperWalkSpeedCmPerSecond`, the 30 second cadence) and not for the functions whose
+  behaviour changed (`BecomeTheReaper`, and every test that beats a Grave Tide cadence).** The next sweep searches for
+  both.
+
+**Not compiled and not run when this was written.** None has been seen in a packaged game.
+
+---
+
 ## 2026-12-02 — Ten War skill sentences no longer name "physical damage", a damage type the game does not have (#3042)
 
 **Affects:** `tools/reapply_war_skills_workbook.py` (`PHYSICAL_DROPPED`, applied on top of a row's own rewording),
@@ -159,9 +504,71 @@ Proved with `tools/prove_guard.break_and_run`: "physical" put back into Impaler'
 
 **Evidence**: the re-apply script wrote the ten cells and no other (read back by the script); `generate_datatables.py
 --check` "All 35 DataTable CSVs are up to date"; every Python test reading the weapon skill table or either script,
-`2737 passed, 1 skipped`; ruff `All checks passed!`. The editor step for `DT_WeaponSkills`, the Python of record and
-`Cataclysm.WarSkills.` (data only, by the coordinating session's ruling) follow in the window, recorded with the pull
-request.
+`2737 passed, 1 skipped`; ruff `All checks passed!`.
+
+**Window w3042-w1** (every figure registered before its run; the branch first took the tested #3017 head, b761b8f1d,
+which contains the playtest branch ef363bcd8, so #3042 was tested with them):
+1. At 76ec0cada: build `Succeeded - 100 actions, 90 files compiled`, 0 warning or error lines; `Cataclysm.WarSkills.`
+   `70 tests performed, 70 succeeded, 0 failed`.
+2. `DT_WeaponSkills` rebuilt in the editor (c8594d1ed): that asset and `datatable_asset_sources.json` only.
+3. At c8594d1ed: Python `10361 passed, 10 skipped` (the base's 10357 and this change's 4), and the JUnit file agrees
+   (10371 tests, 0 failures, 0 errors, 10 skipped); ruff `All checks passed!`.
+4. At c8594d1ed: the whole Unreal suite `6273 tests performed, 6273 succeeded, 0 failed`, 67 skipped part of what they
+   check, `Test saves: 902 written and deleted, 0 left behind`; no Unreal test is added or removed.
+5. No C++ proof (no C++ reads a description, accepted). The Python guard proved again in a copy of the tree (`git archive
+   76ec0cada`, `REPO_ROOT` the copy): `PROVED: 2 failed, 2 passed | restored: 4 passed`.
+
+**Not covered**: two code comments still quote the old sentences as the rulings stood, and are left as they are, by the
+coordinating session's ruling: `CataclysmWarSkillsTests.cpp` (Impaler) and `CataclysmSkillShape.h` (Vanishing Trap).
+
+---
+
+## 2026-12-02 — The Brand of the Aggressor nova no longer rolls the player's own critical strike against the player; a burn tick adds no Brand; the death line names the pools the killing blow met (#3017, #3016)
+
+**Affects:** `CataclysmDungeonGameMode.h` and `.cpp` (the nova's delivery, and the Brand's stack guard),
+`CataclysmCombatEvents.h` and `.cpp` (`FCataclysmHitNotice::AbsorbedByShield` and `AbsorbedByTemporary`),
+`CataclysmHitLog.h` and `.cpp` (`PoolsBefore`, and the killing blow's clause), `CataclysmPlayerCharacter.cpp` (what the
+hit log is told), and the tests in `CataclysmDungeonModifierEffectsTests.cpp` and `CataclysmHitLogTests.cpp`.
+
+**The fault**, found by the design session (docs/Proposal_Playtest_2026-12-02.md) and confirmed by reading: the Brand of
+the Aggressor's fire nova was delivered to the player with only `bIsArea` set, and the player was its instigator. So it
+rolled the PLAYER'S OWN critical strike against the player, paid the player's own retaliation back onto the player, and
+leeched for the player from damage done to themselves. Every tier 1 Demonic death in the owner's play logs of 2026-12-02
+was this nova, among them "the killing blow: 4136 from itself ... critical". #3016 ("I died even though I had full
+health") is the same blow: one critical nova can kill from full health.
+
+**The coordinating session's ruling, 2026-12-02:** give the nova the four flags the overkill explosion sets
+(`bCannotCriticallyStrike`, `bCannotBeRetaliatedAgainst`, `bCannotLeech`, `bCarriesNoWeaponSubType`); burn ticks do NOT
+count as hitting an enemy for the Brand's stacks; a test reproduces the self-crit first.
+
+**Found by reading:** a burn tick DID add a Brand stack until now: the stack guard never asked `bDamageOverTime`, and a
+tick is announced with the player as attacker. It now returns on a tick.
+
+**For #3016**: the death line already named the killing source and what landed; it now also says what the player held
+before the killing blow: "; before it: health H of M, energy shield E, absorb A".
+
+**Left for #3048**, found while doing this and filed there: Echo Chamber's self hit, the Holy Repercussions burst and the
+floor hazards' blows carried the same kind of fault.
+
+### Evidence (window w3017-w1, every figure registered before its run)
+
+1. At b761b8f1d (#3017 with the playtest branch, ef363bcd8, merged): build `Succeeded - 100 actions, 90 files
+   compiled`, 0 warning or error lines; `Cataclysm.DungeonModifierEffects.` 797 and `Cataclysm.HitLog.` 10: `807 tests
+   performed, 807 succeeded, 0 failed`.
+2. At b761b8f1d: Python `10357 passed, 10 skipped`, and the JUnit file agrees (10367 tests, 0 failures, 0 errors, 10
+   skipped); ruff `All checks passed!`.
+3. At b761b8f1d: the whole Unreal suite `6273 tests performed, 6273 succeeded, 0 failed` (the playtest window's measured
+   6267 and these 6), 67 skipped part of what they check, `Test saves: 902 written and deleted, 0 left behind`: the six
+   new tests write none, as registered from reading (their game mode is spawned, so `StartPlay` never starts the save
+   writer).
+4. **The proof, PROVED as predicted**: one call, prefix `Cataclysm.DungeonModifierEffects.+Cataclysm.HitLog.`, two
+   breaks (the nova's three flags set back to false; the damage-over-time clause of the Brand's stack guard made never
+   true). With the breaks in, 807 performed, 803 succeeded, 4 failed:
+   `TheBrandNovaNeverRollsThePlayersOwnCriticalStrike`, `TheBrandNovaProvokesNoRetaliation`,
+   `TheBrandNovaLeechesThePlayerNothing`, `ABurnTickingOnACreatureAddsNoBrand`. Restored: 807 of 807.
+
+**Not covered**: the death line's pools are not proved by a C++ guard proof (the coordinating session ruled one call);
+the two hit-log tests stand without one.
 
 ---
 

@@ -147,6 +147,17 @@ struct FCataclysmAuraShare
 };
 
 /**
+ * One step of a character's travel, as `UCataclysmAbilitySystemComponent::NoteTravelSampleAt` recorded it: when it
+ * ended, in world seconds, how far it went, in flat centimetres, and how long it took, in seconds. Issue #3039.
+ */
+struct FCataclysmTravelStep
+{
+	double EndedAtSeconds = 0.0;
+	float Cm = 0.0f;
+	float Seconds = 0.0f;
+};
+
+/**
  * Raised by `UCataclysmAbilitySystemComponent::ActOnEvent` for every event, with
  * the event's name. Issue #1821.
  */
@@ -3733,6 +3744,29 @@ public:
 	 * that can disagree.
 	 */
 	void NoteSampledAt(const FVector& Where);
+
+	/**
+	 * Record where a movement sample has just seen this character, for its travel speed. Issue #3039.
+	 *
+	 * THE PATH AS THE SAMPLES SAW IT, A BLINK INCLUDED. The flat distance from where the previous call saw the
+	 * character is kept with the world time and the seconds since that call. Unlike `NoteSampledAt`'s position, the
+	 * place remembered here is NOT moved by `NoteRelocatedInstantly`, so a blink, a dash or a leap is counted in full:
+	 * the leash asks how fast the character is getting away, not how far it walked. The first call only remembers the
+	 * place, and so does a call with no world. Called by `UCataclysmMovement::SampleStep`, on the 0.25-second step.
+	 */
+	void NoteTravelSampleAt(const FVector& Where);
+
+	/**
+	 * How fast this character has travelled over the last `WindowSeconds`, in centimetres a second. Issue #3039.
+	 *
+	 * THE SUM OF THE DISTANCES `NoteTravelSampleAt` RECORDED in the steps that ended less than `WindowSeconds` ago,
+	 * divided by the sum of those steps' own seconds. A step is counted whole or not at all. Nought with no such step,
+	 * or no world. `WindowSeconds` is held to at most `LongestTravelWindowSeconds`, which is as long as steps are kept.
+	 */
+	float TravelSpeedCmPerSecond(float WindowSeconds) const;
+
+	/** How long `NoteTravelSampleAt`'s steps are kept, in seconds, and so the longest window that can be asked. #3039. */
+	static constexpr float LongestTravelWindowSeconds = 10.0f;
 
 	/**
 	 * How far this character has moved since its own last attack, in metres.
@@ -7926,6 +7960,17 @@ protected:
 
 	/** Whether a movement sample has looked at this character yet. Issue #41. */
 	bool bHasSampledLocation = false;
+
+	/**
+	 * Where `NoteTravelSampleAt` last saw this character, never moved by a relocation, and when. Issue #3039.
+	 * Meaningless until the flag is true. Not replicated and not saved: the next sample rebuilds it.
+	 */
+	FVector LastTravelSampleLocation = FVector::ZeroVector;
+	double LastTravelSampleAtSeconds = 0.0;
+	bool bHasTravelSampleLocation = false;
+
+	/** The steps `NoteTravelSampleAt` recorded, oldest first, none older than `LongestTravelWindowSeconds`. #3039. */
+	TArray<FCataclysmTravelStep> TravelSteps;
 
 	/**
 	 * When the health this character owes falls due, in world seconds.

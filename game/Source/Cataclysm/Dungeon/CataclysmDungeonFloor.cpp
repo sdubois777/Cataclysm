@@ -466,6 +466,33 @@ FIntPoint ACataclysmDungeonFloor::CellOfWorld(FVector World) const
 					 FMath::RoundToInt(Offset.Y / Size + MiddleY));
 }
 
+FVector ACataclysmDungeonFloor::NextCellTowardTheExit(const FVector& From) const
+{
+	const FIntPoint Here = CellOfWorld(From);
+	if (!Plan.IsFloor(Here) || Here == Plan.Exit)
+	{
+		return ExitWorld();
+	}
+	const TArray<int32> Distances = CataclysmFloorDistancesFrom(Plan, Plan.Exit);
+	const int32 HereIndex = Plan.IndexOf(Here);
+	if (!Distances.IsValidIndex(HereIndex) || Distances[HereIndex] < 0)
+	{
+		return ExitWorld();
+	}
+	const FIntPoint Steps[4] = {FIntPoint(1, 0), FIntPoint(-1, 0), FIntPoint(0, 1), FIntPoint(0, -1)};
+	for (const FIntPoint& Step : Steps)
+	{
+		const FIntPoint Next = Here + Step;
+		const int32 Index = Plan.IndexOf(Next);
+		if (Plan.IsFloor(Next) && Distances.IsValidIndex(Index) && Distances[Index] >= 0
+			&& Distances[Index] < Distances[HereIndex])
+		{
+			return WorldOfCell(Next);
+		}
+	}
+	return ExitWorld();
+}
+
 FVector ACataclysmDungeonFloor::Extent() const
 {
 	const float Size = DungeonFloorCellSize();

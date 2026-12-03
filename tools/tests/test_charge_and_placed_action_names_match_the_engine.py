@@ -1522,9 +1522,11 @@ def test_the_minion_stats_of_the_slice_are_read_where_they_act() -> None:
     assert 'SummonerMultiplierFor(\n\t\t\tCommander, TEXT("minion_damage_taken")' in calculation \
         or re.search(r'SummonerMultiplierFor\(\s*Commander, TEXT\("minion_damage_taken"\)', calculation)
     command = code_without_comments(SOURCE.parent / "CataclysmCommand.cpp")
-    # THE SHARE IS 1.25, OR THE LEASH'S RETURN SHARE WHILE A MINION WALKS BACK, since issue #3039.
-    assert re.search(r"LeashReturnSpeedShare\(\)\s*:\s*CommandedWalkSpeedShareOfCommander;", command)
-    assert re.search(r"return Movement->MaxWalkSpeed \* Share\s*\* SummonerMultiplierFor\("
+    # THE SHARE IS 1.25 OF THE WALK, OR THE LEASH'S RETURN SHARE OF THE GREATER OF THE WALK AND THE COMMANDER'S
+    # TRAVEL SPEED WHILE A MINION WALKS BACK OR ITS COMMANDER TRAVELS FASTER THAN IT WALKS, since issue #3039.
+    assert re.search(r"LeashReturnSpeedShare\(\) \* FMath::Max\(Walk, Travel\)\s*"
+                     r":\s*CommandedWalkSpeedShareOfCommander \* Walk;", command)
+    assert re.search(r"return Paced\s*\* SummonerMultiplierFor\("
                      r"Commander, TEXT\(\"minion_movement_speed\"\),", command)
 
 
