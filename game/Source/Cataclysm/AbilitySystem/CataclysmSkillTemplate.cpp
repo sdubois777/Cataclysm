@@ -2044,12 +2044,21 @@ void UCataclysmSkillTemplate::TeachTheRowsEffectsTo(ACataclysmMinion* Minion) co
 	// `ApplyDamageOverTime` and not granted as a tag. The same reading of the cell: comma separated, trimmed, a name no
 	// sheet carries skipped, and `bUsable` the sheet's answer to "is this damage over time". The Bolt Turret's
 	// `Effect=Bleed`, "applying bleed on each hit", the Saboteur rework's slice (a), 2026-12-02.
+	//
+	// UNDER THE AILMENT'S OWN TAG, `Keyword.DoT.Bleed`, WHERE THE ROW NAMES AN AILMENT. `StatusTagFor` gives the name
+	// tag, `Status.DoT.Bleed`, which reaches the same sheet row, so the figures were right; but every rule that knows a
+	// bleed asks for the ailment's tag (`UCataclysmDebuffs::BleedTag`, the strongest-wins refresh, immunity), so a bleed
+	// laid under the name tag was a second, separate effect nothing recognised as one. Found by the Saboteur rework's
+	// Unreal window of 2026-12-03. A name no ailment has keeps the name tag, as before.
 	Minion->DamageOverTimeTagsItsBlowsLay.Reset();
 	TArray<FString> Named;
 	Params.Effect.ParseIntoArray(Named, TEXT(","), /*InCullEmpty=*/true);
 	for (const FString& One : Named)
 	{
-		const FGameplayTag Tag = UCataclysmSkillShapes::StatusTagFor(One.TrimStartAndEnd());
+		const FCataclysmAilmentKind* Kind = UCataclysmAilments::KindNamedInASkillRow(One.TrimStartAndEnd());
+		const FGameplayTag Tag = Kind
+			? FGameplayTag::RequestGameplayTag(FName(Kind->TagName), /*ErrorIfNotFound=*/false)
+			: UCataclysmSkillShapes::StatusTagFor(One.TrimStartAndEnd());
 		if (Tag.IsValid() && UCataclysmSkillEffects::NumbersForEffectTag(Tag).bUsable)
 		{
 			Minion->DamageOverTimeTagsItsBlowsLay.AddUnique(Tag);
