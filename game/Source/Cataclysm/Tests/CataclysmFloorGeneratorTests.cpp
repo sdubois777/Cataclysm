@@ -36,6 +36,12 @@
  *     Caverns  >= 0.263   <= 0.1006     <= 3 cells        0      42..105 cells
  *     Arena    >= 0.521   <= 0.0700     <= 2 cells        0      42..56 cells
  *
+ * THE ARENA ROW IS FROM BEFORE ISSUE #3020. Since 2026-12-02 an arena's grid is
+ * 30% shorter per side (`FCataclysmFloorGenerator::ArenaSideShare`); a Python
+ * copy of the generator measured its walk at 18 to 43 cells and found 12 of
+ * 1,000 seeds needing a second attempt. The measurement test below has not been
+ * re-run on it; until it is, those two figures are the Python copy's.
+ *
  * No layout needed a second attempt and no walkable cell was ever unreachable.
  * Re-run the measurement after changing a generation constant rather than moving
  * a limit to suit.
@@ -415,18 +421,26 @@ bool FCataclysmFloorWalkTest::RunTest(const FString& Parameters)
 
 	for (const ECataclysmFloorLayout Layout : EveryLayout())
 	{
+		// AN ARENA HAS NO LEAST WALK, since issue #3020. Only a Horde dungeon is
+		// carved as an arena, and "A Horde dungeon has no stairs": the way on is
+		// beating the wave, so there is no walk to the stairs for the floor's pace
+		// to rest on. Its grid is 30% shorter per side since 2026-12-02, and a
+		// Python copy of this generator measured its entrance-to-exit walk at 18 to
+		// 43 cells over 1,000 seeds, 174 of them under the 25 above.
+		const int32 Least = (Layout == ECataclysmFloorLayout::Arena) ? 0 : LeastCells;
+
 		for (int32 Seed = 1; Seed <= SweepSeeds; ++Seed)
 		{
 			const FCataclysmFloorPlan Plan = Build(Seed, 1, Layout);
 			const FCataclysmFloorQuality Quality = CataclysmMeasureFloor(Plan);
 
-			if (Quality.PathLength < LeastCells || Quality.PathLength > MostCells)
+			if (Quality.PathLength < Least || Quality.PathLength > MostCells)
 			{
 				AddError(FString::Printf(
 					TEXT("%s dungeon %d floor 1: the stairs are %d cells from the "
 						 "entrance, outside the %d to %d cell range"),
 					CataclysmFloorLayoutName(Layout), Seed,
-					Quality.PathLength, LeastCells, MostCells));
+					Quality.PathLength, Least, MostCells));
 				return false;
 			}
 		}
@@ -2153,6 +2167,104 @@ bool FCataclysmFloorSectionsWiderTest::RunTest(const FString& Parameters)
 		   Plans, WithThree, WithTwo, WithNone, Slowest, AtTheLimit, SharingACell, WithNoOwnCell);
 
 	TestEqual(TEXT("set-up: two hundred plans were built and asked about"), Plans, 200);
+	return true;
+}
+
+// ---------------------------------------------------------------------------
+// A Horde arena is smaller, and nothing else is
+// ---------------------------------------------------------------------------
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmFloorArenaIsSmallerTest,
+	"Cataclysm.Dungeon.AnArenaIsShorterOnEachSideAndNothingElseIs",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmFloorArenaIsSmallerTest::RunTest(const FString& Parameters)
+{
+	using namespace CataclysmFloorTest;
+
+	// ISSUE #3020. The owner, 2026-12-02: "we should shrink the arena by like...
+	// 25-50%"; 30% shorter per side, `FCataclysmFloorGenerator::ArenaSideShare`.
+	const int32 LeastArenaSide = FMath::RoundToInt(
+		FCataclysmFloorGenerator::LeastFloorSide * FCataclysmFloorGenerator::ArenaSideShare);
+	const int32 MostArenaSide = FMath::RoundToInt(
+		FCataclysmFloorGenerator::MostFloorSide * FCataclysmFloorGenerator::ArenaSideShare);
+	TestEqual(TEXT("set-up: the arena's sides run 22 to 34 cells"),
+		FString::Printf(TEXT("%d..%d"), LeastArenaSide, MostArenaSide), FString(TEXT("22..34")));
+
+	int32 Rolled = 0;
+	for (int32 Seed = 1; Seed <= SweepSeeds; ++Seed)
+	{
+		// THE SAME STREAM ROLLED TWICE, once for a Halls floor and once for an
+		// arena. Every number but the two sides has to come out the same, which is
+		// what says the share is applied after every draw and the stream is drawn
+		// as it was before the rule -- the property that keeps every other floor
+		// the same floor for its seed.
+		const int32 FloorSeed = FCataclysmFloorGenerator::SeedForFloor(Seed, 1);
+		FCataclysmFloorRequest HallsRequest;
+		HallsRequest.DungeonSeed = Seed;
+		HallsRequest.FloorNumber = 1;
+		HallsRequest.Layout = ECataclysmFloorLayout::Halls;
+		FCataclysmFloorRequest ArenaRequest = HallsRequest;
+		ArenaRequest.Layout = ECataclysmFloorLayout::Arena;
+
+		FRandomStream HallsStream(FCataclysmFloorGenerator::SeedForFloor(FloorSeed, 1));
+		FRandomStream ArenaStream(FCataclysmFloorGenerator::SeedForFloor(FloorSeed, 1));
+		const FCataclysmFloorShape Halls = FCataclysmFloorGenerator::RollShape(HallsStream, HallsRequest);
+		const FCataclysmFloorShape Arena = FCataclysmFloorGenerator::RollShape(ArenaStream, ArenaRequest);
+
+		const bool bSidesShorter =
+			Arena.Width == FMath::RoundToInt(Halls.Width * FCataclysmFloorGenerator::ArenaSideShare)
+			&& Arena.Height == FMath::RoundToInt(Halls.Height * FCataclysmFloorGenerator::ArenaSideShare);
+		const bool bRestTheSame =
+			Arena.MinLeafSide == Halls.MinLeafSide
+			&& Arena.ConnectionWidth == Halls.ConnectionWidth
+			&& Arena.ExtraConnections == Halls.ExtraConnections
+			&& Arena.MostRoomShrink == Halls.MostRoomShrink
+			&& Arena.CavernInitialFloorChance == Halls.CavernInitialFloorChance
+			&& Arena.CavernSmoothingPasses == Halls.CavernSmoothingPasses
+			&& Arena.CavernSolidNeighboursToFill == Halls.CavernSolidNeighboursToFill
+			&& Arena.ArenaScaleX == Halls.ArenaScaleX
+			&& Arena.ArenaScaleY == Halls.ArenaScaleY;
+		if (!bSidesShorter || !bRestTheSame)
+		{
+			AddError(FString::Printf(
+				TEXT("dungeon %d: the arena rolled %dx%d against the halls' %dx%d; sides shorter %d, every other "
+					 "number the same %d"),
+				Seed, Arena.Width, Arena.Height, Halls.Width, Halls.Height,
+				bSidesShorter ? 1 : 0, bRestTheSame ? 1 : 0));
+			return false;
+		}
+		++Rolled;
+
+		// AND THE FLOORS THAT COME OUT ARE THOSE SIZES, every attempt included:
+		// a re-roll rolls a new shape and is shortened the same way.
+		const FCataclysmFloorPlan ArenaPlan = Build(Seed, 1, ECataclysmFloorLayout::Arena);
+		const FCataclysmFloorPlan HallsPlan = Build(Seed, 1, ECataclysmFloorLayout::Halls);
+		if (ArenaPlan.Width < LeastArenaSide || ArenaPlan.Width > MostArenaSide
+			|| ArenaPlan.Height < LeastArenaSide || ArenaPlan.Height > MostArenaSide
+			|| HallsPlan.Width < FCataclysmFloorGenerator::LeastFloorSide
+			|| HallsPlan.Width > FCataclysmFloorGenerator::MostFloorSide)
+		{
+			AddError(FString::Printf(
+				TEXT("dungeon %d: an arena of %dx%d cells or a halls floor %d wide is outside its range"),
+				Seed, ArenaPlan.Width, ArenaPlan.Height, HallsPlan.Width));
+			return false;
+		}
+	}
+	TestEqual(TEXT("set-up: every seed's two shapes were rolled and compared"), Rolled, SweepSeeds);
+
+	// A REQUEST THAT NAMES ITS SIZE KEEPS IT, arena or not.
+	FCataclysmFloorRequest Named;
+	Named.DungeonSeed = 5;
+	Named.FloorNumber = 1;
+	Named.Layout = ECataclysmFloorLayout::Arena;
+	Named.Width = 40;
+	Named.Height = 36;
+	FRandomStream NamedStream(7);
+	const FCataclysmFloorShape NamedShape = FCataclysmFloorGenerator::RollShape(NamedStream, Named);
+	TestEqual(TEXT("an arena asked to be 40 wide is 40 wide"), NamedShape.Width, 40);
+	TestEqual(TEXT("and 36 deep is 36 deep"), NamedShape.Height, 36);
+
 	return true;
 }
 
