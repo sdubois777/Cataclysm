@@ -688,6 +688,14 @@ bool UCataclysmAilments::Apply(AActor* Instigator, AActor* Target,
 		UCataclysmSkillEffects::StatusEffectNumbers(Kind.StatusRow, Kind.Ailment);
 	const float Scale = FMath::Max(1.0f, Magnitude);
 
+	// A STATED DURATION REPLACES THE ROW'S for the four shapes that are not damage over time, and the magnitude
+	// scales or extends it as it would the row's. Cripple's since issue #1833 group E part 1 ("a 2-4 second slow");
+	// Weaken's, Madness's and Shred's since 2026-12-03, for Plague Pit's "for the time it had left", which passes
+	// each the seconds its creature's ran on for. No other caller passes seconds for those three: a row's
+	// `apply_status_seconds` and `apply_status_to_self_seconds` may name only Stagger, Cripple and Stun
+	// (`APPLY_STATUSES_FOR_SECONDS` in `tools/generate_datatables.py`), so what they lay is as it was.
+	const float Lasts = Seconds > 0.0f ? Seconds : Row.DurationSeconds;
+
 	switch (Kind.Shape)
 	{
 	case EShape::DamageOverTime:
@@ -707,11 +715,11 @@ bool UCataclysmAilments::Apply(AActor* Instigator, AActor* Target,
 		// which is the only resistance an enemy has. A player's hit carries no
 		// damage type either. See `UCataclysmSkillEffects::ApplyNamedEffect`.
 		return UCataclysmSkillEffects::ApplyNamedEffect(Instigator, Target, Tag,
-			Row.DurationSeconds, Row.Strength * Scale, NAME_None);
+			Lasts, Row.Strength * Scale, NAME_None);
 
 	case EShape::LongerWithMagnitude:
 		return UCataclysmSkillEffects::ApplyNamedEffect(Instigator, Target, Tag,
-			Row.DurationSeconds * Scale);
+			Lasts * Scale);
 
 	case EShape::StrongerThenLongerOnAStat:
 	{
@@ -726,7 +734,7 @@ bool UCataclysmAilments::Apply(AActor* Instigator, AActor* Target,
 		// row naming an ordinary stat does not use it.
 		const FCapThenExtend Split = CapThenExtend(Row, Scale);
 		return UCataclysmSkillEffects::ApplyNamedEffect(Instigator, Target, Tag,
-			Row.DurationSeconds * Split.Longer
+			Lasts * Split.Longer
 				* AppliedDurationMultiplier(Instigator, Skill),
 			Split.Strength, NAME_None);
 	}
@@ -757,7 +765,7 @@ bool UCataclysmAilments::Apply(AActor* Instigator, AActor* Target,
 		// `docs/DECISIONS.md`.
 		return UCataclysmSkillEffects::ApplyTagForDuration(Instigator, Target,
 			Tag,
-			(Seconds > 0.0f ? Seconds : Row.DurationSeconds) * Split.Longer
+			Lasts * Split.Longer
 				* AppliedDurationMultiplier(Instigator, Skill),
 			Split.Strength);
 	}
