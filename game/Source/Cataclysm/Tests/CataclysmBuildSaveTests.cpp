@@ -428,7 +428,8 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmBuildSaveBasicAttackTest,
 
 /**
  * The skills page item of 2026-12-03: the Greataxe the player holds chosen to give the basic attack starts one write,
- * the character record's, and the slot holds "Greataxe". CONTROL: a refused choice, a Crossbow not held, starts none.
+ * the character record's, and the slot holds "Greataxe". CONTROL: a refused choice, a Crossbow not held, starts none;
+ * and the run record was written earlier in the frame, as in the skill test above, so a run write is not counted.
  */
 bool FCataclysmBuildSaveBasicAttackTest::RunTest(const FString&)
 {
@@ -447,6 +448,9 @@ bool FCataclysmBuildSaveBasicAttackTest::RunTest(const FString&)
 		return false;
 	}
 
+	// THE RUN RECORD WRITTEN FIRST IN THIS FRAME, as the skill test above does: a build change writes the run record
+	// too, once a frame, so this leaves the choice's own write, the character record's, as the one counted.
+	const bool bWrittenFirst = Scene.Writer->NoteTrigger(ECataclysmSaveTrigger::Clock);
 	int32 Before = Scene.Writer->WritesStarted();
 	FString Refusal;
 	const bool bRefused = !Scene.State->ChooseBasicAttackWeapon(FName(TEXT("Crossbow")), Refusal);
@@ -464,6 +468,7 @@ bool FCataclysmBuildSaveBasicAttackTest::RunTest(const FString&)
 							bChosen ? TEXT("chosen") : TEXT("refused"), *Reason, ChooseWrites,
 							Chosen ? *Chosen->BasicAttackWeaponType.ToString() : TEXT("nothing")));
 
+	TestTrue(TEXT("CONTROL: the run record was written earlier in this frame"), bWrittenFirst);
 	TestTrue(TEXT("CONTROL: a Crossbow, not held, is refused"), bRefused);
 	TestEqual(TEXT("CONTROL: and starts no write"), RefusedWrites, 0);
 	TestTrue(TEXT("the Greataxe is chosen"), bChosen);
