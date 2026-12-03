@@ -989,7 +989,7 @@ bool UCataclysmCommand::RoomCanBeMadeForAThrall(const AActor* Commander, float P
 		const ACataclysmCharacterBase* Body = Cast<ACataclysmCharacterBase>(Follower);
 		if (Body && !Releasable.Contains(Body))
 		{
-			Staying += Body->ReservedFervour;
+			Staying += Body->ReservedFervourInAll();
 		}
 	}
 
@@ -1023,7 +1023,7 @@ int32 UCataclysmCommand::ReleaseOldestForAThrall(const AActor* Commander, float 
 		UE_LOG(LogCataclysm, Log,
 			TEXT("RELEASED: '%s' released '%s', which held %.0f Fervour back and was commanded from %.1f s, to make room "
 				 "for a thrall reserving %.0f."),
-			*Commander->GetName(), *Oldest->GetName(), Oldest->ReservedFervour, Oldest->CommandedSinceSeconds,
+			*Commander->GetName(), *Oldest->GetName(), Oldest->ReservedFervourInAll(), Oldest->CommandedSinceSeconds,
 			PerThrall);
 		// MADE ROOM: a raised minion released detonates as it goes, when its commander holds the node (the finishing of
 		// the Death Cataclysm, slice C, 2026-11-26), which destroys it; otherwise it is destroyed as before. A thrall is
@@ -1049,7 +1049,7 @@ float UCataclysmCommand::ReservedFervourAmong(const AActor* Commander, const TAr
 	{
 		if (const ACataclysmCharacterBase* Body = Cast<ACataclysmCharacterBase>(Follower))
 		{
-			Reserved += Body->ReservedFervour;
+			Reserved += Body->ReservedFervourInAll();
 		}
 	}
 
@@ -1059,7 +1059,7 @@ float UCataclysmCommand::ReservedFervourAmong(const AActor* Commander, const TAr
 	if (const ACataclysmCharacterBase* Chosen =
 			Cast<ACataclysmCharacterBase>(UCataclysmSecondSelf::Chosen(Commander)))
 	{
-		Reserved += Chosen->ReservedFervour;
+		Reserved += Chosen->ReservedFervourInAll();
 	}
 	return Reserved;
 }
@@ -1185,9 +1185,15 @@ void UCataclysmCommand::HoldReserve(const AActor* Commander, ACataclysmCharacter
 
 	// BOUND OFFERING: the share of what is held back that counts as spent, raised after the hold so a row reading the
 	// pool sees it as it now is. See the declaration.
+	CountHeldBackAsSpent(Commander, Reserve, SpendingTags);
+}
+
+void UCataclysmCommand::CountHeldBackAsSpent(const AActor* Commander, float HeldBack,
+											 const FGameplayTagContainer* SpendingTags)
+{
 	UCataclysmAbilitySystemComponent* Theirs =
 		Cast<UCataclysmAbilitySystemComponent>(UCataclysmTargeting::AbilitySystemOf(Commander));
-	if (!Theirs || Reserve <= 0.0f)
+	if (!Theirs || HeldBack <= 0.0f)
 	{
 		return;
 	}
@@ -1195,8 +1201,28 @@ void UCataclysmCommand::HoldReserve(const AActor* Commander, ACataclysmCharacter
 	const float Percent = Theirs->StatForSkill(FName(ReservedFervourSpentPercentStat), Tags, 0.0f);
 	if (Percent > 0.0f)
 	{
-		Theirs->NoteFervourSpent(Reserve * Percent / 100.0f, SpendingTags, /*bTakenFromThePool=*/false);
+		Theirs->NoteFervourSpent(HeldBack * Percent / 100.0f, SpendingTags, /*bTakenFromThePool=*/false);
 	}
+}
+
+bool UCataclysmCommand::HoldExtraReserve(const AActor* Commander, ACataclysmCharacterBase* Follower, float Extra,
+										 const TCHAR* Why)
+{
+	if (Extra <= 0.0f)
+	{
+		return true;
+	}
+	if (!IsValid(Follower) || !HasRoomToReserve(Commander, Extra))
+	{
+		return false;
+	}
+	Follower->ExtraReservedFervour += Extra;
+	UCataclysmClassResourceAttributeSet::LogReserve(
+		Commander, FString::Printf(TEXT("%s, %s"), *KindForLog(Follower), Why), Extra, ReservedFervourOf(Commander));
+	ClampFervourToSpendable(Commander);
+	// AND BOUND OFFERING'S SHARE OF IT, as `HoldReserve` counts its own (ruled 2026-12-03).
+	CountHeldBackAsSpent(Commander, Extra, /*SpendingTags=*/nullptr);
+	return true;
 }
 
 FString UCataclysmCommand::KindForLog(const AActor* Follower)

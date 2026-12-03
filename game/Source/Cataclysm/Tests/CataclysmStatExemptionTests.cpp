@@ -16793,8 +16793,9 @@ namespace CataclysmStatExemptionTest
 									   FString(ACataclysmMinion::SkillGadgetTypeName));
 	}
 
-	/** Rapid Deployment's `gadget_empower_cost_less`, read by `ACataclysmMinion::Empower`: a 4 Fervour empowerment pays 4,
-	 * and with 3 less pays 1 while counting the whole 4. */
+	/** Rapid Deployment's `gadget_empower_cost_less`, read by `ACataclysmMinion::Empower`: a 4 Fervour empowerment
+	 * reserves 4, and with 3 less reserves 1 while counting the whole 4. RESERVED, NOT PAID, since the Saboteur rework's
+	 * slice (b), 2026-12-03: the pool is not touched. */
 	void ProbeGadgetEmpowerCostLess(FAutomationTestBase& Test)
 	{
 		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
@@ -16820,14 +16821,50 @@ namespace CataclysmStatExemptionTest
 			}
 			const float Result = Gadget->Empower(4.0f, /*HealthPercentPerFervour=*/0.0f, /*bFree=*/false);
 			OutCounted = Gadget->EmpoweredFervour;
+			Test.TestEqual(TEXT("gadget_empower_cost_less: and the pool is left at its 50"),
+						   Summoner.AbilitySystem->GetNumericAttribute(
+							   UCataclysmClassResourceAttributeSet::GetClassResourceAttribute()), 50.0f, 0.001f);
 			Gadget->Destroy();
 			return Result;
 		};
 		float Counted = 0.0f;
-		Test.TestEqual(TEXT("without gadget_empower_cost_less a 4 Fervour empowerment pays 4"), Paid(0.0f, Counted), 4.0f,
-					   0.001f);
-		Test.TestEqual(TEXT("with 3 less it pays 1, so Empower really reads it"), Paid(3.0f, Counted), 1.0f, 0.001f);
+		Test.TestEqual(TEXT("without gadget_empower_cost_less a 4 Fervour empowerment reserves 4"), Paid(0.0f, Counted),
+					   4.0f, 0.001f);
+		Test.TestEqual(TEXT("with 3 less it reserves 1, so Empower really reads it"), Paid(3.0f, Counted), 1.0f, 0.001f);
 		Test.TestEqual(TEXT("and still counts the whole 4 (the accepted judgement)"), Counted, 4.0f, 0.001f);
+	}
+
+	/** Steady Power's `gadget_extra_reserve`, read by `ACataclysmMinion::HoldGadgetExtraReserve`: a gadget holds nothing
+	 * more without it, and 2 more with 2. The Saboteur rework's slice (b), 2026-12-03. */
+	void ProbeGadgetExtraReserve(FAutomationTestBase& Test)
+	{
+		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+		if (!Test.TestNotNull(TEXT("a world"), World))
+		{
+			return;
+		}
+		ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+		const auto Held = [World, &Test](float Extra)
+		{
+			FScopedFighter Summoner(World, /*AttackDamage=*/0.0f);
+			GiveAFervourPool(Summoner);
+			if (Extra > 0.0f)
+			{
+				GrantFlats(Summoner.Actor, {{FName(ACataclysmMinion::GadgetExtraReserveStat), Extra}});
+			}
+			ACataclysmMinion* Gadget = SpawnWindowTwoGadget(Summoner.Actor);
+			if (!Test.TestNotNull(TEXT("gadget_extra_reserve: a gadget"), Gadget))
+			{
+				return -1.0f;
+			}
+			Gadget->HoldGadgetExtraReserve();
+			const float Result = Gadget->ExtraReservedFervour;
+			Gadget->Destroy();
+			return Result;
+		};
+		Test.TestEqual(TEXT("without gadget_extra_reserve a gadget holds nothing more"), Held(0.0f), 0.0f, 0.001f);
+		Test.TestEqual(TEXT("and with 2 it holds 2 more, so HoldGadgetExtraReserve really reads it"), Held(2.0f), 2.0f,
+					   0.001f);
 	}
 
 	/** Rapid Deployment's `gadget_empower_free_every_seconds`, read by `IsEmpowermentFree`: never free without it; with
@@ -17065,7 +17102,7 @@ namespace CataclysmStatExemptionTest
 		}
 		Test.TestEqual(TEXT("without trap_reuse_fervour_cost Reinforced Housing is not held, -1"),
 					   ACataclysmMinion::ReinforcedHousingCostFor(Plain.Actor), -1.0f, 0.001f);
-		Test.TestEqual(TEXT("and with 15 it costs 15, so ReinforcedHousingCostFor really reads it"),
+		Test.TestEqual(TEXT("and with 15 it reserves 15, so ReinforcedHousingCostFor really reads it"),
 					   ACataclysmMinion::ReinforcedHousingCostFor(Costed.Actor), 15.0f, 0.001f);
 	}
 
@@ -17236,6 +17273,8 @@ namespace CataclysmStatExemptionTest
 			{TEXT("bolted_more_percent_per_gadget"), &ProbeBoltedMore},
 			// THE WAR TREES' WINDOW 2 (2026-11-28): the fifteen Saboteur stats.
 			{TEXT("gadget_empower_cost_less"), &ProbeGadgetEmpowerCostLess},
+			// AND THE SABOTEUR REWORK'S SLICE (B), 2026-12-03: Steady Power.
+			{TEXT("gadget_extra_reserve"), &ProbeGadgetExtraReserve},
 			{TEXT("gadget_empower_free_every_seconds"), &ProbeGadgetEmpowerFreeEverySeconds},
 			{TEXT("gadget_survives_lethal_once"), &ProbeGadgetSurvivesLethalOnce},
 			{TEXT("gadget_regen_percent_above_half"), &ProbeGadgetRegenPercentAboveHalf},

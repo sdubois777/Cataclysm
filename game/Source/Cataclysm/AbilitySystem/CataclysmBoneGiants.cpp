@@ -241,7 +241,7 @@ ACataclysmMinion* UCataclysmBoneGiants::RaiseAbomination(AActor* Player, const F
 			const ACataclysmCharacterBase* Body = Cast<ACataclysmCharacterBase>(Follower);
 			if (Body && !Releasable.Contains(Body))
 			{
-				Staying += Body->ReservedFervour;
+				Staying += Body->ReservedFervourInAll();
 			}
 		}
 		if (Staying + Reserve > Pool->MaximumClassResource())
@@ -260,7 +260,7 @@ ACataclysmMinion* UCataclysmBoneGiants::RaiseAbomination(AActor* Player, const F
 			{
 				UE_LOG(LogCataclysm, Log, TEXT("RELEASED: '%s' released '%s', which held %.0f Fervour back, to raise its "
 											   "Abomination."),
-					   *Player->GetName(), *Oldest->GetName(), Oldest->ReservedFervour);
+					   *Player->GetName(), *Oldest->GetName(), Oldest->ReservedFervourInAll());
 				Oldest->Destroy();
 			}
 		}

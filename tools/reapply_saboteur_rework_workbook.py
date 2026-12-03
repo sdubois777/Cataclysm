@@ -43,6 +43,19 @@ the Fervour log, extend this script or stand beside it.
        - Scrap Mines (the Saboteur's Second Oath, option 2) loses its `gadget_expired` row: a gadget no longer expires.
   4. THREE SENTENCES in `docs/Saboteur_Class_Tree_Final.json`: Tinkerer, Thin Air and Scrap Mines.
 
+AND SLICE (b), 2026-12-03: the owner's ruling that nodes which drained or spent Fervour reserve it instead, with every
+figure the coordinating session's judgement under the owner's delegation of numbers (`docs/DECISIONS.md` has them).
+  5. THE PASSIVE EFFECTS SHEET, `SLICE_B_CELLS`, each row found by its node and its stat or action:
+       - Steady Power: `fervour_drain_per_second` 1, scaled by gadgets active, becomes `gadget_extra_reserve` 2, fixed.
+       - Overcharge: its `gadget_empowered` row 2 a point at 5% health a Fervour becomes 1 a point at 10%; its two
+         damage rows keep 5% a step and step every 0.5 Fervour, so a whole Fervour pays 10% and a half pays 5%.
+       - Overclock: its `gadget_overclocked` row 2 a point over 10 seconds becomes 1 a point and no seconds; its attack
+         speed row steps every 0.5 Fervour, as Overcharge's.
+       - Rapid Deployment: `gadget_empower_cost_less` 1 a point becomes 0.5.
+       - Hot Deploy: scaled by `class_resource_spent_recently` becomes `gadget_reserved_fervour`, at most 5 steps.
+       - Reinforced Housing's rows are unchanged: their figure is now a reserve, which the engine holds.
+  6. SIX SENTENCES in the tree file: those six nodes. Calculated Chaos keeps its drain, the one named exception.
+
 WRITTEN TO SURVIVE A WORKBOOK ANOTHER BRANCH HAS CHANGED SINCE. Every cell is found by its key -- a skill's name and
 shape, an enchantment's sentence or row name, a node's id and stat -- and never by its row number.
 
@@ -256,6 +269,62 @@ SCRAP_MINES_EXPIRED = {"Option": SCRAP_MINES_OPTION, "Action Event": "gadget_exp
                        "Value Per Point": 200, "Event Value": 3}
 
 
+STEADY_POWER = SABOTEUR + "basic_gadget_sus_001"
+OVERCHARGE = SABOTEUR + "basic_gadget_stem_004"
+OVERCLOCK = SABOTEUR + "basic_gadget_dep_002"
+RAPID_DEPLOYMENT = SABOTEUR + "basic_gadget_dep_005"
+HOT_DEPLOY = SABOTEUR + "basic_gadget_dep_001"
+
+
+@dataclass(frozen=True)
+class SliceBCell:
+    """Slice (b)'s cells on one passive row, found by its node and by `key` holding `found_by` or `found_after`."""
+    node: str
+    key: str
+    found_by: str
+    found_after: str
+    values: dict
+
+
+#: SLICE (b), 2026-12-03. Every other column of each row is left as it is.
+SLICE_B_CELLS: tuple[SliceBCell, ...] = (
+    SliceBCell(STEADY_POWER, "Stat", "fervour_drain_per_second", "gadget_extra_reserve", {
+        "Stat": ("fervour_drain_per_second", "gadget_extra_reserve"),
+        "Value Kind": ("flat", "flat"),
+        "Value Per Point": (1, 2),
+        "Scale": ("gadgets_active", None),
+        "Scale Step": (1, None),
+        "Min Points": (1, 1)}),
+    SliceBCell(OVERCHARGE, "Action", "gadget_empowered", "gadget_empowered", {
+        "Action Event": ("gadget_placed", "gadget_placed"),
+        "Value Per Point": (2, 1),
+        "Event Value": (5, 10)}),
+    SliceBCell(OVERCHARGE, "Stat", "attack_damage", "attack_damage", {
+        "Scale": ("gadget_empowered_fervour", "gadget_empowered_fervour"),
+        "Value Per Point": (5, 5),
+        "Scale Step": (1, 0.5)}),
+    SliceBCell(OVERCHARGE, "Stat", "spell_damage", "spell_damage", {
+        "Scale": ("gadget_empowered_fervour", "gadget_empowered_fervour"),
+        "Value Per Point": (5, 5),
+        "Scale Step": (1, 0.5)}),
+    SliceBCell(OVERCLOCK, "Action", "gadget_overclocked", "gadget_overclocked", {
+        "Action Event": ("gadget_placed", "gadget_placed"),
+        "Value Per Point": (2, 1),
+        "Event Value": (10, None)}),
+    SliceBCell(OVERCLOCK, "Stat", "minion_attack_speed", "minion_attack_speed", {
+        "Scale": ("gadget_overclock_fervour", "gadget_overclock_fervour"),
+        "Value Per Point": (5, 5),
+        "Scale Step": (1, 0.5)}),
+    SliceBCell(RAPID_DEPLOYMENT, "Stat", "gadget_empower_cost_less", "gadget_empower_cost_less", {
+        "Value Per Point": (1, 0.5)}),
+    SliceBCell(HOT_DEPLOY, "Stat", "minion_attack_speed", "minion_attack_speed", {
+        "Value Per Point": (2, 2),
+        "Scale": ("class_resource_spent_recently", "gadget_reserved_fervour"),
+        "Scale Step": (10, 10),
+        "Scale Max Steps": (None, 5)}),
+)
+
+
 @dataclass(frozen=True)
 class Sentence:
     """One sentence in the Saboteur's tree file, found by the name beside it."""
@@ -276,6 +345,37 @@ SENTENCES: tuple[Sentence, ...] = (
              "gadget's attack once, at double damage, at the first enemy to come within 3 metres.",
              "When one of your gadgets is destroyed, it leaves a trap where it stood. The trap fires that gadget's "
              "attack once, at double damage, at the first enemy to come within 3 metres."),
+    # SLICE (b), 2026-12-03.
+    Sentence("Steady Power",
+             "Each active gadget drains 1 Fervour per second. Your gadgets gain +4% damage per point for each point of "
+             "Fervour above 50% of your maximum that you currently have.",
+             "Each active gadget reserves 2 more Fervour while it stands. Your gadgets gain +4% damage per point for "
+             "each point of Fervour above 50% of your maximum that you currently have."),
+    Sentence("Overcharge",
+             "When a gadget is deployed, it automatically consumes 2 Fervour per point to grant +5% damage and +5% HP "
+             "per Fervour consumed.",
+             "When a gadget is deployed, it reserves 1 Fervour per point while it stands, and gains +10% damage and "
+             "+10% HP per Fervour reserved."),
+    Sentence("Overclock",
+             "When a gadget is deployed, it passively drains 2 Fervour per point over 10 seconds, gaining +5% attack "
+             "speed for each Fervour drained.",
+             "When a gadget is deployed, it reserves 1 Fervour per point while it stands, gaining +10% attack speed for "
+             "each Fervour reserved."),
+    Sentence("Rapid Deployment",
+             "Reduces the Fervour cost of all automatic gadget empowerment effects by 1 per point. At 6 points: Once "
+             "every 15 seconds, your next gadget deployment costs no Fervour to empower.",
+             "Reduces the Fervour reserved by each automatic gadget empowerment effect by 0.5 per point, to no less "
+             "than 0. At 6 points: once every 15 seconds, your next gadget's empowerment reserves no Fervour."),
+    Sentence("Reinforced Housing",
+             "Traps are not consumed when triggered. Instead each subsequent trigger costs 15 Fervour, reduced by 1 "
+             "Fervour per point; with too little Fervour, the trap is used up. At 5 points: Each subsequent trigger "
+             "deals 20% more damage than the last.",
+             "Traps are not consumed when triggered. After its first trigger a trap reserves 15 more Fervour while it "
+             "stands, reduced by 1 per point; with no room for that reserve, the trap is used up. At 5 points: Each "
+             "subsequent trigger deals 20% more damage than the last."),
+    Sentence("Hot Deploy",
+             "+2% gadget attack speed per point for every 10 Fervour spent in the last 5 seconds.",
+             "+2% gadget attack speed per point for every 10 Fervour your gadgets reserve, counting at most 50."),
 )
 
 
@@ -358,6 +458,16 @@ def _enchantments(book, plan: _Plan) -> None:
             plan.cell(effects, row, h[column], before, after, f"Enchantment Effects {old} {column}")
 
 
+def _slice_b_row(sheet, h: dict[str, int], each: SliceBCell) -> int:
+    """The one row on `each.node` whose `each.key` holds what it is found by, before slice (b) or after."""
+    rows = [row for row in _rows_where(sheet, h["Node"], (each.node,))
+            if sheet.cell(row, h[each.key]).value in (each.found_by, each.found_after)]
+    if len(rows) != 1:
+        raise RulingError(f"Passive Effects: {len(rows)} rows on {each.node} hold {each.found_by} or "
+                          f"{each.found_after} under {each.key}, not 1. Nothing was written")
+    return rows[0]
+
+
 def _passive_effects(book, plan: _Plan) -> None:
     sheet = book["Passive Effects"]
     h = _headers(sheet)
@@ -369,6 +479,12 @@ def _passive_effects(book, plan: _Plan) -> None:
                               "Nothing was written")
         for column, (before, after) in values.items():
             plan.cell(sheet, rows[0], h[column], before, after, f"Passive Effects {node} {stat} {column}")
+
+    for each in SLICE_B_CELLS:
+        row = _slice_b_row(sheet, h, each)
+        for column, (before, after) in each.values.items():
+            plan.cell(sheet, row, h[column], before, after,
+                      f"Passive Effects {each.node} {each.found_by} {column}")
 
     expired = [row for row in _rows_where(sheet, h["Node"], (OATH,))
                if sheet.cell(row, h["Action Event"]).value == SCRAP_MINES_EXPIRED["Action Event"]]
@@ -541,6 +657,13 @@ def take_out(path: pathlib.Path, folder: pathlib.Path | None = None) -> None:
             if not _same(sheet.cell(row, h[column]).value, after):
                 raise RulingError(f"Passive Effects {node} {column} does not hold the rework's value; cannot take it "
                                   "out")
+            sheet.cell(row, h[column]).value = before
+    for each in SLICE_B_CELLS:
+        row = _slice_b_row(sheet, h, each)
+        for column, (before, after) in each.values.items():
+            if not _same(sheet.cell(row, h[column]).value, after):
+                raise RulingError(f"Passive Effects {each.node} {column} does not hold slice (b)'s value; cannot take "
+                                  "it out")
             sheet.cell(row, h[column]).value = before
     (destroyed,) = [r for r in _rows_where(sheet, h["Node"], (OATH,))
                     if sheet.cell(r, h["Action Event"]).value == "gadget_destroyed"
