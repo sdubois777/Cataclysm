@@ -1112,8 +1112,13 @@ private:
 	static constexpr float LeashNotClosingSeconds = 5.0f;
 	static constexpr float LeashNotClosingCm = 100.0f;
 
-	/** What the last `MoveTo` answered, and the world time of the last one accepted (-1 before any). */
-	EPathFollowingRequestResult::Type LastMoveResult = EPathFollowingRequestResult::Failed;
+	/**
+	 * What the last `MoveTo` answered, read only once `bAnyMoveAsked` is true, and the world time of the last one accepted
+	 * (-1 before any). EMPTY-BRACED AND NOT `Failed`: this header sees the enum only as `AIController.h` declares it, with
+	 * no enumerators; `Navigation/PathFollowingComponent.h` defines them, and the build failed on `Failed` (window
+	 * followers-w1, 2026-12-03).
+	 */
+	EPathFollowingRequestResult::Type LastMoveResult = {};
 	bool bAnyMoveAsked = false;
 	float LastMoveAcceptedAt = -1.0f;
 
