@@ -42,6 +42,7 @@
 #include "Misc/ScopeExit.h"
 #include "Player/CataclysmPlayerState.h"
 #include "Tests/CataclysmTestWorld.h"
+#include "Tests/CataclysmMarkerMaterialTest.h"
 #include "Dungeon/CataclysmDungeonGameMode.h"
 #include "Empire/CataclysmEmpireRun.h"
 #include "Tests/CataclysmTestRun.h"
@@ -1896,6 +1897,65 @@ bool FCataclysmRemainsGiantsReserveRowsTest::RunTest(const FString&)
 			  UCataclysmBoneGiants::AbominationReserve, 0.01f);
 	TestEqual(TEXT("with 5 points of Cheap Bones it holds 20% less: 80"), AbominationReserveWith(*this, 5),
 			  UCataclysmBoneGiants::AbominationReserve * Less, 0.01f);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmRemainsDiscDrawnTest,
+	"Cataclysm.Remains.TheDiscIsDrawnOnceTheWorldClockRuns",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * The remains disc is drawn with `/Game/Effects/M_TelegraphMarker`, as the Demonic Guide's prints are. Until 2026-12-02
+ * `ShowDisc` told it only a colour and an opacity, and the material's band test then draws the mesh fully transparent
+ * once the world clock passes a ten-thousandth of a second: every disc a player has ever been left was invisible in
+ * play, and every test read it with the test world's clock at nought. Ruled by the coordinating session on 2026-12-02:
+ * every mesh drawn with that material is drawn whole (`ACataclysmTelegraphMarker::DrawWhole`), each with a test at a
+ * clock past nought. Read here at 100 s, the disc's middle shows its whole opacity. CONTROLS, on an instance of the same
+ * material told only the disc's colour and opacity, as `ShowDisc` was: nothing at 100 s, its opacity at nought. Prints
+ * "REMAINS DRAWN".
+ */
+bool FCataclysmRemainsDiscDrawnTest::RunTest(const FString&)
+{
+	using namespace CataclysmMarkerMaterialTest;
+
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a test world was created"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(false); };
+
+	ACataclysmRemainsMarker* Remains = World->SpawnActor<ACataclysmRemainsMarker>(FVector::ZeroVector, FRotator::ZeroRotator);
+	if (!TestNotNull(TEXT("set-up: remains"), Remains) || !TestNotNull(TEXT("set-up: with a disc"), Remains->Disc.Get()))
+	{
+		return false;
+	}
+	Remains->ShowDisc(0.0f);
+	const UMaterialInstanceDynamic* Paint = Cast<UMaterialInstanceDynamic>(Remains->Disc->GetMaterial(0));
+	if (!TestNotNull(TEXT("set-up: the disc was painted with its own instance of the marker material"), Paint))
+	{
+		return false;
+	}
+	const float Shown = MarkerMaterialShows(Paint, FVector::ZeroVector, WellIntoAFloorSeconds);
+
+	UMaterialInstanceDynamic* AsBefore = UMaterialInstanceDynamic::Create(Paint->Parent, GetTransientPackage());
+	if (!TestNotNull(TEXT("set-up: an instance as the disc's was"), AsBefore))
+	{
+		return false;
+	}
+	AsBefore->SetVectorParameterValue(TEXT("Colour"), ACataclysmRemainsMarker::NameColour());
+	AsBefore->SetScalarParameterValue(TEXT("Opacity"), 1.0f);
+	const float BeforeAtAHundred = MarkerMaterialShows(AsBefore, FVector::ZeroVector, WellIntoAFloorSeconds);
+	const float BeforeAtNought = MarkerMaterialShows(AsBefore, FVector::ZeroVector, 0.0);
+
+	AddInfo(FString::Printf(TEXT("REMAINS DRAWN: at %.0f s the disc's middle shows %.2f; CONTROL, colour and opacity only: "
+								 "%.2f at %.0f s, %.2f at nought"),
+							WellIntoAFloorSeconds, Shown, BeforeAtAHundred, WellIntoAFloorSeconds, BeforeAtNought));
+	TestEqual(TEXT("**the disc shows whole once the world clock runs**"), Shown, 1.0f, 0.001f);
+	TestEqual(TEXT("CONTROL: told only a colour and an opacity, the material shows nothing once its clock runs"),
+			  BeforeAtAHundred, 0.0f, 0.001f);
+	TestEqual(TEXT("CONTROL: and its opacity at nought, which is what a test world's clock reads"), BeforeAtNought, 1.0f,
+			  0.001f);
 	return true;
 }
 

@@ -104,7 +104,9 @@ CREDITS_NOTHING_BY_RULE: dict[tuple[str, str, str, int], str] = {
     ("AbilitySystem/CataclysmSiphon.cpp", "FCataclysmSiphon::NecrosisOnce", "UCataclysmAilments::Apply", 0): _SIPHON,
     **{("Dungeon/CataclysmDungeonGameMode.cpp", f"ACataclysmDungeonGameMode::{step}", DAMAGE_OVER_TIME_DELIVERY, 0): _FLOOR
        for step in ("StepPlagueConvergence", "StepRawSewage", "StepSwarmOfLocusts", "StepInfestedHoard",
-                    "StepFunerealProcession", "StepInfestedVeins", "StepBloodPrice", "StepNecroticGround")},
+                    "StepFunerealProcession", "StepInfestedVeins", "StepBloodPrice", "StepNecroticGround",
+                    # DEMONIC GUIDE'S DRAIN on a player beyond its chain, the owner's ruling of 2026-12-02.
+                    "StepDemonicGuide")},
 }
 
 #: `(` + any `)` the call pattern and the splitting count. Kept as names so no backslash appears in a string here.

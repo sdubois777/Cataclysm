@@ -151,6 +151,11 @@ def test_the_bodies_block_the_pairs_the_issue_names_and_no_others() -> None:
     The table is the owner's issue: the player and what it commands pass through each other, the guide passes
     through both, a creature blocks and is blocked by all three, and -- a judgement -- two commanded bodies still
     block each other.
+
+    THE BITS ALONE, since 2026-12-02. The owner then ruled the guide passes through creatures as well ("It should also
+    be able to phase through you/minion/enemies/etc."), which the bits cannot say, because a creature carries none. The
+    guide's capsule ignores every character's channel instead; `test_demonic_guide_straying.py` checks that, and the
+    Unreal test `TheGuideWalksThroughThePlayerItsMinionAndACreatureAndEachThroughIt` sweeps the bodies.
     """
     moves = body(code(BASE_CPP), "uint8 ACataclysmCharacterBase::MovesThroughMaskFor(", "CataclysmCharacterBase.cpp")
     assert "OwnBit != 0 ? static_cast<uint8>(PassThroughBodyMaskBits & ~OwnBit)" in moves, (

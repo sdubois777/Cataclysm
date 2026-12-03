@@ -1,6 +1,8 @@
 // Copyright Stephen Dubois. All Rights Reserved.
 
 #include "AbilitySystem/CataclysmDeviceWire.h"
+// For `DrawWhole`, which every mesh drawn with the marker material needs. 2026-12-02.
+#include "AbilitySystem/CataclysmTelegraphMarker.h"
 
 #include "Components/SceneComponent.h"
 #include "Components/StaticMeshComponent.h"
@@ -60,7 +62,8 @@ ACataclysmDeviceWire::ACataclysmDeviceWire()
 	}
 }
 
-ACataclysmDeviceWire* ACataclysmDeviceWire::Stretch(UWorld* World, AActor* Owner, const FVector& From, const FVector& To)
+ACataclysmDeviceWire* ACataclysmDeviceWire::Stretch(UWorld* World, AActor* Owner, const FVector& From, const FVector& To,
+													const TCHAR* InColourHex)
 {
 	if (!World)
 	{
@@ -77,10 +80,14 @@ ACataclysmDeviceWire* ACataclysmDeviceWire::Stretch(UWorld* World, AActor* Owner
 	}
 	if (Wire->WireMaterial)
 	{
-		if (UMaterialInstanceDynamic* Paint = Wire->Line->CreateDynamicMaterialInstance(0, Wire->WireMaterial))
+		Wire->Paint = Wire->Line->CreateDynamicMaterialInstance(0, Wire->WireMaterial);
+		if (UMaterialInstanceDynamic* Made = Wire->Paint)
 		{
-			Paint->SetVectorParameterValue(DeviceWireColourParameter, FLinearColor(FColor::FromHex(ColourHex)));
-			Paint->SetScalarParameterValue(DeviceWireOpacityParameter, 1.0f);
+			Made->SetVectorParameterValue(DeviceWireColourParameter,
+										  FLinearColor(FColor::FromHex(InColourHex ? InColourHex : ColourHex)));
+			Made->SetScalarParameterValue(DeviceWireOpacityParameter, 1.0f);
+			// DRAWN WHOLE, or the material's band test draws it transparent once the world clock runs.
+			ACataclysmTelegraphMarker::DrawWhole(Made);
 		}
 	}
 	Wire->Span(From, To);

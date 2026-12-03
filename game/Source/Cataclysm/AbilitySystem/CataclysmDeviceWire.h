@@ -6,6 +6,7 @@
 #include "GameFramework/Actor.h"
 #include "CataclysmDeviceWire.generated.h"
 
+class UMaterialInstanceDynamic;
 class UMaterialInterface;
 class UStaticMeshComponent;
 
@@ -24,6 +25,10 @@ class UStaticMeshComponent;
  * ONE ACTOR FOR EACH WIRE, held and re-stretched by the player's ability system component at its step, and taken down
  * there when its pair is no longer within reach, when a device is gone, or when the player no longer holds the option.
  * The engine's cube, squashed to a bar, in the telegraph markers' unlit material: no asset is added to the project.
+ *
+ * ALSO DEMONIC GUIDE'S TETHER, since 2026-12-02: a line from a strayed player to the guide, in the colour its caller
+ * gives. And DRAWN WHOLE (`ACataclysmTelegraphMarker::DrawWhole`): until then a wire set only the material's colour and
+ * opacity, which the material's band test draws fully transparent once the world clock runs.
  */
 UCLASS()
 class CATACLYSM_API ACataclysmDeviceWire : public AActor
@@ -39,8 +44,12 @@ public:
 	/** The wire's colour, sRGB hex: a pale steel, apart from the telegraph's red and the guide's footprints. */
 	static const TCHAR* const ColourHex;
 
-	/** A wire stretched from `From` to `To`, owned by `Owner`, or null without a world. */
-	static ACataclysmDeviceWire* Stretch(UWorld* World, AActor* Owner, const FVector& From, const FVector& To);
+	/**
+	 * A wire stretched from `From` to `To`, owned by `Owner`, or null without a world. Drawn in `InColourHex`, sRGB hex,
+	 * or in `ColourHex` when it is null.
+	 */
+	static ACataclysmDeviceWire* Stretch(UWorld* World, AActor* Owner, const FVector& From, const FVector& To,
+										 const TCHAR* InColourHex = nullptr);
 
 	/** Re-stretch this wire from `From` to `To`: its place, its turn and its length. */
 	void Span(const FVector& From, const FVector& To);
@@ -51,12 +60,19 @@ public:
 	/** The bar that is drawn. For tests. */
 	UStaticMeshComponent* GetLine() const { return Line; }
 
+	/** The bar's material instance, null with no material. For tests. */
+	const UMaterialInstanceDynamic* GetPaint() const { return Paint; }
+
 private:
 	UPROPERTY(VisibleAnywhere, Category = "Cataclysm|Device Wire")
 	TObjectPtr<UStaticMeshComponent> Line;
 
 	UPROPERTY()
 	TObjectPtr<UMaterialInterface> WireMaterial;
+
+	/** The bar's material instance, made when the wire is stretched. */
+	UPROPERTY()
+	TObjectPtr<UMaterialInstanceDynamic> Paint;
 
 	float LengthCm = 0.0f;
 };

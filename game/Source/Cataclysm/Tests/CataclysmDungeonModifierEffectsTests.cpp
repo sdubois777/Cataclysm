@@ -97,6 +97,8 @@
 #include "Dungeon/CataclysmHarvestedSoul.h"
 // For the footprints Demonic Guide's guide leaves. Issue #2862.
 #include "Dungeon/CataclysmGuideFootprints.h"
+// Demonic Guide's tether, 2026-12-02.
+#include "AbilitySystem/CataclysmDeviceWire.h"
 #include "Engine/DataTable.h"
 #include "GameplayTagsManager.h"
 #include "Engine/TargetPoint.h"
@@ -121,6 +123,7 @@
 #include "Player/CataclysmPlayerState.h"
 #include "Tests/CataclysmTestSwings.h"
 #include "Tests/CataclysmTestWorld.h"
+#include "Tests/CataclysmMarkerMaterialTest.h"
 #include "Dungeon/CataclysmEnemyScore.h"
 #include "Dungeon/CataclysmEnemyStrength.h"
 #include "Character/CataclysmCorruptedStalkerCharacter.h"
@@ -38795,6 +38798,8 @@ bool FCataclysmGuideFiguresTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("a 12 m chain"), Effects::DemonicGuideChainCm, 1200.0f, 0.001f);
 	TestEqual(TEXT("it waits beyond 15 m"), Effects::DemonicGuideWaitsBeyondCm, 1500.0f, 0.001f);
 	TestEqual(TEXT("25% more damage taken"), Effects::DemonicGuideDamageTakenMorePercent, 25.0f, 0.001f);
+	TestEqual(TEXT("2% of maximum health lost a second beyond it, ruled 2026-12-02"),
+			  Effects::DemonicGuideStrayHealthPercentPerSecond, 2.0f, 0.001f);
 	TestEqual(TEXT("it walks at 0.8 of the player's speed"), Effects::DemonicGuideWalkShareOfPlayer, 0.8f, 0.001f);
 	return true;
 }
@@ -38836,7 +38841,10 @@ bool FCataclysmGuideRaisedTest::RunTest(const FString& Parameters)
 
 	StandFromTheGuide(Mode, Player, 100.0f);
 	Beat(Mode, 1);
-	TestEqual(TEXT("its chain drawn"), ZonesOnTheFloor(World), 1);
+	// NO ZONE FOR ITS CHAIN SINCE 2026-12-02, "that flashing pulse effect it has is super annoying": a steady ring.
+	TestEqual(TEXT("no zone drawn for its chain"), ZonesOnTheFloor(World), 0);
+	const ACataclysmGuideFootprints* Trail = Mode->DemonicGuideFootprintsOnTheFloor();
+	TestTrue(TEXT("its steady ring shown"), Trail && Trail->GuideMarker() && Trail->GuideMarker()->IsVisible());
 	TestEqual(TEXT("the panel"), Mode->LiveCountsForTheFloor().FindRef(GuideRow),
 			  FString(TEXT("demonic guide: within its chain")));
 	return true;
@@ -38872,7 +38880,8 @@ bool FCataclysmGuideDamageTest::RunTest(const FString& Parameters)
 	Beat(Mode, 1);
 	TestEqual(TEXT("25% more damage taken at 12.1 m"), GuideDamageTakenOn(Player), 25.0f, 0.001f);
 	TestEqual(TEXT("the panel"), Mode->LiveCountsForTheFloor().FindRef(GuideRow),
-			  FString(TEXT("demonic guide: beyond its chain, 25% more damage taken")));
+			  FString(TEXT("demonic guide: beyond its chain, 25% more damage taken and 2% of maximum health lost a "
+						   "second")));
 
 	StandFromTheGuide(Mode, Player, 1100.0f);
 	Beat(Mode, 1);
@@ -39004,7 +39013,8 @@ bool FCataclysmGuideWalksTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("and stands"), static_cast<int32>(Brain->Think()),
 			  static_cast<int32>(ECataclysmBrainAction::Idle));
 	TestEqual(TEXT("the panel"), Mode->LiveCountsForTheFloor().FindRef(GuideRow),
-			  FString(TEXT("demonic guide: beyond its chain, 25% more damage taken; it waits for you")));
+			  FString(TEXT("demonic guide: beyond its chain, 25% more damage taken and 2% of maximum health lost a "
+						   "second; it waits for you")));
 	return true;
 }
 
@@ -39196,7 +39206,11 @@ bool FCataclysmGuideFloorTest::RunTest(const FString& Parameters)
 	StandFromTheGuide(Mode, Player, 100.0f);
 	Beat(Mode, 1);
 	TestEqual(TEXT("no damage taken beside the new guide"), GuideDamageTakenOn(Player), 0.0f, 0.001f);
-	TestEqual(TEXT("one chain drawn"), ZonesOnTheFloor(World), 1);
+	TestEqual(TEXT("no zone drawn for its chain"), ZonesOnTheFloor(World), 0);
+	TestNull(TEXT("and no tether beside it"), Mode->DemonicGuideTetherOnTheFloor());
+	const ACataclysmGuideFootprints* Trail = Mode->DemonicGuideFootprintsOnTheFloor();
+	TestTrue(TEXT("the new guide's steady ring is shown"),
+			 Trail && Trail->GuideMarker() && Trail->GuideMarker()->IsVisible());
 	return true;
 }
 
@@ -39628,10 +39642,13 @@ bool FCataclysmGuideUnhurtTest::RunTest(const FString& Parameters)
 	return true;
 }
 
-// THE GUIDE PASSES THROUGH THE PLAYER AND THE PLAYER'S MINION, BOTH WAYS, AND A CREATURE STILL BLOCKS IT, BOTH WAYS
-// (issue #2861). Each body is swept onto another as a step of its movement sweeps it. Prints "GUIDE BODY".
+// THE GUIDE PASSES THROUGH THE PLAYER, THE PLAYER'S MINION AND A CREATURE, EACH BOTH WAYS (issue #2861, and the
+// owner's ruling of 2026-12-02, "It should also be able to phase through you/minion/enemies/etc.", which reversed for
+// the guide the judgement that a creature blocks it). Each body is swept onto another as a step of its movement sweeps
+// it. CONTROL: the same creature swept onto the player is still stopped by the player, so the creature's sweep is one
+// that stops on a body at all. Prints "GUIDE BODY".
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmGuideBodyTest,
-	"Cataclysm.DungeonModifierEffects.TheGuideWalksThroughThePlayerAndItsMinionAndACreatureStillBlocksIt",
+	"Cataclysm.DungeonModifierEffects.TheGuideWalksThroughThePlayerItsMinionAndACreatureAndEachThroughIt",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
 bool FCataclysmGuideBodyTest::RunTest(const FString& Parameters)
@@ -39684,19 +39701,27 @@ bool FCataclysmGuideBodyTest::RunTest(const FString& Parameters)
 	Creature->SetActorLocation(CreatureAt);
 	const AActor* GuideMetTheCreature = GuideBodySweep(Guide, At, CreatureAt, bGuideReachedTheCreature);
 	Guide->SetActorLocation(At);
+	// THE CONTROL'S LINE, FROM THE CREATURE TO THE PLAYER, passes about 2 m from the guide and the minion, clear of both.
+	bool bCreatureReachedThePlayer = false;
+	const AActor* CreatureMetThePlayer = GuideBodySweep(Creature, CreatureAt, PlayerAt, bCreatureReachedThePlayer);
+	Creature->SetActorLocation(CreatureAt);
 
 	auto NameOf = [](const AActor* Actor) { return Actor ? Actor->GetName() : FString(TEXT("nothing")); };
 	AddInfo(FString::Printf(TEXT("GUIDE BODY: the minion met %s, the player %s; the guide met %s going to the minion and "
-								 "%s going to the player; CONTROL: the Imp met %s, the guide going to the Imp %s"),
+								 "%s going to the player; the Imp met %s, the guide going to the Imp %s; CONTROL: the "
+								 "Imp going to the player met %s"),
 							*NameOf(MinionMet), *NameOf(PlayerMet), *NameOf(GuideMetTheMinion),
-							*NameOf(GuideMetThePlayer), *NameOf(CreatureMet), *NameOf(GuideMetTheCreature)));
+							*NameOf(GuideMetThePlayer), *NameOf(CreatureMet), *NameOf(GuideMetTheCreature),
+							*NameOf(CreatureMetThePlayer)));
 
 	TestTrue(TEXT("the minion walks through the guide"), MinionMet != Guide && bMinionArrived);
 	TestTrue(TEXT("so does the player"), PlayerMet != Guide && bPlayerArrived);
 	TestTrue(TEXT("the guide walks through the minion"), GuideMetTheMinion != Minion && bGuideReachedTheMinion);
 	TestTrue(TEXT("and through the player"), GuideMetThePlayer != Player.Character && bGuideReachedThePlayer);
-	TestTrue(TEXT("CONTROL: a creature is still stopped by the guide"), CreatureMet == Guide && !bCreatureArrived);
-	TestTrue(TEXT("CONTROL: and the guide by a creature"), GuideMetTheCreature == Creature && !bGuideReachedTheCreature);
+	TestTrue(TEXT("**a creature walks through the guide**"), CreatureMet != Guide && bCreatureArrived);
+	TestTrue(TEXT("**and the guide through a creature**"), GuideMetTheCreature != Creature && bGuideReachedTheCreature);
+	TestTrue(TEXT("CONTROL: the same creature is still stopped by the player"),
+			 CreatureMetThePlayer == Player.Character && !bCreatureReachedThePlayer);
 	return true;
 }
 
@@ -39914,6 +39939,309 @@ bool FCataclysmGuideFootprintsPoolTest::RunTest(const FString& Parameters)
 	TestTrue(TEXT("never more on the floor than the pool"), ShownWalking <= Pool);
 	TestEqual(TEXT("one trail actor, not one a print"), Trails, 1);
 	TestEqual(TEXT("a jump lays one print where it lands, not the gap"), LaidByTheJump, 1);
+	return true;
+}
+
+// ---------------------------------------------------------------------------
+// Demonic Guide after the owner's play of 2026-12-02: the straying drain and its tether, the steady ring in place of
+// the chain's zone, and a trail the game draws.
+// ---------------------------------------------------------------------------
+
+namespace CataclysmDungeonModifierEffectsTest
+{
+	// THE MARKER MATERIAL'S READING, shared with the remains disc's test since 2026-12-03.
+	using CataclysmMarkerMaterialTest::MarkerMaterialShows;
+	using CataclysmMarkerMaterialTest::WellIntoAFloorSeconds;
+}
+
+// THE GUIDE'S TRAIL, ITS RING AND ITS TETHER ARE DRAWN ONCE THE WORLD CLOCK RUNS. The owner, 2026-12-02: "I thought we
+// discussed it leaving yellow footprints at one point?" The prints were laid -- every test counted them -- and drawn
+// fully transparent: each print set only the marker material's colour and opacity, and the material's band test then
+// hides the mesh once its clock passes a ten-thousandth of a second. Here the print laid last, the ring at its rim and
+// the tether to a strayed player are each read at 100 s and show at their opacity. CONTROLS, on an instance of the same
+// material given only a colour and an opacity, as a print was: at 100 s it shows nothing, which is the owner's floor, and
+// at nought it shows its opacity, which is why the tests that counted prints passed. Prints "GUIDE DRAWN".
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmGuideDrawnTest,
+	"Cataclysm.DungeonModifierEffects.TheGuidesFootprintsRingAndTetherAreDrawnOnceTheWorldClockRuns",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmGuideDrawnTest::RunTest(const FString& Parameters)
+{
+	using namespace CataclysmDungeonModifierEffectsTest;
+	using Effects = UCataclysmDungeonModifierEffects;
+
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a test world was created"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+
+	const FPossessedPlayer Player(World);
+	ACataclysmDungeonGameMode* Mode = ADemonicGuideFloor(*this, World, Player);
+	if (!Mode)
+	{
+		return false;
+	}
+	ACataclysmGuideFootprints* Trail = Mode->DemonicGuideFootprintsOnTheFloor();
+	if (!TestNotNull(TEXT("set-up: its footprints were begun"), Trail))
+	{
+		return false;
+	}
+	WalkTheGuideAlong(Mode, Player, 4, 85.0f);
+	StandFromTheGuide(Mode, Player, 1300.0f);
+	Beat(Mode, 1);
+	const ACataclysmDeviceWire* Tether = Mode->DemonicGuideTetherOnTheFloor();
+	if (!TestTrue(TEXT("set-up: prints were laid"), Trail->PrintsLaid() > 0)
+		|| !TestNotNull(TEXT("set-up: the newest print has its paint"), Trail->NewestPrintPaint())
+		|| !TestNotNull(TEXT("set-up: the ring has its paint"), Trail->GuideMarkerPaint())
+		|| !TestNotNull(TEXT("set-up: a tether to the strayed player"), Tether)
+		|| !TestNotNull(TEXT("set-up: with its paint"), Tether->GetPaint()))
+	{
+		return false;
+	}
+
+	// THE RING AT ITS RIM: the cylinder's own space runs 50 to an edge, and the band is the outer width of the radius.
+	const double Half = ACataclysmCharacterBase::BasicShapeSize * 0.5;
+	const FVector OnTheRim(Half * (1.0 - 0.5 * Effects::DemonicGuideMarkerWidthCm / Effects::DemonicGuideMarkerRadiusCm),
+						   0.0, 0.0);
+	const float Print = MarkerMaterialShows(Trail->NewestPrintPaint(), FVector::ZeroVector, WellIntoAFloorSeconds);
+	const float Ring = MarkerMaterialShows(Trail->GuideMarkerPaint(), OnTheRim, WellIntoAFloorSeconds);
+	const float RingMiddle = MarkerMaterialShows(Trail->GuideMarkerPaint(), FVector::ZeroVector, WellIntoAFloorSeconds);
+	const float Wire = MarkerMaterialShows(Tether->GetPaint(), FVector::ZeroVector, WellIntoAFloorSeconds);
+	// THE NEWEST PRINT'S OWN OPACITY, which its age has lowered from the figure by the beats since it was laid.
+	TArray<FVector> PrintsAt;
+	TArray<float> PrintsOpacity;
+	Trail->ShownPrints(PrintsAt, PrintsOpacity);
+	const float NewestOpacity = PrintsOpacity.IsEmpty() ? -1.0f : PrintsOpacity.Last();
+
+	// THE CONTROLS: the same material, told only a colour and an opacity.
+	UMaterialInterface* Material = Trail->NewestPrintPaint()->Parent;
+	UMaterialInstanceDynamic* AsBefore = UMaterialInstanceDynamic::Create(Material, GetTransientPackage());
+	if (!TestNotNull(TEXT("set-up: an instance as a print's was"), AsBefore))
+	{
+		return false;
+	}
+	AsBefore->SetScalarParameterValue(TEXT("Opacity"), Effects::DemonicGuideFootprintOpacity);
+	const float BeforeAtAHundred = MarkerMaterialShows(AsBefore, FVector::ZeroVector, WellIntoAFloorSeconds);
+	const float BeforeAtNought = MarkerMaterialShows(AsBefore, FVector::ZeroVector, 0.0);
+
+	AddInfo(FString::Printf(TEXT("GUIDE DRAWN: at %.0f s the newest print shows %.3f of its opacity %.3f, the ring at its "
+								 "rim %.2f and in its middle %.2f, the tether %.2f; CONTROL, colour and opacity only: "
+								 "%.2f at %.0f s, %.2f at nought"),
+							WellIntoAFloorSeconds, Print, NewestOpacity, Ring, RingMiddle, Wire, BeforeAtAHundred,
+							WellIntoAFloorSeconds, BeforeAtNought));
+	TestTrue(TEXT("set-up: the newest print is drawn at some opacity"), NewestOpacity > 0.0f);
+	TestEqual(TEXT("**the newest print shows at its opacity**"), Print, NewestOpacity, 0.001f);
+	TestEqual(TEXT("**the ring shows at its rim**"), Ring, Effects::DemonicGuideFootprintOpacity, 0.001f);
+	TestEqual(TEXT("and not in its middle, so it is a ring"), RingMiddle, 0.0f, 0.001f);
+	TestEqual(TEXT("**the tether shows whole**"), Wire, 1.0f, 0.001f);
+	TestEqual(TEXT("CONTROL: told only a colour and an opacity, the material shows nothing once its clock runs"),
+			  BeforeAtAHundred, 0.0f, 0.001f);
+	TestEqual(TEXT("CONTROL: and its opacity at nought, which is what a test world's clock reads"),
+			  BeforeAtNought, Effects::DemonicGuideFootprintOpacity, 0.001f);
+	return true;
+}
+
+// BEYOND 12 M FROM THE GUIDE THE PLAYER LOSES 2% OF MAXIMUM HEALTH EVERY SECOND, WITH A TETHER DRAWN TO IT. The owner's
+// ruling of 2026-12-02, on "You don't take damage if you move away from it": "Damage over time ... you lose a share of
+// your maximum health every second (figure delegated), with a visible tether/warning, and the increased damage taken
+// stays too." At 11.9 m for two seconds: no health lost and no tether. At 12.1 m: the tether at once, spanning the
+// player and the guide, and the increased damage taken; no loss in the first three quarters of a second; at the second,
+// 2% of maximum health sent, and health lower; at the next second, again. Back at 11 m: the tether gone and nothing
+// more lost over two seconds. Prints "GUIDE DRAIN".
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmGuideDrainTest,
+	"Cataclysm.DungeonModifierEffects.BeyondTwelveMetresFromTheGuideThePlayerLosesTwoPercentOfMaximumHealthASecondOnATether",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmGuideDrainTest::RunTest(const FString& Parameters)
+{
+	using namespace CataclysmDungeonModifierEffectsTest;
+	using Effects = UCataclysmDungeonModifierEffects;
+	using Vital = UCataclysmVitalAttributeSet;
+
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a test world was created"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+
+	const FPossessedPlayer Player(World);
+	ACataclysmDungeonGameMode* Mode = ADemonicGuideFloor(*this, World, Player);
+	if (!Mode)
+	{
+		return false;
+	}
+	const float Maximum = Player.Read(Vital::GetMaxHealthAttribute());
+	const int32 BeatsASecond = FMath::RoundToInt(1.0f / ACataclysmDungeonGameMode::SecondsBetweenWaveChecks);
+	const FString Sent = FString::Printf(TEXT("sent %.1f, %.1f%% of maximum health"),
+										 Maximum * Effects::DemonicGuideStrayHealthPercentPerSecond / 100.0f,
+										 Effects::DemonicGuideStrayHealthPercentPerSecond);
+
+	StandFromTheGuide(Mode, Player, 1190.0f);
+	const float AtFirst = Player.Read(Vital::GetHealthAttribute());
+	Beat(Mode, 2 * BeatsASecond);
+	const float Within = Player.Read(Vital::GetHealthAttribute());
+	const bool bTetherWithin = Mode->DemonicGuideTetherOnTheFloor() != nullptr;
+
+	StandFromTheGuide(Mode, Player, 1210.0f);
+	Beat(Mode, BeatsASecond - 1);
+	const ACataclysmDeviceWire* Tether = Mode->DemonicGuideTetherOnTheFloor();
+	const float Spanned = Tether ? Tether->GetLengthCm() : -1.0f;
+	const float Apart = FVector::Dist(Player.Character->GetActorLocation(),
+									  Mode->DemonicGuideOnTheFloor()->GetActorLocation());
+	const float BeforeTheSecond = Player.Read(Vital::GetHealthAttribute());
+
+	// WHAT EACH SECOND SHOULD TAKE: the 2% sent, through every factor `UCataclysmDamageCalculation::Resolve` applies to
+	// a damage over time tick, each read here from the player as Resolve reads it (a stat's rows on its attribute),
+	// so a factor nobody expected fails the check instead of hiding inside it. Ruled 2026-12-03 by the coordinating
+	// session after window guide-w1 found 11.0 taken of 10.2 sent: the guide's own 25% more damage taken multiplies
+	// the drain, and a level 20 Ravager's armour (91.5) and damage reduction (3.95%) lower it. A tick is never
+	// evaded or critical; it can be blocked, so the block chance is read and must be nothing. Every other factor
+	// Resolve names (ailment riders, marks, holds, an ally's share) is one this test never places.
+	using Combat = UCataclysmCombatAttributeSet;
+	using Calc = UCataclysmDamageCalculation;
+	const auto StatNow = [&Player](const TCHAR* Stat, const FGameplayAttribute& Attribute)
+	{
+		return Player.AbilitySystem->StatForSkill(FName(Stat), FGameplayTagContainer(), Player.Read(Attribute));
+	};
+	const int32 Tier = ACataclysmGameMode::DifficultyTierIn(Player.Character);
+	const FCataclysmDungeonModifierRow* GuideTableRow = UCataclysmDungeonModifierTable::FindRow(
+		UCataclysmDungeonModifierTable::LoadDungeonModifierTable(), FName(Effects::DemonicGuideKey));
+	const FName DrainType = GuideTableRow ? FName(*GuideTableRow->CataclysmType) : NAME_None;
+	const float BlockChance = StatNow(TEXT("block_chance"), Combat::GetBlockChanceAttribute());
+	const float ArmourMet = Calc::ArmorReduction(StatNow(TEXT("armor"), Combat::GetArmorAttribute()), Tier);
+	const float ResistanceMet = Calc::EffectiveResistanceUnderCap(
+		Calc::ResistanceBeforeTheCapFor(Player.AbilitySystem, DrainType, Tier), 0.0f,
+		Calc::ResistanceCapOf(Player.AbilitySystem));
+	const float ReductionMet = Calc::EffectiveDamageReduction(
+		StatNow(TEXT("damage_reduction"), Combat::GetDamageReductionAttribute()));
+	const float ReductionMoreMet =
+		FMath::Clamp(Player.Read(Combat::GetDamageReductionMoreAttribute()), 0.0f, Calc::MoreDamageReductionCap);
+	const float TakenPercent = StatNow(Calc::DamageTakenStat, Combat::GetDamageTakenAttribute());
+	const float DotTakenPercent = StatNow(Calc::DamageOverTimeTakenStat, Combat::GetDamageOverTimeTakenAttribute());
+	const float SentEachSecond = Maximum * Effects::DemonicGuideStrayHealthPercentPerSecond / 100.0f;
+	const float Expected = SentEachSecond * (1.0f - ArmourMet / 100.0f) * (1.0f - ResistanceMet / 100.0f)
+		* (1.0f - ReductionMet / 100.0f) * (1.0f - ReductionMoreMet / 100.0f) * (TakenPercent / 100.0f)
+		* (DotTakenPercent / 100.0f);
+
+	Beat(Mode, 1);
+	const float AfterOne = Player.Read(Vital::GetHealthAttribute());
+	const FString FirstLine = Mode->LastDemonicGuideLine();
+	Beat(Mode, BeatsASecond);
+	const float AfterTwo = Player.Read(Vital::GetHealthAttribute());
+	const float DamageTaken = GuideDamageTakenOn(Player);
+
+	StandFromTheGuide(Mode, Player, 1100.0f);
+	Beat(Mode, 1);
+	const bool bTetherBack = Mode->DemonicGuideTetherOnTheFloor() != nullptr;
+	const float Back = Player.Read(Vital::GetHealthAttribute());
+	Beat(Mode, 2 * BeatsASecond);
+	const float BackLater = Player.Read(Vital::GetHealthAttribute());
+
+	AddInfo(FString::Printf(TEXT("GUIDE DRAIN: maximum %.0f; within: %.1f to %.1f, tether %s; beyond: tether %.0f cm for "
+								 "%.0f cm apart, %.1f before the second, %.1f after it, %.1f after the next, %.0f%% more "
+								 "damage taken, \"%s\"; back: tether %s, %.1f then %.1f"),
+							Maximum, AtFirst, Within, bTetherWithin ? TEXT("yes") : TEXT("no"), Spanned, Apart,
+							BeforeTheSecond, AfterOne, AfterTwo, DamageTaken, *FirstLine,
+							bTetherBack ? TEXT("yes") : TEXT("no"), Back, BackLater));
+	AddInfo(FString::Printf(TEXT("GUIDE DRAIN FACTORS: sent %.4f a second; type %s, tier %d; block chance %.2f; armour "
+								 "met %.4f%%; resistance met %.4f%%; damage reduction met %.4f%%, more %.4f%%; damage "
+								 "taken %.2f%% (the guide's rule %.2f); damage over time taken %.2f%%; expected %.4f a "
+								 "second; took %.4f then %.4f"),
+							SentEachSecond, *DrainType.ToString(), Tier, BlockChance, ArmourMet, ResistanceMet,
+							ReductionMet, ReductionMoreMet, TakenPercent, DamageTaken, DotTakenPercent, Expected,
+							BeforeTheSecond - AfterOne, AfterOne - AfterTwo));
+	TestEqual(TEXT("within 12 m, no health is lost"), Within, AtFirst, 0.001f);
+	TestFalse(TEXT("and no tether is drawn"), bTetherWithin);
+	TestNotNull(TEXT("**beyond it, a tether is drawn**"), Tether);
+	TestEqual(TEXT("from the player to the guide"), Spanned, Apart, 1.0f);
+	TestEqual(TEXT("nothing is lost before a whole second beyond it"), BeforeTheSecond, AtFirst, 0.001f);
+	TestTrue(TEXT("**at the second, health is lost**"), AfterOne < BeforeTheSecond);
+	TestEqual(TEXT("the drain is typed as the row, Demonic"), DrainType, FName(TEXT("Demonic")));
+	TestEqual(TEXT("nothing blocks a tick here"), BlockChance, 0.0f, 0.001f);
+	TestEqual(TEXT("**the damage taken read beyond 12 m holds the guide's 25%**"), TakenPercent,
+			  100.0f + Effects::DemonicGuideDamageTakenMorePercent, 0.001f);
+	TestEqual(TEXT("**the first second takes the 2% sent through every factor the calculation applies**"),
+			  BeforeTheSecond - AfterOne, Expected, 0.01f);
+	TestEqual(TEXT("**and so does the next**"), AfterOne - AfterTwo, Expected, 0.01f);
+	TestTrue(FString::Printf(TEXT("**the log says 2%% of maximum health was sent** (\"%s\")"), *FirstLine),
+			 FirstLine.StartsWith(TEXT("Demonic Guide: the player strayed")) && FirstLine.Contains(Sent));
+	TestTrue(TEXT("**and again at the next second**"), AfterTwo < AfterOne);
+	TestEqual(TEXT("the increased damage taken stays"), DamageTaken, Effects::DemonicGuideDamageTakenMorePercent, 0.001f);
+	TestFalse(TEXT("back within it, the tether is gone"), bTetherBack);
+	// AT LEAST, AND NOT EXACTLY: the player's own regeneration may give some back once nothing drains it.
+	TestTrue(TEXT("and nothing more is lost"), BackLater >= Back - 0.001f);
+	return true;
+}
+
+// THE GUIDE IS MARKED BY ONE STEADY RING AND NO ZONE IS DRAWN FOR ITS CHAIN. The owner, 2026-12-02: "that flashing
+// pulse effect it has is super annoying". The chain was a ground zone of 12 m, destroyed and spawned again every metre
+// the guide walked, so its drawing started again each time. Walking the guide twelve beats of 85 cm, 10.2 m in all, past
+// the ten metres over which the old chain would have been drawn ten times (the coordinating session's figure,
+// 2026-12-02): no ground zone stands after any beat, and the ring is the same component throughout, shown, and at the
+// guide's feet after each. Prints "GUIDE RING".
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmGuideSteadyRingTest,
+	"Cataclysm.DungeonModifierEffects.TheGuideIsMarkedByOneSteadyRingAndNoZoneIsDrawnForItsChain",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmGuideSteadyRingTest::RunTest(const FString& Parameters)
+{
+	using namespace CataclysmDungeonModifierEffectsTest;
+	using Effects = UCataclysmDungeonModifierEffects;
+
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a test world was created"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+
+	const FPossessedPlayer Player(World);
+	ACataclysmDungeonGameMode* Mode = ADemonicGuideFloor(*this, World, Player);
+	if (!Mode)
+	{
+		return false;
+	}
+	ACataclysmEnemyCharacter* Guide = Mode->DemonicGuideOnTheFloor();
+	const ACataclysmGuideFootprints* Trail = Mode->DemonicGuideFootprintsOnTheFloor();
+	const UCapsuleComponent* Body = Guide->GetCapsuleComponent();
+	if (!TestNotNull(TEXT("set-up: its footprints"), Trail) || !TestNotNull(TEXT("set-up: its capsule"), Body))
+	{
+		return false;
+	}
+	StandFromTheGuide(Mode, Player, 100.0f);
+	Beat(Mode, 1);
+	const UStaticMeshComponent* First = Trail->GuideMarker();
+
+	int32 MostZones = 0;
+	int32 BeatsShown = 0;
+	int32 BeatsTheSameRing = 0;
+	double FurthestFromTheFeet = 0.0;
+	constexpr int32 Beats = 12;
+	for (int32 Index = 0; Index < Beats; ++Index)
+	{
+		WalkTheGuideAlong(Mode, Player, 1, 85.0f);
+		MostZones = FMath::Max(MostZones, ZonesOnTheFloor(World));
+		const UStaticMeshComponent* Ring = Trail->GuideMarker();
+		BeatsTheSameRing += Ring == First ? 1 : 0;
+		BeatsShown += Ring && Ring->IsVisible() ? 1 : 0;
+		const FVector At = Guide->GetActorLocation();
+		const FVector Feet(At.X, At.Y, At.Z - Body->GetScaledCapsuleHalfHeight() + ACataclysmGuideFootprints::PrintLiftCm);
+		FurthestFromTheFeet = FMath::Max(FurthestFromTheFeet, Ring ? FVector::Dist(Ring->GetComponentLocation(), Feet)
+																   : TNumericLimits<double>::Max());
+	}
+
+	AddInfo(FString::Printf(TEXT("GUIDE RING: over %d beats, at most %d zone(s); the same ring %d times, shown %d times, "
+								 "at most %.1f cm from the guide's feet; its radius %.0f cm"),
+							Beats, MostZones, BeatsTheSameRing, BeatsShown, FurthestFromTheFeet,
+							Effects::DemonicGuideMarkerRadiusCm));
+	TestEqual(TEXT("**no ground zone is drawn for its chain on any beat**"), MostZones, 0);
+	TestNotNull(TEXT("its ring was made"), First);
+	TestEqual(TEXT("**the same ring after every beat, never drawn again**"), BeatsTheSameRing, Beats);
+	TestEqual(TEXT("shown after every beat"), BeatsShown, Beats);
+	TestTrue(TEXT("and at the guide's feet after every beat"), FurthestFromTheFeet < 1.0);
 	return true;
 }
 

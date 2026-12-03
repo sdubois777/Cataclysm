@@ -198,6 +198,96 @@ and no row's figures differ from this branch's before the merge.
 
 ---
 
+## 2026-12-02 — Demonic Guide: its footprints are drawn, straying drains 2% of maximum health a second on a tether, a steady ring replaces the flashing chain, and the guide walks through every body and out of the crowd
+
+**Affects:** `CataclysmDungeonModifierEffects.h` (`DemonicGuideStrayHealthPercentPerSecond`,
+`DemonicGuideTetherColourHex`, `DemonicGuideMarkerRadiusCm`, `DemonicGuideMarkerWidthCm`; `DemonicGuideChainRedrawCm`
+removed), `CataclysmDungeonGameMode.h` and `.cpp` (`StepDemonicGuide`, `ForgetTheGuide`, the floor reset, the panel
+line), `CataclysmGuideFootprints.h` and `.cpp` (the ring, `MarkGuideAt`, two log lines), `CataclysmTelegraphMarker.h`
+and `.cpp` (`DrawWhole`, `DrawAsRing`), `CataclysmDeviceWire.h` and `.cpp` (a colour, `DrawWhole`),
+`CataclysmRemains.cpp` (`DrawWhole`), `CataclysmCharacterBase.h` and `.cpp` and `CataclysmEnemyCharacter.h`
+(`PassesThroughEveryBody`), `CataclysmEnemyController.h` and `.cpp` (`LeaveTheCrowdAsTheGuide`), the new
+`tools/reapply_demonic_guide_straying_workbook_edit.py` with `docs/All_Things_Cataclysm.xlsx` (one Description cell)
+and `game/Data/DungeonModifiers.csv`, `docs/Cataclysm_GDD_v2.md` (the guide passes through monsters), the tests in
+`CataclysmDungeonModifierEffectsTests.cpp`, `CataclysmDungeonNavigationTests.cpp` and `CataclysmRemainsTests.cpp`,
+the new test header `game/Source/Cataclysm/Tests/CataclysmMarkerMaterialTest.h` (the material reading both test files
+share), the new
+`tools/tests/test_demonic_guide_straying.py` and `tools/tests/test_marker_material_draws_what_it_is_told.py`, and
+`tools/tests/test_dungeon_modifier_rules_are_the_rows.py`.
+
+THE OWNER, playing the packaged build `85facbf72`: "Demonic guide - I thought we discussed it leaving yellow footprints
+at one point? Also, You don't take damage if you move away from it. And, that flashing pulse effect it has is super
+annoying. It should also be able to phase through you/minion/enemies/etc. It gets surrounded by my minions and can't
+move." The ruling on the second: "Damage over time (Recommended): while you are beyond the distance, you lose a share
+of your maximum health every second (figure delegated), with a visible tether/warning, and the increased damage taken
+stays too."
+
+### What changes in play
+
+| What | Before | Now |
+|---|---|---|
+| The footprints | laid, and drawn fully transparent | drawn, yellow, fading over 10 s as the 2026-11-24 entry ruled |
+| The player beyond 12 m of the guide | 25% more damage taken, and nothing else | the same 25%, and 2% of maximum health lost each full second beyond, as damage over time typed as the row |
+| A warning | none but the panel | a red tether (`E0301E`) from the player to the guide while beyond; gone once back |
+| The guide's marker | a 12 m ground zone respawned every metre walked, its drawing restarting each time | one steady yellow ring, 90 cm across its middle and 14 cm wide, at the guide's feet; no zone |
+| Creatures and the guide | block each other | pass through each other, both ways |
+| Minions packed round the guide | the crowd steers it round them, and a ring of them holds it | it leaves the crowd before its first walk and walks out |
+| The remains disc and the device wire | drawn fully transparent once the clock passed nought | drawn |
+
+### Why the footprints were not seen
+
+`/Game/Effects/M_TelegraphMarker` multiplies opacity by a sweep mask whose band test (issue #552) reads
+`1 - ceil(saturate((Progress - SweepBand) - Where))`. With every sweep parameter at its default, Progress is 1 once
+the world clock passes a ten-thousandth of a second, and the mask is nought: a mesh told only a colour and an opacity
+is drawn with nothing showing. An automation test's world clock reads nought, so every test that counted the prints
+as shown passed. `ACataclysmTelegraphMarker::DrawWhole` now sets the values that show a mesh whole whatever the clock
+reads; the footprints, the tether, the remains disc and the device wire call it, and the ring calls `DrawAsRing`.
+The packaged log had no missing-material warning and the guide did walk the grid path that lays the prints, which is
+what ruled out cooking and the pool. The footprints now say in the log when they begin and when the first is laid.
+
+### Why minions stopped it
+
+The guide's controller is a `UCrowdFollowingComponent`, and Detour's crowd steers an agent round other agents whatever
+their collision says: a ring of minions is a wall to it even when its capsule would pass. The guide's brain now stops
+its walk and sets the crowd simulation to `Disabled` before its first walk, and its capsule ignores `ECC_Pawn`, so it
+passes through every character both ways. Its object type stays Pawn, so the searches that skip it as a target still
+find it to skip. An echo of the past is not the guide and keeps its body.
+
+### The drain: research and the judgement
+
+Path of Exile's Delve darkness, re-fetched 2026-12-03 at the coordinating session's request from
+`https://poedb.tw/us/Darkness` (its community wiki section; `www.poewiki.net/wiki/Darkness` refused the fetch with a
+bot-protection page): a stacking debuff out of the light, "gaining a stack every 0.25 seconds", where "Each stack deals
+2% of your eHP per second" (life and energy shield; 0.5% at 75% darkness resistance), so with nothing to mitigate it
+"you will die in darkness at 20 stacks (5 seconds)", and "Stepping into a lit area clears the debuff". The page marks
+the 2% "[confirmation needed because of 3.5.0 change]". So Delve's 2% is per stack and escalates to death in about
+five seconds; this game's 2% is flat and takes fifty. Fortnite's storm takes 1 to 10 a second by phase; PUBG's zone rises with time spent outside it. The shape they
+share is a low start and recovery the moment the player is back. No Diablo, Last Epoch or World of Warcraft source
+was found, and Apex's figures were not verified. JUDGEMENT, not derived, ACCEPTED by the coordinating session on 2026-12-03 as a play-test figure for the owner to hear:
+a flat 2% of maximum health a second, from
+the first full second beyond, with no escalation; just below Suffering Aura's 2.5%, and fifty seconds from full
+health to nothing with no regeneration, so it presses without killing a player who turns round. The distance stays
+the ruled 12 m. The tether's colour and the ring's size are judgements too.
+
+The row's sentence is now "Players are chained to a demonic guide that walks to the exit. Straying too far from it,
+more than 12 meters, makes them take increased damage and lose 2% of their maximum health every second." The workbook
+cannot be merged, so the branch carries `tools/reapply_demonic_guide_straying_workbook_edit.py`, keyed on the row's
+Modifier Name; it wrote D60, and only `DungeonModifiers.csv` changed among the CSVs.
+
+### Reversed
+
+The 2026-11-24 entry's "a creature blocks all of them and all of them block a creature", for the guide only, as the
+owner asked. Minions, thralls and the player are unchanged against creatures.
+
+**Not run:** no Unreal build, no Unreal test and no DataTable asset rebuild yet; `DT_DungeonModifiers` needs the editor
+step. The Unreal tests that cover this (`Cataclysm.DungeonModifierEffects.TheGuide...`, `...BeyondTwelveMetres...`,
+`Cataclysm.Crowd.TheGuideLeavesTheCrowd...` and `Cataclysm.Remains.TheDiscIsDrawnOnceTheWorldClockRuns`) wait for a
+machine window. Each mesh drawn with the marker material has a test that reads it at a clock of 100 s: the prints, the
+ring and the tether (a device wire) in the first, the remains disc in the last. The steady-ring test walks the guide 12
+beats of 85 cm, 10.2 m.
+
+---
+
 ## 2026-12-03 — A Demon Prince and a Vampire Lord keep their marks through a save and load: each is a saved field on the creature, run record version 23 (#3071)
 
 **Affects:** `game/Source/Cataclysm/Save/CataclysmSaveRecords.h` (`FCataclysmSavedCreature::bIsADemonPrince` and
@@ -23779,6 +23869,8 @@ No issue carried a comment, so there is no further ruling; every choice below no
    anything ever gives it back), and from `PlaceTheGuide` once the creature is the guide. So: the player, its minions
    and thralls, and the guide pass through one another; a creature blocks all of them and all of them block a
    creature; two commanded bodies still block each other.
+   **REVERSED FOR THE GUIDE on 2026-12-02** (the entry of that date on the Demonic Guide's drain, ring and
+   phasing): the guide now passes through creatures too, both ways, and leaves the crowd; the rest stands.
 4. **Footprints** (#2862). `ACataclysmGuideFootprints`, one actor holding a fixed pool of 40 prints, begun by
    `PlaceTheGuide`, destroyed by `ForgetTheGuide`, and stepped on the guide's beat by `StepDemonicGuide`. It lays a
    print every 80 cm the guide walks, left and right in turn, each fading evenly to nothing over 10 seconds, and the
@@ -28196,6 +28288,8 @@ No issue carried a comment, so there is no further ruling; every choice below no
    anything ever gives it back), and from `PlaceTheGuide` once the creature is the guide. So: the player, its minions
    and thralls, and the guide pass through one another; a creature blocks all of them and all of them block a
    creature; two commanded bodies still block each other.
+   **REVERSED FOR THE GUIDE on 2026-12-02** (the entry of that date on the Demonic Guide's drain, ring and
+   phasing): the guide now passes through creatures too, both ways, and leaves the crowd; the rest stands.
 4. **Footprints** (#2862). `ACataclysmGuideFootprints`, one actor holding a fixed pool of 40 prints, begun by
    `PlaceTheGuide`, destroyed by `ForgetTheGuide`, and stepped on the guide's beat by `StepDemonicGuide`. It lays a
    print every 80 cm the guide walks, left and right in turn, each fading evenly to nothing over 10 seconds, and the
