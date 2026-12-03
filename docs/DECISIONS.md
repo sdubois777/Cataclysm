@@ -87,6 +87,580 @@ player who leads, the monster 15 m ahead is 9 m from the point ahead and IS chos
 
 ---
 
+## 2026-12-03 — Followers brought to a new floor each stand on a free point of their own, and the leash logs a stalled minion (#3024)
+
+**Affects:** `game/Source/Cataclysm/Dungeon/CataclysmDungeonGameMode.h` and `.cpp` (`PlaceFollowersAround`, new, with
+`FollowerRingStepCm`, `FollowerSearchCm` and `FollowerFarthestCm`; `BringFollowersTo` now calls it);
+`game/Source/Cataclysm/Character/CataclysmEnemyController.h` and `.cpp` (`MoveTo` keeps its answer; `WatchTheLeash` and
+`ReportTheLeash`, new); `game/Source/CataclysmEditor/Tests/CataclysmDungeonNavigationTests.cpp` (four new tests, group
+`Cataclysm.FollowerPlacement.`); `tools/tests/test_every_instant_relocation_announces_itself.py` (the call moved with the
+teleport); this file.
+
+### SAID FIRST
+
+- **THE 30-MINION WALK TEST DID NOT FAIL BEFORE THE FIX.** With the old placement put back (guard break F, window
+  followers-w1, 2026-12-03) it passed. So it does not reproduce the owner's stall, and issue #3024 stays open until the
+  owner's next play. The two placement tests did fail with the old placement put back: thirty Imps stood with
+  overlapping capsules.
+- **Window followers-w1, at f569481d4 on development 48a096d5a.** Two builds failed first, both on lines this change
+  added: 5bcc6187e (the controller header gave a member a default from an enum it sees only declared) and d9c19a59d (the
+  leash report passed a const world to `UCrowdManager::GetCurrent`). At f569481d4: the 5 named tests 5 of 5; the
+  whole Unreal suite 6315 performed, 6315 succeeded, 67 partly skipped, 910 saves written and deleted, 0 left behind;
+  Python 10433 passed, 10 skipped; guard proof F PROVED, failing the two placement tests as predicted.
+- **CORRECTED 2026-12-03, BEFORE MERGE: THE MESH IS NOT ASKED AT A FLOOR CHANGE BECAUSE THE CALLER SAYS SO, NOT
+  BECAUSE THE NAVIGATION SYSTEM SAYS IT IS BUILDING.** This entry first said the mesh was asked only when
+  `IsNavigationBuildInProgress` answered false, and that in play it answered true. The engine source says otherwise:
+  the floor is rebuilt in the same frame the followers are placed, its changed geometry reaches the mesh generator only
+  on a later tick (`UNavigationSystemV1::Tick` calls `RebuildDirtyAreas`, NavigationSystem.cpp in UE 5.8, about lines
+  1686 and 4881), and `IsNavigationBuildInProgress` (about line 4889) asks only for the generator's running or pending
+  dirty tiles (RecastNavMeshGenerator.cpp about line 7764). So in that frame it would answer false, and the mesh, still
+  covering the floor before, would have been asked. `PlaceFollowersAround` now takes `bMeshIsCurrent` from its caller;
+  `BringFollowersTo` passes false; the tests pass true or false explicitly. Ruled by the coordinating session on
+  2026-12-03.
+- **MEASURED IN WINDOW followers-w2: in the frame the floor is rebuilt, `IsNavigationBuildInProgress` answers no and
+  `HasDirtyAreasQueued` answers yes, with 892 dirty areas.** The fourth test below printed it, in the named run, the
+  whole suite and the guard proof alike: "straight after the rebuild IsNavigationBuildInProgress no,
+  HasDirtyAreasQueued yes, 892 dirty area(s), the mesh reaches the new entrance no". So the old check would have asked a
+  mesh that did not reach the new entrance, as the engine reading said. The rebuilt floor's changes are queued as dirty
+  areas in that same frame; they reach the generator's tiles only on a later tick. `HasDirtyAreasQueued` could therefore
+  have told a stale mesh where `IsNavigationBuildInProgress` could not; the caller-supplied `false` stands as ruled.
+  The session predicted `HasDirtyAreasQueued` no before the run, and that prediction was wrong. **The comment in
+  `BringFollowersTo` was left as tested**: it is still true and does not mention the queued dirty areas, and changing a
+  `.cpp` after the window would have put an untested file in the head. Ruled by the coordinating session on 2026-12-03.
+- **Window followers-w2, at f56d1707e on development 0d7a84742.** Build succeeded, 90 files compiled, 0 compiler
+  warnings. The 6 named tests 6 of 6. The whole Unreal suite 6326 performed, 6326 succeeded, 67 partly skipped, 910
+  saves written and deleted, 0 left behind. Python 10450 passed, 10 skipped (10460 collected, 0 failed). Guard proof G,
+  `BringFollowersTo` passing `true` again: PROVED, failing only the fourth test as predicted, all four passing
+  restored. The broken half's log was replaced by the restored half's, so which assertion failed with the break in is
+  not kept. The fourth test's print: 30 moved, 0 overlapping, 0 on the entrance, 30 within 12 m, farthest 3.2 m; after
+  the 25 m walk all 30 within 10 m after 3.80 s; the rebuild seen finished 0.50 s after the lock was let go.
+- **At a floor change the mesh is not asked.** In a packaged game the new floor's mesh finished 0.5 to 1.9 s after the
+  floor was built (the owner's log of 2026-12-02). A candidate is held to its floor cell and to its capsule being clear
+  of the world and of every body, both read from the floor as built. The first and third new tests build the mesh and
+  are told it is current, so the mesh check runs there; the second has no navigation system; the fourth rebuilds a floor
+  under a mesh built for another and places the followers through `BringFollowersTo`, the call play makes.
+- **Whether this is the whole of #3024 is not known.** The owner's report (below) says the minions that stop are the ones
+  in the corner. Stacked bodies are what the placement put in that corner; a stall with some other cause would remain,
+  and the two leash lines are there to name it.
+
+### THE REPORT AND THE RULING
+
+The owner, 2026-12-02: "The minions that stop moving when I enter a new floor are the ones in the corner, usually around
+4-8 of them". The owner's packaged log of that day showed silent stalls clustered 8 to 10 s after a floor change, and
+stuck lines reading a 60 cm penetration, two Imps' capsules with coincident middles: `BringFollowersTo` put every follower on one of at most eight points
+on a 1.5 m ring around the entrance, `Spots[Moved % Spots.Num()]`, with `TeleportTo`'s check off. Thirty minions stood
+about four to a point.
+
+The coordinating session ruled on 2026-12-03 that each follower gets its own point: candidates spreading outward from
+the entrance, each on a floor cell, projected to the navigation mesh, with the follower's capsule free of world geometry
+and of every body already placed; no point shared; if the floor runs out of free points within a stated distance, log
+it and place on the nearest free point found rather than stacking. Keep `TeleportTo`. It also approved the placement
+log line and the two leash lines, and asked for the 30-minion corner test and a no-overlap test.
+
+### WHAT CHANGES
+
+| | Before | After |
+|---|---|---|
+| Where a follower stands | One of at most 8 points on a 1.5 m ring, shared | The nearest free candidate of its own |
+| The candidates | 8, one ring | Rings 80 cm apart out to 40 m, points 80 cm apart round each, nearest first |
+| What is checked | The point's floor cell | Floor cell; mesh (only when the caller says it is current, never at a floor change); the capsule clear of the world, the player and every follower placed |
+| No room within 12 m | (never asked) | A warning, and the nearest free point beyond it, out to 40 m; past that, the entrance itself, with a warning |
+| Log | none | One line per follower placed, and the two leash lines |
+
+### THE SHAPE: RINGS, NEAREST FIRST
+
+Rings and not a spiral. It is the shape of the engine's own point generator for "somewhere near here",
+`UEnvQueryGenerator_Donut` (`Engine/Source/Runtime/AIModule/Classes/EnvironmentQuery/Generators/
+EnvQueryGenerator_Donut.h`): rings of points between an inner and an outer radius, optionally a spiral, projected to the
+navigation mesh by the projected-points generator it derives from. Read from the engine source on 2026-12-03. Each ring
+here holds as many points as fit 80 cm apart round it, and every other ring is turned half a step so the points do not
+line up in spokes. Nearest first, so the followers fill the space around the player before they reach for space further
+away.
+
+**JUDGEMENTS, NOT DERIVED:** 80 cm between rings and between points (an Imp is 60 cm across; a wider body skips the
+points its capsule does not fit); 12 m before the floor is said to have run out of room (three cells); 40 m before the
+search stops.
+
+**THE ENGINE'S OWN CHECK STAYS OFF**, `TeleportTo`'s `bNoCheck` true, because the check above replaces it. The engine's
+would nudge a follower away from the followers still standing where the last floor left them, which are about to move.
+
+### THE LOG LINES
+
+- `Followers: placed <name> at X Y Z, <m> m from the entrance; floor under it at <Z or nothing>; capsule overlaps
+  <something or nothing>; on the navmesh <yes, N cm across / no / not asked, the mesh may not cover this floor yet / not
+  asked, there is no navigation system>.` One per
+  follower, written once all of them stand, so the overlap is read against all of them.
+- `Minion leash, still returning: ...` every 2 s while a minion walks back, and `Minion leash, not closing: gained
+  <m> m in <s> s; ...` once when a returning minion gains less than 1 m in 5 s. Both carry the minion, where it is, its
+  distance to its commander, its speed against its walk speed, its movement mode, the last `MoveTo` answer and the time
+  since one was accepted, the path follower's status, the path's points and whether it is partial, whether the crowd
+  holds it and its simulation state, whether it is on the mesh and how far off, whether it cannot act, and its target.
+
+### THE TESTS
+
+- `Cataclysm.FollowerPlacement.ThirtyMinionsBroughtToACornerEntranceEachStandApartOnTheMesh`: on a floor whose entrance
+  is moved to a room's corner, thirty Imps are placed; no two capsules overlap, the player's included; every one is on
+  a floor cell and on the mesh.
+- `Cataclysm.FollowerPlacement.ThirtyMinionsBroughtToACornerEntranceWithNoMeshEachStandApartOnTheFloorClearOfWalls`:
+  the same thirty Imps on the same floor with no navigation system, `PlaceFollowersAround` told the mesh is not current;
+  no two capsules overlap, every one is on a floor cell, and no capsule touches world geometry. Asked for by the
+  coordinating session on 2026-12-03.
+- `Cataclysm.FollowerPlacement.ThirtyMinionsFromACornerEntranceAreAllWithinTenMetresEightSecondsAfterA25MetreWalk`: the
+  same thirty, then the world ticked whole while the player is moved 25 m along the mesh's path at its walking speed;
+  within 8 s of its stopping every Imp is within 10 m.
+- `Cataclysm.FollowerPlacement.ThirtyMinionsBroughtDownByTheGameModeAsTheFloorIsRebuiltStandApartNearTheEntranceAndFollow`:
+  a mesh is built over a first floor that is rock for four cells each way around the corner; the floor actor is
+  rebuilt in the same frame from the plan with ground there; `BringFollowersTo` on a game mode places the thirty while a
+  navigation build lock is held. It prints what `IsNavigationBuildInProgress`, `HasDirtyAreasQueued` and
+  `GetNumDirtyAreas` answered straight after the rebuild, and whether the mesh reached the new entrance. It asserts no
+  two capsules overlap, none is on the entrance (where a follower with no free point goes), every one is on a floor cell
+  within 12 m; then, the lock let go with a rebuild and the player moved 25 m along the floor's cells, every Imp is
+  within 10 m within 30 s. It asserts nothing about when the rebuild finishes. Ruled by the coordinating session on
+  2026-12-03. It guards `BringFollowersTo`'s `false`: with `true` put back it failed and the other three passed (guard
+  proof G, window followers-w2).
+- Kept: `Cataclysm.DungeonStairs.AThrallAndAnImpComeDownWithThePlayerAndAGadgetDoesNot` (each follower within 2 m of the
+  player; the nearest ring is 80 cm out) and `Cataclysm.DungeonStairs.LeavingTheDungeonEndsEveryThrallImpAndGadget`.
+
+---
+
+## 2026-12-02 — A capstone's chosen option is shown on both tree screens, taking or buying it asks first, and Back leaves a capstone's options
+
+**Affects:** `CataclysmPassiveTreeLayout.h` and `.cpp` (the shared words: `ChosenOptionCaption`, `ChosenOptionTip`,
+`CapstonePurchaseQuestion`, `ChosenOptionCaptionPosition`, and the list entries `ConfirmEntry`, `CancelEntry`,
+`BackEntry`, `EntryLabel`), `CataclysmEmpireTreeWidget.h` and `.cpp` and `CataclysmPassiveTreeWidget.h` and `.cpp` (a
+label under each capstone's mark, the hover name and tool tip, the question, `PressListEntry`, `ListValues`, and a list
+rebuild deferred to the next frame when one of the list's own buttons asks for it), `CataclysmEmpireTree.h` and `.cpp`
+(`IsCentreCapstone`), `CataclysmGameInstance.h` and `.cpp` (`RefusalForBuyingEmpireTreePoint`),
+`CataclysmPlayerState.h` and `.cpp` (`RefusalForChoosingPassiveOption`, and `TryPassiveOption`, which it and
+`ChoosePassiveOption` share), the tests in `CataclysmEmpireTreeScreenTests.cpp` and `CataclysmPassiveTreeTests.cpp`,
+`tools/tests/test_hooks_no_headless_test_can_drive_still_call_their_jobs.py` (two click handlers added) and
+`tools/tests/test_empire_tree_prowess.py` (reads `PressListEntry`).
+
+### What changes in play
+
+| What | Before | Now |
+|---|---|---|
+| A capstone with an option chosen (empire tree centre, class trees) | drawn like any other node; nothing named the choice | the option's name under its mark, after its name and count when hovered or touched, and first on its tool tip ("Chosen: The Aegis of Hope."); "(not yet active)" while the capstone's point is not in |
+| Buying a centre capstone's point on the empire tree, its option chosen | the click bought it, naming nothing | the click asks "Buy Foundations of the Empire with The Aegis of Hope?", the list holding Confirm and Cancel; Confirm buys, Cancel and any other press buy nothing |
+| Taking a capstone's option on a class tree (which spends its point, #1075) | the option's press took it | the press asks "Buy The First Vow with Water to Blood?", the list holding Confirm, Cancel and Back; Confirm takes it and its point and puts the tree names back, Cancel goes back to the three options, Back to the tree names |
+| A purchase or option the rules refuse | refused with its reason | the same: not asked about, refused at once with the same reason |
+| Leaving a capstone's options without deciding | only by clicking another node, which also spends a point in that node when it can take one (on the empire tree, buys one) | the options list ends with Back, which puts the views or the tree names back, choosing and spending nothing; a click on another node still works as before |
+
+The words "The choice is permanent" already on screen (the class tree's offer line, which every capstone row of the
+design workbook carries) are unchanged. The new question names the capstone and the option and adds no claim.
+
+### The rulings, verbatim
+
+- **The project owner, 2026-12-02**, after buying Foundations of the Empire's point and thinking the game had skipped
+  the choice, when The Aegis of Hope had been chosen on 2026-11-30: "yes, show the chosen option and confirm."
+- **The project owner, 2026-12-02**, on the class tree screens: "yeah do the same with the class passive capstones as
+  well. All of these screens will change at a later point, but for testing it would be nice. Right now when you pick a
+  capstone, it doesn't let you exit the capstone options and you have to click a random passive node to get back to the
+  screen with all of the class options so you can spec into another tree"
+- **The coordinating session, 2026-12-02:** "Class tree confirmation on the OPTION press, because taking the option is
+  the spend (ChoosePassiveOption, #1075). Confirm / Cancel / Back on the class tree; Confirm / Cancel on the empire tree;
+  Back as the fourth entry of both options lists."
+- **The coordinating session, 2026-12-02:** "RefusalForChoosingPassiveOption as a const check that ChoosePassiveOption
+  itself uses, so the two cannot disagree."
+- **The coordinating session, 2026-12-02**, on the question's words: "the question should name the capstone and the
+  option and add no claim, the same on both screens. The game's existing wording stays aligned with the workbook, and
+  any change to it is the owner's to make, not ours."
+
+**These screens are expected to be replaced.** The owner's words above say so; this is a working version for play-testing
+and is built in plain C++ widgets, with no Widget Blueprint change and no editor step.
+
+### The judgements, labelled
+
+- **Which capstones show a chosen option.** On the empire tree, the four centre capstones, the only nodes there with
+  options. On a class tree, every capstone (four a tree); the owner's sentence names the class capstones as a whole.
+- **"(not yet active)" on a class tree.** Taking the option spends the point with it, so a class capstone reads "not yet
+  active" only when an allocation handed in holds the option without the point. The words are shared with the empire
+  tree rather than kept apart for a case play does not reach.
+- **A question is asked only when the act would succeed.** `RefusalForBuyingEmpireTreePoint` and
+  `RefusalForChoosingPassiveOption` take the same steps as the purchase and the choice, on nothing that is kept, so a
+  refused act shows its reason at once rather than a question whose answer is no.
+- **Not researched against the genre.** This is a confirmation step and a label, not a formula, affix or mechanic, so the
+  rule in `CLAUDE.md` about researching shipped games before proposing one does not apply to it.
+
+---
+
+## 2026-12-02 — The Saboteur rework, slice (a): gadgets stand until destroyed and reserve more, the trap skills are cheap and fast and their traps reserve Fervour, Thin Air is evasion while moving and unseen beyond 10 metres, and every change to a player's Fervour is logged
+
+**Affects:** `tools/reapply_saboteur_rework_workbook.py` (new) with `docs/All_Things_Cataclysm.xlsx` (Weapon Skills,
+Enchantments, Enchantment Effects and Passive Effects) and `docs/Saboteur_Class_Tree_Final.json` (three sentences),
+`game/Data/WeaponSkills.csv`, `PassiveEffects.csv`, `PassiveNodes.csv`, `EnchantmentsPositive.csv` and
+`EnchantmentEffects.csv`, `tools/generate_datatables.py` (the Deployable shape allows `TrapFervourReserve`),
+`CataclysmSkillShape.h` and `.cpp` (`TrapFervourReserve`), `CataclysmSkillTemplates.h` and `.cpp`
+(`UCataclysmDeployableSkill::DeployOne`'s life span, `FervourReserveOfKind`, `FervourReserveOfSet`),
+`CataclysmMinion.h` and `.cpp` (`PlaceRowTrap` reserves, `RowTrapCanBePlaced`), `CataclysmSkillTemplate.h` and `.cpp`
+(`CanActivateAbility` refuses a trap that cannot be placed, `PressRefusalLine`, `LeaveTrapAt`),
+`CataclysmAbilitySystemComponent.h` and `.cpp` (`ThinAirHidesBeyondMetres`, `IsHiddenByThinAirFrom`),
+`CataclysmTargetCandidates.cpp`, `CataclysmPlayerEffects.cpp`, `CataclysmPlayerClassStats.cpp` (the stat registry),
+`CataclysmEnchantmentRenames.cpp` and `tools/tests/enchantment_row_names.txt` (one renamed row); for the Fervour log,
+`CataclysmClassResourceAttributeSet.h` and `.cpp` (`PostAttributeChange`, `LogReserve`, `FCataclysmFervourSource`),
+`CataclysmCommand.h` and `.cpp` (`KindForLog`, the hold's line), `CataclysmCharacterBase.cpp` (the release's line) and
+a named source beside every write of the pool in eleven files; `tools/tests/without_the_saboteur_rework.py` and the
+older checks it serves; and the tests named below.
+
+### What changes in play
+
+| What | Before | Now |
+|---|---|---|
+| Bolt Turret (`War_Crossbow_Special`) | lasts 5 s, reserves 5 Fervour | stands until destroyed, reserves 15 |
+| Ballista (`War_Spear_Special`) | lasts 8 s, reserves 5 | stands until destroyed, reserves 20 |
+| Iron Fortress (`War_Spear_Ultimate`) | five machines, 5 each (25), all for 20 s | ballistas stand until destroyed at 20 each; spike traps last 20 s at 5 each (55) |
+| Proximity Mine, Gut Wire, Impaler, Bolt Trap, Snare Line | the slot's mana and cooldown (Heavy 15 and 1.5 s, Special 40 and 5 s); the trap reserves nothing | their own: 8 and 0.5 s, 6 and 0.5 s, 8 and 1 s, 10 and 1 s, 10 and 2 s; each trap reserves a skill trap's 5 Fervour, levelled |
+| A trap-skill press with no room for its trap | (nothing reserved, so always placed) | refused before it is paid for, unless Precision Placement or Calculated Chaos makes room |
+| Thin Air (`Saboteur_basic_trunk_013`) | cannot be targeted while moving; a landed blow breaks it for 2 s | while moving, +15% evasion, and a creature more than 10 m away cannot choose the player as its target |
+| Tinkerer's 6-point clause | gadgets last 20% longer a point beyond 6 | gadgets have 8% increased HP a point beyond 6 |
+| Scrap Mines (the Second Oath) | a gadget that expires or is destroyed leaves a trap | a gadget that is destroyed leaves a trap |
+| "Gadgets last 30%-60% longer" | `minion_duration` | "Gadgets have a 30%-60% chance to silence enemies they hit": `apply_status` Silence on `deployable_hit`, `Type.Gadget`; Weight 4.0 and Tags `Type.Deployable` unchanged (renamed row, aliased) |
+| The five trap skills' sentences | said nothing of a reserve | end "Each trap it places reserves 5 Fervour while it stands." |
+| Bolt Turret's turret | its row's `Effect=Bleed` reached nothing, so it never bled anything | each landed blow lays Bleed, under the ailment's own tag `Keyword.DoT.Bleed`: the table's 20 a second times the turret's level factor, crediting Bolt Turret |
+| Bolt Turret, Ballista, Iron Fortress | the machines' blows earned their skill nothing | each blow on a creature credits the skill that placed the machine, sized by its level at placing |
+| "Gadgets that survive for 15 seconds ... for the rest of their duration" | | "... for as long as they stand" (same row) |
+
+THE MANA COST IS THE COLUMN'S OWN UNIT, the level-100 figure that `UCataclysmSkillSlots::ManaCostAtLevel` scales by the
+character's level, as the slots' 15 and 40 are. So a Proximity Mine costs a fifth of what the Special slot's skills cost
+at every level: the default pool is 50 + 6 a level, 644 at level 100, so a mine at 8 is about 1.2% of it at every level
+(0.6 mana at level 1). The proposal's line "a mine at 8 is 7 to 13% of the pool" read 8 as a flat cost and is wrong;
+the proposal now says so. The figures it approved are in the column's unit and are written as approved.
+
+### The rulings, verbatim
+
+- **The project owner, from the playtest, relayed by the coordinating session:** (1) gadgets stand until destroyed;
+  (2) nodes that drain or spend Fervour reserve instead; a log line for every Fervour change; (3) "traps don't need to
+  cost 40 mana and have a 5s cooldown ... Do NOT change the slot defaults"; (4) Thin Air: "replace the untargetability
+  with evasion ... 'While moving, +X% evasion chance and enemies more than 10 metres away cannot target you.'"
+- **The coordinating session, 2026-12-02:** "Approved as proposed: Q1 ... Q6", every figure, the log design, one
+  re-apply script and three slices; "If the example shows the Ultimate is reachable, build without waiting for me." The
+  worked example showed it reachable (a ceiling of 138 with three turrets and six traps out, 50 held in 9 to 18 s).
+  **Corrected by the coordinating session the same day:** the example assumed every turret blow lands, and the
+  owner's log shows many Bolt Turret blows against Wraiths evaded ("sent 15882.0, landed 0.0, 0.0 to health,
+  evaded"). So the 18 s of the half-busy case is the honest estimate, and the turrets' hit rate is unmeasured.
+- **The coordinating session, 2026-12-02, after the first build:** the Bolt Turret's blows must earn Bolt Turret
+  experience (stamp the row and level factor in `DeployOne` for every Deployable machine); the duplicate gadget-health
+  benefit is replaced by a different effect that no other gadget enchantment grants, "Change the text and the effect
+  rows only. Never its Weight or Tags"; and "Each trap it places reserves 5 Fervour while it stands." is added to the
+  five trap skills' sentences.
+- **The coordinating session, 2026-12-02, on the Bolt Turret's bleed:** "go ahead with the Bolt Turret bleed path as
+  you described it. It is approved, and following the imp's burn is the right precedent".
+- **The coordinating session's amendments, 2026-12-02:** Proximity Mine and Gut Wire take a 0.5 s cooldown, not none
+  (every skill row has a 0.5 s floor, which keeps traps in the triggered-skill pool); Vanishing Trap's and Grapple's
+  costs belong to the design session's movement rule; and the Fervour log is part of this slice, on the owner's
+  request, so the next playtest measures the economy.
+- **Q1:** the Death Crossbow's Effigy keeps its 5 s. **Q2:** the gadgets keep their slot's cost. **Q5:** Vanishing Trap
+  and Grapple keep their movement cost, and the traps they leave reserve nothing. **Q6:** the converted-slot traps are
+  left as they are.
+
+### Judgements of this slice
+
+- **THE REPLACED BENEFIT SILENCES, A JUDGEMENT.** No other gadget benefit applies a status. Cripple and the other
+  ailments were rejected because a gadget's hit (`deployable_hit`) carries an amount of 0, and `BlowCanCarryAnAilment`
+  refuses an ailment on a blow of 0, so the row would never land; Silence is not an ailment and takes the chance form.
+  30 to 60 keeps the old row's numbers.
+- **A MACHINE KEEPS ITS SKILL'S LEVEL FROM WHEN IT WAS PLACED**, as an imp keeps Summon Imp's; a trap skill's trap
+  already credited its skill through the cast, and a test now holds that.
+- **A MACHINE'S BLEED IS LAID AS A SUMMONED IMP LAYS ITS BURN, A JUDGEMENT** (accepted by the coordinating session the
+  same day): the Status Effects table's figure, not scaled by the machine's stats, multiplied on a creature by
+  `LevelFactorOnCreatures`, dealt by the machine and crediting `SummoningSkillRow`; only by a blow that landed and on a
+  target still alive. The imp's burn was the only minion damage over time in the game. One helper,
+  `UCataclysmSkillTemplate::TeachTheRowsEffectsTo`, teaches a minion both the named effects and the damage over time,
+  called by the summon path under `MinionsLayEffect` and by `DeployOne` when the row states an `Effect`, so the two
+  makers cannot drift apart again. A second bleed follows `ApplyDamageOverTime`'s rule, unchanged: the strongest wins,
+  and an equal or weaker one only refreshes how long the running one lasts. A name in the row's `Effect` cell that
+  is an ailment is taught under that ailment's own tag, as a player skill's `Ailment=` reaches it.
+- **THE FERVOUR LOG'S OUTERMOST NAME WINS**, so `RaisePool` called by a named gain keeps the caller's name, and the
+  regeneration step's per-second name covers health coming back taking Fervour with it.
+- **ONLY A PLAYER'S POOL IS LOGGED** (the ability system's owner is a player state); a creature wearing a player's
+  build has its own and is not.
+
+- **A ROW THAT STATES A DURATION KEEPS IT**, gadget or not, and a gadget with none stands; a trap with none lasts
+  `SkillTrapSeconds`. That is how Q1 is held without naming the Effigy.
+- **A LEFT TRAP RESERVES NOTHING** (`LeaveTrapAt` passes `bReservesFervour` false): Vanishing Trap's, Grapple's and
+  Artillery Barrage's, the last of which states "Mines from this ability reserve no Fervour".
+- **WITH PRECISION PLACEMENT, `RowTrapCanBePlaced` ANSWERS YES** without measuring what the trap it takes away gives
+  back, since that is a skill trap reserving what this one will.
+- **A TRAP SKILL'S TRAP THAT FINDS NO ROOM IS PLACED UNRESERVED UNDER CALCULATED CHAOS**, as a converted-slot trap is,
+  until slice (b) rewrites that keystone.
+
+### Not done here, and why
+
+- **`SecondsSinceLandedHitTaken` is no longer read by anything**; it is kept, and its comment says so.
+- Slice (b), the seven nodes that drained or spent Fervour, is a separate change. The Fervour log, planned as slice
+  (c), is in this one on the owner's request.
+- **A write of the pool through a gameplay effect names no source** and is logged as `unnamed`, which is how the log
+  shows a gap. A per-second sum still waiting when the drains stop is written with the next change, not on a timer.
+- **A level that lowers a reserve already held** (`UCataclysmSkillLevels`) writes no reserve line.
+- **A machine's bleed does not ask whether the blow reached health.** "Bleed should be the only ailment that
+  doesn't apply against energy shield" is checked by `UCataclysmAilments::BlowCanCarryABleed` on a player skill's
+  path and not on a minion's. Issue [#3072](https://github.com/sdubois777/Cataclysm/issues/3072), by the
+  coordinating session's ruling not widened into this slice.
+
+### Research
+
+The proposal's research table (approved with it): reserving the resource per live thing is shipped practice (Path of
+Exile 1's mines reserve mana until detonated, poedb.tw/us/Mine; Path of Exile 2's persistent minions reserve Spirit,
+poe2db.tw/us/Spirit). Spam traps have no cooldown and are paced by mana in Diablo II (classic.battle.net, assassin
+traps: mana 3-20, no cooldown), Last Epoch (Explosive Trap, no cooldown, 1.0 patch notes) and Path of Exile 1 since
+3.3.0 (poedb.tw/us/Fire_Trap: 6-20 mana a throw). Traps that hold enemies keep a cooldown in Path of Exile 1
+(poedb.tw/us/Bear_Trap) and 2 (poe2db.tw/us/Traps). **What it does not settle:** every game found keeps a count cap or
+a duration on turrets beside any reserve; a pool-only limit on standing gadgets is this game's (the owner's ruling of
+2026-11-20, no count caps on what reserves). About 26 turrets fit a pool of 100 at the 75% reduction cap. That is the
+named risk, to be measured with the Fervour log.
+
+### Evidence
+
+THE WINDOW OF 2026-12-03 FOUND TWO FAILURES IN THIS SLICE, BOTH FIXED IN IT.
+
+1. **No Bolt Turret, Ballista or Iron Fortress ballista was placed at all.** `UCataclysmDeployableSkill::DeployOne`
+   passed the life span of nought that means "stands until destroyed" to `ACataclysmMinion::Spawn`, which refuses a
+   life span of nought. The first narrow run (eight groups, 508 tests, on `5d95e1224`) failed six:
+   `TheShippedBoltTurretStandsUntilDestroyedAndARowStatingADurationKeepsIt`,
+   `TheShippedDeployablesReserveTheirRowsFervourAndThePoolIsTheirOnlyLimit`, `IronFortressPlacesItsWholeSetOrNoneOfIt`,
+   `ABoltTurretsBlowCreditsBoltTurretAndIsScaledByItsLevel`,
+   `ABoltTurretsBlowLaysBleedSizedByItsLevelAndCreditingBoltTurret` and
+   `TheBallistaAndIronFortresssMachinesCreditTheSkillThatPlacedThem`. Fixed in `4ccd52110`: a machine that stands is
+   spawned with one second and given `SetLifeSpan(0.0f)`, the engine's "never expires", as
+   `ACataclysmMinion::PlaceSkillGadget` places its gadget. The narrow rerun: 508 performed, 507 succeeded, 1 failed.
+2. **The Bolt Turret's bleed was laid under the wrong tag.** `TeachTheRowsEffectsTo` resolved `Effect=Bleed` with
+   `UCataclysmSkillShapes::StatusTagFor`, which gives `Status.DoT.Bleed`. That reaches the same Status Effects row, so
+   the figures were right (temporary log lines showed 20.00 a tick at level 1 and 22.33 at level 3), but
+   `UCataclysmDebuffs::BleedTag`, the strongest-wins refresh and ailment immunity all ask for `Keyword.DoT.Bleed`, so
+   the bleed was a separate effect nothing recognised as one. Fixed in `9bb4e34ef`: a name that is an ailment
+   (`UCataclysmAilments::KindNamedInASkillRow`) is taught under that ailment's own tag; any other name keeps the name
+   tag. The temporary log lines were removed before the commit. The narrow rerun: 508 performed, 508 succeeded,
+   0 failed; saves 5 written and deleted, 0 left behind.
+
+**Python of record at `9bb4e34ef`:** 10450 passed, 10 skipped in 924.32 s; JUnit tests=10460 failures=0 errors=0
+skipped=10. Ten skips and not nine: `test_the_real_check_refuses_this_checkout_when_it_has_no_binaries` skips in a
+checkout whose Unreal modules are built, which this one was by the window. ruff: All checks passed.
+
+**The editor step** regenerated the five tables (`DT_WeaponSkills`, `DT_PassiveEffects`, `DT_PassiveNodes`,
+`DT_EnchantmentsPositive`, `DT_EnchantmentEffects`) and `game/Data/datatable_asset_sources.json`, committed in
+`5d95e1224`; none is Git LFS pointer text.
+
+**The whole Unreal suite at `9bb4e34ef`:** 6320 tests performed, 6320 succeeded, 0 failed; 67 skipped part of what
+they check; test saves 910 written and deleted, 0 left behind; 0 "Package is unloadable" lines; the Git LFS pointer
+check printed 0 before every run. The two tests holding the summon path through the same helper passed in it:
+`Cataclysm.DeathSkills.AMinionTaughtTheRowsEffectLaysItWithItsBlowAndOneNotTaughtLaysNone` and
+`Cataclysm.DeathSkills.BoneChoirRaisesTwoPermanentMagesWhoseBurstAndBlowsCrippleByTwenty`.
+
+**Guard proofs, every one PROVED as registered before the runs** (`prove_cpp_guard`, then `prove_guard` in a
+`git archive` copy of `9bb4e34ef`):
+
+| Break | Failed with it in | Restored |
+|---|---|---|
+| C1 the Fervour log's source name -> always `unnamed` | 3 of 3 `Cataclysm.FervourLog.`: all three, as predicted | 3 of 3 passed |
+| C2 a trap's reserve read from the gadget's column | 1 of 6 `Cataclysm.FervourReserve.`: `IronFortressPlacesItsWholeSetOrNoneOfIt` | 6 of 6 |
+| C3 a gadget's life span 0 -> 20 in `DeployOne` | 1 of 2: `TheShippedBoltTurretStandsUntilDestroyedAndARowStatingADurationKeepsIt` | 2 of 2 |
+| C4 `CanActivateAbility` does not ask whether the trap fits | 1 of 1: `ATrapSkillsTrapReservesASkillTrapsFervourAndAPressWithNoRoomIsRefused` | 1 of 1 |
+| C5 `PlaceRowTrap` reserves nothing | 1 of 1: the same test | 1 of 1 |
+| C6 Thin Air hides at every distance | 1 of 2 `Cataclysm.ThinAir.`: `AMovingPlayerIsPassedOverByACreaturesSearchFromBeyondTenMetres` | 2 of 2 |
+| C7 a machine credits no skill | 3 of 23 `Cataclysm.SkillLevelSources.`: `ABoltTurretsBlowCreditsBoltTurretAndIsScaledByItsLevel`, `TheBallistaAndIronFortresssMachinesCreditTheSkillThatPlacedThem`, `ABoltTurretsBlowLaysBleedSizedByItsLevelAndCreditingBoltTurret` | 23 of 23 |
+| C8 `DeployOne` teaches the machine nothing | 1 of 23: `ABoltTurretsBlowLaysBleedSizedByItsLevelAndCreditingBoltTurret` | 23 of 23 |
+| P1 one write of the pool names no source | 1 of 4: `test_every_function_writing_the_pool_names_a_source` | 4 of 4 |
+
+C3's break was dry-run against the fixed `DeployOne` before the window's proofs: it matches exactly once, and with
+it in a machine is spawned with a 20 s life span, so it still removes "stands until destroyed".
+
+---
+
+## 2026-12-02 — The dungeon level's navigation bounds carry their brush's collision, and the run-time repair stays as a guard (#3053)
+
+**Affects:** `UCataclysmLevelAuthoring::AddNavMeshBounds` and the new `GetVolumeCollisionExtent`
+(`CataclysmLevelAuthoring.h` and `.cpp`); `CataclysmEditor.Build.cs` (`BSPUtils`); `tools/generate_dungeon_map.py`;
+`game/Content/Maps/L_Dungeon.umap`, regenerated; `ACataclysmDungeonGameMode::CoverTheFloorWithNavigationBounds`,
+unchanged.
+
+**The cause, read from the engine source.** `UBrushComponent::CalcBounds` sizes a brush from its polygons only in the
+editor (`WITH_EDITOR`); a packaged game sizes it from `BrushBodySetup`, and with no collision the box is a point at the
+volume's place. `AddNavMeshBounds` ran `UCubeBuilder::Build`, which makes the polygons and stops. The editor's own volume
+factory (`UActorFactory::CreateBrushForVolumeActor`) goes on to call `FBSPOps::csgPrepMovingBrush`, which builds the
+brush's BSP and from it the collision (`UBrushComponent::BuildSimpleBrushCollision`); a script-built volume never had
+that step, and loading a level does not supply it (`UBrushComponent::PostLoad` only adjusts flags). So `L_Dungeon`
+shipped a point, and every packaged game sized its navigation mesh for 3 tiles (#3005).
+
+**What changed.** `AddNavMeshBounds` calls `FBSPOps::csgPrepMovingBrush` after building the brush, as the factory does.
+`GetVolumeCollisionExtent` reports the collision's size, which `GetVolumeExtent` cannot see in the editor, and the map's
+generator now fails when the collision is not the brush's size. `L_Dungeon` is regenerated with it.
+
+**`CoverTheFloorWithNavigationBounds` STAYS, unchanged, as a guard.** A judgement, not read off another game:
+
+- With the level fixed it costs one box comparison per floor and changes nothing, because the volume covers the floor.
+- It still covers what the fix does not: a level saved before the fix, another level that uses the dungeon game mode, and
+  a floor larger than the saved volume. The map's generator checks the volume against the largest floor its numbers
+  give, and `tools/tests/test_the_dungeon_map_covers_a_whole_floor.py` holds those numbers to the C++; but nothing makes
+  anyone regenerate the saved level when the floor grows.
+- Its log line is the check on this fix in play: in a packaged log after this change, "Navigation: the bounds volume
+  covered ..." means the saved volume still fell short of a floor, and should not appear.
+
+**Tests:** `Cataclysm.DungeonFloor.AnAuthoredBoundsVolumeCarriesCollisionTheSizeOfItsBrush` (the authoring step) and
+`Cataclysm.DungeonFloor.TheDungeonLevelsBoundsVolumeCarriesCollisionTheSizeOfItsBrush` (the saved level; it fails on
+the level saved before this change).
+
+**Window navbounds-w1, 2026-12-03, at `15a7c291a`:** the saved-level test failed on the level saved before the change
+(brush 12400 by 10000 by 800, collision nothing in 0 elements); `generate_dungeon_map.py` regenerated `L_Dungeon.umap`
+alone, its collision 12400 by 10000 by 800 like its brush; both tests then passed. Unreal 6312 performed, 6312
+succeeded, 67 partly skipped, 910 saves, 0 left behind; Python 10411 passed, 10 skipped. A guard proof (the
+`csgPrepMovingBrush` call removed) failed the authoring test alone, the saved level being a control, and passed
+restored. The proof in play is the owner's next packaged log: no "Recreating dtNavMesh ... maxTiles" warning at dungeon
+load, and no "Navigation: the bounds volume covered ..." line.
+
+---
+
+## 2026-12-02 — A Horde arena is 30% shorter per side, and its waves keep their size (#3020)
+
+**Affects:** `game/Source/Cataclysm/Dungeon/CataclysmFloorGenerator.h` (`ArenaSideShare` 0.70 and
+`ArenaWaveDensityMultiplier`) and `.cpp` (`RollShape` shortens an arena's sides after every draw);
+`CataclysmFloorPopulation.h` and `.cpp` (a wave on an arena asks for the multiplier times the ordinary density; an
+arena's entrance keep-out is 6 cells, `LeastCellsFromEntranceOn`; `FCataclysmFloorPopulation::FullSize`, new); `CataclysmDungeonGameMode.cpp` (its population log line
+names the floor's keep-out); `game/Source/Cataclysm/Tests/CataclysmFloorGeneratorTests.cpp` (a new test; the stairs-walk
+test no longer asks an arena for a least walk), `CataclysmFloorPopulationTests.cpp` (a new test; the keep-out and fill
+tests changed; the fill test populates an arena as a Horde walk-in wave) and `CataclysmFloorBriefTests.cpp` (the crowd test's cross-floor line removed; the wave test's keep-out);
+`docs/Cataclysm_GDD_v2.md` (Horde Dungeons); `tools/tests/test_a_horde_arena_is_smaller.py` (new); this file.
+
+### SAID FIRST
+
+- **TWO WINDOWS FAILED AND THE CHANGE WAS REVISED TWICE; THE SECOND REVISION HAS NOT BEEN RUN.**
+  - The first window, h3020-window (base c8594d1ed, branch head 21313c791): the build, the two new tests (2 of 2) and
+    the Python of record (10,368 passed, 10 skipped) matched. The whole suite performed 6,275 with 3 failures where none
+    were registered. See THE FIRST WINDOW below.
+  - The second, h3020-arena-window (head 1c8742939, after merging the minion leash fix b0a6faa14): the build, the two
+    new tests, the Python of record (10,374 passed, 10 skipped) and the whole suite's counts (6,296 performed, 67 partly
+    skipped, 909 saves, 0 left) matched. One test failed where none was registered,
+    `Cataclysm.DungeonEnemies.ABiggerFloorHoldsMoreCreatures`. See THE SECOND WINDOW below.
+- The figures below about the shipped generator and populator come from Python copies of them, written from the C++ for
+  issues #3036 and #3020 and not compared with the game's floors cell by cell; the populator's copy reproduces the first
+  window's figures (below).
+- **A Horde dungeon gets no third Abyssal Rift any more.** `AbyssalRiftsFor` gives three rifts to a grid of at least
+  1,600 cells; an arena is now at most 34 x 34 = 1,156. Stated, not changed.
+- **A wave is about 94% of its old size, not 100%.** The walkable area shrinks a little more than 0.7 x 0.7 because the
+  grid's one-cell border does not shrink (median walkable cells 664 before, 304 after, in the Python copy).
+
+### THE RULINGS
+
+The owner, from a play test on 2026-12-02, verbatim: "Horde dungeons are better, but now that the spawn rate is slower,
+we should shrink the arena by like... 25-50%." The coordinating session set the arena's side 30% shorter, about half the
+area, one constant to tune; and ruled the same day, choosing option (a) of the plan: "keep each wave's creature count and
+raise the walk-in density by 1/(0.7 x 0.7). The owner asked for a smaller space because waves now trickle in, not for
+fewer enemies; the halving of packs on 2026-11-28 already set the count."
+
+**CROWD A WAVE ON AN ARENA AND NOTHING ELSE, AND SHORTEN AN ARENA'S ENTRANCE KEEP-OUT TO 6 CELLS (option C).** The
+coordinating session's ruling of 2026-12-02, as its judgement within the owner's delegation, after the first window: in
+play an arena is only ever a Horde floor, and its walk-in wave already places its full count, so crowding the wave and
+nothing else is the change the owner asked for, and it leaves the populations play never makes (an arena populated as
+separate encounters, which only the console and the tests make) as they were. Any wave, walking in or gathered, so
+`Cataclysm.DungeonMode.AHordeWaveIsHalfWhatTheArenaWouldPlaceOtherwise`, which compares the two on one arena, still sees
+the same count. The keep-out: 8 cells x 0.7, rounded, is 6 cells, 24 metres, still more than the Corrupted Sentinel's 16
+metre notice radius, the furthest any placed creature notices from; `NothingIsWaitingWhereThePlayerArrives` asserts both
+keep-outs against it. Pack spacing (4 cells) and pack radius (3) are unchanged everywhere, so the Sentinel's spacing rule
+is untouched.
+
+The branch first crowded every population of an arena plan. That was replaced, as THE FIRST WINDOW explains.
+
+### THE FIRST WINDOW, AND WHAT CHANGED AFTER IT
+
+Three tests failed in the whole suite, each from this change:
+
+- `Cataclysm.DungeonEnemies.ABiggerFloorHoldsMoreCreatures`: "360 floors, 122 short, worst 0.370, mean 0.8740".
+- `Cataclysm.FloorBrief.AHordeFloorsCreaturesAreOneCrowdAndNotSeveralEncounters`: "the loosest wave averages 9.2 cells
+  from its site and the tightest ordinary floor 6.5".
+- `Cataclysm.FloorBrief.AHordeWaveFormsAroundTheOutsideAndAnOrdinaryFloorDoesNot`: dungeons 6 and 12, 2.78 and 2.82
+  cells off centre against a bound of 2.75 (a 22-cell arena's width over 8).
+
+**A CORRECTION TO WHAT THE STOP REPORT SAID.** It said a crowded arena wave is placed short in play, as low as 37%. It is
+not: the fill test populates every arena with the ordinary brief, pack spacing on, which play never does. A Python copy
+of `FCataclysmFloorPopulator::Populate` over the Python arena copy measured the walk-in wave as built on 120 arenas: 0
+short. The copy reproduces the window: ordinary-brief arenas worst 0.370 (and 0.850 before #3020, the header's figure);
+the crowd line 9.2 against 6.5; ten of the twelve rim lines exactly, both failures included.
+
+Predicted by the copy for the change first ruled (all three placement distances times 0.7): the fill test still fails
+(worst 0.564, 73 of 120 short) and the crowd line still fails (9.3 against 7.2); only the rim test passes. For option C:
+the fill test passes (arenas worst 0.826, mean 1.026, 9 of 120 short) and the rim test passes (none over); the crowd
+line still fails (9.2 against 6.6).
+
+**THE CROWD TEST'S CROSS-FLOOR LINE IS REMOVED**, by the coordinating session's ruling of 2026-12-02. It asserted that the
+loosest wave on any floor was tighter than the tightest ordinary floor on another. Since #3020 a wave is crowded, so it
+compared the largest arena's 214-creature wave with the smallest arena's few creatures, which no longer measures one
+crowd. The per-floor check (each wave tighter than its own floor's ordinary population) stays and holds on all twelve
+seeds; the worst per-floor ratio is printed with its seed ("CROWD: ...") and not asserted, because a second assertion of
+the same ratio could not fail on its own. The all-seeds figures from the Python copy, each seed's wave spread over its
+own floor's ordinary spread in cells (creatures wave/ordinary):
+
+| Seed | As first built | Option C |
+| --: | :-- | :-- |
+| 1 | 7.2 / 11.0 (161/103) | 7.2 / 10.5 (161/83) |
+| 2 | 8.7 / 13.6 (206/145) | 8.7 / 14.2 (206/109) |
+| 3 | 7.1 / 9.0 (122/63) | 7.1 / 8.6 (122/67) |
+| 4 | 8.7 / 13.1 (169/78) | 8.7 / 14.1 (169/80) |
+| 5 | 6.1 / 7.5 (88/36) | 6.1 / 10.3 (88/44) |
+| 6 | 6.0 / 7.6 (100/72) | 6.0 / 8.6 (100/49) |
+| 7 | 9.2 / 12.1 (214/137) | 9.2 / 14.1 (214/108) |
+| 8 | 7.9 / 10.6 (158/119) | 7.9 / 11.1 (158/78) |
+| 9 | 6.9 / 7.4 (128/71) | 6.9 / 9.0 (128/69) |
+| 10 | 8.8 / 11.8 (227/162) | 8.8 / 14.1 (227/117) |
+| 11 | 5.4 / 6.5 (75/45) | 5.4 / 6.6 (75/37) |
+| 12 | 8.1 / 11.1 (153/85) | 8.1 / 13.0 (153/80) |
+
+The fill test now prints each layout's figures ("FILL <layout>: ..."), so a shortfall says which layout it is on.
+`AnArenaIsCrowdedAndAnOrdinaryFloorIsNot` is renamed `AWaveOnAnArenaIsCrowdedAndNothingElseIs`: a walk-in and a gathered
+wave on an arena ask for the crowded count, and the same arena as separate encounters and a halls floor given the
+walk-in brief do not.
+
+### THE SECOND WINDOW, AND WHAT CHANGED AFTER IT
+
+The fill test failed: "FILL Arena: 120 floors, 12 short, worst 0.633, mean 1.0172", against a bound of 0.75. The Python
+copy had predicted a worst of about 0.826, so **the copy does not reproduce the game's arenas closely enough to predict
+this test**, and no figure from it is evidence. Which arena gave 0.633 is not known: the test printed only each layout's
+totals.
+
+**PLAY NEVER POPULATES AN ARENA THAT WAY**, read from the code at 1c8742939:
+- The populator's one call outside the tests, `ACataclysmDungeonGameMode::FloorPopulationNow`, passes the member
+  `FloorBrief`. Only `FCataclysmDungeonFloorRules::BriefFor` writes it.
+- `BriefFor` takes the layout from `LayoutFor`, which gives Arena to a Horde dungeon and to nothing else. It takes the
+  wave flags from `OneWave` and `WaveWalksIn`, both true for a Horde dungeon on every floor.
+- Every other dungeon is carved in the game mode's `Layout` (Halls, `EditDefaultsOnly`, set nowhere else) unless the
+  console variable `Cataclysm.DungeonLayout` says otherwise.
+- So an arena populated as separate encounters is made only by that console variable and by the tests. The fill test
+  populated every arena that way, with the default brief.
+
+**THE CHANGE**, by the coordinating session's ruling of 2026-12-02:
+- The fill test populates each layout with the brief play gives it: Halls and Caverns as separate encounters, an arena
+  as a Horde walk-in wave. The bounds are unchanged: the worst floor at least 0.75, the mean at least 0.99.
+- A walk-in wave places half of each group (`HordeWavePackShare`), so its creatures cannot say whether the floor had
+  room. `FCataclysmFloorPopulation::FullSize` records the count placement reached: each group's full size and any
+  escort, added after that group is placed. It is never the goal. The loop ends when it reaches `Wanted` or when it has
+  tried every candidate cell, so a floor that runs out of room ends below `Wanted`. The test reads fill as `FullSize`
+  over `Wanted`.
+- On Halls and Caverns `FullSize` equals the creatures placed, and the test asserts that.
+- Printed and not asserted: the arena as separate encounters ("console only, not asserted"). Each line now names its
+  worst floor: seed, walkable cells, cells beyond the keep-out, wanted, reached, placed.
+
+A Horde wave's fill was measured by nothing before this. `AWaveKeepsEveryPromiseAnOrdinaryFloorMakes` measures a
+gathered wave at four fifths, and play never gathers a wave on an arena.
+
+### WHY THE GRID AND NOT THE ELLIPSE
+
+An arena is an ellipse carved inside its grid at 0.6 to 1.0 of it on each axis. Shrinking the ellipse to 0.42 to 0.70
+would cover 14% to 38% of the grid, under `MinOpenFraction` (25%), and the generator would throw the attempt away. So
+the grid's sides are shortened: 32 to 48 cells become 22 to 34. It is done at the end of `RollShape`, after every draw,
+so the random stream is drawn as before and every Halls and Caverns floor is the same floor for its seed; the new test
+rolls one stream as Halls and as an arena and requires every other number to match.
+
+### WHAT ELSE IT MOVED
+
+- **The stairs-walk test** (`Cataclysm.Dungeon.TheWalkToTheStairsIsWorthTaking`) asked every layout for at least 25
+  cells from entrance to exit. In the Python copy, 174 of 1,000 shortened arenas fall under it (18 to 43 cells). A Horde
+  dungeon has no stairs, so the arena is no longer asked for a least walk; its most stays 160.
+- **Re-rolls:** 12 of 1,000 arenas needed a second attempt in the Python copy, against none before.
+  `Cataclysm.Dungeon.AFloorIsMostlyOpenSpaceRatherThanRock` already allows re-rolls.
+- **Unchanged and why:** the Horde sight multiplier (`HordeSightRadiusMultiplier` 30) is checked against the largest
+  Halls floor's diagonal, which a smaller arena stays inside. The rim test's bound (a floor's width over 8) is unchanged;
+  the first window put two arenas just over it, and the 6-cell keep-out brings them inside in the Python copy.
+
+---
+
 ## 2026-12-02 — Pyroclasm, Annihilator and Bladestorm share the Ultimate's 400% over their swings, and increased spell damage that stands alone raises the whole spell hit (#3019)
 
 **Affects:** `CataclysmSkillTemplates.h` and `.cpp` (a spin's swing count, `RepeatsInTheSpin`, and the swing due as it

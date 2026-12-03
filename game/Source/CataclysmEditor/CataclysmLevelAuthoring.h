@@ -49,6 +49,16 @@ public:
 	static FVector GetVolumeExtent(const ANavMeshBoundsVolume* Volume);
 
 	/**
+	 * The world-space extent of the volume's brush COLLISION, which is what a
+	 * packaged game sizes the volume by. `GetVolumeExtent` reads the polygons in
+	 * the editor and cannot see a missing collision; this can. Issue #3053.
+	 *
+	 * Returns zero for a volume whose brush has no collision.
+	 */
+	UFUNCTION(BlueprintCallable, Category = "Cataclysm|Level Authoring")
+	static FVector GetVolumeCollisionExtent(const ANavMeshBoundsVolume* Volume);
+
+	/**
 	 * Builds the navigation mesh and does not return until it is finished.
 	 *
 	 * WHY A SCRIPT CANNOT DO THIS ITSELF. UNavigationSystemV1::Build is a plain

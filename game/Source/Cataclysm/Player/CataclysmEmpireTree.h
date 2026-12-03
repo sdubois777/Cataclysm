@@ -918,6 +918,10 @@ public:
 	static bool AwaitsAnOptionChoice(const UDataTable* NodeTable, const FCataclysmPassiveAllocation& Allocation,
 									 FName Node);
 
+	/** Whether this node is one of the four centre capstones, which offer three options each. False for a node the table
+	 *  does not have. */
+	static bool IsCentreCapstone(const UDataTable* NodeTable, FName Node);
+
 	//~ Respec. The coordinating session's Q3 of 2026-11-18.
 
 	/**

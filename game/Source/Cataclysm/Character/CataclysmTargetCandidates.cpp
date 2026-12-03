@@ -38,11 +38,13 @@ namespace
 	}
 
 	/**
-	 * Whether a candidate is a player Thin Air hides now (`UCataclysmAbilitySystemComponent::IsHiddenByThinAir`): the
-	 * Saboteur's Thin Air, ruled 2026-11-25. PLAYERS ONLY, AND ASKED LAST: this is the search every creature runs on its
-	 * think (#1547), and a stat lookup is dearer than the distance, capsule and hostility tests before it.
+	 * Whether a candidate is a player Thin Air hides now from a searcher `DistanceSquared` away
+	 * (`UCataclysmAbilitySystemComponent::IsHiddenByThinAirFrom`): the Saboteur's Thin Air, as the rework of 2026-12-02
+	 * made it, hiding a moving player from a searcher more than 10 metres away. PLAYERS ONLY, AND ASKED LAST: this is
+	 * the search every creature runs on its think (#1547), and a stat lookup is dearer than the distance, capsule and
+	 * hostility tests before it.
 	 */
-	bool PlayerCandidateHiddenByThinAir(const ACataclysmCharacterBase* Candidate)
+	bool PlayerCandidateHiddenByThinAir(const ACataclysmCharacterBase* Candidate, double DistanceSquared)
 	{
 		if (!Cast<ACataclysmPlayerCharacter>(Candidate))
 		{
@@ -50,7 +52,7 @@ namespace
 		}
 		const UCataclysmAbilitySystemComponent* Its =
 			Cast<const UCataclysmAbilitySystemComponent>(UCataclysmTargeting::AbilitySystemOf(Candidate));
-		return Its && Its->IsHiddenByThinAir();
+		return Its && Its->IsHiddenByThinAirFrom(DistanceSquared);
 	}
 
 	/**
@@ -393,8 +395,9 @@ AActor* UCataclysmTargetCandidates::NearestHostile(const ACataclysmCharacterBase
 				|| !CapsuleReachesInto(Candidate, Origin, RadiusCm)
 				|| MinionWhoseRowDrawsNoAttention(Candidate)
 				|| !UCataclysmTargeting::IsHostileTo(Candidate, Searcher)
-				// AND A PLAYER THIN AIR HIDES, as if it were not there (2026-11-25): the creature takes the next nearest.
-				|| PlayerCandidateHiddenByThinAir(Candidate)
+				// AND A PLAYER THIN AIR HIDES FROM THIS FAR, as if it were not there (2026-11-25; from beyond 10 metres
+				// since the Saboteur rework of 2026-12-02): the creature takes the next nearest.
+				|| PlayerCandidateHiddenByThinAir(Candidate, DistanceSquared)
 				// AND ONE DEATH'S SHADOW STEP HIDES, the same way (issue #2899).
 				|| CandidateHiddenByShadowStep(Candidate))
 			{

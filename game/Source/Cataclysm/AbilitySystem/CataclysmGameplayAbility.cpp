@@ -695,6 +695,7 @@ void UCataclysmGameplayAbility::ApplyCost(
 	const float Fervour = FervourCostFor(AbilitySystem);
 	if (AbilitySystem && Fervour > 0.0f)
 	{
+		const FCataclysmFervourSource FervourLogSource(AbilitySystem, TEXT("skill cost"));
 		AbilitySystem->ApplyModToAttribute(
 			UCataclysmClassResourceAttributeSet::GetClassResourceAttribute(),
 			EGameplayModOp::Additive, -Fervour);
@@ -758,6 +759,7 @@ void UCataclysmGameplayAbility::ApplyCost(
 	const FGameplayAttribute Pool = PoolPaying(AbilitySystem, Cost, &Charged);
 	if (Pool.IsValid())
 	{
+		const FCataclysmFervourSource FervourLogSource(AbilitySystem, TEXT("skill cost"));
 		AbilitySystem->ApplyModToAttribute(Pool, EGameplayModOp::Additive, -Charged);
 
 		// THE EDICT OF ABSTINENCE: A SHARE OF THE MANA JUST TAKEN, RECORDED AS AN AMOUNT, ONLY WHEN THE POOL PAYING WAS
@@ -1002,6 +1004,7 @@ void UCataclysmGameplayAbility::ApplyCooldown(
 		if (Borrowed > 0.0f && Borrowing->SkillChargesHeld(Slot, SkillTagsForStats()) <= 0
 			&& Borrowing->HasAttributeSetForAttribute(Pool) && Borrowing->GetNumericAttribute(Pool) >= Borrowed)
 		{
+			const FCataclysmFervourSource FervourLogSource(Borrowing, TEXT("cooldown borrowed"));
 			Borrowing->ApplyModToAttribute(Pool, EGameplayModOp::Additive, -Borrowed);
 			FervourPaidThisCommit += Borrowed;
 			Borrowing->NoteResourceConsumed(Borrowed, &SkillTagsForStats());

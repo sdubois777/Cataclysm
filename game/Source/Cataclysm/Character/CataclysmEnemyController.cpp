@@ -258,7 +258,15 @@ FPathFollowingRequestResult ACataclysmEnemyController::MoveTo(const FAIMoveReque
 
 	// COUNTED BEFORE IT IS MADE, so a walk a world with no navigation could not make is still one the brain ordered.
 	++MovesOrdered;
-	return Super::MoveTo(MoveRequest, OutPath);
+	const FPathFollowingRequestResult Result = Super::MoveTo(MoveRequest, OutPath);
+	// KEPT FOR THE LEASH'S LOG LINES, issue #3024: what the last walk asked answered, and when one was last accepted.
+	bAnyMoveAsked = true;
+	LastMoveResult = Result.Code;
+	if (Result.Code == EPathFollowingRequestResult::RequestSuccessful && GetWorld())
+	{
+		LastMoveAcceptedAt = GetWorld()->GetTimeSeconds();
+	}
+	return Result;
 }
 
 float ACataclysmEnemyController::FirstThinkDelaySeconds(uint32 PossessionsBefore)
@@ -2198,6 +2206,7 @@ bool ACataclysmEnemyController::LeashToCommander(ACataclysmCharacterBase* Driven
 	}
 
 	const float Distance = FVector::Dist2D(Driven->GetActorLocation(), Commander->GetActorLocation());
+	bool bJustBrokeOff = false;
 	if (!bReturningToCommander)
 	{
 		if (Distance <= LeashBreakCm())
@@ -2206,6 +2215,7 @@ bool ACataclysmEnemyController::LeashToCommander(ACataclysmCharacterBase* Driven
 		}
 		// BREAKS OFF: drops its target, and whatever it was winding up or charging, as fear does.
 		bReturningToCommander = true;
+		bJustBrokeOff = true;
 		CurrentTarget = nullptr;
 		bHasRoamTarget = false;
 		WindingUpAbility = INDEX_NONE;
@@ -2237,7 +2247,149 @@ bool ACataclysmEnemyController::LeashToCommander(ACataclysmCharacterBase* Driven
 	// TO THE COMMANDER AND NOT TO ITS LEAD POINT: the leash is unchanged by the lead (2026-12-02).
 	FollowCommander(Driven, /*bMayLead=*/false);
 	LastAction = ECataclysmBrainAction::Returning;
+	// AFTER THE WALK IS ASKED, so the lines carry what this think's `MoveTo` answered. Issue #3024.
+	WatchTheLeash(Driven, Commander, Distance, bJustBrokeOff);
 	return true;
+}
+
+void ACataclysmEnemyController::WatchTheLeash(const ACataclysmCharacterBase* Driven, const AActor* Commander,
+											  const float DistanceCm, const bool bJustBrokeOff)
+{
+	const UWorld* World = GetWorld();
+	if (!World)
+	{
+		return;
+	}
+	const float Now = World->GetTimeSeconds();
+	if (bJustBrokeOff)
+	{
+		LeashNextReportAt = Now + LeashReportSeconds;
+		LeashProgressSince = Now;
+		LeashProgressFromCm = DistanceCm;
+		bLeashNotClosingSaid = false;
+		return;
+	}
+
+	// NOT CLOSING: under a metre gained in five seconds. Said once per walk back; a minion that closes the metre starts a
+	// new window, so it is said again if it stalls again.
+	if (LeashProgressFromCm - DistanceCm >= LeashNotClosingCm)
+	{
+		LeashProgressSince = Now;
+		LeashProgressFromCm = DistanceCm;
+		bLeashNotClosingSaid = false;
+	}
+	else if (!bLeashNotClosingSaid && Now - LeashProgressSince >= LeashNotClosingSeconds)
+	{
+		bLeashNotClosingSaid = true;
+		ReportTheLeash(Driven, Commander, DistanceCm,
+					   *FString::Printf(TEXT("Minion leash, not closing: gained %.1f m in %.1f s;"),
+										(LeashProgressFromCm - DistanceCm) / 100.0f, Now - LeashProgressSince));
+	}
+
+	if (Now >= LeashNextReportAt)
+	{
+		LeashNextReportAt = Now + LeashReportSeconds;
+		ReportTheLeash(Driven, Commander, DistanceCm, TEXT("Minion leash, still returning:"));
+	}
+}
+
+void ACataclysmEnemyController::ReportTheLeash(const ACataclysmCharacterBase* Driven, const AActor* Commander,
+											   const float DistanceCm, const TCHAR* Lead) const
+{
+	// NOT CONST: `UCrowdManager::GetCurrent` takes a world it may change. The build of window followers-w1 failed on it.
+	UWorld* World = GetWorld();
+	if (!Driven || !Commander || !World)
+	{
+		return;
+	}
+	const FVector At = Driven->GetActorLocation();
+
+	const UCharacterMovementComponent* Movement = Driven->GetCharacterMovement();
+	const float SpeedCm = Movement ? static_cast<float>(Movement->Velocity.Size2D()) : 0.0f;
+	const float MostCm = Movement ? Movement->MaxWalkSpeed : 0.0f;
+	const FString Mode = Movement ? Movement->GetMovementName() : FString(TEXT("none"));
+
+	const TCHAR* Asked = TEXT("none asked");
+	if (bAnyMoveAsked)
+	{
+		Asked = LastMoveResult == EPathFollowingRequestResult::RequestSuccessful ? TEXT("RequestSuccessful")
+			  : LastMoveResult == EPathFollowingRequestResult::AlreadyAtGoal	 ? TEXT("AlreadyAtGoal")
+																				 : TEXT("Failed");
+	}
+
+	const UPathFollowingComponent* Follower = GetPathFollowingComponent();
+	const TCHAR* Status = TEXT("none");
+	int32 PathPoints = 0;
+	bool bPartial = false;
+	if (Follower)
+	{
+		switch (Follower->GetStatus())
+		{
+			case EPathFollowingStatus::Idle:
+				Status = TEXT("Idle");
+				break;
+			case EPathFollowingStatus::Waiting:
+				Status = TEXT("Waiting");
+				break;
+			case EPathFollowingStatus::Paused:
+				Status = TEXT("Paused");
+				break;
+			case EPathFollowingStatus::Moving:
+				Status = TEXT("Moving");
+				break;
+		}
+		if (const FNavPathSharedPtr Walked = Follower->GetPath())
+		{
+			PathPoints = Walked->GetPathPoints().Num();
+			bPartial = Walked->IsPartial();
+		}
+	}
+
+	const UCrowdFollowingComponent* Crowd = Cast<UCrowdFollowingComponent>(Follower);
+	const UCrowdManager* Manager = UCrowdManager::GetCurrent(World);
+	const bool bHeld = Crowd && Manager && Manager->IsAgentValid(Crowd);
+	const TCHAR* Simulation = TEXT("none");
+	if (Crowd)
+	{
+		switch (Crowd->GetCrowdSimulationState())
+		{
+			case ECrowdSimulationState::Enabled:
+				Simulation = TEXT("Enabled");
+				break;
+			case ECrowdSimulationState::ObstacleOnly:
+				Simulation = TEXT("ObstacleOnly");
+				break;
+			case ECrowdSimulationState::Disabled:
+				Simulation = TEXT("Disabled");
+				break;
+		}
+	}
+
+	FString OnTheMesh = TEXT("no");
+	if (const UNavigationSystemV1* Navigation = FNavigationSystem::GetCurrent<UNavigationSystemV1>(World))
+	{
+		FNavLocation Landed;
+		if (Navigation->ProjectPointToNavigation(At, Landed,
+												 FVector(ACataclysmDungeonGameMode::DemonicGuideGoalSearchCm,
+														 ACataclysmDungeonGameMode::DemonicGuideGoalSearchCm, 250.0f)))
+		{
+			OnTheMesh = FString::Printf(TEXT("yes, %.0f cm across"), FVector::Dist2D(At, Landed.Location));
+		}
+	}
+
+	const FString SinceAccepted = LastMoveAcceptedAt < 0.0f
+		? FString(TEXT("never"))
+		: FString::Printf(TEXT("%.1f s"), World->GetTimeSeconds() - LastMoveAcceptedAt);
+
+	UE_LOG(LogCataclysm, Log,
+		   TEXT("%s %s at %.0f %.0f %.0f, %.1f m from %s; speed %.0f of %.0f cm/s, %s; last move %s, %s since one was "
+				"accepted; path following %s, %d point(s)%s; crowd agent %s, %s; on the navmesh %s; cannot act %s; "
+				"target %s."),
+		   Lead, *Driven->GetName(), At.X, At.Y, At.Z, DistanceCm / 100.0f, *Commander->GetName(), SpeedCm, MostCm,
+		   *Mode, Asked, *SinceAccepted, Status, PathPoints, bPartial ? TEXT(", partial") : TEXT(""),
+		   bHeld ? TEXT("held") : TEXT("not held"), Simulation, *OnTheMesh,
+		   UCataclysmSkillEffects::CannotAct(Driven) ? TEXT("yes") : TEXT("no"),
+		   IsValid(CurrentTarget) ? *CurrentTarget->GetName() : TEXT("none"));
 }
 
 ECataclysmBrainAction ACataclysmEnemyController::FollowCommander(

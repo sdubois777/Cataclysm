@@ -24,7 +24,12 @@ import apply_saboteur_rewordings_2026_11_25 as reword  # noqa: E402
 import reapply_war_saboteur_rows_workbook as earlier  # noqa: E402
 import reapply_war_saboteur_thin_air_workbook as rows  # noqa: E402
 
-WORKBOOK = REPO_ROOT / "docs" / "All_Things_Cataclysm.xlsx"
+sys.path.insert(0, str(REPO_ROOT / "tools" / "tests"))
+import without_the_saboteur_rework  # noqa: E402
+
+#: WITH THE SABOTEUR REWORK OF 2026-12-02 TAKEN OUT, which rewrote cells this script wrote.
+#: `without_the_saboteur_rework.py` says why.
+WORKBOOK = without_the_saboteur_rework.workbook()
 TREE = REPO_ROOT / "docs" / "Saboteur_Class_Tree_Final.json"
 ROW_COUNT = 4
 
@@ -74,7 +79,10 @@ def test_the_generated_csv_holds_the_rows():
     for node, _, wanted in rows.NODES:
         for row in wanted:
             key = (node, row.stat, row.kind, float(row.value), float(row.min_points or 0))
-            assert written.count(key) == 1, key
+            # A ROW THE SABOTEUR REWORK OF 2026-12-02 REWROTE IS GONE FROM THE TABLE, and that is held rather than
+            # skipped: Thin Air's two.
+            replaced = (node, row.stat or "", "") in without_the_saboteur_rework.REPLACED
+            assert written.count(key) == (0 if replaced else 1), key
 
 
 def _workbook_without(tmp_path, keep) -> pathlib.Path:

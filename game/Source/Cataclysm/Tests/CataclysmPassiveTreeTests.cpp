@@ -9805,6 +9805,363 @@ bool FCataclysmPassiveClickOffersTheOptionsTest::RunTest(const FString&)
 	return true;
 }
 
+/**
+ * The class tree screen with The First Vow opened, for the three tests below: a possessed character with twenty-five
+ * points in the Masochist tree, as `ClickingAnOpenedCapstoneOffersItsOptionsRatherThanRefusing` builds it, and the screen
+ * showing that tree. The owner, 2026-12-02: "yeah do the same with the class passive capstones as well".
+ */
+namespace CataclysmPassiveCapstoneScreenTest
+{
+	/** The Masochist tree's first capstone, at 25: 1 Water to Blood, 2 Reprisal Wave, 3 Stigmatic. */
+	const FName FirstVow(TEXT("Masochist_capstone_25"));
+
+	struct FOpenedVowScene
+	{
+		UWorld* World = nullptr;
+		ACataclysmPlayerState* State = nullptr;
+		UCataclysmPassiveTreeWidget* Screen = nullptr;
+		int32 Spent = 0;
+
+		bool IsUsable() const { return World && State && Screen && Spent > 0; }
+	};
+
+	/** Null fields when any step fails; the caller's set-up check says so. The caller destroys `World`. */
+	FOpenedVowScene MakeOpenedVowScene()
+	{
+		using namespace CataclysmPassiveTest;
+
+		FOpenedVowScene Out;
+		Out.World = MakeWorldThatHasBegunPlay();
+		if (!Out.World)
+		{
+			return Out;
+		}
+		ACataclysmPlayerCharacter* Character = SpawnPossessedPlayer(Out.World);
+		APlayerController* Controller = Character ? Cast<APlayerController>(Character->GetController()) : nullptr;
+		ACataclysmPlayerState* State = Character ? Character->GetPlayerState<ACataclysmPlayerState>() : nullptr;
+		const UDataTable* NodeTable = UCataclysmPassiveTree::LoadNodeTable();
+		if (!Controller || !State || !NodeTable)
+		{
+			return Out;
+		}
+
+		FCataclysmPassiveAllocation Allocation;
+		int32 Filled = 0;
+		const int32 Threshold = FillTreeToOpen(NodeTable, FirstVow, Allocation, Filled);
+		if (Threshold <= 0 || Filled != Threshold)
+		{
+			return Out;
+		}
+		State->SetPassiveAllocation(Allocation, TArray<FName>());
+
+		UCataclysmPassiveTreeWidget* Screen = NewObject<UCataclysmPassiveTreeWidget>(Controller);
+		if (!Screen)
+		{
+			return Out;
+		}
+		Screen->SetPlayerStateForTests(State);
+		// LISTED, because it holds points (issue #2984).
+		if (!Screen->ShowTree(TEXT("Masochist")))
+		{
+			return Out;
+		}
+		Out.State = State;
+		Out.Screen = Screen;
+		Out.Spent = Filled;
+		return Out;
+	}
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmPassiveChosenOptionShownTest,
+	"Cataclysm.Passives.ACapstonesTakenOptionIsNamedBesideItsMarkAndOnItsToolTip",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * A capstone's taken option is named under its mark, beside its name when it is hovered, and first on its tool tip, as
+ * the empire tree's centre capstones are. The owner, 2026-12-02: "yeah do the same with the class passive capstones as
+ * well". Taken through `ChooseOption`, not through the question, which `TakingACapstonesOptionAsksFirstAndNamesIt`
+ * tests. "(not yet active)" follows only an option whose capstone holds no point, which this screen reaches only from an
+ * allocation handed in, since taking the option spends the point (issue #1075). CONTROL: before the option is taken, on
+ * a capstone with none taken, and on a node that is no capstone, nothing is named. Prints "CHOSEN".
+ */
+bool FCataclysmPassiveChosenOptionShownTest::RunTest(const FString&)
+{
+	using namespace CataclysmPassiveCapstoneScreenTest;
+
+	FOpenedVowScene Scene = MakeOpenedVowScene();
+	ON_SCOPE_EXIT
+	{
+		if (Scene.World)
+		{
+			Scene.World->DestroyWorld(false);
+		}
+	};
+	if (!TestTrue(TEXT("set-up: a character with The First Vow opened, and the screen on the Masochist tree"),
+				  Scene.IsUsable()))
+	{
+		return false;
+	}
+	UCataclysmPassiveTreeWidget* Screen = Scene.Screen;
+	const FName SecondVow(TEXT("Masochist_capstone_50"));
+	const FName Ordinary(TEXT("Masochist_basic_spine_001"));
+
+	const FString CaptionBefore = Screen->ChosenOptionCaptionFor(FirstVow);
+
+	// AN OPTION RECORDED WITHOUT ITS POINT, handed in as a saved allocation could be.
+	FCataclysmPassiveAllocation Unpaid = Scene.State->GetPassiveAllocation();
+	FString UnpaidReason;
+	const bool bRecorded = UCataclysmPassiveTree::ChooseOption(UCataclysmPassiveTree::LoadNodeTable(), Unpaid, FirstVow, 1,
+															   UnpaidReason);
+	const FCataclysmPassiveAllocation Opened = Scene.State->GetPassiveAllocation();
+	Scene.State->SetPassiveAllocation(Unpaid, TArray<FName>());
+	const FString CaptionUnpaid = Screen->ChosenOptionCaptionFor(FirstVow);
+	Scene.State->SetPassiveAllocation(Opened, TArray<FName>());
+
+	const bool bTaken = Screen->ChooseOption(FirstVow, 1);
+	UCataclysmChoiceButton* Mark = NewObject<UCataclysmChoiceButton>();
+	Screen->DescribeButtonForTests(*Mark, FirstVow, /*bIsTree=*/false);
+	const FString Tip = Mark->GetToolTipText().ToString();
+	const FString Caption = Screen->ChosenOptionCaptionFor(FirstVow);
+	Screen->HoverNodeForTests(FirstVow);
+	const FString Name = Screen->NodeNameCaptionText();
+
+	AddInfo(FString::Printf(TEXT("CHOSEN: before \"%s\"; recorded without its point %s, \"%s\"; taken %s, %d point(s): "
+								 "under the mark \"%s\", beside it \"%s\", tip \"%s\"; The Second Vow \"%s\", an ordinary "
+								 "node \"%s\""),
+							*CaptionBefore, bRecorded ? TEXT("yes") : TEXT("no"), *CaptionUnpaid,
+							bTaken ? TEXT("yes") : TEXT("no"), Scene.State->GetPassiveAllocation().PointsIn(FirstVow),
+							*Caption, *Name, *Tip, *Screen->ChosenOptionCaptionFor(SecondVow),
+							*Screen->ChosenOptionCaptionFor(Ordinary)));
+
+	TestTrue(TEXT("CONTROL: before the option is taken nothing is named"), CaptionBefore.IsEmpty());
+	TestTrue(TEXT("set-up: an option can be recorded without its point"), bRecorded);
+	TestEqual(TEXT("and is named not yet active"), CaptionUnpaid, FString(TEXT("Water to Blood (not yet active)")));
+	if (!TestTrue(TEXT("set-up: Water to Blood is taken"), bTaken))
+	{
+		AddError(Screen->RefusalText().ToString());
+		return false;
+	}
+	TestEqual(TEXT("set-up: with its point"), Scene.State->GetPassiveAllocation().PointsIn(FirstVow), 1);
+	TestEqual(TEXT("**its name is under the capstone's mark**"), Caption, FString(TEXT("Water to Blood")));
+	TestTrue(TEXT("**and beside the capstone's name when it is hovered**"), Name.EndsWith(TEXT(": Water to Blood")));
+	TestTrue(TEXT("after the name and count"), Name.StartsWith(TEXT("The First Vow")));
+	TestTrue(TEXT("**and first on its tool tip**"), Tip.StartsWith(TEXT("Chosen: Water to Blood.")));
+	TestFalse(TEXT("which does not call it inactive"), Tip.Contains(TEXT("not yet active")));
+	TestTrue(TEXT("CONTROL: a capstone with nothing taken names nothing"),
+			 Screen->ChosenOptionCaptionFor(SecondVow).IsEmpty());
+	TestTrue(TEXT("CONTROL: nor does a node that is no capstone"), Screen->ChosenOptionCaptionFor(Ordinary).IsEmpty());
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmPassiveAskBeforeTakingTest,
+	"Cataclysm.Passives.TakingACapstonesOptionAsksFirstAndNamesIt",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * On the class tree screen taking a capstone's option is the purchase -- the point goes in with it (issue #1075) -- so
+ * the option's press asks first: "Buy The First Vow with Reprisal Wave?", the list holding Confirm, Cancel and Back,
+ * nothing taken or spent. Cancel goes back to the three options with the line that offered them; Back from the question
+ * goes back to the tree names, taking nothing; Confirm takes the option and its point and puts the tree names back. And
+ * `ACataclysmPlayerState::RefusalForChoosingPassiveOption`, which the question is asked behind, agrees with the act:
+ * empty and the option is taken, a sentence and the act is refused with that sentence. The owner, 2026-12-02: "yeah do
+ * the same with the class passive capstones as well". Prints "ASK".
+ */
+bool FCataclysmPassiveAskBeforeTakingTest::RunTest(const FString&)
+{
+	using namespace CataclysmPassiveCapstoneScreenTest;
+
+	FOpenedVowScene Scene = MakeOpenedVowScene();
+	ON_SCOPE_EXIT
+	{
+		if (Scene.World)
+		{
+			Scene.World->DestroyWorld(false);
+		}
+	};
+	if (!TestTrue(TEXT("set-up: a character with The First Vow opened, and the screen on the Masochist tree"),
+				  Scene.IsUsable()))
+	{
+		return false;
+	}
+	UCataclysmPassiveTreeWidget* Screen = Scene.Screen;
+	ACataclysmPlayerState* State = Scene.State;
+	const TArray<FName> QuestionList({ UCataclysmPassiveTreeLayout::ConfirmEntry(),
+									   UCataclysmPassiveTreeLayout::CancelEntry(),
+									   UCataclysmPassiveTreeLayout::BackEntry() });
+	TArray<FName> Trees;
+	for (const FString& Tree : Screen->ListedTrees())
+	{
+		Trees.Add(FName(*Tree));
+	}
+
+	// ASKED.
+	const bool bOffered = Screen->TouchNode(FirstVow);
+	const FString Ready = State->RefusalForChoosingPassiveOption(FirstVow, 2);
+	const bool bAsked = Screen->PressListEntry(UCataclysmPassiveTreeWidget::OptionValue(2));
+	const int32 Asking = Screen->GetOptionAwaitingConfirmation();
+	const FString Question = Screen->RefusalText().ToString();
+	const TArray<FName> ListWhileAsking = Screen->ListValues();
+	const int32 ChosenWhileAsking = State->GetPassiveAllocation().ChosenOptionIn(FirstVow);
+	const int32 PointsWhileAsking = State->GetPassiveAllocation().PointsIn(FirstVow);
+
+	// CANCEL: back to the three options.
+	const bool bCancelled = Screen->PressListEntry(UCataclysmPassiveTreeLayout::CancelEntry());
+	const int32 AskingAfterCancel = Screen->GetOptionAwaitingConfirmation();
+	const FName OfferedAfterCancel = Screen->GetCapstoneAwaitingAChoice();
+	const FString SaidAfterCancel = Screen->RefusalText().ToString();
+	const TArray<FName> ListAfterCancel = Screen->ListValues();
+
+	// BACK FROM THE QUESTION: the tree names, nothing taken.
+	Screen->PressListEntry(UCataclysmPassiveTreeWidget::OptionValue(3));
+	const bool bBackFromQuestion = Screen->PressListEntry(UCataclysmPassiveTreeLayout::BackEntry());
+	const FName OfferedAfterBack = Screen->GetCapstoneAwaitingAChoice();
+	const int32 AskingAfterBack = Screen->GetOptionAwaitingConfirmation();
+	const TArray<FName> ListAfterBack = Screen->ListValues();
+	const int32 ChosenAfterBack = State->GetPassiveAllocation().ChosenOptionIn(FirstVow);
+
+	// CONFIRM.
+	Screen->TouchNode(FirstVow);
+	Screen->PressListEntry(UCataclysmPassiveTreeWidget::OptionValue(1));
+	const bool bConfirmed = Screen->PressListEntry(UCataclysmPassiveTreeLayout::ConfirmEntry());
+	const FName OfferedAfterConfirm = Screen->GetCapstoneAwaitingAChoice();
+	const FString SaidAfterConfirm = Screen->RefusalText().ToString();
+	const TArray<FName> ListAfterConfirm = Screen->ListValues();
+	const bool bConfirmWithNothingAsked = Screen->PressListEntry(UCataclysmPassiveTreeLayout::ConfirmEntry());
+
+	// TAKEN: another option is refused, with the sentence the refusal function gives.
+	const FString Permanent = State->RefusalForChoosingPassiveOption(FirstVow, 2);
+	FString PermanentDirectly;
+	const bool bSecondTaken = State->ChoosePassiveOption(FirstVow, 2, PermanentDirectly);
+
+	AddInfo(FString::Printf(TEXT("ASK: offered %s; the refusal function \"%s\"; option 2 %s, asking %d, \"%s\", a list of "
+								 "%d, option %d, %d point(s); Cancel %s, asking %d, offering %s, \"%s\", a list of %d; Back "
+								 "from the question %s, offering %s, asking %d, a list of %d, option %d; Confirm %s, option "
+								 "%d, %d point(s), offering %s, \"%s\", a list of %d; Confirm with nothing asked %s; then "
+								 "\"%s\", option 2 directly %s, \"%s\""),
+							bOffered ? TEXT("yes") : TEXT("no"), *Ready, bAsked ? TEXT("asked") : TEXT("did nothing"),
+							Asking, *Question, ListWhileAsking.Num(), ChosenWhileAsking, PointsWhileAsking,
+							bCancelled ? TEXT("yes") : TEXT("no"), AskingAfterCancel, *OfferedAfterCancel.ToString(),
+							*SaidAfterCancel, ListAfterCancel.Num(), bBackFromQuestion ? TEXT("yes") : TEXT("no"),
+							*OfferedAfterBack.ToString(), AskingAfterBack, ListAfterBack.Num(), ChosenAfterBack,
+							bConfirmed ? TEXT("took it") : TEXT("refused"),
+							State->GetPassiveAllocation().ChosenOptionIn(FirstVow),
+							State->GetPassiveAllocation().PointsIn(FirstVow), *OfferedAfterConfirm.ToString(),
+							*SaidAfterConfirm, ListAfterConfirm.Num(),
+							bConfirmWithNothingAsked ? TEXT("did something") : TEXT("did nothing"), *Permanent,
+							bSecondTaken ? TEXT("taken") : TEXT("refused"), *PermanentDirectly));
+
+	TestTrue(TEXT("set-up: the capstone's click offers its options"), bOffered);
+	TestTrue(TEXT("the refusal function says Reprisal Wave could be taken"), Ready.IsEmpty());
+	TestTrue(TEXT("**an option's press asks**"), bAsked);
+	TestEqual(TEXT("**about Reprisal Wave**"), Asking, 2);
+	TestEqual(TEXT("**naming the capstone and the option**"), Question,
+			  FString(TEXT("Buy The First Vow with Reprisal Wave?")));
+	TestEqual(TEXT("**the list holds Confirm, Cancel and Back**"), ListWhileAsking, QuestionList);
+	TestEqual(TEXT("**nothing is taken while asking**"), ChosenWhileAsking, 0);
+	TestEqual(TEXT("**and no point spent**"), PointsWhileAsking, 0);
+
+	TestTrue(TEXT("Cancel was answering a question"), bCancelled);
+	TestEqual(TEXT("and asks nothing now"), AskingAfterCancel, 0);
+	TestEqual(TEXT("the three options are offered again"), OfferedAfterCancel, FirstVow);
+	TestTrue(TEXT("with the line that offered them"), SaidAfterCancel.StartsWith(TEXT("The First Vow has opened.")));
+	TestTrue(TEXT("the list holds the options again"),
+			 ListAfterCancel.Contains(UCataclysmPassiveTreeWidget::OptionValue(1))
+				 && ListAfterCancel.Contains(UCataclysmPassiveTreeWidget::OptionValue(3)));
+
+	TestTrue(TEXT("Back from the question leaves it"), bBackFromQuestion);
+	TestTrue(TEXT("and the options"), OfferedAfterBack.IsNone());
+	TestEqual(TEXT("asking nothing"), AskingAfterBack, 0);
+	TestEqual(TEXT("the tree names come back"), ListAfterBack, Trees);
+	TestEqual(TEXT("and nothing was taken"), ChosenAfterBack, 0);
+
+	TestTrue(TEXT("Confirm takes the option"), bConfirmed);
+	TestEqual(TEXT("Water to Blood"), State->GetPassiveAllocation().ChosenOptionIn(FirstVow), 1);
+	TestEqual(TEXT("and its point"), State->GetPassiveAllocation().PointsIn(FirstVow), 1);
+	TestEqual(TEXT("one point more than the tree held"), State->GetPassiveAllocation().Total(), Scene.Spent + 1);
+	TestTrue(TEXT("the options leave the list"), OfferedAfterConfirm.IsNone());
+	TestTrue(TEXT("the question is not left on screen"), SaidAfterConfirm.IsEmpty());
+	TestEqual(TEXT("the tree names come back"), ListAfterConfirm, Trees);
+	TestFalse(TEXT("CONTROL: Confirm with nothing asked does nothing"), bConfirmWithNothingAsked);
+
+	TestFalse(TEXT("taken: the refusal function gives a sentence for another option"), Permanent.IsEmpty());
+	TestFalse(TEXT("and the act is refused"), bSecondTaken);
+	TestEqual(TEXT("with that sentence"), PermanentDirectly, Permanent);
+	TestEqual(TEXT("and Water to Blood stands"), State->GetPassiveAllocation().ChosenOptionIn(FirstVow), 1);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmPassiveBackTest,
+	"Cataclysm.Passives.BackLeavesACapstonesOptionsForTheTreeListAndChangesNothing",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * Back is the way out of a capstone's options on the class tree screen: the list ends with it, and pressing it puts the
+ * tree names back, taking and spending nothing; the tree shown stays, and the capstone still awaits its choice. The
+ * owner, 2026-12-02: "Right now when you pick a capstone, it doesn't let you exit the capstone options and you have to
+ * click a random passive node to get back to the screen with all of the class options so you can spec into another
+ * tree". CONTROL: Back with no options shown does nothing. Prints "BACK".
+ */
+bool FCataclysmPassiveBackTest::RunTest(const FString&)
+{
+	using namespace CataclysmPassiveCapstoneScreenTest;
+
+	FOpenedVowScene Scene = MakeOpenedVowScene();
+	ON_SCOPE_EXIT
+	{
+		if (Scene.World)
+		{
+			Scene.World->DestroyWorld(false);
+		}
+	};
+	if (!TestTrue(TEXT("set-up: a character with The First Vow opened, and the screen on the Masochist tree"),
+				  Scene.IsUsable()))
+	{
+		return false;
+	}
+	UCataclysmPassiveTreeWidget* Screen = Scene.Screen;
+	ACataclysmPlayerState* State = Scene.State;
+	TArray<FName> Trees;
+	for (const FString& Tree : Screen->ListedTrees())
+	{
+		Trees.Add(FName(*Tree));
+	}
+
+	const bool bOffered = Screen->TouchNode(FirstVow);
+	const TArray<FName> Offered = Screen->ListValues();
+	const bool bBack = Screen->PressListEntry(UCataclysmPassiveTreeLayout::BackEntry());
+	const TArray<FName> AfterBack = Screen->ListValues();
+	const FName AwaitingAfterBack = Screen->GetCapstoneAwaitingAChoice();
+	const FString SaidAfterBack = Screen->RefusalText().ToString();
+	const bool bBackAgain = Screen->PressListEntry(UCataclysmPassiveTreeLayout::BackEntry());
+
+	AddInfo(FString::Printf(TEXT("BACK: offered %s, a list of %d ending %s; Back %s, a list of %d, awaiting %s, \"%s\"; "
+								 "%d point(s) in the capstone, option %d, %d in all, tree %s; Back again %s"),
+							bOffered ? TEXT("yes") : TEXT("no"), Offered.Num(),
+							Offered.Num() > 0 ? *Offered.Last().ToString() : TEXT("nothing"),
+							bBack ? TEXT("left the options") : TEXT("did nothing"), AfterBack.Num(),
+							*AwaitingAfterBack.ToString(), *SaidAfterBack,
+							State->GetPassiveAllocation().PointsIn(FirstVow),
+							State->GetPassiveAllocation().ChosenOptionIn(FirstVow), State->GetPassiveAllocation().Total(),
+							*Screen->GetShownTree(), bBackAgain ? TEXT("did something") : TEXT("did nothing")));
+
+	TestTrue(TEXT("set-up: the capstone's click offers its options"), bOffered);
+	TestEqual(TEXT("**the options' list has four entries**"), Offered.Num(), UCataclysmPassiveTree::CapstoneOptions + 1);
+	TestTrue(TEXT("**and ends with Back**"), Offered.Num() > 0 && Offered.Last() == UCataclysmPassiveTreeLayout::BackEntry());
+	TestTrue(TEXT("**Back leaves the options**"), bBack);
+	TestEqual(TEXT("**the tree names come back**"), AfterBack, Trees);
+	TestTrue(TEXT("nothing is offered"), AwaitingAfterBack.IsNone());
+	TestTrue(TEXT("and the offer's line goes"), SaidAfterBack.IsEmpty());
+	TestEqual(TEXT("NOTHING SPENT in the capstone"), State->GetPassiveAllocation().PointsIn(FirstVow), 0);
+	TestEqual(TEXT("nothing taken"), State->GetPassiveAllocation().ChosenOptionIn(FirstVow), 0);
+	TestEqual(TEXT("the tree holds what it held"), State->GetPassiveAllocation().Total(), Scene.Spent);
+	TestEqual(TEXT("and the Masochist tree is still shown"), Screen->GetShownTree(), FString(TEXT("Masochist")));
+	TestTrue(TEXT("the capstone still awaits its choice"),
+			 UCataclysmPassiveTree::AwaitsAnOptionChoice(UCataclysmPassiveTree::LoadNodeTable(),
+														 State->GetPassiveAllocation(), FirstVow));
+	TestFalse(TEXT("CONTROL: Back with no options shown does nothing"), bBackAgain);
+	return true;
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmPassiveOptionValueTest,
 	"Cataclysm.Passives.AnOptionButtonsValueCannotBeMistakenForATree",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
