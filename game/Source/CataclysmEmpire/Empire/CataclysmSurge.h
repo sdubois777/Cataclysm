@@ -898,6 +898,28 @@ public:
 	static constexpr int32 ExtraDungeonsOnEmptyBoard = 4;
 
 	/**
+	 * How many dungeons a surge fired by a city's fall starts from, in place of
+	 * `DungeonsPerSurge` (or `OpeningDungeonsPerSurge` at `SurgeIndex` 0).
+	 * `config.city_fall_surge_count`. Issue #3018.
+	 *
+	 * 4 SINCE 2026-12-03; UNTIL THEN A FALL'S WAVE WAS THE SCHEDULED SIZE, 8.
+	 * Every fall still brings a wave, as the owner ruled on 2026-11-24 ("surges
+	 * from cities falling should happen regardless"); only its size changed.
+	 * The coordinating session ruled 4 under the owner's delegation of numbers,
+	 * after the owner's playtest report of 2026-12-02, "the amount of dungeons
+	 * standing seems to have gotten out of hand": each fall's wave of 8 hit more
+	 * cities, which fell and brought 8 more. Measured in the simulation at
+	 * difficulty tier 1 with no empire tree, the mean standing fell from 21.5 to
+	 * 15.7 and the win rate did not move. `docs/DECISIONS.md`, 2026-12-03.
+	 *
+	 * GROWTH, THE CAP AND THE LETHALITY MULTIPLIER APPLY TO IT AS TO ANY WAVE, the
+	 * same structure as `ExtraDungeonsOnEmptyBoard`, so Heretic makes it
+	 * trunc(4 x 1.25) = 5. Both are judgements of the same day, and only the
+	 * shipped `Static` mode at Standard was measured.
+	 */
+	static constexpr int32 DungeonsOnCityFall = 4;
+
+	/**
 	 * What Heretic multiplies a wave by. "Surges spawn 25% more dungeons."
 	 *
 	 * APPLIED AFTER THE CAP AND NOT BEFORE, and the order is the whole point.
@@ -1653,9 +1675,13 @@ public:
 	 * @param bFromEmptyBoard  true for a surge an empty board fires, which brings
 	 *                         `ExtraDungeonsOnEmptyBoard` more, before the cap and
 	 *                         the lethality multiplier. Issue #2865.
+	 * @param bFromCityFall    true for a surge a city's fall fires, which starts
+	 *                         from `DungeonsOnCityFall`, 4, in place of the
+	 *                         scheduled `DungeonsPerSurge`, 8; growth, the cap and
+	 *                         the lethality multiplier then apply. Issue #3018.
 	 */
 	UFUNCTION(BlueprintPure, Category = "Cataclysm|Empire")
-	int32 DungeonsInNextSurge(bool bFromEmptyBoard = false) const;
+	int32 DungeonsInNextSurge(bool bFromEmptyBoard = false, bool bFromCityFall = false) const;
 
 	/** How many days there will be between this surge and the one after it. */
 	UFUNCTION(BlueprintPure, Category = "Cataclysm|Empire")
@@ -1741,8 +1767,10 @@ public:
 	 * model did from issue #1432; the model's `city_fall_surge_braked` gives that rule back there, and ships off.
 	 *
 	 * SO TWO CITIES FALLING ON ONE DAY BRING TWO WAVES, and a fall on a day the clock has already surged brings one
-	 * more. Each fall's wave is the scheduled size (`DungeonsInNextSurge()`), and each advances the escalation counter
-	 * (`bCityFallAdvancesEscalation`). The city falls and becomes a Dungeon City first either way.
+	 * more. Each fall's wave starts from `DungeonsOnCityFall`, 4, where the clock's starts from `DungeonsPerSurge`, 8
+	 * (`DungeonsInNextSurge(false, true)`; issue #3018, 2026-12-03; until then a fall's wave was the scheduled size),
+	 * and each advances the escalation counter (`bCityFallAdvancesEscalation`). The city falls and becomes a Dungeon
+	 * City first either way.
 	 *
 	 * IT DOES NOT ASK WHAT STANDS ON THE BOARD, unlike the empty-board rule.
 	 *
@@ -2250,6 +2278,10 @@ public:
 	 *                       earlier wave or a fall: this wave makes at most
 	 *                       `QuestSiegesPerDay` less this, and a further War Quest
 	 *                       roll is made Basic. 0 by default. Issue #51 slice B4.
+	 * @param bFromCityFall  true for a surge a city's fall fired: the wave is
+	 *                       `DungeonsInNextSurge(bFromEmptyBoard, true)`, which
+	 *                       starts from `DungeonsOnCityFall`. Last, so every
+	 *                       other caller keeps its call. Issue #3018.
 	 */
 	TArray<FCataclysmDungeon> RollWave(
 		const UCataclysmEmpireMap& Map, int32 Day, int32 FirstDungeonId,
@@ -2259,5 +2291,5 @@ public:
 		const TFunction<ECataclysmType()>& DrawCataclysm =
 			TFunction<ECataclysmType()>(),
 		bool bFromEmptyBoard = false, int32 RiftSeed = 0,
-		int32 QuestSiegesAlreadyToday = 0) const;
+		int32 QuestSiegesAlreadyToday = 0, bool bFromCityFall = false) const;
 };

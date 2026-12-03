@@ -1183,6 +1183,45 @@ TArray<FCataclysmEnchantmentEffectRow> UCataclysmPassiveTree::EnchantmentRowsFor
 	return Rows;
 }
 
+FString UCataclysmPassiveTree::LargestRowSourceFor(
+	const FCataclysmPassiveAllocation& Allocation, const UDataTable* NodeTable,
+	const UDataTable* EffectTable, const TArray<FName>& DamageTypes, const FString& Stat, float& OutValue)
+{
+	OutValue = 0.0f;
+	FName BestNode = NAME_None;
+	int32 BestOption = 0;
+	ForEachCountedPassiveEffectRow(
+		Allocation, NodeTable, EffectTable, DamageTypes,
+		[&](const FCataclysmPassiveEffectRow& Effect, FName Node, int32 Paid)
+		{
+			// THE STAT ROWS `AccumulateInto` READS, AND NO OTHERS.
+			if (!Effect.Stat.Equals(Stat, ESearchCase::IgnoreCase)
+				|| UCataclysmPassiveTree::IsBuiltAsAnEnchantmentRow(Effect))
+			{
+				return;
+			}
+			const float Value = Effect.ValuePerPoint * static_cast<float>(Paid);
+			if (BestNode.IsNone() || Value > OutValue)
+			{
+				OutValue = Value;
+				BestNode = Node;
+				BestOption = Effect.Option;
+			}
+		});
+
+	const FCataclysmPassiveNodeRow* Row = BestNode.IsNone() ? nullptr : FindNode(NodeTable, BestNode);
+	if (!Row)
+	{
+		OutValue = 0.0f;
+		return FString();
+	}
+	const FString* OptionName = BestOption == 1 ? &Row->Option1Name
+		: BestOption == 2 ? &Row->Option2Name
+		: BestOption == 3 ? &Row->Option3Name
+		: nullptr;
+	return OptionName && !OptionName->IsEmpty() ? *OptionName : Row->NodeName;
+}
+
 int32 UCataclysmPassiveTree::AccumulateInto(
 	TMap<FName, TArray<FCataclysmStatModifier>>& Totals,
 	const FCataclysmPassiveAllocation& Allocation, const UDataTable* NodeTable,

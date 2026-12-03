@@ -877,7 +877,11 @@ void ACataclysmHUD::DrawSkillBar()
 
 void ACataclysmHUD::DrawSkillPopup(const FCataclysmSkillBarSlot& Slot, const FVector2D& BoxOrigin)
 {
-	const TArray<FString> Lines = UCataclysmSkillBar::PopupLinesFor(Slot);
+	DrawPopupLinesAbove(UCataclysmSkillBar::PopupLinesFor(Slot), BoxOrigin);
+}
+
+void ACataclysmHUD::DrawPopupLinesAbove(const TArray<FString>& Lines, const FVector2D& Origin)
+{
 	if (Lines.IsEmpty() || !Canvas)
 	{
 		return;
@@ -896,8 +900,8 @@ void ACataclysmHUD::DrawSkillPopup(const FCataclysmSkillBarSlot& Slot, const FVe
 	const float Height = Lines.Num() * LineHeight + (Lines.Num() - 1) * SkillPopupLineGapPx + SkillPopupPaddingPx * 2.0f;
 
 	// ABOVE THE BOX, clear of the Fervour and gadget lines drawn just over it, and held inside the screen's edges.
-	const float Left = FMath::Clamp(BoxOrigin.X, 0.0f, FMath::Max(0.0f, Canvas->SizeX - Width));
-	const float Top = FMath::Max(0.0f, BoxOrigin.Y - SkillPopupGapAboveBoxPx - Height);
+	const float Left = FMath::Clamp(Origin.X, 0.0f, FMath::Max(0.0f, Canvas->SizeX - Width));
+	const float Top = FMath::Max(0.0f, Origin.Y - SkillPopupGapAboveBoxPx - Height);
 
 	DrawRect(UCataclysmCombatOverlay::ColourFromHex(UCataclysmSkillBar::BoxEdgeHex), Left, Top, Width, Height);
 	float Y = Top + SkillPopupPaddingPx;
@@ -995,6 +999,10 @@ void ACataclysmHUD::DrawPlayerVitals()
 	const bool bHasShield = UCataclysmCombatOverlay::ShieldOf(Pawn, Shield, MaxShield)
 		&& MaxShield > 0.0f;
 	const float Absorb = UCataclysmCombatOverlay::TemporaryAbsorbOf(Pawn);
+	// THE ABSORB'S POP-UP, FOUND HERE AND DRAWN LAST in this function, so the bars and the list drawn above the shield
+	// bar after it do not cover it. Issue #3035.
+	TArray<FString> AbsorbPopup;
+	float AbsorbBarTop = 0.0f;
 	if (bHasShield && Absorb <= 0.0f)
 	{
 		Top -= PlayerBarHeightPx + PlayerBarGapPx;
@@ -1017,9 +1025,24 @@ void ACataclysmHUD::DrawPlayerVitals()
 				UCataclysmCombatOverlay::ColourFromHex(
 					UCataclysmCombatOverlay::TemporaryAbsorbFillHex), 1.0f);
 		DrawTextCentred(
-			UCataclysmCombatOverlay::ShieldBarTextFor(ShieldHeld, ShieldTop, Absorb),
+			UCataclysmCombatOverlay::ShieldBarTextFor(ShieldHeld, ShieldTop, Absorb,
+													  UCataclysmCombatOverlay::LeechAbsorbOf(Pawn)),
 			FLinearColor::White, PlayerBarMarginPx + PlayerBarWidthPx * 0.5f,
 			Top + 2.0f, 1.0f);
+
+		// AND, WHILE THE CURSOR IS ON THE BAR, WHERE THE ABSORB COMES FROM. Issue #3035, the owner's report of
+		// 2026-12-02: "I have no idea what this +absorbed thing is ... or how i'm getting it." The cursor is read as the
+		// skill bar's pop-up reads it.
+		const APlayerController* Viewer = GetOwningPlayerController();
+		float MouseX = 0.0f;
+		float MouseY = 0.0f;
+		if (Viewer && Viewer->GetMousePosition(MouseX, MouseY)
+			&& UCataclysmCombatOverlay::IsOverBar(FVector2D(MouseX, MouseY), PlayerBarMarginPx, Top, PlayerBarWidthPx,
+												  PlayerBarHeightPx))
+		{
+			AbsorbPopup = UCataclysmCombatOverlay::AbsorbPopupLinesOf(Pawn);
+			AbsorbBarTop = Top;
+		}
 	}
 
 	// AND FERVOUR ON TOP, ONLY FOR A CHARACTER THAT CAN MOVE IT. Issue #954.
@@ -1072,6 +1095,9 @@ void ACataclysmHUD::DrawPlayerVitals()
 						PlayerBarMarginPx + PlayerBarWidthPx * 0.5f, LineTop, 1.0f);
 		LineTop += LineStep;
 	}
+
+	// AND THE ABSORB'S POP-UP, ABOVE THE SHIELD BAR, OVER EVERYTHING ELSE HERE. Issue #3035.
+	DrawPopupLinesAbove(AbsorbPopup, FVector2D(PlayerBarMarginPx, AbsorbBarTop));
 }
 
 void ACataclysmHUD::DrawOverheadBars()
