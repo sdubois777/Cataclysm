@@ -141,6 +141,61 @@ FVector2D UCataclysmPassiveTreeLayout::NameCaptionPosition(FVector2D MarkCentre,
 	return FVector2D(MarkCentre.X + MarkSize.X * 0.5 + CaptionGapPx, MarkCentre.Y);
 }
 
+FString UCataclysmPassiveTreeLayout::ChosenOptionCaption(const FString& Option, bool bActive)
+{
+	return bActive ? Option : FString::Printf(TEXT("%s (not yet active)"), *Option);
+}
+
+FString UCataclysmPassiveTreeLayout::ChosenOptionTip(const FString& Option, bool bActive)
+{
+	return bActive ? FString::Printf(TEXT("Chosen: %s."), *Option)
+				   : FString::Printf(TEXT("Chosen: %s. Not yet active: its point is not bought."), *Option);
+}
+
+FString UCataclysmPassiveTreeLayout::CapstonePurchaseQuestion(const FString& Capstone, const FString& Option)
+{
+	return FString::Printf(TEXT("Buy %s with %s?"), *Capstone, *Option);
+}
+
+FVector2D UCataclysmPassiveTreeLayout::ChosenOptionCaptionPosition(FVector2D MarkCentre, FVector2D MarkSize)
+{
+	// UNDER THE MARK, NOT BESIDE IT: beside it is where the hovered node's name goes (`NameCaptionPosition`), and the
+	// two are shown at once when the capstone is hovered.
+	return FVector2D(MarkCentre.X, MarkCentre.Y + MarkSize.Y * 0.5 + CaptionGapPx * 0.5);
+}
+
+FName UCataclysmPassiveTreeLayout::ConfirmEntry()
+{
+	return FName(TEXT(" Confirm"));
+}
+
+FName UCataclysmPassiveTreeLayout::CancelEntry()
+{
+	return FName(TEXT(" Cancel"));
+}
+
+FName UCataclysmPassiveTreeLayout::BackEntry()
+{
+	return FName(TEXT(" Back"));
+}
+
+FString UCataclysmPassiveTreeLayout::EntryLabel(FName Entry)
+{
+	if (Entry == ConfirmEntry())
+	{
+		return TEXT("Confirm");
+	}
+	if (Entry == CancelEntry())
+	{
+		return TEXT("Cancel");
+	}
+	if (Entry == BackEntry())
+	{
+		return TEXT("Back");
+	}
+	return FString();
+}
+
 float UCataclysmPassiveTreeLayout::ZoomToFit(const FCataclysmTreeExtent& Extent,
 											 FVector2D CanvasSize)
 {

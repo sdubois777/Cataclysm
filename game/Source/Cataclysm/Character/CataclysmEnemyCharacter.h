@@ -1818,6 +1818,16 @@ public:
 	bool bIsAVampireLord = false;
 
 	/**
+	 * Whether this creature rose out of a corpse under the Demon Prince floor rule. Issue #3027, the coordinating
+	 * session's ruling of 2026-12-02. It puts "Demon Prince" under the health bar, as `bIsAVampireLord` puts its name,
+	 * and its own death brings no prince (`ACataclysmDungeonGameMode::NoteDeathForDemonPrince`), as a creature risen
+	 * under Dead Rising never rolls again. A FLAG ON A CREATURE OF THE SLAIN ONE'S KIND, BECAUSE NO DEMON PRINCE
+	 * CREATURE EXISTS. Permanent, for the reason `bIsVengefulWraith` gives.
+	 */
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Cataclysm|Enemy")
+	bool bIsADemonPrince = false;
+
+	/**
 	 * Whether this creature's brain chooses the player and nothing else: no minion, gadget, decoy or thrall, and no
 	 * taunt, order or draw moves it. False for every creature but The Reaper (`ACataclysmWraithCharacter`), the owner's
 	 * ruling of 2026-11-28 (issue #2988): "ONLY target the player. Right now you can distract it by throwing out a

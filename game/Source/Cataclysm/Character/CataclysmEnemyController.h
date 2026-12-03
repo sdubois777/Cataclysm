@@ -1121,6 +1121,40 @@ private:
 	bool bReturningToCommander = false;
 
 	/**
+	 * THE LEASH'S TWO LOG LINES, issue #3024 and the owner's report of 2026-12-02 that minions stop moving after a
+	 * floor change. "Minion leash, still returning: ..." every `LeashReportSeconds` while a minion walks back, and
+	 * "Minion leash, not closing: ..." once when a returning minion gains less than `LeashNotClosingCm` on its
+	 * commander in `LeashNotClosingSeconds`. Both carry what the brain, its path follower and its crowd agent say.
+	 */
+	static constexpr float LeashReportSeconds = 2.0f;
+	static constexpr float LeashNotClosingSeconds = 5.0f;
+	static constexpr float LeashNotClosingCm = 100.0f;
+
+	/**
+	 * What the last `MoveTo` answered, read only once `bAnyMoveAsked` is true, and the world time of the last one accepted
+	 * (-1 before any). EMPTY-BRACED AND NOT `Failed`: this header sees the enum only as `AIController.h` declares it, with
+	 * no enumerators; `Navigation/PathFollowingComponent.h` defines them, and the build failed on `Failed` (window
+	 * followers-w1, 2026-12-03).
+	 */
+	EPathFollowingRequestResult::Type LastMoveResult = {};
+	bool bAnyMoveAsked = false;
+	float LastMoveAcceptedAt = -1.0f;
+
+	/** When the next "still returning" line is due, and the window the "not closing" line measures. */
+	float LeashNextReportAt = 0.0f;
+	float LeashProgressSince = 0.0f;
+	float LeashProgressFromCm = 0.0f;
+	bool bLeashNotClosingSaid = false;
+
+	/** Writes one leash line, `Lead` first, with every field the two lines carry. */
+	void ReportTheLeash(const ACataclysmCharacterBase* Driven, const AActor* Commander, float DistanceCm,
+						const TCHAR* Lead) const;
+
+	/** Starts the two lines' clocks when a minion breaks off, and writes either line when it is due. */
+	void WatchTheLeash(const ACataclysmCharacterBase* Driven, const AActor* Commander, float DistanceCm,
+					   bool bJustBrokeOff);
+
+	/**
 	 * Take the possessed body out of the crowd when the crowd did not take it in,
 	 * so it walks as every creature walked before crowds rather than not at all.
 	 * Issue #761. Called once, at the end of `OnPossess`.

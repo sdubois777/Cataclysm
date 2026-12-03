@@ -1445,19 +1445,20 @@ public:
 	 * standing in it. Enemies standing in the fog regen their health at 10%/s."
 	 * Issues #1820 and #41.
 	 *
-	 * THE FOG IS PATCHES THAT SPREAD. The first appears one cadence into the floor,
-	 * near the player but not on them; each later one touches a random patch already
-	 * there; the floor holds at most `NecroticGroundMostPatches`, and they last the
-	 * floor.
+	 * THE WHOLE FLOOR IS FOG FROM THE FLOOR'S FIRST BEAT. Issue #3026, the owner: "The entire floor should be
+	 * covered in a necrotic fog, not some random spots here and there at the start." Until then the fog was patches
+	 * that spread on a cadence, twelve at most.
 	 *
-	 * STANDING IN ANY PATCH DOES TWO THINGS TO THE PLAYER. Health restored is cut by
-	 * the row's 50 points, which add to Death's Embrace's in the same stat, and once a
-	 * second the fog burns for a share of maximum health as Death damage. THE RULE
-	 * DEALS THE BURN, NOT EACH PATCH'S SWEEP, so a player where patches overlap loses
-	 * the one figure rather than one for each patch.
+	 * SO THE PLAYER IS ALWAYS IN IT, AND IT DOES TWO THINGS TO THEM. Health restored is cut by the row's 50 points,
+	 * which add to Death's Embrace's in the same stat, and once a second, starting on the first beat, the fog burns
+	 * for a share of maximum health as Death damage.
 	 *
-	 * A CREATURE STANDING IN ANY PATCH, bosses included, regains the row's 10% of its
-	 * own maximum health a second, counted once however many patches cover it.
+	 * EVERY LIVING CREATURE ON THE PLAYER'S OTHER SIDE, bosses included, regains the row's 10% of its own maximum
+	 * health a second, EXCEPT ONE THAT CANNOT MOVE (issue #2334): a fog over the whole floor is one no player can lead
+	 * it out of, so it would heal for good a creature a floor may need dead.
+	 *
+	 * DRAWN AS LOW GROUND FOG OVER THE WHOLE FLOOR: one height-fog component the floor owns, in Death's colour from
+	 * `DT_ElementVisuals`, destroyed when the floor's rules are cleared.
 	 */
 	static const TCHAR* NecroticGroundKey;
 
@@ -1546,9 +1547,10 @@ public:
 	 * The row where a creature the PLAYER kills can bring a greater one out of its corpse.
 	 * Issues #1820 and #41.
 	 *
-	 * A KILL THE PLAYER MADE HAS `DemonPrinceChancePercent` OF BRINGING ONE, at most
-	 * `DemonPrincesPerFloor` a floor. What rises is a creature of the slain one's own kind
-	 * at `DemonPrinceRung`, standing where it died.
+	 * A KILL THE PLAYER MADE HAS `DemonPrinceChancePercent` OF BRINGING ONE, with no ceiling
+	 * a floor since 2026-12-02 (issue #3027); a prince's own death brings none. What rises is
+	 * a creature of the slain one's own kind at `DemonPrinceRung`, standing where it died,
+	 * with "Demon Prince" under its bar.
 	 *
 	 * "A DEMONIC PRINCE" NAMES NO CREATURE THIS GAME HAS. The seven kinds a floor places
 	 * are the Imp, the Hellhound, the Brute, the Abyssal Warden, the Corrupted Sentinel,
@@ -5021,48 +5023,12 @@ public:
 	static constexpr float NecroticGroundHealingLessPercent = 50.0f;
 
 	/**
-	 * What a creature standing in the fog regains a second, as a share of its own
-	 * maximum health.
+	 * What a creature in the fog regains a second, as a share of its own maximum health.
 	 *
-	 * THE ROW'S OWN FIGURE: "Enemies standing in the fog regen their health at 10%/s".
+	 * THE ROW'S OWN FIGURE: "Enemies standing in the fog regen their health at 10%/s". Since issue #3026 the fog is
+	 * the whole floor, so this reaches every creature that can move; the tests and the floor panel read it from here.
 	 */
 	static constexpr float NecroticGroundCreatureRegenPercentPerSecond = 10.0f;
-
-	/**
-	 * How long after the floor's start, and after each patch, the next patch comes.
-	 *
-	 * A JUDGEMENT, ruled under the owner's delegation of unstated figures. The row says
-	 * the fog is "spreading" and gives no rate.
-	 */
-	static constexpr float NecroticGroundSecondsBetweenPatches = 5.0f;
-
-	/**
-	 * The most patches the fog spreads to on one floor.
-	 *
-	 * A JUDGEMENT. "The dungeon floor is covered" states no extent; twelve is four times
-	 * `InfernalRainMostPatches`.
-	 */
-	static constexpr int32 NecroticGroundMostPatches = 12;
-
-	/**
-	 * How wide one patch is.
-	 *
-	 * DERIVED, not chosen: this project's settled figure for a patch on the floor.
-	 */
-	static constexpr float NecroticGroundPatchRadiusCm = InfernalRainRadiusCm;
-
-	/**
-	 * How far a new patch's centre is from the patch it spreads from: one patch-width,
-	 * so the two touch.
-	 */
-	static constexpr float NecroticGroundSpreadCm = NecroticGroundPatchRadiusCm * 2.0f;
-
-	/**
-	 * How far from the player the first patch may appear.
-	 *
-	 * DERIVED, Infernal Rain's placement: near the player, never on them.
-	 */
-	static constexpr float NecroticGroundFirstPatchWithinCm = InfernalRainFallsWithinCm;
 
 	/**
 	 * What the fog burns a player standing in it for, a second, as a share of maximum
@@ -5078,19 +5044,24 @@ public:
 	/** How often the burn lands, which is what "a second" in the figure above means. */
 	static constexpr float NecroticGroundSecondsBetweenBurns = 1.0f;
 
+	/**
+	 * How the fog is drawn: a height fog this dense at the floor, thinning by this falloff as it rises, hiding at most
+	 * this share of what lies under it.
+	 *
+	 * A JUDGEMENT FOR THE TOP-DOWN CAMERA, issue #3026: thick at a creature's feet and thin by its head, so the floor
+	 * reads as fogged while the fight on it stays readable. The engine's own default density is 0.02, a haze.
+	 */
+	static constexpr float NecroticGroundFogDensity = 2.0f;
+	static constexpr float NecroticGroundFogHeightFalloff = 2.0f;
+	static constexpr float NecroticGroundFogMostOpacity = 0.7f;
+
 	static_assert(
 		NecroticGroundHealingLessPercent > 0.0f && NecroticGroundHealingLessPercent <= 100.0f,
 		"The healing cut is a share of a hundred, and at zero the fog cuts nothing.");
 
 	static_assert(
-		NecroticGroundMostPatches > 1 && NecroticGroundSecondsBetweenPatches > 0.0f,
-		"A fog that cannot reach a second patch does not spread, and one placed on every "
-		"beat covers the floor at once.");
-
-	static_assert(
-		NecroticGroundFirstPatchWithinCm > NecroticGroundPatchRadiusCm + 1.0f,
-		"The first patch is placed past its own radius from the player, so the range it "
-		"is drawn from has to reach further than that.");
+		NecroticGroundFogDensity > 0.0f && NecroticGroundFogMostOpacity > 0.0f && NecroticGroundFogMostOpacity <= 1.0f,
+		"A fog of no density or no opacity is not drawn, and an opacity is a share of one.");
 
 	/**
 	 * How long a creature must stay alive for each stack of Ravenous Hoard.
@@ -5279,15 +5250,15 @@ public:
 	 * A JUDGEMENT, ruled under the project owner's delegation. The row says
 	 * "Occassionally" -- its own spelling -- and states no figure.
 	 *
-	 * ITS OWN NUMBER, STARTING FROM THE HOUSE FIGURE. Ten is what this library uses
-	 * wherever a row says a chance on a death or a hit: `SporeCloudsChancePercentOnDeath`,
-	 * `HellfireChancePercentOnDeath` and `HolyRepercussionsChancePercentOnHit`. Royal
-	 * Guard's fifty is not a precedent for it: that figure is stated by that row.
+	 * FIVE, A PLAY-TEST FIGURE, WITH NO CEILING A FLOOR. The coordinating session's ruling of
+	 * 2026-12-02 (issue #3027), on the owner's "Not sure why there would only be one of them
+	 * popping out but it should be more. Like the dead rising chance.": Dead Rising has no
+	 * ceiling, so neither has this, and the chance came down from the house figure of ten
+	 * so a floor of about 190 creatures sees about nine princes rather than nineteen. A
+	 * creature that rose as a prince brings none (`ACataclysmEnemyCharacter::bIsADemonPrince`),
+	 * as a creature that rose under Dead Rising never rolls again.
 	 */
-	static constexpr float DemonPrinceChancePercent = 10.0f;
-
-	/** How many may rise on one floor. A JUDGEMENT: one, so a floor cannot fill. */
-	static constexpr int32 DemonPrincesPerFloor = 1;
+	static constexpr float DemonPrinceChancePercent = 5.0f;
 
 	/**
 	 * The rung the risen creature stands at: the same ceiling the other two rules use.
@@ -5299,9 +5270,8 @@ public:
 	static constexpr int32 DemonPrinceRung = VolatileEvolutionHighestRung;
 
 	static_assert(
-		DemonPrinceChancePercent > 0.0f && DemonPrinceChancePercent <= 100.0f
-			&& DemonPrincesPerFloor > 0,
-		"A chance of nothing, or no creature allowed to rise at all, is not the row.");
+		DemonPrinceChancePercent > 0.0f && DemonPrinceChancePercent <= 100.0f,
+		"A chance of nothing is not the row.");
 
 	/**
 	 * The chance a kill the player made passes the corpse's debuffs on.
@@ -6665,12 +6635,14 @@ public:
 	static constexpr float BloodDebtCurseLessPercent = 30.0f;
 
 	/**
-	 * Infection Bloom's figures, every one a play-test value. See the key. A patch is Necrotic Ground's patch, and a
-	 * later one stands where Necrotic Ground's spread puts it.
+	 * Infection Bloom's figures, every one a play-test value. See the key. A patch is Infernal Rain's in size, the
+	 * figure this project uses for a thing at a point on the floor, and a later one stands one patch-width from one
+	 * already there, so the two touch. Until issue #3026 both were read through Necrotic Ground's patch, which that
+	 * issue removed; the figures did not change.
 	 */
 	static constexpr int32 InfectionBloomsPerFloor = 1;
-	static constexpr float InfectionBloomPatchRadiusCm = NecroticGroundPatchRadiusCm;
-	static constexpr float InfectionBloomSpreadCm = NecroticGroundSpreadCm;
+	static constexpr float InfectionBloomPatchRadiusCm = InfernalRainRadiusCm;
+	static constexpr float InfectionBloomSpreadCm = InfectionBloomPatchRadiusCm * 2.0f;
 	static constexpr float InfectionBloomSecondsBetweenPatches = 20.0f;
 	static constexpr int32 InfectionBloomMostPatches = 8;
 	static constexpr float InfectionBloomDamageMorePercent = 20.0f;
@@ -7218,13 +7190,14 @@ public:
 		"A vein that hurt nothing or never grew back, or guardians on the first vein, is not the row.");
 
 	/**
-	 * Quarantine Breach's figures, every one a play-test value. See the key. The patch is Necrotic Ground's in size
-	 * and burns what Infested Veins' toxic ground burns.
+	 * Quarantine Breach's figures, every one a play-test value. See the key. The patch is Infernal Rain's in size
+	 * (read through Necrotic Ground's patch until issue #3026 removed it; the figure did not change) and burns what
+	 * Infested Veins' toxic ground burns.
 	 */
 	static constexpr int32 QuarantineBreachPerFloor = 1;
 	static constexpr int32 QuarantineBreachHeld = 5;
 	static constexpr int32 QuarantineBreachRung = 2;
-	static constexpr float QuarantineBreachPatchRadiusCm = NecroticGroundPatchRadiusCm;
+	static constexpr float QuarantineBreachPatchRadiusCm = InfernalRainRadiusCm;
 	static constexpr float QuarantineBreachPatchPercentPerSecond = InfestedVeinsPercentPerSecond;
 
 	/**
@@ -7972,20 +7945,12 @@ public:
 	/** Whether the altar pulses this long after the floor's start or its last pulse. */
 	static bool BloodAltarPulseIsDue(float SecondsSinceLastPulse);
 
-	/**
-	 * Whether the fog spreads to another patch, this long after the floor's start or its
-	 * last patch, with this many already on the floor.
-	 *
-	 * THE CAP FIRST, so a floor at its limit does no arithmetic.
-	 */
-	static bool NecroticGroundPatchIsDue(float SecondsSinceLastPatch, int32 PatchesAlive);
-
 	/** What one burn takes from a player with this maximum health; nothing for none. */
 	static float NecroticGroundBurn(float MaximumHealth);
 
 	/**
-	 * What a creature standing in the fog regains in one beat of this many seconds, for
-	 * a creature with this maximum health. Nothing for either not positive.
+	 * What a creature in the fog regains in one beat of this many seconds, for a creature with this maximum health.
+	 * Nothing for either not positive.
 	 */
 	static float NecroticGroundRegenPerBeat(float MaximumHealth, float BeatSeconds);
 
@@ -8201,13 +8166,6 @@ public:
 
 	/** Whether a roll of 0 to 100 brings a greater creature out of a corpse. */
 	static bool DemonPrinceRises(float Roll);
-
-	/**
-	 * Whether another may rise on a floor that has already had this many.
-	 *
-	 * THE CEILING IS HERE AND NOWHERE ELSE, so there is one place it can be wrong.
-	 */
-	static bool DemonPrinceMayRise(int32 RisenSoFar);
 
 	/** Whether a roll of 0 to 100 passes the corpse's debuffs on. */
 	static bool EpidemicSpreads(float Roll);

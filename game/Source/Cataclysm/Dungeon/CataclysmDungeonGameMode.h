@@ -1763,18 +1763,12 @@ private:
 		class UCataclysmAbilitySystemComponent* AbilitySystem);
 
 	/**
-	 * Necrotic Ground: spread the fog on its cadence, and on each beat act on whoever
-	 * stands in it. Issues #1820 and #41.
+	 * Necrotic Ground: the whole floor is fog, from its first beat. Issues #1820, #41 and #3026.
 	 *
-	 * THE PLAYER IS IN THE FOG WHEN ANY PATCH COVERS THEIR LOCATION, the reading
-	 * Withered Ground makes of its patches. A CREATURE IS IN IT BY THE SAME TEST:
-	 * `UCataclysmTargeting::FindEnemiesInLine` asks the patch about each creature's
-	 * location, as `ACataclysmGroundZone::Covers` does for the player.
-	 *
-	 * THREE THINGS ON ONE BEAT: the healing cut written when it changes, through the
-	 * shared applier; the burn once a second, dealt by this rule rather than by each
-	 * patch; and a creature regeneration. Then the cadence, so a patch placed on this
-	 * beat is first stood in on the next.
+	 * FOUR THINGS ON ONE BEAT: the fog drawn if this floor has none yet; the player's healing cut written when it
+	 * changes, through the shared applier; the burn once a second, the first on this beat; and every creature that
+	 * can move regenerating. Until issue #3026 the fog was patches that spread, and only a player or a creature a
+	 * patch covered was in it.
 	 */
 	void StepNecroticGround(
 		class ACataclysmPlayerCharacter* Player,
@@ -2728,6 +2722,39 @@ public:
 	/** How far each way the guide's goal is searched for on the mesh: a whole cell, 4 m. Issue #3005, a judgement. */
 	static constexpr float DemonicGuideGoalSearchCm = 400.0f;
 
+	/**
+	 * Stands each of `Followers` on a point of its own around `Around`, on `Floor`. Issue #3024 and the owner's report
+	 * of 2026-12-02 that the minions in the corner stop moving after a floor change; ruled by the coordinating session
+	 * on 2026-12-03. Until then every follower went to one of at most eight points on a 1.5 m ring, with no check, so
+	 * thirty minions stood about four to a point with their capsules' middles coincident.
+	 *
+	 * THE CANDIDATES ARE RINGS, `FollowerRingStepCm` apart and the same distance apart along each ring, nearest first.
+	 * A follower takes the first candidate that is on a floor cell, that projects to the navigation mesh (only when the
+	 * caller says the mesh is current, `bMeshIsCurrent`), and where its own capsule touches no world geometry and no
+	 * body already standing or already placed. No two followers share a point.
+	 *
+	 * `bMeshIsCurrent` IS THE CALLER'S TO SAY, because the navigation system cannot say it in the frame a floor is
+	 * rebuilt: `BringFollowersTo` passes false, and its comment gives the engine lines. Tests pass it explicitly.
+	 *
+	 * PAST `FollowerSearchCm` THE FLOOR HAS RUN OUT OF ROOM, which is logged, and the search goes on to
+	 * `FollowerFarthestCm` for the nearest free point. Only when there is none even there is a follower stood on
+	 * `Around` itself, and that is logged too.
+	 *
+	 * Writes one line per follower placed: where, the floor under it, whether its capsule overlaps anything once every
+	 * follower stands, and whether and how far the point projects to the mesh. Answers how many were moved.
+	 */
+	static int32 PlaceFollowersAround(UWorld* World, const class ACataclysmDungeonFloor& Floor, const FVector& Around,
+									  const APawn* Leader, const TArray<APawn*>& Followers, bool bMeshIsCurrent);
+
+	/** How far apart the candidate rings are, and the candidates along each. A judgement: an Imp is 60 cm across. */
+	static constexpr float FollowerRingStepCm = 80.0f;
+
+	/** How far from the entrance the followers are expected to fit: three cells. A judgement. */
+	static constexpr float FollowerSearchCm = 1200.0f;
+
+	/** How far the search goes once the floor has run out of room within `FollowerSearchCm`. A judgement. */
+	static constexpr float FollowerFarthestCm = 4000.0f;
+
 	/** Demonic Guide, for tests: the footprints the floor's guide leaves, or null. Issue #2862. */
 	class ACataclysmGuideFootprints* DemonicGuideFootprintsOnTheFloor() const { return DemonicGuideFootprints.Get(); }
 
@@ -2815,11 +2842,10 @@ public:
 	static bool CreatureCannotMove(const AActor* Creature);
 
 	/**
-	 * Whether a Necrotic Ground patch centred at `Where` would reach a creature that never moves, by the search the
-	 * fog uses to choose whom it heals, made from `Player`'s side as the fog's is. Issue #2334: such a patch is not placed, ruled by the coordinating session
-	 * under the owner's delegation.
+	 * The fog Necrotic Ground draws over this floor, or null when the floor has none: before the row's first beat, and
+	 * on a floor without the row. Issue #3026.
 	 */
-	bool ANecroticPatchHereWouldReachACreatureThatCannotMove(const AActor* Player, const FVector& Where) const;
+	class UExponentialHeightFogComponent* NecroticGroundFogNow() const;
 
 	/** Whether a Heavenly Core stands on this floor. */
 	bool HeavenlyCoreStands() const { return HeavenlyCoreNow() != nullptr; }
@@ -5995,15 +6021,14 @@ private:
 	TWeakObjectPtr<class ACataclysmGroundZone> BloodAltarRing;
 
 	/**
-	 * Necrotic Ground's patches, the time since its last patch and since its last burn,
-	 * and the healing cut in force. Issues #1820 and #41.
+	 * Necrotic Ground's fog, the time to its next burn, and the healing cut in force. Issues #1820, #41 and #3026.
 	 *
-	 * ALL FOUR GO AT THE STAIRS, and the patches are destroyed there with every other
-	 * zone the floor's rules placed (issue #1925).
+	 * ALL THREE GO WHEN THE FLOOR'S RULES ARE CLEARED: the fog is destroyed there, so a floor without the row has
+	 * none, and the burn clock starts at nought, so the next floor's first beat burns.
 	 */
-	TArray<TWeakObjectPtr<class ACataclysmGroundZone>> NecroticGroundPatches;
-	float NecroticGroundSecondsSinceLastPatch = 0.0f;
-	float NecroticGroundSecondsSinceLastBurn = 0.0f;
+	UPROPERTY(Transient)
+	TObjectPtr<class UExponentialHeightFogComponent> NecroticGroundFog;
+	float NecroticGroundSecondsToNextBurn = 0.0f;
 	float NecroticGroundHealingLessApplied = 0.0f;
 
 	/**
@@ -6064,12 +6089,12 @@ private:
 	int32 RoyalGuardGuardsArrived = 0;
 
 	/**
-	 * Demon Prince: how many have risen on this floor, which the floor panel shows and
-	 * which is the whole of the rule's state. Issues #1820 and #41.
+	 * Demon Prince: how many have risen on this floor, which the floor panel shows. Issues
+	 * #1820 and #41.
 	 *
-	 * A COUNT AND NOT A RECORD OF CREATURES, unlike the two rules above. The ceiling is
-	 * per floor rather than per creature -- a creature that has died cannot be asked
-	 * again -- so there is nothing to remember about anybody. It goes at the stairs.
+	 * A COUNT AND NOT A RECORD OF CREATURES, unlike the two rules above. It held a ceiling
+	 * of one a floor until 2026-12-02 (issue #3027) and is now only shown; a prince is
+	 * marked on itself (`ACataclysmEnemyCharacter::bIsADemonPrince`). It goes at the stairs.
 	 */
 	int32 DemonPrincesRisen = 0;
 

@@ -790,6 +790,13 @@ public:
 	static FString SarcophagusTextFor(const AActor* Actor);
 
 	/**
+	 * "Demon Prince" under the health bar of a creature that rose under the Demon Prince floor rule, or empty. Issue
+	 * #3027, ruled 2026-12-02: the owner never noticed one, because it looked like any creature of its kind. Beside
+	 * the Vampire Lord's words, for their reason: it says what the creature is.
+	 */
+	static FString DemonPrinceTextFor(const AActor* Actor);
+
+	/**
 	 * "Portal" under the health bar of a Portal Unleashing portal, and "Abomination" under the bar of a creature
 	 * one sent, or empty. Issues #1820 and #41. Beside the floor sources' words, for their reason: it says what
 	 * the creature is.
