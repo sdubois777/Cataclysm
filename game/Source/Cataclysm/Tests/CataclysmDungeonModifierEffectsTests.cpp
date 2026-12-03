@@ -12208,8 +12208,8 @@ bool FCataclysmSameArenaZonesTest::RunTest(const FString& Parameters)
 									 GraspingTentacles, WitheredGround, FungalOvergrowth,
 									 LeechSpores, ArtilleryStrike};
 	Mode->DungeonSubType = ECataclysmDungeonSubType::Horde;
-	// AND RAVENOUS HOARD, GRAVE TIDE AND VOLATILE EVOLUTION, WHICH PLACE NO ZONE.
-	// Issues #1820 and #41.
+	// AND RAVENOUS HOARD AND VOLATILE EVOLUTION, WHICH PLACE NO ZONE, AND GRAVE TIDE, WHOSE ONLY ZONE IS THE DEATH
+	// MARK UNDER EACH RISING CREATURE (issue #3054), counted below under its own name. Issues #1820 and #41.
 	TArray<FName> Rules = ZoneRules;
 	Rules.Add(RavenousHoard);
 	Rules.Add(GraveTide);
@@ -12326,6 +12326,7 @@ bool FCataclysmSameArenaZonesTest::RunTest(const FString& Parameters)
 	int32 Tentacles = 0;
 	int32 Circles = 0;
 	int32 Mushrooms = 0;
+	int32 RiseMarks = 0;
 	int32 Plain = 0;
 	for (TActorIterator<ACataclysmGroundZone> It(World); It; ++It)
 	{
@@ -12350,6 +12351,11 @@ bool FCataclysmSameArenaZonesTest::RunTest(const FString& Parameters)
 		{
 			++Tentacles;
 		}
+		else if (It->DrawnAsType == FName(TEXT("Death"))
+				 && FMath::IsNearlyEqual(It->RadiusCm, Effects::GraveTideRiseMarkRadiusCm))
+		{
+			++RiseMarks;
+		}
 		else if (It->DrawnAsType == FName(Effects::FungalOvergrowthBoostDrawnAs))
 		{
 			++Mushrooms;
@@ -12364,9 +12370,9 @@ bool FCataclysmSameArenaZonesTest::RunTest(const FString& Parameters)
 		}
 	}
 	const FString Found = FString::Printf(
-		TEXT("%d patches, %d craters, %d wells, %d tentacles, %d circles, %d mushrooms "
-			 "and %d plain zones"),
-		Patches, Craters, Wells, Tentacles, Circles, Mushrooms, Plain);
+		TEXT("%d patches, %d craters, %d wells, %d tentacles, %d circles, %d mushrooms, "
+			 "%d rise marks and %d plain zones"),
+		Patches, Craters, Wells, Tentacles, Circles, Mushrooms, RiseMarks, Plain);
 	AddInfo(FString::Printf(TEXT("the rules placed %s"), *Found));
 	if (!TestTrue(FString::Printf(TEXT("Infernal Rain placed a patch: %s"), *Found),
 				  Patches > 0)
@@ -12382,6 +12388,8 @@ bool FCataclysmSameArenaZonesTest::RunTest(const FString& Parameters)
 					  Circles, 1)
 		|| !TestTrue(FString::Printf(TEXT("Fungal Overgrowth placed a mushroom: %s"), *Found),
 					 Mushrooms > 0)
+		|| !TestTrue(FString::Printf(TEXT("Grave Tide marked its rising creatures: %s"), *Found),
+					 RiseMarks > 0)
 		|| !TestEqual(FString::Printf(TEXT("the death left a Withered Ground patch and a "
 										   "Leech Spores cloud: %s"), *Found),
 					  Plain, 2)
