@@ -4455,7 +4455,7 @@ void ACataclysmDungeonGameMode::StepPlagueConvergence(
 		ACataclysmFloorHazardSource* Burning = ACataclysmFloorHazardSource::ForFloor(World);
 		if (Burning && Burn > 0.0f && !UCataclysmSkillEffects::IsDead(Player))
 		{
-			FCataclysmHitDelivery Delivery;
+			FCataclysmHitDelivery Delivery = UCataclysmDungeonModifierEffects::ARulesBlow();
 			Delivery.bIsDamageOverTime = true;
 			Delivery.DamageType = DungeonGameModeTypeOfRow(Effects::PlagueConvergenceKey);
 			UCataclysmSkillEffects::ApplyDirectDamage(Burning, Player, Burn, Delivery);
@@ -5306,7 +5306,7 @@ void ACataclysmDungeonGameMode::StepWingsOfTheHost(ACataclysmPlayerCharacter* Pl
 			return;
 		}
 		ACataclysmFloorHazardSource* Source = ACataclysmFloorHazardSource::ForFloor(World);
-		FCataclysmHitDelivery Delivery;
+		FCataclysmHitDelivery Delivery = UCataclysmDungeonModifierEffects::ARulesBlow();
 		Delivery.bIsArea = true;
 		Delivery.DamageType = DungeonGameModeTypeOfRow(Effects::WingsOfTheHostKey);
 
@@ -7932,7 +7932,7 @@ void ACataclysmDungeonGameMode::StepDemonicGuide(
 			const float Drain = MaximumHealth * Effects::DemonicGuideStrayHealthPercentPerSecond / 100.0f;
 			if (Source && Drain > 0.0f && !UCataclysmSkillEffects::IsDead(Player))
 			{
-				FCataclysmHitDelivery Delivery;
+				FCataclysmHitDelivery Delivery = UCataclysmDungeonModifierEffects::ARulesBlow();
 				Delivery.bIsDamageOverTime = true;
 				Delivery.DamageType = DungeonGameModeTypeOfRow(Effects::DemonicGuideKey);
 				const float HealthBefore = AbilitySystem->GetNumericAttribute(HealthAttribute);
@@ -8036,7 +8036,7 @@ void ACataclysmDungeonGameMode::StepRawSewage(
 				* Effects::RawSewagePercentPerSecond(RawSewageStacks) / 100.0f;
 			if (Source && Burn > 0.0f && !UCataclysmSkillEffects::IsDead(Player))
 			{
-				FCataclysmHitDelivery Delivery;
+				FCataclysmHitDelivery Delivery = UCataclysmDungeonModifierEffects::ARulesBlow();
 				Delivery.bIsDamageOverTime = true;
 				Delivery.DamageType = Type;
 				UCataclysmSkillEffects::ApplyDirectDamage(Source, Player, Burn, Delivery);
@@ -10428,7 +10428,7 @@ void ACataclysmDungeonGameMode::StepSwarmOfLocusts(
 					Effects::SwarmOfLocustsBurn(AbilitySystem->GetNumericAttribute(Vital::GetMaxHealthAttribute()));
 				if (Source && Burn > 0.0f && Swarm->Covers(Feet) && !bSheltered && !UCataclysmSkillEffects::IsDead(Player))
 				{
-					FCataclysmHitDelivery Delivery;
+					FCataclysmHitDelivery Delivery = UCataclysmDungeonModifierEffects::ARulesBlow();
 					Delivery.bIsArea = true;
 					Delivery.bIsDamageOverTime = true;
 					Delivery.DamageType = DungeonGameModeTypeOfRow(Effects::SwarmOfLocustsKey);
@@ -10929,7 +10929,7 @@ void ACataclysmDungeonGameMode::StepInfestedHoard(
 			ACataclysmFloorHazardSource* Source = ACataclysmFloorHazardSource::ForFloor(World);
 			if (Source && Drain > 0.0f && !UCataclysmSkillEffects::IsDead(Player))
 			{
-				FCataclysmHitDelivery Delivery;
+				FCataclysmHitDelivery Delivery = UCataclysmDungeonModifierEffects::ARulesBlow();
 				Delivery.bIsDamageOverTime = true;
 				Delivery.DamageType = DungeonGameModeTypeOfRow(Effects::InfestedHoardKey);
 				UCataclysmSkillEffects::ApplyDirectDamage(Source, Player, Drain, Delivery);
@@ -11519,7 +11519,7 @@ void ACataclysmDungeonGameMode::StepFunerealProcession(
 				Effects::FunerealProcessionBurn(AbilitySystem->GetNumericAttribute(Vital::GetMaxHealthAttribute()));
 			if (Source && Burn > 0.0f && Line->Covers(Feet) && !UCataclysmSkillEffects::IsDead(Player))
 			{
-				FCataclysmHitDelivery Delivery;
+				FCataclysmHitDelivery Delivery = UCataclysmDungeonModifierEffects::ARulesBlow();
 				Delivery.bIsArea = true;
 				Delivery.bIsDamageOverTime = true;
 				Delivery.DamageType = DungeonGameModeTypeOfRow(Effects::FunerealProcessionKey);
@@ -13182,7 +13182,7 @@ void ACataclysmDungeonGameMode::StepInfestedVeins(
 		const float Burn = Effects::InfestedVeinsBurn(AbilitySystem->GetNumericAttribute(Vital::GetMaxHealthAttribute()));
 		if (bInTheToxicGround && Source && Burn > 0.0f)
 		{
-			FCataclysmHitDelivery Delivery;
+			FCataclysmHitDelivery Delivery = UCataclysmDungeonModifierEffects::ARulesBlow();
 			Delivery.bIsArea = true;
 			Delivery.bIsDamageOverTime = true;
 			Delivery.DamageType = Type;
@@ -15327,7 +15327,7 @@ void ACataclysmDungeonGameMode::StepBloodPrice(ACataclysmPlayerCharacter* Player
 				* Effects::BloodPricePercentPerSecond(BloodPriceStacks) / 100.0f;
 			if (Source && Bleed > 0.0f && !UCataclysmSkillEffects::IsDead(Player))
 			{
-				FCataclysmHitDelivery Delivery;
+				FCataclysmHitDelivery Delivery = UCataclysmDungeonModifierEffects::ARulesBlow();
 				Delivery.bIsDamageOverTime = true;
 				Delivery.DamageType = DungeonGameModeTypeOfRow(Effects::BloodPriceKey);
 				UCataclysmSkillEffects::ApplyDirectDamage(Source, Player, Bleed, Delivery);
@@ -16174,11 +16174,11 @@ bool ACataclysmDungeonGameMode::MakeTheEchoChamberCopy()
 	{
 		const float MaximumHealth =
 			AbilitySystem->GetNumericAttribute(UCataclysmVitalAttributeSet::GetMaxHealthAttribute());
-		FCataclysmHitDelivery Delivery;
+		// A FLOOR RULE'S BLOW, SO NOTHING OF THE PLAYER'S OWN: no critical strike, leech or retaliation as before, and
+		// since issue #3048 no weapon sub-type and no armour penetration of the player's either. See
+		// `UCataclysmDungeonModifierEffects::ARulesBlow`.
+		FCataclysmHitDelivery Delivery = UCataclysmDungeonModifierEffects::ARulesBlow();
 		Delivery.bIsArea = true;
-		Delivery.bCannotCriticallyStrike = true;
-		Delivery.bCannotLeech = true;
-		Delivery.bCannotBeRetaliatedAgainst = true;
 		if (UCataclysmSkillEffects::ApplyDirectDamage(
 				Player, Player, MaximumHealth * Effects::EchoChamberSelfHitShareOfMaximumHealthPercent / 100.0f,
 				Delivery))
@@ -20577,7 +20577,7 @@ void ACataclysmDungeonGameMode::StepEdictOfVigil(
 		// a cost, ruled 2026-10-23. Typed by its row, since the source carries no type (issue #1924).
 		if (ACataclysmFloorHazardSource* Source = ACataclysmFloorHazardSource::ForFloor(World))
 		{
-			FCataclysmHitDelivery Delivery;
+			FCataclysmHitDelivery Delivery = UCataclysmDungeonModifierEffects::ARulesBlow();
 			Delivery.bIsArea = true;
 			Delivery.DamageType = DungeonGameModeTypeOfRow(Effects::EdictOfVigilKey);
 			const FVector Where = Mark->GetActorLocation();
@@ -20822,7 +20822,7 @@ void ACataclysmDungeonGameMode::StepArtilleryStrike(
 		// blow: it cannot be evaded, which is what `bIsArea` says, and an energy
 		// shield should absorb it exactly as it absorbs any other blow, which is
 		// what leaving `bIsDamageOverTime` false says.
-		FCataclysmHitDelivery Delivery;
+		FCataclysmHitDelivery Delivery = UCataclysmDungeonModifierEffects::ARulesBlow();
 		Delivery.bIsArea = true;
 		// AND TYPED BY THE ROW, since the source carries no type. Issue #1924.
 		Delivery.DamageType = DungeonGameModeTypeOfRow(Effects::ArtilleryStrikeKey);
@@ -22042,7 +22042,7 @@ void ACataclysmDungeonGameMode::StepJudgmentZones(
 			break;
 		}
 
-		FCataclysmHitDelivery Delivery;
+		FCataclysmHitDelivery Delivery = UCataclysmDungeonModifierEffects::ARulesBlow();
 		Delivery.bIsArea = true;
 		Delivery.DamageType = FName(*Row->CataclysmType);
 		UCataclysmSkillEffects::ApplyDirectDamage(Source, Player, Damage, Delivery);
@@ -24977,7 +24977,7 @@ void ACataclysmDungeonGameMode::NoteHitForContagiousTouch(const FCataclysmHitNot
 	// FROM THE FLOOR'S HAZARD SOURCE, SO IT IS NEVER HEARD AS THE PLAYER'S OWN HIT and cannot feed itself. TYPED AS THE
 	// ROW, as Raw Sewage's burn is (`DungeonGameModeTypeOfRow(Effects::RawSewageKey)` in `StepRawSewage`). AN AREA
 	// BLOW, so it cannot be evaded, as Brand of the Aggressor's nova is; not damage over time, so a shield meets it.
-	FCataclysmHitDelivery Delivery;
+	FCataclysmHitDelivery Delivery = UCataclysmDungeonModifierEffects::ARulesBlow();
 	Delivery.bIsArea = true;
 	Delivery.DamageType = DungeonGameModeTypeOfRow(Effects::ContagiousTouchKey);
 	UCataclysmSkillEffects::ApplyDirectDamage(Source, Player, Retaliation, Delivery);
@@ -25073,19 +25073,17 @@ void ACataclysmDungeonGameMode::NoteHitForBrandOfTheAggressor(
 	// is what "you erupt" describes; leaving `bIsDamageOverTime` false lets an
 	// energy shield absorb it as it absorbs any other blow. The same two choices
 	// `StepArtilleryStrike` and `NoteDeathForHellfire` make.
-	FCataclysmHitDelivery Delivery;
+	//
+	// AND NOT A BLOW THE PLAYER AIMED, SO NONE OF WHAT A BLOW IN THE PLAYER'S NAME READS OFF THE PLAYER: a floor rule's
+	// blow (`UCataclysmDungeonModifierEffects::ARulesBlow`, issue #3048). Issue #3017, ruled by the coordinating session
+	// on 2026-12-02, gave this nova the first four of its flags, those `UCataclysmSkillEffects::ExplodeForOverkill` sets.
+	// The player is this blow's instigator, so without them it rolled the PLAYER'S OWN critical strike against the
+	// player -- the design session found every tier 1 Demonic death in the owner's play logs of 2026-12-02 was this
+	// nova, among them "the killing blow: 4136 from itself ... critical" -- provoked the player's own retaliation, which
+	// is paid to the blow's causer and so to the player again, gave the player leech from damage done to themselves,
+	// and carried the player's weapon sub-type. #3048 added the player's own armour penetration to that list.
+	FCataclysmHitDelivery Delivery = UCataclysmDungeonModifierEffects::ARulesBlow();
 	Delivery.bIsArea = true;
-	// AND NOT A BLOW THE PLAYER AIMED, SO NONE OF WHAT A BLOW IN THE PLAYER'S NAME READS OFF THE PLAYER. Issue #3017,
-	// ruled by the coordinating session on 2026-12-02: the four flags `UCataclysmSkillEffects::ExplodeForOverkill`
-	// sets. The player is this blow's instigator, so without them it rolled the PLAYER'S OWN critical strike against
-	// the player -- the design session found every tier 1 Demonic death in the owner's play logs of 2026-12-02 was
-	// this nova, among them "the killing blow: 4136 from itself ... critical" -- provoked the player's own retaliation, which is paid to the
-	// blow's causer and so to the player again, gave the player leech from damage done to themselves, and carried
-	// the player's weapon sub-type.
-	Delivery.bCannotCriticallyStrike = true;
-	Delivery.bCannotBeRetaliatedAgainst = true;
-	Delivery.bCannotLeech = true;
-	Delivery.bCarriesNoWeaponSubType = true;
 
 	// THE PLAYER FIRST AND SEPARATELY, because the ally search below excludes the
 	// actor it is asked on behalf of -- its shared gather step drops
@@ -25352,7 +25350,10 @@ void ACataclysmDungeonGameMode::NoteHitForHolyRepercussions(
 		World, Creature, Creature->GetActorLocation(),
 		Effects::HolyRepercussionsBurstRadiusCm);
 
-	FCataclysmHitDelivery Delivery;
+	// A FLOOR RULE'S BLOW, THOUGH THE CREATURE IS ITS INSTIGATOR: it does not roll the creature's critical strike, the
+	// creature leeches nothing from it, and the player's retaliation does not answer it. Issue #3048. Until then only
+	// `bIsArea` was set. See `UCataclysmDungeonModifierEffects::ARulesBlow`.
+	FCataclysmHitDelivery Delivery = UCataclysmDungeonModifierEffects::ARulesBlow();
 	Delivery.bIsArea = true;
 	for (AActor* Target : Caught)
 	{
@@ -25619,7 +25620,7 @@ void ACataclysmDungeonGameMode::NoteDeathForHellfire(
 	// leaving `bIsDamageOverTime` false says an energy shield absorbs it as it
 	// absorbs any other blow. `StepArtilleryStrike` makes the same two choices
 	// for the same reason.
-	FCataclysmHitDelivery Delivery;
+	FCataclysmHitDelivery Delivery = UCataclysmDungeonModifierEffects::ARulesBlow();
 	Delivery.bIsArea = true;
 	// AND TYPED BY THE ROW, since the source carries no type. Issue #1924.
 	Delivery.DamageType = DungeonGameModeTypeOfRow(Effects::HellfireKey);
@@ -25899,7 +25900,7 @@ void ACataclysmDungeonGameMode::StepBloodAltar(
 
 	// DEMONIC, CARRIED BY THE BLOW. The source is shared by every rule on the floor
 	// and holds no type, so the pulse carries its own row's. Issue #1924.
-	FCataclysmHitDelivery Delivery;
+	FCataclysmHitDelivery Delivery = UCataclysmDungeonModifierEffects::ARulesBlow();
 	Delivery.bIsArea = true;
 	Delivery.DamageType = FName(*Row->CataclysmType);
 	const float HealthBefore = AbilitySystem->GetNumericAttribute(HealthAttribute);
@@ -25978,7 +25979,7 @@ void ACataclysmDungeonGameMode::StepNecroticGround(
 		ACataclysmFloorHazardSource* Burning = ACataclysmFloorHazardSource::ForFloor(World);
 		if (Burning && Burn > 0.0f)
 		{
-			FCataclysmHitDelivery Delivery;
+			FCataclysmHitDelivery Delivery = UCataclysmDungeonModifierEffects::ARulesBlow();
 			Delivery.bIsArea = true;
 			Delivery.bIsDamageOverTime = true;
 			Delivery.DamageType = Type;

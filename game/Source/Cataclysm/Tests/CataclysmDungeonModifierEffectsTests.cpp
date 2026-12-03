@@ -52581,11 +52581,10 @@ namespace CataclysmDungeonModifierEffectsTest
 		Player.AbilitySystem->SetNumericAttributeBase(Health,
 			Player.Read(UCataclysmVitalAttributeSet::GetMaxHealthAttribute()));
 		const float Before = Player.Read(Health);
-		FCataclysmHitDelivery Delivery;
+		// THE FLOOR RULE'S BLOW, AS THE COPY'S SELF HIT IS SINCE ISSUE #3048. Until then this set the three flags the
+		// copy set by hand.
+		FCataclysmHitDelivery Delivery = UCataclysmDungeonModifierEffects::ARulesBlow();
 		Delivery.bIsArea = true;
-		Delivery.bCannotCriticallyStrike = true;
-		Delivery.bCannotLeech = true;
-		Delivery.bCannotBeRetaliatedAgainst = true;
 		UCataclysmSkillEffects::ApplyDirectDamage(Player.Character, Player.Character, Damage, Delivery);
 		return Before - Player.Read(Health);
 	}
@@ -69694,6 +69693,537 @@ bool FCataclysmPartsBuildTest::RunTest(const FString& Parameters)
 	PartsGiveSouls(Mode, Holder, 5);
 	TestEqual(TEXT("five souls replace three on the build, not add to them: 40 x 1.5"), PartsDamageOf(Holder),
 			  Build * PartsSoulsMore(5), 0.01f);
+	return true;
+}
+
+// ---------------------------------------------------------------------------
+// A floor rule's blow carries nothing of the character it is dealt in the name of. Issue #3048
+// ---------------------------------------------------------------------------
+
+/**
+ * The floor rule's blow states all eight exclusions, and an ordinary delivery states none of them, so each line below
+ * reads a flag the helper set and not a default. Issue #3048, ruled 2026-12-03: "a floor rule's blow carries only what
+ * its row states, and nothing of the character it is dealt in the name of". It states neither area nor damage over
+ * time, which each caller sets for its own blow.
+ *
+ * WHAT FAILS ON THE CODE BEFORE ISSUE #3048, by reading: the helper did not exist, so this does not compile. A helper
+ * that leaves out one flag fails that flag's line.
+ */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmARulesBlowCarriesNothingOfItsDealerTest,
+	"Cataclysm.DungeonModifierEffects.AFloorRulesBlowCarriesNothingOfItsDealer",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmARulesBlowCarriesNothingOfItsDealerTest::RunTest(const FString& Parameters)
+{
+	struct FFlag
+	{
+		const TCHAR* Name;
+		bool FCataclysmHitDelivery::* Member;
+	};
+	const FFlag Flags[] = {
+		{TEXT("bCannotCriticallyStrike"), &FCataclysmHitDelivery::bCannotCriticallyStrike},
+		{TEXT("bCannotBeRetaliatedAgainst"), &FCataclysmHitDelivery::bCannotBeRetaliatedAgainst},
+		{TEXT("bCannotLeech"), &FCataclysmHitDelivery::bCannotLeech},
+		{TEXT("bCarriesNoWeaponSubType"), &FCataclysmHitDelivery::bCarriesNoWeaponSubType},
+		{TEXT("bCannotPenetrate"), &FCataclysmHitDelivery::bCannotPenetrate},
+		{TEXT("bCarriesNoAilmentChance"), &FCataclysmHitDelivery::bCarriesNoAilmentChance},
+		{TEXT("bCarriesNoTargetDistance"), &FCataclysmHitDelivery::bCarriesNoTargetDistance},
+		{TEXT("bCarriesNoTargetState"), &FCataclysmHitDelivery::bCarriesNoTargetState},
+	};
+
+	const FCataclysmHitDelivery Ordinary;
+	const FCataclysmHitDelivery Rules = UCataclysmDungeonModifierEffects::ARulesBlow();
+	for (const FFlag& Flag : Flags)
+	{
+		TestFalse(FString::Printf(TEXT("CONTROL: an ordinary delivery does not state %s"), Flag.Name),
+				  Ordinary.*(Flag.Member));
+		TestTrue(FString::Printf(TEXT("a floor rule's blow states %s"), Flag.Name), Rules.*(Flag.Member));
+	}
+	TestFalse(TEXT("and it is not an area blow until its caller says so"), Rules.bIsArea);
+	TestFalse(TEXT("nor damage over time"), Rules.bIsDamageOverTime);
+	return true;
+}
+
+/**
+ * A creature that critically strikes with every blow and leeches answers the player's blow with Holy Repercussions'
+ * burst, and the burst is not a critical strike, starts no leech payment for the creature, and provokes none of the
+ * player's retaliation. THE CONTROLS: the same creature's own blow on the same player, with the rule's roll refusing,
+ * is a critical strike, starts one payment and is retaliated against.
+ *
+ * WHAT FAILS ON THE CODE BEFORE ISSUE #3048, by reading: all three lines. The burst set only `bIsArea`, so it read the
+ * creature's critical strike chance, passed what it took to the creature's leech, and the player's retaliation paid the
+ * effect's causer, the creature. That returned blow is the player's blow on a creature, which the rule answers again.
+ * The player keeps their default health here, so that chain ends within a few bursts when it runs.
+ */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmHolyBurstCarriesNothingOfTheCreatureTest,
+	"Cataclysm.DungeonModifierEffects.AHolyRepercussionsBurstCarriesNothingOfTheCreatureThatAnswers",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmHolyBurstCarriesNothingOfTheCreatureTest::RunTest(const FString& Parameters)
+{
+	using namespace CataclysmDungeonModifierEffectsTest;
+	using Combat = UCataclysmCombatAttributeSet;
+
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a test world was created"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+	// AFTER THE WORLD, which sets the roll to 100 as it is made and would replace a pin made before it.
+	const CataclysmTestWorld::FScopedCritRoll AnyChanceCrits(0.0f);
+
+	ACataclysmDungeonGameMode* Mode = World->SpawnActor<ACataclysmDungeonGameMode>();
+	const FPossessedPlayer Player(World);
+	if (!TestNotNull(TEXT("the dungeon game mode spawned"), Mode)
+		|| !TestTrue(TEXT("a possessed player with an ability system"), Player.IsUsable()))
+	{
+		return false;
+	}
+	Mode->StartPlay();
+	UCataclysmCombatEvents* Events = UCataclysmCombatEvents::In(World);
+	ACataclysmEnemyCharacter* Creature = SpawnCreatureWithHealth(
+		World, Player.Character->GetActorLocation() + FVector(150.0f, 0.0f, 0.0f), 10'000'000.0f);
+	if (!TestNotNull(TEXT("the world announces blows"), Events) || !TestNotNull(TEXT("a creature to hit"), Creature))
+	{
+		return false;
+	}
+	Creature->SetAttackDamage(40.0f);
+	UCataclysmAbilitySystemComponent* Theirs =
+		Cast<UCataclysmAbilitySystemComponent>(Creature->GetAbilitySystemComponent());
+	if (!TestNotNull(TEXT("set-up: the creature has this project's ability system, which keeps leech payments"), Theirs))
+	{
+		return false;
+	}
+
+	Mode->DungeonModifiers = {HolyRepercussions};
+	Mode->FloorNumber = 1;
+	if (!TestNotNull(TEXT("the floor was built"), Mode->BuildFloor()))
+	{
+		return false;
+	}
+
+	// AFTER THE FLOOR IS BUILT, so nothing the floor writes replaces them.
+	Theirs->SetNumericAttributeBase(Combat::GetCritChanceAttribute(), 100.0f);
+	Theirs->SetNumericAttributeBase(UCataclysmVitalAttributeSet::GetLifeLeechAttribute(), 10.0f);
+	Player.AbilitySystem->SetNumericAttributeBase(Combat::GetRetaliationAttribute(), 50.0f);
+
+	ACataclysmPlayerCharacter* const Struck = Player.Character;
+	int32 CreatureBlows = 0;
+	int32 CreatureCriticals = 0;
+	int32 Returned = 0;
+	const FDelegateHandle Heard = Events->OnHit.AddLambda(
+		[Struck, Creature, &CreatureBlows, &CreatureCriticals, &Returned](const FCataclysmHitNotice& Notice)
+		{
+			if (Notice.bRetaliation && Notice.Attacker == Struck)
+			{
+				++Returned;
+			}
+			else if (Notice.Attacker == Creature && Notice.Target == Struck)
+			{
+				++CreatureBlows;
+				CreatureCriticals += Notice.bCritical ? 1 : 0;
+			}
+		});
+	ON_SCOPE_EXIT { Events->OnHit.Remove(Heard); };
+
+	// THE CONTROL FIRST, with the rule's roll refusing, so the blow the player returns onto the creature sets off no
+	// burst of its own.
+	int32 ControlPayments = 0;
+	{
+		FScopedConsoleString Roll(TEXT("Cataclysm.HolyRepercussionsRoll"), TEXT("100"));
+		const int32 PaymentsBefore = Theirs->GetLeechPayments().Num();
+		if (!TestNotNull(TEXT("set-up: the rule's roll can be pinned"), Roll.Variable)
+			|| !TestTrue(TEXT("set-up: the creature's own blow on the player landed"),
+						 UCataclysmSkillEffects::ApplyHit(Creature, Struck, 5.0f) > 0.0f))
+		{
+			return false;
+		}
+		ControlPayments = Theirs->GetLeechPayments().Num() - PaymentsBefore;
+	}
+	const int32 ControlBlows = CreatureBlows;
+	const int32 ControlCriticals = CreatureCriticals;
+	const int32 ControlReturned = Returned;
+	CreatureBlows = 0;
+	CreatureCriticals = 0;
+	Returned = 0;
+
+	// NOW EVERY BLOW OF THE PLAYER'S IS ANSWERED.
+	FScopedConsoleString Roll(TEXT("Cataclysm.HolyRepercussionsRoll"), TEXT("0"));
+	const int32 PaymentsBefore = Theirs->GetLeechPayments().Num();
+	if (!TestTrue(TEXT("set-up: the player's blow on the creature landed"),
+				  UCataclysmSkillEffects::ApplyHit(Struck, Creature, 50.0f) > 0.0f))
+	{
+		return false;
+	}
+	const int32 BurstPayments = Theirs->GetLeechPayments().Num() - PaymentsBefore;
+
+	AddInfo(FString::Printf(TEXT("HOLY BURST: control blow(s) %d, critical %d, leech payments %d, returned %d; burst "
+								 "blow(s) %d, critical %d, leech payments %d, returned %d"),
+							ControlBlows, ControlCriticals, ControlPayments, ControlReturned, CreatureBlows,
+							CreatureCriticals, BurstPayments, Returned));
+
+	TestEqual(TEXT("CONTROL: the creature's own blow struck the player once"), ControlBlows, 1);
+	TestEqual(TEXT("CONTROL: and was a critical strike"), ControlCriticals, 1);
+	TestEqual(TEXT("CONTROL: and started one leech payment for the creature"), ControlPayments, 1);
+	TestTrue(TEXT("CONTROL: and was retaliated against"), ControlReturned > 0);
+	if (!TestEqual(TEXT("set-up: the burst struck the player once"), CreatureBlows, 1))
+	{
+		return false;
+	}
+	TestEqual(TEXT("the burst is not a critical strike"), CreatureCriticals, 0);
+	TestEqual(TEXT("it starts no leech payment for the creature"), BurstPayments, 0);
+	TestEqual(TEXT("and it provokes no retaliation"), Returned, 0);
+	return true;
+}
+
+/**
+ * Issue #3048. The Echo Chamber copy's self hit takes the same health from a player with 100% armour penetration as from
+ * one with none, against 2,000 armour. THE CONTROL: the same share dealt by the player to themselves with the delivery
+ * the copy carried before #3048 takes more with the penetration than without it, so the player's penetration is live on
+ * a blow that may penetrate.
+ *
+ * WHAT FAILS ON THE CODE BEFORE ISSUE #3048, by reading: "the copy takes the same with the player's penetration as
+ * without it". The copy carried no `bCannotPenetrate`, so it ignored the player's armour as the control does.
+ */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmEchoChamberSelfHitIgnoresThePlayersPenetrationTest,
+	"Cataclysm.DungeonModifierEffects.EchoChamberSelfHitDoesNotCarryThePlayersArmourPenetration",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmEchoChamberSelfHitIgnoresThePlayersPenetrationTest::RunTest(const FString& Parameters)
+{
+	using namespace CataclysmDungeonModifierEffectsTest;
+	using Effects = UCataclysmDungeonModifierEffects;
+	using Combat = UCataclysmCombatAttributeSet;
+	using Vital = UCataclysmVitalAttributeSet;
+
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a test world was created"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+	const CataclysmTestWorld::FScopedCritRoll NeverCritical(100.0f);
+	const FEchoChamberRollPinned NeverBlocks(TEXT("Cataclysm.BlockRoll"), 100.0f);
+
+	const FPossessedPlayer Player(World);
+	ACataclysmDungeonGameMode* Mode = AnObstacleFloor(*this, World, Player, {EchoChamberRow});
+	if (!Mode)
+	{
+		return false;
+	}
+	const TArray<FCataclysmWeaponSkill> Demonic = EverySkillOf(TEXT("Demonic"));
+	const FCataclysmWeaponSkill* Strike = AStrikeEchoChamberCopies(Demonic, 200.0f);
+	FEchoChamberAnglePinned Pinned(0.0f);
+	if (!TestNotNull(TEXT("set-up: a copied strike with a radius of two metres or more"), Strike)
+		|| !TestNotNull(TEXT("set-up: the angle can be pinned"), Pinned.Variable)
+		|| !TestNotNull(TEXT("set-up: the block roll can be pinned"), NeverBlocks.Variable))
+	{
+		return false;
+	}
+
+	constexpr float Maximum = 1000.0f;
+	constexpr float Armour = 2000.0f;
+	// NO STAT LINE BUT THE PLAIN ATTACK DAMAGE ONE, so armour and penetration are read from the attributes written below.
+	// A recorded line is asked in place of its attribute.
+	GiveThePlayerAttackDamageRows(Player, {});
+	Player.AbilitySystem->SetNumericAttributeBase(Vital::GetMaxHealthAttribute(), Maximum);
+	Player.AbilitySystem->SetNumericAttributeBase(Combat::GetArmorAttribute(), Armour);
+	const float Share = Maximum * Effects::EchoChamberSelfHitShareOfMaximumHealthPercent / 100.0f;
+
+	// THE DELIVERY THE COPY CARRIED BEFORE #3048: no critical strike, leech or retaliation, and nothing else.
+	const auto HealthAnOrdinarySelfHitTakes = [&Player, Share]()
+	{
+		const FGameplayAttribute Health = Vital::GetHealthAttribute();
+		Player.AbilitySystem->SetNumericAttributeBase(Vital::GetEnergyShieldAttribute(), 0.0f);
+		Player.AbilitySystem->SetNumericAttributeBase(Health, Player.Read(Vital::GetMaxHealthAttribute()));
+		const float Before = Player.Read(Health);
+		FCataclysmHitDelivery Delivery;
+		Delivery.bIsArea = true;
+		Delivery.bCannotCriticallyStrike = true;
+		Delivery.bCannotLeech = true;
+		Delivery.bCannotBeRetaliatedAgainst = true;
+		UCataclysmSkillEffects::ApplyDirectDamage(Player.Character, Player.Character, Share, Delivery);
+		return Before - Player.Read(Health);
+	};
+	const FGameplayAttribute Penetration = Combat::GetArmorPenetrationAttribute();
+
+	Player.AbilitySystem->SetNumericAttributeBase(Penetration, 0.0f);
+	const float OrdinaryWithout = HealthAnOrdinarySelfHitTakes();
+	const float CopyWithout = HealthAnEchoChamberCopyTakes(Mode, Player, *Strike);
+	Player.AbilitySystem->SetNumericAttributeBase(Penetration, 100.0f);
+	const float OrdinaryWith = HealthAnOrdinarySelfHitTakes();
+	const float CopyWith = HealthAnEchoChamberCopyTakes(Mode, Player, *Strike);
+	// READ BACK AFTER THE LAST COPY, AS THE DAMAGE CALCULATION ASKS THEM, so a refresh during a copy that put either back,
+	// on the attribute or as a stat line, is named here and does not read as a copy that carried no penetration.
+	const float ArmourAfter = Player.AbilitySystem->StatForSkill(
+		FName(TEXT("armor")), FGameplayTagContainer(), Player.Read(Combat::GetArmorAttribute()));
+	const float PenetrationAfter = Player.AbilitySystem->StatForSkill(
+		FName(TEXT("armor_penetration")), FGameplayTagContainer(), Player.Read(Penetration));
+
+	AddInfo(FString::Printf(TEXT("ECHO SELF HIT AND PENETRATION: share %.2f against %.0f armour; the ordinary self hit took "
+								 "%.2f without penetration and %.2f with 100%%; the copy took %.2f and %.2f"),
+							Share, Armour, OrdinaryWithout, OrdinaryWith, CopyWithout, CopyWith));
+
+	if (!TestEqual(TEXT("set-up: the player's armour is still as written after the copies"), ArmourAfter, Armour, 0.01f)
+		|| !TestEqual(TEXT("set-up: and so is their penetration"), PenetrationAfter, 100.0f, 0.01f)
+		|| !TestTrue(TEXT("set-up: both copies hit the player"), CopyWithout > 0.0f && CopyWith > 0.0f))
+	{
+		return false;
+	}
+	TestTrue(FString::Printf(TEXT("CONTROL: the ordinary self hit takes more with the penetration: %.2f against %.2f"),
+							 OrdinaryWith, OrdinaryWithout),
+			 OrdinaryWith > OrdinaryWithout * 1.05f);
+	TestEqual(TEXT("the copy takes the same with the player's penetration as without it"), CopyWith, CopyWithout,
+			  CopyWithout * 0.005f);
+	return true;
+}
+
+namespace CataclysmDungeonModifierEffectsTest
+{
+	/** Issue #3048. Every blow the player returns for a blow taken, counted from when this is made until it goes. */
+	struct FReturnedBlowsCounted
+	{
+		UCataclysmCombatEvents* Events = nullptr;
+		const AActor* Player = nullptr;
+		FDelegateHandle Heard;
+		int32 Returned = 0;
+
+		FReturnedBlowsCounted(UWorld* World, const AActor* InPlayer)
+			: Events(UCataclysmCombatEvents::In(World)), Player(InPlayer)
+		{
+			if (Events)
+			{
+				Heard = Events->OnHit.AddLambda([this](const FCataclysmHitNotice& Notice)
+				{
+					if (Notice.bRetaliation && Notice.Attacker == Player)
+					{
+						++Returned;
+					}
+				});
+			}
+		}
+
+		~FReturnedBlowsCounted()
+		{
+			if (Events)
+			{
+				Events->OnHit.Remove(Heard);
+			}
+		}
+
+		FReturnedBlowsCounted(const FReturnedBlowsCounted&) = delete;
+		FReturnedBlowsCounted& operator=(const FReturnedBlowsCounted&) = delete;
+	};
+
+	/**
+	 * Retaliation for the player that also reaches everyone within thirty metres, and a creature standing two metres from
+	 * them for it to reach. Retaliation pays the attacker first, and a floor rule's hazard source has no health on which
+	 * a returned blow could be announced; this creature does. Null when it did not spawn.
+	 */
+	ACataclysmEnemyCharacter* GiveThePlayerRetaliationAndAWitness(UWorld* World, const FPossessedPlayer& Player)
+	{
+		Player.AbilitySystem->SetNumericAttributeBase(UCataclysmCombatAttributeSet::GetRetaliationAttribute(), 50.0f);
+		Player.AbilitySystem->SetNumericAttributeBase(
+			UCataclysmCombatAttributeSet::GetRetaliationRadiusMetresAttribute(), 30.0f);
+		return SpawnCreatureWithHealth(
+			World, Player.Character->GetActorLocation() + FVector(0.0f, 200.0f, 0.0f), 10'000'000.0f);
+	}
+
+	/**
+	 * THE CONTROL, READ AFTER THE BLOW IT CONTROLS: how many blows the player returns for a creature's blow on them. After
+	 * and not before, so beats that put the player's retaliation back would fail it and not pass a line that reads
+	 * "nothing was returned". -1 when the blow did not land.
+	 */
+	int32 ReturnedForACreaturesBlow(FAutomationTestBase& Test, UWorld* World, const FPossessedPlayer& Player,
+									const FReturnedBlowsCounted& Counted)
+	{
+		ACataclysmEnemyCharacter* Striker =
+			SpawnCreatureThatCanHit(World, Player.Character->GetActorLocation().X - 200.0f);
+		if (!Test.TestNotNull(TEXT("set-up: a creature that can hit the player"), Striker))
+		{
+			return -1;
+		}
+		const int32 Before = Counted.Returned;
+		if (!Test.TestTrue(TEXT("set-up: its blow on the player landed"),
+						   UCataclysmSkillEffects::ApplyHit(Striker, Player.Character, 5.0f) > 0.0f))
+		{
+			return -1;
+		}
+		return Counted.Returned - Before;
+	}
+
+	/** What one hazard's blow on the player took and provoked, and the control read after it. */
+	void ExpectNoRetaliationFor(FAutomationTestBase& Test, const TCHAR* What, float Lost, int32 Returned, int32 Control)
+	{
+		Test.AddInfo(FString::Printf(TEXT("%s: took %.1f, returned %d; a creature's blow after it returned %d"), What,
+									 Lost, Returned, Control));
+		if (!Test.TestTrue(FString::Printf(TEXT("set-up: %s struck the player (%.1f lost)"), What, Lost), Lost > 0.0f))
+		{
+			return;
+		}
+		Test.TestEqual(FString::Printf(TEXT("%s provokes no retaliation"), What), Returned, 0);
+		Test.TestTrue(FString::Printf(TEXT("CONTROL, after %s: a creature's blow on the same player is retaliated "
+										   "against (%d)"),
+									  What, Control),
+					  Control > 0);
+	}
+}
+
+/**
+ * Issue #3048. An artillery shell, a Wings of the Host feather and a Hellfire explosion each strike a player who
+ * retaliates, and none provokes a returned blow. Each is dealt in the name of the floor's hazard source, which has no
+ * attribute sets, so its returned blow would be announced only on the creature standing beside the player that the
+ * retaliation's radius also reaches. THE CONTROL, in each world after the hazard: a creature's blow on the same player
+ * is retaliated against.
+ *
+ * WHAT FAILS ON THE CODE BEFORE ISSUE #3048, by reading: "provokes no retaliation", three times. None of the three set
+ * `bCannotBeRetaliatedAgainst`, and none is damage over time, so `UCataclysmVitalAttributeSet` paid the player's
+ * retaliation to the hazard source and to everyone within its radius.
+ */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmHazardBlowsProvokeNoRetaliationTest,
+	"Cataclysm.DungeonModifierEffects.AShellAFeatherAndAHellfireExplosionProvokeNoRetaliation",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmHazardBlowsProvokeNoRetaliationTest::RunTest(const FString& Parameters)
+{
+	using namespace CataclysmDungeonModifierEffectsTest;
+	using Effects = UCataclysmDungeonModifierEffects;
+
+	// ARTILLERY STRIKE: wait for the circle, stand in it, wait out the warning, as the shell's typed-damage test does.
+	{
+		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+		if (!TestNotNull(TEXT("a test world was created for the shell"), World))
+		{
+			return false;
+		}
+		ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+		ACataclysmDungeonGameMode* Mode = World->SpawnActor<ACataclysmDungeonGameMode>();
+		const FPossessedPlayer Player(World);
+		if (!TestNotNull(TEXT("the dungeon game mode spawned"), Mode)
+			|| !TestTrue(TEXT("a possessed player with an ability system"), Player.IsUsable()))
+		{
+			return false;
+		}
+		Mode->StartPlay();
+		Mode->DungeonModifiers = {ArtilleryStrike};
+		Mode->FloorNumber = 1;
+		if (!TestNotNull(TEXT("the shelled floor was built"), Mode->BuildFloor())
+			|| !GiveThePlayerHealthForTypedDamage(*this, Player))
+		{
+			return false;
+		}
+		// NO CREATURE OF THE FLOOR'S, whose blow on the player would be retaliated against during the beats.
+		Mode->ClearFloorEnemies();
+		const FReturnedBlowsCounted Counted(World, Player.Character);
+
+		Beat(Mode, BeatsFor(Effects::ArtilleryStrikeSecondsBetween) + 1);
+		ACataclysmGroundZone* Circle = TheOnlyCircle(World);
+		if (!TestNotNull(TEXT("a circle was placed"), Circle))
+		{
+			return false;
+		}
+		Player.Character->SetActorLocation(Circle->GetActorLocation());
+		if (!TestNotNull(TEXT("set-up: a creature beside the player"), GiveThePlayerRetaliationAndAWitness(World, Player)))
+		{
+			return false;
+		}
+		const float Before = HealthOf(Player.Character);
+		Beat(Mode, BeatsFor(Effects::ArtilleryStrikeWarningSeconds) + 1);
+		const float Lost = Before - HealthOf(Player.Character);
+		const int32 Returned = Counted.Returned;
+		ExpectNoRetaliationFor(*this, TEXT("an artillery shell"), Lost, Returned,
+							   ReturnedForACreaturesBlow(*this, World, Player, Counted));
+	}
+
+	// WINGS OF THE HOST: stand on the first feather's mark and wait out its warning, as the feathers' own test does.
+	{
+		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+		if (!TestNotNull(TEXT("a test world was created for the feather"), World))
+		{
+			return false;
+		}
+		ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+		const FPossessedPlayer Player(World);
+		ACataclysmDungeonGameMode* Mode = AWingsFloor(*this, World, Player);
+		if (!Mode || !GiveThePlayerHealthForTypedDamage(*this, Player))
+		{
+			return false;
+		}
+		const FReturnedBlowsCounted Counted(World, Player.Character);
+
+		const TArray<ACataclysmGroundZone*> Marks = AFlyoverIsMarked(*this, Mode);
+		if (Marks.IsEmpty())
+		{
+			return false;
+		}
+		StandOnTheFeather(Player, Marks[0]);
+		if (!TestNotNull(TEXT("set-up: a creature beside the player"), GiveThePlayerRetaliationAndAWitness(World, Player)))
+		{
+			return false;
+		}
+		const float Before = HealthOf(Player.Character);
+		Beat(Mode, BeatsFor(Effects::WingsOfTheHostWarningSeconds));
+		const float Lost = Before - HealthOf(Player.Character);
+		const int32 Returned = Counted.Returned;
+		ExpectNoRetaliationFor(*this, TEXT("a Wings of the Host feather"), Lost, Returned,
+							   ReturnedForACreaturesBlow(*this, World, Player, Counted));
+	}
+
+	// HELLFIRE: a creature the player kills beside them explodes, with the roll pinned so every death does.
+	{
+		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+		if (!TestNotNull(TEXT("a test world was created for the explosion"), World))
+		{
+			return false;
+		}
+		ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+		ACataclysmDungeonGameMode* Mode = World->SpawnActor<ACataclysmDungeonGameMode>();
+		const FPossessedPlayer Player(World);
+		if (!TestNotNull(TEXT("the dungeon game mode spawned"), Mode)
+			|| !TestTrue(TEXT("a possessed player with an ability system"), Player.IsUsable()))
+		{
+			return false;
+		}
+		// THE DEATH ANNOUNCEMENT IS CONNECTED BY StartPlay, which a test world never calls.
+		Mode->StartPlay();
+		FScopedConsoleString Roll(TEXT("Cataclysm.HellfireRoll"), TEXT("0"));
+		if (!TestNotNull(TEXT("the roll can be pinned"), Roll.Variable))
+		{
+			return false;
+		}
+		Mode->DungeonModifiers = {Hellfire};
+		Mode->FloorNumber = 1;
+		if (!TestNotNull(TEXT("the Hellfire floor was built"), Mode->BuildFloor())
+			|| !GiveThePlayerHealthForTypedDamage(*this, Player))
+		{
+			return false;
+		}
+		Mode->ClearFloorEnemies();
+		const FReturnedBlowsCounted Counted(World, Player.Character);
+
+		ACataclysmEnemyCharacter* Exploding = SpawnCreatureWithHealth(
+			World, Player.Character->GetActorLocation() + FVector(Effects::HellfireRadiusCm * 0.5f, 0.0f, 0.0f),
+			500.0f);
+		if (!TestNotNull(TEXT("set-up: a creature beside the player to kill"), Exploding)
+			|| !TestTrue(TEXT("set-up: whose explosion is worth something"),
+						 GiveCreatureAttackDamage(Exploding, 300.0f) > 0.0f)
+			|| !TestNotNull(TEXT("set-up: and another beside the player"),
+							GiveThePlayerRetaliationAndAWitness(World, Player)))
+		{
+			return false;
+		}
+		const float Before = HealthOf(Player.Character);
+		UCataclysmSkillEffects::ApplyHit(Player.Character, Exploding, 100000.0f);
+		if (!TestTrue(TEXT("set-up: the player's blow killed it"), UCataclysmSkillEffects::IsDead(Exploding)))
+		{
+			return false;
+		}
+		const float Lost = Before - HealthOf(Player.Character);
+		const int32 Returned = Counted.Returned;
+		ExpectNoRetaliationFor(*this, TEXT("a Hellfire explosion"), Lost, Returned,
+							   ReturnedForACreaturesBlow(*this, World, Player, Counted));
+	}
 	return true;
 }
 
