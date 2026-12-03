@@ -124,6 +124,91 @@ wrapper that copied the log after each half. Each of those two flags also has a 
 
 ---
 
+## 2026-12-03 — A city's fall brings a surge of 4 dungeons where the clock's brings 8
+
+**Affects:** `game/Source/CataclysmEmpire/Empire/CataclysmSurge.h` (`UCataclysmSurgeScheduler::DungeonsOnCityFall`, new;
+`DungeonsInNextSurge` and `RollWave` take `bFromCityFall`), `game/Source/CataclysmEmpire/Empire/CataclysmSurge.cpp`,
+`game/Source/CataclysmEmpire/Empire/CataclysmEmpireRun.cpp` (`FireSurge` hands the fall's flag to `RollWave`);
+`sim/cataclysm_sim/config.py` (`city_fall_surge_count`, new) and `sim/cataclysm_sim/engine.py` (`surge_count` takes
+`from_city_fall`); `docs/Cataclysm_GDD_v2.md`, the paragraph "Every city that falls brings a Surge of its own at once".
+Tests: `sim/tests/test_a_city_falls_surge_is_four.py`, new; `tools/tests/test_surge_port.py`, one test new and one
+assertion updated for `RollWave`'s new call; `CataclysmSurgeTests.cpp`, one test new and
+`Cataclysm.Surge.ACampaignActuallyLandsQuestDungeons` changed (below); `CataclysmEmpireRunTests.cpp`, five tests that
+counted a fall's wave of 8 now count 4. Issue [#3018](https://github.com/sdubois777/Cataclysm/issues/3018).
+
+| Before | After |
+|---|---|
+| A city's fall brought a surge of the scheduled size: 8 after the opening wave, and the opening 12 before it. | A city's fall brings a surge that starts from 4 in place of either. Every fall still brings one. The clock's surge, the opening wave and the empty board's surge are unchanged. |
+
+**THE OWNER'S REPORT**, 2026-12-02, from the packaged build of development `b829b420b`, verbatim: "the amount of
+dungeons standing seems to have gotten out of hand.... Probably needs a fix maybe?" The design and balance session
+measured why (`docs/Proposal_Playtest_2026-12-02.md`, section 1): each fall's wave of 8 hit more cities, which fell and
+brought 8 more. In one of the owner's tier 1 games twelve cities fell between days 78 and 164, and 121 dungeons stood.
+
+**THE RULING.** The coordinating session ruled 4 on 2026-12-03 under the owner's delegation of numbers, from the
+session's proposal. It keeps the owner's ruling of 2026-11-24 on issue #2865, verbatim "surges from cities falling
+should happen regardless": only the size changes.
+
+**THE JUDGEMENTS ON TOP OF IT**, ruled by the coordinating session the same day, each unmeasured outside the shipped
+static surges at Standard:
+
+1. The 4 replaces the wave's base count, and the escalation's growth (`Swelling` and `Both` only, neither shipped),
+   the cap of 14 and the lethality multiplier apply to it as to any wave. The empty board's +4 has the same structure.
+2. Heretic makes it trunc(4 × 1.25) = 5, because the design's "Surges spawn 25% more dungeons" is unqualified.
+
+**NOT RESEARCHED**: this changes the size of this game's own rule and adds no mechanic, so no shipped game was looked up.
+
+**MEASURED IN THE SIMULATION**, on this change's commit `81953d1b4`, with a control of 8 on the same commit and the same
+seeds (`city_fall_surge_count` set by configuration, nothing else patched). Policy `triage`, seeds 0 to N−1,
+`cataclysm_volume_exponent = 0` because the game does not multiply a wave by the Cataclysms' `count_mult` (issue #53).
+Standing is the dungeons on the map at the end of each day; peak is a campaign's highest; the peak columns give the
+median and 90th percentile over the campaigns.
+
+| Tier, tree, campaigns | A fall's surge | Standing, mean (ordinary / Quest / Fallen City) | Peak: median, 90th percentile | Won | Cities lost |
+|---|---|---|---|---|---|
+| 1, none, 1,000 | 8 (control) | 21.5 (14.9 / 4.4 / 2.2) | 56, 140 | 41.5% | 10.8 |
+| 1, none, 1,000 | **4** | 15.7 (10.3 / 3.5 / 1.9) | 31, 74 | 41.4% | 7.7 |
+| 2, none, 1,000 | 8 (control) | 23.7 (12.3 / 9.4 / 1.9) | 72, 134 | 46.4% | 9.2 |
+| 2, none, 1,000 | **4** | 17.6 (8.7 / 7.3 / 1.6) | 37, 69 | 47.2% | 6.2 |
+| 1, Explorer, 300 | 8 (control) | 13.9 (12.1 / 1.1 / 0.7) | 28, 62 | 51.7% | 2.7 |
+| 1, Explorer, 300 | **4** | 11.0 (9.7 / 0.8 / 0.5) | 20, 39 | 48.7% | 1.8 |
+
+With 1,000 campaigns a win rate is known to about ±3 points (two standard errors), and with 300 to about ±5.5. No
+difference in the table is larger than that. Every row equals the figure the proposal measured on `1e6cf2168`
+with the change patched in by a scratch script, so the simulation's day loop did not move between the two commits.
+`experiments.py` was not run.
+
+**WHAT THE PLAYER SEES.** The empire map's "Next surge in N days, bringing D" and the run's `Describe` line both name
+the clock's next surge, which stays 8. No screen names the size of a fall's surge.
+
+**A SEEDED TEST THIS CHANGE MOVED, AND WHAT IT HAD BEEN COUNTING.** `Cataclysm.Surge.ACampaignActuallyLandsQuestDungeons`
+plays 20 seeded campaigns and asserts that the Quest share among the dungeons a surge rolled lies between half and one
+and a half times `QuestChance`, 6% to 18%. It left out Fallen City dungeons and the dungeons Rifts send, but counted the
+Quest lair Death sends when a city falls (`FCataclysmDayReport::LairOnAFall`, `MakeLairOnAFall`) and the Quest Siege War
+sends on a fall (`WarSiegeOnAFall`), neither of which a surge rolls. On development it read 16.3% (4,637 dungeons, 757
+Quest) against the ceiling of 18%; on this change it read 18.7% (2,971, 556) and failed, because a fall's wave of 4 rolls
+fewer dungeons beside the same lairs. The test now counts only what a surge wave landed: the day report's `Spawned`
+less `RiftSent`, `WarSiegeOnAFall` and `LairOnAFall`, the Fallen City dungeon by its kind, and everything standing after
+`Begin`. It names every other dungeon's source in Info lines. The band is unchanged. Measured on this change at
+`d1650b083`, the 20 campaigns, 8,473 days:
+
+| Where a dungeon came from | Seen | Quest |
+|---|---|---|
+| A surge wave (asserted) | 2,743 | 328 (12.0%) |
+| Death's lair on a fall | 228 | 228 |
+| War's siege on a fall | 0 | 0 |
+| A Fallen City dungeon | 459 | 0 |
+| Sent by a Rift | 2,315 | 0 |
+| Unknown | 0 | 0 |
+
+Counted as before, the surge waves plus Death's lairs and War's sieges, it is 556 of 2,971, 18.7%. The test reads the
+board at the end of each day, so a dungeon absorbed by a fall on the day it arrived is never seen: 25 a surge wave
+landed, whose kind cannot be read once they are gone, and none from elsewhere. 2,173 dungeons absorbed on a later day
+were all Basic and none Quest, as `FCataclysmDayReport::Absorbed` says. War's sieges are 0 in these seeds; they are
+left out by the same rule.
+
+---
+
 ## 2026-12-03 — A machine's bleed needs a blow that reached health, as a player's does: no bleed through a standing energy shield (#3072)
 
 **Affects:** `CataclysmMinion.cpp` (`ACataclysmMinion::AttackTarget`, the loop that lays each damage over time a

@@ -818,7 +818,7 @@ class Simulation:
 
     # -- surges ----------------------------------------------------------
 
-    def surge_count(self, from_empty_board: bool = False) -> int:
+    def surge_count(self, from_empty_board: bool = False, from_city_fall: bool = False) -> int:
         """Dungeons in the next surge.
 
         AN EMPTY-BOARD SURGE IS THE SCHEDULED SIZE PLUS
@@ -826,6 +826,10 @@ class Simulation:
         owner's ruling of 2026-11-24 on issue #2865, "Flat +4, no stacking".
         Added before the cap and the lethality multiplier, which apply to it as
         to any wave (the coordinating session's judgement of that day).
+
+        A CITY FALL'S SURGE STARTS FROM `city_fall_surge_count`, 4, in place of
+        the scheduled size: issue #3018, 2026-12-03. Growth, the cap and the
+        lethality multiplier apply to it as to any wave.
 
         Grows with the surge index under SWELLING/BOTH, and with the number of
         simultaneous Cataclysms in every mode.
@@ -843,6 +847,8 @@ class Simulation:
         # `surge_dungeon_count`. See `TuningConfig.surge_opening_count`.
         n = float(cfg.surge_opening_count if self.surge_index == 0
                   else cfg.surge_dungeon_count)
+        if from_city_fall:
+            n = float(cfg.city_fall_surge_count)
         if cfg.surge_mode in (SurgeMode.SWELLING, SurgeMode.BOTH):
             n += cfg.surge_count_growth * self.surge_index
         if from_empty_board and cfg.empty_board_surge_larger:
@@ -897,7 +903,7 @@ class Simulation:
         pats = [PATTERNS.get(t, PATTERN_DEFAULT) for t in self.active_types]
         cmults = [p.count_mult for p in pats]
         volume = sum(cmults) ** cfg.cataclysm_volume_exponent
-        count = max(1, int(round(self.surge_count(from_empty_board) * volume)))
+        count = max(1, int(round(self.surge_count(from_empty_board, from_city_fall) * volume)))
         quest_chance = self.quest_chance(volume)
         # THE DAY'S, NOT THE WAVE'S, since 2026-11-25: the Quest Sieges already
         # made today by an earlier wave or a fall count. See
