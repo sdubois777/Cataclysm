@@ -146,7 +146,12 @@ SHAPE_PARAMS: dict[str, tuple[str, ...]] = {
                    # Worldbreaker's channel, the caster held while the use
                    # waits out its delay, joined with slice WS4d (issue #2972).
                    # No enemy ability uses it.
-                   "HoldsDuringDelay"),
+                   "HoldsDuringDelay",
+                   # A straight shot that ends at the aimed point rather than
+                   # flying its whole range joined on 2026-12-02 (Dark Star,
+                   # Bile Flask, Nightshade, Blood Pyre, Sundering Throw). No
+                   # enemy ability uses it: enemies fire their own shots.
+                   "LandsAtAim"),
     # `Interval` joined on 2026-09-02 with the Spear's Held Fast, which is
     # the first self buff that repeats. No enemy ability states it yet.
     # `HoldsFervour` joined on 2026-11-24 with slice DS3 (the Death draft's N8,
@@ -326,6 +331,9 @@ RIDERS = ("GroundRadius", "GroundDuration", "GroundPercent", "GroundHitsAllies",
           # PassesThroughEnemies joined on 2026-11-26 with the Death skills merge:
           # the Staff's Wraithwalk walks through enemy bodies. No enemy ability does.
           "PassesThroughEnemies",
+          # `LandsAtAim` joined on 2026-12-02 with the ruling that a straight
+          # player shot flies its whole range. No enemy ability states it.
+          "LandsAtAim",
           # Four joined on 2026-11-17 for the Corrupted Stalker's weapon kits,
           # issue #2580: a stated ailment, a damage roll's two ends, and a
           # random pick among named effects. No enemy ability states any yet.
