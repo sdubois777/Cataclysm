@@ -710,7 +710,11 @@ CATACLYSM_TEST(FCataclysmSkillGadgetMostHealthTest,
 		Gadget->MostHealthWithin(Gadget->SkillGadgetReachCm(Lash)) == Healthier);
 	TestTrue(TEXT("and within the type row's reach it is the one beyond the skill's"),
 		Gadget->MostHealthWithinReach() == Beyond);
-	BasicGadgetPass(World, 1.5f);
+	// ITS OWN CLOCK AND A TENTH OF A SECOND MORE: the length the gadget reads at each step
+	// (`ACataclysmMinion::SkillGadgetSecondsBetweenCasts`, through the player's cooldown and fire-rate rows), read
+	// from the gadget so a re-tuned cooldown needs no edit here. This waited a fixed 1.5 s, which ran Searing Lash's
+	// 1.4 s clock and stopped running it when the per-skill damage ruling of 2026-12-03 gave the row 1.6 s.
+	BasicGadgetPass(World, BasicGadgetClockLength(Gadget) + 0.1f);
 	BasicGadgetStep(Gadget);
 	TestEqual(TEXT("its clock run, the gadget casts again"), Gadget->SkillGadgetCastsMade, 2);
 	TestTrue(TEXT("with the row the healthier enemy within the skill's reach is struck"),
