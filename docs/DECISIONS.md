@@ -2,6 +2,56 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-03 — The Tab floor map marks gear of Legendary rarity and above, as a diamond in its rarity's colour (#3031)
+
+**Affects:** `game/Source/Cataclysm/Interface/CataclysmFloorMap.h` and `.cpp` (`LowestMarkedRarity`, `bMarksGems`,
+`bMarksWhatTheFilterHides`, `MarksDrop`, `DropsToMark`, `DiamondCorners`, `DropMarkerPxAt1080` and
+`FCataclysmFloorMapDrop`, new); `game/Source/Cataclysm/Interface/CataclysmHUD.cpp` (`DrawFloorMap` draws them);
+`game/Source/Cataclysm/Tests/CataclysmFloorMapTests.cpp`, four new tests;
+`tools/tests/test_hooks_no_headless_test_can_drive_still_call_their_jobs.py`, which now requires `DrawFloorMap` to
+call `DropsToMark`; `docs/Cataclysm_GDD_v2.md`, "The floor map on Tab".
+
+| Before | After |
+|---|---|
+| The map marked the player and the stairs and no drop: "It marks no creatures and no items" | Each piece of gear of Legendary rarity or above, in a seen cell, that the loot filter shows, is a diamond in its rarity's colour, the rarest on top, held at the map's edge when it lies beyond it. Still no creatures |
+
+**WHY.** The owner's playtest report of 2026-12-02: "It would be nice if legendary and above items shows on the overlay
+map". It replaces, for drops, the 2026-11-21 sentence that the map marks no items; that choice was "No enemies", and
+creatures stay unmarked.
+
+**THE RULINGS**, the coordinating session's, 2026-12-03, each built as recommended and each a judgement:
+
+- **R1, which drops: gear only.** The report says "items"; a gem is a quantity drop collected within 15 metres without
+  a click, and a crafting material and gold are not gear. **One line to change:** `UCataclysmFloorMap::bMarksGems`.
+- **R2, the loot filter decides, and holding Left Alt does not add markers.** A drop the filter in use hides is not
+  marked. **One line to change:** `UCataclysmFloorMap::bMarksWhatTheFilterHides`.
+- **R3, a drop in a cell the map has not seen is not marked**, the stairs' rule, so the map shows nothing of what has
+  not been seen.
+- **R4, a drop beyond the map's edge is marked on the edge in its direction**, through `MarkerAt`, as the stairs are.
+- **R5, a diamond outline, 10 pixels on a screen 1080 high, in the rarity's colour from the gear rarity table** (never a
+  filter's restyle), drawn over the floor and the stairs and under the player, commonest first so the rarest is on
+  top. The diamond keeps it apart from the stairs' square.
+
+R1 and R2 go to the owner as "built this way; one line to change".
+
+**THE GENRE**, fetched 2026-12-03. No page says whether its icons also appear on a full-screen map; that part is a
+judgement.
+
+- Path of Exile's item filter reference (pathofexile.com/item-filter/about): `MinimapIcon` is a filter action,
+  "Displays an icon on your minimap", with a size, a colour and a shape such as Diamond. The filter's rules decide which
+  items get one. This is the source for R2 and for the diamond.
+- Last Epoch: from patch 0.7.1 unique and set items show on the minimap, a red icon for uniques and green for sets
+  (forum.lastepoch.com/t/15181, 2019-06-13). A player thread of 2025 (forum.lastepoch.com/t/77949) asks that the minimap
+  stop showing legendary and set items the loot filter hides, which supports R2.
+- Diablo 3 marks a Legendary drop on the minimap with an orange star (gameranx.com, 2014-09-17).
+- Diablo 4: the guide read (gamerguides.com, Diablo IV loot drops) gives a sound and a beam of light for a legendary
+  drop and no map marker. The page was read in part, so this is not confirmed.
+
+What this settles: games of this kind mark their top rarities on the map with a coloured icon, and Path of Exile lets
+its filter decide. The threshold is the owner's. The shape, the size and R1, R3 and R4 are judgements.
+
+---
+
 ## 2026-12-03 — A machine's bleed needs a blow that reached health, as a player's does: no bleed through a standing energy shield (#3072)
 
 **Affects:** `CataclysmMinion.cpp` (`ACataclysmMinion::AttackTarget`, the loop that lays each damage over time a

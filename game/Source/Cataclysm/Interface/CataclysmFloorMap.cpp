@@ -2,7 +2,13 @@
 
 #include "Interface/CataclysmFloorMap.h"
 
+#include "Dungeon/CataclysmDungeonFloor.h"
 #include "Dungeon/CataclysmFloorPlan.h"
+#include "EngineUtils.h"
+#include "Items/CataclysmDropRoll.h"
+#include "Items/CataclysmDroppedItem.h"
+#include "Items/CataclysmLootFilter.h"
+#include "Algo/StableSort.h"
 
 const TCHAR* UCataclysmFloorMap::FloorHex = TEXT("D8D2C4");
 const TCHAR* UCataclysmFloorMap::PlayerHex = TEXT("FFFFFF");
@@ -181,4 +187,67 @@ void UCataclysmFloorMap::FacingTriangle(const FVector2D& Centre, float YawDegree
 bool UCataclysmFloorMap::ShouldDraw(bool bShown, bool bHasFloor, bool bAFullScreenIsOpen)
 {
 	return bShown && bHasFloor && !bAFullScreenIsOpen;
+}
+
+bool UCataclysmFloorMap::MarksDrop(bool bIsGear, bool bIsGem, ECataclysmRarity Rarity, bool bShownByFilter,
+								   bool bCellSeen)
+{
+	if (!bCellSeen || (!bShownByFilter && !bMarksWhatTheFilterHides) || !(bIsGear || (bIsGem && bMarksGems)))
+	{
+		return false;
+	}
+	return Rarity >= LowestMarkedRarity;
+}
+
+TArray<FCataclysmFloorMapDrop> UCataclysmFloorMap::DropsToMark(UWorld* World, const ACataclysmDungeonFloor& Floor,
+															   const FCataclysmLootFilter& Filter,
+															   const FCataclysmLootContext& Context)
+{
+	TArray<FCataclysmFloorMapDrop> Marked;
+	if (!World)
+	{
+		return Marked;
+	}
+
+	TArray<ACataclysmDroppedItem*> Everything;
+	for (TActorIterator<ACataclysmDroppedItem> It(World); It; ++It)
+	{
+		Everything.Add(*It);
+	}
+
+	// WHAT THE FILTER SHOWS WITH THE REVEAL KEY UP, so holding Alt adds no marker.
+	TArray<ACataclysmDroppedItem*> Shown;
+	TArray<FCataclysmLootVerdict> Verdicts;
+	UCataclysmLootFilterRules::VisibleDrops(Everything, Filter, Context, /*bRevealHidden=*/false,
+											UCataclysmItemModifiers::LoadBaseTable(), Shown, Verdicts);
+
+	const UDataTable* Rarities = UCataclysmDropRoll::LoadGearRarityTable();
+	const FCataclysmFloorPlan& Plan = Floor.GetPlan();
+	for (const ACataclysmDroppedItem* Drop : Everything)
+	{
+		const FVector2D CellPosition = Floor.CellPositionOfWorld(Drop->GetActorLocation());
+		const FIntPoint Cell(FMath::RoundToInt(CellPosition.X), FMath::RoundToInt(CellPosition.Y));
+		if (!MarksDrop(!Drop->IsAQuantity(), Drop->IsGem(), Drop->Rarity, Shown.Contains(Drop),
+					   IsSeen(Plan, Floor.SeenCells(), Cell)))
+		{
+			continue;
+		}
+		FCataclysmFloorMapDrop& Mark = Marked.AddDefaulted_GetRef();
+		Mark.CellPosition = CellPosition;
+		Mark.Rarity = Drop->Rarity;
+		Mark.Colour = UCataclysmDropSpawner::ColourFor(Rarities, Drop->Rarity);
+	}
+
+	// COMMONEST FIRST, so the rarest is drawn last and on top. Stable, so drops of one rarity keep the world's order.
+	Algo::StableSortBy(Marked, [](const FCataclysmFloorMapDrop& Mark) { return static_cast<int32>(Mark.Rarity); });
+	return Marked;
+}
+
+void UCataclysmFloorMap::DiamondCorners(const FVector2D& Centre, float SizePx, FVector2D OutCorners[4])
+{
+	const float Half = SizePx * 0.5f;
+	OutCorners[0] = Centre + FVector2D(0.0f, -Half);
+	OutCorners[1] = Centre + FVector2D(Half, 0.0f);
+	OutCorners[2] = Centre + FVector2D(0.0f, Half);
+	OutCorners[3] = Centre + FVector2D(-Half, 0.0f);
 }

@@ -479,6 +479,23 @@ HOOKS = {
             "UCataclysmSkillBar::Enabled",
         },
     },
+    # THE FLOOR MAP'S OWN DRAWING, WHICH NEVER RUNS UNDER -nullrhi EITHER. Issue #3031. The floor map's tests hold
+    # `DropsToMark` and the statics it reads; deleting the call would leave every one of them passing while Tab marked
+    # no Legendary drop.
+    "ACataclysmHUD::DrawFloorMap": {
+        "file": (REPO_ROOT / "game" / "Source" / "Cataclysm" / "Interface"
+                 / "CataclysmHUD.cpp"),
+        "jobs": {
+            "UCataclysmFloorMap::DropsToMark":
+                "the gear of Legendary rarity and above the map marks, issue #3031",
+        },
+        # What the map is drawn in and with: a colour from its hex, the filter in use and what the character wears.
+        "questions": {
+            "UCataclysmCombatOverlay::ColourFromHex",
+            "UCataclysmGameInstance::ActiveLootFilterIn",
+            "UCataclysmLootFilterRules::ContextOf",
+        },
+    },
 }
 
 
