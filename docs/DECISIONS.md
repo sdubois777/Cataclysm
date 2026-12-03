@@ -2447,7 +2447,8 @@ window will say.
 and `bBossRoom`; the ends placed in a random room and 50% to 80% along the walk; `GenBuildBossRoom`; shortcuts and
 section lines kept out of the room); `CataclysmFloorPlan.h` and `.cpp` (`BossRoom`, `BossSpot`);
 `CataclysmFloorBrief.h` and `.cpp` (`CavernsOneDungeonIn`, `bLayoutChosenByHand`, `bNeedsHalls`, `LayoutFor`);
-`CataclysmDungeonGameMode.h` and `.cpp` (`FloorWantsSections`, `ModifiersNeedHalls`, the request's two flags);
+`CataclysmDungeonGameMode.h` and `.cpp` (`FloorWantsSections`, `ModifiersNeedHalls`, the request's two flags,
+`FloorRequestFor`, and `PlanWithSectionBarriersOpen`'s comment);
 `CataclysmFloorPopulation.cpp` (the boss on its spot, nothing else in the room); five new automation tests and one
 changed; `docs/Cataclysm_GDD_v2.md` (What a Floor Is); `tools/tests/test_floor_exits_and_boss_rooms.py` (new); this file.
 
@@ -2504,6 +2505,20 @@ coordinating session's judgement. A sourced check is still owed before the figur
   the stairs partway along: a room on every floor; cells cut off, median 9.5, at most 203 (13 and 433 taking the first
   site). With the stairs at the far end: median 0, at most 48; 4 floors needed a second attempt.
 
+### RULING 11 OF 2026-10-08, RESTATED
+
+Ruling 11 of "2026-10-08 — Lightforged Walls seals each section of a Halls floor behind a barrier of pillars until the
+creatures placed in it are slain, and the row is Built" said, verbatim: "Every call that asks the populator during play
+which kinds the floor holds goes through one helper that passes the plan with the still-closed barriers' cells walkable,
+so the answer is what it is on the same floor without sections." **Since #3036 that is not true:** a floor that will be
+divided into sections keeps its stairs at the far end and the same seed without them puts the stairs partway along, so
+the two are different floors, and the creatures placed on them differ. It now reads: **the answer is the whole floor's,
+the plan the generator gave the floor with every closed barrier's cells walkable.** What the ruling was for is
+unchanged; that entry's own reason was that a plan with a barrier closed "would answer for the open sections alone".
+Ruling 11 was a labelled judgement by the coordinating session under the owner's delegation, not an owner's ruling, so
+this branch restates it; the coordinating session accepted the restatement on 2026-12-03. The A+B-1 window's whole run
+found it: two tests asserted the old sentence and failed (see TESTS).
+
 ### TESTS
 
 New: `Cataclysm.Dungeon.TheStairsArePartwayAlongTheFloorAndInNoOneCorner` (with the far ends as its control, Halls
@@ -2513,6 +2528,18 @@ only, the layout measured), `Cataclysm.Dungeon.ABossFloorHasABossRoomHoldingTheS
 `Cataclysm.FloorBrief.OneDungeonInThreeIsACavernUnlessItsLayoutIsKeptOrItNeedsHalls`. Changed:
 `Cataclysm.FloorBrief.EveryFloorOfAHordeDungeonIsOneOpenSpace`'s control now marks its layout as chosen, because "an ordinary
 dungeon keeps the layout it was given" is about a layout given.
+
+Changed after the A+B-1 window's whole run of 2026-12-03 failed four of them, each now citing that run:
+`Cataclysm.DungeonMode.TheConsoleCanAskForAnotherFloorOfTheSameDungeon` and
+`Cataclysm.DungeonModifierEffects.ThoseInTheDarkTheDarkFloorIsItsOwnFloorAndAFloorBuiltWithoutAFallIsWhatItWas` built a
+floor request by hand without the two new flags; they now ask `ACataclysmDungeonGameMode::FloorRequestFor`, the one
+function `BuildFloor` takes its request from, and check the floor number in it.
+`Cataclysm.DungeonModifierEffects.LightforgedWallsAPopulationAskedDuringPlayIsThatOfTheWholeFloorWithNoBarrierClosed`,
+renamed from `...IsThatOfTheSameFloorWithoutSections`, compares with the generator's plan for the floor instead of the
+same seed without the row, and checks that the plan with its barriers open is that plan; and
+`Cataclysm.DungeonModifierEffects.FragmentedRealityTheFragmentedSectionIsNeverTheEntrancesAndNoBarrierStands` checks
+that the row alone places the populator's creatures for its own plan, where it compared with the floor without the row.
+`tools/tests/test_floor_exits_and_boss_rooms.py` checks that `BuildFloor` takes its request from `FloorRequestFor`.
 
 ---
 
