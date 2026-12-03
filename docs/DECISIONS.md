@@ -102,13 +102,39 @@ that kills never receives an effect meant for the player.
 ### NOT COVERED BY A TEST
 
 Read from the code, not measured: the buried weapon, Shadow Images and Bone Giants were not confirmed to answer to the
-player through `CommanderOf`. A kill by one of those counts only if its chain of command reaches the player. A kill by
-a minion's death blast names the dying minion as `DealtBy`; `IsOwnedBy` answers false for a link that is no longer
-`IsValid`, and whether the dying minion is still valid when the death notice is read was not checked.
+player through `CommanderOf`. A kill by one of those counts only if its chain of command reaches the player.
+
+A kill by a minion's death blast, read from the code, not measured: the blast names the dying minion as `DealtBy`, and
+`IsOwnedBy` answers false for a link that is no longer `IsValid`. Both blasts are dealt before the minion is destroyed:
+Shared Ruin's `ACataclysmMinion::DeathBlast` is called from the death handling in `CataclysmVitalAttributeSet.cpp`
+(about line 3696) before `Character->HandleDeath()` (about line 3705), and `ACataclysmMinion::Explode` deals its
+damage in a loop (about line 2877 of `CataclysmMinion.cpp`) before its last statement, `Destroy()` (line 2973). The
+struck enemy's death notice is raised in the same call: its `HandleDeath` calls `UCataclysmSkillEffects::MarkDead`
+(`CataclysmEnemyCharacter.cpp:204`), which calls `UCataclysmCombatEvents::NoteDeath` (`CataclysmSkillEffects.cpp:5139`),
+which broadcasts `OnDeath` (`CataclysmCombatEvents.cpp:395`) to the game mode's listener
+(`CataclysmDungeonGameMode.cpp:1455`). So the dying minion is still valid when the ten rules read the kill, and it
+counts. A test of it (a Shared Ruin minion's blast kills an enemy under Blood Gates) is queued as a follow-up.
 
 ### Evidence
 
-(filled in after the runs)
+Measured 2026-12-03 in worktree `C:/wtbg`, Unreal lock held for the window, against development `5c0cd5ed4`.
+
+- The first narrow run, on `8462b4935`, failed the twelve tests that name a kill by the player's minion, trap or gadget:
+  `IsOwnedBy` then walked `GetOwner()`, which stops at a minion's AI controller (see HOW). Commit `e2884ed7e` made it
+  follow `CommanderOf`. Everything below is on `e2884ed7e`.
+- Build: `Build: Succeeded - 66 actions, 61 files compiled`.
+- Narrow run, `Cataclysm.DungeonModifierEffects.`: `824 tests performed, 824 succeeded, 0 failed`; `Test saves: 581
+  written and deleted, 0 left behind`. 824 is development's measured 815 for the group and the 9 new tests.
+- Whole Unreal suite: `6398 tests performed, 6398 succeeded, 0 failed. 67 skipped part of what they check`; `Test saves:
+  932 written and deleted, 0 left behind`; 0 `Package is unloadable`.
+- Whole Python suite: `10669 passed, 10 skipped in 1160.60s`; JUnit tests 10679, failures 0, errors 0, skipped 10. The
+  tenth skip is `test_the_real_check_refuses_this_checkout_when_it_has_no_binaries`, which skips because the window
+  built this checkout's modules. This section was written after that run.
+- Guard proof (`prove_cpp_guard`, prefix `Cataclysm.DungeonModifierEffects.`), the step to the next link in
+  `UCataclysmTeams::IsOwnedBy` (`Link = UCataclysmCommand::CommanderOf(Link);`) replaced with `Link = nullptr;`:
+  PROVED. With the break in, 824 performed, 812 succeeded, 12 failed, exactly the twelve predicted before the run: the
+  nine new tests and the three turned round. Restored: 824 performed, 824 succeeded, 0 failed.
+- Final build: `Build: Succeeded - target already up to date, 0 actions, nothing compiled`.
 
 ---
 
