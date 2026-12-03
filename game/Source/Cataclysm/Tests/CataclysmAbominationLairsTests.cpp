@@ -396,7 +396,8 @@ bool FCataclysmAbominationLairsNoCapTest::RunTest(const FString& Parameters)
 /**
  * A lair's last-wave Gatekeeper is its Cursed Abomination: flagged, at the Boss rung (L3), named "Cursed Abomination"
  * under its bar (L5), its gear's step the lair's multiplier. CONTROL: the same Horde Quest dungeon War sent has a
- * Gatekeeper that is none of those. Prints "CURSED ABOMINATION".
+ * Gatekeeper that is not flagged, not so named and without the lair's gear step. Since issue #3047 (2026-12-02) it stands
+ * at the Boss rung too, as every floor's boss does, so the control asserts no rung. Prints "CURSED ABOMINATION".
  */
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmAbominationLairsBossTest,
 	"Cataclysm.AbominationLairs.ALairsLastWaveHoldsTheCursedAbominationAtTheBossRung",

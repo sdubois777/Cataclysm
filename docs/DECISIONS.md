@@ -2,6 +2,148 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-03 — A new character carries only the weapon it chose, and a one-handed weapon goes to hand 1 when the weapon there comes off
+
+**Affects:** `game/Source/Cataclysm/Character/CataclysmPlayerCharacter.cpp`
+(`ACataclysmPlayerCharacter::ApplyCreationChoice`); `game/Source/Cataclysm/Items/CataclysmEquipmentComponent.cpp`
+(`UCataclysmEquipmentComponent::Equip`); `game/Source/Cataclysm/Tests/CataclysmFirstHandTests.cpp` (new, four tests);
+`game/Source/Cataclysm/Tests/CataclysmSaveLoadTests.cpp` (one new test);
+`game/Source/Cataclysm/Tests/CataclysmCharacterCreationTests.cpp` (one test changed by the ruling, one new);
+`game/Source/Cataclysm/Tests/CataclysmEquipmentTests.cpp` (three tests name the slot, assertions unchanged);
+`game/Source/Cataclysm/Tests/CataclysmSecondWeaponPressTests.cpp`, `CataclysmSkillDefaultsTests.cpp` and
+`CataclysmWeaponMeshTests.cpp` (seven tests that pinned the old slot order, see "The first run"); comments only in
+`CataclysmWeaponMeshTests.cpp`, `CataclysmCarriedDamageTypesTests.cpp` and `CataclysmSkillPoolTests.cpp`; this file.
+
+### SAID FIRST
+
+**THE FIRST WHOLE RUN FAILED SEVEN TESTS.** They pinned the old order, in which the first weapon worn sat in hand 2.
+The sweep before that run had read only the equipment tests. The seven were changed as ruled below and the window
+was run again; the figures under "Evidence" are from that second run.
+
+**CHARACTERS ALREADY MADE ARE NOT REPAIRED.** A character created before this change keeps the starting Greataxe in its
+bag, and one whose creation left its weapon alone in hand 2 keeps it there. Nothing on load moves either.
+
+### THE OWNER'S REPORTS
+
+> "I've noticed every character I start gets a greataxe still. Regardless of what I picked at the start." Corrected
+> the same day: "I still get the weapon I pick. But there's always a greataxe in my inventory. It's not urgent."
+
+> "if you have no weapons equipped and equip a 1h weapon, it goes to weapon 2"
+
+The owner's packaged log of 2026-12-03 (`Cataclysm-backup-2026.12.03-05.16.57.log`, 03:19:37) shows both at the
+creation of one character: "Weapon change: Greataxe", then "Weapon change: Dagger", with "hand 1 empty, hand 2
+Weapon_Dagger", and the Greataxe entering the bag.
+
+### WHAT CHANGED
+
+1. **The weapon made at creation is dropped, not carried, when the creation choice replaces it.** The pawn wears the
+   starting Greataxe from `BeginPlay` (`GiveStartingWeapon`, which marks it `bMadeAtCreation`) before anybody chooses.
+   `ApplyCreationChoice` put every weapon that came off into the bag, so every new character carried that Greataxe.
+   Now a weapon that comes off with `bMadeAtCreation` set is dropped, and is not counted in the check for room in the
+   bag. **This narrows the rule that #2733's creation work kept, that a weapon taken off goes into the bag rather than
+   being destroyed** (the old assertion in `TheChoiceReachesARealCharacterAndChangesWhatItHolds`, "one carried slot was
+   used by the axe that came off"). Every other weapon that comes off is still carried:
+   `AWeaponTheCharacterDidNotGetAtCreationStillGoesIntoTheBag` holds that.
+2. **A one-handed weapon goes to hand 1 when the weapon held there comes off anyway.** `Equip` put a weapon in the first
+   free weapon slot. A two-handed weapon is held in Weapon1 with Weapon2 empty, so Weapon2 was the first free slot,
+   and `EquipInto` then took the two-handed weapon off: the new weapon stood alone in hand 2. Now, when Weapon2 is the
+   first free slot, Weapon1 is held, and the held weapon cannot stand beside the new one
+   (`WeaponsComingOffFor` returns 1), the weapon goes to Weapon1. A weapon that can stand beside the held one still
+   goes to the free hand 2.
+
+### THE RULING THIS REVERSES
+
+**The slot half of the entry "2026-10-25 — A single weapon worn is drawn in the right hand, whichever weapon slot holds
+it; the slot it sits in is left as it is".** A coordinating session ruled then that the slot is left as it is and only
+the drawing changes. The coordinating session ruled on 2026-12-03 that the owner's report outranks that session's
+ruling: the owner has reported a lone weapon in the hand-2 box as a fault twice, in September and on 2026-12-03.
+**The drawing half stands**: a lone weapon placed in hand 2 is still drawn in the right hand.
+
+Its two reasons, and what became of them:
+- **Q-E1, three tests reached EquipInto's #1214 branch through `Equip`.** `Cataclysm.Equipment.NoListenerSeesAHalfFinishedWeaponSwap`,
+  `EveryChangeToWhatIsWornIsAnnounced` and `EveryChangeToWhatIsWornRaisesTheChangeCount` now reach it by calling
+  `EquipInto` with Weapon2 named, the path a weapon placed on the hand-2 box of the paper doll takes. Their assertions
+  are unchanged, and each carries a comment saying why it names the slot.
+- **Q-E2, the order of worn weapons.** With two different one-handed weapons, the first one worn is now in Weapon1, so
+  it is listed first (`WornWeapons()`, `EquippedWeaponType`), and the keys favour its type. Before this the first one
+  sat alone in Weapon2, the second went to Weapon1, and the keys favoured the second. The owner's skills-page item,
+  choosing the basic attack there (queued with the session working on the crash and the Demonic Guide), makes that
+  choice the player's.
+
+**Unchanged on purpose:** a weapon placed on the hand-2 box of the paper doll (`UCataclysmWearing::WearHeldInto`) goes
+to hand 2. The player named the slot.
+
+The design document's sentence "There is no primary hand, and the pair stays unordered", under "A hit's sub-type is
+the one every weapon actually swung agrees on", is about one swing blending two weapons; it still reads true, and
+nothing in `docs/Cataclysm_GDD_v2.md` says which slot a lone weapon sits in, so the design document is unchanged.
+
+### THE PATHS READ
+
+| Path | Today, before this change |
+|---|---|
+| Both hands empty, a weapon worn from the bag with no slot named | hand 1 (H1, passes before and after) |
+| Over a two-handed weapon, worn from the bag with no slot named (right press on a bag cell, the `equip` command) | hand 2 (H2) |
+| The creation choice over the starting Greataxe | hand 2 (H3), the owner's log |
+| A character loaded wearing a two-handed weapon (`RestoreWornGear`) | hand 2 (H4); the test makes the load's two calls and reads no save file |
+| Placed on a paper-doll box (`WearHeldInto`) | the box named, unchanged |
+
+Taking a two-handed weapon off and then wearing a one-handed one does not reproduce it: the equipment component keeps
+no state but its slots, so the next weapon goes to Weapon1.
+
+### REGISTRATION
+
+On development `765892bce` (6361 Unreal tests, 67 partly skipped, 922 test saves; 10571 Python tests by collection):
+- Whole Unreal suite: 6367 (six new tests), 67 partly skipped, test saves 922 to 926 with 0 left behind.
+- Python: 10571 (none added).
+- Guard proof, the greataxe condition broken with `false &&`: `Cataclysm.SaveLoad.ANewCharacterCarriesNoGreataxeItDidNotChoose`
+  and `Cataclysm.Creation.TheChoiceReachesARealCharacterAndChangesWhatItHolds` fail;
+  `Cataclysm.Creation.AWeaponTheCharacterDidNotGetAtCreationStillGoesIntoTheBag` passes.
+- Guard proof, the new `Equip` condition broken with `false &&`: H2, H3 and H4 fail; H1 and the three equipment tests
+  pass.
+
+### THE FIRST RUN
+
+On `149aa83ca`, whole Unreal suite: 6367 performed, 6360 succeeded, 7 failed. Every one asserted the old order:
+
+| Test | Fix, as the coordinating session ruled 2026-12-03 |
+|---|---|
+| `Cataclysm.SecondWeaponPress.ASecondPressAfterASaveAndLoadKeepsTheFirstWeaponsSkills`, `ASkillChoiceMadeBeforeTheSecondPressStaysOnTheBar`, `TwoRightPressesFromTheGreataxeKeepTheFirstWeaponsSkillsOnTheBar` | the shared helper now expects the Axe, worn first, in hand 1 and the Fist in hand 2 |
+| `Cataclysm.SkillDefaults.AnUnbuiltSkillKeepsItsKeyOverABuiltOne`, `ASecondWeaponOfTheCreationTypeLeavesAnotherTypesKeys` | the expected hands swapped to (Axe, Fist) |
+| `Cataclysm.SkillDefaults.ASecondWeaponClickedOnFromTheBagLeavesEveryKeyAsItWas` | the hands swapped, and its control replaced (below) |
+| `Cataclysm.WeaponMesh.ALoneOneHandedWeaponInTheSecondSlotIsDrawnInTheRightHand` | places the sword with `EquipInto` naming Weapon2, since `Equip` no longer leaves it there |
+
+**The control in `ASecondWeaponClickedOnFromTheBagLeavesEveryKeyAsItWas` had stopped being one.** It asserted that the
+default fill of the pool is not the Axe's. With the first weapon worn now in hand 1, the default fill is the Axe's,
+so a kept fill and a recomputed one are the same keys and the test could not tell them apart. It now builds a second
+player whose Fist is placed in Weapon1 ahead of the Axe, checks that this player's default fill is not the Axe's, and
+asserts that every key still holds the Axe's skill. The KEYS proof below shows that player is what catches the break.
+
+**The sweep after it**, of every file under `game/Source/Cataclysm/Tests` for `Equip` with no slot named followed by a
+slot, order or key read, found no other test at risk, and three comments describing the old placement, corrected.
+It read code and re-ran nothing on its own; it relies on the second whole run below.
+
+### EVIDENCE
+
+On `ecaa86f1d`, one window, lock held 11:22:21 to 11:50:18, LFS pointer files in the worktree 0 before the run:
+- Build: 7 actions, 4 unity files compiled. Final build after the proofs: nothing compiled.
+- The new and changed tests' groups, narrow: 140 performed, 140 succeeded, 0 failed; 194 test saves written and
+  deleted, 0 left behind.
+- Whole Unreal suite: **6367 performed, 6367 succeeded, 0 failed**, 67 skipped part of what they check; 922 test saves
+  written and deleted, 0 left behind; 0 "Package is unloadable" lines. The registered 922 to 926 saves: 922.
+- Python, in the worktree, JUnit: **10571 tests, 0 failures, 0 errors, 10 skipped**. A first Python run in a
+  `git archive` copy failed 11 git-dependent tests and was discarded.
+- Guard proofs, `prove_cpp_guard`, each filter checked to select exactly one test per name:
+
+| Proof | Break | Failed with it in | Restored |
+|---|---|---|---|
+| GREATAXE | both `bMadeAtCreation` checks in `ApplyCreationChoice` behind `false &&` | `ANewCharacterCarriesNoGreataxeItDidNotChoose`, `TheChoiceReachesARealCharacterAndChangesWhatItHolds`; `AWeaponTheCharacterDidNotGetAtCreationStillGoesIntoTheBag` passed | 3 of 3 pass |
+| HAND1 | the new condition in `Equip` behind `false &&` | H2, H3, H4; H1 and the three equipment tests passed | 7 of 7 pass |
+| KEYS | `FillWithChoices` given no remembered defaults | `ASecondWeaponClickedOnFromTheBagLeavesEveryKeyAsItWas`, on the second player's keys check only | 1 of 1 passes |
+
+All three PROVED, as predicted.
+
+---
+
 ## 2026-12-03 — The shield bar names the leech part of its absorb "overleech", and the cursor on the bar says where each part comes from (#3035)
 
 **Affects:** `game/Source/Cataclysm/Interface/CataclysmCombatOverlay.h` and `.cpp` (`ShieldBarTextFor` takes the
@@ -2517,6 +2659,212 @@ fallback recorded in the leash entry of 2026-11-29 (#2998).
 - `Cataclysm.MinionLeash.AMinionFortyFiveMetresBehindIsNotPlacedBesideItsPlayerAndWalksBack`
 
 **Not compiled and not run when this was written.**
+
+---
+
+## 2026-12-02 — Every boss floor's Boss is placed at the Boss rung and always pays; a Boss is never rolled; the gem rate rises to 0.0140 (#3047)
+
+**Affects:** `sim/cataclysm_sim/enemy_stats.py` (`SPAWN_WEIGHTS`) and `game/Data/EnemyRarities.csv` (its SpawnWeight
+column); `CataclysmEnemyScore.h` and `.cpp` (`DungeonScoreWeightForStep`); `CataclysmDungeonGameMode.h` and `.cpp`
+(`PopulationRungFor`, `FloorBoss`, `NoteDeathForTheFloorBoss`, `RestoreCreatureRoles`); `CataclysmDroppedItem.h` and
+`.cpp` (`GuaranteedBossDrops`, `SpawnTheBossesGuaranteedDropsFor`, `bAPlacedBossesGuaranteedItem`, `SpawnDropsFor`'s
+`HighestRarity`); `CataclysmDropRoll.h` and `.cpp` (`RollRarityAtLeast`'s and `RollItem`'s highest rarity);
+`sim/cataclysm_sim/loot.py` (`guaranteed_boss_drops`, `GEM_DROPS_PER_GEAR_DROP`, `ENEMY_GEM_DROPS`);
+`docs/All_Things_Cataclysm.xlsx` and `game/Data/EnemyDrops.csv` (six Gem Drops cells) through
+`tools/reapply_gem_rate_workbook.py` (new); `docs/Cataclysm_GDD_v2.md`; tests listed under TESTS; this file.
+
+### SAID FIRST
+
+- **BUILT AND RUN IN UNREAL ON dd234ef57, 2026-12-03.** This entry was written without the build machine and said so;
+  that is no longer true. The editor rebuilt `DT_EnemyRarities` and `DT_EnemyDrops` from their changed CSVs in
+  a16494bfc, so `tools/tests/test_datatable_assets_are_current.py` passes. Two stops came first: the guaranteed drops'
+  test built its game mode without beginning play, so nothing heard the boss die (fixed in that test, 78f37e099), and
+  four tests asked for a floor by hand or compared with the same seed without sections (f3e90e89d, and ruling 11
+  restated in the entry below). The window on dd234ef57: the thirteen dungeon, boss, drop and rarity groups 1011
+  performed, 0 failed; the whole suite 6366 performed, 0 failed, 67 partly skipped, 920 test saves written and deleted,
+  0 left behind, no package unloadable; Python 10662 tests, 0 failures. This entry's two guard proofs, the placed Boss
+  rolling its rung and the count one rung below set to 2, each PROVED (9 performed, 0 failed with the code restored).
+- **THE WORKBOOK IS A BINARY GIT CANNOT MERGE.** This branch's edit to it is six Gem Drops cells, recorded as data in
+  `tools/reapply_gem_rate_workbook.py`. Whichever branch merges after another that also wrote the workbook takes
+  `development`'s workbook whole and re-runs that script on it, rather than taking either side.
+- **The sealed stairs are not here.** The coordinating session split #3047 on 2026-12-02: this branch is B-1; a boss
+  sealing its floor's stairs is B-2, a later branch.
+
+### THE RULINGS
+
+The owner, 2026-12-02, verbatim: "Bosses should only appear at the end of every dungeon, or in the case of Elite
+dungeons, in a boss room at the end of every floor guarding the stairs", and "Bosses ... should also have
+improved/guaranteed drops. Nobody likes doing a hard fight and getting nothing for it." On the proposal for the drops,
+verbatim: "Yes, as proposed (Rec.)". The coordinating session ruled the same day:
+
+- **Spawn weights** Common 0.59, Elite 0.2, Legendary 0.15, Herald 0.06, Boss 0, Cataclysm Boss 0: the Boss rung's 0.01
+  moved to Herald and 0.01 came from Common, so a rolled creature's average rarity weight stays 0.034 of a tier width.
+  **The Dungeon Score keeps `scoring.DUNGEON_SCORE_MIX`**, a port of the authoritative model, untouched; the game's
+  `DungeonScoreFor` now reads that mix (`DungeonScoreWeightForStep`) instead of the rarity table's SpawnWeight column.
+- **The gem rate, decision 1 (a):** with no rolled Bosses a full clear of tier 8 needs 0.013917 gems a gear drop against
+  0.0136 shipped, so the existing rule (the tier 8 need, rounded up) gives 0.0140.
+- **A Gatekeeper rung set by hand (`GatekeeperRarityStep`, -1 ships) is kept**, the coordinating session accepting this
+  session's judgement: a setting typed for a test or a play-test says which rung it wants.
+
+### WHAT CHANGED IN PLAY
+
+- The Gatekeeper the population places at the exit of every floor whose brief puts a boss there stands at the Boss rung,
+  4: every floor of an Elite dungeon (a Rift's included) and the last floor of any other. Until now it drew its rung like
+  any creature, usually Common. The Cataclysm boss dungeon's last floor (rung 5) and a lair's last floor (rung 4) were
+  already placed and are as they were.
+- No creature rolls the Boss rung.
+- That Boss's death drops its guaranteed items beside its ordinary drop: on a dungeon's last floor 2 + floor(floors / 10),
+  1 + floor(floors / 20) of them at the tier's best droppable rarity and the rest one rung below; on an Elite floor that
+  is not the last, 1 one rung below. Gear only, each exactly its rarity, at the baseline loot quantity, on a stream of
+  its own seeded from the floor, so every other draw of the kill is as it was. Paid once, and not for a creature that
+  pays nothing for its death. A load finds the floor's boss again, so it still pays after one.
+- A kill's gems: 0.0140 of the gear column at tier 8, from 0.0136.
+
+### JUDGEMENTS
+
+- **The Cataclysm Boss does not take these items as well as its own piece.** Proposed here as a judgement and
+  CONFIRMED by the coordinating session on 2026-12-02: #3045 (`docs/Proposal_Cataclysm_Boss_Room.md`, the section "What
+  the 100 to 150 floors drop today, and what the bosses should drop") gives it its own reward, a hoard of the tier's best
+  rarity with guaranteed upgrades, and giving it both would pay it twice once the hoard is built. **Until then it pays
+  less than a Rift's last boss. That is a known interim gap, and the hoard's implementation closes it.** A lair's Cursed
+  Abomination and a Rift's last boss stand at a boss floor's exit and do take the items; the coordinating session let
+  that stand.
+- **"One rung below the best" is exactly that rarity**: the roll is given it as both the lowest and the highest it may
+  give, so it is never the best. Without the highest, a roll from that rung up would sometimes give the best.
+- **The floor's boss is the placed Gatekeeper, found by role and not by rung**, so a hand-set rung still pays and a
+  Boss-rung creature the floor did not place does not.
+- **No genre source was consulted for the count formula.** It is the owner's ruling on this project's proposal, shaped by
+  the depth-is-reward rule; a sourced check is owed before it is tuned after play.
+
+### TESTS
+
+New, not yet run: `Cataclysm.PlacedBoss.EveryBossFloorsGatekeeperStandsAtTheBossRung` (with a floor that has no boss
+and a hand-set rung as its controls), `Cataclysm.PlacedBoss.TheGuaranteedCountsAreTheRuledOnes`,
+`Cataclysm.PlacedBoss.ARarityRollCappedAtItsLowestGivesExactlyThatRarity` (with the uncapped roll as its control) and
+`Cataclysm.PlacedBoss.AFloorBossesDeathDropsItsGuaranteedItems` (with a Boss-rung Gatekeeper the floor did not place as
+its control), all in `CataclysmBossFloorTests.cpp`. Python, new: `sim/tests/test_guaranteed_boss_drops.py` and
+`tools/tests/test_bosses_placed_and_paid.py`, which reads the C++ and holds its counts, its rung branch, every place the
+floor's boss is recorded and the death's order to the model, and runs the workbook script's positive control. Each of
+that file's checks and the model's count was guard-proved with `tools/prove_guard.py` in a copy of the tree: eight
+breaks, eight PROVED.
+
+Changed, wording only (a subagent's sweep of every test file found no assertion this changes for certain):
+`Cataclysm.BossFloor.OnlyTheLastFloorOfACataclysmDungeonPlacesTheCataclysmBoss` (it said a boss floor's Gatekeeper
+draws its rung; its assertion, below rung 5, still holds at 4) and the documentation of
+`Cataclysm.AbominationLairs.ALairsLastWaveHoldsTheCursedAbominationAtTheBossRung`. Rewritten earlier on this branch for
+the spawn weights: two tests in `CataclysmEnemyRarityTests.cpp`, the live Dungeon Score in
+`CataclysmPowerScoreLiveTests.cpp`, the gem figures in `CataclysmGemDropsTests.cpp` and `CataclysmDropRollTests.cpp`.
+
+**One test may change with its seed:** `Cataclysm.DungeonMode.AHordeDungeonsLastWaveIsClearedRatherThanThinnedToATenth`
+kills its last wave's Gatekeeper, now at the Boss rung and so carrying the Boss rung's modifier rows. If one of them
+raises a creature on its death, the wave is not cleared. The sweep did not work out which rows that seed draws; the
+window will say.
+
+---
+
+## 2026-12-02 — Stairs partway along the floor, one dungeon in three a cavern, and a boss room on every boss floor (#3036, #3047)
+
+**Affects:** `game/Source/Cataclysm/Dungeon/CataclysmFloorGenerator.h` and `.cpp` (`FCataclysmFloorRequest::bExitAlongTheWalk`
+and `bBossRoom`; the ends placed in a random room and 50% to 80% along the walk; `GenBuildBossRoom`; shortcuts and
+section lines kept out of the room); `CataclysmFloorPlan.h` and `.cpp` (`BossRoom`, `BossSpot`);
+`CataclysmFloorBrief.h` and `.cpp` (`CavernsOneDungeonIn`, `bLayoutChosenByHand`, `bNeedsHalls`, `LayoutFor`);
+`CataclysmDungeonGameMode.h` and `.cpp` (`FloorWantsSections`, `ModifiersNeedHalls`, the request's two flags,
+`FloorRequestFor`, and `PlanWithSectionBarriersOpen`'s comment);
+`CataclysmFloorPopulation.cpp` (the boss on its spot, nothing else in the room); five new automation tests and one
+changed; `docs/Cataclysm_GDD_v2.md` (What a Floor Is); `tools/tests/test_floor_exits_and_boss_rooms.py` (new); this file.
+
+### SAID FIRST
+
+- **BUILT AND RUN IN UNREAL ON dd234ef57, 2026-12-03**, after this entry was written without the build machine; the
+  window's figures are in the entry above. This entry's two guard proofs PROVED: no boss room (3 named failures; 65
+  performed, 0 failed with the code restored) and the stairs band and the caverns draw broken together (2; 50 and 0).
+  **Every figure about the generator below is still from a Python copy of the Halls generator** (`RollShape`,
+  `GenCarveHalls`, the prune and the placement), written from the C++ for #3036 and not compared with the game's floors
+  cell by cell. Caverns were not copied.
+- **THE BOSS ROOM'S SIZE AND DOORWAY WERE RULED BY THE COORDINATING SESSION**, 2026-12-02, as its judgement: "10 to 12
+  cells square with a 3-cell doorway facing the entrance's side", after a genre check that was to adjust it if it said
+  otherwise. It said nothing either way: see GENRE CHECK. In one place: `BossRoomLeastSide`, `BossRoomMostSide`,
+  `BossRoomDoorwayCells`.
+- **The sealed stairs are #3047's other half (B-2)**, a later branch. The rarity of the boss and the guaranteed drops
+  were planned for that half too when this entry was written, and are built on this branch in the entry above (B-1).
+
+### THE RULINGS
+
+The owner, 2026-12-02, verbatim: "we need to make the floors actually procedurally generated. Right now they seem mostly
+the same and I can basically tell where the exit is going to be when I load in"; "100+ floors of walking from one corner
+to the opposite one isn't fun"; and on #3047, "for Elite dungeons and normal dungeons anytime there's a boss, it should
+have it's own "Boss Room" with the stairs." The coordinating session ruled the same day: the entrance in a random room,
+the stairs at 50% to 80% of the longest walk, and Caverns for one dungeon in three.
+
+### WHAT WAS FOUND
+
+- The ends were the two ends of the floor's longest walk, found from the first walkable cell in row order
+  (`GenPlaceEndsFarApart`), so the entrance tended to the grid's bottom-right and the stairs to its top-left: 71% of 400
+  Halls floors put the stairs in one quarter.
+- Every non-Horde dungeon was Halls: `Layout` defaults to Halls and only the console chose Caverns.
+- The section search is built on the stairs being at the far end ("the far part is every cell with nine tenths or more
+  nearer, and the exit"), and 16 of its tests sweep generated plans. **So a floor divided into sections keeps the far
+  end**, and a request keeps it unless it asks for `bExitAlongTheWalk`; the game mode asks on every other floor.
+- Gated shortcuts and sections work only on Halls, so a dungeon carrying one of their five rows is never a cavern.
+
+### GENRE CHECK, AND WHAT IT DID NOT SETTLE
+
+Asked before building: how a shipped game shapes an ordinary dungeon's boss room and its door. Searched on 2026-12-02 for
+Path of Exile 2's map bosses and Grim Dawn's boss doors. The results were guides and forum posts; none said whether an
+ordinary map boss is fought in a separate walled room or whether its door locks, and the one page that might
+(poe2wiki.net's Map boss) was not read. **Nothing was learned that moves the ruled size or doorway**, so they stand as the
+coordinating session's judgement. A sourced check is still owed before the figures are tuned after play.
+
+### JUDGEMENTS
+
+- **The boss stands on the stairs, inside its room, as a floor's boss stood before.** Found by the sweep before the
+  window: `Cataclysm.DungeonModifierEffects.ShadowyEnemiesLightsTheExitWhereTheBossStands` requires the boss within the 4-metre light the row puts on the exit, and other
+  rules read the boss against the exit. A spot halfway between the doorway and the stairs would have left it unlit under
+  that row. The player crosses the room to reach it.
+- **The Caverns draw applies to dungeons entered from the empire map.** The sandbox level and a game mode a test builds
+  carve what their `Layout` says, as a layout typed at the console does. Every dungeon of a run is an empire dungeon.
+  Several game-mode tests set `Layout` to Halls and assert it on random seeds; this keeps them meaningful.
+- **A cavern's entrance** is a random cell with walkable ground on all eight sides, since a cavern has no rooms.
+- **A boss room cuts off what it cuts off:** its wall can part the floor, and the part without the entrance is filled. A
+  site that cuts off more than a tenth of the floor is taken only if no other does. Python copy, 120 Halls floors with
+  the stairs partway along: a room on every floor; cells cut off, median 9.5, at most 203 (13 and 433 taking the first
+  site). With the stairs at the far end: median 0, at most 48; 4 floors needed a second attempt.
+
+### RULING 11 OF 2026-10-08, RESTATED
+
+Ruling 11 of "2026-10-08 — Lightforged Walls seals each section of a Halls floor behind a barrier of pillars until the
+creatures placed in it are slain, and the row is Built" said, verbatim: "Every call that asks the populator during play
+which kinds the floor holds goes through one helper that passes the plan with the still-closed barriers' cells walkable,
+so the answer is what it is on the same floor without sections." **Since #3036 that is not true:** a floor that will be
+divided into sections keeps its stairs at the far end and the same seed without them puts the stairs partway along, so
+the two are different floors, and the creatures placed on them differ. It now reads: **the answer is the whole floor's,
+the plan the generator gave the floor with every closed barrier's cells walkable.** What the ruling was for is
+unchanged; that entry's own reason was that a plan with a barrier closed "would answer for the open sections alone".
+Ruling 11 was a labelled judgement by the coordinating session under the owner's delegation, not an owner's ruling, so
+this branch restates it; the coordinating session accepted the restatement on 2026-12-03. The A+B-1 window's whole run
+found it: two tests asserted the old sentence and failed (see TESTS).
+
+### TESTS
+
+New: `Cataclysm.Dungeon.TheStairsArePartwayAlongTheFloorAndInNoOneCorner` (with the far ends as its control, Halls
+only, the layout measured), `Cataclysm.Dungeon.ABossFloorHasABossRoomHoldingTheStairsAndAFloorWithoutABossHasNone`,
+`Cataclysm.Dungeon.NoShortcutOrSectionLineOpensOrClosesTheBossRoom`,
+`Cataclysm.DungeonEnemies.TheBossStandsInItsRoomAndNothingElseDoes`,
+`Cataclysm.FloorBrief.OneDungeonInThreeIsACavernUnlessItsLayoutIsKeptOrItNeedsHalls`. Changed:
+`Cataclysm.FloorBrief.EveryFloorOfAHordeDungeonIsOneOpenSpace`'s control now marks its layout as chosen, because "an ordinary
+dungeon keeps the layout it was given" is about a layout given.
+
+Changed after the A+B-1 window's whole run of 2026-12-03 failed four of them, each now citing that run:
+`Cataclysm.DungeonMode.TheConsoleCanAskForAnotherFloorOfTheSameDungeon` and
+`Cataclysm.DungeonModifierEffects.ThoseInTheDarkTheDarkFloorIsItsOwnFloorAndAFloorBuiltWithoutAFallIsWhatItWas` built a
+floor request by hand without the two new flags; they now ask `ACataclysmDungeonGameMode::FloorRequestFor`, the one
+function `BuildFloor` takes its request from, and check the floor number in it.
+`Cataclysm.DungeonModifierEffects.LightforgedWallsAPopulationAskedDuringPlayIsThatOfTheWholeFloorWithNoBarrierClosed`,
+renamed from `...IsThatOfTheSameFloorWithoutSections`, compares with the generator's plan for the floor instead of the
+same seed without the row, and checks that the plan with its barriers open is that plan; and
+`Cataclysm.DungeonModifierEffects.FragmentedRealityTheFragmentedSectionIsNeverTheEntrancesAndNoBarrierStands` checks
+that the row alone places the populator's creatures for its own plan, where it compared with the floor without the row.
+`tools/tests/test_floor_exits_and_boss_rooms.py` checks that `BuildFloor` takes its request from `FloorRequestFor`.
 
 ---
 

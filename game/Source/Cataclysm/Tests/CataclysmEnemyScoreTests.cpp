@@ -627,9 +627,9 @@ bool FCataclysmEnemyScoreAWholeDungeonPaysALevel::RunTest(const FString&)
 		Floor.TotalFloors = TotalFloors;
 		Floor.FloorNumber = Which;
 
-		// Weighted by what actually spawns, from the SpawnWeight column of
-		// game/Data/EnemyRarities.csv: Common 0.6, Elite 0.2, Legendary 0.15,
-		// Herald 0.04, Boss 0.01.
+		// Weighted by the Dungeon Score's mix: Common 0.6, Elite 0.2, Legendary
+		// 0.15, Herald 0.04, Boss 0.01. Until issue #3047 that was also what
+		// spawned; since then the spawn weights are their own table (Boss 0).
 		const double Weights[] = { 0.6, 0.2, 0.15, 0.04, 0.01, 0.0 };
 		double PerCreature = 0.0;
 		for (int32 Step = 0; Step < UCataclysmEnemyScore::RarityStepCount; ++Step)

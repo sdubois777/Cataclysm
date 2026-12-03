@@ -475,9 +475,9 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmSkillPoolFillOrderTest,
  * Weapon1 and a War Axe in Weapon2 fill the Sword's; swapped, the Axe's; and a War Axe alone in Weapon2 fills the
  * Axe's.
  *
- * THE LONE WEAPON IS PUT IN WEAPON2 BY `EquipInto`, with Weapon1 empty and no two-handed weapon taken off. Before the
- * branch `fix/lone-one-hander-goes-to-the-right-hand` lands, a lone one-hander chosen at creation is in Weapon2 in play
- * (measured in window t88x: "Weapon1 holds nothing and Weapon2 holds Weapon_Sword"); after it, in Weapon1. That rule is
+ * THE LONE WEAPON IS PUT IN WEAPON2 BY `EquipInto`, with Weapon1 empty and no two-handed weapon taken off. Until
+ * 2026-12-03 a lone one-hander chosen at creation was in Weapon2 in play (measured in window t88x: "Weapon1 holds
+ * nothing and Weapon2 holds Weapon_Sword"); since then it is in Weapon1 (docs/DECISIONS.md, "A new character carries only the weapon it chose"). That rule is
  * about a one-hander that takes a two-hander off, which this set-up does not do, so this stays a Weapon2 case either
  * way; if it does not, its set-up check says so, and moving the weapon is a set-up change, not an assertion change.
  */

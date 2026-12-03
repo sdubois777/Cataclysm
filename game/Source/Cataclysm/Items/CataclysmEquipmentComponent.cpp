@@ -488,6 +488,21 @@ ECataclysmEquipResult UCataclysmEquipmentComponent::Equip(
 		}
 	}
 
+	// HAND 1, WHEN THE WEAPON HELD THERE COMES OFF ANYWAY. The project owner,
+	// 2026-12-03: "if you have no weapons equipped and equip a 1h weapon, it goes
+	// to weapon 2". A two-handed weapon is held in Weapon1 with Weapon2 empty, so
+	// Weapon2 was the first free slot, and EquipInto then took the two-handed one
+	// off: the new weapon stood alone in the second hand. When the held weapon
+	// cannot stand beside the new one (`WeaponsComingOffFor` is 1 with a hand
+	// free), the hand it empties is the one the new weapon takes. A weapon that
+	// can stand beside it still goes to the free second hand.
+	if (bOneIsFree && Chosen == ECataclysmGearSlot::Weapon2
+		&& !SlotIsEmpty(ECataclysmGearSlot::Weapon1)
+		&& WeaponsComingOffFor(UCataclysmItemModifiers::IsTwoHanded(Item, BaseTable)) == 1)
+	{
+		Chosen = ECataclysmGearSlot::Weapon1;
+	}
+
 	// NONE FREE, AND SEVERAL TO CHOOSE FROM: THE ONE OF ITS OWN RARITY, ELSE THE
 	// LOWEST RARITY WORN (`UCataclysmGearSlots::SlotToReplace`). The owner's
 	// report of 2026-11-24: a ring was compared with Ring 1 "no matter what",
