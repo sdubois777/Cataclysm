@@ -17788,7 +17788,7 @@ No row or code depends on this entry yet.
 - `game/Data/PassiveEffects.csv` (364 rows, a `ScaleMaxSteps` column) and `game/Data/PassiveNodes.csv`, generated.
   **The editor step must rebuild `DT_PassiveEffects` and `DT_PassiveNodes`** before any real-row test can pass.
 - The Masochist's C++: `CataclysmFervour`, `CataclysmDebuffs`, `CataclysmStigmata` (new), `CataclysmNova`,
-  `CataclysmStacks`, `CataclysmRetaliation`, `CataclysmSkillEffects`, `CataclysmAbilitySystemComponent`.
+  `CataclysmStacks`, `CataclysmSkillEffects`, `CataclysmAbilitySystemComponent`.
 - The Ravager's C++: `CataclysmDamageCalculation`, `CataclysmGameplayAbility`, `CataclysmFervour`,
   `CataclysmPlayerCharacter`, `CataclysmBasicAttack`, `CataclysmSkillTemplates`, `CataclysmStatPipeline`,
   `CataclysmAbilitySystemComponent`, `CataclysmDebuffs`, `CataclysmEnemyCharacter`.
