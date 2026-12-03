@@ -33,12 +33,14 @@ Decisions made outside the Google Drive documents, newest first.
 
 - `Cataclysm.DungeonModifierEffects.TheGhostLookPutsTheGhostMaterialOnEverySlotBelowFullOpacity`, on the engine's
   skeletal cube, which every checkout has
-- `Cataclysm.DungeonModifierEffects.AnEchoRaisedByTheFloorIsDrawnGhostly`, which reports its check as skipped where the
-  creature art is absent
+- `Cataclysm.DungeonModifierEffects.AnEchoRaisedByTheFloorIsDrawnGhostly`, which checks in full in every checkout: an
+  echo always carries the stand-in cylinder body every creature is built with, so it has at least one slot
 - `tools/tests/test_echo_ghost_material.py`: the generator and the game name the same asset, parameters, opacity and
   tint; the material is unlit, translucent and used with skeletal meshes; an echo is given the look when it is raised
 
-**Not compiled and not run when this was written; the asset is not generated yet.** The owner has not seen it.
+**Window ghost-w1, at 5c44d9e29:** M_EchoGhost generated; Unreal 6296 performed, 6296 succeeded, 67 partly skipped,
+910 saves, 0 left behind; one guard proof (the material never put on a slot) failed exactly the two tests above and
+passed restored. The owner has not seen it in play.
 
 ---
 
