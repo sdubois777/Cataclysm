@@ -86,6 +86,10 @@ def test_the_game_asks_for_the_new_placement_except_where_sections_need_the_far_
     mode = squeezed(code(GAME_MODE))
     assert "Request.bExitAlongTheWalk=!FloorWantsSections();" in mode
     assert "Request.bBossRoom=FloorBrief.bBossAtTheExit;" in mode
+    # AND THE FLOOR IS BUILT FROM THAT ONE REQUEST, which the tests that ask the generator for the same floor use too.
+    build = squeezed(body(GAME_MODE, "ACataclysmDungeonFloor* ACataclysmDungeonGameMode::BuildFloor()"))
+    assert "constFCataclysmFloorRequestRequest=FloorRequestFor(SeedNow);" in build
+    assert "FCataclysmFloorRequestRequest;" not in build, "BuildFloor makes a request of its own beside the builder's"
 
 
 def test_nothing_carved_later_reaches_into_the_boss_room():

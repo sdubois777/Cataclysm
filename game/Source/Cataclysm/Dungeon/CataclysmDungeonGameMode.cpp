@@ -1720,6 +1720,31 @@ FCataclysmDungeonIdentity ACataclysmDungeonGameMode::DungeonIdentity() const
 	return Dungeon;
 }
 
+FCataclysmFloorRequest ACataclysmDungeonGameMode::FloorRequestFor(int32 DungeonSeedToUse) const
+{
+	FCataclysmFloorRequest Request;
+	Request.DungeonSeed = DungeonSeedToUse;
+
+	// THE BRIEF'S FLOOR NUMBER AND NOT `ChooseFloorNumber`. They are the same
+	// number for every dungeon but a Horde one, whose every floor is carved as
+	// floor 1 because every floor of it is the same arena. Without this a save
+	// taken on wave 5 and loaded back would build floor 5's shape and put the
+	// player in an arena they had never been in.
+	Request.FloorNumber = FloorBrief.CarvedAsFloorNumber;
+
+	// THE BRIEF'S LAYOUT AND NOT `ChooseLayout`, which the brief has already
+	// read. A Horde dungeon is one open space on every floor and every other
+	// dungeon is carved by whatever the setting or the console variable said.
+	Request.Layout = FloorBrief.Layout;
+
+	// THE STAIRS' PLACE AND THE BOSS ROOM. Issues #3036 and #3047. The entrance in a random room and the stairs
+	// partway along the floor, except on a floor that will be divided into sections, which keeps them at the far end.
+	// A boss room on every floor whose brief puts a boss at the exit; the generator gives an arena none.
+	Request.bExitAlongTheWalk = !FloorWantsSections();
+	Request.bBossRoom = FloorBrief.bBossAtTheExit;
+	return Request;
+}
+
 ACataclysmDungeonFloor* ACataclysmDungeonGameMode::BuildFloor()
 {
 	UWorld* World = GetWorld();
@@ -1770,28 +1795,9 @@ ACataclysmDungeonFloor* ACataclysmDungeonGameMode::BuildFloor()
 		return CurrentFloor;
 	}
 
-	FCataclysmFloorRequest Request;
 	// THE DARK FLOOR'S OWN SEED WHILE THE PLAYER IS ON IT. The plan's seed is made from this and the floor number,
 	// and the population, the gated shortcuts and every stream a rule makes from the plan's seed follow it.
-	Request.DungeonSeed = SeedNow;
-
-	// THE BRIEF'S FLOOR NUMBER AND NOT `ChooseFloorNumber`. They are the same
-	// number for every dungeon but a Horde one, whose every floor is carved as
-	// floor 1 because every floor of it is the same arena. Without this a save
-	// taken on wave 5 and loaded back would build floor 5's shape and put the
-	// player in an arena they had never been in.
-	Request.FloorNumber = FloorBrief.CarvedAsFloorNumber;
-
-	// THE BRIEF'S LAYOUT AND NOT `ChooseLayout`, which the brief has already
-	// read. A Horde dungeon is one open space on every floor and every other
-	// dungeon is carved by whatever the setting or the console variable said.
-	Request.Layout = FloorBrief.Layout;
-
-	// THE STAIRS' PLACE AND THE BOSS ROOM. Issues #3036 and #3047. The entrance in a random room and the stairs
-	// partway along the floor, except on a floor that will be divided into sections, which keeps them at the far end.
-	// A boss room on every floor whose brief puts a boss at the exit; the generator gives an arena none.
-	Request.bExitAlongTheWalk = !FloorWantsSections();
-	Request.bBossRoom = FloorBrief.bBossAtTheExit;
+	const FCataclysmFloorRequest Request = FloorRequestFor(SeedNow);
 
 	// THE GATED SHORTCUTS ARE CARVED INTO THE PLAN BEFORE IT IS BUILT, on floors that carry Warzone Control Points,
 	// Soul Chains or The Labrynth, so the floor's blocks, walls and navigation mesh are made with them. Issues #1820
@@ -2777,8 +2783,9 @@ int32 ACataclysmDungeonGameMode::PopulateFloor()
 	// the populator is asked about the plan, as it always was.
 	//
 	// ONLY WHERE BARRIERS STAND. A floor in sections for Fragmented Reality alone closes nothing, so nothing is barred
-	// and its creatures are those of the same floor without the row. Ruled 2026-10-08: barriers stand only with
-	// Lightforged Walls.
+	// and its creatures are the populator's for its own plan. Ruled 2026-10-08: barriers stand only with Lightforged
+	// Walls. (Not "those of the same floor without the row", as this said until 2026-12-03: since issue #3036 that
+	// floor puts its stairs elsewhere. See `PlanWithSectionBarriersOpen`.)
 	TSet<FIntPoint> NoCreatureOn;
 	if (SectionBarriersStandOnThisFloor())
 	{

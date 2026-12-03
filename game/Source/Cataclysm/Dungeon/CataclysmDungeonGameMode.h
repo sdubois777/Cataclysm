@@ -806,6 +806,18 @@ public:
 	ACataclysmDungeonFloor* BuildFloor();
 
 	/**
+	 * The request `BuildFloor` hands the generator for this floor, made from `FloorBrief` and the seed given: the
+	 * brief's carved-as floor number and layout, the stairs' place and the boss room. `BuildFloor` takes it with
+	 * `ChooseSeedForThisFloor`; the brief must already be this floor's.
+	 *
+	 * ONE FUNCTION, AND PUBLIC, SO A TEST THAT ASKS THE GENERATOR FOR THE FLOOR THE GAME BUILT ASKS WITH THE GAME'S OWN
+	 * REQUEST. Two tests built theirs by hand from the seed, floor number and layout, and both failed when issues #3036
+	 * and #3047 added the stairs' place and the boss room to the request, in the A+B-1 window of 2026-12-03. A field
+	 * added here reaches them as it reaches the floor.
+	 */
+	FCataclysmFloorRequest FloorRequestFor(int32 DungeonSeedToUse) const;
+
+	/**
 	 * Stands a pawn on the floor where the player arrives.
 	 *
 	 * WHY IT IS NOT A PLAIN `SetActorLocation`. A character is a capsule whose
@@ -3118,8 +3130,14 @@ public:
 	bool AClosedBarrierStandsBetween(const ACataclysmEnemyCharacter* One, const ACataclysmEnemyCharacter* Other) const;
 
 	/**
-	 * The floor's plan with the cells of every section barrier still closed made walkable: the floor as it is on the
-	 * same seed without sections. A copy; the floor's own plan is not changed. Issues #1820 and #41. Ruled 2026-10-08.
+	 * The floor's plan with the cells of every section barrier still closed made walkable: the whole floor as the
+	 * generator gave it, before any barrier closed. A copy; the floor's own plan is not changed. Issues #1820 and #41.
+	 * Ruled 2026-10-08.
+	 *
+	 * NOT "THE FLOOR AS IT IS ON THE SAME SEED WITHOUT SECTIONS", which this said until the A+B-1 window of 2026-12-03.
+	 * Since issue #3036 a floor that will be divided into sections keeps its stairs at the far end and the same seed
+	 * without them puts the stairs partway along (`FloorRequestFor`), so the two are different floors. What this is for
+	 * is unchanged: an answer for the whole floor rather than for its open sections alone.
 	 *
 	 * `FloorPopulationNow` IS THE ONE WAY THIS GAME MODE ASKS THE POPULATOR ANYTHING. The populator places only where
 	 * the entrance can be walked from, so asked about the plan as it stands on a floor with a sealed section it would
