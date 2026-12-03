@@ -1722,6 +1722,92 @@ bool FCataclysmSkillLevelSourcesBoltTurretBleedTest::RunTest(const FString&)
 	return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmSkillLevelSourcesBoltTurretShieldTest,
+	"Cataclysm.SkillLevelSources.ABoltTurretsBlowLaysNoBleedThroughAStandingEnergyShield",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * A TURRET'S BLEED NEEDS A BLOW THAT REACHED HEALTH, as a player's does: "bleed should be the only ailment that doesn't
+ * apply against energy shield" (the owner, 2026-11-26). Issue #3072: the turret laid its bleed through
+ * `ApplyDamageOverTime` directly and never asked `UCataclysmAilments::BlowCanCarryABleed`, so a blow an energy shield
+ * swallowed whole still bled the creature behind it.
+ *
+ * THREE CREATURES, ONE LEVEL 1 TURRET. One with no shield bleeds (the control that the turret bleeds at all). One with a
+ * 100,000 shield loses no health to the blow and does not bleed. One with a shield of 1, which the blow breaks through,
+ * loses health and bleeds: the rule is that the blow reached health, not that the creature has a shield.
+ */
+bool FCataclysmSkillLevelSourcesBoltTurretShieldTest::RunTest(const FString&)
+{
+	using namespace CataclysmSkillLevelSourcesTest;
+
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a world"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+
+	FSourcesPlayer Player =
+		SourcesPlayerIn(World, FVector(0.0f, -10.0f * SourcesM, 0.0f), TEXT("War"), TEXT("Crossbow"));
+	UCataclysmDeployableSkill* Turrets =
+		Player.IsUsable() ? SourcesSkillOfRow<UCataclysmDeployableSkill>(Player.Abilities, SourcesBoltTurret) : nullptr;
+	ACataclysmEnemyCharacter* Bare = SourcesStruckCreature(World, FVector(3.0f * SourcesM, 0.0f, 0.0f));
+	ACataclysmEnemyCharacter* Shielded = SourcesStruckCreature(World, FVector(6.0f * SourcesM, 0.0f, 0.0f));
+	ACataclysmEnemyCharacter* Thin = SourcesStruckCreature(World, FVector(9.0f * SourcesM, 0.0f, 0.0f));
+	const FGameplayTag Bleed = UCataclysmDebuffs::BleedTag();
+	if (!TestTrue(TEXT("set-up: a possessed player holding the War Crossbow's Bolt Turret, three creatures and the "
+					   "Bleed tag. If the skill is missing, DT_WeaponSkills may be older than game/Data/WeaponSkills.csv"),
+				  Turrets && Bare && Shielded && Thin && Bleed.IsValid()))
+	{
+		return false;
+	}
+
+	// THE MAXIMUM FIRST AND THE CURRENT SECOND: the vital set clamps the shield to its maximum.
+	const auto GiveShield = [](ACataclysmEnemyCharacter* Creature, float Shield)
+	{
+		UAbilitySystemComponent* System = Creature->GetAbilitySystemComponent();
+		System->SetNumericAttributeBase(UCataclysmVitalAttributeSet::GetMaxEnergyShieldAttribute(), Shield);
+		System->SetNumericAttributeBase(UCataclysmVitalAttributeSet::GetEnergyShieldAttribute(), Shield);
+	};
+	const auto ShieldOf = [](ACataclysmEnemyCharacter* Creature)
+	{
+		return Creature->GetAbilitySystemComponent()->GetNumericAttribute(
+			UCataclysmVitalAttributeSet::GetEnergyShieldAttribute());
+	};
+	GiveShield(Shielded, 100'000.0f);
+	GiveShield(Thin, 1.0f);
+
+	ACataclysmMinion* Turret = Turrets->DeployOne(TEXT("BoltTurret"));
+	if (!TestNotNull(TEXT("set-up: a turret placed"), Turret))
+	{
+		return false;
+	}
+	TestTrue(TEXT("set-up: the turret was taught Bleed"), Turret->DamageOverTimeTagsItsBlowsLay.Contains(Bleed));
+
+	const float ShieldBefore = ShieldOf(Shielded);
+	const float TookBare = SourcesSwingOf(Turret, Bare);
+	const float TookShielded = SourcesSwingOf(Turret, Shielded);
+	const float TookThin = SourcesSwingOf(Turret, Thin);
+	const float ShieldTaken = ShieldBefore - ShieldOf(Shielded);
+	AddInfo(FString::Printf(TEXT("BOLT TURRET THROUGH A SHIELD: health taken %.3f (no shield), %.3f (100,000 shield, "
+								 "which took %.3f), %.3f (shield of 1); bleeding: %d, %d, %d"),
+							TookBare, TookShielded, ShieldTaken, TookThin, SourcesRunning(Bare, Bleed) != nullptr,
+							SourcesRunning(Shielded, Bleed) != nullptr, SourcesRunning(Thin, Bleed) != nullptr));
+
+	TestTrue(TEXT("CONTROL: THE BLOW ON THE CREATURE WITH NO SHIELD TOOK HEALTH"), TookBare > 0.0f);
+	TestTrue(TEXT("CONTROL: AND IT BLEEDS"), SourcesRunning(Bare, Bleed) != nullptr);
+
+	TestEqual(TEXT("PREMISE: THE 100,000 SHIELD TOOK THE WHOLE BLOW, AND HEALTH LOST NOTHING"), TookShielded, 0.0f,
+			  1.0e-3f);
+	TestTrue(TEXT("PREMISE: THE BLOW LANDED ON THE SHIELD"), ShieldTaken > 0.0f);
+	TestTrue(TEXT("A BLOW THE SHIELD SWALLOWED WHOLE LAYS NO BLEED"), SourcesRunning(Shielded, Bleed) == nullptr);
+
+	TestTrue(TEXT("CONTROL: THE BLOW BROKE THE SHIELD OF 1 AND TOOK HEALTH"), TookThin > 0.0f);
+	TestTrue(TEXT("CONTROL: A BLOW THAT BROKE THROUGH A SHIELD BLEEDS, SO THE RULE IS HEALTH REACHED, NOT A SHIELD HELD"),
+			 SourcesRunning(Thin, Bleed) != nullptr);
+	return true;
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmSkillLevelSourcesSpearMachinesTest,
 	"Cataclysm.SkillLevelSources.TheBallistaAndIronFortresssMachinesCreditTheSkillThatPlacedThem",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)

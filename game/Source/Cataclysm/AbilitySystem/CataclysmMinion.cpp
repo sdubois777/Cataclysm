@@ -2428,12 +2428,26 @@ void ACataclysmMinion::AttackTarget(AActor* Target)
 	// not scaled by this minion (`bScalesWithInstigator` false), sized on a creature by the skill's level at the making,
 	// dealt by this minion and crediting the row that made it. A SECOND BLOW's bleed goes through `ApplyDamageOverTime`'s
 	// rule, unchanged here: the strongest wins, and an equal or weaker one refreshes how long the running one lasts.
+	//
+	// AN AILMENT PASSES THE SAME TWO CHECKS A PLAYER'S BLOW ASKS OF IT (`UCataclysmAilments::RollOnLandedBlow`), issue
+	// #3072: the blow landed something on a target still alive (`BlowCanCarryAnAilment`), and a bleed only from a blow
+	// that reached health (`BlowCanCarryABleed`), "bleed should be the only ailment that doesn't apply against energy
+	// shield" (the owner, 2026-11-26). THE PREDICATES AND NOT `UCataclysmAilments::Apply`, which would size the bleed by
+	// the applier's stats; this keeps the minion's own figure. A damage over time that is not an ailment is not asked.
 	if (!DamageOverTimeTagsItsBlowsLay.IsEmpty() && !Resolved.bEvaded && !Resolved.bRefusedByImmunityToAttacker
 		&& !UCataclysmSkillEffects::IsDead(Target))
 	{
 		const float OnThisTarget = Cast<const ACataclysmEnemyCharacter>(Target) ? LevelFactorOnCreatures : 1.0f;
 		for (const FGameplayTag& DamageOverTimeTag : DamageOverTimeTagsItsBlowsLay)
 		{
+			const FCataclysmAilmentKind* Ailment = UCataclysmAilments::KindWithTag(DamageOverTimeTag);
+			if (Ailment
+				&& (!UCataclysmAilments::BlowCanCarryAnAilment(Target, Resolved.Landed())
+					|| (UCataclysmAilments::IsBleed(*Ailment)
+						&& !UCataclysmAilments::BlowCanCarryABleed(Target, Resolved.DealtToHealth))))
+			{
+				continue;
+			}
 			const FCataclysmStatusEffectNumbers Numbers = UCataclysmSkillEffects::NumbersForEffectTag(DamageOverTimeTag);
 			if (Numbers.bUsable)
 			{
