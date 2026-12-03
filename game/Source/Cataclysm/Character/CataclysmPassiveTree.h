@@ -637,6 +637,25 @@ public:
 		const FCataclysmPassiveAllocation& Allocation, const UDataTable* NodeTable,
 		const UDataTable* EffectTable, const TArray<FName>& DamageTypes);
 
+	/**
+	 * The name of the node, or of the capstone option, whose counted stat row for `Stat` is the largest this
+	 * allocation holds, with that row's value in `OutValue`. Empty, and `OutValue` 0, when no counted row writes it.
+	 * Issue #3035: the shield bar's pop-up names where the overleech cap comes from.
+	 *
+	 * THE ROWS `AccumulateInto` MAKES MODIFIERS OF, chosen the same way: a node the table no longer has, a tree no worn
+	 * weapon reaches, an option not taken and a threshold not reached count nothing, and a row built as an
+	 * enchantment row is not a stat row here. The value is `ValuePerPoint` times `PointsPaid`.
+	 *
+	 * THE LARGEST AND NOT THE SUM, because a stat read with `LargestOfItsRows` grants its largest row. A caller that
+	 * reads a stat summed must not use this.
+	 *
+	 * AN OPTION ROW IS NAMED BY ITS OPTION ("Eternal Hunger"), any other by its node ("Open Wounds"); an option with no
+	 * name falls back to its node's. Two rows of the same value: the first counted keeps it.
+	 */
+	static FString LargestRowSourceFor(
+		const FCataclysmPassiveAllocation& Allocation, const UDataTable* NodeTable,
+		const UDataTable* EffectTable, const TArray<FName>& DamageTypes, const FString& Stat, float& OutValue);
+
 	//~ More points spent than earned. Ruled 2026-10-09.
 
 	/**

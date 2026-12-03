@@ -7601,6 +7601,7 @@ Top to bottom, it shows:
 
   - Empire status bar — active dungeon count, next surge countdown, cities at risk
   - Player resource bars — HP, Mana, Fervour
+  - **The energy shield bar and its absorb.** A temporary absorb is drawn as a second segment at the bar's right-hand end. Its figures name where it came from: the part leech overheal put there reads "overleech" and the rest "absorb", as "85 / 85  +1084 overleech  +200 absorb". With the cursor on the bar, a pop-up gives each part, the leech part's cap and decay, and that damage takes the absorb first, before energy shield and health. The leech part is named by the passive node or capstone option granting its cap, such as Open Wounds or Eternal Hunger. The rest is named as coming from your enchantments; the overheal part and a timed shield's part are not told apart, because nothing records which added what. Issue #3035, from the owner's report of 2026-12-02; the word "overleech" is a judgement.
   - Active skill slots with cooldown indicators
   - Minimap with dungeon overlay. **The dungeon overlay is built** (below); the minimap in a corner is not.
 
