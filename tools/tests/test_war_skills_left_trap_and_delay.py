@@ -38,7 +38,7 @@ PARSER = REPO_ROOT / "game" / "Source" / "Cataclysm" / "AbilitySystem" / "Catacl
 UNREAL_TESTS = REPO_ROOT / "game" / "Source" / "Cataclysm" / "Tests" / "CataclysmWarSkillsTests.cpp"
 WEAPON_SKILLS = REPO_ROOT / "game" / "Data" / "WeaponSkills.csv"
 
-GRAPPLE = "Mode=Charge; Range=14; Radius=1.5; LeavesTrapAtDeparture=1; TrapBlastRadius=3"
+GRAPPLE = "Mode=Charge; Range=14; Radius=1.5; LeavesTrapAtDeparture=1; TrapBlastRadius=3; PassesThroughEnemies=1"
 BARRAGE = ("Range=14; Radius=1.5; Speed=0; CastDelay=1; Count=18; Duration=3; Interval=0.166; ScatterRadius=6; "
            "LeavesTrapWhereItLands=1; TrapBlastRadius=3; ArmingSeconds=0")
 

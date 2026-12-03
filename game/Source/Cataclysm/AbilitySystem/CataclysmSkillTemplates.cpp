@@ -1565,7 +1565,17 @@ void UCataclysmProjectileSkill::ActivateAbility(
 	// end of that wait would let a shot curve toward a cursor moved during the
 	// wind-up. It would also disagree with the body, which turned to face this
 	// point in CommitAndBegin before the wait began.
-	Destination = AimedPointWithin(ScaledRangeCm());
+	//
+	// A SHOT THAT FLIES STRAIGHT GOES ITS WHOLE RANGE ALONG THE AIM, WHEREVER THE CURSOR STANDS. The owner, 2026-12-02,
+	// after "Armor piercing bolt seems to have an incredibly short range": "Every straight-flying player projectile flies
+	// its full range in the aimed direction, piercing ones included ... Lobbed shots, traps and placed areas still land
+	// at the cursor." Until then every shot ended at the aimed point when that was nearer than its range, so a bolt aimed
+	// at the floor three metres ahead flew three metres. The aim still gives the direction (`AimDirection`, from where
+	// the use is cast); only how far it goes changed. `FliesItsWholeRange` says which rows; the rest still end where
+	// they were aimed, clamped to the range, as before.
+	Destination = Params.FliesItsWholeRange()
+		? CastOrigin() + AimDirection() * ScaledRangeCm()
+		: AimedPointWithin(ScaledRangeCm());
 
 	// AND IT IS THE POINT THIS USE MARKED, the War weapon skills' shared piece B (issue #2972, slice WS3): a row stating
 	// `CastDelay` resolves here after its delay, and a scattered rack spreads round it. Fixed now, at the press.
@@ -5154,7 +5164,14 @@ void UCataclysmMovementSkill::ActivateAbility(
 	const FVector SelfWas = Self->GetActorLocation();
 	// HOLLOW STEP: the move passes through enemies, for the move only, and never ends inside one (the Death trees'
 	// slice C6e). A Swap's teleport is not stopped by anything, so it only gains the line hit below.
-	const bool bThroughEnemies = PassesThroughEnemies();
+	//
+	// AND A CHARGE WHOSE ROW STATES `PassesThroughEnemies=1` PASSES THE SAME WAY, as a walked one already did
+	// (`BeginAdvance`). The owner, 2026-12-02: "Grapple doesn't let you move past enemies, you just get stuck on the first
+	// one you hit." The swept move stopped at the first enemy body on the line, while the row says it arrives where it
+	// was aimed; Reel, Retch Rush and Severing Rush state it for the same reason. The line is struck as before: the
+	// targets above were found along the whole line from `Start` to `End`, before the move.
+	const bool bThroughEnemies =
+		(Params.MovementMode == ECataclysmMovementMode::Charge && Params.bPassesThroughEnemies) || PassesThroughEnemies();
 	// AND A GRAVE SWAP'S HALF THE SAME WAY, its fit asked by `UCataclysmNecromancerArmy::ChooseGraveSwapPartner`.
 	if (Params.MovementMode == ECataclysmMovementMode::Swap || bGraveSwapped)
 	{
