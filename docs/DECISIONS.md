@@ -35,8 +35,13 @@ generator now fails when the collision is not the brush's size. `L_Dungeon` is r
 `Cataclysm.DungeonFloor.TheDungeonLevelsBoundsVolumeCarriesCollisionTheSizeOfItsBrush` (the saved level; it fails on
 the level saved before this change).
 
-**Not run when this was written; the level is not regenerated yet.** The proof in play is the owner's next packaged
-log: no "Recreating dtNavMesh ... maxTiles" warning at dungeon load.
+**Window navbounds-w1, 2026-12-03, at `15a7c291a`:** the saved-level test failed on the level saved before the change
+(brush 12400 by 10000 by 800, collision nothing in 0 elements); `generate_dungeon_map.py` regenerated `L_Dungeon.umap`
+alone, its collision 12400 by 10000 by 800 like its brush; both tests then passed. Unreal 6312 performed, 6312
+succeeded, 67 partly skipped, 910 saves, 0 left behind; Python 10411 passed, 10 skipped. A guard proof (the
+`csgPrepMovingBrush` call removed) failed the authoring test alone, the saved level being a control, and passed
+restored. The proof in play is the owner's next packaged log: no "Recreating dtNavMesh ... maxTiles" warning at dungeon
+load, and no "Navigation: the bounds volume covered ..." line.
 
 ---
 
