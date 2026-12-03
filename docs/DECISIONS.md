@@ -2,6 +2,142 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-03 — Followers brought to a new floor each stand on a free point of their own, and the leash logs a stalled minion (#3024)
+
+**Affects:** `game/Source/Cataclysm/Dungeon/CataclysmDungeonGameMode.h` and `.cpp` (`PlaceFollowersAround`, new, with
+`FollowerRingStepCm`, `FollowerSearchCm` and `FollowerFarthestCm`; `BringFollowersTo` now calls it);
+`game/Source/Cataclysm/Character/CataclysmEnemyController.h` and `.cpp` (`MoveTo` keeps its answer; `WatchTheLeash` and
+`ReportTheLeash`, new); `game/Source/CataclysmEditor/Tests/CataclysmDungeonNavigationTests.cpp` (four new tests, group
+`Cataclysm.FollowerPlacement.`); `tools/tests/test_every_instant_relocation_announces_itself.py` (the call moved with the
+teleport); this file.
+
+### SAID FIRST
+
+- **THE 30-MINION WALK TEST DID NOT FAIL BEFORE THE FIX.** With the old placement put back (guard break F, window
+  followers-w1, 2026-12-03) it passed. So it does not reproduce the owner's stall, and issue #3024 stays open until the
+  owner's next play. The two placement tests did fail with the old placement put back: thirty Imps stood with
+  overlapping capsules.
+- **Window followers-w1, at f569481d4 on development 48a096d5a.** Two builds failed first, both on lines this change
+  added: 5bcc6187e (the controller header gave a member a default from an enum it sees only declared) and d9c19a59d (the
+  leash report passed a const world to `UCrowdManager::GetCurrent`). At f569481d4: the 5 named tests 5 of 5; the
+  whole Unreal suite 6315 performed, 6315 succeeded, 67 partly skipped, 910 saves written and deleted, 0 left behind;
+  Python 10433 passed, 10 skipped; guard proof F PROVED, failing the two placement tests as predicted.
+- **CORRECTED 2026-12-03, BEFORE MERGE: THE MESH IS NOT ASKED AT A FLOOR CHANGE BECAUSE THE CALLER SAYS SO, NOT
+  BECAUSE THE NAVIGATION SYSTEM SAYS IT IS BUILDING.** This entry first said the mesh was asked only when
+  `IsNavigationBuildInProgress` answered false, and that in play it answered true. The engine source says otherwise:
+  the floor is rebuilt in the same frame the followers are placed, its changed geometry reaches the mesh generator only
+  on a later tick (`UNavigationSystemV1::Tick` calls `RebuildDirtyAreas`, NavigationSystem.cpp in UE 5.8, about lines
+  1686 and 4881), and `IsNavigationBuildInProgress` (about line 4889) asks only for the generator's running or pending
+  dirty tiles (RecastNavMeshGenerator.cpp about line 7764). So in that frame it would answer false, and the mesh, still
+  covering the floor before, would have been asked. `PlaceFollowersAround` now takes `bMeshIsCurrent` from its caller;
+  `BringFollowersTo` passes false; the tests pass true or false explicitly. Ruled by the coordinating session on
+  2026-12-03.
+- **MEASURED IN WINDOW followers-w2: in the frame the floor is rebuilt, `IsNavigationBuildInProgress` answers no and
+  `HasDirtyAreasQueued` answers yes, with 892 dirty areas.** The fourth test below printed it, in the named run, the
+  whole suite and the guard proof alike: "straight after the rebuild IsNavigationBuildInProgress no,
+  HasDirtyAreasQueued yes, 892 dirty area(s), the mesh reaches the new entrance no". So the old check would have asked a
+  mesh that did not reach the new entrance, as the engine reading said. The rebuilt floor's changes are queued as dirty
+  areas in that same frame; they reach the generator's tiles only on a later tick. `HasDirtyAreasQueued` could therefore
+  have told a stale mesh where `IsNavigationBuildInProgress` could not; the caller-supplied `false` stands as ruled.
+  The session predicted `HasDirtyAreasQueued` no before the run, and that prediction was wrong. **The comment in
+  `BringFollowersTo` was left as tested**: it is still true and does not mention the queued dirty areas, and changing a
+  `.cpp` after the window would have put an untested file in the head. Ruled by the coordinating session on 2026-12-03.
+- **Window followers-w2, at f56d1707e on development 0d7a84742.** Build succeeded, 90 files compiled, 0 compiler
+  warnings. The 6 named tests 6 of 6. The whole Unreal suite 6326 performed, 6326 succeeded, 67 partly skipped, 910
+  saves written and deleted, 0 left behind. Python 10450 passed, 10 skipped (10460 collected, 0 failed). Guard proof G,
+  `BringFollowersTo` passing `true` again: PROVED, failing only the fourth test as predicted, all four passing
+  restored. The broken half's log was replaced by the restored half's, so which assertion failed with the break in is
+  not kept. The fourth test's print: 30 moved, 0 overlapping, 0 on the entrance, 30 within 12 m, farthest 3.2 m; after
+  the 25 m walk all 30 within 10 m after 3.80 s; the rebuild seen finished 0.50 s after the lock was let go.
+- **At a floor change the mesh is not asked.** In a packaged game the new floor's mesh finished 0.5 to 1.9 s after the
+  floor was built (the owner's log of 2026-12-02). A candidate is held to its floor cell and to its capsule being clear
+  of the world and of every body, both read from the floor as built. The first and third new tests build the mesh and
+  are told it is current, so the mesh check runs there; the second has no navigation system; the fourth rebuilds a floor
+  under a mesh built for another and places the followers through `BringFollowersTo`, the call play makes.
+- **Whether this is the whole of #3024 is not known.** The owner's report (below) says the minions that stop are the ones
+  in the corner. Stacked bodies are what the placement put in that corner; a stall with some other cause would remain,
+  and the two leash lines are there to name it.
+
+### THE REPORT AND THE RULING
+
+The owner, 2026-12-02: "The minions that stop moving when I enter a new floor are the ones in the corner, usually around
+4-8 of them". The owner's packaged log of that day showed silent stalls clustered 8 to 10 s after a floor change, and
+stuck lines reading a 60 cm penetration, two Imps' capsules with coincident middles: `BringFollowersTo` put every follower on one of at most eight points
+on a 1.5 m ring around the entrance, `Spots[Moved % Spots.Num()]`, with `TeleportTo`'s check off. Thirty minions stood
+about four to a point.
+
+The coordinating session ruled on 2026-12-03 that each follower gets its own point: candidates spreading outward from
+the entrance, each on a floor cell, projected to the navigation mesh, with the follower's capsule free of world geometry
+and of every body already placed; no point shared; if the floor runs out of free points within a stated distance, log
+it and place on the nearest free point found rather than stacking. Keep `TeleportTo`. It also approved the placement
+log line and the two leash lines, and asked for the 30-minion corner test and a no-overlap test.
+
+### WHAT CHANGES
+
+| | Before | After |
+|---|---|---|
+| Where a follower stands | One of at most 8 points on a 1.5 m ring, shared | The nearest free candidate of its own |
+| The candidates | 8, one ring | Rings 80 cm apart out to 40 m, points 80 cm apart round each, nearest first |
+| What is checked | The point's floor cell | Floor cell; mesh (only when the caller says it is current, never at a floor change); the capsule clear of the world, the player and every follower placed |
+| No room within 12 m | (never asked) | A warning, and the nearest free point beyond it, out to 40 m; past that, the entrance itself, with a warning |
+| Log | none | One line per follower placed, and the two leash lines |
+
+### THE SHAPE: RINGS, NEAREST FIRST
+
+Rings and not a spiral. It is the shape of the engine's own point generator for "somewhere near here",
+`UEnvQueryGenerator_Donut` (`Engine/Source/Runtime/AIModule/Classes/EnvironmentQuery/Generators/
+EnvQueryGenerator_Donut.h`): rings of points between an inner and an outer radius, optionally a spiral, projected to the
+navigation mesh by the projected-points generator it derives from. Read from the engine source on 2026-12-03. Each ring
+here holds as many points as fit 80 cm apart round it, and every other ring is turned half a step so the points do not
+line up in spokes. Nearest first, so the followers fill the space around the player before they reach for space further
+away.
+
+**JUDGEMENTS, NOT DERIVED:** 80 cm between rings and between points (an Imp is 60 cm across; a wider body skips the
+points its capsule does not fit); 12 m before the floor is said to have run out of room (three cells); 40 m before the
+search stops.
+
+**THE ENGINE'S OWN CHECK STAYS OFF**, `TeleportTo`'s `bNoCheck` true, because the check above replaces it. The engine's
+would nudge a follower away from the followers still standing where the last floor left them, which are about to move.
+
+### THE LOG LINES
+
+- `Followers: placed <name> at X Y Z, <m> m from the entrance; floor under it at <Z or nothing>; capsule overlaps
+  <something or nothing>; on the navmesh <yes, N cm across / no / not asked, the mesh may not cover this floor yet / not
+  asked, there is no navigation system>.` One per
+  follower, written once all of them stand, so the overlap is read against all of them.
+- `Minion leash, still returning: ...` every 2 s while a minion walks back, and `Minion leash, not closing: gained
+  <m> m in <s> s; ...` once when a returning minion gains less than 1 m in 5 s. Both carry the minion, where it is, its
+  distance to its commander, its speed against its walk speed, its movement mode, the last `MoveTo` answer and the time
+  since one was accepted, the path follower's status, the path's points and whether it is partial, whether the crowd
+  holds it and its simulation state, whether it is on the mesh and how far off, whether it cannot act, and its target.
+
+### THE TESTS
+
+- `Cataclysm.FollowerPlacement.ThirtyMinionsBroughtToACornerEntranceEachStandApartOnTheMesh`: on a floor whose entrance
+  is moved to a room's corner, thirty Imps are placed; no two capsules overlap, the player's included; every one is on
+  a floor cell and on the mesh.
+- `Cataclysm.FollowerPlacement.ThirtyMinionsBroughtToACornerEntranceWithNoMeshEachStandApartOnTheFloorClearOfWalls`:
+  the same thirty Imps on the same floor with no navigation system, `PlaceFollowersAround` told the mesh is not current;
+  no two capsules overlap, every one is on a floor cell, and no capsule touches world geometry. Asked for by the
+  coordinating session on 2026-12-03.
+- `Cataclysm.FollowerPlacement.ThirtyMinionsFromACornerEntranceAreAllWithinTenMetresEightSecondsAfterA25MetreWalk`: the
+  same thirty, then the world ticked whole while the player is moved 25 m along the mesh's path at its walking speed;
+  within 8 s of its stopping every Imp is within 10 m.
+- `Cataclysm.FollowerPlacement.ThirtyMinionsBroughtDownByTheGameModeAsTheFloorIsRebuiltStandApartNearTheEntranceAndFollow`:
+  a mesh is built over a first floor that is rock for four cells each way around the corner; the floor actor is
+  rebuilt in the same frame from the plan with ground there; `BringFollowersTo` on a game mode places the thirty while a
+  navigation build lock is held. It prints what `IsNavigationBuildInProgress`, `HasDirtyAreasQueued` and
+  `GetNumDirtyAreas` answered straight after the rebuild, and whether the mesh reached the new entrance. It asserts no
+  two capsules overlap, none is on the entrance (where a follower with no free point goes), every one is on a floor cell
+  within 12 m; then, the lock let go with a rebuild and the player moved 25 m along the floor's cells, every Imp is
+  within 10 m within 30 s. It asserts nothing about when the rebuild finishes. Ruled by the coordinating session on
+  2026-12-03. It guards `BringFollowersTo`'s `false`: with `true` put back it failed and the other three passed (guard
+  proof G, window followers-w2).
+- Kept: `Cataclysm.DungeonStairs.AThrallAndAnImpComeDownWithThePlayerAndAGadgetDoesNot` (each follower within 2 m of the
+  player; the nearest ring is 80 cm out) and `Cataclysm.DungeonStairs.LeavingTheDungeonEndsEveryThrallImpAndGadget`.
+
+---
+
 ## 2026-12-02 — A capstone's chosen option is shown on both tree screens, taking or buying it asks first, and Back leaves a capstone's options
 
 **Affects:** `CataclysmPassiveTreeLayout.h` and `.cpp` (the shared words: `ChosenOptionCaption`, `ChosenOptionTip`,
