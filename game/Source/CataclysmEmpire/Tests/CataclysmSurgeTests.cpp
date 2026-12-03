@@ -3055,6 +3055,11 @@ bool FCataclysmSurgeQuestCampaignTest::RunTest(const FString& Parameters)
 	int32 Rolled = 0;
 	int32 Days = 0;
 	int32 CampaignsWithOne = 0;
+	// WAR'S FALL SIEGES LEFT OUT, counted so the Info line can give the share both
+	// ways: with them left out, which is what is asserted, and counted as this
+	// test counted until issue #3018. See `SentByWarOnAFall` below.
+	int32 WarFallSiegesLeftOut = 0;
+	int32 WarFallSiegesThatWereQuest = 0;
 
 	for (int32 Seed = 1; Seed <= Campaigns; ++Seed)
 	{
@@ -3069,6 +3074,14 @@ bool FCataclysmSurgeQuestCampaignTest::RunTest(const FString& Parameters)
 
 		TSet<int32> Counted;
 		TSet<int32> SentByRifts; // Issue #51 slice B2: no surge rolled these.
+		// THE QUEST SIEGE WAR SENDS WHEN A CITY FALLS (issue #51 slice B4) is not a
+		// dungeon a surge rolled either: `FCataclysmDayReport::WarSiegeOnAFall`
+		// says so, and `SurgeDungeons` leaves it out. Until issue #3018 this test
+		// counted it as a rolled Quest dungeon, which raised the measured share to
+		// 16.3% on development against the ceiling of 18%; a fall's wave of 4
+		// rather than 8 rolls fewer dungeons beside the same sieges, and the
+		// share counted that way reached 18.7%.
+		TSet<int32> SentByWarOnAFall;
 		int32 Here = 0;
 
 		auto RecordWhatIsNew = [&](const UCataclysmEmpireRun& Live)
@@ -3089,6 +3102,16 @@ bool FCataclysmSurgeQuestCampaignTest::RunTest(const FString& Parameters)
 				Counted.Add(Dungeon.DungeonId, &bAlready);
 				if (bAlready)
 				{
+					continue;
+				}
+
+				// NOR IS WAR'S SIEGE ON A FALL, since issue #3018. Counted here,
+				// once each as `Counted` allows, for the Info line only.
+				if (SentByWarOnAFall.Contains(Dungeon.DungeonId))
+				{
+					++WarFallSiegesLeftOut;
+					WarFallSiegesThatWereQuest +=
+						Dungeon.Type == ECataclysmDungeonType::Quest ? 1 : 0;
 					continue;
 				}
 
@@ -3144,7 +3167,9 @@ bool FCataclysmSurgeQuestCampaignTest::RunTest(const FString& Parameters)
 		int32 Advanced = 0;
 		while (Advanced < MostDays && Run->Map->ExposedCities().Num() >= 2)
 		{
-			SentByRifts.Append(Run->AdvanceDay().RiftSent);
+			const FCataclysmDayReport DayReport = Run->AdvanceDay();
+			SentByRifts.Append(DayReport.RiftSent);
+			SentByWarOnAFall.Append(DayReport.WarSiegeOnAFall);
 			++Advanced;
 			RecordWhatIsNew(*Run);
 		}
@@ -3159,6 +3184,19 @@ bool FCataclysmSurgeQuestCampaignTest::RunTest(const FString& Parameters)
 		Campaigns, Days, Rolled, Quests,
 		Rolled > 0 ? 100.0f * Quests / Rolled : 0.0f, CampaignsWithOne,
 		Campaigns));
+
+	// THE SHARE BOTH WAYS, so a run shows how much War's fall sieges move it rather
+	// than leaving that to a reading of the code. Issue #3018.
+	const int32 RolledAsBefore = Rolled + WarFallSiegesLeftOut;
+	const int32 QuestsAsBefore = Quests + WarFallSiegesThatWereQuest;
+	AddInfo(FString::Printf(
+		TEXT("War's fall sieges left out: %d (%d of them Quest). Counted as before "
+			 "issue #3018, with them in: %d of %d were Quest (%.1f%%); with them "
+			 "left out, as asserted: %d of %d (%.1f%%)"),
+		WarFallSiegesLeftOut, WarFallSiegesThatWereQuest, QuestsAsBefore,
+		RolledAsBefore,
+		RolledAsBefore > 0 ? 100.0f * QuestsAsBefore / RolledAsBefore : 0.0f,
+		Quests, Rolled, Rolled > 0 ? 100.0f * Quests / Rolled : 0.0f));
 
 	// THE SAMPLE HAS TO BE BIG ENOUGH FOR THE SHARE TO MEAN ANYTHING. A handful
 	// of dungeons would satisfy the band below whatever the roll did.
