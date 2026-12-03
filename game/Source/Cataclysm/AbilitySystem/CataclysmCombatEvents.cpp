@@ -77,8 +77,12 @@ AActor* UCataclysmCombatEvents::AttackerOf(
 	// Issue #1515. The project owner ruled on 2026-09-17 that a minion's blow
 	// carries only the minion's own stats and minion affixes, and that the
 	// Ritualist keystone Conduit is what turns the summoner's side of it back
-	// on: its on-hit and on-kill effects, its kill credit, and four dungeon
-	// floor rules all ask "was this hit mine" and read the answer from here.
+	// on: its on-hit and on-kill effects and its kill credit all ask "was this
+	// hit mine" and read the answer from here. THE DUNGEON FLOOR RULES THAT
+	// COUNT THE PLAYER'S KILLS ARE NO LONGER AMONG THEM: since the owner's
+	// ruling of 2026-12-03, "All ten count", they follow the killer's chain
+	// of command (`UCataclysmTeams::IsOwnedBy`), so a minion's kill counts for them
+	// whether or not the summoner holds Conduit.
 	//
 	// BOTH ANSWERS ARE STATED, AND THAT IS NOT VERBOSITY. This chose between the
 	// minion and the INSTIGATOR while a minion struck in its summoner's name, so
