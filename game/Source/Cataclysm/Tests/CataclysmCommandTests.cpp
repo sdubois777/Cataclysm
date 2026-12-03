@@ -4357,6 +4357,68 @@ bool FCataclysmShippedDeployableCapsTest::RunTest(const FString&)
 	return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmShippedMachinesStandTest,
+	"Cataclysm.Command.TheShippedBoltTurretStandsUntilDestroyedAndARowStatingADurationKeepsIt",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * THE SABOTEUR REWORK'S SLICE (a), 2026-12-02, on the owner's ruling from the playtest: the gadgets stand until
+ * destroyed. The Bolt Turret row as shipped, pressed once: the turret has no life span, and after 30 seconds of the
+ * clock it still stands. THE CONTROL, the rework's Q1 ("a row that states a duration keeps it", which is how the Death
+ * Crossbow's Effigy keeps its 5 seconds): the same row stating `Duration=5` places a turret that is gone after 6.
+ */
+bool FCataclysmShippedMachinesStandTest::RunTest(const FString&)
+{
+	using namespace CataclysmCommandTest;
+	const UDataTable* Skills = UCataclysmWeaponSkills::LoadGeneratedTable();
+	const FCataclysmWeaponSkillRow* Row = Skills
+		? Skills->FindRow<FCataclysmWeaponSkillRow>(FName(TEXT("War_Crossbow_Special")), TEXT("stands"), false)
+		: nullptr;
+	if (!TestNotNull(TEXT("set-up: the shipped Bolt Turret row"), Row))
+	{
+		return false;
+	}
+	TestFalse(TEXT("the shipped row states no duration. If it does, DT_WeaponSkills may be older than the rows: run "
+				   "tools/generate_datatable_assets.py"),
+			  Row->ShapeParams.Contains(TEXT("Duration=")));
+	UWorld* World = MakeWorldThatHasBegunPlay();
+	ON_SCOPE_EXIT { World->DestroyWorld(false); };
+	const auto TurretFrom = [&](FScopedCaster& Caster, const FString& Params) -> ACataclysmMinion*
+	{
+		UCataclysmDeployableSkill* Skill = GrantSkill<UCataclysmDeployableSkill>(
+			Caster, ECataclysmAbilitySlot::Special, Params, TEXT("Bolt Turret"), TEXT("Type.Deployable, Type.Minion"));
+		if (!Skill || !Activate(Caster, Skill))
+		{
+			return nullptr;
+		}
+		const TArray<AActor*> Commanded = UCataclysmCommand::ThingsCommandedBy(Caster.Actor);
+		return Commanded.Num() == 1 ? Cast<ACataclysmMinion>(Commanded[0]) : nullptr;
+	};
+
+	FScopedCaster Shipped(World, FVector::ZeroVector);
+	ACataclysmMinion* Standing = TurretFrom(Shipped, Row->ShapeParams);
+	if (!TestNotNull(TEXT("the shipped row places one turret"), Standing))
+	{
+		return false;
+	}
+	TestEqual(TEXT("with no life span"), Standing->GetLifeSpan(), 0.0f, 0.001f);
+
+	FScopedCaster Stated(World, FVector(5000.0f, 0.0f, 0.0f));
+	ACataclysmMinion* Fleeting = TurretFrom(Stated, Row->ShapeParams + TEXT("; Duration=5"));
+	if (!TestNotNull(TEXT("control: the row stating 5 seconds places one turret"), Fleeting))
+	{
+		return false;
+	}
+	TestTrue(TEXT("control: whose life span is 5 seconds"), FMath::IsNearlyEqual(Fleeting->GetLifeSpan(), 5.0f, 0.1f));
+
+	CataclysmTestWorld::RunClock(World, 6.0f);
+	TestFalse(TEXT("control: after 6 seconds it is gone"), IsValid(Fleeting) && !Fleeting->IsActorBeingDestroyed());
+	CataclysmTestWorld::RunClock(World, 24.0f);
+	TestTrue(TEXT("after 30 seconds the shipped turret still stands"),
+			 IsValid(Standing) && !Standing->IsActorBeingDestroyed());
+	return true;
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmVeilSparesItsOwnTest,
 	"Cataclysm.Command.AMinionTurningOnItsMaddenedSummonerIsNotDrawnToAFellowMinion",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
