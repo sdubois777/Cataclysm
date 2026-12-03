@@ -8,6 +8,7 @@
 #include "AbilitySystem/CataclysmDamageCalculation.h"
 #include "AbilitySystem/CataclysmSkillEffects.h"
 #include "AbilitySystem/CataclysmSkillTemplate.h"
+#include "AbilitySystem/CataclysmSkillTemplates.h"
 #include "AbilitySystem/CataclysmVitalAttributeSet.h"
 #include "AbilitySystemComponent.h"
 #include "Character/CataclysmEnemyCharacter.h"
@@ -20,6 +21,7 @@
 #include "Engine/World.h"
 #include "GameFramework/PlayerController.h"
 #include "Interface/CataclysmSkillBar.h"
+#include "Items/CataclysmWeaponSlotsComponent.h"
 #include "Misc/ScopeExit.h"
 #include "Player/CataclysmPlayerState.h"
 #include "Save/CataclysmSaveApply.h"
@@ -39,7 +41,9 @@
  * skill's blow through `UCataclysmSkillEffects::ApplyHit`, scaled by its level and credited to it, and the basic
  * attack's and a blow on the user's own self neither; a real
  * creature's death paying its skills; the character record's version 10 step and the save of each skill's experience;
- * and the skill bar's boxes. The PLAY LOOP line's words are `Cataclysm.PlayLoop.TheSkillLevelLineSaysTheSkillAndBothLevels`.
+ * and the skill bar's boxes; and a quarter of a kill to a skill in effect that hurt it not at all -- an aura switched
+ * on, or a skill used in the last 10 seconds, the basic attack never (issue #3030).
+ * The PLAY LOOP line's words are `Cataclysm.PlayLoop.TheSkillLevelLineSaysTheSkillAndBothLevels`.
  *
  * Registered under `Cataclysm.SkillLevels.`, which no other group's name begins with. EVERY PRICE IS ASKED OF
  * `UCataclysmExperience`, not written here, so a re-tuned character curve moves these with it.
@@ -760,6 +764,403 @@ bool FCataclysmSkillLevelsBarTest::RunTest(const FString&)
 	TestTrue(TEXT("THE POP-UP SAYS THE LEVEL UNDER THE NAME"),
 			 UCataclysmSkillBar::PopupLinesFor(*HeavyLater).Num() > 1
 				 && UCataclysmSkillBar::PopupLinesFor(*HeavyLater)[1] == HeavyLater->SkillLevelText);
+	return true;
+}
+
+// ==========================================================================
+// A skill in effect at a kill that hurt it not at all. Issue #3030, the owner's ruling of 2026-12-03 ("your rec").
+// ==========================================================================
+
+namespace CataclysmSkillLevelsTest
+{
+	/** The experience a kill of 1000 pays a skill in effect that removed none of its health: a quarter. */
+	constexpr double QuarterOfAThousand = 1000.0 * UCataclysmSkillLevels::NonDamagingShare;
+
+	/**
+	 * A possessed player holding a Demonic Staff, as `Cataclysm.AuraReservation.`'s level-up test makes one, so its
+	 * aura, Conflagration, carries its row and switching it on goes through `UCataclysmSkillTemplate::CommitAndBegin`.
+	 * Null fields when the set-up fails.
+	 */
+	struct FInEffectPlayer
+	{
+		ACataclysmPlayerState* State = nullptr;
+		UCataclysmAbilitySystemComponent* Abilities = nullptr;
+		UCataclysmAuraSkill* Conflagration = nullptr;
+	};
+
+	const FName ConflagrationRow(TEXT("Demonic_All_Aura"));
+
+	FInEffectPlayer DemonicStaffPlayerIn(UWorld* World)
+	{
+		FInEffectPlayer Out;
+		ACataclysmPlayerState* State = World->SpawnActor<ACataclysmPlayerState>();
+		APlayerController* Controller = World->SpawnActor<APlayerController>();
+		ACataclysmPlayerCharacter* Character =
+			World->SpawnActor<ACataclysmPlayerCharacter>(FVector::ZeroVector, FRotator::ZeroRotator);
+		if (!State || !Controller || !Character)
+		{
+			return Out;
+		}
+		Controller->SetPlayerState(State);
+		Controller->Possess(Character);
+		UCataclysmAbilitySystemComponent* System = State->GetCataclysmAbilitySystemComponent();
+		UCataclysmWeaponSlotsComponent* Slots = Character->FindComponentByClass<UCataclysmWeaponSlotsComponent>();
+		if (!System || !Slots)
+		{
+			return Out;
+		}
+		Slots->SetDamageType(TEXT("Demonic"));
+		Slots->EquipWeaponType(TEXT("Staff"));
+		System->SetNumericAttributeBase(UCataclysmVitalAttributeSet::GetMaxManaAttribute(), 1000.0f);
+		System->SetNumericAttributeBase(UCataclysmVitalAttributeSet::GetManaAttribute(), 1000.0f);
+		State->SetLevelAndExperience(32, 0);
+		for (const FGameplayAbilitySpec& Spec : System->GetActivatableAbilities())
+		{
+			UCataclysmAuraSkill* Aura = Cast<UCataclysmAuraSkill>(Spec.GetPrimaryInstance());
+			if (Aura && Aura->SkillRow == ConflagrationRow)
+			{
+				Out.Conflagration = Aura;
+			}
+		}
+		Out.State = State;
+		Out.Abilities = System;
+		return Out;
+	}
+
+	/** Every skill's experience added together. */
+	double AllSkillExperience(const ACataclysmPlayerState* State)
+	{
+		double Sum = 0.0;
+		for (const FCataclysmSkillExperience& Each : State->GetSkillExperienceRecord())
+		{
+			Sum += Each.Experience;
+		}
+		return Sum;
+	}
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmSkillLevelsInEffectUsedTest,
+	"Cataclysm.SkillLevels.ASkillUsedTwoSecondsBeforeAKillItDidNotHurtEarnsAQuarterOfIt",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * A self buff used 2 seconds before a kill it did not hurt earns a quarter of the kill, 250 of 1000, and the skill that
+ * removed all its health still earns the whole 1000: the quarter is paid beside the damage shares and takes nothing from
+ * them. The use is noted as `CommitAndBegin` notes it. Prints "IN EFFECT, USED".
+ */
+bool FCataclysmSkillLevelsInEffectUsedTest::RunTest(const FString&)
+{
+	using namespace CataclysmSkillLevelsTest;
+
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("world"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+	ACataclysmPlayerState* State = World->SpawnActor<ACataclysmPlayerState>();
+	if (!TestNotNull(TEXT("set-up: a player state"), State))
+	{
+		return false;
+	}
+	const FName Buff(TEXT("Row_Buff"));
+	const FName Heavy(TEXT("Row_Heavy"));
+
+	State->NoteSkillUsed(Buff, World->GetTimeSeconds());
+	CataclysmTestWorld::RunClock(World, 2.0f);
+	State->GrantSkillExperience(1000, TMap<FName, float>{{Heavy, 100.0f}}, 100.0f);
+
+	AddInfo(FString::Printf(TEXT("IN EFFECT, USED: 2 s before a kill of 1000 -> the buff %.3f, the Heavy that took all 100 "
+								 "health %.3f"),
+							State->GetSkillExperience(Buff), State->GetSkillExperience(Heavy)));
+	TestEqual(TEXT("A SKILL USED 2 SECONDS BEFORE, THAT HURT IT NOT AT ALL, EARNS A QUARTER: 250"),
+			  State->GetSkillExperience(Buff), QuarterOfAThousand, 1.0e-9);
+	TestEqual(TEXT("and the skill that removed all its health still earns the whole kill: 1000"),
+			  State->GetSkillExperience(Heavy), 1000.0, 1.0e-9);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmSkillLevelsInEffectAuraTest,
+	"Cataclysm.SkillLevels.AnAuraSwitchedOnEarnsAQuarterHoweverLongAgoAndOneSwitchedOffDoesNot",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * An aura counts as in effect for as long as it is on, however long ago it was switched on. A Demonic Staff player
+ * switches Conflagration on, and 11 seconds later -- past the 10 a used skill counts for -- a kill of 1000 no skill hurt
+ * pays it 250. CONTROL: switched off, and 11 seconds later again, a second kill pays it nothing more. Prints "IN
+ * EFFECT, AURA".
+ */
+bool FCataclysmSkillLevelsInEffectAuraTest::RunTest(const FString&)
+{
+	using namespace CataclysmSkillLevelsTest;
+
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a world"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+
+	const FInEffectPlayer Player = DemonicStaffPlayerIn(World);
+	if (!TestTrue(TEXT("set-up: a Demonic Staff player holding Conflagration"), Player.Conflagration != nullptr))
+	{
+		return false;
+	}
+	if (!TestTrue(TEXT("set-up: it switches on"), Player.Abilities->TryActivateAbility(
+			Player.Conflagration->GetCurrentAbilitySpecHandle(), /*bAllowRemoteActivation=*/false)))
+	{
+		return false;
+	}
+	const double Before = Player.State->GetSkillExperience(ConflagrationRow);
+	CataclysmTestWorld::RunClock(World, 11.0f);
+	const bool bHeldAtTheKill = Player.Conflagration->IsHeld();
+	Player.State->GrantSkillExperience(1000, TMap<FName, float>(), 100.0f);
+	const double WhileOn = Player.State->GetSkillExperience(ConflagrationRow);
+
+	Player.Abilities->CancelAbilityHandle(Player.Conflagration->GetCurrentAbilitySpecHandle());
+	const bool bHeldAfter = Player.Conflagration->IsHeld();
+	CataclysmTestWorld::RunClock(World, 11.0f);
+	Player.State->GrantSkillExperience(1000, TMap<FName, float>(), 100.0f);
+	const double AfterOff = Player.State->GetSkillExperience(ConflagrationRow);
+
+	AddInfo(FString::Printf(TEXT("IN EFFECT, AURA: before %.3f; on, a kill 11 s later -> %.3f; off, a kill 11 s later "
+								 "-> %.3f"),
+							Before, WhileOn, AfterOff));
+	TestTrue(TEXT("set-up: it was still on at the first kill, and off after it was switched off"),
+			 bHeldAtTheKill && !bHeldAfter);
+	TestEqual(TEXT("AN AURA SWITCHED ON 11 SECONDS BEFORE EARNS A QUARTER OF THE KILL: 250"), WhileOn - Before,
+			  QuarterOfAThousand, 1.0e-6);
+	TestEqual(TEXT("CONTROL: SWITCHED OFF, IT EARNS NOTHING MORE"), AfterOff, WhileOn, 1.0e-9);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmSkillLevelsInEffectWindowTest,
+	"Cataclysm.SkillLevels.ASkillUsedElevenSecondsBeforeEarnsNothingAndOneUsedNineSecondsBeforeEarns",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * A used skill counts as in effect for `SkillInEffectSeconds`, 10, after its use. Two players: one used its skill 11
+ * seconds before the kill, which earns it nothing; CONTROL, the other 9 seconds before, which earns it 250. Prints "IN
+ * EFFECT, WINDOW".
+ */
+bool FCataclysmSkillLevelsInEffectWindowTest::RunTest(const FString&)
+{
+	using namespace CataclysmSkillLevelsTest;
+
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("world"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+	ACataclysmPlayerState* Late = World->SpawnActor<ACataclysmPlayerState>();
+	ACataclysmPlayerState* InTime = World->SpawnActor<ACataclysmPlayerState>();
+	if (!TestTrue(TEXT("set-up: two player states"), Late && InTime))
+	{
+		return false;
+	}
+	const FName Buff(TEXT("Row_Buff"));
+
+	Late->NoteSkillUsed(Buff, World->GetTimeSeconds());
+	CataclysmTestWorld::RunClock(World, 2.0f);
+	InTime->NoteSkillUsed(Buff, World->GetTimeSeconds());
+	CataclysmTestWorld::RunClock(World, 9.0f);
+	Late->GrantSkillExperience(1000, TMap<FName, float>(), 100.0f);
+	InTime->GrantSkillExperience(1000, TMap<FName, float>(), 100.0f);
+
+	AddInfo(FString::Printf(TEXT("IN EFFECT, WINDOW: used 11 s before -> %.3f; used 9 s before -> %.3f"),
+							Late->GetSkillExperience(Buff), InTime->GetSkillExperience(Buff)));
+	TestEqual(TEXT("A SKILL USED 11 SECONDS BEFORE THE KILL EARNS NOTHING"), Late->GetSkillExperience(Buff), 0.0);
+	TestEqual(TEXT("CONTROL: ONE USED 9 SECONDS BEFORE EARNS A QUARTER: 250"), InTime->GetSkillExperience(Buff),
+			  QuarterOfAThousand, 1.0e-9);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmSkillLevelsInEffectDamagingTest,
+	"Cataclysm.SkillLevels.TwoDamagingSkillsKeepTheirSharesWhenBothWereUsedInTheWindow",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * The quarter is for a skill that removed none of the creature's health. Two skills used 2 seconds before a kill, which
+ * removed 30 and 70 of its 100 health, earn 300 and 700 of 1000, as they did before issue #3030: no quarter on top.
+ * Prints "IN EFFECT, DAMAGING".
+ */
+bool FCataclysmSkillLevelsInEffectDamagingTest::RunTest(const FString&)
+{
+	using namespace CataclysmSkillLevelsTest;
+
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("world"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+	ACataclysmPlayerState* State = World->SpawnActor<ACataclysmPlayerState>();
+	if (!TestNotNull(TEXT("set-up: a player state"), State))
+	{
+		return false;
+	}
+	const FName Heavy(TEXT("Row_Heavy"));
+	const FName Special(TEXT("Row_Special"));
+
+	State->NoteSkillUsed(Heavy, World->GetTimeSeconds());
+	State->NoteSkillUsed(Special, World->GetTimeSeconds());
+	CataclysmTestWorld::RunClock(World, 2.0f);
+	State->GrantSkillExperience(1000, TMap<FName, float>{{Heavy, 30.0f}, {Special, 70.0f}}, 100.0f);
+
+	AddInfo(FString::Printf(TEXT("IN EFFECT, DAMAGING: 30 and 70 of 100, both used 2 s before -> %.3f and %.3f"),
+							State->GetSkillExperience(Heavy), State->GetSkillExperience(Special)));
+	TestEqual(TEXT("THE SKILL THAT REMOVED 30% EARNS 30%, AND NO QUARTER ON TOP: 300"), State->GetSkillExperience(Heavy),
+			  300.0, 1.0e-9);
+	TestEqual(TEXT("AND THE ONE THAT REMOVED 70% EARNS 700"), State->GetSkillExperience(Special), 700.0, 1.0e-9);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmSkillLevelsInEffectBasicTest,
+	"Cataclysm.SkillLevels.TheBasicAttackUsedAtAKillEarnsNothingAndAnAurasSwitchOnCountsAsAUse",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * The basic attack does not level (the owner, 2026-11-19), so its use is not a use of a skill: a Demonic Staff player
+ * swings it and a kill at once pays no skill anything. CONTROL, that a real press is noted: Conflagration switched on
+ * and at once off again, so it holds nothing, and a kill 2 seconds later pays it 250 for the use alone. Both presses go
+ * through `TryActivateAbility`, so through `CommitAndBegin`. Prints "IN EFFECT, BASIC".
+ */
+bool FCataclysmSkillLevelsInEffectBasicTest::RunTest(const FString&)
+{
+	using namespace CataclysmSkillLevelsTest;
+
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a world"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+
+	const FInEffectPlayer Player = DemonicStaffPlayerIn(World);
+	const UCataclysmSkillTemplate* Basic = Player.Abilities ? BasicAttackOf(Player.Abilities) : nullptr;
+	if (!TestTrue(TEXT("set-up: a Demonic Staff player holding its basic attack and Conflagration"),
+				  Basic && Player.Conflagration))
+	{
+		return false;
+	}
+	if (!TestTrue(TEXT("set-up: the basic attack swings"), Player.Abilities->TryActivateAbility(
+			Basic->GetCurrentAbilitySpecHandle(), /*bAllowRemoteActivation=*/false)))
+	{
+		return false;
+	}
+	const double BeforeBasic = AllSkillExperience(Player.State);
+	Player.State->GrantSkillExperience(1000, TMap<FName, float>(), 100.0f);
+	const double AfterBasic = AllSkillExperience(Player.State);
+
+	const double BeforeAura = Player.State->GetSkillExperience(ConflagrationRow);
+	const bool bOn = Player.Abilities->TryActivateAbility(Player.Conflagration->GetCurrentAbilitySpecHandle(),
+														  /*bAllowRemoteActivation=*/false);
+	Player.Abilities->CancelAbilityHandle(Player.Conflagration->GetCurrentAbilitySpecHandle());
+	const bool bHeld = Player.Conflagration->IsHeld();
+	CataclysmTestWorld::RunClock(World, 2.0f);
+	Player.State->GrantSkillExperience(1000, TMap<FName, float>(), 100.0f);
+	const double AfterAura = Player.State->GetSkillExperience(ConflagrationRow);
+
+	AddInfo(FString::Printf(TEXT("IN EFFECT, BASIC: every skill's experience %.3f before the basic attack's kill and %.3f "
+								 "after; Conflagration on and off, a kill 2 s later -> %.3f more"),
+							BeforeBasic, AfterBasic, AfterAura - BeforeAura));
+	TestEqual(TEXT("THE BASIC ATTACK USED AT THE KILL EARNS NO SKILL ANYTHING"), AfterBasic, BeforeBasic, 1.0e-9);
+	TestTrue(TEXT("set-up: Conflagration switched on, and holds nothing once off"), bOn && !bHeld);
+	TestEqual(TEXT("CONTROL: A PRESS OF CONFLAGRATION IS A USE, AND A KILL 2 SECONDS LATER PAYS IT 250"),
+			  AfterAura - BeforeAura, QuarterOfAThousand, 1.0e-6);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmSkillLevelsInEffectGainTest,
+	"Cataclysm.SkillLevels.IncreasedSkillExperienceGainRaisesTheQuarterToo",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * The quarter is a quarter of the raised kill, as every share is (issue #2803). With 50 increased
+ * `skill_experience_gain`, a skill used 2 seconds before a kill of 1000 it did not hurt earns 1000 x 1.5 x 0.25 = 375.
+ * Prints "IN EFFECT, GAIN".
+ */
+bool FCataclysmSkillLevelsInEffectGainTest::RunTest(const FString&)
+{
+	using namespace CataclysmSkillLevelsTest;
+
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("world"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+	ACataclysmPlayerState* Raised = World->SpawnActor<ACataclysmPlayerState>();
+	UCataclysmAbilitySystemComponent* RaisedSystem =
+		Raised ? Cast<UCataclysmAbilitySystemComponent>(Raised->GetAbilitySystemComponent()) : nullptr;
+	if (!TestNotNull(TEXT("set-up: a player state with an ability system"), RaisedSystem))
+	{
+		return false;
+	}
+	RaisedSystem->InitAbilityActorInfo(Raised, Raised);
+	{
+		FCataclysmStatModifier Increase;
+		Increase.Bucket = ECataclysmStatBucket::Increased;
+		Increase.Source = ECataclysmModifierSource::Gem;
+		Increase.Value = 50.0f;
+		TMap<FName, FCataclysmStatInputs> Inputs;
+		FCataclysmStatInputs& Line = Inputs.FindOrAdd(FName(ACataclysmPlayerState::SkillExperienceGainStat));
+		Line.Base = 0.0f;
+		Line.Modifiers = {Increase};
+		RaisedSystem->SetStatInputs(MoveTemp(Inputs));
+	}
+	const FName Buff(TEXT("Row_Buff"));
+
+	Raised->NoteSkillUsed(Buff, World->GetTimeSeconds());
+	CataclysmTestWorld::RunClock(World, 2.0f);
+	Raised->GrantSkillExperience(1000, TMap<FName, float>(), 100.0f);
+
+	AddInfo(FString::Printf(TEXT("IN EFFECT, GAIN: factor %.3f; a kill of 1000 -> %.3f"),
+							Raised->SkillExperienceGainFactor(), Raised->GetSkillExperience(Buff)));
+	TestEqual(TEXT("set-up: the factor is 1.5"), Raised->SkillExperienceGainFactor(), 1.5, 1.0e-6);
+	TestEqual(TEXT("THE QUARTER IS OF THE RAISED KILL: 1000 x 1.5 x 0.25 = 375"), Raised->GetSkillExperience(Buff),
+			  375.0, 1.0e-6);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmSkillLevelsInEffectNoneTest,
+	"Cataclysm.SkillLevels.ASkillNeverUsedEarnsNothingFromAKill",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * Only a skill in effect earns the quarter. A player that used one skill 2 seconds before a kill no skill hurt: that
+ * skill earns 250, and a skill it never used earns nothing and is not even written down. Prints "IN EFFECT, NONE".
+ */
+bool FCataclysmSkillLevelsInEffectNoneTest::RunTest(const FString&)
+{
+	using namespace CataclysmSkillLevelsTest;
+
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("world"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+	ACataclysmPlayerState* State = World->SpawnActor<ACataclysmPlayerState>();
+	if (!TestNotNull(TEXT("set-up: a player state"), State))
+	{
+		return false;
+	}
+	const FName Used(TEXT("Row_Used"));
+	const FName Unused(TEXT("Row_Unused"));
+
+	State->NoteSkillUsed(Used, World->GetTimeSeconds());
+	CataclysmTestWorld::RunClock(World, 2.0f);
+	State->GrantSkillExperience(1000, TMap<FName, float>(), 100.0f);
+
+	AddInfo(FString::Printf(TEXT("IN EFFECT, NONE: the used skill %.3f, the unused %.3f; %d skill(s) written down"),
+							State->GetSkillExperience(Used), State->GetSkillExperience(Unused),
+							State->GetSkillExperienceRecord().Num()));
+	TestEqual(TEXT("CONTROL: the skill used 2 seconds before earns 250"), State->GetSkillExperience(Used),
+			  QuarterOfAThousand, 1.0e-9);
+	TestEqual(TEXT("A SKILL NEVER USED EARNS NOTHING"), State->GetSkillExperience(Unused), 0.0);
+	TestEqual(TEXT("and only the used skill is written down"), State->GetSkillExperienceRecord().Num(), 1);
 	return true;
 }
 

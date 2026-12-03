@@ -2,6 +2,68 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-03 — A skill in effect at a kill that dealt the creature no damage earns a quarter of the kill's skill experience (#3030)
+
+**Affects:** `ACataclysmPlayerState::GrantSkillExperience`, and the new `NoteSkillUsed` and `SkillRowsInEffectAt`
+(`CataclysmPlayerState.cpp`); `UCataclysmSkillTemplate::CommitAndBegin`, which records each use
+(`CataclysmSkillTemplate.cpp`); `UCataclysmAbilitySystemComponent::AuraReservationHolders`; two constants in
+`UCataclysmSkillLevels` (`CataclysmSkillLevels.h`) and their port in `sim/cataclysm_sim/skill_levels.py`; the
+sentence "WHAT EARNS A SKILL EXPERIENCE" in `docs/Cataclysm_GDD_v2.md`, "What a Skill Levels"; seven new tests in
+`CataclysmSkillLevelsTests.cpp`.
+
+### What changes in play
+
+| What | Before | Now |
+|---|---|---|
+| An aura switched on when a creature dies, that removed none of its health | earns nothing | earns 0.25 of the kill's skill experience |
+| A buff, curse or other skill used in the 10 seconds before the death, that removed none of its health | earns nothing | earns 0.25 |
+| The same skill used more than 10 seconds before, and not an aura that is on | earns nothing | unchanged |
+| A skill that removed health | its share of the health removed | unchanged; no quarter on top |
+| The basic attack | earns nothing | unchanged |
+| A skill on the bar never used | earns nothing | unchanged |
+
+The quarter is taken from the kill after `skill_experience_gain` raises it, as every share is, and it takes nothing
+from the damage shares: a kill where an aura was on and one skill removed all the health pays that skill the whole kill
+and the aura a quarter beside it.
+
+### The rulings, verbatim
+
+- **Issue #3030** reports that skills which never hit a creature never gain experience. Until this entry the design
+  said so on purpose: "a skill that deals no damage does not level" (GDD, "What a Skill Levels"; the 2026-11-19 entry
+  for #2764 lists it as a judgement).
+- **The project owner, 2026-12-03,** asked to choose between the rules in the plan, answered: "your rec". The rule
+  recommended was the one above, with both figures below.
+- **Kept out, by the same ruling:** a level of a non-damaging skill making its effect stronger. A level lowers its mana
+  cost, Fervour cost and reservation by 0.9642 as any level does, and does nothing else for it yet.
+
+### Research
+
+| Game | What it does | Source |
+|---|---|---|
+| Path of Exile | A support gem is never used to hit and still gains experience; Enlighten, Empower and Enhance Support each read "This Gem gains (0—100)% increased Experience" | poedb.tw/us/Experience, read 2026-12-03 |
+| Last Epoch | "Specialized skills will earn XP." and "XP is earned the same way as character levels are". The page states no condition that the skill be used | maxroll.gg/last-epoch/resources/experience-guide, read 2026-12-03 |
+| Torchlight Infinite | Nothing found on skill experience | tlidb.com/en/Skill |
+
+**What the research settles:** in both games a skill that never hits still levels from kills. **What it does not
+settle:** both games level a skill whether or not it is used, and this game levels skills by use. Not confirmed from a
+page the fetch tool can read: the figure often quoted for Path of Exile, that every socketed gem gains 10% of the
+character's experience; it is not relied on here.
+
+### The judgements
+
+- **The share, 0.25 (`NonDamagingShare`).** The price of a skill level is already 0.25 of the character's experience
+  (`PriceShareOfTheCharacters`), so a skill in effect at every kill levels at the pace a skill dealing a quarter of
+  the damage does. A judgement.
+- **The window, 10 seconds (`SkillInEffectSeconds`).** The support buffs last 3 to 10 seconds by their text, so 10
+  covers a buff running at the kill and a curse or utility skill used during the fight. A judgement.
+- **An aura counts for as long as it holds its reservation,** however long ago it was switched on. A timed aura holds no
+  reservation, so it counts by the window, as any other use.
+- **A use is a press that passed both commits** in `CommitAndBegin`, so a press the cost or the cooldown refused is not
+  one, and Follow Through's free repeat is not one (issue #1515). The time of each skill's last use is not saved: a
+  load starts with no skill in effect.
+
+---
+
 ## 2026-12-03 — A machine's bleed needs a blow that reached health, as a player's does: no bleed through a standing energy shield (#3072)
 
 **Affects:** `CataclysmMinion.cpp` (`ACataclysmMinion::AttackTarget`, the loop that lays each damage over time a

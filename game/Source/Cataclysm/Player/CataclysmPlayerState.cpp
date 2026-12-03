@@ -31,6 +31,7 @@
 // For writing the character record when the player changes the build. Issue #2763.
 #include "Save/CataclysmSaveTriggers.h"
 #include "Save/CataclysmSaveWriter.h"
+#include "Abilities/GameplayAbility.h"
 #include "Engine/DataTable.h"
 #include "Net/UnrealNetwork.h"
 #include "UObject/UObjectIterator.h"
@@ -1050,9 +1051,27 @@ int32 ACataclysmPlayerState::SkillLevelOf(FName SkillRow) const
 void ACataclysmPlayerState::GrantSkillExperience(int64 KillExperience, const TMap<FName, float>& HealthRemovedBySkill,
 												 float MaxHealth)
 {
-	if (KillExperience <= 0 || HealthRemovedBySkill.IsEmpty())
+	if (KillExperience <= 0)
 	{
 		return;
+	}
+
+	// RAISED BEFORE IT IS SHARED, by `skill_experience_gain` (issue #2803), so every skill's share rises alike. A kill
+	// the character's own `experience_gain` reduced to nothing never reaches here.
+	const double Raised = static_cast<double>(KillExperience) * SkillExperienceGainFactor();
+	const TMap<FName, int32> Before = SkillLevelsNow();
+
+	// A QUARTER TO EACH SKILL IN EFFECT THAT REMOVED NONE OF THE CREATURE'S HEALTH. Issue #3030, the owner's ruling of
+	// 2026-12-03. Paid first and whatever the damage shares below come to, so a creature no skill hurt -- one the basic
+	// attack killed -- still pays the aura that was on.
+	const UWorld* World = GetWorld();
+	for (const FName& Row : SkillRowsInEffectAt(World ? World->GetTimeSeconds() : 0.0))
+	{
+		const float* Took = HealthRemovedBySkill.Find(Row);
+		if (!Row.IsNone() && (!Took || *Took <= 0.0f))
+		{
+			SkillExperience.FindOrAdd(Row) += Raised * UCataclysmSkillLevels::NonDamagingShare;
+		}
 	}
 
 	// AGAINST THE CREATURE'S MAXIMUM HEALTH, OR EVERYTHING THE SKILLS REMOVED WHEN THAT IS MORE. A creature that healed
@@ -1064,25 +1083,52 @@ void ACataclysmPlayerState::GrantSkillExperience(int64 KillExperience, const TMa
 		Removed += FMath::Max(0.0f, Each.Value);
 	}
 	const double Whole = FMath::Max(static_cast<double>(MaxHealth), Removed);
-	if (Whole <= 0.0)
+	if (Whole > 0.0)
 	{
-		return;
-	}
-
-	// RAISED BEFORE IT IS SHARED, by `skill_experience_gain` (issue #2803), so every skill's share rises alike. A kill
-	// the character's own `experience_gain` reduced to nothing never reaches here.
-	const double Raised = static_cast<double>(KillExperience) * SkillExperienceGainFactor();
-
-	const TMap<FName, int32> Before = SkillLevelsNow();
-	for (const TPair<FName, float>& Each : HealthRemovedBySkill)
-	{
-		if (!Each.Key.IsNone() && Each.Value > 0.0f)
+		for (const TPair<FName, float>& Each : HealthRemovedBySkill)
 		{
-			SkillExperience.FindOrAdd(Each.Key) += Raised * Each.Value / Whole;
+			if (!Each.Key.IsNone() && Each.Value > 0.0f)
+			{
+				SkillExperience.FindOrAdd(Each.Key) += Raised * Each.Value / Whole;
+			}
 		}
 	}
 	SaySkillLevelsGained(Before);
 	RepriceReservesForLevelsGained(Before); // Issue #2802.
+}
+
+void ACataclysmPlayerState::NoteSkillUsed(FName SkillRow, double WorldSeconds)
+{
+	if (!SkillRow.IsNone())
+	{
+		SkillLastUsedSeconds.FindOrAdd(SkillRow) = WorldSeconds;
+	}
+}
+
+TSet<FName> ACataclysmPlayerState::SkillRowsInEffectAt(double WorldSeconds) const
+{
+	TSet<FName> Rows;
+	for (const TPair<FName, double>& Each : SkillLastUsedSeconds)
+	{
+		const double Since = WorldSeconds - Each.Value;
+		if (Since >= 0.0 && Since <= UCataclysmSkillLevels::SkillInEffectSeconds)
+		{
+			Rows.Add(Each.Key);
+		}
+	}
+	// AN AURA SWITCHED ON, however long ago: it holds a reservation for as long as it is on.
+	if (AbilitySystemComponent)
+	{
+		for (const UObject* Holder : AbilitySystemComponent->AuraReservationHolders())
+		{
+			const FName Row = UCataclysmSkillLevels::RowThatLevels(Cast<const UGameplayAbility>(Holder));
+			if (!Row.IsNone())
+			{
+				Rows.Add(Row);
+			}
+		}
+	}
+	return Rows;
 }
 
 TArray<FCataclysmSkillExperience> ACataclysmPlayerState::GetSkillExperienceRecord() const
