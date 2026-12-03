@@ -94,6 +94,14 @@ def test_the_six_ruled_cooldowns_are_kept_and_differ_from_the_method():
     ("Pyroclasm", "ultimate", 284, 37.9),     # 57.14% x 7 x 2 (3.5 m) + 300% x 2 + its ground, V 1,514
     ("Annihilator", "ultimate", 262, 35.0),
     ("Bladestorm", "ultimate", 112, 15.0),
+    # THE ROWS SIX UNREAL TESTS READ AS THEIR EXPECTED FIGURE, pinned here as literals so a wrong figure in the row is
+    # caught (the coordinating session, 2026-12-03): the skill gadget and Tyrant ten-piece tests hold the Demonic Whip,
+    # and the Corrupted Stalker test the Demonic Greataxe, whose Ultimate, Pyroclasm, is above.
+    ("Searing Lash", "damage", 14, 1.4),
+    ("The Gathering", "ultimate", 205, 27.3),
+    ("Molten Cleave", "damage", 42, 4.2),
+    ("Emberhurl", "damage", 34, 3.4),         # Pierce=99 counted 4 times, and its ground
+    ("Infernal Plunge", "movement", 28, 4.0),
     # TRAPS: the War session's figures.
     ("Proximity Mine", "trap", 8, 0.5),
     ("Gut Wire", "trap", 6, 0.5),
