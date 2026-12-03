@@ -1380,7 +1380,9 @@ bool FCataclysmDeathSkillsBuiltRowsCarryTheirNumbersTest::RunTest(const FString&
 	}
 
 	// AND THE ROW-LEVEL FIGURES THE DS4 ROWS STATE: Mercy Stroke's 10% critical strike chance and 4 s cooldown, the two
-	// buffs' 10 s, Grim Reach none (its slot's), and Requiem no Fervour cost of its own (the Ultimate's).
+	// buffs' 10 s, Grim Reach its own 10 s, and Requiem no Fervour cost of its own (the Ultimate's). Grim Reach stated
+	// no cooldown, taking its slot's, until 2026-12-03, when every weapon skill came to state its own
+	// (`tools/skill_costs.py`): a buff's cooldown is its duration, 10 s.
 	const FCataclysmWeaponSkill Mercy = DeathRowOf(TEXT("Sword"), ESlot::Heavy);
 	TestEqual(TEXT("Mercy Stroke states a critical strike chance of 10"), Mercy.CritChancePercent, 10.0f,
 			  DeathSkillAllowance);
@@ -1388,7 +1390,8 @@ bool FCataclysmDeathSkillsBuiltRowsCarryTheirNumbersTest::RunTest(const FString&
 	TestEqual(TEXT("Hemlock states a cooldown of 10"), DeathRowOf(TEXT("Fist"), ESlot::Support).Cooldown, 10.0f,
 			  DeathSkillAllowance);
 	TestEqual(TEXT("and Death Grip"), DeathRowOf(TEXT("Whip"), ESlot::Support).Cooldown, 10.0f, DeathSkillAllowance);
-	TestTrue(TEXT("Grim Reach states none, taking its slot's"), DeathRowOf(TEXT("Spear"), ESlot::Support).Cooldown < 0.0f);
+	TestEqual(TEXT("Grim Reach states its own 10, its duration (2026-12-03)"),
+			  DeathRowOf(TEXT("Spear"), ESlot::Support).Cooldown, 10.0f, DeathSkillAllowance);
 	TestTrue(TEXT("Requiem states no Fervour cost, taking the Ultimate's"),
 			 DeathRowOf(TEXT("Wand"), ESlot::Ultimate).FervourCost < 0.0f);
 
