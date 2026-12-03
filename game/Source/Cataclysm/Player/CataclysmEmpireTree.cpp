@@ -1664,6 +1664,12 @@ bool UCataclysmEmpireTree::OffersAnExtraOption(const UDataTable* NodeTable, cons
 	return false;
 }
 
+bool UCataclysmEmpireTree::IsCentreCapstone(const UDataTable* NodeTable, FName Node)
+{
+	const FCataclysmEmpireTreeNodeRow* Row = FindNode(NodeTable, Node);
+	return Row && CataclysmEmpireTreeTables::IsCentreCapstone(*Row);
+}
+
 bool UCataclysmEmpireTree::AwaitsAnOptionChoice(const UDataTable* NodeTable,
 												const FCataclysmPassiveAllocation& Allocation, FName Node)
 {

@@ -2,6 +2,67 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-02 — A capstone's chosen option is shown on both tree screens, taking or buying it asks first, and Back leaves a capstone's options
+
+**Affects:** `CataclysmPassiveTreeLayout.h` and `.cpp` (the shared words: `ChosenOptionCaption`, `ChosenOptionTip`,
+`CapstonePurchaseQuestion`, `ChosenOptionCaptionPosition`, and the list entries `ConfirmEntry`, `CancelEntry`,
+`BackEntry`, `EntryLabel`), `CataclysmEmpireTreeWidget.h` and `.cpp` and `CataclysmPassiveTreeWidget.h` and `.cpp` (a
+label under each capstone's mark, the hover name and tool tip, the question, `PressListEntry`, `ListValues`, and a list
+rebuild deferred to the next frame when one of the list's own buttons asks for it), `CataclysmEmpireTree.h` and `.cpp`
+(`IsCentreCapstone`), `CataclysmGameInstance.h` and `.cpp` (`RefusalForBuyingEmpireTreePoint`),
+`CataclysmPlayerState.h` and `.cpp` (`RefusalForChoosingPassiveOption`, and `TryPassiveOption`, which it and
+`ChoosePassiveOption` share), the tests in `CataclysmEmpireTreeScreenTests.cpp` and `CataclysmPassiveTreeTests.cpp`,
+`tools/tests/test_hooks_no_headless_test_can_drive_still_call_their_jobs.py` (two click handlers added) and
+`tools/tests/test_empire_tree_prowess.py` (reads `PressListEntry`).
+
+### What changes in play
+
+| What | Before | Now |
+|---|---|---|
+| A capstone with an option chosen (empire tree centre, class trees) | drawn like any other node; nothing named the choice | the option's name under its mark, after its name and count when hovered or touched, and first on its tool tip ("Chosen: The Aegis of Hope."); "(not yet active)" while the capstone's point is not in |
+| Buying a centre capstone's point on the empire tree, its option chosen | the click bought it, naming nothing | the click asks "Buy Foundations of the Empire with The Aegis of Hope?", the list holding Confirm and Cancel; Confirm buys, Cancel and any other press buy nothing |
+| Taking a capstone's option on a class tree (which spends its point, #1075) | the option's press took it | the press asks "Buy The First Vow with Water to Blood?", the list holding Confirm, Cancel and Back; Confirm takes it and its point and puts the tree names back, Cancel goes back to the three options, Back to the tree names |
+| A purchase or option the rules refuse | refused with its reason | the same: not asked about, refused at once with the same reason |
+| Leaving a capstone's options without deciding | only by clicking another node, which also spends a point in that node when it can take one (on the empire tree, buys one) | the options list ends with Back, which puts the views or the tree names back, choosing and spending nothing; a click on another node still works as before |
+
+The words "The choice is permanent" already on screen (the class tree's offer line, which every capstone row of the
+design workbook carries) are unchanged. The new question names the capstone and the option and adds no claim.
+
+### The rulings, verbatim
+
+- **The project owner, 2026-12-02**, after buying Foundations of the Empire's point and thinking the game had skipped
+  the choice, when The Aegis of Hope had been chosen on 2026-11-30: "yes, show the chosen option and confirm."
+- **The project owner, 2026-12-02**, on the class tree screens: "yeah do the same with the class passive capstones as
+  well. All of these screens will change at a later point, but for testing it would be nice. Right now when you pick a
+  capstone, it doesn't let you exit the capstone options and you have to click a random passive node to get back to the
+  screen with all of the class options so you can spec into another tree"
+- **The coordinating session, 2026-12-02:** "Class tree confirmation on the OPTION press, because taking the option is
+  the spend (ChoosePassiveOption, #1075). Confirm / Cancel / Back on the class tree; Confirm / Cancel on the empire tree;
+  Back as the fourth entry of both options lists."
+- **The coordinating session, 2026-12-02:** "RefusalForChoosingPassiveOption as a const check that ChoosePassiveOption
+  itself uses, so the two cannot disagree."
+- **The coordinating session, 2026-12-02**, on the question's words: "the question should name the capstone and the
+  option and add no claim, the same on both screens. The game's existing wording stays aligned with the workbook, and
+  any change to it is the owner's to make, not ours."
+
+**These screens are expected to be replaced.** The owner's words above say so; this is a working version for play-testing
+and is built in plain C++ widgets, with no Widget Blueprint change and no editor step.
+
+### The judgements, labelled
+
+- **Which capstones show a chosen option.** On the empire tree, the four centre capstones, the only nodes there with
+  options. On a class tree, every capstone (four a tree); the owner's sentence names the class capstones as a whole.
+- **"(not yet active)" on a class tree.** Taking the option spends the point with it, so a class capstone reads "not yet
+  active" only when an allocation handed in holds the option without the point. The words are shared with the empire
+  tree rather than kept apart for a case play does not reach.
+- **A question is asked only when the act would succeed.** `RefusalForBuyingEmpireTreePoint` and
+  `RefusalForChoosingPassiveOption` take the same steps as the purchase and the choice, on nothing that is kept, so a
+  refused act shows its reason at once rather than a question whose answer is no.
+- **Not researched against the genre.** This is a confirmation step and a label, not a formula, affix or mechanic, so the
+  rule in `CLAUDE.md` about researching shipped games before proposing one does not apply to it.
+
+---
+
 ## 2026-12-02 — The Saboteur rework, slice (a): gadgets stand until destroyed and reserve more, the trap skills are cheap and fast and their traps reserve Fervour, Thin Air is evasion while moving and unseen beyond 10 metres, and every change to a player's Fervour is logged
 
 **Affects:** `tools/reapply_saboteur_rework_workbook.py` (new) with `docs/All_Things_Cataclysm.xlsx` (Weapon Skills,
