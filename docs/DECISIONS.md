@@ -2,6 +2,158 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-02 — A Horde arena is 30% shorter per side, and its waves keep their size (#3020)
+
+**Affects:** `game/Source/Cataclysm/Dungeon/CataclysmFloorGenerator.h` (`ArenaSideShare` 0.70 and
+`ArenaWaveDensityMultiplier`) and `.cpp` (`RollShape` shortens an arena's sides after every draw);
+`CataclysmFloorPopulation.h` and `.cpp` (a wave on an arena asks for the multiplier times the ordinary density; an
+arena's entrance keep-out is 6 cells, `LeastCellsFromEntranceOn`; `FCataclysmFloorPopulation::FullSize`, new); `CataclysmDungeonGameMode.cpp` (its population log line
+names the floor's keep-out); `game/Source/Cataclysm/Tests/CataclysmFloorGeneratorTests.cpp` (a new test; the stairs-walk
+test no longer asks an arena for a least walk), `CataclysmFloorPopulationTests.cpp` (a new test; the keep-out and fill
+tests changed; the fill test populates an arena as a Horde walk-in wave) and `CataclysmFloorBriefTests.cpp` (the crowd test's cross-floor line removed; the wave test's keep-out);
+`docs/Cataclysm_GDD_v2.md` (Horde Dungeons); `tools/tests/test_a_horde_arena_is_smaller.py` (new); this file.
+
+### SAID FIRST
+
+- **TWO WINDOWS FAILED AND THE CHANGE WAS REVISED TWICE; THE SECOND REVISION HAS NOT BEEN RUN.**
+  - The first window, h3020-window (base c8594d1ed, branch head 21313c791): the build, the two new tests (2 of 2) and
+    the Python of record (10,368 passed, 10 skipped) matched. The whole suite performed 6,275 with 3 failures where none
+    were registered. See THE FIRST WINDOW below.
+  - The second, h3020-arena-window (head 1c8742939, after merging the minion leash fix b0a6faa14): the build, the two
+    new tests, the Python of record (10,374 passed, 10 skipped) and the whole suite's counts (6,296 performed, 67 partly
+    skipped, 909 saves, 0 left) matched. One test failed where none was registered,
+    `Cataclysm.DungeonEnemies.ABiggerFloorHoldsMoreCreatures`. See THE SECOND WINDOW below.
+- The figures below about the shipped generator and populator come from Python copies of them, written from the C++ for
+  issues #3036 and #3020 and not compared with the game's floors cell by cell; the populator's copy reproduces the first
+  window's figures (below).
+- **A Horde dungeon gets no third Abyssal Rift any more.** `AbyssalRiftsFor` gives three rifts to a grid of at least
+  1,600 cells; an arena is now at most 34 x 34 = 1,156. Stated, not changed.
+- **A wave is about 94% of its old size, not 100%.** The walkable area shrinks a little more than 0.7 x 0.7 because the
+  grid's one-cell border does not shrink (median walkable cells 664 before, 304 after, in the Python copy).
+
+### THE RULINGS
+
+The owner, from a play test on 2026-12-02, verbatim: "Horde dungeons are better, but now that the spawn rate is slower,
+we should shrink the arena by like... 25-50%." The coordinating session set the arena's side 30% shorter, about half the
+area, one constant to tune; and ruled the same day, choosing option (a) of the plan: "keep each wave's creature count and
+raise the walk-in density by 1/(0.7 x 0.7). The owner asked for a smaller space because waves now trickle in, not for
+fewer enemies; the halving of packs on 2026-11-28 already set the count."
+
+**CROWD A WAVE ON AN ARENA AND NOTHING ELSE, AND SHORTEN AN ARENA'S ENTRANCE KEEP-OUT TO 6 CELLS (option C).** The
+coordinating session's ruling of 2026-12-02, as its judgement within the owner's delegation, after the first window: in
+play an arena is only ever a Horde floor, and its walk-in wave already places its full count, so crowding the wave and
+nothing else is the change the owner asked for, and it leaves the populations play never makes (an arena populated as
+separate encounters, which only the console and the tests make) as they were. Any wave, walking in or gathered, so
+`Cataclysm.DungeonMode.AHordeWaveIsHalfWhatTheArenaWouldPlaceOtherwise`, which compares the two on one arena, still sees
+the same count. The keep-out: 8 cells x 0.7, rounded, is 6 cells, 24 metres, still more than the Corrupted Sentinel's 16
+metre notice radius, the furthest any placed creature notices from; `NothingIsWaitingWhereThePlayerArrives` asserts both
+keep-outs against it. Pack spacing (4 cells) and pack radius (3) are unchanged everywhere, so the Sentinel's spacing rule
+is untouched.
+
+The branch first crowded every population of an arena plan. That was replaced, as THE FIRST WINDOW explains.
+
+### THE FIRST WINDOW, AND WHAT CHANGED AFTER IT
+
+Three tests failed in the whole suite, each from this change:
+
+- `Cataclysm.DungeonEnemies.ABiggerFloorHoldsMoreCreatures`: "360 floors, 122 short, worst 0.370, mean 0.8740".
+- `Cataclysm.FloorBrief.AHordeFloorsCreaturesAreOneCrowdAndNotSeveralEncounters`: "the loosest wave averages 9.2 cells
+  from its site and the tightest ordinary floor 6.5".
+- `Cataclysm.FloorBrief.AHordeWaveFormsAroundTheOutsideAndAnOrdinaryFloorDoesNot`: dungeons 6 and 12, 2.78 and 2.82
+  cells off centre against a bound of 2.75 (a 22-cell arena's width over 8).
+
+**A CORRECTION TO WHAT THE STOP REPORT SAID.** It said a crowded arena wave is placed short in play, as low as 37%. It is
+not: the fill test populates every arena with the ordinary brief, pack spacing on, which play never does. A Python copy
+of `FCataclysmFloorPopulator::Populate` over the Python arena copy measured the walk-in wave as built on 120 arenas: 0
+short. The copy reproduces the window: ordinary-brief arenas worst 0.370 (and 0.850 before #3020, the header's figure);
+the crowd line 9.2 against 6.5; ten of the twelve rim lines exactly, both failures included.
+
+Predicted by the copy for the change first ruled (all three placement distances times 0.7): the fill test still fails
+(worst 0.564, 73 of 120 short) and the crowd line still fails (9.3 against 7.2); only the rim test passes. For option C:
+the fill test passes (arenas worst 0.826, mean 1.026, 9 of 120 short) and the rim test passes (none over); the crowd
+line still fails (9.2 against 6.6).
+
+**THE CROWD TEST'S CROSS-FLOOR LINE IS REMOVED**, by the coordinating session's ruling of 2026-12-02. It asserted that the
+loosest wave on any floor was tighter than the tightest ordinary floor on another. Since #3020 a wave is crowded, so it
+compared the largest arena's 214-creature wave with the smallest arena's few creatures, which no longer measures one
+crowd. The per-floor check (each wave tighter than its own floor's ordinary population) stays and holds on all twelve
+seeds; the worst per-floor ratio is printed with its seed ("CROWD: ...") and not asserted, because a second assertion of
+the same ratio could not fail on its own. The all-seeds figures from the Python copy, each seed's wave spread over its
+own floor's ordinary spread in cells (creatures wave/ordinary):
+
+| Seed | As first built | Option C |
+| --: | :-- | :-- |
+| 1 | 7.2 / 11.0 (161/103) | 7.2 / 10.5 (161/83) |
+| 2 | 8.7 / 13.6 (206/145) | 8.7 / 14.2 (206/109) |
+| 3 | 7.1 / 9.0 (122/63) | 7.1 / 8.6 (122/67) |
+| 4 | 8.7 / 13.1 (169/78) | 8.7 / 14.1 (169/80) |
+| 5 | 6.1 / 7.5 (88/36) | 6.1 / 10.3 (88/44) |
+| 6 | 6.0 / 7.6 (100/72) | 6.0 / 8.6 (100/49) |
+| 7 | 9.2 / 12.1 (214/137) | 9.2 / 14.1 (214/108) |
+| 8 | 7.9 / 10.6 (158/119) | 7.9 / 11.1 (158/78) |
+| 9 | 6.9 / 7.4 (128/71) | 6.9 / 9.0 (128/69) |
+| 10 | 8.8 / 11.8 (227/162) | 8.8 / 14.1 (227/117) |
+| 11 | 5.4 / 6.5 (75/45) | 5.4 / 6.6 (75/37) |
+| 12 | 8.1 / 11.1 (153/85) | 8.1 / 13.0 (153/80) |
+
+The fill test now prints each layout's figures ("FILL <layout>: ..."), so a shortfall says which layout it is on.
+`AnArenaIsCrowdedAndAnOrdinaryFloorIsNot` is renamed `AWaveOnAnArenaIsCrowdedAndNothingElseIs`: a walk-in and a gathered
+wave on an arena ask for the crowded count, and the same arena as separate encounters and a halls floor given the
+walk-in brief do not.
+
+### THE SECOND WINDOW, AND WHAT CHANGED AFTER IT
+
+The fill test failed: "FILL Arena: 120 floors, 12 short, worst 0.633, mean 1.0172", against a bound of 0.75. The Python
+copy had predicted a worst of about 0.826, so **the copy does not reproduce the game's arenas closely enough to predict
+this test**, and no figure from it is evidence. Which arena gave 0.633 is not known: the test printed only each layout's
+totals.
+
+**PLAY NEVER POPULATES AN ARENA THAT WAY**, read from the code at 1c8742939:
+- The populator's one call outside the tests, `ACataclysmDungeonGameMode::FloorPopulationNow`, passes the member
+  `FloorBrief`. Only `FCataclysmDungeonFloorRules::BriefFor` writes it.
+- `BriefFor` takes the layout from `LayoutFor`, which gives Arena to a Horde dungeon and to nothing else. It takes the
+  wave flags from `OneWave` and `WaveWalksIn`, both true for a Horde dungeon on every floor.
+- Every other dungeon is carved in the game mode's `Layout` (Halls, `EditDefaultsOnly`, set nowhere else) unless the
+  console variable `Cataclysm.DungeonLayout` says otherwise.
+- So an arena populated as separate encounters is made only by that console variable and by the tests. The fill test
+  populated every arena that way, with the default brief.
+
+**THE CHANGE**, by the coordinating session's ruling of 2026-12-02:
+- The fill test populates each layout with the brief play gives it: Halls and Caverns as separate encounters, an arena
+  as a Horde walk-in wave. The bounds are unchanged: the worst floor at least 0.75, the mean at least 0.99.
+- A walk-in wave places half of each group (`HordeWavePackShare`), so its creatures cannot say whether the floor had
+  room. `FCataclysmFloorPopulation::FullSize` records the count placement reached: each group's full size and any
+  escort, added after that group is placed. It is never the goal. The loop ends when it reaches `Wanted` or when it has
+  tried every candidate cell, so a floor that runs out of room ends below `Wanted`. The test reads fill as `FullSize`
+  over `Wanted`.
+- On Halls and Caverns `FullSize` equals the creatures placed, and the test asserts that.
+- Printed and not asserted: the arena as separate encounters ("console only, not asserted"). Each line now names its
+  worst floor: seed, walkable cells, cells beyond the keep-out, wanted, reached, placed.
+
+A Horde wave's fill was measured by nothing before this. `AWaveKeepsEveryPromiseAnOrdinaryFloorMakes` measures a
+gathered wave at four fifths, and play never gathers a wave on an arena.
+
+### WHY THE GRID AND NOT THE ELLIPSE
+
+An arena is an ellipse carved inside its grid at 0.6 to 1.0 of it on each axis. Shrinking the ellipse to 0.42 to 0.70
+would cover 14% to 38% of the grid, under `MinOpenFraction` (25%), and the generator would throw the attempt away. So
+the grid's sides are shortened: 32 to 48 cells become 22 to 34. It is done at the end of `RollShape`, after every draw,
+so the random stream is drawn as before and every Halls and Caverns floor is the same floor for its seed; the new test
+rolls one stream as Halls and as an arena and requires every other number to match.
+
+### WHAT ELSE IT MOVED
+
+- **The stairs-walk test** (`Cataclysm.Dungeon.TheWalkToTheStairsIsWorthTaking`) asked every layout for at least 25
+  cells from entrance to exit. In the Python copy, 174 of 1,000 shortened arenas fall under it (18 to 43 cells). A Horde
+  dungeon has no stairs, so the arena is no longer asked for a least walk; its most stays 160.
+- **Re-rolls:** 12 of 1,000 arenas needed a second attempt in the Python copy, against none before.
+  `Cataclysm.Dungeon.AFloorIsMostlyOpenSpaceRatherThanRock` already allows re-rolls.
+- **Unchanged and why:** the Horde sight multiplier (`HordeSightRadiusMultiplier` 30) is checked against the largest
+  Halls floor's diagonal, which a smaller arena stays inside. The rim test's bound (a floor's width over 8) is unchanged;
+  the first window put two arenas just over it, and the 6-cell keep-out brings them inside in the Python copy.
+
+---
+
 ## 2026-12-02 — Pyroclasm, Annihilator and Bladestorm share the Ultimate's 400% over their swings, and increased spell damage that stands alone raises the whole spell hit (#3019)
 
 **Affects:** `CataclysmSkillTemplates.h` and `.cpp` (a spin's swing count, `RepeatsInTheSpin`, and the swing due as it

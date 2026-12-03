@@ -1415,6 +1415,23 @@ FCataclysmFloorShape FCataclysmFloorGenerator::RollShape(
 	Shape.ArenaScaleX = Stream.FRandRange(LeastArenaScale, MostArenaScale);
 	Shape.ArenaScaleY = Stream.FRandRange(LeastArenaScale, MostArenaScale);
 
+	// AN ARENA'S GRID IS SHORTER ON BOTH SIDES, issue #3020: `ArenaSideShare`
+	// says why. AFTER EVERY DRAW ABOVE, so the stream is drawn exactly as it was
+	// before the rule and every other layout's floor is unchanged for its seed.
+	// The room and corridor sizes above were drawn from the full sides; an arena
+	// reads neither.
+	if (Request.Layout == ECataclysmFloorLayout::Arena)
+	{
+		if (Request.Width <= 0)
+		{
+			Shape.Width = FMath::RoundToInt(static_cast<float>(Shape.Width) * ArenaSideShare);
+		}
+		if (Request.Height <= 0)
+		{
+			Shape.Height = FMath::RoundToInt(static_cast<float>(Shape.Height) * ArenaSideShare);
+		}
+	}
+
 	return Shape;
 }
 
