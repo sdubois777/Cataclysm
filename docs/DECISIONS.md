@@ -51,7 +51,55 @@ the log, and the Vengeful Wraiths' and Blood-Forged Champions' counts of a floor
 
 ### Evidence
 
-(filled in from the runs)
+THE WINDOW, 2026-12-03, on `ad2c68159`: this branch's `8f764c6c0` merged with development `21430a32d`. Every figure
+below was registered before its run, and the one that did not match is named first.
+
+**ONE FIGURE DID NOT MATCH ITS REGISTRATION: THE NARROW RUN WROTE 194 TEST SAVES, NOT 193.** The narrow run was
+`Cataclysm.SaveLoad.+Cataclysm.SaveRecords.`: 101 performed, 101 succeeded, 0 failed; 194 saves written and deleted,
+0 left behind. The window stopped there until the coordinating session accepted a corrected figure. The 193 was
+derived as an older whole-suite log's 189 for those groups plus 2 for each new round trip. Each test's own saves,
+read from the running "Test saves" line each test's end logs (issue #2677), against that log (`C:/wtp`, 2026-12-02):
+- the 99 tests in both saved the same each;
+- `ADemonPrinceComesBackNamedAndItsDeathStillBringsNone` wrote 2;
+- `AVampireLordComesBackNamedAndItsDeathBringsAPrinceAsBeforeTheLoad` wrote 3.
+
+The third save is the lord test's `GoToFloor(2)`: a floor change writes a run record, and
+`ARulesCreaturesAndCountersComeBackAfterALoad`, which also goes to floor 2 before one round trip, wrote 3 in the same
+log. **Supported by that comparison, not proven save by save**: the log does not name what each save was for. The
+whole suite's registration was corrected from 915 to 916 before it ran.
+
+| Step | Registered | Measured |
+|---|---|---|
+| Git LFS pointer files before each Unreal run | 0 | 0, every run |
+| Build | files compiled | `Build: Succeeded - 66 actions, 61 files compiled` (the saved creature's header changed) |
+| Narrow run | 101 / 101, 193 saves | 101 / 101, **194** saves, 0 left behind (above) |
+| Whole Unreal suite | 6347 / 6347, 67 partly skipped, 916 saves, 0 left behind | `6347 tests performed, 6347 succeeded, 0 failed`; 67 skipped part of what they check; `Test saves: 916 written and deleted, 0 left behind` |
+| Python of record, beside it | 10474, 0 failed | `10464 passed, 10 skipped in 944.63s`; JUnit tests=10474 failures=0 errors=0 skipped=10 |
+| `ruff check .` | clean | All checks passed |
+| "Package is unloadable" lines | 0 | 0, every run |
+| Last build, after the proofs | nothing compiled | `Build: Succeeded - target already up to date, 0 actions, nothing compiled` |
+
+The two new tests' own lines in the narrow run:
+- "LOAD DEMON PRINCE: ... the prince marked, line "Demon Prince"; 1 marked after the load; its death: 0 marked, 210
+  standing (211 before); an ordinary death: 1 marked".
+- "LOAD VAMPIRE LORD: ... the lord marked, line "Vampire Lord"; 1 marked prince(s) after the load; its death: 2 (the
+  first lord's, unloaded: 1)".
+
+**Guard proofs, every one PROVED as registered** (`prove_cpp_guard`, the prefix the two new tests' whole names joined
+by `+`; each restored half 2 of 2):
+
+| Break | Failed with it in |
+|---|---|
+| CM1 the prince's mark not written (`Record.bIsADemonPrince = false;`) | both new tests: the lord test's saved prince came back unmarked |
+| CM2 the lord's mark not written (`Record.bIsAVampireLord = false;`) | `AVampireLordComesBackNamedAndItsDeathBringsAPrinceAsBeforeTheLoad` |
+| CM3 the prince's mark not restored (`if (false && Saved.bIsADemonPrince)`) | both new tests |
+| CM4 the lord's mark not restored (`if (false && Saved.bIsAVampireLord)`) | `AVampireLordComesBackNamedAndItsDeathBringsAPrinceAsBeforeTheLoad` |
+
+The Python guard proofs PM1-PM4 (`prove_guard`, a `git archive` copy of `8f764c6c0`) each failed exactly the
+predicted 1 of 5 checks in `test_a_demon_prince_and_a_vampire_lord_are_saved_as_one.py` with the break in and passed
+5 of 5 restored: PM1 the prince's mark not written, PM2 a mark read in `RaisedByOf`, PM3 the committed file's prince
+set false, PM4 the lord's field without `SaveGame`. They ran before the coordinating session had seen their
+predictions, which were written in the proof script before each run; accepted on that basis.
 
 ---
 
