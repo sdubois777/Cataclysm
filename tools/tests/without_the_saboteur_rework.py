@@ -38,6 +38,10 @@ REPLACED = {
     (rework.OATH, "", "gadget_expired"),
 }
 
+#: Each enchantment row name the rework changed, old to new: "Gadgets last 30%-60% longer" was replaced, and its row
+#: name changed with its sentence.
+RENAMED = {rework.OLD_LONGER: rework.NEW_LONGER}
+
 
 @functools.lru_cache(maxsize=1)
 def docs() -> pathlib.Path:

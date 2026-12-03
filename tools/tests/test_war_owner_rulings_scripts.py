@@ -27,7 +27,12 @@ sys.path.insert(0, str(REPO_ROOT / "tools"))
 import apply_war_owner_rulings_2026_11_25 as rulings  # noqa: E402
 import generate_datatables as gen  # noqa: E402
 
-WORKBOOK = REPO_ROOT / "docs" / "All_Things_Cataclysm.xlsx"
+sys.path.insert(0, str(REPO_ROOT / "tools" / "tests"))
+import without_the_saboteur_rework  # noqa: E402
+
+#: WITH THE SABOTEUR REWORK OF 2026-12-02 TAKEN OUT, which renamed one of the 18 gadget enchantments ("Gadgets last
+#: 30%-60% longer") and rewrote its row. `without_the_saboteur_rework.py` says why.
+WORKBOOK = without_the_saboteur_rework.workbook()
 DOCS = REPO_ROOT / "docs"
 DATA = REPO_ROOT / "game" / "Data"
 
@@ -51,8 +56,11 @@ def test_berserking_is_one_percent_a_point():
 
 
 def test_the_gadget_rows_require_type_gadget_and_the_deployables_row_keeps_type_deployable():
+    # THE GENERATED TABLE HOLDS THE REWORK, so the renamed enchantment is looked for under its new name. It still
+    # requires `Type.Gadget`.
+    names = {without_the_saboteur_rework.RENAMED.get(name, name) for name in rulings.GADGET_ENCHANTMENTS}
     rows = _csv("EnchantmentEffects.csv")
-    gadget = [r for r in rows if r["Enchantment"] in rulings.GADGET_ENCHANTMENTS]
+    gadget = [r for r in rows if r["Enchantment"] in names]
     assert len(gadget) == rulings.GADGET_ROWS == 21
     assert len(set(r["Enchantment"] for r in gadget)) == 18
     assert all(r["RequiredTags"] == "Type.Gadget" for r in gadget), [r["Name"] for r in gadget
