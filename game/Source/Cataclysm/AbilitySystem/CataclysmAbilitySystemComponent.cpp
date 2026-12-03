@@ -5823,6 +5823,7 @@ float UCataclysmAbilitySystemComponent::TakeFervourForLethalSave()
 	}
 	const FGameplayAttribute Pool = UCataclysmClassResourceAttributeSet::GetClassResourceAttribute();
 	const float Held = GetNumericAttribute(Pool);
+	const FCataclysmFervourSource FervourLogSource(this, TEXT("lethal save"));
 	ApplyModToAttribute(Pool, EGameplayModOp::Additive, -Held);
 	FervourLethalSaveNextAllowedSeconds = GetWorld()->GetTimeSeconds()
 		+ StatForSkill(FName(FervourLethalSaveEverySecondsStat), FGameplayTagContainer(), 0.0f);
@@ -10431,6 +10432,7 @@ void UCataclysmAbilitySystemComponent::ActOnEvent(
 				if (Before < Ceiling)
 				{
 					NoteTriggerFired(Action);
+					const FCataclysmFervourSource FervourLogSource(this, TEXT("gain on an event, held to the bar"));
 					UCataclysmFervour::GainStated(
 						this, FMath::Min(Ceiling - Before, Action.Percent * EventAmount / Maximum * 100.0f));
 					if (GetNumericAttribute(Pool) > Ceiling)
@@ -12902,6 +12904,7 @@ void UCataclysmAbilitySystemComponent::ApplyPoolAction(
 	const float Change = FMath::Max(Floor, Current + Amount) - Current;
 	if (!FMath::IsNearlyZero(Change))
 	{
+		const FCataclysmFervourSource FervourLogSource(this, TEXT("pool action"));
 		ApplyModToAttribute(Held, EGameplayModOp::Additive, Change);
 
 		// A DRAIN OF FERVOUR, for Crimson Tide's heal for every 10 Fervour drained (2026-11-25).

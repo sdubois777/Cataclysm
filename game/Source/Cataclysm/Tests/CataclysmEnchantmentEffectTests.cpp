@@ -8761,7 +8761,7 @@ bool FCataclysmGadgetDamageRowsTest::RunTest(const FString&)
 }
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmGadgetBodyRowsTest,
-	"Cataclysm.Enchantments.TheGadgetHealthDurationAndSpeedRowsReachMachinesOnly",
+	"Cataclysm.Enchantments.TheGadgetHealthAndSpeedRowsReachMachinesOnly",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
 /**
@@ -8770,8 +8770,12 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmGadgetBodyRowsTest,
  * asked with its own type tags.
  *
  * "Gadgets have 40%-70% increased HP" at 70: 1.7 times the maximum health.
- * "Gadgets last 30%-60% longer" at 60: 1.6 times the life span.
+ * "Your gadgets have 30%-60% increased HP" at 60: 1.6 times the maximum health.
  * "Gadgets fire 20%-40% faster" at 40: the attack interval scaled by 1 / 1.4.
+ *
+ * The second row was "Gadgets last 30%-60% longer" on `minion_duration` until the
+ * Saboteur rework (slice (a), 2026-12-02): the gadgets now stand until destroyed,
+ * so it became health, and this test was named for the duration row until then.
  */
 bool FCataclysmGadgetBodyRowsTest::RunTest(const FString&)
 {
@@ -8789,11 +8793,11 @@ bool FCataclysmGadgetBodyRowsTest::RunTest(const FString&)
 	TestEqual(TEXT("health: an imp is unchanged"),
 		Health.MaxHealthOf(TEXT("Imp")) / Plain.MaxHealthOf(TEXT("Imp")), 1.0f, 0.001f);
 
-	FSummoner Longer(Scope.World, TEXT("Positive_Gadgets_last_30_60_longer"));
-	TestEqual(TEXT("duration: a ballista lasts 1.6 times"),
-		Longer.LifeOf(TEXT("Ballista")) / Plain.LifeOf(TEXT("Ballista")), 1.6f, 0.001f);
-	TestEqual(TEXT("duration: an imp is unchanged"),
-		Longer.LifeOf(TEXT("Imp")) / Plain.LifeOf(TEXT("Imp")), 1.0f, 0.001f);
+	FSummoner Yours(Scope.World, TEXT("Positive_Your_gadgets_have_30_60_increased_HP"));
+	TestEqual(TEXT("your gadgets' health: a ballista has 1.6 times"),
+		Yours.MaxHealthOf(TEXT("Ballista")) / Plain.MaxHealthOf(TEXT("Ballista")), 1.6f, 0.001f);
+	TestEqual(TEXT("your gadgets' health: an imp is unchanged"),
+		Yours.MaxHealthOf(TEXT("Imp")) / Plain.MaxHealthOf(TEXT("Imp")), 1.0f, 0.001f);
 
 	FSummoner Faster(Scope.World, TEXT("Positive_Gadgets_fire_20_40_faster"));
 	TestEqual(TEXT("speed: a ballista's interval is scaled by 1 / 1.4"),

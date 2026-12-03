@@ -1097,6 +1097,7 @@ void UCataclysmCommand::ClampFervourToSpendable(const AActor* Commander)
 	const float Spendable = Resource->MaximumClassResourceAsked();
 	if (Resource->GetClassResource() > Spendable)
 	{
+		const FCataclysmFervourSource FervourLogSource(AbilitySystem, TEXT("held to what is not reserved"));
 		AbilitySystem->SetNumericAttributeBase(
 			UCataclysmClassResourceAttributeSet::GetClassResourceAttribute(), Spendable);
 	}
@@ -1176,7 +1177,10 @@ void UCataclysmCommand::HoldReserve(const AActor* Commander, ACataclysmCharacter
 	{
 		return;
 	}
+	const float Before = Follower->ReservedFervour;
 	Follower->ReservedFervour = Reserve;
+	UCataclysmClassResourceAttributeSet::LogReserve(Commander, KindForLog(Follower), Reserve - Before,
+													ReservedFervourOf(Commander));
 	ClampFervourToSpendable(Commander);
 
 	// BOUND OFFERING: the share of what is held back that counts as spent, raised after the hold so a row reading the
@@ -1193,6 +1197,16 @@ void UCataclysmCommand::HoldReserve(const AActor* Commander, ACataclysmCharacter
 	{
 		Theirs->NoteFervourSpent(Reserve * Percent / 100.0f, SpendingTags, /*bTakenFromThePool=*/false);
 	}
+}
+
+FString UCataclysmCommand::KindForLog(const AActor* Follower)
+{
+	const ACataclysmMinion* Minion = Cast<const ACataclysmMinion>(Follower);
+	if (Minion && !Minion->TypeName.IsEmpty())
+	{
+		return Minion->TypeName;
+	}
+	return Follower ? Follower->GetClass()->GetName() : FString(TEXT("nothing"));
 }
 
 bool UCataclysmCommand::SubjugateRefusalHolds(ECataclysmSubjugateRefusal Reason, const AActor* Commander,

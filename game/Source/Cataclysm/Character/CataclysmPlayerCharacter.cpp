@@ -2629,6 +2629,7 @@ void ACataclysmPlayerCharacter::Revive()
 		// `UCataclysmRegeneration::TopUp`, so they never removed any Fervour of
 		// their own accord -- that is exactly why this line has to exist rather
 		// than falling out of the refill.
+		const FCataclysmFervourSource FervourLogSource(AbilitySystem, TEXT("emptied on respawn"));
 		AbilitySystem->SetNumericAttributeBase(
 			UCataclysmClassResourceAttributeSet::GetClassResourceAttribute(),
 			0.0f);

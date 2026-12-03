@@ -604,6 +604,7 @@ namespace CataclysmWarTreesW2
 		{
 			return false;
 		}
+		const FCataclysmFervourSource FervourLogSource(Theirs, TEXT("gadget or trap cost"));
 		Theirs->ApplyModToAttribute(Pool, EGameplayModOp::Additive, -Cost);
 		const float Spent = Before - Theirs->GetNumericAttribute(Pool);
 		FCataclysmWarFervour::NoteFervourSpentOrDrained(Theirs, Spent);
@@ -669,6 +670,7 @@ void ACataclysmMinion::StepUnreservedSkillTrap(float StepSeconds)
 	const float Before = Theirs->GetNumericAttribute(Pool);
 	if (Drain > 0.0f && Before > 0.0f)
 	{
+		const FCataclysmFervourSource FervourLogSource(Theirs, TEXT("unreserved skill trap"), /*bPerSecond=*/true);
 		Theirs->ApplyModToAttribute(Pool, EGameplayModOp::Additive, -FMath::Min(Drain, Before));
 		FCataclysmWarFervour::NoteFervourSpentOrDrained(Theirs, Before - Theirs->GetNumericAttribute(Pool));
 	}
@@ -757,6 +759,7 @@ float ACataclysmMinion::Empower(float NominalFervour, float HealthPercentPerFerv
 		const float Taken = FMath::Min(Cost, FMath::Max(0.0f, Before));
 		if (Taken > 0.0f)
 		{
+			const FCataclysmFervourSource FervourLogSource(Theirs, TEXT("empower"));
 			Theirs->ApplyModToAttribute(Pool, EGameplayModOp::Additive, -Taken);
 			Paid = Before - Theirs->GetNumericAttribute(Pool);
 			FCataclysmWarFervour::NoteFervourSpentOrDrained(Theirs, Paid);
@@ -833,6 +836,7 @@ void ACataclysmMinion::StepGadgetReadings(float StepSeconds)
 			const float Taken = FMath::Min(Cost, FMath::Max(0.0f, Before));
 			if (Taken > 0.0f)
 			{
+				const FCataclysmFervourSource FervourLogSource(Theirs, TEXT("overclock"), /*bPerSecond=*/true);
 				Theirs->ApplyModToAttribute(Pool, EGameplayModOp::Additive, -Taken);
 				FCataclysmWarFervour::NoteFervourSpentOrDrained(Theirs, Before - Theirs->GetNumericAttribute(Pool));
 			}

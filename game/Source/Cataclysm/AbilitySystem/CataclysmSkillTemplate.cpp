@@ -212,6 +212,7 @@ float UCataclysmSkillTemplate::SpendSoulFuel(UCataclysmAbilitySystemComponent* A
 	{
 		return 0.0f;
 	}
+	const FCataclysmFervourSource FervourLogSource(AbilitySystem, TEXT("soul fuel"));
 	AbilitySystem->ApplyModToAttribute(Pool, EGameplayModOp::Additive, -Spend);
 	const float Spent = FMath::Max(0.0f, Held - AbilitySystem->GetNumericAttribute(Pool));
 
