@@ -2,6 +2,72 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-03 — A floor rule's blow carries nothing of the character it is dealt in the name of: every one starts from one helper that states eight exclusions (#3048)
+
+**Affects:** `UCataclysmDungeonModifierEffects::ARulesBlow` (new, `CataclysmDungeonModifierEffects.h` and `.cpp`);
+`CataclysmDungeonGameMode.cpp` (all 19 deliveries it declares); `CataclysmGroundZone.cpp` (a floor rule's patch);
+`CataclysmDungeonModifierEffectsTests.cpp` (four new tests, and the Echo Chamber control helper);
+`tools/tests/test_a_floor_rules_blow_goes_through_its_helper.py` (new).
+
+**The fault**, filed while doing #3017: a floor rule deals its blows in the name of a character, and the blow carried
+whatever that character could add. Holy Repercussions' burst rolled the creature's own critical strike and leeched for
+it, and the player's retaliation answered it. The floor's hazard source's blows (an artillery shell, a feather, a
+Hellfire explosion and four more) provoked the player's retaliation, paid to the hazard source and to anyone in the
+retaliation's radius. The Echo Chamber copy's self hit and the Brand of the Aggressor nova carried the player's own
+armour penetration. Of the 20 deliveries, two set some exclusions by hand (Brand four, Echo Chamber three) and eighteen
+set none.
+
+**The coordinating session's ruling, 2026-12-03, a judgement and not derived:** all eight exclusion flags, under the rule
+"a floor rule's blow carries only what its row states, and nothing of the character it is dealt in the name of". It
+extends #3017's four flags on the Brand nova, which is the ruled precedent. The eight are `bCannotCriticallyStrike`,
+`bCannotBeRetaliatedAgainst`, `bCannotLeech`, `bCarriesNoWeaponSubType`, `bCannotPenetrate`, `bCarriesNoAilmentChance`,
+`bCarriesNoTargetDistance` and `bCarriesNoTargetState`. No genre source was looked up for it; it is this game's rule for
+its own floor rules.
+
+**The row check, the ruling's condition:** every row a floor-rule blow comes from was read for anything a flag would
+remove. None states a critical strike, a penetration, a weapon sub-type, or an ailment the dealer's chance would lay.
+Blood Price's bleed is laid as the rule's own damage-over-time blow, which no flag touches.
+
+**The sweep, the ruling's third point:** every `.cpp` and `.h` under `game/Source` outside the tests. Floor rules' blows
+are declared in two files: 19 in `CataclysmDungeonGameMode.cpp` and 1 in `CataclysmGroundZone.cpp`, the zone's sweep,
+which takes the helper only when the zone's owner is the floor's hazard source; a zone a character left keeps the
+ordinary delivery. Every damage call in the game mode passes one of the 19. Out of scope, as no delivery is involved:
+Weaken and Poison laid through `UCataclysmAilments::Apply`, Insanity Bursts' stun and named effect, and the Infernal Rain
+fireball, which deals no damage.
+
+**What acts today.** All 20 sites deal through `UCataclysmSkillEffects::ApplyDirectDamage`. Five flags are read there:
+critical strike, retaliation, leech, weapon sub-type and penetration. The other three are read only by `ApplyHit`, so on
+these sites they change nothing; they are set so that a rule later dealt through `ApplyHit` is covered too. A flag also
+changes nothing where the dealer has nothing to give: the hazard source has no attribute sets, so on its blows only
+retaliation changes, and retaliation never answers damage over time, so the ticks change nothing measured here.
+
+**Left for its own branch, the ruling's second point:** a rule's blow dealt in the player's name still raises the
+player's own `hit_dealt` and `critical_strike` rows, because `ACataclysmPlayerCharacter::OnSomethingWasHit` returns only
+for a tick, an evaded blow, a death's consequence, an immune refusal and a blow by someone else.
+
+**Tests:**
+
+- `Cataclysm.DungeonModifierEffects.AFloorRulesBlowCarriesNothingOfItsDealer` (T1): the helper states each of the eight,
+  and an ordinary delivery states none.
+- `Cataclysm.DungeonModifierEffects.AHolyRepercussionsBurstCarriesNothingOfTheCreatureThatAnswers` (T2): no critical
+  strike, no leech payment and no retaliation; the controls are the same creature's own blow.
+- `Cataclysm.DungeonModifierEffects.EchoChamberSelfHitDoesNotCarryThePlayersArmourPenetration` (T3): the same health
+  lost with 100% penetration as with none, against 2,000 armour; the control is the delivery the copy carried before.
+- `Cataclysm.DungeonModifierEffects.AShellAFeatherAndAHellfireExplosionProvokeNoRetaliation` (T4): the control in each
+  world is a creature's blow on the same player, read after the hazard.
+- `tools/tests/test_a_floor_rules_blow_goes_through_its_helper.py`: P1, the 19 and the 1 start from the helper, every
+  damage call in the game mode passes a declared delivery, and no other file declares a delivery beside a floor rule's
+  hazard source or row key; P2, the helper sets all eight. Its self-tests show a bare declaration, the helper named only
+  in a comment, a call with no delivery, and a flag commented out of the helper are each reported.
+
+**Not covered:** four hazard blows have no behavioural test: the Edict of Vigil smite, Judgment Zones, Contagious Touch
+and the Blood Altar pulse. T1 and P1 cover them; the coordinating session accepted that. Nothing tests the Brand nova's
+or the Echo copy's weapon sub-type, or the Brand nova's penetration; T3 tests the same flag on the Echo copy.
+
+**Not compiled and not run when this was written.**
+
+---
+
 ## 2026-12-02 — Demonic Guide: its footprints are drawn, straying drains 2% of maximum health a second on a tether, a steady ring replaces the flashing chain, and the guide walks through every body and out of the crowd
 
 **Affects:** `CataclysmDungeonModifierEffects.h` (`DemonicGuideStrayHealthPercentPerSecond`,

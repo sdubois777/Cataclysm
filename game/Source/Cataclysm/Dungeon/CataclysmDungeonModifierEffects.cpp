@@ -3746,3 +3746,18 @@ float UCataclysmDungeonModifierEffects::BrandNovaDamage(float MaximumHealth)
 
 	return MaximumHealth * BrandNovaMaxHealthPercent / 100.0f;
 }
+
+FCataclysmHitDelivery UCataclysmDungeonModifierEffects::ARulesBlow()
+{
+	// THE EIGHT EXCLUSIONS, each a capability of the character the blow is dealt in the name of. See the header.
+	FCataclysmHitDelivery Delivery;
+	Delivery.bCannotCriticallyStrike = true;
+	Delivery.bCannotBeRetaliatedAgainst = true;
+	Delivery.bCannotLeech = true;
+	Delivery.bCarriesNoWeaponSubType = true;
+	Delivery.bCannotPenetrate = true;
+	Delivery.bCarriesNoAilmentChance = true;
+	Delivery.bCarriesNoTargetDistance = true;
+	Delivery.bCarriesNoTargetState = true;
+	return Delivery;
+}
