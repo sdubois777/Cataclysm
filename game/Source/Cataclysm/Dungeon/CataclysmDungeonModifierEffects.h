@@ -12,6 +12,7 @@
 class UCataclysmAbilitySystemComponent;
 class UCataclysmEquipmentComponent;
 class UDataTable;
+struct FCataclysmHitDelivery;
 struct FCataclysmWeaponSkill;
 
 /**
@@ -7881,6 +7882,27 @@ public:
 	 * that landed for nothing.
 	 */
 	static float BrandNovaDamage(float MaximumHealth);
+
+	/**
+	 * The delivery every blow a floor rule or a floor hazard sends starts from. Issue #3048.
+	 *
+	 * A FLOOR RULE'S BLOW CARRIES ONLY WHAT ITS ROW STATES, AND NOTHING OF THE CHARACTER IT IS DEALT IN THE NAME OF. A
+	 * judgement of the coordinating session, 2026-12-03, extending the four flags it ruled for the Brand of the
+	 * Aggressor nova on 2026-12-02 (issue #3017), which are the four `UCataclysmSkillEffects::ExplodeForOverkill` sets.
+	 * So all eight exclusions are set: no critical strike, no retaliation answering it, no leech, no weapon sub-type,
+	 * no penetration, no ailment chance of the dealer's, no target distance and no target state.
+	 *
+	 * WHICH OF THEM ACT TODAY. Most rule blows are dealt by `ACataclysmFloorHazardSource`, which has no attribute set,
+	 * so it has nothing to crit, leech or penetrate with; for those the retaliation flag is the one that acts, because
+	 * retaliation is paid to whoever caused the blow. A blow dealt in the player's name (the Brand nova, Echo Chamber's
+	 * hit on its caster) or a creature's (the Holy Repercussions burst) is where the others act. Every rule blow goes
+	 * through `UCataclysmSkillEffects::ApplyDirectDamage`, which fills no ailment chance and reads no target distance or
+	 * state, so those three guard against a later change rather than act today.
+	 *
+	 * THE CALLER SETS WHAT ITS OWN ROW STATES: `bIsArea`, `bIsDamageOverTime` and `DamageType`. Nothing here removes a
+	 * stated ailment: a rule that lays one (Blood Price's bleed) lays it as its own blow, not through the dealer's chance.
+	 */
+	static FCataclysmHitDelivery ARulesBlow();
 
 	/**
 	 * Whether a mushroom just created is the kind that helps.
