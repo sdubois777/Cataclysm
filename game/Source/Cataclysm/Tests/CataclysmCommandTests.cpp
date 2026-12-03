@@ -4278,7 +4278,7 @@ bool FCataclysmSharedRuinThrallTest::RunTest(const FString&)
 }
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmShippedDeployableCapsTest,
-	"Cataclysm.Command.TheShippedDeployablesReserveFiveEachAndThePoolIsTheirOnlyLimit",
+	"Cataclysm.Command.TheShippedDeployablesReserveTheirRowsFervourAndThePoolIsTheirOnlyLimit",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
 /**
@@ -4286,13 +4286,15 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmShippedDeployableCapsTest,
  * deployables reserve their rows' Fervour and lose their count caps, as every
  * kind that reserves did under issue #2787 ("that's limiting on its own"). Read
  * from the SHIPPED rows in `DT_WeaponSkills`: Bolt Turret, Ballista and Iron
- * Fortress each state a reserve of 5 and no `MaxActive`.
+ * Fortress state no `MaxActive`, and reserve 15, 20 and 20 a machine, the
+ * figures of the Saboteur rework (slice (a), 2026-12-02), which raised them from
+ * 5 when the gadgets began to stand until destroyed.
  *
  * Then the Bolt Turret row as shipped, with its cooldown turned off so every
  * activation fires: in a pool of 150 three activations leave three turrets
- * reserving 15. THE CONTROL: in a pool of 10, the third is refused for room and
+ * reserving 45. THE CONTROL: in a pool of 40, the third is refused for room and
  * two stand. Until 2026-11-25 this test held the caps of 1, 2 and 5, and three
- * activations left one turret.
+ * activations left one turret; until 2026-12-02 it held a reserve of 5 each.
  */
 bool FCataclysmShippedDeployableCapsTest::RunTest(const FString&)
 {
@@ -4312,11 +4314,14 @@ bool FCataclysmShippedDeployableCapsTest::RunTest(const FString&)
 	const TCHAR* const Stale =
 		TEXT("If not, DT_WeaponSkills may be older than the rows: run "
 			 "tools/generate_datatable_assets.py");
-	for (const TCHAR* Row : {TEXT("War_Crossbow_Special"), TEXT("War_Spear_Special"), TEXT("War_Spear_Ultimate")})
+	const TPair<const TCHAR*, float> Reserves[] = {
+		{TEXT("War_Crossbow_Special"), 15.0f}, {TEXT("War_Spear_Special"), 20.0f}, {TEXT("War_Spear_Ultimate"), 20.0f}};
+	for (const TPair<const TCHAR*, float>& Each : Reserves)
 	{
-		const FCataclysmSkillShapeParams Shipped = UCataclysmSkillShapes::ParseParams(ParamsOf(Row));
-		TestEqual(*FString::Printf(TEXT("%s states no count cap. %s"), Row, Stale), Shipped.MaxActive, 0);
-		TestEqual(*FString::Printf(TEXT("%s reserves 5 a machine"), Row), Shipped.FervourReserve, 5.0f, 0.001f);
+		const FCataclysmSkillShapeParams Shipped = UCataclysmSkillShapes::ParseParams(ParamsOf(Each.Key));
+		TestEqual(*FString::Printf(TEXT("%s states no count cap. %s"), Each.Key, Stale), Shipped.MaxActive, 0);
+		TestEqual(*FString::Printf(TEXT("%s reserves %.0f a machine. %s"), Each.Key, Each.Value, Stale),
+				  Shipped.FervourReserve, Each.Value, 0.001f);
 	}
 
 	UWorld* World = MakeWorldThatHasBegunPlay();
@@ -4344,11 +4349,73 @@ bool FCataclysmShippedDeployableCapsTest::RunTest(const FString&)
 	};
 	FScopedCaster Plain(World, FVector::ZeroVector);
 	TestEqual(TEXT("in a pool of 150 three activations leave three turrets"), TurretsAfterThree(Plain), 3);
-	TestEqual(TEXT("reserving 15"), UCataclysmCommand::ReservedFervourOf(Plain.Actor), 15.0f, 0.001f);
+	TestEqual(TEXT("reserving 45"), UCataclysmCommand::ReservedFervourOf(Plain.Actor), 45.0f, 0.001f);
 	TestFalse(TEXT("and none was refused"), bRefused);
-	FScopedCaster Small(World, FVector(5000.0f, 0.0f, 0.0f), /*Pool=*/10.0f);
-	TestEqual(TEXT("control: in a pool of 10 two stand"), TurretsAfterThree(Small), 2);
+	FScopedCaster Small(World, FVector(5000.0f, 0.0f, 0.0f), /*Pool=*/40.0f);
+	TestEqual(TEXT("control: in a pool of 40 two stand"), TurretsAfterThree(Small), 2);
 	TestTrue(TEXT("control: and the third was refused for room"), bRefused);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmShippedMachinesStandTest,
+	"Cataclysm.Command.TheShippedBoltTurretStandsUntilDestroyedAndARowStatingADurationKeepsIt",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * THE SABOTEUR REWORK'S SLICE (a), 2026-12-02, on the owner's ruling from the playtest: the gadgets stand until
+ * destroyed. The Bolt Turret row as shipped, pressed once: the turret has no life span, and after 30 seconds of the
+ * clock it still stands. THE CONTROL, the rework's Q1 ("a row that states a duration keeps it", which is how the Death
+ * Crossbow's Effigy keeps its 5 seconds): the same row stating `Duration=5` places a turret that is gone after 6.
+ */
+bool FCataclysmShippedMachinesStandTest::RunTest(const FString&)
+{
+	using namespace CataclysmCommandTest;
+	const UDataTable* Skills = UCataclysmWeaponSkills::LoadGeneratedTable();
+	const FCataclysmWeaponSkillRow* Row = Skills
+		? Skills->FindRow<FCataclysmWeaponSkillRow>(FName(TEXT("War_Crossbow_Special")), TEXT("stands"), false)
+		: nullptr;
+	if (!TestNotNull(TEXT("set-up: the shipped Bolt Turret row"), Row))
+	{
+		return false;
+	}
+	TestFalse(TEXT("the shipped row states no duration. If it does, DT_WeaponSkills may be older than the rows: run "
+				   "tools/generate_datatable_assets.py"),
+			  Row->ShapeParams.Contains(TEXT("Duration=")));
+	UWorld* World = MakeWorldThatHasBegunPlay();
+	ON_SCOPE_EXIT { World->DestroyWorld(false); };
+	const auto TurretFrom = [&](FScopedCaster& Caster, const FString& Params) -> ACataclysmMinion*
+	{
+		UCataclysmDeployableSkill* Skill = GrantSkill<UCataclysmDeployableSkill>(
+			Caster, ECataclysmAbilitySlot::Special, Params, TEXT("Bolt Turret"), TEXT("Type.Deployable, Type.Minion"));
+		if (!Skill || !Activate(Caster, Skill))
+		{
+			return nullptr;
+		}
+		const TArray<AActor*> Commanded = UCataclysmCommand::ThingsCommandedBy(Caster.Actor);
+		return Commanded.Num() == 1 ? Cast<ACataclysmMinion>(Commanded[0]) : nullptr;
+	};
+
+	FScopedCaster Shipped(World, FVector::ZeroVector);
+	ACataclysmMinion* Standing = TurretFrom(Shipped, Row->ShapeParams);
+	if (!TestNotNull(TEXT("the shipped row places one turret"), Standing))
+	{
+		return false;
+	}
+	TestEqual(TEXT("with no life span"), Standing->GetLifeSpan(), 0.0f, 0.001f);
+
+	FScopedCaster Stated(World, FVector(5000.0f, 0.0f, 0.0f));
+	ACataclysmMinion* Fleeting = TurretFrom(Stated, Row->ShapeParams + TEXT("; Duration=5"));
+	if (!TestNotNull(TEXT("control: the row stating 5 seconds places one turret"), Fleeting))
+	{
+		return false;
+	}
+	TestTrue(TEXT("control: whose life span is 5 seconds"), FMath::IsNearlyEqual(Fleeting->GetLifeSpan(), 5.0f, 0.1f));
+
+	CataclysmTestWorld::RunClock(World, 6.0f);
+	TestFalse(TEXT("control: after 6 seconds it is gone"), IsValid(Fleeting) && !Fleeting->IsActorBeingDestroyed());
+	CataclysmTestWorld::RunClock(World, 24.0f);
+	TestTrue(TEXT("after 30 seconds the shipped turret still stands"),
+			 IsValid(Standing) && !Standing->IsActorBeingDestroyed());
 	return true;
 }
 
@@ -5877,9 +5944,10 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmIronFortressAllOrNoneTest,
 
 /**
  * Issue #1934, ruled 2026-11-25 (Q1): Iron Fortress checks its whole set's reserve before placing any of it. Its
- * shipped row, two ballistas and three spike traps at 5 each, "so the set reserves 25". In a pool of 24 the press is
- * refused, nothing is placed, and the refusal says it was for room. THE CONTROL: in a pool of 25 all five are placed,
- * reserving 25, and nothing was refused.
+ * shipped row since the Saboteur rework (slice (a), 2026-12-02): two ballistas at 20 each and three spike traps at 5
+ * each, "so the set reserves 55". In a pool of 54 the press is refused, nothing is placed, and the refusal says it was
+ * for room. THE CONTROL: in a pool of 55 all five are placed, reserving 55, and nothing was refused. Until 2026-12-02
+ * every machine of the set reserved 5, and the figures here were 24 and 25.
  */
 bool FCataclysmIronFortressAllOrNoneTest::RunTest(const FString&)
 {
@@ -5907,20 +5975,20 @@ bool FCataclysmIronFortressAllOrNoneTest::RunTest(const FString&)
 		return Skill;
 	};
 
-	FScopedCaster Short(World, FVector::ZeroVector, /*Pool=*/24.0f);
+	FScopedCaster Short(World, FVector::ZeroVector, /*Pool=*/54.0f);
 	const UCataclysmDeployableSkill* Refused = Fortress(Short);
 	if (!TestNotNull(TEXT("set-up: Iron Fortress granted"), Refused))
 	{
 		return false;
 	}
-	TestEqual(TEXT("in a pool of 24 nothing is placed"), UCataclysmCommand::ThingsCommandedBy(Short.Actor).Num(), 0);
+	TestEqual(TEXT("in a pool of 54 nothing is placed"), UCataclysmCommand::ThingsCommandedBy(Short.Actor).Num(), 0);
 	TestTrue(TEXT("and the refusal says it was for room"), Refused->bRefusedForRoom);
 
-	FScopedCaster Enough(World, FVector(5000.0f, 0.0f, 0.0f), /*Pool=*/25.0f);
+	FScopedCaster Enough(World, FVector(5000.0f, 0.0f, 0.0f), /*Pool=*/55.0f);
 	const UCataclysmDeployableSkill* Placed = Fortress(Enough);
-	TestEqual(TEXT("control: in a pool of 25 all five are placed"),
+	TestEqual(TEXT("control: in a pool of 55 all five are placed"),
 			  UCataclysmCommand::ThingsCommandedBy(Enough.Actor).Num(), 5);
-	TestEqual(TEXT("control: reserving 25"), UCataclysmCommand::ReservedFervourOf(Enough.Actor), 25.0f, 0.001f);
+	TestEqual(TEXT("control: reserving 55"), UCataclysmCommand::ReservedFervourOf(Enough.Actor), 55.0f, 0.001f);
 	TestFalse(TEXT("control: and nothing was refused"), Placed && Placed->bRefusedForRoom);
 	return true;
 }

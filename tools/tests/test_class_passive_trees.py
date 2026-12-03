@@ -288,7 +288,9 @@ MAGNITUDE_WORDING = re.compile(r"\d+\s*%\s+(?:more|less)\b", re.IGNORECASE)
 # and both rows are More multipliers (nth_attack_more_damage, next_retaliation_more).
 # 103 SINCE THE WAR TREES' WINDOW 2 (2026-11-28): Siege Mode's ruled sentence (R19) drops "Moving more than 10
 # meters", which used the word as ordinary English, so the magnitude count below is unchanged.
-STRINGS_CONTAINING_THE_WORD = 103
+# 104 SINCE THE SABOTEUR REWORK'S SLICE (a) (2026-12-02): Thin Air's sentence says "enemies more than 10 metres away
+# cannot target you", the word as ordinary English again, so the magnitude count below is unchanged.
+STRINGS_CONTAINING_THE_WORD = 104
 # 52 SINCE 2026-11-27: Flurry's and Spiteful's ruled sentences, as STRINGS_CONTAINING_THE_WORD says.
 STRINGS_USING_IT_AS_A_MAGNITUDE = 52
 

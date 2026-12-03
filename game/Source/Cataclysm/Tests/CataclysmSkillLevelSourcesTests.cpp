@@ -9,6 +9,7 @@
 #include "AbilitySystem/CataclysmCombatAttributeSet.h"
 #include "AbilitySystem/CataclysmCommand.h"
 #include "AbilitySystem/CataclysmDamageCalculation.h"
+#include "AbilitySystem/CataclysmDebuffs.h"
 #include "AbilitySystem/CataclysmMinion.h"
 #include "AbilitySystem/CataclysmRuntimeEffect.h"
 #include "AbilitySystem/CataclysmSkillEffects.h"
@@ -702,8 +703,11 @@ namespace CataclysmSkillLevelSourcesTest
 	 * `Cataclysm.BasicReach`'s `FReachRig` equips a weapon (`CataclysmBasicReachTests.cpp`), with that rig's figures; at
 	 * character level 4, so a skill can reach level 3; and a pool of 150 Fervour, a Ritualist's, for what Summon Imp and
 	 * Subjugate reserve.
+	 *
+	 * `SourcesPlayerIn` is the same player holding another weapon of another damage type: a War Crossbow or a War Spear
+	 * for the machines and the trap skill (the Saboteur rework's slice (a), 2026-12-02).
 	 */
-	FSourcesPlayer SourcesStaffPlayerIn(UWorld* World, const FVector& Where)
+	FSourcesPlayer SourcesPlayerIn(UWorld* World, const FVector& Where, const TCHAR* DamageType, const TCHAR* Weapon)
 	{
 		FSourcesPlayer Out;
 		Out.World = World;
@@ -722,8 +726,8 @@ namespace CataclysmSkillLevelSourcesTest
 		{
 			return Out;
 		}
-		Slots->SetDamageType(TEXT("Demonic"));
-		Slots->EquipWeaponType(TEXT("Staff"));
+		Slots->SetDamageType(DamageType);
+		Slots->EquipWeaponType(Weapon);
 		System->SetNumericAttributeBase(UCataclysmCombatAttributeSet::GetAttackDamageAttribute(), 100.0f);
 		System->SetNumericAttributeBase(UCataclysmVitalAttributeSet::GetMaxHealthAttribute(), 10000.0f);
 		System->SetNumericAttributeBase(UCataclysmVitalAttributeSet::GetHealthAttribute(), 10000.0f);
@@ -735,6 +739,11 @@ namespace CataclysmSkillLevelSourcesTest
 		Out.Character = Character;
 		Out.Abilities = System;
 		return Out;
+	}
+
+	FSourcesPlayer SourcesStaffPlayerIn(UWorld* World, const FVector& Where)
+	{
+		return SourcesPlayerIn(World, Where, TEXT("Demonic"), TEXT("Staff"));
 	}
 
 	/** The player's summon skill whose row is `Row`, or null: Summon Imp or Subjugate. */
@@ -1514,6 +1523,321 @@ bool FCataclysmThrallBurnImpTest::RunTest(const FString&)
 	TestEqual(TEXT("THE LEVEL 3 IMP'S EXPLOSION BURN TICKS 25 TIMES 1.0567 SQUARED"), BlastAtThree.PerTick,
 			  BurnAtLevelOne * Factor, 1.0e-3f);
 	TestTrue(TEXT("AND THE EXPLOSION'S BURN CREDITS NOTHING"), BlastAtThree.Row.IsNone());
+	return true;
+}
+
+// ==========================================================================
+// The Saboteur rework's slice (a), 2026-12-02: what a War machine and a trap skill's trap earn. The owner's report from
+// the playtest, "Bolt turret isn't gaining experience".
+// ==========================================================================
+
+namespace CataclysmSkillLevelSourcesTest
+{
+	const FName SourcesBoltTurret(TEXT("War_Crossbow_Special")); // the War Crossbow's Special
+	const FName SourcesBallista(TEXT("War_Spear_Special")); // the War Spear's Special
+	const FName SourcesIronFortress(TEXT("War_Spear_Ultimate")); // the War Spear's Ultimate
+	const FName SourcesImpaler(TEXT("War_Spear_Heavy")); // the War Spear's Heavy, a trap skill
+
+	/** The player's skill of class `TSkill` whose row is `Row`, or null. */
+	template <typename TSkill>
+	TSkill* SourcesSkillOfRow(UAbilitySystemComponent* Abilities, FName Row)
+	{
+		for (const FGameplayAbilitySpec& Spec : Abilities->GetActivatableAbilities())
+		{
+			TSkill* Skill = Cast<TSkill>(Spec.GetPrimaryInstance());
+			if (Skill && Skill->SkillRow == Row)
+			{
+				return Skill;
+			}
+		}
+		return nullptr;
+	}
+
+	/** The handle of the player's skill whose row is `Row`, for a press through the ability system. */
+	FGameplayAbilitySpecHandle SourcesHandleOfRow(UAbilitySystemComponent* Abilities, FName Row)
+	{
+		for (const FGameplayAbilitySpec& Spec : Abilities->GetActivatableAbilities())
+		{
+			const UCataclysmSkillTemplate* Skill = Cast<UCataclysmSkillTemplate>(Spec.GetPrimaryInstance());
+			if (Skill && Skill->SkillRow == Row)
+			{
+				return Spec.Handle;
+			}
+		}
+		return FGameplayAbilitySpecHandle();
+	}
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmSkillLevelSourcesBoltTurretTest,
+	"Cataclysm.SkillLevelSources.ABoltTurretsBlowCreditsBoltTurretAndIsScaledByItsLevel",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * A turret Bolt Turret places credits the skill with what its blow takes, and its blow grows with the skill's level,
+ * READ ONCE WHEN IT WAS PLACED, as a summoned imp's does (`ASummonedImpsBlowCreditsSummonImpAndIsScaledByItsLevel`,
+ * issue #2764 slice 2b, the owner's "Yes, they scale too"). The owner's report from the playtest, "Bolt turret isn't
+ * gaining experience", the Saboteur rework's slice (a), 2026-12-02: `UCataclysmDeployableSkill::DeployOne` recorded
+ * neither the row nor the factor on what it placed, so every machine's blow credited nothing and kept factor 1.
+ *
+ * The War Crossbow's own granted Bolt Turret, with its row, places each turret (`DeployOne`); each blow is dealt as the
+ * imp test deals its swing (`AttackTarget`). The first turret is placed at level 1, the skill raised to level 3, and a
+ * second placed: the second's blow takes 1.0567 squared times the first's, and the first's next blow, after the level,
+ * takes what its first did.
+ */
+bool FCataclysmSkillLevelSourcesBoltTurretTest::RunTest(const FString&)
+{
+	using namespace CataclysmSkillLevelSourcesTest;
+
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a world"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+
+	FSourcesPlayer Player =
+		SourcesPlayerIn(World, FVector(0.0f, -10.0f * SourcesM, 0.0f), TEXT("War"), TEXT("Crossbow"));
+	UCataclysmDeployableSkill* Turrets =
+		Player.IsUsable() ? SourcesSkillOfRow<UCataclysmDeployableSkill>(Player.Abilities, SourcesBoltTurret) : nullptr;
+	ACataclysmEnemyCharacter* AtOne = SourcesStruckCreature(World, FVector(3.0f * SourcesM, 0.0f, 0.0f));
+	ACataclysmEnemyCharacter* AtThree = SourcesStruckCreature(World, FVector(6.0f * SourcesM, 0.0f, 0.0f));
+	ACataclysmEnemyCharacter* Later = SourcesStruckCreature(World, FVector(9.0f * SourcesM, 0.0f, 0.0f));
+	if (!TestTrue(TEXT("set-up: a possessed player holding the War Crossbow's Bolt Turret, and three creatures. If the "
+					   "skill is missing, DT_WeaponSkills may be older than game/Data/WeaponSkills.csv"),
+				  Turrets && AtOne && AtThree && Later))
+	{
+		return false;
+	}
+
+	ACataclysmMinion* First = Turrets->DeployOne(TEXT("BoltTurret"));
+	Player.State->SetSkillExperience(SourcesBoltTurret, Levels::ExperienceToReach(3));
+	ACataclysmMinion* Second = Turrets->DeployOne(TEXT("BoltTurret"));
+	if (!TestTrue(TEXT("set-up: two turrets placed"), First && Second))
+	{
+		return false;
+	}
+	const float TookAtOne = SourcesSwingOf(First, AtOne);
+	const float TookAtThree = SourcesSwingOf(Second, AtThree);
+	const float TookLater = SourcesSwingOf(First, Later);
+
+	AddInfo(FString::Printf(TEXT("BOLT TURRET BLOW: rows '%s' and '%s'; factors %.4f and %.4f; a blow took %.3f at level 1 "
+								 "and %.3f at level 3 (x%.4f); the first turret's after the level %.3f; credited %.3f "
+								 "and %.3f"),
+							*First->SummoningSkillRow.ToString(), *Second->SummoningSkillRow.ToString(),
+							First->LevelFactorOnCreatures, Second->LevelFactorOnCreatures, TookAtOne, TookAtThree,
+							TookAtOne > 0.0f ? TookAtThree / TookAtOne : 0.0f, TookLater,
+							SourcesCreditedTo(AtOne, SourcesBoltTurret), SourcesCreditedTo(AtThree, SourcesBoltTurret)));
+	TestTrue(TEXT("set-up: each blow took health"), TookAtOne > 0.0f && TookAtThree > 0.0f && TookLater > 0.0f);
+	TestEqual(TEXT("A TURRET BOLT TURRET PLACED CARRIES ITS ROW"), First->SummoningSkillRow, SourcesBoltTurret);
+	TestEqual(TEXT("THE LEVEL 1 TURRET'S BLOW IS CREDITED TO BOLT TURRET"), SourcesCreditedTo(AtOne, SourcesBoltTurret),
+			  TookAtOne, 1.0e-3f);
+	TestEqual(TEXT("AND THE LEVEL 3 TURRET'S"), SourcesCreditedTo(AtThree, SourcesBoltTurret), TookAtThree, 1.0e-3f);
+	TestEqual(TEXT("THE LEVEL 3 TURRET'S BLOW IS 1.0567 SQUARED TIMES THE LEVEL 1 TURRET'S"),
+			  TookAtOne > 0.0f ? TookAtThree / TookAtOne : 0.0f, static_cast<float>(Levels::DamageFactor(3)), 1.0e-3f);
+	TestEqual(TEXT("A TURRET PLACED BEFORE THE LEVEL KEEPS THE FACTOR IT WAS PLACED WITH"), TookLater, TookAtOne,
+			  1.0e-3f);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmSkillLevelSourcesBoltTurretBleedTest,
+	"Cataclysm.SkillLevelSources.ABoltTurretsBlowLaysBleedSizedByItsLevelAndCreditingBoltTurret",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * A turret Bolt Turret places lays Bleed with its blow, as its sentence says ("dealing damage and applying bleed on each
+ * hit") and its row states (`Effect=Bleed`). The Saboteur rework's slice (a), 2026-12-02: `DeployOne` taught its machines
+ * nothing, so the turret never bled anything. Laid AS A SUMMONED IMP LAYS ITS BURN, the slice's judgement, accepted by the
+ * coordinating session the same day: the Status Effects table's figure (`DoT_Bleed`, 20 a second, at the one-second base
+ * tick a minion's damage over time keeps, since none of its applier's stats reach it), multiplied on a creature by the
+ * turret's `LevelFactorOnCreatures`, and crediting the row that placed it (`SummoningSkillRow`), so its ticks earn Bolt
+ * Turret experience as the blow does.
+ *
+ * A SECOND BLOW ON A CREATURE ALREADY BLEEDING, AS `ApplyDamageOverTime` RULES IT TODAY and this slice leaves it: the
+ * strongest application wins (issue #1503), and an equal or weaker one leaves the running bleed's figure alone and only
+ * refreshes how long it runs; the table states Bleed as "One stack only". So the level 1 turret's blow on the creature
+ * the level 3 turret bled leaves the level 3 figure running, which the last check holds.
+ */
+bool FCataclysmSkillLevelSourcesBoltTurretBleedTest::RunTest(const FString&)
+{
+	using namespace CataclysmSkillLevelSourcesTest;
+
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a world"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+
+	FSourcesPlayer Player =
+		SourcesPlayerIn(World, FVector(0.0f, -10.0f * SourcesM, 0.0f), TEXT("War"), TEXT("Crossbow"));
+	UCataclysmDeployableSkill* Turrets =
+		Player.IsUsable() ? SourcesSkillOfRow<UCataclysmDeployableSkill>(Player.Abilities, SourcesBoltTurret) : nullptr;
+	ACataclysmEnemyCharacter* AtOne = SourcesStruckCreature(World, FVector(3.0f * SourcesM, 0.0f, 0.0f));
+	ACataclysmEnemyCharacter* AtThree = SourcesStruckCreature(World, FVector(6.0f * SourcesM, 0.0f, 0.0f));
+	const FGameplayTag Bleed = UCataclysmDebuffs::BleedTag();
+	if (!TestTrue(TEXT("set-up: a possessed player holding the War Crossbow's Bolt Turret, two creatures and the Bleed "
+					   "tag. If the skill is missing, DT_WeaponSkills may be older than game/Data/WeaponSkills.csv"),
+				  Turrets && AtOne && AtThree && Bleed.IsValid()))
+	{
+		return false;
+	}
+
+	ACataclysmMinion* First = Turrets->DeployOne(TEXT("BoltTurret"));
+	Player.State->SetSkillExperience(SourcesBoltTurret, Levels::ExperienceToReach(3));
+	ACataclysmMinion* Second = Turrets->DeployOne(TEXT("BoltTurret"));
+	if (!TestTrue(TEXT("set-up: two turrets placed, at levels 1 and 3"), First && Second))
+	{
+		return false;
+	}
+	TestFalse(TEXT("CONTROL: NEITHER CREATURE BLEEDS BEFORE A BLOW"),
+			  SourcesRunning(AtOne, Bleed) != nullptr || SourcesRunning(AtThree, Bleed) != nullptr);
+
+	const float TookAtOne = SourcesSwingOf(First, AtOne);
+	const float TookAtThree = SourcesSwingOf(Second, AtThree);
+	const float TickAtOne = SourcesPerTickOf(SourcesRunning(AtOne, Bleed));
+	const float TickAtThree = SourcesPerTickOf(SourcesRunning(AtThree, Bleed));
+	const FName RowAtOne = SourcesRowOf(SourcesRunning(AtOne, Bleed));
+	const FName RowAtThree = SourcesRowOf(SourcesRunning(AtThree, Bleed));
+	const float Table = UCataclysmSkillEffects::BleedNumbers().FlatDamagePerTick;
+	AddInfo(FString::Printf(TEXT("BOLT TURRET BLEED: blows took %.3f and %.3f; the table's %.3f a tick; bleeds %.4f and "
+								 "%.4f a tick (factors %.4f and %.4f); rows '%s' and '%s'"),
+							TookAtOne, TookAtThree, Table, TickAtOne, TickAtThree, First->LevelFactorOnCreatures,
+							Second->LevelFactorOnCreatures, *RowAtOne.ToString(), *RowAtThree.ToString()));
+
+	TestTrue(TEXT("set-up: each blow landed and took health"), TookAtOne > 0.0f && TookAtThree > 0.0f);
+	TestEqual(TEXT("CONTROL: THE TABLE STATES 20 A TICK"), Table, 20.0f, 1.0e-3f);
+	TestEqual(TEXT("A TURRET WAS TAUGHT ONE DAMAGE OVER TIME, AND IT IS BLEED"),
+			  First->DamageOverTimeTagsItsBlowsLay.Num() == 1 && First->DamageOverTimeTagsItsBlowsLay[0] == Bleed, true);
+	TestEqual(TEXT("THE LEVEL 1 TURRET'S BLOW LAYS BLEED AT THE TABLE'S FIGURE TIMES ITS FACTOR"), TickAtOne,
+			  Table * First->LevelFactorOnCreatures, 1.0e-3f);
+	TestEqual(TEXT("THE LEVEL 3 TURRET'S AT THE TABLE'S FIGURE TIMES ITS FACTOR, 1.0567 SQUARED"), TickAtThree,
+			  Table * static_cast<float>(Levels::DamageFactor(3)), 1.0e-3f);
+	TestEqual(TEXT("THE BLEED CREDITS BOLT TURRET"), RowAtOne, SourcesBoltTurret);
+	TestEqual(TEXT("AND THE LEVEL 3 TURRET'S"), RowAtThree, SourcesBoltTurret);
+
+	// A SECOND, WEAKER APPLICATION, from the level 1 turret on the creature the level 3 one bled: the stronger stays.
+	SourcesSwingOf(First, AtThree);
+	TestEqual(TEXT("A WEAKER SECOND BLEED LEAVES THE STRONGER ONE'S FIGURE RUNNING"),
+			  SourcesPerTickOf(SourcesRunning(AtThree, Bleed)), TickAtThree, 1.0e-3f);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmSkillLevelSourcesSpearMachinesTest,
+	"Cataclysm.SkillLevelSources.TheBallistaAndIronFortresssMachinesCreditTheSkillThatPlacedThem",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * EVERY MACHINE A DEPLOYABLE SKILL PLACES, and not only Bolt Turret's: Ballista's ballista credits Ballista, and Iron
+ * Fortress's ballista and its spike trap each credit Iron Fortress, though Ballista places the same type. The Saboteur
+ * rework's slice (a), 2026-12-02, the coordinating session's "for every machine a Deployable skill makes". The War
+ * Spear's own granted skills, each machine placed by `DeployOne` and each blow dealt by `AttackTarget`, on a creature of
+ * its own.
+ */
+bool FCataclysmSkillLevelSourcesSpearMachinesTest::RunTest(const FString&)
+{
+	using namespace CataclysmSkillLevelSourcesTest;
+
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a world"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+
+	FSourcesPlayer Player = SourcesPlayerIn(World, FVector(0.0f, -10.0f * SourcesM, 0.0f), TEXT("War"), TEXT("Spear"));
+	UCataclysmDeployableSkill* Ballista =
+		Player.IsUsable() ? SourcesSkillOfRow<UCataclysmDeployableSkill>(Player.Abilities, SourcesBallista) : nullptr;
+	UCataclysmDeployableSkill* Fortress =
+		Player.IsUsable() ? SourcesSkillOfRow<UCataclysmDeployableSkill>(Player.Abilities, SourcesIronFortress) : nullptr;
+	ACataclysmEnemyCharacter* ByBallista = SourcesStruckCreature(World, FVector(3.0f * SourcesM, 0.0f, 0.0f));
+	ACataclysmEnemyCharacter* ByFortsBallista = SourcesStruckCreature(World, FVector(6.0f * SourcesM, 0.0f, 0.0f));
+	ACataclysmEnemyCharacter* BySpikes = SourcesStruckCreature(World, FVector(9.0f * SourcesM, 0.0f, 0.0f));
+	if (!TestTrue(TEXT("set-up: a possessed player holding the War Spear's Ballista and Iron Fortress, and three "
+					   "creatures. If a skill is missing, DT_WeaponSkills may be older than game/Data/WeaponSkills.csv"),
+				  Ballista && Fortress && ByBallista && ByFortsBallista && BySpikes))
+	{
+		return false;
+	}
+
+	ACataclysmMinion* Placed = Ballista->DeployOne(TEXT("Ballista"));
+	ACataclysmMinion* FortsBallista = Fortress->DeployOne(TEXT("Ballista"));
+	ACataclysmMinion* Spikes = Fortress->DeployOne(TEXT("SpikeTrap"));
+	if (!TestTrue(TEXT("set-up: a ballista from each skill and a spike trap from Iron Fortress"),
+				  Placed && FortsBallista && Spikes))
+	{
+		return false;
+	}
+	const float TookByBallista = SourcesSwingOf(Placed, ByBallista);
+	const float TookByFortsBallista = SourcesSwingOf(FortsBallista, ByFortsBallista);
+	const float TookBySpikes = SourcesSwingOf(Spikes, BySpikes);
+
+	AddInfo(FString::Printf(TEXT("SPEAR MACHINES: rows '%s', '%s', '%s'; took %.3f, %.3f, %.3f; credited %.3f, %.3f, %.3f"),
+							*Placed->SummoningSkillRow.ToString(), *FortsBallista->SummoningSkillRow.ToString(),
+							*Spikes->SummoningSkillRow.ToString(), TookByBallista, TookByFortsBallista, TookBySpikes,
+							SourcesCreditedTo(ByBallista, SourcesBallista),
+							SourcesCreditedTo(ByFortsBallista, SourcesIronFortress),
+							SourcesCreditedTo(BySpikes, SourcesIronFortress)));
+	TestTrue(TEXT("set-up: each blow took health"),
+			 TookByBallista > 0.0f && TookByFortsBallista > 0.0f && TookBySpikes > 0.0f);
+	TestEqual(TEXT("BALLISTA'S BALLISTA'S BLOW IS CREDITED TO BALLISTA"), SourcesCreditedTo(ByBallista, SourcesBallista),
+			  TookByBallista, 1.0e-3f);
+	TestEqual(TEXT("IRON FORTRESS'S BALLISTA'S IS CREDITED TO IRON FORTRESS"),
+			  SourcesCreditedTo(ByFortsBallista, SourcesIronFortress), TookByFortsBallista, 1.0e-3f);
+	TestEqual(TEXT("AND NOTHING OF IT TO BALLISTA"), SourcesCreditedTo(ByFortsBallista, SourcesBallista), 0.0f);
+	TestEqual(TEXT("IRON FORTRESS'S SPIKE TRAP'S IS CREDITED TO IRON FORTRESS"),
+			  SourcesCreditedTo(BySpikes, SourcesIronFortress), TookBySpikes, 1.0e-3f);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmSkillLevelSourcesTrapSkillTest,
+	"Cataclysm.SkillLevelSources.ATrapSkillsTrapCreditsItsSkill",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * A TRAP SKILL'S TRAP CREDITS THE SKILL THAT PLACED IT. The Saboteur rework's slice (a), 2026-12-02: the coordinating
+ * session asked whether the traps a trap skill places (`ACataclysmMinion::PlaceRowTrap`: Proximity Mine, Bolt Trap, Gut
+ * Wire, Impaler, Snare Line) credit their skill, as the War machines did not. Such a trap holds its skill's row with the
+ * row's name (`UCataclysmSkillTemplate::RowForItsTrap`), and its triggering casts that row in the player's name, which
+ * slice 2a of issue #2764 credits. The War Spear's own granted Impaler, pressed through the ability system, places the
+ * trap at the player's feet; a creature beside it triggers it.
+ */
+bool FCataclysmSkillLevelSourcesTrapSkillTest::RunTest(const FString&)
+{
+	using namespace CataclysmSkillLevelSourcesTest;
+
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a world"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+
+	FSourcesPlayer Player = SourcesPlayerIn(World, FVector::ZeroVector, TEXT("War"), TEXT("Spear"));
+	const FGameplayAbilitySpecHandle Impaler =
+		Player.IsUsable() ? SourcesHandleOfRow(Player.Abilities, SourcesImpaler) : FGameplayAbilitySpecHandle();
+	ACataclysmEnemyCharacter* Struck = SourcesStruckCreature(World, FVector(1.0f * SourcesM, 0.0f, 0.0f));
+	if (!TestTrue(TEXT("set-up: a possessed player holding the War Spear's Impaler, and a creature. If the skill is "
+					   "missing, DT_WeaponSkills may be older than game/Data/WeaponSkills.csv"),
+				  Impaler.IsValid() && Struck))
+	{
+		return false;
+	}
+	Player.Abilities->TryActivateAbility(Impaler);
+	const TArray<ACataclysmMinion*> Traps = ACataclysmMinion::SkillTrapsOf(Player.Character);
+	if (!TestEqual(TEXT("set-up: the press placed one trap"), Traps.Num(), 1))
+	{
+		return false;
+	}
+	const float Before = SourcesHealthOf(Struck);
+	const bool bTriggered = Traps[0]->TriggerSkillTrap(Struck);
+	const float Took = Before - SourcesHealthOf(Struck);
+
+	AddInfo(FString::Printf(TEXT("IMPALER'S TRAP: triggered %s; took %.3f; credited %.3f to '%s'; rows credited %d"),
+							bTriggered ? TEXT("yes") : TEXT("no"), Took, SourcesCreditedTo(Struck, SourcesImpaler),
+							*SourcesImpaler.ToString(), Struck->GetHealthRemovedBySkill().Num()));
+	TestTrue(TEXT("set-up: the creature triggered it"), bTriggered);
+	TestTrue(TEXT("set-up: its cast took health"), Took > 0.0f);
+	TestEqual(TEXT("THE TRAP'S CAST IS CREDITED TO IMPALER"), SourcesCreditedTo(Struck, SourcesImpaler), Took, 1.0e-3f);
 	return true;
 }
 

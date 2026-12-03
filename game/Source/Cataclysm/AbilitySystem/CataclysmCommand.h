@@ -601,6 +601,12 @@ public:
 							float Reserve, const FGameplayTagContainer* SpendingTags = nullptr);
 
 	/**
+	 * What the Fervour log calls a follower in its `FERVOUR RESERVE` lines: a minion's type name (`Ballista`,
+	 * `SkillTrap`), and the class name of anything else. The Saboteur rework, slice (a), 2026-12-02.
+	 */
+	static FString KindForLog(const AActor* Follower);
+
+	/**
 	 * The stat holding percentage points ADDED to the health threshold a blow
 	 * must leave a target under for it to be taken. Issue #1718.
 	 *
