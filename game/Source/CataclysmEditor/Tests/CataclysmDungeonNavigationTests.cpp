@@ -1589,8 +1589,10 @@ bool FCataclysmPointBoundsWidenedTest::RunTest(const FString& Parameters)
  * session on 2026-12-03: each follower gets a point of its own, on the floor, on the mesh and clear of every body.
  *
  * IN THIS FILE because only here does a floor have a navigation mesh over it. `ACataclysmDungeonGameMode::
- * PlaceFollowersAround` is what `BringFollowersTo` calls with the floor's entrance, so these call it directly, on a
- * floor whose entrance is moved to a room's corner: the corner is where the owner's minions stopped.
+ * PlaceFollowersAround` is what `BringFollowersTo` calls with the floor's entrance. Three of these tests call it
+ * directly, saying explicitly whether the mesh is current; the fourth calls `BringFollowersTo` itself, on a floor
+ * rebuilt in the same frame, which is what a floor change does. Each uses a floor whose entrance is moved to a room's
+ * corner: the corner is where the owner's minions stopped.
  */
 namespace CataclysmFollowerPlacementTest
 {
@@ -1615,6 +1617,31 @@ namespace CataclysmFollowerPlacementTest
 		return FIntPoint(-1, -1);
 	}
 
+	/**
+	 * What the floor's navigation mesh is when the followers are placed.
+	 *
+	 * `Built`: a mesh built over this floor, and `PlaceFollowersAround` is told it is current.
+	 * `None`: no navigation system at all, and `PlaceFollowersAround` is told the mesh is not current.
+	 * `StaleAfterARebuild`: a mesh built over a first floor, the floor actor then rebuilt from a second plan in the same
+	 * frame, and the followers placed by `ACataclysmDungeonGameMode::BringFollowersTo`, as a floor change places them.
+	 */
+	enum class EMesh : uint8
+	{
+		Built,
+		None,
+		StaleAfterARebuild,
+	};
+
+	/**
+	 * How many cells each way around the corner are rock on the first floor of `StaleAfterARebuild`. Four, so every
+	 * point within `ACataclysmDungeonGameMode::FollowerSearchCm` (12 m, three cells) of the corner's middle lies where
+	 * that floor had no ground and so its mesh has no polygon.
+	 */
+	constexpr int32 RockCellsAroundTheCorner = 4;
+
+	/** How far off a point may be and still be on the mesh, for the stale-mesh set-up check: the game's own extent. */
+	const FVector MeshExtent(40.0, 40.0, 250.0);
+
 	/** A floor whose entrance is a room's corner, a player stood on it, and thirty Imps it summoned at the exit. */
 	struct FBroughtDown
 	{
@@ -1623,13 +1650,18 @@ namespace CataclysmFollowerPlacementTest
 		ACataclysmPlayerCharacter* Player = nullptr;
 		TArray<APawn*> Followers;
 		int32 Moved = 0;
+
+		/** `StaleAfterARebuild` only: the game mode whose `BringFollowersTo` placed them, its tick off. */
+		ACataclysmDungeonGameMode* Mode = nullptr;
+
+		/** `StaleAfterARebuild` only: what the navigation system answered straight after the floor was rebuilt. */
+		bool bBuildInProgressAfterTheRebuild = false;
+		bool bDirtyAreasQueuedAfterTheRebuild = false;
+		int32 DirtyAreasAfterTheRebuild = 0;
+		bool bMeshAtTheNewEntranceAfterTheRebuild = false;
 	};
 
-	/**
-	 * The same floor with no navigation system at all, so nothing is asked of a mesh: the branch
-	 * `PlaceFollowersAround` takes in play, where the new floor's mesh is still building when the followers arrive. A
-	 * world with no mesh and a world whose mesh is building take the same branch, `bAskTheMesh` false.
-	 */
+	/** The same floor with no navigation system at all, so nothing is asked of a mesh. */
 	FNavigableFloor BuildWithNoMesh(TFunctionRef<void(FCataclysmFloorPlan&)> ChangeThePlan)
 	{
 		FNavigableFloor Out;
@@ -1654,28 +1686,79 @@ namespace CataclysmFollowerPlacementTest
 		return Out;
 	}
 
-	bool BringThirtyDown(FAutomationTestBase& Test, FBroughtDown& Out, const bool bWithAMesh = true)
+	bool BringThirtyDown(FAutomationTestBase& Test, FBroughtDown& Out, const EMesh Mesh = EMesh::Built)
 	{
 		FIntPoint Corner(-1, -1);
-		const auto ToTheCorner = [&Corner](FCataclysmFloorPlan& Plan)
+		FCataclysmFloorPlan Rebuilt;
+		const auto ToTheCorner = [&Corner, &Rebuilt, Mesh](FCataclysmFloorPlan& Plan)
 		{
 			Corner = RoomCorner(Plan);
-			if (Corner.X >= 0)
+			if (Corner.X < 0)
 			{
-				Plan.Entrance = Corner;
+				return;
+			}
+			Plan.Entrance = Corner;
+			if (Mesh != EMesh::StaleAfterARebuild)
+			{
+				return;
+			}
+			// THE SECOND FLOOR IS THIS PLAN; THE FIRST IS IT WITH ROCK AROUND THE CORNER, so the mesh built over the first
+			// has no polygon anywhere near the second's entrance.
+			Rebuilt = Plan;
+			for (int32 Y = -RockCellsAroundTheCorner; Y <= RockCellsAroundTheCorner; ++Y)
+			{
+				for (int32 X = -RockCellsAroundTheCorner; X <= RockCellsAroundTheCorner; ++X)
+				{
+					const int32 Index = Plan.IndexOf(Corner + FIntPoint(X, Y));
+					if (Index != INDEX_NONE)
+					{
+						Plan.Cells[Index] = ECataclysmFloorCell::Solid;
+					}
+				}
+			}
+			// AND THE FIRST FLOOR'S OWN ENTRANCE AND EXIT ON FLOOR, the first and the last floor cell it has.
+			for (int32 Index = 0; Index < Plan.Cells.Num() && !Plan.IsFloor(Plan.Entrance); ++Index)
+			{
+				Plan.Entrance = Plan.CellAt(Index);
+			}
+			for (int32 Index = Plan.Cells.Num() - 1; Index >= 0 && !Plan.IsFloor(Plan.Exit); --Index)
+			{
+				Plan.Exit = Plan.CellAt(Index);
 			}
 		};
-		Out.Setup = bWithAMesh ? Build(3, ECataclysmFloorLayout::Halls, ToTheCorner) : BuildWithNoMesh(ToTheCorner);
+		Out.Setup = Mesh == EMesh::None ? BuildWithNoMesh(ToTheCorner) : Build(3, ECataclysmFloorLayout::Halls, ToTheCorner);
 		Out.Corner = Corner;
-		const bool bReady = bWithAMesh ? Out.Setup.IsReady()
-									   : Out.Setup.World && Out.Setup.Floor && Out.Setup.Trouble.IsEmpty();
+		const bool bReady = Mesh != EMesh::None ? Out.Setup.IsReady()
+												: Out.Setup.World && Out.Setup.Floor && Out.Setup.Trouble.IsEmpty();
 		if (!Test.TestTrue(*FString::Printf(TEXT("set-up: the floor: %s"), *Out.Setup.Trouble), bReady)
 			|| !Test.TestTrue(TEXT("set-up: its entrance is a room's corner"), Corner.X >= 0)
 			|| !Test.TestTrue(TEXT("set-up: a navigation system exactly when one was asked for"),
 							  (FNavigationSystem::GetCurrent<UNavigationSystemV1>(Out.Setup.World) != nullptr)
-								  == bWithAMesh))
+								  == (Mesh != EMesh::None)))
 		{
 			return false;
+		}
+
+		if (Mesh == EMesh::StaleAfterARebuild)
+		{
+			UNavigationSystemV1* Navigation = Out.Setup.Navigation;
+			const FVector NewEntrance = Out.Setup.Floor->WorldOfCell(Corner);
+			FNavLocation Landed;
+			// THE CHECK THAT MAKES THIS TEST ABLE TO TELL A STALE MESH FROM A CURRENT ONE.
+			if (!Test.TestFalse(TEXT("set-up: the mesh built over the first floor does not reach the second's entrance"),
+								Navigation->ProjectPointToNavigation(NewEntrance, Landed, MeshExtent))
+				|| !Test.TestTrue(TEXT("set-up: the floor actor is rebuilt from the second plan"),
+								  Out.Setup.Floor->Build(Rebuilt)))
+			{
+				return false;
+			}
+			// WHAT THE NAVIGATION SYSTEM ANSWERS IN THE FRAME OF THE REBUILD, before anything ticks. Printed, not asserted.
+			Out.bBuildInProgressAfterTheRebuild = Navigation->IsNavigationBuildInProgress();
+			Out.bDirtyAreasQueuedAfterTheRebuild = Navigation->HasDirtyAreasQueued();
+			Out.DirtyAreasAfterTheRebuild = Navigation->GetNumDirtyAreas();
+			Out.bMeshAtTheNewEntranceAfterTheRebuild = Navigation->ProjectPointToNavigation(NewEntrance, Landed, MeshExtent);
+			// AND THE BUILD HELD until the followers stand, so no tick in between can bring the mesh up to date.
+			Navigation->AddNavigationBuildLock(ENavigationBuildLock::Custom);
 		}
 
 		const FVector Entrance = Out.Setup.Floor->EntranceWorld();
@@ -1710,8 +1793,24 @@ namespace CataclysmFollowerPlacementTest
 			return false;
 		}
 
-		Out.Moved = ACataclysmDungeonGameMode::PlaceFollowersAround(Out.Setup.World, *Out.Setup.Floor, Entrance,
-																	 Out.Player, Out.Followers);
+		if (Mesh != EMesh::StaleAfterARebuild)
+		{
+			Out.Moved = ACataclysmDungeonGameMode::PlaceFollowersAround(Out.Setup.World, *Out.Setup.Floor, Entrance,
+																		 Out.Player, Out.Followers,
+																		 /*bMeshIsCurrent=*/Mesh == EMesh::Built);
+			return true;
+		}
+
+		// THE GAME'S OWN CALL, so what `BringFollowersTo` tells `PlaceFollowersAround` is what this test reads. Its tick
+		// is off: no wave, floor rule or clear time of a game mode with no dungeon runs here.
+		Out.Mode = Out.Setup.World->SpawnActor<ACataclysmDungeonGameMode>();
+		if (!Test.TestNotNull(TEXT("set-up: a dungeon game mode"), Out.Mode))
+		{
+			return false;
+		}
+		Out.Mode->SetActorTickEnabled(false);
+		Out.Mode->CurrentFloor = Out.Setup.Floor;
+		Out.Moved = Out.Mode->BringFollowersTo(Out.Player);
 		return true;
 	}
 
@@ -1722,6 +1821,33 @@ namespace CataclysmFollowerPlacementTest
 		return Capsule ? Capsule->GetScaledCapsuleRadius() : 0.0f;
 	}
 
+	/**
+	 * How many pairs of the followers and the player overlap, flat: two capsules overlap when their middles are nearer
+	 * than their radii summed. Half a centimetre is allowed for the arithmetic. `NearestGapCm` is the smallest gap.
+	 */
+	int32 OverlappingPairs(const FBroughtDown& Down, double& NearestGapCm)
+	{
+		TArray<const APawn*> Bodies;
+		for (const APawn* Body : Down.Followers)
+		{
+			Bodies.Add(Body);
+		}
+		Bodies.Add(Down.Player);
+		int32 Overlapping = 0;
+		NearestGapCm = 1.0e9;
+		for (int32 A = 0; A < Bodies.Num(); ++A)
+		{
+			for (int32 B = A + 1; B < Bodies.Num(); ++B)
+			{
+				const double Gap = FVector::Dist2D(Bodies[A]->GetActorLocation(), Bodies[B]->GetActorLocation())
+					- RadiusOf(Bodies[A]) - RadiusOf(Bodies[B]);
+				NearestGapCm = FMath::Min(NearestGapCm, Gap);
+				Overlapping += Gap < -0.5 ? 1 : 0;
+			}
+		}
+		return Overlapping;
+	}
+
 	/** One frame of the world's whole tick, in seconds. */
 	constexpr float FollowFrameSeconds = 1.0f / 30.0f;
 
@@ -1729,6 +1855,152 @@ namespace CataclysmFollowerPlacementTest
 	constexpr double WalkCm = 2500.0;
 	constexpr double WithinCm = 1000.0;
 	constexpr float CatchUpSeconds = 8.0f;
+
+	/**
+	 * How long the minions are given after the walk when the mesh was stale at the floor change. A generous cap, the
+	 * coordinating session's word: the mesh is rebuilt while they follow and this test asserts nothing about when.
+	 */
+	constexpr float CatchUpOnAStaleMeshSeconds = 30.0f;
+
+	/** One frame of the whole world. `GFrameCounter` first, as `Cataclysm.Pause.` ticks it: the timer manager does
+	 *  nothing twice in a frame. */
+	void TickTheWorld(UWorld* World)
+	{
+		++GFrameCounter;
+		World->Tick(LEVELTICK_All, FollowFrameSeconds);
+	}
+
+	/**
+	 * Moves the player along `Points` at its own walking speed, `WalkCm` at most, one world frame per step, and answers
+	 * how far it walked. `Points[0]` is where it starts. `EachFrame` runs after every frame.
+	 */
+	double WalkThePlayer(const FBroughtDown& Down, const TArray<FVector>& Points, int32& Frames,
+						 TFunctionRef<void()> EachFrame)
+	{
+		const UCharacterMovementComponent* PlayerMovement = Down.Player->GetCharacterMovement();
+		const double StepCm = (PlayerMovement ? PlayerMovement->MaxWalkSpeed : 400.0f) * FollowFrameSeconds;
+		double WalkedCm = 0.0;
+		int32 Leg = 1;
+		Frames = 0;
+		while (WalkedCm < WalkCm && Leg < Points.Num())
+		{
+			double Left = FMath::Min(StepCm, WalkCm - WalkedCm);
+			FVector At = Down.Player->GetActorLocation();
+			while (Left > 0.0 && Leg < Points.Num())
+			{
+				const double ToCorner = FVector::Dist2D(At, Points[Leg]);
+				if (ToCorner <= Left)
+				{
+					At = Points[Leg++];
+					Left -= ToCorner;
+					WalkedCm += ToCorner;
+				}
+				else
+				{
+					At += (Points[Leg] - At).GetSafeNormal2D() * Left;
+					WalkedCm += Left;
+					Left = 0.0;
+				}
+			}
+			Down.Player->SetActorLocation(At);
+			TickTheWorld(Down.Setup.World);
+			EachFrame();
+			++Frames;
+		}
+		return WalkedCm;
+	}
+
+	/** How many followers are within `WithinCm` of the player, flat. */
+	int32 FollowersWithin(const FBroughtDown& Down)
+	{
+		int32 Within = 0;
+		for (const APawn* Body : Down.Followers)
+		{
+			Within += IsValid(Body) && FVector::Dist2D(Body->GetActorLocation(), Down.Player->GetActorLocation())
+				<= WithinCm ? 1 : 0;
+		}
+		return Within;
+	}
+
+	/**
+	 * Ticks the world until every follower is within `WithinCm` or `MostSeconds` have gone, and answers how many are.
+	 * `WaitFrames` is how many frames were ticked. `EachFrame` runs after every frame.
+	 */
+	int32 WaitForTheFollowers(const FBroughtDown& Down, const float MostSeconds, int32& WaitFrames,
+							  TFunctionRef<void()> EachFrame)
+	{
+		const int32 MostFrames = FMath::CeilToInt(MostSeconds / FollowFrameSeconds);
+		int32 Within = 0;
+		for (WaitFrames = 0; WaitFrames <= MostFrames; ++WaitFrames)
+		{
+			Within = FollowersWithin(Down);
+			if (Within == Minions)
+			{
+				break;
+			}
+			TickTheWorld(Down.Setup.World);
+			EachFrame();
+		}
+		return Within;
+	}
+
+	/** Each follower further than `WithinCm` from the player: its name, where it is and how far. */
+	FString Stragglers(const FBroughtDown& Down)
+	{
+		FString Out;
+		for (const APawn* Body : Down.Followers)
+		{
+			const double Cm = IsValid(Body) ? FVector::Dist2D(Body->GetActorLocation(), Down.Player->GetActorLocation())
+											: 0.0;
+			if (IsValid(Body) && Cm > WithinCm)
+			{
+				Out += FString::Printf(TEXT(" %s at %s, %.1f m;"), *Body->GetName(),
+									   *Body->GetActorLocation().ToCompactString(), Cm / 100.0);
+			}
+		}
+		return Out.IsEmpty() ? FString(TEXT(" none behind")) : Out;
+	}
+
+	/**
+	 * The floor cells from `From` to `To`, each step to a side neighbour, by breadth-first search; their middles at
+	 * height `Z`. Empty when `To` cannot be reached. Asks nothing of a navigation mesh.
+	 */
+	TArray<FVector> CellRoute(const ACataclysmDungeonFloor& Floor, const FIntPoint From, const FIntPoint To, const double Z)
+	{
+		const FCataclysmFloorPlan& Plan = Floor.GetPlan();
+		TArray<int32> CameFrom;
+		CameFrom.Init(INDEX_NONE, Plan.Cells.Num());
+		TArray<FIntPoint> Queue;
+		Queue.Add(From);
+		CameFrom[Plan.IndexOf(From)] = Plan.IndexOf(From);
+		for (int32 Head = 0; Head < Queue.Num() && Queue[Head] != To; ++Head)
+		{
+			for (const FIntPoint Step : {FIntPoint(1, 0), FIntPoint(-1, 0), FIntPoint(0, 1), FIntPoint(0, -1)})
+			{
+				const FIntPoint Next = Queue[Head] + Step;
+				if (Plan.IsFloor(Next) && CameFrom[Plan.IndexOf(Next)] == INDEX_NONE)
+				{
+					CameFrom[Plan.IndexOf(Next)] = Plan.IndexOf(Queue[Head]);
+					Queue.Add(Next);
+				}
+			}
+		}
+		TArray<FVector> Points;
+		if (!Plan.IsFloor(To) || CameFrom[Plan.IndexOf(To)] == INDEX_NONE)
+		{
+			return Points;
+		}
+		for (int32 Index = Plan.IndexOf(To);; Index = CameFrom[Index])
+		{
+			const FVector Middle = Floor.WorldOfCell(Plan.CellAt(Index));
+			Points.Insert(FVector(Middle.X, Middle.Y, Z), 0);
+			if (Index == Plan.IndexOf(From))
+			{
+				break;
+			}
+		}
+		return Points;
+	}
 }
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmFollowersStandApartTest,
@@ -1738,8 +2010,8 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmFollowersStandApartTest,
 /**
  * Thirty Imps brought to an entrance in a room's corner each stand on a point of their own: no two capsules overlap,
  * none overlaps the player's, every one stands on a floor cell, and every one stands on the navigation mesh. Until
- * issue #3024 they went four to a point, eight points on a 1.5 m ring, their capsules' middles coincident. Prints
- * "FOLLOWERS PLACED".
+ * issue #3024 they went four to a point, eight points on a 1.5 m ring, their capsules' middles coincident. The mesh is
+ * built over this floor and `PlaceFollowersAround` is told it is current. Prints "FOLLOWERS PLACED".
  */
 bool FCataclysmFollowersStandApartTest::RunTest(const FString& Parameters)
 {
@@ -1747,29 +2019,15 @@ bool FCataclysmFollowersStandApartTest::RunTest(const FString& Parameters)
 
 	FBroughtDown Down;
 	ON_SCOPE_EXIT { TearDown(Down.Setup); };
-	if (!BringThirtyDown(*this, Down))
+	if (!BringThirtyDown(*this, Down, EMesh::Built))
 	{
 		return false;
 	}
 
 	TestEqual(TEXT("every one of the thirty was moved"), Down.Moved, Minions);
 
-	// EVERY PAIR, THE PLAYER INCLUDED, flat: two capsules overlap when their middles are nearer than their radii summed.
-	// Half a centimetre is allowed for the arithmetic.
-	TArray<const APawn*> Bodies(Down.Followers);
-	Bodies.Add(Down.Player);
-	int32 Overlapping = 0;
-	double NearestGapCm = 1.0e9;
-	for (int32 A = 0; A < Bodies.Num(); ++A)
-	{
-		for (int32 B = A + 1; B < Bodies.Num(); ++B)
-		{
-			const double Gap = FVector::Dist2D(Bodies[A]->GetActorLocation(), Bodies[B]->GetActorLocation())
-				- RadiusOf(Bodies[A]) - RadiusOf(Bodies[B]);
-			NearestGapCm = FMath::Min(NearestGapCm, Gap);
-			Overlapping += Gap < -0.5 ? 1 : 0;
-		}
-	}
+	double NearestGapCm = 0.0;
+	const int32 Overlapping = OverlappingPairs(Down, NearestGapCm);
 
 	int32 OnFloor = 0;
 	int32 OnMesh = 0;
@@ -1799,11 +2057,10 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmFollowersStandApartWithNoMeshTest,
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
 /**
- * THE PATH PLAY TAKES. In the owner's game the new floor's navigation mesh is still building when the followers arrive,
- * so `PlaceFollowersAround` does not ask it. Asked for by the coordinating session on 2026-12-03 so that path has a
- * test. The same corner entrance and thirty Imps as the test above, on a floor with no navigation system: no two
- * capsules overlap, the player's included; every Imp stands on a floor cell; and no Imp's capsule touches world
- * geometry, read with every pawn left out of the query. Prints "FOLLOWERS PLACED, NO MESH".
+ * The same corner entrance and thirty Imps as the test above, on a floor with no navigation system, and
+ * `PlaceFollowersAround` told the mesh is not current: no two capsules overlap, the player's included; every Imp stands
+ * on a floor cell; and no Imp's capsule touches world geometry, read with every pawn left out of the query. Asked for by
+ * the coordinating session on 2026-12-03. Prints "FOLLOWERS PLACED, NO MESH".
  */
 bool FCataclysmFollowersStandApartWithNoMeshTest::RunTest(const FString& Parameters)
 {
@@ -1811,31 +2068,15 @@ bool FCataclysmFollowersStandApartWithNoMeshTest::RunTest(const FString& Paramet
 
 	FBroughtDown Down;
 	ON_SCOPE_EXIT { TearDown(Down.Setup); };
-	if (!BringThirtyDown(*this, Down, /*bWithAMesh=*/false))
+	if (!BringThirtyDown(*this, Down, EMesh::None))
 	{
 		return false;
 	}
 
 	TestEqual(TEXT("every one of the thirty was moved"), Down.Moved, Minions);
 
-	TArray<const APawn*> Bodies;
-	for (const APawn* Body : Down.Followers)
-	{
-		Bodies.Add(Body);
-	}
-	Bodies.Add(Down.Player);
-	int32 Overlapping = 0;
-	double NearestGapCm = 1.0e9;
-	for (int32 A = 0; A < Bodies.Num(); ++A)
-	{
-		for (int32 B = A + 1; B < Bodies.Num(); ++B)
-		{
-			const double Gap = FVector::Dist2D(Bodies[A]->GetActorLocation(), Bodies[B]->GetActorLocation())
-				- RadiusOf(Bodies[A]) - RadiusOf(Bodies[B]);
-			NearestGapCm = FMath::Min(NearestGapCm, Gap);
-			Overlapping += Gap < -0.5 ? 1 : 0;
-		}
-	}
+	double NearestGapCm = 0.0;
+	const int32 Overlapping = OverlappingPairs(Down, NearestGapCm);
 
 	// THE WALLS, AND NOTHING ELSE: a query for world-static objects only, with each Imp's own capsule.
 	int32 OnFloor = 0;
@@ -1881,7 +2122,8 @@ bool FCataclysmFollowersCatchUpTest::RunTest(const FString& Parameters)
 
 	FBroughtDown Down;
 	ON_SCOPE_EXIT { TearDown(Down.Setup); };
-	if (!BringThirtyDown(*this, Down) || !TestEqual(TEXT("set-up: all thirty were moved"), Down.Moved, Minions))
+	if (!BringThirtyDown(*this, Down, EMesh::Built)
+		|| !TestEqual(TEXT("set-up: all thirty were moved"), Down.Moved, Minions))
 	{
 		return false;
 	}
@@ -1900,83 +2142,144 @@ bool FCataclysmFollowersCatchUpTest::RunTest(const FString& Parameters)
 	{
 		Points.Add(FVector(Point.Location.X, Point.Location.Y, Down.Player->GetActorLocation().Z));
 	}
-	const UCharacterMovementComponent* PlayerMovement = Down.Player->GetCharacterMovement();
-	const double StepCm = (PlayerMovement ? PlayerMovement->MaxWalkSpeed : 400.0f) * FollowFrameSeconds;
 
-	UWorld* World = Down.Setup.World;
-	const auto Tick = [World]()
-	{
-		// `GFrameCounter` FIRST, as `Cataclysm.Pause.` ticks the world: the timer manager does nothing twice in a frame.
-		++GFrameCounter;
-		World->Tick(LEVELTICK_All, FollowFrameSeconds);
-	};
-
-	double WalkedCm = 0.0;
-	int32 Leg = 1;
 	int32 WalkFrames = 0;
-	while (WalkedCm < WalkCm && Leg < Points.Num())
-	{
-		double Left = FMath::Min(StepCm, WalkCm - WalkedCm);
-		FVector At = Down.Player->GetActorLocation();
-		while (Left > 0.0 && Leg < Points.Num())
-		{
-			const double ToCorner = FVector::Dist2D(At, Points[Leg]);
-			if (ToCorner <= Left)
-			{
-				At = Points[Leg++];
-				Left -= ToCorner;
-				WalkedCm += ToCorner;
-			}
-			else
-			{
-				At += (Points[Leg] - At).GetSafeNormal2D() * Left;
-				WalkedCm += Left;
-				Left = 0.0;
-			}
-		}
-		Down.Player->SetActorLocation(At);
-		Tick();
-		++WalkFrames;
-	}
+	const double WalkedCm = WalkThePlayer(Down, Points, WalkFrames, [] {});
 
 	// AND THEN THE WAIT, until every Imp is within 10 m or eight seconds have gone.
-	const int32 MostFrames = FMath::CeilToInt(CatchUpSeconds / FollowFrameSeconds);
 	int32 WaitFrames = 0;
-	int32 Within = 0;
-	for (; WaitFrames <= MostFrames; ++WaitFrames)
-	{
-		Within = 0;
-		for (const APawn* Body : Down.Followers)
-		{
-			Within += IsValid(Body) && FVector::Dist2D(Body->GetActorLocation(), Down.Player->GetActorLocation())
-				<= WithinCm ? 1 : 0;
-		}
-		if (Within == Minions)
-		{
-			break;
-		}
-		Tick();
-	}
+	const int32 Within = WaitForTheFollowers(Down, CatchUpSeconds, WaitFrames, [] {});
 
-	FString Stragglers;
-	for (const APawn* Body : Down.Followers)
-	{
-		if (IsValid(Body)
-			&& FVector::Dist2D(Body->GetActorLocation(), Down.Player->GetActorLocation()) > WithinCm)
-		{
-			Stragglers += FString::Printf(TEXT(" %s at %s, %.1f m;"), *Body->GetName(),
-										  *Body->GetActorLocation().ToCompactString(),
-										  FVector::Dist2D(Body->GetActorLocation(), Down.Player->GetActorLocation())
-											  / 100.0);
-		}
-	}
 	AddInfo(FString::Printf(TEXT("FOLLOWERS WALK: the player walked %.1f m in %d frames; %d of %d within %.0f m after "
 								 "%.2f s of waiting;%s"),
 							WalkedCm / 100.0, WalkFrames, Within, Minions, WithinCm / 100.0,
-							WaitFrames * FollowFrameSeconds, Stragglers.IsEmpty() ? TEXT(" none behind") : *Stragglers));
+							WaitFrames * FollowFrameSeconds, *Stragglers(Down)));
 	TestTrue(TEXT("set-up: the player walked the whole 25 m"), WalkedCm >= WalkCm - 1.0);
 	TestEqual(TEXT("**every Imp is within 10 m of the player within eight seconds of its stopping**"), Within,
 			  Minions);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmFollowersOnAStaleMeshTest,
+	"Cataclysm.FollowerPlacement.ThirtyMinionsBroughtDownByTheGameModeAsTheFloorIsRebuiltStandApartNearTheEntranceAndFollow",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * WHAT A FLOOR CHANGE DOES, as far as a test world can do it. A mesh is built over a first floor that is rock for four
+ * cells each way around a room's corner. The floor actor is then rebuilt, in the same frame, from the plan with ground
+ * there and its entrance in that corner, and `ACataclysmDungeonGameMode::BringFollowersTo` -- the game's own call --
+ * brings thirty Imps to it, with the navigation build held by a lock until they stand. So the mesh at that moment still
+ * answers for the first floor, and has no polygon within 12 m of the entrance.
+ *
+ * Asserted: every Imp is moved; no two capsules overlap, the player's included; none is stood on the entrance, which is
+ * where a follower goes only when no free point was found; every one stands on a floor cell within
+ * `ACataclysmDungeonGameMode::FollowerSearchCm` (12 m) of the entrance; and, once the lock is let go with a rebuild and
+ * the player has walked 25 m along the floor's cells, every Imp is within 10 m of it within 30 s of its stopping.
+ *
+ * PRINTED, NOT ASSERTED: what the navigation system answered straight after the rebuild -- `IsNavigationBuildInProgress`,
+ * `HasDirtyAreasQueued`, `GetNumDirtyAreas` and whether the mesh reached the new entrance -- and when, if at all, the
+ * rebuild was seen finished. Ruled by the coordinating session on 2026-12-03, issue #3024. Prints "FOLLOWERS STALE MESH".
+ *
+ * MEANT TO GUARD `BringFollowersTo` telling `PlaceFollowersAround` the mesh is not current. Told it is, the mesh is
+ * asked and should reject every point within 12 m, so the Imps would be placed further out. A prediction until a
+ * guard proof has run.
+ */
+bool FCataclysmFollowersOnAStaleMeshTest::RunTest(const FString& Parameters)
+{
+	using namespace CataclysmFollowerPlacementTest;
+
+	FBroughtDown Down;
+	ON_SCOPE_EXIT { TearDown(Down.Setup); };
+	if (!BringThirtyDown(*this, Down, EMesh::StaleAfterARebuild))
+	{
+		return false;
+	}
+	UNavigationSystemV1* Navigation = Down.Setup.Navigation;
+
+	double NearestGapCm = 0.0;
+	const int32 Overlapping = OverlappingPairs(Down, NearestGapCm);
+	int32 OnTheEntrance = 0;
+	int32 OnFloor = 0;
+	int32 WithinTheSearch = 0;
+	double FarthestCm = 0.0;
+	const FVector Entrance = Down.Setup.Floor->EntranceWorld();
+	for (const APawn* Body : Down.Followers)
+	{
+		const FVector At = Body->GetActorLocation();
+		const double FromCm = FVector::Dist2D(At, Entrance);
+		OnTheEntrance += FromCm < 1.0 ? 1 : 0;
+		OnFloor += Down.Setup.Floor->GetPlan().IsFloor(Down.Setup.Floor->CellOfWorld(At)) ? 1 : 0;
+		WithinTheSearch += FromCm <= ACataclysmDungeonGameMode::FollowerSearchCm ? 1 : 0;
+		FarthestCm = FMath::Max(FarthestCm, FromCm);
+	}
+
+	// THE LOCK LET GO WITH A REBUILD, as the floor change's own build is never held: the mesh is rebuilt while they walk.
+	Navigation->RemoveNavigationBuildLock(ENavigationBuildLock::Custom,
+										  UNavigationSystemV1::ELockRemovalRebuildAction::Rebuild);
+
+	// THE WALK: ALONG THE FLOOR'S CELLS FROM THE ENTRANCE TOWARDS THE EXIT, its first 25 m. Not the mesh's path, which
+	// does not reach the entrance until the rebuild is done.
+	const TArray<FVector> Points = CellRoute(*Down.Setup.Floor, Down.Setup.Floor->GetPlan().Entrance,
+											 Down.Setup.Floor->GetPlan().Exit, Down.Player->GetActorLocation().Z);
+	double RouteCm = 0.0;
+	for (int32 Index = 1; Index < Points.Num(); ++Index)
+	{
+		RouteCm += FVector::Dist2D(Points[Index - 1], Points[Index]);
+	}
+
+	// WHEN THE REBUILD IS SEEN FINISHED, for the print only.
+	int32 Frames = 0;
+	int32 FinishedOnFrame = INDEX_NONE;
+	const auto Watch = [&Frames, &FinishedOnFrame, Navigation]()
+	{
+		++Frames;
+		if (FinishedOnFrame == INDEX_NONE && !Navigation->IsNavigationBuildInProgress()
+			&& !Navigation->HasDirtyAreasQueued())
+		{
+			FinishedOnFrame = Frames;
+		}
+	};
+	int32 WalkFrames = 0;
+	int32 WaitFrames = 0;
+	double WalkedCm = 0.0;
+	int32 Within = 0;
+	const bool bRoute = RouteCm >= WalkCm;
+	if (bRoute)
+	{
+		WalkedCm = WalkThePlayer(Down, Points, WalkFrames, Watch);
+		Within = WaitForTheFollowers(Down, CatchUpOnAStaleMeshSeconds, WaitFrames, Watch);
+	}
+
+	FNavLocation Landed;
+	const bool bMeshAtTheEntranceAtTheEnd = Navigation->ProjectPointToNavigation(Entrance, Landed, MeshExtent);
+	const auto YesNo = [](const bool bYes) { return bYes ? TEXT("yes") : TEXT("no"); };
+	AddInfo(FString::Printf(
+		TEXT("FOLLOWERS STALE MESH: straight after the rebuild IsNavigationBuildInProgress %s, HasDirtyAreasQueued %s, "
+			 "%d dirty area(s), the mesh reaches the new entrance %s; entrance cell %s; %d moved; %d overlapping pair(s), "
+			 "nearest gap %.1f cm; %d on the entrance, %d on a floor cell, %d within %.0f m, farthest %.1f m; the player "
+			 "walked %.1f m in %d frames; %d of %d within %.0f m after %.2f s of waiting;%s; the rebuild seen finished %s; "
+			 "the mesh reaches the entrance at the end %s"),
+		YesNo(Down.bBuildInProgressAfterTheRebuild), YesNo(Down.bDirtyAreasQueuedAfterTheRebuild),
+		Down.DirtyAreasAfterTheRebuild, YesNo(Down.bMeshAtTheNewEntranceAfterTheRebuild), *Down.Corner.ToString(),
+		Down.Moved, Overlapping, NearestGapCm, OnTheEntrance, OnFloor, WithinTheSearch,
+		ACataclysmDungeonGameMode::FollowerSearchCm / 100.0f, FarthestCm / 100.0, WalkedCm / 100.0, WalkFrames, Within,
+		Minions, WithinCm / 100.0, WaitFrames * FollowFrameSeconds, *Stragglers(Down),
+		FinishedOnFrame == INDEX_NONE ? TEXT("never")
+									  : *FString::Printf(TEXT("after %.2f s"), FinishedOnFrame * FollowFrameSeconds),
+		YesNo(bMeshAtTheEntranceAtTheEnd)));
+
+	TestEqual(TEXT("every one of the thirty was moved"), Down.Moved, Minions);
+	TestEqual(TEXT("**no two capsules overlap, the player's included**"), Overlapping, 0);
+	TestEqual(TEXT("**none is stood on the entrance, where only a follower with no free point goes**"), OnTheEntrance,
+			  0);
+	TestEqual(TEXT("every follower stands on a floor cell"), OnFloor, Minions);
+	TestEqual(TEXT("**every follower stands within 12 m of the entrance**"), WithinTheSearch, Minions);
+	if (TestTrue(TEXT("set-up: a route along the floor's cells from the entrance towards the exit at least 25 m long"),
+				 bRoute))
+	{
+		TestTrue(TEXT("set-up: the player walked the whole 25 m"), WalkedCm >= WalkCm - 1.0);
+		TestEqual(TEXT("**every Imp is within 10 m of the player within 30 s of its stopping**"), Within, Minions);
+	}
 	return true;
 }
 

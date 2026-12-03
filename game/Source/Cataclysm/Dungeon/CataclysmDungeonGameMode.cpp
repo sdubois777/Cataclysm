@@ -1926,7 +1926,16 @@ int32 ACataclysmDungeonGameMode::BringFollowersTo(APawn* Leader)
 			Followers.Add(Body);
 		}
 	}
-	return PlaceFollowersAround(GetWorld(), *CurrentFloor, CurrentFloor->EntranceWorld(), Leader, Followers);
+	// THE MESH IS NOT CURRENT HERE, AND THE NAVIGATION SYSTEM CANNOT SAY SO. The floor was rebuilt in this same frame.
+	// Its changed geometry reaches the navigation mesh generator only on a later tick: `UNavigationSystemV1::Tick` calls
+	// `RebuildDirtyAreas` (NavigationSystem.cpp, UE 5.8, about lines 1686 and 4881), and only then are tiles marked
+	// dirty. `IsNavigationBuildInProgress` (about line 4889) asks the generator for running or pending dirty tiles
+	// (`FRecastNavMeshGenerator::IsBuildInProgressCheckDirty`, RecastNavMeshGenerator.cpp about line 7764), so by that
+	// reading it answers false in this frame while the mesh still covers the floor before. The test
+	// `Cataclysm.FollowerPlacement.ThirtyMinionsBroughtDownByTheGameModeAsTheFloorIsRebuiltStandApartNearTheEntranceAndFollow`
+	// prints what it answers. Issue #3024, ruled 2026-12-03.
+	return PlaceFollowersAround(GetWorld(), *CurrentFloor, CurrentFloor->EntranceWorld(), Leader, Followers,
+								/*bMeshIsCurrent=*/false);
 }
 
 namespace CataclysmFollowerPlacement
@@ -1972,7 +1981,7 @@ namespace CataclysmFollowerPlacement
 
 int32 ACataclysmDungeonGameMode::PlaceFollowersAround(UWorld* World, const ACataclysmDungeonFloor& Floor,
 													  const FVector& Around, const APawn* Leader,
-													  const TArray<APawn*>& Followers)
+													  const TArray<APawn*>& Followers, const bool bMeshIsCurrent)
 {
 	using namespace CataclysmFollowerPlacement;
 	if (!World || !Floor.IsBuilt() || Followers.IsEmpty())
@@ -1998,12 +2007,12 @@ int32 ACataclysmDungeonGameMode::PlaceFollowersAround(UWorld* World, const ACata
 		}
 	}
 
-	// THE MESH IS ASKED ONLY WHEN IT IS NOT STILL BUILDING. At a floor change the new floor's mesh is usually still
-	// being built (0.5 to 1.9 s afterwards in the owner's log of 2026-12-02), and until it is the mesh answers for the
-	// floor before. A candidate is then held to its floor cell and to its capsule being clear, which are both read from
-	// the floor as built.
+	// THE MESH IS ASKED ONLY WHEN THE CALLER SAYS IT IS CURRENT. When it is not, a candidate is held to its floor cell
+	// and to its capsule being clear, which are both read from the floor as built. Until 2026-12-03 this asked
+	// `IsNavigationBuildInProgress` instead, which by the engine source answers false in the frame a floor is rebuilt;
+	// see `BringFollowersTo`.
 	UNavigationSystemV1* Navigation = FNavigationSystem::GetCurrent<UNavigationSystemV1>(World);
-	const bool bAskTheMesh = Navigation && !Navigation->IsNavigationBuildInProgress();
+	const bool bAskTheMesh = Navigation && bMeshIsCurrent;
 	const FVector MeshExtent(FollowerRingStepCm * 0.5f, FollowerRingStepCm * 0.5f, 250.0f);
 
 	// THE QUERY IGNORES EVERY FOLLOWER. Those already placed are held apart by `Standing` below, flat and exactly; those
@@ -2120,7 +2129,7 @@ int32 ACataclysmDungeonGameMode::PlaceFollowersAround(UWorld* World, const ACata
 		const bool bGround = World->LineTraceSingleByObjectType(Under, At, At - FVector(0.0f, 0.0f, 1000.0f),
 																FCollisionObjectQueryParams(ECC_WorldStatic), Alone);
 		const bool bOverlaps = CapsuleBlockedAt(*World, *Body, At, Alone);
-		FString OnTheMesh = Navigation ? TEXT("not asked, the mesh is still building")
+		FString OnTheMesh = Navigation ? TEXT("not asked, the mesh may not cover this floor yet")
 									   : TEXT("not asked, there is no navigation system");
 		if (Navigation && bAskTheMesh)
 		{

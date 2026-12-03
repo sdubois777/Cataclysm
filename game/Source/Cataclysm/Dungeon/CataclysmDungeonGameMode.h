@@ -2735,9 +2735,12 @@ public:
 	 * thirty minions stood about four to a point with their capsules' middles coincident.
 	 *
 	 * THE CANDIDATES ARE RINGS, `FollowerRingStepCm` apart and the same distance apart along each ring, nearest first.
-	 * A follower takes the first candidate that is on a floor cell, that projects to the navigation mesh (when the mesh
-	 * is not still building), and where its own capsule touches no world geometry and no body already standing or
-	 * already placed. No two followers share a point.
+	 * A follower takes the first candidate that is on a floor cell, that projects to the navigation mesh (only when the
+	 * caller says the mesh is current, `bMeshIsCurrent`), and where its own capsule touches no world geometry and no
+	 * body already standing or already placed. No two followers share a point.
+	 *
+	 * `bMeshIsCurrent` IS THE CALLER'S TO SAY, because the navigation system cannot say it in the frame a floor is
+	 * rebuilt: `BringFollowersTo` passes false, and its comment gives the engine lines. Tests pass it explicitly.
 	 *
 	 * PAST `FollowerSearchCm` THE FLOOR HAS RUN OUT OF ROOM, which is logged, and the search goes on to
 	 * `FollowerFarthestCm` for the nearest free point. Only when there is none even there is a follower stood on
@@ -2747,7 +2750,7 @@ public:
 	 * follower stands, and whether and how far the point projects to the mesh. Answers how many were moved.
 	 */
 	static int32 PlaceFollowersAround(UWorld* World, const class ACataclysmDungeonFloor& Floor, const FVector& Around,
-									  const APawn* Leader, const TArray<APawn*>& Followers);
+									  const APawn* Leader, const TArray<APawn*>& Followers, bool bMeshIsCurrent);
 
 	/** How far apart the candidate rings are, and the candidates along each. A judgement: an Imp is 60 cm across. */
 	static constexpr float FollowerRingStepCm = 80.0f;

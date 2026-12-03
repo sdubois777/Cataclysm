@@ -7,7 +7,7 @@ Decisions made outside the Google Drive documents, newest first.
 **Affects:** `game/Source/Cataclysm/Dungeon/CataclysmDungeonGameMode.h` and `.cpp` (`PlaceFollowersAround`, new, with
 `FollowerRingStepCm`, `FollowerSearchCm` and `FollowerFarthestCm`; `BringFollowersTo` now calls it);
 `game/Source/Cataclysm/Character/CataclysmEnemyController.h` and `.cpp` (`MoveTo` keeps its answer; `WatchTheLeash` and
-`ReportTheLeash`, new); `game/Source/CataclysmEditor/Tests/CataclysmDungeonNavigationTests.cpp` (three new tests, group
+`ReportTheLeash`, new); `game/Source/CataclysmEditor/Tests/CataclysmDungeonNavigationTests.cpp` (four new tests, group
 `Cataclysm.FollowerPlacement.`); `tools/tests/test_every_instant_relocation_announces_itself.py` (the call moved with the
 teleport); this file.
 
@@ -22,11 +22,22 @@ teleport); this file.
   leash report passed a const world to `UCrowdManager::GetCurrent`). At f569481d4: the 5 named tests 5 of 5; the
   whole Unreal suite 6315 performed, 6315 succeeded, 67 partly skipped, 910 saves written and deleted, 0 left behind;
   Python 10433 passed, 10 skipped; guard proof F PROVED, failing the two placement tests as predicted.
-- **The navigation mesh is asked only when it is not still building.** At a floor change in a packaged game the new
-  floor's mesh finished 0.5 to 1.9 s after the floor was built (the owner's log of 2026-12-02), so a mesh asked at the
-  moment of placement answers for the floor before. A candidate is then held to its floor cell and to its capsule being
-  clear of the world and of every body, both read from the floor as built. Two of the three new tests build the mesh, so
-  the mesh check runs there; the third has no navigation system, so it takes the path play takes.
+- **CORRECTED 2026-12-03, BEFORE MERGE: THE MESH IS NOT ASKED AT A FLOOR CHANGE BECAUSE THE CALLER SAYS SO, NOT
+  BECAUSE THE NAVIGATION SYSTEM SAYS IT IS BUILDING.** This entry first said the mesh was asked only when
+  `IsNavigationBuildInProgress` answered false, and that in play it answered true. The engine source says otherwise:
+  the floor is rebuilt in the same frame the followers are placed, its changed geometry reaches the mesh generator only
+  on a later tick (`UNavigationSystemV1::Tick` calls `RebuildDirtyAreas`, NavigationSystem.cpp in UE 5.8, about lines
+  1686 and 4881), and `IsNavigationBuildInProgress` (about line 4889) asks only for the generator's running or pending
+  dirty tiles (RecastNavMeshGenerator.cpp about line 7764). So in that frame it would answer false, and the mesh, still
+  covering the floor before, would have been asked. `PlaceFollowersAround` now takes `bMeshIsCurrent` from its caller;
+  `BringFollowersTo` passes false; the tests pass true or false explicitly. Ruled by the coordinating session on
+  2026-12-03. What the navigation system actually answers in that frame is printed by the fourth test below and is not
+  recorded here until a window has run it.
+- **At a floor change the mesh is not asked.** In a packaged game the new floor's mesh finished 0.5 to 1.9 s after the
+  floor was built (the owner's log of 2026-12-02). A candidate is held to its floor cell and to its capsule being clear
+  of the world and of every body, both read from the floor as built. The first and third new tests build the mesh and
+  are told it is current, so the mesh check runs there; the second has no navigation system; the fourth rebuilds a floor
+  under a mesh built for another and places the followers through `BringFollowersTo`, the call play makes.
 - **Whether this is the whole of #3024 is not known.** The owner's report (below) says the minions that stop are the ones
   in the corner. Stacked bodies are what the placement put in that corner; a stall with some other cause would remain,
   and the two leash lines are there to name it.
@@ -51,7 +62,7 @@ log line and the two leash lines, and asked for the 30-minion corner test and a 
 |---|---|---|
 | Where a follower stands | One of at most 8 points on a 1.5 m ring, shared | The nearest free candidate of its own |
 | The candidates | 8, one ring | Rings 80 cm apart out to 40 m, points 80 cm apart round each, nearest first |
-| What is checked | The point's floor cell | Floor cell; mesh (when not building); the capsule clear of the world, the player and every follower placed |
+| What is checked | The point's floor cell | Floor cell; mesh (only when the caller says it is current, never at a floor change); the capsule clear of the world, the player and every follower placed |
 | No room within 12 m | (never asked) | A warning, and the nearest free point beyond it, out to 40 m; past that, the entrance itself, with a warning |
 | Log | none | One line per follower placed, and the two leash lines |
 
@@ -75,7 +86,8 @@ would nudge a follower away from the followers still standing where the last flo
 ### THE LOG LINES
 
 - `Followers: placed <name> at X Y Z, <m> m from the entrance; floor under it at <Z or nothing>; capsule overlaps
-  <something or nothing>; on the navmesh <yes, N cm across / no / not asked, the mesh is still building>.` One per
+  <something or nothing>; on the navmesh <yes, N cm across / no / not asked, the mesh may not cover this floor yet / not
+  asked, there is no navigation system>.` One per
   follower, written once all of them stand, so the overlap is read against all of them.
 - `Minion leash, still returning: ...` every 2 s while a minion walks back, and `Minion leash, not closing: gained
   <m> m in <s> s; ...` once when a returning minion gains less than 1 m in 5 s. Both carry the minion, where it is, its
@@ -89,12 +101,22 @@ would nudge a follower away from the followers still standing where the last flo
   is moved to a room's corner, thirty Imps are placed; no two capsules overlap, the player's included; every one is on
   a floor cell and on the mesh.
 - `Cataclysm.FollowerPlacement.ThirtyMinionsBroughtToACornerEntranceWithNoMeshEachStandApartOnTheFloorClearOfWalls`:
-  the path play takes, where the mesh is not asked. The same thirty Imps on the same floor with no navigation system; no
-  two capsules overlap, every one is on a floor cell, and no capsule touches world geometry. Asked for by the
+  the same thirty Imps on the same floor with no navigation system, `PlaceFollowersAround` told the mesh is not current;
+  no two capsules overlap, every one is on a floor cell, and no capsule touches world geometry. Asked for by the
   coordinating session on 2026-12-03.
 - `Cataclysm.FollowerPlacement.ThirtyMinionsFromACornerEntranceAreAllWithinTenMetresEightSecondsAfterA25MetreWalk`: the
   same thirty, then the world ticked whole while the player is moved 25 m along the mesh's path at its walking speed;
   within 8 s of its stopping every Imp is within 10 m.
+- `Cataclysm.FollowerPlacement.ThirtyMinionsBroughtDownByTheGameModeAsTheFloorIsRebuiltStandApartNearTheEntranceAndFollow`:
+  a mesh is built over a first floor that is rock for four cells each way around the corner; the floor actor is
+  rebuilt in the same frame from the plan with ground there; `BringFollowersTo` on a game mode places the thirty while a
+  navigation build lock is held. It prints what `IsNavigationBuildInProgress`, `HasDirtyAreasQueued` and
+  `GetNumDirtyAreas` answered straight after the rebuild, and whether the mesh reached the new entrance. It asserts no
+  two capsules overlap, none is on the entrance (where a follower with no free point goes), every one is on a floor cell
+  within 12 m; then, the lock let go with a rebuild and the player moved 25 m along the floor's cells, every Imp is
+  within 10 m within 30 s. It asserts nothing about when the rebuild finishes. Ruled by the coordinating session on
+  2026-12-03. It is meant to guard `BringFollowersTo`'s `false`: told the mesh is current, the stale mesh should
+  reject every point within 12 m. That is a prediction until window followers-w2's guard proof has run.
 - Kept: `Cataclysm.DungeonStairs.AThrallAndAnImpComeDownWithThePlayerAndAGadgetDoesNot` (each follower within 2 m of the
   player; the nearest ring is 80 cm out) and `Cataclysm.DungeonStairs.LeavingTheDungeonEndsEveryThrallImpAndGadget`.
 
