@@ -2,6 +2,92 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-03 — Followers brought to a new floor each stand on a free point of their own, and the leash logs a stalled minion (#3024)
+
+**Affects:** `game/Source/Cataclysm/Dungeon/CataclysmDungeonGameMode.h` and `.cpp` (`PlaceFollowersAround`, new, with
+`FollowerRingStepCm`, `FollowerSearchCm` and `FollowerFarthestCm`; `BringFollowersTo` now calls it);
+`game/Source/Cataclysm/Character/CataclysmEnemyController.h` and `.cpp` (`MoveTo` keeps its answer; `WatchTheLeash` and
+`ReportTheLeash`, new); `game/Source/CataclysmEditor/Tests/CataclysmDungeonNavigationTests.cpp` (two new tests, group
+`Cataclysm.FollowerPlacement.`); `tools/tests/test_every_instant_relocation_announces_itself.py` (the call moved with the
+teleport); this file.
+
+### SAID FIRST
+
+- **NOT RUN.** Nothing here has been built or run yet.
+- **The navigation mesh is asked only when it is not still building.** At a floor change in a packaged game the new
+  floor's mesh finished 0.5 to 1.9 s after the floor was built (the owner's log of 2026-12-02), so a mesh asked at the
+  moment of placement answers for the floor before. A candidate is then held to its floor cell and to its capsule being
+  clear of the world and of every body, both read from the floor as built. In the tests the mesh is built, so the mesh
+  check runs there.
+- **Whether this is the whole of #3024 is not known.** The owner's report (below) says the minions that stop are the ones
+  in the corner. Stacked bodies are what the placement put in that corner; a stall with some other cause would remain,
+  and the two leash lines are there to name it.
+
+### THE REPORT AND THE RULING
+
+The owner, 2026-12-02: "The minions that stop moving when I enter a new floor are the ones in the corner, usually around
+4-8 of them". The owner's packaged log of that day showed silent stalls clustered 8 to 10 s after a floor change, and
+stuck lines reading a 60 cm penetration, two Imps' capsules with coincident middles: `BringFollowersTo` put every follower on one of at most eight points
+on a 1.5 m ring around the entrance, `Spots[Moved % Spots.Num()]`, with `TeleportTo`'s check off. Thirty minions stood
+about four to a point.
+
+The coordinating session ruled on 2026-12-03 that each follower gets its own point: candidates spreading outward from
+the entrance, each on a floor cell, projected to the navigation mesh, with the follower's capsule free of world geometry
+and of every body already placed; no point shared; if the floor runs out of free points within a stated distance, log
+it and place on the nearest free point found rather than stacking. Keep `TeleportTo`. It also approved the placement
+log line and the two leash lines, and asked for the 30-minion corner test and a no-overlap test.
+
+### WHAT CHANGES
+
+| | Before | After |
+|---|---|---|
+| Where a follower stands | One of at most 8 points on a 1.5 m ring, shared | The nearest free candidate of its own |
+| The candidates | 8, one ring | Rings 80 cm apart out to 40 m, points 80 cm apart round each, nearest first |
+| What is checked | The point's floor cell | Floor cell; mesh (when not building); the capsule clear of the world, the player and every follower placed |
+| No room within 12 m | (never asked) | A warning, and the nearest free point beyond it, out to 40 m; past that, the entrance itself, with a warning |
+| Log | none | One line per follower placed, and the two leash lines |
+
+### THE SHAPE: RINGS, NEAREST FIRST
+
+Rings and not a spiral. It is the shape of the engine's own point generator for "somewhere near here",
+`UEnvQueryGenerator_Donut` (`Engine/Source/Runtime/AIModule/Classes/EnvironmentQuery/Generators/
+EnvQueryGenerator_Donut.h`): rings of points between an inner and an outer radius, optionally a spiral, projected to the
+navigation mesh by the projected-points generator it derives from. Read from the engine source on 2026-12-03. Each ring
+here holds as many points as fit 80 cm apart round it, and every other ring is turned half a step so the points do not
+line up in spokes. Nearest first, so the followers fill the space around the player before they reach for space further
+away.
+
+**JUDGEMENTS, NOT DERIVED:** 80 cm between rings and between points (an Imp is 60 cm across; a wider body skips the
+points its capsule does not fit); 12 m before the floor is said to have run out of room (three cells); 40 m before the
+search stops.
+
+**THE ENGINE'S OWN CHECK STAYS OFF**, `TeleportTo`'s `bNoCheck` true, because the check above replaces it. The engine's
+would nudge a follower away from the followers still standing where the last floor left them, which are about to move.
+
+### THE LOG LINES
+
+- `Followers: placed <name> at X Y Z, <m> m from the entrance; floor under it at <Z or nothing>; capsule overlaps
+  <something or nothing>; on the navmesh <yes, N cm across / no / not asked, the mesh is still building>.` One per
+  follower, written once all of them stand, so the overlap is read against all of them.
+- `Minion leash, still returning: ...` every 2 s while a minion walks back, and `Minion leash, not closing: gained
+  <m> m in <s> s; ...` once when a returning minion gains less than 1 m in 5 s. Both carry the minion, where it is, its
+  distance to its commander, its speed against its walk speed, its movement mode, the last `MoveTo` answer and the time
+  since one was accepted, the path follower's status, the path's points and whether it is partial, whether the crowd
+  holds it and its simulation state, whether it is on the mesh and how far off, whether it cannot act, and its target.
+
+### THE TESTS
+
+- `Cataclysm.FollowerPlacement.ThirtyMinionsBroughtToACornerEntranceEachStandApartOnTheMesh`: on a floor whose entrance
+  is moved to a room's corner, thirty Imps are placed; no two capsules overlap, the player's included; every one is on
+  a floor cell and on the mesh.
+- `Cataclysm.FollowerPlacement.ThirtyMinionsFromACornerEntranceAreAllWithinTenMetresEightSecondsAfterA25MetreWalk`: the
+  same thirty, then the world ticked whole while the player is moved 25 m along the mesh's path at its walking speed;
+  within 8 s of its stopping every Imp is within 10 m.
+- Kept: `Cataclysm.DungeonStairs.AThrallAndAnImpComeDownWithThePlayerAndAGadgetDoesNot` (each follower within 2 m of the
+  player; the nearest ring is 80 cm out) and `Cataclysm.DungeonStairs.LeavingTheDungeonEndsEveryThrallImpAndGadget`.
+
+---
+
 ## 2026-12-02 — A Horde arena is 30% shorter per side, and its waves keep their size (#3020)
 
 **Affects:** `game/Source/Cataclysm/Dungeon/CataclysmFloorGenerator.h` (`ArenaSideShare` 0.70 and

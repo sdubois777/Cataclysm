@@ -1918,45 +1918,222 @@ int32 ACataclysmDungeonGameMode::BringFollowersTo(APawn* Leader)
 		return 0;
 	}
 
-	// A RING AROUND THE ENTRANCE, KEEPING ONLY SPOTS ON WALKABLE FLOOR. Eight
-	// spots a metre and a half out, the width of a floor cell's worth of room
-	// either side of the player; a follower given no walkable spot stands at
-	// the entrance itself, where the player does.
-	const FVector Entrance = CurrentFloor->EntranceWorld();
-	TArray<FVector> Spots;
-	for (int32 Step = 0; Step < 8; ++Step)
+	TArray<APawn*> Followers;
+	for (AActor* Follower : UCataclysmCommand::ThingsCommandedBy(Leader))
 	{
-		const float Angle = Step * UE_TWO_PI / 8.0f;
-		const FVector Spot = Entrance + FVector(FMath::Cos(Angle), FMath::Sin(Angle), 0.0f) * 150.0f;
-		if (CurrentFloor->GetPlan().IsFloor(CurrentFloor->CellOfWorld(Spot)))
+		if (APawn* Body = Cast<APawn>(Follower))
 		{
-			Spots.Add(Spot);
+			Followers.Add(Body);
 		}
 	}
-	if (Spots.IsEmpty())
+	return PlaceFollowersAround(GetWorld(), *CurrentFloor, CurrentFloor->EntranceWorld(), Leader, Followers);
+}
+
+namespace CataclysmFollowerPlacement
+{
+	/** One candidate point, and what is known of it so far: 0 not asked yet, 1 usable, 2 not. */
+	struct FCandidate
 	{
-		Spots.Add(Entrance);
+		FVector Point = FVector::ZeroVector;
+		float FromCm = 0.0f;
+		uint8 Usable = 0;
+	};
+
+	/** A body already standing, flat: where and how wide. */
+	struct FStanding
+	{
+		FVector2D Where = FVector2D::ZeroVector;
+		float RadiusCm = 0.0f;
+	};
+
+	/** The capsule's radius and half height, or nothing for a pawn with no capsule. */
+	bool CapsuleOf(const APawn* Pawn, float& RadiusCm, float& HalfHeightCm)
+	{
+		const UCapsuleComponent* Capsule = Pawn ? Pawn->FindComponentByClass<UCapsuleComponent>() : nullptr;
+		RadiusCm = Capsule ? Capsule->GetScaledCapsuleRadius() : 0.0f;
+		HalfHeightCm = Capsule ? Capsule->GetScaledCapsuleHalfHeight() : 0.0f;
+		return Capsule != nullptr;
+	}
+
+	/** Whether `Pawn`'s capsule, its middle at `Middle`, is blocked by anything but the bodies `Params` ignores. */
+	bool CapsuleBlockedAt(const UWorld& World, const APawn& Pawn, const FVector& Middle, const FCollisionQueryParams& Params)
+	{
+		const UCapsuleComponent* Capsule = Pawn.FindComponentByClass<UCapsuleComponent>();
+		if (!Capsule)
+		{
+			return false;
+		}
+		return World.OverlapBlockingTestByChannel(
+			Middle, FQuat::Identity, Capsule->GetCollisionObjectType(),
+			FCollisionShape::MakeCapsule(Capsule->GetScaledCapsuleRadius(), Capsule->GetScaledCapsuleHalfHeight()),
+			Params, FCollisionResponseParams(Capsule->GetCollisionResponseToChannels()));
+	}
+}
+
+int32 ACataclysmDungeonGameMode::PlaceFollowersAround(UWorld* World, const ACataclysmDungeonFloor& Floor,
+													  const FVector& Around, const APawn* Leader,
+													  const TArray<APawn*>& Followers)
+{
+	using namespace CataclysmFollowerPlacement;
+	if (!World || !Floor.IsBuilt() || Followers.IsEmpty())
+	{
+		return 0;
+	}
+
+	// THE CANDIDATES, RING BY RING, nearest first. Each ring is `FollowerRingStepCm` further out and holds as many points
+	// as fit `FollowerRingStepCm` apart round it, every other ring turned half a step so the points do not line up.
+	TArray<FCandidate> Candidates;
+	for (int32 Ring = 1; Ring * FollowerRingStepCm <= FollowerFarthestCm; ++Ring)
+	{
+		const float RadiusCm = Ring * FollowerRingStepCm;
+		const int32 Points = FMath::Max(6, FMath::FloorToInt(UE_TWO_PI * RadiusCm / FollowerRingStepCm));
+		const float Turned = (Ring % 2) * 0.5f;
+		for (int32 Index = 0; Index < Points; ++Index)
+		{
+			const float Angle = (Index + Turned) * UE_TWO_PI / Points;
+			FCandidate Made;
+			Made.Point = Around + FVector(FMath::Cos(Angle), FMath::Sin(Angle), 0.0f) * RadiusCm;
+			Made.FromCm = RadiusCm;
+			Candidates.Add(Made);
+		}
+	}
+
+	// THE MESH IS ASKED ONLY WHEN IT IS NOT STILL BUILDING. At a floor change the new floor's mesh is usually still
+	// being built (0.5 to 1.9 s afterwards in the owner's log of 2026-12-02), and until it is the mesh answers for the
+	// floor before. A candidate is then held to its floor cell and to its capsule being clear, which are both read from
+	// the floor as built.
+	UNavigationSystemV1* Navigation = FNavigationSystem::GetCurrent<UNavigationSystemV1>(World);
+	const bool bAskTheMesh = Navigation && !Navigation->IsNavigationBuildInProgress();
+	const FVector MeshExtent(FollowerRingStepCm * 0.5f, FollowerRingStepCm * 0.5f, 250.0f);
+
+	// THE QUERY IGNORES EVERY FOLLOWER. Those already placed are held apart by `Standing` below, flat and exactly; those
+	// not yet placed still stand where the last floor left them and are about to move.
+	FCollisionQueryParams Params(SCENE_QUERY_STAT(CataclysmPlaceFollowers), /*bTraceComplex=*/false);
+	for (const APawn* Body : Followers)
+	{
+		Params.AddIgnoredActor(Body);
+	}
+	TArray<FStanding> Standing;
+	float LeaderRadiusCm = 0.0f;
+	float LeaderHalfHeightCm = 0.0f;
+	if (Leader && CapsuleOf(Leader, LeaderRadiusCm, LeaderHalfHeightCm))
+	{
+		Standing.Add(FStanding{FVector2D(Leader->GetActorLocation()), LeaderRadiusCm});
 	}
 
 	int32 Moved = 0;
-	for (AActor* Follower : UCataclysmCommand::ThingsCommandedBy(Leader))
+	TArray<APawn*> Placed;
+	TArray<float> PlacedFromCm;
+	for (APawn* Body : Followers)
 	{
-		APawn* Body = Cast<APawn>(Follower);
-		if (!Body)
+		if (!IsValid(Body))
 		{
 			continue;
 		}
-		const FVector Standing = Spots[Moved % Spots.Num()]
-			+ FVector(0.0f, 0.0f, DungeonGameModeStandingHeightOf(Body));
-		// SWEEP OFF, for the reason `PlaceAtEntrance` gives.
+		float RadiusCm = 0.0f;
+		float HalfHeightCm = 0.0f;
+		CapsuleOf(Body, RadiusCm, HalfHeightCm);
+		// TWO CENTIMETRES ABOVE THE GROUND, whose top is `Around`'s height, so the capsule starts clear of it.
+		const float UpCm = HalfHeightCm + 2.0f;
+
+		int32 Chosen = INDEX_NONE;
+		for (int32 Index = 0; Index < Candidates.Num() && Chosen == INDEX_NONE; ++Index)
+		{
+			FCandidate& Candidate = Candidates[Index];
+			if (Candidate.Usable == 0)
+			{
+				Candidate.Usable = 2;
+				if (Floor.GetPlan().IsFloor(Floor.CellOfWorld(Candidate.Point)))
+				{
+					FNavLocation Landed;
+					if (!bAskTheMesh)
+					{
+						Candidate.Usable = 1;
+					}
+					else if (Navigation->ProjectPointToNavigation(Candidate.Point, Landed, MeshExtent)
+							 && Floor.GetPlan().IsFloor(Floor.CellOfWorld(Landed.Location)))
+					{
+						Candidate.Point = FVector(Landed.Location.X, Landed.Location.Y, Around.Z);
+						Candidate.Usable = 1;
+					}
+				}
+			}
+			if (Candidate.Usable != 1)
+			{
+				continue;
+			}
+			const FVector2D Flat(Candidate.Point);
+			bool bClear = true;
+			for (const FStanding& Other : Standing)
+			{
+				bClear = bClear && FVector2D::Distance(Flat, Other.Where) >= RadiusCm + Other.RadiusCm;
+			}
+			if (bClear && !CapsuleBlockedAt(*World, *Body, Candidate.Point + FVector(0.0f, 0.0f, UpCm), Params))
+			{
+				Chosen = Index;
+			}
+		}
+
+		FVector Point = Around;
+		float FromCm = 0.0f;
+		if (Chosen != INDEX_NONE)
+		{
+			Point = Candidates[Chosen].Point;
+			FromCm = Candidates[Chosen].FromCm;
+			if (FromCm > FollowerSearchCm)
+			{
+				UE_LOG(LogCataclysm, Warning,
+					   TEXT("Followers: no free point within %.0f m of the entrance for %s; placed at the nearest free "
+							"point found, %.1f m out."),
+					   FollowerSearchCm / 100.0f, *Body->GetName(), FromCm / 100.0f);
+			}
+		}
+		else
+		{
+			UE_LOG(LogCataclysm, Warning,
+				   TEXT("Followers: no free point within %.0f m of the entrance for %s; it is stood on the entrance."),
+				   FollowerFarthestCm / 100.0f, *Body->GetName());
+		}
+		Standing.Add(FStanding{FVector2D(Point), RadiusCm});
+
+		// THE ENGINE'S OWN CHECK OFF, because the one above is the check: the engine's would nudge a follower away from
+		// the followers still standing where the last floor left them, which are about to move. Issue #3024.
 		const FVector Was = Body->GetActorLocation();
-		if (Body->TeleportTo(Standing, Body->GetActorRotation(),
-							 /*bIsATest=*/false, /*bNoCheck=*/true))
+		if (Body->TeleportTo(Point + FVector(0.0f, 0.0f, UpCm), Body->GetActorRotation(), /*bIsATest=*/false,
+							 /*bNoCheck=*/true))
 		{
 			// AN INSTANT RELOCATION, not ground walked. Issue #2388.
 			UCataclysmMovement::NoteRelocatedInstantly(Body, Was);
+			Placed.Add(Body);
+			PlacedFromCm.Add(FromCm);
 			++Moved;
 		}
+	}
+
+	// ONE LINE PER FOLLOWER ONCE EVERY ONE STANDS, so the overlap it reports is against all of them. Issue #3024.
+	for (int32 Index = 0; Index < Placed.Num(); ++Index)
+	{
+		const APawn* Body = Placed[Index];
+		const FVector At = Body->GetActorLocation();
+		FCollisionQueryParams Alone(SCENE_QUERY_STAT(CataclysmPlacedFollower), /*bTraceComplex=*/false, Body);
+		FHitResult Under;
+		const bool bGround = World->LineTraceSingleByObjectType(Under, At, At - FVector(0.0f, 0.0f, 1000.0f),
+																FCollisionObjectQueryParams(ECC_WorldStatic), Alone);
+		const bool bOverlaps = CapsuleBlockedAt(*World, *Body, At, Alone);
+		FString OnTheMesh = TEXT("not asked, the mesh is still building");
+		if (Navigation && bAskTheMesh)
+		{
+			FNavLocation Landed;
+			OnTheMesh = Navigation->ProjectPointToNavigation(At, Landed, MeshExtent)
+				? FString::Printf(TEXT("yes, %.0f cm across"), FVector::Dist2D(At, Landed.Location))
+				: FString(TEXT("no"));
+		}
+		const FString GroundZ = bGround ? FString::Printf(TEXT("%.0f"), Under.ImpactPoint.Z) : FString(TEXT("nothing"));
+		UE_LOG(LogCataclysm, Log,
+			   TEXT("Followers: placed %s at %.0f %.0f %.0f, %.1f m from the entrance; floor under it at %s; capsule "
+					"overlaps %s; on the navmesh %s."),
+			   *Body->GetName(), At.X, At.Y, At.Z, PlacedFromCm[Index] / 100.0f, *GroundZ,
+			   bOverlaps ? TEXT("something") : TEXT("nothing"), *OnTheMesh);
 	}
 	return Moved;
 }

@@ -43,6 +43,8 @@
 
 // A dead creature leaves the crowd. Ruled 2026-11-02.
 #include "AbilitySystem/CataclysmSkillEffects.h"
+#include "AbilitySystem/CataclysmCommand.h"
+#include "AbilitySystem/CataclysmMinion.h"
 
 /**
  * Whether a character can actually walk a generated dungeon floor.
@@ -1572,6 +1574,300 @@ bool FCataclysmPointBoundsWidenedTest::RunTest(const FString& Parameters)
 	TestTrue(TEXT("**after, it is accepted**"), bMoveAfter);
 	TestEqual(TEXT("a second call finds the floor covered and changes nothing"),
 			  ACataclysmDungeonGameMode::CoverTheFloorWithNavigationBounds(World, *Floor, 1), 0);
+	return true;
+}
+/**
+ * FOLLOWERS BROUGHT TO A FLOOR'S ENTRANCE. Issue #3024, and the owner's report of 2026-12-02: "The minions that stop
+ * moving when I enter a new floor are the ones in the corner, usually around 4-8 of them". Ruled by the coordinating
+ * session on 2026-12-03: each follower gets a point of its own, on the floor, on the mesh and clear of every body.
+ *
+ * IN THIS FILE because only here does a floor have a navigation mesh over it. `ACataclysmDungeonGameMode::
+ * PlaceFollowersAround` is what `BringFollowersTo` calls with the floor's entrance, so these call it directly, on a
+ * floor whose entrance is moved to a room's corner: the corner is where the owner's minions stopped.
+ */
+namespace CataclysmFollowerPlacementTest
+{
+	using namespace CataclysmDungeonNavTest;
+
+	/** How many minions are brought down: the coordinating session's figure, more than the owner's usual army. */
+	constexpr int32 Minions = 30;
+
+	/** A floor cell with no floor to its -X and -Y side and floor to its +X, +Y and +X+Y: a room's corner. */
+	FIntPoint RoomCorner(const FCataclysmFloorPlan& Plan)
+	{
+		for (int32 Index = 0; Index < Plan.Cells.Num(); ++Index)
+		{
+			const FIntPoint Cell = Plan.CellAt(Index);
+			if (Plan.IsFloor(Cell) && Cell != Plan.Exit && !Plan.IsFloor(Cell - FIntPoint(1, 0))
+				&& !Plan.IsFloor(Cell - FIntPoint(0, 1)) && Plan.IsFloor(Cell + FIntPoint(1, 0))
+				&& Plan.IsFloor(Cell + FIntPoint(0, 1)) && Plan.IsFloor(Cell + FIntPoint(1, 1)))
+			{
+				return Cell;
+			}
+		}
+		return FIntPoint(-1, -1);
+	}
+
+	/** A floor whose entrance is a room's corner, a player stood on it, and thirty Imps it summoned at the exit. */
+	struct FBroughtDown
+	{
+		FNavigableFloor Setup;
+		FIntPoint Corner = FIntPoint(-1, -1);
+		ACataclysmPlayerCharacter* Player = nullptr;
+		TArray<APawn*> Followers;
+		int32 Moved = 0;
+	};
+
+	bool BringThirtyDown(FAutomationTestBase& Test, FBroughtDown& Out)
+	{
+		FIntPoint Corner(-1, -1);
+		Out.Setup = Build(3, ECataclysmFloorLayout::Halls, [&Corner](FCataclysmFloorPlan& Plan)
+		{
+			Corner = RoomCorner(Plan);
+			if (Corner.X >= 0)
+			{
+				Plan.Entrance = Corner;
+			}
+		});
+		Out.Corner = Corner;
+		if (!Test.TestTrue(*FString::Printf(TEXT("set-up: a navigable floor: %s"), *Out.Setup.Trouble),
+						   Out.Setup.IsReady())
+			|| !Test.TestTrue(TEXT("set-up: its entrance is a room's corner"), Corner.X >= 0))
+		{
+			return false;
+		}
+
+		const FVector Entrance = Out.Setup.Floor->EntranceWorld();
+		FActorSpawnParameters Params;
+		Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+		Out.Player = Out.Setup.World->SpawnActor<ACataclysmPlayerCharacter>(
+			ACataclysmPlayerCharacter::StaticClass(), Entrance, FRotator::ZeroRotator, Params);
+		const UCapsuleComponent* PlayerCapsule = Out.Player ? Out.Player->GetCapsuleComponent() : nullptr;
+		if (!Test.TestNotNull(TEXT("set-up: a player"), PlayerCapsule))
+		{
+			return false;
+		}
+		// STOOD ON THE ENTRANCE AS `PlaceAtEntrance` STANDS IT: raised by its own half height.
+		Out.Player->SetActorLocation(Entrance + FVector(0.0, 0.0, PlayerCapsule->GetScaledCapsuleHalfHeight() + 2.0));
+
+		// SUMMONED AT THE EXIT, WHERE NOTHING ELSE STANDS, the way a floor change finds them wherever the last floor left
+		// them. They are moved before anything ticks.
+		const FVector Exit = Out.Setup.Floor->ExitWorld() + FVector(0.0, 0.0, 100.0);
+		for (int32 Index = 0; Index < Minions; ++Index)
+		{
+			ACataclysmMinion::Spawn(Out.Player, Exit, /*Lifetime=*/600.0f, /*bBurns=*/false, TEXT("Imp"));
+		}
+		for (AActor* Follower : UCataclysmCommand::ThingsCommandedBy(Out.Player))
+		{
+			if (APawn* Body = Cast<APawn>(Follower))
+			{
+				Out.Followers.Add(Body);
+			}
+		}
+		if (!Test.TestEqual(TEXT("set-up: the player commands thirty Imps"), Out.Followers.Num(), Minions))
+		{
+			return false;
+		}
+
+		Out.Moved = ACataclysmDungeonGameMode::PlaceFollowersAround(Out.Setup.World, *Out.Setup.Floor, Entrance,
+																	 Out.Player, Out.Followers);
+		return true;
+	}
+
+	/** A follower's capsule radius, or 0. */
+	float RadiusOf(const APawn* Body)
+	{
+		const UCapsuleComponent* Capsule = Body ? Body->FindComponentByClass<UCapsuleComponent>() : nullptr;
+		return Capsule ? Capsule->GetScaledCapsuleRadius() : 0.0f;
+	}
+
+	/** One frame of the world's whole tick, in seconds. */
+	constexpr float FollowFrameSeconds = 1.0f / 30.0f;
+
+	/** How far the player walks, how near every minion must come, and how soon after the player stops. */
+	constexpr double WalkCm = 2500.0;
+	constexpr double WithinCm = 1000.0;
+	constexpr float CatchUpSeconds = 8.0f;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmFollowersStandApartTest,
+	"Cataclysm.FollowerPlacement.ThirtyMinionsBroughtToACornerEntranceEachStandApartOnTheMesh",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * Thirty Imps brought to an entrance in a room's corner each stand on a point of their own: no two capsules overlap,
+ * none overlaps the player's, every one stands on a floor cell, and every one stands on the navigation mesh. Until
+ * issue #3024 they went four to a point, eight points on a 1.5 m ring, their capsules' middles coincident. Prints
+ * "FOLLOWERS PLACED".
+ */
+bool FCataclysmFollowersStandApartTest::RunTest(const FString& Parameters)
+{
+	using namespace CataclysmFollowerPlacementTest;
+
+	FBroughtDown Down;
+	ON_SCOPE_EXIT { TearDown(Down.Setup); };
+	if (!BringThirtyDown(*this, Down))
+	{
+		return false;
+	}
+
+	TestEqual(TEXT("every one of the thirty was moved"), Down.Moved, Minions);
+
+	// EVERY PAIR, THE PLAYER INCLUDED, flat: two capsules overlap when their middles are nearer than their radii summed.
+	// Half a centimetre is allowed for the arithmetic.
+	TArray<const APawn*> Bodies(Down.Followers);
+	Bodies.Add(Down.Player);
+	int32 Overlapping = 0;
+	double NearestGapCm = 1.0e9;
+	for (int32 A = 0; A < Bodies.Num(); ++A)
+	{
+		for (int32 B = A + 1; B < Bodies.Num(); ++B)
+		{
+			const double Gap = FVector::Dist2D(Bodies[A]->GetActorLocation(), Bodies[B]->GetActorLocation())
+				- RadiusOf(Bodies[A]) - RadiusOf(Bodies[B]);
+			NearestGapCm = FMath::Min(NearestGapCm, Gap);
+			Overlapping += Gap < -0.5 ? 1 : 0;
+		}
+	}
+
+	int32 OnFloor = 0;
+	int32 OnMesh = 0;
+	double FarthestCm = 0.0;
+	const FVector Entrance = Down.Setup.Floor->EntranceWorld();
+	for (const APawn* Body : Down.Followers)
+	{
+		const FVector At = Body->GetActorLocation();
+		OnFloor += Down.Setup.Floor->GetPlan().IsFloor(Down.Setup.Floor->CellOfWorld(At)) ? 1 : 0;
+		FNavLocation Landed;
+		OnMesh += Down.Setup.Navigation->ProjectPointToNavigation(At, Landed, FVector(10.0, 10.0, 250.0)) ? 1 : 0;
+		FarthestCm = FMath::Max(FarthestCm, FVector::Dist2D(At, Entrance));
+	}
+
+	AddInfo(FString::Printf(TEXT("FOLLOWERS PLACED: entrance cell %s; %d moved; %d overlapping pair(s), nearest gap "
+								 "%.1f cm; %d on a floor cell, %d on the mesh; farthest %.1f m from the entrance"),
+							*Down.Corner.ToString(), Down.Moved, Overlapping, NearestGapCm, OnFloor, OnMesh,
+							FarthestCm / 100.0));
+	TestEqual(TEXT("**no two capsules overlap, the player's included**"), Overlapping, 0);
+	TestEqual(TEXT("**every follower stands on the navigation mesh**"), OnMesh, Minions);
+	TestEqual(TEXT("every follower stands on a floor cell"), OnFloor, Minions);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmFollowersCatchUpTest,
+	"Cataclysm.FollowerPlacement.ThirtyMinionsFromACornerEntranceAreAllWithinTenMetresEightSecondsAfterA25MetreWalk",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * The owner's minions stopped after a floor change. Thirty Imps are brought to an entrance in a room's corner, then the
+ * world is ticked whole -- brains, path following, the crowd and movement together -- while the player walks 25 m
+ * along the mesh's path towards the exit at its own walking speed. Within eight seconds of the player stopping, every
+ * Imp is within 10 m of it. Prints "FOLLOWERS WALK", naming any Imp that was not.
+ *
+ * THE PLAYER IS MOVED, NOT DRIVEN: it is put along the path each frame at its own walking speed, so its walk does not
+ * depend on a player controller the test world does not have. The minions are driven by their own brains.
+ */
+bool FCataclysmFollowersCatchUpTest::RunTest(const FString& Parameters)
+{
+	using namespace CataclysmFollowerPlacementTest;
+
+	FBroughtDown Down;
+	ON_SCOPE_EXIT { TearDown(Down.Setup); };
+	if (!BringThirtyDown(*this, Down) || !TestEqual(TEXT("set-up: all thirty were moved"), Down.Moved, Minions))
+	{
+		return false;
+	}
+
+	// THE WALK: THE MESH'S PATH FROM THE ENTRANCE TOWARDS THE EXIT, its first 25 m.
+	const FVector Entrance = Down.Setup.Floor->EntranceWorld();
+	FPathFindingQuery Query(nullptr, *Down.Setup.NavData, Entrance, Down.Setup.Floor->ExitWorld());
+	const FPathFindingResult Path = Down.Setup.Navigation->FindPathSync(Query);
+	if (!TestTrue(TEXT("set-up: a path from the entrance towards the exit at least 25 m long"),
+				  Path.IsSuccessful() && Path.Path.IsValid() && Path.Path->GetLength() >= WalkCm))
+	{
+		return false;
+	}
+	TArray<FVector> Points;
+	for (const FNavPathPoint& Point : Path.Path->GetPathPoints())
+	{
+		Points.Add(FVector(Point.Location.X, Point.Location.Y, Down.Player->GetActorLocation().Z));
+	}
+	const UCharacterMovementComponent* PlayerMovement = Down.Player->GetCharacterMovement();
+	const double StepCm = (PlayerMovement ? PlayerMovement->MaxWalkSpeed : 400.0f) * FollowFrameSeconds;
+
+	UWorld* World = Down.Setup.World;
+	const auto Tick = [World]()
+	{
+		// `GFrameCounter` FIRST, as `Cataclysm.Pause.` ticks the world: the timer manager does nothing twice in a frame.
+		++GFrameCounter;
+		World->Tick(LEVELTICK_All, FollowFrameSeconds);
+	};
+
+	double WalkedCm = 0.0;
+	int32 Leg = 1;
+	int32 WalkFrames = 0;
+	while (WalkedCm < WalkCm && Leg < Points.Num())
+	{
+		double Left = FMath::Min(StepCm, WalkCm - WalkedCm);
+		FVector At = Down.Player->GetActorLocation();
+		while (Left > 0.0 && Leg < Points.Num())
+		{
+			const double ToCorner = FVector::Dist2D(At, Points[Leg]);
+			if (ToCorner <= Left)
+			{
+				At = Points[Leg++];
+				Left -= ToCorner;
+				WalkedCm += ToCorner;
+			}
+			else
+			{
+				At += (Points[Leg] - At).GetSafeNormal2D() * Left;
+				WalkedCm += Left;
+				Left = 0.0;
+			}
+		}
+		Down.Player->SetActorLocation(At);
+		Tick();
+		++WalkFrames;
+	}
+
+	// AND THEN THE WAIT, until every Imp is within 10 m or eight seconds have gone.
+	const int32 MostFrames = FMath::CeilToInt(CatchUpSeconds / FollowFrameSeconds);
+	int32 WaitFrames = 0;
+	int32 Within = 0;
+	for (; WaitFrames <= MostFrames; ++WaitFrames)
+	{
+		Within = 0;
+		for (const APawn* Body : Down.Followers)
+		{
+			Within += IsValid(Body) && FVector::Dist2D(Body->GetActorLocation(), Down.Player->GetActorLocation())
+				<= WithinCm ? 1 : 0;
+		}
+		if (Within == Minions)
+		{
+			break;
+		}
+		Tick();
+	}
+
+	FString Stragglers;
+	for (const APawn* Body : Down.Followers)
+	{
+		if (IsValid(Body)
+			&& FVector::Dist2D(Body->GetActorLocation(), Down.Player->GetActorLocation()) > WithinCm)
+		{
+			Stragglers += FString::Printf(TEXT(" %s at %s, %.1f m;"), *Body->GetName(),
+										  *Body->GetActorLocation().ToCompactString(),
+										  FVector::Dist2D(Body->GetActorLocation(), Down.Player->GetActorLocation())
+											  / 100.0);
+		}
+	}
+	AddInfo(FString::Printf(TEXT("FOLLOWERS WALK: the player walked %.1f m in %d frames; %d of %d within %.0f m after "
+								 "%.2f s of waiting;%s"),
+							WalkedCm / 100.0, WalkFrames, Within, Minions, WithinCm / 100.0,
+							WaitFrames * FollowFrameSeconds, Stragglers.IsEmpty() ? TEXT(" none behind") : *Stragglers));
+	TestTrue(TEXT("set-up: the player walked the whole 25 m"), WalkedCm >= WalkCm - 1.0);
+	TestEqual(TEXT("**every Imp is within 10 m of the player within eight seconds of its stopping**"), Within,
+			  Minions);
 	return true;
 }
 #endif // WITH_AUTOMATION_TESTS
