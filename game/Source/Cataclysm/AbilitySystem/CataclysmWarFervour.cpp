@@ -70,6 +70,7 @@ float FCataclysmWarFervour::TakeFromPool(UAbilitySystemComponent* AbilitySystem,
 	{
 		return 0.0f;
 	}
+	const FCataclysmFervourSource FervourLogSource(AbilitySystem, TEXT("taken"));
 	AbilitySystem->ApplyModToAttribute(Pool, EGameplayModOp::Additive, -Taken);
 	const float Spent = Before - AbilitySystem->GetNumericAttribute(Pool);
 	NoteFervourSpentOrDrained(AbilitySystem, Spent);
@@ -179,6 +180,7 @@ float FCataclysmWarFervour::RetaliationPulseDrainStep(ACataclysmCharacterBase* C
 	{
 		return 0.0f;
 	}
+	const FCataclysmFervourSource FervourLogSource(Cataclysm, TEXT("retaliation pulse drain"), /*bPerSecond=*/true);
 	Cataclysm->ApplyModToAttribute(Pool, EGameplayModOp::Additive, Change);
 	const float After = Cataclysm->GetNumericAttribute(Pool);
 	NoteFervourSpentOrDrained(Cataclysm, Before - After);
@@ -279,6 +281,7 @@ float FCataclysmWarFervour::TradeForEnemiesStruckTogether(UAbilitySystemComponen
 	{
 		return UCataclysmFervour::RaisePool(AbilitySystem, Change);
 	}
+	const FCataclysmFervourSource FervourLogSource(AbilitySystem, TEXT("traded for enemies struck together"));
 	AbilitySystem->ApplyModToAttribute(Pool, EGameplayModOp::Additive, Change);
 	return AbilitySystem->GetNumericAttribute(Pool) - Before;
 }
@@ -497,6 +500,7 @@ float FCataclysmWarFervour::OutOfCombatDecayStep(ACataclysmCharacterBase* Charac
 		return 0.0f;
 	}
 
+	const FCataclysmFervourSource FervourLogSource(Cataclysm, TEXT("out of combat decay"), /*bPerSecond=*/true);
 	Cataclysm->ApplyModToAttribute(Pool, EGameplayModOp::Additive, Change);
 	return Cataclysm->GetNumericAttribute(Pool) - Before;
 }

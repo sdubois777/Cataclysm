@@ -15532,14 +15532,14 @@ namespace CataclysmStatExemptionTest
 	}
 
 	/**
-	 * THIN AIR, ruled 2026-11-25 (the C5 plan): two figures read by `UCataclysmAbilitySystemComponent::IsHiddenByThinAir`,
-	 * on one moving fighter, each against a control without it.
-	 * - `cannot_be_targeted_while_moving`: not hidden without it, hidden with it.
-	 * - `cannot_be_targeted_broken_seconds`: just after a landed blow, still hidden with no seconds held, and not with 2.
+	 * THIN AIR, as the Saboteur rework of 2026-12-02 rewrote it: `cannot_be_targeted_beyond_metres_while_moving`, read by
+	 * `UCataclysmAbilitySystemComponent::ThinAirHidesBeyondMetres`, on one moving fighter: nothing hidden at 11 m without
+	 * it (the control), and hidden at 11 m with 10 held, so `IsHiddenByThinAirFrom` really reads it. Its evasion is an
+	 * ordinary `evasion` row.
 	 *
 	 * WHAT THIS DOES NOT REACH. A creature's search passing the player over: `Cataclysm.ThinAir.`.
 	 */
-	void ProbeThinAir(FAutomationTestBase& Test, bool bSeconds)
+	void ProbeThinAir(FAutomationTestBase& Test)
 	{
 		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
 		if (!Test.TestNotNull(TEXT("a world"), World))
@@ -15549,25 +15549,15 @@ namespace CataclysmStatExemptionTest
 		ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
 		FScopedFighter Fighter(World, /*AttackDamage=*/0.0f);
 		UCataclysmAbilitySystemComponent* System = Fighter.AbilitySystem;
-		const FName Flag(UCataclysmAbilitySystemComponent::CannotBeTargetedWhileMovingStat);
+		const double ElevenMetresSquared = 1100.0 * 1100.0;
 		System->NoteMovedMetres(1.0f);
-		if (!bSeconds)
-		{
-			const bool bPlain = System->IsHiddenByThinAir();
-			GrantFlats(Fighter.Actor, {{Flag, 1.0f}});
-			Test.TestFalse(TEXT("cannot_be_targeted_while_moving: control, a moving fighter is not hidden without it"),
-						   bPlain);
-			Test.TestTrue(TEXT("and is hidden with it, so IsHiddenByThinAir really reads it"), System->IsHiddenByThinAir());
-			return;
-		}
-		GrantFlats(Fighter.Actor, {{Flag, 1.0f}});
-		System->NoteHitTaken(/*bLanded=*/true);
-		const bool bWithout = System->IsHiddenByThinAir();
-		GrantFlats(Fighter.Actor, {{Flag, 1.0f}, {FName(UCataclysmAbilitySystemComponent::ThinAirBrokenSecondsStat), 2.0f}});
-		Test.TestTrue(TEXT("cannot_be_targeted_broken_seconds: control, with none held a landed blow does not break it"),
-					  bWithout);
-		Test.TestFalse(TEXT("and with 2 held the blow just landed breaks it, so IsHiddenByThinAir really reads it"),
-					   System->IsHiddenByThinAir());
+		const bool bPlain = System->IsHiddenByThinAirFrom(ElevenMetresSquared);
+		GrantFlats(Fighter.Actor, {{FName(UCataclysmAbilitySystemComponent::CannotBeTargetedBeyondMetresWhileMovingStat),
+									10.0f}});
+		Test.TestFalse(TEXT("cannot_be_targeted_beyond_metres_while_moving: control, a moving fighter is not hidden at 11 m "
+							"without it"), bPlain);
+		Test.TestTrue(TEXT("and is hidden at 11 m with 10 held, so IsHiddenByThinAirFrom really reads it"),
+					  System->IsHiddenByThinAirFrom(ElevenMetresSquared));
 	}
 
 	/** `health_percent_per_ten_fervour_spent`, read by `FCataclysmWarFervour::NoteFervourSpentOrDrained`: nothing for 20 spent
@@ -17512,9 +17502,8 @@ namespace CataclysmStatExemptionTest
 			{TEXT("trap_arming_seconds_added"), [](FAutomationTestBase& Test) { ProbeTrapTiming(Test, 1); }},
 			{TEXT("trap_arming_seconds_less_per_other_trap"), [](FAutomationTestBase& Test) { ProbeTrapTiming(Test, 2); }},
 			{TEXT("traps_not_set_off_while_arming"), [](FAutomationTestBase& Test) { ProbeTrapTiming(Test, 3); }},
-			// THIN AIR, 2026-11-25 (the C5 plan).
-			{TEXT("cannot_be_targeted_while_moving"), [](FAutomationTestBase& Test) { ProbeThinAir(Test, false); }},
-			{TEXT("cannot_be_targeted_broken_seconds"), [](FAutomationTestBase& Test) { ProbeThinAir(Test, true); }},
+			// THIN AIR, 2026-11-25 (the C5 plan), as the Saboteur rework of 2026-12-02 rewrote it.
+			{TEXT("cannot_be_targeted_beyond_metres_while_moving"), &ProbeThinAir},
 			// THE SHADOW'S LAST VOWS AND EVER MOVING, the Death line's finishing slice E (2026-11-26).
 			{TEXT("afterimage_repeats_your_next_attack"), &ProbeAfterimage},
 			{TEXT("shadow_clone_every_elite_kills"), [](FAutomationTestBase& Test) { ProbeShadowClone(Test, true); }},
