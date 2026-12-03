@@ -159,6 +159,11 @@ ruled the trap figures and this exception, and kept the Heavy-slot traps' 250% d
 
 - V does not count a projectile that comes back for a second hit (`Returns=1`: Emberhurl, Spinning Axe, Hammer of Dawn,
   Wraith Knife, Carom).
+- V does not count a charge that hits every enemy on its line (`PassesThroughEnemies=1`), though it counts a projectile's
+  `Pierce` (up to 4): the charge is one hit at the Movement slot's 100% times its radius's area factor, whatever the 12 to 14 m
+  line holds. The rows carrying the key once the full-range change (`fix/flat-projectiles-fly-full-range`) lands:
+  Severing Rush, Retch Rush, Reel, Grapple and Wraithwalk. The coordinating session asked for this line on
+  2026-12-03; no figure changes.
 - V counts Butcher's Bill's 30 axes and not how quickly they are thrown, which attack speed shortens.
 - A summoning Ultimate's V comes from its damage percent, not from what its minions do.
 - A skill that needs a condition first, such as Touch Off needing a burning enemy, is not discounted.
