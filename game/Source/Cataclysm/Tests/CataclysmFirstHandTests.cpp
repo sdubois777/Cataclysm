@@ -27,9 +27,11 @@
  * two-handed weapon is held in hand 1 with hand 2 empty, so hand 2 is the first free slot, and `EquipInto` then takes
  * the two-handed weapon off for the one-handed one, which lands in hand 2.
  *
- * THREE PATHS, each with a control in which hand 1 holds a one-handed weapon that stays, so the new one goes to hand 2:
- * a weapon worn from the bag with both hands empty; a weapon worn from the bag over the two-handed Greataxe; and the
- * creation choice (`ACataclysmPlayerCharacter::ApplyCreationChoice`). Each prints which hand's skills the keys hold.
+ * FOUR PATHS, each with a control in which hand 1 holds a one-handed weapon that stays, so the new one goes to hand 2:
+ * a weapon worn from the bag with both hands empty; a weapon worn from the bag over the two-handed Greataxe; the
+ * creation choice (`ACataclysmPlayerCharacter::ApplyCreationChoice`); and a loaded character wearing a two-handed
+ * weapon. A weapon put on the hand-2 box of the paper doll (`UCataclysmWearing::WearHeldInto`) stays in hand 2:
+ * the player named the slot, and that path is unchanged on purpose. Each prints which hand's skills the keys hold.
  *
  * A POSSESSED PLAYER IN A WORLD THAT HAS BEGUN PLAY, which wears the Greataxe it begins with (`GiveStartingWeapon`).
  */
@@ -299,6 +301,78 @@ bool FCataclysmFirstHandAtCreationTest::RunTest(const FString&)
 			  FName(TEXT("Weapon_Dagger")));
 	AddInfo(FString::Printf(TEXT("FIRST HAND, AT CREATION: after the Dagger, %s; CONTROL, after the Sword and the Dagger, "
 								 "%s"), *AfterDagger, *Control.HandsAndKeys()));
+	return true;
+}
+
+// ---------------------------------------------------------------------------
+// Path 4: a loaded character whose save held a two-handed weapon
+// ---------------------------------------------------------------------------
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmFirstHandAfterALoadTest,
+	"Cataclysm.FirstHand.AOneHandedWeaponWornOverARestoredTwoHandedOneGoesToHandOne",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * A character loaded wearing a two-handed weapon, then a Dagger worn from the bag: the Dagger goes to hand 1. The load
+ * (`CataclysmSaveApply.cpp`) puts the worn gear back with `RestoreWornGear`, every item in its saved slot, so a saved
+ * Greataxe is back in hand 1 with hand 2 empty. THIS TEST DOES NOT READ A SAVE FILE: it makes the same two calls the
+ * load makes, `RestoreWornGear` and `AnnounceRestored`, and starts from the state they leave. CONTROL, in a second
+ * player: a Sword restored in hand 1, and the Dagger goes beside it into hand 2. Prints "FIRST HAND, AFTER A LOAD".
+ */
+bool FCataclysmFirstHandAfterALoadTest::RunTest(const FString&)
+{
+	using namespace CataclysmFirstHandTest;
+
+	UWorld* World = MakeWorldThatHasBegunPlay();
+	ON_SCOPE_EXIT { World->DestroyWorld(false); };
+
+	// AS THE LOAD LEAVES IT: one weapon restored in hand 1, every other slot empty.
+	const auto RestoreInHandOne = [](const FHandsCarrier& Carrier, const TCHAR* Base)
+	{
+		Carrier.Equipment->RestoreWornGear({TPair<ECataclysmGearSlot, FCataclysmItem>(ECataclysmGearSlot::Weapon1,
+																						  PlainWeapon(Base))});
+		Carrier.Equipment->AnnounceRestored();
+	};
+
+	const FHandsCarrier Carrier = SpawnHandsCarrier(*this, World);
+	if (!Carrier.IsComplete())
+	{
+		return false;
+	}
+	RestoreInHandOne(Carrier, TEXT("Weapon_Greataxe"));
+	if (!TestEqual(TEXT("set-up: the restored Greataxe is in hand 1"), Carrier.In(ECataclysmGearSlot::Weapon1),
+				   FName(TEXT("Weapon_Greataxe")))
+		|| !TestTrue(TEXT("set-up: and hand 2 is empty"), Carrier.Equipment->SlotIsEmpty(ECataclysmGearSlot::Weapon2))
+		|| !TestFalse(TEXT("set-up: the restored Greataxe was not made at creation"),
+					  Carrier.Equipment->EquippedAt(ECataclysmGearSlot::Weapon1)->bMadeAtCreation))
+	{
+		return false;
+	}
+
+	ECataclysmGearSlot Went = ECataclysmGearSlot::Count;
+	TestEqual(TEXT("the Dagger is worn over the restored Greataxe"),
+			  WearFromTheBag(*this, Carrier, PlainWeapon(TEXT("Weapon_Dagger")), Went), ECataclysmWearResult::Swapped);
+	const FString AfterDagger = Carrier.HandsAndKeys();
+	TestEqual(TEXT("the Dagger is in hand 1"), Carrier.In(ECataclysmGearSlot::Weapon1), FName(TEXT("Weapon_Dagger")));
+	TestEqual(TEXT("and hand 2 is empty"), Carrier.In(ECataclysmGearSlot::Weapon2), FName(NAME_None));
+	TestEqual(TEXT("and the slot reported is hand 1"), Went, ECataclysmGearSlot::Weapon1);
+	TestEqual(TEXT("and the keys hold the Dagger's skills"), Carrier.Slots->GetEquippedWeaponType(),
+			  FString(TEXT("Dagger")));
+
+	// CONTROL: a second player, loaded wearing a one-handed Sword in hand 1.
+	const FHandsCarrier Control = SpawnHandsCarrier(*this, World);
+	if (!Control.IsComplete())
+	{
+		return false;
+	}
+	RestoreInHandOne(Control, TEXT("Weapon_Sword"));
+	TestEqual(TEXT("CONTROL: a Dagger is worn beside the restored Sword"),
+			  WearFromTheBag(*this, Control, PlainWeapon(TEXT("Weapon_Dagger")), Went), ECataclysmWearResult::Worn);
+	TestEqual(TEXT("CONTROL: the Sword stays in hand 1"), Control.In(ECataclysmGearSlot::Weapon1), FName(TEXT("Weapon_Sword")));
+	TestEqual(TEXT("CONTROL: and the Dagger goes to hand 2"), Control.In(ECataclysmGearSlot::Weapon2),
+			  FName(TEXT("Weapon_Dagger")));
+	AddInfo(FString::Printf(TEXT("FIRST HAND, AFTER A LOAD: after the Dagger, %s; CONTROL, after the restored Sword and "
+								 "the Dagger, %s"), *AfterDagger, *Control.HandsAndKeys()));
 	return true;
 }
 
