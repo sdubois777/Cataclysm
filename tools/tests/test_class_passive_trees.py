@@ -290,7 +290,10 @@ MAGNITUDE_WORDING = re.compile(r"\d+\s*%\s+(?:more|less)\b", re.IGNORECASE)
 # meters", which used the word as ordinary English, so the magnitude count below is unchanged.
 # 104 SINCE THE SABOTEUR REWORK'S SLICE (a) (2026-12-02): Thin Air's sentence says "enemies more than 10 metres away
 # cannot target you", the word as ordinary English again, so the magnitude count below is unchanged.
-STRINGS_CONTAINING_THE_WORD = 104
+# 106 SINCE THE SABOTEUR REWORK'S SLICE (b) (2026-12-03): Steady Power's "reserves 2 more Fervour" and Rapid
+# Deployment's "to no less than 0" are new, each the word as ordinary English. Reinforced Housing's sentence was
+# rewritten and still holds "20% more damage", so it was counted before and after. The magnitude count is unchanged.
+STRINGS_CONTAINING_THE_WORD = 106
 # 52 SINCE 2026-11-27: Flurry's and Spiteful's ruled sentences, as STRINGS_CONTAINING_THE_WORD says.
 STRINGS_USING_IT_AS_A_MAGNITUDE = 52
 

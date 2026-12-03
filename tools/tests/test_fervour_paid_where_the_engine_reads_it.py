@@ -61,7 +61,8 @@ def test_a_reserve_counted_as_spent_is_not_returned():
     spend = body_of(read(ASC), "void UCataclysmAbilitySystemComponent::NoteFervourSpent(")
     assert re.search(r"bTakenFromThePool\s*\?\s*StatForSkill\(FName\(FervourSpentReturnedPercentStat\)", spend), (
         "Cinders Kept's share is asked whether or not the Fervour was taken from the pool")
-    hold = body_of(read("AbilitySystem/CataclysmCommand.cpp"), "void UCataclysmCommand::HoldReserve(")
+    # IN THE ONE CALL BOTH HOLDS MAKE since the Saboteur rework's slice (b), 2026-12-03.
+    hold = body_of(read("AbilitySystem/CataclysmCommand.cpp"), "void UCataclysmCommand::CountHeldBackAsSpent(")
     assert re.search(r"NoteFervourSpent\([^;]*,\s*false\)", hold), (
         "HoldReserve records a reserve as Fervour taken from the pool, so Cinders Kept would return it")
 

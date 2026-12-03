@@ -36,6 +36,17 @@ REPLACED = {
     (rework.THIN_AIR, "cannot_be_targeted_while_moving", ""),
     (rework.THIN_AIR, "cannot_be_targeted_broken_seconds", ""),
     (rework.OATH, "", "gadget_expired"),
+    # AND SLICE (b), 2026-12-03, each row rewritten in its stat, value or scale: Steady Power's drain became a reserve,
+    # Overcharge's and Overclock's actions reserve 1 a point and their rows give 10% a Fervour, Rapid Deployment's
+    # 1 a point became 0.5, and Hot Deploy reads what the gadgets reserve.
+    (rework.STEADY_POWER, "fervour_drain_per_second", ""),
+    (rework.OVERCHARGE, "", "gadget_placed"),
+    (rework.OVERCHARGE, "attack_damage", ""),
+    (rework.OVERCHARGE, "spell_damage", ""),
+    (rework.OVERCLOCK, "", "gadget_placed"),
+    (rework.OVERCLOCK, "minion_attack_speed", ""),
+    (rework.RAPID_DEPLOYMENT, "gadget_empower_cost_less", ""),
+    (rework.HOT_DEPLOY, "minion_attack_speed", ""),
 }
 
 #: Each enchantment row name the rework changed, old to new: "Gadgets last 30%-60% longer" was replaced, and its row
@@ -55,3 +66,18 @@ def docs() -> pathlib.Path:
 
 def workbook() -> pathlib.Path:
     return docs() / "All_Things_Cataclysm.xlsx"
+
+
+@functools.lru_cache(maxsize=1)
+def every_tree() -> pathlib.Path:
+    """A folder holding every class tree file, the Saboteur's with the rework taken out. Made once a run."""
+    folder = pathlib.Path(tempfile.mkdtemp(prefix="without_saboteur_rework_trees_"))
+    for tree in DOCS.glob("*_Class_Tree_*.json"):
+        shutil.copyfile(tree, folder / tree.name)
+    shutil.copyfile(docs() / rework.TREE, folder / rework.TREE)
+    return folder
+
+
+def sentence_now(sentence: str) -> str:
+    """`sentence` as the repository holds it: the rework's own sentence where the rework rewrote it, else itself."""
+    return next((each.after for each in rework.SENTENCES if each.before == sentence), sentence)
