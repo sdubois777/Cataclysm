@@ -2722,6 +2722,39 @@ public:
 	/** How far each way the guide's goal is searched for on the mesh: a whole cell, 4 m. Issue #3005, a judgement. */
 	static constexpr float DemonicGuideGoalSearchCm = 400.0f;
 
+	/**
+	 * Stands each of `Followers` on a point of its own around `Around`, on `Floor`. Issue #3024 and the owner's report
+	 * of 2026-12-02 that the minions in the corner stop moving after a floor change; ruled by the coordinating session
+	 * on 2026-12-03. Until then every follower went to one of at most eight points on a 1.5 m ring, with no check, so
+	 * thirty minions stood about four to a point with their capsules' middles coincident.
+	 *
+	 * THE CANDIDATES ARE RINGS, `FollowerRingStepCm` apart and the same distance apart along each ring, nearest first.
+	 * A follower takes the first candidate that is on a floor cell, that projects to the navigation mesh (only when the
+	 * caller says the mesh is current, `bMeshIsCurrent`), and where its own capsule touches no world geometry and no
+	 * body already standing or already placed. No two followers share a point.
+	 *
+	 * `bMeshIsCurrent` IS THE CALLER'S TO SAY, because the navigation system cannot say it in the frame a floor is
+	 * rebuilt: `BringFollowersTo` passes false, and its comment gives the engine lines. Tests pass it explicitly.
+	 *
+	 * PAST `FollowerSearchCm` THE FLOOR HAS RUN OUT OF ROOM, which is logged, and the search goes on to
+	 * `FollowerFarthestCm` for the nearest free point. Only when there is none even there is a follower stood on
+	 * `Around` itself, and that is logged too.
+	 *
+	 * Writes one line per follower placed: where, the floor under it, whether its capsule overlaps anything once every
+	 * follower stands, and whether and how far the point projects to the mesh. Answers how many were moved.
+	 */
+	static int32 PlaceFollowersAround(UWorld* World, const class ACataclysmDungeonFloor& Floor, const FVector& Around,
+									  const APawn* Leader, const TArray<APawn*>& Followers, bool bMeshIsCurrent);
+
+	/** How far apart the candidate rings are, and the candidates along each. A judgement: an Imp is 60 cm across. */
+	static constexpr float FollowerRingStepCm = 80.0f;
+
+	/** How far from the entrance the followers are expected to fit: three cells. A judgement. */
+	static constexpr float FollowerSearchCm = 1200.0f;
+
+	/** How far the search goes once the floor has run out of room within `FollowerSearchCm`. A judgement. */
+	static constexpr float FollowerFarthestCm = 4000.0f;
+
 	/** Demonic Guide, for tests: the footprints the floor's guide leaves, or null. Issue #2862. */
 	class ACataclysmGuideFootprints* DemonicGuideFootprintsOnTheFloor() const { return DemonicGuideFootprints.Get(); }
 
