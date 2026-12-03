@@ -573,11 +573,12 @@ public:
 	/**
 	 * Lingering Decay: "Enemies leave behind necrotic zones that reduce healing to players standing in them."
 	 *
-	 * A ZONE EVERY FIVE SECONDS WHERE IT STANDS, LASTING TEN, CUTTING HEALING BY HALF. The 50% and the five seconds are
-	 * the game's own figures for the same thing, Necrotic Ground's (`UCataclysmDungeonModifierEffects::
-	 * NecroticGroundHealingLessPercent` and `NecroticGroundSecondsBetweenPatches`), and Starving Aura's cut is 50 too,
-	 * so a player learns one figure for "healing cut". The radius is Necrotic Ground's patch, three metres. The ten
-	 * seconds are a judgement: two zones at most from one creature at once.
+	 * A ZONE EVERY FIVE SECONDS WHERE IT STANDS, LASTING TEN, CUTTING HEALING BY HALF. The 50% is the game's own
+	 * figure for the same thing, Necrotic Ground's (`UCataclysmDungeonModifierEffects::NecroticGroundHealingLessPercent`),
+	 * and Starving Aura's cut is 50 too, so a player learns one figure for "healing cut". The five seconds and the three
+	 * metres were Necrotic Ground's patch cadence and patch size, copied as figures; issue #3026 made that rule's fog the
+	 * whole floor, and these stand as they were. The ten seconds are a judgement: two zones at most from one creature
+	 * at once.
 	 */
 	static constexpr float LingeringDecayHealingLessPercent = 50.0f;
 	static constexpr float LingeringDecaySecondsBetweenZones = 5.0f;

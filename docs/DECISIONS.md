@@ -125,6 +125,229 @@ nothing, which is its positive control.
 
 ---
 
+## 2026-12-03 — Necrotic Ground makes the whole floor fog from its first beat: the player is always cut and burned, every creature that can move regenerates, and one fog the floor owns is drawn over it (#3026)
+
+**Affects:** `game/Source/Cataclysm/Dungeon/CataclysmDungeonModifierEffects.h` and `.cpp` (the dungeon rules'
+figures: the patch cadence, cap, size, spread and first reach removed with `NecroticGroundPatchIsDue`; the fog's
+drawing figures added; Infection Bloom's and Quarantine Breach's patch figures re-homed to `InfernalRainRadiusCm`,
+their values unchanged), `game/Source/Cataclysm/Dungeon/CataclysmDungeonGameMode.h` and `.cpp` (`StepNecroticGround`,
+the floor panel's line, the floor reset, `NecroticGroundFogNow` in place of
+`ANecroticPatchHereWouldReachACreatureThatCannotMove`), `game/Source/Cataclysm/Character/CataclysmEnemyModifiers.h`
+(a comment that named the patch cadence), `game/Source/Cataclysm/Tests/CataclysmDungeonModifierEffectsTests.cpp` (the
+automation tests for these rules) and `tools/tests/test_dungeon_modifier_rules_are_the_rows.py` (the Python checks
+that hold each rule to its design row). Issue [#3026](https://github.com/sdubois777/Cataclysm/issues/3026).
+**Supersedes the patches** of "2026-09-17 — Necrotic Ground spreads a fog that halves the healing of a player standing
+in it, heals the creatures in it, and burns the player once a second however many patches cover them": the cadence of
+five seconds, the cap of twelve, the patch of three metres, the first patch near the player, and "N of 12" on the
+panel. Its healing cut, its regeneration and its burn stand. **Keeps the rule of** "2026-10-24 — A creature that
+cannot move is given a light under Shadowy Enemies, and Necrotic Ground puts no patch over one (#2334)" in a new
+form: no patch is placed anywhere now, and the fog does not heal a creature that cannot move.
+
+### The owner's report, verbatim (2026-12-02)
+
+"Necrotic Ground - idk what this one is doing, it looks like nothing. The entire floor should be covered in a
+necrotic fog, not some random spots here and there at the start."
+
+### The rulings (the coordinating session, 2026-12-02, under the owner's delegation of unstated numbers)
+
+1. The whole floor is fog from the floor's first beat. The player always has the healing cut and the burn of 1% of
+   maximum health a second. The patches, their timer and "N of 12" go. Issue #2334 is kept: a creature that cannot
+   move does not regenerate.
+2. Creature regeneration stays at 10% a second, in one named constant, and is logged. The owner is being asked
+   whether ten stands, so the tests read the constant and not a literal.
+3. Drawn as a floor-owned height fog in Death's colour from `game/Data/ElementVisuals.csv`, low and dense for the
+   top-down camera, destroyed when the floor clears. No new asset.
+4. A panel line saying what the fog does. The row's text stays as written.
+
+### What changes in play
+
+| What | Before | Now |
+|---|---|---|
+| Where the fog is | patches of 3 m, the first 5 s into the floor within 12 m of the player, one more every 5 s, 12 at most | **the whole floor, from its first beat** |
+| The player's healing cut, 50 | while a patch covered them | **always on a floor with the row** |
+| The burn, 1% of maximum health a second | on the floor's once-a-second clock, if a patch covered them at that beat | **always, the first on the floor's first beat** |
+| A creature's regeneration, 10% of its maximum a second | while a patch covered it | **every creature on the player's other side that can move, wherever it stands** |
+| A creature that cannot move (a floor source) | no patch was placed over it | **the fog does not heal it** |
+| What is drawn | each patch as a ground zone in Death's colours | **one height fog the floor owns, in Death's colour, low and thick** |
+| The floor panel | "N of 12" | **"Necrotic fog: your healing -50%, you take 1% of max health a second; enemies regain 10% a second"** |
+| The log | nothing when a patch appeared | **one line when the floor's fog is drawn, with the three figures** |
+
+### Judgements of this change
+
+- **THE FOG IS AN `UExponentialHeightFogComponent` THE GAME MODE OWNS**, made on the floor's first beat with its base
+  at the player's feet. The ruling allowed it or a local fog volume. A height fog covers everything under it, which
+  is the whole floor with nothing to size, and `game/Content/Maps/L_Dungeon.umap` holds no height fog of its own
+  (searched for the class name: no match), so this one is the scene's only height fog and the renderer draws it.
+- **ITS LOOK IS A JUDGEMENT, AND IT IS UNVERIFIED ON SCREEN.** Density 2.0 at the floor, height falloff 2.0, opacity
+  at most 0.7, start distance 0, tinted with Death's primary colour as its inscattering colour. Meant as thick at a
+  creature's feet and thin by its head. The engine's default density is 0.02. No test world draws a frame, so how it
+  looks from the play camera is not checked here. The figures are `NecroticGroundFogDensity`,
+  `NecroticGroundFogHeightFalloff` and `NecroticGroundFogMostOpacity`, to be tuned from a look in the editor.
+- **THE FOG GOES AT THE TOP OF THE FLOOR RESET, WITH OR WITHOUT A PLAYER**, beside the zones the floor's rules placed
+  (issue #1925). The per-floor clocks reset only when a player stands, and a Horde wave shares its arena, so a fog
+  left there would cover a floor whose rules do not hold it.
+- **"EVERY CREATURE" IS RAVENOUS HOARD'S WALK**: each `ACataclysmEnemyCharacter` hostile to the player, which turns
+  away the dead and never reaches the player's minions.
+- **THE PANEL LINE NAMES THE FIGURES FROM THE CONSTANTS**, so it follows them if the owner moves the regeneration.
+- **THE ROW'S WORD "spreading" STAYS.** No pinned test forced a change. The Python check that read "a spreading
+  necrotic fog" now reads "the dungeon floor is covered", the words the whole-floor fog comes from.
+- **INFECTION BLOOM'S AND QUARANTINE BREACH'S PATCH SIZES** were declared as Necrotic Ground's patch, which this
+  change removes. Both now name `InfernalRainRadiusCm`, which Necrotic Ground's patch was; Infection Bloom's spread is
+  its own patch-width. No figure moved: 300 cm and 600 cm before and after.
+- **THE TEST OF ISSUE #2251** (`ANewPatchExactlyOnAnOldOneIsStillToldApartFromIt`) and its two helpers are deleted.
+  They told a new fog patch apart from an old one, and no fog patch exists now.
+
+### Not done here
+
+- **How the fog looks from the play camera.** A screenshot in a test window, or the owner's next play, says whether
+  the density and falloff need tuning.
+
+### Evidence
+
+THE TWO WENT TO THE MACHINE AS ONE WINDOW, 2026-12-03, on the Necrotic Ground branch, which carries the Demon
+Prince branch under it, merged with development `0d7a84742` (merge `268963694`). Every figure below was
+registered before its run.
+
+**ONE FAILURE WAS FOUND IN THE WINDOW AND FIXED IN IT.** The first narrow run (`Cataclysm.DungeonModifierEffects.`,
+on `268963694`): 808 performed, 807 succeeded, 1 failed: `OnAHordeDungeonsNextFloorNoZoneTheRulesPlacedRemains`,
+"Expected 'the death left a Withered Ground patch and a Leech Spores cloud: ... 5 plain zones' to be 2". A
+diagnostic run of that test alone, with a temporary line printing each plain zone, named the three extra zones:
+drawn in Death, 100 cm across, 1.5 s of life, no damage. They are Grave Tide's rise marks
+(`GraveTideRiseMarkRadiusCm`, `GraveTideRiseMarkSeconds`, issue #3054), not Necrotic Ground's. The game code was
+right and the test was weak: **ITS OLD "FOG" COUNTER TOOK EVERY ZONE DRAWN IN DEATH, so since #3054 its check
+"Necrotic Ground placed a patch of fog" could be met by Grave Tide's marks alone.** Fixed in `2582fa66d`, the
+test file only: the marks are counted by their own colour and size and asserted ("Grave Tide marked its rising
+creatures"), so any other zone drawn in Death -- a Necrotic Ground patch, which must not exist since #3026 -- lands
+in the plain count and fails it. The temporary line was removed before the commit (`grep -r DIAG_PLAIN game/Source`:
+0 lines). No test was added or renamed. The narrow rerun on `2582fa66d`: 808 performed, 808 succeeded, 0 failed;
+saves 566 written and deleted, 0 left behind; the test's line reads "3 rise marks and 2 plain zones".
+
+**The whole Unreal suite at `2582fa66d`:** 6323 tests performed, 6323 succeeded, 0 failed; 67 skipped part of what
+they check; test saves 911 written and deleted, 0 left behind; 0 "Package is unloadable" lines; the Git LFS
+pointer check printed 0 before every run.
+
+**911 saves and not the 910 registered: the extra save is this change's, from the new Demon Prince test
+`APrincesOwnDeathBringsNoPrince`.** The 910 was measured on development `0d7a84742`, which already holds the
+navigation bounds change (#3070); the Saboteur window and the followers window both measured 910 there. At the end of
+every test the engine log records the run's "Test saves" line so far (issue #2677), so each test's own saves are that
+line less the previous test's. Two narrow runs of `Cataclysm.DungeonModifierEffects.` were compared test by test: this
+change's rerun at `2582fa66d` (808 tests, 566 saves) and another session's run at development `bd8024d2e` plus the
+minion-lead branch, `720f7928c` (807 tests in the group, 565 saves). The 799 tests in both wrote the same number of
+saves each. The 4 prince tests only on this branch wrote one each (`AFloorChangeStartsThePrinceCountAgain`,
+`APrincesOwnDeathBringsNoPrince`, `EveryKillTheRollPassesBringsAPrinceWithNoCeilingAFloor`,
+`TheFloorPanelCountsThePrincesRisen`), and the 3 prince tests they replace wrote one each
+(`AFloorChangeLetsTheNextFloorHaveItsOwnPrince`, `OnlyOnePrinceAFloorHoweverManyDie`,
+`TheFloorPanelSaysWhetherThePrinceHasRisen`); the Necrotic Ground tests, new and removed, wrote none. 4 less 3 is the
+one save. `CataclysmDungeonModifierEffectsTests.cpp` is the only test file this change touches. **The limit: this
+compares two narrow runs, not the two whole-suite runs, because both whole-suite engine logs were overwritten by the
+runs after them.** None was left behind.
+
+**Python of record at `2582fa66d`:** 10455 passed, 10 skipped in 933.43 s; JUnit tests=10465 failures=0 errors=0
+skipped=10; ruff: All checks passed. The tenth skip is
+`test_the_real_check_refuses_this_checkout_when_it_has_no_binaries`, which skips in a checkout whose Unreal modules
+are built, as this one was by the window. Collected ids: 10460 at development `0d7a84742`, 10465 on the merge.
+
+**Guard proofs, every one PROVED as registered before the runs** (`prove_cpp_guard`, each prefix one test's whole
+name under `Cataclysm.DungeonModifierEffects.`; each failed 1 of 1 with the break in and passed 1 of 1 restored):
+
+| Break | Failed with it in |
+|---|---|
+| CD1 a prince's own death not refused (`if (false && Slain->bIsADemonPrince)`) | `APrincesOwnDeathBringsNoPrince` |
+| CD2 the risen creature not marked (`bIsADemonPrince = false`) | `SlayingACreatureBringsAPrinceOfItsOwnKindAtHerald` |
+| CD3 a ceiling of one put back (`|| DemonPrincesRisen > 0`) | `EveryKillTheRollPassesBringsAPrinceWithNoCeilingAFloor` |
+| CD4 the name under the bar taken out of `StatusLineFor` | `SlayingACreatureBringsAPrinceOfItsOwnKindAtHerald` |
+| CN1 a creature that cannot move regenerates in the fog | `NecroticGroundsFogHealsNoCreatureThatCannotMoveAndEveryOneThatWalks` |
+| CN2 the first burn moved to the second beat | `APlayerFiftyMetresFromTheStartIsCutAndBurnedOnTheFirstBeatAndAgainAtOneSecond` |
+| CN3 the fog hidden rather than destroyed with the floor | `TheWholeFloorIsOneFogTheFloorOwnsFromItsFirstBeatAndAFloorWithoutTheRowHasNone` |
+
+The Python guard proofs N1-N3 (`prove_guard`, a `git archive` copy of `fe959f7db`) each failed 1 of 228 with the
+break in and passed 228 of 228 restored: `test_necrotic_ground_places_no_patch_and_heals_no_creature_that_cannot_move`,
+`test_the_floor_panel_says_what_the_necrotic_fog_does_and_counts_no_patch` and
+`test_the_necrotic_fog_goes_with_the_floor_with_or_without_a_player`.
+
+---
+
+## 2026-12-02 — Demon Prince brings a prince from any kill the player makes, five in a hundred, with no ceiling a floor; the prince is named under its bar and its own death brings none (#3027)
+
+**Affects:** `game/Source/Cataclysm/Dungeon/CataclysmDungeonModifierEffects.h` and `.cpp` (the dungeon rules'
+figures: `DemonPrinceChancePercent` 10 to 5, `DemonPrincesPerFloor` and `DemonPrinceMayRise` removed),
+`game/Source/Cataclysm/Dungeon/CataclysmDungeonGameMode.h` and `.cpp` (`NoteDeathForDemonPrince`, the floor panel's
+line, the count's comment), `game/Source/Cataclysm/Character/CataclysmEnemyCharacter.h` (`bIsADemonPrince`),
+`game/Source/Cataclysm/Interface/CataclysmCombatOverlay.h` and `.cpp` (`DemonPrinceTextFor`, the line under a
+creature's bar), `game/Source/Cataclysm/Tests/CataclysmDungeonModifierEffectsTests.cpp` (the automation tests for
+these rules) and `tools/tests/test_dungeon_modifier_rules_are_the_rows.py` (the Python checks that hold each rule to
+its design row). Issue [#3027](https://github.com/sdubois777/Cataclysm/issues/3027). **Supersedes the ceiling of
+one a floor and the chance of ten** in "2026-09-17 — A creature the player kills has one chance in ten of bringing a
+greater one of its own kind out of its corpse, at most one a floor"; the rest of that entry stands.
+
+### The owner's report, verbatim (2026-12-02)
+
+"Demon Prince - This never seems to trigger and it reads "prince 1 of 1". Not sure why there would only be one of
+them popping out but it should be more. Like the dead rising chance."
+
+### What was found
+
+The rule did fire: the owner's five backup logs hold 38 "Demon Prince: the player's kill of ..." lines, about one a
+floor. With ten in a hundred on each kill, the one prince came within about ten kills and the ceiling of one ended
+the rule for the floor. What rose was an ordinary-looking creature of the slain one's kind at the Herald rung, with
+nothing on screen to say so, so the owner never saw one. The ceiling of one was a session's judgement of 2026-09-17,
+not the owner's figure. Dead Rising (`Death_Dead_Rising`) has no ceiling a floor, and a creature that rose under it
+never rolls again.
+
+### The rulings, verbatim (the coordinating session, 2026-12-02, under the owner's delegation of unstated numbers)
+
+1. "No per-floor cap, like Dead Rising. Chance 5% on each kill the player makes (the row says "Occassionally"; 10%
+   with no cap would put about 19 Herald-rung creatures on a 191-creature floor). A play-test figure; say so in
+   DECISIONS."
+2. "A creature that rose as a prince never brings a prince (mark it, as Dead Rising marks its risen)."
+3. "Visible: the risen creature is NAMED "Demon Prince" over its head (or its kind plus "Prince", your choice; state
+   it), shown regardless of the usual rarity-name rule, and one floor-notice/log line when it rises, using whatever
+   notice mechanism already exists (no new VFX asset)."
+4. "Panel: "princes: N risen" (no "of")."
+
+### What changes in play
+
+| What | Before | Now |
+|---|---|---|
+| Chance on each kill the player makes | 10 in 100 | **5 in 100, a play-test figure** |
+| Princes a floor | at most 1 | no ceiling |
+| A prince's own death | could bring another prince until the floor's one had risen | brings none |
+| The risen creature | looked like any creature of its kind | "Demon Prince" under its health bar |
+| The floor panel | "prince 1 of 1" | "princes: N risen" |
+| The log line | "brought one of its own kind at rarity step 3" | "brought a Demon Prince of its own kind at rarity step 3 on floor F, N risen on this floor" |
+
+### Judgements of this change
+
+- **THE NAME IS "Demon Prince"**, not the kind plus "Prince": the row calls it "a demonic prince", and one name tells
+  the player it is the same rule whichever kind rose.
+- **THE NAME STANDS ON THE LINE UNDER THE HEALTH BAR** (`UCataclysmCombatOverlay::StatusLineFor`), where the
+  Vampire Lord's stands. `ACataclysmHUD` draws that line for every creature with a health bar over it and asks no
+  rarity question; the rarity name above the bar has its own rule (`ShouldShowRarityNameFor`), which this leaves alone.
+- **THE NOTICE IS THE FLOOR PANEL'S COUNT AND THE LOG LINE.** The game has no other floor notice to use; no new one
+  is made here.
+- **THE MARK IS A FLAG ON THE CREATURE** (`ACataclysmEnemyCharacter::bIsADemonPrince`), as `bIsAVampireLord` is,
+  because no Demon Prince creature exists.
+
+### Not done here
+
+- **A prince's mark does not survive a save and load**: a reloaded prince stands at its rung with no name under its
+  bar, and its death may bring a prince. The Vampire Lord's mark has the same gap. Saving it means a new role in
+  `RaisedByOf` and its restore; reported to the coordinating session rather than built here. Issue
+  [#3071](https://github.com/sdubois777/Cataclysm/issues/3071), for after Necrotic Ground.
+
+### Evidence
+
+The Demon Prince change went to the machine with Necrotic Ground's, as one window; the evidence is recorded once,
+in the Necrotic Ground entry above (2026-12-03): the whole Unreal suite at `2582fa66d`, 6323 performed and 0
+failed, and CD1-CD4 each PROVED as registered.
+
+The Python guard proofs D1-D3 (`prove_guard`, a `git archive` copy of `b954b0495`) each failed 1 of 225 with the
+break in and passed 225 of 225 restored: `test_a_risen_prince_is_marked_and_its_own_death_brings_none`,
+`test_the_floor_panel_says_how_many_princes_have_risen_and_no_ceiling` and
+`test_demon_princes_chance_is_five_and_there_is_no_ceiling_a_floor`.
+
+---
+
 ## 2026-12-03 — Followers brought to a new floor each stand on a free point of their own, and the leash logs a stalled minion (#3024)
 
 **Affects:** `game/Source/Cataclysm/Dungeon/CataclysmDungeonGameMode.h` and `.cpp` (`PlaceFollowersAround`, new, with
