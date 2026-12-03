@@ -409,10 +409,13 @@ CATACLYSM_TEST(FCataclysmWeaponSwapRedrawsTest,
 				// THE COMPONENT CHOOSES THE SLOT AND TELLS YOU WHICH. `Equip`'s
 				// fourth parameter is an OUTPUT, not a request: it takes the
 				// first free candidate slot, and `EquipInto` is the one that
-				// takes a slot you name. That matters here, because a
-				// two-handed weapon occupies Weapon1 and leaves Weapon2 reading
-				// as empty, so a one-handed weapon swapped in over it lands in
-				// **Weapon2**, with Weapon1 empty.
+				// takes a slot you name. That matters here: a two-handed
+				// weapon occupies Weapon1 and leaves Weapon2 reading as empty.
+				// Until 2026-12-03 a one-handed weapon swapped in over it
+				// landed in Weapon2, with Weapon1 empty; since then it lands in
+				// **Weapon1**, the hand the two-hander empties
+				// (docs/DECISIONS.md, "A new character carries only the weapon it chose"). This test reads the slot back
+				// from `SwappedInto` rather than assuming either.
 				//
 				// THE SLOT IS MEANINGLESS BY DESIGN, AND THE DRAWING FOLLOWS THE
 				// ONE WEAPON WORN. UCataclysmEquipmentComponent says so where it
