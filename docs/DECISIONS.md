@@ -2,6 +2,140 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-03 — Every weapon skill states its own mana cost and cooldown, priced from what one use delivers
+
+**Affects:** `docs/All_Things_Cataclysm.xlsx` (Weapon Skills, the Mana Cost and Cooldown cells of the 190 named rows
+outside the Aura slot), `game/Data/WeaponSkills.csv`, regenerated, and `DT_WeaponSkills`, which needs the editor step;
+`tools/skill_costs.py`, the method, new; `tools/reapply_skill_costs_workbook.py`, which writes it, new;
+`tools/reapply_death_skills_workbook.py`, whose 45 rows now carry the same figures; `tools/tests/test_skill_costs.py`,
+new; `docs/Cataclysm_GDD_v2.md`, "What a Skill Costs". No C++ changes.
+
+| Before | After |
+|---|---|
+| 184 of the 190 rows stated neither figure, and 6 stated only a cooldown. The game used the slot's figure from `game/Data/SkillSlots.csv` for each missing figure, so every Special cost 40 mana and waited 5 s whatever it did. | Every one of the 190 rows states both. Damage skills cost 8 to 44 mana with cooldowns of 0.8 to 4.4 s, and Ultimates cost 15 to 300 mana with cooldowns of 12 to 40 s. The slot figures stay in `SkillSlots.csv` as the reference the method is built on, and the game's fallback to them stays for anything stating none (the basic attack, and the unnamed placeholder rows). |
+
+**THE RULING.** The coordinating session ruled the method on 2026-12-03, after this branch proposed it. Its rulings:
+
+- the damage rate is 10 mana a second (mana = 0.05 × V, cooldown = V / 200 s, with a 0.5 s floor on every row);
+- an Ultimate is priced from the slot's reference, plus the slot's 50 Fervour;
+- a buff's cooldown is its duration;
+- the method fills only cells holding nothing, so a row that states its own figure keeps it;
+- the five trap rows take the War session's figures;
+- this branch owns the movement costs.
+
+**RESEARCH, fetched again 2026-12-03 before it was recorded.** All 19 pages answered.
+
+| Game | Skill | Cost | Cooldown | Source |
+|---|---|---|---|---|
+| Path of Exile | Fireball | 5 to 20 mana (gem level 1 to 20) | none | poedb.tw/us/Fireball |
+| Path of Exile | Cleave | 7 to 13 mana | none | poedb.tw/us/Cleave |
+| Path of Exile | Molten Strike | 6 to 10 mana | none | poedb.tw/us/Molten_Strike |
+| Path of Exile | Fire Trap | 8 to 20 mana | none; its 3.3.0 note says Fire, Lightning and Ice Trap "no longer have a cooldown" | poedb.tw/us/Fire_Trap |
+| Path of Exile | Bear Trap | 6 to 23 mana | 4 s, 3 uses | poedb.tw/us/Bear_Trap |
+| Path of Exile | Flame Dash | 8 to 23 mana | 3.5 s, 3 uses | poedb.tw/us/Flame_Dash |
+| Diablo IV | Fireball (Core) | 35 mana | none | diablo4.wiki.fextralife.com/Fireball |
+| Diablo IV | Meteor (Mastery) | 40 mana | none | diablo4.wiki.fextralife.com/Meteor |
+| Diablo IV | Twisting Blades (Core) | 30 energy | none | diablo4.wiki.fextralife.com/Twisting+Blades |
+| Diablo IV | Teleport (Defensive) | none | 8.84 s | diablo4.wiki.fextralife.com/Teleport |
+| Diablo IV | Frost Nova (Defensive) | none | 15 s | diablo4.wiki.fextralife.com/Frost+Nova |
+| Diablo IV | Poison Trap (Subterfuge) | none | 10 s | diablo4.wiki.fextralife.com/Poison+Trap |
+| Diablo IV | Dash (Agility) | none | 12 s a charge, 2 charges | diablo4.wiki.fextralife.com/Dash |
+| Diablo IV | Death Trap (Ultimate) | none | 60 s | diablo4.wiki.fextralife.com/Death+Trap |
+| Torchlight Infinite | Ice Shot | 5 mana | none | tlidb.com/en/Ice_Shot |
+| Torchlight Infinite | Thunder Spike | 5 mana | none | tlidb.com/en/Thunder_Spike |
+| Torchlight Infinite | Blizzard | 8 mana | 2 s | tlidb.com/en/Blizzard |
+| Torchlight Infinite | Blink | 8 mana | 3 s | tlidb.com/en/Blink |
+| Torchlight Infinite | Frost Shield | 15 mana | 6 s | tlidb.com/en/Frost_Shield |
+
+The Torchlight Infinite site says its data is from beta testing, not the released game. Last Epoch could not be read
+when the method was proposed (icy-veins and support.lastepoch.com refused, and a forum thread was gone), so no Last
+Epoch figure is used.
+
+**What the research settles.** Every one of these games sets cost and cooldown per skill; none uses a per-slot default.
+Damage skills pressed repeatedly are limited by their cost and have no cooldown or a short one. Cooldowns go on what
+would break the game if repeated: movement, defence, control, and ultimates. Path of Exile raises a skill's cost with its
+level, as this game already does.
+
+**What it does not settle.** None of these games publishes a formula. Every constant below is a judgement, to be tuned
+in play.
+
+**THE METHOD** (`tools/skill_costs.py`). V, the value of one use, in percent of weapon damage:
+
+- V = damage percent × hits × A, plus the closing hit (`FinalHitPercent`) × A, plus the ground's damage (damage percent
+  × `GroundPercent` / 100 × `GroundDuration` × A for the ground's radius).
+- Damage percent is the row's own, or the slot's when the row states none, as the game reads it.
+- Hits are `Count`, or `Duration` / `Interval`, or 1. A summon, deployable, buff or debuff counts one hit only when it
+  states a damage percent of its own.
+- A, the area factor: 1.0 up to 1 m, 1.5 up to 3 m, 2.0 up to 6 m, 2.5 beyond. A cone scales the part above 1 by its
+  share of a circle. × (1 + 0.25 per pierce). `MaxTargets=1` sets A to 1.
+- × 1.25 when the skill moves, stuns or knocks back what it hits. Damage from ailments is not counted.
+
+The rules, chosen by the row's Slot and Shape:
+
+| Rule | Rows | Mana at level 100 | Cooldown |
+|---|---|---|---|
+| Damage | 58 | 0.05 × V | V / 200 s |
+| Movement | 39 | 8 + 0.05 × V | 2 + Range / 5 s |
+| Ultimate | 38 | 150 × V / 800 | 20 × V / 800 s, held to 12 to 40 s |
+| Buff (SelfBuff, and an Aura shape outside the Aura slot) | 32 | 3 a second of Duration | Duration |
+| Debuff | 11 | 3 a second of what it lasts, × 1.5 over an area | what it lasts |
+| Summon or Deployable | 7 | 20 + 4 a minion | Duration |
+| Trap (by name) | 5 | the War session's figures | the War session's figures |
+
+Every row: mana is rounded halves up to a whole number, at least 1; the cooldown is rounded halves up to 0.1 s, at
+least 0.5 s. The floor keeps every skill in the pool a triggered-skill enchantment draws from, which takes only held
+skills with a cooldown above zero (`UCataclysmTriggeredSkill::HeldSkillsToTrigger`). Pressed on cooldown, every damage
+skill spends 10 mana a second at level 100, which is the Heavy Attack's 15 mana every 1.5 s, the rate "What a Skill
+Costs" says regeneration alone affords.
+
+**JUDGEMENTS MADE BY THIS BRANCH ON TOP OF THE RULING**, sent to the coordinating session on 2026-12-03 with the
+figures below. These are this branch's own choices, not read off another game:
+
+1. **Movement prices its damage at the damage rate, 0.05.** The method was proposed at 0.06, and the ruling moved the
+   damage rate to 0.05 without restating movement. This makes Grapple 16 mana and Vanishing Trap 13, one less each than
+   the figures quoted in the ruling; the cooldowns, 4.8 s and 4.4 s, are as quoted.
+2. **Rounding**, which the method never stated: as above. Quench is 1.4 s, where the proposal's table showed 1.5.
+3. **`Pierce=99` counts as 4 pierces.** Eight projectiles write 99 to mean "every enemy in its path". Read literally,
+   Marrow Lance would be 483 mana and 48 s; counted as 4 it is 38 mana and 3.8 s.
+4. **An Ultimate's mana is held to the same share as its 40 s cooldown**, at most 300. Pandemic and Whirlwind of Steel
+   are channels stating no damage percent, so each tick takes the slot's 400% and V is 6,200 and 8,000; without this
+   they would cost 1,163 and 1,500 mana. They and Worldbreaker are 300 mana and 40 s. Whether those two channels should
+   deal 400% a tick is a separate data question, not changed here.
+5. **A strike or projectile with no damage is priced as a debuff.** Grasping Dead (a 2 s pin over 5 m) and Suppressing
+   Fire (a 4 s crippling ground over 5 m) are Support rows, whose slot deals 0%, so the damage rule gave them 1 mana and
+   0.5 s. As debuffs they are 9 mana and 2 s, and 18 mana and 4 s.
+6. **A timed Aura shape outside the Aura slot is priced as a buff**: Grave Muster, Grave Shroud, Fevered Blood, Coin of
+   Misrule and Aegis of Dawn. An Ultimate's Aura shape (Living Pyre) takes the Ultimate rule.
+7. **An Ultimate with no damage of its own** (Fortress, Unchained Fury, Iron Fortress) takes the slot's reference, 150
+   mana and 20 s.
+
+**WHAT IS KEPT.** Six cooldowns the coordinating session ruled before the method: Cold Blood, Grave Muster, Hemlock,
+Death Grip and Carrion Crows at 10 s, and Mercy Stroke at 4 s. The method gives them 6, 8, 6, 6, 8 and 1.5 s. Their mana
+is the method's. `tools/tests/test_skill_costs.py` names the six, so a seventh kept figure fails a test rather than
+passing unseen.
+
+**A KNOWN EXCEPTION TO "affordable from mana regeneration alone".** The War session's trap figures spend more than 10
+mana a second when pressed on cooldown: Proximity Mine 16 and Gut Wire 12. Gut Wire is a Heavy-slot skill, so a Heavy
+Attack slot holding it spends more than the 10.9 a second a character regenerates at level 100. The coordinating session
+ruled the trap figures and this exception, and kept the Heavy-slot traps' 250% damage.
+
+**KNOWN WEAKNESSES OF THE METHOD**, where a row may need a judgement later:
+
+- V does not count a projectile that comes back for a second hit (`Returns=1`: Emberhurl, Spinning Axe, Hammer of Dawn,
+  Wraith Knife, Carom).
+- V counts Butcher's Bill's 30 axes and not how quickly they are thrown, which attack speed shortens.
+- A summoning Ultimate's V comes from its damage percent, not from what its minions do.
+- A skill that needs a condition first, such as Touch Off needing a burning enemy, is not discounted.
+
+**WHAT A WHOLE KIT SPENDS.** At the slots' reference figures, pressing all five priced slots on cooldown costs 35.75 mana
+a second. With each skill's own figures, across the 38 weapon kits it is 17.2 to 37.5, 34.1 at the median.
+
+**THE WORKBOOK.** The War session's branch writes the trap rows' figures too. `tools/reapply_skill_costs_workbook.py`
+writes only empty cells and gives the trap rows the same figures, so both scripts can run in either order and running
+either again writes nothing. Whichever branch lands second re-runs its own script on the merged workbook.
+
+---
+
 ## 2026-12-02 — The dungeon level's navigation bounds carry their brush's collision, and the run-time repair stays as a guard (#3053)
 
 **Affects:** `UCataclysmLevelAuthoring::AddNavMeshBounds` and the new `GetVolumeCollisionExtent`
