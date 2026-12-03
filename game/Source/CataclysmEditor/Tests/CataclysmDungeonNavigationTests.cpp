@@ -40,6 +40,13 @@
 #include "AbilitySystem/CataclysmTeams.h"
 #include "Engine/World.h"
 #include "Navigation/CrowdFollowingComponent.h"
+
+// A bounds volume's brush and its collision. Issue #3053.
+#include "Components/BrushComponent.h"
+#include "Engine/Level.h"
+#include "Engine/Polys.h"
+#include "Model.h"
+#include "PhysicsEngine/BodySetup.h"
 #include "Navigation/CrowdManager.h"
 #include "UObject/UnrealType.h"
 
@@ -1694,6 +1701,131 @@ bool FCataclysmPointBoundsWidenedTest::RunTest(const FString& Parameters)
 	TestTrue(TEXT("**after, it is accepted**"), bMoveAfter);
 	TestEqual(TEXT("a second call finds the floor covered and changes nothing"),
 			  ACataclysmDungeonGameMode::CoverTheFloorWithNavigationBounds(World, *Floor, 1), 0);
+	return true;
+}
+
+namespace CataclysmBoundsCollisionTest
+{
+	/** What a bounds volume's brush covers, and what its collision covers, both in the brush's own space. */
+	struct FBrushAndCollision
+	{
+		FVector BrushExtent = FVector::ZeroVector;
+		FVector CollisionExtent = FVector::ZeroVector;
+		int32 CollisionElements = 0;
+	};
+
+	/**
+	 * READ IN THE BRUSH'S OWN SPACE, NOT THE WORLD'S, so a volume in a level that was loaded and never initialised -- whose
+	 * components are not registered and whose world bounds are not computed -- reads the same as one in a running world.
+	 * The brush from its polygons, as the editor sizes it; the collision from `BrushBodySetup`, as a packaged game does
+	 * (`UBrushComponent::CalcBounds`).
+	 */
+	FBrushAndCollision Read(const ANavMeshBoundsVolume& Volume)
+	{
+		FBrushAndCollision Out;
+		if (Volume.Brush && Volume.Brush->Polys)
+		{
+			FBox Polygons(ForceInit);
+			for (const FPoly& Poly : Volume.Brush->Polys->Element)
+			{
+				for (const FVector3f& Vertex : Poly.Vertices)
+				{
+					Polygons += FVector(Vertex);
+				}
+			}
+			Out.BrushExtent = Polygons.IsValid ? Polygons.GetExtent() : FVector::ZeroVector;
+		}
+		const UBrushComponent* Brush = Volume.GetBrushComponent();
+		const UBodySetup* Collision = Brush ? Brush->BrushBodySetup.Get() : nullptr;
+		Out.CollisionElements = Collision ? Collision->AggGeom.GetElementCount() : 0;
+		if (Out.CollisionElements > 0)
+		{
+			Out.CollisionExtent = Collision->AggGeom.CalcAABB(FTransform::Identity).GetExtent();
+		}
+		return Out;
+	}
+
+	bool Matches(const FVector& A, const FVector& B)
+	{
+		return A.Equals(B, /*Tolerance=*/1.0);
+	}
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmAuthoredBoundsCollisionTest,
+	"Cataclysm.DungeonFloor.AnAuthoredBoundsVolumeCarriesCollisionTheSizeOfItsBrush",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * Issue #3053. `UCataclysmLevelAuthoring::AddNavMeshBounds` builds the volume's brush collision as well as its polygons,
+ * so a packaged game, which sizes the volume by the collision, sizes it as the editor does. Prints "AUTHORED BOUNDS".
+ */
+bool FCataclysmAuthoredBoundsCollisionTest::RunTest(const FString& Parameters)
+{
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a test world was created"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(false); };
+
+	const FVector Size(4000.0, 3000.0, 1600.0);
+	ANavMeshBoundsVolume* Volume = UCataclysmLevelAuthoring::AddNavMeshBounds(World, FVector(500.0, -300.0, 200.0), Size);
+	if (!TestNotNull(TEXT("set-up: the volume was built"), Volume))
+	{
+		return false;
+	}
+	const CataclysmBoundsCollisionTest::FBrushAndCollision Measured = CataclysmBoundsCollisionTest::Read(*Volume);
+	const FVector Reported = UCataclysmLevelAuthoring::GetVolumeCollisionExtent(Volume);
+
+	AddInfo(FString::Printf(TEXT("AUTHORED BOUNDS: the brush %s, the collision %s in %d element(s); reported %s"),
+							*Measured.BrushExtent.ToCompactString(), *Measured.CollisionExtent.ToCompactString(),
+							Measured.CollisionElements, *Reported.ToCompactString()));
+	TestTrue(TEXT("CONTROL: the brush is the size asked for"), CataclysmBoundsCollisionTest::Matches(Measured.BrushExtent, Size * 0.5));
+	TestTrue(TEXT("**the brush has collision**"), Measured.CollisionElements > 0);
+	TestTrue(TEXT("**the collision is the brush's size**"),
+			 CataclysmBoundsCollisionTest::Matches(Measured.CollisionExtent, Measured.BrushExtent));
+	TestTrue(TEXT("and GetVolumeCollisionExtent, which the map's generator checks, reports it"),
+			 CataclysmBoundsCollisionTest::Matches(Reported, Size * 0.5));
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmDungeonLevelBoundsCollisionTest,
+	"Cataclysm.DungeonFloor.TheDungeonLevelsBoundsVolumeCarriesCollisionTheSizeOfItsBrush",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * Issue #3053, on the saved asset: `L_Dungeon`'s bounds volume carries collision the size of its brush. Before the level
+ * was regenerated with collision this failed: the volume had none, and a packaged game sized its navigation mesh for 3
+ * tiles. The level is loaded, not opened or played. Prints "DUNGEON LEVEL BOUNDS".
+ */
+bool FCataclysmDungeonLevelBoundsCollisionTest::RunTest(const FString& Parameters)
+{
+	const UWorld* DungeonLevel = LoadObject<UWorld>(nullptr, TEXT("/Game/Maps/L_Dungeon.L_Dungeon"));
+	if (!TestNotNull(TEXT("set-up: L_Dungeon loads"), DungeonLevel) || !TestNotNull(TEXT("set-up: with a level"), DungeonLevel->PersistentLevel.Get()))
+	{
+		return false;
+	}
+	TArray<const ANavMeshBoundsVolume*> Volumes;
+	for (const AActor* Actor : DungeonLevel->PersistentLevel->Actors)
+	{
+		if (const ANavMeshBoundsVolume* Volume = Cast<ANavMeshBoundsVolume>(Actor))
+		{
+			Volumes.Add(Volume);
+		}
+	}
+	if (!TestEqual(TEXT("set-up: the level holds one bounds volume"), Volumes.Num(), 1))
+	{
+		return false;
+	}
+	const CataclysmBoundsCollisionTest::FBrushAndCollision Measured = CataclysmBoundsCollisionTest::Read(*Volumes[0]);
+
+	AddInfo(FString::Printf(TEXT("DUNGEON LEVEL BOUNDS: the brush %s, the collision %s in %d element(s)"),
+							*Measured.BrushExtent.ToCompactString(), *Measured.CollisionExtent.ToCompactString(),
+							Measured.CollisionElements));
+	TestTrue(TEXT("CONTROL: the brush covers more than a point"), Measured.BrushExtent.X > 1000.0 && Measured.BrushExtent.Y > 1000.0);
+	TestTrue(TEXT("**the volume has collision**"), Measured.CollisionElements > 0);
+	TestTrue(TEXT("**the collision is the brush's size, so a packaged game sizes the mesh as the editor does**"),
+			 CataclysmBoundsCollisionTest::Matches(Measured.CollisionExtent, Measured.BrushExtent));
 	return true;
 }
 #endif // WITH_AUTOMATION_TESTS

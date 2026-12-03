@@ -35,6 +35,12 @@ public class CataclysmEditor : ModuleRules
 			// sandbox level its navigation bounds.
 			"NavigationSystem",
 
+			// FBSPOps::csgPrepMovingBrush, which builds a bounds volume's brush
+			// collision, so a packaged game sizes the volume by more than a
+			// point. Issue #3053. UnrealEd depends on it only privately, so it is
+			// named here.
+			"BSPUtils",
+
 			// SimpleMoveToLocation, AAIController and the path following
 			// component, for the test that walks a clicked path across a real
 			// navigation mesh (issues #1174 and #793). The Cataclysm module
