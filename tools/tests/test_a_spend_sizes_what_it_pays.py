@@ -106,9 +106,14 @@ def test_act_on_event_sizes_a_row_before_any_action_reads_it():
 
 def test_a_reserve_held_raises_the_spend_and_every_maker_holds_through_it():
     command = code_only((SOURCE / "AbilitySystem" / "CataclysmCommand.cpp").read_text(encoding="utf-8"))
-    hold = body_of(command, "void UCataclysmCommand::HoldReserve(")
-    assert "FName(ReservedFervourSpentPercentStat)" in hold and "NoteFervourSpent(" in hold, (
-        "HoldReserve no longer counts Bound Offering's share as a spend")
+    # THROUGH ONE CALL SINCE THE SABOTEUR REWORK'S SLICE (b), 2026-12-03: `CountHeldBackAsSpent` counts the share, and
+    # both holds, the reserve and the extra reserve, go through it (the coordinating session's ruling of that day).
+    counted = body_of(command, "void UCataclysmCommand::CountHeldBackAsSpent(")
+    assert "FName(ReservedFervourSpentPercentStat)" in counted and "NoteFervourSpent(" in counted, (
+        "CountHeldBackAsSpent no longer counts Bound Offering's share as a spend")
+    for hold_name in ("void UCataclysmCommand::HoldReserve(", "bool UCataclysmCommand::HoldExtraReserve("):
+        assert "CountHeldBackAsSpent(" in body_of(command, hold_name), (
+            f"{hold_name} no longer counts Bound Offering's share of what it holds")
 
     templates = code_only((SOURCE / "AbilitySystem" / "CataclysmSkillTemplates.cpp").read_text(encoding="utf-8"))
     assert re.search(r"->ReservedFervour\s*=[^=]", templates) is None, (

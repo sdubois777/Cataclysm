@@ -320,7 +320,7 @@ CATACLYSM_SABOTEUR_RESERVE_TEST(FCataclysmSaboteurReserveOverchargeTest,
 {
 	using namespace CataclysmSaboteurReserveTest;
 	// SIX POINTS: a gadget placed reserves 6 more and counts 6 empowered, so its health is 1.6 times the control's and its
-	// damage increases 0.6 above them (5% a half Fervour). THE POOL IS NOT SPENT: it holds what the control's holds after
+	// damage increases 0.6 above them (10% a Fervour). THE POOL IS NOT SPENT: it holds what the control's holds after
 	// the same placing. AND WITH NO ROOM for the 6 (a pool of 20, the gadget's 15 placed), the gadget is still placed,
 	// and is not empowered.
 	FSaboteurReserveWorld Scope;
@@ -348,7 +348,7 @@ CATACLYSM_SABOTEUR_RESERVE_TEST(FCataclysmSaboteurReserveOverchargeTest,
 	TestEqual(TEXT("and counts 6 empowered"), Gadget->EmpoweredFervour, 6.0f, 0.001f);
 	TestEqual(TEXT("its health is 1.6 times the control's: 10% a Fervour"), SaboteurReserveMaxHealth(Gadget),
 			  SaboteurReserveMaxHealth(Control) * 1.6f, 0.01f);
-	TestEqual(TEXT("its damage increases 0.6 above the control's: 5% a half Fervour"),
+	TestEqual(TEXT("its damage increases 0.6 above the control's: 10% a Fervour"),
 			  Player.GadgetIncreases(TEXT("attack_damage"), Gadget) - Plain.GadgetIncreases(TEXT("attack_damage"), Control),
 			  0.6f, 0.0001f);
 	TestEqual(TEXT("and the pool is not spent: it holds what the control's holds"), Player.Held(), Plain.Held(), 0.001f);
@@ -377,7 +377,7 @@ CATACLYSM_SABOTEUR_RESERVE_TEST(FCataclysmSaboteurReserveOverclockTest,
 {
 	using namespace CataclysmSaboteurReserveTest;
 	// SIX POINTS: a gadget placed reserves 6 more AT ONCE, where it drained them over 10 seconds, and its attack speed
-	// increases 0.6 above the control's (5% a half Fervour) from that moment. The pool holds what the control's holds.
+	// increases 0.6 above the control's (10% a Fervour) from that moment. The pool holds what the control's holds.
 	FSaboteurReserveWorld Scope;
 	if (!TestNotNull(TEXT("a world"), Scope.World))
 	{

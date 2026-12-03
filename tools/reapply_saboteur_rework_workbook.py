@@ -48,9 +48,9 @@ figure the coordinating session's judgement under the owner's delegation of numb
   5. THE PASSIVE EFFECTS SHEET, `SLICE_B_CELLS`, each row found by its node and its stat or action:
        - Steady Power: `fervour_drain_per_second` 1, scaled by gadgets active, becomes `gadget_extra_reserve` 2, fixed.
        - Overcharge: its `gadget_empowered` row 2 a point at 5% health a Fervour becomes 1 a point at 10%; its two
-         damage rows keep 5% a step and step every 0.5 Fervour, so a whole Fervour pays 10% and a half pays 5%.
+         damage rows 5% for each Fervour become 10%, as the sentence says.
        - Overclock: its `gadget_overclocked` row 2 a point over 10 seconds becomes 1 a point and no seconds; its attack
-         speed row steps every 0.5 Fervour, as Overcharge's.
+         speed row 5% for each Fervour becomes 10%.
        - Rapid Deployment: `gadget_empower_cost_less` 1 a point becomes 0.5.
        - Hot Deploy: scaled by `class_resource_spent_recently` becomes `gadget_reserved_fervour`, at most 5 steps.
        - Reinforced Housing's rows are unchanged: their figure is now a reserve, which the engine holds.
@@ -301,20 +301,20 @@ SLICE_B_CELLS: tuple[SliceBCell, ...] = (
         "Event Value": (5, 10)}),
     SliceBCell(OVERCHARGE, "Stat", "attack_damage", "attack_damage", {
         "Scale": ("gadget_empowered_fervour", "gadget_empowered_fervour"),
-        "Value Per Point": (5, 5),
-        "Scale Step": (1, 0.5)}),
+        "Value Per Point": (5, 10),
+        "Scale Step": (1, 1)}),
     SliceBCell(OVERCHARGE, "Stat", "spell_damage", "spell_damage", {
         "Scale": ("gadget_empowered_fervour", "gadget_empowered_fervour"),
-        "Value Per Point": (5, 5),
-        "Scale Step": (1, 0.5)}),
+        "Value Per Point": (5, 10),
+        "Scale Step": (1, 1)}),
     SliceBCell(OVERCLOCK, "Action", "gadget_overclocked", "gadget_overclocked", {
         "Action Event": ("gadget_placed", "gadget_placed"),
         "Value Per Point": (2, 1),
         "Event Value": (10, None)}),
     SliceBCell(OVERCLOCK, "Stat", "minion_attack_speed", "minion_attack_speed", {
         "Scale": ("gadget_overclock_fervour", "gadget_overclock_fervour"),
-        "Value Per Point": (5, 5),
-        "Scale Step": (1, 0.5)}),
+        "Value Per Point": (5, 10),
+        "Scale Step": (1, 1)}),
     SliceBCell(RAPID_DEPLOYMENT, "Stat", "gadget_empower_cost_less", "gadget_empower_cost_less", {
         "Value Per Point": (1, 0.5)}),
     SliceBCell(HOT_DEPLOY, "Stat", "minion_attack_speed", "minion_attack_speed", {
