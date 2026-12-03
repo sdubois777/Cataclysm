@@ -31,7 +31,10 @@ EXEMPT_FILES = {
 }
 
 # MEASURED 2026-12-02 on feat/saboteur-gadgets-stand-and-reserve: the writes this check finds. A new write moves it.
-WRITES_FOUND = 27
+# 24 SINCE THE SABOTEUR REWORK'S SLICE (b), 2026-12-03, from 27: Overcharge's payment (`ACataclysmMinion::Empower`),
+# Overclock's drain (`ACataclysmMinion::StepGadgetReadings`) and Reinforced Housing's payment
+# (`CataclysmWarTreesW2::TakeFervourExactly`) are reserves now and write nothing to the pool.
+WRITES_FOUND = 24
 
 _WRITE = re.compile(r"\b(ApplyModToAttribute|SetNumericAttributeBase)\(\s*([^,]+?)\s*,", re.S)
 _BODY_OPEN = re.compile(r"^(\t?)\{\r?$", re.M)

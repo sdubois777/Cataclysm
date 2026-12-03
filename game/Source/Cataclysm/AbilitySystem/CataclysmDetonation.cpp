@@ -146,7 +146,7 @@ bool UCataclysmDetonation::Detonate(ACataclysmMinion* Minion, UCataclysmSkillTem
 	UCataclysmSkillTemplate* const Skill = SetOffBy ? SetOffBy : Minion->SummonedBy.Get();
 	const FGameplayTagContainer Tags = Minion->TypeTags;
 	const FVector Where = Minion->GetActorLocation();
-	const float Reserved = Minion->ReservedFervour;
+	const float Reserved = Minion->ReservedFervourInAll();
 	const float RadiusCm = Minion->ExplosionRadiusCm * AreaMultiplierFor(Minion);
 	UCataclysmAbilitySystemComponent* Told =
 		Cast<UCataclysmAbilitySystemComponent>(UCataclysmTargeting::AbilitySystemOf(Summoner));
