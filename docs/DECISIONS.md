@@ -2,6 +2,59 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-03 — A machine's bleed needs a blow that reached health, as a player's does: no bleed through a standing energy shield (#3072)
+
+**Affects:** `CataclysmMinion.cpp` (`ACataclysmMinion::AttackTarget`, the loop that lays each damage over time a
+minion's row taught it), one new test in `CataclysmSkillLevelSourcesTests.cpp`, and the new
+`tools/tests/test_a_machines_bleed_needs_health.py`.
+
+### What changes in play
+
+| What | Before | Now |
+|---|---|---|
+| A Bolt Turret's blow that a creature's energy shield absorbs whole | lays Bleed | lays no Bleed |
+| A Bolt Turret's blow that breaks through the shield and takes health | lays Bleed | unchanged |
+| A Bolt Turret's blow on a creature with no shield | lays Bleed | unchanged |
+| The bleed's figure, its credit and how a second bleed meets the first | table × level factor, credited to Bolt Turret; strongest wins | unchanged |
+
+The Bolt Turret (row `War_Crossbow_Special`, `Effect=Bleed`) is the only machine or summoned minion whose row teaches a
+damage over time today: of the Deployable and Summon rows in `game/Data/WeaponSkills.csv`, the other two that name an
+effect name Cripple, which a minion lays through `LayTheEffectsItsBlowsLay` and not through this loop.
+
+### The rulings, verbatim
+
+- **The project owner, 2026-11-26:** "bleed should be the only ailment that doesn't apply against energy shield".
+- **Issue #3072** asks for a minion's ailment damage over time to pass the same checks as the player's, "keeping the
+  minion's own figure (the table's figure x `LevelFactorOnCreatures`, credited to `SummoningSkillRow`)".
+- **The coordinating session, 2026-12-03,** accepted the plan: share the checks, not `UCataclysmAilments::Apply`; add
+  the ailment check for any ailment tag and name it as unproven; record the judgements below.
+
+### The checks, one by one
+
+A player's blow reaches an ailment through `UCataclysmAilments::RollOnLandedBlow`, then `UCataclysmAilments::Apply`.
+Each check made there, and what a minion's taught damage over time now does:
+
+| Check on the player's path | Minion before | Minion now |
+|---|---|---|
+| `BlowCanCarryABleed(Defender, DealtToHealth)`: a bleed only from a blow that reached health | not asked | asked, for a bleed |
+| `BlowCanCarryAnAilment(Defender, Landed)`: the target has health above nought and the blow landed above nought | not alive, evaded or refused were asked; landed above nought was not | asked, for any ailment |
+| The chance roll and the magnitude (`Application`, the chance cap) | not asked | not asked: a JUDGEMENT. A row's `Effect` is laid on every hit, as its sentence says ("applying bleed on each hit"), not rolled |
+| Lethal Dose's lent critical increases | not asked | not asked: a JUDGEMENT. It applies to a critical strike of an applier holding the node; a minion holds no node |
+| `bScalesWithInstigator` true in `Apply` | false | false: a JUDGEMENT, the issue's own: the minion keeps its own figure, so `Apply` is not called |
+| Strongest wins, and ailment immunity | asked inside `ApplyDamageOverTime` under `Keyword.DoT.Bleed` | unchanged |
+
+**THE ALIVE-AND-LANDED CHECK IS NOT PROVEN BY A TEST.** For a bleed it adds nothing the bleed check does not already
+ask, since a blow that reached health landed above nought. It is there for a later row that teaches a machine a Poison
+or an Ignite; no row does today, so no test can reach it.
+
+A damage over time that is not an ailment (no `UCataclysmAilments::KindWithTag`) is asked neither check, as before.
+
+### Evidence
+
+(filled in from the runs)
+
+---
+
 ## 2026-12-02 — A moving player's minions walk ahead of it toward the cursor, and look for enemies there first
 
 **Affects:** `CataclysmEnemyController.h` and `.cpp` (`LeadPointOf`, `LeadPointFor`, `IsCommanderMovingForTheLead`,
