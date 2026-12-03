@@ -487,13 +487,11 @@ HOOKS = {
                  / "CataclysmHUD.cpp"),
         "jobs": {
             "UCataclysmFloorMap::DropsToMark":
-                "the gear of Legendary rarity and above the map marks, issue #3031",
+                "the drops of Legendary rarity and above the map marks, issue #3031",
         },
-        # What the map is drawn in and with: a colour from its hex, the filter in use and what the character wears.
+        # The colours the map is drawn in, from their hex.
         "questions": {
             "UCataclysmCombatOverlay::ColourFromHex",
-            "UCataclysmGameInstance::ActiveLootFilterIn",
-            "UCataclysmLootFilterRules::ContextOf",
         },
     },
 }

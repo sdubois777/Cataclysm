@@ -7,7 +7,6 @@
 #include "EngineUtils.h"
 #include "Items/CataclysmDropRoll.h"
 #include "Items/CataclysmDroppedItem.h"
-#include "Items/CataclysmLootFilter.h"
 #include "Algo/StableSort.h"
 
 const TCHAR* UCataclysmFloorMap::FloorHex = TEXT("D8D2C4");
@@ -189,19 +188,16 @@ bool UCataclysmFloorMap::ShouldDraw(bool bShown, bool bHasFloor, bool bAFullScre
 	return bShown && bHasFloor && !bAFullScreenIsOpen;
 }
 
-bool UCataclysmFloorMap::MarksDrop(bool bIsGear, bool bIsGem, ECataclysmRarity Rarity, bool bShownByFilter,
-								   bool bCellSeen)
+bool UCataclysmFloorMap::MarksDrop(bool bIsGear, bool bIsGem, ECataclysmRarity Rarity, bool bCellSeen)
 {
-	if (!bCellSeen || (!bShownByFilter && !bMarksWhatTheFilterHides) || !(bIsGear || (bIsGem && bMarksGems)))
+	if (!bCellSeen || !(bIsGear || bIsGem))
 	{
 		return false;
 	}
 	return Rarity >= LowestMarkedRarity;
 }
 
-TArray<FCataclysmFloorMapDrop> UCataclysmFloorMap::DropsToMark(UWorld* World, const ACataclysmDungeonFloor& Floor,
-															   const FCataclysmLootFilter& Filter,
-															   const FCataclysmLootContext& Context)
+TArray<FCataclysmFloorMapDrop> UCataclysmFloorMap::DropsToMark(UWorld* World, const ACataclysmDungeonFloor& Floor)
 {
 	TArray<FCataclysmFloorMapDrop> Marked;
 	if (!World)
@@ -209,26 +205,14 @@ TArray<FCataclysmFloorMapDrop> UCataclysmFloorMap::DropsToMark(UWorld* World, co
 		return Marked;
 	}
 
-	TArray<ACataclysmDroppedItem*> Everything;
-	for (TActorIterator<ACataclysmDroppedItem> It(World); It; ++It)
-	{
-		Everything.Add(*It);
-	}
-
-	// WHAT THE FILTER SHOWS WITH THE REVEAL KEY UP, so holding Alt adds no marker.
-	TArray<ACataclysmDroppedItem*> Shown;
-	TArray<FCataclysmLootVerdict> Verdicts;
-	UCataclysmLootFilterRules::VisibleDrops(Everything, Filter, Context, /*bRevealHidden=*/false,
-											UCataclysmItemModifiers::LoadBaseTable(), Shown, Verdicts);
-
 	const UDataTable* Rarities = UCataclysmDropRoll::LoadGearRarityTable();
 	const FCataclysmFloorPlan& Plan = Floor.GetPlan();
-	for (const ACataclysmDroppedItem* Drop : Everything)
+	for (TActorIterator<ACataclysmDroppedItem> It(World); It; ++It)
 	{
+		const ACataclysmDroppedItem* Drop = *It;
 		const FVector2D CellPosition = Floor.CellPositionOfWorld(Drop->GetActorLocation());
 		const FIntPoint Cell(FMath::RoundToInt(CellPosition.X), FMath::RoundToInt(CellPosition.Y));
-		if (!MarksDrop(!Drop->IsAQuantity(), Drop->IsGem(), Drop->Rarity, Shown.Contains(Drop),
-					   IsSeen(Plan, Floor.SeenCells(), Cell)))
+		if (!MarksDrop(!Drop->IsAQuantity(), Drop->IsGem(), Drop->Rarity, IsSeen(Plan, Floor.SeenCells(), Cell)))
 		{
 			continue;
 		}

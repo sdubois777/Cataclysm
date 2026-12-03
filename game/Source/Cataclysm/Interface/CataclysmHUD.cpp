@@ -586,11 +586,9 @@ void ACataclysmHUD::DrawFloorMap()
 			static_cast<float>(At.Y) - Size * 0.5f, Size, Size);
 	}
 
-	// GEAR OF LEGENDARY RARITY AND ABOVE, issue #3031: a diamond in its rarity's colour, over the floor and the stairs
-	// and under the player, rarest last. Held at the map's edge when it lies beyond it, as the stairs are (R4).
-	for (const FCataclysmFloorMapDrop& Mark : UCataclysmFloorMap::DropsToMark(
-			 GetWorld(), *Floor, UCataclysmGameInstance::ActiveLootFilterIn(this),
-			 UCataclysmLootFilterRules::ContextOf(Body)))
+	// DROPS OF LEGENDARY RARITY AND ABOVE, issue #3031: a diamond in its rarity's colour, over the floor and the stairs
+	// and under the player, rarest last. Held at the map's edge when it lies beyond it, as the stairs are.
+	for (const FCataclysmFloorMapDrop& Mark : UCataclysmFloorMap::DropsToMark(GetWorld(), *Floor))
 	{
 		bool bOnTheEdge = false;
 		FVector2D Diamond[4];

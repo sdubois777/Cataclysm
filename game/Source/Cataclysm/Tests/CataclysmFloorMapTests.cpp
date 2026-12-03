@@ -14,7 +14,6 @@
 #include "Items/CataclysmDropRoll.h"
 #include "Items/CataclysmDroppedItem.h"
 #include "Items/CataclysmItem.h"
-#include "Items/CataclysmLootFilter.h"
 #include "Misc/ScopeExit.h"
 #include "Tests/CataclysmTestWorld.h"
 
@@ -495,58 +494,47 @@ namespace CataclysmFloorMapDropTest
 		}
 		return Rarities;
 	}
-
-	/** A filter whose one rule hides Legendary gear. */
-	static FCataclysmLootFilter HidingLegendary()
-	{
-		FCataclysmLootFilter Filter;
-		Filter.Name = TEXT("Hide Legendary");
-		FCataclysmLootFilterRule& Rule = Filter.Rules.AddDefaulted_GetRef();
-		Rule.Action = ECataclysmLootFilterAction::Hide;
-		Rule.Rarities = {ECataclysmRarity::Legendary};
-		return Filter;
-	}
 }
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(
 	FCataclysmFloorMapMarksLegendaryAndAbove,
-	"Cataclysm.FloorMap.ALegendaryOrRarerPieceIsMarkedAndAMasterfulOneIsNot",
+	"Cataclysm.FloorMap.ALegendaryOrRarerPieceOrGemIsMarkedAndAMasterfulOneIsNot",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
 bool FCataclysmFloorMapMarksLegendaryAndAbove::RunTest(const FString&)
 {
-	// THE RULE, PURE. Gear of Legendary and every rung above it, shown by the filter, in a seen cell, is marked. THE
-	// CONTROLS: Masterful, the rung below; Legendary hidden by the filter; Legendary in an unseen cell; a Legendary gem;
-	// and a crafting material or gold, which are neither gear nor gems.
+	// THE RULE, PURE. Gear and gems of Legendary and every rung above, in a seen cell, are marked. THE CONTROLS:
+	// Masterful, the rung below; Legendary in an unseen cell; and a drop that is neither gear nor gems, a crafting
+	// material or gold, whatever rarity it is handed.
 	using Map = UCataclysmFloorMap;
 	for (const ECataclysmRarity Rung : {ECataclysmRarity::Legendary, ECataclysmRarity::Mythical,
 										ECataclysmRarity::Ascendant, ECataclysmRarity::Cataclysmic})
 	{
 		TestTrue(FString::Printf(TEXT("**%s gear is marked**"), *UEnum::GetValueAsString(Rung)),
-				 Map::MarksDrop(true, false, Rung, true, true));
+				 Map::MarksDrop(true, false, Rung, true));
+		TestTrue(FString::Printf(TEXT("**%s gems are marked**"), *UEnum::GetValueAsString(Rung)),
+				 Map::MarksDrop(false, true, Rung, true));
 	}
 	TestFalse(TEXT("CONTROL: Masterful gear, the rung below, is not"),
-			  Map::MarksDrop(true, false, ECataclysmRarity::Masterful, true, true));
-	TestFalse(TEXT("CONTROL: Legendary gear the filter hides is not"),
-			  Map::MarksDrop(true, false, ECataclysmRarity::Legendary, false, true));
+			  Map::MarksDrop(true, false, ECataclysmRarity::Masterful, true));
+	TestFalse(TEXT("CONTROL: Masterful gems are not"), Map::MarksDrop(false, true, ECataclysmRarity::Masterful, true));
 	TestFalse(TEXT("CONTROL: Legendary gear in a cell not seen is not"),
-			  Map::MarksDrop(true, false, ECataclysmRarity::Legendary, true, false));
-	TestFalse(TEXT("CONTROL: Legendary gems are not"), Map::MarksDrop(false, true, ECataclysmRarity::Legendary, true, true));
+			  Map::MarksDrop(true, false, ECataclysmRarity::Legendary, false));
 	TestFalse(TEXT("CONTROL: a material or gold, neither gear nor gems, is not"),
-			  Map::MarksDrop(false, false, ECataclysmRarity::Cataclysmic, true, true));
+			  Map::MarksDrop(false, false, ECataclysmRarity::Cataclysmic, true));
 	return true;
 }
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(
 	FCataclysmFloorMapMarksTheFloorsDrops,
-	"Cataclysm.FloorMap.TheFloorsLegendaryGearInSeenCellsIsWhatTheMapMarks",
+	"Cataclysm.FloorMap.TheFloorsLegendaryDropsInSeenCellsAreWhatTheMapMarks",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
 bool FCataclysmFloorMapMarksTheFloorsDrops::RunTest(const FString&)
 {
-	// REAL DROPS ON A REAL FLOOR. A Legendary ring in a seen cell is marked, where it lies, in Legendary's colour from
-	// the gear rarity table. THE CONTROLS, in the same world: a Masterful ring in a seen cell, a Mythical ring in the
-	// unseen corner and a Legendary gem in a seen cell are not; and under a filter hiding Legendary, nothing is.
+	// REAL DROPS ON A REAL FLOOR. A Legendary ring and a Legendary gem in seen cells are marked, where they lie, in
+	// Legendary's colour from the gear rarity table. THE CONTROLS, in the same world: a Masterful ring in a seen cell,
+	// a Mythical ring in the unseen corner, a crafting material and a gold pile in seen cells are not.
 	using namespace CataclysmFloorMapDropTest;
 	using Map = UCataclysmFloorMap;
 	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
@@ -569,8 +557,13 @@ bool FCataclysmFloorMapMarksTheFloorsDrops::RunTest(const FString&)
 	ACataclysmDroppedItem* Gem = UCataclysmDropSpawner::PutOnTheFloor(
 		World, Floor->WorldOfCell(FIntPoint(3, 4)), FCataclysmItem(), NAME_None, 0, 0, FName(TEXT("Gem_Of_The_Abyss")),
 		ECataclysmRarity::Legendary, 1);
+	ACataclysmDroppedItem* Material = UCataclysmDropSpawner::PutOnTheFloor(
+		World, Floor->WorldOfCell(FIntPoint(4, 3)), FCataclysmItem(), FName(TEXT("Material_Aetherial_Shard")), 3);
+	ACataclysmDroppedItem* Gold = UCataclysmDropSpawner::PutOnTheFloor(
+		World, Floor->WorldOfCell(FIntPoint(5, 5)), FCataclysmItem(), NAME_None, 0, 100);
 	if (!TestNotNull(TEXT("set-up: the Legendary ring"), Legendary) || !TestNotNull(TEXT("set-up: the Masterful ring"), Masterful)
 		|| !TestNotNull(TEXT("set-up: the Mythical ring"), Unseen) || !TestNotNull(TEXT("set-up: the gem"), Gem)
+		|| !TestNotNull(TEXT("set-up: the material"), Material) || !TestNotNull(TEXT("set-up: the gold"), Gold)
 		|| !TestEqual(TEXT("set-up: the ring is Legendary"), static_cast<int32>(Legendary->Rarity),
 					  static_cast<int32>(ECataclysmRarity::Legendary))
 		|| !TestEqual(TEXT("set-up: the other ring is Masterful"), static_cast<int32>(Masterful->Rarity),
@@ -578,24 +571,32 @@ bool FCataclysmFloorMapMarksTheFloorsDrops::RunTest(const FString&)
 		|| !TestEqual(TEXT("set-up: the corner ring is Mythical"), static_cast<int32>(Unseen->Rarity),
 					  static_cast<int32>(ECataclysmRarity::Mythical))
 		|| !TestTrue(TEXT("set-up: the gem drop is a gem of Legendary rarity"),
-					 Gem->IsGem() && Gem->Rarity == ECataclysmRarity::Legendary))
+					 Gem->IsGem() && Gem->Rarity == ECataclysmRarity::Legendary)
+		|| !TestTrue(TEXT("set-up: the material drop is a material"), Material->IsMaterial())
+		|| !TestTrue(TEXT("set-up: the gold drop is gold"), Gold->IsGold()))
 	{
 		return false;
 	}
 
-	const TArray<FCataclysmFloorMapDrop> Marked =
-		Map::DropsToMark(World, *Floor, UCataclysmLootFilterRules::Everything(), FCataclysmLootContext());
-	if (TestEqual(TEXT("**one drop is marked: the Legendary ring**"), Marked.Num(), 1) && Marked.Num() == 1)
+	const TArray<FCataclysmFloorMapDrop> Marked = Map::DropsToMark(World, *Floor);
+	AddInfo(FString::Printf(TEXT("MARKED: %d drop(s)"), Marked.Num()));
+	if (!TestEqual(TEXT("**two drops are marked: the Legendary ring and the Legendary gem**"), Marked.Num(), 2))
 	{
-		TestEqual(TEXT("**it is the Legendary one**"), static_cast<int32>(Marked[0].Rarity),
-				  static_cast<int32>(ECataclysmRarity::Legendary));
-		CataclysmFloorMapTest::ExpectPoint(*this, TEXT("**where it lies**"), Marked[0].CellPosition, FVector2D(5.0, 4.0), 0.05);
-		TestTrue(TEXT("**in Legendary's colour from the gear rarity table**"),
-				 Marked[0].Colour.Equals(UCataclysmDropSpawner::ColourFor(UCataclysmDropRoll::LoadGearRarityTable(),
-																		  ECataclysmRarity::Legendary)));
+		return true;
 	}
-	TestEqual(TEXT("CONTROL: under a filter hiding Legendary, nothing is marked"),
-			  Map::DropsToMark(World, *Floor, HidingLegendary(), FCataclysmLootContext()).Num(), 0);
+	const FLinearColor LegendaryColour =
+		UCataclysmDropSpawner::ColourFor(UCataclysmDropRoll::LoadGearRarityTable(), ECataclysmRarity::Legendary);
+	bool bRingMarked = false;
+	bool bGemMarked = false;
+	for (const FCataclysmFloorMapDrop& Mark : Marked)
+	{
+		TestEqual(TEXT("**each is Legendary**"), static_cast<int32>(Mark.Rarity), static_cast<int32>(ECataclysmRarity::Legendary));
+		TestTrue(TEXT("**each in Legendary's colour from the gear rarity table**"), Mark.Colour.Equals(LegendaryColour));
+		bRingMarked |= Mark.CellPosition.Equals(FVector2D(5.0, 4.0), 0.05);
+		bGemMarked |= Mark.CellPosition.Equals(FVector2D(3.0, 4.0), 0.05);
+	}
+	TestTrue(TEXT("**the ring is marked where it lies, (5, 4)**"), bRingMarked);
+	TestTrue(TEXT("**the gem is marked where it lies, (3, 4)**"), bGemMarked);
 	return true;
 }
 
@@ -641,8 +642,7 @@ bool FCataclysmFloorMapRarerDropIsDrawnLast::RunTest(const FString&)
 	{
 		return false;
 	}
-	const TArray<ECataclysmRarity> Order = RaritiesOf(UCataclysmFloorMap::DropsToMark(
-		World, *Floor, UCataclysmLootFilterRules::Everything(), FCataclysmLootContext()));
+	const TArray<ECataclysmRarity> Order = RaritiesOf(UCataclysmFloorMap::DropsToMark(World, *Floor));
 	TestTrue(TEXT("**Legendary, then Mythical, then Cataclysmic**"),
 			 Order == TArray<ECataclysmRarity>{ECataclysmRarity::Legendary, ECataclysmRarity::Mythical,
 											   ECataclysmRarity::Cataclysmic});

@@ -11,8 +11,6 @@
 #include "CataclysmFloorMap.generated.h"
 
 struct FCataclysmFloorPlan;
-struct FCataclysmLootContext;
-struct FCataclysmLootFilter;
 class ACataclysmDungeonFloor;
 class UWorld;
 
@@ -78,10 +76,10 @@ struct CATACLYSM_API FCataclysmFloorMapDrop
  *
  * WHAT IS DRAWN. The walkable cells the player has seen, at 40% opacity; the player, at the centre, pointing the way
  * they face; the stairs down once their cell has been seen -- at the map's edge, in their direction, when they lie
- * beyond it; and each piece of gear of Legendary rarity or above lying in a seen cell that the loot filter shows, as a
- * diamond in its rarity's colour, held at the edge the same way (issue #3031, the owner's playtest of 2026-12-02: "It
- * would be nice if legendary and above items shows on the overlay map"). No creatures: the owner chose "No enemies",
- * 2026-11-21.
+ * beyond it; and each drop of Legendary rarity or above, gear or gems, lying in a seen cell, as a diamond in its
+ * rarity's colour, held at the edge the same way. The loot filter is not asked (issue #3031, the owner: "Mark all
+ * legendary and higher on the overlay map. Not just anything your filter doesn't hide."). No creatures: the owner
+ * chose "No enemies", 2026-11-21.
  *
  * WHAT COUNTS AS SEEN. Every cell within `RevealRadiusCells` of the player's cell that a straight line on the grid
  * reaches without crossing a Solid cell. Recorded on `ACataclysmDungeonFloor` and gone with the floor; not saved.
@@ -214,47 +212,31 @@ public:
 	// Valuable drops. Issue #3031
 	// ------------------------------------------------------------------
 
-	/** The least rarity a piece of gear is marked at. The owner's report: "legendary and above". */
+	/** The least rarity a drop is marked at. The owner: "Mark all legendary and higher on the overlay map." */
 	static constexpr ECataclysmRarity LowestMarkedRarity = ECataclysmRarity::Legendary;
 
 	/**
-	 * Whether a gem drop of a marked rarity is marked too. FALSE, A JUDGEMENT (R1, 2026-12-03): the report says "items",
-	 * and a gem is a quantity collected within 15 metres without a click. THE ONE LINE TO CHANGE if the owner wants gems.
+	 * Whether one drop is marked: gear or gems of `LowestMarkedRarity` or above, in a cell the map has seen. THE LOOT
+	 * FILTER IS NOT ASKED, the owner's ruling of 2026-12-03: "Not just anything your filter doesn't hide." A CRAFTING
+	 * MATERIAL AND GOLD ARE NEVER MARKED, because neither has a rarity: a material has a tier from 1 to 5
+	 * (`ACataclysmDroppedItem::MaterialTier`) and gold has an amount. AN UNSEEN CELL IS NEVER MARKED, A JUDGEMENT: the
+	 * stairs follow the same rule, so the map shows nothing of what the player has not seen.
 	 */
-	static constexpr bool bMarksGems = false;
-
-	/**
-	 * Whether a drop the active loot filter hides is marked anyway. FALSE, A JUDGEMENT (R2, 2026-12-03): the filter
-	 * decides, as Path of Exile's filter rules decide its minimap icons, and holding Alt does not add markers. THE ONE
-	 * LINE TO CHANGE if the owner wants every Legendary drop marked whatever the filter says.
-	 */
-	static constexpr bool bMarksWhatTheFilterHides = false;
-
-	/**
-	 * Whether one drop is marked: gear (or a gem, when `bMarksGems`) of `LowestMarkedRarity` or above, that the filter
-	 * shows (or any, when `bMarksWhatTheFilterHides`), in a cell the map has seen. Materials and gold never are. AN
-	 * UNSEEN CELL IS NEVER MARKED, A JUDGEMENT (R3): the stairs follow the same rule, so the map shows nothing of what
-	 * the player has not seen.
-	 */
-	static bool MarksDrop(bool bIsGear, bool bIsGem, ECataclysmRarity Rarity, bool bShownByFilter, bool bCellSeen);
+	static bool MarksDrop(bool bIsGear, bool bIsGem, ECataclysmRarity Rarity, bool bCellSeen);
 
 	/**
 	 * The drops `MarksDrop` marks on this floor, each with where it lies in cell coordinates and its rarity's colour
-	 * from the gear rarity table (never a filter's restyle), COMMONEST FIRST so a rarer marker is drawn over a commoner
-	 * one (R5). Every drop in the world is asked, each frame, the way the name tags are: no list is kept.
-	 *
-	 * THE FILTER IS ASKED WITH THE REVEAL KEY UP (`UCataclysmLootFilterRules::VisibleDrops`, `bRevealHidden` false).
+	 * from the gear rarity table (never a loot filter's restyle), COMMONEST FIRST so a rarer marker is drawn over a
+	 * commoner one. Every drop in the world is asked, each frame, the way the name tags are: no list is kept.
 	 */
-	static TArray<FCataclysmFloorMapDrop> DropsToMark(UWorld* World, const ACataclysmDungeonFloor& Floor,
-															 const FCataclysmLootFilter& Filter,
-															 const FCataclysmLootContext& Context);
+	static TArray<FCataclysmFloorMapDrop> DropsToMark(UWorld* World, const ACataclysmDungeonFloor& Floor);
 
 	/**
 	 * The four corners of a drop's marker, a diamond: above, right of, below and left of `Centre`, each `SizePx / 2`
-	 * from it. A DIAMOND, A JUDGEMENT (R5), so it is not taken for the stairs' square.
+	 * from it. A DIAMOND, A JUDGEMENT, so it is not taken for the stairs' square.
 	 */
 	static void DiamondCorners(const FVector2D& Centre, float SizePx, FVector2D OutCorners[4]);
 
-	/** How large a drop's marker is, in pixels on a screen 1080 high. A judgement (R5). */
+	/** How large a drop's marker is, in pixels on a screen 1080 high. A judgement. */
 	static constexpr float DropMarkerPxAt1080 = 10.0f;
 };
