@@ -6041,12 +6041,21 @@ ACataclysmMinion* UCataclysmDeployableSkill::DeployOne(const FString& InTypeName
 		? Params.Duration
 		: (ACataclysmMinion::TypeIsAGadget(InTypeName) ? 0.0f : ACataclysmMinion::SkillTrapSeconds);
 
+	// A MACHINE THAT STANDS IS PLACED WITH A SECOND, TAKEN AWAY AT ONCE, as `ACataclysmMinion::PlaceSkillGadget` places
+	// its gadget: `ACataclysmMinion::Spawn` refuses a life span of nought, and the engine's `SetLifeSpan(0)` is "never
+	// expires". Until the Saboteur rework's window of 2026-12-03 this passed the nought to `Spawn`, which refused it, so
+	// no Bolt Turret or Ballista was placed at all.
+	const bool bStands = Lifetime <= 0.0f;
 	ACataclysmMinion* Machine = ACataclysmMinion::Spawn(
-		Self, DeployLocation, Lifetime, Params.bBurns, InTypeName,
+		Self, DeployLocation, bStands ? 1.0f : Lifetime, Params.bBurns, InTypeName,
 		Params.MinionHealthPercent);
 
 	if (Machine)
 	{
+		if (bStands)
+		{
+			Machine->SetLifeSpan(0.0f);
+		}
 		Deployed.Add(Machine);
 
 		// THE ROW AND THE LEVEL FACTOR OF THE SKILL THAT PLACED IT, READ NOW, ONCE, as Summon Imp records them on an imp
