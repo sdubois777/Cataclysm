@@ -1298,6 +1298,68 @@ bool FCataclysmPopulationBarredCellsTest::RunTest(const FString& Parameters)
 	return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmPopulationBossRoomTest,
+	"Cataclysm.DungeonEnemies.TheBossStandsInItsRoomAndNothingElseDoes",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmPopulationBossRoomTest::RunTest(const FString& Parameters)
+{
+	using namespace CataclysmPopulationTest;
+
+	// ISSUE #3047. A boss floor's Gatekeeper stands on the boss room's spot, the stairs, and no
+	// other creature is placed in the room or its doorway. THE CONTROL is the same plan populated without the boss rule:
+	// no Gatekeeper, and the room still empty.
+	FCataclysmFloorBrief Boss;
+	Boss.bBossAtTheExit = true;
+	int32 Checked = 0;
+	for (int32 Seed = 1; Seed <= 20; ++Seed)
+	{
+		FCataclysmFloorRequest Request;
+		Request.DungeonSeed = Seed;
+		Request.FloorNumber = 3;
+		Request.Layout = ECataclysmFloorLayout::Halls;
+		Request.bExitAlongTheWalk = true;
+		Request.bBossRoom = true;
+		const FCataclysmFloorPlan Plan = FCataclysmFloorGenerator::Generate(Request);
+		if (!Plan.HasBossRoom())
+		{
+			continue;
+		}
+		++Checked;
+
+		for (const bool bWithTheBoss : {true, false})
+		{
+			const FCataclysmFloorPopulation Population =
+				bWithTheBoss ? FCataclysmFloorPopulator::Populate(Plan, 1.0f, Boss) : FCataclysmFloorPopulator::Populate(Plan, 1.0f);
+			int32 Gatekeepers = 0;
+			int32 OnTheSpot = 0;
+			int32 OthersInTheRoom = 0;
+			for (const FCataclysmEnemyPlacement& Enemy : Population.Enemies)
+			{
+				if (Enemy.Creature == ECataclysmDungeonCreature::Gatekeeper && Enemy.Pack == INDEX_NONE)
+				{
+					++Gatekeepers;
+					OnTheSpot += (Enemy.Cell == Plan.BossSpot) ? 1 : 0;
+				}
+				else if (Plan.IsInBossRoomOrItsWall(Enemy.Cell))
+				{
+					++OthersInTheRoom;
+				}
+			}
+			if (Gatekeepers != (bWithTheBoss ? 1 : 0) || OnTheSpot != Gatekeepers || OthersInTheRoom != 0)
+			{
+				AddError(FString::Printf(TEXT("dungeon %d %s the boss rule: %d Gatekeepers, %d on the boss's spot, %d other "
+											  "creatures in the room or its doorway"),
+										 Seed, bWithTheBoss ? TEXT("with") : TEXT("without"), Gatekeepers, OnTheSpot,
+										 OthersInTheRoom));
+				return false;
+			}
+		}
+	}
+	TestEqual(TEXT("set-up: twenty floors with a boss room were populated"), Checked, 20);
+	return true;
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmPopulationArenaWaveTest,
 	"Cataclysm.DungeonEnemies.AWaveOnAnArenaIsCrowdedAndNothingElseIs",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)

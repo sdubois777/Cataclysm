@@ -806,6 +806,18 @@ public:
 	ACataclysmDungeonFloor* BuildFloor();
 
 	/**
+	 * The request `BuildFloor` hands the generator for this floor, made from `FloorBrief` and the seed given: the
+	 * brief's carved-as floor number and layout, the stairs' place and the boss room. `BuildFloor` takes it with
+	 * `ChooseSeedForThisFloor`; the brief must already be this floor's.
+	 *
+	 * ONE FUNCTION, AND PUBLIC, SO A TEST THAT ASKS THE GENERATOR FOR THE FLOOR THE GAME BUILT ASKS WITH THE GAME'S OWN
+	 * REQUEST. Two tests built theirs by hand from the seed, floor number and layout, and both failed when issues #3036
+	 * and #3047 added the stairs' place and the boss room to the request, in the A+B-1 window of 2026-12-03. A field
+	 * added here reaches them as it reaches the floor.
+	 */
+	FCataclysmFloorRequest FloorRequestFor(int32 DungeonSeedToUse) const;
+
+	/**
 	 * Stands a pawn on the floor where the player arrives.
 	 *
 	 * WHY IT IS NOT A PLAIN `SetActorLocation`. A character is a capsule whose
@@ -3082,6 +3094,20 @@ public:
 	 * between those two sections is closed; a creature with no section is never parted from anything.
 	 */
 	bool FloorGetsSections(const FCataclysmFloorPlan& Plan) const;
+
+	/**
+	 * `FloorGetsSections` asked of the brief alone, before the floor is carved: the same condition with the brief's
+	 * layout in place of the plan's. The floor generator is asked to keep the stairs at the far end of a floor this
+	 * answers yes for, because the section search is built on that. Issue #3036.
+	 */
+	bool FloorWantsSections() const;
+
+	/**
+	 * Whether the dungeon carries a row that works only on a Halls floor: gated shortcuts (Warzone Control Points,
+	 * Soul Chains, The Labrynth) or sections (Lightforged Walls, Fragmented Reality). Such a dungeon is never carved
+	 * as caverns. Issue #3036.
+	 */
+	static bool ModifiersNeedHalls(const TArray<FName>& Modifiers);
 	const FCataclysmFloorSections& FloorSectionsNow() const { return FloorSections; }
 	bool SectionBarrierIsClosed(int32 Barrier) const
 	{
@@ -3104,8 +3130,14 @@ public:
 	bool AClosedBarrierStandsBetween(const ACataclysmEnemyCharacter* One, const ACataclysmEnemyCharacter* Other) const;
 
 	/**
-	 * The floor's plan with the cells of every section barrier still closed made walkable: the floor as it is on the
-	 * same seed without sections. A copy; the floor's own plan is not changed. Issues #1820 and #41. Ruled 2026-10-08.
+	 * The floor's plan with the cells of every section barrier still closed made walkable: the whole floor as the
+	 * generator gave it, before any barrier closed. A copy; the floor's own plan is not changed. Issues #1820 and #41.
+	 * Ruled 2026-10-08.
+	 *
+	 * NOT "THE FLOOR AS IT IS ON THE SAME SEED WITHOUT SECTIONS", which this said until the A+B-1 window of 2026-12-03.
+	 * Since issue #3036 a floor that will be divided into sections keeps its stairs at the far end and the same seed
+	 * without them puts the stairs partway along (`FloorRequestFor`), so the two are different floors. What this is for
+	 * is unchanged: an answer for the whole floor rather than for its open sections alone.
 	 *
 	 * `FloorPopulationNow` IS THE ONE WAY THIS GAME MODE ASKS THE POPULATOR ANYTHING. The populator places only where
 	 * the entrance can be walked from, so asked about the plan as it stands on a floor with a sealed section it would
@@ -4073,8 +4105,9 @@ private:
 	/**
 	 * The rung the floor's population pass puts a placement on: `CataclysmBossRung` for the Gatekeeper on
 	 * `IsTheCataclysmBossFloor`, which is the one boss the population places (`FCataclysmFloorPopulator` places a
-	 * Gatekeeper only at the exit, and at most one), and `UCataclysmEnemyRarity::RollTheRarity` for every other,
-	 * which draws as before. Issue #1324 slice 6d.
+	 * Gatekeeper only at the exit, and at most one); the Boss rung for the Gatekeeper on a lair's last floor and, since
+	 * issue #3047, on every floor whose brief puts a boss at the exit, unless `GatekeeperRarityStep` was set by hand;
+	 * and `UCataclysmEnemyRarity::RollTheRarity` for every other, which draws as before. Issue #1324 slice 6d.
 	 */
 	int32 PopulationRungFor(const FCataclysmEnemyPlacement& Placement) const;
 
@@ -4089,6 +4122,16 @@ private:
 	 * itself needs no notice -- `CataclysmBossNow` reads the creature -- so it opens without one.
 	 */
 	void NoteDeathForTheCataclysmBoss(const struct FCataclysmDeathNotice& Notice);
+
+	/**
+	 * A placed Boss died: its guaranteed items go on the floor where it fell
+	 * (`UCataclysmDropSpawner::SpawnTheBossesGuaranteedDropsFor`), with the dungeon's floor count and whether this is
+	 * its last floor. Any death, whoever dealt it; none for a creature that pays nothing for its death. Issue #3047.
+	 */
+	void NoteDeathForTheFloorBoss(const struct FCataclysmDeathNotice& Notice);
+
+	/** Mixed into the floor plan's seed for the stream a floor boss's guaranteed items are rolled on. Issue #3047. */
+	static constexpr int32 FloorBossDropsSalt = 0x626F7373;
 
 	/** Records `Boss` as the boss of a Rift's last floor, the one `RiftBossNow` answers. Issue #51 slice B1. */
 	void NoteTheRiftBoss(ACataclysmEnemyCharacter* Boss);
@@ -6457,6 +6500,13 @@ private:
 	 */
 	TWeakObjectPtr<ACataclysmEnemyCharacter> CataclysmBoss;
 	bool bCataclysmBossPlaced = false;
+
+	/**
+	 * The floor's placed Boss, the Gatekeeper on a floor whose brief puts a boss at the exit, while it has not been paid
+	 * for: its guaranteed items are dropped when it dies (`NoteDeathForTheFloorBoss`). Not the Cataclysm Boss, which has
+	 * its own piece. Forgotten with the Cataclysm Boss when a floor is populated or left. Issue #3047.
+	 */
+	TWeakObjectPtr<ACataclysmEnemyCharacter> FloorBoss;
 
 	/**
 	 * A Rift's altars on this floor, in the order they were placed, which a rebuilt floor repeats: a save names a

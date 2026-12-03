@@ -18,13 +18,12 @@ class UDataTable;
  * were therefore almost never seen in play. Issue #508.
  *
  * THE WEIGHTS WERE NOT INVENTED HERE AND THEY WERE NOT MISSING. Issue #508 was
- * filed saying the spawn weights "do not exist anywhere". They already did, in
- * two places that agree: `scoring.DUNGEON_SCORE_MIX` in
- * `sim/cataclysm_sim/scoring.py`, and the Dungeon Score Formula section of
- * `docs/Cataclysm_GDD_v2.md`, which states all five and says outright "The five
- * weights are how common each rarity is, and they sum to 1." What was missing
- * was any way for the engine to read them. That is now the SpawnWeight column on
- * `game/Data/EnemyRarities.csv`, generated from the model.
+ * filed saying the spawn weights "do not exist anywhere". They already did, as
+ * `scoring.DUNGEON_SCORE_MIX` in `sim/cataclysm_sim/scoring.py`; what was missing
+ * was any way for the engine to read them. That is the SpawnWeight column on
+ * `game/Data/EnemyRarities.csv`, generated from the model. SINCE ISSUE #3047
+ * (2026-12-02) THEY ARE THEIR OWN TABLE, `enemy_stats.SPAWN_WEIGHTS`: a Boss is
+ * placed at a floor's exit and never rolled, and the score keeps its mix.
  *
  * A STATIC OVER A TABLE AND A STREAM, so it can be tested. The automation test
  * command in `tools/unreal_build.py` passes -nullrhi and spawning an actor needs
@@ -32,7 +31,7 @@ class UDataTable;
  * playing. This takes a table and a random stream and answers a number.
  *
  * ONE ENEMY AT A TIME, INDEPENDENTLY. Each creature draws its own rarity from
- * the five weights rather than a floor being given an exact count of each. That
+ * the spawn weights rather than a floor being given an exact count of each. That
  * is what "how common each rarity is" means and it is the simplest thing that
  * matches the sentence. Diablo II does it the other way: its `Levels.txt` gives
  * each area a `MonUMin` and `MonUMax`, "Minimum - Maximum Unique and Champion
