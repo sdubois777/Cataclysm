@@ -2,6 +2,38 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-03 — The sandbox level is no longer cooked into the packaged game; it stays in the repository for the editor
+
+**Affects:** `game/Config/DefaultGame.ini` (`+MapsToCook`), `CataclysmCharacterSelectWidget.h` (the unused
+`SandboxMap` constant is removed), one control in `CataclysmCharacterSelectTests.cpp`, `tools/tests/test_package_game.py`,
+`game/README.md`.
+
+### What changes
+
+| What | Before | Now |
+|---|---|---|
+| `L_Sandbox` in the packaged game | cooked | not cooked |
+| `game/Content/Maps/L_Sandbox.umap` in the repository, opened by hand in the editor | yes | unchanged |
+| A map on disk that is not in `MapsToCook` | fails `test_every_map_the_game_opens_is_cooked` | still fails, except `L_Sandbox`, which the test names as the one map deliberately left out |
+| Game code naming `/Game/Maps/L_Sandbox` | `UCataclysmCharacterSelectWidget::SandboxMap`, no longer opened anywhere | none; `test_every_path_the_game_loads_by_text_is_cooked` fails if one returns |
+
+### The rulings, verbatim
+
+- **The project owner, 2026-12-03,** through the coordinating session: the sandbox level can be removed from the
+  packaged game.
+- **The coordinating session, 2026-12-03:** keep `L_Sandbox.umap` in the repository, because the editor still opens it
+  by hand; remove it from the cook only; delete the unused `SandboxMap` constant; and make the guard name `L_Sandbox`
+  as the one map deliberately left out, so any other uncooked map still fails.
+
+### Why nothing a packaged game reaches opens it
+
+Character select stopped offering the sandbox in #2733 slice 2. A run saved in the sandbox continues in the capital
+(`UCataclysmCharacterSelectWidget::MapToContinue`, checked by
+`Cataclysm.CharacterSelect.ContinueOpensTheLevelTheRunNeeds`). Issue #3069 found no other opener, and
+`tools/tests/test_the_capital_level_is_generated_and_play_opens_the_front_end.py` fails if game code opens it.
+
+---
+
 ## 2026-12-03 — A floor rule's blow carries nothing of the character it is dealt in the name of: every one starts from one helper that states eight exclusions, which also stops Holy Repercussions and the player's retaliation answering each other until the game crashes (#3048)
 
 **Affects:** `UCataclysmDungeonModifierEffects::ARulesBlow` (new, `CataclysmDungeonModifierEffects.h` and `.cpp`);

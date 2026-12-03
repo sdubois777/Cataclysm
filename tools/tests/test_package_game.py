@@ -432,13 +432,30 @@ def test_every_path_the_game_loads_by_text_is_cooked():
         f"  {path}  ({', '.join(where)})" for path, where in sorted(uncovered.items()))
 
 
+# THE ONE MAP ON DISK DELIBERATELY LEFT OUT OF THE COOK. The project owner, 2026-12-03: the sandbox level can be
+# removed from the packaged game. It stays in the repository because the editor still opens it by hand; nothing a
+# packaged game reaches opens it (character select stopped offering it in #2733 slice 2), and
+# `test_every_path_the_game_loads_by_text_is_cooked` fails if game code names its path again. Any OTHER map on
+# disk that is not cooked still fails the test below.
+LEFT_OUT_OF_THE_COOK = frozenset({"/Game/Maps/L_Sandbox"})
+
+
 def test_every_map_the_game_opens_is_cooked():
     settings = package_game.read_settings(GAME_DIR)
     engine_ini = (GAME_DIR / "Config" / "DefaultEngine.ini").read_text(encoding="utf-8")
     default_map = re.search(r"^GameDefaultMap=(\S+)", engine_ini, re.M).group(1)
     assert package_game.package_of(default_map) in settings.maps
     on_disk = {"/Game/Maps/" + path.stem for path in (GAME_DIR / "Content" / "Maps").glob("*.umap")}
-    assert on_disk <= set(settings.maps), "a map in game/Content/Maps is not in MapsToCook"
+    assert on_disk - LEFT_OUT_OF_THE_COOK <= set(settings.maps), "a map in game/Content/Maps is not in MapsToCook"
+
+
+def test_the_map_left_out_of_the_cook_is_on_disk_and_not_cooked():
+    """The exemption above names a real map, and the ruling holds: the sandbox is in the repository and not in
+    MapsToCook. A map removed from disk, or put back in the cook, makes the exemption stale and fails here."""
+    settings = package_game.read_settings(GAME_DIR)
+    on_disk = {"/Game/Maps/" + path.stem for path in (GAME_DIR / "Content" / "Maps").glob("*.umap")}
+    assert LEFT_OUT_OF_THE_COOK <= on_disk, "a map left out of the cook is no longer in game/Content/Maps"
+    assert not LEFT_OUT_OF_THE_COOK & set(settings.maps), "a map ruled out of the cook is in MapsToCook again"
 
 
 def test_the_editor_module_is_not_in_the_game_target():
