@@ -55,6 +55,14 @@ for a tick, an evaded blow, a death's consequence, an immune refusal and a blow 
   lost with 100% penetration as with none, against 2,000 armour; the control is the delivery the copy carried before.
 - `Cataclysm.DungeonModifierEffects.AShellAFeatherAndAHellfireExplosionProvokeNoRetaliation` (T4): the control in each
   world is a creature's blow on the same player, read after the hazard.
+
+  **T4 differs from the accepted plan**, and the coordinating session accepted the change on 2026-12-03. The plan
+  stood a creature carrying Thorns of Glass beside the player. That cannot see a returned blow: Thorns of Glass answers
+  blows its own wearer takes, and a blow the player returns onto the floor's hazard source is announced nowhere,
+  because the hazard source has no attribute sets. T4 instead gives the player retaliation with a 30 m radius and
+  stands a creature 2 m away, so every blow the player returns is also dealt to that creature and announced there. The
+  control is read after the hazard, so beats that put the player's retaliation back to nothing would fail the control
+  and not pass the line that says nothing was returned.
 - `tools/tests/test_a_floor_rules_blow_goes_through_its_helper.py`: P1, the 19 and the 1 start from the helper, every
   damage call in the game mode passes a declared delivery, and no other file declares a delivery beside a floor rule's
   hazard source or row key; P2, the helper sets all eight. Its self-tests show a bare declaration, the helper named only
