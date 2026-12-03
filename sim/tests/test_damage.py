@@ -210,6 +210,50 @@ def test_a_shield_larger_than_the_hit_stops_all_of_it():
     assert r.absorbed_by_shield == pytest.approx(1000.0)
 
 
+# --------------------------------------------------------------------------
+# hits_to_kill keeps every field of the defender it is given. Issue #3065.
+# It used to rebuild the defender for each hit from a list of eight fields and
+# dropped the rest, so these counted the defender as if it lacked them.
+# --------------------------------------------------------------------------
+
+
+def test_hits_to_kill_counts_more_damage_reduction():
+    """Half the damage taken, so twice the hits: 1,000 health, 100 a hit."""
+    halved = dm.Defender(health=1000.0, damage_reduction_more=(50.0,))
+    assert dm.hits_to_kill(hit(damage=100.0), dm.Defender(health=1000.0)) == 10.0
+    assert dm.hits_to_kill(hit(damage=100.0), halved) == 20.0
+
+
+def test_hits_to_kill_counts_a_shield_that_absorbs_damage_over_time():
+    """500 shield taken first, then 1,000 health, at 100 a tick: 15 ticks.
+    Without the enchantment the tick ignores the shield: 10."""
+    tick = hit(damage=100.0, is_damage_over_time=True)
+    absorbing = dm.Defender(health=1000.0, energy_shield=500.0,
+                            shield_absorbs_damage_over_time=True)
+    ignored = dm.Defender(health=1000.0, energy_shield=500.0)
+    assert dm.hits_to_kill(tick, absorbing) == 15.0
+    assert dm.hits_to_kill(tick, ignored) == 10.0
+
+
+def test_hits_to_kill_spends_mana_that_absorbs_damage_over_time_once():
+    """300 mana taken first, then 1,000 health, at 100 a tick: 13 ticks.
+    Mana is a pool spent once, as the shield is, not a fresh 300 every tick,
+    which would make the defender never die (infinity)."""
+    tick = hit(damage=100.0, is_damage_over_time=True)
+    d = dm.Defender(health=1000.0, mana=300.0, mana_absorbs_damage_over_time=True)
+    assert dm.hits_to_kill(tick, d) == 13.0
+
+
+def test_hits_to_kill_spends_mana_and_then_the_absorbing_shield():
+    """Mana before the shield, as `resolve` orders them: 200 mana, 300 shield,
+    then 1,000 health, at 100 a tick: 15 ticks."""
+    tick = hit(damage=100.0, is_damage_over_time=True)
+    d = dm.Defender(health=1000.0, mana=200.0, energy_shield=300.0,
+                    mana_absorbs_damage_over_time=True,
+                    shield_absorbs_damage_over_time=True)
+    assert dm.hits_to_kill(tick, d) == 15.0
+
+
 def test_hits_to_kill_depletes_the_shield_instead_of_reusing_it():
     """A shield is spent once. Dividing the combined pool by one hit's damage
     treats it as absorbing its whole value again on every hit, which made the

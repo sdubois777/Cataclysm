@@ -30,7 +30,7 @@ separate problems and the second one is not blocked by this.
 from __future__ import annotations
 
 import random
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 
 # --------------------------------------------------------------------------
 # Armor
@@ -919,27 +919,37 @@ def hits_to_kill(attacker: Attacker, defender: Defender,
     the answer is 2. The shield state below is still tracked hit by hit, because
     a shield genuinely is spent once and that is the whole reason this function
     is a loop rather than a division.
+
+    EVERY OTHER FIELD OF THE DEFENDER IS KEPT, by `dataclasses.replace`. Until
+    issue #3065 each hit's state was rebuilt from a list of eight fields, which
+    dropped "more" damage reduction, mana, a shield that absorbs damage over
+    time and the rest, so a defender was counted as if it lacked them.
+
+    MANA IS SPENT ONCE, AS THE SHIELD IS, for a defender whose mana absorbs
+    damage over time: a fresh pool every tick would never let it die. That is a
+    judgement of this function's, made with #3065; `resolve` reports one hit and
+    has no pool to spend.
     """
     shield = defender.energy_shield
+    mana = defender.mana
     health = defender.health
     for hit in range(1, max_hits + 1):
-        state = Defender(
-            health=defender.health, energy_shield=shield, armor=defender.armor,
-            evasion=defender.evasion, block_chance=defender.block_chance,
-            damage_reduction=defender.damage_reduction,
-            resistances=defender.resistances, tier=defender.tier)
+        state = replace(defender, energy_shield=shield, mana=mana)
         taken = average_damage_taken(attacker, state)
         # Work out how much of the shield that average hit consumed.
         blocked = resolve(attacker, state, force_evade=False, force_block=True)
         unblocked = resolve(attacker, state, force_evade=False, force_block=False)
         bc = min(100.0, defender.block_chance) / 100.0
         absorbed = bc * blocked.absorbed_by_shield + (1 - bc) * unblocked.absorbed_by_shield
+        spent = bc * blocked.absorbed_by_mana + (1 - bc) * unblocked.absorbed_by_mana
         if not attacker.is_area and not attacker.is_damage_over_time:
             absorbed *= 1.0 - min(100.0, defender.evasion) / 100.0
+            spent *= 1.0 - min(100.0, defender.evasion) / 100.0
 
-        if taken <= 0 and absorbed <= 0:
+        if taken <= 0 and absorbed <= 0 and spent <= 0:
             return float("inf")
         shield = max(0.0, shield - absorbed)
+        mana = max(0.0, mana - spent)
         health -= taken
         if health <= 0:
             return float(hit)
