@@ -1688,6 +1688,12 @@ def test_leech_spores_leaves_a_cloud_only_for_the_players_kills():
 
     THE COMPARISON, NOT THE NAME. Comment lines are dropped before searching,
     because the comment above the check names the killer in prose.
+
+    "THE PLAYER'S KILLS" INCLUDE THOSE OF ANYTHING THE PLAYER OWNS since the
+    project owner's ruling of 2026-12-03, "All ten count": the check is
+    `!UCataclysmTeams::IsOwnedBy(Notice.Killer, Player)`, which refuses a death
+    whose killer does not lead up to the player. Until then it was
+    `Notice.Killer != Player`.
     """
     source = (REPO_ROOT / "game" / "Source" / "Cataclysm" / "Dungeon"
               / "CataclysmDungeonGameMode.cpp").read_text(encoding="utf-8")
@@ -1695,12 +1701,14 @@ def test_leech_spores_leaves_a_cloud_only_for_the_players_kills():
     code = "\n".join(line for line in body.splitlines()
                      if not line.lstrip().startswith("//"))
 
-    assert re.search(r"Notice\.Killer\s*!=\s*Player\b", code), (
-        "NoteDeathForLeechSpores no longer refuses a death the player did not "
-        "cause. Pestilence_Leech_Spores says \"When you kill an enemy\", and the "
-        "Mortal Decay entry in docs/DECISIONS.md records that a row naming the "
-        "killer counts only the player's kills. Without the check a creature "
-        "killed by anything else leaves a cloud.")
+    assert re.search(r"!\s*UCataclysmTeams::IsOwnedBy\(\s*Notice\.Killer\s*,\s*Player\s*\)", code), (
+        "NoteDeathForLeechSpores no longer refuses a death the player, or "
+        "something the player owns, did not cause. Pestilence_Leech_Spores says "
+        "\"When you kill an enemy\", and the Mortal Decay entry in "
+        "docs/DECISIONS.md records that a row naming the killer counts only the "
+        "player's kills; the entry of 2026-12-03 counts the kills of the "
+        "player's minions, traps and gadgets as the player's. Without the check "
+        "a creature killed by anything else leaves a cloud.")
 
 
 def test_leech_spores_drains_rather_than_dealing_a_blow():
