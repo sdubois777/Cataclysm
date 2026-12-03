@@ -1977,19 +1977,18 @@ struct FCataclysmEnemyRarityRow : public FTableRowBase
 	/**
 	 * How common this rarity is among the enemies on one dungeon floor.
 	 *
-	 * A SHARE OF A FLOOR'S POPULATION, NOT AN INDEPENDENT CHANCE. The five that
-	 * spawn sum to exactly 1. The Dungeon Score Formula section of
-	 * `docs/Cataclysm_GDD_v2.md` states them and says outright what they are:
-	 * "The five weights are how common each rarity is, and they sum to 1."
+	 * A SHARE OF A FLOOR'S POPULATION, NOT AN INDEPENDENT CHANCE. The four that
+	 * spawn sum to exactly 1: Common 0.59, Elite 0.2, Legendary 0.15, Herald 0.06.
 	 *
-	 * CATACLYSM BOSS IS 0 AND IS NOT ROLLED. The same section says it "does not
-	 * appear on an ordinary floor". It is placed, one at the end of a Cataclysm
-	 * dungeon, so a weight for it would be a chance of meeting a second one.
+	 * BOSS AND CATACLYSM BOSS ARE 0 AND ARE NOT ROLLED. Each is placed: a Boss at
+	 * the exit of a floor that has one (issue #3047, ruled 2026-12-02), a
+	 * Cataclysm Boss at the end of a Cataclysm dungeon.
 	 *
-	 * THE SAME FIVE NUMBERS THE DUNGEON SCORE USES, and deliberately. A floor's
-	 * score is that floor's rarity spread collapsed by how common each rarity
-	 * is, so a second set of shares would let the difficulty a dungeon is priced
-	 * at drift from the difficulty it actually presents. Issue #508.
+	 * NOT THE DUNGEON SCORE'S WEIGHTS SINCE ISSUE #3047, though they keep the
+	 * same danger: the Boss rung's 0.01 went to Herald and 0.01 came from Common,
+	 * so a rolled creature's average rarity weight is unchanged. The score keeps
+	 * the upstream mix (`UCataclysmEnemyScore::DungeonScoreWeightForStep`). From
+	 * issue #508 until then the two were one set of numbers.
 	 */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Enemy Rarity")
 	float SpawnWeight = 0.0f;

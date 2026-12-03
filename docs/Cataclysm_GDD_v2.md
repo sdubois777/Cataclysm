@@ -3190,7 +3190,7 @@ So an Extremely Rare material is one material drop in 341, and since five materi
 
   
 
-**A kill can give nothing whatever the enemy was**, including a Cataclysm Boss, because a Poisson draw reaches zero at every mean. At a Boss's rate of 5 that happens about seven kills in a thousand. Whether a boss should be guaranteed at least one item is not decided.
+**A kill can give nothing whatever the enemy was**, including a Cataclysm Boss, because a Poisson draw reaches zero at every mean. The ordinary drop of a Boss can still be nothing; **since 2026-12-02 a placed Boss also drops guaranteed items beside it** (issue #3047, below the Cataclysm Boss's piece), so a hard fight never pays nothing.
 
   
 
@@ -3328,6 +3328,20 @@ Everyday, Quality, Superb and Masterful keep their chances: no tier's cap is bel
 | 2 | Mythical |
 | 3 | Ascendant |
 | 4 to 8 | Cataclysmic |
+
+**A PLACED BOSS ALWAYS DROPS GUARANTEED ITEMS, beside its ordinary drops, and more the deeper its dungeon.** Ruled by the project owner on 2026-12-02 (issue #3047), verbatim "Yes, as proposed (Rec.)", after "Nobody likes doing a hard fight and getting nothing for it." The Boss at the exit of a dungeon's last floor drops 2 + floor(floors / 10) items, 1 + floor(floors / 20) of them at the tier's best droppable rarity and the rest one rung below it. The Boss at the exit of an Elite floor that is not the last drops 1 item, one rung below the best. Each is exactly its rarity, gear only, and neither loot quantity nor the Power Score gap changes how many. Depth is the reward axis, so a deeper dungeon's last boss pays more:
+
+| Floors in the dungeon | Guaranteed items | Of them at the tier's best |
+| :-: | :-: | :-: |
+| 5 to 9 | 2 | 1 |
+| 10 to 19 | 3 | 1 |
+| 20 to 29 | 4 | 2 |
+| 30 to 39 | 5 | 2 |
+| 40 to 49 | 6 | 3 |
+| 50 to 59 | 7 | 3 |
+| 60 to 69 | 8 | 4 |
+
+The Cataclysm Boss takes its one piece above and not these as well: a judgement, recorded in `docs/DECISIONS.md` (2026-12-02, #3047). A lair's Cursed Abomination and a Rift's last boss stand at a boss floor's exit and do take them. `loot.guaranteed_boss_drops` is the model's copy.
 
 **Why the unpenalised reach is one above the tier rather than level with it.** The same reason the affix tier column gives: with it sitting exactly on the tier, the best thing a dungeon produces at full weight is something the player can already make, so the only reason to run one is quantity. The eighth rarity and the eighth tier both being the last means tiers 7 and 8 are unpenalised the whole way up, exactly as affix tiers 6, 7 and 8 all reach T7.
 
@@ -4119,7 +4133,7 @@ Gear has sockets that accept gems. Gems provide stat bonuses and have the same r
   - **Gems stack**, one stack per gem and rarity, in the inventory and the stash, for the reason crafting materials stack.
   - **Two gems of one kind and rarity combine into one of the next rarity**, with no day and no residue, as two upgrade stones combine, for the gold a stone combine of the same rung costs: 50 gold for two Everyday gems, doubled for each rarity above (issue #2830). There is no limit by difficulty tier (the owner, 2026-11-21: "I don't think I want to cap what players can level their stuff to").
   - **A gem in a potion slot gives its stat for the 3 seconds the potion's heal runs.** That is a judgement, to be looked at again before it is built.
-  - **How often gems drop is measured in the simulation, and falls with the difficulty tier.** A kill drops gems on a roll of its own, at the Enemy Drops sheet's Gem Drops column: 0.0136 gems for every gear drop at tier 8 (0.0068 of the gear column before it halved), the least that lets a full clear of tier 8's dungeons fill tier 8's reference character, rounded up (`sim/analyse_gem_drops.py`). **Each tier below 8 drops three quarters of the tier above's gems**: 13%, 18%, 24%, 32%, 42%, 56%, 75% and 100% of tier 8's rate at tiers 1 to 8, so tier 1 drops about one gem an Outpost dungeon and five or six in an average 50-floor dungeon. The project owner ruled on 2026-11-24 (issue #2853), choosing "Milder: tier 1 gets 1/8 (Recommended)": the rate scales by tier, less steeply than halving per tier, tier 1 getting about an eighth and tier 8 keeping its rate. Until then every tier dropped tier 8's rate, and a fresh character held seven gems after one Outpost dungeon, more than tier 1's whole reference character. Three quarters a step is a judgement: one plain step at every tier, and every tier still drops more than a full clear of it needs to fill its reference character, from 1.01 times at tier 8 to 41 times at tier 1.
+  - **How often gems drop is measured in the simulation, and falls with the difficulty tier.** A kill drops gems on a roll of its own, at the Enemy Drops sheet's Gem Drops column: 0.0140 gems for every gear drop at tier 8, the least that lets a full clear of tier 8's dungeons fill tier 8's reference character, rounded up (`sim/analyse_gem_drops.py`). It was 0.0136 from 2026-11-24 (0.0068 of the gear column before it halved) until 2026-12-02, when Boss-rung creatures stopped being rolled (issue #3047) and the need rose to 0.013917; the coordinating session ruled the rule applied again. **Each tier below 8 drops three quarters of the tier above's gems**: 13%, 18%, 24%, 32%, 42%, 56%, 75% and 100% of tier 8's rate at tiers 1 to 8, so tier 1 drops about one gem an Outpost dungeon and five or six in an average 50-floor dungeon. The project owner ruled on 2026-11-24 (issue #2853), choosing "Milder: tier 1 gets 1/8 (Recommended)": the rate scales by tier, less steeply than halving per tier, tier 1 getting about an eighth and tier 8 keeping its rate. Until then every tier dropped tier 8's rate, and a fresh character held seven gems after one Outpost dungeon, more than tier 1's whole reference character. Three quarters a step is a judgement: one plain step at every tier, and every tier still drops more than a full clear of it needs to fill its reference character, from 1.01 times at tier 8 to 41 times at tier 1.
 
   
 
@@ -4454,11 +4468,15 @@ A floor is **one level of the dungeon**: a single connected space with one entra
 
   - **Halls** — large rectangular rooms joined by corridors two cells wide.
   - **Caverns** — rounded chambers with no straight walls.
-  - **Arena** — one open space. This is what a Horde dungeon is carved as, and what a boss floor uses. A Horde dungeon carves one of these and fights all of its waves in it; see **Horde Dungeons** below.
+  - **Arena** — one open space. This is what a Horde dungeon is carved as, and nothing else is (a boss floor has a boss room instead; see below). A Horde dungeon carves one of these and fights all of its waves in it; see **Horde Dungeons** below.
 
   
 
-Which family each Cataclysm uses still has to be chosen. That there is a choice to make is settled.
+**One dungeon in three is carved as Caverns, and the rest as Halls**, every floor of a dungeon alike, which one drawn from the dungeon's seed; a Horde dungeon is an Arena. A dungeon that carries a row working only on Halls (Warzone Control Points, Soul Chains, The Labrynth, Lightforged Walls, Fragmented Reality) stays Halls. Which family each Cataclysm uses can still be chosen later. The owner, 2026-12-02, verbatim: "we need to make the floors actually procedurally generated. Right now they seem mostly the same and I can basically tell where the exit is going to be when I load in"; the coordinating session ruled Caverns for one dungeon in three the same day. Issue [#3036](https://github.com/sdubois777/Cataclysm/issues/3036).
+
+**The player arrives in a random room, and the stairs are partway along the floor.** The stairs stand on a random cell between 50% and 80% of the longest walk from where the player arrived. Until 2026-12-02 the two were the ends of the floor's longest walk, found from the grid's top-left, so the stairs were in the same quarter of the grid on most floors (71% of 400 Halls floors, measured in a Python copy of the generator) and the walk to them was the whole floor; partway along, no quarter holds them more than another and the walk is about half. A floor divided into sections keeps the far end, because sections are built on it. The owner, the same day: "100+ floors of walking from one corner to the opposite one isn't fun." Issue #3036.
+
+**Every floor with a boss has a boss room holding the boss and the stairs.** The owner, 2026-12-02, verbatim: "for Elite dungeons and normal dungeons anytime there's a boss, it should have it's own "Boss Room" with the stairs." It is a walled square of 10 to 12 cells (40 to 48 metres) with one doorway three cells wide, facing the way the player comes; the stairs stand against its far wall and the boss stands on them, as a floor's boss stood before; no other creature is placed in it, and nothing carved later (a gated shortcut) opens a second way in or closes the doorway (a section line). An Elite dungeon has one on every floor and every other dungeon on its last; a Horde dungeon has none. The size and the doorway were ruled by the coordinating session on 2026-12-02 as its judgement. Issue [#3047](https://github.com/sdubois777/Cataclysm/issues/3047).
 
   
 
@@ -4803,17 +4821,21 @@ Dungeon Score = round( (Common × 0.6) + (Elite × 0.2) + (Legendary × 0.15) + 
 
   
 
-**The five weights are how common each rarity is, and they sum to 1.** Cataclysm Boss is absent because it does not appear on an ordinary floor.
+**The five weights price a floor by how common each rarity was when the model was written, and they sum to 1.** Cataclysm Boss is absent because it does not appear on an ordinary floor. Since 2026-12-02 what spawns is drawn from its own weights, which keep the same danger (below).
 
 
 
-**The same five weights decide what actually spawns.** They are not only a way
-of collapsing a floor into one number: each enemy the game places draws its
-rarity from them, so the difficulty a dungeon is priced at and the difficulty it
-presents come from one table rather than two that could drift apart. They reach
-the engine as the SpawnWeight column of `game/Data/EnemyRarities.csv`, generated
-from the model, and `UCataclysmEnemyRarity::RollRarityStep` is what draws.
-Decided on 2026-08-19, issue #508.
+**What actually spawns is drawn from its own weights, and they keep the score's danger.** Each enemy the game
+places draws its rarity from Common 0.59, Elite 0.2, Legendary 0.15, Herald 0.06, Boss 0 and Cataclysm Boss 0: a Boss
+is never rolled but placed, at the exit of a floor that has one, as a Cataclysm Boss is placed at the end of a
+Cataclysm dungeon. The owner, 2026-12-02, verbatim: "Bosses should only appear at the end of every dungeon, or in the
+case of Elite dungeons, in a boss room at the end of every floor guarding the stairs." The coordinating session ruled
+the figures the same day: the Boss rung's 0.01 moved to Herald and 0.01 came from Common, so a rolled creature's
+average rarity weight is still 0.034 of a tier width and a floor is as dangerous as its score says. **The Dungeon
+Score keeps the five weights above, untouched**, because they are a port of the authoritative model. The spawn weights
+reach the engine as the SpawnWeight column of `game/Data/EnemyRarities.csv`, generated from the model, and
+`UCataclysmEnemyRarity::RollRarityStep` is what draws. From 2026-08-19 (issue #508) until 2026-12-02 (issue #3047) the
+spawn weights were the score's five.
 
 
 

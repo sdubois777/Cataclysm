@@ -54473,11 +54473,17 @@ bool FCataclysmSectionsNoSectionsSameTest::RunTest(const FString& Parameters)
 	return true;
 }
 
-// A POPULATION ASKED FOR DURING PLAY ON A FLOOR WITH A SEALED SECTION IS THAT OF THE SAME FLOOR WITHOUT SECTIONS: the
-// same dungeon seed with the row off. THE CONTROL is the populator asked about the plan as it stands, barriers Solid,
-// which answers differently.
+// A POPULATION ASKED FOR DURING PLAY ON A FLOOR WITH A SEALED SECTION IS THAT OF THE WHOLE FLOOR WITH NO BARRIER CLOSED:
+// the populator asked about the plan the generator gave for the game's own request, before any barrier closed. And the
+// plan with the barriers open is that plan. THE CONTROL is the populator asked about the plan as it stands, barriers
+// Solid, which answers differently.
+//
+// IT WAS "THAT OF THE SAME FLOOR WITHOUT SECTIONS", the same dungeon seed with the row off, until the A+B-1 window of
+// 2026-12-03. Issue #3036 keeps the stairs at the far end only on a floor that will be divided into sections, so the
+// same seed without the row is a different floor, with its stairs partway along, and 223 placements differed. The
+// purpose, an answer for the whole floor rather than its open sections, is what ruling 11 of 2026-10-08 was for.
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmWallsSectionsKindsTest,
-	"Cataclysm.DungeonModifierEffects.LightforgedWallsAPopulationAskedDuringPlayIsThatOfTheSameFloorWithoutSections",
+	"Cataclysm.DungeonModifierEffects.LightforgedWallsAPopulationAskedDuringPlayIsThatOfTheWholeFloorWithNoBarrierClosed",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
 bool FCataclysmWallsSectionsKindsTest::RunTest(const FString& Parameters)
@@ -54503,24 +54509,21 @@ bool FCataclysmWallsSectionsKindsTest::RunTest(const FString& Parameters)
 	{
 		return false;
 	}
-	const int32 SeedFound = Mode->DungeonSeed;
 	const FCataclysmFloorPopulation Sealed = Mode->FloorPopulationNow();
 	const FCataclysmFloorPopulation AsItStands = FCataclysmFloorPopulator::Populate(
 		Mode->CurrentFloor->GetPlan(), Mode->ChooseEnemyScale(), Mode->FloorBrief);
 
-	Mode->DungeonModifiers = {};
-	Mode->DungeonSeed = SeedFound;
-	if (!TestTrue(TEXT("set-up: the same floor without the row was reached"), Mode->GoToFloor(2))
-		|| !TestEqual(TEXT("set-up: it has no sections"), Mode->FloorSectionsNow().SectionCount(), 0))
+	// THE WHOLE FLOOR: the generator asked with the game's own request for this floor, which no barrier has touched.
+	const FCataclysmFloorPlan Generated = FCataclysmFloorGenerator::Generate(Mode->FloorRequestFor(Mode->DungeonSeed));
+	TestTrue(TEXT("the plan with its barriers open is the plan the generator gave the floor"),
+			 Mode->PlanWithSectionBarriersOpen().Cells == Generated.Cells);
+	const FCataclysmFloorPopulation Unsealed =
+		FCataclysmFloorPopulator::Populate(Generated, Mode->ChooseEnemyScale(), Mode->FloorBrief);
+	if (!TestTrue(TEXT("set-up: the whole floor has a population"), Unsealed.Enemies.Num() > 0))
 	{
 		return false;
 	}
-	const FCataclysmFloorPopulation Unsealed = Mode->FloorPopulationNow();
-	if (!TestTrue(TEXT("set-up: the floor without sections has a population"), Unsealed.Enemies.Num() > 0))
-	{
-		return false;
-	}
-	TestEqual(TEXT("asked on the sealed floor, the population is the unsealed floor's, placement by placement"),
+	TestEqual(TEXT("asked on the sealed floor, the population is the whole floor's, placement by placement"),
 			  PlacementsThatDiffer(Sealed, Unsealed), 0);
 	TestTrue(TEXT("control: the populator asked about the sealed plan as it stands answers differently"),
 			 PlacementsThatDiffer(AsItStands, Unsealed) > 0);
@@ -58422,10 +58425,12 @@ bool FCataclysmDarkFloorOwnFloorTest::RunTest(const FString& Parameters)
 			return false;
 		}
 		const FDarkFloorPicture Plain = DarkFloorPictureOf(Mode);
-		FCataclysmFloorRequest Request;
-		Request.DungeonSeed = Seed;
-		Request.FloorNumber = DarkFloorLeadsTo;
-		Request.Layout = Mode->FloorBrief.Layout;
+		// THE GAME'S OWN REQUEST FOR THIS FLOOR, asked with the dungeon's seed, and its floor number checked in it. Built
+		// here by hand from the seed, floor number and layout until the A+B-1 window of 2026-12-03, where the entrance and
+		// exit check below failed because issues #3036 and #3047 had added the stairs' place and the boss room to it.
+		const FCataclysmFloorRequest Request = Mode->FloorRequestFor(Seed);
+		TestEqual(FString::Printf(TEXT("%s: set-up: the request is for floor 12"), *Where), Request.FloorNumber,
+				  DarkFloorLeadsTo);
 		const FCataclysmFloorPlan Direct = FCataclysmFloorGenerator::Generate(Request);
 		TestFalse(FString::Printf(TEXT("%s: CONTROL: without a fall the player is not on the dark floor"), *Where),
 				  Mode->ThePlayerIsOnTheDarkFloor());
@@ -59972,8 +59977,8 @@ bool FCataclysmFragmentedRealityFiguresTest::RunTest(const FString& Parameters)
 
 // WHICH SECTION, ON REAL FLOORS. On four dungeon seeds whose floor 2 has three sections the Fragmented section is
 // never the entrance's, is the one the seeded rule names, and is the same when the floor is built again. With this
-// row alone the sections exist, no barrier stands, no pillar is raised and the floor places as many creatures as the
-// same floor without the row. With Lightforged Walls beside it the barriers stand. A floor of two sections fragments
+// row alone the sections exist, no barrier stands, no pillar is raised and the floor places exactly the creatures the
+// populator gives for its own plan with no cell barred. With Lightforged Walls beside it the barriers stand. A floor of two sections fragments
 // the stairs' section. CONTROL: the same seed and floor without the row has no sections and no Fragmented section.
 //
 // WHERE EACH STANDS: the player at the entrance, where `GoToFloor` puts it; the floor's creatures where the floor
@@ -60029,6 +60034,14 @@ bool FCataclysmFragmentedRealitySectionTest::RunTest(const FString& Parameters)
 		TestEqual(FString::Printf(TEXT("seed %d: and no pillar is raised"), Seed), RaisedObstaclesInTheWorld(World), 0);
 		const FSectionCensus WithTheRow = CountTheSections(Mode);
 		TestTrue(FString::Printf(TEXT("seed %d: set-up: the floor placed creatures"), Seed), WithTheRow.Creatures > 0);
+		// NO BARRIER STANDS, SO NO CELL IS BARRED TO THE FLOOR'S CREATURES: it places what the populator gives for its
+		// own plan. Until the A+B-1 window of 2026-12-03 this was "as many creatures as the same floor without the row",
+		// which stopped being the same floor when issue #3036 kept the stairs at the far end only on a floor that will
+		// be divided into sections: the row moves the stairs, and so where the populator places.
+		TestEqual(FString::Printf(TEXT("seed %d: the row alone placed the populator's creatures for the plan, none barred"),
+								  Seed),
+				  WithTheRow.Creatures,
+				  FCataclysmFloorPopulator::Populate(Plan, Mode->ChooseEnemyScale(), Mode->FloorBrief).Enemies.Num());
 		TestEqual(FString::Printf(TEXT("seed %d: no pair is in force at the entrance"), Seed),
 				  Mode->FragmentedRealityPairNow(), NoPair);
 
@@ -60071,8 +60084,6 @@ bool FCataclysmFragmentedRealitySectionTest::RunTest(const FString& Parameters)
 				  Mode->FragmentedRealitySectionNow(), NoPair);
 		TestEqual(FString::Printf(TEXT("seed %d: CONTROL: and no line on the panel"), Seed), FragmentedRealityLine(Mode),
 				  FString(TEXT("no line")));
-		TestEqual(FString::Printf(TEXT("seed %d: the row alone placed as many creatures as the floor without it"), Seed),
-				  WithTheRow.Creatures, CountTheSections(Mode).Creatures);
 	}
 	if (!TestEqual(FString::Printf(TEXT("set-up: four of dungeon seeds 1 to %d give floor 2 three sections"),
 								   SectionFloorSeedsTried),

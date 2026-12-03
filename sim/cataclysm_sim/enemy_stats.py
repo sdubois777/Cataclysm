@@ -161,33 +161,43 @@ def rarity_step(rarity: str) -> int:
     return RARITY_ORDER.index(rarity)
 
 
+#: HOW COMMON EACH RARITY IS AMONG THE ENEMIES ON ONE DUNGEON FLOOR, ITS OWN TABLE SINCE 2026-12-02 (issue #3047).
+#:
+#: THE OWNER, 2026-12-02: "Bosses should only appear at the end of every dungeon, or in the case of Elite dungeons, in a
+#: boss room at the end of every floor guarding the stairs." So the Boss rung is never rolled, as Cataclysm Boss was
+#: not: it is placed, at a floor's exit. Its 0.01 went to Herald and 0.01 came from Common, which keeps the average
+#: rarity weight of a rolled creature where it was, 0.034 of a tier width (0.2 x 0.05 + 0.15 x 0.1 + 0.06 x 0.15), so a
+#: floor's danger does not move. The coordinating session accepted these figures on 2026-12-02.
+#:
+#: UNTIL THEN THE SPAWN MIX WAS `scoring.DUNGEON_SCORE_MIX`, the Dungeon Score's weights. That mix is a port of the
+#: private DungeonSimulator and is not edited here, so the Dungeon Score keeps it, Boss 0.01 included, and the two
+#: tables now differ on purpose. `game/Data/EnemyRarities.csv`'s SpawnWeight column is generated from this one.
+SPAWN_WEIGHTS: dict[str, float] = {
+    "Common": 0.59,
+    "Elite": 0.2,
+    "Legendary": 0.15,
+    "Herald": 0.06,
+    "Boss": 0.0,
+    "Cataclysm Boss": 0.0,
+}
+
+
 def spawn_weight(rarity: str) -> float:
-    """How common this rarity is among the enemies on one dungeon floor.
+    """How common this rarity is among the enemies on one dungeon floor: `SPAWN_WEIGHTS`.
 
-    READ FROM `scoring.DUNGEON_SCORE_MIX` RATHER THAN WRITTEN AGAIN HERE. Those
-    five weights already are the spawn mix, and the design document says so in
-    as many words. The Dungeon Score Formula section of
-    `docs/Cataclysm_GDD_v2.md` reads: "The five weights are how common each
-    rarity is, and they sum to 1. Cataclysm Boss is absent because it does not
-    appear on an ordinary floor." A second table would be a second answer to a
-    question already settled, which is how issue #6 happened.
+    A BOSS AND A CATACLYSM BOSS HAVE WEIGHT ZERO AND ARE NOT ROLLED. Each is placed: the Boss at a floor's exit where
+    the floor has one (issue #3047), the Cataclysm Boss once at the end of a Cataclysm dungeon.
 
-    ISSUE #508 WAS FILED SAYING THESE WEIGHTS "DO NOT EXIST ANYWHERE". They did.
-    What did not exist was any way for the engine to read them, which is what the
-    SpawnWeight column on `game/Data/EnemyRarities.csv` now is.
+    ISSUE #508 WAS FILED SAYING THESE WEIGHTS "DO NOT EXIST ANYWHERE". They did, as the Dungeon Score's mix; what did
+    not exist was any way for the engine to read them, which the SpawnWeight column on `game/Data/EnemyRarities.csv`
+    is. Since issue #3047 they are their own table.
 
-    A CATACLYSM BOSS HAS WEIGHT ZERO AND IS NOT ROLLED. It is placed, one at the
-    end of a Cataclysm dungeon, so a weight for it would be a chance of meeting a
-    second one on an ordinary floor.
-
-    @return 0.0 for a rarity the mix does not carry, which today is Cataclysm
-            Boss alone. Raises for a name that is not a rarity at all, because
-            that is a typo rather than a rarity that never spawns.
+    Raises for a name that is not a rarity at all, because that is a typo rather than a rarity that never spawns.
     """
     if rarity not in RARITY_ORDER:
         raise ValueError(
             f"unknown rarity {rarity!r}; expected one of {list(RARITY_ORDER)}")
-    return dict(scoring.DUNGEON_SCORE_MIX).get(rarity, 0.0)
+    return SPAWN_WEIGHTS[rarity]
 
 
 #: The first rung of the ladder that is a boss for the anti-stun-lock rule "a

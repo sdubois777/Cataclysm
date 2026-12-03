@@ -5,6 +5,7 @@
 #if WITH_AUTOMATION_TESTS
 
 #include "AbilitySystem/CataclysmCombatAttributeSet.h"
+#include "AbilitySystem/CataclysmCombatEvents.h"
 #include "AbilitySystem/CataclysmSkillEffects.h"
 #include "AbilitySystem/CataclysmVitalAttributeSet.h"
 #include "AbilitySystemComponent.h"
@@ -20,9 +21,14 @@
 #include "Empire/CataclysmRoster.h"
 #include "Empire/CataclysmSurge.h"
 #include "Engine/World.h"
+#include "EngineUtils.h"
 #include "GameFramework/PlayerController.h"
 #include "Interface/CataclysmFloorModifierPanelLayout.h"
+#include "Items/CataclysmDropRoll.h"
+#include "Items/CataclysmDroppedItem.h"
+#include "Items/CataclysmItem.h"
 #include "Misc/ScopeExit.h"
+#include "Player/CataclysmGameMode.h"
 #include "Player/CataclysmPlayerState.h"
 #include "Save/CataclysmSaveRecords.h"
 #include "Tests/CataclysmTestWorld.h"
@@ -32,8 +38,8 @@
  * The last floor of the Cataclysm boss dungeon, issue #1324 slice 6d. Since 2026-11-03.
  *
  * `docs/Cataclysm_GDD_v2.md` section VIII: "A Cataclysm Boss is placed, not drawn". So the Gatekeeper the population
- * places at the exit of that dungeon's last floor stands at the Cataclysm Boss rung, 5, where every other Gatekeeper
- * draws its rung. And ruling R5 of 2026-11-02 by the coordinating session: "the last floor's stairs stay sealed until
+ * places at the exit of that dungeon's last floor stands at the Cataclysm Boss rung, 5. Every other floor's boss stands at
+ * the Boss rung, 4, since issue #3047 (2026-12-02); before then it drew its rung. And ruling R5 of 2026-11-02 by the coordinating session: "the last floor's stairs stay sealed until
  * the Cataclysm Boss dies" -- any death, the player's kill or anything else.
  *
  * EVERY FIXTURE'S STARTING STATE, AND WHERE IT COMES FROM:
@@ -223,7 +229,8 @@ namespace CataclysmBossFloorTest
  *
  * AN ELITE CATACLYSM DUNGEON, because "every floor ends with a boss fight" there: floors 1 and 2 have a Gatekeeper too,
  * so the CONTROL on them has a boss to look at. And THE CONTROL OF ANOTHER KIND: the last floor of an Elite Quest
- * dungeon, whose Gatekeeper draws. A drawn rung is never 5, because the Cataclysm Boss's weight is 0.
+ * dungeon, whose Gatekeeper stands at the Boss rung, 4, since issue #3047 (it drew its rung before then, and a drawn rung
+ * is never 5, because the Cataclysm Boss's weight is 0).
  */
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmBossFloorRungTest,
 	"Cataclysm.BossFloor.OnlyTheLastFloorOfACataclysmDungeonPlacesTheCataclysmBoss",
@@ -260,7 +267,7 @@ bool FCataclysmBossFloorRungTest::RunTest(const FString& Parameters)
 		return false;
 	}
 
-	// FLOORS 1 AND 2: A GATEKEEPER EACH, AT A DRAWN RUNG, AND NO CATACLYSM BOSS.
+	// FLOORS 1 AND 2: A GATEKEEPER EACH, AT THE BOSS RUNG SINCE ISSUE #3047, AND NO CATACLYSM BOSS.
 	for (int32 Floor = 1; Floor <= 2; ++Floor)
 	{
 		if (Floor > 1 && !TestTrue(FString::Printf(TEXT("set-up: floor %d was reached"), Floor), Mode->GoToFloor(Floor)))
@@ -275,7 +282,7 @@ bool FCataclysmBossFloorRungTest::RunTest(const FString& Parameters)
 		}
 		TestFalse(FString::Printf(TEXT("CONTROL: floor %d is not the Cataclysm Boss's floor"), Floor),
 				  Mode->IsTheCataclysmBossFloor());
-		TestTrue(FString::Printf(TEXT("CONTROL: floor %d's Gatekeeper keeps a drawn rung, below the Cataclysm Boss's "
+		TestTrue(FString::Printf(TEXT("CONTROL: floor %d's Gatekeeper stands below the Cataclysm Boss's rung "
 									  "(it stands at %d)"),
 								 Floor, Gatekeeper->RarityStep),
 				 Gatekeeper->RarityStep < ACataclysmDungeonGameMode::CataclysmBossRung);
@@ -323,7 +330,7 @@ bool FCataclysmBossFloorRungTest::RunTest(const FString& Parameters)
 	}
 	TestFalse(TEXT("CONTROL: another kind's last floor is not the Cataclysm Boss's floor"),
 			  Mode->IsTheCataclysmBossFloor());
-	TestTrue(FString::Printf(TEXT("CONTROL: its Gatekeeper keeps a drawn rung, below the Cataclysm Boss's (it stands at "
+	TestTrue(FString::Printf(TEXT("CONTROL: its Gatekeeper stands below the Cataclysm Boss's rung (it stands at "
 								  "%d)"),
 							 QuestBoss->RarityStep),
 			 QuestBoss->RarityStep < ACataclysmDungeonGameMode::CataclysmBossRung);
@@ -700,6 +707,335 @@ bool FCataclysmBossFloorLoadTest::RunTest(const FString& Parameters)
 	TestTrue(TEXT("and it seals the stairs again, alone"), Mode->StairsSealedBy() == TArray<FName>({Seal}));
 	TestEqual(TEXT("and the floor panel says it stands"), BossFloorPanelLine(Mode),
 			  FString(TEXT("The Cataclysm Boss (it stands; the stairs are sealed until it dies)")));
+	return true;
+}
+
+// ---------------------------------------------------------------------------
+// Every boss floor's placed Boss, and what it always drops. Issue #3047.
+// ---------------------------------------------------------------------------
+
+namespace CataclysmBossFloorTest
+{
+	/** The placed Bosses' guaranteed items standing in the world now, by rarity: how many of each. */
+	TMap<ECataclysmRarity, int32> GuaranteedItemsStanding(UWorld* World)
+	{
+		TMap<ECataclysmRarity, int32> Out;
+		for (TActorIterator<ACataclysmDroppedItem> It(World); It; ++It)
+		{
+			ECataclysmRarity Rarity = ECataclysmRarity::Everyday;
+			if (It->bAPlacedBossesGuaranteedItem && UCataclysmItemModifiers::RarityOfItem(It->Item, Rarity))
+			{
+				++Out.FindOrAdd(Rarity);
+			}
+		}
+		return Out;
+	}
+
+	int32 GuaranteedItemsInAll(const TMap<ECataclysmRarity, int32>& ByRarity)
+	{
+		int32 Sum = 0;
+		for (const TPair<ECataclysmRarity, int32>& Entry : ByRarity)
+		{
+			Sum += Entry.Value;
+		}
+		return Sum;
+	}
+
+	/** The difficulty tier's best droppable rarity and the one below it, as the guaranteed items are rolled at. */
+	void BestAndBelow(UWorld* World, ECataclysmRarity& OutBest, ECataclysmRarity& OutBelow)
+	{
+		OutBest = UCataclysmDropRoll::HighestDroppableRarity(ACataclysmGameMode::DifficultyTierIn(World));
+		OutBelow = static_cast<ECataclysmRarity>(FMath::Max(0, static_cast<int32>(OutBest) - 1));
+	}
+}
+
+/**
+ * THE OWNER, 2026-12-02: "Bosses should only appear at the end of every dungeon, or in the case of Elite dungeons, in a
+ * boss room at the end of every floor guarding the stairs." So the Gatekeeper the population places at the exit of
+ * every floor whose brief puts a boss there stands at the Boss rung, 4, and draws nothing: every floor of an Elite
+ * dungeon, and the last floor of any other.
+ *
+ * CONTROL: floor 1 of a dungeon that is not Elite has no boss at its exit, so with nothing else placed
+ * (`EnemyScale` 0) it holds no Gatekeeper at all. AND A RUNG SET BY HAND IS KEPT: `GatekeeperRarityStep` 1 puts the
+ * last floor's Gatekeeper at 1, the coordinating session's accepted judgement of 2026-12-02.
+ */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmPlacedBossRungTest,
+	"Cataclysm.PlacedBoss.EveryBossFloorsGatekeeperStandsAtTheBossRung",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmPlacedBossRungTest::RunTest(const FString& Parameters)
+{
+	using namespace CataclysmBossFloorTest;
+
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a test world was created"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+
+	const FBossFloorPlayer Player(World);
+	const FBossFloorScene Scene = MakeBossFloorScene(World);
+	ACataclysmDungeonGameMode* Mode = Scene.Mode;
+	if (!TestNotNull(TEXT("the dungeon game mode spawned"), Mode)
+		|| !TestTrue(TEXT("a possessed player"), Player.IsUsable()))
+	{
+		return false;
+	}
+	const int32 BossRung = ACataclysmEnemyCharacter::FirstBossRarityStep;
+	TestEqual(TEXT("set-up: the Gatekeeper's rung is left to the floor, as it ships"), Mode->GatekeeperRarityStep, -1);
+
+	// AN ELITE DUNGEON: EVERY FLOOR'S EXIT HOLDS A BOSS.
+	if (EnterBossFloorDungeon(*this, Mode, Scene.Run, 3, ECataclysmDungeonType::Quest, ECataclysmDungeonSubType::Elite)
+		== INDEX_NONE)
+	{
+		return false;
+	}
+	for (int32 Floor = 1; Floor <= 3; ++Floor)
+	{
+		if (Floor > 1 && !TestTrue(FString::Printf(TEXT("set-up: floor %d was reached"), Floor), Mode->GoToFloor(Floor)))
+		{
+			return false;
+		}
+		const ACataclysmEnemyCharacter* Gatekeeper = BossFloorGatekeeper(Mode);
+		if (!TestNotNull(FString::Printf(TEXT("set-up: floor %d of an Elite dungeon has a Gatekeeper"), Floor),
+						 Gatekeeper))
+		{
+			return false;
+		}
+		TestEqual(FString::Printf(TEXT("**floor %d of an Elite dungeon: its Gatekeeper stands at the Boss rung**"), Floor),
+				  Gatekeeper->RarityStep, BossRung);
+		TestTrue(FString::Printf(TEXT("floor %d: so it is a boss"), Floor), Gatekeeper->IsBoss());
+	}
+
+	// A DUNGEON THAT IS NOT ELITE: ONLY ITS LAST FLOOR.
+	Mode->LeaveEmpireDungeon();
+	if (EnterBossFloorDungeon(*this, Mode, Scene.Run, 2, ECataclysmDungeonType::Quest, ECataclysmDungeonSubType::None)
+		== INDEX_NONE)
+	{
+		return false;
+	}
+	TestNull(TEXT("CONTROL: floor 1 of a dungeon that is not Elite has no Gatekeeper"), BossFloorGatekeeper(Mode));
+	if (!TestTrue(TEXT("set-up: floor 2 was reached"), Mode->GoToFloor(2))
+		|| !TestTrue(TEXT("set-up: and is the last"), Mode->IsOnTheLastFloor()))
+	{
+		return false;
+	}
+	const ACataclysmEnemyCharacter* LastBoss = BossFloorGatekeeper(Mode);
+	if (!TestNotNull(TEXT("set-up: the last floor has a Gatekeeper"), LastBoss))
+	{
+		return false;
+	}
+	TestEqual(TEXT("**the last floor's Gatekeeper stands at the Boss rung**"), LastBoss->RarityStep, BossRung);
+
+	// A RUNG SET BY HAND IS KEPT.
+	Mode->GatekeeperRarityStep = 1;
+	if (!TestTrue(TEXT("set-up: floor 1 was reached again"), Mode->GoToFloor(1))
+		|| !TestTrue(TEXT("set-up: and floor 2 rebuilt with the rung set by hand"), Mode->GoToFloor(2)))
+	{
+		return false;
+	}
+	const ACataclysmEnemyCharacter* HandSet = BossFloorGatekeeper(Mode);
+	if (!TestNotNull(TEXT("set-up: the rebuilt last floor has a Gatekeeper"), HandSet))
+	{
+		return false;
+	}
+	TestEqual(TEXT("a Gatekeeper rung set by hand is kept"), HandSet->RarityStep, 1);
+	return true;
+}
+
+/**
+ * The counts the owner ruled on 2026-12-02 ("Yes, as proposed (Rec.)"): a dungeon's last-floor Boss guarantees
+ * 2 + floor(floors / 10) items, 1 + floor(floors / 20) of them at the tier's best; a Boss on an Elite floor that is not
+ * the last guarantees 1, one rung below. `tools/tests/test_bosses_placed_and_paid.py` holds `loot.guaranteed_boss_drops`
+ * to the same rows.
+ */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmPlacedBossCountsTest,
+	"Cataclysm.PlacedBoss.TheGuaranteedCountsAreTheRuledOnes",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmPlacedBossCountsTest::RunTest(const FString& Parameters)
+{
+	struct FRow
+	{
+		int32 Floors;
+		bool bLast;
+		int32 AtTheBest;
+		int32 OneRungBelow;
+	};
+	// Floors, last floor, at the best, one below. Worked by hand from the ruling, not from the function.
+	const FRow Rows[] = {
+		{5, true, 1, 1},  {10, true, 1, 2}, {19, true, 1, 2}, {20, true, 2, 2}, {25, true, 2, 2},
+		{40, true, 3, 3}, {60, true, 4, 4}, {0, true, 1, 1},  {-3, true, 1, 1}, {25, false, 0, 1},
+		{60, false, 0, 1},
+	};
+	for (const FRow& Row : Rows)
+	{
+		int32 AtTheBest = -1;
+		int32 OneRungBelow = -1;
+		UCataclysmDropSpawner::GuaranteedBossDrops(Row.Floors, Row.bLast, AtTheBest, OneRungBelow);
+		TestEqual(FString::Printf(TEXT("%d floors, %s: at the best"), Row.Floors, Row.bLast ? TEXT("last") : TEXT("not last")),
+				  AtTheBest, Row.AtTheBest);
+		TestEqual(FString::Printf(TEXT("%d floors, %s: one rung below"), Row.Floors,
+								  Row.bLast ? TEXT("last") : TEXT("not last")),
+				  OneRungBelow, Row.OneRungBelow);
+	}
+	return true;
+}
+
+/**
+ * A rarity roll given the same rung as its lowest and its highest gives exactly that rung: the guaranteed item "one
+ * rung below" the tier's best is that rarity and never the best. CONTROL: the same roll with no highest given reaches
+ * above its lowest, so the cap and not the table is what holds it.
+ */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmPlacedBossExactRarityTest,
+	"Cataclysm.PlacedBoss.ARarityRollCappedAtItsLowestGivesExactlyThatRarity",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmPlacedBossExactRarityTest::RunTest(const FString& Parameters)
+{
+	const UDataTable* Rarities = UCataclysmDropRoll::LoadGearRarityTable();
+	if (!TestNotNull(TEXT("set-up: the gear rarity table"), Rarities))
+	{
+		return false;
+	}
+	constexpr int32 Tier = 8;
+	constexpr int32 Draws = 400;
+	for (const ECataclysmRarity Rung : {ECataclysmRarity::Masterful, ECataclysmRarity::Legendary,
+										ECataclysmRarity::Ascendant})
+	{
+		FRandomStream Capped(3047);
+		FRandomStream Open(3047);
+		int32 Exact = 0;
+		int32 OpenAbove = 0;
+		for (int32 Draw = 0; Draw < Draws; ++Draw)
+		{
+			Exact += UCataclysmDropRoll::RollRarityAtLeast(Rarities, Tier, 0.0f, Rung, Capped, Rung) == Rung ? 1 : 0;
+			OpenAbove += UCataclysmDropRoll::RollRarityAtLeast(Rarities, Tier, 0.0f, Rung, Open) > Rung ? 1 : 0;
+		}
+		const FString Name = UCataclysmDropRoll::RowNameFor(Rung).ToString();
+		TestEqual(*FString::Printf(TEXT("**%s as both lowest and highest: every draw is %s**"), *Name, *Name), Exact,
+				  Draws);
+		TestTrue(*FString::Printf(TEXT("CONTROL: %s as the lowest alone reaches above it (%d of %d draws)"), *Name,
+								  OpenAbove, Draws),
+				 OpenAbove > 0);
+	}
+	return true;
+}
+
+/**
+ * The floor's placed Boss, killed by the player, puts its guaranteed items on the floor: 1 one rung below the tier's
+ * best on an Elite floor that is not the last, and on the last of 3 floors 2, one at the best and one below. Each
+ * marked `bAPlacedBossesGuaranteedItem`, which only these items carry.
+ *
+ * CONTROL: a Gatekeeper at the same Boss rung that the floor did not place drops none of them, so it is the floor's
+ * boss that pays and not the rung.
+ */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmPlacedBossDropsTest,
+	"Cataclysm.PlacedBoss.AFloorBossesDeathDropsItsGuaranteedItems",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmPlacedBossDropsTest::RunTest(const FString& Parameters)
+{
+	using namespace CataclysmBossFloorTest;
+
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a test world was created"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+
+	const FBossFloorPlayer Player(World);
+	const FBossFloorScene Scene = MakeBossFloorScene(World);
+	ACataclysmDungeonGameMode* Mode = Scene.Mode;
+	if (!TestNotNull(TEXT("the dungeon game mode spawned"), Mode)
+		|| !TestTrue(TEXT("a possessed player"), Player.IsUsable()))
+	{
+		return false;
+	}
+	// PLAY BEGUN ON THE GAME MODE, in this test alone. The game mode hears a death only through the death listener
+	// `StartPlay` binds (`OnSomethingDied`), and the boss's guaranteed items are dropped from there
+	// (`NoteDeathForTheFloorBoss`). `MakeBossFloorScene` spawns the game mode without beginning play, which the five
+	// BossFloor tests do not need: the Cataclysm Boss's seal reads the creature, not a death notice. This test's first
+	// run, in the A+B-1 window of 2026-12-03, failed for that reason: both bosses died and dropped 0 items, and the log
+	// had no "Boss: the placed Boss died" line. Issue #3047.
+	Mode->StartPlay();
+	const UCataclysmCombatEvents* Events = UCataclysmCombatEvents::In(World);
+	if (!TestTrue(TEXT("set-up: beginning play bound the game mode to the death announcer, so it hears the bosses die"),
+				  Events != nullptr && Events->OnDeath.IsBoundToObject(Mode)))
+	{
+		return false;
+	}
+	if (EnterBossFloorDungeon(*this, Mode, Scene.Run, 3, ECataclysmDungeonType::Quest, ECataclysmDungeonSubType::Elite)
+		== INDEX_NONE)
+	{
+		return false;
+	}
+	ECataclysmRarity Best = ECataclysmRarity::Everyday;
+	ECataclysmRarity Below = ECataclysmRarity::Everyday;
+	BestAndBelow(World, Best, Below);
+	AddInfo(FString::Printf(TEXT("tier %d: the best is %s, the one below %s"), ACataclysmGameMode::DifficultyTierIn(World),
+							*UCataclysmDropRoll::RowNameFor(Best).ToString(),
+							*UCataclysmDropRoll::RowNameFor(Below).ToString()));
+
+	// CONTROL: A GATEKEEPER AT THE BOSS RUNG THAT THE FLOOR DID NOT PLACE.
+	FActorSpawnParameters Spawn;
+	Spawn.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AdjustIfPossibleButAlwaysSpawn;
+	ACataclysmEnemyCharacter* Stranger = World->SpawnActor<ACataclysmGatekeeperCharacter>(
+		ACataclysmGatekeeperCharacter::StaticClass(), FVector(-800.0f, 0.0f, 0.0f), FRotator::ZeroRotator, Spawn);
+	if (!TestNotNull(TEXT("set-up: a Gatekeeper the floor did not place"), Stranger))
+	{
+		return false;
+	}
+	Stranger->SetRarityStep(ACataclysmEnemyCharacter::FirstBossRarityStep);
+	ReadyTheBossToDie(Stranger);
+	UCataclysmSkillEffects::ApplyHit(Player.Character, Stranger, 100000.0f);
+	if (!TestTrue(TEXT("set-up: the player's blow killed it"), UCataclysmSkillEffects::IsDead(Stranger)))
+	{
+		return false;
+	}
+	TestEqual(TEXT("CONTROL: a Boss-rung Gatekeeper the floor did not place drops no guaranteed items"),
+			  GuaranteedItemsInAll(GuaranteedItemsStanding(World)), 0);
+
+	// FLOOR 1, NOT THE LAST: ONE ITEM, ONE RUNG BELOW THE BEST.
+	ACataclysmEnemyCharacter* FirstBoss = BossFloorGatekeeper(Mode);
+	if (!TestNotNull(TEXT("set-up: floor 1 of an Elite dungeon has a Gatekeeper"), FirstBoss))
+	{
+		return false;
+	}
+	ReadyTheBossToDie(FirstBoss);
+	UCataclysmSkillEffects::ApplyHit(Player.Character, FirstBoss, 100000.0f);
+	if (!TestTrue(TEXT("set-up: the player's blow killed floor 1's boss"), UCataclysmSkillEffects::IsDead(FirstBoss)))
+	{
+		return false;
+	}
+	const TMap<ECataclysmRarity, int32> AfterFirst = GuaranteedItemsStanding(World);
+	TestEqual(TEXT("**floor 1's boss drops one guaranteed item**"), GuaranteedItemsInAll(AfterFirst), 1);
+	TestEqual(TEXT("one rung below the tier's best"), AfterFirst.FindRef(Below), 1);
+
+	// FLOOR 3, THE LAST OF 3: TWO, ONE AT THE BEST AND ONE BELOW.
+	if (!TestTrue(TEXT("set-up: floor 3 was reached"), Mode->GoToFloor(3))
+		|| !TestTrue(TEXT("set-up: and is the last"), Mode->IsOnTheLastFloor()))
+	{
+		return false;
+	}
+	ACataclysmEnemyCharacter* LastBoss = BossFloorGatekeeper(Mode);
+	if (!TestNotNull(TEXT("set-up: the last floor has a Gatekeeper"), LastBoss))
+	{
+		return false;
+	}
+	const TMap<ECataclysmRarity, int32> BeforeLast = GuaranteedItemsStanding(World);
+	ReadyTheBossToDie(LastBoss);
+	UCataclysmSkillEffects::ApplyHit(Player.Character, LastBoss, 100000.0f);
+	if (!TestTrue(TEXT("set-up: the player's blow killed the last floor's boss"), UCataclysmSkillEffects::IsDead(LastBoss)))
+	{
+		return false;
+	}
+	const TMap<ECataclysmRarity, int32> AfterLast = GuaranteedItemsStanding(World);
+	TestEqual(TEXT("**the last floor's boss drops two guaranteed items**"), GuaranteedItemsInAll(AfterLast) - GuaranteedItemsInAll(BeforeLast), 2);
+	TestEqual(TEXT("one at the tier's best"), AfterLast.FindRef(Best) - BeforeLast.FindRef(Best), 1);
+	TestEqual(TEXT("and one rung below it"), AfterLast.FindRef(Below) - BeforeLast.FindRef(Below), 1);
 	return true;
 }
 

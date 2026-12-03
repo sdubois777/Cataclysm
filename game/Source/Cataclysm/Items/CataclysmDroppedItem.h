@@ -112,6 +112,15 @@ public:
 	bool bTheCataclysmBossesPiece = false;
 
 	/**
+	 * Whether this is one of the items a placed Boss always drops beside its ordinary drops
+	 * (`UCataclysmDropSpawner::GuaranteedBossDrops`). Issue #3047, the owner's ruling of 2026-12-02. Set by
+	 * `UCataclysmDropSpawner::SpawnTheBossesGuaranteedDropsFor` and nothing else, so a count of a kill's ordinary drops
+	 * can set it aside by name, as it can the Cataclysm Boss's piece.
+	 */
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Cataclysm|Drop")
+	bool bAPlacedBossesGuaranteedItem = false;
+
+	/**
 	 * Which material tier this drop is, 1 to 5. Zero when the drop is gear.
 	 *
 	 * KEPT BESIDE THE MATERIAL for the reason Rarity is kept beside the item:
@@ -366,6 +375,11 @@ public:
 	 * multiplied, its gear's is not, and the tree's per-kill material chance is another roll. Exactly 1, the default,
 	 * rolls what it rolled before.
 	 *
+	 * @param HighestRarity  the rarest its gear may roll (`RollItem`); Cataclysmic, every caller's but a placed Boss's
+	 *            guaranteed items, is no limit
+	 * @param bAPlacedBossesGuaranteedItem  marks each drop `ACataclysmDroppedItem::bAPlacedBossesGuaranteedItem`;
+	 *            only `SpawnTheBossesGuaranteedDropsFor` passes true. Issue #3047
+	 *
 	 * @return how many actors were spawned
 	 */
 	static int32 SpawnDropsFor(UWorld* World, int32 EnemyRarityStep,
@@ -376,7 +390,9 @@ public:
 							   float LowTierMaterialExtraChance = 0.0f,
 							   ECataclysmRarity LowestRarity = ECataclysmRarity::Everyday,
 							   float MaterialsMore = 1.0f, bool bTheCataclysmBossesPiece = false,
-							   float GearMore = 1.0f);
+							   float GearMore = 1.0f,
+							   ECataclysmRarity HighestRarity = ECataclysmRarity::Cataclysmic,
+							   bool bAPlacedBossesGuaranteedItem = false);
 
 	/** The rung named Elite, which Opportunistic Looting asks for; and the first boss rung, as
 	 *  `ACataclysmEnemyCharacter::IsBoss` reads it, which The High Roller asks for. Issue #2741 slice 5b. */
@@ -403,6 +419,30 @@ public:
 	 */
 	static int32 SpawnTheCataclysmBossesPieceFor(UWorld* World, int32 EnemyRarityStep, float MagicFind, const FVector& At,
 												 FRandomStream& Stream, bool bMarked = false);
+
+	/**
+	 * How many items a placed Boss always drops, on top of its ordinary drop. Issue #3047.
+	 *
+	 * THE OWNER RULED IT ON 2026-12-02, verbatim "Yes, as proposed (Rec.)", after "Bosses ... should also have
+	 * improved/guaranteed drops. Nobody likes doing a hard fight and getting nothing for it." The Boss on a dungeon's
+	 * last floor (`bLastFloor`) guarantees 2 + floor(Floors / 10) items, 1 + floor(Floors / 20) of them at the tier's
+	 * best droppable rarity (`UCataclysmDropRoll::HighestDroppableRarity`) and the rest one rung below it. The Boss on an
+	 * Elite floor that is not the last guarantees 1 item one rung below the best. `loot.guaranteed_boss_drops` is the
+	 * model's, and `tools/tests/test_bosses_placed_and_paid.py` compares the two.
+	 */
+	static void GuaranteedBossDrops(int32 Floors, bool bLastFloor, int32& OutAtTheBest, int32& OutOneRungBelow);
+
+	/**
+	 * Puts a placed Boss's guaranteed items on the floor at `At`: `GuaranteedBossDrops`, each item at exactly its
+	 * rarity (`SpawnDropsFor` with that rarity as both the lowest and the highest), no materials, at the baseline loot
+	 * quantity, so neither loot quantity nor the Power Score gap reaches them. The tier's best rarity and the one below
+	 * are the difficulty tier's (`ACataclysmGameMode::DifficultyTierIn`). Each is marked
+	 * `ACataclysmDroppedItem::bAPlacedBossesGuaranteedItem`. Issue #3047.
+	 *
+	 * @return how many actors were spawned
+	 */
+	static int32 SpawnTheBossesGuaranteedDropsFor(UWorld* World, int32 Floors, bool bLastFloor, const FVector& At,
+												  FRandomStream& Stream, bool bMarked = false);
 
 	/** The highest crafting material tier Scavenger's "T3 and below" reaches, tiers counted 1 to 5, commonest first. */
 	static constexpr int32 ScavengerHighestTier = 3;
