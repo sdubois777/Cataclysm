@@ -469,8 +469,9 @@ void ACataclysmEnemyCharacter::HandleDeath()
 					UCataclysmEnemyScore::ScoreFor(UCataclysmEnemyScore::FloorIn(World), RarityStepItPaysAs())))));
 
 				// AND THE SAME EXPERIENCE TO THE SKILLS THAT HURT IT, by the share of its health each removed. Issue
-				// #2764, ruled 2026-11-19. The character's own grant above is unchanged; a creature no levelling skill
-				// touched -- killed by the basic attack alone -- gives its skills nothing.
+				// #2764, ruled 2026-11-19. The character's own grant above is unchanged. AND A QUARTER OF IT TO EACH SKILL
+				// IN EFFECT THAT HURT IT NOT AT ALL -- an aura switched on, or a skill used in the last ten seconds (issue
+				// #3030) -- so a creature the basic attack alone killed still pays the aura that was on.
 				State->GrantSkillExperience(State->ExperienceAfterGain(GapRewards.ExperienceFrom(CityRewards.ExperienceFrom(
 												UCataclysmEnemyScore::ScoreFor(UCataclysmEnemyScore::FloorIn(World),
 																			   RarityStepItPaysAs())))),
