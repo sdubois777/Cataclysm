@@ -48,7 +48,26 @@ Two things do not change, read on 2026-12-03 and confirmed by the coordinating s
 
 ### Evidence
 
-(Filled in from the window.)
+Measured on 2026-12-04 (UTC), on this desktop.
+
+- **The first Python run failed one test, from this change.** At `4c221ccd7`:
+  `1 failed, 10741 passed, 10 skipped`. `tools/tests/test_empire_tree_prowess.py`
+  `::test_the_screen_offers_the_extra_option_and_the_game_instance_saves_it` required the old one-line
+  `if (bChoosingExtraOption) { ChooseExtraOption(ChoosingOptionFor, Option); } else { ChooseOption(...); }`. It now
+  requires the local `Capstone`, the extra option's own call, and the ordinary option's call on the other branch
+  (`8b33fa0d9`). With the extra option's call broken into the ordinary one, in a `git archive` copy, it failed and
+  passed again restored: `PROVED: 1 failed, 6 passed | restored: 7 passed`. No other check in `tools/tests` reads
+  `PressListEntry`'s body.
+- **Unreal, at `4c221ccd7`** (the C++ is the same at `8b33fa0d9`, which changes only that Python file): the narrow
+  run printed `23 tests performed, 23 succeeded, 0 failed`, `0 written and deleted, 0 left behind`; the whole run
+  printed `6459 tests performed, 6459 succeeded, 0 failed. 67 skipped part of what they check`, `937 written and
+  deleted, 0 left behind`.
+- **A guard proof** (`prove_cpp_guard`, prefix `Cataclysm.EmpireTreeScreen.`): with `ConfirmingPurchaseOf = Capstone;`
+  set to `NAME_None`, 23 performed and the 3 registered failed: `PressingACapstonesOptionAsksAtOnceAndConfirmBuysItsPoint`,
+  `PressingTheChosenOptionAgainAsksOnceAPointIsThere` (the owner's case: one point banked, the option already chosen,
+  pressed again) and `CancellingTheQuestionLeavesTheOptionChosenAndSpendsNothing`. The no-point test passed, since
+  nothing is asked there. Restored, 23 of 23 succeeded. PROVED.
+- **Python** at `8b33fa0d9`: `10742 passed, 10 skipped`; JUnit 10752 tests, 0 failures, 0 errors.
 
 ---
 
