@@ -180,12 +180,14 @@ Not tested, read from the code: `PlaceBeside` and the grave swap cross by the sa
 **Python:** `tools/tests/test_war_enemy_modifiers_match_their_rows.py` gains one test, that the row's "50%" equals the
 code's share. Its existing count of War rows (9) is unchanged.
 
-**Registered figures.** Unreal: the base's last measured total plus 22, restated against the base measured before the
-window. The narrow run `Cataclysm.OneOnOne.` performs 21. **Saves: 0 written by `Cataclysm.OneOnOne.`**, a prediction
+**Registered figures.** Unreal, restated on development `a354a492e`, whose last measured whole run is 6432 tests
+performed, 67 that skipped part of what they check, and 936 saves written and deleted: **6454 performed** (6432 + 22),
+**67 skipping part**, unchanged, since no new test calls `CataclysmTestSkip::ReportSkippedHalf`. The narrow run
+`Cataclysm.OneOnOne.` performs 21. **Saves: 0 written by `Cataclysm.OneOnOne.`**, a prediction
 from the code: no test in the group tells the world's save writer which run it is, and
-`UCataclysmSaveWriter::NoteTrigger` writes nothing until something has (`IsWriting`). The whole run's saves line may
-rise by the Blood Gates test's, which places creatures under a dungeon game mode as its siblings do; its own figure is
-taken from the run.
+`UCataclysmSaveWriter::NoteTrigger` writes nothing until something has (`IsWriting`). The whole run's saves line is
+936 plus the Blood Gates test's own, at least 936 with none left behind; that test places creatures under a dungeon
+game mode as its siblings do, and its own figure is taken from the run.
 
 **Guard proofs**, both with `prove_cpp_guard`, prefix `Cataclysm.OneOnOne.`:
 
