@@ -636,7 +636,9 @@ int32 UCataclysmDropSpawner::SpawnDropsFor(UWorld* World, int32 EnemyRarityStep,
 										   bool bTheCataclysmBossesPiece,
 										   float GearMore,
 										   ECataclysmRarity HighestRarity,
-										   bool bAPlacedBossesGuaranteedItem)
+										   bool bAPlacedBossesGuaranteedItem,
+										   int32 RolledGearTimes,
+										   int32 RarityTierGiven)
 {
 	if (!World)
 	{
@@ -685,13 +687,17 @@ int32 UCataclysmDropSpawner::SpawnDropsFor(UWorld* World, int32 EnemyRarityStep,
 	//
 	// A COUNT GIVEN IS USED INSTEAD OF ROLLED, which is how The Infested Hoard
 	// asks for exactly one drop. Every other caller gives none.
+	//
+	// A ROLLED COUNT IS TAKEN `RolledGearTimes` TIMES: twice on a Cow Level, from the kill site (the owner's choice of
+	// 2026-12-04). One draw, multiplied, so the same kill in an ordinary dungeon draws the same count and every draw
+	// after it is where it was; each item after it is rolled on its own. A given count is never multiplied.
 	const int32 Count = GearCountGiven >= 0
 		? GearCountGiven
 		: UCataclysmDropRoll::RollDropCount(
 			  // `GearMore` ON THE EXPECTED GEAR ONLY: a lair's Cursed Abomination's step (issue #51 slice B5, L6). 1 for
 			  // every other caller, which leaves the roll exactly as it was.
 			  UCataclysmDropRoll::ExpectedGearDrops(Drops, EnemyRarity, LootQuantity) * FMath::Max(0.0f, GearMore),
-			  Stream);
+			  Stream) * FMath::Max(1, RolledGearTimes);
 	// A CITY'S "MORE CRAFTING MATERIALS" (issue #2781, X2) is the material roll's alone, given as a loot quantity, which
 	// the expected count is in proportion to. Exactly 1 leaves the figure as it was.
 	const int32 MaterialCount = MaterialCountGiven >= 0
@@ -729,6 +735,13 @@ int32 UCataclysmDropSpawner::SpawnDropsFor(UWorld* World, int32 EnemyRarityStep,
 	// `Cataclysm.DifficultyTier 8` to get that back deliberately.
 	const int32 DifficultyTier = ACataclysmGameMode::DifficultyTierIn(World);
 
+	// AND THE TIER WHOSE RARITY CHANCES THE GEAR ROLLS AT, which is the next one up on a Cow Level (the owner's ruling
+	// of 2026-12-04) and the difficulty tier everywhere else. The rarity alone: every other gate above stays on
+	// `DifficultyTier`. Asking draws nothing.
+	const int32 RarityTier = RarityTierGiven > 0
+		? RarityTierGiven
+		: ACataclysmGameMode::GearRarityTierIn(World);
+
 	// AND WHETHER THIS FLOOR MAKES DROPS CHAOTIC, asked the same way. `Chaos_Chaotic_Loot`;
 	// issues #1820 and #41.
 	const bool bChaotic = ACataclysmGameMode::DropsAreChaoticIn(World);
@@ -746,7 +759,7 @@ int32 UCataclysmDropSpawner::SpawnDropsFor(UWorld* World, int32 EnemyRarityStep,
 										  PositiveEnchantments,
 										  NegativeEnchantments, Slot,
 										  DifficultyTier, Together, Stream, Item,
-										  bChaotic, EnchantmentEffects, LowestRarity, HighestRarity))
+										  bChaotic, EnchantmentEffects, LowestRarity, HighestRarity, RarityTier))
 		{
 			// RollItem has already said why. One item failing to roll is not a
 			// reason to drop the rest on the floor unspawned.
@@ -1022,7 +1035,8 @@ FVector UCataclysmDropSpawner::GemScatterOffset(int32 Index, int32 Count)
 }
 
 int32 UCataclysmDropSpawner::SpawnGemsFor(UWorld* World, int32 EnemyRarityStep, float MagicFind, float LootQuantity,
-										  const FVector& At, const FRandomStream& KillStream, bool bMarked)
+										  const FVector& At, const FRandomStream& KillStream, bool bMarked,
+										  int32 RarityTierGiven)
 {
 	if (World == nullptr)
 	{
@@ -1059,14 +1073,16 @@ int32 UCataclysmDropSpawner::SpawnGemsFor(UWorld* World, int32 EnemyRarityStep, 
 		return 0;
 	}
 
-	// THE GEAR'S RARITY ROLL, at the tier being played, with the creature's magic find added to the player's as
-	// `SpawnDropsFor` adds it.
+	// THE GEAR'S RARITY ROLL, with the creature's magic find added to the player's as `SpawnDropsFor` adds it, and at
+	// the tier the gear's rolls at: the next one up on a Cow Level ("Gems too", the owner, 2026-12-04). The count above
+	// stays on the tier being played. Asking draws nothing.
 	const float Together = MagicFind + UCataclysmDropRoll::MagicFindFrom(Drops, EnemyRarity);
+	const int32 RarityTier = RarityTierGiven > 0 ? RarityTierGiven : ACataclysmGameMode::GearRarityTierIn(World);
 
 	int32 Placed = 0;
 	for (int32 Index = 0; Index < Count; ++Index)
 	{
-		const ECataclysmRarity Rarity = UCataclysmDropRoll::RollRarity(Rarities, DifficultyTier, Together, Stream);
+		const ECataclysmRarity Rarity = UCataclysmDropRoll::RollRarity(Rarities, RarityTier, Together, Stream);
 		const FName Gem = UCataclysmGems::RollGem(Gems, Stream);
 		if (Gem.IsNone())
 		{

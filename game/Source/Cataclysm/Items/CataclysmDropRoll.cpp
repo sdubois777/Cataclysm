@@ -287,6 +287,19 @@ ECataclysmRarity UCataclysmDropRoll::CataclysmBossPieceRarity(int32 DifficultyTi
 	return HighestDroppableRarity(FMath::Min(Tier + 1, DifficultyTiers));
 }
 
+int32 UCataclysmDropRoll::RarityTierFor(int32 DifficultyTier, ECataclysmDungeonSubType SubType)
+{
+	// THE NEXT TIER'S CHANCES ON A COW LEVEL, AND THE LAST TIER'S OWN AT THE LAST. The owner's ruling of 2026-12-04.
+	const int32 Tier = FMath::Clamp(DifficultyTier, 1, DifficultyTiers);
+	return Tier; // TESTS FIRST: the rule answers as before until the next commit.
+}
+
+int32 UCataclysmDropRoll::GearRollsFor(ECataclysmDungeonSubType SubType)
+{
+	// TWICE THE GEAR ON A COW LEVEL, at every tier. The owner's choice of 2026-12-04.
+	return 1; // TESTS FIRST: the rule answers as before until the next commit.
+}
+
 float UCataclysmDropRoll::PenaltyAboveTheTier(ECataclysmRarity Rarity,
 											  int32 DifficultyTier)
 {
@@ -2321,7 +2334,8 @@ bool UCataclysmDropRoll::RollItem(const UDataTable* BaseTable,
 								  FCataclysmItem& OutItem, bool bChaoticTiers,
 								  const UDataTable* EnchantmentEffectTable,
 								  ECataclysmRarity LowestRarity,
-								  ECataclysmRarity HighestRarity)
+								  ECataclysmRarity HighestRarity,
+								  int32 RarityTier)
 {
 	OutItem = FCataclysmItem();
 
@@ -2343,10 +2357,15 @@ bool UCataclysmDropRoll::RollItem(const UDataTable* BaseTable,
 
 	// THE RARITY IS ROLLED FIRST AND THE CONTENTS FOLLOW FROM IT. From a lowest rarity when one is given, which only The
 	// High Roller's extra item gives (issue #2741 slice 5b); everything after takes the rarity as it does for any drop.
+	//
+	// AT THE RARITY TIER, which is the difficulty tier unless one is given: the next tier's on a Cow Level
+	// (`RarityTierFor`, the owner's ruling of 2026-12-04). Nothing below this line reads it; the affix cap and
+	// `TierAtDrop` stay on the difficulty tier.
+	const int32 RollsRarityAt = RarityTier > 0 ? RarityTier : DifficultyTier;
 	const ECataclysmRarity Rarity =
 		(LowestRarity == ECataclysmRarity::Everyday && HighestRarity == ECataclysmRarity::Cataclysmic)
-		? RollRarity(GearRarityTable, DifficultyTier, MagicFind, Stream)
-		: RollRarityAtLeast(GearRarityTable, DifficultyTier, MagicFind, LowestRarity, Stream, HighestRarity);
+		? RollRarity(GearRarityTable, RollsRarityAt, MagicFind, Stream)
+		: RollRarityAtLeast(GearRarityTable, RollsRarityAt, MagicFind, LowestRarity, Stream, HighestRarity);
 
 	OutItem.Base = Base;
 	OutItem.GearLevel = GearLevelGateFor(GearRarityTable, Rarity);
