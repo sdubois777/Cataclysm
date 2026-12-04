@@ -126,7 +126,7 @@ The clip column is provisional (see "What is NOT known yet").
 | 6 | **Dive** | 2 | Flies across the room along a line and strikes everything on it, then hovers at the far end | The line marker, 4 m wide (radius 2 m); 0.97 s by the rule; proposed 1.5 s | Step off the line | Heavy hit | Attack7_Flying, 2.5 s (its `Hit` notify gives the landing) |
 | 7 | **Mind Rain** | 2 | Marks three circles of 2.5 m under the player's recent positions; each bursts | Each circle, 1.11 s by the rule; proposed 1.4 s | Keep moving; do not stop to break a conduit inside a circle | Damage; the conduits are where the player wants to stand still, so this forces a choice of when to break them | Flying2, 2.708 s |
 | 8 | **The Fall** | end of 2 | The last conduit breaks; it falls, lands and **takes 50% more damage for 6 seconds** | FlyingDN, then a ring at its feet showing the window | Be near it and spend everything | Nothing; this is the reward | FlyingDN, Gethit3 |
-| 9 | **Mirror Split** | 3, once, at 20% | It dodges and becomes three bodies, **each holding a third of its remaining health**. Each fights with Mind Lash and Hurled Ruin. After 20 seconds, or as soon as one body is left, the bodies still standing join into one, and their health is added back together | Dodge, 1.208 s, then three bodies, each with its own health bar | Kill as many bodies as possible before they join | Three bodies attacking at once, and a full-strength finale (row 10). See "Mirror Split" below | Dodge, 1.208 s |
+| 9 | **Mirror Split** | 3, once, at 20% | It becomes three bodies, **each holding a third of its remaining health**, which jump to three points 22.5 m apart around the room and hold them. Each lashes at a player within reach; the three throw Hurled Ruin on one shared timer. After 20 seconds, or as soon as one body is left, the bodies still standing join into one, and their health is added back together | A ring marker at each landing point and a line from the Psyker to it, for the whole jump; each body has its own health bar | Choose a body, reach it and kill it, then the next, before they join | Blocks from across the room, and a full-strength finale (row 10). See "Mirror Split" below | Dodge, 1.208 s, then Jump, 2.042 s |
 | 10 | **Psychic Collapse** | 3, from the join | Its finale: a ring at its feet, cast as the bodies join and every 20 seconds after. **Its size and damage depend on how many bodies the player killed**: 6.5 m and lethal from full health with none killed, 5.0 m and two thirds of that damage with one killed | 2.0 s at 6.5 m, the ceiling; 1.83 s at 5.0 m, the rule | Walk out | Death from full health if no body was killed | Attack5, 3.0 s |
 
 Attack1 and Attack3 (2.5 s and 2.167 s) are left free in this table on purpose: the editor run decides which clip
@@ -148,12 +148,14 @@ owner's.**
 | When it happens | Once, when the Psyker's health reaches **20%**, in phase 3. **Judgement** | Phase 3 runs from 30% to 0%; the first 10% lets the player meet the landed Psyker before the split |
 | Is the Psyker one of the three? | **Yes. There is no real one and no images: all three bodies are the Psyker**, each holding a third of the health it had at the split (6.67% of its maximum each, at 20%). The split adds no health. **Judgement, read from the owner's "each one gets 33%"** | Three thirds is the whole. If one were the real Psyker and the others extra, the split would add health, which the owner's sentence does not ask for |
 | Does "which one is real" still exist? | **No. Judgement.** Each body shows its own health bar | With real health in every body, a hidden real one would make the damage on the other two count for less, which is the "irrelevant" problem the owner named, moved from the clones to the player's damage. Atziri's split (below) asks a question of that kind; this one does not |
-| How damage lands | A hit on a body takes health from that body only. An area attack that covers two bodies damages both | The owner's point that players fight with large areas and many projectiles: those land on every body they reach, and are worth as much here as anywhere |
-| When the bodies join | **After 20 seconds, or at once when only one body is left.** The bodies still standing walk together and join; **their remaining health is added back into one Psyker. Judgement** | No health is lost or gained by the split. Damage dealt to a body that was not killed still counts, so nothing a player does in the split is wasted |
+| Where the bodies go | **Owner, 2026-12-04: they spread across the arena**, so the player chooses which to chase. **Three points on a circle of 13 m radius around the room's centre, 120° apart, so each pair is 22.5 m apart. The circle is turned so that no point is within 6 m of the player; a point that falls on a pillar or a wall moves to the nearest open floor. Judgement** | The largest area any skill outside the Ultimate slot covers is 10 m in radius (the auras, `Demonic_Warhammer_Special`, `Death_Crossbow_Movement`; `game/Data/WeaponSkills.csv`), 20 m across; with a body's 0.48 m half-width on each side, two bodies 21 m or more apart cannot both be reached by one of those. 22.5 m clears that. The Ultimate slot's 12 to 15 m areas can reach two when the player stands between them; an Ultimate is a build's largest and least frequent attack, so that is left as it is. Judgement. A 13 m circle leaves about 7 m to the edge of the smallest boss room, 40 m across |
+| How each body gets there | **It jumps.** At the split three ring markers appear at the landing points, each joined to the Psyker by a line, and stay for the whole jump; the three bodies leave together in the Jump clip (2.042 s) and land on their markers. The landing does no damage. A body can be hit during the jump. **Judgement** | The owner's ruling asks that the player can see where each body went; the markers show it before the bodies arrive. With no damage on landing, the markers are information, not a telegraph, so the wind-up rule does not apply to them |
+| What the bodies do once there | **Each holds its point** and lashes (Mind Lash, 3 m) at a player who comes within reach. **The three throw Hurled Ruin on one shared timer: one block at a time, from one body, and never a second block while one is in flight. Judgement** | If the bodies walked to the player they would gather, and an area attack would reach all three again. See "Hurled Ruin and the pillars during the split" below |
+| How damage lands | A hit on a body takes health from that body only. An area attack that covers two bodies damages both | The owner's point that players fight with large areas and many projectiles: with the bodies spread, an area attack outside the Ultimate slot reaches one body, and the choice of which body to chase is the player's |
+| When the bodies join | **Owner, 2026-12-04: after 20 seconds** (counted from the landing), or at once when only one body is left. The bodies still standing jump back to the middle of the room and join; **their remaining health is added back into one Psyker** | No health is lost or gained by the split. Damage dealt to a body that was not killed still counts, so nothing a player does in the split is wasted |
 | A body that is not killed | Gives its remaining health back at the join, and counts as "standing" for the finale | The only thing a kill changes is the finale; health is the same either way |
-| All three killed | **The Psyker dies.** Its health was the three bodies' health | Killing every body is killing the boss, so a player strong enough to do it skips the finale |
+| All three killed | **Owner, 2026-12-04: the Psyker dies and the finale is skipped.** Its health was the three bodies' health | Killing every body is killing the boss |
 | How a kill weakens the finale | Psychic Collapse is cast as the bodies join and every 20 seconds after, for the rest of the fight. **Each body killed takes a third off its damage and 1.5 m off its radius. Judgement** | See the table below |
-| What the bodies do | Each body casts Mind Lash and Hurled Ruin on its own timer. **Judgement** | Three bodies attacking at once is the cost of leaving them standing; three bodies throwing blocks also uses up the pillars three times as fast |
 | The 31% floor | **Does not interact.** The floor holds only while the Psyker is in the air, in phase 2; the split is at 20%, in phase 3, on the ground | — |
 | Contributions | Ability level 3 (15 contributions): **four bodies instead of three**, each holding a quarter. Each body killed then takes a quarter off the finale's damage | Replaces "one more image". Judgement |
 
@@ -168,7 +170,23 @@ with its 2-second ceiling):
 | 3 | — | — | — | The Psyker is dead |
 
 With four bodies (ability level 3), each body killed takes a quarter off the damage and still 1.5 m off the radius,
-so three killed leaves a ring of 2.0 m at a quarter of the damage.
+so three killed leaves a ring of 2.0 m at a quarter of the damage. **Four points 90° apart on the 13 m circle would
+be only 18.4 m apart**, close enough for one 10 m area to reach two; so with four bodies the circle is 15 m, which
+puts neighbours 21.2 m apart and leaves about 5 m to the edge of a 40 m room. Judgement.
+
+**Hurled Ruin and the pillars during the split.** Checked because the owner's spread puts the bodies on three sides
+of the player, and a pillar is cover from one direction only.
+
+- **If each body threw on its own timer, the pillars would stop working as cover.** A player behind a pillar from
+  one body is open to the other two, and three bodies throwing would break pillars three times as fast, so most of
+  the cover would be gone before the split ended.
+- **So the three bodies share one Hurled Ruin timer** (judgement, in the table above): one block at a time, from one
+  body, never a second while one is in flight. The block is seen lifting, as it always is, so the player sees which
+  body is throwing and has the lift and the flight across about 13 to 22 m of room to put a pillar between them, or
+  to step out of the block's path. Pillars break after three blocks, as before, at the same rate as one Psyker.
+- **Mind Lash does not reach across the room** (3 m), so only the body the player is fighting lashes. The two
+  others are dangerous only through the shared blocks. The danger of the split is therefore one body at hand and one
+  block at a time from elsewhere, not three bodies at once; what leaving bodies standing costs is the finale.
 
 The 6.5 m cap and the walk-out rule are kept at every row: no row is larger than the cap, and every row is escaped
 by walking.
@@ -231,7 +249,7 @@ Read from `game/Source/Cataclysm/` on 2026-12-04.
 | Soul Anchors, Psychic Conduits | `ACataclysmFloorSourceCharacter`, the destroyable floor creatures the dungeon rules already use; the drawn tether of the Demonic Guide (`ACataclysmDeviceWire`) | **Damage reduction tied to how many stand.** The Phalanx modifier's "less damage per ally near" is the closest pattern; `UCataclysmDamageTakenMultiplier` can only raise damage, so a reduction is new |
 | Ascension, Dive, Mind Rain | The Movement shape's path marker; circle markers | **Flight**: nothing lifts an enemy today. Proposed as animation and a raised mesh only, with the capsule left on the floor, so every skill still reaches it |
 | The Fall | `UCataclysmDamageTakenMultiplier::Hold` (raises damage taken) | — |
-| Mirror Split | Spawning creatures beside a boss (the Gatekeeper's Call the Damned); the boss health bar | **Bodies that divide the boss's health**: three bodies made from the Psyker, each with its own health, whose remaining health is added back into one Psyker when they join, and a count of bodies killed that sets Psychic Collapse's radius and damage |
+| Mirror Split | Spawning creatures beside a boss (the Gatekeeper's Call the Damned); the boss health bar; ring and line markers | **Bodies that divide the boss's health**: three bodies made from the Psyker, each with its own health, whose remaining health is added back into one Psyker when they join; a jump to chosen landing points that keeps clear of pillars and walls; one Hurled Ruin timer shared by several bodies; and a count of bodies killed that sets Psychic Collapse's radius and damage |
 | Psychic Collapse | The Strike shape and its marker | A radius and damage set at cast time from the bodies killed |
 | The arena | The boss room of issue #3047 (`FCataclysmFloorRequest::bBossRoom`, 10 to 12 cells, 40 to 48 m, a 3-cell doorway); the Cataclysm Boss's stairs seal | The door sealing at the first arena (S3) |
 
@@ -271,6 +289,21 @@ wording; the owner chose among them on questions 1 and 2 and wrote their own ans
 | 1. Full invulnerability, and the 31% floor while in the air | Chose **"Keep ban + 31% floor"**, described as "Never fully immune. While flying, health stops at 31% until the conduits break." The design document's rule against full invulnerability stands, and so does the floor |
 | 2. Does the middle phase end on the conduits or on health? | Chose **"Ends on conduits"**, described as "It falls when the last conduit breaks, then takes 50% more damage for 6 seconds." As proposed |
 | 3. Mirror Split's tell | Rejected images that die to one hit, verbatim: "Most arpgs the player is screen clearing or shooting tons of projectiles or has a large aoe. Things that die in 1 hit are basically irrelevant, especially in a boss fight. Maybe they should be clones and each one gets 33% of the remaining health, and killing them lowers the power of the finale?" Mirror Split is rewritten to that shape in the section "Mirror Split"; what the answer left open is proposed there and labelled as judgement |
+
+**Three further answers on Mirror Split, 2026-12-04**, relayed the same way: the option labels and their
+descriptions are the coordinating session's wording, and the owner chose among them. The second was the coordinating
+session's own question, asked because an area attack covering all three bodies would make the split three times the
+damage for area builds.
+
+| Question | The owner's answer |
+|---|---|
+| What happens when all three bodies are killed? | Chose **"Psyker dies, no finale"**, described as "Killing all three is the win; the finale is skipped." As proposed |
+| Where do the bodies go? | Chose **"Spread across arena"**, described as "On the split they jump to three separate points around the arena, so you choose which to chase." Written into the section "Mirror Split" |
+| When do the bodies join again? | Chose **"Rejoin after 20 s"**, described as "After 20 seconds the survivors merge back into one Psyker with their remaining health, and the finale starts. Damage you dealt still counts." As proposed |
+
+These remain this proposal's judgements, with no owner ruling: that the three bodies are equal with no real one;
+that each body killed takes a third off the finale's damage and 1.5 m off its radius; the split at 20%; what the
+bodies do (Mind Lash, and Hurled Ruin on one shared timer); the landing points; and four bodies at ability level 3.
 
 ## What happens next
 
