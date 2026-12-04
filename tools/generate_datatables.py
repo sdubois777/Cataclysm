@@ -5942,7 +5942,7 @@ EMPIRE_TREE_EFFECT_KINDS = (
     # Slice 4: a dungeon's walk and depth, and what a clear brings.
     "WalkTimeCompounded", "WalkTimeHalvedAboveFloors", "WalkDaysFewer",
     "WalkDaysFewerWhenAlone", "WalkDaysFewerPerActiveType",
-    "WalkDaysFewerOnFallenCities", "WalkDaysFewerPerFloorCleared",
+    "WalkDaysFewerOnFallenCities",
     "WalkOneDayWithinDaysOfFalling", "FloorsAdded", "FloorsAddedPerActiveType",
     "FloorsPerBranchStep", "RemoveAnotherDungeonChance", "EmpirePointsFromClears",
     # Slice 5a: the player's magic find, loot quantity, movement speed and
@@ -6092,7 +6092,7 @@ EMPIRE_TREE_EFFECTS = {
     "Opportunist": [("WalkDaysFewerWhenAlone", 1.0)],
     "Sovereign's Haste": [("WalkDaysFewerPerActiveType", 1.0, 0, "", 30.0)],
     "Imperial Roads": [("WalkDaysFewerOnFallenCities", 1.0)],
-    "Rapid Descent": [("WalkDaysFewerPerFloorCleared", 0.1)],
+    "Rapid Descent": [("WalkTimeCompounded", 0.025)],
     "The Last Stand": [("WalkOneDayWithinDaysOfFalling", 7.0)],
     # The depth: floors per point, added when a dungeon is made (W3).
     "Deep Boring": [("FloorsAdded", 1.0)],

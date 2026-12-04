@@ -2453,12 +2453,12 @@ enum class ECataclysmEmpireTreeEffect : uint8
 	WalkTimeHalvedAboveFloors,
 
 	/** Days off a dungeon's walk: every dungeon; one alone on its city; per active Cataclysm type, to a cap; on Fallen City
-	 *  dungeons; for each floor cleared before the last. */
+	 *  dungeons. Rapid Descent was a fifth, days off for each floor cleared, until the owner ruled it a share off on
+	 *  2026-12-04; it is `WalkTimeCompounded` now. */
 	WalkDaysFewer,
 	WalkDaysFewerWhenAlone,
 	WalkDaysFewerPerActiveType,
 	WalkDaysFewerOnFallenCities,
-	WalkDaysFewerPerFloorCleared,
 
 	/** A dungeon on a city the hits scheduled over this many days would fell walks in one day. */
 	WalkOneDayWithinDaysOfFalling,
