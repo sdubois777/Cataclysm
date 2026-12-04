@@ -11,8 +11,13 @@
 #include "Dungeon/CataclysmDungeonGameMode.h"
 #include "Dungeon/CataclysmDungeonStairs.h"
 #include "Dungeon/CataclysmFloorGenerator.h"
+#include "AbilitySystem/CataclysmAbilitySystemComponent.h"
+#include "AbilitySystem/CataclysmClassResourceAttributeSet.h"
 #include "AbilitySystem/CataclysmCommand.h"
 #include "AbilitySystem/CataclysmMinion.h"
+#include "AbilitySystem/CataclysmStatPipeline.h"
+#include "GameFramework/PlayerController.h"
+#include "Player/CataclysmPlayerState.h"
 #include "Character/CataclysmEnemyCharacter.h"
 #include "Engine/World.h"
 #include "HAL/IConsoleManager.h"
@@ -556,7 +561,9 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmStairsFollowersTest,
  * for you until it dies" (Subjugate's row), so it goes down the stairs with
  * the player; so does a summoned imp. A deployed gadget stays where it was put
  * rather than following, so it goes with the floor. An enemy nobody took is
- * cleared as before.
+ * cleared as before. The player here holds no follow passive; a gadget that
+ * follows comes down the stairs, which
+ * `AFollowingGadgetComesDownTheStairsAndAStandingOneDoesNot` tests.
  */
 bool FCataclysmStairsFollowersTest::RunTest(const FString& Parameters)
 {
@@ -630,6 +637,139 @@ bool FCataclysmStairsFollowersTest::RunTest(const FString& Parameters)
 	}
 	TestTrue(TEXT("the turret went with the floor"), Gone(Turret));
 	TestTrue(TEXT("and so did the enemy nobody took"), Gone(Stranger));
+	return true;
+}
+
+namespace CataclysmStairsFollowingGadgetTest
+{
+	/** The Fervour each turret holds back in the test: any figure above nought that fits the pool of 100. */
+	constexpr float StairsGadgetReserve = 5.0f;
+
+	/**
+	 * A possessed player with a pool of 100 holding 100, so the player has an ability system to hold the follow passive
+	 * and Fervour to reserve. The stairs tests' other players are not possessed and have neither.
+	 */
+	ACataclysmPlayerCharacter* SpawnPossessedStairsPlayer(UWorld* World, UCataclysmAbilitySystemComponent*& OutSystem)
+	{
+		OutSystem = nullptr;
+		ACataclysmPlayerState* State = World->SpawnActor<ACataclysmPlayerState>();
+		APlayerController* Controller = World->SpawnActor<APlayerController>();
+		ACataclysmPlayerCharacter* Player =
+			World->SpawnActor<ACataclysmPlayerCharacter>(FVector::ZeroVector, FRotator::ZeroRotator);
+		if (!State || !Controller || !Player)
+		{
+			return nullptr;
+		}
+		Controller->SetPlayerState(State);
+		Controller->Possess(Player);
+		OutSystem = State->GetCataclysmAbilitySystemComponent();
+		if (OutSystem)
+		{
+			OutSystem->SetNumericAttributeBase(UCataclysmClassResourceAttributeSet::GetMaxClassResourceAttribute(),
+											   100.0f);
+			OutSystem->SetNumericAttributeBase(UCataclysmClassResourceAttributeSet::GetClassResourceAttribute(), 100.0f);
+		}
+		return Player;
+	}
+
+	/** Walking Arsenal's reach of 8 m on the player's stat line when `bFollows`, and an empty stat line when not. */
+	void GiveTheFollowPassive(UCataclysmAbilitySystemComponent* System, bool bFollows)
+	{
+		TMap<FName, FCataclysmStatInputs> Stats;
+		if (bFollows)
+		{
+			FCataclysmStatModifier Row;
+			Row.Bucket = ECataclysmStatBucket::Flat;
+			Row.Source = ECataclysmModifierSource::PassiveKeystone;
+			Row.Value = 8.0f;
+			Stats.FindOrAdd(FName(ACataclysmMinion::GadgetFollowWithinMetresStat)).Modifiers.Add(Row);
+		}
+		System->SetStatInputs(MoveTemp(Stats));
+	}
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmStairsFollowingGadgetTest,
+	"Cataclysm.DungeonStairs.AFollowingGadgetComesDownTheStairsAndAStandingOneDoesNot",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * Ruled by the owner on 2026-12-04, choosing "Following ones come (Recommended)": "A gadget that follows you (through the
+ * follow passive) goes down the stairs with you. A gadget left standing where you placed it is still destroyed."
+ *
+ * TWO WORLDS, because one player cannot hold one gadget that follows and one that stands: the follow passive
+ * (`gadget_follow_within_metres`) reaches every gadget the player has. In the first the player holds it, and the Bolt
+ * Turret comes down the stairs and stands beside the player, still holding its Fervour back. In the second, the control,
+ * the player does not, and the turret goes with the floor and its reserve with it.
+ */
+bool FCataclysmStairsFollowingGadgetTest::RunTest(const FString& Parameters)
+{
+	using namespace CataclysmStairsTest;
+	using namespace CataclysmStairsFollowersTest;
+	using namespace CataclysmStairsFollowingGadgetTest;
+
+	for (const bool bFollows : {true, false})
+	{
+		const TCHAR* const Case = bFollows ? TEXT("following") : TEXT("standing");
+
+		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+		if (!TestNotNull(FString::Printf(TEXT("%s: a test world was created"), Case), World))
+		{
+			return false;
+		}
+		ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+
+		ACataclysmDungeonGameMode* Mode = SpawnModeOnAFloor(World, /*EnemyScale=*/0.0f);
+		UCataclysmAbilitySystemComponent* System = nullptr;
+		ACataclysmPlayerCharacter* Player = Mode ? SpawnPossessedStairsPlayer(World, System) : nullptr;
+		if (!TestNotNull(FString::Printf(TEXT("%s: a possessed player on a floor"), Case), Player)
+			|| !TestNotNull(FString::Printf(TEXT("%s: with an ability system"), Case), System)
+			|| !TestTrue(FString::Printf(TEXT("%s: placed on the first floor"), Case), Mode->PlaceAtEntrance(Player)))
+		{
+			return false;
+		}
+		GiveTheFollowPassive(System, bFollows);
+
+		ACataclysmMinion* Turret = SummonFor(Player, TEXT("BoltTurret"), -2.0f);
+		if (!TestNotNull(FString::Printf(TEXT("%s: a turret was deployed"), Case), Turret))
+		{
+			return false;
+		}
+		TestTrue(FString::Printf(TEXT("%s: the turret is a gadget"), Case), Turret->IsGadget());
+		TestEqual(FString::Printf(TEXT("%s: the turret follows its summoner only with the passive"), Case),
+				  Turret->FollowsItsSummoner(), bFollows);
+		UCataclysmCommand::HoldReserve(Player, Turret, StairsGadgetReserve, nullptr);
+		TestEqual(FString::Printf(TEXT("%s: on the first floor the turret holds Fervour back"), Case),
+				  UCataclysmCommand::ReservedFervourOf(Player), StairsGadgetReserve, 0.001f);
+
+		if (!TestTrue(FString::Printf(TEXT("%s: the player goes down a floor"), Case), Mode->GoDownOneFloor(Player)))
+		{
+			return false;
+		}
+		const FVector Arrived = Player->GetActorLocation();
+
+		if (bFollows)
+		{
+			if (!TestFalse(TEXT("following: the turret came down the stairs"), Gone(Turret)))
+			{
+				continue;
+			}
+			const float Metres = static_cast<float>(FVector::Dist2D(Turret->GetActorLocation(), Arrived)) / M;
+			TestTrue(FString::Printf(TEXT("following: the turret stands beside the player: %.2f m away"), Metres),
+					 Metres <= 2.0f);
+			TestTrue(TEXT("following: the turret stands on walkable floor"),
+					 Mode->CurrentFloor->GetPlan().IsFloor(Mode->CurrentFloor->CellOfWorld(Turret->GetActorLocation())));
+			TestTrue(TEXT("following: the player still commands it"),
+					 UCataclysmCommand::ThingsCommandedBy(Player).Contains(Turret));
+			TestEqual(TEXT("following: on the new floor it still holds the same Fervour back"),
+					  UCataclysmCommand::ReservedFervourOf(Player), StairsGadgetReserve, 0.001f);
+		}
+		else
+		{
+			TestTrue(TEXT("standing: the turret went with the floor"), Gone(Turret));
+			TestEqual(TEXT("standing: and its Fervour is no longer held back"),
+					  UCataclysmCommand::ReservedFervourOf(Player), 0.0f, 0.001f);
+		}
+	}
 	return true;
 }
 
