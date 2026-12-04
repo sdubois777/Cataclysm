@@ -3081,22 +3081,28 @@ def test_the_settings_block_states_every_condition(cadence_run):
     # time, so the day totals fell to Sovereign's Haste alone and a block
     # stating only them would read as if the branch had stopped mattering.
     # Issue #1383.
+    #
+    # **THE TWO ROWS HAVE DIFFERENT MULTIPLIERS SINCE 2026-12-04.** The owner
+    # ruled Rapid Descent "-2.5% per point", a fifth speed node. The whole
+    # branch buys it, 0.975 ** 65 * 0.88 = 0.1697; the 56-point build does not,
+    # 0.975 ** 55 * 0.88 = 0.2186. Until then both rows read x0.2186.
     for expected in ("Explorer whole branch           days removed=10 at "
-                     "tier 1 and 30 at tier 4",
+                     "tier 1 and 30 at tier 4, walk x0.1697",
                      "Explorer day nodes only         days removed=0, "
-                     "walk x0.2186, floors +0 at every tier",
-                     "walk x0.2186"):
+                     "walk x0.2186, floors +0 at every tier"):
         assert expected in printed, (
             f"the settings block no longer states: {expected}. Issue #1386 "
             "found that the shipped preset is one sub-build of the branch "
             "and not the branch, so a grid measured against either has to "
             "say which; issue #1383 made the branch a multiplier, so the "
             "multiplier has to be in the block as well as the day total.")
-    assert printed.count("walk x0.2186") == 2, (
-        "both Explorer rows in the settings block should carry the walk "
-        "multiplier. The two presets differ in their depth nodes and not in "
-        "their speed, and a block that showed it once would read as if only "
-        "one of them had it.")
+    for multiplier in ("walk x0.1697", "walk x0.2186"):
+        assert printed.count(multiplier) == 1, (
+            f"{multiplier!r} appears {printed.count(multiplier)} times in the "
+            "settings block and should appear once. Each Explorer row carries "
+            "its own walk multiplier, and since Rapid Descent became a share "
+            "of the walk on 2026-12-04 the whole branch is faster than the "
+            "56-point build by Rapid Descent's 0.975 ** 10.")
     assert "raised to the knob" in printed, (
         "the settings block no longer says surge_count_max was lifted.")
 
