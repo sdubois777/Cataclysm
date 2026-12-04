@@ -87,7 +87,27 @@ count, and adopts no new formula. The 2 is the owner's choice of a labelled judg
 
 ### Evidence
 
-To be filled in from the runs.
+Unreal, measured on this branch with `python tools/unreal_build.py tests`. The two narrow runs check out the tests
+commit and the rule commit. Two corrections to the test file were found by these runs and made on the branch
+(`32e91ce0f`: it included a header that does not exist; `88ff6b373`: the live kill test gave all twenty kills one
+random stream, so the Cow Level's extra items moved every later kill's counts and the two arms could not be compared).
+Each narrow run therefore ran on a local commit, never pushed, holding the commit it stands for plus those two
+corrections, and the same diff on each.
+
+| Run | Commit (stands for) | What it printed |
+|---|---|---|
+| Cow Level tests, rule answering as an ordinary dungeon | `363a87334` (`96b08bb9b`) | `5 tests performed, 0 succeeded, 5 failed`, all five named, each only on its Cow Level lines: `RarityTierFor` at tiers 1 to 7, `GearRollsFor`'s Cow Level line, the Cow Level arm's Everyday, Superb and Masterful counts, "twice" (2003 against 4006) and both "above tier 3's cap" lines, and the game mode's three Cow Level lines. Every control passed; materials 967 = 967. `Test saves: 0 written and deleted, 0 left behind` |
+| Cow Level tests, with the rule | `2c5936dcc` (`6de732fa7`) | `5 tests performed, 5 succeeded, 0 failed`; `0 written and deleted, 0 left behind` |
+| Whole suite | `88ff6b373` (the branch before development's `ad2175131` was merged) | `6497 tests performed, 6497 succeeded, 0 failed. 67 skipped part of what they check`; `Test saves: 948 written and deleted, 0 left behind` |
+
+What the run with the rule printed:
+- Tier 3 kills, Cow Level against ordinary: gear 4006 against 2003, materials 967 against 967. The rarest gear and
+  the rarest gem are Ascendant against Mythical, which is tier 3's cap.
+- 20,000 items: the Cow Level's rarity counts, 8539 5431 3578 2360 84 6 2 0, against tier 4's expected 8451 5509 3591
+  2341. The ordinary control's, 9846 5318 3043 1733 54 6 0 0, against tier 3's expected 9822 5441 3014 1669.
+- The live kill test took 3.6 s, and the five tests together 6.0 s.
+
+The log held no "Package is unloadable" line after any run, and every checkout had all 142 LFS files.
 
 ---
 
