@@ -14,6 +14,10 @@
 #include "AbilitySystem/CataclysmTargeting.h"
 #include "AbilitySystem/CataclysmWeaponSkills.h"
 #include "AbilitySystemComponent.h"
+#include "Character/CataclysmCharacterCreation.h"
+#include "Items/CataclysmEquipmentComponent.h"
+#include "Player/CataclysmPlayerState.h"
+#include "GameFramework/Pawn.h"
 #include "GameFramework/PlayerController.h"
 #include "Items/CataclysmDropRoll.h"
 #include "Items/CataclysmGems.h"
@@ -588,6 +592,29 @@ void UCataclysmDropSpawner::PlayerLootStats(const UWorld* World,
 				OutMagicFind, OutLootQuantity);
 }
 
+TArray<FCataclysmWeaponCarrying> UCataclysmDropSpawner::PlayerHeldWeapons(const UWorld* World)
+{
+	const APlayerController* Controller = World ? World->GetFirstPlayerController() : nullptr;
+	return HeldWeaponsOf(Controller ? Controller->GetPawn() : nullptr);
+}
+
+TArray<FCataclysmWeaponCarrying> UCataclysmDropSpawner::HeldWeaponsOf(const AActor* Character)
+{
+	const UCataclysmEquipmentComponent* Equipment =
+		Character ? Character->FindComponentByClass<UCataclysmEquipmentComponent>() : nullptr;
+	if (!Equipment)
+	{
+		return TArray<FCataclysmWeaponCarrying>();
+	}
+	// THE CREATION TYPE AS THE CHARACTER'S OWN SKILL POOL ASKS FOR IT (`ACataclysmPlayerCharacter`'s fill): the chosen
+	// one from the player state, or the default with none.
+	const APawn* Pawn = Cast<APawn>(Character);
+	const ACataclysmPlayerState* Chooser = Pawn ? Pawn->GetPlayerState<ACataclysmPlayerState>() : nullptr;
+	const FName CreationType =
+		Chooser ? Chooser->GetChosenDamageType() : UCataclysmCharacterCreation::DefaultDamageType;
+	return Equipment->WornWeaponsCarrying(CreationType);
+}
+
 void UCataclysmDropSpawner::LootStatsOf(const AActor* Character,
 										float& OutMagicFind,
 										float& OutLootQuantity)
@@ -733,6 +760,11 @@ int32 UCataclysmDropSpawner::SpawnDropsFor(UWorld* World, int32 EnemyRarityStep,
 	// issues #1820 and #41.
 	const bool bChaotic = ACataclysmGameMode::DropsAreChaoticIn(World);
 
+	// AND THE WEAPONS THE PLAYER HOLDS AS THIS KILL DROPS, which a ring's skill-specific enchantments favour (issue
+	// #2882: "A ring favours the skills of the weapons you hold when it drops"). Read once per kill: every item of one
+	// kill drops at the same moment.
+	const TArray<FCataclysmWeaponCarrying> HeldWeapons = PlayerHeldWeapons(World);
+
 	int32 Spawned = 0;
 	for (int32 Index = 0; Index < Count; ++Index)
 	{
@@ -746,7 +778,8 @@ int32 UCataclysmDropSpawner::SpawnDropsFor(UWorld* World, int32 EnemyRarityStep,
 										  PositiveEnchantments,
 										  NegativeEnchantments, Slot,
 										  DifficultyTier, Together, Stream, Item,
-										  bChaotic, EnchantmentEffects, LowestRarity, HighestRarity))
+										  bChaotic, EnchantmentEffects, LowestRarity, HighestRarity,
+										  &HeldWeapons))
 		{
 			// RollItem has already said why. One item failing to roll is not a
 			// reason to drop the rest on the floor unspawned.

@@ -145,10 +145,16 @@ def test_a_drop_draws_what_it_drew_before_and_only_the_imprint_passes_the_pairs_
         if "/Tests/" in path.as_posix():
             continue
         for call in calls(code(path), "RollEnchantments"):
-            if call.count(",") >= 6 and not call.startswith("RollEnchantments( const"):
+            if call.startswith("RollEnchantments( const"):
+                continue
+            # THE SEVENTH ARGUMENT IS THE PAIRS ON THE PIECE. Read by position since #2882 added an eighth, the weapons
+            # the item favours, which the drop passes with an explicit null seventh.
+            arguments = [re.sub(r"/\*.*?\*/", "", each).strip() for each in call[call.index("(") + 1:-1].split(",")]
+            if len(arguments) >= 7 and arguments[6] != "nullptr":
                 passing.append(f"{path.name}: {call[:140]}")
     assert passing == [
-        "CataclysmForge.cpp: RollEnchantments(PositiveTable, NegativeTable, Slot, 1, Stream, Rolled, &Item.Enchantments)"
+        "CataclysmForge.cpp: RollEnchantments(PositiveTable, NegativeTable, Slot, 1, Stream, Rolled, &Item.Enchantments, "
+        "&Favoured)"
     ], f"what passes the pairs on a piece: {passing}"
     # THE CONTROL: the sweep sees the drop's own call.
     assert any("OutItem.EnchantmentCount, Stream" in call for call in calls(code(DROP_CPP), "RollEnchantments")), (

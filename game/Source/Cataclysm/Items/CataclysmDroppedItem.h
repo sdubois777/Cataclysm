@@ -9,6 +9,7 @@
 #include "CataclysmDroppedItem.generated.h"
 
 struct FCataclysmEmpireTreeDropRules;
+struct FCataclysmWeaponCarrying;
 
 class UCataclysmInventoryComponent;
 class UDataTable;
@@ -595,6 +596,20 @@ public:
 	 */
 	static void LootStatsOf(const AActor* Character, float& OutMagicFind,
 							float& OutLootQuantity);
+
+	/**
+	 * The weapons the player holds now, each with the damage types it carries: what a ring that drops favours. Issue
+	 * #2882. Found as `PlayerLootStats` finds the player, the first player controller's pawn, and read by
+	 * `HeldWeaponsOf`. Empty with no player, which is every automation test that kills a creature with no player made.
+	 */
+	static TArray<FCataclysmWeaponCarrying> PlayerHeldWeapons(const UWorld* World);
+
+	/**
+	 * The weapons one character holds, each with the damage types it carries, as its skill pool reads them
+	 * (`UCataclysmEquipmentComponent::WornWeaponsCarrying`): a weapon carrying no damage type counts as carrying the
+	 * character's creation type. Empty for an actor with no equipment.
+	 */
+	static TArray<FCataclysmWeaponCarrying> HeldWeaponsOf(const AActor* Character);
 
 	/**
 	 * Roll the crafting materials a kill drops and put them on the floor.

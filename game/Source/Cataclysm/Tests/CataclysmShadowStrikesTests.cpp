@@ -14,7 +14,10 @@
 #include "AbilitySystem/CataclysmTargeting.h"
 #include "AbilitySystem/CataclysmTeams.h"
 #include "AbilitySystem/CataclysmVitalAttributeSet.h"
+#include "AbilitySystem/CataclysmWeaponSkills.h"
 #include "Character/CataclysmEnemyCharacter.h"
+#include "Items/CataclysmDropRoll.h"
+#include "Items/CataclysmItem.h"
 #include "Tests/CataclysmTestWorld.h"
 #include "Components/CapsuleComponent.h"
 #include "Engine/World.h"
@@ -405,6 +408,88 @@ bool FCataclysmShadowStrikesGuardTheMasterTest::RunTest(const FString&)
 	TestTrue(TEXT("with it, the Imp turns on the last enemy that hit its master"), WithTheFlag == Attacker);
 	TestEqual(TEXT("and deals 3% more to it"), AgainstAttacker, 1.03f, 0.0001f);
 	TestEqual(TEXT("CONTROL: and not to another"), AgainstOther, 1.0f, 0.0001f);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmLungeKillRowTest,
+	"Cataclysm.SkillEnchantmentRows.ALungeKillMovesBesideTheStrongestWithinTenMetresAndStrikesIt",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * "When your Lunge kills, you move beside the strongest enemy within 10 meters (the enemy Deathmark marked, if you have
+ * Deathmark) and strike it for 100% of weapon damage", as its real row's actions, built by the walk equipping a helm
+ * carrying it takes (issue #2882, PR 1). The action is Thousand Cuts' (`dash_to_strongest_and_strike`), whose mark and
+ * reach the tests above prove; this proves the row carries it, at 100, and only for Lunge. A creature of 1000 health 3
+ * metres away, one of 5000 at 8 metres and one of 9000 at 20, past the reach. THE CONTROL, first: a kill by another War
+ * sword skill, which shares `Item.Weapon.Sword` and `Element.War` and differs in its slot, moves nobody and strikes
+ * nothing. Then a Lunge kill moves the wearer beside the 5000 and strikes it, and neither of the others.
+ */
+bool FCataclysmLungeKillRowTest::RunTest(const FString&)
+{
+	using namespace CataclysmShadowStrikesTest;
+
+	const TArray<FCataclysmWeaponSkill> War =
+		UCataclysmWeaponSkills::SkillsOfDamageType(UCataclysmWeaponSkills::LoadGeneratedTable(), TEXT("War"));
+	const FGameplayTag Sword = FGameplayTag::RequestGameplayTag(FName(TEXT("Item.Weapon.Sword")), false);
+	const FCataclysmWeaponSkill* Lunge =
+		War.FindByPredicate([](const FCataclysmWeaponSkill& Skill) { return Skill.Name == TEXT("Lunge"); });
+	const FCataclysmWeaponSkill* Other = War.FindByPredicate([Sword](const FCataclysmWeaponSkill& Skill)
+		{ return Skill.Name != TEXT("Lunge") && Skill.Tags.HasTagExact(Sword); });
+
+	TMap<FName, TArray<FCataclysmStatModifier>> Totals;
+	TArray<FCataclysmPoolAction> Actions;
+	FCataclysmItem Helm;
+	Helm.Base = FName(TEXT("Head_Helm"));
+	FCataclysmRolledEnchantment Rolled;
+	Rolled.Positive = FName(TEXT("Positive_When_your_Lunge_kills_you_move_beside_the_stron"));
+	Rolled.Negative = FName(TEXT("Negative_Can_t_use_a_basic_attack"));
+	Helm.Enchantments.Add(Rolled);
+	Helm.EnchantmentCount = 1;
+	UCataclysmItemModifiers::AccumulateEnchantmentsInto(
+		Totals, {Helm}, UCataclysmItemModifiers::LoadEnchantmentEffectTable(),
+		UCataclysmDropRoll::LoadPositiveEnchantmentTable(), UCataclysmDropRoll::LoadNegativeEnchantmentTable(), &Actions);
+
+	UWorld* World = MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("world"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+	ACataclysmEnemyCharacter* Wearer = WearerAt(World, FVector::ZeroVector);
+	ACataclysmEnemyCharacter* Weak = CreatureAt(World, FVector(3.0f * M, 0, 0), 1000.0f);
+	ACataclysmEnemyCharacter* Strong = CreatureAt(World, FVector(0, 8.0f * M, 0), 5000.0f);
+	ACataclysmEnemyCharacter* Far = CreatureAt(World, FVector(-20.0f * M, 0, 0), 9000.0f);
+	UCataclysmAbilitySystemComponent* System = SystemOf(Wearer);
+	if (!TestTrue(TEXT("set-up: Lunge and another War sword skill are real skills"), Lunge && Other)
+		|| !TestNotNull(TEXT("set-up: a wearer and three creatures"), Weak && Strong && Far ? System : nullptr)
+		|| !TestEqual(TEXT("set-up: the row gives one action"), Actions.Num(), 1))
+	{
+		return false;
+	}
+	TestTrue(TEXT("the row's action is the move-and-strike"), Actions[0].bDashToStrongestAndStrike);
+	TestEqual(TEXT("for 100% of weapon damage"), Actions[0].Percent, 100.0f, 0.001f);
+	AddInfo(FString::Printf(TEXT("the control's sword skill is %s"), *Other->Name));
+	System->SetPoolActions(Actions);
+
+	float WeakWas = HealthOf(Weak), StrongWas = HealthOf(Strong), FarWas = HealthOf(Far);
+	System->ActOnEvent(FName(TEXT("kill")), &Other->Tags, 0.0f, /*bLanded=*/true, nullptr);
+	TestEqual(TEXT("CONTROL: another War sword skill's kill: the wearer has not moved"),
+			  FVector::Dist(Wearer->GetActorLocation(), FVector::ZeroVector), 0.0, 1.0);
+	TestEqual(TEXT("CONTROL: and the 5000 is not struck"), StrongWas - HealthOf(Strong), 0.0f, 0.001f);
+
+	System->ActOnEvent(FName(TEXT("kill")), &Lunge->Tags, 0.0f, /*bLanded=*/true, nullptr);
+	const float Apart = FVector::Dist2D(Wearer->GetActorLocation(), Strong->GetActorLocation());
+	const float Touching = Wearer->GetCapsuleComponent()->GetScaledCapsuleRadius()
+		+ Strong->GetCapsuleComponent()->GetScaledCapsuleRadius();
+	AddInfo(FString::Printf(TEXT("LUNGE: the wearer %.1f cm from the 5000's centre (radii %.1f); the 5000 lost %.1f, "
+								 "the 1000 %.1f, the 9000 %.1f"),
+							Apart, Touching, StrongWas - HealthOf(Strong), WeakWas - HealthOf(Weak),
+							FarWas - HealthOf(Far)));
+	TestTrue(TEXT("a Lunge kill: the wearer stands outside the strongest within 10 metres"), Apart >= Touching - 0.5f);
+	TestTrue(TEXT("beside it, within one 10 cm step"), Apart <= Touching + 10.5f);
+	TestTrue(TEXT("and strikes it"), StrongWas - HealthOf(Strong) > 0.0f);
+	TestEqual(TEXT("CONTROL: and not the weaker one"), WeakWas - HealthOf(Weak), 0.0f, 0.001f);
+	TestEqual(TEXT("CONTROL: nor the stronger one at 20 metres, past the reach"), FarWas - HealthOf(Far), 0.0f, 0.001f);
 	return true;
 }
 

@@ -13,6 +13,21 @@ struct FCataclysmGearRarityRow;
 struct FCataclysmGoldRow;
 struct FCataclysmItemBaseRow;
 struct FCataclysmMaterialTierRow;
+struct FCataclysmWeaponCarrying;
+
+/**
+ * What an enchantment row is scoped to, read from its own `Tags` by `UCataclysmDropRoll::EnchantmentScopeOf`. Issue
+ * #2882. Not reflected: nothing outside C++ reads it.
+ */
+enum class ECataclysmEnchantmentScope : uint8
+{
+	/** Neither of the two below: reaches skills and stats by its tags, and may roll on any slot its slot tag allows. */
+	Generic,
+	/** One `Item.Weapon.` tag, one `Element.` tag and one `Slot.` tag other than `Slot.Aura`: one weapon skill. */
+	Skill,
+	/** One `Element.` tag and `Slot.Aura`, and no `Item.Weapon.` tag: one damage type's aura. */
+	Aura,
+};
 class UDataTable;
 
 /**
@@ -908,10 +923,92 @@ public:
 	static bool EnchantmentSuitsSlot(const FCataclysmEnchantmentRow& Row,
 									 const FString& Slot);
 
-	/** Every row of a table that may appear on a gear slot. */
+	// -----------------------------------------------------------------------
+	// Skill-specific enchantments. Issue #2882.
+	// -----------------------------------------------------------------------
+
+	/**
+	 * How much likelier than a generic row, inside its weight band, a skill-specific row is on an item that favours it.
+	 * Four.
+	 *
+	 * THE OWNER'S RULINGS SAY THAT IT IS HIGHER, NOT BY HOW MUCH. "rings and weapons should still be able to roll the
+	 * more generic enchantments, they should just have a higher chance to roll enchantments based on your available
+	 * skills" (2026-12-03), and #2882's "they should be weighted more on weapons". The number was delegated to the
+	 * coordinating session, which set it on 2026-12-04: ITS JUDGEMENT, on research that settles the shape and a ratio of
+	 * two (Path of Exile 1's modifier data weights a modifier on an item it suits at twice its weight on an item it
+	 * does not, and at 0 on an item it is not for). Four rather than two because two gives one weapon in four a row for
+	 * its own skills when the design pool is built, and four gives two in five; four is also this game's step between
+	 * enchantment weights (`EnchantmentWeightStep`). `docs/DECISIONS.md` has the measurement. A tuning value.
+	 */
+	static constexpr float FavouredSkillEnchantmentWeight = 4.0f;
+
+	/**
+	 * How likely, against a generic row of its band, a ring is to roll a skill-specific row for a skill no held weapon
+	 * gives. One in thirty-two.
+	 *
+	 * THE OWNER'S RULING SAYS LOWER, NOT BY HOW MUCH: "A ring can, but it should be a lower than normal chance. To
+	 * inspire the player making a new build" (2026-12-03). The coordinating session set it on 2026-12-04, ITS
+	 * JUDGEMENT: about 85% of a ring's skill-specific rows for held skills and 15% for the rest, the share Diablo III's
+	 * class-weighted drops are reported to use (a community figure; no Blizzard source was found). With the design
+	 * pool built, about forty rows are held against about a thousand not held, and one in thirty-two gives 83% and
+	 * 17%. The shares are lower while few rows are built. A tuning value.
+	 */
+	static constexpr float UnheldSkillEnchantmentWeight = 1.0f / 32.0f;
+
+	/**
+	 * Whether a row is generic, one skill's, or one aura's, and for the last two the weapon tag and damage type it
+	 * names.
+	 *
+	 * READ FROM THE ENCHANTMENT ROW'S OWN TAGS, NOT ITS EFFECT ROWS, so the draw needs no effect table. Every
+	 * enchantment's tags are written with its effect rows, and `tools/tests/test_skill_enchantment_rows.py` holds that
+	 * a skill or aura row's tags name the same skill as every one of its effect rows' `RequiredTags`. An aura
+	 * enchantment with no `Element.` tag, which every aura enchantment written before #2882 is, is generic: it reaches
+	 * whichever aura the player holds.
+	 *
+	 * @param OutWeaponTag  for a skill row, its `Item.Weapon.` tag, for example "Item.Weapon.2HCrossbow"
+	 * @param OutDamageType  for a skill or aura row, the damage type its `Element.` tag names, for example "War"
+	 */
+	static ECataclysmEnchantmentScope EnchantmentScopeOf(const FCataclysmEnchantmentRow& Row, FString& OutWeaponTag,
+														 FString& OutDamageType);
+
+	/**
+	 * The weight of one row inside its weight band, for one item: 1 for a generic row; for a skill-specific row, by
+	 * the owner's rules and the two numbers above:
+	 *
+	 *     weapon: its own skills' and auras' rows FavouredSkillEnchantmentWeight, every other skill's row 0
+	 *     ring:   the held weapons' skills' and auras' rows FavouredSkillEnchantmentWeight, every other
+	 *             UnheldSkillEnchantmentWeight, so with no weapon held every skill row is at the lower chance
+	 *     any other slot: 0, "skill specific enchantments on weapons and rings" (the owner, 2026-12-03)
+	 *
+	 * A WEAPON'S OWN ROWS: its weapon type with any damage type it carries, and the aura of each of those types ("aura
+	 * enchantment favored by a weapon of it's damage type", 2026-12-03). Every other skill's row is 0 on a weapon by
+	 * #2882's first ruling, "A skill-specific enchantment can roll on a weapon only if the skill belongs to that
+	 * weapon".
+	 *
+	 * A RING'S FAVOURED ROWS: those of each weapon held when it drops ("both weapons count"), and the auras of their
+	 * damage types (the owner, 2026-12-04: "Yes they should"). With no weapon held, every skill row is a skill not held,
+	 * at the lower chance, and every one equal to every other, so nothing is favoured ("no weapon held means no skill
+	 * bias"): the coordinating session's reading of the two rulings together, 2026-12-04.
+	 *
+	 * THE SLOT'S OWN RULE COMES FIRST: a row whose `Item.Slot.` tag refuses this slot is 0 whatever it is.
+	 *
+	 * @param Favoured  for a weapon, that weapon; for a ring, the weapons held when it is made; null is none. A weapon
+	 *        type as the item bases table spells it ("2H Crossbow") and damage types by name ("War").
+	 */
+	static float EnchantmentRowWeightOn(const FCataclysmEnchantmentRow& Row, const FString& Slot,
+										const TArray<FCataclysmWeaponCarrying>* Favoured);
+
+	/**
+	 * Every row of a table that may appear on a gear slot: every row whose weight there is above 0.
+	 *
+	 * @param Favoured  as `EnchantmentRowWeightOn` takes it. Null leaves out every skill-specific row except on a ring,
+	 *        where they are all at the lower chance; a slot with no skill row among its candidates draws exactly what it
+	 *        drew before #2882.
+	 */
 	static void EnchantmentCandidatesFor(const UDataTable* Table,
 										 const FString& Slot,
-										 TArray<FName>& OutCandidates);
+										 TArray<FName>& OutCandidates,
+										 const TArray<FCataclysmWeaponCarrying>* Favoured = nullptr);
 
 	/**
 	 * The same rows, sorted into the four weight bands.
@@ -925,7 +1022,8 @@ public:
 	 */
 	static void EnchantmentCandidatesByWeight(
 		const UDataTable* Table, const FString& Slot,
-		TArray<TArray<FName>>& OutByWeight);
+		TArray<TArray<FName>>& OutByWeight,
+		const TArray<FCataclysmWeaponCarrying>* Favoured = nullptr);
 
 	/**
 	 * Which named set a row belongs to, or 0 when it belongs to none.
@@ -1007,19 +1105,23 @@ public:
 									   FRandomStream& Stream);
 
 	/**
-	 * Draw one row name uniformly from one band, skipping names already taken.
+	 * Draw one row name from one band, skipping names already taken.
 	 *
-	 * UNIFORM INSIDE A BAND, AND THAT IS A JUDGEMENT RATHER THAN A DERIVATION.
-	 * The weight is the only rank the design gives an enchantment, so rows
-	 * sharing one are equals as far as anything written down goes. If some rows
-	 * inside a band should be rarer than others, the sheet has no column saying
-	 * so and inventing one here would be inventing design.
+	 * UNIFORM INSIDE A BAND UNLESS A ROW'S WEIGHT SAYS OTHERWISE. The weight is the only rank the sheet gives an
+	 * enchantment, so generic rows sharing one are equals. Since #2882 a skill-specific row is weighed against them by
+	 * what the item favours (`EnchantmentRowWeightOn`); that is the owner's ruling, not a column of the sheet.
 	 *
+	 * THE SAME DRAW AS BEFORE #2882 WHEN EVERY UNTAKEN ROW WEIGHS 1: one `RandRange` over the untaken rows, so a seed
+	 * with no skill row among its candidates draws what it drew. A weighted walk, one `FRand`, only when a weight
+	 * differs from 1.
+	 *
+	 * @param RowWeights  each candidate's weight; null, or a row missing from it, is 1
 	 * @return NAME_None when the band has nothing untaken left
 	 */
 	static FName DrawEnchantmentInBand(const TArray<FName>& BandCandidates,
 									   const TSet<FName>& Taken,
-									   FRandomStream& Stream);
+									   FRandomStream& Stream,
+									   const TMap<FName, float>* RowWeights = nullptr);
 
 	/**
 	 * The enchantments one dropped item carries, each a positive and a negative.
@@ -1063,14 +1165,29 @@ public:
 	 * it drew before: the taken sets start empty either way, and nothing here
 	 * reads the stream to fill them.
 	 *
+	 * SKILL-SPECIFIC ROWS BY WHAT THE ITEM FAVOURS (issue #2882): `Favoured` decides which skill rows are candidates and
+	 * at what weight inside their band (`EnchantmentRowWeightOn`). The band is still drawn at the frequencies
+	 * `EnchantmentDrawWeight` states; only the row inside it is weighted.
+	 *
 	 * @param AlreadyOn  the pairs the piece holds now, or null for a new piece
+	 * @param Favoured  for a weapon, that weapon; for a ring, the weapons held; null is none
 	 * @return false when a table is missing or no band can fill the count
 	 */
 	static bool RollEnchantments(
 		const UDataTable* PositiveTable, const UDataTable* NegativeTable,
 		const FString& Slot, int32 Count, FRandomStream& Stream,
 		TArray<FCataclysmRolledEnchantment>& OutRolled,
-		const TArray<FCataclysmRolledEnchantment>* AlreadyOn = nullptr);
+		const TArray<FCataclysmRolledEnchantment>* AlreadyOn = nullptr,
+		const TArray<FCataclysmWeaponCarrying>* Favoured = nullptr);
+
+	/**
+	 * The weapons whose skill-specific enchantments an item favours, for `RollEnchantments`: for a weapon, that weapon
+	 * (its base's weapon type and the damage types it carries); for a ring, `HeldWeapons`; for anything else, none.
+	 * Issue #2882.
+	 */
+	static TArray<FCataclysmWeaponCarrying> FavouredWeaponsFor(const FString& Slot, const FString& WeaponType,
+															   const TArray<FName>& DamageTypes,
+															   const TArray<FCataclysmWeaponCarrying>* HeldWeapons);
 
 	/**
 	 * A new negative for the pair `Pair` of a piece, under the weight rule the drop draws by. Issue #47, slice F3:
@@ -1117,6 +1234,8 @@ public:
 	 *        is the ordinary roll and draws exactly what it drew before
 	 * @param HighestRarity  the rarest it may roll, through `RollRarityAtLeast`; Cataclysmic, every caller's but a
 	 *        placed Boss's guaranteed items (issue #3047), is no limit
+	 * @param HeldWeapons  the weapons the player holds as the item drops, which a ring's skill-specific enchantments
+	 *        favour (issue #2882); null is none. A weapon favours its own skills whatever this holds.
 	 * @return false when a table is missing or the pool cannot fill the item
 	 */
 	static bool RollItem(const UDataTable* BaseTable,
@@ -1132,7 +1251,8 @@ public:
 						 FCataclysmItem& OutItem, bool bChaoticTiers = false,
 						 const UDataTable* EnchantmentEffectTable = nullptr,
 						 ECataclysmRarity LowestRarity = ECataclysmRarity::Everyday,
-						 ECataclysmRarity HighestRarity = ECataclysmRarity::Cataclysmic);
+						 ECataclysmRarity HighestRarity = ECataclysmRarity::Cataclysmic,
+						 const TArray<FCataclysmWeaponCarrying>* HeldWeapons = nullptr);
 
 	// -----------------------------------------------------------------------
 	// What a kill drops
