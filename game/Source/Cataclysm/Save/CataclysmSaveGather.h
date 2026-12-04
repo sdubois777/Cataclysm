@@ -7,6 +7,7 @@
 
 class ACataclysmDroppedItem;
 class ACataclysmEnemyCharacter;
+class ACataclysmMinion;
 class ACataclysmPlayerCharacter;
 class UCataclysmEmpireRun;
 class UCataclysmEquipmentComponent;
@@ -58,6 +59,21 @@ public:
 
 	/** One drop, gear or crafting materials. */
 	static FCataclysmSavedGroundItem GroundItemFrom(const ACataclysmDroppedItem& Drop);
+
+	/**
+	 * One minion, gadget or trap a player commands, as `FCataclysmSavedMinion` holds it. The owner's ruling of 2026-12-04,
+	 * "Keep them (Recommended)". Times are written as seconds left or seconds passed, because the actor made at the load
+	 * starts its own clock at nought.
+	 */
+	static FCataclysmSavedMinion MinionFrom(const ACataclysmMinion& Minion);
+
+	/**
+	 * Whether the save writes `Minion`: alive, not being destroyed, and commanded by a player. AND NOT ONE OF THE KINDS A
+	 * LATER CHANGE BRINGS BACK, which stay lost on a load as before: a scrap trap, a warhound, Tyrant's minion and the
+	 * two Bone Giants. Each holds state outside the minion or made from its death, which this record does not carry.
+	 * The coordinating session's split of 2026-12-04 (PR B).
+	 */
+	static bool IsAMinionTheSaveKeeps(const ACataclysmMinion& Minion);
 
 	/**
 	 * The whole floor: every creature alive, every drop still lying there, and
