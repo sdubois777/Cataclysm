@@ -17175,10 +17175,15 @@ FCataclysmEmpireTreeClearPay ACataclysmDungeonGameMode::EmpireTreeClearPayHere()
 		return FCataclysmEmpireTreeClearPay();
 	}
 
-	// THE DUNGEON'S OWN FLOORS, read while it is still on the map (B4), and the tier's gold scale (R10).
+	// THE DUNGEON'S OWN FLOORS, read while it is still on the map (B4), and the tier's gold scale (R10). A CATACLYSM
+	// DUNGEON PAYS AS 125 FLOORS, however many arenas it holds: the coordinating session's judgement of 2026-12-04 for
+	// slice S3, "pay it as Floors = 125, the same reference as 2b, for any per-floor pay at a Cataclysm dungeon's
+	// clear", which keeps today's payout. This is the only pay at a clear that counts floors.
+	const int32 PaidFloors = Dungeon->Type == ECataclysmDungeonType::Cataclysm
+		? FCataclysmDungeon::ArenaScoredAsFloors : Dungeon->Floors;
 	return UCataclysmEmpireTree::ClearPayFor(
 		EmpireTreePlayerBonusesHere(),
-		UCataclysmEmpireTree::DungeonStateFor(*Run, *Dungeon, FloorBrief.Modifiers, FloorNumber), Dungeon->Floors,
+		UCataclysmEmpireTree::DungeonStateFor(*Run, *Dungeon, FloorBrief.Modifiers, FloorNumber), PaidFloors,
 		UCataclysmDropRoll::GoldScaleFor(Run->DifficultyTier), GoldDroppedThisWalk, GoldPickedUpThisWalk);
 }
 
