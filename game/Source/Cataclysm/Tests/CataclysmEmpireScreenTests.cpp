@@ -1567,7 +1567,9 @@ bool FCataclysmEmpireWalkOnEachLineTest::RunTest(const FString& Parameters)
 		{
 			const FString Line = LineOf(Ids[Index]);
 			AddInfo(FString::Printf(TEXT("WALK LINE (%s): \"%s\""), State, *Line));
-			const FString Part = FString::Printf(TEXT(", %s, "), *Walks[Index]);
+			// THE BOSS'S BRIEF ENDS ITS SENTENCE WITH THE WALK, so a full stop follows it there and a comma everywhere else.
+			const bool bTheBoss = Run->FindDungeon(Ids[Index])->Type == ECataclysmDungeonType::Cataclysm;
+			const FString Part = FString::Printf(bTheBoss ? TEXT(", %s. ") : TEXT(", %s, "), *Walks[Index]);
 			TestTrue(*FString::Printf(TEXT("%s: dungeon %d shows \"%s\""), State, Ids[Index], *Walks[Index]),
 					 Line.Contains(Part));
 			TestEqual(*FString::Printf(TEXT("%s: dungeon %d's figure is what the run charges"), State, Ids[Index]),
