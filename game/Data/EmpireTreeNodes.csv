@@ -66,7 +66,7 @@ basic_0000002l,Explorer,basic,Architect of Greed,+1 floors to dungeons per point
 basic_0000002m,Explorer,basic,Overclock,"-2.5% of dungeon run time per point, multiplicative.",20,0,332.38509656688126,251.13559549363106,,,,,,,,,,
 basic_expl_t3c,Explorer,basic,Relentless Pursuit,+5% Loot Quantity for each dungeon cleared without dying per point.,10,0,283.8682966735653,341.43882242516094,,,,,,,,,,
 basic_expl_t3d,Explorer,basic,Dungeon Expertise,+4% Magic Find for each unique dungeon modifier active per point.,10,0,253.3896539697439,385.0035595493631,,,,,,,,,,
-basic_expl_t3e,Explorer,basic,Rapid Descent,Each floor cleared reduces the remaining run time by 0.1 days per point.,10,0,365.7181303646487,283.2,,,,,,,,,,
+basic_expl_t3e,Explorer,basic,Rapid Descent,"-2.5% of dungeon run time per point, multiplicative.",10,0,365.7181303646487,283.2,,,,,,,,,,
 basic_expl_t3f,Explorer,basic,Spoils of War,+2% Loot Quantity for each active Cataclysm type per point.,8,0,139.1,428.0,,,,,,,,,,
 keystone_0000002o,Explorer,keystone,Temporal Efficiency,Every 5 points in the Artisan branch increases loot quantity by 10%.,1,0,151.21684951671688,486.62750335310574,,,,,,,,,,
 keystone_0000002p,Explorer,keystone,The High Roller,"For every 10 floors added to a dungeon, 5% chance Boss drops an extra Legendary+ item.",1,0,446.13791736799527,224.70447092605576,,,,,,,,,,

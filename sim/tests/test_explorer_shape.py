@@ -81,9 +81,10 @@ def report(monkeypatch_session=None):
 def test_the_branch_has_no_unconditional_flat_days_and_one_multiplier(report):
     """Read off the design document, not off the config.
 
-    Four nodes, all in the Explorer branch, all unconditional, all now a
-    percentage: Temporal Mastery 25 points, Overclock 20, Pacing 10 and the
-    Fleet Footed keystone. **BOTH HALVES MATTER.** A test that only checked the
+    Five nodes, all in the Explorer branch, all unconditional, all now a
+    percentage: Temporal Mastery 25 points, Overclock 20, Pacing 10, the
+    Fleet Footed keystone and, since the owner's ruling of 2026-12-04, Rapid
+    Descent 10. x0.2186 until that ruling; 0.975^65 x 0.88 = x0.1697 since. **BOTH HALVES MATTER.** A test that only checked the
     multiplier would pass on a branch that had kept its 60 flat days as well,
     which would make an invested player roughly four times faster than the
     2026-09-06 ruling intends.
@@ -100,7 +101,7 @@ def test_the_branch_has_no_unconditional_flat_days_and_one_multiplier(report):
     for _n, branch, points, _days, percent, note in rows:
         if percent is not None and not note and branch == "Explorer":
             product *= (1.0 - percent) ** points
-    assert product == pytest.approx(0.2186, abs=5e-5)
+    assert product == pytest.approx(0.1697, abs=5e-5)
     assert namespace["RESULT"]["facts"]["unconditional"] == 0.0
 
 

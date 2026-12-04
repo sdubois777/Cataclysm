@@ -1559,7 +1559,7 @@
       "data": {
         "kind": "basic",
         "name": "Rapid Descent",
-        "description": "Each floor cleared reduces the remaining run time by 0.1 days per point.",
+        "description": "-2.5% of dungeon run time per point, multiplicative.",
         "currentPoints": 0,
         "color": "#22c55e",
         "maxPoints": 10

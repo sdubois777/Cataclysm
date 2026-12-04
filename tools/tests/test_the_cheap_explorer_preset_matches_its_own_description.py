@@ -336,14 +336,23 @@ class TestItBuysTheFourSpeedNodes:
             f"multiply it by {derived:.6f}.")
         assert 0.0 < derived < 1.0
 
-    def test_it_is_the_same_speed_as_the_whole_branch(self, preset):
-        """**THE CONTROL ON THE TEST ABOVE, AND THE POINT OF THE BUILD.** All
-        four speed nodes are in the whole-branch preset too, so the two must
-        agree on the multiplier exactly. What separates the two builds is depth,
-        not speed, and a difference here would mean one of them has stopped
-        being a subset of the other."""
+    def test_the_whole_branch_is_this_build_and_rapid_descent(self, nodes, preset):
+        """**THE CONTROL ON THE TEST ABOVE.** All four speed nodes are in the
+        whole-branch preset too. Until 2026-12-04 the two agreed on the
+        multiplier exactly; then the owner ruled Rapid Descent "-2.5% per
+        point", a fifth speed node this 56-point build does not buy, so the
+        whole branch is this build's multiplier times Rapid Descent's own, read
+        from its text. Anything else would mean one of them has stopped being a
+        subset of the other."""
         from cataclysm_sim.config import TREE_EXPLORER_AS_DESIGNED
-        assert preset.run_days_mult == TREE_EXPLORER_AS_DESIGNED.run_days_mult
+        descent = next(node["data"] for node in nodes if node["data"].get("name") == "Rapid Descent")
+        found = re.search(r"-\s*([0-9]+(?:\.[0-9]+)?)\s*% of dungeon run time per point", descent["description"])
+        assert found, f"Rapid Descent reads {descent['description']!r} and states no share of run time a point"
+        share = (1.0 - float(found.group(1)) / 100.0) ** descent["maxPoints"]
+        assert abs(TREE_EXPLORER_AS_DESIGNED.run_days_mult - preset.run_days_mult * share) < 1e-12, (
+            f"the whole branch multiplies a walk by {TREE_EXPLORER_AS_DESIGNED.run_days_mult:.6f}; this build "
+            f"{preset.run_days_mult:.6f} times Rapid Descent's {share:.6f} is "
+            f"{preset.run_days_mult * share:.6f}.")
 
     def test_it_removes_no_flat_days_at_any_tier(self, nodes, preset):
         """`Sovereign's Haste` is the branch's only flat-day node since issue

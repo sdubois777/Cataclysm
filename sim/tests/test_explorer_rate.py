@@ -32,6 +32,7 @@ import contextlib
 import io
 import math
 import pathlib
+import re
 import runpy
 
 import pytest
@@ -176,10 +177,27 @@ def test_the_chosen_values_are_what_the_preset_models(report):
     The graph half is checked in
     `tools/tests/test_explorer_walk_time_shape_ruling.py`; this checks the
     script against the preset.
+
+    **THE PRESET HAS ONE NODE THIS SCRIPT DOES NOT.** The script chose the rate
+    for the four nodes the 2026-09-06 ruling named, and it is left as that
+    analysis. On 2026-12-04 the owner ruled Rapid Descent "-2.5% per point" as
+    well, and the preset buys it. So the preset is the script's four nodes times
+    Rapid Descent's own share, read from its text in the design document.
     """
     _printed, namespace = report
-    assert namespace["total_multiplier"]() == pytest.approx(
-        TREE_EXPLORER_AS_DESIGNED.run_days_mult, abs=1e-12)
+    descent = namespace["NODES"]["Rapid Descent"]
+    found = re.search(r"-\s*([0-9]+(?:\.[0-9]+)?)\s*% of dungeon run time per point",
+                      descent["description"])
+    assert found, (
+        f"Rapid Descent reads {descent['description']!r} and states no share "
+        "of run time a point.")
+    share = (1.0 - float(found.group(1)) / 100.0) ** descent["maxPoints"]
+    assert namespace["total_multiplier"]() * share == pytest.approx(
+        TREE_EXPLORER_AS_DESIGNED.run_days_mult, abs=1e-12), (
+        f"the script's four nodes give {namespace['total_multiplier']():.6f} and "
+        f"Rapid Descent {share:.6f}, which is "
+        f"{namespace['total_multiplier']() * share:.6f}; the preset multiplies "
+        f"a walk by {TREE_EXPLORER_AS_DESIGNED.run_days_mult:.6f}.")
 
 
 def test_the_keystone_is_worth_what_it_was_worth_before(report):
