@@ -132,6 +132,401 @@ registration above is unchanged; the test layout was corrected to match it.
 
 ---
 
+## 2026-12-03 — An ally Demonic's Infernal Sacrifice eats is never the player's kill: its last blow is emptied first
+
+**Affects:** `game/Source/Cataclysm/Character/CataclysmEnemyModifiers.cpp` (the Infernal Sacrifice section of
+`UCataclysmEnemyModifiers::TimedStep`); `game/Source/Cataclysm/Tests/CataclysmDungeonModifierEffectsTests.cpp` (one
+new test); this file (this entry).
+
+**The ruling.** The owner, 2026-12-03, asked by the coordinating session, chose "Same as 1 On 1 (Recommended)": an
+ally that Infernal Sacrifice eats is never the player's kill, as an ally War's 1 On 1 eats is not (the entry "1 On 1
+is ruled", on that branch).
+
+**What was wrong, read from the code.** Infernal Sacrifice killed its ally by calling `Victim->HandleDeath()` and left
+the ally's last blow as it was. An ally the player had struck last was therefore counted as the player's kill by Blood
+Gates and by the other rules that count the player's kills. Found while building 1 On 1, whose eating empties the last
+blow first, as Blood Bond's shared death does.
+
+**The change.** Just before `Victim->HandleDeath()`, the victim's last blow is emptied:
+`Its->RecordLastBlow(FCataclysmLastBlow())`. Nothing else changes. The eaten ally's drops and experience still pay,
+since `ACataclysmEnemyCharacter::PaysForItsDeath` asks only whether it rose from the dead or dies unpaid, and the
+carrier's heal and Commander buff are untouched.
+
+### TEST REGISTERED, AND THE GUARD PROOF
+
+Registered with the coordinating session before the code, and accepted. One new Unreal test,
+`Cataclysm.DungeonModifierEffects.AnAllyEatenByInfernalSacrificeIsNotThePlayersKillForTheBloodGates`. A floor carrying
+Blood Gates. Four creatures are placed: the carrier 30 m east with the Infernal Sacrifice row, its ally 3 m beyond it
+(inside the 6 m reach), and two more 30 m west.
+
+- Set-up: the panel reads `blood gates: 0 of 4 slain, open at 2`. The player strikes the ally for 1 damage and it
+  stands. After 24 timed steps of 0.25 s (the 6 s interval), the ally is dead.
+- Asserts: `blood gates: 0 of 3 slain, open at 2`.
+- Control: the player kills a far creature, and the panel reads `1 of 3 slain`.
+
+**Python:** no new test, and no existing pin moves. The one check that reads this section,
+`tools/tests/test_a_brand_is_built_by_hits_and_a_dead_creature_lands_nothing.py`, asks that `bCannotBeHurt` and
+`IsBeingMarkedDead` are asked before `Victim->HandleDeath()`, which still holds. No check in `tools/tests` or
+`sim/tests` counts `RecordLastBlow` calls.
+
+**Registered figures.** Unreal whole run: development's last measured total plus 1, restated against the base measured
+before the window; the count that skips part of what it checks is unchanged. The new test's saves are taken from the
+run. The narrow run below performs 1.
+
+Restated against development `0faebf4af` (6455 performed, 67 skipping part, 937 saves, derived): **6456 performed,
+6456 succeeded, 67 skipping part, 938 saves, 0 left behind.** The one new save is a prediction, not a reading: the test
+reaches its floor through `AFloorCarryingTheBloodGatesRow`, which calls `GoToFloor`, and the Blood Gates explosion test
+that uses the same helper measured 1 save in the 1 On 1 window.
+
+**Guard proof**, with `prove_cpp_guard`, prefix `Cataclysm.DungeonModifierEffects.AnAllyEatenByInfernalSacrifice`:
+the new `Its->RecordLastBlow(FCataclysmLastBlow());` line becomes `(void)Its;`. Predicted: the new test fails, only on
+`0 of 3`, which reads `1 of 3`; restored, 1 of 1 passes.
+
+**A correction made before any run (accepted by the coordinating session).** 1 On 1, merged before this window, empties
+an eaten ally's last blow with the same line, `Its->RecordLastBlow(FCataclysmLastBlow());`, so after the merge the
+line occurs twice in `CataclysmEnemyModifiers.cpp`: 1 On 1's indented three tabs, this change's five. The break text is
+therefore the line with its five leading tabs, `\t\t\t\t\tIts->RecordLastBlow(FCataclysmLastBlow());` becoming
+`\t\t\t\t\t(void)Its;`, which occurs once. The prediction is unchanged.
+
+---
+
+## 2026-12-03 — A shot that flies its whole range is aimed again when it leaves: from where the character then stands, through the point aimed at the press
+
+**Affects:** `game/Source/Cataclysm/AbilitySystem/CataclysmSkillTemplates.cpp` (`UCataclysmProjectileSkill::ActivateAbility`
+keeps the press-time aim and the release works out the line again; new `FullRangeDirectionAtRelease`) and `.h` (that
+function, `MinimumAimLeadCm`, and three members holding the press-time aim); `game/Source/Cataclysm/Tests/CataclysmWarSkillsTests.cpp`
+(two tests); this file.
+
+### The owner's report
+
+On 2026-12-03, playing, verbatim: "my projectile attacks are being effected by my movement. So if i'm strafing right and
+I shoot, the projectiles misses the target. it's really annoying"
+
+### What was wrong
+
+Read from the code on development `1b344bebf`. A projectile skill's shot is aimed when the button is pressed and leaves
+when the throw is released, after the wind-up (issue #1133). The character may move in between.
+
+- **The end point was fixed at the press.** For a row that flies its whole range (`FliesItsWholeRange`: a speed, no arc,
+  no trap, no delay, no scatter, no `LandsAtAim`), `ActivateAbility` set `Destination` to a point a whole range away
+  along the aim, measured from where the character stood at the press.
+- **The start point is taken at the release**, from where the character stands then.
+- So a character that strafed during the wind-up fired from its new place toward the old far point. With range R, a
+  strafe of d and a target t away, the shot passed about d × (1 − t/R) to the side of the target: a 14 m bolt aimed 6 m
+  away after a 4 m strafe passed about 220 cm from the point aimed at.
+- **This came in with #3078** (`f759e452c`, "Every straight-flying player shot flies its whole range", 2026-12-03). Before
+  it, `Destination` was the aimed point itself (`AimedPointWithin`), so a shot from a moved character still went
+  through it, and stopped there.
+- A projectile does not take on the character's velocity: `CataclysmProjectile.cpp` and `.h` read none.
+
+### The ruling
+
+By the coordinating session, 2026-12-03, within the owner's delegation:
+
+1. **The aimed point stays fixed at the press**: the cursor's point, or the clicked enemy's place at the press. A shot
+   never follows a cursor moved during the wind-up.
+2. **At the release, a shot that flies its whole range flies the line from where it leaves through that point**, its
+   whole range.
+3. **Unless the point was not a real aim or no longer lies ahead.** The line is used only when both hold:
+   - (i) the aimed point was at least 100 cm (flat) from where the use was cast at the press; and
+   - (ii) it lies at least 100 cm ahead of where the shot leaves, measured along the direction chosen at the press.
+
+   Otherwise the shot flies the direction chosen at the press, from where it leaves. Either way it flies its whole
+   range. This replaced the coordinating session's first draft of point 3, which measured only the distance from the
+   aimed point to where the shot leaves. That draft sent a shot about sideways when the cursor was at the character's
+   feet, backwards when the character walked past the point, and back toward the character's own starting place when
+   there was no aimed point at all (a cursor off the floor, or a caster with no cursor, whose aimed point is itself).
+4. **Every other row is unchanged**: a lob, a placed area (`LandsAtAim`), a trap, a delayed cast (`CastDelay`) and a
+   scattered rack keep the end point of the press, and so does the point a use marks (`MarkedPoint`).
+
+### What changes in play
+
+| Case | Before | Now |
+|---|---|---|
+| Aim at a target, strafe during the wind-up | the shot passes beside the target, by up to the distance strafed | the shot passes through the point aimed at, and flies on to its whole range |
+| Aim, stand still | the shot flies its whole range along the aim | the same |
+| Cursor at the character's feet, or off the floor; or a caster with no cursor | the direction chosen at the press | the same |
+| Walk up to or past the aimed point during the wind-up | the direction chosen at the press | the same |
+| A use from a gadget or a trap (cast from a fixed place) | the line through the aimed point | the same: the place does not move, so the line is the press's |
+
+**Which shots this reaches.** Every projectile skill row that flies its whole range, a ranged basic attack's included,
+and each projectile of a fan: the extra projectiles a row adds turn about the first one's line (`FanAim`), which is
+worked out before any of them is fired. Not a rack: each of its throws is aimed at an enemy from where the character
+then stands (`ThrowOne`), and reads no end point. Not an enemy's shot: enemies call `ACataclysmProjectile::Fire`
+themselves.
+
+**No full-range row is a beam.** `FliesItsWholeRange` requires a speed above nought, and `ScaledProjectileSpeed` is never
+below a tenth of it, so a shot that flies its whole range always flies. A row with no speed keeps the end point of the
+press, as before.
+
+### The genre research
+
+Required by CLAUDE.md before a mechanic is chosen. It shows that moving while shooting, with the aim taken from the
+cursor, is a shipped pattern: a player's post on the Path of Exile 2 forum says projectile attacks "use the mouse cursor
+to choose a point on the ground" (pathofexile.com/forum/view-thread/3627782), and poe2db.tw/us/Mobility describes a
+support for "skills that can be used while moving". **It does not settle which direction such a shot takes.** No
+readable page says whether a shot fired while moving keeps the direction chosen at the press or is aimed from where it
+leaves through the point aimed at. Also read, and silent on it: pathofexile.com/forum/view-thread/3647070 and
+/3717494, and a Last Epoch forum thread (forum.lastepoch.com/t/targeting-enemies-with-spells-should-actually-aim-spells-at-them/18876);
+all are players' posts with no developer reply. **These refused the reader:** www.poe2wiki.net and www.poewiki.net
+(bot protection), maxroll.gg's Path of Exile 2 skills guide (404), two mobalytics.gg guides (403), and a Steam
+discussion (an age check). So the shape above is a judgement, not something read off another game.
+
+### The judgements
+
+All the coordinating session's:
+
+- **The line through the aimed point**, point 2 of the ruling, for the reason above.
+- **Both 100 cm figures**, in (i) and (ii). They are one constant, `UCataclysmProjectileSkill::MinimumAimLeadCm`.
+- **The shape of the two conditions**, (i) and (ii), and the press-time direction as what is flown when they fail.
+
+### How it is measured
+
+Two Unreal tests in `CataclysmWarSkillsTests.cpp`, each with Armor Piercing Bolt's cell and a worn one-second
+`blow_delay_seconds`, so the move falls between the press and the release (a worktree without the Paragon art may have
+no wind-up of its own). The players stand in lanes 30 m apart; a bolt reaches at most 18.5 m north and 14.5 m south of
+its own lane, so none comes within 11.5 m of another lane's caster or creature.
+
+- `Cataclysm.WarSkills.AFullRangeShotWhoseCasterStepsSidewaysDuringItsWindUpStillPassesThroughTheAimedPoint`: a bolt
+  aimed 6 m east, its caster stepping 4 m north while it waits, leaves from the new place, passes within 5 cm of the
+  point aimed at and flies its whole 14 m; a second, aimed at a creature 6 m east, hits it.
+- `Cataclysm.WarSkills.AFullRangeShotWhoseAimedPointIsNotAheadOfItsReleaseFliesTheDirectionChosenAtThePress`: three
+  bolts whose aimed point fails (i) or (ii) each fly within 1 degree of due east, their whole 14 m.
+
+### Not covered
+
+- **Nobody has played it.** The owner's packaged game is not rebuilt by this change.
+- **A clicked enemy that moves during the wind-up** is aimed at where it stood at the press, as point 1 rules. No test
+  moves one.
+
+---
+
+## 2026-12-03 — 1 On 1 is ruled: an 8 m arena whose edge stops walking and every swept move and lets out only a move that passes walls; allies inside are eaten for half their health and damage
+
+**Affects:** `game/Source/Cataclysm/Character/CataclysmOneOnOneArena.h` and `.cpp` (new), `CataclysmEnemyModifiers.h`
+and `.cpp`, `CataclysmEnemyCharacter.h` and `.cpp`, `Interface/CataclysmCombatOverlay.cpp`,
+`Tests/CataclysmOneOnOneTests.cpp` (new), one test in `Tests/CataclysmDungeonModifierEffectsTests.cpp`, two comments
+and one list entry in the War and enemy modifier tests, and
+`tools/tests/test_war_enemy_modifiers_match_their_rows.py`. The tests and the two guard proofs were registered below
+before the code; the code was written on this branch before its Unreal window, which has not run yet.
+
+### THE ROW
+
+`War_1_On_1`, `game/Data/EnemyModifiers.csv` line 28: "Summon an arena around you and a nearby player that lasts until
+one of you is defeated. All allies in the area of the arena are consumed to empower you with 50% of all of their
+stats."
+
+### THE OWNER'S RULINGS, 2026-12-03
+
+The owner, verbatim: "Trapped in the arena unless you have a movement ability that lets you move through walls". Then
+four questions put by the coordinating session through AskUserQuestion. The chosen option labels, verbatim:
+
+| Question | Chosen |
+|---|---|
+| A. Does that answer replace the 2026-11-24 clause "the player's movement skill crossing the arena wall"? | "Yes, today's answer (Recommended)" |
+| B. Do eaten allies drop their loot and give experience? | "Yes, drop loot and XP (Recommended)" |
+| C. A 1-second warning circle before the arena forms? | "Yes, 1 s warning (Recommended)" |
+| D and E, asked as one: getting out ends the arena and the carrier keeps what it ate; the edge stops every creature both ways | "Both as stated (Recommended)" |
+
+**NARROWS IN PART: the entry "War's rows, what each does in play, and where"** (its lead sentence: "The rulings that
+apply: the coordinating session's Death and War plan of 2026-11-24, Q10 to Q12"). There the owner accepted Q11 as
+"build 1 On 1 for one player, allies inside the arena when it forms consumed for 50% of their health and damage, and the
+player's movement skill crossing the arena wall". Its last clause let every movement skill out; answer A lets out only
+a move that passes walls. One player, the allies inside when it forms, and half their health and damage stand.
+**REPLACES as the plan: that entry's section "1 On 1, left"**, whose piece (1) was a per-frame hold on the player's
+walking with an exemption during any movement skill. Answer A makes a real wall the simpler mechanism; see HOW.
+
+The numbers no ruling states were delegated, and the coordinating session ruled them as proposed: the arena forms when
+the nearest player comes within 6 m; its radius is 8 m; it forms once per carrier; the one feed at forming has no cap.
+
+### WHAT IT DOES IN PLAY
+
+1. **Forming.** When the nearest player comes within 6 m of a living carrier that takes hostile action, a red circle
+   of 8 m shows on the ground for 1 second. Then the arena forms: a ring of 8 m radius centred where the carrier stood
+   when the warning began. The player may step out during the warning. A carrier forms it once; after it ends, never
+   again. **A player who is outside the circle when the warning ends is not held: no ring forms and nothing is eaten,
+   and the carrier's one use is spent.** A judgement of the building session, 2026-12-03, not a ruling: the warning is
+   there to be stepped out of, and an arena "around you and a nearby player" has no player to hold. Spending the use
+   keeps the warning from being stepped in and out of to call it again; the other reading, that it waits for the
+   player to come back, is one line in `UCataclysmEnemyModifiers::TimedStep`.
+2. **Eating.** At the moment it forms, every ally of the carrier inside the ring that is alive, not already dying and
+   can be hurt dies. Each pays its drops and experience where it stood, as a creature killed by the player does. None
+   is the player's kill: a floor rule that counts the player's kills (Blood Gates and the nine others) does not count
+   it. **How:** each eaten ally's last blow is emptied before its death, as Blood Bond's is, so its death notice names
+   no killer even when the player struck it last.
+3. **The share.** The carrier's maximum health and its current health rise by half the eaten allies' maximum health,
+   summed; its attack damage rises by half their attack damage, summed. No cap: it eats once, and only what stands
+   inside 8 m.
+4. **The edge.** Walking stops at it, and so does every movement skill that travels or sweeps: a leap, a charge
+   (including one that passes through enemies), a blink and a return to a mark. A move that places the player without
+   checking the path crosses it: trading places with one's own minion, the grave swap, stepping behind a creature,
+   stepping beside a struck creature, and a row's random teleport. The edge stops every creature both ways: the
+   carrier stays in, the player's minions inside stay inside, minions and the carrier's allies outside stay outside,
+   and a minion summoned while the player is inside appears beside the player, inside (Summon Imp, which raises its
+   imp at the summoner, is tested; a summon that raises at a point it is aimed at was not checked against the ring).
+   Projectiles and spells cross it.
+5. **Ending.** The arena ends, and the ring is removed, when the carrier dies, when the player dies, or when the player
+   is outside the ring. The carrier keeps what it ate.
+
+### WHICH MOVES PASS THE EDGE, AND WHY NO LIST OF SKILLS
+
+The owner's rule names a property, "a movement ability that lets you move through walls", and the code already has
+it: a move passes a wall when it places the character without a sweep, and stops at one when it sweeps. Read on
+development `354f686b9`:
+
+- **Swept, stopped by a wall:** every movement skill that ends in `UCataclysmMovement::MoveWithoutSticking`
+  (`CataclysmMovement.cpp`, `SafeMoveUpdatedComponent` with a sweep): in `UCataclysmMovementSkill`'s move, every mode
+  except the three below, which are Leap, Charge, Blink and Recall. A charge that passes through enemies sets the
+  hostile-body bit in its capsule's move-ignore mask (`ACataclysmCharacterBase::SetMovesThroughHostiles`); a body that
+  carries no such bit, as the ring will not, still stops it.
+- **Unswept, passes a wall:** a Swap and the grave swap (`TeleportTo` with no check), `UCataclysmMovement::PlaceBehind`
+  and `PlaceBeside` (`SetActorLocation` with no sweep), and
+  `UCataclysmAbilitySystemComponent::TeleportTheWearerRandomly` (`TeleportTo` with no check). Each needs somewhere to
+  arrive outside the ring: a minion, a creature, or a point on the navigation mesh, which the ring is not part of.
+
+So the ring is built as a wall that blocks pawns and nothing else. Every move then answers the owner's rule by how it
+already moves, a movement skill added later answers it the same way, and nothing is added to the player's movement
+code. A list of skill names would go stale with the first new skill.
+
+### HOW, AS BUILT
+
+- `ACataclysmOneOnOneArena`: 32 stretched engine cubes in one instanced mesh, each a chord of the circle a little
+  longer than the chord so neighbours overlap, 30 cm thick and 2.5 m high, sunk half a metre below the floor under the
+  centre. They block the pawn channel and ignore every other, carry no move-ignore bit, and do not affect navigation.
+  `Holding` answers which arena holds a character, as its carrier or its player.
+- The call, the warning and the forming in `UCataclysmEnemyModifiers::TimedStep`, after Artillery Barrage's: the call
+  finds the nearest player within `OneOnOneReachCm` (600) and shows `ACataclysmTelegraphMarker::ShowCircle` of
+  `OneOnOneRadiusCm` (800) for `OneOnOneWarningSeconds` (1); the forming raises the ring and eats. `OneOnOneRow` and
+  the four figures sit beside War's other eight, with a `static_assert` that the reach is inside the radius.
+- The eating through Infernal Sacrifice's filter (alive, not being marked dead, can be hurt, somebody's target) and
+  `HandleDeath`, with each ally's last blow emptied first, so the death pays (`PaysForItsDeath`) and names no killer.
+- The share, `OneOnOneSharePercent` (50): damage through `ACataclysmEnemyCharacter::SetRuleDamagePart` under the key
+  `OneOnOne`, which later rewrites of attack damage keep; health through `OneOnOneAddedMaxHealth`, which
+  `ApplyStartingAttributes` adds, and written to the maximum before the current health.
+- The endings: the player gone, dead or outside the ring, read on the carrier's step; the carrier's death through
+  `NoteDeathOfACarrier`, which calls `EndOneOnOne` and lowers the ring at once. "1 On 1" on the status line under the
+  health bar of both it holds, through `UCataclysmCombatOverlay::WarModifierTextFor`.
+- The header comment in `CataclysmEnemyModifiers.h` that said 1 On 1 is not built, the War tests' file comment and the
+  enemy modifier tests' list of built rows, rewritten. `tools/tests/test_war_enemy_modifiers_match_their_rows.py`
+  gains a check that the row's 50% equals the code's share.
+
+### RESEARCH
+
+Two sources were blocked: poewiki.net refused the fetch, and pathofexile.fandom.com and diablo.fandom.com returned 402.
+Read:
+
+- **Short confinement on elites, which movement breaks.**
+  - Diablo 3 (maxroll.gg/d3/resources/elite-affixes): Jailer roots for 2.5 s and mobility breaks it; Waller lasts 6 s
+    and leaves one exit.
+  - Diablo 4 (maxroll.gg/d4/resources/elites-affixes): Waller is a U of walls for 7 s, partly breakable; Hellbound
+    chains players for 6 s.
+  - Path of Exile's Archnemesis Ice Prison: a 3 s barrier around the player (devtrackers.gg, "what's next for
+    archnemesis modifiers part 3").
+- **Monsters that grow from allies.**
+  - Path of Exile's Soul Eater, per nearby death (poedb.tw/us/Soul_Eater).
+  - Path of Exile 2's rare-mod transfer on death (poe2db.tw/us/Monster_Modifiers).
+  - Diablo 4's Soul Drinker, patched in 2.5.2 because elites "could scale indefinitely".
+  - World of Warcraft's Bolstering, made 20 s in 9.1.5 (warcraft.wiki.gg/wiki/Bolstering).
+
+**What it settles:** every mechanic that feeds on allies needed a limit, which here is the one feed at forming; no
+source has a fed-on ally lose its drops. **What it does not settle, and the owner ruled:** an arena that lasts until a
+death, and a share of living allies' stats. No shipped game read has either.
+
+### TESTS REGISTERED, AND THE TWO GUARD PROOFS
+
+Registered first with 19 tests; the coordinating session accepted that registration with four additions on
+2026-12-03, and this is the registration as restated with them. A new file,
+`game/Source/Cataclysm/Tests/CataclysmOneOnOneTests.cpp`, group `Cataclysm.OneOnOne.` (21 tests), and one test in
+`CataclysmDungeonModifierEffectsTests.cpp`. **22 new Unreal tests.** Every `Cataclysm.OneOnOne.` test but 1 and 19
+has the arena formed by the forming path (the carrier's own timed step, the player 5 m off), not built by hand. A
+creature of the carrier's side stands in the world when the arena forms only in tests 3, 4, 5, 11 and 19; everywhere
+else one is spawned after the ring stands, so a test of the edge is never also a test of the eating's reach.
+
+| # | Test | What it asserts |
+|---|---|---|
+| 1 | `TheArenaFormsAfterAOneSecondWarningWhenThePlayerComesWithinSixMetres` | at 6.5 m four steps call nothing (the "not before" half); at 5 m a warning and its circle and no ring; no ring 0.75 s on; the ring at 1 s, 8 m round where the carrier stood, of 32 segments, the circle gone |
+| 2 | `TheArenaFormsOnceAndNeverAgainAfterItEnds` | after it ends, three seconds at 5 m again call and form nothing |
+| 3 | `AlliesInsideAreEatenAndPayTheirDropsAndExperienceAndAlliesOutsideAreNot` | the two allies inside are dead and their deaths pay (`PaysForItsDeath`); the one the player struck first has no last blow on record; the ally outside and the carrier live |
+| 4 | `TheCarrierGainsHalfTheEatenAlliesHealthAndDamage` | maximum and current health and attack damage up by half the two inside allies' sums, not the outside one's; both survive `ApplyStartingAttributes` and `SetAttackDamage` again |
+| 5 | `ACarrierWithNoAllyInsideGainsNothing` | the control: one ally outside, alive; no change, and no added health held |
+| 6 | `ThePlayerWalkingOutIsStoppedAtTheEdge` | walked 8 m east from 5 m, the player stays within 8 m, past 6.5 m; the arena stands |
+| 7 | `ALeapAimedOutsideStopsAtTheEdge` | a 10 m leap aimed 15 m east stops within 8 m |
+| 8 | `ABlinkAimedOutsideStopsAtTheEdge` | a 10 m blink, the same |
+| 9 | `AChargeAimedOutsideStopsAtTheEdgeEvenPassingThroughEnemies` | a 10 m charge, with and without `PassesThroughEnemies=1`, the same |
+| 10 | `AReturnToAMarkOutsideStopsAtTheEdge` | a mark left 12 m east before the arena; the return from 5 m stops within 8 m, past 6.5 m |
+| 11 | `TradingPlacesWithAMinionOutsideCrossesTheEdgeAndEndsTheArena` | the player outside; the next step ends it and takes the ring away; the carrier keeps what it ate |
+| 12 | `SteppingBehindACreatureOutsideCrossesTheEdge` | put behind a creature 12 m east by `UCataclysmMovement::PlaceBehind`, Shadow Step's arrival, the player is outside and the arena ends |
+| 13 | `ARandomTeleportCanCrossTheEdge` | `TeleportTheWearerRandomly(6)` pinned east at its whole reach puts the player outside; the arena ends |
+| 14 | `TheCarriersDeathEndsTheArenaAndRemovesTheRing` | the ring taken away at the death, before any step |
+| 15 | `ThePlayersDeathEndsTheArena` | the next step ends it and takes the ring away (addition d) |
+| 16 | `AProjectileCrossesTheEdge` | a projectile from inside strikes a creature 12 m east |
+| 17 | `TheCarrierIsHeldInsideToo` | walked 12 m east from the centre, it stays within 8 m, past 6.5 m |
+| 18 | `AMinionOrACreatureOutsideCannotEnter` | the player's minion and an ally creature 12 m out, walked inward, stay outside, within 9.5 m |
+| 19 | `APlayerWhoLeavesTheCircleDuringTheWarningIsNotHeld` | addition a: stepped to 9 m in the warning, no ring forms, the circle is gone, the ally inside lives and the carrier gains nothing; back at 5 m nothing is called again |
+| 20 | `AMinionSummonedInsideAppearsInside` | addition b: Summon Imp used inside raises its imp within 8 m; the arena stands |
+| 21 | `TheStatusLineSaysOneOnOneWhileTheArenaStandsAndNotAfter` | addition c: "1 On 1" on neither in the warning, on the carrier and the player while it stands, on a plain creature never, on neither after it ends |
+| 22 | `Cataclysm.DungeonModifierEffects.AnAllyEatenByOneOnOneIsNotThePlayersKillForTheBloodGates` | four placed, the ally the player had struck eaten: `blood gates: 0 of 3 slain, open at 2`; the control, the player's own kill after, `1 of 3` |
+
+**Changed from the first registration, and why.** Test 1's "not before" distance is 6.5 m and not 7 m (addition a).
+Test 3 asserts the gate both payments ask, `PaysForItsDeath`, and not a count of drops and of experience: a world made
+for a test rolls drops at random and scores a creature's experience from a floor it does not have, so neither count is
+fixed there. Test 12 calls `PlaceBehind` directly, since reaching it through a movement skill needs Shadow Step worn.
+Test 15 gains the ring's removal (addition d). Tests 19 to 21 are additions a to c.
+
+Not tested, read from the code: `PlaceBeside` and the grave swap cross by the same unswept placement as tests 11 and
+12.
+
+**Python:** `tools/tests/test_war_enemy_modifiers_match_their_rows.py` gains one test, that the row's "50%" equals the
+code's share. Its existing count of War rows (9) is unchanged.
+
+**Registered figures.** Unreal, restated on development `a354a492e`, whose last measured whole run is 6432 tests
+performed, 67 that skipped part of what they check, and 936 saves written and deleted: **6454 performed** (6432 + 22),
+**67 skipping part**, unchanged, since no new test calls `CataclysmTestSkip::ReportSkippedHalf`. The narrow run
+`Cataclysm.OneOnOne.` performs 21. **Saves: 0 written by `Cataclysm.OneOnOne.`**, a prediction
+from the code: no test in the group tells the world's save writer which run it is, and
+`UCataclysmSaveWriter::NoteTrigger` writes nothing until something has (`IsWriting`). The whole run's saves line is
+936 plus the Blood Gates test's own, at least 936 with none left behind; that test places creatures under a dungeon
+game mode as its siblings do, and its own figure is taken from the run.
+
+**Guard proofs**, both with `prove_cpp_guard`, prefix `Cataclysm.OneOnOne.`:
+
+1. **The ring's pawn block turned off.** In `CataclysmOneOnOneArena.cpp`,
+   `Segments->SetCollisionResponseToChannel(ECC_Pawn, ECR_Block);` becomes
+   `Segments->SetCollisionResponseToChannel(ECC_Pawn, ECR_Ignore);`. Predicted to fail 6, 7, 8, 9, 10, 17 and 18,
+   and nothing else; restored, 21 of 21. None of 19, 20 or 21 relies on the block: 19 forms no ring, 20's imp rises
+   at the player, and 21 ends the arena by putting the player outside.
+2. **The eating's reach taken off.** In `CataclysmEnemyModifiers.cpp`,
+   `const float EatsWithinCm = UCataclysmEnemyModifiers::OneOnOneRadiusCm;` becomes
+   `const float EatsWithinCm = 100000.0f;`, so every ally of the carrier is eaten wherever it stands. Predicted to fail
+   3, 4 and 5, and nothing else; restored, 21 of 21. Tests 11 and 19 have an ally only inside, and 19 forms no ring.
+
+### MEASURED, 2026-12-03, ON `9c0996db1` (development `a354a492e` merged)
+
+Every figure matched its registration. Before the runs, 0 LFS pointer files in the worktree; after each, 0 "Package is
+unloadable" lines in the log.
+
+| Run | Printed |
+|---|---|
+| Build | `Build: Succeeded - 102 actions, 92 files compiled` |
+| Narrow, `Cataclysm.OneOnOne.` | `21 tests performed, 21 succeeded, 0 failed`; `Test saves: 0 written and deleted, 0 left behind`; no test skipped part of what it checks |
+| Whole | `6454 tests performed, 6454 succeeded, 0 failed. 67 skipped part of what they check`; `Test saves: 937 written and deleted, 0 left behind`, so the Blood Gates test wrote 1 |
+| Proof 1, the pawn block | `PROVED`: with the break in, 21 performed, 14 succeeded, 7 failed; restored, 21 succeeded, 0 failed |
+| Proof 2, the eating's reach | `PROVED`: with the break in, 21 performed, 18 succeeded, 3 failed; restored, 21 succeeded, 0 failed |
+| Final build | `Build: Succeeded - target already up to date, 0 actions, nothing compiled` |
+
+Proof 1's `named_failures`, exactly tests 6, 7, 8, 9, 10, 17 and 18: `ThePlayerWalkingOutIsStoppedAtTheEdge`,
+`ALeapAimedOutsideStopsAtTheEdge`, `ABlinkAimedOutsideStopsAtTheEdge`,
+`AChargeAimedOutsideStopsAtTheEdgeEvenPassingThroughEnemies`, `AReturnToAMarkOutsideStopsAtTheEdge`,
+`TheCarrierIsHeldInsideToo`, `AMinionOrACreatureOutsideCannotEnter`.
+
+Proof 2's `named_failures`, exactly tests 3, 4 and 5: `AlliesInsideAreEatenAndPayTheirDropsAndExperienceAndAlliesOutsideAreNot`,
+`TheCarrierGainsHalfTheEatenAlliesHealthAndDamage`, `ACarrierWithNoAllyInsideGainsNothing`.
+
+Python on the same commit: `10673 passed, 10 skipped`; the junit-xml file agrees (tests 10683, failures 0, errors 0,
+skipped 10). `ruff check .`: all checks passed.
+
+---
+
 ## 2026-12-03 — A kill by the player's minion's death blast or explosion counts for Blood Gates: two tests
 
 **Affects:** `game/Source/Cataclysm/Tests/CataclysmDungeonModifierEffectsTests.cpp` (two new tests); this file (this

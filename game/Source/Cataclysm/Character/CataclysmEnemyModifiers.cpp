@@ -18,6 +18,8 @@
 #include "Character/CataclysmEnemyCharacter.h"
 #include "Character/CataclysmEnemyController.h"
 #include "Character/CataclysmFloorSourceCharacter.h"
+#include "Character/CataclysmOneOnOneArena.h"
+#include "Character/CataclysmPlayerCharacter.h"
 #include "Data/CataclysmDataRows.h"
 #include "Dungeon/CataclysmDungeonGameMode.h"
 #include "Engine/DataTable.h"
@@ -121,6 +123,8 @@ const TCHAR* UCataclysmEnemyModifiers::BattleScarredRow =
 	TEXT("War_Battle_Scarred");
 const TCHAR* UCataclysmEnemyModifiers::PhalanxRow =
 	TEXT("War_Phalanx");
+const TCHAR* UCataclysmEnemyModifiers::OneOnOneRow =
+	TEXT("War_1_On_1");
 
 const UDataTable* UCataclysmEnemyModifiers::LoadEnemyModifierTable()
 {
@@ -1650,6 +1654,144 @@ namespace
 		EnemyModifiersCallOffArtilleryBarrage(Caller);
 		return Landed;
 	}
+
+	/**
+	 * War's 1 On 1, the call: the nearest PLAYER within `OneOnOneReachCm`, and a circle of `OneOnOneRadiusCm` round
+	 * where the carrier stands, for `OneOnOneWarningSeconds`. 2026-12-03. A player and not any enemy: the row's arena is
+	 * "around you and a nearby player", and a minion nearer than the player does not call it. SPENT ONCE CALLED, so a
+	 * warning the player escapes is the carrier's one use.
+	 *
+	 * @return whether it was called: false with no player in reach, so it waits for one
+	 */
+	bool EnemyModifiersCallOneOnOne(ACataclysmEnemyCharacter* Carrier, const UWorld* CallWorld)
+	{
+		if (CallWorld == nullptr)
+		{
+			return false;
+		}
+		AActor* Called = nullptr;
+		for (AActor* Found : UCataclysmTargeting::FindEnemiesInSphere(CallWorld, Carrier, Carrier->GetActorLocation(),
+																	   UCataclysmEnemyModifiers::OneOnOneReachCm))
+		{
+			if (Cast<ACataclysmPlayerCharacter>(Found) != nullptr)
+			{
+				Called = Found;
+				break;
+			}
+		}
+		if (Called == nullptr)
+		{
+			return false;
+		}
+
+		Carrier->bOneOnOneCalled = true;
+		Carrier->OneOnOnePlayer = Called;
+		Carrier->OneOnOneCentre = Carrier->GetActorLocation();
+		Carrier->OneOnOneWarningSecondsLeft = UCataclysmEnemyModifiers::OneOnOneWarningSeconds;
+		Carrier->OneOnOneWarningMarker = ACataclysmTelegraphMarker::ShowCircle(
+			Carrier, Carrier->OneOnOneCentre, UCataclysmEnemyModifiers::OneOnOneRadiusCm,
+			UCataclysmEnemyModifiers::OneOnOneWarningSeconds);
+
+		UE_LOG(LogCataclysm, Log, TEXT("%s called 1 On 1 on %s; the arena forms in %.1f seconds."), *Carrier->GetName(),
+			   *Called->GetName(), UCataclysmEnemyModifiers::OneOnOneWarningSeconds);
+		return true;
+	}
+
+	/**
+	 * War's 1 On 1, the forming, at the end of its warning. 2026-12-03.
+	 *
+	 * NOT FORMED FOR A PLAYER WHO LEFT THE CIRCLE IN THE WARNING, nor one who died or left the floor: the owner's
+	 * warning is there to be stepped out of, and the arena is round the carrier and the player. A judgement, recorded.
+	 *
+	 * THE RING FIRST, THEN THE EATING, of every ally of the carrier inside the circle that is alive, not already dying,
+	 * can be hurt and is somebody's target (Infernal Sacrifice's filter, and the guide's). EACH EATEN ALLY'S LAST BLOW IS
+	 * EMPTIED BEFORE ITS DEATH, as Blood Bond's is: a death a rule causes names whoever last struck the creature, which
+	 * could be the player, and the owner ruled that an eaten ally is not the player's kill. Its death pays its drops and
+	 * experience as any paid death does (`PaysForItsDeath`, whoever the killer). The carrier then gains
+	 * `OneOnOneSharePercent` of what died: maximum and current health, and attack damage as its rule part.
+	 */
+	void EnemyModifiersFormOneOnOne(ACataclysmEnemyCharacter* Carrier, const UWorld* FormWorld)
+	{
+		if (ACataclysmTelegraphMarker* Warning = Carrier->OneOnOneWarningMarker.Get())
+		{
+			Warning->Dismiss();
+		}
+		Carrier->OneOnOneWarningMarker.Reset();
+
+		AActor* Called = Carrier->OneOnOnePlayer.Get();
+		const FVector Centre = Carrier->OneOnOneCentre;
+		if (FormWorld == nullptr || !IsValid(Called) || UCataclysmSkillEffects::IsDead(Called)
+			|| FVector::Dist2D(Called->GetActorLocation(), Centre) > UCataclysmEnemyModifiers::OneOnOneRadiusCm)
+		{
+			UE_LOG(LogCataclysm, Log, TEXT("%s's 1 On 1 did not form: %s was not inside its circle."),
+				   *Carrier->GetName(), *GetNameSafe(Called));
+			return;
+		}
+
+		Carrier->OneOnOneArena =
+			ACataclysmOneOnOneArena::Raise(Carrier, Called, Centre, UCataclysmEnemyModifiers::OneOnOneRadiusCm);
+
+		// THE REACH OF THE EATING, the ring's own radius.
+		const float EatsWithinCm = UCataclysmEnemyModifiers::OneOnOneRadiusCm;
+		float SummedMaxHealth = 0.0f;
+		float SummedAttackDamage = 0.0f;
+		int32 Eaten = 0;
+		for (AActor* Ally : UCataclysmTargeting::FindAlliesInSphere(FormWorld, Carrier, Centre, EatsWithinCm))
+		{
+			ACataclysmEnemyCharacter* Victim = Cast<ACataclysmEnemyCharacter>(Ally);
+			if (Victim == nullptr || Victim == Carrier || UCataclysmSkillEffects::IsDead(Victim)
+				|| UCataclysmSkillEffects::IsBeingMarkedDead(Victim) || Victim->bCannotBeHurt
+				|| Victim->IsNeverATarget())
+			{
+				continue;
+			}
+			UCataclysmAbilitySystemComponent* Its =
+				Cast<UCataclysmAbilitySystemComponent>(UCataclysmTargeting::AbilitySystemOf(Victim));
+			if (Its == nullptr)
+			{
+				continue;
+			}
+			const float ItsMaxHealth = Its->GetNumericAttribute(UCataclysmVitalAttributeSet::GetMaxHealthAttribute());
+			const float ItsAttackDamage =
+				Its->GetNumericAttribute(UCataclysmCombatAttributeSet::GetAttackDamageAttribute());
+			Its->RecordLastBlow(FCataclysmLastBlow());
+			Victim->HandleDeath();
+			if (!UCataclysmSkillEffects::IsDead(Victim))
+			{
+				continue;
+			}
+			SummedMaxHealth += FMath::Max(0.0f, ItsMaxHealth);
+			SummedAttackDamage += FMath::Max(0.0f, ItsAttackDamage);
+			++Eaten;
+		}
+
+		const float Share = UCataclysmEnemyModifiers::OneOnOneSharePercent / 100.0f;
+		const float GainedHealth = SummedMaxHealth * Share;
+		const float GainedDamage = SummedAttackDamage * Share;
+		if (GainedHealth > 0.0f)
+		{
+			Carrier->OneOnOneAddedMaxHealth += GainedHealth;
+			if (UAbilitySystemComponent* Own = Carrier->GetAbilitySystemComponent())
+			{
+				// MAXIMUM FIRST, THEN CURRENT, for the clamp `ApplyStartingAttributes` names.
+				const FGameplayAttribute MaxHealth = UCataclysmVitalAttributeSet::GetMaxHealthAttribute();
+				const FGameplayAttribute Health = UCataclysmVitalAttributeSet::GetHealthAttribute();
+				Own->SetNumericAttributeBase(MaxHealth, Own->GetNumericAttributeBase(MaxHealth) + GainedHealth);
+				Own->SetNumericAttributeBase(Health, Own->GetNumericAttributeBase(Health) + GainedHealth);
+			}
+		}
+		if (GainedDamage > 0.0f)
+		{
+			ACataclysmEnemyCharacter::FRuleDamagePart Part =
+				Carrier->RuleDamagePartFrom(ACataclysmEnemyCharacter::OneOnOneDamageSource);
+			Part.Added += GainedDamage;
+			Carrier->SetRuleDamagePart(ACataclysmEnemyCharacter::OneOnOneDamageSource, Part);
+		}
+
+		UE_LOG(LogCataclysm, Display,
+			   TEXT("%s's 1 On 1 formed on %s and ate %d allies, gaining %.0f maximum health and %.0f attack damage."),
+			   *Carrier->GetName(), *Called->GetName(), Eaten, GainedHealth, GainedDamage);
+	}
 }
 
 int32 UCataclysmEnemyModifiers::TimedStep(AActor* Character, float StepSeconds)
@@ -1762,6 +1904,36 @@ int32 UCataclysmEnemyModifiers::TimedStep(AActor* Character, float StepSeconds)
 		}
 	}
 
+	// -- 1 On 1, 2026-12-03 ------------------------------------------------
+	// ONCE A CARRIER'S LIFE: a player within reach calls it, its circle warns for a second, and then the ring stands and
+	// the allies inside are eaten. THE RING STANDS UNTIL ONE OF THE TWO DIES OR THE PLAYER IS OUTSIDE IT (a move that
+	// crosses walls); the carrier's death lowers it in `NoteDeathOfACarrier`. NOT CALLED BY A CREATURE THAT TAKES NO
+	// HOSTILE ACTION, the medic's rule (#1680).
+	if (ACataclysmOneOnOneArena* Arena = Enemy->OneOnOneArena.Get())
+	{
+		const AActor* Held = Arena->Player.Get();
+		if (!IsValid(Held) || UCataclysmSkillEffects::IsDead(Held) || !Arena->IsInside(Held->GetActorLocation()))
+		{
+			EndOneOnOne(Enemy);
+			++Acted;
+		}
+	}
+	else if (Enemy->OneOnOneWarningSecondsLeft > 0.0f)
+	{
+		Enemy->OneOnOneWarningSecondsLeft -= StepSeconds;
+		if (Enemy->OneOnOneWarningSecondsLeft <= KINDA_SMALL_NUMBER)
+		{
+			Enemy->OneOnOneWarningSecondsLeft = 0.0f;
+			EnemyModifiersFormOneOnOne(Enemy, World);
+			++Acted;
+		}
+	}
+	else if (!Enemy->bOneOnOneCalled && Carries(Enemy->ModifierRows, OneOnOneRow) && !Enemy->TakesNoHostileAction()
+			 && EnemyModifiersCallOneOnOne(Enemy, World))
+	{
+		++Acted;
+	}
+
 	// -- Unholy Sigils --------------------------------------------------
 	if (Carries(Enemy->ModifierRows, UnholySigilsRow))
 	{
@@ -1822,6 +1994,16 @@ int32 UCataclysmEnemyModifiers::TimedStep(AActor* Character, float StepSeconds)
 					continue;
 				}
 
+				// KILLED BY NOBODY: its last blow is emptied before its death, as 1 On 1's eating and Blood Bond's
+				// shared death do. An ally the player had struck last would otherwise be counted as the player's kill
+				// by Blood Gates and the other rules that count the player's kills. The owner, 2026-12-03, "Same as
+				// 1 On 1": an ally Infernal Sacrifice eats is never the player's kill. Its drops and experience still
+				// pay, since `PaysForItsDeath` does not ask who struck it.
+				if (UCataclysmAbilitySystemComponent* Its =
+						Cast<UCataclysmAbilitySystemComponent>(UCataclysmTargeting::AbilitySystemOf(Victim)))
+				{
+					Its->RecordLastBlow(FCataclysmLastBlow());
+				}
 				Victim->HandleDeath();
 
 				// THROUGH TopUp, AS THE FIELD MEDIC'S HEAL IS, and not by writing
@@ -2363,6 +2545,26 @@ bool UCataclysmEnemyModifiers::IsHiddenByShadowStep(const AActor* Character)
 		&& !UCataclysmSkillEffects::IsDead(Wearer) && CarriedBy(Wearer, ShadowStepRow);
 }
 
+void UCataclysmEnemyModifiers::EndOneOnOne(ACataclysmEnemyCharacter* Carrier)
+{
+	if (Carrier == nullptr)
+	{
+		return;
+	}
+	Carrier->OneOnOneWarningSecondsLeft = 0.0f;
+	if (ACataclysmTelegraphMarker* Warning = Carrier->OneOnOneWarningMarker.Get())
+	{
+		Warning->Dismiss();
+	}
+	Carrier->OneOnOneWarningMarker.Reset();
+	if (ACataclysmOneOnOneArena* Arena = Carrier->OneOnOneArena.Get())
+	{
+		Arena->Lower();
+	}
+	Carrier->OneOnOneArena.Reset();
+	Carrier->OneOnOnePlayer.Reset();
+}
+
 bool UCataclysmEnemyModifiers::NoteDeathOfACarrier(AActor* Dying)
 {
 	ACataclysmEnemyCharacter* Enemy = Cast<ACataclysmEnemyCharacter>(Dying);
@@ -2383,6 +2585,9 @@ bool UCataclysmEnemyModifiers::NoteDeathOfACarrier(AActor* Dying)
 	{
 		EnemyModifiersCallOffArtilleryBarrage(Enemy);
 	}
+
+	// AND WAR'S 1 ON 1 ENDS WITH ITS CARRIER: the ring comes down, and a warning still running never forms.
+	EndOneOnOne(Enemy);
 
 	// -- Final Curse ------------------------------------------------------
 	// "UPON DEATH, CURSE THE PLAYER", whoever or whatever killed it and wherever the player stands: the row names no

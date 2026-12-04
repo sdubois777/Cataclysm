@@ -655,6 +655,24 @@ public:
 	static FVector FanAim(const FVector& From, const FVector& To, float Degrees);
 
 	/**
+	 * The flat, unit direction a shot that flies its whole range leaves along, worked out when it is released. The
+	 * owner, 2026-12-03: "my projectile attacks are being effected by my movement. So if i'm strafing right and I shoot,
+	 * the projectiles misses the target."
+	 *
+	 * THE LINE FROM WHERE IT LEAVES THROUGH THE POINT AIMED AT THE PRESS, when that point was a real aim and still lies
+	 * ahead: `Aimed` was at least `MinimumAimLeadCm` from `PressOrigin`, and it lies at least that far ahead of
+	 * `ReleaseOrigin` along `PressDirection`. OTHERWISE `PressDirection`, flattened: a cursor at the character's feet,
+	 * a cursor off the floor or a caster with no cursor (whose aimed point is its own place), and a point the character
+	 * walked up to or past during the wind-up. Ruled by the coordinating session, 2026-12-03; both figures and the shape
+	 * of the two conditions are its judgement. See `docs/DECISIONS.md`.
+	 */
+	static FVector FullRangeDirectionAtRelease(const FVector& PressOrigin, const FVector& Aimed,
+											   const FVector& PressDirection, const FVector& ReleaseOrigin);
+
+	/** See `FullRangeDirectionAtRelease`: how far an aimed point must be from the caster to steer a released shot. */
+	static constexpr float MinimumAimLeadCm = 100.0f;
+
+	/**
 	 * Every projectile the last use fired, in the order it fired them, the first being the one furthest to one
 	 * side. One entry for a use with no row. Empty for a beam and for a skill that throws repeatedly. Emptied when
 	 * the next use begins. A finished projectile stays listed until the engine collects it. Read by tests.
@@ -941,9 +959,22 @@ private:
 	/** Burn the path a projectile took, or the point it stopped at. */
 	void LeaveGroundForFlight(const FVector& From, const FVector& To);
 
-	/** Fixed at activation, so aiming elsewhere mid-flight does not move it. */
+	/**
+	 * Fixed before the shot leaves, so aiming elsewhere mid-flight does not move it. `Origin` is read at the release;
+	 * `Destination` at the press, and again at the release for a shot that flies its whole range
+	 * (`FullRangeDirectionAtRelease`).
+	 */
 	FVector Origin = FVector::ZeroVector;
 	FVector Destination = FVector::ZeroVector;
+
+	/**
+	 * The aim as it stood at the press, read again at the release by a shot that flies its whole range: where the use
+	 * was cast from, the point aimed at, and the direction from the one to the other. See
+	 * `FullRangeDirectionAtRelease`.
+	 */
+	FVector OriginAtPress = FVector::ZeroVector;
+	FVector AimedAtPress = FVector::ZeroVector;
+	FVector AimDirectionAtPress = FVector::ForwardVector;
 
 	FTimerHandle FlightTimer;
 };

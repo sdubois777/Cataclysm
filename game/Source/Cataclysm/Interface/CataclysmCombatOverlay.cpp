@@ -40,6 +40,7 @@
 #include "Character/CataclysmBonePyreCharacter.h"
 #include "Character/CataclysmEnemyModifiers.h"
 #include "Character/CataclysmEnemyCharacter.h"
+#include "Character/CataclysmOneOnOneArena.h"
 #include "Character/CataclysmPlayerCharacter.h"
 #include "Character/CataclysmPassiveTree.h"
 #include "Player/CataclysmPlayerState.h"
@@ -1161,6 +1162,12 @@ FString UCataclysmCombatOverlay::WarModifierTextFor(const AActor* Actor)
 		{
 			WarWords.Add(TEXT("Barrage"));
 		}
+	}
+
+	// 1 ON 1 ON BOTH IT HOLDS, the carrier and the player, while its ring stands. 2026-12-03.
+	if (ACataclysmOneOnOneArena::Holding(Actor) != nullptr)
+	{
+		WarWords.Add(TEXT("1 On 1"));
 	}
 
 	// THE ONE BUFF AND THE ONE DEBUFF BY THEIR STATUS NAMES: Drums of War on a creature, Battle Cry on a character of
