@@ -182,6 +182,12 @@ class Dungeon:
     #: city's fall counts that city (L1). Issue #51 slice B5; the game's
     #: `FCataclysmDungeon::CitiesFallenBefore`.
     cities_fallen_before: int = 0
+    #: THE LAST STAND'S CONTRIBUTIONS TO ITS BOSS ARENAS, set once when it
+    #: opens and spread evenly over the arenas; None for every other dungeon.
+    #: The earned boss has none of its own: its arenas read the run's record of
+    #: ordinary dungeons defeated, `Simulation.contributions`, when it is
+    #: fought. Issue #3037.
+    contributions: int | None = None
 
     def days_on_its_city(self, day: int) -> int:
         """Days this dungeon has stood on the city it stands on now.
@@ -436,6 +442,13 @@ class Simulation:
         #: NOT `cleared`, which counts every kind. See
         #: `cataclysm_floors_per_dungeon_cleared`.
         self.basic_cleared = 0
+        #: Each ordinary dungeon defeated, as (the Cataclysm that sent it, its
+        #: sub-type), in the order they fell: what the earned boss's arenas
+        #: are made stronger by. One entry for every count in `basic_cleared`.
+        #: The fight reads only the sender; the sub-type is kept because it is
+        #: what the game's contribution records, and which statistic it raises
+        #: is the sub-type table's (issue #3037, slice S3).
+        self.contributions: list[tuple[str, str]] = []
         #: The earned boss's depth before any growth: what it rolled when it
         #: opened, 0 until then. Its depth is this plus `basic_cleared` times
         #: `cataclysm_floors_per_dungeon_cleared`, worked out again on every
@@ -711,6 +724,23 @@ class Simulation:
         # another repository's file, and it does not reach the experience a
         # kill grants, which reads the score itself.
         effective_power += cfg.content_relief() * self.tier_width
+        # A CATACLYSM DUNGEON IS FOUGHT AS BOSS ARENAS, NOT WALKED FLOOR BY
+        # FLOOR, since issue #3037: one arena per active Cataclysm, each made
+        # stronger by its contributions. Its `floors` still says what it is
+        # worth and is not read here. See `combat.arena_death_chance`.
+        if d.dtype is DungeonType.CATACLYSM:
+            return combat.arena_death_chance(
+                player_power=effective_power,
+                tier=cfg.tier,
+                contributions_by_arena=self.arena_contributions(d),
+                final_risk=cfg.final_arena_risk,
+                earlier_risk=cfg.earlier_arena_risk(),
+                per_floor_risk=cfg.per_floor_risk,
+                reference_floors=cfg.arena_reference_floors,
+                growth=cfg.contribution_growth,
+                rate=cfg.overwhelm_rate,
+                cap=cfg.overwhelm_cap,
+            )
         return combat.death_chance(
             player_power=effective_power,
             tier=cfg.tier,
@@ -731,6 +761,40 @@ class Simulation:
             strength_floors=d.strength_floors,
             boss_score_multiplier=self.abomination_multiplier(d),
         )
+
+    def arena_count(self) -> int:
+        """How many boss arenas a Cataclysm dungeon holds: one per active
+        Cataclysm, and never fewer than one. Issue #3037."""
+        return max(1, len(self.active_types))
+
+    def arena_contributions(self, d: Dungeon) -> list[float]:
+        """The contributions each of `d`'s arenas holds, one entry per arena,
+        in `active_types` order: the oldest Cataclysm's arena first and the
+        newest's, the final arena, last. Issue #3037.
+
+        THE LAST STAND'S are its own count, set when it opened, spread evenly:
+        the dungeons it absorbed were not defeated, so nothing says which
+        arena each would have joined.
+
+        THE EARNED BOSS'S are the run's record, `contributions`. An ordinary
+        dungeon defeated joins the arena of the Cataclysm that sent it. ONE
+        WITH NO SENDER, OR WITH A SENDER THAT HAS NO ARENA, IS SPREAD EVENLY
+        over every arena -- the session's judgement, approved by the
+        coordinating session on 2026-12-04, so that a defeat never stops
+        counting because its sender cannot be placed.
+        """
+        arenas = self.arena_count()
+        if d.contributions is not None:
+            return [d.contributions / arenas] * arenas
+        order = list(self.active_types) or [""]
+        own = {t: 0.0 for t in order}
+        unplaced = 0
+        for sender, _subtype in self.contributions:
+            if sender in own and sender:
+                own[sender] += 1.0
+            else:
+                unplaced += 1
+        return [own[t] + unplaced / arenas for t in order]
 
     def average_modifier_score(self) -> float:
         """The mean score of the modifiers this campaign's dungeons draw from;
@@ -1986,6 +2050,7 @@ class Simulation:
         # `cataclysm_floors_per_dungeon_cleared`.
         if d.dtype is DungeonType.BASIC:
             self.basic_cleared += 1
+            self.contributions.append((d.source, d.subtype))
             # AND AN EARNED BOSS ALREADY OPEN GROWS BY IT, since 2026-11-02.
             # The design's Dungeon Basics bullet counts every ordinary dungeon
             # defeated, before the boss opens and after.
@@ -2225,6 +2290,25 @@ class Simulation:
         if cap is not None:
             d.floors = min(d.floors, cap)
 
+        d.power_scale *= 1.0 + ruin * cfg.last_stand_power_per_fallen_city
+        d.is_last_stand = True
+
+        # FOUGHT AS BOSS ARENAS SINCE ISSUE #3037. Today's floor terms become
+        # its contributions at the same counts -- the flat bonus, one term per
+        # dungeon absorbed and one per city fallen -- limited by tier, and set
+        # ONCE, HERE: nothing that happens after it opens changes them. The
+        # 2026-12-02 measurement script re-set them on every call; that was
+        # its defect and not a rule. The walk is what `_walk_days` gives for the
+        # arena count, the existing walk rule: the owner ruled on 2026-12-04
+        # that a Cataclysm dungeon's day count does not matter, because the run
+        # ends on the boss fight. `floors` above is kept: it is still what the
+        # fight is worth, until slice S3.
+        n = (cfg.last_stand_floor_bonus
+             + len(absorbed) * cfg.last_stand_floors_per_absorbed
+             + ruin * cfg.last_stand_floors_per_fallen_city)
+        limit = cfg.last_stand_contribution_limit()
+        d.contributions = n if limit is None else min(n, limit)
+
         # THROUGH `_walk_days` RATHER THAN `run_days_for`, WHICH CHANGES NOTHING
         # TODAY AND IS THE POINT. A bare `run_days_for` knows nothing about
         # sub-types, so it dropped a Cow Level Last Stand's doubled walk -- issue
@@ -2232,9 +2316,7 @@ class Simulation:
         # Cataclysm dungeon can no longer roll Cow Level, so the two calls give
         # the same answer for every dungeon that can reach this line. This one
         # is the one that stays right if that ever changes.
-        d.run_days = self._walk_days(d.floors, d.subtype)
-        d.power_scale *= 1.0 + ruin * cfg.last_stand_power_per_fallen_city
-        d.is_last_stand = True
+        d.run_days = self._walk_days(self.arena_count(), d.subtype)
 
         for a in absorbed:
             self.dungeons.pop(a.did, None)
@@ -2350,7 +2432,12 @@ class Simulation:
             return
         earned = self.basic_cleared * self.cfg.cataclysm_floors_per_dungeon_cleared
         d.floors = self.cataclysm_base_floors + earned
-        d.run_days = self._walk_days(d.floors, d.subtype)
+        # THE WALK IS WORKED OUT FROM THE ARENA COUNT since issue #3037, and not
+        # from the floors: the fight is the arenas, and the owner ruled on
+        # 2026-12-04 that a Cataclysm dungeon's day count does not matter, so no
+        # rule sets it beyond the existing `_walk_days`. Its depth above still
+        # grows, because depth is what it is worth (slice S3 moves that).
+        d.run_days = self._walk_days(self.arena_count(), d.subtype)
         self.cataclysm_floors_earned = earned
 
     # -- main loop -------------------------------------------------------

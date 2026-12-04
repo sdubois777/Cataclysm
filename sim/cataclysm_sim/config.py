@@ -910,8 +910,11 @@ class TuningConfig:
     # IT WAS 10 UNTIL 2026-09-06 AND THE OWNER CUT IT ON ISSUE #1349, verbatim
     # "Halve the rate and cut the growth". At 10 an unattended Siege emptied a
     # city in 14 / 23 / 34 / 47 days by size against a median walk of
-    # 6 / 19 / 32 (the walk today, re-measured on 2026-11-26 after War left the
-    # built Cataclysms; it was 8 / 23 / 37 on 2026-11-24, over 10,000
+    # 6 / 15 / 4 (the walk today, re-measured on 2026-12-04 after issue #3037
+    # made campaigns end at the boss fight, so that few surges reach a
+    # Sanctuary and its median is Demonic's four-floor Rifts; `siege_urgency`
+    # in `policies.py` has the measurement; it was 6 / 19 / 32 on 2026-11-26
+    # after War left the built Cataclysms, and 8 / 23 / 37 on 2026-11-24, over 10,000
     # campaigns, seeds 0 to 9999, by the prose test's own method: its report
     # settings, no tree, `triage`, every dungeon recorded when it is made, with
     # an Outpost's ordinary dungeons 5 to 10 floors since issue #2749, Demonic
@@ -1225,6 +1228,50 @@ class TuningConfig:
     # accident.
     cataclysm_floors_per_dungeon_cleared: int = 1
 
+    # =====================================================================
+    # THE CATACLYSM DUNGEON AS BOSS ARENAS, issue #3037 (ruled 2026-12-02 and
+    # 2026-12-04; `docs/Proposal_Cataclysm_Boss_Room.md`). One arena per active
+    # Cataclysm, the oldest's boss first and the newest's last. The earned boss
+    # and the Last Stand both fight it; its walk is whatever `_walk_days` gives
+    # for the arena count, because the owner ruled on 2026-12-04 that its day
+    # count does not matter; its death chance is `combat.arena_death_chance`.
+    #
+    # THE FLOORS ABOVE STILL SET `Dungeon.floors`, which the game keeps until
+    # slice S3 builds the arena room (ruled 2026-12-04, so no build between the
+    # slices plays differently); in the model that number no longer reaches the
+    # fight or the walk.
+    #
+    # An arena's death chance is min(0.95, per_floor_risk x M x (D - 1)), D the
+    # Overwhelm damage multiplier against that arena's boss times
+    # `contribution_growth` ** its contributions, M the last arena's or an
+    # earlier arena's risk constant below. `per_floor_risk` is 0.010, so this is
+    # the 0.01 x M of the 2026-12-04 measurement exactly, and a test that zeroes
+    # it to make a fight safe makes this one safe too.
+    #
+    # THE LAST ARENA'S CONSTANT, 30, ruled by the coordinating session on
+    # 2026-12-04 under the owner's "Keep today's win rate": measured on
+    # development at ad2175131, 1,000 campaigns each, 30 kept the no-tree tier 1
+    # win rate at 31.5% against today's 29.8%, and wins fell at every tier.
+    final_arena_risk: float = 30.0
+    # The earlier arenas' constant by tier: tier 2 needs its one earlier arena
+    # harder for tier 2 to sit clearly below tier 1. A measured table.
+    earlier_arena_risk_by_tier: dict[int, float] = field(default_factory=lambda: {
+        2: 25.0, 3: 15.0, 4: 15.0, 5: 15.0, 6: 15.0, 7: 15.0, 8: 15.0,
+    })
+    # The danger one contribution adds to its boss: +2%. A proposal for tuning.
+    contribution_growth: float = 1.02
+    # Each arena's boss is scored as the last floor of a Cataclysm dungeon this
+    # deep, whatever `Dungeon.floors` says. The middle of the old 100 to 150.
+    arena_reference_floors: int = 125
+    # The Last Stand's contributions are its old floor terms at the same counts
+    # (`last_stand_floor_bonus` and the two per-item terms above), set once when
+    # it opens and limited by tier: the old floor limit less 100 at tiers 2 to 4,
+    # half of that at tiers 5 to 8, measured to give the old ladder back. Tier 1
+    # has no limit.
+    last_stand_contribution_limit_by_tier: dict[int, int] = field(default_factory=lambda: {
+        2: 10, 3: 20, 4: 25, 5: 28, 6: 44, 7: 60, 8: 75,
+    })
+
     # Runs are long now that a 40-floor dungeon costs 40 days.
     max_days: int = 2500
 
@@ -1436,6 +1483,18 @@ class TuningConfig:
         (tier 1). See the field."""
         tier = self.tier if tier is None else tier
         return self.last_stand_floor_cap_by_tier.get(tier)
+
+    def last_stand_contribution_limit(self, tier: int | None = None) -> int | None:
+        """The most contributions a Last Stand's bosses may take at `tier` (this
+        campaign's when None), or None at tier 1, which has no limit."""
+        tier = self.tier if tier is None else tier
+        return self.last_stand_contribution_limit_by_tier.get(tier)
+
+    def earlier_arena_risk(self, tier: int | None = None) -> float:
+        """The risk constant of every arena but the last at `tier`; 0 at a tier
+        the table does not name (tier 1, which has no earlier arena)."""
+        tier = self.tier if tier is None else tier
+        return self.earlier_arena_risk_by_tier.get(tier, 0.0)
 
     def content_relief(self, tier: int | None = None) -> float:
         """Tier widths taken off every enemy score at `tier` (this campaign's

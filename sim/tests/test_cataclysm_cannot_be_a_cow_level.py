@@ -265,6 +265,10 @@ class TestTheFightsThatActuallyGetBuilt:
         the two would agree even if a Cataclysm could be a Cow Level. It cannot,
         so this asserts both: the days match the helper, and the sub-type that
         made them disagree is unreachable.
+
+        SINCE ISSUE #3037 THE WALK IS WORKED OUT FROM THE ARENA COUNT, one
+        arena per active Cataclysm, and not from the floors; it is still worked
+        out through the helper, which is what this holds.
         """
         cfg = safe()
 
@@ -273,7 +277,7 @@ class TestTheFightsThatActuallyGetBuilt:
             sim._open_last_stand()
             fight = sim.last_stand
 
-            assert fight.run_days == sim._walk_days(fight.floors,
+            assert fight.run_days == sim._walk_days(sim.arena_count(),
                                                     fight.subtype)
             assert fight.subtype != "Cow Level"
 

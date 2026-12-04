@@ -169,19 +169,25 @@ class TestHowDeepItIs:
 
     def test_an_ordinary_clear_after_it_opens_deepens_it(self):
         """The half that changed on 2026-11-02. Until then the model said a
-        later clear did not deepen a dungeon that already existed."""
+        later clear did not deepen a dungeon that already existed.
+
+        SINCE ISSUE #3037 THE WALK DOES NOT GROW WITH IT: the boss is fought as
+        one arena per active Cataclysm, and its walk is those arenas. The two
+        clears are recorded as contributions to the arenas instead."""
         sim = campaign(seed=5)
         earn_the_boss(sim)
         boss = sim.cataclysm
         before_floors, before_walk = boss.floors, boss.run_days
+        before_contributions = len(sim.contributions)
 
         clear(sim, DungeonType.BASIC)
         clear(sim, DungeonType.BASIC)
 
         assert boss.floors == before_floors + 2
-        assert boss.run_days == sim._walk_days(boss.floors, boss.subtype)
-        assert boss.run_days > before_walk
+        assert boss.run_days == sim._walk_days(sim.arena_count(), boss.subtype)
+        assert boss.run_days == before_walk
         assert sim.cataclysm_floors_earned == 2
+        assert len(sim.contributions) == before_contributions + 2
 
     def test_a_quest_or_fallen_city_clear_after_it_opens_does_not(self):
         sim = campaign(active=3, seed=8)

@@ -4025,15 +4025,26 @@ def test_the_shipped_rate_fills_every_tiers_reference_character(gem_drops_run):
 # analyse_boss_room.py -- issue #3037
 # --------------------------------------------------------------------------
 
-def test_the_boss_room_script_puts_the_shipped_engine_back():
-    """It swaps three `Simulation` methods for its model and must restore them,
-    or every campaign run after it in this process would fight boss arenas."""
+def test_the_boss_room_script_reports_the_engine_and_changes_nothing_in_it():
+    """UNTIL SLICE S1 IT SWAPPED THREE `Simulation` METHODS FOR ITS MODEL, and this
+    test held that it put them back. The engine now carries the model, so the
+    script reads it: its death chance is the engine's `combat.arena_death_chance`
+    at the shipped constants, and nothing it runs is left changed behind it."""
+    from cataclysm_sim.config import TuningConfig
     from cataclysm_sim.engine import Simulation
     before = (Simulation.death_chance, Simulation._deepen_cataclysm,
-              Simulation._open_last_stand)
-    run("analyse_boss_room.py")
+              Simulation._open_last_stand, Simulation.arena_contributions)
+    _, ns = run("analyse_boss_room.py")
     assert (Simulation.death_chance, Simulation._deepen_cataclysm,
-            Simulation._open_last_stand) == before
+            Simulation._open_last_stand, Simulation.arena_contributions) == before
+
+    cfg = TuningConfig()
+    power = scoring.PLAYER_MAX_SCORES[4]
+    assert ns["room_death"](power, 4, 4, 8) == combat.arena_death_chance(
+        player_power=power, tier=4, contributions_by_arena=[2.0] * 4,
+        final_risk=cfg.final_arena_risk, earlier_risk=cfg.earlier_arena_risk(4),
+        per_floor_risk=cfg.per_floor_risk, reference_floors=cfg.arena_reference_floors,
+        growth=cfg.contribution_growth, rate=cfg.overwhelm_rate, cap=cfg.overwhelm_cap)
 
 
 def test_the_boss_room_death_rises_with_contributions_and_arenas():
@@ -4046,8 +4057,8 @@ def test_the_boss_room_death_rises_with_contributions_and_arenas():
 
 
 def test_the_boss_room_final_arena_constant_comes_from_the_environment(monkeypatch):
-    """27 and 30 were measured on the same engine by setting this, 2026-12-04. Unset, it is the ruled 30; set to 27,
-    the last arena is less deadly than at 30 for the same player."""
+    """27 and 30 were measured on the same engine by setting this, 2026-12-04. Unset, it is the engine's ruled 30;
+    set to 27, the last arena is less deadly than at 30 for the same player."""
     monkeypatch.delenv("CATACLYSM_BOSS_ROOM_FINAL_RISK", raising=False)
     _, default = run("analyse_boss_room.py")
     monkeypatch.setenv("CATACLYSM_BOSS_ROOM_FINAL_RISK", "27")

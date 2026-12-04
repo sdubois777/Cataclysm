@@ -167,16 +167,21 @@ def siege_daily_damage(sim, d, city) -> float:
     `_roll_subtype` runs for every `_make_dungeon` but a surge's Quest
     dungeon, and since 2026-10-16 that one takes its Cataclysm's fixed
     sub-type (`TuningConfig.QUEST_SUBTYPE_BY_CATACLYSM`), which for War is the
-    Siege, at most two made a day. Measured on 2026-11-26, after War left the
-    built Cataclysms, over 10,000 campaigns (seeds 0 to 9999, 1,955,187
-    dungeons, each recorded when it was made) at the settings `siege_urgency`
-    names below, by the method of
+    Siege, at most two made a day. Measured on 2026-12-04 over 10,000
+    campaigns (seeds 0 to 9999, 925,528 dungeons, each recorded when it was
+    made) at the settings `siege_urgency` names below, by the method of
     `sim/tests/test_the_siege_prose_in_policies_is_true.py`, with an ordinary
     dungeon leaving after it hits its city (`dungeon_persists_after_resolve`
-    False), the 120,293 Sieges that reached the map were 95% Basic, 0% Quest,
-    5% Fallen City and 0% Cataclysm, about 12.03 a campaign. That is why the
+    False), the 58,731 Sieges that reached the map were 98% Basic, 0% Quest,
+    2% Fallen City and 0% Cataclysm, about 5.87 a campaign. That is why the
     callers below apply this in all three scoring branches instead of only the
     ordinary one.
+    UNTIL 2026-12-04 THIS SAID 120,293 Sieges at 95 / 0 / 5 / 0 and 12.03 a
+    campaign, over 1,955,187 dungeons, measured on 2026-11-26 after War left
+    the built Cataclysms. Issue #3037 made the Cataclysm dungeon a fight in
+    boss arenas, and campaigns now end at that fight rather than about 120
+    days into a floor walk (`siege_urgency` gives the measurement and its
+    control), so fewer surges, and fewer Sieges, reach the map.
     EARLIER ON 2026-11-26 THIS SAID 181,681 Sieges at 50 / 45 / 4 / 0 and
     18.17 a campaign, over 1,939,224 dungeons, while War was one of the built
     Cataclysms. NO QUEST DUNGEON CARRIED A SIEGE ON THAT LIST: War is the only
@@ -359,9 +364,27 @@ def siege_urgency(sim, d, city, fatal_mult: float) -> float:
     WHY THE DISTINCTION STILL MATTERS NOW THAT THE MARGIN IS NOT TIGHT. At
     difficulty tier 1 -- one active Cataclysm -- with no empire tree, `triage`,
     and static surges of five dungeons every 120 days, the median walk is 6
-    days to an Outpost, 19 to a Bulwark, 32 to a Sanctuary and 125 to the
+    days to an Outpost, 15 to a Bulwark, 4 to a Sanctuary and 125 to the
     Pillar. Against the 25 / 39 / 55 days a fresh Siege leaves those three
-    sizes, the slack is 19 / 20 / 23 days. Measured on 2026-11-26, after War
+    sizes, the slack is 19 / 24 / 51 days. Measured on 2026-12-04 over 10,000
+    campaigns (seeds 0 to 9999) and 925,528 dungeons, by the method below,
+    after issue #3037 made the Cataclysm dungeon a fight in boss arenas.
+    **CAMPAIGNS NOW END AT THE BOSS FIGHT RATHER THAN ABOUT 120 DAYS INTO A
+    FLOOR WALK**: the boss dungeon's walk is worked out from its arena count,
+    and the owner ruled the same day that its day count does not matter,
+    verbatim "the day count for a cataclysm dungeon doesn't matter. Either you
+    beat it and move to the next tier, or you lose and have to restart that
+    tier". The median campaign is 163.5 days. So surges seldom grow to reach
+    the larger cities: of the dungeons, 39,759 were made on a Bulwark and
+    3,974 on a Sanctuary, and in 1,000 of the campaigns 4 ordinary dungeons
+    reached a Sanctuary against 4,788 before. **THE SANCTUARY MEDIAN IS NOW
+    DEMONIC'S RIFTS**, four-floor Quest dungeons (414 of the 420 Sanctuary
+    dungeons in those 1,000 campaigns walked in 5 days or fewer), and not the
+    walk to an ordinary dungeon there. A control run on the same day proved
+    the cause: with only the boss walk put back to its floors, 320 campaigns
+    gave exactly what the code before issue #3037 gave, seed for seed.
+    UNTIL 2026-12-04 THIS SAID 6 / 19 / 32 / 125 AND A SLACK OF 19 / 20 / 23,
+    measured on 2026-11-26, after War
     left the built Cataclysms so that a tier 1 campaign faces Demonic or Death,
     over 10,000 campaigns (seeds 0 to 9999) and 1,955,187 dungeons, each
     recorded at the
@@ -499,16 +522,17 @@ def siege_urgency(sim, d, city, fatal_mult: float) -> float:
 
     THAT MAKES THE ANSWER REACHABLE AND NOT AUTOMATIC. A Siege that has already
     stood for a while is still hopeless, and this returns 1.0 for it. So is
-    every Siege on the Pillar, and that one is exact rather than typical. A
-    surge cannot target the Pillar, so the only dungeons that spawn there are
-    the Cataclysm at 100 to 150 floors and, once the Pillar falls, its own
-    Fallen City at 80 to 120 -- and both openers only ever ADD floors to a
-    Cataclysm. The shortest walk to any of them is therefore 80 days against the
-    70 a fresh Siege leaves, so a Pillar Siege can never be answered: not at the
-    median, and not at the best roll the model can produce. (Since 2026-11-02
-    no Siege can stand on the Pillar at all: the earned boss stands on no city
-    and a Cataclysm dungeon may not be a Siege, issue #1324 slice 6b. The
-    sentence holds and has nothing left to describe.) What changed is that
+    every Siege on the Pillar, and that one is exact rather than typical,
+    BECAUSE NO SIEGE CAN BITE THE PILLAR, since 2026-11-02 (issue #1324 slice
+    6b). A surge cannot target the Pillar, so the only dungeons made there are
+    the Cataclysm dungeon and, once the Pillar has fallen, its own Fallen City.
+    A Cataclysm dungeon may not be a Siege, and the earned boss stands on no
+    city besides; a Siege on a Fallen City dungeon stands on a city that has
+    already fallen, and `_apply_siege_damage` bites no fallen city. UNTIL
+    2026-12-04 THIS SAID THE REASON WAS THE WALK: the shortest walk to either
+    dungeon was 80 days against the 70 a fresh Siege leaves the Pillar. Since
+    issue #3037 the Cataclysm dungeon is fought as boss arenas and walked in one
+    day per arena, so the walk is no longer a reason. What changed is that
     the reachable case is now common instead of vanishing, which is why the
     policy has to be able to tell the two apart at all.
 
