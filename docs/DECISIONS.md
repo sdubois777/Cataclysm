@@ -309,6 +309,97 @@ Measured 2026-12-03 in worktree `C:/wtsb`, branch head `1007adb9d`, with develop
 
 ---
 
+## 2026-12-03 — Plague Pit passes an ailment that deals no damage as a plain application, for the seconds it had left; a corpse passes no stun
+
+**Affects:** `game/Source/Cataclysm/AbilitySystem/CataclysmRemains.cpp` (`UCataclysmRemains::Detonate`, Plague Pit's pass);
+`CataclysmAilments.cpp` and `.h` (`UCataclysmAilments::Apply`: its `Seconds` for Weaken, Madness and Shred, and the
+parameter's comment); `game/Source/Cataclysm/Tests/CataclysmRemainsTests.cpp` (four new tests); item 5 of the
+2026-11-26 entry on the Necromancer's remains, marked superseded; this file.
+
+### SAID FIRST
+
+- **WRITTEN BEFORE ITS UNREAL WINDOW.** The four new automation tests have not run; the figures under TESTS are what
+  they expect, worked from the code below, not readings. The window is registered with the coordinating session.
+- **A PLAGUE PIT CHARACTER IN THE OWNER'S PACKAGE HAS THE OLD BEHAVIOUR** until a package is built from this.
+
+### THE RULINGS
+
+- **The coordinating session, 2026-12-03, 10:24, under the owner's delegation of numbers, verbatim:** "Ruled: Plague
+  Pit passes non-damage ailments at magnitude 1.0f, a plain application. 'For the time it had left' is the row's own
+  wording, so every passed ailment carries Held.SecondsLeft." This is the coordinating session's ruling and not the
+  owner's.
+- **The owner, 2026-12-03.** The coordinating session asked, verbatim: "Plague Pit and stun: should a corpse pass a stun
+  for the seconds it had left?" The owner answered, verbatim: "Corpses can't be stunned."
+
+### WHAT WAS WRONG
+
+Plague Pit passed an ailment that deals no damage with `UCataclysmAilments::Apply(..., NormalMagnitude, ...)`.
+`NormalMagnitude` is 100: a percent meant for an application's magnitude percent (`Application`), which `Apply` reads
+as a multiple (`Scale = Max(1, Magnitude)`). And `Apply` read its `Seconds` for Cripple only. So, for an ailment with
+`s` seconds left:
+
+| Passed | Before (at 100) | Now (at 1) |
+|---|---|---|
+| Cripple (row 30% for 4 s, cap 80) | 80% for s x 37.5 | 30% for s |
+| Weaken (row 20% for 5 s, cap 80) | 80% for 125 s, s ignored | 20% for s |
+| Madness (row 3 s) | 300 s, s ignored | s |
+| Shred (row 10 for 6 s) | states 1000, so it takes the whole resistance and every later Shred of 10 only refreshes it; 6 s, s ignored | states 10 for s |
+| Stun | nothing: `Apply` refuses Stun at any magnitude | nothing |
+
+A damage over time ailment was and is passed as a spread copy (`ApplySpreadCopy`) for its seconds left, and is not
+touched here.
+
+### WHAT CHANGED
+
+- **`Detonate` passes a magnitude of one** (`/*Magnitude=*/1.0f`) with the held seconds left, as before.
+- **`Apply` honours `Seconds` for Weaken, Madness and Shred as it already did for Cripple**: one `Lasts`, the seconds
+  when above nought and the row's duration otherwise, which the magnitude then scales or extends as it did the row's.
+  No new parameter.
+- **No other caller of `Apply` gets anything different.** Every caller outside the tests on `development` 77d52b38f,
+  read for the seconds it passes:
+  - nought or the default: `CataclysmBuriedWeapon.cpp`, `CataclysmGroundZone.cpp`, `CataclysmProjectile.cpp`,
+    `CataclysmRetaliation.cpp`, `CataclysmSiphon.cpp`, `CataclysmSkillTemplate.cpp`, `CataclysmWoundBurst.cpp`,
+    `CataclysmDungeonGameMode.cpp` (Weaken; Spore Clouds' Poison), `CataclysmAbilitySystemComponent.cpp` (the sized
+    status to the wearer; the five damage over time ailments at once), and `CataclysmAilments.cpp` itself (the random
+    debuff, twice; the chance rolled on a landed blow);
+  - a row's seconds: `UCataclysmAbilitySystemComponent::ApplyStatusToTheWearer` and its twin for another character,
+    only for `apply_status_to_self_seconds` and `apply_status_seconds`, which the generator lets name only Stagger,
+    Cripple and Stun (`APPLY_STATUSES_TO_SELF_FOR_SECONDS`, `APPLY_STATUSES_FOR_SECONDS` in
+    `tools/generate_datatables.py`). Stagger never reaches `Apply`, Stun is refused there before and after, and
+    Cripple's line is unchanged.
+  No existing test passes seconds to `Apply` for Weaken, Madness or Shred.
+
+### JUDGEMENTS
+
+- **The caster's increases to Cripple's and Weaken's duration still lengthen the seconds passed**, as they already did
+  for a passed Cripple. A literal reading of "for the time it had left" would leave them out; the coordinating session
+  accepted keeping them, because a passed ailment is applied by the caster and the increase reads "you apply".
+- **The remains still record a Stun their creature died carrying**, and nothing passes it. That record is also
+  Festering's count: `DetonationDamage` multiplies `remains_detonation_increased_per_ailment` by the number of ailments
+  held, and the 2026-11-26 entry names Stun among the eleven Festering counts. Leaving Stun out of the record would
+  lower Festering for every death while stunned, a change to another talent. The coordinating session accepted this.
+- **Known gap. Not read: whether State.Stunned is removed at death before LeaveFor runs.** If it is, no Stun is ever
+  recorded and the judgement above has nothing to act on.
+
+### TESTS
+
+Four new, in `Cataclysm.Remains.`, each on remains whose record is written by hand as one ailment with 2 seconds left
+(no row's own duration, and no reading at 100), detonated beside a fresh creature, with two controls: without Plague
+Pit the creature struck carries nothing, and the same ailment laid by hand at `NormalMagnitude` for the same 2 seconds
+on a third creature reads the old figure. Each fails on the code before this change.
+
+| Test | Passed | Control at 100 |
+|---|---|---|
+| `PlaguePitPassesACrippleAtItsRowsThirtyForTheSecondsItHadLeft` | states 30, moves at 0.7, 2 s | states 80, moves at 0.2, 75 s |
+| `PlaguePitPassesAWeakenAtItsRowsTwentyForTheSecondsItHadLeft` | states 20, attack damage 100 reads 80, 2 s | states 80, reads 20, 50 s |
+| `PlaguePitPassesAMadnessForTheSecondsItHadLeft` | 2 s | 200 s |
+| `PlaguePitPassesAShredAtItsRowsTenForTheSecondsItHadLeft` | states 10, resistance 40 reads 30, 2 s | states 1000, reads 0 |
+
+Two guard proofs are registered: `NormalMagnitude` put back in `Detonate` (all four should fail), and the row's
+duration put back for Weaken, Madness and Shred in `Apply` (those three should fail on their seconds, and Cripple pass).
+
+---
+
 ## 2026-12-03 — A new character carries only the weapon it chose, and a one-handed weapon goes to hand 1 when the weapon there comes off
 
 **Affects:** `game/Source/Cataclysm/Character/CataclysmPlayerCharacter.cpp`
@@ -530,6 +621,58 @@ records a use only for the buff (`CataclysmSkillLevelsTests.cpp`, the `NoteSkill
 which removed all the health, is not in effect, break D pays it nothing, and its assertion of 1000 still holds. The
 prediction was wrong; the test was not changed. **D is guarded by TwoDamagingSkillsKeepTheirSharesWhenBothWereUsedInTheWindow
 alone.**
+
+---
+
+## 2026-12-03 — The Tab floor map marks every drop of Legendary rarity and above, gear and gems, whatever the loot filter says (#3031)
+
+**Affects:** `game/Source/Cataclysm/Interface/CataclysmFloorMap.h` and `.cpp` (`LowestMarkedRarity`, `MarksDrop`,
+`DropsToMark`, `DiamondCorners`, `DropMarkerPxAt1080` and `FCataclysmFloorMapDrop`, new);
+`game/Source/Cataclysm/Interface/CataclysmHUD.cpp` (`DrawFloorMap` draws them);
+`game/Source/Cataclysm/Tests/CataclysmFloorMapTests.cpp`, four new tests;
+`tools/tests/test_hooks_no_headless_test_can_drive_still_call_their_jobs.py`, which now requires `DrawFloorMap` to
+call `DropsToMark`; `docs/Cataclysm_GDD_v2.md`, "The floor map on Tab".
+
+| Before | After |
+|---|---|
+| The map marked the player and the stairs and no drop: "It marks no creatures and no items" | Every drop of Legendary rarity or above, gear or gems, in a seen cell, is a diamond in its rarity's colour, the rarest on top, held at the map's edge when it lies beyond it. Still no creatures |
+
+**WHY.** The owner's playtest report of 2026-12-02: "It would be nice if legendary and above items shows on the overlay
+map". It replaces, for drops, the 2026-11-21 sentence that the map marks no items; that choice was "No enemies", and
+creatures stay unmarked.
+
+**THE OWNER'S RULING, 2026-12-03**, on a first build that marked gear only and only what the loot filter showed:
+"Mark all legendary and higher on the overlay map. Not just anything your filter doesn't hide." So:
+
+- **Gear and gems are marked.** A gem drop carries its gems' rarity (`ACataclysmDroppedItem::Rarity` is set to it).
+- **The loot filter is not asked.** A drop the filter hides is marked as any other.
+- **A crafting material and gold are never marked: neither has a rarity.** A material has a tier from 1 to 5
+  (`MaterialTier`) and leaves `Rarity` at its default; gold has an amount.
+
+**THE JUDGEMENTS**, the coordinating session's, kept by the ruling above:
+
+- **A drop in a cell the map has not seen is not marked**, the stairs' rule, so the map shows nothing of what has not
+  been seen.
+- **A drop beyond the map's edge is marked on the edge in its direction**, through `MarkerAt`, as the stairs are.
+- **A diamond outline, 10 pixels on a screen 1080 high, in the rarity's colour from the gear rarity table** (never a
+  loot filter's restyle), drawn over the floor and the stairs and under the player, commonest first so the rarest is
+  on top. The diamond keeps it apart from the stairs' square.
+
+**THE GENRE**, fetched 2026-12-03. No page says whether its icons also appear on a full-screen map; that part is a
+judgement.
+
+- Path of Exile's item filter reference (pathofexile.com/item-filter/about): `MinimapIcon` is a filter action,
+  "Displays an icon on your minimap", with a size, a colour and a shape such as Diamond. There the filter's rules
+  decide which items get one; the owner ruled the other way here.
+- Last Epoch: from patch 0.7.1 unique and set items show on the minimap, a red icon for uniques and green for sets
+  (forum.lastepoch.com/t/15181, 2019-06-13). A player thread of 2025 (forum.lastepoch.com/t/77949) reports that the
+  minimap shows legendary and set items the loot filter hides, which is what this map now does.
+- Diablo 3 marks a Legendary drop on the minimap with an orange star (gameranx.com, 2014-09-17).
+- Diablo 4: the guide read (gamerguides.com, Diablo IV loot drops) gives a sound and a beam of light for a legendary
+  drop and no map marker. The page was read in part, so this is not confirmed.
+
+What this settles: games of this kind mark their top rarities on the map with a coloured icon. The threshold and the
+filter's absence are the owner's. The shape, the size, the seen-cell rule and the edge rule are judgements.
 
 ---
 
@@ -7529,6 +7672,9 @@ The design the coordinating session approved on 2026-11-26, before it was built.
    ailment as a spread copy (`ApplySpreadCopy`), the detonating player its applier, for the seconds it had left at the
    death; any other through its own application at its normal strength, which takes the seconds left only for
    Cripple; the other four take their own designed seconds.
+   **SUPERSEDED 2026-12-03** by the entry "Plague Pit passes an ailment that deals no damage as a plain application,
+   for the seconds it had left; a corpse passes no stun": the code passed `NormalMagnitude`, 100, not the normal
+   strength, and Weaken, Madness and Shred now take the seconds left as well.
 6. **PICKED CLEAN READS ONLY ITS SENTENCE'S TWO WAYS**, a raise and a detonation. Feeding the Bone Colossus consumes
    remains and raises nothing, as the coordinating session ruled for Bone Fuse's Fervour (Q4).
 7. **THE FLOOR STARTED WITH** what the game mode's population puts down on an arena it carved, the first wave of a
