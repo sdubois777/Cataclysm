@@ -241,6 +241,148 @@ The last two are marked `real_built_list`, so this process and its workers both 
 
 ---
 
+## 2026-12-03 — Skill-specific enchantments exist: a design pool of 1,096 for the Demonic, War and Death weapon skills, rolled on weapons and rings and favouring the skills of the weapons held
+
+**Affects:** `docs/Skill_Enchantments.md` (new: the pool); `docs/Cataclysm_GDD_v2.md`, section "How Enchantments Roll"
+(its opening sentence); `docs/README.md` (the new document listed); this file. No game code, no file in `game/Data/`
+and not the design workbook: a row enters those only when it is built.
+
+### THE OWNER'S WORDS
+
+- Issue #2881, 2026-11-24: "Add a backlog item to create skill specific enchantments once all of the skills have been
+  made."
+- Issue #2882, 2026-11-24: "another that limits skill specific enchantments to ones matching the damage types on the
+  weapon. So if a demonic whip drops, it will only roll skill enchantments for demonic whip skills. This isn't going to
+  block other enchantments, but they should be weighted more on weapons and fit those rules. Otherwise, players would
+  never get enchantments for their own skills and they'd rage."
+- 2026-12-03, the request: "go through all of the current skills and proposes skill specific enchantments for the ones
+  we have built. They should be interesting effects that change the behavior of the skill. For instance something like
+  your ballistas fire x-y additional projectiles in a fan or x ability ricochets or creates fissures or chains or is
+  homing or explodes at the end or whatever. We're looking for fun effects that players will want to chase. Don't have
+  it implement anything, just propose 5-10 new enchantments per skill for demonic/war/death."
+- 2026-12-03, on the first draft: "i'd prefer if it just changed the overly similar ones and made them more... unique
+  based on whatever skill is being used." And: "Ok so one really good one is shield bash basically turning into shield
+  throw. Everyone loves shield throw builds and that is a great way to change the way the skill works."
+- 2026-12-03, adopting it: "Alright, if you think the proposed skill enchantments are good enough for players to create
+  unique and interesting builds then I'd say go ahead and add them to the enchantment docs and write a few stories for
+  them. Maybe a story for each damage type or break it down further to weapon + damage type. These don't need to be
+  done immediately or anything, we've got plenty to do already"
+
+- 2026-12-03, on which items roll them: "skill specific enchantments on weapons and rings. That should provide enough
+  slots for a real build."
+- 2026-12-03, on a ring: the owner chose an option labelled "Your equipped weapon (Recommended)", whose text (written by
+  the coordinating session) read: "A ring that drops rolls enchantments for the skills of the weapon type and damage
+  type you are holding when it drops. Rings then feed the build you are playing." Then, on two weapons: "both weapons
+  count". On none: "no weapon held means no skill bias".
+- 2026-12-03, on the generic pool: "rings and weapons should still be able to roll the more generic enchantments, they
+  should just have a higher chance to roll enchantments based on your available skills"
+- 2026-12-03, on letting Bull Rush be used while stunned (row WAR-FST-M-4 of the draft): "And no to bull rush being
+  usable while stunned I think? unless there's enough reason to let it"
+- 2026-12-03, on how an enchantment lays an ailment: "a lot of those skill enchantments say something about dots but
+  the wording needs to fall in line with the way the game is right now. So anything that says something like "applies
+  bleed" should be "has 100% bleed chance". This way the players own bleed chance counts towards it as well and it
+  scales appropriately with the magnitude and such"
+- 2026-12-03, answering the three questions of #3098 (minions, auras, a ring and a skill not held): "Minions should
+  have their own ailment stats and affixes probably? aura enchantment favored by a weapon of it's damage type. A ring
+  can, but it should be a lower than normal chance. To inspire the player making a new build"
+
+The quotations of 2026-12-03 reached this branch relayed verbatim by the coordinating session; the two of 2026-11-24
+are copied from the issues.
+
+### WHAT WAS DECIDED
+
+1. **Skill-specific enchantments exist.** The design document's section "How Enchantments Roll" opened "Enchantments
+   are tag-based rather than skill-specific, ensuring the loot pool remains manageable while still feeling relevant to
+   builds." It now says most enchantments are tag-based, that skill-specific ones also exist, how they roll, and where
+   their pool is.
+2. **They roll on weapons and rings, and on nothing else.** Both keep the generic enchantments; on both, the
+   skill-specific ones they favour get a higher chance. A weapon favours the skills of its own weapon type and of the
+   damage types it carries (#2882). A ring favours the skills of each weapon held when it drops, by that weapon's type
+   and damage type, and with no weapon held it favours none. An aura's rows are favoured by a weapon of the aura's
+   damage type. A ring can also roll a skill-specific enchantment for a skill the player does not hold, at a lower than
+   normal chance, "To inspire the player making a new build".
+3. **Bull Rush keeps the stun rule of issue #1627.** The draft row that let it be used while stunned was declined and
+   replaced by a different Bull Rush proposal, WAR-FST-M-4 in the pool, written by the same rules as the other
+   rewrites. The one other row that let a skill be used while stunned, Ashwalk's DEM-DAG-M-6, was replaced the same
+   way. **That second replacement is the coordinating session's judgement applying the owner's ruling, not an owner
+   ruling**: "nothing makes Ashwalk a stronger case".
+4. **The pool in `docs/Skill_Enchantments.md` is design, not a list of what ships.** The coordinating session's ruling
+   on the owner's adoption: "good enough to record as the design pool, built in slices and pruned by play. Not every row
+   will ship." Its stories are GitHub issues, one per weapon type and damage type plus one for the groundwork they all
+   need: #3098 is the groundwork and #3099 to #3134 are the 36 stories, listed at the end of the pool.
+5. **An enchantment that lays an ailment gives a chance to lay it**, as the owner ruled: "has 100% bleed chance", not
+   "applies bleed". 87 rows were reworded: 77 that lay an ailment dealing damage (bleed, burn, poison, Necrosis) and 10
+   that lay one dealing none (Cripple, Weaken, Shred, stun) with no figure of their own, since the code states those as
+   chances too. Three rows that stated "double" or "triple strength" became +200% or +300% chance, because above 100%
+   the rest of the chance becomes magnitude. 49 rows that lay the ailment from ground, with no blow, or by a minion's or
+   enemy's blow were marked as needing work for it, and nine of them moved from EXISTS to PARTIAL: the pool is now 84
+   EXISTS, 747 PARTIAL and 265 NEW. The reading of the code and every count are in the pool's "Read this first", item 4.
+6. **Minions have their own ailment chance: the owner's direction, not a final ruling**, since the owner wrote
+   "probably". In the 4 rows where a minion lays the ailment, the row's chance adds to the minion's own and not to the
+   player's, as the design document's minion rule ("Everything else is blocked unless a modifier says "minion"") and
+   issue #899 already have it. No minion ailment-chance stat exists today (no `minion_*` stat in `game/Source` or
+   `game/Data` names an ailment); the nearest thing is the `apply_status` action on the `minion_hit` event that the
+   Necromancer passives Cold Hands and Grave Cold use. Designing those stats and their affixes is a separate item of
+   #3098.
+
+### HOW THE POOL WAS MADE
+
+- **One row reaches one skill without engine work**, read from the code at `f0bc369d3`: an effect row applies when the
+  skill holds every tag in its RequiredTags, and each named skill's weapon, element and slot tags together are unique.
+  What a row can change is limited to stats and event actions the skill's code reads; a skill's ShapeParams are copied
+  once and no enchantment reaches them. That limit is why most rows are PARTIAL, and why the pool recommends one
+  general step that lets a scoped enchantment add to a shape parameter before PARTIAL rows are built one by one.
+- **The genre was researched first** (Path of Exile, Last Epoch, Diablo IV, Torchlight Infinite, Grim Dawn); the
+  sources are the pool's research table. The research settled the families players chase and how a shipped game prices
+  a behaviour change (a "less" multiplier, a penalty on the added part, a chance, a cooldown, a capability given up).
+- **The overly similar rows were rewritten, as the owner asked.** A script flagged 346 of the 1,096 rows; each was
+  judged by asking whether, with the skill's name swapped, it would read as well on most other skills; 231 were
+  rewritten from what their own skill does, preferring a change in how the skill is delivered, and none was deleted.
+  Measured with the coordinating session's two scripts: rows with the same sentence as another skill's apart from name
+  and numbers went from 21 to 0, and rows 85% or more similar to another skill's from 141 to 0. **After the ailment
+  rewording, three pairs (five rows) are 85% or more similar again** (WAR-AXE-H-6 and WAR-FST-S-6, WAR-GAX-H-4 and
+  WAR-2HXB-U-3, DTH-FST-P-5 and WAR-GAX-P-1): each pair now shares the phrase the owner asked for, and their effects
+  did not change. They were 0.82, 0.57 and 0.79 before.
+
+### JUDGEMENTS OF THIS CHANGE
+
+- **Every figure in the pool is a judgement**: the ranges in the sentences and the weights 1 to 4. The research settles
+  the shape of the effects and the pricing method, not the numbers, which are tuned against play.
+- **751 rows give `Original` as their source**: each is a judgement specific to this game, not a pattern taken from a
+  shipped game.
+- **The status and size of every row are a reading of the code at `f0bc369d3`, not a build.** An EXISTS row still needs
+  a test when built: several combine an action and an event that no shipped row combines.
+- **The similarity test was applied by judgement**; only the flagging and the two counts above are measured.
+- **The new wording of the design document's sentence** is this change's, not the owner's; the quotations in it are
+  the owner's.
+- **The replacement Bull Rush row** (WAR-FST-M-4: charge to a minion or ally and lend it the immunity) is a judgement,
+  `Original` in its source column. So is **the replacement Ashwalk row** (DEM-DAG-M-6: carry the enemies beside you
+  along with the blink).
+- **Which rows lay an ailment, and by which route**, was read row by row from each sentence. 197 rows name a
+  damage-over-time ailment. 78 were reworded (77 lay one; the 78th, DEM-ALL-A-6, names burning and lays Cripple). Of the
+  119 left, 2 keep a damage figure of their own, 2 already said "chance", and 115 only read, count, spread or consume
+  an ailment, or use the word as a skill's name or as description. The route each reworded row takes (the skill's
+  blow, ground, no blow, a minion's or an enemy's blow) is a reading of its sentence against the code at `5679a835b`,
+  not a build.
+- **A row's own duration for a damage-over-time ailment was dropped**, and 18 rows that state their own strength or
+  duration for an ailment dealing no damage were kept as they were, because a chance cannot state either.
+
+### NOT RULED, SETTLED WHEN THE ROLL IS BUILT
+
+- How much higher the favoured chance is, and how much lower a ring's chance for a skill not held is. Two numbers
+  under the owner's delegation, set when the roll is built (#2882) and tuned in play.
+- Whether a ring favours aura rows: the owner's answer named a weapon. A suggestion, the coordinating session's
+  judgement and not a ruling: a ring favours the auras of the held weapons' damage types, by the same reasoning as the
+  ring rule.
+- The minion ailment stats and their affixes: what they are, and how a player raises them (#3098).
+
+### NOT COVERED BY A TEST
+
+The pool is design text and no test reads it. Nothing yet checks that each skill's weapon, element and slot tags stay
+unique; the groundwork story, #3098, adds that test with the first skill-specific row.
+
+---
+
 ## 2026-12-03 — The skills page lists the pool in columns by slot, and its Basic column chooses which held weapon gives the basic attack
 
 **Affects:** `UCataclysmWeaponSlotsComponent` (the new `BasicAttackWeaponFrom`, `GetBasicAttackWeaponType`,
@@ -671,6 +813,226 @@ Character select stopped offering the sandbox in #2733 slice 2. A run saved in t
 (`UCataclysmCharacterSelectWidget::MapToContinue`, checked by
 `Cataclysm.CharacterSelect.ContinueOpensTheLevelTheRunNeeds`). Issue #3069 found no other opener, and
 `tools/tests/test_the_capital_level_is_generated_and_play_opens_the_front_end.py` fails if game code opens it.
+
+---
+
+## 2026-12-03 — Every Heavy strike and projectile states its own damage, from what one use of it reaches and does
+
+**Affects:** `docs/All_Things_Cataclysm.xlsx` (Skill Slots, the Heavy row's Damage Lowest; Weapon Skills, the Damage
+Percent, Shape Params, Skill Description, Mana Cost and Cooldown cells the method moves), `game/Data/WeaponSkills.csv`
+and `game/Data/SkillSlots.csv`, regenerated, and `DT_WeaponSkills` and `DT_SkillSlots`, which need the editor step;
+`tools/skill_damage.py`, the method, new; `tools/reapply_skill_damage_workbook.py`, which writes it, new;
+`tools/skill_costs.py`, two amendments (below); `tools/reapply_death_skills_workbook.py`, whose nine Heavy rows carry the
+new figures; `sim/cataclysm_sim/character.py`, the Heavy band's floor; `docs/Cataclysm_GDD_v2.md`, "What a Skill Is
+Worth", "What a Skill Costs" and the knockback paragraph that quoted Molten Crush. Tests: `tools/tests/test_skill_damage.py`,
+new; `tools/tests/test_skill_costs.py`, `tools/tests/test_war_skills_row_traps.py` and `sim/tests/test_skill_slots.py`,
+updated; `CataclysmDeathSkillsTests.cpp` and `CataclysmSkillAssignmentTests.cpp`, the figures they hold as numbers. No
+game code changes.
+
+| Before | After |
+|---|---|
+| 34 of the 38 Heavy strikes and projectiles stated no damage and dealt the slot's 250%. Mercy Stroke stated 300%, Reaping Arc and Grim Swath 200%, Backswing 175%, and Wild Lash rolled 50% to 450%. The Heavy band ran from 175% to 350%. | Each of the 38 states its own figure, from 106% (Sentence) to 311% (Gut Wire); the middle of the slot is 250%. No two rows that do different things share a figure. The Heavy band runs from 100% to 350%. Each Heavy row is priced from its budget, and a ground counts for half its duration in every row's cost. |
+
+**THE OWNER'S RULING**, 2026-12-03, choosing "option 3" of three, verbatim: "3 is the correct way, it's what makes every
+skill interesting and makes people want to play different builds instead of the 5 op builds every season." Every named
+skill gets its own figure, accounting for what makes it differ.
+
+**THE COORDINATING SESSION'S RULINGS ON THE METHOD**, the same day, under the owner's delegation of numbers:
+
+- **Q1, one scale per slot.** The slot's middle skill keeps the slot's figure, so the method moves damage between
+  skills and does not cut the slot. Without it no Heavy skill reached 250% and the slot dealt about a quarter less.
+- **Q2, the Heavy floor is 100.** The 175 was set by a session, not the owner: "2026-08-03 — What a skill is worth, in
+  weapon damage" (issue [#107](https://github.com/sdubois777/Cataclysm/issues/107)) carries no owner quote for it. Held
+  at 175, six skills were 10% to 40% over their budget.
+- **Q3, cost from the budget.** A row's mana and cooldown come from its expected value over the slot's scale, which is
+  its budget. Skills of equal value cost the same, and each slot's average cost stays where the per-skill cost method
+  ([#3081](https://github.com/sdubois777/Cataclysm/pull/3081)) put it.
+- **Q4, a ground counts for half its duration, in both methods. A JUDGEMENT**, and it changes the #3081 cost
+  method, which counted all of it (1.0). An enemy does not stand in a ground for the whole of its duration.
+- **Q5, a stated figure is kept only if an owner quote in this file names it.** No owner quote names Mercy Stroke's
+  300%, Reaping Arc's 200%, Grim Swath's 200% or Backswing's 175%, so the method sets all four, and each description
+  changes in the same commit to state the new figure. A ramp keeps its ratio, as a roll keeps its spread, so its top
+  moves with its floor.
+- **Ailment damage is not changed here**, and is counted as it is now: flat, from `game/Data/StatusEffects.csv`. The
+  owner confirmed the flat base the same day; see the next section.
+
+**THE OWNER'S ANSWER ON AILMENTS**, 2026-12-03. The owner's message, verbatim: "Burn and bleed damage should be
+automatically scaling based on your equipment/stats or in the case of enemies their stats. If it's something an enemy
+doesn't apply then yes it should scale by tier." It could be read two ways, one of which reverses the owner's ruling
+of 2026-08-24 ("2026-08-24 — An ailment's damage is a flat amount, and each ailment is best in a different situation"),
+so the coordinating session put a multiple-choice question to the owner. The question, verbatim as the owner saw it:
+
+> "Correction first: I told you burn and bleed add less every tier. That was measured with no gear. Your gear already
+> has three damage-over-time stats that multiply ailments, about 13x from tier 1 to tier 8 (enemy health grows about
+> 16x), and skill level raises them too. Only the base is flat (burn 25/s), which you chose on 2026-08-24 over a share
+> of the hit. With that known, which do you want?"
+
+- Option 1, **chosen**: "Keep flat base + DoT gear (Recommended)", described as "Ailments grow by building
+  damage-over-time gear and skill levels, as now. Nothing changes for the player. Only floor-rule ailments (Spore
+  Clouds' poison) start scaling with tier."
+- Option 2: "Base = share of the hit", described as "Path of Exile 2's shape: burn deals 20% of the hit per second.
+  Grows automatically with weapon damage. The DoT gear stats must then be cut: with both, burn reached about 13x an
+  enemy's health at tier 8. Ailment Heavy skills lose 5-35 points of hit damage."
+
+Two notes on that text. **"About 16x" is the coordinating session's rounding of 15.9**, the 2026-08-24 entry's figure
+for enemy health from tier 1 to tier 8; the "about 13x" is that entry's 13.4. **Option 2's "lose 5-35 points" was
+wrong.** The recomputed Heavy table it summarised (Path of Exile 2's per-second shares at this game's durations, the
+slot's scale re-solved) has 19 rows with an ailment: 14 fall, by 3 (Impale, 151 to 148) to 38 (Searing Lash, 290 to
+252); 4 rise (Gut Wire, Cleaving Blow, Rending Strike, Gravetouch, by 3 to 27); and Sundering Arc is unchanged. The
+owner chose the other option, so the wrong figure did not decide the answer.
+
+So, for the player, an ailment's base stays flat and grows with the three damage over time stats on gear and with
+skill level, and this entry's figures stand. An ailment that no player and no enemy applies scales with the tier: today
+that is Spore Clouds' poison, a floor rule, which is a later branch's work.
+
+**THE METHOD** (`tools/skill_damage.py`). Find D, the row's Damage Percent, so that one use at reference conditions is
+worth its budget:
+
+    Uc x D x (S x C + G) + A + B + M  =  lambda x slot% x (S / S_mid) ** 0.5 x K
+
+| Term | What it is | Source or judgement |
+|---|---|---|
+| S | hits x area, counted as the cost method counts them; a pierce or a bounce adds a quarter of a target, at most four times | the cost method; **counting a bounce as a pierce is a judgement** |
+| (S / S_mid) ** 0.5 | a skill that reaches more deals less to each target; S_mid is the slot's median spread, 1.125 for Heavy | the exponent is read off Path of Exile (research, below); **its value is a judgement** |
+| lambda | one per slot, set by bisection so the slot's median unrounded figure is the slot's figure: 1.326 for Heavy | ruled Q1 |
+| K | 1.10 for a setup requirement, a health cost to its user, or a charge held standing still | **judgement**; direction from Boneshatter (research) |
+| Uc | 1.25 when it moves, stuns, knocks back or staggers what it hits (half the rise for a stagger only above a health share); 1.10 more for Cripple or Weaken | 1.25 is the cost method's control share; **the rest are judgements** |
+| C | conditional bonuses at their reference uptimes (below) | **judgements** |
+| G | the ground's damage at half its duration | ruled Q4, **a judgement** |
+| A | an ailment (one stack, refreshed: its rate x the lesser of its duration and the row's cooldown, over the reference hit), a wall impact, an execute, a death burst | rates are game data; **counting each skill as the only source of its ailment is a judgement** |
+| B | a debuff that raises the damage its target takes: the rise x its seconds x 200% a second x half of the output on that target | **judgement** |
+| M | a share of the budget: 0.25 for minions detonated or commanded, 0.10 for a refund or a leap on a kill, 0.10 for copied curses | **judgements** |
+
+**THE REFERENCE CONDITIONS**, each a judgement unless a source is named: difficulty tier 4, the middle of eight; the
+reference character's non-critical hit 862.6 and its increased damage 3.54 (simulation, `player_damage`); an Elite's
+health 2,791 and a Common's armour 230.3 at tier 4 (simulation, `enemy_stats`); armour against 800 x tier (simulation,
+`damage`); from behind a quarter of the time; heavily armoured 3 in 8 creatures (counted from
+`game/Data/EnemyArchetypes.csv`, leaving out Baseline and the Gatekeeper, which is a judgement); 30% of health missing; a
+burning target half the time; a wall a fifth of the time; a target dying while affected half the time; an execute on a
+quarter of hits; 2 nails held; a critical strike dealing 150%; 50 Fervour held; half a charge held; a bleeding target
+moving half the time; Void Splinter against 75% of current health.
+
+**ROUNDING AND THE TIE-BREAK.** D is rounded to a whole percent and held in the band. A figure another row with
+different Shape Params already holds moves to the nearest free figure, in sheet order (**a judgement**). A roll keeps its
+spread around its middle, which is the method's figure, and states no Damage Percent of its own, as the judgement of
+2026-11-17 has it. A ramp keeps its ratio.
+
+**RESEARCH, fetched again 2026-12-03 before it was recorded.** All six pages answered.
+
+| Game | Skill | Figure | Source |
+|---|---|---|---|
+| Path of Exile | Heavy Strike (one target) | 552.5% of base attack damage at gem level 20 | poedb.tw/us/Heavy_Strike |
+| Path of Exile | Cleave (an area) | 511.2% at gem level 20 | poedb.tw/us/Cleave |
+| Path of Exile | Puncture (always bleeds) | 205.7% at gem level 20 | poedb.tw/us/Puncture |
+| Path of Exile | Boneshatter | 3% to 6% more damage per Trauma, which damages its user | poedb.tw/us/Boneshatter |
+| Path of Exile 2 | Rake (bleeds) | 181% at gem level 20 | poe2db.tw/us/Rake |
+| Path of Exile 2 | Whirling Slash | 218% at gem level 20 | poe2db.tw/us/Whirling_Slash |
+
+**What the research settles.** Path of Exile prices each skill on its own: one that reaches more, or adds an ailment,
+hits for less, and one that costs its user something hits for more. **What it does not settle.** No game publishes a
+formula; the exponent, every share and every reference condition above are this game's judgements, to be tuned in play.
+**One gap stays: no Last Epoch or Diablo page was read for this change.**
+
+**THE FIGURES**, the Heavy rows by their new figure. Cooldowns of 0.5 s and 1 s are the War session's trap figures, and
+Mercy Stroke's 4 s is a ruled cooldown; the method keeps all three.
+
+| Skill | Weapon, type | Damage before | Damage after | Mana | Cooldown | What moved it |
+|---|---|---|---|---|---|---|
+| Gut Wire | Dagger War | the slot's 250 | 311 | 6 → 6 | 0.5 → 0.5 s | Bleed |
+| Armor Piercing Bolt | Crossbow War | the slot's 250 | 304 | 13 → 15 | 1.3 → 1.5 s | ignores armour |
+| Cleaving Blow | Axe War | the slot's 250 | 301 | 13 → 15 | 1.3 → 1.5 s | Bleed, armour removed |
+| Coffin Nail | Crossbow Death | the slot's 250 | 298 | 13 → 15 | 1.3 → 1.5 s | critical chance per nail |
+| Rending Strike | Sword War | the slot's 250 | 296 | 13 → 16 | 1.3 → 1.6 s | Bleed, armour removed |
+| Wild Lash | Whip Chaos | rolls 50 to 450 | rolls 59 to 531 | 14 → 16 | 1.4 → 1.6 s | its reach alone |
+| Searing Lash | Whip Demonic | the slot's 250 | 290 | 14 → 16 | 1.4 → 1.6 s | Burn |
+| Gravepoint | Dagger Death | the slot's 250 | 283 | 13 → 15 | 1.3 → 1.5 s | from behind, Necrosis |
+| Flaying Lash | Whip War | the slot's 250 | 282 | 13 → 15 | 1.3 → 1.5 s | Bleed, Cripple or Weaken |
+| Mercy Stroke | Sword Death | 300 | 281 | 15 → 15 | 4 → 4 s | refund or leap on a kill |
+| Emberpierce | Dagger Demonic | the slot's 250 | 280 | 13 → 15 | 1.3 → 1.5 s | from behind, Burn |
+| Gravetouch | Fist Death | the slot's 250 | 279 | 13 → 15 | 1.3 → 1.5 s | Bleed, death burst |
+| Hungering Soul | Wand Death | the slot's 250 | 278 | 13 → 15 | 1.3 → 1.5 s | Necrosis, refund or leap on a kill |
+| Malefice | Wand Demonic | the slot's 250 | 277 | 13 → 15 | 1.3 → 1.5 s | Burn, copies curses |
+| Hollow Cut | Sword Famine | the slot's 250 | 276 | 14 → 16 | 1.4 → 1.6 s | health missing |
+| Erasure | Greatsword Void | the slot's 250 | 261 | 17 → 18 | 1.7 → 1.8 s | VoidSplinter |
+| Siege Bolt | 2H Crossbow War | the slot's 250 | 253 | 19 → 19 | 1.9 → 1.9 s | Bleed |
+| Reaping Arc | Spear Death | 200 | 252 | 15 → 19 | 1.5 → 1.9 s | Necrosis |
+| Sundering Arc | Greataxe War | the slot's 250 | 250 | 17 → 18 | 1.7 → 1.8 s | against the heavily armoured, Bleed |
+| Shield Bash | Shield War | the slot's 250 | 249 | 16 → 15 | 1.6 → 1.5 s | control |
+| Haymaker | Fist War | the slot's 250 | 234 | 16 → 15 | 1.6 → 1.5 s | wall impact, control |
+| Soul Lash | Whip Death | the slot's 250 | 233 | 18 → 16 | 1.8 → 1.6 s | Necrosis, control |
+| Quench | Sword Demonic | the slot's 250 | 232 | 14 → 16 | 1.4 → 1.6 s | consumes a burn, Burn |
+| Searing Hook | Fist Demonic | the slot's 250 | 231 | 16 → 15 | 1.6 → 1.5 s | health missing, Burn, control |
+| Executioner's Arc | Greatsword War | the slot's 250 | 223 | 19 → 19 | 1.9 → 1.9 s | execute, control |
+| Molten Crush | Warhammer Demonic | the slot's 250 | 222 | 19 → 17 | 1.9 → 1.7 s | Burn, control |
+| Grim Swath | Greataxe Death | 200, to 350 | 208, to 364 | 14 → 19 | 1.4 → 1.9 s | Fervour held |
+| Impaler | Spear War | the slot's 250 | 204 | 8 → 8 | 1 → 1 s | control |
+| Gravebell | Greatsword Death | the slot's 250 | 197 | 17 → 18 | 1.7 → 1.8 s | Necrosis, minions |
+| Backswing | Greatsword Demonic | 175, to 350 | 191, to 382 | 12 → 20 | 1.2 → 2 s | setup or self cost, charged, Burn |
+| Compel | Staff Demonic | the slot's 250 | 186 | 19 → 19 | 1.9 → 1.9 s | Burn, minions |
+| Septic Hook | Fist Pestilence | the slot's 250 | 175 | 16 → 15 | 1.6 → 1.5 s | Poison, Shred, control |
+| Carom | Axe Demonic | the slot's 250 | 174 | 19 → 25 | 1.9 → 2.5 s | more per bounce, Burn |
+| Molten Cleave | Greataxe Demonic | the slot's 250 | 152 | 42 → 18 | 4.2 → 1.8 s | ground, Burn |
+| Impale | Spear Demonic | the slot's 250 | 151 | 16 → 15 | 1.6 → 1.5 s | Burn, a pinned target takes more, control |
+| Marrow Lance | Staff Death | the slot's 250 | 132 | 38 → 27 | 3.8 → 2.7 s | Necrosis, minions |
+| Earthquake | Warhammer War | the slot's 250 | 124 | 44 → 22 | 4.4 → 2.2 s | ground, armour removed, control |
+| Sentence | Warhammer Celestial | the slot's 250 | 106 | 19 → 17 | 1.9 → 1.7 s | Shred, control |
+
+**THE ROWS WHOSE COST MOVED AND WHOSE DAMAGE DID NOT**, by the ground counted at half (ruled Q4):
+
+| Skill | Slot | Mana | Cooldown |
+|---|---|---|---|
+| Buried Fire | Special | 30 → 23 | 3 → 2.3 s |
+| Ashwalk | Movement | 23 → 19 | 3.8 → 3.8 s |
+| Echo | Special | 31 → 25 | 4.8 → 4.8 s |
+| Emberhaul | Movement | 23 → 19 | 4.4 → 4.4 s |
+| Pyroclasm | Ultimate | 284 → 273 | 37.9 → 36.4 s |
+| Infernal Plunge | Movement | 28 → 23 | 4 → 4 s |
+| Emberhurl | Special | 34 → 28 | 3.4 → 2.8 s |
+| Sundering Throw | Special | 34 → 28 | 3.4 → 2.8 s |
+| Cinder Rush | Movement | 27 → 22 | 4 → 4 s |
+| Retch Rush | Movement | 27 → 22 | 4.4 → 4.4 s |
+| Blood Pyre | Special | 23 → 17 | 2.3 → 1.7 s |
+| Bile Flask | Special | 23 → 17 | 2.3 → 1.7 s |
+| Foul Wake | Movement | 28 → 23 | 3.6 → 3.6 s |
+| Vesselstep | Movement | 23 → 19 | 4.8 → 4.8 s |
+
+**DESCRIPTIONS CHANGED**, each to state its new figure (ruled Q5):
+
+- Mercy Stroke: "for 300% weapon damage" became "for 281% weapon damage".
+- Reaping Arc: "for 200% weapon damage" became "for 252% weapon damage".
+- Grim Swath: "for 200% weapon damage, ... to at most 350%" became "for 208% weapon damage, ... to at most 364%".
+- Backswing: "lands for 175% weapon damage at once, rising to 350%" became "lands for 191% weapon damage at once, rising
+  to 382%".
+- Wild Lash: "anywhere from half your weapon damage to four and a half times it" became "anywhere from 59% to 531% weapon
+  damage".
+- Molten Crush: "The slowest heavy blow in the game and the hardest." is removed. Neither is true any longer: it waits
+  1.7 s, Mercy Stroke 4 s, and 25 Heavy rows hit harder (Wild Lash counted at its 295% middle).
+
+**WHAT THIS LEAVES, SAID PLAINLY.**
+
+- **Two ramps' tops and one roll's top are above the Heavy band's 350%**: Backswing reaches 382% at full charge, Grim
+  Swath 364% at 150 Fervour, and Wild Lash rolls up to 531%. Ruled Q5 keeps their ratios. `sim/tests/test_skill_slots.py`
+  now reads a rolled row at its roll's middle, 295% for Wild Lash, since the middle is the figure the method sets.
+- **Gut Wire is the slot's highest figure, 311%, and its cooldown is the trap's ruled 0.5 s.** The method values one
+  use; the cost of a trap is a ruled exception, so this row deals the most per second of any Heavy skill.
+- **An ailment's base is flat, by the owner's ruling of 2026-08-24, and it grows with the three damage over time stats
+  on the applier's gear.** The method values it at reference conditions with those stats at 1, where an ailment adds
+  0.5 to 9.4 points of weapon damage to one use of a Heavy row, and 19 to Carom, whose burn reaches four targets,
+  against hits of 106% to 311%. It does not shrink with the tier for a character who builds into those stats: the
+  2026-08-24 entry measured them growing 13.4 times from tier 1 to tier 8 at twelve affix slots, against enemy health's
+  15.9. The owner kept the flat base on 2026-12-03; see THE OWNER'S ANSWER ON AILMENTS.
+- **The other slots keep their figures** until their batches: Special, Movement, Support and Aura, then Ultimate.
+
+**PROOFS**, through `tools/prove_guard.py` in an archive of commit `2b83211cf`, each failing with the break in and
+passing with it out (`proved`), against `tools/tests/test_skill_damage.py`:
+
+| Break | Tests that failed |
+|---|---|
+| the tie-break removed | 8, among them `test_no_two_rows_that_do_different_things_share_a_figure` and `test_every_heavy_row_states_the_methods_figure` |
+| from behind's sign reversed | 8, among them `test_a_feature_that_adds_value_lowers_the_figure[MoreDamageFromBehind=40]` |
+| the reference hit 862.6 changed to 900 | 1, `test_the_reference_figures_are_the_simulations`. No rounded figure moved, so only the pin sees it |
+| the slot's scale fixed at 1 | 10, among them `test_the_slots_middle_skill_keeps_the_slots_figure` |
+| Quench's figure in `WeaponSkills.csv` changed from 232 to 233 | 1, `test_every_heavy_row_states_the_methods_figure` |
 
 ---
 
