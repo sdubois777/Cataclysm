@@ -57,6 +57,8 @@
 #include "Player/CataclysmGameMode.h"
 #include "Player/CataclysmPowerScore.h"
 #include "Character/CataclysmEnemyCharacter.h"
+// The floor under a gadget, which it is stood on at its placing and as it walks (2026-12-03).
+#include "AbilitySystem/CataclysmEffectPlacement.h"
 #include "Components/CapsuleComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Data/CataclysmDataRows.h"
@@ -1978,6 +1980,12 @@ ACataclysmMinion* ACataclysmMinion::Spawn(AActor* InSummoner, const FVector& Loc
 	// AND REMEMBERED, because it is what Rekindled gives again when the time runs out. The demonic tree rework of
 	// 2026-11-24; see `LifeSpanExpired`.
 	Minion->GrantedLifetimeSeconds = Duration > 0.0f ? Duration : Lifetime;
+
+	// AND A GADGET IS STOOD ON THE FLOOR UNDER WHERE IT WAS PUT, searched for from that height (C, accepted 2026-12-03).
+	// A placing is held at the caster's height (`UCataclysmSkillTemplate::AimedPointWithin`), which is inside ground
+	// raised more than about half a metre above the caster's feet. Nothing for a trap or a walking summon, which this ruling
+	// does not reach, and nothing where no surface is found.
+	StandGadgetOnTheFloor(Minion, Location.Z);
 
 	// AND A GADGET TAKES ITS FIRST STEP AS IT IS PLACED. Ruled 2026-10-13. The step every character has comes a
 	// quarter of a second after the spawn, and a gadget whose summoner's row says it takes no damage would take
@@ -3972,15 +3980,119 @@ bool ACataclysmMinion::WalkAfterSummoner(float Seconds)
 	const UCharacterMovementComponent* Movement = Walker ? Walker->GetCharacterMovement() : nullptr;
 	const float Speed =
 		Movement ? Movement->MaxWalkSpeed * UCataclysmCommand::CommandedWalkSpeedShareOfCommander : 0.0f;
-	const FVector Here = GetActorLocation();
-	const FVector Toward = Player->GetActorLocation() - Here;
-	const float Beyond = Toward.Size2D() - Within;
-	if (Speed <= 0.0f || Beyond <= 0.0f)
+	if (Speed <= 0.0f)
 	{
 		return false;
 	}
-	const float Step = FMath::Min(Speed * Seconds, Beyond);
+	const FVector Here = GetActorLocation();
+
+	// IT SETS OFF ONLY WHEN IT IS BEYOND THE REACH, as it always did, so a gadget the player put down within it stays
+	// where it was put while the player stands. 2026-12-03, accepted by the coordinating session (A).
+	if (!bWalkingToRingPlace)
+	{
+		if (FVector::Dist2D(Player->GetActorLocation(), Here) <= Within)
+		{
+			return false;
+		}
+		bWalkingToRingPlace = true;
+	}
+
+	// AND IT WALKS TO ITS OWN PLACE ON THE RING, NOT STRAIGHT AT THE PLAYER. Straight at the player, every follower ended
+	// at one point behind it, and a Cat's Cradle wire between two of them had next to no length to cross.
+	const FVector Toward = GadgetRingPlaceFor(Player, Within) - Here;
+	const float Left = Toward.Size2D();
+	if (Left <= GadgetRingArriveWithinCm)
+	{
+		bWalkingToRingPlace = false;
+		return false;
+	}
+	const float Step = FMath::Min(Speed * Seconds, Left);
 	SetActorLocation(Here + Toward.GetSafeNormal2D() * Step, /*bSweep=*/false, nullptr, ETeleportType::TeleportPhysics);
+
+	// AND STOOD ON THE FLOOR UNDER IT, searched for from the player's height: across the flat alone, a gadget kept the
+	// height it was placed at, and following the player up a step or a slope left it inside the higher ground.
+	StandGadgetOnTheFloor(this, Player->GetActorLocation().Z);
+	if (Left - Step <= GadgetRingArriveWithinCm)
+	{
+		bWalkingToRingPlace = false;
+	}
+	return true;
+}
+
+float ACataclysmMinion::GadgetRingRadiusCm(int32 Count, float CapCm)
+{
+	// 3 m / (2 sin(pi / N)) is the radius of the ring whose neighbours are 3 m apart; one gadget has no neighbour, and
+	// the formula's division by nought there is not reached.
+	const float ApartCm = Count >= 2
+		? GadgetRingNeighbourGapCm / (2.0f * FMath::Sin(UE_PI / static_cast<float>(Count)))
+		: 0.0f;
+	const float Wanted = FMath::Max(GadgetRingSmallestRadiusCm, ApartCm);
+	return CapCm > 0.0f ? FMath::Min(Wanted, CapCm) : Wanted;
+}
+
+FVector ACataclysmMinion::GadgetRingPlaceFor(const AActor* Player, float CapCm) const
+{
+	if (!IsValid(Player))
+	{
+		return GetActorLocation();
+	}
+
+	// GADGET k OF N, BY PLACING ORDER, AMONG THE PLAYER'S LIVING GADGETS. A trap never follows, so it takes no place.
+	TArray<ACataclysmMinion*> Gadgets = DevicesOf(Player);
+	Gadgets.RemoveAll([](const ACataclysmMinion* Each)
+	{
+		return !Each->IsGadget() || Each->IsActorBeingDestroyed() || UCataclysmSkillEffects::IsDead(Each);
+	});
+	Gadgets.Sort([](const ACataclysmMinion& A, const ACataclysmMinion& B) { return A.SpawnOrder < B.SpawnOrder; });
+	const int32 Count = FMath::Max(1, Gadgets.Num());
+	const int32 Index = FMath::Max(0, Gadgets.IndexOfByKey(this));
+
+	// AT A FIXED ANGLE IN THE WORLD, so the ring does not turn as the player turns.
+	const float Radians = 2.0f * UE_PI * static_cast<float>(Index) / static_cast<float>(Count);
+	const FVector Direction(FMath::Cos(Radians), FMath::Sin(Radians), 0.0f);
+	const FVector Centre = Player->GetActorLocation();
+	const float RadiusCm = GadgetRingRadiusCm(Count, CapCm);
+
+	// DRAWN BACK FROM A WALL, to the player's side of it, by a trace on world-static geometry from the player at the
+	// player's height (B, accepted 2026-12-03). The worlds the tests build have no navigation mesh to project onto.
+	float ClearCm = RadiusCm;
+	if (UWorld* World = GetWorld())
+	{
+		FHitResult Hit;
+		FCollisionQueryParams Params(SCENE_QUERY_STAT(CataclysmGadgetRingPlace), /*bTraceComplex=*/false, this);
+		Params.AddIgnoredActor(Player);
+		if (World->LineTraceSingleByObjectType(Hit, Centre, Centre + Direction * RadiusCm,
+											   FCollisionObjectQueryParams(ECC_WorldStatic), Params))
+		{
+			const float Radius = GetCapsuleComponent() ? GetCapsuleComponent()->GetScaledCapsuleRadius() : 0.0f;
+			ClearCm = FMath::Max(0.0f, Hit.Distance - Radius);
+		}
+	}
+	FVector Place = Centre + Direction * ClearCm;
+	Place.Z = GetActorLocation().Z;
+	return Place;
+}
+
+bool ACataclysmMinion::StandGadgetOnTheFloor(ACataclysmMinion* Gadget, float SearchFromZ)
+{
+	if (!IsValid(Gadget) || !Gadget->IsGadget() || !Gadget->GetCapsuleComponent())
+	{
+		return false;
+	}
+	FVector At = Gadget->GetActorLocation();
+	float SurfaceZ = At.Z;
+	if (!CataclysmEffectPlacement::FloorSurfaceUnder(Gadget->GetWorld(), FVector(At.X, At.Y, SearchFromZ), SurfaceZ))
+	{
+		return false;
+	}
+	// ITS CAPSULE'S BOTTOM ON THE SURFACE: the actor's location is the capsule's centre.
+	const float StandingZ = SurfaceZ + Gadget->GetCapsuleComponent()->GetScaledCapsuleHalfHeight();
+	if (FMath::IsNearlyEqual(At.Z, StandingZ, 0.1f))
+	{
+		return false;
+	}
+	At.Z = StandingZ;
+	Gadget->SetActorLocation(At, /*bSweep=*/false, nullptr, ETeleportType::TeleportPhysics);
 	return true;
 }
 

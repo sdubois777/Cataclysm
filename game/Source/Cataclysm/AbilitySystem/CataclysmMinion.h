@@ -1736,15 +1736,71 @@ public:
 	/**
 	 * One step of Walking Arsenal for this gadget, `Seconds` long, on the coordinating session's rulings A1 and A2: a
 	 * gadget, skill or War alike (never a trap, a scrap trap included), farther along the floor from its summoner than
-	 * `GadgetFollowWithinCmFor` moves toward it by the speed its summoner's other followers walk
-	 * (`UCataclysmCommand::CommandedWalkSpeedShareOfCommander` of the summoner's walking speed now) times `Seconds`,
-	 * stopping at the reach. Moved in steps, as Creeping Mines moves a trap.
+	 * `GadgetFollowWithinCmFor` starts walking, by the speed its summoner's other followers walk
+	 * (`UCataclysmCommand::CommandedWalkSpeedShareOfCommander` of the summoner's walking speed now) times `Seconds`, and
+	 * walks until it is within `GadgetRingArriveWithinCm` of its own place on a ring round the summoner
+	 * (`GadgetRingPlaceFor`). Moved in steps, as Creeping Mines moves a trap.
+	 *
+	 * TO ITS OWN PLACE, AND NOT STRAIGHT AT THE SUMMONER, since 2026-12-03, on the owner's report that with Walking Arsenal
+	 * and Cat's Cradle "there's never enough space inbetween the gadgets for the tripwire to actually matter". Walking
+	 * straight at the summoner and stopping at the reach, every follower ended at one point behind it, and every wire
+	 * between them had next to no length. A gadget within the reach and not walking stays where it was put, so a player
+	 * standing still keeps the gadgets where they were placed. It is still not bolted while it walks: only a move
+	 * (`MoveEveryGadgetOf`, `PullOtherGadgetsTo`) calls `BoltAfterMove`. Each step ends with it stood on the floor under
+	 * it (`StandGadgetOnTheFloor`), searched for from the summoner's height.
 	 *
 	 * IT KEEPS FIRING AS IT MOVES BECAUSE NOTHING ABOUT ITS FIRING CHANGES. It still `StaysWhereItIsPut`, so its brain
 	 * still fires at an enemy in reach on its attack interval, from wherever the step has put it, and a skill gadget still
 	 * casts from its own step. A gadget that cannot act does not walk. Returns whether it moved.
 	 */
 	bool WalkAfterSummoner(float Seconds);
+
+	/** Whether this gadget is walking to its ring place: set when it is found beyond the reach, cleared on arriving. */
+	bool bWalkingToRingPlace = false;
+
+	/** The smallest ring a following gadget walks to, whatever the count: 4 metres. A judgement of 2026-12-03. */
+	static constexpr float GadgetRingSmallestRadiusCm = 400.0f;
+
+	/**
+	 * The least distance between two neighbours on the ring: 3 metres, a judgement of 2026-12-03. A wire catches within
+	 * `DeviceWireCrossingCm` (50 cm) either side of it, a band a metre wide; 3 m gives a creature three times that to
+	 * cross, and more than twice the widest body in the dungeon (the Brute's chest sphere, 82.1 cm).
+	 */
+	static constexpr float GadgetRingNeighbourGapCm = 300.0f;
+
+	/** How near its ring place a following gadget stops: 50 cm, a judgement of 2026-12-03. */
+	static constexpr float GadgetRingArriveWithinCm = 50.0f;
+
+	/**
+	 * The ring's radius for `Count` following gadgets, in centimetres: the larger of 4 m and the radius that puts
+	 * neighbours `GadgetRingNeighbourGapCm` apart, 3 m / (2 sin(pi / Count)), and never above `CapCm` (the follow reach).
+	 * One gadget, or none, is at 4 m. With an 8 m reach the cap is first reached at 17 gadgets; past it the gadgets are
+	 * spread evenly on the capped ring and neighbours are nearer than 3 m.
+	 */
+	static float GadgetRingRadiusCm(int32 Count, float CapCm);
+
+	/**
+	 * This gadget's place on the ring round `Player`: gadget k of the N living gadgets `Player` has, by placing order, at
+	 * the angle 2 pi k / N, fixed in the world so the ring does not turn as the player turns, at `GadgetRingRadiusCm(N,
+	 * CapCm)`. DRAWN BACK FROM A WALL: a trace on world-static geometry from the player to the place that hits something
+	 * puts the place at the hit, less this gadget's capsule radius, on the player's side. The worlds the tests build have
+	 * no navigation mesh, so the place is not projected onto one; and the walk itself is not swept, so a gadget already
+	 * beyond a wall still crosses it, as it did before.
+	 */
+	FVector GadgetRingPlaceFor(const AActor* Player, float CapCm) const;
+
+	/**
+	 * Stands `Gadget` on the walking surface under it (`CataclysmEffectPlacement::FloorSurfaceUnder`), searched for from
+	 * `SearchFromZ`: its capsule's bottom is put at the surface. Nothing for a minion that is not a gadget, so a trap and a
+	 * walking summon are never moved by it, and nothing where no surface is found (every test world that builds no
+	 * geometry). Called at a gadget's placing (`Spawn`), from the height it was placed at, and after every Walking Arsenal
+	 * step, from its summoner's height. Returns whether it moved it.
+	 *
+	 * 2026-12-03, the owner's report "My gadgets are now floating below the floor". Read from the code and not reproduced
+	 * on the owner's floor: a placing is held at the caster's height (`UCataclysmSkillTemplate::AimedPointWithin`), which
+	 * is inside ground raised above the caster's feet; and a following gadget never changed its height as it walked.
+	 */
+	static bool StandGadgetOnTheFloor(ACataclysmMinion* Gadget, float SearchFromZ);
 
 	/** The seconds between two device steps: `ACataclysmCharacterBase` steps every device every quarter second. */
 	static constexpr float DeviceStepSeconds = 0.25f;
