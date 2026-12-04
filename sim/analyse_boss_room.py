@@ -2,6 +2,7 @@
 
     python analyse_boss_room.py
     CATACLYSM_BOSS_ROOM_TRIALS=1000 python analyse_boss_room.py   # the size the proposal quotes
+    CATACLYSM_BOSS_ROOM_FINAL_RISK=30 python analyse_boss_room.py # another final-arena M
 
 WHAT IT IS. A model of the proposal in `docs/Proposal_Cataclysm_Boss_Room.md`,
 laid over the shipped simulation without changing it: for a Cataclysm-type
@@ -57,8 +58,9 @@ TRIALS = int(os.environ.get("CATACLYSM_BOSS_ROOM_TRIALS", "1"))
 #: The last arena's risk constant, at every tier. 30 held the no-tree tier 1
 #: win rate alone; 27 holds the fully invested Explorer's tier 1 rate, which is
 #: the ladder the owner ruled on, and lets the earlier arenas below make wins
-#: fall at every tier.
-FINAL_ARENA_RISK = 27.0
+#: fall at every tier. `CATACLYSM_BOSS_ROOM_FINAL_RISK` sets another, so two
+#: values can be measured on the same engine without editing this file.
+FINAL_ARENA_RISK = float(os.environ.get("CATACLYSM_BOSS_ROOM_FINAL_RISK", "27"))
 #: The earlier arenas' risk constant, by tier. Tier 2 has one earlier arena and
 #: needs it harder for tier 2 to sit clearly below tier 1; 15 serves tiers 3 to
 #: 8. Tier 1 has no earlier arena. A measured table, as the Last Stand's floor
@@ -161,20 +163,38 @@ def explorer_world(tier: int) -> TuningConfig:
                    power_start_frac=0.0).with_tree(TREE_EXPLORER_AS_DESIGNED)
 
 
+def won_and_through_last_stand(cfg: TuningConfig, policy, trials: int) -> tuple[float, float]:
+    """The won share, and the share won in a campaign that had a Last Stand."""
+    results = [Simulation(cfg, seed=s).run(policy) for s in range(trials)]
+    return (sum(r.won for r in results) / trials,
+            sum(r.won and r.last_stand for r in results) / trials)
+
+
 def won(cfg: TuningConfig, policy, trials: int) -> float:
-    return sum(Simulation(cfg, seed=s).run(policy).won for s in range(trials)) / trials
+    return won_and_through_last_stand(cfg, policy, trials)[0]
 
 
-def ladder(trials: int) -> dict[int, tuple[float, float]]:
-    """Won share by tier, today and with the boss rooms, on the same seeds."""
+def ladder(trials: int) -> dict[int, tuple[float, float, float, float]]:
+    """By tier, on the same seeds: won today, won with the boss rooms, and of each
+    the share won in a campaign that had a Last Stand."""
     rows = {}
     for tier in range(1, 9):
         cfg = explorer_world(tier)
-        today = won(cfg, policies.chase_quests, trials)
+        today, today_ls = won_and_through_last_stand(cfg, policies.chase_quests, trials)
         with boss_rooms():
-            rooms = won(cfg, policies.chase_quests, trials)
-        rows[tier] = (today, rooms)
+            rooms, rooms_ls = won_and_through_last_stand(cfg, policies.chase_quests, trials)
+        rows[tier] = (today, rooms, today_ls, rooms_ls)
     return rows
+
+
+def no_tree_tier_one(trials: int) -> tuple[float, float]:
+    """The setting the owner's "Keep today's win rate" was shown on: tier 1, no
+    empire tree, `triage`, simulation defaults. Won today and with the boss rooms."""
+    cfg = replace(TuningConfig(), tier=1)
+    today = won(cfg, policies.triage, trials)
+    with boss_rooms():
+        rooms = won(cfg, policies.triage, trials)
+    return today, rooms
 
 
 CEILING = {tier: room_death(scoring.PLAYER_MAX_SCORES[tier], tier, tier,
@@ -194,8 +214,13 @@ print("   (the ceiling column: a player at the tier's maximum Power Score, 9 con
 if TRIALS < 300:
     print(f"\n  *** {TRIALS} CAMPAIGNS A TIER IS A SMOKE TEST AND EVERY SHARE BELOW IS NOISE. ***")
     print("  Set CATACLYSM_BOSS_ROOM_TRIALS=1000 for the size the proposal quotes.")
+NO_TREE = no_tree_tier_one(TRIALS)
+print("\n  won, tier 1, no empire tree, triage, simulation defaults:")
+print(f"   today {NO_TREE[0]:5.1%}   boss rooms {NO_TREE[1]:5.1%}")
 LADDER = ladder(TRIALS)
 print("\n  won, fully invested Explorer, chase_quests, bottom of the tier:")
-print("   tier   today   boss rooms")
-for tier, (today, rooms) in LADDER.items():
-    print(f"   {tier:4}   {today:5.1%}   {rooms:5.1%}")
+print("   tier   today   boss rooms   of which with a Last Stand (today / rooms)")
+for tier, (today, rooms, today_ls, rooms_ls) in LADDER.items():
+    print(f"   {tier:4}   {today:5.1%}   {rooms:10.1%}   {today_ls:5.1%} / {rooms_ls:5.1%}")
+FALLS = all(LADDER[t][1] > LADDER[t + 1][1] for t in range(1, 8))
+print(f"\n  boss-room wins fall at every step from tier 1 to tier 8: {'yes' if FALLS else 'NO'}")
