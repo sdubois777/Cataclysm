@@ -7466,6 +7466,12 @@ void UCataclysmAbilitySystemComponent::ReflectBloodForBlood(float Taken, AActor*
 	Reflected.bIsRetaliation = true;
 	Reflected.bCannotBeMitigated = true;
 	Reflected.bCannotBeEvaded = true;
+	// AND THE FOUR A RETURNED BLOW CARRIES, as retaliation's payment and a reflected block do (ruled 2026-12-03, A):
+	// never retaliated against, never a critical strike, no weapon sub-type, never a leech.
+	Reflected.bCannotBeRetaliatedAgainst = true;
+	Reflected.bCannotCriticallyStrike = true;
+	Reflected.bCarriesNoWeaponSubType = true;
+	Reflected.bCannotLeech = true;
 	UCataclysmSkillEffects::ApplyDirectDamage(Self, Attacker, Taken * Percent / 100.0f, Reflected);
 }
 
@@ -10491,6 +10497,11 @@ void UCataclysmAbilitySystemComponent::ActOnEvent(
 				NoteTriggerFired(Action);
 				FCataclysmHitDelivery Burst;
 				Burst.bIsRetaliation = true;
+				// AND THE FOUR A RETURNED BLOW CARRIES, as Blood for Blood's does (ruled 2026-12-03, A').
+				Burst.bCannotBeRetaliatedAgainst = true;
+				Burst.bCannotCriticallyStrike = true;
+				Burst.bCarriesNoWeaponSubType = true;
+				Burst.bCannotLeech = true;
 				for (AActor* Near : UCataclysmTargeting::FindEnemiesInSphere(
 						 GetWorld(), Self, Slain->GetActorLocation(), Action.EventValue * 100.0f))
 				{
