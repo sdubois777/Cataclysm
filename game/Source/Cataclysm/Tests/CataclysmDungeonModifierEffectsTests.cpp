@@ -23111,6 +23111,72 @@ bool FCataclysmBloodGatesOtherKillerTest::RunTest(const FString& Parameters)
 	return true;
 }
 
+// AN ALLY WAR'S 1 ON 1 EATS IS NOT THE PLAYER'S KILL, though the player struck it last: the eating empties its last
+// blow before its death, as Blood Bond's does (2026-12-03, `docs/DECISIONS.md`, "1 On 1 is ruled"). Four placed; the
+// carrier eats the one inside its ring, which the player had just struck; three are left to count and none is slain.
+// THE CONTROL: the player's own kill after it is counted.
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmBloodGatesOneOnOneTest,
+	"Cataclysm.DungeonModifierEffects.AnAllyEatenByOneOnOneIsNotThePlayersKillForTheBloodGates",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmBloodGatesOneOnOneTest::RunTest(const FString& Parameters)
+{
+	using namespace CataclysmDungeonModifierEffectsTest;
+
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a test world was created"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+
+	const FPossessedPlayer Player(World);
+	ACataclysmDungeonGameMode* Mode = AFloorCarryingTheBloodGatesRow(*this, World, Player);
+	if (!Mode)
+	{
+		return false;
+	}
+
+	// THE CARRIER 30 M EAST, its ally 3 m beyond it, and two more 30 m west, far from its ring.
+	ACataclysmEnemyCharacter* Carrier = PlaceCreatureAtRung(World, Mode, FVector(3000.0f, 0.0f, 0.0f), 0);
+	ACataclysmEnemyCharacter* Eaten = PlaceCreatureAtRung(World, Mode, FVector(3300.0f, 0.0f, 0.0f), 0);
+	ACataclysmEnemyCharacter* Far = PlaceCreatureAtRung(World, Mode, FVector(-3000.0f, 0.0f, 0.0f), 0);
+	ACataclysmEnemyCharacter* Farther = PlaceCreatureAtRung(World, Mode, FVector(-3400.0f, 0.0f, 0.0f), 0);
+	if (!TestTrue(TEXT("four creatures were placed"), Carrier && Eaten && Far && Farther))
+	{
+		return false;
+	}
+	Carrier->ModifierRows.Add(FName(UCataclysmEnemyModifiers::OneOnOneRow));
+	TestEqual(TEXT("set-up: four are counted"), GatesPanelLine(Mode), FString(TEXT("blood gates: 0 of 4 slain, open at 2")));
+
+	// THE PLAYER STRIKES THE ALLY, then stands 4 m from the carrier, and a second and a quarter of its step forms the ring.
+	UCataclysmSkillEffects::ApplyHit(Player.Character, Eaten, 1.0f);
+	if (!TestFalse(TEXT("set-up: the player's blow left it standing"), UCataclysmSkillEffects::IsDead(Eaten)))
+	{
+		return false;
+	}
+	Player.Character->SetActorLocation(FVector(3000.0f, 400.0f, 0.0f));
+	for (int32 Step = 0; Step < 5; ++Step)
+	{
+		UCataclysmEnemyModifiers::TimedStep(Carrier, 0.25f);
+	}
+	if (!TestTrue(TEXT("set-up: the arena formed"), Carrier->OneOnOneArena.IsValid())
+		|| !TestTrue(TEXT("set-up: and ate the ally"), UCataclysmSkillEffects::IsDead(Eaten)))
+	{
+		return false;
+	}
+	TestEqual(TEXT("the eaten ally is not slain, and three are left to count"), GatesPanelLine(Mode),
+			  FString(TEXT("blood gates: 0 of 3 slain, open at 2")));
+
+	if (!ThePlayerKills(*this, Player, Far))
+	{
+		return false;
+	}
+	TestEqual(TEXT("control: the player's own kill is counted"), GatesPanelLine(Mode),
+			  FString(TEXT("blood gates: 1 of 3 slain, open at 2")));
+	return true;
+}
+
 // A CREATURE THE PLAYER TOOK DOES NOT HOLD THE GATE SHUT. Issue #2797: "placed" is the player's kills plus the
 // unmarked still standing, read off the floor's list of enemies, and a creature taken with Subjugate used to stay on
 // that list until the next floor. Two of three taken and the third slain by the player: with the two counted, one of

@@ -30,8 +30,8 @@
 
 /**
  * Eight of War's nine enemy modifiers, written 2026-11-25 ahead of their window on the owner's rulings of 2026-11-24
- * (the Death and War plan's Q10 to Q12). One test each, each with a control where the modifier is absent. 1 On 1 is
- * not built and has no test. The rows are `game/Data/EnemyModifiers.csv`; every figure is in
+ * (the Death and War plan's Q10 to Q12). One test each, each with a control where the modifier is absent. The ninth,
+ * 1 On 1, was built on 2026-12-03 and has its own file, `CataclysmOneOnOneTests.cpp`. The rows are `game/Data/EnemyModifiers.csv`; every figure is in
  * `UCataclysmEnemyModifiers` and `docs/DECISIONS.md`.
  *
  * THE RIG IS THE DEATH MODIFIER TESTS': a possessed player with 1000 health and nothing that could turn a blow aside,
