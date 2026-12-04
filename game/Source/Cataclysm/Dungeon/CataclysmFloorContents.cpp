@@ -63,9 +63,10 @@ int32 UCataclysmFloorContents::ClearTheFloor(UWorld& World, bool bCarryFollowers
 
 	if (bCarryFollowers)
 	{
-		// A PLAYER'S THRALLS STAY AND A PLAYER'S GADGETS GO. Issue #1202, ruled
-		// 2026-09-30; the header says why each. Gathered first, destroyed after,
-		// for the reason `FloorContentsDestroyEvery` gives.
+		// A PLAYER'S THRALLS AND FOLLOWING GADGETS STAY, AND EVERY OTHER PLACED
+		// MACHINE GOES. Issue #1202, ruled 2026-09-30, and the owner's ruling of
+		// 2026-12-04 on following gadgets; the header says why each. Gathered
+		// first, destroyed after, for the reason `FloorContentsDestroyEvery` gives.
 		TArray<AActor*> Doomed;
 		for (TActorIterator<ACataclysmEnemyCharacter> It(&World); It; ++It)
 		{
@@ -77,7 +78,7 @@ int32 UCataclysmFloorContents::ClearTheFloor(UWorld& World, bool bCarryFollowers
 		}
 		for (TActorIterator<ACataclysmMinion> It(&World); It; ++It)
 		{
-			if (IsValid(*It) && It->IsDeployable())
+			if (IsValid(*It) && It->IsDeployable() && !It->FollowsItsSummoner())
 			{
 				Doomed.Add(*It);
 			}
