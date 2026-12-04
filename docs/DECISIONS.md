@@ -2,6 +2,89 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-03 — The stairs stand from 70% of the longest walk from the entrance to its far end, not 50% to 80%: the owner's "Further only", then the top end at 100%
+
+**Affects:** `game/Source/Cataclysm/Dungeon/CataclysmFloorGenerator.h` (`ExitLeastShareOfLongestWalk` 0.5 to 0.7,
+`ExitMostShareOfLongestWalk` 0.8 to 1.0, and their comment); `CataclysmFloorGenerator.cpp` (`GenBuildBossRoom`'s
+comment, which quoted the boss room's cut-off figures measured at 50% to 80%);
+`game/Source/Cataclysm/Tests/CataclysmFloorGeneratorTests.cpp` (one new test, one comment); `docs/Cataclysm_GDD_v2.md`
+(What a Floor Is); `tools/tests/test_floor_exits_and_boss_rooms.py` (the figures and the docstring); this file. **It
+replaces the coordinating session's ruling of 2026-12-02 that the stairs stand 50% to 80% along**, recorded in the
+entry "2026-12-02 — Stairs partway along the floor, one dungeon in three a cavern, and a boss room on every boss floor
+(#3036, #3047)".
+
+### WHAT THE OWNER SAID, IN ORDER
+
+1. The owner, 2026-12-03, verbatim: "Also, the change to the placement of the stairs was too extreme. Now they're
+   appearing the next room over sometimes". Asked how the stairs should be placed instead, the owner chose the option
+   **"Further only"**, whose description read: "Move the band to 70%-90% of the walk. Nothing else changes. On a small
+   floor this can still land close."
+2. Then, the same day, verbatim: "for that stairwell distance fix, make the top end 100% of the walk".
+
+So the band is 70% to 100% of the longest walk from the entrance.
+
+### WHAT CHANGES, AND WHAT DOES NOT
+
+- The stairs stand on a random cell from 70% of the longest walk from the entrance to its far end, where it was 50% to
+  80%. **The far end is in the band**: `GenCellsAlongTheWalk` keeps every walkable cell whose walk is at most
+  `FloorToInt(Longest * ExitMostShareOfLongestWalk)`, which at 1.0 is `Longest`, and the stairs are drawn from that
+  list with `Stream.RandRange(0, Sites.Num() - 1)`, which includes both ends. Nothing in the C++ assumed the top share
+  was below 1.0; no other code reads either constant.
+- Nothing else in the placement changes. The entrance is still in a random room, or on an open cell of a cavern. A
+  floor divided into sections still keeps the far end; an arena still keeps its far ends. A boss room is still built
+  around one of the cells in the band.
+- **Caverns take the same band**, read in the C++ and not modelled: `FCataclysmFloorGenerator::Generate` hands every
+  layout but Arena to `GenPlaceEnds`, which takes its sites from `GenCellsAlongTheWalk`, and that function applies both
+  constants whatever the layout.
+- **What it does not fix, as the option's own description says:** on a small floor the stairs can still be close. The
+  case the owner saw was not measured.
+
+### RE-MEASURED
+
+With the Python copy of the Halls generator (`RollShape`, `GenCarveHalls`, the prune, the placement and
+`GenBuildBossRoom`, written from the C++ for #3036 and #3047, not compared with the game's floors cell by cell; Caverns
+were not copied). At 50% to 80% the copy reproduces every published figure of the 2026-12-02 entry: 9.5 and 203, 13 and
+433 taking the first site, and at the far ends 0 and 48 with 4 floors needing a second attempt.
+
+| | 50% to 80% | 70% to 90% (the first choice) | 70% to 100% |
+|---|---|---|---|
+| 400 Halls floors, no boss room: the most stairs in one quarter of the grid | 111 | 110 | 110 |
+| the four quarters | 101/102/111/86 | 95/99/110/96 | 97/94/110/99 |
+| stairs on the far end of the longest walk | 0 | 0 | 2 of 400 |
+| walk to the stairs, shortest and median, in cells | 18, 34 | 24, 43 | 25, 44 |
+| 120 Halls floors with a boss room: a room built | 120 | 120 | 120 |
+| floors needing a second generation attempt | 0 | 0 | 0 |
+| cells the room's wall cut off: median, most | 9.5, 203 | 7, 68 | 7, 103 |
+| the same, taking the first site whatever it cuts off | 13, 433 | 7, 580 | 7.5, 152 |
+| floors whose accepted site was not the first site drawn | 13 | 3 | 5 |
+| floors where every site tried cut off more than a tenth | 1 | 0 | 0 |
+| most sites tried on one floor | 16 | 8 | 2 |
+
+- **No predictable corner comes back.** `Cataclysm.Dungeon.TheStairsArePartwayAlongTheFloorAndInNoOneCorner` allows
+  two fifths of its floors in one quarter, 160 of 400; the most is 110. The stairs stand on the far end on 2 floors of
+  400, and since 2026-12-02 that far end is measured from a random room, not from the grid's top-left.
+- **Fewer floors need a second boss room site than at 50% to 80%**: 5 against 13. "Not the first site drawn" counts a
+  site refused for holding the entrance or leaving the room unreachable as well as one that cut off more than a tenth.
+
+### THE GENRE
+
+Not researched: no formula or mechanic was proposed. The owner chose the band, and its figures are the owner's.
+
+### TESTS
+
+- `Cataclysm.Dungeon.TheStairsAreAtLeastSevenTenthsAlongTheLongestWalk` (new): Halls and Caverns, 120 seeds each, the
+  stairs along the walk and no boss room; the stairs at least 70% of the longest walk on every floor, by a figure
+  written in the test and not read from the constant. **No upper bound is checked:** no cell is further than the
+  longest walk, so a check against 100% could not fail. Its control: the same seeds with the ends far apart all meet
+  the 70% bound. In the Python copy the stairs stand below 70% on 88 of seeds 1 to 120 at 50% to 80%, and on none at
+  70% to 100%. The Caverns half is predicted to pass because the band applies to caverns as read above; it was not
+  modelled.
+- `Cataclysm.Dungeon.TheStairsArePartwayAlongTheFloorAndInNoOneCorner` reads the constants, so its bounds moved with
+  them; its comment names both bands.
+- `tools/tests/test_floor_exits_and_boss_rooms.py::test_the_ruled_figures` holds 0.7 and 1.0.
+
+---
+
 ## 2026-12-03 — A kill by the player's minion's death blast or explosion counts for Blood Gates: two tests
 
 **Affects:** `game/Source/Cataclysm/Tests/CataclysmDungeonModifierEffectsTests.cpp` (two new tests); this file (this
