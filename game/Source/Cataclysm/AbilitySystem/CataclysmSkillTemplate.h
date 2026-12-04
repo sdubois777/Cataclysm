@@ -1441,6 +1441,11 @@ protected:
 	 * `HitTargets` on 2026-11-17 (issue #2580) so a fired projectile's contact reaches the same code. The caller has
 	 * already refused an evaded blow.
 	 *
+	 * A ROW'S PULL TOWARD THE AIM COMES FIRST, AND REPLACES THE SKILL'S OWN DISPLACEMENTS. When `PullTowardAimCm` is
+	 * above nought the target is dragged toward `AimPoint`, and the skill's own Knockback, Pull, Drag and Launch are
+	 * skipped on that blow; its holds (Knockdown, Pin) and its stun still apply, after the pull. Ruled by the
+	 * coordinating session 2026-12-04; `docs/DECISIONS.md` has the sentences.
+	 *
 	 * @return whether the blow pinned the target
 	 */
 	bool LayTheLandedBlowsHolds(AActor* Self, AActor* Target, float Dealt) const;
@@ -1493,11 +1498,15 @@ protected:
 	 *
 	 * @param DamageDealt  what this blow actually did, after mitigation, which
 	 *                     only an undesigned knockdown would weigh
+	 * @param bDisplacementsReplaced  true when a row's pull toward a point has
+	 *                     already moved the target on this blow
+	 *                     (`LayTheLandedBlowsHolds`): Pull, Drag and Launch
+	 *                     are skipped, and Knockdown and Pin still apply
 	 * @return whether the target was pinned, which is what `OnDeath=Release`
 	 *         needs to know to bind a line together afterwards
 	 */
 	bool ApplyForcedMovementTo(AActor* Self, AActor* Target,
-							   float DamageDealt) const;
+							   float DamageDealt, bool bDisplacementsReplaced = false) const;
 
 	/**
 	 * Whether this skill's `ForcedMovement` names one particular verb.

@@ -3871,7 +3871,21 @@ bool UCataclysmSkillTemplate::LayTheLandedBlowsHolds(AActor* Self, AActor* Targe
 	//
 	// AND AN IMPACT WHEN SOMETHING SOLID STOPPED THE SHOVE, for a row stating `WallImpactPercent`: the War Fist's
 	// Haymaker, issue #2972. After the shove, so the target has arrived at the wall it is struck against.
-	if (ApplyKnockbackTo(Self, Target))
+	//
+	// UNLESS A ROW PULLS THE TARGET TOWARD THE AIM, which comes first of all and replaces every displacement the
+	// skill states: its knockback here, and its Pull, Drag and Launch in `ApplyForcedMovementTo`. Its holds and its
+	// stun still apply, after the pull. Ruled by the coordinating session 2026-12-04 as a judgement for knockback and
+	// launch, which no row sentence decides; for pull and drag the rows say so ("instead of at your feet", "not toward
+	// you"). The row states where the enemy ends up, and a shove first would spend the target's displacement share
+	// (`CataclysmDisplace`) and leave the pull shorter. THROUGH `ApplyPullFrom`, so crowd control resistance, the
+	// health ceiling, displacement immunity and the share all apply as they do to every pull.
+	const float RowPullCm = PullTowardAimCm();
+	const bool bRowPulls = RowPullCm > 0.0f;
+	if (bRowPulls)
+	{
+		UCataclysmSkillEffects::ApplyPullFrom(Self, Target, AimPoint(), RowPullCm);
+	}
+	else if (ApplyKnockbackTo(Self, Target))
 	{
 		StrikeTheWallImpact(Self, Target);
 	}
@@ -3919,7 +3933,7 @@ bool UCataclysmSkillTemplate::LayTheLandedBlowsHolds(AActor* Self, AActor* Targe
 	// AND NOT ON A BLOW THAT WAS EVADED, for the reason the knockback above
 	// records. A haul, a drag or a pull is something the blow carries, and an
 	// evaded blow carries nothing to its target.
-	const bool bPinned = ApplyForcedMovementTo(Self, Target, Dealt);
+	const bool bPinned = ApplyForcedMovementTo(Self, Target, Dealt, /*bDisplacementsReplaced=*/bRowPulls);
 
 	// AND A KNOCKDOWN THIS CHARACTER CARRIES RATHER THAN THE ROW STATING
 	// ONE. Issue #45, for "Charge skills knock down enemies they hit for 1-2
@@ -4228,7 +4242,7 @@ bool UCataclysmSkillTemplate::ForcedMovementNames(const TCHAR* Verb) const
 }
 
 bool UCataclysmSkillTemplate::ApplyForcedMovementTo(AActor* Self, AActor* Target,
-													float DamageDealt) const
+													float DamageDealt, bool bDisplacementsReplaced) const
 {
 	if (Params.ForcedMovement.IsEmpty() || !IsValid(Self) || !IsValid(Target))
 	{
@@ -4240,7 +4254,9 @@ bool UCataclysmSkillTemplate::ApplyForcedMovementTo(AActor* Self, AActor* Target
 	// about to stop being. The Whip's The Gathering is the row that does both:
 	// "haul every enemy you catch into a burning heap at your feet ... and they
 	// cannot rise for 2 seconds."
-	if (ForcedMovementNames(TEXT("Pull")) || ForcedMovementNames(TEXT("Drag")))
+	// SKIPPED WHEN A ROW'S PULL TOWARD A POINT HAS ALREADY MOVED THE TARGET ON THIS BLOW (`LayTheLandedBlowsHolds`):
+	// the row's pull replaces this Pull or Drag and the Launch below. The holds further down still apply.
+	if (!bDisplacementsReplaced && (ForcedMovementNames(TEXT("Pull")) || ForcedMovementNames(TEXT("Drag"))))
 	{
 		// TOWARD WHERE THE USE IS CAST, ruled 2026-10-14: a gadget's copy hauls its catch to the gadget.
 		if (bFreeRepeatHasOrigin)
@@ -4255,7 +4271,7 @@ bool UCataclysmSkillTemplate::ApplyForcedMovementTo(AActor* Self, AActor* Target
 		}
 	}
 
-	if (ForcedMovementNames(TEXT("Launch")))
+	if (!bDisplacementsReplaced && ForcedMovementNames(TEXT("Launch")))
 	{
 		UCataclysmSkillEffects::ApplyLaunch(Self, Target,
 											Params.ForcedMovementDistanceCm);
