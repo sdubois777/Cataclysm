@@ -77,10 +77,16 @@ dungeon names the class to put back for the saved Gatekeeper on the Cataclysm Bo
 2026-12-04): the path is the player's own past, so they need the time to step off it.
 
 **Reductions multiply**, the owner's ruling of 2026-12-04: with every anchor standing during a phase change, a blow
-takes 0.25 x 0.1 = 0.025 of itself, 97.5% less. **A blow that cannot be mitigated skips the anchors as well as the
-change** (E5, approved 2026-12-04, subject to the owner): the only such blows are retaliation carrying
-`retaliation_cannot_be_mitigated` (the enchantment that grants it has weight 3.0 of 1,124, about 0.27%; Undying Rage
-grants it below 25% health) and Blood for Blood's reflection.
+takes 0.25 x 0.1 = 0.025 of itself, 97.5% less.
+
+**A blow that cannot be mitigated skips the anchors as well as the change**, the rule of 2026-10-12 kept. Ruled by the
+coordinating session on 2026-12-04 (E5), which is telling the owner, who may overrule it. The only such blows are
+retaliation carrying `retaliation_cannot_be_mitigated` (the enchantment that grants it has weight 3.0 of 1,124, about
+0.27%; Undying Rage grants it below 25% health) and the reflection of the Blood for Blood keystone
+(`Bulwark_keystone_tw_final`), **which is the case that passes the anchors**. The ruling's reason: no common build
+ignores the anchors through such hits. Both sources are retaliation, paid for by taking the Psyker's hits, and the
+anchors still cut that build's own skill damage. Overruling it means deleting one condition, the
+`!Hit.bCannotBeMitigated` in step 6a5.
 
 **Its anchors on a loaded floor.** A floor source is not saved, so a reloaded Psyker raises three new anchors. If any
 anchors are found standing when it raises them, it takes those instead of raising more. Judgement.

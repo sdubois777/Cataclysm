@@ -326,12 +326,12 @@ void ACataclysmPsykerCharacter::UseEnemyAbility(int32 Index, AActor* /*Target*/,
 		{
 			Facing = GetActorForwardVector();
 		}
-		const FGameplayTagContainer Tags = UCataclysmSkillShapes::TagsFromCell(MindLashTags);
+		const FGameplayTagContainer LashTags = UCataclysmSkillShapes::TagsFromCell(MindLashTags);
 		for (AActor* Hit : UCataclysmTargeting::FindEnemiesInCone(World, this, GetActorLocation(),
 																 Facing.GetSafeNormal(), MindLashRadiusCm,
 																 MindLashAngleDegrees))
 		{
-			UCataclysmSkillEffects::ApplyHit(this, Hit, MindLashDamagePercent, Tags);
+			UCataclysmSkillEffects::ApplyHit(this, Hit, MindLashDamagePercent, LashTags);
 		}
 		return;
 	}
@@ -404,7 +404,7 @@ void ACataclysmPsykerCharacter::EruptTheEcho()
 		return;
 	}
 
-	const FGameplayTagContainer Tags = UCataclysmSkillShapes::TagsFromCell(PsychicEchoTags);
+	const FGameplayTagContainer EchoTags = UCataclysmSkillShapes::TagsFromCell(PsychicEchoTags);
 	const float PerSecond = UCataclysmSkillEffects::WeaponDamageOf(UCataclysmTargeting::AbilitySystemOf(this))
 		* PsychicEchoGroundPercent / 100.0f;
 
@@ -429,7 +429,7 @@ void ACataclysmPsykerCharacter::EruptTheEcho()
 			if (FMath::PointDistToSegment(At, Start, End) <= Width)
 			{
 				Struck.Add(Near);
-				UCataclysmSkillEffects::ApplyHit(this, Near, PsychicEchoDamagePercent, Tags);
+				UCataclysmSkillEffects::ApplyHit(this, Near, PsychicEchoDamagePercent, EchoTags);
 			}
 		}
 

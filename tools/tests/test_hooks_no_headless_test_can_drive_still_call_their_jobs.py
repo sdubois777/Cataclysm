@@ -470,6 +470,7 @@ HOOKS = {
         # Whether each other part of the display is switched on. Each part's
         # own tests own its drawing; this entry is the floor map's.
         "questions": {
+            "UCataclysmBossBar::Enabled",
             "UCataclysmCombatOverlay::OverheadBarsEnabled",
             "UCataclysmCombatOverlay::PlayerVitalsEnabled",
             "UCataclysmCombatOverlay::RarityNamesEnabled",
