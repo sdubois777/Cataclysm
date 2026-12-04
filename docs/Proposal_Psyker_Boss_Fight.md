@@ -121,8 +121,8 @@ The clip column is provisional (see "What is NOT known yet").
 | 1 | **Mind Lash** | 1, 3 | Its ordinary attack: a 120° cone, 3 m out | The cone marker, 1.26 s (the rule at 3 m) | Step out of the cone | One heavy hit | Attack6, 1.625 s |
 | 2 | **Hurled Ruin** | 1, 3 | Tears a block of floor up and throws it; the block is a projectile that bursts 1.5 m where it stops | No ground marker: the block is seen lifting, then in flight, as the design's quick casts are | Put a pillar between yourself and the Psyker: the block stops on geometry. **Each pillar breaks after three blocks** | Heavy damage; and cover is used up, so ignoring it early leaves no cover later | Attack2, 2.0 s |
 | 3 | **Psychic Echo** | 1, 3 | Marks the path the player has walked in the last 3 s; that path erupts | The path glows for 1.5 s (the rule asks 0.61 s at its 0.75 m half-width) | Leave the glowing path and do not walk back along it | Damage, and burning ground on the path for 5 s that shrinks the room the player has used | Attack4, 2.5 s |
-| 4 | **Soul Anchors** | 1 | At the fight's start three anchors stand at the room's edge, each tied to the Psyker by a visible tether. **While any stands, the Psyker takes 25% less damage for each one standing** | The tethers are visible from the first second | Break the anchors. Each has its own health and does not fight back | The Psyker takes 75% less damage with all three up: phase 1 takes about four times as long | Iddle clip while they are made (no attack) |
-| 5 | **Ascension** | 2 starts | It rises and hovers above the middle of the room. Three Psychic Conduits rise around the room. **While any conduit stands, it takes 50% less damage** | FlyingUP, 1.125 s, and the conduits rising | Break the conduits | It stays up, diving and bombarding, for as long as any conduit stands | FlyingUP, Flying1/2 |
+| 4 | **Soul Anchors** | 1 | At the fight's start three anchors stand at the room's edge, each tied to the Psyker by a visible tether. **While any stands, the Psyker takes less damage: 75% less with every anchor standing, and that share of 75% for fewer (with three, 25 points for each one standing).** It is one "less" multiplier, so it never passes 75% however many anchors there are (see "How the reductions combine") | The tethers are visible from the first second | Break the anchors. Each has its own health and does not fight back | The Psyker takes 75% less damage with all three up: phase 1 takes about four times as long | Iddle clip while they are made (no attack) |
+| 5 | **Ascension** | 2 starts | It rises and hovers above the middle of the room. Three Psychic Conduits rise around the room. **While any conduit stands, it takes 50% less damage**: 50% with one conduit or with all of them, not 50% for each | FlyingUP, 1.125 s, and the conduits rising | Break the conduits | It stays up, diving and bombarding, for as long as any conduit stands | FlyingUP, Flying1/2 |
 | 6 | **Dive** | 2 | Flies across the room along a line and strikes everything on it, then hovers at the far end | The line marker, 4 m wide (radius 2 m); 0.97 s by the rule; proposed 1.5 s | Step off the line | Heavy hit | Attack7_Flying, 2.5 s (its `Hit` notify gives the landing) |
 | 7 | **Mind Rain** | 2 | Marks three circles of 2.5 m under the player's recent positions; each bursts | Each circle, 1.11 s by the rule; proposed 1.4 s | Keep moving; do not stop to break a conduit inside a circle | Damage; the conduits are where the player wants to stand still, so this forces a choice of when to break them | Flying2, 2.708 s |
 | 8 | **The Fall** | end of 2 | The last conduit breaks; it falls, lands and **takes 50% more damage for 6 seconds** | FlyingDN, then a ring at its feet showing the window | Be near it and spend everything | Nothing; this is the reward | FlyingDN, Gethit3 |
@@ -222,9 +222,30 @@ source's mechanic.
 
 ## Why it is not a damage sponge
 
-- **Damage lands in windows.** With three anchors standing the Psyker takes a quarter of a hit; with none, all of it.
+- **Damage lands in windows.** With every anchor standing the Psyker takes a quarter of a hit; with none, all of it.
   In the air it takes half while a conduit stands, and for 6 seconds after The Fall it takes one and a half. A player
   who only attacks the Psyker takes several times longer than one who breaks the anchors and conduits first.
+
+### How the reductions combine
+
+**The design document's rule decides it:** "A source that says "more" or "less" damage taken is a separate
+multiplier", and "like every "less" it removes at most 99% of a hit" (`docs/Cataclysm_GDD_v2.md`, the paragraphs
+beginning "A source that says" and "Damage taken from one source"). So the Psyker's figures multiply; they never add.
+
+- **The anchors are one multiplier, not one per anchor. Judgement.** Its size is 75% times the share of anchors still
+  standing. With three anchors that is 75%, 50%, 25% and 0% as they fall; with five (Horde contributions, below) it is
+  75%, 60%, 45%, 30%, 15% and 0%. **The largest reduction the anchors reach is 75%, with any number of anchors.** The
+  other way, a multiplier of 0.75 per anchor, was not taken: it would change the proposed three-anchor phase 1 from
+  75% to 58% less, and with five anchors it would reach 76% less, above the 75% the three-anchor fight was built on.
+- **The conduits are one multiplier of 50% while any stands**, whatever their number (ability level 1 adds a
+  conduit, not a reduction).
+- **Anchors and conduits can stand together**, because anchors left standing at 65% stay into phase 2. Then the
+  Psyker takes 0.25 × 0.5 = 12.5% of a hit: **87.5% less, the most it is ever reduced.** If the two were added it would
+  be 125%, full immunity, which the owner kept banned; they are not added.
+- **The Fall's 50% more multiplies with any anchors still standing**: with all three it takes 0.25 × 1.5 = 37.5% of
+  a hit during The Fall.
+- **No figure in this proposal adds to another**, so no number of anchors, conduits or contributions reaches
+  immunity.
 - **The middle phase does not end on damage at all.** It ends when the conduits are broken, not when a health figure
   is reached. **While it is in the air its health cannot fall below 31%**; damage past that is lost. So the third phase
   always begins on the ground, after The Fall, and a player cannot skip the conduits by dealing damage. **This is new
@@ -263,8 +284,8 @@ so it is listed here rather than assumed.
 | Part | Every Cataclysm boss | The Psyker's own | Raised by contributions (S4) |
 |---|---|---|---|
 | Phases that only add, a finale at the 6.5 m cap | Yes | | |
-| Things to break that make the boss harder to hurt while they stand (anchors) | Yes: each boss gets its own form | The Soul Anchors' look and tethers | **Horde contributions add one anchor every 4, up to 5.** The boss-room proposal gives Horde "one more creature per call", and the anchors are this boss's adds. Judgement |
-| A phase that ends on an event, not on health | No | Ascension and the conduits | Ability level 1 (5 contributions of any kind): one more conduit |
+| Things to break that make the boss harder to hurt while they stand (anchors) | Yes: each boss gets its own form | The Soul Anchors' look and tethers | **Horde contributions add one anchor every 4, up to 5.** More anchors are more to break, **not a larger reduction**: the anchors' 75% is shared among however many there are (section "How the reductions combine"). The boss-room proposal gives Horde "one more creature per call", and the anchors are this boss's adds. Judgement |
+| A phase that ends on an event, not on health | No | Ascension and the conduits | Ability level 1 (5 contributions of any kind): one more conduit, to break before the Psyker falls; the 50% stays 50% |
 | The player's own path made dangerous | No | Psychic Echo | Ability level 2 (10): the recorded path grows from 3 s to 4 s |
 | A split whose kills weaken the finale | No | Mirror Split | Ability level 3 (15): four bodies instead of three, each holding a quarter |
 | Cover that breaks | No | Hurled Ruin | Ability level 4 (20): pillars break after two blocks, not three |
