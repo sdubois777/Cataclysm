@@ -586,6 +586,23 @@ void ACataclysmHUD::DrawFloorMap()
 			static_cast<float>(At.Y) - Size * 0.5f, Size, Size);
 	}
 
+	// DROPS OF LEGENDARY RARITY AND ABOVE, issue #3031: a diamond in its rarity's colour, over the floor and the stairs
+	// and under the player, rarest last. Held at the map's edge when it lies beyond it, as the stairs are.
+	for (const FCataclysmFloorMapDrop& Mark : UCataclysmFloorMap::DropsToMark(GetWorld(), *Floor))
+	{
+		bool bOnTheEdge = false;
+		FVector2D Diamond[4];
+		Map::DiamondCorners(Map::MarkerAt(Mark.CellPosition, PlayerCell, Layout, bOnTheEdge),
+							Map::DropMarkerPxAt1080 * Scale, Diamond);
+		for (int32 Edge = 0; Edge < 4; ++Edge)
+		{
+			const FVector2D& From = Diamond[Edge];
+			const FVector2D& To = Diamond[(Edge + 1) % 4];
+			DrawLine(static_cast<float>(From.X), static_cast<float>(From.Y), static_cast<float>(To.X),
+				static_cast<float>(To.Y), Mark.Colour, 2.0f * Scale);
+		}
+	}
+
 	// THE PLAYER, AT THE CENTRE, pointing the way they face: the triangle's three edges, with `AHUD::DrawLine`, which
 	// needs no texture.
 	FVector2D Corners[3];

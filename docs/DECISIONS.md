@@ -768,6 +768,58 @@ alone.**
 
 ---
 
+## 2026-12-03 — The Tab floor map marks every drop of Legendary rarity and above, gear and gems, whatever the loot filter says (#3031)
+
+**Affects:** `game/Source/Cataclysm/Interface/CataclysmFloorMap.h` and `.cpp` (`LowestMarkedRarity`, `MarksDrop`,
+`DropsToMark`, `DiamondCorners`, `DropMarkerPxAt1080` and `FCataclysmFloorMapDrop`, new);
+`game/Source/Cataclysm/Interface/CataclysmHUD.cpp` (`DrawFloorMap` draws them);
+`game/Source/Cataclysm/Tests/CataclysmFloorMapTests.cpp`, four new tests;
+`tools/tests/test_hooks_no_headless_test_can_drive_still_call_their_jobs.py`, which now requires `DrawFloorMap` to
+call `DropsToMark`; `docs/Cataclysm_GDD_v2.md`, "The floor map on Tab".
+
+| Before | After |
+|---|---|
+| The map marked the player and the stairs and no drop: "It marks no creatures and no items" | Every drop of Legendary rarity or above, gear or gems, in a seen cell, is a diamond in its rarity's colour, the rarest on top, held at the map's edge when it lies beyond it. Still no creatures |
+
+**WHY.** The owner's playtest report of 2026-12-02: "It would be nice if legendary and above items shows on the overlay
+map". It replaces, for drops, the 2026-11-21 sentence that the map marks no items; that choice was "No enemies", and
+creatures stay unmarked.
+
+**THE OWNER'S RULING, 2026-12-03**, on a first build that marked gear only and only what the loot filter showed:
+"Mark all legendary and higher on the overlay map. Not just anything your filter doesn't hide." So:
+
+- **Gear and gems are marked.** A gem drop carries its gems' rarity (`ACataclysmDroppedItem::Rarity` is set to it).
+- **The loot filter is not asked.** A drop the filter hides is marked as any other.
+- **A crafting material and gold are never marked: neither has a rarity.** A material has a tier from 1 to 5
+  (`MaterialTier`) and leaves `Rarity` at its default; gold has an amount.
+
+**THE JUDGEMENTS**, the coordinating session's, kept by the ruling above:
+
+- **A drop in a cell the map has not seen is not marked**, the stairs' rule, so the map shows nothing of what has not
+  been seen.
+- **A drop beyond the map's edge is marked on the edge in its direction**, through `MarkerAt`, as the stairs are.
+- **A diamond outline, 10 pixels on a screen 1080 high, in the rarity's colour from the gear rarity table** (never a
+  loot filter's restyle), drawn over the floor and the stairs and under the player, commonest first so the rarest is
+  on top. The diamond keeps it apart from the stairs' square.
+
+**THE GENRE**, fetched 2026-12-03. No page says whether its icons also appear on a full-screen map; that part is a
+judgement.
+
+- Path of Exile's item filter reference (pathofexile.com/item-filter/about): `MinimapIcon` is a filter action,
+  "Displays an icon on your minimap", with a size, a colour and a shape such as Diamond. There the filter's rules
+  decide which items get one; the owner ruled the other way here.
+- Last Epoch: from patch 0.7.1 unique and set items show on the minimap, a red icon for uniques and green for sets
+  (forum.lastepoch.com/t/15181, 2019-06-13). A player thread of 2025 (forum.lastepoch.com/t/77949) reports that the
+  minimap shows legendary and set items the loot filter hides, which is what this map now does.
+- Diablo 3 marks a Legendary drop on the minimap with an orange star (gameranx.com, 2014-09-17).
+- Diablo 4: the guide read (gamerguides.com, Diablo IV loot drops) gives a sound and a beam of light for a legendary
+  drop and no map marker. The page was read in part, so this is not confirmed.
+
+What this settles: games of this kind mark their top rarities on the map with a coloured icon. The threshold and the
+filter's absence are the owner's. The shape, the size, the seen-cell rule and the edge rule are judgements.
+
+---
+
 ## 2026-12-03 — The shield bar names the leech part of its absorb "overleech", and the cursor on the bar says where each part comes from (#3035)
 
 **Affects:** `game/Source/Cataclysm/Interface/CataclysmCombatOverlay.h` and `.cpp` (`ShieldBarTextFor` takes the

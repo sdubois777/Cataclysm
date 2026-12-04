@@ -6,10 +6,13 @@
 #include "Containers/BitArray.h"
 #include "Kismet/BlueprintFunctionLibrary.h"
 #include "Math/Box2D.h"
+#include "Items/CataclysmItem.h"
 
 #include "CataclysmFloorMap.generated.h"
 
 struct FCataclysmFloorPlan;
+class ACataclysmDungeonFloor;
+class UWorld;
 
 /**
  * One run of seen walkable cells: cells `(X, FirstY)` to `(X, LastY)` inclusive.
@@ -55,13 +58,28 @@ struct CATACLYSM_API FCataclysmFloorMapLayout
 	}
 };
 
+/** One drop the floor map marks. See `UCataclysmFloorMap::DropsToMark`. */
+struct CATACLYSM_API FCataclysmFloorMapDrop
+{
+	/** Where it lies, in cell coordinates: a cell's centre is a whole number. */
+	FVector2D CellPosition = FVector2D::ZeroVector;
+
+	ECataclysmRarity Rarity = ECataclysmRarity::Everyday;
+
+	/** Its rarity's colour from the gear rarity table. */
+	FLinearColor Colour = FLinearColor::White;
+};
+
 /**
  * Tab shows a map of the current floor over the game, so the player can see where they have been. Issue #2805, from
  * the owner's playtest of 2026-11-21: "Tab brings up a map overlay so you can make sure you aren't running in circles".
  *
  * WHAT IS DRAWN. The walkable cells the player has seen, at 40% opacity; the player, at the centre, pointing the way
- * they face; and the stairs down once their cell has been seen -- at the map's edge, in their direction, when they lie
- * beyond it. No creatures and no items: the owner chose "No enemies", 2026-11-21.
+ * they face; the stairs down once their cell has been seen -- at the map's edge, in their direction, when they lie
+ * beyond it; and each drop of Legendary rarity or above, gear or gems, lying in a seen cell, as a diamond in its
+ * rarity's colour, held at the edge the same way. The loot filter is not asked (issue #3031, the owner: "Mark all
+ * legendary and higher on the overlay map. Not just anything your filter doesn't hide."). No creatures: the owner
+ * chose "No enemies", 2026-11-21.
  *
  * WHAT COUNTS AS SEEN. Every cell within `RevealRadiusCells` of the player's cell that a straight line on the grid
  * reaches without crossing a Solid cell. Recorded on `ACataclysmDungeonFloor` and gone with the floor; not saved.
@@ -189,4 +207,36 @@ public:
 	static const TCHAR* FloorHex;
 	static const TCHAR* PlayerHex;
 	static const TCHAR* ExitHex;
+
+	// ------------------------------------------------------------------
+	// Valuable drops. Issue #3031
+	// ------------------------------------------------------------------
+
+	/** The least rarity a drop is marked at. The owner: "Mark all legendary and higher on the overlay map." */
+	static constexpr ECataclysmRarity LowestMarkedRarity = ECataclysmRarity::Legendary;
+
+	/**
+	 * Whether one drop is marked: gear or gems of `LowestMarkedRarity` or above, in a cell the map has seen. THE LOOT
+	 * FILTER IS NOT ASKED, the owner's ruling of 2026-12-03: "Not just anything your filter doesn't hide." A CRAFTING
+	 * MATERIAL AND GOLD ARE NEVER MARKED, because neither has a rarity: a material has a tier from 1 to 5
+	 * (`ACataclysmDroppedItem::MaterialTier`) and gold has an amount. AN UNSEEN CELL IS NEVER MARKED, A JUDGEMENT: the
+	 * stairs follow the same rule, so the map shows nothing of what the player has not seen.
+	 */
+	static bool MarksDrop(bool bIsGear, bool bIsGem, ECataclysmRarity Rarity, bool bCellSeen);
+
+	/**
+	 * The drops `MarksDrop` marks on this floor, each with where it lies in cell coordinates and its rarity's colour
+	 * from the gear rarity table (never a loot filter's restyle), COMMONEST FIRST so a rarer marker is drawn over a
+	 * commoner one. Every drop in the world is asked, each frame, the way the name tags are: no list is kept.
+	 */
+	static TArray<FCataclysmFloorMapDrop> DropsToMark(UWorld* World, const ACataclysmDungeonFloor& Floor);
+
+	/**
+	 * The four corners of a drop's marker, a diamond: above, right of, below and left of `Centre`, each `SizePx / 2`
+	 * from it. A DIAMOND, A JUDGEMENT, so it is not taken for the stairs' square.
+	 */
+	static void DiamondCorners(const FVector2D& Centre, float SizePx, FVector2D OutCorners[4]);
+
+	/** How large a drop's marker is, in pixels on a screen 1080 high. A judgement. */
+	static constexpr float DropMarkerPxAt1080 = 10.0f;
 };
