@@ -47,7 +47,19 @@ No genre research was needed: this makes two skills do what their own sentences 
 
 ### Evidence
 
-To be filled in from the runs.
+Unreal, measured on this branch, `python tools/unreal_build.py tests`:
+
+| Run | Commit | What it printed |
+|---|---|---|
+| Death skills, tests only | `8f14b9c60` (the two tests, no code) | `79 tests performed, 77 succeeded, 2 failed: DeathRattleTakesOnlyTheEnemiesWithinFiveMetresOfTheFirstEnemy, SoulSnareTakesOnlyTheEnemiesWithinFourMetresOfTheFirstEnemy`; each failed on its one check that the enemy beyond the radius is not cursed (`CataclysmDeathSkillsTests.cpp` lines 4340 and 5119); `Test saves: 0 written and deleted, 0 left behind` |
+| Death skills, with the code | `80312d1f4` | `79 tests performed, 79 succeeded, 0 failed`; `Test saves: 0 written and deleted, 0 left behind` |
+| Whole suite, with the code | `80312d1f4` | `6491 tests performed, 6491 succeeded, 0 failed. 67 skipped part of what they check`; `Test saves: 948 written and deleted, 0 left behind` |
+
+The build of `80312d1f4` printed `Build: Succeeded - 4 actions, 1 file compiled: Module.Cataclysm.7.cpp`. The log held no
+"Package is unloadable" line after any run.
+
+Python, `python -u -m pytest --junit-xml=...`: `10752 passed, 10 skipped in 1325.58s`; the JUnit file agrees (10762
+tests, 0 failures, 0 errors, 10 skipped). `python -m ruff check .`: `All checks passed!`
 
 ---
 
