@@ -598,3 +598,15 @@ TArray<FCataclysmWeaponSkill> UCataclysmWeaponSkills::FillWithChoices(const TArr
 	}
 	return Filled;
 }
+
+bool UCataclysmWeaponSkills::SkillOfRow(const UDataTable* Table, FName RowName, FCataclysmWeaponSkill& Out)
+{
+	const FCataclysmWeaponSkillRow* Row =
+		(Table && !RowName.IsNone()) ? Table->FindRow<FCataclysmWeaponSkillRow>(RowName, TEXT("SkillOfRow"), false) : nullptr;
+	if (!Row || Row->SkillName.IsEmpty())
+	{
+		return false;
+	}
+	Out = WeaponSkillFromRow(RowName, *Row, SlotFromName(Row->Slot));
+	return true;
+}

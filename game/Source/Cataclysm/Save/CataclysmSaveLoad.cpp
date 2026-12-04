@@ -83,8 +83,13 @@ namespace CataclysmSaveLoad
 	 * Each creature put back that its record says was something to the walk: a thrall re-linked to the player (not
 	 * taken again), and in a dungeon Soul Harvest's souls and Nothing Is Forgotten's boss. Issue #753, Group 2. BEFORE
 	 * THE PLACEMENT, so the player's Fervour is written back against the reserve its thralls hold.
+	 *
+	 * AND THE MINIONS, GADGETS AND TRAPS THE PLAYER COMMANDED, put back after the creatures for the same reason. The
+	 * owner's ruling of 2026-12-04, "Keep them (Recommended)", which reads "On a load in a dungeon" and ends "as thralls
+	 * already do": thralls come back on both load paths, so minions do too (the coordinating session's judgement of the
+	 * same day). Oldest first, as they were saved. Returns how many came back.
 	 */
-	void RelinkTheCreatures(const FCataclysmFloorRestored& Floor, const FCataclysmSavedFloor& Saved,
+	int32 RelinkTheCreatures(const FCataclysmFloorRestored& Floor, const FCataclysmSavedFloor& Saved,
 							ACataclysmPlayerCharacter& Player, ACataclysmDungeonGameMode* Dungeon)
 	{
 		// THE REBUILT FLOOR'S SOUL CHAINS BEARERS FORGOTTEN FIRST: the load has destroyed them, and the saved bearers
@@ -106,6 +111,19 @@ namespace CataclysmSaveLoad
 				Dungeon->RestoreCreatureRoles(*One.Key, Record);
 			}
 		}
+
+		int32 MinionsBack = 0;
+		if (UWorld* World = Player.GetWorld())
+		{
+			for (const FCataclysmSavedMinion& Minion : Saved.Minions)
+			{
+				if (FCataclysmSaveApply::MinionInto(*World, Minion, Player))
+				{
+					++MinionsBack;
+				}
+			}
+		}
+		return MinionsBack;
 	}
 
 	FCataclysmLoadReport Refused(const FString& Why)
@@ -336,7 +354,7 @@ FCataclysmLoadReport FCataclysmSaveLoad::CharacterAndRun(UWorld& World, ACatacly
 			}
 			const FCataclysmFloorRestored Floor = FCataclysmSaveApply::DungeonFloorInto(*DungeonMode, OnlyTheFloor);
 			Report.CreaturesRestored = Floor.Creatures;
-			RelinkTheCreatures(Floor, OnlyTheFloor, Character, DungeonMode);
+			Report.MinionsRestored = RelinkTheCreatures(Floor, OnlyTheFloor, Character, DungeonMode);
 
 			// AND THE FLOOR OBJECTS THE PLAYER USED, MARKED USED WITHOUT THEIR REWARD OR COST, once the floor is rebuilt
 			// and the walk is back. Issue #753, Group 3b.
@@ -349,7 +367,7 @@ FCataclysmLoadReport FCataclysmSaveLoad::CharacterAndRun(UWorld& World, ACatacly
 		{
 			const FCataclysmFloorRestored Floor = FCataclysmSaveApply::FloorInto(World, OnlyTheFloor);
 			Report.CreaturesRestored = Floor.Creatures;
-			RelinkTheCreatures(Floor, OnlyTheFloor, Character, nullptr);
+			Report.MinionsRestored = RelinkTheCreatures(Floor, OnlyTheFloor, Character, nullptr);
 		}
 	}
 	else

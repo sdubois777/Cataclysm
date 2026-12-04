@@ -8,6 +8,12 @@
 #include "AbilitySystem/CataclysmClassResourceAttributeSet.h"
 #include "AbilitySystem/CataclysmCombatAttributeSet.h"
 #include "AbilitySystem/CataclysmCommand.h"
+#include "AbilitySystem/CataclysmMinion.h"
+#include "AbilitySystem/CataclysmNecromancerArmy.h"
+#include "AbilitySystem/CataclysmSkillShape.h"
+#include "AbilitySystem/CataclysmSkillTemplates.h"
+#include "AbilitySystem/CataclysmWeaponSkills.h"
+#include "JsonObjectConverter.h"
 #include "AbilitySystem/CataclysmGroundZone.h"
 #include "AbilitySystem/CataclysmRetaliation.h"
 #include "AbilitySystem/CataclysmSkillEffects.h"
@@ -969,9 +975,11 @@ namespace CataclysmSaveLoadTest
 	 *
 	 * @param bWithTheGuide  the dungeon carries Demonic Guide, whose guide is a creature the floor's rule raises
 	 * @param Sender         which Cataclysm sent the dungeon; nobody unless told, as `PlaceByHand` leaves it. Slice B3.
+	 * @param BeforeTheSave  run on the saving world just before the save is written, or nothing. False stops the save.
 	 */
 	bool SaveInADungeon(FAutomationTestBase& Test, bool bDies, bool bWithTheGuide, int32 Floor, FSavedInADungeon& Out,
-						ECataclysmType Sender = ECataclysmType::None)
+						ECataclysmType Sender = ECataclysmType::None,
+						TFunction<bool(FDungeonScene&)> BeforeTheSave = nullptr)
 	{
 		FDungeonScene Scene = MakeDungeonScene();
 		if (!Test.TestTrue(TEXT("set-up: the saving dungeon world was built"), Scene.IsUsable()))
@@ -1065,6 +1073,11 @@ namespace CataclysmSaveLoadTest
 		Scene.Base.Character->SetActorLocation(Scene.Base.Character->GetActorLocation() + FVector(120.0f, 60.0f, 0.0f));
 		SetHealth(*Scene.Base.Character, 37.0f);
 		Out.Held = PlacementHeld(Scene.Base);
+
+		if (BeforeTheSave && !BeforeTheSave(Scene))
+		{
+			return false;
+		}
 
 		if (bDies)
 		{
@@ -12879,6 +12892,748 @@ bool FCataclysmSaveLoadKeyWithNoRowTest::RunTest(const FString&)
 	}
 	TestTrue(TEXT("the floor ran eight beats and the next floor was reached"), Scene.Mode->GoToFloor(3));
 	TestTrue(TEXT("which carries the old key too, doing nothing"), Scene.Mode->FloorBrief.Modifiers.Contains(OldKey));
+	return true;
+}
+
+
+// ==========================================================================
+// Minions, gadgets and traps come back on a load. The owner's ruling of 2026-12-04, "Keep them (Recommended)": "On a
+// load in a dungeon, gadgets and summoned minions come back where they stood, with their health and the Fervour they
+// hold, as thralls already do. Quitting then costs you nothing."
+// ==========================================================================
+
+namespace CataclysmMinionSaveTest
+{
+	/** Room in the player's Fervour pool for every reserve these tests hold, and the pool full. */
+	void RoomForTheMinionsFervour(ACataclysmPlayerCharacter& Player)
+	{
+		if (UAbilitySystemComponent* Abilities = UCataclysmTargeting::AbilitySystemOf(&Player))
+		{
+			Abilities->SetNumericAttributeBase(UCataclysmClassResourceAttributeSet::GetMaxClassResourceAttribute(), 100.0f);
+			Abilities->SetNumericAttributeBase(UCataclysmClassResourceAttributeSet::GetClassResourceAttribute(), 100.0f);
+		}
+	}
+
+	/** One minion's maximum and health, as text, so two can be compared in one line. */
+	FString MinionFigures(const AActor& Minion)
+	{
+		const UAbilitySystemComponent* Abilities = UCataclysmTargeting::AbilitySystemOf(&Minion);
+		return FString::Printf(
+			TEXT("max %.1f health %.1f"),
+			Abilities ? Abilities->GetNumericAttribute(UCataclysmVitalAttributeSet::GetMaxHealthAttribute()) : -1.0f,
+			Abilities ? Abilities->GetNumericAttribute(UCataclysmVitalAttributeSet::GetHealthAttribute()) : -1.0f);
+	}
+
+	/** Its health set to `Share` of its maximum. */
+	void HurtMinionTo(ACataclysmMinion& Minion, float Share)
+	{
+		if (UAbilitySystemComponent* Abilities = UCataclysmTargeting::AbilitySystemOf(&Minion))
+		{
+			Abilities->SetNumericAttributeBase(
+				UCataclysmVitalAttributeSet::GetHealthAttribute(),
+				Abilities->GetNumericAttribute(UCataclysmVitalAttributeSet::GetMaxHealthAttribute()) * Share);
+		}
+	}
+
+	/** The minion of `TypeName` standing within 1 cm of `Where` on the flat, or null. */
+	ACataclysmMinion* MinionOfTypeAt(UWorld& World, const FString& TypeName, const FVector& Where)
+	{
+		for (TActorIterator<ACataclysmMinion> It(&World); It; ++It)
+		{
+			if (IsValid(*It) && !It->IsActorBeingDestroyed() && It->TypeName == TypeName
+				&& FVector::Dist2D(It->GetActorLocation(), Where) < 1.0f)
+			{
+				return *It;
+			}
+		}
+		return nullptr;
+	}
+
+	int32 MinionsStanding(UWorld& World)
+	{
+		int32 Count = 0;
+		for (TActorIterator<ACataclysmMinion> It(&World); It; ++It)
+		{
+			Count += (IsValid(*It) && !It->IsActorBeingDestroyed()) ? 1 : 0;
+		}
+		return Count;
+	}
+
+	/** What the saving world held, for the loaded one to be compared with. */
+	struct FMinionsSaved
+	{
+		FVector TurretAt = FVector::ZeroVector;
+		FVector ImpAt = FVector::ZeroVector;
+		FVector TrapAt = FVector::ZeroVector;
+		FVector DestroyedAt = FVector::ZeroVector;
+		FString TurretFigures;
+		FString ImpFigures;
+		float Reserve = -1.0f;
+		float ImpLifeLeft = -1.0f;
+		float TrapLifeLeft = -1.0f;
+		float TrapSecondsToArm = -1.0f;
+		int32 Written = -1;
+	};
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmMinionsComeBackTest,
+	"Cataclysm.SaveLoad.GadgetsMinionsAndTrapsComeBackWithTheirHealthPlaceReserveAndTimeLeft",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * Saved inside a dungeon: a Bolt Turret at 60% health holding 5 Fervour, which never expires; an imp at half health
+ * holding 7, with 12 of its 30 seconds left; a skill trap holding 3, unarmed with 5 seconds to arm and 20 to live. After
+ * the load each stands within 1 cm of where it stood, commanded by the player, with its maximum and health, and the
+ * player holds the same Fervour back. The imp has 12 seconds left, not a fresh 30. CONTROL: a second turret, holding 4,
+ * destroyed before the save, does not come back and holds nothing. Prints "MINION LOAD".
+ */
+bool FCataclysmMinionsComeBackTest::RunTest(const FString&)
+{
+	using namespace CataclysmSaveLoadTest;
+	using namespace CataclysmMinionSaveTest;
+
+	FMinionsSaved Kept;
+	FSavedInADungeon Saved;
+	ON_SCOPE_EXIT { Saved.Forget(); };
+	const bool bSaved = SaveInADungeon(*this, /*bDies=*/false, /*bWithTheGuide=*/false, /*Floor=*/2, Saved,
+		ECataclysmType::None, [this, &Kept](FDungeonScene& Scene)
+	{
+		ACataclysmPlayerCharacter& Player = *Scene.Base.Character;
+		RoomForTheMinionsFervour(Player);
+		const FVector At = Player.GetActorLocation();
+
+		ACataclysmMinion* Turret = ACataclysmMinion::Spawn(&Player, At + FVector(300.0f, 0.0f, 0.0f), 1.0f, false,
+														   TEXT("BoltTurret"));
+		ACataclysmMinion* Imp = ACataclysmMinion::Spawn(&Player, At + FVector(0.0f, 300.0f, 0.0f), 30.0f, false,
+														TEXT("Imp"));
+		ACataclysmMinion* Trap = ACataclysmMinion::Spawn(&Player, At + FVector(-300.0f, 0.0f, 0.0f), 20.0f, false,
+														 FString(ACataclysmMinion::SkillTrapTypeName));
+		ACataclysmMinion* Doomed = ACataclysmMinion::Spawn(&Player, At + FVector(0.0f, -300.0f, 0.0f), 1.0f, false,
+														   TEXT("BoltTurret"));
+		if (!TestNotNull(TEXT("set-up: a turret"), Turret) || !TestNotNull(TEXT("set-up: an imp"), Imp)
+			|| !TestNotNull(TEXT("set-up: a skill trap"), Trap) || !TestNotNull(TEXT("set-up: a second turret"), Doomed))
+		{
+			return false;
+		}
+		Turret->SetLifeSpan(0.0f);
+		Doomed->SetLifeSpan(0.0f);
+		HurtMinionTo(*Turret, 0.6f);
+		HurtMinionTo(*Imp, 0.5f);
+		Imp->SetLifeSpan(12.0f); // 18 of its 30 seconds spent.
+		Trap->SkillTrapSlot = ECataclysmAbilitySlot::Special;
+		Trap->SetLifeSpan(20.0f);
+		Trap->BeginSkillTrapArming(5.0f);
+		UCataclysmCommand::HoldReserve(&Player, Turret, 5.0f);
+		UCataclysmCommand::HoldReserve(&Player, Imp, 7.0f);
+		UCataclysmCommand::HoldReserve(&Player, Trap, 3.0f);
+		UCataclysmCommand::HoldReserve(&Player, Doomed, 4.0f);
+		TestEqual(TEXT("set-up: four hold 19 Fervour back"), UCataclysmCommand::ReservedFervourOf(&Player), 19.0f, 0.001f);
+		Kept.DestroyedAt = Doomed->GetActorLocation();
+		Doomed->Destroy();
+
+		Kept.TurretAt = Turret->GetActorLocation();
+		Kept.ImpAt = Imp->GetActorLocation();
+		Kept.TrapAt = Trap->GetActorLocation();
+		Kept.TurretFigures = MinionFigures(*Turret);
+		Kept.ImpFigures = MinionFigures(*Imp);
+		Kept.Reserve = UCataclysmCommand::ReservedFervourOf(&Player);
+		Kept.ImpLifeLeft = Imp->GetLifeSpan();
+		Kept.TrapLifeLeft = Trap->GetLifeSpan();
+		Kept.TrapSecondsToArm = Trap->SkillTrapArmsAtAgeSeconds - Trap->GetGameTimeSinceCreation();
+		return TestEqual(TEXT("set-up: the three left hold 15 back"), Kept.Reserve, 15.0f, 0.001f);
+	});
+	if (!bSaved)
+	{
+		return false;
+	}
+	if (const UCataclysmRunSave* Written = Read<UCataclysmRunSave>(Saved.RunSlot()))
+	{
+		Kept.Written = Written->Floor.Minions.Num();
+	}
+
+	FDungeonScene Scene = MakeDungeonScene();
+	if (!TestTrue(TEXT("set-up: the loading dungeon world was built"), Scene.IsUsable()))
+	{
+		if (Scene.Base.World)
+		{
+			Scene.Base.World->DestroyWorld(false);
+		}
+		return false;
+	}
+	ON_SCOPE_EXIT { Scene.Base.World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+	RoomForTheMinionsFervour(*Scene.Base.Character);
+	TestEqual(TEXT("CONTROL: before the load nothing is standing"), MinionsStanding(*Scene.Base.World), 0);
+
+	const FCataclysmLoadReport Report =
+		FCataclysmSaveLoad::CharacterAndRun(*Scene.Base.World, *Scene.Base.Character, Saved.CharacterId);
+	UWorld& World = *Scene.Base.World;
+	ACataclysmPlayerCharacter* Player = Scene.Base.Character;
+	ACataclysmMinion* Turret = MinionOfTypeAt(World, TEXT("BoltTurret"), Kept.TurretAt);
+	ACataclysmMinion* Imp = MinionOfTypeAt(World, TEXT("Imp"), Kept.ImpAt);
+	ACataclysmMinion* Trap = MinionOfTypeAt(World, FString(ACataclysmMinion::SkillTrapTypeName), Kept.TrapAt);
+	ACataclysmMinion* Doomed = MinionOfTypeAt(World, TEXT("BoltTurret"), Kept.DestroyedAt);
+	const float ReserveAfter = UCataclysmCommand::ReservedFervourOf(Player);
+
+	AddInfo(FString::Printf(
+		TEXT("MINION LOAD: %s (%s); %d written, %d restored, %d standing; turret %s (saved %s, loaded %s); imp %s "
+			 "(saved %s, loaded %s, life %.2f saved %.2f loaded); trap %s (life %.2f saved %.2f loaded, %.2f s to arm "
+			 "saved); reserve %.1f saved, %.1f loaded; destroyed turret %s"),
+		FCataclysmSaveLoad::Describe(Report.Outcome), *Report.Why, Kept.Written, Report.MinionsRestored,
+		MinionsStanding(World), Turret ? TEXT("back") : TEXT("NOT BACK"), *Kept.TurretFigures,
+		Turret ? *MinionFigures(*Turret) : TEXT("-"), Imp ? TEXT("back") : TEXT("NOT BACK"), *Kept.ImpFigures,
+		Imp ? *MinionFigures(*Imp) : TEXT("-"), Kept.ImpLifeLeft, Imp ? Imp->GetLifeSpan() : -1.0f,
+		Trap ? TEXT("back") : TEXT("NOT BACK"), Kept.TrapLifeLeft, Trap ? Trap->GetLifeSpan() : -1.0f,
+		Kept.TrapSecondsToArm, Kept.Reserve, ReserveAfter, Doomed ? TEXT("BACK") : TEXT("not back")));
+
+	TestEqual(TEXT("the load put the character and its run back"),
+			  static_cast<int32>(Report.Outcome), static_cast<int32>(ECataclysmLoadOutcome::Loaded));
+	TestEqual(TEXT("the save wrote the three standing"), Kept.Written, 3);
+	TestEqual(TEXT("and the load put the three back"), Report.MinionsRestored, 3);
+	if (!TestNotNull(TEXT("the turret stands where it stood"), Turret)
+		|| !TestNotNull(TEXT("the imp stands where it stood"), Imp)
+		|| !TestNotNull(TEXT("the trap stands where it stood"), Trap))
+	{
+		return false;
+	}
+	for (ACataclysmMinion* Back : {Turret, Imp, Trap})
+	{
+		TestTrue(FString::Printf(TEXT("%s is commanded by the player"), *Back->TypeName),
+				 UCataclysmCommand::CommanderOf(Back) == Player);
+		TestTrue(FString::Printf(TEXT("%s is on the player's side"), *Back->TypeName),
+				 Back->GetGenericTeamId() == UCataclysmTeams::TeamOf(Player));
+	}
+	TestEqual(TEXT("the turret has the maximum and health it had"), MinionFigures(*Turret), Kept.TurretFigures);
+	TestEqual(TEXT("the imp has the maximum and health it had"), MinionFigures(*Imp), Kept.ImpFigures);
+	TestEqual(TEXT("the turret still never expires"), Turret->GetLifeSpan(), 0.0f, 0.001f);
+	TestEqual(TEXT("the imp has the 12 seconds it had left, not a fresh 30"), Imp->GetLifeSpan(), Kept.ImpLifeLeft, 0.1f);
+	TestEqual(TEXT("the trap has the time it had left"), Trap->GetLifeSpan(), Kept.TrapLifeLeft, 0.1f);
+	TestEqual(TEXT("the trap is still the Special slot's"), static_cast<int32>(Trap->SkillTrapSlot),
+			  static_cast<int32>(ECataclysmAbilitySlot::Special));
+	TestFalse(TEXT("the trap is not armed yet"), Trap->bSkillTrapArmed);
+	TestEqual(TEXT("and arms when it would have"), Trap->SkillTrapArmsAtAgeSeconds - Trap->GetGameTimeSinceCreation(),
+			  Kept.TrapSecondsToArm, 0.1f);
+	TestEqual(TEXT("the player holds back the Fervour it held"), ReserveAfter, Kept.Reserve, 0.001f);
+	TestNull(TEXT("CONTROL: the turret destroyed before the save did not come back"), Doomed);
+	TestEqual(TEXT("CONTROL: and nothing else stands"), MinionsStanding(World), 3);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmMinionsComeBackOutsideADungeonTest,
+	"Cataclysm.SaveLoad.AMinionSavedOutsideADungeonComesBackToo",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * The other load path, a floor outside a dungeon (`FCataclysmSaveApply::FloorInto`), as a thrall comes back on both:
+ * the coordinating session's judgement of 2026-12-04 on the owner's "as thralls already do". An imp at half health
+ * holding 7 Fervour comes back where it stood with both. CONTROL: the loading world has no minion before the load.
+ */
+bool FCataclysmMinionsComeBackOutsideADungeonTest::RunTest(const FString&)
+{
+	using namespace CataclysmSaveLoadTest;
+	using namespace CataclysmMinionSaveTest;
+
+	FSaved Saved;
+	ON_SCOPE_EXIT { Saved.Forget(); };
+	FVector ImpAt = FVector::ZeroVector;
+	FString ImpFigures;
+	float Reserve = -1.0f;
+	{
+		FLoadScene Scene = MakeScene();
+		if (!TestTrue(TEXT("set-up: the saving world was built"), Scene.IsUsable()))
+		{
+			if (Scene.World)
+			{
+				Scene.World->DestroyWorld(false);
+			}
+			return false;
+		}
+		ON_SCOPE_EXIT { Scene.World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+		Saved.RunId = FGuid::NewGuid();
+		Saved.CharacterId = FGuid::NewGuid();
+		Scene.Writer->BeginRun(Saved.RunId, Saved.CharacterId, FName(TEXT("Sandbox")), 1);
+
+		RoomForTheMinionsFervour(*Scene.Character);
+		ACataclysmMinion* Imp = ACataclysmMinion::Spawn(
+			Scene.Character, Scene.Character->GetActorLocation() + FVector(0.0f, 300.0f, 0.0f), 30.0f, false, TEXT("Imp"));
+		if (!TestNotNull(TEXT("set-up: an imp"), Imp))
+		{
+			return false;
+		}
+		HurtMinionTo(*Imp, 0.5f);
+		UCataclysmCommand::HoldReserve(Scene.Character, Imp, 7.0f);
+		ImpAt = Imp->GetActorLocation();
+		ImpFigures = MinionFigures(*Imp);
+		Reserve = UCataclysmCommand::ReservedFervourOf(Scene.Character);
+		Scene.Writer->NoteTrigger(ECataclysmSaveTrigger::CharacterDied);
+		WaitForSlot(Saved.RunSlot());
+	}
+
+	FLoadScene Scene = MakeScene();
+	if (!TestTrue(TEXT("set-up: the loading world was built"), Scene.IsUsable()))
+	{
+		if (Scene.World)
+		{
+			Scene.World->DestroyWorld(false);
+		}
+		return false;
+	}
+	ON_SCOPE_EXIT { Scene.World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+	RoomForTheMinionsFervour(*Scene.Character);
+	TestEqual(TEXT("CONTROL: before the load nothing is standing"), MinionsStanding(*Scene.World), 0);
+
+	const FCataclysmLoadReport Report = FCataclysmSaveLoad::CharacterAndRun(*Scene.World, *Scene.Character,
+																			 Saved.CharacterId);
+	ACataclysmMinion* Imp = MinionOfTypeAt(*Scene.World, TEXT("Imp"), ImpAt);
+	AddInfo(FString::Printf(TEXT("MINION LOAD OUTSIDE: %s (%s); %d restored; imp %s, saved %s, loaded %s; reserve %.1f "
+								 "saved, %.1f loaded"),
+							FCataclysmSaveLoad::Describe(Report.Outcome), *Report.Why, Report.MinionsRestored,
+							Imp ? TEXT("back") : TEXT("NOT BACK"), *ImpFigures, Imp ? *MinionFigures(*Imp) : TEXT("-"),
+							Reserve, UCataclysmCommand::ReservedFervourOf(Scene.Character)));
+	TestEqual(TEXT("the load put the character and its run back"),
+			  static_cast<int32>(Report.Outcome), static_cast<int32>(ECataclysmLoadOutcome::Loaded));
+	TestEqual(TEXT("one minion was put back"), Report.MinionsRestored, 1);
+	if (!TestNotNull(TEXT("the imp stands where it stood"), Imp))
+	{
+		return false;
+	}
+	TestTrue(TEXT("commanded by the player"), UCataclysmCommand::CommanderOf(Imp) == Scene.Character);
+	TestEqual(TEXT("with the maximum and health it had"), MinionFigures(*Imp), ImpFigures);
+	TestEqual(TEXT("and the player holds back the Fervour it held"),
+			  UCataclysmCommand::ReservedFervourOf(Scene.Character), Reserve, 0.001f);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmMinionRelinkTest,
+	"Cataclysm.SaveLoad.ALoadedMinionRejoinsItsHeldSkillAndComesBackWithoutOne",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * `FCataclysmSaveApply::MinionInto` re-links an imp to the summon skill that made it when the player holds that skill:
+ * the skill is its `SummonedBy`, and it is in the skill's `Minions`. An imp whose skill the player does not hold comes
+ * back all the same, linked to no skill, with its reserve (ruled by the coordinating session, 2026-12-04).
+ */
+bool FCataclysmMinionRelinkTest::RunTest(const FString&)
+{
+	using namespace CataclysmSaveLoadTest;
+	using namespace CataclysmMinionSaveTest;
+
+	FLoadScene Scene = MakeScene();
+	if (!TestTrue(TEXT("set-up: the world was built"), Scene.IsUsable()))
+	{
+		if (Scene.World)
+		{
+			Scene.World->DestroyWorld(false);
+		}
+		return false;
+	}
+	ON_SCOPE_EXIT { Scene.World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+	RoomForTheMinionsFervour(*Scene.Character);
+
+	UCataclysmAbilitySystemComponent* System =
+		Cast<UCataclysmAbilitySystemComponent>(UCataclysmTargeting::AbilitySystemOf(Scene.Character));
+	const FGameplayAbilitySpecHandle Handle = System ? System->GiveAbilityInSlot(
+		UCataclysmSummonSkill::StaticClass(), ECataclysmAbilitySlot::Special, /*Level=*/1, Scene.Character)
+		: FGameplayAbilitySpecHandle();
+	FGameplayAbilitySpec* Spec = System ? System->FindAbilitySpecFromHandle(Handle) : nullptr;
+	UCataclysmSummonSkill* Skill = Spec ? Cast<UCataclysmSummonSkill>(Spec->GetPrimaryInstance()) : nullptr;
+	if (!TestNotNull(TEXT("set-up: the player holds a summon skill"), Skill))
+	{
+		return false;
+	}
+	Skill->SkillRow = FName(TEXT("Test_Minion_Relink_Summon"));
+
+	FCataclysmSavedMinion Held;
+	Held.TypeName = TEXT("Imp");
+	Held.Location = Scene.Character->GetActorLocation() + FVector(0.0f, 300.0f, 0.0f);
+	Held.MaxHealth = 80.0f;
+	Held.Health = 50.0f;
+	Held.LifeSecondsLeft = 10.0f;
+	Held.ReservedFervour = 6.0f;
+	Held.SummoningSkillRow = Skill->SkillRow;
+
+	FCataclysmSavedMinion NotHeld = Held;
+	NotHeld.Location = Scene.Character->GetActorLocation() + FVector(0.0f, -300.0f, 0.0f);
+	NotHeld.SummoningSkillRow = FName(TEXT("Test_Minion_Relink_A_Skill_Not_Held"));
+
+	ACataclysmMinion* Linked = FCataclysmSaveApply::MinionInto(*Scene.World, Held, *Scene.Character);
+	ACataclysmMinion* Unlinked = FCataclysmSaveApply::MinionInto(*Scene.World, NotHeld, *Scene.Character);
+	AddInfo(FString::Printf(TEXT("MINION RELINK: held %s, %s, in its list %s; not held %s, %s; reserve %.1f"),
+							Linked ? TEXT("back") : TEXT("NOT BACK"),
+							Linked && Linked->SummonedBy.Get() == Skill ? TEXT("summoned by the skill") : TEXT("NOT LINKED"),
+							Linked && Skill->Minions.Contains(Linked) ? TEXT("yes") : TEXT("NO"),
+							Unlinked ? TEXT("back") : TEXT("NOT BACK"),
+							Unlinked && !Unlinked->SummonedBy.IsValid() ? TEXT("linked to nothing") : TEXT("LINKED"),
+							UCataclysmCommand::ReservedFervourOf(Scene.Character)));
+	if (!TestNotNull(TEXT("the imp of the held skill came back"), Linked)
+		|| !TestNotNull(TEXT("the imp of a skill not held came back too"), Unlinked))
+	{
+		return false;
+	}
+	TestTrue(TEXT("the held skill is the one that summoned it"), Linked->SummonedBy.Get() == Skill);
+	TestTrue(TEXT("and it is in the skill's list"), Skill->Minions.Contains(Linked));
+	TestEqual(TEXT("with the health it was saved with"), MinionFigures(*Linked), FString(TEXT("max 80.0 health 50.0")));
+	TestFalse(TEXT("CONTROL: the other is linked to no skill"), Unlinked->SummonedBy.IsValid());
+	TestFalse(TEXT("CONTROL: and is not in the held skill's list"), Skill->Minions.Contains(Unlinked));
+	TestEqual(TEXT("both hold their Fervour back"), UCataclysmCommand::ReservedFervourOf(Scene.Character), 12.0f,
+			  0.001f);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmMinionOlderFileTest,
+	"Cataclysm.SaveLoad.AFloorRecordWrittenBeforeMinionsWereSavedReadsBackWithNone",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * NO VERSION BUMP: a floor record written before minions were saved has no minion list, and reads back as an empty one
+ * with everything else it held. The record is converted to the save's JSON as the storage does (fields marked for
+ * saving only), the minion list is taken out, and it is read back. CONTROL: the JSON did hold the list before it was
+ * taken out, and the same JSON read back with it keeps the minion.
+ */
+bool FCataclysmMinionOlderFileTest::RunTest(const FString&)
+{
+	FCataclysmSavedFloor Written;
+	Written.Floor = 4;
+	Written.Creatures.AddDefaulted();
+	Written.Creatures[0].ArchetypeRow = FName(TEXT("Brute"));
+	Written.Minions.AddDefaulted();
+	Written.Minions[0].TypeName = TEXT("Imp");
+
+	const TSharedRef<FJsonObject> Json = MakeShared<FJsonObject>();
+	if (!TestTrue(TEXT("set-up: the floor record became JSON"),
+				  FJsonObjectConverter::UStructToJsonObject(FCataclysmSavedFloor::StaticStruct(), &Written, Json,
+															CPF_SaveGame, 0)))
+	{
+		return false;
+	}
+
+	FCataclysmSavedFloor WithTheList;
+	FJsonObjectConverter::JsonObjectToUStruct(Json, FCataclysmSavedFloor::StaticStruct(), &WithTheList, CPF_SaveGame, 0);
+	TestEqual(TEXT("CONTROL: read back with the list, the minion is there"), WithTheList.Minions.Num(), 1);
+
+	TArray<FString> MinionKeys;
+	for (const TPair<FString, TSharedPtr<FJsonValue>>& Field : Json->Values)
+	{
+		if (Field.Key.Equals(TEXT("Minions"), ESearchCase::IgnoreCase))
+		{
+			MinionKeys.Add(Field.Key);
+		}
+	}
+	TestEqual(TEXT("CONTROL: the JSON held one minion list"), MinionKeys.Num(), 1);
+	for (const FString& Key : MinionKeys)
+	{
+		Json->RemoveField(Key);
+	}
+
+	FCataclysmSavedFloor Older;
+	const bool bRead =
+		FJsonObjectConverter::JsonObjectToUStruct(Json, FCataclysmSavedFloor::StaticStruct(), &Older, CPF_SaveGame, 0);
+	AddInfo(FString::Printf(TEXT("OLDER FLOOR RECORD: read %s; floor %d; %d creatures; %d minions"),
+							bRead ? TEXT("yes") : TEXT("NO"), Older.Floor, Older.Creatures.Num(), Older.Minions.Num()));
+	TestTrue(TEXT("the record without the list reads back"), bRead);
+	TestEqual(TEXT("with no minions"), Older.Minions.Num(), 0);
+	TestEqual(TEXT("and the floor it held"), Older.Floor, 4);
+	TestEqual(TEXT("and its creature"), Older.Creatures.Num(), 1);
+	return true;
+}
+
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmMinionArmyMarkLoadTest,
+	"Cataclysm.SaveLoad.APermanentDeathMinionComesBackWithItsHealthAndItsArmyMark",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * A Barrow Guard made permanent and marked as a Death summon's (`UCataclysmNecromancerArmy::MakePermanent`, `NoteMadeBy`),
+ * hurt to 70%, saved inside a dungeon and loaded: it comes back with the maximum and health it had and its army mark's
+ * four fields, and the mark's health rule (`HealthStep`) then changes nothing. CONTROL: the same record put back with
+ * the mark's `HealthFromRows` at nought, as a mark made fresh holds it, is rewritten by `HealthStep`, its maximum raised
+ * by its whole type health again. That is why the mark's fields are saved. Prints "ARMY MARK LOAD".
+ */
+bool FCataclysmMinionArmyMarkLoadTest::RunTest(const FString&)
+{
+	using namespace CataclysmSaveLoadTest;
+	using namespace CataclysmMinionSaveTest;
+
+	FVector GuardAt = FVector::ZeroVector;
+	FString GuardFigures;
+	bool bSavedRaised = false;
+	bool bSavedKeptLive = false;
+	float SavedTypeHealth = -1.0f;
+	float SavedFromRows = -1.0f;
+	FSavedInADungeon Saved;
+	ON_SCOPE_EXIT { Saved.Forget(); };
+	const bool bSaved = SaveInADungeon(*this, /*bDies=*/false, /*bWithTheGuide=*/false, /*Floor=*/2, Saved,
+		ECataclysmType::None, [&](FDungeonScene& Scene)
+	{
+		ACataclysmPlayerCharacter& Player = *Scene.Base.Character;
+		RoomForTheMinionsFervour(Player);
+		ACataclysmMinion* Guard = ACataclysmMinion::Spawn(&Player, Player.GetActorLocation() + FVector(300.0f, 0.0f, 0.0f),
+														  1.0f, false, TEXT("BarrowGuard"));
+		if (!TestNotNull(TEXT("set-up: a Barrow Guard"), Guard))
+		{
+			return false;
+		}
+		UCataclysmNecromancerArmy::MakePermanent(Guard);
+		FGameplayTagContainer DeathTags;
+		DeathTags.AddTag(FGameplayTag::RequestGameplayTag(FName(TEXT("Element.Death"))));
+		UCataclysmNecromancerArmy::NoteMadeBy(Guard, DeathTags);
+		const UCataclysmArmyMark* Mark = UCataclysmArmyMark::Of(Guard);
+		if (!TestNotNull(TEXT("set-up: it carries an army mark"), Mark)
+			|| !TestTrue(TEXT("set-up: whose health is kept live"), Mark->bHealthKeptLive)
+			|| !TestTrue(TEXT("set-up: and which says it rose from the dead"), Mark->bRaisedFromTheDead))
+		{
+			return false;
+		}
+		HurtMinionTo(*Guard, 0.7f);
+		UCataclysmCommand::HoldReserve(&Player, Guard, 10.0f);
+		GuardAt = Guard->GetActorLocation();
+		GuardFigures = MinionFigures(*Guard);
+		bSavedRaised = Mark->bRaisedFromTheDead;
+		bSavedKeptLive = Mark->bHealthKeptLive;
+		SavedTypeHealth = Mark->TypeHealth;
+		SavedFromRows = Mark->HealthFromRows;
+		return true;
+	});
+	if (!bSaved)
+	{
+		return false;
+	}
+	const UCataclysmRunSave* Written = Read<UCataclysmRunSave>(Saved.RunSlot());
+	if (!TestNotNull(TEXT("set-up: the run record was read back"), Written)
+		|| !TestEqual(TEXT("set-up: it holds the one minion"), Written->Floor.Minions.Num(), 1))
+	{
+		return false;
+	}
+	FCataclysmSavedMinion FreshMark = Written->Floor.Minions[0];
+	FreshMark.HealthFromRows = 0.0f;
+	FreshMark.Location = GuardAt + FVector(0.0f, 400.0f, 0.0f);
+
+	FDungeonScene Scene = MakeDungeonScene();
+	if (!TestTrue(TEXT("set-up: the loading dungeon world was built"), Scene.IsUsable()))
+	{
+		if (Scene.Base.World)
+		{
+			Scene.Base.World->DestroyWorld(false);
+		}
+		return false;
+	}
+	ON_SCOPE_EXIT { Scene.Base.World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+	RoomForTheMinionsFervour(*Scene.Base.Character);
+
+	const FCataclysmLoadReport Report =
+		FCataclysmSaveLoad::CharacterAndRun(*Scene.Base.World, *Scene.Base.Character, Saved.CharacterId);
+	ACataclysmMinion* Guard = MinionOfTypeAt(*Scene.Base.World, TEXT("BarrowGuard"), GuardAt);
+	const UCataclysmArmyMark* Mark = Guard ? UCataclysmArmyMark::Of(Guard) : nullptr;
+	const FString LoadedFigures = Guard ? MinionFigures(*Guard) : FString(TEXT("-"));
+	if (Guard)
+	{
+		UCataclysmNecromancerArmy::HealthStep(Guard);
+	}
+	const FString AfterTheStep = Guard ? MinionFigures(*Guard) : FString(TEXT("-"));
+
+	ACataclysmMinion* Control = FCataclysmSaveApply::MinionInto(*Scene.Base.World, FreshMark, *Scene.Base.Character);
+	const FString ControlLoaded = Control ? MinionFigures(*Control) : FString(TEXT("-"));
+	if (Control)
+	{
+		UCataclysmNecromancerArmy::HealthStep(Control);
+	}
+	const FString ControlAfterTheStep = Control ? MinionFigures(*Control) : FString(TEXT("-"));
+
+	AddInfo(FString::Printf(
+		TEXT("ARMY MARK LOAD: %s (%s); %d restored; guard %s, saved %s, loaded %s, after the step %s; mark %s raised %s "
+			 "kept live %s type health %.1f (saved %.1f) from rows %.1f (saved %.1f); CONTROL with from rows 0: loaded %s, "
+			 "after the step %s"),
+		FCataclysmSaveLoad::Describe(Report.Outcome), *Report.Why, Report.MinionsRestored,
+		Guard ? TEXT("back") : TEXT("NOT BACK"), *GuardFigures, *LoadedFigures, *AfterTheStep,
+		Mark ? TEXT("present") : TEXT("ABSENT"), Mark && Mark->bRaisedFromTheDead ? TEXT("yes") : TEXT("NO"),
+		Mark && Mark->bHealthKeptLive ? TEXT("yes") : TEXT("NO"), Mark ? Mark->TypeHealth : -1.0f, SavedTypeHealth,
+		Mark ? Mark->HealthFromRows : -1.0f, SavedFromRows, *ControlLoaded, *ControlAfterTheStep));
+
+	TestEqual(TEXT("the load put the character and its run back"),
+			  static_cast<int32>(Report.Outcome), static_cast<int32>(ECataclysmLoadOutcome::Loaded));
+	if (!TestNotNull(TEXT("the Barrow Guard stands where it stood"), Guard)
+		|| !TestNotNull(TEXT("carrying its army mark"), Mark))
+	{
+		return false;
+	}
+	TestEqual(TEXT("with the maximum and health it had"), LoadedFigures, GuardFigures);
+	TestEqual(TEXT("its mark says it rose from the dead, as it did"), Mark->bRaisedFromTheDead, bSavedRaised);
+	TestEqual(TEXT("and that its health is kept live"), Mark->bHealthKeptLive, bSavedKeptLive);
+	TestEqual(TEXT("from the type health it had"), Mark->TypeHealth, SavedTypeHealth, 0.01f);
+	TestEqual(TEXT("and the part its summoner's rows gave"), Mark->HealthFromRows, SavedFromRows, 0.01f);
+	TestEqual(TEXT("so the mark's health rule changes nothing"), AfterTheStep, GuardFigures);
+	TestTrue(TEXT("it still carries Minion.Permanent"), UCataclysmNecromancerArmy::IsPermanentMinion(Guard));
+	if (TestNotNull(TEXT("CONTROL: the record with the mark's rows at nought was put back"), Control))
+	{
+		TestEqual(TEXT("CONTROL: it came back with the same figures"), ControlLoaded, GuardFigures);
+		TestNotEqual(TEXT("CONTROL: and the mark's health rule then rewrites them"), ControlAfterTheStep, GuardFigures);
+	}
+	return true;
+}
+
+
+namespace CataclysmMinionTrapRowTest
+{
+	/** A trap row's fields a cast reads, as text, so the restored row and a placing's row are compared in one line. */
+	FString TrapRowText(const FCataclysmWeaponSkill& Row)
+	{
+		return FString::Printf(
+			TEXT("%s/%s shape %d slot %d tags %d damage %.1f crit %.1f radius %.1f angle %.1f targets %d trigger %.1f "
+				 "arming %.2f life %.1f each %d ailment %s places %d"),
+			*Row.RowName.ToString(), *Row.Name, static_cast<int32>(Row.Shape), static_cast<int32>(Row.Slot),
+			Row.Tags.Num(), Row.DamagePercent, Row.CritChancePercent, Row.Params.RadiusCm, Row.Params.AngleDegrees,
+			Row.Params.MaxTargets, Row.Params.TrapTriggerRadiusCm, Row.Params.TrapArmingSeconds,
+			Row.Params.TrapLifeSeconds, Row.Params.bTrapStrikesEach ? 1 : 0, *Row.Params.Ailment,
+			Row.Params.bPlacesTrap ? 1 : 0);
+	}
+
+	/** The table's skill of `RowName` among the weapon's, through the weapon's lookup rather than `SkillOfRow`. */
+	bool WeaponsSkillOfRow(const UDataTable* Table, const FString& WeaponType, FName RowName, FCataclysmWeaponSkill& Out)
+	{
+		for (const FCataclysmWeaponSkill& Skill : UCataclysmWeaponSkills::SkillsFor(Table, WeaponType, TEXT("War")))
+		{
+			if (Skill.RowName == RowName)
+			{
+				Out = Skill;
+				return true;
+			}
+		}
+		return false;
+	}
+
+	/** The row a trap holds when the skill of `Skill`, stamped as a grant stamps it, places or leaves one in `Slot`. */
+	FString PlacingsRow(const FCataclysmWeaponSkill& Skill, bool bLeftTrap, ECataclysmAbilitySlot Slot)
+	{
+		const TSubclassOf<UCataclysmGameplayAbility> Class = UCataclysmWeaponSkills::TemplateFor(Skill.Shape);
+		UCataclysmSkillTemplate* Template =
+			Class ? NewObject<UCataclysmSkillTemplate>(GetTransientPackage(), Class.Get()) : nullptr;
+		if (!Template)
+		{
+			return TEXT("-");
+		}
+		UCataclysmWeaponSkills::StampOnto(*Template, Skill);
+		FCataclysmWeaponSkill Row = bLeftTrap ? Template->RowForALeftTrap() : Template->RowForItsTrap();
+		Row.Slot = Slot; // As `ACataclysmMinion::PlaceRowTrap` holds it.
+		Row.Params.bPlacesTrap = false;
+		return TrapRowText(Row);
+	}
+
+	bool HoldsASkillOfRow(const ACataclysmPlayerCharacter& Player, FName Row)
+	{
+		const UAbilitySystemComponent* Abilities = UCataclysmTargeting::AbilitySystemOf(&Player);
+		for (const FGameplayAbilitySpec& Spec : Abilities ? Abilities->GetActivatableAbilities()
+														   : TArray<FGameplayAbilitySpec>())
+		{
+			const UCataclysmSkillTemplate* Skill = Cast<UCataclysmSkillTemplate>(Spec.GetPrimaryInstance());
+			if (Skill && Skill->SkillRow == Row)
+			{
+				return true;
+			}
+		}
+		return false;
+	}
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmMinionTrapRowLoadTest,
+	"Cataclysm.SaveLoad.ATrapCastingItsSkillsRowComesBackWithThatRowWhenTheSkillIsNotHeld",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * `FCataclysmSaveApply::MinionInto` puts back a trap that casts its skill's own row with the player holding NO skill of
+ * that row, rebuilding the row from the weapon-skills table by its saved name: Proximity Mine's trap
+ * (`War_Dagger_Special`, a trap skill's own) and Grapple's trip mine (`War_Crossbow_Movement`, the blast a move leaves).
+ * Each holds the row a placing by that skill, stamped as a grant stamps it, would have given it. CONTROL: a record naming
+ * a row the table does not hold is not put back and holds nothing. Prints "TRAP ROW LOAD".
+ */
+bool FCataclysmMinionTrapRowLoadTest::RunTest(const FString&)
+{
+	using namespace CataclysmSaveLoadTest;
+	using namespace CataclysmMinionSaveTest;
+	using namespace CataclysmMinionTrapRowTest;
+
+	const UDataTable* Table = UCataclysmWeaponSkills::LoadGeneratedTable();
+	const FName MineRow(TEXT("War_Dagger_Special"));
+	const FName GrappleRow(TEXT("War_Crossbow_Movement"));
+	FCataclysmWeaponSkill Mine;
+	FCataclysmWeaponSkill Grapple;
+	if (!TestNotNull(TEXT("set-up: the weapon-skills table"), Table)
+		|| !TestTrue(TEXT("set-up: Proximity Mine's row"), WeaponsSkillOfRow(Table, TEXT("Dagger"), MineRow, Mine))
+		|| !TestTrue(TEXT("set-up: Grapple's row"), WeaponsSkillOfRow(Table, TEXT("Crossbow"), GrappleRow, Grapple))
+		|| !TestTrue(TEXT("set-up: Proximity Mine places a trap"), Mine.Params.bPlacesTrap)
+		|| !TestTrue(TEXT("set-up: Grapple leaves one"), Grapple.Params.LeavesATrap()))
+	{
+		return false;
+	}
+
+	FLoadScene Scene = MakeScene();
+	if (!TestTrue(TEXT("set-up: the world was built"), Scene.IsUsable()))
+	{
+		if (Scene.World)
+		{
+			Scene.World->DestroyWorld(false);
+		}
+		return false;
+	}
+	ON_SCOPE_EXIT { Scene.World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+	RoomForTheMinionsFervour(*Scene.Character);
+	if (!TestFalse(TEXT("set-up: the player holds no skill of Proximity Mine's row"),
+				   HoldsASkillOfRow(*Scene.Character, MineRow))
+		|| !TestFalse(TEXT("set-up: nor of Grapple's"), HoldsASkillOfRow(*Scene.Character, GrappleRow)))
+	{
+		return false;
+	}
+
+	const FVector At = Scene.Character->GetActorLocation();
+	FCataclysmSavedMinion MineSaved;
+	MineSaved.TypeName = FString(ACataclysmMinion::SkillTrapTypeName);
+	MineSaved.Location = At + FVector(300.0f, 0.0f, 0.0f);
+	MineSaved.MaxHealth = 50.0f;
+	MineSaved.Health = 50.0f;
+	MineSaved.LifeSecondsLeft = 20.0f;
+	MineSaved.ReservedFervour = 5.0f;
+	MineSaved.SkillTrapSlot = ECataclysmAbilitySlot::Special;
+	MineSaved.bSkillTrapArmed = true;
+	MineSaved.bSkillTrapCastsItsOwnRow = true;
+	MineSaved.SkillTrapOwnRow = MineRow;
+
+	FCataclysmSavedMinion GrappleSaved = MineSaved;
+	GrappleSaved.Location = At + FVector(0.0f, 300.0f, 0.0f);
+	GrappleSaved.ReservedFervour = 0.0f;
+	GrappleSaved.SkillTrapSlot = ECataclysmAbilitySlot::Movement;
+	GrappleSaved.SkillTrapOwnRow = GrappleRow;
+	GrappleSaved.bSkillTrapOwnRowIsALeftTrap = true;
+
+	FCataclysmSavedMinion Unknown = MineSaved;
+	Unknown.Location = At + FVector(-300.0f, 0.0f, 0.0f);
+	Unknown.ReservedFervour = 4.0f;
+	Unknown.SkillTrapOwnRow = FName(TEXT("Test_Minion_Trap_A_Row_The_Table_Does_Not_Hold"));
+
+	ACataclysmMinion* MineBack = FCataclysmSaveApply::MinionInto(*Scene.World, MineSaved, *Scene.Character);
+	ACataclysmMinion* GrappleBack = FCataclysmSaveApply::MinionInto(*Scene.World, GrappleSaved, *Scene.Character);
+	ACataclysmMinion* UnknownBack = FCataclysmSaveApply::MinionInto(*Scene.World, Unknown, *Scene.Character);
+
+	const FString MineWanted = PlacingsRow(Mine, /*bLeftTrap=*/false, ECataclysmAbilitySlot::Special);
+	const FString GrappleWanted = PlacingsRow(Grapple, /*bLeftTrap=*/true, ECataclysmAbilitySlot::Movement);
+	const FString MineGot = MineBack ? TrapRowText(MineBack->SkillTrapOwnRow) : FString(TEXT("NOT BACK"));
+	const FString GrappleGot = GrappleBack ? TrapRowText(GrappleBack->SkillTrapOwnRow) : FString(TEXT("NOT BACK"));
+	const float Reserved = UCataclysmCommand::ReservedFervourOf(Scene.Character);
+	AddInfo(FString::Printf(TEXT("TRAP ROW LOAD: mine %s, wanted %s; grapple %s, wanted %s; unknown row %s; reserve %.1f"),
+							*MineGot, *MineWanted, *GrappleGot, *GrappleWanted,
+							UnknownBack ? TEXT("BACK") : TEXT("not back"), Reserved));
+
+	if (!TestNotNull(TEXT("Proximity Mine's trap came back without its skill held"), MineBack)
+		|| !TestNotNull(TEXT("and Grapple's trip mine"), GrappleBack))
+	{
+		return false;
+	}
+	TestTrue(TEXT("the mine casts its skill's own row"), MineBack->bSkillTrapCastsItsOwnRow);
+	TestEqual(TEXT("the row a placing by Proximity Mine gives its trap"), MineGot, MineWanted);
+	TestTrue(TEXT("the trip mine casts its skill's own row"), GrappleBack->bSkillTrapCastsItsOwnRow);
+	TestTrue(TEXT("and is still marked as a left trap"), GrappleBack->bSkillTrapOwnRowIsALeftTrap);
+	TestEqual(TEXT("the blast Grapple leaves, as its skill makes it"), GrappleGot, GrappleWanted);
+	TestEqual(TEXT("the left trap's blast is a strike"), static_cast<int32>(GrappleBack->SkillTrapOwnRow.Shape),
+			  static_cast<int32>(ECataclysmSkillShape::Strike));
+	TestNull(TEXT("CONTROL: a trap naming a row the table does not hold is not put back"), UnknownBack);
+	TestEqual(TEXT("CONTROL: and holds nothing, so only the mine's 5 is held"), Reserved, 5.0f, 0.001f);
 	return true;
 }
 
