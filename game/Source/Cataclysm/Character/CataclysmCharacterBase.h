@@ -368,6 +368,22 @@ public:
 	virtual int32 CurrentPhase() const { return 1; }
 
 	/**
+	 * Whether this character is changing phase: the design's "channel" of about 2 seconds at each phase threshold
+	 * ("A transition is brief and partial, never a stop", the Gatekeeper's section of `docs/Cataclysm_GDD_v2.md`).
+	 * While it is, the controller starts no new ability and no basic attack and the character stands; a wind-up already
+	 * begun still lands. False here; `ACataclysmEnemyCharacter` answers for a creature with phases. HERE RATHER THAN ON
+	 * THE ENEMY, so the controller can ask any character it drives without a cast, as it asks `CurrentPhase`.
+	 */
+	virtual bool IsChangingPhase() const { return false; }
+
+	/**
+	 * The share of a blow this character's own fight mechanics let through, between 0 and 1: one "less" multiplier,
+	 * read once by `UCataclysmDamageCalculation::Resolve` at step 6a5. One here. A creature changing phase answers 0.1
+	 * (90% less); the Psyker multiplies in its Soul Anchors. Never 0: no boss is ever wholly immune.
+	 */
+	virtual float DamageTakenShareFromItsOwnMechanics() const { return 1.0f; }
+
+	/**
 	 * Its health just changed. Inert here.
 	 *
 	 * THE SAME SHAPE AS `HandleDeath`, and called from the same two places in

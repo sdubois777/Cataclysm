@@ -88,6 +88,10 @@ public:
 								 const FVector& AimedAt) override;
 	virtual void BeginEnemyAbilityWindUp(int32 Index, AActor* Target) override;
 
+	/** Its phase change plays Soul_Siphon, the design's "channels its soul-siphon animation for about 2 seconds";
+	 *  not over a wind-up it has already begun, whose clip it leaves playing. Issue #3037, slice S4. */
+	virtual void PlayPhaseChangeClip(float Seconds) override;
+
 	/**
 	 * Which entry of EnemyAbilities is which.
 	 *
