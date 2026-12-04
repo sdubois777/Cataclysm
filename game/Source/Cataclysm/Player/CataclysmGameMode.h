@@ -514,6 +514,26 @@ public:
 	 */
 	virtual bool DropsAreChaotic() const { return false; }
 
+	/**
+	 * The difficulty tier whose rarity chances gear and gem drops in this world roll at:
+	 * `UCataclysmDropRoll::RarityTierFor` of this world's tier and sub-type, so the next tier's on a Cow Level. Found
+	 * the way `DifficultyTierIn` finds the mode; with no mode, the sub-type is none and this is `DifficultyTierFor`'s
+	 * answer. The owner's ruling of 2026-12-04.
+	 */
+	static int32 GearRarityTierIn(const UObject* WorldContext);
+
+	/** The same with the mode in hand, split for `DifficultyTierFor`'s reason: a test asks the mode it spawned. */
+	static int32 GearRarityTierFor(const ACataclysmGameMode* Mode);
+
+	/**
+	 * How many times a kill in this world takes its rolled gear count: `UCataclysmDropRoll::GearRollsFor` of the
+	 * sub-type, so twice on a Cow Level and once with no mode. The owner's choice of 2026-12-04.
+	 */
+	static int32 GearRollsIn(const UObject* WorldContext);
+
+	/** The same with the mode in hand; see `GearRarityTierFor`. */
+	static int32 GearRollsFor(const ACataclysmGameMode* Mode);
+
 	// ----------------------------------------------------------------------
 	// WHICH ENCOUNTER THE SANDBOX IS. Issue #525.
 	//
