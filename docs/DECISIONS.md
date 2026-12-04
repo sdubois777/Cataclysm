@@ -20,18 +20,20 @@ to the new section. Where the two differ, the new section is the design.
 
 ### The owner's rulings
 
-2026-12-02, each an option the project owner chose, verbatim: "Keep today's win rate"; "One per active Cataclysm
-(Rec.)"; "With the boss room (Rec.)", for when a death in the Cataclysm dungeon ends the run (issue
+On 2026-12-02 the project owner chose these options: "Keep today's win rate"; "One per active Cataclysm (Rec.)";
+"With the boss room (Rec.)", for when a death in the Cataclysm dungeon ends the run (issue
 [#3034](https://github.com/sdubois777/Cataclysm/issues/3034)); "Bosses drop more (Rec.)"; "Fewer, better items"; and,
-of the death at a tier's ceiling, "Yes, acceptable".
+of the death at a tier's ceiling, "Yes, acceptable". **These are the labels of options the coordinating session wrote
+and the owner picked, not the owner's own words**; "(Rec.)" marks the option it recommended.
 
-2026-12-04, verbatim: "Yeah we should get that cataclysm dungeon change in. 100+ floor dungeons are not fun to play."
-On the Demonic boss: "I have that "Psyker" enemy that I think we should use for the demonic cataclysm boss", and on
-its fight the choices "Keep ban + 31% floor", "Ends on conduits", "Psyker dies, no finale", "Spread across arena" and
-"Rejoin after 20 s", with Mirror Split rewritten to the owner's own shape ("Maybe they should be clones and each one
-gets 33% of the remaining health, and killing them lowers the power of the finale?"). On the save: "alright, I wont
-start the cataclysm dungeon right now then. I'd rather wait for the new boss fight. Hopefully you can preserve my save
-with that change".
+On 2026-12-04 the owner wrote, verbatim: "Yeah we should get that cataclysm dungeon change in. 100+ floor dungeons
+are not fun to play." On the Demonic boss, verbatim: "I have that "Psyker" enemy that I think we should use for the
+demonic cataclysm boss". On Mirror Split, verbatim: "Maybe they should be clones and each one gets 33% of the
+remaining health, and killing them lowers the power of the finale?", and the section was rewritten to that shape. On
+the save, verbatim: "alright, I wont start the cataclysm dungeon right now then. I'd rather wait for the new boss
+fight. Hopefully you can preserve my save with that change". For the Psyker's fight the owner also chose these
+options, which the coordinating session wrote: "Keep ban + 31% floor", "Ends on conduits", "Psyker dies, no finale",
+"Spread across arena" and "Rejoin after 20 s".
 
 ### What the coordinating session ruled, under the owner's delegation of numbers
 

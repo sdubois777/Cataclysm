@@ -7554,8 +7554,10 @@ add are about one in fifteen of its depth.
 
 ### **The arenas**
 
-- **One arena per active Cataclysm**, fought in sequence: one at tier 1, eight at tier 8. The project owner,
-  2026-12-02, verbatim: "One per active Cataclysm (Rec.)". Each arena is one room, not a floor to walk: the player
+- **One arena per active Cataclysm**, fought in sequence: one at tier 1, eight at tier 8. On 2026-12-02 the
+  project owner chose "One per active Cataclysm (Rec.)". That and the other choices this section quotes from that day
+  are the labels of options the coordinating session wrote and the owner picked, not the owner's own words; "(Rec.)"
+  marks the option the coordinating session recommended. Each arena is one room, not a floor to walk: the player
   enters, the boss is there, and the door seals until one of them dies.
 - **The oldest Cataclysm's boss first, the newest's last.** The last arena holds a boss at the Cataclysm Boss rung;
   the arenas before it hold bosses at the Boss rung.
@@ -7606,12 +7608,12 @@ contributions are limited by tier: 10, 20, 25, 28, 44, 60 and 75 at tiers 2 to 8
 
 **A death in any arena of the Cataclysm dungeon, or of the Last Stand, ends the run as failed**, as "Ending a Run"
 says of the Cataclysm boss dungeon today. The project owner ruled on 2026-12-02 that this is built with the arenas,
-verbatim "With the boss room (Rec.)" (issue [#3034](https://github.com/sdubois777/Cataclysm/issues/3034): the game
+choosing "With the boss room (Rec.)" (issue [#3034](https://github.com/sdubois777/Cataclysm/issues/3034): the game
 does not yet end a run on that death).
 
 ### **How hard the arenas are**
 
-The project owner, 2026-12-02, verbatim: **"Keep today's win rate"**. Each arena's death chance is
+On 2026-12-02 the project owner chose **"Keep today's win rate"**. Each arena's death chance is
 `min(0.95, 0.01 × M × (D − 1))`, where `D` is today's Overwhelm damage multiplier against the last-floor boss of a
 125-floor Cataclysm dungeon, times 1.02 for each contribution, and `M` is the arena's risk constant:
 
@@ -7630,13 +7632,13 @@ invested Explorer's campaign win rate falls at every step from tier 1 to tier 8,
 **What it costs a player at the top of their tier.** Against the earned boss, with 9 contributions at tier 1 and 4
 above, a player at their tier's maximum Power Score dies in 36.0% of attempts at tier 1, 43.0% at tier 2, 44.6% at
 tier 3, 52.2% at tier 4, 57.7% at tier 5, 62.9% at tier 6, 68.3% at tier 7 and 71.9% at tier 8. The project owner
-accepted the figures at `M` = 27, 32%, 50% and 71% at tiers 1, 4 and 8, verbatim "Yes, acceptable"; these are the
+accepted the figures at `M` = 27, 32%, 50% and 71% at tiers 1, 4 and 8, choosing "Yes, acceptable"; these are the
 figures at the ruled `M` = 30. They replace the band stated in "The Final Fight Is Never Safe, and That Is
 Deliberate" once the arenas are built.
 
 ### **What the bosses drop in place of the floors**
 
-The project owner, 2026-12-02, verbatim: "Bosses drop more (Rec.)", then "Fewer, better items". **The last arena's
+On 2026-12-02 the project owner chose "Bosses drop more (Rec.)", then "Fewer, better items". **The last arena's
 boss drops a hoard of items of the tier's best droppable rarity, some of them guaranteed upgrades, on top of its
 ordinary drops and its next-tier piece, and 1,685 crafting materials.** No gold: the run ends at the fight (ruled by
 the coordinating session).
