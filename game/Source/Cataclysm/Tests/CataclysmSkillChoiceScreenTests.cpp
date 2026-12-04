@@ -28,7 +28,7 @@
  * THE RULINGS. Q1, K and `Cataclysm.ChooseSkills`; Q2, no pause; Q3, a skill chosen for another key is refused, as
  * layer 3's O4 rules; Q4, a kept choice is shown beside the default; Q5, refusals name skills, and the screen's own
  * "Click a slot first, then a skill."; Q7, a four-line tool tip with no numbers; Q8, the six keys in the bar's order
- * and "Basic attack: from the weapon"; Q9, a redraw when the worn weapons change.
+ * and "Basic attack: from the weapon" (since the skills page item of 2026-12-03, "from the" and the weapon's name); Q9, a redraw when the worn weapons change.
  *
  * HEADLESS, ON THE MODEL. The automation command passes `-nullrhi` and a `NewObject` widget has no Widget Blueprint,
  * so no panel and no button of the screen's exists here. Each test drives the public functions a click calls and
@@ -214,8 +214,10 @@ bool FCataclysmSkillChoiceScreenRowsTest::RunTest(const FString&)
 	}
 	TestEqual(TEXT("and each saying it is the key's default"), Default, 6);
 
-	TestTrue(TEXT("the basic attack is a line above them, from the weapon, and not a row"),
-			 FString(UCataclysmSkillAssignmentWidget::BasicAttackLine) == TEXT("Basic attack: from the weapon")
+	// THE LINE NAMES THE WEAPON IT COMES FROM since the skills page item of 2026-12-03; "from the weapon" until then.
+	TestTrue(TEXT("the basic attack is a line above them, naming the Greataxe, and not a row"),
+			 UCataclysmSkillAssignmentWidget::BasicAttackLineFor(Carrier.Screen->BasicAttackWeaponShown())
+					 == TEXT("Basic attack: from the Greataxe")
 				 && ScreenRowFor(Carrier.Screen, ECataclysmAbilitySlot::BasicAttack) == nullptr);
 	return true;
 }

@@ -639,6 +639,9 @@ bool FCataclysmSaveGather::CharacterFrom(const ACataclysmPlayerCharacter& Charac
 		// AND WHAT EACH OTHER KEY HELD BY DEFAULT, since issue #837 slice 1 (version 17), so a loaded character's keys are
 		// the keys it was saved with. UNCONDITIONALLY, as above: an empty list means nothing remembered.
 		Record.RememberedDefaults = State->GetRememberedDefaults();
+		// AND WHICH HELD WEAPON GIVES THE BASIC ATTACK, the skills page item (version 19). UNCONDITIONALLY, as above:
+		// None means no choice.
+		Record.BasicAttackWeaponType = State->GetBasicAttackWeaponType();
 
 		// AND EACH SKILL'S TOTAL EXPERIENCE, since issue #2764 (version 10). UNCONDITIONALLY, as above: an empty list
 		// means every skill stands at level 1. The levels are not written: they are read from these on load.

@@ -304,6 +304,12 @@ until then they waited for the next item, death or trip to be written, and stopp
 
   `PLAY LOOP: forgot the Heavy slot's skill choice: it shows its default again`
 
+- **With two weapons worn** that both have a basic attack, a Dagger and a Crossbow, press **K** and click the
+  Crossbow in the **Basic** column (since 2026-12-03). The line above the keys says "Basic attack: from the
+  Crossbow", and the left mouse button fires the Crossbow's bolt. **In the log**:
+
+  `PLAY LOOP: the basic attack now comes from the Crossbow`
+
 - **Put a second weapon on** from the bag beside the one worn, of a type not worn yet (since issue #837 slice 2). The
   keys stay as they were; a notice says what the weapon added: "The Fist adds 5 skills to your pool. Press K, or click
   a skill box, to choose." **Click a skill box** on the bar: the skill screen opens with that key selected.

@@ -3123,6 +3123,10 @@ void ACataclysmPlayerCharacter::FillAbilitySlotsFromWornWeapon(
 	// AND THE PLAYER'S CHOSEN SKILLS, since issue #837 layer 3, handed over before every fill as the types are. None
 	// with no player state, which is the default fill.
 	WeaponSlots->UseSkillAssignment(Chooser ? Chooser->GetSkillAssignment() : TArray<FCataclysmSkillChoice>());
+
+	// AND WHICH HELD WEAPON GIVES THE BASIC ATTACK, the skills page item of 2026-12-03, handed over the same way. None
+	// with no player state, which is the first held weapon that has one.
+	WeaponSlots->UseBasicAttackChoice(Chooser ? Chooser->GetBasicAttackWeaponType() : NAME_None);
 	if (Equipment)
 	{
 		WeaponSlots->UseDamageTypes(UCataclysmWeaponSlotsComponent::InFillOrder(

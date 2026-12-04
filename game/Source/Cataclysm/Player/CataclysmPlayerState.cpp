@@ -28,6 +28,8 @@
 #include "Items/CataclysmWearing.h"
 // For the pool a skill choice is made from. Issue #837 layer 3.
 #include "Items/CataclysmWeaponSlotsComponent.h"
+// For which weapon types have a basic attack, the skills page item of 2026-12-03.
+#include "Items/CataclysmItem.h"
 // For writing the character record when the player changes the build. Issue #2763.
 #include "Save/CataclysmSaveTriggers.h"
 #include "Save/CataclysmSaveWriter.h"
@@ -83,6 +85,7 @@ void ACataclysmPlayerState::GetLifetimeReplicatedProps(
 	DOREPLIFETIME(ACataclysmPlayerState, PointsAnAllocationWasHandedWith);
 	DOREPLIFETIME(ACataclysmPlayerState, SkillAssignment);
 	DOREPLIFETIME(ACataclysmPlayerState, RememberedDefaults);
+	DOREPLIFETIME(ACataclysmPlayerState, BasicAttackWeaponType);
 }
 
 FCataclysmCreationChoice ACataclysmPlayerState::GetCreationChoice() const
@@ -975,6 +978,50 @@ bool ACataclysmPlayerState::ForgetSkillChoice(ECataclysmAbilitySlot Slot)
 		return false;
 	}
 	FCataclysmPlayLoopLog::Say(FCataclysmPlayLoopLog::SkillForgottenLine(SkillSlotName(Slot)));
+	UCataclysmSaveWriter::NoteTriggerIn(GetWorld(), ECataclysmSaveTrigger::CharacterBuildChanged);
+	return true;
+}
+
+FString ACataclysmPlayerState::RefusalForBasicAttackWeapon(FName WeaponType, const UDataTable* BaseTable,
+															  const TArray<FString>& WornTypes)
+{
+	if (WeaponType.IsNone())
+	{
+		return TEXT("Choose a held weapon to give the basic attack.");
+	}
+	const FString* Held = WornTypes.FindByPredicate([WeaponType](const FString& Worn)
+		{ return Worn.Equals(WeaponType.ToString(), ESearchCase::IgnoreCase); });
+	if (!Held)
+	{
+		return FString::Printf(TEXT("No %s is held, so it cannot give the basic attack."), *WeaponType.ToString());
+	}
+	if (UCataclysmWeaponSkills::BasicAttackFor(BaseTable, *Held).Slot == ECataclysmAbilitySlot::None)
+	{
+		return FString::Printf(TEXT("The %s has no basic attack."), **Held);
+	}
+	return FString();
+}
+
+bool ACataclysmPlayerState::ChooseBasicAttackWeapon(FName WeaponType, FString& OutReason)
+{
+	ACataclysmPlayerCharacter* Character = Cast<ACataclysmPlayerCharacter>(GetPawn());
+	const UCataclysmWeaponSlotsComponent* Slots =
+		Character ? Character->FindComponentByClass<UCataclysmWeaponSlotsComponent>() : nullptr;
+	const TArray<FString> Worn = Slots ? Slots->GetWornWeaponTypes() : TArray<FString>();
+	OutReason = RefusalForBasicAttackWeapon(WeaponType, UCataclysmItemModifiers::LoadBaseTable(), Worn);
+	if (!OutReason.IsEmpty())
+	{
+		return false;
+	}
+
+	BasicAttackWeaponType = WeaponType;
+
+	// AT ONCE, so the next swing is the chosen weapon's.
+	if (Character)
+	{
+		Character->RefillAbilitySlots();
+	}
+	FCataclysmPlayLoopLog::Say(FCataclysmPlayLoopLog::BasicAttackChosenLine(WeaponType.ToString()));
 	UCataclysmSaveWriter::NoteTriggerIn(GetWorld(), ECataclysmSaveTrigger::CharacterBuildChanged);
 	return true;
 }
