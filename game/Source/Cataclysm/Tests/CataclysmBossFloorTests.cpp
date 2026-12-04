@@ -13,6 +13,7 @@
 #include "Character/CataclysmEnemyRarity.h"
 #include "Character/CataclysmGatekeeperCharacter.h"
 #include "Character/CataclysmPlayerCharacter.h"
+#include "Character/CataclysmPsykerCharacter.h"
 #include "Dungeon/CataclysmDungeonGameMode.h"
 #include "Dungeon/CataclysmDungeonModifierTable.h"
 #include "Empire/CataclysmDungeonKind.h"
@@ -30,6 +31,7 @@
 #include "Misc/ScopeExit.h"
 #include "Player/CataclysmGameMode.h"
 #include "Player/CataclysmPlayerState.h"
+#include "Save/CataclysmSaveApply.h"
 #include "Save/CataclysmSaveRecords.h"
 #include "Tests/CataclysmTestWorld.h"
 #include "Tests/CataclysmTestRun.h"
@@ -1036,6 +1038,102 @@ bool FCataclysmPlacedBossDropsTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("**the last floor's boss drops two guaranteed items**"), GuaranteedItemsInAll(AfterLast) - GuaranteedItemsInAll(BeforeLast), 2);
 	TestEqual(TEXT("one at the tier's best"), AfterLast.FindRef(Best) - BeforeLast.FindRef(Best), 1);
 	TestEqual(TEXT("and one rung below it"), AfterLast.FindRef(Below) - BeforeLast.FindRef(Below), 1);
+	return true;
+}
+
+// ---------------------------------------------------------------------------
+// The Demonic Cataclysm's boss is the Psyker, and a load puts it back as the Psyker. Issue #3037, slice S4.
+// ---------------------------------------------------------------------------
+
+/**
+ * THE SAME FLOOR AS THE TEST ABOVE, sent by the Demonic Cataclysm: its Cataclysm Boss is the Psyker
+ * (`ACataclysmDungeonGameMode::CataclysmBossClassFor`). And A LOAD PUTS IT BACK AS THE PSYKER: its save record names the
+ * Gatekeeper's archetype row, which the Psyker reads, so the row alone would bring back a Gatekeeper; the dungeon names
+ * the class instead (`ClassToRestore`).
+ *
+ * CONTROLS: a record one rung below is put back by its row; the same floor sent by War puts back the Gatekeeper.
+ * NOTHING IS WRITTEN TO DISK: the record is built in memory and handed to `FCataclysmSaveApply::DungeonFloorInto`.
+ */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmBossFloorPsykerTest,
+	"Cataclysm.BossFloor.TheDemonicCataclysmsBossIsThePsykerAndALoadPutsItBackAsThePsyker",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmBossFloorPsykerTest::RunTest(const FString& Parameters)
+{
+	using namespace CataclysmBossFloorTest;
+
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a test world was created"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+
+	const FBossFloorPlayer Player(World);
+	const FBossFloorScene Scene = MakeBossFloorScene(World);
+	ACataclysmDungeonGameMode* Mode = Scene.Mode;
+	if (!TestNotNull(TEXT("the dungeon game mode spawned"), Mode)
+		|| !TestTrue(TEXT("a possessed player"), Player.IsUsable()))
+	{
+		return false;
+	}
+
+	if (EnterBossFloorDungeon(*this, Mode, Scene.Run, 2, ECataclysmDungeonType::Cataclysm,
+							  ECataclysmDungeonSubType::None) == INDEX_NONE)
+	{
+		return false;
+	}
+	// SENT BY THE DEMONIC CATACLYSM, whichever Cataclysm the test run's dungeon names.
+	Mode->DungeonCataclysm = ECataclysmType::Demonic;
+	if (!TestTrue(TEXT("set-up: floor 2 was reached"), Mode->GoToFloor(2))
+		|| !TestTrue(TEXT("set-up: and is the last"), Mode->IsOnTheLastFloor()))
+	{
+		return false;
+	}
+	TestEqual(TEXT("the boss belongs to the Cataclysm that sent the dungeon"), Mode->CataclysmTheBossBelongsTo(),
+			  ECataclysmType::Demonic);
+
+	ACataclysmEnemyCharacter* Placed = Mode->CataclysmBossNow();
+	if (!TestNotNull(TEXT("set-up: the floor's Cataclysm Boss stands"), Placed))
+	{
+		return false;
+	}
+	TestTrue(TEXT("**the Demonic Cataclysm's boss is placed as the Psyker**"), Placed->IsA<ACataclysmPsykerCharacter>());
+
+	// THE RECORD A SAVE WRITES FOR IT: the Gatekeeper's row, the Cataclysm Boss's rung.
+	FCataclysmSavedCreature Record;
+	Record.ArchetypeRow = Placed->ArchetypeRow;
+	Record.RarityStep = ACataclysmDungeonGameMode::CataclysmBossRung;
+	Record.Location = FVector(800.0f, 0.0f, 100.0f);
+	Record.Health = 1000.0f;
+	Record.MaxHealth = 1000.0f;
+	TestEqual(TEXT("its record names the Gatekeeper's row"), Record.ArchetypeRow,
+			  GetDefault<ACataclysmGatekeeperCharacter>()->ArchetypeRow);
+
+	TestEqual(TEXT("**the dungeon puts the saved Cataclysm Boss back as the Psyker**"),
+			  Mode->ClassToRestore(Record).Get(), ACataclysmPsykerCharacter::StaticClass());
+
+	FCataclysmSavedCreature OneRungDown = Record;
+	OneRungDown.RarityStep = ACataclysmDungeonGameMode::CataclysmBossRung - 1;
+	TestNull(TEXT("CONTROL: a record one rung below is put back by its row"), Mode->ClassToRestore(OneRungDown).Get());
+
+	// AND THROUGH THE LOAD ITSELF: the placed boss destroyed, as a load destroys the rebuilt floor's creatures.
+	Placed->Destroy();
+	FCataclysmSavedFloor Floor;
+	Floor.Creatures.Add(Record);
+	const FCataclysmFloorRestored Restored = FCataclysmSaveApply::DungeonFloorInto(*Mode, Floor);
+	TestEqual(TEXT("set-up: one creature was put back"), Restored.Creatures, 1);
+	ACataclysmEnemyCharacter* Back = Restored.Spawned.IsEmpty() ? nullptr : Restored.Spawned[0].Key;
+	if (TestNotNull(TEXT("set-up: and it is there"), Back))
+	{
+		TestTrue(TEXT("**the loaded Cataclysm Boss is the Psyker, not a Gatekeeper**"),
+				 Back->IsA<ACataclysmPsykerCharacter>());
+	}
+
+	// CONTROL: THE SAME FLOOR SENT BY WAR, whose boss is not built yet, keeps the Gatekeeper.
+	Mode->DungeonCataclysm = ECataclysmType::War;
+	TestEqual(TEXT("CONTROL: sent by War, the saved Cataclysm Boss is put back as the Gatekeeper"),
+			  Mode->ClassToRestore(Record).Get(), ACataclysmGatekeeperCharacter::StaticClass());
 	return true;
 }
 

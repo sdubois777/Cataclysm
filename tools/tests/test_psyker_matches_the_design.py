@@ -19,6 +19,10 @@ ONLY WHAT THE DOCUMENT STATES IS PINNED. The figures the C++ labels as judgement
 Echo's 1 m half-width) are not in the document and are not checked here; their
 reasons are in `docs/DECISIONS.md`.
 
+ITS BODY AND ITS STRIKES ARE PINNED TO THE MEASUREMENT, not to the proposal: the
+editor run of 2026-12-04 (`tools/measure_psyker_clips.py`) is recorded in
+`game/docs/enemy-source-assets.md`, "The Psyker", and the C++ copies its figures.
+
 ONCE PULL REQUEST #3157 MERGES, the Psyker's subsection of `docs/Cataclysm_GDD_v2.md`
 states the same figures, and these checks are to read it as well.
 """
@@ -35,6 +39,7 @@ PSYKER_HEADER = (REPO_ROOT / "game" / "Source" / "Cataclysm" / "Character"
                  / "CataclysmPsykerCharacter.h")
 PSYKER_SOURCE = PSYKER_HEADER.with_suffix(".cpp")
 PROPOSAL = REPO_ROOT / "docs" / "Proposal_Psyker_Boss_Fight.md"
+ASSET_NOTES = REPO_ROOT / "game" / "docs" / "enemy-source-assets.md"
 
 CM_PER_METRE = 100.0
 
@@ -141,7 +146,7 @@ def test_there_are_three_soul_anchors_and_they_take_at_most_three_quarters():
 
 
 # --------------------------------------------------------------------------
-# Its clips, provisional until the editor run
+# Its clips, chosen from the measured strike times
 # --------------------------------------------------------------------------
 
 @pytest.mark.parametrize("attack,cpp_name", [
@@ -154,6 +159,45 @@ def test_each_attack_plays_the_clip_the_design_names(attack, cpp_name):
     designed = re.search(r"\|\s*(Attack\d+)[^|]*\|\s*$", attack_row(attack))
     assert designed is not None, f"the {attack} row no longer names its clip in its last column"
     assert clip_name(cpp_name) == f"Anim_PsykerEpic_{designed.group(1)}"
+
+
+def psyker_section() -> str:
+    """The asset notes' section on the Psyker, up to the next heading of its level or above."""
+    text = read(ASSET_NOTES)
+    match = re.search(r"^### The Psyker\b.*?(?=^#{1,3} |\Z)", text, flags=re.MULTILINE | re.DOTALL)
+    if match is None:
+        pytest.fail("game/docs/enemy-source-assets.md has no section \"### The Psyker\".")
+    return match.group(0)
+
+
+def measured_clip(clip: str) -> tuple[float, float]:
+    """The length and strike, in seconds, the measurement table gives `clip`."""
+    for line in psyker_section().splitlines():
+        cells = [cell.strip() for cell in line.strip().strip("|").split("|")]
+        if cells and cells[0] == f"`{clip}`":
+            return float(cells[1]), float(cells[2])
+    pytest.fail(f"the Psyker's measurement table has no row for {clip}.")
+
+
+@pytest.mark.parametrize("clip_constant,strike,length", [
+    ("MindLashClipName", "MindLashStrikeSeconds", "MindLashClipSeconds"),
+    ("HurledRuinClipName", "HurledRuinStrikeSeconds", "HurledRuinClipSeconds"),
+])
+def test_each_lined_up_strike_is_the_one_measured_on_its_clip(clip_constant, strike, length):
+    """The strike a clip is lined up by is the measured one, read from the row of the clip it plays."""
+    clip = clip_name(clip_constant).removeprefix("Anim_PsykerEpic_")
+    measured_length, measured_strike = measured_clip(clip)
+    assert constant(strike) == pytest.approx(measured_strike, abs=0.0005)
+    assert constant(length) == pytest.approx(measured_length, abs=0.0005)
+
+
+def test_its_capsule_is_as_tall_as_the_measured_mesh():
+    """"Its capsule is a half height of 142.8 cm and a radius of 70 cm"."""
+    section = psyker_section()
+    assert constant("PsykerCapsuleHalfHeight") == figure(section, r"capsule is a half height of (\d+(?:\.\d+)?) cm")
+    assert constant("PsykerCapsuleRadius") == figure(section, r"and a\s+radius of (\d+(?:\.\d+)?) cm")
+    assert constant("PsykerCapsuleHalfHeight") == pytest.approx(
+        figure(section, r"\*\*(\d+(?:\.\d+)?) cm tall\*\*") / 2.0, abs=0.05)
 
 
 def test_the_constant_reader_really_reads_the_code_and_not_a_comment():

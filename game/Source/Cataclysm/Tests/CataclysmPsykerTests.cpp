@@ -17,6 +17,7 @@
 #include "Character/CataclysmGatekeeperCharacter.h"
 #include "Character/CataclysmPsykerCharacter.h"
 #include "Character/CataclysmSoulAnchorCharacter.h"
+#include "Components/CapsuleComponent.h"
 #include "Dungeon/CataclysmDungeonGameMode.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
@@ -337,7 +338,7 @@ bool FCataclysmPsykerHurledRuinIsAQuickCastThrownFlat::RunTest(const FString&)
 	TestTrue(TEXT("**it draws no ground marker**"), Ruin.bDrawsNoMarker);
 	TestFalse(TEXT("and does not arc onto its target"), Ruin.bArcsOntoItsTarget);
 	TestTrue(TEXT("it is never thrown at its own feet"),
-		Ruin.MinRangeCm > Psyker_t::HurledRuinRadiusCm + Psyker_t::GatekeeperCapsuleRadius);
+		Ruin.MinRangeCm > Psyker_t::HurledRuinRadiusCm + Psyker_t::PsykerCapsuleRadius);
 
 	Boss->UseEnemyAbility(Psyker_t::HurledRuinAbility, nullptr, FVector(1000.0f, 0.0f, 0.0f));
 	const ACataclysmProjectile* Block = Boss->LastRuinHurled.Get();
@@ -473,6 +474,68 @@ bool FCataclysmPsykerIsTheDemonicCataclysmsBoss::RunTest(const FString&)
 // --------------------------------------------------------------------------
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(
+	FCataclysmPsykerItsStrikesLandAsItsWindUpsEnd,
+	"Cataclysm.Psyker.ItsStrikesLandAsItsWindUpsEndInItsOwnBody",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmPsykerItsStrikesLandAsItsWindUpsEnd::RunTest(const FString&)
+{
+	using namespace CataclysmPsykerTest;
+
+	// THE STRIKE AT THE END OF THE WIND-UP, as Dread Cleave's (ruled 2026-12-04): each clip strikes early, so it plays
+	// at its authored speed and starts late, by what its strike does not cover.
+	TestEqual(TEXT("Mind Lash plays at its authored speed"), Psyker_t::MindLashPlayRate(), 1.0f);
+	TestNearlyEqual(TEXT("**Mind Lash starts 0.739 s into its wind-up**"), Psyker_t::MindLashDelaySeconds(),
+		Psyker_t::MindLashWindUpSeconds - Psyker_t::MindLashStrikeSeconds, 0.0001f);
+	TestNearlyEqual(TEXT("so its strike lands as the wind-up ends"),
+		Psyker_t::MindLashDelaySeconds() + Psyker_t::MindLashStrikeSeconds / Psyker_t::MindLashPlayRate(),
+		Psyker_t::MindLashWindUpSeconds, 0.0001f);
+	TestEqual(TEXT("Hurled Ruin plays at its authored speed"), Psyker_t::HurledRuinPlayRate(), 1.0f);
+	TestNearlyEqual(TEXT("**Hurled Ruin starts 0.328 s into its wind-up**"), Psyker_t::HurledRuinDelaySeconds(),
+		Psyker_t::HurledRuinWindUpSeconds - Psyker_t::HurledRuinStrikeSeconds, 0.0001f);
+
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!World)
+	{
+		AddError(TEXT("could not make a world"));
+		return false;
+	}
+	ON_SCOPE_EXIT { TearDown(World); };
+
+	Psyker_t* Boss = SpawnOn<Psyker_t>(World, ECataclysmTeam::Enemies, FVector::ZeroVector, 1000.0f);
+	if (!Boss)
+	{
+		AddError(TEXT("could not spawn the Psyker"));
+		return false;
+	}
+
+	// ITS OWN BODY, from the mesh's measured height, not the Gatekeeper's.
+	TestEqual(TEXT("**its capsule is its own half height**"),
+		Boss->GetCapsuleComponent()->GetUnscaledCapsuleHalfHeight(), Psyker_t::PsykerCapsuleHalfHeight);
+	TestEqual(TEXT("**and its own radius**"), Boss->GetCapsuleComponent()->GetUnscaledCapsuleRadius(),
+		Psyker_t::PsykerCapsuleRadius);
+
+	// A WIND-UP THAT STRIKES LATE WAITS TO START ITS CLIP; the echo's cast does not.
+	Boss->BeginEnemyAbilityWindUp(Psyker_t::MindLashAbility, nullptr);
+	TestEqual(TEXT("**Mind Lash's clip waits to start**"), Boss->PsykerPendingClip,
+		static_cast<int32>(Psyker_t::MindLashAbility));
+	Boss->BeginEnemyAbilityWindUp(Psyker_t::HurledRuinAbility, nullptr);
+	TestEqual(TEXT("**so does Hurled Ruin's**"), Boss->PsykerPendingClip, static_cast<int32>(Psyker_t::HurledRuinAbility));
+	Boss->BeginEnemyAbilityWindUp(Psyker_t::PsychicEchoAbility, nullptr);
+	TestEqual(TEXT("**the echo's cast does not wait, and drops what was waiting**"), Boss->PsykerPendingClip,
+		static_cast<int32>(INDEX_NONE));
+
+	// NO BRAIN WINDING THE CLIP UP: what waits is dropped, never played late.
+	Boss->BeginEnemyAbilityWindUp(Psyker_t::MindLashAbility, nullptr);
+	Boss->Tick(0.0f);
+	TestEqual(TEXT("**a wind-up its brain is not winding up drops its waiting clip**"), Boss->PsykerPendingClip,
+		static_cast<int32>(INDEX_NONE));
+	return true;
+}
+
+// --------------------------------------------------------------------------
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(
 	FCataclysmPsykerWearsThePsykerPack,
 	"Cataclysm.Psyker.ItWearsThePsykerPack",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
@@ -508,6 +571,11 @@ bool FCataclysmPsykerWearsThePsykerPack::RunTest(const FString&)
 	TestNotNull(TEXT("**Psychic Echo's clip**"), Boss->PsychicEchoAnimation.Get());
 	TestNotNull(TEXT("its phase change's clip"), Boss->PhaseChangeAnimation.Get());
 	TestNull(TEXT("and none of the Gatekeeper's attacks"), Boss->CleaveAnimation.Get());
+	// THE CLIPS THE STRIKES WERE MEASURED ON: a replaced clip of another length has another strike.
+	TestNearlyEqual(TEXT("**Mind Lash's clip is as long as the one measured**"),
+		Boss->MindLashAnimation->GetPlayLength(), Psyker_t::MindLashClipSeconds, 0.001f);
+	TestNearlyEqual(TEXT("**Hurled Ruin's clip is as long as the one measured**"),
+		Boss->HurledRuinAnimation->GetPlayLength(), Psyker_t::HurledRuinClipSeconds, 0.001f);
 
 	WoundTo(Boss, 1000.0f * (Psyker_t::PsykerSecondPhaseHealthFraction - 0.01f));
 	Boss->RefreshPhase();

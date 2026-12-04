@@ -61,14 +61,14 @@ the same reading gives the Gatekeeper's recorded clip lengths exactly (1.8333 s,
 | Walking (and Back, L, R) | 1.417 (1.333, 1.167, 1.167) | Run / Run2 | 0.625 / 0.792 |
 | Crouchedwalking | 1.667 | | |
 
-Every clip is authored at 24 frames a second. **No clip has root motion turned on.** Only `Attack7_Flying` carries an
-animation notify, named `Hit`.
+Every clip is authored at 24 frames a second. **No clip has root motion turned on.** **No clip carries an animation
+notify.** This said `Attack7_Flying` carries one named `Hit`; the editor run of 2026-12-04
+(`tools/measure_psyker_clips.py`) listed every one of the 42 clips' notifies and found none on any, that one included.
 
-**What is NOT known yet, and needs one editor run before S4:** what each of Attack1 to Attack6 looks like, the frame
-at which each strikes, and whether any clip moves the body away from its root. The bytes do not say. The project
-already measures exactly this with `tools/measure_animation_impact.py`, which evaluates a clip's pose in the editor
-and reads nothing back into the project; it needs the editor lock, so it waits for a window. **The attack-to-clip
-pairings below are by length and are provisional until that run.**
+**Measured 2026-12-04, before S4:** the frame at which each attack strikes, by the three rules of
+`tools/measure_attack_impact.py`, is in `game/docs/enemy-source-assets.md`, "The Psyker". **The attack-to-clip
+pairings below were chosen from the measured strike times, provisional until the owner has seen it play.** What each
+clip looks like has not been judged by eye.
 
 ## What the research settles, and what it does not
 
@@ -114,23 +114,24 @@ health thresholds, the number of anchors and conduits, and how much damage reduc
 
 ## The attacks and mechanics
 
-The clip column is provisional (see "What is NOT known yet").
+The clip column was chosen from the measured strike times, provisional until the owner has seen it play.
 
 | # | Name | Phase | What it does | Warning, and time to react | What the player must do | The cost of ignoring it | Clip (provisional) |
 |---|---|---|---|---|---|---|---|
 | 1 | **Mind Lash** | 1, 3 | Its ordinary attack: a 120° cone, 3 m out | The cone marker, 1.26 s (the rule at 3 m) | Step out of the cone | One heavy hit | Attack6, 1.625 s |
-| 2 | **Hurled Ruin** | 1, 3 | Tears a block of floor up and throws it; the block is a projectile that bursts 1.5 m where it stops | No ground marker: the block is seen lifting, then in flight, as the design's quick casts are | Put a pillar between yourself and the Psyker: the block stops on geometry. **Each pillar breaks after three blocks** | Heavy damage; and cover is used up, so ignoring it early leaves no cover later | Attack2, 2.0 s |
+| 2 | **Hurled Ruin** | 1, 3 | Tears a block of floor up and throws it; the block is a projectile that bursts 1.5 m where it stops | No ground marker: the block is seen lifting, then in flight, as the design's quick casts are | Put a pillar between yourself and the Psyker: the block stops on geometry. **Each pillar breaks after three blocks** | Heavy damage; and cover is used up, so ignoring it early leaves no cover later | Attack1, 2.5 s |
 | 3 | **Psychic Echo** | 1, 3 | Marks the path the player has walked in the last 3 s; that path erupts | The path glows for 1.5 s (the rule asks 0.61 s at its 0.75 m half-width) | Leave the glowing path and do not walk back along it | Damage, and burning ground on the path for 5 s that shrinks the room the player has used | Attack4, 2.5 s |
 | 4 | **Soul Anchors** | 1 | At the fight's start three anchors stand at the room's edge, each tied to the Psyker by a visible tether. **While any stands, the Psyker takes less damage: 75% less with every anchor standing, and that share of 75% for fewer (with three, 25 points for each one standing).** It is one "less" multiplier, so it never passes 75% however many anchors there are (see "How the reductions combine") | The tethers are visible from the first second | Break the anchors. Each has its own health and does not fight back | The Psyker takes 75% less damage with all three up: phase 1 takes about four times as long | Iddle clip while they are made (no attack) |
 | 5 | **Ascension** | 2 starts | It rises and hovers above the middle of the room. Three Psychic Conduits rise around the room. **While any conduit stands, it takes 50% less damage**: 50% with one conduit or with all of them, not 50% for each | FlyingUP, 1.125 s, and the conduits rising | Break the conduits | It stays up, diving and bombarding, for as long as any conduit stands | FlyingUP, Flying1/2 |
-| 6 | **Dive** | 2 | Flies across the room along a line and strikes everything on it, then hovers at the far end | The line marker, 4 m wide (radius 2 m); 0.97 s by the rule; proposed 1.5 s | Step off the line | Heavy hit | Attack7_Flying, 2.5 s (its `Hit` notify gives the landing) |
+| 6 | **Dive** | 2 | Flies across the room along a line and strikes everything on it, then hovers at the far end | The line marker, 4 m wide (radius 2 m); 0.97 s by the rule; proposed 1.5 s | Step off the line | Heavy hit | Attack7_Flying, 2.5 s (it carries no notify; its landing is timed from its measured strike, in P2) |
 | 7 | **Mind Rain** | 2 | Marks three circles of 2.5 m under the player's recent positions; each bursts | Each circle, 1.11 s by the rule; proposed 1.4 s | Keep moving; do not stop to break a conduit inside a circle | Damage; the conduits are where the player wants to stand still, so this forces a choice of when to break them | Flying2, 2.708 s |
 | 8 | **The Fall** | end of 2 | The last conduit breaks; it falls, lands and **takes 50% more damage for 6 seconds** | FlyingDN, then a ring at its feet showing the window | Be near it and spend everything | Nothing; this is the reward | FlyingDN, Gethit3 |
 | 9 | **Mirror Split** | 3, once, at 20% | It becomes three bodies, **each holding a third of its remaining health**, which jump to three points 22.5 m apart around the room and hold them. Each lashes at a player within reach; the three throw Hurled Ruin on one shared timer. After 20 seconds, or as soon as one body is left, the bodies still standing join into one, and their health is added back together | A ring marker at each landing point and a line from the Psyker to it, for the whole jump; each body has its own health bar | Choose a body, reach it and kill it, then the next, before they join | Blocks from across the room, and a full-strength finale (row 10). See "Mirror Split" below | Dodge, 1.208 s, then Jump, 2.042 s |
 | 10 | **Psychic Collapse** | 3, from the join | Its finale: a ring at its feet, cast as the bodies join and every 20 seconds after. **Its size and damage depend on how many bodies the player killed**: 6.5 m and lethal from full health with none killed, 5.0 m and two thirds of that damage with one killed | 2.0 s at 6.5 m, the ceiling; 1.83 s at 5.0 m, the rule | Walk out | Death from full health if no body was killed | Attack5, 3.0 s |
 
-Attack1 and Attack3 (2.5 s and 2.167 s) are left free in this table on purpose: the editor run decides which clip
-fits which attack, and two spare clips leave room to swap.
+Attack2 and Attack3 (2.0 s and 2.167 s) are left free. Hurled Ruin moved from Attack2 to Attack1 on 2026-12-04:
+Attack2 strikes 0.146 s in, before its block could be seen lifting, and Attack1 at 0.672 s. Attack3's three rules
+disagree, so it is not used.
 
 ## Mirror Split (rewritten 2026-12-04 to the owner's shape)
 
@@ -331,5 +332,5 @@ bodies do (Mind Lash, and Hurled Ruin on one shared timer); the landing points; 
 1. One editor run, in a window the coordinating session schedules: `tools/measure_animation_impact.py`-style probes
    of Attack1 to Attack7 for their striking frame and any root movement, and a look at each clip. It reads and writes
    nothing in the project.
-2. The clip column above is settled from it, and this proposal is revised.
+2. The clip column above is settled from it, and this proposal is revised. **Done 2026-12-04.**
 3. On the owner's answers, the design document's Demonic Cataclysm Boss text and a `docs/DECISIONS.md` entry (S0).

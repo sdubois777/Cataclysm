@@ -25,15 +25,15 @@
 #include "UObject/SoftObjectPath.h"
 
 // THE PSYKEREPIC PACK, not in git (`.gitignore`), in the main checkout only. Every path and clip name below was read
-// from the pack's folder on 2026-12-04; WHICH CLIP PLAYS WHICH ATTACK IS PROVISIONAL until the editor run reads each
-// clip's striking frame (`docs/Proposal_Psyker_Boss_Fight.md`, "What is NOT known yet").
+// from the pack's folder on 2026-12-04. WHICH CLIP PLAYS WHICH ATTACK WAS CHOSEN FROM THE MEASURED STRIKE TIMES
+// (`tools/measure_psyker_clips.py`, 2026-12-04), PROVISIONAL UNTIL THE OWNER HAS SEEN IT PLAY.
 const TCHAR* ACataclysmPsykerCharacter::PsykerName = TEXT("The Psyker");
 const TCHAR* ACataclysmPsykerCharacter::PsykerMeshPath = TEXT("/Game/PsykerEpic/Mesh/SK_PsykerEpic.SK_PsykerEpic");
 const TCHAR* ACataclysmPsykerCharacter::PsykerAnimationFolder = TEXT("/Game/PsykerEpic/Animations");
 const TCHAR* ACataclysmPsykerCharacter::PsykerIdleName = TEXT("Anim_PsykerEpic_Iddle1");
 const TCHAR* ACataclysmPsykerCharacter::PsykerWalkName = TEXT("Anim_PsykerEpic_Walking");
 const TCHAR* ACataclysmPsykerCharacter::MindLashClipName = TEXT("Anim_PsykerEpic_Attack6");
-const TCHAR* ACataclysmPsykerCharacter::HurledRuinClipName = TEXT("Anim_PsykerEpic_Attack2");
+const TCHAR* ACataclysmPsykerCharacter::HurledRuinClipName = TEXT("Anim_PsykerEpic_Attack1");
 const TCHAR* ACataclysmPsykerCharacter::PsychicEchoClipName = TEXT("Anim_PsykerEpic_Attack4");
 const TCHAR* ACataclysmPsykerCharacter::PhaseChangeClipName = TEXT("Anim_PsykerEpic_Gethit3");
 const TCHAR* ACataclysmPsykerCharacter::PsykerDeathClipName = TEXT("Anim_PsykerEpic_Dead1");
@@ -50,6 +50,9 @@ ACataclysmPsykerCharacter::ACataclysmPsykerCharacter()
 	// has already named. Its phases, its reach and its flinches are its own.
 	PhaseHealthFractions = {PsykerSecondPhaseHealthFraction, PsykerThirdPhaseHealthFraction};
 	MeleeReachCm = MindLashRadiusCm;
+
+	// ITS OWN BODY'S HEIGHT, from the mesh's measured bounds, in place of the Gatekeeper's.
+	GetCapsuleComponent()->InitCapsuleSize(PsykerCapsuleRadius, PsykerCapsuleHalfHeight);
 
 	// THREE HIT CLIPS AND NO DIRECTIONS in the pack, so front and left take one and back and right the other.
 	// Provisional, with every clip choice.
@@ -75,8 +78,26 @@ void ACataclysmPsykerCharacter::Tick(float DeltaSeconds)
 	}
 	SpanSoulAnchorTethers();
 
-	// ITS TARGET'S PATH, sampled while it has one.
+	// A CLIP THAT WAITS TO START, so its strike arrives as its wind-up ends; dropped if the wind-up was cancelled.
 	const ACataclysmEnemyController* Brain = Cast<ACataclysmEnemyController>(GetController());
+	if (PsykerPendingClip != INDEX_NONE)
+	{
+		const bool bStillWindingUp = Brain && Brain->WindingUpAbility == PsykerPendingClip;
+		const float Elapsed = static_cast<float>(World->GetTimeSeconds()) - PsykerWindUpBeganAtSeconds;
+		const bool bLash = PsykerPendingClip == MindLashAbility;
+		if (!bStillWindingUp)
+		{
+			PsykerPendingClip = INDEX_NONE;
+		}
+		else if (Elapsed + UE_KINDA_SMALL_NUMBER >= (bLash ? MindLashDelaySeconds() : HurledRuinDelaySeconds()))
+		{
+			PsykerPendingClip = INDEX_NONE;
+			PlayOneShotAtRate(bLash ? MindLashAnimation.Get() : HurledRuinAnimation.Get(),
+							  bLash ? MindLashPlayRate() : HurledRuinPlayRate());
+		}
+	}
+
+	// ITS TARGET'S PATH, sampled while it has one.
 	const AActor* Target = Brain ? Brain->CurrentTarget.Get() : nullptr;
 	const float Now = static_cast<float>(World->GetTimeSeconds());
 	if (Target && (LastPathSampleSeconds < 0.0f || Now - LastPathSampleSeconds >= PsychicEchoSampleSeconds))
@@ -164,6 +185,8 @@ int32 ACataclysmPsykerCharacter::RaiseSoulAnchors()
 		Anchor->SetRarityStep(0);
 		// IT PAYS NOTHING: it is a part of the boss's fight, not a creature of the floor.
 		Anchor->bDiesUnpaid = true;
+		// NOT SAVED, as a floor source a rule raises is not (`CataclysmSaveGather.cpp`): a reloaded Psyker raises its own.
+		Anchor->bRaisedByARule = true;
 		SoulAnchors.Add(Anchor);
 		++Raised;
 	}
@@ -288,22 +311,54 @@ TArray<FCataclysmEnemyAbility> ACataclysmPsykerCharacter::EnemyAbilities() const
 	return {Echo, Ruin, Lash};
 }
 
+float ACataclysmPsykerCharacter::MindLashPlayRate()
+{
+	return StrikeAlignedPlayRate(MindLashStrikeSeconds, MindLashWindUpSeconds, MinimumPlayRate, MaximumPlayRate);
+}
+
+float ACataclysmPsykerCharacter::MindLashDelaySeconds()
+{
+	return StrikeAlignedDelaySeconds(MindLashStrikeSeconds, MindLashWindUpSeconds, MinimumPlayRate, MaximumPlayRate);
+}
+
+float ACataclysmPsykerCharacter::HurledRuinPlayRate()
+{
+	return StrikeAlignedPlayRate(HurledRuinStrikeSeconds, HurledRuinWindUpSeconds, MinimumPlayRate, MaximumPlayRate);
+}
+
+float ACataclysmPsykerCharacter::HurledRuinDelaySeconds()
+{
+	return StrikeAlignedDelaySeconds(HurledRuinStrikeSeconds, HurledRuinWindUpSeconds, MinimumPlayRate,
+									 MaximumPlayRate);
+}
+
 void ACataclysmPsykerCharacter::BeginEnemyAbilityWindUp(int32 Index, AActor*)
 {
-	// EACH CLIP ACROSS ITS WIND-UP, ending as the attack lands. Provisional: the strike frame is not measured yet, so
-	// none is lined up the way Dread Cleave's is.
+	PsykerPendingClip = INDEX_NONE;
+	const UWorld* World = GetWorld();
+
 	switch (Index)
 	{
 	case PsychicEchoAbility:
+		// ONLY THE CAST: the eruption is timed by the echo itself, so the clip is not lined up to it.
 		MarkTheEcho();
 		PlayOneShot(PsychicEchoAnimation.Get(), PsychicEchoGlowSeconds);
 		return;
 	case HurledRuinAbility:
-		PlayOneShot(HurledRuinAnimation.Get(), HurledRuinWindUpSeconds);
-		return;
 	case MindLashAbility:
-		PlayOneShot(MindLashAnimation.Get(), MindLashWindUpSeconds);
+	{
+		// THE STRIKE AT THE END OF THE WIND-UP, as Dread Cleave's: the clip starts late where it strikes early.
+		const bool bLash = Index == MindLashAbility;
+		if (World && (bLash ? MindLashDelaySeconds() : HurledRuinDelaySeconds()) > 0.0f)
+		{
+			PsykerWindUpBeganAtSeconds = static_cast<float>(World->GetTimeSeconds());
+			PsykerPendingClip = Index;
+			return;
+		}
+		PlayOneShotAtRate(bLash ? MindLashAnimation.Get() : HurledRuinAnimation.Get(),
+						  bLash ? MindLashPlayRate() : HurledRuinPlayRate());
 		return;
+	}
 	default:
 		return;
 	}
@@ -448,7 +503,7 @@ void ACataclysmPsykerCharacter::EruptTheEcho()
 void ACataclysmPsykerCharacter::PlayPhaseChangeClip(float Seconds)
 {
 	const ACataclysmEnemyController* Brain = Cast<ACataclysmEnemyController>(GetController());
-	if (Brain && Brain->WindingUpAbility != INDEX_NONE)
+	if ((Brain && Brain->WindingUpAbility != INDEX_NONE) || PsykerPendingClip != INDEX_NONE)
 	{
 		return;
 	}

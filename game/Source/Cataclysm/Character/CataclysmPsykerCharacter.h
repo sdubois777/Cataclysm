@@ -34,8 +34,8 @@ class UAnimSequence;
  * Psyker is the boss in every one of those. It reads the Gatekeeper's archetype row (ruled 2026-12-04: "until there is
  * a reason for its own"), and none of the Gatekeeper's four attacks: `EnemyAbilities` is its own.
  *
- * WHICH CLIP PLAYS WHICH ATTACK IS PROVISIONAL until an editor run reads each clip's striking frame; the pairings
- * below are the proposal's, by length. The pack, `PsykerEpic`, is not in git and exists only in the main checkout.
+ * WHICH CLIP PLAYS WHICH ATTACK WAS CHOSEN FROM THE MEASURED STRIKE TIMES (2026-12-04), PROVISIONAL UNTIL THE OWNER
+ * HAS SEEN IT PLAY. The pack, `PsykerEpic`, is not in git and exists only in the main checkout.
  */
 UCLASS()
 class CATACLYSM_API ACataclysmPsykerCharacter : public ACataclysmGatekeeperCharacter
@@ -79,6 +79,17 @@ public:
 	static constexpr float PsykerThirdPhaseHealthFraction = 0.30f;
 
 	// ----------------------------------------------------------------------
+	// Its body, from the PsykerEpic mesh's measured bounds (`tools/measure_psyker_clips.py`, 2026-12-04)
+	// ----------------------------------------------------------------------
+
+	/** `SK_PsykerEpic` is 285.6 cm tall, so half of that. Ruled 2026-12-04, provisional until the owner has seen it. */
+	static constexpr float PsykerCapsuleHalfHeight = 142.8f;
+
+	/** About the mesh's half depth (68.4 cm): wide enough for the body, narrow enough to path. Its wings, 261 cm
+	 *  across, are drawn outside it and take no space. The coordinating session's judgement, 2026-12-04. */
+	static constexpr float PsykerCapsuleRadius = 70.0f;
+
+	// ----------------------------------------------------------------------
 	// Mind Lash: "Its ordinary attack: a 120 degree cone, 3 m out", warned by "The cone marker, 1.26 s (the rule at
 	// 3 m)".
 	// ----------------------------------------------------------------------
@@ -106,7 +117,7 @@ public:
 	static constexpr float HurledRuinRangeCm = 1400.0f;
 
 	/** Not at its own feet: the burst, its body and a margin, so it never throws into the ground it stands on. */
-	static constexpr float HurledRuinMinimumRangeCm = HurledRuinRadiusCm + GatekeeperCapsuleRadius + 100.0f;
+	static constexpr float HurledRuinMinimumRangeCm = HurledRuinRadiusCm + PsykerCapsuleRadius + 100.0f;
 
 	/** Judgement: the Succubus's quick cast flies at 12 m a second, and this is a slower, heavier thing seen lifting
 	 *  for a second first. */
@@ -237,6 +248,35 @@ public:
 	static const TCHAR* PhaseChangeClipName;
 	static const TCHAR* PsykerDeathClipName;
 
+	/**
+	 * WHEN EACH CLIP STRIKES, AT ITS AUTHORED SPEED, measured by `tools/measure_psyker_clips.py` on 2026-12-04 (the
+	 * three rules of `tools/measure_attack_impact.py`; the idle's control peaked at 10 cm/s against the attacks' 1,200
+	 * to 2,200). Recorded in `game/docs/enemy-source-assets.md`. Each clip is played so its strike arrives as the
+	 * attack lands, as Dread Cleave's is: started late where it strikes early, never slowed.
+	 *
+	 * Mind Lash, `Attack6` (1.625 s): peak speed and furthest reach agree at about 0.518 s.
+	 * Hurled Ruin, `Attack1` (2.5 s): peak speed and lowest point agree at about 0.672 s, the throw at the end of the
+	 * lift. NOT `Attack2`, the proposal's: its fastest motion is at 0.15 s, which no 1 s lift fits.
+	 */
+	static constexpr float MindLashStrikeSeconds = 0.518f;
+	static constexpr float MindLashClipSeconds = 1.625f;
+	static constexpr float HurledRuinStrikeSeconds = 0.672f;
+	static constexpr float HurledRuinClipSeconds = 2.5f;
+
+	static_assert(MindLashStrikeSeconds < MindLashClipSeconds && HurledRuinStrikeSeconds < HurledRuinClipSeconds,
+		"A clip's strike is inside the clip.");
+
+	/** The rate and the wait that put each strike at the end of its wind-up (`StrikeAlignedPlayRate` and
+	 *  `StrikeAlignedDelaySeconds`, the rule Dread Cleave and the Brute use). */
+	static float MindLashPlayRate();
+	static float MindLashDelaySeconds();
+	static float HurledRuinPlayRate();
+	static float HurledRuinDelaySeconds();
+
+	/** The attack whose clip waits to start, and when its wind-up began; `INDEX_NONE` when none waits. */
+	int32 PsykerPendingClip = INDEX_NONE;
+	float PsykerWindUpBeganAtSeconds = 0.0f;
+
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Cataclysm|Enemy")
 	TObjectPtr<UAnimSequence> MindLashAnimation;
 
@@ -248,9 +288,6 @@ public:
 
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Cataclysm|Enemy")
 	TObjectPtr<UAnimSequence> PhaseChangeAnimation;
-
-	/** PROVISIONAL: the Gatekeeper's 3.11 m body until the editor run reads the Psyker mesh's own bounds. */
-	static constexpr float PsykerCapsuleHalfHeight = GatekeeperCapsuleHalfHeight;
 
 private:
 	/** When the path was last sampled, in world seconds. */

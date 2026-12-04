@@ -18,9 +18,13 @@ Decisions made outside the Google Drive documents, newest first.
 `CataclysmBossClassFor`, `ClassToRestore`, `CataclysmBossIn`); `game/Source/Cataclysm/Save/CataclysmSaveApply.h` and
 `.cpp`; `game/Source/Cataclysm/Interface/CataclysmBossBar.h` and `.cpp` (new), `CataclysmHUD.h` and `.cpp`,
 `CataclysmCreaturePanel.h` and `.cpp`; the tests in `CataclysmPhaseChangeTests.cpp`, `CataclysmConeMarkerTests.cpp`,
-`CataclysmPsykerTests.cpp` and `CataclysmBossBarTests.cpp` (new) and `CataclysmGatekeeperTests.cpp`;
-`tools/tests/test_psyker_matches_the_design.py` (new), `test_gatekeeper_matches_the_model.py` and
-`test_enemy_abilities.py`; this file. No data and no workbook change.
+`CataclysmPsykerTests.cpp` and `CataclysmBossBarTests.cpp` (new), `CataclysmGatekeeperTests.cpp` and
+`CataclysmBossFloorTests.cpp`; `tools/tests/test_psyker_matches_the_design.py` (new),
+`test_gatekeeper_matches_the_model.py`, `test_enemy_abilities.py` and
+`test_hooks_no_headless_test_can_drive_still_call_their_jobs.py`; `tools/measure_psyker_clips.py` (new);
+`game/Config/DefaultGame.ini` (the PsykerEpic folders cooked); `game/docs/enemy-source-assets.md` (the Psyker's
+measurement); `docs/Proposal_Psyker_Boss_Fight.md` (its clip column and a correction); this file. No data and no
+workbook change.
 
 ### What it is
 
@@ -69,7 +73,7 @@ dungeon names the class to put back for the saved Gatekeeper on the Cataclysm Bo
 | Attack | From the proposal | Judgement |
 |---|---|---|
 | Mind Lash, its basic attack | 120 degree cone, 3 m; the cone marker, 1.26 s (the rule at 3 m); Attack6 | 100% of a hit, the basic slot's, as Dread Cleave's |
-| Hurled Ruin | bursts 1.5 m where it stops; no ground marker; stops on geometry; Attack2 | 14 m reach (Soulfall's); never inside 1.5 m + its body + 1 m; 12 m/s flat; a 1 s wind-up while the block is seen lifting; 8 s cooldown; 150% |
+| Hurled Ruin | bursts 1.5 m where it stops; no ground marker; stops on geometry; Attack1 (was Attack2) | 14 m reach (Soulfall's); never inside 1.5 m + its body + 1 m; 12 m/s flat; a 1 s wind-up while the block is seen lifting; 8 s cooldown; 150% |
 | Psychic Echo | the target's last 3 s of path; glows 1.5 s; burns 5 s; Attack4 | **1 m half-width, not the proposal's 0.75 m**: a marker narrower than 1 m is not drawn at all (`ACataclysmTelegraphMarker::SmallestUsefulRadiusCm`), and an undrawn telegraph breaks the rule that every telegraph is drawn. 150%; 10% a second burning; 12 s cooldown; lanes of at least 2 m; each enemy struck once |
 | Soul Anchors | three, tethered; 75% times the share standing, one multiplier | each holds 5% of the Psyker's maximum health; they rise 12 m from it, a third of the way round from each other |
 
@@ -88,11 +92,32 @@ ignores the anchors through such hits. Both sources are retaliation, paid for by
 anchors still cut that build's own skill damage. Overruling it means deleting one condition, the
 `!Hit.bCannotBeMitigated` in step 6a5.
 
-**Its anchors on a loaded floor.** A floor source is not saved, so a reloaded Psyker raises three new anchors. If any
-anchors are found standing when it raises them, it takes those instead of raising more. Judgement.
+**Its anchors on a loaded floor.** The anchors are marked as raised by a rule, so the save skips them as it skips
+every rule-raised creature it cannot place again (`CataclysmSaveGather.cpp`), and they never hold a floor uncleared. A
+reloaded Psyker raises three new anchors. If any anchors are found standing when it raises them, it takes those
+instead of raising more. Judgement. `Cataclysm.BossFloor.TheDemonicCataclysmsBossIsThePsykerAndALoadPutsItBackAsThePsyker`
+places the Psyker on a Demonic boss floor and puts a saved one back as the Psyker, with War's boss as its control.
 
-**Its clips are provisional** until the editor run reads each clip's striking frame. None is lined up to its strike the
-way Dread Cleave's is.
+**Its body and its clips, measured 2026-12-04** by `tools/measure_psyker_clips.py` in the main checkout; the figures
+are in `game/docs/enemy-source-assets.md`, "The Psyker". Every clip choice below was **chosen from the measured strike
+times, provisional until the owner has seen it play**, ruled by the coordinating session on 2026-12-04:
+
+- **Its capsule is 142.8 cm half height**, half the mesh's measured 285.6 cm, **and 70 cm radius**, a judgement about
+  the box's 68.4 cm half-depth. It was the Gatekeeper's 155.53 cm.
+- **Mind Lash plays Attack6, struck at 0.518 s**, and the clip starts 0.739 s into the 1.257 s wind-up at rate 1, so
+  its strike lands as the wind-up ends, the way Dread Cleave's is lined up.
+- **Hurled Ruin plays Attack1, struck at 0.672 s**, started 0.328 s into its 1.0 s wind-up. It was Attack2, which
+  strikes 0.146 s in, too early for a block to be seen lifting. Attack2 is now a spare.
+- **Psychic Echo keeps Attack4.** It is only the cast; the echo times its own eruption, so the clip is not lined up.
+- **Attack3 is not used**: its three rules disagree by 1.04 s.
+- The strike and clip times are constants in `CataclysmPsykerCharacter.h`, pinned to the measurement by
+  `tools/tests/test_psyker_matches_the_design.py`.
+
+**A CORRECTION TO `docs/Proposal_Psyker_Boss_Fight.md`: `Attack7_Flying` carries no `Hit` notify.** The proposal read
+one there and gave the Dive's landing to it. The run listed the notifies of all 42 clips in
+`/Game/PsykerEpic/Animations` and found none on any clip. By the three rules `Attack7_Flying` strikes as `Attack4` does,
+at 0.172 s, except that its lowest point is at 1.125 s rather than 1.000 s. P2 times the Dive from those figures. The
+proposal is corrected in this change.
 
 ### The cone marker
 
