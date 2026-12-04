@@ -6,6 +6,7 @@
 
 #include "AbilitySystem/CataclysmAbilitySystemComponent.h"
 #include "AbilitySystem/CataclysmAilments.h"
+#include "AbilitySystem/CataclysmAllResistanceAttributeSet.h"
 #include "AbilitySystem/CataclysmBoneGiants.h"
 #include "AbilitySystem/CataclysmClassResourceAttributeSet.h"
 #include "AbilitySystem/CataclysmCombatAttributeSet.h"
@@ -813,6 +814,296 @@ bool FCataclysmRemainsPlaguePitTest::RunTest(const FString&)
 	TestEqual(TEXT("control set-up: remains_detonation_hit carrying nought was heard"),
 			  Player.System->OwnStacksHeld(DetonationsHeard), 1);
 	TestFalse(TEXT("CONTROL: pinned at nought, remains_detonation_hit carrying nought inflicts none"), bNoughtInflicts);
+	return true;
+}
+
+// ==========================================================================
+// Plague Pit passes an ailment that deals no damage as a plain application
+// ==========================================================================
+
+/**
+ * THE FOUR TESTS BELOW, the coordinating session's ruling of 2026-12-03: Plague Pit passes an ailment that deals no
+ * damage at a magnitude of one, a plain application, for the seconds its creature's had left. Until then it passed
+ * `UCataclysmAilments::NormalMagnitude`, which is 100, so a passed Cripple slowed by 80% for 37.5 times its seconds,
+ * a Weaken took 80%, a Shred stated 1000 and took the whole resistance, and Weaken, Madness and Shred ignored the
+ * seconds and ran their rows' durations times their magnitudes.
+ *
+ * THE REMAINS' RECORD IS WRITTEN BY HAND: one ailment with 2 seconds left, a figure no row's own duration is and no
+ * reading at a magnitude of 100 gives, so a reading of the row's duration or of the old magnitude cannot pass. That the
+ * record is taken from the creature at its death is `PlaguePitPassesTheAilmentsTheirCreatureDiedWith...`'s.
+ *
+ * TWO CONTROLS IN EACH. Without Plague Pit the enemy struck carries nothing (the pass is Plague Pit's). And the same
+ * ailment laid by hand at a magnitude of 100 for the same 2 seconds, on another creature, read the same way: so each
+ * reading is shown to tell a magnitude of one from a magnitude of 100.
+ */
+namespace CataclysmRemainsTest
+{
+	constexpr float PassedSecondsLeft = 2.0f;
+
+	/** What one ailment left on a creature: whether it carries it, what the running application stated (or -1), and the
+	 *  longest time left on anything granting it. */
+	struct FPassedReading
+	{
+		bool bCarries = false;
+		float Stated = -1.0f;
+		float Seconds = 0.0f;
+	};
+
+	FPassedReading PassedReadingOf(const AActor* Actor, const FCataclysmAilmentKind& Kind)
+	{
+		FPassedReading Reading;
+		const UAbilitySystemComponent* Its = UCataclysmTargeting::AbilitySystemOf(Actor);
+		const FGameplayTag Tag = FGameplayTag::RequestGameplayTag(FName(Kind.TagName), /*ErrorIfNotFound=*/false);
+		if (!Its || !Tag.IsValid())
+		{
+			return Reading;
+		}
+		Reading.bCarries = Its->HasMatchingGameplayTag(Tag);
+		const FGameplayEffectQuery Query = FGameplayEffectQuery::MakeQuery_MatchAnyOwningTags(FGameplayTagContainer(Tag));
+		for (const float Seconds : Its->GetActiveEffectsTimeRemaining(Query))
+		{
+			Reading.Seconds = FMath::Max(Reading.Seconds, Seconds);
+		}
+		for (const FActiveGameplayEffectHandle& Handle : Its->GetActiveEffects(Query))
+		{
+			if (const FActiveGameplayEffect* Active = Its->GetActiveGameplayEffect(Handle))
+			{
+				Reading.Stated = FMath::Max(Reading.Stated, Active->Spec.GetSetByCallerMagnitude(
+					FName(UCataclysmSkillEffects::StatedMagnitudeDataName), /*WarnIfNotFound=*/false, -1.0f));
+			}
+		}
+		return Reading;
+	}
+
+	/** The three creatures one Plague Pit test reads, and what the ailment left on each. */
+	struct FPlaguePitPass
+	{
+		ACataclysmEnemyCharacter* Passed = nullptr;
+		ACataclysmEnemyCharacter* Unheld = nullptr;
+		ACataclysmEnemyCharacter* AtAHundred = nullptr;
+		FPassedReading OnPassed;
+		FPassedReading OnUnheld;
+		FPassedReading OnAtAHundred;
+	};
+
+	/**
+	 * Remains holding `Kind` with `PassedSecondsLeft` detonated beside a fresh creature, with Mantle of Bone alone and
+	 * then with Plague Pit too; and the same ailment laid by hand at `NormalMagnitude` for the same seconds on a third.
+	 * `Prepare` runs on each of the three before anything touches it. False when the scene could not be built.
+	 */
+	bool PassThroughPlaguePit(FAutomationTestBase& Test, UWorld* World, FRemainsNecromancer& Player,
+							  const FCataclysmAilmentKind& Kind, const TFunctionRef<void(AActor*)> Prepare,
+							  FPlaguePitPass& Out)
+	{
+		ACataclysmEnemyCharacter* Dead = RemainsCreatureAt(World, FVector(-8 * M, 8 * M, 0));
+		if (!Test.TestNotNull(TEXT("set-up: a creature to leave remains"), Dead))
+		{
+			return false;
+		}
+		const auto Detonated = [&](const FVector& Where)
+		{
+			ACataclysmEnemyCharacter* Struck = RemainsCreatureAt(World, Where + FVector(1.5f * M, 0, 0));
+			ACataclysmRemainsMarker* Remains = UCataclysmRemains::LeaveFor(Player.Character, Dead, Where, true);
+			if (!Struck || !Remains)
+			{
+				return static_cast<ACataclysmEnemyCharacter*>(nullptr);
+			}
+			Prepare(Struck);
+			FCataclysmRemainsAilment Held;
+			Held.Ailment = Kind.Ailment;
+			Held.Tag = FGameplayTag::RequestGameplayTag(FName(Kind.TagName), /*ErrorIfNotFound=*/false);
+			Held.SecondsLeft = PassedSecondsLeft;
+			Remains->Ailments = {Held};
+			UCataclysmRemains::Detonate(Player.Character, Remains);
+			return Struck;
+		};
+
+		Player.Hold({{MantleOfBone, 2}});
+		Out.Unheld = Detonated(FVector(10 * M, 0, 0));
+		Player.Hold({{MantleOfBone, 2}, {PlaguePit, 1}});
+		Out.Passed = Detonated(FVector(10 * M, 10 * M, 0));
+		Out.AtAHundred = RemainsCreatureAt(World, FVector(-10 * M, -10 * M, 0));
+		if (!Test.TestNotNull(TEXT("set-up: the creature struck without Plague Pit"), Out.Unheld)
+			|| !Test.TestNotNull(TEXT("set-up: the creature struck with Plague Pit"), Out.Passed)
+			|| !Test.TestNotNull(TEXT("control set-up: a creature to lay it on at 100"), Out.AtAHundred))
+		{
+			return false;
+		}
+		Prepare(Out.AtAHundred);
+		UCataclysmAilments::Apply(Player.Character, Out.AtAHundred, Kind, UCataclysmAilments::NormalMagnitude,
+								  /*Skill=*/nullptr, NAME_None, PassedSecondsLeft);
+
+		Out.OnUnheld = PassedReadingOf(Out.Unheld, Kind);
+		Out.OnPassed = PassedReadingOf(Out.Passed, Kind);
+		Out.OnAtAHundred = PassedReadingOf(Out.AtAHundred, Kind);
+		Test.AddInfo(FString::Printf(TEXT("PLAGUE PIT, %s: passed carries %d stating %.2f for %.2f s; without Plague Pit "
+										  "carries %d; laid at 100 stating %.2f for %.2f s"),
+									 Kind.Ailment, Out.OnPassed.bCarries ? 1 : 0, Out.OnPassed.Stated,
+									 Out.OnPassed.Seconds, Out.OnUnheld.bCarries ? 1 : 0, Out.OnAtAHundred.Stated,
+									 Out.OnAtAHundred.Seconds));
+		Test.TestFalse(FString::Printf(TEXT("CONTROL: without Plague Pit the creature struck carries no %s"),
+									   Kind.Ailment), Out.OnUnheld.bCarries);
+		Test.TestTrue(FString::Printf(TEXT("with Plague Pit it carries the %s"), Kind.Ailment), Out.OnPassed.bCarries);
+		return true;
+	}
+
+	/** The kind named, its caster made, and a check that no increase lengthens what it lays. */
+	const FCataclysmAilmentKind* PlaguePitSetUp(FAutomationTestBase& Test, UWorld* World, FRemainsNecromancer& Player,
+												const TCHAR* Ailment)
+	{
+		const FCataclysmAilmentKind* Kind = UCataclysmAilments::KindNamed(Ailment);
+		if (!Test.TestNotNull(TEXT("set-up: the ailment"), Kind) || !Player.Make(Test, World))
+		{
+			return nullptr;
+		}
+		Player.Hold({{MantleOfBone, 2}, {PlaguePit, 1}});
+		Test.TestEqual(TEXT("set-up: the caster holds no increase to Cripple's and Weaken's duration"),
+					   Player.System->IncreasesForStat(FName(UCataclysmAilments::CrippleAndWeakenDurationStat),
+													   FGameplayTagContainer()),
+					   0.0f, 0.0001f);
+		return Kind;
+	}
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmRemainsPlaguePitCrippleTest,
+	"Cataclysm.Remains.PlaguePitPassesACrippleAtItsRowsThirtyForTheSecondsItHadLeft",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * A Cripple passed slows by its row's 30% for the 2 seconds it had left. At 100 it slows by the cap's 80%, and the
+ * rest of the 100 lengthens the 2 seconds by 100 / (80 / 30), 37.5 times.
+ */
+bool FCataclysmRemainsPlaguePitCrippleTest::RunTest(const FString&)
+{
+	using namespace CataclysmRemainsTest;
+
+	UWorld* World = MakeWorldThatHasBegunPlay();
+	ON_SCOPE_EXIT { World->DestroyWorld(false); };
+	FRemainsNecromancer Player;
+	const FCataclysmAilmentKind* Cripple = PlaguePitSetUp(*this, World, Player, TEXT("Cripple"));
+	FPlaguePitPass Pass;
+	if (!Cripple || !PassThroughPlaguePit(*this, World, Player, *Cripple, [](AActor*) {}, Pass))
+	{
+		return false;
+	}
+	TestEqual(TEXT("**the passed Cripple slows by its row's 30%**"), Pass.OnPassed.Stated, 30.0f, 0.01f);
+	TestEqual(TEXT("so the creature moves at 70%"), UCataclysmSkillEffects::CrippleMultiplierOn(Pass.Passed), 0.7f,
+			  0.001f);
+	TestEqual(TEXT("**for the 2 seconds it had left**"), Pass.OnPassed.Seconds, PassedSecondsLeft, 0.05f);
+	TestEqual(TEXT("CONTROL: laid at 100 it slows by the cap's 80%"), Pass.OnAtAHundred.Stated, 80.0f, 0.01f);
+	TestEqual(TEXT("CONTROL: so that creature moves at 20%"), UCataclysmSkillEffects::CrippleMultiplierOn(Pass.AtAHundred),
+			  0.2f, 0.001f);
+	TestEqual(TEXT("CONTROL: for 2 seconds x 37.5, 75"), Pass.OnAtAHundred.Seconds, 75.0f, 0.1f);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmRemainsPlaguePitWeakenTest,
+	"Cataclysm.Remains.PlaguePitPassesAWeakenAtItsRowsTwentyForTheSecondsItHadLeft",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * A Weaken passed takes its row's 20% of a creature's attack damage for the 2 seconds it had left: a creature whose
+ * attack damage is set to 100 reads 80. At 100 it takes the cap's 80% for 2 x 25 seconds. Until 2026-12-03 it also
+ * ignored the seconds and ran 5 x 25.
+ */
+bool FCataclysmRemainsPlaguePitWeakenTest::RunTest(const FString&)
+{
+	using namespace CataclysmRemainsTest;
+
+	UWorld* World = MakeWorldThatHasBegunPlay();
+	ON_SCOPE_EXIT { World->DestroyWorld(false); };
+	FRemainsNecromancer Player;
+	const FCataclysmAilmentKind* Weaken = PlaguePitSetUp(*this, World, Player, TEXT("Weaken"));
+	const FGameplayAttribute AttackDamage = UCataclysmCombatAttributeSet::GetAttackDamageAttribute();
+	const auto AHundredToHit = [&AttackDamage](AActor* Creature)
+	{
+		if (UAbilitySystemComponent* Its = UCataclysmTargeting::AbilitySystemOf(Creature))
+		{
+			Its->SetNumericAttributeBase(AttackDamage, 100.0f);
+		}
+	};
+	FPlaguePitPass Pass;
+	if (!Weaken || !PassThroughPlaguePit(*this, World, Player, *Weaken, AHundredToHit, Pass))
+	{
+		return false;
+	}
+	const auto HitsFor = [&AttackDamage](const AActor* Creature)
+	{
+		const UAbilitySystemComponent* Its = UCataclysmTargeting::AbilitySystemOf(Creature);
+		return Its ? Its->GetNumericAttribute(AttackDamage) : -1.0f;
+	};
+	TestEqual(TEXT("**the passed Weaken states its row's 20%**"), Pass.OnPassed.Stated, 20.0f, 0.01f);
+	TestEqual(TEXT("so an attack damage of 100 reads 80"), HitsFor(Pass.Passed), 80.0f, 0.01f);
+	TestEqual(TEXT("**for the 2 seconds it had left**"), Pass.OnPassed.Seconds, PassedSecondsLeft, 0.05f);
+	TestEqual(TEXT("CONTROL: laid at 100 it states the cap's 80%"), Pass.OnAtAHundred.Stated, 80.0f, 0.01f);
+	TestEqual(TEXT("CONTROL: so that creature's 100 reads 20"), HitsFor(Pass.AtAHundred), 20.0f, 0.01f);
+	TestEqual(TEXT("CONTROL: for 2 seconds x 25, 50"), Pass.OnAtAHundred.Seconds, 50.0f, 0.1f);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmRemainsPlaguePitMadnessTest,
+	"Cataclysm.Remains.PlaguePitPassesAMadnessForTheSecondsItHadLeft",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/** A Madness passed runs the 2 seconds it had left. At 100 it runs 2 x 100. Until 2026-12-03 it ran its row's 3 x 100. */
+bool FCataclysmRemainsPlaguePitMadnessTest::RunTest(const FString&)
+{
+	using namespace CataclysmRemainsTest;
+
+	UWorld* World = MakeWorldThatHasBegunPlay();
+	ON_SCOPE_EXIT { World->DestroyWorld(false); };
+	FRemainsNecromancer Player;
+	const FCataclysmAilmentKind* Madness = PlaguePitSetUp(*this, World, Player, TEXT("Madness"));
+	FPlaguePitPass Pass;
+	if (!Madness || !PassThroughPlaguePit(*this, World, Player, *Madness, [](AActor*) {}, Pass))
+	{
+		return false;
+	}
+	TestEqual(TEXT("**the passed Madness runs the 2 seconds it had left**"), Pass.OnPassed.Seconds, PassedSecondsLeft,
+			  0.05f);
+	TestEqual(TEXT("CONTROL: laid at 100 it runs 2 x 100"), Pass.OnAtAHundred.Seconds, 200.0f, 0.1f);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmRemainsPlaguePitShredTest,
+	"Cataclysm.Remains.PlaguePitPassesAShredAtItsRowsTenForTheSecondsItHadLeft",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * A Shred passed states its row's 10 and takes 10 of a resistance set to 40, for the 2 seconds it had left. At 100 it
+ * states 1000 and takes the whole 40. Until 2026-12-03 it also ignored the seconds and ran its row's 6.
+ */
+bool FCataclysmRemainsPlaguePitShredTest::RunTest(const FString&)
+{
+	using namespace CataclysmRemainsTest;
+
+	UWorld* World = MakeWorldThatHasBegunPlay();
+	ON_SCOPE_EXIT { World->DestroyWorld(false); };
+	FRemainsNecromancer Player;
+	const FCataclysmAilmentKind* Shred = PlaguePitSetUp(*this, World, Player, TEXT("Shred"));
+	const FGameplayAttribute Resistance = UCataclysmAllResistanceAttributeSet::GetAllResistanceAttribute();
+	const auto FortyResistance = [&Resistance](AActor* Creature)
+	{
+		if (UAbilitySystemComponent* Its = UCataclysmTargeting::AbilitySystemOf(Creature))
+		{
+			Its->SetNumericAttributeBase(Resistance, 40.0f);
+		}
+	};
+	FPlaguePitPass Pass;
+	if (!Shred || !PassThroughPlaguePit(*this, World, Player, *Shred, FortyResistance, Pass))
+	{
+		return false;
+	}
+	const auto ResistanceOf = [&Resistance](const AActor* Creature)
+	{
+		const UAbilitySystemComponent* Its = UCataclysmTargeting::AbilitySystemOf(Creature);
+		return Its ? Its->GetNumericAttribute(Resistance) : -1.0f;
+	};
+	TestEqual(TEXT("**the passed Shred states its row's 10**"), Pass.OnPassed.Stated, 10.0f, 0.01f);
+	TestEqual(TEXT("so a resistance of 40 reads 30"), ResistanceOf(Pass.Passed), 30.0f, 0.01f);
+	TestEqual(TEXT("**for the 2 seconds it had left**"), Pass.OnPassed.Seconds, PassedSecondsLeft, 0.05f);
+	TestEqual(TEXT("CONTROL: laid at 100 it states 1000"), Pass.OnAtAHundred.Stated, 1000.0f, 0.1f);
+	TestEqual(TEXT("CONTROL: and that creature's 40 reads 0"), ResistanceOf(Pass.AtAHundred), 0.0f, 0.01f);
 	return true;
 }
 
