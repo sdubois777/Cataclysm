@@ -816,7 +816,7 @@ bool FCataclysmSkillEnchantmentRollItemTest::RunTest(const FString& Parameters)
 		return FDrop::RollItem(Bases, Affixes, Rarities, Sockets, AffixTiers, WeaponSkills, Positives, Negatives, Slot,
 							   /*DifficultyTier=*/8, /*MagicFind=*/0.0f, Stream, OutItem, /*bChaoticTiers=*/false,
 							   /*EnchantmentEffectTable=*/nullptr, ECataclysmRarity::Legendary, ECataclysmRarity::Legendary,
-							   Held)
+							   /*RarityTier=*/0, Held)
 			&& OutItem.Enchantments.Num() == 1;
 	};
 

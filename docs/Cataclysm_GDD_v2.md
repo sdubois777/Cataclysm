@@ -4670,7 +4670,7 @@ Its timer follows its depth as an ordinary dungeon's does: a deeper Quest dungeo
 | Elite | Every floor ends with a boss fight. |
 | Siege | Deals 1% damage to city defenses and population per day while active. Increases in power by 2.5 points per day. Pauses city upgrades. Max 1 per city. A Quest dungeon does not roll a sub-type: its Cataclysm fixes it (below), and only War's are Sieges. A War Quest Siege does a quarter of this damage, its growth counts only the days it has stood on the city it stands on now, and a wave brings at most two (see World War). |
 | Volatile | Dungeon modifiers change every floor. |
-| Cow Level | Enemies drop ridiculous amounts of loot. Time to complete is doubled and cannot be reduced. |
+| Cow Level | Enemies drop twice the gear: every kill's rolled gear drops are rolled twice. Gear and gems roll rarity at the next difficulty tier's rates, and at the last tier at its own. Time to complete is doubled and cannot be reduced. |
 
 Each Cataclysm's Quest dungeons are one sub-type, not rolled: War, Siege; Death (Dead Rising), Horde; Demonic (Hell on Earth), Elite; Pestilence, Timed; Famine, Sacrificial; Chaos, Volatile; Celestial (Heaven's Wrath), Ascendant; Void (The Void), Hollow. Ascendant and Hollow are new sub-types, and an ordinary dungeon never rolls either. The Hollow's rule is under The Void. The Ascendant's rule is under Heaven's Wrath. The simulation stands in for it with one more average modifier a floor, down to four; it does not model the Edicts, their strength, the Core or the Edict left on a city. The owner, 2026-10-16, verbatim: "Oh I should be more clear. War quest dungeons WILL be sieges. Each cataclysm's quest dungeons will be one specific type." and "We probably need to come up with two more sub types. Also, I really thought you would have picked horde for dead rising... as the whole undead zombie swarm thing kinda makes sense there. I assumed hell on earth would be Elite." and "I kinda like Ascendant more. Any argument against?"
 
@@ -6157,7 +6157,7 @@ A Cataclysm dungeon cannot be a Cow Level or a Siege; for that kind the excluded
 
 
 
-**A Cow Level is the rarest at 7 in 100**, which is what “ridiculous amounts of loot” is paid for with. It was 4 in 100 while a third of dungeons were plain.
+**A Cow Level is the rarest at 7 in 100**, which is what its loot (twice the gear, at the next difficulty tier's rarity) is paid for with. It was 4 in 100 while a third of dungeons were plain.
 
 
 

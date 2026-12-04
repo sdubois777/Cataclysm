@@ -131,6 +131,119 @@ that shares two of its three tags.
 
 ---
 
+## 2026-12-04 — A Cow Level's gear and gems roll rarity at the next difficulty tier's chances, and a kill there takes its rolled gear twice
+
+**Affects:** `game/Source/Cataclysm/Items/CataclysmDropRoll.h` and `.cpp` (`RarityTierFor`, `GearRollsFor`,
+`CowLevelGearRolls`, and `RollItem`'s new `RarityTier` argument); `game/Source/Cataclysm/Items/CataclysmDroppedItem.h`
+and `.cpp` (`SpawnDropsFor`'s `RolledGearTimes` and `RarityTierGiven`, `SpawnGemsFor`'s `RarityTierGiven`);
+`game/Source/Cataclysm/Player/CataclysmGameMode.h` and `.cpp` (`GearRarityTierIn`/`For`, `GearRollsIn`/`For`);
+`game/Source/Cataclysm/Character/CataclysmEnemyCharacter.cpp` (the kill site);
+`game/Source/Cataclysm/Tests/CataclysmCowLevelDropsTests.cpp` (five new tests); `docs/Cataclysm_GDD_v2.md` (the
+sub-type table's Cow Level row and the sentence on its spawn weight); this file. No data and no workbook change.
+
+### What was wrong
+
+The design's sub-type table said a Cow Level's "Enemies drop ridiculous amounts of loot", and nothing was built for it.
+No loot code read the sub-type: a Cow Level kill dropped exactly what the same kill dropped in any other dungeon. The
+only Cow Level rules in the code were its doubled walk, its spawn weight of 7 and its Enemy Score weight of 0.1.
+
+### The ruling
+
+The project owner, 2026-12-04, verbatim: "cow levels should drop gear from a rarity or two higher than what your
+current tier drops. Maybe give them the drop rates from the next tier up so that way there's a benefit to run them.
+Right now all of my gear is masterful, which makes loot boring for the time being. That would actually provide a reason
+to run the cow levels". The doubled, unreducible walk is "fine" and stays.
+
+To two questions the same day, verbatim:
+
+- "Yes, 2x item drops (Recommended)", of the option "Every Cow Level kill rolls its gear drops twice (twice as many
+  items), on top of the next tier's rarity chances. 2x is my judgement, to be tuned in play."
+- "Gems too", of the option "Gems dropped in a Cow Level also roll at the next tier's chances."
+
+### What it does
+
+**Rarity.** `RarityTierFor(Tier, SubType)` is the tier plus one on a Cow Level, at most 8, and the tier itself on every
+other sub-type.
+- The drop spawner asks it of the world (`ACataclysmGameMode::GearRarityTierIn`) and rolls each gear item's rarity
+  (`RollItem`) and each gem's rarity (`SpawnGemsFor`) at that tier's chances.
+- Those chances include its cap (`HighestDroppableRarity`), its above-the-reach penalty and its ordinary fall. Magic
+  find is added as before.
+
+**What stays on the tier being played.** Only the rarity moves. These stay:
+- `TierAtDrop`;
+- the affix tier cap, and chaotic affix tiers;
+- materials, upgrade stones and gold;
+- how many gems drop;
+- Enemy Score and the power-gap loot factor.
+
+The gear level, residue, affix count and enchantment count follow the rarity, as they do for every drop.
+
+**Quantity.** `CowLevelGearRolls = 2`. The kill site (`ACataclysmEnemyCharacter`) asks `GearRollsIn` and passes it to
+`SpawnDropsFor`, which multiplies a ROLLED gear count: one count draw, so the same kill in an ordinary dungeon draws the
+same count, and each item after it is rolled on its own.
+
+Not doubled:
+- materials, gold and the gem count;
+- a placed boss's guaranteed items, the Cataclysm Boss's piece and the empire tree's extra items, each of which is a
+  given count;
+- floor rewards, which do not pass through the kill site.
+
+**The random stream.** In every other dungeon the multiplier is 1 and asking draws nothing, so every seeded drop is
+where it was. In a Cow Level the extra items draw after the count, so what rolls after them comes from later in the
+stream.
+
+**What the tests do not reach.** A test world has no authority game mode, so no test reaches the two lookups in a real
+kill: `GearRarityTierIn` at the drop spawner and `GearRollsIn` at the kill site. `ACowLevelDungeonGameModeAnswersTheNextTierAndTwice`
+tests the decision those lookups make, from a spawned dungeon game mode, and `ACowLevelKillDropsTwiceTheGearAtTheNextTiersRarity`
+tests what the spawner does with their answers. It is the split `DifficultyTierIn` and `DropsAreChaoticIn` already
+make, and the coordinating session accepted the gap on that precedent on 2026-12-04.
+
+### Judgements, by the coordinating session on 2026-12-04
+
+- **At tier 8 there is no next tier.** A Cow Level there rolls tier 8's own rarity, the clamp
+  `CataclysmBossPieceRarity` uses for "the next tier's" at the last tier. So a tier 8 Cow Level gives no rarity gain;
+  it still takes its gear twice.
+- **A placed boss's guaranteed items keep their named rarities**, the tier's best and one rung below (#3047). They are
+  rulings about rarities, not drop rates, and moving them would hand a Cow Level boss the next tier's best. The High
+  Roller's extra Legendary-or-better item reads the rates, so it takes the next tier's chances.
+- **The wording.** The GDD row "Enemies drop ridiculous amounts of loot" is reworded to the numbers: "Enemies drop
+  twice the gear: every kill's rolled gear drops are rolled twice. Gear and gems roll rarity at the next difficulty
+  tier's rates, and at the last tier at its own." The sentence on its spawn weight, which said 7 in 100 is what
+  "ridiculous amounts of loot" is paid for with, now names the same loot.
+
+No genre research was needed: this applies an existing per-tier table at a different tier and multiplies an existing
+count, and adopts no new formula. The 2 is the owner's choice of a labelled judgement, to be tuned in play.
+
+### Evidence
+
+Unreal, measured on this branch with `python tools/unreal_build.py tests`. The two narrow runs check out the tests
+commit and the rule commit. Two corrections to the test file were found by these runs and made on the branch
+(`32e91ce0f`: it included a header that does not exist; `88ff6b373`: the live kill test gave all twenty kills one
+random stream, so the Cow Level's extra items moved every later kill's counts and the two arms could not be compared).
+Each narrow run therefore ran on a local commit, never pushed, holding the commit it stands for plus those two
+corrections, and the same diff on each.
+
+| Run | Commit (stands for) | What it printed |
+|---|---|---|
+| Cow Level tests, rule answering as an ordinary dungeon | `363a87334` (`96b08bb9b`) | `5 tests performed, 0 succeeded, 5 failed`, all five named, each only on its Cow Level lines: `RarityTierFor` at tiers 1 to 7, `GearRollsFor`'s Cow Level line, the Cow Level arm's Everyday, Superb and Masterful counts, "twice" (2003 against 4006) and both "above tier 3's cap" lines, and the game mode's three Cow Level lines. Every control passed; materials 967 = 967. `Test saves: 0 written and deleted, 0 left behind` |
+| Cow Level tests, with the rule | `2c5936dcc` (`6de732fa7`) | `5 tests performed, 5 succeeded, 0 failed`; `0 written and deleted, 0 left behind` |
+| Whole suite | `88ff6b373` (the branch before development's `ad2175131` was merged) | `6497 tests performed, 6497 succeeded, 0 failed. 67 skipped part of what they check`; `Test saves: 948 written and deleted, 0 left behind` |
+
+What the run with the rule printed:
+- Tier 3 kills, Cow Level against ordinary: gear 4006 against 2003, materials 967 against 967. The rarest gear and
+  the rarest gem are Ascendant against Mythical, which is tier 3's cap.
+- 20,000 items: the Cow Level's rarity counts, 8539 5431 3578 2360 84 6 2 0, against tier 4's expected 8451 5509 3591
+  2341. The ordinary control's, 9846 5318 3043 1733 54 6 0 0, against tier 3's expected 9822 5441 3014 1669.
+- The live kill test took 3.6 s, and the five tests together 6.0 s.
+
+The log held no "Package is unloadable" line after any run, and every checkout had all 142 LFS files.
+
+Python, after the merge, at `d8de6289e`: `python -u -m pytest --junit-xml=...` printed
+`10752 passed, 10 skipped in 1419.07s`, and the JUnit file agrees: 10762 tests, 0 failures, 0 errors, 10 skipped.
+`ruff check .` printed `All checks passed!`.
+
+---
+
 ## 2026-12-04 — Rapid Descent is a share of the walk, -2.5% a point compounded, as the other Explorer speed nodes are
 
 **Affects:**

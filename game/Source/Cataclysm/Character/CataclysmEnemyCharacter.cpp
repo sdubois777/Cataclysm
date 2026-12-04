@@ -48,6 +48,7 @@
 #include "Dungeon/CataclysmDungeonModifierEffects.h"
 #include "Dungeon/CataclysmEnemyScore.h"
 #include "Items/CataclysmDropRoll.h"
+#include "Player/CataclysmGameMode.h"
 #include "Items/CataclysmDroppedItem.h"
 #include "Player/CataclysmPlayerState.h"
 #include "GameFramework/PlayerController.h"
@@ -395,7 +396,11 @@ void ACataclysmEnemyCharacter::HandleDeath()
 				Stream, /*bMarked=*/bRaisedByARule, /*bInfested=*/false, RandomGearDropsGiven(),
 				/*MaterialCountGiven=*/-1, TreeDrops.LowTierMaterialExtraChance, ECataclysmRarity::Everyday,
 				CityRewards.MaterialsMore * TreeDrops.MaterialsMultiplier, /*bTheCataclysmBossesPiece=*/false,
-				/*GearMore=*/AbominationGearMore); // A lair's Cursed Abomination pays more gear (L6). Issue #51 slice B5.
+				/*GearMore=*/AbominationGearMore, // A lair's Cursed Abomination pays more gear (L6). Issue #51 slice B5.
+				ECataclysmRarity::Cataclysmic, /*bAPlacedBossesGuaranteedItem=*/false,
+				// TWICE THE ROLLED GEAR ON A COW LEVEL, once elsewhere: the owner's choice of 2026-12-04. Asking draws
+				// nothing, so a kill anywhere else is as it was.
+				/*RolledGearTimes=*/ACataclysmGameMode::GearRollsIn(World));
 			DropWhatItWore(World, GetActorLocation(), Stream);
 
 			// AND ITS GOLD, LAST, so the piles draw on the stream after every item and leave each item as it was. The
