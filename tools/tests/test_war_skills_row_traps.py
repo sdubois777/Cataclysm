@@ -28,6 +28,7 @@ sys.path.insert(0, str(REPO_ROOT / "sim"))
 import generate_datatables as gen  # noqa: E402
 import reapply_war_skills_workbook as war  # noqa: E402
 import reapply_saboteur_rework_workbook as saboteur  # noqa: E402
+import skill_damage  # noqa: E402
 from cataclysm_sim import enemy_abilities  # noqa: E402
 
 WHERE = "Weapon Skills row (War W8)"
@@ -183,11 +184,16 @@ def test_the_cpp_reader_reads_and_refuses_the_three_keys():
 def test_the_generated_rows_and_the_unreal_tests_state_the_five_cells():
     rows = generated_rows()
     source = UNREAL_TESTS.read_text(encoding="utf-8")
+    own_damage = {name: figure.damage for slot in skill_damage.BATCH_SLOTS
+                  for name, figure in skill_damage.figures(skill_damage.csv_rows(), slot).items()}
+    assert {"Impaler", "Gut Wire"} <= set(own_damage), "the two Heavy traps are no longer rows the method sets"
     for row_name, skill, shape, cell, constant, _place, _needs in ROWS:
         row = rows[row_name]
         assert (row["SkillName"], row["Shape"], row["ShapeParams"]) == (skill, shape, cell), row_name
-        # "HEAVY DAMAGE" IS THE SLOT'S DAMAGE CELL, as every War row's is.
-        assert float(row["DamagePercent"]) == -1.0, row_name
+        # A HEAVY TRAP STATES ITS OWN DAMAGE since the per-skill damage ruling of 2026-12-03 (`tools/skill_damage.py`),
+        # which gives every Heavy strike and projectile its own figure; until then "Heavy damage" was the slot's cell,
+        # as every War row's was. A trap of a slot the method does not set yet still states none.
+        assert float(row["DamagePercent"]) == float(own_damage.get(skill, -1.0)), row_name
         stated = re.search(rf'{constant}\s*=\s*TEXT\(((?:\s*"[^"]*")+)\s*\)', source)
         assert stated, f"{constant} was not found in {UNREAL_TESTS.name}"
         joined = "".join(re.findall(r'"([^"]*)"', stated.group(1)))

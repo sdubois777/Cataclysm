@@ -73,10 +73,11 @@ def test_the_six_ruled_cooldowns_are_kept_and_differ_from_the_method():
 
 
 @pytest.mark.parametrize(("name", "rule", "mana", "cooldown"), [
-    # Worked by hand in the decisions entry. DAMAGE: 0.05 x V and V / 200.
-    ("Quench", "damage", 14, 1.4),            # 250% x 1.125 (3 m, 90 degrees) = 281.25
-    ("Siege Bolt", "damage", 19, 1.9),        # 250% x 1.5 (1.2 m) = 375
-    ("Marrow Lance", "damage", 38, 3.8),      # Pierce=99 counted 4 times: 250% x 1.5 x 2 = 750
+    # Worked by hand in the decisions entries. DAMAGE: 0.05 x V and V / 200. A HEAVY STRIKE OR PROJECTILE is priced
+    # from its budget since the per-skill damage ruling (ruled Q3): V = 250% x (S / 1.125) ** 0.5 x K x 1.3067.
+    ("Quench", "damage", 16, 1.6),            # S 1.125 (3 m, 90 degrees): 250 x 1 x 1.3067 = 326.7
+    ("Siege Bolt", "damage", 19, 1.9),        # S 1.5 (Pierce=2): 250 x 1.1547 x 1.3067 = 377.2
+    ("Marrow Lance", "damage", 27, 2.7),      # S 3 (Pierce=99 counted 4 times): 250 x 1.633 x 1.3067 = 533.5
     # MOVEMENT: 8 + 0.05 x V, and 2 + Range / 5.
     ("Grapple", "movement", 16, 4.8),         # 8 + 7.5 = 15.5, halves up
     ("Vanishing Trap", "movement", 13, 4.4),  # the slot's 100%
@@ -94,17 +95,18 @@ def test_the_six_ruled_cooldowns_are_kept_and_differ_from_the_method():
     ("Pandemic", "ultimate", 300, 40.0),      # mana held at the 40 s share
     ("Fortress", "ultimate", 150, 20.0),      # no damage of its own: the slot's reference
     # A spin swings at the press and each 0.5 s after: 7 swings in 3 s (`RepeatsInTheSpin`, plus the press).
-    ("Pyroclasm", "ultimate", 284, 37.9),     # 57.14% x 7 x 2 (3.5 m) + 300% x 2 + its ground, V 1,514
+    # Its ground counts at half its 8 s since the per-skill damage ruling (ruled Q4): V 1,457, where it was 1,514.
+    ("Pyroclasm", "ultimate", 273, 36.4),     # 57.14% x 7 x 2 (3.5 m) + 300% x 2 + half its ground
     ("Annihilator", "ultimate", 262, 35.0),
     ("Bladestorm", "ultimate", 112, 15.0),
     # THE ROWS SIX UNREAL TESTS READ AS THEIR EXPECTED FIGURE, pinned here as literals so a wrong figure in the row is
     # caught (the coordinating session, 2026-12-03): the skill gadget and Tyrant ten-piece tests hold the Demonic Whip,
     # and the Corrupted Stalker test the Demonic Greataxe, whose Ultimate, Pyroclasm, is above.
-    ("Searing Lash", "damage", 14, 1.4),
+    ("Searing Lash", "damage", 16, 1.6),      # Heavy, S 1.125: as Quench
     ("The Gathering", "ultimate", 205, 27.3),
-    ("Molten Cleave", "damage", 42, 4.2),
-    ("Emberhurl", "damage", 34, 3.4),         # Pierce=99 counted 4 times, and its ground
-    ("Infernal Plunge", "movement", 28, 4.0),
+    ("Molten Cleave", "damage", 18, 1.8),     # Heavy, S 1.333 (4 m, 120 degrees): its budget, 355.6, with no ground term
+    ("Emberhurl", "damage", 28, 2.8),         # Special: Pierce=99 counted 4 times, and half its ground, V 562.5
+    ("Infernal Plunge", "movement", 23, 4.0),  # 8 + 0.05 x 300, half its ground
     # TRAPS: the War session's figures.
     ("Proximity Mine", "trap", 8, 0.5),
     ("Gut Wire", "trap", 6, 0.5),
