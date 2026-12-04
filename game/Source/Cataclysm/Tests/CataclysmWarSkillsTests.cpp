@@ -6998,4 +6998,109 @@ bool FCataclysmWarSkillsWhirlwindOfSteelTest::RunTest(const FString&)
 	return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmWarSkillsSnareLineWidenedTest,
+	"Cataclysm.WarSkills.SnareLineWidenedDragsEveryEnemyWithinItsReach",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * "Your Snare Line seizes every enemy within 4 meters, all 360 degrees round it, and drags them all to the trap" (issue
+ * #2882, PR 1): the layout of `SnareLineDragsTheEnemyThatSetItOffToTheTrapAndHoldsItThere`, the enemy that sets it off
+ * 2.5 m east of the trap and a farther one 3 m west, with Snare Line's own tags from `game/Data/WeaponSkills.csv`.
+ * Granted `strike_arc_at_least_degrees` 360 requiring the row's three tags, as the row's effect states it (that the real
+ * row grants it is `Cataclysm.SkillEnchantmentRows.TheSnareLineRowWidensSnareLineToEveryEnemyAndNoOtherSkill`), both
+ * enemies are pinned, hurt and dragged at least a metre toward the trap. THE CONTROL, the same layout in its own world
+ * with the line granted to another War Special's tags instead: the farther enemy is not moved, pinned or hurt.
+ */
+bool FCataclysmWarSkillsSnareLineWidenedTest::RunTest(const FString&)
+{
+	using namespace CataclysmWarSkillsTest;
+
+	struct FOutcome
+	{
+		bool bMade = false;
+		float TriggeringFrom = 0.0f, TriggeringTo = 0.0f, FartherFrom = 0.0f, FartherTo = 0.0f;
+		bool bTriggeringPinned = false, bFartherPinned = false;
+		float TriggeringLost = 0.0f, FartherLost = 0.0f;
+	};
+	const auto Trigger = [](const TCHAR* GrantedTo) -> FOutcome
+	{
+		FOutcome Out;
+		UWorld* World = MakeWorldThatHasBegunPlay();
+		if (!World)
+		{
+			return Out;
+		}
+		ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+		FWarSkillsRowTrapper Player(World, FVector::ZeroVector);
+		if (!Player.IsUsable())
+		{
+			return Out;
+		}
+		FCataclysmStatModifier Widened;
+		Widened.Bucket = ECataclysmStatBucket::Flat;
+		Widened.Source = ECataclysmModifierSource::Enchantment;
+		Widened.Value = 360.0f;
+		Widened.RequiredTags = UCataclysmSkillShapes::TagsFromCell(GrantedTo);
+		TMap<FName, FCataclysmStatInputs> Inputs;
+		FCataclysmStatInputs& Line = Inputs.FindOrAdd(FName(UCataclysmStrikeSkill::StrikeArcAtLeastDegreesStat));
+		Line.Base = 0.0f;
+		Line.Modifiers = {Widened};
+		Player.System->SetStatInputs(MoveTemp(Inputs));
+
+		FCataclysmWeaponSkill Snare = WarSkillsTrapRow(SnareLineCell, ECataclysmSkillShape::Strike,
+													   ECataclysmAbilitySlot::Special, TEXT("Snare Line"));
+		Snare.Tags = UCataclysmSkillShapes::TagsFromCell(
+			TEXT("Item.Weapon.Whip, Element.War, Type.Trap, Keyword.CC, Keyword.DoT.Bleed, Slot.Special"));
+		ACataclysmMinion* Trap = ACataclysmMinion::PlaceRowTrap(Player.Character, Snare, Player.East(10.0f));
+		ACataclysmEnemyCharacter* Triggering = WarSkillsMonsterAt(World, Player.East(12.5f), NAME_None);
+		ACataclysmEnemyCharacter* Farther = WarSkillsMonsterAt(World, Player.East(7.0f), NAME_None);
+		if (!Trap || !Triggering || !Farther)
+		{
+			return Out;
+		}
+		const FVector TrapPlace = Trap->GetActorLocation();
+		Out.TriggeringFrom = FVector::Dist2D(Triggering->GetActorLocation(), TrapPlace);
+		Out.FartherFrom = FVector::Dist2D(Farther->GetActorLocation(), TrapPlace);
+		Trap->BeginSkillTrapArming(0.0f);
+		if (!Trap->StepSkillTrap())
+		{
+			return Out;
+		}
+		Out.bMade = true;
+		Out.TriggeringTo = FVector::Dist2D(Triggering->GetActorLocation(), TrapPlace);
+		Out.FartherTo = FVector::Dist2D(Farther->GetActorLocation(), TrapPlace);
+		Out.bTriggeringPinned = UCataclysmSkillEffects::IsPinned(Triggering);
+		Out.bFartherPinned = UCataclysmSkillEffects::IsPinned(Farther);
+		Out.TriggeringLost = WarSkillsHealthLost(Triggering);
+		Out.FartherLost = WarSkillsHealthLost(Farther);
+		return Out;
+	};
+
+	const FOutcome Widened = Trigger(TEXT("Item.Weapon.Whip, Element.War, Slot.Special"));
+	const FOutcome Control = Trigger(TEXT("Item.Weapon.2HCrossbow, Element.War, Slot.Special"));
+	if (!TestTrue(TEXT("set-up: both traps were placed and set off"), Widened.bMade && Control.bMade))
+	{
+		return false;
+	}
+	AddInfo(FString::Printf(TEXT("WIDENED: the one that set it off %.0f -> %.0f cm from the trap, the farther %.0f -> "
+								 "%.0f cm; CONTROL: %.0f -> %.0f and %.0f -> %.0f"),
+							Widened.TriggeringFrom, Widened.TriggeringTo, Widened.FartherFrom, Widened.FartherTo,
+							Control.TriggeringFrom, Control.TriggeringTo, Control.FartherFrom, Control.FartherTo));
+	TestTrue(TEXT("set-up: both enemies start inside the trap's 4 m"),
+			 Widened.TriggeringFrom < 4.0f * WarSkillsMetre && Widened.FartherFrom < 4.0f * WarSkillsMetre);
+
+	TestTrue(TEXT("widened: the one that set it off is pinned"), Widened.bTriggeringPinned);
+	TestTrue(TEXT("widened: and so is the farther one"), Widened.bFartherPinned);
+	TestTrue(TEXT("widened: both are hurt"), Widened.TriggeringLost > 0.0f && Widened.FartherLost > 0.0f);
+	TestTrue(TEXT("widened: the one that set it off is dragged a metre or more toward the trap"),
+			 Widened.TriggeringFrom - Widened.TriggeringTo >= WarSkillsMetre);
+	TestTrue(TEXT("widened: and so is the farther one"), Widened.FartherFrom - Widened.FartherTo >= WarSkillsMetre);
+
+	TestTrue(TEXT("CONTROL: the one that set it off is still seized"), Control.bTriggeringPinned);
+	TestFalse(TEXT("CONTROL: the farther one is not pinned"), Control.bFartherPinned);
+	TestEqual(TEXT("CONTROL: is not moved"), Control.FartherTo, Control.FartherFrom, 1.0f);
+	TestEqual(TEXT("CONTROL: and is not hurt"), Control.FartherLost, 0.0f, 0.01f);
+	return true;
+}
+
 #endif // WITH_AUTOMATION_TESTS
