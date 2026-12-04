@@ -1201,8 +1201,12 @@ ECataclysmForgeResult UCataclysmForgeCraft::DoEnchantmentWork(const UObject* Wor
 			if (Plan.bImprint)
 			{
 				FRandomStream AfterTheDraw;
+				// THE CRAFTER'S HELD WEAPONS, which an imprint on a ring favours as a dropped ring favours the player's
+				// (issue #2882; the coordinating session's judgement of 2026-12-04, that the forge follows the drop's rule).
+				const TArray<FCataclysmWeaponCarrying> CrafterWeapons =
+					UCataclysmDropSpawner::HeldWeaponsOf(CharacterIn(WorldContext));
 				bDrawn = UCataclysmForge::DrawImprint(Before, BaseTable, Positives, Negatives, Run.WalkSeedMask, Run.Day(),
-													  Done.Drawn, AfterTheDraw);
+													  Done.Drawn, AfterTheDraw, &CrafterWeapons);
 				if (bDrawn && bCritical)
 				{
 					Done.Drawn = UCataclysmForge::LuckyRolls(Done.Drawn, /*bPositiveToo=*/true, CriticalStream);
