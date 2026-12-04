@@ -122,7 +122,7 @@ bool FCataclysmPhaseChangeLastsTwoSecondsAndThenEnds::RunTest(const FString&)
 	}
 	ON_SCOPE_EXIT { TearDown(World); };
 
-	ACataclysmEnemyCharacter* Boss = SpawnOn(World, ECataclysmTeam::Enemies, FVector::ZeroVector, 1000.0f);
+	ACataclysmEnemyCharacter* Boss = SpawnOn(World, ECataclysmTeam::Monsters, FVector::ZeroVector, 1000.0f);
 	if (!Boss)
 	{
 		AddError(TEXT("could not spawn a creature to give phases to"));
@@ -140,7 +140,7 @@ bool FCataclysmPhaseChangeLastsTwoSecondsAndThenEnds::RunTest(const FString&)
 	TestEqual(TEXT("and takes a tenth of a blow, the design's 90% reduced damage"),
 		Boss->DamageTakenShareFromItsOwnMechanics(), 0.1f);
 	TestEqual(TEXT("and the change lasts the design's 2 seconds"),
-		Boss->PhaseChangeEndsAtSeconds - World->GetTimeSeconds(), 2.0f, 0.001f);
+		static_cast<float>(Boss->PhaseChangeEndsAtSeconds - World->GetTimeSeconds()), 2.0f, 0.001f);
 
 	AdvanceWorldClock(World, 1.9);
 	TestTrue(TEXT("1.9 seconds in, it is still changing phase"), Boss->IsChangingPhase());
@@ -150,7 +150,7 @@ bool FCataclysmPhaseChangeLastsTwoSecondsAndThenEnds::RunTest(const FString&)
 	TestEqual(TEXT("and it takes the whole of a blow again"), Boss->DamageTakenShareFromItsOwnMechanics(), 1.0f);
 
 	// AND A CREATURE WITH NO PHASES NEVER CHANGES PHASE.
-	ACataclysmEnemyCharacter* Plain = SpawnOn(World, ECataclysmTeam::Enemies, FVector(500.0f, 0.0f, 0.0f), 1000.0f);
+	ACataclysmEnemyCharacter* Plain = SpawnOn(World, ECataclysmTeam::Monsters, FVector(500.0f, 0.0f, 0.0f), 1000.0f);
 	if (Plain)
 	{
 		WoundTo(Plain, 1.0f);
@@ -184,7 +184,7 @@ bool FCataclysmPhaseChangeABlowDuringItTakesATenth::RunTest(const FString&)
 	CataclysmTestWorld::SilenceCriticalStrikes();
 
 	ACataclysmEnemyCharacter* Attacker = SpawnOn(World, ECataclysmTeam::Players, FVector(-300.0f, 0.0f, 0.0f), 1000.0f);
-	ACataclysmEnemyCharacter* Boss = SpawnOn(World, ECataclysmTeam::Enemies, FVector::ZeroVector, 100000.0f);
+	ACataclysmEnemyCharacter* Boss = SpawnOn(World, ECataclysmTeam::Monsters, FVector::ZeroVector, 100000.0f);
 	if (!Attacker || !Boss)
 	{
 		AddError(TEXT("could not spawn the attacker and the boss"));
@@ -241,7 +241,7 @@ bool FCataclysmPhaseChangeDoesNotLowerABlowThatCannotBeMitigated::RunTest(const 
 	CataclysmTestWorld::SilenceCriticalStrikes();
 
 	ACataclysmEnemyCharacter* Attacker = SpawnOn(World, ECataclysmTeam::Players, FVector(-300.0f, 0.0f, 0.0f), 1000.0f);
-	ACataclysmEnemyCharacter* Boss = SpawnOn(World, ECataclysmTeam::Enemies, FVector::ZeroVector, 100000.0f);
+	ACataclysmEnemyCharacter* Boss = SpawnOn(World, ECataclysmTeam::Monsters, FVector::ZeroVector, 100000.0f);
 	if (!Attacker || !Boss)
 	{
 		AddError(TEXT("could not spawn the attacker and the boss"));
@@ -287,7 +287,7 @@ bool FCataclysmPhaseChangeOneBlowPastTwoThresholdsBeginsOneChange::RunTest(const
 	}
 	ON_SCOPE_EXIT { TearDown(World); };
 
-	ACataclysmEnemyCharacter* Boss = SpawnOn(World, ECataclysmTeam::Enemies, FVector::ZeroVector, 1000.0f);
+	ACataclysmEnemyCharacter* Boss = SpawnOn(World, ECataclysmTeam::Monsters, FVector::ZeroVector, 1000.0f);
 	if (!Boss)
 	{
 		AddError(TEXT("could not spawn a creature"));
@@ -300,7 +300,7 @@ bool FCataclysmPhaseChangeOneBlowPastTwoThresholdsBeginsOneChange::RunTest(const
 	TestEqual(TEXT("set-up: one move from full health to 10% reaches phase 3"), Boss->CurrentPhase(), 3);
 	TestEqual(TEXT("**and begins one phase change, not two**"), Boss->PhaseChangesBegun, 1);
 	TestEqual(TEXT("which lasts 2 seconds, not 4"),
-		Boss->PhaseChangeEndsAtSeconds - World->GetTimeSeconds(), 2.0f, 0.001f);
+		static_cast<float>(Boss->PhaseChangeEndsAtSeconds - World->GetTimeSeconds()), 2.0f, 0.001f);
 
 	// AND HEALING BACK DOES NOT BEGIN ANOTHER, because a phase only goes forward.
 	WoundTo(Boss, 1000.0f);
@@ -328,7 +328,7 @@ bool FCataclysmPhaseChangeStartsNothingNewUntilItEnds::RunTest(const FString&)
 	}
 	ON_SCOPE_EXIT { TearDown(World); };
 
-	Gatekeeper_t* Boss = SpawnOn<Gatekeeper_t>(World, ECataclysmTeam::Enemies, FVector::ZeroVector, 1000.0f);
+	Gatekeeper_t* Boss = SpawnOn<Gatekeeper_t>(World, ECataclysmTeam::Monsters, FVector::ZeroVector, 1000.0f);
 	ACataclysmEnemyCharacter* Player =
 		SpawnOn(World, ECataclysmTeam::Players, FVector(100.0f, 0.0f, 0.0f), 100000.0f);
 	ACataclysmEnemyController* Brain = Boss ? Cast<ACataclysmEnemyController>(Boss->GetController()) : nullptr;
@@ -379,7 +379,7 @@ bool FCataclysmPhaseChangeAWindUpBegunBeforeItStillLands::RunTest(const FString&
 	}
 	ON_SCOPE_EXIT { TearDown(World); };
 
-	Gatekeeper_t* Boss = SpawnOn<Gatekeeper_t>(World, ECataclysmTeam::Enemies, FVector::ZeroVector, 1000.0f);
+	Gatekeeper_t* Boss = SpawnOn<Gatekeeper_t>(World, ECataclysmTeam::Monsters, FVector::ZeroVector, 1000.0f);
 	ACataclysmEnemyCharacter* Player =
 		SpawnOn(World, ECataclysmTeam::Players, FVector(100.0f, 0.0f, 0.0f), 100000.0f);
 	ACataclysmEnemyController* Brain = Boss ? Cast<ACataclysmEnemyController>(Boss->GetController()) : nullptr;
@@ -435,7 +435,7 @@ bool FCataclysmPhaseChangeTheGatekeeperChannelsItsSoulSiphon::RunTest(const FStr
 	}
 	ON_SCOPE_EXIT { TearDown(World); };
 
-	Gatekeeper_t* Boss = SpawnOn<Gatekeeper_t>(World, ECataclysmTeam::Enemies, FVector::ZeroVector, 1000.0f);
+	Gatekeeper_t* Boss = SpawnOn<Gatekeeper_t>(World, ECataclysmTeam::Monsters, FVector::ZeroVector, 1000.0f);
 	if (!Boss)
 	{
 		AddError(TEXT("could not spawn a Gatekeeper"));

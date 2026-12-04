@@ -137,7 +137,7 @@ bool FCataclysmPsykerItsAnchorsLetThroughAShareOfABlow::RunTest(const FString&)
 	CataclysmTestWorld::SilenceCriticalStrikes();
 
 	ACataclysmEnemyCharacter* Attacker = SpawnOn(World, ECataclysmTeam::Players, FVector(-300.0f, 0.0f, 0.0f), 1000.0f);
-	Psyker_t* Boss = SpawnOn<Psyker_t>(World, ECataclysmTeam::Enemies, FVector::ZeroVector, 100000.0f);
+	Psyker_t* Boss = SpawnOn<Psyker_t>(World, ECataclysmTeam::Monsters, FVector::ZeroVector, 100000.0f);
 	if (!Attacker || !Boss)
 	{
 		AddError(TEXT("could not spawn the attacker and the Psyker"));
@@ -166,8 +166,8 @@ bool FCataclysmPsykerItsAnchorsLetThroughAShareOfABlow::RunTest(const FString&)
 		TestEqual(TEXT("each is on the Psyker's side"), Anchor->GetGenericTeamId(), Boss->GetGenericTeamId());
 		TestTrue(TEXT("each pays nothing when broken"), Anchor->bDiesUnpaid);
 		TestEqual(TEXT("each stands the design's 12 m from it"),
-			FVector::Dist2D(Anchor->GetActorLocation(), Boss->GetActorLocation()), Psyker_t::SoulAnchorRingRadiusCm,
-			1.0f);
+			FVector::Dist2D(Anchor->GetActorLocation(), Boss->GetActorLocation()),
+			static_cast<double>(Psyker_t::SoulAnchorRingRadiusCm), 1.0);
 	}
 
 	const float Expected[] = {0.25f, 0.5f, 0.75f, 1.0f};
@@ -210,7 +210,7 @@ bool FCataclysmPsykerAnchorsAndAPhaseChangeMultiply::RunTest(const FString&)
 	CataclysmTestWorld::SilenceCriticalStrikes();
 
 	ACataclysmEnemyCharacter* Attacker = SpawnOn(World, ECataclysmTeam::Players, FVector(-300.0f, 0.0f, 0.0f), 1000.0f);
-	Psyker_t* Boss = SpawnOn<Psyker_t>(World, ECataclysmTeam::Enemies, FVector::ZeroVector, 100000.0f);
+	Psyker_t* Boss = SpawnOn<Psyker_t>(World, ECataclysmTeam::Monsters, FVector::ZeroVector, 100000.0f);
 	if (!Attacker || !Boss)
 	{
 		AddError(TEXT("could not spawn the attacker and the Psyker"));
@@ -260,7 +260,7 @@ bool FCataclysmPsykerMindLashHitsOnlyInsideItsCone::RunTest(const FString&)
 	ON_SCOPE_EXIT { TearDown(World); };
 	CataclysmTestWorld::SilenceCriticalStrikes();
 
-	Psyker_t* Boss = SpawnOn<Psyker_t>(World, ECataclysmTeam::Enemies, FVector::ZeroVector, 100000.0f);
+	Psyker_t* Boss = SpawnOn<Psyker_t>(World, ECataclysmTeam::Monsters, FVector::ZeroVector, 100000.0f);
 	if (!Boss)
 	{
 		AddError(TEXT("could not spawn the Psyker"));
@@ -326,7 +326,7 @@ bool FCataclysmPsykerHurledRuinIsAQuickCastThrownFlat::RunTest(const FString&)
 	}
 	ON_SCOPE_EXIT { TearDown(World); };
 
-	Psyker_t* Boss = SpawnOn<Psyker_t>(World, ECataclysmTeam::Enemies, FVector::ZeroVector, 100000.0f);
+	Psyker_t* Boss = SpawnOn<Psyker_t>(World, ECataclysmTeam::Monsters, FVector::ZeroVector, 100000.0f);
 	if (!Boss)
 	{
 		AddError(TEXT("could not spawn the Psyker"));
@@ -373,7 +373,7 @@ bool FCataclysmPsykerPsychicEchoErupts::RunTest(const FString&)
 	ON_SCOPE_EXIT { TearDown(World); };
 	CataclysmTestWorld::SilenceCriticalStrikes();
 
-	Psyker_t* Boss = SpawnOn<Psyker_t>(World, ECataclysmTeam::Enemies, FVector(0.0f, -800.0f, 0.0f), 100000.0f);
+	Psyker_t* Boss = SpawnOn<Psyker_t>(World, ECataclysmTeam::Monsters, FVector(0.0f, -800.0f, 0.0f), 100000.0f);
 	if (!Boss)
 	{
 		AddError(TEXT("could not spawn the Psyker"));
@@ -502,7 +502,7 @@ bool FCataclysmPsykerItsStrikesLandAsItsWindUpsEnd::RunTest(const FString&)
 	}
 	ON_SCOPE_EXIT { TearDown(World); };
 
-	Psyker_t* Boss = SpawnOn<Psyker_t>(World, ECataclysmTeam::Enemies, FVector::ZeroVector, 1000.0f);
+	Psyker_t* Boss = SpawnOn<Psyker_t>(World, ECataclysmTeam::Monsters, FVector::ZeroVector, 1000.0f);
 	if (!Boss)
 	{
 		AddError(TEXT("could not spawn the Psyker"));
@@ -552,7 +552,7 @@ bool FCataclysmPsykerWearsThePsykerPack::RunTest(const FString&)
 	}
 	ON_SCOPE_EXIT { TearDown(World); };
 
-	Psyker_t* Boss = SpawnOn<Psyker_t>(World, ECataclysmTeam::Enemies, FVector::ZeroVector, 1000.0f);
+	Psyker_t* Boss = SpawnOn<Psyker_t>(World, ECataclysmTeam::Monsters, FVector::ZeroVector, 1000.0f);
 	if (!Boss)
 	{
 		AddError(TEXT("could not spawn the Psyker"));

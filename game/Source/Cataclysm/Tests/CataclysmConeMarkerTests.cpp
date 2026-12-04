@@ -40,7 +40,7 @@ namespace CataclysmConeMarkerTest
 	static TArray<FVector> WorldVerticesOf(const UProceduralMeshComponent* Component)
 	{
 		TArray<FVector> Out;
-		const FProcMeshSection* Section = Component ? Component->GetProcMeshSection(0) : nullptr;
+		const FProcMeshSection* Section = Component ? const_cast<UProceduralMeshComponent*>(Component)->GetProcMeshSection(0) : nullptr;
 		if (!Section)
 		{
 			return Out;
@@ -105,14 +105,14 @@ bool FCataclysmConeMarkerCoversItsAngleAndItsRadius::RunTest(const FString&)
 
 	const FVector Placed = Marker->GetActorLocation();
 	TestEqual(TEXT("**the fan's first point is the apex, where the creature stands**"),
-		FVector::Dist2D(Vertices[0], Placed), 0.0f, 0.5f);
+		FVector::Dist2D(Vertices[0], Placed), 0.0, 0.5);
 
 	float Widest = 0.0f;
 	for (int32 Index = 1; Index < Vertices.Num(); ++Index)
 	{
 		const FVector Out = Vertices[Index] - Vertices[0];
-		TestEqual(*FString::Printf(TEXT("point %d on the arc is 3 m from the apex"), Index), Out.Size2D(), Radius,
-			0.5f);
+		TestEqual(*FString::Printf(TEXT("point %d on the arc is 3 m from the apex"), Index), Out.Size2D(), static_cast<double>(Radius),
+			0.5);
 		const float Off = FMath::RadiansToDegrees(FMath::Acos(FVector::DotProduct(Out.GetSafeNormal2D(),
 			FVector(0.0f, 1.0f, 0.0f))));
 		Widest = FMath::Max(Widest, Off);
