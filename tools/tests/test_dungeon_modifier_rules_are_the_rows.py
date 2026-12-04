@@ -2116,19 +2116,27 @@ def test_necrotic_ground_row_still_states_the_healing_cut_the_rule_uses():
 
 
 def test_necrotic_ground_row_still_states_the_regeneration_the_rule_uses():
-    """The fog's second figure, held the same way: "regen their health at 10%/s".
+    """The fog's second and third figures, held the same way: a creature's and a boss's.
+
+    THE SENTENCE THE COORDINATING SESSION RULED ON 2026-12-03, "Enemies standing in the fog
+    regen their health at 3%/s, and bosses at 0.5%/s." It replaced "at 10%/s", and
+    tools/reapply_necrotic_ground_workbook.py writes it into the design workbook. "Bosses" is
+    `ACataclysmEnemyCharacter::IsBoss`, the Boss and Cataclysm Boss rungs.
 
     A SHARE OF EACH CREATURE'S OWN MAXIMUM, A SECOND. The rule pays a quarter of it on
-    each quarter-second beat, so the constant is per second only while the row says "/s".
+    each quarter-second beat, so the constants are per second only while the row says "/s".
     """
     words = flat(rows()["Death_Necrotic_Ground"]["Description"])
     regen = constant("NecroticGroundCreatureRegenPercentPerSecond")
+    boss = constant("NecroticGroundBossRegenPercentPerSecond")
 
-    expected = f"Enemies standing in the fog regen their health at {regen:g}%/s"
+    expected = (f"Enemies standing in the fog regen their health at {regen:g}%/s, "
+                f"and bosses at {boss:g}%/s.")
     assert expected in words, (
         f"The row no longer says '{expected}'. "
-        "NecroticGroundCreatureRegenPercentPerSecond in "
-        "CataclysmDungeonModifierEffects.h is read off this sentence, so move it to "
+        "NecroticGroundCreatureRegenPercentPerSecond and "
+        "NecroticGroundBossRegenPercentPerSecond in "
+        "CataclysmDungeonModifierEffects.h are read off this sentence, so move them to "
         "whatever the row now says. " + words)
 
 
@@ -2141,7 +2149,8 @@ def test_necrotic_ground_row_still_says_the_floor_is_covered_by_a_fog_that_hurts
     kept as written, and nothing in the rule reads it now. "DEALS DAMAGE OVER TIME" is why
     the fog burns once a second.
 
-    THE ROW STATES TWO FIGURES AND NO THIRD. The burn's share and the fog's look are
+    THE ROW STATES THREE FIGURES AND NO FOURTH: the healing cut, and a creature's and a
+    boss's regeneration (a boss's since 2026-12-03). The burn's share and the fog's look are
     judgements in docs/DECISIONS.md. If the row ever states one of them, this fails, so
     the constant is read off the row instead and the entry stops calling it a judgement.
     """
@@ -2149,7 +2158,8 @@ def test_necrotic_ground_row_still_says_the_floor_is_covered_by_a_fog_that_hurts
     lowered = words.lower()
     stated = re.findall(r"[0-9]+(?:\.[0-9]+)?", words)
     read = [f"{constant('NecroticGroundHealingLessPercent'):g}",
-            f"{constant('NecroticGroundCreatureRegenPercentPerSecond'):g}"]
+            f"{constant('NecroticGroundCreatureRegenPercentPerSecond'):g}",
+            f"{constant('NecroticGroundBossRegenPercentPerSecond'):g}"]
 
     assert "the dungeon floor is covered" in lowered, (
         "The Necrotic Ground row no longer says the floor is covered. The rule makes the "
@@ -5330,19 +5340,25 @@ def test_necrotic_ground_places_no_patch_and_heals_no_creature_that_cannot_move(
         "StepNecroticGround no longer asks whether a creature can move before healing it. "
         "Issue #2334: a creature that cannot move is not healed by a fog nobody can lead it "
         "out of.")
+    assert "BeatSeconds, Creature->IsBoss())" in code, (
+        "StepNecroticGround no longer tells NecroticGroundRegenPerBeat whether the creature "
+        "is a boss. The row since 2026-12-03 gives a boss 0.5%/s and every other creature "
+        "3%/s; the Unreal test "
+        "`UnderNecroticGroundABossRegainsHalfAPercentASecondAndACommonCreatureThree` acts on it.")
 
 
 def test_the_floor_panel_says_what_the_necrotic_fog_does_and_counts_no_patch():
     """The panel's words for the fog, and no count of patches. Issue #3026.
 
     "N of 12" counted patches; the fog is the whole floor, so the line says what it does to
-    each side, with the figures read from the rule library. The Unreal test
+    each side, with the figures read from the rule library. A boss's own regeneration is on
+    it since the row gave one on 2026-12-03. The Unreal test
     `TheWholeFloorIsOneFogTheFloorOwnsFromItsFirstBeatAndAFloorWithoutTheRowHasNone`
     compares the line the game builds; this holds its words.
     """
     source = GAME_MODE_SOURCE.read_text(encoding="utf-8")
     words = ('TEXT("Necrotic fog: your healing -%g%%, you take %g%% of max health a second; '
-             'enemies regain %g%% a second")')
+             'enemies regain %g%% a second, bosses %g%%")')
 
     assert words in _code_of(source), (
         "The floor panel's line for Necrotic Ground is not " + words + ". Issue #3026.")
