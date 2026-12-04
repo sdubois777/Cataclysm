@@ -390,8 +390,9 @@ FCataclysmWeaponSkill UCataclysmWeaponSkills::BasicAttackFor(
 	return Basic;
 }
 
-TArray<FCataclysmWeaponSkill> UCataclysmWeaponSkills::PoolFor(const UDataTable* Table, const TArray<FString>& WeaponTypes,
-															  const TArray<FString>& DamageTypes)
+TArray<FCataclysmWeaponSkill> UCataclysmWeaponSkills::PoolFor(const UDataTable* Table,
+															  const TArray<FCataclysmWeaponCarrying>& Weapons,
+															  const TArray<FString>& TypesInFillOrder)
 {
 	TArray<FCataclysmWeaponSkill> Pool;
 	if (!Table)
@@ -399,32 +400,38 @@ TArray<FCataclysmWeaponSkill> UCataclysmWeaponSkills::PoolFor(const UDataTable* 
 		return Pool;
 	}
 
-	// A MATCHED PAIR COUNTS ONCE, and so does a damage type two weapons both carry: each list without its repeats, in
-	// its own order, the case ignored as every match in this file ignores it.
-	const auto Distinct = [](const TArray<FString>& Names)
+	// A DAMAGE TYPE NAMED TWICE IS READ ONCE: the list without its repeats, in its own order, the case ignored as every
+	// match in this file ignores it.
+	const auto Names = [](const TArray<FString>& List, const FString& Name)
 	{
-		TArray<FString> Kept;
-		for (const FString& Name : Names)
-		{
-			if (!Name.IsEmpty()
-				&& !Kept.ContainsByPredicate([&Name](const FString& Held) { return Held.Equals(Name, ESearchCase::IgnoreCase); }))
-			{
-				Kept.Add(Name);
-			}
-		}
-		return Kept;
+		return List.ContainsByPredicate([&Name](const FString& Held) { return Held.Equals(Name, ESearchCase::IgnoreCase); });
 	};
-	const TArray<FString> Weapons = Distinct(WeaponTypes);
-	const TArray<FString> Types = Distinct(DamageTypes);
+	TArray<FString> Types;
+	for (const FString& Type : TypesInFillOrder)
+	{
+		if (!Type.IsEmpty() && !Names(Types, Type))
+		{
+			Types.Add(Type);
+		}
+	}
 
 	for (const FString& Type : Types)
 	{
 		const int32 FirstOfThisType = Pool.Num();
 
-		// EVERY WORN WEAPON TYPE WITH THIS DAMAGE TYPE, Q4: the rows `SkillsFor` reads for the pair, one per slot.
-		for (int32 WeaponAt = 0; WeaponAt < Weapons.Num(); ++WeaponAt)
+		// EACH WORN WEAPON THAT CARRIES THIS DAMAGE TYPE ITSELF, the owner's "Each weapon its own types" of 2026-12-03:
+		// the rows `SkillsFor` reads for the pair, one per slot. A weapon type two such weapons share is read once (a
+		// matched pair).
+		TArray<FString> WeaponTypesRead;
+		for (const FCataclysmWeaponCarrying& Carrying : Weapons)
 		{
-			const FString& Weapon = Weapons[WeaponAt];
+			if (Carrying.WeaponType.IsEmpty() || !Names(Carrying.DamageTypes, Type)
+				|| Names(WeaponTypesRead, Carrying.WeaponType))
+			{
+				continue;
+			}
+			WeaponTypesRead.Add(Carrying.WeaponType);
+			const FString& Weapon = Carrying.WeaponType;
 			TSet<ECataclysmAbilitySlot> TakenByThisPair;
 			Table->ForeachRow<FCataclysmWeaponSkillRow>(
 				TEXT("UCataclysmWeaponSkills::PoolFor"),
@@ -470,6 +477,18 @@ TArray<FCataclysmWeaponSkill> UCataclysmWeaponSkills::PoolFor(const UDataTable* 
 			});
 	}
 	return Pool;
+}
+
+TArray<FCataclysmWeaponSkill> UCataclysmWeaponSkills::PoolForEveryWeaponCarryingEveryType(
+	const UDataTable* Table, const TArray<FString>& WeaponTypes, const TArray<FString>& DamageTypes)
+{
+	// THE OLD RULE, BUILT ON THE NEW ONE: each listed weapon type carrying every listed damage type.
+	TArray<FCataclysmWeaponCarrying> Weapons;
+	for (const FString& WeaponType : WeaponTypes)
+	{
+		Weapons.Add({WeaponType, DamageTypes});
+	}
+	return PoolFor(Table, Weapons, DamageTypes);
 }
 
 TArray<FCataclysmWeaponSkill> UCataclysmWeaponSkills::DefaultFillFrom(const TArray<FCataclysmWeaponSkill>& Pool)

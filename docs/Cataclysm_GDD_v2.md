@@ -655,7 +655,7 @@ Each player has seven skill slots: basic attack, heavy, special, support, aura, 
 
   
 
-The equipped weapons determine the **pool** of skills a player can draw from, not the contents of each slot. Every combination of an equipped weapon type and an available damage type contributes its skills to that pool. The player then chooses which skills to use and assigns them to slots.
+The equipped weapons determine the **pool** of skills a player can draw from, not the contents of each slot. Each equipped weapon contributes the skills of its own weapon type paired with each damage type that weapon carries itself; a damage type carried by one weapon does not pair with the other weapon's type. A War Crossbow beside a Fist carrying Death and Chaos gives the War Crossbow's skills and the Death Fist's, and not the Death Crossbow's or the War Fist's. Chosen by the project owner on 2026-12-03 ("Each weapon its own types"), replacing the earlier rule that every combination of an equipped weapon type and an available damage type contributed. The player then chooses which skills to use and assigns them to slots.
 
   
 
@@ -2406,8 +2406,10 @@ either weapon alone.
 
   - Every damage type present unlocks that type's three class passive trees. Four
     damage types across the player's weapons unlocks 12 classes.
-  - Every damage type present also unlocks every skill matching an equipped weapon
-    type paired with that damage type.
+  - Each weapon also unlocks the skills of its own weapon type paired with each
+    damage type that weapon carries. A damage type on one weapon does not unlock
+    skills for the other weapon's type (chosen by the project owner on
+    2026-12-03; see Skill Slots).
   - The player does not receive a button for every available skill. They choose
     from the available pool and assign chosen skills to slots.
 
@@ -4486,7 +4488,7 @@ A floor is **one level of the dungeon**: a single connected space with one entra
 
 **One dungeon in three is carved as Caverns, and the rest as Halls**, every floor of a dungeon alike, which one drawn from the dungeon's seed; a Horde dungeon is an Arena. A dungeon that carries a row working only on Halls (Warzone Control Points, Soul Chains, The Labrynth, Lightforged Walls, Fragmented Reality) stays Halls. Which family each Cataclysm uses can still be chosen later. The owner, 2026-12-02, verbatim: "we need to make the floors actually procedurally generated. Right now they seem mostly the same and I can basically tell where the exit is going to be when I load in"; the coordinating session ruled Caverns for one dungeon in three the same day. Issue [#3036](https://github.com/sdubois777/Cataclysm/issues/3036).
 
-**The player arrives in a random room, and the stairs are partway along the floor.** The stairs stand on a random cell between 50% and 80% of the longest walk from where the player arrived. Until 2026-12-02 the two were the ends of the floor's longest walk, found from the grid's top-left, so the stairs were in the same quarter of the grid on most floors (71% of 400 Halls floors, measured in a Python copy of the generator) and the walk to them was the whole floor; partway along, no quarter holds them more than another and the walk is about half. A floor divided into sections keeps the far end, because sections are built on it. The owner, the same day: "100+ floors of walking from one corner to the opposite one isn't fun." Issue #3036.
+**The player arrives in a random room, and the stairs are partway along the floor.** The stairs stand on a random cell from 70% of the longest walk from where the player arrived to its far end. The band was 50% to 80% from 2026-12-02; the owner moved it on 2026-12-03, reporting that the stairs were "appearing the next room over sometimes", and chose "Further only": "Move the band to 70%-90% of the walk. Nothing else changes. On a small floor this can still land close." Then: "for that stairwell distance fix, make the top end 100% of the walk". Until 2026-12-02 the two were the ends of the floor's longest walk, found from the grid's top-left, so the stairs were in the same quarter of the grid on most floors (71% of 400 Halls floors, measured in a Python copy of the generator) and the walk to them was the whole floor; partway along, no quarter holds them more than another and the walk is 70% or more of the longest. A floor divided into sections keeps the far end, because sections are built on it. The owner, the same day: "100+ floors of walking from one corner to the opposite one isn't fun." Issue #3036.
 
 **Every floor with a boss has a boss room holding the boss and the stairs.** The owner, 2026-12-02, verbatim: "for Elite dungeons and normal dungeons anytime there's a boss, it should have it's own "Boss Room" with the stairs." It is a walled square of 10 to 12 cells (40 to 48 metres) with one doorway three cells wide, facing the way the player comes; the stairs stand against its far wall and the boss stands on them, as a floor's boss stood before; no other creature is placed in it, and nothing carved later (a gated shortcut) opens a second way in or closes the doorway (a section line). An Elite dungeon has one on every floor and every other dungeon on its last; a Horde dungeon has none. The size and the doorway were ruled by the coordinating session on 2026-12-02 as its judgement. Issue [#3047](https://github.com/sdubois777/Cataclysm/issues/3047).
 

@@ -3,7 +3,9 @@
 THE OWNER, 2026-12-02: "I can basically tell where the exit is going to be when I load in", "100+ floors of walking
 from one corner to the opposite one isn't fun", and "anytime there's a boss, it should have it's own "Boss Room" with
 the stairs." The coordinating session ruled the entrance in a random room, the stairs 50% to 80% along the longest
-walk, and Caverns for one dungeon in three.
+walk, and Caverns for one dungeon in three. THE OWNER, 2026-12-03: "the change to the placement of the stairs was too
+extreme. Now they're appearing the next room over sometimes", and chose "Further only": the stairs 70% to 90% along.
+Then: "for that stairwell distance fix, make the top end 100% of the walk".
 
 WHY IT IS A PYTHON TEST. Continuous integration does not build the C++. The automation tests named in
 `docs/DECISIONS.md` (2026-12-02, #3036 and #3047) check the floors when the game is built; this reads the source on
@@ -66,8 +68,10 @@ def body(path: pathlib.Path, signature: str) -> str:
 
 
 def test_the_ruled_figures():
-    assert constant(GENERATOR_HEADER, "ExitLeastShareOfLongestWalk", "float") == pytest.approx(0.5)
-    assert constant(GENERATOR_HEADER, "ExitMostShareOfLongestWalk", "float") == pytest.approx(0.8)
+    # THE OWNER'S CHOICES OF 2026-12-03: "Further only", then the top end at 100% of the walk. It was 0.5 and 0.8,
+    # ruled by the coordinating session on 2026-12-02.
+    assert constant(GENERATOR_HEADER, "ExitLeastShareOfLongestWalk", "float") == pytest.approx(0.7)
+    assert constant(GENERATOR_HEADER, "ExitMostShareOfLongestWalk", "float") == pytest.approx(1.0)
     assert constant(BRIEF_HEADER, "CavernsOneDungeonIn", "int32") == 3
     # RULED BY THE COORDINATING SESSION, 2026-12-02, as its judgement.
     assert constant(GENERATOR_HEADER, "BossRoomLeastSide", "int32") == 10

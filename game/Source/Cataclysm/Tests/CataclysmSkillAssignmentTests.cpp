@@ -459,7 +459,7 @@ bool FCataclysmSkillAssignmentAnyKeyTest::RunTest(const FString&)
 	// O4 WITH A SECOND TYPE, on the pure function: the next unheld Ultimate of the pool fills the key left.
 	const UDataTable* Table = UCataclysmWeaponSkills::LoadGeneratedTable();
 	const TArray<FCataclysmWeaponSkill> TwoTypes =
-		UCataclysmWeaponSkills::PoolFor(Table, {TEXT("Greataxe")}, {TEXT("Demonic"), TEXT("War")});
+		UCataclysmWeaponSkills::PoolForEveryWeaponCarryingEveryType(Table, {TEXT("Greataxe")}, {TEXT("Demonic"), TEXT("War")});
 	const TArray<FCataclysmWeaponSkill> Filled = UCataclysmWeaponSkills::FillWithChoices(
 		TwoTypes, {ChoiceOf(ECataclysmAbilitySlot::Heavy, PyroclasmRow)});
 	const FCataclysmWeaponSkill* UltimateKey = Filled.FindByPredicate(

@@ -2204,7 +2204,9 @@ bool FCataclysmFloorStairsAlongTheWalkTest::RunTest(const FString& Parameters)
 	using namespace CataclysmFloorEndsTest;
 
 	// ISSUE #3036. The owner, 2026-12-02: "I can basically tell where the exit is going to be when I load in." The
-	// stairs go on a cell 50% to 80% along the longest walk from the entrance. THE CONTROL is the same seeds with the
+	// stairs go on a cell `ExitLeastShareOfLongestWalk` to `ExitMostShareOfLongestWalk` along the longest walk from
+	// the entrance: 50% to 80% as ruled then, 70% to 100% since the owner's choices of 2026-12-03, whose lower bound
+	// `TheStairsAreAtLeastSevenTenthsAlongTheLongestWalk` holds by its figures. THE CONTROL is the same seeds with the
 	// ends at the far ends of the floor, as every floor had them before: a Python copy of this generator put the
 	// stairs in one quarter of the grid on 283 of 400 such floors.
 	for (const ECataclysmFloorLayout Layout : {ECataclysmFloorLayout::Halls, ECataclysmFloorLayout::Caverns})
@@ -2262,6 +2264,95 @@ bool FCataclysmFloorStairsAlongTheWalkTest::RunTest(const FString& Parameters)
 										  "half of the Halls floors (%d)"), OldMostInOneQuarter),
 					 OldMostInOneQuarter > SweepSeeds / 2);
 		}
+	}
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmFloorStairsSevenTenthsAlongTest,
+	"Cataclysm.Dungeon.TheStairsAreAtLeastSevenTenthsAlongTheLongestWalk",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * THE OWNER, 2026-12-03: "the change to the placement of the stairs was too extreme. Now they're appearing the next
+ * room over sometimes", and the option chosen, "Further only": "Move the band to 70%-90% of the walk. Nothing else
+ * changes. On a small floor this can still land close." Then: "for that stairwell distance fix, make the top end 100%
+ * of the walk".
+ *
+ * On every floor of a sweep of Halls and of Caverns, with the stairs placed along the walk and no boss room, the walk
+ * from the entrance to the stairs is at least 70% of the longest walk from the entrance. THE 70% IS WRITTEN HERE AND
+ * NOT READ FROM `ExitLeastShareOfLongestWalk`, so the test holds the owner's figure and not whatever the constant
+ * says; `TheStairsArePartwayAlongTheFloorAndInNoOneCorner` reads the constants. It is the same float literal the
+ * constant holds, so the cells counted are the generator's.
+ *
+ * NO UPPER BOUND IS CHECKED. The owner's top end is the whole walk, and no cell is further from the entrance than the
+ * longest walk from it, by what "longest" means, so a check against 100% could not fail.
+ *
+ * CONTROL: the same seeds with the ends at the far ends of the floor meet the 70% bound on every floor, since that
+ * placement puts the stairs at the end of the longest walk from the entrance.
+ *
+ * Prints, for each layout, the lowest and highest share of the longest walk at which the stairs were found.
+ */
+bool FCataclysmFloorStairsSevenTenthsAlongTest::RunTest(const FString& Parameters)
+{
+	using namespace CataclysmFloorTest;
+	using namespace CataclysmFloorEndsTest;
+
+	constexpr float OwnersLeastShare = 0.7f;
+
+	for (const ECataclysmFloorLayout Layout : {ECataclysmFloorLayout::Halls, ECataclysmFloorLayout::Caverns})
+	{
+		float LowestShare = 1.0f;
+		float HighestShare = 0.0f;
+		int32 Below = 0;
+		int32 ControlBelow = 0;
+		for (int32 Seed = 1; Seed <= SweepSeeds; ++Seed)
+		{
+			for (const bool bAlongTheWalk : {true, false})
+			{
+				const FCataclysmFloorPlan Plan = Ask(Seed, Layout, bAlongTheWalk, /*bBossRoom=*/false);
+				if (!Plan.IsBuilt())
+				{
+					AddError(FString::Printf(TEXT("%s dungeon %d: no floor was built"), CataclysmFloorLayoutName(Layout),
+											 Seed));
+					return false;
+				}
+				const TArray<int32> FromEntrance = CataclysmFloorDistancesFrom(Plan, Plan.Entrance);
+				int32 Longest = 0;
+				for (const int32 Away : FromEntrance)
+				{
+					Longest = FMath::Max(Longest, Away);
+				}
+				const int32 Walk = FromEntrance[Plan.IndexOf(Plan.Exit)];
+				const int32 Least = FMath::CeilToInt(Longest * OwnersLeastShare);
+				if (!bAlongTheWalk)
+				{
+					ControlBelow += Walk < Least ? 1 : 0;
+					continue;
+				}
+				const float Share = Longest > 0 ? static_cast<float>(Walk) / Longest : 0.0f;
+				LowestShare = FMath::Min(LowestShare, Share);
+				HighestShare = FMath::Max(HighestShare, Share);
+				if (Walk < Least)
+				{
+					// THE FIRST FIVE ARE NAMED; the count below says how many there were.
+					if (++Below <= 5)
+					{
+						AddError(FString::Printf(TEXT("%s dungeon %d: the stairs are %d cells along a longest walk of %d, "
+													  "below the owner's %d"),
+												 CataclysmFloorLayoutName(Layout), Seed, Walk, Longest, Least));
+					}
+				}
+			}
+		}
+		AddInfo(FString::Printf(TEXT("%s: the stairs were %.3f to %.3f of the longest walk on %d floors"),
+								CataclysmFloorLayoutName(Layout), LowestShare, HighestShare, SweepSeeds));
+		TestEqual(FString::Printf(TEXT("CONTROL: %s floors with the ends far apart whose stairs are below 70%% of the "
+									   "longest walk"),
+								  CataclysmFloorLayoutName(Layout)),
+				  ControlBelow, 0);
+		TestEqual(FString::Printf(TEXT("**%s floors whose stairs are below 70%% of the longest walk**"),
+								  CataclysmFloorLayoutName(Layout)),
+				  Below, 0);
 	}
 	return true;
 }

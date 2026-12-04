@@ -3111,11 +3111,13 @@ void ACataclysmPlayerCharacter::FillAbilitySlotsFromWornWeapon(
 	// equipment changes, which is the first half of OnEquipmentChanged above.
 	//
 	// EVERY WORN WEAPON AND EVERY TYPE THEY CARRY, since issue #837 layer 2. The
-	// slots pool every combination and fill each slot from it by default: the
-	// types in fill order, the creation type first when a worn weapon carries it
-	// (Q11), and the weapons in slot order, the first OCCUPIED slot first, so a
-	// lone weapon in the second hand is the first weapon. With nothing worn the
-	// carried list is the creation type alone, for the starting weapon below.
+	// slots pool each weapon with the types that weapon carries itself (the
+	// owner's "Each weapon its own types", 2026-12-03) and fill each slot from it
+	// by default: the types in fill order, the creation type first when a worn
+	// weapon carries it (Q11), and the weapons in slot order, the first OCCUPIED
+	// slot first, so a lone weapon in the second hand is the first weapon. With
+	// nothing worn the carried list is the creation type alone, for the starting
+	// weapon below, and the list of weapons with their types is empty.
 	ACataclysmPlayerState* Chooser = GetPlayerState<ACataclysmPlayerState>();
 	const FName CreationType = Chooser ? Chooser->GetChosenDamageType()
 									   : UCataclysmCharacterCreation::DefaultDamageType;
@@ -3131,6 +3133,7 @@ void ACataclysmPlayerCharacter::FillAbilitySlotsFromWornWeapon(
 	{
 		WeaponSlots->UseDamageTypes(UCataclysmWeaponSlotsComponent::InFillOrder(
 			Equipment->CarriedDamageTypes(CreationType), CreationType));
+		WeaponSlots->UseWeaponsCarrying(Equipment->WornWeaponsCarrying(CreationType));
 	}
 	const TArray<FString> WornTypes =
 		Equipment ? Equipment->WornWeaponTypes() : TArray<FString>();

@@ -1511,4 +1511,94 @@ bool FCataclysmConsumptionDoubleFlagLoadedTest::RunTest(const FString& Parameter
 	return true;
 }
 
+// EACH WEAPON ITS OWN TYPES: the double fills its keys from the pool the player's own slots would build, each worn
+// weapon with the damage types that weapon carries (the owner's choice of 2026-12-03).
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmConsumptionDoubleOwnTypesTest,
+	"Cataclysm.ConsumptionDouble.ItHoldsOnlyTheSkillsEachOfThePlayersWeaponsCarries",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * A build wearing a Crossbow carrying War and a Fist carrying Death and Chaos, with Carrion Crows (a Death Crossbow
+ * skill, row `Death_Crossbow_Support`) chosen on Support, gives a double that holds no Death Crossbow skill and no War
+ * Fist skill on any key: the Crossbow does not carry Death and the Fist does not carry War. Its Support key holds
+ * something else. Prints "DOUBLE CROSSBOW AND FIST".
+ *
+ * CONTROL: the same choice with the Crossbow carrying War AND Death gives a double holding Carrion Crows on Support, so
+ * the choice is read and the row is one the double can hold when a weapon pools it.
+ */
+bool FCataclysmConsumptionDoubleOwnTypesTest::RunTest(const FString& Parameters)
+{
+	using namespace CataclysmConsumptionDoubleTest;
+
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a test world was created"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+
+	const FName War(TEXT("War"));
+	const FName Death(TEXT("Death"));
+	const FName Chaos(TEXT("Chaos"));
+	const FName CarrionCrowsRow(TEXT("Death_Crossbow_Support"));
+	const auto Weapon = [](const TCHAR* Base, const TArray<FName>& Types)
+	{
+		FCataclysmItem Made;
+		Made.Base = FName(Base);
+		Made.GearLevel = 0;
+		Made.DamageTypes = Types;
+		return Made;
+	};
+	FCataclysmSkillChoice Choice;
+	Choice.Slot = ECataclysmAbilitySlot::Support;
+	Choice.SkillRow = CarrionCrowsRow;
+
+	// CONTROL: A CROSSBOW THAT CARRIES DEATH POOLS CARRION CROWS, AND THE CHOICE PUTS IT ON SUPPORT.
+	ACataclysmConsumptionDoubleCharacter* Control = SpawnDouble(World, FVector(0.0f, 0.0f, 0.0f));
+	if (!TestNotNull(TEXT("set-up: a double was spawned"), Control)
+		|| !TestTrue(TEXT("set-up: it wears the build"),
+					 Control->WearThePlayersBuild(HandMadeBuild(
+						 {WornIn(ECataclysmGearSlot::Weapon1, Weapon(TEXT("Weapon_Crossbow"), {War, Death})),
+						  WornIn(ECataclysmGearSlot::Weapon2, Weapon(TEXT("Weapon_Fist"), {Death, Chaos}))},
+						 {Choice}))))
+	{
+		return false;
+	}
+	const FCataclysmWeaponSkill* ControlSupport = Control->SkillIn(ECataclysmAbilitySlot::Support);
+	TestTrue(TEXT("CONTROL: with the Crossbow carrying Death, Carrion Crows is on Support"),
+			 ControlSupport && ControlSupport->RowName == CarrionCrowsRow);
+
+	// THE OWNER'S GEAR: THE CROSSBOW CARRIES WAR ALONE.
+	ACataclysmConsumptionDoubleCharacter* Double = SpawnDouble(World, FVector(2000.0f, 0.0f, 0.0f));
+	if (!TestNotNull(TEXT("set-up: a second double was spawned"), Double)
+		|| !TestTrue(TEXT("set-up: it wears the build"),
+					 Double->WearThePlayersBuild(HandMadeBuild(
+						 {WornIn(ECataclysmGearSlot::Weapon1, Weapon(TEXT("Weapon_Crossbow"), {War})),
+						  WornIn(ECataclysmGearSlot::Weapon2, Weapon(TEXT("Weapon_Fist"), {Death, Chaos}))},
+						 {Choice}))))
+	{
+		return false;
+	}
+	TArray<FString> Held;
+	int32 FromAPairNotCarried = 0;
+	for (const ECataclysmAbilitySlot Key : ACataclysmCorruptedStalkerCharacter::ChoiceOrder())
+	{
+		const FCataclysmWeaponSkill* Skill = Double->SkillIn(Key);
+		if (!Skill)
+		{
+			continue;
+		}
+		const FString Row = Skill->RowName.ToString();
+		Held.Add(Row);
+		FromAPairNotCarried += Row.StartsWith(TEXT("Death_Crossbow_")) || Row.StartsWith(TEXT("War_Fist_")) ? 1 : 0;
+	}
+	AddInfo(FString::Printf(TEXT("DOUBLE CROSSBOW AND FIST: holds %s"), *FString::Join(Held, TEXT(", "))));
+	TestTrue(TEXT("set-up: it holds skills"), !Held.IsEmpty());
+	TestEqual(TEXT("**no key holds a Death Crossbow or War Fist skill**"), FromAPairNotCarried, 0);
+	const FCataclysmWeaponSkill* Support = Double->SkillIn(ECataclysmAbilitySlot::Support);
+	TestTrue(TEXT("**its Support key holds something other than Carrion Crows**"),
+			 Support && Support->RowName != CarrionCrowsRow);
+	return true;
+}
+
 #endif // WITH_AUTOMATION_TESTS

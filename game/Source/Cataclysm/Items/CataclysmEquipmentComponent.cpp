@@ -1020,6 +1020,42 @@ TArray<FString> UCataclysmEquipmentComponent::WornWeaponTypes() const
 	return Types;
 }
 
+TArray<FCataclysmWeaponCarrying> UCataclysmEquipmentComponent::WornWeaponsCarrying(FName CreationDamageType) const
+{
+	// THE SAME LOOKUP `WornWeaponTypes` MAKES, SO THE TWO LISTS LEAVE OUT THE SAME WEAPONS, and each weapon's own
+	// types beside its type. The owner's "Each weapon its own types", 2026-12-03.
+	TArray<FCataclysmWeaponCarrying> Weapons;
+	const UDataTable* BaseTable = UCataclysmItemModifiers::LoadBaseTable();
+	if (!BaseTable)
+	{
+		return Weapons;
+	}
+	for (const FCataclysmItem& Weapon : WornWeapons())
+	{
+		const FCataclysmItemBaseRow* Base = BaseTable->FindRow<FCataclysmItemBaseRow>(
+			Weapon.Base, TEXT("WornWeaponsCarrying"), /*bWarnIfMissing=*/false);
+		if (!Base || Base->WeaponType.IsEmpty())
+		{
+			continue;
+		}
+		FCataclysmWeaponCarrying& Carrying = Weapons.AddDefaulted_GetRef();
+		Carrying.WeaponType = Base->WeaponType;
+		for (const FName& Type : Weapon.DamageTypes)
+		{
+			if (!Type.IsNone())
+			{
+				Carrying.DamageTypes.AddUnique(Type.ToString());
+			}
+		}
+		// AN EMPTY LIST IS THE CREATION TYPE, as `CarriedDamageTypesOf` counts it.
+		if (Carrying.DamageTypes.IsEmpty() && !CreationDamageType.IsNone())
+		{
+			Carrying.DamageTypes.Add(CreationDamageType.ToString());
+		}
+	}
+	return Weapons;
+}
+
 bool UCataclysmEquipmentComponent::CarryCreationDamageType(FName WeaponType, FName DamageType)
 {
 	const UDataTable* BaseTable = UCataclysmItemModifiers::LoadBaseTable();
