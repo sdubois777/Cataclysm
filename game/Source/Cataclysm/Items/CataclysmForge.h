@@ -7,6 +7,8 @@
 #include "Items/CataclysmItem.h"
 #include "CataclysmForge.generated.h"
 
+struct FCataclysmWeaponCarrying;
+
 class UDataTable;
 
 /**
@@ -1288,10 +1290,15 @@ public:
 	 * the item's pair count as its index. READ FROM THE ITEM BEFORE THE CRAFT, so the same pair is drawn whichever affix
 	 * the player gives up, and the same item on the same day of the same run draws the same, so a reload cannot change
 	 * it. `OutStream` is that stream after the draw, which `ApplyImprint` tops up damage types from.
+	 *
+	 * SKILL-SPECIFIC ROWS AS A DROP ROLLS THEM (issue #2882; the coordinating session's judgement of 2026-12-04): a
+	 * weapon favours its own skills, read from the item itself, and a ring the skills of `CrafterWeapons`, the weapons
+	 * the crafter holds. Null is none held.
 	 */
 	static bool DrawImprint(const FCataclysmItem& Item, const UDataTable* BaseTable, const UDataTable* PositiveTable,
 							const UDataTable* NegativeTable, int32 WalkSeedMask, int32 Day,
-							FCataclysmRolledEnchantment& OutPair, FRandomStream& OutStream);
+							FCataclysmRolledEnchantment& OutPair, FRandomStream& OutStream,
+							const TArray<FCataclysmWeaponCarrying>* CrafterWeapons = nullptr);
 
 	/**
 	 * The pair a change of the item's pair `Pair` draws: `UCataclysmDropRoll::DrawReplacementNegative` on the item's slot

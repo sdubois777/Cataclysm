@@ -26,8 +26,8 @@ have it implement anything, just propose 5-10 new enchantments per skill for dem
 |---|---:|---:|---:|---:|
 | Skills covered | 56 | 61 | 51 | 168 |
 | Proposals | 353 | 397 | 346 | 1096 |
-| EXISTS (data rows only) | 18 | 47 | 19 | 84 |
-| PARTIAL (mechanism exists, needs a read site) | 273 | 254 | 220 | 747 |
+| EXISTS (data rows only) | 18 | 46 | 19 | 83 |
+| PARTIAL (mechanism exists, needs a read site) | 273 | 255 | 220 | 748 |
 | NEW (engine work) | 62 | 96 | 107 | 265 |
 | Size S | 120 | 191 | 170 | 481 |
 | Size M | 224 | 195 | 166 | 585 |
@@ -46,8 +46,11 @@ have it implement anything, just propose 5-10 new enchantments per skill for dem
   skill's signature behaviour and cited it under the skill's "Built:" line. The War skills became complete with slice
   WS4d (#3044, "every War row has a shape"); the Death weapon skills merged in #2940.
 - **Caveats on "built"**, none of which removes a skill:
-  - **The War Cataclysm is out of the draw** (#2947, the owner on 2026-11-26: War "is not built yet", because it has no
-    creatures of its own). The War weapon skills work in code, but a player does not meet War weapons in play today.
+  - **War is built and drawn, and War weapons are met in play.** War is one of the Cataclysms a run can face:
+    `UCataclysmRoster::Built()` lists Demonic, Death and War since #3138 (2026-12-03); a War dungeon is still filled with
+    Demonic creatures. War weapons drop and can be chosen when a character is made. The owner, 2026-12-04: "I see war
+    weapons all the time btw. I can also select a war weapons when I create a character". **Until 2026-12-04 this caveat
+    said that War was out of the draw and that a player does not meet War weapons in play; both were wrong.**
   - **Issue #3043** lists War behaviours that only a keypress in the packaged game can check (Fortify, Iron Skin,
     Fortress, Braced Guard, Unchained Fury, Skull Splitter, Vanishing Trap, Death by a Thousand Cuts, Worldbreaker,
     Shield Wall, Smoke Bomb, Whirlwind of Steel). Those skills are marked "yes, with caveat".
@@ -85,10 +88,27 @@ have it implement anything, just propose 5-10 new enchantments per skill for dem
 - **A ring can roll a skill-specific enchantment for a skill the player does not hold, at a lower than normal
   chance.** "A ring can, but it should be a lower than normal chance. To inspire the player making a new build".
 
-**Not ruled, and settled when the roll is built (#2882):** how much higher the favoured chance is, and how much lower a
-ring's chance for a skill not held is (two numbers to set and tune in play); and whether a ring favours aura rows, which
-the owner's answer did not cover. A suggestion, the coordinating session's judgement and not a ruling: a ring favours
-the auras of the held weapons' damage types, by the same reasoning as the ring rule.
+**Answered by the owner on 2026-12-04:**
+
+- **A ring favours the auras of the held weapons' damage types.** Asked whether a ring favours aura rows, the owner
+  answered "Yes they should". An aura row is favoured on a ring by any held weapon of the aura's damage type, whatever
+  its weapon type.
+
+**Settled when the roll was built (#2882, 2026-12-04).** The rule is in `docs/Cataclysm_GDD_v2.md`, "How Enchantments
+Roll", and the reasons and research in `docs/DECISIONS.md`. In short: the band is drawn as before; inside it, a generic
+row weighs 1, a skill or aura row the item favours weighs 4, and any other skill or aura row weighs 1/32 on a ring and
+nothing on a weapon. **Four parts are judgements, not the owner's rulings: the first three the coordinating session's, the last the
+building session's. The two numbers are to be tuned in play.**
+
+- **The two numbers, 4 and 1/32.** No shipped game publishes a figure for this. The often-quoted 85/15 split for
+  Diablo III's "smart loot" (85% of drops for your class) is a community figure with no Blizzard source.
+- **A ring with no weapon held** draws every skill and aura row at 1/32, and none at 4. The owner's "no weapon held means
+  no skill bias" removes the favour, and a ring still rolls a skill it does not serve at the lower chance.
+- **The forge's imprint follows the drop's rule**, reading the weapons the crafter holds.
+
+- **A damage type added after the roll does not count toward that weapon's own enchantments.** The enchantment "This
+  weapon has 2-4 damage types" adds its types after the weapon's enchantments are drawn, so they are drawn from the
+  types the weapon dropped with. That is how the code ran before the roll changed, and it was kept.
 
 **2. The pool size.** This document holds 1,096 rows; the positive pool today has 382
 (`game/Data/EnchantmentsPositive.csv`). A weapon type and damage type has 30 to 36 rows here, so a weapon favours only
@@ -242,15 +262,16 @@ checked against the C++ by the session that assembled this pool, not only by the
 | 4 | DEM-ALL-A-1 | Conflagration (Demonic aura) | A burning enemy dying in the aura passes its burn to 2-3 enemies, not 1 | PARTIAL, S | One read site (`BurnPassesOnDeath`, which today picks one nearest enemy) makes the class aura spread fire through a whole pack. Pattern: Chain |
 | 5 | DTH-WND-H-1 | Hungering Soul (Death Wand Heavy) | When its host dies the soul splits into the 2 nearest enemies, up to 4 souls at once | PARTIAL, M | Gives the Wand heavy, which the owner called too weak (#3019), a way to clear packs. Same one-to-many change as the Harrower, in the same code (`CataclysmBuriedWeapon`), so the two are built together. Flag: Soul Collector's Spirit Volley adds spirits on each host kill |
 | 6 | WAR-2HXB-H-4 | Siege Bolt (War 2H Crossbow Heavy) | Bursts where its flight ends for 50% of its damage in 3 m with 100% bleed chance on everything caught | PARTIAL, S | The owner's "explodes at the end" example. Piercing shots never blast today (`CataclysmProjectile.cpp:661-671`); one flag lets this one do so, and the same flag serves Spinning Axe, Sundering Throw, Soul Lance and the other piercing throws. Pattern: Aspect of Frozen Orbit |
-| 7 | WAR-AXE-U-7 | Skull Splitter (War Axe Ultimate) | Each kill has a 25-50% chance to reset its cooldown | EXISTS, S | One data row (`cooldown_reset_event_skill` on `kill`, the action the shipped "ranged kills refund" row uses) turns the execute into a chain the player plays around |
-| 8 | DEM-SW-M-2 | Flashpoint (Demonic Sword Movement) | Killing an enemy with Flashpoint's burst returns Flashpoint at once | EXISTS, S | One data row (same action) makes the conditional dash chain from kill to kill. Flag: the Masochist's Carnage stacks on kills above 75 Fervour, and chained dashes reach it quickly |
-| 9 | WAR-WHP-S-1 | Snare Line (War Whip Special) | The trap seizes every enemy within 4 m and drags them all to it | EXISTS, S | One data row: a strike given a least arc has no target limit (`CataclysmSkillTemplates.cpp:448`), so the one-enemy grab becomes a pull of the whole group. The drafting batch says the trap casts the row's Strike; that one step was not checked by the assembling session. Flag: the Saboteur's Overwhelming Presence doubles trigger radius |
+| 7 | WAR-AXE-U-7 | Skull Splitter (War Axe Ultimate) | Each kill has a 25-50% chance to reset its cooldown | EXISTS, S; BUILT in #2882's first five | One data row (`cooldown_reset_event_skill` on `kill`, the action the shipped "ranged kills refund" row uses) turns the execute into a chain the player plays around |
+| 8 | DEM-SW-M-2 | Flashpoint (Demonic Sword Movement) | Killing an enemy with Flashpoint's burst returns Flashpoint at once | EXISTS, S; BUILT in #2882's first five | One data row (same action) makes the conditional dash chain from kill to kill. Flag: the Masochist's Carnage stacks on kills above 75 Fervour, and chained dashes reach it quickly |
+| 9 | WAR-WHP-S-1 | Snare Line (War Whip Special) | The trap seizes every enemy within 4 m and drags them all to it | EXISTS, S; BUILT in #2882's first five | One data row: a strike given a least arc has no target limit (`CataclysmSkillTemplates.cpp:448`), so the one-enemy grab becomes a pull of the whole group. That the trap casts the row's Strike, which the assembling session did not check, is now tested by `Cataclysm.WarSkills.SnareLineWidenedDragsEveryEnemyWithinItsReach`. Flag: the Saboteur's Overwhelming Presence doubles trigger radius |
 | 10 | DTH-XB-U-1 | None Spared (Death Crossbow Ultimate) | Every enemy it kills adds 1 bolt to the volley, up to 6-10 more | PARTIAL, S | Kills extend the ultimate, which rewards using it on a pack. The volley's limit is one count in `ThrowOne`; a kill must raise it. Flag: execute nodes (Reaper's Edge, Death Sentence) feed more bolts |
 
-**Also cheap, and close behind:** WAR-SW-M-1 (a Lunge kill dashes on to the strongest enemy within 8 m and strikes
-it; one data row, `dash_to_strongest_and_strike` on `kill`), WAR-SPR-M-1 (Cavalry Charge makes every gadget fire at
-the enemy it strikes; one data row, `gadgets_attack_hit_enemy`), DEM-SW-H-1 (Quench cuts twice, the second cut
-consuming the fire the first set; one data row, `repeat_skill`), DEM-SPR-S-1 (Skewer deals more to each enemy for
+**Also cheap, and close behind:** WAR-SW-M-1 (a Lunge kill moves you beside the strongest enemy within 10 m and strikes
+it; one data row, `dash_to_strongest_and_strike` on `kill`; BUILT in #2882's first five, reworded to what the action
+does), WAR-SPR-M-1 (Cavalry Charge makes every gadget fire at the enemy it strikes; **not one data row after all**, see
+its row), DEM-SW-H-1 (Quench cuts twice, the second cut at 60% of the damage; one data row, `repeat_skill`; BUILT in
+#2882's first five), DEM-SPR-S-1 (Skewer deals more to each enemy for
 every enemy it already ran through; one read site for `ScalingSource=Pierced`, which nothing reads today).
 
 
@@ -842,7 +863,7 @@ Built: yes (`ConsumeBurn`, `ScalingSource=Consume`, `ST.cpp:2696-2851`)
 
 | ID | Enchantment (player sentence) | What changes in play | Who chases it | Status | Size | Wt | Source | Passive flag |
 |---|---|---|---|---|---|---|---|---|
-| DEM-SW-H-1 | Quench cuts twice: a second cut follows at once for 40% less damage and consumes the fire the first one set | Every Quench is consume-then-consume | Consume Sword builds | EXISTS: `repeat_skill` on `skill_use` with `DamageShare` 60 (Quench is in the repeat pool); the shipped heavy repeat needs 2 s stationary | S | 2 | D4 Blood-bathed Aspect | Ravager Follow Through: a kill repeats it again, three cuts |
+| DEM-SW-H-1 | Quench cuts twice: a second cut follows at once for 60% of the damage | Every Quench strikes twice | Consume Sword builds | EXISTS: `repeat_skill` on `skill_use` with `DamageShare` 60 (Quench is in the repeat pool); the shipped heavy repeat needs 2 s stationary. BUILT in #2882's first five (2026-12-04) with this sentence. The pool's sentence added "and consumes the fire the first one set"; the built row leaves that clause out, because the repeat is a whole Quench and no test checks what the second cut finds left to consume | S | 2 | D4 Blood-bathed Aspect | Ravager Follow Through: a kill repeats it again, three cuts |
 | DEM-SW-H-2 | Quench also consumes every burn within 6 meters of what it hits, and each one consumed adds 10% to the cut | The cut reaches past its arc to cash in the field | Players who spread burns widely | PARTIAL: `ScalingSource=Consumed` counts simultaneous consumes (Extinction, `ST.cpp:2696-2851`); consuming outside the arc is new | M | 2 | Original | - |
 | DEM-SW-H-3 | A burn Quench consumes leaves an ember on the enemy: your next Quench on it within 4 seconds deals 100% more damage | Rewards hitting the same enemy twice | Single-target Sword builds | NEW: a marker status set by a consume | M | 3 | Original | - |
 | DEM-SW-H-4 | Quench pulls every burning enemy within 6 meters into its arc before it lands | The cut gathers its own targets | Burn spreaders | PARTIAL: `ApplyPull` exists; a pull before a Strike resolves does not | M | 3 | Original | - |
@@ -869,7 +890,7 @@ Built: yes (`Requires=Burning` destination, `STs.cpp:4683-4713`; `ConsumeBurn`)
 | ID | Enchantment (player sentence) | What changes in play | Who chases it | Status | Size | Wt | Source | Passive flag |
 |---|---|---|---|---|---|---|---|---|
 | DEM-SW-M-1 | Flashpoint carries on to the next burning enemy within 8 meters, 2-3 more times, bursting at each | One cast hops through a burning pack | Burn-spread Sword builds | PARTIAL: hopping between enemies exists for `Mode=Flicker` (Everywhere at Once; mode dispatch `STs.cpp:4539-4554`); the burning search exists | M | 1 | LE Shield Throw (ricochets) | - |
-| DEM-SW-M-2 | Killing an enemy with Flashpoint's burst returns Flashpoint at once | Kills chain dashes | Fast-clearing Sword builds | EXISTS: `cooldown_reset_event_skill` on `kill`, value 100 | S | 2 | Emberhaul's `RefundsCooldown`; LE Focused Campaign | Masochist Carnage: kills above 75 Fervour stack it; chained dashes stack it quickly |
+| DEM-SW-M-2 | Killing an enemy with Flashpoint's burst resets Flashpoint's cooldown | Kills chain dashes | Fast-clearing Sword builds | EXISTS: `cooldown_reset_event_skill` on `kill`, value 100. BUILT in #2882's first five (2026-12-04), under `killing_blow_was_a_hit`, so a kill by Flashpoint's burn tick does not reset it | S | 2 | Emberhaul's `RefundsCooldown`; LE Focused Campaign | Masochist Carnage: kills above 75 Fervour stack it; chained dashes stack it quickly |
 | DEM-SW-M-3 | Flashpoint can be used without moving: a spark darts to the burning enemy in your place and its burst goes off there | The dash becomes a ranged detonation that keeps you where you stand | Sword players who stay out of melee | PARTIAL: the burning-target search exists (`Requires=Burning`, `STs.cpp:4683`); a consume burst centred on an enemy exists (`ConsumeRadius`, `ST.cpp:2426-2430`); a Movement row that does not move its user is new | M | 3 | Original | - |
 | DEM-SW-M-4 | Flashpoint consumes every burning enemy it passes on the way, each bursting in 3 meters | Aiming through a burning pack fires a row of bursts | Sword players who line burning enemies up | PARTIAL: hits along a Charge path exist (`movement_path_damage_percent`, `STs.cpp:4334`); a consume per enemy on the path is new | M | 2 | LE Eruption (skill at each impact) | - |
 | DEM-SW-M-5 | Flashpoint's burst no longer consumes the burn: the fire stays, and the burst deals 40% less damage | Keeps the fire for Extinction or Touch Off | Players saving burns for a bigger consumer | PARTIAL: `ConsumeBurn` is a row flag with no stat | S | 4 | LE Rygar's Fury (give something up) | - |
@@ -1361,7 +1382,7 @@ Built: yes, with caveat (the wind-up root and the gore seen in play are on #3043
 | WAR-AXE-U-4 | Using your movement skill during Skull Splitter's wind-up carries the blow with you: it lands on the nearest enemy where the movement ends | Close the gap without losing the wind-up | Axe players who charge into the execute | NEW: a held swing (`ChargeTime`, `STs.cpp:251, 808`) kept pending across another skill's movement | M | 2 | Original | - |
 | WAR-AXE-U-5 | Skull Splitter hits every enemy in a 90 degree arc for 30% less damage, and each one it kills explodes in gore | The execute becomes a pack opener | Pack clearers | EXISTS: strike_arc_at_least_degrees | S | 2 | Original | - |
 | WAR-AXE-U-6 | Skull Splitter's gore throws 3 bone shards at the nearest enemies outside the blast, each dealing 100% weapon damage | The gore reaches past its radius | Pack clearers | NEW | M | 3 | Ngamahu's Flame (extra projectiles) | - |
-| WAR-AXE-U-7 | Each kill with Skull Splitter has a 25-50% chance to reset its cooldown | A clean kill can be repeated at once | Chase for kill-streak players | EXISTS: cooldown_reset_event_skill on kill | S | 2 | LE Shield Throw Focused Campaign | - |
+| WAR-AXE-U-7 | Each kill with Skull Splitter has a 25%-50% chance to reset its cooldown | A clean kill can be repeated at once | Chase for kill-streak players | EXISTS: cooldown_reset_event_skill on kill. BUILT in #2882's first five (2026-12-04) | S | 2 | LE Shield Throw Focused Campaign | - |
 
 Notes: U-1 reuses `DamageTakenIncreased` (Entangle, Warlord's Decree) and a stun Effect. U-2: the gore burst is
 `CataclysmWoundBurst.cpp:166`; a burst caused by a burst is new. U-5: fact 6; the "30% less" price is a damage row scoped
@@ -1995,7 +2016,7 @@ Built: yes (`ForcedMovement=Drag`, `SetsOffTrapsWithin` read three times; slice 
 
 | ID | Enchantment (player sentence) | What changes in play | Who chases it | Status | Size | Wt | Source | Passive flag |
 |---|---|---|---|---|---|---|---|---|
-| WAR-SPR-M-1 | Each of your gadgets fires at the enemy your Cavalry Charge strikes | The charge marks a target for every ballista. | Gadget players. | EXISTS: `gadgets_attack_hit_enemy` on `hit_dealt` (scoped by the hit's tags) | S | 2 | LE Sigeon's Reprisal (trigger on an action) | Saboteur Synchronized / Crossfire |
+| WAR-SPR-M-1 | Each of your gadgets fires at the enemy your Cavalry Charge strikes | The charge marks a target for every ballista. | Gadget players. | PARTIAL: `gadgets_attack_hit_enemy` on `hit_dealt` exists, but Cavalry Charge carries `Type.Trap`, which keeps the gadget rows from reaching it, and `coordinated_strike_all_gadgets` is read with no tags (`CataclysmMinion.cpp:587-591`), so a row cannot scope it to one skill. Found when #2882's first five were built (2026-12-04) and left out of them, not replaced; this said EXISTS until then | S | 2 | LE Sigeon's Reprisal (trigger on an action) | Saboteur Synchronized / Crossfire |
 | WAR-SPR-M-2 | Your Cavalry Charge's slam leaves an armed Spike Trap under the slammed enemy | Every charge plants a trap where it ends. | Trap players. | PARTIAL: `LeavesTrapAtDeparture` (STs.cpp:5241-5243) on Grapple and Vanishing Trap; the arrival point is a new read | S | 1 | Original | Saboteur Trail of Wire places a trap where the move began |
 | WAR-SPR-M-3 | Your Cavalry Charge impales up to 3 enemies and carries them all | One charge moves a group. | Trap players herding packs. | PARTIAL: `MaxTargets=1` has no stat on Movement | S | 2 | Original | - |
 | WAR-SPR-M-4 | Your Cavalry Charge sets off every one of your traps within 8 meters of the slam | A detonator for a trap field. | Trap players. | PARTIAL: `SetsOffTrapsWithin` (Shape.cpp:1044) has no stat | S | 3 | Original | Saboteur The Last Surprise |
@@ -2068,7 +2089,7 @@ Built: yes (Charge mode, `Effect=Stun`).
 
 | ID | Enchantment (player sentence) | What changes in play | Who chases it | Status | Size | Wt | Source | Passive flag |
 |---|---|---|---|---|---|---|---|---|
-| WAR-SW-M-1 | When your Lunge kills, you dash on to the strongest enemy within 8 meters and strike it | Lunge chains through a pack. | Clear builds. | EXISTS: `dash_to_strongest_and_strike` on `kill` | S | 1 | Original | Berserker Unstoppable Force (dual wield) adds kill-triggered strikes |
+| WAR-SW-M-1 | When your Lunge kills, you move beside the strongest enemy within 10 meters (the enemy Deathmark marked, if you have Deathmark) and strike it for 100% of weapon damage | Lunge chains through a pack. | Clear builds. | EXISTS: `dash_to_strongest_and_strike` on `kill`. BUILT in #2882's first five (2026-12-04), reworded to what the action does: the pool said 8 meters and a dash, and the action's reach is a constant 10 m (`StrongestNearReachCm`), its move a placement beside the enemy, and it takes the wearer's Deathmark mark first. The 100% is the action's per cent of weapon damage, the figure Thousand Cuts' shipped row states | S | 1 | Original | Berserker Unstoppable Force (dual wield) adds kill-triggered strikes |
 | WAR-SW-M-2 | Your Lunge can be used again within 2 seconds of hitting, at no cost | Two lunges per cooldown. | Mobile players. | PARTIAL: `RefundsCooldown` (ST.cpp:1873-1915) | S | 2 | LE "Future Focus" | - |
 | WAR-SW-M-3 | Your Lunge passes through every enemy in its path, with 100% stun chance against each | A line stun instead of one target. | Control players. | PARTIAL: `PassesThroughEnemies` (Shape.cpp:996). Chance: the ailment's `_chance` stat with the skill's tags (`CataclysmAilments.cpp:234-295`). | S | 2 | Original | - |
 | WAR-SW-M-4 | Your Lunge ends with a free Rending Strike on the enemy it hits | Dash and heavy become one action. | Sword players. | PARTIAL: `UCataclysmTriggeredSkill::Trigger`; nothing calls it at a dash's end | M | 2 | PoE Cast On Critical Strike | - |
@@ -2191,7 +2212,7 @@ Built: yes (`PlacesTrap`, `ForcedMovement=Pull,Pin`; slice WS3).
 
 | ID | Enchantment (player sentence) | What changes in play | Who chases it | Status | Size | Wt | Source | Passive flag |
 |---|---|---|---|---|---|---|---|---|
-| WAR-WHP-S-1 | Your Snare Line seizes every enemy within 4 meters and drags them all to it | A single grab becomes a vacuum. | Trap players. | EXISTS: `strike_arc_at_least_degrees` 360 (lifts `MaxTargets=1`, STs.cpp:446; the trap's cast is the row's Strike, N5) | S | 1 | Original | Saboteur Overwhelming Presence doubles trigger radius |
+| WAR-WHP-S-1 | Your Snare Line seizes every enemy within 4 meters, all 360 degrees round it, and drags them all to the trap | A single grab becomes a vacuum. | Trap players. | EXISTS: `strike_arc_at_least_degrees` 360 (lifts `MaxTargets=1`, STs.cpp:446; the trap's cast is the row's Strike, N5). BUILT in #2882's first five (2026-12-04) | S | 1 | Original | Saboteur Overwhelming Presence doubles trigger radius |
 | WAR-WHP-S-2 | Your Snare Line is worn instead of placed: it follows you and lashes out at the first enemy to come within 4 meters of you, once every 3 seconds | The trap becomes a guard that travels with you. | Trap players who melee. | PARTIAL: gadgets already walk after their summoner (Walking Arsenal, `ACataclysmMinion::GadgetFollowWithinCmFor`, Minion.cpp:3789); a trap that follows and re-arms is new | M | 2 | Original | - |
 | WAR-WHP-S-3 | When its hold ends, your Snare Line hurls the held enemy 6 meters into the nearest other enemy | The catch becomes a throw. | Control players. | NEW: a throw at another enemy | M | 2 | Original | - |
 | WAR-WHP-S-4 | Your Snare Line taunts every enemy within 8 meters to the trap when it arms | Pulls attention to the trap. | Trap players. | PARTIAL: `taunt_enemies_near_trap` (Baited) acts on `trap_armed`, whose tags are the trap's type, not the skill | S | 3 | Original | Saboteur Baited is the same rule for every trap |

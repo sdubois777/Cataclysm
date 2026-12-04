@@ -2,6 +2,135 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-04 — A weapon and a ring favour the skill-specific enchantments of the skills they serve: 4 times a generic row inside the band, and 1/32 for a skill a ring does not serve
+
+**Affects:** `game/Source/Cataclysm/Items/CataclysmDropRoll.h` and `.cpp` (`EnchantmentScopeOf`, `EnchantmentRowWeightOn`,
+`FavouredWeaponsFor`, the two constants, and the in-band draw); `Items/CataclysmDroppedItem.h` and `.cpp` (the held
+weapons read once per kill); `Items/CataclysmForge.h` and `.cpp` and `Player/CataclysmForgeCraft.cpp` (the imprint);
+`Tests/CataclysmSkillEnchantmentRollTests.cpp`; the five enchantments' tests in `Tests/CataclysmEnchantmentEffectTests.cpp`,
+`Tests/CataclysmShadowStrikesTests.cpp` and `Tests/CataclysmWarSkillsTests.cpp`; `docs/All_Things_Cataclysm.xlsx` and
+`game/Data/EnchantmentsPositive.csv` and `EnchantmentEffects.csv` (five rows, by
+`tools/apply_skill_enchantments_2026_12_04.py`); `docs/Cataclysm_GDD_v2.md` ("How Enchantments Roll");
+`docs/Skill_Enchantments.md`; this file. Issue #2882.
+
+### The owner's rulings this builds
+
+- **On weapons and rings, and on nothing else** (2026-12-03): "skill specific enchantments on weapons and rings. That
+  should provide enough slots for a real build."
+- **A weapon rolls its own skills** (#2882, 2026-11-24): "if a demonic whip drops, it will only roll skill enchantments
+  for demonic whip skills", and "This isn't going to block other enchantments, but they should be weighted more on
+  weapons".
+- **A ring favours the weapons held when it drops** (2026-12-03): "both weapons count"; "no weapon held means no skill
+  bias".
+- **Generic enchantments still roll on both** (2026-12-03): "they should just have a higher chance to roll
+  enchantments based on your available skills".
+- **An aura's rows are favoured by a weapon of its damage type** (2026-12-03): "aura enchantment favored by a weapon of
+  it's damage type".
+- **A ring can roll a skill not held, at a lower chance** (2026-12-03): "A ring can, but it should be a lower than
+  normal chance. To inspire the player making a new build".
+- **A ring favours the held weapons' auras** (2026-12-04): "Yes they should".
+
+### What was built
+
+**Which rows are skill rows is read from the row's own tags** (`EnchantmentScopeOf`): exactly one `Item.Weapon.` tag,
+one `Element.` tag and one `Slot.` tag other than `Slot.Aura` is one skill's; one `Element.` tag with `Slot.Aura` and
+no weapon tag is one aura's; anything else is generic. Every one of the 382 positive and 196 negative rows written
+before this entry is generic, so no existing row's weight changes.
+
+**The band is drawn exactly as before** (1, 4, 16, 64, ruled 2026-09-07), so the favour never changes how often a
+weight comes up. Inside the band, a row weighs:
+
+| Row | On a weapon | On a ring |
+|---|---:|---:|
+| Generic | 1 | 1 |
+| Skill or aura row the item favours | 4 | 4 |
+| Any other skill or aura row | 0 | 1/32 |
+
+On any other slot a skill or aura row weighs 0. A weapon favours itself: its weapon type, and the damage types it
+dropped with. A ring favours each held weapon, each with its own damage types, so a War axe beside a Demonic sword
+favours War axe and Demonic sword rows and not Demonic axe rows. A weapon type is compared with the tag by removing its
+spaces ("2H Crossbow" against `Item.Weapon.2HCrossbow`); `tools/tests/test_skill_enchantment_rows.py` holds that every
+weapon skill's tag is spelled that way.
+
+### Judgements, not rulings
+
+- **F = 4 and U = 1/32**, the coordinating session's judgement, to be tuned in play. Both are constants in
+  `CataclysmDropRoll.h`.
+- **A ring with no weapon held** draws every skill and aura row at 1/32 and none at 4 (the coordinating session's).
+- **The forge's imprint follows the drop's rule**, reading the weapons the crafter holds (the coordinating session's).
+- **A damage type added after the roll does not count for that weapon's own enchantments** (this session's). "This
+  weapon has 2-4 damage types" adds its types after the enchantments are drawn (`RollItem` reads the favoured weapons
+  before `TopUpDamageTypes` runs), which is the order the code ran in before; it was kept.
+
+### Research
+
+The research settles the shape: a row that suits the item weighted up, and a row not for the item excluded. It does not
+settle the numbers: no shipped game publishes a favoured and unfavoured pair for skill-tied modifiers. Figures below
+were fetched again on 2026-12-04 before being written here.
+
+- **Path of Exile 1**, exact, from Path of Building's modifier table
+  (https://github.com/PathOfBuildingCommunity/PathOfBuilding/blob/dev/src/Data/ModExplicit.lua, `dev` branch, read with
+  `gh api`): "+1 to Level of all Fire Spell Skill Gems" weighs 250 on a wand, sceptre, dagger or focus and 0 by default,
+  so a modifier not for an item type is excluded, not reduced. 364 attack modifiers carry the multiplier
+  `{ 100, 50, 100, 50, 50, 50, 100 }`, which halves them on a base whose main purpose is something else. That 2 to 1 is
+  the only favoured ratio a shipped game exposes in data. Path of Exile weights its skill-family modifiers down against
+  generic ones, not up.
+- **Diablo III "smart loot": 85% of drops for your class, 15% for other classes.** A community figure: a non-staff
+  forum post (Unicron-11646, 2020-01-15,
+  https://us.forums.blizzard.com/en/d3/t/drop-table-for-other-class-item-broken/11295) calls it "the official number
+  for smart loot" and cites nothing. No Blizzard post with the figure was found.
+- **Last Epoch**, beta 0.7.9 patch notes (https://forum.lastepoch.com/t/beta-0-7-9-patch-notes/22630): "Increased the
+  drop rates of class specific affixes." No figure.
+- **Diablo IV:** no figure found.
+- **Pages that refused:** poewiki.net (bot block), di.diablowiki.net (403), diablo.fandom.com (402), GameSpot (403).
+
+**Why 4 and not 2.** #2882 asks that a player regularly sees enchantments for the skills they use. Modelled on the real
+pools when the whole design pool is built (a script of the in-band pick, not the game): with F = 2 a weapon with three
+enchantments carries one for its own skills 25.2% of the time, and with F = 4 39.7%. 4 is also this game's own step
+between weights, so one favoured step is one weight step.
+
+**Why 1/32.** About 1,030 skill rows are unheld against about 40 held for one weapon. With F = 4, U = 1/32 makes 83% of
+a ring's skill rows the held weapon's (the same model), the share nearest the community 85/15. U = 1/16 gives 71%.
+
+**The shares are far lower today.** With the five rows of this entry built, a skill row is rare on any item; the
+figures above are what the design reaches as `docs/Skill_Enchantments.md` is built.
+
+### The five enchantments
+
+Built from data alone, through `tools/apply_skill_enchantments_2026_12_04.py` (it refuses any cell holding a third
+value, and a second run writes nothing):
+
+| Row (pool ID) | Sentence | Weight | Effect |
+|---|---|---:|---|
+| WAR-AXE-U-7 | Each kill with Skull Splitter has a 25%-50% chance to reset its cooldown | 2 | `cooldown_reset_event_skill` on `kill` |
+| DEM-SW-M-2 | Killing an enemy with Flashpoint's burst resets Flashpoint's cooldown | 2 | the same, 100, under `killing_blow_was_a_hit`, so a burn tick's kill does not count |
+| WAR-WHP-S-1 | Your Snare Line seizes every enemy within 4 meters, all 360 degrees round it, and drags them all to the trap | 1 | `strike_arc_at_least_degrees` flat 360, which lifts the strike's one-target limit |
+| DEM-SW-H-1 | Quench cuts twice: a second cut follows at once for 60% of the damage | 2 | `repeat_skill` on `skill_use`, 100, damage share 60 |
+| WAR-SW-M-1 | When your Lunge kills, you move beside the strongest enemy within 10 meters (the enemy Deathmark marked, if you have Deathmark) and strike it for 100% of weapon damage | 1 | `dash_to_strongest_and_strike` on `kill`, 100 |
+
+- **Lunge was reworded to the action** (the coordinating session, 2026-12-04): the pool said 8 meters and a dash; the
+  action's reach is a constant 10 m (`StrongestNearReachCm`), its move a placement beside the enemy, and it takes the
+  wearer's Deathmark mark first. **Its 100 is Thousand Cuts' figure**: the shipped passive row `Shadow_capstone_200#4`
+  gives the same action 100, the per cent of weapon damage `ApplyHit` deals.
+- **Quench's sentence leaves out** the pool's "and consumes the fire the first one set": the repeat is a whole Quench,
+  and no test checks what the second cut finds left to consume.
+- **Cavalry Charge (WAR-SPR-M-1) is out, not replaced** (the coordinating session, 2026-12-04). It carries `Type.Trap`,
+  which keeps the gadget rows from reaching it, and `coordinated_strike_all_gadgets` is read with no tags, so a row
+  cannot scope it to one skill. The pool said it was one data row.
+
+No existing enchantment's weight or tags changed.
+
+### Tests
+
+`Cataclysm.SkillEnchantmentRoll.` holds the roll: the exact weights at tolerance 0; draws with fixed seeds whose
+tolerances are stated against the shares they separate; a rolled ring and weapon through `RollItem`; the kill drops
+reading the worn weapons through `SpawnDropsFor`; and the imprint. Its golden test holds the draws `development` made
+before the change for slots that carry no skill row (`7f4deed27`). `Cataclysm.SkillEnchantmentRows.` and
+`Cataclysm.WarSkills.SnareLineWidenedDragsEveryEnemyWithinItsReach` hold the five rows, each beside a control skill
+that shares two of its three tags.
+
+---
+
 ## 2026-12-04 — A Cow Level's gear and gems roll rarity at the next difficulty tier's chances, and a kill there takes its rolled gear twice
 
 **Affects:** `game/Source/Cataclysm/Items/CataclysmDropRoll.h` and `.cpp` (`RarityTierFor`, `GearRollsFor`,
