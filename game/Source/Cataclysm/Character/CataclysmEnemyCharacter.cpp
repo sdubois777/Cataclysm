@@ -2388,9 +2388,12 @@ void ACataclysmEnemyCharacter::ApplyStartingAttributes()
 		// A MULTIPLIER ON THE FRESHLY COMPUTED BASE, NEVER ON THE ATTRIBUTE.
 		// This function runs again every time a spawner sets anything, so a
 		// multiplier applied to the current value would compound on every call.
+		// AND WHAT WAR'S 1 ON 1 ATE, ADDED AFTER THE MULTIPLIERS: half the eaten allies' own maximum health, a flat
+		// figure each recompute adds again rather than one this rewrite would drop. 2026-12-03.
 		const float ScaledHealth = StartingMaxHealth * HealthScale
 			* UCataclysmEnemyModifiers::MaxHealthMultiplier(ModifierRows)
-			* CommanderHealthMultiplier;
+			* CommanderHealthMultiplier
+			+ OneOnOneAddedMaxHealth;
 
 		// MAXIMUM FIRST, THEN CURRENT, and the order is not incidental. The vital
 		// attribute set clamps health to the maximum in PreAttributeChange, so
