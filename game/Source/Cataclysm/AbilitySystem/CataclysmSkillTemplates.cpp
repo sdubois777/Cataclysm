@@ -1267,7 +1267,7 @@ void UCataclysmStrikeSkill::InputReleased(
 	Super::InputReleased(Handle, ActorInfo, ActivationInfo);
 
 	// A SWING THAT IS BEING HELD GOES NOW, AND ONLY FOR A ROW THAT STATES A
-	// FLOOR. Backswing: "release at any time: the swing lands for 175% weapon
+	// FLOOR. Backswing: "release at any time: the swing lands for 191% weapon
 	// damage at once." `MinDamagePercent` IS that floor, so a row without one
 	// has no answer for being let go early -- The Whole Weight says "hold it for
 	// 3 seconds" and names being killed as the only escape. Issue #1141.
