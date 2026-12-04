@@ -1200,6 +1200,9 @@ protected:
 	 */
 	bool PlaceItsTrapInstead();
 
+	// PUBLIC SO A TEST CAN READ THE ROW A HELD SKILL GIVES ITS TRAP: `Cataclysm.SaveLoad.ATrapCastingItsSkillsRow...`
+	// compares it with the row a load rebuilds from the table (`FCataclysmSaveApply::MinionInto`). Both only read.
+public:
 	/** The row this skill was stamped from, rebuilt from what `UCataclysmWeaponSkills::StampOnto` wrote: a W8 trap's. */
 	FCataclysmWeaponSkill RowForItsTrap() const;
 
@@ -1215,6 +1218,7 @@ protected:
 	 */
 	FCataclysmWeaponSkill RowForALeftTrap() const;
 
+protected:
 	/**
 	 * Place the trap this skill leaves (`RowForALeftTrap`) at `Where`, for its avatar, through
 	 * `ACataclysmMinion::PlaceRowTrap`, reserving no Fervour (W8's judgement, after the ruled "Mines from this ability
