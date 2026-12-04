@@ -160,7 +160,7 @@ bool FCataclysmCharacterSelectContinueTest::RunTest(const FString&)
 			 bSandbox && SandboxMap == UCataclysmCharacterSelectWidget::CapitalMap);
 	TestTrue(TEXT("a character in no run opens the capital"), bNoRun && NoRunMap == UCataclysmCharacterSelectWidget::CapitalMap);
 	TestTrue(TEXT("CONTROL: the capital is not the sandbox"),
-			 FString(UCataclysmCharacterSelectWidget::CapitalMap) != FString(UCataclysmCharacterSelectWidget::SandboxMap));
+			 FString(UCataclysmCharacterSelectWidget::CapitalMap) != FString(TEXT("/Game/Maps/L_Sandbox")));
 	TestFalse(TEXT("an unreadable row cannot be continued"), bUnreadable);
 	TestFalse(TEXT("and says why"), UnreadableWhy.IsEmpty());
 	TestTrue(TEXT("Continue goes"), bContinued);
