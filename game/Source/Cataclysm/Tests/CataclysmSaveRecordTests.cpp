@@ -21,6 +21,7 @@
 #include "Save/CataclysmSaveRecords.h"
 #include "Save/CataclysmSaveStorage.h"
 #include "Serialization/JsonSerializer.h"
+#include "Serialization/JsonWriter.h"
 #include "Tests/CataclysmSaveFixtures.h"
 
 /**
@@ -1494,6 +1495,88 @@ bool FCataclysmSaveRunFileWithoutTheDarkFloor::RunTest(const FString&)
 	TestFalse(TEXT("a file without the fields reads as not on the dark floor"), Read->Floor.bOnTheDarkFloor);
 	TestEqual(TEXT("and with no floor fallen from"), Read->Floor.DarkFloorFellFrom, 0);
 	TestEqual(TEXT("and it still reads its floor's number"), Read->Floor.Floor, 6);
+	return true;
+}
+
+/**
+ * A RUN FILE WRITTEN BEFORE MINIONS WERE SAVED STILL LOADS, with no minions and nothing refused. The owner's current
+ * save is such a file. `FCataclysmSavedFloor::Minions` was added on 2026-12-04 WITHOUT raising the run record's
+ * version, under the coordinating session's ruling of that day that a field added with a default raises none, so a
+ * version 23 file may or may not hold it, and both must load.
+ *
+ * It goes through `FCataclysmSaveStorage::FromJson`, the storage's own read with its version and shape checks, which
+ * `Cataclysm.SaveLoad.AFloorRecordWrittenBeforeMinionsWereSavedReadsBackWithNone` (one floor record, read with the
+ * JSON converter) does not. Built from the committed file with the key taken out, as
+ * `AFileWithoutThePartOfADayStillLoads` is, because `EveryFixtureHoldsEveryFieldItsRecordWrites` lets no committed
+ * file lack it. Parsed and written back rather than a line removed, because the minion list spans many lines.
+ */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmSaveRunFileWithoutMinions,
+	"Cataclysm.SaveRecords.ARunFileWithoutMinionsStillLoads",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmSaveRunFileWithoutMinions::RunTest(const FString&)
+{
+	FString Text;
+	FString Reason;
+	if (!CataclysmSaveFixtures::Read(TEXT("Run_v23.json"), Text, Reason))
+	{
+		AddError(Reason);
+		return false;
+	}
+
+	const TSharedPtr<FJsonObject> Json = CataclysmSaveFixtures::Parse(Text);
+	const TSharedPtr<FJsonObject>* Floor = nullptr;
+	if (!Json.IsValid() || !Json->TryGetObjectField(TEXT("Floor"), Floor) || Floor == nullptr || !Floor->IsValid())
+	{
+		AddError(TEXT("Run_v23.json has no Floor object, so this test would prove nothing"));
+		return false;
+	}
+
+	// THE CONTROL. If the committed file held no minion, taking the key out would change nothing and the empty list
+	// below would pass for the wrong reason.
+	const TArray<TSharedPtr<FJsonValue>>* Minions = nullptr;
+	if (!TestTrue(TEXT("CONTROL: the committed file holds a minion list"),
+				  (*Floor)->TryGetArrayField(TEXT("Minions"), Minions) && Minions != nullptr)
+		|| !TestEqual(TEXT("CONTROL: with one minion in it"), Minions->Num(), 1))
+	{
+		return false;
+	}
+	(*Floor)->RemoveField(TEXT("Minions"));
+
+	FString Older;
+	const TSharedRef<TJsonWriter<>> Writer = TJsonWriterFactory<>::Create(&Older);
+	if (!TestTrue(TEXT("set-up: the file without the key was written back to text"),
+				  FJsonSerializer::Serialize(Json.ToSharedRef(), Writer)))
+	{
+		return false;
+	}
+	if (!TestFalse(TEXT("the older shape really is missing the key"), Older.Contains(TEXT("\"Minions\""))))
+	{
+		return false;
+	}
+
+	ECataclysmSaveLoadResult Result = ECataclysmSaveLoadResult::NotValidJson;
+	FString Message;
+	UCataclysmRunSave* Read = Cast<UCataclysmRunSave>(
+		FCataclysmSaveStorage::FromJson(Older, UCataclysmRunSave::StaticClass(), GetTransientPackage(), Result,
+										Message));
+	AddInfo(FString::Printf(TEXT("RUN FILE WITHOUT MINIONS: %s -- %s; %d minions"),
+							FCataclysmSaveStorage::Describe(Result), *Message, Read ? Read->Floor.Minions.Num() : -1));
+
+	// IT LOADS AT ALL, which is the half a player would notice: a refused file loses the whole save.
+	if (!TestNotNull(TEXT("a run file without the key still loads"), Read))
+	{
+		return false;
+	}
+	TestEqual(TEXT("and nothing was refused"), static_cast<int32>(Result),
+			  static_cast<int32>(ECataclysmSaveLoadResult::Loaded));
+	TestEqual(TEXT("the floor holds no minions"), Read->Floor.Minions.Num(), 0);
+
+	// AND NOTHING ELSE WAS LOST WITH IT.
+	TestEqual(TEXT("the day still reads"), Read->Day, 118);
+	TestEqual(TEXT("on the floor the file names"), Read->Floor.Floor, 6);
+	TestEqual(TEXT("with its two creatures"), Read->Floor.Creatures.Num(), 2);
+	TestEqual(TEXT("and its one character placement"), Read->Floor.Characters.Num(), 1);
 	return true;
 }
 

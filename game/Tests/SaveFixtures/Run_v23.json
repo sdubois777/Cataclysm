@@ -513,6 +513,84 @@
 				"PotionsDrunk": 2,
 				"ClassResource": 35.5
 			}
+		],
+		"Minions": [
+			{
+				"TypeName": "Bolt Turret",
+				"TypeTags": [
+					"Minion.Gadget"
+				],
+				"SpawnOrder": 7,
+				"Location": {
+					"X": 1300.5,
+					"Y": -600.25,
+					"Z": 96
+				},
+				"Rotation": {
+					"Pitch": 0,
+					"Yaw": 90.5,
+					"Roll": 0
+				},
+				"Scale": {
+					"X": 1,
+					"Y": 1,
+					"Z": 1.5
+				},
+				"Health": 140.5,
+				"MaxHealth": 200,
+				"EnergyShield": 12.5,
+				"MaxEnergyShield": 25,
+				"bBurnsWhatItHits": true,
+				"OwnDamagePerHit": 18.25,
+				"ReservedFervour": 5,
+				"ExtraReservedFervour": 2.5,
+				"LifeSecondsLeft": 6.5,
+				"GrantedLifetimeSeconds": 12,
+				"TimesLifetimeRenewed": 1,
+				"SummoningSkillRow": "War_Hammer_Support",
+				"LevelFactorOnCreatures": 1.25,
+				"SkillGadgetSlot": "Support",
+				"SkillGadgetSecondsStanding": 3.5,
+				"SkillTrapSlot": "Special",
+				"bSkillTrapArmed": true,
+				"SkillTrapSecondsToArm": 0.5,
+				"bSkillTrapUnreserved": true,
+				"bSkillTrapCastsItsOwnRow": true,
+				"SkillTrapOwnRow": "War_Dagger_Special",
+				"bSkillTrapOwnRowIsALeftTrap": true,
+				"BoltedAttackSlots": [
+					"Heavy"
+				],
+				"BoltedAttackFigures": [
+					0.75
+				],
+				"GadgetsBoltedIn": 2,
+				"EmpoweredFervour": 1.5,
+				"OverclockFervourDrained": 0.25,
+				"bJuryRigged": true,
+				"SpawnedMaxHealth": 180,
+				"ExplosionRadiusCm": 250,
+				"TauntRadiusCm": 600,
+				"TauntEverySeconds": 4,
+				"bWidensSummonersSiphon": true,
+				"EffectTagsItsBlowsLay": [
+					"Effect.Debuff.Chill"
+				],
+				"EffectSecondsItsBlowsLay": [
+					2.5
+				],
+				"EffectMagnitudeItsBlowsLay": 0.125,
+				"EffectDamageTypeItsBlowsLay": "War",
+				"DamageOverTimeTagsItsBlowsLay": [
+					"Effect.DoT.Bleed"
+				],
+				"SecondsSinceRisen": 9.5,
+				"bHasArmyMark": true,
+				"bRaisedFromTheDead": true,
+				"bHealthKeptLive": true,
+				"TypeHealth": 160,
+				"HealthFromRows": 40
+			}
 		]
 	},
 	"Walk": {

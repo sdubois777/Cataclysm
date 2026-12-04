@@ -4398,6 +4398,7 @@ ACataclysmMinion* ACataclysmMinion::PlaceRowTrap(AActor* Player, const FCataclys
 	Placed->SkillTrapOwnRow = Row;
 	Placed->SkillTrapOwnRow.Slot = Slot;
 	Placed->SkillTrapOwnRow.Params.bPlacesTrap = false;
+	Placed->bSkillTrapOwnRowIsALeftTrap = !bReservesFervour;
 	Placed->BeginSkillTrapArming(SkillTrapArmingSecondsFor(Player, Placed->TypeTags, Placed));
 
 	// ITS RESERVE, and the spendable Fervour cut to what is left; NONE FOR ONE CALCULATED CHAOS PLACED, which is marked

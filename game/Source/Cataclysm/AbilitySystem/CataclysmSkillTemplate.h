@@ -60,6 +60,13 @@ public:
 	FName SkillRow;
 
 	/**
+	 * `Row` made the blast a trap it leaves casts, as `RowForALeftTrap` makes this skill's. Static and public so a
+	 * save's load can rebuild a standing left trap's row from the weapon-skills table when the skill that left it is
+	 * not held (`FCataclysmSaveApply::MinionInto`, 2026-12-04). ONE FUNCTION, so the two cannot drift apart.
+	 */
+	static FCataclysmWeaponSkill LeftTrapRowFrom(FCataclysmWeaponSkill Row);
+
+	/**
 	 * Where Follow Through's free repeat is aimed: the nearest living enemy in
 	 * reach when it was made. Issue #1515. `AimPoint` answers this instead of
 	 * the cursor while `bFreeRepeat` is set, ruled 2026-09-24, so the repeat
@@ -1193,6 +1200,9 @@ protected:
 	 */
 	bool PlaceItsTrapInstead();
 
+	// PUBLIC SO A TEST CAN READ THE ROW A HELD SKILL GIVES ITS TRAP: `Cataclysm.SaveLoad.ATrapCastingItsSkillsRow...`
+	// compares it with the row a load rebuilds from the table (`FCataclysmSaveApply::MinionInto`). Both only read.
+public:
 	/** The row this skill was stamped from, rebuilt from what `UCataclysmWeaponSkills::StampOnto` wrote: a W8 trap's. */
 	FCataclysmWeaponSkill RowForItsTrap() const;
 
@@ -1208,6 +1218,7 @@ protected:
 	 */
 	FCataclysmWeaponSkill RowForALeftTrap() const;
 
+protected:
 	/**
 	 * Place the trap this skill leaves (`RowForALeftTrap`) at `Where`, for its avatar, through
 	 * `ACataclysmMinion::PlaceRowTrap`, reserving no Fervour (W8's judgement, after the ruled "Mines from this ability
