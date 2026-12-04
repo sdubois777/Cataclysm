@@ -108,6 +108,577 @@ the edit or both after it, and verifies that no other cell changed.
 
 ---
 
+## 2026-12-03 — A kill by the player's minion's death blast or explosion counts for Blood Gates: two tests
+
+**Affects:** `game/Source/Cataclysm/Tests/CataclysmDungeonModifierEffectsTests.cpp` (two new tests); this file (this
+entry; two line numbers corrected in the Blood Gates entry below; that entry and the Saboteur slice (b) entry put in
+their right order). No game code changes.
+
+### WHAT THE TWO TESTS MEASURE
+
+The Blood Gates entry below ("Kills by the player's minions, traps and gadgets count for Blood Gates and for the nine
+other floor rules that count the player's kills") read from the code, and did not measure, that a kill by a minion's
+own death blast counts. The blast names the dying minion as the dealer, and `UCataclysmTeams::IsOwnedBy` answers false
+at a link that is no longer valid, so the kill counts only if the minion is still valid when the rule reads the death.
+A dying minion deals two different blasts, by two different routes, so there is a test for each:
+
+- `Cataclysm.DungeonModifierEffects.AKillByThePlayersMinionsDeathBlastCountsForTheBloodGates`: Shared Ruin's blast.
+  The player holds the two Shared Ruin figures (`ACataclysmMinion::DeathBlastPercentOfMaximumHealthStat` at 10000 and
+  `DeathBlastRadiusMetresStat` at 1); a minion half a metre from a creature has its health written to 0. The death
+  handling in `CataclysmVitalAttributeSet.cpp` calls `ACataclysmMinion::DeathBlast` before `HandleDeath`.
+- `Cataclysm.DungeonModifierEffects.AKillByThePlayersMinionsExplosionCountsForTheBloodGates`: the explosion of Every
+  One Bursts. The player holds `minion_explodes_on_death`; an Imp, whose type row states what its explosion is worth,
+  has a one-metre explosion radius recorded, the creature beside it is left one point of health, and the Imp's health
+  is written to 0. `ACataclysmMinion::HandleDeath` calls `Explode`, which deals its damage and then destroys the Imp.
+
+Each test first has a creature kill a creature and asserts the panel still reads `blood gates: 0 of 3 slain, open at
+2`; then the blast kills the creature beside the minion and not the two four metres away, and the panel reads `blood
+gates: 1 of 3 slain, open at 2`. A health write is a real death: `SetNumericAttributeBase` reaches
+`PostAttributeBaseChange`, which calls the same death handling a blow's `PostGameplayEffectExecute` calls.
+
+The explosion test carried a risk named before its run: the Imp is marked dead before `Explode` deals its damage, and a
+dealer already dead might have been refused. It was not; the test passed.
+
+### THE LOG'S ORDER, PUT RIGHT
+
+The Blood Gates entry and the Saboteur rework's slice (b) entry were in the wrong order. Entries of one day go newest
+first by the author date of the branch commit that wrote each: Blood Gates' `6fca7d84f` is 2026-12-03 20:29:28 UTC and
+slice (b)'s `9a4483192` is 20:36:35 UTC, so slice (b) goes above. The Blood Gates branch put its own entry on top when
+it resolved the merge conflict with a script of its own. This branch swaps them with
+`tools/resolve_decisions_log.py insert`, run alone: the log without slice (b)'s entry, then slice (b)'s entry inserted
+first. The result was checked to be the log as it was, with the two entries' lines exchanged and nothing else
+changed.
+
+### THE LINE NUMBERS, CORRECTED
+
+The Blood Gates entry cited `Destroy()` at line 2973 of `CataclysmMinion.cpp` and `HandleDeath()` at about line 3705
+of `CataclysmVitalAttributeSet.cpp`; both were written without being re-read. Re-read on `7676ac3fb` (the same on
+`b4e1f9719`, the Blood Gates head): `Explode` starts at line 2794, its damage call is at 2877, `Destroy()` is at 2918,
+and `HandleDeath()` is at 3707. The other numbers in that paragraph (3696, `CataclysmEnemyCharacter.cpp:204`,
+`CataclysmSkillEffects.cpp:5139`, `CataclysmCombatEvents.cpp:395`, `CataclysmDungeonGameMode.cpp:1455`) were re-read
+and stand.
+
+### Evidence
+
+Measured 2026-12-03 in worktree `C:/wtbg` on `7676ac3fb` (development `5679a835b` merged in), Unreal lock held for the
+window. Every figure was registered with the coordinating session before its run and matched.
+
+- LFS pointer files: 0 of 142.
+- Build: `Build: Succeeded - 68 actions, 63 files compiled`.
+- Narrow run, `Cataclysm.DungeonModifierEffects.`: `826 tests performed, 826 succeeded, 0 failed`; `Test saves: 583
+  written and deleted, 0 left behind`. Both new tests `Result={Success}` in the log.
+- Whole Unreal suite: `6423 tests performed, 6423 succeeded, 0 failed. 67 skipped part of what they check`; `Test saves:
+  934 written and deleted, 0 left behind`; 0 `Package is unloadable`.
+- Guard proof (`prove_cpp_guard`, prefix `Cataclysm.DungeonModifierEffects.`), the step to the next link in
+  `UCataclysmTeams::IsOwnedBy` (`Link = UCataclysmCommand::CommanderOf(Link);`) replaced with `Link = nullptr;`:
+  PROVED. With the break in, 826 performed, 812 succeeded, 14 failed, exactly the fourteen predicted: the Blood Gates
+  entry's twelve and the two new tests. Restored: 826 performed, 826 succeeded, 0 failed.
+- Final build: `Build: Succeeded - target already up to date, 0 actions, nothing compiled`.
+- Whole Python suite, after the window, with every edit to this file in place except this line: `10671 passed, 10
+  skipped in 1042.73s`; JUnit tests 10681, failures 0, errors 0, skipped 10. The tenth skip is
+  `test_the_real_check_refuses_this_checkout_when_it_has_no_binaries`, which skips because the window built this
+  checkout's modules. After this line was added, the separator and real-files tests and `ruff check .` were run again.
+
+---
+
+## 2026-12-03 — War counts as built again: a character draws Demonic, Death and War first
+
+**Affects:** `game/Source/CataclysmEmpire/Empire/CataclysmRoster.cpp` (`UCataclysmRoster::Built` gains War) and `.h`
+(its comment); `game/Source/CataclysmEmpire/Tests/CataclysmRosterTests.cpp`
+(`Cataclysm.Roster.TheBuiltCataclysmsAreDemonicAndDeathAndNotWar` renamed
+`Cataclysm.Roster.TheBuiltCataclysmsAreDemonicDeathAndWar` and turned round, and two comments);
+`sim/cataclysm_sim/config.py` (`BUILT_CATACLYSMS` gains War); `sim/cataclysm_sim/policies.py` (the Siege shares'
+prose); `conftest.py` (the test hold installs before collection); `sim/tests/test_analysis_scripts.py` (two tests
+marked `real_built_list`); `tools/tests/test_a_simulation_test_faces_the_named_built_list.py` (the hold's own tests);
+`sim/tests/test_the_cataclysms_drawn_belong_to_the_character.py`,
+`tools/tests/test_a_character_keeps_its_cataclysm_draw.py` and
+`tools/tests/test_only_built_cataclysms_are_drawn_first.py` (the draws and figures they pin); `docs/Cataclysm_GDD_v2.md`
+(the sentence naming the built Cataclysms); this file.
+
+### The owner's choice
+
+On 2026-12-03 the project owner was asked whether War should now count as built. They chose the option labelled,
+verbatim, "Count War as built now". The option read, verbatim:
+
+> "Add War to the built list (one line in the game, one in the simulation, and their shared test). Then tier 1 and 2
+> runs can draw War, with no War creatures in its dungeons."
+
+This reverses the part of the entry of 2026-11-26, "War is not built: a character draws Demonic and Death first, and
+no longer War", that took War off the list. The rest of that entry and the ruling of 2026-11-26 it records, that only
+built Cataclysms are drawn first, stand.
+
+### What changes in play
+
+| What | Before | Now |
+|---|---|---|
+| The Cataclysms a character draws first | Demonic and Death, in a random order | Demonic, Death and War, in a random order |
+| A tier 1 or tier 2 run | faces Demonic or Death or both | may face War |
+| A tier 3 run | Demonic, Death and one unbuilt Cataclysm | Demonic, Death and War |
+| A run saved before this change | keeps the Cataclysms its record stores | unchanged; the character's next new run draws from the new list |
+
+War dungeons were already reached before this change, at tier 3 and up and when a city falls to War (a Quest Siege).
+What changes is that tiers 1 and 2 can reach them.
+
+### What a War dungeon holds
+
+Read from the code on 2026-12-03, not changed by this entry:
+
+- **Its creatures are the Demonic list, dealing War damage.** `FCataclysmFloorPopulator::PackKindsFor` has a case for
+  Death only (the Wraith in place of the Hellhound); every other Cataclysm, War among them, draws Imp, Hellhound, Brute,
+  Abyssal Warden and Corrupted Sentinel, with the Succubus as escort (`EscortFor`). The dungeon's damage type is War,
+  which has a resistance, Bleed as its ailment and an element visual.
+- **Three War rows can be drawn and have no code.** The enemy modifier `War_1_On_1` (`game/Data/EnemyModifiers.csv`)
+  can be drawn by a creature on a War floor and does nothing. The dungeon modifiers `War_Supply_Lines` and
+  `War_Battlefield_Tactics` (`game/Data/DungeonModifiers.csv`) can be drawn whenever War is active, and add only their
+  danger weight. This was already so at tier 3 and up.
+- **Bosses, quests and loot are no different from any other Cataclysm's.** Every floor boss is a Gatekeeper; War needs
+  10 Quest objectives; War's Quest dungeons are Sieges, which play as ordinary floors; drops are by rarity.
+- No check, assertion or refusal was found for War in the population, brief, roster or surge code.
+
+### The simulation
+
+`BUILT_CATACLYSMS` gains War, so the model's real default draws it at tiers 1 and 2 as the game does. The root
+`conftest.py` still holds every test not marked `real_built_list` at the list of 2026-11-26, Demonic and Death, so
+those tests do not move. `policies.py` stated Siege shares measured on that list (94.89 / 0.00 / 5.11 / 0.00); it now
+says they were measured on that list, that War counts as built again from 2026-12-03, and that the real default's
+shares have not been measured since. By the coordinating session's ruling, `experiments.py` was not run for this.
+
+THE TEST HOLD NOW INSTALLS BEFORE COLLECTION, in `pytest_configure`, rather than as a function-scoped fixture: a
+module-scoped fixture is made before the function-scoped fixtures of its first test, so once War was built such
+fixtures met the real list, and two tests compare this process with worker processes, which never had the hold. Five
+tests failed on the first whole run of this change: in `sim/tests/test_the_siege_prose_in_policies_is_true.py`,
+`test_the_shares_and_the_rate_are_what_a_campaign_produces` and
+`test_it_is_within_a_day_of_a_fresh_measurement[Bulwark]`;
+in `sim/tests/test_analysis_scripts.py`, `test_the_arrival_rate_is_the_engines_own_arithmetic`,
+`test_the_fan_out_measures_what_this_process_measures` and `test_the_fan_out_here_measures_what_this_process_measures`.
+The last two are marked `real_built_list`, so this process and its workers both meet the real list.
+
+### The judgements
+
+- **The order of the list carries no meaning.** `UCataclysmRoster::OrderFor` and `engine.cataclysm_order_for` ask only
+  whether a Cataclysm is in it, so Demonic, Death, War draws exactly as any other order of the three would.
+- **The C++ test's override check now uses a list without War**, since with War built a list holding War would show
+  nothing: inside an override naming Demonic alone War is not built, and once every override is gone it is again.
+
+### Not covered
+
+- **The Blueprints were not searched for the built list.** Only C++ and Python were.
+- Whether the cooked `DT_EnemyModifiers` and `DT_DungeonModifiers` assets hold the three War rows was not checked; the
+  CSVs do.
+- About 60 Unreal tests (`Cataclysm.SaveLoad.` and `Cataclysm.EmpireRunTier.` among them) begin runs from a seed taken
+  from the clock with no override, and can now meet War at tiers 1 and 2. They were not read one by one; the whole
+  Unreal run is what shows whether any assumed it could not.
+
+---
+
+## 2026-12-03 — Skill-specific enchantments exist: a design pool of 1,096 for the Demonic, War and Death weapon skills, rolled on weapons and rings and favouring the skills of the weapons held
+
+**Affects:** `docs/Skill_Enchantments.md` (new: the pool); `docs/Cataclysm_GDD_v2.md`, section "How Enchantments Roll"
+(its opening sentence); `docs/README.md` (the new document listed); this file. No game code, no file in `game/Data/`
+and not the design workbook: a row enters those only when it is built.
+
+### THE OWNER'S WORDS
+
+- Issue #2881, 2026-11-24: "Add a backlog item to create skill specific enchantments once all of the skills have been
+  made."
+- Issue #2882, 2026-11-24: "another that limits skill specific enchantments to ones matching the damage types on the
+  weapon. So if a demonic whip drops, it will only roll skill enchantments for demonic whip skills. This isn't going to
+  block other enchantments, but they should be weighted more on weapons and fit those rules. Otherwise, players would
+  never get enchantments for their own skills and they'd rage."
+- 2026-12-03, the request: "go through all of the current skills and proposes skill specific enchantments for the ones
+  we have built. They should be interesting effects that change the behavior of the skill. For instance something like
+  your ballistas fire x-y additional projectiles in a fan or x ability ricochets or creates fissures or chains or is
+  homing or explodes at the end or whatever. We're looking for fun effects that players will want to chase. Don't have
+  it implement anything, just propose 5-10 new enchantments per skill for demonic/war/death."
+- 2026-12-03, on the first draft: "i'd prefer if it just changed the overly similar ones and made them more... unique
+  based on whatever skill is being used." And: "Ok so one really good one is shield bash basically turning into shield
+  throw. Everyone loves shield throw builds and that is a great way to change the way the skill works."
+- 2026-12-03, adopting it: "Alright, if you think the proposed skill enchantments are good enough for players to create
+  unique and interesting builds then I'd say go ahead and add them to the enchantment docs and write a few stories for
+  them. Maybe a story for each damage type or break it down further to weapon + damage type. These don't need to be
+  done immediately or anything, we've got plenty to do already"
+
+- 2026-12-03, on which items roll them: "skill specific enchantments on weapons and rings. That should provide enough
+  slots for a real build."
+- 2026-12-03, on a ring: the owner chose an option labelled "Your equipped weapon (Recommended)", whose text (written by
+  the coordinating session) read: "A ring that drops rolls enchantments for the skills of the weapon type and damage
+  type you are holding when it drops. Rings then feed the build you are playing." Then, on two weapons: "both weapons
+  count". On none: "no weapon held means no skill bias".
+- 2026-12-03, on the generic pool: "rings and weapons should still be able to roll the more generic enchantments, they
+  should just have a higher chance to roll enchantments based on your available skills"
+- 2026-12-03, on letting Bull Rush be used while stunned (row WAR-FST-M-4 of the draft): "And no to bull rush being
+  usable while stunned I think? unless there's enough reason to let it"
+- 2026-12-03, on how an enchantment lays an ailment: "a lot of those skill enchantments say something about dots but
+  the wording needs to fall in line with the way the game is right now. So anything that says something like "applies
+  bleed" should be "has 100% bleed chance". This way the players own bleed chance counts towards it as well and it
+  scales appropriately with the magnitude and such"
+- 2026-12-03, answering the three questions of #3098 (minions, auras, a ring and a skill not held): "Minions should
+  have their own ailment stats and affixes probably? aura enchantment favored by a weapon of it's damage type. A ring
+  can, but it should be a lower than normal chance. To inspire the player making a new build"
+
+The quotations of 2026-12-03 reached this branch relayed verbatim by the coordinating session; the two of 2026-11-24
+are copied from the issues.
+
+### WHAT WAS DECIDED
+
+1. **Skill-specific enchantments exist.** The design document's section "How Enchantments Roll" opened "Enchantments
+   are tag-based rather than skill-specific, ensuring the loot pool remains manageable while still feeling relevant to
+   builds." It now says most enchantments are tag-based, that skill-specific ones also exist, how they roll, and where
+   their pool is.
+2. **They roll on weapons and rings, and on nothing else.** Both keep the generic enchantments; on both, the
+   skill-specific ones they favour get a higher chance. A weapon favours the skills of its own weapon type and of the
+   damage types it carries (#2882). A ring favours the skills of each weapon held when it drops, by that weapon's type
+   and damage type, and with no weapon held it favours none. An aura's rows are favoured by a weapon of the aura's
+   damage type. A ring can also roll a skill-specific enchantment for a skill the player does not hold, at a lower than
+   normal chance, "To inspire the player making a new build".
+3. **Bull Rush keeps the stun rule of issue #1627.** The draft row that let it be used while stunned was declined and
+   replaced by a different Bull Rush proposal, WAR-FST-M-4 in the pool, written by the same rules as the other
+   rewrites. The one other row that let a skill be used while stunned, Ashwalk's DEM-DAG-M-6, was replaced the same
+   way. **That second replacement is the coordinating session's judgement applying the owner's ruling, not an owner
+   ruling**: "nothing makes Ashwalk a stronger case".
+4. **The pool in `docs/Skill_Enchantments.md` is design, not a list of what ships.** The coordinating session's ruling
+   on the owner's adoption: "good enough to record as the design pool, built in slices and pruned by play. Not every row
+   will ship." Its stories are GitHub issues, one per weapon type and damage type plus one for the groundwork they all
+   need: #3098 is the groundwork and #3099 to #3134 are the 36 stories, listed at the end of the pool.
+5. **An enchantment that lays an ailment gives a chance to lay it**, as the owner ruled: "has 100% bleed chance", not
+   "applies bleed". 87 rows were reworded: 77 that lay an ailment dealing damage (bleed, burn, poison, Necrosis) and 10
+   that lay one dealing none (Cripple, Weaken, Shred, stun) with no figure of their own, since the code states those as
+   chances too. Three rows that stated "double" or "triple strength" became +200% or +300% chance, because above 100%
+   the rest of the chance becomes magnitude. 49 rows that lay the ailment from ground, with no blow, or by a minion's or
+   enemy's blow were marked as needing work for it, and nine of them moved from EXISTS to PARTIAL: the pool is now 84
+   EXISTS, 747 PARTIAL and 265 NEW. The reading of the code and every count are in the pool's "Read this first", item 4.
+6. **Minions have their own ailment chance: the owner's direction, not a final ruling**, since the owner wrote
+   "probably". In the 4 rows where a minion lays the ailment, the row's chance adds to the minion's own and not to the
+   player's, as the design document's minion rule ("Everything else is blocked unless a modifier says "minion"") and
+   issue #899 already have it. No minion ailment-chance stat exists today (no `minion_*` stat in `game/Source` or
+   `game/Data` names an ailment); the nearest thing is the `apply_status` action on the `minion_hit` event that the
+   Necromancer passives Cold Hands and Grave Cold use. Designing those stats and their affixes is a separate item of
+   #3098.
+
+### HOW THE POOL WAS MADE
+
+- **One row reaches one skill without engine work**, read from the code at `f0bc369d3`: an effect row applies when the
+  skill holds every tag in its RequiredTags, and each named skill's weapon, element and slot tags together are unique.
+  What a row can change is limited to stats and event actions the skill's code reads; a skill's ShapeParams are copied
+  once and no enchantment reaches them. That limit is why most rows are PARTIAL, and why the pool recommends one
+  general step that lets a scoped enchantment add to a shape parameter before PARTIAL rows are built one by one.
+- **The genre was researched first** (Path of Exile, Last Epoch, Diablo IV, Torchlight Infinite, Grim Dawn); the
+  sources are the pool's research table. The research settled the families players chase and how a shipped game prices
+  a behaviour change (a "less" multiplier, a penalty on the added part, a chance, a cooldown, a capability given up).
+- **The overly similar rows were rewritten, as the owner asked.** A script flagged 346 of the 1,096 rows; each was
+  judged by asking whether, with the skill's name swapped, it would read as well on most other skills; 231 were
+  rewritten from what their own skill does, preferring a change in how the skill is delivered, and none was deleted.
+  Measured with the coordinating session's two scripts: rows with the same sentence as another skill's apart from name
+  and numbers went from 21 to 0, and rows 85% or more similar to another skill's from 141 to 0. **After the ailment
+  rewording, three pairs (five rows) are 85% or more similar again** (WAR-AXE-H-6 and WAR-FST-S-6, WAR-GAX-H-4 and
+  WAR-2HXB-U-3, DTH-FST-P-5 and WAR-GAX-P-1): each pair now shares the phrase the owner asked for, and their effects
+  did not change. They were 0.82, 0.57 and 0.79 before.
+
+### JUDGEMENTS OF THIS CHANGE
+
+- **Every figure in the pool is a judgement**: the ranges in the sentences and the weights 1 to 4. The research settles
+  the shape of the effects and the pricing method, not the numbers, which are tuned against play.
+- **751 rows give `Original` as their source**: each is a judgement specific to this game, not a pattern taken from a
+  shipped game.
+- **The status and size of every row are a reading of the code at `f0bc369d3`, not a build.** An EXISTS row still needs
+  a test when built: several combine an action and an event that no shipped row combines.
+- **The similarity test was applied by judgement**; only the flagging and the two counts above are measured.
+- **The new wording of the design document's sentence** is this change's, not the owner's; the quotations in it are
+  the owner's.
+- **The replacement Bull Rush row** (WAR-FST-M-4: charge to a minion or ally and lend it the immunity) is a judgement,
+  `Original` in its source column. So is **the replacement Ashwalk row** (DEM-DAG-M-6: carry the enemies beside you
+  along with the blink).
+- **Which rows lay an ailment, and by which route**, was read row by row from each sentence. 197 rows name a
+  damage-over-time ailment. 78 were reworded (77 lay one; the 78th, DEM-ALL-A-6, names burning and lays Cripple). Of the
+  119 left, 2 keep a damage figure of their own, 2 already said "chance", and 115 only read, count, spread or consume
+  an ailment, or use the word as a skill's name or as description. The route each reworded row takes (the skill's
+  blow, ground, no blow, a minion's or an enemy's blow) is a reading of its sentence against the code at `5679a835b`,
+  not a build.
+- **A row's own duration for a damage-over-time ailment was dropped**, and 18 rows that state their own strength or
+  duration for an ailment dealing no damage were kept as they were, because a chance cannot state either.
+
+### NOT RULED, SETTLED WHEN THE ROLL IS BUILT
+
+- How much higher the favoured chance is, and how much lower a ring's chance for a skill not held is. Two numbers
+  under the owner's delegation, set when the roll is built (#2882) and tuned in play.
+- Whether a ring favours aura rows: the owner's answer named a weapon. A suggestion, the coordinating session's
+  judgement and not a ruling: a ring favours the auras of the held weapons' damage types, by the same reasoning as the
+  ring rule.
+- The minion ailment stats and their affixes: what they are, and how a player raises them (#3098).
+
+### NOT COVERED BY A TEST
+
+The pool is design text and no test reads it. Nothing yet checks that each skill's weapon, element and slot tags stay
+unique; the groundwork story, #3098, adds that test with the first skill-specific row.
+
+---
+
+## 2026-12-03 — Necrotic Ground's fog restores 3% of a creature's maximum health a second, and 0.5% for a boss, where it restored 10% to every creature
+
+**Affects:** `docs/All_Things_Cataclysm.xlsx`, the Dungeon Modifiers sheet, the Description of the Death row Necrotic
+Ground (one sentence), and `game/Data/DungeonModifiers.csv` generated from it; `tools/reapply_necrotic_ground_workbook.py`
+(new), which writes that sentence into a fresh copy of the workbook, and
+`tools/tests/test_reapply_necrotic_ground_workbook.py` (new); `game/Source/Cataclysm/Dungeon/CataclysmDungeonModifierEffects.h`
+and `.cpp` (`NecroticGroundCreatureRegenPercentPerSecond` 10 to 3, `NecroticGroundBossRegenPercentPerSecond` new,
+`NecroticGroundRegenPerBeat` takes whether the creature is a boss);
+`game/Source/Cataclysm/Dungeon/CataclysmDungeonGameMode.cpp` (`StepNecroticGround` passes `IsBoss()`, and the floor
+panel line and the floor's log line state both figures); `game/Source/Cataclysm/Tests/CataclysmDungeonModifierEffectsTests.cpp`
+(one new test, one test renamed because its name said "a tenth");
+`tools/tests/test_dungeon_modifier_rules_are_the_rows.py`; this file.
+
+| | Before | After |
+|---|---|---|
+| A creature below the Boss rung, in the fog | regains 10% of its maximum health a second | regains 3% |
+| A creature on the Boss or Cataclysm Boss rung, in the fog | regains 10% | regains 0.5% |
+| The row's sentence | "Enemies standing in the fog regen their health at 10%/s." | "Enemies standing in the fog regen their health at 3%/s, and bosses at 0.5%/s." |
+
+Nothing else in the row moves: its Weight stays 10.0, and the rest of its Description is word for word what it was.
+The fog still covers the whole floor, still cuts the player's healing by 50%, still burns the player for 1% of maximum
+health a second, and still heals no creature that cannot move.
+
+**THE RULING.** The coordinating session's, 2026-12-03, on a plan that recommended these two figures. The sentence,
+verbatim: "Enemies standing in the fog regen their health at 3%/s, and bosses at 0.5%/s." It replaces only the
+sentence "Enemies standing in the fog regen their health at 10%/s." "Bosses" means
+`ACataclysmEnemyCharacter::IsBoss()`, a rarity rung of `FirstBossRarityStep` or above: the Boss and Cataclysm Boss
+rungs. A Herald, the rung below, is not a boss and regains 3%.
+
+**WHY.** Since the fog became the whole floor (#3026) its regeneration reaches every creature for the whole of every
+fight, so its cost to the player grows with how long a fight lasts. Measured with the simulation's reference player
+(`sim/cataclysm_sim/player_damage.damage_per_second`, as landed hits after each creature's own mitigation) against the
+creatures `enemy_stats.strength_on_floor` builds on floor 12 of a Basic 12-floor dungeon, seconds to kill one creature
+alone. "Never" means the creature regains more a second than the player lands. The model leaves out critical strikes,
+attack-speed affixes, skills stronger than the basic attack and area hits, so it understates the player.
+
+| Tier | Rung | Health | Landed a second | No regeneration | 10% | 5% | 3% | 2% | 1% | 0.5% |
+|---|---|---|---|---|---|---|---|---|---|---|
+| 1 | Common | 182 | 284 | 0.6 | 0.7 | 0.7 | 0.7 | 0.7 | 0.6 | 0.6 |
+| 1 | Herald | 1,336 | 263 | 5.1 | 10.3 | 6.8 | 6.0 | 5.7 | 5.4 | 5.2 |
+| 1 | Boss | 2,811 | 248 | 11.4 | never | 26.2 | 17.2 | 14.7 | 12.8 | 12.0 |
+| 1 | Cataclysm Boss | 6,035 | 226 | 26.7 | never | never | 133 | 57.1 | 36.4 | 30.8 |
+| 4 | Common | 1,206 | 1,039 | 1.2 | 1.3 | 1.2 | 1.2 | 1.2 | 1.2 | 1.2 |
+| 4 | Legendary | 4,288 | 990 | 4.3 | 7.6 | 5.5 | 5.0 | 4.7 | 4.5 | 4.4 |
+| 4 | Herald | 8,079 | 955 | 8.5 | 55.1 | 14.7 | 11.3 | 10.2 | 9.2 | 8.8 |
+| 4 | Boss | 15,755 | 904 | 17.4 | never | 135 | 36.5 | 26.7 | 21.1 | 19.1 |
+| 4 | Cataclysm Boss | 31,160 | 838 | 37.2 | never | never | never | 145 | 59.2 | 45.7 |
+| 8 | Common | 3,675 | 3,142 | 1.2 | 1.3 | 1.2 | 1.2 | 1.2 | 1.2 | 1.2 |
+| 8 | Legendary | 12,876 | 2,953 | 4.4 | 7.7 | 5.6 | 5.0 | 4.8 | 4.6 | 4.5 |
+| 8 | Herald | 24,094 | 2,819 | 8.5 | 58.8 | 14.9 | 11.5 | 10.3 | 9.3 | 8.9 |
+| 8 | Boss | 46,101 | 2,642 | 17.4 | never | 137 | 36.6 | 26.8 | 21.1 | 19.1 |
+| 8 | Cataclysm Boss | 89,046 | 2,423 | 36.7 | never | never | never | 139 | 58.1 | 45.0 |
+
+At 10% this player could not kill a Boss-rung creature at tiers 4 and 8, nor a Cataclysm Boss at any tier, and a
+Herald took about seven times as long at tiers 4 and 8. A Common dies before it regains much at any rate. At 3% and
+0.5% no creature in the table is "never": a Herald takes about 1.2 to 1.35 times as long as with no regeneration, a
+Boss about 1.1 times, and a Cataclysm Boss about 1.15 to 1.25 times. The plan's alternative, if one figure was wanted,
+was 1% for every creature, under which a Cataclysm Boss takes 1.6 times as long at tiers 4 and 8.
+
+**THE GENRE**, fetched 2026-12-03.
+
+- Path of Exile 1, poedb.tw/us/Regeneration, "Monsters mods", read word for word. The four named monster modifiers
+  with spawn weights: "Sanguine" "Regenerate 0.67% of Life per second"; "of Drought" 1.5%, weight 0 on magic
+  monsters; "Rejuvenating" 2% with "20% increased maximum Life", weight 0 where common monster modifiers are barred;
+  "of the Hydra" 3%, the heaviest weight of the four (5000). The same table also lists unnamed entries with no weight
+  shown, among them "Regenerate 10% of Life per second" and "Regenerate 20% of Life per second"; the page does not
+  say which monsters carry them. Elsewhere on the page: a map-device modifier, "Monsters Regenerate 1% of Life per
+  second for each time they have been Revived"; an Expedition modifier, "Every 4 seconds, Runic Monsters Regenerate
+  30% of Life over one second", on Runic monsters only; and Necropolis monster modifiers of 4%, 5% and 8%.
+- Path of Exile 2, poe2db.tw/us/Regeneration, "Monsters mods", read word for word: "of the Hydra", "Regenerate 2% of
+  maximum Life per second", spawn weight "_boss_ 0", so a boss never rolls it; "Sanguine" 0.67%. Unnamed entries with
+  no weight shown include 10%. The Expedition modifier there is "Runic Monsters Regenerate 15% of maximum Life over one
+  second", every 4 seconds.
+- Path of Exile 2's Incursion area modifier, from a search result's snippet of poe2wiki.net and NOT read on the page,
+  which answered the fetch with "Access Denied": Normal monsters 6% a second, Magic 4.5%, Rare 3%. The stronger the
+  monster, the lower its rate.
+- Last Epoch: no number found. Two third-party lists of its echo modifiers, read through search snippets only, name
+  "Rare enemies regenerate health" and "enemies heal when not damaged recently" with no percentage; Maxroll's monolith
+  guide has no regeneration modifier.
+
+**WHAT THE RESEARCH SETTLES AND WHAT IT DOES NOT.** The named, weighted monster regeneration modifiers sit at 0.67% to
+3% a second; Path of Exile 2 keeps its 2% one off bosses; and its Incursion modifier gives stronger monsters a lower
+rate. Figures of 10% and above exist in both games' tables, but on unnamed entries with no weight shown, or on one
+kind of monster for one second in four, and none of the pages read shows one applied to every monster in an area,
+bosses included. **The plan the coordinating session ruled on said "No pages I read show a 10%-a-second, floor-wide
+regeneration"; the word-for-word re-read found the unnamed 10% and 20% entries, which that plan did not mention, and
+it put the Expedition figure at 30% where Path of Exile 2's is 15%.** The exact figures, 3% and 0.5%, are this game's
+judgement, read off the table above and the genre's range, not derived from any one game.
+
+**THE WORKBOOK.** The sentence goes in through `tools/reapply_necrotic_ground_workbook.py`, so a branch that lands
+after another can take the other's workbook whole and re-run it. It refuses unless the cell carries the old or the new
+sentence exactly once, and verifies that no other cell changed.
+
+---
+
+## 2026-12-03 — The skills page lists the pool in columns by slot, and its Basic column chooses which held weapon gives the basic attack
+
+**Affects:** `UCataclysmWeaponSlotsComponent` (the new `BasicAttackWeaponFrom`, `GetBasicAttackWeaponType`,
+`UseBasicAttackChoice` and `BasicAttackChoiceOf`; the fill reads the basic attack from the weapon they pick);
+`ACataclysmPlayerState` (the new `GetBasicAttackWeaponType`, `SetBasicAttackWeaponType`, `ChooseBasicAttackWeapon` and
+`RefusalForBasicAttackWeapon`, and the replicated field); `ACataclysmPlayerCharacter::FillAbilitySlotsFromWornWeapon`,
+which hands the choice over; `UCataclysmCharacterSave` at version 19, with `FCataclysmSaveGather` and
+`FCataclysmSaveApply`; `UCataclysmItemComparison::BasicHitOf` and `BasicHitOnAFamilyOf` and their caller in
+`FCataclysmPlayLoopLog::HitsOf`; `UCataclysmSkillAssignmentWidget` (the columns, `ColumnsFor`, `PickBasicAttack`,
+`BasicAttackLineFor`); `game/Tests/SaveFixtures/Character_v19.json` in place of `Character_v18.json`, and the tests that
+name it; the new `CataclysmBasicAttackChoiceTests.cpp` (eight tests); one new test in `CataclysmBuildSaveTests.cpp`;
+`docs/Cataclysm_GDD_v2.md` (the pool section and "The basic attack is the seventh slot"),
+`docs/Save_System_Design.md`, `docs/Play_Loop_Checklist.md`; this file.
+
+**Files deleted:** `game/Tests/SaveFixtures/Character_v18.json`, the character file at the version the game now
+refuses.
+
+### What changes in play
+
+| What | Before | Now |
+|---|---|---|
+| The skills page's pool | one list of every skill | seven columns, by the slot each skill was made for: Basic, Heavy, Special, Aura, Ultimate, Movement, Support |
+| The basic attack with two weapons held | always the first held weapon's | the one the player clicks in the Basic column, kept while that weapon is held |
+| A Shield in hand 1 and a weapon in hand 2 | no basic attack at all | the hand-2 weapon's |
+| The line above the keys | "Basic attack: from the weapon" | "Basic attack: from the Crossbow", naming the weapon |
+| The chosen weapon taken off | not applicable | the basic attack falls back to the first held weapon that has one; the choice is kept and returns with the weapon |
+| The basic attack's damage and swing speed | both weapons blended | unchanged: still both weapons blended |
+| The item comparison's basic hit | the first worn weapon's | the chosen weapon's, or the first that has one |
+
+### The owner's words and the rulings
+
+> "Just add it to the skills page? Seems like the easiest option. It would also be nice if we organized that page
+> better. So give columns like: Basic, Heavy, Special, Aura, Ultimate, Movement and under them would be each skill
+> from those specific types. Right now it's just a list of every skill name and it's hard to search through when
+> you've got 4+ damage types available."
+
+- **Support goes last.** The owner's list named six columns and left Support out; it was ruled the same day to be the
+  seventh column, after Movement, rather than left off a page that must show every skill.
+- **Ruling 3, option A: the choice gives the basic attack's form only** -- its shape and the shape's numbers, its name
+  and its tags. **The blend is unchanged:** `BlendedWeaponDamage` still sums both weapons' base damage and
+  `BlendedAttackSpeed` still averages their attack speed, so a choice moves neither figure. The design says why, under
+  "A hit's sub-type is the one every weapon actually swung agrees on": "this game blends two weapons into one swing,
+  summing their base damage and averaging their attack speed, so there is no first weapon for the swing to belong to.
+  **There is no primary hand**". The weapon type the sub-type and the hands are read off (`GetEquippedWeaponType`) is
+  still the first held one; the choice does not move it.
+- **Ruling 4: with no choice, the basic attack comes from the first held weapon that has one.** A Shield in hand 1 and
+  a Sword in hand 2 swing the Sword. Until this entry they swung nothing, because the first held weapon was taken
+  whatever it was, and the Shield has no basic attack.
+- **The choice is a weapon TYPE and not a hand,** so it means the same weapon in either hand, and two Daggers are one
+  choice. It is kept when that weapon comes off, as a skill choice is (Q5 of 2026-10-25), and the basic attack falls
+  back while it is off.
+
+### Research
+
+None was done for this item. The page's columns are the owner's request, and the basic attack's shape is ruling 3 and
+ruling 4. The parts that are judgements of this change and not rulings: that a basic attack's button names its weapon
+first ("Crossbow: Basic Attack, in use"), because every basic attack is called "Basic Attack"; that a click in the
+Basic column needs no key selected, because the basic attack has one key; and that a refusal is one of three sentences
+(no weapon named, a weapon not held, a weapon with no basic attack).
+
+### The judgements
+
+- **The page is built at run time inside the existing `PoolBox`,** one vertical box per column, so the generated
+  `WBP_SkillAssignment` did not change. Whether it reads well on a screen has not been looked at; the tests read the
+  page's model, as every headless test of this screen does.
+- **The character record goes to version 19,** for one field, `BasicAttackWeaponType`. Only the exact version loads
+  (the owner's ruling of 2026-11-27), so a character written at 18 does not load after this change.
+
+### Not covered
+
+- **The corrupted double's build, `FCataclysmPlayerBuild`, does not carry the choice.** A double wearing two weapons
+  swings the first that has a basic attack, by ruling 4, and not the one the player chose.
+- **A networked client's choice is not sent to a server,** as no skill choice on this page is.
+
+---
+
+## 2026-12-03 — The Saboteur rework, slice (b): the nodes that drained or spent Fervour reserve it instead, while their gadget or trap stands; Calculated Chaos keeps its drain
+
+**Affects:** `tools/reapply_saboteur_rework_workbook.py` (slice (b)'s cells and six sentences) with
+`docs/All_Things_Cataclysm.xlsx` (Passive Effects) and `docs/Saboteur_Class_Tree_Final.json`, `game/Data/PassiveEffects.csv`
+and `PassiveNodes.csv`; `tools/generate_datatables.py` (`gadget_overclocked` refuses an Event Value; the scale
+`gadget_reserved_fervour`); `CataclysmCharacterBase.h` and `.cpp` (`ExtraReservedFervour`, `ReservedFervourInAll`, the
+release line); `CataclysmCommand.h` and `.cpp` (`HoldExtraReserve`, `CountHeldBackAsSpent`, the totals);
+`CataclysmMinion.h` and `.cpp` (`HoldGadgetExtraReserve`, `ReserveForEmpowerment`, `Empower`, `BeginOverclock`,
+Reinforced Housing in `TriggerSkillTrap`, `AbsorbGadget`; the overclock drain and `TakeFervourExactly` deleted);
+`CataclysmSkillTemplates.cpp` (`DeployOne`), `CataclysmSkillTemplate.cpp`, `CataclysmBoneGiants.cpp`,
+`CataclysmDetonation.cpp` (the totals read base and extra); `CataclysmStatPipeline.h` and `.cpp`
+(`PerFervourGadgetsReserve`); `CataclysmAbilitySystemComponent.cpp` (`GadgetsReservedFervour`); `CataclysmBerserkerStates.cpp`
+(the log label "fervour drain"); `CataclysmPlayerClassStats.cpp` (`gadget_extra_reserve`); the new
+`CataclysmSaboteurReserveTests.cpp`, `CataclysmStatExemptionTests.cpp`; and the Python checks named below.
+
+### What changes in play
+
+| Node | Before | Now |
+|---|---|---|
+| Steady Power (`Saboteur_basic_gadget_sus_001`) | each active gadget drains 1 Fervour a second | each gadget reserves 2 more while it stands |
+| Overcharge (`Saboteur_basic_gadget_stem_004`) | a gadget placed spends 2 a point, for +5% damage and +5% health a Fervour | it reserves 1 a point while it stands, for +10% damage and +10% health a Fervour |
+| Overclock (`Saboteur_basic_gadget_dep_002`) | a gadget placed drains 2 a point over 10 s, +5% attack speed a Fervour drained | it reserves 1 a point at once, +10% attack speed a Fervour |
+| Rapid Deployment (`Saboteur_basic_gadget_dep_005`) | empowerment costs 1 less a point; at 6 points one free every 15 s | empowerment reserves 0.5 less a point, never below 0; at 6 points one reserves nothing every 15 s |
+| Reinforced Housing (`Saboteur_basic_trap_ql_002`) | each later trigger costs 15, less 1 a point | after its first trigger a trap reserves 15 more, less 1 a point; with no room the trap is used up |
+| Hot Deploy (`Saboteur_basic_gadget_dep_001`) | +2% gadget attack speed a point for every 10 Fervour spent in the last 5 s | for every 10 Fervour your gadgets reserve, counting at most 50 |
+| Calculated Chaos (`Saboteur_keystone_trap_deep_002`) | an unreserved trap drains 5 a second | unchanged: the one named exception |
+| Bound Offering (`SoulCollector_basic_d_c0`) | counted a share of a follower's reserve as spent | counts the same share of every extra above as well |
+
+### The rulings, verbatim
+
+- **The project owner, from the playtest, relayed by the coordinating session:** nodes that drain or spend Fervour
+  reserve instead.
+- **The coordinating session, 2026-12-03:** Rapid Deployment 0.5 a point; Hot Deploy capped at 50; Calculated Chaos
+  keeps "unreserved skill trap"; the drain's log label "fervour drain".
+- **ASK 2, Bound Offering:** "OVERRULED. The extras COUNT. ... So HoldExtraReserve counts its share the way HoldReserve
+  does, through the same call."
+- **ASK 3, the detonation:** "CONFIRMED. It reads base + extra, like every other total. Say in DECISIONS that it changes
+  nothing unless a gadget can be detonated."
+- **`class_resource_spent_recently`:** "KEEP the scale and list it as unused ... Do not delete it in this slice."
+
+### Judgements of this slice
+
+Every figure above is the coordinating session's judgement under the owner's delegation of numbers, not a figure the
+design stated. THE FERVOUR OVERCHARGE AND OVERCLOCK COUNT (`EmpoweredFervour`, `OverclockFervourDrained`) is the full
+figure before Rapid Deployment, 1 a point, as the ruling of 2026-11-28 has it ("Rapid Deployment cuts only what the
+player pays"): always a whole number, so their rows give 10% for each 1 Fervour, as the sentences say. A first plan
+of this slice stepped them every 0.5 Fervour at 5%; that judgement is withdrawn (accepted by the coordinating session,
+2026-12-03). THE DETONATION reads a follower's base and extra; that changes nothing in play unless a gadget can be
+detonated. THE ABSORBED GADGET'S BASE (Bolted Together) moves into the surviving gadget's extra, so a later level change
+of the surviving gadget's skill cannot cut it; the known limit is that the absorbed base is then held at the figure it
+had when bolted.
+
+### Not covered by a test
+
+A gadget made by a skill template (`UCataclysmDeployableSkill::DeployOne`, the Bolt Turret and the Ballista) holds its
+extra through the same `HoldGadgetExtraReserve` as a placed skill gadget; no test deploys one.
+
+Hot Deploy's cap ("up to 50") has no guard proof of its own. It is the row's `ScaleMaxSteps` of 5, applied by the
+same generic clamp in `UCataclysmStatPipeline` that every capped scale uses and that other groups' proofs already
+cover; a break in that clamp would fail tests far outside this slice. `HotDeployAtEightPointsCountsWhatGadgetsReserveUpToFifty`
+does test the figure: four gadgets reserving 60 give 0.8, where an uncapped reading would give 0.96.
+
+### Evidence
+
+Measured 2026-12-03 in worktree `C:/wtsb`, branch head `1007adb9d`, with development `f0bc369d3` merged in.
+
+- Build: `Build: Succeeded - 102 actions, 92 files compiled`.
+- Editor step (`python tools/run_editor_python.py tools/generate_datatable_assets.py`): `rebuilt 2 DataTable assets and
+  left 33 already current` (`DT_PassiveEffects` 1231 rows, `DT_PassiveNodes` 661 rows), committed as `66e16c89b`.
+- The first narrow run found two tests wrong: the shared set-up's character level 10 caps a skill at level 4, so
+  `ALevelChangeRepricesTheBaseAndKeepsTheExtra` and `ABoltedGadgetsWholeReserveSurvivesALevelChange` measured the
+  level-4 price. Both now raise the character to `UCataclysmSkillLevels::PairedCharacterLevel(10)` first (`1007adb9d`).
+  The other 13 tests set no skill experience and assert level-1 prices.
+- Narrow run, `Cataclysm.SaboteurReserve.+Cataclysm.StatExemption.+Cataclysm.WarTreesE4`: `57 tests performed, 57
+  succeeded, 0 failed` (15, 37 and 5); `Test saves: 0 written and deleted, 0 left behind`.
+- Whole Unreal suite: `6397 tests performed, 6397 succeeded, 0 failed. 67 skipped part of what they check`; `Test saves:
+  923 written and deleted, 0 left behind`; 0 `Package is unloadable`.
+- Whole Python suite after the editor step: `10667 passed, 10 skipped in 1237.91s`; JUnit tests 10677, failures 0,
+  errors 0, skipped 10. The tenth skip is `test_the_real_check_refuses_this_checkout_when_it_has_no_binaries`, which
+  skips because the window built this checkout's modules.
+- Guard proofs (`prove_cpp_guard`, prefix `Cataclysm.SaboteurReserve.`), each PROVED, each failing exactly the tests
+  predicted before the run and all 15 passing with the file restored:
+
+| Break | Tests that failed with it in |
+|---|---|
+| Steady Power's extra never held (`HoldGadgetExtraReserve`) | 6: Steady Power, a gadget's death, both level changes, Bound Offering, five fully built gadgets |
+| Overcharge's and Overclock's reserve never held (`ReserveForEmpowerment`) | 7: Overcharge, Overclock, both Rapid Deployment tests, a gadget's death, the bolted empowerment, five fully built gadgets |
+| Reinforced Housing keeps the trap without reserving (`TriggerSkillTrap`) | 2: both Reinforced Housing tests |
+| Bolting moves only the absorbed gadget's extra (`AbsorbGadget`) | 2: both bolted-gadget tests |
+| A level change also zeroes the extra (`UCataclysmSkillLevels::RepriceReservesOf`) | 2: both level-change tests |
+
+- Final build: `Build: Succeeded - target already up to date, 0 actions, nothing compiled`.
+
+---
+
 ## 2026-12-03 — Kills by the player's minions, traps and gadgets count for Blood Gates and for the nine other floor rules that count the player's kills
 
 **Affects:** `game/Source/Cataclysm/AbilitySystem/CataclysmTeams.h` and `.cpp` (new `UCataclysmTeams::IsOwnedBy`);
@@ -213,13 +784,16 @@ player through `CommanderOf`. A kill by one of those counts only if its chain of
 A kill by a minion's death blast, read from the code, not measured: the blast names the dying minion as `DealtBy`, and
 `IsOwnedBy` answers false for a link that is no longer `IsValid`. Both blasts are dealt before the minion is destroyed:
 Shared Ruin's `ACataclysmMinion::DeathBlast` is called from the death handling in `CataclysmVitalAttributeSet.cpp`
-(about line 3696) before `Character->HandleDeath()` (about line 3705), and `ACataclysmMinion::Explode` deals its
-damage in a loop (about line 2877 of `CataclysmMinion.cpp`) before its last statement, `Destroy()` (line 2973). The
+(about line 3696) before `Character->HandleDeath()` (about line 3707), and `ACataclysmMinion::Explode` (line 2794
+of `CataclysmMinion.cpp`) deals its damage in a loop (the damage call at line 2877) before its last statement,
+`Destroy()` (line 2918). The
 struck enemy's death notice is raised in the same call: its `HandleDeath` calls `UCataclysmSkillEffects::MarkDead`
 (`CataclysmEnemyCharacter.cpp:204`), which calls `UCataclysmCombatEvents::NoteDeath` (`CataclysmSkillEffects.cpp:5139`),
 which broadcasts `OnDeath` (`CataclysmCombatEvents.cpp:395`) to the game mode's listener
 (`CataclysmDungeonGameMode.cpp:1455`). So the dying minion is still valid when the ten rules read the kill, and it
-counts. A test of it (a Shared Ruin minion's blast kills an enemy under Blood Gates) is queued as a follow-up.
+counts. A test of it (a Shared Ruin minion's blast kills an enemy under Blood Gates) is queued as a follow-up. **Since
+measured, for both blasts:** the entry "A kill by the player's minion's death blast or explosion counts for Blood Gates:
+two tests", of the same day.
 
 ### Evidence
 
@@ -240,101 +814,6 @@ Measured 2026-12-03 in worktree `C:/wtbg`, Unreal lock held for the window, agai
   `UCataclysmTeams::IsOwnedBy` (`Link = UCataclysmCommand::CommanderOf(Link);`) replaced with `Link = nullptr;`:
   PROVED. With the break in, 824 performed, 812 succeeded, 12 failed, exactly the twelve predicted before the run: the
   nine new tests and the three turned round. Restored: 824 performed, 824 succeeded, 0 failed.
-- Final build: `Build: Succeeded - target already up to date, 0 actions, nothing compiled`.
-
----
-
-## 2026-12-03 — The Saboteur rework, slice (b): the nodes that drained or spent Fervour reserve it instead, while their gadget or trap stands; Calculated Chaos keeps its drain
-
-**Affects:** `tools/reapply_saboteur_rework_workbook.py` (slice (b)'s cells and six sentences) with
-`docs/All_Things_Cataclysm.xlsx` (Passive Effects) and `docs/Saboteur_Class_Tree_Final.json`, `game/Data/PassiveEffects.csv`
-and `PassiveNodes.csv`; `tools/generate_datatables.py` (`gadget_overclocked` refuses an Event Value; the scale
-`gadget_reserved_fervour`); `CataclysmCharacterBase.h` and `.cpp` (`ExtraReservedFervour`, `ReservedFervourInAll`, the
-release line); `CataclysmCommand.h` and `.cpp` (`HoldExtraReserve`, `CountHeldBackAsSpent`, the totals);
-`CataclysmMinion.h` and `.cpp` (`HoldGadgetExtraReserve`, `ReserveForEmpowerment`, `Empower`, `BeginOverclock`,
-Reinforced Housing in `TriggerSkillTrap`, `AbsorbGadget`; the overclock drain and `TakeFervourExactly` deleted);
-`CataclysmSkillTemplates.cpp` (`DeployOne`), `CataclysmSkillTemplate.cpp`, `CataclysmBoneGiants.cpp`,
-`CataclysmDetonation.cpp` (the totals read base and extra); `CataclysmStatPipeline.h` and `.cpp`
-(`PerFervourGadgetsReserve`); `CataclysmAbilitySystemComponent.cpp` (`GadgetsReservedFervour`); `CataclysmBerserkerStates.cpp`
-(the log label "fervour drain"); `CataclysmPlayerClassStats.cpp` (`gadget_extra_reserve`); the new
-`CataclysmSaboteurReserveTests.cpp`, `CataclysmStatExemptionTests.cpp`; and the Python checks named below.
-
-### What changes in play
-
-| Node | Before | Now |
-|---|---|---|
-| Steady Power (`Saboteur_basic_gadget_sus_001`) | each active gadget drains 1 Fervour a second | each gadget reserves 2 more while it stands |
-| Overcharge (`Saboteur_basic_gadget_stem_004`) | a gadget placed spends 2 a point, for +5% damage and +5% health a Fervour | it reserves 1 a point while it stands, for +10% damage and +10% health a Fervour |
-| Overclock (`Saboteur_basic_gadget_dep_002`) | a gadget placed drains 2 a point over 10 s, +5% attack speed a Fervour drained | it reserves 1 a point at once, +10% attack speed a Fervour |
-| Rapid Deployment (`Saboteur_basic_gadget_dep_005`) | empowerment costs 1 less a point; at 6 points one free every 15 s | empowerment reserves 0.5 less a point, never below 0; at 6 points one reserves nothing every 15 s |
-| Reinforced Housing (`Saboteur_basic_trap_ql_002`) | each later trigger costs 15, less 1 a point | after its first trigger a trap reserves 15 more, less 1 a point; with no room the trap is used up |
-| Hot Deploy (`Saboteur_basic_gadget_dep_001`) | +2% gadget attack speed a point for every 10 Fervour spent in the last 5 s | for every 10 Fervour your gadgets reserve, counting at most 50 |
-| Calculated Chaos (`Saboteur_keystone_trap_deep_002`) | an unreserved trap drains 5 a second | unchanged: the one named exception |
-| Bound Offering (`SoulCollector_basic_d_c0`) | counted a share of a follower's reserve as spent | counts the same share of every extra above as well |
-
-### The rulings, verbatim
-
-- **The project owner, from the playtest, relayed by the coordinating session:** nodes that drain or spend Fervour
-  reserve instead.
-- **The coordinating session, 2026-12-03:** Rapid Deployment 0.5 a point; Hot Deploy capped at 50; Calculated Chaos
-  keeps "unreserved skill trap"; the drain's log label "fervour drain".
-- **ASK 2, Bound Offering:** "OVERRULED. The extras COUNT. ... So HoldExtraReserve counts its share the way HoldReserve
-  does, through the same call."
-- **ASK 3, the detonation:** "CONFIRMED. It reads base + extra, like every other total. Say in DECISIONS that it changes
-  nothing unless a gadget can be detonated."
-- **`class_resource_spent_recently`:** "KEEP the scale and list it as unused ... Do not delete it in this slice."
-
-### Judgements of this slice
-
-Every figure above is the coordinating session's judgement under the owner's delegation of numbers, not a figure the
-design stated. THE FERVOUR OVERCHARGE AND OVERCLOCK COUNT (`EmpoweredFervour`, `OverclockFervourDrained`) is the full
-figure before Rapid Deployment, 1 a point, as the ruling of 2026-11-28 has it ("Rapid Deployment cuts only what the
-player pays"): always a whole number, so their rows give 10% for each 1 Fervour, as the sentences say. A first plan
-of this slice stepped them every 0.5 Fervour at 5%; that judgement is withdrawn (accepted by the coordinating session,
-2026-12-03). THE DETONATION reads a follower's base and extra; that changes nothing in play unless a gadget can be
-detonated. THE ABSORBED GADGET'S BASE (Bolted Together) moves into the surviving gadget's extra, so a later level change
-of the surviving gadget's skill cannot cut it; the known limit is that the absorbed base is then held at the figure it
-had when bolted.
-
-### Not covered by a test
-
-A gadget made by a skill template (`UCataclysmDeployableSkill::DeployOne`, the Bolt Turret and the Ballista) holds its
-extra through the same `HoldGadgetExtraReserve` as a placed skill gadget; no test deploys one.
-
-Hot Deploy's cap ("up to 50") has no guard proof of its own. It is the row's `ScaleMaxSteps` of 5, applied by the
-same generic clamp in `UCataclysmStatPipeline` that every capped scale uses and that other groups' proofs already
-cover; a break in that clamp would fail tests far outside this slice. `HotDeployAtEightPointsCountsWhatGadgetsReserveUpToFifty`
-does test the figure: four gadgets reserving 60 give 0.8, where an uncapped reading would give 0.96.
-
-### Evidence
-
-Measured 2026-12-03 in worktree `C:/wtsb`, branch head `1007adb9d`, with development `f0bc369d3` merged in.
-
-- Build: `Build: Succeeded - 102 actions, 92 files compiled`.
-- Editor step (`python tools/run_editor_python.py tools/generate_datatable_assets.py`): `rebuilt 2 DataTable assets and
-  left 33 already current` (`DT_PassiveEffects` 1231 rows, `DT_PassiveNodes` 661 rows), committed as `66e16c89b`.
-- The first narrow run found two tests wrong: the shared set-up's character level 10 caps a skill at level 4, so
-  `ALevelChangeRepricesTheBaseAndKeepsTheExtra` and `ABoltedGadgetsWholeReserveSurvivesALevelChange` measured the
-  level-4 price. Both now raise the character to `UCataclysmSkillLevels::PairedCharacterLevel(10)` first (`1007adb9d`).
-  The other 13 tests set no skill experience and assert level-1 prices.
-- Narrow run, `Cataclysm.SaboteurReserve.+Cataclysm.StatExemption.+Cataclysm.WarTreesE4`: `57 tests performed, 57
-  succeeded, 0 failed` (15, 37 and 5); `Test saves: 0 written and deleted, 0 left behind`.
-- Whole Unreal suite: `6397 tests performed, 6397 succeeded, 0 failed. 67 skipped part of what they check`; `Test saves:
-  923 written and deleted, 0 left behind`; 0 `Package is unloadable`.
-- Whole Python suite after the editor step: `10667 passed, 10 skipped in 1237.91s`; JUnit tests 10677, failures 0,
-  errors 0, skipped 10. The tenth skip is `test_the_real_check_refuses_this_checkout_when_it_has_no_binaries`, which
-  skips because the window built this checkout's modules.
-- Guard proofs (`prove_cpp_guard`, prefix `Cataclysm.SaboteurReserve.`), each PROVED, each failing exactly the tests
-  predicted before the run and all 15 passing with the file restored:
-
-| Break | Tests that failed with it in |
-|---|---|
-| Steady Power's extra never held (`HoldGadgetExtraReserve`) | 6: Steady Power, a gadget's death, both level changes, Bound Offering, five fully built gadgets |
-| Overcharge's and Overclock's reserve never held (`ReserveForEmpowerment`) | 7: Overcharge, Overclock, both Rapid Deployment tests, a gadget's death, the bolted empowerment, five fully built gadgets |
-| Reinforced Housing keeps the trap without reserving (`TriggerSkillTrap`) | 2: both Reinforced Housing tests |
-| Bolting moves only the absorbed gadget's extra (`AbsorbGadget`) | 2: both bolted-gadget tests |
-| A level change also zeroes the extra (`UCataclysmSkillLevels::RepriceReservesOf`) | 2: both level-change tests |
-
 - Final build: `Build: Succeeded - target already up to date, 0 actions, nothing compiled`.
 
 ---
@@ -459,6 +938,226 @@ Character select stopped offering the sandbox in #2733 slice 2. A run saved in t
 (`UCataclysmCharacterSelectWidget::MapToContinue`, checked by
 `Cataclysm.CharacterSelect.ContinueOpensTheLevelTheRunNeeds`). Issue #3069 found no other opener, and
 `tools/tests/test_the_capital_level_is_generated_and_play_opens_the_front_end.py` fails if game code opens it.
+
+---
+
+## 2026-12-03 — Every Heavy strike and projectile states its own damage, from what one use of it reaches and does
+
+**Affects:** `docs/All_Things_Cataclysm.xlsx` (Skill Slots, the Heavy row's Damage Lowest; Weapon Skills, the Damage
+Percent, Shape Params, Skill Description, Mana Cost and Cooldown cells the method moves), `game/Data/WeaponSkills.csv`
+and `game/Data/SkillSlots.csv`, regenerated, and `DT_WeaponSkills` and `DT_SkillSlots`, which need the editor step;
+`tools/skill_damage.py`, the method, new; `tools/reapply_skill_damage_workbook.py`, which writes it, new;
+`tools/skill_costs.py`, two amendments (below); `tools/reapply_death_skills_workbook.py`, whose nine Heavy rows carry the
+new figures; `sim/cataclysm_sim/character.py`, the Heavy band's floor; `docs/Cataclysm_GDD_v2.md`, "What a Skill Is
+Worth", "What a Skill Costs" and the knockback paragraph that quoted Molten Crush. Tests: `tools/tests/test_skill_damage.py`,
+new; `tools/tests/test_skill_costs.py`, `tools/tests/test_war_skills_row_traps.py` and `sim/tests/test_skill_slots.py`,
+updated; `CataclysmDeathSkillsTests.cpp` and `CataclysmSkillAssignmentTests.cpp`, the figures they hold as numbers. No
+game code changes.
+
+| Before | After |
+|---|---|
+| 34 of the 38 Heavy strikes and projectiles stated no damage and dealt the slot's 250%. Mercy Stroke stated 300%, Reaping Arc and Grim Swath 200%, Backswing 175%, and Wild Lash rolled 50% to 450%. The Heavy band ran from 175% to 350%. | Each of the 38 states its own figure, from 106% (Sentence) to 311% (Gut Wire); the middle of the slot is 250%. No two rows that do different things share a figure. The Heavy band runs from 100% to 350%. Each Heavy row is priced from its budget, and a ground counts for half its duration in every row's cost. |
+
+**THE OWNER'S RULING**, 2026-12-03, choosing "option 3" of three, verbatim: "3 is the correct way, it's what makes every
+skill interesting and makes people want to play different builds instead of the 5 op builds every season." Every named
+skill gets its own figure, accounting for what makes it differ.
+
+**THE COORDINATING SESSION'S RULINGS ON THE METHOD**, the same day, under the owner's delegation of numbers:
+
+- **Q1, one scale per slot.** The slot's middle skill keeps the slot's figure, so the method moves damage between
+  skills and does not cut the slot. Without it no Heavy skill reached 250% and the slot dealt about a quarter less.
+- **Q2, the Heavy floor is 100.** The 175 was set by a session, not the owner: "2026-08-03 — What a skill is worth, in
+  weapon damage" (issue [#107](https://github.com/sdubois777/Cataclysm/issues/107)) carries no owner quote for it. Held
+  at 175, six skills were 10% to 40% over their budget.
+- **Q3, cost from the budget.** A row's mana and cooldown come from its expected value over the slot's scale, which is
+  its budget. Skills of equal value cost the same, and each slot's average cost stays where the per-skill cost method
+  ([#3081](https://github.com/sdubois777/Cataclysm/pull/3081)) put it.
+- **Q4, a ground counts for half its duration, in both methods. A JUDGEMENT**, and it changes the #3081 cost
+  method, which counted all of it (1.0). An enemy does not stand in a ground for the whole of its duration.
+- **Q5, a stated figure is kept only if an owner quote in this file names it.** No owner quote names Mercy Stroke's
+  300%, Reaping Arc's 200%, Grim Swath's 200% or Backswing's 175%, so the method sets all four, and each description
+  changes in the same commit to state the new figure. A ramp keeps its ratio, as a roll keeps its spread, so its top
+  moves with its floor.
+- **Ailment damage is not changed here**, and is counted as it is now: flat, from `game/Data/StatusEffects.csv`. The
+  owner confirmed the flat base the same day; see the next section.
+
+**THE OWNER'S ANSWER ON AILMENTS**, 2026-12-03. The owner's message, verbatim: "Burn and bleed damage should be
+automatically scaling based on your equipment/stats or in the case of enemies their stats. If it's something an enemy
+doesn't apply then yes it should scale by tier." It could be read two ways, one of which reverses the owner's ruling
+of 2026-08-24 ("2026-08-24 — An ailment's damage is a flat amount, and each ailment is best in a different situation"),
+so the coordinating session put a multiple-choice question to the owner. The question, verbatim as the owner saw it:
+
+> "Correction first: I told you burn and bleed add less every tier. That was measured with no gear. Your gear already
+> has three damage-over-time stats that multiply ailments, about 13x from tier 1 to tier 8 (enemy health grows about
+> 16x), and skill level raises them too. Only the base is flat (burn 25/s), which you chose on 2026-08-24 over a share
+> of the hit. With that known, which do you want?"
+
+- Option 1, **chosen**: "Keep flat base + DoT gear (Recommended)", described as "Ailments grow by building
+  damage-over-time gear and skill levels, as now. Nothing changes for the player. Only floor-rule ailments (Spore
+  Clouds' poison) start scaling with tier."
+- Option 2: "Base = share of the hit", described as "Path of Exile 2's shape: burn deals 20% of the hit per second.
+  Grows automatically with weapon damage. The DoT gear stats must then be cut: with both, burn reached about 13x an
+  enemy's health at tier 8. Ailment Heavy skills lose 5-35 points of hit damage."
+
+Two notes on that text. **"About 16x" is the coordinating session's rounding of 15.9**, the 2026-08-24 entry's figure
+for enemy health from tier 1 to tier 8; the "about 13x" is that entry's 13.4. **Option 2's "lose 5-35 points" was
+wrong.** The recomputed Heavy table it summarised (Path of Exile 2's per-second shares at this game's durations, the
+slot's scale re-solved) has 19 rows with an ailment: 14 fall, by 3 (Impale, 151 to 148) to 38 (Searing Lash, 290 to
+252); 4 rise (Gut Wire, Cleaving Blow, Rending Strike, Gravetouch, by 3 to 27); and Sundering Arc is unchanged. The
+owner chose the other option, so the wrong figure did not decide the answer.
+
+So, for the player, an ailment's base stays flat and grows with the three damage over time stats on gear and with
+skill level, and this entry's figures stand. An ailment that no player and no enemy applies scales with the tier: today
+that is Spore Clouds' poison, a floor rule, which is a later branch's work.
+
+**THE METHOD** (`tools/skill_damage.py`). Find D, the row's Damage Percent, so that one use at reference conditions is
+worth its budget:
+
+    Uc x D x (S x C + G) + A + B + M  =  lambda x slot% x (S / S_mid) ** 0.5 x K
+
+| Term | What it is | Source or judgement |
+|---|---|---|
+| S | hits x area, counted as the cost method counts them; a pierce or a bounce adds a quarter of a target, at most four times | the cost method; **counting a bounce as a pierce is a judgement** |
+| (S / S_mid) ** 0.5 | a skill that reaches more deals less to each target; S_mid is the slot's median spread, 1.125 for Heavy | the exponent is read off Path of Exile (research, below); **its value is a judgement** |
+| lambda | one per slot, set by bisection so the slot's median unrounded figure is the slot's figure: 1.326 for Heavy | ruled Q1 |
+| K | 1.10 for a setup requirement, a health cost to its user, or a charge held standing still | **judgement**; direction from Boneshatter (research) |
+| Uc | 1.25 when it moves, stuns, knocks back or staggers what it hits (half the rise for a stagger only above a health share); 1.10 more for Cripple or Weaken | 1.25 is the cost method's control share; **the rest are judgements** |
+| C | conditional bonuses at their reference uptimes (below) | **judgements** |
+| G | the ground's damage at half its duration | ruled Q4, **a judgement** |
+| A | an ailment (one stack, refreshed: its rate x the lesser of its duration and the row's cooldown, over the reference hit), a wall impact, an execute, a death burst | rates are game data; **counting each skill as the only source of its ailment is a judgement** |
+| B | a debuff that raises the damage its target takes: the rise x its seconds x 200% a second x half of the output on that target | **judgement** |
+| M | a share of the budget: 0.25 for minions detonated or commanded, 0.10 for a refund or a leap on a kill, 0.10 for copied curses | **judgements** |
+
+**THE REFERENCE CONDITIONS**, each a judgement unless a source is named: difficulty tier 4, the middle of eight; the
+reference character's non-critical hit 862.6 and its increased damage 3.54 (simulation, `player_damage`); an Elite's
+health 2,791 and a Common's armour 230.3 at tier 4 (simulation, `enemy_stats`); armour against 800 x tier (simulation,
+`damage`); from behind a quarter of the time; heavily armoured 3 in 8 creatures (counted from
+`game/Data/EnemyArchetypes.csv`, leaving out Baseline and the Gatekeeper, which is a judgement); 30% of health missing; a
+burning target half the time; a wall a fifth of the time; a target dying while affected half the time; an execute on a
+quarter of hits; 2 nails held; a critical strike dealing 150%; 50 Fervour held; half a charge held; a bleeding target
+moving half the time; Void Splinter against 75% of current health.
+
+**ROUNDING AND THE TIE-BREAK.** D is rounded to a whole percent and held in the band. A figure another row with
+different Shape Params already holds moves to the nearest free figure, in sheet order (**a judgement**). A roll keeps its
+spread around its middle, which is the method's figure, and states no Damage Percent of its own, as the judgement of
+2026-11-17 has it. A ramp keeps its ratio.
+
+**RESEARCH, fetched again 2026-12-03 before it was recorded.** All six pages answered.
+
+| Game | Skill | Figure | Source |
+|---|---|---|---|
+| Path of Exile | Heavy Strike (one target) | 552.5% of base attack damage at gem level 20 | poedb.tw/us/Heavy_Strike |
+| Path of Exile | Cleave (an area) | 511.2% at gem level 20 | poedb.tw/us/Cleave |
+| Path of Exile | Puncture (always bleeds) | 205.7% at gem level 20 | poedb.tw/us/Puncture |
+| Path of Exile | Boneshatter | 3% to 6% more damage per Trauma, which damages its user | poedb.tw/us/Boneshatter |
+| Path of Exile 2 | Rake (bleeds) | 181% at gem level 20 | poe2db.tw/us/Rake |
+| Path of Exile 2 | Whirling Slash | 218% at gem level 20 | poe2db.tw/us/Whirling_Slash |
+
+**What the research settles.** Path of Exile prices each skill on its own: one that reaches more, or adds an ailment,
+hits for less, and one that costs its user something hits for more. **What it does not settle.** No game publishes a
+formula; the exponent, every share and every reference condition above are this game's judgements, to be tuned in play.
+**One gap stays: no Last Epoch or Diablo page was read for this change.**
+
+**THE FIGURES**, the Heavy rows by their new figure. Cooldowns of 0.5 s and 1 s are the War session's trap figures, and
+Mercy Stroke's 4 s is a ruled cooldown; the method keeps all three.
+
+| Skill | Weapon, type | Damage before | Damage after | Mana | Cooldown | What moved it |
+|---|---|---|---|---|---|---|
+| Gut Wire | Dagger War | the slot's 250 | 311 | 6 → 6 | 0.5 → 0.5 s | Bleed |
+| Armor Piercing Bolt | Crossbow War | the slot's 250 | 304 | 13 → 15 | 1.3 → 1.5 s | ignores armour |
+| Cleaving Blow | Axe War | the slot's 250 | 301 | 13 → 15 | 1.3 → 1.5 s | Bleed, armour removed |
+| Coffin Nail | Crossbow Death | the slot's 250 | 298 | 13 → 15 | 1.3 → 1.5 s | critical chance per nail |
+| Rending Strike | Sword War | the slot's 250 | 296 | 13 → 16 | 1.3 → 1.6 s | Bleed, armour removed |
+| Wild Lash | Whip Chaos | rolls 50 to 450 | rolls 59 to 531 | 14 → 16 | 1.4 → 1.6 s | its reach alone |
+| Searing Lash | Whip Demonic | the slot's 250 | 290 | 14 → 16 | 1.4 → 1.6 s | Burn |
+| Gravepoint | Dagger Death | the slot's 250 | 283 | 13 → 15 | 1.3 → 1.5 s | from behind, Necrosis |
+| Flaying Lash | Whip War | the slot's 250 | 282 | 13 → 15 | 1.3 → 1.5 s | Bleed, Cripple or Weaken |
+| Mercy Stroke | Sword Death | 300 | 281 | 15 → 15 | 4 → 4 s | refund or leap on a kill |
+| Emberpierce | Dagger Demonic | the slot's 250 | 280 | 13 → 15 | 1.3 → 1.5 s | from behind, Burn |
+| Gravetouch | Fist Death | the slot's 250 | 279 | 13 → 15 | 1.3 → 1.5 s | Bleed, death burst |
+| Hungering Soul | Wand Death | the slot's 250 | 278 | 13 → 15 | 1.3 → 1.5 s | Necrosis, refund or leap on a kill |
+| Malefice | Wand Demonic | the slot's 250 | 277 | 13 → 15 | 1.3 → 1.5 s | Burn, copies curses |
+| Hollow Cut | Sword Famine | the slot's 250 | 276 | 14 → 16 | 1.4 → 1.6 s | health missing |
+| Erasure | Greatsword Void | the slot's 250 | 261 | 17 → 18 | 1.7 → 1.8 s | VoidSplinter |
+| Siege Bolt | 2H Crossbow War | the slot's 250 | 253 | 19 → 19 | 1.9 → 1.9 s | Bleed |
+| Reaping Arc | Spear Death | 200 | 252 | 15 → 19 | 1.5 → 1.9 s | Necrosis |
+| Sundering Arc | Greataxe War | the slot's 250 | 250 | 17 → 18 | 1.7 → 1.8 s | against the heavily armoured, Bleed |
+| Shield Bash | Shield War | the slot's 250 | 249 | 16 → 15 | 1.6 → 1.5 s | control |
+| Haymaker | Fist War | the slot's 250 | 234 | 16 → 15 | 1.6 → 1.5 s | wall impact, control |
+| Soul Lash | Whip Death | the slot's 250 | 233 | 18 → 16 | 1.8 → 1.6 s | Necrosis, control |
+| Quench | Sword Demonic | the slot's 250 | 232 | 14 → 16 | 1.4 → 1.6 s | consumes a burn, Burn |
+| Searing Hook | Fist Demonic | the slot's 250 | 231 | 16 → 15 | 1.6 → 1.5 s | health missing, Burn, control |
+| Executioner's Arc | Greatsword War | the slot's 250 | 223 | 19 → 19 | 1.9 → 1.9 s | execute, control |
+| Molten Crush | Warhammer Demonic | the slot's 250 | 222 | 19 → 17 | 1.9 → 1.7 s | Burn, control |
+| Grim Swath | Greataxe Death | 200, to 350 | 208, to 364 | 14 → 19 | 1.4 → 1.9 s | Fervour held |
+| Impaler | Spear War | the slot's 250 | 204 | 8 → 8 | 1 → 1 s | control |
+| Gravebell | Greatsword Death | the slot's 250 | 197 | 17 → 18 | 1.7 → 1.8 s | Necrosis, minions |
+| Backswing | Greatsword Demonic | 175, to 350 | 191, to 382 | 12 → 20 | 1.2 → 2 s | setup or self cost, charged, Burn |
+| Compel | Staff Demonic | the slot's 250 | 186 | 19 → 19 | 1.9 → 1.9 s | Burn, minions |
+| Septic Hook | Fist Pestilence | the slot's 250 | 175 | 16 → 15 | 1.6 → 1.5 s | Poison, Shred, control |
+| Carom | Axe Demonic | the slot's 250 | 174 | 19 → 25 | 1.9 → 2.5 s | more per bounce, Burn |
+| Molten Cleave | Greataxe Demonic | the slot's 250 | 152 | 42 → 18 | 4.2 → 1.8 s | ground, Burn |
+| Impale | Spear Demonic | the slot's 250 | 151 | 16 → 15 | 1.6 → 1.5 s | Burn, a pinned target takes more, control |
+| Marrow Lance | Staff Death | the slot's 250 | 132 | 38 → 27 | 3.8 → 2.7 s | Necrosis, minions |
+| Earthquake | Warhammer War | the slot's 250 | 124 | 44 → 22 | 4.4 → 2.2 s | ground, armour removed, control |
+| Sentence | Warhammer Celestial | the slot's 250 | 106 | 19 → 17 | 1.9 → 1.7 s | Shred, control |
+
+**THE ROWS WHOSE COST MOVED AND WHOSE DAMAGE DID NOT**, by the ground counted at half (ruled Q4):
+
+| Skill | Slot | Mana | Cooldown |
+|---|---|---|---|
+| Buried Fire | Special | 30 → 23 | 3 → 2.3 s |
+| Ashwalk | Movement | 23 → 19 | 3.8 → 3.8 s |
+| Echo | Special | 31 → 25 | 4.8 → 4.8 s |
+| Emberhaul | Movement | 23 → 19 | 4.4 → 4.4 s |
+| Pyroclasm | Ultimate | 284 → 273 | 37.9 → 36.4 s |
+| Infernal Plunge | Movement | 28 → 23 | 4 → 4 s |
+| Emberhurl | Special | 34 → 28 | 3.4 → 2.8 s |
+| Sundering Throw | Special | 34 → 28 | 3.4 → 2.8 s |
+| Cinder Rush | Movement | 27 → 22 | 4 → 4 s |
+| Retch Rush | Movement | 27 → 22 | 4.4 → 4.4 s |
+| Blood Pyre | Special | 23 → 17 | 2.3 → 1.7 s |
+| Bile Flask | Special | 23 → 17 | 2.3 → 1.7 s |
+| Foul Wake | Movement | 28 → 23 | 3.6 → 3.6 s |
+| Vesselstep | Movement | 23 → 19 | 4.8 → 4.8 s |
+
+**DESCRIPTIONS CHANGED**, each to state its new figure (ruled Q5):
+
+- Mercy Stroke: "for 300% weapon damage" became "for 281% weapon damage".
+- Reaping Arc: "for 200% weapon damage" became "for 252% weapon damage".
+- Grim Swath: "for 200% weapon damage, ... to at most 350%" became "for 208% weapon damage, ... to at most 364%".
+- Backswing: "lands for 175% weapon damage at once, rising to 350%" became "lands for 191% weapon damage at once, rising
+  to 382%".
+- Wild Lash: "anywhere from half your weapon damage to four and a half times it" became "anywhere from 59% to 531% weapon
+  damage".
+- Molten Crush: "The slowest heavy blow in the game and the hardest." is removed. Neither is true any longer: it waits
+  1.7 s, Mercy Stroke 4 s, and 25 Heavy rows hit harder (Wild Lash counted at its 295% middle).
+
+**WHAT THIS LEAVES, SAID PLAINLY.**
+
+- **Two ramps' tops and one roll's top are above the Heavy band's 350%**: Backswing reaches 382% at full charge, Grim
+  Swath 364% at 150 Fervour, and Wild Lash rolls up to 531%. Ruled Q5 keeps their ratios. `sim/tests/test_skill_slots.py`
+  now reads a rolled row at its roll's middle, 295% for Wild Lash, since the middle is the figure the method sets.
+- **Gut Wire is the slot's highest figure, 311%, and its cooldown is the trap's ruled 0.5 s.** The method values one
+  use; the cost of a trap is a ruled exception, so this row deals the most per second of any Heavy skill.
+- **An ailment's base is flat, by the owner's ruling of 2026-08-24, and it grows with the three damage over time stats
+  on the applier's gear.** The method values it at reference conditions with those stats at 1, where an ailment adds
+  0.5 to 9.4 points of weapon damage to one use of a Heavy row, and 19 to Carom, whose burn reaches four targets,
+  against hits of 106% to 311%. It does not shrink with the tier for a character who builds into those stats: the
+  2026-08-24 entry measured them growing 13.4 times from tier 1 to tier 8 at twelve affix slots, against enemy health's
+  15.9. The owner kept the flat base on 2026-12-03; see THE OWNER'S ANSWER ON AILMENTS.
+- **The other slots keep their figures** until their batches: Special, Movement, Support and Aura, then Ultimate.
+
+**PROOFS**, through `tools/prove_guard.py` in an archive of commit `2b83211cf`, each failing with the break in and
+passing with it out (`proved`), against `tools/tests/test_skill_damage.py`:
+
+| Break | Tests that failed |
+|---|---|
+| the tie-break removed | 8, among them `test_no_two_rows_that_do_different_things_share_a_figure` and `test_every_heavy_row_states_the_methods_figure` |
+| from behind's sign reversed | 8, among them `test_a_feature_that_adds_value_lowers_the_figure[MoreDamageFromBehind=40]` |
+| the reference hit 862.6 changed to 900 | 1, `test_the_reference_figures_are_the_simulations`. No rounded figure moved, so only the pin sees it |
+| the slot's scale fixed at 1 | 10, among them `test_the_slots_middle_skill_keeps_the_slots_figure` |
+| Quench's figure in `WeaponSkills.csv` changed from 232 to 233 | 1, `test_every_heavy_row_states_the_methods_figure` |
 
 ---
 

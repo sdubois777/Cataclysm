@@ -580,7 +580,11 @@ CATACLYSM_TEST(FCataclysmSkillGadgetSecondPressMovesTest,
 	GadgetTestStep(Gadget);
 	TestEqual(TEXT("a step just after the move casts nothing: the clock is kept"), Gadget->SkillGadgetCastsMade, 1);
 	TestEqual(TEXT("and the enemy by the new place keeps its health"), GadgetTestHealthOf(Later), 50000.0f, 0.001f);
-	GadgetTestPass(World, 1.5f);
+	// ITS OWN CLOCK AND A TENTH OF A SECOND MORE: the length the gadget reads at each step
+	// (`ACataclysmMinion::SkillGadgetSecondsBetweenCasts`, through the player's cooldown and fire-rate rows), read
+	// from the gadget so a re-tuned cooldown needs no edit here. This waited a fixed 1.5 s, which ran Searing Lash's
+	// 1.4 s clock and stopped running it when the per-skill damage ruling of 2026-12-03 gave the row 1.6 s.
+	GadgetTestPass(World, GadgetTestClockLength(Gadget) + 0.1f);
 	GadgetTestStep(Gadget);
 	TestEqual(TEXT("its clock run, the next step casts from the new place"), Gadget->SkillGadgetCastsMade, 2);
 	TestTrue(TEXT("and strikes the enemy there"), GadgetTestHealthOf(Later) < 50000.0f);
@@ -1049,7 +1053,11 @@ CATACLYSM_TEST(FCataclysmSkillGadgetAgeAndStillnessTest,
 	Rig.Holds({ConvertsSlot(TEXT("Slot.Heavy")), WhileStill});
 	Rig.System->NoteMovedMetres(1.0f);
 	TestTrue(TEXT("control: the player is moving"), Rig.System->IsMoving());
-	GadgetTestPass(World, 1.5f);
+	// ITS OWN CLOCK AND A TENTH OF A SECOND MORE: the length the gadget reads at each step
+	// (`ACataclysmMinion::SkillGadgetSecondsBetweenCasts`, through the player's cooldown and fire-rate rows), read
+	// from the gadget so a re-tuned cooldown needs no edit here. This waited a fixed 1.5 s, which ran Searing Lash's
+	// 1.4 s clock and stopped running it when the per-skill damage ruling of 2026-12-03 gave the row 1.6 s.
+	GadgetTestPass(World, GadgetTestClockLength(Gadget) + 0.1f);
 	const float Before = GadgetTestHealthOf(Target);
 	GadgetTestStep(Gadget);
 	const float WhileMoving = Before - GadgetTestHealthOf(Target);
@@ -1115,9 +1123,25 @@ CATACLYSM_TEST(FCataclysmSkillGadgetFlatAndHitTest,
 	GadgetTestStep(Gadget);
 	const float Took = 50000.0f - GadgetTestHealthOf(Target);
 	// THE FLAT 300 TAKES THE WEAPON SUB-TYPE'S BONUS AS THE REST OF THE BLOW DOES. The control's own cast is Searing
-	// Lash's 250% of 100 times the whip's Slashing sub-type (+10% to health), so the factor is read back from it,
-	// OwnTook over 250. Ruled 2026-10-16 after window g1 measured 330, as row B's store test was ruled.
-	const float SubTypeFactor = OwnTook / 250.0f;
+	// Lash's damage percent of 100 times the whip's Slashing sub-type (+10% to health), so the factor is read back
+	// from it, OwnTook over that percent. Ruled 2026-10-16 after window g1 measured 330, as row B's store test was ruled.
+	// THE PERCENT AS THE GAME RESOLVES IT, `UCataclysmSkillTemplate::GetDamagePercent` of the held Heavy skill: the
+	// row's own figure, or its slot's when the row states none (-1). This divided by a fixed 250, the Heavy slot's
+	// figure Searing Lash dealt until the per-skill damage ruling of 2026-12-03 gave it its own 290.
+	const UCataclysmSkillTemplate* HeldLash = nullptr;
+	for (const FGameplayAbilitySpec& Spec : Rig.System->GetActivatableAbilities())
+	{
+		if (Spec.GetDynamicSpecSourceTags().HasTagExact(CataclysmAbilitySlots::Tag(ECataclysmAbilitySlot::Heavy)))
+		{
+			HeldLash = Cast<UCataclysmSkillTemplate>(Spec.GetPrimaryInstance());
+		}
+	}
+	if (!TestNotNull(TEXT("set-up: the player's Heavy skill is granted"), HeldLash)
+		|| !TestTrue(TEXT("set-up: and resolves a damage percent above nought"), HeldLash->GetDamagePercent() > 0.0f))
+	{
+		return false;
+	}
+	const float SubTypeFactor = OwnTook / HeldLash->GetDamagePercent();
 	TestEqual(*FString::Printf(TEXT("the gadget's cast takes 300 more, 3%% of the player's 10,000 maximum, times the "
 									"weapon sub-type's factor %.3f: %.2f against %.2f"), SubTypeFactor, Took, OwnTook),
 		Took - OwnTook, 300.0f * SubTypeFactor, 0.5f);

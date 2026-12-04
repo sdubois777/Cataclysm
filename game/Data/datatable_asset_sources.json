@@ -47,7 +47,7 @@
       "asset": "DT_DungeonModifiers",
       "csv": "DungeonModifiers.csv",
       "rows": 123,
-      "csv_sha256": "9c7d5d88880fca416ce1beb69bce62a64d03a05f51fe6e639766250198991739"
+      "csv_sha256": "4aae62d148cc706710e887dee0fbc9b1b5604a84beed00f615e885433be2b3e7"
     },
     {
       "asset": "DT_ElementVisuals",
@@ -191,7 +191,7 @@
       "asset": "DT_SkillSlots",
       "csv": "SkillSlots.csv",
       "rows": 7,
-      "csv_sha256": "a8c18beeaa6623f579aab34887fefb89fb9874f0c750b89b4044e91f266250c5"
+      "csv_sha256": "504386fc20092e7dc49ab5b1047d48b8e967f05ad47c809feb86c75bc0460152"
     },
     {
       "asset": "DT_StatusEffects",
@@ -209,7 +209,7 @@
       "asset": "DT_WeaponSkills",
       "csv": "WeaponSkills.csv",
       "rows": 408,
-      "csv_sha256": "5d239f72be644219be8585bd9d3d4f196f2679ee85fb389de5895ecec4939ecc"
+      "csv_sha256": "4b485fcd676ff39943c26e24bb4520de907e8e54c806675e375eb883be090005"
     }
   ]
 }

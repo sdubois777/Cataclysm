@@ -24524,9 +24524,9 @@ TMap<FName, FString> ACataclysmDungeonGameMode::LiveCountsForTheFloor() const
 	if (FloorBrief.Modifiers.Contains(Fog))
 	{
 		Counting.Add(Fog, FString::Printf(
-			TEXT("Necrotic fog: your healing -%g%%, you take %g%% of max health a second; enemies regain %g%% a second"),
+			TEXT("Necrotic fog: your healing -%g%%, you take %g%% of max health a second; enemies regain %g%% a second, bosses %g%%"),
 			Effects::NecroticGroundHealingLessPercent, Effects::NecroticGroundPercentPerSecond,
-			Effects::NecroticGroundCreatureRegenPercentPerSecond));
+			Effects::NecroticGroundCreatureRegenPercentPerSecond, Effects::NecroticGroundBossRegenPercentPerSecond));
 	}
 
 	// AND RAVENOUS HOARD'S STRONGEST CREATURE, AS OF THE LAST BEAT. Issues #1820 and #41.
@@ -26061,9 +26061,10 @@ void ACataclysmDungeonGameMode::StepNecroticGround(
 		NecroticGroundFog = Fog;
 		UE_LOG(LogCataclysm, Log,
 			   TEXT("Necrotic Ground: the whole of floor %d is fog; the player's healing -%g%% and a burn of %g%% of "
-					"maximum health a second; every creature that can move regains %g%% of its maximum a second."),
+					"maximum health a second; every creature that can move regains %g%% of its maximum a second, and a "
+					"boss %g%%."),
 			   FloorNumber, Effects::NecroticGroundHealingLessPercent, Effects::NecroticGroundPercentPerSecond,
-			   Effects::NecroticGroundCreatureRegenPercentPerSecond);
+			   Effects::NecroticGroundCreatureRegenPercentPerSecond, Effects::NecroticGroundBossRegenPercentPerSecond);
 	}
 
 	// THE HEALING CUT, ALWAYS, BECAUSE THE PLAYER IS ALWAYS IN THE FOG, and written only when it changes, Withered
@@ -26096,7 +26097,8 @@ void ACataclysmDungeonGameMode::StepNecroticGround(
 
 	// EVERY CREATURE ON THE PLAYER'S OTHER SIDE REGENERATES, Ravenous Hoard's walk: `IsHostileTo` also turns away the
 	// dead, and the player's minions are `ACataclysmMinion`, which this never iterates. NOT ONE THAT CANNOT MOVE, issue
-	// #2334: nobody can lead it out of a fog that covers the floor, so the fog would heal it for good.
+	// #2334: nobody can lead it out of a fog that covers the floor, so the fog would heal it for good. A BOSS AT ITS OWN
+	// LOWER SHARE, the row since 2026-12-03: "and bosses at 0.5%/s".
 	for (TActorIterator<ACataclysmEnemyCharacter> It(World); It; ++It)
 	{
 		ACataclysmEnemyCharacter* Creature = *It;
@@ -26110,7 +26112,7 @@ void ACataclysmDungeonGameMode::StepNecroticGround(
 				*Theirs, Vital::GetHealthAttribute(), Vital::GetMaxHealthAttribute(),
 				Effects::NecroticGroundRegenPerBeat(
 					Theirs->GetNumericAttribute(Vital::GetMaxHealthAttribute()),
-					BeatSeconds));
+					BeatSeconds, Creature->IsBoss()));
 		}
 	}
 }

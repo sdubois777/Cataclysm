@@ -422,6 +422,62 @@ bool FCataclysmBuildSaveSkillTest::RunTest(const FString&)
 	return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmBuildSaveBasicAttackTest,
+	"Cataclysm.BuildSave.ABasicAttackWeaponChosenIsWrittenToTheCharacterRecord",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * The skills page item of 2026-12-03: the Greataxe the player holds chosen to give the basic attack starts one write,
+ * the character record's, and the slot holds "Greataxe". CONTROL: a refused choice, a Crossbow not held, starts none;
+ * and the run record was written earlier in the frame, as in the skill test above, so a run write is not counted.
+ */
+bool FCataclysmBuildSaveBasicAttackTest::RunTest(const FString&)
+{
+	using namespace CataclysmBuildSaveTest;
+
+	FBuildSaveScene Scene = MakeBuildSaveScene(/*Level*/ 5);
+	ON_SCOPE_EXIT
+	{
+		if (Scene.World)
+		{
+			Scene.World->DestroyWorld(/*bInformEngineOfWorld=*/false);
+		}
+	};
+	if (!SceneIsReady(*this, Scene))
+	{
+		return false;
+	}
+
+	// THE RUN RECORD WRITTEN FIRST IN THIS FRAME, as the skill test above does: a build change writes the run record
+	// too, once a frame, so this leaves the choice's own write, the character record's, as the one counted.
+	const bool bWrittenFirst = Scene.Writer->NoteTrigger(ECataclysmSaveTrigger::Clock);
+	int32 Before = Scene.Writer->WritesStarted();
+	FString Refusal;
+	const bool bRefused = !Scene.State->ChooseBasicAttackWeapon(FName(TEXT("Crossbow")), Refusal);
+	const int32 RefusedWrites = Scene.Writer->WritesStarted() - Before;
+
+	Before = Scene.Writer->WritesStarted();
+	FString Reason;
+	const bool bChosen = Scene.State->ChooseBasicAttackWeapon(FName(TEXT("Greataxe")), Reason);
+	const int32 ChooseWrites = Scene.Writer->WritesStarted() - Before;
+	const UCataclysmCharacterSave* Chosen = ReadTheCharacterSlot(*Scene.Writer);
+
+	AddInfo(FString::Printf(TEXT("BUILD SAVE BASIC ATTACK: the Crossbow %s (%s) with %d write(s); the Greataxe %s (%s) "
+								 "with %d write(s), the slot holding '%s'"),
+							bRefused ? TEXT("refused") : TEXT("CHOSEN"), *Refusal, RefusedWrites,
+							bChosen ? TEXT("chosen") : TEXT("refused"), *Reason, ChooseWrites,
+							Chosen ? *Chosen->BasicAttackWeaponType.ToString() : TEXT("nothing")));
+
+	TestTrue(TEXT("CONTROL: the run record was written earlier in this frame"), bWrittenFirst);
+	TestTrue(TEXT("CONTROL: a Crossbow, not held, is refused"), bRefused);
+	TestEqual(TEXT("CONTROL: and starts no write"), RefusedWrites, 0);
+	TestTrue(TEXT("the Greataxe is chosen"), bChosen);
+	TestEqual(TEXT("one write started for the choice, the character record's"), ChooseWrites, 1);
+	TestEqual(TEXT("THE SLOT HOLDS THE GREATAXE"), Chosen ? Chosen->BasicAttackWeaponType : FName(NAME_None),
+			  FName(TEXT("Greataxe")));
+	return true;
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmBuildSaveRestoreTest,
 	"Cataclysm.BuildSave.PuttingABuildBackWritesNothing",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)

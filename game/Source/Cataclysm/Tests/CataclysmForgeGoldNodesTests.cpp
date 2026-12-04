@@ -579,7 +579,7 @@ CATACLYSM_GOLD_NODES_TEST(FCataclysmForgeGoldNodesPaidTest,
 // G8. The committed account and character files read their forge counts.
 // --------------------------------------------------------------------------------------------------------------------
 /**
- * `Account_v8.json` and `Character_v18.json`, the committed files since #47 slice F6a, read and state 62,500.25 and
+ * `Account_v8.json` and `Character_v19.json`, the committed files since #47 slice F6a and the skills page item, read and state 62,500.25 and
  * 41,250.75 spent at the forge, figures and not the default. Its half on `Account_v7.json` and `Character_v17.json`, from
  * before the count, went with the save migrations on 2026-11-27 (issue #2928 slice 12), and the test's name lost
  * "AnOlderRecordStartsTheForgeCountAtNothingAnd". Prints "FORGE COUNT FILES".
@@ -592,20 +592,20 @@ CATACLYSM_GOLD_NODES_TEST(FCataclysmForgeGoldNodesFilesTest,
 	ECataclysmSaveLoadResult NewCharacterResult = ECataclysmSaveLoadResult::NotValidJson;
 	const UCataclysmAccountSave* Committed = ReadFixture<UCataclysmAccountSave>(*this, TEXT("Account_v8.json"), NewResult);
 	const UCataclysmCharacterSave* Character =
-		ReadFixture<UCataclysmCharacterSave>(*this, TEXT("Character_v18.json"), NewCharacterResult);
+		ReadFixture<UCataclysmCharacterSave>(*this, TEXT("Character_v19.json"), NewCharacterResult);
 	if (!Committed || !Character)
 	{
 		return false;
 	}
 	AddInfo(FString::Printf(TEXT("FORGE COUNT FILES: Account_v8.json %s, forge %.2f, city upgrades %.2f; "
-								 "Character_v18.json %s, forge %.2f, city upgrades %.2f"),
+								 "Character_v19.json %s, forge %.2f, city upgrades %.2f"),
 							FCataclysmSaveStorage::Describe(NewResult), Committed->GoldSpentAtTheForge,
 							Committed->GoldSpentOnCityUpgrades, FCataclysmSaveStorage::Describe(NewCharacterResult),
 							Character->GoldSpentAtTheForge, Character->GoldSpentOnCityUpgrades));
 	TestEqual(TEXT("Account_v8.json is read"), static_cast<int32>(NewResult),
 			  static_cast<int32>(ECataclysmSaveLoadResult::Loaded));
 	TestEqual(TEXT("**and states its forge count**"), Committed->GoldSpentAtTheForge, 62500.25, 0.0001);
-	TestEqual(TEXT("Character_v18.json is read"), static_cast<int32>(NewCharacterResult),
+	TestEqual(TEXT("Character_v19.json is read"), static_cast<int32>(NewCharacterResult),
 			  static_cast<int32>(ECataclysmSaveLoadResult::Loaded));
 	TestEqual(TEXT("**and states its forge count**"), Character->GoldSpentAtTheForge, 41250.75, 0.0001);
 	return true;

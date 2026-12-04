@@ -69,7 +69,7 @@ namespace CataclysmSaveFixtures
 	 */
 	inline constexpr int32 FixtureIdentifiersOrderSeed = 1412640493;
 
-	/** The seed `Character_v18.json` states: not the one its identifier gives, so a seed re-derived on load cannot
+	/** The seed `Character_v19.json` states: not the one its identifier gives, so a seed re-derived on load cannot
 	 *  pass. */
 	inline constexpr int32 CommittedCharacterOrderSeed = 975318642;
 

@@ -306,7 +306,7 @@ WASD moves the character, so the Support ability moves off W to 1. The left mous
 
 ### **Game Start**
 
-**A character's first Cataclysm is selected when the character is created, and it stays selected.** A new character begins against one randomly selected Cataclysm — the selection is made once, at character creation, not afresh at the start of each run. Every time a Cataclysm is defeated, the next run adds one more — so the player will eventually face all eight simultaneously. The run ends when the player defeats the Cataclysm boss dungeon or loses the capital. For now only the Cataclysms that are built — Demonic and Death — are drawn while a tier needs no more than those: a character's first two are those two in a random order, and a tier that needs a third adds the unbuilt ones after them, also in a random order (project owner, 2026-11-26). War was counted as built when this was first written and was taken out the same day, the owner play-testing: "it put me in the war cataclysm, which as far as i'm aware is not built yet". It has no creatures of its own, and its enemy modifiers work only on enemies. A run saved before that keeps the Cataclysms it was saved with; a character's next new run draws from the new list, because the order is worked out from the character's seed and the built list when a run begins.
+**A character's first Cataclysm is selected when the character is created, and it stays selected.** A new character begins against one randomly selected Cataclysm — the selection is made once, at character creation, not afresh at the start of each run. Every time a Cataclysm is defeated, the next run adds one more — so the player will eventually face all eight simultaneously. The run ends when the player defeats the Cataclysm boss dungeon or loses the capital. For now only the Cataclysms that are built — Demonic, Death and War — are drawn while a tier needs no more than those: a character's first three are those three in a random order, and a tier that needs a fourth adds the unbuilt ones after them, also in a random order (project owner, 2026-11-26). War was counted as built when this was first written and was taken out the same day, the owner play-testing: "it put me in the war cataclysm, which as far as i'm aware is not built yet"; on 2026-12-03 the owner, asked whether War should count as built now, chose "Count War as built now". War still has no creatures of its own: a War dungeon is filled with the Demonic creatures, dealing War damage. A run saved before that keeps the Cataclysms it was saved with; a character's next new run draws from the new list, because the order is worked out from the character's seed and the built list when a run begins.
 
   
 
@@ -663,6 +663,10 @@ A player carrying several damage types will have far more skills available than 
 
   
 
+**THE SKILLS PAGE LISTS THE POOL IN COLUMNS, ONE PER SLOT A SKILL WAS MADE FOR:** Basic, Heavy, Special, Aura, Ultimate, Movement, and then Support, last. A skill moved to another key stays in its own slot's column, because that is where a player looks for it by kind. Asked for by the project owner on 2026-12-03, because a page that was one list of every skill was "hard to search through when you've got 4+ damage types available"; Support, which the owner's list left out, was ruled the same day to go at the end.
+
+  
+
 **A SLOT IS A KEY, AND NOTHING ELSE.** Any skill from the pool may go in any slot. The names in the table below say what a slot is usually used for and what key presses it; they do not restrict what may be put there. A player who wants two heavy attacks and no aura may have them.
 
   
@@ -712,12 +716,16 @@ Every skill deals a percentage of **weapon damage**, which means the weapon's ow
 | Support | 0% | 0–100% | Buffs, shields, stances, curses and banners usually deal none. |
 | Aura | 25% per second | 10–40% | Persistent and toggled, reserving mana while active. An aura deals damage only when it states a figure. |
 | Special | 150% | 100–250% | Traps, deployables, grenades and pets. The most varied slot. |
-| Heavy Attack | 250% | 175–350% | The primary damage button, on a moderate cooldown. |
+| Heavy Attack | 250% | 100–350% | The primary damage button, on a moderate cooldown. |
 | Ultimate | 400% | 300–500% | Long cooldown, reserved for critical moments. |
 
   
 
 **EVERY SKILL STATES ITS OWN FIGURE, AND THE TABLE ABOVE IS WHAT A SKILL FOR THAT SLOT IS TYPICALLY WORTH.** It is guidance for whoever writes a skill rather than a rule the game applies. Four skills already stated their own before this was general: Skull Splitter says 500% weapon damage, Annihilator says 300%, Bulwark caps stored damage at 200%, and Haymaker's wall impact adds 100%. **The Ultimate range above is exactly those two Ultimates**, so it is read off the design rather than chosen.
+
+  
+
+**A SKILL THAT DOES MORE THAN HIT GIVES UP HIT FOR IT, AND A SKILL THAT REACHES MORE DEALS LESS TO EACH TARGET.** Ruled by the owner on 2026-12-03 ("3 is the correct way, it's what makes every skill interesting and makes people want to play different builds instead of the 5 op builds every season"). Each skill's figure is solved so that what one use of it is worth, at the reference conditions, fits a budget: the slot's figure, scaled by the square root of how far the skill reaches against the slot's middle skill, and raised a tenth for a skill that needs a setup, costs its user health or is charged while standing still. What the use is worth counts its hit at the conditions it rewards (from behind, against armour, on a burning target), its ground, its ailment, a debuff that raises the damage its target takes, its control, and what it does to minions or on a kill. One scale per slot keeps the slot's middle skill at the slot's figure, so the method moves damage between skills and does not cut the slot. Two skills share a figure only when they do the same thing. A roll keeps its spread around the new figure and a ramp keeps its ratio. **The Heavy slot is set this way first**: its 38 strikes and projectiles run from 106% (Sentence) to 311% (Gut Wire), which is why its band opens to 100%. The other slots keep their figures until their turn. The method, its reference conditions and every judgement are in `tools/skill_damage.py` and `docs/DECISIONS.md` (2026-12-03, per-skill damage).
 
   
 
@@ -745,7 +753,7 @@ Two things limit how often a skill is used: a cooldown in seconds, and a mana co
 
   
 
-**The table below is the slots' reference figures, not what a skill pays.** It is what a typical skill in each slot was designed around, and the pricing method is built on it: a damage skill pressed on cooldown spends 10 mana a second, the Heavy Attack's 15 every 1.5 seconds, and an Ultimate is priced against a 400% hit over a 6 m area at 150 mana and 20 seconds. The method, its constants and every judgement made on top of it are in `docs/DECISIONS.md` (2026-12-03) and `tools/skill_costs.py`. The game still falls back to a slot's figure for a skill stating none; since that ruling no named skill outside the Aura slot does.
+**The table below is the slots' reference figures, not what a skill pays.** It is what a typical skill in each slot was designed around, and the pricing method is built on it: a damage skill pressed on cooldown spends 10 mana a second, the Heavy Attack's 15 every 1.5 seconds, and an Ultimate is priced against a 400% hit over a 6 m area at 150 mana and 20 seconds. The method, its constants and every judgement made on top of it are in `docs/DECISIONS.md` (2026-12-03) and `tools/skill_costs.py`. The game still falls back to a slot's figure for a skill stating none; since that ruling no named skill outside the Aura slot does. **A skill whose damage is set per skill (the Heavy slot, so far) is priced from its budget rather than from its hit**, so two skills worth the same cost the same and a skill does not also save mana for the hit it gave up; the slot's average cost stays where it was. **A ground counts for half its duration**, since an enemy does not stand in it the whole time; that is a judgement, made with the per-skill damage ruling.
 
   
 
@@ -2259,6 +2267,10 @@ Skills in Cataclysm are not learned independently. They are determined entirely 
 
   
 
+**WITH TWO WEAPONS HELD, THE PLAYER CHOOSES WHICH ONE'S BASIC ATTACK IS ON THE LEFT MOUSE BUTTON.** The skills page's Basic column lists the basic attack of each held weapon type that has one, and clicking one makes it the basic attack. The choice is a weapon type, so it means the same weapon in either hand, and it is kept when that weapon comes off: the basic attack falls back while it is off, and wearing the weapon again brings it back. With no choice, the basic attack is the first held weapon's **that has one**, so a Shield in the first hand and a Sword in the second swing the Sword. **The choice gives the basic attack's form and nothing else** -- its shape, its reach and its name. Its damage and its swing speed stay both weapons' blended, base damage summed and attack speed averaged, because a swing has no first weapon for it to belong to ("A hit's sub-type is the one every weapon actually swung agrees on", below). The sub-type is not the choice's to change either. Ruled 2026-12-03.
+
+  
+
 ### **How far a basic attack reaches**
 
   
@@ -2889,7 +2901,7 @@ of its uses.
 
   
 
-**Why distance rather than immunity.** Path of Exile 2 already treats distance as the quantity rather than as a yes or no: skills carry increased knockback distance, and defensive modifiers reduce the distance an incoming knockback moves you. Diablo IV takes the other route, adding a flat 40% to a hidden crowd control resistance per knockback and making the target immune once that resistance reaches 65%. Immunity works there because knockback in Diablo IV comes from skills that can be repeated quickly. **Here it mostly cannot**: all thirteen displacing skills, the skills whose words knock a target back, sit in the Heavy or Movement slot, so the case Diablo IV's threshold exists to stop is bounded by which slots the effect lives in. A Heavy attack is the slow one by design — Molten Crush is described as "the slowest heavy blow in the game" — and a Movement skill goes on cooldown. The exceptions are pulses that repeat on a timer: Coil of Embers and Aegis of Dawn push, and Undertow pulls. The halving above is what holds them, since a target pushed or pulled every second moves less than twice the stated distance however long it stays; that is why Undertow pulses every 6 seconds rather than every second, and why Aegis of Dawn's sentence states the halving (issue #2580).
+**Why distance rather than immunity.** Path of Exile 2 already treats distance as the quantity rather than as a yes or no: skills carry increased knockback distance, and defensive modifiers reduce the distance an incoming knockback moves you. Diablo IV takes the other route, adding a flat 40% to a hidden crowd control resistance per knockback and making the target immune once that resistance reaches 65%. Immunity works there because knockback in Diablo IV comes from skills that can be repeated quickly. **Here it mostly cannot**: all thirteen displacing skills, the skills whose words knock a target back, sit in the Heavy or Movement slot, so the case Diablo IV's threshold exists to stop is bounded by which slots the effect lives in. A Heavy attack is the slow one by design — every Heavy strike and projectile that is not a trap waits 1.5 to 4 seconds between uses — and a Movement skill goes on cooldown. The exceptions are pulses that repeat on a timer: Coil of Embers and Aegis of Dawn push, and Undertow pulls. The halving above is what holds them, since a target pushed or pulled every second moves less than twice the stated distance however long it stays; that is why Undertow pulses every 6 seconds rather than every second, and why Aegis of Dawn's sentence states the halving (issue #2580).
 
   
 
@@ -3889,7 +3901,7 @@ Enchantments are high-power modifiers available only on Legendary and above item
 
 ### **How Enchantments Roll**
 
-Enchantments are tag-based rather than skill-specific, ensuring the loot pool remains manageable while still feeling relevant to builds. Each enchantment has one or more tags. **A NEGATIVE IS NEVER MILDER THAN THE POSITIVE IT IS PAIRED WITH.** The project owner ruled on 2026-09-07 that the weight column exists "to determine what benefits go with what negatives … to ensure you can't get the most powerful benefits with negatives that barely do anything", and chose a floor rather than an exact match:
+Most enchantments are tag-based, which keeps the loot pool manageable while still feeling relevant to builds. Skill-specific enchantments also exist: each changes how one weapon skill behaves, and reaches only that skill because it requires the skill's weapon, damage type and slot tags together. They roll on weapons and rings and on nothing else (the owner, 2026-12-03: "skill specific enchantments on weapons and rings. That should provide enough slots for a real build."). Neither slot loses the generic enchantments; each gives a higher chance to the skill-specific ones it favours ("rings and weapons should still be able to roll the more generic enchantments, they should just have a higher chance to roll enchantments based on your available skills"). A weapon favours the skills of its own weapon type and of the damage types it carries (issue #2882: "if a demonic whip drops, it will only roll skill enchantments for demonic whip skills"). A ring favours the skills of the weapon type and damage type of each weapon held when it drops ("both weapons count"), and with no weapon held it favours none ("no weapon held means no skill bias"). An aura's skill-specific enchantments are favoured by a weapon of the aura's damage type ("aura enchantment favored by a weapon of it's damage type"). A ring can also roll a skill-specific enchantment for a skill the player does not hold, at a lower than normal chance ("A ring can, but it should be a lower than normal chance. To inspire the player making a new build"). How much higher the favoured chance is, and how much lower a ring's chance for a skill not held is, have not been set; both are tuned in play. Their design pool is `docs/Skill_Enchantments.md`; a row from it enters the game only when it is built. Each enchantment has one or more tags. **A NEGATIVE IS NEVER MILDER THAN THE POSITIVE IT IS PAIRED WITH.** The project owner ruled on 2026-09-07 that the weight column exists "to determine what benefits go with what negatives … to ensure you can't get the most powerful benefits with negatives that barely do anything", and chose a floor rather than an exact match:
 
 | Positive's weight | Negative may be |
 | :-: | --- |
