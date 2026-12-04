@@ -2,6 +2,171 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-03 — 1 On 1 is ruled: an 8 m arena whose edge stops walking and every swept move and lets out only a move that passes walls; allies inside are eaten for half their health and damage
+
+**Affects:** this file only. The build follows in its own Unreal window, on this branch, and this entry registers its
+tests and guard proofs before any code. No game code changes yet.
+
+### THE ROW
+
+`War_1_On_1`, `game/Data/EnemyModifiers.csv` line 28: "Summon an arena around you and a nearby player that lasts until
+one of you is defeated. All allies in the area of the arena are consumed to empower you with 50% of all of their
+stats."
+
+### THE OWNER'S RULINGS, 2026-12-03
+
+The owner, verbatim: "Trapped in the arena unless you have a movement ability that lets you move through walls". Then
+four questions put by the coordinating session through AskUserQuestion. The chosen option labels, verbatim:
+
+| Question | Chosen |
+|---|---|
+| A. Does that answer replace the 2026-11-24 clause "the player's movement skill crossing the arena wall"? | "Yes, today's answer (Recommended)" |
+| B. Do eaten allies drop their loot and give experience? | "Yes, drop loot and XP (Recommended)" |
+| C. A 1-second warning circle before the arena forms? | "Yes, 1 s warning (Recommended)" |
+| D and E, asked as one: getting out ends the arena and the carrier keeps what it ate; the edge stops every creature both ways | "Both as stated (Recommended)" |
+
+**NARROWS IN PART: the entry "War's rows, what each does in play, and where"** (its lead sentence: "The rulings that
+apply: the coordinating session's Death and War plan of 2026-11-24, Q10 to Q12"). There the owner accepted Q11 as
+"build 1 On 1 for one player, allies inside the arena when it forms consumed for 50% of their health and damage, and the
+player's movement skill crossing the arena wall". Its last clause let every movement skill out; answer A lets out only
+a move that passes walls. One player, the allies inside when it forms, and half their health and damage stand.
+**REPLACES as the plan: that entry's section "1 On 1, left"**, whose piece (1) was a per-frame hold on the player's
+walking with an exemption during any movement skill. Answer A makes a real wall the simpler mechanism; see HOW.
+
+The numbers no ruling states were delegated, and the coordinating session ruled them as proposed: the arena forms when
+the nearest player comes within 6 m; its radius is 8 m; it forms once per carrier; the one feed at forming has no cap.
+
+### WHAT IT DOES IN PLAY
+
+1. **Forming.** When the nearest player comes within 6 m of a living carrier that takes hostile action, a red circle
+   of 8 m shows on the ground for 1 second. Then the arena forms: a ring of 8 m radius centred where the carrier stood
+   when the warning began. The player may step out during the warning. A carrier forms it once; after it ends, never
+   again.
+2. **Eating.** At the moment it forms, every ally of the carrier inside the ring that is alive, not already dying and
+   can be hurt dies. Each pays its drops and experience where it stood, as a creature killed by the player does. None
+   is the player's kill: a floor rule that counts the player's kills (Blood Gates and the nine others) does not count
+   it.
+3. **The share.** The carrier's maximum health and its current health rise by half the eaten allies' maximum health,
+   summed; its attack damage rises by half their attack damage, summed. No cap: it eats once, and only what stands
+   inside 8 m.
+4. **The edge.** Walking stops at it, and so does every movement skill that travels or sweeps: a leap, a charge
+   (including one that passes through enemies), a blink and a return to a mark. A move that places the player without
+   checking the path crosses it: trading places with one's own minion, the grave swap, stepping behind a creature,
+   stepping beside a struck creature, and a row's random teleport. The edge stops every creature both ways: the
+   carrier stays in, the player's minions inside stay inside, minions and the carrier's allies outside stay outside,
+   and a minion summoned while the player is inside appears beside the player, inside. Projectiles and spells cross
+   it.
+5. **Ending.** The arena ends, and the ring is removed, when the carrier dies, when the player dies, or when the player
+   is outside the ring. The carrier keeps what it ate.
+
+### WHICH MOVES PASS THE EDGE, AND WHY NO LIST OF SKILLS
+
+The owner's rule names a property, "a movement ability that lets you move through walls", and the code already has
+it: a move passes a wall when it places the character without a sweep, and stops at one when it sweeps. Read on
+development `354f686b9`:
+
+- **Swept, stopped by a wall:** every movement skill that ends in `UCataclysmMovement::MoveWithoutSticking`
+  (`CataclysmMovement.cpp`, `SafeMoveUpdatedComponent` with a sweep): in `UCataclysmMovementSkill`'s move, every mode
+  except the three below, which are Leap, Charge, Blink and Recall. A charge that passes through enemies sets the
+  hostile-body bit in its capsule's move-ignore mask (`ACataclysmCharacterBase::SetMovesThroughHostiles`); a body that
+  carries no such bit, as the ring will not, still stops it.
+- **Unswept, passes a wall:** a Swap and the grave swap (`TeleportTo` with no check), `UCataclysmMovement::PlaceBehind`
+  and `PlaceBeside` (`SetActorLocation` with no sweep), and
+  `UCataclysmAbilitySystemComponent::TeleportTheWearerRandomly` (`TeleportTo` with no check). Each needs somewhere to
+  arrive outside the ring: a minion, a creature, or a point on the navigation mesh, which the ring is not part of.
+
+So the ring is built as a wall that blocks pawns and nothing else. Every move then answers the owner's rule by how it
+already moves, a movement skill added later answers it the same way, and nothing is added to the player's movement
+code. A list of skill names would go stale with the first new skill.
+
+### HOW, TO BE BUILT
+
+- A new arena actor: ring segments that block the pawn channel and ignore every other channel, carrying no
+  move-ignore bit, built in the same way as `ACataclysmTerrain`'s wall; and its circle drawn.
+- The forming check in `UCataclysmEnemyModifiers::TimedStep`, as Battle Cry's is, with the warning through
+  `ACataclysmTelegraphMarker::ShowCircle`. A row constant `OneOnOneRow` and the figures as named constants beside
+  War's other eight.
+- The eating through Infernal Sacrifice's filter and `HandleDeath`, with the carrier as the killer, so the death pays
+  (`PaysForItsDeath`) and `UCataclysmTeams::IsOwnedBy` answers false for the player.
+- The share: damage through `ACataclysmEnemyCharacter::SetRuleDamagePart`, which later rewrites of attack damage keep;
+  health through a new added-health figure that `ApplyStartingAttributes` keeps, since a direct write is undone by
+  the next one.
+- The three endings, checked on the same step; the status line under the health bar.
+- The header comment in `CataclysmEnemyModifiers.h` that says 1 On 1 is not built, and the War tests' file comment,
+  rewritten. `tools/tests/test_war_enemy_modifiers_match_their_rows.py` gains a check that the row's 50% equals the
+  code's share.
+
+### RESEARCH
+
+Two sources were blocked: poewiki.net refused the fetch, and pathofexile.fandom.com and diablo.fandom.com returned 402.
+Read:
+
+- **Short confinement on elites, which movement breaks.**
+  - Diablo 3 (maxroll.gg/d3/resources/elite-affixes): Jailer roots for 2.5 s and mobility breaks it; Waller lasts 6 s
+    and leaves one exit.
+  - Diablo 4 (maxroll.gg/d4/resources/elites-affixes): Waller is a U of walls for 7 s, partly breakable; Hellbound
+    chains players for 6 s.
+  - Path of Exile's Archnemesis Ice Prison: a 3 s barrier around the player (devtrackers.gg, "what's next for
+    archnemesis modifiers part 3").
+- **Monsters that grow from allies.**
+  - Path of Exile's Soul Eater, per nearby death (poedb.tw/us/Soul_Eater).
+  - Path of Exile 2's rare-mod transfer on death (poe2db.tw/us/Monster_Modifiers).
+  - Diablo 4's Soul Drinker, patched in 2.5.2 because elites "could scale indefinitely".
+  - World of Warcraft's Bolstering, made 20 s in 9.1.5 (warcraft.wiki.gg/wiki/Bolstering).
+
+**What it settles:** every mechanic that feeds on allies needed a limit, which here is the one feed at forming; no
+source has a fed-on ally lose its drops. **What it does not settle, and the owner ruled:** an arena that lasts until a
+death, and a share of living allies' stats. No shipped game read has either.
+
+### TESTS REGISTERED, AND THE TWO GUARD PROOFS
+
+A new file, `game/Source/Cataclysm/Tests/CataclysmOneOnOneTests.cpp`, group `Cataclysm.OneOnOne.` (18 tests), and one
+test in `CataclysmDungeonModifierEffectsTests.cpp`. **19 new Unreal tests.** Each `Cataclysm.OneOnOne.` test but the
+first has the arena already formed by the forming path, not built by hand.
+
+| # | Test | What it asserts |
+|---|---|---|
+| 1 | `TheArenaFormsAfterAOneSecondWarningWhenThePlayerComesWithinSixMetres` | no warning at 7 m; at 5 m a warning and no ring; the ring 1 s later |
+| 2 | `TheArenaFormsOnceAndNeverAgainAfterItEnds` | after it ends, the player at 5 m again forms nothing |
+| 3 | `AlliesInsideAreEatenAndPayTheirDropsAndExperienceAndAlliesOutsideAreNot` | the allies inside are dead and paid (experience granted, drops spawned); one ally outside is alive |
+| 4 | `TheCarrierGainsHalfTheEatenAlliesHealthAndDamage` | maximum and current health and attack damage up by half the sums of the allies inside, and not of the ally outside; the damage survives a later attack-damage rewrite |
+| 5 | `ACarrierWithNoAllyInsideGainsNothing` | the control: one ally outside, no change |
+| 6 | `ThePlayerWalkingOutIsStoppedAtTheEdge` | walked at the edge, the player stays within 8 m |
+| 7 | `ALeapAimedOutsideStopsAtTheEdge` | |
+| 8 | `ABlinkAimedOutsideStopsAtTheEdge` | |
+| 9 | `AChargeAimedOutsideStopsAtTheEdgeEvenPassingThroughEnemies` | with and without the pass-through |
+| 10 | `AReturnToAMarkOutsideStopsAtTheEdge` | |
+| 11 | `TradingPlacesWithAMinionOutsideCrossesTheEdgeAndEndsTheArena` | the player outside; the ring removed; the carrier keeps what it ate |
+| 12 | `SteppingBehindACreatureOutsideCrossesTheEdge` | |
+| 13 | `ARandomTeleportCanCrossTheEdge` | with the direction pinned (`TeleportTheWearerRandomly`'s test pins) |
+| 14 | `TheCarriersDeathEndsTheArenaAndRemovesTheRing` | |
+| 15 | `ThePlayersDeathEndsTheArena` | |
+| 16 | `AProjectileCrossesTheEdge` | a projectile from inside strikes a creature outside |
+| 17 | `TheCarrierIsHeldInsideToo` | moved at the edge, it stays within 8 m |
+| 18 | `AMinionOrACreatureOutsideCannotEnter` | a minion and an ally creature outside, moved inward, stay outside |
+| 19 | `Cataclysm.DungeonModifierEffects.AnAllyEatenByOneOnOneIsNotThePlayersKillForTheBloodGates` | the panel still reads `blood gates: 0 of 3 slain` after an eating |
+
+Not tested, read from the code: `PlaceBeside` and the grave swap cross by the same unswept placement as tests 11 and
+12; a minion summoned inside appears inside, because it is placed by the player.
+
+**Python:** `tools/tests/test_war_enemy_modifiers_match_their_rows.py` gains one test, that the row's "50%" equals the
+code's share. Its existing count of War rows (9) is unchanged.
+
+**Registered figures.** Unreal: the base's last measured total plus 19; the narrow run `Cataclysm.OneOnOne.` performs
+18. Both are restated against the base measured before the window.
+
+**Guard proofs**, both with `prove_cpp_guard`, prefix `Cataclysm.OneOnOne.`:
+
+1. **The ring's pawn block turned off** (its segments' response to the pawn channel set to ignore). Predicted to fail
+   6, 7, 8, 9, 10, 17 and 18, and nothing else; restored, 18 of 18.
+2. **The eating's reach taken off** (every ally of the carrier eaten, wherever it stands). Predicted to fail 3, 4 and
+   5, and nothing else; restored, 18 of 18.
+
+The exact breaks are written with the code and sent before the window; the predicted failures above are the
+registration.
+
+---
+
 ## 2026-12-03 — Kills by the player's minions, traps and gadgets count for Blood Gates and for the nine other floor rules that count the player's kills
 
 **Affects:** `game/Source/Cataclysm/AbilitySystem/CataclysmTeams.h` and `.cpp` (new `UCataclysmTeams::IsOwnedBy`);
