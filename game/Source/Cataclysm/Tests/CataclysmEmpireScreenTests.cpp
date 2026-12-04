@@ -4,6 +4,7 @@
 
 #if WITH_AUTOMATION_TESTS
 
+#include "Character/CataclysmPassiveTree.h"
 #include "Components/TextBlock.h"
 #include "DayClock/CataclysmDayClock.h"
 #include "Empire/CataclysmEmpireMap.h"
@@ -15,6 +16,7 @@
 #include "Interface/CataclysmEmpireMapLayout.h"
 #include "Interface/CataclysmEmpireMapWidget.h"
 #include "Player/CataclysmGameInstance.h"
+#include "Player/CataclysmEmpireTree.h"
 #include "Tests/CataclysmTestSkip.h"
 #include "Tests/CataclysmTestRun.h"
 
@@ -1056,16 +1058,17 @@ bool FCataclysmEmpireCityDetailKindTest::RunTest(const FString& Parameters)
 
 	const FString QuestElite = UCataclysmEmpireMapLayout::CityDetailDungeonLine(Run, 950);
 	AddInfo(FString::Printf(TEXT("CITY DETAIL: \"%s\""), *QuestElite));
-	TestEqual(TEXT("an Elite Quest dungeon"), QuestElite, FString(TEXT("Elite Quest dungeon of 22 floors, 7 days left")));
+	TestEqual(TEXT("an Elite Quest dungeon"), QuestElite,
+			  FString(TEXT("Elite Quest dungeon of 22 floors, walk 22 days, 7 days left")));
 	TestEqual(TEXT("CONTROL: an Elite Basic dungeon names its sub-type and no kind"),
 			  UCataclysmEmpireMapLayout::CityDetailDungeonLine(Run, 951),
-			  FString(TEXT("Elite dungeon of 9 floors, 30 days left")));
+			  FString(TEXT("Elite dungeon of 9 floors, walk 9 days, 30 days left")));
 	TestEqual(TEXT("a dungeon with no sub-type and no named kind reads as the line always did"),
 			  UCataclysmEmpireMapLayout::CityDetailDungeonLine(Run, 952),
-			  FString(TEXT("dungeon of 12 floors, 9 days left")));
+			  FString(TEXT("dungeon of 12 floors, walk 12 days, 9 days left")));
 	TestEqual(TEXT("a Quest dungeon with no sub-type is still named a Quest dungeon"),
 			  UCataclysmEmpireMapLayout::CityDetailDungeonLine(Run, 953),
-			  FString(TEXT("Quest dungeon of 25 floors, 20 days left")));
+			  FString(TEXT("Quest dungeon of 25 floors, walk 25 days, 20 days left")));
 	TestEqual(TEXT("a dungeon the run does not hold says nothing"),
 			  UCataclysmEmpireMapLayout::CityDetailDungeonLine(Run, 999), FString());
 	return true;
@@ -1427,6 +1430,218 @@ bool FCataclysmEmpireDaysOwedLineTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("twelve days, plural"), UCataclysmEmpireMapLayout::DaysOwedLine(Run),
 			  FString(TEXT("12 days pass when you leave")));
 
+	return true;
+}
+
+// ---------------------------------------------------------------------------
+// The walk on each dungeon's line
+// ---------------------------------------------------------------------------
+
+/**
+ * Each dungeon's line names the days the run charges to walk it. The owner, 2026-12-03: "OH I see, i'm lowering the
+ * amount of time it takes to run those 17 floors, and we don't show the time right now. Go ahead and add that line to
+ * the dungeons then." The figure is `UCataclysmEmpireRun::EffectiveWalkDaysFor`, shown by
+ * `UCataclysmEmpireMapLayout::WalkDaysShown`: rounded to tenths first, one decimal place, ".0" dropped, "day" singular
+ * only at exactly one.
+ */
+namespace CataclysmEmpireScreenWalkTest
+{
+	// The tree file's identifiers, as `CataclysmEmpireTreeWalkTests.cpp` names them.
+	const FName Pacing(TEXT("basic_00000029"));			// -2.5% walk a point, 10 points
+	const FName FleetFooted(TEXT("keystone_0000002b"));	// -12% walk
+
+	/** What the run holds with Pacing at these points, and Fleet Footed if asked, added up through the real tables. */
+	FCataclysmEmpireTreeBonuses BonusesOf(int32 PacingPoints, bool bFleetFooted)
+	{
+		FCataclysmPassiveAllocation Tree;
+		Tree.Add(Pacing, PacingPoints);
+		if (bFleetFooted)
+		{
+			Tree.Add(FleetFooted, 1);
+		}
+		return UCataclysmEmpireTree::CityBonusesFor(UCataclysmEmpireTree::LoadNodeTable(),
+													UCataclysmEmpireTree::LoadEffectTable(), Tree);
+	}
+
+	/** A run begun at seed 7 with its opening board emptied, so only the dungeons a test places stand. */
+	UCataclysmEmpireRun* EmptyRun()
+	{
+		UCataclysmEmpireRun* Run = NewObject<UCataclysmEmpireRun>();
+		const CataclysmTestRun::FBuiltAsWritten BuiltAsWritten; // Issue #2928: the Cataclysms this run faces are named.
+		Run->Begin(7);
+		if (Run->Map != nullptr && Run->Clock != nullptr)
+		{
+			Run->Dungeons.Empty();
+			Run->Clock->Timers.Empty();
+		}
+		return Run;
+	}
+
+	/** Puts a dungeon on the run with a stored walk -- nought for none, as a Fallen City's -- and a timer. */
+	void Place(UCataclysmEmpireRun& Run, int32 DungeonId, int32 CityId, ECataclysmDungeonType Type,
+			   ECataclysmType Sender, int32 Floors, float WalkDays, float ResolveDays)
+	{
+		FCataclysmDungeon Dungeon;
+		Dungeon.DungeonId = DungeonId;
+		Dungeon.CityId = CityId;
+		Dungeon.Type = Type;
+		Dungeon.Cataclysm = Sender;
+		Dungeon.Floors = Floors;
+		Dungeon.WalkDays = WalkDays;
+		Dungeon.ResolveDays = ResolveDays;
+		Run.Dungeons.Add(Dungeon);
+		Run.Clock->AddDungeon(DungeonId, Floors);
+		Run.Clock->SetResolveDays(DungeonId, ResolveDays);
+	}
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmEmpireWalkShownTest,
+	"Cataclysm.EmpireScreen.TheWalkIsShownToOneDecimalWithoutATrailingZero",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/** The figure's words, ruled by the coordinating session 2026-12-03: tenths first, then ".0" dropped. */
+bool FCataclysmEmpireWalkShownTest::RunTest(const FString& Parameters)
+{
+	TestEqual(TEXT("a fraction shows one decimal place"), UCataclysmEmpireMapLayout::WalkDaysShown(6.84f),
+			  FString(TEXT("walk 6.8 days")));
+	TestEqual(TEXT("a whole number drops its .0"), UCataclysmEmpireMapLayout::WalkDaysShown(7.0f),
+			  FString(TEXT("walk 7 days")));
+	TestEqual(TEXT("rounded to tenths first, so 6.96 is 7 and drops its .0"),
+			  UCataclysmEmpireMapLayout::WalkDaysShown(6.96f), FString(TEXT("walk 7 days")));
+	TestEqual(TEXT("exactly one is singular"), UCataclysmEmpireMapLayout::WalkDaysShown(1.0f),
+			  FString(TEXT("walk 1 day")));
+	TestEqual(TEXT("and many plural"), UCataclysmEmpireMapLayout::WalkDaysShown(15.0f), FString(TEXT("walk 15 days")));
+	TestEqual(TEXT("a dungeon the run does not hold has no walk"), UCataclysmEmpireMapLayout::WalkPartFor(nullptr, 1),
+			  FString());
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmEmpireWalkOnEachLineTest,
+	"Cataclysm.EmpireScreen.EachDungeonLineShowsTheWalkTheRunCharges",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * An ordinary dungeon, a Quest dungeon, a Rift, a lair, a Fallen City dungeon and the boss, each line read in three
+ * states: no tree; Pacing at 10 and Fleet Footed held, which leave 0.975^10 x 0.88 = 0.6832 of a walk; and a stored
+ * walk a city upgrade lowered, the floors unchanged. Each figure is written out, and each is also the run's own
+ * `EffectiveWalkDaysFor`. The Fallen City dungeon stores no walk, so it is charged a day a floor. Prints "WALK LINE".
+ */
+bool FCataclysmEmpireWalkOnEachLineTest::RunTest(const FString& Parameters)
+{
+	using namespace CataclysmEmpireScreenWalkTest;
+
+	UCataclysmEmpireRun* Run = EmptyRun();
+	if (!TestNotNull(TEXT("set-up: the run has a map"), Run->Map.Get())
+		|| !TestNotNull(TEXT("set-up: and a clock"), Run->Clock.Get())
+		|| !TestTrue(TEXT("set-up: two cities"), Run->Map->Cities.Num() >= 2))
+	{
+		return false;
+	}
+	const int32 City = Run->Map->Cities[0].CityId;
+	const int32 Other = Run->Map->Cities[1].CityId;
+	Place(*Run, 960, City, ECataclysmDungeonType::Basic, ECataclysmType::None, 22, 22.0f, 7.0f);
+	Place(*Run, 961, City, ECataclysmDungeonType::Quest, ECataclysmType::None, 18, 18.0f, 20.0f);
+	Place(*Run, 962, City, ECataclysmDungeonType::Quest, ECataclysmType::Demonic, 4, 4.0f, 3.0f);
+	Place(*Run, 963, City, ECataclysmDungeonType::Quest, ECataclysmType::Death, 12, 12.0f, 9.0f);
+	Place(*Run, 964, Other, ECataclysmDungeonType::FallenCity, ECataclysmType::None, 10, 0.0f, 15.0f);
+	Place(*Run, 965, INDEX_NONE, ECataclysmDungeonType::Cataclysm, ECataclysmType::None, 30, 30.0f, 999.0f);
+	if (!TestTrue(TEXT("set-up: the Demonic one is a Rift"), Run->FindDungeon(962)->IsARift())
+		|| !TestTrue(TEXT("set-up: the Death one is a lair"), Run->FindDungeon(963)->IsALair())
+		|| !TestTrue(TEXT("set-up: the boss is found as the boss"), Run->FindCataclysmDungeon() != nullptr
+					 && Run->FindCataclysmDungeon()->DungeonId == 965))
+	{
+		return false;
+	}
+
+	const TArray<int32> Ids = { 960, 961, 962, 963, 964, 965 };
+	auto LineOf = [Run](int32 DungeonId)
+	{
+		return DungeonId == 965 ? UCataclysmEmpireMapLayout::CataclysmDungeonBrief(Run)
+								: UCataclysmEmpireMapLayout::CityDetailDungeonLine(Run, DungeonId);
+	};
+
+	// EACH LINE CARRIES THE WALK GIVEN, AND IT IS THE RUN'S OWN CHARGE.
+	auto Check = [this, Run, &Ids, &LineOf](const TCHAR* State, const TArray<FString>& Walks)
+	{
+		for (int32 Index = 0; Index < Ids.Num(); ++Index)
+		{
+			const FString Line = LineOf(Ids[Index]);
+			AddInfo(FString::Printf(TEXT("WALK LINE (%s): \"%s\""), State, *Line));
+			const FString Part = FString::Printf(TEXT(", %s, "), *Walks[Index]);
+			TestTrue(*FString::Printf(TEXT("%s: dungeon %d shows \"%s\""), State, Ids[Index], *Walks[Index]),
+					 Line.Contains(Part));
+			TestEqual(*FString::Printf(TEXT("%s: dungeon %d's figure is what the run charges"), State, Ids[Index]),
+					  Walks[Index],
+					  UCataclysmEmpireMapLayout::WalkDaysShown(Run->EffectiveWalkDaysFor(*Run->FindDungeon(Ids[Index]))));
+		}
+	};
+
+	// (a) NO TREE: the stored walk, and the Fallen City a day a floor.
+	const TArray<FString> NoTree = { TEXT("walk 22 days"), TEXT("walk 18 days"), TEXT("walk 4 days"),
+									 TEXT("walk 12 days"), TEXT("walk 10 days"), TEXT("walk 30 days") };
+	Check(TEXT("no tree"), NoTree);
+	const FString OrdinaryBefore = LineOf(960);
+
+	// (b) PACING AT 10 AND FLEET FOOTED.
+	const FCataclysmEmpireTreeBonuses Held = BonusesOf(10, true);
+	if (!TestEqual(TEXT("set-up: they leave 0.975^10 x 0.88 of a walk"), Held.WalkTimeFactor,
+				   FMath::Pow(0.975f, 10.0f) * 0.88f, 0.0001f))
+	{
+		return false;
+	}
+	Run->ChangeTreeBonuses(Held);
+	const TArray<FString> WithTree = { TEXT("walk 15 days"), TEXT("walk 12.3 days"), TEXT("walk 2.7 days"),
+									   TEXT("walk 8.2 days"), TEXT("walk 6.8 days"), TEXT("walk 20.5 days") };
+	Check(TEXT("Pacing and Fleet Footed"), WithTree);
+	TestNotEqual(TEXT("the tree changed what the line shows"), LineOf(960), OrdinaryBefore);
+
+	// (c) A CITY UPGRADE TOOK FOUR DAYS OFF THE ORDINARY DUNGEON'S STORED WALK WHEN IT WAS MADE; its floors are still 22.
+	Run->ChangeTreeBonuses(FCataclysmEmpireTreeBonuses());
+	Run->Dungeons.FindByPredicate([](const FCataclysmDungeon& Dungeon) { return Dungeon.DungeonId == 960; })->WalkDays =
+		18.0f;
+	TestEqual(TEXT("a city upgrade's shorter walk is shown, and the depth is not"), LineOf(960),
+			  FString(TEXT("dungeon of 22 floors, walk 18 days, 7 days left")));
+	TestEqual(TEXT("and it is what the run charges"), UCataclysmEmpireMapLayout::WalkPartFor(Run, 960),
+			  UCataclysmEmpireMapLayout::WalkDaysShown(Run->EffectiveWalkDaysFor(*Run->FindDungeon(960))));
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmEmpireWalkNodeBoughtTest,
+	"Cataclysm.EmpireScreen.BuyingAWalkNodeChangesTheShownWalkAndNotTheDaysLeft",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * Pacing bought through `ChangeTreeBonuses`, the path the game takes when a node is bought, and nothing else done: the
+ * walk the line shows falls to the new charge, and the days left, which scale with depth and never with the walk, do
+ * not move. Prints "WALK BOUGHT".
+ */
+bool FCataclysmEmpireWalkNodeBoughtTest::RunTest(const FString& Parameters)
+{
+	using namespace CataclysmEmpireScreenWalkTest;
+
+	UCataclysmEmpireRun* Run = EmptyRun();
+	if (!TestNotNull(TEXT("set-up: the run has a map"), Run->Map.Get())
+		|| !TestNotNull(TEXT("set-up: and a clock"), Run->Clock.Get()))
+	{
+		return false;
+	}
+	Place(*Run, 970, Run->Map->Cities[0].CityId, ECataclysmDungeonType::Basic, ECataclysmType::None, 22, 22.0f, 7.0f);
+	const FString Before = UCataclysmEmpireMapLayout::CityDetailDungeonLine(Run, 970);
+	const float DaysLeftBefore = Run->Clock->DaysUntilResolveFor(970);
+
+	Run->ChangeTreeBonuses(BonusesOf(10, false));
+	const FString After = UCataclysmEmpireMapLayout::CityDetailDungeonLine(Run, 970);
+	AddInfo(FString::Printf(TEXT("WALK BOUGHT: \"%s\" then \"%s\""), *Before, *After));
+
+	TestEqual(TEXT("before, the stored walk"), Before, FString(TEXT("dungeon of 22 floors, walk 22 days, 7 days left")));
+	TestEqual(TEXT("after, 0.975^10 of it"), After, FString(TEXT("dungeon of 22 floors, walk 17.1 days, 7 days left")));
+	TestEqual(TEXT("which is what the run now charges"), UCataclysmEmpireMapLayout::WalkPartFor(Run, 970),
+			  UCataclysmEmpireMapLayout::WalkDaysShown(Run->EffectiveWalkDaysFor(*Run->FindDungeon(970))));
+	const FString TailBefore = Before.Mid(Before.Find(TEXT(", "), ESearchCase::CaseSensitive, ESearchDir::FromEnd));
+	TestEqual(TEXT("the text after the walk is the days left"), TailBefore, FString(TEXT(", 7 days left")));
+	TestEqual(TEXT("and it is the same after"),
+			  After.Mid(After.Find(TEXT(", "), ESearchCase::CaseSensitive, ESearchDir::FromEnd)), TailBefore);
+	TestEqual(TEXT("and the days left did not move"), Run->Clock->DaysUntilResolveFor(970), DaysLeftBefore);
 	return true;
 }
 

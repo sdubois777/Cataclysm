@@ -19,7 +19,7 @@ enum class ECataclysmForgeDamageTypeCraft : uint8;
  *   PLAY LOOP: the front end is open: 1 saved character to continue, or New character to make one
  *   PLAY LOOP: new character 'Ash' (Greatsword, War) begun: opening the capital
  *   PLAY LOOP: in the capital on day 0, tier 1: 12 dungeons standing, 0 cities fallen; level 1, 0 experience into it
- *   PLAY LOOP: standing: dungeon 3, the Horde dungeon on Outpost (-3,0): 12 floors, 9 days until it bites, ...
+ *   PLAY LOOP: standing: dungeon 3, the Horde dungeon on Outpost (-3,0): 12 floors, walk 12 days, 9 days until it bites, ...
  *   PLAY LOOP: Walk pressed on dungeon 3, the Horde dungeon on Outpost (-3,0): travelling to the dungeon level
  *   PLAY LOOP: entered dungeon 3, floor 1 of 12; the walk owes 1 day
  *   PLAY LOOP: dungeon 3: down to floor 2 of 12; the walk owes 2 days
@@ -51,8 +51,9 @@ struct CATACLYSM_API FCataclysmPlayLoopLog
 
 	/**
 	 * A dungeon standing on the run, as the line names it: "dungeon 3, the Horde dungeon on Outpost (-3,0): 12 floors,
-	 * 9 days until it bites, modifiers Brand of the Aggressor, Hard Mode". The floors and the days are the city
-	 * screen's own words; the kind and the modifiers are what no screen shows today. Empty for a dungeon not on the run.
+	 * walk 12 days, 9 days until it bites, modifiers Brand of the Aggressor, Hard Mode". The floors, the walk and the
+	 * days are the city screen's own words; the kind and the modifiers are what no screen shows today. Empty for a
+	 * dungeon not on the run.
 	 */
 	static FString DungeonLine(const UCataclysmEmpireRun* Run, int32 DungeonId);
 

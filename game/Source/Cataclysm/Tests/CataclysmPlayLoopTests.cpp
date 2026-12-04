@@ -10,6 +10,7 @@
 #include "Empire/CataclysmEmpireMap.h"
 #include "Empire/CataclysmEmpireRun.h"
 #include "Empire/CataclysmSurge.h"
+#include "Interface/CataclysmEmpireMapLayout.h"
 #include "Player/CataclysmPlayLoopLog.h"
 #include "Tests/CataclysmTestRun.h"
 
@@ -105,9 +106,10 @@ bool FCataclysmPlayLoopStandingTest::RunTest(const FString&)
 	int32 Wrong = 0;
 	for (const FCataclysmDungeon& Dungeon : Run->Dungeons)
 	{
-		const FString Expected = FString::Printf(TEXT("standing: dungeon %d, %s: %d floors, %.0f days until it bites, "),
-												 Dungeon.DungeonId, *Run->NameOfDungeon(Dungeon.DungeonId),
-												 Dungeon.Floors, Run->Clock->DaysUntilResolveFor(Dungeon.DungeonId));
+		const FString Expected = FString::Printf(TEXT("standing: dungeon %d, %s: %d floors, %s, %.0f days until it bites, "),
+												 Dungeon.DungeonId, *Run->NameOfDungeon(Dungeon.DungeonId), Dungeon.Floors,
+												 *UCataclysmEmpireMapLayout::WalkDaysShown(Run->EffectiveWalkDaysFor(Dungeon)),
+												 Run->Clock->DaysUntilResolveFor(Dungeon.DungeonId));
 		const bool bFound = Lines.ContainsByPredicate([&Expected](const FString& Line) { return Line.StartsWith(Expected); });
 		Wrong += bFound ? 0 : 1;
 		if (!bFound)
@@ -115,7 +117,8 @@ bool FCataclysmPlayLoopStandingTest::RunTest(const FString&)
 			AddInfo(FString::Printf(TEXT("no line begins \"%s\""), *Expected));
 		}
 	}
-	TestEqual(TEXT("each names its dungeon, its kind and city, its floors and the days until it bites"), Wrong, 0);
+	TestEqual(TEXT("each names its dungeon, its kind and city, its floors, its walk and the days until it bites"),
+			  Wrong, 0);
 	TestTrue(TEXT("the first carries its two modifiers by name"),
 			 Log::DungeonLine(Run, Run->Dungeons[0].DungeonId).EndsWith(FString::Printf(
 				 TEXT(", modifiers %s, %s"), *UCataclysmDungeonModifierTable::NameOf(First),
