@@ -2394,6 +2394,12 @@ protected:
 	virtual void PlayPhaseChangeClip(float Seconds) {}
 
 public:
+	/**
+	 * What it is called on screen when that is not its archetype row's name, or an empty string for the row's. The
+	 * Psyker reads the Gatekeeper's row and is called the Psyker. `UCataclysmCreaturePanel::NameOf` reads it. Issue
+	 * #3037, slice S4.
+	 */
+	virtual FString NameInsteadOfItsRow() const { return FString(); }
 
 	// ----------------------------------------------------------------------
 	// Lining an attack animation up with the moment it deals damage

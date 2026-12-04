@@ -134,7 +134,7 @@ bool FCataclysmPhaseChangeLastsTwoSecondsAndThenEnds::RunTest(const FString&)
 	TestEqual(TEXT("and takes the whole of a blow"), Boss->DamageTakenShareFromItsOwnMechanics(), 1.0f);
 
 	WoundTo(Boss, 600.0f);
-	TestTrue(TEXT("set-up: wounded to its first threshold, it moves to phase 2"), Boss->RefreshPhase());
+	TestTrue(TEXT("set-up: wounded to its first threshold, it moves to phase 2"), Boss->CurrentPhase() == 2);
 
 	TestTrue(TEXT("**on reaching phase 2 it is changing phase**"), Boss->IsChangingPhase());
 	TestEqual(TEXT("and takes a tenth of a blow, the design's 90% reduced damage"),
@@ -201,7 +201,7 @@ bool FCataclysmPhaseChangeABlowDuringItTakesATenth::RunTest(const FString&)
 	TestFalse(TEXT("set-up: one blow did not reach the first threshold"), Boss->IsChangingPhase());
 
 	WoundTo(Boss, 95000.0f);
-	if (!TestTrue(TEXT("set-up: wounded to its first threshold, it moves to phase 2"), Boss->RefreshPhase()))
+	if (!TestTrue(TEXT("set-up: wounded to its first threshold, it moves to phase 2"), Boss->CurrentPhase() == 2))
 	{
 		return false;
 	}
@@ -252,7 +252,7 @@ bool FCataclysmPhaseChangeDoesNotLowerABlowThatCannotBeMitigated::RunTest(const 
 	constexpr float Blow = 100.0f;
 	const float Outside = WhatABlowTakes(Attacker, Boss, Blow, /*bCannotBeMitigated=*/true);
 	WoundTo(Boss, 95000.0f);
-	if (!TestTrue(TEXT("set-up: it moves to phase 2"), Boss->RefreshPhase()))
+	if (!TestTrue(TEXT("set-up: it moves to phase 2"), Boss->CurrentPhase() == 2))
 	{
 		return false;
 	}
@@ -339,7 +339,7 @@ bool FCataclysmPhaseChangeStartsNothingNewUntilItEnds::RunTest(const FString&)
 	}
 
 	WoundTo(Boss, 1000.0f * Gatekeeper_t::SecondPhaseHealthFraction);
-	if (!TestTrue(TEXT("set-up: it moves to phase 2"), Boss->RefreshPhase()))
+	if (!TestTrue(TEXT("set-up: it moves to phase 2"), Boss->CurrentPhase() == 2))
 	{
 		return false;
 	}
@@ -398,7 +398,7 @@ bool FCataclysmPhaseChangeAWindUpBegunBeforeItStillLands::RunTest(const FString&
 	const float PlayerBefore = HealthOf(Player);
 
 	WoundTo(Boss, 1000.0f * Gatekeeper_t::SecondPhaseHealthFraction);
-	if (!TestTrue(TEXT("set-up: mid wind-up, it moves to phase 2"), Boss->RefreshPhase()))
+	if (!TestTrue(TEXT("set-up: mid wind-up, it moves to phase 2"), Boss->CurrentPhase() == 2))
 	{
 		return false;
 	}
