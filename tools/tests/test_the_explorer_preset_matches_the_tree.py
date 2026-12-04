@@ -71,10 +71,15 @@ ACTIVE_COUNTS = (1, 2, 3, 4, 5, 6, 7, 8)
 #:
 #: `Fleet Footed` is a single point worth -12% rather than 5 points worth -2.5%,
 #: which is why the value is per point and the points come from the graph.
+#:
+#: **RAPID DESCENT IS THE FIFTH SINCE 2026-12-04.** It took 0.1 days a point off
+#: the walk for each floor cleared, and this file excluded it as "not a flat
+#: subtraction"; the owner ruled it "-2.5% per point", so it multiplies here.
 PERCENT_NODES = (
     ("Temporal Mastery", 0.025, "-2.5% of dungeon run time per point"),
     ("Overclock", 0.025, "-2.5% of dungeon run time per point"),
     ("Pacing", 0.025, "-2.5% of dungeon run time per point"),
+    ("Rapid Descent", 0.025, "-2.5% of dungeon run time per point"),
     ("Fleet Footed", 0.12, "-12% of dungeon run time"),
 )
 
@@ -110,8 +115,6 @@ EXCLUDED = (
      "conditional on the board, not on the tree"),
     ("Architectural Insight", "points invested in the Architect branch",
      "zero for a build that spends nothing in Architect"),
-    ("Rapid Descent", "reduces the remaining run time",
-     "not a flat subtraction"),
     ("Tactical Entry", "are halved", "a multiplier, not a subtraction"),
 )
 
@@ -340,7 +343,7 @@ class TestThePresetIsWhatTheGraphSays:
         assert preset.days_removed(3) == preset.days_removed(8) == 30.0
         assert preset.days_removed(2) == 20.0
 
-    def test_the_multiplier_matches_the_four_percentage_nodes(
+    def test_the_multiplier_matches_the_five_percentage_nodes(
             self, nodes, preset):
         """**THE OTHER HALF OF WHAT THE BRANCH DOES TO A WALK, and since
         2026-09-07 it is the larger half.**
@@ -352,7 +355,7 @@ class TestThePresetIsWhatTheGraphSays:
         derived = run_days_mult(nodes)
         assert abs(preset.run_days_mult - derived) < 1e-12, (
             f"TREE_EXPLORER_AS_DESIGNED multiplies a walk by "
-            f"{preset.run_days_mult:.6f} and the Explorer branch's four "
+            f"{preset.run_days_mult:.6f} and the Explorer branch's five "
             f"percentage nodes multiply it by {derived:.6f}. Issue #1383.")
         assert 0.0 < derived < 1.0
 

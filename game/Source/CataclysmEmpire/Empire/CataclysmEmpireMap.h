@@ -343,10 +343,6 @@ struct CATACLYSMEMPIRE_API FCataclysmEmpireTreeBonuses
 	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Empire")
 	float WalkDaysFewerOnFallenCities = 0.0f;
 
-	/** Days off a walk for each floor cleared before the last: Rapid Descent, 0.1 a point (W2). */
-	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Empire")
-	float WalkDaysFewerPerFloorCleared = 0.0f;
-
 	/**
 	 * The Last Stand option: a dungeon on a city the hits already scheduled over this many days would fell walks in one
 	 * day, whatever else applies (W5). 0 is no option chosen.

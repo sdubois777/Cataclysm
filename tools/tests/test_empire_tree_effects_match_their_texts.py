@@ -175,7 +175,7 @@ SLICE_C6 = {"Ancient Techniques", "Residue Protocols"}
 DAY_EFFECTS = {"ResolveDaysAll", "ResolveDaysOutposts", "ResolveDaysPerBranchStep",
                "ResolveDaysBelowTenPercent", "SurgeGapDays", "WalkDaysFewerWhenAlone",
                "WalkDaysFewerPerActiveType", "WalkDaysFewerOnFallenCities",
-               "WalkDaysFewerPerFloorCleared", "WalkOneDayWithinDaysOfFalling",
+               "WalkOneDayWithinDaysOfFalling",
                # Issue #2832: Rapid Renovation's "-1 Day" and Rapid Funding's "by 2 days".
                "UpgradeBuildDaysFewer", "UpgradeRushDaysFewer",
                # #2741's crafting group, slice C2: Master Craftsman's "-1 Day to crafting time per point".

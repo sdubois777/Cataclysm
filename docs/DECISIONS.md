@@ -2,6 +2,163 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-04 — Rapid Descent is a share of the walk, -2.5% a point compounded, as the other Explorer speed nodes are
+
+**Affects:**
+- `docs/Empire_Development_Tree_Final.json`: Rapid Descent's text.
+- `tools/generate_datatables.py`: its effect row, and the effect kind it used is removed.
+- `game/Data/EmpireTreeEffects.csv` and `EmpireTreeNodes.csv`.
+- `game/Content/Data/DT_EmpireTreeEffects.uasset` and `DT_EmpireTreeNodes.uasset`.
+- `game/Source/CataclysmEmpire/Empire/CataclysmEmpireRun.cpp` (`EffectiveWalkDaysFor`), `CataclysmEmpireMap.h` and
+  `CataclysmEmpireTreeBonuses.cpp`.
+- `game/Source/Cataclysm/Data/CataclysmDataRows.h` and `game/Source/Cataclysm/Player/CataclysmEmpireTree.cpp`: the
+  effect kind `WalkDaysFewerPerFloorCleared` is removed.
+- `game/Source/Cataclysm/Tests/CataclysmEmpireTreeWalkTests.cpp`.
+- `sim/cataclysm_sim/config.py` (`TREE_EXPLORER_AS_DESIGNED`) and `sim/analyse_explorer_shape.py`.
+- Five Python test files.
+- This file.
+
+### What was wrong
+
+Rapid Descent (`basic_expl_t3e`, Explorer, 10 points) read "Each floor cleared reduces the remaining run time by 0.1
+days per point". The game took 0.1 days a point off the walk for each floor before the last (W2 of 2026-11-19).
+
+**At its 10 points that is 1 day a floor, which is the whole starting rate.** So it alone brought a dungeon of any depth
+to the one-day minimum. A 20-floor dungeon was 20 − 19 = 1 day. The owner played with Rapid Descent at 10 points and
+reported, verbatim, "pretty sure it's impossible for me to lose right now since I just ran a 20 floor dungeon and it
+only took a day".
+
+**It took 29 points to reach that**: 10 in the node and 19 on the way to it, read from `game/Data/EmpireTreeEdges.csv`.
+In the simulation a tier-1 run earns about 37 empire upgrade points with an empty tree. So it came within a player's
+first run or two.
+
+**The simulation never had Rapid Descent.** `TREE_EXPLORER_AS_DESIGNED` left it out as "neither a flat subtraction nor a
+scalar". So no campaign figure on record included it, while the game did.
+
+### The ruling, the project owner, 2026-12-04
+
+The coordinating session put the options to the owner. The owner chose, verbatim, **"-2.5% per point (Recommended)"**.
+The option read:
+
+> A percentage like the other speed nodes: 10 points = 22% faster. Your 20-floor dungeon would take about 6 days (4.6
+> if it is alone on its city); 50 floors about 15. With everything bought (city upgrade, The Delver, every speed node),
+> 51 floors still take about 2.5 days, which keeps your 'fifty floors in a couple of days' target.
+
+**It follows the ruling of 2026-09-06** (the entry headed "The Explorer branch's unconditional walk-time nodes become a
+percentage, and 'a couple of days' is the whole stack"):
+- The owner answered "Change to a percentage" for Temporal Mastery, Overclock, Pacing and Fleet Footed, because a flat
+  subtraction collapses every depth onto the one-day minimum.
+- The owner answered "The whole stack" for what "a couple of days" for fifty floors covers.
+- That ruling kept Rapid Descent as days. Rapid Descent's per-floor form did, with 29 points, what the September ruling
+  removed from the other four.
+- The 2026-09-07 entry chose -2.5% a point for those four. Rapid Descent now takes the same figure.
+
+### What the game does now
+
+**Rapid Descent is `WalkTimeCompounded` at 0.025.** That is the effect Pacing, Overclock and Temporal Mastery use. A
+walk is now:
+- the stored days;
+- less the flat days (The Delver, Opportunist alone on its city, Sovereign's Haste, Imperial Roads);
+- times 0.975 for each point of Pacing, Overclock, Temporal Mastery and Rapid Descent, and 0.88 for Fleet Footed;
+- halved above 50 floors by Tactical Entry;
+- never below one day.
+
+The figures the owner was shown, unrounded:
+
+| Case | Walk |
+|---|---|
+| The owner's tree, 20 floors. Their account record holds Pacing 10, Overclock 20, Temporal Mastery 2, Fleet Footed and Rapid Descent 10: 20 × 0.975^42 × 0.88 | **6.08 days** |
+| The same, alone on its city (Opportunist 5) | 4.56 days |
+| The same, 50 floors | 15.19 days |
+| **The control**: the same tree without Rapid Descent, 20 × 0.975^32 × 0.88 | **7.83 days** |
+| **The whole stack**: every share node (0.975^65 × 0.88), The Delver, Opportunist alone, Tactical Entry, a 51-floor dungeon storing 39 days under the 12-day city upgrade: (39 − 5 − 5) × 0.975^65 × 0.88 ÷ 2 | **2.46 days** |
+
+So Rapid Descent now takes 22% off the walk (the control against the owner's tree).
+
+**The effect kind `WalkDaysFewerPerFloorCleared` is removed**, with its field and its term in `EffectiveWalkDaysFor`.
+No row used anything else. Keeping it would leave a rule no node reaches.
+
+**The node's text** is the other three's: "-2.5% of dungeon run time per point, multiplicative."
+
+### The simulation
+
+**`TREE_EXPLORER_AS_DESIGNED.run_days_mult` is now 0.975^65 × 0.88 = 0.1697.** It was 0.975^55 × 0.88 = 0.2186.
+`tools/tests/test_empire_tree_walk_and_depth.py` already held the game's effect table equal to that preset. It now holds
+Rapid Descent there too, and so do `test_the_explorer_preset_matches_the_tree.py` and
+`test_explorer_walk_time_shape_ruling.py`.
+
+**`TREE_EXPLORER_DAY_NODES_ONLY` is unchanged: the same 56-point build.** Its test now holds the whole branch as that
+build times Rapid Descent's 0.975^10. Until now the two had the same multiplier. *Judgement of this session:* the build
+is named and measured as 56 points. Adding Rapid Descent would make it a different build under the old name.
+
+**Campaign figures quoted for `TREE_EXPLORER_AS_DESIGNED` before this date did not include Rapid Descent.** Nor did the
+2026-10-30 depth limits measured on that preset. They are not re-measured here. See "Not done" below.
+
+### What was measured to choose it (read-only, scratchpad scripts, not in the repository)
+
+Simulation at tier 1, triage policy, 200 campaigns a cell, cities lost per run:
+
+| Cell | Cities lost | Last Stand reached |
+|---|---|---|
+| No tree | 13.91 | 39.0% |
+| The owner's speed nodes, no Rapid Descent | 4.81 | 1.5% |
+| The owner's speed nodes with Rapid Descent as it was | 0.64 | 0% |
+
+These figures model only the speed nodes:
+- the owner's speed nodes with Rapid Descent at -2.5% a point: 3.15 cities lost a run;
+- the same with the owner's six defence nodes added: 0.40.
+
+The defence figures come from a subclass of the simulation that models Outpost-only nodes and Civil Order's
+regeneration, and no test checks it against the game.
+
+**Ten runs in a row**, each run's points spent on walk nodes first, 20-floor walk:
+
+| After run | 1 | 3 | 5 | 10 |
+|---|---|---|---|---|
+| As it was | 6.7 days, most already 1 | 1.0 | 1.0 | 1.0 |
+| At half the point rate | 14.1 | 1.01 | — | — |
+| With Rapid Descent at -2.5% | 11.8 | 3.5 | 3.4 | 3.4 |
+
+So the node was the cause and the rate at which empire upgrade points arrive was not.
+
+### Research
+
+The structure, not this game's figure:
+
+- **Diablo III**: cooldown reduction sources "stack multiplicatively with each other", and a cooldown cannot go below
+  0.5 seconds (maxroll.gg, Diablo III cooldown and resource cost reduction mechanics). That is the shape the four
+  speed nodes already took on 2026-09-07. A reduction that grows with depth until it equals the whole walk has no
+  counterpart there.
+- **League of Legends**: ability haste gives a cooldown of × 100 ÷ (100 + haste). It replaced a percentage stat that
+  "mandated an artificial cap" (wiki.leagueoflegends.com, Haste). That is the same lesson: a reduction that can reach
+  the whole has to be shaped so that it cannot.
+- **The -2.5% figure is not derived from either.** It matches the other three basic speed nodes. The owner chose it
+  from the options.
+
+### Not changed by this entry
+
+- **The rate at which empire upgrade points are earned.** No rate was ever ruled. The GDD says the base points "are
+  tuning values and are not fixed here", and the measurement above shows the rate was not the cause. The coordinating
+  session took that to the owner, recommending no change now.
+- **The defence nodes.** Civil Order is to be judged after the owner has played with this change.
+- **Cow Level**: still doubled and not reduced.
+
+### Not done
+
+- **Not re-measured**: every figure measured on `TREE_EXPLORER_AS_DESIGNED`, including the 2026-10-30 Last Stand
+  depth limits. That preset is now faster by 0.975^10, so a fully invested Explorer's win rates at tiers 2 to 8 are
+  not the ones recorded there.
+
+### Registered before the run
+
+- `Cataclysm.EmpireTreeWalk.` is expected to perform 15 tests, 15 succeeded. That is 14 before this change and 1 added:
+  `RapidDescentIsAShareOfTheWalkAsTheOwnerRuled`.
+- `TheNodesAddUpFromTheirRows` now holds the share at 0.975^65 × 0.88.
+- `TheConditionalDaysReadTheirConditions` no longer covers Rapid Descent.
+- None of these Unreal tests had run when this was written.
+
+---
+
 ## 2026-12-04 — Blood for Blood's blow and Spreading Thorns' burst are returned blows, and Blood for Blood never answers a blow that cannot be retaliated against
 
 **Affects:** `game/Source/Cataclysm/AbilitySystem/CataclysmAbilitySystemComponent.cpp` (`ReflectBloodForBlood`, and the
