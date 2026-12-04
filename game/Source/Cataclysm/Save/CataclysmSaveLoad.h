@@ -35,6 +35,9 @@ struct CATACLYSM_API FCataclysmLoadReport
 	/** Creatures put back on the floor. */
 	int32 CreaturesRestored = 0;
 
+	/** Minions, gadgets and traps the player commanded, put back (`FCataclysmSaveApply::MinionInto`). */
+	int32 MinionsRestored = 0;
+
 	/**
 	 * Whether the character was put back where its record says it stood: a placement found for it, on a record that
 	 * holds a floor. False for a record with no floor (the character stays at the level's own start), a dropped sandbox

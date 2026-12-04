@@ -5,7 +5,10 @@
 #include "AbilitySystemComponent.h"
 #include "AbilitySystem/CataclysmAbilitySystemComponent.h"
 #include "AbilitySystem/CataclysmClassResourceAttributeSet.h"
+#include "AbilitySystem/CataclysmBoneGiants.h"
 #include "AbilitySystem/CataclysmCommand.h"
+#include "AbilitySystem/CataclysmMinion.h"
+#include "AbilitySystem/CataclysmNecromancerArmy.h"
 #include "AbilitySystem/CataclysmPotions.h"
 #include "AbilitySystem/CataclysmSkillEffects.h"
 #include "AbilitySystem/CataclysmTargeting.h"
@@ -91,6 +94,124 @@ FCataclysmSavedCreature FCataclysmSaveGather::CreatureFrom(
 	VitalsOf(Creature, Saved.Health, Mana, Saved.EnergyShield);
 	MaximumsOf(Creature, Saved.MaxHealth, Saved.MaxEnergyShield);
 
+	return Saved;
+}
+
+namespace CataclysmSaveGatherMinion
+{
+	TArray<FName> TagNamesOf(const FGameplayTagContainer& Tags)
+	{
+		TArray<FName> Names;
+		for (const FGameplayTag& Tag : Tags)
+		{
+			Names.Add(Tag.GetTagName());
+		}
+		return Names;
+	}
+
+	TArray<FName> TagNamesOf(const TArray<FGameplayTag>& Tags)
+	{
+		TArray<FName> Names;
+		for (const FGameplayTag& Tag : Tags)
+		{
+			Names.Add(Tag.GetTagName());
+		}
+		return Names;
+	}
+}
+
+bool FCataclysmSaveGather::IsAMinionTheSaveKeeps(const ACataclysmMinion& Minion)
+{
+	if (!IsValid(&Minion) || Minion.IsActorBeingDestroyed() || UCataclysmSkillEffects::IsDead(&Minion)
+		|| !Cast<ACataclysmPlayerCharacter>(UCataclysmCommand::CommanderOf(&Minion)))
+	{
+		return false;
+	}
+	return !Minion.bIsScrapTrap && !Minion.bIsWarhound && !Minion.bIsTyrantsMinion
+		&& !UCataclysmBoneGiants::IsAGiant(&Minion);
+}
+
+FCataclysmSavedMinion FCataclysmSaveGather::MinionFrom(const ACataclysmMinion& Minion)
+{
+	using namespace CataclysmSaveGatherMinion;
+	FCataclysmSavedMinion Saved;
+	const UWorld* World = Minion.GetWorld();
+	const float Now = World ? World->GetTimeSeconds() : 0.0f;
+
+	Saved.TypeName = Minion.TypeName;
+	Saved.TypeTags = TagNamesOf(Minion.TypeTags);
+	Saved.SpawnOrder = Minion.SpawnOrder;
+	Saved.Location = Minion.GetActorLocation();
+	Saved.Rotation = Minion.GetActorRotation();
+	Saved.Scale = Minion.GetActorScale3D();
+
+	float Mana = 0.0f;
+	VitalsOf(Minion, Saved.Health, Mana, Saved.EnergyShield);
+	MaximumsOf(Minion, Saved.MaxHealth, Saved.MaxEnergyShield);
+	Saved.bBurnsWhatItHits = Minion.bBurnsWhatItHits;
+	Saved.OwnDamagePerHit = Minion.OwnDamagePerHit;
+
+	Saved.ReservedFervour = Minion.ReservedFervour;
+	Saved.ExtraReservedFervour = Minion.ExtraReservedFervour;
+
+	// THE LIFE LEFT, NOT THE LIFE GIVEN: the engine's life span answers the seconds remaining, and nought for one that
+	// never expires. Carried as it is, so a load neither shortens nor renews it.
+	Saved.LifeSecondsLeft = Minion.GetLifeSpan();
+	Saved.GrantedLifetimeSeconds = Minion.GrantedLifetimeSeconds;
+	Saved.TimesLifetimeRenewed = Minion.TimesLifetimeRenewed;
+
+	Saved.SummoningSkillRow = Minion.SummoningSkillRow;
+	Saved.LevelFactorOnCreatures = Minion.LevelFactorOnCreatures;
+
+	Saved.SkillGadgetSlot = Minion.SkillGadgetSlot;
+	if (Minion.SkillGadgetSlot != ECataclysmAbilitySlot::None)
+	{
+		Saved.SkillGadgetSecondsStanding = FMath::Max(0.0f, Now - Minion.SkillGadgetPlacedAtSeconds);
+	}
+	Saved.SkillTrapSlot = Minion.SkillTrapSlot;
+	Saved.bSkillTrapArmed = Minion.bSkillTrapArmed;
+	Saved.SkillTrapSecondsToArm =
+		Minion.bSkillTrapArmed ? 0.0f : FMath::Max(0.0f, Minion.SkillTrapArmsAtAgeSeconds - Minion.GetGameTimeSinceCreation());
+	Saved.bSkillTrapUnreserved = Minion.bSkillTrapUnreserved;
+	Saved.bSkillTrapCastsItsOwnRow = Minion.bSkillTrapCastsItsOwnRow;
+	if (Minion.bSkillTrapCastsItsOwnRow)
+	{
+		Saved.SkillTrapOwnRow = Minion.SkillTrapOwnRow.RowName;
+		Saved.bSkillTrapOwnRowIsALeftTrap = Minion.bSkillTrapOwnRowIsALeftTrap;
+	}
+
+	for (const ACataclysmMinion::FBoltedAttack& Attack : Minion.BoltedAttacks)
+	{
+		Saved.BoltedAttackSlots.Add(Attack.Slot);
+		Saved.BoltedAttackFigures.Add(Attack.BlowFigure);
+	}
+	Saved.GadgetsBoltedIn = Minion.GadgetsBoltedIn;
+	Saved.EmpoweredFervour = Minion.EmpoweredFervour;
+	Saved.OverclockFervourDrained = Minion.OverclockFervourDrained;
+	Saved.bJuryRigged = Minion.bJuryRigged;
+	Saved.SpawnedMaxHealth = Minion.SpawnedMaxHealth;
+
+	Saved.ExplosionRadiusCm = Minion.ExplosionRadiusCm;
+	Saved.TauntRadiusCm = Minion.TauntRadiusCm;
+	Saved.TauntEverySeconds = Minion.TauntEverySeconds;
+	Saved.bWidensSummonersSiphon = Minion.bWidensSummonersSiphon;
+
+	Saved.EffectTagsItsBlowsLay = TagNamesOf(Minion.EffectTagsItsBlowsLay);
+	Saved.EffectSecondsItsBlowsLay = Minion.EffectSecondsItsBlowsLay;
+	Saved.EffectMagnitudeItsBlowsLay = Minion.EffectMagnitudeItsBlowsLay;
+	Saved.EffectDamageTypeItsBlowsLay = Minion.EffectDamageTypeItsBlowsLay;
+	Saved.DamageOverTimeTagsItsBlowsLay = TagNamesOf(Minion.DamageOverTimeTagsItsBlowsLay);
+
+	Saved.SecondsSinceRisen = Minion.RisenAtSeconds >= 0.0f ? FMath::Max(0.0f, Now - Minion.RisenAtSeconds) : -1.0f;
+
+	if (const UCataclysmArmyMark* Mark = UCataclysmArmyMark::Of(&Minion))
+	{
+		Saved.bHasArmyMark = true;
+		Saved.bRaisedFromTheDead = Mark->bRaisedFromTheDead;
+		Saved.bHealthKeptLive = Mark->bHealthKeptLive;
+		Saved.TypeHealth = Mark->TypeHealth;
+		Saved.HealthFromRows = Mark->HealthFromRows;
+	}
 	return Saved;
 }
 
@@ -264,6 +385,20 @@ FCataclysmSavedFloor FCataclysmSaveGather::FloorFrom(const UWorld& World,
 		}
 		Saved.GroundItems.Add(GroundItemFrom(**It));
 	}
+
+	// AND THE MINIONS, GADGETS AND TRAPS THE PLAYER COMMANDS, oldest first. The owner's ruling of 2026-12-04, "Keep them
+	// (Recommended)". A dead one is skipped for the reason a dead creature is.
+	for (TActorIterator<ACataclysmMinion> It(Mutable); It; ++It)
+	{
+		if (*It && IsAMinionTheSaveKeeps(**It))
+		{
+			Saved.Minions.Add(MinionFrom(**It));
+		}
+	}
+	Saved.Minions.Sort([](const FCataclysmSavedMinion& A, const FCataclysmSavedMinion& B)
+	{
+		return A.SpawnOrder < B.SpawnOrder;
+	});
 
 	// AND THE FLOOR OBJECTS THE PLAYER USED, with what else the floor's choices left. Issue #753, Group 3b.
 	if (DungeonMode)

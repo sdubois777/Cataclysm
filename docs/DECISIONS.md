@@ -2,6 +2,58 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-04 — Gadgets, summoned minions and traps come back on a load, with their health, place, reserve and time left
+
+**Affects:** `game/Source/Cataclysm/Save/CataclysmSaveRecords.h` (new `FCataclysmSavedMinion`, and
+`FCataclysmSavedFloor::Minions`); `CataclysmSaveGather.cpp` and `.h` (`MinionFrom`, `IsAMinionTheSaveKeeps`, and the
+floor's minions written); `CataclysmSaveApply.cpp` and `.h` (`MinionInto`); `CataclysmSaveLoad.cpp` and `.h` (minions
+put back with the thralls, and `FCataclysmLoadReport::MinionsRestored`); `game/Source/Cataclysm/AbilitySystem/
+CataclysmMinion.cpp` and `.h` (`bSkillTrapOwnRowIsALeftTrap`); `CataclysmSkillTemplate.h` (`RowForATrapItPlaced`);
+`game/Source/Cataclysm/Tests/CataclysmSaveLoadTests.cpp` (four new tests); `docs/Save_System_Design.md`; this file.
+
+### Ruled by the owner, 2026-12-04
+
+The owner chose "Keep them (Recommended)". The option read: "On a load in a dungeon, gadgets and summoned minions come
+back where they stood, with their health and the Fervour they hold, as thralls already do. Quitting then costs you
+nothing. Medium work."
+
+Before this, `ACataclysmMinion` was not saved at all. A player who quit and loaded inside a dungeon lost every turret,
+imp and trap, and the Fervour they held came back unreserved. The owner reported the turrets gone after a reload.
+
+### Decided by the coordinating session the same day, under that ruling
+
+- **Both load paths.** The ruling names a load in a dungeon and ends "as thralls already do". Thralls come back on
+  the dungeon path and on the path for a floor outside a dungeon (`FCataclysmSaveApply::FloorInto`), so minions do too.
+  A judgement of the coordinating session, not of the owner.
+- **No save version bump.** A field missing from a file keeps its default, and an empty minion list is what every
+  older file held (`docs/Save_System_Design.md` section 5). Older saves load, with no minions.
+- **A minion whose skill the character no longer holds comes back**, holding its reserve and linked to no skill. In play
+  a skill taken off the bar leaves its minions standing.
+- **The time left is carried, not a fresh lifetime.** "Quitting then costs you nothing" is read both ways: the load
+  neither shortens nor renews a minion's life.
+- **What a placing did is not done again**: no placing event, no Fervour for placing, no Scattershot roll, no bolting,
+  no Precision Placement, and no `UCataclysmCommand::HoldReserve`, which spends again under Bound Offering. The reserve
+  is written straight onto the minion.
+- **Interval clocks restart at the load** (a volley, a cast, a copy, a taunt beat), as every creature "resumes from a
+  still moment".
+- **Two changes, in this order.** This one brings back the common record: what a deploy skill, a summon skill, a
+  converted slot's gadget and a skill trap make, risen imps and husks, and the Necromancer's army mark. The next one
+  brings back a scrap trap, a warhound, Tyrant's minion, the two Bone Giants and a re-summon still waiting at the save
+  (Press-Ganged, Rekindled). Until then those are lost on a load as before, and `docs/Save_System_Design.md` names the
+  gap.
+
+### Found in the code while building it
+
+- **A trap that casts its skill's own row** (a trap skill's trap, or the blast a move or a volley leaves) is rebuilt
+  from the held skill, as its placing built it. With that skill no longer held there is no row for it to cast, so it is
+  not put back and holds nothing; the load logs it. The one exception to the rule above.
+- **Every way a minion is made names a player as its summoner**, so the record stores no owner and the load names the
+  loading player. No route was found where an enemy is the summoner of an `ACataclysmMinion`; the Gatekeeper's imps are
+  enemy characters.
+
+No genre research: the owner's ruling settles the behaviour, and the record follows the thrall's, which this game
+already restores.
+
 ## 2026-12-04 — Blood for Blood's blow and Spreading Thorns' burst are returned blows, and Blood for Blood never answers a blow that cannot be retaliated against
 
 **Affects:** `game/Source/Cataclysm/AbilitySystem/CataclysmAbilitySystemComponent.cpp` (`ReflectBloodForBlood`, and the

@@ -60,6 +60,16 @@ public:
 	FName SkillRow;
 
 	/**
+	 * The row a trap this skill placed casts: `RowForALeftTrap` for the blast a move or a volley leaves, else
+	 * `RowForItsTrap`. Public for a save's load, which rebuilds a standing trap's row from the held skill rather than
+	 * saving the whole row (`FCataclysmSaveApply::MinionInto`, 2026-12-04).
+	 */
+	FCataclysmWeaponSkill RowForATrapItPlaced(bool bLeftTrap) const
+	{
+		return bLeftTrap ? RowForALeftTrap() : RowForItsTrap();
+	}
+
+	/**
 	 * Where Follow Through's free repeat is aimed: the nearest living enemy in
 	 * reach when it was made. Issue #1515. `AimPoint` answers this instead of
 	 * the cursor while `bFreeRepeat` is set, ruled 2026-09-24, so the repeat
