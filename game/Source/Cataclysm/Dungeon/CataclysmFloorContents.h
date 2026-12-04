@@ -37,10 +37,15 @@ class UWorld;
  *     them beside the player on the new floor. A thrall is a taken
  *     `ACataclysmEnemyCharacter`, so the sweep below skips any whose commander
  *     is a player; `ACataclysmMinion` descends from `ACataclysmCharacterBase`
- *     and the sweep never reached one. **Deployed gadgets are the exception**
- *     and are destroyed with the floor: a gadget stays where it was put
- *     rather than following its deployer, and the spot it was put on is gone.
- *     A judgement, not a ruling of the design. All of this only when
+ *     and the sweep never reached one. **A placed machine that does not follow
+ *     its summoner is the exception** and is destroyed with the floor: it
+ *     stays where it was put, and the spot it was put on is gone. That is
+ *     every trap, and every gadget whose summoner lacks the follow passive
+ *     (`ACataclysmMinion::FollowsItsSummoner`). A gadget that follows comes
+ *     down the stairs. Ruled by the owner on 2026-12-04, choosing "Following
+ *     ones come (Recommended)": "A gadget that follows you (through the
+ *     follow passive) goes down the stairs with you. A gadget left standing
+ *     where you placed it is still destroyed." All of this only when
  *     `bCarryFollowers` is set; a save restoring a floor clears as before.
  */
 UCLASS()
@@ -69,7 +74,8 @@ public:
 	 * so it reaches them.
 	 *
 	 * @param bCarryFollowers  true at a floor change: what a player commands is
-	 *                         kept, except deployed gadgets, which are destroyed.
+	 *                         kept, except a placed machine that does not follow
+	 *                         its summoner, which is destroyed.
 	 *                         False, the default, keeps the behaviour a save's
 	 *                         restore has always had.
 	 * @param bKeepTheRulesCreatures  true for a save's restore inside a dungeon: a creature the floor's rules raised

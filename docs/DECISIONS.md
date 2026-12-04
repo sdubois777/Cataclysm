@@ -2,6 +2,39 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-04 — A gadget that follows its player goes down the stairs with it; a gadget left standing is still destroyed
+
+**Affects:** `game/Source/Cataclysm/Dungeon/CataclysmFloorContents.cpp` and `.h` (`ClearTheFloor` at a floor change);
+`game/Source/Cataclysm/AbilitySystem/CataclysmMinion.cpp` and `.h` (new `FollowsItsSummoner`, which `WalkAfterSummoner`
+now asks); `game/Source/Cataclysm/Tests/CataclysmDungeonStairsTests.cpp` (one new test); this file.
+
+### Ruled by the owner, 2026-12-04
+
+The owner chose "Following ones come (Recommended)". The option read: "A gadget that follows you (through the follow
+passive) goes down the stairs with you. A gadget left standing where you placed it is still destroyed."
+
+This replaces a judgement, not a ruling. Issue #1202, ruled 2026-09-30, brought a player's thralls and summoned
+creatures down the stairs. Its header in `CataclysmFloorContents.h` destroyed every deployed gadget, saying "a gadget
+stays where it was put rather than following its deployer", and called that "A judgement, not a ruling of the design".
+Walking Arsenal (V5b3, 2026-11-25), the follow passive, made the reason untrue for a player who holds it.
+
+### What "follows" means in the code
+
+- **A gadget follows when its summoner holds the follow passive's stat, `gadget_follow_within_metres`, above nought.**
+  That stat reaches every gadget the player has, so with the passive every gadget follows and without it none does.
+  `ACataclysmMinion::FollowsItsSummoner` is that one test. `WalkAfterSummoner` and `ClearTheFloor` both ask it, so the
+  gadget that walks after the player and the gadget that comes down the stairs cannot differ.
+- **A trap never follows** (`IsGadget` excludes `Type.Trap`), so every trap still goes with the floor.
+- **Nothing else changes.** A gadget that survives the clear is one of the things the player commands, so
+  `ACataclysmDungeonGameMode::BringFollowersTo` places it beside the player at the new floor's entrance, as it places
+  an imp. The Fervour it holds back stays held, because the reserve is summed from what the player commands
+  (`UCataclysmCommand::ReservedFervourOf`). Leaving the dungeon still ends every gadget.
+
+No genre research: the owner's ruling settles the behaviour, and the code already had both halves (following, and
+carrying what the player commands).
+
+---
+
 ## 2026-12-04 — A Debuff that states a radius takes the rest of its enemies only from within it of the first: Soul Snare and Death Rattle
 
 **Affects:** `game/Source/Cataclysm/AbilitySystem/CataclysmSkillTemplates.cpp` (`UCataclysmDebuffSkill::ActivateAbility`,
