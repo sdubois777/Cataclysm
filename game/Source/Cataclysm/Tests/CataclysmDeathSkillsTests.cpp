@@ -4285,6 +4285,61 @@ bool FCataclysmDeathSkillsDeathRattleTest::RunTest(const FString&)
 	return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmDeathSkillsDeathRattleKeepsToItsRadiusTest,
+	"Cataclysm.DeathSkills.DeathRattleTakesOnlyTheEnemiesWithinFiveMetresOfTheFirstEnemy",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * The same fault, Death Rattle's own row: "Rattle the bones of up to 8 enemies within 5 meters of a point up to 12
+ * meters away." The first creature 6 m off and one 9 m off, 3 m from it, are Crippled; THE ONE THAT TELLS, 11.5 m off,
+ * inside the 12 m but 5.5 m from the first, is not. Before the radius was read it was, up to 8 being taken from anywhere
+ * within 12 m. The 9 m creature is the control against a cast that takes nobody beyond the first.
+ */
+bool FCataclysmDeathSkillsDeathRattleKeepsToItsRadiusTest::RunTest(const FString&)
+{
+	using namespace CataclysmDeathSkillsTest;
+
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("set-up: a world"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+
+	const FCataclysmWeaponSkill Row = DeathRowOf(TEXT("Greataxe"), ECataclysmAbilitySlot::Support);
+	const FGameplayTag Curse = DeathSkillStatus(TEXT("Cripple"));
+	if (!TestEqual(TEXT("set-up: the Death Greataxe's Support row is Death Rattle. If empty, DT_WeaponSkills is older "
+						"than the CSV"), Row.Name, FString(TEXT("Death Rattle")))
+		|| !TestTrue(TEXT("set-up: the Cripple curse"), Curse.IsValid())
+		|| !TestEqual(TEXT("set-up: the row states its 5 m"), Row.Params.RadiusCm, 5.0f * DeathSkillMetre,
+					  DeathSkillAllowance)
+		|| !TestEqual(TEXT("set-up: and its 12 m"), Row.Params.RangeCm, 12.0f * DeathSkillMetre, DeathSkillAllowance)
+		|| !TestEqual(TEXT("set-up: and takes up to 8"), Row.Params.MaxTargets, 8))
+	{
+		return false;
+	}
+
+	// NO CURSOR IN A TEST, so the aim is the caster's own place and the first enemy is the nearest one.
+	FDeathSkillCreature PlayersSide(World, FVector(0.0f, -100.0f * DeathSkillMetre, 0.0f), ECataclysmTeam::Players);
+	FDeathSkillFighter Caster(World, FVector::ZeroVector);
+	DeathSkillSideWithThePlayers(Caster, PlayersSide);
+	FDeathSkillCreature First(World, FVector(6.0f * DeathSkillMetre, 0.0f, 0.0f), ECataclysmTeam::Monsters);
+	FDeathSkillCreature Within(World, FVector(9.0f * DeathSkillMetre, 0.0f, 0.0f), ECataclysmTeam::Monsters);
+	FDeathSkillCreature Outside(World, FVector(11.5f * DeathSkillMetre, 0.0f, 0.0f), ECataclysmTeam::Monsters);
+	UCataclysmDebuffSkill* Curser = GrantDeathRow<UCataclysmDebuffSkill>(Caster.AbilitySystem, Caster.Actor, Row);
+	if (!TestNotNull(TEXT("set-up: the row is granted"), Curser)
+		|| !TestTrue(TEXT("the curse is laid"), ActivateDeathSkill(Caster.AbilitySystem, Curser)))
+	{
+		return false;
+	}
+	TestTrue(TEXT("the first enemy, 6 m off, is Crippled"), First.AbilitySystem->HasMatchingGameplayTag(Curse));
+	TestTrue(TEXT("the enemy 9 m off, 3 m from the first and within its 5 m, is Crippled too"),
+			 Within.AbilitySystem->HasMatchingGameplayTag(Curse));
+	TestFalse(TEXT("the enemy 11.5 m off, inside the 12 m but 5.5 m from the first, beyond its 5 m, "
+				   "is not"), Outside.AbilitySystem->HasMatchingGameplayTag(Curse));
+	return true;
+}
+
 // ==========================================================================
 // Slice DS4, change A. N9: a strike returns its cooldown on a kill. N13: a strike spends every Fervour held and scales
 // by what it spent. N15: a strike cashes in its caster's Poison, Bleed and Necrosis around it.
@@ -5004,6 +5059,63 @@ bool FCataclysmDeathSkillsSoulSnareTest::RunTest(const FString&)
 	TestTrue(TEXT("where the creature fell"), FVector::Dist2D(Loosed[0]->GetActorLocation(), DiedAt) < 1.0f);
 	TestEqual(TEXT("lasting Grave Mouth's 4 seconds"), Loosed[0]->GetLifeSpan(), 4.0f, DeathSkillAllowance);
 	TestEqual(TEXT("and reserving Grave Mouth's 2 Fervour"), Loosed[0]->ReservedFervour, 2.0f, DeathSkillAllowance);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmDeathSkillsSoulSnareKeepsToItsRadiusTest,
+	"Cataclysm.DeathSkills.SoulSnareTakesOnlyTheEnemiesWithinFourMetresOfTheFirstEnemy",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * The Debuff template read no `Radius`. Soul Snare, its own row: "Snare the souls of up to 6 enemies within 4 meters of
+ * a point up to 14 meters away." The point is the first enemy, the one within 14 m nearest the aim, and the rest come
+ * only from within 4 m of it. Three creatures on a line: the first 6 m off and one 9 m off, 3 m from it, are Shredded;
+ * THE ONE THAT TELLS, 13 m off, inside the 14 m but 7 m from the first, is not. Before the radius was read it was, up
+ * to 6 being taken from anywhere within 14 m. The 9 m creature is the control against a cast that takes nobody beyond
+ * the first.
+ */
+bool FCataclysmDeathSkillsSoulSnareKeepsToItsRadiusTest::RunTest(const FString&)
+{
+	using namespace CataclysmDeathSkillsTest;
+
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("set-up: a world"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+
+	const FCataclysmWeaponSkill Row = DeathRowOf(TEXT("Wand"), ECataclysmAbilitySlot::Support);
+	const FGameplayTag Curse = DeathSkillStatus(TEXT("Shred"));
+	if (!TestEqual(TEXT("set-up: the Death Wand's Support row is Soul Snare. If empty, DT_WeaponSkills is older than the "
+						"CSV"), Row.Name, FString(TEXT("Soul Snare")))
+		|| !TestTrue(TEXT("set-up: the Shred curse"), Curse.IsValid())
+		|| !TestEqual(TEXT("set-up: the row states its 4 m"), Row.Params.RadiusCm, 4.0f * DeathSkillMetre,
+					  DeathSkillAllowance)
+		|| !TestEqual(TEXT("set-up: and its 14 m"), Row.Params.RangeCm, 14.0f * DeathSkillMetre, DeathSkillAllowance)
+		|| !TestEqual(TEXT("set-up: and takes up to 6"), Row.Params.MaxTargets, 6))
+	{
+		return false;
+	}
+
+	// NO CURSOR IN A TEST, so the aim is the caster's own place and the first enemy is the nearest one.
+	FDeathSkillCreature PlayersSide(World, FVector(0.0f, -100.0f * DeathSkillMetre, 0.0f), ECataclysmTeam::Players);
+	FDeathSkillFighter Caster(World, FVector::ZeroVector);
+	DeathSkillSideWithThePlayers(Caster, PlayersSide);
+	FDeathSkillCreature First(World, FVector(6.0f * DeathSkillMetre, 0.0f, 0.0f), ECataclysmTeam::Monsters);
+	FDeathSkillCreature Within(World, FVector(9.0f * DeathSkillMetre, 0.0f, 0.0f), ECataclysmTeam::Monsters);
+	FDeathSkillCreature Outside(World, FVector(13.0f * DeathSkillMetre, 0.0f, 0.0f), ECataclysmTeam::Monsters);
+	UCataclysmDebuffSkill* Curser = GrantDeathRow<UCataclysmDebuffSkill>(Caster.AbilitySystem, Caster.Actor, Row);
+	if (!TestNotNull(TEXT("set-up: the row is granted"), Curser)
+		|| !TestTrue(TEXT("the curse is laid"), ActivateDeathSkill(Caster.AbilitySystem, Curser)))
+	{
+		return false;
+	}
+	TestTrue(TEXT("the first enemy, 6 m off, is Shredded"), First.AbilitySystem->HasMatchingGameplayTag(Curse));
+	TestTrue(TEXT("the enemy 9 m off, 3 m from the first and within its 4 m, is Shredded too"),
+			 Within.AbilitySystem->HasMatchingGameplayTag(Curse));
+	TestFalse(TEXT("the enemy 13 m off, inside the 14 m but 7 m from the first, beyond its 4 m, "
+				   "is not"), Outside.AbilitySystem->HasMatchingGameplayTag(Curse));
 	return true;
 }
 

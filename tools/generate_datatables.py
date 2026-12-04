@@ -19763,9 +19763,11 @@ SHAPES_THAT_SUMMON = frozenset({"Summon", "Deployable"})
 #: | Aura | `UCataclysmAuraSkill::Pulse`, the ring around the caster |
 #:
 #: THE FOUR SHAPES THAT ARE ABSENT ARE ABSENT ON PURPOSE, and the reason
-#: differs for each. `UCataclysmDebuffSkill::ActivateAbility` never reads the
-#: radius at all: it searches `Range` around the caster and then sorts what it
-#: found by distance to the cursor. `UCataclysmSummonSkill::Possess` makes the
+#: differs for each. `UCataclysmDebuffSkill::ActivateAbility` searches `Range`
+#: around the caster and then sorts what it found by distance to the cursor; it
+#: reads the radius only to keep the rest within it of the first enemy taken, and
+#: a radius of zero keeps them all (Soul Snare and Death Rattle, 2026-12-04).
+#: `UCataclysmSummonSkill::Possess` makes the
 #: same search since issue #1529, so a Summon that takes a creature reads no
 #: radius either; it searched a sphere at the aimed point until 2026-10-02,
 #: which is why issue #1519 put Summon in this table. A Deployable places
