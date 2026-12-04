@@ -3990,6 +3990,234 @@ bool FCataclysmWarSkillsStraightShotFullRangeTest::RunTest(const FString&)
 	return true;
 }
 
+// ---------------------------------------------------------------------------
+// The owner, 2026-12-03: "my projectile attacks are being effected by my movement. So if i'm strafing right and I
+// shoot, the projectiles misses the target." A shot that flies its whole range leaves when the throw is released and
+// is aimed when the button is pressed; the character may move between the two.
+//
+// THE LANES ARE 30 M APART, AND NO SHOT COMES WITHIN 11.5 M OF ANOTHER LANE. A bolt flies at most 14 m and is 0.5 m
+// wide, from a release point at most 4 m north of its own lane's line, so it reaches at most 18.5 m north of its lane
+// and 14.5 m south of it, at whatever angle it leaves; the next lane's caster and creature stand 30 m away.
+// ---------------------------------------------------------------------------
+
+namespace CataclysmWarSkillsTest
+{
+	/** A worn row giving every blow of `Who` a wait of `Seconds` before it lands: a flat `blow_delay_seconds`, no tag. */
+	void WarSkillsWearsABlowDelay(const FWarSkillsRowTrapper& Who, float Seconds)
+	{
+		FCataclysmStatModifier Row;
+		Row.Bucket = ECataclysmStatBucket::Flat;
+		Row.Source = ECataclysmModifierSource::Enchantment;
+		Row.Value = Seconds;
+		TMap<FName, FCataclysmStatInputs> Stats;
+		FCataclysmStatInputs& Line = Stats.FindOrAdd(FName(UCataclysmSkillTemplate::BlowDelaySecondsStat));
+		Line.Base = 0.0f;
+		Line.Modifiers.Add(Row);
+		Who.System->SetStatInputs(MoveTemp(Stats));
+		// THE FIGURES `FWarSkillsRowTrapper` SET, set again in case the new inputs recomputed them.
+		Who.System->SetNumericAttributeBase(UCataclysmCombatAttributeSet::GetAttackDamageAttribute(),
+											WarSkillsWeaponDamage);
+		Who.System->SetNumericAttributeBase(UCataclysmVitalAttributeSet::GetMaxManaAttribute(), 10000.0f);
+		Who.System->SetNumericAttributeBase(UCataclysmVitalAttributeSet::GetManaAttribute(), 10000.0f);
+	}
+
+	/**
+	 * Use `Skill` aimed at `Aim`; while it waits for its swing, move its caster by `Step`; and answer the shot it then
+	 * fires, or null. `bWaited` says whether the use was waiting when the caster moved, which is what puts the move
+	 * between the press and the release.
+	 */
+	ACataclysmProjectile* WarSkillsShotAfterAStep(UWorld* World, const FWarSkillsRowTrapper& Who,
+												  UCataclysmProjectileSkill* Skill, const FVector& Aim,
+												  const FVector& Step, bool& bWaited)
+	{
+		bWaited = false;
+		if (!WarSkillsUseAimedAt(Who.System, Skill, Aim))
+		{
+			return nullptr;
+		}
+		bWaited = Skill->IsWaitingForTheSwingToConnect();
+		Who.Character->SetActorLocation(Who.Character->GetActorLocation() + Step, /*bSweep=*/false,
+										/*OutSweepHitResult=*/nullptr, ETeleportType::TeleportPhysics);
+		return WarSkillsShotLeaving(World, Who.Character);
+	}
+
+	/** How far `Point` lies from the line `Shot` flew, along the floor. */
+	float WarSkillsLineMisses(const ACataclysmProjectile* Shot, const FVector& Point)
+	{
+		const FVector2D Start(Shot->StartedAt.X, Shot->StartedAt.Y);
+		const FVector2D Along = (FVector2D(Shot->FurthestReached.X, Shot->FurthestReached.Y) - Start).GetSafeNormal();
+		const FVector2D ToPoint = FVector2D(Point.X, Point.Y) - Start;
+		return static_cast<float>(FMath::Abs(FVector2D::CrossProduct(Along, ToPoint)));
+	}
+
+	/** Degrees between the line `Shot` flew, along the floor, and due east. */
+	float WarSkillsDegreesFromEast(const ACataclysmProjectile* Shot)
+	{
+		FVector Flown = Shot->FurthestReached - Shot->StartedAt;
+		Flown.Z = 0.0f;
+		const FVector Unit = Flown.GetSafeNormal();
+		return static_cast<float>(FMath::RadiansToDegrees(FMath::Acos(FMath::Clamp(Unit.X, -1.0, 1.0))));
+	}
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmWarSkillsShotFromAStrafeTest,
+	"Cataclysm.WarSkills.AFullRangeShotWhoseCasterStepsSidewaysDuringItsWindUpStillPassesThroughTheAimedPoint",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * The owner's report of 2026-12-03, as two players with Armor Piercing Bolt's own cell, each with a worn one-second wait
+ * before its blows land so the step falls between the press and the release. Each aims 6 m east and steps 4 m north
+ * while the bolt waits. THE BOWMAN'S BOLT leaves from where it stepped to, passes through the point aimed at, and still
+ * flies its whole 14 m. THE HUNTER'S, aimed at a creature standing 6 m east, hits it. Until the release read the aim
+ * again, both bolts flew toward a point 14 m east of where the button was pressed and passed about 220 cm north of the
+ * point aimed at.
+ */
+bool FCataclysmWarSkillsShotFromAStrafeTest::RunTest(const FString&)
+{
+	using namespace CataclysmWarSkillsTest;
+	UWorld* World = MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a world"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+	const float Lane = 30.0f * WarSkillsMetre;
+	FWarSkillsRowTrapper Bowman(World, FVector::ZeroVector);
+	FWarSkillsRowTrapper Hunter(World, FVector(0.0f, Lane, 0.0f));
+	ACataclysmEnemyCharacter* Quarry = WarSkillsStillMonsterAt(World, FVector(6.0f * WarSkillsMetre, Lane, 0.0f));
+	if (!TestTrue(TEXT("set-up: two players and a creature"), Bowman.IsUsable() && Hunter.IsUsable() && Quarry))
+	{
+		return false;
+	}
+	const TCHAR* const Tags = TEXT("Item.Weapon.Crossbow, Element.War, Type.Projectile, Type.Ranged, Slot.Heavy");
+	UCataclysmProjectileSkill* Bolt = WarSkillsGrantRowOn<UCataclysmProjectileSkill>(
+		Bowman.System, Bowman.Character, ECataclysmAbilitySlot::Heavy, ArmorPiercingBoltCell, TEXT("Armor Piercing Bolt"),
+		Tags);
+	UCataclysmProjectileSkill* HuntersBolt = WarSkillsGrantRowOn<UCataclysmProjectileSkill>(
+		Hunter.System, Hunter.Character, ECataclysmAbilitySlot::Heavy, ArmorPiercingBoltCell,
+		TEXT("Armor Piercing Bolt"), Tags);
+	if (!TestTrue(TEXT("set-up: both granted"), Bolt && HuntersBolt)
+		|| !TestTrue(TEXT("set-up: the bolt flies its whole range"), Bolt->Params.FliesItsWholeRange()))
+	{
+		return false;
+	}
+	WarSkillsWearsABlowDelay(Bowman, 1.0f);
+	WarSkillsWearsABlowDelay(Hunter, 1.0f);
+	const FVector Strafe(0.0f, 4.0f * WarSkillsMetre, 0.0f);
+
+	const FVector Aimed = Bowman.East(6.0f);
+	const FVector SteppedTo = Bowman.Character->GetActorLocation() + Strafe;
+	bool bWaited = false;
+	ACataclysmProjectile* Shot = WarSkillsShotAfterAStep(World, Bowman, Bolt, Aimed, Strafe, bWaited);
+	TestTrue(TEXT("set-up: the bolt was waiting for its swing when the bowman stepped"), bWaited);
+	if (TestNotNull(TEXT("the bolt is in the air"), Shot))
+	{
+		TestEqual(TEXT("control: it leaves from where the bowman stepped to, 4 m north"),
+				  static_cast<float>(FVector::Dist2D(Shot->StartedAt, SteppedTo)), 0.0f, 5.0f);
+		const float Flown = WarSkillsFlownOut(Shot);
+		const float Misses = WarSkillsLineMisses(Shot, Aimed);
+		UE_LOG(LogTemp, Display, TEXT("STRAFED SHOT: flew %.0f cm, its line %.1f cm from the aimed point, stopped because %s"),
+			   Flown, Misses, Shot->WhyItStopped());
+		TestTrue(FString::Printf(TEXT("its line passes through the point aimed at the press (%.1f cm from it)"), Misses),
+				 Misses <= 5.0f);
+		TestEqual(TEXT("and it still flies its whole 14 m"), Flown, 1400.0f, 5.0f);
+		TestEqual(TEXT("and stops because it reached the end of its range"), FString(Shot->WhyItStopped()),
+				  FString(TEXT("it reached the end of its range")));
+	}
+
+	bool bHunterWaited = false;
+	ACataclysmProjectile* HuntersShot = WarSkillsShotAfterAStep(World, Hunter, HuntersBolt, Quarry->GetActorLocation(),
+																 Strafe, bHunterWaited);
+	TestTrue(TEXT("set-up: the hunter's bolt was waiting for its swing when the hunter stepped"), bHunterWaited);
+	if (TestNotNull(TEXT("the hunter's bolt is in the air"), HuntersShot))
+	{
+		WarSkillsFlownOut(HuntersShot);
+		const float Lost = WarSkillsHealthLost(Quarry);
+		UE_LOG(LogTemp, Display, TEXT("STRAFED SHOT AT A CREATURE: it lost %.0f health; the bolt stopped because %s"),
+			   Lost, HuntersShot->WhyItStopped());
+		TestTrue(FString::Printf(TEXT("the creature standing where the hunter aimed is hit (it lost %.0f health)"), Lost),
+				 Lost > 0.0f);
+	}
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmWarSkillsShotKeepsItsPressDirectionTest,
+	"Cataclysm.WarSkills.AFullRangeShotWhoseAimedPointIsNotAheadOfItsReleaseFliesTheDirectionChosenAtThePress",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * The fallback the coordinating session ruled on 2026-12-03 (`UCataclysmProjectileSkill::FullRangeDirectionAtRelease`):
+ * a shot whose aimed point was not a real aim, or no longer lies 1 m ahead of where it leaves, flies the direction chosen
+ * at the press. Three players with Armor Piercing Bolt's cell and a one-second wait, each aiming east and moving while
+ * the bolt waits: (a) aimed 20 cm east, at its own feet, then 3 m north; (b) aimed 1.5 m east, then 3 m east, past the
+ * point; (c) aimed 3 m east, then to 60 cm north of the point. Each bolt flies due east, its whole 14 m. A line through
+ * the aimed point would have sent (a) and (c) about south and (b) west.
+ */
+bool FCataclysmWarSkillsShotKeepsItsPressDirectionTest::RunTest(const FString&)
+{
+	using namespace CataclysmWarSkillsTest;
+	UWorld* World = MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a world"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+	const float Lane = 30.0f * WarSkillsMetre;
+	FWarSkillsRowTrapper AtItsFeet(World, FVector::ZeroVector);
+	FWarSkillsRowTrapper WalksPast(World, FVector(0.0f, Lane, 0.0f));
+	FWarSkillsRowTrapper BesideIt(World, FVector(0.0f, 2.0f * Lane, 0.0f));
+	if (!TestTrue(TEXT("set-up: three players"), AtItsFeet.IsUsable() && WalksPast.IsUsable() && BesideIt.IsUsable()))
+	{
+		return false;
+	}
+
+	struct FCase
+	{
+		const TCHAR* What;
+		const FWarSkillsRowTrapper* Who;
+		float AimMetres;
+		FVector Step;
+	};
+	const FCase Cases[] = {
+		{TEXT("(a) aimed 20 cm east, at its feet, then stepping 3 m north"), &AtItsFeet, 0.2f,
+		 FVector(0.0f, 3.0f * WarSkillsMetre, 0.0f)},
+		{TEXT("(b) aimed 1.5 m east, then walking 3 m east, past the point"), &WalksPast, 1.5f,
+		 FVector(3.0f * WarSkillsMetre, 0.0f, 0.0f)},
+		{TEXT("(c) aimed 3 m east, then moving to 60 cm north of the point"), &BesideIt, 3.0f,
+		 FVector(3.0f * WarSkillsMetre, 60.0f, 0.0f)},
+	};
+	const TCHAR* const Tags = TEXT("Item.Weapon.Crossbow, Element.War, Type.Projectile, Type.Ranged, Slot.Heavy");
+	for (const FCase& Case : Cases)
+	{
+		UCataclysmProjectileSkill* Bolt = WarSkillsGrantRowOn<UCataclysmProjectileSkill>(
+			Case.Who->System, Case.Who->Character, ECataclysmAbilitySlot::Heavy, ArmorPiercingBoltCell,
+			TEXT("Armor Piercing Bolt"), Tags);
+		if (!TestNotNull(FString::Printf(TEXT("set-up %s: granted"), Case.What), Bolt))
+		{
+			continue;
+		}
+		WarSkillsWearsABlowDelay(*Case.Who, 1.0f);
+		bool bWaited = false;
+		ACataclysmProjectile* Shot =
+			WarSkillsShotAfterAStep(World, *Case.Who, Bolt, Case.Who->East(Case.AimMetres), Case.Step, bWaited);
+		TestTrue(FString::Printf(TEXT("set-up %s: the bolt was waiting for its swing when it moved"), Case.What),
+				 bWaited);
+		if (!TestNotNull(FString::Printf(TEXT("%s: the bolt is in the air"), Case.What), Shot))
+		{
+			continue;
+		}
+		const float Flown = WarSkillsFlownOut(Shot);
+		const float Degrees = WarSkillsDegreesFromEast(Shot);
+		UE_LOG(LogTemp, Display, TEXT("PRESS DIRECTION KEPT %s: flew %.0f cm, %.2f degrees from east"), Case.What, Flown,
+			   Degrees);
+		TestTrue(FString::Printf(TEXT("%s: it flies due east, the direction chosen at the press (%.2f degrees off)"),
+								 Case.What, Degrees),
+				 Degrees <= 1.0f);
+		TestEqual(FString::Printf(TEXT("%s: and its whole 14 m"), Case.What), Flown, 1400.0f, 5.0f);
+	}
+	return true;
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmWarSkillsGrapplePassesEnemiesTest,
 	"Cataclysm.WarSkills.GrappleAimedPastACreatureOnItsLineArrivesAtTheAimAndACellStatingNoPassingStopsAtIt",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)

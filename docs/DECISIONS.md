@@ -71,6 +71,175 @@ Measured on 2026-12-04 (UTC), on this desktop.
 
 ---
 
+## 2026-12-03 — An ally Demonic's Infernal Sacrifice eats is never the player's kill: its last blow is emptied first
+
+**Affects:** `game/Source/Cataclysm/Character/CataclysmEnemyModifiers.cpp` (the Infernal Sacrifice section of
+`UCataclysmEnemyModifiers::TimedStep`); `game/Source/Cataclysm/Tests/CataclysmDungeonModifierEffectsTests.cpp` (one
+new test); this file (this entry).
+
+**The ruling.** The owner, 2026-12-03, asked by the coordinating session, chose "Same as 1 On 1 (Recommended)": an
+ally that Infernal Sacrifice eats is never the player's kill, as an ally War's 1 On 1 eats is not (the entry "1 On 1
+is ruled", on that branch).
+
+**What was wrong, read from the code.** Infernal Sacrifice killed its ally by calling `Victim->HandleDeath()` and left
+the ally's last blow as it was. An ally the player had struck last was therefore counted as the player's kill by Blood
+Gates and by the other rules that count the player's kills. Found while building 1 On 1, whose eating empties the last
+blow first, as Blood Bond's shared death does.
+
+**The change.** Just before `Victim->HandleDeath()`, the victim's last blow is emptied:
+`Its->RecordLastBlow(FCataclysmLastBlow())`. Nothing else changes. The eaten ally's drops and experience still pay,
+since `ACataclysmEnemyCharacter::PaysForItsDeath` asks only whether it rose from the dead or dies unpaid, and the
+carrier's heal and Commander buff are untouched.
+
+### TEST REGISTERED, AND THE GUARD PROOF
+
+Registered with the coordinating session before the code, and accepted. One new Unreal test,
+`Cataclysm.DungeonModifierEffects.AnAllyEatenByInfernalSacrificeIsNotThePlayersKillForTheBloodGates`. A floor carrying
+Blood Gates. Four creatures are placed: the carrier 30 m east with the Infernal Sacrifice row, its ally 3 m beyond it
+(inside the 6 m reach), and two more 30 m west.
+
+- Set-up: the panel reads `blood gates: 0 of 4 slain, open at 2`. The player strikes the ally for 1 damage and it
+  stands. After 24 timed steps of 0.25 s (the 6 s interval), the ally is dead.
+- Asserts: `blood gates: 0 of 3 slain, open at 2`.
+- Control: the player kills a far creature, and the panel reads `1 of 3 slain`.
+
+**Python:** no new test, and no existing pin moves. The one check that reads this section,
+`tools/tests/test_a_brand_is_built_by_hits_and_a_dead_creature_lands_nothing.py`, asks that `bCannotBeHurt` and
+`IsBeingMarkedDead` are asked before `Victim->HandleDeath()`, which still holds. No check in `tools/tests` or
+`sim/tests` counts `RecordLastBlow` calls.
+
+**Registered figures.** Unreal whole run: development's last measured total plus 1, restated against the base measured
+before the window; the count that skips part of what it checks is unchanged. The new test's saves are taken from the
+run. The narrow run below performs 1.
+
+Restated against development `0faebf4af` (6455 performed, 67 skipping part, 937 saves, derived): **6456 performed,
+6456 succeeded, 67 skipping part, 938 saves, 0 left behind.** The one new save is a prediction, not a reading: the test
+reaches its floor through `AFloorCarryingTheBloodGatesRow`, which calls `GoToFloor`, and the Blood Gates explosion test
+that uses the same helper measured 1 save in the 1 On 1 window.
+
+**Guard proof**, with `prove_cpp_guard`, prefix `Cataclysm.DungeonModifierEffects.AnAllyEatenByInfernalSacrifice`:
+the new `Its->RecordLastBlow(FCataclysmLastBlow());` line becomes `(void)Its;`. Predicted: the new test fails, only on
+`0 of 3`, which reads `1 of 3`; restored, 1 of 1 passes.
+
+**A correction made before any run (accepted by the coordinating session).** 1 On 1, merged before this window, empties
+an eaten ally's last blow with the same line, `Its->RecordLastBlow(FCataclysmLastBlow());`, so after the merge the
+line occurs twice in `CataclysmEnemyModifiers.cpp`: 1 On 1's indented three tabs, this change's five. The break text is
+therefore the line with its five leading tabs, `\t\t\t\t\tIts->RecordLastBlow(FCataclysmLastBlow());` becoming
+`\t\t\t\t\t(void)Its;`, which occurs once. The prediction is unchanged.
+
+---
+
+## 2026-12-03 — A shot that flies its whole range is aimed again when it leaves: from where the character then stands, through the point aimed at the press
+
+**Affects:** `game/Source/Cataclysm/AbilitySystem/CataclysmSkillTemplates.cpp` (`UCataclysmProjectileSkill::ActivateAbility`
+keeps the press-time aim and the release works out the line again; new `FullRangeDirectionAtRelease`) and `.h` (that
+function, `MinimumAimLeadCm`, and three members holding the press-time aim); `game/Source/Cataclysm/Tests/CataclysmWarSkillsTests.cpp`
+(two tests); this file.
+
+### The owner's report
+
+On 2026-12-03, playing, verbatim: "my projectile attacks are being effected by my movement. So if i'm strafing right and
+I shoot, the projectiles misses the target. it's really annoying"
+
+### What was wrong
+
+Read from the code on development `1b344bebf`. A projectile skill's shot is aimed when the button is pressed and leaves
+when the throw is released, after the wind-up (issue #1133). The character may move in between.
+
+- **The end point was fixed at the press.** For a row that flies its whole range (`FliesItsWholeRange`: a speed, no arc,
+  no trap, no delay, no scatter, no `LandsAtAim`), `ActivateAbility` set `Destination` to a point a whole range away
+  along the aim, measured from where the character stood at the press.
+- **The start point is taken at the release**, from where the character stands then.
+- So a character that strafed during the wind-up fired from its new place toward the old far point. With range R, a
+  strafe of d and a target t away, the shot passed about d × (1 − t/R) to the side of the target: a 14 m bolt aimed 6 m
+  away after a 4 m strafe passed about 220 cm from the point aimed at.
+- **This came in with #3078** (`f759e452c`, "Every straight-flying player shot flies its whole range", 2026-12-03). Before
+  it, `Destination` was the aimed point itself (`AimedPointWithin`), so a shot from a moved character still went
+  through it, and stopped there.
+- A projectile does not take on the character's velocity: `CataclysmProjectile.cpp` and `.h` read none.
+
+### The ruling
+
+By the coordinating session, 2026-12-03, within the owner's delegation:
+
+1. **The aimed point stays fixed at the press**: the cursor's point, or the clicked enemy's place at the press. A shot
+   never follows a cursor moved during the wind-up.
+2. **At the release, a shot that flies its whole range flies the line from where it leaves through that point**, its
+   whole range.
+3. **Unless the point was not a real aim or no longer lies ahead.** The line is used only when both hold:
+   - (i) the aimed point was at least 100 cm (flat) from where the use was cast at the press; and
+   - (ii) it lies at least 100 cm ahead of where the shot leaves, measured along the direction chosen at the press.
+
+   Otherwise the shot flies the direction chosen at the press, from where it leaves. Either way it flies its whole
+   range. This replaced the coordinating session's first draft of point 3, which measured only the distance from the
+   aimed point to where the shot leaves. That draft sent a shot about sideways when the cursor was at the character's
+   feet, backwards when the character walked past the point, and back toward the character's own starting place when
+   there was no aimed point at all (a cursor off the floor, or a caster with no cursor, whose aimed point is itself).
+4. **Every other row is unchanged**: a lob, a placed area (`LandsAtAim`), a trap, a delayed cast (`CastDelay`) and a
+   scattered rack keep the end point of the press, and so does the point a use marks (`MarkedPoint`).
+
+### What changes in play
+
+| Case | Before | Now |
+|---|---|---|
+| Aim at a target, strafe during the wind-up | the shot passes beside the target, by up to the distance strafed | the shot passes through the point aimed at, and flies on to its whole range |
+| Aim, stand still | the shot flies its whole range along the aim | the same |
+| Cursor at the character's feet, or off the floor; or a caster with no cursor | the direction chosen at the press | the same |
+| Walk up to or past the aimed point during the wind-up | the direction chosen at the press | the same |
+| A use from a gadget or a trap (cast from a fixed place) | the line through the aimed point | the same: the place does not move, so the line is the press's |
+
+**Which shots this reaches.** Every projectile skill row that flies its whole range, a ranged basic attack's included,
+and each projectile of a fan: the extra projectiles a row adds turn about the first one's line (`FanAim`), which is
+worked out before any of them is fired. Not a rack: each of its throws is aimed at an enemy from where the character
+then stands (`ThrowOne`), and reads no end point. Not an enemy's shot: enemies call `ACataclysmProjectile::Fire`
+themselves.
+
+**No full-range row is a beam.** `FliesItsWholeRange` requires a speed above nought, and `ScaledProjectileSpeed` is never
+below a tenth of it, so a shot that flies its whole range always flies. A row with no speed keeps the end point of the
+press, as before.
+
+### The genre research
+
+Required by CLAUDE.md before a mechanic is chosen. It shows that moving while shooting, with the aim taken from the
+cursor, is a shipped pattern: a player's post on the Path of Exile 2 forum says projectile attacks "use the mouse cursor
+to choose a point on the ground" (pathofexile.com/forum/view-thread/3627782), and poe2db.tw/us/Mobility describes a
+support for "skills that can be used while moving". **It does not settle which direction such a shot takes.** No
+readable page says whether a shot fired while moving keeps the direction chosen at the press or is aimed from where it
+leaves through the point aimed at. Also read, and silent on it: pathofexile.com/forum/view-thread/3647070 and
+/3717494, and a Last Epoch forum thread (forum.lastepoch.com/t/targeting-enemies-with-spells-should-actually-aim-spells-at-them/18876);
+all are players' posts with no developer reply. **These refused the reader:** www.poe2wiki.net and www.poewiki.net
+(bot protection), maxroll.gg's Path of Exile 2 skills guide (404), two mobalytics.gg guides (403), and a Steam
+discussion (an age check). So the shape above is a judgement, not something read off another game.
+
+### The judgements
+
+All the coordinating session's:
+
+- **The line through the aimed point**, point 2 of the ruling, for the reason above.
+- **Both 100 cm figures**, in (i) and (ii). They are one constant, `UCataclysmProjectileSkill::MinimumAimLeadCm`.
+- **The shape of the two conditions**, (i) and (ii), and the press-time direction as what is flown when they fail.
+
+### How it is measured
+
+Two Unreal tests in `CataclysmWarSkillsTests.cpp`, each with Armor Piercing Bolt's cell and a worn one-second
+`blow_delay_seconds`, so the move falls between the press and the release (a worktree without the Paragon art may have
+no wind-up of its own). The players stand in lanes 30 m apart; a bolt reaches at most 18.5 m north and 14.5 m south of
+its own lane, so none comes within 11.5 m of another lane's caster or creature.
+
+- `Cataclysm.WarSkills.AFullRangeShotWhoseCasterStepsSidewaysDuringItsWindUpStillPassesThroughTheAimedPoint`: a bolt
+  aimed 6 m east, its caster stepping 4 m north while it waits, leaves from the new place, passes within 5 cm of the
+  point aimed at and flies its whole 14 m; a second, aimed at a creature 6 m east, hits it.
+- `Cataclysm.WarSkills.AFullRangeShotWhoseAimedPointIsNotAheadOfItsReleaseFliesTheDirectionChosenAtThePress`: three
+  bolts whose aimed point fails (i) or (ii) each fly within 1 degree of due east, their whole 14 m.
+
+### Not covered
+
+- **Nobody has played it.** The owner's packaged game is not rebuilt by this change.
+- **A clicked enemy that moves during the wind-up** is aimed at where it stood at the press, as point 1 rules. No test
+  moves one.
+
+---
+
 ## 2026-12-03 — 1 On 1 is ruled: an 8 m arena whose edge stops walking and every swept move and lets out only a move that passes walls; allies inside are eaten for half their health and damage
 
 **Affects:** `game/Source/Cataclysm/Character/CataclysmOneOnOneArena.h` and `.cpp` (new), `CataclysmEnemyModifiers.h`
