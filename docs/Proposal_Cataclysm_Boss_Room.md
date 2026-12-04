@@ -51,6 +51,7 @@ coordinating session's rulings marked as its own.
 | The ceiling death at high tiers (about 32% at tier 1, 50% at tier 4, 71% at tier 8) | Owner: **"Yes, acceptable"**. Those were the figures at M = 27; at the M = 30 ruled on 2026-12-04 they are 36%, 52% and 72% |
 | The first hoard proposal (75 Masterful items at tier 1, and so on) | Owner: **"Fewer, better items"**: cut the count, and raise rarity or add guaranteed upgrades instead. Coordinating session: about 5 to 8 items of the tier's best rarity at tier 1, at least one a guaranteed upgrade over what the player wears, scaled so the value is comparable. Revised below |
 | The final arena's constant | Coordinating session, 2026-12-02: M = 27, labelled a judgement: it held the fully invested Explorer's tier 1 win rate. **Replaced 2026-12-04 by the coordinating session, under the owner's delegation of numbers: M = 30.** Both were measured on that day's development; 30 keeps the no-tree tier 1 win rate within the measurement's noise of today's and keeps wins falling at every tier, and 27 raises the no-tree rate 5.2 points. Figures in "How hard the fight is" below |
+| The owner's save | Owner, 2026-12-04: **"alright, I wont start the cataclysm dungeon right now then. I'd rather wait for the new boss fight. Hopefully you can preserve my save with that change"**. Coordinating session: the build that carries the boss rooms must load the owner's current save, with no save version raised. Section "The owner's save" below |
 | Who is the Demonic Cataclysm's boss | Owner, 2026-12-04: **"I have that "Psyker" enemy that I think we should use for the demonic cataclysm boss"**. The fight is proposed separately in `docs/Proposal_Psyker_Boss_Fight.md`, which waits on the owner's answers |
 | Gold in the hoard | Coordinating session: **none**, because the run ends at the fight |
 
@@ -306,6 +307,31 @@ capital falling does not end a run either. So the boss-room build needs:
    is replaced by one that finds the run ended.
 3. The capital falling (the Last Stand's trigger) is #43's.
 
+## The owner's save
+
+**The owner, 2026-12-04, verbatim:** "alright, I wont start the cataclysm dungeon right now then. I'd rather wait for
+the new boss fight. Hopefully you can preserve my save with that change". The owner's run already holds an earned
+Cataclysm dungeon in today's shape, many floors deep, which they have not entered. The coordinating session ruled the
+requirements below the same day.
+
+1. **No save version is raised by the boss-room build.** Migrations between save versions were removed on
+   2026-11-27 (#2928; `docs/DECISIONS.md`, "Saves: only the current version is read"), and a save of an older
+   version is refused outright, so raising the version is the one change that
+   certainly loses the owner's save. New fields are added the way the War Cataclysm's minions-on-load and
+   auras-on-load work adds them: a field missing from a file keeps its default.
+2. **An old-shape Cataclysm dungeon record becomes the new shape when it loads.** A record written by today's game
+   (a floor count and a walk, no arenas) is turned into what the ruled design says exists: one arena per active
+   Cataclysm, the newest last, at one day per arena. It is converted once, on load, and saved in the new shape after.
+   **How its contributions are counted is a proposal:** the floors the record gained from ordinary dungeons defeated
+   (its depth above the roll) are not recorded by sender or sub-type today, so they cannot be given back to the boss
+   that earned them. Proposed: the run's own count of ordinary dungeons defeated, if the save holds one, spread evenly
+   over the arenas; otherwise none.
+3. **Tests in slice S2:** a record written the old way loads as the new shape; a record written the new way loads
+   and saves again unchanged.
+4. **Before the slice S1 and S2 pull request merges, the coordinating session loads a copy of the owner's real save
+   in the new build**, never the original file. That step is part of that slice's build window. No session other than
+   the coordinating session touches the owner's save files.
+
 ## How hard the fight is: the tuned constants
 
 ### The model
@@ -535,15 +561,18 @@ Each slice is one pull request and registers its tests before its window.
 | Slice | What it builds | Tests |
 |---|---|---|
 | S0, design | `docs/Cataclysm_GDD_v2.md`: sections "Last Stand", "The Final Fight Is Never Safe", "Dungeon Basics", the Cataclysm row of the Dungeon Types table, "How many Cataclysms must be finished", and the Cataclysm Boss drop paragraph. The owner's choice of the Psyker as Demonic's boss. A `docs/DECISIONS.md` entry | The `tools/tests` checks that pin those numbers, updated |
-| S1, simulation | `room_death` and the constants move into `combat.py` and `TuningConfig`; `_deepen_cataclysm` counts contributions by sender and sub-type; `_open_last_stand` produces contributions under the limit table; the walk is one day per arena | The simulation tests listed under "The simulation" below, rewritten; new tests that a contribution lands on its sender's boss and that the limit caps the Last Stand |
-| S2, empire (C++) | `MakeCataclysmDungeon` with no floor roll, one arena per active Cataclysm, the newest last, one day per arena; a per-arena record replaces floor growth; `DeepenCataclysmDungeon` records a contribution; save version raised | `Cataclysm.EarnedBoss.` and `Cataclysm.EarnedBossSave.` rewritten; `test_surge_port.py` `TestTheEarnedBossDungeon` |
+| S1, simulation (lands with S2, below) | `room_death` and the constants move into `combat.py` and `TuningConfig`; `_deepen_cataclysm` counts contributions by sender and sub-type; `_open_last_stand` produces contributions under the limit table; the walk is one day per arena | The simulation tests listed under "The simulation" below, rewritten; new tests that a contribution lands on its sender's boss and that the limit caps the Last Stand |
+| S1 and S2 together, simulation and empire (C++), ruled 2026-12-04 | S1's simulation work, with `MakeCataclysmDungeon` given no floor roll, one arena per active Cataclysm, the newest last, one day per arena; a per-arena record replaces floor growth; `DeepenCataclysmDungeon` records a contribution. **No save version raised; an old-shape record is converted on load** (section "The owner's save"). One pull request, because `test_surge_port.py` `TestTheEarnedBossDungeon` pins the simulation and the C++ to each other | `Cataclysm.EarnedBoss.` and `Cataclysm.EarnedBossSave.` rewritten; `test_surge_port.py` `TestTheEarnedBossDungeon`; an old-shape record loads as the new shape; a new-shape record round-trips unchanged. The window ends with the coordinating session loading a copy of the owner's save |
 | S3, the arena (C++) | A floor kind that is one sealed room; the boss's rung by order; health and potion charges carried between arenas | `Cataclysm.BossFloor.` rewritten; the door seals at the first arena; the order follows age; each arena's rung |
 | S4, the boss | Contributions on the boss (Elite health, Sacrificial damage, Timed speed, Siege armour, Horde calls, Volatile modifiers, Cow Level item quantity); an ability level every 5 contributions, up to 4; **the phase transition the design describes, a channel of about 2 seconds at 90% reduced damage taken, which `RefreshPhase` does not do today**; the Psyker's fight, once the owner has answered `docs/Proposal_Psyker_Boss_Fight.md`. May split | One per sub-type, built inside the test; the transition reduces damage taken for its length and ends; tests that need the Psyker's mesh report the art half skipped with `CataclysmTestSkip::ReportSkippedHalf` |
 | S5, a lost run (#3034) | A death in an arena ends the run as failed and the next run begins at the same tier | `Cataclysm.Travel.ADeathInTheCataclysmsOwnDungeonStandsThePlayerBackUpInside` replaced; the next run keeps the tier |
 | S6, the hoard | The counts above, the guaranteed-upgrade rule, the materials, +2% quantity per contribution | Count and rarity by tier; an upgrade beats the worn piece; Cow Level adds quantity |
 | S7, the map marker | Each arena's boss and what it has taken | `Cataclysm.BossOnTheMap.` rewritten |
 
-S2 comes before S3; S5, S6 and S7 depend on S3. The Last Stand is not built in
+**S0 is written with the ruled design labelled "not yet built (#3037)" beside the measured floor figures that
+tests pin, which stay until S1 and S2 re-measure them** (ruled 2026-12-04: the design document's Last Stand figures
+are checked against the simulation's record by `tools/tests/test_the_last_stand_figures_are_consistent.py`, so they
+cannot change before the simulation does). S2 comes before S3; S5, S6 and S7 depend on S3. The Last Stand is not built in
 the game (#43), so its contributions exist only in the simulation until then.
 
 ## What changes, if approved
@@ -563,7 +592,8 @@ the game (#43), so its contributions exist only in the simulation until then.
   active Cataclysm count; walk of one day per arena. `FCataclysmDungeon` gains a
   per-arena record (sender, contributions by sub-type) in place of `Floors`
   growth; the save records follow (`CataclysmSaveRecords.h` lines 2384-2390 and
-  the gather and apply files).
+  the gather and apply files), with no save version raised and an old-shape
+  record converted on load (section "The owner's save").
 - `CataclysmEmpireRun.cpp` `DeepenCataclysmDungeon` becomes "record a
   contribution": sender and sub-type of the dungeon cleared.
 - `CataclysmDungeonGameMode.cpp`: the boss-floor path (lines 5605-5620, 16574-16582,
