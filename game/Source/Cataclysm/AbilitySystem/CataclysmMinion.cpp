@@ -3778,6 +3778,12 @@ float ACataclysmMinion::GadgetFollowWithinCmFor(const AActor* Player)
 	return CataclysmTrapCreepFigure(Player, GadgetFollowWithinMetresStat) * 100.0f;
 }
 
+bool ACataclysmMinion::FollowsItsSummoner() const
+{
+	const AActor* const Player = Summoner.Get();
+	return IsGadget() && IsValid(Player) && GadgetFollowWithinCmFor(Player) > 0.0f;
+}
+
 float ACataclysmMinion::GadgetBoltReachCmFor(const AActor* Player)
 {
 	return CataclysmTrapCreepFigure(Player, GadgetBoltReachMetresStat) * 100.0f;
@@ -3962,17 +3968,13 @@ int32 ACataclysmMinion::FireBoltedAttacksAt(AActor* Target)
 
 bool ACataclysmMinion::WalkAfterSummoner(float Seconds)
 {
-	if (!IsGadget() || IsActorBeingDestroyed() || Seconds <= 0.0f || UCataclysmSkillEffects::IsDead(this)
+	if (!FollowsItsSummoner() || IsActorBeingDestroyed() || Seconds <= 0.0f || UCataclysmSkillEffects::IsDead(this)
 		|| UCataclysmSkillEffects::CannotAct(this))
 	{
 		return false;
 	}
 	AActor* const Player = Summoner.Get();
 	const float Within = GadgetFollowWithinCmFor(Player);
-	if (!IsValid(Player) || Within <= 0.0f)
-	{
-		return false;
-	}
 	// AT THE SPEED THE SUMMONER'S OTHER FOLLOWERS WALK (ruled A1): its walking speed now, times the share every commanded
 	// creature walks at. `UCataclysmCommand::CommandedWalkSpeedCmPerSecond` itself answers nought for a gadget, which
 	// stays where it is put, so the figure is taken from the summoner here.
