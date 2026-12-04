@@ -1994,6 +1994,16 @@ int32 UCataclysmEnemyModifiers::TimedStep(AActor* Character, float StepSeconds)
 					continue;
 				}
 
+				// KILLED BY NOBODY: its last blow is emptied before its death, as 1 On 1's eating and Blood Bond's
+				// shared death do. An ally the player had struck last would otherwise be counted as the player's kill
+				// by Blood Gates and the other rules that count the player's kills. The owner, 2026-12-03, "Same as
+				// 1 On 1": an ally Infernal Sacrifice eats is never the player's kill. Its drops and experience still
+				// pay, since `PaysForItsDeath` does not ask who struck it.
+				if (UCataclysmAbilitySystemComponent* Its =
+						Cast<UCataclysmAbilitySystemComponent>(UCataclysmTargeting::AbilitySystemOf(Victim)))
+				{
+					Its->RecordLastBlow(FCataclysmLastBlow());
+				}
 				Victim->HandleDeath();
 
 				// THROUGH TopUp, AS THE FIELD MEDIC'S HEAL IS, and not by writing
