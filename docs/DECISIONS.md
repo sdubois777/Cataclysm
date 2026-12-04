@@ -43,9 +43,20 @@ Blood Gates. Four creatures are placed: the carrier 30 m east with the Infernal 
 before the window; the count that skips part of what it checks is unchanged. The new test's saves are taken from the
 run. The narrow run below performs 1.
 
+Restated against development `0faebf4af` (6455 performed, 67 skipping part, 937 saves, derived): **6456 performed,
+6456 succeeded, 67 skipping part, 938 saves, 0 left behind.** The one new save is a prediction, not a reading: the test
+reaches its floor through `AFloorCarryingTheBloodGatesRow`, which calls `GoToFloor`, and the Blood Gates explosion test
+that uses the same helper measured 1 save in the 1 On 1 window.
+
 **Guard proof**, with `prove_cpp_guard`, prefix `Cataclysm.DungeonModifierEffects.AnAllyEatenByInfernalSacrifice`:
 the new `Its->RecordLastBlow(FCataclysmLastBlow());` line becomes `(void)Its;`. Predicted: the new test fails, only on
 `0 of 3`, which reads `1 of 3`; restored, 1 of 1 passes.
+
+**A correction made before any run (accepted by the coordinating session).** 1 On 1, merged before this window, empties
+an eaten ally's last blow with the same line, `Its->RecordLastBlow(FCataclysmLastBlow());`, so after the merge the
+line occurs twice in `CataclysmEnemyModifiers.cpp`: 1 On 1's indented three tabs, this change's five. The break text is
+therefore the line with its five leading tabs, `\t\t\t\t\tIts->RecordLastBlow(FCataclysmLastBlow());` becoming
+`\t\t\t\t\t(void)Its;`, which occurs once. The prediction is unchanged.
 
 ---
 
