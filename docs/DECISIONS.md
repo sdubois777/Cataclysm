@@ -201,6 +201,31 @@ game mode as its siblings do, and its own figure is taken from the run.
    `const float EatsWithinCm = 100000.0f;`, so every ally of the carrier is eaten wherever it stands. Predicted to fail
    3, 4 and 5, and nothing else; restored, 21 of 21. Tests 11 and 19 have an ally only inside, and 19 forms no ring.
 
+### MEASURED, 2026-12-03, ON `9c0996db1` (development `a354a492e` merged)
+
+Every figure matched its registration. Before the runs, 0 LFS pointer files in the worktree; after each, 0 "Package is
+unloadable" lines in the log.
+
+| Run | Printed |
+|---|---|
+| Build | `Build: Succeeded - 102 actions, 92 files compiled` |
+| Narrow, `Cataclysm.OneOnOne.` | `21 tests performed, 21 succeeded, 0 failed`; `Test saves: 0 written and deleted, 0 left behind`; no test skipped part of what it checks |
+| Whole | `6454 tests performed, 6454 succeeded, 0 failed. 67 skipped part of what they check`; `Test saves: 937 written and deleted, 0 left behind`, so the Blood Gates test wrote 1 |
+| Proof 1, the pawn block | `PROVED`: with the break in, 21 performed, 14 succeeded, 7 failed; restored, 21 succeeded, 0 failed |
+| Proof 2, the eating's reach | `PROVED`: with the break in, 21 performed, 18 succeeded, 3 failed; restored, 21 succeeded, 0 failed |
+| Final build | `Build: Succeeded - target already up to date, 0 actions, nothing compiled` |
+
+Proof 1's `named_failures`, exactly tests 6, 7, 8, 9, 10, 17 and 18: `ThePlayerWalkingOutIsStoppedAtTheEdge`,
+`ALeapAimedOutsideStopsAtTheEdge`, `ABlinkAimedOutsideStopsAtTheEdge`,
+`AChargeAimedOutsideStopsAtTheEdgeEvenPassingThroughEnemies`, `AReturnToAMarkOutsideStopsAtTheEdge`,
+`TheCarrierIsHeldInsideToo`, `AMinionOrACreatureOutsideCannotEnter`.
+
+Proof 2's `named_failures`, exactly tests 3, 4 and 5: `AlliesInsideAreEatenAndPayTheirDropsAndExperienceAndAlliesOutsideAreNot`,
+`TheCarrierGainsHalfTheEatenAlliesHealthAndDamage`, `ACarrierWithNoAllyInsideGainsNothing`.
+
+Python on the same commit: `10673 passed, 10 skipped`; the junit-xml file agrees (tests 10683, failures 0, errors 0,
+skipped 10). `ruff check .`: all checks passed.
+
 ---
 
 ## 2026-12-03 — A kill by the player's minion's death blast or explosion counts for Blood Gates: two tests
