@@ -2,6 +2,75 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-03 — Pressing a centre capstone's option in the empire tree asks at once whether to buy its point
+
+**Affects:** `game/Source/Cataclysm/Interface/CataclysmEmpireTreeWidget.cpp` (`PressListEntry`) and `.h` (two
+comments); `game/Source/Cataclysm/Tests/CataclysmEmpireTreeScreenTests.cpp` (four new tests); this file.
+
+### The owner's report
+
+On 2026-12-03 the project owner wrote, verbatim, with a screenshot of the empire upgrade tree:
+
+> "I'm still not able to actually select a capstone option in the empire tree"
+
+The screenshot showed `1 empire upgrade point to spend`, the list `1 The Aegis of Hope (chosen)`, `2 The Delver`,
+`3 The Hoarder`, `Back`, and `The Aegis of Hope (not yet active)` under the capstone. The packaged game's log held 17
+lines of `PLAY LOOP: chose The Aegis of Hope for Foundations of the Empire` between 04:34:34 and 04:34:58 UTC and no
+purchase. Pressing an option only chose it. Buying took a click on the capstone's mark and then Confirm, and nothing
+on screen said so. Pressing the option already chosen is not refused, so each press chose it again and bought nothing.
+
+### The owner's choice
+
+They chose, verbatim, the option labelled "Choose, then ask at once (Recommended)", whose description read:
+
+> "Pressing an option shows \"Buy Foundations of the Empire with The Aegis of Hope?\" straight away, with Confirm and
+> Cancel. With no point to spend, it says the option is chosen and becomes active when you spend a point."
+
+### What changes in play
+
+| Press | Before | Now |
+|---|---|---|
+| An option, with the point buyable | chooses it; nothing more | chooses it and asks `Buy Foundations of the Empire with The Aegis of Hope?`, with Confirm and Cancel |
+| The option already chosen, with the point buyable | chooses it again; nothing more | asks the same question |
+| An option, with the point not buyable | chooses it | chooses it, and says `The Aegis of Hope is chosen. It becomes active when Foundations of the Empire's point is bought.` followed by the reason the purchase is refused, in the refusal function's own words |
+| Confirm | buys the point | unchanged |
+| Cancel | spends nothing, views back | unchanged; the option stays chosen |
+
+While the options list is on screen, the one reason a purchase can be refused is an empty bank: the options are not
+offered during a walk or below the capstone's tier. The line still quotes whatever
+`UCataclysmGameInstance::RefusalForBuyingEmpireTreePoint` returns.
+
+Two things do not change, read on 2026-12-03 and confirmed by the coordinating session:
+- **Imperial Prowess's extra option asks nothing.** It takes no point of its own: the capstone's own point must already
+  be bought before it can be taken.
+- **The class passive trees are unchanged.** `UCataclysmPassiveTreeWidget::PressListEntry` already asks at once:
+  pressing an option shows the question, and Confirm takes the option and its point together.
+
+### Evidence
+
+Measured on 2026-12-04 (UTC), on this desktop.
+
+- **The first Python run failed one test, from this change.** At `4c221ccd7`:
+  `1 failed, 10741 passed, 10 skipped`. `tools/tests/test_empire_tree_prowess.py`
+  `::test_the_screen_offers_the_extra_option_and_the_game_instance_saves_it` required the old one-line
+  `if (bChoosingExtraOption) { ChooseExtraOption(ChoosingOptionFor, Option); } else { ChooseOption(...); }`. It now
+  requires the local `Capstone`, the extra option's own call, and the ordinary option's call on the other branch
+  (`8b33fa0d9`). With the extra option's call broken into the ordinary one, in a `git archive` copy, it failed and
+  passed again restored: `PROVED: 1 failed, 6 passed | restored: 7 passed`. No other check in `tools/tests` reads
+  `PressListEntry`'s body.
+- **Unreal, at `4c221ccd7`** (the C++ is the same at `8b33fa0d9`, which changes only that Python file): the narrow
+  run printed `23 tests performed, 23 succeeded, 0 failed`, `0 written and deleted, 0 left behind`; the whole run
+  printed `6459 tests performed, 6459 succeeded, 0 failed. 67 skipped part of what they check`, `937 written and
+  deleted, 0 left behind`.
+- **A guard proof** (`prove_cpp_guard`, prefix `Cataclysm.EmpireTreeScreen.`): with `ConfirmingPurchaseOf = Capstone;`
+  set to `NAME_None`, 23 performed and the 3 registered failed: `PressingACapstonesOptionAsksAtOnceAndConfirmBuysItsPoint`,
+  `PressingTheChosenOptionAgainAsksOnceAPointIsThere` (the owner's case: one point banked, the option already chosen,
+  pressed again) and `CancellingTheQuestionLeavesTheOptionChosenAndSpendsNothing`. The no-point test passed, since
+  nothing is asked there. Restored, 23 of 23 succeeded. PROVED.
+- **Python** at `8b33fa0d9`: `10742 passed, 10 skipped`; JUnit 10752 tests, 0 failures, 0 errors.
+
+---
+
 ## 2026-12-03 — Each dungeon's line shows the walk the run charges for it
 
 **Affects:** `game/Source/Cataclysm/Interface/CataclysmEmpireMapLayout.cpp` and `.h` (`WalkDaysShown` and
