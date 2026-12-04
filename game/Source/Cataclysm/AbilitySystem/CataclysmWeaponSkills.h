@@ -328,6 +328,13 @@ public:
 	static ECataclysmAbilitySlot SlotFromName(const FString& SlotName);
 
 	/**
+	 * The skill of the table's row `RowName`, in the slot the row names, as a weapon's grant reads it: false, with
+	 * `Out` untouched, when the table is missing or holds no such designed row. For a save's load, which rebuilds a
+	 * standing trap's row from the row's name (`FCataclysmSaveApply::MinionInto`, 2026-12-04).
+	 */
+	static bool SkillOfRow(const UDataTable* Table, FName RowName, FCataclysmWeaponSkill& Out);
+
+	/**
 	 * The ability class that runs a shape.
 	 *
 	 * THE ONE PLACE A SHAPE BECOMES CODE. Everything else about a skill travels
