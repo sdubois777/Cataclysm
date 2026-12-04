@@ -291,13 +291,13 @@ int32 UCataclysmDropRoll::RarityTierFor(int32 DifficultyTier, ECataclysmDungeonS
 {
 	// THE NEXT TIER'S CHANCES ON A COW LEVEL, AND THE LAST TIER'S OWN AT THE LAST. The owner's ruling of 2026-12-04.
 	const int32 Tier = FMath::Clamp(DifficultyTier, 1, DifficultyTiers);
-	return Tier; // TESTS FIRST: the rule answers as before until the next commit.
+	return SubType == ECataclysmDungeonSubType::CowLevel ? FMath::Min(Tier + 1, DifficultyTiers) : Tier;
 }
 
 int32 UCataclysmDropRoll::GearRollsFor(ECataclysmDungeonSubType SubType)
 {
 	// TWICE THE GEAR ON A COW LEVEL, at every tier. The owner's choice of 2026-12-04.
-	return 1; // TESTS FIRST: the rule answers as before until the next commit.
+	return SubType == ECataclysmDungeonSubType::CowLevel ? CowLevelGearRolls : 1;
 }
 
 float UCataclysmDropRoll::PenaltyAboveTheTier(ECataclysmRarity Rarity,
