@@ -4393,6 +4393,21 @@ float UCataclysmSkillTemplate::ScaledProjectileSpeed() const
 		* FMath::Max(0.1f, 1.0f + OwnersIncreasesFor(*this, ProjectileSpeedStat));
 }
 
+const TCHAR* UCataclysmSkillTemplate::PullTowardAimMetresStat = TEXT("pull_toward_aim_metres");
+
+float UCataclysmSkillTemplate::PullTowardAimCm() const
+{
+	// `GetCurrentActorInfo`, for the reason `OwnersIncreasesFor` gives. ASKED WITH THE SKILL'S TAGS, as
+	// `UCataclysmProjectileSkill::BouncesWithRows` asks `projectile_bounces`, so a row scoped to one skill's weapon,
+	// damage type and slot reaches that skill alone. NEVER BELOW NOUGHT: no row can turn the pull into a push.
+	const FGameplayAbilityActorInfo* Info = GetCurrentActorInfo();
+	const UCataclysmAbilitySystemComponent* Mine = Info
+		? Cast<UCataclysmAbilitySystemComponent>(Info->AbilitySystemComponent.Get())
+		: nullptr;
+	const float Metres = Mine ? Mine->StatForSkill(FName(PullTowardAimMetresStat), SkillTags, 0.0f) : 0.0f;
+	return FMath::Max(0.0f, Metres) * 100.0f;
+}
+
 float UCataclysmSkillTemplate::MeleeReachBonusCm() const
 {
 	if (Shape() != ECataclysmSkillShape::Strike)
