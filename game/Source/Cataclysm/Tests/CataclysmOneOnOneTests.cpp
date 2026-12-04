@@ -21,6 +21,7 @@
 #include "Character/CataclysmEnemyModifiers.h"
 #include "Character/CataclysmOneOnOneArena.h"
 #include "Character/CataclysmPlayerCharacter.h"
+#include "Components/InstancedStaticMeshComponent.h"
 #include "Engine/World.h"
 #include "GameFramework/CharacterMovementComponent.h"
 #include "GameFramework/PlayerController.h"
