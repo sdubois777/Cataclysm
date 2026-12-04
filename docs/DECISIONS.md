@@ -2,6 +2,112 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-03 — War's Battlefield Tactics row is replaced by Siege Lines: barricades on every line between a floor's sections, each with a one-cell gap, and a group of the floor's creatures just beyond each gap
+
+**Affects:** `docs/All_Things_Cataclysm.xlsx`, the Dungeon Modifiers sheet, the War row that was Battlefield Tactics
+(its Modifier Name and Description), and `game/Data/DungeonModifiers.csv` generated from it;
+`tools/reapply_siege_lines_workbook.py` (new), which writes those two cells into a fresh copy of the workbook, and
+`tools/tests/test_reapply_siege_lines_workbook.py` (new); `game/Source/Cataclysm/Dungeon/CataclysmDungeonModifierEffects.h`
+and `.cpp` (`SiegeLinesKey`, `SiegeLinesMostCellsBeyondAGap`, `SiegeLinesFor`, `SiegeLinesFarSideOf`,
+`SiegeLinesHoldTheGaps`; the row is Built); `game/Source/Cataclysm/Dungeon/CataclysmDungeonGameMode.h` and `.cpp`
+(`RaiseTheSiegeLines`, the barricades' cells left out of every section barrier, the groups moved in `PopulateFloor`, the
+floor panel's line); `game/Source/Cataclysm/Tests/CataclysmDungeonModifierEffectsTests.cpp` (six new tests);
+`tools/tests/test_dungeon_modifier_rules_are_the_rows.py` (three new tests); `sim/cataclysm_sim/modifiers.py` (the
+row's name); `game/Source/Cataclysm/Tests/CataclysmSaveLoadTests.cpp` (one new test); `game/README.md`; this file.
+
+**THE OWNER'S CHOICE, 2026-12-03.** Battlefield Tactics said "Enemies may employ formations, flanking maneuvers, or
+defensive barriers that require players to adapt their approach." Nothing in the game could do that: the enemy
+controller has no formation or flanking state, every creature walks straight at its target, and no creature places a
+barrier. Asked "Replace or remove?" and, if replace, which of three candidates, the owner chose the option labelled
+**"Siege Lines (Recommended)"**, whose text was "Barricades cut each floor; every line has one gap, and enemies hold
+the gaps." That text is now the row's Description word for word, and the option's name is now its Modifier Name. The
+row keeps its danger of 10, so the War column keeps fifteen rows and a danger total of 135, and no simulation figure
+moves: `sim/cataclysm_sim/modifiers.py` changes the name only.
+
+**THE ROW'S KEY CHANGES, `War_Battlefield_Tactics` TO `War_Siege_Lines`: THE COORDINATING SESSION'S RULING,
+2026-12-03.** The registration said the row keeps its key. It cannot while its name changes:
+`tools/generate_datatables.py` builds every Dungeon Modifiers key from the Cataclysm and the Modifier Name, and the
+workbook has no key column. Found while writing the workbook script. The coordinating session ruled that the key is
+the one the generator's own rule builds, with no exception added, because the key is derived from the name and the
+owner chose the name; the registration's "keeps its key" was withdrawn.
+
+A save made before this change can hold the old key on a dungeon. No save version bump, by the same ruling: the game
+finds no row for that key, so it does nothing, which is what Battlefield Tactics did.
+`Cataclysm.SaveLoad.ADungeonWhoseSavedModifiersNameARowNoLongerInTheTableLoadsAndItsFloorRuns` saves a dungeon carrying
+`War_Battlefield_Tactics` and the Starvation Curse, loads it into a fresh world, and holds that the floor comes back
+carrying the old key, raises no Siege Lines pillar and has no panel line for it, that the Starvation Curse's stacks come
+back as saved, and that the floor runs and the next floor is reached.
+
+THE SWEEP for the old name and key outside `game/Data`, ruled with it: `game/README.md`'s count of built modifiers
+(120 of 123 built, two a name and a number, to 121 and one) and its list of the rows not built. Nothing in
+`docs/Cataclysm_GDD_v2.md`, the other files of `docs/` but this one, `sim/` beyond the name in
+`sim/cataclysm_sim/modifiers.py`, `tools/`, or the workbook's other sheets names it. Past entries of this file keep
+the name they were written with.
+
+| | Before | After |
+|---|---|---|
+| The row | Battlefield Tactics, `War_Battlefield_Tactics`, Not built | Siege Lines, `War_Siege_Lines`, Built |
+| A floor carrying it | nothing | made in the Halls layout and divided into sections, as Lightforged Walls' floors are |
+| Each line of cells a boundary between sections is made of | nothing | its middle cell is a gap; every other cell holds a pillar in War's colour for the whole floor |
+| The floor's creatures | where the populator put them | the same, but none on a gap, and one group moved to just beyond each gap |
+| The floor panel | "does nothing" | "siege lines: N barricades, each with one gap", or "siege lines: none on this floor" |
+
+**WHAT IT IS BUILT ON.** Lightforged Walls' sections (`FCataclysmFloorGenerator::FindSections`, ruled 2026-10-08): a
+Halls floor divided into two or three sections, the entrance in section 0, by boundaries each made of one or more lines
+of cells (`FCataclysmFloorSections::BoundaryLines`). Measured on 200 Halls floors when sections were built: 178 in three
+sections, 18 in two, 4 in none. A barricade's pillars are the same one-cell obstacles a Lightforged Walls barrier
+places (`BlockCellsWithPillars`), which block movement and shots. Before any is raised, `CataclysmFloorCanBlock` is asked
+whether closing every barricaded cell together would cut off any walkable cell from the entrance or close a shortcut's
+gate; if it would, none is raised and the floor's log says why. Once raised, its gaps and its barricaded cells are
+cells the floor holds (`CellsTheFloorHolds`), so no obstacle another rule raises later is placed in a gap.
+
+**JUDGEMENTS BY THE WRITING SESSION, accepted as labelled by the coordinating session on 2026-12-03:**
+- the gap is one cell, the line's middle (of an even count, the first of the two middle cells, its cells taken in order
+  by X and then Y): 4 m wide, `FCataclysmFloorGenerator::CellSizeCm`;
+- the moved group's middle stands no more than `SiegeLinesMostCellsBeyondAGap` = 2 cells beyond its gap: two steps
+  straight on from the gap into the far side, or one where two is not on the far side, or the nearest free far-side
+  cell when those are taken;
+- on a floor carrying Lightforged Walls too, its barriers close only the gaps and open them as they open a barrier; the
+  barricades stay. One pillar stands on each cell, never two.
+
+**THE COORDINATING SESSION'S RULING ON "HOLD THE GAPS", 2026-12-03.** A gap's FAR SIDE is the side of the boundary
+farther along the path from the entrance: the side the player reaches after crossing the gap. In code it is the
+highest-numbered section among the gap's four neighbours (`SiegeLinesFarSideOf`), since the sections lie in a row from
+the entrance's. One group holds each gap and each group is used once: for each gap in turn, the unused group whose
+middle is nearest the gap in a straight line, among the groups whose middles are on its far side, the lower number on
+a tie. A gap with no unused group on its far side is held by none.
+
+**JUDGEMENTS BY THE WRITING SESSION, NOT YET SEEN BY THE OWNER:**
+- Siege Lines does nothing on a floor carrying Shadowy Enemies. Sections are refused there for Lightforged Walls'
+  reason (a creature that takes no damage unless lit could hold a barrier shut), in one condition shared by every row
+  that needs sections (`FloorGetsSections`). Siege Lines' barricades wait on no creature, so the refusal is not needed
+  for it; it was kept so the condition stays in one place.
+- A barricade stands even when every creature is slain, and the stairs are not sealed by this row.
+
+**IT DOES NOTHING** on a Horde floor (no sections), on a floor carrying Shadowy Enemies, on the Halls floors where the
+search finds no sections, and on a floor whose barricades would cut off a walkable cell. The panel says "none on this
+floor" there.
+
+**THE GENRE**, fetched 2026-12-03 and fetched again the same day before this entry. The genre has no formation movement
+to copy. Its nearest shape is a wall that hems the player in:
+- Diablo IV, maxroll.gg/d4/resources/elites-affixes, read on the page: the Waller affix "Walls in U shape to hinder
+  player movement", lasting 7 seconds with a 12-second cooldown; part of the wall is breakable, and the walls block
+  player projectiles.
+- Diablo III, maxroll.gg/d3/resources/elite-affixes, read on the page: Waller lasts 6 seconds; a champion pack
+  ("Blues") summons one wall and a rare ("Yellows") three walls in a rectangle with one exit. The page gives no
+  cooldown figure.
+
+**WHAT THE RESEARCH SETTLES AND WHAT IT DOES NOT.** It settles that walls which channel the player through one opening
+are a shape the genre uses, from Diablo III's three walls with one exit. It does not settle walls that stand for a
+whole floor rather than seconds, nor the gap's width, nor how far beyond it the creatures wait: those are this game's
+judgements, labelled above.
+
+**THE WORKBOOK.** The two cells go in through `tools/reapply_siege_lines_workbook.py`, so a branch that lands after
+another can take the other's workbook whole and re-run it. It refuses unless the row holds exactly both values before
+the edit or both after it, and verifies that no other cell changed.
+
+---
+
 ## 2026-12-03 — Kills by the player's minions, traps and gadgets count for Blood Gates and for the nine other floor rules that count the player's kills
 
 **Affects:** `game/Source/Cataclysm/AbilitySystem/CataclysmTeams.h` and `.cpp` (new `UCataclysmTeams::IsOwnedBy`);

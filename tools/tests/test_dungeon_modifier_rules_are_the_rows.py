@@ -5372,3 +5372,43 @@ def test_the_necrotic_fog_goes_with_the_floor_with_or_without_a_player():
     assert destroyed < asks_for_a_player, (
         "ApplyFloorRulesToPlayer destroys Necrotic Ground's fog only once a player stands; it "
         "must go with or without one, beside the rules' zones. Issue #3026.")
+
+
+def test_siege_lines_states_no_number_of_its_own():
+    """Its gap's width and how far beyond it a group stands are judgements: its row states no number.
+
+    2026-12-03, the owner's choice of the option labelled "Siege Lines (Recommended)". IF THE ROW EVER STATES ONE,
+    this fails, so `SiegeLinesMostCellsBeyondAGap` and the one-cell gap are checked against it and
+    `docs/DECISIONS.md` stops calling them judgements.
+    """
+    words = flat(rows()["War_Siege_Lines"]["Description"])
+
+    assert "%" not in words, words
+    assert not [c for c in words if c.isdigit()], (
+        "The Siege Lines row now states a number. Check SiegeLinesMostCellsBeyondAGap and the "
+        "one-cell gap in SiegeLinesFor against it and update docs/DECISIONS.md.")
+
+
+def test_siege_lines_is_the_owners_option_word_for_word_under_the_key_the_game_names():
+    """The row is the option the owner chose, under the key built from its name, which the rule looks for."""
+    row = rows()["War_Siege_Lines"]
+    assert row["CataclysmType"] == "War"
+    assert row["ModifierName"] == "Siege Lines"
+    assert row["Description"] == "Barricades cut each floor; every line has one gap, and enemies hold the gaps."
+    assert row["Weight"] == "10.0", "the owner's choice keeps the danger Battlefield Tactics had"
+    assert "War_Battlefield_Tactics" not in rows(), "the row it replaced is gone, not kept beside it"
+
+    source = EFFECTS_SOURCE.read_text(encoding="utf-8")
+    assert 'UCataclysmDungeonModifierEffects::SiegeLinesKey = TEXT("War_Siege_Lines");' in source
+
+
+def test_siege_lines_judgements_are_still_the_ones_accepted():
+    """One gap a line, its middle cell, and a group no more than two cells beyond it. Accepted 2026-12-03.
+
+    Each is a judgement by the writing session that the coordinating session accepted as labelled; a change to any
+    of them is a change of design and goes in `docs/DECISIONS.md` first.
+    """
+    assert whole_number("SiegeLinesMostCellsBeyondAGap") == 2
+    source = EFFECTS_SOURCE.read_text(encoding="utf-8")
+    rule = flat(body_of(source, "int32 UCataclysmDungeonModifierEffects::SiegeLinesFor("))
+    assert "OutGaps.AddUnique(Line[(Line.Num() - 1) / 2]);" in rule, rule

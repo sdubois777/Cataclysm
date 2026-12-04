@@ -159,7 +159,7 @@ MODIFIERS: dict[str, list[tuple[str, float]]] = {
     'War': [
         ('Supply Lines', 20),
         ('Battlefield Relics', 10),
-        ('Battlefield Tactics', 10),
+        ('Siege Lines', 10),
         ('Blood Debt', 10),
         ('Blood-Forged Champions', 10),
         ('Field Medic', 10),

@@ -6,6 +6,7 @@
 #include "Dungeon/CataclysmEnemyScore.h"
 #include "Dungeon/CataclysmFloorBrief.h"
 #include "Dungeon/CataclysmFloorGenerator.h"
+#include "Dungeon/CataclysmFloorPopulation.h"
 #include "Items/CataclysmEquipmentComponent.h"
 #include "AbilitySystem/CataclysmGameplayAbility.h"
 #include "AbilitySystem/CataclysmPotions.h"
@@ -129,6 +130,7 @@ const TCHAR* UCataclysmDungeonModifierEffects::BloodGatesKey =
 const TCHAR* UCataclysmDungeonModifierEffects::InfernalSealsKey = TEXT("Demonic_Infernal_Seals");
 const TCHAR* UCataclysmDungeonModifierEffects::SanctionedPassageKey = TEXT("Celestial_Sanctioned_Passage");
 const TCHAR* UCataclysmDungeonModifierEffects::LightforgedWallsKey = TEXT("Celestial_Lightforged_Walls");
+const TCHAR* UCataclysmDungeonModifierEffects::SiegeLinesKey = TEXT("War_Siege_Lines");
 const TCHAR* UCataclysmDungeonModifierEffects::AngelicWardensKey = TEXT("Celestial_Angelic_Wardens");
 const TCHAR* UCataclysmDungeonModifierEffects::ThoseInTheDarkKey = TEXT("Void_Those_in_the_Dark");
 const TCHAR* UCataclysmDungeonModifierEffects::FragmentedRealityKey = TEXT("Chaos_Fragmented_Reality");
@@ -890,6 +892,9 @@ ECataclysmModifierBuilt UCataclysmDungeonModifierEffects::BuiltStateOf(FName Row
 		// section but the last until the creatures the floor placed in it are slain, and the stairs seal the last.
 		// Elsewhere it is the sealed stairs alone; see the key. Issues #1820 and #41.
 		|| RowKey == FName(LightforgedWallsKey)
+		// SIEGE LINES, BUILT 2026-12-03 IN THE PLACE OF BATTLEFIELD TACTICS, whose key it keeps: a barricade with one gap
+		// on every line between a floor's sections, and a group of the floor's creatures beyond each gap. See the key.
+		|| RowKey == FName(SiegeLinesKey)
 		// ANGELIC WARDENS, BUILT 2026-10-08 ON THE OWNER'S READING OF WHAT WAKES A STATUE: the player coming near, or
 		// using a skill near it. "Trigger certain traps" is not built, the game having no trap a player triggers; see
 		// the key. Issues #1820 and #41.
@@ -1110,6 +1115,7 @@ TArray<FName> UCataclysmDungeonModifierEffects::KeysWithARule()
 		FName(InfernalSealsKey),
 		FName(SanctionedPassageKey),
 		FName(LightforgedWallsKey),
+		FName(SiegeLinesKey),
 		FName(AngelicWardensKey),
 		FName(HeavensQuakeKey),
 		FName(CryptquakeKey),
@@ -3127,6 +3133,174 @@ bool UCataclysmDungeonModifierEffects::AntiMagicZoneIsDue(float SecondsSinceLast
 float UCataclysmDungeonModifierEffects::SpellsLockedWhile(bool bInsideAZone)
 {
 	return bInsideAZone ? AntiMagicZonesLockValue : 0.0f;
+}
+
+// ---------------------------------------------------------------------------
+// Siege Lines: a barricade on every line of every boundary between a floor's sections, each with one gap, and a group
+// of the floor's creatures just beyond each gap. 2026-12-03. See `SiegeLinesKey`.
+// ---------------------------------------------------------------------------
+
+int32 UCataclysmDungeonModifierEffects::SiegeLinesFor(const FCataclysmFloorSections& Sections,
+													  TArray<FIntPoint>& OutBarricaded, TArray<FIntPoint>& OutGaps)
+{
+	OutBarricaded.Reset();
+	OutGaps.Reset();
+
+	// EACH LINE ONCE, its cells in order along it. Two boundaries may share a line (`OpenTheSectionBarrier`'s rule
+	// about a shared cell), and a shared line is one barricade with one gap.
+	TArray<TArray<FIntPoint>> Lines;
+	for (const TArray<TArray<FIntPoint>>& Boundary : Sections.BoundaryLines)
+	{
+		for (const TArray<FIntPoint>& Line : Boundary)
+		{
+			TArray<FIntPoint> Ordered = Line;
+			Ordered.Sort([](const FIntPoint& A, const FIntPoint& B)
+			{
+				return A.X != B.X ? A.X < B.X : A.Y < B.Y;
+			});
+			if (!Ordered.IsEmpty() && !Lines.Contains(Ordered))
+			{
+				Lines.Add(Ordered);
+			}
+		}
+	}
+
+	// THE MIDDLE CELL IS THE GAP: of an even count, the first of the two middle cells.
+	for (const TArray<FIntPoint>& Line : Lines)
+	{
+		OutGaps.AddUnique(Line[(Line.Num() - 1) / 2]);
+	}
+
+	// AND EVERY OTHER CELL IS BARRICADED, but never a cell that is some line's gap: two lines may cross.
+	for (const TArray<FIntPoint>& Line : Lines)
+	{
+		for (const FIntPoint& Cell : Line)
+		{
+			if (!OutGaps.Contains(Cell))
+			{
+				OutBarricaded.AddUnique(Cell);
+			}
+		}
+	}
+	return Lines.Num();
+}
+
+int32 UCataclysmDungeonModifierEffects::SiegeLinesFarSideOf(const FCataclysmFloorPlan& Plan,
+															const FCataclysmFloorSections& Sections, FIntPoint Gap)
+{
+	int32 Far = INDEX_NONE;
+	for (const FIntPoint& Step : {FIntPoint(1, 0), FIntPoint(-1, 0), FIntPoint(0, 1), FIntPoint(0, -1)})
+	{
+		Far = FMath::Max(Far, Sections.SectionOf(Plan, Gap + Step));
+	}
+	return Far;
+}
+
+TArray<int32> UCataclysmDungeonModifierEffects::SiegeLinesHoldTheGaps(FCataclysmFloorPopulation& Population,
+																	  const FCataclysmFloorPlan& Plan,
+																	  const FCataclysmFloorSections& Sections,
+																	  const TArray<FIntPoint>& Gaps)
+{
+	TArray<int32> Moved;
+	TSet<int32> Used;
+	for (const FIntPoint& Gap : Gaps)
+	{
+		const int32 Far = SiegeLinesFarSideOf(Plan, Sections, Gap);
+
+		// THE NEAREST UNUSED GROUP WHOSE MIDDLE IS ON THE FAR SIDE, in a straight line; the lower number on a tie.
+		int32 Chosen = INDEX_NONE;
+		int64 Nearest = TNumericLimits<int64>::Max();
+		for (int32 Pack = 0; Far != INDEX_NONE && Pack < Population.PackSites.Num(); ++Pack)
+		{
+			const FIntPoint Site = Population.PackSites[Pack];
+			const int64 Distance = static_cast<int64>(FMath::Square(Site.X - Gap.X)) + FMath::Square(Site.Y - Gap.Y);
+			if (!Used.Contains(Pack) && Sections.SectionOf(Plan, Site) == Far && Distance < Nearest)
+			{
+				Chosen = Pack;
+				Nearest = Distance;
+			}
+		}
+		Moved.Add(Chosen);
+		if (Chosen == INDEX_NONE)
+		{
+			continue;
+		}
+		Used.Add(Chosen);
+
+		// THE CELL STRAIGHT ON FROM THE GAP, `SiegeLinesMostCellsBeyondAGap` STEPS INTO THE FAR SIDE, or failing that one
+		// step; the step is toward the far-side neighbour.
+		FIntPoint Ahead = FIntPoint(0, 0);
+		for (const FIntPoint& Step : {FIntPoint(1, 0), FIntPoint(-1, 0), FIntPoint(0, 1), FIntPoint(0, -1)})
+		{
+			if (Sections.SectionOf(Plan, Gap + Step) == Far)
+			{
+				Ahead = Step;
+				break;
+			}
+		}
+
+		// THE CELLS ANOTHER CREATURE HOLDS, which this group's members do not take.
+		TSet<FIntPoint> Held;
+		for (const FCataclysmEnemyPlacement& Placement : Population.Enemies)
+		{
+			if (Placement.Pack != Chosen)
+			{
+				Held.Add(Placement.Cell);
+			}
+		}
+
+		// FAR-SIDE CELLS, NEAREST THE ANCHOR FIRST, by a breadth-first walk over the far side from the anchor. The
+		// anchor is the far-side cell straight on from the gap, two steps or else one.
+		FIntPoint Anchor = Gap + Ahead;
+		const FIntPoint TwoOn = Gap + Ahead * SiegeLinesMostCellsBeyondAGap;
+		if (Sections.SectionOf(Plan, TwoOn) == Far)
+		{
+			Anchor = TwoOn;
+		}
+		TArray<FIntPoint> Order;
+		TSet<FIntPoint> Seen;
+		Order.Add(Anchor);
+		Seen.Add(Anchor);
+		for (int32 Next = 0; Next < Order.Num(); ++Next)
+		{
+			for (const FIntPoint& Step : {FIntPoint(1, 0), FIntPoint(-1, 0), FIntPoint(0, 1), FIntPoint(0, -1)})
+			{
+				const FIntPoint Cell = Order[Next] + Step;
+				if (!Seen.Contains(Cell) && Sections.SectionOf(Plan, Cell) == Far && Plan.IsFloor(Cell))
+				{
+					Seen.Add(Cell);
+					Order.Add(Cell);
+				}
+			}
+		}
+
+		// THE MIDDLE FIRST, ON THE ANCHOR, as the populator puts a group's first creature on its middle; then the rest on
+		// the nearest cells free. A member with no cell left keeps the one it had.
+		int32 Taken = 0;
+		bool bMiddlePlaced = false;
+		for (FCataclysmEnemyPlacement& Placement : Population.Enemies)
+		{
+			if (Placement.Pack != Chosen)
+			{
+				continue;
+			}
+			while (Taken < Order.Num() && Held.Contains(Order[Taken]))
+			{
+				++Taken;
+			}
+			if (Taken < Order.Num())
+			{
+				Placement.Cell = Order[Taken++];
+			}
+			// THE GROUP'S MIDDLE IS WHERE ITS FIRST CREATURE NOW STANDS, as the populator keeps it.
+			if (!bMiddlePlaced)
+			{
+				Population.PackSites[Chosen] = Placement.Cell;
+				bMiddlePlaced = true;
+			}
+		}
+	}
+	return Moved;
 }
 
 int32 UCataclysmDungeonModifierEffects::FragmentedRealitySectionFor(int32 SectionCount, int32 FloorSeed)
