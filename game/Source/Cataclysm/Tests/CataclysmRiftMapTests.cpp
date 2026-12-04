@@ -96,7 +96,7 @@ bool FCataclysmRiftMapLineTest::RunTest(const FString& Parameters)
 
 	const auto Expected = [Run](int32 Sends)
 	{
-		return FString::Printf(TEXT("Infernal Rift of 4 floors, %.0f days left, sends a dungeon in %d day%s"),
+		return FString::Printf(TEXT("Infernal Rift of 4 floors, walk 4 days, %.0f days left, sends a dungeon in %d day%s"),
 							   Run->Clock->DaysUntilResolveFor(1), Sends, Sends == 1 ? TEXT("") : TEXT("s"));
 	};
 

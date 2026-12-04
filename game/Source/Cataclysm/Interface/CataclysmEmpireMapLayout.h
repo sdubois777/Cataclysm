@@ -316,14 +316,31 @@ public:
 	static int32 QuestDungeonsStanding(const UCataclysmEmpireRun* Run);
 
 	/**
-	 * One dungeon's words in a city's detail on the empire map: "Elite Quest dungeon of 22 floors, 7 days left", "Elite
-	 * dungeon of 9 floors, 30 days left", or "dungeon of 12 floors, 9 days left" for a dungeon with no sub-type. Empty
-	 * when the run, its clock or the dungeon cannot be found. Issue #2800, ruled by the coordinating session 2026-11-21:
-	 * the sub-type for every dungeon, in `SubTypeName`'s words, none for `None`; and the kind after it for a Quest
-	 * dungeon only. Moved here from `UCataclysmEmpireMapWidget`'s city detail, for the reason `ProgressLine` gives: a
-	 * headless test cannot read a label.
+	 * One dungeon's words in a city's detail on the empire map: "Elite Quest dungeon of 22 floors, walk 15 days, 7 days
+	 * left", "Elite dungeon of 9 floors, walk 9 days, 30 days left", or "dungeon of 12 floors, walk 12 days, 9 days left"
+	 * for a dungeon with no sub-type. Empty when the run, its clock or the dungeon cannot be found. Issue #2800, ruled by
+	 * the coordinating session 2026-11-21: the sub-type for every dungeon, in `SubTypeName`'s words, none for `None`; and
+	 * the kind after it for a Quest dungeon only. Moved here from `UCataclysmEmpireMapWidget`'s city detail, for the
+	 * reason `ProgressLine` gives: a headless test cannot read a label. THE WALK SINCE 2026-12-03 (`WalkPartFor`), the
+	 * owner's request: the days left are the resolve countdown, which the walk does not change.
 	 */
 	static FString CityDetailDungeonLine(const UCataclysmEmpireRun* Run, int32 DungeonId);
+
+	/**
+	 * A walk's days as the screens show them: "walk 6.8 days", "walk 7 days", "walk 1 day". Rounded to tenths first,
+	 * then a whole number loses its ".0", so 6.96 reads "walk 7 days"; "day" only at exactly one. Ruled by the
+	 * coordinating session on 2026-12-03 for the owner's request to see each dungeon's walk time.
+	 */
+	static FString WalkDaysShown(float Days);
+
+	/**
+	 * `WalkDaysShown` of the days the run charges to walk this dungeon, `UCataclysmEmpireRun::EffectiveWalkDaysFor`:
+	 * after every walk node of the empire upgrade tree and every city upgrade. Empty with no run or no such dungeon.
+	 * The owner, 2026-12-03, after buying Pacing and Fleet Footed and seeing nothing change: "i'm lowering the amount
+	 * of time it takes to run those 17 floors, and we don't show the time right now. Go ahead and add that line to the
+	 * dungeons then." Every screen that lists a dungeon before it is walked uses it.
+	 */
+	static FString WalkPartFor(const UCataclysmEmpireRun* Run, int32 DungeonId);
 
 	/** A score as the screens show it: "2,009". Issue #2824. */
 	static FString ScoreText(int32 Score);

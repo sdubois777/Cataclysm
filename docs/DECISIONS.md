@@ -132,6 +132,82 @@ registration above is unchanged; the test layout was corrected to match it.
 
 ---
 
+## 2026-12-03 — Each dungeon's line shows the walk the run charges for it
+
+**Affects:** `game/Source/Cataclysm/Interface/CataclysmEmpireMapLayout.cpp` and `.h` (`WalkDaysShown` and
+`WalkPartFor` new; `CityDetailDungeonLine` and `CataclysmDungeonBrief` name the walk);
+`game/Source/Cataclysm/Interface/CataclysmCityScreenLayout.cpp` and `.h` (`DungeonLinesFor` names the walk);
+`game/Source/Cataclysm/Player/CataclysmPlayLoopLog.cpp` and `.h` (the standing line names the walk);
+`game/Source/Cataclysm/Interface/CataclysmEmpireMapWidget.cpp` (a comment); four new tests in
+`CataclysmEmpireScreenTests.cpp` and `CataclysmCityScreenTests.cpp`; the exact strings of eight existing tests, one
+each in `CataclysmEmpireScreenTests.cpp`, `CataclysmRiftMapTests.cpp`, `CataclysmBossOnTheMapTests.cpp` and
+`CataclysmPlayLoopTests.cpp` and four in `CataclysmCityScreenTests.cpp`; this file.
+
+### The owner's words
+
+On 2026-12-03 the project owner, buying the empire upgrade tree's walk nodes, wrote, verbatim:
+
+> "OH I see, i'm lowering the amount of time it takes to run those 17 floors, and we don't show the time right now. Go
+> ahead and add that line to the dungeons then."
+
+Before this change no screen showed what a dungeon costs to walk. The lines showed the floors, which are the depth, and
+the days left, which are the resolve timer. Neither moves when a walk node is bought, because the timer scales with
+depth and never with the walk (CLAUDE.md, "Depth and reward are the same axis. Depth and time are not").
+
+### What a line shows now
+
+The figure is `UCataclysmEmpireRun::EffectiveWalkDaysFor`, the charge the run makes when the dungeon is entered: the
+stored walk (a city upgrade's shorter walk, or one day a floor where none was stored), less the tree's flat days, times
+its share left, halved by Tactical Entry above its floors, never below one day; a Cow Level's walk unreduced.
+
+| Where | Before | Now |
+|---|---|---|
+| Empire map, a city's detail | `dungeon of 22 floors, 7 days left` | `dungeon of 22 floors, walk 15 days, 7 days left` |
+| The same, a Rift | `Infernal Rift of 4 floors, 3 days left, sends a dungeon in 2 days` | `Infernal Rift of 4 floors, walk 4 days, 3 days left, sends ...` |
+| The same, an Abomination lair | `Abomination lair of 12 floors, 9 days left, its Abomination ...` | `... of 12 floors, walk 12 days, 9 days left, ...` |
+| Empire map, the boss's brief | `...: 30 floors, as it rolled. Every ordinary ...` | `...: 30 floors, as it rolled, walk 30 days. Every ordinary ...` |
+| City screen, each dungeon | `22 floors, 9 days until it bites` | `22 floors, walk 22 days, 9 days until it bites` |
+| The play-loop log's standing line | `...: 22 floors, 9 days until it bites, ...` | `...: 22 floors, walk 22 days, 9 days until it bites, ...` |
+
+The boss marker's own label, `Cataclysm boss: 30 floors`, is unchanged; its brief carries the walk.
+
+### The figure's words, ruled by the coordinating session on 2026-12-03
+
+Rounded to tenths first, then shown to one decimal place with ".0" dropped, and "day" singular only at exactly one:
+6.84 reads `walk 6.8 days`, 6.96 reads `walk 7 days`, 1.0 reads `walk 1 day`. Rounding first is what keeps 6.96 from
+reading `7.0`.
+
+The coordinating session also answered three questions the same day: the boss's marker label stays as it was and its
+brief shows the walk (ASK 1); the city screen shows the walk with the same helper (ASK 2); the play-loop log's line gets
+it too, since it copies the city screen's words (ASK 3).
+
+No genre research was needed: this shows a figure the game already charges, and decides no formula.
+
+### Evidence
+
+Measured on 2026-12-03 and 2026-12-04 (UTC), on this desktop.
+
+- **The first narrow run failed one test, from a fault in the test.** At `97de85095`,
+  `Cataclysm.EmpireScreen.EachDungeonLineShowsTheWalkTheRunCharges` failed its two assertions on the boss. The test
+  looked for `, walk 30 days, ` and the boss's brief ends its sentence with the walk: `walk 30 days. Every ordinary
+  dungeon`. The test now chooses a full stop for a Cataclysm dungeon and a comma for every other, by the dungeon's
+  kind.
+- **The first form of that change did not compile** (`978ffd203`, error C7595): Unreal 5.8 checks a `Printf` format
+  string while compiling, and a format chosen by a condition is not a constant. The format is now fixed and the
+  separator is an argument (`0decbdb6d`).
+- **At `0decbdb6d`:** the narrow run printed `81 tests performed, 81 succeeded, 0 failed`, `3 written and deleted, 0
+  left behind`. The whole run printed `6436 tests performed, 6436 succeeded, 0 failed. 67 skipped part of what they
+  check`, `936 written and deleted, 0 left behind`. The whole run's registration was first 6437 / 67 / 937 and was
+  corrected by the coordinating session during the run to 6436 / 67 / 936, from its own derivation error; the run
+  printed the corrected figures.
+- **A guard proof** (`prove_cpp_guard`, prefix `Cataclysm.EmpireScreen.+Cataclysm.CityScreen.`): with
+  `WalkPartFor` reading `Dungeon->WalkDays` in place of `EffectiveWalkDaysFor`, 39 tests performed and the 8
+  registered failed (the three new tests other than the figure's words, and the five whose dungeons are built by hand
+  with no stored walk); restored, 39 of 39 succeeded. PROVED.
+- **Python** at `0decbdb6d`: `10673 passed, 10 skipped`; JUnit 10683 tests, 0 failures, 0 errors.
+
+---
+
 ## 2026-12-03 — An ally Demonic's Infernal Sacrifice eats is never the player's kill: its last blow is emptied first
 
 **Affects:** `game/Source/Cataclysm/Character/CataclysmEnemyModifiers.cpp` (the Infernal Sacrifice section of
