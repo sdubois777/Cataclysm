@@ -60,14 +60,11 @@ public:
 	FName SkillRow;
 
 	/**
-	 * The row a trap this skill placed casts: `RowForALeftTrap` for the blast a move or a volley leaves, else
-	 * `RowForItsTrap`. Public for a save's load, which rebuilds a standing trap's row from the held skill rather than
-	 * saving the whole row (`FCataclysmSaveApply::MinionInto`, 2026-12-04).
+	 * `Row` made the blast a trap it leaves casts, as `RowForALeftTrap` makes this skill's. Static and public so a
+	 * save's load can rebuild a standing left trap's row from the weapon-skills table when the skill that left it is
+	 * not held (`FCataclysmSaveApply::MinionInto`, 2026-12-04). ONE FUNCTION, so the two cannot drift apart.
 	 */
-	FCataclysmWeaponSkill RowForATrapItPlaced(bool bLeftTrap) const
-	{
-		return bLeftTrap ? RowForALeftTrap() : RowForItsTrap();
-	}
+	static FCataclysmWeaponSkill LeftTrapRowFrom(FCataclysmWeaponSkill Row);
 
 	/**
 	 * Where Follow Through's free repeat is aimed: the nearest living enemy in

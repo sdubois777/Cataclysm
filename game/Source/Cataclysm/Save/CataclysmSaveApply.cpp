@@ -543,14 +543,18 @@ ACataclysmMinion* FCataclysmSaveApply::MinionInto(UWorld& World, const FCataclys
 {
 	using namespace CataclysmSaveApplyMinion;
 
-	// A TRAP THAT CASTS ITS SKILL'S OWN ROW NEEDS THAT SKILL HELD: the row is rebuilt from it, as the placing built it.
-	UCataclysmSkillTemplate* OwnRowSkill =
-		Saved.bSkillTrapCastsItsOwnRow ? HeldSkillOfRow(Player, Saved.SkillTrapOwnRow) : nullptr;
-	if (Saved.bSkillTrapCastsItsOwnRow && !OwnRowSkill)
+	// A TRAP THAT CASTS ITS SKILL'S OWN ROW HAS THAT ROW REBUILT FROM THE WEAPON-SKILLS TABLE by its saved name, so it
+	// comes back whether or not the skill is still held. A granted skill holds its row's figures unchanged
+	// (`UCataclysmWeaponSkills::StampOnto`), so the table's row is the one the placing used. Only a name the table no
+	// longer holds leaves it out, logged: a build that renamed or removed the row.
+	FCataclysmWeaponSkill OwnRow;
+	const bool bOwnRowFound = Saved.bSkillTrapCastsItsOwnRow
+		&& UCataclysmWeaponSkills::SkillOfRow(UCataclysmWeaponSkills::LoadGeneratedTable(), Saved.SkillTrapOwnRow, OwnRow);
+	if (Saved.bSkillTrapCastsItsOwnRow && !bOwnRowFound)
 	{
-		UE_LOG(LogCataclysm, Log,
-			   TEXT("Cataclysm.LoadCharacter: a trap casting '%s' was not put back, because the character no longer "
-					"holds that skill and its row cannot be rebuilt."),
+		UE_LOG(LogCataclysm, Warning,
+			   TEXT("Cataclysm.LoadCharacter: a trap casting '%s' was not put back, because the weapon-skills table "
+					"holds no such row."),
 			   *Saved.SkillTrapOwnRow.ToString());
 		return nullptr;
 	}
@@ -585,10 +589,12 @@ ACataclysmMinion* FCataclysmSaveApply::MinionInto(UWorld& World, const FCataclys
 
 	Minion->bSkillTrapUnreserved = Saved.bSkillTrapUnreserved;
 	Minion->bSkillTrapCastsItsOwnRow = Saved.bSkillTrapCastsItsOwnRow;
-	if (OwnRowSkill)
+	if (bOwnRowFound)
 	{
-		// AS `ACataclysmMinion::PlaceRowTrap` HOLDS IT: the slot it was made for, and never a trap again.
-		Minion->SkillTrapOwnRow = OwnRowSkill->RowForATrapItPlaced(Saved.bSkillTrapOwnRowIsALeftTrap);
+		// AS `ACataclysmMinion::PlaceRowTrap` HOLDS IT: the blast a move or a volley leaves made as its skill makes
+		// it, the slot it was made for, and never a trap again.
+		Minion->SkillTrapOwnRow =
+			Saved.bSkillTrapOwnRowIsALeftTrap ? UCataclysmSkillTemplate::LeftTrapRowFrom(OwnRow) : OwnRow;
 		Minion->SkillTrapOwnRow.Slot = Saved.SkillTrapSlot;
 		Minion->SkillTrapOwnRow.Params.bPlacesTrap = false;
 		Minion->bSkillTrapOwnRowIsALeftTrap = Saved.bSkillTrapOwnRowIsALeftTrap;

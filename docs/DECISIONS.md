@@ -8,8 +8,8 @@ Decisions made outside the Google Drive documents, newest first.
 `FCataclysmSavedFloor::Minions`); `CataclysmSaveGather.cpp` and `.h` (`MinionFrom`, `IsAMinionTheSaveKeeps`, and the
 floor's minions written); `CataclysmSaveApply.cpp` and `.h` (`MinionInto`); `CataclysmSaveLoad.cpp` and `.h` (minions
 put back with the thralls, and `FCataclysmLoadReport::MinionsRestored`); `game/Source/Cataclysm/AbilitySystem/
-CataclysmMinion.cpp` and `.h` (`bSkillTrapOwnRowIsALeftTrap`); `CataclysmSkillTemplate.h` (`RowForATrapItPlaced`);
-`game/Source/Cataclysm/Tests/CataclysmSaveLoadTests.cpp` (five new tests); `docs/Save_System_Design.md`; this file.
+CataclysmMinion.cpp` and `.h` (`bSkillTrapOwnRowIsALeftTrap`); `CataclysmSkillTemplate.cpp` and `.h` (`LeftTrapRowFrom`); `CataclysmWeaponSkills.cpp` and `.h` (`SkillOfRow`);
+`game/Source/Cataclysm/Tests/CataclysmSaveLoadTests.cpp` (six new tests); `docs/Save_System_Design.md`; this file.
 
 ### Ruled by the owner, 2026-12-04
 
@@ -44,15 +44,22 @@ imp and trap, and the Fervour they held came back unreserved. The owner reported
 
 ### Found in the code while building it
 
-- **A trap that casts its skill's own row** (a trap skill's trap, or the blast a move or a volley leaves) is rebuilt
-  from the held skill, as its placing built it. With that skill no longer held there is no row for it to cast, so it is
-  not put back and holds nothing; the load logs it. The one exception to the rule above.
+- **A trap that casts its skill's own row** (a trap skill's trap, or the blast a move or a volley leaves) holds a whole
+  skill row, which is not a saved struct. The record keeps the row's name, and the load rebuilds the row from the
+  weapon-skills table (`UCataclysmWeaponSkills::SkillOfRow`), making a left trap's blast with the same function the
+  skill uses (`UCataclysmSkillTemplate::LeftTrapRowFrom`). A granted skill holds its row's figures unchanged
+  (`UCataclysmWeaponSkills::StampOnto`), so the table's row is the one the placing used, and the trap comes back
+  whether or not the skill is still held. Only a row name the table no longer holds, after a build renamed or removed
+  it, leaves the trap out; the load logs it. Asked by the coordinating session in place of an earlier draft that
+  rebuilt the row from the held skill and left the trap out when the skill was not held.
 - **Every way a minion is made names a player as its summoner**, so the record stores no owner and the load names the
   loading player. No route was found where an enemy is the summoner of an `ACataclysmMinion`; the Gatekeeper's imps are
   enemy characters.
 
 No genre research: the owner's ruling settles the behaviour, and the record follows the thrall's, which this game
 already restores.
+
+---
 
 ## 2026-12-04 — Blood for Blood's blow and Spreading Thorns' burst are returned blows, and Blood for Blood never answers a blow that cannot be retaliated against
 

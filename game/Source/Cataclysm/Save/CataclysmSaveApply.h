@@ -191,8 +191,8 @@ public:
 	 * `SummonedBy`, a deployable skill's `Deployed`. One whose skill is not held comes back all the same and is linked
 	 * to no skill (ruled by the coordinating session, 2026-12-04), as a risen imp is.
 	 *
-	 * EXCEPT A TRAP THAT CASTS ITS SKILL'S OWN ROW, which is rebuilt from the held skill: with the skill gone there is no
-	 * row for it to cast, so it is not put back and holds nothing. Logged.
+	 * A TRAP THAT CASTS ITS SKILL'S OWN ROW has the row rebuilt from the weapon-skills table by its saved name, held or
+	 * not. Only a name the table no longer holds leaves it out, holding nothing. Logged.
 	 *
 	 * @return the minion put back, or null when it could not be
 	 */

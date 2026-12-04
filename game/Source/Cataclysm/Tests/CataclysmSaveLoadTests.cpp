@@ -12,6 +12,7 @@
 #include "AbilitySystem/CataclysmNecromancerArmy.h"
 #include "AbilitySystem/CataclysmSkillShape.h"
 #include "AbilitySystem/CataclysmSkillTemplates.h"
+#include "AbilitySystem/CataclysmWeaponSkills.h"
 #include "JsonObjectConverter.h"
 #include "AbilitySystem/CataclysmGroundZone.h"
 #include "AbilitySystem/CataclysmRetaliation.h"
@@ -13466,6 +13467,173 @@ bool FCataclysmMinionArmyMarkLoadTest::RunTest(const FString&)
 		TestEqual(TEXT("CONTROL: it came back with the same figures"), ControlLoaded, GuardFigures);
 		TestNotEqual(TEXT("CONTROL: and the mark's health rule then rewrites them"), ControlAfterTheStep, GuardFigures);
 	}
+	return true;
+}
+
+
+namespace CataclysmMinionTrapRowTest
+{
+	/** A trap row's fields a cast reads, as text, so the restored row and a placing's row are compared in one line. */
+	FString TrapRowText(const FCataclysmWeaponSkill& Row)
+	{
+		return FString::Printf(
+			TEXT("%s/%s shape %d slot %d tags %d damage %.1f crit %.1f radius %.1f angle %.1f targets %d trigger %.1f "
+				 "arming %.2f life %.1f each %d ailment %s places %d"),
+			*Row.RowName.ToString(), *Row.Name, static_cast<int32>(Row.Shape), static_cast<int32>(Row.Slot),
+			Row.Tags.Num(), Row.DamagePercent, Row.CritChancePercent, Row.Params.RadiusCm, Row.Params.AngleDegrees,
+			Row.Params.MaxTargets, Row.Params.TrapTriggerRadiusCm, Row.Params.TrapArmingSeconds,
+			Row.Params.TrapLifeSeconds, Row.Params.bTrapStrikesEach ? 1 : 0, *Row.Params.Ailment,
+			Row.Params.bPlacesTrap ? 1 : 0);
+	}
+
+	/** The table's skill of `RowName` among the weapon's, through the weapon's lookup rather than `SkillOfRow`. */
+	bool WeaponsSkillOfRow(const UDataTable* Table, const FString& WeaponType, FName RowName, FCataclysmWeaponSkill& Out)
+	{
+		for (const FCataclysmWeaponSkill& Skill : UCataclysmWeaponSkills::SkillsFor(Table, WeaponType, TEXT("War")))
+		{
+			if (Skill.RowName == RowName)
+			{
+				Out = Skill;
+				return true;
+			}
+		}
+		return false;
+	}
+
+	/** The row a trap holds when the skill of `Skill`, stamped as a grant stamps it, places or leaves one in `Slot`. */
+	FString PlacingsRow(const FCataclysmWeaponSkill& Skill, bool bLeftTrap, ECataclysmAbilitySlot Slot)
+	{
+		const TSubclassOf<UCataclysmGameplayAbility> Class = UCataclysmWeaponSkills::TemplateFor(Skill.Shape);
+		UCataclysmSkillTemplate* Template =
+			Class ? NewObject<UCataclysmSkillTemplate>(GetTransientPackage(), Class.Get()) : nullptr;
+		if (!Template)
+		{
+			return TEXT("-");
+		}
+		UCataclysmWeaponSkills::StampOnto(*Template, Skill);
+		FCataclysmWeaponSkill Row = bLeftTrap ? Template->RowForALeftTrap() : Template->RowForItsTrap();
+		Row.Slot = Slot; // As `ACataclysmMinion::PlaceRowTrap` holds it.
+		Row.Params.bPlacesTrap = false;
+		return TrapRowText(Row);
+	}
+
+	bool HoldsASkillOfRow(const ACataclysmPlayerCharacter& Player, FName Row)
+	{
+		const UAbilitySystemComponent* Abilities = UCataclysmTargeting::AbilitySystemOf(&Player);
+		for (const FGameplayAbilitySpec& Spec : Abilities ? Abilities->GetActivatableAbilities()
+														   : TArray<FGameplayAbilitySpec>())
+		{
+			const UCataclysmSkillTemplate* Skill = Cast<UCataclysmSkillTemplate>(Spec.GetPrimaryInstance());
+			if (Skill && Skill->SkillRow == Row)
+			{
+				return true;
+			}
+		}
+		return false;
+	}
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmMinionTrapRowLoadTest,
+	"Cataclysm.SaveLoad.ATrapCastingItsSkillsRowComesBackWithThatRowWhenTheSkillIsNotHeld",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * `FCataclysmSaveApply::MinionInto` puts back a trap that casts its skill's own row with the player holding NO skill of
+ * that row, rebuilding the row from the weapon-skills table by its saved name: Proximity Mine's trap
+ * (`War_Dagger_Special`, a trap skill's own) and Grapple's trip mine (`War_Crossbow_Movement`, the blast a move leaves).
+ * Each holds the row a placing by that skill, stamped as a grant stamps it, would have given it. CONTROL: a record naming
+ * a row the table does not hold is not put back and holds nothing. Prints "TRAP ROW LOAD".
+ */
+bool FCataclysmMinionTrapRowLoadTest::RunTest(const FString&)
+{
+	using namespace CataclysmSaveLoadTest;
+	using namespace CataclysmMinionSaveTest;
+	using namespace CataclysmMinionTrapRowTest;
+
+	const UDataTable* Table = UCataclysmWeaponSkills::LoadGeneratedTable();
+	const FName MineRow(TEXT("War_Dagger_Special"));
+	const FName GrappleRow(TEXT("War_Crossbow_Movement"));
+	FCataclysmWeaponSkill Mine;
+	FCataclysmWeaponSkill Grapple;
+	if (!TestNotNull(TEXT("set-up: the weapon-skills table"), Table)
+		|| !TestTrue(TEXT("set-up: Proximity Mine's row"), WeaponsSkillOfRow(Table, TEXT("Dagger"), MineRow, Mine))
+		|| !TestTrue(TEXT("set-up: Grapple's row"), WeaponsSkillOfRow(Table, TEXT("Crossbow"), GrappleRow, Grapple))
+		|| !TestTrue(TEXT("set-up: Proximity Mine places a trap"), Mine.Params.bPlacesTrap)
+		|| !TestTrue(TEXT("set-up: Grapple leaves one"), Grapple.Params.LeavesATrap()))
+	{
+		return false;
+	}
+
+	FLoadScene Scene = MakeScene();
+	if (!TestTrue(TEXT("set-up: the world was built"), Scene.IsUsable()))
+	{
+		if (Scene.World)
+		{
+			Scene.World->DestroyWorld(false);
+		}
+		return false;
+	}
+	ON_SCOPE_EXIT { Scene.World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+	RoomForTheMinionsFervour(*Scene.Character);
+	if (!TestFalse(TEXT("set-up: the player holds no skill of Proximity Mine's row"),
+				   HoldsASkillOfRow(*Scene.Character, MineRow))
+		|| !TestFalse(TEXT("set-up: nor of Grapple's"), HoldsASkillOfRow(*Scene.Character, GrappleRow)))
+	{
+		return false;
+	}
+
+	const FVector At = Scene.Character->GetActorLocation();
+	FCataclysmSavedMinion MineSaved;
+	MineSaved.TypeName = FString(ACataclysmMinion::SkillTrapTypeName);
+	MineSaved.Location = At + FVector(300.0f, 0.0f, 0.0f);
+	MineSaved.MaxHealth = 50.0f;
+	MineSaved.Health = 50.0f;
+	MineSaved.LifeSecondsLeft = 20.0f;
+	MineSaved.ReservedFervour = 5.0f;
+	MineSaved.SkillTrapSlot = ECataclysmAbilitySlot::Special;
+	MineSaved.bSkillTrapArmed = true;
+	MineSaved.bSkillTrapCastsItsOwnRow = true;
+	MineSaved.SkillTrapOwnRow = MineRow;
+
+	FCataclysmSavedMinion GrappleSaved = MineSaved;
+	GrappleSaved.Location = At + FVector(0.0f, 300.0f, 0.0f);
+	GrappleSaved.ReservedFervour = 0.0f;
+	GrappleSaved.SkillTrapSlot = ECataclysmAbilitySlot::Movement;
+	GrappleSaved.SkillTrapOwnRow = GrappleRow;
+	GrappleSaved.bSkillTrapOwnRowIsALeftTrap = true;
+
+	FCataclysmSavedMinion Unknown = MineSaved;
+	Unknown.Location = At + FVector(-300.0f, 0.0f, 0.0f);
+	Unknown.ReservedFervour = 4.0f;
+	Unknown.SkillTrapOwnRow = FName(TEXT("Test_Minion_Trap_A_Row_The_Table_Does_Not_Hold"));
+
+	ACataclysmMinion* MineBack = FCataclysmSaveApply::MinionInto(*Scene.World, MineSaved, *Scene.Character);
+	ACataclysmMinion* GrappleBack = FCataclysmSaveApply::MinionInto(*Scene.World, GrappleSaved, *Scene.Character);
+	ACataclysmMinion* UnknownBack = FCataclysmSaveApply::MinionInto(*Scene.World, Unknown, *Scene.Character);
+
+	const FString MineWanted = PlacingsRow(Mine, /*bLeftTrap=*/false, ECataclysmAbilitySlot::Special);
+	const FString GrappleWanted = PlacingsRow(Grapple, /*bLeftTrap=*/true, ECataclysmAbilitySlot::Movement);
+	const FString MineGot = MineBack ? TrapRowText(MineBack->SkillTrapOwnRow) : FString(TEXT("NOT BACK"));
+	const FString GrappleGot = GrappleBack ? TrapRowText(GrappleBack->SkillTrapOwnRow) : FString(TEXT("NOT BACK"));
+	const float Reserved = UCataclysmCommand::ReservedFervourOf(Scene.Character);
+	AddInfo(FString::Printf(TEXT("TRAP ROW LOAD: mine %s, wanted %s; grapple %s, wanted %s; unknown row %s; reserve %.1f"),
+							*MineGot, *MineWanted, *GrappleGot, *GrappleWanted,
+							UnknownBack ? TEXT("BACK") : TEXT("not back"), Reserved));
+
+	if (!TestNotNull(TEXT("Proximity Mine's trap came back without its skill held"), MineBack)
+		|| !TestNotNull(TEXT("and Grapple's trip mine"), GrappleBack))
+	{
+		return false;
+	}
+	TestTrue(TEXT("the mine casts its skill's own row"), MineBack->bSkillTrapCastsItsOwnRow);
+	TestEqual(TEXT("the row a placing by Proximity Mine gives its trap"), MineGot, MineWanted);
+	TestTrue(TEXT("the trip mine casts its skill's own row"), GrappleBack->bSkillTrapCastsItsOwnRow);
+	TestTrue(TEXT("and is still marked as a left trap"), GrappleBack->bSkillTrapOwnRowIsALeftTrap);
+	TestEqual(TEXT("the blast Grapple leaves, as its skill makes it"), GrappleGot, GrappleWanted);
+	TestEqual(TEXT("the left trap's blast is a strike"), static_cast<int32>(GrappleBack->SkillTrapOwnRow.Shape),
+			  static_cast<int32>(ECataclysmSkillShape::Strike));
+	TestNull(TEXT("CONTROL: a trap naming a row the table does not hold is not put back"), UnknownBack);
+	TestEqual(TEXT("CONTROL: and holds nothing, so only the mine's 5 is held"), Reserved, 5.0f, 0.001f);
 	return true;
 }
 
