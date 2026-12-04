@@ -1543,16 +1543,25 @@ TREE_NONE = EmpireTree(name="No tree")
 # investment: every one of its 316 points spent. Issue #1386.
 #
 # HOW MUCH IT SPEEDS A DUNGEON UP. Every node in the Explorer branch that
-# shortens every dungeon's walk with no condition on it. **ALL FOUR ARE A
+# shortens every dungeon's walk with no condition on it. **ALL FIVE ARE A
 # PERCENTAGE OF THE DUNGEON'S RUN TIME AND NOT A NUMBER OF DAYS**, combined
 # multiplicatively:
 #
 #   Temporal Mastery   25 points   -2.5% per point   0.975^25
 #   Overclock          20 points   -2.5% per point   0.975^20
 #   Pacing             10 points   -2.5% per point   0.975^10
+#   Rapid Descent      10 points   -2.5% per point   0.975^10
 #   Fleet Footed        1 point    -12%              0.88
 #                                                    --------
-#                                          0.975^55 x 0.88 = x0.2186, 56 points
+#                                          0.975^65 x 0.88 = x0.1697, 66 points
+#
+# **RAPID DESCENT IS THE FIFTH SINCE 2026-12-04.** Until then it took 0.1 days
+# a point off the remaining walk for each floor cleared, which at its 10 points
+# is the whole one-day-a-floor rate, so with it every dungeon walked in one day
+# whatever its depth; this preset left it out as "neither a flat subtraction
+# nor a scalar", so the simulation never had it while the game did. The owner
+# ruled it "-2.5% per point" after a 20-floor dungeon walked in one day, and it
+# joined the four above. `docs/DECISIONS.md`, 2026-12-04, has the entry.
 #
 # **THEY WERE A FLAT -60 DAYS UNTIL 2026-09-06 AND THE OWNER RULED THEM A
 # PERCENTAGE**, verbatim "Change to a percentage", because a flat subtraction
@@ -1584,14 +1593,11 @@ TREE_NONE = EmpireTree(name="No tree")
 #     alongside The Aegis of Hope and The Hoarder, so a player who maxes this
 #     branch does not have it unless they also spend that capstone on it.
 #
-# THREE FURTHER NODES CHANGE THE WALK AND ARE NOT FOLDED IN HERE, named so the
+# TWO FURTHER NODES CHANGE THE WALK AND ARE NOT FOLDED IN HERE, named so the
 # omission is deliberate rather than missed:
 #
 #   * **Tactical Entry** (Explorer, 1 point) halves run days above 50 floors.
 #     A multiplier, and `run_days_mult` is where it would go.
-#   * **Rapid Descent** (Explorer, 10 points) takes 0.1 days off the REMAINING
-#     run time per floor cleared per point. Neither a flat subtraction nor a
-#     scalar.
 #   * **Imperial Roads** (Architect, 10 points) is Fallen City dungeons only,
 #     and is in a different branch.
 #
@@ -1652,11 +1658,13 @@ TREE_EXPLORER_AS_DESIGNED = EmpireTree(
     #: **NO UNCONDITIONAL FLAT DAYS AT ALL SINCE 2026-09-06.** Temporal Mastery,
     #: Overclock, Pacing and Fleet Footed are the multiplier below. Issue #1383.
     run_days_flat=0.0,
-    #: Temporal Mastery 25, Overclock 20 and Pacing 10 at -2.5% a point, and the
-    #: Fleet Footed keystone at -12%. **WRITTEN AS THE PRODUCT RATHER THAN AS
-    #: 0.2186**, so that changing a per-point value here cannot silently
-    #: disagree with what the node descriptions in the design document say.
-    run_days_mult=0.975 ** 55 * 0.88,
+    #: Temporal Mastery 25, Overclock 20, Pacing 10 and Rapid Descent 10 at
+    #: -2.5% a point, and the Fleet Footed keystone at -12%. **WRITTEN AS THE
+    #: PRODUCT RATHER THAN AS 0.1697**, so that changing a per-point value here
+    #: cannot silently disagree with what the node descriptions in the design
+    #: document say. It was 0.975^55 x 0.88 until Rapid Descent joined on
+    #: 2026-12-04.
+    run_days_mult=0.975 ** 65 * 0.88,
     #: Sovereign's Haste, 10 points at -1 day per point per active type. The
     #: ruling left every conditional and situational node as fixed days, and
     #: this is the only one of them the model carries.
@@ -1728,10 +1736,13 @@ TREE_EXPLORER_DAY_NODES_ONLY = EmpireTree(
     #: branch since issue #1383, and this build does not buy it.
     run_days_flat=0.0,
     #: Temporal Mastery 25, Overclock 20 and Pacing 10 at -2.5% a point, and the
-    #: Fleet Footed keystone at -12%. **THE SAME MULTIPLIER AS THE WHOLE
-    #: BRANCH**, because all four of the branch's percentage nodes are in this
-    #: build: what it lacks is depth, not speed. Written as the product rather
-    #: than as 0.2186 for the same reason as the preset above.
+    #: Fleet Footed keystone at -12%. **THE WHOLE BRANCH'S MULTIPLIER WITHOUT
+    #: RAPID DESCENT.** It was the same multiplier as the whole branch until
+    #: 2026-12-04, when the owner ruled Rapid Descent "-2.5% per point" and it
+    #: became a fifth percentage node; this build is still the 56 points it
+    #: always was, so it lacks Rapid Descent's 0.975^10 as well as depth.
+    #: Written as the product rather than as 0.2186 for the same reason as the
+    #: preset above.
     run_days_mult=0.975 ** 55 * 0.88,
     #: `Sovereign's Haste` unbought, so there is no per-type day term and no cap
     #: to apply to one. A cap of 0 means no cap.

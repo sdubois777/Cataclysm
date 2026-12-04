@@ -154,7 +154,9 @@ ACTIVE_TYPES = 1
 #: project owner ruled them a percentage on 2026-09-06, verbatim "Change to a
 #: percentage", and `sim/analyse_explorer_rate.py` chose the values. So the
 #: branch has NO unconditional flat reduction left at all: what it has is a
-#: multiplier of `0.975 ** 55 * 0.88`. Issue #1383.
+#: multiplier of `0.975 ** 55 * 0.88`. Issue #1383. **AND `0.975 ** 65 * 0.88`
+#: SINCE 2026-12-04**, when the owner ruled Rapid Descent "-2.5% per point" and
+#: it joined them; `docs/DECISIONS.md` has the entry.
 WALK_TIME_NODES = (
     # name, branch, points, days, percent, condition
     ("Temporal Mastery", "Explorer", 25, None, 0.025, ""),
@@ -163,8 +165,9 @@ WALK_TIME_NODES = (
     ("Fleet Footed", "Explorer", 1, None, 0.12, ""),
     ("Opportunist", "Explorer", 5, 5.0, None,
      "only in a city with no other active dungeon"),
-    ("Rapid Descent", "Explorer", 10, None, None,
-     "-0.1 days of REMAINING run time per floor cleared per point"),
+    # A PERCENTAGE SINCE 2026-12-04, the owner's "-2.5% per point"; it was
+    # "-0.1 days of REMAINING run time per floor cleared per point" until then.
+    ("Rapid Descent", "Explorer", 10, None, 0.025, ""),
     ("Sovereign's Haste", "Explorer", 10, None, None,
      "-1 day per point per active Cataclysm type, capped at -30"),
     ("Tactical Entry", "Explorer", 1, None, None,
@@ -344,7 +347,7 @@ def section_one(nodes: list[dict]) -> dict:
     modelled = TREE_EXPLORER_AS_DESIGNED.days_removed(ACTIVE_TYPES)
     haste = modelled - TREE_EXPLORER_AS_DESIGNED.days_removed(0)
     assert abs(unconditional_mult - TREE_EXPLORER_AS_DESIGNED.run_days_mult) < 1e-12, (
-        f"the four ruled nodes multiply to {unconditional_mult:.6f} and "
+        f"the five ruled nodes multiply to {unconditional_mult:.6f} and "
         f"TREE_EXPLORER_AS_DESIGNED.run_days_mult is "
         f"{TREE_EXPLORER_AS_DESIGNED.run_days_mult:.6f}")
     # AT ZERO ACTIVE TYPES THE PER-TYPE PART IS NOTHING, so the difference
@@ -932,7 +935,7 @@ def section_five(pooled: dict, table: dict, facts: dict) -> None:
           f"{facts['unconditional']:g}, and at the same time the model credits "
           f"the branch")
     print(f"  with none of its {facts['floors_total']:+g} floors, none of "
-          f"Rapid Descent, none of Sovereign's Haste and none of")
+          f"Sovereign's Haste and none of")
     print("  Tactical Entry. Every one of those makes an invested player "
           "faster than the '+50f' rows show.")
     print()

@@ -356,9 +356,6 @@ FCataclysmEmpireTreeBonuses UCataclysmEmpireTree::CityBonusesFor(const UDataTabl
 		case ECataclysmEmpireTreeEffect::WalkDaysFewerOnFallenCities:
 			Bonuses.WalkDaysFewerOnFallenCities += Total;
 			break;
-		case ECataclysmEmpireTreeEffect::WalkDaysFewerPerFloorCleared:
-			Bonuses.WalkDaysFewerPerFloorCleared += Total;
-			break;
 		case ECataclysmEmpireTreeEffect::WalkOneDayWithinDaysOfFalling:
 			Bonuses.OneDayWalkWithinDaysOfFalling = FMath::RoundToInt(Row->PerPoint);
 			break;
