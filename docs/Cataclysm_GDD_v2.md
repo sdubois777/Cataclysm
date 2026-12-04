@@ -663,6 +663,10 @@ A player carrying several damage types will have far more skills available than 
 
   
 
+**THE SKILLS PAGE LISTS THE POOL IN COLUMNS, ONE PER SLOT A SKILL WAS MADE FOR:** Basic, Heavy, Special, Aura, Ultimate, Movement, and then Support, last. A skill moved to another key stays in its own slot's column, because that is where a player looks for it by kind. Asked for by the project owner on 2026-12-03, because a page that was one list of every skill was "hard to search through when you've got 4+ damage types available"; Support, which the owner's list left out, was ruled the same day to go at the end.
+
+  
+
 **A SLOT IS A KEY, AND NOTHING ELSE.** Any skill from the pool may go in any slot. The names in the table below say what a slot is usually used for and what key presses it; they do not restrict what may be put there. A player who wants two heavy attacks and no aura may have them.
 
   
@@ -2256,6 +2260,10 @@ Skills in Cataclysm are not learned independently. They are determined entirely 
   
 
 **Three consequences follow, and all three are intended.** A weapon whose damage type covers none of its skills — a War Wand, which the matrix has no rows for — still has a basic attack, because it still swings. The Shield has none, because it grants no attack damage and so has no hit to compose. And a fourteenth weapon type needs one entry rather than seven.
+
+  
+
+**WITH TWO WEAPONS HELD, THE PLAYER CHOOSES WHICH ONE'S BASIC ATTACK IS ON THE LEFT MOUSE BUTTON.** The skills page's Basic column lists the basic attack of each held weapon type that has one, and clicking one makes it the basic attack. The choice is a weapon type, so it means the same weapon in either hand, and it is kept when that weapon comes off: the basic attack falls back while it is off, and wearing the weapon again brings it back. With no choice, the basic attack is the first held weapon's **that has one**, so a Shield in the first hand and a Sword in the second swing the Sword. **The choice gives the basic attack's form and nothing else** -- its shape, its reach and its name. Its damage and its swing speed stay both weapons' blended, base damage summed and attack speed averaged, because a swing has no first weapon for it to belong to ("A hit's sub-type is the one every weapon actually swung agrees on", below). The sub-type is not the choice's to change either. Ruled 2026-12-03.
 
   
 

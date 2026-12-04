@@ -75,6 +75,82 @@ window. Every figure was registered with the coordinating session before its run
 
 ---
 
+## 2026-12-03 — The skills page lists the pool in columns by slot, and its Basic column chooses which held weapon gives the basic attack
+
+**Affects:** `UCataclysmWeaponSlotsComponent` (the new `BasicAttackWeaponFrom`, `GetBasicAttackWeaponType`,
+`UseBasicAttackChoice` and `BasicAttackChoiceOf`; the fill reads the basic attack from the weapon they pick);
+`ACataclysmPlayerState` (the new `GetBasicAttackWeaponType`, `SetBasicAttackWeaponType`, `ChooseBasicAttackWeapon` and
+`RefusalForBasicAttackWeapon`, and the replicated field); `ACataclysmPlayerCharacter::FillAbilitySlotsFromWornWeapon`,
+which hands the choice over; `UCataclysmCharacterSave` at version 19, with `FCataclysmSaveGather` and
+`FCataclysmSaveApply`; `UCataclysmItemComparison::BasicHitOf` and `BasicHitOnAFamilyOf` and their caller in
+`FCataclysmPlayLoopLog::HitsOf`; `UCataclysmSkillAssignmentWidget` (the columns, `ColumnsFor`, `PickBasicAttack`,
+`BasicAttackLineFor`); `game/Tests/SaveFixtures/Character_v19.json` in place of `Character_v18.json`, and the tests that
+name it; the new `CataclysmBasicAttackChoiceTests.cpp` (eight tests); one new test in `CataclysmBuildSaveTests.cpp`;
+`docs/Cataclysm_GDD_v2.md` (the pool section and "The basic attack is the seventh slot"),
+`docs/Save_System_Design.md`, `docs/Play_Loop_Checklist.md`; this file.
+
+**Files deleted:** `game/Tests/SaveFixtures/Character_v18.json`, the character file at the version the game now
+refuses.
+
+### What changes in play
+
+| What | Before | Now |
+|---|---|---|
+| The skills page's pool | one list of every skill | seven columns, by the slot each skill was made for: Basic, Heavy, Special, Aura, Ultimate, Movement, Support |
+| The basic attack with two weapons held | always the first held weapon's | the one the player clicks in the Basic column, kept while that weapon is held |
+| A Shield in hand 1 and a weapon in hand 2 | no basic attack at all | the hand-2 weapon's |
+| The line above the keys | "Basic attack: from the weapon" | "Basic attack: from the Crossbow", naming the weapon |
+| The chosen weapon taken off | not applicable | the basic attack falls back to the first held weapon that has one; the choice is kept and returns with the weapon |
+| The basic attack's damage and swing speed | both weapons blended | unchanged: still both weapons blended |
+| The item comparison's basic hit | the first worn weapon's | the chosen weapon's, or the first that has one |
+
+### The owner's words and the rulings
+
+> "Just add it to the skills page? Seems like the easiest option. It would also be nice if we organized that page
+> better. So give columns like: Basic, Heavy, Special, Aura, Ultimate, Movement and under them would be each skill
+> from those specific types. Right now it's just a list of every skill name and it's hard to search through when
+> you've got 4+ damage types available."
+
+- **Support goes last.** The owner's list named six columns and left Support out; it was ruled the same day to be the
+  seventh column, after Movement, rather than left off a page that must show every skill.
+- **Ruling 3, option A: the choice gives the basic attack's form only** -- its shape and the shape's numbers, its name
+  and its tags. **The blend is unchanged:** `BlendedWeaponDamage` still sums both weapons' base damage and
+  `BlendedAttackSpeed` still averages their attack speed, so a choice moves neither figure. The design says why, under
+  "A hit's sub-type is the one every weapon actually swung agrees on": "this game blends two weapons into one swing,
+  summing their base damage and averaging their attack speed, so there is no first weapon for the swing to belong to.
+  **There is no primary hand**". The weapon type the sub-type and the hands are read off (`GetEquippedWeaponType`) is
+  still the first held one; the choice does not move it.
+- **Ruling 4: with no choice, the basic attack comes from the first held weapon that has one.** A Shield in hand 1 and
+  a Sword in hand 2 swing the Sword. Until this entry they swung nothing, because the first held weapon was taken
+  whatever it was, and the Shield has no basic attack.
+- **The choice is a weapon TYPE and not a hand,** so it means the same weapon in either hand, and two Daggers are one
+  choice. It is kept when that weapon comes off, as a skill choice is (Q5 of 2026-10-25), and the basic attack falls
+  back while it is off.
+
+### Research
+
+None was done for this item. The page's columns are the owner's request, and the basic attack's shape is ruling 3 and
+ruling 4. The parts that are judgements of this change and not rulings: that a basic attack's button names its weapon
+first ("Crossbow: Basic Attack, in use"), because every basic attack is called "Basic Attack"; that a click in the
+Basic column needs no key selected, because the basic attack has one key; and that a refusal is one of three sentences
+(no weapon named, a weapon not held, a weapon with no basic attack).
+
+### The judgements
+
+- **The page is built at run time inside the existing `PoolBox`,** one vertical box per column, so the generated
+  `WBP_SkillAssignment` did not change. Whether it reads well on a screen has not been looked at; the tests read the
+  page's model, as every headless test of this screen does.
+- **The character record goes to version 19,** for one field, `BasicAttackWeaponType`. Only the exact version loads
+  (the owner's ruling of 2026-11-27), so a character written at 18 does not load after this change.
+
+### Not covered
+
+- **The corrupted double's build, `FCataclysmPlayerBuild`, does not carry the choice.** A double wearing two weapons
+  swings the first that has a basic attack, by ruling 4, and not the one the player chose.
+- **A networked client's choice is not sent to a server,** as no skill choice on this page is.
+
+---
+
 ## 2026-12-03 — The Saboteur rework, slice (b): the nodes that drained or spent Fervour reserve it instead, while their gadget or trap stands; Calculated Chaos keeps its drain
 
 **Affects:** `tools/reapply_saboteur_rework_workbook.py` (slice (b)'s cells and six sentences) with
@@ -397,6 +473,38 @@ on a third creature reads the old figure. Each fails on the code before this cha
 
 Two guard proofs are registered: `NormalMagnitude` put back in `Detonate` (all four should fail), and the row's
 duration put back for Weaken, Madness and Shred in `Apply` (those three should fail on their seconds, and Cripple pass).
+
+---
+
+## 2026-12-03 — The sandbox level is no longer cooked into the packaged game; it stays in the repository for the editor
+
+**Affects:** `game/Config/DefaultGame.ini` (`+MapsToCook`), `CataclysmCharacterSelectWidget.h` (the unused
+`SandboxMap` constant is removed), one control in `CataclysmCharacterSelectTests.cpp`, `tools/tests/test_package_game.py`,
+`game/README.md`.
+
+### What changes
+
+| What | Before | Now |
+|---|---|---|
+| `L_Sandbox` in the packaged game | cooked | not cooked |
+| `game/Content/Maps/L_Sandbox.umap` in the repository, opened by hand in the editor | yes | unchanged |
+| A map on disk that is not in `MapsToCook` | fails `test_every_map_the_game_opens_is_cooked` | still fails, except `L_Sandbox`, which the test names as the one map deliberately left out |
+| Game code naming `/Game/Maps/L_Sandbox` | `UCataclysmCharacterSelectWidget::SandboxMap`, no longer opened anywhere | none; `test_every_path_the_game_loads_by_text_is_cooked` fails if one returns |
+
+### The rulings, as relayed (neither is a quotation)
+
+- **The project owner agreed on 2026-12-03, relayed by the coordinating session (not a quotation),** that the sandbox
+  level can be removed from the packaged game.
+- **The coordinating session, 2026-12-03:** keep `L_Sandbox.umap` in the repository, because the editor still opens it
+  by hand; remove it from the cook only; delete the unused `SandboxMap` constant; and make the guard name `L_Sandbox`
+  as the one map deliberately left out, so any other uncooked map still fails.
+
+### Why nothing a packaged game reaches opens it
+
+Character select stopped offering the sandbox in #2733 slice 2. A run saved in the sandbox continues in the capital
+(`UCataclysmCharacterSelectWidget::MapToContinue`, checked by
+`Cataclysm.CharacterSelect.ContinueOpensTheLevelTheRunNeeds`). Issue #3069 found no other opener, and
+`tools/tests/test_the_capital_level_is_generated_and_play_opens_the_front_end.py` fails if game code opens it.
 
 ---
 
