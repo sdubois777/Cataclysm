@@ -219,6 +219,9 @@ bool FCataclysmPsykerAnchorsAndAPhaseChangeMultiply::RunTest(const FString&)
 
 	constexpr float Blow = 1000.0f;
 	const float Whole = WhatABlowTakes(Attacker, Boss, Blow);
+	// ONE THAT CANNOT BE MITIGATED SKIPS ARMOUR AND RESISTANCE TOO, so it is compared with itself before the anchors and
+	// the change, never with a plain blow.
+	const float WholeUnmitigated = WhatABlowTakes(Attacker, Boss, Blow, /*bCannotBeMitigated=*/true);
 	if (!TestTrue(TEXT("set-up: a plain blow takes something"), Whole > 0.0f))
 	{
 		return false;
@@ -236,7 +239,7 @@ bool FCataclysmPsykerAnchorsAndAPhaseChangeMultiply::RunTest(const FString&)
 	TestTrue(TEXT("never nothing: it stays killable"), WhatABlowTakes(Attacker, Boss, Blow) > 0.0f);
 
 	TestEqual(TEXT("**a blow that cannot be mitigated takes the whole, anchors and change alike**"),
-		WhatABlowTakes(Attacker, Boss, Blow, /*bCannotBeMitigated=*/true), Whole, Whole * 0.01f);
+		WhatABlowTakes(Attacker, Boss, Blow, /*bCannotBeMitigated=*/true), WholeUnmitigated, WholeUnmitigated * 0.01f);
 	return true;
 }
 

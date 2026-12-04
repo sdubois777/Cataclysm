@@ -388,6 +388,9 @@ bool FCataclysmPhaseChangeAWindUpBegunBeforeItStillLands::RunTest(const FString&
 		AddError(TEXT("could not spawn a Gatekeeper with its controller and something for it to fight"));
 		return false;
 	}
+	// A CLEAVE THAT DEALS SOMETHING, as `Cataclysm.Gatekeeper.` sets it: a creature spawned bare has no attack damage,
+	// so its cleave would land and take nothing, and this test could not tell that from a cleave that never landed.
+	Boss->SetAttackDamage(100.0f);
 
 	Brain->Think();
 	if (!TestEqual(TEXT("set-up: in phase 1, close up, it winds up Dread Cleave"),
