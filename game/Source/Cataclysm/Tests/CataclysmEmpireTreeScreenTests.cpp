@@ -1328,6 +1328,274 @@ bool FCataclysmEmpireTreeScreenAskBeforeBuyingTest::RunTest(const FString&)
 }
 
 /**
+ * Pressing a centre capstone's option asks at once whether to buy its point. The owner, 2026-12-03: "I'm still not able
+ * to actually select a capstone option in the empire tree". Pressing an option only chose it, and buying took a click
+ * on the capstone's mark that nothing on screen named. They chose "Choose, then ask at once": "Pressing an option shows
+ * \"Buy Foundations of the Empire with The Aegis of Hope?\" straight away, with Confirm and Cancel. With no point to
+ * spend, it says the option is chosen and becomes active when you spend a point."
+ */
+namespace CataclysmEmpireTreeScreenAskAtOnceTest
+{
+	using namespace CataclysmEmpireTreeScreenTest;
+
+	/** The Confirm and Cancel the question's list holds. */
+	TArray<FName> QuestionList()
+	{
+		return { UCataclysmPassiveTreeLayout::ConfirmEntry(), UCataclysmPassiveTreeLayout::CancelEntry() };
+	}
+
+	/** The three options and Back, the list while a capstone's options are offered. */
+	TArray<FName> OptionList()
+	{
+		return { UCataclysmEmpireTreeWidget::OptionValue(1), UCataclysmEmpireTreeWidget::OptionValue(2),
+				 UCataclysmEmpireTreeWidget::OptionValue(3), UCataclysmPassiveTreeLayout::BackEntry() };
+	}
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmEmpireTreeScreenOptionAsksAtOnceTest,
+	"Cataclysm.EmpireTreeScreen.PressingACapstonesOptionAsksAtOnceAndConfirmBuysItsPoint",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * With two points banked, a click on Foundations of the Empire offers its options, and pressing The Aegis of Hope
+ * chooses it and asks "Buy Foundations of the Empire with The Aegis of Hope?" with Confirm and Cancel, buying nothing.
+ * Confirm then buys the point. Prints "ASK AT ONCE".
+ */
+bool FCataclysmEmpireTreeScreenOptionAsksAtOnceTest::RunTest(const FString&)
+{
+	using namespace CataclysmEmpireTreeScreenAskAtOnceTest;
+
+	FTreeScreenScene Scene = MakeScene(/*bSoloSelfFound*/ false, /*bWithARun*/ false);
+	ON_SCOPE_EXIT
+	{
+		if (Scene.World)
+		{
+			Scene.World->DestroyWorld(/*bInformEngineOfWorld=*/false);
+		}
+	};
+	UCataclysmAccountSave* Account = Scene.Account();
+	UCataclysmEmpireTreeWidget* Screen = MakeScreen(Scene);
+	if (!TestTrue(TEXT("set-up: the scene was built"), Scene.IsUsable())
+		|| !TestNotNull(TEXT("set-up: with its account record"), Account)
+		|| !TestNotNull(TEXT("set-up: and the screen"), Screen))
+	{
+		return false;
+	}
+	SpendTwentyFiveInArchitect(Account->EmpireTree);
+	Account->EmpireUpgradePoints = 2.0;
+	Screen->ShowBranch(TEXT("Centre"));
+	if (!TestTrue(TEXT("set-up: a click on the capstone offers its options"), Screen->TouchNode(Foundations))
+		|| !TestEqual(TEXT("set-up: the list holds them"), Screen->ListValues(), OptionList()))
+	{
+		return false;
+	}
+
+	const bool bPressed = Screen->PressListEntry(UCataclysmEmpireTreeWidget::OptionValue(1));
+	const FName Pending = Screen->GetPurchaseAwaitingConfirmation();
+	const FString Question = Screen->RefusalText().ToString();
+	const TArray<FName> ListWhileAsking = Screen->ListValues();
+	const int32 PointsWhileAsking = Account->EmpireTree.PointsIn(Foundations);
+	const double BankWhileAsking = Account->EmpireUpgradePoints;
+
+	const bool bConfirmed = Screen->PressListEntry(UCataclysmPassiveTreeLayout::ConfirmEntry());
+	AddInfo(FString::Printf(TEXT("ASK AT ONCE: pressed %s, pending %s, \"%s\", list of %d, %d point(s), %g banked; Confirm "
+								 "%s, %d point(s), %g banked, pending %s"),
+							bPressed ? TEXT("yes") : TEXT("no"), *Pending.ToString(), *Question, ListWhileAsking.Num(),
+							PointsWhileAsking, BankWhileAsking, bConfirmed ? TEXT("bought") : TEXT("refused"),
+							Account->EmpireTree.PointsIn(Foundations), Account->EmpireUpgradePoints,
+							*Screen->GetPurchaseAwaitingConfirmation().ToString()));
+
+	TestTrue(TEXT("the press chose the option"), bPressed);
+	TestEqual(TEXT("which the tree holds"), Account->EmpireTree.ChosenOptionIn(Foundations), 1);
+	TestEqual(TEXT("**the press asks about the capstone's point at once**"), Pending, Foundations);
+	TestEqual(TEXT("**naming the option**"), Question,
+			  FString(TEXT("Buy Foundations of the Empire with The Aegis of Hope?")));
+	TestEqual(TEXT("**the list holds Confirm and Cancel**"), ListWhileAsking, QuestionList());
+	TestEqual(TEXT("nothing bought while asking"), PointsWhileAsking, 0);
+	TestTrue(TEXT("nor paid"), BankWhileAsking == 2.0);
+	TestTrue(TEXT("**Confirm buys**"), bConfirmed);
+	TestEqual(TEXT("the capstone's point"), Account->EmpireTree.PointsIn(Foundations), 1);
+	TestTrue(TEXT("paid from the bank"), Account->EmpireUpgradePoints == 1.0);
+	TestTrue(TEXT("and nothing is pending after"), Screen->GetPurchaseAwaitingConfirmation().IsNone());
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmEmpireTreeScreenChosenAgainAsksTest,
+	"Cataclysm.EmpireTreeScreen.PressingTheChosenOptionAgainAsksOnceAPointIsThere",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * THE OWNER'S OWN CASE, 2026-12-03: one point banked, The Aegis of Hope already chosen, and the option pressed again,
+ * seventeen times in their log, each one re-choosing it and buying nothing. Here it is chosen with an empty bank, which
+ * cannot ask; then one point is banked and the same option is pressed again with its list still open. That press asks,
+ * and Confirm buys the point. Prints "CHOSEN AGAIN".
+ */
+bool FCataclysmEmpireTreeScreenChosenAgainAsksTest::RunTest(const FString&)
+{
+	using namespace CataclysmEmpireTreeScreenAskAtOnceTest;
+
+	FTreeScreenScene Scene = MakeScene(/*bSoloSelfFound*/ false, /*bWithARun*/ false);
+	ON_SCOPE_EXIT
+	{
+		if (Scene.World)
+		{
+			Scene.World->DestroyWorld(/*bInformEngineOfWorld=*/false);
+		}
+	};
+	UCataclysmAccountSave* Account = Scene.Account();
+	UCataclysmEmpireTreeWidget* Screen = MakeScreen(Scene);
+	if (!TestTrue(TEXT("set-up: the scene was built"), Scene.IsUsable())
+		|| !TestNotNull(TEXT("set-up: with its account record"), Account)
+		|| !TestNotNull(TEXT("set-up: and the screen"), Screen))
+	{
+		return false;
+	}
+	SpendTwentyFiveInArchitect(Account->EmpireTree);
+	Account->EmpireUpgradePoints = 0.0;
+	Screen->ShowBranch(TEXT("Centre"));
+	Screen->TouchNode(Foundations);
+	const bool bFirst = Screen->PressListEntry(UCataclysmEmpireTreeWidget::OptionValue(1));
+	if (!TestTrue(TEXT("set-up: the first press chose The Aegis of Hope"), bFirst)
+		|| !TestEqual(TEXT("set-up: the tree holds it"), Account->EmpireTree.ChosenOptionIn(Foundations), 1)
+		|| !TestTrue(TEXT("set-up: with nothing banked it asked nothing"),
+					 Screen->GetPurchaseAwaitingConfirmation().IsNone())
+		|| !TestEqual(TEXT("set-up: and its options are still in the list"), Screen->ListValues(), OptionList()))
+	{
+		return false;
+	}
+
+	Account->EmpireUpgradePoints = 1.0;
+	const bool bAgain = Screen->PressListEntry(UCataclysmEmpireTreeWidget::OptionValue(1));
+	const FName Pending = Screen->GetPurchaseAwaitingConfirmation();
+	const FString Question = Screen->RefusalText().ToString();
+	const TArray<FName> ListWhileAsking = Screen->ListValues();
+	const bool bConfirmed = Screen->PressListEntry(UCataclysmPassiveTreeLayout::ConfirmEntry());
+	AddInfo(FString::Printf(TEXT("CHOSEN AGAIN: pressed %s, pending %s, \"%s\", list of %d; Confirm %s, %d point(s), %g "
+								 "banked"),
+							bAgain ? TEXT("yes") : TEXT("no"), *Pending.ToString(), *Question, ListWhileAsking.Num(),
+							bConfirmed ? TEXT("bought") : TEXT("refused"), Account->EmpireTree.PointsIn(Foundations),
+							Account->EmpireUpgradePoints));
+
+	TestTrue(TEXT("pressing the chosen option again is not refused"), bAgain);
+	TestEqual(TEXT("**with a point banked, pressing the chosen option again asks**"), Pending, Foundations);
+	TestEqual(TEXT("naming the option"), Question, FString(TEXT("Buy Foundations of the Empire with The Aegis of Hope?")));
+	TestEqual(TEXT("with Confirm and Cancel"), ListWhileAsking, QuestionList());
+	TestTrue(TEXT("**Confirm buys**"), bConfirmed);
+	TestEqual(TEXT("the capstone's point"), Account->EmpireTree.PointsIn(Foundations), 1);
+	TestTrue(TEXT("with the one point banked"), Account->EmpireUpgradePoints == 0.0);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmEmpireTreeScreenNoPointSaysWhyTest,
+	"Cataclysm.EmpireTreeScreen.WithNoPointPressingAnOptionSaysItIsChosenAndWhyItIsNotYetActive",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * With nothing banked, pressing The Aegis of Hope chooses it and asks nothing, since the purchase would be refused. The
+ * line says the option is chosen, that it becomes active when the capstone's point is bought, and why it cannot be bought
+ * now, in the words `UCataclysmGameInstance::RefusalForBuyingEmpireTreePoint` refuses with. The options stay in the
+ * list. Prints "NO POINT".
+ */
+bool FCataclysmEmpireTreeScreenNoPointSaysWhyTest::RunTest(const FString&)
+{
+	using namespace CataclysmEmpireTreeScreenAskAtOnceTest;
+
+	FTreeScreenScene Scene = MakeScene(/*bSoloSelfFound*/ false, /*bWithARun*/ false);
+	ON_SCOPE_EXIT
+	{
+		if (Scene.World)
+		{
+			Scene.World->DestroyWorld(/*bInformEngineOfWorld=*/false);
+		}
+	};
+	UCataclysmAccountSave* Account = Scene.Account();
+	UCataclysmEmpireTreeWidget* Screen = MakeScreen(Scene);
+	if (!TestTrue(TEXT("set-up: the scene was built"), Scene.IsUsable())
+		|| !TestNotNull(TEXT("set-up: with its account record"), Account)
+		|| !TestNotNull(TEXT("set-up: and the screen"), Screen))
+	{
+		return false;
+	}
+	SpendTwentyFiveInArchitect(Account->EmpireTree);
+	Account->EmpireUpgradePoints = 0.0;
+	Screen->ShowBranch(TEXT("Centre"));
+	Screen->TouchNode(Foundations);
+
+	const bool bPressed = Screen->PressListEntry(UCataclysmEmpireTreeWidget::OptionValue(1));
+	const FString Why = UCataclysmGameInstance::RefusalForBuyingEmpireTreePoint(Scene.World, Foundations);
+	const FString Said = Screen->RefusalText().ToString();
+	AddInfo(FString::Printf(TEXT("NO POINT: pressed %s, pending %s, \"%s\""), bPressed ? TEXT("yes") : TEXT("no"),
+							*Screen->GetPurchaseAwaitingConfirmation().ToString(), *Said));
+
+	TestTrue(TEXT("the press chose the option"), bPressed);
+	TestEqual(TEXT("which the tree holds"), Account->EmpireTree.ChosenOptionIn(Foundations), 1);
+	TestTrue(TEXT("nothing is asked: the purchase would be refused"), Screen->GetPurchaseAwaitingConfirmation().IsNone());
+	TestEqual(TEXT("the refusal is the empty bank's"), Why,
+			  FString(TEXT("No empire upgrade point to spend: a node takes a whole point.")));
+	TestEqual(TEXT("**the line says it is chosen, when it becomes active, and why it waits**"), Said,
+			  FString::Printf(TEXT("The Aegis of Hope is chosen. It becomes active when Foundations of the Empire's point "
+								   "is bought. %s"),
+							  *Why));
+	TestEqual(TEXT("the options stay in the list"), Screen->ListValues(), OptionList());
+	TestEqual(TEXT("and nothing is bought"), Account->EmpireTree.PointsIn(Foundations), 0);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmEmpireTreeScreenCancelKeepsChoiceTest,
+	"Cataclysm.EmpireTreeScreen.CancellingTheQuestionLeavesTheOptionChosenAndSpendsNothing",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * With two points banked, pressing The Aegis of Hope asks; Cancel answers the question, buys nothing, clears the line and
+ * puts the views back, and The Aegis of Hope is still chosen. Prints "CANCEL".
+ */
+bool FCataclysmEmpireTreeScreenCancelKeepsChoiceTest::RunTest(const FString&)
+{
+	using namespace CataclysmEmpireTreeScreenAskAtOnceTest;
+
+	FTreeScreenScene Scene = MakeScene(/*bSoloSelfFound*/ false, /*bWithARun*/ false);
+	ON_SCOPE_EXIT
+	{
+		if (Scene.World)
+		{
+			Scene.World->DestroyWorld(/*bInformEngineOfWorld=*/false);
+		}
+	};
+	UCataclysmAccountSave* Account = Scene.Account();
+	UCataclysmEmpireTreeWidget* Screen = MakeScreen(Scene);
+	if (!TestTrue(TEXT("set-up: the scene was built"), Scene.IsUsable())
+		|| !TestNotNull(TEXT("set-up: with its account record"), Account)
+		|| !TestNotNull(TEXT("set-up: and the screen"), Screen))
+	{
+		return false;
+	}
+	SpendTwentyFiveInArchitect(Account->EmpireTree);
+	Account->EmpireUpgradePoints = 2.0;
+	Screen->ShowBranch(TEXT("Centre"));
+	Screen->TouchNode(Foundations);
+	Screen->PressListEntry(UCataclysmEmpireTreeWidget::OptionValue(1));
+	const FName PendingBefore = Screen->GetPurchaseAwaitingConfirmation();
+
+	const bool bCancelled = Screen->PressListEntry(UCataclysmPassiveTreeLayout::CancelEntry());
+	AddInfo(FString::Printf(TEXT("CANCEL: asked about %s; Cancel %s, pending %s, \"%s\", list of %d, chosen %d, %d "
+								 "point(s), %g banked"),
+							*PendingBefore.ToString(), bCancelled ? TEXT("answered") : TEXT("answered nothing"),
+							*Screen->GetPurchaseAwaitingConfirmation().ToString(), *Screen->RefusalText().ToString(),
+							Screen->ListValues().Num(), Account->EmpireTree.ChosenOptionIn(Foundations),
+							Account->EmpireTree.PointsIn(Foundations), Account->EmpireUpgradePoints));
+
+	TestEqual(TEXT("set-up: the press asked"), PendingBefore, Foundations);
+	TestTrue(TEXT("**Cancel answered the question**"), bCancelled);
+	TestTrue(TEXT("nothing is pending"), Screen->GetPurchaseAwaitingConfirmation().IsNone());
+	TestTrue(TEXT("the question goes"), Screen->RefusalText().ToString().IsEmpty());
+	TestEqual(TEXT("the views come back"), Screen->ListValues().Num(), UCataclysmEmpireTreeLayout::Views().Num());
+	TestEqual(TEXT("**the option is still chosen**"), Account->EmpireTree.ChosenOptionIn(Foundations), 1);
+	TestEqual(TEXT("**nothing is bought**"), Account->EmpireTree.PointsIn(Foundations), 0);
+	TestTrue(TEXT("nor paid"), Account->EmpireUpgradePoints == 2.0);
+	return true;
+}
+
+/**
  * Back is the way out of a centre capstone's options: the list ends with it, and pressing it puts the views back,
  * choosing nothing and buying nothing; the capstone still awaits its choice. The owner, 2026-12-02, of the class tree
  * screen, whose only way out was a click on another node: "it doesn't let you exit the capstone options". This screen

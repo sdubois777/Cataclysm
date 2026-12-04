@@ -2,6 +2,56 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-03 — Pressing a centre capstone's option in the empire tree asks at once whether to buy its point
+
+**Affects:** `game/Source/Cataclysm/Interface/CataclysmEmpireTreeWidget.cpp` (`PressListEntry`) and `.h` (two
+comments); `game/Source/Cataclysm/Tests/CataclysmEmpireTreeScreenTests.cpp` (four new tests); this file.
+
+### The owner's report
+
+On 2026-12-03 the project owner wrote, verbatim, with a screenshot of the empire upgrade tree:
+
+> "I'm still not able to actually select a capstone option in the empire tree"
+
+The screenshot showed `1 empire upgrade point to spend`, the list `1 The Aegis of Hope (chosen)`, `2 The Delver`,
+`3 The Hoarder`, `Back`, and `The Aegis of Hope (not yet active)` under the capstone. The packaged game's log held 17
+lines of `PLAY LOOP: chose The Aegis of Hope for Foundations of the Empire` between 04:34:34 and 04:34:58 UTC and no
+purchase. Pressing an option only chose it. Buying took a click on the capstone's mark and then Confirm, and nothing
+on screen said so. Pressing the option already chosen is not refused, so each press chose it again and bought nothing.
+
+### The owner's choice
+
+They chose, verbatim, the option labelled "Choose, then ask at once (Recommended)", whose description read:
+
+> "Pressing an option shows \"Buy Foundations of the Empire with The Aegis of Hope?\" straight away, with Confirm and
+> Cancel. With no point to spend, it says the option is chosen and becomes active when you spend a point."
+
+### What changes in play
+
+| Press | Before | Now |
+|---|---|---|
+| An option, with the point buyable | chooses it; nothing more | chooses it and asks `Buy Foundations of the Empire with The Aegis of Hope?`, with Confirm and Cancel |
+| The option already chosen, with the point buyable | chooses it again; nothing more | asks the same question |
+| An option, with the point not buyable | chooses it | chooses it, and says `The Aegis of Hope is chosen. It becomes active when Foundations of the Empire's point is bought.` followed by the reason the purchase is refused, in the refusal function's own words |
+| Confirm | buys the point | unchanged |
+| Cancel | spends nothing, views back | unchanged; the option stays chosen |
+
+While the options list is on screen, the one reason a purchase can be refused is an empty bank: the options are not
+offered during a walk or below the capstone's tier. The line still quotes whatever
+`UCataclysmGameInstance::RefusalForBuyingEmpireTreePoint` returns.
+
+Two things do not change, read on 2026-12-03 and confirmed by the coordinating session:
+- **Imperial Prowess's extra option asks nothing.** It takes no point of its own: the capstone's own point must already
+  be bought before it can be taken.
+- **The class passive trees are unchanged.** `UCataclysmPassiveTreeWidget::PressListEntry` already asks at once:
+  pressing an option shows the question, and Confirm takes the option and its point together.
+
+### Evidence
+
+(Filled in from the window.)
+
+---
+
 ## 2026-12-03 — A kill by the player's minion's death blast or explosion counts for Blood Gates: two tests
 
 **Affects:** `game/Source/Cataclysm/Tests/CataclysmDungeonModifierEffectsTests.cpp` (two new tests); this file (this
