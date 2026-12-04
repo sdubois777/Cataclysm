@@ -847,7 +847,10 @@ def clears(model) -> list:
     by_ring = {ring: sum(1 for c in found if c.ring == ring) for ring in ("Outpost", "Bulwark", "Sanctuary", "Pillar")}
     # Measured 2026-11-19 on seeds 0 to 14: 3,884 Outpost, 493 Bulwark, 217 Sanctuary and 60 Pillar clears. Measured
     # 2026-11-24 on seeds 0 to 16, with the surge rulings of issue #2865: 2,320 Outpost, 1,032 Bulwark, 1,180 Sanctuary
-    # and 23 Pillar.
+    # and 23 Pillar. Measured 2026-12-04 on seeds 0 to 16 after issue #3037: 2,677 Outpost, 1,398 Bulwark, 1,266
+    # Sanctuary and 39 Pillar. THE PILLAR COUNT IS BOSS CLEARS: all 39 are Cataclysm-type dungeons, 38 of them the boss
+    # dungeon standing on no city, so the Pillar's walk below is skipped until slice S3 and this count still holds
+    # that the campaigns reach the boss.
     assert by_ring["Bulwark"] > 200 and by_ring["Sanctuary"] > 100 and by_ring["Pillar"] > 20, by_ring
     return found
 
@@ -859,6 +862,13 @@ def test_every_dungeon_a_tier_one_campaign_clears_on_this_ring_is_won_with_healt
     Outpost is guarded by the first-surge test above, and its later clears pass at 0.05 in the measurement."""
     from cataclysm_sim import enemy_stats as es
 
+    if ring == "Pillar":
+        # SKIPPED UNTIL SLICE S3 OF ISSUE #3037, ruled by the coordinating session on 2026-12-04. Every Pillar clear is
+        # a Cataclysm-type dungeon. Since S1 the simulation fights that dungeon as boss arenas, while its floor count
+        # is kept until S3 builds the arena room, so a deepened one is walked here as hundreds of floors (on
+        # 2026-12-04 one of 556 floors, seed 5, was lost on floor 549). S3 restores Cataclysm-type clears to this
+        # walk and removes this skip (`docs/Proposal_Cataclysm_Boss_Room.md`, the S3 row).
+        pytest.skip("every Pillar clear is the boss dungeon; restored at S3 when the arena room replaces the floors")
     failed = []
     # A RIFT IS LEFT OUT, since issue #51 slice B2: the owner made it harder on purpose ("Keep it spicy", eight dungeon
     # modifiers, "(b) 8 modifiers only (Recommended)"), so a ring's figure is not fitted to it, or every ordinary dungeon

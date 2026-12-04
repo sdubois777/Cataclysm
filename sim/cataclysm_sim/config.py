@@ -1233,8 +1233,10 @@ class TuningConfig:
     # 2026-12-04; `docs/Proposal_Cataclysm_Boss_Room.md`). One arena per active
     # Cataclysm, the oldest's boss first and the newest's last. The earned boss
     # and the Last Stand both fight it; its walk is whatever `_walk_days` gives
-    # for the arena count, because the owner ruled on 2026-12-04 that its day
-    # count does not matter; its death chance is `combat.arena_death_chance`.
+    # for the arena count, because the owner ruled on 2026-12-04, verbatim:
+    # "the day count for a cataclysm dungeon doesn't matter. Either you beat
+    # it and move to the next tier, or you lose and have to restart that
+    # tier". Its death chance is `combat.arena_death_chance`.
     #
     # THE FLOORS ABOVE STILL SET `Dungeon.floors`, which the game keeps until
     # slice S3 builds the arena room (ruled 2026-12-04, so no build between the

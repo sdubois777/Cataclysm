@@ -57,6 +57,13 @@ tier". No rule sets how many days the arenas take, and no test pins it.
   only the boss walk put back to its floors gave exactly what the code before this entry gave, seed for seed: 55,209
   dungeons, a median campaign of 277.5 days and 10.79 Sieges a campaign. With the arena walk the same seeds give
   29,539 dungeons, a median campaign of 147.5 days and 5.73 Sieges a campaign.
+- **A script run outside pytest faces three Cataclysms, not two, and measures different figures.** The root
+  `conftest.py` (issue #2928) replaces `engine.cataclysm_order_for` while pytest runs, so a config left at the
+  default `BUILT_CATACLYSMS` draws from Demonic and Death only; outside pytest the same config draws from Demonic,
+  Death and War. A first measurement of the Siege figures made without that hold gave a Bulwark median of 22 days
+  where the test measured 18. The control run above and the Siege figures below were measured with the same hold
+  applied, so they are the figures the tests see. The win rates in the next bullet were measured without it, so
+  they are for three Cataclysms.
 - **The Siege prose in `sim/cataclysm_sim/policies.py`**, over 10,000 campaigns (seeds 0 to 9999, 925,528 dungeons) by
   the method of `sim/tests/test_the_siege_prose_in_policies_is_true.py`. Against a median walk of 6 / 15 / 4 days, the
   slack is nineteen, twenty-four and fifty-one days (the Pillar's median walk is 125, the walk the Cataclysm dungeon

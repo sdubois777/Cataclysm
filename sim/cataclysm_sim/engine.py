@@ -2299,10 +2299,11 @@ class Simulation:
         # ONCE, HERE: nothing that happens after it opens changes them. The
         # 2026-12-02 measurement script re-set them on every call; that was
         # its defect and not a rule. The walk is what `_walk_days` gives for the
-        # arena count, the existing walk rule: the owner ruled on 2026-12-04
-        # that a Cataclysm dungeon's day count does not matter, because the run
-        # ends on the boss fight. `floors` above is kept: it is still what the
-        # fight is worth, until slice S3.
+        # arena count, the existing walk rule. The owner ruled on 2026-12-04,
+        # verbatim: "the day count for a cataclysm dungeon doesn't matter.
+        # Either you beat it and move to the next tier, or you lose and have
+        # to restart that tier". `floors` above is kept: it is still what
+        # the fight is worth, until slice S3.
         n = (cfg.last_stand_floor_bonus
              + len(absorbed) * cfg.last_stand_floors_per_absorbed
              + ruin * cfg.last_stand_floors_per_fallen_city)
@@ -2434,8 +2435,10 @@ class Simulation:
         d.floors = self.cataclysm_base_floors + earned
         # THE WALK IS WORKED OUT FROM THE ARENA COUNT since issue #3037, and not
         # from the floors: the fight is the arenas, and the owner ruled on
-        # 2026-12-04 that a Cataclysm dungeon's day count does not matter, so no
-        # rule sets it beyond the existing `_walk_days`. Its depth above still
+        # 2026-12-04, verbatim: "the day count for a cataclysm dungeon doesn't
+        # matter. Either you beat it and move to the next tier, or you lose and
+        # have to restart that tier", so no rule sets it beyond the existing
+        # `_walk_days`. Its depth above still
         # grows, because depth is what it is worth (slice S3 moves that).
         d.run_days = self._walk_days(self.arena_count(), d.subtype)
         self.cataclysm_floors_earned = earned

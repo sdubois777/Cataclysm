@@ -437,7 +437,7 @@ If a clear path is opened to the capital, the Cataclysm boss dungeon moves there
 | 2026-09-06, after [#1349](https://github.com/sdubois777/Cataclysm/issues/1349) halved the Siege, before [#1369](https://github.com/sdubois777/Cataclysm/issues/1369) | 55.7% / 56.7% | 1 in 34.8 / 1 in 31.5 | 51.2% / 48.9% | not stated |
 | 2026-09-06, on `e8b33c2`, six blocks of 1,000 | 56.4% | 1 in 34.5 | 50.0% | 38.3% |
 | 2026-09-07, on `a71ee1f`, six blocks of 1,000 | 45.9% | 1 in 24.6 | 54.9% | 40.4% |
-| **2026-10-29, today, on `17366a34d`, six blocks of 1,000, the rules of that date** | **1.9%** | **1 in 6.8** | **99.0%** | **49.0%** |
+| **2026-10-29, today, on `17366a34d`, six blocks of 1,000, the rules of that date; measured on the floor model; see #3037** | **1.9%** | **1 in 6.8** | **99.0%** | **49.0%** |
 
 **The first three rows were measured against one Cataclysm, and it was always Demonic.** The simulation set the active Cataclysms to the first N of a fixed list and never varied N with the difficulty tier, so a tier 1 measurement was a Demonic measurement — and Demonic was then the one of the eight the simulation let ignore the frontier, while the Last Stand is reached by a chain of frontier cities falling. (Since 2026-11-19 the simulation's Demonic follows the front line, as the game's does, by the ruling on [#1085](https://github.com/sdubois777/Cataclysm/issues/1085).) [#1338](https://github.com/sdubois777/Cataclysm/issues/1338) corrected that on 2026-09-06: the count now follows the tier and which ones are drawn follows the character. Which Cataclysm is active moves the win rate by 13.6 points at tier 1, so the size of the correction was not assumed to be small.
 

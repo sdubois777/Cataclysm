@@ -531,8 +531,9 @@ def siege_urgency(sim, d, city, fatal_mult: float) -> float:
     already fallen, and `_apply_siege_damage` bites no fallen city. UNTIL
     2026-12-04 THIS SAID THE REASON WAS THE WALK: the shortest walk to either
     dungeon was 80 days against the 70 a fresh Siege leaves the Pillar. Since
-    issue #3037 the Cataclysm dungeon is fought as boss arenas and walked in one
-    day per arena, so the walk is no longer a reason. What changed is that
+    issue #3037 the Cataclysm dungeon is fought as boss arenas and its walk is
+    whatever `_walk_days` gives for the arena count, so the walk is no longer
+    a reason. What changed is that
     the reachable case is now common instead of vanishing, which is why the
     policy has to be able to tell the two apart at all.
 
