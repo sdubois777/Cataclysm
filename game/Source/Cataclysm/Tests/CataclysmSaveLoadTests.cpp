@@ -12775,4 +12775,111 @@ bool FCataclysmPlayLoopDeathTest::RunTest(const FString&)
 	return true;
 }
 
+/**
+ * A dungeon whose saved modifiers name a row the table no longer holds loads, comes back on its floor, and that floor
+ * runs, the name doing nothing. 2026-12-03: War's Battlefield Tactics became Siege Lines, and its key, which
+ * `tools/generate_datatables.py` builds from the row's name, became `War_Siege_Lines`. A save made before then can hold
+ * `War_Battlefield_Tactics` on a dungeon. The coordinating session ruled no save version bump: a key that finds no row
+ * does nothing, which is what Battlefield Tactics did. Prints "LOAD OLD KEY".
+ *
+ * THE CONTROL is the Starvation Curse carried beside it, a row with a rule, whose stacks come back as saved: the floor's
+ * rules ran on the loaded floor and only the name with no row did nothing.
+ */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmSaveLoadKeyWithNoRowTest,
+	"Cataclysm.SaveLoad.ADungeonWhoseSavedModifiersNameARowNoLongerInTheTableLoadsAndItsFloorRuns",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmSaveLoadKeyWithNoRowTest::RunTest(const FString&)
+{
+	using namespace CataclysmSaveLoadTest;
+	using Effects = UCataclysmDungeonModifierEffects;
+
+	const FName OldKey(TEXT("War_Battlefield_Tactics"));
+	const FName Starvation(Effects::StarvationCurseKey);
+	TestEqual(TEXT("set-up: the old key is not a row with a rule"), static_cast<int32>(Effects::BuiltStateOf(OldKey)),
+			  static_cast<int32>(ECataclysmModifierBuilt::NotBuilt));
+
+	FSaved Saved;
+	ON_SCOPE_EXIT { Saved.Forget(); };
+	int32 StacksSaved = -1;
+	{
+		FDungeonScene Scene = MakeDungeonScene();
+		if (!TestTrue(TEXT("set-up: the saving dungeon world was built"), Scene.IsUsable()))
+		{
+			if (Scene.Base.World)
+			{
+				Scene.Base.World->DestroyWorld(false);
+			}
+			return false;
+		}
+		ON_SCOPE_EXIT { Scene.Base.World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+
+		Saved.RunId = FGuid::NewGuid();
+		Saved.CharacterId = FGuid::NewGuid();
+		Scene.Base.Writer->BeginRun(Saved.RunId, Saved.CharacterId, Scene.Mode->DungeonName, Scene.Mode->FloorNumber);
+		const int32 DungeonId = PlaceADungeonCarrying(*this, Scene, {OldKey, Starvation});
+		if (!TestTrue(TEXT("set-up: a dungeon carrying the old key and the Starvation Curse was placed"),
+					  DungeonId != INDEX_NONE)
+			|| !TestTrue(TEXT("set-up: the dungeon was entered"), Scene.Mode->EnterEmpireDungeon(DungeonId))
+			|| !TestTrue(TEXT("set-up: the walk reached floor 2"), Scene.Mode->GoToFloor(2))
+			|| !TestTrue(TEXT("set-up: the floor carries the old key"), Scene.Mode->FloorBrief.Modifiers.Contains(OldKey)))
+		{
+			return false;
+		}
+		const FCataclysmSavedWalk Walk = Scene.Mode->WalkStateNow();
+		StacksSaved = Walk.StarvationCurseMovementStacks + Walk.StarvationCurseHealthStacks;
+		if (!TestTrue(TEXT("set-up: the Starvation Curse gave stacks"), StacksSaved > 0))
+		{
+			return false;
+		}
+		Scene.Base.Writer->NoteTrigger(ECataclysmSaveTrigger::CharacterDied);
+		WaitForSlot(Saved.RunSlot());
+	}
+
+	FDungeonScene Scene = MakeDungeonScene();
+	if (!TestTrue(TEXT("set-up: the loading dungeon world was built"), Scene.IsUsable()))
+	{
+		if (Scene.Base.World)
+		{
+			Scene.Base.World->DestroyWorld(false);
+		}
+		return false;
+	}
+	ON_SCOPE_EXIT { Scene.Base.World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+
+	const FCataclysmLoadReport Report = FCataclysmSaveLoad::CharacterAndRun(*Scene.Base.World, *Scene.Base.Character,
+																			 Saved.CharacterId);
+	const FCataclysmSavedWalk Walk = Scene.Mode->WalkStateNow();
+	const int32 StacksAfter = Walk.StarvationCurseMovementStacks + Walk.StarvationCurseHealthStacks;
+	const bool bCarried = Scene.Mode->FloorBrief.Modifiers.Contains(OldKey);
+	int32 SiegePillars = 0;
+	for (TActorIterator<ACataclysmFloorObstacle> It(Scene.Base.World); It; ++It)
+	{
+		SiegePillars += (IsValid(*It) && It->RowKey() == FName(Effects::SiegeLinesKey)) ? 1 : 0;
+	}
+
+	AddInfo(FString::Printf(TEXT("LOAD OLD KEY: %s (%s); floor %d; the old key %s; %d Siege Lines pillars; %d stacks "
+								 "saved, %d after the load"),
+							FCataclysmSaveLoad::Describe(Report.Outcome), *Report.Why, Scene.Mode->FloorNumber,
+							bCarried ? TEXT("carried") : TEXT("NOT CARRIED"), SiegePillars, StacksSaved, StacksAfter));
+
+	TestEqual(TEXT("the load put the character and its run back"),
+			  static_cast<int32>(Report.Outcome), static_cast<int32>(ECataclysmLoadOutcome::Loaded));
+	TestEqual(TEXT("on the floor it was saved on"), Scene.Mode->FloorNumber, 2);
+	TestTrue(TEXT("the loaded floor still carries the old key"), bCarried);
+	TestEqual(TEXT("which raised nothing: no Siege Lines pillar stands"), SiegePillars, 0);
+	TestEqual(TEXT("and the floor panel has no line for it"),
+			  Scene.Mode->LiveCountsForTheFloor().Contains(OldKey) ? 1 : 0, 0);
+	TestEqual(TEXT("CONTROL: the Starvation Curse's stacks came back as saved"), StacksAfter, StacksSaved);
+
+	// AND THE FLOOR RUNS: beaten as play beats it, and left by its stairs' way to the next floor.
+	for (int32 Index = 0; Index < 8; ++Index)
+	{
+		Scene.Mode->Tick(ACataclysmDungeonGameMode::SecondsBetweenWaveChecks);
+	}
+	TestTrue(TEXT("the floor ran eight beats and the next floor was reached"), Scene.Mode->GoToFloor(3));
+	TestTrue(TEXT("which carries the old key too, doing nothing"), Scene.Mode->FloorBrief.Modifiers.Contains(OldKey));
+	return true;
+}
+
 #endif // WITH_AUTOMATION_TESTS
