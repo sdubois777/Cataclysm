@@ -2,6 +2,96 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-03 — War counts as built again: a character draws Demonic, Death and War first
+
+**Affects:** `game/Source/CataclysmEmpire/Empire/CataclysmRoster.cpp` (`UCataclysmRoster::Built` gains War) and `.h`
+(its comment); `game/Source/CataclysmEmpire/Tests/CataclysmRosterTests.cpp`
+(`Cataclysm.Roster.TheBuiltCataclysmsAreDemonicAndDeathAndNotWar` renamed
+`Cataclysm.Roster.TheBuiltCataclysmsAreDemonicDeathAndWar` and turned round, and two comments);
+`sim/cataclysm_sim/config.py` (`BUILT_CATACLYSMS` gains War); `sim/cataclysm_sim/policies.py` (the Siege shares'
+prose); `conftest.py` (the test hold installs before collection); `sim/tests/test_analysis_scripts.py` (two tests
+marked `real_built_list`); `tools/tests/test_a_simulation_test_faces_the_named_built_list.py` (the hold's own tests);
+`sim/tests/test_the_cataclysms_drawn_belong_to_the_character.py`,
+`tools/tests/test_a_character_keeps_its_cataclysm_draw.py` and
+`tools/tests/test_only_built_cataclysms_are_drawn_first.py` (the draws and figures they pin); `docs/Cataclysm_GDD_v2.md`
+(the sentence naming the built Cataclysms); this file.
+
+### The owner's choice
+
+On 2026-12-03 the project owner was asked whether War should now count as built. They chose the option labelled,
+verbatim, "Count War as built now". The option read, verbatim:
+
+> "Add War to the built list (one line in the game, one in the simulation, and their shared test). Then tier 1 and 2
+> runs can draw War, with no War creatures in its dungeons."
+
+This reverses the part of the entry of 2026-11-26, "War is not built: a character draws Demonic and Death first, and
+no longer War", that took War off the list. The rest of that entry and the ruling of 2026-11-26 it records, that only
+built Cataclysms are drawn first, stand.
+
+### What changes in play
+
+| What | Before | Now |
+|---|---|---|
+| The Cataclysms a character draws first | Demonic and Death, in a random order | Demonic, Death and War, in a random order |
+| A tier 1 or tier 2 run | faces Demonic or Death or both | may face War |
+| A tier 3 run | Demonic, Death and one unbuilt Cataclysm | Demonic, Death and War |
+| A run saved before this change | keeps the Cataclysms its record stores | unchanged; the character's next new run draws from the new list |
+
+War dungeons were already reached before this change, at tier 3 and up and when a city falls to War (a Quest Siege).
+What changes is that tiers 1 and 2 can reach them.
+
+### What a War dungeon holds
+
+Read from the code on 2026-12-03, not changed by this entry:
+
+- **Its creatures are the Demonic list, dealing War damage.** `FCataclysmFloorPopulator::PackKindsFor` has a case for
+  Death only (the Wraith in place of the Hellhound); every other Cataclysm, War among them, draws Imp, Hellhound, Brute,
+  Abyssal Warden and Corrupted Sentinel, with the Succubus as escort (`EscortFor`). The dungeon's damage type is War,
+  which has a resistance, Bleed as its ailment and an element visual.
+- **Three War rows can be drawn and have no code.** The enemy modifier `War_1_On_1` (`game/Data/EnemyModifiers.csv`)
+  can be drawn by a creature on a War floor and does nothing. The dungeon modifiers `War_Supply_Lines` and
+  `War_Battlefield_Tactics` (`game/Data/DungeonModifiers.csv`) can be drawn whenever War is active, and add only their
+  danger weight. This was already so at tier 3 and up.
+- **Bosses, quests and loot are no different from any other Cataclysm's.** Every floor boss is a Gatekeeper; War needs
+  10 Quest objectives; War's Quest dungeons are Sieges, which play as ordinary floors; drops are by rarity.
+- No check, assertion or refusal was found for War in the population, brief, roster or surge code.
+
+### The simulation
+
+`BUILT_CATACLYSMS` gains War, so the model's real default draws it at tiers 1 and 2 as the game does. The root
+`conftest.py` still holds every test not marked `real_built_list` at the list of 2026-11-26, Demonic and Death, so
+those tests do not move. `policies.py` stated Siege shares measured on that list (94.89 / 0.00 / 5.11 / 0.00); it now
+says they were measured on that list, that War counts as built again from 2026-12-03, and that the real default's
+shares have not been measured since. By the coordinating session's ruling, `experiments.py` was not run for this.
+
+THE TEST HOLD NOW INSTALLS BEFORE COLLECTION, in `pytest_configure`, rather than as a function-scoped fixture: a
+module-scoped fixture is made before the function-scoped fixtures of its first test, so once War was built such
+fixtures met the real list, and two tests compare this process with worker processes, which never had the hold. Five
+tests failed on the first whole run of this change: in `sim/tests/test_the_siege_prose_in_policies_is_true.py`,
+`test_the_shares_and_the_rate_are_what_a_campaign_produces` and
+`test_it_is_within_a_day_of_a_fresh_measurement[Bulwark]`;
+in `sim/tests/test_analysis_scripts.py`, `test_the_arrival_rate_is_the_engines_own_arithmetic`,
+`test_the_fan_out_measures_what_this_process_measures` and `test_the_fan_out_here_measures_what_this_process_measures`.
+The last two are marked `real_built_list`, so this process and its workers both meet the real list.
+
+### The judgements
+
+- **The order of the list carries no meaning.** `UCataclysmRoster::OrderFor` and `engine.cataclysm_order_for` ask only
+  whether a Cataclysm is in it, so Demonic, Death, War draws exactly as any other order of the three would.
+- **The C++ test's override check now uses a list without War**, since with War built a list holding War would show
+  nothing: inside an override naming Demonic alone War is not built, and once every override is gone it is again.
+
+### Not covered
+
+- **The Blueprints were not searched for the built list.** Only C++ and Python were.
+- Whether the cooked `DT_EnemyModifiers` and `DT_DungeonModifiers` assets hold the three War rows was not checked; the
+  CSVs do.
+- About 60 Unreal tests (`Cataclysm.SaveLoad.` and `Cataclysm.EmpireRunTier.` among them) begin runs from a seed taken
+  from the clock with no override, and can now meet War at tiers 1 and 2. They were not read one by one; the whole
+  Unreal run is what shows whether any assumed it could not.
+
+---
+
 ## 2026-12-03 — Kills by the player's minions, traps and gadgets count for Blood Gates and for the nine other floor rules that count the player's kills
 
 **Affects:** `game/Source/Cataclysm/AbilitySystem/CataclysmTeams.h` and `.cpp` (new `UCataclysmTeams::IsOwnedBy`);

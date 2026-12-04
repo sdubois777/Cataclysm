@@ -43,10 +43,24 @@ def test_a_test_naming_its_own_built_list_keeps_it(monkeypatch):
 
 @pytest.mark.real_built_list
 def test_a_test_marked_real_built_list_meets_the_configs_own_draw():
-    """A test whose subject is the draw meets the engine's own function, unreplaced."""
-    assert engine.cataclysm_order_for.__name__ == "cataclysm_order_for"
+    """A test whose subject is the draw meets the config's own built list: the first Cataclysm over 60 seeds is each
+    of the config's built ones, War among them, which the held list does not name."""
+    firsts = {engine.cataclysm_order_for(TuningConfig(), seed)[0] for seed in range(60)}
+    assert firsts == set(TuningConfig().BUILT_CATACLYSMS)
 
 
 def test_every_other_test_meets_the_held_draw():
-    """CONTROL for the one above: an unmarked test meets the replacement."""
-    assert engine.cataclysm_order_for.__name__ == "held"
+    """CONTROL for the one above: an unmarked test meets the held list over the same seeds."""
+    firsts = {engine.cataclysm_order_for(TuningConfig(), seed)[0] for seed in range(60)}
+    assert firsts == set(engine.cataclysm_order_for.built_list)
+
+
+@pytest.fixture(scope="module")
+def faced_by_a_module_fixture():
+    return {Simulation(TuningConfig(), seed=seed).active_types[0] for seed in range(20)}
+
+
+def test_a_module_scoped_fixture_meets_the_held_list(faced_by_a_module_fixture):
+    """A module-scoped fixture is made before any function-scoped fixture of the test that first asks for it, so the
+    hold has to be in place before then. Until 2026-12-03 the hold was a function-scoped fixture."""
+    assert faced_by_a_module_fixture == set(engine.cataclysm_order_for.built_list)
