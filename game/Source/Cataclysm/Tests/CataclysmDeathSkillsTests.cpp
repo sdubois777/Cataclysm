@@ -1137,13 +1137,13 @@ bool FCataclysmDeathSkillsBuiltRowsCarryTheirNumbersTest::RunTest(const FString&
 		 TEXT(""), false, 0.0f},
 		{TEXT("Fist"), ESlot::Special, TEXT("Nightshade"), EShape::Projectile, 2.0f, 12.0f, -1.0f, TEXT("Cripple"), 20.0f,
 		 TEXT("Poison"), false, 0.0f},
-		{TEXT("Whip"), ESlot::Heavy, TEXT("Soul Lash"), EShape::Strike, 5.0f, 0.0f, -1.0f, TEXT(""), 0.0f,
+		{TEXT("Whip"), ESlot::Heavy, TEXT("Soul Lash"), EShape::Strike, 5.0f, 0.0f, 233.0f, TEXT(""), 0.0f,
 		 TEXT("Necrosis"), false, 0.0f},
 		{TEXT("Whip"), ESlot::Special, TEXT("Gallows Chain"), EShape::Projectile, 0.5f, 14.0f, -1.0f, TEXT("Cripple"),
 		 30.0f, TEXT(""), false, 0.0f},
 		{TEXT("Whip"), ESlot::Movement, TEXT("Soul Herd"), EShape::Movement, 6.0f, 12.0f, -1.0f, TEXT(""), 0.0f, TEXT(""),
 		 false, 0.0f},
-		{TEXT("Spear"), ESlot::Heavy, TEXT("Reaping Arc"), EShape::Strike, 7.0f, 0.0f, 200.0f, TEXT(""), 0.0f,
+		{TEXT("Spear"), ESlot::Heavy, TEXT("Reaping Arc"), EShape::Strike, 7.0f, 0.0f, 252.0f, TEXT(""), 0.0f,
 		 TEXT("Necrosis"), false, 0.0f},
 		{TEXT("Sword"), ESlot::Movement, TEXT("Pale Stride"), EShape::Movement, 1.5f, 12.0f, -1.0f, TEXT("Cripple"), 30.0f,
 		 TEXT(""), false, 0.0f},
@@ -1152,7 +1152,7 @@ bool FCataclysmDeathSkillsBuiltRowsCarryTheirNumbersTest::RunTest(const FString&
 		{TEXT("Crossbow"), ESlot::Movement, TEXT("Parting Shot"), EShape::Movement, 10.0f, 10.0f, -1.0f, TEXT("Cripple"),
 		 30.0f, TEXT(""), false, 0.0f},
 		// SLICE DS2.
-		{TEXT("Greatsword"), ESlot::Heavy, TEXT("Gravebell"), EShape::Strike, 4.5f, 0.0f, -1.0f, TEXT(""), 0.0f,
+		{TEXT("Greatsword"), ESlot::Heavy, TEXT("Gravebell"), EShape::Strike, 4.5f, 0.0f, 197.0f, TEXT(""), 0.0f,
 		 TEXT("Necrosis"), false, 0.0f, /*bPermanent=*/false, /*bDetonates=*/true, /*bCommandStrike=*/true},
 		{TEXT("Greatsword"), ESlot::Ultimate, TEXT("Barrow Guard"), EShape::Summon, 5.0f, 0.0f, 300.0f, TEXT("Cripple"),
 		 30.0f, TEXT(""), true, 10.0f, /*bPermanent=*/true},
@@ -1162,7 +1162,7 @@ bool FCataclysmDeathSkillsBuiltRowsCarryTheirNumbersTest::RunTest(const FString&
 		 false, 15.0f, /*bPermanent=*/true},
 		{TEXT("Greataxe"), ESlot::Movement, TEXT("Open Grave"), EShape::Movement, 5.0f, 9.0f, -1.0f, TEXT(""), 0.0f,
 		 TEXT(""), false, 0.0f, /*bPermanent=*/false, /*bDetonates=*/true},
-		{TEXT("Staff"), ESlot::Heavy, TEXT("Marrow Lance"), EShape::Projectile, 1.2f, 14.0f, -1.0f, TEXT(""), 0.0f,
+		{TEXT("Staff"), ESlot::Heavy, TEXT("Marrow Lance"), EShape::Projectile, 1.2f, 14.0f, 132.0f, TEXT(""), 0.0f,
 		 TEXT("Necrosis"), false, 0.0f, /*bPermanent=*/false, /*bDetonates=*/true},
 		{TEXT("Staff"), ESlot::Ultimate, TEXT("Bone Choir"), EShape::Summon, 5.0f, 12.0f, 300.0f, TEXT("Cripple"), 20.0f,
 		 TEXT(""), false, 10.0f, /*bPermanent=*/true, /*bDetonates=*/false, /*bCommandStrike=*/false,
@@ -1182,9 +1182,9 @@ bool FCataclysmDeathSkillsBuiltRowsCarryTheirNumbersTest::RunTest(const FString&
 		 TEXT(""), false, 0.0f},
 		{TEXT("Greataxe"), ESlot::Support, TEXT("Death Rattle"), EShape::Debuff, 5.0f, 12.0f, -1.0f, TEXT("Cripple"),
 		 20.0f, TEXT(""), false, 0.0f},
-		{TEXT("Greataxe"), ESlot::Heavy, TEXT("Grim Swath"), EShape::Strike, 4.0f, 0.0f, 200.0f, TEXT(""), 0.0f, TEXT(""),
+		{TEXT("Greataxe"), ESlot::Heavy, TEXT("Grim Swath"), EShape::Strike, 4.0f, 0.0f, 208.0f, TEXT(""), 0.0f, TEXT(""),
 		 false, 0.0f},
-		{TEXT("Wand"), ESlot::Heavy, TEXT("Hungering Soul"), EShape::Projectile, 1.0f, 14.0f, -1.0f, TEXT(""), 0.0f,
+		{TEXT("Wand"), ESlot::Heavy, TEXT("Hungering Soul"), EShape::Projectile, 1.0f, 14.0f, 278.0f, TEXT(""), 0.0f,
 		 TEXT("Necrosis"), false, 0.0f},
 		{TEXT("Wand"), ESlot::Special, TEXT("Restless Spirits"), EShape::Projectile, 1.0f, 12.0f, 25.0f, TEXT(""), 0.0f,
 		 TEXT("Necrosis"), false, 0.0f},
@@ -1193,7 +1193,7 @@ bool FCataclysmDeathSkillsBuiltRowsCarryTheirNumbersTest::RunTest(const FString&
 		{TEXT("Spear"), ESlot::Ultimate, TEXT("Pale Rider"), EShape::Movement, 2.5f, 14.0f, 300.0f, TEXT("Cripple"), 50.0f,
 		 TEXT(""), false, 0.0f},
 		// SLICE DS4.
-		{TEXT("Sword"), ESlot::Heavy, TEXT("Mercy Stroke"), EShape::Strike, 2.5f, 0.0f, 300.0f, TEXT(""), 0.0f, TEXT(""),
+		{TEXT("Sword"), ESlot::Heavy, TEXT("Mercy Stroke"), EShape::Strike, 2.5f, 0.0f, 281.0f, TEXT(""), 0.0f, TEXT(""),
 		 false, 0.0f},
 		{TEXT("Staff"), ESlot::Special, TEXT("Grave Mouth"), EShape::Summon, 3.0f, 12.0f, -1.0f, TEXT(""), 0.0f, TEXT(""),
 		 false, 2.0f},
@@ -1212,13 +1212,13 @@ bool FCataclysmDeathSkillsBuiltRowsCarryTheirNumbersTest::RunTest(const FString&
 		// SLICE DS5.
 		{TEXT("Staff"), ESlot::Movement, TEXT("Wraithwalk"), EShape::Movement, 1.5f, 12.0f, -1.0f, TEXT("Cripple"), 30.0f,
 		 TEXT(""), false, 0.0f},
-		{TEXT("Fist"), ESlot::Heavy, TEXT("Gravetouch"), EShape::Strike, 2.0f, 0.0f, -1.0f, TEXT(""), 0.0f, TEXT("Bleed"),
+		{TEXT("Fist"), ESlot::Heavy, TEXT("Gravetouch"), EShape::Strike, 2.0f, 0.0f, 279.0f, TEXT(""), 0.0f, TEXT("Bleed"),
 		 false, 0.0f},
 		{TEXT("Spear"), ESlot::Special, TEXT("Soul Lance"), EShape::Projectile, 1.0f, 14.0f, -1.0f, TEXT(""), 0.0f,
 		 TEXT(""), false, 0.0f},
 		{TEXT("Crossbow"), ESlot::Support, TEXT("Carrion Crows"), EShape::SelfBuff, 10.0f, 0.0f, 40.0f, TEXT(""), 0.0f,
 		 TEXT(""), false, 0.0f},
-		{TEXT("Crossbow"), ESlot::Heavy, TEXT("Coffin Nail"), EShape::Projectile, 0.4f, 14.0f, -1.0f, TEXT(""), 0.0f,
+		{TEXT("Crossbow"), ESlot::Heavy, TEXT("Coffin Nail"), EShape::Projectile, 0.4f, 14.0f, 298.0f, TEXT(""), 0.0f,
 		 TEXT(""), false, 0.0f},
 	};
 	TestEqual(TEXT("set-up: forty-four rows are written whole, twelve by slice DS1, ten by DS2, nine by DS3, eight by "
@@ -1298,7 +1298,7 @@ bool FCataclysmDeathSkillsBuiltRowsCarryTheirNumbersTest::RunTest(const FString&
 		 TEXT("")},
 		{TEXT("Greataxe"), ESlot::Support, 0.0f, TEXT(""), 0.0f, 0.0f, 0.0f, 0.0f, false, TEXT("Rise"), 0.0f,
 		 TEXT("Husk")},
-		{TEXT("Greataxe"), ESlot::Heavy, 2.0f, TEXT("Fervour"), 0.5f, 350.0f, 0.0f, 0.0f, false, TEXT(""), 0.0f,
+		{TEXT("Greataxe"), ESlot::Heavy, 2.0f, TEXT("Fervour"), 0.5f, 364.0f, 0.0f, 0.0f, false, TEXT(""), 0.0f,
 		 TEXT("")},
 		{TEXT("Wand"), ESlot::Heavy, 2.0f, TEXT(""), 0.0f, 0.0f, 0.0f, 0.0f, false, TEXT("Leap"), 8.0f, TEXT("")},
 		{TEXT("Wand"), ESlot::Special, 1.0f, TEXT(""), 0.0f, 0.0f, 0.0f, 0.0f, false, TEXT(""), 0.0f, TEXT("")},
@@ -4090,11 +4090,12 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmDeathSkillsGrimSwathTest,
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
 /**
- * The Greataxe's Grim Swath, its own row: "Mow a wide swath in front of you for 200% weapon damage, 1% more for every 2
- * Fervour you hold, to at most 350%. Every enemy it kills gives you 2 more Fervour." Each swing a fresh caster and
- * creature 2 m ahead, 100 m apart: at 100 Fervour it strikes half again as hard as at none (300% against 200%), and at
- * 150 for its 350% ceiling, 1.75 times. A swing from no Fervour that kills a creature of 1 health pays 2; THE CONTROL is
- * the swing at none, whose 200% the others are read against.
+ * The Greataxe's Grim Swath, its own row: "Mow a wide swath in front of you for 208% weapon damage, 1% more for every 2
+ * Fervour you hold, to at most 364%. Every enemy it kills gives you 2 more Fervour." Each swing a fresh caster and
+ * creature 2 m ahead, 100 m apart: at 100 Fervour it strikes half again as hard as at none (312% against 208%), and at
+ * 150 for its 364% ceiling, 1.75 times. A swing from no Fervour that kills a creature of 1 health pays 2; THE CONTROL is
+ * the swing at none, whose 208% the others are read against. The figures are the per-skill damage ruling's of
+ * 2026-12-03 (`tools/skill_damage.py`); until then 200% and 350%, the same ratio.
  */
 bool FCataclysmDeathSkillsGrimSwathTest::RunTest(const FString&)
 {
@@ -4130,13 +4131,13 @@ bool FCataclysmDeathSkillsGrimSwathTest::RunTest(const FString&)
 	};
 
 	const float AtNone = LostAt(0.0f, 0.0f);
-	if (!TestTrue(TEXT("control: the swath at no Fervour strikes for its 200%"), AtNone > 0.0f))
+	if (!TestTrue(TEXT("control: the swath at no Fervour strikes for its 208%"), AtNone > 0.0f))
 	{
 		return false;
 	}
-	TestEqual(TEXT("at 100 Fervour, half again as hard: 300% against 200%"), LostAt(100.0f, 100.0f) / AtNone, 1.5f,
+	TestEqual(TEXT("at 100 Fervour, half again as hard: 312% against 208%"), LostAt(100.0f, 100.0f) / AtNone, 1.5f,
 			  DeathSkillAllowance);
-	TestEqual(TEXT("at 150 Fervour, its 350% ceiling: 1.75 times"), LostAt(150.0f, 200.0f) / AtNone, 1.75f,
+	TestEqual(TEXT("at 150 Fervour, its 364% ceiling: 1.75 times"), LostAt(150.0f, 200.0f) / AtNone, 1.75f,
 			  DeathSkillAllowance);
 
 	FDeathSkillFighter Reaper(World, FVector(0.0f, 300.0f * DeathSkillMetre, 0.0f));
@@ -4804,11 +4805,11 @@ bool FCataclysmDeathSkillsBuffLengthensMeleeReachTest::RunTest(const FString&)
 // ==========================================================================
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmDeathSkillsMercyStrokeTest,
-	"Cataclysm.DeathSkills.MercyStrokeStrikesOneEnemyForThreeHundredAndIsReadyAgainWhenItKills",
+	"Cataclysm.DeathSkills.MercyStrokeStrikesOneEnemyAndIsReadyAgainWhenItKills",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
 /**
- * The Sword's Mercy Stroke, its own row: "One slow, deliberate stroke at a single enemy for 300% weapon damage. If the
+ * The Sword's Mercy Stroke, its own row: "One slow, deliberate stroke at a single enemy for 281% weapon damage. If the
  * stroke kills, the sword is ready to strike again at once." Pressed at a creature of 1 health 2 m ahead, it strikes
  * that one alone -- a second creature beside it, inside its 2.5 m, takes nothing -- kills it, and its cooldown is taken
  * off at once. THE CONTROL, 100 m along +Y: pressed at a creature it leaves standing, its cooldown runs.
