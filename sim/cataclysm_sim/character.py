@@ -777,7 +777,11 @@ SKILL_SLOTS: dict[str, SkillSlot] = {
                   "it the anchor every other slot is measured against.",
                   typical_cooldown=0.0, cooldown_lowest=0.0,
                   cooldown_highest=0.0, mana_cost=0.0),
-        SkillSlot("Heavy", 250.0, 175.0, 350.0,
+        # THE BAND OPENS TO 100, the per-skill damage ruling of 2026-12-03:
+        # the 175 was a session's figure (2026-08-03, issue #107), not the
+        # owner's, and a Heavy skill that does much besides its hit now gives
+        # up hit for it (`tools/skill_damage.py`).
+        SkillSlot("Heavy", 250.0, 100.0, 350.0,
                   "The design calls it often the primary damage button, on a "
                   "moderate cooldown.",
                   typical_cooldown=1.5, cooldown_lowest=1.0,

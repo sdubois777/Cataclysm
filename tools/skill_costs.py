@@ -6,6 +6,10 @@ entry, the research and every judgement; the short form:
 
 - V, the value of one use, in percent of weapon damage: damage percent x hits x area factor, plus the closing hit and
   the ground's damage, x 1.25 when the skill moves, stuns or knocks back what it hits. Ailments are not counted.
+- AMENDED 2026-12-03 BY THE PER-SKILL DAMAGE RULING (`tools/skill_damage.py`): the ground's damage counts at
+  `GROUND_OCCUPANCY`, half its duration, where it counted all of it (ruled Q4, a judgement); and a damage row of a slot
+  the damage method sets (`skill_damage.BATCH_SLOTS`) is priced from its budget there, `skill_damage.cost_value`, not
+  from V, so skills of equal expected value cost the same and the slot's average cost stays where it was (ruled Q3).
 - DAMAGE (every Heavy and Special strike, projectile and trap): mana 0.05 x V, cooldown V / 200 s. Pressed on cooldown
   every damage skill then spends 10 mana a second at level 100, the Heavy slot's rate, which the design document's
   "affordable from mana regeneration alone" sentence states.
@@ -70,6 +74,9 @@ CONTROL_SHARE = 1.25
 PIERCE_SHARE = 0.25
 #: Judgement: rows write `Pierce=99` for "every enemy in its path", which would make a bolt worth 25 hits.
 PIERCE_COUNTED_AT_MOST = 4
+#: The share of a ground's duration an enemy is counted as standing in it. A judgement, ruled 2026-12-03 (Q4) for this
+#: method and the per-skill damage method alike; until then this method counted the whole duration.
+GROUND_OCCUPANCY = 0.5
 
 #: The War session's trap figures (mana, cooldown), ruled exceptions to the DAMAGE rule: the coordinating session,
 #: 2026-12-03, with the 0.5 s floor on the two that had none.
@@ -148,8 +155,8 @@ def minion_count(params: dict[str, str]) -> float:
 
 
 def value_of(slot: str, shape: str, damage_percent: float | None, params: dict[str, str],
-             slot_damage: dict[str, float]) -> float:
-    """V: what one use delivers, in percent of weapon damage."""
+             slot_damage: dict[str, float], ground_occupancy: float = GROUND_OCCUPANCY) -> float:
+    """V: what one use delivers, in percent of weapon damage. `ground_occupancy=1.0` is the method as #3081 ruled it."""
     states_damage = damage_percent is not None and damage_percent >= 0.0
     damage = damage_percent if states_damage else slot_damage.get(slot, 0.0)
 
@@ -177,7 +184,7 @@ def value_of(slot: str, shape: str, damage_percent: float | None, params: dict[s
 
     value = damage * hits * area + number(params, "FinalHitPercent") * area
     value += (damage * number(params, "GroundPercent") / 100.0 * number(params, "GroundDuration")
-              * area_factor(number(params, "GroundRadius")))
+              * area_factor(number(params, "GroundRadius")) * ground_occupancy)
     if params.get("ForcedMovement") or number(params, "StunSeconds") > 0.0 or number(params, "Knockback") > 0.0:
         value *= CONTROL_SHARE
     return value
@@ -194,12 +201,16 @@ def round_cooldown(seconds: float) -> float:
 
 
 def price(name: str, slot: str, shape: str, damage_percent: float | None, params_text: str | None,
-          slot_damage: dict[str, float]) -> Price | None:
-    """The method's figures for one Weapon Skills row, or None for the Aura slot, which is not priced."""
+          slot_damage: dict[str, float], as_ruled_by_3081: bool = False) -> Price | None:
+    """The method's figures for one Weapon Skills row, or None for the Aura slot, which is not priced.
+
+    `as_ruled_by_3081=True` prices it as the method did before the per-skill damage ruling: the whole of a ground's
+    duration, and every damage row from V. The workbook script uses it to know a cell #3081 wrote."""
     if slot == "Aura":
         return None
     params = shape_params(params_text)
-    value = value_of(slot, shape, damage_percent, params, slot_damage)
+    value = value_of(slot, shape, damage_percent, params, slot_damage,
+                     ground_occupancy=1.0 if as_ruled_by_3081 else GROUND_OCCUPANCY)
 
     if name in TRAP_FIGURES:
         mana, cooldown = TRAP_FIGURES[name]
@@ -243,5 +254,11 @@ def price(name: str, slot: str, shape: str, damage_percent: float | None, params
                      round_mana(SUMMON_MANA_BASE + SUMMON_MANA_PER_MINION * minion_count(params)),
                      round_cooldown(seconds))
 
+    # A SLOT THE DAMAGE METHOD SETS is priced from the row's budget there (ruled Q3, 2026-12-03), which does not depend
+    # on the row's Damage Percent: what a skill gives up in hit for its other effects it does not also save in cost.
+    import skill_damage  # here, not at the top: skill_damage imports this module
+
+    if skill_damage.in_batch(slot, shape) and not as_ruled_by_3081:
+        value = skill_damage.cost_value(slot, shape, params, slot_damage[slot])
     return Price("damage", value, round_mana(DAMAGE_MANA_PER_VALUE * value),
                  round_cooldown(DAMAGE_SECONDS_PER_VALUE * value))
