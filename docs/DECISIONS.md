@@ -2,6 +2,136 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-03 — Following gadgets take places on a ring round the player, and a gadget stands on the floor
+
+**Affects:**
+- `game/Source/Cataclysm/AbilitySystem/CataclysmMinion.h` and `.cpp`:
+  - `WalkAfterSummoner` walks to a ring place.
+  - New: `GadgetRingRadiusCm`, `GadgetRingPlaceFor`, `StandGadgetOnTheFloor`, `bWalkingToRingPlace`, and three
+    constants.
+  - `Spawn` stands a gadget on the floor.
+- `game/Source/Cataclysm/Tests/CataclysmFollowingGadgetTests.cpp` (new, seven tests).
+- `game/Source/Cataclysm/Tests/CataclysmWarVowsV5b3Tests.cpp` (one expectation).
+- This file (this entry).
+
+**The owner's report**, 2026-12-03, verbatim: "2. My gadgets are now floating below the floor for some reason. 3. With
+gadgets follow you and Cat's Cradle there's never enough space inbetween the gadgets for the tripwire to actually
+matter. Maybe we should create a minimum distance between them, or give them the same behavior as minions?"
+
+### WHAT WAS WRONG, READ FROM THE CODE
+
+- **Item 3.** Walking Arsenal (`ACataclysmMinion::WalkAfterSummoner`) moved a gadget farther than 8 m from its player
+  straight toward the player, and stopped it at 8 m. While the player walked one way, every following gadget ended at
+  nearly one point, 8 m behind. Cat's Cradle wires every pair within 10 m and catches a creature within 50 cm of a
+  wire (`DeviceWireCrossingCm`), so a wire of next to no length caught next to nothing.
+- **Item 2: two causes, both read from the code. Neither was reproduced on the owner's floor; the tests build their own
+  steps.**
+  - A following gadget was moved across the flat only (`GetSafeNormal2D`, `SetActorLocation`). Following the player up
+    a step or a slope, it kept its old height and ended inside the higher ground.
+  - A placing is held at the caster's height (`UCataclysmSkillTemplate::AimedPointWithin`, "Held at the caster's own
+    height"). A gadget aimed onto ground more than about 50 cm above the caster's feet had its capsule (half height
+    45 cm) placed inside that ground.
+
+**"As minions do" had no mechanism to copy.** Minions do not take formation places: `FollowCommander` walks a minion to
+its commander with an acceptance distance, and crowd avoidance spreads a pack. The nearest precedent is the gadget ring
+`MoveEveryGadgetOf` and `PullOtherGadgetsTo` already use, so the first of the owner's two options is built, with places.
+
+**Genre research settles nothing here.** No shipped action RPG was found that spaces deployables following the player.
+- Guild Wars 2 players report its Engineer turrets do not follow
+  (https://en-forum.guildwars2.com/topic/104192-roaming-turrets).
+- Path of Exile and Last Epoch formations exist only as player suggestions
+  (https://forum.lastepoch.com/t/minion-formation-interface/51067, https://www.pathofexile.com/forum/view-thread/3689623).
+- Engine tooling uses a formation offset per follower relative to the leader, with a tolerance band
+  (https://orkframework.com/guide/editor/3d-rpg-playground/16-follow-me/).
+
+So the shape below is a judgement for this game. The research was done for the plan of that morning and was not fetched
+again for this entry.
+
+### THE RULE AS BUILT
+
+Planned by the War passive-tree session, accepted by the coordinating session at 10:41, with four changes it accepted
+on registration (A to D).
+
+- **A following gadget walks to its own place.** Gadget k of the player's N living gadgets, by placing order, goes at
+  the angle 2πk/N on a ring round the player. The angles are fixed in the world, so the ring does not turn as the
+  player turns.
+- **Radius.** R = min(8 m, max(4 m, 3 m / (2 sin(π/N)))); one gadget is at 4 m (D, since the formula divides by nought
+  there).
+  - R is 4 m up to eight gadgets, 5.80 m at twelve, and 7.69 m at sixteen.
+  - The 8 m cap is first reached at seventeen (D: the plan said sixteen). Past it, neighbours are nearer than 3 m.
+- **Judgements, labelled as such:**
+  - 4 m is the smallest ring. At 4 m the ring's 8 m diameter is inside Cat's Cradle's 10 m, so every pair is wired.
+  - 3 m between neighbours: three times a wire's 1 m catching band, and more than twice the widest body in the dungeon
+    (the Brute's chest sphere, 82.1 cm).
+  - It stops within 50 cm of its place.
+- **When it walks (A).** It starts walking only when it is farther than the reach, as before, and then walks until it is
+  within 50 cm of its place. A gadget the player put down within the reach stays where it was put while the player
+  stands. One flag per gadget, `bWalkingToRingPlace`, remembers the walk.
+- **Walls (B).** No test world in this project has a navigation mesh; the crowd tests assert theirs has none. So the
+  place is not projected onto one. Instead a trace on world-static geometry runs from the player to the place, at the
+  player's height. A hit draws the place back to the hit, less the gadget's capsule radius (30 cm), on the player's
+  side. **Limit: the walk step itself is not swept, as before, so a gadget already beyond a wall still crosses it.** Only
+  the place it is sent to is kept on the player's side.
+- **The floor (C).** `StandGadgetOnTheFloor` puts a gadget's capsule bottom on the surface
+  `CataclysmEffectPlacement::FloorSurfaceUnder` finds.
+  - It is called at a gadget's placing in `ACataclysmMinion::Spawn`, searched from the height it was placed at.
+  - It is called after every Walking Arsenal step, searched from the player's height.
+  - It moves nothing where no surface is found, which is every test world that builds no geometry.
+  - **Traps go through `Spawn` too and are left unchanged:** the helper does nothing for a minion that is not a gadget,
+    and traps are not in this ruling. Nor is a walking summon.
+- **Still not bolted while walking.** `WalkAfterSummoner` does not call `BoltAfterMove`; only a move does
+  (`MoveEveryGadgetOf`, `PullOtherGadgetsTo`). A player holding Walking Arsenal and Bolted Together keeps separate
+  gadgets while they walk.
+- **One behaviour for every following gadget,** with or without Cat's Cradle. Walking Arsenal's text, "staying within 8
+  metres of you", stays true.
+
+### TESTS REGISTERED, AND THE GUARD PROOFS
+
+Registered with the coordinating session before the code, and accepted. Seven new Unreal tests, group
+`Cataclysm.FollowingGadgets.`. Floors, steps and walls are boxes of world-static geometry blocking every channel, built
+as the effect placement and War skills tests build theirs.
+
+| # | Test | What it asserts |
+|---|---|---|
+| 1 | `TheRingRadiusKeepsNeighboursThreeMetresApartWithinTheFollowReach` | R(1, 2, 4, 8, 12, 16, 17, 20) = 4, 4, 4, 4, 5.80, 7.69, 8, 8 m; neighbours at least 3 m apart from two to sixteen |
+| 2 | `FourFollowingGadgetsStayThreeMetresApartWhileThePlayerWalks` | control: two turrets within the reach do not move while the player stands; four turrets after a 30 m walk are each at least 3 m from every other and within 8 m of the player |
+| 3 | `WithCatsCradleAnEnemyWalkingAtThePlayerIsPinnedOnTheWayIn` | control: with no gadget a creature walked in from 12 m reaches a metre from the player unpinned; after the walk, one is pinned before a metre |
+| 4 | `ARingPlaceBeyondAWallIsDrawnBackToThePlayersSide` | a lone turret's place 4 m east, beyond a wall whose face is 1.5 m east, is drawn back to 1.2 m; it ends there and never passes the face |
+| 5 | `AFollowingGadgetClimbsAStepAndStandsOnIt` | a turret following the player onto a 50 cm step ends with its bottom on the step's top |
+| 6 | `AFollowingGadgetWalksDownAStepAndStandsOnIt` | a turret following the player off the step ends with its bottom on the low floor |
+| 7 | `AGadgetPlacedAboveRaisedGroundStandsOnItsTop` | two turrets placed at the caster's height: one over an 80 cm platform stands on its top, one over bare floor on the floor |
+
+Tests 2, 3, 5, 6 and 7 are predicted to fail on the code before this change; test 4 tests the new place rule.
+
+**One existing expectation moves (A).** `Cataclysm.WarVowsV5b3.AGadgetFartherThanEightMetresWalksAfterThePlayerAndStopsAtEight`
+asserted that enough steps bring its turret "to 8 m and no nearer". It now asserts the turret's ring place, 4 m east,
+within 50 cm. Its control, that a turret within 8 m does not move, is unchanged. Its name is kept.
+
+**Python:** no new test. The Walking Arsenal checks in `tools/tests` read the row's text and the workbook count only.
+
+**Registered figures.**
+- Unreal whole run: development's last measured total plus 7, restated against the base measured before the window.
+  The count that skips part of what it checks is unchanged.
+- Saves: 0 written by `Cataclysm.FollowingGadgets.`.
+- The narrow run performs 7. `Cataclysm.WarVowsV5b3.` (2 tests) and `Cataclysm.WarVowsV5b2.` (3) pass.
+
+**Guard proofs**, each with `prove_cpp_guard`, prefix `Cataclysm.FollowingGadgets.`; the exact break texts are sent
+before the window:
+- P1, the ring place replaced by the old target (the point at the reach on the line to the player). Predicted to fail
+  2, 3 and 4.
+- P2, the wall draw-back removed. Predicted to fail 4 only.
+- P3, the floor standing removed in `StandGadgetOnTheFloor`. Predicted to fail 5, 6 and 7.
+- Each restored: 7 of 7.
+
+**A correction made before any run (accepted by the coordinating session).** As first written, tests 5 and 6 put the
+step's edge 5 m east of the origin. With the edge there, the old target that P1 puts back (the point at the reach on the
+line to the player) lies on the other level from the ring place, so P1 would also have failed tests 5 and 6, against
+its registration of 2, 3 and 4. The step's edge was moved to 10 m before any Unreal run: test 5 now stands the player at
+20 m and test 6 the turret at 20 m, so under P1 the old target lies on the same level as the ring place. The
+registration above is unchanged; the test layout was corrected to match it.
+
+---
+
 ## 2026-12-03 — A kill by the player's minion's death blast or explosion counts for Blood Gates: two tests
 
 **Affects:** `game/Source/Cataclysm/Tests/CataclysmDungeonModifierEffectsTests.cpp` (two new tests); this file (this
