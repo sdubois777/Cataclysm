@@ -90,9 +90,11 @@ tier". No rule sets how many days the arenas take, and no test pins it.
 ### Slice S2: what the game records, and how an older save is converted
 
 **Affects:** `game/Source/CataclysmEmpire/Empire/CataclysmSurge.h` (`FCataclysmContribution`,
-`FCataclysmDungeon::Arenas`); `Empire/CataclysmEmpireRun.h` and `.cpp` (`CataclysmContributions`, `ClearDungeon`,
-`OpenCataclysmDungeonIfEarned`, `Begin`); `game/Source/Cataclysm/Save/CataclysmSaveRecords.h`, `CataclysmSaveGather.cpp`
-and `CataclysmSaveApply.cpp`; `game/Tests/SaveFixtures/Run_v23.json`; `docs/Save_System_Design.md` (the run record's
+`FCataclysmDungeon::Arenas`); `game/Source/CataclysmEmpire/Empire/CataclysmEmpireRun.h` and
+`game/Source/CataclysmEmpire/Empire/CataclysmEmpireRun.cpp` (`CataclysmContributions`, `ClearDungeon`,
+`OpenCataclysmDungeonIfEarned`, `Begin`); `game/Source/Cataclysm/Save/CataclysmSaveRecords.h`,
+`game/Source/Cataclysm/Save/CataclysmSaveGather.cpp` and `game/Source/Cataclysm/Save/CataclysmSaveApply.cpp`;
+`game/Tests/SaveFixtures/Run_v23.json`; `docs/Save_System_Design.md` (the run record's
 list); the tests in `Cataclysm.EarnedBoss.`, `Cataclysm.EarnedBossSave.` and `tools/tests/test_surge_port.py`.
 
 - **Each ordinary dungeon defeated is a contribution**, recorded on the run with the Cataclysm that sent it and its
