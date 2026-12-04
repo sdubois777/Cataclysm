@@ -1038,6 +1038,11 @@ INVENTORY = {
      'FName(UCataclysmSkillEffects::KnockdownSecondsStat), SkillTags, 0.0f'):
         "a skill's own cost and shape, asked before any blow exists",
     ('game/Source/Cataclysm/AbilitySystem/CataclysmSkillTemplate.cpp',
+     'FName(PullTowardAimMetresStat), SkillTags, 0.0f'):
+        "the metres a row drags a skill's landed blow toward its aim (ruled 2026-12-04), asked with the skill's "
+        "tags alone: no row conditions it on the target yet, and one that does (DTH-WHP-M-6, only enemies with "
+        "Necrosis) must hand the target, distance and stagger over",
+    ('game/Source/Cataclysm/AbilitySystem/CataclysmSkillTemplate.cpp',
      'FName(TEXT("added_health_cost")), SkillTags, FromAttribute'):
         "a skill's own cost and shape, asked before any blow exists",
     ('game/Source/Cataclysm/AbilitySystem/CataclysmSkillTemplate.cpp',
