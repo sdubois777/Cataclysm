@@ -469,7 +469,7 @@ bool FCataclysmLungeKillRowTest::RunTest(const FString&)
 	TestTrue(TEXT("the row's action is the move-and-strike"), Actions[0].bDashToStrongestAndStrike);
 	TestEqual(TEXT("for 100% of weapon damage"), Actions[0].Percent, 100.0f, 0.001f);
 	AddInfo(FString::Printf(TEXT("the control's sword skill is %s"), *Other->Name));
-	System->SetPoolActions(Actions);
+	System->SetPoolActions(TArray<FCataclysmPoolAction>(Actions));
 
 	float WeakWas = HealthOf(Weak), StrongWas = HealthOf(Strong), FarWas = HealthOf(Far);
 	System->ActOnEvent(FName(TEXT("kill")), &Other->Tags, 0.0f, /*bLanded=*/true, nullptr);

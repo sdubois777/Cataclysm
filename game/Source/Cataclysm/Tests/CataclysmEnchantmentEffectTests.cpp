@@ -30716,7 +30716,7 @@ bool FCataclysmQuenchRepeatRowTest::RunTest(const FString&)
 	{
 		return false;
 	}
-	Rig.System->SetPoolActions(Actions);
+	Rig.System->SetPoolActions(TArray<FCataclysmPoolAction>(Actions));
 	const FVector Aim = Rig.Player->GetActorLocation() + FVector(300.0f, 0.0f, 0.0f);
 
 	ThePlayerUses(Rig.Player, Flashpoint->Name, Flashpoint->Tags, ECataclysmAbilitySlot::Movement, Aim);
