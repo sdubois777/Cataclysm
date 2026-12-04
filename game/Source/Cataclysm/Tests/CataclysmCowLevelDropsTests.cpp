@@ -295,10 +295,12 @@ bool FCataclysmCowLevelLiveKillsTest::RunTest(const FString&)
 
 		const int32 RarityTier = bCow ? FDrop::RarityTierFor(Played, ECataclysmDungeonSubType::CowLevel) : 0;
 		const int32 GearRolls = bCow ? FDrop::GearRollsFor(ECataclysmDungeonSubType::CowLevel) : 1;
-		FRandomStream Stream(20261205);
 		constexpr int32 BossStep = 4;
 		for (int32 Kill = 0; Kill < 20; ++Kill)
 		{
+			// A STREAM OF THE KILL'S OWN, as the game seeds each kill (`ACataclysmEnemyCharacter`). With one stream for
+			// all twenty, the Cow Level's extra items would move every later kill's counts to other draws.
+			FRandomStream Stream(20261205 + Kill);
 			UCataclysmDropSpawner::SpawnDropsFor(
 				World, BossStep, /*MagicFind=*/100000.0f, UCataclysmDropRoll::BaselineLootQuantity * 40.0f,
 				FVector(Kill * 400.0f, 0.0f, 40.0f), Stream, /*bMarked=*/false, /*bInfested=*/false,
