@@ -63,6 +63,12 @@ Not doubled:
 where it was. In a Cow Level the extra items draw after the count, so what rolls after them comes from later in the
 stream.
 
+**What the tests do not reach.** A test world has no authority game mode, so no test reaches the two lookups in a real
+kill: `GearRarityTierIn` at the drop spawner and `GearRollsIn` at the kill site. `ACowLevelDungeonGameModeAnswersTheNextTierAndTwice`
+tests the decision those lookups make, from a spawned dungeon game mode, and `ACowLevelKillDropsTwiceTheGearAtTheNextTiersRarity`
+tests what the spawner does with their answers. It is the split `DifficultyTierIn` and `DropsAreChaoticIn` already
+make, and the coordinating session accepted the gap on that precedent on 2026-12-04.
+
 ### Judgements, by the coordinating session on 2026-12-04
 
 - **At tier 8 there is no next tier.** A Cow Level there rolls tier 8's own rarity, the clamp
