@@ -109,6 +109,10 @@ What the run with the rule printed:
 
 The log held no "Package is unloadable" line after any run, and every checkout had all 142 LFS files.
 
+Python, after the merge, at `d8de6289e`: `python -u -m pytest --junit-xml=...` printed
+`10752 passed, 10 skipped in 1419.07s`, and the JUnit file agrees: 10762 tests, 0 failures, 0 errors, 10 skipped.
+`ruff check .` printed `All checks passed!`.
+
 ---
 
 ## 2026-12-04 — Rapid Descent is a share of the walk, -2.5% a point compounded, as the other Explorer speed nodes are
