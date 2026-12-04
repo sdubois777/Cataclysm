@@ -48,6 +48,25 @@ struct CATACLYSM_API FCataclysmSkillScreenRow
 };
 
 /**
+ * One column of the skills page: a slot and every skill made for it. The skills page item of 2026-12-03, the owner:
+ * "give columns like: Basic, Heavy, Special, Aura, Ultimate, Movement and under them would be each skill from those
+ * specific types".
+ *
+ * A PLAIN STRUCT, read by the screen and by its tests, never by a Blueprint.
+ */
+struct CATACLYSM_API FCataclysmSkillScreenColumn
+{
+	/** The slot the column is for: Basic, Heavy, Special, Aura, Ultimate, Movement or Support. */
+	ECataclysmAbilitySlot Slot = ECataclysmAbilitySlot::None;
+
+	/**
+	 * Every skill made for that slot (`UCataclysmWeaponSkills::DesignedSlotOf`), in the order it was handed. The Basic
+	 * column holds one basic attack per held weapon type that has one, and no other column holds a basic attack.
+	 */
+	TArray<FCataclysmWeaponSkill> Skills;
+};
+
+/**
  * The screen a player chooses which skill goes on which key: the six keys, the pool the worn weapons make, and a
  * "clear the slot" control. Issue #837 layer 4, ruled 2026-10-25.
  *
@@ -85,8 +104,26 @@ public:
 	virtual void NativeTick(const FGeometry& MyGeometry, float InDeltaTime) override;
 	//~ End UUserWidget
 
-	/** The line above the six keys (ruled Q8): the basic attack has no choice. */
-	static const TCHAR* BasicAttackLine;
+	/**
+	 * The line above the six keys: which held weapon the basic attack comes from, "Basic attack: from the Crossbow", or
+	 * "Basic attack: none" when no held weapon has one. Ruled Q8 as "Basic attack: from the weapon" until the skills page
+	 * item of 2026-12-03 let the player choose the weapon in the Basic column.
+	 */
+	static FString BasicAttackLineFor(const FString& WeaponType);
+
+	/**
+	 * The page's columns in the owner's order, Basic, Heavy, Special, Aura, Ultimate, Movement, and then Support, last
+	 * (ruled 2026-12-03): the owner's list named six and left Support out.
+	 */
+	static const TArray<ECataclysmAbilitySlot>& ColumnOrder();
+
+	/**
+	 * The page's columns: one per `ColumnOrder` slot, always all seven, each holding every skill made for it, in the
+	 * order handed. `Pool` is the worn weapons' pool (`UCataclysmWeaponSlotsComponent::GetSkillPool`) and `BasicAttacks`
+	 * the basic attack of each held weapon type that has one. A skill made for no slot of the seven is in no column.
+	 */
+	static TArray<FCataclysmSkillScreenColumn> ColumnsFor(const TArray<FCataclysmWeaponSkill>& Pool,
+														  const TArray<FCataclysmWeaponSkill>& BasicAttacks);
 
 	/** The screen's own refusal, for a skill clicked with no slot selected (ruled Q5). */
 	static const TCHAR* NoSlotSelectedRefusal;
@@ -127,6 +164,14 @@ public:
 	bool PickSkill(FName SkillRow);
 
 	/**
+	 * What a click on a basic attack in the Basic column does: make that held weapon type the one the basic attack
+	 * comes from, through `ACataclysmPlayerState::ChooseBasicAttackWeapon`, or show why not. Needs no key selected.
+	 *
+	 * @return whether the choice was made
+	 */
+	bool PickBasicAttack(FName WeaponType);
+
+	/**
 	 * "Clear the slot" (the owner's Q5 and O5): forget the selected key's choice, so it returns to its default.
 	 *
 	 * @return whether there was a choice to forget
@@ -144,6 +189,12 @@ public:
 
 	/** The pool as the last redraw read it: one button each. */
 	const TArray<FCataclysmWeaponSkill>& PoolRows() const { return ShownPool; }
+
+	/** The columns as the last redraw read them: `ColumnsFor` of the pool and the held weapons' basic attacks. */
+	const TArray<FCataclysmSkillScreenColumn>& Columns() const { return ShownColumns; }
+
+	/** The held weapon type the basic attack comes from, as the last redraw read it; empty for none. */
+	const FString& BasicAttackWeaponShown() const { return ShownBasicFrom; }
 
 	/**
 	 * A skill's tool tip, four lines and no numbers (ruled Q7): its name; the slot it was made for, and the key it sits
@@ -190,8 +241,8 @@ public:
 	void SetPlayerStateForTests(ACataclysmPlayerState* State);
 
 	/**
-	 * Describe `Button` as this screen describes a key's button (`bIsSlot`, `Value` the key's name, "Heavy") or a pool
-	 * skill's (`Value` its row), for the player shown. The same function the panels run, on a button the test made.
+	 * Describe `Button` as this screen describes a key's button (`bIsSlot`, `Value` the key's name, "Heavy"), a pool
+	 * skill's (`Value` its row) or a basic attack's in the Basic column (`Value` its weapon type), for the player shown. The same function the panels run, on a button the test made.
 	 */
 	void DescribeButtonForTests(UCataclysmChoiceButton& Button, FName Value, bool bIsSlot);
 
@@ -209,7 +260,11 @@ protected:
 	UPROPERTY(meta = (BindWidget))
 	TObjectPtr<UPanelWidget> SlotBox;
 
-	/** One button per skill in the pool. A wrap box in the Blueprint: a pool of two weapons is longer than a line. */
+	/**
+	 * The page's columns, `Columns`, made at run time: one vertical box per slot, its heading and then one button per
+	 * skill. A wrap box in the Blueprint, so the columns sit side by side and wrap on a narrow screen. Built here and not
+	 * in the Blueprint, so the generated `WBP_SkillAssignment` did not have to change (the skills page item).
+	 */
 	UPROPERTY(meta = (BindWidget))
 	TObjectPtr<UPanelWidget> PoolBox;
 
@@ -278,6 +333,12 @@ private:
 	/** One run-time line into `SlotBox`. */
 	void AddLine(const FString& Text, const FSlateColor& Colour);
 
+	/** One run-time line, made and styled and not yet added anywhere. */
+	UTextBlock* MakeLine(const FString& Text, const FSlateColor& Colour);
+
+	/** A basic attack's button in the Basic column: its value the weapon type, chosen-looking while it is in use. */
+	void DescribeBasicButton(UCataclysmChoiceButton& Button, const FCataclysmWeaponSkill& Basic) const;
+
 	/** A key's button, as `DescribeButtonForTests` describes it. */
 	void DescribeSlotButton(UCataclysmChoiceButton& Button, const FCataclysmSkillScreenRow& Row) const;
 
@@ -302,12 +363,19 @@ private:
 	UFUNCTION()
 	void HandleClearClicked();
 
+	UFUNCTION()
+	void HandleBasicClicked(FName Value);
+
 	/** See `GetSelectedSlot`. */
 	ECataclysmAbilitySlot SelectedSlot = ECataclysmAbilitySlot::None;
 
 	/** See `SlotRows` and `PoolRows`. */
 	TArray<FCataclysmSkillScreenRow> ShownRows;
 	TArray<FCataclysmWeaponSkill> ShownPool;
+
+	/** See `Columns` and `BasicAttackWeaponShown`. */
+	TArray<FCataclysmSkillScreenColumn> ShownColumns;
+	FString ShownBasicFrom;
 
 	/** See `StatusText`, `RefusalText` and `DescriptionText`. */
 	FString LastStatus;

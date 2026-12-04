@@ -1438,7 +1438,11 @@ public:
 	static const FName TypeName;
 
 	/**
-	 * 18 SINCE 2026-11-25. #47 slice F6a: a Solo Self-Found character counts the tier 1 gold it has spent at the
+	 * 19 SINCE 2026-12-03. The skills page item: which held weapon TYPE the player chose to give the basic attack
+	 * (`BasicAttackWeaponType`), None for no choice. No upgrade step: only the exact version loads (the owner's ruling
+	 * of 2026-11-27), so a character written at 18 does not load.
+	 *
+	 * 18 FROM 2026-11-25. #47 slice F6a: a Solo Self-Found character counts the tier 1 gold it has spent at the
 	 * forge across runs (`GoldSpentAtTheForge`), which Treasury Synergy reads, and the upgrade step to version 18 (removed 2026-11-27) wrote 0.
 	 *
 	 * 17 FROM 2026-11-24. Issue #837 slice 1: what each key held by default after the last fill,
@@ -1512,7 +1516,7 @@ public:
 	 * when attribute allocation became something the running game produces, so
 	 * a character written before that has no such field at all. Issue #50.
 	 */
-	static constexpr int32 SchemaVersionNow = 18;
+	static constexpr int32 SchemaVersionNow = 19;
 
 	/**
 	 * The Cataclysm order seed a character's identifier gives: what the upgrade step to version 7 (removed 2026-11-27) wrote into a character written
@@ -1901,6 +1905,14 @@ public:
 	 */
 	UPROPERTY(SaveGame, BlueprintReadWrite, Category = "Cataclysm|Save")
 	TArray<FCataclysmSkillChoice> RememberedDefaults;
+
+	/**
+	 * Which held weapon type gives the basic attack: `ACataclysmPlayerState::GetBasicAttackWeaponType`, None for no
+	 * choice. The skills page item of 2026-12-03, VERSION 19. A TYPE, so it means the same weapon in either hand, and
+	 * kept when that weapon is off, as a skill choice is. Put back as data before the restore's one fill.
+	 */
+	UPROPERTY(SaveGame, BlueprintReadWrite, Category = "Cataclysm|Save")
+	FName BasicAttackWeaponType;
 
 	/**
 	 * Each skill's total experience, by skill row: `ACataclysmPlayerState::GetSkillExperienceRecord`. Issue #2764,

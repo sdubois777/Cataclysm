@@ -18,6 +18,7 @@
 #include "Items/CataclysmEquipmentComponent.h"
 // The three affix crafts, for their line, issue #47 slice F1.
 #include "Items/CataclysmForge.h"
+#include "Items/CataclysmWeaponSlotsComponent.h"
 #include "Player/CataclysmGameInstance.h"
 #include "Save/CataclysmSaveRecords.h"
 
@@ -417,6 +418,11 @@ FString FCataclysmPlayLoopLog::SkillChosenLine(const FString& Skill, const FStri
 	return FString::Printf(TEXT("put %s in the %s slot"), *Skill, *Slot);
 }
 
+FString FCataclysmPlayLoopLog::BasicAttackChosenLine(const FString& WeaponType)
+{
+	return FString::Printf(TEXT("the basic attack now comes from the %s"), *WeaponType);
+}
+
 FString FCataclysmPlayLoopLog::SkillsAddedLine(const FString& Weapon, int32 Built, int32 NotBuilt)
 {
 	const FString Who = Weapon.IsEmpty() ? FString(TEXT("the weapons")) : FString::Printf(TEXT("the %s"), *Weapon);
@@ -662,11 +668,13 @@ FCataclysmPlayLoopLog::FHits FCataclysmPlayLoopLog::HitsOf(const UCataclysmEquip
 	// THE CREATION DAMAGE TYPE AS THE COMPARISON TAKES IT, from the player's numbers.
 	FCataclysmPlayerBuild Numbers;
 	const FName Creation = Worn.PlayerNumbers(Numbers) ? Numbers.CreationDamageType : FName();
-	Hits.Plain = UCataclysmItemComparison::BasicHitOf(Abilities, Worn, Creation);
+	const FName BasicChoice = UCataclysmWeaponSlotsComponent::BasicAttackChoiceOf(Worn.GetOwner());
+	Hits.Plain = UCataclysmItemComparison::BasicHitOf(Abilities, Worn, Creation, BasicChoice);
 	Hits.Families = UCataclysmItemComparison::RunFamiliesIn(&Worn);
 	for (const FName Family : Hits.Families)
 	{
-		Hits.OnFamilies.Add(UCataclysmItemComparison::BasicHitOnAFamilyOf(Abilities, Worn, Creation, Family));
+		Hits.OnFamilies.Add(
+			UCataclysmItemComparison::BasicHitOnAFamilyOf(Abilities, Worn, Creation, Family, BasicChoice));
 	}
 	return Hits;
 }

@@ -7,7 +7,7 @@ These are the test fixtures for the save system, issue
 | File | Record | Version |
 | :-- | :-- | --: |
 | `Account_v8.json` | `UCataclysmAccountSave` | 8 |
-| `Character_v18.json` | `UCataclysmCharacterSave` | 18 |
+| `Character_v19.json` | `UCataclysmCharacterSave` | 19 |
 | `Run_v23.json` | `UCataclysmRunSave` | 23 |
 
 They are read by the automation tests, among them `CataclysmSaveRecordTests.cpp`
