@@ -441,7 +441,7 @@ CATACLYSM_MODIFIER_TEST(FCataclysmModifierEffectsExistTest,
 		UCataclysmEnemyModifiers::FuneralPyreRow,
 		UCataclysmEnemyModifiers::SoulTetherRow,
 		UCataclysmEnemyModifiers::MortalReminderRow,
-		// AND EIGHT OF WAR'S NINE, written 2026-11-25 ahead of their window. 1 On 1 is not built and has no constant.
+		// AND WAR'S NINE: eight written 2026-11-25 ahead of their window, and 1 On 1 on 2026-12-03.
 		UCataclysmEnemyModifiers::CommanderRow,
 		UCataclysmEnemyModifiers::BattleCryRow,
 		UCataclysmEnemyModifiers::ArmoredJuggernautRow,
@@ -450,6 +450,7 @@ CATACLYSM_MODIFIER_TEST(FCataclysmModifierEffectsExistTest,
 		UCataclysmEnemyModifiers::ArtilleryBarrageRow,
 		UCataclysmEnemyModifiers::BattleScarredRow,
 		UCataclysmEnemyModifiers::PhalanxRow,
+		UCataclysmEnemyModifiers::OneOnOneRow,
 	};
 
 	for (const TCHAR* Key : Built)

@@ -201,10 +201,8 @@ public:
 	 * questions"). Each one's sentence is its row in `game/Data/EnemyModifiers.csv`; `docs/DECISIONS.md` carries the
 	 * research and every figure the rows do not state.
 	 *
-	 * 1 ON 1 HAS NO CONSTANT BECAUSE IT IS NOT BUILT. Its arena -- a ring that holds the player walking and lets the
-	 * player's movement skill cross it, as the owner ruled -- needs a hold on the player's own movement that no code in
-	 * the project has; the 2026-11-25 entry in `docs/DECISIONS.md` describes the mechanism and leaves it. A creature
-	 * carrying it behaves as it did before, and the hover panel still names it.
+	 * 1 ON 1, the ninth, was built on 2026-12-03 on the owner's rulings of that day (`docs/DECISIONS.md`, "1 On 1 is
+	 * ruled"), which narrow the 2026-11-24 clause that let every movement skill out of its arena. See `OneOnOneRow`.
 	 */
 	static const TCHAR* CommanderRow;
 	static const TCHAR* BattleCryRow;
@@ -214,6 +212,21 @@ public:
 	static const TCHAR* ArtilleryBarrageRow;
 	static const TCHAR* BattleScarredRow;
 	static const TCHAR* PhalanxRow;
+
+	/**
+	 * War's 1 On 1: "Summon an arena around you and a nearby player that lasts until one of you is defeated. All allies
+	 * in the area of the arena are consumed to empower you with 50% of all of their stats." 2026-12-03.
+	 *
+	 * When the nearest player comes within `OneOnOneReachCm` of a carrier that takes hostile action, a circle of
+	 * `OneOnOneRadiusCm` warns for `OneOnOneWarningSeconds`, centred where the carrier stood; then the ring
+	 * (`ACataclysmOneOnOneArena`) is raised there. A player who stepped out of the circle in the warning is not held,
+	 * and the arena does not form (a judgement, recorded: the row's arena is round the carrier AND the player). Once
+	 * per carrier. As it forms, every ally inside it dies, paying its drops and experience and crediting nobody, and
+	 * the carrier gains `OneOnOneSharePercent` of their summed maximum health and attack damage ("50% of all of their
+	 * stats" is health and damage, as the owner accepted on 2026-11-24). It ends, the ring lowered, at either one's
+	 * death or when the player is outside it; the carrier keeps what it ate.
+	 */
+	static const TCHAR* OneOnOneRow;
 
 	/** Whether a creature carries a named modifier. */
 	static bool Carries(const TArray<FName>& Rows, const TCHAR* RowKey);
@@ -769,6 +782,23 @@ public:
 
 	/** Keeps a barrage's points off the other seeded draws of the same creature and clock, as `PhaseDrawSalt` does. */
 	static constexpr int32 ArtilleryBarrageDrawSalt = 0xA27B;
+
+	/**
+	 * 1 On 1's figures, ruled by the coordinating session on 2026-12-03 under the owner's delegation of numbers the row
+	 * does not state, except the share, which is the row's "50%". See `OneOnOneRow`.
+	 */
+	static constexpr float OneOnOneReachCm = 600.0f;
+	static constexpr float OneOnOneRadiusCm = 800.0f;
+	static constexpr float OneOnOneWarningSeconds = 1.0f;
+	static constexpr float OneOnOneSharePercent = 50.0f;
+	static_assert(OneOnOneReachCm < OneOnOneRadiusCm,
+				  "a player called within the reach must stand inside the ring with room to move");
+
+	/**
+	 * Lowers the arena `Carrier` raised, if one stands, and takes its warning away. Called at each of the three ends
+	 * and at the carrier's death. Safe on a creature with neither.
+	 */
+	static void EndOneOnOne(ACataclysmEnemyCharacter* Carrier);
 
 	// ----------------------------------------------------------------------
 	// What the carried modifiers do to a creature's stats
