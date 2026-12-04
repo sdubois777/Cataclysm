@@ -53,7 +53,21 @@ two more.
 
 ### Evidence
 
-(Filled in from the window.)
+Measured on 2026-12-04 (UTC), on this desktop, at `6b7ed8c68`.
+
+- **Unreal:** the build compiled 57 files. The narrow run, `Cataclysm.Retaliation.`, printed
+  `15 tests performed, 15 succeeded, 0 failed` and `0 written and deleted, 0 left behind`. The whole run printed
+  `6462 tests performed, 6462 succeeded, 0 failed. 67 skipped part of what they check` and `938 written and deleted, 0
+  left behind`, as registered.
+- **Four guard proofs** (`prove_cpp_guard`, prefix `Cataclysm.Retaliation.`), each failing only its own test, 15
+  performed, and 15 of 15 again once restored. All four PROVED:
+  - Blood for Blood's `bCannotCriticallyStrike` set false: `BloodForBloodsBlowCannotCriticallyStrike` failed.
+  - Blood for Blood's `bCannotBeRetaliatedAgainst` set false: `BloodForBloodsBlowProvokesNoRetaliation` failed.
+  - The new check at the Blood for Blood call made to always pass: `BloodForBloodDoesNotReflectABlowThatCannotBeRetaliatedAgainst`
+    failed.
+  - Spreading Thorns' `bCannotCriticallyStrike` set false: `SpreadingThornsBurstCannotCriticallyStrike` failed.
+- **Python:** `10742 passed, 10 skipped`; JUnit 10752 tests, 0 failures, 0 errors.
+- No test covers the weapon sub-type or leech marks on either blow.
 
 ---
 
