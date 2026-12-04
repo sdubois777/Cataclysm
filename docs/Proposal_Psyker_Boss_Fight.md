@@ -1,7 +1,8 @@
 # Proposal: the Psyker, the Demonic Cataclysm's boss fight
 
-**Status: a proposal for the project owner, written 2026-12-04. Nothing is built, and `docs/Cataclysm_GDD_v2.md` is
-not changed by this file.** Every number here is a proposal unless it says it was measured. Issue
+**Status: a proposal for the project owner, written 2026-12-04; the owner answered its three questions the same day
+(section "The owner's answers, 2026-12-04"), and Mirror Split was rewritten to the owner's shape. Nothing is built,
+and `docs/Cataclysm_GDD_v2.md` is not changed by this file.** Every number here is a proposal unless it says it was measured. Issue
 [#3037](https://github.com/sdubois777/Cataclysm/issues/3037), slices S3 and S4 of
 `docs/Proposal_Cataclysm_Boss_Room.md`.
 
@@ -21,9 +22,10 @@ The Psyker is a winged demon that fights with its mind. It has **three phases**.
 at the player, and draws on three Soul Anchors at the room's edge that make it hard to hurt while they stand. At 65%
 health it **rises into the air** and is held there by Psychic Conduits; while it is up it dives across the room
 and the player brings it down by breaking the conduits, which drops it to the floor **open to more damage for a few
-seconds**. At 30% it lands for good and fights with everything, adding a split into **mirror images** of which only
-one is real. **The fight's length comes from when damage can land, not only from how much health it has:** most of
-the damage a player deals lands in the windows the mechanics open.
+seconds**. At 30% it lands for good and fights with everything. At 20% it **splits into three bodies, each holding a
+third of its remaining health**; every body the player kills before they join again makes its finale, Psychic
+Collapse, weaker. **The fight's length comes from when damage can land, not only from how much health it has:** most
+of the damage a player deals lands in the windows the mechanics open.
 
 ## What the Psyker replaces
 
@@ -96,8 +98,7 @@ health thresholds, the number of anchors and conduits, and how much damage reduc
   interrupt.
 - **No full invulnerability.** The Gatekeeper's section records that "Last Epoch shipped full invulnerability windows
   and removed them after player backlash". So the Psyker is never wholly immune: the windows below are of reduced and
-  increased damage, not of none. **This is the one place the owner may want to overrule the document**, and it is
-  asked as question 1 below.
+  increased damage, not of none. **The owner kept this rule on 2026-12-04** (answer 1 below).
 - **A phase adds and never takes away; the stat block does not change per phase.**
 
 ## The phases
@@ -106,7 +107,7 @@ health thresholds, the number of anchors and conduits, and how much damage reduc
 |---|---|---|---|
 | 1, Grounded | 100% to 65% | On foot, at range and close; three Soul Anchors stand at the room's edge | — |
 | 2, Ascended | 65% to 30% | In the air over the room; held up by Psychic Conduits | It plays FlyingUP and hovers. Ground attacks stop; air attacks begin. The anchors still standing stay |
-| 3, Unbound | 30% to 0% | On the ground again with every phase 1 attack, plus Mirror Split | It lands with FlyingDN and does not rise again |
+| 3, Unbound | 30% to 0% | On the ground again with every phase 1 attack (not the anchors); Mirror Split at 20%; Psychic Collapse from the moment the bodies join | It lands with FlyingDN and does not rise again |
 
 **Why 65% and 30%** (judgement): the middle phase is where most of the mechanics live, so it gets the largest band,
 35%; the Gatekeeper's 60% and 30% were the starting point. The thresholds are proposals for tuning after play.
@@ -125,11 +126,65 @@ The clip column is provisional (see "What is NOT known yet").
 | 6 | **Dive** | 2 | Flies across the room along a line and strikes everything on it, then hovers at the far end | The line marker, 4 m wide (radius 2 m); 0.97 s by the rule; proposed 1.5 s | Step off the line | Heavy hit | Attack7_Flying, 2.5 s (its `Hit` notify gives the landing) |
 | 7 | **Mind Rain** | 2 | Marks three circles of 2.5 m under the player's recent positions; each bursts | Each circle, 1.11 s by the rule; proposed 1.4 s | Keep moving; do not stop to break a conduit inside a circle | Damage; the conduits are where the player wants to stand still, so this forces a choice of when to break them | Flying2, 2.708 s |
 | 8 | **The Fall** | end of 2 | The last conduit breaks; it falls, lands and **takes 50% more damage for 6 seconds** | FlyingDN, then a ring at its feet showing the window | Be near it and spend everything | Nothing; this is the reward | FlyingDN, Gethit3 |
-| 9 | **Mirror Split** | 3 | It dodges and becomes three: itself and two images. Only the real one takes damage; each image dies to one hit and casts Mind Lash | Dodge, 1.208 s, then three bodies. **The real one keeps its tether marks from the anchors; the images do not** | Find the real one and hit it; break images that are in the way | Damage from three Mind Lashes at once; time spent hitting images | Dodge, 1.208 s |
-| 10 | **Psychic Collapse** | 3 | Its finale: a ring of 6.5 m at its feet, the largest the rules allow | 2.0 s, the ring marker | Walk out | It kills from full health, as Soul Harvest does | Attack5, 3.0 s |
+| 9 | **Mirror Split** | 3, once, at 20% | It dodges and becomes three bodies, **each holding a third of its remaining health**. Each fights with Mind Lash and Hurled Ruin. After 20 seconds, or as soon as one body is left, the bodies still standing join into one, and their health is added back together | Dodge, 1.208 s, then three bodies, each with its own health bar | Kill as many bodies as possible before they join | Three bodies attacking at once, and a full-strength finale (row 10). See "Mirror Split" below | Dodge, 1.208 s |
+| 10 | **Psychic Collapse** | 3, from the join | Its finale: a ring at its feet, cast as the bodies join and every 20 seconds after. **Its size and damage depend on how many bodies the player killed**: 6.5 m and lethal from full health with none killed, 5.0 m and two thirds of that damage with one killed | 2.0 s at 6.5 m, the ceiling; 1.83 s at 5.0 m, the rule | Walk out | Death from full health if no body was killed | Attack5, 3.0 s |
 
 Attack1 and Attack3 (2.5 s and 2.167 s) are left free in this table on purpose: the editor run decides which clip
 fits which attack, and two spare clips leave room to swap.
+
+## Mirror Split (rewritten 2026-12-04 to the owner's shape)
+
+**The owner rejected images that die to one hit**, verbatim: "Most arpgs the player is screen clearing or shooting
+tons of projectiles or has a large aoe. Things that die in 1 hit are basically irrelevant, especially in a boss fight.
+Maybe they should be clones and each one gets 33% of the remaining health, and killing them lowers the power of the
+finale?"
+
+**What the owner's sentence settles:** the clones hold real health, a third each, and killing them weakens the
+finale. **What it leaves open is proposed below, and every item marked "judgement" is this proposal's, not the
+owner's.**
+
+| Question | Proposal | Why |
+|---|---|---|
+| When it happens | Once, when the Psyker's health reaches **20%**, in phase 3. **Judgement** | Phase 3 runs from 30% to 0%; the first 10% lets the player meet the landed Psyker before the split |
+| Is the Psyker one of the three? | **Yes. There is no real one and no images: all three bodies are the Psyker**, each holding a third of the health it had at the split (6.67% of its maximum each, at 20%). The split adds no health. **Judgement, read from the owner's "each one gets 33%"** | Three thirds is the whole. If one were the real Psyker and the others extra, the split would add health, which the owner's sentence does not ask for |
+| Does "which one is real" still exist? | **No. Judgement.** Each body shows its own health bar | With real health in every body, a hidden real one would make the damage on the other two count for less, which is the "irrelevant" problem the owner named, moved from the clones to the player's damage. Atziri's split (below) asks a question of that kind; this one does not |
+| How damage lands | A hit on a body takes health from that body only. An area attack that covers two bodies damages both | The owner's point that players fight with large areas and many projectiles: those land on every body they reach, and are worth as much here as anywhere |
+| When the bodies join | **After 20 seconds, or at once when only one body is left.** The bodies still standing walk together and join; **their remaining health is added back into one Psyker. Judgement** | No health is lost or gained by the split. Damage dealt to a body that was not killed still counts, so nothing a player does in the split is wasted |
+| A body that is not killed | Gives its remaining health back at the join, and counts as "standing" for the finale | The only thing a kill changes is the finale; health is the same either way |
+| All three killed | **The Psyker dies.** Its health was the three bodies' health | Killing every body is killing the boss, so a player strong enough to do it skips the finale |
+| How a kill weakens the finale | Psychic Collapse is cast as the bodies join and every 20 seconds after, for the rest of the fight. **Each body killed takes a third off its damage and 1.5 m off its radius. Judgement** | See the table below |
+| What the bodies do | Each body casts Mind Lash and Hurled Ruin on its own timer. **Judgement** | Three bodies attacking at once is the cost of leaving them standing; three bodies throwing blocks also uses up the pillars three times as fast |
+| The 31% floor | **Does not interact.** The floor holds only while the Psyker is in the air, in phase 2; the split is at 20%, in phase 3, on the ground | — |
+| Contributions | Ability level 3 (15 contributions): **four bodies instead of three**, each holding a quarter. Each body killed then takes a quarter off the finale's damage | Replaces "one more image". Judgement |
+
+**The finale, by bodies killed** (three bodies; the wind-up is the design document's rule, `0.4 + radius ÷ 3.5`,
+with its 2-second ceiling):
+
+| Bodies killed before the join | Psychic Collapse radius | Wind-up | Damage | What the rule says about escaping it |
+|---|---|---|---|---|
+| 0 | 6.5 m, the cap | 2.0 s, the ceiling | 400% of the Ultimate slot: it kills from full health, as Soul Harvest does | The hardest legal telegraph; the design document gives a ring of this size a 1.4 m margin (Molten Roar), against 2.3 m for a 3.5 m ring |
+| 1 | 5.0 m | 1.83 s | Two thirds of that | Below 5.6 m, where the 2-second ceiling begins, the wind-up is the rule's own; easier to escape as well as weaker |
+| 2 | 3.5 m | 1.4 s | One third of that | The rule's own wind-up; the ring covers 29% of the floor the 6.5 m ring covers |
+| 3 | — | — | — | The Psyker is dead |
+
+With four bodies (ability level 3), each body killed takes a quarter off the damage and still 1.5 m off the radius,
+so three killed leaves a ring of 2.0 m at a quarter of the damage.
+
+The 6.5 m cap and the walk-out rule are kept at every row: no row is larger than the cap, and every row is escaped
+by walking.
+
+**What the research says.** No shipped ARPG was found whose boss divides its health among copies, so **the
+division of health is the owner's own idea and not drawn from a source.** Two fights were read for the principles
+around it:
+
+| Source, and how it was read | What it does | Principle taken | How Mirror Split differs |
+|---|---|---|---|
+| Path of Exile (1), Atziri, Queen of the Vaal. Maxroll's guide, updated 2026-03-03, read 2026-12-04 | At "75%, 50% and 25% Health" Atziri "splits into 4 copies of herself"; "You need to kill one copy to stop the split phase"; one copy "has a mirror and reflects 100% of Physical and Elemental damage taken". The page does not say whether the copies share health | A split where the player chooses which body to attack, and the choice matters | Atziri's split ends on one kill, and one copy punishes the player for hitting it. Mirror Split ends on time, every kill counts, no body punishes a hit, and the choice changes the finale rather than the split's length |
+| World of Warcraft, the Assembly of Iron (a raid fight, **not an ARPG**). warcraft.wiki.gg, last edited 2026-05-29, read 2026-12-04 | Three bosses; "Defeating a member of the Assembly of Iron will heal the remaining two to full health and grant them Supercharge", which "increases damage and grants access to additional abilities"; the kill order changes the reward | The player's kills during the fight change what the rest of the fight is | The direction is reversed: in the Assembly each kill makes what remains stronger; here each kill makes the finale weaker, and nothing is healed |
+
+Also tried and **not readable**: poewiki.net's Atziri page (bot protection), and Icy Veins' guide to Last Epoch's
+Harton's Husk (refused), whose two adds were described in a search summary as having as much health as the boss and
+not being worth killing. That summary was not relied on.
 
 ## How each mechanic differs from what inspired it
 
@@ -144,7 +199,7 @@ source's mechanic.
 | Psychic Echo | An attack whose safe answer is not the obvious one | The Arbiter's Flame Seed is safe only inside its circle | Echo has no circle: it reads the player's own last 3 seconds of walking, so the danger is wherever the player has been. Nothing in the research tracks the player's path |
 | Mind Rain | Force a choice between two things the player wants | The Arbiter's advice not to push phase 2 during Flame Seeds | The choice is when to stand still at a conduit, against circles that follow where the player stood |
 | The Fall | Damage that lands only at certain times | Xesht and the King each have a stretch where they cannot be hurt | The reverse: a stretch where it takes more, earned by breaking the conduits, and never a stretch of none |
-| Mirror Split | A question the player must answer by looking | None of the three bosses read uses copies | Built from the pack's Dodge clip and the anchors' tether marks |
+| Mirror Split | The player's kills during the fight change what follows | Atziri's split (Path of Exile 1) and the Assembly of Iron (World of Warcraft), in the section "Mirror Split" | The health is divided rather than copied, which is the owner's idea; every kill counts, and a kill weakens the finale rather than ending the split or strengthening the survivors |
 | Psychic Collapse | A finale at the hardest legal warning | The Gatekeeper's own Soul Harvest in this game | This game's rule (the 6.5 m cap), already used twice |
 
 ## Why it is not a damage sponge
@@ -155,11 +210,12 @@ source's mechanic.
 - **The middle phase does not end on damage at all.** It ends when the conduits are broken, not when a health figure
   is reached. **While it is in the air its health cannot fall below 31%**; damage past that is lost. So the third phase
   always begins on the ground, after The Fall, and a player cannot skip the conduits by dealing damage. **This is new
-  code and a judgement.**
+  code. The owner approved it on 2026-12-04** (answer 1 below).
 - **Cover runs out.** Pillars break, so the player decides when to use them.
 - **The arena is the player's own history.** Psychic Echo turns the ground they walked into ground they cannot use for
   a while.
-- **The finale asks a question.** Mirror Split asks the player to look before hitting.
+- **The finale is what the player made it.** Mirror Split divides the Psyker's last health into three bodies; each
+  one the player kills in 20 seconds makes Psychic Collapse smaller and weaker.
 
 ## What the game already has, and what is new
 
@@ -169,13 +225,14 @@ Read from `game/Source/Cataclysm/` on 2026-12-04.
 |---|---|---|
 | Phases on health | `ACataclysmEnemyCharacter::PhaseHealthFractions`, `RefreshPhase`, `FCataclysmEnemyAbility::Phase` | A phase that ends on an event (the conduits) rather than on health |
 | Markers and wind-ups | `ACataclysmEnemyController::ShowWindUpMarker`, `ACataclysmTelegraphMarker::ShowCircle` and `ShowLine` | — |
-| Mind Lash, Psychic Collapse | The Strike shape and its marker | — |
+| Mind Lash | The Strike shape and its marker | — |
 | Hurled Ruin | Projectiles stop on geometry (`ACataclysmProjectile`, `bBlockedByGeometry`) | **Pillars in the boss room** (the floor generator places none today; `ACataclysmFloorObstacle` exists for pillars raised in play) and a pillar that breaks after three hits |
 | Psychic Echo | `ACataclysmGroundZone::SpawnAlong` and burning ground | Recording the player's last 3 seconds of path |
 | Soul Anchors, Psychic Conduits | `ACataclysmFloorSourceCharacter`, the destroyable floor creatures the dungeon rules already use; the drawn tether of the Demonic Guide (`ACataclysmDeviceWire`) | **Damage reduction tied to how many stand.** The Phalanx modifier's "less damage per ally near" is the closest pattern; `UCataclysmDamageTakenMultiplier` can only raise damage, so a reduction is new |
 | Ascension, Dive, Mind Rain | The Movement shape's path marker; circle markers | **Flight**: nothing lifts an enemy today. Proposed as animation and a raised mesh only, with the capsule left on the floor, so every skill still reaches it |
 | The Fall | `UCataclysmDamageTakenMultiplier::Hold` (raises damage taken) | — |
-| Mirror Split | — | **Images**: bodies that share the boss's look, die to one hit and cast one attack |
+| Mirror Split | Spawning creatures beside a boss (the Gatekeeper's Call the Damned); the boss health bar | **Bodies that divide the boss's health**: three bodies made from the Psyker, each with its own health, whose remaining health is added back into one Psyker when they join, and a count of bodies killed that sets Psychic Collapse's radius and damage |
+| Psychic Collapse | The Strike shape and its marker | A radius and damage set at cast time from the bodies killed |
 | The arena | The boss room of issue #3047 (`FCataclysmFloorRequest::bBossRoom`, 10 to 12 cells, 40 to 48 m, a 3-cell doorway); the Cataclysm Boss's stairs seal | The door sealing at the first arena (S3) |
 
 **One thing found that the design says and the code does not do.** The design document's Gatekeeper section says
@@ -191,7 +248,7 @@ so it is listed here rather than assumed.
 | Things to break that make the boss harder to hurt while they stand (anchors) | Yes: each boss gets its own form | The Soul Anchors' look and tethers | **Horde contributions add one anchor every 4, up to 5.** The boss-room proposal gives Horde "one more creature per call", and the anchors are this boss's adds. Judgement |
 | A phase that ends on an event, not on health | No | Ascension and the conduits | Ability level 1 (5 contributions of any kind): one more conduit |
 | The player's own path made dangerous | No | Psychic Echo | Ability level 2 (10): the recorded path grows from 3 s to 4 s |
-| Images | No | Mirror Split | Ability level 3 (15): one more image |
+| A split whose kills weaken the finale | No | Mirror Split | Ability level 3 (15): four bodies instead of three, each holding a quarter |
 | Cover that breaks | No | Hurled Ruin | Ability level 4 (20): pillars break after two blocks, not three |
 | Health, damage, speed, armour, modifiers, item quantity | Yes | | Elite, Sacrificial, Timed, Siege, Volatile and Cow Level, exactly as the boss-room proposal sets them |
 
@@ -204,13 +261,16 @@ The Psyker's mesh and clips exist only in the main checkout, like the Paragon cr
 mechanics with a stand-in body and report the art half with `CataclysmTestSkip::ReportSkippedHalf`, as the Paragon
 creatures' tests do, so a worktree run says what it did not check.
 
-## Questions for the owner
+## The owner's answers, 2026-12-04
 
-1. **Full invulnerability.** The design document rejects windows where a boss cannot be hurt at all. This proposal
-   keeps that rule: the Psyker is never wholly immune, only harder or easier to hurt. Keep the rule (recommended), or
-   allow the Psyker to be untouchable while it is in the air?
-2. **The middle phase ends on the conduits, not on health** (recommended), or on health as the other phases do?
-3. **Mirror Split's tell**: the real one keeps the anchors' marks (recommended), or something else the owner prefers?
+Relayed by the coordinating session. The option labels and their descriptions were the coordinating session's
+wording; the owner chose among them on questions 1 and 2 and wrote their own answer on question 3.
+
+| Question | The owner's answer |
+|---|---|
+| 1. Full invulnerability, and the 31% floor while in the air | Chose **"Keep ban + 31% floor"**, described as "Never fully immune. While flying, health stops at 31% until the conduits break." The design document's rule against full invulnerability stands, and so does the floor |
+| 2. Does the middle phase end on the conduits or on health? | Chose **"Ends on conduits"**, described as "It falls when the last conduit breaks, then takes 50% more damage for 6 seconds." As proposed |
+| 3. Mirror Split's tell | Rejected images that die to one hit, verbatim: "Most arpgs the player is screen clearing or shooting tons of projectiles or has a large aoe. Things that die in 1 hit are basically irrelevant, especially in a boss fight. Maybe they should be clones and each one gets 33% of the remaining health, and killing them lowers the power of the finale?" Mirror Split is rewritten to that shape in the section "Mirror Split"; what the answer left open is proposed there and labelled as judgement |
 
 ## What happens next
 
