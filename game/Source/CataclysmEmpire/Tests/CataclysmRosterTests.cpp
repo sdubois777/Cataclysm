@@ -365,13 +365,13 @@ bool FCataclysmRosterAdjacentSeedsTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("every unbuilt Cataclysm is the first unbuilt one for some character"),
 			  FirstsUnbuilt.Num(), UnbuiltCount);
 
-	// ONE IN `BuiltCount` NEIGHBOURING PAIRS SHARE A FIRST BY CHANCE -- 200 of
-	// 400 with two built -- and one in `UnbuiltCount` a first unbuilt one, 66
-	// with six. A generator that had not been mixed would give 400 for both,
+	// ONE IN `BuiltCount` NEIGHBOURING PAIRS SHARE A FIRST BY CHANCE -- 133 of
+	// 400 with three built -- and one in `UnbuiltCount` a first unbuilt one, 80
+	// with five. A generator that had not been mixed would give 400 for both,
 	// so twice the chance figure still tells the two apart. The Python copy of
 	// the generator in `tools/tests/test_a_character_keeps_its_cataclysm_draw.py`
-	// gives 205 and 84 (130 and 105 with the three first built, War among them,
-	// until the owner took War off the list on 2026-11-26).
+	// gives 130 and 105 with the three built (Demonic, Death and War, since
+	// 2026-12-03), and gave 205 and 84 with the two built from 2026-11-26.
 	const int32 ChanceFirst = 400 / FMath::Max(BuiltCount, 1);
 	TestTrue(FString::Printf(
 		TEXT("neighbouring seeds share a first Cataclysm %d times in 400, "
@@ -398,38 +398,40 @@ bool FCataclysmRosterAdjacentSeedsTest::RunTest(const FString& Parameters)
 // ---------------------------------------------------------------------------
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmRosterBuiltNamesTest,
-	"Cataclysm.Roster.TheBuiltCataclysmsAreDemonicAndDeathAndNotWar",
+	"Cataclysm.Roster.TheBuiltCataclysmsAreDemonicDeathAndWar",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
 /**
- * WHICH CATACLYSMS ARE BUILT, BY NAME. The project owner, play-testing on 2026-11-26: "it put me in the war cataclysm,
- * which as far as i'm aware is not built yet". Every other roster test reads `Built` and its count, so none of them
- * would notice War put back in the list; this one does. When another Cataclysm is built, it changes here with the list.
- * THE CONTROL: a Cataclysm nobody counts as built, Pestilence, is not built either.
+ * WHICH CATACLYSMS ARE BUILT, BY NAME: Demonic, Death and War. War was taken off the list on 2026-11-26, the project
+ * owner play-testing ("it put me in the war cataclysm, which as far as i'm aware is not built yet"), and put back on
+ * 2026-12-03, when the owner chose "Count War as built now". Every other roster test reads `Built` and its count, so
+ * none of them would notice War taken off the list again; this one does. When another Cataclysm is built, it changes
+ * here with the list. THE CONTROL: a Cataclysm nobody counts as built, Pestilence, is not built either.
  */
 bool FCataclysmRosterBuiltNamesTest::RunTest(const FString& Parameters)
 {
-	TestEqual(TEXT("two Cataclysms are built"), UCataclysmRoster::Built().Num(), 2);
+	TestEqual(TEXT("three Cataclysms are built"), UCataclysmRoster::Built().Num(), 3);
 	TestTrue(TEXT("Demonic is built"), UCataclysmRoster::IsBuilt(ECataclysmType::Demonic));
 	TestTrue(TEXT("Death is built"), UCataclysmRoster::IsBuilt(ECataclysmType::Death));
-	TestFalse(TEXT("War is not built: it has no creatures of its own, and its enemy modifiers work only on enemies"),
-			  UCataclysmRoster::IsBuilt(ECataclysmType::War));
+	TestTrue(TEXT("War is built, since the owner's choice of 2026-12-03"), UCataclysmRoster::IsBuilt(ECataclysmType::War));
 	TestFalse(TEXT("CONTROL: Pestilence is not built"), UCataclysmRoster::IsBuilt(ECataclysmType::Pestilence));
 
-	// AND THE TESTS' OVERRIDE (`FCataclysmBuiltCataclysmsForTests`), which nine fixed-seed tests hold: inside its scope
-	// the list is the one it names, nested scopes restore in order, and once the last is gone War is not built again.
+	// AND THE TESTS' OVERRIDE (`FCataclysmBuiltCataclysmsForTests`), which fixed-seed tests hold: inside its scope the
+	// list is the one it names, nested scopes restore in order, and once the last is gone War is built again.
 	{
-		const FCataclysmBuiltCataclysmsForTests Outer({ECataclysmType::Demonic, ECataclysmType::Death, ECataclysmType::War});
-		TestTrue(TEXT("inside the override War is built"), UCataclysmRoster::IsBuilt(ECataclysmType::War));
+		const FCataclysmBuiltCataclysmsForTests Outer({ECataclysmType::Demonic});
+		TestFalse(TEXT("inside an override naming Demonic alone War is not built"),
+				  UCataclysmRoster::IsBuilt(ECataclysmType::War));
 		{
 			const FCataclysmBuiltCataclysmsForTests Inner({ECataclysmType::Pestilence});
 			TestTrue(TEXT("a nested override names its own list"), UCataclysmRoster::IsBuilt(ECataclysmType::Pestilence)
-				&& !UCataclysmRoster::IsBuilt(ECataclysmType::War));
+				&& !UCataclysmRoster::IsBuilt(ECataclysmType::Demonic));
 		}
-		TestTrue(TEXT("and leaving it restores the outer one"), UCataclysmRoster::IsBuilt(ECataclysmType::War));
+		TestTrue(TEXT("and leaving it restores the outer one"), UCataclysmRoster::IsBuilt(ECataclysmType::Demonic)
+			&& !UCataclysmRoster::IsBuilt(ECataclysmType::Pestilence));
 	}
-	TestFalse(TEXT("once every override is gone War is not built"), UCataclysmRoster::IsBuilt(ECataclysmType::War));
-	TestEqual(TEXT("and two are built again"), UCataclysmRoster::Built().Num(), 2);
+	TestTrue(TEXT("once every override is gone War is built"), UCataclysmRoster::IsBuilt(ECataclysmType::War));
+	TestEqual(TEXT("and three are built again"), UCataclysmRoster::Built().Num(), 3);
 	return true;
 }
 
@@ -443,10 +445,10 @@ bool FCataclysmRosterOnlyBuiltAtLowTiersTest::RunTest(const FString& Parameters)
 
 	const int32 BuiltCount = UCataclysmRoster::Built().Num();
 
-	// SET-UP: THE LIST IS A LIST OF CATACLYSMS. Two -- Demonic and Death, War
-	// having been taken off the list the same day -- but written against the
-	// count, so building another is the one line in `Built` and not a second one
-	// here. `TheBuiltCataclysmsAreDemonicAndDeathAndNotWar` below pins the names.
+	// SET-UP: THE LIST IS A LIST OF CATACLYSMS. Three -- Demonic, Death and War,
+	// War put back on 2026-12-03 -- but written against the count, so building
+	// another is the one line in `Built` and not a second one here.
+	// `TheBuiltCataclysmsAreDemonicDeathAndWar` pins the names.
 	TestTrue(FString::Printf(TEXT("set-up: some Cataclysms are built (%d)"), BuiltCount),
 			 BuiltCount > 0 && BuiltCount <= UCataclysmRoster::Count);
 	TestEqual(TEXT("set-up: no built Cataclysm is listed twice"),

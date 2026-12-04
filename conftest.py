@@ -125,14 +125,28 @@ if _pytests_own_notin_text is not None:
 # the #2928 survey found 79 such test functions in 21 files, besides helpers and fixtures; the game's tests carry the
 # same fix (`game/Source/CataclysmEmpire/Tests/CataclysmTestRun.h`).
 #
-# WHAT. While a test runs, the draw holds `BUILT_ON_2026_11_26`, the list the tests were made to name, whenever the
-# test left `BUILT_CATACLYSMS` at the config's own default. A test that sets its own built list keeps it: the default
+# WHAT. The draw holds `BUILT_ON_2026_11_26`, the list the tests were made to name, whenever the caller left
+# `BUILT_CATACLYSMS` at the config's own default. A test that sets its own built list keeps it: the default
 # is recognised by identity, so a test's own tuple, even one with the same names, is never replaced. A test whose
 # subject is the draw itself marks itself `real_built_list` and meets the config's real list.
 #
-# TODAY NOTHING MOVES: the config's built list is the list held. Each place the draw is reached goes through
+# THE CONFIG'S LIST DIFFERS FROM THE ONE HELD SINCE 2026-12-03, when War was counted as built again: the config names
+# Demonic, Death and War, and the tests hold Demonic and Death. Each place the draw is reached goes through
 # `engine.cataclysm_order_for`, which this replaces on the module, so `Simulation` and a direct call of
 # `engine.active_cataclysms_for` see the same held list.
+#
+# WHEN. The hold is installed by `pytest_configure`, before collection, and stays for the whole session. UNTIL
+# 2026-12-03 IT WAS A FUNCTION-SCOPED AUTOUSE FIXTURE, and a module, class or session-scoped fixture is made before the
+# function-scoped fixtures of the test that first asks for it, so such a fixture met the config's real list. Nothing
+# showed it while the two lists were the same; once War was built again three tests failed that way
+# (`test_the_siege_prose_in_policies_is_true.py`'s Siege shares and Bulwark walk, and
+# `test_analysis_scripts.py::test_the_arrival_rate_is_the_engines_own_arithmetic`). A test marked `real_built_list`
+# turns the hold off for itself by the `holding` flag on the replacement, and does not put the original back on the
+# module: a test file that imported `cataclysm_order_for` by name holds the replacement, not the module's attribute.
+# A WORKER PROCESS NEVER HAS THE HOLD, since it is a fresh interpreter that does not read this file, so a test that
+# compares this process with workers marks itself `real_built_list` and both sides meet the real list. Nothing outside
+# the test files imports `cataclysm_order_for` by name (searched 2026-12-03); the engine reaches it by its module
+# attribute through `active_cataclysms_for`.
 
 BUILT_ON_2026_11_26 = ("Demonic", "Death")
 
@@ -142,13 +156,6 @@ def pytest_configure(config):
         "markers",
         "real_built_list: the test's subject is the Cataclysm draw itself, so it meets the config's real built "
         "list rather than the named list every other test holds (issue #2928)")
-
-
-@pytest.fixture(autouse=True)
-def the_built_list_as_written(request, monkeypatch):
-    """Holds `BUILT_ON_2026_11_26` in the simulation's draw for this test; see the comment above."""
-    if request.node.get_closest_marker("real_built_list"):
-        return
     try:
         import dataclasses
 
@@ -160,11 +167,25 @@ def the_built_list_as_written(request, monkeypatch):
     real = engine.cataclysm_order_for
 
     def held(cfg, seed):
-        if cfg.BUILT_CATACLYSMS is default:
+        if held.holding and cfg.BUILT_CATACLYSMS is default:
             cfg = dataclasses.replace(cfg, BUILT_CATACLYSMS=held.built_list)
         return real(cfg, seed)
 
     # ON THE FUNCTION, so a test reaches the held list through `engine.cataclysm_order_for.built_list` and never has
     # to import this file: `import conftest` can find `sim/tests/conftest.py` first, depending on the import path.
     held.built_list = BUILT_ON_2026_11_26
-    monkeypatch.setattr(engine, "cataclysm_order_for", held)
+    held.holding = True
+    engine.cataclysm_order_for = held
+
+
+@pytest.fixture(autouse=True)
+def the_real_built_list_when_marked(request, monkeypatch):
+    """Turns the hold off for a test marked `real_built_list`; see the comment above."""
+    if not request.node.get_closest_marker("real_built_list"):
+        return
+    try:
+        from cataclysm_sim import engine
+    except ImportError:
+        return
+    if hasattr(engine.cataclysm_order_for, "holding"):
+        monkeypatch.setattr(engine.cataclysm_order_for, "holding", False)
