@@ -238,25 +238,30 @@ FString UCataclysmEmpireMapLayout::CityDetailDungeonLine(const UCataclysmEmpireR
 		return FString();
 	}
 
+	// EVERY FORM NAMES THE WALK AFTER THE FLOORS AND BEFORE THE DAYS LEFT, since 2026-12-03 (`WalkPartFor`): what the
+	// run charges to walk it, after the empire upgrade tree and city upgrades. The days left are the resolve countdown,
+	// which scales with depth and never with the walk.
+	const FString Walk = WalkPartFor(Run, DungeonId);
+
 	// A RIFT IS NAMED AS ONE, WITH THE DAYS UNTIL IT NEXT SENDS A DUNGEON, since issue #51 slice B2: "Infernal Rift of 4
-	// floors, 3 days left, sends a dungeon in 2 days". "Infernal Rift" is the floor panel's name for it (slice B1). Its
-	// sub-type is not named: every Rift is Elite.
+	// floors, walk 4 days, 3 days left, sends a dungeon in 2 days". "Infernal Rift" is the floor panel's name for it
+	// (slice B1). Its sub-type is not named: every Rift is Elite.
 	if (Dungeon->IsARift())
 	{
 		const int32 Sends = Run->DaysUntilRiftSends(DungeonId);
-		return FString::Printf(TEXT("Infernal Rift of %d floors, %.0f days left, sends a dungeon in %d day%s"),
-							   Dungeon->Floors, Run->Clock->DaysUntilResolveFor(DungeonId), Sends,
+		return FString::Printf(TEXT("Infernal Rift of %d floors, %s, %.0f days left, sends a dungeon in %d day%s"),
+							   Dungeon->Floors, *Walk, Run->Clock->DaysUntilResolveFor(DungeonId), Sends,
 							   Sends == 1 ? TEXT("") : TEXT("s"));
 	}
 
 	// AN ABOMINATION LAIR IS NAMED AS ONE, WITH HOW STRONG ITS ABOMINATION IS, since issue #51 slice B5: "Abomination
-	// lair of 12 floors, 9 days left, its Abomination 1.45 times as strong". Its sub-type is not named: every lair is a
-	// Horde. Nought cities fallen, or a step of one, says "of its base strength".
+	// lair of 12 floors, walk 12 days, 9 days left, its Abomination 1.45 times as strong". Its sub-type is not named:
+	// every lair is a Horde. Nought cities fallen, or a step of one, says "of its base strength".
 	if (Dungeon->IsALair())
 	{
 		const float Stronger = Dungeon->AbominationMultiplier();
-		return FString::Printf(TEXT("Abomination lair of %d floors, %.0f days left, its Abomination %s"),
-							   Dungeon->Floors, Run->Clock->DaysUntilResolveFor(DungeonId),
+		return FString::Printf(TEXT("Abomination lair of %d floors, %s, %.0f days left, its Abomination %s"),
+							   Dungeon->Floors, *Walk, Run->Clock->DaysUntilResolveFor(DungeonId),
 							   Stronger > 1.0f ? *FString::Printf(TEXT("%.2f times as strong"), Stronger)
 											   : TEXT("of its base strength"));
 	}
@@ -275,8 +280,26 @@ FString UCataclysmEmpireMapLayout::CityDetailDungeonLine(const UCataclysmEmpireR
 	}
 	Words.Add(TEXT("dungeon"));
 
-	return FString::Printf(TEXT("%s of %d floors, %.0f days left"), *FString::Join(Words, TEXT(" ")), Dungeon->Floors,
-						   Run->Clock->DaysUntilResolveFor(DungeonId));
+	return FString::Printf(TEXT("%s of %d floors, %s, %.0f days left"), *FString::Join(Words, TEXT(" ")), Dungeon->Floors,
+						   *Walk, Run->Clock->DaysUntilResolveFor(DungeonId));
+}
+
+FString UCataclysmEmpireMapLayout::WalkDaysShown(float Days)
+{
+	// TENTHS FIRST, so 6.96 is 7.0 and reads as a whole number, and 6.84 reads "6.8".
+	const int64 Tenths = FMath::RoundToInt64(static_cast<double>(Days) * 10.0);
+	if (Tenths % 10 != 0)
+	{
+		return FString::Printf(TEXT("walk %.1f days"), static_cast<double>(Tenths) / 10.0);
+	}
+	const int64 Whole = Tenths / 10;
+	return FString::Printf(TEXT("walk %lld day%s"), Whole, Whole == 1 ? TEXT("") : TEXT("s"));
+}
+
+FString UCataclysmEmpireMapLayout::WalkPartFor(const UCataclysmEmpireRun* Run, int32 DungeonId)
+{
+	const FCataclysmDungeon* Dungeon = Run != nullptr ? Run->FindDungeon(DungeonId) : nullptr;
+	return Dungeon != nullptr ? WalkDaysShown(Run->EffectiveWalkDaysFor(*Dungeon)) : FString();
 }
 
 FString UCataclysmEmpireMapLayout::ProgressLine(const UCataclysmEmpireRun* Run)
@@ -788,10 +811,13 @@ FString UCataclysmEmpireMapLayout::CataclysmDungeonBrief(const UCataclysmEmpireR
 
 	// AND WHAT ENTERS IT: the Walk box under this one, since issue #2715. Until then nothing entered a dungeon from this
 	// map, and the line named the console command that did.
+	// AND THE WALK, since 2026-12-03 (`WalkPartFor`): it has no days left, since it never resolves, so the walk is the
+	// one figure of days it has.
 	return FString::Printf(
-		TEXT("The Cataclysm boss dungeon%s: %d floor%s, %s. Every ordinary dungeon defeated adds a floor. It stands on "
-			 "no city and never resolves. Walk, under this box, enters it."),
-		*Marked, Boss->Floors, Boss->Floors == 1 ? TEXT("") : TEXT("s"), *AddedPart);
+		TEXT("The Cataclysm boss dungeon%s: %d floor%s, %s, %s. Every ordinary dungeon defeated adds a floor. It stands "
+			 "on no city and never resolves. Walk, under this box, enters it."),
+		*Marked, Boss->Floors, Boss->Floors == 1 ? TEXT("") : TEXT("s"), *AddedPart,
+		*WalkPartFor(Run, Boss->DungeonId));
 }
 
 FString UCataclysmEmpireMapLayout::CataclysmDungeonOpenedLine(const UCataclysmEmpireRun* Run)

@@ -88,8 +88,9 @@ FString FCataclysmPlayLoopLog::DungeonLine(const UCataclysmEmpireRun* Run, int32
 	const FString Carried = Modifiers.IsEmpty() ? FString(TEXT("no modifiers"))
 												: TEXT("modifiers ") + FString::Join(Modifiers, TEXT(", "));
 
-	return FString::Printf(TEXT("dungeon %d, %s: %d floors, %s, %s"), DungeonId, *Run->NameOfDungeon(DungeonId),
-						   Dungeon->Floors, *Bites, *Carried);
+	// AND THE WALK BEFORE THE DAYS, as the city screen gives it since 2026-12-03.
+	return FString::Printf(TEXT("dungeon %d, %s: %d floors, %s, %s, %s"), DungeonId, *Run->NameOfDungeon(DungeonId),
+						   Dungeon->Floors, *UCataclysmEmpireMapLayout::WalkPartFor(Run, DungeonId), *Bites, *Carried);
 }
 
 TArray<FString> FCataclysmPlayLoopLog::StandingLines(const UCataclysmEmpireRun* Run)
