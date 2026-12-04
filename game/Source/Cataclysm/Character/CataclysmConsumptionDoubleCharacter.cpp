@@ -53,9 +53,9 @@ bool ACataclysmConsumptionDoubleCharacter::WearThePlayersBuild(const FCataclysmP
 		Pieces.Add(Entry.Item);
 	}
 
-	// ITS SKILLS, AS THE PLAYER'S SLOTS ARE FILLED: every combination of a worn weapon type and a carried damage type
-	// (`PoolFor`, the types in fill order), and the player's choices on their keys (`FillWithChoices`). A held skill
-	// with no shape is skipped by the brain (`EnemyAbilities`).
+	// ITS SKILLS, AS THE PLAYER'S SLOTS ARE FILLED: each worn weapon with the damage types that weapon carries itself
+	// (`PoolFor`, the types in fill order; the owner's "Each weapon its own types", 2026-12-03), and the player's
+	// choices on their keys (`FillWithChoices`). A held skill with no shape is skipped by the brain (`EnemyAbilities`).
 	const TArray<FString> WeaponTypes = Wardrobe->WornWeaponTypes();
 	const TArray<FString> DamageTypes = UCataclysmWeaponSlotsComponent::InFillOrder(
 		UCataclysmEquipmentComponent::CarriedDamageTypesOf(Wardrobe->WornWeapons(), HeldBuild.CreationDamageType),
@@ -71,7 +71,8 @@ bool ACataclysmConsumptionDoubleCharacter::WearThePlayersBuild(const FCataclysmP
 		SkillTable = UCataclysmWeaponSkills::LoadGeneratedTable();
 	}
 	Skills = UCataclysmWeaponSkills::FillWithChoices(
-		UCataclysmWeaponSkills::PoolFor(SkillTable, WeaponTypes, DamageTypes),
+		UCataclysmWeaponSkills::PoolFor(SkillTable, Wardrobe->WornWeaponsCarrying(HeldBuild.CreationDamageType),
+										DamageTypes),
 		HeldBuild.SkillAssignment, HeldBuild.RememberedDefaults);
 
 	// ITS FIRST WEAPON'S BASIC ATTACK, the first OCCUPIED weapon slot's, as the player's basic attack is.

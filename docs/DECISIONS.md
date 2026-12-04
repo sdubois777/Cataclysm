@@ -147,6 +147,86 @@ Measured on 2026-12-03 and 2026-12-04 (UTC), on this desktop.
 
 ---
 
+## 2026-12-03 — Each weapon gives skills only for the damage types it carries itself; the skill pool is no longer every combination of worn weapon types and carried damage types
+
+**Affects:** `game/Source/Cataclysm/AbilitySystem/CataclysmWeaponSkills.h` and `.cpp` (`FCataclysmWeaponCarrying`, new;
+`UCataclysmWeaponSkills::PoolFor` takes each weapon with its own types; the old rule kept for tests only as
+`PoolForEveryWeaponCarryingEveryType`); `game/Source/Cataclysm/Items/CataclysmEquipmentComponent.h` and `.cpp`
+(`WornWeaponsCarrying`, new); `game/Source/Cataclysm/Items/CataclysmWeaponSlotsComponent.h` and `.cpp`
+(`UseWeaponsCarrying`, `WeaponsForThePool`); `game/Source/Cataclysm/Character/CataclysmPlayerCharacter.cpp` (the pawn
+hands each weapon's types over); `game/Source/Cataclysm/Character/CataclysmConsumptionDoubleCharacter.h` and `.cpp` (the
+double builds its pool the same way); `game/Source/Cataclysm/Items/CataclysmItem.h` (a comment);
+`game/Source/Cataclysm/Tests/CataclysmSkillPoolTests.cpp` (three new tests, one renamed and rewritten),
+`CataclysmConsumptionDoubleTests.cpp` (one new test), `CataclysmSkillAssignmentTests.cpp` and
+`CataclysmSkillChoiceScreenTests.cpp` (a call renamed); `docs/Cataclysm_GDD_v2.md` (two sentences); this file. **It
+replaces Q4 of the entry "2026-10-25 — A character's six skills come from every combination of its worn weapon types and
+the damage types they carry, filled by default with the creation type first (#837, layer 2)".**
+
+### WHAT THE OWNER REPORTED, AND WHAT THE OWNER CHOSE
+
+The owner's report, 2026-12-03, verbatim: "i'm getting access to skills I shouldn't be getting access to. I have a war
+crossbow, and then a death/chaos fist and it's giving me access to carrion crows which is a death crossbow skill".
+
+What the owner saw was the rule as written: the design (`docs/Cataclysm_GDD_v2.md`, Skill Slots: "Every combination of
+an equipped weapon type and an available damage type contributes its skills to that pool.") and the owner's Q4 of
+2026-10-25 ("every combination, as the design says"). The owner chose the option labelled **"Each weapon its own types"**, whose description read: "A weapon gives skills only for
+the damage types it carries itself: here War Crossbow, Death Fist and Chaos Fist. No Death Crossbow. This changes the
+design document and needs a new build."
+
+### THE RULE
+
+The pool is, for each damage type in fill order, each worn weapon THAT CARRIES THAT TYPE ITSELF paired with it, and the
+type's Aura once. A weapon whose list of damage types is empty carries the creation type, as
+`UCataclysmEquipmentComponent::CarriedDamageTypesOf` already counted it, and carries it only for itself.
+
+| The owner's gear | Before | After |
+|---|---|---|
+| A Crossbow carrying War, a Fist carrying Death and Chaos | War Crossbow, War Fist, Death Crossbow, Death Fist, War's and Death's Auras: 22 | War Crossbow, Death Fist, War's and Death's Auras: 12 |
+
+Chaos gives nothing in either: `game/Data/WeaponSkills.csv` has no named Chaos Fist or Chaos Crossbow row.
+
+### UNCHANGED
+
+- The fill order (Q11 of 2026-10-25): the creation type first, then Weapon1's types, then Weapon2's; within a type the
+  weapons in slot order.
+- What "carried types" means everywhere else: the class trees (`CarriedDamageTypes`), the foreign-damage window
+  (`CarriesDamageType`), a triggered skill's lookup of the skill it repeats (`FindTheSkillUsed`, which searches every
+  carried type's whole list and not the pool) and Wild Magic (`SkillsOfDamageType`). None of them read the pool; the
+  readers of the pool are the choice screen, the notice of new skills, the player state's fill and a console listing.
+- The sentence of the design after the rewritten one, that gear widening the pool is valuable: a weapon carrying more
+  types still widens it.
+
+### RULINGS OF THE COORDINATING SESSION, 2026-12-03
+
+- **Chaos Fist gives nothing: no change.** Chaos is not a built Cataclysm; the work is on Demonic, War and Death.
+- **The Aura rule, read per weapon:** a damage type whose carriers give no weapon row gives no Aura. It was already the
+  rule for a single weapon ("a War Wand pools nothing at all"). So a War Wand beside a Demonic Sword now gives nothing
+  for War, where before it gave the War Sword's rows and War's Aura; War's class trees stay open.
+- **Saves: the Q5 behaviour of 2026-10-25 stands, and there is no save version bump.** A saved choice of a skill the
+  pool no longer has (Carrion Crows on a key, saved under the old rule) is checked against the skill table and not the
+  pool on load (`ACataclysmPlayerState::RestoreSkillChoices`), so it is kept as data; the fill skips it
+  (`UCataclysmWeaponSkills::FillWithChoices`) and the key takes its default; it returns to its key when a weapon that
+  pools it is worn again.
+- **The old three-argument `PoolFor` is renamed `PoolForEveryWeaponCarryingEveryType`** and no game code outside the
+  tests may call it. The tests that call it hand it one weapon, or weapons that all carry the same types, where it gives
+  what `PoolFor` gives, except `TwoWeaponsPoolOnlyTheTypesEachCarries`, which calls it as its control of the old rule.
+
+### TESTS
+
+- `Cataclysm.SkillPool.AWarCrossbowBesideADeathAndChaosFistPoolsOnlyEachWeaponsOwnTypes` (new): the owner's gear.
+- `Cataclysm.SkillPool.TwoWeaponsPoolOnlyTheTypesEachCarries` (renamed from
+  `TwoWeaponsPoolEveryCombinationOfWeaponAndType`, which held the old rule, and rewritten).
+- `Cataclysm.SkillPool.AWeaponCarryingNoTypePoolsOnlyTheCreationTypeForItself` (new).
+- `Cataclysm.SkillPool.ASavedChoiceOfASkillNoLongerInThePoolLoadsAndItsKeyTakesItsDefault` (new).
+- `Cataclysm.ConsumptionDouble.ItHoldsOnlyTheSkillsEachOfThePlayersWeaponsCarries` (new).
+
+### THE GENRE
+
+Not researched: no formula or mechanic was proposed. The owner chose between the design as written and a narrower rule,
+and the rule's shape is the owner's words.
+
+---
+
 ## 2026-12-03 — An ally Demonic's Infernal Sacrifice eats is never the player's kill: its last blow is emptied first
 
 **Affects:** `game/Source/Cataclysm/Character/CataclysmEnemyModifiers.cpp` (the Infernal Sacrifice section of

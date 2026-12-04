@@ -24,11 +24,12 @@ class UDataTable;
  * docs/All_Things_Cataclysm.xlsx. Changing what a Dagger offers is a workbook
  * edit.
  *
- * EVERY WORN WEAPON AND EVERY CARRIED DAMAGE TYPE, SINCE ISSUE #837 LAYER 2. The
- * skills form a pool, every combination of a worn weapon type and a damage type
- * the worn weapons carry, and each slot takes the first entry of the pool
- * designed for it: the creation type's first, then the worn weapons' types, and
- * within a type the first worn weapon's. The player cannot choose yet.
+ * EVERY WORN WEAPON AND THE DAMAGE TYPES IT CARRIES, SINCE ISSUE #837 LAYER 2.
+ * The skills form a pool: each worn weapon type paired with each damage type
+ * that weapon carries itself (the owner's "Each weapon its own types",
+ * 2026-12-03), and each slot takes the first entry of the pool designed for it:
+ * the creation type's first, then the worn weapons' types, and within a type the
+ * first worn weapon's. The player chooses from it since layer 3.
  *
  * SIX OF THE SEVEN COME FROM THE MATRIX AND THE SEVENTH DOES NOT. The basic
  * attack is weapon damage itself, so it does not vary by damage type and is read
@@ -98,10 +99,12 @@ public:
 	 * Equips every worn weapon type at once and refills every slot from the pool they make with the damage types this
 	 * component holds. Issue #837 layer 2.
 	 *
-	 * THE POOL IS EVERY COMBINATION (`UCataclysmWeaponSkills::PoolFor`) AND THE SLOTS TAKE ITS DEFAULT FILL
-	 * (`UCataclysmWeaponSkills::DefaultFillFrom`): for each slot, the first pool entry designed for it. So the order of
-	 * both lists decides which skill fills a slot two entries could: hand the weapon types in slot order (`WornWeapons`,
-	 * the first OCCUPIED slot first) and the damage types in fill order (`InFillOrder`).
+	 * THE POOL IS EACH WEAPON WITH ITS OWN TYPES (`UCataclysmWeaponSkills::PoolFor`, the owner's choice of 2026-12-03)
+	 * AND THE SLOTS TAKE ITS DEFAULT FILL (`UCataclysmWeaponSkills::DefaultFillFrom`): for each slot, the first pool
+	 * entry designed for it. So the order of both lists decides which skill fills a slot two entries could: hand the
+	 * weapon types in slot order (`WornWeapons`, the first OCCUPIED slot first) and the damage types in fill order
+	 * (`InFillOrder`). Which types each weapon carries comes from `UseWeaponsCarrying`; a component handed none for
+	 * these weapons gives each of them every type it holds, which for one weapon is the same thing.
 	 *
 	 * THE BASIC ATTACK IS THE CHOSEN WEAPON'S, OR THE FIRST THAT HAS ONE (`BasicAttackWeaponFrom`), since the skills
 	 * page item of 2026-12-03. The first entry is still what `GetEquippedWeaponType` names, and the sub-type and the
@@ -352,6 +355,18 @@ public:
 	}
 
 	/**
+	 * Each worn weapon's type with the damage types THAT weapon carries, in slot order, for the next fill: what
+	 * `UCataclysmEquipmentComponent::WornWeaponsCarrying` gives. The owner's choice of 2026-12-03, "Each weapon its own
+	 * types". What the pawn hands over before every fill, as it hands the damage types, an empty list when nothing is
+	 * worn.
+	 *
+	 * READ ONLY WHEN IT NAMES THE WEAPONS BEING EQUIPPED, the same types in the same order. Otherwise, and when a test
+	 * pinned a type with `SetDamageType`, each weapon carries every type this component holds: a bare component in a
+	 * test, or the starting weapon at possession. A list handed that does not match is reported with a warning.
+	 */
+	void UseWeaponsCarrying(const TArray<FCataclysmWeaponCarrying>& NewWeapons) { HandedWeaponsCarrying = NewWeapons; }
+
+	/**
 	 * The player's chosen skills, for the next fill. Issue #837 layer 3. What the pawn hands over from
 	 * `ACataclysmPlayerState::GetSkillAssignment` before it fills the slots, as it hands the damage types; the fill reads
 	 * them through `UCataclysmWeaponSkills::FillWithChoices`. An empty list is the default fill. A component no pawn
@@ -416,6 +431,15 @@ protected:
 
 	/** Whether a test pinned the types with `SetDamageType`, so the worn weapons' are not handed over. */
 	bool bDamageTypesPinned = false;
+
+	/** What `UseWeaponsCarrying` was handed last: each worn weapon with its own types. Kept as `DamageTypes` is. */
+	TArray<FCataclysmWeaponCarrying> HandedWeaponsCarrying;
+
+	/**
+	 * The weapons the pool is built from, for `WornWeaponTypes`: what `UseWeaponsCarrying` handed when it names those
+	 * weapon types in order and no type is pinned, and otherwise each of them carrying every type in `DamageTypes`.
+	 */
+	TArray<FCataclysmWeaponCarrying> WeaponsForThePool() const;
 
 	/**
 	 * Which weapon type a character begins holding.

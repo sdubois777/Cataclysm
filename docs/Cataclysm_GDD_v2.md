@@ -655,7 +655,7 @@ Each player has seven skill slots: basic attack, heavy, special, support, aura, 
 
   
 
-The equipped weapons determine the **pool** of skills a player can draw from, not the contents of each slot. Every combination of an equipped weapon type and an available damage type contributes its skills to that pool. The player then chooses which skills to use and assigns them to slots.
+The equipped weapons determine the **pool** of skills a player can draw from, not the contents of each slot. Each equipped weapon contributes the skills of its own weapon type paired with each damage type that weapon carries itself; a damage type carried by one weapon does not pair with the other weapon's type. A War Crossbow beside a Fist carrying Death and Chaos gives the War Crossbow's skills and the Death Fist's, and not the Death Crossbow's or the War Fist's. Chosen by the project owner on 2026-12-03 ("Each weapon its own types"), replacing the earlier rule that every combination of an equipped weapon type and an available damage type contributed. The player then chooses which skills to use and assigns them to slots.
 
   
 
@@ -2406,8 +2406,10 @@ either weapon alone.
 
   - Every damage type present unlocks that type's three class passive trees. Four
     damage types across the player's weapons unlocks 12 classes.
-  - Every damage type present also unlocks every skill matching an equipped weapon
-    type paired with that damage type.
+  - Each weapon also unlocks the skills of its own weapon type paired with each
+    damage type that weapon carries. A damage type on one weapon does not unlock
+    skills for the other weapon's type (chosen by the project owner on
+    2026-12-03; see Skill Slots).
   - The player does not receive a button for every available skill. They choose
     from the available pool and assign chosen skills to slots.
 
