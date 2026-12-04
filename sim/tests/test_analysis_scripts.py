@@ -2960,6 +2960,7 @@ def test_instrumenting_a_campaign_does_not_change_it(cadence_run):
                     "ledger_policy draws from the random number generator.")
 
 
+@pytest.mark.real_built_list
 def test_the_fan_out_measures_what_this_process_measures(cadence_run):
     """The grid is about five core-hours, so it is measured across worker
     processes. This runs two cells both ways and demands they agree exactly.
@@ -3287,6 +3288,7 @@ def test_instrumenting_a_campaign_here_does_not_change_it(board_empty_run):
                 "is not the campaign a bare Simulation runs.")
 
 
+@pytest.mark.real_built_list
 def test_the_fan_out_here_measures_what_this_process_measures(board_empty_run):
     """The report is measured across worker processes, so a cell whose settings
     came from a module-level constant rather than from its own key would come

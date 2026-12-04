@@ -80,12 +80,14 @@ const TArray<ECataclysmType>& UCataclysmRoster::Built()
 	// `tools/tests/test_only_built_cataclysms_are_drawn_first.py`, which holds this list equal to the model's
 	// `BUILT_CATACLYSMS`, are in the header. Function-local for `All`'s reason.
 	//
-	// DEMONIC AND DEATH, AND NOT WAR. War was listed when the ruling was built, and the owner, play-testing on
-	// 2026-11-26, counts it as not built: "it put me in the war cataclysm, which as far as i'm aware is not built yet".
-	// War has no creatures of its own, and its eight enemy modifiers work only on enemies (#2899).
+	// DEMONIC, DEATH AND WAR. War was taken off this list on 2026-11-26, the owner play-testing ("it put me in the war
+	// cataclysm, which as far as i'm aware is not built yet"), and put back on 2026-12-03, when the owner, asked whether
+	// War should count as built now, chose "Count War as built now". War still has no creatures of its own: a War
+	// dungeon is filled with the Demonic ones, dealing War damage (`FCataclysmFloorPopulator::PackKindsFor`).
 	static const TArray<ECataclysmType> BuiltOnes = {
 		ECataclysmType::Demonic,
 		ECataclysmType::Death,
+		ECataclysmType::War,
 	};
 
 	return BuiltOnes;
