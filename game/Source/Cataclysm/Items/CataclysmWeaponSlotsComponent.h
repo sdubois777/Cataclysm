@@ -103,8 +103,9 @@ public:
 	 * both lists decides which skill fills a slot two entries could: hand the weapon types in slot order (`WornWeapons`,
 	 * the first OCCUPIED slot first) and the damage types in fill order (`InFillOrder`).
 	 *
-	 * THE BASIC ATTACK STAYS THE FIRST WEAPON'S, as it was: the first entry is what `GetEquippedWeaponType` names, and
-	 * the sub-type and the hands are read off it as before.
+	 * THE BASIC ATTACK IS THE CHOSEN WEAPON'S, OR THE FIRST THAT HAS ONE (`BasicAttackWeaponFrom`), since the skills
+	 * page item of 2026-12-03. The first entry is still what `GetEquippedWeaponType` names, and the sub-type and the
+	 * hands are still read off it: the choice picks only the basic attack's form.
 	 *
 	 * @return how many slots were filled
 	 */
@@ -149,6 +150,38 @@ public:
 
 	/** Every weapon type whose skills join the pool, in slot order, as `EquipWeaponTypes` was handed them. */
 	const TArray<FString>& GetWornWeaponTypes() const { return WornWeaponTypes; }
+
+	/**
+	 * The worn weapon type the basic attack came from in the last fill: `BasicAttackWeaponFrom` of the worn types and
+	 * the choice. Empty when no worn weapon has one -- nothing worn, or only a Shield.
+	 */
+	const FString& GetBasicAttackWeaponType() const { return BasicAttackWeaponType; }
+
+	/**
+	 * Which worn weapon type gives the basic attack. The skills page item of 2026-12-03.
+	 *
+	 * THE CHOSEN TYPE WHEN IT IS WORN AND HAS A BASIC ATTACK. Otherwise THE FIRST WORN TYPE THAT HAS ONE, in the order
+	 * given (slot order): the owner's ruling 4, so a Shield in hand 1 and a Sword in hand 2 swing the Sword. Otherwise
+	 * empty. A choice that is not worn is not cleared by this: it is kept by the player state and used again when that
+	 * weapon is worn again.
+	 *
+	 * THE FORM ONLY. The chosen weapon's basic attack gives the shape, its numbers, its name and its tags; the damage
+	 * and the swing speed are the blend of every worn weapon, as they were (ruling 3, option A).
+	 */
+	static FString BasicAttackWeaponFrom(const UDataTable* BaseTable, const TArray<FString>& WornTypes,
+										 FName ChosenType);
+
+	/**
+	 * The player's chosen basic attack weapon type, for the next fill. What the pawn hands over from
+	 * `ACataclysmPlayerState::GetBasicAttackWeaponType` beside the skill choices. None is no choice.
+	 */
+	void UseBasicAttackChoice(FName NewChoice) { BasicAttackChoice = NewChoice; }
+
+	/** The basic attack choice the last fill was handed. */
+	FName GetBasicAttackChoice() const { return BasicAttackChoice; }
+
+	/** The basic attack choice the weapon slots component on this actor holds; None when it has no such component. */
+	static FName BasicAttackChoiceOf(const AActor* Owner);
 
 	/**
 	 * What fills the slots: the basic attack and, for each other slot, the chosen skill or the default fill's. Granted
@@ -454,6 +487,12 @@ private:
 
 	/** Every worn weapon type the last fill was handed, in slot order. Issue #837 layer 2. */
 	UPROPERTY() TArray<FString> WornWeaponTypes;
+
+	/** The worn type the last fill's basic attack came from. See `GetBasicAttackWeaponType`. */
+	UPROPERTY() FString BasicAttackWeaponType;
+
+	/** The player's choice the fills read, as `UseBasicAttackChoice` was handed it. */
+	UPROPERTY() FName BasicAttackChoice;
 
 	/** The whole pool the last fill drew from. Issue #837 layer 2. */
 	UPROPERTY() TArray<FCataclysmWeaponSkill> SkillPool;
