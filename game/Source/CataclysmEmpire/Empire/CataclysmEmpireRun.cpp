@@ -2715,8 +2715,10 @@ float UCataclysmEmpireRun::EffectiveWalkDaysFor(const FCataclysmDungeon& Dungeon
 	}
 
 	// THE FLAT DAYS FIRST (W1): The Delver; Opportunist when no other dungeon stands on the city (W9); Sovereign's Haste
-	// for each active type, to its 30 (W8); Imperial Roads on a Fallen City dungeon; Rapid Descent for each floor
-	// cleared before the last (W2).
+	// for each active type, to its 30 (W8); Imperial Roads on a Fallen City dungeon. RAPID DESCENT IS NOT ONE OF THEM SINCE
+	// 2026-12-04: it took 0.1 day a point for each floor cleared before the last (W2), which at 10 points was the whole
+	// one-day-a-floor rate and brought every depth to the one-day minimum; the owner ruled it "-2.5% per point", so it is
+	// in `WalkTimeFactor` below with Pacing, Overclock and Temporal Mastery. `docs/DECISIONS.md`, 2026-12-04.
 	float Flat = TreeBonuses.WalkDaysFewer;
 	if (TreeBonuses.WalkDaysFewerWhenAlone > 0.0f && Dungeon.CityId != INDEX_NONE)
 	{
@@ -2738,7 +2740,6 @@ float UCataclysmEmpireRun::EffectiveWalkDaysFor(const FCataclysmDungeon& Dungeon
 	{
 		Flat += TreeBonuses.WalkDaysFewerOnFallenCities;
 	}
-	Flat += TreeBonuses.WalkDaysFewerPerFloorCleared * static_cast<float>(FMath::Max(0, Dungeon.Floors - 1));
 
 	// THEN THE SHARE LEFT, THEN TACTICAL ENTRY'S HALF ABOVE ITS FLOORS, THEN THE ONE-DAY MINIMUM (W1).
 	float Days = (Stored - Flat) * TreeBonuses.WalkTimeFactor;

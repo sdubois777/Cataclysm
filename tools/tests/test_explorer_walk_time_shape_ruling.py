@@ -72,6 +72,22 @@ RULED_TO_CHANGE = ("Temporal Mastery", "Overclock", "Pacing", "Fleet Footed")
 RULED_TO_STAY = ("Opportunist", "Sovereign's Haste", "The Delver",
                  "The Last Stand", "Rapid Descent", "Tactical Entry")
 
+#: **ONE OF THOSE SIX WAS RULED A PERCENTAGE AFTERWARDS.** Rapid Descent took
+#: 0.1 days a point off the walk for each floor cleared, which at its 10 points
+#: is the whole one-day-a-floor rate, so with it every dungeon walked in one day
+#: whatever its depth. The owner ruled it "-2.5% per point" on 2026-12-04, after
+#: a 20-floor dungeon walked in one day. The 2026-09-06 entry still names it
+#: among the six, because that is what was ruled then; the state checks below
+#: hold it with the four.
+RULED_TO_CHANGE_LATER = ("Rapid Descent",)
+RULING_HEADING = ("## 2026-12-04 — Rapid Descent is a share of the walk, "
+                  "-2.5% a point compounded, as the other Explorer speed nodes are")
+
+#: What the tree says now: the nodes that remove a percentage of run time, and
+#: the ones that still remove days.
+PERCENTAGE_NODES = RULED_TO_CHANGE + RULED_TO_CHANGE_LATER
+STILL_DAYS = tuple(name for name in RULED_TO_STAY if name not in RULED_TO_CHANGE_LATER)
+
 
 @pytest.fixture(scope="module")
 def log_text() -> str:
@@ -238,7 +254,7 @@ def test_the_four_ruled_nodes_now_read_as_a_percentage(nodes):
     "combined multiplicatively" and a description that omits it is a description
     a reader will add up.
     """
-    for name in RULED_TO_CHANGE:
+    for name in PERCENTAGE_NODES:
         description = nodes[name].get("description", "")
         assert "%" in description, (
             f"{name!r} in {GRAPH.name} reads {description!r} and no longer "
@@ -273,7 +289,7 @@ def test_the_four_percentages_are_what_the_simulation_models(nodes):
     from cataclysm_sim.config import TREE_EXPLORER_AS_DESIGNED
 
     product = 1.0
-    for name in RULED_TO_CHANGE:
+    for name in PERCENTAGE_NODES:
         node = nodes[name]
         found = re.search(r"-\s*([0-9]+(?:\.[0-9]+)?)\s*%", node["description"])
         assert found, (
@@ -284,7 +300,7 @@ def test_the_four_percentages_are_what_the_simulation_models(nodes):
         product *= (1.0 - per_point) ** points
 
     assert abs(product - TREE_EXPLORER_AS_DESIGNED.run_days_mult) < 1e-12, (
-        f"the four nodes in {GRAPH.name} multiply to {product:.6f} and "
+        f"the five nodes in {GRAPH.name} multiply to {product:.6f} and "
         f"TREE_EXPLORER_AS_DESIGNED.run_days_mult is "
         f"{TREE_EXPLORER_AS_DESIGNED.run_days_mult:.6f}. The preset is what "
         "every campaign figure is measured through, so the two cannot differ.")
@@ -316,7 +332,7 @@ def test_the_six_situational_nodes_still_read_as_fixed_days(nodes):
     percentage would go past what was ruled, and it would take the one-day
     minimum out of reach, which is what makes the One-Day Specialist keystone
     worth anything."""
-    for name in RULED_TO_STAY:
+    for name in STILL_DAYS:
         description = nodes[name].get("description", "")
         assert "%" not in description, (
             f"{name!r} in {GRAPH.name} now reads {description!r}. The "
@@ -353,7 +369,7 @@ def test_the_analysis_script_still_agrees_with_the_tree_about_these_nodes(nodes)
             f"{GRAPH.name} and {listed[name][2]} in "
             f"sim/analyse_explorer_shape.py")
 
-    for name in RULED_TO_CHANGE:
+    for name in PERCENTAGE_NODES:
         assert listed[name][3] is None, (
             f"WALK_TIME_NODES still gives {name!r} a flat-days figure of "
             f"{listed[name][3]}. It has removed a percentage of run time and "
@@ -364,7 +380,7 @@ def test_the_analysis_script_still_agrees_with_the_tree_about_these_nodes(nodes)
             f"`test_the_four_percentages_are_what_the_simulation_models` "
             f"checks it against the preset.")
 
-    for name in RULED_TO_STAY:
+    for name in STILL_DAYS:
         assert listed[name][4] is None, (
             f"WALK_TIME_NODES gives {name!r} a percentage. The 2026-09-06 "
             f"ruling kept every conditional and situational walk-time node as "
@@ -375,7 +391,7 @@ def test_the_analysis_script_still_agrees_with_the_tree_about_these_nodes(nodes)
     # would pass. The script asserts the same thing while it runs, but an
     # assertion at import time makes a run error rather than naming a test, so
     # the break cannot be demonstrated with `tools/prove_guard.py`.
-    for name in RULED_TO_CHANGE:
+    for name in PERCENTAGE_NODES:
         found = re.search(r"-\s*([0-9]+(?:\.[0-9]+)?)\s*%",
                           nodes[name]["description"])
         assert found and float(found.group(1)) / 100.0 == listed[name][4], (
@@ -383,6 +399,27 @@ def test_the_analysis_script_still_agrees_with_the_tree_about_these_nodes(nodes)
             f"and WALK_TIME_NODES in sim/analyse_explorer_shape.py records "
             f"{listed[name][4]}. That table is what the script prints the "
             "branch's multiplier from.")
+
+
+def test_the_rapid_descent_ruling_is_recorded_with_the_owners_words(log_text):
+    """`CLAUDE.md`: a design decision is not real until it is in `docs/`. The
+    entry has to carry the owner's answer verbatim, the old rule it replaced,
+    the 2026-09-06 ruling it follows, and the figures the owner was shown."""
+    body = entry(log_text, RULING_HEADING)
+    # THE HEADING CARRIES "-2.5%", SO IT IS DROPPED BEFORE SEARCHING, for the
+    # reason `test_the_chosen_percentages_are_recorded_in_the_decision_log`
+    # gives.
+    flat = flatten(body.split(chr(10), 1)[1])
+    assert '"-2.5% per point (Recommended)"' in flat, (
+        "the 2026-12-04 entry no longer quotes the owner's answer.")
+    assert "0.1 days" in flat, (
+        "the entry no longer says what Rapid Descent did before the ruling.")
+    assert "2026-09-06" in flat and '"Change to a percentage"' in flat, (
+        "the entry no longer names the 2026-09-06 ruling it follows.")
+    for figure in ("6.08", "7.83", "2.46"):
+        assert figure in flat, (
+            f"the entry does not state {figure}, one of the walks the owner "
+            "was shown and the automation test holds.")
 
 
 # --------------------------------------------------------------------------

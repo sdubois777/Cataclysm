@@ -28,6 +28,7 @@
 #include "Save/CataclysmSaveLoad.h"
 #include "Save/CataclysmSaveStorage.h"
 #include "Empire/CataclysmSeedMix.h"
+#include "Items/CataclysmDropRoll.h"
 
 /**
  * Play at a difficulty tier without editing the game mode's default.
@@ -86,6 +87,44 @@ bool ACataclysmGameMode::DropsAreChaoticIn(const UObject* WorldContext)
 		}
 	}
 	return false;
+}
+
+namespace
+{
+	/** This world's authority game mode, or null; the lookup `DifficultyTierIn` makes. */
+	const ACataclysmGameMode* CataclysmGameModeOf(const UObject* WorldContext)
+	{
+		if (WorldContext && GEngine)
+		{
+			if (const UWorld* World = GEngine->GetWorldFromContextObject(
+					WorldContext, EGetWorldErrorMode::ReturnNull))
+			{
+				return World->GetAuthGameMode<ACataclysmGameMode>();
+			}
+		}
+		return nullptr;
+	}
+}
+
+int32 ACataclysmGameMode::GearRarityTierIn(const UObject* WorldContext)
+{
+	return GearRarityTierFor(CataclysmGameModeOf(WorldContext));
+}
+
+int32 ACataclysmGameMode::GearRarityTierFor(const ACataclysmGameMode* Mode)
+{
+	return UCataclysmDropRoll::RarityTierFor(
+		DifficultyTierFor(Mode), Mode ? Mode->RunDungeonSubType() : ECataclysmDungeonSubType::None);
+}
+
+int32 ACataclysmGameMode::GearRollsIn(const UObject* WorldContext)
+{
+	return GearRollsFor(CataclysmGameModeOf(WorldContext));
+}
+
+int32 ACataclysmGameMode::GearRollsFor(const ACataclysmGameMode* Mode)
+{
+	return UCataclysmDropRoll::GearRollsFor(Mode ? Mode->RunDungeonSubType() : ECataclysmDungeonSubType::None);
 }
 
 int32 ACataclysmGameMode::DifficultyTierIn(const UObject* WorldContext)

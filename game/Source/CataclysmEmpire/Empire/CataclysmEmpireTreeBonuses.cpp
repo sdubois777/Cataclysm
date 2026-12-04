@@ -150,7 +150,7 @@ float FCataclysmEmpireTreeBonuses::GoldDamageFactorFor(double GoldHeldAtTierOne)
 bool FCataclysmEmpireTreeBonuses::ReachesTheWalk() const
 {
 	return WalkTimeFactor != 1.0f || HalveWalkAboveFloors > 0 || WalkDaysFewer > 0.0f || WalkDaysFewerWhenAlone > 0.0f
-		|| WalkDaysFewerPerActiveType > 0.0f || WalkDaysFewerOnFallenCities > 0.0f || WalkDaysFewerPerFloorCleared > 0.0f
+		|| WalkDaysFewerPerActiveType > 0.0f || WalkDaysFewerOnFallenCities > 0.0f
 		|| OneDayWalkWithinDaysOfFalling > 0;
 }
 

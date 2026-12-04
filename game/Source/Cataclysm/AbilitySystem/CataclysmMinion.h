@@ -1664,6 +1664,16 @@ public:
 	static float GadgetFollowWithinCmFor(const AActor* Player);
 
 	/**
+	 * Whether this machine follows its summoner: it is a gadget, and its summoner holds a reach above nought in
+	 * `GadgetFollowWithinMetresStat`. THE ONE TEST, so the two readers cannot differ: `WalkAfterSummoner` walks only
+	 * a machine this answers true for, and `UCataclysmFloorContents::ClearTheFloor` carries such a gadget down the
+	 * stairs rather than destroying it with the floor. The owner ruled the second on 2026-12-04, choosing
+	 * "Following ones come (Recommended)": "A gadget that follows you (through the follow passive) goes down the
+	 * stairs with you. A gadget left standing where you placed it is still destroyed." A trap never follows.
+	 */
+	bool FollowsItsSummoner() const;
+
+	/**
 	 * BOLTED TOGETHER, V5c, 2026-11-25: "A gadget you place within 4 metres of another of yours is bolted onto it: one
 	 * gadget, with their health added together, that fires all their attacks with 10% more damage for each gadget in
 	 * it." The 4 and the 10 are flat stats of the player's, with no gameplay attribute; nought reach is no bolting.
