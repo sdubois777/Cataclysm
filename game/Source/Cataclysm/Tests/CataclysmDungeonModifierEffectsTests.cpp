@@ -70813,6 +70813,71 @@ bool FCataclysmBloodGatesExplosionKillTest::RunTest(const FString& Parameters)
 	return true;
 }
 
+// AN ALLY DEMONIC'S INFERNAL SACRIFICE EATS IS NOT THE PLAYER'S KILL, though the player struck it last: the eating
+// empties its last blow before its death, as 1 On 1's and Blood Bond's do. The owner, 2026-12-03, "Same as 1 On 1"
+// (`docs/DECISIONS.md`). Four placed; the carrier eats its ally 3 m away, which the player had just struck; three are
+// left to count and none is slain. THE CONTROL: the player's own kill after it is counted.
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmBloodGatesInfernalSacrificeTest,
+	"Cataclysm.DungeonModifierEffects.AnAllyEatenByInfernalSacrificeIsNotThePlayersKillForTheBloodGates",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmBloodGatesInfernalSacrificeTest::RunTest(const FString& Parameters)
+{
+	using namespace CataclysmDungeonModifierEffectsTest;
+
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a test world was created"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+
+	const FPossessedPlayer Player(World);
+	ACataclysmDungeonGameMode* Mode = AFloorCarryingTheBloodGatesRow(*this, World, Player);
+	if (!Mode)
+	{
+		return false;
+	}
+
+	// THE CARRIER 30 M EAST, its ally 3 m beyond it, inside the 6 m the sacrifice reaches, and two more 30 m west.
+	ACataclysmEnemyCharacter* Carrier = PlaceCreatureAtRung(World, Mode, FVector(3000.0f, 0.0f, 0.0f), 0);
+	ACataclysmEnemyCharacter* Eaten = PlaceCreatureAtRung(World, Mode, FVector(3300.0f, 0.0f, 0.0f), 0);
+	ACataclysmEnemyCharacter* Far = PlaceCreatureAtRung(World, Mode, FVector(-3000.0f, 0.0f, 0.0f), 0);
+	ACataclysmEnemyCharacter* Farther = PlaceCreatureAtRung(World, Mode, FVector(-3400.0f, 0.0f, 0.0f), 0);
+	if (!TestTrue(TEXT("four creatures were placed"), Carrier && Eaten && Far && Farther))
+	{
+		return false;
+	}
+	Carrier->ModifierRows.Add(FName(UCataclysmEnemyModifiers::InfernalSacrificeRow));
+	Carrier->SecondsSinceSacrifice = 0.0f;
+	TestEqual(TEXT("set-up: four are counted"), GatesPanelLine(Mode), FString(TEXT("blood gates: 0 of 4 slain, open at 2")));
+
+	// THE PLAYER STRIKES THE ALLY, and six seconds of the carrier's step, twenty-four of a quarter, reach its sacrifice.
+	UCataclysmSkillEffects::ApplyHit(Player.Character, Eaten, 1.0f);
+	if (!TestFalse(TEXT("set-up: the player's blow left it standing"), UCataclysmSkillEffects::IsDead(Eaten)))
+	{
+		return false;
+	}
+	for (int32 Step = 0; Step < 24; ++Step)
+	{
+		UCataclysmEnemyModifiers::TimedStep(Carrier, 0.25f);
+	}
+	if (!TestTrue(TEXT("set-up: the carrier ate the ally"), UCataclysmSkillEffects::IsDead(Eaten)))
+	{
+		return false;
+	}
+	TestEqual(TEXT("the eaten ally is not slain, and three are left to count"), GatesPanelLine(Mode),
+			  FString(TEXT("blood gates: 0 of 3 slain, open at 2")));
+
+	if (!ThePlayerKills(*this, Player, Far))
+	{
+		return false;
+	}
+	TestEqual(TEXT("control: the player's own kill is counted"), GatesPanelLine(Mode),
+			  FString(TEXT("blood gates: 1 of 3 slain, open at 2")));
+	return true;
+}
+
 // RULE OF CHAOS: A KILL BY THE PLAYER'S MINION CLEARS THE PLAYER'S COOLDOWNS, and a creature's kill before it clears
 // nothing. Set up as `UnderRuleOfChaosAKillByThePlayerClearsEveryCooldownAndReturnsSpentUses` sets up.
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmRuleOfChaosMinionKillTest,

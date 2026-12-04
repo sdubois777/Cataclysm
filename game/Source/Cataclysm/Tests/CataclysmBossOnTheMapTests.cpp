@@ -249,8 +249,8 @@ bool FCataclysmBossOnTheMapMarkerTextTest::RunTest(const FString& Parameters)
 	TestTrue(TEXT("and its sub-type, when it has one"),
 			 SubType.IsEmpty() || Brief.Contains(FString::Printf(TEXT(", %s): "), *SubType)));
 	TestTrue(TEXT("and says four of its floors were added by ordinary dungeons defeated"),
-			 Brief.Contains(FString::Printf(TEXT(": %d floors, 4 of them added by ordinary dungeons defeated. "),
-											Boss->Floors)));
+			 Brief.Contains(FString::Printf(TEXT(": %d floors, 4 of them added by ordinary dungeons defeated, %s. "),
+											Boss->Floors, *UCataclysmEmpireMapLayout::WalkPartFor(Four, Boss->DungeonId))));
 	TestTrue(TEXT("and that it stands on no city and never resolves"), Brief.Contains(Rule));
 
 	// AND WHAT ENTERS IT: the Walk box under the marker, since issue #2715. It named the console command until then,
@@ -267,7 +267,8 @@ bool FCataclysmBossOnTheMapMarkerTextTest::RunTest(const FString& Parameters)
 		return false;
 	}
 	TestTrue(TEXT("one floor added is singular"), UCataclysmEmpireMapLayout::CataclysmDungeonBrief(One).Contains(
-		FString::Printf(TEXT(": %d floors, 1 of them added by an ordinary dungeon defeated. "), OneBoss->Floors)));
+		FString::Printf(TEXT(": %d floors, 1 of them added by an ordinary dungeon defeated, %s. "), OneBoss->Floors,
+						*UCataclysmEmpireMapLayout::WalkPartFor(One, OneBoss->DungeonId))));
 
 	// NONE ADDED.
 	UCataclysmEmpireRun* NoneAdded = RunWithItsBossOpen(/* OrdinaryBefore */ 0, /* OrdinaryAfter */ 0);
@@ -278,7 +279,8 @@ bool FCataclysmBossOnTheMapMarkerTextTest::RunTest(const FString& Parameters)
 		return false;
 	}
 	TestTrue(TEXT("none added reads as it rolled"), UCataclysmEmpireMapLayout::CataclysmDungeonBrief(NoneAdded).Contains(
-		FString::Printf(TEXT(": %d floors, as it rolled. "), NoneBoss->Floors)));
+		FString::Printf(TEXT(": %d floors, as it rolled, %s. "), NoneBoss->Floors,
+						*UCataclysmEmpireMapLayout::WalkPartFor(NoneAdded, NoneBoss->DungeonId))));
 	return true;
 }
 

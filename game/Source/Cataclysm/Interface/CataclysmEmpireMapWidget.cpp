@@ -708,7 +708,7 @@ void UCataclysmEmpireMapWidget::HandleCityHovered(FName Value)
 	// WHAT IS STANDING ON IT AND HOW LONG EACH HAS. This is the whole triage
 	// decision: which dungeon is about to detonate on which city. EACH NAMED BY
 	// ITS SUB-TYPE, AND A QUEST DUNGEON AS ONE, since issue #2800: "Elite Quest
-	// dungeon of 22 floors, 7 days left". The words are
+	// dungeon of 22 floors, walk 15 days, 7 days left" since the walk was added on 2026-12-03. The words are
 	// `UCataclysmEmpireMapLayout::CityDetailDungeonLine`'s, so a test reads them.
 	// AND EACH ONE'S DUNGEON SCORE BESIDE THE PLAYER'S POWER SCORE, since issue #2824;
 	// AND WHAT A KILL THERE PAYS FOR THE GAP BETWEEN THEM, on the same line, since slice c.
