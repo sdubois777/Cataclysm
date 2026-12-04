@@ -9,7 +9,7 @@ Decisions made outside the Google Drive documents, newest first.
 floor's minions written); `CataclysmSaveApply.cpp` and `.h` (`MinionInto`); `CataclysmSaveLoad.cpp` and `.h` (minions
 put back with the thralls, and `FCataclysmLoadReport::MinionsRestored`); `game/Source/Cataclysm/AbilitySystem/
 CataclysmMinion.cpp` and `.h` (`bSkillTrapOwnRowIsALeftTrap`); `CataclysmSkillTemplate.h` (`RowForATrapItPlaced`);
-`game/Source/Cataclysm/Tests/CataclysmSaveLoadTests.cpp` (four new tests); `docs/Save_System_Design.md`; this file.
+`game/Source/Cataclysm/Tests/CataclysmSaveLoadTests.cpp` (five new tests); `docs/Save_System_Design.md`; this file.
 
 ### Ruled by the owner, 2026-12-04
 

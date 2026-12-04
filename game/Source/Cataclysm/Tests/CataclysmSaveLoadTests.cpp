@@ -9,6 +9,7 @@
 #include "AbilitySystem/CataclysmCombatAttributeSet.h"
 #include "AbilitySystem/CataclysmCommand.h"
 #include "AbilitySystem/CataclysmMinion.h"
+#include "AbilitySystem/CataclysmNecromancerArmy.h"
 #include "AbilitySystem/CataclysmSkillShape.h"
 #include "AbilitySystem/CataclysmSkillTemplates.h"
 #include "JsonObjectConverter.h"
@@ -13331,6 +13332,140 @@ bool FCataclysmMinionOlderFileTest::RunTest(const FString&)
 	TestEqual(TEXT("with no minions"), Older.Minions.Num(), 0);
 	TestEqual(TEXT("and the floor it held"), Older.Floor, 4);
 	TestEqual(TEXT("and its creature"), Older.Creatures.Num(), 1);
+	return true;
+}
+
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmMinionArmyMarkLoadTest,
+	"Cataclysm.SaveLoad.APermanentDeathMinionComesBackWithItsHealthAndItsArmyMark",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * A Barrow Guard made permanent and marked as a Death summon's (`UCataclysmNecromancerArmy::MakePermanent`, `NoteMadeBy`),
+ * hurt to 70%, saved inside a dungeon and loaded: it comes back with the maximum and health it had and its army mark's
+ * four fields, and the mark's health rule (`HealthStep`) then changes nothing. CONTROL: the same record put back with
+ * the mark's `HealthFromRows` at nought, as a mark made fresh holds it, is rewritten by `HealthStep`, its maximum raised
+ * by its whole type health again. That is why the mark's fields are saved. Prints "ARMY MARK LOAD".
+ */
+bool FCataclysmMinionArmyMarkLoadTest::RunTest(const FString&)
+{
+	using namespace CataclysmSaveLoadTest;
+	using namespace CataclysmMinionSaveTest;
+
+	FVector GuardAt = FVector::ZeroVector;
+	FString GuardFigures;
+	bool bSavedRaised = false;
+	bool bSavedKeptLive = false;
+	float SavedTypeHealth = -1.0f;
+	float SavedFromRows = -1.0f;
+	FSavedInADungeon Saved;
+	ON_SCOPE_EXIT { Saved.Forget(); };
+	const bool bSaved = SaveInADungeon(*this, /*bDies=*/false, /*bWithTheGuide=*/false, /*Floor=*/2, Saved,
+		ECataclysmType::None, [&](FDungeonScene& Scene)
+	{
+		ACataclysmPlayerCharacter& Player = *Scene.Base.Character;
+		RoomForTheMinionsFervour(Player);
+		ACataclysmMinion* Guard = ACataclysmMinion::Spawn(&Player, Player.GetActorLocation() + FVector(300.0f, 0.0f, 0.0f),
+														  1.0f, false, TEXT("BarrowGuard"));
+		if (!TestNotNull(TEXT("set-up: a Barrow Guard"), Guard))
+		{
+			return false;
+		}
+		UCataclysmNecromancerArmy::MakePermanent(Guard);
+		FGameplayTagContainer DeathTags;
+		DeathTags.AddTag(FGameplayTag::RequestGameplayTag(FName(TEXT("Element.Death"))));
+		UCataclysmNecromancerArmy::NoteMadeBy(Guard, DeathTags);
+		const UCataclysmArmyMark* Mark = UCataclysmArmyMark::Of(Guard);
+		if (!TestNotNull(TEXT("set-up: it carries an army mark"), Mark)
+			|| !TestTrue(TEXT("set-up: whose health is kept live"), Mark->bHealthKeptLive)
+			|| !TestTrue(TEXT("set-up: and which says it rose from the dead"), Mark->bRaisedFromTheDead))
+		{
+			return false;
+		}
+		HurtMinionTo(*Guard, 0.7f);
+		UCataclysmCommand::HoldReserve(&Player, Guard, 10.0f);
+		GuardAt = Guard->GetActorLocation();
+		GuardFigures = MinionFigures(*Guard);
+		bSavedRaised = Mark->bRaisedFromTheDead;
+		bSavedKeptLive = Mark->bHealthKeptLive;
+		SavedTypeHealth = Mark->TypeHealth;
+		SavedFromRows = Mark->HealthFromRows;
+		return true;
+	});
+	if (!bSaved)
+	{
+		return false;
+	}
+	const UCataclysmRunSave* Written = Read<UCataclysmRunSave>(Saved.RunSlot());
+	if (!TestNotNull(TEXT("set-up: the run record was read back"), Written)
+		|| !TestEqual(TEXT("set-up: it holds the one minion"), Written->Floor.Minions.Num(), 1))
+	{
+		return false;
+	}
+	FCataclysmSavedMinion FreshMark = Written->Floor.Minions[0];
+	FreshMark.HealthFromRows = 0.0f;
+	FreshMark.Location = GuardAt + FVector(0.0f, 400.0f, 0.0f);
+
+	FDungeonScene Scene = MakeDungeonScene();
+	if (!TestTrue(TEXT("set-up: the loading dungeon world was built"), Scene.IsUsable()))
+	{
+		if (Scene.Base.World)
+		{
+			Scene.Base.World->DestroyWorld(false);
+		}
+		return false;
+	}
+	ON_SCOPE_EXIT { Scene.Base.World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+	RoomForTheMinionsFervour(*Scene.Base.Character);
+
+	const FCataclysmLoadReport Report =
+		FCataclysmSaveLoad::CharacterAndRun(*Scene.Base.World, *Scene.Base.Character, Saved.CharacterId);
+	ACataclysmMinion* Guard = MinionOfTypeAt(*Scene.Base.World, TEXT("BarrowGuard"), GuardAt);
+	const UCataclysmArmyMark* Mark = Guard ? UCataclysmArmyMark::Of(Guard) : nullptr;
+	const FString LoadedFigures = Guard ? MinionFigures(*Guard) : FString(TEXT("-"));
+	if (Guard)
+	{
+		UCataclysmNecromancerArmy::HealthStep(Guard);
+	}
+	const FString AfterTheStep = Guard ? MinionFigures(*Guard) : FString(TEXT("-"));
+
+	ACataclysmMinion* Control = FCataclysmSaveApply::MinionInto(*Scene.Base.World, FreshMark, *Scene.Base.Character);
+	const FString ControlLoaded = Control ? MinionFigures(*Control) : FString(TEXT("-"));
+	if (Control)
+	{
+		UCataclysmNecromancerArmy::HealthStep(Control);
+	}
+	const FString ControlAfterTheStep = Control ? MinionFigures(*Control) : FString(TEXT("-"));
+
+	AddInfo(FString::Printf(
+		TEXT("ARMY MARK LOAD: %s (%s); %d restored; guard %s, saved %s, loaded %s, after the step %s; mark %s raised %s "
+			 "kept live %s type health %.1f (saved %.1f) from rows %.1f (saved %.1f); CONTROL with from rows 0: loaded %s, "
+			 "after the step %s"),
+		FCataclysmSaveLoad::Describe(Report.Outcome), *Report.Why, Report.MinionsRestored,
+		Guard ? TEXT("back") : TEXT("NOT BACK"), *GuardFigures, *LoadedFigures, *AfterTheStep,
+		Mark ? TEXT("present") : TEXT("ABSENT"), Mark && Mark->bRaisedFromTheDead ? TEXT("yes") : TEXT("NO"),
+		Mark && Mark->bHealthKeptLive ? TEXT("yes") : TEXT("NO"), Mark ? Mark->TypeHealth : -1.0f, SavedTypeHealth,
+		Mark ? Mark->HealthFromRows : -1.0f, SavedFromRows, *ControlLoaded, *ControlAfterTheStep));
+
+	TestEqual(TEXT("the load put the character and its run back"),
+			  static_cast<int32>(Report.Outcome), static_cast<int32>(ECataclysmLoadOutcome::Loaded));
+	if (!TestNotNull(TEXT("the Barrow Guard stands where it stood"), Guard)
+		|| !TestNotNull(TEXT("carrying its army mark"), Mark))
+	{
+		return false;
+	}
+	TestEqual(TEXT("with the maximum and health it had"), LoadedFigures, GuardFigures);
+	TestEqual(TEXT("its mark says it rose from the dead, as it did"), Mark->bRaisedFromTheDead, bSavedRaised);
+	TestEqual(TEXT("and that its health is kept live"), Mark->bHealthKeptLive, bSavedKeptLive);
+	TestEqual(TEXT("from the type health it had"), Mark->TypeHealth, SavedTypeHealth, 0.01f);
+	TestEqual(TEXT("and the part its summoner's rows gave"), Mark->HealthFromRows, SavedFromRows, 0.01f);
+	TestEqual(TEXT("so the mark's health rule changes nothing"), AfterTheStep, GuardFigures);
+	TestTrue(TEXT("it still carries Minion.Permanent"), UCataclysmNecromancerArmy::IsPermanentMinion(Guard));
+	if (TestNotNull(TEXT("CONTROL: the record with the mark's rows at nought was put back"), Control))
+	{
+		TestEqual(TEXT("CONTROL: it came back with the same figures"), ControlLoaded, GuardFigures);
+		TestNotEqual(TEXT("CONTROL: and the mark's health rule then rewrites them"), ControlAfterTheStep, GuardFigures);
+	}
 	return true;
 }
 
