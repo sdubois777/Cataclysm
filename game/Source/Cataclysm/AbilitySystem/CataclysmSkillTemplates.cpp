@@ -8201,6 +8201,23 @@ void UCataclysmDebuffSkill::ActivateAbility(
 				 < FVector::DistSquared(B.GetActorLocation(), Aim);
 		});
 
+		// AND A ROW THAT STATES A RADIUS TAKES THE REST ONLY FROM WITHIN IT OF THE FIRST. Soul Snare: "up to 6 enemies
+		// within 4 meters of a point up to 14 meters away"; Death Rattle the same with 5 and 12. Until this was read
+		// both took their count from anywhere in Range. THE POINT IS THE FIRST ENEMY, the one in Range nearest the aim,
+		// and not the aim itself: a circle at the aim took nobody when the cursor was a metre off an enemy, and with no
+		// cursor at all (#1529, above). Ruled by the coordinating session on 2026-12-04, as a judgement; see
+		// `docs/DECISIONS.md`. A row stating no radius, and every row taking one, is unchanged.
+		const float RadiusCm = ScaledRadiusCm();
+		if (RadiusCm > 0.0f && InRange.Num() > 1)
+		{
+			const FVector First = InRange[0]->GetActorLocation();
+			const float RadiusSquared = FMath::Square(RadiusCm);
+			InRange.RemoveAll([&First, RadiusSquared](const AActor* Enemy)
+			{
+				return FVector::DistSquared(Enemy->GetActorLocation(), First) > RadiusSquared;
+			});
+		}
+
 		const int32 Cap = Params.MaxTargets > 0 ? Params.MaxTargets : 1;
 		if (InRange.Num() > Cap)
 		{
@@ -8263,8 +8280,8 @@ void UCataclysmDebuffSkill::ActivateAbility(
 		HitTargets(Targets);
 
 		// AND THE ZONE A ROW GIVES A CURSE THAT STATES NO GROUND, UNDER EACH TARGET IT WAS LAID ON: "your spells
-		// leave a persistent AOE zone at the impact point". Ruled 2026-10-06. Every Debuff row states
-		// `MaxTargets=1` today, so this is one zone. Nothing for a character with no row.
+		// leave a persistent AOE zone at the impact point". Ruled 2026-10-06. One zone under
+		// each target: a row taking several, Soul Snare or Death Rattle, leaves several. Nothing for a character with no row.
 		for (const AActor* Target : Targets)
 		{
 			if (Target)
