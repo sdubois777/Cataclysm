@@ -4,8 +4,12 @@ Decisions made outside the Google Drive documents, newest first.
 
 ## 2026-12-03 — 1 On 1 is ruled: an 8 m arena whose edge stops walking and every swept move and lets out only a move that passes walls; allies inside are eaten for half their health and damage
 
-**Affects:** this file only. The build follows in its own Unreal window, on this branch, and this entry registers its
-tests and guard proofs before any code. No game code changes yet.
+**Affects:** `game/Source/Cataclysm/Character/CataclysmOneOnOneArena.h` and `.cpp` (new), `CataclysmEnemyModifiers.h`
+and `.cpp`, `CataclysmEnemyCharacter.h` and `.cpp`, `Interface/CataclysmCombatOverlay.cpp`,
+`Tests/CataclysmOneOnOneTests.cpp` (new), one test in `Tests/CataclysmDungeonModifierEffectsTests.cpp`, two comments
+and one list entry in the War and enemy modifier tests, and
+`tools/tests/test_war_enemy_modifiers_match_their_rows.py`. The tests and the two guard proofs were registered below
+before the code; the code was written on this branch before its Unreal window, which has not run yet.
 
 ### THE ROW
 
@@ -41,11 +45,16 @@ the nearest player comes within 6 m; its radius is 8 m; it forms once per carrie
 1. **Forming.** When the nearest player comes within 6 m of a living carrier that takes hostile action, a red circle
    of 8 m shows on the ground for 1 second. Then the arena forms: a ring of 8 m radius centred where the carrier stood
    when the warning began. The player may step out during the warning. A carrier forms it once; after it ends, never
-   again.
+   again. **A player who is outside the circle when the warning ends is not held: no ring forms and nothing is eaten,
+   and the carrier's one use is spent.** A judgement of the building session, 2026-12-03, not a ruling: the warning is
+   there to be stepped out of, and an arena "around you and a nearby player" has no player to hold. Spending the use
+   keeps the warning from being stepped in and out of to call it again; the other reading, that it waits for the
+   player to come back, is one line in `UCataclysmEnemyModifiers::TimedStep`.
 2. **Eating.** At the moment it forms, every ally of the carrier inside the ring that is alive, not already dying and
    can be hurt dies. Each pays its drops and experience where it stood, as a creature killed by the player does. None
    is the player's kill: a floor rule that counts the player's kills (Blood Gates and the nine others) does not count
-   it.
+   it. **How:** each eaten ally's last blow is emptied before its death, as Blood Bond's is, so its death notice names
+   no killer even when the player struck it last.
 3. **The share.** The carrier's maximum health and its current health rise by half the eaten allies' maximum health,
    summed; its attack damage rises by half their attack damage, summed. No cap: it eats once, and only what stands
    inside 8 m.
@@ -54,8 +63,9 @@ the nearest player comes within 6 m; its radius is 8 m; it forms once per carrie
    checking the path crosses it: trading places with one's own minion, the grave swap, stepping behind a creature,
    stepping beside a struck creature, and a row's random teleport. The edge stops every creature both ways: the
    carrier stays in, the player's minions inside stay inside, minions and the carrier's allies outside stay outside,
-   and a minion summoned while the player is inside appears beside the player, inside. Projectiles and spells cross
-   it.
+   and a minion summoned while the player is inside appears beside the player, inside (Summon Imp, which raises its
+   imp at the summoner, is tested; a summon that raises at a point it is aimed at was not checked against the ring).
+   Projectiles and spells cross it.
 5. **Ending.** The arena ends, and the ring is removed, when the carrier dies, when the player dies, or when the player
    is outside the ring. The carrier keeps what it ate.
 
@@ -79,22 +89,27 @@ So the ring is built as a wall that blocks pawns and nothing else. Every move th
 already moves, a movement skill added later answers it the same way, and nothing is added to the player's movement
 code. A list of skill names would go stale with the first new skill.
 
-### HOW, TO BE BUILT
+### HOW, AS BUILT
 
-- A new arena actor: ring segments that block the pawn channel and ignore every other channel, carrying no
-  move-ignore bit, built in the same way as `ACataclysmTerrain`'s wall; and its circle drawn.
-- The forming check in `UCataclysmEnemyModifiers::TimedStep`, as Battle Cry's is, with the warning through
-  `ACataclysmTelegraphMarker::ShowCircle`. A row constant `OneOnOneRow` and the figures as named constants beside
-  War's other eight.
-- The eating through Infernal Sacrifice's filter and `HandleDeath`, with the carrier as the killer, so the death pays
-  (`PaysForItsDeath`) and `UCataclysmTeams::IsOwnedBy` answers false for the player.
-- The share: damage through `ACataclysmEnemyCharacter::SetRuleDamagePart`, which later rewrites of attack damage keep;
-  health through a new added-health figure that `ApplyStartingAttributes` keeps, since a direct write is undone by
-  the next one.
-- The three endings, checked on the same step; the status line under the health bar.
-- The header comment in `CataclysmEnemyModifiers.h` that says 1 On 1 is not built, and the War tests' file comment,
-  rewritten. `tools/tests/test_war_enemy_modifiers_match_their_rows.py` gains a check that the row's 50% equals the
-  code's share.
+- `ACataclysmOneOnOneArena`: 32 stretched engine cubes in one instanced mesh, each a chord of the circle a little
+  longer than the chord so neighbours overlap, 30 cm thick and 2.5 m high, sunk half a metre below the floor under the
+  centre. They block the pawn channel and ignore every other, carry no move-ignore bit, and do not affect navigation.
+  `Holding` answers which arena holds a character, as its carrier or its player.
+- The call, the warning and the forming in `UCataclysmEnemyModifiers::TimedStep`, after Artillery Barrage's: the call
+  finds the nearest player within `OneOnOneReachCm` (600) and shows `ACataclysmTelegraphMarker::ShowCircle` of
+  `OneOnOneRadiusCm` (800) for `OneOnOneWarningSeconds` (1); the forming raises the ring and eats. `OneOnOneRow` and
+  the four figures sit beside War's other eight, with a `static_assert` that the reach is inside the radius.
+- The eating through Infernal Sacrifice's filter (alive, not being marked dead, can be hurt, somebody's target) and
+  `HandleDeath`, with each ally's last blow emptied first, so the death pays (`PaysForItsDeath`) and names no killer.
+- The share, `OneOnOneSharePercent` (50): damage through `ACataclysmEnemyCharacter::SetRuleDamagePart` under the key
+  `OneOnOne`, which later rewrites of attack damage keep; health through `OneOnOneAddedMaxHealth`, which
+  `ApplyStartingAttributes` adds, and written to the maximum before the current health.
+- The endings: the player gone, dead or outside the ring, read on the carrier's step; the carrier's death through
+  `NoteDeathOfACarrier`, which calls `EndOneOnOne` and lowers the ring at once. "1 On 1" on the status line under the
+  health bar of both it holds, through `UCataclysmCombatOverlay::WarModifierTextFor`.
+- The header comment in `CataclysmEnemyModifiers.h` that said 1 On 1 is not built, the War tests' file comment and the
+  enemy modifier tests' list of built rows, rewritten. `tools/tests/test_war_enemy_modifiers_match_their_rows.py`
+  gains a check that the row's 50% equals the code's share.
 
 ### RESEARCH
 
@@ -120,50 +135,69 @@ death, and a share of living allies' stats. No shipped game read has either.
 
 ### TESTS REGISTERED, AND THE TWO GUARD PROOFS
 
-A new file, `game/Source/Cataclysm/Tests/CataclysmOneOnOneTests.cpp`, group `Cataclysm.OneOnOne.` (18 tests), and one
-test in `CataclysmDungeonModifierEffectsTests.cpp`. **19 new Unreal tests.** Each `Cataclysm.OneOnOne.` test but the
-first has the arena already formed by the forming path, not built by hand.
+Registered first with 19 tests; the coordinating session accepted that registration with four additions on
+2026-12-03, and this is the registration as restated with them. A new file,
+`game/Source/Cataclysm/Tests/CataclysmOneOnOneTests.cpp`, group `Cataclysm.OneOnOne.` (21 tests), and one test in
+`CataclysmDungeonModifierEffectsTests.cpp`. **22 new Unreal tests.** Every `Cataclysm.OneOnOne.` test but 1 and 19
+has the arena formed by the forming path (the carrier's own timed step, the player 5 m off), not built by hand. A
+creature of the carrier's side stands in the world when the arena forms only in tests 3, 4, 5, 11 and 19; everywhere
+else one is spawned after the ring stands, so a test of the edge is never also a test of the eating's reach.
 
 | # | Test | What it asserts |
 |---|---|---|
-| 1 | `TheArenaFormsAfterAOneSecondWarningWhenThePlayerComesWithinSixMetres` | no warning at 7 m; at 5 m a warning and no ring; the ring 1 s later |
-| 2 | `TheArenaFormsOnceAndNeverAgainAfterItEnds` | after it ends, the player at 5 m again forms nothing |
-| 3 | `AlliesInsideAreEatenAndPayTheirDropsAndExperienceAndAlliesOutsideAreNot` | the allies inside are dead and paid (experience granted, drops spawned); one ally outside is alive |
-| 4 | `TheCarrierGainsHalfTheEatenAlliesHealthAndDamage` | maximum and current health and attack damage up by half the sums of the allies inside, and not of the ally outside; the damage survives a later attack-damage rewrite |
-| 5 | `ACarrierWithNoAllyInsideGainsNothing` | the control: one ally outside, no change |
-| 6 | `ThePlayerWalkingOutIsStoppedAtTheEdge` | walked at the edge, the player stays within 8 m |
-| 7 | `ALeapAimedOutsideStopsAtTheEdge` | |
-| 8 | `ABlinkAimedOutsideStopsAtTheEdge` | |
-| 9 | `AChargeAimedOutsideStopsAtTheEdgeEvenPassingThroughEnemies` | with and without the pass-through |
-| 10 | `AReturnToAMarkOutsideStopsAtTheEdge` | |
-| 11 | `TradingPlacesWithAMinionOutsideCrossesTheEdgeAndEndsTheArena` | the player outside; the ring removed; the carrier keeps what it ate |
-| 12 | `SteppingBehindACreatureOutsideCrossesTheEdge` | |
-| 13 | `ARandomTeleportCanCrossTheEdge` | with the direction pinned (`TeleportTheWearerRandomly`'s test pins) |
-| 14 | `TheCarriersDeathEndsTheArenaAndRemovesTheRing` | |
-| 15 | `ThePlayersDeathEndsTheArena` | |
-| 16 | `AProjectileCrossesTheEdge` | a projectile from inside strikes a creature outside |
-| 17 | `TheCarrierIsHeldInsideToo` | moved at the edge, it stays within 8 m |
-| 18 | `AMinionOrACreatureOutsideCannotEnter` | a minion and an ally creature outside, moved inward, stay outside |
-| 19 | `Cataclysm.DungeonModifierEffects.AnAllyEatenByOneOnOneIsNotThePlayersKillForTheBloodGates` | the panel still reads `blood gates: 0 of 3 slain` after an eating |
+| 1 | `TheArenaFormsAfterAOneSecondWarningWhenThePlayerComesWithinSixMetres` | at 6.5 m four steps call nothing (the "not before" half); at 5 m a warning and its circle and no ring; no ring 0.75 s on; the ring at 1 s, 8 m round where the carrier stood, of 32 segments, the circle gone |
+| 2 | `TheArenaFormsOnceAndNeverAgainAfterItEnds` | after it ends, three seconds at 5 m again call and form nothing |
+| 3 | `AlliesInsideAreEatenAndPayTheirDropsAndExperienceAndAlliesOutsideAreNot` | the two allies inside are dead and their deaths pay (`PaysForItsDeath`); the one the player struck first has no last blow on record; the ally outside and the carrier live |
+| 4 | `TheCarrierGainsHalfTheEatenAlliesHealthAndDamage` | maximum and current health and attack damage up by half the two inside allies' sums, not the outside one's; both survive `ApplyStartingAttributes` and `SetAttackDamage` again |
+| 5 | `ACarrierWithNoAllyInsideGainsNothing` | the control: one ally outside, alive; no change, and no added health held |
+| 6 | `ThePlayerWalkingOutIsStoppedAtTheEdge` | walked 8 m east from 5 m, the player stays within 8 m, past 6.5 m; the arena stands |
+| 7 | `ALeapAimedOutsideStopsAtTheEdge` | a 10 m leap aimed 15 m east stops within 8 m |
+| 8 | `ABlinkAimedOutsideStopsAtTheEdge` | a 10 m blink, the same |
+| 9 | `AChargeAimedOutsideStopsAtTheEdgeEvenPassingThroughEnemies` | a 10 m charge, with and without `PassesThroughEnemies=1`, the same |
+| 10 | `AReturnToAMarkOutsideStopsAtTheEdge` | a mark left 12 m east before the arena; the return from 5 m stops within 8 m, past 6.5 m |
+| 11 | `TradingPlacesWithAMinionOutsideCrossesTheEdgeAndEndsTheArena` | the player outside; the next step ends it and takes the ring away; the carrier keeps what it ate |
+| 12 | `SteppingBehindACreatureOutsideCrossesTheEdge` | put behind a creature 12 m east by `UCataclysmMovement::PlaceBehind`, Shadow Step's arrival, the player is outside and the arena ends |
+| 13 | `ARandomTeleportCanCrossTheEdge` | `TeleportTheWearerRandomly(6)` pinned east at its whole reach puts the player outside; the arena ends |
+| 14 | `TheCarriersDeathEndsTheArenaAndRemovesTheRing` | the ring taken away at the death, before any step |
+| 15 | `ThePlayersDeathEndsTheArena` | the next step ends it and takes the ring away (addition d) |
+| 16 | `AProjectileCrossesTheEdge` | a projectile from inside strikes a creature 12 m east |
+| 17 | `TheCarrierIsHeldInsideToo` | walked 12 m east from the centre, it stays within 8 m, past 6.5 m |
+| 18 | `AMinionOrACreatureOutsideCannotEnter` | the player's minion and an ally creature 12 m out, walked inward, stay outside, within 9.5 m |
+| 19 | `APlayerWhoLeavesTheCircleDuringTheWarningIsNotHeld` | addition a: stepped to 9 m in the warning, no ring forms, the circle is gone, the ally inside lives and the carrier gains nothing; back at 5 m nothing is called again |
+| 20 | `AMinionSummonedInsideAppearsInside` | addition b: Summon Imp used inside raises its imp within 8 m; the arena stands |
+| 21 | `TheStatusLineSaysOneOnOneWhileTheArenaStandsAndNotAfter` | addition c: "1 On 1" on neither in the warning, on the carrier and the player while it stands, on a plain creature never, on neither after it ends |
+| 22 | `Cataclysm.DungeonModifierEffects.AnAllyEatenByOneOnOneIsNotThePlayersKillForTheBloodGates` | four placed, the ally the player had struck eaten: `blood gates: 0 of 3 slain, open at 2`; the control, the player's own kill after, `1 of 3` |
+
+**Changed from the first registration, and why.** Test 1's "not before" distance is 6.5 m and not 7 m (addition a).
+Test 3 asserts the gate both payments ask, `PaysForItsDeath`, and not a count of drops and of experience: a world made
+for a test rolls drops at random and scores a creature's experience from a floor it does not have, so neither count is
+fixed there. Test 12 calls `PlaceBehind` directly, since reaching it through a movement skill needs Shadow Step worn.
+Test 15 gains the ring's removal (addition d). Tests 19 to 21 are additions a to c.
 
 Not tested, read from the code: `PlaceBeside` and the grave swap cross by the same unswept placement as tests 11 and
-12; a minion summoned inside appears inside, because it is placed by the player.
+12.
 
 **Python:** `tools/tests/test_war_enemy_modifiers_match_their_rows.py` gains one test, that the row's "50%" equals the
 code's share. Its existing count of War rows (9) is unchanged.
 
-**Registered figures.** Unreal: the base's last measured total plus 19; the narrow run `Cataclysm.OneOnOne.` performs
-18. Both are restated against the base measured before the window.
+**Registered figures.** Unreal: the base's last measured total plus 22, restated against the base measured before the
+window. The narrow run `Cataclysm.OneOnOne.` performs 21. **Saves: 0 written by `Cataclysm.OneOnOne.`**, a prediction
+from the code: no test in the group tells the world's save writer which run it is, and
+`UCataclysmSaveWriter::NoteTrigger` writes nothing until something has (`IsWriting`). The whole run's saves line may
+rise by the Blood Gates test's, which places creatures under a dungeon game mode as its siblings do; its own figure is
+taken from the run.
 
 **Guard proofs**, both with `prove_cpp_guard`, prefix `Cataclysm.OneOnOne.`:
 
-1. **The ring's pawn block turned off** (its segments' response to the pawn channel set to ignore). Predicted to fail
-   6, 7, 8, 9, 10, 17 and 18, and nothing else; restored, 18 of 18.
-2. **The eating's reach taken off** (every ally of the carrier eaten, wherever it stands). Predicted to fail 3, 4 and
-   5, and nothing else; restored, 18 of 18.
-
-The exact breaks are written with the code and sent before the window; the predicted failures above are the
-registration.
+1. **The ring's pawn block turned off.** In `CataclysmOneOnOneArena.cpp`,
+   `Segments->SetCollisionResponseToChannel(ECC_Pawn, ECR_Block);` becomes
+   `Segments->SetCollisionResponseToChannel(ECC_Pawn, ECR_Ignore);`. Predicted to fail 6, 7, 8, 9, 10, 17 and 18,
+   and nothing else; restored, 21 of 21. None of 19, 20 or 21 relies on the block: 19 forms no ring, 20's imp rises
+   at the player, and 21 ends the arena by putting the player outside.
+2. **The eating's reach taken off.** In `CataclysmEnemyModifiers.cpp`,
+   `const float EatsWithinCm = UCataclysmEnemyModifiers::OneOnOneRadiusCm;` becomes
+   `const float EatsWithinCm = 100000.0f;`, so every ally of the carrier is eaten wherever it stands. Predicted to fail
+   3, 4 and 5, and nothing else; restored, 21 of 21. Tests 11 and 19 have an ally only inside, and 19 forms no ring.
 
 ---
 
