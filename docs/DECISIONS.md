@@ -339,10 +339,10 @@ duration put back for Weaken, Madness and Shred in `Apply` (those three should f
 | A map on disk that is not in `MapsToCook` | fails `test_every_map_the_game_opens_is_cooked` | still fails, except `L_Sandbox`, which the test names as the one map deliberately left out |
 | Game code naming `/Game/Maps/L_Sandbox` | `UCataclysmCharacterSelectWidget::SandboxMap`, no longer opened anywhere | none; `test_every_path_the_game_loads_by_text_is_cooked` fails if one returns |
 
-### The rulings, verbatim
+### The rulings, as relayed (neither is a quotation)
 
-- **The project owner, 2026-12-03,** through the coordinating session: the sandbox level can be removed from the
-  packaged game.
+- **The project owner agreed on 2026-12-03, relayed by the coordinating session (not a quotation),** that the sandbox
+  level can be removed from the packaged game.
 - **The coordinating session, 2026-12-03:** keep `L_Sandbox.umap` in the repository, because the editor still opens it
   by hand; remove it from the cook only; delete the unused `SandboxMap` constant; and make the guard name `L_Sandbox`
   as the one map deliberately left out, so any other uncooked map still fails.
