@@ -2816,4 +2816,159 @@ bool FCataclysmFloorBriefCavernsTest::RunTest(const FString& Parameters)
 	return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmFloorBriefCataclysmArenasTest,
+	"Cataclysm.FloorBrief.EveryFloorOfACataclysmDungeonIsAnArenaWithABossAndNoModifier",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmFloorBriefCataclysmArenasTest::RunTest(const FString& Parameters)
+{
+	using namespace CataclysmFloorBriefTest;
+
+	// SLICE S3 OF `docs/Proposal_Cataclysm_Boss_Room.md`, 2026-12-04: a Cataclysm dungeon is one sealed room per active
+	// Cataclysm, each with its boss. The coordinating session's ruling: no floor modifier and no floor object in an
+	// arena. Swept over every sub-type, because a surge gives every dungeon one and none of them may turn an arena into
+	// a wave, and over a one-floor dungeon, which no other dungeon puts a boss on.
+	const TArray<ECataclysmDungeonSubType> SubTypes = EverySubType();
+	if (!TestTrue(TEXT("set-up: the sub-types were read"), SubTypes.Num() >= 7))
+	{
+		return false;
+	}
+	const int32 Depths[] = {1, 3, SweepFloors};
+	int32 Floors = 0;
+	for (const ECataclysmDungeonSubType SubType : SubTypes)
+	{
+		for (const int32 Depth : Depths)
+		{
+			for (int32 Seed = 1; Seed <= SweepSeeds; ++Seed)
+			{
+				FCataclysmDungeonIdentity Arenas = Dungeon(SubType, Seed, Depth);
+				Arenas.bCataclysmArenas = true;
+				for (int32 FloorNumber = 1; FloorNumber <= Depth; ++FloorNumber)
+				{
+					const FCataclysmFloorBrief Brief = FCataclysmDungeonFloorRules::BriefFor(Arenas, FloorNumber);
+					++Floors;
+					if (!Brief.bArena || Brief.Layout != ECataclysmFloorLayout::Arena || !Brief.bBossAtTheExit
+						|| Brief.bOneWave || Brief.bWaveWalksIn || Brief.bSameArenaAsLastFloor
+						|| Brief.CarvedAsFloorNumber != FloorNumber || Brief.SightRadiusMultiplier != 1.0f
+						|| Brief.Modifiers.Num() != 0 || Brief.ModifierScore != 0.0f || Brief.TwistedIn != NAME_None
+						|| Brief.EveryCreatureModifier != NAME_None
+						|| Brief.RuleOfChaosChange != FCataclysmDungeonFloorRules::RuleOfChaosNoChange)
+					{
+						AddError(FString::Printf(
+							TEXT("sub-type %d, %d floors, seed %d, floor %d: arena %d, layout %d, boss %d, wave %d/%d, "
+								 "kept %d, carved as %d, sight %.1f, %d modifiers scoring %.1f"),
+							static_cast<int32>(SubType), Depth, Seed, FloorNumber, Brief.bArena ? 1 : 0,
+							static_cast<int32>(Brief.Layout), Brief.bBossAtTheExit ? 1 : 0, Brief.bOneWave ? 1 : 0,
+							Brief.bWaveWalksIn ? 1 : 0, Brief.bSameArenaAsLastFloor ? 1 : 0, Brief.CarvedAsFloorNumber,
+							Brief.SightRadiusMultiplier, Brief.Modifiers.Num(), Brief.ModifierScore));
+						return false;
+					}
+				}
+			}
+		}
+	}
+	AddInfo(FString::Printf(TEXT("ARENAS: %d floors over %d sub-types, every one an arena with a boss and no modifier"),
+							Floors, SubTypes.Num()));
+
+	// THE CONTROLS: the same dungeons without the flag are what they were. A one-floor dungeon has no boss, a Horde
+	// dungeon's second floor is a wave kept in the same arena, and a dungeon's floor carries its own four modifiers.
+	TestFalse(TEXT("control: a one-floor dungeon that is not a Cataclysm dungeon has no boss"),
+			  FCataclysmDungeonFloorRules::BriefFor(Dungeon(ECataclysmDungeonSubType::None, 7, 1), 1).bBossAtTheExit);
+	const FCataclysmFloorBrief HordeWave =
+		FCataclysmDungeonFloorRules::BriefFor(Dungeon(ECataclysmDungeonSubType::Horde), 2);
+	TestTrue(TEXT("control: a Horde dungeon's second floor is a wave walking into the same arena"),
+			 HordeWave.bWaveWalksIn && HordeWave.bSameArenaAsLastFloor && HordeWave.CarvedAsFloorNumber == 1);
+	const FCataclysmFloorBrief Ordinary = FCataclysmDungeonFloorRules::BriefFor(Dungeon(ECataclysmDungeonSubType::None), 2);
+	TestEqual(TEXT("control: an ordinary floor carries the dungeon's four modifiers"), Ordinary.Modifiers.Num(), 4);
+	TestFalse(TEXT("control: and is not an arena"), Ordinary.bArena);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmFloorBriefArenaHoldsOnlyItsBossTest,
+	"Cataclysm.FloorBrief.AnArenaHoldsItsBossAndNothingElse",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmFloorBriefArenaHoldsOnlyItsBossTest::RunTest(const FString& Parameters)
+{
+	using namespace CataclysmFloorBriefTest;
+
+	// SLICE S3, 2026-12-04: the population pass places the arena's boss and no group. Through the brief a Cataclysm
+	// dungeon's identity gives, of a Horde sub-type, so a wave would be placed if the arena rule did not hold it off.
+	FCataclysmDungeonIdentity Arenas = Dungeon(ECataclysmDungeonSubType::Horde, 7, 3);
+	Arenas.bCataclysmArenas = true;
+	for (int32 Seed = 1; Seed <= SweepSeeds; ++Seed)
+	{
+		Arenas.DungeonSeed = Seed;
+		const FCataclysmFloorBrief Brief = FCataclysmDungeonFloorRules::BriefFor(Arenas, 2);
+		const FCataclysmFloorPlan Plan = Floor(Seed, Brief.CarvedAsFloorNumber, Brief.Layout);
+		if (!TestTrue(FString::Printf(TEXT("set-up: arena %d is built"), Seed), Plan.IsBuilt()))
+		{
+			return false;
+		}
+		const FCataclysmFloorPopulation Population = FCataclysmFloorPopulator::Populate(Plan, 1.0f, Brief);
+		if (Population.Enemies.Num() != 1
+			|| Population.Enemies[0].Creature != ECataclysmDungeonCreature::Gatekeeper
+			|| Population.PackCount != 0 || Population.Wanted != 0)
+		{
+			AddError(FString::Printf(TEXT("arena %d holds %d creatures in %d groups, %d wanted, and %d bosses"), Seed,
+									 Population.Enemies.Num(), Population.PackCount, Population.Wanted,
+									 Population.HowMany(ECataclysmDungeonCreature::Gatekeeper)));
+			return false;
+		}
+
+		// THE CONTROL: the same brief and plan with the arena flag taken off places its groups beside the boss.
+		FCataclysmFloorBrief NotAnArena = Brief;
+		NotAnArena.bArena = false;
+		const FCataclysmFloorPopulation Crowded = FCataclysmFloorPopulator::Populate(Plan, 1.0f, NotAnArena);
+		if (Crowded.Enemies.Num() <= 1 || Crowded.PackCount == 0)
+		{
+			AddError(FString::Printf(TEXT("control: arena %d without the flag holds %d creatures in %d groups"), Seed,
+									 Crowded.Enemies.Num(), Crowded.PackCount));
+			return false;
+		}
+	}
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmFloorBriefGameModeArenasTest,
+	"Cataclysm.FloorBrief.TheGameModeMakesOnlyACataclysmDungeonsFloorsArenas",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmFloorBriefGameModeArenasTest::RunTest(const FString& Parameters)
+{
+	// SLICE S3, 2026-12-04: `ACataclysmDungeonGameMode::DungeonIdentity` sets the arena flag from the dungeon's type.
+	// THE CONTROL is every other type, which keeps ordinary floors.
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("world"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+
+	ACataclysmDungeonGameMode* Mode = World->SpawnActor<ACataclysmDungeonGameMode>();
+	if (!TestNotNull(TEXT("dungeon game mode"), Mode))
+	{
+		return false;
+	}
+
+	const UEnum* Types = StaticEnum<ECataclysmDungeonType>();
+	if (!TestNotNull(TEXT("set-up: the dungeon types"), Types))
+	{
+		return false;
+	}
+	int32 Arenas = 0;
+	for (int32 Index = 0; Index + 1 < Types->NumEnums(); ++Index)
+	{
+		const ECataclysmDungeonType Type = static_cast<ECataclysmDungeonType>(Types->GetValueByIndex(Index));
+		Mode->DungeonType = Type;
+		const bool bArenas = Mode->DungeonIdentity().bCataclysmArenas;
+		Arenas += bArenas ? 1 : 0;
+		TestEqual(FString::Printf(TEXT("type %s: arenas only for a Cataclysm dungeon"),
+								  *Types->GetNameStringByIndex(Index)),
+				  bArenas, Type == ECataclysmDungeonType::Cataclysm);
+	}
+	TestEqual(TEXT("one type of dungeon is made of arenas"), Arenas, 1);
+	return true;
+}
+
 #endif // WITH_AUTOMATION_TESTS

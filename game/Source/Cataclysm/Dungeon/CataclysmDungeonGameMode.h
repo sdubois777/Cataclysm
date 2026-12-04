@@ -209,8 +209,13 @@ public:
 	/**
 	 * Which kind of dungeon this is, and what it does differently.
 	 *
-	 * THE KIND IS READ ONLY BY ENEMY SCORE. It changes what a creature is worth
-	 * and nothing about how a floor is built.
+	 * THE KIND CHANGES WHAT A CREATURE IS WORTH, and since slice S3 of
+	 * `docs/Proposal_Cataclysm_Boss_Room.md` (2026-12-04) one kind changes the
+	 * floor: a Cataclysm dungeon's floors are arenas, each holding a boss and
+	 * nothing else (`FCataclysmDungeonIdentity::bCataclysmArenas`), scored as
+	 * the last floor of a 125-floor dungeon (`UCataclysmEnemyScore::FloorFor`).
+	 * This said the kind was read only by enemy score until then, which the
+	 * Cataclysm Boss's floor (`IsTheCataclysmBossFloor`) had already made untrue.
 	 *
 	 * THE SUB-TYPE CHANGES THE FLOOR SINCE 2026-09-07, which this comment used
 	 * to say it did not. `DungeonIdentity` hands it to

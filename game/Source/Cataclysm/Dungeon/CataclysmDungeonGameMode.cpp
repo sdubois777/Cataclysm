@@ -1717,6 +1717,8 @@ FCataclysmDungeonIdentity ACataclysmDungeonGameMode::DungeonIdentity() const
 	Dungeon.Bosses = DungeonBosses;
 	// AND WHO SENT IT, whose creatures every one it places is. Slice B3, 2026-11-25.
 	Dungeon.Cataclysm = DungeonCataclysm;
+	// AND WHETHER ITS FLOORS ARE ARENAS: a Cataclysm dungeon's are. Slice S3, 2026-12-04.
+	Dungeon.bCataclysmArenas = DungeonType == ECataclysmDungeonType::Cataclysm;
 	return Dungeon;
 }
 
