@@ -135,7 +135,7 @@ public:
 	 *
 	 * THE GAME'S OWN NO-TARGET PRICE, `UCataclysmSkillEffects::SkillHitWithNoTarget`: `ApplyHit`'s bracket with every
 	 * fact about an enemy left at "not known", which is what a self hit, a copied blow and a ground patch are priced
-	 * by. Handed the basic attack the first worn weapon supplies, with the element tag it would be granted with
+	 * by. Handed the basic attack the chosen worn weapon supplies, or else the first that has one, with the element tag it would be granted with
 	 * (`UCataclysmWeaponSlotsComponent::BasicAttackCarrying`) and its damage percent, its own or else its slot's, as
 	 * `UCataclysmSkillTemplate::GetDamagePercent` takes it.
 	 *
@@ -147,10 +147,12 @@ public:
 	 * @param AbilitySystem       an ability system already refreshed for this gear
 	 * @param Wearing             the gear, for its weapons
 	 * @param CreationDamageType  the player's, which a weapon with no damage types counts as carrying
+	 * @param BasicAttackChoice   the weapon type the player chose to give the basic attack, None for none: the basic
+	 *                            attack is `UCataclysmWeaponSlotsComponent::BasicAttackWeaponFrom` of the worn types
 	 * @return nought when no worn weapon supplies a basic attack
 	 */
 	static float BasicHitOf(const UAbilitySystemComponent* AbilitySystem, const UCataclysmEquipmentComponent& Wearing,
-							FName CreationDamageType);
+							FName CreationDamageType, FName BasicAttackChoice = NAME_None);
 
 	/**
 	 * What one basic attack of this gear does to the health of a creature of one Cataclysm family, before that
@@ -175,7 +177,7 @@ public:
 	 */
 	static float BasicHitOnAFamilyOf(const UAbilitySystemComponent* AbilitySystem,
 									 const UCataclysmEquipmentComponent& Wearing, FName CreationDamageType,
-									 FName Family);
+									 FName Family, FName BasicAttackChoice = NAME_None);
 
 	/**
 	 * The totals for one set of worn slots, gathered onto the stand-in: the slots restored as they are listed onto an

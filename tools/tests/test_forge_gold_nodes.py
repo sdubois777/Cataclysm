@@ -220,10 +220,10 @@ def test_both_records_save_the_count() -> None:
     assert account["SchemaVersion"] == 8
     assert account["GoldSpentAtTheForge"] == 62500.25, "the committed account's count is not a figure"
     assert "| `Account_v8.json` |" in (FIXTURES / "README.md").read_text(encoding="utf-8")
-    character = json.loads((FIXTURES / "Character_v18.json").read_text(encoding="utf-8"))
-    assert character["SchemaVersion"] == 18
+    character = json.loads((FIXTURES / "Character_v19.json").read_text(encoding="utf-8"))
+    assert character["SchemaVersion"] == 19
     assert character["GoldSpentAtTheForge"] == 41250.75, "the committed character's count is not a figure"
-    assert "| `Character_v18.json` |" in (FIXTURES / "README.md").read_text(encoding="utf-8")
+    assert "| `Character_v19.json` |" in (FIXTURES / "README.md").read_text(encoding="utf-8")
     gather = flat(code(SOURCE / "Save" / "CataclysmSaveGather.cpp"))
     apply = flat(code(SOURCE / "Save" / "CataclysmSaveApply.cpp"))
     assert "Record.GoldSpentAtTheForge = State->GetOwnGoldSpentAtTheForge();" in gather
