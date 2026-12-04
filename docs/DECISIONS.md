@@ -2,6 +2,55 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-04 — A Debuff that states a radius takes the rest of its enemies only from within it of the first: Soul Snare and Death Rattle
+
+**Affects:** `game/Source/Cataclysm/AbilitySystem/CataclysmSkillTemplates.cpp` (`UCataclysmDebuffSkill::ActivateAbility`,
+and a comment beside its zones); `game/Source/Cataclysm/Tests/CataclysmDeathSkillsTests.cpp` (two new tests);
+`tools/generate_datatables.py` and `tools/tests/test_a_targeted_skill_states_a_radius.py` (a comment and a docstring
+that said a Debuff never reads its radius); this file. No data row changes.
+
+### What was wrong
+
+Two Death rows state a radius their skill did not keep to:
+
+| Skill | Row | Sentence |
+|---|---|---|
+| Soul Snare (Death Wand Support) | `Range=14; Radius=4; MaxTargets=6` | "Snare the souls of up to 6 enemies within 4 meters of a point up to 14 meters away" |
+| Death Rattle (Death Greataxe Support) | `Range=12; Radius=5; MaxTargets=8` | "Rattle the bones of up to 8 enemies within 5 meters of a point up to 12 meters away" |
+
+`UCataclysmDebuffSkill::ActivateAbility` read no `Radius`. It took every enemy within `Range` of the cast origin,
+sorted them by distance to the aim, and kept the first `MaxTargets`, so each skill took its count from anywhere within
+its whole range. Found while planning the Death skill enchantments (the pool's "What it does now" line for Soul Snare
+described the sentence rather than the code).
+
+The other seven Debuff rows are unchanged. Six state no radius and take one enemy: Tithe of Want, Hex of Cinders,
+Whisper of Madness, Quarry, Entangle and Hex of Discord. Death Warrant states `Radius=1.5` and `MaxTargets=1`; it takes
+one enemy, so a radius around that enemy changes nothing, and its sentence names no radius.
+
+### The rule, ruled by the coordinating session on 2026-12-04 as a judgement
+
+The first enemy is the one within `Range` nearest the aim, as before. When the row states a radius above zero, the rest
+are taken only from enemies within `ScaledRadiusCm()` of that first enemy, still nearest the aim first, up to
+`MaxTargets`. So "a point up to 14 meters away" is the first enemy's place.
+
+**Why the first enemy and not the aim point.** Issue #1529 recorded that a circle at the aim point took nobody when the
+cursor was a metre off an enemy, and took nobody at all with no cursor: an enemy or a minion casting has none, and
+neither has a test. Anchoring on the first enemy keeps that fix.
+
+**Rejected: a circle at the aim point, clamped to `Range`.** It reads closer to the sentence's "a point", and it brings
+back #1529's empty casts.
+
+Neither row carries a `Type.AOE` tag, so `ScaledRadiusCm()` grows the radius with a held range increase, as for any
+other radius that is not an area, and not with area of effect.
+
+No genre research was needed: this makes two skills do what their own sentences say, and adopts no new formula.
+
+### Evidence
+
+To be filled in from the runs.
+
+---
+
 ## 2026-12-04 — Blood for Blood's blow and Spreading Thorns' burst are returned blows, and Blood for Blood never answers a blow that cannot be retaliated against
 
 **Affects:** `game/Source/Cataclysm/AbilitySystem/CataclysmAbilitySystemComponent.cpp` (`ReflectBloodForBlood`, and the
