@@ -33,6 +33,8 @@ Walking Arsenal (V5b3, 2026-11-25), the follow passive, made the reason untrue f
 No genre research: the owner's ruling settles the behaviour, and the code already had both halves (following, and
 carrying what the player commands).
 
+---
+
 ## 2026-12-04 — Blood for Blood's blow and Spreading Thorns' burst are returned blows, and Blood for Blood never answers a blow that cannot be retaliated against
 
 **Affects:** `game/Source/Cataclysm/AbilitySystem/CataclysmAbilitySystemComponent.cpp` (`ReflectBloodForBlood`, and the
