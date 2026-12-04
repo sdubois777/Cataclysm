@@ -5022,12 +5022,29 @@ public:
 	static constexpr float NecroticGroundHealingLessPercent = 50.0f;
 
 	/**
-	 * What a creature in the fog regains a second, as a share of its own maximum health.
+	 * What a creature in the fog regains a second, as a share of its own maximum health, unless it is a boss
+	 * (`NecroticGroundBossRegenPercentPerSecond`).
 	 *
-	 * THE ROW'S OWN FIGURE: "Enemies standing in the fog regen their health at 10%/s". Since issue #3026 the fog is
-	 * the whole floor, so this reaches every creature that can move; the tests and the floor panel read it from here.
+	 * THE ROW'S OWN FIGURE, as the coordinating session ruled it on 2026-12-03: "Enemies standing in the fog regen
+	 * their health at 3%/s, and bosses at 0.5%/s." The row said 10%/s until then, which a creature at full fight
+	 * outhealed most players' damage with; `docs/DECISIONS.md` has the regeneration the genre gives and why three. Since
+	 * issue #3026 the fog is the whole floor, so this reaches every creature that can move; the tests and the floor
+	 * panel read it from here.
 	 */
-	static constexpr float NecroticGroundCreatureRegenPercentPerSecond = 10.0f;
+	static constexpr float NecroticGroundCreatureRegenPercentPerSecond = 3.0f;
+
+	/**
+	 * What a boss in the fog regains a second, as a share of its own maximum health.
+	 *
+	 * THE ROW'S OWN FIGURE, the same ruling's "and bosses at 0.5%/s". A boss is what
+	 * `ACataclysmEnemyCharacter::IsBoss` says one is: the Boss and Cataclysm Boss rarity rungs.
+	 */
+	static constexpr float NecroticGroundBossRegenPercentPerSecond = 0.5f;
+
+	static_assert(
+		NecroticGroundBossRegenPercentPerSecond > 0.0f
+			&& NecroticGroundBossRegenPercentPerSecond < NecroticGroundCreatureRegenPercentPerSecond,
+		"The row gives a boss a regeneration of its own and a lower one than every other creature's.");
 
 	/**
 	 * What the fog burns a player standing in it for, a second, as a share of maximum
@@ -7969,10 +7986,10 @@ public:
 	static float NecroticGroundBurn(float MaximumHealth);
 
 	/**
-	 * What a creature in the fog regains in one beat of this many seconds, for a creature with this maximum health.
-	 * Nothing for either not positive.
+	 * What a creature in the fog regains in one beat of this many seconds, for a creature with this maximum health,
+	 * at a boss's share when `bIsBoss`. Nothing for either figure not positive.
 	 */
-	static float NecroticGroundRegenPerBeat(float MaximumHealth, float BeatSeconds);
+	static float NecroticGroundRegenPerBeat(float MaximumHealth, float BeatSeconds, bool bIsBoss);
 
 	/**
 	 * How many Ravenous Hoard stacks a creature alive this many seconds holds: one for

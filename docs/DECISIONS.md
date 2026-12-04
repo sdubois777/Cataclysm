@@ -113,6 +113,232 @@ its own lane, so none comes within 11.5 m of another lane's caster or creature.
 
 ---
 
+## 2026-12-03 — 1 On 1 is ruled: an 8 m arena whose edge stops walking and every swept move and lets out only a move that passes walls; allies inside are eaten for half their health and damage
+
+**Affects:** `game/Source/Cataclysm/Character/CataclysmOneOnOneArena.h` and `.cpp` (new), `CataclysmEnemyModifiers.h`
+and `.cpp`, `CataclysmEnemyCharacter.h` and `.cpp`, `Interface/CataclysmCombatOverlay.cpp`,
+`Tests/CataclysmOneOnOneTests.cpp` (new), one test in `Tests/CataclysmDungeonModifierEffectsTests.cpp`, two comments
+and one list entry in the War and enemy modifier tests, and
+`tools/tests/test_war_enemy_modifiers_match_their_rows.py`. The tests and the two guard proofs were registered below
+before the code; the code was written on this branch before its Unreal window, which has not run yet.
+
+### THE ROW
+
+`War_1_On_1`, `game/Data/EnemyModifiers.csv` line 28: "Summon an arena around you and a nearby player that lasts until
+one of you is defeated. All allies in the area of the arena are consumed to empower you with 50% of all of their
+stats."
+
+### THE OWNER'S RULINGS, 2026-12-03
+
+The owner, verbatim: "Trapped in the arena unless you have a movement ability that lets you move through walls". Then
+four questions put by the coordinating session through AskUserQuestion. The chosen option labels, verbatim:
+
+| Question | Chosen |
+|---|---|
+| A. Does that answer replace the 2026-11-24 clause "the player's movement skill crossing the arena wall"? | "Yes, today's answer (Recommended)" |
+| B. Do eaten allies drop their loot and give experience? | "Yes, drop loot and XP (Recommended)" |
+| C. A 1-second warning circle before the arena forms? | "Yes, 1 s warning (Recommended)" |
+| D and E, asked as one: getting out ends the arena and the carrier keeps what it ate; the edge stops every creature both ways | "Both as stated (Recommended)" |
+
+**NARROWS IN PART: the entry "War's rows, what each does in play, and where"** (its lead sentence: "The rulings that
+apply: the coordinating session's Death and War plan of 2026-11-24, Q10 to Q12"). There the owner accepted Q11 as
+"build 1 On 1 for one player, allies inside the arena when it forms consumed for 50% of their health and damage, and the
+player's movement skill crossing the arena wall". Its last clause let every movement skill out; answer A lets out only
+a move that passes walls. One player, the allies inside when it forms, and half their health and damage stand.
+**REPLACES as the plan: that entry's section "1 On 1, left"**, whose piece (1) was a per-frame hold on the player's
+walking with an exemption during any movement skill. Answer A makes a real wall the simpler mechanism; see HOW.
+
+The numbers no ruling states were delegated, and the coordinating session ruled them as proposed: the arena forms when
+the nearest player comes within 6 m; its radius is 8 m; it forms once per carrier; the one feed at forming has no cap.
+
+### WHAT IT DOES IN PLAY
+
+1. **Forming.** When the nearest player comes within 6 m of a living carrier that takes hostile action, a red circle
+   of 8 m shows on the ground for 1 second. Then the arena forms: a ring of 8 m radius centred where the carrier stood
+   when the warning began. The player may step out during the warning. A carrier forms it once; after it ends, never
+   again. **A player who is outside the circle when the warning ends is not held: no ring forms and nothing is eaten,
+   and the carrier's one use is spent.** A judgement of the building session, 2026-12-03, not a ruling: the warning is
+   there to be stepped out of, and an arena "around you and a nearby player" has no player to hold. Spending the use
+   keeps the warning from being stepped in and out of to call it again; the other reading, that it waits for the
+   player to come back, is one line in `UCataclysmEnemyModifiers::TimedStep`.
+2. **Eating.** At the moment it forms, every ally of the carrier inside the ring that is alive, not already dying and
+   can be hurt dies. Each pays its drops and experience where it stood, as a creature killed by the player does. None
+   is the player's kill: a floor rule that counts the player's kills (Blood Gates and the nine others) does not count
+   it. **How:** each eaten ally's last blow is emptied before its death, as Blood Bond's is, so its death notice names
+   no killer even when the player struck it last.
+3. **The share.** The carrier's maximum health and its current health rise by half the eaten allies' maximum health,
+   summed; its attack damage rises by half their attack damage, summed. No cap: it eats once, and only what stands
+   inside 8 m.
+4. **The edge.** Walking stops at it, and so does every movement skill that travels or sweeps: a leap, a charge
+   (including one that passes through enemies), a blink and a return to a mark. A move that places the player without
+   checking the path crosses it: trading places with one's own minion, the grave swap, stepping behind a creature,
+   stepping beside a struck creature, and a row's random teleport. The edge stops every creature both ways: the
+   carrier stays in, the player's minions inside stay inside, minions and the carrier's allies outside stay outside,
+   and a minion summoned while the player is inside appears beside the player, inside (Summon Imp, which raises its
+   imp at the summoner, is tested; a summon that raises at a point it is aimed at was not checked against the ring).
+   Projectiles and spells cross it.
+5. **Ending.** The arena ends, and the ring is removed, when the carrier dies, when the player dies, or when the player
+   is outside the ring. The carrier keeps what it ate.
+
+### WHICH MOVES PASS THE EDGE, AND WHY NO LIST OF SKILLS
+
+The owner's rule names a property, "a movement ability that lets you move through walls", and the code already has
+it: a move passes a wall when it places the character without a sweep, and stops at one when it sweeps. Read on
+development `354f686b9`:
+
+- **Swept, stopped by a wall:** every movement skill that ends in `UCataclysmMovement::MoveWithoutSticking`
+  (`CataclysmMovement.cpp`, `SafeMoveUpdatedComponent` with a sweep): in `UCataclysmMovementSkill`'s move, every mode
+  except the three below, which are Leap, Charge, Blink and Recall. A charge that passes through enemies sets the
+  hostile-body bit in its capsule's move-ignore mask (`ACataclysmCharacterBase::SetMovesThroughHostiles`); a body that
+  carries no such bit, as the ring will not, still stops it.
+- **Unswept, passes a wall:** a Swap and the grave swap (`TeleportTo` with no check), `UCataclysmMovement::PlaceBehind`
+  and `PlaceBeside` (`SetActorLocation` with no sweep), and
+  `UCataclysmAbilitySystemComponent::TeleportTheWearerRandomly` (`TeleportTo` with no check). Each needs somewhere to
+  arrive outside the ring: a minion, a creature, or a point on the navigation mesh, which the ring is not part of.
+
+So the ring is built as a wall that blocks pawns and nothing else. Every move then answers the owner's rule by how it
+already moves, a movement skill added later answers it the same way, and nothing is added to the player's movement
+code. A list of skill names would go stale with the first new skill.
+
+### HOW, AS BUILT
+
+- `ACataclysmOneOnOneArena`: 32 stretched engine cubes in one instanced mesh, each a chord of the circle a little
+  longer than the chord so neighbours overlap, 30 cm thick and 2.5 m high, sunk half a metre below the floor under the
+  centre. They block the pawn channel and ignore every other, carry no move-ignore bit, and do not affect navigation.
+  `Holding` answers which arena holds a character, as its carrier or its player.
+- The call, the warning and the forming in `UCataclysmEnemyModifiers::TimedStep`, after Artillery Barrage's: the call
+  finds the nearest player within `OneOnOneReachCm` (600) and shows `ACataclysmTelegraphMarker::ShowCircle` of
+  `OneOnOneRadiusCm` (800) for `OneOnOneWarningSeconds` (1); the forming raises the ring and eats. `OneOnOneRow` and
+  the four figures sit beside War's other eight, with a `static_assert` that the reach is inside the radius.
+- The eating through Infernal Sacrifice's filter (alive, not being marked dead, can be hurt, somebody's target) and
+  `HandleDeath`, with each ally's last blow emptied first, so the death pays (`PaysForItsDeath`) and names no killer.
+- The share, `OneOnOneSharePercent` (50): damage through `ACataclysmEnemyCharacter::SetRuleDamagePart` under the key
+  `OneOnOne`, which later rewrites of attack damage keep; health through `OneOnOneAddedMaxHealth`, which
+  `ApplyStartingAttributes` adds, and written to the maximum before the current health.
+- The endings: the player gone, dead or outside the ring, read on the carrier's step; the carrier's death through
+  `NoteDeathOfACarrier`, which calls `EndOneOnOne` and lowers the ring at once. "1 On 1" on the status line under the
+  health bar of both it holds, through `UCataclysmCombatOverlay::WarModifierTextFor`.
+- The header comment in `CataclysmEnemyModifiers.h` that said 1 On 1 is not built, the War tests' file comment and the
+  enemy modifier tests' list of built rows, rewritten. `tools/tests/test_war_enemy_modifiers_match_their_rows.py`
+  gains a check that the row's 50% equals the code's share.
+
+### RESEARCH
+
+Two sources were blocked: poewiki.net refused the fetch, and pathofexile.fandom.com and diablo.fandom.com returned 402.
+Read:
+
+- **Short confinement on elites, which movement breaks.**
+  - Diablo 3 (maxroll.gg/d3/resources/elite-affixes): Jailer roots for 2.5 s and mobility breaks it; Waller lasts 6 s
+    and leaves one exit.
+  - Diablo 4 (maxroll.gg/d4/resources/elites-affixes): Waller is a U of walls for 7 s, partly breakable; Hellbound
+    chains players for 6 s.
+  - Path of Exile's Archnemesis Ice Prison: a 3 s barrier around the player (devtrackers.gg, "what's next for
+    archnemesis modifiers part 3").
+- **Monsters that grow from allies.**
+  - Path of Exile's Soul Eater, per nearby death (poedb.tw/us/Soul_Eater).
+  - Path of Exile 2's rare-mod transfer on death (poe2db.tw/us/Monster_Modifiers).
+  - Diablo 4's Soul Drinker, patched in 2.5.2 because elites "could scale indefinitely".
+  - World of Warcraft's Bolstering, made 20 s in 9.1.5 (warcraft.wiki.gg/wiki/Bolstering).
+
+**What it settles:** every mechanic that feeds on allies needed a limit, which here is the one feed at forming; no
+source has a fed-on ally lose its drops. **What it does not settle, and the owner ruled:** an arena that lasts until a
+death, and a share of living allies' stats. No shipped game read has either.
+
+### TESTS REGISTERED, AND THE TWO GUARD PROOFS
+
+Registered first with 19 tests; the coordinating session accepted that registration with four additions on
+2026-12-03, and this is the registration as restated with them. A new file,
+`game/Source/Cataclysm/Tests/CataclysmOneOnOneTests.cpp`, group `Cataclysm.OneOnOne.` (21 tests), and one test in
+`CataclysmDungeonModifierEffectsTests.cpp`. **22 new Unreal tests.** Every `Cataclysm.OneOnOne.` test but 1 and 19
+has the arena formed by the forming path (the carrier's own timed step, the player 5 m off), not built by hand. A
+creature of the carrier's side stands in the world when the arena forms only in tests 3, 4, 5, 11 and 19; everywhere
+else one is spawned after the ring stands, so a test of the edge is never also a test of the eating's reach.
+
+| # | Test | What it asserts |
+|---|---|---|
+| 1 | `TheArenaFormsAfterAOneSecondWarningWhenThePlayerComesWithinSixMetres` | at 6.5 m four steps call nothing (the "not before" half); at 5 m a warning and its circle and no ring; no ring 0.75 s on; the ring at 1 s, 8 m round where the carrier stood, of 32 segments, the circle gone |
+| 2 | `TheArenaFormsOnceAndNeverAgainAfterItEnds` | after it ends, three seconds at 5 m again call and form nothing |
+| 3 | `AlliesInsideAreEatenAndPayTheirDropsAndExperienceAndAlliesOutsideAreNot` | the two allies inside are dead and their deaths pay (`PaysForItsDeath`); the one the player struck first has no last blow on record; the ally outside and the carrier live |
+| 4 | `TheCarrierGainsHalfTheEatenAlliesHealthAndDamage` | maximum and current health and attack damage up by half the two inside allies' sums, not the outside one's; both survive `ApplyStartingAttributes` and `SetAttackDamage` again |
+| 5 | `ACarrierWithNoAllyInsideGainsNothing` | the control: one ally outside, alive; no change, and no added health held |
+| 6 | `ThePlayerWalkingOutIsStoppedAtTheEdge` | walked 8 m east from 5 m, the player stays within 8 m, past 6.5 m; the arena stands |
+| 7 | `ALeapAimedOutsideStopsAtTheEdge` | a 10 m leap aimed 15 m east stops within 8 m |
+| 8 | `ABlinkAimedOutsideStopsAtTheEdge` | a 10 m blink, the same |
+| 9 | `AChargeAimedOutsideStopsAtTheEdgeEvenPassingThroughEnemies` | a 10 m charge, with and without `PassesThroughEnemies=1`, the same |
+| 10 | `AReturnToAMarkOutsideStopsAtTheEdge` | a mark left 12 m east before the arena; the return from 5 m stops within 8 m, past 6.5 m |
+| 11 | `TradingPlacesWithAMinionOutsideCrossesTheEdgeAndEndsTheArena` | the player outside; the next step ends it and takes the ring away; the carrier keeps what it ate |
+| 12 | `SteppingBehindACreatureOutsideCrossesTheEdge` | put behind a creature 12 m east by `UCataclysmMovement::PlaceBehind`, Shadow Step's arrival, the player is outside and the arena ends |
+| 13 | `ARandomTeleportCanCrossTheEdge` | `TeleportTheWearerRandomly(6)` pinned east at its whole reach puts the player outside; the arena ends |
+| 14 | `TheCarriersDeathEndsTheArenaAndRemovesTheRing` | the ring taken away at the death, before any step |
+| 15 | `ThePlayersDeathEndsTheArena` | the next step ends it and takes the ring away (addition d) |
+| 16 | `AProjectileCrossesTheEdge` | a projectile from inside strikes a creature 12 m east |
+| 17 | `TheCarrierIsHeldInsideToo` | walked 12 m east from the centre, it stays within 8 m, past 6.5 m |
+| 18 | `AMinionOrACreatureOutsideCannotEnter` | the player's minion and an ally creature 12 m out, walked inward, stay outside, within 9.5 m |
+| 19 | `APlayerWhoLeavesTheCircleDuringTheWarningIsNotHeld` | addition a: stepped to 9 m in the warning, no ring forms, the circle is gone, the ally inside lives and the carrier gains nothing; back at 5 m nothing is called again |
+| 20 | `AMinionSummonedInsideAppearsInside` | addition b: Summon Imp used inside raises its imp within 8 m; the arena stands |
+| 21 | `TheStatusLineSaysOneOnOneWhileTheArenaStandsAndNotAfter` | addition c: "1 On 1" on neither in the warning, on the carrier and the player while it stands, on a plain creature never, on neither after it ends |
+| 22 | `Cataclysm.DungeonModifierEffects.AnAllyEatenByOneOnOneIsNotThePlayersKillForTheBloodGates` | four placed, the ally the player had struck eaten: `blood gates: 0 of 3 slain, open at 2`; the control, the player's own kill after, `1 of 3` |
+
+**Changed from the first registration, and why.** Test 1's "not before" distance is 6.5 m and not 7 m (addition a).
+Test 3 asserts the gate both payments ask, `PaysForItsDeath`, and not a count of drops and of experience: a world made
+for a test rolls drops at random and scores a creature's experience from a floor it does not have, so neither count is
+fixed there. Test 12 calls `PlaceBehind` directly, since reaching it through a movement skill needs Shadow Step worn.
+Test 15 gains the ring's removal (addition d). Tests 19 to 21 are additions a to c.
+
+Not tested, read from the code: `PlaceBeside` and the grave swap cross by the same unswept placement as tests 11 and
+12.
+
+**Python:** `tools/tests/test_war_enemy_modifiers_match_their_rows.py` gains one test, that the row's "50%" equals the
+code's share. Its existing count of War rows (9) is unchanged.
+
+**Registered figures.** Unreal, restated on development `a354a492e`, whose last measured whole run is 6432 tests
+performed, 67 that skipped part of what they check, and 936 saves written and deleted: **6454 performed** (6432 + 22),
+**67 skipping part**, unchanged, since no new test calls `CataclysmTestSkip::ReportSkippedHalf`. The narrow run
+`Cataclysm.OneOnOne.` performs 21. **Saves: 0 written by `Cataclysm.OneOnOne.`**, a prediction
+from the code: no test in the group tells the world's save writer which run it is, and
+`UCataclysmSaveWriter::NoteTrigger` writes nothing until something has (`IsWriting`). The whole run's saves line is
+936 plus the Blood Gates test's own, at least 936 with none left behind; that test places creatures under a dungeon
+game mode as its siblings do, and its own figure is taken from the run.
+
+**Guard proofs**, both with `prove_cpp_guard`, prefix `Cataclysm.OneOnOne.`:
+
+1. **The ring's pawn block turned off.** In `CataclysmOneOnOneArena.cpp`,
+   `Segments->SetCollisionResponseToChannel(ECC_Pawn, ECR_Block);` becomes
+   `Segments->SetCollisionResponseToChannel(ECC_Pawn, ECR_Ignore);`. Predicted to fail 6, 7, 8, 9, 10, 17 and 18,
+   and nothing else; restored, 21 of 21. None of 19, 20 or 21 relies on the block: 19 forms no ring, 20's imp rises
+   at the player, and 21 ends the arena by putting the player outside.
+2. **The eating's reach taken off.** In `CataclysmEnemyModifiers.cpp`,
+   `const float EatsWithinCm = UCataclysmEnemyModifiers::OneOnOneRadiusCm;` becomes
+   `const float EatsWithinCm = 100000.0f;`, so every ally of the carrier is eaten wherever it stands. Predicted to fail
+   3, 4 and 5, and nothing else; restored, 21 of 21. Tests 11 and 19 have an ally only inside, and 19 forms no ring.
+
+### MEASURED, 2026-12-03, ON `9c0996db1` (development `a354a492e` merged)
+
+Every figure matched its registration. Before the runs, 0 LFS pointer files in the worktree; after each, 0 "Package is
+unloadable" lines in the log.
+
+| Run | Printed |
+|---|---|
+| Build | `Build: Succeeded - 102 actions, 92 files compiled` |
+| Narrow, `Cataclysm.OneOnOne.` | `21 tests performed, 21 succeeded, 0 failed`; `Test saves: 0 written and deleted, 0 left behind`; no test skipped part of what it checks |
+| Whole | `6454 tests performed, 6454 succeeded, 0 failed. 67 skipped part of what they check`; `Test saves: 937 written and deleted, 0 left behind`, so the Blood Gates test wrote 1 |
+| Proof 1, the pawn block | `PROVED`: with the break in, 21 performed, 14 succeeded, 7 failed; restored, 21 succeeded, 0 failed |
+| Proof 2, the eating's reach | `PROVED`: with the break in, 21 performed, 18 succeeded, 3 failed; restored, 21 succeeded, 0 failed |
+| Final build | `Build: Succeeded - target already up to date, 0 actions, nothing compiled` |
+
+Proof 1's `named_failures`, exactly tests 6, 7, 8, 9, 10, 17 and 18: `ThePlayerWalkingOutIsStoppedAtTheEdge`,
+`ALeapAimedOutsideStopsAtTheEdge`, `ABlinkAimedOutsideStopsAtTheEdge`,
+`AChargeAimedOutsideStopsAtTheEdgeEvenPassingThroughEnemies`, `AReturnToAMarkOutsideStopsAtTheEdge`,
+`TheCarrierIsHeldInsideToo`, `AMinionOrACreatureOutsideCannotEnter`.
+
+Proof 2's `named_failures`, exactly tests 3, 4 and 5: `AlliesInsideAreEatenAndPayTheirDropsAndExperienceAndAlliesOutsideAreNot`,
+`TheCarrierGainsHalfTheEatenAlliesHealthAndDamage`, `ACarrierWithNoAllyInsideGainsNothing`.
+
+Python on the same commit: `10673 passed, 10 skipped`; the junit-xml file agrees (tests 10683, failures 0, errors 0,
+skipped 10). `ruff check .`: all checks passed.
+
+---
+
 ## 2026-12-03 — A kill by the player's minion's death blast or explosion counts for Blood Gates: two tests
 
 **Affects:** `game/Source/Cataclysm/Tests/CataclysmDungeonModifierEffectsTests.cpp` (two new tests); this file (this
@@ -415,6 +641,101 @@ are copied from the issues.
 
 The pool is design text and no test reads it. Nothing yet checks that each skill's weapon, element and slot tags stay
 unique; the groundwork story, #3098, adds that test with the first skill-specific row.
+
+---
+
+## 2026-12-03 — Necrotic Ground's fog restores 3% of a creature's maximum health a second, and 0.5% for a boss, where it restored 10% to every creature
+
+**Affects:** `docs/All_Things_Cataclysm.xlsx`, the Dungeon Modifiers sheet, the Description of the Death row Necrotic
+Ground (one sentence), and `game/Data/DungeonModifiers.csv` generated from it; `tools/reapply_necrotic_ground_workbook.py`
+(new), which writes that sentence into a fresh copy of the workbook, and
+`tools/tests/test_reapply_necrotic_ground_workbook.py` (new); `game/Source/Cataclysm/Dungeon/CataclysmDungeonModifierEffects.h`
+and `.cpp` (`NecroticGroundCreatureRegenPercentPerSecond` 10 to 3, `NecroticGroundBossRegenPercentPerSecond` new,
+`NecroticGroundRegenPerBeat` takes whether the creature is a boss);
+`game/Source/Cataclysm/Dungeon/CataclysmDungeonGameMode.cpp` (`StepNecroticGround` passes `IsBoss()`, and the floor
+panel line and the floor's log line state both figures); `game/Source/Cataclysm/Tests/CataclysmDungeonModifierEffectsTests.cpp`
+(one new test, one test renamed because its name said "a tenth");
+`tools/tests/test_dungeon_modifier_rules_are_the_rows.py`; this file.
+
+| | Before | After |
+|---|---|---|
+| A creature below the Boss rung, in the fog | regains 10% of its maximum health a second | regains 3% |
+| A creature on the Boss or Cataclysm Boss rung, in the fog | regains 10% | regains 0.5% |
+| The row's sentence | "Enemies standing in the fog regen their health at 10%/s." | "Enemies standing in the fog regen their health at 3%/s, and bosses at 0.5%/s." |
+
+Nothing else in the row moves: its Weight stays 10.0, and the rest of its Description is word for word what it was.
+The fog still covers the whole floor, still cuts the player's healing by 50%, still burns the player for 1% of maximum
+health a second, and still heals no creature that cannot move.
+
+**THE RULING.** The coordinating session's, 2026-12-03, on a plan that recommended these two figures. The sentence,
+verbatim: "Enemies standing in the fog regen their health at 3%/s, and bosses at 0.5%/s." It replaces only the
+sentence "Enemies standing in the fog regen their health at 10%/s." "Bosses" means
+`ACataclysmEnemyCharacter::IsBoss()`, a rarity rung of `FirstBossRarityStep` or above: the Boss and Cataclysm Boss
+rungs. A Herald, the rung below, is not a boss and regains 3%.
+
+**WHY.** Since the fog became the whole floor (#3026) its regeneration reaches every creature for the whole of every
+fight, so its cost to the player grows with how long a fight lasts. Measured with the simulation's reference player
+(`sim/cataclysm_sim/player_damage.damage_per_second`, as landed hits after each creature's own mitigation) against the
+creatures `enemy_stats.strength_on_floor` builds on floor 12 of a Basic 12-floor dungeon, seconds to kill one creature
+alone. "Never" means the creature regains more a second than the player lands. The model leaves out critical strikes,
+attack-speed affixes, skills stronger than the basic attack and area hits, so it understates the player.
+
+| Tier | Rung | Health | Landed a second | No regeneration | 10% | 5% | 3% | 2% | 1% | 0.5% |
+|---|---|---|---|---|---|---|---|---|---|---|
+| 1 | Common | 182 | 284 | 0.6 | 0.7 | 0.7 | 0.7 | 0.7 | 0.6 | 0.6 |
+| 1 | Herald | 1,336 | 263 | 5.1 | 10.3 | 6.8 | 6.0 | 5.7 | 5.4 | 5.2 |
+| 1 | Boss | 2,811 | 248 | 11.4 | never | 26.2 | 17.2 | 14.7 | 12.8 | 12.0 |
+| 1 | Cataclysm Boss | 6,035 | 226 | 26.7 | never | never | 133 | 57.1 | 36.4 | 30.8 |
+| 4 | Common | 1,206 | 1,039 | 1.2 | 1.3 | 1.2 | 1.2 | 1.2 | 1.2 | 1.2 |
+| 4 | Legendary | 4,288 | 990 | 4.3 | 7.6 | 5.5 | 5.0 | 4.7 | 4.5 | 4.4 |
+| 4 | Herald | 8,079 | 955 | 8.5 | 55.1 | 14.7 | 11.3 | 10.2 | 9.2 | 8.8 |
+| 4 | Boss | 15,755 | 904 | 17.4 | never | 135 | 36.5 | 26.7 | 21.1 | 19.1 |
+| 4 | Cataclysm Boss | 31,160 | 838 | 37.2 | never | never | never | 145 | 59.2 | 45.7 |
+| 8 | Common | 3,675 | 3,142 | 1.2 | 1.3 | 1.2 | 1.2 | 1.2 | 1.2 | 1.2 |
+| 8 | Legendary | 12,876 | 2,953 | 4.4 | 7.7 | 5.6 | 5.0 | 4.8 | 4.6 | 4.5 |
+| 8 | Herald | 24,094 | 2,819 | 8.5 | 58.8 | 14.9 | 11.5 | 10.3 | 9.3 | 8.9 |
+| 8 | Boss | 46,101 | 2,642 | 17.4 | never | 137 | 36.6 | 26.8 | 21.1 | 19.1 |
+| 8 | Cataclysm Boss | 89,046 | 2,423 | 36.7 | never | never | never | 139 | 58.1 | 45.0 |
+
+At 10% this player could not kill a Boss-rung creature at tiers 4 and 8, nor a Cataclysm Boss at any tier, and a
+Herald took about seven times as long at tiers 4 and 8. A Common dies before it regains much at any rate. At 3% and
+0.5% no creature in the table is "never": a Herald takes about 1.2 to 1.35 times as long as with no regeneration, a
+Boss about 1.1 times, and a Cataclysm Boss about 1.15 to 1.25 times. The plan's alternative, if one figure was wanted,
+was 1% for every creature, under which a Cataclysm Boss takes 1.6 times as long at tiers 4 and 8.
+
+**THE GENRE**, fetched 2026-12-03.
+
+- Path of Exile 1, poedb.tw/us/Regeneration, "Monsters mods", read word for word. The four named monster modifiers
+  with spawn weights: "Sanguine" "Regenerate 0.67% of Life per second"; "of Drought" 1.5%, weight 0 on magic
+  monsters; "Rejuvenating" 2% with "20% increased maximum Life", weight 0 where common monster modifiers are barred;
+  "of the Hydra" 3%, the heaviest weight of the four (5000). The same table also lists unnamed entries with no weight
+  shown, among them "Regenerate 10% of Life per second" and "Regenerate 20% of Life per second"; the page does not
+  say which monsters carry them. Elsewhere on the page: a map-device modifier, "Monsters Regenerate 1% of Life per
+  second for each time they have been Revived"; an Expedition modifier, "Every 4 seconds, Runic Monsters Regenerate
+  30% of Life over one second", on Runic monsters only; and Necropolis monster modifiers of 4%, 5% and 8%.
+- Path of Exile 2, poe2db.tw/us/Regeneration, "Monsters mods", read word for word: "of the Hydra", "Regenerate 2% of
+  maximum Life per second", spawn weight "_boss_ 0", so a boss never rolls it; "Sanguine" 0.67%. Unnamed entries with
+  no weight shown include 10%. The Expedition modifier there is "Runic Monsters Regenerate 15% of maximum Life over one
+  second", every 4 seconds.
+- Path of Exile 2's Incursion area modifier, from a search result's snippet of poe2wiki.net and NOT read on the page,
+  which answered the fetch with "Access Denied": Normal monsters 6% a second, Magic 4.5%, Rare 3%. The stronger the
+  monster, the lower its rate.
+- Last Epoch: no number found. Two third-party lists of its echo modifiers, read through search snippets only, name
+  "Rare enemies regenerate health" and "enemies heal when not damaged recently" with no percentage; Maxroll's monolith
+  guide has no regeneration modifier.
+
+**WHAT THE RESEARCH SETTLES AND WHAT IT DOES NOT.** The named, weighted monster regeneration modifiers sit at 0.67% to
+3% a second; Path of Exile 2 keeps its 2% one off bosses; and its Incursion modifier gives stronger monsters a lower
+rate. Figures of 10% and above exist in both games' tables, but on unnamed entries with no weight shown, or on one
+kind of monster for one second in four, and none of the pages read shows one applied to every monster in an area,
+bosses included. **The plan the coordinating session ruled on said "No pages I read show a 10%-a-second, floor-wide
+regeneration"; the word-for-word re-read found the unnamed 10% and 20% entries, which that plan did not mention, and
+it put the Expedition figure at 30% where Path of Exile 2's is 15%.** The exact figures, 3% and 0.5%, are this game's
+judgement, read off the table above and the genre's range, not derived from any one game.
+
+**THE WORKBOOK.** The sentence goes in through `tools/reapply_necrotic_ground_workbook.py`, so a branch that lands
+after another can take the other's workbook whole and re-run it. It refuses unless the cell carries the old or the new
+sentence exactly once, and verifies that no other cell changed.
 
 ---
 

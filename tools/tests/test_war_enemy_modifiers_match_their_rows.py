@@ -148,6 +148,15 @@ def test_phalanx_is_the_rows_ten_per_ally_within_five_metres(modifiers):
     assert constant("PhalanxReachCm", MODIFIERS_HEADER) == float(match.group(2)) * 100.0
 
 
+def test_one_on_ones_share_is_the_rows_fifty_percent(modifiers):
+    """Built 2026-12-03: the carrier gains the row's share of what its arena ate."""
+    row = described(modifiers, "War_1_On_1")
+    share = percent_before(r"of all of their stats", row)
+    assert constant("OneOnOneSharePercent", MODIFIERS_HEADER) == share, (
+        f"War_1_On_1 reads {row!r} and OneOnOneSharePercent is "
+        f"{constant('OneOnOneSharePercent', MODIFIERS_HEADER)}")
+
+
 def test_battle_cry_states_one_figure_in_the_code_and_the_row(modifiers, statuses):
     """The shout passes its own cut and seconds; the row says which stats move."""
     seconds = constant("BattleCrySeconds", MODIFIERS_HEADER)
