@@ -3017,8 +3017,10 @@ void UCataclysmVitalAttributeSet::PostGameplayEffectExecute(
 						&& (BigHitAttacker == Cataclysm->GetAvatarActor() || BigHitAttacker == Cataclysm->GetOwnerActor());
 					// AND BLOOD FOR BLOOD SENDS A SHARE OF WHAT GOT THROUGH BACK (2026-11-27): any blow not evaded, ticks
 					// included ("all damage you take"), never the character's own and never a retaliation blow, so two
-					// wearers do not answer each other for ever.
+					// wearers do not answer each other for ever. AND NEVER A BLOW THAT CANNOT BE RETALIATED AGAINST
+					// (ruled 2026-12-03, B): "all damage you take" excludes it, as retaliation itself does.
 					if (!Outcome.bEvaded && !bOwnBlow && BigHitAttacker && GotThrough > 0.0f
+						&& !AssetTags.HasTag(UCataclysmDamageCalculation::NoRetaliationTag())
 						&& Data.EffectSpec.GetSetByCallerMagnitude(FName(UCataclysmSkillEffects::RetaliationDataName),
 																   /*WarnIfNotFound=*/false, 0.0f)
 							   <= 0.0f)
