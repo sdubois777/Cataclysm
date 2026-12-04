@@ -131,7 +131,8 @@ def penetration_run():
                                   "analyse_placement_seeds.py",
                                   "analyse_gem_drops.py",
                                   "analyse_power_gap_rewards.py",
-                                  "analyse_boss_room.py"])
+                                  "analyse_boss_room.py",
+                                  "analyse_boss_room_loot.py"])
 def test_the_script_runs_and_prints_something(name):
     printed, _ = run(name)
     assert len(printed.splitlines()) > 20, printed
@@ -4042,3 +4043,39 @@ def test_the_boss_room_death_rises_with_contributions_and_arenas():
     power = scoring.PLAYER_MAX_SCORES[4]
     assert ns["room_death"](power, 4, 4, 20) > ns["room_death"](power, 4, 4, 0)
     assert ns["room_death"](power, 4, 4, 8) > ns["room_death"](power, 4, 3, 8)
+
+
+def test_the_boss_room_final_arena_constant_comes_from_the_environment(monkeypatch):
+    """27 and 30 were measured on the same engine by setting this, 2026-12-04. Unset, it is the proposal's 27; set,
+    the last arena is deadlier at 30 than at 27 for the same player."""
+    monkeypatch.delenv("CATACLYSM_BOSS_ROOM_FINAL_RISK", raising=False)
+    _, default = run("analyse_boss_room.py")
+    monkeypatch.setenv("CATACLYSM_BOSS_ROOM_FINAL_RISK", "30")
+    _, thirty = run("analyse_boss_room.py")
+    assert (default["FINAL_ARENA_RISK"], thirty["FINAL_ARENA_RISK"]) == (27.0, 30.0)
+    power = scoring.PLAYER_MAX_SCORES[1]
+    assert thirty["room_death"](power, 1, 1, 9) > default["room_death"](power, 1, 1, 9)
+
+
+# --------------------------------------------------------------------------
+# analyse_boss_room_loot.py -- issue #3037
+# --------------------------------------------------------------------------
+
+def test_the_boss_room_loot_script_repeats_the_figures_the_proposal_published():
+    """The proposal's loot table of 2026-12-02 came from a scratch script that was not kept. This one, given that
+    measurement's inputs -- the spawn mix before issue #3047 and 0.24 creatures a cell on 985 walkable cells, 236.4 a
+    floor, rather than 258 -- must give its figures back: 207.5 tier 1 Masterful items' worth and 3.5 tier 4
+    Ascendant, at 45% killed."""
+    _, ns = run("analyse_boss_room_loot.py")
+    scale = 0.24 * 985 / ns["CREATURES_PER_FLOOR"]
+    for tier, published in ((1, 207.5), (2, 105.9), (3, 12.9), (4, 3.5)):
+        gear = ns["floor_gear"](tier, ns["BEFORE_3047"], ns["KILL_SHARE"])
+        assert ns["best_rarity_value"](tier, gear) * scale == pytest.approx(published, abs=0.15), tier
+
+
+def test_the_hoard_is_the_value_rounded_with_a_floor_of_one_and_a_ceiling():
+    """"Value matched where it can be, the count held at 8 where it cannot", and never an empty hoard."""
+    _, ns = run("analyse_boss_room_loot.py")
+    size = ns["hoard_size"]
+    assert [size(v) for v in (0.0, 0.4, 1.6, 3.49, 3.5, 7.6, 211.6)] == [1, 1, 2, 3, 4, 8, 8]
+    assert all(1 <= row["hoard"] <= ns["HOARD_CAP"] for row in ns["ROWS"].values())
