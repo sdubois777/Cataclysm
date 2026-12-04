@@ -2,6 +2,53 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-03 — An ally Demonic's Infernal Sacrifice eats is never the player's kill: its last blow is emptied first
+
+**Affects:** `game/Source/Cataclysm/Character/CataclysmEnemyModifiers.cpp` (the Infernal Sacrifice section of
+`UCataclysmEnemyModifiers::TimedStep`); `game/Source/Cataclysm/Tests/CataclysmDungeonModifierEffectsTests.cpp` (one
+new test); this file (this entry).
+
+**The ruling.** The owner, 2026-12-03, asked by the coordinating session, chose "Same as 1 On 1 (Recommended)": an
+ally that Infernal Sacrifice eats is never the player's kill, as an ally War's 1 On 1 eats is not (the entry "1 On 1
+is ruled", on that branch).
+
+**What was wrong, read from the code.** Infernal Sacrifice killed its ally by calling `Victim->HandleDeath()` and left
+the ally's last blow as it was. An ally the player had struck last was therefore counted as the player's kill by Blood
+Gates and by the other rules that count the player's kills. Found while building 1 On 1, whose eating empties the last
+blow first, as Blood Bond's shared death does.
+
+**The change.** Just before `Victim->HandleDeath()`, the victim's last blow is emptied:
+`Its->RecordLastBlow(FCataclysmLastBlow())`. Nothing else changes. The eaten ally's drops and experience still pay,
+since `ACataclysmEnemyCharacter::PaysForItsDeath` asks only whether it rose from the dead or dies unpaid, and the
+carrier's heal and Commander buff are untouched.
+
+### TEST REGISTERED, AND THE GUARD PROOF
+
+Registered with the coordinating session before the code, and accepted. One new Unreal test,
+`Cataclysm.DungeonModifierEffects.AnAllyEatenByInfernalSacrificeIsNotThePlayersKillForTheBloodGates`. A floor carrying
+Blood Gates. Four creatures are placed: the carrier 30 m east with the Infernal Sacrifice row, its ally 3 m beyond it
+(inside the 6 m reach), and two more 30 m west.
+
+- Set-up: the panel reads `blood gates: 0 of 4 slain, open at 2`. The player strikes the ally for 1 damage and it
+  stands. After 24 timed steps of 0.25 s (the 6 s interval), the ally is dead.
+- Asserts: `blood gates: 0 of 3 slain, open at 2`.
+- Control: the player kills a far creature, and the panel reads `1 of 3 slain`.
+
+**Python:** no new test, and no existing pin moves. The one check that reads this section,
+`tools/tests/test_a_brand_is_built_by_hits_and_a_dead_creature_lands_nothing.py`, asks that `bCannotBeHurt` and
+`IsBeingMarkedDead` are asked before `Victim->HandleDeath()`, which still holds. No check in `tools/tests` or
+`sim/tests` counts `RecordLastBlow` calls.
+
+**Registered figures.** Unreal whole run: development's last measured total plus 1, restated against the base measured
+before the window; the count that skips part of what it checks is unchanged. The new test's saves are taken from the
+run. The narrow run below performs 1.
+
+**Guard proof**, with `prove_cpp_guard`, prefix `Cataclysm.DungeonModifierEffects.AnAllyEatenByInfernalSacrifice`:
+the new `Its->RecordLastBlow(FCataclysmLastBlow());` line becomes `(void)Its;`. Predicted: the new test fails, only on
+`0 of 3`, which reads `1 of 3`; restored, 1 of 1 passes.
+
+---
+
 ## 2026-12-03 — A kill by the player's minion's death blast or explosion counts for Blood Gates: two tests
 
 **Affects:** `game/Source/Cataclysm/Tests/CataclysmDungeonModifierEffectsTests.cpp` (two new tests); this file (this
