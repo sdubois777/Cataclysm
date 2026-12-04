@@ -390,6 +390,101 @@ unique; the groundwork story, #3098, adds that test with the first skill-specifi
 
 ---
 
+## 2026-12-03 — Necrotic Ground's fog restores 3% of a creature's maximum health a second, and 0.5% for a boss, where it restored 10% to every creature
+
+**Affects:** `docs/All_Things_Cataclysm.xlsx`, the Dungeon Modifiers sheet, the Description of the Death row Necrotic
+Ground (one sentence), and `game/Data/DungeonModifiers.csv` generated from it; `tools/reapply_necrotic_ground_workbook.py`
+(new), which writes that sentence into a fresh copy of the workbook, and
+`tools/tests/test_reapply_necrotic_ground_workbook.py` (new); `game/Source/Cataclysm/Dungeon/CataclysmDungeonModifierEffects.h`
+and `.cpp` (`NecroticGroundCreatureRegenPercentPerSecond` 10 to 3, `NecroticGroundBossRegenPercentPerSecond` new,
+`NecroticGroundRegenPerBeat` takes whether the creature is a boss);
+`game/Source/Cataclysm/Dungeon/CataclysmDungeonGameMode.cpp` (`StepNecroticGround` passes `IsBoss()`, and the floor
+panel line and the floor's log line state both figures); `game/Source/Cataclysm/Tests/CataclysmDungeonModifierEffectsTests.cpp`
+(one new test, one test renamed because its name said "a tenth");
+`tools/tests/test_dungeon_modifier_rules_are_the_rows.py`; this file.
+
+| | Before | After |
+|---|---|---|
+| A creature below the Boss rung, in the fog | regains 10% of its maximum health a second | regains 3% |
+| A creature on the Boss or Cataclysm Boss rung, in the fog | regains 10% | regains 0.5% |
+| The row's sentence | "Enemies standing in the fog regen their health at 10%/s." | "Enemies standing in the fog regen their health at 3%/s, and bosses at 0.5%/s." |
+
+Nothing else in the row moves: its Weight stays 10.0, and the rest of its Description is word for word what it was.
+The fog still covers the whole floor, still cuts the player's healing by 50%, still burns the player for 1% of maximum
+health a second, and still heals no creature that cannot move.
+
+**THE RULING.** The coordinating session's, 2026-12-03, on a plan that recommended these two figures. The sentence,
+verbatim: "Enemies standing in the fog regen their health at 3%/s, and bosses at 0.5%/s." It replaces only the
+sentence "Enemies standing in the fog regen their health at 10%/s." "Bosses" means
+`ACataclysmEnemyCharacter::IsBoss()`, a rarity rung of `FirstBossRarityStep` or above: the Boss and Cataclysm Boss
+rungs. A Herald, the rung below, is not a boss and regains 3%.
+
+**WHY.** Since the fog became the whole floor (#3026) its regeneration reaches every creature for the whole of every
+fight, so its cost to the player grows with how long a fight lasts. Measured with the simulation's reference player
+(`sim/cataclysm_sim/player_damage.damage_per_second`, as landed hits after each creature's own mitigation) against the
+creatures `enemy_stats.strength_on_floor` builds on floor 12 of a Basic 12-floor dungeon, seconds to kill one creature
+alone. "Never" means the creature regains more a second than the player lands. The model leaves out critical strikes,
+attack-speed affixes, skills stronger than the basic attack and area hits, so it understates the player.
+
+| Tier | Rung | Health | Landed a second | No regeneration | 10% | 5% | 3% | 2% | 1% | 0.5% |
+|---|---|---|---|---|---|---|---|---|---|---|
+| 1 | Common | 182 | 284 | 0.6 | 0.7 | 0.7 | 0.7 | 0.7 | 0.6 | 0.6 |
+| 1 | Herald | 1,336 | 263 | 5.1 | 10.3 | 6.8 | 6.0 | 5.7 | 5.4 | 5.2 |
+| 1 | Boss | 2,811 | 248 | 11.4 | never | 26.2 | 17.2 | 14.7 | 12.8 | 12.0 |
+| 1 | Cataclysm Boss | 6,035 | 226 | 26.7 | never | never | 133 | 57.1 | 36.4 | 30.8 |
+| 4 | Common | 1,206 | 1,039 | 1.2 | 1.3 | 1.2 | 1.2 | 1.2 | 1.2 | 1.2 |
+| 4 | Legendary | 4,288 | 990 | 4.3 | 7.6 | 5.5 | 5.0 | 4.7 | 4.5 | 4.4 |
+| 4 | Herald | 8,079 | 955 | 8.5 | 55.1 | 14.7 | 11.3 | 10.2 | 9.2 | 8.8 |
+| 4 | Boss | 15,755 | 904 | 17.4 | never | 135 | 36.5 | 26.7 | 21.1 | 19.1 |
+| 4 | Cataclysm Boss | 31,160 | 838 | 37.2 | never | never | never | 145 | 59.2 | 45.7 |
+| 8 | Common | 3,675 | 3,142 | 1.2 | 1.3 | 1.2 | 1.2 | 1.2 | 1.2 | 1.2 |
+| 8 | Legendary | 12,876 | 2,953 | 4.4 | 7.7 | 5.6 | 5.0 | 4.8 | 4.6 | 4.5 |
+| 8 | Herald | 24,094 | 2,819 | 8.5 | 58.8 | 14.9 | 11.5 | 10.3 | 9.3 | 8.9 |
+| 8 | Boss | 46,101 | 2,642 | 17.4 | never | 137 | 36.6 | 26.8 | 21.1 | 19.1 |
+| 8 | Cataclysm Boss | 89,046 | 2,423 | 36.7 | never | never | never | 139 | 58.1 | 45.0 |
+
+At 10% this player could not kill a Boss-rung creature at tiers 4 and 8, nor a Cataclysm Boss at any tier, and a
+Herald took about seven times as long at tiers 4 and 8. A Common dies before it regains much at any rate. At 3% and
+0.5% no creature in the table is "never": a Herald takes about 1.2 to 1.35 times as long as with no regeneration, a
+Boss about 1.1 times, and a Cataclysm Boss about 1.15 to 1.25 times. The plan's alternative, if one figure was wanted,
+was 1% for every creature, under which a Cataclysm Boss takes 1.6 times as long at tiers 4 and 8.
+
+**THE GENRE**, fetched 2026-12-03.
+
+- Path of Exile 1, poedb.tw/us/Regeneration, "Monsters mods", read word for word. The four named monster modifiers
+  with spawn weights: "Sanguine" "Regenerate 0.67% of Life per second"; "of Drought" 1.5%, weight 0 on magic
+  monsters; "Rejuvenating" 2% with "20% increased maximum Life", weight 0 where common monster modifiers are barred;
+  "of the Hydra" 3%, the heaviest weight of the four (5000). The same table also lists unnamed entries with no weight
+  shown, among them "Regenerate 10% of Life per second" and "Regenerate 20% of Life per second"; the page does not
+  say which monsters carry them. Elsewhere on the page: a map-device modifier, "Monsters Regenerate 1% of Life per
+  second for each time they have been Revived"; an Expedition modifier, "Every 4 seconds, Runic Monsters Regenerate
+  30% of Life over one second", on Runic monsters only; and Necropolis monster modifiers of 4%, 5% and 8%.
+- Path of Exile 2, poe2db.tw/us/Regeneration, "Monsters mods", read word for word: "of the Hydra", "Regenerate 2% of
+  maximum Life per second", spawn weight "_boss_ 0", so a boss never rolls it; "Sanguine" 0.67%. Unnamed entries with
+  no weight shown include 10%. The Expedition modifier there is "Runic Monsters Regenerate 15% of maximum Life over one
+  second", every 4 seconds.
+- Path of Exile 2's Incursion area modifier, from a search result's snippet of poe2wiki.net and NOT read on the page,
+  which answered the fetch with "Access Denied": Normal monsters 6% a second, Magic 4.5%, Rare 3%. The stronger the
+  monster, the lower its rate.
+- Last Epoch: no number found. Two third-party lists of its echo modifiers, read through search snippets only, name
+  "Rare enemies regenerate health" and "enemies heal when not damaged recently" with no percentage; Maxroll's monolith
+  guide has no regeneration modifier.
+
+**WHAT THE RESEARCH SETTLES AND WHAT IT DOES NOT.** The named, weighted monster regeneration modifiers sit at 0.67% to
+3% a second; Path of Exile 2 keeps its 2% one off bosses; and its Incursion modifier gives stronger monsters a lower
+rate. Figures of 10% and above exist in both games' tables, but on unnamed entries with no weight shown, or on one
+kind of monster for one second in four, and none of the pages read shows one applied to every monster in an area,
+bosses included. **The plan the coordinating session ruled on said "No pages I read show a 10%-a-second, floor-wide
+regeneration"; the word-for-word re-read found the unnamed 10% and 20% entries, which that plan did not mention, and
+it put the Expedition figure at 30% where Path of Exile 2's is 15%.** The exact figures, 3% and 0.5%, are this game's
+judgement, read off the table above and the genre's range, not derived from any one game.
+
+**THE WORKBOOK.** The sentence goes in through `tools/reapply_necrotic_ground_workbook.py`, so a branch that lands
+after another can take the other's workbook whole and re-run it. It refuses unless the cell carries the old or the new
+sentence exactly once, and verifies that no other cell changed.
+
+---
+
 ## 2026-12-03 — The skills page lists the pool in columns by slot, and its Basic column chooses which held weapon gives the basic attack
 
 **Affects:** `UCataclysmWeaponSlotsComponent` (the new `BasicAttackWeaponFrom`, `GetBasicAttackWeaponType`,
