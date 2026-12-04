@@ -772,6 +772,9 @@ bool FCataclysmSaveApply::CharacterInto(const UCataclysmCharacterSave& Record, A
 	// at saving is kept (the owner's Q7 of 2026-11-24), as it is kept in play (Q5 of 2026-10-25).
 	State->RestoreSkillChoices(Record.SkillAssignment, Record.RememberedDefaults,
 							   UCataclysmWeaponSkills::LoadGeneratedTable(), OutSkillsRefused);
+	// AND THE BASIC ATTACK'S WEAPON, the skills page item (version 19), as data for the same fill. Not checked against
+	// the weapons worn now: a choice whose weapon is off is kept, and the fill falls back while it is.
+	State->SetBasicAttackWeaponType(Record.BasicAttackWeaponType);
 
 	// ONE ANNOUNCEMENT, NOW THAT EVERYTHING IS BACK: the stat line, the second
 	// two-handed weapon's permission, and the skill slots from the worn weapons, the choices and the defaults.

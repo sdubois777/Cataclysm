@@ -38,7 +38,9 @@ true for a long time.** Measured that day: **4,745 tests in 349.8 seconds**, fiv
 minutes fifty, on a developer machine with two other sessions working on it. In
 continuous integration the same suite takes longer still -- nine runs measured
 between 7m30s and 10m10s, which is why the job's cap was raised from ten minutes
-to thirty in [#1452](https://github.com/sdubois777/Cataclysm/pull/1452).
+to thirty in [#1452](https://github.com/sdubois777/Cataclysm/pull/1452). On 2026-12-03 runs took 18 to
+30 minutes, one was stopped at that cap with no test failing, and the owner raised it to
+45 minutes.
 
 **That job runs on GitHub's hosted `ubuntu-24.04` machine, not on this desktop**
 (`runs-on: ubuntu-latest` in `.github/workflows/ci.yml`); only the Unreal workflow
