@@ -2,6 +2,59 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-04 — A Cataclysm dungeon's arenas hold their boss and nothing else, and are scored and paid as 125 floors
+
+**Affects:** `game/Source/Cataclysm/Dungeon/CataclysmFloorBrief.h` and `.cpp` (`FCataclysmDungeonIdentity::bCataclysmArenas`,
+`FCataclysmFloorBrief::bArena`, and every rule in `FCataclysmDungeonFloorRules` that a sub-type or the floor count
+answered); `Dungeon/CataclysmFloorPopulation.cpp`; `Dungeon/CataclysmDungeonGameMode.h` and `.cpp` (`DungeonIdentity`);
+`Dungeon/CataclysmEnemyScore.cpp` (`FloorFor`); `CataclysmEmpire/Empire/CataclysmSurge.h`
+(`FCataclysmDungeon::ArenaScoredAsFloors`); `Tests/CataclysmFloorBriefTests.cpp` and `Tests/CataclysmEnemyScoreTests.cpp`;
+this file. Slice S3 of `docs/Proposal_Cataclysm_Boss_Room.md`.
+
+### The rulings this builds
+
+- **An arena holds its boss and nothing else.** The coordinating session's ruling of 2026-12-04, verbatim: "An arena
+  holds its boss and nothing else: no floor modifiers and no floor objects. Run-long counters stay as they are. The
+  boss's own objects, such as the Psyker's anchors, are part of the boss. This is my ruling; record it in DECISIONS."
+- **Per-floor pay counts 125 floors.** The coordinating session's judgement of 2026-12-04, verbatim: "pay it as Floors
+  = 125, the same reference as 2b, for any per-floor pay at a Cataclysm dungeon's clear. Gold is held by the account
+  and outlives the run, so this keeps today's payout. The hoard adds no gold of its own. This is my judgement." "2b" is
+  the scoring below, which the coordinating session approved in the slice's plan.
+
+### What is built
+
+- **Every floor of a Cataclysm dungeon is an arena.** `ACataclysmDungeonGameMode::DungeonIdentity` sets
+  `bCataclysmArenas` when the dungeon's type is `ECataclysmDungeonType::Cataclysm`. The brief then gives every floor the
+  Arena layout and a boss at its exit, a one-floor dungeon's included, carved for its own floor number, with no wave,
+  the ordinary sight radius and no modifier. The flag is checked before the sub-type in each rule, because a surge gives
+  every dungeon a sub-type and a Horde sub-type would otherwise make an arena a wave.
+- **No floor modifier and no floor object.** `ModifiersFor` returns an empty list with a score of zero. Every floor
+  object the game mode places is placed by a modifier row's rule or by a Rift's or an Ascendant's dungeon type, so an
+  arena gets none. Nothing in this change touches the run-long counters.
+- **The population pass places the boss and nothing else.** It stands the Gatekeeper on the exit, as every boss
+  floor does, and returns with nothing wanted.
+- **Every arena is scored as floor 125 of a 125-floor dungeon.** `UCataclysmEnemyScore::FloorFor` reads a Cataclysm
+  dungeon's floor and floor count as `FCataclysmDungeon::ArenaScoredAsFloors`. The proposal measured the fight on a
+  125-floor dungeon, and a dungeon a few arenas deep would score its boss as a shallow dungeon's. The arenas differ by
+  their rung, which the game mode decides.
+
+### What is not built yet
+
+The arenas' count and order (`FCataclysmDungeon::Arenas`, from Design's S1 and S2), each arena's rung, which Cataclysm
+each arena's boss belongs to, the 125-floor pay at a clear, and a mid-walk save past the arena count. Until those
+land, a Cataclysm dungeon still has the floor count it had, and every one of its floors is an arena.
+
+### The tests
+
+| Test | What it shows |
+|---|---|
+| `Cataclysm.FloorBrief.EveryFloorOfACataclysmDungeonIsAnArenaWithABossAndNoModifier` | every sub-type, dungeons of 1, 3 and 20 floors, 40 seeds: every floor an arena with a boss and no modifier; controls: without the flag a one-floor dungeon has no boss, a Horde floor is a wave, an ordinary floor carries its four modifiers |
+| `Cataclysm.FloorBrief.AnArenaHoldsItsBossAndNothingElse` | 40 arenas of a Horde-sub-type Cataclysm dungeon hold one Gatekeeper, no group, nothing wanted; control: the same plan and brief without the flag places groups |
+| `Cataclysm.FloorBrief.TheGameModeMakesOnlyACataclysmDungeonsFloorsArenas` | the game mode sets the flag for a Cataclysm dungeon and for no other type |
+| `Cataclysm.EnemyScore.EveryArenaOfACataclysmDungeonIsScoredAsTheLastFloorOf125` | each of three arenas reads as floor 125 of 125 and scores the same; control: a Fallen City's first floor reads as floor 1 of 3 and scores lower |
+
+---
+
 ## 2026-12-04 — The simulation fights the Cataclysm dungeon as boss arenas, and a save field an older file is read correctly without raises no version
 
 **Affects:** `sim/cataclysm_sim/config.py` (`final_arena_risk`, `earlier_arena_risk_by_tier`, `contribution_growth`,
