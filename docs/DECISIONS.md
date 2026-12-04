@@ -87,6 +87,27 @@ tier". No rule sets how many days the arenas take, and no test pins it.
   `_open_last_stand` was called while the Pillar was exposed, from the counts of that moment. This session judged that
   a defect in the script and not a rule.
 
+### Slice S2: what the game records, and how an older save is converted
+
+**Affects:** `game/Source/CataclysmEmpire/Empire/CataclysmSurge.h` (`FCataclysmContribution`,
+`FCataclysmDungeon::Arenas`); `Empire/CataclysmEmpireRun.h` and `.cpp` (`CataclysmContributions`, `ClearDungeon`,
+`OpenCataclysmDungeonIfEarned`, `Begin`); `game/Source/Cataclysm/Save/CataclysmSaveRecords.h`, `CataclysmSaveGather.cpp`
+and `CataclysmSaveApply.cpp`; `game/Tests/SaveFixtures/Run_v23.json`; `docs/Save_System_Design.md` (the run record's
+list); the tests in `Cataclysm.EarnedBoss.`, `Cataclysm.EarnedBossSave.` and `tools/tests/test_surge_port.py`.
+
+- **Each ordinary dungeon defeated is a contribution**, recorded on the run with the Cataclysm that sent it and its
+  sub-type, in the branch of `ClearDungeon` that counts `BasicDungeonsCleared`, so a bonus, Quest or Fallen City clear
+  records none. The model's `_finish_current` appends the same pair.
+- **The boss dungeon opens with one arena per active Cataclysm**, the run's `ActiveCataclysms` in order, the newest
+  (its sender) last.
+- **Nothing in the game reads either yet.** The boss dungeon is still walked as its floors, which still grow by one
+  per ordinary dungeon, until slice S3 builds the arena room (ruled 2026-12-04).
+- **An older save is converted on load, with no version raised**, by the save rule above:
+  `FCataclysmSaveApply::RunInto` tops the contributions up to `BasicDungeonsCleared` with entries that have no sender
+  and no sub-type, which the fight spreads evenly, and gives a boss dungeon with no arenas one per active Cataclysm.
+  A record already in the new shape is left as it is. This session's judgement, in the plan the coordinating session
+  approved on 2026-12-04.
+
 ---
 
 ## 2026-12-04 — A weapon and a ring favour the skill-specific enchantments of the skills they serve: 4 times a generic row inside the band, and 1/32 for a skill a ring does not serve

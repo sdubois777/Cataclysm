@@ -117,6 +117,34 @@ struct CATACLYSMEMPIRE_API FCataclysmDungeonSpec
 };
 
 /**
+ * One ordinary dungeon the player defeated this run, as the Cataclysm boss dungeon counts it: which Cataclysm sent it
+ * and what sub-type it was. Issue #3037, slice S2.
+ *
+ * A PORT OF ONE ENTRY OF `Simulation.contributions` in `sim/cataclysm_sim/engine.py`, the pair `(d.source,
+ * d.subtype)` that `_finish_current` appends on an ordinary clear. Each one makes the arena of the Cataclysm that sent
+ * it 2% more dangerous; one with no sender, or a sender with no arena, is spread evenly over every arena
+ * (`Simulation.arena_contributions`). The fight that reads them is built in slice S3; until then they are recorded and
+ * saved, and the boss dungeon's depth still grows by one floor for each (`DeepenCataclysmDungeon`), as ruled on
+ * 2026-12-04.
+ *
+ * `None` IN BOTH IS A REAL ANSWER: a dungeon built by hand has no sender, and every contribution an older save is
+ * converted into on load has neither (`FCataclysmSaveApply::RunInto`).
+ */
+USTRUCT(BlueprintType)
+struct CATACLYSMEMPIRE_API FCataclysmContribution
+{
+	GENERATED_BODY()
+
+	/** The Cataclysm that sent the dungeon; `None` for one nobody sent. */
+	UPROPERTY(SaveGame, BlueprintReadOnly, Category = "Cataclysm|Empire")
+	ECataclysmType Sender = ECataclysmType::None;
+
+	/** The dungeon's sub-type. Recorded for slice S3, which may weigh a contribution by it; nothing reads it yet. */
+	UPROPERTY(SaveGame, BlueprintReadOnly, Category = "Cataclysm|Empire")
+	ECataclysmDungeonSubType SubType = ECataclysmDungeonSubType::None;
+};
+
+/**
  * One dungeon a surge put on the map.
  *
  * WHAT IT IS AND WHAT `FCataclysmDungeonTimer` IS. The timer, in
@@ -201,6 +229,18 @@ struct CATACLYSMEMPIRE_API FCataclysmDungeon
 	 */
 	UPROPERTY(SaveGame, BlueprintReadOnly, Category = "Cataclysm|Empire")
 	ECataclysmType Cataclysm = ECataclysmType::None;
+
+	/**
+	 * THE CATACLYSM BOSS DUNGEON'S ARENAS, in the order they are fought: one per active Cataclysm, the oldest's first and
+	 * the newest's last, the newest being the one that sends the dungeon. Empty on every other dungeon. Issue #3037,
+	 * slice S2; the model's `Simulation.arena_count` and `arena_contributions` read `active_types` the same way.
+	 *
+	 * SET ONCE, WHEN THE DUNGEON OPENS (`UCataclysmEmpireRun::OpenCataclysmDungeonIfEarned`), and given to a boss
+	 * dungeon an older save holds without them when it loads (`FCataclysmSaveApply::RunInto`). Nothing fights them
+	 * until slice S3 builds the arena room; until then the dungeon is walked as its floors, ruled 2026-12-04.
+	 */
+	UPROPERTY(SaveGame, BlueprintReadOnly, Category = "Cataclysm|Empire")
+	TArray<ECataclysmType> Arenas;
 
 	/**
 	 * Which city it is assaulting.

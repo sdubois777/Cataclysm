@@ -116,6 +116,12 @@ this record is never deleted as a consequence of play.
   replays every surge the run has already generated
 - Cataclysm quest progress, for example rifts sealed of the ten Hell on Earth
   requires
+- **The Cataclysm boss dungeon's arenas and contributions**, since 2026-12-04
+  (issue #3037, slice S2): the arenas on the boss dungeon, one per active
+  Cataclysm in order, and every ordinary dungeon defeated with its sender and
+  sub-type. No version was raised: a file without them is converted on load,
+  each ordinary dungeon it counted becoming a contribution with no sender, and
+  the boss given one arena per active Cataclysm
 - The identifiers of the character records taking part, one in solo play and up
   to four in co-operative play
 - **The floor being fought on, as it stands**: where each character is, the
