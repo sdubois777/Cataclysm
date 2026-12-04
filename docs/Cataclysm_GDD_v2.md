@@ -716,12 +716,16 @@ Every skill deals a percentage of **weapon damage**, which means the weapon's ow
 | Support | 0% | 0–100% | Buffs, shields, stances, curses and banners usually deal none. |
 | Aura | 25% per second | 10–40% | Persistent and toggled, reserving mana while active. An aura deals damage only when it states a figure. |
 | Special | 150% | 100–250% | Traps, deployables, grenades and pets. The most varied slot. |
-| Heavy Attack | 250% | 175–350% | The primary damage button, on a moderate cooldown. |
+| Heavy Attack | 250% | 100–350% | The primary damage button, on a moderate cooldown. |
 | Ultimate | 400% | 300–500% | Long cooldown, reserved for critical moments. |
 
   
 
 **EVERY SKILL STATES ITS OWN FIGURE, AND THE TABLE ABOVE IS WHAT A SKILL FOR THAT SLOT IS TYPICALLY WORTH.** It is guidance for whoever writes a skill rather than a rule the game applies. Four skills already stated their own before this was general: Skull Splitter says 500% weapon damage, Annihilator says 300%, Bulwark caps stored damage at 200%, and Haymaker's wall impact adds 100%. **The Ultimate range above is exactly those two Ultimates**, so it is read off the design rather than chosen.
+
+  
+
+**A SKILL THAT DOES MORE THAN HIT GIVES UP HIT FOR IT, AND A SKILL THAT REACHES MORE DEALS LESS TO EACH TARGET.** Ruled by the owner on 2026-12-03 ("3 is the correct way, it's what makes every skill interesting and makes people want to play different builds instead of the 5 op builds every season"). Each skill's figure is solved so that what one use of it is worth, at the reference conditions, fits a budget: the slot's figure, scaled by the square root of how far the skill reaches against the slot's middle skill, and raised a tenth for a skill that needs a setup, costs its user health or is charged while standing still. What the use is worth counts its hit at the conditions it rewards (from behind, against armour, on a burning target), its ground, its ailment, a debuff that raises the damage its target takes, its control, and what it does to minions or on a kill. One scale per slot keeps the slot's middle skill at the slot's figure, so the method moves damage between skills and does not cut the slot. Two skills share a figure only when they do the same thing. A roll keeps its spread around the new figure and a ramp keeps its ratio. **The Heavy slot is set this way first**: its 38 strikes and projectiles run from 106% (Sentence) to 311% (Gut Wire), which is why its band opens to 100%. The other slots keep their figures until their turn. The method, its reference conditions and every judgement are in `tools/skill_damage.py` and `docs/DECISIONS.md` (2026-12-03, per-skill damage).
 
   
 
@@ -749,7 +753,7 @@ Two things limit how often a skill is used: a cooldown in seconds, and a mana co
 
   
 
-**The table below is the slots' reference figures, not what a skill pays.** It is what a typical skill in each slot was designed around, and the pricing method is built on it: a damage skill pressed on cooldown spends 10 mana a second, the Heavy Attack's 15 every 1.5 seconds, and an Ultimate is priced against a 400% hit over a 6 m area at 150 mana and 20 seconds. The method, its constants and every judgement made on top of it are in `docs/DECISIONS.md` (2026-12-03) and `tools/skill_costs.py`. The game still falls back to a slot's figure for a skill stating none; since that ruling no named skill outside the Aura slot does.
+**The table below is the slots' reference figures, not what a skill pays.** It is what a typical skill in each slot was designed around, and the pricing method is built on it: a damage skill pressed on cooldown spends 10 mana a second, the Heavy Attack's 15 every 1.5 seconds, and an Ultimate is priced against a 400% hit over a 6 m area at 150 mana and 20 seconds. The method, its constants and every judgement made on top of it are in `docs/DECISIONS.md` (2026-12-03) and `tools/skill_costs.py`. The game still falls back to a slot's figure for a skill stating none; since that ruling no named skill outside the Aura slot does. **A skill whose damage is set per skill (the Heavy slot, so far) is priced from its budget rather than from its hit**, so two skills worth the same cost the same and a skill does not also save mana for the hit it gave up; the slot's average cost stays where it was. **A ground counts for half its duration**, since an enemy does not stand in it the whole time; that is a judgement, made with the per-skill damage ruling.
 
   
 
@@ -2897,7 +2901,7 @@ of its uses.
 
   
 
-**Why distance rather than immunity.** Path of Exile 2 already treats distance as the quantity rather than as a yes or no: skills carry increased knockback distance, and defensive modifiers reduce the distance an incoming knockback moves you. Diablo IV takes the other route, adding a flat 40% to a hidden crowd control resistance per knockback and making the target immune once that resistance reaches 65%. Immunity works there because knockback in Diablo IV comes from skills that can be repeated quickly. **Here it mostly cannot**: all thirteen displacing skills, the skills whose words knock a target back, sit in the Heavy or Movement slot, so the case Diablo IV's threshold exists to stop is bounded by which slots the effect lives in. A Heavy attack is the slow one by design — Molten Crush is described as "the slowest heavy blow in the game" — and a Movement skill goes on cooldown. The exceptions are pulses that repeat on a timer: Coil of Embers and Aegis of Dawn push, and Undertow pulls. The halving above is what holds them, since a target pushed or pulled every second moves less than twice the stated distance however long it stays; that is why Undertow pulses every 6 seconds rather than every second, and why Aegis of Dawn's sentence states the halving (issue #2580).
+**Why distance rather than immunity.** Path of Exile 2 already treats distance as the quantity rather than as a yes or no: skills carry increased knockback distance, and defensive modifiers reduce the distance an incoming knockback moves you. Diablo IV takes the other route, adding a flat 40% to a hidden crowd control resistance per knockback and making the target immune once that resistance reaches 65%. Immunity works there because knockback in Diablo IV comes from skills that can be repeated quickly. **Here it mostly cannot**: all thirteen displacing skills, the skills whose words knock a target back, sit in the Heavy or Movement slot, so the case Diablo IV's threshold exists to stop is bounded by which slots the effect lives in. A Heavy attack is the slow one by design — every Heavy strike and projectile that is not a trap waits 1.5 to 4 seconds between uses — and a Movement skill goes on cooldown. The exceptions are pulses that repeat on a timer: Coil of Embers and Aegis of Dawn push, and Undertow pulls. The halving above is what holds them, since a target pushed or pulled every second moves less than twice the stated distance however long it stays; that is why Undertow pulses every 6 seconds rather than every second, and why Aegis of Dawn's sentence states the halving (issue #2580).
 
   
 
