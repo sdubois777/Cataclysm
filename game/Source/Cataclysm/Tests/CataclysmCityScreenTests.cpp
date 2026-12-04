@@ -4,6 +4,7 @@
 
 #if WITH_AUTOMATION_TESTS
 
+#include "Character/CataclysmPassiveTree.h"
 #include "Character/CataclysmPlayerCharacter.h"
 #include "Data/CataclysmCityUpgradeMapping.h"
 #include "DayClock/CataclysmDayClock.h"
@@ -13,9 +14,11 @@
 #include "GameFramework/PlayerController.h"
 #include "Interface/CataclysmCityScreenLayout.h"
 #include "Interface/CataclysmCityScreenWidget.h"
+#include "Interface/CataclysmEmpireMapLayout.h"
 #include "Interface/CataclysmEmpireMapWidget.h"
 #include "Kismet/GameplayStatics.h"
 #include "Misc/ScopeExit.h"
+#include "Player/CataclysmEmpireTree.h"
 #include "Player/CataclysmGameInstance.h"
 #include "Player/CataclysmPlayerState.h"
 #include "Save/CataclysmSavePartition.h"
@@ -875,16 +878,16 @@ bool FCataclysmCityScreenDungeonSubTypeTest::RunTest(const FString& Parameters)
 	}
 
 	TestEqual(TEXT("a Horde's line names it first"), Lines[0],
-			  FString(TEXT("Horde, 12 floors, 9 days until it bites")));
+			  FString(TEXT("Horde, 12 floors, walk 12 days, 9 days until it bites")));
 
 	// TWO WORDS, NOT THE IDENTIFIER, so the words are `SubTypeName`'s.
 	TestEqual(TEXT("a Cow Level's line says Cow Level"), Lines[1],
-			  FString(TEXT("Cow Level, 20 floors, 25 days until it bites")));
+			  FString(TEXT("Cow Level, 20 floors, walk 20 days, 25 days until it bites")));
 
 	// THE CONTROL. A dungeon without a sub-type reads as every line did before
 	// this layer, and does not say "None".
 	TestEqual(TEXT("a dungeon with no sub-type adds nothing"), Lines[2],
-			  FString(TEXT("30 floors, 40 days until it bites")));
+			  FString(TEXT("30 floors, walk 30 days, 40 days until it bites")));
 
 	return true;
 }
@@ -941,15 +944,15 @@ bool FCataclysmCityScreenHollowLinesTest::RunTest(const FString& Parameters)
 	}
 
 	TestEqual(TEXT("a Hollow above its minimum says it is shrinking and to what"), Lines[0],
-			  FString(TEXT("Hollow Quest, 14 floors, shrinking by one a day to 10, 9 days until it bites")));
+			  FString(TEXT("Hollow Quest, 14 floors, shrinking by one a day to 10, walk 14 days, 9 days until it bites")));
 	TestEqual(TEXT("one at its minimum says it is no longer shrinking"), Lines[1],
-			  FString(TEXT("Hollow Quest, 10 floors, no longer shrinking, 25 days until it bites")));
+			  FString(TEXT("Hollow Quest, 10 floors, no longer shrinking, walk 10 days, 25 days until it bites")));
 	TestEqual(TEXT("one whose city added floors stops that many higher"), Lines[2],
-			  FString(TEXT("Hollow Quest, 17 floors, shrinking by one a day to 13, 31 days until it bites")));
+			  FString(TEXT("Hollow Quest, 17 floors, shrinking by one a day to 13, walk 17 days, 31 days until it bites")));
 
 	// THE CONTROL. Any other dungeon's line is exactly as it was.
 	TestEqual(TEXT("CONTROL: a Horde Quest dungeon's line has only its sub-type and kind"), Lines[3],
-			  FString(TEXT("Horde Quest, 30 floors, 40 days until it bites")));
+			  FString(TEXT("Horde Quest, 30 floors, walk 30 days, 40 days until it bites")));
 
 	return true;
 }
@@ -991,15 +994,16 @@ bool FCataclysmCityScreenAscendantLinesTest::RunTest(const FString& Parameters)
 	const int32 Deepest = FMath::Min(UCataclysmDungeonModifierRules::AscendantMostEdicts,
 									 UCataclysmDungeonModifierRules::EdictKeys().Num());
 	TestEqual(TEXT("a deep Ascendant names as many Edicts as its last floor holds, and its Core"), Lines[0],
-			  FString::Printf(TEXT("Ascendant Quest, 30 floors, %d Edicts by its last floor and a Heavenly Core, 9 days until "
-								   "it bites"),
+			  FString::Printf(TEXT("Ascendant Quest, 30 floors, %d Edicts by its last floor and a Heavenly Core, walk 30 days, "
+								   "9 days until it bites"),
 							  Deepest));
 	TestEqual(TEXT("a one-floor Ascendant names one"), Lines[1],
-			  FString(TEXT("Ascendant Quest, 1 floors, 1 Edict by its last floor and a Heavenly Core, 25 days until it bites")));
+			  FString(TEXT("Ascendant Quest, 1 floors, 1 Edict by its last floor and a Heavenly Core, walk 1 day, 25 days "
+						   "until it bites")));
 
 	// THE CONTROL. Any other dungeon's line is exactly as it was.
 	TestEqual(TEXT("CONTROL: a Horde Quest dungeon's line has only its sub-type and kind"), Lines[2],
-			  FString(TEXT("Horde Quest, 30 floors, 40 days until it bites")));
+			  FString(TEXT("Horde Quest, 30 floors, walk 30 days, 40 days until it bites")));
 	return true;
 }
 
@@ -1055,11 +1059,11 @@ bool FCataclysmCityScreenQuestKindTest::RunTest(const FString& Parameters)
 	AddInfo(FString::Printf(TEXT("QUEST DUNGEON LINES: first city \"%s\"; second city \"%s\" and \"%s\""),
 							*OnTheFirst[0], *OnTheSecond[0], *OnTheSecond[1]));
 	TestEqual(TEXT("the Quest dungeon on the first city is named a Quest dungeon"), OnTheFirst[0],
-			  FString(TEXT("Elite Quest, 22 floors, 7 days until it bites")));
+			  FString(TEXT("Elite Quest, 22 floors, walk 22 days, 7 days until it bites")));
 	TestEqual(TEXT("and so is the one on the second"), OnTheSecond[0],
-			  FString(TEXT("Elite Quest, 23 floors, 15 days until it bites")));
+			  FString(TEXT("Elite Quest, 23 floors, walk 23 days, 15 days until it bites")));
 	TestEqual(TEXT("CONTROL: the Basic dungeon beside it names its sub-type only"), OnTheSecond[1],
-			  FString(TEXT("Elite, 9 floors, 30 days until it bites")));
+			  FString(TEXT("Elite, 9 floors, walk 9 days, 30 days until it bites")));
 	return true;
 }
 
@@ -1096,6 +1100,92 @@ bool FCataclysmCityScreenLeftEdictTest::RunTest(const FString& Parameters)
 	TestTrue(TEXT("set-up: one is left on city 2 thirty days ago"), Run->Map->LeaveEdict(2, Silence, Run->Day() - 30));
 	TestEqual(TEXT("once its days have run out the status says nothing of it"),
 			  UCataclysmCityScreenLayout::StatusTextFor(Run, 2), Untouched);
+	return true;
+}
+
+/**
+ * The city screen's line for each dungeon names the days the run charges to walk it, as the empire map's does: the
+ * owner, 2026-12-03, "Go ahead and add that line to the dungeons then", and the coordinating session's ASK 2 the same
+ * day. An ordinary dungeon, a Hollow and an Ascendant, each storing its walk as a surge would, read with no tree
+ * and with Pacing at 10 and Fleet Footed held, which leave 0.975^10 x 0.88 = 0.6832 of a walk. Prints
+ * "CITY WALK LINE".
+ */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmCityScreenWalkTest,
+	"Cataclysm.CityScreen.EachDungeonLineOnTheCityScreenShowsTheWalkTheRunCharges",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmCityScreenWalkTest::RunTest(const FString& Parameters)
+{
+	using namespace CataclysmCityScreenTest;
+
+	UCataclysmEmpireRun* Run = MakeRun();
+	const int32 CityId = Run->Map->PillarId;
+	Run->Dungeons.Empty();
+	Run->Clock->Timers.Empty();
+
+	PlaceDungeon(*Run, CityId, /* DungeonId */ 750, /* Floors */ 22, /* ResolveDays */ 9.0f);
+	PlaceDungeon(*Run, CityId, /* DungeonId */ 751, /* Floors */ 14, /* ResolveDays */ 25.0f);
+	PlaceDungeon(*Run, CityId, /* DungeonId */ 752, /* Floors */ 30, /* ResolveDays */ 40.0f);
+	for (FCataclysmDungeon& Dungeon : Run->Dungeons)
+	{
+		Dungeon.WalkDays = static_cast<float>(Dungeon.Floors);
+		if (Dungeon.DungeonId == 751)
+		{
+			Dungeon.Type = ECataclysmDungeonType::Quest;
+			Dungeon.SubType = ECataclysmDungeonSubType::Hollow;
+			Dungeon.HollowFrom = 20;
+		}
+		else if (Dungeon.DungeonId == 752)
+		{
+			Dungeon.Type = ECataclysmDungeonType::Quest;
+			Dungeon.SubType = ECataclysmDungeonSubType::Ascendant;
+		}
+	}
+
+	auto Check = [this, Run, CityId](const TCHAR* State, const TArray<FString>& Walks)
+	{
+		const TArray<FString> Lines = UCataclysmCityScreenLayout::DungeonLinesFor(Run, CityId);
+		if (!TestEqual(*FString::Printf(TEXT("%s: three dungeons are listed"), State), Lines.Num(), 3))
+		{
+			return;
+		}
+		const TArray<int32> Ids = { 750, 751, 752 };
+		for (int32 Index = 0; Index < Ids.Num(); ++Index)
+		{
+			AddInfo(FString::Printf(TEXT("CITY WALK LINE (%s): \"%s\""), State, *Lines[Index]));
+			TestTrue(*FString::Printf(TEXT("%s: dungeon %d shows \"%s\""), State, Ids[Index], *Walks[Index]),
+					 Lines[Index].Contains(FString::Printf(TEXT(", %s, "), *Walks[Index])));
+			TestEqual(*FString::Printf(TEXT("%s: dungeon %d's figure is what the run charges"), State, Ids[Index]),
+					  Walks[Index],
+					  UCataclysmEmpireMapLayout::WalkDaysShown(Run->EffectiveWalkDaysFor(*Run->FindDungeon(Ids[Index]))));
+		}
+		TestTrue(*FString::Printf(TEXT("%s: the Hollow's walk follows its shrinking and comes before the days"), State),
+				 Lines[1].StartsWith(FString::Printf(TEXT("Hollow Quest, 14 floors, shrinking by one a day to 10, %s, 25 "
+														  "days until it bites"),
+													 *Walks[1])));
+	};
+
+	// NO TREE: the stored walk.
+	Check(TEXT("no tree"), { TEXT("walk 22 days"), TEXT("walk 14 days"), TEXT("walk 30 days") });
+	TestEqual(TEXT("the ordinary line in full"), UCataclysmCityScreenLayout::DungeonLinesFor(Run, CityId)[0],
+			  FString(TEXT("22 floors, walk 22 days, 9 days until it bites")));
+
+	// PACING AT 10 AND FLEET FOOTED, through the real tables.
+	FCataclysmPassiveAllocation Tree;
+	Tree.Add(FName(TEXT("basic_00000029")), 10); // Pacing
+	Tree.Add(FName(TEXT("keystone_0000002b")), 1); // Fleet Footed
+	const FCataclysmEmpireTreeBonuses Held = UCataclysmEmpireTree::CityBonusesFor(
+		UCataclysmEmpireTree::LoadNodeTable(), UCataclysmEmpireTree::LoadEffectTable(), Tree);
+	if (!TestEqual(TEXT("set-up: they leave 0.975^10 x 0.88 of a walk"), Held.WalkTimeFactor,
+				   FMath::Pow(0.975f, 10.0f) * 0.88f, 0.0001f))
+	{
+		return false;
+	}
+	Run->ChangeTreeBonuses(Held);
+	Check(TEXT("Pacing and Fleet Footed"), { TEXT("walk 15 days"), TEXT("walk 9.6 days"), TEXT("walk 20.5 days") });
+	TestEqual(TEXT("the ordinary line in full, its days until it bites unmoved"),
+			  UCataclysmCityScreenLayout::DungeonLinesFor(Run, CityId)[0],
+			  FString(TEXT("22 floors, walk 15 days, 9 days until it bites")));
 	return true;
 }
 

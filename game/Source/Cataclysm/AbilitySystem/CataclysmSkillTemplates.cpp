@@ -1506,6 +1506,30 @@ FVector UCataclysmProjectileSkill::FanAim(const FVector& From, const FVector& To
 	return FVector(From.X + Turned.X, From.Y + Turned.Y, To.Z);
 }
 
+FVector UCataclysmProjectileSkill::FullRangeDirectionAtRelease(const FVector& PressOrigin, const FVector& Aimed,
+																const FVector& PressDirection, const FVector& ReleaseOrigin)
+{
+	// ON THE GROUND PLANE, AS A PROJECTILE'S FLIGHT IS.
+	FVector Pressed(PressDirection.X, PressDirection.Y, 0.0);
+	Pressed = Pressed.IsNearlyZero() ? FVector::ForwardVector : Pressed.GetSafeNormal();
+	const FVector FromPress(Aimed.X - PressOrigin.X, Aimed.Y - PressOrigin.Y, 0.0);
+	const FVector FromRelease(Aimed.X - ReleaseOrigin.X, Aimed.Y - ReleaseOrigin.Y, 0.0);
+
+	// (i) A REAL AIM: the point was at least `MinimumAimLeadCm` from the caster at the press. Not so for a cursor at the
+	// character's feet, nor for a cursor off the floor or a caster with no cursor, whose aimed point is its own place.
+	const bool bAimedAPoint = FromPress.SizeSquared() >= FMath::Square(MinimumAimLeadCm);
+	// (ii) STILL AHEAD: at least that far in front of where the shot leaves, along the direction chosen at the press.
+	// Not so once the character has walked up to the point or past it during the wind-up.
+	const bool bPointIsAhead = FVector::DotProduct(FromRelease, Pressed) >= MinimumAimLeadCm;
+
+	if (!bAimedAPoint || !bPointIsAhead)
+	{
+		return Pressed;
+	}
+	// (ii) puts the point at least `MinimumAimLeadCm` away, so the line has a direction.
+	return FromRelease.GetSafeNormal();
+}
+
 void UCataclysmProjectileSkill::LetItGlance(ACataclysmProjectile* Shot)
 {
 	const int32 Glances = BouncesWithRows();
@@ -1556,9 +1580,11 @@ void UCataclysmProjectileSkill::ActivateAbility(
 
 	Landings = 0;
 
-	// Both ends fixed here and not re-read later. A projectile that followed the
+	// The aim fixed here and not re-read later. A projectile that followed the
 	// cursor after it was thrown would be a homing missile, which none of these
-	// are.
+	// are. (A shot that flies its whole range works out its line again at the
+	// release, from where it then leaves through the point aimed at here; see the
+	// release below. The point itself is not read again.)
 	//
 	// WHERE IT IS AIMED IS FIXED WHEN THE PLAYER ASKS, NOT WHEN IT LEAVES.
 	// Issue #1133 put a wait between the two, and reading the cursor at the far
@@ -1573,8 +1599,15 @@ void UCataclysmProjectileSkill::ActivateAbility(
 	// at the floor three metres ahead flew three metres. The aim still gives the direction (`AimDirection`, from where
 	// the use is cast); only how far it goes changed. `FliesItsWholeRange` says which rows; the rest still end where
 	// they were aimed, clamped to the range, as before.
+	//
+	// THE AIM IS KEPT AS IT STOOD, for a shot that flies its whole range to read again at the release: where the use
+	// was cast from, the point aimed at (the cursor's, or the clicked enemy's place now), and the direction between.
+	// The Destination set here is that shot's until the release replaces it; see below.
+	OriginAtPress = CastOrigin();
+	AimedAtPress = AimPoint();
+	AimDirectionAtPress = AimDirection();
 	Destination = Params.FliesItsWholeRange()
-		? CastOrigin() + AimDirection() * ScaledRangeCm()
+		? OriginAtPress + AimDirectionAtPress * ScaledRangeCm()
 		: AimedPointWithin(ScaledRangeCm());
 
 	// AND IT IS THE POINT THIS USE MARKED, the War weapon skills' shared piece B (issue #2972, slice WS3): a row stating
@@ -1606,6 +1639,21 @@ void UCataclysmProjectileSkill::ActivateAbility(
 		// see `CastOrigin`. Everything below that reads `Origin` -- the throw, the lob, a beam's line, a return's
 		// way back, the ground along the flight -- reads it from there.
 		Origin = CastOrigin();
+
+		// A SHOT THAT FLIES ITS WHOLE RANGE IS AIMED AGAIN FROM HERE, THROUGH THE POINT AIMED AT THE PRESS. The owner,
+		// 2026-12-03: "my projectile attacks are being effected by my movement. So if i'm strafing right and I shoot, the
+		// projectiles misses the target." Its end was fixed at the press, a whole range out along the aim from where the
+		// character then stood, while it leaves from here; a character that moved during the wind-up sent it past the
+		// point it aimed at by nearly the distance moved. Ruled by the coordinating session the same day: the line from
+		// here through the aimed point, when that point was a real aim and still lies ahead, and otherwise the direction
+		// chosen at the press (`FullRangeDirectionAtRelease`). The aimed point is not read again: a cursor moved during
+		// the wind-up still moves nothing. Every other row keeps the Destination of the press. A fan's other projectiles
+		// turn about this one's line (`FanAim` below), so they follow it.
+		if (Params.FliesItsWholeRange())
+		{
+			Destination = Origin + FullRangeDirectionAtRelease(OriginAtPress, AimedAtPress, AimDirectionAtPress, Origin)
+				* ScaledRangeCm();
+		}
 
 		// A LINE BOUND BETWEEN TWO ENEMIES, IF THE ROW ASKS FOR ONE. The Whip's
 		// Tether: "bind two enemies within 12 meters together with a burning
