@@ -304,11 +304,17 @@ def test_the_gore_hangs_on_the_killing_blow_inside_mark_dead_and_passes_over_a_t
 
 
 def test_a_left_trap_carries_its_own_life_striking_and_ailment():
-    """P16 and P17 copied by `RowForALeftTrap`, which copies nothing else; a trap striking each enemy takes one target."""
-    body = function_body(TEMPLATE.read_text(encoding="utf-8"),
-                         "FCataclysmWeaponSkill UCataclysmSkillTemplate::RowForALeftTrap() const")
-    for line in ("Blast.TrapLifeSeconds = Params.TrapLifeSeconds;", "Blast.bTrapStrikesEach = Params.bTrapStrikesEach;",
-                 "Blast.MaxTargets = 1;", "Blast.Ailment = Params.TrapAilment;"):
+    """P16 and P17 copied by `RowForALeftTrap`, which copies nothing else; a trap striking each enemy takes one target.
+
+    The copying is in `LeftTrapRowFrom` since 2026-12-04, which `RowForALeftTrap` calls on its own row and a save's load
+    calls on the row it reads from the table, so the two cannot differ.
+    """
+    source = TEMPLATE.read_text(encoding="utf-8")
+    caller = function_body(source, "FCataclysmWeaponSkill UCataclysmSkillTemplate::RowForALeftTrap() const")
+    assert "return LeftTrapRowFrom(RowForItsTrap());" in caller, "the skill's left trap is made by the shared function"
+    body = function_body(source, "FCataclysmWeaponSkill UCataclysmSkillTemplate::LeftTrapRowFrom(FCataclysmWeaponSkill Row)")
+    for line in ("Blast.TrapLifeSeconds = Source.TrapLifeSeconds;", "Blast.bTrapStrikesEach = Source.bTrapStrikesEach;",
+                 "Blast.MaxTargets = 1;", "Blast.Ailment = Source.TrapAilment;"):
         assert line in body, line
     assert "LeavesTrapsInARing" not in body, "a left trap's blast must not leave a ring of its own"
 

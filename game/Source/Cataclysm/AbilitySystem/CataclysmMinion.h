@@ -1928,6 +1928,13 @@ public:
 	float SkillTrapArmsAtAgeSeconds = 0.0f;
 
 	/**
+	 * Whether `SkillTrapOwnRow` is the blast a move or a volley leaves (`UCataclysmSkillTemplate::RowForALeftTrap`) and
+	 * not the trap skill's own row (`RowForItsTrap`). Set by `PlaceRowTrap`, whose only caller placing a left trap
+	 * reserves no Fervour. Read by a save, which rebuilds the row from the held skill at the load (2026-12-04).
+	 */
+	bool bSkillTrapOwnRowIsALeftTrap = false;
+
+	/**
 	 * Begin this skill trap's arming, at placing and at rearming: unarmed, to arm `Seconds` from now. ARMED AT THAT
 	 * EXACT TIME, by a one-shot timer that arms it and runs `StepSkillTrap` (so it looks for an enemy then), and not at
 	 * the next quarter-second step, which held every arming time between two steps to the later one: until 2026-11-25 an

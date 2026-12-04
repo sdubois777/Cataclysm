@@ -3073,17 +3073,22 @@ bool UCataclysmSkillTemplate::PlaceItsTrapInstead()
 FCataclysmWeaponSkill UCataclysmSkillTemplate::RowForALeftTrap() const
 {
 	// THIS SKILL'S OWN ROW, so the mine is this skill's: its name, tags, slot and figures (issue #2972, slice WS3).
-	FCataclysmWeaponSkill Row = RowForItsTrap();
+	return LeftTrapRowFrom(RowForItsTrap());
+}
+
+FCataclysmWeaponSkill UCataclysmSkillTemplate::LeftTrapRowFrom(FCataclysmWeaponSkill Row)
+{
+	const FCataclysmSkillShapeParams Source = Row.Params;
 	Row.Shape = ECataclysmSkillShape::Strike;
 
 	// AND ONLY THE TRAP'S NUMBERS, so nothing of the move or the throw -- a range, a mode, a rack, a delay, a ground --
 	// reaches the strike the trap casts. A blast all round, centred on the enemy that sets it off.
 	FCataclysmSkillShapeParams Blast;
 	Blast.bPlacesTrap = true;
-	Blast.RadiusCm = Params.TrapBlastRadiusCm;
+	Blast.RadiusCm = Source.TrapBlastRadiusCm;
 	Blast.AngleDegrees = 360.0f;
-	Blast.TrapTriggerRadiusCm = Params.TrapTriggerRadiusCm;
-	Blast.TrapArmingSeconds = Params.TrapArmingSeconds;
+	Blast.TrapTriggerRadiusCm = Source.TrapTriggerRadiusCm;
+	Blast.TrapArmingSeconds = Source.TrapArmingSeconds;
 
 	// AND THE SLICE WS4c KEYS THAT ARE THE TRAP'S OWN (issue #2972), each copied by name because this blast copies
 	// nothing else: its life and its striking each enemy once (P16, read by `ACataclysmMinion::PlaceRowTrap` and the
@@ -3091,16 +3096,16 @@ FCataclysmWeaponSkill UCataclysmSkillTemplate::RowForALeftTrap() const
 	// A TRAP THAT STRIKES EACH ENEMY ONCE STRIKES THAT ENEMY ALONE: "each enemy struck once, by a 1 m blast centred on it
 	// and capped to it" (the coordinating session's ruled reading of Vanishing Trap), so its blast takes one target, the
 	// enemy at its centre, which is the nearest.
-	Blast.TrapLifeSeconds = Params.TrapLifeSeconds;
-	Blast.bTrapStrikesEach = Params.bTrapStrikesEach;
-	if (Params.bTrapStrikesEach)
+	Blast.TrapLifeSeconds = Source.TrapLifeSeconds;
+	Blast.bTrapStrikesEach = Source.bTrapStrikesEach;
+	if (Source.bTrapStrikesEach)
 	{
 		Blast.MaxTargets = 1;
 	}
-	if (!Params.TrapAilment.IsEmpty())
+	if (!Source.TrapAilment.IsEmpty())
 	{
-		Blast.Ailment = Params.TrapAilment;
-		Blast.AilmentMagnitude = Params.TrapAilmentMagnitude > 0.0f ? Params.TrapAilmentMagnitude : 1.0f;
+		Blast.Ailment = Source.TrapAilment;
+		Blast.AilmentMagnitude = Source.TrapAilmentMagnitude > 0.0f ? Source.TrapAilmentMagnitude : 1.0f;
 	}
 	Row.Params = Blast;
 	return Row;

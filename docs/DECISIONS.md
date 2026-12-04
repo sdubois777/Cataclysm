@@ -488,6 +488,70 @@ The structure, not this game's figure:
 
 ---
 
+## 2026-12-04 — Gadgets, summoned minions and traps come back on a load, with their health, place, reserve and time left
+
+**Affects:** `game/Source/Cataclysm/Save/CataclysmSaveRecords.h` (new `FCataclysmSavedMinion`, and
+`FCataclysmSavedFloor::Minions`); `CataclysmSaveGather.cpp` and `.h` (`MinionFrom`, `IsAMinionTheSaveKeeps`, and the
+floor's minions written); `CataclysmSaveApply.cpp` and `.h` (`MinionInto`); `CataclysmSaveLoad.cpp` and `.h` (minions
+put back with the thralls, and `FCataclysmLoadReport::MinionsRestored`); `game/Source/Cataclysm/AbilitySystem/
+CataclysmMinion.cpp` and `.h` (`bSkillTrapOwnRowIsALeftTrap`); `CataclysmSkillTemplate.cpp` and `.h` (`LeftTrapRowFrom`; `RowForItsTrap` and `RowForALeftTrap` made public for a test); `CataclysmWeaponSkills.cpp` and `.h` (`SkillOfRow`);
+`game/Source/Cataclysm/Tests/CataclysmSaveLoadTests.cpp` (six new tests); `CataclysmSaveRecordTests.cpp` (one new test,
+`ARunFileWithoutMinionsStillLoads`); `game/Tests/SaveFixtures/Run_v23.json` (one saved minion, every field);
+`docs/Save_System_Design.md`; this file.
+
+### Ruled by the owner, 2026-12-04
+
+The owner chose "Keep them (Recommended)". The option read: "On a load in a dungeon, gadgets and summoned minions come
+back where they stood, with their health and the Fervour they hold, as thralls already do. Quitting then costs you
+nothing. Medium work."
+
+Before this, `ACataclysmMinion` was not saved at all. A player who quit and loaded inside a dungeon lost every turret,
+imp and trap, and the Fervour they held came back unreserved. The owner reported the turrets gone after a reload.
+
+### Decided by the coordinating session the same day, under that ruling
+
+- **Both load paths.** The ruling names a load in a dungeon and ends "as thralls already do". Thralls come back on
+  the dungeon path and on the path for a floor outside a dungeon (`FCataclysmSaveApply::FloorInto`), so minions do too.
+  A judgement of the coordinating session, not of the owner.
+- **No save version bump.** A field missing from a file keeps its default, and an empty minion list is what every
+  older file held (`docs/Save_System_Design.md` section 5). Older saves load, with no minions.
+  `Cataclysm.SaveRecords.ARunFileWithoutMinionsStillLoads` shows it for a whole run file: the committed one with
+  `Floor.Minions` taken out loads through `FCataclysmSaveStorage::FromJson`, nothing refused, with no minions and the
+  rest kept. The owner's current save has no such key.
+- **A minion whose skill the character no longer holds comes back**, holding its reserve and linked to no skill. In play
+  a skill taken off the bar leaves its minions standing.
+- **The time left is carried, not a fresh lifetime.** "Quitting then costs you nothing" is read both ways: the load
+  neither shortens nor renews a minion's life.
+- **What a placing did is not done again**: no placing event, no Fervour for placing, no Scattershot roll, no bolting,
+  no Precision Placement, and no `UCataclysmCommand::HoldReserve`, which spends again under Bound Offering. The reserve
+  is written straight onto the minion.
+- **Interval clocks restart at the load** (a volley, a cast, a copy, a taunt beat), as every creature "resumes from a
+  still moment".
+- **Two changes, in this order.** This one brings back the common record: what a deploy skill, a summon skill, a
+  converted slot's gadget and a skill trap make, risen imps and husks, and the Necromancer's army mark. The next one
+  brings back a scrap trap, a warhound, Tyrant's minion, the two Bone Giants and a re-summon still waiting at the save
+  (Press-Ganged, Rekindled). Until then those are lost on a load as before, and `docs/Save_System_Design.md` names the
+  gap.
+
+### Found in the code while building it
+
+- **A trap that casts its skill's own row** (a trap skill's trap, or the blast a move or a volley leaves) holds a whole
+  skill row, which is not a saved struct. The record keeps the row's name, and the load rebuilds the row from the
+  weapon-skills table (`UCataclysmWeaponSkills::SkillOfRow`), making a left trap's blast with the same function the
+  skill uses (`UCataclysmSkillTemplate::LeftTrapRowFrom`). A granted skill holds its row's figures unchanged
+  (`UCataclysmWeaponSkills::StampOnto`), so the table's row is the one the placing used, and the trap comes back
+  whether or not the skill is still held. Only a row name the table no longer holds, after a build renamed or removed
+  it, leaves the trap out; the load logs it. Asked by the coordinating session in place of an earlier draft that
+  rebuilt the row from the held skill and left the trap out when the skill was not held.
+- **Every way a minion is made names a player as its summoner**, so the record stores no owner and the load names the
+  loading player. No route was found where an enemy is the summoner of an `ACataclysmMinion`; the Gatekeeper's imps are
+  enemy characters.
+
+No genre research: the owner's ruling settles the behaviour, and the record follows the thrall's, which this game
+already restores.
+
+---
+
 ## 2026-12-04 — A gadget that follows its player goes down the stairs with it; a gadget left standing is still destroyed
 
 **Affects:** `game/Source/Cataclysm/Dungeon/CataclysmFloorContents.cpp` and `.h` (`ClearTheFloor` at a floor change);
