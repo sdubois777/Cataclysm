@@ -100,6 +100,11 @@ public class Cataclysm : ModuleRules
 			// Making it public would put Niagara on every module that depends
 			// on this one. Issue #555.
 			"Niagara",
+
+			// A cone-shaped wind-up marker, drawn as a fan of triangles: the Psyker's Mind Lash, a 120 degree cone
+			// (issue #3037, slice S4). The engine's own plugin, enabled by default, so the project file is unchanged.
+			// Private for Niagara's reason above: the marker's header only forward-declares the component.
+			"ProceduralMeshComponent",
 		});
 	}
 }

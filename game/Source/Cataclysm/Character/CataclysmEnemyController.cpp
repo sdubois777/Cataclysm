@@ -1421,6 +1421,19 @@ void ACataclysmEnemyController::ShowWindUpMarker(
 	switch (Ability.Shape)
 	{
 	case ECataclysmSkillShape::Strike:
+		// A CONE IS DRAWN AS A CONE, toward where the wind-up was aimed; its own forward when that is its own feet.
+		if (Ability.ConeAngleDegrees > 0.0f && Ability.ConeAngleDegrees < 360.0f)
+		{
+			FVector Facing = WindUpAimedAt - Feet;
+			Facing.Z = 0.0f;
+			if (Facing.IsNearlyZero())
+			{
+				Facing = Driven->GetActorForwardVector();
+			}
+			WindUpMarker = ACataclysmTelegraphMarker::ShowCone(
+				Driven, Feet, Facing, Ability.MarkerRadiusCm, Ability.ConeAngleDegrees, ShownForSeconds);
+			return;
+		}
 		// CENTRED ON THE CREATURE, because that is where a Strike hits from.
 		// The Brute's stomp sweeps from its own location, so the circle drawn
 		// here is the circle that sweep will use.

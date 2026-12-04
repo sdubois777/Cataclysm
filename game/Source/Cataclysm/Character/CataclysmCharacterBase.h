@@ -143,6 +143,18 @@ struct FCataclysmEnemyAbility
 	float MarkerRadiusCm = 0.0f;
 
 	/**
+	 * A Strike that sweeps a cone rather than a full circle: the cone's whole angle in degrees, drawn by
+	 * `ACataclysmTelegraphMarker::ShowCone` from the creature's feet toward where the wind-up was aimed. Zero, the
+	 * default, draws the circle every Strike drew before. Issue #3037, slice S4: the Psyker's Mind Lash, 120 degrees.
+	 * The Gatekeeper's Dread Cleave is a 120 degree cone still drawn as a circle; moving it is queued separately.
+	 *
+	 * NOT A SECOND COPY OF THE ABILITY'S ANGLE, for `MarkerRadiusCm`'s reason: fill it from the constant the strike
+	 * itself sweeps.
+	 */
+	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|AI")
+	float ConeAngleDegrees = 0.0f;
+
+	/**
 	 * Which phase of the fight this becomes available in. 1 from the start.
 	 *
 	 * **A PHASE SELECTS WHICH ABILITIES ARE IN THE ROTATION AND CHANGES NO
