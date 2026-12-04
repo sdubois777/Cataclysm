@@ -4046,15 +4046,15 @@ def test_the_boss_room_death_rises_with_contributions_and_arenas():
 
 
 def test_the_boss_room_final_arena_constant_comes_from_the_environment(monkeypatch):
-    """27 and 30 were measured on the same engine by setting this, 2026-12-04. Unset, it is the proposal's 27; set,
-    the last arena is deadlier at 30 than at 27 for the same player."""
+    """27 and 30 were measured on the same engine by setting this, 2026-12-04. Unset, it is the ruled 30; set to 27,
+    the last arena is less deadly than at 30 for the same player."""
     monkeypatch.delenv("CATACLYSM_BOSS_ROOM_FINAL_RISK", raising=False)
     _, default = run("analyse_boss_room.py")
-    monkeypatch.setenv("CATACLYSM_BOSS_ROOM_FINAL_RISK", "30")
-    _, thirty = run("analyse_boss_room.py")
-    assert (default["FINAL_ARENA_RISK"], thirty["FINAL_ARENA_RISK"]) == (27.0, 30.0)
+    monkeypatch.setenv("CATACLYSM_BOSS_ROOM_FINAL_RISK", "27")
+    _, twenty_seven = run("analyse_boss_room.py")
+    assert (default["FINAL_ARENA_RISK"], twenty_seven["FINAL_ARENA_RISK"]) == (30.0, 27.0)
     power = scoring.PLAYER_MAX_SCORES[1]
-    assert thirty["room_death"](power, 1, 1, 9) > default["room_death"](power, 1, 1, 9)
+    assert default["room_death"](power, 1, 1, 9) > twenty_seven["room_death"](power, 1, 1, 9)
 
 
 # --------------------------------------------------------------------------

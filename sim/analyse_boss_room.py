@@ -2,7 +2,7 @@
 
     python analyse_boss_room.py
     CATACLYSM_BOSS_ROOM_TRIALS=1000 python analyse_boss_room.py   # the size the proposal quotes
-    CATACLYSM_BOSS_ROOM_FINAL_RISK=30 python analyse_boss_room.py # another final-arena M
+    CATACLYSM_BOSS_ROOM_FINAL_RISK=27 python analyse_boss_room.py # another final-arena M
 
 WHAT IT IS. A model of the proposal in `docs/Proposal_Cataclysm_Boss_Room.md`,
 laid over the shipped simulation without changing it: for a Cataclysm-type
@@ -55,12 +55,13 @@ from cataclysm_sim.engine import Simulation
 
 TRIALS = int(os.environ.get("CATACLYSM_BOSS_ROOM_TRIALS", "1"))
 
-#: The last arena's risk constant, at every tier. 30 held the no-tree tier 1
-#: win rate alone; 27 holds the fully invested Explorer's tier 1 rate, which is
-#: the ladder the owner ruled on, and lets the earlier arenas below make wins
-#: fall at every tier. `CATACLYSM_BOSS_ROOM_FINAL_RISK` sets another, so two
+#: The last arena's risk constant, at every tier. 30, ruled by the coordinating
+#: session on 2026-12-04 after 27 and 30 were both measured on development at
+#: ad2175131 (1,000 campaigns each): 30 keeps the no-tree tier 1 win rate at
+#: 31.5% against today's 29.8%, 27 raised it to 35.0%, and wins fall at every
+#: tier with either. `CATACLYSM_BOSS_ROOM_FINAL_RISK` sets another, so two
 #: values can be measured on the same engine without editing this file.
-FINAL_ARENA_RISK = float(os.environ.get("CATACLYSM_BOSS_ROOM_FINAL_RISK", "27"))
+FINAL_ARENA_RISK = float(os.environ.get("CATACLYSM_BOSS_ROOM_FINAL_RISK", "30"))
 #: The earlier arenas' risk constant, by tier. Tier 2 has one earlier arena and
 #: needs it harder for tier 2 to sit clearly below tier 1; 15 serves tiers 3 to
 #: 8. Tier 1 has no earlier arena. A measured table, as the Last Stand's floor
