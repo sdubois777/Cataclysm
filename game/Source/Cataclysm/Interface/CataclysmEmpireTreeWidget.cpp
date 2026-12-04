@@ -293,23 +293,60 @@ bool UCataclysmEmpireTreeWidget::PressListEntry(FName Value)
 	const int32 Option = OptionFromValue(Value);
 	if (Option > 0)
 	{
-		if (!ChoosingOptionFor.IsNone())
+		if (ChoosingOptionFor.IsNone())
 		{
-			// THE LIST STAYS: its three values do not change, so it is relabelled in place, not emptied under the click.
-			// Imperial Prowess's extra option goes through its own call (issue #2741 slice 8).
-			if (bChoosingExtraOption)
-			{
-				ChooseExtraOption(ChoosingOptionFor, Option);
-			}
-			else
-			{
-				ChooseOption(ChoosingOptionFor, Option);
-			}
-			// TRUE WHEN THE OPTION PRESSED IS THE ONE THE TREE NOW HOLDS, as the choice or as the extra one.
-			return Allocation().ChosenOptionIn(ChoosingOptionFor) == Option
-				|| Allocation().ExtraOptionIn(ChoosingOptionFor) == Option;
+			return false;
 		}
-		return false;
+		const FName Capstone = ChoosingOptionFor;
+
+		// IMPERIAL PROWESS'S EXTRA OPTION GOES THROUGH ITS OWN CALL (issue #2741 slice 8), and asks nothing: it takes no
+		// point of its own, since the capstone's own point is bought before it can be taken. The list stays: its three
+		// values do not change, so it is relabelled in place, not emptied under the click.
+		if (bChoosingExtraOption)
+		{
+			ChooseExtraOption(Capstone, Option);
+			return Allocation().ExtraOptionIn(Capstone) == Option;
+		}
+
+		// A REFUSED CHOICE KEEPS THE OPTIONS ON SCREEN, with the reason under the branch.
+		ChooseOption(Capstone, Option);
+		if (Allocation().ChosenOptionIn(Capstone) != Option)
+		{
+			return false;
+		}
+
+		// CHOSEN, OR CHOSEN AGAIN: THE PURCHASE IS ASKED AT ONCE. The owner, 2026-12-03: "I'm still not able to actually
+		// select a capstone option in the empire tree". Pressing an option only chose it; buying took a second click, on
+		// the capstone's mark, and nothing on screen said so. They chose "Choose, then ask at once": "Pressing an option
+		// shows \"Buy Foundations of the Empire with The Aegis of Hope?\" straight away, with Confirm and Cancel. With no
+		// point to spend, it says the option is chosen and becomes active when you spend a point." Pressing the option
+		// already chosen asks too: that is what they pressed seventeen times.
+		const FCataclysmEmpireTreeNodeRow* Row = UCataclysmEmpireTree::FindNode(NodeTable(), Capstone);
+		const TArray<FString> Names = Row != nullptr ? UCataclysmEmpireTree::OptionNamesOf(*Row) : TArray<FString>();
+		const FString OptionName = Names.IsValidIndex(Option - 1) ? Names[Option - 1] : FString::FromInt(Option);
+		const FString CapstoneName = Row != nullptr ? Row->NodeName : Capstone.ToString();
+		if (AsksBeforeBuying(Capstone))
+		{
+			// THE LIST BECOMES CONFIRM AND CANCEL. `FillList` leaves the rebuild to the next frame while one of the list's
+			// own buttons is being pressed, so the option pressed is not torn down under its own click.
+			ChoosingOptionFor = NAME_None;
+			LastTouched = Capstone;
+			ConfirmingPurchaseOf = Capstone;
+			LastRefusal = UCataclysmPassiveTreeLayout::CapstonePurchaseQuestion(CapstoneName, OptionName);
+			RefreshDisplay();
+			return true;
+		}
+
+		// THE POINT CANNOT BE BOUGHT NOW: the option is chosen, and the line says why it waits, in the words the purchase
+		// would be refused with. The options stay, so a press once a point is earned asks.
+		if (Row != nullptr && Allocation().PointsIn(Capstone) < Row->MaxPoints)
+		{
+			LastRefusal = FString::Printf(TEXT("%s is chosen. It becomes active when %s's point is bought. %s"),
+										  *OptionName, *CapstoneName,
+										  *UCataclysmGameInstance::RefusalForBuyingEmpireTreePoint(Context(), Capstone));
+			RefreshDisplay();
+		}
+		return true;
 	}
 	return ShowBranch(Value.ToString());
 }
