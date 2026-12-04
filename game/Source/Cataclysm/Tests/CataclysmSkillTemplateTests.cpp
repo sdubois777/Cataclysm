@@ -10938,9 +10938,9 @@ bool FCataclysmAdvanceReportsItsDirectionTest::RunTest(const FString&)
  * this parameter does.
  *
  * THE NUMBERS ARE DELIBERATELY NOT THE REAL ROW'S. Backswing states
- * `MinDamagePercent=175` and its `DamagePercent` column is also 175, so a floor
- * of 175 cannot tell "reads MinDamagePercent" apart from "reads the skill's
- * ordinary damage percent" -- both answer 175 and the test would pass either
+ * `MinDamagePercent=191` and its `DamagePercent` column is also 191, so a floor
+ * of 191 cannot tell "reads MinDamagePercent" apart from "reads the skill's
+ * ordinary damage percent" -- both answer 191 and the test would pass either
  * way. A floor of 100 on a slot whose damage is 250 separates them.
  */
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmHeldSwingRampsTest,
