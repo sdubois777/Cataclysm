@@ -97,7 +97,7 @@ CATACLYSM_WAR_VOWS_V5B3_TEST(FCataclysmWarVowsV5b3WalksTest,
 {
 	using namespace CataclysmWarVowsV5b3Test;
 	// A BOLT TURRET 20 m EAST OF THE PLAYER: one step moves it 1.25 times the player's walking speed for a quarter of a
-	// second toward the player (1.875 m at 6 m a second), and steps enough bring it to 8 m and no nearer. THE CONTROLS: without the option a step moves nothing; a
+	// second toward its ring place, 4 m east of the player (1.875 m at 6 m a second), and steps enough bring it there. THE CONTROLS: without the option a step moves nothing; a
 	// turret 5 m away does not move; a Spike Trap 20 m away, a trap, does not follow; and the walking turret still stays
 	// where it is put to its brain, which is what keeps it firing as it moves (ruled A2).
 	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
@@ -146,12 +146,17 @@ CATACLYSM_WAR_VOWS_V5B3_TEST(FCataclysmWarVowsV5b3WalksTest,
 	TestTrue(TEXT("control: the walking turret still stays where it is put to its brain, so it keeps firing"),
 			 Far->StaysWhereItIsPut());
 
+	// AND ENOUGH STEPS BRING IT TO ITS OWN PLACE ON THE RING ROUND THE PLAYER, NOT TO 8 m (2026-12-03, "Following gadgets
+	// take places on a ring round the player"): the first placed of the two turrets, at angle nought, 4 m east, within
+	// the 50 cm it stops in. Until then this said "to 8 m and no nearer", and every follower stopped bunched behind. The
+	// test's name still says "StopsAtEight", kept so its run history stays one test.
 	for (int32 Step = 0; Step < 200; ++Step)
 	{
 		ACataclysmMinion::GadgetStep(Far);
 	}
-	TestEqual(TEXT("enough steps bring it to 8 m and no nearer"), WarVowsV5b3FromOrigin(Far), 8.0f * WarVowsV5b3Metre,
-			  0.5f);
+	TestEqual(TEXT("enough steps bring it to its ring place, 4 m east"),
+			  static_cast<float>(FVector::Dist2D(Far->GetActorLocation(), East * 4.0f)), 0.0f,
+			  ACataclysmMinion::GadgetRingArriveWithinCm);
 	return true;
 }
 

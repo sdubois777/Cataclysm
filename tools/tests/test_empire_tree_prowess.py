@@ -153,8 +153,11 @@ def test_the_screen_offers_the_extra_option_and_the_game_instance_saves_it() -> 
     # THE LIST'S PRESS SINCE 2026-12-02, which `HandleBranchClicked` hands every click to (its entry in
     # test_hooks_no_headless_test_can_drive_still_call_their_jobs.py says so).
     clicked = flat(body(widget, "bool UCataclysmEmpireTreeWidget::PressListEntry(FName Value)", "the tree screen"))
-    assert ("if (bChoosingExtraOption) { ChooseExtraOption(ChoosingOptionFor, Option); } else { ChooseOption(ChoosingOptionFor, "
-            "Option); }") in clicked, "a click in the list does not take the extra option through its own call"
+    # UPDATED 2026-12-03 FOR THE CAPSTONE CHANGE, which split the two branches: the ordinary option now asks at once.
+    for part in ("const FName Capstone = ChoosingOptionFor;",
+                 "if (bChoosingExtraOption) { ChooseExtraOption(Capstone, Option);",
+                 "} ChooseOption(Capstone, Option); if (Allocation().ChosenOptionIn(Capstone) != Option)"):
+        assert part in clicked, f"a click in the list does not take each kind of option through its own call: {part!r}"
     touched = flat(body(widget, "bool UCataclysmEmpireTreeWidget::TouchNode(FName Node)", "the tree screen"))
     assert "UCataclysmEmpireTree::OffersAnExtraOption(" in touched and "bChoosingExtraOption = true;" in touched, (
         "a click on an earlier milestone does not offer the extra option")

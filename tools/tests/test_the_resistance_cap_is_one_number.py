@@ -223,6 +223,11 @@ class TestTheDesignDocumentAgrees:
             # that chose a flat amount over a percent of the hit. Nothing to do
             # with resistance.
             "stays between 70% and 107% of it at every tier",
+            # The What a Floor Is section, 2026-12-03: how far along the longest walk from the entrance the stairs
+            # stand, the owner's band and the option the owner chose. Nothing to do with resistance.
+            "The stairs stand on a random cell from 70% of the longest walk",
+            "\"Move the band to 70%-90% of the walk.",
+            "the walk is 70% or more of the longest.",
         ]
         for phrase in not_the_cap:
             assert phrase in text, (

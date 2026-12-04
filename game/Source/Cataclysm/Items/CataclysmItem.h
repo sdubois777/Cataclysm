@@ -235,8 +235,9 @@ struct CATACLYSM_API FCataclysmItem
 	 * THE CLASS TREES READ IT, AND SO DO THE SKILLS. Since issue #857 layer 1
 	 * the worn weapons' lists decide which class trees can be spent in and whose
 	 * effects apply (`UCataclysmEquipmentComponent::CarriedDamageTypesOf`). Since
-	 * issue #837 layer 2 the same list decides the skill pool: every combination
-	 * of a worn weapon type and a carried type, each slot filled by default
+	 * issue #837 layer 2 the same list decides the skill pool: each worn weapon
+	 * type with the types that weapon's own list carries (the owner's "Each
+	 * weapon its own types", 2026-12-03), each slot filled by default
 	 * (`UCataclysmWeaponSkills::PoolFor`). The player choosing which skill goes
 	 * in which slot is issue #837's later layers.
 	 *

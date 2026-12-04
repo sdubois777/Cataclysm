@@ -325,9 +325,15 @@ public:
 	 * the entrance and the stairs were the two ends of the floor's longest walk, found from the grid's top-left, so
 	 * the stairs were in the same corner of the grid on most floors. The coordinating session ruled the entrance in
 	 * a random room and the stairs on a random cell this far along: 50% to 80%. An arena keeps the far ends.
+	 *
+	 * 70% TO 100% SINCE 2026-12-03, THE OWNER'S CHOICE. The owner: "the change to the placement of the stairs was too
+	 * extreme. Now they're appearing the next room over sometimes", and chose "Further only": "Move the band to
+	 * 70%-90% of the walk. Nothing else changes. On a small floor this can still land close." Then: "for that
+	 * stairwell distance fix, make the top end 100% of the walk". At 1.0 the far end of the longest walk is in the
+	 * band: `GenCellsAlongTheWalk` keeps every cell at most `Most` away, and `FloorToInt(Longest * 1.0f)` is `Longest`.
 	 */
-	static constexpr float ExitLeastShareOfLongestWalk = 0.5f;
-	static constexpr float ExitMostShareOfLongestWalk = 0.8f;
+	static constexpr float ExitLeastShareOfLongestWalk = 0.7f;
+	static constexpr float ExitMostShareOfLongestWalk = 1.0f;
 
 	/**
 	 * The boss room's side, in cells, rolled per floor, and its doorway's width. Issue #3047.
