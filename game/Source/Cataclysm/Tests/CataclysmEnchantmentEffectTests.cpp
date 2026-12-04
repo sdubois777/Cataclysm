@@ -30490,4 +30490,242 @@ bool FCataclysmScopedEnchantmentActionsKeepTheirTagsTest::RunTest(const FString&
 	return true;
 }
 
+// ---------------------------------------------------------------------------
+// THE FIVE SKILL-SPECIFIC ENCHANTMENTS OF 2026-12-04 (issue #2882, PR 1), each worn as the real row and each beside a
+// control of a skill that shares all but one of its three tags. Lunge's is in `CataclysmShadowStrikesTests.cpp`, beside
+// the action it uses, and Snare Line's trap in `CataclysmWarSkillsTests.cpp`, beside the trap.
+// ---------------------------------------------------------------------------
+
+namespace CataclysmSkillEnchantmentRowsTest
+{
+	const TCHAR* const SkullSplitterRow = TEXT("Positive_Each_kill_with_Skull_Splitter_has_a_25_50_chan");
+	const TCHAR* const FlashpointRow = TEXT("Positive_Killing_an_enemy_with_Flashpoint_s_burst_resets");
+	const TCHAR* const SnareLineRow = TEXT("Positive_Your_Snare_Line_seizes_every_enemy_within_4_mete");
+	const TCHAR* const QuenchRow = TEXT("Positive_Quench_cuts_twice_a_second_cut_follows_at_once");
+
+	/** The real weapon skill of this damage type named `Name`, from the generated table, or null. */
+	TOptional<FCataclysmWeaponSkill> RealSkill(const TCHAR* DamageType, const TCHAR* Name)
+	{
+		for (const FCataclysmWeaponSkill& Skill :
+			 UCataclysmWeaponSkills::SkillsOfDamageType(UCataclysmWeaponSkills::LoadGeneratedTable(), DamageType))
+		{
+			if (Skill.Name == Name)
+			{
+				return Skill;
+			}
+		}
+		return {};
+	}
+
+	/** A real skill of this damage type and slot other than `Besides`, or null: the control's skill. */
+	TOptional<FCataclysmWeaponSkill> AnotherSkill(const TCHAR* DamageType, ECataclysmAbilitySlot Slot,
+												  const TCHAR* Besides)
+	{
+		for (const FCataclysmWeaponSkill& Skill :
+			 UCataclysmWeaponSkills::SkillsOfDamageType(UCataclysmWeaponSkills::LoadGeneratedTable(), DamageType))
+		{
+			if (Skill.Name != Besides && Skill.Tags.HasTagExact(CataclysmAbilitySlots::Tag(Slot)))
+			{
+				return Skill;
+			}
+		}
+		return {};
+	}
+
+	/** The pool actions a helm carrying this real benefit gives, by the walk equipping it takes. */
+	TArray<FCataclysmPoolAction> RealActionsOf(const TCHAR* Benefit)
+	{
+		TMap<FName, TArray<FCataclysmStatModifier>> Totals;
+		TArray<FCataclysmPoolAction> Actions;
+		UCataclysmItemModifiers::AccumulateEnchantmentsInto(
+			Totals,
+			{CataclysmEnchantmentEffectTest::Carrying(TEXT("Head_Helm"), Benefit,
+													  CataclysmEnchantmentEffectTest::DrawbackWithNoEffect)},
+			UCataclysmItemModifiers::LoadEnchantmentEffectTable(), UCataclysmDropRoll::LoadPositiveEnchantmentTable(),
+			UCataclysmDropRoll::LoadNegativeEnchantmentTable(), &Actions);
+		return Actions;
+	}
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmSkullSplitterResetRowTest,
+	"Cataclysm.SkillEnchantmentRows.SkullSplitterKillsResetTheUltimateAtTheRowsChanceAndNoOtherUltimatesDo",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * "Each kill with Skull Splitter has a 25%-50% chance to reset its cooldown", worn, so at the top of its range, 50. With
+ * the roll pinned at 49 a kill tagged as Skull Splitter clears the ultimate and nothing else. THE CONTROLS: the same kill
+ * at a roll of 50 clears nothing, because a roll equal to the chance fails (issue #2201); and a kill at 49 by another War
+ * ultimate, which shares `Element.War` and `Slot.Ultimate` and differs only in its weapon, clears nothing.
+ */
+bool FCataclysmSkullSplitterResetRowTest::RunTest(const FString&)
+{
+	using namespace CataclysmCooldownResetTest;
+	using namespace CataclysmSkillEnchantmentRowsTest;
+	const TOptional<FCataclysmWeaponSkill> Skull = RealSkill(TEXT("War"), TEXT("Skull Splitter"));
+	const TOptional<FCataclysmWeaponSkill> Other = AnotherSkill(TEXT("War"), ESlot::Ultimate, TEXT("Skull Splitter"));
+	FWorn Worn(SkullSplitterRow);
+	FPinnedRoll Roll(50.0f);
+	if (!TestTrue(TEXT("set-up: Skull Splitter and another War ultimate are real skills"),
+				  Skull.IsSet() && Other.IsSet())
+		|| !TestNotNull(TEXT("set-up: a wearer in a world"), Worn.ASC())
+		|| !TestNotNull(TEXT("set-up: the roll can be pinned"), Roll.Variable)
+		|| !TestTrue(TEXT("set-up: the ultimate starts waiting"), Worn.Waiting(ESlot::Ultimate)))
+	{
+		return false;
+	}
+	AddInfo(FString::Printf(TEXT("the control's ultimate is %s"), *Other->Name));
+
+	Worn.ASC()->ActOnEvent(FName(TEXT("kill")), &Skull->Tags);
+	TestTrue(TEXT("CONTROL: a Skull Splitter kill at a roll of 50, the chance itself: the ultimate still waits"),
+			 Worn.Waiting(ESlot::Ultimate));
+
+	Roll.Set(49.0f);
+	Worn.ASC()->ActOnEvent(FName(TEXT("kill")), &Other->Tags);
+	TestTrue(TEXT("CONTROL: another War ultimate's kill at 49: the ultimate still waits"), Worn.Waiting(ESlot::Ultimate));
+
+	Worn.ASC()->ActOnEvent(FName(TEXT("kill")), &Skull->Tags);
+	TestFalse(TEXT("a Skull Splitter kill at 49: the ultimate is ready"), Worn.Waiting(ESlot::Ultimate));
+	TestTrue(TEXT("and heavy still waits"), Worn.Waiting(ESlot::Heavy));
+	TestTrue(TEXT("and the movement skill still waits"), Worn.Waiting(ESlot::Movement));
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmFlashpointResetRowTest,
+	"Cataclysm.SkillEnchantmentRows.AFlashpointKillByItsBurstResetsItAndABurnTickKillDoesNot",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * "Killing an enemy with Flashpoint's burst resets Flashpoint's cooldown", worn, under `killing_blow_was_a_hit`: the
+ * burst is a hit, and Flashpoint's burn kills by a tick. A kill tagged as Flashpoint and marked as by a hit clears the
+ * movement skill and nothing else. THE CONTROLS: the same kill marked as by a tick clears nothing, and a kill by a hit
+ * from Quench, which shares `Item.Weapon.Sword` and `Element.Demonic` and differs in its slot, clears nothing.
+ */
+bool FCataclysmFlashpointResetRowTest::RunTest(const FString&)
+{
+	using namespace CataclysmCooldownResetTest;
+	using namespace CataclysmSkillEnchantmentRowsTest;
+	const TOptional<FCataclysmWeaponSkill> Flashpoint = RealSkill(TEXT("Demonic"), TEXT("Flashpoint"));
+	const TOptional<FCataclysmWeaponSkill> Quench = RealSkill(TEXT("Demonic"), TEXT("Quench"));
+	FWorn Worn(FlashpointRow);
+	if (!TestTrue(TEXT("set-up: Flashpoint and Quench are real skills"), Flashpoint.IsSet() && Quench.IsSet())
+		|| !TestNotNull(TEXT("set-up: a wearer in a world"), Worn.ASC())
+		|| !TestTrue(TEXT("set-up: the movement skill starts waiting"), Worn.Waiting(ESlot::Movement)))
+	{
+		return false;
+	}
+	UCataclysmAbilitySystemComponent* System = Worn.ASC();
+
+	System->SetActingOnAKillByAHit(false);
+	System->ActOnEvent(FName(TEXT("kill")), &Flashpoint->Tags);
+	TestTrue(TEXT("CONTROL: a Flashpoint kill by a burn tick: the movement skill still waits"),
+			 Worn.Waiting(ESlot::Movement));
+
+	System->SetActingOnAKillByAHit(true);
+	System->ActOnEvent(FName(TEXT("kill")), &Quench->Tags);
+	TestTrue(TEXT("CONTROL: a Quench kill by a hit: heavy still waits"), Worn.Waiting(ESlot::Heavy));
+	TestTrue(TEXT("CONTROL: and the movement skill still waits"), Worn.Waiting(ESlot::Movement));
+
+	System->ActOnEvent(FName(TEXT("kill")), &Flashpoint->Tags);
+	System->SetActingOnAKillByAHit(false);
+	TestFalse(TEXT("a Flashpoint kill by its burst: the movement skill is ready"), Worn.Waiting(ESlot::Movement));
+	TestTrue(TEXT("and heavy still waits"), Worn.Waiting(ESlot::Heavy));
+	TestTrue(TEXT("and the ultimate still waits"), Worn.Waiting(ESlot::Ultimate));
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmSnareLineArcRowTest,
+	"Cataclysm.SkillEnchantmentRows.TheSnareLineRowWidensSnareLineToEveryEnemyAndNoOtherSkill",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * "Your Snare Line seizes every enemy within 4 meters, all 360 degrees round it, and drags them all to the trap", worn:
+ * `strike_arc_at_least_degrees` comes to 360 for Snare Line's own tags, with `Type.Trap` added as its trap casts it, and
+ * a strike that row reaches has no target limit (`UCataclysmStrikeSkill::ArcAtLeastDegrees`). THE CONTROLS: nought for
+ * another War Special, which shares `Element.War` and `Slot.Special`, and nought for the same tags taken off. What the
+ * trap then does with it is `Cataclysm.WarSkills.SnareLineWidenedDragsEveryEnemyWithinItsReach`.
+ */
+bool FCataclysmSnareLineArcRowTest::RunTest(const FString&)
+{
+	using namespace CataclysmSkillEnchantmentRowsTest;
+	const TOptional<FCataclysmWeaponSkill> Snare = RealSkill(TEXT("War"), TEXT("Snare Line"));
+	const TOptional<FCataclysmWeaponSkill> Other =
+		AnotherSkill(TEXT("War"), ECataclysmAbilitySlot::Special, TEXT("Snare Line"));
+	const FGameplayTag Trap = FGameplayTag::RequestGameplayTag(FName(TEXT("Type.Trap")), /*ErrorIfNotFound=*/false);
+	if (!TestTrue(TEXT("set-up: Snare Line and another War Special are real skills"), Snare.IsSet() && Other.IsSet())
+		|| !TestTrue(TEXT("set-up: Type.Trap is in the vocabulary"), Trap.IsValid()))
+	{
+		return false;
+	}
+	FGameplayTagContainer AsItsTrapCastsIt = Snare->Tags;
+	AsItsTrapCastsIt.AddTag(Trap);
+	const FName Stat(UCataclysmStrikeSkill::StrikeArcAtLeastDegreesStat);
+	{
+		CataclysmSmallHalvesTest::FWorn Worn(SnareLineRow, /*bBenefit=*/true);
+		if (!TestNotNull(TEXT("set-up: a wearer in a world"), Worn.ASC()))
+		{
+			return false;
+		}
+		AddInfo(FString::Printf(TEXT("the control's Special is %s"), *Other->Name));
+		TestEqual(TEXT("worn: Snare Line's trap strikes across 360 degrees"),
+				  Worn.ASC()->StatForSkill(Stat, AsItsTrapCastsIt, 0.0f), 360.0f, 0.001f);
+		TestEqual(TEXT("CONTROL: another War Special is not widened"),
+				  Worn.ASC()->StatForSkill(Stat, Other->Tags, 0.0f), 0.0f, 0.001f);
+	}
+	{
+		CataclysmSmallHalvesTest::FWorn Bare(CataclysmEnchantmentEffectTest::BenefitWithNoEffect, /*bBenefit=*/true);
+		if (!TestNotNull(TEXT("set-up: a second wearer"), Bare.ASC()))
+		{
+			return false;
+		}
+		TestEqual(TEXT("CONTROL: without the row, Snare Line is not widened"),
+				  Bare.ASC()->StatForSkill(Stat, AsItsTrapCastsIt, 0.0f), 0.0f, 0.001f);
+	}
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmQuenchRepeatRowTest,
+	"Cataclysm.SkillEnchantmentRows.QuenchCutsTwiceTheSecondAtSixtyPerCentAndFlashpointDoesNot",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * "Quench cuts twice: a second cut follows at once for 60% of the damage", its real row's actions on a possessed
+ * player: using Quench records one repeat of Quench at a share of 0.6, at a repeat roll pinned at 99, as a row stating
+ * 100 never fails. THE CONTROL, first: using Flashpoint, which shares `Item.Weapon.Sword` and `Element.Demonic` and
+ * differs in its slot, records nothing.
+ */
+bool FCataclysmQuenchRepeatRowTest::RunTest(const FString&)
+{
+	using namespace CataclysmSkillRepeatTest;
+	using namespace CataclysmSkillEnchantmentRowsTest;
+
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a test world was created"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+
+	FRepeatRig Rig(World);
+	FRepeatRollPinned Pinned(TEXT("99"));
+	const FCataclysmWeaponSkill* Quench = TheSkillNamed(Rig.Skills, TEXT("Quench"));
+	const FCataclysmWeaponSkill* Flashpoint = TheSkillNamed(Rig.Skills, TEXT("Flashpoint"));
+	const TArray<FCataclysmPoolAction> Actions = RealActionsOf(QuenchRow);
+	if (!TestTrue(TEXT("set-up: a possessed player, Quench and Flashpoint"), Rig.IsUsable() && Quench && Flashpoint)
+		|| !TestNotNull(TEXT("set-up: the roll can be pinned"), Pinned.Variable)
+		|| !TestEqual(TEXT("set-up: the row gives one action"), Actions.Num(), 1))
+	{
+		return false;
+	}
+	Rig.System->SetPoolActions(TArray<FCataclysmPoolAction>(Actions));
+	const FVector Aim = Rig.Player->GetActorLocation() + FVector(300.0f, 0.0f, 0.0f);
+
+	ThePlayerUses(Rig.Player, Flashpoint->Name, Flashpoint->Tags, ECataclysmAbilitySlot::Movement, Aim);
+	TestTrue(TEXT("CONTROL: Flashpoint used: nothing to repeat"), Rig.System->PendingRepeatSkill().IsNone());
+
+	ThePlayerUses(Rig.Player, Quench->Name, Quench->Tags, ECataclysmAbilitySlot::Heavy, Aim);
+	TestEqual(TEXT("Quench used: Quench is the one to repeat"), Rig.System->PendingRepeatSkill(), FName(*Quench->Name));
+	TestEqual(TEXT("at 60% of its damage"), Rig.System->PendingRepeatShare(), 0.6f, 0.001f);
+	return true;
+}
+
 #endif // WITH_AUTOMATION_TESTS

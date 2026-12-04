@@ -74,6 +74,9 @@ REPO_ROOT = pathlib.Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO_ROOT / "tools"))
 
 import generate_datatables as gen  # noqa: E402
+
+sys.path.insert(0, str(REPO_ROOT / "tools" / "tests"))
+from test_skill_enchantment_rows import scope_of  # noqa: E402
 POSITIVE = REPO_ROOT / "game" / "Data" / "EnchantmentsPositive.csv"
 NEGATIVE = REPO_ROOT / "game" / "Data" / "EnchantmentsNegative.csv"
 DROP_ROLL_H = (REPO_ROOT / "game" / "Source" / "Cataclysm" / "Items"
@@ -113,6 +116,12 @@ def suits_slot(row: dict, slot: str) -> bool:
     set is not a member of a band.
     """
     if row["EnchantmentType"].strip().lower() == "set":
+        return False
+
+    # AND A SKILL-SPECIFIC ROW IS NOT IN A SLOT'S ORDINARY POOL, issue #2882: it is a candidate only on a weapon of its
+    # own skill or a ring, at a weight read from what the item favours (`UCataclysmDropRoll::EnchantmentRowWeightOn`),
+    # so on these counts' item -- one the draw is told nothing about -- it is not drawn at all.
+    if scope_of(row["Tags"])[0] != "generic":
         return False
 
     prefix = "item.slot."

@@ -61,7 +61,10 @@ namespace CataclysmEnchantmentRollTest
 	// enchantments stating one range each ("Your auras reserve 15%-30% reduced
 	// mana", "Each aura you hold reserves 5-15 less mana", "Your gadgets
 	// reserve 15%-30% reduced Fervour").
-	constexpr int32 StatedRanges = 394;
+	// 395 SINCE 2026-12-04: the first skill-specific enchantments (issue
+	// #2882); Skull Splitter's "25%-50% chance to reset its cooldown" states one
+	// range and the other four none.
+	constexpr int32 StatedRanges = 395;
 
 	/** Loads a generated table so tests read the real data, not a fixture. */
 	template <typename RowType>
