@@ -96,9 +96,9 @@ def test_control_a_name_only_a_comment_mentions_is_not_read_as_built():
 
 
 def test_the_design_document_says_only_built_ones_are_drawn_for_now():
-    assert ("For now only the Cataclysms that are built — Demonic and Death — are drawn" in flattened(GDD)), (
-        "docs/Cataclysm_GDD_v2.md no longer says that only built Cataclysms are drawn. The owner ruled it on "
-        "2026-11-26.")
+    assert ("For now only the Cataclysms that are built — Demonic, Death and War — are drawn" in flattened(GDD)), (
+        "docs/Cataclysm_GDD_v2.md no longer says that only built Cataclysms are drawn, or no longer names the three "
+        "built ones. The owner ruled the first on 2026-11-26, and counted War as built again on 2026-12-03.")
 
 
 def test_the_decisions_log_quotes_the_owner():

@@ -301,6 +301,238 @@ window. Every figure was registered with the coordinating session before its run
 
 ---
 
+## 2026-12-03 — War counts as built again: a character draws Demonic, Death and War first
+
+**Affects:** `game/Source/CataclysmEmpire/Empire/CataclysmRoster.cpp` (`UCataclysmRoster::Built` gains War) and `.h`
+(its comment); `game/Source/CataclysmEmpire/Tests/CataclysmRosterTests.cpp`
+(`Cataclysm.Roster.TheBuiltCataclysmsAreDemonicAndDeathAndNotWar` renamed
+`Cataclysm.Roster.TheBuiltCataclysmsAreDemonicDeathAndWar` and turned round, and two comments);
+`sim/cataclysm_sim/config.py` (`BUILT_CATACLYSMS` gains War); `sim/cataclysm_sim/policies.py` (the Siege shares'
+prose); `conftest.py` (the test hold installs before collection); `sim/tests/test_analysis_scripts.py` (two tests
+marked `real_built_list`); `tools/tests/test_a_simulation_test_faces_the_named_built_list.py` (the hold's own tests);
+`sim/tests/test_the_cataclysms_drawn_belong_to_the_character.py`,
+`tools/tests/test_a_character_keeps_its_cataclysm_draw.py` and
+`tools/tests/test_only_built_cataclysms_are_drawn_first.py` (the draws and figures they pin); `docs/Cataclysm_GDD_v2.md`
+(the sentence naming the built Cataclysms); this file.
+
+### The owner's choice
+
+On 2026-12-03 the project owner was asked whether War should now count as built. They chose the option labelled,
+verbatim, "Count War as built now". The option read, verbatim:
+
+> "Add War to the built list (one line in the game, one in the simulation, and their shared test). Then tier 1 and 2
+> runs can draw War, with no War creatures in its dungeons."
+
+This reverses the part of the entry of 2026-11-26, "War is not built: a character draws Demonic and Death first, and
+no longer War", that took War off the list. The rest of that entry and the ruling of 2026-11-26 it records, that only
+built Cataclysms are drawn first, stand.
+
+### What changes in play
+
+| What | Before | Now |
+|---|---|---|
+| The Cataclysms a character draws first | Demonic and Death, in a random order | Demonic, Death and War, in a random order |
+| A tier 1 or tier 2 run | faces Demonic or Death or both | may face War |
+| A tier 3 run | Demonic, Death and one unbuilt Cataclysm | Demonic, Death and War |
+| A run saved before this change | keeps the Cataclysms its record stores | unchanged; the character's next new run draws from the new list |
+
+War dungeons were already reached before this change, at tier 3 and up and when a city falls to War (a Quest Siege).
+What changes is that tiers 1 and 2 can reach them.
+
+### What a War dungeon holds
+
+Read from the code on 2026-12-03, not changed by this entry:
+
+- **Its creatures are the Demonic list, dealing War damage.** `FCataclysmFloorPopulator::PackKindsFor` has a case for
+  Death only (the Wraith in place of the Hellhound); every other Cataclysm, War among them, draws Imp, Hellhound, Brute,
+  Abyssal Warden and Corrupted Sentinel, with the Succubus as escort (`EscortFor`). The dungeon's damage type is War,
+  which has a resistance, Bleed as its ailment and an element visual.
+- **Three War rows can be drawn and have no code.** The enemy modifier `War_1_On_1` (`game/Data/EnemyModifiers.csv`)
+  can be drawn by a creature on a War floor and does nothing. The dungeon modifiers `War_Supply_Lines` and
+  `War_Battlefield_Tactics` (`game/Data/DungeonModifiers.csv`) can be drawn whenever War is active, and add only their
+  danger weight. This was already so at tier 3 and up.
+- **Bosses, quests and loot are no different from any other Cataclysm's.** Every floor boss is a Gatekeeper; War needs
+  10 Quest objectives; War's Quest dungeons are Sieges, which play as ordinary floors; drops are by rarity.
+- No check, assertion or refusal was found for War in the population, brief, roster or surge code.
+
+### The simulation
+
+`BUILT_CATACLYSMS` gains War, so the model's real default draws it at tiers 1 and 2 as the game does. The root
+`conftest.py` still holds every test not marked `real_built_list` at the list of 2026-11-26, Demonic and Death, so
+those tests do not move. `policies.py` stated Siege shares measured on that list (94.89 / 0.00 / 5.11 / 0.00); it now
+says they were measured on that list, that War counts as built again from 2026-12-03, and that the real default's
+shares have not been measured since. By the coordinating session's ruling, `experiments.py` was not run for this.
+
+THE TEST HOLD NOW INSTALLS BEFORE COLLECTION, in `pytest_configure`, rather than as a function-scoped fixture: a
+module-scoped fixture is made before the function-scoped fixtures of its first test, so once War was built such
+fixtures met the real list, and two tests compare this process with worker processes, which never had the hold. Five
+tests failed on the first whole run of this change: in `sim/tests/test_the_siege_prose_in_policies_is_true.py`,
+`test_the_shares_and_the_rate_are_what_a_campaign_produces` and
+`test_it_is_within_a_day_of_a_fresh_measurement[Bulwark]`;
+in `sim/tests/test_analysis_scripts.py`, `test_the_arrival_rate_is_the_engines_own_arithmetic`,
+`test_the_fan_out_measures_what_this_process_measures` and `test_the_fan_out_here_measures_what_this_process_measures`.
+The last two are marked `real_built_list`, so this process and its workers both meet the real list.
+
+### The judgements
+
+- **The order of the list carries no meaning.** `UCataclysmRoster::OrderFor` and `engine.cataclysm_order_for` ask only
+  whether a Cataclysm is in it, so Demonic, Death, War draws exactly as any other order of the three would.
+- **The C++ test's override check now uses a list without War**, since with War built a list holding War would show
+  nothing: inside an override naming Demonic alone War is not built, and once every override is gone it is again.
+
+### Not covered
+
+- **The Blueprints were not searched for the built list.** Only C++ and Python were.
+- Whether the cooked `DT_EnemyModifiers` and `DT_DungeonModifiers` assets hold the three War rows was not checked; the
+  CSVs do.
+- About 60 Unreal tests (`Cataclysm.SaveLoad.` and `Cataclysm.EmpireRunTier.` among them) begin runs from a seed taken
+  from the clock with no override, and can now meet War at tiers 1 and 2. They were not read one by one; the whole
+  Unreal run is what shows whether any assumed it could not.
+
+---
+
+## 2026-12-03 — Skill-specific enchantments exist: a design pool of 1,096 for the Demonic, War and Death weapon skills, rolled on weapons and rings and favouring the skills of the weapons held
+
+**Affects:** `docs/Skill_Enchantments.md` (new: the pool); `docs/Cataclysm_GDD_v2.md`, section "How Enchantments Roll"
+(its opening sentence); `docs/README.md` (the new document listed); this file. No game code, no file in `game/Data/`
+and not the design workbook: a row enters those only when it is built.
+
+### THE OWNER'S WORDS
+
+- Issue #2881, 2026-11-24: "Add a backlog item to create skill specific enchantments once all of the skills have been
+  made."
+- Issue #2882, 2026-11-24: "another that limits skill specific enchantments to ones matching the damage types on the
+  weapon. So if a demonic whip drops, it will only roll skill enchantments for demonic whip skills. This isn't going to
+  block other enchantments, but they should be weighted more on weapons and fit those rules. Otherwise, players would
+  never get enchantments for their own skills and they'd rage."
+- 2026-12-03, the request: "go through all of the current skills and proposes skill specific enchantments for the ones
+  we have built. They should be interesting effects that change the behavior of the skill. For instance something like
+  your ballistas fire x-y additional projectiles in a fan or x ability ricochets or creates fissures or chains or is
+  homing or explodes at the end or whatever. We're looking for fun effects that players will want to chase. Don't have
+  it implement anything, just propose 5-10 new enchantments per skill for demonic/war/death."
+- 2026-12-03, on the first draft: "i'd prefer if it just changed the overly similar ones and made them more... unique
+  based on whatever skill is being used." And: "Ok so one really good one is shield bash basically turning into shield
+  throw. Everyone loves shield throw builds and that is a great way to change the way the skill works."
+- 2026-12-03, adopting it: "Alright, if you think the proposed skill enchantments are good enough for players to create
+  unique and interesting builds then I'd say go ahead and add them to the enchantment docs and write a few stories for
+  them. Maybe a story for each damage type or break it down further to weapon + damage type. These don't need to be
+  done immediately or anything, we've got plenty to do already"
+
+- 2026-12-03, on which items roll them: "skill specific enchantments on weapons and rings. That should provide enough
+  slots for a real build."
+- 2026-12-03, on a ring: the owner chose an option labelled "Your equipped weapon (Recommended)", whose text (written by
+  the coordinating session) read: "A ring that drops rolls enchantments for the skills of the weapon type and damage
+  type you are holding when it drops. Rings then feed the build you are playing." Then, on two weapons: "both weapons
+  count". On none: "no weapon held means no skill bias".
+- 2026-12-03, on the generic pool: "rings and weapons should still be able to roll the more generic enchantments, they
+  should just have a higher chance to roll enchantments based on your available skills"
+- 2026-12-03, on letting Bull Rush be used while stunned (row WAR-FST-M-4 of the draft): "And no to bull rush being
+  usable while stunned I think? unless there's enough reason to let it"
+- 2026-12-03, on how an enchantment lays an ailment: "a lot of those skill enchantments say something about dots but
+  the wording needs to fall in line with the way the game is right now. So anything that says something like "applies
+  bleed" should be "has 100% bleed chance". This way the players own bleed chance counts towards it as well and it
+  scales appropriately with the magnitude and such"
+- 2026-12-03, answering the three questions of #3098 (minions, auras, a ring and a skill not held): "Minions should
+  have their own ailment stats and affixes probably? aura enchantment favored by a weapon of it's damage type. A ring
+  can, but it should be a lower than normal chance. To inspire the player making a new build"
+
+The quotations of 2026-12-03 reached this branch relayed verbatim by the coordinating session; the two of 2026-11-24
+are copied from the issues.
+
+### WHAT WAS DECIDED
+
+1. **Skill-specific enchantments exist.** The design document's section "How Enchantments Roll" opened "Enchantments
+   are tag-based rather than skill-specific, ensuring the loot pool remains manageable while still feeling relevant to
+   builds." It now says most enchantments are tag-based, that skill-specific ones also exist, how they roll, and where
+   their pool is.
+2. **They roll on weapons and rings, and on nothing else.** Both keep the generic enchantments; on both, the
+   skill-specific ones they favour get a higher chance. A weapon favours the skills of its own weapon type and of the
+   damage types it carries (#2882). A ring favours the skills of each weapon held when it drops, by that weapon's type
+   and damage type, and with no weapon held it favours none. An aura's rows are favoured by a weapon of the aura's
+   damage type. A ring can also roll a skill-specific enchantment for a skill the player does not hold, at a lower than
+   normal chance, "To inspire the player making a new build".
+3. **Bull Rush keeps the stun rule of issue #1627.** The draft row that let it be used while stunned was declined and
+   replaced by a different Bull Rush proposal, WAR-FST-M-4 in the pool, written by the same rules as the other
+   rewrites. The one other row that let a skill be used while stunned, Ashwalk's DEM-DAG-M-6, was replaced the same
+   way. **That second replacement is the coordinating session's judgement applying the owner's ruling, not an owner
+   ruling**: "nothing makes Ashwalk a stronger case".
+4. **The pool in `docs/Skill_Enchantments.md` is design, not a list of what ships.** The coordinating session's ruling
+   on the owner's adoption: "good enough to record as the design pool, built in slices and pruned by play. Not every row
+   will ship." Its stories are GitHub issues, one per weapon type and damage type plus one for the groundwork they all
+   need: #3098 is the groundwork and #3099 to #3134 are the 36 stories, listed at the end of the pool.
+5. **An enchantment that lays an ailment gives a chance to lay it**, as the owner ruled: "has 100% bleed chance", not
+   "applies bleed". 87 rows were reworded: 77 that lay an ailment dealing damage (bleed, burn, poison, Necrosis) and 10
+   that lay one dealing none (Cripple, Weaken, Shred, stun) with no figure of their own, since the code states those as
+   chances too. Three rows that stated "double" or "triple strength" became +200% or +300% chance, because above 100%
+   the rest of the chance becomes magnitude. 49 rows that lay the ailment from ground, with no blow, or by a minion's or
+   enemy's blow were marked as needing work for it, and nine of them moved from EXISTS to PARTIAL: the pool is now 84
+   EXISTS, 747 PARTIAL and 265 NEW. The reading of the code and every count are in the pool's "Read this first", item 4.
+6. **Minions have their own ailment chance: the owner's direction, not a final ruling**, since the owner wrote
+   "probably". In the 4 rows where a minion lays the ailment, the row's chance adds to the minion's own and not to the
+   player's, as the design document's minion rule ("Everything else is blocked unless a modifier says "minion"") and
+   issue #899 already have it. No minion ailment-chance stat exists today (no `minion_*` stat in `game/Source` or
+   `game/Data` names an ailment); the nearest thing is the `apply_status` action on the `minion_hit` event that the
+   Necromancer passives Cold Hands and Grave Cold use. Designing those stats and their affixes is a separate item of
+   #3098.
+
+### HOW THE POOL WAS MADE
+
+- **One row reaches one skill without engine work**, read from the code at `f0bc369d3`: an effect row applies when the
+  skill holds every tag in its RequiredTags, and each named skill's weapon, element and slot tags together are unique.
+  What a row can change is limited to stats and event actions the skill's code reads; a skill's ShapeParams are copied
+  once and no enchantment reaches them. That limit is why most rows are PARTIAL, and why the pool recommends one
+  general step that lets a scoped enchantment add to a shape parameter before PARTIAL rows are built one by one.
+- **The genre was researched first** (Path of Exile, Last Epoch, Diablo IV, Torchlight Infinite, Grim Dawn); the
+  sources are the pool's research table. The research settled the families players chase and how a shipped game prices
+  a behaviour change (a "less" multiplier, a penalty on the added part, a chance, a cooldown, a capability given up).
+- **The overly similar rows were rewritten, as the owner asked.** A script flagged 346 of the 1,096 rows; each was
+  judged by asking whether, with the skill's name swapped, it would read as well on most other skills; 231 were
+  rewritten from what their own skill does, preferring a change in how the skill is delivered, and none was deleted.
+  Measured with the coordinating session's two scripts: rows with the same sentence as another skill's apart from name
+  and numbers went from 21 to 0, and rows 85% or more similar to another skill's from 141 to 0. **After the ailment
+  rewording, three pairs (five rows) are 85% or more similar again** (WAR-AXE-H-6 and WAR-FST-S-6, WAR-GAX-H-4 and
+  WAR-2HXB-U-3, DTH-FST-P-5 and WAR-GAX-P-1): each pair now shares the phrase the owner asked for, and their effects
+  did not change. They were 0.82, 0.57 and 0.79 before.
+
+### JUDGEMENTS OF THIS CHANGE
+
+- **Every figure in the pool is a judgement**: the ranges in the sentences and the weights 1 to 4. The research settles
+  the shape of the effects and the pricing method, not the numbers, which are tuned against play.
+- **751 rows give `Original` as their source**: each is a judgement specific to this game, not a pattern taken from a
+  shipped game.
+- **The status and size of every row are a reading of the code at `f0bc369d3`, not a build.** An EXISTS row still needs
+  a test when built: several combine an action and an event that no shipped row combines.
+- **The similarity test was applied by judgement**; only the flagging and the two counts above are measured.
+- **The new wording of the design document's sentence** is this change's, not the owner's; the quotations in it are
+  the owner's.
+- **The replacement Bull Rush row** (WAR-FST-M-4: charge to a minion or ally and lend it the immunity) is a judgement,
+  `Original` in its source column. So is **the replacement Ashwalk row** (DEM-DAG-M-6: carry the enemies beside you
+  along with the blink).
+- **Which rows lay an ailment, and by which route**, was read row by row from each sentence. 197 rows name a
+  damage-over-time ailment. 78 were reworded (77 lay one; the 78th, DEM-ALL-A-6, names burning and lays Cripple). Of the
+  119 left, 2 keep a damage figure of their own, 2 already said "chance", and 115 only read, count, spread or consume
+  an ailment, or use the word as a skill's name or as description. The route each reworded row takes (the skill's
+  blow, ground, no blow, a minion's or an enemy's blow) is a reading of its sentence against the code at `5679a835b`,
+  not a build.
+- **A row's own duration for a damage-over-time ailment was dropped**, and 18 rows that state their own strength or
+  duration for an ailment dealing no damage were kept as they were, because a chance cannot state either.
+
+### NOT RULED, SETTLED WHEN THE ROLL IS BUILT
+
+- How much higher the favoured chance is, and how much lower a ring's chance for a skill not held is. Two numbers
+  under the owner's delegation, set when the roll is built (#2882) and tuned in play.
+- Whether a ring favours aura rows: the owner's answer named a weapon. A suggestion, the coordinating session's
+  judgement and not a ruling: a ring favours the auras of the held weapons' damage types, by the same reasoning as the
+  ring rule.
+- The minion ailment stats and their affixes: what they are, and how a player raises them (#3098).
+
+### NOT COVERED BY A TEST
+
+The pool is design text and no test reads it. Nothing yet checks that each skill's weapon, element and slot tags stay
+unique; the groundwork story, #3098, adds that test with the first skill-specific row.
+
+---
+
 ## 2026-12-03 — The skills page lists the pool in columns by slot, and its Basic column chooses which held weapon gives the basic attack
 
 **Affects:** `UCataclysmWeaponSlotsComponent` (the new `BasicAttackWeaponFrom`, `GetBasicAttackWeaponType`,

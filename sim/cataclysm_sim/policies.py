@@ -179,12 +179,17 @@ def siege_daily_damage(sim, d, city) -> float:
     ordinary one.
     EARLIER ON 2026-11-26 THIS SAID 181,681 Sieges at 50 / 45 / 4 / 0 and
     18.17 a campaign, over 1,939,224 dungeons, while War was one of the built
-    Cataclysms. NO QUEST DUNGEON CARRIES A SIEGE NOW: War is the only Cataclysm
-    whose Quest dungeons are Sieges, and a tier 1 campaign faces Demonic or
-    Death since the owner took War off the list ("it put me in the war
-    cataclysm, which as far as i'm aware is not built yet"). The shares before
-    rounding are 94.89 / 0.00 / 5.11 / 0.00; seeds 0 to 319, which the test
-    reads, give 94.63 / 0.00 / 5.37 / 0.00.
+    Cataclysms. NO QUEST DUNGEON CARRIED A SIEGE ON THAT LIST: War is the only
+    Cataclysm whose Quest dungeons are Sieges, and on the built list of
+    2026-11-26, Demonic and Death, a tier 1 campaign faces one of those two
+    (the owner took War off the list: "it put me in the war cataclysm, which
+    as far as i'm aware is not built yet"). The shares before rounding are
+    94.89 / 0.00 / 5.11 / 0.00; seeds 0 to 319, which the test reads, give
+    94.63 / 0.00 / 5.37 / 0.00. These were measured on that list, which the
+    tests still hold (the root `conftest.py`). WAR COUNTS AS BUILT AGAIN FROM
+    2026-12-03, so the model's real default faces War below tier 4 once more
+    and its Quest Sieges with it; the real default's shares have not been
+    measured since.
     BEFORE THAT, UNTIL 2026-11-26, THIS SAID 107,735 Sieges at 67 / 29 / 5 / 0 and 10.77 a
     campaign, measured on 2026-11-25 over 1,343,372 dungeons. THE QUEST SHARE
     AND THE RATE ROSE with the project owner's ruling of 2026-11-26 that a
