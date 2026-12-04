@@ -25,7 +25,9 @@ jobs:
   sim:
     name: Simulation checks
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    # 45 since 2026-12-03: runs that day took 18 to 30 minutes, and one was
+    # stopped at the old 30-minute cap mid-run with no test failing (#3135).
+    timeout-minutes: 45
     # The `secrets` context cannot be read from an `if:` condition, so the
     # token is lifted into the environment here and the optional steps below
     # test `env.DUNGEONSIM_TOKEN` instead.
