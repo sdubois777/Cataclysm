@@ -31,14 +31,13 @@ class CATACLYSM_API UCataclysmCharacterSelectWidget : public UUserWidget
 	GENERATED_BODY()
 
 public:
-	static constexpr const TCHAR* SandboxMap = TEXT("/Game/Maps/L_Sandbox");
 	static constexpr const TCHAR* DungeonMap = TEXT("/Game/Maps/L_Dungeon");
 
 	/**
 	 * The capital's level, the empire map's home, where Start and every Continue not saved inside a dungeon go since
-	 * issue #2733 slice 2; its game mode is `ACataclysmCapitalGameMode`. `SandboxMap` is no longer opened from here:
-	 * `L_Sandbox` stays as a test level, reached only by opening it in the editor (ruled by the coordinating session,
-	 * 2026-11-17).
+	 * issue #2733 slice 2; its game mode is `ACataclysmCapitalGameMode`. `L_Sandbox` is no longer opened from here: it
+	 * stays as a test level, reached only by opening it in the editor (ruled by the coordinating session, 2026-11-17),
+	 * and is not cooked into the packaged game (the owner, 2026-12-03), so no game code names its path.
 	 */
 	static constexpr const TCHAR* CapitalMap = TEXT("/Game/Maps/L_Capital");
 
