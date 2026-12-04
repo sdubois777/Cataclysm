@@ -381,3 +381,8 @@ Positive_Reaper_s_Embrace_10_Piece_Bonus_For_each_stac,"Reaper's Embrace (10-Pie
 Positive_Your_auras_reserve_15_30_reduced_mana,Your auras reserve 15%-30% reduced mana,Generic,2.0,"Slot.Aura, Stat.Resource.Mana",False,,0
 Positive_Each_aura_you_hold_reserves_5_15_less_mana,Each aura you hold reserves 5-15 less mana,Generic,2.0,"Slot.Aura, Stat.Resource.Mana",False,,0
 Positive_Your_gadgets_reserve_15_30_reduced_Fervour,Your gadgets reserve 15%-30% reduced Fervour,Generic,2.0,Type.Gadget,False,,0
+Positive_Each_kill_with_Skull_Splitter_has_a_25_50_chan,Each kill with Skull Splitter has a 25%-50% chance to reset its cooldown,Generic,2.0,"Item.Weapon.Axe, Element.War, Slot.Ultimate, Trigger.OnKill",False,,0
+Positive_Killing_an_enemy_with_Flashpoint_s_burst_resets,Killing an enemy with Flashpoint's burst resets Flashpoint's cooldown,Generic,2.0,"Item.Weapon.Sword, Element.Demonic, Slot.Movement, Trigger.OnKill",False,,0
+Positive_Your_Snare_Line_seizes_every_enemy_within_4_mete,"Your Snare Line seizes every enemy within 4 meters, all 360 degrees round it, and drags them all to the trap",Generic,1.0,"Item.Weapon.Whip, Element.War, Slot.Special",False,,0
+Positive_Quench_cuts_twice_a_second_cut_follows_at_once,Quench cuts twice: a second cut follows at once for 60% of the damage,Generic,2.0,"Item.Weapon.Sword, Element.Demonic, Slot.Heavy",False,,0
+Positive_When_your_Lunge_kills_you_move_beside_the_stron,"When your Lunge kills, you move beside the strongest enemy within 10 meters (the enemy Deathmark marked, if you have Deathmark) and strike it for 100% of weapon damage",Generic,1.0,"Item.Weapon.Sword, Element.War, Slot.Movement, Trigger.OnKill",False,,0
