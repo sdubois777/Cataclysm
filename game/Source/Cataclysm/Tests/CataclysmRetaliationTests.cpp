@@ -1823,4 +1823,240 @@ CATACLYSM_RETALIATION_TEST(FCataclysmRetaliationWitheredTouchTest,
 	return true;
 }
 
+// BLOOD FOR BLOOD AND SPREADING THORNS RETURN A BLOW AS RETALIATION DOES. Ruled 2026-12-03:
+// - A: Blood for Blood's blow carries the four marks retaliation's payment carries: never retaliated against, never a
+//   critical strike, no weapon sub-type, never a leech;
+// - A': Spreading Thorns' burst carries the same four;
+// - B: Blood for Blood sends nothing back for a blow that cannot be retaliated against, so "50% of all damage you take"
+//   excludes such a blow, as retaliation itself does.
+// Written beside the retaliation tests to borrow their combatant and the helpers above. Before these four no test drove
+// either keystone's blow at all.
+namespace CataclysmBloodForBloodTest
+{
+	using CataclysmRetaliationTest::FRetaliator;
+	using CataclysmRetaliationUnmitigatedTest::UnmitigatedHoldFlats;
+
+	/** Blood for Blood's share, as the keystone's row gives it: 50% of what got through. */
+	constexpr float ReflectPercent = 50.0f;
+
+	/** Gives `Who` Blood for Blood's 50% as its whole stat line. No class resource is held, so nothing is added. */
+	void HoldBloodForBlood(const FRetaliator& Who)
+	{
+		UnmitigatedHoldFlats(Who, {{FName(UCataclysmAbilitySystemComponent::BloodForBloodReflectPercentStat),
+									ReflectPercent}});
+	}
+
+	/** What `Hitter`'s ordinary blow on `Struck` takes from the health of each, in that order. */
+	TPair<float, float> LostToABlow(const FRetaliator& Hitter, const FRetaliator& Struck,
+									const FCataclysmHitDelivery& Delivery = FCataclysmHitDelivery())
+	{
+		const float HitterBefore = Hitter.Vitals->GetHealth();
+		const float StruckBefore = Struck.Vitals->GetHealth();
+		UCataclysmSkillEffects::ApplyHit(Hitter.Actor.Get(), Struck.Actor.Get(), /*DamagePercent=*/100.0f,
+										 FGameplayTagContainer(), Delivery);
+		return TPair<float, float>(HitterBefore - Hitter.Vitals->GetHealth(),
+								   StruckBefore - Struck.Vitals->GetHealth());
+	}
+}
+
+CATACLYSM_RETALIATION_TEST(FCataclysmBloodForBloodCannotCritTest,
+	"Cataclysm.Retaliation.BloodForBloodsBlowCannotCriticallyStrike")
+{
+	using namespace CataclysmBloodForBloodTest;
+	using CataclysmRetaliationUnmitigatedTest::FUnmitigatedPinned;
+
+	const FUnmitigatedPinned NeverBlocks(TEXT("Cataclysm.BlockRoll"), 100.0f);
+
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a world to fight in"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+
+	// THE CRITICAL STRIKE ROLL IS PINNED AT 0 AFTER THE WORLD IS MADE, since making it pins the roll at 100: every
+	// blow that may critically strike does. The wearer holds a chance of 100 and a multiplier of 300; the attacker
+	// holds no chance, so its own blow is an ordinary one.
+	const FUnmitigatedPinned AlwaysCritical(TEXT("Cataclysm.CritRoll"), 0.0f);
+
+	FRetaliator Wearer(World, FVector(0.0f, 0.0f, 0.0f));
+	FRetaliator Attacker(World, FVector(300.0f, 0.0f, 0.0f));
+	Wearer.Combat->SetCritChance(100.0f);
+	Wearer.Combat->SetCritMultiplier(300.0f);
+	Wearer.Combat->SetAttackDamage(100.0f);
+	Attacker.Combat->SetCritChance(0.0f);
+	Attacker.Combat->SetAttackDamage(500.0f);
+	HoldBloodForBlood(Wearer);
+
+	// THE CONTROL, READ FIRST: the wearer's own blow critically strikes for three times its 100.
+	const TPair<float, float> Control = LostToABlow(Wearer, Attacker);
+	if (!TestTrue(TEXT("control: the wearer's ordinary blow critically strikes"),
+				  Attacker.AbilitySystem->GetLastResolvedHit().bWasCritical)
+		|| !TestEqual(TEXT("control: for three times its 100"), Control.Value, 300.0f, 0.05f))
+	{
+		return false;
+	}
+
+	// AND THE BLOW BLOOD FOR BLOOD SENDS BACK DOES NOT: half of what got through, and no more.
+	const TPair<float, float> Lost = LostToABlow(Attacker, Wearer);
+	if (!TestTrue(FString::Printf(TEXT("set-up: the attacker's blow got through (%.2f)"), Lost.Value), Lost.Value > 0.0f))
+	{
+		return false;
+	}
+	TestFalse(TEXT("Blood for Blood's blow does not critically strike"),
+			  Attacker.AbilitySystem->GetLastResolvedHit().bWasCritical);
+	TestEqual(TEXT("it takes half of what got through, and not three times that"),
+			  Lost.Key, Lost.Value * ReflectPercent / 100.0f, 0.05f);
+
+	return true;
+}
+
+CATACLYSM_RETALIATION_TEST(FCataclysmBloodForBloodProvokesNoRetaliationTest,
+	"Cataclysm.Retaliation.BloodForBloodsBlowProvokesNoRetaliation")
+{
+	using namespace CataclysmBloodForBloodTest;
+
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a world to fight in"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+
+	// THE ATTACKER RETALIATES, 20% OF EVERY BLOW IT TAKES. The wearer holds Blood for Blood and no retaliation.
+	FRetaliator Wearer(World, FVector(0.0f, 0.0f, 0.0f));
+	FRetaliator Attacker(World, FVector(300.0f, 0.0f, 0.0f));
+	Wearer.Combat->SetAttackDamage(100.0f);
+	Attacker.Combat->SetAttackDamage(500.0f);
+	Attacker.Combat->SetRetaliation(20.0f);
+	HoldBloodForBlood(Wearer);
+
+	// THE CONTROL, READ FIRST: the attacker's retaliation answers the wearer's ordinary blow of 100 with 20.
+	const TPair<float, float> Control = LostToABlow(Wearer, Attacker);
+	if (!TestEqual(TEXT("control: the attacker retaliates for 20% of the wearer's 100"), Control.Key, 20.0f, 0.05f))
+	{
+		return false;
+	}
+
+	// AND IT DOES NOT ANSWER BLOOD FOR BLOOD'S BLOW: the wearer resolves one blow, the attacker's, and loses what it
+	// did; the attacker loses half of that.
+	const uint32 StampBefore = Wearer.AbilitySystem->GetResolvedHitStamp();
+	const TPair<float, float> Lost = LostToABlow(Attacker, Wearer);
+	if (!TestTrue(FString::Printf(TEXT("set-up: the attacker's blow got through (%.2f)"), Lost.Value), Lost.Value > 0.0f))
+	{
+		return false;
+	}
+	TestEqual(TEXT("the wearer resolves one blow, the attacker's, and no retaliation for its own"),
+			  static_cast<int32>(Wearer.AbilitySystem->GetResolvedHitStamp() - StampBefore), 1);
+	TestEqual(TEXT("the attacker takes Blood for Blood's half of the wearer's loss"),
+			  Lost.Key, Lost.Value * ReflectPercent / 100.0f, 0.05f);
+
+	return true;
+}
+
+CATACLYSM_RETALIATION_TEST(FCataclysmBloodForBloodRefusesAMarkedBlowTest,
+	"Cataclysm.Retaliation.BloodForBloodDoesNotReflectABlowThatCannotBeRetaliatedAgainst")
+{
+	using namespace CataclysmBloodForBloodTest;
+
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a world to fight in"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+
+	FRetaliator Wearer(World, FVector(0.0f, 0.0f, 0.0f));
+	FRetaliator Attacker(World, FVector(300.0f, 0.0f, 0.0f));
+	Attacker.Combat->SetAttackDamage(500.0f);
+	HoldBloodForBlood(Wearer);
+
+	// THE CONTROL, READ FIRST: an ordinary blow is answered with half of what got through.
+	const TPair<float, float> Control = LostToABlow(Attacker, Wearer);
+	if (!TestTrue(FString::Printf(TEXT("control: the ordinary blow got through (%.2f)"), Control.Value),
+				  Control.Value > 0.0f)
+		|| !TestEqual(TEXT("control: and Blood for Blood sends half of it back"),
+					  Control.Key, Control.Value * ReflectPercent / 100.0f, 0.05f))
+	{
+		return false;
+	}
+
+	// AND A BLOW MARKED AS ONE THAT CANNOT BE RETALIATED AGAINST IS NOT ANSWERED AT ALL.
+	FCataclysmHitDelivery Marked;
+	Marked.bCannotBeRetaliatedAgainst = true;
+	const TPair<float, float> Lost = LostToABlow(Attacker, Wearer, Marked);
+	if (!TestTrue(FString::Printf(TEXT("set-up: the marked blow got through (%.2f)"), Lost.Value), Lost.Value > 0.0f))
+	{
+		return false;
+	}
+	TestEqual(TEXT("Blood for Blood sends nothing back for it"), Lost.Key, 0.0f, 0.001f);
+
+	return true;
+}
+
+CATACLYSM_RETALIATION_TEST(FCataclysmSpreadingThornsCannotCritTest,
+	"Cataclysm.Retaliation.SpreadingThornsBurstCannotCriticallyStrike")
+{
+	using namespace CataclysmBloodForBloodTest;
+	using CataclysmRetaliationUnmitigatedTest::FUnmitigatedPinned;
+
+	const FUnmitigatedPinned NeverBlocks(TEXT("Cataclysm.BlockRoll"), 100.0f);
+
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a world to fight in"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+
+	// PINNED AFTER THE WORLD IS MADE, as in the Blood for Blood test above.
+	const FUnmitigatedPinned AlwaysCritical(TEXT("Cataclysm.CritRoll"), 0.0f);
+
+	// THE WEARER AT THE ORIGIN WITH A 5 M RETALIATION AURA; THE SLAIN ENEMY 2 M AWAY, INSIDE IT; A BYSTANDER 1 M FROM
+	// THE SLAIN, INSIDE THE BURST'S 4 M. The wearer holds a chance of 100 and a multiplier of 300.
+	constexpr float M = CataclysmRetaliationTest::RetaliationMetre;
+	FRetaliator Wearer(World, FVector(0.0f, 0.0f, 0.0f));
+	FRetaliator Slain(World, FVector(2 * M, 0.0f, 0.0f));
+	FRetaliator Bystander(World, FVector(2 * M, 1 * M, 0.0f));
+	Wearer.Combat->SetCritChance(100.0f);
+	Wearer.Combat->SetCritMultiplier(300.0f);
+	Wearer.Combat->SetAttackDamage(100.0f);
+	Wearer.Combat->SetRetaliationRadiusMetres(5.0f);
+
+	// SPREADING THORNS' ROW AS game/Data/PassiveEffects.csv WRITES IT: on a kill, 100% of the last retaliation
+	// payment to every enemy within 4 m of the slain.
+	FCataclysmPoolAction Thorns;
+	Thorns.Event = FName(TEXT("kill"));
+	Thorns.Pool = FName(UCataclysmAbilitySystemComponent::RetaliationBurstOnKillAction);
+	Thorns.Percent = 100.0f;
+	Thorns.EventValue = 4.0f;
+	Thorns.bRetaliationBurstOnKill = true;
+	Thorns.TriggerKey = FName(TEXT("A_row:retaliation_burst_on_kill:kill"));
+	Wearer.AbilitySystem->SetPoolActions({Thorns});
+
+	// THE CONTROL, READ FIRST: the wearer's own blow on the bystander critically strikes for three times its 100.
+	const TPair<float, float> Control = LostToABlow(Wearer, Bystander);
+	if (!TestTrue(TEXT("control: the wearer's ordinary blow critically strikes"),
+				  Bystander.AbilitySystem->GetLastResolvedHit().bWasCritical)
+		|| !TestEqual(TEXT("control: for three times its 100"), Control.Value, 300.0f, 0.05f))
+	{
+		return false;
+	}
+
+	// A RETALIATION PAYMENT OF 100 IS NOTED, AND THE SLAIN DIES INSIDE THE AURA.
+	Wearer.AbilitySystem->ActOnEvent(FName(TEXT("retaliation_dealt")), nullptr, 100.0f, /*bLanded=*/true,
+									 Slain.Actor.Get());
+	const float Before = Bystander.Vitals->GetHealth();
+	Wearer.AbilitySystem->ActOnEvent(FName(TEXT("kill")), nullptr, 0.0f, /*bLanded=*/true, Slain.Actor.Get());
+	const float Taken = Before - Bystander.Vitals->GetHealth();
+	if (!TestTrue(FString::Printf(TEXT("set-up: the burst struck the bystander (%.2f)"), Taken), Taken > 0.0f))
+	{
+		return false;
+	}
+	TestFalse(TEXT("the burst does not critically strike"), Bystander.AbilitySystem->GetLastResolvedHit().bWasCritical);
+	TestEqual(TEXT("it takes the 100 of the last payment, and not three times that"), Taken, 100.0f, 0.05f);
+
+	return true;
+}
+
 #endif // WITH_AUTOMATION_TESTS

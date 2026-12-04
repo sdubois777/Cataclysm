@@ -2,6 +2,75 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-04 — Blood for Blood's blow and Spreading Thorns' burst are returned blows, and Blood for Blood never answers a blow that cannot be retaliated against
+
+**Affects:** `game/Source/Cataclysm/AbilitySystem/CataclysmAbilitySystemComponent.cpp` (`ReflectBloodForBlood`, and the
+Spreading Thorns burst in `ActOnEvent`); `game/Source/Cataclysm/AbilitySystem/CataclysmVitalAttributeSet.cpp` (the
+call that sends Blood for Blood's share); `game/Source/Cataclysm/Tests/CataclysmRetaliationTests.cpp` (four new tests);
+this file.
+
+### What was wrong
+
+Blood for Blood (`Bulwark_keystone_tw_final`, "50% of all damage you take is reflected back to the attacker") sent its
+share through `ApplyDirectDamage` marked only as retaliation, unmitigated and unevadable. Spreading Thorns' burst
+(`Bulwark_basic_tw_t3_002`, "Enemies killed within the aura explode, dealing 100% of your retaliation damage") was
+marked only as retaliation. So both blows could critically strike with the wearer's own chance, carried the wearer's
+weapon sub-type, could leech, and could be retaliated against. Retaliation's payment and a reflected block carry four
+marks that stop each of those (`UCataclysmRetaliation`'s header lists them; the critical strike rule is Path of
+Exile's for reflected damage, recorded there). And Blood for Blood answered a blow that carries the "cannot be
+retaliated against" mark, which retaliation itself never answers.
+
+No test drove either blow before this entry.
+
+### Ruled by the coordinating session, 2026-12-03
+
+- **A:** Blood for Blood's blow carries `bCannotBeRetaliatedAgainst`, `bCannotCriticallyStrike`,
+  `bCarriesNoWeaponSubType` and `bCannotLeech`, as retaliation's payment does.
+- **A':** Spreading Thorns' burst carries the same four.
+- **B:** Blood for Blood sends nothing back for a blow that carries the no-retaliation mark.
+
+**So "50% of all damage you take" now excludes blows that cannot be retaliated against.** The mark is set in 22
+places across 16 files (counted 2026-12-04 with `grep -rn "bCannotBeRetaliatedAgainst = true"`, tests excluded):
+- returned blows: retaliation's payments and pulse, a reflected block, Fortress's reflection, War Fervour's block share,
+  and after this change Blood for Blood's blow and Spreading Thorns' burst;
+- shares of another character's blow: the share of an ally's blow a wearer takes (`UCataclysmAllyDamageShare`), a
+  share placed on allies (`UCataclysmAreaShareOnAllies`), a minion's part of its summoner's hit
+  (`CataclysmNecromancerArmy.cpp`) and a hit a minion takes in its summoner's place (`CataclysmVitalAttributeSet.cpp`);
+- blasts and drains: a minion's or thrall's death blast, the overkill explosion, a wound burst, a contagion blast and
+  Siphon's drain;
+- a skill's cost to its own user and Echo Chamber's hit on its caster, which are the wearer's own blows and were never
+  answered;
+- **every floor rule's and floor hazard's blow** (`UCataclysmDungeonModifierEffects::ARulesBlow`). Most come from a
+  hazard source with no health, which a reflection could not hurt; the Holy Repercussions burst is dealt by a creature.
+
+Of these, a wearer can take the share of an ally's blow and a floor rule's blow from someone else, and Blood for Blood
+no longer answers either.
+
+A tick that does not carry the mark is still answered, as before.
+
+No new genre research: these are the marks this game already gives every returned blow, and the rulings apply them to
+two more.
+
+### Evidence
+
+Measured on 2026-12-04 (UTC), on this desktop, at `6b7ed8c68`.
+
+- **Unreal:** the build compiled 57 files. The narrow run, `Cataclysm.Retaliation.`, printed
+  `15 tests performed, 15 succeeded, 0 failed` and `0 written and deleted, 0 left behind`. The whole run printed
+  `6462 tests performed, 6462 succeeded, 0 failed. 67 skipped part of what they check` and `938 written and deleted, 0
+  left behind`, as registered.
+- **Four guard proofs** (`prove_cpp_guard`, prefix `Cataclysm.Retaliation.`), each failing only its own test, 15
+  performed, and 15 of 15 again once restored. All four PROVED:
+  - Blood for Blood's `bCannotCriticallyStrike` set false: `BloodForBloodsBlowCannotCriticallyStrike` failed.
+  - Blood for Blood's `bCannotBeRetaliatedAgainst` set false: `BloodForBloodsBlowProvokesNoRetaliation` failed.
+  - The new check at the Blood for Blood call made to always pass: `BloodForBloodDoesNotReflectABlowThatCannotBeRetaliatedAgainst`
+    failed.
+  - Spreading Thorns' `bCannotCriticallyStrike` set false: `SpreadingThornsBurstCannotCriticallyStrike` failed.
+- **Python:** `10742 passed, 10 skipped`; JUnit 10752 tests, 0 failures, 0 errors.
+- No test covers the weapon sub-type or leech marks on either blow.
+
+---
+
 ## 2026-12-03 — Pressing a centre capstone's option in the empire tree asks at once whether to buy its point
 
 **Affects:** `game/Source/Cataclysm/Interface/CataclysmEmpireTreeWidget.cpp` (`PressListEntry`) and `.h` (two
