@@ -3,6 +3,7 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "Empire/CataclysmDungeonKind.h"
 #include "Items/CataclysmItem.h"
 #include "CataclysmDropRoll.generated.h"
 
@@ -408,6 +409,34 @@ public:
 	 */
 	UFUNCTION(BlueprintPure, Category = "Cataclysm|Drop")
 	static ECataclysmRarity CataclysmBossPieceRarity(int32 DifficultyTier);
+
+	/**
+	 * The difficulty tier whose rarity chances a gear or gem drop rolls at, on a floor of this sub-type: THE NEXT TIER
+	 * UP ON A COW LEVEL, and the tier itself on every other. At the last tier there is no next, so a Cow Level rolls the
+	 * last tier's own, the clamp `CataclysmBossPieceRarity` uses. The tier is clamped to 1 to `DifficultyTiers` first.
+	 *
+	 * THE RARITY ONLY. Everything else a drop reads the tier for -- its affix tier cap, `TierAtDrop`, materials, upgrade
+	 * stones, gold, how many gems -- stays on the difficulty tier; `RollItem` takes this as a separate argument for that
+	 * reason. The project owner's ruling of 2026-12-04, verbatim: "cow levels should drop gear from a rarity or two
+	 * higher than what your current tier drops. Maybe give them the drop rates from the next tier up", and for gems,
+	 * "Gems too". See `docs/DECISIONS.md`.
+	 */
+	static int32 RarityTierFor(int32 DifficultyTier, ECataclysmDungeonSubType SubType);
+
+	/**
+	 * How many times a kill's rolled gear count is taken on a Cow Level: twice. The project owner's choice of
+	 * 2026-12-04, "Yes, 2x item drops (Recommended)", of an option that called 2x a judgement to be tuned in play.
+	 * Before it the design's "Enemies drop ridiculous amounts of loot" had no figure and nothing was built.
+	 */
+	static constexpr int32 CowLevelGearRolls = 2;
+
+	/**
+	 * How many times a kill's rolled gear count is taken on a floor of this sub-type: `CowLevelGearRolls` on a Cow
+	 * Level, 1 on every other. At every tier, the last included. Only the kill site passes it, to `SpawnDropsFor`,
+	 * which multiplies a ROLLED count only: a given count -- a placed boss's guaranteed items, the Cataclysm Boss's
+	 * piece, the empire tree's extra items -- stays as given.
+	 */
+	static int32 GearRollsFor(ECataclysmDungeonSubType SubType);
 
 	/**
 	 * What a rarity's weight is divided by at this difficulty tier.
@@ -1117,6 +1146,9 @@ public:
 	 *        is the ordinary roll and draws exactly what it drew before
 	 * @param HighestRarity  the rarest it may roll, through `RollRarityAtLeast`; Cataclysmic, every caller's but a
 	 *        placed Boss's guaranteed items (issue #3047), is no limit
+	 * @param RarityTier  the difficulty tier whose rarity chances the rarity is rolled at, and nothing else;
+	 *        `RarityTierFor` gives the next tier's on a Cow Level. 0, every caller's but the drop spawner's, is
+	 *        `DifficultyTier`, which rolls exactly what it rolled before
 	 * @return false when a table is missing or the pool cannot fill the item
 	 */
 	static bool RollItem(const UDataTable* BaseTable,
@@ -1132,7 +1164,8 @@ public:
 						 FCataclysmItem& OutItem, bool bChaoticTiers = false,
 						 const UDataTable* EnchantmentEffectTable = nullptr,
 						 ECataclysmRarity LowestRarity = ECataclysmRarity::Everyday,
-						 ECataclysmRarity HighestRarity = ECataclysmRarity::Cataclysmic);
+						 ECataclysmRarity HighestRarity = ECataclysmRarity::Cataclysmic,
+						 int32 RarityTier = 0);
 
 	// -----------------------------------------------------------------------
 	// What a kill drops
