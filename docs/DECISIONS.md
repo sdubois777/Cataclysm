@@ -2,6 +2,174 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-03 — A kill by the player's minion's death blast or explosion counts for Blood Gates: two tests
+
+**Affects:** `game/Source/Cataclysm/Tests/CataclysmDungeonModifierEffectsTests.cpp` (two new tests); this file (this
+entry; two line numbers corrected in the Blood Gates entry below; that entry and the Saboteur slice (b) entry put in
+their right order). No game code changes.
+
+### WHAT THE TWO TESTS MEASURE
+
+The Blood Gates entry below ("Kills by the player's minions, traps and gadgets count for Blood Gates and for the nine
+other floor rules that count the player's kills") read from the code, and did not measure, that a kill by a minion's
+own death blast counts. The blast names the dying minion as the dealer, and `UCataclysmTeams::IsOwnedBy` answers false
+at a link that is no longer valid, so the kill counts only if the minion is still valid when the rule reads the death.
+A dying minion deals two different blasts, by two different routes, so there is a test for each:
+
+- `Cataclysm.DungeonModifierEffects.AKillByThePlayersMinionsDeathBlastCountsForTheBloodGates`: Shared Ruin's blast.
+  The player holds the two Shared Ruin figures (`ACataclysmMinion::DeathBlastPercentOfMaximumHealthStat` at 10000 and
+  `DeathBlastRadiusMetresStat` at 1); a minion half a metre from a creature has its health written to 0. The death
+  handling in `CataclysmVitalAttributeSet.cpp` calls `ACataclysmMinion::DeathBlast` before `HandleDeath`.
+- `Cataclysm.DungeonModifierEffects.AKillByThePlayersMinionsExplosionCountsForTheBloodGates`: the explosion of Every
+  One Bursts. The player holds `minion_explodes_on_death`; an Imp, whose type row states what its explosion is worth,
+  has a one-metre explosion radius recorded, the creature beside it is left one point of health, and the Imp's health
+  is written to 0. `ACataclysmMinion::HandleDeath` calls `Explode`, which deals its damage and then destroys the Imp.
+
+Each test first has a creature kill a creature and asserts the panel still reads `blood gates: 0 of 3 slain, open at
+2`; then the blast kills the creature beside the minion and not the two four metres away, and the panel reads `blood
+gates: 1 of 3 slain, open at 2`. A health write is a real death: `SetNumericAttributeBase` reaches
+`PostAttributeBaseChange`, which calls the same death handling a blow's `PostGameplayEffectExecute` calls.
+
+The explosion test carried a risk named before its run: the Imp is marked dead before `Explode` deals its damage, and a
+dealer already dead might have been refused. It was not; the test passed.
+
+### THE LOG'S ORDER, PUT RIGHT
+
+The Blood Gates entry and the Saboteur rework's slice (b) entry were in the wrong order. Entries of one day go newest
+first by the author date of the branch commit that wrote each: Blood Gates' `6fca7d84f` is 2026-12-03 20:29:28 UTC and
+slice (b)'s `9a4483192` is 20:36:35 UTC, so slice (b) goes above. The Blood Gates branch put its own entry on top when
+it resolved the merge conflict with a script of its own. This branch swaps them with
+`tools/resolve_decisions_log.py insert`, run alone: the log without slice (b)'s entry, then slice (b)'s entry inserted
+first. The result was checked to be the log as it was, with the two entries' lines exchanged and nothing else
+changed.
+
+### THE LINE NUMBERS, CORRECTED
+
+The Blood Gates entry cited `Destroy()` at line 2973 of `CataclysmMinion.cpp` and `HandleDeath()` at about line 3705
+of `CataclysmVitalAttributeSet.cpp`; both were written without being re-read. Re-read on `7676ac3fb` (the same on
+`b4e1f9719`, the Blood Gates head): `Explode` starts at line 2794, its damage call is at 2877, `Destroy()` is at 2918,
+and `HandleDeath()` is at 3707. The other numbers in that paragraph (3696, `CataclysmEnemyCharacter.cpp:204`,
+`CataclysmSkillEffects.cpp:5139`, `CataclysmCombatEvents.cpp:395`, `CataclysmDungeonGameMode.cpp:1455`) were re-read
+and stand.
+
+### Evidence
+
+Measured 2026-12-03 in worktree `C:/wtbg` on `7676ac3fb` (development `5679a835b` merged in), Unreal lock held for the
+window. Every figure was registered with the coordinating session before its run and matched.
+
+- LFS pointer files: 0 of 142.
+- Build: `Build: Succeeded - 68 actions, 63 files compiled`.
+- Narrow run, `Cataclysm.DungeonModifierEffects.`: `826 tests performed, 826 succeeded, 0 failed`; `Test saves: 583
+  written and deleted, 0 left behind`. Both new tests `Result={Success}` in the log.
+- Whole Unreal suite: `6423 tests performed, 6423 succeeded, 0 failed. 67 skipped part of what they check`; `Test saves:
+  934 written and deleted, 0 left behind`; 0 `Package is unloadable`.
+- Guard proof (`prove_cpp_guard`, prefix `Cataclysm.DungeonModifierEffects.`), the step to the next link in
+  `UCataclysmTeams::IsOwnedBy` (`Link = UCataclysmCommand::CommanderOf(Link);`) replaced with `Link = nullptr;`:
+  PROVED. With the break in, 826 performed, 812 succeeded, 14 failed, exactly the fourteen predicted: the Blood Gates
+  entry's twelve and the two new tests. Restored: 826 performed, 826 succeeded, 0 failed.
+- Final build: `Build: Succeeded - target already up to date, 0 actions, nothing compiled`.
+- Whole Python suite, after the window, with every edit to this file in place except this line: `10671 passed, 10
+  skipped in 1042.73s`; JUnit tests 10681, failures 0, errors 0, skipped 10. The tenth skip is
+  `test_the_real_check_refuses_this_checkout_when_it_has_no_binaries`, which skips because the window built this
+  checkout's modules. After this line was added, the separator and real-files tests and `ruff check .` were run again.
+
+---
+
+## 2026-12-03 — The Saboteur rework, slice (b): the nodes that drained or spent Fervour reserve it instead, while their gadget or trap stands; Calculated Chaos keeps its drain
+
+**Affects:** `tools/reapply_saboteur_rework_workbook.py` (slice (b)'s cells and six sentences) with
+`docs/All_Things_Cataclysm.xlsx` (Passive Effects) and `docs/Saboteur_Class_Tree_Final.json`, `game/Data/PassiveEffects.csv`
+and `PassiveNodes.csv`; `tools/generate_datatables.py` (`gadget_overclocked` refuses an Event Value; the scale
+`gadget_reserved_fervour`); `CataclysmCharacterBase.h` and `.cpp` (`ExtraReservedFervour`, `ReservedFervourInAll`, the
+release line); `CataclysmCommand.h` and `.cpp` (`HoldExtraReserve`, `CountHeldBackAsSpent`, the totals);
+`CataclysmMinion.h` and `.cpp` (`HoldGadgetExtraReserve`, `ReserveForEmpowerment`, `Empower`, `BeginOverclock`,
+Reinforced Housing in `TriggerSkillTrap`, `AbsorbGadget`; the overclock drain and `TakeFervourExactly` deleted);
+`CataclysmSkillTemplates.cpp` (`DeployOne`), `CataclysmSkillTemplate.cpp`, `CataclysmBoneGiants.cpp`,
+`CataclysmDetonation.cpp` (the totals read base and extra); `CataclysmStatPipeline.h` and `.cpp`
+(`PerFervourGadgetsReserve`); `CataclysmAbilitySystemComponent.cpp` (`GadgetsReservedFervour`); `CataclysmBerserkerStates.cpp`
+(the log label "fervour drain"); `CataclysmPlayerClassStats.cpp` (`gadget_extra_reserve`); the new
+`CataclysmSaboteurReserveTests.cpp`, `CataclysmStatExemptionTests.cpp`; and the Python checks named below.
+
+### What changes in play
+
+| Node | Before | Now |
+|---|---|---|
+| Steady Power (`Saboteur_basic_gadget_sus_001`) | each active gadget drains 1 Fervour a second | each gadget reserves 2 more while it stands |
+| Overcharge (`Saboteur_basic_gadget_stem_004`) | a gadget placed spends 2 a point, for +5% damage and +5% health a Fervour | it reserves 1 a point while it stands, for +10% damage and +10% health a Fervour |
+| Overclock (`Saboteur_basic_gadget_dep_002`) | a gadget placed drains 2 a point over 10 s, +5% attack speed a Fervour drained | it reserves 1 a point at once, +10% attack speed a Fervour |
+| Rapid Deployment (`Saboteur_basic_gadget_dep_005`) | empowerment costs 1 less a point; at 6 points one free every 15 s | empowerment reserves 0.5 less a point, never below 0; at 6 points one reserves nothing every 15 s |
+| Reinforced Housing (`Saboteur_basic_trap_ql_002`) | each later trigger costs 15, less 1 a point | after its first trigger a trap reserves 15 more, less 1 a point; with no room the trap is used up |
+| Hot Deploy (`Saboteur_basic_gadget_dep_001`) | +2% gadget attack speed a point for every 10 Fervour spent in the last 5 s | for every 10 Fervour your gadgets reserve, counting at most 50 |
+| Calculated Chaos (`Saboteur_keystone_trap_deep_002`) | an unreserved trap drains 5 a second | unchanged: the one named exception |
+| Bound Offering (`SoulCollector_basic_d_c0`) | counted a share of a follower's reserve as spent | counts the same share of every extra above as well |
+
+### The rulings, verbatim
+
+- **The project owner, from the playtest, relayed by the coordinating session:** nodes that drain or spend Fervour
+  reserve instead.
+- **The coordinating session, 2026-12-03:** Rapid Deployment 0.5 a point; Hot Deploy capped at 50; Calculated Chaos
+  keeps "unreserved skill trap"; the drain's log label "fervour drain".
+- **ASK 2, Bound Offering:** "OVERRULED. The extras COUNT. ... So HoldExtraReserve counts its share the way HoldReserve
+  does, through the same call."
+- **ASK 3, the detonation:** "CONFIRMED. It reads base + extra, like every other total. Say in DECISIONS that it changes
+  nothing unless a gadget can be detonated."
+- **`class_resource_spent_recently`:** "KEEP the scale and list it as unused ... Do not delete it in this slice."
+
+### Judgements of this slice
+
+Every figure above is the coordinating session's judgement under the owner's delegation of numbers, not a figure the
+design stated. THE FERVOUR OVERCHARGE AND OVERCLOCK COUNT (`EmpoweredFervour`, `OverclockFervourDrained`) is the full
+figure before Rapid Deployment, 1 a point, as the ruling of 2026-11-28 has it ("Rapid Deployment cuts only what the
+player pays"): always a whole number, so their rows give 10% for each 1 Fervour, as the sentences say. A first plan
+of this slice stepped them every 0.5 Fervour at 5%; that judgement is withdrawn (accepted by the coordinating session,
+2026-12-03). THE DETONATION reads a follower's base and extra; that changes nothing in play unless a gadget can be
+detonated. THE ABSORBED GADGET'S BASE (Bolted Together) moves into the surviving gadget's extra, so a later level change
+of the surviving gadget's skill cannot cut it; the known limit is that the absorbed base is then held at the figure it
+had when bolted.
+
+### Not covered by a test
+
+A gadget made by a skill template (`UCataclysmDeployableSkill::DeployOne`, the Bolt Turret and the Ballista) holds its
+extra through the same `HoldGadgetExtraReserve` as a placed skill gadget; no test deploys one.
+
+Hot Deploy's cap ("up to 50") has no guard proof of its own. It is the row's `ScaleMaxSteps` of 5, applied by the
+same generic clamp in `UCataclysmStatPipeline` that every capped scale uses and that other groups' proofs already
+cover; a break in that clamp would fail tests far outside this slice. `HotDeployAtEightPointsCountsWhatGadgetsReserveUpToFifty`
+does test the figure: four gadgets reserving 60 give 0.8, where an uncapped reading would give 0.96.
+
+### Evidence
+
+Measured 2026-12-03 in worktree `C:/wtsb`, branch head `1007adb9d`, with development `f0bc369d3` merged in.
+
+- Build: `Build: Succeeded - 102 actions, 92 files compiled`.
+- Editor step (`python tools/run_editor_python.py tools/generate_datatable_assets.py`): `rebuilt 2 DataTable assets and
+  left 33 already current` (`DT_PassiveEffects` 1231 rows, `DT_PassiveNodes` 661 rows), committed as `66e16c89b`.
+- The first narrow run found two tests wrong: the shared set-up's character level 10 caps a skill at level 4, so
+  `ALevelChangeRepricesTheBaseAndKeepsTheExtra` and `ABoltedGadgetsWholeReserveSurvivesALevelChange` measured the
+  level-4 price. Both now raise the character to `UCataclysmSkillLevels::PairedCharacterLevel(10)` first (`1007adb9d`).
+  The other 13 tests set no skill experience and assert level-1 prices.
+- Narrow run, `Cataclysm.SaboteurReserve.+Cataclysm.StatExemption.+Cataclysm.WarTreesE4`: `57 tests performed, 57
+  succeeded, 0 failed` (15, 37 and 5); `Test saves: 0 written and deleted, 0 left behind`.
+- Whole Unreal suite: `6397 tests performed, 6397 succeeded, 0 failed. 67 skipped part of what they check`; `Test saves:
+  923 written and deleted, 0 left behind`; 0 `Package is unloadable`.
+- Whole Python suite after the editor step: `10667 passed, 10 skipped in 1237.91s`; JUnit tests 10677, failures 0,
+  errors 0, skipped 10. The tenth skip is `test_the_real_check_refuses_this_checkout_when_it_has_no_binaries`, which
+  skips because the window built this checkout's modules.
+- Guard proofs (`prove_cpp_guard`, prefix `Cataclysm.SaboteurReserve.`), each PROVED, each failing exactly the tests
+  predicted before the run and all 15 passing with the file restored:
+
+| Break | Tests that failed with it in |
+|---|---|
+| Steady Power's extra never held (`HoldGadgetExtraReserve`) | 6: Steady Power, a gadget's death, both level changes, Bound Offering, five fully built gadgets |
+| Overcharge's and Overclock's reserve never held (`ReserveForEmpowerment`) | 7: Overcharge, Overclock, both Rapid Deployment tests, a gadget's death, the bolted empowerment, five fully built gadgets |
+| Reinforced Housing keeps the trap without reserving (`TriggerSkillTrap`) | 2: both Reinforced Housing tests |
+| Bolting moves only the absorbed gadget's extra (`AbsorbGadget`) | 2: both bolted-gadget tests |
+| A level change also zeroes the extra (`UCataclysmSkillLevels::RepriceReservesOf`) | 2: both level-change tests |
+
+- Final build: `Build: Succeeded - target already up to date, 0 actions, nothing compiled`.
+
+---
+
 ## 2026-12-03 — Kills by the player's minions, traps and gadgets count for Blood Gates and for the nine other floor rules that count the player's kills
 
 **Affects:** `game/Source/Cataclysm/AbilitySystem/CataclysmTeams.h` and `.cpp` (new `UCataclysmTeams::IsOwnedBy`);
@@ -107,13 +275,16 @@ player through `CommanderOf`. A kill by one of those counts only if its chain of
 A kill by a minion's death blast, read from the code, not measured: the blast names the dying minion as `DealtBy`, and
 `IsOwnedBy` answers false for a link that is no longer `IsValid`. Both blasts are dealt before the minion is destroyed:
 Shared Ruin's `ACataclysmMinion::DeathBlast` is called from the death handling in `CataclysmVitalAttributeSet.cpp`
-(about line 3696) before `Character->HandleDeath()` (about line 3705), and `ACataclysmMinion::Explode` deals its
-damage in a loop (about line 2877 of `CataclysmMinion.cpp`) before its last statement, `Destroy()` (line 2973). The
+(about line 3696) before `Character->HandleDeath()` (about line 3707), and `ACataclysmMinion::Explode` (line 2794
+of `CataclysmMinion.cpp`) deals its damage in a loop (the damage call at line 2877) before its last statement,
+`Destroy()` (line 2918). The
 struck enemy's death notice is raised in the same call: its `HandleDeath` calls `UCataclysmSkillEffects::MarkDead`
 (`CataclysmEnemyCharacter.cpp:204`), which calls `UCataclysmCombatEvents::NoteDeath` (`CataclysmSkillEffects.cpp:5139`),
 which broadcasts `OnDeath` (`CataclysmCombatEvents.cpp:395`) to the game mode's listener
 (`CataclysmDungeonGameMode.cpp:1455`). So the dying minion is still valid when the ten rules read the kill, and it
-counts. A test of it (a Shared Ruin minion's blast kills an enemy under Blood Gates) is queued as a follow-up.
+counts. A test of it (a Shared Ruin minion's blast kills an enemy under Blood Gates) is queued as a follow-up. **Since
+measured, for both blasts:** the entry "A kill by the player's minion's death blast or explosion counts for Blood Gates:
+two tests", of the same day.
 
 ### Evidence
 
@@ -134,101 +305,6 @@ Measured 2026-12-03 in worktree `C:/wtbg`, Unreal lock held for the window, agai
   `UCataclysmTeams::IsOwnedBy` (`Link = UCataclysmCommand::CommanderOf(Link);`) replaced with `Link = nullptr;`:
   PROVED. With the break in, 824 performed, 812 succeeded, 12 failed, exactly the twelve predicted before the run: the
   nine new tests and the three turned round. Restored: 824 performed, 824 succeeded, 0 failed.
-- Final build: `Build: Succeeded - target already up to date, 0 actions, nothing compiled`.
-
----
-
-## 2026-12-03 — The Saboteur rework, slice (b): the nodes that drained or spent Fervour reserve it instead, while their gadget or trap stands; Calculated Chaos keeps its drain
-
-**Affects:** `tools/reapply_saboteur_rework_workbook.py` (slice (b)'s cells and six sentences) with
-`docs/All_Things_Cataclysm.xlsx` (Passive Effects) and `docs/Saboteur_Class_Tree_Final.json`, `game/Data/PassiveEffects.csv`
-and `PassiveNodes.csv`; `tools/generate_datatables.py` (`gadget_overclocked` refuses an Event Value; the scale
-`gadget_reserved_fervour`); `CataclysmCharacterBase.h` and `.cpp` (`ExtraReservedFervour`, `ReservedFervourInAll`, the
-release line); `CataclysmCommand.h` and `.cpp` (`HoldExtraReserve`, `CountHeldBackAsSpent`, the totals);
-`CataclysmMinion.h` and `.cpp` (`HoldGadgetExtraReserve`, `ReserveForEmpowerment`, `Empower`, `BeginOverclock`,
-Reinforced Housing in `TriggerSkillTrap`, `AbsorbGadget`; the overclock drain and `TakeFervourExactly` deleted);
-`CataclysmSkillTemplates.cpp` (`DeployOne`), `CataclysmSkillTemplate.cpp`, `CataclysmBoneGiants.cpp`,
-`CataclysmDetonation.cpp` (the totals read base and extra); `CataclysmStatPipeline.h` and `.cpp`
-(`PerFervourGadgetsReserve`); `CataclysmAbilitySystemComponent.cpp` (`GadgetsReservedFervour`); `CataclysmBerserkerStates.cpp`
-(the log label "fervour drain"); `CataclysmPlayerClassStats.cpp` (`gadget_extra_reserve`); the new
-`CataclysmSaboteurReserveTests.cpp`, `CataclysmStatExemptionTests.cpp`; and the Python checks named below.
-
-### What changes in play
-
-| Node | Before | Now |
-|---|---|---|
-| Steady Power (`Saboteur_basic_gadget_sus_001`) | each active gadget drains 1 Fervour a second | each gadget reserves 2 more while it stands |
-| Overcharge (`Saboteur_basic_gadget_stem_004`) | a gadget placed spends 2 a point, for +5% damage and +5% health a Fervour | it reserves 1 a point while it stands, for +10% damage and +10% health a Fervour |
-| Overclock (`Saboteur_basic_gadget_dep_002`) | a gadget placed drains 2 a point over 10 s, +5% attack speed a Fervour drained | it reserves 1 a point at once, +10% attack speed a Fervour |
-| Rapid Deployment (`Saboteur_basic_gadget_dep_005`) | empowerment costs 1 less a point; at 6 points one free every 15 s | empowerment reserves 0.5 less a point, never below 0; at 6 points one reserves nothing every 15 s |
-| Reinforced Housing (`Saboteur_basic_trap_ql_002`) | each later trigger costs 15, less 1 a point | after its first trigger a trap reserves 15 more, less 1 a point; with no room the trap is used up |
-| Hot Deploy (`Saboteur_basic_gadget_dep_001`) | +2% gadget attack speed a point for every 10 Fervour spent in the last 5 s | for every 10 Fervour your gadgets reserve, counting at most 50 |
-| Calculated Chaos (`Saboteur_keystone_trap_deep_002`) | an unreserved trap drains 5 a second | unchanged: the one named exception |
-| Bound Offering (`SoulCollector_basic_d_c0`) | counted a share of a follower's reserve as spent | counts the same share of every extra above as well |
-
-### The rulings, verbatim
-
-- **The project owner, from the playtest, relayed by the coordinating session:** nodes that drain or spend Fervour
-  reserve instead.
-- **The coordinating session, 2026-12-03:** Rapid Deployment 0.5 a point; Hot Deploy capped at 50; Calculated Chaos
-  keeps "unreserved skill trap"; the drain's log label "fervour drain".
-- **ASK 2, Bound Offering:** "OVERRULED. The extras COUNT. ... So HoldExtraReserve counts its share the way HoldReserve
-  does, through the same call."
-- **ASK 3, the detonation:** "CONFIRMED. It reads base + extra, like every other total. Say in DECISIONS that it changes
-  nothing unless a gadget can be detonated."
-- **`class_resource_spent_recently`:** "KEEP the scale and list it as unused ... Do not delete it in this slice."
-
-### Judgements of this slice
-
-Every figure above is the coordinating session's judgement under the owner's delegation of numbers, not a figure the
-design stated. THE FERVOUR OVERCHARGE AND OVERCLOCK COUNT (`EmpoweredFervour`, `OverclockFervourDrained`) is the full
-figure before Rapid Deployment, 1 a point, as the ruling of 2026-11-28 has it ("Rapid Deployment cuts only what the
-player pays"): always a whole number, so their rows give 10% for each 1 Fervour, as the sentences say. A first plan
-of this slice stepped them every 0.5 Fervour at 5%; that judgement is withdrawn (accepted by the coordinating session,
-2026-12-03). THE DETONATION reads a follower's base and extra; that changes nothing in play unless a gadget can be
-detonated. THE ABSORBED GADGET'S BASE (Bolted Together) moves into the surviving gadget's extra, so a later level change
-of the surviving gadget's skill cannot cut it; the known limit is that the absorbed base is then held at the figure it
-had when bolted.
-
-### Not covered by a test
-
-A gadget made by a skill template (`UCataclysmDeployableSkill::DeployOne`, the Bolt Turret and the Ballista) holds its
-extra through the same `HoldGadgetExtraReserve` as a placed skill gadget; no test deploys one.
-
-Hot Deploy's cap ("up to 50") has no guard proof of its own. It is the row's `ScaleMaxSteps` of 5, applied by the
-same generic clamp in `UCataclysmStatPipeline` that every capped scale uses and that other groups' proofs already
-cover; a break in that clamp would fail tests far outside this slice. `HotDeployAtEightPointsCountsWhatGadgetsReserveUpToFifty`
-does test the figure: four gadgets reserving 60 give 0.8, where an uncapped reading would give 0.96.
-
-### Evidence
-
-Measured 2026-12-03 in worktree `C:/wtsb`, branch head `1007adb9d`, with development `f0bc369d3` merged in.
-
-- Build: `Build: Succeeded - 102 actions, 92 files compiled`.
-- Editor step (`python tools/run_editor_python.py tools/generate_datatable_assets.py`): `rebuilt 2 DataTable assets and
-  left 33 already current` (`DT_PassiveEffects` 1231 rows, `DT_PassiveNodes` 661 rows), committed as `66e16c89b`.
-- The first narrow run found two tests wrong: the shared set-up's character level 10 caps a skill at level 4, so
-  `ALevelChangeRepricesTheBaseAndKeepsTheExtra` and `ABoltedGadgetsWholeReserveSurvivesALevelChange` measured the
-  level-4 price. Both now raise the character to `UCataclysmSkillLevels::PairedCharacterLevel(10)` first (`1007adb9d`).
-  The other 13 tests set no skill experience and assert level-1 prices.
-- Narrow run, `Cataclysm.SaboteurReserve.+Cataclysm.StatExemption.+Cataclysm.WarTreesE4`: `57 tests performed, 57
-  succeeded, 0 failed` (15, 37 and 5); `Test saves: 0 written and deleted, 0 left behind`.
-- Whole Unreal suite: `6397 tests performed, 6397 succeeded, 0 failed. 67 skipped part of what they check`; `Test saves:
-  923 written and deleted, 0 left behind`; 0 `Package is unloadable`.
-- Whole Python suite after the editor step: `10667 passed, 10 skipped in 1237.91s`; JUnit tests 10677, failures 0,
-  errors 0, skipped 10. The tenth skip is `test_the_real_check_refuses_this_checkout_when_it_has_no_binaries`, which
-  skips because the window built this checkout's modules.
-- Guard proofs (`prove_cpp_guard`, prefix `Cataclysm.SaboteurReserve.`), each PROVED, each failing exactly the tests
-  predicted before the run and all 15 passing with the file restored:
-
-| Break | Tests that failed with it in |
-|---|---|
-| Steady Power's extra never held (`HoldGadgetExtraReserve`) | 6: Steady Power, a gadget's death, both level changes, Bound Offering, five fully built gadgets |
-| Overcharge's and Overclock's reserve never held (`ReserveForEmpowerment`) | 7: Overcharge, Overclock, both Rapid Deployment tests, a gadget's death, the bolted empowerment, five fully built gadgets |
-| Reinforced Housing keeps the trap without reserving (`TriggerSkillTrap`) | 2: both Reinforced Housing tests |
-| Bolting moves only the absorbed gadget's extra (`AbsorbGadget`) | 2: both bolted-gadget tests |
-| A level change also zeroes the extra (`UCataclysmSkillLevels::RepriceReservesOf`) | 2: both level-change tests |
-
 - Final build: `Build: Succeeded - target already up to date, 0 actions, nothing compiled`.
 
 ---
