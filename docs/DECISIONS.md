@@ -278,8 +278,10 @@ The structure, not this game's figure:
 `FCataclysmSavedFloor::Minions`); `CataclysmSaveGather.cpp` and `.h` (`MinionFrom`, `IsAMinionTheSaveKeeps`, and the
 floor's minions written); `CataclysmSaveApply.cpp` and `.h` (`MinionInto`); `CataclysmSaveLoad.cpp` and `.h` (minions
 put back with the thralls, and `FCataclysmLoadReport::MinionsRestored`); `game/Source/Cataclysm/AbilitySystem/
-CataclysmMinion.cpp` and `.h` (`bSkillTrapOwnRowIsALeftTrap`); `CataclysmSkillTemplate.cpp` and `.h` (`LeftTrapRowFrom`); `CataclysmWeaponSkills.cpp` and `.h` (`SkillOfRow`);
-`game/Source/Cataclysm/Tests/CataclysmSaveLoadTests.cpp` (six new tests); `docs/Save_System_Design.md`; this file.
+CataclysmMinion.cpp` and `.h` (`bSkillTrapOwnRowIsALeftTrap`); `CataclysmSkillTemplate.cpp` and `.h` (`LeftTrapRowFrom`; `RowForItsTrap` and `RowForALeftTrap` made public for a test); `CataclysmWeaponSkills.cpp` and `.h` (`SkillOfRow`);
+`game/Source/Cataclysm/Tests/CataclysmSaveLoadTests.cpp` (six new tests); `CataclysmSaveRecordTests.cpp` (one new test,
+`ARunFileWithoutMinionsStillLoads`); `game/Tests/SaveFixtures/Run_v23.json` (one saved minion, every field);
+`docs/Save_System_Design.md`; this file.
 
 ### Ruled by the owner, 2026-12-04
 
@@ -297,6 +299,9 @@ imp and trap, and the Fervour they held came back unreserved. The owner reported
   A judgement of the coordinating session, not of the owner.
 - **No save version bump.** A field missing from a file keeps its default, and an empty minion list is what every
   older file held (`docs/Save_System_Design.md` section 5). Older saves load, with no minions.
+  `Cataclysm.SaveRecords.ARunFileWithoutMinionsStillLoads` shows it for a whole run file: the committed one with
+  `Floor.Minions` taken out loads through `FCataclysmSaveStorage::FromJson`, nothing refused, with no minions and the
+  rest kept. The owner's current save has no such key.
 - **A minion whose skill the character no longer holds comes back**, holding its reserve and linked to no skill. In play
   a skill taken off the bar leaves its minions standing.
 - **The time left is carried, not a fresh lifetime.** "Quitting then costs you nothing" is read both ways: the load
