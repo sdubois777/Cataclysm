@@ -130,8 +130,10 @@ def test_it_leaves_alone_the_shapes_that_never_read_a_radius():
     """Debuff searches Range, a Deployable searches nobody, a SelfBuff guards.
 
     `UCataclysmDebuffSkill::ActivateAbility` searches a sphere of `Range` around
-    the caster and sorts what it finds by distance to the cursor; it never reads
-    the radius. `UCataclysmSelfBuffSkill` guards both of its radius reads with
+    the caster and sorts what it finds by distance to the cursor. It reads the
+    radius only to keep the rest within it of the first enemy, and a radius of
+    zero keeps them all, so a Debuff stating none still takes its target (Soul
+    Snare and Death Rattle, 2026-12-04). `UCataclysmSelfBuffSkill` guards both of its radius reads with
     `ScaledRadiusCm() > 0.0f`. A Deployable puts machines down and looks for
     nobody.
     """
