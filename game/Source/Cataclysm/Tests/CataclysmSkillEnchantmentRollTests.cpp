@@ -62,11 +62,49 @@ namespace CataclysmSkillEnchantmentRollTest
 	 * that added it, whose code is `origin/development` `b89283e31` with nothing changed but this file; the run printed
 	 * each line below as a "GOLDEN" line. One line per pair: slot, seed, pair index, positive row, negative row.
 	 *
-	 * EMPTY UNTIL THAT RUN. Empty, the test prints the lines and fails, so it cannot pass without them.
+	 * RECORDED 2026-12-04, from that run (commit `7f4deed27`). Between `b89283e31` and `ad2175131`, the development the
+	 * roll was merged with, nothing changed in the eight CSVs this test loads or in `game/Source/Cataclysm/Items/`, so
+	 * these are still development's draws. Emptied, the test prints the lines again and fails.
 	 */
 	const TArray<FString>& GoldenPairs()
 	{
 		static const TArray<FString> Lines = {
+			TEXT("Chest|2882|0|Positive_Retaliation_damage_has_a_20_40_chance_to_stagg|Negative_Your_retaliation_damage_is_reduced_by_50_75"),
+			TEXT("Chest|2882|1|Positive_Your_support_ability_cooldown_is_reduced_by_20|Negative_When_you_apply_a_DOT_1_4_stacks_are_applied_to"),
+			TEXT("Chest|2882|2|Positive_Summoned_minions_have_30_50_increased_HP|Negative_Your_retaliation_damage_also_applies_to_you_at_2"),
+			TEXT("Chest|2882|3|Positive_While_stationary_your_gadgets_deal_20_40_incr|Negative_While_moving_you_take_15_25_increased_damage"),
+			TEXT("Chest|20261204|0|Positive_Your_special_ability_is_converted_into_a_placeab|Negative_Point_blank_AOE_skills_have_30_50_increased_co"),
+			TEXT("Chest|20261204|1|Positive_When_a_bleeding_enemy_dies_its_bleed_spreads_to|Negative_Your_attack_speed_is_reduced_by_20_35"),
+			TEXT("Chest|20261204|2|Positive_Poison_you_apply_lasts_30_60_longer|Negative_Your_cooldown_abilities_have_a_25_chance_to_dea"),
+			TEXT("Chest|20261204|3|Positive_Your_ranged_skills_have_20_40_increased_range|Negative_Your_auras_reserve_50_100_increased_mana"),
+			TEXT("Chest|7331|0|Positive_Strike_skills_generate_5_10_of_your_class_reso|Negative_Projectiles_deal_20_35_less_damage_on_each_sub"),
+			TEXT("Chest|7331|1|Positive_While_moving_your_damage_is_increased_by_15_30|Negative_While_stationary_you_take_20_35_increased_dama"),
+			TEXT("Chest|7331|2|Positive_Your_support_ability_is_converted_into_a_placeab|Negative_You_take_20_35_increased_damage_from_melee_att"),
+			TEXT("Chest|7331|3|Positive_Your_support_ability_is_converted_into_a_deploya|Negative_Channel_skills_deal_30_50_less_damage_during_t"),
+			TEXT("Weapon|2882|0|Positive_Retaliation_damage_has_a_20_40_chance_to_stagg|Negative_Your_retaliation_damage_is_reduced_by_50_75"),
+			TEXT("Weapon|2882|1|Positive_Your_support_ability_cooldown_is_reduced_by_20|Negative_When_you_apply_a_DOT_1_4_stacks_are_applied_to"),
+			TEXT("Weapon|2882|2|Positive_Summoned_minions_have_30_50_increased_HP|Negative_Your_retaliation_damage_also_applies_to_you_at_2"),
+			TEXT("Weapon|2882|3|Positive_While_stationary_your_gadgets_deal_20_40_incr|Negative_While_moving_you_take_15_25_increased_damage"),
+			TEXT("Weapon|20261204|0|Positive_Your_special_ability_is_converted_into_a_placeab|Negative_Point_blank_AOE_skills_have_30_50_increased_co"),
+			TEXT("Weapon|20261204|1|Positive_When_a_bleeding_enemy_dies_its_bleed_spreads_to|Negative_Your_attack_speed_is_reduced_by_20_35"),
+			TEXT("Weapon|20261204|2|Positive_Poison_you_apply_lasts_30_60_longer|Negative_Your_cooldown_abilities_have_a_25_chance_to_dea"),
+			TEXT("Weapon|20261204|3|Positive_Your_ranged_skills_have_20_40_increased_range|Negative_Your_auras_reserve_50_100_increased_mana"),
+			TEXT("Weapon|7331|0|Positive_Strike_skills_generate_5_10_of_your_class_reso|Negative_Projectiles_deal_20_35_less_damage_on_each_sub"),
+			TEXT("Weapon|7331|1|Positive_While_moving_your_damage_is_increased_by_15_30|Negative_While_stationary_you_take_20_35_increased_dama"),
+			TEXT("Weapon|7331|2|Positive_Your_support_ability_is_converted_into_a_placeab|Negative_You_take_20_35_increased_damage_from_melee_att"),
+			TEXT("Weapon|7331|3|Positive_Your_support_ability_is_converted_into_a_deploya|Negative_Channel_skills_deal_30_50_less_damage_during_t"),
+			TEXT("Belt|2882|0|Positive_Retaliation_damage_has_a_20_40_chance_to_stagg|Negative_Your_retaliation_damage_is_reduced_by_50_75"),
+			TEXT("Belt|2882|1|Positive_Your_support_ability_cooldown_is_reduced_by_20|Negative_When_you_apply_a_DOT_1_4_stacks_are_applied_to"),
+			TEXT("Belt|2882|2|Positive_Summoned_minions_have_30_50_increased_HP|Negative_Your_retaliation_damage_also_applies_to_you_at_2"),
+			TEXT("Belt|2882|3|Positive_While_stationary_your_gadgets_deal_20_40_incr|Negative_While_moving_you_take_15_25_increased_damage"),
+			TEXT("Belt|20261204|0|Positive_Your_special_ability_is_converted_into_a_placeab|Negative_Point_blank_AOE_skills_have_30_50_increased_co"),
+			TEXT("Belt|20261204|1|Positive_When_a_bleeding_enemy_dies_its_bleed_spreads_to|Negative_Your_attack_speed_is_reduced_by_20_35"),
+			TEXT("Belt|20261204|2|Positive_Poison_you_apply_lasts_30_60_longer|Negative_Your_cooldown_abilities_have_a_25_chance_to_dea"),
+			TEXT("Belt|20261204|3|Positive_Your_ranged_skills_have_20_40_increased_range|Negative_Your_auras_reserve_50_100_increased_mana"),
+			TEXT("Belt|7331|0|Positive_Strike_skills_generate_5_10_of_your_class_reso|Negative_Projectiles_deal_20_35_less_damage_on_each_sub"),
+			TEXT("Belt|7331|1|Positive_While_moving_your_damage_is_increased_by_15_30|Negative_While_stationary_you_take_20_35_increased_dama"),
+			TEXT("Belt|7331|2|Positive_Your_support_ability_is_converted_into_a_placeab|Negative_You_take_20_35_increased_damage_from_melee_att"),
+			TEXT("Belt|7331|3|Positive_Your_support_ability_is_converted_into_a_deploya|Negative_Channel_skills_deal_30_50_less_damage_during_t"),
 		};
 		return Lines;
 	}
@@ -75,6 +113,9 @@ namespace CataclysmSkillEnchantmentRollTest
 	const TArray<FString>& GoldenChests()
 	{
 		static const TArray<FString> Lines = {
+			TEXT("2882|Chest_Vestment|level 0|3 affixes|0 enchantments"),
+			TEXT("20261204|Chest_Cuirass|level 0|1 affixes|0 enchantments"),
+			TEXT("7331|Chest_Cuirass|level 0|1 affixes|0 enchantments"),
 		};
 		return Lines;
 	}
