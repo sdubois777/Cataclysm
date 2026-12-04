@@ -329,6 +329,37 @@ int32 UCataclysmWeaponSlotsComponent::EquipWeaponTypes(const TArray<FString>& Ne
 	return Filled;
 }
 
+TArray<FCataclysmWeaponCarrying> UCataclysmWeaponSlotsComponent::WeaponsForThePool() const
+{
+	// WHAT THE PAWN HANDED, when it names these weapons: the same types in the same order.
+	bool bHandedTheseWeapons = !bDamageTypesPinned && HandedWeaponsCarrying.Num() == WornWeaponTypes.Num();
+	for (int32 At = 0; bHandedTheseWeapons && At < WornWeaponTypes.Num(); ++At)
+	{
+		bHandedTheseWeapons = HandedWeaponsCarrying[At].WeaponType.Equals(WornWeaponTypes[At], ESearchCase::IgnoreCase);
+	}
+	if (bHandedTheseWeapons)
+	{
+		return HandedWeaponsCarrying;
+	}
+
+	// OTHERWISE EACH WEAPON CARRIES EVERY TYPE HELD HERE: a bare component, the starting weapon, or a pinned type. A
+	// list handed for other weapons is said, because a pawn hands the list for the weapons it then equips.
+	if (!bDamageTypesPinned && !HandedWeaponsCarrying.IsEmpty())
+	{
+		UE_LOG(LogCataclysm, Warning,
+			TEXT("The weapon slots were handed the types of %d weapon(s) that are not the %d being equipped (%s), so "
+				 "each of these carries every type held here (%s)."),
+			HandedWeaponsCarrying.Num(), WornWeaponTypes.Num(), *FString::Join(WornWeaponTypes, TEXT(", ")),
+			*FString::Join(DamageTypes, TEXT(", ")));
+	}
+	TArray<FCataclysmWeaponCarrying> Weapons;
+	for (const FString& WeaponType : WornWeaponTypes)
+	{
+		Weapons.Add({WeaponType, DamageTypes});
+	}
+	return Weapons;
+}
+
 int32 UCataclysmWeaponSlotsComponent::FillSlotsFromWeaponTypes(
 	const TArray<FString>& NewWeaponTypes)
 {
@@ -387,9 +418,9 @@ int32 UCataclysmWeaponSlotsComponent::FillSlotsFromWeaponTypes(
 
 	if (WeaponSkillTable)
 	{
-		// THE POOL, AND ITS DEFAULT FILL, since issue #837 layer 2: every worn
-		// weapon type with every carried damage type, and for each slot the first
-		// entry designed for it. One weapon of one type is `SkillsFor` exactly.
+		// THE POOL, AND ITS DEFAULT FILL, since issue #837 layer 2: each worn weapon type with the damage types that
+		// weapon carries itself (the owner's "Each weapon its own types", 2026-12-03), and for each slot the first entry
+		// designed for it. One weapon of one type is `SkillsFor` exactly.
 		//
 		// AND THE PLAYER'S CHOICES, since issue #837 layer 3: a chosen row in the pool on its key, every other key its
 		// default (O4), and with no choice the default fill element for element. A chosen row not in the pool is kept
@@ -397,8 +428,7 @@ int32 UCataclysmWeaponSlotsComponent::FillSlotsFromWeaponTypes(
 		//
 		// AND WHAT EACH OTHER KEY HELD BY DEFAULT, since issue #837 slice 1 (Q1): it keeps that row while the row is
 		// in the pool, so a weapon going on or off changes only the keys whose skills it took with it.
-		SkillPool = UCataclysmWeaponSkills::PoolFor(
-			WeaponSkillTable, WornWeaponTypes, DamageTypes);
+		SkillPool = UCataclysmWeaponSkills::PoolFor(WeaponSkillTable, WeaponsForThePool(), DamageTypes);
 		AvailableSkills.Append(UCataclysmWeaponSkills::FillWithChoices(SkillPool, SkillChoices, RememberedDefaults));
 	}
 	else

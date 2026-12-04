@@ -2,6 +2,75 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-03 — Pressing a centre capstone's option in the empire tree asks at once whether to buy its point
+
+**Affects:** `game/Source/Cataclysm/Interface/CataclysmEmpireTreeWidget.cpp` (`PressListEntry`) and `.h` (two
+comments); `game/Source/Cataclysm/Tests/CataclysmEmpireTreeScreenTests.cpp` (four new tests); this file.
+
+### The owner's report
+
+On 2026-12-03 the project owner wrote, verbatim, with a screenshot of the empire upgrade tree:
+
+> "I'm still not able to actually select a capstone option in the empire tree"
+
+The screenshot showed `1 empire upgrade point to spend`, the list `1 The Aegis of Hope (chosen)`, `2 The Delver`,
+`3 The Hoarder`, `Back`, and `The Aegis of Hope (not yet active)` under the capstone. The packaged game's log held 17
+lines of `PLAY LOOP: chose The Aegis of Hope for Foundations of the Empire` between 04:34:34 and 04:34:58 UTC and no
+purchase. Pressing an option only chose it. Buying took a click on the capstone's mark and then Confirm, and nothing
+on screen said so. Pressing the option already chosen is not refused, so each press chose it again and bought nothing.
+
+### The owner's choice
+
+They chose, verbatim, the option labelled "Choose, then ask at once (Recommended)", whose description read:
+
+> "Pressing an option shows \"Buy Foundations of the Empire with The Aegis of Hope?\" straight away, with Confirm and
+> Cancel. With no point to spend, it says the option is chosen and becomes active when you spend a point."
+
+### What changes in play
+
+| Press | Before | Now |
+|---|---|---|
+| An option, with the point buyable | chooses it; nothing more | chooses it and asks `Buy Foundations of the Empire with The Aegis of Hope?`, with Confirm and Cancel |
+| The option already chosen, with the point buyable | chooses it again; nothing more | asks the same question |
+| An option, with the point not buyable | chooses it | chooses it, and says `The Aegis of Hope is chosen. It becomes active when Foundations of the Empire's point is bought.` followed by the reason the purchase is refused, in the refusal function's own words |
+| Confirm | buys the point | unchanged |
+| Cancel | spends nothing, views back | unchanged; the option stays chosen |
+
+While the options list is on screen, the one reason a purchase can be refused is an empty bank: the options are not
+offered during a walk or below the capstone's tier. The line still quotes whatever
+`UCataclysmGameInstance::RefusalForBuyingEmpireTreePoint` returns.
+
+Two things do not change, read on 2026-12-03 and confirmed by the coordinating session:
+- **Imperial Prowess's extra option asks nothing.** It takes no point of its own: the capstone's own point must already
+  be bought before it can be taken.
+- **The class passive trees are unchanged.** `UCataclysmPassiveTreeWidget::PressListEntry` already asks at once:
+  pressing an option shows the question, and Confirm takes the option and its point together.
+
+### Evidence
+
+Measured on 2026-12-04 (UTC), on this desktop.
+
+- **The first Python run failed one test, from this change.** At `4c221ccd7`:
+  `1 failed, 10741 passed, 10 skipped`. `tools/tests/test_empire_tree_prowess.py`
+  `::test_the_screen_offers_the_extra_option_and_the_game_instance_saves_it` required the old one-line
+  `if (bChoosingExtraOption) { ChooseExtraOption(ChoosingOptionFor, Option); } else { ChooseOption(...); }`. It now
+  requires the local `Capstone`, the extra option's own call, and the ordinary option's call on the other branch
+  (`8b33fa0d9`). With the extra option's call broken into the ordinary one, in a `git archive` copy, it failed and
+  passed again restored: `PROVED: 1 failed, 6 passed | restored: 7 passed`. No other check in `tools/tests` reads
+  `PressListEntry`'s body.
+- **Unreal, at `4c221ccd7`** (the C++ is the same at `8b33fa0d9`, which changes only that Python file): the narrow
+  run printed `23 tests performed, 23 succeeded, 0 failed`, `0 written and deleted, 0 left behind`; the whole run
+  printed `6459 tests performed, 6459 succeeded, 0 failed. 67 skipped part of what they check`, `937 written and
+  deleted, 0 left behind`.
+- **A guard proof** (`prove_cpp_guard`, prefix `Cataclysm.EmpireTreeScreen.`): with `ConfirmingPurchaseOf = Capstone;`
+  set to `NAME_None`, 23 performed and the 3 registered failed: `PressingACapstonesOptionAsksAtOnceAndConfirmBuysItsPoint`,
+  `PressingTheChosenOptionAgainAsksOnceAPointIsThere` (the owner's case: one point banked, the option already chosen,
+  pressed again) and `CancellingTheQuestionLeavesTheOptionChosenAndSpendsNothing`. The no-point test passed, since
+  nothing is asked there. Restored, 23 of 23 succeeded. PROVED.
+- **Python** at `8b33fa0d9`: `10742 passed, 10 skipped`; JUnit 10752 tests, 0 failures, 0 errors.
+
+---
+
 ## 2026-12-03 — The stairs stand from 70% of the longest walk from the entrance to its far end, not 50% to 80%: the owner's "Further only", then the top end at 100%
 
 **Affects:** `game/Source/Cataclysm/Dungeon/CataclysmFloorGenerator.h` (`ExitLeastShareOfLongestWalk` 0.5 to 0.7,
@@ -158,6 +227,86 @@ Measured on 2026-12-03 and 2026-12-04 (UTC), on this desktop.
   registered failed (the three new tests other than the figure's words, and the five whose dungeons are built by hand
   with no stored walk); restored, 39 of 39 succeeded. PROVED.
 - **Python** at `0decbdb6d`: `10673 passed, 10 skipped`; JUnit 10683 tests, 0 failures, 0 errors.
+
+---
+
+## 2026-12-03 — Each weapon gives skills only for the damage types it carries itself; the skill pool is no longer every combination of worn weapon types and carried damage types
+
+**Affects:** `game/Source/Cataclysm/AbilitySystem/CataclysmWeaponSkills.h` and `.cpp` (`FCataclysmWeaponCarrying`, new;
+`UCataclysmWeaponSkills::PoolFor` takes each weapon with its own types; the old rule kept for tests only as
+`PoolForEveryWeaponCarryingEveryType`); `game/Source/Cataclysm/Items/CataclysmEquipmentComponent.h` and `.cpp`
+(`WornWeaponsCarrying`, new); `game/Source/Cataclysm/Items/CataclysmWeaponSlotsComponent.h` and `.cpp`
+(`UseWeaponsCarrying`, `WeaponsForThePool`); `game/Source/Cataclysm/Character/CataclysmPlayerCharacter.cpp` (the pawn
+hands each weapon's types over); `game/Source/Cataclysm/Character/CataclysmConsumptionDoubleCharacter.h` and `.cpp` (the
+double builds its pool the same way); `game/Source/Cataclysm/Items/CataclysmItem.h` (a comment);
+`game/Source/Cataclysm/Tests/CataclysmSkillPoolTests.cpp` (three new tests, one renamed and rewritten),
+`CataclysmConsumptionDoubleTests.cpp` (one new test), `CataclysmSkillAssignmentTests.cpp` and
+`CataclysmSkillChoiceScreenTests.cpp` (a call renamed); `docs/Cataclysm_GDD_v2.md` (two sentences); this file. **It
+replaces Q4 of the entry "2026-10-25 — A character's six skills come from every combination of its worn weapon types and
+the damage types they carry, filled by default with the creation type first (#837, layer 2)".**
+
+### WHAT THE OWNER REPORTED, AND WHAT THE OWNER CHOSE
+
+The owner's report, 2026-12-03, verbatim: "i'm getting access to skills I shouldn't be getting access to. I have a war
+crossbow, and then a death/chaos fist and it's giving me access to carrion crows which is a death crossbow skill".
+
+What the owner saw was the rule as written: the design (`docs/Cataclysm_GDD_v2.md`, Skill Slots: "Every combination of
+an equipped weapon type and an available damage type contributes its skills to that pool.") and the owner's Q4 of
+2026-10-25 ("every combination, as the design says"). The owner chose the option labelled **"Each weapon its own types"**, whose description read: "A weapon gives skills only for
+the damage types it carries itself: here War Crossbow, Death Fist and Chaos Fist. No Death Crossbow. This changes the
+design document and needs a new build."
+
+### THE RULE
+
+The pool is, for each damage type in fill order, each worn weapon THAT CARRIES THAT TYPE ITSELF paired with it, and the
+type's Aura once. A weapon whose list of damage types is empty carries the creation type, as
+`UCataclysmEquipmentComponent::CarriedDamageTypesOf` already counted it, and carries it only for itself.
+
+| The owner's gear | Before | After |
+|---|---|---|
+| A Crossbow carrying War, a Fist carrying Death and Chaos | War Crossbow, War Fist, Death Crossbow, Death Fist, War's and Death's Auras: 22 | War Crossbow, Death Fist, War's and Death's Auras: 12 |
+
+Chaos gives nothing in either: `game/Data/WeaponSkills.csv` has no named Chaos Fist or Chaos Crossbow row.
+
+### UNCHANGED
+
+- The fill order (Q11 of 2026-10-25): the creation type first, then Weapon1's types, then Weapon2's; within a type the
+  weapons in slot order.
+- What "carried types" means everywhere else: the class trees (`CarriedDamageTypes`), the foreign-damage window
+  (`CarriesDamageType`), a triggered skill's lookup of the skill it repeats (`FindTheSkillUsed`, which searches every
+  carried type's whole list and not the pool) and Wild Magic (`SkillsOfDamageType`). None of them read the pool; the
+  readers of the pool are the choice screen, the notice of new skills, the player state's fill and a console listing.
+- The sentence of the design after the rewritten one, that gear widening the pool is valuable: a weapon carrying more
+  types still widens it.
+
+### RULINGS OF THE COORDINATING SESSION, 2026-12-03
+
+- **Chaos Fist gives nothing: no change.** Chaos is not a built Cataclysm; the work is on Demonic, War and Death.
+- **The Aura rule, read per weapon:** a damage type whose carriers give no weapon row gives no Aura. It was already the
+  rule for a single weapon ("a War Wand pools nothing at all"). So a War Wand beside a Demonic Sword now gives nothing
+  for War, where before it gave the War Sword's rows and War's Aura; War's class trees stay open.
+- **Saves: the Q5 behaviour of 2026-10-25 stands, and there is no save version bump.** A saved choice of a skill the
+  pool no longer has (Carrion Crows on a key, saved under the old rule) is checked against the skill table and not the
+  pool on load (`ACataclysmPlayerState::RestoreSkillChoices`), so it is kept as data; the fill skips it
+  (`UCataclysmWeaponSkills::FillWithChoices`) and the key takes its default; it returns to its key when a weapon that
+  pools it is worn again.
+- **The old three-argument `PoolFor` is renamed `PoolForEveryWeaponCarryingEveryType`** and no game code outside the
+  tests may call it. The tests that call it hand it one weapon, or weapons that all carry the same types, where it gives
+  what `PoolFor` gives, except `TwoWeaponsPoolOnlyTheTypesEachCarries`, which calls it as its control of the old rule.
+
+### TESTS
+
+- `Cataclysm.SkillPool.AWarCrossbowBesideADeathAndChaosFistPoolsOnlyEachWeaponsOwnTypes` (new): the owner's gear.
+- `Cataclysm.SkillPool.TwoWeaponsPoolOnlyTheTypesEachCarries` (renamed from
+  `TwoWeaponsPoolEveryCombinationOfWeaponAndType`, which held the old rule, and rewritten).
+- `Cataclysm.SkillPool.AWeaponCarryingNoTypePoolsOnlyTheCreationTypeForItself` (new).
+- `Cataclysm.SkillPool.ASavedChoiceOfASkillNoLongerInThePoolLoadsAndItsKeyTakesItsDefault` (new).
+- `Cataclysm.ConsumptionDouble.ItHoldsOnlyTheSkillsEachOfThePlayersWeaponsCarries` (new).
+
+### THE GENRE
+
+Not researched: no formula or mechanic was proposed. The owner chose between the design as written and a narrower rule,
+and the rule's shape is the owner's words.
 
 ---
 

@@ -19,6 +19,9 @@
 #include "Items/CataclysmItem.h"
 #include "Items/CataclysmWeaponSlotsComponent.h"
 #include "Player/CataclysmPlayerState.h"
+#include "Save/CataclysmSaveApply.h"
+#include "Save/CataclysmSaveGather.h"
+#include "Save/CataclysmSaveRecords.h"
 #include "Tests/CataclysmTestWorld.h"
 #include "Engine/DataTable.h"
 #include "Engine/World.h"
@@ -33,7 +36,12 @@
  * by default. Issue #837, layer 2, ruled 2026-10-25 (Q4 by the owner, "every combination, as the design says"; Q8 and
  * Q11 by the coordinating session).
  *
- * WHAT THESE GUARD. `UCataclysmWeaponSkills::PoolFor` (the cross product, each type's Aura once, a matched pair once)
+ * EACH WEAPON ITS OWN TYPES SINCE 2026-12-03: the owner chose "Each weapon its own types", which replaced Q4's "every
+ * combination". A weapon type is paired only with the damage types that weapon carries itself; the tests below that
+ * name a War Crossbow, a Sword and an Axe of different types, and a weapon carrying no type, hold it.
+ *
+ * WHAT THESE GUARD. `UCataclysmWeaponSkills::PoolFor` (each weapon with its own types, each type's Aura once, a matched
+ * pair once)
  * and `DefaultFillFrom` (each slot's first entry); `UCataclysmWeaponSlotsComponent::InFillOrder` (the creation type
  * first when carried); the pawn handing the slots every worn weapon type in slot order and every carried type
  * (`ACataclysmPlayerCharacter::FillAbilitySlotsFromWornWeapon`); and the two readers of a character's "own" damage
@@ -226,6 +234,41 @@ namespace CataclysmSkillPoolTest
 	{
 		return FString::Join(Names, TEXT(", "));
 	}
+
+	/** A pair's own weapon rows, without the type's Aura, whose weapon type is "All" and which any weapon of it gives. */
+	TArray<FCataclysmWeaponSkill> WeaponRowsOf(const UDataTable* Table, const TCHAR* WeaponType, const TCHAR* DamageType)
+	{
+		return UCataclysmWeaponSkills::SkillsFor(Table, WeaponType, DamageType)
+			.FilterByPredicate([](const FCataclysmWeaponSkill& Skill)
+				{ return !Skill.WeaponType.Equals(UCataclysmWeaponSkills::WeaponIndependent, ESearchCase::IgnoreCase); });
+	}
+
+	/** A damage type's Aura rows alone, the "All" row. */
+	TArray<FCataclysmWeaponSkill> AuraRowsOf(const UDataTable* Table, const TCHAR* DamageType)
+	{
+		return UCataclysmWeaponSkills::SkillsOfDamageType(Table, DamageType)
+			.FilterByPredicate([](const FCataclysmWeaponSkill& Skill)
+				{ return Skill.WeaponType.Equals(UCataclysmWeaponSkills::WeaponIndependent, ESearchCase::IgnoreCase); });
+	}
+
+	/** How many of `Unwanted`'s rows `Pool` holds, by row. A check that it holds none asks that this is nought. */
+	int32 HowManyOf(const TArray<FCataclysmWeaponSkill>& Pool, const TArray<FCataclysmWeaponSkill>& Unwanted)
+	{
+		int32 Held = 0;
+		for (const FCataclysmWeaponSkill& Skill : Unwanted)
+		{
+			Held += Pool.ContainsByPredicate([&Skill](const FCataclysmWeaponSkill& In) { return In.RowName == Skill.RowName; })
+				? 1 : 0;
+		}
+		return Held;
+	}
+
+	/** Each weapon's type and its own types, "Crossbow: War; Fist: Death, Chaos", so a list compares as one string. */
+	FString CarryingAsText(const TArray<FCataclysmWeaponCarrying>& Weapons)
+	{
+		return FString::JoinBy(Weapons, TEXT("; "), [](const FCataclysmWeaponCarrying& Carrying)
+			{ return Carrying.WeaponType + TEXT(": ") + FString::Join(Carrying.DamageTypes, TEXT(", ")); });
+	}
 }
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmSkillPoolTodaysSixTest,
@@ -263,7 +306,7 @@ bool FCataclysmSkillPoolTodaysSixTest::RunTest(const FString&)
 		const FString DamageType = Pair[1];
 		const TArray<FCataclysmWeaponSkill> Today = UCataclysmWeaponSkills::SkillsFor(Table, WeaponType, DamageType);
 		const TArray<FCataclysmWeaponSkill> Pool =
-			UCataclysmWeaponSkills::PoolFor(Table, {WeaponType}, {DamageType});
+			UCataclysmWeaponSkills::PoolForEveryWeaponCarryingEveryType(Table, {WeaponType}, {DamageType});
 		TestEqual(*FString::Printf(TEXT("a %s %s pools what SkillsFor gave, in its order"), *DamageType, *WeaponType),
 				  SkillNamesOf(Pool), SkillNamesOf(Today));
 		TestEqual(*FString::Printf(TEXT("and the %s %s's default fill is those six"), *DamageType, *WeaponType),
@@ -327,10 +370,10 @@ bool FCataclysmSkillPoolTwoTypesTest::RunTest(const FString&)
 
 	// THE CONTROL: ONE TYPE.
 	TestEqual(TEXT("control: a Greataxe carrying Demonic pools six"),
-			  UCataclysmWeaponSkills::PoolFor(Table, {TEXT("Greataxe")}, {TEXT("Demonic")}).Num(), 6);
+			  UCataclysmWeaponSkills::PoolForEveryWeaponCarryingEveryType(Table, {TEXT("Greataxe")}, {TEXT("Demonic")}).Num(), 6);
 
 	const TArray<FCataclysmWeaponSkill> Both =
-		UCataclysmWeaponSkills::PoolFor(Table, {TEXT("Greataxe")}, {TEXT("Demonic"), TEXT("War")});
+		UCataclysmWeaponSkills::PoolForEveryWeaponCarryingEveryType(Table, {TEXT("Greataxe")}, {TEXT("Demonic"), TEXT("War")});
 	TestEqual(TEXT("carrying Demonic and War it pools twelve"), Both.Num(), 12);
 	TestEqual(TEXT("two of them Auras, one for each type"), HowManyIn(Both, ECataclysmAbilitySlot::Aura), 2);
 	TestTrue(TEXT("every Demonic Greataxe skill is in it"),
@@ -342,7 +385,7 @@ bool FCataclysmSkillPoolTwoTypesTest::RunTest(const FString&)
 	TestEqual(TEXT("control: Void has no designed Greataxe row"),
 			  UCataclysmWeaponSkills::SkillsFor(Table, TEXT("Greataxe"), TEXT("Void")).Num(), 0);
 	TestEqual(TEXT("so adding it leaves twelve"),
-			  UCataclysmWeaponSkills::PoolFor(Table, {TEXT("Greataxe")}, {TEXT("Demonic"), TEXT("War"), TEXT("Void")})
+			  UCataclysmWeaponSkills::PoolForEveryWeaponCarryingEveryType(Table, {TEXT("Greataxe")}, {TEXT("Demonic"), TEXT("War"), TEXT("Void")})
 				  .Num(),
 			  12);
 
@@ -383,10 +426,10 @@ bool FCataclysmSkillPoolMatchedPairTest::RunTest(const FString&)
 
 	// THE CONTROL: TWO DIFFERENT WEAPONS DO ADD.
 	TestEqual(TEXT("control: a War Sword beside a War Axe pools eleven"),
-			  UCataclysmWeaponSkills::PoolFor(Table, {TEXT("Sword"), TEXT("Axe")}, {TEXT("War")}).Num(), 11);
+			  UCataclysmWeaponSkills::PoolForEveryWeaponCarryingEveryType(Table, {TEXT("Sword"), TEXT("Axe")}, {TEXT("War")}).Num(), 11);
 
 	const TArray<FCataclysmWeaponSkill> Pair =
-		UCataclysmWeaponSkills::PoolFor(Table, {TEXT("Sword"), TEXT("Sword")}, {TEXT("War")});
+		UCataclysmWeaponSkills::PoolForEveryWeaponCarryingEveryType(Table, {TEXT("Sword"), TEXT("Sword")}, {TEXT("War")});
 	TestEqual(TEXT("two War Swords pool the one Sword's six, in its order"), SkillNamesOf(Pair),
 			  SkillNamesOf(UCataclysmWeaponSkills::SkillsFor(Table, TEXT("Sword"), TEXT("War"))));
 
@@ -407,16 +450,22 @@ bool FCataclysmSkillPoolMatchedPairTest::RunTest(const FString&)
 	return true;
 }
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmSkillPoolEveryCombinationTest,
-	"Cataclysm.SkillPool.TwoWeaponsPoolEveryCombinationOfWeaponAndType",
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmSkillPoolOnlyTheTypesEachCarriesTest,
+	"Cataclysm.SkillPool.TwoWeaponsPoolOnlyTheTypesEachCarries",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
 /**
- * Q4, the owner's "every combination, as the design says": a Sword carrying Demonic beside an Axe carrying War pools
- * the Demonic Sword's and the War Axe's rows AND the War Sword's and the Demonic Axe's, and both Auras: twenty-two. The
- * control is the Sword alone, six.
+ * The owner's "Each weapon its own types" (2026-12-03), which replaced Q4's "every combination": a Sword carrying
+ * Demonic beside an Axe carrying War pools the Demonic Sword's rows and the War Axe's, and each type's Aura, and NOT the
+ * War Sword's or the Demonic Axe's. Until 2026-12-03 this test was
+ * `Cataclysm.SkillPool.TwoWeaponsPoolEveryCombinationOfWeaponAndType` and held the opposite: twenty-two, those two
+ * pairs included.
+ *
+ * CONTROLS: the Sword alone pools six; and the same two weapons under the old rule
+ * (`PoolForEveryWeaponCarryingEveryType`) pool the War Sword's and the Demonic Axe's rows, so the table holds the rows
+ * this pool leaves out and their absence is the rule's.
  */
-bool FCataclysmSkillPoolEveryCombinationTest::RunTest(const FString&)
+bool FCataclysmSkillPoolOnlyTheTypesEachCarriesTest::RunTest(const FString&)
 {
 	using namespace CataclysmSkillPoolTest;
 
@@ -425,9 +474,30 @@ bool FCataclysmSkillPoolEveryCombinationTest::RunTest(const FString&)
 	{
 		return false;
 	}
-	TestEqual(TEXT("on the pure function, two weapons and two types pool twenty-two"),
-			  UCataclysmWeaponSkills::PoolFor(Table, {TEXT("Sword"), TEXT("Axe")}, {TEXT("Demonic"), TEXT("War")}).Num(),
-			  22);
+	const TArray<FCataclysmWeaponSkill> WarSword = WeaponRowsOf(Table, TEXT("Sword"), TEXT("War"));
+	const TArray<FCataclysmWeaponSkill> DemonicAxe = WeaponRowsOf(Table, TEXT("Axe"), TEXT("Demonic"));
+	const TArray<FCataclysmWeaponSkill> DemonicSword = WeaponRowsOf(Table, TEXT("Sword"), TEXT("Demonic"));
+	const TArray<FCataclysmWeaponSkill> WarAxe = WeaponRowsOf(Table, TEXT("Axe"), TEXT("War"));
+	if (!TestTrue(TEXT("set-up: the table names rows for all four pairs"),
+				  !WarSword.IsEmpty() && !DemonicAxe.IsEmpty() && !DemonicSword.IsEmpty() && !WarAxe.IsEmpty()))
+	{
+		return false;
+	}
+	const int32 Expected = DemonicSword.Num() + WarAxe.Num() + 2;
+
+	// ON THE PURE FUNCTION, each weapon handed with its own types.
+	const TArray<FCataclysmWeaponCarrying> SwordAndAxe = {{TEXT("Sword"), {TEXT("Demonic")}}, {TEXT("Axe"), {TEXT("War")}}};
+	const TArray<FCataclysmWeaponSkill> Pure =
+		UCataclysmWeaponSkills::PoolFor(Table, SwordAndAxe, {TEXT("Demonic"), TEXT("War")});
+	TestEqual(TEXT("on the pure function, the Demonic Sword's rows, the War Axe's and two Auras"), Pure.Num(), Expected);
+	TestEqual(TEXT("and none of the War Sword's or the Demonic Axe's"),
+			  HowManyOf(Pure, WarSword) + HowManyOf(Pure, DemonicAxe), 0);
+
+	// CONTROL: THE OLD RULE ON THE SAME WEAPONS POOLS THE ROWS THIS ONE LEAVES OUT.
+	const TArray<FCataclysmWeaponSkill> Old = UCataclysmWeaponSkills::PoolForEveryWeaponCarryingEveryType(
+		Table, {TEXT("Sword"), TEXT("Axe")}, {TEXT("Demonic"), TEXT("War")});
+	TestEqual(TEXT("control: the old rule pools every War Sword and Demonic Axe row"),
+			  HowManyOf(Old, WarSword) + HowManyOf(Old, DemonicAxe), WarSword.Num() + DemonicAxe.Num());
 
 	UWorld* World = MakeWorldThatHasBegunPlay();
 	ON_SCOPE_EXIT { World->DestroyWorld(false); };
@@ -447,15 +517,13 @@ bool FCataclysmSkillPoolEveryCombinationTest::RunTest(const FString&)
 		return false;
 	}
 	const TArray<FCataclysmWeaponSkill>& Pool = Carrier.Slots->GetSkillPool();
-	TestEqual(TEXT("with the Axe carrying War beside it the pool is twenty-two"), Pool.Num(), 22);
-	TestTrue(TEXT("it holds the War Sword's rows, a combination neither weapon carries alone"),
-			 HoldsEvery(Pool, UCataclysmWeaponSkills::SkillsFor(Table, TEXT("Sword"), TEXT("War"))));
-	TestTrue(TEXT("and the Demonic Axe's"),
-			 HoldsEvery(Pool, UCataclysmWeaponSkills::SkillsFor(Table, TEXT("Axe"), TEXT("Demonic"))));
-	TestTrue(TEXT("as well as the Demonic Sword's"),
-			 HoldsEvery(Pool, UCataclysmWeaponSkills::SkillsFor(Table, TEXT("Sword"), TEXT("Demonic"))));
-	TestTrue(TEXT("and the War Axe's"),
-			 HoldsEvery(Pool, UCataclysmWeaponSkills::SkillsFor(Table, TEXT("Axe"), TEXT("War"))));
+	AddInfo(FString::Printf(TEXT("TWO WEAPONS: the pool is %d: %s"), Pool.Num(), *SkillNamesOf(Pool)));
+	TestEqual(TEXT("with the Axe carrying War beside it, the Demonic Sword's rows, the War Axe's and two Auras"),
+			  Pool.Num(), Expected);
+	TestTrue(TEXT("it holds the Demonic Sword's rows"), HoldsEvery(Pool, DemonicSword));
+	TestTrue(TEXT("and the War Axe's"), HoldsEvery(Pool, WarAxe));
+	TestEqual(TEXT("**and none of the War Sword's, a pair neither weapon carries**"), HowManyOf(Pool, WarSword), 0);
+	TestEqual(TEXT("**nor of the Demonic Axe's**"), HowManyOf(Pool, DemonicAxe), 0);
 	TestEqual(TEXT("with one Aura for each type"), HowManyIn(Pool, ECataclysmAbilitySlot::Aura), 2);
 	return true;
 }
@@ -859,6 +927,241 @@ bool FCataclysmSkillPoolPinnedTypeTest::RunTest(const FString&)
 	TestEqual(TEXT("and fill the War Sword's six"), SkillNamesOf(WithoutTheBasic(Pinned.Slots->GetAvailableSkills())),
 			  SkillNamesOf(UCataclysmWeaponSkills::SkillsFor(UCataclysmWeaponSkills::LoadGeneratedTable(), TEXT("Sword"),
 														 TEXT("War"))));
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmSkillPoolCrossbowAndFistTest,
+	"Cataclysm.SkillPool.AWarCrossbowBesideADeathAndChaosFistPoolsOnlyEachWeaponsOwnTypes",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * THE OWNER'S REPORT OF 2026-12-03: "i'm getting access to skills I shouldn't be getting access to. I have a war
+ * crossbow, and then a death/chaos fist and it's giving me access to carrion crows which is a death crossbow skill". The
+ * owner chose "Each weapon its own types". A possessed player wearing a Crossbow carrying War and a Fist carrying Death
+ * and Chaos pools the War Crossbow's rows and War's Aura, the Death Fist's rows and Death's Aura, and nothing else: no
+ * Death Crossbow row, Carrion Crows among them; no War Fist row; and nothing of Chaos, which has no Fist row and so no
+ * Aura either (a type whose carriers give no weapon row gives no Aura). Prints "CROSSBOW AND FIST".
+ *
+ * SET-UP CHECKS THAT THE TABLE HOLDS WHAT THE POOL LEAVES OUT: Carrion Crows is a Death Crossbow row, the War Fist has
+ * rows and Chaos has rows, so each absence below is the rule's and not the table's.
+ */
+bool FCataclysmSkillPoolCrossbowAndFistTest::RunTest(const FString&)
+{
+	using namespace CataclysmSkillPoolTest;
+
+	const UDataTable* Table = UCataclysmWeaponSkills::LoadGeneratedTable();
+	if (!TestNotNull(TEXT("set-up: the weapon skill matrix loads"), Table))
+	{
+		return false;
+	}
+	const TArray<FCataclysmWeaponSkill> WarCrossbow = WeaponRowsOf(Table, TEXT("Crossbow"), TEXT("War"));
+	const TArray<FCataclysmWeaponSkill> DeathFist = WeaponRowsOf(Table, TEXT("Fist"), TEXT("Death"));
+	const TArray<FCataclysmWeaponSkill> DeathCrossbow = WeaponRowsOf(Table, TEXT("Crossbow"), TEXT("Death"));
+	const TArray<FCataclysmWeaponSkill> WarFist = WeaponRowsOf(Table, TEXT("Fist"), TEXT("War"));
+	const TArray<FCataclysmWeaponSkill> WarAura = AuraRowsOf(Table, TEXT("War"));
+	const TArray<FCataclysmWeaponSkill> DeathAura = AuraRowsOf(Table, TEXT("Death"));
+	const TArray<FCataclysmWeaponSkill> EveryChaosRow = UCataclysmWeaponSkills::SkillsOfDamageType(Table, TEXT("Chaos"));
+	const auto IsCarrionCrows = [](const FCataclysmWeaponSkill& Skill) { return Skill.Name == TEXT("Carrion Crows"); };
+	if (!TestTrue(TEXT("set-up: the War Crossbow and the Death Fist have rows, and War and Death one Aura each"),
+				  !WarCrossbow.IsEmpty() && !DeathFist.IsEmpty() && WarAura.Num() == 1 && DeathAura.Num() == 1)
+		|| !TestTrue(TEXT("set-up: Carrion Crows is a Death Crossbow row"), DeathCrossbow.ContainsByPredicate(IsCarrionCrows))
+		|| !TestTrue(TEXT("set-up: the War Fist has rows"), !WarFist.IsEmpty())
+		|| !TestTrue(TEXT("set-up: Chaos has rows"), !EveryChaosRow.IsEmpty()))
+	{
+		return false;
+	}
+	const int32 Expected = WarCrossbow.Num() + DeathFist.Num() + 2;
+
+	UWorld* World = MakeWorldThatHasBegunPlay();
+	ON_SCOPE_EXIT { World->DestroyWorld(false); };
+	const FSkillPoolCarrier Carrier = SpawnBareCarrier(*this, World);
+	const FName Death(TEXT("Death"));
+	const FName Chaos(TEXT("Chaos"));
+	if (!Carrier.IsComplete()
+		|| !Wear(*this, Carrier, Weapon(TEXT("Weapon_Crossbow"), {War}), ECataclysmGearSlot::Weapon1)
+		|| !Wear(*this, Carrier, Weapon(TEXT("Weapon_Fist"), {Death, Chaos}), ECataclysmGearSlot::Weapon2)
+		|| !TestEqual(TEXT("set-up: two weapons are worn"), Carrier.Equipment->WornWeapons().Num(), 2))
+	{
+		return false;
+	}
+	const TArray<FCataclysmWeaponSkill>& Pool = Carrier.Slots->GetSkillPool();
+	AddInfo(FString::Printf(TEXT("CROSSBOW AND FIST: carrying %s; the pool is %d: %s"),
+							*Joined(Carrier.Slots->GetDamageTypes()), Pool.Num(), *SkillNamesOf(Pool)));
+
+	TestTrue(TEXT("the pool holds every War Crossbow row"), HoldsEvery(Pool, WarCrossbow));
+	TestTrue(TEXT("and every Death Fist row"), HoldsEvery(Pool, DeathFist));
+	TestTrue(TEXT("and War's Aura and Death's"), HoldsEvery(Pool, WarAura) && HoldsEvery(Pool, DeathAura));
+	TestEqual(TEXT("and nothing more"), Pool.Num(), Expected);
+	TestEqual(TEXT("**no Death Crossbow row: the Crossbow does not carry Death**"), HowManyOf(Pool, DeathCrossbow), 0);
+	TestFalse(TEXT("**so Carrion Crows is not in it**"), Pool.ContainsByPredicate(IsCarrionCrows));
+	TestEqual(TEXT("**no War Fist row: the Fist does not carry War**"), HowManyOf(Pool, WarFist), 0);
+	TestEqual(TEXT("and no Chaos row: the Fist carries Chaos and has none, so Chaos gives no Aura"),
+			  HowManyOf(Pool, EveryChaosRow), 0);
+
+	// AND ON THE KEYS: no skill held comes from a pair neither weapon carries.
+	TestEqual(TEXT("no key holds a Death Crossbow or War Fist skill"),
+			  HowManyOf(Carrier.Slots->GetAvailableSkills(), DeathCrossbow)
+				  + HowManyOf(Carrier.Slots->GetAvailableSkills(), WarFist),
+			  0);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmSkillPoolNoTypeOfItsOwnTest,
+	"Cataclysm.SkillPool.AWeaponCarryingNoTypePoolsOnlyTheCreationTypeForItself",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * A weapon whose list of damage types is empty carries the creation type, as
+ * `UCataclysmEquipmentComponent::CarriedDamageTypesOf` counts it, and for the pool it carries it ONLY FOR ITSELF
+ * (`UCataclysmEquipmentComponent::WornWeaponsCarrying`). Created Demonic, a Sword with an empty list beside an Axe
+ * carrying War pools the Demonic Sword's rows and the War Axe's, and not the War Sword's or the Demonic Axe's.
+ *
+ * CONTROL: `WornWeaponsCarrying` names the Sword with Demonic and the Axe with War, so the empty list was read as the
+ * creation type and not as nothing.
+ */
+bool FCataclysmSkillPoolNoTypeOfItsOwnTest::RunTest(const FString&)
+{
+	using namespace CataclysmSkillPoolTest;
+
+	const UDataTable* Table = UCataclysmWeaponSkills::LoadGeneratedTable();
+	if (!TestNotNull(TEXT("set-up: the weapon skill matrix loads"), Table))
+	{
+		return false;
+	}
+	const TArray<FCataclysmWeaponSkill> DemonicSword = WeaponRowsOf(Table, TEXT("Sword"), TEXT("Demonic"));
+	const TArray<FCataclysmWeaponSkill> WarAxe = WeaponRowsOf(Table, TEXT("Axe"), TEXT("War"));
+	const TArray<FCataclysmWeaponSkill> WarSword = WeaponRowsOf(Table, TEXT("Sword"), TEXT("War"));
+	const TArray<FCataclysmWeaponSkill> DemonicAxe = WeaponRowsOf(Table, TEXT("Axe"), TEXT("Demonic"));
+	if (!TestTrue(TEXT("set-up: the table names rows for all four pairs"),
+				  !WarSword.IsEmpty() && !DemonicAxe.IsEmpty() && !DemonicSword.IsEmpty() && !WarAxe.IsEmpty()))
+	{
+		return false;
+	}
+
+	UWorld* World = MakeWorldThatHasBegunPlay();
+	ON_SCOPE_EXIT { World->DestroyWorld(false); };
+	const FSkillPoolCarrier Carrier = SpawnBareCarrier(*this, World);
+	if (!Carrier.IsComplete())
+	{
+		return false;
+	}
+	Carrier.State->SetCreationChoice(FName(TEXT("Sword")), Demonic);
+	if (!Wear(*this, Carrier, Weapon(TEXT("Weapon_Sword"), {}), ECataclysmGearSlot::Weapon1)
+		|| !Wear(*this, Carrier, Weapon(TEXT("Weapon_Axe"), {War}), ECataclysmGearSlot::Weapon2)
+		|| !TestEqual(TEXT("set-up: two weapons are worn"), Carrier.Equipment->WornWeapons().Num(), 2))
+	{
+		return false;
+	}
+
+	// THE CONTROL: THE EMPTY LIST IS READ AS THE CREATION TYPE, FOR THE SWORD ALONE.
+	TestEqual(TEXT("control: the Sword carries Demonic and the Axe War"),
+			  CarryingAsText(Carrier.Equipment->WornWeaponsCarrying(Demonic)), FString(TEXT("Sword: Demonic; Axe: War")));
+
+	const TArray<FCataclysmWeaponSkill>& Pool = Carrier.Slots->GetSkillPool();
+	AddInfo(FString::Printf(TEXT("NO TYPE OF ITS OWN: the pool is %d: %s"), Pool.Num(), *SkillNamesOf(Pool)));
+	TestTrue(TEXT("the pool holds the Demonic Sword's rows"), HoldsEvery(Pool, DemonicSword));
+	TestTrue(TEXT("and the War Axe's"), HoldsEvery(Pool, WarAxe));
+	TestEqual(TEXT("**and none of the War Sword's: the Sword carries only the creation type**"),
+			  HowManyOf(Pool, WarSword), 0);
+	TestEqual(TEXT("**nor of the Demonic Axe's: the creation type is the Sword's, not the Axe's**"),
+			  HowManyOf(Pool, DemonicAxe), 0);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmSkillPoolSavedChoiceOutOfThePoolTest,
+	"Cataclysm.SkillPool.ASavedChoiceOfASkillNoLongerInThePoolLoadsAndItsKeyTakesItsDefault",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * A save made under the every-combination pool can hold a choice the pool no longer has: Carrion Crows, a Death Crossbow
+ * skill, on the Support key of a character wearing a Crossbow carrying War and a Fist carrying Death and Chaos. NO SAVE
+ * VERSION BUMP (ruled by the coordinating session, 2026-12-03): the load checks a choice against the skill TABLE and not
+ * the pool (`ACataclysmPlayerState::RestoreSkillChoices`), so it is kept as data and not refused, and the fill skips a
+ * chosen row that is not in the pool (`UCataclysmWeaponSkills::FillWithChoices`, Q5 of 2026-10-25), so the key takes
+ * its default. Prints "SAVED CHOICE".
+ *
+ * CONTROL: the default is read from the player the record was gathered from, which wears the same gear and chose
+ * nothing, so the loaded key is compared with what that gear holds unchosen.
+ */
+bool FCataclysmSkillPoolSavedChoiceOutOfThePoolTest::RunTest(const FString&)
+{
+	using namespace CataclysmSkillPoolTest;
+
+	const UDataTable* Table = UCataclysmWeaponSkills::LoadGeneratedTable();
+	if (!TestNotNull(TEXT("set-up: the weapon skill matrix loads"), Table))
+	{
+		return false;
+	}
+	const FName CarrionCrowsRow(TEXT("Death_Crossbow_Support"));
+	const FCataclysmWeaponSkillRow* CarrionCrows =
+		Table->FindRow<FCataclysmWeaponSkillRow>(CarrionCrowsRow, TEXT(""), /*bWarnIfRowMissing=*/false);
+	if (!TestTrue(TEXT("set-up: the table's Death_Crossbow_Support row is Carrion Crows"),
+				  CarrionCrows && CarrionCrows->SkillName == TEXT("Carrion Crows")))
+	{
+		return false;
+	}
+	const FName Death(TEXT("Death"));
+	const FName Chaos(TEXT("Chaos"));
+	const auto OnSupport = [](const UCataclysmWeaponSlotsComponent* Slots)
+	{
+		const FCataclysmWeaponSkill* Held = Slots->GetAvailableSkills().FindByPredicate(
+			[](const FCataclysmWeaponSkill& Skill) { return Skill.Slot == ECataclysmAbilitySlot::Support; });
+		return Held ? Held->RowName : FName();
+	};
+
+	// THE SAVING PLAYER, WEARING THE OWNER'S GEAR AND CHOOSING NOTHING: its Support key is the default (the control).
+	UWorld* World = MakeWorldThatHasBegunPlay();
+	ON_SCOPE_EXIT { World->DestroyWorld(false); };
+	const FSkillPoolCarrier Saver = SpawnBareCarrier(*this, World);
+	if (!Saver.IsComplete()
+		|| !Wear(*this, Saver, Weapon(TEXT("Weapon_Crossbow"), {War}), ECataclysmGearSlot::Weapon1)
+		|| !Wear(*this, Saver, Weapon(TEXT("Weapon_Fist"), {Death, Chaos}), ECataclysmGearSlot::Weapon2))
+	{
+		return false;
+	}
+	const FName Default = OnSupport(Saver.Slots);
+	if (!TestFalse(TEXT("set-up: the gear fills the Support key"), Default.IsNone())
+		|| !TestNotEqual(TEXT("set-up: with something other than Carrion Crows"), Default, CarrionCrowsRow))
+	{
+		return false;
+	}
+	UCataclysmCharacterSave* Record = NewObject<UCataclysmCharacterSave>();
+	if (!TestTrue(TEXT("set-up: the record is gathered"), FCataclysmSaveGather::CharacterFrom(*Saver.Character, *Record)))
+	{
+		return false;
+	}
+	// THE CHOICE THE OLD POOL ALLOWED, written into the record as a save made before 2026-12-03 could hold it.
+	FCataclysmSkillChoice Choice;
+	Choice.Slot = ECataclysmAbilitySlot::Support;
+	Choice.SkillRow = CarrionCrowsRow;
+	Record->SkillAssignment.Add(Choice);
+
+	// THE LOADING PLAYER, IN A SECOND WORLD SO THE TWO ARE NOT NEIGHBOURS.
+	UWorld* Second = MakeWorldThatHasBegunPlay();
+	ON_SCOPE_EXIT { Second->DestroyWorld(false); };
+	const FSkillPoolCarrier Loader = SpawnBareCarrier(*this, Second);
+	if (!Loader.IsComplete())
+	{
+		return false;
+	}
+	int32 Refused = 0;
+	FString Why;
+	const bool bLoaded = FCataclysmSaveApply::CharacterInto(*Record, *Loader.Character, Refused, Why);
+	const FName Loaded = OnSupport(Loader.Slots);
+	AddInfo(FString::Printf(TEXT("SAVED CHOICE: loaded %s (%s); %d refused; %d weapons worn; the Support key holds %s; "
+								 "the default is %s"),
+							bLoaded ? TEXT("yes") : TEXT("NO"), *Why, Refused, Loader.Equipment->WornWeapons().Num(),
+							*Loaded.ToString(), *Default.ToString()));
+
+	TestTrue(TEXT("the record loads"), bLoaded);
+	TestEqual(TEXT("and refuses no choice: Carrion Crows is still a row of the table"), Refused, 0);
+	TestEqual(TEXT("set-up: the loaded player wears the two weapons"), Loader.Equipment->WornWeapons().Num(), 2);
+	TestNotEqual(TEXT("**the Support key does not hold Carrion Crows, which the pool no longer has**"), Loaded,
+				 CarrionCrowsRow);
+	TestEqual(TEXT("**it holds what the same gear holds with no choice**"), Loaded, Default);
+	TestTrue(TEXT("and the choice is kept, for a weapon that pools it (Q5)"),
+			 Loader.State->GetSkillAssignment().ContainsByPredicate([&CarrionCrowsRow](const FCataclysmSkillChoice& Kept)
+				 { return Kept.Slot == ECataclysmAbilitySlot::Support && Kept.SkillRow == CarrionCrowsRow; }));
 	return true;
 }
 

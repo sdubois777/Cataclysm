@@ -5,6 +5,9 @@
 #include "CoreMinimal.h"
 #include "Components/ActorComponent.h"
 #include "Items/CataclysmItem.h"
+// FOR FCataclysmWeaponCarrying, WHICH WornWeaponsCarrying BELOW RETURNS: each worn weapon with its own damage types, for
+// the skill pool (the owner's "Each weapon its own types", 2026-12-03).
+#include "AbilitySystem/CataclysmWeaponSkills.h"
 // FOR ECataclysmPoolFill, WHICH RefreshAttributes BELOW TAKES A DEFAULT VALUE
 // OF. A forward declaration will not do: naming an enumerator of a scoped enum
 // in a default argument needs the complete type. Issue #1054.
@@ -556,6 +559,17 @@ public:
 	 * `EquippedWeaponType` leaves it out, and with no table the answer is empty.
 	 */
 	TArray<FString> WornWeaponTypes() const;
+
+	/**
+	 * Each worn weapon's type WITH THE DAMAGE TYPES THAT WEAPON CARRIES, in `WornWeaponTypes` order and leaving out the
+	 * same weapons it leaves out, for the skill pool (`UCataclysmWeaponSkills::PoolFor`). The owner's choice of
+	 * 2026-12-03, "Each weapon its own types": a weapon gives skills only for the damage types it carries itself.
+	 *
+	 * A WEAPON WITH AN EMPTY LIST CARRIES `CreationDamageType`, as `CarriedDamageTypesOf` counts it, and for its reason.
+	 * Each weapon's types in its own order, a type it names twice once. With no table the answer is empty, as
+	 * `WornWeaponTypes`' is.
+	 */
+	TArray<FCataclysmWeaponCarrying> WornWeaponsCarrying(FName CreationDamageType) const;
 
 	/**
 	 * Make the weapon creation gave carry `DamageType`, when the creation choice has moved to another damage type
