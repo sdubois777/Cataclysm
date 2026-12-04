@@ -15,7 +15,6 @@
 #include "Items/CataclysmDropRoll.h"
 #include "Items/CataclysmDroppedItem.h"
 #include "Items/CataclysmItem.h"
-#include "Items/CataclysmItemModifiers.h"
 #include "Misc/FileHelper.h"
 #include "Misc/Paths.h"
 #include "Misc/ScopeExit.h"
