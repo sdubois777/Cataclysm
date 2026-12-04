@@ -819,6 +819,8 @@ public:
 	static constexpr const TCHAR* VengefulWraithsDamageSource = TEXT("VengefulWraiths");
 	/** Undying Will's "increased damage output", on a creature it brought back. 2026-11-24. */
 	static constexpr const TCHAR* UndyingWillDamageSource = TEXT("UndyingWill");
+	/** War's 1 On 1: half the attack damage of the allies it ate, flat. 2026-12-03. */
+	static constexpr const TCHAR* OneOnOneDamageSource = TEXT("OneOnOne");
 
 	/**
 	 * Writes one rule's part, replacing what that rule gave before, and rewrites the attack damage. A part that gives
@@ -1187,6 +1189,23 @@ public:
 	TArray<FVector> ArtilleryShellsAt;
 	TArray<TWeakObjectPtr<class ACataclysmTelegraphMarker>> ArtilleryShellMarkers;
 	int32 PhalanxAlliesCounted = 0;
+
+	/**
+	 * What War's 1 On 1 keeps on the creature, 2026-12-03, unsaved as the fields above are. See
+	 * `UCataclysmEnemyModifiers::OneOnOneRow`.
+	 *
+	 * The seconds its warning has left (nought when none is running), where the arena will stand, the player it was
+	 * called on, and its circle; whether it has been called (it is called once, and never again); the arena standing
+	 * now (held weakly: it removes itself at its end); and the maximum health it gained by eating its allies, which
+	 * `ApplyStartingAttributes` adds after every recompute, as `SetRuleDamagePart` keeps the damage.
+	 */
+	float OneOnOneWarningSecondsLeft = 0.0f;
+	FVector OneOnOneCentre = FVector::ZeroVector;
+	TWeakObjectPtr<AActor> OneOnOnePlayer;
+	TWeakObjectPtr<class ACataclysmTelegraphMarker> OneOnOneWarningMarker;
+	bool bOneOnOneCalled = false;
+	TWeakObjectPtr<class ACataclysmOneOnOneArena> OneOnOneArena;
+	float OneOnOneAddedMaxHealth = 0.0f;
 
 	/**
 	 * Writes the attribute changes this creature's modifiers ask for.
