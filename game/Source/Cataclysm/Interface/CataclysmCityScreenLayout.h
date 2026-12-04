@@ -261,6 +261,11 @@ public:
 	 * AN ASCENDANT SAYS WHAT IT HOLDS, since 2026-10-22: "Ascendant, 30
 	 * floors, 2 Edicts by its last floor and a Heavenly Core, 9 days until it
 	 * bites". The count is the Edicts it adds by its deepest floor.
+	 *
+	 * EVERY FORM NAMES THE WALK BEFORE THE DAYS, since 2026-12-03, the owner's
+	 * request: "Horde, 12 floors, walk 12 days, 9 days until it bites", the walk
+	 * in `UCataclysmEmpireMapLayout::WalkPartFor`'s words. The examples above
+	 * are the lines as they were before it.
 	 */
 	UFUNCTION(BlueprintPure, Category = "Cataclysm|Empire")
 	static TArray<FString> DungeonLinesFor(const UCataclysmEmpireRun* Run,
