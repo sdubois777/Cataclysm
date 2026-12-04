@@ -543,8 +543,9 @@ namespace
 	 *
 	 * A SITE WHOSE WALL CUTS OFF MORE THAN A TENTH OF THE FLOOR IS KEPT ONLY AS A FALLBACK: the next is tried, and if
 	 * none cuts off a tenth or less the one that cut off least is taken. A Python copy of this generator measured on
-	 * 120 Halls floors, stairs partway along: a median of 9.5 cells cut off and at most 203, against 13 and 433 when
-	 * the first site was taken.
+	 * 120 Halls floors, stairs 70% to 100% along: a median of 7 cells cut off and at most 103, against 7.5 and 152
+	 * when the first site was taken. With the stairs 50% to 80% along, as they were until 2026-12-03, the same copy
+	 * gave 9.5 and 203, against 13 and 433.
 	 *
 	 * @return whether a room was built; `Plan` is untouched when it was not
 	 */
