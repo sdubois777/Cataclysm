@@ -236,7 +236,7 @@ bool FCataclysmSkillChoiceScreenToolTipTest::RunTest(const FString&)
 {
 	using namespace CataclysmSkillChoiceScreenTest;
 
-	const TArray<FCataclysmWeaponSkill> Pool = UCataclysmWeaponSkills::PoolFor(
+	const TArray<FCataclysmWeaponSkill> Pool = UCataclysmWeaponSkills::PoolForEveryWeaponCarryingEveryType(
 		UCataclysmWeaponSkills::LoadGeneratedTable(), {TEXT("Greataxe")}, {TEXT("Demonic")});
 	const FCataclysmWeaponSkill* Pyroclasm =
 		Pool.FindByPredicate([](const FCataclysmWeaponSkill& Skill) { return Skill.RowName == ScreenPyroclasmRow; });

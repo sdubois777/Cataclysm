@@ -12,6 +12,9 @@
 class UCataclysmAbilitySystemComponent;
 class UCataclysmEquipmentComponent;
 class UDataTable;
+struct FCataclysmFloorPlan;
+struct FCataclysmFloorPopulation;
+struct FCataclysmFloorSections;
 struct FCataclysmHitDelivery;
 struct FCataclysmWeaponSkill;
 
@@ -2031,6 +2034,70 @@ public:
 	 * A HORDE DUNGEON HAS NO STAIRS (`GoToFloor` places none when `bWaveWalksIn`), so this row does nothing there.
 	 */
 	static const TCHAR* LightforgedWallsKey;
+
+	/**
+	 * War's Siege Lines, the row that was Battlefield Tactics (`War_Battlefield_Tactics`). 2026-12-03.
+	 *
+	 * "Barricades cut each floor; every line has one gap, and enemies hold the gaps." THE OWNER'S CHOICE, 2026-12-03:
+	 * asked to replace or remove Battlefield Tactics ("Enemies may employ formations, flanking maneuvers, or defensive
+	 * barriers"), which nothing in the game could do -- no creature moves in formation or flanks -- the owner chose
+	 * the option labelled "Siege Lines (Recommended)", and the row's Description is that option's text word for word.
+	 * The row keeps its danger of 10 and War's count of fifteen rows; its Modifier Name is the option's name, so its
+	 * key, which `tools/generate_datatables.py` builds from the Cataclysm and that name, is `War_Siege_Lines`.
+	 *
+	 * BUILT ON LIGHTFORGED WALLS' SECTIONS (`FCataclysmFloorGenerator::FindSections`). A floor carrying this row is
+	 * made in the Halls layout and divided into two or three sections, as that row's floors are; each line of cells
+	 * a boundary is made of (`FCataclysmFloorSections::BoundaryLines`) is one barricade. Measured on 200 Halls floors
+	 * when sections were built: 178 in three sections, 18 in two, 4 in none.
+	 *
+	 * JUDGEMENTS BY THE WRITING SESSION, accepted by the coordinating session on 2026-12-03:
+	 * - THE GAP IS ONE CELL, THE LINE'S MIDDLE (`SiegeLinesFor`): 4 m, `FCataclysmFloorGenerator::CellSizeCm`.
+	 *   Every other cell of the line holds a pillar in War's colour that blocks movement and shots and stands for the
+	 *   whole floor: nothing opens a barricade.
+	 * - "ENEMIES HOLD THE GAPS": before the floor begins, the middle of one group of the floor's creatures is put no
+	 *   more than `SiegeLinesMostCellsBeyondAGap` cells beyond each gap (`SiegeLinesHoldTheGaps`).
+	 * - WITH LIGHTFORGED WALLS ON THE SAME FLOOR its barrier closes only the gaps, and opens them as it opens a
+	 *   barrier; the barricades stay.
+	 *
+	 * THE COORDINATING SESSION'S RULING, 2026-12-03: "FAR SIDE" is the side of the barricade farther along the path
+	 * from the entrance, which the player reaches after crossing the gap; one group a gap, each group used once, the
+	 * nearest unused group on that side winning.
+	 *
+	 * IT DOES NOTHING on a floor with no sections: a Horde arena, a floor carrying Shadowy Enemies (which refuses
+	 * sections, for Lightforged Walls' reason), a Halls floor on which the search finds none, and a floor whose
+	 * barricades would strand a walkable cell. The floor panel says so.
+	 */
+	static const TCHAR* SiegeLinesKey;
+
+	/** How many cells beyond its gap the middle of the group holding a Siege Lines gap stands, at most. A judgement. */
+	static constexpr int32 SiegeLinesMostCellsBeyondAGap = 2;
+
+	/**
+	 * The barricades a floor's sections make under Siege Lines: `OutBarricaded`, every cell that holds a pillar, and
+	 * `OutGaps`, one cell a line, each the middle of its line's cells taken in order. A line two boundaries share is
+	 * one barricade; a cell that is any line's gap holds no pillar. Returns how many barricades there are. Nothing for
+	 * a floor with no sections. Draws nothing at random.
+	 */
+	static int32 SiegeLinesFor(const FCataclysmFloorSections& Sections, TArray<FIntPoint>& OutBarricaded,
+							   TArray<FIntPoint>& OutGaps);
+
+	/**
+	 * The section on a gap's far side: the highest-numbered section among its four neighbours, since section 0 holds
+	 * the entrance and the sections lie in a row from it. `INDEX_NONE` when no neighbour is in a section.
+	 */
+	static int32 SiegeLinesFarSideOf(const FCataclysmFloorPlan& Plan, const FCataclysmFloorSections& Sections,
+									 FIntPoint Gap);
+
+	/**
+	 * Moves one group of `Population` to each of `Gaps`, in order: the group whose middle is nearest the gap, in a
+	 * straight line, among the groups in the gap's far-side section not yet moved. Its middle is put on the far-side
+	 * cell `SiegeLinesMostCellsBeyondAGap` steps straight on from the gap, or the nearest far-side cell to it, and its
+	 * members on the far-side cells nearest that, no cell another creature holds, no gap and no barricade. Returns the
+	 * group moved to each gap, `INDEX_NONE` for a gap with no group on its far side. Draws nothing at random.
+	 */
+	static TArray<int32> SiegeLinesHoldTheGaps(FCataclysmFloorPopulation& Population, const FCataclysmFloorPlan& Plan,
+											   const FCataclysmFloorSections& Sections,
+											   const TArray<FIntPoint>& Gaps);
 
 	/**
 	 * The row whose statues wake and come for the player. Issues #1820 and #41.

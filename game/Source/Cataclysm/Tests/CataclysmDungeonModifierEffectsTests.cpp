@@ -71223,4 +71223,589 @@ bool FCataclysmLeechSporesMinionKillTest::RunTest(const FString& Parameters)
 	return true;
 }
 
+// ---------------------------------------------------------------------------
+// War_Siege_Lines, which was War_Battlefield_Tactics. 2026-12-03: the owner chose the option labelled "Siege Lines
+// (Recommended)", "Barricades cut each floor; every line has one gap, and enemies hold the gaps." See
+// `UCataclysmDungeonModifierEffects::SiegeLinesKey`. Every floor here is found the way Lightforged Walls' section tests
+// find theirs, by a search over dungeon seeds asserted as set-up, and every kind is made Common so one blow kills.
+// ---------------------------------------------------------------------------
+
+namespace CataclysmDungeonModifierEffectsTest
+{
+	const FName SiegeRow(UCataclysmDungeonModifierEffects::SiegeLinesKey);
+
+	/** What the floor panel says for Siege Lines, or a plain answer when it says nothing. */
+	FString SiegePanelLine(ACataclysmDungeonGameMode* Mode)
+	{
+		const TMap<FName, FString> Counting = Mode->LiveCountsForTheFloor();
+		const FString* Line = Counting.Find(SiegeRow);
+		return Line ? *Line : FString(TEXT("no line"));
+	}
+
+	/**
+	 * The rule as the row states it, worked out here from the floor's sections and not by the game mode: each line of
+	 * a boundary once, its cells in order by X and then Y, its middle the gap (the first of two middles), and every
+	 * other cell barricaded.
+	 */
+	void SiegeLinesExpected(const FCataclysmFloorSections& Sections, TArray<FIntPoint>& OutBarricaded,
+							TArray<FIntPoint>& OutGaps, int32& OutLines)
+	{
+		OutBarricaded.Reset();
+		OutGaps.Reset();
+		TArray<TArray<FIntPoint>> Lines;
+		for (const TArray<TArray<FIntPoint>>& Boundary : Sections.BoundaryLines)
+		{
+			for (TArray<FIntPoint> Line : Boundary)
+			{
+				Line.Sort([](const FIntPoint& A, const FIntPoint& B) { return A.X != B.X ? A.X < B.X : A.Y < B.Y; });
+				if (!Line.IsEmpty() && !Lines.Contains(Line))
+				{
+					Lines.Add(Line);
+				}
+			}
+		}
+		for (const TArray<FIntPoint>& Line : Lines)
+		{
+			OutGaps.AddUnique(Line[(Line.Num() - 1) / 2]);
+		}
+		for (const TArray<FIntPoint>& Line : Lines)
+		{
+			for (const FIntPoint& Cell : Line)
+			{
+				if (!OutGaps.Contains(Cell))
+				{
+					OutBarricaded.AddUnique(Cell);
+				}
+			}
+		}
+		OutLines = Lines.Num();
+	}
+
+	/** Whether two lists hold the same cells, in any order. */
+	bool SameCells(const TArray<FIntPoint>& A, const TArray<FIntPoint>& B)
+	{
+		return TSet<FIntPoint>(A).Num() == A.Num() && TSet<FIntPoint>(B).Num() == B.Num() && A.Num() == B.Num()
+			&& TSet<FIntPoint>(A).Difference(TSet<FIntPoint>(B)).IsEmpty();
+	}
+
+	/** How many raised obstacles stand in the world for this row. */
+	int32 RaisedObstaclesOfRow(UWorld* World, FName Row)
+	{
+		int32 Raised = 0;
+		for (TActorIterator<ACataclysmFloorObstacle> It(World); It; ++It)
+		{
+			Raised += (IsValid(*It) && !It->IsWarning() && It->RowKey() == Row) ? 1 : 0;
+		}
+		return Raised;
+	}
+
+	/** How many walkable cells of the floor's plan cannot be walked to from its entrance now. */
+	int32 CellsTheEntranceCannotReach(const ACataclysmDungeonGameMode* Mode)
+	{
+		const FCataclysmFloorPlan& Plan = Mode->CurrentFloor->GetPlan();
+		const TArray<int32> Distances = CataclysmFloorDistancesFrom(Plan, Plan.Entrance);
+		int32 Stranded = 0;
+		for (int32 Index = 0; Index < Plan.Cells.Num(); ++Index)
+		{
+			const bool bReached = Distances.IsValidIndex(Index) && Distances[Index] != INDEX_NONE;
+			Stranded += (Plan.IsFloor(Plan.CellAt(Index)) && !bReached) ? 1 : 0;
+		}
+		return Stranded;
+	}
+
+	/** Every creature the floor placed that still stands, slain by the player. */
+	bool SlayTheWholeFloor(FAutomationTestBase& Test, const FPossessedPlayer& Player, ACataclysmDungeonGameMode* Mode)
+	{
+		TArray<ACataclysmEnemyCharacter*> Standing;
+		for (const TObjectPtr<ACataclysmEnemyCharacter>& Creature : Mode->FloorEnemies)
+		{
+			if (IsValid(Creature) && !UCataclysmSkillEffects::IsDead(Creature.Get()))
+			{
+				Standing.Add(Creature.Get());
+			}
+		}
+		for (ACataclysmEnemyCharacter* Victim : Standing)
+		{
+			if (!SlayForTheSections(Test, Player, Victim))
+			{
+				return false;
+			}
+		}
+		return true;
+	}
+}
+
+// S1. EVERY CELL OF EVERY BOUNDARY LINE IS BARRICADED BUT ITS MIDDLE, AND THE SAME FLOOR WITHOUT THE ROW HAS NONE.
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmSiegeLinesCellsTest,
+	"Cataclysm.DungeonModifierEffects.SiegeLinesCloseEveryCellOfEveryBoundaryLineButItsMiddleAndAFloorWithoutTheRowHasNone",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmSiegeLinesCellsTest::RunTest(const FString& Parameters)
+{
+	using namespace CataclysmDungeonModifierEffectsTest;
+
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a test world was created"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+
+	const FPossessedPlayer Player(World);
+	ACataclysmDungeonGameMode* Mode = ACurseDungeon(*this, World, Player);
+	if (!Mode)
+	{
+		return false;
+	}
+	MakeEveryKindCommon(Mode);
+	Mode->DungeonModifiers = {SiegeRow};
+	if (!ASectionedFloor(*this, Mode, 2, 3, SectionFloorSeedsTried, /*bEveryBarrierClosed=*/false))
+	{
+		return false;
+	}
+	const int32 SeedFound = Mode->DungeonSeed;
+	const FCataclysmFloorSections Sections = Mode->FloorSectionsNow();
+	TArray<FIntPoint> Barricaded;
+	TArray<FIntPoint> Gaps;
+	int32 Lines = 0;
+	SiegeLinesExpected(Sections, Barricaded, Gaps, Lines);
+	if (!TestTrue(TEXT("set-up: the floor's lines barricade some cells"), Barricaded.Num() > 0))
+	{
+		return false;
+	}
+
+	TestTrue(TEXT("the barricaded cells are every line cell but the middles"),
+			 SameCells(Mode->SiegeLinesBarricadedNow(), Barricaded));
+	TestTrue(TEXT("and the gaps are the middles"), SameCells(Mode->SiegeLinesGapsNow(), Gaps));
+	TestEqual(TEXT("one barricade a line"), Mode->SiegeLinesBarricadesNow(), Lines);
+	TestEqual(TEXT("no barricaded cell is walkable"), SectionCellsWalkable(Mode, Barricaded), 0);
+	TestEqual(TEXT("one pillar stands on each"), SectionPillarsOn(World, Mode, Barricaded), Barricaded.Num());
+	TestEqual(TEXT("and every gap is walkable"), SectionCellsWalkable(Mode, Gaps), Gaps.Num());
+	TestEqual(TEXT("with no pillar on it"), SectionPillarsOn(World, Mode, Gaps), 0);
+	TestEqual(TEXT("the pillars are Siege Lines', one a barricaded cell"), RaisedObstaclesOfRow(World, SiegeRow),
+			  Barricaded.Num());
+	TestEqual(TEXT("and they are every raised obstacle"), RaisedObstaclesInTheWorld(World), Barricaded.Num());
+	TestEqual(TEXT("the game mode counts the same pillars"), Mode->SiegeLinePillarsStanding(), Barricaded.Num());
+	TestEqual(TEXT("no section barrier closes without Lightforged Walls"), SectionBarriersStanding(Mode), 0);
+	const FSectionCensus Census = CountTheSections(Mode);
+	TestTrue(TEXT("set-up: the floor placed creatures"), Census.Creatures > 0);
+	TestEqual(TEXT("no creature stands on a barricade or in a gap"), Census.OnABoundary, 0);
+
+	// THE CONTROL: THE SAME DUNGEON SEED AND FLOOR WITHOUT THE ROW.
+	Mode->DungeonModifiers = {};
+	Mode->DungeonSeed = SeedFound;
+	if (!TestTrue(TEXT("set-up: the same floor without the row was reached"), Mode->GoToFloor(2)))
+	{
+		return false;
+	}
+	TestEqual(TEXT("without the row nothing is barricaded"), Mode->SiegeLinesBarricadedNow().Num(), 0);
+	TestEqual(TEXT("and no gap is named"), Mode->SiegeLinesGapsNow().Num(), 0);
+	TestEqual(TEXT("and no Siege Lines pillar stands"), RaisedObstaclesOfRow(World, SiegeRow), 0);
+	TestEqual(TEXT("so the game mode counts none"), Mode->SiegeLinePillarsStanding(), 0);
+	return true;
+}
+
+// S2. ON TWENTY FLOORS, EVERY WALKABLE CELL CAN STILL BE WALKED TO FROM THE ENTRANCE, THE EXIT INCLUDED.
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmSiegeLinesJoinedTest,
+	"Cataclysm.DungeonModifierEffects.SiegeLinesLeaveTheEntranceJoinedToTheExitAndStrandNoCellOnTwentyHallsFloors",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmSiegeLinesJoinedTest::RunTest(const FString& Parameters)
+{
+	using namespace CataclysmDungeonModifierEffectsTest;
+
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a test world was created"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+
+	const FPossessedPlayer Player(World);
+	ACataclysmDungeonGameMode* Mode = ACurseDungeon(*this, World, Player);
+	if (!Mode)
+	{
+		return false;
+	}
+	MakeEveryKindCommon(Mode);
+	Mode->DungeonModifiers = {SiegeRow};
+
+	int32 InSections = 0;
+	int32 Barricaded = 0;
+	for (int32 Seed = 1; Seed <= SectionFloorSeedsTried; ++Seed)
+	{
+		Mode->DungeonSeed = Seed;
+		if (!TestTrue(FString::Printf(TEXT("set-up: floor 2 of dungeon seed %d was reached"), Seed), Mode->GoToFloor(2)))
+		{
+			return false;
+		}
+		TestEqual(FString::Printf(TEXT("seed %d: the floor is Halls"), Seed),
+				  static_cast<int32>(Mode->CurrentFloor->GetPlan().Layout),
+				  static_cast<int32>(ECataclysmFloorLayout::Halls));
+		if (Mode->FloorSectionsNow().SectionCount() == 0)
+		{
+			TestEqual(FString::Printf(TEXT("seed %d: a floor with no sections has no barricade"), Seed),
+					  Mode->SiegeLinePillarsStanding(), 0);
+			continue;
+		}
+		++InSections;
+		Barricaded += Mode->SiegeLinesBarricadesNow() > 0 ? 1 : 0;
+		TestTrue(FString::Printf(TEXT("seed %d: a floor in sections raises its barricades"), Seed),
+				 Mode->SiegeLinesBarricadesNow() > 0 && Mode->SiegeLinePillarsStanding() > 0);
+		TestEqual(FString::Printf(TEXT("seed %d: no barricaded cell is walkable"), Seed),
+				  SectionCellsWalkable(Mode, Mode->SiegeLinesBarricadedNow()), 0);
+		TestEqual(FString::Printf(TEXT("seed %d: no walkable cell is cut off from the entrance"), Seed),
+				  CellsTheEntranceCannotReach(Mode), 0);
+		const FCataclysmFloorPlan& Plan = Mode->CurrentFloor->GetPlan();
+		const TArray<int32> Distances = CataclysmFloorDistancesFrom(Plan, Plan.Entrance);
+		const int32 ExitIndex = Plan.IndexOf(Plan.Exit);
+		TestTrue(FString::Printf(TEXT("seed %d: the exit can be walked to"), Seed),
+				 Distances.IsValidIndex(ExitIndex) && Distances[ExitIndex] != INDEX_NONE);
+	}
+	AddInfo(FString::Printf(TEXT("%d of %d floors in sections, %d of them barricaded"), InSections,
+							SectionFloorSeedsTried, Barricaded));
+	TestTrue(TEXT("set-up: some floor of the twenty is in sections"), InSections > 0);
+	return true;
+}
+
+// S3. ONE GROUP STANDS JUST BEYOND EVERY GAP, ON ITS FAR SIDE: the side of the boundary farther along the path from the
+// entrance, which the player reaches after crossing the gap. One group a gap, each used once. The coordinating
+// session's ruling, 2026-12-03.
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmSiegeLinesHeldTest,
+	"Cataclysm.DungeonModifierEffects.UnderSiegeLinesAPackStandsJustBeyondEveryGap",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmSiegeLinesHeldTest::RunTest(const FString& Parameters)
+{
+	using namespace CataclysmDungeonModifierEffectsTest;
+	using Effects = UCataclysmDungeonModifierEffects;
+
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a test world was created"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+
+	const FPossessedPlayer Player(World);
+	ACataclysmDungeonGameMode* Mode = ACurseDungeon(*this, World, Player);
+	if (!Mode)
+	{
+		return false;
+	}
+	MakeEveryKindCommon(Mode);
+	Mode->DungeonModifiers = {SiegeRow};
+
+	// SET-UP: A FLOOR IN THREE SECTIONS WHOSE EVERY GAP HAS A GROUP ON ITS FAR SIDE TO HOLD IT.
+	bool bFound = false;
+	for (int32 Seed = 1; Seed <= SectionFloorSeedsTried && !bFound; ++Seed)
+	{
+		Mode->DungeonSeed = Seed;
+		if (!Mode->GoToFloor(2) || Mode->FloorSectionsNow().SectionCount() != 3 || Mode->SiegeLinesGapsNow().IsEmpty())
+		{
+			continue;
+		}
+		bFound = !Mode->SiegeLinesGroupAtGapNow().Contains(INDEX_NONE);
+		if (bFound)
+		{
+			AddInfo(FString::Printf(TEXT("set-up: dungeon seed %d, %d gaps"), Seed, Mode->SiegeLinesGapsNow().Num()));
+		}
+	}
+	if (!TestTrue(TEXT("set-up: a floor in three sections with a group for every gap"), bFound))
+	{
+		return false;
+	}
+
+	const FCataclysmFloorPlan& Plan = Mode->CurrentFloor->GetPlan();
+	const FCataclysmFloorSections& Sections = Mode->FloorSectionsNow();
+	const TArray<FIntPoint>& Gaps = Mode->SiegeLinesGapsNow();
+	const TArray<int32>& Groups = Mode->SiegeLinesGroupAtGapNow();
+	TestEqual(TEXT("one group named for each gap"), Groups.Num(), Gaps.Num());
+	TestEqual(TEXT("and no group named twice"), TSet<int32>(Groups).Num(), Groups.Num());
+	const TArray<int32> Distances = CataclysmFloorDistancesFrom(Plan, Plan.Entrance);
+	const auto DistanceTo = [&Plan, &Distances](FIntPoint Cell)
+	{
+		const int32 Index = Plan.IndexOf(Cell);
+		return Distances.IsValidIndex(Index) ? Distances[Index] : INDEX_NONE;
+	};
+
+	TSet<FIntPoint> MiddlesHolding;
+	for (int32 Gap = 0; Gap < Gaps.Num(); ++Gap)
+	{
+		const FIntPoint Cell = Gaps[Gap];
+		const int32 Far = Effects::SiegeLinesFarSideOf(Plan, Sections, Cell);
+
+		// "FARTHER ALONG THE PATH FROM THE ENTRANCE", measured: a neighbour of the gap in the far section is one step
+		// farther from the entrance than the gap is.
+		bool bAFarNeighbourIsFarther = false;
+		for (const FIntPoint& Step : {FIntPoint(1, 0), FIntPoint(-1, 0), FIntPoint(0, 1), FIntPoint(0, -1)})
+		{
+			bAFarNeighbourIsFarther = bAFarNeighbourIsFarther
+				|| (Sections.SectionOf(Plan, Cell + Step) == Far && DistanceTo(Cell + Step) > DistanceTo(Cell));
+		}
+		TestTrue(FString::Printf(TEXT("gap %d: its far side is a section beyond the entrance's"), Gap), Far >= 1);
+		TestTrue(FString::Printf(TEXT("gap %d: and is the side farther along the path from the entrance"), Gap),
+				 bAFarNeighbourIsFarther);
+
+		// A CREATURE STANDS ON A GROUP'S MIDDLE ON THAT SIDE, NO MORE THAN TWO CELLS FROM THE GAP, AND EVERY MEMBER OF
+		// THAT GROUP STANDS ON THAT SIDE TOO.
+		bool bHeld = false;
+		for (const TObjectPtr<ACataclysmEnemyCharacter>& Creature : Mode->FloorEnemies)
+		{
+			if (!IsValid(Creature) || UCataclysmSkillEffects::IsDead(Creature.Get()))
+			{
+				continue;
+			}
+			const FIntPoint Middle = Creature->PackMiddleCell;
+			const FIntPoint Stands = Mode->CurrentFloor->CellOfWorld(Creature->GetActorLocation());
+			const int32 Steps = FMath::Abs(Middle.X - Cell.X) + FMath::Abs(Middle.Y - Cell.Y);
+			if (Stands != Middle || Sections.SectionOf(Plan, Middle) != Far
+				|| Steps > Effects::SiegeLinesMostCellsBeyondAGap || MiddlesHolding.Contains(Middle))
+			{
+				continue;
+			}
+			bool bEveryMemberOnTheFarSide = true;
+			for (const TObjectPtr<ACataclysmEnemyCharacter>& Member : Mode->FloorEnemies)
+			{
+				if (IsValid(Member) && Member->PackMiddleCell == Middle)
+				{
+					bEveryMemberOnTheFarSide = bEveryMemberOnTheFarSide
+						&& Sections.SectionOf(Plan, Mode->CurrentFloor->CellOfWorld(Member->GetActorLocation())) == Far;
+				}
+			}
+			if (bEveryMemberOnTheFarSide)
+			{
+				MiddlesHolding.Add(Middle);
+				bHeld = true;
+				break;
+			}
+		}
+		TestTrue(FString::Printf(TEXT("gap %d: a group's middle stands on its far side within %d cells"), Gap,
+								 Effects::SiegeLinesMostCellsBeyondAGap),
+				 bHeld);
+	}
+	TestEqual(TEXT("a different group holds each gap"), MiddlesHolding.Num(), Gaps.Num());
+	return true;
+}
+
+// S4. THE BARRICADES STAND FOR THE WHOLE FLOOR: AFTER EVERY CREATURE IS SLAIN, AND AFTER THE PLAYER DIES AND RETURNS.
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmSiegeLinesStayTest,
+	"Cataclysm.DungeonModifierEffects.SiegeLinesBarricadesStillStandOnceTheFloorIsCleared",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmSiegeLinesStayTest::RunTest(const FString& Parameters)
+{
+	using namespace CataclysmDungeonModifierEffectsTest;
+
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a test world was created"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+
+	const FPossessedPlayer Player(World);
+	ACataclysmDungeonGameMode* Mode = ACurseDungeon(*this, World, Player);
+	if (!Mode)
+	{
+		return false;
+	}
+	MakeEveryKindCommon(Mode);
+	Mode->DungeonModifiers = {SiegeRow};
+	if (!ASectionedFloor(*this, Mode, 2, 3, SectionFloorSeedsTried, /*bEveryBarrierClosed=*/false))
+	{
+		return false;
+	}
+	const TArray<FIntPoint> Barricaded = Mode->SiegeLinesBarricadedNow();
+	const int32 Barricades = Mode->SiegeLinesBarricadesNow();
+	if (!TestTrue(TEXT("set-up: the floor is barricaded"), Barricaded.Num() > 0 && Barricades > 0))
+	{
+		return false;
+	}
+
+	if (!SlayTheWholeFloor(*this, Player, Mode))
+	{
+		return false;
+	}
+	Beat(Mode, 1);
+	TestEqual(TEXT("set-up: nothing the floor placed still stands"), CountTheSections(Mode).Creatures, 0);
+	TestEqual(TEXT("every barricaded cell is still closed"), SectionCellsWalkable(Mode, Barricaded), 0);
+	TestEqual(TEXT("with its pillar"), SectionPillarsOn(World, Mode, Barricaded), Barricaded.Num());
+	TestEqual(TEXT("the game mode counts them all"), Mode->SiegeLinePillarsStanding(), Barricaded.Num());
+	TestEqual(TEXT("and the panel still counts the barricades"), SiegePanelLine(Mode),
+			  FString::Printf(TEXT("siege lines: %d barricades, each with one gap"), Barricades));
+	TestFalse(TEXT("Siege Lines seals no stairs"), Mode->StairsSealedBy().Contains(SiegeRow));
+
+	// THE PLAYER DIES AND RETURNS AT THE ENTRANCE.
+	UCataclysmSkillEffects::ReduceHealthDirectly(Player.Character, Player.Character, 1000000.0f);
+	if (!TestTrue(TEXT("set-up: the player died"), UCataclysmSkillEffects::IsDead(Player.Character)))
+	{
+		return false;
+	}
+	Player.Character->Revive();
+	Beat(Mode, 1);
+	TestEqual(TEXT("after the player returns every barricaded cell is still closed"),
+			  SectionCellsWalkable(Mode, Barricaded), 0);
+	TestEqual(TEXT("and no pillar has gone"), Mode->SiegeLinePillarsStanding(), Barricaded.Num());
+	return true;
+}
+
+// S5. WITH LIGHTFORGED WALLS ON THE SAME FLOOR, ITS BARRIERS CLOSE THE GAPS, OPEN THEM WHEN A SECTION IS SLAIN, AND THE
+// BARRICADES STAY.
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmSiegeLinesWithWallsTest,
+	"Cataclysm.DungeonModifierEffects.WithLightforgedWallsTooTheGapsOpenWhenTheSectionIsClearedAndTheBarricadesStay",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmSiegeLinesWithWallsTest::RunTest(const FString& Parameters)
+{
+	using namespace CataclysmDungeonModifierEffectsTest;
+
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a test world was created"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+
+	const FPossessedPlayer Player(World);
+	ACataclysmDungeonGameMode* Mode = ACurseDungeon(*this, World, Player);
+	if (!Mode)
+	{
+		return false;
+	}
+	MakeEveryKindCommon(Mode);
+	Mode->DungeonModifiers = {WallsRow, SiegeRow};
+	if (!ASectionedFloor(*this, Mode, 2, 3, SectionFloorSeedsTried, /*bEveryBarrierClosed=*/true,
+						 /*SharedCellsWanted=*/0))
+	{
+		return false;
+	}
+	const FCataclysmFloorSections Sections = Mode->FloorSectionsNow();
+	const TArray<FIntPoint> Barricaded = Mode->SiegeLinesBarricadedNow();
+	TArray<TArray<FIntPoint>> GapsOf;
+	TArray<TArray<FIntPoint>> BarricadedOf;
+	for (const TArray<FIntPoint>& Boundary : Sections.Boundaries)
+	{
+		TArray<FIntPoint>& Gaps = GapsOf.AddDefaulted_GetRef();
+		TArray<FIntPoint>& Closed = BarricadedOf.AddDefaulted_GetRef();
+		for (const FIntPoint& Cell : Boundary)
+		{
+			(Mode->SiegeLinesGapsNow().Contains(Cell) ? Gaps : Closed).Add(Cell);
+		}
+	}
+	if (!TestTrue(TEXT("set-up: the floor is barricaded"), Barricaded.Num() > 0)
+		|| !TestEqual(TEXT("set-up: two boundaries"), GapsOf.Num(), 2)
+		|| !TestTrue(TEXT("set-up: each with a gap"), !GapsOf[0].IsEmpty() && !GapsOf[1].IsEmpty()))
+	{
+		return false;
+	}
+
+	// BOTH BARRIERS STAND: EVERY GAP CLOSED, AND ONE PILLAR ON EVERY BOUNDARY CELL, NOT TWO.
+	TestEqual(TEXT("both barriers stand"), SectionBarriersStanding(Mode), 2);
+	TestEqual(TEXT("no gap is walkable"), SectionCellsWalkable(Mode, GapsOf[0]) + SectionCellsWalkable(Mode, GapsOf[1]),
+			  0);
+	TestEqual(TEXT("one pillar stands on each gap"), SectionPillarsOn(World, Mode, GapsOf[0])
+			  + SectionPillarsOn(World, Mode, GapsOf[1]), GapsOf[0].Num() + GapsOf[1].Num());
+	TestEqual(TEXT("and one, not two, on each barricaded cell"), SectionPillarsOn(World, Mode, Barricaded),
+			  Barricaded.Num());
+	TestEqual(TEXT("Lightforged Walls' pillars stand on the gaps alone"), RaisedObstaclesOfRow(World, WallsRow),
+			  GapsOf[0].Num() + GapsOf[1].Num());
+
+	// SECTION 0 SLAIN: BARRIER 0'S GAPS OPEN, ITS BARRICADES STAY, AND BARRIER 1 STANDS.
+	if (!SlayTheSection(*this, Player, Mode, 0))
+	{
+		return false;
+	}
+	Beat(Mode, 1);
+	TestFalse(TEXT("barrier 0 is open"), Mode->SectionBarrierIsClosed(0));
+	TestEqual(TEXT("its gaps are walkable"), SectionCellsWalkable(Mode, GapsOf[0]), GapsOf[0].Num());
+	TestEqual(TEXT("with no pillar"), SectionPillarsOn(World, Mode, GapsOf[0]), 0);
+	TestEqual(TEXT("its barricades are still closed"), SectionCellsWalkable(Mode, BarricadedOf[0]), 0);
+	TestEqual(TEXT("with their pillars"), SectionPillarsOn(World, Mode, BarricadedOf[0]), BarricadedOf[0].Num());
+	TestTrue(TEXT("barrier 1 is still closed"), Mode->SectionBarrierIsClosed(1));
+	TestEqual(TEXT("so its gaps are not walkable"), SectionCellsWalkable(Mode, GapsOf[1]), 0);
+
+	// SECTION 1 SLAIN: EVERY GAP IS OPEN AND EVERY BARRICADE STANDS.
+	if (!SlayTheSection(*this, Player, Mode, 1))
+	{
+		return false;
+	}
+	Beat(Mode, 1);
+	TestEqual(TEXT("no barrier stands"), SectionBarriersStanding(Mode), 0);
+	TestEqual(TEXT("barrier 1's gaps are walkable"), SectionCellsWalkable(Mode, GapsOf[1]), GapsOf[1].Num());
+	TestEqual(TEXT("every barricaded cell is still closed"), SectionCellsWalkable(Mode, Barricaded), 0);
+	TestEqual(TEXT("and every Siege Lines pillar stands"), Mode->SiegeLinePillarsStanding(), Barricaded.Num());
+	TestEqual(TEXT("and no Lightforged Walls pillar does"), RaisedObstaclesOfRow(World, WallsRow), 0);
+	TestEqual(TEXT("and no walkable cell is cut off from the entrance"), CellsTheEntranceCannotReach(Mode), 0);
+	return true;
+}
+
+// S6. THE ROW IS BUILT, UNDER ITS NEW NAME, AND THE PANEL COUNTS ITS BARRICADES OR SAYS THERE ARE NONE.
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmSiegeLinesBuiltTest,
+	"Cataclysm.DungeonModifierEffects.TheBattlefieldTacticsRowIsBuiltAsSiegeLinesAndThePanelCountsItsBarricades",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmSiegeLinesBuiltTest::RunTest(const FString& Parameters)
+{
+	using namespace CataclysmDungeonModifierEffectsTest;
+	using Effects = UCataclysmDungeonModifierEffects;
+
+	TestEqual(TEXT("the row's key is built from its new name"), SiegeRow, FName(TEXT("War_Siege_Lines")));
+	TestNull(TEXT("and the key it had is no row"),
+			 UCataclysmDungeonModifierTable::FindRow(UCataclysmDungeonModifierTable::LoadDungeonModifierTable(),
+													 FName(TEXT("War_Battlefield_Tactics"))));
+	TestEqual(TEXT("it is built"), static_cast<int32>(Effects::BuiltStateOf(SiegeRow)),
+			  static_cast<int32>(ECataclysmModifierBuilt::Built));
+	TestTrue(TEXT("and is a row with a rule"), Effects::KeysWithARule().Contains(SiegeRow));
+	TestEqual(TEXT("CONTROL: War's Supply Lines is not built"),
+			  static_cast<int32>(Effects::BuiltStateOf(FName(TEXT("War_Supply_Lines")))),
+			  static_cast<int32>(ECataclysmModifierBuilt::NotBuilt));
+	const FCataclysmDungeonModifierRow* Row = UCataclysmDungeonModifierTable::FindRow(
+		UCataclysmDungeonModifierTable::LoadDungeonModifierTable(), SiegeRow);
+	if (TestNotNull(TEXT("the row is in the table"), Row))
+	{
+		TestEqual(TEXT("its name is the owner's option's"), Row->ModifierName, FString(TEXT("Siege Lines")));
+		TestEqual(TEXT("its Description is that option's text"), Row->Description,
+				  FString(TEXT("Barricades cut each floor; every line has one gap, and enemies hold the gaps.")));
+		TestEqual(TEXT("and its danger is still 10"), Row->Weight, 10.0f);
+	}
+
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a test world was created"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+
+	const FPossessedPlayer Player(World);
+	ACataclysmDungeonGameMode* Mode = ACurseDungeon(*this, World, Player);
+	if (!Mode)
+	{
+		return false;
+	}
+	MakeEveryKindCommon(Mode);
+	Mode->DungeonModifiers = {SiegeRow};
+	if (!ASectionedFloor(*this, Mode, 2, 3, SectionFloorSeedsTried, /*bEveryBarrierClosed=*/false))
+	{
+		return false;
+	}
+	const int32 SeedFound = Mode->DungeonSeed;
+	TestTrue(TEXT("set-up: the floor has barricades"), Mode->SiegeLinesBarricadesNow() > 0);
+	TestEqual(TEXT("the panel counts them"), SiegePanelLine(Mode),
+			  FString::Printf(TEXT("siege lines: %d barricades, each with one gap"), Mode->SiegeLinesBarricadesNow()));
+
+	// THE SAME FLOOR WITH SHADOWY ENEMIES TOO HAS NO SECTIONS, SO NO BARRICADE, AND THE PANEL SAYS SO.
+	Mode->DungeonModifiers = {SiegeRow, FName(Effects::ShadowyEnemiesKey)};
+	Mode->DungeonSeed = SeedFound;
+	if (!TestTrue(TEXT("set-up: the same floor with Shadowy Enemies too was reached"), Mode->GoToFloor(2)))
+	{
+		return false;
+	}
+	TestEqual(TEXT("set-up: it has no sections"), Mode->FloorSectionsNow().SectionCount(), 0);
+	TestEqual(TEXT("so no Siege Lines pillar stands"), Mode->SiegeLinePillarsStanding(), 0);
+	TestEqual(TEXT("and the panel says there is none"), SiegePanelLine(Mode),
+			  FString(TEXT("siege lines: none on this floor")));
+	return true;
+}
+
 #endif // WITH_AUTOMATION_TESTS

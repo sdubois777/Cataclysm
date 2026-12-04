@@ -131,9 +131,11 @@ public:
 	FName GetCapstoneAwaitingAChoice() const { return ChoosingOptionFor; }
 
 	/**
-	 * What a press of one of the list's entries does: a view shows it; an option is chosen (or taken as Imperial
-	 * Prowess's extra option); Back leaves a capstone's options for the views, choosing and spending nothing; Confirm
-	 * buys the capstone point asked about, and Cancel puts the views back without buying it.
+	 * What a press of one of the list's entries does: a view shows it; an option is chosen, and its capstone's point is
+	 * then asked about at once, or the line says why it cannot be bought now (since 2026-12-03, the owner's "Choose, then
+	 * ask at once"); Imperial Prowess's extra option is taken and asks nothing; Back leaves a capstone's options for the
+	 * views, choosing and spending nothing; Confirm buys the capstone point asked about, and Cancel puts the views back
+	 * without buying it, the option still chosen.
 	 *
 	 * PUBLIC SO A TEST CAN PRESS THE LIST, for the reason `TouchNode` is: `HandleBranchClicked` is bound by reflection to
 	 * buttons no headless test can reach, and is one line calling this.
@@ -148,8 +150,9 @@ public:
 	 * The centre capstone whose point the list is asking whether to buy ("Buy Foundations of the Empire with The Aegis of
 	 * Hope?", with Confirm and Cancel), or none. The owner, 2026-12-02: "yes, show the chosen option and confirm".
 	 *
-	 * SET BY A CLICK ON A CENTRE CAPSTONE WITH AN OPTION CHOSEN AND ITS POINT NOT BOUGHT, when the purchase would be
-	 * allowed (`UCataclysmGameInstance::RefusalForBuyingEmpireTreePoint`). A purchase the rules refuse asks nothing: the
+	 * SET BY A CLICK ON A CENTRE CAPSTONE WITH AN OPTION CHOSEN AND ITS POINT NOT BOUGHT, or by a press of one of its
+	 * options in the list, chosen or chosen again (since 2026-12-03), when the purchase would be allowed
+	 * (`UCataclysmGameInstance::RefusalForBuyingEmpireTreePoint`). A purchase the rules refuse asks nothing: the
 	 * click shows the refusal at once, as any other node's does. CLEARED BY ANY OTHER PRESS: another node, a view,
 	 * Respec, Back, Cancel or Confirm.
 	 */

@@ -240,6 +240,11 @@ TArray<FString> UCataclysmCityScreenLayout::DungeonLinesFor(
 		const FString Marked =
 			Words.IsEmpty() ? FString() : FString::Join(Words, TEXT(" ")) + TEXT(", ");
 
+		// EVERY FORM NAMES THE WALK BEFORE THE DAYS UNTIL IT BITES, since 2026-12-03, in the empire map's words
+		// (`UCataclysmEmpireMapLayout::WalkPartFor`): what the run charges to walk it, after the empire upgrade tree
+		// and city upgrades. The days until it bites do not change with the walk.
+		const FString Walk = UCataclysmEmpireMapLayout::WalkPartFor(Run, DungeonId);
+
 		// A HOLLOW SAYS WHETHER IT IS STILL SHRINKING AND TO WHAT, since
 		// 2026-10-22. It loses a floor a day down to half its natural depth,
 		// and a player choosing which dungeon to walk wants to know how deep
@@ -254,8 +259,8 @@ TArray<FString> UCataclysmCityScreenLayout::DungeonLinesFor(
 								  Dungeon->Floors - LeftToLose)
 				: FString(TEXT("no longer shrinking"));
 
-			Lines.Add(FString::Printf(TEXT("%s%d floors, %s, %.0f days until it bites"),
-									  *Marked, Dungeon->Floors, *Shrinking,
+			Lines.Add(FString::Printf(TEXT("%s%d floors, %s, %s, %.0f days until it bites"),
+									  *Marked, Dungeon->Floors, *Shrinking, *Walk,
 									  Run->Clock->DaysUntilResolveFor(DungeonId)));
 			continue;
 		}
@@ -272,14 +277,14 @@ TArray<FString> UCataclysmCityScreenLayout::DungeonLinesFor(
 				: FString::Printf(TEXT("%d Edicts"), Edicts);
 
 			Lines.Add(FString::Printf(
-				TEXT("%s%d floors, %s by its last floor and a Heavenly Core, %.0f days until it bites"),
-				*Marked, Dungeon->Floors, *Held,
+				TEXT("%s%d floors, %s by its last floor and a Heavenly Core, %s, %.0f days until it bites"),
+				*Marked, Dungeon->Floors, *Held, *Walk,
 				Run->Clock->DaysUntilResolveFor(DungeonId)));
 			continue;
 		}
 
-		Lines.Add(FString::Printf(TEXT("%s%d floors, %.0f days until it bites"),
-								  *Marked, Dungeon->Floors,
+		Lines.Add(FString::Printf(TEXT("%s%d floors, %s, %.0f days until it bites"),
+								  *Marked, Dungeon->Floors, *Walk,
 								  Run->Clock->DaysUntilResolveFor(DungeonId)));
 	}
 

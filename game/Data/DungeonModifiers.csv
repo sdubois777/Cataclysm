@@ -110,7 +110,7 @@ War_Supply_Lines,War,Supply Lines,20.0,"A supply cart must be escorted to the en
 War_Royal_Guard,War,Royal Guard,10.0,"When an above Uncommon ranked enemy drops below 30% health, there is a 50% chance they summon two guards of the next higher rank."
 War_Forced_March,War,Forced March,5.0,"You take stacking damage if you stand still for >3s. It forces a ""run and gun"" playstyle."
 War_Battlefield_Relics,War,Battlefield Relics,10.0,"Scattered throughout the dungeon are ancient relics of war that can be activated to give powerful but temporary buffs. However, activating a relic also summons the spirits of fallen warriors who will relentlessly pursue the players until they are defeated."
-War_Battlefield_Tactics,War,Battlefield Tactics,10.0,"War-themed dungeons feature strategic encounters where players must utilize tactical positioning and coordination. Enemies may employ formations, flanking maneuvers, or defensive barriers that require players to adapt their approach."
+War_Siege_Lines,War,Siege Lines,10.0,"Barricades cut each floor; every line has one gap, and enemies hold the gaps."
 War_Blood_Debt,War,Blood Debt,10.0,"Players start the dungeon owing a ""blood debt"" to a war god. As they kill enemies, they reduce the debt, gaining blessings. However, if they fail to pay off the debt by the end, they are cursed with a powerful debuff during the boss fight."
 War_Blood_Forged_Champions,War,Blood-Forged Champions,10.0,"Elite enemies absorb the strength of nearby dying allies, growing stronger and potentially transforming into a mini-boss."
 War_Commander_s_Aura,War,Commander's Aura,5.0,"Certain elite enemies act as commanders, providing buffs (e.g., increased health, damage, or resistance) to nearby allies."

@@ -136,6 +136,23 @@ struct CATACLYSM_API FCataclysmSkillChoice
 };
 
 /**
+ * One worn weapon as the skill pool reads it: its weapon type and the damage types THAT weapon carries.
+ *
+ * WHY THE TWO ARE KEPT TOGETHER. The pool pairs a weapon type only with the damage types that weapon carries itself
+ * (the owner's choice of 2026-12-03, "Each weapon its own types"). Two flat lists, every worn weapon type and every
+ * carried damage type, cannot say which weapon carries which type, and pairing them was the old rule. Built from the worn
+ * weapons by `UCataclysmEquipmentComponent::WornWeaponsCarrying`.
+ */
+struct CATACLYSM_API FCataclysmWeaponCarrying
+{
+	/** As the item bases table spells it, for example "Crossbow". */
+	FString WeaponType;
+
+	/** The damage types this weapon carries, for example {"Death", "Chaos"}. */
+	TArray<FString> DamageTypes;
+};
+
+/**
  * Which skills a weapon makes available, read from the weapon skill matrix.
  *
  * WHAT DECIDES A CHARACTER'S SIX ABILITIES. The equipped weapon's TYPE and the
@@ -190,26 +207,38 @@ public:
 	static TArray<FCataclysmWeaponSkill> SkillsOfDamageType(const UDataTable* Table, const FString& DamageType);
 
 	/**
-	 * THE POOL: every skill a character wearing these weapon types and carrying these damage types may draw from. Issue
-	 * #837 layer 2, ruled 2026-10-25 (Q4, the owner: "every combination, as the design says").
+	 * THE POOL: every skill a character wearing these weapons may draw from. Issue #837 layer 2; the pairing ruled by
+	 * the owner on 2026-12-03, "Each weapon its own types", which replaced Q4 of 2026-10-25 ("every combination").
 	 *
-	 * EVERY COMBINATION. For each damage type, each weapon type's designed rows, one per slot as `SkillsFor` reads one
-	 * pair, and then that damage type's weapon-independent rows (its Aura) once. `docs/Cataclysm_GDD_v2.md`: "Every
-	 * combination of an equipped weapon type and an available damage type contributes its skills to that pool." So a
-	 * Sword carrying Demonic beside an Axe carrying War pools the War Sword's rows and the Demonic Axe's too.
+	 * EACH WEAPON ITS OWN TYPES. For each damage type of `TypesInFillOrder`, each weapon THAT CARRIES IT gives its
+	 * weapon type's designed rows for it, one per slot as `SkillsFor` reads one pair, and then that damage type's
+	 * weapon-independent rows (its Aura) once. A War Crossbow beside a Fist carrying Death and Chaos pools the War
+	 * Crossbow's rows and the Death Fist's, and not the Death Crossbow's or the War Fist's.
 	 *
 	 * A TYPE THAT GIVES NO WEAPON ROW GIVES NO AURA, for the reason `SkillsFor` gives: covered or not covered is all or
-	 * nothing, so a War Wand pools nothing at all.
+	 * nothing, so a War Wand pools nothing at all. Read per weapon: a type whose carriers give no row gives no Aura,
+	 * whatever the other weapons are (ruled by the coordinating session, 2026-12-03).
 	 *
-	 * A MATCHED PAIR COUNTS ONCE: a weapon type or a damage type named twice is read once. One weapon type and one
-	 * damage type give exactly `SkillsFor`, in its order.
+	 * A MATCHED PAIR COUNTS ONCE: within a damage type a weapon type is read once, and a damage type named twice is read
+	 * once. One weapon carrying one type gives exactly `SkillsFor`, in its order.
 	 *
-	 * IN ORDER: by damage type in the order given, and within a damage type by weapon type in the order given, each
-	 * pair in table order and the Aura after them. The order is what `DefaultFillFrom` reads, so the caller hands the
-	 * types in fill order (`UCataclysmWeaponSlotsComponent::InFillOrder`) and the weapons in slot order.
+	 * IN ORDER: by damage type in the order given, and within a damage type by weapon in the order given, each pair in
+	 * table order and the Aura after them. The order is what `DefaultFillFrom` reads, so the caller hands the types in
+	 * fill order (`UCataclysmWeaponSlotsComponent::InFillOrder`) and the weapons in slot order. A type a weapon carries
+	 * that `TypesInFillOrder` does not name is not read.
 	 */
-	static TArray<FCataclysmWeaponSkill> PoolFor(const UDataTable* Table, const TArray<FString>& WeaponTypes,
-												 const TArray<FString>& DamageTypes);
+	static TArray<FCataclysmWeaponSkill> PoolFor(const UDataTable* Table, const TArray<FCataclysmWeaponCarrying>& Weapons,
+												 const TArray<FString>& TypesInFillOrder);
+
+	/**
+	 * THE OLD RULE, FOR TESTS ONLY: `PoolFor` with every listed weapon type carrying every listed damage type. For one
+	 * weapon, or weapons that all carry the same types, that is what `PoolFor` gives; for weapons carrying different
+	 * types it is the every-combination pool the owner replaced on 2026-12-03. Named for what it does so a reader sees
+	 * the rule at the call. NO GAME CODE CALLS IT: the pool in play is built per weapon.
+	 */
+	static TArray<FCataclysmWeaponSkill> PoolForEveryWeaponCarryingEveryType(const UDataTable* Table,
+																			   const TArray<FString>& WeaponTypes,
+																			   const TArray<FString>& DamageTypes);
 
 	/**
 	 * Whether a skill DOES something when pressed: its row names a shape that has a template (`TemplateFor`). A row with

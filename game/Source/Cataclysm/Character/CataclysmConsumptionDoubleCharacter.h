@@ -39,8 +39,9 @@ public:
 	 * Wears a player's build: its items on an equipment component that belongs to no actor (the Stalker's reason, in
 	 * its header), gathered and applied by `UCataclysmEquipmentComponent::RefreshAttributesAs`, the one place that
 	 * gathers every stat source (issue #1054), with the pools filled; then the Stalker's starting Fervour, its skills
-	 * from every combination of its worn weapon types and the damage types they carry with the player's choices
-	 * (`UCataclysmWeaponSkills::FillWithChoices`), its first weapon's basic attack, and `bHoldsAPlayerBuild`.
+	 * from each worn weapon with the damage types that weapon carries (the owner's "Each weapon its own types",
+	 * 2026-12-03) with the player's choices (`UCataclysmWeaponSkills::FillWithChoices`), its first weapon's basic
+	 * attack, and `bHoldsAPlayerBuild`.
 	 *
 	 * @return false when the creature has no ability system or nothing could be written; nothing is set then
 	 */

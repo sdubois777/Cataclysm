@@ -3106,6 +3106,17 @@ public:
 	 */
 	static bool ModifiersNeedHalls(const TArray<FName>& Modifiers);
 	const FCataclysmFloorSections& FloorSectionsNow() const { return FloorSections; }
+
+	/**
+	 * Siege Lines on this floor (`UCataclysmDungeonModifierEffects::SiegeLinesKey`): the cells its barricades hold,
+	 * its gaps, the group of the floor's creatures moved to each gap (`INDEX_NONE` for none), how many barricades
+	 * stand, and how many of its pillars stand. All empty or 0 on a floor where it does nothing.
+	 */
+	const TArray<FIntPoint>& SiegeLinesBarricadedNow() const { return SiegeLineCells; }
+	const TArray<FIntPoint>& SiegeLinesGapsNow() const { return SiegeLineGaps; }
+	const TArray<int32>& SiegeLinesGroupAtGapNow() const { return SiegeLineGroupAtGap; }
+	int32 SiegeLinesBarricadesNow() const { return SiegeLineBarricades; }
+	int32 SiegeLinePillarsStanding() const;
 	bool SectionBarrierIsClosed(int32 Barrier) const
 	{
 		return SectionBarrierClosed.IsValidIndex(Barrier) && SectionBarrierClosed[Barrier];
@@ -5725,6 +5736,26 @@ private:
 
 	/** Whether this floor's section barriers are closed when it begins: only on a floor carrying Lightforged Walls. */
 	bool SectionBarriersStandOnThisFloor() const;
+
+	/**
+	 * Siege Lines' barricades, gaps and pillars on this floor, and the group moved to each gap. Decided and raised by
+	 * `RaiseTheSiegeLines`, forgotten by `ForgetTheSections`. A barricade cell is Solid in the plan for the whole
+	 * floor: no barrier's opening frees one, and `ClosedSectionBarrierCells` never names one, so every question about a
+	 * barrier that will open reads it as rock.
+	 */
+	TArray<FIntPoint> SiegeLineCells;
+	TArray<FIntPoint> SiegeLineGaps;
+	TArray<int32> SiegeLineGroupAtGap;
+	int32 SiegeLineBarricades = 0;
+	TArray<TWeakObjectPtr<ACataclysmFloorObstacle>> SiegeLinePillars;
+
+	/**
+	 * Called by `PopulateFloor` before `CloseTheSectionBarriers`, on a floor that is not a Horde arena: on a floor
+	 * carrying Siege Lines and divided into sections, works out the barricades (`SiegeLinesFor`) and raises their
+	 * pillars, unless closing them would strand a walkable cell, when it raises none and logs why. Raises nothing a
+	 * second time on a floor populated again.
+	 */
+	void RaiseTheSiegeLines();
 
 	/**
 	 * Called by `BuildFloor` after `PlanTheGatedShortcuts`: forgets the last floor's sections and barriers, and on a

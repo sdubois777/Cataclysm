@@ -71,6 +71,444 @@ Measured on 2026-12-04 (UTC), on this desktop, at `6b7ed8c68`.
 
 ---
 
+## 2026-12-03 — Pressing a centre capstone's option in the empire tree asks at once whether to buy its point
+
+**Affects:** `game/Source/Cataclysm/Interface/CataclysmEmpireTreeWidget.cpp` (`PressListEntry`) and `.h` (two
+comments); `game/Source/Cataclysm/Tests/CataclysmEmpireTreeScreenTests.cpp` (four new tests); this file.
+
+### The owner's report
+
+On 2026-12-03 the project owner wrote, verbatim, with a screenshot of the empire upgrade tree:
+
+> "I'm still not able to actually select a capstone option in the empire tree"
+
+The screenshot showed `1 empire upgrade point to spend`, the list `1 The Aegis of Hope (chosen)`, `2 The Delver`,
+`3 The Hoarder`, `Back`, and `The Aegis of Hope (not yet active)` under the capstone. The packaged game's log held 17
+lines of `PLAY LOOP: chose The Aegis of Hope for Foundations of the Empire` between 04:34:34 and 04:34:58 UTC and no
+purchase. Pressing an option only chose it. Buying took a click on the capstone's mark and then Confirm, and nothing
+on screen said so. Pressing the option already chosen is not refused, so each press chose it again and bought nothing.
+
+### The owner's choice
+
+They chose, verbatim, the option labelled "Choose, then ask at once (Recommended)", whose description read:
+
+> "Pressing an option shows \"Buy Foundations of the Empire with The Aegis of Hope?\" straight away, with Confirm and
+> Cancel. With no point to spend, it says the option is chosen and becomes active when you spend a point."
+
+### What changes in play
+
+| Press | Before | Now |
+|---|---|---|
+| An option, with the point buyable | chooses it; nothing more | chooses it and asks `Buy Foundations of the Empire with The Aegis of Hope?`, with Confirm and Cancel |
+| The option already chosen, with the point buyable | chooses it again; nothing more | asks the same question |
+| An option, with the point not buyable | chooses it | chooses it, and says `The Aegis of Hope is chosen. It becomes active when Foundations of the Empire's point is bought.` followed by the reason the purchase is refused, in the refusal function's own words |
+| Confirm | buys the point | unchanged |
+| Cancel | spends nothing, views back | unchanged; the option stays chosen |
+
+While the options list is on screen, the one reason a purchase can be refused is an empty bank: the options are not
+offered during a walk or below the capstone's tier. The line still quotes whatever
+`UCataclysmGameInstance::RefusalForBuyingEmpireTreePoint` returns.
+
+Two things do not change, read on 2026-12-03 and confirmed by the coordinating session:
+- **Imperial Prowess's extra option asks nothing.** It takes no point of its own: the capstone's own point must already
+  be bought before it can be taken.
+- **The class passive trees are unchanged.** `UCataclysmPassiveTreeWidget::PressListEntry` already asks at once:
+  pressing an option shows the question, and Confirm takes the option and its point together.
+
+### Evidence
+
+Measured on 2026-12-04 (UTC), on this desktop.
+
+- **The first Python run failed one test, from this change.** At `4c221ccd7`:
+  `1 failed, 10741 passed, 10 skipped`. `tools/tests/test_empire_tree_prowess.py`
+  `::test_the_screen_offers_the_extra_option_and_the_game_instance_saves_it` required the old one-line
+  `if (bChoosingExtraOption) { ChooseExtraOption(ChoosingOptionFor, Option); } else { ChooseOption(...); }`. It now
+  requires the local `Capstone`, the extra option's own call, and the ordinary option's call on the other branch
+  (`8b33fa0d9`). With the extra option's call broken into the ordinary one, in a `git archive` copy, it failed and
+  passed again restored: `PROVED: 1 failed, 6 passed | restored: 7 passed`. No other check in `tools/tests` reads
+  `PressListEntry`'s body.
+- **Unreal, at `4c221ccd7`** (the C++ is the same at `8b33fa0d9`, which changes only that Python file): the narrow
+  run printed `23 tests performed, 23 succeeded, 0 failed`, `0 written and deleted, 0 left behind`; the whole run
+  printed `6459 tests performed, 6459 succeeded, 0 failed. 67 skipped part of what they check`, `937 written and
+  deleted, 0 left behind`.
+- **A guard proof** (`prove_cpp_guard`, prefix `Cataclysm.EmpireTreeScreen.`): with `ConfirmingPurchaseOf = Capstone;`
+  set to `NAME_None`, 23 performed and the 3 registered failed: `PressingACapstonesOptionAsksAtOnceAndConfirmBuysItsPoint`,
+  `PressingTheChosenOptionAgainAsksOnceAPointIsThere` (the owner's case: one point banked, the option already chosen,
+  pressed again) and `CancellingTheQuestionLeavesTheOptionChosenAndSpendsNothing`. The no-point test passed, since
+  nothing is asked there. Restored, 23 of 23 succeeded. PROVED.
+- **Python** at `8b33fa0d9`: `10742 passed, 10 skipped`; JUnit 10752 tests, 0 failures, 0 errors.
+
+---
+
+## 2026-12-03 — The stairs stand from 70% of the longest walk from the entrance to its far end, not 50% to 80%: the owner's "Further only", then the top end at 100%
+
+**Affects:** `game/Source/Cataclysm/Dungeon/CataclysmFloorGenerator.h` (`ExitLeastShareOfLongestWalk` 0.5 to 0.7,
+`ExitMostShareOfLongestWalk` 0.8 to 1.0, and their comment); `CataclysmFloorGenerator.cpp` (`GenBuildBossRoom`'s
+comment, which quoted the boss room's cut-off figures measured at 50% to 80%);
+`game/Source/Cataclysm/Tests/CataclysmFloorGeneratorTests.cpp` (one new test, one comment); `docs/Cataclysm_GDD_v2.md`
+(What a Floor Is); `tools/tests/test_floor_exits_and_boss_rooms.py` (the figures and the docstring); this file. **It
+replaces the coordinating session's ruling of 2026-12-02 that the stairs stand 50% to 80% along**, recorded in the
+entry "2026-12-02 — Stairs partway along the floor, one dungeon in three a cavern, and a boss room on every boss floor
+(#3036, #3047)".
+
+### WHAT THE OWNER SAID, IN ORDER
+
+1. The owner, 2026-12-03, verbatim: "Also, the change to the placement of the stairs was too extreme. Now they're
+   appearing the next room over sometimes". Asked how the stairs should be placed instead, the owner chose the option
+   **"Further only"**, whose description read: "Move the band to 70%-90% of the walk. Nothing else changes. On a small
+   floor this can still land close."
+2. Then, the same day, verbatim: "for that stairwell distance fix, make the top end 100% of the walk".
+
+So the band is 70% to 100% of the longest walk from the entrance.
+
+### WHAT CHANGES, AND WHAT DOES NOT
+
+- The stairs stand on a random cell from 70% of the longest walk from the entrance to its far end, where it was 50% to
+  80%. **The far end is in the band**: `GenCellsAlongTheWalk` keeps every walkable cell whose walk is at most
+  `FloorToInt(Longest * ExitMostShareOfLongestWalk)`, which at 1.0 is `Longest`, and the stairs are drawn from that
+  list with `Stream.RandRange(0, Sites.Num() - 1)`, which includes both ends. Nothing in the C++ assumed the top share
+  was below 1.0; no other code reads either constant.
+- Nothing else in the placement changes. The entrance is still in a random room, or on an open cell of a cavern. A
+  floor divided into sections still keeps the far end; an arena still keeps its far ends. A boss room is still built
+  around one of the cells in the band.
+- **Caverns take the same band**, read in the C++ and not modelled: `FCataclysmFloorGenerator::Generate` hands every
+  layout but Arena to `GenPlaceEnds`, which takes its sites from `GenCellsAlongTheWalk`, and that function applies both
+  constants whatever the layout.
+- **What it does not fix, as the option's own description says:** on a small floor the stairs can still be close. The
+  case the owner saw was not measured.
+
+### RE-MEASURED
+
+With the Python copy of the Halls generator (`RollShape`, `GenCarveHalls`, the prune, the placement and
+`GenBuildBossRoom`, written from the C++ for #3036 and #3047, not compared with the game's floors cell by cell; Caverns
+were not copied). At 50% to 80% the copy reproduces every published figure of the 2026-12-02 entry: 9.5 and 203, 13 and
+433 taking the first site, and at the far ends 0 and 48 with 4 floors needing a second attempt.
+
+| | 50% to 80% | 70% to 90% (the first choice) | 70% to 100% |
+|---|---|---|---|
+| 400 Halls floors, no boss room: the most stairs in one quarter of the grid | 111 | 110 | 110 |
+| the four quarters | 101/102/111/86 | 95/99/110/96 | 97/94/110/99 |
+| stairs on the far end of the longest walk | 0 | 0 | 2 of 400 |
+| walk to the stairs, shortest and median, in cells | 18, 34 | 24, 43 | 25, 44 |
+| 120 Halls floors with a boss room: a room built | 120 | 120 | 120 |
+| floors needing a second generation attempt | 0 | 0 | 0 |
+| cells the room's wall cut off: median, most | 9.5, 203 | 7, 68 | 7, 103 |
+| the same, taking the first site whatever it cuts off | 13, 433 | 7, 580 | 7.5, 152 |
+| floors whose accepted site was not the first site drawn | 13 | 3 | 5 |
+| floors where every site tried cut off more than a tenth | 1 | 0 | 0 |
+| most sites tried on one floor | 16 | 8 | 2 |
+
+- **No predictable corner comes back.** `Cataclysm.Dungeon.TheStairsArePartwayAlongTheFloorAndInNoOneCorner` allows
+  two fifths of its floors in one quarter, 160 of 400; the most is 110. The stairs stand on the far end on 2 floors of
+  400, and since 2026-12-02 that far end is measured from a random room, not from the grid's top-left.
+- **Fewer floors need a second boss room site than at 50% to 80%**: 5 against 13. "Not the first site drawn" counts a
+  site refused for holding the entrance or leaving the room unreachable as well as one that cut off more than a tenth.
+
+### THE GENRE
+
+Not researched: no formula or mechanic was proposed. The owner chose the band, and its figures are the owner's.
+
+### TESTS
+
+- `Cataclysm.Dungeon.TheStairsAreAtLeastSevenTenthsAlongTheLongestWalk` (new): Halls and Caverns, 120 seeds each, the
+  stairs along the walk and no boss room; the stairs at least 70% of the longest walk on every floor, by a figure
+  written in the test and not read from the constant. **No upper bound is checked:** no cell is further than the
+  longest walk, so a check against 100% could not fail. Its control: the same seeds with the ends far apart all meet
+  the 70% bound. In the Python copy the stairs stand below 70% on 88 of seeds 1 to 120 at 50% to 80%, and on none at
+  70% to 100%. The Caverns half is predicted to pass because the band applies to caverns as read above; it was not
+  modelled.
+- `Cataclysm.Dungeon.TheStairsArePartwayAlongTheFloorAndInNoOneCorner` reads the constants, so its bounds moved with
+  them; its comment names both bands.
+- `tools/tests/test_floor_exits_and_boss_rooms.py::test_the_ruled_figures` holds 0.7 and 1.0.
+
+---
+
+## 2026-12-03 — Following gadgets take places on a ring round the player, and a gadget stands on the floor
+
+**Affects:**
+- `game/Source/Cataclysm/AbilitySystem/CataclysmMinion.h` and `.cpp`:
+  - `WalkAfterSummoner` walks to a ring place.
+  - New: `GadgetRingRadiusCm`, `GadgetRingPlaceFor`, `StandGadgetOnTheFloor`, `bWalkingToRingPlace`, and three
+    constants.
+  - `Spawn` stands a gadget on the floor.
+- `game/Source/Cataclysm/Tests/CataclysmFollowingGadgetTests.cpp` (new, seven tests).
+- `game/Source/Cataclysm/Tests/CataclysmWarVowsV5b3Tests.cpp` (one expectation).
+- This file (this entry).
+
+**The owner's report**, 2026-12-03, verbatim: "2. My gadgets are now floating below the floor for some reason. 3. With
+gadgets follow you and Cat's Cradle there's never enough space inbetween the gadgets for the tripwire to actually
+matter. Maybe we should create a minimum distance between them, or give them the same behavior as minions?"
+
+### WHAT WAS WRONG, READ FROM THE CODE
+
+- **Item 3.** Walking Arsenal (`ACataclysmMinion::WalkAfterSummoner`) moved a gadget farther than 8 m from its player
+  straight toward the player, and stopped it at 8 m. While the player walked one way, every following gadget ended at
+  nearly one point, 8 m behind. Cat's Cradle wires every pair within 10 m and catches a creature within 50 cm of a
+  wire (`DeviceWireCrossingCm`), so a wire of next to no length caught next to nothing.
+- **Item 2: two causes, both read from the code. Neither was reproduced on the owner's floor; the tests build their own
+  steps.**
+  - A following gadget was moved across the flat only (`GetSafeNormal2D`, `SetActorLocation`). Following the player up
+    a step or a slope, it kept its old height and ended inside the higher ground.
+  - A placing is held at the caster's height (`UCataclysmSkillTemplate::AimedPointWithin`, "Held at the caster's own
+    height"). A gadget aimed onto ground more than about 50 cm above the caster's feet had its capsule (half height
+    45 cm) placed inside that ground.
+
+**"As minions do" had no mechanism to copy.** Minions do not take formation places: `FollowCommander` walks a minion to
+its commander with an acceptance distance, and crowd avoidance spreads a pack. The nearest precedent is the gadget ring
+`MoveEveryGadgetOf` and `PullOtherGadgetsTo` already use, so the first of the owner's two options is built, with places.
+
+**Genre research settles nothing here.** No shipped action RPG was found that spaces deployables following the player.
+- Guild Wars 2 players report its Engineer turrets do not follow
+  (https://en-forum.guildwars2.com/topic/104192-roaming-turrets).
+- Path of Exile and Last Epoch formations exist only as player suggestions
+  (https://forum.lastepoch.com/t/minion-formation-interface/51067, https://www.pathofexile.com/forum/view-thread/3689623).
+- Engine tooling uses a formation offset per follower relative to the leader, with a tolerance band
+  (https://orkframework.com/guide/editor/3d-rpg-playground/16-follow-me/).
+
+So the shape below is a judgement for this game. The research was done for the plan of that morning and was not fetched
+again for this entry.
+
+### THE RULE AS BUILT
+
+Planned by the War passive-tree session, accepted by the coordinating session at 10:41, with four changes it accepted
+on registration (A to D).
+
+- **A following gadget walks to its own place.** Gadget k of the player's N living gadgets, by placing order, goes at
+  the angle 2πk/N on a ring round the player. The angles are fixed in the world, so the ring does not turn as the
+  player turns.
+- **Radius.** R = min(8 m, max(4 m, 3 m / (2 sin(π/N)))); one gadget is at 4 m (D, since the formula divides by nought
+  there).
+  - R is 4 m up to eight gadgets, 5.80 m at twelve, and 7.69 m at sixteen.
+  - The 8 m cap is first reached at seventeen (D: the plan said sixteen). Past it, neighbours are nearer than 3 m.
+- **Judgements, labelled as such:**
+  - 4 m is the smallest ring. At 4 m the ring's 8 m diameter is inside Cat's Cradle's 10 m, so every pair is wired.
+  - 3 m between neighbours: three times a wire's 1 m catching band, and more than twice the widest body in the dungeon
+    (the Brute's chest sphere, 82.1 cm).
+  - It stops within 50 cm of its place.
+- **When it walks (A).** It starts walking only when it is farther than the reach, as before, and then walks until it is
+  within 50 cm of its place. A gadget the player put down within the reach stays where it was put while the player
+  stands. One flag per gadget, `bWalkingToRingPlace`, remembers the walk.
+- **Walls (B).** No test world in this project has a navigation mesh; the crowd tests assert theirs has none. So the
+  place is not projected onto one. Instead a trace on world-static geometry runs from the player to the place, at the
+  player's height. A hit draws the place back to the hit, less the gadget's capsule radius (30 cm), on the player's
+  side. **Limit: the walk step itself is not swept, as before, so a gadget already beyond a wall still crosses it.** Only
+  the place it is sent to is kept on the player's side.
+- **The floor (C).** `StandGadgetOnTheFloor` puts a gadget's capsule bottom on the surface
+  `CataclysmEffectPlacement::FloorSurfaceUnder` finds.
+  - It is called at a gadget's placing in `ACataclysmMinion::Spawn`, searched from the height it was placed at.
+  - It is called after every Walking Arsenal step, searched from the player's height.
+  - It moves nothing where no surface is found, which is every test world that builds no geometry.
+  - **Traps go through `Spawn` too and are left unchanged:** the helper does nothing for a minion that is not a gadget,
+    and traps are not in this ruling. Nor is a walking summon.
+- **Still not bolted while walking.** `WalkAfterSummoner` does not call `BoltAfterMove`; only a move does
+  (`MoveEveryGadgetOf`, `PullOtherGadgetsTo`). A player holding Walking Arsenal and Bolted Together keeps separate
+  gadgets while they walk.
+- **One behaviour for every following gadget,** with or without Cat's Cradle. Walking Arsenal's text, "staying within 8
+  metres of you", stays true.
+
+### TESTS REGISTERED, AND THE GUARD PROOFS
+
+Registered with the coordinating session before the code, and accepted. Seven new Unreal tests, group
+`Cataclysm.FollowingGadgets.`. Floors, steps and walls are boxes of world-static geometry blocking every channel, built
+as the effect placement and War skills tests build theirs.
+
+| # | Test | What it asserts |
+|---|---|---|
+| 1 | `TheRingRadiusKeepsNeighboursThreeMetresApartWithinTheFollowReach` | R(1, 2, 4, 8, 12, 16, 17, 20) = 4, 4, 4, 4, 5.80, 7.69, 8, 8 m; neighbours at least 3 m apart from two to sixteen |
+| 2 | `FourFollowingGadgetsStayThreeMetresApartWhileThePlayerWalks` | control: two turrets within the reach do not move while the player stands; four turrets after a 30 m walk are each at least 3 m from every other and within 8 m of the player |
+| 3 | `WithCatsCradleAnEnemyWalkingAtThePlayerIsPinnedOnTheWayIn` | control: with no gadget a creature walked in from 12 m reaches a metre from the player unpinned; after the walk, one is pinned before a metre |
+| 4 | `ARingPlaceBeyondAWallIsDrawnBackToThePlayersSide` | a lone turret's place 4 m east, beyond a wall whose face is 1.5 m east, is drawn back to 1.2 m; it ends there and never passes the face |
+| 5 | `AFollowingGadgetClimbsAStepAndStandsOnIt` | a turret following the player onto a 50 cm step ends with its bottom on the step's top |
+| 6 | `AFollowingGadgetWalksDownAStepAndStandsOnIt` | a turret following the player off the step ends with its bottom on the low floor |
+| 7 | `AGadgetPlacedAboveRaisedGroundStandsOnItsTop` | two turrets placed at the caster's height: one over an 80 cm platform stands on its top, one over bare floor on the floor |
+
+Tests 2, 3, 5, 6 and 7 are predicted to fail on the code before this change; test 4 tests the new place rule.
+
+**One existing expectation moves (A).** `Cataclysm.WarVowsV5b3.AGadgetFartherThanEightMetresWalksAfterThePlayerAndStopsAtEight`
+asserted that enough steps bring its turret "to 8 m and no nearer". It now asserts the turret's ring place, 4 m east,
+within 50 cm. Its control, that a turret within 8 m does not move, is unchanged. Its name is kept.
+
+**Python:** no new test. The Walking Arsenal checks in `tools/tests` read the row's text and the workbook count only.
+
+**Registered figures.**
+- Unreal whole run: development's last measured total plus 7, restated against the base measured before the window.
+  The count that skips part of what it checks is unchanged.
+- Saves: 0 written by `Cataclysm.FollowingGadgets.`.
+- The narrow run performs 7. `Cataclysm.WarVowsV5b3.` (2 tests) and `Cataclysm.WarVowsV5b2.` (3) pass.
+
+**Guard proofs**, each with `prove_cpp_guard`, prefix `Cataclysm.FollowingGadgets.`; the exact break texts are sent
+before the window:
+- P1, the ring place replaced by the old target (the point at the reach on the line to the player). Predicted to fail
+  2, 3 and 4.
+- P2, the wall draw-back removed. Predicted to fail 4 only.
+- P3, the floor standing removed in `StandGadgetOnTheFloor`. Predicted to fail 5, 6 and 7.
+- Each restored: 7 of 7.
+
+**A correction made before any run (accepted by the coordinating session).** As first written, tests 5 and 6 put the
+step's edge 5 m east of the origin. With the edge there, the old target that P1 puts back (the point at the reach on the
+line to the player) lies on the other level from the ring place, so P1 would also have failed tests 5 and 6, against
+its registration of 2, 3 and 4. The step's edge was moved to 10 m before any Unreal run: test 5 now stands the player at
+20 m and test 6 the turret at 20 m, so under P1 the old target lies on the same level as the ring place. The
+registration above is unchanged; the test layout was corrected to match it.
+
+---
+
+## 2026-12-03 — Each dungeon's line shows the walk the run charges for it
+
+**Affects:** `game/Source/Cataclysm/Interface/CataclysmEmpireMapLayout.cpp` and `.h` (`WalkDaysShown` and
+`WalkPartFor` new; `CityDetailDungeonLine` and `CataclysmDungeonBrief` name the walk);
+`game/Source/Cataclysm/Interface/CataclysmCityScreenLayout.cpp` and `.h` (`DungeonLinesFor` names the walk);
+`game/Source/Cataclysm/Player/CataclysmPlayLoopLog.cpp` and `.h` (the standing line names the walk);
+`game/Source/Cataclysm/Interface/CataclysmEmpireMapWidget.cpp` (a comment); four new tests in
+`CataclysmEmpireScreenTests.cpp` and `CataclysmCityScreenTests.cpp`; the exact strings of eight existing tests, one
+each in `CataclysmEmpireScreenTests.cpp`, `CataclysmRiftMapTests.cpp`, `CataclysmBossOnTheMapTests.cpp` and
+`CataclysmPlayLoopTests.cpp` and four in `CataclysmCityScreenTests.cpp`; this file.
+
+### The owner's words
+
+On 2026-12-03 the project owner, buying the empire upgrade tree's walk nodes, wrote, verbatim:
+
+> "OH I see, i'm lowering the amount of time it takes to run those 17 floors, and we don't show the time right now. Go
+> ahead and add that line to the dungeons then."
+
+Before this change no screen showed what a dungeon costs to walk. The lines showed the floors, which are the depth, and
+the days left, which are the resolve timer. Neither moves when a walk node is bought, because the timer scales with
+depth and never with the walk (CLAUDE.md, "Depth and reward are the same axis. Depth and time are not").
+
+### What a line shows now
+
+The figure is `UCataclysmEmpireRun::EffectiveWalkDaysFor`, the charge the run makes when the dungeon is entered: the
+stored walk (a city upgrade's shorter walk, or one day a floor where none was stored), less the tree's flat days, times
+its share left, halved by Tactical Entry above its floors, never below one day; a Cow Level's walk unreduced.
+
+| Where | Before | Now |
+|---|---|---|
+| Empire map, a city's detail | `dungeon of 22 floors, 7 days left` | `dungeon of 22 floors, walk 15 days, 7 days left` |
+| The same, a Rift | `Infernal Rift of 4 floors, 3 days left, sends a dungeon in 2 days` | `Infernal Rift of 4 floors, walk 4 days, 3 days left, sends ...` |
+| The same, an Abomination lair | `Abomination lair of 12 floors, 9 days left, its Abomination ...` | `... of 12 floors, walk 12 days, 9 days left, ...` |
+| Empire map, the boss's brief | `...: 30 floors, as it rolled. Every ordinary ...` | `...: 30 floors, as it rolled, walk 30 days. Every ordinary ...` |
+| City screen, each dungeon | `22 floors, 9 days until it bites` | `22 floors, walk 22 days, 9 days until it bites` |
+| The play-loop log's standing line | `...: 22 floors, 9 days until it bites, ...` | `...: 22 floors, walk 22 days, 9 days until it bites, ...` |
+
+The boss marker's own label, `Cataclysm boss: 30 floors`, is unchanged; its brief carries the walk.
+
+### The figure's words, ruled by the coordinating session on 2026-12-03
+
+Rounded to tenths first, then shown to one decimal place with ".0" dropped, and "day" singular only at exactly one:
+6.84 reads `walk 6.8 days`, 6.96 reads `walk 7 days`, 1.0 reads `walk 1 day`. Rounding first is what keeps 6.96 from
+reading `7.0`.
+
+The coordinating session also answered three questions the same day: the boss's marker label stays as it was and its
+brief shows the walk (ASK 1); the city screen shows the walk with the same helper (ASK 2); the play-loop log's line gets
+it too, since it copies the city screen's words (ASK 3).
+
+No genre research was needed: this shows a figure the game already charges, and decides no formula.
+
+### Evidence
+
+Measured on 2026-12-03 and 2026-12-04 (UTC), on this desktop.
+
+- **The first narrow run failed one test, from a fault in the test.** At `97de85095`,
+  `Cataclysm.EmpireScreen.EachDungeonLineShowsTheWalkTheRunCharges` failed its two assertions on the boss. The test
+  looked for `, walk 30 days, ` and the boss's brief ends its sentence with the walk: `walk 30 days. Every ordinary
+  dungeon`. The test now chooses a full stop for a Cataclysm dungeon and a comma for every other, by the dungeon's
+  kind.
+- **The first form of that change did not compile** (`978ffd203`, error C7595): Unreal 5.8 checks a `Printf` format
+  string while compiling, and a format chosen by a condition is not a constant. The format is now fixed and the
+  separator is an argument (`0decbdb6d`).
+- **At `0decbdb6d`:** the narrow run printed `81 tests performed, 81 succeeded, 0 failed`, `3 written and deleted, 0
+  left behind`. The whole run printed `6436 tests performed, 6436 succeeded, 0 failed. 67 skipped part of what they
+  check`, `936 written and deleted, 0 left behind`. The whole run's registration was first 6437 / 67 / 937 and was
+  corrected by the coordinating session during the run to 6436 / 67 / 936, from its own derivation error; the run
+  printed the corrected figures.
+- **A guard proof** (`prove_cpp_guard`, prefix `Cataclysm.EmpireScreen.+Cataclysm.CityScreen.`): with
+  `WalkPartFor` reading `Dungeon->WalkDays` in place of `EffectiveWalkDaysFor`, 39 tests performed and the 8
+  registered failed (the three new tests other than the figure's words, and the five whose dungeons are built by hand
+  with no stored walk); restored, 39 of 39 succeeded. PROVED.
+- **Python** at `0decbdb6d`: `10673 passed, 10 skipped`; JUnit 10683 tests, 0 failures, 0 errors.
+
+---
+
+## 2026-12-03 — Each weapon gives skills only for the damage types it carries itself; the skill pool is no longer every combination of worn weapon types and carried damage types
+
+**Affects:** `game/Source/Cataclysm/AbilitySystem/CataclysmWeaponSkills.h` and `.cpp` (`FCataclysmWeaponCarrying`, new;
+`UCataclysmWeaponSkills::PoolFor` takes each weapon with its own types; the old rule kept for tests only as
+`PoolForEveryWeaponCarryingEveryType`); `game/Source/Cataclysm/Items/CataclysmEquipmentComponent.h` and `.cpp`
+(`WornWeaponsCarrying`, new); `game/Source/Cataclysm/Items/CataclysmWeaponSlotsComponent.h` and `.cpp`
+(`UseWeaponsCarrying`, `WeaponsForThePool`); `game/Source/Cataclysm/Character/CataclysmPlayerCharacter.cpp` (the pawn
+hands each weapon's types over); `game/Source/Cataclysm/Character/CataclysmConsumptionDoubleCharacter.h` and `.cpp` (the
+double builds its pool the same way); `game/Source/Cataclysm/Items/CataclysmItem.h` (a comment);
+`game/Source/Cataclysm/Tests/CataclysmSkillPoolTests.cpp` (three new tests, one renamed and rewritten),
+`CataclysmConsumptionDoubleTests.cpp` (one new test), `CataclysmSkillAssignmentTests.cpp` and
+`CataclysmSkillChoiceScreenTests.cpp` (a call renamed); `docs/Cataclysm_GDD_v2.md` (two sentences); this file. **It
+replaces Q4 of the entry "2026-10-25 — A character's six skills come from every combination of its worn weapon types and
+the damage types they carry, filled by default with the creation type first (#837, layer 2)".**
+
+### WHAT THE OWNER REPORTED, AND WHAT THE OWNER CHOSE
+
+The owner's report, 2026-12-03, verbatim: "i'm getting access to skills I shouldn't be getting access to. I have a war
+crossbow, and then a death/chaos fist and it's giving me access to carrion crows which is a death crossbow skill".
+
+What the owner saw was the rule as written: the design (`docs/Cataclysm_GDD_v2.md`, Skill Slots: "Every combination of
+an equipped weapon type and an available damage type contributes its skills to that pool.") and the owner's Q4 of
+2026-10-25 ("every combination, as the design says"). The owner chose the option labelled **"Each weapon its own types"**, whose description read: "A weapon gives skills only for
+the damage types it carries itself: here War Crossbow, Death Fist and Chaos Fist. No Death Crossbow. This changes the
+design document and needs a new build."
+
+### THE RULE
+
+The pool is, for each damage type in fill order, each worn weapon THAT CARRIES THAT TYPE ITSELF paired with it, and the
+type's Aura once. A weapon whose list of damage types is empty carries the creation type, as
+`UCataclysmEquipmentComponent::CarriedDamageTypesOf` already counted it, and carries it only for itself.
+
+| The owner's gear | Before | After |
+|---|---|---|
+| A Crossbow carrying War, a Fist carrying Death and Chaos | War Crossbow, War Fist, Death Crossbow, Death Fist, War's and Death's Auras: 22 | War Crossbow, Death Fist, War's and Death's Auras: 12 |
+
+Chaos gives nothing in either: `game/Data/WeaponSkills.csv` has no named Chaos Fist or Chaos Crossbow row.
+
+### UNCHANGED
+
+- The fill order (Q11 of 2026-10-25): the creation type first, then Weapon1's types, then Weapon2's; within a type the
+  weapons in slot order.
+- What "carried types" means everywhere else: the class trees (`CarriedDamageTypes`), the foreign-damage window
+  (`CarriesDamageType`), a triggered skill's lookup of the skill it repeats (`FindTheSkillUsed`, which searches every
+  carried type's whole list and not the pool) and Wild Magic (`SkillsOfDamageType`). None of them read the pool; the
+  readers of the pool are the choice screen, the notice of new skills, the player state's fill and a console listing.
+- The sentence of the design after the rewritten one, that gear widening the pool is valuable: a weapon carrying more
+  types still widens it.
+
+### RULINGS OF THE COORDINATING SESSION, 2026-12-03
+
+- **Chaos Fist gives nothing: no change.** Chaos is not a built Cataclysm; the work is on Demonic, War and Death.
+- **The Aura rule, read per weapon:** a damage type whose carriers give no weapon row gives no Aura. It was already the
+  rule for a single weapon ("a War Wand pools nothing at all"). So a War Wand beside a Demonic Sword now gives nothing
+  for War, where before it gave the War Sword's rows and War's Aura; War's class trees stay open.
+- **Saves: the Q5 behaviour of 2026-10-25 stands, and there is no save version bump.** A saved choice of a skill the
+  pool no longer has (Carrion Crows on a key, saved under the old rule) is checked against the skill table and not the
+  pool on load (`ACataclysmPlayerState::RestoreSkillChoices`), so it is kept as data; the fill skips it
+  (`UCataclysmWeaponSkills::FillWithChoices`) and the key takes its default; it returns to its key when a weapon that
+  pools it is worn again.
+- **The old three-argument `PoolFor` is renamed `PoolForEveryWeaponCarryingEveryType`** and no game code outside the
+  tests may call it. The tests that call it hand it one weapon, or weapons that all carry the same types, where it gives
+  what `PoolFor` gives, except `TwoWeaponsPoolOnlyTheTypesEachCarries`, which calls it as its control of the old rule.
+
+### TESTS
+
+- `Cataclysm.SkillPool.AWarCrossbowBesideADeathAndChaosFistPoolsOnlyEachWeaponsOwnTypes` (new): the owner's gear.
+- `Cataclysm.SkillPool.TwoWeaponsPoolOnlyTheTypesEachCarries` (renamed from
+  `TwoWeaponsPoolEveryCombinationOfWeaponAndType`, which held the old rule, and rewritten).
+- `Cataclysm.SkillPool.AWeaponCarryingNoTypePoolsOnlyTheCreationTypeForItself` (new).
+- `Cataclysm.SkillPool.ASavedChoiceOfASkillNoLongerInThePoolLoadsAndItsKeyTakesItsDefault` (new).
+- `Cataclysm.ConsumptionDouble.ItHoldsOnlyTheSkillsEachOfThePlayersWeaponsCarries` (new).
+
+### THE GENRE
+
+Not researched: no formula or mechanic was proposed. The owner chose between the design as written and a narrower rule,
+and the rule's shape is the owner's words.
+
+---
+
 ## 2026-12-03 — An ally Demonic's Infernal Sacrifice eats is never the player's kill: its last blow is emptied first
 
 **Affects:** `game/Source/Cataclysm/Character/CataclysmEnemyModifiers.cpp` (the Infernal Sacrifice section of
@@ -463,6 +901,118 @@ Proof 2's `named_failures`, exactly tests 3, 4 and 5: `AlliesInsideAreEatenAndPa
 
 Python on the same commit: `10673 passed, 10 skipped`; the junit-xml file agrees (tests 10683, failures 0, errors 0,
 skipped 10). `ruff check .`: all checks passed.
+
+---
+
+## 2026-12-03 — War's Battlefield Tactics row is replaced by Siege Lines: barricades on every line between a floor's sections, each with a one-cell gap, and a group of the floor's creatures just beyond each gap
+
+**Affects:** `docs/All_Things_Cataclysm.xlsx`, the Dungeon Modifiers sheet, the War row that was Battlefield Tactics
+(its Modifier Name and Description), and `game/Data/DungeonModifiers.csv` generated from it;
+`tools/reapply_siege_lines_workbook.py` (new), which writes those two cells into a fresh copy of the workbook, and
+`tools/tests/test_reapply_siege_lines_workbook.py` (new); `game/Source/Cataclysm/Dungeon/CataclysmDungeonModifierEffects.h`
+and `.cpp` (`SiegeLinesKey`, `SiegeLinesMostCellsBeyondAGap`, `SiegeLinesFor`, `SiegeLinesFarSideOf`,
+`SiegeLinesHoldTheGaps`; the row is Built); `game/Source/Cataclysm/Dungeon/CataclysmDungeonGameMode.h` and `.cpp`
+(`RaiseTheSiegeLines`, the barricades' cells left out of every section barrier, the groups moved in `PopulateFloor`, the
+floor panel's line); `game/Source/Cataclysm/Tests/CataclysmDungeonModifierEffectsTests.cpp` (six new tests);
+`tools/tests/test_dungeon_modifier_rules_are_the_rows.py` (three new tests); `sim/cataclysm_sim/modifiers.py` (the
+row's name); `game/Source/Cataclysm/Tests/CataclysmSaveLoadTests.cpp` (one new test); `game/README.md`; this file.
+
+**THE OWNER'S CHOICE, 2026-12-03.** Battlefield Tactics said "Enemies may employ formations, flanking maneuvers, or
+defensive barriers that require players to adapt their approach." Nothing in the game could do that: the enemy
+controller has no formation or flanking state, every creature walks straight at its target, and no creature places a
+barrier. Asked "Replace or remove?" and, if replace, which of three candidates, the owner chose the option labelled
+**"Siege Lines (Recommended)"**, whose text was "Barricades cut each floor; every line has one gap, and enemies hold
+the gaps." That text is now the row's Description word for word, and the option's name is now its Modifier Name. The
+row keeps its danger of 10, so the War column keeps fifteen rows and a danger total of 135, and no simulation figure
+moves: `sim/cataclysm_sim/modifiers.py` changes the name only.
+
+**THE ROW'S KEY CHANGES, `War_Battlefield_Tactics` TO `War_Siege_Lines`: THE COORDINATING SESSION'S RULING,
+2026-12-03.** The registration said the row keeps its key. It cannot while its name changes:
+`tools/generate_datatables.py` builds every Dungeon Modifiers key from the Cataclysm and the Modifier Name, and the
+workbook has no key column. Found while writing the workbook script. The coordinating session ruled that the key is
+the one the generator's own rule builds, with no exception added, because the key is derived from the name and the
+owner chose the name; the registration's "keeps its key" was withdrawn.
+
+A save made before this change can hold the old key on a dungeon. No save version bump, by the same ruling: the game
+finds no row for that key, so it does nothing, which is what Battlefield Tactics did.
+`Cataclysm.SaveLoad.ADungeonWhoseSavedModifiersNameARowNoLongerInTheTableLoadsAndItsFloorRuns` saves a dungeon carrying
+`War_Battlefield_Tactics` and the Starvation Curse, loads it into a fresh world, and holds that the floor comes back
+carrying the old key, raises no Siege Lines pillar and has no panel line for it, that the Starvation Curse's stacks come
+back as saved, and that the floor runs and the next floor is reached.
+
+THE SWEEP for the old name and key outside `game/Data`, ruled with it: `game/README.md`'s count of built modifiers
+(120 of 123 built, two a name and a number, to 121 and one) and its list of the rows not built. Nothing in
+`docs/Cataclysm_GDD_v2.md`, the other files of `docs/` but this one, `sim/` beyond the name in
+`sim/cataclysm_sim/modifiers.py`, `tools/`, or the workbook's other sheets names it. Past entries of this file keep
+the name they were written with.
+
+| | Before | After |
+|---|---|---|
+| The row | Battlefield Tactics, `War_Battlefield_Tactics`, Not built | Siege Lines, `War_Siege_Lines`, Built |
+| A floor carrying it | nothing | made in the Halls layout and divided into sections, as Lightforged Walls' floors are |
+| Each line of cells a boundary between sections is made of | nothing | its middle cell is a gap; every other cell holds a pillar in War's colour for the whole floor |
+| The floor's creatures | where the populator put them | the same, but none on a gap, and one group moved to just beyond each gap |
+| The floor panel | "does nothing" | "siege lines: N barricades, each with one gap", or "siege lines: none on this floor" |
+
+**WHAT IT IS BUILT ON.** Lightforged Walls' sections (`FCataclysmFloorGenerator::FindSections`, ruled 2026-10-08): a
+Halls floor divided into two or three sections, the entrance in section 0, by boundaries each made of one or more lines
+of cells (`FCataclysmFloorSections::BoundaryLines`). Measured on 200 Halls floors when sections were built: 178 in three
+sections, 18 in two, 4 in none. A barricade's pillars are the same one-cell obstacles a Lightforged Walls barrier
+places (`BlockCellsWithPillars`), which block movement and shots. Before any is raised, `CataclysmFloorCanBlock` is asked
+whether closing every barricaded cell together would cut off any walkable cell from the entrance or close a shortcut's
+gate; if it would, none is raised and the floor's log says why. Once raised, its gaps and its barricaded cells are
+cells the floor holds (`CellsTheFloorHolds`), so no obstacle another rule raises later is placed in a gap.
+
+**JUDGEMENTS BY THE WRITING SESSION, accepted as labelled by the coordinating session on 2026-12-03:**
+- the gap is one cell, the line's middle (of an even count, the first of the two middle cells, its cells taken in order
+  by X and then Y): 4 m wide, `FCataclysmFloorGenerator::CellSizeCm`;
+- the moved group's middle stands no more than `SiegeLinesMostCellsBeyondAGap` = 2 cells beyond its gap: two steps
+  straight on from the gap into the far side, or one where two is not on the far side, or the nearest free far-side
+  cell when those are taken;
+- on a floor carrying Lightforged Walls too, its barriers close only the gaps and open them as they open a barrier; the
+  barricades stay. One pillar stands on each cell, never two.
+
+**THE COORDINATING SESSION'S RULING ON "HOLD THE GAPS", 2026-12-03.** A gap's FAR SIDE is the side of the boundary
+farther along the path from the entrance: the side the player reaches after crossing the gap. In code it is the
+highest-numbered section among the gap's four neighbours (`SiegeLinesFarSideOf`), since the sections lie in a row from
+the entrance's. One group holds each gap and each group is used once: for each gap in turn, the unused group whose
+middle is nearest the gap in a straight line, among the groups whose middles are on its far side, the lower number on
+a tie. A gap with no unused group on its far side is held by none.
+
+**JUDGEMENTS BY THE WRITING SESSION, RULED BY THE OWNER ON 2026-12-04: BOTH KEPT AS BUILT.** Asked whether Siege Lines
+should work on a floor carrying Shadowy Enemies, the owner chose the option "Keep: does nothing (Recommended)", whose
+description read: "Ship as built. Siege Lines is skipped on a Shadowy Enemies floor, and the panel says "none on this
+floor". No code change. The shared rule stays in one place." Asked whether the barricades should stay up once every
+creature is dead, without sealing the stairs, the owner chose the option "Stay up (Recommended)", whose description
+read: "Ship as built. The barricades stand for the whole floor, cleared or not; you always walk through the gaps." The
+two judgements, as the writing session put them:
+- Siege Lines does nothing on a floor carrying Shadowy Enemies. Sections are refused there for Lightforged Walls'
+  reason (a creature that takes no damage unless lit could hold a barrier shut), in one condition shared by every row
+  that needs sections (`FloorGetsSections`). Siege Lines' barricades wait on no creature, so the refusal is not needed
+  for it; it was kept so the condition stays in one place.
+- A barricade stands even when every creature is slain, and the stairs are not sealed by this row.
+
+**IT DOES NOTHING** on a Horde floor (no sections), on a floor carrying Shadowy Enemies, on the Halls floors where the
+search finds no sections, and on a floor whose barricades would cut off a walkable cell. The panel says "none on this
+floor" there.
+
+**THE GENRE**, fetched 2026-12-03 and fetched again the same day before this entry. The genre has no formation movement
+to copy. Its nearest shape is a wall that hems the player in:
+- Diablo IV, maxroll.gg/d4/resources/elites-affixes, read on the page: the Waller affix "Walls in U shape to hinder
+  player movement", lasting 7 seconds with a 12-second cooldown; part of the wall is breakable, and the walls block
+  player projectiles.
+- Diablo III, maxroll.gg/d3/resources/elite-affixes, read on the page: Waller lasts 6 seconds; a champion pack
+  ("Blues") summons one wall and a rare ("Yellows") three walls in a rectangle with one exit. The page gives no
+  cooldown figure.
+
+**WHAT THE RESEARCH SETTLES AND WHAT IT DOES NOT.** It settles that walls which channel the player through one opening
+are a shape the genre uses, from Diablo III's three walls with one exit. It does not settle walls that stand for a
+whole floor rather than seconds, nor the gap's width, nor how far beyond it the creatures wait: those are this game's
+judgements, labelled above.
+
+**THE WORKBOOK.** The two cells go in through `tools/reapply_siege_lines_workbook.py`, so a branch that lands after
+another can take the other's workbook whole and re-run it. It refuses unless the row holds exactly both values before
+the edit or both after it, and verifies that no other cell changed.
 
 ---
 

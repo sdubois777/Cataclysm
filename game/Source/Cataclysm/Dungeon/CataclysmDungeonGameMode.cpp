@@ -2559,8 +2559,12 @@ int32 ACataclysmDungeonGameMode::PopulateFloor()
 	// chosen with those cells walkable; it was corrected before any run. Every barrier closes, because no creature
 	// stands yet to say which sections are empty; the empty ones open again below, once the creatures stand. A floor
 	// populated a second time without being built again opens and closes them afresh. None on a Horde arena.
+	//
+	// SIEGE LINES' BARRICADES ARE RAISED FIRST, so the barriers then close only what the barricades leave open. They
+	// stand for the whole floor. 2026-12-03.
 	if (!FloorBrief.bWaveWalksIn)
 	{
+		RaiseTheSiegeLines();
 		CloseTheSectionBarriers();
 	}
 
@@ -2794,7 +2798,17 @@ int32 ACataclysmDungeonGameMode::PopulateFloor()
 			NoCreatureOn.Append(Boundary);
 		}
 	}
-	const FCataclysmFloorPopulation Population = FloorPopulationNow(NoCreatureOn);
+	// AND NO CREATURE IS PLACED IN A SIEGE LINE'S GAP, which is the way through. 2026-12-03.
+	NoCreatureOn.Append(SiegeLineGaps);
+	FCataclysmFloorPopulation Population = FloorPopulationNow(NoCreatureOn);
+
+	// AND ONE GROUP HOLDS EACH GAP, moved from the far side to just beyond it (`SiegeLinesHoldTheGaps`), before the
+	// groups' middles are kept below. 2026-12-03.
+	if (!SiegeLineGaps.IsEmpty() && CurrentFloor)
+	{
+		SiegeLineGroupAtGap = UCataclysmDungeonModifierEffects::SiegeLinesHoldTheGaps(
+			Population, CurrentFloor->GetPlan(), FloorSections, SiegeLineGaps);
+	}
 
 	// AND ITS GROUPS, NUMBERED AFTER EVERY GROUP PLACED BEFORE, for Morale Break. Issues #1820 and #41.
 	ArrivingPackGroupBase = PackGroupsPlaced;
@@ -8495,7 +8509,7 @@ bool ACataclysmDungeonGameMode::ModifiersNeedHalls(const TArray<FName>& Modifier
 {
 	using Effects = UCataclysmDungeonModifierEffects;
 	for (const TCHAR* Key : {Effects::WarzoneControlPointsKey, Effects::SoulChainsKey, Effects::LabrynthKey,
-							 Effects::LightforgedWallsKey, Effects::FragmentedRealityKey})
+							 Effects::LightforgedWallsKey, Effects::FragmentedRealityKey, Effects::SiegeLinesKey})
 	{
 		if (Modifiers.Contains(FName(Key)))
 		{
@@ -8518,11 +8532,65 @@ bool ACataclysmDungeonGameMode::FloorGetsSections(const FCataclysmFloorPlan& Pla
 	// The refusal under Shadowy Enemies is kept for both, because it is made here, before sections are planned;
 	// with Fragmented Reality alone on such a floor the row does nothing. Barriers stand only with Lightforged
 	// Walls: see `SectionBarriersStandOnThisFloor`.
+	//
+	// SIEGE LINES IS THE THIRD, 2026-12-03: its barricades stand on the boundaries' lines. The refusal under Shadowy
+	// Enemies is kept for it too, though its barricades wait on no creature, so a floor carrying both does without
+	// Siege Lines. A judgement by the writing session, which keeps this one condition in one place.
 	return (FloorBrief.Modifiers.Contains(FName(Effects::LightforgedWallsKey))
-			|| FloorBrief.Modifiers.Contains(FName(Effects::FragmentedRealityKey)))
+			|| FloorBrief.Modifiers.Contains(FName(Effects::FragmentedRealityKey))
+			|| FloorBrief.Modifiers.Contains(FName(Effects::SiegeLinesKey)))
 		&& Plan.Layout == ECataclysmFloorLayout::Halls
 		&& !FloorBrief.bWaveWalksIn
 		&& !FloorBrief.Modifiers.Contains(FName(Effects::ShadowyEnemiesKey));
+}
+
+void ACataclysmDungeonGameMode::RaiseTheSiegeLines()
+{
+	using Effects = UCataclysmDungeonModifierEffects;
+
+	// ONCE A FLOOR: a floor populated again keeps the barricades it raised, and `ForgetTheSections` takes them down
+	// when the floor is built again.
+	if (!CurrentFloor || !SiegeLineCells.IsEmpty() || FloorSections.Boundaries.IsEmpty()
+		|| !FloorBrief.Modifiers.Contains(FName(Effects::SiegeLinesKey)))
+	{
+		return;
+	}
+	TArray<FIntPoint> Barricaded;
+	TArray<FIntPoint> Gaps;
+	const int32 Lines = Effects::SiegeLinesFor(FloorSections, Barricaded, Gaps);
+
+	// NOTHING IS RAISED THAT WOULD CUT THE FLOOR OR CLOSE A SHORTCUT'S GATE, which opens and shuts by its own rule. Every
+	// line keeps a gap, so this refuses only a floor the gaps do not join; it is asked once, of every barricade
+	// together, and a refusal raises none of them. A judgement by the writing session, 2026-12-03.
+	const FCataclysmFloorPlan& Plan = CurrentFloor->GetPlan();
+	TSet<FIntPoint> Gates;
+	for (const FGatedShortcut& One : GatedShortcuts)
+	{
+		Gates.Append(One.Shortcut.Gate);
+	}
+	if (Barricaded.IsEmpty() || !CataclysmFloorCanBlock(Plan, Barricaded, Plan.Entrance, Gates))
+	{
+		UE_LOG(LogCataclysm, Log,
+			   TEXT("Siege Lines: none on floor %d, its %d barricade(s) would cut the floor or close a shortcut's gate"),
+			   FloorNumber, Lines);
+		return;
+	}
+	SiegeLineCells = Barricaded;
+	SiegeLineGaps = Gaps;
+	SiegeLineBarricades = Lines;
+	BlockCellsWithPillars(SiegeLineCells, FName(Effects::SiegeLinesKey), SiegeLinePillars);
+	UE_LOG(LogCataclysm, Log, TEXT("Siege Lines: %d barricade(s) of %d cell(s) on floor %d, each with one gap"),
+		   SiegeLineBarricades, SiegeLineCells.Num(), FloorNumber);
+}
+
+int32 ACataclysmDungeonGameMode::SiegeLinePillarsStanding() const
+{
+	int32 Standing = 0;
+	for (const TWeakObjectPtr<ACataclysmFloorObstacle>& Pillar : SiegeLinePillars)
+	{
+		Standing += Pillar.IsValid() ? 1 : 0;
+	}
+	return Standing;
 }
 
 bool ACataclysmDungeonGameMode::SectionBarriersStandOnThisFloor() const
@@ -8539,6 +8607,12 @@ void ACataclysmDungeonGameMode::ForgetTheSections()
 	OpenEverySectionBarrier();
 	SectionBarrierPillars.Reset();
 	SectionBarrierClosed.Reset();
+	// AND SIEGE LINES' BARRICADES COME DOWN, so their cells are floor again before the sections they stood on go.
+	UnblockCellsAndDestroyPillars(SiegeLineCells, SiegeLinePillars);
+	SiegeLineCells.Reset();
+	SiegeLineGaps.Reset();
+	SiegeLineGroupAtGap.Reset();
+	SiegeLineBarricades = 0;
 	FloorSections = FCataclysmFloorSections();
 	LightforgedWallsPanelSection = INDEX_NONE;
 	LightforgedWallsPanelSectionCount = -1;
@@ -8636,6 +8710,12 @@ void ACataclysmDungeonGameMode::OpenTheSectionBarrier(int32 Barrier)
 	TArray<FIntPoint> Freed;
 	for (const FIntPoint& Cell : FloorSections.Boundaries[Barrier])
 	{
+		// A SIEGE LINE'S BARRICADED CELL IS NOT THIS BARRIER'S TO FREE. It stays Solid with Siege Lines' pillar on it
+		// for the whole floor; only the gap, which is no barricade's, opens with the barrier. 2026-12-03.
+		if (SiegeLineCells.Contains(Cell))
+		{
+			continue;
+		}
 		int32 Keeper = INDEX_NONE;
 		for (int32 Other = 0; Other < FloorSections.Boundaries.Num() && Keeper == INDEX_NONE; ++Other)
 		{
@@ -8691,7 +8771,9 @@ void ACataclysmDungeonGameMode::CloseTheSectionBarriers()
 		TArray<FIntPoint> NotYetClosed;
 		for (const FIntPoint& Cell : FloorSections.Boundaries[Barrier])
 		{
-			if (!AlreadyClosed.Contains(Cell))
+			// NOR A SIEGE LINE'S BARRICADED CELL, already Solid under Siege Lines' pillar, so on a floor carrying both
+			// rows a barrier closes only the gaps. 2026-12-03.
+			if (!AlreadyClosed.Contains(Cell) && !SiegeLineCells.Contains(Cell))
 			{
 				NotYetClosed.Add(Cell);
 			}
@@ -8760,8 +8842,12 @@ TArray<FIntPoint> ACataclysmDungeonGameMode::ClosedSectionBarrierCells() const
 		}
 		for (const FIntPoint& Cell : FloorSections.Boundaries[Barrier])
 		{
-			// A CELL TWO CLOSED BARRIERS HOLD IS NAMED ONCE.
-			Closed.AddUnique(Cell);
+			// A CELL TWO CLOSED BARRIERS HOLD IS NAMED ONCE. A SIEGE LINE'S BARRICADED CELL IS NOT NAMED: no barrier
+			// opens it, so every question about a barrier that will open must read it as rock. 2026-12-03.
+			if (!SiegeLineCells.Contains(Cell))
+			{
+				Closed.AddUnique(Cell);
+			}
 		}
 	}
 	return Closed;
@@ -9919,6 +10005,10 @@ TSet<FIntPoint> ACataclysmDungeonGameMode::CellsTheFloorHolds() const
 	Held.Append(LocustShelterCells);
 	Held.Append(ShadowLightCells);
 	Held.Append(ThoseInTheDarkChasmCells);
+	// AND SIEGE LINES' GAPS, the one way through each barricade, which no obstacle raised later may close; and its
+	// barricaded cells, which are Solid already and are named so the list is whole. 2026-12-03.
+	Held.Append(SiegeLineGaps);
+	Held.Append(SiegeLineCells);
 	if (VoidParasiteLightCell != FIntPoint(-1, -1))
 	{
 		Held.Add(VoidParasiteLightCell);
@@ -24683,6 +24773,16 @@ TMap<FName, FString> ACataclysmDungeonGameMode::LiveCountsForTheFloor() const
 								: LightforgedWallsSealTheStairs()
 								? FString::Printf(TEXT("lightforged walls: %d still standing"), LightforgedWallsStanding())
 								: FString(TEXT("lightforged walls: open")));
+	}
+
+	// AND SIEGE LINES: how many barricades stand, each with one gap, or that this floor has none. 2026-12-03.
+	const FName SiegeRow(Effects::SiegeLinesKey);
+	if (FloorBrief.Modifiers.Contains(SiegeRow))
+	{
+		Counting.Add(SiegeRow, SiegeLineCells.IsEmpty()
+								   ? FString(TEXT("siege lines: none on this floor"))
+								   : FString::Printf(TEXT("siege lines: %d barricades, each with one gap"),
+													 SiegeLineBarricades));
 	}
 
 	// AND RULE OF CHAOS: THE ONE RULE CHANGE THIS FLOOR DREW, BY WHAT IT DOES, and for the stairs that open by time
