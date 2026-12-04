@@ -12533,15 +12533,15 @@ namespace CataclysmDungeonModifierEffectsTest
 	/**
 	 * What the floor panel says for Necrotic Ground, built from the rule's figures. Issue #3026. The words are pinned
 	 * by `tools/tests/test_dungeon_modifier_rules_are_the_rows.py`, the figures by the rule library: the regeneration
-	 * is read from its constant because the owner is being asked whether ten stands.
+	 * is read from its constants, a creature's and a boss's, which the row has stated since 2026-12-03.
 	 */
 	FString NecroticFogPanelLine()
 	{
 		using Effects = UCataclysmDungeonModifierEffects;
 		return FString::Printf(
-			TEXT("Necrotic fog: your healing -%g%%, you take %g%% of max health a second; enemies regain %g%% a second"),
+			TEXT("Necrotic fog: your healing -%g%%, you take %g%% of max health a second; enemies regain %g%% a second, bosses %g%%"),
 			Effects::NecroticGroundHealingLessPercent, Effects::NecroticGroundPercentPerSecond,
-			Effects::NecroticGroundCreatureRegenPercentPerSecond);
+			Effects::NecroticGroundCreatureRegenPercentPerSecond, Effects::NecroticGroundBossRegenPercentPerSecond);
 	}
 }
 
@@ -12781,7 +12781,7 @@ bool FCataclysmNecroticHealingTest::RunTest(const FString& Parameters)
 }
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmNecroticRegenTest,
-	"Cataclysm.DungeonModifierEffects.EveryCreatureNearOrFarRegainsATenthOfItsMaximumHealthASecondFromTheFirstBeat",
+	"Cataclysm.DungeonModifierEffects.EveryCreatureNearOrFarRegainsThreePercentOfItsMaximumHealthASecondFromTheFirstBeat",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
 bool FCataclysmNecroticRegenTest::RunTest(const FString& Parameters)
@@ -12790,9 +12790,10 @@ bool FCataclysmNecroticRegenTest::RunTest(const FString& Parameters)
 	using Effects = UCataclysmDungeonModifierEffects;
 	using Vital = UCataclysmVitalAttributeSet;
 
-	// "ENEMIES STANDING IN THE FOG REGEN THEIR HEALTH AT 10%/S", and since issue #3026 the fog is the whole floor: a
-	// creature three metres from the player and one two hundred metres away each regain a tenth of their own maximum
-	// in the floor's first second. Until then only a creature a patch covered did.
+	// "ENEMIES STANDING IN THE FOG REGEN THEIR HEALTH AT 3%/S", and since issue #3026 the fog is the whole floor: a
+	// creature three metres from the player and one two hundred metres away each regain three percent of their own
+	// maximum in the floor's first second. Until then only a creature a patch covered did. The row said 10%/s until
+	// 2026-12-03, and this test was named for a tenth; a boss's own share is `FCataclysmNecroticBossRegenTest`'s.
 	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
 	if (!TestNotNull(TEXT("a test world was created"), World))
 	{
@@ -12836,9 +12837,97 @@ bool FCataclysmNecroticRegenTest::RunTest(const FString& Parameters)
 
 	Beat(Mode, BeatsFor(1.0f));
 	const float Expected = 500.0f + 1000.0f * Effects::NecroticGroundCreatureRegenPercentPerSecond / 100.0f;
-	TestEqual(FString::Printf(TEXT("the near creature regained a tenth in a second: %.1f"), HealthOf(Near)),
+	TestEqual(FString::Printf(TEXT("the near creature regained three percent in a second: %.1f"), HealthOf(Near)),
 			  HealthOf(Near), Expected, 0.5f);
 	TestEqual(FString::Printf(TEXT("and so did the far one: %.1f"), HealthOf(Far)), HealthOf(Far), Expected, 0.5f);
+	return true;
+}
+
+// A BOSS IN NECROTIC GROUND'S FOG REGAINS ITS OWN, LOWER SHARE. The row since 2026-12-03, as the coordinating session
+// ruled it: "Enemies standing in the fog regen their health at 3%/s, and bosses at 0.5%/s."
+//
+// THREE CREATURES ON ONE FLOOR, each held at half of a maximum of ten thousand through one second of fog: a Common, the
+// rung just below the first boss rung, and the first boss rung. "Bosses" is `ACataclysmEnemyCharacter::IsBoss`, so the
+// rung below it is the creature a boundary written one rung out would move. THE CONTROL is the same three on a floor
+// without the row, where none regains anything: what they regain on the fog's floor is the fog's.
+//
+// TEN THOUSAND, so the boss's half a percent is fifty points and the gap to a creature's three percent is two hundred
+// and fifty, five hundred times the half-point tolerance.
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmNecroticBossRegenTest,
+	"Cataclysm.DungeonModifierEffects.UnderNecroticGroundABossRegainsHalfAPercentASecondAndACommonCreatureThree",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmNecroticBossRegenTest::RunTest(const FString& Parameters)
+{
+	using namespace CataclysmDungeonModifierEffectsTest;
+	using Effects = UCataclysmDungeonModifierEffects;
+	using Vital = UCataclysmVitalAttributeSet;
+
+	constexpr float Max = 10000.0f;
+	constexpr int32 BossRung = ACataclysmEnemyCharacter::FirstBossRarityStep;
+	const TArray<int32> Rungs = {0, BossRung - 1, BossRung};
+
+	for (const bool bWithTheRow : {true, false})
+	{
+		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+		if (!TestNotNull(TEXT("a test world was created"), World))
+		{
+			return false;
+		}
+		ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+
+		ACataclysmDungeonGameMode* Mode = World->SpawnActor<ACataclysmDungeonGameMode>();
+		const FPossessedPlayer Player(World);
+		if (!TestNotNull(TEXT("the dungeon game mode spawned"), Mode) || !TestTrue(TEXT("a player"), Player.IsUsable()))
+		{
+			return false;
+		}
+		Mode->DungeonModifiers = bWithTheRow ? TArray<FName>{NecroticGround} : TArray<FName>{};
+		Mode->FloorNumber = 1;
+		if (!TestNotNull(TEXT("the floor was built"), Mode->BuildFloor())
+			|| !TestTrue(TEXT("set-up: the floor carries the fog only when the row is drawn"),
+						 Mode->FloorBrief.Modifiers.Contains(NecroticGround) == bWithTheRow))
+		{
+			return false;
+		}
+
+		// THE RUNG BEFORE THE HEALTH, because `SetRarityStep` ends in `ApplyStartingAttributes`, which refills both pools.
+		const FVector Feet = Player.Character->GetActorLocation();
+		TArray<ACataclysmEnemyCharacter*> Creatures;
+		for (int32 Index = 0; Index < Rungs.Num(); ++Index)
+		{
+			ACataclysmEnemyCharacter* Creature =
+				SpawnCreatureWithHealth(World, Feet + FVector(400.0f, 300.0f * Index, 0.0f), Max);
+			if (!TestNotNull(FString::Printf(TEXT("set-up: a creature at rung %d"), Rungs[Index]), Creature))
+			{
+				return false;
+			}
+			Creature->SetRarityStep(Rungs[Index]);
+			UAbilitySystemComponent* System = Creature->GetAbilitySystemComponent();
+			System->SetNumericAttributeBase(Vital::GetMaxHealthAttribute(), Max);
+			System->SetNumericAttributeBase(Vital::GetHealthAttribute(), Max / 2.0f);
+			if (!TestEqual(TEXT("set-up: it is at half of ten thousand"), HealthOf(Creature), Max / 2.0f, 0.01f)
+				|| !TestTrue(TEXT("set-up: only the last is a boss"), Creature->IsBoss() == (Rungs[Index] == BossRung))
+				|| !TestFalse(TEXT("set-up: and every one can move"), ACataclysmDungeonGameMode::CreatureCannotMove(Creature)))
+			{
+				return false;
+			}
+			Creatures.Add(Creature);
+		}
+
+		Beat(Mode, BeatsFor(1.0f));
+		for (ACataclysmEnemyCharacter* Creature : Creatures)
+		{
+			const float Percent = !bWithTheRow ? 0.0f
+				: Creature->IsBoss() ? Effects::NecroticGroundBossRegenPercentPerSecond
+									 : Effects::NecroticGroundCreatureRegenPercentPerSecond;
+			const float Expected = Max / 2.0f + Max * Percent / 100.0f;
+			TestEqual(FString::Printf(TEXT("%s, rung %d, %s the row, regained %g%% in a second: %.1f"),
+									  *Creature->GetName(), Creature->RarityStep,
+									  bWithTheRow ? TEXT("with") : TEXT("without"), Percent, HealthOf(Creature)),
+					  HealthOf(Creature), Expected, 0.5f);
+		}
+	}
 	return true;
 }
 
@@ -65692,8 +65781,8 @@ bool FCataclysmShadowyLightsAStillCreatureTest::RunTest(const FString& Parameter
 //
 // SINCE ISSUE #3026 THE FOG IS THE WHOLE FLOOR, so no player can lead a creature out of it, and one that never moves
 // would be healed for good. A PLAGUE BEACON, A FLOOR SOURCE, held at half health through a second of fog regains
-// nothing. A CORRUPTED SENTINEL, which walks since the owner's "Walk everywhere" (2026-11-27), regains its tenth, as
-// does THE CONTROL, an Imp. Until #3026 this rule kept the fog's patches off a beacon's ground instead.
+// nothing. A CORRUPTED SENTINEL, which walks since the owner's "Walk everywhere" (2026-11-27), regains a creature's
+// share, as does THE CONTROL, an Imp. Until #3026 this rule kept the fog's patches off a beacon's ground instead.
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmNecroticSparesAStillCreatureTest,
 	"Cataclysm.DungeonModifierEffects.NecroticGroundsFogHealsNoCreatureThatCannotMoveAndEveryOneThatWalks",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
@@ -65767,7 +65856,7 @@ bool FCataclysmNecroticSparesAStillCreatureTest::RunTest(const FString& Paramete
 	{
 		const float Max = Maximum[Walker];
 		const float Expected = Max / 2.0f + Max * Effects::NecroticGroundCreatureRegenPercentPerSecond / 100.0f;
-		TestEqual(FString::Printf(TEXT("%s, which walks, regained a tenth: %.1f of %.1f"), *Walker->GetName(),
+		TestEqual(FString::Printf(TEXT("%s, which walks, regained a creature's share: %.1f of %.1f"), *Walker->GetName(),
 								  HealthOf(Walker), Max),
 				  HealthOf(Walker), Expected, 0.5f);
 	}

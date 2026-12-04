@@ -2642,14 +2642,16 @@ float UCataclysmDungeonModifierEffects::NecroticGroundBurn(float MaximumHealth)
 }
 
 float UCataclysmDungeonModifierEffects::NecroticGroundRegenPerBeat(float MaximumHealth,
-																  float BeatSeconds)
+																  float BeatSeconds,
+																  bool bIsBoss)
 {
 	if (MaximumHealth <= 0.0f || BeatSeconds <= 0.0f)
 	{
 		return 0.0f;
 	}
-	return MaximumHealth * NecroticGroundCreatureRegenPercentPerSecond / 100.0f
-		* BeatSeconds;
+	const float PercentPerSecond =
+		bIsBoss ? NecroticGroundBossRegenPercentPerSecond : NecroticGroundCreatureRegenPercentPerSecond;
+	return MaximumHealth * PercentPerSecond / 100.0f * BeatSeconds;
 }
 
 int32 UCataclysmDungeonModifierEffects::RavenousHoardStacksAfter(float SecondsAlive)
