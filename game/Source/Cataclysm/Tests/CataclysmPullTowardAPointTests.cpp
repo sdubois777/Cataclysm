@@ -812,9 +812,19 @@ bool FCataclysmPullTowardAimGraspingDeadToItsCentreTest::RunTest(const FString&)
 	// AND THE POINT IS THE ONE THE HANDS ROSE AT, NOT WHEREVER THE AIM IS NOW. In play the hands rise at the release,
 	// and a cursor moved during the wind-up must not move the point; here the cast lands at once, so the aim is moved
 	// afterwards and the point asked again. The clamped aim would now be 14 m along +Y.
+	//
+	// THE SKILL IS AIMED AT THE MOVED POINT AGAIN BEFORE IT IS ASKED. A use's end clears `ClickedTarget`, and with no
+	// aim at all the clamped aim falls back to the caster's facing, +X, which is the centre: so without this line the
+	// check passed with the projectile's override removed (the first guard proof of 2026-12-05 said NOT A PROOF).
+	// Inferred from the code, not measured: `ClickedTarget.Reset()` at the end of a use, CataclysmSkillTemplate.cpp.
 	Aim->SetActorLocation(FVector(0.0f, 20.0f * PullMetre, 0.0f));
+	Hands->ClickedTarget = Aim;
+	const FVector PointNow = Hands->PullTowardAimPoint();
+	Hands->ClickedTarget.Reset();
+	AddInfo(FString::Printf(TEXT("with the aim moved to (0, 20 m), the pull's point is (%.1f, %.1f) cm"), PointNow.X,
+							PointNow.Y));
 	TestEqual(TEXT("with the aim moved after the cast, the pull's point is still the centre the hands rose at"),
-			  FloorGap(Hands->PullTowardAimPoint(), FVector(14.0f * PullMetre, 0.0f, 0.0f)), 0.0f, PullPlaceAllowance);
+			  FloorGap(PointNow, FVector(14.0f * PullMetre, 0.0f, 0.0f)), 0.0f, PullPlaceAllowance);
 	return true;
 }
 
