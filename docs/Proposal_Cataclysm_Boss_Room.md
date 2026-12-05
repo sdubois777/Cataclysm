@@ -37,8 +37,11 @@ dungeon contributed." This proposal is that lean with the details filled in.
 
 ## The owner's rulings, 2026-12-02
 
-Relayed by the coordinating session; the owner's answers verbatim, the
-coordinating session's rulings marked as its own.
+Relayed by the coordinating session. **The owner's answers below are the labels
+of the options the owner chose, and the coordinating session wrote those labels;
+they are not the owner's own words.** "(Rec.)" marks the option the coordinating
+session recommended. The coordinating session's own rulings are marked as its
+own.
 
 | Question | Ruling |
 |---|---|
