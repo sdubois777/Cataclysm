@@ -3362,7 +3362,7 @@ Everyday, Quality, Superb and Masterful keep their chances: no tier's cap is bel
 | 3 | Ascendant |
 | 4 to 8 | Cataclysmic |
 
-**Ruled 2026-12-02 and 2026-12-04, not yet built (#3037): with the Cataclysm dungeon's floors gone, the boss of its last arena also drops a hoard** of a few items of the tier's best droppable rarity, some of them guaranteed upgrades, and the crafting materials the floors dropped. The next-tier piece above stays beside it, one piece as before. Counts by tier are in "What the bosses drop in place of the floors", under "The Cataclysm dungeon as boss arenas".
+**Ruled 2026-12-02 and 2026-12-04, and built (#3037, slice S6): with the Cataclysm dungeon's floors gone, the boss of its last arena also drops a hoard** of a few items of the tier's best droppable rarity, some of them guaranteed upgrades, and the crafting materials the floors dropped. The next-tier piece above stays beside it, one piece as before. Counts by tier are in "What the bosses drop in place of the floors", under "The Cataclysm dungeon as boss arenas".
 
 **A PLACED BOSS ALWAYS DROPS GUARANTEED ITEMS, beside its ordinary drops, and more the deeper its dungeon.** Ruled by the project owner on 2026-12-02 (issue #3047), verbatim "Yes, as proposed (Rec.)", after "Nobody likes doing a hard fight and getting nothing for it." The Boss at the exit of a dungeon's last floor drops 2 + floor(floors / 10) items, 1 + floor(floors / 20) of them at the tier's best droppable rarity and the rest one rung below it. The Boss at the exit of an Elite floor that is not the last drops 1 item, one rung below the best. Each is exactly its rarity, gear only, and neither loot quantity nor the Power Score gap changes how many. Depth is the reward axis, so a deeper dungeon's last boss pays more:
 
@@ -7304,7 +7304,7 @@ The two are built and run together in one window.
 
   
 
-### **The Psyker, the Demonic Cataclysm's boss (ruled 2026-12-04; its ground fight, air phase and finale are built, #3037 P1, P2 and P3, and breakable pillars are not yet built)**
+### **The Psyker, the Demonic Cataclysm's boss (ruled 2026-12-04; its ground fight, air phase, finale and breakable pillars are built, #3037 P1, P2, P3 and P4)**
 
 **The Psyker replaces the Gatekeeper as the Demonic Cataclysm's boss, in the Demonic arena of the Cataclysm dungeon
 only.** The project owner, 2026-12-04, verbatim: "I have that "Psyker" enemy that I think we should use for the
@@ -7668,11 +7668,24 @@ the coordinating session).
   killed, counted in items of the best rarity, rounded, at least 1 and at most 8. `sim/analyse_boss_room_loot.py`
   computes it. At tiers 1 to 3 the cap of 8 holds the count well below the floors' value, and the guaranteed upgrades
   stand in for the rest. 1,685 materials is what the floors drop at that kill share.
-- **A guaranteed upgrade** is an item rolled for one of the player's slots whose worn piece is of a lower rarity than
-  the hoard's; where every slot already holds that rarity or better, it is for the slot whose worn piece has the
-  lowest Power Score, rolled until it beats that piece's Power Score, at most ten rolls, then the best of them.
+- **A guaranteed upgrade** is a piece for the player's weakest slot, compared by the Power Score's gear term: rarity
+  (1 Everyday to 8 Cataclysmic) times one plus the upgrade level. It drops at the hoard's rarity, at the lowest upgrade
+  level, from that rarity's gate up to +10, whose gear term is strictly above the worn piece's. Each upgrade takes the
+  next weakest slot, and no slot twice; an empty slot is the weakest; gems are not compared. A weapon slot's upgrade is
+  of the worn weapon's own type, and an empty one's any weapon. Where no slot can be beaten, the piece is an ordinary
+  hoard item. Ruled by the coordinating session on 2026-12-04 (`docs/DECISIONS.md`). **It replaces a rule this document
+  gave until then**, "rolled until it beats that piece's Power Score, at most ten rolls", which could not work: what a
+  piece rolled does not enter its Power Score, and every drop arrives at its rarity's gate, so every roll scores the
+  same.
 - **Rarity stays at the tier's best droppable rung.** Only the next-tier piece goes above it.
-- **The +2% item quantity per contribution** applies to the hoard's count, rounded down.
+- **Contributions add items.** Each contribution the last arena holds adds 2% to the hoard's item count and each Cow
+  Level contribution a further 10%, added and not compounded, the count rounded down once after adding. The cap of 8
+  holds the base count only; the extra items are ordinary hoard items. At tier 1, 9 contributions with no sub-type give
+  8 x 1.18 = 9.44, so 9 items, 3 of them upgrades. Ruled by the coordinating session on 2026-12-04.
+- **The materials are the floors' mix**: each creature rarity's share of the 1,685 rolled at that rarity's own magic
+  find and the difficulty tier's cap, upgrade stones included, and each kind lies in one stack.
+- **Nothing else reaches the hoard**: no loot quantity, no magic find of the player's, no city reward and no Power Score
+  gap. An earlier arena's boss drops none.
 
 ### **A save made before the arenas loads after them**
 

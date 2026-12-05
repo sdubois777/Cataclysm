@@ -534,6 +534,14 @@ lowest Power Score, rolled until it beats that piece's Power Score (at most ten
 rolls, then the best of them). The remaining hoard items are rolled as any drop
 is, at the hoard's rarity.
 
+**Corrected 2026-12-04 (slice S6): that rule cannot work.** What a piece rolled
+does not enter its Power Score, and every drop arrives at its rarity's gate, so
+every re-roll scores the same; and a lower rarity does not guarantee a win (a
+worn Superb +10 has a gear term of 33, a Masterful +0 only 4). The coordinating
+session ruled its replacement: the upgrade is for the weakest slot by gear term
+and drops at the lowest upgrade level that strictly beats the worn piece.
+`docs/DECISIONS.md` and `docs/Cataclysm_GDD_v2.md` have the rule.
+
 **Rarity stays at the tier's best droppable rung.** Only the boss's existing
 next-tier piece goes above it (the owner's cap of 2026-11-24). Raising the
 hoard's rarity instead was the other way to read "raise rarity"; it would need
@@ -541,6 +549,12 @@ a second exception to that cap, so it is not proposed.
 
 **The +2% item quantity per contribution** applies to the hoard's count,
 rounded down, so 50 contributions add one item to an eight-item hoard.
+
+**Corrected 2026-12-04 (slice S6): that sentence was wrong arithmetic.** 2% of
+eight items is 0.16 items, so 50 contributions add eight items, not one: the
+count becomes 8 x 2 = 16. The coordinating session ruled the rule as built: each
+contribution adds 2% and each Cow Level one a further 10%, added, the count
+rounded down once, the cap of 8 on the base only.
 
 ## What moved between 2026-12-02 and 2026-12-04
 
@@ -611,8 +625,9 @@ the game (#43), so its contributions exist only in the simulation until then.
   `CataclysmFloorBrief.cpp` and `CataclysmFloorPopulation.cpp` get an arena
   floor kind.
 - The lost-run path and the death wiring from the #3034 section.
-- The hoard drop beside the next-tier piece (`CataclysmDroppedItem.cpp` lines
-  865-882).
+- The hoard drop beside the next-tier piece (`CataclysmDroppedItem.cpp`,
+  `SpawnTheCataclysmBossesPieceFor`; these were lines 865-882 when this was
+  written, and had moved by slice S6).
 - The empire map marker (`CataclysmEmpireMapLayout.cpp` lines 323-328 and
   656-791) lists each arena's boss and its contributions.
 - Unreal test groups that pin today's behaviour and would be rewritten:

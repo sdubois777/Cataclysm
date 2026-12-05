@@ -1718,7 +1718,7 @@ float UCataclysmSkillEffects::ApplyHit(AActor* Instigator, AActor* Target,
 }
 
 bool UCataclysmSkillEffects::ReduceHealthDirectly(AActor* Instigator,
-												 AActor* Target, float Amount)
+												 AActor* Target, float Amount, bool bEvenIfImmune)
 {
 	if (Amount <= 0.0f)
 	{
@@ -1746,8 +1746,10 @@ bool UCataclysmSkillEffects::ReduceHealthDirectly(AActor* Instigator,
 	// blow and has no dealer apart from its instigator. A loss a character
 	// takes from itself is never refused; `IsImmuneToDamageOf` answers false
 	// for the character itself.
+	//
+	// NOT FOR A DEATH A SCRIPT OWES (`bEvenIfImmune`), which is not the wearer's damage. See the header.
 	if (const UCataclysmAbilitySystemComponent* Refusing =
-			Cast<UCataclysmAbilitySystemComponent>(Struck))
+			bEvenIfImmune ? nullptr : Cast<UCataclysmAbilitySystemComponent>(Struck))
 	{
 		if (Refusing->IsImmuneToDamageOf(Source))
 		{
