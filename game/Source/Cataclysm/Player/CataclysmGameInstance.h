@@ -301,6 +301,47 @@ public:
 	UCataclysmEmpireRun* BeginTheRunAfterAWin(ACataclysmPlayerState& Winner, UCataclysmSaveWriter* Writer);
 
 	/**
+	 * The character's half of a lost run, and the next run begun at the SAME tier. Issue #3034, slice S5 of
+	 * `docs/Proposal_Cataclysm_Boss_Room.md`. The design, `docs/Cataclysm_GDD_v2.md`, Ending a Run: "What a failed run
+	 * costs is the run: the empire and the tier ... the next run replays the same tier -- the same number of
+	 * simultaneous Cataclysms, and the same ones -- rather than adding one." The owner, 2026-12-04: "Either you beat it
+	 * and move to the next tier, or you lose and have to restart that tier".
+	 *
+	 * CALLED BY `ACataclysmDungeonGameMode::EndTheDungeonForADeath` for a death in an arena of the Cataclysm boss
+	 * dungeon, after `UCataclysmEmpireRun::LoseTheRun` and after the walk was left -- which ran none of its owed days,
+	 * since a loss drops them. Does nothing, and answers null, when this instance holds no run or one that is not lost.
+	 *
+	 * IN THIS ORDER:
+	 *
+	 *   1. WHAT WAS LOST is read off the lost run before anything replaces it: its tier, the day it was lost, its surge
+	 *      mode and lethality.
+	 *   2. THE CHARACTER'S DRAW, given as `BeginTheRunAfterAWin` gives it to a character that never drew one.
+	 *   3. THIS RUN'S KILLS START AGAIN at nought; the character's lifetime count is kept (ruling R4 of 2026-12-04).
+	 *   4. THE NEXT RUN, AT ONCE, AT THE LOST RUN'S TIER: `BeginACharactersEmpireRun` with a clock seed, the character's
+	 *      order seed, the lost run's surge mode and lethality, and the same tier -- so it faces the same Cataclysms by
+	 *      name, since they are the character's draw up to the tier. It carries the lost-run line
+	 *      (`UCataclysmEmpireRun::NoteLastRunLost`, ruling R1).
+	 *
+	 * NO TIER IS RAISED, NO BOSS DEFEAT IS RECORDED, NO PASSIVE POINTS ARE PAID. Nothing outside the run is touched:
+	 * the character's level, equipment and passive trees, the empire upgrade tree and its bank, the account's gold and
+	 * the shared stash are all held outside the run.
+	 *
+	 * NO SAVE TRIGGER OF ITS OWN (ruling R3 of 2026-12-04): `ACataclysmPlayerCharacter::Revive` raises
+	 * `DeathProcessed` after this, which writes the run record -- the new run's, run kills included -- even when a run
+	 * record was written earlier in the frame; and the trip back to the capital that follows writes the character record
+	 * and the run record (`LeavingTheLevel`). The character record holds nothing a loss changes, except the order seed of
+	 * a character that had none, which that trip writes.
+	 *
+	 * @param Loser the player state of the character that died.
+	 * @param Writer the world's save writer, or null; read only for the identifier of a character with no seed.
+	 * @param Arena the arena the character died in, 1 for the first.
+	 * @param Arenas how many arenas the Cataclysm dungeon had.
+	 * @return the run begun, or null when nothing was done.
+	 */
+	UCataclysmEmpireRun* BeginTheRunAfterALoss(ACataclysmPlayerState& Loser, UCataclysmSaveWriter* Writer, int32 Arena,
+											   int32 Arenas);
+
+	/**
 	 * The run belonging to the game instance a world is part of, or null.
 	 *
 	 * WHAT IT IS FOR IS EVERY CALLER THAT IS NOT THE GAME INSTANCE. A screen and

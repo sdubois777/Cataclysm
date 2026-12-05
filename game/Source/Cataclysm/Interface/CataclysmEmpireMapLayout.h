@@ -830,4 +830,23 @@ public:
 	 */
 	UFUNCTION(BlueprintPure, Category = "Cataclysm|Empire")
 	static FString LastRunWonLine(const UCataclysmEmpireRun* Run);
+
+	// ----------------------------------------------------------------------
+	// The loss of the run before this one -- issue #3034
+	// ----------------------------------------------------------------------
+
+	/**
+	 * The loss of the run before this one, as one line: "Run lost on day 412 at tier 3: died in arena 2 of 3 of the
+	 * Cataclysm dungeon. This run replays tier 3 against Demonic, War and Death." The coordinating session's ruling R1
+	 * of 2026-12-04 on issue #3034: the next run's map says the last run was lost.
+	 *
+	 * READ FROM THE FOUR FIELDS THE NEW RUN CARRIES, `UCataclysmEmpireRun::LastRunLostDay` and the three beside it,
+	 * which `UCataclysmGameInstance::BeginTheRunAfterALoss` writes, and from the run's own list of Cataclysms, which
+	 * are the lost run's by name.
+	 *
+	 * @param Run the run to describe. Null, one that has not begun, and one whose run before it was not lost all answer
+	 *            an empty string.
+	 */
+	UFUNCTION(BlueprintPure, Category = "Cataclysm|Empire")
+	static FString LastRunLostLine(const UCataclysmEmpireRun* Run);
 };

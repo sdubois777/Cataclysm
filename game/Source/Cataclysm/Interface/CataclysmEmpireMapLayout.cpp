@@ -1127,6 +1127,32 @@ FString UCataclysmEmpireMapLayout::LastRunWonLine(const UCataclysmEmpireRun* Run
 						   Run->LastRunWonTier, *Against, *PointsPart, *FacesPart);
 }
 
+FString UCataclysmEmpireMapLayout::LastRunLostLine(const UCataclysmEmpireRun* Run)
+{
+	// NOTHING TO SAY: no run, a run that has not begun, or no loss before it. Asked by the tier, which is 1 or more for
+	// any lost run, rather than by the day: a loss on day 0 is possible when the boss is walked on the first day.
+	if (Run == nullptr || Run->Clock == nullptr || Run->LastRunLostTier <= 0)
+	{
+		return FString();
+	}
+
+	// THE CATACLYSMS THIS RUN REPLAYS, BY NAME, as the design names them: "The Void" with its article.
+	FString Against;
+	const int32 Count = Run->ActiveCataclysms.Num();
+	for (int32 Index = 0; Index < Count; ++Index)
+	{
+		const ECataclysmType Each = Run->ActiveCataclysms[Index];
+		const FString Name =
+			Each == ECataclysmType::Void ? FString(TEXT("The Void")) : UCataclysmRoster::NameFor(Each).ToString();
+		Against += Index == 0 ? Name : (Index == Count - 1 ? FString(TEXT(" and ")) : FString(TEXT(", "))) + Name;
+	}
+
+	return FString::Printf(TEXT("Run lost on day %d at tier %d: died in arena %d of %d of the Cataclysm dungeon. This "
+								"run replays tier %d against %s."),
+						   Run->LastRunLostDay, Run->LastRunLostTier, Run->LastRunLostArena, Run->LastRunLostArenas,
+						   Run->LastRunLostTier, *Against);
+}
+
 FString UCataclysmEmpireMapLayout::ScoreText(int32 Score)
 {
 	return ACataclysmDroppedItem::GoldAmountText(FMath::Max(0, Score));
