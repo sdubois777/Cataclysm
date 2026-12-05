@@ -304,10 +304,11 @@ bool FCataclysmBossFloorRungTest::RunTest(const FString& Parameters)
 		{
 			return false;
 		}
-		// THE ROUND BOSS ROOM IS WHAT IS BUILT, issue #3037: its round floor, wall and pillars, and no block of ground.
+		// THE ROUND BOSS ROOM IS WHAT IS BUILT, issue #3037: its round floor and wall, its four pillars, and no block of
+		// ground.
 		TestTrue(FString::Printf(TEXT("arena %d is built as the round boss room"), Arena),
-				 Mode->CurrentFloor && Mode->CurrentFloor->IsRoundRoom() && Mode->CurrentFloor->RoundRoomSectionCount() == 3
-					 && Mode->CurrentFloor->GroundBlockCount() == 0);
+				 Mode->CurrentFloor && Mode->CurrentFloor->IsRoundRoom() && Mode->CurrentFloor->RoundRoomSectionCount() == 2
+					 && Mode->CurrentFloor->StandingPillars().Num() == 4 && Mode->CurrentFloor->GroundBlockCount() == 0);
 		ACataclysmEnemyCharacter* Boss = BossFloorGatekeeper(Mode);
 		if (!TestNotNull(FString::Printf(TEXT("arena %d holds a Gatekeeper"), Arena), Boss))
 		{

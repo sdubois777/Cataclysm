@@ -21,6 +21,7 @@
 #include "Character/CataclysmPsykerBodyCharacter.h"
 #include "Character/CataclysmSoulAnchorCharacter.h"
 #include "Components/CapsuleComponent.h"
+#include "Dungeon/CataclysmBreakablePillar.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/SkeletalMesh.h"
@@ -987,9 +988,13 @@ void ACataclysmPsykerCharacter::DieWithItsLastBody()
 	}
 	HideWhileSplit(false);
 
+	// EVEN IF IT IS IMMUNE TO THAT HAND: a player wearing "Enemies that have been alive for more than 15 seconds become
+	// immune to your damage until you disengage for 3 seconds" is still in the combat that began on the Psyker, and the
+	// death the split owes is not that player's damage (the coordinating session's judgement, 2026-12-05).
 	AActor* Killer = LastBodyKilledBy.Get();
 	const float Health = CataclysmPsykerSplit::HealthOf(this);
-	UCataclysmSkillEffects::ReduceHealthDirectly(IsValid(Killer) ? Killer : this, this, FMath::Max(Health, 1.0f));
+	UCataclysmSkillEffects::ReduceHealthDirectly(IsValid(Killer) ? Killer : this, this, FMath::Max(Health, 1.0f),
+												 /*bEvenIfImmune=*/true);
 	UE_LOG(LogCataclysm, Log, TEXT("%s died: every one of its %d bodies was killed, so there is no finale."),
 		   *GetNameSafe(this), SplitBodies.Num());
 }
@@ -1306,6 +1311,13 @@ void ACataclysmPsykerCharacter::UseEnemyAbility(int32 Index, AActor* /*Target*/,
 			/*bInReturns=*/false, HurledRuinDamagePercent, UCataclysmSkillShapes::TagsFromCell(HurledRuinTags),
 			/*bInBurns=*/false, /*InBodyMesh=*/nullptr, /*InFlightSeconds=*/0.0f, /*InCritChancePercent=*/-1.0f,
 			/*InSkillHealthCostPercent=*/-1.0f, /*InFiringSkill=*/nullptr, /*bInQuickCast=*/true);
+
+		// AND WHEN IT STOPS, a pillar it stopped on counts it (P4). A shot steps only on its own frames, never inside
+		// `Fire`, so listening now hears every stop.
+		if (LastRuinHurled)
+		{
+			LastRuinHurled->OnFinished.AddUObject(this, &ACataclysmPsykerCharacter::HurledRuinStopped);
+		}
 		return;
 	}
 
@@ -1342,6 +1354,19 @@ void ACataclysmPsykerCharacter::UseEnemyAbility(int32 Index, AActor* /*Target*/,
 			UCataclysmSkillEffects::ApplyHit(this, Hit, Percent, CollapseTags);
 		}
 		return;
+	}
+}
+
+void ACataclysmPsykerCharacter::HurledRuinStopped(ACataclysmProjectile* Block)
+{
+	// BROADCAST AFTER THE BURST (`ACataclysmProjectile::Finish`), so a pillar the third block breaks has still stopped
+	// that block and its burst landed on this side of it.
+	if (Block && Block->bBlockedByGeometry)
+	{
+		if (ACataclysmBreakablePillar* Pillar = ACataclysmBreakablePillar::From(Block->WhatBlockedIt()))
+		{
+			Pillar->TakeABlock();
+		}
 	}
 }
 

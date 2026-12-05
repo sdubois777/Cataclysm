@@ -64,7 +64,10 @@ namespace CataclysmEnchantmentRollTest
 	// 395 SINCE 2026-12-04: the first skill-specific enchantments (issue
 	// #2882); Skull Splitter's "25%-50% chance to reset its cooldown" states one
 	// range and the other four none.
-	constexpr int32 StatedRanges = 395;
+	// 399 SINCE 2026-12-05: Death's nine skill-specific enchantments; Coffin
+	// Nail's "20%-30%", Carrion Crows' "60%-100%", and Gravebell's and Last
+	// Toll's "3-5 seconds" state one range each, and the other five none.
+	constexpr int32 StatedRanges = 399;
 
 	/** Loads a generated table so tests read the real data, not a fixture. */
 	template <typename RowType>

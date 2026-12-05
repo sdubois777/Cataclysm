@@ -15,6 +15,14 @@ WHAT IT ALLOWS, AS THE OWNER RULED: the eight "Increased damage against <type> e
 which scope by the ENEMY's type, so a weapon's carried types do not affect them. And a damage row scoped by a skill's
 own tags (`Type.Spell`, `Slot.Ultimate`, `Keyword.DoT.Burn` and the like), which the rule does not concern.
 
+AND A ROW THAT NAMES ONE SKILL, the coordinating session's judgement of 2026-12-05, which the owner may change: a row
+whose Required Tags are one `Item.Weapon.*`, one `Element.*` and one `Slot.*` other than `Slot.Aura`, read by
+`scope_of` in `test_skill_enchantment_rows.py` as `UCataclysmDropRoll::EnchantmentScopeOf` reads them. Its `Element.*`
+says which skill, not which damage type a bonus follows: a skill's tags are its `WeaponSkills.csv` row's, no two rows
+share the three, and no skill carries two `Element.*` tags, so carrying more damage types cannot reach it. The first
+were Death's skill enchantments of 2026-12-05, Coffin Nail's and None Spared's "less damage". An aura's row
+(`Element.*` with `Slot.Aura` and no weapon) is not exempt: it names a damage type's aura, not one skill.
+
 A DAMAGE STAT is one whose name contains "damage", less the damage a character TAKES (`damage_taken`, `...reduction`),
 which is not an increase to what it deals. Replaced, on 2026-10-25, the deleted
 `test_buff_magnitudes.py::test_every_skill_with_an_increase_carries_an_element_tag`, whose reason was the opposite rule.
@@ -23,6 +31,10 @@ The first count of 2026-10-25 (the enchantment session's `t89_element_scope.py`)
 """
 import csv
 import pathlib
+import sys
+
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+from test_skill_enchantment_rows import scope_of  # noqa: E402
 
 DATA = pathlib.Path(__file__).resolve().parents[2] / "game" / "Data"
 DAMAGE_TYPES = ("war", "demonic", "death", "pestilence", "famine", "celestial", "chaos", "void")
@@ -53,6 +65,7 @@ def test_no_effect_row_scopes_a_damage_stat_to_a_damage_type() -> None:
         for source in ("EnchantmentEffects.csv", "PassiveEffects.csv")
         for row in _rows(source)
         if _is_damage_dealt(row.get("Stat", "")) and _element_tags(row.get("RequiredTags", ""))
+        and scope_of(row.get("RequiredTags"))[0] != "skill"
     ]
     assert not offenders, (
         "These rows scope a damage increase to a damage type, which the owner ruled out on 2026-10-25 (\"It should "

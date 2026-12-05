@@ -2,6 +2,8 @@
 
 #include "Dungeon/CataclysmArenaBossStrength.h"
 
+#include "Character/CataclysmCharacterBase.h"
+
 FCataclysmArenaBossStrength FCataclysmArenaBossStrength::For(const FCataclysmArenaContributions& Held,
 															 bool bTheBossCalls)
 {
@@ -26,4 +28,12 @@ FCataclysmArenaBossStrength FCataclysmArenaBossStrength::For(const FCataclysmAre
 int32 FCataclysmArenaBossStrength::WholeStepsOf(float Count, int32 Per)
 {
 	return Per > 0 ? FMath::Max(0, FMath::FloorToInt((Count + WholeNumberTolerance) / static_cast<float>(Per))) : 0;
+}
+
+bool FCataclysmArenaBossStrength::Calls(const TArray<FCataclysmEnemyAbility>& Abilities)
+{
+	return Abilities.ContainsByPredicate([](const FCataclysmEnemyAbility& Ability)
+	{
+		return Ability.Shape == ECataclysmSkillShape::Summon;
+	});
 }

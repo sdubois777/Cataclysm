@@ -5,6 +5,7 @@
 #if WITH_AUTOMATION_TESTS
 
 #include "Components/InstancedStaticMeshComponent.h"
+#include "Dungeon/CataclysmBreakablePillar.h"
 #include "Dungeon/CataclysmDungeonFloor.h"
 #include "Dungeon/CataclysmFloorGenerator.h"
 #include "Dungeon/CataclysmFloorPlan.h"
@@ -767,8 +768,10 @@ bool FCataclysmFloorBossRoomIsRoundTest::RunTest(const FString& Parameters)
 		return false;
 	}
 
-	TestEqual(TEXT("**it has three round sections, its floor, its wall and its pillars**"),
-			  Floor->RoundRoomSectionCount(), 3);
+	// ITS PILLARS ARE ACTORS OF THEIR OWN since P4 of the Psyker's fight, so the room's own mesh is its floor and wall.
+	TestEqual(TEXT("**it has two round sections, its floor and its wall**"), Floor->RoundRoomSectionCount(), 2);
+	const TArray<ACataclysmBreakablePillar*> Pillars = Floor->StandingPillars();
+	TestEqual(TEXT("**and four pillars stand**"), Pillars.Num(), 4);
 	TestEqual(TEXT("**no ground block: the round floor is the only ground**"), Floor->GroundBlockCount(), 0);
 	TestEqual(TEXT("**no wall block: the wall and the pillars are round**"), Floor->WallBlockCount(), 0);
 	TestEqual(TEXT("which is what WallPiecesFor says it needs"), Floor->WallBlockCount(),
@@ -787,8 +790,12 @@ bool FCataclysmFloorBossRoomIsRoundTest::RunTest(const FString& Parameters)
 			 Floor->RoundRoom->GetMaterial(ACataclysmDungeonFloor::RoundRoomFloorSection) == GroundMaterial);
 	TestTrue(TEXT("**the round wall is drawn with the wall blocks' material**"),
 			 Floor->RoundRoom->GetMaterial(ACataclysmDungeonFloor::RoundRoomWallSection) == WallMaterial);
-	TestTrue(TEXT("**the pillars are drawn with the wall blocks' material**"),
-			 Floor->RoundRoom->GetMaterial(ACataclysmDungeonFloor::RoundRoomPillarSection) == WallMaterial);
+	int32 PillarsInTheWallsMaterial = 0;
+	for (const ACataclysmBreakablePillar* Pillar : Pillars)
+	{
+		PillarsInTheWallsMaterial += (Pillar->Shape()->GetMaterial(0) == WallMaterial) ? 1 : 0;
+	}
+	TestEqual(TEXT("**the pillars are drawn with the wall blocks' material**"), PillarsInTheWallsMaterial, 4);
 
 	// WHERE THE PILLARS STAND: the middles of the four pillar cells, in the world.
 	TArray<FVector> PillarMiddles;
@@ -798,10 +805,10 @@ bool FCataclysmFloorBossRoomIsRoundTest::RunTest(const FString& Parameters)
 	}
 	TestEqual(TEXT("set-up: four pillar cells"), PillarMiddles.Num(), 4);
 
-	// THE THREE SECTIONS' SHAPES. Every floor vertex is at the centre or on the wall's outer face, 24 m, on the floor's
-	// top or underside. Every wall vertex is on the wall's inner face, 22 m, or its outer face, from the floor to a wall
-	// above it. Every pillar vertex is at a pillar's middle or 2 m from it, on the floor or a wall above it. A vertex
-	// anywhere else is a mesh that is not the room.
+	// THE SHAPES OF THE TWO SECTIONS AND THE FOUR PILLARS. Every floor vertex is at the centre or on the wall's outer
+	// face, 24 m, on the floor's top or underside. Every wall vertex is on the wall's inner face, 22 m, or its outer
+	// face, from the floor to a wall above it. Every pillar vertex is at a pillar's middle or 2 m from it, on the floor
+	// or a wall above it. A vertex anywhere else is a mesh that is not the room.
 	const double Inner = ACataclysmDungeonFloor::RoundRoomWallRadiusCm;
 	const double Outer = Inner + ACataclysmDungeonFloor::WallThicknessCm;
 	const double Tall = ACataclysmDungeonFloor::WallHeightCm;
@@ -816,30 +823,56 @@ bool FCataclysmFloorBossRoomIsRoundTest::RunTest(const FString& Parameters)
 		TArray<double> Heights;
 		int32 Triangles;
 		bool bAroundPillars;
+		/** The pillar whose one section this is, or null for a section of the room's own mesh. */
+		const ACataclysmBreakablePillar* Pillar = nullptr;
 	};
 	const int32 Sides = ACataclysmDungeonFloor::RoundRoomSides;
-	const FSectionWanted Sections[] = {
+	TArray<FSectionWanted> Sections = {
 		// The top and the underside, one triangle a side each, and the edge, two a side.
 		{ACataclysmDungeonFloor::RoundRoomFloorSection, TEXT("floor"), {0.0, Outer}, {0.0, Under}, Sides * 4, false},
 		// The inner face, the outer face and the top, two triangles a side each.
 		{ACataclysmDungeonFloor::RoundRoomWallSection, TEXT("wall"), {Inner, Outer}, {0.0, Tall}, Sides * 6, false},
-		// Four pillars, each a top of one triangle a side and a side of two: no underside, as they stand on the floor.
-		{ACataclysmDungeonFloor::RoundRoomPillarSection, TEXT("pillar"),
-		 {0.0, ACataclysmDungeonFloor::RoundRoomPillarRadiusCm}, {0.0, Tall}, 4 * Sides * 3, true},
 	};
+	// Each pillar, a top of one triangle a side and a side of two: no underside, as it stands on the floor.
+	for (const ACataclysmBreakablePillar* Pillar : Pillars)
+	{
+		Sections.Add({0, TEXT("pillar"), {0.0, ACataclysmDungeonFloor::RoundRoomPillarRadiusCm}, {0.0, Tall},
+					  Sides * 3, true, Pillar});
+	}
 	for (const FSectionWanted& Wanted : Sections)
 	{
 		TArray<FVector> Positions;
 		TArray<FVector> Normals;
 		TArray<int32> Triangles;
-		Floor->RoundRoomSection(Wanted.Section, Positions, Normals, Triangles);
+		FTransform Placed = Floor->GetActorTransform();
+		if (Wanted.Pillar)
+		{
+			// THE PILLAR'S OWN MESH, in its own space.
+			Placed = Wanted.Pillar->GetActorTransform();
+			if (const FProcMeshSection* Built = Wanted.Pillar->Shape()->GetProcMeshSection(0))
+			{
+				for (const FProcMeshVertex& Vertex : Built->ProcVertexBuffer)
+				{
+					Positions.Add(Vertex.Position);
+					Normals.Add(Vertex.Normal);
+				}
+				for (const uint32 Index : Built->ProcIndexBuffer)
+				{
+					Triangles.Add(static_cast<int32>(Index));
+				}
+			}
+		}
+		else
+		{
+			Floor->RoundRoomSection(Wanted.Section, Positions, Normals, Triangles);
+		}
 
 		int32 OffTheShape = 0;
 		int32 OutsideTheExtent = 0;
 		double Nearest = TNumericLimits<double>::Max();
 		for (const FVector& Position : Positions)
 		{
-			const FVector World3 = Floor->GetActorTransform().TransformPosition(Position);
+			const FVector World3 = Placed.TransformPosition(Position);
 			double Radius = RoundRoomRadiusOf(*Floor, World3);
 			if (Wanted.bAroundPillars)
 			{
@@ -888,9 +921,17 @@ bool FCataclysmFloorBossRoomIsRoundTest::RunTest(const FString& Parameters)
 	Floor->Build(Halls);
 	TestEqual(TEXT("**a Halls floor built after the boss room has no round sections**"),
 			  Floor->RoundRoomSectionCount(), 0);
+	TestEqual(TEXT("**and no pillar**"), Floor->StandingPillars().Num(), 0);
+	int32 PillarActorsLeft = 0;
+	for (const ACataclysmBreakablePillar* Pillar : Pillars)
+	{
+		PillarActorsLeft += IsValid(Pillar) ? 1 : 0;
+	}
+	TestEqual(TEXT("**the boss room's pillars were destroyed with it**"), PillarActorsLeft, 0);
 	TestEqual(TEXT("and its ground is its blocks"), Floor->GroundBlockCount(), Halls.FloorCount());
 	Floor->Build(Plan);
-	TestEqual(TEXT("the boss room built again has its three sections"), Floor->RoundRoomSectionCount(), 3);
+	TestEqual(TEXT("the boss room built again has its two sections"), Floor->RoundRoomSectionCount(), 2);
+	TestEqual(TEXT("and its four pillars"), Floor->StandingPillars().Num(), 4);
 	TestEqual(TEXT("and no ground block"), Floor->GroundBlockCount(), 0);
 
 	World->DestroyWorld(false);
@@ -992,6 +1033,8 @@ bool FCataclysmFloorBossRoomWallStopsTest::RunTest(const FString& Parameters)
 	}
 	// AND A SHOT FROM THE CENTRE ALONG EACH AXIS IS STOPPED BY THAT AXIS'S PILLAR, on its inner face 6 m out: a pillar
 	// 2 m in radius standing 8 m out. Each axis meets a corner of the pillar's 128 sides, so 1 cm is allowed.
+	// THE PILLAR IS AN ACTOR OF ITS OWN since P4 (`ACataclysmBreakablePillar`), not part of `RoundRoom`: the shot counts
+	// when what stopped it is the pillar standing on one of the plan's pillar spots, on this axis, 8 m out.
 	int32 PillarMissed = 0;
 	for (int32 Bearing = 0; Bearing < 360; Bearing += 90)
 	{
@@ -1001,8 +1044,10 @@ bool FCataclysmFloorBossRoomWallStopsTest::RunTest(const FString& Parameters)
 			ECC_Visibility, Query);
 		const double At = bStopped ? RoundRoomRadiusOf(*Floor, Hit.ImpactPoint) : -1.0;
 		AddInfo(FString::Printf(TEXT("a shot from the centre on bearing %d stopped at %.2f cm"), Bearing, At));
-		PillarMissed += (bStopped && Hit.GetComponent() == Floor->RoundRoom.Get() && FMath::Abs(At - 600.0) <= 1.0)
-			? 0 : 1;
+		const ACataclysmBreakablePillar* Pillar = bStopped ? ACataclysmBreakablePillar::From(Hit.GetActor()) : nullptr;
+		const bool bItsPillar = Pillar && Floor->GetPlan().PillarSpots.Contains(Pillar->StandsOn())
+			&& FVector::Dist2D(Pillar->GetActorLocation(), RoundRoomPoint(*Floor, Bearing, 800.0, 0.0)) <= 50.0;
+		PillarMissed += (bItsPillar && FMath::Abs(At - 600.0) <= 1.0) ? 0 : 1;
 	}
 	TestEqual(TEXT("**a shot from the centre along each axis stops on its pillar, 6 m out**"), PillarMissed, 0);
 

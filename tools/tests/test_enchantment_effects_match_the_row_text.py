@@ -1094,8 +1094,13 @@ BASE_PLUS_SINGLE_VALUES = {
 #: 2026-12-04, issue #2882 (`tools/apply_skill_enchantments_2026_12_04.py`):
 #: one row on each of five new enchantments, for Skull Splitter, Flashpoint,
 #: Snare Line, Quench and Lunge.
-AUTHORED_ROWS = 717
-AUTHORED_ENCHANTMENTS = 580
+#: AND 730 OVER 589 SINCE DEATH'S NINE SKILL-SPECIFIC ENCHANTMENTS OF 2026-12-05,
+#: issue #2882 (`tools/apply_death_skill_enchantments_slice1_2026_12_05.py`):
+#: one row on each of seven, and three on each of Coffin Nail's and None
+#: Spared's (the pierce, and the less damage as `attack_damage` and
+#: `spell_damage`).
+AUTHORED_ROWS = 730
+AUTHORED_ENCHANTMENTS = 589
 
 #: How many rows remove their stat, measured with the 201 above. Issue #1791.
 #: Without it `test_a_removed_row_is_worded_as_a_removal` and
@@ -1178,7 +1183,10 @@ SETS_THAT_WORK = [5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18]
 #: range each. The two aura mana sentences it reworded still state one each.
 #: 395 SINCE 2026-12-04, the first skill-specific enchantments: Skull Splitter's
 #: "25%-50% chance" states one range; the other four state none.
-STATED_RANGES = 395
+#: 399 SINCE 2026-12-05, Death's nine skill-specific enchantments: Coffin
+#: Nail's "20%-30%", Carrion Crows' "60%-100%", and Gravebell's and Last Toll's
+#: "3-5 seconds" state one range each; the other five state none.
+STATED_RANGES = 399
 
 
 def read(path: pathlib.Path) -> list[dict]:

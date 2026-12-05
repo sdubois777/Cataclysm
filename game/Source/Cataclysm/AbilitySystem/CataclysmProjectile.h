@@ -536,6 +536,13 @@ public:
 	bool bBlockedByGeometry = false;
 
 	/**
+	 * The actor whose geometry stopped it, or null: for a shot that was not blocked, and for one whose blocker has
+	 * since gone. A round boss room's pillar counts the Psyker's blocks that stop on it this way. Issue #3037, P4 of
+	 * the Psyker's fight.
+	 */
+	AActor* WhatBlockedIt() const { return BlockedBy.Get(); }
+
+	/**
 	 * Whether a void aura has rolled for this shot: once is all it is ever rolled. The Null Emperor ten-piece, ruled
 	 * 2026-10-17 (O9): "50% rolled once per projectile". Read by tests.
 	 */
@@ -834,6 +841,9 @@ private:
 
 	/** See `WhyItStopped`. Set at each place that ends the flight, just before it calls `Finish`. */
 	const TCHAR* StopReason = TEXT("it reached the end of its range");
+
+	/** See `WhatBlockedIt`. */
+	TWeakObjectPtr<AActor> BlockedBy;
 
 	/** See `SkillRangeWhenFiredCm`. */
 	float ScaledRangeAtFireCm = -1.0f;
