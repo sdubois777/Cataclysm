@@ -2,6 +2,62 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-05 — A blow sized as a share of a hit counts the weapon's sub-type once, and is never a critical strike or a leech
+
+**Affects:** `game/Source/Cataclysm/AbilitySystem/CataclysmAbilitySystemComponent.cpp` (`ActOnNearby`, the line sized
+by a hit and the smite sized by a hit, and the new `ActOnNearbyShareOfAHitDelivery`), and the tests named under "What
+guards it".
+
+### What was decided
+
+The design's table of weapon sub-types says "Slashing | 10% more damage vs. HP". **That bonus is applied once, to the
+blow the weapon dealt.** The engine reads it from the attacker's weapon at the last step of the defender's damage
+calculation (`UCataclysmDamageCalculation::Resolve`, `SubtypeBonus`).
+
+Two actions send a blow sized as a share of what a hit took from health:
+
+- the line sized by a hit (`smite_line_by_hit`: Seismic Slam, `Berserker_twoh_012`; Reaping Arc's line enchantment);
+- the smite sized by a hit (`smite_nearby_by_hit`: Ragnarok's shockwaves, Pure Carnage).
+
+That share already holds the bonus, because the hit it is a share of met it. Both actions sent their blow with no
+delivery, so the share met the bonus a second time. Found by an in-play test on 2026-12-05: Seismic Slam's "30% per
+point of the hit's damage", from a Greataxe, landed 33%. The hit log read "sent 58, landed 64" for the swing and "sent
+19, landed 21" for the line.
+
+Both now send the delivery every returned blow already carries: a reflected block, Spreading Thorns' burst and the
+retaliation payments. That is never retaliated against, never a critical strike, no weapon sub-type, and never a leech.
+The other three flags follow the same reasoning:
+
+- **Critical strike.** A direct blow without the flag rolls the attacker's own critical strike chance
+  (`CataclysmVitalAttributeSet.cpp`). A share of a critical hit already holds the multiplier, so it could be counted
+  twice.
+- **Leech.** Leech would take life a second time from damage the hit already leeched.
+- **Retaliation.** The flag is copied so the rule stays one rule.
+
+`bIsRetaliation` is not copied: these are blows the wearer dealt, not blows returned for blows taken.
+
+**The scope is the coordinating session's judgement** (2026-12-05): only the blows sized as a share of another blow.
+
+### Not changed, open
+
+The smite sized by the wearer's maximum health (`smite_nearby_of_max_health`) and the one sized by the damage the
+wearer took recently (`smite_nearby_of_recent_damage_taken`) still send no delivery. So they gain a Slashing weapon's
+10% and can be critical strikes. Neither is sized from a hit, so nothing is counted twice. Whether they should carry
+the weapon's sub-type is a separate question for the project owner. The retaliation payments, which are sized from
+damage taken, carry none.
+
+### What guards it
+
+In `CataclysmDeathEnchantmentActionsInPlayTests.cpp`, group `Cataclysm.DeathEnchantmentActionsInPlay.`:
+
+- `SeismicSlamsShockwaveRunsEightMetresAtThirtyPercentOfAFullFervourHit` (the failing test that found it);
+- `ReapingArcsLineFromASlashingWeaponIsStillHalfTheHitTheWeaponsBonusCountedOnce`;
+- `RagnaroksShockwaveFromAGreataxeIsHalfTheHitTheWeaponsBonusCountedOnce`.
+
+The last two each hold a control: the same wearer's plain direct blow of 100 takes 110, so the bonus is live.
+
+---
+
 ## 2026-12-05 — Death's first nine skill enchantments are built from data rows, five of them worded to what the code does
 
 **Affects:** `docs/All_Things_Cataclysm.xlsx` (nine benefits on the Enchantments sheet and thirteen rows on the

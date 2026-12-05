@@ -567,6 +567,155 @@ CATACLYSM_DEATH_ACTIONS_IN_PLAY_TEST(FCataclysmDeathActionsInPlaySeismicSlamTest
 	return true;
 }
 
+CATACLYSM_DEATH_ACTIONS_IN_PLAY_TEST(FCataclysmDeathActionsInPlaySlashingReapingArcTest,
+	"Cataclysm.DeathEnchantmentActionsInPlay.ReapingArcsLineFromASlashingWeaponIsStillHalfTheHitTheWeaponsBonusCountedOnce")
+{
+	using namespace CataclysmDeathActionsInPlayTest;
+	// THE SAME LINE, FROM A SLASHING WEAPON. The design's table of sub-types: "Slashing | 10% more damage vs. HP", read
+	// from the attacker's weapon. A possessed player wielding a Death Greataxe, which is Slashing, sweeps Reaping Arc over
+	// one creature beside the line; one stands on the line 10 metres ahead. The sweep's hit already holds the 10%, so the
+	// line, half of what that hit took from health, must not meet it again: it is exactly half. THE CONTROL: the same
+	// player's plain direct blow of 100 takes 110 from a reference creature, so the bonus is live for this wearer.
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a world"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(false); };
+	const CataclysmTestWorld::FScopedCritRoll NeverCritical(99.0f);
+
+	FDeathActionsInPlayPlayer Reaper(World, TEXT("Greataxe"), TEXT("Death"));
+	if (!TestTrue(TEXT("set-up: a possessed player with equipment"), Reaper.IsUsable())
+		|| !Reaper.Wield(*this, TEXT("Weapon_Greataxe"), TEXT("Death"))
+		|| !Reaper.WearHelmCarrying(*this, DeathActionsInPlayReapingArcLine))
+	{
+		return false;
+	}
+	UCataclysmStrikeSkill* Arc = Reaper.GrantDeathSkill<UCataclysmStrikeSkill>(TEXT("Reaping Arc"));
+	ACataclysmEnemyCharacter* Beside = DeathActionsInPlayCreatureAt(World, 3.0f, 2.0f);
+	ACataclysmEnemyCharacter* OnTheLine = DeathActionsInPlayCreatureAt(World, 10.0f, 0.0f);
+	ACataclysmEnemyCharacter* Reference = DeathActionsInPlayCreatureAt(World, 0.0f, -50.0f);
+	if (!TestNotNull(TEXT("set-up: Reaping Arc is granted from the generated table"), Arc)
+		|| !TestTrue(TEXT("set-up: three creatures"), Beside && OnTheLine && Reference))
+	{
+		return false;
+	}
+
+	UCataclysmSkillEffects::ApplyDirectDamage(Reaper.Character, Reference, 100.0f);
+	if (!TestEqual(TEXT("control: a plain direct blow of 100 from the Slashing wearer takes 110"),
+				   DeathActionsInPlayLost(Reference), 110.0f, 0.5f))
+	{
+		return false;
+	}
+
+	if (!TestEqual(TEXT("the sweep strikes the one beside the line"), Arc->SwingOnce(), 1))
+	{
+		return false;
+	}
+	const float OneHit = DeathActionsInPlayLost(Beside);
+	if (!TestTrue(*FString::Printf(TEXT("set-up: the sweep's hit took %.2f"), OneHit), OneHit > 0.0f))
+	{
+		return false;
+	}
+	TestEqual(TEXT("the line takes exactly half the hit, the weapon's 10% not counted a second time"),
+			  DeathActionsInPlayLost(OnTheLine), 0.5f * OneHit, 0.5f);
+	return true;
+}
+
+CATACLYSM_DEATH_ACTIONS_IN_PLAY_TEST(FCataclysmDeathActionsInPlayRagnarokShockwaveTest,
+	"Cataclysm.DeathEnchantmentActionsInPlay.RagnaroksShockwaveFromAGreataxeIsHalfTheHitTheWeaponsBonusCountedOnce")
+{
+	using namespace CataclysmDeathActionsInPlayTest;
+	// THE SMITE SIZED BY A HIT, from a Slashing weapon. `Berserker_capstone_200` Ragnarok's option 1, one point: in
+	// Wrath, each hit dealt sends a shockwave of 50% of what it took from health at every enemy within 6 metres, the
+	// struck one included. A possessed War player wielding a Greataxe, held in Wrath, swings a 3 metre melee strike over
+	// one creature 2 metres ahead; another stands 4 metres behind, out of the swing and inside the shockwave, and a third
+	// 8 metres behind, past it. The creature behind takes half the hit, and the struck one the hit and half again, so
+	// three times as much: the weapon's 10% is in the hit and not met a second time. THE CONTROLS: the creature 8 metres
+	// off takes nothing; and the same player's plain direct blow of 100 takes 110 from a reference creature.
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a world"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(false); };
+	const CataclysmTestWorld::FScopedCritRoll NeverCritical(99.0f);
+
+	FDeathActionsInPlayPlayer Berserker(World, TEXT("Greataxe"), TEXT("War"));
+	if (!TestTrue(TEXT("set-up: a possessed player with equipment"), Berserker.IsUsable())
+		|| !Berserker.Wield(*this, TEXT("Weapon_Greataxe"), TEXT("War")))
+	{
+		return false;
+	}
+	FCataclysmPassiveAllocation Allocation;
+	Allocation.Add(FName(TEXT("Berserker_capstone_200")), 1);
+	Allocation.SetChosenOption(FName(TEXT("Berserker_capstone_200")), 1);
+	Berserker.State->SetPassiveAllocation(Allocation, TArray<FName>());
+	Berserker.Equipment->RefreshAttributes(Berserker.System);
+	TArray<FCataclysmPoolAction> Shockwaves;
+	for (const FCataclysmPoolAction& Action : Berserker.ActionsOn(TEXT("hit_dealt")))
+	{
+		if (Action.Nearby == ECataclysmNearbyAction::SmiteByHit)
+		{
+			Shockwaves.Add(Action);
+		}
+	}
+	if (!TestEqual(TEXT("set-up: Ragnarok hands over one smite sized by a hit"), Shockwaves.Num(), 1)
+		|| !TestEqual(TEXT("set-up: 50%"), Shockwaves[0].Percent, 50.0f, 0.001f)
+		|| !TestEqual(TEXT("set-up: within 6 metres"), Shockwaves[0].EventValue, 6.0f, 0.001f))
+	{
+		return false;
+	}
+	// A FULL POOL FIRST, because an empty pool ends Wrath.
+	Berserker.System->SetNumericAttributeBase(
+		UCataclysmClassResourceAttributeSet::GetClassResourceAttribute(),
+		Berserker.System->GetNumericAttribute(UCataclysmClassResourceAttributeSet::GetMaxClassResourceAttribute()));
+	Berserker.System->SetBerserkerState(ECataclysmBerserkerState::Wrath);
+
+	const FGameplayAbilitySpecHandle Handle = Berserker.System->GiveAbilityInSlot(
+		UCataclysmStrikeSkill::StaticClass(), ECataclysmAbilitySlot::Heavy, /*Level=*/100, Berserker.Character);
+	FGameplayAbilitySpec* Spec = Berserker.System->FindAbilitySpecFromHandle(Handle);
+	UCataclysmStrikeSkill* Strike = Spec ? Cast<UCataclysmStrikeSkill>(Spec->GetPrimaryInstance()) : nullptr;
+	if (!TestNotNull(TEXT("set-up: a melee strike is granted"), Strike))
+	{
+		return false;
+	}
+	Strike->SkillName = TEXT("Test Strike");
+	Strike->Params = UCataclysmSkillShapes::ParseParams(TEXT("Radius=3; Angle=120"));
+	Strike->SkillTags = UCataclysmSkillShapes::TagsFromCell(TEXT("Type.Melee, Type.Strike"));
+	Strike->DamagePercentOverride = 100.0f;
+
+	ACataclysmEnemyCharacter* Struck = DeathActionsInPlayCreatureAt(World, 2.0f, 0.0f);
+	ACataclysmEnemyCharacter* Behind = DeathActionsInPlayCreatureAt(World, -4.0f, 0.0f);
+	ACataclysmEnemyCharacter* PastIt = DeathActionsInPlayCreatureAt(World, -8.0f, 0.0f);
+	ACataclysmEnemyCharacter* Reference = DeathActionsInPlayCreatureAt(World, 0.0f, -50.0f);
+	if (!TestTrue(TEXT("set-up: four creatures"), Struck && Behind && PastIt && Reference))
+	{
+		return false;
+	}
+
+	if (!TestEqual(TEXT("the swing strikes the one ahead"), Strike->SwingOnce(), 1))
+	{
+		return false;
+	}
+	const float HalfHit = DeathActionsInPlayLost(Behind);
+	if (!TestTrue(*FString::Printf(TEXT("the shockwave reaches the one 4 metres behind, for %.2f"), HalfHit),
+				  HalfHit > 0.0f))
+	{
+		return false;
+	}
+	TestEqual(TEXT("the struck one takes the hit and the shockwave, three times what the one behind takes"),
+			  DeathActionsInPlayLost(Struck), 3.0f * HalfHit, 0.5f);
+	TestEqual(TEXT("control: the one 8 metres off takes nothing"), DeathActionsInPlayLost(PastIt), 0.0f, 0.01f);
+
+	// LAST, because a plain direct blow from the wearer raises `hit_dealt` too; the shockwave's quarter second, started
+	// by the swing, refuses it, and nothing is read after it.
+	UCataclysmSkillEffects::ApplyDirectDamage(Berserker.Character, Reference, 100.0f);
+	TestEqual(TEXT("control: a plain direct blow of 100 from the Slashing wearer takes 110"),
+			  DeathActionsInPlayLost(Reference), 110.0f, 0.5f);
+	return true;
+}
+
 #undef CATACLYSM_DEATH_ACTIONS_IN_PLAY_TEST
 
 #endif // WITH_AUTOMATION_TESTS
