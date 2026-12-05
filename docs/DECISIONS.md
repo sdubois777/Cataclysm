@@ -45,15 +45,17 @@ The writing session proposed each; the coordinating session approved them, with 
 | R3 | A count that is a share of contributions nobody sent, spread evenly over the arenas, is shown to one decimal when it is not whole: "1.5 Elite dungeons". |
 | R4 | One clause per sub-type, and "health +N% in all" or "damage +N% in all" when two or more sources raise that statistic, the compounded product. |
 | R5 | Horde or Volatile short of 4 says what 4 gives: "3 Volatile dungeons, one more enemy modifier at 4". Horde given to a boss that calls nothing is health, "since it calls nothing". |
-| R6 | **Changed by the coordinating session.** The last arena's sentence ends with what its hoard will hold, read from S6's own functions, for example "Its hoard: 9 Masterful items, up to 3 of them upgrades over what you wear when it drops"; **the upgrade figure is a maximum, the tier's planned count from S6's own function, and the sentence says it is decided when the hoard drops, because the upgrade plan gives fewer when fewer worn slots can be beaten** (the coordinating session, 2026-12-05). `Cataclysm.BossOnTheMap.TheLastArenaSaysWhatItsHoardWillHold` will check the item count exactly and the "up to" figure against S6's per-tier upgrade count, with a Cow Level control. Cow Level contributions appear there as quantity, not as strength. Earlier arenas get no hoard clause. **Not built yet: it waits for S6 to be on development**, and the code and tests carry a marked TODO, not a figure. Until then a Cow Level contribution reads "no strength from 1 Cow Level dungeon". |
+| R6 | **Changed by the coordinating session.** The last arena's sentence ends with what its hoard will hold, read from S6's own functions, for example "Its hoard: 9 Masterful items, up to 3 of them upgrades over what you wear when it drops"; **the upgrade figure is a maximum, the tier's planned count from S6's own function, and the sentence says it is decided when the hoard drops, because the upgrade plan gives fewer when fewer worn slots can be beaten** (the coordinating session, 2026-12-05). `Cataclysm.BossOnTheMap.TheLastArenaSaysWhatItsHoardWillHold` will check the item count exactly and the "up to" figure against S6's per-tier upgrade count, with a Cow Level control. Cow Level contributions appear there as quantity, not as strength. Earlier arenas get no hoard clause. Built in `UCataclysmEmpireMapLayout::HoardSentence` once S6 was on development. A Cow Level contribution to an earlier arena reads "no strength from 1 Cow Level dungeon"; one to the last arena is named in the hoard, "with +10% hoard items each from 1 Cow Level dungeon", and a last arena holding only Cow Level "has taken no strength": the writing session's judgement, approved by the coordinating session on 2026-12-05, which the owner may change. |
 | R7 | Contributions with no recorded sub-type, which an older save was converted into, read "dungeons whose kind was not recorded". |
 | R8 | The Psyker is "The Psyker", its own name; the Gatekeeper is named from its row key. |
 | R9 | Ability levels are not shown. |
 | R10 | An arena that has taken nothing says "has taken nothing". |
 
 **The owner's save** (one arena, Demonic's, tier 1, nine contributions with neither sender nor sub-type) reads:
-"Arena 1, The Psyker (Demonic): health +9% and damage +9% from 9 dungeons whose kind was not recorded." With R6 built,
-S6's `FCataclysmHoard::ItemsAt(1, ...)` gives 8 × 1.18 = 9.44, so 9 items. How many of them are upgrades is decided when the hoard drops, from what the player wears then; the sentence will say "up to 3", the most at tier 1.
+"Arena 1, The Psyker (Demonic): health +9% and damage +9% from 9 dungeons whose kind was not recorded. Its hoard: 9
+Masterful items, up to 3 of them upgrades over what you wear when it drops." The 9 is S6's `FCataclysmHoard::ItemsAt(1,
+...)`, 8 × 1.18 = 9.44 rounded down; the 3 is tier 1's planned upgrades, and how many the hoard gives is decided when
+it drops, from what the player wears then. Masterful is tier 1's best droppable rarity, as the Unreal run printed it on 2026-12-05.
 
 ### Evidence
 

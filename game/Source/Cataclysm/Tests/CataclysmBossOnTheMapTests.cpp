@@ -18,6 +18,8 @@
 #include "Framework/Application/SlateApplication.h"
 #include "Interface/CataclysmEmpireMapLayout.h"
 #include "Interface/CataclysmEmpireStatusBar.h"
+#include "Items/CataclysmDropRoll.h"
+#include "Items/CataclysmHoard.h"
 #include "Player/CataclysmPlayerController.h"
 #include "Tests/CataclysmTestSkip.h"
 #include "Tests/CataclysmTestRun.h"
@@ -282,8 +284,8 @@ bool FCataclysmBossOnTheMapMarkerTextTest::RunTest(const FString& Parameters)
 			 !ArenaLine.IsEmpty() && Brief.Contains(FString::Printf(TEXT(", %s. %s It stands on no city"), *Walk, *ArenaLine)));
 	TestTrue(TEXT("**which names the arena's Cataclysm and the four dungeons it has taken**"),
 			 ArenaLine.StartsWith(TEXT("Arena 1, "))
-				 && ArenaLine.EndsWith(FString::Printf(TEXT(" (%s): health +4%% and damage +4%% from 4 dungeons whose kind "
-														   "was not recorded."),
+				 && ArenaLine.Contains(FString::Printf(TEXT(" (%s): health +4%% and damage +4%% from 4 dungeons whose kind "
+														   "was not recorded. Its hoard: "),
 													   *UCataclysmRoster::NameFor(Boss->Arenas[0]).ToString())));
 
 	// THREE ARENAS, PLURAL.
@@ -578,9 +580,8 @@ bool FCataclysmBossOnTheMapStatusBarTest::RunTest(const FString& Parameters)
  * HEADLESS, as the rest of this group: a run built by hand, its boss's arenas and its contributions set by hand, and
  * every word read from the layout. No world and no writer, so no save slot is written.
  *
- * TODO(S7 after S6 merges, issue #3037): `Cataclysm.BossOnTheMap.TheLastArenaSaysWhatItsHoardWillHold`, whose figures
- * must equal `FCataclysmHoard`'s, with a Cow Level control (ruling R6 of 2026-12-05). Not written until S6 is on
- * development.
+ * The last arena's sentence ends with what its hoard will hold (ruling R6), from slice S6's `FCataclysmHoard`;
+ * `TheLastArenaSaysWhatItsHoardWillHold` holds its figures to that struct's.
  */
 namespace CataclysmBossOnTheMapArenaTest
 {
@@ -631,6 +632,12 @@ namespace CataclysmBossOnTheMapArenaTest
 	{
 		return FMath::RoundToInt((Multiplier - 1.0f) * 100.0f);
 	}
+
+	/** The word for the tier's best droppable rarity, which every hoard item is (slice S6). */
+	FString BestRarityWord(int32 DifficultyTier)
+	{
+		return UCataclysmItemName::RarityWord(UCataclysmDropRoll::HighestDroppableRarity(DifficultyTier));
+	}
 }
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmBossOnTheMapArenaWordsTest,
@@ -644,8 +651,9 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmBossOnTheMapArenaWordsTest,
  *   +15%; 3 Volatile are short of 4 and say what 4 would give.
  * - War's Gatekeeper has taken nothing.
  * - Demonic's boss is the Psyker, which CALLS NOTHING, so 2 Horde are health, 1.02^2 = +4%; 3 Sacrificial are
- *   1.02^3 = +6% damage; 2 Timed +4% attack speed; 1 Siege 1.04, +4% armour, singular; 8 Volatile 2 more modifiers;
- *   1 Cow Level no strength.
+ *   1.02^3 = +6% damage; 2 Timed +4% attack speed; 1 Siege 1.04, +4% armour, singular; 8 Volatile 2 more modifiers.
+ *   It is the LAST arena, so its sentence ends with its hoard, and its 1 Cow Level is named there and not as strength:
+ *   17 contributions, 1 of them Cow Level, are 8 x (1 + 0.34 + 0.10) = 11.52, 11 items, up to 3 upgrades at tier 1.
  * And the brief holds the three in the order fought, between the arena count and "It stands on no city". Prints
  * "ARENA WORDS".
  */
@@ -685,12 +693,15 @@ bool FCataclysmBossOnTheMapArenaWordsTest::RunTest(const FString& Parameters)
 							  *NameOf(ECataclysmType::Death)));
 	TestEqual(TEXT("**the second: nothing taken**"), War,
 			  FString::Printf(TEXT("Arena 2, Gatekeeper (%s): has taken nothing."), *NameOf(ECataclysmType::War)));
-	TestEqual(TEXT("**the third: the Psyker, whose Horde is health since it calls nothing**"), Demonic,
+	TestEqual(TEXT("**the third: the Psyker, whose Horde is health since it calls nothing, and the last arena's hoard**"),
+			  Demonic,
 			  FString::Printf(TEXT("Arena 3, The Psyker (%s): damage +6%% from 3 Sacrificial dungeons; attack speed +4%% "
 								   "from 2 Timed dungeons; armour +4%% from 1 Siege dungeon; health +4%% from 2 Horde "
-								   "dungeons, since it calls nothing; 2 more enemy modifiers from 8 Volatile dungeons; no "
-								   "strength from 1 Cow Level dungeon."),
-							  *NameOf(ECataclysmType::Demonic)));
+								   "dungeons, since it calls nothing; 2 more enemy modifiers from 8 Volatile dungeons. Its "
+								   "hoard: 11 %s items, up to 3 of them upgrades over what you wear when it drops, with "
+								   "+10%% hoard items each from 1 Cow Level dungeon."),
+							  *NameOf(ECataclysmType::Demonic), *BestRarityWord(1)));
+	TestFalse(TEXT("only the last arena names a hoard"), Death.Contains(TEXT("hoard")) || War.Contains(TEXT("hoard")));
 
 	TestTrue(TEXT("**the brief holds the three in the order fought, before \"It stands on no city\"**"),
 			 Brief.Contains(FString::Printf(TEXT("%s %s %s It stands on no city"), *Death, *War, *Demonic)));
@@ -805,11 +816,12 @@ bool FCataclysmBossOnTheMapArenaShareTest::RunTest(const FString& Parameters)
 	const FString Whole = UCataclysmEmpireMapLayout::ArenaBossLine(One, 0);
 	AddInfo(FString::Printf(TEXT("ARENA SHARE: \"%s\" / \"%s\"; whole: \"%s\""), *First, *Second, *Whole));
 
+	// THE LAST ARENA'S SENTENCE GOES ON TO ITS HOARD, so these read up to the period that ends what it has taken.
 	TestTrue(TEXT("**the first arena holds 1.5, to one decimal**"),
 			 First.EndsWith(TEXT(": health +3% from 1.5 Elite dungeons.")));
-	TestTrue(TEXT("**and so does the second**"), Second.EndsWith(TEXT(": health +3% from 1.5 Elite dungeons.")));
+	TestTrue(TEXT("**and so does the second**"), Second.Contains(TEXT(": health +3% from 1.5 Elite dungeons. Its hoard: ")));
 	TestTrue(TEXT("CONTROL: one over one arena is whole and singular"),
-			 Whole.EndsWith(TEXT(": health +2% from 1 Elite dungeon.")));
+			 Whole.Contains(TEXT(": health +2% from 1 Elite dungeon. Its hoard: ")));
 	return true;
 }
 
@@ -821,10 +833,8 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmBossOnTheMapOwnersSaveTest,
  * The owner's save as the coordinating session described it on 2026-12-05: one arena, Demonic's, at tier 1, holding 9
  * contributions an older save was converted into, with neither a sender nor a sub-type. Its boss is the Psyker; 9 with
  * no sub-type are 1.01^9 = 1.094 to health and to damage, +9% each (ruling R7), exactly what the fight applies to it.
- * Prints "OWNER'S ARENA".
- *
- * TODO(S7 after S6 merges, issue #3037): the hoard clause the last arena's sentence ends with, which for this save is
- * `FCataclysmHoard::ItemsAt(1, ...)` = 9 items.
+ * Its one arena is the last, so the sentence ends with the hoard: 9 contributions are 8 x 1.18 = 9.44, 9 items of
+ * tier 1's best rarity, up to 3 of them upgrades. Prints "OWNER'S ARENA".
  */
 bool FCataclysmBossOnTheMapOwnersSaveTest::RunTest(const FString& Parameters)
 {
@@ -839,12 +849,118 @@ bool FCataclysmBossOnTheMapOwnersSaveTest::RunTest(const FString& Parameters)
 
 	const FString Line = UCataclysmEmpireMapLayout::ArenaBossLine(Run, 0);
 	AddInfo(FString::Printf(TEXT("OWNER'S ARENA: \"%s\""), *Line));
-	TestEqual(TEXT("**the Psyker, with health and damage +9% from 9 dungeons whose kind was not recorded**"), Line,
+	TestEqual(TEXT("**the Psyker, with health and damage +9% from 9 dungeons whose kind was not recorded, and its hoard**"),
+			  Line,
 			  FString::Printf(TEXT("Arena 1, The Psyker (%s): health +9%% and damage +9%% from 9 dungeons whose kind was "
-								   "not recorded."),
-							  *NameOf(ECataclysmType::Demonic)));
+								   "not recorded. Its hoard: 9 %s items, up to 3 of them upgrades over what you wear when "
+								   "it drops."),
+							  *NameOf(ECataclysmType::Demonic), *BestRarityWord(1)));
 	TestTrue(TEXT("and the brief the marker shows holds it"),
 			 UCataclysmEmpireMapLayout::CataclysmDungeonBrief(Run).Contains(Line));
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmBossOnTheMapHoardTest,
+	"Cataclysm.BossOnTheMap.TheLastArenaSaysWhatItsHoardWillHold",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * The last arena's sentence ends with what its boss's hoard will hold (ruling R6 of 2026-12-05), and its figures are
+ * slice S6's: the items are `FCataclysmHoard::ItemsAt` of the tier and that arena's contributions, all of the tier's
+ * best droppable rarity, and the upgrades are given as a maximum, `FCataclysmHoard::UpgradesAt` and no more than the
+ * items, since how many the hoard gives is decided against what is worn when it drops. Two arenas, Death then Demonic,
+ * at tier 1: Death's 5 Elite and Demonic's 3 Sacrificial. Demonic's 3 are 8 x 1.06 = 8.48, 8 items, up to 3 upgrades,
+ * and Death's arena, not the last, names no hoard.
+ * - THE COW LEVEL CONTROL: 2 Cow Level to Demonic add 2% and 10% each, 8 x 1.30 = 10.4, 10 items, named in the hoard as
+ *   "+10% hoard items each" and not as strength; 1 Cow Level to Death, not the last, is "no strength" and leaves the
+ *   hoard's count where it was.
+ * - THE TIER CONTROL: at tier 4 the base count is 3 and the upgrades 1, 3 x 1.30 = 3.9, 3 items, "up to 1 of them an
+ *   upgrade", of tier 4's rarity.
+ * - A last arena that holds only Cow Level "has taken no strength", and its hoard names them: 8 x 1.12 = 8.96, 8.
+ * Prints "ARENA HOARD".
+ */
+bool FCataclysmBossOnTheMapHoardTest::RunTest(const FString& Parameters)
+{
+	using namespace CataclysmBossOnTheMapArenaTest;
+	using ESub = ECataclysmDungeonSubType;
+
+	const TArray<ECataclysmType> Arenas = {ECataclysmType::Death, ECataclysmType::Demonic};
+	UCataclysmEmpireRun* Run = RunWithArenas(Arenas);
+	UCataclysmEmpireRun* OnlyCow = RunWithArenas({ECataclysmType::Demonic});
+	if (!TestNotNull(TEXT("set-up: the run opened its boss"), Run)
+		|| !TestNotNull(TEXT("set-up: the second run opened its boss"), OnlyCow)
+		|| !TestEqual(TEXT("set-up: at tier 1"), Run->DifficultyTier, 1))
+	{
+		return false;
+	}
+	Give(*Run, ECataclysmType::Death, ESub::Elite, 5);
+	Give(*Run, ECataclysmType::Demonic, ESub::Sacrificial, 3);
+
+	// WHAT THE FIGHT WOULD DROP, asked of S6's functions as `ACataclysmDungeonGameMode` asks them.
+	const auto HoardOf = [&Run, &Arenas](int32 Tier, int32& OutItems, int32& OutUpgrades)
+	{
+		const FCataclysmArenaContributions Held =
+			UCataclysmEmpireRun::ContributionsToTheArenaOf(ECataclysmType::Demonic, Arenas, Run->CataclysmContributions);
+		OutItems = FCataclysmHoard::ItemsAt(Tier, Held);
+		OutUpgrades = FMath::Min(FCataclysmHoard::UpgradesAt(Tier), OutItems);
+		return Held;
+	};
+	const auto Tail = [](int32 Items, const FString& Rarity, int32 Upgrades)
+	{
+		return FString::Printf(TEXT(" Its hoard: %d %s items, up to %d of them %s over what you wear when it drops"),
+							   Items, *Rarity, Upgrades, Upgrades == 1 ? TEXT("an upgrade") : TEXT("upgrades"));
+	};
+
+	int32 Items = 0;
+	int32 Upgrades = 0;
+	const FCataclysmArenaContributions Held = HoardOf(1, Items, Upgrades);
+	const FString Death = UCataclysmEmpireMapLayout::ArenaBossLine(Run, 0);
+	const FString Demonic = UCataclysmEmpireMapLayout::ArenaBossLine(Run, 1);
+	TestEqual(TEXT("set-up: S6 gives Demonic's arena 8 items at tier 1"), Items, 8);
+	TestEqual(TEXT("set-up: and up to 3 upgrades"), Upgrades, 3);
+	TestTrue(TEXT("**the last arena's sentence ends with S6's hoard**"),
+			 Demonic.EndsWith(Tail(Items, BestRarityWord(1), Upgrades) + TEXT(".")));
+	TestEqual(TEXT("and that sentence is the layout's own"), Demonic.Right(UCataclysmEmpireMapLayout::HoardSentence(1, Held).Len()),
+			  UCataclysmEmpireMapLayout::HoardSentence(1, Held));
+	TestFalse(TEXT("**the first arena, not the last, names no hoard**"), Death.Contains(TEXT("hoard")));
+
+	// THE COW LEVEL CONTROL.
+	Give(*Run, ECataclysmType::Demonic, ESub::CowLevel, 2);
+	Give(*Run, ECataclysmType::Death, ESub::CowLevel, 1);
+	int32 CowItems = 0;
+	int32 CowUpgrades = 0;
+	HoardOf(1, CowItems, CowUpgrades);
+	const FString DeathCow = UCataclysmEmpireMapLayout::ArenaBossLine(Run, 0);
+	const FString DemonicCow = UCataclysmEmpireMapLayout::ArenaBossLine(Run, 1);
+	TestEqual(TEXT("CONTROL set-up: S6 gives 10 items with 2 Cow Level"), CowItems, 10);
+	TestTrue(TEXT("**CONTROL: the Cow Level raises the hoard's count and is named there as quantity**"),
+			 DemonicCow.EndsWith(Tail(CowItems, BestRarityWord(1), CowUpgrades)
+								 + TEXT(", with +10% hoard items each from 2 Cow Level dungeons.")));
+	TestFalse(TEXT("CONTROL: and not as strength in the last arena"), DemonicCow.Contains(TEXT("no strength")));
+	TestTrue(TEXT("CONTROL: in an earlier arena it is no strength"),
+			 DeathCow.Contains(TEXT("; no strength from 1 Cow Level dungeon.")) && !DeathCow.Contains(TEXT("hoard")));
+
+	// THE TIER CONTROL.
+	Run->DifficultyTier = 4;
+	int32 TierItems = 0;
+	int32 TierUpgrades = 0;
+	HoardOf(4, TierItems, TierUpgrades);
+	const FString DemonicTier = UCataclysmEmpireMapLayout::ArenaBossLine(Run, 1);
+	TestEqual(TEXT("TIER set-up: S6 gives 3 items at tier 4 with these contributions"), TierItems, 3);
+	TestEqual(TEXT("TIER set-up: and 1 upgrade"), TierUpgrades, 1);
+	TestTrue(TEXT("**TIER: the hoard follows the tier, singular upgrade and the tier's rarity**"),
+			 DemonicTier.Contains(Tail(TierItems, BestRarityWord(4), TierUpgrades) + TEXT(", with ")));
+
+	// A LAST ARENA OF ONLY COW LEVEL.
+	Give(*OnlyCow, ECataclysmType::Demonic, ESub::CowLevel, 1);
+	const FString Cow = UCataclysmEmpireMapLayout::ArenaBossLine(OnlyCow, 0);
+	AddInfo(FString::Printf(TEXT("ARENA HOARD: \"%s\" / \"%s\"; with Cow Level: \"%s\" / \"%s\"; tier 4: \"%s\"; only Cow "
+								 "Level: \"%s\""),
+							*Death, *Demonic, *DeathCow, *DemonicCow, *DemonicTier, *Cow));
+	TestEqual(TEXT("**a last arena of only Cow Level has taken no strength, and its hoard names them**"), Cow,
+			  FString::Printf(TEXT("Arena 1, The Psyker (%s): has taken no strength.%s, with +10%% hoard items each from 1 "
+								   "Cow Level dungeon."),
+							  *NameOf(ECataclysmType::Demonic), *Tail(8, BestRarityWord(1), 3)));
 	return true;
 }
 

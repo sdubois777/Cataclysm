@@ -7,7 +7,9 @@
 #include "Empire/CataclysmRoster.h"
 #include "Empire/CataclysmSurge.h"
 #include "Interface/CataclysmWalkFromTheScreen.h"
+#include "Items/CataclysmDropRoll.h"
 #include "Items/CataclysmDroppedItem.h"
+#include "Items/CataclysmHoard.h"
 #include "Character/CataclysmEnemyCharacter.h"
 #include "Dungeon/CataclysmArenaBossStrength.h"
 #include "Dungeon/CataclysmDungeonGameMode.h"
@@ -968,10 +970,12 @@ FString UCataclysmEmpireMapLayout::ArenaBossLine(const UCataclysmEmpireRun* Run,
 			: FString::Printf(TEXT("%s, one more enemy modifier at %d"), *Dungeons(Volatile, Kind(ESub::Volatile)),
 							  FCataclysmArenaBossStrength::VolatilePerModifier));
 	}
-	if (const float CowLevel = Held.Of(ESub::CowLevel); CowLevel > 0.0f)
+	// THE LAST ARENA'S BOSS DROPS THE HOARD (slice S6), so its Cow Level contributions are named in the hoard's sentence
+	// as the item quantity they add, and not here (ruling R6 of 2026-12-05). In an earlier arena they give nothing.
+	const bool bLast = ArenaIndex == Boss->Arenas.Num() - 1;
+	const float CowLevel = Held.Of(ESub::CowLevel);
+	if (CowLevel > 0.0f && !bLast)
 	{
-		// TODO(S7 after S6 merges, issue #3037): in the LAST arena these are hoard items, "+10% hoard items each", and
-		// belong in the hoard clause (ruling R6 of 2026-12-05). Until then they are named here, with no figure.
 		Parts.Add(FString::Printf(TEXT("no strength from %s"), *Dungeons(CowLevel, Kind(ESub::CowLevel))));
 	}
 	if (const float Unrecorded = Held.Of(ESub::None); Unrecorded > 0.0f)
@@ -998,12 +1002,41 @@ FString UCataclysmEmpireMapLayout::ArenaBossLine(const UCataclysmEmpireRun* Run,
 		}
 	}
 
-	// TODO(S7 after S6 merges, issue #3037): the LAST arena's sentence ends with what its hoard will hold, from
-	// `FCataclysmHoard::ItemsAt` and the hoard's rarity and upgrades (ruling R6 of 2026-12-05). No figure is written
-	// here until those functions are on development.
-	return FString::Printf(TEXT("Arena %d, %s (%s): %s."), ArenaIndex + 1, *Name,
-						   *UCataclysmRoster::NameFor(Arena).ToString(),
-						   Parts.IsEmpty() ? TEXT("has taken nothing") : *FString::Join(Parts, TEXT("; ")));
+	// A LAST ARENA THAT HOLDS ONLY COW LEVEL has taken something, which its hoard's sentence names, and no strength.
+	const FString Taken = !Parts.IsEmpty()
+		? FString::Join(Parts, TEXT("; "))
+		: FString(CowLevel > 0.0f ? TEXT("has taken no strength") : TEXT("has taken nothing"));
+	const FString Line = FString::Printf(TEXT("Arena %d, %s (%s): %s."), ArenaIndex + 1, *Name,
+										 *UCataclysmRoster::NameFor(Arena).ToString(), *Taken);
+
+	// AND THE LAST ARENA'S SENTENCE ENDS WITH WHAT ITS HOARD WILL HOLD (ruling R6 of 2026-12-05).
+	return bLast ? FString::Printf(TEXT("%s %s"), *Line, *HoardSentence(Run->DifficultyTier, Held)) : Line;
+}
+
+FString UCataclysmEmpireMapLayout::HoardSentence(int32 DifficultyTier, const FCataclysmArenaContributions& Held)
+{
+	using namespace CataclysmArenaBossLineText;
+
+	// WHAT THE FIGHT DROPS, ASKED AS THE FIGHT ASKS IT (`ACataclysmDungeonGameMode`'s hoard, slice S6): the items, all
+	// of the tier's best droppable rarity, and of them at most the tier's guaranteed upgrades. How many ARE upgrades is
+	// decided against what the player wears when the boss dies, so it is given as a maximum (ruling R6 of 2026-12-05).
+	const int32 Items = FCataclysmHoard::ItemsAt(DifficultyTier, Held);
+	const int32 Upgrades = FMath::Min(FCataclysmHoard::UpgradesAt(DifficultyTier), Items);
+	const FString Rarity = UCataclysmItemName::RarityWord(UCataclysmDropRoll::HighestDroppableRarity(DifficultyTier));
+	const FString UpTo = Upgrades == 1
+		? FString(TEXT("up to 1 of them an upgrade"))
+		: FString::Printf(TEXT("up to %d of them upgrades"), Upgrades);
+	FString Sentence = FString::Printf(TEXT("Its hoard: %d %s item%s, %s over what you wear when it drops"), Items,
+									   *Rarity, Items == 1 ? TEXT("") : TEXT("s"), *UpTo);
+
+	// THE COW LEVEL'S QUANTITY, each on top of the 2% every contribution adds (the hoard's ruling R1 of 2026-12-04).
+	if (const float CowLevel = Held.Of(ESub::CowLevel); CowLevel > 0.0f)
+	{
+		Sentence += FString::Printf(TEXT(", with +%d%% hoard items each from %s"),
+									FMath::RoundToInt(FCataclysmHoard::QuantityPerCowLevelContribution * 100.0f),
+									*Dungeons(CowLevel, UCataclysmSurgeScheduler::SubTypeName(ESub::CowLevel)));
+	}
+	return Sentence + TEXT(".");
 }
 
 FString UCataclysmEmpireMapLayout::CataclysmDungeonOpenedLine(const UCataclysmEmpireRun* Run)
