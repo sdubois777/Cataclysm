@@ -236,6 +236,7 @@ UCataclysmEmpireRun* UCataclysmGameInstance::BeginTheRunAfterALoss(ACataclysmPla
 	const int32 LostDay = Lost->LostDay;
 	const ECataclysmSurgeMode Mode = Lost->Surges != nullptr ? Lost->Surges->Mode : ECataclysmSurgeMode::Static;
 	const int32 LethalityRung = Lost->Surges != nullptr ? Lost->Surges->LethalityRung : 0;
+	const TArray<ECataclysmType> LostCataclysms = Lost->ActiveCataclysms; // The next run faces them (step 4).
 
 	// 2. THE CHARACTER'S DRAW, given as a win gives it to a character that never drew one, so the next run faces the
 	// Cataclysms its record will say it faces.
@@ -249,10 +250,15 @@ UCataclysmEmpireRun* UCataclysmGameInstance::BeginTheRunAfterALoss(ACataclysmPla
 	// 3. THIS RUN'S KILLS START AGAIN; the lifetime count is kept. Ruling R4 of 2026-12-04.
 	Loser.RestoreRunKills(0);
 
-	// 4. THE NEXT RUN, AT ONCE, AT THE SAME TIER: the same Cataclysms by name, since they are the character's draw up to
-	// the tier. No tier is raised and no boss defeat recorded.
+	// 4. THE NEXT RUN, AT ONCE, AT THE SAME TIER, FACING THE LOST RUN'S CATACLYSMS IN THEIR ORDER. The design,
+	// `docs/Cataclysm_GDD_v2.md`, section II, Ending a Run, the paragraph led by "The same tier means the same
+	// Cataclysms, by name and not only by count.": the order "is drawn once when the character is created ... so a replay
+	// has nothing left to draw". Ruled 2026-12-05. Until then the next run drew afresh at the tier, which named different
+	// Cataclysms once the built list had changed. A run that lists none draws, as a new run does. No tier is raised and
+	// no boss defeat recorded.
 	const int32 Seed = static_cast<int32>(FDateTime::Now().GetTicks() & 0x7FFFFFFF);
-	UCataclysmEmpireRun* Next = BeginACharactersEmpireRun(Seed, OrderSeed, Mode, LethalityRung, Tier);
+	UCataclysmEmpireRun* Next = BeginACharactersEmpireRunFacing(Seed, OrderSeed, Mode, LethalityRung, Tier,
+																LostCataclysms);
 	Next->NoteLastRunLost(LostDay, Tier, Arena, Arenas);
 
 	UE_LOG(LogCataclysm, Log,

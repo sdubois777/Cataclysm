@@ -335,9 +335,11 @@ public:
 	 *      mode and lethality.
 	 *   2. THE CHARACTER'S DRAW, given as `BeginTheRunAfterAWin` gives it to a character that never drew one.
 	 *   3. THIS RUN'S KILLS START AGAIN at nought; the character's lifetime count is kept (ruling R4 of 2026-12-04).
-	 *   4. THE NEXT RUN, AT ONCE, AT THE LOST RUN'S TIER: `BeginACharactersEmpireRun` with a clock seed, the character's
-	 *      order seed, the lost run's surge mode and lethality, and the same tier -- so it faces the same Cataclysms by
-	 *      name, since they are the character's draw up to the tier. It carries the lost-run line
+	 *   4. THE NEXT RUN, AT ONCE, AT THE LOST RUN'S TIER: `BeginACharactersEmpireRunFacing` with a clock seed, the
+	 *      character's order seed, the lost run's surge mode and lethality, the same tier, and the lost run's
+	 *      Cataclysms -- so it faces the same ones, by name and in order. Since 2026-12-05: until then it drew afresh,
+	 *      which named different ones once the built list had changed. A run that lists none draws. It carries the
+	 *      lost-run line
 	 *      (`UCataclysmEmpireRun::NoteLastRunLost`, ruling R1).
 	 *
 	 * NO TIER IS RAISED, NO BOSS DEFEAT IS RECORDED, NO PASSIVE POINTS ARE PAID. Nothing outside the run is touched:

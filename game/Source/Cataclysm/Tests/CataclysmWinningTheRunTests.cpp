@@ -384,37 +384,6 @@ namespace CataclysmWinningTheRunTest
 			Abilities->SetNumericAttributeBase(UCataclysmVitalAttributeSet::GetHealthAttribute(), 1.0f);
 		}
 	}
-
-	/** The built list after War came back on 2026-12-03: Demonic, Death and War. */
-	const TArray<ECataclysmType>& BuiltWithWar()
-	{
-		static const TArray<ECataclysmType> Built = {ECataclysmType::Demonic, ECataclysmType::Death, ECataclysmType::War};
-		return Built;
-	}
-
-	/**
-	 * THE OWNER'S CASE OF 2026-12-05: a character seed whose draw puts War first once War is built (`BuiltWithWar`),
-	 * and Demonic or Death first while it is not (`CataclysmTestRun::BuiltOn20261126`). A run begun before War came back
-	 * faced the one; today's draw names the other. The first such seed from 1, found at run time so no Cataclysm's name
-	 * is written here; 0 when none below 1000 is.
-	 */
-	int32 ASeedWhoseDrawPutWarInFront()
-	{
-		for (int32 Seed = 1; Seed < 1000; ++Seed)
-		{
-			ECataclysmType Then = ECataclysmType::None;
-			{
-				const FCataclysmBuiltCataclysmsForTests WithoutWar(CataclysmTestRun::BuiltOn20261126());
-				Then = UCataclysmRoster::OrderFor(Seed)[0];
-			}
-			const FCataclysmBuiltCataclysmsForTests WithWar(BuiltWithWar());
-			if (UCataclysmRoster::OrderFor(Seed)[0] == ECataclysmType::War && Then != ECataclysmType::War)
-			{
-				return Seed;
-			}
-		}
-		return 0;
-	}
 }
 
 // ---------------------------------------------------------------------------
@@ -1311,7 +1280,7 @@ bool FCataclysmWinningTheRunCreditsTheRunsOwnTest::RunTest(const FString& Parame
 {
 	using namespace CataclysmWinningTheRunTest;
 
-	const int32 OrderSeed = ASeedWhoseDrawPutWarInFront();
+	const int32 OrderSeed = CataclysmTestRun::ASeedWhoseDrawPutWarInFront();
 	if (!TestTrue(TEXT("set-up: a seed whose draw put War in front when War came back"), OrderSeed != 0))
 	{
 		return false;
@@ -1343,7 +1312,7 @@ bool FCataclysmWinningTheRunCreditsTheRunsOwnTest::RunTest(const FString& Parame
 	const TArray<ECataclysmType> Faced = Scene.Instance->EmpireRun->ActiveCataclysms;
 
 	// WON ONCE WAR IS BUILT AGAIN.
-	const FCataclysmBuiltCataclysmsForTests WithWar(BuiltWithWar());
+	const FCataclysmBuiltCataclysmsForTests WithWar(CataclysmTestRun::BuiltWithWar());
 	const ECataclysmType Today = DrawnAtTier(OrderSeed, 1);
 	const int32 BossesBefore = Scene.State->GetDefeatedCataclysmBosses().Num();
 	const bool bCleared = WalkInAndClear(Scene, BossId);
@@ -1390,12 +1359,12 @@ bool FCataclysmWinningTheRunCreditsAnUnchangedDrawTest::RunTest(const FString& P
 {
 	using namespace CataclysmWinningTheRunTest;
 
-	const int32 OrderSeed = ASeedWhoseDrawPutWarInFront();
+	const int32 OrderSeed = CataclysmTestRun::ASeedWhoseDrawPutWarInFront();
 	if (!TestTrue(TEXT("set-up: a seed whose draw put War in front when War came back"), OrderSeed != 0))
 	{
 		return false;
 	}
-	const FCataclysmBuiltCataclysmsForTests WithWar(BuiltWithWar());
+	const FCataclysmBuiltCataclysmsForTests WithWar(CataclysmTestRun::BuiltWithWar());
 
 	FWinScene Scene = MakeWinScene();
 	if (!TestTrue(TEXT("set-up: the world was built"), Scene.IsUsable()))
@@ -1519,7 +1488,7 @@ bool FCataclysmWinningTheRunKeepsTheWonListTest::RunTest(const FString& Paramete
 {
 	using namespace CataclysmWinningTheRunTest;
 
-	const int32 OrderSeed = ASeedWhoseDrawPutWarInFront();
+	const int32 OrderSeed = CataclysmTestRun::ASeedWhoseDrawPutWarInFront();
 	if (!TestTrue(TEXT("set-up: a seed whose draw put War in front when War came back"), OrderSeed != 0))
 	{
 		return false;
@@ -1549,7 +1518,7 @@ bool FCataclysmWinningTheRunKeepsTheWonListTest::RunTest(const FString& Paramete
 	}
 	const TArray<ECataclysmType> Faced = Scene.Instance->EmpireRun->ActiveCataclysms;
 
-	const FCataclysmBuiltCataclysmsForTests WithWar(BuiltWithWar());
+	const FCataclysmBuiltCataclysmsForTests WithWar(CataclysmTestRun::BuiltWithWar());
 	const TArray<ECataclysmType> TodaysDraw = UCataclysmRoster::ActiveFor(OrderSeed, 2);
 	const bool bCleared = WalkInAndClear(Scene, BossId);
 	const UCataclysmEmpireRun* Next = Scene.Instance->EmpireRun;
@@ -1586,12 +1555,12 @@ bool FCataclysmWinningTheRunKeepsAPrefixTest::RunTest(const FString& Parameters)
 {
 	using namespace CataclysmWinningTheRunTest;
 
-	const int32 OrderSeed = ASeedWhoseDrawPutWarInFront();
+	const int32 OrderSeed = CataclysmTestRun::ASeedWhoseDrawPutWarInFront();
 	if (!TestTrue(TEXT("set-up: a seed whose draw put War in front when War came back"), OrderSeed != 0))
 	{
 		return false;
 	}
-	const FCataclysmBuiltCataclysmsForTests WithWar(BuiltWithWar());
+	const FCataclysmBuiltCataclysmsForTests WithWar(CataclysmTestRun::BuiltWithWar());
 
 	FWinScene Scene = MakeWinScene();
 	if (!TestTrue(TEXT("set-up: the world was built"), Scene.IsUsable()))
