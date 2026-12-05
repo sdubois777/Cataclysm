@@ -13,6 +13,7 @@
 #include "Save/CataclysmSaveGather.h"
 #include "Save/CataclysmSaveRecords.h"
 #include "Save/CataclysmSaveStorage.h"
+#include "Serialization/JsonSerializer.h"
 #include "Tests/CataclysmSaveFixtures.h"
 #include "UObject/Package.h"
 #include "Tests/CataclysmTestRun.h"
@@ -45,6 +46,80 @@ namespace CataclysmEarnedBossSaveTest
 
 		Run.Dungeons.Add(Dungeon);
 		Run.ClearDungeon(Dungeon.DungeonId);
+	}
+
+	/** One ordinary dungeon with this sender and sub-type, built by hand and cleared through `ClearDungeon`. */
+	void ClearOrdinary(UCataclysmEmpireRun& Run, ECataclysmType Sender, ECataclysmDungeonSubType SubType)
+	{
+		FCataclysmDungeon Dungeon;
+		Dungeon.DungeonId = Run.NextDungeonId++;
+		Dungeon.Type = ECataclysmDungeonType::Basic;
+		Dungeon.Cataclysm = Sender;
+		Dungeon.SubType = SubType;
+		Dungeon.CityId = Run.Map->Cities[0].CityId;
+
+		Run.Dungeons.Add(Dungeon);
+		Run.ClearDungeon(Dungeon.DungeonId);
+	}
+
+	/**
+	 * A tier 1 run that defeats three ordinary dungeons with named senders and sub-types, finishes its one Cataclysm,
+	 * which opens the boss, and defeats one more. Issue #3037, slice S2.
+	 */
+	UCataclysmEmpireRun* RunWithContributions()
+	{
+		UCataclysmEmpireRun* Run = NewObject<UCataclysmEmpireRun>();
+		const CataclysmTestRun::FBuiltAsWritten BuiltAsWritten; // Issue #2928: the Cataclysms this run faces are named.
+		Run->Begin(/* Seed */ 11, ECataclysmSurgeMode::Static, /* LethalityRung */ 0, /* DifficultyTier */ 1);
+		Run->AdvanceDays(4);
+
+		ClearOrdinary(*Run, ECataclysmType::Demonic, ECataclysmDungeonSubType::Siege);
+		ClearOrdinary(*Run, ECataclysmType::Death, ECataclysmDungeonSubType::Horde);
+		ClearOrdinary(*Run, ECataclysmType::None, ECataclysmDungeonSubType::None);
+		const ECataclysmType Only = Run->ActiveCataclysms[0];
+		for (int32 Index = 0; Index < UCataclysmRoster::QuestObjectivesFor(Only); ++Index)
+		{
+			ClearOneByHand(*Run, ECataclysmDungeonType::Quest, Only);
+		}
+		ClearOrdinary(*Run, ECataclysmType::Demonic, ECataclysmDungeonSubType::Elite);
+		return Run;
+	}
+
+	/**
+	 * The run gathered as the writer gathers it and written to JSON; `Edit` may change the text; then read back and put
+	 * into a new run with `FCataclysmSaveApply::RunInto`. Null, with the reason added as an error, if any step fails.
+	 */
+	UCataclysmEmpireRun* WrittenAndRestored(FAutomationTestBase& Test, const UCataclysmEmpireRun& Live,
+										  TFunctionRef<bool(FString&)> Edit)
+	{
+		UCataclysmRunSave* Record = NewObject<UCataclysmRunSave>();
+		Record->SchemaVersion = UCataclysmRunSave::SchemaVersionNow;
+		FString Why;
+		FCataclysmSaveGather::RunClockFrom(Live, *Record);
+		FCataclysmSaveGather::CitiesFrom(Live, *Record);
+		FCataclysmSaveGather::SurgeScheduleFrom(Live, *Record);
+		FCataclysmSaveGather::ProgressFrom(Live, *Record);
+		FCataclysmSaveGather::IdentityFrom(Live, *Record);
+		FString Json;
+		if (!FCataclysmSaveGather::DungeonsFrom(Live, *Record, Why) || !FCataclysmSaveStorage::ToJson(Record, Json, Why))
+		{
+			Test.AddError(FString::Printf(TEXT("set-up: the run could not be written: %s"), *Why));
+			return nullptr;
+		}
+		if (!Edit(Json))
+		{
+			return nullptr;
+		}
+		ECataclysmSaveLoadResult Result = ECataclysmSaveLoadResult::NotValidJson;
+		const UCataclysmRunSave* Back = Cast<UCataclysmRunSave>(FCataclysmSaveStorage::FromJson(
+			Json, UCataclysmRunSave::StaticClass(), GetTransientPackage(), Result, Why));
+		UCataclysmEmpireRun* Restored = NewObject<UCataclysmEmpireRun>();
+		if (Back == nullptr || !FCataclysmSaveApply::RunInto(*Back, *Restored, Why))
+		{
+			Test.AddError(FString::Printf(TEXT("set-up: the run could not be read back and restored: %s"), *Why));
+			return nullptr;
+		}
+		return Restored;
 	}
 }
 
@@ -222,6 +297,155 @@ bool FCataclysmEarnedBossSaveCommittedFileTest::RunTest(const FString& Parameter
 	TestTrue(TEXT("the boss opened"), Read->bCataclysmDungeonOpened);
 	TestEqual(TEXT("on day 109"), Read->CataclysmDungeonOpenedDay, 109);
 	TestEqual(TEXT("having rolled 137 floors"), Read->CataclysmDungeonBaseFloors, 137);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmEarnedBossSaveNewShapeTest,
+	"Cataclysm.EarnedBossSave.ANewShapeBossAndItsContributionsComeBackUnchanged",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * Issue #3037, slice S2. A run whose boss has its arenas and whose ordinary clears have their senders and sub-types is
+ * saved, written to JSON, read back and restored: every contribution comes back with its sender and sub-type, in
+ * order, and the boss with its arenas. THE CONTROL FOR `AnOldShapeBossAndNoContributionsLoadAsTheNewShape` below: the
+ * same run with nothing removed keeps the senders the conversion there would replace. Prints "BOSS NEW SHAPE".
+ */
+bool FCataclysmEarnedBossSaveNewShapeTest::RunTest(const FString& Parameters)
+{
+	using namespace CataclysmEarnedBossSaveTest;
+
+	UCataclysmEmpireRun* Live = RunWithContributions();
+	const FCataclysmDungeon* LiveBoss = Live->FindCataclysmDungeon();
+	if (!TestNotNull(TEXT("set-up: the live run opened its boss"), LiveBoss)
+		|| !TestEqual(TEXT("set-up: four contributions were recorded"), Live->CataclysmContributions.Num(), 4)
+		|| !TestTrue(TEXT("set-up: the boss has its arenas"), LiveBoss->Arenas.Num() > 0))
+	{
+		return false;
+	}
+
+	UCataclysmEmpireRun* Restored = WrittenAndRestored(*this, *Live, [](FString&) { return true; });
+	if (Restored == nullptr)
+	{
+		return false;
+	}
+	const FCataclysmDungeon* Boss = Restored->FindDungeon(LiveBoss->DungeonId);
+
+	AddInfo(FString::Printf(TEXT("BOSS NEW SHAPE: %d contributions back against %d live, %d arenas against %d"),
+							Restored->CataclysmContributions.Num(), Live->CataclysmContributions.Num(),
+							Boss ? Boss->Arenas.Num() : -1, LiveBoss->Arenas.Num()));
+
+	if (!TestEqual(TEXT("every contribution comes back"), Restored->CataclysmContributions.Num(),
+				   Live->CataclysmContributions.Num()))
+	{
+		return false;
+	}
+	for (int32 Index = 0; Index < Live->CataclysmContributions.Num(); ++Index)
+	{
+		TestTrue(FString::Printf(TEXT("contribution %d keeps its sender"), Index),
+				 Restored->CataclysmContributions[Index].Sender == Live->CataclysmContributions[Index].Sender);
+		TestTrue(FString::Printf(TEXT("contribution %d keeps its sub-type"), Index),
+				 Restored->CataclysmContributions[Index].SubType == Live->CataclysmContributions[Index].SubType);
+	}
+	TestTrue(TEXT("the boss keeps its arenas"), Boss != nullptr && Boss->Arenas == LiveBoss->Arenas);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmEarnedBossSaveOldShapeTest,
+	"Cataclysm.EarnedBossSave.AnOldShapeBossAndNoContributionsLoadAsTheNewShape",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * Issue #3037, slice S2, and the save rule of 2026-12-04: a field added without a version raise needs a test that a
+ * file without it loads. The same run as above is written, and `CataclysmContributions` and the boss dungeon's
+ * `Arenas` are taken out of the text, which is what a file written before slice S2 holds. It loads, and the conversion
+ * in `FCataclysmSaveApply::RunInto` gives it one contribution with no sender and no sub-type for each ordinary dungeon
+ * defeated, and the boss one arena per active Cataclysm in order. The boss keeps its floors, which stay until slice
+ * S3. Prints "BOSS OLD SHAPE".
+ */
+bool FCataclysmEarnedBossSaveOldShapeTest::RunTest(const FString& Parameters)
+{
+	using namespace CataclysmEarnedBossSaveTest;
+
+	UCataclysmEmpireRun* Live = RunWithContributions();
+	const FCataclysmDungeon* LiveBoss = Live->FindCataclysmDungeon();
+	if (!TestNotNull(TEXT("set-up: the live run opened its boss"), LiveBoss))
+	{
+		return false;
+	}
+
+	bool bRemovedBoth = false;
+	const auto ToOldShape = [this, &bRemovedBoth](FString& Json) -> bool
+	{
+		TSharedPtr<FJsonObject> Object;
+		if (!FJsonSerializer::Deserialize(TJsonReaderFactory<>::Create(Json), Object) || !Object.IsValid())
+		{
+			AddError(TEXT("set-up: the written run is not a JSON object"));
+			return false;
+		}
+		const bool bHadContributions = Object->HasField(TEXT("CataclysmContributions"));
+		Object->RemoveField(TEXT("CataclysmContributions"));
+
+		bool bHadArenas = false;
+		const TArray<TSharedPtr<FJsonValue>>* Dungeons = nullptr;
+		if (Object->TryGetArrayField(TEXT("Dungeons"), Dungeons))
+		{
+			for (const TSharedPtr<FJsonValue>& Value : *Dungeons)
+			{
+				const TSharedPtr<FJsonObject> Dungeon = Value->AsObject();
+				if (Dungeon.IsValid() && Dungeon->GetStringField(TEXT("Type")) == TEXT("Cataclysm"))
+				{
+					bHadArenas = Dungeon->HasField(TEXT("Arenas"));
+					Dungeon->RemoveField(TEXT("Arenas"));
+				}
+			}
+		}
+
+		Json.Reset();
+		FJsonSerializer::Serialize(Object.ToSharedRef(), TJsonWriterFactory<>::Create(&Json));
+		bRemovedBoth = bHadContributions && bHadArenas;
+		return true;
+	};
+
+	UCataclysmEmpireRun* Restored = WrittenAndRestored(*this, *Live, ToOldShape);
+	// THE TEXT REALLY WAS IN THE OLD SHAPE, or the assertions below could pass for the wrong reason.
+	if (!TestTrue(TEXT("set-up: both fields were in the text and were taken out"), bRemovedBoth)
+		|| !TestNotNull(TEXT("a file without the two fields still loads"), Restored))
+	{
+		return false;
+	}
+	const FCataclysmDungeon* Boss = Restored->FindDungeon(LiveBoss->DungeonId);
+
+	FString Names;
+	for (const ECataclysmType Arena : Boss != nullptr ? Boss->Arenas : TArray<ECataclysmType>())
+	{
+		Names += Names.IsEmpty() ? TEXT("") : TEXT(", ");
+		Names += UEnum::GetValueAsString(Arena);
+	}
+	AddInfo(FString::Printf(TEXT("BOSS OLD SHAPE: %d contributions for %d ordinary clears; arenas %s; floors %d "
+								 "against %d live"),
+							Restored->CataclysmContributions.Num(), Restored->BasicDungeonsCleared, *Names,
+							Boss ? Boss->Floors : -1, LiveBoss->Floors));
+
+	if (!TestEqual(TEXT("one contribution for every ordinary dungeon defeated"), Restored->CataclysmContributions.Num(),
+				   Live->BasicDungeonsCleared))
+	{
+		return false;
+	}
+	for (int32 Index = 0; Index < Restored->CataclysmContributions.Num(); ++Index)
+	{
+		TestTrue(FString::Printf(TEXT("converted contribution %d has no sender"), Index),
+				 Restored->CataclysmContributions[Index].Sender == ECataclysmType::None);
+		TestTrue(FString::Printf(TEXT("converted contribution %d has no sub-type"), Index),
+				 Restored->CataclysmContributions[Index].SubType == ECataclysmDungeonSubType::None);
+	}
+	if (!TestNotNull(TEXT("the boss dungeon came back"), Boss))
+	{
+		return false;
+	}
+	TestTrue(TEXT("the boss is given one arena per active Cataclysm, in order"),
+			 Boss->Arenas == Restored->ActiveCataclysms && Boss->Arenas.Num() > 0);
+	TestTrue(TEXT("which are the arenas it opened with"), Boss->Arenas == LiveBoss->Arenas);
+	TestEqual(TEXT("and it keeps its floors until slice S3"), Boss->Floors, LiveBoss->Floors);
 	return true;
 }
 

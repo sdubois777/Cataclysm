@@ -2622,6 +2622,18 @@ public:
 	int32 CataclysmDungeonBaseFloors = 0;
 
 	/**
+	 * `UCataclysmEmpireRun::CataclysmContributions`: every ordinary dungeon defeated this run, with its sender and
+	 * sub-type. Issue #3037, slice S2.
+	 *
+	 * NO VERSION WAS RAISED FOR IT, by the save rule of 2026-12-04 (`docs/Save_System_Design.md`, "What a version
+	 * bump means in practice"): a file without it is converted on load, in `FCataclysmSaveApply::RunInto`, into one
+	 * contribution with no sender and no sub-type for each of its `BasicDungeonsCleared`, which the fight spreads
+	 * evenly over every arena. `Cataclysm.EarnedBossSave.AnOldShapeBossAndNoContributionsLoadAsTheNewShape` holds it.
+	 */
+	UPROPERTY(SaveGame, BlueprintReadWrite, Category = "Cataclysm|Save")
+	TArray<FCataclysmContribution> CataclysmContributions;
+
+	/**
 	 * The run before this one, when it was won: the day it was won, the tier it was played at, the Cataclysm whose boss
 	 * the win was paid for, and the passive points that paid. `UCataclysmEmpireRun::LastRunWonDay` and the three beside
 	 * it; issue #1324 slice 6e, 2026-11-03. A SCHEMA VERSION, 5: the upgrade step to version 5 (removed 2026-11-27) wrote "not won" -- 0, 0, `None` and

@@ -519,43 +519,41 @@ class TestAPillarSiegeCanNeverBeAnswered:
             "the Pillar. The docstring says the Cataclysm and the Fallen City "
             "and nothing else.")
 
-    def test_the_shortest_possible_walk_outlasts_the_siege(self):
-        """DERIVED FROM THE FLOOR RANGES AND NOT FROM A CAMPAIGN. The shallowest
-        dungeon either kind can roll at the Pillar, walked with no tree."""
+    def test_no_dungeon_that_can_stand_on_the_pillar_can_bite_it_as_a_siege(self):
+        """DERIVED FROM THE RULES AND NOT FROM A CAMPAIGN. Until 2026-12-04 this
+        held that the shallowest walk to the Pillar outlasted a fresh Siege;
+        since issue #3037 the Cataclysm dungeon's walk is worked out from its
+        boss arenas, and the reason the docstring now gives is that no Siege
+        can bite the Pillar at all."""
         cfg = report_config()
-        sim = Simulation(cfg, seed=0)
-        shortest = min(
-            sim.run_days_for(cfg.spec(dtype, CityTier.PILLAR).floors[0])
-            for dtype in (DungeonType.CATACLYSM, DungeonType.FALLEN_CITY))
-        leaves = days_to_empty(CityTier.PILLAR)
-
-        assert shortest > leaves, (
-            f"the shallowest dungeon that can spawn at the Pillar walks in "
-            f"{shortest} days and a fresh Siege leaves {leaves}. The "
-            "docstring's 'can never be answered' has stopped being true.")
+        assert "Siege" in cfg.SUBTYPES_FORBIDDEN_ON[DungeonType.CATACLYSM], (
+            "a Cataclysm dungeon may be a Siege again, so a Siege can stand on "
+            "the Pillar and the docstring is wrong")
+        source = inspect.getsource(Simulation._apply_siege_damage)
+        assert "city is None or city.fallen" in source, (
+            "`_apply_siege_damage` no longer skips a fallen city, so a Siege on "
+            "the Pillar's own Fallen City dungeon may bite")
         says(DOC_URGENCY,
-             f"is therefore {shortest} days against the {leaves} a fresh Siege "
-             "leaves",
-             "Those are the shallowest Pillar walk and the Pillar's "
-             "days-to-empty.")
-
-        cat = cfg.spec(DungeonType.CATACLYSM, CityTier.PILLAR).floors
-        fallen = cfg.spec(DungeonType.FALLEN_CITY, CityTier.PILLAR).floors
+             "BECAUSE NO SIEGE CAN BITE THE PILLAR",
+             "That is the reason a Pillar Siege can never be answered.")
         says(DOC_URGENCY,
-             f"the Cataclysm at {cat[0]} to {cat[1]} floors",
-             "That is the Cataclysm's floor range at the Pillar.")
-        says(DOC_URGENCY,
-             f"Fallen City at {fallen[0]} to {fallen[1]}",
-             "That is the Fallen City's floor range at the Pillar.")
+             "a Siege on a Fallen City dungeon stands on a city that has "
+             "already fallen",
+             "That is why the Pillar's own Fallen City cannot bite it.")
 
-    def test_no_campaign_ever_produced_a_shorter_one(self, made):
+    def test_no_campaign_ever_put_a_siege_on_a_standing_pillar(self, made):
         """The measured half of the same claim, which would catch a path into
-        `_make_dungeon` that the floor ranges above do not describe."""
-        shortest = min(walks(made, CityTier.PILLAR))
-        leaves = days_to_empty(CityTier.PILLAR)
-        assert shortest > leaves, (
-            f"a Pillar dungeon walked in {shortest} days over {CAMPAIGNS} "
-            f"campaigns, against the {leaves} a fresh Siege leaves")
+        `_make_dungeon` that the rules above do not describe."""
+        pillar = [(dtype, subtype) for tier, dtype, subtype, _ in made
+                  if tier is CityTier.PILLAR]
+        assert pillar, (
+            f"{CAMPAIGNS} campaigns made nothing at the Pillar, so the claim "
+            "below is about nothing")
+        bites = [(dtype, subtype) for dtype, subtype in pillar
+                 if subtype == "Siege" and dtype is not DungeonType.FALLEN_CITY]
+        assert not bites, (
+            f"{CAMPAIGNS} campaigns put a Siege able to bite on the Pillar: "
+            f"{bites[:5]}")
 
 
 # ---------------------------------------------------------------------------
@@ -732,7 +730,8 @@ class TestTheCopiesOfTheMedianWalk:
         words = {11: "eleven", 12: "twelve", 13: "thirteen", 14: "fourteen",
                  15: "fifteen", 16: "sixteen", 17: "seventeen",
                  18: "eighteen", 19: "nineteen", 20: "twenty",
-                 21: "twenty-one", 22: "twenty-two", 23: "twenty-three"}
+                 21: "twenty-one", 22: "twenty-two", 23: "twenty-three",
+                 24: "twenty-four", 51: "fifty-one"}
         missing = [day for day in slack if day not in words]
         assert not missing, (
             f"the slack is now {slack} days and this check can only spell "

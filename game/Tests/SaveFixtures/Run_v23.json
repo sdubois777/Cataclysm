@@ -19,6 +19,7 @@
 			"Type": "Basic",
 			"SubType": "Siege",
 			"Cataclysm": "Demonic",
+			"Arenas": [],
 			"CityId": 7,
 			"CityTier": "Outpost",
 			"Floors": 12,
@@ -697,6 +698,52 @@
 	"bCataclysmDungeonOpened": true,
 	"CataclysmDungeonOpenedDay": 109,
 	"CataclysmDungeonBaseFloors": 137,
+	"CataclysmContributions": [
+		{
+			"Sender": "Demonic",
+			"SubType": "Siege"
+		},
+		{
+			"Sender": "Demonic",
+			"SubType": "None"
+		},
+		{
+			"Sender": "Death",
+			"SubType": "Horde"
+		},
+		{
+			"Sender": "War",
+			"SubType": "None"
+		},
+		{
+			"Sender": "Demonic",
+			"SubType": "Timed"
+		},
+		{
+			"Sender": "Pestilence",
+			"SubType": "None"
+		},
+		{
+			"Sender": "Death",
+			"SubType": "Elite"
+		},
+		{
+			"Sender": "None",
+			"SubType": "None"
+		},
+		{
+			"Sender": "Demonic",
+			"SubType": "None"
+		},
+		{
+			"Sender": "War",
+			"SubType": "Volatile"
+		},
+		{
+			"Sender": "Death",
+			"SubType": "None"
+		}
+	],
 	"LastRunWonDay": 381,
 	"LastRunWonTier": 3,
 	"LastRunWonCataclysm": "War",

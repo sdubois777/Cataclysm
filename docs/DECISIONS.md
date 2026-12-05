@@ -142,6 +142,116 @@ enemies name the Psyker as their one exception, with that reason, and are otherw
 
 ---
 
+## 2026-12-04 — The simulation fights the Cataclysm dungeon as boss arenas, and a save field an older file is read correctly without raises no version
+
+**Affects:** `sim/cataclysm_sim/config.py` (`final_arena_risk`, `earlier_arena_risk_by_tier`, `contribution_growth`,
+`arena_reference_floors`, `last_stand_contribution_limit_by_tier` and their two methods); `sim/cataclysm_sim/combat.py`
+(`arena_risk`, `arena_death_chance`); `sim/cataclysm_sim/engine.py` (`Simulation.contributions`, `arena_count`,
+`arena_contributions`, `death_chance`, `_deepen_cataclysm`, `_open_last_stand`, `Dungeon.contributions`);
+`sim/analyse_boss_room.py`; the simulation tests the pull request names; `docs/Save_System_Design.md` ("What a version
+bump means in practice"); `game/Tests/SaveFixtures/README.md`; `docs/Proposal_Cataclysm_Boss_Room.md` (the slice table
+and one citation); this file. Issue #3037, slice S1.
+
+### The save rule: the coordinating session's ruling
+
+The owner, 2026-12-04, about the boss-room change, verbatim: "Hopefully you can preserve my save with that change".
+From that sentence the coordinating session ruled the same day:
+
+- A field added to a save record does not raise its version when an older file without it is still read correctly,
+  either because the field's default is right when the key is missing or because a conversion on load derives it.
+- The version is raised only when an older file cannot be read correctly by a default or by a conversion. Raising it
+  refuses every older save of that record, so it is the owner's choice, and the change that raises it says so.
+- Every field added without a raise is added to its record's example file, and gets a test that a file without it
+  loads. `Cataclysm.SaveRecords.AFileWithoutThePartOfADayStillLoads` is the precedent.
+
+This replaces the rule of 2026-11-01, under which every field added raised the version, including one with a sensible
+default. The entries below that cite that rule are left as they were written.
+
+### What the simulation now does
+
+The model `sim/analyse_boss_room.py` measured on 2026-12-02 and 2026-12-04 by patching the engine is now the engine:
+
+- **The fight.** A Cataclysm-type dungeon (the earned boss and the Last Stand) is fought as one arena per active
+  Cataclysm, in `active_types` order, the newest Cataclysm's last. Each arena's death chance is
+  `min(0.95, per_floor_risk x M x (D - 1))`, where `D` is the Overwhelm damage multiplier against the arena's boss
+  times 1.02 to the power of its contributions. `M` is 30 for the last arena and 25 at tier 2 or 15 at tiers 3 to 8 for
+  the others. Each boss is scored as the last floor of a 125-floor Cataclysm dungeon. Ordinary dungeons are unchanged.
+- **The earned boss's contributions** are the ordinary dungeons defeated in the run, each recorded with its sender
+  and sub-type. Each one joins the arena of the Cataclysm that sent it.
+- **The Last Stand's contributions** are the old floor terms at the same counts (25, plus 5 per dungeon absorbed,
+  plus 4 per city fallen), limited by tier to 10, 20, 25, 28, 44, 60 and 75 at tiers 2 to 8, and spread evenly.
+- **The walk** is what `_walk_days` gives for the arena count, the existing walk rule, so the empire tree's reduction
+  applies and a walk is never under one day. No rule beyond that sets it: the owner ruled on 2026-12-04 that the day
+  count does not matter (quoted below).
+- **The floor count is kept until slice S3.** `floors` still grows by one per ordinary dungeon defeated and still
+  sets what the dungeon is worth. The fight no longer reads it.
+
+### The simulation's figures that moved, re-measured
+
+**Campaigns now end at the boss fight rather than about 120 days into a floor walk.** The boss dungeon's walk is worked
+out from its arena count through `_walk_days`, and the owner ruled on 2026-12-04, verbatim: "the day count for a
+cataclysm dungeon doesn't matter. Either you beat it and move to the next tier, or you lose and have to restart that
+tier". No rule sets how many days the arenas take, and no test pins it.
+
+- **The cause was proved by a control run, not by reading.** At the Siege prose test's settings, 320 campaigns with
+  only the boss walk put back to its floors gave exactly what the code before this entry gave, seed for seed: 55,209
+  dungeons, a median campaign of 277.5 days and 10.79 Sieges a campaign. With the arena walk the same seeds give
+  29,539 dungeons, a median campaign of 147.5 days and 5.73 Sieges a campaign.
+- **A script run outside pytest faces three Cataclysms, not two, and measures different figures.** The root
+  `conftest.py` (issue #2928) replaces `engine.cataclysm_order_for` while pytest runs, so a config left at the
+  default `BUILT_CATACLYSMS` draws from Demonic and Death only; outside pytest the same config draws from Demonic,
+  Death and War. A first measurement of the Siege figures made without that hold gave a Bulwark median of 22 days
+  where the test measured 18. The control run above and the Siege figures below were measured with the same hold
+  applied, so they are the figures the tests see. The win rates in the next bullet were measured without it, so
+  they are for three Cataclysms.
+- **The Siege prose in `sim/cataclysm_sim/policies.py`**, over 10,000 campaigns (seeds 0 to 9999, 925,528 dungeons) by
+  the method of `sim/tests/test_the_siege_prose_in_policies_is_true.py`. Against a median walk of 6 / 15 / 4 days, the
+  slack is nineteen, twenty-four and fifty-one days (the Pillar's median walk is 125, the walk the Cataclysm dungeon
+  is made with). It was 6 / 19 / 32. The Sanctuary figure is now almost entirely Demonic's four-floor Rifts: in 1,000
+  of those campaigns 4 ordinary dungeons reached a Sanctuary, against 4,788 before. The 58,731 Sieges that reached the
+  map were 98% Basic, 0% Quest, 2% Fallen City and 0% Cataclysm, about 5.87 a campaign, where they were 95 / 0 / 5 / 0
+  and 12.03. `config.py`'s copy of the medians follows.
+- **The win rates did not move.** With every contribution spread evenly and the walk set to the bare arena count, the
+  engine reproduces the 2026-12-02 measurement script seed for seed (9,000 campaigns, every result field identical).
+  With the shipped rules, 1,000 campaigns a row: the no-tree tier 1 player under `triage` wins 31.5%, and the fully
+  invested Explorer under `chase_quests` wins 40.3, 36.4, 20.6, 18.3, 9.9, 5.7, 3.1 and 2.1% at tiers 1 to 8.
+
+### Judgements, not rulings
+
+- **A contribution with no sender, or with a sender that has no arena, is spread evenly over every arena.** This
+  session's judgement, approved by the coordinating session on 2026-12-04. The measurement script spread every
+  contribution evenly, because it could not tell senders apart.
+- **No empire tree node changes the arena count**, and the walk goes through the existing walk pipeline. This
+  session's judgement, approved by the coordinating session on 2026-12-04.
+- **The Last Stand's contributions are set once, when it opens.** The measurement script set them again every time
+  `_open_last_stand` was called while the Pillar was exposed, from the counts of that moment. This session judged that
+  a defect in the script and not a rule.
+
+### Slice S2: what the game records, and how an older save is converted
+
+**Affects:** `game/Source/CataclysmEmpire/Empire/CataclysmSurge.h` (`FCataclysmContribution`,
+`FCataclysmDungeon::Arenas`); `game/Source/CataclysmEmpire/Empire/CataclysmEmpireRun.h` and
+`game/Source/CataclysmEmpire/Empire/CataclysmEmpireRun.cpp` (`CataclysmContributions`, `ClearDungeon`,
+`OpenCataclysmDungeonIfEarned`, `Begin`); `game/Source/Cataclysm/Save/CataclysmSaveRecords.h`,
+`game/Source/Cataclysm/Save/CataclysmSaveGather.cpp` and `game/Source/Cataclysm/Save/CataclysmSaveApply.cpp`;
+`game/Tests/SaveFixtures/Run_v23.json`; `docs/Save_System_Design.md` (the run record's
+list); the tests in `Cataclysm.EarnedBoss.`, `Cataclysm.EarnedBossSave.` and `tools/tests/test_surge_port.py`.
+
+- **Each ordinary dungeon defeated is a contribution**, recorded on the run with the Cataclysm that sent it and its
+  sub-type, in the branch of `ClearDungeon` that counts `BasicDungeonsCleared`, so a bonus, Quest or Fallen City clear
+  records none. The model's `_finish_current` appends the same pair.
+- **The boss dungeon opens with one arena per active Cataclysm**, the run's `ActiveCataclysms` in order, the newest
+  (its sender) last.
+- **Nothing in the game reads either yet.** The boss dungeon is still walked as its floors, which still grow by one
+  per ordinary dungeon, until slice S3 builds the arena room (ruled 2026-12-04).
+- **An older save is converted on load, with no version raised**, by the save rule above:
+  `FCataclysmSaveApply::RunInto` tops the contributions up to `BasicDungeonsCleared` with entries that have no sender
+  and no sub-type, which the fight spreads evenly, and gives a boss dungeon with no arenas one per active Cataclysm.
+  A record already in the new shape is left as it is. This session's judgement, in the plan the coordinating session
+  approved on 2026-12-04.
+
+---
+
 ## 2026-12-04 — The Cataclysm dungeon becomes one boss arena per active Cataclysm, and the Psyker is the Demonic Cataclysm's boss: ruled, not yet built
 
 **Affects:** `docs/Cataclysm_GDD_v2.md` (a new section "The Cataclysm dungeon as boss arenas", a new subsection "The
