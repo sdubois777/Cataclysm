@@ -81,6 +81,56 @@ sheet's end.
 
 ---
 
+## 2026-12-05 — The smites sized by maximum health and by damage taken recently are not the weapon's blow either
+
+**Affects:** `game/Source/Cataclysm/AbilitySystem/CataclysmAbilitySystemComponent.cpp` (`ActOnNearby`, the smite
+sized by maximum health and the smite sized by damage taken recently, and the delivery helper, renamed from
+`ActOnNearbyShareOfAHitDelivery` to `ActOnNearbyNotTheWeaponsOwnBlowDelivery`), and the tests named under "What
+guards it".
+
+### What was decided
+
+The entry below left two smites open: the one sized by the wearer's maximum health (`smite_nearby_of_max_health`)
+and the one sized by the damage the wearer took in the last 5 seconds (`smite_nearby_of_recent_damage_taken`). The
+project owner delegated the question to the coordinating session, in these words: "I do know what you're talking about
+so use your best judgement".
+
+**This is the coordinating session's judgement under that delegation** (2026-12-05). Both smites now send the same
+delivery as the blows sized as a share of a hit: never retaliated against, never a critical strike, no weapon
+sub-type, and never a leech. The reasons:
+
+- Neither blast is a swing of the weapon.
+- The smite sized by damage taken answers damage taken, as the retaliation payments do, and those carry the same
+  delivery.
+- The smite sized by maximum health is sized by the wearer, not by a weapon.
+
+So one rule covers every blow `ActOnNearby` sends that is not the weapon's own swing. The helper was renamed to say so.
+It is still one function.
+
+The rows this changes, all in the Bulwark tree:
+
+- The Inevitable (`Bulwark_keystone_jg_t3`), 1% of maximum health a second from 10 seconds into a combat;
+- Seismic Slam's Bulwark node (`Bulwark_basic_jg_t2_003`, its second row), 1% of maximum health on a melee hit;
+- Wrathful Presence (`Bulwark_keystone_tw_t3`), 5% of the damage taken in the last 5 seconds, every second.
+
+With a Slashing weapon, each of them dealt 10% more than its stated share until this change, and each could be a
+critical strike.
+
+### What guards it
+
+In `CataclysmNearbySmitesAreNotWeaponBlowsTests.cpp`, group `Cataclysm.NearbySmitesAreNotWeaponBlows.`. A War player
+wields a Greataxe and holds one point in the row's node:
+
+- `TheInevitablesPulseFromAGreataxeIsOnePercentOfMaximumHealthWithoutTheSlashingBonus`;
+- `TheInevitablesPulseIsNeverACriticalStrikeWhenEveryOtherBlowIsCritical`;
+- `WrathfulPresencesPulseFromAGreataxeIsFivePercentOfDamageTakenWithoutTheSlashingBonus`;
+- `WrathfulPresencesPulseIsNeverACriticalStrikeWhenEveryOtherBlowIsCritical`.
+
+Each holds a control. In the first and third, the same wearer's plain direct blow of 100 takes 110, so the bonus is
+live. In the second and fourth, that blow is critical under the same pinned roll.
+
+---
+
 ## 2026-12-05 — The three built auras' descriptions say they reserve mana, not that they drain it
 
 **Affects:** `docs/All_Things_Cataclysm.xlsx` (three Skill Description cells on the Weapon Skills sheet, written by
@@ -175,6 +225,8 @@ wearer took recently (`smite_nearby_of_recent_damage_taken`) still send no deliv
 10% and can be critical strikes. Neither is sized from a hit, so nothing is counted twice. Whether they should carry
 the weapon's sub-type is a separate question for the project owner. The retaliation payments, which are sized from
 damage taken, carry none.
+**Answered the same day:** both now carry the same delivery. See the entry above, "The smites sized by maximum
+health and by damage taken recently are not the weapon's blow either".
 
 ### What guards it
 
