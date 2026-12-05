@@ -78,6 +78,17 @@ public:
 							  float MaxHealth);
 
 	/**
+	 * Whether the boss strip stands in for this panel: it shows (`bBossBarShows`), and `Creature` is `Boss` or one
+	 * the fight raised (`UCataclysmBossBar::RaisedByTheFight`). The panel is then not drawn for it.
+	 *
+	 * THE OWNER, 2026-12-05, after playing the Psyker: the boss bar and this panel under it "Basically blocks a third
+	 * of the arena from view". The strip carries the boss's name, health and modifier names; each raised creature
+	 * carries a bar over it from the moment it stands. Any other creature is described here as before, under the
+	 * strip. The coordinating session's judgement; `docs/DECISIONS.md` carries it.
+	 */
+	static bool SuppressedBy(bool bBossBarShows, const AActor* Creature, const AActor* Boss);
+
+	/**
 	 * Whether a creature is still described this long after the cursor last
 	 * pointed at it.
 	 *
