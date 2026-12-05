@@ -21,6 +21,7 @@
 #include "GameFramework/PlayerController.h"
 #include "Items/CataclysmDropRoll.h"
 #include "Items/CataclysmGems.h"
+#include "Items/CataclysmHoard.h"
 #include "Items/CataclysmInventoryComponent.h"
 #include "Empire/CataclysmSeedMix.h"
 #include "Dungeon/CataclysmDungeonGameMode.h"
@@ -977,6 +978,121 @@ int32 UCataclysmDropSpawner::SpawnTheBossesGuaranteedDropsFor(UWorld* World, int
 								 /*bAPlacedBossesGuaranteedItem=*/true);
 	}
 	return Spawned;
+}
+
+FCataclysmHoardDropped UCataclysmDropSpawner::SpawnTheHoardFor(UWorld* World, int32 DifficultyTier, int32 Items,
+																const TArray<FCataclysmHoardUpgrade>& Plan,
+																const FVector& At, FRandomStream& Stream)
+{
+	FCataclysmHoardDropped Out;
+	if (!World)
+	{
+		return Out;
+	}
+
+	const UDataTable* Drops = UCataclysmDropRoll::LoadEnemyDropTable();
+	const UDataTable* Rarities = UCataclysmDropRoll::LoadGearRarityTable();
+	const UDataTable* Bases = UCataclysmItemModifiers::LoadBaseTable();
+	const UDataTable* Affixes = UCataclysmDropRoll::LoadAffixTable();
+	const UDataTable* Sockets = UCataclysmDropRoll::LoadItemSocketTable();
+	const UDataTable* Tiers = UCataclysmDropRoll::LoadAffixTierTable();
+	const UDataTable* WeaponSkills = UCataclysmWeaponSkills::LoadGeneratedTable();
+	const UDataTable* PositiveEnchantments = UCataclysmDropRoll::LoadPositiveEnchantmentTable();
+	const UDataTable* NegativeEnchantments = UCataclysmDropRoll::LoadNegativeEnchantmentTable();
+	const UDataTable* MaterialTiers = UCataclysmDropRoll::LoadMaterialTierTable();
+	const UDataTable* Materials = UCataclysmDropRoll::LoadCraftingMaterialTable();
+	if (!Drops || !Rarities || !Bases || !Affixes || !Sockets || !Tiers || !WeaponSkills || !PositiveEnchantments
+		|| !NegativeEnchantments || !MaterialTiers || !Materials)
+	{
+		// Each Load* has already said which table is missing and why.
+		return Out;
+	}
+	const UDataTable* EnchantmentEffects = UCataclysmItemModifiers::LoadEnchantmentEffectTable();
+
+	const int32 Tier = FMath::Max(1, DifficultyTier);
+	const ECataclysmRarity Best = UCataclysmDropRoll::HighestDroppableRarity(Tier);
+	const bool bChaotic = ACataclysmGameMode::DropsAreChaoticIn(World);
+	const TArray<FCataclysmWeaponCarrying> HeldWeapons = PlayerHeldWeapons(World);
+
+	// EVERYTHING IS ROLLED BEFORE ANYTHING IS SPAWNED, so the items and the stacks share one scatter circle, as a
+	// kill's gear and materials do (`SpawnDropsFor`).
+	struct FRolled
+	{
+		FCataclysmItem Item;
+		bool bUpgrade = false;
+	};
+	TArray<FRolled> Rolled;
+	const int32 Count = FMath::Max(0, Items);
+	for (int32 Index = 0; Index < Count; ++Index)
+	{
+		const FCataclysmHoardUpgrade* Upgrade = Plan.IsValidIndex(Index) ? &Plan[Index] : nullptr;
+		const FString Slot = Upgrade ? Upgrade->BaseSlot : UCataclysmDropRoll::RollSlot(Bases, Stream);
+		FRolled Each;
+		// EXACTLY THE BEST RARITY: it as both the lowest and the highest the roll may give.
+		if (!UCataclysmDropRoll::RollItem(Bases, Affixes, Rarities, Sockets, Tiers, WeaponSkills, PositiveEnchantments,
+										  NegativeEnchantments, Slot, Tier, /*MagicFind=*/0.0f, Stream, Each.Item,
+										  bChaotic, EnchantmentEffects, Best, Best, /*RarityTier=*/0, &HeldWeapons,
+										  Upgrade ? Upgrade->WeaponType : FString()))
+		{
+			// RollItem has already said why. One item failing to roll is not a reason to drop the rest.
+			continue;
+		}
+		if (Upgrade)
+		{
+			// THE PLANNED LEVEL, AND THAT AS WHERE IT ARRIVED: a dismantle refunds the levels added after a drop, and
+			// these were given, not spent.
+			Each.Item.GearLevel = Upgrade->GearLevel;
+			Each.Item.GearLevelAtDrop = Upgrade->GearLevel;
+			Each.bUpgrade = true;
+		}
+		Rolled.Add(MoveTemp(Each));
+	}
+
+	// THE MATERIALS, BY THE CREATURE RARITY THAT WOULD HAVE DROPPED THEM, each at its own magic find; one stack a kind.
+	TMap<FName, int32> ByKind;
+	const TPair<const TCHAR*, int32> Batches[] = {
+		{TEXT("Common"), FCataclysmHoard::CommonMaterials},
+		{TEXT("Elite"), FCataclysmHoard::EliteMaterials},
+		{TEXT("Legendary"), FCataclysmHoard::LegendaryMaterials},
+		{TEXT("Herald"), FCataclysmHoard::HeraldMaterials}};
+	for (const TPair<const TCHAR*, int32>& Batch : Batches)
+	{
+		const float MagicFind = UCataclysmDropRoll::MagicFindFrom(Drops, FName(Batch.Key));
+		for (int32 Index = 0; Index < Batch.Value; ++Index)
+		{
+			const int32 MaterialTier = UCataclysmDropRoll::RollMaterialTier(MaterialTiers, MagicFind, Stream);
+			const FName Material = UCataclysmDropRoll::RollMaterial(Materials, MaterialTier, Tier, Stream);
+			if (!Material.IsNone())
+			{
+				++ByKind.FindOrAdd(Material);
+			}
+		}
+	}
+	// SORTED, so the stacks lie in the same places for the same seed whatever order the map holds them in.
+	ByKind.KeySort(FNameLexicalLess());
+
+	const int32 Total = Rolled.Num() + ByKind.Num();
+	int32 Place = 0;
+	for (const FRolled& Each : Rolled)
+	{
+		if (ACataclysmDroppedItem* Drop = PutOnTheFloor(World, At + ScatterOffset(Place++, Total), Each.Item, NAME_None, 0))
+		{
+			Drop->bAHoardItem = true;
+			++Out.Items;
+			Out.Upgrades += Each.bUpgrade ? 1 : 0;
+		}
+	}
+	for (const TPair<FName, int32>& Kind : ByKind)
+	{
+		if (ACataclysmDroppedItem* Drop =
+				PutOnTheFloor(World, At + ScatterOffset(Place++, Total), FCataclysmItem(), Kind.Key, Kind.Value))
+		{
+			Drop->bAHoardItem = true;
+			++Out.MaterialStacks;
+			Out.Materials += Kind.Value;
+		}
+	}
+	return Out;
 }
 
 bool UCataclysmDropSpawner::GoldDropsIn(const UWorld* World)

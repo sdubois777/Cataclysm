@@ -10,6 +10,7 @@
 
 struct FCataclysmEmpireTreeDropRules;
 struct FCataclysmWeaponCarrying;
+struct FCataclysmHoardUpgrade;
 
 class UCataclysmInventoryComponent;
 class UDataTable;
@@ -120,6 +121,15 @@ public:
 	 */
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Cataclysm|Drop")
 	bool bAPlacedBossesGuaranteedItem = false;
+
+	/**
+	 * Whether this is part of the hoard the last arena's boss of a Cataclysm dungeon drops (`FCataclysmHoard`), an item
+	 * or a stack of materials. Issue #3037, slice S6. Set by `UCataclysmDropSpawner::SpawnTheHoardFor` and nothing else,
+	 * so a count of a kill's ordinary drops can set it aside by name. Not saved, as `bTheCataclysmBossesPiece` and
+	 * `bAPlacedBossesGuaranteedItem` are not.
+	 */
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Cataclysm|Drop")
+	bool bAHoardItem = false;
 
 	/**
 	 * Which material tier this drop is, 1 to 5. Zero when the drop is gear.
@@ -239,6 +249,22 @@ public:
 	/** How far above the actor's own position the name is drawn, in
 	 *  centimetres. Clear of the floor without floating. */
 	static constexpr float NameHeightCm = 60.0f;
+};
+
+/** What `UCataclysmDropSpawner::SpawnTheHoardFor` put on the floor. Issue #3037, slice S6. */
+struct CATACLYSM_API FCataclysmHoardDropped
+{
+	/** Items of gear, the guaranteed upgrades among them. */
+	int32 Items = 0;
+
+	/** Of those, the guaranteed upgrades. */
+	int32 Upgrades = 0;
+
+	/** Stacks of crafting material, one per kind. */
+	int32 MaterialStacks = 0;
+
+	/** Crafting materials in all those stacks. */
+	int32 Materials = 0;
 };
 
 /**
@@ -452,6 +478,26 @@ public:
 	 */
 	static int32 SpawnTheBossesGuaranteedDropsFor(UWorld* World, int32 Floors, bool bLastFloor, const FVector& At,
 												  FRandomStream& Stream, bool bMarked = false);
+
+	/**
+	 * Puts the hoard of the last arena's boss of a Cataclysm dungeon on the floor at `At` (`FCataclysmHoard`). Issue
+	 * #3037, slice S6, the coordinating session's rulings of 2026-12-04.
+	 *
+	 * `Items` ITEMS AT EXACTLY THE TIER'S BEST DROPPABLE RARITY (`UCataclysmDropRoll::HighestDroppableRarity`), the
+	 * first `Plan.Num()` of them the guaranteed upgrades: each rolled in its planned slot, of its planned weapon type
+	 * when it has one, and given its planned upgrade level (and that level as where it arrived, so a dismantle refunds
+	 * nothing unspent). The rest roll their slot as any drop does. The residue each rolled is kept.
+	 *
+	 * AND THE FLOORS' CRAFTING MATERIALS, `FCataclysmHoard`'s count for each creature rarity rolled at that rarity's own
+	 * magic find and the difficulty tier's cap, as the floors would have rolled them, upgrade stones included; ONE STACK
+	 * PER KIND rather than one actor per material.
+	 *
+	 * NOTHING ELSE REACHES IT (ruling R5): no loot quantity, no player magic find, no city reward and no Power Score gap.
+	 * Each drop is marked `ACataclysmDroppedItem::bAHoardItem`.
+	 */
+	static FCataclysmHoardDropped SpawnTheHoardFor(UWorld* World, int32 DifficultyTier, int32 Items,
+												   const TArray<FCataclysmHoardUpgrade>& Plan, const FVector& At,
+												   FRandomStream& Stream);
 
 	/** The highest crafting material tier Scavenger's "T3 and below" reaches, tiers counted 1 to 5, commonest first. */
 	static constexpr int32 ScavengerHighestTier = 3;
