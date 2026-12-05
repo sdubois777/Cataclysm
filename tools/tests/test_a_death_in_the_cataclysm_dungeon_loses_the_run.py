@@ -28,8 +28,13 @@ from __future__ import annotations
 import inspect
 import pathlib
 import re
+import sys
 
 REPO_ROOT = pathlib.Path(__file__).resolve().parents[2]
+
+# Where beginning a run does its work since 2026-12-05, and the check that the public names only forward to it.
+sys.path.insert(0, str(REPO_ROOT / "tools" / "tests"))
+import the_doors_into_a_run  # noqa: E402
 SOURCE = REPO_ROOT / "game" / "Source"
 GAME_MODE = SOURCE / "Cataclysm" / "Dungeon" / "CataclysmDungeonGameMode.cpp"
 GAME_INSTANCE = SOURCE / "Cataclysm" / "Player" / "CataclysmGameInstance.cpp"
@@ -123,13 +128,19 @@ def test_the_next_run_is_begun_at_the_lost_runs_tier() -> None:
     tier = re.search(r"const int32 Tier = FMath::Clamp\(Lost->DifficultyTier,",
                      code)
     assert tier, "The next run's tier is no longer read from the lost run."
+    # AND THE LOST RUN'S CATACLYSMS, by name, since 2026-12-05: the seed alone
+    # redraws under today's built list. See docs/DECISIONS.md of that day.
+    the_doors_into_a_run.assert_the_doors_are_as_listed()
+    kept = re.search(
+        r"const TArray<ECataclysmType> LostCataclysms = Lost->ActiveCataclysms;",
+        code)
     begin = re.search(
-        r"BeginACharactersEmpireRun\(Seed, OrderSeed, Mode, LethalityRung, "
-        r"Tier\)", code)
-    assert begin, (
-        "The next run is no longer begun with the lost run's tier and the "
-        "character's order seed, which is what makes it face the same "
-        "Cataclysms by name.")
+        r"BeginACharactersEmpireRunFacing\(Seed, OrderSeed, Mode, LethalityRung, "
+        r"Tier,\s*LostCataclysms\)", code)
+    assert kept and begin, (
+        "The next run is no longer begun with the lost run's tier, the "
+        "character's order seed and the lost run's Cataclysms, which is what "
+        "makes it face the same Cataclysms by name.")
 
 
 def test_the_model_also_ends_the_run_on_that_death() -> None:

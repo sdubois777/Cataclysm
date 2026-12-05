@@ -24,8 +24,13 @@ from __future__ import annotations
 
 import pathlib
 import re
+import sys
 
 REPO_ROOT = pathlib.Path(__file__).resolve().parents[2]
+
+# Where beginning a run does its work since 2026-12-05, and the check that the public names only forward to it.
+sys.path.insert(0, str(REPO_ROOT / "tools" / "tests"))
+import the_doors_into_a_run  # noqa: E402
 SOURCE = REPO_ROOT / "game" / "Source"
 FIXTURES = REPO_ROOT / "game" / "Tests" / "SaveFixtures"
 EMPIRE_RUN = SOURCE / "CataclysmEmpire" / "Empire" / "CataclysmEmpireRun.cpp"
@@ -72,7 +77,8 @@ def test_a_won_run_raises_the_tier_before_it_writes_the_records() -> None:
 
     paid = position(won, "RecordCataclysmBossDefeat(", where)
     raised = position(won, "RaiseDifficultyTierForAWin()", where)
-    begun = position(won, "BeginACharactersEmpireRun(", where)
+    the_doors_into_a_run.assert_the_doors_are_as_listed()
+    begun = position(won, "BeginACharactersEmpireRunFacing(", where)
     written = position(won, "ECataclysmSaveTrigger::RunWon", where)
 
     assert paid < raised, "the tier is raised before the first-kill points are paid"
@@ -83,17 +89,33 @@ def test_a_won_run_raises_the_tier_before_it_writes_the_records() -> None:
     assert raised < begun, "the next run is begun before the tier is raised, so it is begun at the won run's tier"
 
 
-def test_the_win_pays_for_the_tiers_cataclysm_in_the_characters_draw() -> None:
-    """R4: `OrderFor(the character's seed)[T-1]`, T the won run's tier."""
+def test_the_win_pays_for_the_boss_of_the_cataclysm_the_won_run_faced() -> None:
+    """The last of the won run's own list, and the next run keeps that list and adds one. Ruled 2026-12-05.
+
+    THIS CHECK PINNED R4's DRAW until then: `OrderFor(the character's seed)[T-1]`, T the won run's tier. The draw reads
+    today's built list, so a run begun while War was not built and won after it was paid for War, a boss it never
+    fought. The won run's list holds T Cataclysms and its boss dungeon was sent by the last, so the last is the T-th as
+    the run drew it, and R4's eighty points over eight wins still hold. `docs/DECISIONS.md`, 2026-12-05.
+    """
     won = body(GAME_INSTANCE, "UCataclysmEmpireRun* UCataclysmGameInstance::BeginTheRunAfterAWin(")
 
-    assert "UCataclysmRoster::OrderFor(OrderSeed)" in won, "the boss is not read from the character's draw"
-    assert re.search(r"Order\[TierWon - 1\]", won), "the boss is not the T-th Cataclysm of the draw"
+    assert re.search(r"const ECataclysmType Against = Won->ActiveCataclysms\.IsEmpty\(\)\s*\?\s*ECataclysmType::None"
+                     r"\s*:\s*Won->ActiveCataclysms\.Last\(\);", won), (
+        "the boss is not the last of the won run's own Cataclysms, or an empty list does not credit none")
+    assert "OrderFor(" not in won, (
+        "the win reads the character's draw again, which follows today's built list and not what the run faced")
     assert re.search(r"RecordCataclysmBossDefeat\(UCataclysmRoster::NameFor\(Against\)\)", won), (
-        "the boss defeated is not the one the draw puts at the tier")
+        "the boss defeated is not the one the run faced")
     assert "UCataclysmPassivePoints::PerFirstBossKill : 0" in won, "a boss defeated before does not pay nothing"
-    assert re.search(r"BeginACharactersEmpireRun\(Seed, OrderSeed, Mode, LethalityRung, TierNow\)", won), (
-        "the next run is not begun from the character's seed at the new tier")
+
+    the_doors_into_a_run.assert_the_doors_are_as_listed()
+    assert "const TArray<ECataclysmType> WonCataclysms = Won->ActiveCataclysms;" in won, (
+        "the won run's Cataclysms are not kept for the next run")
+    assert re.search(r"UCataclysmRoster::ActiveAfterAWin\(WonCataclysms, OrderSeed, TierNow\)", won), (
+        "the next run's Cataclysms are not the won run's plus the first of the character's draw it did not face")
+    assert re.search(r"BeginACharactersEmpireRunFacing\(Seed, OrderSeed, Mode, LethalityRung, TierNow,\s*"
+                     r"NextCataclysms\)", won), (
+        "the next run is not begun from the character's seed at the new tier, facing the Cataclysms kept for it")
 
 
 def test_clearing_the_cataclysm_kind_wins_last_and_drops_the_owed_days() -> None:

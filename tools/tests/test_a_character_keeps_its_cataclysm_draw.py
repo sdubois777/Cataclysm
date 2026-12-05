@@ -32,9 +32,14 @@ from __future__ import annotations
 import json
 import pathlib
 import re
+import sys
 import struct
 
 REPO_ROOT = pathlib.Path(__file__).resolve().parents[2]
+
+# Where beginning a run does its work since 2026-12-05, and the check that the public names only forward to it.
+sys.path.insert(0, str(REPO_ROOT / "tools" / "tests"))
+import the_doors_into_a_run  # noqa: E402
 SOURCE = REPO_ROOT / "game" / "Source"
 FIXTURES = REPO_ROOT / "game" / "Tests" / "SaveFixtures"
 SAVE_RECORDS_CPP = SOURCE / "Cataclysm" / "Save" / "CataclysmSaveRecords.cpp"
@@ -42,7 +47,6 @@ SAVE_FIXTURES_H = SOURCE / "Cataclysm" / "Tests" / "CataclysmSaveFixtures.h"
 DRAW_TESTS = SOURCE / "Cataclysm" / "Tests" / "CataclysmCataclysmDrawTests.cpp"
 GAME_MODE = SOURCE / "Cataclysm" / "Player" / "CataclysmGameMode.cpp"
 SAVE_LOAD = SOURCE / "Cataclysm" / "Save" / "CataclysmSaveLoad.cpp"
-EMPIRE_RUN = SOURCE / "CataclysmEmpire" / "Empire" / "CataclysmEmpireRun.cpp"
 
 FNV_OFFSET_BASIS = 2166136261
 FNV_PRIME = 16777619
@@ -128,8 +132,13 @@ def test_a_characters_runs_are_begun_from_the_characters_seed():
         "a new character's run no longer draws from the seed the character drew")
     assert "BeginACharactersEmpireRun(Seed, SavedCharacter->CataclysmOrderSeed," in code(SAVE_LOAD), (
         "a loaded character's new run no longer draws from the seed its record keeps")
-    assert "ActiveCataclysms = UCataclysmRoster::ActiveFor(InCataclysmOrderSeed, InDifficultyTier);" in code(EMPIRE_RUN), (
-        "UCataclysmEmpireRun::BeginForCharacter no longer draws the run's Cataclysms from the character's seed")
+    # The draw is in `BeginForCharacterFacing` since 2026-12-05: with no list named, which is how every new run and
+    # `BeginForCharacter` call it, it draws from the character's seed as before.
+    begin = the_doors_into_a_run.flat(the_doors_into_a_run.empire_run_begin())
+    assert ("ActiveCataclysms = InFacing.IsEmpty() ? UCataclysmRoster::ActiveFor(InCataclysmOrderSeed, "
+            "InDifficultyTier) : InFacing;") in begin, (
+        "UCataclysmEmpireRun::BeginForCharacterFacing no longer draws the run's Cataclysms from the character's seed "
+        "when no list is named")
 
 
 # ---------------------------------------------------------------------------

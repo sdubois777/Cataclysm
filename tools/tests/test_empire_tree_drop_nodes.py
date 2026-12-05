@@ -29,8 +29,13 @@ from __future__ import annotations
 
 import pathlib
 import re
+import sys
 
 REPO_ROOT = pathlib.Path(__file__).resolve().parents[2]
+
+# Where beginning a run does its work since 2026-12-05, and the check that the public names only forward to it.
+sys.path.insert(0, str(REPO_ROOT / "tools" / "tests"))
+import the_doors_into_a_run  # noqa: E402
 SOURCE = REPO_ROOT / "game" / "Source"
 FIXTURES = REPO_ROOT / "game" / "Tests" / "SaveFixtures"
 SAVE = SOURCE / "Cataclysm" / "Save"
@@ -81,10 +86,10 @@ def test_the_count_is_saved_raised_by_a_clear_and_ended_by_a_death_and_a_new_run
     assert counted != -1 and clear.find("++ClearsSinceLastDeath;", counted) != -1, (
         "ClearDungeon does not raise ClearsSinceLastDeath beside DungeonsCleared")
     death = body(run, "void UCataclysmEmpireRun::NoteDeath(", "CataclysmEmpireRun.cpp")
-    begin = body(run, "void UCataclysmEmpireRun::BeginForCharacter(", "CataclysmEmpireRun.cpp")
+    begin = the_doors_into_a_run.empire_run_begin()  # BeginForCharacter's work, since 2026-12-05
     zeroed = re.compile(r"ClearsSinceLastDeath\s*=\s*0\s*;")
     assert zeroed.search(death), "NoteDeath does not end the clears in a row"
-    assert zeroed.search(begin), "BeginForCharacter does not start the clears in a row again"
+    assert zeroed.search(begin), "BeginForCharacterFacing does not start the clears in a row again"
     assert len(zeroed.findall(run)) == 2, "ClearsSinceLastDeath is set to 0 somewhere other than NoteDeath and Begin"
 
 

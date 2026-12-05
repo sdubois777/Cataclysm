@@ -69,6 +69,24 @@ run could not be read, still draw with `ActiveFor`. The comments that said every
 - Each owner's case finds its seed at run time (`CataclysmTestRun::ASeedWhoseDrawPutWarInFront`): one whose draw puts
   War first once War is built, and Demonic or Death first while it is not.
 
+**The Python check that pinned R4's draw was rewritten, because this change replaces the rule it pinned.**
+`tools/tests/test_clearing_the_boss_dungeon_wins_the_run.py` held the win body to read
+`UCataclysmRoster::OrderFor(OrderSeed)` and `Order[TierWon - 1]`. It is now
+`test_the_win_pays_for_the_boss_of_the_cataclysm_the_won_run_faced`, which holds the credit to the last of the won run's
+list, `OrderFor` to be absent from the win, and the next run to be begun through `ActiveAfterAWin`.
+
+**Eleven more Python checks follow the work to the `Facing` forms.** The work of
+`UCataclysmEmpireRun::BeginForCharacter` and `UCataclysmGameInstance::BeginACharactersEmpireRun` moved into
+`BeginForCharacterFacing` and `BeginACharactersEmpireRunFacing`.
+- Ten of these checks failed when it moved.
+- The eleventh still passed while it read only `BeginForCharacter`'s forwarding call:
+  `test_a_restored_run_does_not_fire_it_and_begin_does_not_either`.
+They read the work, and the win and loss bodies' calls, through `tools/tests/the_doors_into_a_run.py`. Before it hands a
+body over, that module asserts three things:
+- each public function is the one forwarding call and nothing else;
+- the `Facing` forms are named nowhere outside the tests but the places it lists;
+- the runs after a win and after a loss each call `BeginACharactersEmpireRunFacing` once.
+
 ---
 
 ## 2026-12-05 — A row's pull toward the aim drags toward the skill's cast point, and Death's slice 2 builds three such rows
