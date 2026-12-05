@@ -3934,7 +3934,7 @@ bool UCataclysmSkillTemplate::LayTheLandedBlowsHolds(AActor* Self, AActor* Targe
 	const bool bRowPulls = RowPullCm > 0.0f;
 	if (bRowPulls)
 	{
-		UCataclysmSkillEffects::ApplyPullFrom(Self, Target, AimPoint(), RowPullCm);
+		UCataclysmSkillEffects::ApplyPullFrom(Self, Target, PullTowardAimPoint(), RowPullCm);
 	}
 	else if (ApplyKnockbackTo(Self, Target))
 	{
@@ -4473,6 +4473,13 @@ float UCataclysmSkillTemplate::PullTowardAimCm() const
 		: nullptr;
 	const float Metres = Mine ? Mine->StatForSkill(FName(PullTowardAimMetresStat), SkillTags, 0.0f) : 0.0f;
 	return FMath::Max(0.0f, Metres) * 100.0f;
+}
+
+FVector UCataclysmSkillTemplate::PullTowardAimPoint() const
+{
+	// THE CAST POINT, AND THE AIM WHERE THE SKILL STATES NO RANGE. Ruled 2026-12-05; the header says why.
+	const float RangeCm = ScaledRangeCm();
+	return RangeCm > 0.0f ? AimedPointWithin(RangeCm) : AimPoint();
 }
 
 float UCataclysmSkillTemplate::MeleeReachBonusCm() const

@@ -2611,6 +2611,11 @@ ACataclysmPlantedWeapon* UCataclysmProjectileSkill::EmbedTheWeaponAt(const FVect
 	return Sword;
 }
 
+FVector UCataclysmProjectileSkill::PullTowardAimPoint() const
+{
+	return ScaledProjectileSpeed() <= 0.0f ? Destination : Super::PullTowardAimPoint();
+}
+
 int32 UCataclysmProjectileSkill::Land()
 {
 	AActor* Self = Avatar();

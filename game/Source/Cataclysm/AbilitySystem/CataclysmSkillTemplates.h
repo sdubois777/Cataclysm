@@ -534,6 +534,13 @@ class CATACLYSM_API UCataclysmProjectileSkill : public UCataclysmSkillTemplate
 public:
 	virtual ECataclysmSkillShape Shape() const override { return ECataclysmSkillShape::Projectile; }
 
+	/**
+	 * A SHOT WITH NO SPEED PULLS TOWARD THE POINT IT SEIZED AROUND: `Destination`, the aim clamped to the range and
+	 * fixed at the press, which `Land` takes its targets around. Grasping Dead's row, "drags every enemy it seizes to
+	 * the centre". Ruled 2026-12-05. A shot with a speed keeps the base's choice.
+	 */
+	virtual FVector PullTowardAimPoint() const override;
+
 	virtual void ActivateAbility(const FGameplayAbilitySpecHandle Handle,
 								 const FGameplayAbilityActorInfo* ActorInfo,
 								 const FGameplayAbilityActivationInfo ActivationInfo,
