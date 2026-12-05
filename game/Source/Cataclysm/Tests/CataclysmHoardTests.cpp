@@ -12,6 +12,7 @@
 #include "AbilitySystemComponent.h"
 #include "Character/CataclysmEnemyCharacter.h"
 #include "Character/CataclysmPlayerCharacter.h"
+#include "Character/CataclysmPsykerBodyCharacter.h"
 #include "Character/CataclysmPsykerCharacter.h"
 #include "Data/CataclysmDataRows.h"
 #include "Dungeon/CataclysmDungeonGameMode.h"
@@ -45,6 +46,8 @@
  * - the death test builds the boss dungeon as `Cataclysm.BossFloor.` does: a run begun at tier 1, one dungeon rewritten
  *   as a Cataclysm dungeon with two arenas, War's then Demonic's, so the last arena's boss is the Psyker, as in the
  *   owner's save; `EnemyScale` 0, so each floor holds its boss and nothing else; a possessed player with no gear.
+ * - the Psyker test builds the same with one arena, Demonic's, so its only floor is the last, and brings the Psyker
+ *   to its split as `Cataclysm.Psyker.` does.
  */
 namespace CataclysmHoardTest
 {
@@ -866,6 +869,252 @@ bool FCataclysmHoardWeaponTypeTest::RunTest(const FString&)
 	const FCataclysmItemBaseRow* Dropped = Floor.Items.Num() == 1 ? BaseRowOf(Tables, Floor.Items[0]->Item) : nullptr;
 	TestTrue(TEXT("**the hoard's upgrade planned for a Greatsword drops as a Greatsword**"),
 			 Dropped != nullptr && Dropped->WeaponType == TEXT("Greatsword"));
+	return true;
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
+// H10. The Psyker's death with its last body.
+// ---------------------------------------------------------------------------------------------------------------------
+namespace CataclysmHoardTest
+{
+	using FPsyker = ACataclysmPsykerCharacter;
+	using FPsykerBody = ACataclysmPsykerBodyCharacter;
+
+	void WoundPsykerTo(FPsyker* Psyker, float Health)
+	{
+		if (UAbilitySystemComponent* Abilities = Psyker->GetAbilitySystemComponent())
+		{
+			Abilities->SetNumericAttributeBase(UCataclysmVitalAttributeSet::GetHealthAttribute(), Health);
+		}
+	}
+
+	/** Kills `Victim` with one blow of `By`'s that nothing lowers. */
+	void KillOutright(AActor* By, AActor* Victim)
+	{
+		FCataclysmHitDelivery Delivery;
+		Delivery.bCannotCriticallyStrike = true;
+		Delivery.bCannotBeEvaded = true;
+		Delivery.bCannotBeMitigated = true;
+		UCataclysmSkillEffects::ApplyDirectDamage(By, Victim, 1.0e9f, Delivery);
+	}
+
+	/** Its split bodies that still exist, dead or alive. */
+	TArray<FPsykerBody*> SplitBodiesOf(const FPsyker* Psyker)
+	{
+		TArray<FPsykerBody*> Bodies;
+		for (const TWeakObjectPtr<FPsykerBody>& Body : Psyker->SplitBodies)
+		{
+			if (Body.IsValid())
+			{
+				Bodies.Add(Body.Get());
+			}
+		}
+		return Bodies;
+	}
+
+	/** Steps every living body's jump and the split itself to `Now`, as `Cataclysm.Psyker.` does. */
+	void StepTheSplitTo(FPsyker* Psyker, float Now)
+	{
+		for (FPsykerBody* Body : SplitBodiesOf(Psyker))
+		{
+			if (!UCataclysmSkillEffects::IsDead(Body))
+			{
+				Body->StepTheJump(Now);
+			}
+		}
+		Psyker->StepMirrorSplit(Now);
+	}
+
+	/** Where the hoard's drops are centred: the middle of the ring they lie in. Zero when none lies. */
+	FVector CentreOf(const FHoardOnTheFloor& Hoard)
+	{
+		FVector Sum = FVector::ZeroVector;
+		int32 Count = 0;
+		for (const TArray<const ACataclysmDroppedItem*>* Drops : {&Hoard.Items, &Hoard.Stacks})
+		{
+			for (const ACataclysmDroppedItem* Drop : *Drops)
+			{
+				Sum += Drop->GetActorLocation();
+				++Count;
+			}
+		}
+		return Count > 0 ? Sum / static_cast<double>(Count) : FVector::ZeroVector;
+	}
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmHoardPsykerLastBodyTest,
+	"Cataclysm.Hoard.ThePsykerDropsOneHoardWhenItsLastBodyFalls",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * H10. The Psyker's Mirror Split (issue #3037, P3): at 20% it splits into three bodies, and "all three killed: the
+ * Psyker dies and the finale is skipped", by `ACataclysmPsykerCharacter::DieWithItsLastBody`, which takes its own health
+ * away rather than through a blow on it. A Cataclysm dungeon of one arena, Demonic's, so its only floor is the last, at
+ * difficulty tier 1, the run holding the owner's 9 contributions with no sub-type.
+ *
+ * A BODY'S DEATH DROPS NO HOARD, because a body is never the boss the game mode noted: the first and second bodies
+ * killed leave the floor with no hoard item and the Psyker standing. The third body's death kills the Psyker, which drops
+ * the hoard once: 9 items and 1,685 materials, centred where the last body fell and not where the Psyker split. Further
+ * steps of the split, past when its bodies would have joined, drop nothing more.
+ */
+bool FCataclysmHoardPsykerLastBodyTest::RunTest(const FString&)
+{
+	using namespace CataclysmHoardTest;
+	const FCataclysmBuiltCataclysmsForTests AsWhenWritten(
+		{ECataclysmType::Demonic, ECataclysmType::Death, ECataclysmType::War});
+	const CataclysmTestWorld::FScopedDifficultyTier Scoped(1);
+
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a test world was created"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+
+	ACataclysmPlayerState* State = World->SpawnActor<ACataclysmPlayerState>();
+	APlayerController* Controller = World->SpawnActor<APlayerController>();
+	ACataclysmPlayerCharacter* Player =
+		World->SpawnActor<ACataclysmPlayerCharacter>(FVector::ZeroVector, FRotator::ZeroRotator);
+	ACataclysmDungeonGameMode* Mode = World->SpawnActor<ACataclysmDungeonGameMode>();
+	UCataclysmEmpireRun* Run = NewObject<UCataclysmEmpireRun>();
+	if (!TestTrue(TEXT("set-up: a player, a controller, a game mode and a run"),
+				  State && Controller && Player && Mode && Run && Player->GetAbilitySystemComponent()))
+	{
+		return false;
+	}
+	Controller->SetPlayerState(State);
+	Controller->Possess(Player);
+	{
+		const CataclysmTestRun::FBuiltAsWritten BuiltAsWritten;
+		Run->Begin(1);
+		Run->AdvanceDay();
+	}
+	Mode->SetEmpireRunForTests(Run);
+	Mode->EnemyScale = 0.0f;
+	Mode->StartPlay();
+	UCataclysmCombatEvents* Events = UCataclysmCombatEvents::In(World);
+	if (!TestTrue(TEXT("set-up: the game mode hears deaths"), Events != nullptr && Events->OnDeath.IsBoundToObject(Mode)))
+	{
+		return false;
+	}
+
+	int32 Chosen = INDEX_NONE;
+	for (int32 Index = 0; Index < Run->Dungeons.Num() && Chosen == INDEX_NONE; ++Index)
+	{
+		if (Run->Dungeons[Index].SubType != ECataclysmDungeonSubType::CowLevel)
+		{
+			Chosen = Index;
+		}
+	}
+	if (!TestTrue(TEXT("set-up: the run has a dungeon to walk"), Chosen != INDEX_NONE))
+	{
+		return false;
+	}
+	FCataclysmDungeon& Dungeon = Run->Dungeons[Chosen];
+	Dungeon.Arenas = {ECataclysmType::Demonic};
+	Dungeon.Floors = 40;
+	Dungeon.Type = ECataclysmDungeonType::Cataclysm;
+	Dungeon.SubType = ECataclysmDungeonSubType::None;
+	Dungeon.Modifiers.Reset();
+	Dungeon.ModifierScore = 0.0f;
+	Run->CataclysmContributions.Reset();
+	for (int32 Index = 0; Index < 9; ++Index)
+	{
+		FCataclysmContribution One;
+		One.Sender = ECataclysmType::Demonic;
+		One.SubType = ECataclysmDungeonSubType::None;
+		Run->CataclysmContributions.Add(One);
+	}
+	if (!TestTrue(TEXT("set-up: the dungeon was entered"), Mode->EnterEmpireDungeon(Dungeon.DungeonId))
+		|| !TestEqual(TEXT("set-up: it is walked as its 1 arena"), Mode->ChooseTotalFloors(), 1)
+		|| !TestTrue(TEXT("set-up: so its floor is the last"), Mode->IsOnTheLastFloor()))
+	{
+		return false;
+	}
+	FPsyker* Psyker = Cast<FPsyker>(Mode->CataclysmBossNow());
+	if (!TestNotNull(TEXT("set-up: the arena's Cataclysm Boss is the Psyker"), Psyker))
+	{
+		return false;
+	}
+
+	// TO THE SPLIT, AS `Cataclysm.Psyker.` BRINGS IT THERE: its first frame, wounded into phase 2 so it rises, every
+	// conduit broken by the player so it falls into phase 3, then wounded to the split's 20% and given the frame on
+	// which it splits.
+	const float SplitAt = static_cast<float>(World->GetTimeSeconds());
+	Psyker->Tick(0.0f);
+	const UAbilitySystemComponent* Abilities = Psyker->GetAbilitySystemComponent();
+	const float Max = Abilities ? Abilities->GetNumericAttribute(UCataclysmVitalAttributeSet::GetMaxHealthAttribute())
+								: 0.0f;
+	if (!TestTrue(TEXT("set-up: it has a maximum health"), Max > 0.0f))
+	{
+		return false;
+	}
+	WoundPsykerTo(Psyker, Max * (FPsyker::PsykerSecondPhaseHealthFraction - 0.01f));
+	Psyker->PhaseChangeEndsAtSeconds = -1.0f;
+	for (const TWeakObjectPtr<ACataclysmEnemyCharacter>& Conduit : Psyker->PsychicConduits)
+	{
+		if (Conduit.IsValid())
+		{
+			KillOutright(Player, Conduit.Get());
+		}
+	}
+	Psyker->Tick(0.0f);
+	const FVector WhereItSplit = Psyker->GetActorLocation();
+	WoundPsykerTo(Psyker, Max * FPsyker::MirrorSplitHealthFraction);
+	Psyker->Tick(0.0f);
+	const TArray<FPsykerBody*> Bodies = SplitBodiesOf(Psyker);
+	if (!TestEqual(TEXT("set-up: it split into three bodies"), Bodies.Num(), 3)
+		|| !TestEqual(TEXT("set-up: and nothing of the hoard lies before any is killed"), HoardIn(World).Items.Num(), 0))
+	{
+		return false;
+	}
+	const float LandsAt = SplitAt + FPsyker::MirrorSplitDodgeSeconds + FPsyker::MirrorSplitJumpSeconds;
+	StepTheSplitTo(Psyker, LandsAt);
+
+	// THE FIRST TWO BODIES: NO HOARD.
+	for (int32 Index = 0; Index < 2; ++Index)
+	{
+		KillOutright(Player, Bodies[Index]);
+		StepTheSplitTo(Psyker, LandsAt + 0.1f * static_cast<float>(Index + 1));
+		const FHoardOnTheFloor Hoard = HoardIn(World);
+		TestTrue(FString::Printf(TEXT("set-up: body %d is dead"), Index + 1), UCataclysmSkillEffects::IsDead(Bodies[Index]));
+		TestEqual(FString::Printf(TEXT("**body %d's death drops no hoard item**"), Index + 1), Hoard.Items.Num(), 0);
+		TestEqual(FString::Printf(TEXT("body %d's death drops no hoard materials"), Index + 1), Hoard.Stacks.Num(), 0);
+		TestFalse(FString::Printf(TEXT("and the Psyker still stands after body %d"), Index + 1),
+				  UCataclysmSkillEffects::IsDead(Psyker));
+	}
+
+	// THE LAST BODY: THE PSYKER DIES WITH IT, AND DROPS THE HOARD WHERE IT FELL.
+	const FVector LastAt = Bodies[2]->GetActorLocation();
+	if (!TestTrue(TEXT("set-up: the last body landed away from where the Psyker split, so the two places are told apart"),
+				  FVector::Dist2D(LastAt, WhereItSplit) > 500.0))
+	{
+		return false;
+	}
+	KillOutright(Player, Bodies[2]);
+	StepTheSplitTo(Psyker, LandsAt + 0.5f);
+	if (!TestTrue(TEXT("set-up: every body killed, the Psyker is dead"), UCataclysmSkillEffects::IsDead(Psyker))
+		|| !TestTrue(TEXT("set-up: by its last body, with no finale"),
+					 Psyker->MirrorSplit == FPsyker::EMirrorSplit::AllKilled))
+	{
+		return false;
+	}
+	const FHoardOnTheFloor Hoard = HoardIn(World);
+	const FVector Centre = CentreOf(Hoard);
+	AddInfo(FString::Printf(TEXT("HOARD OF THE PSYKER KILLED WITH ITS LAST BODY: %d items, %d materials in %d stacks, "
+								 "centred %.1f cm from where the last body fell and %.1f cm from where it split"),
+							Hoard.Items.Num(), Hoard.Materials, Hoard.Stacks.Num(), FVector::Dist2D(Centre, LastAt),
+							FVector::Dist2D(Centre, WhereItSplit)));
+	TestEqual(TEXT("**the Psyker killed with its last body drops the hoard: 9 items**"), Hoard.Items.Num(), 9);
+	TestEqual(TEXT("**and 1,685 materials**"), Hoard.Materials, 1685);
+	TestEqual(TEXT("**centred where its last body fell**"), FVector::Dist2D(Centre, LastAt), 0.0, 1.0);
+
+	// ONCE: THE SPLIT STEPPED ON, PAST WHEN ITS BODIES WOULD HAVE JOINED, DROPS NOTHING MORE.
+	StepTheSplitTo(Psyker, LandsAt + 1.0f);
+	StepTheSplitTo(Psyker, LandsAt + FPsyker::MirrorSplitHoldSeconds + 1.0f);
+	const FHoardOnTheFloor After = HoardIn(World);
+	TestEqual(TEXT("**the split stepped on drops no more items**"), After.Items.Num(), 9);
+	TestEqual(TEXT("nor materials"), After.Materials, 1685);
 	return true;
 }
 
