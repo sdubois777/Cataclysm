@@ -54,6 +54,18 @@ enchantment tables state from 395 to 399 (Coffin Nail's "20%-30%", Carrion Crows
 Toll's "3-5 seconds"), in `tools/tests/test_enchantment_effects_match_the_row_text.py` and
 `Cataclysm.Enchantments.EveryRangeTheTablesStateIsFoundAndReplaced` (`CataclysmEnchantmentRollTests.cpp`) together.
 
+**The less-damage rows and the rule against damage scoped to a damage type.** The owner's rule of 2026-10-25 ("It
+should all be generic for this reason") refuses a damage row whose Required Tags name an `Element.*` tag, because
+skills follow every damage type a character's weapons carry and a bonus scoped to one type would make carrying more
+types an unearned multiplier. Coffin Nail's and None Spared's less-damage rows carry `Element.Death` only as one of the
+three tags that name their skill. It is the coordinating session's judgement, which the owner may change, that the
+rule concerns bonuses scoped to a damage type and not one skill's own scope. Checked before the test was narrowed: a
+skill's tags are its `WeaponSkills.csv` row's (`UCataclysmWeaponSkills`, `Template.SkillTags = Skill.Tags`; the only tag
+a use adds is the Fervour-spent mark), no two rows share the three tags, and no row carries two `Element.*` or two
+`Item.Weapon.*` tags, so no other skill can carry all three. `test_no_damage_increase_is_scoped_to_a_damage_type.py`
+now leaves out a row that names one skill (`scope_of`, as the roll reads it) and still refuses every other, an aura's
+included: with an `attack_damage` row on `Element.Death` alone added, it failed naming that row, and passed restored.
+
 ### What guards it
 
 `tools/tests/test_apply_death_skill_enchantments_slice1.py` holds the script to reproducing the repository's two
