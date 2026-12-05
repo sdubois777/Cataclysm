@@ -212,8 +212,8 @@ namespace CataclysmShapeParamRowsTest
 		const FGameplayAbilityActorInfo* Info = Skill->GetCurrentActorInfo();
 		Test.AddInfo(FString::Printf(TEXT("%s: still running %s; its cooldown %s a use now; its cost %s it"), When,
 									 Skill->IsActive() ? TEXT("yes") : TEXT("no"),
-									 Skill->CheckCooldown(Handle, Info) ? TEXT("allows") : TEXT("refuses"),
-									 Skill->CheckCost(Handle, Info) ? TEXT("allows") : TEXT("refuses")));
+									 Skill->CheckCooldown(Handle, Info, /*OptionalRelevantTags=*/nullptr) ? TEXT("allows") : TEXT("refuses"),
+									 Skill->CheckCost(Handle, Info, /*OptionalRelevantTags=*/nullptr) ? TEXT("allows") : TEXT("refuses")));
 	}
 
 	/**
