@@ -65,6 +65,12 @@ the creatures per call are not saved; a load works them out again from the run, 
 **Which arena.** The arena slice S3 names for the boss's floor, `ACataclysmDungeonGameMode::CataclysmTheBossBelongsTo`:
 that arena's own Cataclysm, or the Cataclysm that sent the dungeon when the bound dungeon has no arena for the floor.
 
+**The Psyker's Soul Anchors grow with it.** This is the coordinating session's judgement of 2026-12-04, and the owner
+may change it. The Psyker raises its Soul Anchors on its first tick, each with a share of its own maximum health
+(`ACataclysmPsykerCharacter::RaiseSoulAnchors`, `SoulAnchorHealthFraction`). The contributions raise the Psyker's
+health when it is placed, before that tick, so Elite contributions, Horde contributions to a boss that calls nothing,
+and contributions with no sub-type raise the anchors' health in the same proportion.
+
 ---
 
 ## 2026-12-04 — A Cataclysm dungeon's arenas are one round room, 44 m across, with the boss and the stairs in its middle
