@@ -791,15 +791,21 @@ bool FCataclysmLosingTheRunLineTest::RunTest(const FString& Parameters)
 	TSharedPtr<FJsonObject> Object;
 	if (FJsonSerializer::Deserialize(TJsonReaderFactory<>::Create(Json), Object) && Object.IsValid())
 	{
+		// Collected first, then removed: a map is not changed while it is walked. The key type of `Values` is not
+		// `FString` in this engine, so `GetKeys` into a `TArray<FString>` does not compile; the pair converts, as in
+		// `Cataclysm.SaveLoad`'s minion-list test.
 		TArray<FString> Keys;
-		Object->Values.GetKeys(Keys);
+		for (const TPair<FString, TSharedPtr<FJsonValue>>& Field : Object->Values)
+		{
+			if (Field.Key.StartsWith(TEXT("LastRunLost"), ESearchCase::IgnoreCase))
+			{
+				Keys.Add(Field.Key);
+			}
+		}
 		for (const FString& Key : Keys)
 		{
-			if (Key.StartsWith(TEXT("LastRunLost"), ESearchCase::IgnoreCase))
-			{
-				Object->RemoveField(Key);
-				++Removed;
-			}
+			Object->RemoveField(Key);
+			++Removed;
 		}
 		FJsonSerializer::Serialize(Object.ToSharedRef(),
 								   TJsonWriterFactory<TCHAR, TCondensedJsonPrintPolicy<TCHAR>>::Create(&OlderJson));
