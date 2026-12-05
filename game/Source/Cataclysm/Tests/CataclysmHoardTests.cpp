@@ -571,12 +571,17 @@ bool FCataclysmHoardDeathTest::RunTest(const FString&)
 	ACataclysmDungeonGameMode* Mode = World->SpawnActor<ACataclysmDungeonGameMode>();
 	UCataclysmEmpireRun* Run = NewObject<UCataclysmEmpireRun>();
 	if (!TestTrue(TEXT("set-up: a player, a controller, a game mode and a run"),
-				  State && Controller && Player && Mode && Run && Player->GetAbilitySystemComponent()))
+				  State && Controller && Player && Mode && Run))
 	{
 		return false;
 	}
 	Controller->SetPlayerState(State);
 	Controller->Possess(Player);
+	// AFTER POSSESSION, because the player's ability system is its player state's, which possession attaches.
+	if (!TestNotNull(TEXT("set-up: the possessed player has an ability system"), Player->GetAbilitySystemComponent()))
+	{
+		return false;
+	}
 	{
 		const CataclysmTestRun::FBuiltAsWritten BuiltAsWritten;
 		Run->Begin(1);
@@ -978,12 +983,17 @@ bool FCataclysmHoardPsykerLastBodyTest::RunTest(const FString&)
 	ACataclysmDungeonGameMode* Mode = World->SpawnActor<ACataclysmDungeonGameMode>();
 	UCataclysmEmpireRun* Run = NewObject<UCataclysmEmpireRun>();
 	if (!TestTrue(TEXT("set-up: a player, a controller, a game mode and a run"),
-				  State && Controller && Player && Mode && Run && Player->GetAbilitySystemComponent()))
+				  State && Controller && Player && Mode && Run))
 	{
 		return false;
 	}
 	Controller->SetPlayerState(State);
 	Controller->Possess(Player);
+	// AFTER POSSESSION, because the player's ability system is its player state's, which possession attaches.
+	if (!TestNotNull(TEXT("set-up: the possessed player has an ability system"), Player->GetAbilitySystemComponent()))
+	{
+		return false;
+	}
 	{
 		const CataclysmTestRun::FBuiltAsWritten BuiltAsWritten;
 		Run->Begin(1);
