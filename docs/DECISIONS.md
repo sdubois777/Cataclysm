@@ -2,6 +2,85 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-05 — A row's pull toward the aim drags toward the skill's cast point, and Death's slice 2 builds three such rows
+
+**Affects:** `game/Source/Cataclysm/AbilitySystem/CataclysmSkillTemplate.h` and `.cpp` (`PullTowardAimPoint`, which
+`LayTheLandedBlowsHolds` now pulls toward), `CataclysmSkillTemplates.h` and `.cpp` (the speed-0 projectile's override),
+`docs/All_Things_Cataclysm.xlsx` (three benefits on the Enchantments sheet and three rows on the Enchantment Effects
+sheet, written by `tools/apply_death_skill_enchantments_slice2_2026_12_05.py`), the generated
+`game/Data/EnchantmentsPositive.csv` and `game/Data/EnchantmentEffects.csv` and their DataTables,
+`docs/Skill_Enchantments.md` (the three rows), `docs/README.md` (the two sheets' row counts), and the tests named under
+"What guards it".
+
+### What was decided
+
+**The point `pull_toward_aim_metres` drags a target toward is the skill's cast point.** That is the aim, clamped to the
+range the skill states, measured from where the use is cast (`AimedPointWithin`). Until this change it was the aim
+itself (`AimPoint`), which can lie past the skill's reach. This is the coordinating session's judgement of 2026-12-05,
+for two reasons:
+
+- **The design sentences name that point.** Death Rattle's row reads "toward the point you cast it on", and Death
+  Rattle's own description says "within 5 meters of a point up to 12 meters away": a point inside the reach, not
+  wherever the cursor stands.
+- **The other centre a Debuff has cannot be the target.** A Debuff centres its circle on the first enemy, the one in
+  range nearest the cursor (ruled 2026-12-04, as a judgement). A lone enemy would be its own centre and would never
+  move.
+
+Three refinements:
+
+- **A skill that states no range keeps the aim.** `AimedPointWithin(0)` is the caster's own place, which would turn
+  the pull of The Gathering, a Strike with no range, into a pull to the caster.
+- **A projectile with no speed pulls toward its stored `Destination`.** That is the point its seize is centred on,
+  fixed at the press. Grasping Dead's hands rise there, so a cursor moved during the wind-up does not move the point.
+- **With no aim at all, `AimedPointWithin` gives the point at full range in the aim direction.** Only a player holds
+  enchantment rows, so this case is not known to arise in play.
+
+The change differs from before only when the cursor is past the skill's reach. #3170's seven tests all aim inside it.
+
+**Three rows of Death's design pool are built from data alone**, approved by the coordinating session on 2026-12-05,
+with the pool's sentences unchanged:
+
+| Pool id | Skill | Sentence | Row |
+|---|---|---|---|
+| DTH-WND-P-3 | Soul Snare | "Your Soul Snare drags every snared enemy 3 meters toward where you aimed" | `pull_toward_aim_metres` 3 |
+| DTH-GAX-P-4 | Death Rattle | "Death Rattle drags every enemy it rattles 2 meters toward the point you cast it on" | `pull_toward_aim_metres` 2 |
+| DTH-STF-P-2 | Grasping Dead | "Your Grasping Dead drags every enemy it seizes to the centre before holding it" | `pull_toward_aim_metres` 5 |
+
+Each row is flat, scoped to its skill's three tags, with the pool's weight of 3.
+
+**How Grasping Dead's row works:**
+- Grasping Dead's 5 is its radius, so an enemy seized anywhere in it reaches the centre. The pull never carries a
+  target past its point.
+- `tools/tests/test_enchantment_effects_match_the_row_text.py` reads the 5 from the word "centre" (`STATED_BY_WORD`).
+- Its seize reaches the pull because a shot with no speed is resolved by `UCataclysmProjectileSkill::Land`, which
+  calls `HitTargets`.
+- The Pin it states still applies, after the pull.
+- If an area increase widens Grasping Dead past 5 m, an enemy seized beyond 5 m stops short of the centre.
+
+**Counts moved:**
+- The authored effect rows: from 730 over 589 enchantments to 733 over 592.
+- The README's Enchantments sheet: from 397 rows to 400.
+- The README's Enchantment Effects sheet: from 730 rows to 733.
+
+**`tools/apply_death_skill_enchantments_slice1_2026_12_05.py` changed in one way:** its two planners take the list of
+rows, defaulting to its own, so slice 2's script reuses them. The earlier scripts' tests now take the later slices'
+rows out first, as the first five's test already did for slice 1, because their round trip writes rows back at the
+sheet's end.
+
+### What guards it
+
+- **The pull point, in play** (`Cataclysm.PullTowardAPoint.`):
+  - Death Rattle aimed 20 m off, past its 12 m, pulls a creature at 11 m to the 12 m point and not past it.
+  - Grasping Dead aimed 20 m off drags a creature at 16 m to its centre, 14 m out, and pins it there.
+  - Soul Snare drags two snared creatures 3 m toward its aim.
+  - #3170's seven tests still hold the rest.
+- **The rows** (`Cataclysm.SkillEnchantmentRows.`): each is worn as the real row. It reads its figure for its own
+  skill and nought for another Death Support skill and for a bare wearer.
+- **The workbook** (`tools/tests/test_apply_death_skill_enchantments_slice2.py`): the round trip; the refusal of a third
+  value; the three rows written out in full; the sentences and weights read from the pool.
+
+---
+
 ## 2026-12-05 — The smites sized by maximum health and by damage taken recently are not the weapon's blow either
 
 **Affects:** `game/Source/Cataclysm/AbilitySystem/CataclysmAbilitySystemComponent.cpp` (`ActOnNearby`, the smite
