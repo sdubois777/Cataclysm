@@ -2,6 +2,93 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-05 — A win pays for the boss the run faced, and the next run keeps the Cataclysms the last one faced
+
+**Affects:** `game/Source/Cataclysm/Player/CataclysmGameInstance.h` and `.cpp` (`BeginTheRunAfterAWin`,
+`BeginTheRunAfterALoss`, and the private `BeginACharactersEmpireRunFacing`), `game/Source/CataclysmEmpire/Empire/CataclysmRoster.h`
+and `.cpp` (`ActiveAfterAWin`, and the comment on `Built`), `game/Source/CataclysmEmpire/Empire/CataclysmEmpireRun.h` and
+`.cpp` (`BeginForCharacterFacing`), `game/Source/CataclysmEmpire/Tests/CataclysmTestRun.h` (two helpers), and the tests
+named under "What guards it".
+
+### What was wrong
+
+**A win was paid for a boss the run never fought.** `BeginTheRunAfterAWin` decided which boss a win paid for by drawing
+the character's order again, `UCataclysmRoster::OrderFor(seed)[T-1]`. `OrderFor` puts the built Cataclysms first and
+reads the built list each time it is asked. War left that list on 2026-11-26 and came back on 2026-12-03. So a run begun
+in between faced Demonic or Death, and when it was won, today's draw named War. The owner's log showed a Demonic boss
+fight and then "Run won on day 557 at tier 1 against War". The first-kill passive points and the next run's "last run
+won" line both went to War.
+
+**The runs after a win and after a loss had the same fault.** Each began with `ActiveFor(seed, tier)`, a fresh draw under
+today's built list, so it could face different Cataclysms from the run before it.
+
+### What was decided
+
+These are the coordinating session's judgements of 2026-12-05.
+
+**A win pays for the boss of the Cataclysm that sent the won run's boss dungeon.** That is the last of the run's own list,
+`UCataclysmEmpireRun::ActiveCataclysms`, which `OpenCataclysmDungeonIfEarned` stamps on the dungeon. A run's list holds
+exactly as many Cataclysms as its tier, so this is the T-th of the character's draw as the run drew it. The ruling R4 of
+2026-11-02 ("a win at tier T pays for the T-th") and its count of 80 points over eight wins still hold.
+- **An empty list credits no boss and pays nothing**, and the line names none. Only a malformed record can hold an empty
+  list, and that run's boss dungeon was sent by none. The other choice, falling back to today's draw, would pay for a boss
+  nothing shows the run fought.
+
+**The run after a win keeps the won run's Cataclysms, in their order, and adds one: the first of today's draw that the
+won run did not face** (`UCataclysmRoster::ActiveAfterAWin`). The design, `docs/Cataclysm_GDD_v2.md`, section II, Ending
+a Run, the paragraph led by "What a failed run costs is the run: the empire and the tier.": "Only defeating the boss
+dungeon adds a Cataclysm to the next run."
+- **Every Cataclysm already in the list (tier 8):** nothing is added, so the next run faces the same eight in the same
+  order.
+- **An empty list:** today's draw at the new tier, as a new run draws.
+- **A list longer than the tier's count:** cut to the count. Only a malformed record holds one.
+
+**The run after a loss faces the lost run's Cataclysms, unchanged.** The design, the same section, the paragraph led by
+"The same tier means the same Cataclysms, by name and not only by count.": the order "is drawn once when the character
+is created ... so a replay has nothing left to draw". An empty list draws, as a new run does.
+
+**Only the Cataclysm a win adds reads today's built list.** A new character's run, and a loaded character's new run whose
+run could not be read, still draw with `ActiveFor`. The comments that said every new run draws from the built list
+(`UCataclysmRoster::Built` and `UCataclysmEmpireRun::BeginForCharacter`) now name the two runs that keep their list.
+
+**The model is not changed.** `sim/` plays one campaign per seed and has no next run.
+
+### What guards it
+
+- `Cataclysm.WinningTheRun.`:
+  - `AWinCreditsTheBossOfTheCataclysmsTheRunFacedNotTodaysDraw`. The owner's case: a run begun without War and won with
+    War back is paid for the Cataclysm it faced.
+  - `AWinWhoseDrawIsUnchangedCreditsTheSameCataclysmTodaysDrawNames`. Its control.
+  - `AWonRunWithNoCataclysmsListedCreditsNoBossAndPaysNothing`.
+  - `TheRunAfterAWinKeepsTheWonRunsCataclysmsAndAddsOneFromTodaysDraw`. The owner's case for the next run.
+  - `TheRunAfterAWinWhoseListIsTodaysPrefixFacesTodaysDraw`. Its control.
+- `Cataclysm.Roster.AListKeptAfterAWinIsWholeAtTierEightAndDrawnAfreshWhenEmpty`. The rule's edges.
+- `Cataclysm.LosingTheRun.`:
+  - `TheRunAfterALossFacesTheLostRunsCataclysmsWhateverTodaysDrawSays`. The owner's case for a loss.
+  - `TheRunAfterALossWhoseDrawIsUnchangedFacesTodaysDraw`. Its control.
+- Each owner's case finds its seed at run time (`CataclysmTestRun::ASeedWhoseDrawPutWarInFront`): one whose draw puts
+  War first once War is built, and Demonic or Death first while it is not.
+
+**The Python check that pinned R4's draw was rewritten, because this change replaces the rule it pinned.**
+`tools/tests/test_clearing_the_boss_dungeon_wins_the_run.py` held the win body to read
+`UCataclysmRoster::OrderFor(OrderSeed)` and `Order[TierWon - 1]`. It is now
+`test_the_win_pays_for_the_boss_of_the_cataclysm_the_won_run_faced`, which holds the credit to the last of the won run's
+list, `OrderFor` to be absent from the win, and the next run to be begun through `ActiveAfterAWin`.
+
+**Eleven more Python checks follow the work to the `Facing` forms.** The work of
+`UCataclysmEmpireRun::BeginForCharacter` and `UCataclysmGameInstance::BeginACharactersEmpireRun` moved into
+`BeginForCharacterFacing` and `BeginACharactersEmpireRunFacing`.
+- Ten of these checks failed when it moved.
+- The eleventh still passed while it read only `BeginForCharacter`'s forwarding call:
+  `test_a_restored_run_does_not_fire_it_and_begin_does_not_either`.
+They read the work, and the win and loss bodies' calls, through `tools/tests/the_doors_into_a_run.py`. Before it hands a
+body over, that module asserts three things:
+- each public function is the one forwarding call and nothing else;
+- the `Facing` forms are named nowhere outside the tests but the places it lists;
+- the runs after a win and after a loss each call `BeginACharactersEmpireRunFacing` once.
+
+---
+
 ## 2026-12-05 — The boss bar is one thin strip, and the creature panel stands down for the boss fight's creatures
 
 **Affects:** `game/Source/Cataclysm/Interface/CataclysmBossBar.h` and `.cpp` (the strip's layout and its functions),

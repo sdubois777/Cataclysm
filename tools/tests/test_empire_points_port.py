@@ -34,10 +34,15 @@ from __future__ import annotations
 
 import pathlib
 import re
+import sys
 
 import pytest
 
 REPO_ROOT = pathlib.Path(__file__).resolve().parents[2]
+
+# Where beginning a run does its work since 2026-12-05, and the check that the public names only forward to it.
+sys.path.insert(0, str(REPO_ROOT / "tools" / "tests"))
+import the_doors_into_a_run  # noqa: E402
 EMPIRE = REPO_ROOT / "game" / "Source" / "CataclysmEmpire" / "Empire"
 RUN_HEADER = EMPIRE / "CataclysmEmpireRun.h"
 RUN_SOURCE = EMPIRE / "CataclysmEmpireRun.cpp"
@@ -204,13 +209,13 @@ def test_neither_half_awards_anywhere_but_a_defeat(run_source, engine) -> None:
     code = code_only(run_source)
     assignments = [m.start() for m in re.finditer(r"LastEmpirePointsAwarded\s*=", code)]
     clear = cpp_body(run_source, "bool UCataclysmEmpireRun::ClearDungeon(")
-    begin = cpp_body(run_source, "void UCataclysmEmpireRun::BeginForCharacter(")
+    begin = code_only(the_doors_into_a_run.empire_run_begin())  # BeginForCharacter's work, since 2026-12-05
     in_clear = len(re.findall(r"LastEmpirePointsAwarded\s*=", clear))
     in_begin = len(re.findall(r"LastEmpirePointsAwarded\s*=\s*0\.0\s*;", begin))
     assert in_clear == 2 and in_begin == 1 and len(assignments) == 3, (
         f"LastEmpirePointsAwarded is set {len(assignments)} times in "
         f"CataclysmEmpireRun.cpp: {in_clear} in ClearDungeon (its reset and its "
-        f"award) and {in_begin} in BeginForCharacter are the only ones expected. "
+        f"award) and {in_begin} in BeginForCharacterFacing are the only ones expected. "
         f"A dungeon that resolves must not award anything.")
 
     model_code = python_code_only(engine)
