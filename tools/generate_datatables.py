@@ -19703,6 +19703,129 @@ def validate_risen_kinds(tables: dict[str, list[dict]]) -> list[str]:
     return problems
 
 
+#: Where the engine keeps the stats that change a skill's shape parameters, and
+#: which shapes act on each key. Issue #3098, Part 1. Read, not restated, for the
+#: reason `stats_with_no_attribute` gives.
+SHAPE_PARAM_ROWS_CPP = (
+    REPO_ROOT / "game" / "Source" / "Cataclysm" / "AbilitySystem"
+    / "CataclysmShapeParamRows.cpp")
+_SHAPE_PARAM_STAT = re.compile(
+    r'\{TEXT\("(shape_\w+)"\),\s*TEXT\("(\w+)"\),\s*(?:nullptr|TEXT\("(\w+)"\))\}')
+_SHAPE_PARAM_ACTING = re.compile(
+    r'\{TEXT\("(\w+)"\),\s*TEXT\("(\w*)"\),\s*TEXT\("([\w, ]+)"\)\}')
+
+
+def _shape_param_source() -> str:
+    if not SHAPE_PARAM_ROWS_CPP.is_file():
+        raise DataError(f"{SHAPE_PARAM_ROWS_CPP} is missing, so the stats that "
+                        f"change a skill's shape parameters cannot be read.")
+    return SHAPE_PARAM_ROWS_CPP.read_text(encoding="utf-8", errors="replace")
+
+
+def shape_param_stats() -> dict[str, tuple[str, str | None]]:
+    """Each shape-parameter stat, to the key it changes and the word it gives
+    (None for a number or the `Returns` flag), READ FROM
+    `UCataclysmShapeParamRows::Stats()`. Raises rather than returning empty."""
+    source = _shape_param_source()
+    start = source.find("UCataclysmShapeParamRows::Stats()")
+    found = _SHAPE_PARAM_STAT.findall(source[start:]) if start >= 0 else []
+    if not found:
+        raise DataError(f"UCataclysmShapeParamRows::Stats() was not found in "
+                        f"{SHAPE_PARAM_ROWS_CPP.name} in its expected shape.")
+    return {stat: (key, word or None) for stat, key, word in found}
+
+
+def shape_param_acting_shapes() -> list[tuple[str, str, frozenset[str]]]:
+    """`(key, word or "", shapes)` for each entry of the C++ table
+    `ShapesThatActOn`, in its order. Raises rather than returning empty."""
+    source = _shape_param_source()
+    start = source.find("ShapesThatActOn[] = {")
+    end = source.find("};", start)
+    found = _SHAPE_PARAM_ACTING.findall(source[start:end]) if start >= 0 else []
+    if not found:
+        raise DataError(f"ShapesThatActOn was not found in "
+                        f"{SHAPE_PARAM_ROWS_CPP.name} in its expected shape.")
+    return [(key, word, frozenset(s.strip() for s in shapes.split(",")))
+            for key, word, shapes in found]
+
+
+def shape_acts_on(shape: str, key: str, word: str | None = None) -> bool:
+    """`UCataclysmShapeParamRows::ShapeActsOn`: a word's own entry decides alone
+    where one exists, and otherwise the key's."""
+    table = shape_param_acting_shapes()
+    for entry_key, entry_word, shapes in table:
+        if word and entry_key == key and entry_word == word:
+            return shape in shapes
+    for entry_key, entry_word, shapes in table:
+        if entry_key == key and not entry_word:
+            return shape in shapes
+    return False
+
+
+def _reaches(required: list[str], skill_tags: list[str]) -> bool:
+    """`ModifierApplies`: every required tag but `Scope.Global` is held, or a
+    child of it is."""
+    return all(any(tag == need or tag.startswith(need + ".")
+                   for tag in skill_tags)
+               for need in required if need != "Scope.Global")
+
+
+def refuse_a_shape_row_its_skills_ignore(tables: dict[str, list[dict]]) -> list[str]:
+    """A row naming a shape-parameter stat reaches a skill, and every skill it
+    reaches acts on what it changes. Issue #3098, Part 1.
+
+    WHAT IS REFUSED, each a row that would be written, imported and change
+    nothing, or change something no reader acts on:
+      - a row that reaches no named weapon skill;
+      - a row reaching a skill whose shape does not act on its key or word
+        (`ShapesThatActOn` in `CataclysmShapeParamRows.cpp`, the table the game
+        reads, so the two cannot disagree). The coordinating session's rule of
+        2026-12-05: a word-valued key may be set only to a value the skill's
+        shape already acts on;
+      - a word that, written into the skill's own row, the Weapon Skills checks
+        here would refuse (`parse_shape_params`): `Gore` with no
+        `OnDeathAilment`, `FervourSpent` with no `SpendsAllFervour`, and the rest
+        of what those checks hold.
+    """
+    stats = shape_param_stats()
+    skills = [row for row in tables.get("WeaponSkills") or []
+              if row.get("SkillName") and row.get("Shape")]
+    problems = []
+    for sheet in ("EnchantmentEffects", "PassiveEffects"):
+        for row in tables.get(sheet) or []:
+            stat = row.get("Stat")
+            if row.get("Action") or stat not in stats:
+                continue
+            key, word = stats[stat]
+            where = f"{sheet}/{row['Name']}"
+            required = [t.strip() for t in str(row.get("RequiredTags") or "").split(",")
+                        if t.strip()]
+            reached = [skill for skill in skills
+                       if _reaches(required, [t.strip() for t in skill["Tags"].split(",")])]
+            if not reached:
+                problems.append(f"{where}: {stat} reaches no named weapon skill "
+                                f"(RequiredTags {required})")
+                continue
+            for skill in reached:
+                shape = skill["Shape"]
+                if not shape_acts_on(shape, key, word):
+                    problems.append(
+                        f"{where}: {stat} reaches {skill['Name']}, a {shape}, "
+                        f"which does not act on {key}{'=' + word if word else ''}")
+                    continue
+                if word is None:
+                    continue
+                own = [piece for piece in (skill.get("ShapeParams") or "").split(";")
+                       if piece.strip() and piece.split("=", 1)[0].strip() != key]
+                try:
+                    parse_shape_params("; ".join(own + [f"{key}={word}"]), shape,
+                                       f"{where} on {skill['Name']}")
+                except DataError as error:
+                    problems.append(f"{where}: {stat} on {skill['Name']} would be "
+                                    f"refused in the skill's own row: {error}")
+    return problems
+
+
 def refuse_a_count_cap_on_a_summon(tables: dict[str, list[dict]]) -> list[str]:
     """A Summon row states no `MaxActive` unless it states an `Interval` too.
 
@@ -20189,6 +20312,7 @@ def main(argv: list[str] | None = None) -> int:
                 + validate_minion_references(tables)
                 + validate_risen_kinds(tables)
                 + refuse_a_count_cap_on_a_summon(tables)
+                + refuse_a_shape_row_its_skills_ignore(tables)
                 + validate_targeted_shapes_state_a_radius(tables)
                 + validate_hybrid_parts(tables)
                 + validate_affix_percent_agrees(tables)
