@@ -33,6 +33,7 @@
 #include "Player/CataclysmGameMode.h"
 #include "Player/CataclysmPlayerState.h"
 #include "Save/CataclysmSaveApply.h"
+#include "Save/CataclysmSaveGather.h"
 #include "Save/CataclysmSaveRecords.h"
 #include "Tests/CataclysmTestWorld.h"
 #include "Tests/CataclysmTestRun.h"
@@ -1191,6 +1192,147 @@ bool FCataclysmBossFloorPsykerTest::RunTest(const FString& Parameters)
 	Mode->DungeonCataclysm = ECataclysmType::War;
 	TestEqual(TEXT("CONTROL: sent by War, the saved Cataclysm Boss is put back as the Gatekeeper"),
 			  Mode->ClassToRestore(Record).Get(), ACataclysmGatekeeperCharacter::StaticClass());
+	return true;
+}
+
+/**
+ * AN EARLIER ARENA'S DEMONIC BOSS IS THE PSYKER TOO, at the Boss rung, and a load puts it back as the Psyker. Issue
+ * #3037, the merge of slice S3 with slice S4: the check that makes a placed Gatekeeper its Cataclysm's boss, and the
+ * check that brings it back as that class, read the arena's own rung (`CataclysmBossRungHere`), which is the Boss rung,
+ * 4, on every arena but the last. Read against the last arena's rung (`CataclysmBossRung`, 5), an earlier arena's
+ * Demonic boss would be placed, and put back, as a Gatekeeper.
+ *
+ * TWO ARENAS, DEMONIC THEN WAR. Floor 1's boss is the Psyker at rung 4. The save record is gathered from the world as a
+ * save gathers it (`FCataclysmSaveGather::FloorFrom`), the boss destroyed, and the record applied as a load applies it
+ * (`FCataclysmSaveApply::DungeonFloorInto`). NOTHING IS WRITTEN TO DISK. CONTROL: floor 2, War's arena, the last, holds
+ * War's Cataclysm Boss class at rung 5, which is not the Psyker. Prints "EARLIER ARENA".
+ */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmBossFloorEarlierArenaPsykerTest,
+	"Cataclysm.BossFloor.AnEarlierArenasDemonicBossIsThePsykerAtTheBossRungAndALoadPutsItBackAsThePsyker",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmBossFloorEarlierArenaPsykerTest::RunTest(const FString& Parameters)
+{
+	// THE BUILT LIST THIS FILE WAS WRITTEN AGAINST, Demonic, Death and War. See `FCataclysmBuiltCataclysmsForTests`.
+	const FCataclysmBuiltCataclysmsForTests WarAsWhenWritten(
+		{ECataclysmType::Demonic, ECataclysmType::Death, ECataclysmType::War});
+	using namespace CataclysmBossFloorTest;
+
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a test world was created"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+
+	const FBossFloorPlayer Player(World);
+	const FBossFloorScene Scene = MakeBossFloorScene(World);
+	ACataclysmDungeonGameMode* Mode = Scene.Mode;
+	if (!TestNotNull(TEXT("the dungeon game mode spawned"), Mode)
+		|| !TestTrue(TEXT("a possessed player"), Player.IsUsable()))
+	{
+		return false;
+	}
+
+	// THE ARENAS GIVEN BEFORE ENTERING, as the rung test above gives them.
+	const TArray<ECataclysmType> Arenas = {ECataclysmType::Demonic, ECataclysmType::War};
+	int32 Chosen = INDEX_NONE;
+	for (int32 Index = 0; Index < Scene.Run->Dungeons.Num() && Chosen == INDEX_NONE; ++Index)
+	{
+		if (Scene.Run->Dungeons[Index].SubType != ECataclysmDungeonSubType::CowLevel)
+		{
+			Chosen = Index;
+		}
+	}
+	if (!TestTrue(TEXT("set-up: the run has a dungeon to walk"), Chosen != INDEX_NONE))
+	{
+		return false;
+	}
+	Scene.Run->Dungeons[Chosen].Arenas = Arenas;
+	const int32 DungeonId = EnterBossFloorDungeon(*this, Mode, Scene.Run, 40, ECataclysmDungeonType::Cataclysm,
+												  ECataclysmDungeonSubType::None);
+	if (DungeonId == INDEX_NONE || !TestEqual(TEXT("set-up: the dungeon entered is the one given arenas"),
+											   Scene.Run->Dungeons[Chosen].DungeonId, DungeonId)
+		|| !TestEqual(TEXT("set-up: it is walked as its 2 arenas"), Mode->ChooseTotalFloors(), 2)
+		|| !TestEqual(TEXT("set-up: floor 1 is the floor stood on"), Mode->FloorNumber, 1)
+		|| !TestFalse(TEXT("set-up: and it is not the last"), Mode->IsOnTheLastFloor()))
+	{
+		return false;
+	}
+
+	// FLOOR 1, THE DEMONIC ARENA.
+	ACataclysmEnemyCharacter* First = Mode->CataclysmBossNow();
+	if (!TestNotNull(TEXT("set-up: floor 1's Cataclysm Boss stands"), First))
+	{
+		return false;
+	}
+	TestEqual(TEXT("floor 1's boss belongs to the Demonic Cataclysm"),
+			  static_cast<int32>(Mode->CataclysmTheBossBelongsTo()), static_cast<int32>(ECataclysmType::Demonic));
+	TestEqual(TEXT("floor 1's boss stands at the Boss rung, 4"), First->RarityStep,
+			  ACataclysmEnemyCharacter::FirstBossRarityStep);
+	TestTrue(TEXT("**floor 1's boss, on an earlier arena, is the Psyker**"), First->IsA<ACataclysmPsykerCharacter>());
+	const FString FirstClass = First->GetClass()->GetName();
+	const int32 FirstRung = First->RarityStep;
+
+	// SAVED AS A SAVE GATHERS IT, AND PUT BACK AS A LOAD PUTS IT BACK.
+	const FCataclysmSavedFloor Saved = FCataclysmSaveGather::FloorFrom(*World, FName(TEXT("BossFloorTest")),
+																		/*Floor=*/1, FGuid::NewGuid());
+	const FCataclysmSavedCreature* Record = Saved.Creatures.FindByPredicate([](const FCataclysmSavedCreature& Creature)
+	{
+		return Creature.RarityStep == ACataclysmEnemyCharacter::FirstBossRarityStep;
+	});
+	if (!TestEqual(TEXT("set-up: the save holds one creature, the boss"), Saved.Creatures.Num(), 1)
+		|| !TestNotNull(TEXT("set-up: and its record is at the Boss rung"), Record))
+	{
+		return false;
+	}
+	TestEqual(TEXT("its record names the Gatekeeper's row, which the Psyker reads"), Record->ArchetypeRow,
+			  GetDefault<ACataclysmGatekeeperCharacter>()->ArchetypeRow);
+	TestEqual(TEXT("**the dungeon would put the saved earlier-arena boss back as the Psyker**"),
+			  Mode->ClassToRestore(*Record).Get(), ACataclysmPsykerCharacter::StaticClass());
+
+	First->Destroy();
+	const FCataclysmFloorRestored Restored = FCataclysmSaveApply::DungeonFloorInto(*Mode, Saved);
+	TestEqual(TEXT("set-up: one creature was put back"), Restored.Creatures, 1);
+	ACataclysmEnemyCharacter* Back = Restored.Spawned.IsEmpty() ? nullptr : Restored.Spawned[0].Key;
+	if (!TestNotNull(TEXT("set-up: and it is there"), Back))
+	{
+		return false;
+	}
+	TestTrue(TEXT("**the loaded earlier-arena boss is the Psyker, not a Gatekeeper**"),
+			 Back->IsA<ACataclysmPsykerCharacter>());
+	TestEqual(TEXT("and it is back at the Boss rung"), Back->RarityStep, ACataclysmEnemyCharacter::FirstBossRarityStep);
+	TestTrue(TEXT("and the floor records it as its Cataclysm Boss again"), Mode->CataclysmBossNow() == Back);
+
+	// DOWN TO FLOOR 2, THE LAST, WAR'S ARENA: THE CONTROL.
+	ReadyTheBossToDie(Back);
+	UCataclysmSkillEffects::ApplyHit(Player.Character, Back, 100000.0f);
+	if (!TestTrue(TEXT("set-up: floor 1's boss was killed"), UCataclysmSkillEffects::IsDead(Back)))
+	{
+		return false;
+	}
+	Mode->HandleStairsTaken();
+	if (!TestEqual(TEXT("set-up: its stairs went down to floor 2"), Mode->FloorNumber, 2)
+		|| !TestTrue(TEXT("set-up: which is the last"), Mode->IsOnTheLastFloor()))
+	{
+		return false;
+	}
+	const ACataclysmEnemyCharacter* Last = Mode->CataclysmBossNow();
+	if (!TestNotNull(TEXT("set-up: floor 2's Cataclysm Boss stands"), Last))
+	{
+		return false;
+	}
+	TestEqual(TEXT("CONTROL: floor 2's boss belongs to War"), static_cast<int32>(Mode->CataclysmTheBossBelongsTo()),
+			  static_cast<int32>(ECataclysmType::War));
+	TestEqual(TEXT("CONTROL: floor 2's boss stands at the Cataclysm Boss rung, 5"), Last->RarityStep,
+			  ACataclysmDungeonGameMode::CataclysmBossRung);
+	TestTrue(TEXT("CONTROL: floor 2's boss is War's Cataclysm Boss class"),
+			 Last->GetClass() == ACataclysmDungeonGameMode::CataclysmBossClassFor(ECataclysmType::War).Get());
+	TestFalse(TEXT("CONTROL: and is not the Psyker"), Last->IsA<ACataclysmPsykerCharacter>());
+
+	AddInfo(FString::Printf(TEXT("EARLIER ARENA: floor 1 %s at rung %d, put back as %s at rung %d; floor 2 %s at rung %d"),
+							*FirstClass, FirstRung, *Back->GetClass()->GetName(), Back->RarityStep,
+							*Last->GetClass()->GetName(), Last->RarityStep));
 	return true;
 }
 
