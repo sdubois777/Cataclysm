@@ -123,6 +123,8 @@ far along the floor than the ring shows: the ring errs on the side of warning to
 
 **7. The combat overlay counts Infernal Brand: "Infernal Brand n/5", beside Withering's count**, read from
 `UCataclysmStacks::Held` as Withering's is, and the effects list shows the same text in place of the tag's bare name.
+So the list puts it first, with the debuffs it lists by their own text, ahead of those it lists by name in order of
+name; `Cataclysm.PlayerEffects.PastEightTheRestAreCountedAsMore` expects that order.
 In both fights the brand did 97% or more of the damage and the player could not see the count. The owner wrote of
 the first "Not entirely sure why".
 
