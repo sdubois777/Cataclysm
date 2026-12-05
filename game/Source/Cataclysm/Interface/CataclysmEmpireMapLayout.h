@@ -687,6 +687,45 @@ public:
 	static FString CataclysmDungeonBrief(const UCataclysmEmpireRun* Run);
 
 	/**
+	 * One arena of the Cataclysm boss dungeon in the brief: its boss, its Cataclysm and what it has taken from the
+	 * ordinary dungeons defeated. "Arena 1, Gatekeeper (Death): health +15% from 7 Elite dungeons; 1 more creature per
+	 * call from 5 Horde dungeons." Issue #3037, slice S7; `CataclysmDungeonBrief` puts one for each arena after the arena
+	 * count, in the order they are fought, so the player sees before entering what each boss has taken. Empty for an
+	 * index that is not one of the boss dungeon's arenas, and while none stands.
+	 *
+	 * THE FIGURES ARE THE FIGHT'S. What an arena holds is `UCataclysmEmpireRun::ContributionsToTheArenaOf`, and each
+	 * sub-type's figure is `FCataclysmArenaBossStrength::For` run on that sub-type's count alone, the arithmetic
+	 * `ACataclysmDungeonGameMode::GiveTheArenaBossItsContributions` applies; THE BOSS is the class
+	 * `ACataclysmDungeonGameMode::CataclysmBossClassFor` names, read from its default object, and whether it calls is
+	 * `FCataclysmArenaBossStrength::Calls` of that object's attacks.
+	 *
+	 * THE COORDINATING SESSION'S RULINGS OF 2026-12-05 (`docs/DECISIONS.md`): a percentage is the compounded one, rounded
+	 * to a whole percent (R2); a share is shown to one decimal when it is not whole (R3); a statistic two sub-types
+	 * raise gets "in all" after them (R4); Horde or Volatile short of 4 says what 4 would give, and Horde to a boss that
+	 * calls nothing is health (R5); contributions with no sub-type are "dungeons whose kind was not recorded" (R7); the
+	 * Gatekeeper is named by its row (R8); ability levels are not shown, being unbuilt (R9); an arena that holds nothing
+	 * "has taken nothing" (R10).
+	 *
+	 * AND THE LAST ARENA'S SENTENCE ENDS WITH WHAT ITS HOARD WILL HOLD, `HoardSentence` (R6). Its Cow Level contributions
+	 * are named there, as the item quantity they add; in an earlier arena they are "no strength". A last arena that holds
+	 * only Cow Level "has taken no strength".
+	 */
+	static FString ArenaBossLine(const UCataclysmEmpireRun* Run, int32 ArenaIndex);
+
+	/**
+	 * What the last arena's boss will drop, as the sentence that ends that arena's line: "Its hoard: 9 Masterful items,
+	 * up to 3 of them upgrades over what you wear when it drops." Issue #3037, slice S7, ruling R6 of 2026-12-05.
+	 *
+	 * THE FIGURES ARE THE FIGHT'S HOARD (slice S6): the items are `FCataclysmHoard::ItemsAt` of the tier and the arena's
+	 * contributions, all of `UCataclysmDropRoll::HighestDroppableRarity`; the upgrades are `FCataclysmHoard::UpgradesAt`,
+	 * no more than the items, as `ACataclysmDungeonGameMode` asks for them. THE UPGRADES ARE A MAXIMUM, "up to", because
+	 * `FCataclysmHoard::UpgradePlanFor` gives fewer when fewer worn slots can be beaten, and that is decided against
+	 * what the player wears when the boss dies. Cow Level contributions add ", with +10% hoard items each from N Cow
+	 * Level dungeons".
+	 */
+	static FString HoardSentence(int32 DifficultyTier, const struct FCataclysmArenaContributions& Held);
+
+	/**
 	 * The opening of the Cataclysm boss dungeon, as the empire screen's latest event: "Day 214: the Cataclysm boss
 	 * dungeon opened." The day is `UCataclysmEmpireRun::CataclysmDungeonOpenedDay`. It stays this run's opening after
 	 * the dungeon has been cleared, as a hit's line stays after its dungeon has left.

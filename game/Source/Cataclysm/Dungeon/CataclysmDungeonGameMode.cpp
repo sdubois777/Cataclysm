@@ -6092,11 +6092,8 @@ void ACataclysmDungeonGameMode::GiveTheArenaBossItsContributions(ACataclysmEnemy
 		UCataclysmEmpireRun::ContributionsToTheArenaOf(Arena, Dungeon->Arenas, Run->CataclysmContributions);
 
 	// A BOSS THAT CALLS is one with a Summon among its attacks, whatever its class: the Gatekeeper's Call the Damned.
-	bool bCalls = false;
-	for (const FCataclysmEnemyAbility& Ability : Boss->EnemyAbilities())
-	{
-		bCalls |= Ability.Shape == ECataclysmSkillShape::Summon;
-	}
+	// Asked through `FCataclysmArenaBossStrength::Calls`, as the empire map asks it, since slice S7.
+	const bool bCalls = FCataclysmArenaBossStrength::Calls(Boss->EnemyAbilities());
 	const FCataclysmArenaBossStrength Strength = FCataclysmArenaBossStrength::For(Held, bCalls);
 
 	Boss->ContributedAttackSpeedMultiplier = Strength.AttackSpeedMultiplier;

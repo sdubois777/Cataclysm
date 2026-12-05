@@ -7596,8 +7596,12 @@ form it takes:
 - **Every 5 contributions to one boss, of any sub-type, raise it one ability level, up to 4.** Each level
   strengthens one of that boss's attacks, chosen when its attacks are designed.
 - **Every contribution also adds +2% item quantity to its boss's drops.**
-- **The empire map's marker for the Cataclysm dungeon lists each arena's boss and what it has taken**, for example
-  "health +14% from 7 Elite dungeons".
+- **The empire map's marker for the Cataclysm dungeon lists each arena's boss and what it has taken**, in the
+  brief shown when the marker is pressed, for example "health +15% from 7 Elite dungeons". **The growth compounds**,
+  as the fight applies it: 7 Elite contributions are 1.02 to the 7th power, 1.149, shown rounded as +15% and not as
+  7 × 2% = +14%. Built in slice S7 of issue [#3037](https://github.com/sdubois777/Cataclysm/issues/3037)
+  (2026-12-05); how the brief words each sub-type is in `docs/DECISIONS.md`, and
+  `tools/tests/test_the_boss_marker_example_compounds.py` holds this example to the growth.
 - The +2%, the 5 and the 4 are proposals for tuning after play.
 
 ### **The Last Stand as arenas**

@@ -65,4 +65,12 @@ struct CATACLYSM_API FCataclysmArenaBossStrength
 
 	/** `Count` rounded down to a whole number of `Per`, with `WholeNumberTolerance`. */
 	static int32 WholeStepsOf(float Count, int32 Per);
+
+	/**
+	 * Whether a boss with these attacks CALLS: has a Summon among them, whatever its class (the Gatekeeper's Call the
+	 * Damned). What `bTheBossCalls` asks. Issue #3037, slice S7: ONE ANSWER for the fight, which asks it of the boss it
+	 * placed (`ACataclysmDungeonGameMode::GiveTheArenaBossItsContributions`), and for the empire map, which asks it of the
+	 * boss class's default object before the arena exists (`UCataclysmEmpireMapLayout::ArenaBossLine`).
+	 */
+	static bool Calls(const TArray<struct FCataclysmEnemyAbility>& Abilities);
 };
