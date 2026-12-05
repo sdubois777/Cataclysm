@@ -535,6 +535,13 @@ bool FCataclysmPullTowardAimTakesTheShareTest::RunTest(const FString&)
 	FPullCreature Cursed(World, Start, ECataclysmTeam::Monsters);
 	ATargetPoint* Aim = PullAimAt(World, FVector(6.0f * PullMetre, 5.0f * PullMetre, 0.0f));
 	UCataclysmDebuffSkill* Curse = GrantBuiltCurse(Caster.AbilitySystem, Caster.Actor);
+	// THIS TEST MEANS TWO CASTS INSIDE THE DISPLACEMENT SHARE WINDOW, so the curse has no cooldown: without this it
+	// takes the Support slot's cooldown from the skill slot table, and the second cast, in the same frame, is refused
+	// by `Cooldown.Support` before it is paid for (found 2026-12-05).
+	if (Curse)
+	{
+		Curse->CooldownOverride = 0.0f;
+	}
 	GrantPullTowardAim(Caster.Actor, 2.0f);
 	if (!TestNotNull(TEXT("set-up: a point to aim at"), Aim)
 		|| !TestNotNull(TEXT("set-up: the curse is granted"), Curse)
