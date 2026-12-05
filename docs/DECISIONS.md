@@ -2,6 +2,92 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-04 — The last arena's boss drops the hoard; its guaranteed upgrades are planned by gear term, and the design's re-roll rule and quantity arithmetic are corrected
+
+**Affects:** `game/Source/Cataclysm/Items/CataclysmHoard.h` and `game/Source/Cataclysm/Items/CataclysmHoard.cpp` (new:
+`FCataclysmHoard`); `game/Source/Cataclysm/Items/CataclysmDroppedItem.h` and
+`game/Source/Cataclysm/Items/CataclysmDroppedItem.cpp` (`UCataclysmDropSpawner::SpawnTheHoardFor`,
+`ACataclysmDroppedItem::bAHoardItem`); `game/Source/Cataclysm/Items/CataclysmDropRoll.h` and
+`game/Source/Cataclysm/Items/CataclysmDropRoll.cpp` (a weapon-type filter on `RollBase` and `RollItem`);
+`game/Source/Cataclysm/Dungeon/CataclysmDungeonGameMode.h` and `game/Source/Cataclysm/Dungeon/CataclysmDungeonGameMode.cpp`
+(`NoteDeathForTheCataclysmBoss`); `game/Source/Cataclysm/Tests/CataclysmHoardTests.cpp`;
+`tools/tests/test_the_hoard_matches_the_loot_script.py`; `docs/Cataclysm_GDD_v2.md`;
+`docs/Proposal_Cataclysm_Boss_Room.md`; this file. Issue [#3037](https://github.com/sdubois777/Cataclysm/issues/3037),
+slice S6.
+
+**What the design already fixed** (`docs/Cataclysm_GDD_v2.md`, "What the bosses drop in place of the floors"): the last
+arena's boss drops, beside its ordinary drops and its next-tier piece, a hoard of 8, 8, 8, 3, 1, 2, 2, 2 items of the
+tier's best droppable rarity at tiers 1 to 8, of which 3, 3, 2, 1, 1, 1, 1, 1 are guaranteed upgrades, and 1,685
+crafting materials. `sim/analyse_boss_room_loot.py` computes the counts and the materials, and
+`tools/tests/test_the_hoard_matches_the_loot_script.py` holds the game's literals to it.
+
+**Seven rulings by the coordinating session on 2026-12-04**, on this session's plan, each a judgement the owner may
+change:
+
+1. **R1, the item count.** Each contribution the last arena holds adds 2% to the hoard's item count, and each Cow Level
+   contribution a further 10%. The percentages are ADDED, not compounded, and the count is rounded down once after
+   adding; shares are fractional, as in slice S4. The cap of 8 holds the base count only, and the extra items are
+   ordinary hoard items, not upgrades. **The proposal's sentence "50 contributions add one item to an eight-item hoard"
+   was wrong arithmetic**: 2% of 8 items is 0.16 items, so 50 contributions add 8 items, not 1 (8 x 2 = 16).
+2. **R2, what "beats" means.** A guaranteed upgrade beats the worn piece when its gear term -- the Power Score's rarity
+   (1 Everyday to 8 Cataclysmic) times one plus the upgrade level -- is STRICTLY higher. It drops at the lowest upgrade
+   level, from its rarity's gate up to +10, that does so. The weakest slot by that term goes first and each slot is
+   taken once; an empty slot is the weakest; gems are not compared, because a new piece's sockets are empty and gems
+   move between pieces. Where no slot can be beaten, the piece is an ordinary hoard item.
+3. **R3, a weapon slot.** A weapon slot's upgrade is of the worn weapon's own type, so it is something the player
+   fights with; an empty weapon slot's is any weapon. `RollBase` and `RollItem` take an optional weapon type for it,
+   whose default, empty, keeps every base in the slot and draws exactly what it drew before
+   (`Cataclysm.Hoard.AWeaponTypeFilterRollsTheWornTypeAndNoFilterRollsAsBefore` compares 200 seeds with the earlier
+   draw).
+4. **R4, the materials.** The floors' own mix: each creature rarity's share of the 1,685 (Common 343, Elite 363,
+   Legendary 544, Herald 435, the script's figures split by largest remainder) is rolled at that rarity's own magic
+   find and the difficulty tier's cap. Each kind lies in one stack rather than one drop per material.
+5. **R5, what reaches the hoard.** Nothing else: no loot quantity, no player magic find, no city reward and no Power
+   Score gap, as none reaches the next-tier piece (#2853) or a placed Boss's guaranteed items (#3047). The rarity is
+   exactly the tier's best droppable.
+6. **R6, which boss.** The last arena's boss only, with its own arena's contributions. An earlier arena's boss drops no
+   hoard, and its ordinary drops are as they were.
+7. **R7, the design's re-roll rule.** The design said a guaranteed upgrade is for "a slot whose worn piece is of a lower
+   rarity", or else "rolled until it beats that piece's Power Score (at most ten rolls, then the best of them)". **That
+   cannot work, and R2 replaces it.** What a piece rolled does not enter its Power Score (`FCataclysmScoredGear`:
+   rarity and upgrade level only), and every drop arrives at its rarity's gate, so every roll scores the same. And a
+   lower rarity does not guarantee a win: a worn Superb +10 has a gear term of 33, and a Masterful +0 only 4.
+
+**The genre's precedent for R2, and how far it was checked.** Destiny 2's "powerful" rewards are upgrades by
+construction: the D2 wiki's page "Powerful Gear (Tier 1)" (d2.destinygamewiki.com, a stub, fetched 2026-12-05) says
+such an item drops at "+3 Power Levels above their highest equipable Power Level", +4 and +5 at the higher tiers, and is
+guaranteed to raise Power until the cap. That is the shape adopted: the level is set from what the player has, rather
+than re-rolled until it wins. Two other Destiny guides found by search could not be read (HTTP 404 and 403). For R3,
+Wikipedia's article on Diablo III: Reaper of Souls (fetched 2026-12-05) says Loot 2.0 made drops carry properties
+usable by the character that found them. **The figure search summaries gave for Diablo III's Smart Loot, about 85% of
+drops for the player's class, is unverified**: the pages that would state it (diablowiki.net, icy-veins.com, the
+Diablo fandom wikis) refused the fetch, and it is not relied on. **Which parts are this game's own judgement** and are
+settled by no source: comparing by the gear term, weakest first, and an empty slot as the weakest.
+
+**The writing session's judgements, listed for the owner:**
+
+- **A weapon slot left empty because the other holds a two-handed weapon is not a candidate**, since nothing could be
+  worn there beside it. Without this, a player holding a Greatsword would have an upgrade for the empty second hand
+  planned before any other slot.
+- **A guaranteed upgrade keeps the residue it rolled, and the level it was given is where it arrived**
+  (`GearLevelAtDrop`), so a dismantle refunds nothing for the levels it was given.
+- **The materials include upgrade stones**, as the floors' do, within the tier's cap. This session's plan said "no
+  upgrade stones"; that was wrong for "the floors' mix", because a stone is a crafting material the material roll
+  gives.
+- **The hoard lies in one ring around where the boss fell**, items first and then stacks, as a kill's drops lie
+  (`ScatterOffset`).
+
+**The owner's save.** The coordinating session read a copy of it on 2026-12-04: `DifficultyTier` 1, `BasicDungeonsCleared`
+9, one arena, Demonic's. A load converts the 9 into contributions with no sub-type (slice S2), all held by that arena,
+so the hoard is 8 x 1.18 = 9.44, rounded down to **9 Masterful items, 3 of them guaranteed upgrades**, and 1,685
+materials.
+
+**Saving.** No field and no version. The hoard is dropped when the boss dies; a boss dead before a save has no record,
+so a load cannot drop it again, and the items on the floor are saved as any are. The `bAHoardItem` marker is not saved,
+as the next-tier piece's marker is not.
+
+---
+
 ## 2026-12-04 — Each arena's boss takes the ordinary dungeons defeated as its sub-types say, compounded, and five details the design leaves open are the coordinating session's judgements
 
 **Affects:** `game/Source/Cataclysm/Dungeon/CataclysmArenaBossStrength.h` and

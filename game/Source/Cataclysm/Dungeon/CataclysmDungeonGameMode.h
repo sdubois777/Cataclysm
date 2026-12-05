@@ -4197,8 +4197,16 @@ private:
 	/**
 	 * Any death of the Cataclysm Boss, whoever dealt it: the panel is told at once that the stairs are open. The seal
 	 * itself needs no notice -- `CataclysmBossNow` reads the creature -- so it opens without one.
+	 *
+	 * AND ON THE LAST ARENA, THE HOARD (issue #3037, slice S6): `FCataclysmHoard`'s items, raised by the contributions
+	 * that arena holds, with their guaranteed upgrades planned against what the player wears, and the floors' crafting
+	 * materials, dropped where the boss fell (`UCataclysmDropSpawner::SpawnTheHoardFor`). Once, and not for a creature
+	 * that pays nothing for its death. An earlier arena's boss drops no hoard.
 	 */
 	void NoteDeathForTheCataclysmBoss(const struct FCataclysmDeathNotice& Notice);
+
+	/** Mixed into the floor plan's seed for the stream the hoard is rolled on. Issue #3037, slice S6. */
+	static constexpr int32 HoardDropsSalt = 0x686F6172;
 
 	/**
 	 * A placed Boss died: its guaranteed items go on the floor where it fell
@@ -6600,6 +6608,10 @@ private:
 	 */
 	TWeakObjectPtr<ACataclysmEnemyCharacter> CataclysmBoss;
 	bool bCataclysmBossPlaced = false;
+
+	/** Whether this floor's Cataclysm Boss has dropped its hoard, so a second notice of its death drops none. Set false
+	 *  whenever a Cataclysm Boss is noted. Issue #3037, slice S6. */
+	bool bCataclysmHoardDropped = false;
 
 	/**
 	 * The floor's placed Boss, the Gatekeeper on a floor whose brief puts a boss at the exit, while it has not been paid

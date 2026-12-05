@@ -1336,7 +1336,8 @@ FString UCataclysmDropRoll::RollSlot(const UDataTable* BaseTable,
 }
 
 FName UCataclysmDropRoll::RollBase(const UDataTable* BaseTable,
-								   const FString& Slot, FRandomStream& Stream)
+								   const FString& Slot, FRandomStream& Stream,
+								   const FString& WeaponType)
 {
 	if (!BaseTable || Slot.IsEmpty())
 	{
@@ -1351,7 +1352,10 @@ FName UCataclysmDropRoll::RollBase(const UDataTable* BaseTable,
 	BaseTable->ForeachRow<FCataclysmItemBaseRow>(TEXT("RollBase"),
 		[&](const FName& Key, const FCataclysmItemBaseRow& Row)
 		{
-			if (Row.Slot.Equals(Slot, ESearchCase::IgnoreCase))
+			// AND OF THE WEAPON TYPE ASKED FOR, when one is (the hoard's upgrade for a weapon slot, issue #3037 S6). No
+			// draw is spent on the filter, so an empty one draws exactly what it drew before.
+			if (Row.Slot.Equals(Slot, ESearchCase::IgnoreCase)
+				&& (WeaponType.IsEmpty() || Row.WeaponType.Equals(WeaponType, ESearchCase::IgnoreCase)))
 			{
 				Bases.Add(Key);
 			}
@@ -2572,16 +2576,17 @@ bool UCataclysmDropRoll::RollItem(const UDataTable* BaseTable,
 								  ECataclysmRarity LowestRarity,
 								  ECataclysmRarity HighestRarity,
 								  int32 RarityTier,
-								  const TArray<FCataclysmWeaponCarrying>* HeldWeapons)
+								  const TArray<FCataclysmWeaponCarrying>* HeldWeapons,
+								  const FString& WeaponType)
 {
 	OutItem = FCataclysmItem();
 
-	const FName Base = RollBase(BaseTable, Slot, Stream);
+	const FName Base = RollBase(BaseTable, Slot, Stream, WeaponType);
 	if (Base.IsNone())
 	{
 		UE_LOG(LogCataclysm, Warning,
-			TEXT("No item base is in slot '%s', so nothing can drop for it."),
-			*Slot);
+			TEXT("No item base is in slot '%s'%s%s, so nothing can drop for it."),
+			*Slot, WeaponType.IsEmpty() ? TEXT("") : TEXT(" of weapon type "), *WeaponType);
 		return false;
 	}
 	const FCataclysmItemBaseRow* BaseRow =
