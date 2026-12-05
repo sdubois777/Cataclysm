@@ -445,13 +445,36 @@ int32 UCataclysmAilments::RollOnLandedBlow(const FGameplayEffectSpec& Spec,
 		return 0;
 	}
 
-	AActor* Applier = Spec.GetContext().GetInstigator();
+	// THE BLOW'S CHANCES, READ OFF ITS EFFECT into the map the shared roll takes. A magnitude the blow did not carry is
+	// left out, and the roll reads it as `NormalMagnitude`, as reading the effect with that default did.
+	TMap<FName, float> Chances;
+	for (const FCataclysmAilmentKind& Kind : EveryKind)
+	{
+		Chances.Add(FName(Kind.DataName), Spec.GetSetByCallerMagnitude(FName(Kind.DataName),
+			/*WarnIfNotFound=*/false, /*DefaultIfNotFound=*/0.0f));
+		if (Kind.MagnitudeStat)
+		{
+			Chances.Add(FName(MagnitudeDataNameFor(Kind)), Spec.GetSetByCallerMagnitude(
+				FName(MagnitudeDataNameFor(Kind)), /*WarnIfNotFound=*/false, /*DefaultIfNotFound=*/NormalMagnitude));
+		}
+	}
+	return RollChancesOn(Chances, Spec.GetContext().GetInstigator(), Defender, DealtToHealth, bIsBlunt, bCritical,
+						 Spec.GetContext().GetAbilityInstance_NotReplicated());
+}
+
+int32 UCataclysmAilments::RollChancesOn(const TMap<FName, float>& Chances, AActor* Applier, AActor* Defender,
+										float DealtToHealth, bool bIsBlunt, bool bCritical,
+										const UGameplayAbility* Skill)
+{
+	if (!IsValid(Defender))
+	{
+		return 0;
+	}
 
 	int32 Applied = 0;
 	for (const FCataclysmAilmentKind& Kind : EveryKind)
 	{
-		float Total = Spec.GetSetByCallerMagnitude(FName(Kind.DataName),
-			/*WarnIfNotFound=*/false, /*DefaultIfNotFound=*/0.0f);
+		float Total = Chances.FindRef(FName(Kind.DataName));
 
 		if (Kind.Shape == EShape::Stun)
 		{
@@ -502,11 +525,8 @@ int32 UCataclysmAilments::RollOnLandedBlow(const FGameplayEffectSpec& Spec,
 		// Issue #1767. `NormalMagnitude` when nothing stamped one, which is
 		// every ailment but Cripple and Weaken and every attacker with no
 		// investment -- so the arithmetic below is unchanged for them.
-		const float MagnitudePercent = Kind.MagnitudeStat
-			? Spec.GetSetByCallerMagnitude(FName(MagnitudeDataNameFor(Kind)),
-				/*WarnIfNotFound=*/false,
-				/*DefaultIfNotFound=*/NormalMagnitude)
-			: NormalMagnitude;
+		const float* Stamped = Kind.MagnitudeStat ? Chances.Find(FName(MagnitudeDataNameFor(Kind))) : nullptr;
+		const float MagnitudePercent = Stamped ? *Stamped : NormalMagnitude;
 
 		Application(Total, Chance, Magnitude, MagnitudePercent);
 
@@ -534,8 +554,7 @@ int32 UCataclysmAilments::RollOnLandedBlow(const FGameplayEffectSpec& Spec,
 		float& LentSlot = Lender ? Lender->AilmentIncreasePercentLentByCritical : Unlent;
 		TGuardValue<float> LendsIt(LentSlot, Lent);
 		if ((Chance >= ChanceCap || AilmentRoll() < Chance)
-			&& Apply(Applier, Defender, Kind, Magnitude,
-					 Spec.GetContext().GetAbilityInstance_NotReplicated()))
+			&& Apply(Applier, Defender, Kind, Magnitude, Skill))
 		{
 			++Applied;
 		}

@@ -1622,7 +1622,8 @@ public:
 	 * pull goes toward where the cast is made, so cast from its enemy it would haul that enemy to itself. The definition
 	 * carries the reason in full. No other row is changed.
 	 */
-	static bool RowTrapCastsFromItsEnemy(const FCataclysmWeaponSkill& Row);
+	static bool RowTrapCastsFromItsEnemy(const FCataclysmWeaponSkill& Row,
+										 const UCataclysmAbilitySystemComponent* Owner = nullptr);
 
 	/**
 	 * Every living trap and gadget `Player` commands, skill and War alike, each once: the machines the Saboteur's

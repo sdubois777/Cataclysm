@@ -6,6 +6,7 @@
 #include "AbilitySystem/CataclysmAbilitySystemComponent.h"
 #include "AbilitySystem/CataclysmAilments.h"
 #include "AbilitySystem/CataclysmCombatEvents.h"
+#include "AbilitySystem/CataclysmShapeParamRows.h"
 #include "AbilitySystem/CataclysmSkillEffects.h"
 #include "AbilitySystem/CataclysmSkillShape.h"
 #include "AbilitySystem/CataclysmSkillTemplate.h"
@@ -39,15 +40,22 @@ const UCataclysmSkillTemplate* UCataclysmWoundBurst::WoundThatBursts(const AActo
 
 		const FGameplayEffectContextHandle& Context = Active->Spec.GetContext();
 		const UCataclysmSkillTemplate* Skill = Cast<const UCataclysmSkillTemplate>(Context.GetAbilityInstance_NotReplicated());
-		if (!Skill || !Skill->Params.OnDeath.Equals(TEXT("Burst"), ESearchCase::IgnoreCase)
-			|| Skill->Params.BurstPercentOfMaximumHealth <= 0.0f || Skill->Params.OnDeathRangeCm <= 0.0f)
+		if (!Skill)
+		{
+			continue;
+		}
+		// THE SKILL AS ITS OWNER'S ROWS LEAVE IT AT THIS DEATH (issue #3098): the wound outlives the use that laid it, so a
+		// row gained or lost since is what decides. `OnDeath` is a list, so a Burst sits beside any other word.
+		const FCataclysmSkillShapeParams Rows = Skill->CurrentParams();
+		if (!UCataclysmShapeParamRows::ListHolds(Rows.OnDeath, TEXT("Burst"))
+			|| Rows.BurstPercentOfMaximumHealth <= 0.0f || Rows.OnDeathRangeCm <= 0.0f)
 		{
 			continue;
 		}
 
 		// THE AILMENT THE ROW NAMES, AND THIS EFFECT GRANTING IT: the wound. Another effect the same skill laid -- a
 		// curse beside the bleed -- is not the wound and does not burst.
-		const FCataclysmAilmentKind* Kind = UCataclysmAilments::KindNamedInASkillRow(Skill->Params.Ailment);
+		const FCataclysmAilmentKind* Kind = UCataclysmAilments::KindNamedInASkillRow(Rows.Ailment);
 		const FGameplayTag Wound = Kind
 			? FGameplayTag::RequestGameplayTag(FName(Kind->TagName), /*ErrorIfNotFound=*/false)
 			: FGameplayTag();
@@ -87,6 +95,8 @@ int32 UCataclysmWoundBurst::BurstFromDying(AActor* Dying)
 		// The ordinary case: every death but one carrying a wound that bursts.
 		return 0;
 	}
+	// THE SAME ROWS `WoundThatBursts` DECIDED WITH, asked again at the same death (issue #3098).
+	const FCataclysmSkillShapeParams Rows = Skill->CurrentParams();
 
 	// THE CASTER, AND THE DYING CREATURE ITS ENEMY: asked of the teams, as a kill's Fervour asks
 	// (`UCataclysmKillFervour::PayForTheKillingBlow`), since a creature being marked dead is no target to
@@ -100,7 +110,7 @@ int32 UCataclysmWoundBurst::BurstFromDying(AActor* Dying)
 	// ITS OWN MAXIMUM, READ NOW, while it still has an ability system to read: "10% of its maximum health".
 	const UAbilitySystemComponent* Its = UCataclysmTargeting::AbilitySystemOf(Dying);
 	const float Maximum = Its ? Its->GetNumericAttribute(UCataclysmVitalAttributeSet::GetMaxHealthAttribute()) : 0.0f;
-	const float Damage = Maximum * Skill->Params.BurstPercentOfMaximumHealth / 100.0f;
+	const float Damage = Maximum * Rows.BurstPercentOfMaximumHealth / 100.0f;
 	if (Damage <= 0.0f)
 	{
 		return 0;
@@ -109,7 +119,7 @@ int32 UCataclysmWoundBurst::BurstFromDying(AActor* Dying)
 	// EVERY ENEMY OF THE CASTER'S WITHIN THE ROW'S OWN REACH OF WHERE IT FELL, the creature itself excluded by name, as
 	// the curse spread excludes it: it is not dead yet to the search.
 	TArray<AActor*> Caught = UCataclysmTargeting::FindEnemiesInSphere(
-		Dying->GetWorld(), Caster, Dying->GetActorLocation(), Skill->Params.OnDeathRangeCm);
+		Dying->GetWorld(), Caster, Dying->GetActorLocation(), Rows.OnDeathRangeCm);
 	Caught.Remove(Dying);
 
 	// THE CONSEQUENCE OF A DEATH, AS THE OVERKILL EXPLOSION IS (`UCataclysmSkillEffects::ExplodeForOverkill`): area damage,
@@ -141,8 +151,8 @@ int32 UCataclysmWoundBurst::BurstFromDying(AActor* Dying)
 	UE_LOG(LogCataclysm, Display,
 		TEXT("%s died while %s's wound still ran on it and burst for %.0f, %.1f%% of its %.0f maximum health, striking "
 			 "%d within %.1f m."),
-		*GetNameSafe(Dying), *Skill->SkillName, Damage, Skill->Params.BurstPercentOfMaximumHealth, Maximum, Struck,
-		Skill->Params.OnDeathRangeCm / 100.0f);
+		*GetNameSafe(Dying), *Skill->SkillName, Damage, Rows.BurstPercentOfMaximumHealth, Maximum, Struck,
+		Rows.OnDeathRangeCm / 100.0f);
 	return Struck;
 }
 
@@ -163,17 +173,19 @@ int32 UCataclysmWoundBurst::GoreFromDying(AActor* Dying)
 		return 0;
 	}
 	const UCataclysmSkillTemplate* Skill = Cast<const UCataclysmSkillTemplate>(Blow.Skill.Get());
-	if (!Skill || !Skill->Params.OnDeath.Equals(TEXT("Gore"), ESearchCase::IgnoreCase)
-		|| Skill->Params.OnDeathRangeCm <= 0.0f)
+	// AS ITS OWNER'S ROWS LEAVE IT AT THIS DEATH (issue #3098), which may be after the blow's use ended.
+	const FCataclysmSkillShapeParams Rows = Skill ? Skill->CurrentParams() : FCataclysmSkillShapeParams();
+	if (!Skill || !UCataclysmShapeParamRows::ListHolds(Rows.OnDeath, TEXT("Gore"))
+		|| Rows.OnDeathRangeCm <= 0.0f)
 	{
 		// The ordinary case: every death but one a stating skill's blow dealt.
 		return 0;
 	}
-	const FCataclysmAilmentKind* Kind = UCataclysmAilments::KindNamedInASkillRow(Skill->Params.OnDeathAilment);
+	const FCataclysmAilmentKind* Kind = UCataclysmAilments::KindNamedInASkillRow(Rows.OnDeathAilment);
 	if (!Kind)
 	{
 		UE_LOG(LogCataclysm, Warning, TEXT("'%s' states OnDeath=Gore and OnDeathAilment=%s, which names no ailment, so "
-										   "its gore lays nothing."), *Skill->SkillName, *Skill->Params.OnDeathAilment);
+										   "its gore lays nothing."), *Skill->SkillName, *Rows.OnDeathAilment);
 		return 0;
 	}
 
@@ -188,13 +200,13 @@ int32 UCataclysmWoundBurst::GoreFromDying(AActor* Dying)
 	// EVERY ENEMY OF THE CASTER'S WITHIN THE ROW'S OWN REACH OF WHERE IT FELL, THE DYING CREATURE EXCLUDED BY NAME: it is
 	// not dead yet to the search. "All enemies within 5 meters" are those around it, not it.
 	TArray<AActor*> Caught = UCataclysmTargeting::FindEnemiesInSphere(
-		Dying->GetWorld(), Caster, Dying->GetActorLocation(), Skill->Params.OnDeathRangeCm);
+		Dying->GetWorld(), Caster, Dying->GetActorLocation(), Rows.OnDeathRangeCm);
 	Caught.Remove(Dying);
 
 	// AT THE ROW'S MAGNITUDE, the ailment's normal damage where it states none, IN THE CASTER'S NAME AND THE SKILL'S, so
 	// every tick names Skull Splitter. No damage of the explosion's own: the sentence gives it only the bleed.
 	const float Magnitude =
-		Skill->Params.OnDeathAilmentMagnitude > 0.0f ? Skill->Params.OnDeathAilmentMagnitude : 1.0f;
+		Rows.OnDeathAilmentMagnitude > 0.0f ? Rows.OnDeathAilmentMagnitude : 1.0f;
 	int32 Laid = 0;
 	for (AActor* Near : Caught)
 	{
@@ -210,7 +222,7 @@ int32 UCataclysmWoundBurst::GoreFromDying(AActor* Dying)
 
 	UE_LOG(LogCataclysm, Display,
 		TEXT("%s's blow killed %s, which exploded in gore: %s at %.1f times laid on %d within %.1f m."),
-		*Skill->SkillName, *GetNameSafe(Dying), *Skill->Params.OnDeathAilment, Magnitude, Laid,
-		Skill->Params.OnDeathRangeCm / 100.0f);
+		*Skill->SkillName, *GetNameSafe(Dying), *Rows.OnDeathAilment, Magnitude, Laid,
+		Rows.OnDeathRangeCm / 100.0f);
 	return Laid;
 }

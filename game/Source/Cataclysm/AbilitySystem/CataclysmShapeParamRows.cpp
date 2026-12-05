@@ -3,6 +3,7 @@
 #include "AbilitySystem/CataclysmShapeParamRows.h"
 
 #include "AbilitySystem/CataclysmAbilitySystemComponent.h"
+#include "AbilitySystem/CataclysmTargeting.h"
 #include "Cataclysm.h"
 #include "GameplayTagContainer.h"
 
@@ -262,6 +263,16 @@ bool UCataclysmShapeParamRows::ListHolds(const FString& List, const TCHAR* Word)
 		}
 	}
 	return false;
+}
+
+float UCataclysmShapeParamRows::SummonDurationFor(float Stated, const FGameplayTagContainer& RowTags, const AActor* Owner)
+{
+	// ONLY THE DURATION IS ASKED, so only it is stated: every other key of a blank struct is nought or empty, and a row
+	// changes none of those (a number only where the skill states one above nought, a word only beside what it needs).
+	FCataclysmSkillShapeParams Row;
+	Row.Duration = Stated;
+	return ParamsFor(Row, ECataclysmSkillShape::Summon, RowTags,
+					 Cast<const UCataclysmAbilitySystemComponent>(UCataclysmTargeting::AbilitySystemOf(Owner))).Duration;
 }
 
 FCataclysmSkillShapeParams UCataclysmShapeParamRows::ParamsFor(const FCataclysmSkillShapeParams& Stamped,

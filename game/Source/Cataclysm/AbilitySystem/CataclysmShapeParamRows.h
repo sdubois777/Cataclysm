@@ -7,6 +7,7 @@
 #include "Kismet/BlueprintFunctionLibrary.h"
 #include "CataclysmShapeParamRows.generated.h"
 
+class AActor;
 class UCataclysmAbilitySystemComponent;
 struct FGameplayTagContainer;
 
@@ -63,6 +64,12 @@ public:
 	static FCataclysmSkillShapeParams ParamsFor(const FCataclysmSkillShapeParams& Stamped, ECataclysmSkillShape Shape,
 												const FGameplayTagContainer& SkillTags,
 												const UCataclysmAbilitySystemComponent* Owner);
+
+	/**
+	 * A Summon row's stated `Duration` as `Owner`'s rows change it, for a minion made from a row rather than from a
+	 * granted skill: Shallow Graves' husk, a rising curse's risen, a risen imp. Asked when the minion is made.
+	 */
+	static float SummonDurationFor(float Stated, const FGameplayTagContainer& RowTags, const AActor* Owner);
 
 	/** Every stat this reads, in the order `StatsWithNoAttribute` lists them. */
 	static const TArray<FCataclysmShapeParamStat>& Stats();

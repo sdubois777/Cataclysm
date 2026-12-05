@@ -1660,6 +1660,9 @@ private:
 	 */
 	int32 ScalingCount() const;
 
+	/** What one source counts, for `ScalingCount`, which sums it over every source listed. Issue #3098. */
+	int32 ScalingCountOf(const FString& Source) const;
+
 	/**
 	 * Follow the Fervour held while a buff scaling by it runs: bind `FervourChanged` to the pool's change. Issue #2885,
 	 * N7. `StopWatchingTheFervourHeld` unbinds it, from `EndAbility`, however the buff ends.

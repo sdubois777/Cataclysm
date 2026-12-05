@@ -2,6 +2,7 @@
 
 #include "AbilitySystem/CataclysmGroundZone.h"
 #include "AbilitySystem/CataclysmAilments.h"
+#include "AbilitySystem/CataclysmDamageCalculation.h"
 #include "AbilitySystem/CataclysmDebuffs.h"
 #include "AbilitySystem/CataclysmGroundEffect.h"
 #include "AbilitySystem/CataclysmSkillEffects.h"
@@ -482,6 +483,8 @@ void ACataclysmGroundZone::Sweep()
 		{
 			Delivery.SkillTagsWithNoSkill = &SkillTagsItWasLeftWith;
 		}
+		// WHAT THE SWEEP DID TO THIS TARGET, for the skill's chances rolled below. Nothing when it dealt no damage.
+		FCataclysmDamageResult Resolved;
 		// ONLY IF THERE IS DAMAGE TO DEAL. A patch that only curses reaches here
 		// now, and a hit of zero is still a hit: it would announce itself, count
 		// towards anything that reacts to being struck, and read in a combat log
@@ -499,7 +502,7 @@ void ACataclysmGroundZone::Sweep()
 				* (1.0f + FMath::Max(0.0f, MorePerEnemyInsidePercent) * Inside.Num() / 100.0f)
 				* (Cast<ACataclysmEnemyCharacter>(Target) ? LevelFactorOnCreatures : 1.0f);
 			UCataclysmSkillEffects::ApplyDirectDamage(Source, Target,
-													  ThisSweep, Delivery);
+													  ThisSweep, Delivery, &Resolved);
 		}
 
 		// WHAT THE ZONE LAYS FROM HERE ON IS SAID TO BE A ZONE'S. Ruled 2026-10-13: a zone's debuff counts as its
@@ -540,6 +543,17 @@ void ACataclysmGroundZone::Sweep()
 		if (bEffects && bStaggersThoseEntering && !InsideLastSweep.Contains(Target))
 		{
 			UCataclysmSkillEffects::ApplyStagger(Source, Target);
+		}
+
+		// AND THE CHANCES OF THE SKILL THAT LEFT IT, rolled on an enemy this sweep damaged, as a blow rolls the chances it
+		// carries: only when the sweep dealt something, its shield's part counted, and a bleed only when it reached
+		// health (`RollChancesOn`). Issue #3098, Part 4(a). NOT ON ITS OWNER, whom a row's sweep may also reach: these
+		// are the owner's ailments, laid on their enemies.
+		if (bEffects && !ChancesItCarries.IsEmpty() && Target != Source
+			&& UCataclysmAilments::BlowCanCarryAnAilment(Target, Resolved.Landed()))
+		{
+			UCataclysmAilments::RollChancesOn(ChancesItCarries, Source, Target, Resolved.DealtToHealth,
+											  /*bIsBlunt=*/false, Resolved.bWasCritical, SkillThatLeftIt.Get());
 		}
 
 		// AND THE AILMENT OF THE ZONE'S OWN DAMAGE TYPE, at that ailment's ordinary figures. Ruled 2026-10-06.

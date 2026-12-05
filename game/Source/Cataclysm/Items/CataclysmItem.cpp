@@ -1548,6 +1548,12 @@ int32 UCataclysmItemModifiers::AccumulateEnchantmentsInto(
 					Action.bSlowForSeconds = Effect->Action.Equals(
 						UCataclysmAbilitySystemComponent::SlowForSecondsAction,
 						ESearchCase::IgnoreCase);
+					// AND WHETHER IT ROLLS THE EVENT SKILL'S AILMENT CHANCES WITH NO BLOW. Issue #3098, Part 4(b). The
+					// value is the chance added to the Ailment cell's ailment (`Action.Ailment`, read above), and the
+					// Event Value the radius in metres.
+					Action.bRollSkillAilments = Effect->Action.Equals(
+						UCataclysmAbilitySystemComponent::RollSkillAilmentsAction,
+						ESearchCase::IgnoreCase);
 					if (Action.bSlowForSeconds)
 					{
 						Action.StackSeconds = UCataclysmItemModifiers::RolledStackSeconds(*Effect, Roll);

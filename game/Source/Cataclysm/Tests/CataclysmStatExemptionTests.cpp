@@ -37,6 +37,7 @@
 #include "AbilitySystem/CataclysmSiphon.h"
 #include "AbilitySystem/CataclysmShoulderThrough.h"
 #include "AbilitySystem/CataclysmLeech.h"
+#include "AbilitySystem/CataclysmShapeParamRows.h"
 #include "AbilitySystem/CataclysmSkillEffects.h"
 #include "AbilitySystem/CataclysmStacks.h"
 // For Stigmata's self-burn, the Masochist tree rework of 2026-11-24.
@@ -17135,9 +17136,105 @@ namespace CataclysmStatExemptionTest
 	void ProbeTrapReuseFervourCost(FAutomationTestBase& Test) { ProbeReinforcedHousingCost(Test, /*bTheCut=*/false); }
 	void ProbeTrapReuseFervourCostLess(FAutomationTestBase& Test) { ProbeReinforcedHousingCost(Test, /*bTheCut=*/true); }
 
+	/**
+	 * A shape-parameter stat, issue #3098: with it granted, `UCataclysmShapeParamRows::ParamsFor` changes the parameters
+	 * of a skill whose shape acts on its key and that states what the word needs, and without it leaves them as stamped.
+	 * The first shape in the enum's order that acts on the key is the one asked, so each stat is probed on a skill that
+	 * reads it. The skill states the key's figure at 5 (a number changes only a figure above nought) and the stat is a
+	 * flat 3, so a number reads 8 and a word is added or set.
+	 */
+	void ProbeShapeParamStat(FAutomationTestBase& Test, const FString& Stat, const FString& Key, const FString& Word)
+	{
+		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+		if (!Test.TestNotNull(TEXT("a world"), World))
+		{
+			return;
+		}
+		ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+		FScopedFighter Fighter(World, /*AttackDamage=*/0.0f);
+
+		const ECataclysmSkillShape Shapes[] = {
+			ECataclysmSkillShape::Strike, ECataclysmSkillShape::Projectile, ECataclysmSkillShape::SelfBuff,
+			ECataclysmSkillShape::Movement, ECataclysmSkillShape::Summon, ECataclysmSkillShape::Deployable,
+			ECataclysmSkillShape::Aura, ECataclysmSkillShape::Debuff};
+		ECataclysmSkillShape Shape = ECataclysmSkillShape::None;
+		for (const ECataclysmSkillShape Each : Shapes)
+		{
+			if (UCataclysmShapeParamRows::ShapeActsOn(Each, Key, Word))
+			{
+				Shape = Each;
+				break;
+			}
+		}
+		if (!Test.TestTrue(FString::Printf(TEXT("%s: some shape acts on %s %s"), *Stat, *Key, *Word),
+						   Shape != ECataclysmSkillShape::None))
+		{
+			return;
+		}
+
+		// THE SKILL STATES THE KEY'S FIGURE, AND WHAT ITS WORD NEEDS.
+		FString Cell = TEXT("Radius=2");
+		if (Word.IsEmpty() && Key != TEXT("Returns"))
+		{
+			Cell += FString::Printf(TEXT("; %s=5"), *Key);
+		}
+		if (Key == TEXT("Count"))
+		{
+			Cell += TEXT("; Interval=1");
+		}
+		if (Key == TEXT("Mode"))
+		{
+			Cell += Word == TEXT("Leap") ? TEXT("; Mode=Charge") : TEXT("; Mode=Leap");
+		}
+		if (Word == TEXT("Rise"))
+		{
+			Cell += TEXT("; RisesAs=Husk");
+		}
+		if (Word == TEXT("Burst"))
+		{
+			Cell += TEXT("; BurstPercentOfMaximumHealth=10; OnDeathRange=3");
+		}
+		if (Word == TEXT("Gore"))
+		{
+			Cell += TEXT("; OnDeathAilment=Bleed; OnDeathRange=3");
+		}
+		if (Word == TEXT("FervourSpent"))
+		{
+			Cell += TEXT("; SpendsAllFervour=1");
+		}
+		FString Error;
+		const FCataclysmSkillShapeParams Stamped = UCataclysmSkillShapes::ParseParams(Cell, &Error);
+		Test.TestTrue(FString::Printf(TEXT("%s: the stamped row '%s' parses (%s)"), *Stat, *Cell, *Error),
+					  Error.IsEmpty());
+		const FGameplayTagContainer Tags = UCataclysmSkillShapes::TagsFromCell(TEXT("Type.Melee"));
+
+		const auto Changed = [&]()
+		{
+			const FCataclysmSkillShapeParams Now =
+				UCataclysmShapeParamRows::ParamsFor(Stamped, Shape, Tags, Fighter.AbilitySystem);
+			return !FCataclysmSkillShapeParams::StaticStruct()->CompareScriptStruct(&Now, &Stamped, PPF_None);
+		};
+		Test.TestFalse(FString::Printf(TEXT("%s: without the stat the parameters are as stamped"), *Stat), Changed());
+
+		FCataclysmStatModifier Flat;
+		Flat.Bucket = ECataclysmStatBucket::Flat;
+		Flat.Source = ECataclysmModifierSource::PassiveKeystone;
+		Flat.Value = 3.0f;
+		TMap<FName, FCataclysmStatInputs> Inputs;
+		FCataclysmStatInputs& Line = Inputs.FindOrAdd(FName(*Stat));
+		Line.Base = 0.0f;
+		Line.Modifiers = {Flat};
+		Fighter.AbilitySystem->SetStatInputs(MoveTemp(Inputs));
+		Test.TestTrue(FString::Printf(TEXT("%s changes a skill's %s, so UCataclysmShapeParamRows::ParamsFor really "
+										   "reads it"), *Stat, *Key),
+					  Changed());
+	}
+
 	const TMap<FString, FProbe>& Probes()
 	{
-		static const TMap<FString, FProbe> Made = {
+		static const TMap<FString, FProbe> Made = []
+		{
+			TMap<FString, FProbe> Listed = {
 			{TEXT("minion_attack_speed"), &ProbeAttackSpeed},
 			{TEXT("minion_damage"),       &ProbeDamage},
 			{TEXT("minion_health"),       &ProbeHealth},
@@ -17607,7 +17704,17 @@ namespace CataclysmStatExemptionTest
 			{TEXT("lone_revenant_held"), [](FAutomationTestBase& Test) { ProbeNecromancerArmy(Test, 11); }},
 			{TEXT("minion_reserve"), [](FAutomationTestBase& Test) { ProbeNecromancerArmy(Test, 12); }},
 			{TEXT("permanent_minion_raises_a_second_chance"), [](FAutomationTestBase& Test) { ProbeNecromancerArmy(Test, 13); }},
-		};
+			};
+			// THE SHAPE-PARAMETER STATS, issue #3098: one probe each, built from the list `ParamsFor` reads.
+			for (const FCataclysmShapeParamStat& Entry : UCataclysmShapeParamRows::Stats())
+			{
+				const FString Stat = Entry.Stat;
+				const FString Key = Entry.Key;
+				const FString Word = Entry.Word ? Entry.Word : TEXT("");
+				Listed.Add(Stat, [Stat, Key, Word](FAutomationTestBase& Test) { ProbeShapeParamStat(Test, Stat, Key, Word); });
+			}
+			return Listed;
+		}();
 		return Made;
 	}
 }

@@ -120,9 +120,35 @@ public:
 	/** The designed description, for the skill bar's pop-up. Issue #1193. */
 	virtual FString DisplayedDescription() const override { return SkillDescription; }
 
-	/** This skill's numbers, parsed from its Shape Params cell. */
+	/**
+	 * This skill's numbers, parsed from its Shape Params cell, and DURING A USE as the player's rows change them.
+	 *
+	 * REBUILT AT THE START OF EVERY USE by `PreActivate`, from what was stamped and the shape-parameter rows the player
+	 * holds then (`UCataclysmShapeParamRows::ParamsFor`, issue #3098). So everything a use reads from here sees the
+	 * rows. A reader deciding something OUTSIDE a use asks `CurrentParams` instead, since this holds the last use's.
+	 */
 	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Skill")
 	FCataclysmSkillShapeParams Params;
+
+	/**
+	 * This skill's parameters as the player's rows change them NOW, for a reader that decides outside a use: whether
+	 * the skill may start, a re-summon, a burst on a death, a shot landing after its use ended. Issue #3098.
+	 * `ActorInfo` is the owner to ask; null asks this instance's own. Stores nothing.
+	 */
+	FCataclysmSkillShapeParams CurrentParams(const FGameplayAbilityActorInfo* ActorInfo = nullptr) const;
+
+	/**
+	 * The parameters as stamped, before any row. `Params` itself when something other than `PreActivate` wrote it
+	 * last: a fresh stamp, or a test setting it by hand. A copy that applies the rows later (a trap's row) holds this,
+	 * so the rows are not applied twice.
+	 */
+	FCataclysmSkillShapeParams StampedParamsOf() const;
+
+	/**
+	 * `Params` during a use, and `CurrentParams` outside one: for code that runs both inside a use and after it ended,
+	 * such as a shot's contact. Issue #3098.
+	 */
+	FCataclysmSkillShapeParams ParamsNow() const { return IsActive() ? Params : CurrentParams(); }
 
 	/**
 	 * This skill's own tags, from its Tags cell.
@@ -860,6 +886,18 @@ public:
 							bool bWasCancelled) override;
 
 	/**
+	 * Rebuilds `Params` from the stamp and the player's shape-parameter rows, before the use begins. Issue #3098.
+	 *
+	 * HERE AND NOT IN `ActivateAbility`, because the engine calls this on every path into a use, the subclasses'
+	 * own `ActivateAbility` overrides included, and before any of them reads `Params`.
+	 */
+	virtual void PreActivate(const FGameplayAbilitySpecHandle Handle,
+							 const FGameplayAbilityActorInfo* ActorInfo,
+							 const FGameplayAbilityActivationInfo ActivationInfo,
+							 FOnGameplayAbilityEnded::FDelegate* OnGameplayAbilityEndedDelegate,
+							 const FGameplayEventData* TriggerEventData = nullptr) override;
+
+	/**
 	 * Refuses the skill when a condition its `Requires` names does not hold.
 	 *
 	 * HERE AND NOT IN `ActivateAbility`, so a refused skill costs nothing. The
@@ -1570,6 +1608,9 @@ protected:
 	 * because the two are read at completely different moments -- one gates a
 	 * cast and one rides a blow -- and a shared helper would be a parameter
 	 * saying which column, which is longer than the four lines it saves.
+	 *
+	 * READ FROM `ParamsNow` since issue #3098, so a shot landing after its use ended lays what the player's rows give
+	 * the skill at that moment.
 	 */
 	bool ForcedMovementNames(const TCHAR* Verb) const;
 
@@ -1910,6 +1951,13 @@ protected:
 	float ScalingUnits(int32 ConsumedCount, bool bThisTargetConsumed) const;
 
 	/**
+	 * The units one source counts, for `ScalingUnits`, which sums them over every source the skill's `ScalingSource`
+	 * lists. A LIST since issue #3098: the coordinating session's provisional judgement of 2026-12-05, "units add
+	 * before the one per-unit figure", so a row adding `Kill` to a skill scaling by `Bleeding` counts both.
+	 */
+	float UnitsFromOneSource(const FString& Source, int32 ConsumedCount, bool bThisTargetConsumed) const;
+
+	/**
 	 * This skill's damage percent after its own scaling and its own ceiling.
 	 *
 	 * WHAT THESE PARAMETERS MOVE IS THE SKILL'S OWN PERCENT, not the character's
@@ -2224,4 +2272,16 @@ protected:
 	 * because those strike immediately and never arm a timer at all.
 	 */
 	FTimerHandle SwingTimer;
+
+private:
+	/**
+	 * The parameters as stamped, and what `PreActivate` last wrote into `Params`. Issue #3098.
+	 *
+	 * `Params` IS STILL WHAT A STAMP OR A TEST WRITES, so neither has to know about the rows. `PreActivate` tells a
+	 * fresh write from its own last rebuild by comparing `Params` with `LastRebuiltParams`: equal means nothing wrote
+	 * since, and the stamp is `StampedParams`; different means something did, and `Params` is the new stamp.
+	 */
+	FCataclysmSkillShapeParams StampedParams;
+	FCataclysmSkillShapeParams LastRebuiltParams;
+	bool bParamsRebuilt = false;
 };

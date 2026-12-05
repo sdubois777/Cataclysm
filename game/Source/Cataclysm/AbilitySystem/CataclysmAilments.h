@@ -279,6 +279,25 @@ public:
 								  float DealtToHealth, float Landed, bool bIsBlunt, bool bCritical = false);
 
 	/**
+	 * Roll a set of chances, as `ChancesFor` returns them, on `Defender`, and apply what the rolls give. The core of
+	 * `RollOnLandedBlow`, shared since issue #3098 Part 4 with the two rolls that have no blow's effect to read: a
+	 * ground zone's sweep (the chances asked when the zone was left) and the pool action `roll_skill_ailments`.
+	 *
+	 * IT ASKS NOTHING OF THE BLOW. The caller decides whether one is needed: `RollOnLandedBlow` asks
+	 * `BlowCanCarryAnAilment` first. A BLEED still asks `BlowCanCarryABleed` here, with `DealtToHealth`, so a caller
+	 * with no blow passes a negative figure and a bleed lands only on a target with no energy shield left.
+	 *
+	 * @param Chances        each kind's chance under its `DataName`, and a magnitude under `<DataName>.Magnitude`
+	 * @param Applier        whose ailments these are
+	 * @param DealtToHealth  what reached health, or negative for no blow
+	 * @param bIsBlunt       whether a blunt weapon's own stun chance is added
+	 * @param Skill          the skill each ailment names, so its ticks name it
+	 * @return how many ailments were applied
+	 */
+	static int32 RollChancesOn(const TMap<FName, float>& Chances, AActor* Applier, AActor* Defender,
+							   float DealtToHealth, bool bIsBlunt, bool bCritical, const UGameplayAbility* Skill);
+
+	/**
 	 * Whether a blow that landed this much on this defender may leave an ailment that is not the skill's own on it:
 	 * the defender is still alive, and the blow dealt more than nought.
 	 *

@@ -1,6 +1,7 @@
 // Copyright Stephen Dubois. All Rights Reserved.
 
 #include "AbilitySystem/CataclysmSkillTemplates.h"
+#include "AbilitySystem/CataclysmShapeParamRows.h"
 // For Blood Frenzy's count of bleeding enemies, by the tag the Bleed row grants (W10, issue #2972).
 #include "AbilitySystem/CataclysmAilments.h"
 #include "AbilitySystem/CataclysmDetonation.h"
@@ -1538,8 +1539,7 @@ void UCataclysmProjectileSkill::LetItGlance(ACataclysmProjectile* Shot)
 		return;
 	}
 
-	const bool bScalesOnBounce = Params.ScalingSource.Equals(
-		TEXT("Bounce"), ESearchCase::IgnoreCase);
+	const bool bScalesOnBounce = UCataclysmShapeParamRows::ListHolds(Params.ScalingSource, TEXT("Bounce"));
 	const float PerGlance = bScalesOnBounce
 		? GetDamagePercent() * Params.IncreasedDamagePer / 100.0f
 		: 0.0f;
@@ -2016,7 +2016,8 @@ void UCataclysmProjectileSkill::OnProjectileFinished(
 		// pinned. The Spear's Skewer: "the whole line is held together for 4 seconds. Killing any one of them frees the
 		// rest." Since 2026-11-17 (issue #2580) a shot with a speed pins what it lands on, one contact at a time, so the
 		// line is known only when it finishes.
-		if (Params.OnDeath.Equals(TEXT("Release"), ESearchCase::IgnoreCase))
+		// AS THE PLAYER'S ROWS GIVE IT WHEN THE SHOT FINISHES (issue #3098), which may be after its use ended.
+		if (UCataclysmShapeParamRows::ListHolds(ParamsNow().OnDeath, TEXT("Release")))
 		{
 			TArray<AActor*> Line;
 			for (const TWeakObjectPtr<AActor>& One : Projectile->PinnedAlongItsFlight)
@@ -2457,7 +2458,7 @@ bool UCataclysmProjectileSkill::CanBeInterruptedByAHit() const
 int32 UCataclysmProjectileSkill::BuryInStruck(const TArray<AActor*>& Struck)
 {
 	if (Struck.IsEmpty() || Params.OnDeathRangeCm <= 0.0f
-		|| !Params.OnDeath.Equals(TEXT("Leap"), ESearchCase::IgnoreCase))
+		|| !UCataclysmShapeParamRows::ListHolds(Params.OnDeath, TEXT("Leap")))
 	{
 		return 0;
 	}
@@ -2892,7 +2893,7 @@ void UCataclysmSelfBuffSkill::ActivateAbility(
 	// N7, slice DS3: the Sword's Cold Blood, "your hits deal 1% more damage for every 4 Fervour you hold". "Hold" is
 	// now, so the bonus granted above is put back each time the pool crosses a whole point, unlike Burning Wrath's
 	// count, which its sentence fixes at the cast ("currently burning").
-	if (Params.ScalingSource.Equals(TEXT("Fervour"), ESearchCase::IgnoreCase))
+	if (UCataclysmShapeParamRows::ListHolds(Params.ScalingSource, TEXT("Fervour")))
 	{
 		WatchTheFervourHeld();
 	}
@@ -2965,8 +2966,7 @@ void UCataclysmSelfBuffSkill::ActivateAbility(
 		// FIRST FIRING A SECOND IN, because no time has passed at the moment
 		// the buff goes up and the row pays for seconds held rather than for
 		// casting it.
-		if (Params.ScalingSource.Equals(TEXT("Second"),
-										ESearchCase::IgnoreCase))
+		if (UCataclysmShapeParamRows::ListHolds(Params.ScalingSource, TEXT("Second")))
 		{
 			World->GetTimerManager().SetTimer(
 				SecondTimer, this, &UCataclysmSelfBuffSkill::SecondPassed,
@@ -3124,21 +3124,32 @@ void UCataclysmSelfBuffSkill::GrantIncrease()
 
 int32 UCataclysmSelfBuffSkill::ScalingCount() const
 {
-	if (Params.ScalingSource.Equals(TEXT("Burning"), ESearchCase::IgnoreCase))
+	// EVERY SOURCE LISTED, their counts added (issue #3098), as `UCataclysmSkillTemplate::ScalingUnits` adds units.
+	int32 Count = 0;
+	for (const FString& Source : UCataclysmShapeParamRows::ListWords(Params.ScalingSource))
+	{
+		Count += ScalingCountOf(Source);
+	}
+	return Count;
+}
+
+int32 UCataclysmSelfBuffSkill::ScalingCountOf(const FString& Source) const
+{
+	if (Source.Equals(TEXT("Burning"), ESearchCase::IgnoreCase))
 	{
 		return BurningEnemiesAtCast;
 	}
 	// W10 (issue #2972): the bleeding enemies counted at the cast.
-	if (Params.ScalingSource.Equals(TEXT("Bleeding"), ESearchCase::IgnoreCase))
+	if (Source.Equals(TEXT("Bleeding"), ESearchCase::IgnoreCase))
 	{
 		return BleedingEnemiesAtCast;
 	}
-	if (Params.ScalingSource.Equals(TEXT("Kill"), ESearchCase::IgnoreCase))
+	if (Source.Equals(TEXT("Kill"), ESearchCase::IgnoreCase))
 	{
 		return KillsCounted;
 	}
 
-	if (Params.ScalingSource.Equals(TEXT("Pinned"), ESearchCase::IgnoreCase))
+	if (Source.Equals(TEXT("Pinned"), ESearchCase::IgnoreCase))
 	{
 		return PinnedEnemiesAtCast;
 	}
@@ -3149,7 +3160,7 @@ int32 UCataclysmSelfBuffSkill::ScalingCount() const
 	// player did, which is why it needs a timer of its own: `Burning` is read
 	// once at the cast, `Kill` and `Pinned` are told when they change, and
 	// nothing tells anybody that a second has gone by.
-	if (Params.ScalingSource.Equals(TEXT("Second"), ESearchCase::IgnoreCase))
+	if (Source.Equals(TEXT("Second"), ESearchCase::IgnoreCase))
 	{
 		return SecondsHeld;
 	}
@@ -3157,7 +3168,7 @@ int32 UCataclysmSelfBuffSkill::ScalingCount() const
 	// AND `Fervour` IS WHAT IS HELD NOW, IN WHOLE POINTS. Issue #2885, the Death draft's N7, slice DS3: the Sword's Cold
 	// Blood, `MoreDamagePer=0.25; ScalingSource=Fervour`, so 100 held is 25% more. Read afresh each time the bonus is
 	// put back, which `FervourChanged` does whenever the pool crosses a whole point.
-	if (Params.ScalingSource.Equals(TEXT("Fervour"), ESearchCase::IgnoreCase))
+	if (Source.Equals(TEXT("Fervour"), ESearchCase::IgnoreCase))
 	{
 		return FMath::FloorToInt(FervourHeldBy(Avatar()));
 	}
@@ -3267,7 +3278,7 @@ void UCataclysmSelfBuffSkill::NoteKill()
 		RefreshDurationForAKill();
 	}
 
-	if (!Params.ScalingSource.Equals(TEXT("Kill"), ESearchCase::IgnoreCase))
+	if (!UCataclysmShapeParamRows::ListHolds(Params.ScalingSource, TEXT("Kill")))
 	{
 		return;
 	}
@@ -3335,7 +3346,7 @@ void UCataclysmSelfBuffSkill::RepeatTick()
 	// that gets relit cannot disagree; a second parameter meaning the same thing
 	// could.
 	const bool bOnlyPinned =
-		Params.ScalingSource.Equals(TEXT("Pinned"), ESearchCase::IgnoreCase);
+		UCataclysmShapeParamRows::ListHolds(Params.ScalingSource, TEXT("Pinned"));
 
 	// AROUND WHERE THE USE WAS CAST, the caster's own place unless a free start was given another: a support skill
 	// gadget's, ruled 2026-10-16 (S13), so Coil of Embers and Held Fast pulse around the gadget.
@@ -6392,7 +6403,10 @@ ACataclysmMinion* UCataclysmSummonSkill::ResummonNow(AActor* Commander,
 ACataclysmMinion* UCataclysmSummonSkill::SummonReplacementAt(const FVector& Location)
 {
 	AActor* Self = Avatar();
-	if (!Self || Params.bPossess)
+	// THE SKILL AS THE PLAYER'S ROWS LEAVE IT NOW (issue #3098): a replacement is made outside any use, often by a
+	// summon skill that was never pressed this life, so `Params` may hold no rebuild or an old one.
+	const FCataclysmSkillShapeParams Now = CurrentParams();
+	if (!Self || Now.bPossess)
 	{
 		return nullptr;
 	}
@@ -6401,30 +6415,30 @@ ACataclysmMinion* UCataclysmSummonSkill::SummonReplacementAt(const FVector& Loca
 	// cost" is the cast, and the row's reserve is held while the minion is out.
 	// The lost one has already left the total, so this normally fits; when the
 	// maximum fell meanwhile, nothing is summoned.
-	const float Reserve = FervourReserveFor(Self, Params, SkillTags, this);
+	const float Reserve = FervourReserveFor(Self, Now, SkillTags, this);
 	if (!UCataclysmCommand::HasRoomToReserve(Self, Reserve))
 	{
 		return nullptr;
 	}
 
-	const float Lifetime = Params.Duration > 0.0f ? Params.Duration : 20.0f;
+	const float Lifetime = Now.Duration > 0.0f ? Now.Duration : 20.0f;
 	const FString SummonedType =
-		Params.Minions.IsEmpty() ? FString() : Params.Minions[0].Type;
+		Now.Minions.IsEmpty() ? FString() : Now.Minions[0].Type;
 
 	ACataclysmMinion* Minion = ACataclysmMinion::Spawn(
-		Self, Location, Lifetime, Params.bBurns, SummonedType);
+		Self, Location, Lifetime, Now.bBurns, SummonedType);
 	if (Minion)
 	{
-		Minion->RecordExplosionRadius(Params.RadiusCm);
+		Minion->RecordExplosionRadius(Now.RadiusCm);
 		Minion->SummonedBy = this;
 		RecordTheSkillOn(Minion);
 		Minions.Add(Minion);
 		UCataclysmCommand::HoldReserve(Self, Minion, Reserve, &SkillTags);
 
 		// AND A REPLACEMENT OF A TAUNTING KIND TAUNTS AS THE ONE IT REPLACES DID. Issue #2885, C3; see `SummonOne`.
-		if (Params.bTaunts)
+		if (Now.bTaunts)
 		{
-			Minion->BeginTaunting(Params.RadiusCm, ACataclysmMinion::RowTauntEverySeconds);
+			Minion->BeginTaunting(Now.RadiusCm, ACataclysmMinion::RowTauntEverySeconds);
 		}
 	}
 	return Minion;
@@ -7413,7 +7427,13 @@ bool UCataclysmAuraSkill::Reserves(const UAbilitySystemComponent* AbilitySystem)
 {
 	// A TOGGLE ONLY. A timed aura -- Living Pyre, an Ultimate of 6 seconds -- pays its slot's cost once and holds
 	// nothing, as it paid once and drained nothing before 2026-11-27; its slot reserves nought anyway.
-	return Params.Duration <= 0.0f && ManaReservationFor(AbilitySystem) > 0.0f;
+	//
+	// THE DURATION THE HOLDER'S ROWS GIVE IT NOW (issue #3098), not `Params`, because `CheckCost` and the skill bar ask
+	// this before a use rebuilds `Params`; all three callers get the one answer. A row only changes a duration the
+	// skill states above nought, so a toggle stays a toggle.
+	const FCataclysmSkillShapeParams Now = UCataclysmShapeParamRows::ParamsFor(
+		StampedParamsOf(), Shape(), SkillTags, Cast<const UCataclysmAbilitySystemComponent>(AbilitySystem));
+	return Now.Duration <= 0.0f && ManaReservationFor(AbilitySystem) > 0.0f;
 }
 
 float UCataclysmAuraSkill::ReservedNow() const
@@ -7536,7 +7556,7 @@ int32 UCataclysmAuraSkill::Pulse()
 	const float Units =
 		ScalingUnits(/*ConsumedCount=*/0, /*bThisTargetConsumed=*/false);
 	const bool bGrowsByHitsTaken =
-		Params.ScalingSource.Equals(TEXT("HitTaken"), ESearchCase::IgnoreCase);
+		UCataclysmShapeParamRows::ListHolds(Params.ScalingSource, TEXT("HitTaken"));
 	const float Percent = MoreEffective(
 		ScaledDamagePercent(bGrowsByHitsTaken ? MoreEffective(Units) : Units));
 	{
