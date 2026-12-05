@@ -26,8 +26,13 @@ from __future__ import annotations
 
 import pathlib
 import re
+import sys
 
 REPO_ROOT = pathlib.Path(__file__).resolve().parents[2]
+
+# Where beginning a run does its work since 2026-12-05, and the check that the public names only forward to it.
+sys.path.insert(0, str(REPO_ROOT / "tools" / "tests"))
+import the_doors_into_a_run  # noqa: E402
 SOURCE = REPO_ROOT / "game" / "Source"
 GAME_INSTANCE = SOURCE / "Cataclysm" / "Player" / "CataclysmGameInstance.cpp"
 SAVE_LOAD = SOURCE / "Cataclysm" / "Save" / "CataclysmSaveLoad.cpp"
@@ -51,20 +56,21 @@ def body_of(path: pathlib.Path, signature: str) -> str:
 
 
 def test_a_new_run_is_handed_the_tree_before_it_begins() -> None:
-    body = body_of(GAME_INSTANCE, "UCataclysmGameInstance::BeginACharactersEmpireRun(")
+    # BeginACharactersEmpireRun's work is in BeginACharactersEmpireRunFacing since 2026-12-05.
+    body = the_doors_into_a_run.game_instance_begin()
     handed = body.find("SetTreeBonuses(EmpireTreeBonusesFor(this))")
-    begun = body.find("BeginForCharacter(")
-    assert handed >= 0, "BeginACharactersEmpireRun does not hand the new run the tree"
-    assert begun >= 0, "BeginACharactersEmpireRun no longer calls BeginForCharacter"
-    assert handed < begun, ("BeginACharactersEmpireRun hands the tree over after BeginForCharacter, "
+    begun = body.find("BeginForCharacterFacing(")
+    assert handed >= 0, "BeginACharactersEmpireRunFacing does not hand the new run the tree"
+    assert begun >= 0, "BeginACharactersEmpireRunFacing no longer calls BeginForCharacterFacing"
+    assert handed < begun, ("BeginACharactersEmpireRunFacing hands the tree over after BeginForCharacterFacing, "
                             "so the cities are built before it and are not full at the raised maxima")
 
 
 def test_the_map_is_given_the_tree_before_it_is_built() -> None:
-    body = body_of(EMPIRE_RUN, "UCataclysmEmpireRun::BeginForCharacter(")
+    body = the_doors_into_a_run.empire_run_begin()  # BeginForCharacter's work, since 2026-12-05
     given = body.find("Map->TreeBonuses = TreeBonuses;")
     built = body.find("Map->Build();")
-    assert 0 <= given < built, "BeginForCharacter must give the map the tree before Map->Build()"
+    assert 0 <= given < built, "BeginForCharacterFacing must give the map the tree before Map->Build()"
 
 
 def test_a_loaded_run_is_handed_its_characters_tree() -> None:

@@ -21,8 +21,13 @@ from __future__ import annotations
 
 import pathlib
 import re
+import sys
 
 REPO_ROOT = pathlib.Path(__file__).resolve().parents[2]
+
+# Where beginning a run does its work since 2026-12-05, and the check that the public names only forward to it.
+sys.path.insert(0, str(REPO_ROOT / "tools" / "tests"))
+import the_doors_into_a_run  # noqa: E402
 SOURCE = REPO_ROOT / "game" / "Source"
 EMPIRE = SOURCE / "CataclysmEmpire" / "Empire"
 SAVE = SOURCE / "Cataclysm" / "Save"
@@ -99,7 +104,8 @@ def test_the_gates_are_the_runs_and_come_before_the_city() -> None:
     buy = body(run, "ECataclysmCityUpgradeResult UCataclysmEmpireRun::BuyCityUpgrade(")
     spent = buy.index("bCleanseBoughtThisRun = true;")
     assert spent < buy.index("Map->StartBuild(CityId, Bought);"), "the run is not spent before the build starts"
-    assert "bCleanseBoughtThisRun = false;" in body(run, "void UCataclysmEmpireRun::BeginForCharacter("), (
+    # BeginForCharacter's work is in BeginForCharacterFacing since 2026-12-05.
+    assert "bCleanseBoughtThisRun = false;" in flat(the_doors_into_a_run.empire_run_begin()), (
         "a new run does not give the cleanse back")
 
 

@@ -90,6 +90,15 @@ void UCataclysmEmpireRun::BeginForCharacter(int32 InSeed, int32 InCataclysmOrder
 											ECataclysmSurgeMode Mode, int32 LethalityRung,
 											int32 InDifficultyTier)
 {
+	// NO LIST NAMED, SO THE CHARACTER'S DRAW AT THE TIER. See `BeginForCharacterFacing`.
+	BeginForCharacterFacing(InSeed, InCataclysmOrderSeed, TArray<ECataclysmType>(), Mode, LethalityRung,
+							InDifficultyTier);
+}
+
+void UCataclysmEmpireRun::BeginForCharacterFacing(int32 InSeed, int32 InCataclysmOrderSeed,
+												  const TArray<ECataclysmType>& InFacing, ECataclysmSurgeMode Mode,
+												  int32 LethalityRung, int32 InDifficultyTier)
+{
 	Map = NewObject<UCataclysmEmpireMap>(this);
 
 	// THE TREE BEFORE THE CITIES, so they are built full at the maxima it raises (S1). See `TreeBonuses`.
@@ -221,7 +230,12 @@ void UCataclysmEmpireRun::BeginForCharacter(int32 InSeed, int32 InCataclysmOrder
 	// 2026-09-06, and "The same tier means the same Cataclysms, by name and not
 	// only by count" (`docs/Cataclysm_GDD_v2.md`, Ending a Run). Issues #1338,
 	// #1357 and #1324 slice 6a.
-	ActiveCataclysms = UCataclysmRoster::ActiveFor(InCataclysmOrderSeed, InDifficultyTier);
+	//
+	// OR THE LIST THE CALLER NAMES, for the run after a win or a loss, which keeps the Cataclysms the character already
+	// faced whatever the built list says by now. Ruled 2026-12-05; see `BeginForCharacterFacing`. Set here, before
+	// anything below reads it.
+	ActiveCataclysms = InFacing.IsEmpty() ? UCataclysmRoster::ActiveFor(InCataclysmOrderSeed, InDifficultyTier)
+										  : InFacing;
 
 	// AND THE FLOORS THE EMPIRE UPGRADE TREE ADDS TO EVERY DUNGEON MADE, which need the active types for Infinite
 	// Depths, so they are set here once those are known and before the opening surge makes a dungeon. Issue #2741 slice

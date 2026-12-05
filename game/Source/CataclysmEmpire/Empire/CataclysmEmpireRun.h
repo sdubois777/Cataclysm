@@ -1501,6 +1501,11 @@ public:
 	 * own seed is. Ruled by the coordinating session on 2026-11-02 from that
 	 * sentence.
 	 *
+	 * THAT HOLDS WHILE THE BUILT LIST DOES NOT CHANGE: `OrderFor` reads it each time
+	 * (`UCataclysmRoster::Built`). So the run after a win and the run after a loss
+	 * do not draw here: they keep the Cataclysms the character already faced, and
+	 * begin through `BeginForCharacterFacing`. Ruled 2026-12-05.
+	 *
 	 * THE TWO SEEDS ARE SEPARATE ON PURPOSE. `InSeed` is the run's chance -- its
 	 * waves, its depths, its cities lost -- and a replay is a new run, so it is
 	 * drawn afresh. `InCataclysmOrderSeed` is the character's and never changes:
@@ -1513,6 +1518,16 @@ public:
 						   ECataclysmSurgeMode Mode = ECataclysmSurgeMode::Static,
 						   int32 LethalityRung = 0,
 						   int32 InDifficultyTier = 1);
+
+	/**
+	 * As `BeginForCharacter`, facing `InFacing` in its order rather than the character's draw at the tier: the run
+	 * after a win (`UCataclysmRoster::ActiveAfterAWin`) and the run after a loss (the lost run's list), which keep the
+	 * Cataclysms the character already faced whatever the built list says by then. Ruled 2026-12-05. AN EMPTY
+	 * `InFacing` DRAWS as `BeginForCharacter` does, which is how `BeginForCharacter` calls it. Not a `UFUNCTION`:
+	 * `UCataclysmGameInstance` is its one caller outside this class.
+	 */
+	void BeginForCharacterFacing(int32 InSeed, int32 InCataclysmOrderSeed, const TArray<ECataclysmType>& InFacing,
+								 ECataclysmSurgeMode Mode, int32 LethalityRung, int32 InDifficultyTier);
 
 	/**
 	 * Fires the run's first surge on day 0, before any day has passed, and

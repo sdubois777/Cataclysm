@@ -66,4 +66,35 @@ namespace CataclysmTestRun
 		}
 		Run.ActiveCataclysms = Facing;
 	}
+
+	/** The built list after War came back on 2026-12-03: Demonic, Death and War. */
+	inline const TArray<ECataclysmType>& BuiltWithWar()
+	{
+		static const TArray<ECataclysmType> Built = {ECataclysmType::Demonic, ECataclysmType::Death, ECataclysmType::War};
+		return Built;
+	}
+
+	/**
+	 * THE OWNER'S CASE OF 2026-12-05: a character seed whose draw puts War first once War is built (`BuiltWithWar`),
+	 * and Demonic or Death first while it is not (`BuiltOn20261126`). A run begun before War came back faced the one;
+	 * today's draw names the other. The first such seed from 1, found at run time so no test writes a Cataclysm's name
+	 * for it; 0 when none below 1000 is. Used by `Cataclysm.WinningTheRun.` and `Cataclysm.LosingTheRun.`.
+	 */
+	inline int32 ASeedWhoseDrawPutWarInFront()
+	{
+		for (int32 Seed = 1; Seed < 1000; ++Seed)
+		{
+			ECataclysmType Then = ECataclysmType::None;
+			{
+				const FCataclysmBuiltCataclysmsForTests WithoutWar(BuiltOn20261126());
+				Then = UCataclysmRoster::OrderFor(Seed)[0];
+			}
+			const FCataclysmBuiltCataclysmsForTests WithWar(BuiltWithWar());
+			if (UCataclysmRoster::OrderFor(Seed)[0] == ECataclysmType::War && Then != ECataclysmType::War)
+			{
+				return Seed;
+			}
+		}
+		return 0;
+	}
 }
