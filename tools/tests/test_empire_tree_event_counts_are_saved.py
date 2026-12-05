@@ -33,8 +33,13 @@ from __future__ import annotations
 
 import pathlib
 import re
+import sys
 
 REPO_ROOT = pathlib.Path(__file__).resolve().parents[2]
+
+# Where beginning a run does its work since 2026-12-05, and the check that the public names only forward to it.
+sys.path.insert(0, str(REPO_ROOT / "tools" / "tests"))
+import the_doors_into_a_run  # noqa: E402
 SOURCE = REPO_ROOT / "game" / "Source"
 FIXTURES = REPO_ROOT / "game" / "Tests" / "SaveFixtures"
 SAVE = SOURCE / "Cataclysm" / "Save"
@@ -82,8 +87,7 @@ def run_migrations() -> str:
 def test_the_save_carries_the_counts_and_begin_starts_them_again() -> None:
     gather = code(SAVE / "CataclysmSaveGather.cpp")
     apply = code(SAVE / "CataclysmSaveApply.cpp")
-    begin = body(code(EMPIRE / "CataclysmEmpireRun.cpp"), "void UCataclysmEmpireRun::BeginForCharacter(",
-                 "CataclysmEmpireRun.cpp")
+    begin = the_doors_into_a_run.empire_run_begin()  # BeginForCharacter's work, since 2026-12-05
     for name, default in COUNTS.items():
         assert re.search(rf"Record\.{name}\s*=\s*Run\.{name}\s*;", gather), f"the save does not gather {name}"
         assert re.search(rf"Run\.{name}\s*=\s*Record\.{name}\s*;", apply), f"the save does not apply {name}"

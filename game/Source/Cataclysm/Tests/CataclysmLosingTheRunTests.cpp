@@ -845,4 +845,148 @@ bool FCataclysmLosingTheRunLineTest::RunTest(const FString& Parameters)
 	return true;
 }
 
+// ---------------------------------------------------------------------------
+// The run after a loss faces the lost run's Cataclysms, whatever the built list says by then. 2026-12-05.
+// ---------------------------------------------------------------------------
+
+namespace CataclysmLosingTheRunTest
+{
+	/**
+	 * A tier 2 run begun while `BeginWith` is the built list, lost in its first arena while `LoseWith` is. Answers the
+	 * lost run's list in `Faced`, the next run's in `Next`, and today's draw at tier 2, under `LoseWith`, in `Today`.
+	 */
+	bool BeginAndLose(FAutomationTestBase& Test, FLossScene& Scene, const TArray<ECataclysmType>& BeginWith,
+					  const TArray<ECataclysmType>& LoseWith, TArray<ECataclysmType>& Faced, TArray<ECataclysmType>& Next,
+					  TArray<ECataclysmType>& Today)
+	{
+		int32 BossId = INDEX_NONE;
+		{
+			const FCataclysmBuiltCataclysmsForTests Then(BeginWith);
+			BossId = BeginAtTierWithTheBoss(Scene, /* Tier */ 2, /* RunSeed */ 17);
+		}
+		if (!Test.TestTrue(TEXT("set-up: a tier 2 run was begun with its boss on the board"), BossId != INDEX_NONE))
+		{
+			return false;
+		}
+		UCataclysmEmpireRun* LostRun = Scene.Instance->EmpireRun;
+		Faced = LostRun->ActiveCataclysms;
+
+		const FCataclysmBuiltCataclysmsForTests Now(LoseWith);
+		Today = UCataclysmRoster::ActiveFor(Scene.State->GetCataclysmOrderSeed(), 2);
+		if (!DieOnFloor(Test, Scene, BossId, /* Floor */ 1)
+			|| !Test.TestTrue(TEXT("set-up: the run was lost"), LostRun->bLost)
+			|| !Test.TestTrue(TEXT("set-up: a new run began"),
+							  Scene.Instance->EmpireRun != nullptr && Scene.Instance->EmpireRun != LostRun))
+		{
+			return false;
+		}
+		Next = Scene.Instance->EmpireRun->ActiveCataclysms;
+		return true;
+	}
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmLosingTheRunKeepsTheLostListTest,
+	"Cataclysm.LosingTheRun.TheRunAfterALossFacesTheLostRunsCataclysmsWhateverTodaysDrawSays",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * THE OWNER'S CASE FOR A LOSS. A tier 2 run is begun while War is not built, so it faces Demonic and Death; War is
+ * built again, and the run is lost. Today's draw at tier 2 begins with War. The next run faces the lost run's two, in
+ * their order. The design: "The same tier means the same Cataclysms, by name and not only by count." Until 2026-12-05
+ * the next run drew afresh and faced War. Prints "LOSS KEPT".
+ */
+bool FCataclysmLosingTheRunKeepsTheLostListTest::RunTest(const FString& Parameters)
+{
+	using namespace CataclysmLosingTheRunTest;
+
+	const int32 OrderSeed = CataclysmTestRun::ASeedWhoseDrawPutWarInFront();
+	if (!TestTrue(TEXT("set-up: a seed whose draw put War in front when War came back"), OrderSeed != 0))
+	{
+		return false;
+	}
+
+	FLossScene Scene = MakeLossScene();
+	if (!TestTrue(TEXT("set-up: the world was built"), Scene.IsUsable()))
+	{
+		if (Scene.World)
+		{
+			Scene.World->DestroyWorld(false);
+		}
+		return false;
+	}
+	ON_SCOPE_EXIT { Scene.World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+	ON_SCOPE_EXIT { Scene.ForgetTheSlots(); };
+	Scene.State->SetCataclysmOrderSeed(OrderSeed);
+
+	TArray<ECataclysmType> Faced;
+	TArray<ECataclysmType> Next;
+	TArray<ECataclysmType> Today;
+	const bool bLost = BeginAndLose(*this, Scene, CataclysmTestRun::BuiltOn20261126(), CataclysmTestRun::BuiltWithWar(),
+									Faced, Next, Today);
+
+	AddInfo(FString::Printf(TEXT("LOSS KEPT: seed %d; the lost run faced %s; today's draw at tier 2 is %s; the next run "
+								 "faces %s"),
+							OrderSeed, *NamesOf(Faced), *NamesOf(Today), *NamesOf(Next)));
+	if (!bLost)
+	{
+		return false;
+	}
+
+	TestNotEqual(TEXT("set-up: today's draw differs from what the run faced"), NamesOf(Today), NamesOf(Faced));
+	TestEqual(TEXT("the next run faces the lost run's Cataclysms, by name and in order"), NamesOf(Next),
+			  NamesOf(Faced));
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmLosingTheRunKeepsAnUnchangedDrawTest,
+	"Cataclysm.LosingTheRun.TheRunAfterALossWhoseDrawIsUnchangedFacesTodaysDraw",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * CONTROL for the test above: the same seed, with War built from before the run begins to after it is lost, so the lost
+ * run's list and today's draw agree. The next run faces that list, as drawing afresh did before 2026-12-05. Prints
+ * "LOSS UNCHANGED".
+ */
+bool FCataclysmLosingTheRunKeepsAnUnchangedDrawTest::RunTest(const FString& Parameters)
+{
+	using namespace CataclysmLosingTheRunTest;
+
+	const int32 OrderSeed = CataclysmTestRun::ASeedWhoseDrawPutWarInFront();
+	if (!TestTrue(TEXT("set-up: a seed whose draw put War in front when War came back"), OrderSeed != 0))
+	{
+		return false;
+	}
+
+	FLossScene Scene = MakeLossScene();
+	if (!TestTrue(TEXT("set-up: the world was built"), Scene.IsUsable()))
+	{
+		if (Scene.World)
+		{
+			Scene.World->DestroyWorld(false);
+		}
+		return false;
+	}
+	ON_SCOPE_EXIT { Scene.World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+	ON_SCOPE_EXIT { Scene.ForgetTheSlots(); };
+	Scene.State->SetCataclysmOrderSeed(OrderSeed);
+
+	TArray<ECataclysmType> Faced;
+	TArray<ECataclysmType> Next;
+	TArray<ECataclysmType> Today;
+	const bool bLost = BeginAndLose(*this, Scene, CataclysmTestRun::BuiltWithWar(), CataclysmTestRun::BuiltWithWar(),
+									Faced, Next, Today);
+
+	AddInfo(FString::Printf(TEXT("LOSS UNCHANGED: seed %d; the lost run faced %s; today's draw at tier 2 is %s; the "
+								 "next run faces %s"),
+							OrderSeed, *NamesOf(Faced), *NamesOf(Today), *NamesOf(Next)));
+	if (!bLost)
+	{
+		return false;
+	}
+
+	TestEqual(TEXT("CONTROL: the lost run faced today's draw"), NamesOf(Faced), NamesOf(Today));
+	TestEqual(TEXT("the next run faces it too"), NamesOf(Next), NamesOf(Today));
+	return true;
+}
+
 #endif // WITH_AUTOMATION_TESTS

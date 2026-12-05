@@ -2,6 +2,8 @@
 
 #include "Misc/AutomationTest.h"
 
+#include "Algo/Reverse.h"
+
 #if WITH_AUTOMATION_TESTS
 
 #include "Empire/CataclysmEmpireRun.h"
@@ -908,6 +910,46 @@ bool FCataclysmRosterWaveIsStampedTest::RunTest(const FString& Parameters)
 		TEXT("more than one Cataclysm sent something; %d did"), Senders.Num()),
 		Senders.Num() > 1);
 
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmRosterActiveAfterAWinTest,
+	"Cataclysm.Roster.AListKeptAfterAWinIsWholeAtTierEightAndDrawnAfreshWhenEmpty",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * `UCataclysmRoster::ActiveAfterAWin`, ruled 2026-12-05, at its edges. The built list is not held: each expectation is
+ * built from `OrderFor` of the same seed, asked in the same test, so it holds whatever the game counts as built.
+ *
+ * - ONE KEPT AT TIER 2: the kept one, then the draw's first other.
+ * - ALL EIGHT AT TIER 8, in an order the draw does not give: kept as they are, nothing added.
+ * - NONE AT TIER 3: the draw at tier 3, `ActiveFor`.
+ * - THREE AT TIER 2, which only a malformed record holds: the first two.
+ */
+bool FCataclysmRosterActiveAfterAWinTest::RunTest(const FString& Parameters)
+{
+	const int32 Seed = 7;
+	const TArray<ECataclysmType> Order = UCataclysmRoster::OrderFor(Seed);
+	if (!TestEqual(TEXT("set-up: the draw holds all eight"), Order.Num(), 8))
+	{
+		return false;
+	}
+
+	const TArray<ECataclysmType> OneKept = UCataclysmRoster::ActiveAfterAWin({Order[2]}, Seed, 2);
+	TestTrue(TEXT("one kept at tier 2: it, then the draw's first other"),
+			 OneKept == TArray<ECataclysmType>({Order[2], Order[0]}));
+
+	TArray<ECataclysmType> Reversed = Order;
+	Algo::Reverse(Reversed);
+	TestTrue(TEXT("all eight at tier 8: kept in their order, nothing added"),
+			 UCataclysmRoster::ActiveAfterAWin(Reversed, Seed, 8) == Reversed);
+
+	TestTrue(TEXT("none at tier 3: the draw at tier 3"),
+			 UCataclysmRoster::ActiveAfterAWin(TArray<ECataclysmType>(), Seed, 3) == UCataclysmRoster::ActiveFor(Seed, 3));
+
+	TestTrue(TEXT("three at tier 2: cut to the first two"),
+			 UCataclysmRoster::ActiveAfterAWin({Order[5], Order[6], Order[7]}, Seed, 2)
+				 == TArray<ECataclysmType>({Order[5], Order[6]}));
 	return true;
 }
 

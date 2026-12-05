@@ -102,7 +102,11 @@ public:
 	 * owner, asked whether War should count as built now, chose "Count War as built now", and it is in the list again.
 	 * It still has no creatures of its own: a War dungeon is filled with the Demonic ones, dealing War damage. A saved
 	 * run keeps the Cataclysms its record stores;
-	 * a character's next new run draws from this list, since `OrderFor` reads it each time.
+	 * a run begun any other way -- a new character's, or a loaded character's whose run could not be read -- draws
+	 * from this list, since `OrderFor` reads it each time, and so does the one Cataclysm the run after a win adds
+	 * (`ActiveAfterAWin`). The run after a win keeps the won run's Cataclysms and the run after a loss keeps the lost
+	 * run's, whatever this list says by then: ruled 2026-12-05. Until then this said a character's next new run draws
+	 * from this list, which is how a run begun while War was off it was paid for War when it was won.
 	 *
 	 * ADDING ONE WHEN IT IS BUILT IS ONE LINE in `CataclysmRoster.cpp`'s list. `config.BUILT_CATACLYSMS` in
 	 * `sim/cataclysm_sim/config.py` is the model's copy, and
@@ -172,6 +176,25 @@ public:
 	/** The Cataclysms this campaign faces: the first `ActiveCountFor` of its draw. */
 	UFUNCTION(BlueprintPure, Category = "Cataclysm|Empire")
 	static TArray<ECataclysmType> ActiveFor(int32 Seed, int32 DifficultyTier);
+
+	/**
+	 * The Cataclysms the run after a win faces: the won run's `Won`, in their order, and then the first of today's
+	 * `OrderFor(Seed)` that `Won` does not hold, until there are `ActiveCountFor(DifficultyTier)`. Ruled by the
+	 * coordinating session on 2026-12-05 from `docs/Cataclysm_GDD_v2.md`, section II, Ending a Run, the paragraph led by
+	 * "What a failed run costs is the run: the empire and the tier.": "Only defeating the boss dungeon adds a Cataclysm
+	 * to the next run."
+	 *
+	 * WHY NOT `ActiveFor` AT THE NEW TIER, as until that day. `OrderFor` reads the built list each time (`Built`), so a
+	 * draw made after that list changed can name different Cataclysms from those the won run faced: a run begun while
+	 * War was off the list faced Demonic, and the same seed's draw at tier 2 once War was back began with War and could
+	 * leave Demonic out. Only the Cataclysm added reads today's draw.
+	 *
+	 * - EVERY CATACLYSM ALREADY HELD, which is tier 8's case: nothing is added, so the same eight in the same order.
+	 * - AN EMPTY `Won`, which only a malformed record holds: `ActiveFor(Seed, DifficultyTier)`, today's draw.
+	 * - A `Won` LONGER THAN THE COUNT, which only a malformed record holds either: cut to the count.
+	 */
+	UFUNCTION(BlueprintPure, Category = "Cataclysm|Empire")
+	static TArray<ECataclysmType> ActiveAfterAWin(const TArray<ECataclysmType>& Won, int32 Seed, int32 DifficultyTier);
 
 	/**
 	 * How many quest dungeons this Cataclysm asks the player to clear.

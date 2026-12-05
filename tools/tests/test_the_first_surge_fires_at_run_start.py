@@ -24,8 +24,13 @@ from __future__ import annotations
 
 import pathlib
 import re
+import sys
 
 REPO_ROOT = pathlib.Path(__file__).resolve().parents[2]
+
+# Where beginning a run does its work since 2026-12-05, and the check that the public names only forward to it.
+sys.path.insert(0, str(REPO_ROOT / "tools" / "tests"))
+import the_doors_into_a_run  # noqa: E402
 SOURCE = REPO_ROOT / "game" / "Source"
 GAME_INSTANCE = SOURCE / "Cataclysm" / "Player" / "CataclysmGameInstance.cpp"
 SAVE_APPLY = SOURCE / "Cataclysm" / "Save" / "CataclysmSaveApply.cpp"
@@ -58,10 +63,12 @@ def body(path: pathlib.Path, signature: str) -> str:
 
 
 def test_the_one_door_into_a_new_run_fires_the_opening_surge_after_the_pool_and_the_begin() -> None:
-    begun = body(GAME_INSTANCE, "UCataclysmEmpireRun* UCataclysmGameInstance::BeginACharactersEmpireRun(")
+    # THE ONE DOOR IS BeginACharactersEmpireRunFacing since 2026-12-05. BeginACharactersEmpireRun only forwards to it,
+    # and the runs after a win and a loss call it; `the_doors_into_a_run` holds those to be the only ways in.
+    begun = re.sub(r"\s+", " ", the_doors_into_a_run.game_instance_begin())
 
     pool = begun.find("EmpireRun->ModifierPool = ")
-    began = begun.find("EmpireRun->BeginForCharacter(")
+    began = begun.find("EmpireRun->BeginForCharacterFacing(")
     fired = begun.find("EmpireRun->FireOpeningSurge()")
     assert fired != -1, (
         "UCataclysmGameInstance::BeginACharactersEmpireRun no longer calls EmpireRun->FireOpeningSurge(), so a run the "
@@ -81,7 +88,10 @@ def test_a_restored_run_does_not_fire_it_and_begin_does_not_either() -> None:
     assert "FireOpeningSurge" not in restored and "FireSurge" not in restored, (
         "FCataclysmSaveApply::RunInto fires a surge, so a run loaded from a save lands a wave it was not saved with")
 
-    for signature in ("void UCataclysmEmpireRun::Begin(", "void UCataclysmEmpireRun::BeginForCharacter("):
+    # BeginForCharacter only forwards to BeginForCharacterFacing since 2026-12-05, so the work is read there.
+    the_doors_into_a_run.empire_run_begin()
+    for signature in ("void UCataclysmEmpireRun::Begin(", "void UCataclysmEmpireRun::BeginForCharacter(",
+                      "void UCataclysmEmpireRun::BeginForCharacterFacing("):
         begin = body(EMPIRE_RUN, signature)
         assert "FireOpeningSurge" not in begin and "FireSurge" not in begin, (
             f"{signature.split('::')[1]} fires a surge. RunInto builds a restored run through it, so every load would "
