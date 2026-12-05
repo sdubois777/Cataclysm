@@ -88,11 +88,13 @@ Movement-shape skill range of 8 metres, and an attack that kills from full healt
 of the Psyker, but 6.5 m is the cap for the standard 0.48 m body. The Psyker's is 6.72 m unscaled (0.7 m), 7.47 m at
 the Boss rung and 7.76 m at the Cataclysm Boss rung, whose body scales are 2.0736 and 2.48832.
 
-**Recommended and built: computed per rung, from the capsule the Psyker stands in**
-(`PsychicCollapseRadiusFor(Killed, BodyRadiusCm)` and `PsychicCollapseRadiusNow`), rather than one radius legal at
-both rungs. One radius legal at both would be the Boss rung's 7.47 m, which leaves the Cataclysm Boss rung's 0.29 m
-short of what its body allows, and a hard-coded figure would go stale the next time a body scale moves. Each body
-killed still takes 1.5 m off. Its warning is the rule's: the 2-second ceiling at the cap.
+**This is the ordinary rule applied to a scaled body, not the exception in section 3.** The coordinating session
+ruled it on 2026-12-05, choosing it over one radius legal at both rungs, in these words: "The radius is computed
+from GetScaledCapsuleRadius() when the attack is cast, so it is the ordinary rule's cap for the body as it stands.
+Each body killed still takes 1.5 m off." Built as `PsychicCollapseRadiusFor(Killed, BodyRadiusCm)` and
+`PsychicCollapseRadiusNow`. The alternative was the Boss rung's 7.47 m at both rungs, which leaves the Cataclysm
+Boss rung 0.29 m short of what its body allows, and a hard-coded figure would go stale the next time a body scale
+moves. Its warning is the rule's: the 2-second ceiling at the cap.
 
 ### 5. Damage that lands without a long warning
 
