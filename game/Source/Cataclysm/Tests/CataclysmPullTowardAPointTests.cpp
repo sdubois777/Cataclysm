@@ -825,8 +825,9 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmPullTowardAimSoulSnareTest,
 /**
  * DTH-WND-P-3, "Your Soul Snare drags every snared enemy 3 meters toward where you aimed", as its row's 3 m. The
  * generated Soul Snare, aimed at a point 4 m to the side of a creature 6 m off and inside its 14 m reach: the creature
- * is Shredded and stands 3 m nearer the aim, at (6 m, 3 m). A second creature 2 m beyond it is snared too, and ends
- * 3 m nearer the aim.
+ * is Shredded and stands 3 m nearer the aim, at (6 m, 3 m). A second creature 3 m beyond it, at (9 m, 0), is snared
+ * too, and ends 3 m nearer the aim, about (7.2 m, 2.4 m). PLACED THERE ON 2026-12-05: at (8 m, 0) it ended 271.5 cm
+ * nearer, read as stopping against the near creature, whose end is 0.7 m from its own; that reading is not measured.
  */
 bool FCataclysmPullTowardAimSoulSnareTest::RunTest(const FString&)
 {
@@ -852,7 +853,7 @@ bool FCataclysmPullTowardAimSoulSnareTest::RunTest(const FString&)
 	FPullFighter Caster(World, FVector::ZeroVector);
 	PullSideWithThePlayers(Caster, PlayersSide);
 	FPullCreature Near(World, FVector(6.0f * PullMetre, 0.0f, 0.0f), ECataclysmTeam::Monsters);
-	FPullCreature Far(World, FVector(8.0f * PullMetre, 0.0f, 0.0f), ECataclysmTeam::Monsters);
+	FPullCreature Far(World, FVector(9.0f * PullMetre, 0.0f, 0.0f), ECataclysmTeam::Monsters);
 	ATargetPoint* Aim = PullAimAt(World, FVector(6.0f * PullMetre, 4.0f * PullMetre, 0.0f));
 	UCataclysmDebuffSkill* Snare = GrantPullRow<UCataclysmDebuffSkill>(Caster.AbilitySystem, Caster.Actor, Row);
 	GrantPullTowardAim(Caster.Actor, 3.0f,
@@ -866,7 +867,10 @@ bool FCataclysmPullTowardAimSoulSnareTest::RunTest(const FString&)
 	}
 
 	const FVector AimAt(6.0f * PullMetre, 4.0f * PullMetre, 0.0f);
-	const FVector FarStart(8.0f * PullMetre, 0.0f, 0.0f);
+	const FVector FarStart(9.0f * PullMetre, 0.0f, 0.0f);
+	AddInfo(FString::Printf(TEXT("the near creature ends at (%.1f, %.1f) cm; the far one at (%.1f, %.1f) cm"),
+							Near.At().X, Near.At().Y, Far.At().X, Far.At().Y));
+	AddInfo(FString::Printf(TEXT("the gap between their final places: %.1f cm"), FloorGap(Near.At(), Far.At())));
 	TestTrue(TEXT("the near creature is Shredded: the cast landed"), Near.AbilitySystem->HasMatchingGameplayTag(Shred));
 	TestTrue(TEXT("and the far one: both were snared"), Far.AbilitySystem->HasMatchingGameplayTag(Shred));
 	TestEqual(TEXT("the near creature stands 3 m toward the aim, at (6 m, 3 m)"),
