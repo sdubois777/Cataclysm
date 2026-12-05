@@ -378,7 +378,9 @@ bool FCataclysmBossFloorRungTest::RunTest(const FString& Parameters)
 
 /**
  * The last floor's stairs stay sealed while the Cataclysm Boss stands, and the player's kill opens them. The floor panel
- * names the boss and says which. Ruling R5 of 2026-11-02.
+ * names the boss and says which. Ruling R5 of 2026-11-02. FLOOR 1 IS AN ARENA WITH ITS OWN BOSS since slice S3
+ * (2026-12-04); until then it was this test's control, with no boss. The control of a floor with no Cataclysm Boss is
+ * `EveryArenaHoldsItsCataclysmsBossAtItsRungAndSealsItsStairs`'s Elite Quest floor.
  */
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmBossFloorSealByThePlayerTest,
 	"Cataclysm.BossFloor.TheLastFloorsStairsStaySealedUntilThePlayerKillsTheCataclysmBoss",
@@ -412,10 +414,10 @@ bool FCataclysmBossFloorSealByThePlayerTest::RunTest(const FString& Parameters)
 	}
 	const FName Seal(ACataclysmDungeonGameMode::CataclysmBossSealKey);
 
-	// FLOOR 1 IS NOT THE LAST: NOTHING OF THE BOSS'S.
-	TestFalse(TEXT("CONTROL: floor 1 is not the Cataclysm Boss's floor"), Mode->IsTheCataclysmBossFloor());
-	TestFalse(TEXT("CONTROL: so the boss seals none of its stairs"), Mode->StairsSealedBy().Contains(Seal));
-	TestTrue(TEXT("CONTROL: and floor 1's panel names no Cataclysm Boss"), BossFloorPanelLine(Mode).IsEmpty());
+	// FLOOR 1 IS AN ARENA TOO. Changed with slice S3: every floor of a Cataclysm dungeon is an arena that holds its boss.
+	TestTrue(TEXT("floor 1 is an arena, a Cataclysm Boss's floor too"), Mode->IsTheCataclysmBossFloor());
+	TestTrue(TEXT("whose boss seals its stairs"), Mode->StairsSealedBy().Contains(Seal));
+	TestFalse(TEXT("and floor 1's panel names its Cataclysm Boss"), BossFloorPanelLine(Mode).IsEmpty());
 
 	if (!TestTrue(TEXT("set-up: floor 2 was reached"), Mode->GoToFloor(2))
 		|| !TestTrue(TEXT("set-up: and is the last"), Mode->IsOnTheLastFloor()))
