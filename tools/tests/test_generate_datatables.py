@@ -11114,3 +11114,11 @@ class TestTheRollOfASkillsAilmentsWithNoBlow(GadgetRowsOnAMadeUpSheet):
                 ({"Value Kind": "flat"}, "states Value Kind 'flat'")):
             with pytest.raises(gen.DataError, match=said):
                 self.out(tmp_path, self.WORDS, [dict(self.ROW, **change)])
+
+    def test_a_chance_past_a_hundred_is_refused(self, tmp_path):
+        """A roll's value is the chance it adds, above 0 and up to 100. The words
+        state the same range, so this check is the only refusal the row meets.
+        THE CONTROL is the row above, carried through."""
+        words = self.WORDS.replace("10%-20%", "150%-160%")
+        with pytest.raises(gen.DataError, match="adds a chance of 150 to 160 to its ailment"):
+            self.out(tmp_path, words, [dict(self.ROW, **{"Value Low": 150, "Value High": 160})])
