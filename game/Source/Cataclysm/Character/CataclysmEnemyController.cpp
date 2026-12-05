@@ -411,13 +411,14 @@ AActor* ACataclysmEnemyController::ChooseTarget() const
 	// "it should target you unless a minion/gadget/trap has a taunt effect or something that pulls aggro", and of which creatures, "Just the cataclysm bosses". In the owner's second Psyker fight that day 17 of its 18 attacks were begun on
 	// the player's Bolt Turrets, the nearest things it could attack. BELOW THE TAUNT, so a taunt that lands wins; a boss
 	// is immune to one (`UCataclysmTaunt::ApplyTaunt`), so in play it takes the player always. ABOVE THE ORDER, THE
-	// SEARCH AND THE DRAW, each of which can hand it a minion. The nearest living player hostile to it within its notice
-	// distance, or nothing: never a minion, gadget or trap in the player's place. Ordinary creatures and ordinary
-	// dungeons' bosses never carry the flag and run the lines below exactly as before.
+	// SEARCH AND THE DRAW, each of which can hand it a minion. The nearest living player hostile to it, or nothing: never
+	// a minion, gadget or trap in the player's place. AT ANY DISTANCE, ruled by the coordinating session the same day:
+	// the player is sealed in the arena with it, and its 14 m notice is less than the round room's 22 m wall radius, so
+	// a notice limit would leave a player standing past 14 m untargeted. Ordinary creatures and ordinary dungeons'
+	// bosses never carry the flag and run the lines below exactly as before.
 	if (const ACataclysmEnemyCharacter* ArenaBoss = Cast<ACataclysmEnemyCharacter>(Driven);
 		ArenaBoss && ArenaBoss->bIsACataclysmArenaBoss)
 	{
-		const float BossSight = Driven->NoticesFromCm();
 		APawn* NearestPlayer = nullptr;
 		double NearestCm = TNumericLimits<double>::Max();
 		for (FConstPlayerControllerIterator It = GetWorld()->GetPlayerControllerIterator(); It; ++It)
@@ -428,7 +429,7 @@ AActor* ACataclysmEnemyController::ChooseTarget() const
 				continue;
 			}
 			const double Cm = FVector::Dist(Candidate->GetActorLocation(), Driven->GetActorLocation());
-			if (Cm <= BossSight && Cm < NearestCm)
+			if (Cm < NearestCm)
 			{
 				NearestCm = Cm;
 				NearestPlayer = Candidate;

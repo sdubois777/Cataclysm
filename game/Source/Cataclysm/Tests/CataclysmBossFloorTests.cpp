@@ -1396,8 +1396,10 @@ namespace CataclysmBossFloorTest
  *
  * A Gatekeeper at the Common rung, so a taunt can land on it, with a Bolt Turret of the player's 1.5 m from it and the
  * player 9 m from it, inside its 14 m notice. THE CONTROL, ON THE SAME CREATURE: not marked, it takes the turret. Marked,
- * it takes the player; with the player beyond its notice it takes nothing, not the turret; and a taunt that lands still
- * wins, because the rule is below the taunt. Prints "ARENA BOSS CHOICE".
+ * it takes the player; with the player 20 m off, past its 14 m notice and inside the round room's 22 m wall radius, it
+ * still takes the player and not the turret, because an arena boss takes the player at any distance; with the player
+ * dead it takes nothing, and not the turret; and a taunt that lands still wins, because the rule is below the taunt.
+ * Prints "ARENA BOSS CHOICE".
  */
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmArenaBossChoosesThePlayerTest,
 	"Cataclysm.BossFloor.ACataclysmArenaBossChoosesThePlayerOverANearerTurretAndATauntStillWins",
@@ -1438,19 +1440,31 @@ bool FCataclysmArenaBossChoosesThePlayerTest::RunTest(const FString& Parameters)
 	const AActor* Unmarked = BossFloorChoiceOf(Boss);
 	Boss->bIsACataclysmArenaBoss = true;
 	const AActor* Marked = BossFloorChoiceOf(Boss);
-	Player.Character->SetActorLocation(BossAt + FVector(10000.0f, 0.0f, 0.0f));
+	const FVector Far = BossAt + FVector(2000.0f, 0.0f, 0.0f);
+	Player.Character->SetActorLocation(Far);
 	const AActor* PlayerOutOfSight = BossFloorChoiceOf(Boss);
+	const bool bMarkedDead = UCataclysmSkillEffects::MarkDead(Player.Character);
+	const AActor* PlayerDead = BossFloorChoiceOf(Boss);
+	const bool bStoodBackUp = UCataclysmSkillEffects::ClearDead(Player.Character);
 	Player.Character->SetActorLocation(Near);
 	const bool bTaunted = UCataclysmTaunt::ApplyTaunt(Turret, Boss, 10.0f);
 	const AActor* WhileTaunted = BossFloorChoiceOf(Boss);
 
-	AddInfo(FString::Printf(TEXT("ARENA BOSS CHOICE: unmarked %s; marked %s; player out of sight %s; taunted (%s) %s"),
+	AddInfo(FString::Printf(TEXT("ARENA BOSS CHOICE: unmarked %s; marked %s; player 20 m off %s; player dead %s; taunted (%s) %s"),
 							*BossFloorNameOf(Unmarked), *BossFloorNameOf(Marked), *BossFloorNameOf(PlayerOutOfSight),
+							*BossFloorNameOf(PlayerDead),
 							bTaunted ? TEXT("landed") : TEXT("refused"), *BossFloorNameOf(WhileTaunted)));
 	TestTrue(TEXT("CONTROL: not marked, it takes the nearer turret, as every creature does"), Unmarked == Turret);
 	TestTrue(TEXT("**marked as an arena's boss, it takes the player over the nearer turret**"),
 			 Marked == Player.Character);
-	TestNull(TEXT("**with the player beyond its notice it takes nothing, and not the turret**"), PlayerOutOfSight);
+	TestTrue(TEXT("set-up: 20 m is past its notice"), FVector::Dist(Far, BossAt) > Boss->NoticesFromCm());
+	TestTrue(TEXT("set-up: and inside the round room's wall"),
+			 FVector::Dist(Far, BossAt) < ACataclysmDungeonFloor::RoundRoomWallRadiusCm);
+	TestTrue(TEXT("**with the player past its notice it still takes the player, and not the turret**"),
+			 PlayerOutOfSight == Player.Character);
+	TestTrue(TEXT("set-up: the player was marked dead"), bMarkedDead);
+	TestNull(TEXT("**with the player dead it takes nothing, and not the turret**"), PlayerDead);
+	TestTrue(TEXT("set-up: and stood back up before the taunt"), bStoodBackUp);
 	TestTrue(TEXT("set-up: the turret's taunt landed"), bTaunted);
 	TestTrue(TEXT("**a taunt that lands still wins: it takes the turret that taunted it**"), WhileTaunted == Turret);
 	return true;

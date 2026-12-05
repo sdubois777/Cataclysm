@@ -97,6 +97,10 @@ def test_the_brain_asks_the_mark_after_a_taunt_and_before_every_other_choice() -
         assert found != -1, f"ChooseTarget no longer calls {later}; if it moved, follow it here"
         assert mark < found, f"the arena boss mark must be asked before {later}, which can hand it a minion"
     block = body[mark:body.find("\n\t}\n", mark)]
-    assert "GetPlayerControllerIterator()" in block and "IsDead(" in block and "NoticesFromCm()" in block, (
-        "the arena boss takes the nearest living player within its notice distance")
+    assert "GetPlayerControllerIterator()" in block and "IsDead(" in block, (
+        "the arena boss takes the nearest living player")
+    for limit in ("NoticesFromCm(", "SightRadiusCm(", "NoticeRadiusCm"):
+        assert limit not in block, (
+            f"the arena boss's choice reads {limit}: it takes the player at any distance, because its 14 m notice is "
+            "less than the round room's 22 m wall radius (ruled 2026-12-05)")
     assert "return NearestPlayer;" in block, "and returns it, or nothing: never falling through to a minion"

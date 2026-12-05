@@ -149,8 +149,14 @@ and, asked which creatures that covers:
 boss back make, so a loaded boss is marked again and the flag is not saved. The Psyker copies it to its Mirror Split
 bodies. `ChooseTarget` asks it straight after the taunt and before the quarry order, the guard of a master, a
 gadget's own choice, the nearest search and Behind the Veil's draw, each of which can hand a creature a minion. While
-it is set the boss takes the nearest living player hostile to it within its notice distance, or nothing: never a
-minion, gadget or trap in the player's place.
+it is set the boss takes the nearest living player hostile to it, at any distance, or nothing: never a minion,
+gadget or trap in the player's place.
+
+- **At any distance, ruled by the coordinating session the same day.** The boss's notice distance is 14 m
+  (`GatekeeperNoticeRadiusCm`) and the round boss room's wall is 22 m from its centre (`RoundRoomWallRadiusCm`), so
+  with a notice limit a player standing more than 14 m away would never be chosen, and with no other choice allowed
+  the boss would have no target, which defeats the owner's rule. The floor is that one room, so the player is in it
+  with the boss.
 
 - **A boss stays immune to taunts, so in play a Cataclysm arena boss always takes the player.** Asked whether that
   immunity should stay, the owner answered, verbatim:
@@ -173,11 +179,6 @@ Two things in the first fight's log were read as likely and were not confirmed:
 - **What cut the boss's attack damage by 20%, from 478 to 382, before the explosions.** It read 406 on a blow against a
   minion at 21:25:27. Nothing in the log names the cause.
 
-And one thing about the targeting rule was read from the code and not measured in play: **the arena boss takes the
-player only within its notice distance, 14 m (`GatekeeperNoticeRadiusCm`), and the round room's wall is 22 m from
-its centre (`RoundRoomWallRadiusCm`).** A player standing more than 14 m away is not chosen, and with no other choice
-allowed the boss then has no target at all. How often that happens in a fight has not been measured.
-
 ### What guards it
 
 - `Cataclysm.Psyker.ItsPillarShotsAndPressureBrandNothingAndMindLashStillDoes`: two pulses and two volleys of three
@@ -193,7 +194,8 @@ allowed the boss then has no target at all. How often that happens in a fight ha
 - `Cataclysm.PlayerEffects.InfernalBrandIsListedWithItsCount`: the overlay's words and the effects list's one entry.
 - `Cataclysm.BossFloor.ACataclysmArenaBossChoosesThePlayerOverANearerTurretAndATauntStillWins`: with a Bolt Turret
   1.5 m from it and the player 9 m away, an unmarked Gatekeeper takes the turret (the control) and a marked one the
-  player; with the player beyond its notice it takes nothing; a taunt that lands still wins.
+  player; with the player 20 m off, past its 14 m notice and inside the room's 22 m wall, it still takes the player;
+  with the player dead it takes nothing, not the turret; a taunt that lands still wins.
 - `Cataclysm.BossFloor.AnOrdinaryBossStillChoosesTheNearerTurretAndAMarkedOneIsNotTaunted`: at the Cataclysm Boss rung
   an unmarked boss still takes the turret, and a marked one refuses the turret's taunt and takes the player.
 - `Cataclysm.BossFloor.TheCataclysmBossIsMarkedAsAnArenaBossWhenPlacedAndWhenALoadPutsItBack`: the placed boss is

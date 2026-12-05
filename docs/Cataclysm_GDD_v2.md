@@ -7363,7 +7363,7 @@ were read for principles only, by the owner's "Inspiration is fine, copying is n
 - **It attacks the player, not the player's minions, 2026-12-05.** In that second fight 17 of its 18 attacks were
   begun on the player's Bolt Turrets, the nearest things it could attack. The project owner ruled, verbatim:
   "it should target you unless a minion/gadget/trap has a taunt effect or something that pulls aggro", and of which creatures, "Just the cataclysm bosses". So every Cataclysm boss dungeon's arena boss, and
-  each body the Psyker splits into, takes the nearest player within its notice distance, below a taunt and above
+  each body the Psyker splits into, takes the nearest player at any distance in its room, below a taunt and above
   every other choice. A boss stays immune to taunts (the owner, verbatim: "yeah leave them immune to taunts"), so in
   play it always takes the player. Its areas still strike
   minions inside them. Ordinary creatures and ordinary dungeons' bosses keep taking the nearest hostile thing.
