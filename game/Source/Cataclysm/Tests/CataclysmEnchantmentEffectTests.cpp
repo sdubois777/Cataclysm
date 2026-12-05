@@ -30728,4 +30728,298 @@ bool FCataclysmQuenchRepeatRowTest::RunTest(const FString&)
 	return true;
 }
 
+// ---------------------------------------------------------------------------
+// DEATH'S NINE SKILL-SPECIFIC ENCHANTMENTS OF 2026-12-05 (issue #2882, Death's slice 1), each worn as the real row and
+// each beside a control: another Death skill of the same slot, which shares `Element.Death` and the `Slot.` tag and
+// differs only in its weapon. A stat row is read as the skill asks it, with its tags; an action row's actions are the ones
+// the walk equipping it gives, and its Required Tags are what an event must carry (`PoolActionAllowed`). What each
+// stat or action then does in play is tested beside the stat or action.
+// ---------------------------------------------------------------------------
+
+namespace CataclysmDeathSkillEnchantmentRowsTest
+{
+	const TCHAR* const ReapingArcLineRow = TEXT("Positive_Your_Reaping_Arc_also_cleaves_a_line_17_meters_s");
+	const TCHAR* const ReapingArcCircleRow = TEXT("Positive_Your_Reaping_Arc_sweeps_a_full_circle_when_you_u");
+	const TCHAR* const CoffinNailRow = TEXT("Positive_Your_Coffin_Nail_passes_through_every_enemy_in_i");
+	const TCHAR* const NoneSparedRow = TEXT("Positive_None_Spared_s_bolts_pass_through_every_enemy_bet");
+	const TCHAR* const CarrionCrowsRow = TEXT("Positive_When_Carrion_Crows_ends_the_flock_strikes_every");
+	const TCHAR* const GraveShroudRow = TEXT("Positive_When_Grave_Shroud_ends_every_Necrosis_you_have");
+	const TCHAR* const GravebellRow = TEXT("Positive_Your_Gravebell_leaves_a_patch_of_grave_cold_3_me");
+	const TCHAR* const LastTollRow = TEXT("Positive_Your_Last_Toll_leaves_a_patch_of_grave_cold_3_me");
+	const TCHAR* const VeilstepRow = TEXT("Positive_Veilstep_takes_you_behind_the_enemy_you_aim_at_w");
+
+	/**
+	 * A stat row read as `Skill` asks it and as `Control` does, by a wearer of `Row` and by a bare wearer: the row's top
+	 * figure for the skill, and nought for the control and for the skill unworn.
+	 */
+	void ReadsOnlyForItsSkill(FAutomationTestBase& Test, const TCHAR* Row, const TCHAR* Stat, const TCHAR* SkillName,
+							  ECataclysmAbilitySlot Slot, float Expected)
+	{
+		using namespace CataclysmSkillEnchantmentRowsTest;
+		const TOptional<FCataclysmWeaponSkill> Skill = RealSkill(TEXT("Death"), SkillName);
+		const TOptional<FCataclysmWeaponSkill> Control = AnotherSkill(TEXT("Death"), Slot, SkillName);
+		if (!Test.TestTrue(FString::Printf(TEXT("set-up: %s and another Death skill of its slot are real skills"),
+										   SkillName),
+						   Skill.IsSet() && Control.IsSet()))
+		{
+			return;
+		}
+		Test.AddInfo(FString::Printf(TEXT("the control is %s"), *Control->Name));
+		{
+			CataclysmSmallHalvesTest::FWorn Worn(Row, /*bBenefit=*/true);
+			if (!Test.TestNotNull(TEXT("set-up: a wearer in a world"), Worn.ASC()))
+			{
+				return;
+			}
+			Test.TestEqual(FString::Printf(TEXT("worn: %s reads %s"), SkillName, Stat),
+						   Worn.ASC()->StatForSkill(FName(Stat), Skill->Tags, 0.0f), Expected, 0.001f);
+			Test.TestEqual(FString::Printf(TEXT("CONTROL: %s does not"), *Control->Name),
+						   Worn.ASC()->StatForSkill(FName(Stat), Control->Tags, 0.0f), 0.0f, 0.001f);
+		}
+		{
+			CataclysmSmallHalvesTest::FWorn Bare(CataclysmEnchantmentEffectTest::BenefitWithNoEffect,
+												 /*bBenefit=*/true);
+			if (Test.TestNotNull(TEXT("set-up: a second wearer"), Bare.ASC()))
+			{
+				Test.TestEqual(FString::Printf(TEXT("CONTROL: without the row, %s does not"), SkillName),
+							   Bare.ASC()->StatForSkill(FName(Stat), Skill->Tags, 0.0f), 0.0f, 0.001f);
+			}
+		}
+	}
+
+	/** The one action `Row` gives, if it gives exactly one, and whether its Required Tags pass `Skill` and not `Control`. */
+	TOptional<FCataclysmPoolAction> TheOneActionFor(FAutomationTestBase& Test, const TCHAR* Row, const TCHAR* SkillName,
+													ECataclysmAbilitySlot Slot)
+	{
+		using namespace CataclysmSkillEnchantmentRowsTest;
+		const TOptional<FCataclysmWeaponSkill> Skill = RealSkill(TEXT("Death"), SkillName);
+		const TOptional<FCataclysmWeaponSkill> Control = AnotherSkill(TEXT("Death"), Slot, SkillName);
+		const TArray<FCataclysmPoolAction> Actions = RealActionsOf(Row);
+		if (!Test.TestTrue(FString::Printf(TEXT("set-up: %s and another Death skill of its slot are real skills"),
+										   SkillName),
+						   Skill.IsSet() && Control.IsSet())
+			|| !Test.TestEqual(TEXT("the row gives one action"), Actions.Num(), 1))
+		{
+			return {};
+		}
+		Test.AddInfo(FString::Printf(TEXT("the control is %s"), *Control->Name));
+		const FCataclysmPoolAction& Action = Actions[0];
+		Test.TestFalse(TEXT("it requires tags"), Action.RequiredTags.IsEmpty());
+		Test.TestTrue(FString::Printf(TEXT("an event of %s carries them"), SkillName),
+					  Skill->Tags.HasAll(Action.RequiredTags));
+		Test.TestFalse(FString::Printf(TEXT("CONTROL: an event of %s does not"), *Control->Name),
+					   Control->Tags.HasAll(Action.RequiredTags));
+		return Action;
+	}
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmReapingArcLineRowTest,
+	"Cataclysm.SkillEnchantmentRows.ReapingArcsLineIsASeventeenMetreLineAtHalfTheHitOnceASwing",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * "Your Reaping Arc also cleaves a line 17 meters straight ahead of you, 2 meters wide, dealing every enemy on it 50% of
+ * the damage the sweep's first hit dealt": one `smite_line_by_hit` action on `hit_dealt`, 50 per cent, 17 m, at most
+ * once every half second, for Reaping Arc's events and not another Death heavy's.
+ */
+bool FCataclysmReapingArcLineRowTest::RunTest(const FString&)
+{
+	using namespace CataclysmDeathSkillEnchantmentRowsTest;
+	const TOptional<FCataclysmPoolAction> Action =
+		TheOneActionFor(*this, ReapingArcLineRow, TEXT("Reaping Arc"), ECataclysmAbilitySlot::Heavy);
+	if (!Action.IsSet())
+	{
+		return false;
+	}
+	TestTrue(TEXT("a line sized by the hit"), Action->Nearby == ECataclysmNearbyAction::SmiteLineByHit);
+	TestEqual(TEXT("on a hit dealt"), Action->Event, FName(TEXT("hit_dealt")));
+	TestEqual(TEXT("at 50 per cent"), Action->Percent, 50.0f, 0.001f);
+	TestEqual(TEXT("17 metres long"), Action->EventValue, 17.0f, 0.001f);
+	TestEqual(TEXT("once every half second, so once a swing"), Action->TriggerCooldownSeconds, 0.5f, 0.001f);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmReapingArcCircleRowTest,
+	"Cataclysm.SkillEnchantmentRows.ReapingArcSweepsAFullCircleOnlyWithinASecondOfAMovementSkillEnding",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * "Your Reaping Arc sweeps a full circle when you use it within 1 second after your movement skill ends", worn:
+ * `melee_arc_full_circle` is 1 for Reaping Arc once a movement skill has just ended. THE CONTROLS: nought before any
+ * movement skill has ended, which is the condition refusing it; and nought for another Death heavy just after one.
+ */
+bool FCataclysmReapingArcCircleRowTest::RunTest(const FString&)
+{
+	using namespace CataclysmSkillEnchantmentRowsTest;
+	using namespace CataclysmDeathSkillEnchantmentRowsTest;
+	const TOptional<FCataclysmWeaponSkill> Arc = RealSkill(TEXT("Death"), TEXT("Reaping Arc"));
+	const TOptional<FCataclysmWeaponSkill> Other =
+		AnotherSkill(TEXT("Death"), ECataclysmAbilitySlot::Heavy, TEXT("Reaping Arc"));
+	CataclysmSmallHalvesTest::FWorn Worn(ReapingArcCircleRow, /*bBenefit=*/true);
+	if (!TestTrue(TEXT("set-up: Reaping Arc and another Death heavy are real skills"), Arc.IsSet() && Other.IsSet())
+		|| !TestNotNull(TEXT("set-up: a wearer in a world"), Worn.ASC()))
+	{
+		return false;
+	}
+	AddInfo(FString::Printf(TEXT("the control is %s"), *Other->Name));
+	const FName Stat(TEXT("melee_arc_full_circle"));
+	TestEqual(TEXT("CONTROL: no movement skill has ended: no full circle"),
+			  Worn.ASC()->StatForSkill(Stat, Arc->Tags, 0.0f), 0.0f, 0.001f);
+	Worn.ASC()->NoteMovementSkillEnded();
+	TestEqual(TEXT("a movement skill has just ended: Reaping Arc sweeps a full circle"),
+			  Worn.ASC()->StatForSkill(Stat, Arc->Tags, 0.0f), 1.0f, 0.001f);
+	TestEqual(TEXT("CONTROL: and another Death heavy does not"),
+			  Worn.ASC()->StatForSkill(Stat, Other->Tags, 0.0f), 0.0f, 0.001f);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmCoffinNailPierceRowTest,
+	"Cataclysm.SkillEnchantmentRows.CoffinNailPiercesEveryEnemyAtThirtyPerCentLessDamage",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * "Your Coffin Nail passes through every enemy in its line and nails each, but deals 20%-30% less damage", worn at the top
+ * of its range: `projectile_pierce_all` 1 for Coffin Nail and nought for another Death heavy, and Coffin Nail's attack
+ * damage "more" 0.7 where the other heavy's is 1.
+ */
+bool FCataclysmCoffinNailPierceRowTest::RunTest(const FString&)
+{
+	using namespace CataclysmSkillEnchantmentRowsTest;
+	using namespace CataclysmDeathSkillEnchantmentRowsTest;
+	ReadsOnlyForItsSkill(*this, CoffinNailRow, TEXT("projectile_pierce_all"), TEXT("Coffin Nail"),
+						 ECataclysmAbilitySlot::Heavy, 1.0f);
+	const TOptional<FCataclysmWeaponSkill> Nail = RealSkill(TEXT("Death"), TEXT("Coffin Nail"));
+	const TOptional<FCataclysmWeaponSkill> Other =
+		AnotherSkill(TEXT("Death"), ECataclysmAbilitySlot::Heavy, TEXT("Coffin Nail"));
+	CataclysmSmallHalvesTest::FWorn Worn(CoffinNailRow, /*bBenefit=*/true);
+	if (!Nail.IsSet() || !Other.IsSet() || !TestNotNull(TEXT("set-up: a wearer in a world"), Worn.ASC()))
+	{
+		return false;
+	}
+	TestEqual(TEXT("Coffin Nail deals 30% less"), Worn.ASC()->AttackDamageMoreForSkill(Nail->Tags), 0.7f, 0.001f);
+	TestEqual(TEXT("CONTROL: another Death heavy deals no less"), Worn.ASC()->AttackDamageMoreForSkill(Other->Tags),
+			  1.0f, 0.001f);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmNoneSparedPierceRowTest,
+	"Cataclysm.SkillEnchantmentRows.NoneSparedsBoltsPierceAtTwentyPerCentLessDamage",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * "None Spared's bolts pass through every enemy between you and the enemy each is loosed at, but deal 20% less damage",
+ * worn: `projectile_pierce_all` 1 for None Spared and nought for another Death ultimate, and None Spared's attack damage
+ * "more" 0.8 where the other ultimate's is 1. That a rack's bolt reads the pierce is `PierceWithRows`'s.
+ */
+bool FCataclysmNoneSparedPierceRowTest::RunTest(const FString&)
+{
+	using namespace CataclysmSkillEnchantmentRowsTest;
+	using namespace CataclysmDeathSkillEnchantmentRowsTest;
+	ReadsOnlyForItsSkill(*this, NoneSparedRow, TEXT("projectile_pierce_all"), TEXT("None Spared"),
+						 ECataclysmAbilitySlot::Ultimate, 1.0f);
+	const TOptional<FCataclysmWeaponSkill> Rack = RealSkill(TEXT("Death"), TEXT("None Spared"));
+	const TOptional<FCataclysmWeaponSkill> Other =
+		AnotherSkill(TEXT("Death"), ECataclysmAbilitySlot::Ultimate, TEXT("None Spared"));
+	CataclysmSmallHalvesTest::FWorn Worn(NoneSparedRow, /*bBenefit=*/true);
+	if (!Rack.IsSet() || !Other.IsSet() || !TestNotNull(TEXT("set-up: a wearer in a world"), Worn.ASC()))
+	{
+		return false;
+	}
+	TestEqual(TEXT("None Spared deals 20% less"), Worn.ASC()->AttackDamageMoreForSkill(Rack->Tags), 0.8f, 0.001f);
+	TestEqual(TEXT("CONTROL: another Death ultimate deals no less"), Worn.ASC()->AttackDamageMoreForSkill(Other->Tags),
+			  1.0f, 0.001f);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmCarrionCrowsEndRowTest,
+	"Cataclysm.SkillEnchantmentRows.CarrionCrowsEndingStrikesEveryEnemyNearbyAtTheRowsShare",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * "When Carrion Crows ends, the flock strikes every enemy within 5 meters of you for 60%-100% weapon damage": one
+ * `smite_nearby` action on `skill_end`, at the top of its range, for Carrion Crows' events and not another Death
+ * support's.
+ */
+bool FCataclysmCarrionCrowsEndRowTest::RunTest(const FString&)
+{
+	using namespace CataclysmDeathSkillEnchantmentRowsTest;
+	const TOptional<FCataclysmPoolAction> Action =
+		TheOneActionFor(*this, CarrionCrowsRow, TEXT("Carrion Crows"), ECataclysmAbilitySlot::Support);
+	if (!Action.IsSet())
+	{
+		return false;
+	}
+	TestTrue(TEXT("a smite of the enemies nearby"), Action->Nearby == ECataclysmNearbyAction::Smite);
+	TestEqual(TEXT("when the skill ends"), Action->Event, FName(TEXT("skill_end")));
+	TestEqual(TEXT("at 100 per cent, the top of 60%-100%"), Action->Percent, 100.0f, 0.001f);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmGraveShroudEndRowTest,
+	"Cataclysm.SkillEnchantmentRows.GraveShroudEndingPaysOutTheWearersNecrosisNearby",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * "When Grave Shroud ends, every Necrosis you have on enemies within 5 meters deals all its remaining damage at once":
+ * one `dot_remaining_nearby` action on `skill_end`, 100 per cent of Necrosis, for Grave Shroud's events and not another
+ * Death support's.
+ */
+bool FCataclysmGraveShroudEndRowTest::RunTest(const FString&)
+{
+	using namespace CataclysmDeathSkillEnchantmentRowsTest;
+	const TOptional<FCataclysmPoolAction> Action =
+		TheOneActionFor(*this, GraveShroudRow, TEXT("Grave Shroud"), ECataclysmAbilitySlot::Support);
+	const FCataclysmAilmentKind* Necrosis = UCataclysmAilments::KindNamed(TEXT("Necrosis"));
+	if (!Action.IsSet() || !TestNotNull(TEXT("set-up: Necrosis is an ailment"), Necrosis))
+	{
+		return false;
+	}
+	TestTrue(TEXT("the remaining damage of the wearer's own, nearby"),
+			 Action->RemainingDamage == ECataclysmRemainingDamage::Nearby);
+	TestEqual(TEXT("when the skill ends"), Action->Event, FName(TEXT("skill_end")));
+	TestEqual(TEXT("all of it"), Action->Percent, 100.0f, 0.001f);
+	TestEqual(TEXT("of Necrosis"), Action->Ailment.GetTagName(), FName(Necrosis->TagName));
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmGravebellZoneRowTest,
+	"Cataclysm.SkillEnchantmentRows.GravebellLeavesItsZoneForFiveSecondsAndNoOtherDeathHeavyDoes",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/** "Your Gravebell leaves a patch of grave-cold 3 meters across at your feet for 3-5 seconds", worn at the top: 5. */
+bool FCataclysmGravebellZoneRowTest::RunTest(const FString&)
+{
+	CataclysmDeathSkillEnchantmentRowsTest::ReadsOnlyForItsSkill(
+		*this, CataclysmDeathSkillEnchantmentRowsTest::GravebellRow, TEXT("zone_at_impact_seconds"), TEXT("Gravebell"),
+		ECataclysmAbilitySlot::Heavy, 5.0f);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmLastTollZoneRowTest,
+	"Cataclysm.SkillEnchantmentRows.LastTollLeavesItsZoneForFiveSecondsAndNoOtherDeathUltimateDoes",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/** "Your Last Toll leaves a patch of grave-cold 3 meters across at your feet, where it piled everything, for 3-5
+ * seconds", worn at the top: 5. */
+bool FCataclysmLastTollZoneRowTest::RunTest(const FString&)
+{
+	CataclysmDeathSkillEnchantmentRowsTest::ReadsOnlyForItsSkill(
+		*this, CataclysmDeathSkillEnchantmentRowsTest::LastTollRow, TEXT("zone_at_impact_seconds"), TEXT("Last Toll"),
+		ECataclysmAbilitySlot::Ultimate, 5.0f);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmVeilstepBehindRowTest,
+	"Cataclysm.SkillEnchantmentRows.VeilstepTargetsAnEnemyWithinTwelveMetresAndNoOtherDeathMovementDoes",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/** "Veilstep takes you behind the enemy you aim at within 12 meters, if you can see it", worn: 12 metres for Veilstep. */
+bool FCataclysmVeilstepBehindRowTest::RunTest(const FString&)
+{
+	CataclysmDeathSkillEnchantmentRowsTest::ReadsOnlyForItsSkill(
+		*this, CataclysmDeathSkillEnchantmentRowsTest::VeilstepRow, TEXT("movement_targets_an_enemy_within_metres"),
+		TEXT("Veilstep"), ECataclysmAbilitySlot::Movement, 12.0f);
+	return true;
+}
+
 #endif // WITH_AUTOMATION_TESTS
