@@ -3787,3 +3787,21 @@ void UCataclysmEmpireRun::NotePopulationAgainstHalf()
 		bPopulationFellBelowHalf = true;
 	}
 }
+
+FCataclysmArenaContributions UCataclysmEmpireRun::ContributionsToTheArenaOf(
+	ECataclysmType Arena, const TArray<ECataclysmType>& Arenas, const TArray<FCataclysmContribution>& Contributions)
+{
+	// ONE ARENA WHEN THE DUNGEON NAMES NONE, as the model's `or [""]`. See the declaration.
+	const float Share = 1.0f / static_cast<float>(FMath::Max(1, Arenas.Num()));
+	FCataclysmArenaContributions Out;
+	for (const FCataclysmContribution& Contribution : Contributions)
+	{
+		const bool bPlaced = Contribution.Sender != ECataclysmType::None && Arenas.Contains(Contribution.Sender);
+		if (bPlaced && Contribution.Sender != Arena)
+		{
+			continue; // ANOTHER ARENA'S OWN.
+		}
+		Out.BySubType.FindOrAdd(Contribution.SubType) += bPlaced ? 1.0f : Share;
+	}
+	return Out;
+}

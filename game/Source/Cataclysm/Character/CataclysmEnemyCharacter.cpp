@@ -2246,8 +2246,9 @@ void ACataclysmEnemyCharacter::SetRarityStep(int32 NewStep)
 
 void ACataclysmEnemyCharacter::DrawModifiersForRarity(int32 FromTheFloor)
 {
+	// AND A CATACLYSM BOSS'S VOLATILE CONTRIBUTIONS, issue #3037 slice S4. See `ContributedModifiers`.
 	const int32 Wanted =
-		UCataclysmEnemyModifiers::CountForRarityStep(RarityStep);
+		UCataclysmEnemyModifiers::CountForRarityStep(RarityStep) + FMath::Max(0, ContributedModifiers);
 	// THE FLOOR'S REALITY IS NOT THE CREATURE'S OWN ROW, so it does not fill a rung. Ruled 2026-10-01.
 	const int32 Shortfall = Wanted - ModifierRows.Num() + (ModifierRows.Contains(FloorRealityRow) ? 1 : 0);
 	if (Shortfall <= 0)

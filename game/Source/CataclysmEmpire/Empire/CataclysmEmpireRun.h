@@ -1676,6 +1676,19 @@ public:
 	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Empire")
 	TArray<FCataclysmContribution> CataclysmContributions;
 
+	/**
+	 * What the arena of `Arena` holds out of `Contributions`, in a boss dungeon whose arenas are `Arenas`. Issue #3037,
+	 * slice S4. A PORT OF `Simulation.arena_contributions` in `sim/cataclysm_sim/engine.py`, by sub-type:
+	 * - a contribution whose sender has an arena joins that arena whole;
+	 * - one with no sender, or whose sender has no arena, is spread evenly over every arena, a share of one over the
+	 *   arena count to each (the coordinating session's judgement of 2026-12-04);
+	 * - with no arenas at all, a boss dungeon built by hand, there is one arena and it holds everything, as the model's
+	 *   `order = list(self.active_types) or [""]` does.
+	 * An `Arena` that is not one of `Arenas` holds only the shares.
+	 */
+	static FCataclysmArenaContributions ContributionsToTheArenaOf(
+		ECataclysmType Arena, const TArray<ECataclysmType>& Arenas, const TArray<FCataclysmContribution>& Contributions);
+
 	// ----------------------------------------------------------------------
 	// Winning the run -- issue #1324 slice 6e
 	// ----------------------------------------------------------------------
