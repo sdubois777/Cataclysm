@@ -2,6 +2,69 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-05 — Death's first nine skill enchantments are built from data rows, five of them worded to what the code does
+
+**Affects:** `docs/All_Things_Cataclysm.xlsx` (nine benefits on the Enchantments sheet and thirteen rows on the
+Enchantment Effects sheet, written by `tools/apply_death_skill_enchantments_slice1_2026_12_05.py`), the generated
+`game/Data/EnchantmentsPositive.csv` and `game/Data/EnchantmentEffects.csv`,
+`docs/Skill_Enchantments.md` (the ten rows of the slice), `docs/README.md` (the two sheets' row counts), and the tests
+named under "What guards it".
+
+### What was decided
+
+Death's build plan (the coordinating session, 2026-12-04) put ten rows in its first slice: rows that change how a skill
+delivers and that data rows alone can build. A read of the code at development `a36f3f772` found that four do exactly
+what their sentence says, five do something close that their sentence does not state, and one is not a data row. The
+coordinating session ruled on 2026-12-05:
+
+- **Built as written:** DTH-SPR-H-2 (Reaping Arc sweeps a full circle within 1 second after your movement skill ends),
+  DTH-XB-H-3 (Coffin Nail passes through every enemy in its line, 20%-30% less damage), DTH-XB-P-7 (the flock strikes
+  every enemy within 5 meters when Carrion Crows ends) and DTH-DAG-P-2 (Grave Shroud's end pays out your Necrosis
+  within 5 meters).
+- **Built worded to the code, each the coordinating session's judgement, which the project owner may change after
+  playing:**
+  - DTH-SPR-H-1: "Your Reaping Arc also cleaves a line 17 meters straight ahead of you, 2 meters wide, dealing every
+    enemy on it 50% of the damage the sweep's first hit dealt". `smite_line_by_hit` runs from the wearer along the way
+    it faces, not from the arc's edge, and deals a share of what the triggering hit took from health. 17 m is the 7 m
+    sweep and the pool's 10 m on; the generator refuses more than 20 for this action, which was checked by giving it
+    21 on a copy. A 0.5 second trigger cooldown makes it one line a swing, since `hit_dealt` is raised for every enemy
+    the sweep strikes.
+  - DTH-XB-U-4: "None Spared's bolts pass through every enemy between you and the enemy each is loosed at, but deal 20%
+    less damage". Each of the rack's bolts is fired at its target's position and stops there.
+  - DTH-GS-H-6: "Your Gravebell leaves a patch of grave-cold 3 meters across at your feet for 3-5 seconds", and
+    DTH-WHP-U-7: "Your Last Toll leaves a patch of grave-cold 3 meters across at your feet, where it piled everything,
+    for 3-5 seconds". A row's zone is 1.5 m in radius (`RowZoneRadiusCm`), deals 10% of the skill's hit a sweep with the
+    skill's damage type, and lays no ailment; the pool's sentences stated none of that.
+  - DTH-DAG-M-4: "Veilstep takes you behind the enemy you aim at within 12 meters, if you can see it". The path that
+    places the wearer behind an enemy asks for line of sight. No `Requires=Target` is set: it would turn that path off.
+- **Dropped from the slice:** DTH-SPR-M-5, Pale Vault's fissure. `smite_line_by_hit` fires only when the landing hits
+  something, is sized by what that hit took rather than by weapon damage, and runs along the way the wearer faces. It
+  is marked in `docs/Skill_Enchantments.md` as needing code.
+
+**One caveat, on DTH-SPR-H-2.** Reaping Arc's arc is read when the swing connects (`WhenTheSwingConnects`), not when
+the key is pressed, so the swing's wind-up uses part of the 1 second window.
+
+**How the rows are written, following the first five (2026-12-04):** each benefit is Generic, its Tags the skill's
+three tags, its weight the pool's "Wt" column; each effect row's Required Tags are the same three tags. A less-damage
+part is two effect rows, `attack_damage` and `spell_damage` more, as every shipped "deal N% less damage" row is, so
+Coffin Nail and None Spared have three effect rows each. Thirteen effect rows in all.
+
+**Counts moved:** the authored effect rows from 717 over 580 enchantments to 730 over 589, and the ranges the two
+enchantment tables state from 395 to 399 (Coffin Nail's "20%-30%", Carrion Crows' "60%-100%", and Gravebell's and Last
+Toll's "3-5 seconds"), in `tools/tests/test_enchantment_effects_match_the_row_text.py` and
+`Cataclysm.Enchantments.EveryRangeTheTablesStateIsFoundAndReplaced` (`CataclysmEnchantmentRollTests.cpp`) together.
+
+### What guards it
+
+`tools/tests/test_apply_death_skill_enchantments_slice1.py` holds the script to reproducing the repository's two
+sheets, to refusing a cell holding a third value and an enchantment holding only some of its effect rows (proved with
+`tools/prove_guard.py`: with that refusal removed, exactly that test failed, and all passed again restored), and to the
+pool's weights. `tools/tests/test_skill_enchantment_rows.py` holds each row's tags to naming one skill.
+`test_apply_skill_enchantments.py` and `without_the_war_trees_rows.py` take the nine out before the first five, as the
+five are taken out before earlier scripts.
+
+---
+
 ## 2026-12-04 — A death in an arena of the Cataclysm boss dungeon loses the run, and the next run replays the same tier
 
 **Affects:** `game/Source/CataclysmEmpire/Empire/CataclysmEmpireRun.h` and `.cpp` (`LoseTheRun`, `bLost`, `LostDay`,
