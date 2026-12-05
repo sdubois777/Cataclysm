@@ -4,7 +4,12 @@
 
 #if WITH_AUTOMATION_TESTS
 
+#include "Blueprint/WidgetBlueprintGeneratedClass.h"
+#include "Blueprint/WidgetTree.h"
+#include "Character/CataclysmEnemyCharacter.h"
 #include "Components/TextBlock.h"
+#include "Dungeon/CataclysmArenaBossStrength.h"
+#include "Dungeon/CataclysmDungeonGameMode.h"
 #include "Empire/CataclysmEmpireMap.h"
 #include "Empire/CataclysmEmpireRun.h"
 #include "Empire/CataclysmRoster.h"
@@ -13,8 +18,10 @@
 #include "Framework/Application/SlateApplication.h"
 #include "Interface/CataclysmEmpireMapLayout.h"
 #include "Interface/CataclysmEmpireStatusBar.h"
+#include "Player/CataclysmPlayerController.h"
 #include "Tests/CataclysmTestSkip.h"
 #include "Tests/CataclysmTestRun.h"
+#include "UObject/UnrealType.h"
 
 /**
  * The empire map shows the Cataclysm boss dungeon. Issue #1324 slice 6c, 2026-11-03.
@@ -265,6 +272,19 @@ bool FCataclysmBossOnTheMapMarkerTextTest::RunTest(const FString& Parameters)
 	TestTrue(TEXT("and ends by naming the Walk box that enters it"),
 			 Brief.EndsWith(TEXT("never resolves. Walk, under this box, enters it.")));
 	TestFalse(TEXT("and no longer names a console command"), Brief.Contains(TEXT("Cataclysm.")));
+
+	// AND THE ARENA'S BOSS AND WHAT IT HAS TAKEN, since slice S7 of issue #3037: between the walk and the rule. The four
+	// ordinary dungeons were built by hand with no sender and no sub-type, so all four are its own and their kind was
+	// not recorded: 1.01^4 = 1.041, +4% to health and to damage.
+	const FString ArenaLine = UCataclysmEmpireMapLayout::ArenaBossLine(Four, 0);
+	AddInfo(FString::Printf(TEXT("BOSS MARKER: its arena: \"%s\""), *ArenaLine));
+	TestTrue(TEXT("**the brief gives the arena's sentence, between the walk and the rule**"),
+			 !ArenaLine.IsEmpty() && Brief.Contains(FString::Printf(TEXT(", %s. %s It stands on no city"), *Walk, *ArenaLine)));
+	TestTrue(TEXT("**which names the arena's Cataclysm and the four dungeons it has taken**"),
+			 ArenaLine.StartsWith(TEXT("Arena 1, "))
+				 && ArenaLine.EndsWith(FString::Printf(TEXT(" (%s): health +4%% and damage +4%% from 4 dungeons whose kind "
+														   "was not recorded."),
+													   *UCataclysmRoster::NameFor(Boss->Arenas[0]).ToString())));
 
 	// THREE ARENAS, PLURAL.
 	Boss->Arenas = {ECataclysmType::Death, ECataclysmType::War, ECataclysmType::Demonic};
@@ -542,6 +562,324 @@ bool FCataclysmBossOnTheMapStatusBarTest::RunTest(const FString& Parameters)
 	const FString Alone = UCataclysmEmpireStatusBar::LineFor(UCataclysmEmpireStatusBar::FactsOf(Run));
 	TestTrue(TEXT("the boss alone is one dungeon standing, singular"), Alone.StartsWith(TEXT("1 dungeon standing | ")));
 	TestTrue(TEXT("and no city at risk"), Alone.EndsWith(TEXT(" | 0 cities at risk")));
+	return true;
+}
+
+// ---------------------------------------------------------------------------
+// Each arena's boss and what it has taken -- issue #3037, slice S7
+// ---------------------------------------------------------------------------
+
+/**
+ * Slice S7 of `docs/Proposal_Cataclysm_Boss_Room.md`: "The boss marker on the empire map lists each arena's boss and
+ * what it has taken". The brief, which the line under the map shows when the marker is pressed, gives one sentence per
+ * arena (`UCataclysmEmpireMapLayout::ArenaBossLine`). The coordinating session's rulings R1 to R10 of 2026-12-05 are in
+ * `docs/DECISIONS.md`.
+ *
+ * HEADLESS, as the rest of this group: a run built by hand, its boss's arenas and its contributions set by hand, and
+ * every word read from the layout. No world and no writer, so no save slot is written.
+ *
+ * TODO(S7 after S6 merges, issue #3037): `Cataclysm.BossOnTheMap.TheLastArenaSaysWhatItsHoardWillHold`, whose figures
+ * must equal `FCataclysmHoard`'s, with a Cow Level control (ruling R6 of 2026-12-05). Not written until S6 is on
+ * development.
+ */
+namespace CataclysmBossOnTheMapArenaTest
+{
+	/** A tier 1 run whose boss stands, with these arenas and no contributions yet. */
+	UCataclysmEmpireRun* RunWithArenas(const TArray<ECataclysmType>& Arenas)
+	{
+		UCataclysmEmpireRun* Run =
+			CataclysmBossOnTheMapTest::RunWithItsBossOpen(/* OrdinaryBefore */ 0, /* OrdinaryAfter */ 0);
+		FCataclysmDungeon* Boss = Run->Dungeons.FindByPredicate([](const FCataclysmDungeon& Standing)
+		{
+			return Standing.Type == ECataclysmDungeonType::Cataclysm;
+		});
+		if (Boss == nullptr)
+		{
+			return nullptr;
+		}
+		Boss->Arenas = Arenas;
+		Run->CataclysmContributions.Reset();
+		return Run;
+	}
+
+	/** `Count` ordinary dungeons of this sub-type defeated, sent by `Sender` (`None` for nobody). */
+	void Give(UCataclysmEmpireRun& Run, ECataclysmType Sender, ECataclysmDungeonSubType SubType, int32 Count)
+	{
+		for (int32 Index = 0; Index < Count; ++Index)
+		{
+			FCataclysmContribution Contribution;
+			Contribution.Sender = Sender;
+			Contribution.SubType = SubType;
+			Run.CataclysmContributions.Add(Contribution);
+		}
+	}
+
+	FString NameOf(ECataclysmType Cataclysm)
+	{
+		return UCataclysmRoster::NameFor(Cataclysm).ToString();
+	}
+
+	/** Whether the class the fight places for this Cataclysm calls, asked as the fight asks it. */
+	bool TheBossCalls(ECataclysmType Cataclysm)
+	{
+		const TSubclassOf<ACataclysmEnemyCharacter> Class = ACataclysmDungeonGameMode::CataclysmBossClassFor(Cataclysm);
+		const ACataclysmEnemyCharacter* Default = Class ? Class->GetDefaultObject<ACataclysmEnemyCharacter>() : nullptr;
+		return Default != nullptr && FCataclysmArenaBossStrength::Calls(Default->EnemyAbilities());
+	}
+
+	int32 PercentOf(float Multiplier)
+	{
+		return FMath::RoundToInt((Multiplier - 1.0f) * 100.0f);
+	}
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmBossOnTheMapArenaWordsTest,
+	"Cataclysm.BossOnTheMap.TheBriefNamesEachArenasBossAndWhatItHasTaken",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * Three arenas, Death, War and Demonic, in that order; every sub-type placed by hand. The exact words of each arena,
+ * written out here with the figures worked by hand from the compounded growths:
+ * - Death's Gatekeeper CALLS (Call the Damned), so 5 Horde give 1 more creature per call; 7 Elite are 1.02^7 = 1.149,
+ *   +15%; 3 Volatile are short of 4 and say what 4 would give.
+ * - War's Gatekeeper has taken nothing.
+ * - Demonic's boss is the Psyker, which CALLS NOTHING, so 2 Horde are health, 1.02^2 = +4%; 3 Sacrificial are
+ *   1.02^3 = +6% damage; 2 Timed +4% attack speed; 1 Siege 1.04, +4% armour, singular; 8 Volatile 2 more modifiers;
+ *   1 Cow Level no strength.
+ * And the brief holds the three in the order fought, between the arena count and "It stands on no city". Prints
+ * "ARENA WORDS".
+ */
+bool FCataclysmBossOnTheMapArenaWordsTest::RunTest(const FString& Parameters)
+{
+	using namespace CataclysmBossOnTheMapArenaTest;
+	using ESub = ECataclysmDungeonSubType;
+
+	UCataclysmEmpireRun* Run =
+		RunWithArenas({ECataclysmType::Death, ECataclysmType::War, ECataclysmType::Demonic});
+	if (!TestNotNull(TEXT("set-up: the run opened its boss"), Run))
+	{
+		return false;
+	}
+	Give(*Run, ECataclysmType::Death, ESub::Elite, 7);
+	Give(*Run, ECataclysmType::Death, ESub::Horde, 5);
+	Give(*Run, ECataclysmType::Death, ESub::Volatile, 3);
+	Give(*Run, ECataclysmType::Demonic, ESub::Sacrificial, 3);
+	Give(*Run, ECataclysmType::Demonic, ESub::Timed, 2);
+	Give(*Run, ECataclysmType::Demonic, ESub::Siege, 1);
+	Give(*Run, ECataclysmType::Demonic, ESub::Horde, 2);
+	Give(*Run, ECataclysmType::Demonic, ESub::Volatile, 8);
+	Give(*Run, ECataclysmType::Demonic, ESub::CowLevel, 1);
+
+	const FString Death = UCataclysmEmpireMapLayout::ArenaBossLine(Run, 0);
+	const FString War = UCataclysmEmpireMapLayout::ArenaBossLine(Run, 1);
+	const FString Demonic = UCataclysmEmpireMapLayout::ArenaBossLine(Run, 2);
+	const FString Brief = UCataclysmEmpireMapLayout::CataclysmDungeonBrief(Run);
+	AddInfo(FString::Printf(TEXT("ARENA WORDS: \"%s\" / \"%s\" / \"%s\""), *Death, *War, *Demonic));
+
+	TestTrue(TEXT("set-up: the Gatekeeper calls"), TheBossCalls(ECataclysmType::Death));
+	TestFalse(TEXT("set-up: the Psyker calls nothing"), TheBossCalls(ECataclysmType::Demonic));
+
+	TestEqual(TEXT("**the first arena: the Gatekeeper, and what Death's dungeons gave it**"), Death,
+			  FString::Printf(TEXT("Arena 1, Gatekeeper (%s): health +15%% from 7 Elite dungeons; 1 more creature per "
+								   "call from 5 Horde dungeons; 3 Volatile dungeons, one more enemy modifier at 4."),
+							  *NameOf(ECataclysmType::Death)));
+	TestEqual(TEXT("**the second: nothing taken**"), War,
+			  FString::Printf(TEXT("Arena 2, Gatekeeper (%s): has taken nothing."), *NameOf(ECataclysmType::War)));
+	TestEqual(TEXT("**the third: the Psyker, whose Horde is health since it calls nothing**"), Demonic,
+			  FString::Printf(TEXT("Arena 3, The Psyker (%s): damage +6%% from 3 Sacrificial dungeons; attack speed +4%% "
+								   "from 2 Timed dungeons; armour +4%% from 1 Siege dungeon; health +4%% from 2 Horde "
+								   "dungeons, since it calls nothing; 2 more enemy modifiers from 8 Volatile dungeons; no "
+								   "strength from 1 Cow Level dungeon."),
+							  *NameOf(ECataclysmType::Demonic)));
+
+	TestTrue(TEXT("**the brief holds the three in the order fought, before \"It stands on no city\"**"),
+			 Brief.Contains(FString::Printf(TEXT("%s %s %s It stands on no city"), *Death, *War, *Demonic)));
+	TestEqual(TEXT("no arena past the last"), UCataclysmEmpireMapLayout::ArenaBossLine(Run, 3), FString());
+	TestEqual(TEXT("and none before the first"), UCataclysmEmpireMapLayout::ArenaBossLine(Run, -1), FString());
+	TestEqual(TEXT("and none with no run"), UCataclysmEmpireMapLayout::ArenaBossLine(nullptr, 0), FString());
+	TestFalse(TEXT("the brief still gives no floors"), Brief.Contains(TEXT("floor")));
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmBossOnTheMapArenaFiguresTest,
+	"Cataclysm.BossOnTheMap.TheBriefsFiguresAreTheOnesTheFightApplies",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * The figures the brief gives are the ones the fight applies: for each arena, "in all" and the single-source figures
+ * equal `FCataclysmArenaBossStrength::For` of what `UCataclysmEmpireRun::ContributionsToTheArenaOf` gives that arena,
+ * with whether the boss calls asked as the fight asks it. Two arenas, Death and Demonic: Death's own 7 Elite and 4
+ * Horde, Demonic's own 5 Sacrificial, and 4 contributions nobody sent, 2 to each.
+ * - Death: health from Elite and the unrecorded, "in all" the compounded product; damage from the unrecorded alone.
+ *   Its 4 Horde are 1 more creature per call, NOT health, because the Gatekeeper calls.
+ * - Demonic: damage from Sacrificial and the unrecorded, "in all"; health from the unrecorded alone.
+ * THE CONTROL: one more Elite to Death moves its "in all" health to the new product, so the line is read from the run
+ * and not fixed. Prints "ARENA FIGURES".
+ */
+bool FCataclysmBossOnTheMapArenaFiguresTest::RunTest(const FString& Parameters)
+{
+	using namespace CataclysmBossOnTheMapArenaTest;
+	using ESub = ECataclysmDungeonSubType;
+
+	const TArray<ECataclysmType> Arenas = {ECataclysmType::Death, ECataclysmType::Demonic};
+	UCataclysmEmpireRun* Run = RunWithArenas(Arenas);
+	if (!TestNotNull(TEXT("set-up: the run opened its boss"), Run))
+	{
+		return false;
+	}
+	Give(*Run, ECataclysmType::Death, ESub::Elite, 7);
+	Give(*Run, ECataclysmType::Death, ESub::Horde, 4);
+	Give(*Run, ECataclysmType::Demonic, ESub::Sacrificial, 5);
+	Give(*Run, ECataclysmType::None, ESub::None, 4);
+
+	const auto FightOf = [&Run, &Arenas](ECataclysmType Arena)
+	{
+		return FCataclysmArenaBossStrength::For(
+			UCataclysmEmpireRun::ContributionsToTheArenaOf(Arena, Arenas, Run->CataclysmContributions),
+			TheBossCalls(Arena));
+	};
+	const FCataclysmArenaBossStrength DeathFight = FightOf(ECataclysmType::Death);
+	const FCataclysmArenaBossStrength DemonicFight = FightOf(ECataclysmType::Demonic);
+	const FString Death = UCataclysmEmpireMapLayout::ArenaBossLine(Run, 0);
+	const FString Demonic = UCataclysmEmpireMapLayout::ArenaBossLine(Run, 1);
+
+	TestEqual(TEXT("set-up: the fight gives Death's Gatekeeper 1 more creature per call"),
+			  DeathFight.ExtraCreaturesPerCall, 1);
+	TestTrue(TEXT("**Death: its health in all is the fight's**"),
+			 Death.Contains(FString::Printf(TEXT("; health +%d%% in all"), PercentOf(DeathFight.HealthMultiplier))));
+	TestTrue(TEXT("**and its damage, from the unrecorded alone, is the fight's**"),
+			 Death.Contains(FString::Printf(TEXT("and damage +%d%% from 2 dungeons whose kind was not recorded"),
+											PercentOf(DeathFight.DamageMultiplier))));
+	TestTrue(TEXT("**and its Horde is creatures per call, as the fight gives them**"),
+			 Death.Contains(FString::Printf(TEXT("; %d more creature per call from 4 Horde dungeons"),
+											DeathFight.ExtraCreaturesPerCall)));
+	TestFalse(TEXT("and not health"), Death.Contains(TEXT("since it calls nothing")));
+	TestFalse(TEXT("and Death names no damage in all, which one source raises"),
+			  Death.Contains(FString::Printf(TEXT("; damage +%d%% in all"), PercentOf(DeathFight.DamageMultiplier))));
+	TestTrue(TEXT("**Demonic: its damage in all is the fight's**"),
+			 Demonic.Contains(FString::Printf(TEXT("; damage +%d%% in all"), PercentOf(DemonicFight.DamageMultiplier))));
+	TestTrue(TEXT("**and its health, from the unrecorded alone, is the fight's**"),
+			 Demonic.Contains(FString::Printf(TEXT("health +%d%% and damage"), PercentOf(DemonicFight.HealthMultiplier))));
+	TestFalse(TEXT("and Demonic names no health in all"),
+			  Demonic.Contains(FString::Printf(TEXT("; health +%d%% in all"), PercentOf(DemonicFight.HealthMultiplier))));
+
+	// THE CONTROL: one more Elite to Death.
+	const int32 HealthBefore = PercentOf(DeathFight.HealthMultiplier);
+	Give(*Run, ECataclysmType::Death, ESub::Elite, 1);
+	const int32 HealthAfter = PercentOf(FightOf(ECataclysmType::Death).HealthMultiplier);
+	const FString DeathAfter = UCataclysmEmpireMapLayout::ArenaBossLine(Run, 0);
+	AddInfo(FString::Printf(TEXT("ARENA FIGURES: \"%s\" / \"%s\"; one Elite more: \"%s\""), *Death, *Demonic,
+							*DeathAfter));
+	TestNotEqual(TEXT("CONTROL set-up: one more Elite moves the fight's health"), HealthAfter, HealthBefore);
+	TestTrue(TEXT("CONTROL: and the brief's health in all moves with it"),
+			 DeathAfter.Contains(FString::Printf(TEXT("; health +%d%% in all"), HealthAfter)));
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmBossOnTheMapArenaShareTest,
+	"Cataclysm.BossOnTheMap.AShareOfTheUnplacedShowsAsAFraction",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * Contributions nobody sent are spread evenly over the arenas (`ContributionsToTheArenaOf`), so a count can be a
+ * fraction: 3 Elite over 2 arenas is 1.5 each, shown to one decimal (ruling R3), and 1.02^1.5 is +3%. THE CONTROL: 1
+ * Elite over 1 arena is whole and singular, "1 Elite dungeon". Prints "ARENA SHARE".
+ */
+bool FCataclysmBossOnTheMapArenaShareTest::RunTest(const FString& Parameters)
+{
+	using namespace CataclysmBossOnTheMapArenaTest;
+	using ESub = ECataclysmDungeonSubType;
+
+	UCataclysmEmpireRun* Two = RunWithArenas({ECataclysmType::Death, ECataclysmType::War});
+	UCataclysmEmpireRun* One = RunWithArenas({ECataclysmType::Death});
+	if (!TestNotNull(TEXT("set-up: the first run opened its boss"), Two)
+		|| !TestNotNull(TEXT("set-up: the second run opened its boss"), One))
+	{
+		return false;
+	}
+	Give(*Two, ECataclysmType::None, ESub::Elite, 3);
+	Give(*One, ECataclysmType::None, ESub::Elite, 1);
+
+	const FString First = UCataclysmEmpireMapLayout::ArenaBossLine(Two, 0);
+	const FString Second = UCataclysmEmpireMapLayout::ArenaBossLine(Two, 1);
+	const FString Whole = UCataclysmEmpireMapLayout::ArenaBossLine(One, 0);
+	AddInfo(FString::Printf(TEXT("ARENA SHARE: \"%s\" / \"%s\"; whole: \"%s\""), *First, *Second, *Whole));
+
+	TestTrue(TEXT("**the first arena holds 1.5, to one decimal**"),
+			 First.EndsWith(TEXT(": health +3% from 1.5 Elite dungeons.")));
+	TestTrue(TEXT("**and so does the second**"), Second.EndsWith(TEXT(": health +3% from 1.5 Elite dungeons.")));
+	TestTrue(TEXT("CONTROL: one over one arena is whole and singular"),
+			 Whole.EndsWith(TEXT(": health +2% from 1 Elite dungeon.")));
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmBossOnTheMapOwnersSaveTest,
+	"Cataclysm.BossOnTheMap.TheOwnersSaveReadsThePsykerWithNineUnrecordedDungeons",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * The owner's save as the coordinating session described it on 2026-12-05: one arena, Demonic's, at tier 1, holding 9
+ * contributions an older save was converted into, with neither a sender nor a sub-type. Its boss is the Psyker; 9 with
+ * no sub-type are 1.01^9 = 1.094 to health and to damage, +9% each (ruling R7), exactly what the fight applies to it.
+ * Prints "OWNER'S ARENA".
+ *
+ * TODO(S7 after S6 merges, issue #3037): the hoard clause the last arena's sentence ends with, which for this save is
+ * `FCataclysmHoard::ItemsAt(1, ...)` = 9 items.
+ */
+bool FCataclysmBossOnTheMapOwnersSaveTest::RunTest(const FString& Parameters)
+{
+	using namespace CataclysmBossOnTheMapArenaTest;
+
+	UCataclysmEmpireRun* Run = RunWithArenas({ECataclysmType::Demonic});
+	if (!TestNotNull(TEXT("set-up: the run opened its boss"), Run))
+	{
+		return false;
+	}
+	Give(*Run, ECataclysmType::None, ECataclysmDungeonSubType::None, 9);
+
+	const FString Line = UCataclysmEmpireMapLayout::ArenaBossLine(Run, 0);
+	AddInfo(FString::Printf(TEXT("OWNER'S ARENA: \"%s\""), *Line));
+	TestEqual(TEXT("**the Psyker, with health and damage +9% from 9 dungeons whose kind was not recorded**"), Line,
+			  FString::Printf(TEXT("Arena 1, The Psyker (%s): health +9%% and damage +9%% from 9 dungeons whose kind was "
+								   "not recorded."),
+							  *NameOf(ECataclysmType::Demonic)));
+	TestTrue(TEXT("and the brief the marker shows holds it"),
+			 UCataclysmEmpireMapLayout::CataclysmDungeonBrief(Run).Contains(Line));
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmBossOnTheMapDetailWrapsTest,
+	"Cataclysm.BossOnTheMap.TheDetailLineWrapsALongBrief",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * The brief is several sentences once each arena has its own, and the line under the map that shows it,
+ * `DetailLabel` of the empire map's widget asset, must wrap it rather than run it off the screen. The asset is the one
+ * play opens: its path is read from the player controller's own `EmpireMapScreenClass`, so the test cannot name a
+ * different one. `tools/generate_interface_assets.py` sets "auto_wrap_text" on it when it writes the first version;
+ * a designer owns it afterwards, so this reads the asset. Prints "DETAIL WRAP".
+ */
+bool FCataclysmBossOnTheMapDetailWrapsTest::RunTest(const FString& Parameters)
+{
+	const FSoftClassProperty* Property =
+		FindFProperty<FSoftClassProperty>(ACataclysmPlayerController::StaticClass(), TEXT("EmpireMapScreenClass"));
+	if (!TestNotNull(TEXT("set-up: the player controller holds the empire map's class"), Property))
+	{
+		return false;
+	}
+	FSoftObjectPtr Path = Property->GetPropertyValue_InContainer(GetDefault<ACataclysmPlayerController>());
+	UClass* ScreenClass = Cast<UClass>(Path.LoadSynchronous());
+	const UWidgetBlueprintGeneratedClass* Generated = Cast<UWidgetBlueprintGeneratedClass>(ScreenClass);
+	const UWidgetTree* Tree = Generated ? Generated->GetWidgetTreeArchetype() : nullptr;
+	const UTextBlock* Detail = Tree ? Cast<UTextBlock>(Tree->FindWidget(TEXT("DetailLabel"))) : nullptr;
+	AddInfo(FString::Printf(TEXT("DETAIL WRAP: %s %s; DetailLabel %s, wraps %s"), *Path.ToString(),
+							ScreenClass ? TEXT("loads") : TEXT("DOES NOT LOAD"), Detail ? TEXT("found") : TEXT("NOT FOUND"),
+							Detail ? (Detail->GetAutoWrapText() ? TEXT("yes") : TEXT("NO")) : TEXT("-")));
+	if (!TestNotNull(TEXT("set-up: the empire map's asset loads, with a DetailLabel text block"), Detail))
+	{
+		return false;
+	}
+	TestTrue(TEXT("**the line under the map wraps**"), Detail->GetAutoWrapText());
 	return true;
 }
 

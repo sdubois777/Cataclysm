@@ -687,6 +687,32 @@ public:
 	static FString CataclysmDungeonBrief(const UCataclysmEmpireRun* Run);
 
 	/**
+	 * One arena of the Cataclysm boss dungeon in the brief: its boss, its Cataclysm and what it has taken from the
+	 * ordinary dungeons defeated. "Arena 1, Gatekeeper (Death): health +15% from 7 Elite dungeons; 1 more creature per
+	 * call from 5 Horde dungeons." Issue #3037, slice S7; `CataclysmDungeonBrief` puts one for each arena after the arena
+	 * count, in the order they are fought, so the player sees before entering what each boss has taken. Empty for an
+	 * index that is not one of the boss dungeon's arenas, and while none stands.
+	 *
+	 * THE FIGURES ARE THE FIGHT'S. What an arena holds is `UCataclysmEmpireRun::ContributionsToTheArenaOf`, and each
+	 * sub-type's figure is `FCataclysmArenaBossStrength::For` run on that sub-type's count alone, the arithmetic
+	 * `ACataclysmDungeonGameMode::GiveTheArenaBossItsContributions` applies; THE BOSS is the class
+	 * `ACataclysmDungeonGameMode::CataclysmBossClassFor` names, read from its default object, and whether it calls is
+	 * `FCataclysmArenaBossStrength::Calls` of that object's attacks.
+	 *
+	 * THE COORDINATING SESSION'S RULINGS OF 2026-12-05 (`docs/DECISIONS.md`): a percentage is the compounded one, rounded
+	 * to a whole percent (R2); a share is shown to one decimal when it is not whole (R3); a statistic two sub-types
+	 * raise gets "in all" after them (R4); Horde or Volatile short of 4 says what 4 would give, and Horde to a boss that
+	 * calls nothing is health (R5); contributions with no sub-type are "dungeons whose kind was not recorded" (R7); the
+	 * Gatekeeper is named by its row (R8); ability levels are not shown, being unbuilt (R9); an arena that holds nothing
+	 * "has taken nothing" (R10).
+	 *
+	 * TODO(S7 after S6 merges, issue #3037): the LAST arena's sentence ends with what its hoard will hold, from
+	 * `FCataclysmHoard` (ruling R6 of 2026-12-05), with its Cow Level contributions as hoard items. Until then Cow Level
+	 * is named with no figure in every arena.
+	 */
+	static FString ArenaBossLine(const UCataclysmEmpireRun* Run, int32 ArenaIndex);
+
+	/**
 	 * The opening of the Cataclysm boss dungeon, as the empire screen's latest event: "Day 214: the Cataclysm boss
 	 * dungeon opened." The day is `UCataclysmEmpireRun::CataclysmDungeonOpenedDay`. It stays this run's opening after
 	 * the dungeon has been cleared, as a hit's line stays after its dungeon has left.

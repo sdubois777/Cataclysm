@@ -8,6 +8,9 @@
 #include "Empire/CataclysmSurge.h"
 #include "Interface/CataclysmWalkFromTheScreen.h"
 #include "Items/CataclysmDroppedItem.h"
+#include "Character/CataclysmEnemyCharacter.h"
+#include "Dungeon/CataclysmArenaBossStrength.h"
+#include "Dungeon/CataclysmDungeonGameMode.h"
 #include "Dungeon/CataclysmEnemyScore.h"
 #include "Dungeon/CataclysmPowerGapRewards.h"
 #include "Player/CataclysmEmpireTree.h"
@@ -798,14 +801,21 @@ FString UCataclysmEmpireMapLayout::CataclysmDungeonBrief(const UCataclysmEmpireR
 		? FString()
 		: FString::Printf(TEXT(" (%s)"), *FString::Join(Marks, TEXT(", ")));
 
-	// THE ARENAS, AS THE BOX SHOWS THEM, since slice S3: one for each active Cataclysm, which is what is walked.
+	// THE ARENAS, AS THE BOX SHOWS THEM, since slice S3: one for each active Cataclysm, which is what is walked. AND EACH
+	// ARENA'S BOSS AND WHAT IT HAS TAKEN, in the order they are fought, since slice S7 (`ArenaBossLine`), so the player
+	// can see it before entering.
 	if (Boss->Arenas.Num() > 0)
 	{
+		TArray<FString> Arenas;
+		for (int32 Index = 0; Index < Boss->Arenas.Num(); ++Index)
+		{
+			Arenas.Add(ArenaBossLine(Run, Index));
+		}
 		return FString::Printf(
-			TEXT("The Cataclysm boss dungeon%s: %d arena%s, one for each active Cataclysm, %s. It stands on no city and "
-				 "never resolves. Walk, under this box, enters it."),
+			TEXT("The Cataclysm boss dungeon%s: %d arena%s, one for each active Cataclysm, %s. %s It stands on no city "
+				 "and never resolves. Walk, under this box, enters it."),
 			*Marked, Boss->Arenas.Num(), Boss->Arenas.Num() == 1 ? TEXT("") : TEXT("s"),
-			*WalkPartFor(Run, Boss->DungeonId));
+			*WalkPartFor(Run, Boss->DungeonId), *FString::Join(Arenas, TEXT(" ")));
 	}
 
 	// A BOSS WITH NO ARENAS, which only a run built by hand has, as every boss read before S3. THE FLOORS THE ORDINARY
@@ -835,6 +845,165 @@ FString UCataclysmEmpireMapLayout::CataclysmDungeonBrief(const UCataclysmEmpireR
 			 "on no city and never resolves. Walk, under this box, enters it."),
 		*Marked, Boss->Floors, Boss->Floors == 1 ? TEXT("") : TEXT("s"), *AddedPart,
 		*WalkPartFor(Run, Boss->DungeonId));
+}
+
+// A NAMED NAMESPACE AND NOT AN ANONYMOUS ONE: a unity build joins this file to others, and an anonymous namespace is
+// shared between them.
+namespace CataclysmArenaBossLineText
+{
+	using ESub = ECataclysmDungeonSubType;
+
+	/** A count is whole within the strength's own tolerance, since a share is a float (R3). */
+	static bool IsWhole(float Count)
+	{
+		return FMath::Abs(Count - FMath::RoundToFloat(Count)) < FCataclysmArenaBossStrength::WholeNumberTolerance;
+	}
+
+	/** "7 Elite dungeons", "1 Elite dungeon", "1.5 Elite dungeons"; with no kind, "9 dungeons". */
+	static FString Dungeons(float Count, const FString& Kind)
+	{
+		const FString Number =
+			IsWhole(Count) ? FString::FromInt(FMath::RoundToInt(Count)) : FString::Printf(TEXT("%.1f"), Count);
+		const bool bOne = IsWhole(Count) && FMath::RoundToInt(Count) == 1;
+		return FString::Printf(TEXT("%s %s%sdungeon%s"), *Number, *Kind, Kind.IsEmpty() ? TEXT("") : TEXT(" "),
+							   bOne ? TEXT("") : TEXT("s"));
+	}
+
+	/** A multiplier as the whole percent it adds, compounded as the fight applies it (R2). */
+	static int32 PercentOf(float Multiplier)
+	{
+		return FMath::RoundToInt((Multiplier - 1.0f) * 100.0f);
+	}
+
+	/** What `Count` of one sub-type ALONE does to the boss: the fight's arithmetic on that sub-type only. */
+	static FCataclysmArenaBossStrength Only(ESub SubType, float Count, bool bCalls)
+	{
+		FCataclysmArenaContributions Held;
+		Held.BySubType.Add(SubType, Count);
+		return FCataclysmArenaBossStrength::For(Held, bCalls);
+	}
+}
+
+FString UCataclysmEmpireMapLayout::ArenaBossLine(const UCataclysmEmpireRun* Run, int32 ArenaIndex)
+{
+	using namespace CataclysmArenaBossLineText;
+
+	const FCataclysmDungeon* Boss = Run != nullptr && Run->Map != nullptr ? Run->FindCataclysmDungeon() : nullptr;
+	if (Boss == nullptr || !Boss->Arenas.IsValidIndex(ArenaIndex))
+	{
+		return FString();
+	}
+	const ECataclysmType Arena = Boss->Arenas[ArenaIndex];
+
+	// THE BOSS THE FIGHT PLACES, read from its class's default object: its own name, or its row's (R8).
+	const TSubclassOf<ACataclysmEnemyCharacter> Class = ACataclysmDungeonGameMode::CataclysmBossClassFor(Arena);
+	const ACataclysmEnemyCharacter* Default = Class ? Class->GetDefaultObject<ACataclysmEnemyCharacter>() : nullptr;
+	FString Name = Default != nullptr ? Default->NameInsteadOfItsRow() : FString();
+	if (Name.IsEmpty() && Default != nullptr)
+	{
+		Name = Default->ArchetypeRow.ToString();
+	}
+	const bool bCalls = Default != nullptr && FCataclysmArenaBossStrength::Calls(Default->EnemyAbilities());
+
+	const FCataclysmArenaContributions Held =
+		UCataclysmEmpireRun::ContributionsToTheArenaOf(Arena, Boss->Arenas, Run->CataclysmContributions);
+	const auto Kind = [](ESub SubType) { return UCataclysmSurgeScheduler::SubTypeName(SubType); };
+
+	TArray<FString> Parts;
+	int32 HealthSources = 0;
+	int32 DamageSources = 0;
+
+	if (const float Elite = Held.Of(ESub::Elite); Elite > 0.0f)
+	{
+		Parts.Add(FString::Printf(TEXT("health +%d%% from %s"), PercentOf(Only(ESub::Elite, Elite, bCalls).HealthMultiplier),
+								  *Dungeons(Elite, Kind(ESub::Elite))));
+		++HealthSources;
+	}
+	if (const float Sacrificial = Held.Of(ESub::Sacrificial); Sacrificial > 0.0f)
+	{
+		Parts.Add(FString::Printf(TEXT("damage +%d%% from %s"),
+								  PercentOf(Only(ESub::Sacrificial, Sacrificial, bCalls).DamageMultiplier),
+								  *Dungeons(Sacrificial, Kind(ESub::Sacrificial))));
+		++DamageSources;
+	}
+	if (const float Timed = Held.Of(ESub::Timed); Timed > 0.0f)
+	{
+		Parts.Add(FString::Printf(TEXT("attack speed +%d%% from %s"),
+								  PercentOf(Only(ESub::Timed, Timed, bCalls).AttackSpeedMultiplier),
+								  *Dungeons(Timed, Kind(ESub::Timed))));
+	}
+	if (const float Siege = Held.Of(ESub::Siege); Siege > 0.0f)
+	{
+		Parts.Add(FString::Printf(TEXT("armour +%d%% from %s"), PercentOf(Only(ESub::Siege, Siege, bCalls).ArmourMultiplier),
+								  *Dungeons(Siege, Kind(ESub::Siege))));
+	}
+	if (const float Horde = Held.Of(ESub::Horde); Horde > 0.0f)
+	{
+		// A BOSS THAT CALLS takes more per call for every 4; ONE THAT CALLS NOTHING takes health (R5).
+		const FCataclysmArenaBossStrength Strength = Only(ESub::Horde, Horde, bCalls);
+		if (!bCalls)
+		{
+			Parts.Add(FString::Printf(TEXT("health +%d%% from %s, since it calls nothing"),
+									  PercentOf(Strength.HealthMultiplier), *Dungeons(Horde, Kind(ESub::Horde))));
+			++HealthSources;
+		}
+		else if (Strength.ExtraCreaturesPerCall > 0)
+		{
+			Parts.Add(FString::Printf(TEXT("%d more creature%s per call from %s"), Strength.ExtraCreaturesPerCall,
+									  Strength.ExtraCreaturesPerCall == 1 ? TEXT("") : TEXT("s"),
+									  *Dungeons(Horde, Kind(ESub::Horde))));
+		}
+		else
+		{
+			Parts.Add(FString::Printf(TEXT("%s, one more creature per call at %d"), *Dungeons(Horde, Kind(ESub::Horde)),
+									  FCataclysmArenaBossStrength::HordePerCreature));
+		}
+	}
+	if (const float Volatile = Held.Of(ESub::Volatile); Volatile > 0.0f)
+	{
+		const int32 More = Only(ESub::Volatile, Volatile, bCalls).ExtraModifiers;
+		Parts.Add(More > 0
+			? FString::Printf(TEXT("%d more enemy modifier%s from %s"), More, More == 1 ? TEXT("") : TEXT("s"),
+							  *Dungeons(Volatile, Kind(ESub::Volatile)))
+			: FString::Printf(TEXT("%s, one more enemy modifier at %d"), *Dungeons(Volatile, Kind(ESub::Volatile)),
+							  FCataclysmArenaBossStrength::VolatilePerModifier));
+	}
+	if (const float CowLevel = Held.Of(ESub::CowLevel); CowLevel > 0.0f)
+	{
+		// TODO(S7 after S6 merges, issue #3037): in the LAST arena these are hoard items, "+10% hoard items each", and
+		// belong in the hoard clause (ruling R6 of 2026-12-05). Until then they are named here, with no figure.
+		Parts.Add(FString::Printf(TEXT("no strength from %s"), *Dungeons(CowLevel, Kind(ESub::CowLevel))));
+	}
+	if (const float Unrecorded = Held.Of(ESub::None); Unrecorded > 0.0f)
+	{
+		const FCataclysmArenaBossStrength Strength = Only(ESub::None, Unrecorded, bCalls);
+		Parts.Add(FString::Printf(TEXT("health +%d%% and damage +%d%% from %s whose kind was not recorded"),
+								  PercentOf(Strength.HealthMultiplier), PercentOf(Strength.DamageMultiplier),
+								  *Dungeons(Unrecorded, FString())));
+		++HealthSources;
+		++DamageSources;
+	}
+
+	// A STATISTIC TWO SUB-TYPES RAISE, IN ALL, as the fight compounds them (R4).
+	if (HealthSources > 1 || DamageSources > 1)
+	{
+		const FCataclysmArenaBossStrength All = FCataclysmArenaBossStrength::For(Held, bCalls);
+		if (HealthSources > 1)
+		{
+			Parts.Add(FString::Printf(TEXT("health +%d%% in all"), PercentOf(All.HealthMultiplier)));
+		}
+		if (DamageSources > 1)
+		{
+			Parts.Add(FString::Printf(TEXT("damage +%d%% in all"), PercentOf(All.DamageMultiplier)));
+		}
+	}
+
+	// TODO(S7 after S6 merges, issue #3037): the LAST arena's sentence ends with what its hoard will hold, from
+	// `FCataclysmHoard::ItemsAt` and the hoard's rarity and upgrades (ruling R6 of 2026-12-05). No figure is written
+	// here until those functions are on development.
+	return FString::Printf(TEXT("Arena %d, %s (%s): %s."), ArenaIndex + 1, *Name,
+						   *UCataclysmRoster::NameFor(Arena).ToString(),
+						   Parts.IsEmpty() ? TEXT("has taken nothing") : *FString::Join(Parts, TEXT("; ")));
 }
 
 FString UCataclysmEmpireMapLayout::CataclysmDungeonOpenedLine(const UCataclysmEmpireRun* Run)

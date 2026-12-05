@@ -2,6 +2,67 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-05 — The empire map's boss brief gives each arena's boss and what it has taken, with the figures the fight applies, compounded; ten wording rulings are the coordinating session's judgements
+
+**Affects:** `game/Source/Cataclysm/Interface/CataclysmEmpireMapLayout.h` and `.cpp` (`ArenaBossLine`, and the brief's
+arena branch); `game/Source/Cataclysm/Dungeon/CataclysmArenaBossStrength.h` and `.cpp` (`Calls`, now shared by the
+fight and the map); `game/Source/Cataclysm/Dungeon/CataclysmDungeonGameMode.cpp` (`GiveTheArenaBossItsContributions`
+asks `Calls`); `game/Source/Cataclysm/Tests/CataclysmBossOnTheMapTests.cpp`;
+`tools/tests/test_the_boss_marker_example_compounds.py` (new); `docs/Cataclysm_GDD_v2.md` (the marker's bullet under
+"What the player's clearing gives the bosses"); `docs/Proposal_Cataclysm_Boss_Room.md` (the S7 row); this file. No data
+and no workbook change.
+
+### What it is
+
+Issue [#3037](https://github.com/sdubois777/Cataclysm/issues/3037), slice S7: the design document says the empire map's
+marker for the Cataclysm dungeon "lists each arena's boss and what it has taken". The brief shown when the marker is
+pressed now holds one sentence per arena, in the order they are fought, between the walk and "It stands on no city":
+
+> Arena 1, Gatekeeper (Death): health +15% from 7 Elite dungeons; 1 more creature per call from 5 Horde dungeons; 3
+> Volatile dungeons, one more enemy modifier at 4.
+
+The figures are the fight's: each is `FCataclysmArenaBossStrength::For` of what
+`UCataclysmEmpireRun::ContributionsToTheArenaOf` gives that arena, and whether the boss calls is asked of the class
+the fight places, through the one function both now use.
+
+**The design document's example was corrected.** It read "health +14% from 7 Elite dungeons", which is 7 × 2% added.
+The fight compounds, 1.02 to the 7th power is 1.149, and the brief shows +15%. The bullet now says the growth compounds,
+and `tools/tests/test_the_boss_marker_example_compounds.py` holds the example to the header's `Growth` (proved: put
+back to +14%, two of its three tests fail).
+
+**No genre research was done for this**, because nothing here is a formula: the strength is S4's, already decided
+(2026-12-04, "Each arena's boss takes the ordinary dungeons defeated as its sub-types say, compounded"). What follows is
+how it is worded.
+
+### The coordinating session's judgements, approved 2026-12-05; the owner may change any of them
+
+The writing session proposed each; the coordinating session approved them, with R6 changed.
+
+| | Ruling |
+|---|---|
+| R1 | The sentences go in the brief shown on pressing the marker. The box's label is unchanged ("Cataclysm boss: 3 arenas"), because it is two cities wide. |
+| R2 | Figures are compounded, as the fight applies them, and rounded to a whole percent. |
+| R3 | A count that is a share of contributions nobody sent, spread evenly over the arenas, is shown to one decimal when it is not whole: "1.5 Elite dungeons". |
+| R4 | One clause per sub-type, and "health +N% in all" or "damage +N% in all" when two or more sources raise that statistic, the compounded product. |
+| R5 | Horde or Volatile short of 4 says what 4 gives: "3 Volatile dungeons, one more enemy modifier at 4". Horde given to a boss that calls nothing is health, "since it calls nothing". |
+| R6 | **Changed by the coordinating session.** The last arena's sentence ends with what its hoard will hold, read from S6's own functions, for example "Its hoard: 9 Masterful items, 3 of them upgrades over what you wear"; Cow Level contributions appear there as quantity, not as strength. Earlier arenas get no hoard clause. **Not built yet: it waits for S6 to be on development**, and the code and tests carry a marked TODO, not a figure. Until then a Cow Level contribution reads "no strength from 1 Cow Level dungeon". |
+| R7 | Contributions with no recorded sub-type, which an older save was converted into, read "dungeons whose kind was not recorded". |
+| R8 | The Psyker is "The Psyker", its own name; the Gatekeeper is named from its row key. |
+| R9 | Ability levels are not shown. |
+| R10 | An arena that has taken nothing says "has taken nothing". |
+
+**The owner's save** (one arena, Demonic's, tier 1, nine contributions with neither sender nor sub-type) reads:
+"Arena 1, The Psyker (Demonic): health +9% and damage +9% from 9 dungeons whose kind was not recorded." With R6 built,
+S6's `FCataclysmHoard::ItemsAt(1, ...)` gives 8 × 1.18 = 9.44, so 9 items. How many of them are upgrades depends on
+what the player wears, because the upgrade plan gives fewer when fewer slots can be beaten; 3 is the most at tier 1.
+
+### Evidence
+
+The Unreal tests are registered and not yet run; this entry states no Unreal result. The Python figures are on the
+pull request.
+
+---
+
 ## 2026-12-04 — At 20% the Psyker splits into three bodies that each hold a third of its health and carry its stats; they join after 20 seconds, and Psychic Collapse is smaller and weaker for each one killed
 
 **Affects:** `game/Source/Cataclysm/Character/CataclysmPsykerCharacter.h` and `.cpp`;
