@@ -2,6 +2,77 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-04 — Each arena's boss takes the ordinary dungeons defeated as its sub-types say, compounded, and five details the design leaves open are the coordinating session's judgements
+
+**Affects:** `game/Source/Cataclysm/Dungeon/CataclysmArenaBossStrength.h` and
+`game/Source/Cataclysm/Dungeon/CataclysmArenaBossStrength.cpp` (new: `FCataclysmArenaBossStrength`);
+`game/Source/CataclysmEmpire/Empire/CataclysmSurge.h` (`FCataclysmArenaContributions`);
+`game/Source/CataclysmEmpire/Empire/CataclysmEmpireRun.h` and `game/Source/CataclysmEmpire/Empire/CataclysmEmpireRun.cpp`
+(`UCataclysmEmpireRun::ContributionsToTheArenaOf`); `game/Source/Cataclysm/Dungeon/CataclysmDungeonGameMode.h` and
+`game/Source/Cataclysm/Dungeon/CataclysmDungeonGameMode.cpp` (`GiveTheArenaBossItsContributions` and its three callers);
+`game/Source/Cataclysm/Character/CataclysmEnemyCharacter.h` and
+`game/Source/Cataclysm/Character/CataclysmEnemyCharacter.cpp` (three fields, the attack interval and the modifier draw);
+`game/Source/Cataclysm/Character/CataclysmGatekeeperCharacter.cpp` (Call the Damned's count and cap);
+`game/Source/Cataclysm/Tests/CataclysmArenaContributionsTests.cpp`; `tools/tests/test_arena_contributions_match_the_model.py`;
+`tools/tests/test_commander_buff_matches_the_design.py` (one factor added to the expected attack interval); this file.
+Issue [#3037](https://github.com/sdubois777/Cataclysm/issues/3037), the contributions part of slice S4.
+
+**What the design already fixed** (`docs/Cataclysm_GDD_v2.md`, "What the player's clearing gives the bosses"): each
+ordinary dungeon defeated is one contribution to the boss of the Cataclysm that sent it, worth +2% of that boss's
+danger, in the form its sub-type names: Elite +2% maximum health, Sacrificial +2% damage, Timed +2% attack and cast
+speed, Siege +4% armour, Horde one more creature per call for every 4 (+2% health for a boss that calls nothing),
+Volatile one more enemy modifier for every 4. The game now gives exactly that, where the boss is placed and whatever
+class it is.
+
+**Five details the design leaves open, ruled by the coordinating session on 2026-12-04** as judgements, on this
+session's proposal:
+
+1. **The growths compound**: 10 Elite contributions are 1.02 to the tenth, about 1.219, not 1.2. The simulation scores
+   each arena at `contribution_growth` per contribution, compounded (`sim/cataclysm_sim/combat.py`
+   `arena_death_chance`), and the arena constants were measured that way.
+2. **A contribution with no sub-type gives +1% health and +1% damage.** Only an older save's contributions have none,
+   converted on load (the S2 entry below). The figure is the proposal's for the Last Stand's flat 25, "raising health
+   and damage equally (+1% each per contribution)". The owner's run records `BasicDungeonsCleared` 9 and no
+   contributions, as the coordinating session read its run file on 2026-12-04, so a load converts it into 9 with no
+   sub-type, all held by its one arena, Demonic's; that boss takes 1.01 to the ninth, about 1.09, on both health and
+   damage.
+3. **A share is fractional, and "every 4" is rounded down after adding.** A contribution with no sender, or whose sender
+   has no arena, is spread over every arena as a fraction, as `Simulation.arena_contributions` does. An arena's Horde
+   and Volatile counts are its own plus its shares, rounded down to whole steps of 4, so a remainder of 1 to 3 gives
+   nothing.
+4. **Horde raises the creatures per call and the cap on those alive together**, by the same number. The Gatekeeper's
+   Call the Damned brings 3 Imps with at most 6 alive; with 8 Horde contributions it brings 5 with at most 8, because a
+   cap left at 6 would take back what the call adds. A boss with no Summon among its attacks takes +2% health for each
+   Horde contribution instead; the Psyker (`ACataclysmPsykerCharacter`), Demonic's boss, has none.
+5. **Timed shortens the time between attacks and nothing else.** Wind-ups keep their length, so a telegraph stays one a
+   player can walk out of (`docs/Cataclysm_GDD_v2.md`, "How long a wind-up lasts"). The factor joins Feasting and the
+   Blackest Shadow's beside `SpeedMultiplier`, by that function's rule that an effect naming attack speed alone goes
+   there.
+
+**Left out, on purpose:**
+
+- **An ability level every 5 contributions, up to 4.** Neither the Gatekeeper nor the Psyker has ability levels to
+  raise.
+- **Cow Level's +10% item quantity**, and the +2% item quantity every contribution adds: the hoard's, slice S6.
+- **The Last Stand.** The game has no Last Stand arenas yet; S2 did not port its contributions.
+
+**Saving.** No field and no version. A boss's health, damage, armour and modifier rows are its Starting figures and its
+rows, which the creature record already holds, so a boss a load puts back carries them as saved. The attack speed and
+the creatures per call are not saved; a load works them out again from the run, in
+`ACataclysmDungeonGameMode::RestoreCreatureRoles`, and gives nothing else, so nothing is given twice
+(`Cataclysm.ArenaContributions.ARestoredBossCarriesItsContributionsOnceAndNotTwice`).
+
+**Which arena.** The arena slice S3 names for the boss's floor, `ACataclysmDungeonGameMode::CataclysmTheBossBelongsTo`:
+that arena's own Cataclysm, or the Cataclysm that sent the dungeon when the bound dungeon has no arena for the floor.
+
+**The Psyker's Soul Anchors grow with it.** This is the coordinating session's judgement of 2026-12-04, and the owner
+may change it. The Psyker raises its Soul Anchors on its first tick, each with a share of its own maximum health
+(`ACataclysmPsykerCharacter::RaiseSoulAnchors`, `SoulAnchorHealthFraction`). The contributions raise the Psyker's
+health when it is placed, before that tick, so Elite contributions, Horde contributions to a boss that calls nothing,
+and contributions with no sub-type raise the anchors' health in the same proportion.
+
+---
+
 ## 2026-12-04 — A Cataclysm dungeon's arenas are one round room, 44 m across, with the boss and the stairs in its middle
 
 **Affects:** `game/Source/Cataclysm/Dungeon/CataclysmFloorPlan.h` and `.cpp` (`ECataclysmFloorLayout::CataclysmBossRoom`,

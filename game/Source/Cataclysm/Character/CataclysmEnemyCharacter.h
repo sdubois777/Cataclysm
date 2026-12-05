@@ -1650,6 +1650,30 @@ public:
 	float DarknessAttackSpeedMultiplier = 1.0f;
 
 	/**
+	 * WHAT THE ORDINARY DUNGEONS DEFEATED GIVE A CATACLYSM BOSS, issue #3037 slice S4, written once by
+	 * `ACataclysmDungeonGameMode::GiveTheArenaBossItsContributions` and 1, 0 and 0 on every other creature. Its health,
+	 * damage and armour need no field here: they are the Starting figures, which a save already records.
+	 *
+	 * `ContributedAttackSpeedMultiplier` is the Timed contributions' attack speed. It divides `SecondsBetweenAttacks`
+	 * and nothing else: an ability's wind-up keeps its length, so a telegraph stays one a player can walk out of (the
+	 * coordinating session's judgement, 2026-12-04). Not saved: a load works it out again from the run.
+	 */
+	float ContributedAttackSpeedMultiplier = 1.0f;
+
+	/**
+	 * The Horde contributions' creatures: this many more arrive on each call AND the most that may be alive at once
+	 * rises by the same, so the cap does not take back what the call adds (the coordinating session's judgement,
+	 * 2026-12-04). Read by a boss that calls, today the Gatekeeper's Call the Damned. Not saved, as above.
+	 */
+	int32 ContributedCreaturesPerCall = 0;
+
+	/**
+	 * The Volatile contributions' modifiers: `DrawModifiersForRarity` wants this many more than the rung's count. Set
+	 * before that draw; the rows it draws are saved with the creature's others.
+	 */
+	int32 ContributedModifiers = 0;
+
+	/**
 	 * Everything acting on this creature's movement and attack speed at once.
 	 *
 	 * ONE FUNCTION SO THE TWO STATS CANNOT DISAGREE. Commander raises both
@@ -2195,8 +2219,11 @@ public:
 		//
 		// AND THE BLACKEST SHADOW'S INVISIBLE STALKER, FOR THE SAME REASON: its row
 		// names attack speed and not movement. See `DarknessAttackSpeedMultiplier`.
+		//
+		// AND A CATACLYSM BOSS'S TIMED CONTRIBUTIONS, issue #3037 slice S4. See `ContributedAttackSpeedMultiplier`.
 		return DesignedSecondsBetweenAttacks()
-			/ (SpeedMultiplier() * FeastingMultiplier() * FMath::Max(0.01f, DarknessAttackSpeedMultiplier));
+			/ (SpeedMultiplier() * FeastingMultiplier() * FMath::Max(0.01f, DarknessAttackSpeedMultiplier)
+			   * FMath::Max(0.01f, ContributedAttackSpeedMultiplier));
 	}
 
 	/**
