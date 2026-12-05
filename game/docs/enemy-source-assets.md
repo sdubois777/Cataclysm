@@ -1282,7 +1282,7 @@ reading of a `Hit` notify on `Attack7_Flying` was wrong.
 | `Attack2` | 2.000 | 0.146 | peak speed and furthest reach agree | Nothing. A spare |
 | `Attack3` | 2.167 | -- | **the three disagree**, 1.04 s apart | Nothing |
 | `Attack4` | 2.500 | 0.172 | peak speed and furthest reach agree; lowest point at 1.000 | Psychic Echo's cast. Not lined up: the echo times its own eruption |
-| `Attack5` | 3.000 | 0.994 | peak speed and furthest reach agree | Nothing yet. The proposal gives it to Psychic Collapse (P3) |
+| `Attack5` | 3.000 | 0.994 | peak speed and furthest reach agree | Psychic Collapse (P3), started so its strike lands as its wind-up (1.4 s to 2.0 s) ends |
 | `Attack6` | 1.625 | 0.518 | peak speed and furthest reach agree | Mind Lash, delayed 0.739 s at rate 1 so its strike lands as its 1.257 s wind-up ends |
 | `Attack7_Flying` | 2.500 | 0.172 | as `Attack4`'s, except its lowest point is at 1.125 | Dive (P2): played at its authored speed, started so its lowest point is in the middle of the dive |
 

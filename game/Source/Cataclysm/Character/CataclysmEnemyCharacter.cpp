@@ -2676,6 +2676,33 @@ bool ACataclysmEnemyCharacter::TakeAStrikeBackIfDue()
 	return true;
 }
 
+void ACataclysmEnemyCharacter::TakeTheStatsOf(const ACataclysmEnemyCharacter& From)
+{
+	// WHAT IT CARRIES FIRST, so the rung's write below reads it: the modifier rows scale its armour, its critical
+	// strike chance and its resistance in `ApplyStartingAttributes`.
+	ModifierRows = From.ModifierRows;
+	FloorRealityRow = From.FloorRealityRow;
+	StartingAttackDamage = From.StartingAttackDamage;
+	StartingArmour = From.StartingArmour;
+	EvasionPercent = From.EvasionPercent;
+	CritChancePercent = From.CritChancePercent;
+	CritMultiplierPercent = From.CritMultiplierPercent;
+	ResistancePercent = From.ResistancePercent;
+	EnergyShieldFraction = From.EnergyShieldFraction;
+	DamageType = From.DamageType;
+	DamageMultipliersBySource = From.DamageMultipliersBySource;
+	RuleDamageParts = From.RuleDamageParts;
+
+	// ITS INTERVAL AS IT STANDS, which its own class may work out rather than hold (the Gatekeeper's does). Taken before
+	// the buffs `SecondsBetweenAttacks` divides by, which belong to where each creature stands and are worked out for
+	// each on its own.
+	AttackIntervalSeconds = From.DesignedSecondsBetweenAttacks();
+
+	// AND ITS RUNG, WHICH WRITES THEM ALL: its body's scale and `ApplyStartingAttributes`.
+	SetRarityStep(From.RarityStep);
+	ApplyModifierAttributes();
+}
+
 void ACataclysmEnemyCharacter::ApplyModifierAttributes()
 {
 	if (ModifierRows.IsEmpty())

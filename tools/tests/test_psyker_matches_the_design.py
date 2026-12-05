@@ -1,8 +1,9 @@
 """The Psyker's C++ constants must agree with its design.
 
 `game/Source/Cataclysm/Character/CataclysmPsykerCharacter.h` hard-codes the figures
-of the Psyker's fight on the ground (issue #3037, slice S4, pull request P1) and in
-the air (pull request P2), and
+of the Psyker's fight on the ground (issue #3037, slice S4, pull request P1), in
+the air (pull request P2) and in its finale, Mirror Split and Psychic Collapse
+(pull request P3), and
 `docs/Proposal_Psyker_Boss_Fight.md`, ruled by the project owner on 2026-12-04,
 states them. Two copies of one number drift.
 
@@ -13,8 +14,9 @@ WHAT IS CHECKED AGAINST WHAT:
   boss" (`docs/Cataclysm_GDD_v2.md`, from pull request #3157) states as well --
   its phases' thresholds, Mind Lash's cone, Psychic Echo's 3 s, the anchors'
   count and 75%, the 31% floor, the conduits' 50%, Dive's line, Mind Rain's
-  circles and The Fall's 50% for 6 seconds -- against that subsection too, so the
-  two documents cannot part either;
+  circles, The Fall's 50% for 6 seconds, Mirror Split's 20% and 20 seconds and
+  Psychic Collapse's 6.5 m less 1.5 m a kill -- against that subsection too, so
+  the two documents cannot part either;
 - its body and the strikes its clips are lined up by against the measurement in
   `game/docs/enemy-source-assets.md`, "The Psyker".
 
@@ -31,8 +33,8 @@ ONLY WHAT THE DOCUMENT STATES IS PINNED. The figures the C++ labels as judgement
 (Hurled Ruin's range, speed and cooldown, the anchors' health and ring, Psychic
 Echo's 1 m half-width; the conduits' health and ring, the hover height, Dive's
 length, speed, damage and cooldown, Mind Rain's spacing, damage and cooldown, and
-The Fall's ring) are not in the document and are not checked here; their reasons
-are in `docs/DECISIONS.md`.
+The Fall's ring; the landing ring's size) are not in the document and are not
+checked here; their reasons are in `docs/DECISIONS.md`.
 
 ITS BODY AND ITS STRIKES ARE PINNED TO THE MEASUREMENT, not to the proposal: the
 editor run of 2026-12-04 (`tools/measure_psyker_clips.py`) is recorded in
@@ -184,6 +186,10 @@ def design_section() -> str:
     ("DiveHalfWidthCm", r"Dive: a flight along a line (\d+(?:\.\d+)?) m wide", CM_PER_METRE / 2.0),
     ("MindRainRadiusCm", r"Mind Rain: three circles of (\d+(?:\.\d+)?) m", CM_PER_METRE),
     ("TheFallSeconds", r"taking \d+% more damage for (\d+) seconds", 1.0),
+    ("MirrorSplitHealthFraction", r"At (\d+)% the Psyker becomes three bodies", 0.01),
+    ("MirrorSplitHoldSeconds", r"After (\d+) seconds the bodies still standing join", 1.0),
+    ("PsychicCollapseRadiusPerKillCm", r"third off Psychic Collapse's damage and (\d+(?:\.\d+)?) m off", CM_PER_METRE),
+    ("PsychicCollapseRadiusCm", r"m off its (\d+(?:\.\d+)?) m radius", CM_PER_METRE),
 ])
 def test_the_design_documents_subsection_states_the_same_figure(name, pattern, scale):
     """The figures the design document's Psyker subsection states as well as the proposal."""
@@ -203,6 +209,7 @@ def test_the_design_documents_subsection_raises_three_anchors():
     ("Mind Lash", "MindLashClipName"),
     ("Hurled Ruin", "HurledRuinClipName"),
     ("Psychic Echo", "PsychicEchoClipName"),
+    ("Psychic Collapse", "PsychicCollapseClipName"),
 ])
 def test_each_attack_plays_the_clip_the_design_names(attack, cpp_name):
     """The last column of each row names its clip, as "Attack6, 1.625 s"."""
@@ -232,6 +239,7 @@ def measured_clip(clip: str) -> tuple[float, float]:
 @pytest.mark.parametrize("clip_constant,strike,length", [
     ("MindLashClipName", "MindLashStrikeSeconds", "MindLashClipSeconds"),
     ("HurledRuinClipName", "HurledRuinStrikeSeconds", "HurledRuinClipSeconds"),
+    ("PsychicCollapseClipName", "PsychicCollapseStrikeSeconds", "PsychicCollapseClipSeconds"),
 ])
 def test_each_lined_up_strike_is_the_one_measured_on_its_clip(clip_constant, strike, length):
     """The strike a clip is lined up by is the measured one, read from the row of the clip it plays."""
@@ -311,6 +319,79 @@ def test_dives_clip_is_timed_from_its_measured_lowest_point():
     assert constant("DiveClipSeconds") == pytest.approx(length, abs=0.0005)
     lowest = figure(psyker_section(), r"`Attack7_Flying`[^\n]*lowest point is at (\d+\.\d+)")
     assert constant("DiveLowestPointSeconds") == pytest.approx(lowest, abs=0.0005)
+
+
+# --------------------------------------------------------------------------
+# Its finale, pull request P3
+# --------------------------------------------------------------------------
+
+def mirror_split_section() -> str:
+    """The proposal's section "Mirror Split", up to its next heading of that level."""
+    match = re.search(r"^## Mirror Split\b.*?(?=^## |\Z)", read(PROPOSAL), flags=re.MULTILINE | re.DOTALL)
+    if match is None:
+        pytest.fail("docs/Proposal_Psyker_Boss_Fight.md has no section \"Mirror Split\".")
+    return match.group(0)
+
+
+def finale_row(killed: int) -> list[str]:
+    """The cells of the proposal's finale table for `killed` bodies killed before the join."""
+    for line in mirror_split_section().splitlines():
+        cells = [cell.strip() for cell in line.strip().strip("|").split("|")]
+        if cells and cells[0] == str(killed):
+            return cells
+    pytest.fail(f"the proposal's finale table has no row for {killed} bodies killed.")
+
+
+def test_mirror_split_is_once_at_the_designed_health_into_three_thirds():
+    """Row 9: "3, once, at 20%", "three bodies, each holding a third of its remaining health"."""
+    row = attack_row("Mirror Split")
+    assert constant("MirrorSplitHealthFraction") == figure(row, r"3, once, at (\d+)%") / 100.0
+    assert "three bodies, **each holding a third of its remaining health**" in row, (
+        "the design no longer divides the Psyker's health into three thirds")
+    assert constant("MirrorSplitBodyCount") == 3
+
+
+def test_its_bodies_land_on_the_designed_circle_and_hold_for_the_designed_time():
+    """"Three points on a circle of 13 m radius ..., 120° apart, so each pair is 22.5 m apart" and "after 20
+    seconds (counted from the landing)"."""
+    section = mirror_split_section()
+    radius = figure(section, r"circle of (\d+(?:\.\d+)?) m radius")
+    assert constant("MirrorSplitCircleRadiusCm") == radius * CM_PER_METRE
+    apart = figure(section, r"each pair is (\d+(?:\.\d+)?) m apart")
+    assert constant("MirrorSplitCircleRadiusCm") / CM_PER_METRE * 3 ** 0.5 == pytest.approx(apart, abs=0.05)
+    assert constant("MirrorSplitHoldSeconds") == figure(section, r"after (\d+) seconds\*\* \(counted from the landing\)")
+
+
+def test_its_bodies_jump_for_the_clips_the_design_names():
+    """Row 9's last column: "Dodge, 1.208 s, then Jump, 2.042 s"."""
+    row = attack_row("Mirror Split")
+    assert constant("MirrorSplitDodgeSeconds") == figure(row, r"Dodge, (\d+\.\d+) s, then Jump")
+    assert constant("MirrorSplitJumpSeconds") == figure(row, r"then Jump, (\d+\.\d+) s")
+    assert clip_name("MirrorSplitDodgeClipName") == "Anim_PsykerEpic_Dodge"
+    assert clip_name("MirrorSplitJumpClipName") == "Anim_PsykerEpic_Jump"
+
+
+def test_psychic_collapse_is_the_designed_ring_for_each_count_of_bodies_killed():
+    """The finale table: 6.5 m at 2.0 s with none killed, 5.0 m at 1.83 s with one, 3.5 m at 1.4 s with two, and
+    "Each body killed takes a third off its damage and 1.5 m off its radius"."""
+    full = constant("PsychicCollapseRadiusCm")
+    per_kill = constant("PsychicCollapseRadiusPerKillCm")
+    ceiling = constant("PsychicCollapseLongestWindUpSeconds")
+    for killed in (0, 1, 2):
+        cells = finale_row(killed)
+        radius = figure(cells[1], r"(\d+(?:\.\d+)?) m") * CM_PER_METRE
+        wind_up = figure(cells[2], r"(\d+(?:\.\d+)?) s")
+        assert full - per_kill * killed == pytest.approx(radius), f"{killed} killed"
+        assert min(ceiling, 0.4 + radius / CM_PER_METRE / 3.5) == pytest.approx(wind_up, abs=0.005), f"{killed} killed"
+    assert figure(mirror_split_section(), r"a third off its damage and (\d+(?:\.\d+)?) m off its radius") \
+        == per_kill / CM_PER_METRE
+
+
+def test_psychic_collapse_is_cast_every_designed_interval_at_the_designed_damage():
+    """Row 10: "cast as the bodies join and every 20 seconds after"; the table: "400% of the Ultimate slot"."""
+    assert constant("PsychicCollapseCooldownSeconds") == figure(attack_row("Psychic Collapse"),
+                                                                r"every (\d+) seconds after")
+    assert constant("PsychicCollapseDamagePercent") == figure(finale_row(0)[3], r"(\d+)% of the Ultimate slot")
 
 
 def test_the_constant_reader_really_reads_the_code_and_not_a_comment():

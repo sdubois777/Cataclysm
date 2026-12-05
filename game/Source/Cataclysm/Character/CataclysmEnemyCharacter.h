@@ -506,6 +506,25 @@ public:
 	/** What `SetArmour` was last given: the armour before its rarity's scale. A save records it (#753). */
 	float GetStartingArmour() const { return StartingArmour; }
 
+	/**
+	 * Gives this creature the fighting figures `From` carries now: its rung, its attack damage, armour, evasion,
+	 * critical strike, resistance and energy shield share, its damage type, the modifier rows it carries, every rule's
+	 * part of its damage, and the attack interval it has now. Then writes them onto the attributes, as a spawner's
+	 * setters do. Issue #3037, the Psyker's Mirror Split (P3): each of its bodies "is the Psyker".
+	 *
+	 * NOT ITS HEALTH, which the caller sets: a body holds a share of the Psyker's, not the whole of it.
+	 *
+	 * A COPY OF WHAT IT CARRIES, NOT A SECOND DRAW FROM ITS ROW, so whatever raised `From` after it was placed -- a
+	 * dungeon's contributions to a Cataclysm boss (slice S4), a floor rule's part of its damage -- is carried across
+	 * without being applied a second time. The coordinating session's ruling of 2026-12-04: the bodies "copy whatever
+	 * the Psyker carries", and nothing that strengthens the boss as it spawns is called on them.
+	 *
+	 * A FIELD ADDED TO THIS CLASS THAT CHANGES HOW A CREATURE FIGHTS BELONGS HERE TOO.
+	 * `tools/tests/test_a_split_body_copies_what_the_psyker_carries.py` fails for any field named `Contributed...` this
+	 * does not copy, which is the shape slice S4's are named in.
+	 */
+	void TakeTheStatsOf(const ACataclysmEnemyCharacter& From);
+
 	/** What `SetPlacedDamageMultiplier` set, 1 when nothing did. A save records it (#753). */
 	float GetPlacedDamageMultiplier() const { return DamageMultiplierFrom(PlacedDamageSource); }
 

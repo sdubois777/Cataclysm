@@ -10,6 +10,7 @@
 #include "AbilitySystem/CataclysmTargeting.h"
 #include "AbilitySystem/CataclysmTeams.h"
 #include "AbilitySystem/CataclysmTelegraphMarker.h"
+#include "AbilitySystem/CataclysmCombatAttributeSet.h"
 #include "AbilitySystem/CataclysmVitalAttributeSet.h"
 #include "AbilitySystemComponent.h"
 #include "Animation/AnimSequence.h"
@@ -17,6 +18,8 @@
 #include "Character/CataclysmGatekeeperCharacter.h"
 #include "AbilitySystem/CataclysmDamageTakenMultiplier.h"
 #include "Character/CataclysmPsychicConduitCharacter.h"
+#include "Character/CataclysmEnemyController.h"
+#include "Character/CataclysmPsykerBodyCharacter.h"
 #include "Character/CataclysmPsykerCharacter.h"
 #include "Character/CataclysmSoulAnchorCharacter.h"
 #include "Components/BoxComponent.h"
@@ -33,7 +36,8 @@
 /**
  * Tests for the Psyker on the ground: Mind Lash, Hurled Ruin, Psychic Echo and the Soul Anchors, and that it is the
  * Demonic Cataclysm's boss. Issue #3037, slice S4, pull request P1. And in the air (P2): Ascension and the Psychic
- * Conduits, the 31% floor, Dive, Mind Rain and The Fall. The design is `docs/Proposal_Psyker_Boss_Fight.md`.
+ * Conduits, the 31% floor, Dive, Mind Rain and The Fall. And its finale (P3): Mirror Split and Psychic Collapse. The
+ * design is `docs/Proposal_Psyker_Boss_Fight.md`.
  *
  * A STAND-IN BODY IN A WORKTREE: the PsykerEpic pack is only in the main checkout, so every test here but the last
  * measures the fight with the placeholder body, and the last reports its art half as skipped there.
@@ -278,7 +282,8 @@ bool FCataclysmPsykerMindLashHitsOnlyInsideItsCone::RunTest(const FString&)
 	Boss->SetAttackDamage(100.0f);
 
 	const TArray<FCataclysmEnemyAbility> Abilities = Boss->EnemyAbilities();
-	if (!TestEqual(TEXT("set-up: it has its three ground attacks and its two in the air"), Abilities.Num(), 5))
+	if (!TestEqual(TEXT("set-up: it has its three ground attacks, its two in the air and Psychic Collapse"),
+		Abilities.Num(), 6))
 	{
 		return false;
 	}
@@ -1107,6 +1112,732 @@ bool FCataclysmPsykerConduitsStayInsideASmallRoom::RunTest(const FString&)
 				FVector::Dist2D(At, Boss->GetActorLocation())),
 			FVector::Dist2D(At, Boss->GetActorLocation()) > 200.0f);
 	}
+	return true;
+}
+
+// --------------------------------------------------------------------------
+// The finale, pull request P3: Mirror Split and Psychic Collapse
+// --------------------------------------------------------------------------
+
+namespace CataclysmPsykerTest
+{
+	using Body_t = ACataclysmPsykerBodyCharacter;
+
+	/** Where its split's stages end, in world seconds, for a split begun at the test world's time of 0. */
+	constexpr float LandsAt = Psyker_t::MirrorSplitDodgeSeconds + Psyker_t::MirrorSplitJumpSeconds;
+	constexpr float JoinBeginsAt = LandsAt + Psyker_t::MirrorSplitHoldSeconds;
+
+	static float MaxHealthOf(const AActor* Actor)
+	{
+		const UAbilitySystemComponent* AbilitySystem = UCataclysmTargeting::AbilitySystemOf(Actor);
+		return AbilitySystem ? AbilitySystem->GetNumericAttribute(UCataclysmVitalAttributeSet::GetMaxHealthAttribute())
+							 : -1.0f;
+	}
+
+	static float AttributeOf(const AActor* Actor, const FGameplayAttribute& Attribute)
+	{
+		const UAbilitySystemComponent* AbilitySystem = UCataclysmTargeting::AbilitySystemOf(Actor);
+		return AbilitySystem ? AbilitySystem->GetNumericAttribute(Attribute) : -1.0f;
+	}
+
+	/**
+	 * Takes `Boss`, at the middle of the room and at full health, through its first frame (where its fight's middle is
+	 * taken), up into the air and down again, so it stands in phase 3 on the ground; then wounds it to `Fraction` of its
+	 * maximum and gives it the frame on which it splits. Whether it split is the caller's to check.
+	 */
+	static void BringToTheSplit(AActor* Attacker, Psyker_t* Boss, float Fraction)
+	{
+		Boss->Tick(0.0f);
+		const float Max = MaxHealthOf(Boss);
+		WoundTo(Boss, Max * (Psyker_t::PsykerSecondPhaseHealthFraction - 0.01f));
+		Boss->PhaseChangeEndsAtSeconds = -1.0f;
+		BreakEveryConduit(Attacker, Boss);
+		Boss->Tick(0.0f);
+		WoundTo(Boss, Max * Fraction);
+		Boss->Tick(0.0f);
+	}
+
+	static TArray<Body_t*> BodiesOf(const Psyker_t* Boss)
+	{
+		TArray<Body_t*> Bodies;
+		for (const TWeakObjectPtr<Body_t>& Body : Boss->SplitBodies)
+		{
+			if (Body.IsValid())
+			{
+				Bodies.Add(Body.Get());
+			}
+		}
+		return Bodies;
+	}
+
+	/** Steps the split and every body's jump to `Now`. */
+	static void StepTo(Psyker_t* Boss, float Now)
+	{
+		for (Body_t* Body : BodiesOf(Boss))
+		{
+			if (!UCataclysmSkillEffects::IsDead(Body))
+			{
+				Body->StepTheJump(Now);
+			}
+		}
+		Boss->StepMirrorSplit(Now);
+	}
+
+	static float SumOfTheBodies(const Psyker_t* Boss)
+	{
+		float Sum = 0.0f;
+		for (const Body_t* Body : BodiesOf(Boss))
+		{
+			Sum += UCataclysmSkillEffects::IsDead(Body) ? 0.0f : HealthOf(Body);
+		}
+		return Sum;
+	}
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(
+	FCataclysmPsykerMirrorSplit,
+	"Cataclysm.Psyker.AtTwentyPercentItSplitsIntoThreeBodiesThatEachHoldAThird",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmPsykerMirrorSplit::RunTest(const FString&)
+{
+	using namespace CataclysmPsykerTest;
+
+	// "Once, when the Psyker's health reaches 20%, in phase 3. It becomes three bodies, each holding a third of its
+	// remaining health, which jump to three points ... around the room and hold them".
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!World)
+	{
+		AddError(TEXT("could not make a world"));
+		return false;
+	}
+	ON_SCOPE_EXIT { TearDown(World); };
+	CataclysmTestWorld::SilenceCriticalStrikes();
+
+	ACataclysmEnemyCharacter* Attacker = SpawnOn(World, ECataclysmTeam::Players, FVector(-3000.0f, 0.0f, 0.0f), 1000.0f);
+	Psyker_t* Boss = SpawnOn<Psyker_t>(World, ECataclysmTeam::Monsters, FVector::ZeroVector, 100000.0f);
+	if (!Attacker || !Boss)
+	{
+		AddError(TEXT("could not spawn the attacker and the Psyker"));
+		return false;
+	}
+
+	// JUST ABOVE 20% IT HAS NOT SPLIT; AT 20% IT HAS.
+	const float Max = MaxHealthOf(Boss);
+	BringToTheSplit(Attacker, Boss, Psyker_t::MirrorSplitHealthFraction + 0.01f);
+	if (!TestEqual(TEXT("set-up: it is in phase 3 on the ground"), Boss->CurrentPhase(), 3)
+		|| !TestFalse(TEXT("set-up: not in the air"), Boss->bAirborne))
+	{
+		return false;
+	}
+	TestTrue(TEXT("**at 21% it has not split**"), Boss->MirrorSplit == Psyker_t::EMirrorSplit::NotYet);
+	const float AtTheSplit = Max * Psyker_t::MirrorSplitHealthFraction;
+	WoundTo(Boss, AtTheSplit);
+	Boss->Tick(0.0f);
+	if (!TestTrue(TEXT("**at 20% it splits**"), Boss->MirrorSplit == Psyker_t::EMirrorSplit::JumpingOut))
+	{
+		return false;
+	}
+
+	const TArray<Body_t*> Bodies = BodiesOf(Boss);
+	if (!TestEqual(TEXT("**into three bodies**"), Bodies.Num(), Psyker_t::MirrorSplitBodyCount))
+	{
+		return false;
+	}
+	for (const Body_t* Body : Bodies)
+	{
+		TestEqual(TEXT("**each holds a third of its health**"), HealthOf(Body), AtTheSplit / 3.0f, 0.5f);
+		TestEqual(TEXT("with its own bar full"), MaxHealthOf(Body), AtTheSplit / 3.0f, 0.5f);
+		TestFalse(TEXT("a body pays nothing when it dies"), Body->PaysForItsDeath());
+		TestTrue(TEXT("it is still in the air, jumping out"), Body->bJumping);
+	}
+	TestEqual(TEXT("**its health is its bodies'**"), HealthOf(Boss), SumOfTheBodies(Boss), 0.5f);
+	TestTrue(TEXT("**it is hidden while it is split**"), Boss->IsHidden());
+	TestTrue(TEXT("**nothing can target it**"), Boss->IsNeverATarget());
+	TestTrue(TEXT("**and it attacks nothing**"), Boss->TakesNoHostileAction());
+	TestFalse(TEXT("it splits once"), Boss->BeginMirrorSplit());
+
+	// THEY LAND ON THE 13 M CIRCLE AFTER THE DODGE AND THE JUMP, AND HOLD.
+	StepTo(Boss, LandsAt - 0.05f);
+	TestTrue(TEXT("**not landed before the dodge and the jump are over**"),
+		Boss->MirrorSplit == Psyker_t::EMirrorSplit::JumpingOut);
+	StepTo(Boss, LandsAt);
+	TestTrue(TEXT("**landed at 3.25 s, they hold**"), Boss->MirrorSplit == Psyker_t::EMirrorSplit::Holding);
+	for (const Body_t* Body : Bodies)
+	{
+		TestFalse(TEXT("**a body has landed**"), Body->bJumping);
+		TestEqual(TEXT("**on the 13 m circle**"), FVector::Dist2D(Body->GetActorLocation(), FVector::ZeroVector),
+			static_cast<double>(Psyker_t::MirrorSplitCircleRadiusCm), 1.0);
+	}
+
+	// A BLOW ON A BODY IS A BLOW ON THE PSYKER'S HEALTH.
+	const float Took = WhatABlowTakes(Attacker, Bodies[0], 500.0f);
+	StepTo(Boss, LandsAt + 1.0f);
+	TestTrue(TEXT("set-up: the blow took something"), Took > 0.0f);
+	TestEqual(TEXT("**a blow on a body comes off its health**"), HealthOf(Boss), AtTheSplit - Took, 0.5f);
+	return true;
+}
+
+// --------------------------------------------------------------------------
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(
+	FCataclysmPsykerMirrorSplitPoints,
+	"Cataclysm.Psyker.ItsBodiesLandWithThePlayerHalfWayBetweenTwoOfThem",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmPsykerMirrorSplitPoints::RunTest(const FString&)
+{
+	using namespace CataclysmPsykerTest;
+
+	// "Three points on a circle of 13 m radius around the room's centre, 120 degrees apart"; the circle turned so the
+	// player is half way between two of them, which keeps every point at least 11.3 m from a player on the circle.
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!World)
+	{
+		AddError(TEXT("could not make a world"));
+		return false;
+	}
+	ON_SCOPE_EXIT { TearDown(World); };
+
+	const Psyker_t* Boss = SpawnOn<Psyker_t>(World, ECataclysmTeam::Monsters, FVector::ZeroVector, 100000.0f);
+	if (!Boss)
+	{
+		AddError(TEXT("could not spawn the Psyker"));
+		return false;
+	}
+	for (const float Degrees : {0.0f, 37.0f, 90.0f, 200.0f})
+	{
+		const FVector Player = FVector(FMath::Cos(FMath::DegreesToRadians(Degrees)),
+									   FMath::Sin(FMath::DegreesToRadians(Degrees)), 0.0f)
+			* Psyker_t::MirrorSplitCircleRadiusCm;
+		const TArray<FVector> Points = Boss->MirrorSplitLandingPoints(FVector::ZeroVector, Player);
+		if (!TestEqual(TEXT("**three points**"), Points.Num(), 3))
+		{
+			return false;
+		}
+		TArray<double> FromThePlayer;
+		for (const FVector& Point : Points)
+		{
+			TestEqual(TEXT("**each on the 13 m circle**"), FVector::Dist2D(Point, FVector::ZeroVector), 1300.0, 0.5);
+			FromThePlayer.Add(FVector::Dist2D(Point, Player));
+		}
+		FromThePlayer.Sort();
+		TestEqual(*FString::Printf(TEXT("**with the player at %.0f degrees, the two nearest are equally near**"), Degrees),
+			FromThePlayer[0], FromThePlayer[1], 0.5);
+		TestTrue(TEXT("**and none is within 11.2 m of the player**"), FromThePlayer[0] >= 1120.0);
+		TestEqual(TEXT("**each pair 22.5 m apart**"), FVector::Dist2D(Points[0], Points[1]), 1300.0 * FMath::Sqrt(3.0),
+			0.5);
+	}
+	return true;
+}
+
+// --------------------------------------------------------------------------
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(
+	FCataclysmPsykerBodiesCarryItsStats,
+	"Cataclysm.Psyker.ItsBodiesCarryTheDamageAndArmourItHadAtTheSplit",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmPsykerBodiesCarryItsStats::RunTest(const FString&)
+{
+	using namespace CataclysmPsykerTest;
+	using Combat = UCataclysmCombatAttributeSet;
+
+	// RULED 2026-12-04 BY THE COORDINATING SESSION: "Each body must take its stats from the Psyker as it stands at the
+	// split, not from the archetype row ... a Psyker whose damage and armour were raised before the split gives its
+	// bodies the same damage and armour."
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!World)
+	{
+		AddError(TEXT("could not make a world"));
+		return false;
+	}
+	ON_SCOPE_EXIT { TearDown(World); };
+
+	ACataclysmEnemyCharacter* Attacker = SpawnOn(World, ECataclysmTeam::Players, FVector(-3000.0f, 0.0f, 0.0f), 1000.0f);
+	Psyker_t* Boss = SpawnOn<Psyker_t>(World, ECataclysmTeam::Monsters, FVector::ZeroVector, 100000.0f);
+	if (!Attacker || !Boss)
+	{
+		AddError(TEXT("could not spawn the attacker and the Psyker"));
+		return false;
+	}
+
+	// RAISED WELL PAST WHAT A NEW PSYKER HAS, as a dungeon's contributions raise the Cataclysm Boss's.
+	const float NewDamage = AttributeOf(Boss, Combat::GetAttackDamageAttribute());
+	const float NewArmour = AttributeOf(Boss, Combat::GetArmorAttribute());
+	Boss->SetAttackDamage(FMath::Max(5000.0f, NewDamage * 10.0f));
+	Boss->SetArmour(FMath::Max(9000.0f, NewArmour * 10.0f));
+	Boss->CritChancePercent = 37.0f;
+	const float Damage = AttributeOf(Boss, Combat::GetAttackDamageAttribute());
+	const float Armour = AttributeOf(Boss, Combat::GetArmorAttribute());
+	if (!TestTrue(TEXT("set-up: its damage was raised"), Damage > NewDamage + 100.0f)
+		|| !TestTrue(TEXT("set-up: its armour was raised"), Armour > NewArmour + 100.0f))
+	{
+		return false;
+	}
+
+	BringToTheSplit(Attacker, Boss, Psyker_t::MirrorSplitHealthFraction);
+	const TArray<Body_t*> Bodies = BodiesOf(Boss);
+	if (!TestEqual(TEXT("set-up: it split into three"), Bodies.Num(), 3))
+	{
+		return false;
+	}
+	for (const Body_t* Body : Bodies)
+	{
+		TestEqual(TEXT("**a body's attack damage is the Psyker's as it stood at the split**"),
+			AttributeOf(Body, Combat::GetAttackDamageAttribute()), Damage, 0.01f);
+		TestEqual(TEXT("**and its armour**"), AttributeOf(Body, Combat::GetArmorAttribute()), Armour, 0.01f);
+		TestEqual(TEXT("**its rung**"), Body->RarityStep, Boss->RarityStep);
+		TestTrue(TEXT("**the modifiers it carries**"), Body->ModifierRows == Boss->ModifierRows);
+		TestEqual(TEXT("its critical strike chance"), Body->CritChancePercent, 37.0f);
+		TestEqual(TEXT("its attack interval"), Body->SecondsBetweenAttacks(), Boss->SecondsBetweenAttacks(), 0.0001f);
+		TestEqual(TEXT("and its size"), Body->GetActorScale3D().X, Boss->GetActorScale3D().X, 0.0001);
+	}
+	return true;
+}
+
+// --------------------------------------------------------------------------
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(
+	FCataclysmPsykerJoinAfterTwentySeconds,
+	"Cataclysm.Psyker.AfterTwentySecondsItsBodiesJoinAndPsychicCollapseIsAtFullStrength",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmPsykerJoinAfterTwentySeconds::RunTest(const FString&)
+{
+	using namespace CataclysmPsykerTest;
+
+	// "After 20 seconds (counted from the landing) ... the bodies still standing jump back to the middle of the room and
+	// join. Their remaining health is added back into one Psyker". Psychic Collapse "6.5 m and lethal from full health
+	// with none killed".
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!World)
+	{
+		AddError(TEXT("could not make a world"));
+		return false;
+	}
+	ON_SCOPE_EXIT { TearDown(World); };
+	CataclysmTestWorld::SilenceCriticalStrikes();
+
+	ACataclysmEnemyCharacter* Attacker = SpawnOn(World, ECataclysmTeam::Players, FVector(-3000.0f, 0.0f, 0.0f), 1000.0f);
+	Psyker_t* Boss = SpawnOn<Psyker_t>(World, ECataclysmTeam::Monsters, FVector::ZeroVector, 100000.0f);
+	if (!Attacker || !Boss)
+	{
+		AddError(TEXT("could not spawn the attacker and the Psyker"));
+		return false;
+	}
+	BringToTheSplit(Attacker, Boss, Psyker_t::MirrorSplitHealthFraction);
+	const TArray<Body_t*> Bodies = BodiesOf(Boss);
+	if (!TestEqual(TEXT("set-up: it split into three"), Bodies.Num(), 3))
+	{
+		return false;
+	}
+	TestEqual(TEXT("**while split, Psychic Collapse is never chosen**"),
+		Boss->EnemyAbilities()[Psyker_t::PsychicCollapseAbility].Phase, Psyker_t::PhaseNeverReached);
+
+	StepTo(Boss, LandsAt);
+	WhatABlowTakes(Attacker, Bodies[1], 700.0f);
+	StepTo(Boss, JoinBeginsAt - 0.05f);
+	TestTrue(TEXT("**they still hold just before 20 seconds**"), Boss->MirrorSplit == Psyker_t::EMirrorSplit::Holding);
+	StepTo(Boss, JoinBeginsAt);
+	if (!TestTrue(TEXT("**at 20 seconds they jump back**"), Boss->MirrorSplit == Psyker_t::EMirrorSplit::Joining))
+	{
+		return false;
+	}
+	for (const Body_t* Body : Bodies)
+	{
+		TestTrue(TEXT("each is in the air"), Body->bJumping);
+	}
+	const float Left = SumOfTheBodies(Boss);
+	StepTo(Boss, JoinBeginsAt + Psyker_t::MirrorSplitJumpSeconds);
+	if (!TestTrue(TEXT("**and join when they land**"), Boss->MirrorSplit == Psyker_t::EMirrorSplit::Joined))
+	{
+		return false;
+	}
+	TestEqual(TEXT("**their health is added back into one Psyker**"), HealthOf(Boss), Left, 0.5f);
+	TestFalse(TEXT("**it is shown again**"), Boss->IsHidden());
+	TestFalse(TEXT("**and can be targeted again**"), Boss->IsNeverATarget());
+	TestEqual(TEXT("**in the middle of its fight**"), FVector::Dist2D(Boss->GetActorLocation(), FVector::ZeroVector),
+		0.0, 1.0);
+	TestEqual(TEXT("**no body is left**"), CountOf<Body_t>(World), 0);
+	TestEqual(TEXT("none was killed"), Boss->BodiesKilledAtTheJoin, 0);
+
+	const FCataclysmEnemyAbility Collapse = Boss->EnemyAbilities()[Psyker_t::PsychicCollapseAbility];
+	TestEqual(TEXT("Psychic Collapse is its Psychic Collapse"), Collapse.Name, FName(TEXT("Psychic Collapse")));
+	TestEqual(TEXT("**joined, Psychic Collapse can be chosen**"), Collapse.Phase, 3);
+	TestEqual(TEXT("**6.5 m with none killed**"), Collapse.MarkerRadiusCm, 650.0f);
+	TestEqual(TEXT("**warned for the 2-second ceiling**"), Collapse.WindUpSeconds, 2.0f, 0.0001f);
+	TestEqual(TEXT("**every 20 seconds**"), Collapse.CooldownSeconds, 20.0f);
+	TestEqual(TEXT("**at 400%**"), Psyker_t::PsychicCollapseDamagePercentFor(0, 3), 400.0f, 0.001f);
+	TestEqual(TEXT("**cast as they join**"), Boss->NextPsychicCollapseAtSeconds,
+		JoinBeginsAt + Psyker_t::MirrorSplitJumpSeconds, 0.001f);
+	return true;
+}
+
+// --------------------------------------------------------------------------
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(
+	FCataclysmPsykerKillsShrinkTheCollapse,
+	"Cataclysm.Psyker.EachBodyKilledMakesPsychicCollapseSmallerAndWeaker",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmPsykerKillsShrinkTheCollapse::RunTest(const FString&)
+{
+	using namespace CataclysmPsykerTest;
+
+	// "Each body killed takes a third off its damage and 1.5 m off its radius": 5.0 m at 1.83 s with one killed, 3.5 m
+	// at 1.4 s with two. With one body left they join at once.
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!World)
+	{
+		AddError(TEXT("could not make a world"));
+		return false;
+	}
+	ON_SCOPE_EXIT { TearDown(World); };
+	CataclysmTestWorld::SilenceCriticalStrikes();
+
+	TestEqual(TEXT("**one killed: 5.0 m**"), Psyker_t::PsychicCollapseRadiusFor(1), 500.0f, 0.001f);
+	TestEqual(TEXT("**warned for 1.83 s**"), Psyker_t::PsychicCollapseWindUpFor(1), 0.4f + 5.0f / 3.5f, 0.001f);
+	TestEqual(TEXT("**at two thirds of 400%**"), Psyker_t::PsychicCollapseDamagePercentFor(1, 3), 800.0f / 3.0f, 0.01f);
+	TestEqual(TEXT("**two killed: 3.5 m**"), Psyker_t::PsychicCollapseRadiusFor(2), 350.0f, 0.001f);
+	TestEqual(TEXT("**warned for 1.4 s**"), Psyker_t::PsychicCollapseWindUpFor(2), 1.4f, 0.001f);
+	TestEqual(TEXT("**at a third of 400%**"), Psyker_t::PsychicCollapseDamagePercentFor(2, 3), 400.0f / 3.0f, 0.01f);
+
+	ACataclysmEnemyCharacter* Attacker = SpawnOn(World, ECataclysmTeam::Players, FVector(-3000.0f, 0.0f, 0.0f), 1000.0f);
+	Psyker_t* Boss = SpawnOn<Psyker_t>(World, ECataclysmTeam::Monsters, FVector::ZeroVector, 100000.0f);
+	if (!Attacker || !Boss)
+	{
+		AddError(TEXT("could not spawn the attacker and the Psyker"));
+		return false;
+	}
+	BringToTheSplit(Attacker, Boss, Psyker_t::MirrorSplitHealthFraction);
+	const TArray<Body_t*> Bodies = BodiesOf(Boss);
+	if (!TestEqual(TEXT("set-up: it split into three"), Bodies.Num(), 3))
+	{
+		return false;
+	}
+	StepTo(Boss, LandsAt);
+
+	Kill(Attacker, Bodies[0]);
+	StepTo(Boss, LandsAt + 1.0f);
+	TestTrue(TEXT("**one killed, the other two hold**"), Boss->MirrorSplit == Psyker_t::EMirrorSplit::Holding);
+	TestEqual(TEXT("**its health is the two left**"), HealthOf(Boss), SumOfTheBodies(Boss), 0.5f);
+	Kill(Attacker, Bodies[1]);
+	StepTo(Boss, LandsAt + 2.0f);
+	if (!TestTrue(TEXT("**with one left, they join at once**"), Boss->MirrorSplit == Psyker_t::EMirrorSplit::Joining))
+	{
+		return false;
+	}
+	StepTo(Boss, LandsAt + 2.0f + Psyker_t::MirrorSplitJumpSeconds);
+	if (!TestTrue(TEXT("set-up: joined"), Boss->MirrorSplit == Psyker_t::EMirrorSplit::Joined))
+	{
+		return false;
+	}
+	TestEqual(TEXT("**two were killed**"), Boss->BodiesKilledAtTheJoin, 2);
+	const FCataclysmEnemyAbility Collapse = Boss->EnemyAbilities()[Psyker_t::PsychicCollapseAbility];
+	TestEqual(TEXT("**its ring is 3.5 m**"), Collapse.MarkerRadiusCm, 350.0f, 0.001f);
+	TestEqual(TEXT("**warned for 1.4 s**"), Collapse.WindUpSeconds, 1.4f, 0.001f);
+
+	// ITS RING STRIKES INSIDE 3.5 M AND NOT OUTSIDE.
+	Boss->SetAttackDamage(100.0f);
+	ACataclysmEnemyCharacter* Inside = SpawnOn(World, ECataclysmTeam::Players, FVector(250.0f, 0.0f, 0.0f), 100000.0f);
+	ACataclysmEnemyCharacter* Outside = SpawnOn(World, ECataclysmTeam::Players, FVector(0.0f, 550.0f, 0.0f), 100000.0f);
+	if (!Inside || !Outside)
+	{
+		AddError(TEXT("could not spawn the two it could hit"));
+		return false;
+	}
+	Boss->UseEnemyAbility(Psyker_t::PsychicCollapseAbility, Inside, Inside->GetActorLocation());
+	TestTrue(TEXT("**the one inside its ring is struck**"), HealthOf(Inside) < 100000.0f);
+	TestEqual(TEXT("**the one outside it is not**"), HealthOf(Outside), 100000.0f);
+	TestEqual(TEXT("**and the next is 20 seconds away**"), Boss->NextPsychicCollapseAtSeconds,
+		static_cast<float>(World->GetTimeSeconds()) + 20.0f, 0.001f);
+	return true;
+}
+
+// --------------------------------------------------------------------------
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(
+	FCataclysmPsykerAllThreeKilled,
+	"Cataclysm.Psyker.KillingAllThreeBodiesKillsItWithNoFinale",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmPsykerAllThreeKilled::RunTest(const FString&)
+{
+	using namespace CataclysmPsykerTest;
+
+	// "All three killed: the Psyker dies and the finale is skipped".
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!World)
+	{
+		AddError(TEXT("could not make a world"));
+		return false;
+	}
+	ON_SCOPE_EXIT { TearDown(World); };
+
+	ACataclysmEnemyCharacter* Attacker = SpawnOn(World, ECataclysmTeam::Players, FVector(-3000.0f, 0.0f, 0.0f), 1000.0f);
+	Psyker_t* Boss = SpawnOn<Psyker_t>(World, ECataclysmTeam::Monsters, FVector::ZeroVector, 100000.0f);
+	if (!Attacker || !Boss)
+	{
+		AddError(TEXT("could not spawn the attacker and the Psyker"));
+		return false;
+	}
+	BringToTheSplit(Attacker, Boss, Psyker_t::MirrorSplitHealthFraction);
+	const TArray<Body_t*> Bodies = BodiesOf(Boss);
+	if (!TestEqual(TEXT("set-up: it split into three"), Bodies.Num(), 3))
+	{
+		return false;
+	}
+	StepTo(Boss, LandsAt);
+	const FVector LastAt = Bodies[2]->GetActorLocation();
+	for (Body_t* Body : Bodies)
+	{
+		Kill(Attacker, Body);
+	}
+	StepTo(Boss, LandsAt + 0.5f);
+	TestTrue(TEXT("**every body killed, it is dead**"), UCataclysmSkillEffects::IsDead(Boss));
+	TestTrue(TEXT("**with no finale**"), Boss->MirrorSplit == Psyker_t::EMirrorSplit::AllKilled);
+	TestFalse(TEXT("it is shown, so its death is seen"), Boss->IsHidden());
+	TestEqual(TEXT("where its last body fell"), FVector::Dist2D(Boss->GetActorLocation(), LastAt), 0.0, 1.0);
+	TestEqual(TEXT("**Psychic Collapse is never chosen**"),
+		Boss->EnemyAbilities()[Psyker_t::PsychicCollapseAbility].Phase, Psyker_t::PhaseNeverReached);
+	return true;
+}
+
+// --------------------------------------------------------------------------
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(
+	FCataclysmPsykerBodiesThrowOneAtATime,
+	"Cataclysm.Psyker.ItsBodiesThrowOneBlockAtATimeEveryEightSeconds",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmPsykerBodiesThrowOneAtATime::RunTest(const FString&)
+{
+	using namespace CataclysmPsykerTest;
+
+	// "Each body throws Hurled Ruin and lashes with Mind Lash". THE THREE SHARE ONE TIMER (the coordinating session's
+	// judgement, 2026-12-04): one block at a time, never a second while one is in flight, one every 8 seconds, thrown
+	// by the body that has gone longest without throwing.
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!World)
+	{
+		AddError(TEXT("could not make a world"));
+		return false;
+	}
+	ON_SCOPE_EXIT { TearDown(World); };
+
+	ACataclysmEnemyCharacter* Attacker = SpawnOn(World, ECataclysmTeam::Players, FVector(-3000.0f, 0.0f, 0.0f), 1000.0f);
+	Psyker_t* Boss = SpawnOn<Psyker_t>(World, ECataclysmTeam::Monsters, FVector::ZeroVector, 100000.0f);
+	if (!Attacker || !Boss)
+	{
+		AddError(TEXT("could not spawn the attacker and the Psyker"));
+		return false;
+	}
+	BringToTheSplit(Attacker, Boss, Psyker_t::MirrorSplitHealthFraction);
+	const TArray<Body_t*> Bodies = BodiesOf(Boss);
+	if (!TestEqual(TEXT("set-up: it split into three"), Bodies.Num(), 3))
+	{
+		return false;
+	}
+
+	// IN THE AIR, NONE THROWS.
+	TestFalse(TEXT("**no body throws while jumping out**"), Boss->MayThrowDuringTheSplit(Bodies[0], 0.0f));
+	StepTo(Boss, LandsAt);
+
+	// EACH BODY'S TARGET IS THE PLAYER, AT THE MIDDLE OF THE ROOM, 13 M FROM EVERY BODY.
+	Attacker->SetActorLocation(FVector::ZeroVector);
+	for (const Body_t* Body : Bodies)
+	{
+		ACataclysmEnemyController* Brain = Cast<ACataclysmEnemyController>(Body->GetController());
+		if (!TestNotNull(TEXT("set-up: a body has a brain"), Brain))
+		{
+			return false;
+		}
+		Brain->CurrentTarget = Attacker;
+	}
+
+	auto Throwers = [&](float Now)
+	{
+		TArray<const Body_t*> May;
+		for (const Body_t* Body : Bodies)
+		{
+			if (Boss->MayThrowDuringTheSplit(Body, Now))
+			{
+				May.Add(Body);
+			}
+		}
+		return May;
+	};
+
+	TArray<const Body_t*> First = Throwers(LandsAt);
+	if (!TestEqual(TEXT("**exactly one body may throw**"), First.Num(), 1))
+	{
+		return false;
+	}
+	Body_t* Thrower = const_cast<Body_t*>(First[0]);
+	for (int32 Index = 0; Index < Bodies.Num(); ++Index)
+	{
+		const FCataclysmEnemyAbility Ruin = Bodies[Index]->EnemyAbilities()[Psyker_t::HurledRuinAbility];
+		TestEqual(TEXT("**only that one is offered Hurled Ruin**"), Ruin.Phase != Psyker_t::PhaseNeverReached,
+			Bodies[Index] == Thrower);
+		TestEqual(TEXT("**from across the room**"), Ruin.MaxRangeCm, Psyker_t::PsykerAirReachCm);
+		const TArray<FCataclysmEnemyAbility> Abilities = Bodies[Index]->EnemyAbilities();
+		TestTrue(TEXT("**every body may lash**"), Abilities[Psyker_t::MindLashAbility].Phase != Psyker_t::PhaseNeverReached);
+		for (const int32 Never : {static_cast<int32>(Psyker_t::PsychicEchoAbility),
+								  static_cast<int32>(Psyker_t::MindRainAbility), static_cast<int32>(Psyker_t::DiveAbility),
+								  static_cast<int32>(Psyker_t::PsychicCollapseAbility)})
+		{
+			TestEqual(TEXT("**and nothing else**"), Abilities[Never].Phase, Psyker_t::PhaseNeverReached);
+		}
+	}
+
+	const float ThrownAt = static_cast<float>(World->GetTimeSeconds());
+	Thrower->UseEnemyAbility(Psyker_t::HurledRuinAbility, Attacker, Attacker->GetActorLocation());
+	if (!TestNotNull(TEXT("set-up: it threw a block"), Thrower->LastRuinHurled.Get()))
+	{
+		return false;
+	}
+	TestEqual(TEXT("**none may throw while its block is in flight**"),
+		Throwers(ThrownAt + Psyker_t::HurledRuinCooldownSeconds + 1.0f).Num(), 0);
+	Thrower->LastRuinHurled->Destroy();
+	Thrower->LastRuinHurled = nullptr;
+	TestEqual(TEXT("**none may throw for 8 seconds after**"),
+		Throwers(ThrownAt + Psyker_t::HurledRuinCooldownSeconds - 0.1f).Num(), 0);
+	const TArray<const Body_t*> Next = Throwers(ThrownAt + Psyker_t::HurledRuinCooldownSeconds);
+	if (TestEqual(TEXT("**then exactly one may**"), Next.Num(), 1))
+	{
+		TestTrue(TEXT("**and not the one that threw**"), Next[0] != Thrower);
+	}
+	return true;
+}
+
+// --------------------------------------------------------------------------
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(
+	FCataclysmPsykerLoadedBelowTwentyPercent,
+	"Cataclysm.Psyker.AFightLoadedAtOrBelowTwentyPercentSplits",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmPsykerLoadedBelowTwentyPercent::RunTest(const FString&)
+{
+	using namespace CataclysmPsykerTest;
+
+	// THE COORDINATING SESSION'S JUDGEMENT, 2026-12-04: its bodies are not saved, so a fight saved during the split comes
+	// back as one Psyker holding their health, at or below 20%, and splits again on its first frame.
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!World)
+	{
+		AddError(TEXT("could not make a world"));
+		return false;
+	}
+	ON_SCOPE_EXIT { TearDown(World); };
+
+	Psyker_t* Boss = SpawnOn<Psyker_t>(World, ECataclysmTeam::Monsters, FVector::ZeroVector, 100000.0f);
+	if (!Boss)
+	{
+		AddError(TEXT("could not spawn the Psyker"));
+		return false;
+	}
+	// AS A LOAD WRITES IT: its health straight onto the attribute, then its phase from that health.
+	const float Loaded = MaxHealthOf(Boss) * 0.15f;
+	WoundTo(Boss, Loaded);
+	Boss->RefreshPhase();
+	Boss->PhaseChangeEndsAtSeconds = -1.0f;
+	if (!TestEqual(TEXT("set-up: loaded in phase 3"), Boss->CurrentPhase(), 3))
+	{
+		return false;
+	}
+	TestFalse(TEXT("set-up: on the ground"), Boss->bAirborne);
+	Boss->Tick(0.0f);
+	if (!TestTrue(TEXT("**it splits on its first frame**"), Boss->MirrorSplit == Psyker_t::EMirrorSplit::JumpingOut))
+	{
+		return false;
+	}
+	TestEqual(TEXT("**into three bodies**"), BodiesOf(Boss).Num(), 3);
+	TestEqual(TEXT("**holding the health it was loaded with**"), SumOfTheBodies(Boss), Loaded, 1.0f);
+	return true;
+}
+
+// --------------------------------------------------------------------------
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(
+	FCataclysmPsykerSplitInWarsRoundRoom,
+	"Cataclysm.Psyker.InTheRoundBossRoomItsBodiesLandOnOpenFloor",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmPsykerSplitInWarsRoundRoom::RunTest(const FString&)
+{
+	using namespace CataclysmPsykerTest;
+
+	// THE ROUND BOSS ROOM WAR IS BUILDING, as the coordinating session gave it on 2026-12-04: 44 m across inside, the
+	// wall's inner face 22 m from the centre, the boss at the centre, four round pillars 4 m across centred 8 m out on
+	// the axes. Every landing point is on open floor wherever the player stands; and "a point that falls on a pillar or
+	// a wall moves to the nearest open floor", here a pillar set down on one.
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!World)
+	{
+		AddError(TEXT("could not make a world"));
+		return false;
+	}
+	ON_SCOPE_EXIT { TearDown(World); };
+
+	constexpr float PillarRadius = 200.0f;
+	constexpr float PillarOut = 800.0f;
+	constexpr float WallInside = 2200.0f;
+	const TArray<FVector> Pillars = {FVector(PillarOut, 0.0f, 0.0f), FVector(-PillarOut, 0.0f, 0.0f),
+									 FVector(0.0f, PillarOut, 0.0f), FVector(0.0f, -PillarOut, 0.0f)};
+	for (const FVector& Pillar : Pillars)
+	{
+		// A SQUARE THAT HOLDS THE ROUND PILLAR, so a body clear of it is clear of the pillar.
+		if (!SpawnWall(World, Pillar, FVector(PillarRadius, PillarRadius, 400.0f)))
+		{
+			AddError(TEXT("could not raise a pillar"));
+			return false;
+		}
+	}
+
+	const Psyker_t* Boss = SpawnOn<Psyker_t>(World, ECataclysmTeam::Monsters, FVector::ZeroVector, 100000.0f);
+	if (!Boss)
+	{
+		AddError(TEXT("could not spawn the Psyker"));
+		return false;
+	}
+	const float BodyRadius = Boss->GetCapsuleComponent()->GetScaledCapsuleRadius();
+	for (int32 Degrees = 0; Degrees < 360; Degrees += 15)
+	{
+		const FVector Player = FVector(FMath::Cos(FMath::DegreesToRadians(static_cast<float>(Degrees))),
+									   FMath::Sin(FMath::DegreesToRadians(static_cast<float>(Degrees))), 0.0f)
+			* 1000.0f;
+		for (const FVector& Point : Boss->MirrorSplitLandingPoints(FVector::ZeroVector, Player))
+		{
+			const double Out = FVector::Dist2D(Point, FVector::ZeroVector);
+			TestEqual(TEXT("**every point is on the 13 m circle: no pillar is in the way**"), Out, 1300.0, 0.5);
+			TestTrue(TEXT("**inside the room's wall**"), Out + BodyRadius < WallInside);
+			for (const FVector& Pillar : Pillars)
+			{
+				TestTrue(TEXT("**clear of every pillar**"),
+					FMath::Abs(Point.X - Pillar.X) > PillarRadius + BodyRadius
+						|| FMath::Abs(Point.Y - Pillar.Y) > PillarRadius + BodyRadius);
+			}
+		}
+	}
+
+	// A PILLAR ON THE FIRST POINT FOR A PLAYER DUE EAST: it moves inward until a body fits, and the others do not.
+	const FVector East(1000.0f, 0.0f, 0.0f);
+	const TArray<FVector> Before = Boss->MirrorSplitLandingPoints(FVector::ZeroVector, East);
+	if (!SpawnWall(World, Before[0], FVector(PillarRadius, PillarRadius, 400.0f)))
+	{
+		AddError(TEXT("could not raise the pillar on a point"));
+		return false;
+	}
+	const TArray<FVector> After = Boss->MirrorSplitLandingPoints(FVector::ZeroVector, East);
+	const double Moved = FVector::Dist2D(After[0], FVector::ZeroVector);
+	TestTrue(TEXT("**the point under the pillar moves toward the middle**"), Moved < 1300.0 - PillarRadius);
+	TestTrue(TEXT("**and stays out in the room, not pulled to the middle**"), Moved > 1300.0 - 2.0 * (PillarRadius + BodyRadius) - 50.0);
+	TestEqual(TEXT("**along its own line out**"),
+		FMath::Abs(FVector::DotProduct(After[0].GetSafeNormal2D(), Before[0].GetSafeNormal2D())), 1.0, 0.001);
+	TestEqual(TEXT("the other two stay where they were"), FVector::Dist2D(After[1], Before[1]), 0.0, 0.5);
+	TestEqual(TEXT("the other two stay where they were"), FVector::Dist2D(After[2], Before[2]), 0.0, 0.5);
 	return true;
 }
 

@@ -10,6 +10,7 @@ class ACataclysmDeviceWire;
 class ACataclysmEnemyCharacter;
 class ACataclysmGroundZone;
 class ACataclysmProjectile;
+class ACataclysmPsykerBodyCharacter;
 class UAnimSequence;
 
 /**
@@ -36,7 +37,15 @@ class UAnimSequence;
  * - **The Fall**: when the last conduit breaks it comes down, takes 50% more damage for 6 seconds, and its third phase
  *   begins on the ground with its ground attacks. **The third phase begins on the conduits, not on health.**
  *
- * NOT YET: Mirror Split and Psychic Collapse (P3), and pillars that break (P4).
+ * Pull request P3 builds its finale, in the third phase:
+ *
+ * - **Mirror Split**: at 20% it becomes three bodies (`ACataclysmPsykerBodyCharacter`), each holding a third of its
+ *   health, which jump to three points spread across the room and hold them. After 20 seconds, or when one is left,
+ *   those still standing join again with their health added back together. Killing all three kills it.
+ * - **Psychic Collapse**: a ring at its feet, cast as the bodies join and every 20 seconds after, smaller and weaker
+ *   for each body the player killed.
+ *
+ * NOT YET: pillars that break (P4).
  *
  * IT IS A GATEKEEPER TO THE GAME MODE, which is why it derives from that class: the game mode knows the boss by that
  * class when it records the Cataclysm Boss, seals the stairs, puts it on its rung, saves it and loads it, and the
@@ -69,6 +78,12 @@ public:
 	/** Rises when its health puts it in phase 2, after its parent has moved it there. */
 	virtual void HealthChanged() override;
 
+	/** While it is split apart it attacks nothing (P3): its bodies fight for it. */
+	virtual bool TakesNoHostileAction() const override;
+
+	/** While it is split apart nothing finds it and no blow lands on it (P3): its bodies hold its health. */
+	virtual bool IsNeverATarget() const override;
+
 	/** 31% of its maximum health until it falls, and nought after it falls or in phase 3. */
 	virtual float HealthItCannotFallBelow() const override;
 
@@ -88,6 +103,7 @@ public:
 		MindLashAbility = 2,
 		MindRainAbility = 3,
 		DiveAbility = 4,
+		PsychicCollapseAbility = 5,
 	};
 
 	// ----------------------------------------------------------------------
@@ -376,6 +392,154 @@ public:
 	static float DiveDelaySeconds();
 
 	// ----------------------------------------------------------------------
+	// Mirror Split, P3: "It becomes three bodies, each holding a third of its remaining health, which jump to three
+	// points 22.5 m apart around the room and hold them" (the attacks table, row 9).
+	// ----------------------------------------------------------------------
+
+	/** "Once, when the Psyker's health reaches 20%, in phase 3". */
+	static constexpr float MirrorSplitHealthFraction = 0.20f;
+
+	/** "It becomes three bodies, each holding a third of its remaining health". */
+	static constexpr int32 MirrorSplitBodyCount = 3;
+
+	/** "Three points on a circle of 13 m radius around the room's centre, 120 degrees apart, so each pair is 22.5 m
+	 *  apart". */
+	static constexpr float MirrorSplitCircleRadiusCm = 1300.0f;
+
+	/** "After 20 seconds (counted from the landing), or at once when only one body is left". */
+	static constexpr float MirrorSplitHoldSeconds = 20.0f;
+
+	/** "Dodge, 1.208 s, then Jump, 2.042 s": the bodies leave together in the jump and land on their markers. */
+	static constexpr float MirrorSplitDodgeSeconds = 1.208f;
+	static constexpr float MirrorSplitJumpSeconds = 2.042f;
+
+	/** The ring at each landing point: the smallest a marker is drawn at. The coordinating session's judgement,
+	 *  2026-12-04: the landing does no damage, so the ring is information and not a telegraph. */
+	static constexpr float MirrorSplitLandingRingRadiusCm = 100.0f;
+
+	static_assert(MirrorSplitHealthFraction < PsykerThirdPhaseHealthFraction, "The split is in the third phase.");
+
+	/** Where the split is in its course. */
+	enum class EMirrorSplit : uint8
+	{
+		NotYet,
+		/** Its bodies are on their way out to their points. */
+		JumpingOut,
+		/** Its bodies hold their points. */
+		Holding,
+		/** Those still standing are on their way back to the middle. */
+		Joining,
+		/** One again, casting Psychic Collapse. */
+		Joined,
+		/** Every body was killed, and so was it. */
+		AllKilled,
+	};
+
+	EMirrorSplit MirrorSplit = EMirrorSplit::NotYet;
+
+	/** From the split until the bodies have joined or all died: it is hidden, holds their health and is no target. */
+	bool IsSplitApart() const
+	{
+		return MirrorSplit == EMirrorSplit::JumpingOut || MirrorSplit == EMirrorSplit::Holding
+			|| MirrorSplit == EMirrorSplit::Joining;
+	}
+
+	/** Whether it should split now: in phase 3, on the ground, alive, at or below 20%, and not split before. */
+	bool ShouldSplit() const;
+
+	/**
+	 * Splits: three bodies, each a third of its health and carrying what it carries (`TakeTheStatsOf`), jump to their
+	 * points while it hides. Once. Called from `Tick`. PUBLIC FOR TESTS.
+	 *
+	 * @return whether it split
+	 */
+	bool BeginMirrorSplit();
+
+	/**
+	 * The split's course at `NowSeconds`: its health kept equal to its bodies', the landing, the join after 20 seconds
+	 * or at one body left, and its death when none is left. Called from `Tick` with the world's time. PUBLIC SO A TEST
+	 * CAN STEP IT THROUGH TIME.
+	 */
+	void StepMirrorSplit(float NowSeconds);
+
+	/**
+	 * Where its bodies land: `MirrorSplitBodyCount` points on the 13 m circle round `Centre`, turned so `Player` is
+	 * half way between two of them, each moved off a pillar or wall it would land in to the nearest open floor along
+	 * the line to the centre, and onto the navigation mesh where there is one. PUBLIC FOR TESTS.
+	 */
+	TArray<FVector> MirrorSplitLandingPoints(const FVector& Centre, const FVector& Player) const;
+
+	/** Its bodies, in the order they were raised. */
+	UPROPERTY(VisibleAnywhere, Category = "Cataclysm|Enemy")
+	TArray<TWeakObjectPtr<ACataclysmPsykerBodyCharacter>> SplitBodies;
+
+	/** How many of its bodies still stand. */
+	int32 SplitBodiesStanding() const;
+
+	/** How many the player killed before the join, which sets Psychic Collapse. Read at the join. */
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Cataclysm|Enemy")
+	int32 BodiesKilledAtTheJoin = 0;
+
+	/**
+	 * The middle of its fight: where it stood the first time it had a maximum health. The coordinating session's
+	 * judgement, 2026-12-04: the split's circle is centred here and the bodies join here, not where it has been walked
+	 * to by 20%. In a boss room it starts at the centre. A fight loaded from a save takes where it stands at the load.
+	 */
+	FVector FightCentre = FVector::ZeroVector;
+	bool bHasFightCentre = false;
+
+	/** When the split's present stage began, in world seconds. */
+	float MirrorSplitStageBeganAtSeconds = 0.0f;
+
+	/**
+	 * Whether `Body` is the one of its bodies that may throw Hurled Ruin at `NowSeconds`. THE THREE SHARE ONE TIMER
+	 * (the coordinating session's judgement, 2026-12-04): one block at a time, from one body, never a second while one
+	 * is in flight, one every 8 seconds, thrown by the standing body that has gone longest without throwing among
+	 * those whose target is beyond Mind Lash's reach.
+	 */
+	bool MayThrowDuringTheSplit(const ACataclysmPsykerBodyCharacter* Body, float NowSeconds) const;
+
+	// ----------------------------------------------------------------------
+	// Psychic Collapse, P3: "a ring at its feet, cast as the bodies join and every 20 seconds after. Its size and damage
+	// depend on how many bodies the player killed" (the attacks table, row 10).
+	// ----------------------------------------------------------------------
+
+	/** "6.5 m and lethal from full health with none killed", the cap on any telegraph. */
+	static constexpr float PsychicCollapseRadiusCm = 650.0f;
+
+	/** "Each body killed takes a third off its damage and 1.5 m off its radius". */
+	static constexpr float PsychicCollapseRadiusPerKillCm = 150.0f;
+
+	/** "400% of the Ultimate slot: it kills from full health, as Soul Harvest does". */
+	static constexpr float PsychicCollapseDamagePercent = 400.0f;
+
+	static_assert(PsychicCollapseDamagePercent == SoulHarvestDamagePercent, "Soul Harvest's figure, as the design says.");
+
+	/** "Cast as the bodies join and every 20 seconds after". */
+	static constexpr float PsychicCollapseCooldownSeconds = 20.0f;
+
+	/** "2.0 s at 6.5 m, the ceiling": the wind-up rule's 2-second ceiling. */
+	static constexpr float PsychicCollapseLongestWindUpSeconds = 2.0f;
+
+	/** Its clip, `Attack5` (3.0 s), strikes at 0.994 s (`game/docs/enemy-source-assets.md`, "The Psyker"). */
+	static constexpr float PsychicCollapseStrikeSeconds = 0.994f;
+	static constexpr float PsychicCollapseClipSeconds = 3.0f;
+
+	static_assert(PsychicCollapseStrikeSeconds < PsychicCollapseClipSeconds, "A clip's strike is inside the clip.");
+
+	/** Its radius with `Killed` bodies killed: 6.5 m less 1.5 m a kill. */
+	static float PsychicCollapseRadiusFor(int32 Killed);
+
+	/** Its wind-up at that radius: `0.4 + radius / 3.5` seconds, no longer than 2 seconds. */
+	static float PsychicCollapseWindUpFor(int32 Killed);
+
+	/** Its damage with `Killed` of `Bodies` killed: 400% less a share for each. */
+	static float PsychicCollapseDamagePercentFor(int32 Killed, int32 Bodies);
+
+	/** When it may cast Psychic Collapse next, in world seconds; the join sets it to the join. */
+	float NextPsychicCollapseAtSeconds = 0.0f;
+
+	// ----------------------------------------------------------------------
 	// The path it remembers, and what it leaves
 	// ----------------------------------------------------------------------
 
@@ -423,6 +587,10 @@ public:
 	static const TCHAR* DiveClipName;
 	static const TCHAR* MindRainClipName;
 	static const TCHAR* MindRainTags;
+	static const TCHAR* MirrorSplitDodgeClipName;
+	static const TCHAR* MirrorSplitJumpClipName;
+	static const TCHAR* PsychicCollapseClipName;
+	static const TCHAR* PsychicCollapseTags;
 
 	/**
 	 * WHEN EACH CLIP STRIKES, AT ITS AUTHORED SPEED, measured by `tools/measure_psyker_clips.py` on 2026-12-04 (the
@@ -480,6 +648,15 @@ public:
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Cataclysm|Enemy")
 	TObjectPtr<UAnimSequence> MindRainAnimation;
 
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Cataclysm|Enemy")
+	TObjectPtr<UAnimSequence> MirrorSplitDodgeAnimation;
+
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Cataclysm|Enemy")
+	TObjectPtr<UAnimSequence> MirrorSplitJumpAnimation;
+
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Cataclysm|Enemy")
+	TObjectPtr<UAnimSequence> PsychicCollapseAnimation;
+
 	/** Its idle and walk on the ground, kept while it flies on `HoverAnimation`. */
 	UPROPERTY()
 	TObjectPtr<UAnimSequence> GroundIdleAnimation;
@@ -487,9 +664,31 @@ public:
 	UPROPERTY()
 	TObjectPtr<UAnimSequence> GroundWalkAnimation;
 
+protected:
+	/** Starts the clip of an attack that waits so its strike arrives as its wind-up ends. Each frame, from `Tick`; a
+	 *  body calls it too. */
+	void PlayThePendingClip();
+
 private:
 	/** When the path was last sampled, in world seconds. */
 	float LastPathSampleSeconds = -1.0f;
+
+	/** Hides it, with no body and no movement, or shows it again where it is. */
+	void HideWhileSplit(bool bHide);
+
+	/** Sends the bodies still standing back to the middle. */
+	void BeginTheJoin(float NowSeconds);
+
+	/** One again: where the bodies joined, with their health, ready to cast Psychic Collapse. */
+	void FinishTheJoin(float NowSeconds);
+
+	/** Every body killed: it shows where the last fell and dies there, credited to whoever killed that one. */
+	void DieWithItsLastBody();
+
+	/** Where the last body to fall fell, and who killed it, kept as each falls. */
+	FVector LastBodyFellAt = FVector::ZeroVector;
+	TWeakObjectPtr<AActor> LastBodyKilledBy;
+	TArray<bool> SplitBodySeenDead;
 
 	/** Moves each tether to run from the Psyker to its anchor, and takes down the tether of a broken one. */
 	void SpanSoulAnchorTethers();
