@@ -7303,7 +7303,7 @@ The two are built and run together in one window.
 
   
 
-### **The Psyker, the Demonic Cataclysm's boss (ruled 2026-12-04; its ground fight is built, #3037 P1, and its air phase, Mirror Split and breakable pillars are not yet built)**
+### **The Psyker, the Demonic Cataclysm's boss (ruled 2026-12-04; its ground fight, air phase and finale are built, #3037 P1, P2 and P3, and breakable pillars are not yet built)**
 
 **The Psyker replaces the Gatekeeper as the Demonic Cataclysm's boss, in the Demonic arena of the Cataclysm dungeon
 only.** The project owner, 2026-12-04, verbatim: "I have that "Psyker" enemy that I think we should use for the
