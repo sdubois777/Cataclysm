@@ -2955,6 +2955,21 @@ public:
 	class ACataclysmEnemyCharacter* CataclysmBossNow() const;
 
 	/**
+	 * Gives the Cataclysm boss just placed on this floor what the ordinary dungeons defeated give it: issue #3037, slice
+	 * S4, `FCataclysmArenaBossStrength`. Its arena's own contributions and its share of the unplaced, read from the
+	 * run's `CataclysmContributions` and the bound dungeon's `Arenas`. Nothing outside a Cataclysm-type dungeon, and
+	 * nothing without a run.
+	 *
+	 * `bRestored` IS A BOSS A LOAD PUT BACK. Its health, damage, armour and modifiers came back from its record already
+	 * raised, so only the two figures a save does not hold are written: the attack speed and the creatures per call.
+	 * Nothing is given twice.
+	 *
+	 * Called where the population places the Cataclysm boss and where a load notes it again, whatever class the boss
+	 * is. Public so a test can give a boss of another class what a placed one is given.
+	 */
+	void GiveTheArenaBossItsContributions(class ACataclysmEnemyCharacter* Boss, bool bRestored);
+
+	/**
 	 * WHICH CATACLYSM THE CATACLYSM BOSS ON THIS FLOOR BELONGS TO, AND SO WHICH BOSS IT IS. Issue #3037, slices S3 and
 	 * S4. THE ONE PLACE THAT DECIDES IT.
 	 *
