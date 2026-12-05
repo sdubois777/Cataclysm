@@ -2939,6 +2939,25 @@ public:
 	 */
 	ECataclysmType CataclysmTheBossBelongsTo() const;
 
+	/** `CataclysmBossNow` of the dungeon game mode of `WorldContext`'s world, or null: what the HUD's boss bar reads. */
+	static class ACataclysmEnemyCharacter* CataclysmBossIn(const UObject* WorldContext);
+
+	/**
+	 * The class the Cataclysm Boss of `Cataclysm` is: the Psyker for the Demonic Cataclysm, and the Gatekeeper for every
+	 * other, whose own boss is not built yet. Judgement of 2026-12-04: `None` takes the Gatekeeper, so a boss floor
+	 * built with no empire behind it is the floor it always was.
+	 */
+	static TSubclassOf<class ACataclysmEnemyCharacter> CataclysmBossClassFor(ECataclysmType Cataclysm);
+
+	/**
+	 * The class a saved creature comes back as in place of its archetype's, or null for its archetype's: the Cataclysm
+	 * Boss's class (`CataclysmBossClassFor`) for the saved Gatekeeper at `CataclysmBossRungHere` on
+	 * `IsTheCataclysmBossFloor`, which is the creature `SpawnPlacedCreature` made that class: the Cataclysm Boss rung
+	 * in the last arena and the Boss rung in every earlier one, since slice S3. Its record names the
+	 * Gatekeeper's archetype row, which the Psyker reads. Issue #3037, slice S4.
+	 */
+	TSubclassOf<class ACataclysmEnemyCharacter> ClassToRestore(const struct FCataclysmSavedCreature& Saved) const;
+
 	/**
 	 * Whether the Cataclysm Boss seals the stairs: on its floor, while it stands. Ruling R5 of 2026-11-02 by the
 	 * coordinating session: "the last floor's stairs stay sealed until the Cataclysm Boss dies". Those stairs are the

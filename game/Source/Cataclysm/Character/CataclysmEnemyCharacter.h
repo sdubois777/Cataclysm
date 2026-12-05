@@ -2351,6 +2351,57 @@ public:
 	int32 PhaseReached = 1;
 
 	// ----------------------------------------------------------------------
+	// Changing phase
+	//
+	// "A transition is brief and partial, never a stop. At each threshold the creature channels its soul-siphon
+	// animation for about 2 seconds and takes 90% reduced damage while it plays. It stays killable" (the Gatekeeper's
+	// section of `docs/Cataclysm_GDD_v2.md`). Built for issue #3037, slice S4, because the Psyker's phase changes need
+	// it too. **A "less" multiplier, never an immunity**: it multiplies with every other share
+	// (`DamageTakenShareFromItsOwnMechanics`), so with the Psyker's anchors all standing it takes 0.25 x 0.1 of a blow,
+	// and never nothing.
+	// ----------------------------------------------------------------------
+
+	/** How long a phase change lasts, in seconds: the design's "about 2 seconds". */
+	static constexpr float PhaseChangeSeconds = 2.0f;
+
+	/** The share of a blow a creature changing phase takes: the design's "90% reduced damage". */
+	static constexpr float PhaseChangeDamageTakenShare = 0.1f;
+
+	static_assert(PhaseChangeDamageTakenShare > 0.0f,
+		"A phase change that took no damage would be the full invulnerability the design forbids.");
+
+	/** When the phase change under way ends, in world seconds; below zero when none has begun. Read by tests. */
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Cataclysm|Enemy")
+	float PhaseChangeEndsAtSeconds = -1.0f;
+
+	/** How many phase changes this creature has begun. One for each time `RefreshPhase` moved it, however many
+	 *  thresholds that move passed. Read by tests. */
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Cataclysm|Enemy")
+	int32 PhaseChangesBegun = 0;
+
+	virtual bool IsChangingPhase() const override;
+
+	virtual float DamageTakenShareFromItsOwnMechanics() const override;
+
+protected:
+	/**
+	 * Begins the phase change: the clock above, and `PlayPhaseChangeClip`. Called by `RefreshPhase` when it moves the
+	 * creature, once however many thresholds one blow passed.
+	 */
+	void BeginPhaseChange(int32 FromPhase, int32 ToPhase);
+
+	/** Plays the clip a creature changes phase with, over `Seconds`. Nothing here; a class with art overrides it. */
+	virtual void PlayPhaseChangeClip(float Seconds) {}
+
+public:
+	/**
+	 * What it is called on screen when that is not its archetype row's name, or an empty string for the row's. The
+	 * Psyker reads the Gatekeeper's row and is called the Psyker. `UCataclysmCreaturePanel::NameOf` reads it. Issue
+	 * #3037, slice S4.
+	 */
+	virtual FString NameInsteadOfItsRow() const { return FString(); }
+
+	// ----------------------------------------------------------------------
 	// Lining an attack animation up with the moment it deals damage
 	//
 	// **THE PROBLEM THESE TWO SOLVE.** A telegraphed attack lands exactly when

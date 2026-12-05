@@ -21,6 +21,7 @@
 #include "Engine/Font.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
+#include "Interface/CataclysmBossBar.h"
 #include "Interface/CataclysmCreaturePanel.h"
 #include "Interface/CataclysmEmpireStatusBar.h"
 #include "Interface/CataclysmExperienceBar.h"
@@ -123,6 +124,13 @@ void ACataclysmHUD::DrawHUD()
 
 	// A RESUMED WALK WAITING FOR ITS FIRST PRESS. Issue #2970.
 	DrawResumeHoldLine();
+
+	// THE CATACLYSM BOSS'S BAR, AND THE CREATURE PANEL UNDER IT. Issue #3037, slice S4.
+	BossBarBottomPx = -1.0f;
+	if (UCataclysmBossBar::Enabled())
+	{
+		DrawBossBar();
+	}
 
 	// LAST, SO IT SITS ON TOP OF EVERYTHING. The panel hides most of what is
 	// behind it and covers a strip of the screen; a damage number or a drop
@@ -1402,9 +1410,7 @@ void ACataclysmHUD::DrawCreaturePanel()
 	// of a generated table rather than out of this file, so a creature or a rung
 	// renamed in the design workbook is renamed on screen.
 	const FString Title = UCataclysmCreaturePanel::TitleFor(
-		UCataclysmCreaturePanel::ArchetypeNameForRow(
-			UCataclysmCreaturePanel::LoadEnemyArchetypeTable(),
-			Creature->ArchetypeRow),
+		UCataclysmCreaturePanel::NameOf(Creature, UCataclysmCreaturePanel::LoadEnemyArchetypeTable()),
 		UCataclysmEnemyRarity::RarityNameForStep(
 			UCataclysmEnemyRarity::LoadEnemyRarityTable(),
 			Creature->RarityStep));
@@ -1469,7 +1475,9 @@ void ACataclysmHUD::DrawCreaturePanel()
 	}
 
 	const FBox2D Panel = UCataclysmCreaturePanel::PanelBoxFor(
-		FVector2D(Canvas->SizeX, Canvas->SizeY), ContentWidth, ContentHeight);
+		FVector2D(Canvas->SizeX, Canvas->SizeY), ContentWidth, ContentHeight,
+		BossBarBottomPx >= 0.0f ? BossBarBottomPx + UCataclysmBossBar::GapToCreaturePanelPx
+								: UCataclysmCreaturePanel::TopMarginPx);
 
 	FLinearColor Fill = UCataclysmCombatOverlay::ColourFromHex(
 		UCataclysmCreaturePanel::PanelHex);
@@ -1548,6 +1556,68 @@ void ACataclysmHUD::DrawCreaturePanel()
 		Top += static_cast<float>(
 			ModifierBoxes[Index].Max.Y - ModifierBoxes[Index].Min.Y);
 	}
+}
+
+void ACataclysmHUD::DrawBossBar()
+{
+	const ACataclysmEnemyCharacter* Boss = ACataclysmDungeonGameMode::CataclysmBossIn(this);
+	float Health = 0.0f;
+	float MaxHealth = 0.0f;
+	if (!Boss || !UCataclysmCombatOverlay::VitalsOf(Boss, Health, MaxHealth)
+		|| !UCataclysmBossBar::ShouldShowFor(Boss, Health, MaxHealth))
+	{
+		return;
+	}
+
+	const FString Name = UCataclysmCreaturePanel::NameOf(Boss, UCataclysmCreaturePanel::LoadEnemyArchetypeTable());
+	const FString Figures = UCataclysmCombatOverlay::PoolTextFor(Health, MaxHealth);
+	const FBox2D NameBox = MeasureTextCentred(Name, 0.0f, 0.0f, UCataclysmBossBar::NameScale);
+	const FBox2D FiguresBox = MeasureTextCentred(Figures, 0.0f, 0.0f, UCataclysmBossBar::FiguresScale);
+	const float NameHeight = static_cast<float>(NameBox.Max.Y - NameBox.Min.Y);
+	const float FiguresHeight = static_cast<float>(FiguresBox.Max.Y - FiguresBox.Min.Y);
+	const float BarRowHeight = FMath::Max(UCataclysmBossBar::BarHeightPx, FiguresHeight);
+
+	const FBox2D Panel = UCataclysmBossBar::BoxFor(FVector2D(Canvas->SizeX, Canvas->SizeY),
+												   NameHeight + UCataclysmBossBar::LineGapPx + BarRowHeight);
+	BossBarBottomPx = static_cast<float>(Panel.Max.Y);
+
+	// THE CREATURE PANEL'S OWN PANEL, EDGE, INK AND BAR, so the two read as one game's.
+	FLinearColor Fill = UCataclysmCombatOverlay::ColourFromHex(UCataclysmCreaturePanel::PanelHex);
+	Fill.A = UCataclysmCreaturePanel::PanelOpacity;
+	DrawRect(Fill, static_cast<float>(Panel.Min.X), static_cast<float>(Panel.Min.Y),
+			 static_cast<float>(Panel.Max.X - Panel.Min.X), static_cast<float>(Panel.Max.Y - Panel.Min.Y));
+	DrawBorder(Panel, UCataclysmCreaturePanel::EdgePx,
+			   UCataclysmCombatOverlay::ColourFromHex(UCataclysmCreaturePanel::EdgeHex));
+
+	const FLinearColor Ink = UCataclysmCombatOverlay::ColourFromHex(UCataclysmCreaturePanel::InkHex);
+	const float CentreX = static_cast<float>(Panel.Min.X + Panel.Max.X) * 0.5f;
+	const float InnerLeft = static_cast<float>(Panel.Min.X) + UCataclysmBossBar::PaddingPx;
+	const float InnerWidth = static_cast<float>(Panel.Max.X - Panel.Min.X) - UCataclysmBossBar::PaddingPx * 2.0f;
+	float Top = static_cast<float>(Panel.Min.Y) + UCataclysmBossBar::PaddingPx;
+
+	DrawTextCentred(Name, Ink, CentreX, Top, UCataclysmBossBar::NameScale);
+	Top += NameHeight + UCataclysmBossBar::LineGapPx;
+
+	const float BarTop = Top + (BarRowHeight - UCataclysmBossBar::BarHeightPx) * 0.5f;
+	DrawRect(UCataclysmCombatOverlay::ColourFromHex(UCataclysmCombatOverlay::HealthFillHexFor(Boss, GetOwningPawn())),
+			 InnerLeft, BarTop, InnerWidth * UCataclysmBossBar::FillFor(Health, MaxHealth),
+			 UCataclysmBossBar::BarHeightPx);
+	DrawBorder(FBox2D(FVector2D(InnerLeft, BarTop), FVector2D(InnerLeft + InnerWidth, BarTop + UCataclysmBossBar::BarHeightPx)),
+			   UCataclysmCreaturePanel::BarOutlinePx,
+			   UCataclysmCombatOverlay::ColourFromHex(UCataclysmCreaturePanel::EdgeHex));
+
+	// A MARK WHERE EACH PHASE BEGINS, standing a little above and below the bar so it reads over the fill and the
+	// panel alike.
+	const FLinearColor MarkInk = UCataclysmCombatOverlay::ColourFromHex(UCataclysmBossBar::MarkHex);
+	for (const float Mark : UCataclysmBossBar::MarksFor(Boss->PhaseHealthFractions))
+	{
+		const float X = UCataclysmBossBar::MarkXFor(InnerLeft, InnerWidth, Mark);
+		DrawRect(MarkInk, X - UCataclysmBossBar::MarkWidthPx * 0.5f, BarTop - UCataclysmBossBar::MarkOverhangPx,
+				 UCataclysmBossBar::MarkWidthPx, UCataclysmBossBar::BarHeightPx + UCataclysmBossBar::MarkOverhangPx * 2.0f);
+	}
+
+	DrawTextCentred(Figures, Ink, CentreX, Top + (BarRowHeight - FiguresHeight) * 0.5f,
+					UCataclysmBossBar::FiguresScale);
 }
 
 void ACataclysmHUD::DrawDropNames()

@@ -256,6 +256,17 @@ private:
 	void DrawCreaturePanel();
 
 	/**
+	 * The Cataclysm Boss's bar at the top of the screen, while one stands: its name, its health and a mark where each
+	 * of its phases begins. Every judgement is `UCataclysmBossBar`'s. Issue #3037, slice S4.
+	 *
+	 * DRAWN BEFORE THE CREATURE PANEL, which reads `BossBarBottomPx` to stand under it.
+	 */
+	void DrawBossBar();
+
+	/** The bottom of the boss bar's panel this frame, or a negative number when it was not drawn. */
+	float BossBarBottomPx = -1.0f;
+
+	/**
 	 * The creature the cursor is pointing at, or nullptr.
 	 *
 	 * AN OBJECT QUERY FOR PAWNS, NOT A TRACE ON THE VISIBILITY CHANNEL, and

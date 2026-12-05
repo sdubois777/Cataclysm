@@ -415,7 +415,15 @@ def test_the_thresholds_are_given_to_the_engine_highest_first():
 
 def test_it_is_the_only_creature_with_phases():
     """Six of the seven are in phase 1 for ever, which is why every ability
-    defaults to phase 1 and nothing else in the game sets PhaseHealthFractions."""
+    defaults to phase 1.
+
+    THE PSYKER IS THE ONE EXCEPTION, AND IT IS NAMED RATHER THAN MODELLED. Its
+    C++ class sets PhaseHealthFractions too (issue #3037, slice S4), and it has
+    no entry here on purpose: ruled E4 on 2026-12-04, a Cataclysm boss's chance
+    of killing the player comes from the arena formula's risk constant M, not
+    from a per-creature model. Its figures are pinned to its design in
+    `test_psyker_matches_the_design.py`. Any other creature with phases still
+    needs its entry in PHASE_TRANSITIONS."""
     from cataclysm_sim.enemy_abilities import PHASE_TRANSITIONS
 
     assert list(PHASE_TRANSITIONS) == ["Gatekeeper"], (

@@ -1180,11 +1180,39 @@ bool ACataclysmEnemyCharacter::RefreshPhase()
 		*GetNameSafe(this), PhaseReached, PhaseHealthFractions.Num() + 1,
 		Fraction * 100.0f);
 
-	// The value is unused today and is what a future transition animation or
-	// a screen effect would hang off.
-	(void)From;
+	// AND THE PHASE CHANGE BEGINS: about 2 seconds at 90% less damage taken, during which it starts nothing new. Once
+	// for the move, however many thresholds this blow passed.
+	BeginPhaseChange(From, PhaseReached);
 
 	return true;
+}
+
+void ACataclysmEnemyCharacter::BeginPhaseChange(int32 FromPhase, int32 ToPhase)
+{
+	const UWorld* World = GetWorld();
+	if (!World)
+	{
+		return;
+	}
+	PhaseChangeEndsAtSeconds = World->GetTimeSeconds() + PhaseChangeSeconds;
+	++PhaseChangesBegun;
+	UE_LOG(LogCataclysm, Log,
+		TEXT("%s is changing from phase %d to phase %d for %.1f seconds, taking %.0f%% less damage and starting "
+			 "nothing new."),
+		*GetNameSafe(this), FromPhase, ToPhase, PhaseChangeSeconds,
+		(1.0f - PhaseChangeDamageTakenShare) * 100.0f);
+	PlayPhaseChangeClip(PhaseChangeSeconds);
+}
+
+bool ACataclysmEnemyCharacter::IsChangingPhase() const
+{
+	const UWorld* World = GetWorld();
+	return World && PhaseChangeEndsAtSeconds >= 0.0f && World->GetTimeSeconds() < PhaseChangeEndsAtSeconds;
+}
+
+float ACataclysmEnemyCharacter::DamageTakenShareFromItsOwnMechanics() const
+{
+	return IsChangingPhase() ? PhaseChangeDamageTakenShare : 1.0f;
 }
 
 float ACataclysmEnemyCharacter::CommanderMultiplier() const

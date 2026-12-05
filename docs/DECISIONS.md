@@ -192,6 +192,146 @@ this file. Slice S3 of `docs/Proposal_Cataclysm_Boss_Room.md`.
 
 ---
 
+## 2026-12-04 — The Psyker fights on the ground as the Demonic Cataclysm's boss; a boss changing phase takes 90% less for 2 seconds; a boss bar shows its health and phase marks
+
+**Affects:** `game/Source/Cataclysm/Character/CataclysmPsykerCharacter.h` and `.cpp` (new);
+`game/Source/Cataclysm/Character/CataclysmSoulAnchorCharacter.h` and `.cpp` (new);
+`game/Source/Cataclysm/Character/CataclysmEnemyCharacter.h` and `.cpp` (the phase change, `NameInsteadOfItsRow`);
+`game/Source/Cataclysm/Character/CataclysmCharacterBase.h` (`IsChangingPhase`, `DamageTakenShareFromItsOwnMechanics`,
+`FCataclysmEnemyAbility::ConeAngleDegrees`); `game/Source/Cataclysm/Character/CataclysmGatekeeperCharacter.h` and
+`.cpp` (its phase-change clip; `ResolveBody` virtual; its one-shot helpers protected);
+`game/Source/Cataclysm/Character/CataclysmEnemyController.cpp` (the phase-change gate, the cone marker);
+`game/Source/Cataclysm/AbilitySystem/CataclysmDamageCalculation.cpp` (step 6a5);
+`game/Source/Cataclysm/AbilitySystem/CataclysmTelegraphMarker.h` and `.cpp` (`ShowCone`);
+`game/Source/Cataclysm/Cataclysm.Build.cs` (`ProceduralMeshComponent`);
+`game/Source/Cataclysm/Dungeon/CataclysmDungeonGameMode.h` and `.cpp` (`CataclysmTheBossBelongsTo`,
+`CataclysmBossClassFor`, `ClassToRestore`, `CataclysmBossIn`); `game/Source/Cataclysm/Save/CataclysmSaveApply.h` and
+`.cpp`; `game/Source/Cataclysm/Interface/CataclysmBossBar.h` and `.cpp` (new), `CataclysmHUD.h` and `.cpp`,
+`CataclysmCreaturePanel.h` and `.cpp`; the tests in `CataclysmPhaseChangeTests.cpp`, `CataclysmConeMarkerTests.cpp`,
+`CataclysmPsykerTests.cpp` and `CataclysmBossBarTests.cpp` (new), `CataclysmGatekeeperTests.cpp` and
+`CataclysmBossFloorTests.cpp`; `tools/tests/test_psyker_matches_the_design.py` (new),
+`test_gatekeeper_matches_the_model.py`, `test_enemy_abilities.py` and
+`test_hooks_no_headless_test_can_drive_still_call_their_jobs.py`; `tools/measure_psyker_clips.py` (new);
+`game/Config/DefaultGame.ini` (the PsykerEpic folders cooked); `game/docs/enemy-source-assets.md` (the Psyker's
+measurement); `docs/Proposal_Psyker_Boss_Fight.md` (its clip column and a correction); this file. No data and no
+workbook change.
+
+### What it is
+
+Issue #3037, slice S4, pull request P1 of four: the Psyker's fight on the ground, as `docs/Proposal_Psyker_Boss_Fight.md`
+designs it and the project owner ruled it on 2026-12-04. Its air phase (P2), Mirror Split and Psychic Collapse (P3) and
+pillars that break (P4) are not in this change. **Until P2, its second phase fights as its first does.**
+
+### The phase change, for every boss with phases
+
+The Gatekeeper's section of `docs/Cataclysm_GDD_v2.md` already designs it: "A transition is brief and partial, never a
+stop ... for about 2 seconds and takes 90% reduced damage while it plays. It stays killable". The coordinating session
+ruled on 2026-12-04 (E2) that it is built once, in `ACataclysmEnemyCharacter`, for every creature with phases.
+
+- **2 seconds, from the blow that crossed the threshold.** One blow past two thresholds begins one change.
+- **It starts nothing new while it changes.** The controller stops it and chooses nothing.
+- **A wind-up it had already begun still lands.** Judgement: crossing a threshold never cancels a telegraphed attack,
+  so a player cannot erase a marker they are standing in by pushing the boss over a line.
+- **90% less, as one "less" multiplier and never an immunity.** It is step 6a5 of the damage calculation, read from
+  `DamageTakenShareFromItsOwnMechanics`, clamped to at least 0.01 so nothing ever reads as immune.
+- **A blow that cannot be mitigated is not lowered**, as the rule of 2026-10-12 already gives every "less" step.
+
+The Gatekeeper channels Soul_Siphon (Soulfall's clip) for its change, unless it is winding up.
+`Cataclysm.Gatekeeper.ItKeepsEveryEarlierPhasesAbilities` waits out each change before it reads the next phase's
+choice; that is the only existing test the change touches.
+
+### The Psyker
+
+**It is a Gatekeeper to the game mode**, which is why `ACataclysmPsykerCharacter` derives from that class: the game mode
+knows the boss by it when it records the Cataclysm Boss, seals the stairs, puts it on its rung, saves it and loads it.
+
+**It reads the Gatekeeper's archetype row**, ruled by the coordinating session on 2026-12-04 (E3): its stat block is
+the Gatekeeper's until there is a reason for its own. Its phases, attacks, reach and clips are its own.
+
+**Which boss stands on the Cataclysm floor** is decided in one place, `CataclysmTheBossBelongsTo`, which returns the
+Cataclysm that sent the dungeon (addition A). Slices S2 and S3 change that function and nothing else.
+`CataclysmBossClassFor` gives the Psyker for Demonic and the Gatekeeper for every other. **`None` takes the Gatekeeper.
+Judgement**, so a boss floor built with no empire behind it is the floor it always was.
+
+**A save puts it back as the Psyker.** A save record names an archetype row, and the Psyker's is the Gatekeeper's, so
+the row cannot tell them apart. The save's map from row to class now skips a class that reads its parent's row, and the
+dungeon names the class to put back for the saved Gatekeeper on the Cataclysm Boss's rung on its floor
+(`ClassToRestore`), by the same rule `SpawnPlacedCreature` used.
+
+**Its attacks on the ground**, the proposal's figures and these judgements:
+
+| Attack | From the proposal | Judgement |
+|---|---|---|
+| Mind Lash, its basic attack | 120 degree cone, 3 m; the cone marker, 1.26 s (the rule at 3 m); Attack6 | 100% of a hit, the basic slot's, as Dread Cleave's |
+| Hurled Ruin | bursts 1.5 m where it stops; no ground marker; stops on geometry; Attack1 (was Attack2) | 14 m reach (Soulfall's); never inside 1.5 m + its body + 1 m; 12 m/s flat; a 1 s wind-up while the block is seen lifting; 8 s cooldown; 150% |
+| Psychic Echo | the target's last 3 s of path; glows 1.5 s; burns 5 s; Attack4 | **1 m half-width, not the proposal's 0.75 m**: a marker narrower than 1 m is not drawn at all (`ACataclysmTelegraphMarker::SmallestUsefulRadiusCm`), and an undrawn telegraph breaks the rule that every telegraph is drawn. 150%; 10% a second burning; 12 s cooldown; lanes of at least 2 m; each enemy struck once |
+| Soul Anchors | three, tethered; 75% times the share standing, one multiplier | each holds 5% of the Psyker's maximum health; they rise 12 m from it, a third of the way round from each other |
+
+**The 1.5 s glow is a judgement against the 0.61 s the rule gives** the proposal's 0.75 m half-width (E6, approved
+2026-12-04): the path is the player's own past, so they need the time to step off it.
+
+**Reductions multiply**, the owner's ruling of 2026-12-04: with every anchor standing during a phase change, a blow
+takes 0.25 x 0.1 = 0.025 of itself, 97.5% less.
+
+**A blow that cannot be mitigated skips the anchors as well as the change**, the rule of 2026-10-12 kept. Ruled by the
+coordinating session on 2026-12-04 (E5), which is telling the owner, who may overrule it. The only such blows are
+retaliation carrying `retaliation_cannot_be_mitigated` (the enchantment that grants it has weight 3.0 of 1,124, about
+0.27%; Undying Rage grants it below 25% health) and the reflection of the Blood for Blood keystone
+(`Bulwark_keystone_tw_final`), **which is the case that passes the anchors**. The ruling's reason: no common build
+ignores the anchors through such hits. Both sources are retaliation, paid for by taking the Psyker's hits, and the
+anchors still cut that build's own skill damage. Overruling it means deleting one condition, the
+`!Hit.bCannotBeMitigated` in step 6a5.
+
+**Its anchors on a loaded floor.** The anchors are marked as raised by a rule, so the save skips them as it skips
+every rule-raised creature it cannot place again (`CataclysmSaveGather.cpp`), and they never hold a floor uncleared. A
+reloaded Psyker raises three new anchors. If any anchors are found standing when it raises them, it takes those
+instead of raising more. Judgement. `Cataclysm.BossFloor.TheDemonicCataclysmsBossIsThePsykerAndALoadPutsItBackAsThePsyker`
+places the Psyker on a Demonic boss floor and puts a saved one back as the Psyker, with War's boss as its control.
+
+**Its body and its clips, measured 2026-12-04** by `tools/measure_psyker_clips.py` in the main checkout; the figures
+are in `game/docs/enemy-source-assets.md`, "The Psyker". Every clip choice below was **chosen from the measured strike
+times, provisional until the owner has seen it play**, ruled by the coordinating session on 2026-12-04:
+
+- **Its capsule is 142.8 cm half height**, half the mesh's measured 285.6 cm, **and 70 cm radius**, a judgement about
+  the box's 68.4 cm half-depth. It was the Gatekeeper's 155.53 cm.
+- **Mind Lash plays Attack6, struck at 0.518 s**, and the clip starts 0.739 s into the 1.257 s wind-up at rate 1, so
+  its strike lands as the wind-up ends, the way Dread Cleave's is lined up.
+- **Hurled Ruin plays Attack1, struck at 0.672 s**, started 0.328 s into its 1.0 s wind-up. It was Attack2, which
+  strikes 0.146 s in, too early for a block to be seen lifting. Attack2 is now a spare.
+- **Psychic Echo keeps Attack4.** It is only the cast; the echo times its own eruption, so the clip is not lined up.
+- **Attack3 is not used**: its three rules disagree by 1.04 s.
+- The strike and clip times are constants in `CataclysmPsykerCharacter.h`, pinned to the measurement by
+  `tools/tests/test_psyker_matches_the_design.py`.
+
+**A CORRECTION TO `docs/Proposal_Psyker_Boss_Fight.md`: `Attack7_Flying` carries no `Hit` notify.** The proposal read
+one there and gave the Dive's landing to it. The run listed the notifies of all 42 clips in
+`/Game/PsykerEpic/Animations` and found none on any clip. By the three rules `Attack7_Flying` strikes as `Attack4` does,
+at 0.172 s, except that its lowest point is at 1.125 s rather than 1.000 s. P2 times the Dive from those figures. The
+proposal is corrected in this change.
+
+### The cone marker
+
+Addition C, 2026-12-04. A Strike whose `ConeAngleDegrees` is above 0 and below 360 is drawn as a cone, a fan of
+triangles from the creature's feet toward its aim, with the circle's fill and outline. Dread Cleave is unchanged and
+still drawn as a circle.
+
+### The boss bar
+
+Addition B, 2026-12-04. While the Cataclysm Boss stands, a bar at the top middle of the screen shows its name, its
+health and a mark where each of its phases begins; the Gatekeeper on the Cataclysm floor shows it too. It is as wide as
+the creature panel at its narrowest, so the empire line at the top left stays clear of it, and **the creature panel is
+drawn under it while it shows**. Its look is a judgement, to be settled by play. The Psyker is called "The Psyker" on
+it and on the creature panel (`NameInsteadOfItsRow`), not by the row it reads.
+
+### What guards it
+
+`tools/tests/test_psyker_matches_the_design.py` pins the figures the proposal states to the C++, because the Psyker has
+no simulation model (E4): its chance of killing the player comes from the arena formula's risk constant M. The two
+guards that say the Gatekeeper is the only creature with phases and that the enemy section lists exactly the designed
+enemies name the Psyker as their one exception, with that reason, and are otherwise unchanged.
+
+---
+
 ## 2026-12-04 — The simulation fights the Cataclysm dungeon as boss arenas, and a save field an older file is read correctly without raises no version
 
 **Affects:** `sim/cataclysm_sim/config.py` (`final_arena_risk`, `earlier_arena_risk_by_tier`, `contribution_growth`,
