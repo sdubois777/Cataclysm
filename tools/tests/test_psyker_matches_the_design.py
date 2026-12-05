@@ -510,21 +510,26 @@ def test_psychic_bolt_is_the_designed_quick_cast():
         "Psychic Bolt could not be stepped around at its nearest, which the quick cast rule requires.")
 
 
-def test_psychic_pressure_and_the_pillar_beams_are_the_designed_steady_damage():
-    """Rows 12 and 13, and the GDD's table: "within 6 m of it ... at 10% of a hit", "at 5% of a hit"; once a second."""
+def test_psychic_pressure_and_the_pillar_shots_are_the_designed_steady_damage():
+    """Rows 12 and 13, and the GDD's table: "within 6 m of it ... at 10% of a hit", once a second; a shot "once every
+    2 seconds, at 10% of a hit". The beams became shots after the owner's second play, 2026-12-05."""
     pressure = attack_row("Psychic Pressure")
     assert constant("PsychicPressureRadiusCm") == figure(pressure, r"within (\d+(?:\.\d+)?) m of it") * CM_PER_METRE
     assert constant("PsychicPressurePercentPerSecond") == figure(pressure, r"at (\d+)% of a hit")
-    assert constant("PillarBeamPercentPerSecond") == figure(attack_row("Pillar beams"), r"at (\d+)% of a hit")
-    assert "once a second" in pressure and "once a second" in attack_row("Pillar beams")
+    shots = attack_row("Pillar shots")
+    assert constant("PillarShotDamagePercent") == figure(shots, r"at (\d+)% of a hit")
+    assert constant("PillarShotIntervalSeconds") == figure(shots, r"once every (\d+) seconds")
+    assert "once a second" in pressure
     assert constant("SteadyDamageIntervalSeconds") == 1.0
     section = design_section()
     assert constant("PsychicPressureRadiusCm") == figure(
         section, r"Psychic Pressure: an aura striking everything within (\d+(?:\.\d+)?) m") * CM_PER_METRE
     assert constant("PsychicPressurePercentPerSecond") == figure(
         section, r"within \d+ m of it once a second, at (\d+)% of a hit")
-    assert constant("PillarBeamPercentPerSecond") == figure(
-        section, r"strikes the nearest player once a second, at (\d+)% of a hit")
+    assert constant("PillarShotDamagePercent") == figure(
+        section, r"fires a shot at where the nearest player stands once every \d+ seconds, at (\d+)% of a hit")
+    assert constant("PillarShotIntervalSeconds") == figure(
+        section, r"fires a shot at where the nearest player stands once every (\d+) seconds")
 
 
 def test_every_arena_boss_holds_the_designed_multiple_of_its_health():

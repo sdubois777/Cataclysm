@@ -118,6 +118,7 @@ namespace
 		TEXT("Status.Debuff.Withering"),
 		TEXT("Status.Debuff.Wither"),
 		TEXT("Status.Debuff.TouchofNothing"),
+		TEXT("Status.Debuff.InfernalBrand"),
 	};
 
 	bool IsNamedByAText(const FGameplayTag& Tag)
@@ -275,6 +276,8 @@ TArray<FCataclysmPlayerEffect> UCataclysmPlayerEffects::EntriesFor(const AActor*
 	AddText(Debuffs, Overlay::ShreddedTextFor(Actor), true, AbilitySystem, TEXT("Status.Debuff.Shred"));
 	AddText(Debuffs, Overlay::WitheringTextFor(Actor), true, AbilitySystem, TEXT("Status.Debuff.Withering"));
 	AddText(Debuffs, Overlay::WitheredTextFor(Actor), true, AbilitySystem, TEXT("Status.Debuff.Wither"));
+	// AND INFERNAL BRAND'S COUNT, which the tag list below showed by name with no count. 2026-12-05.
+	AddText(Debuffs, Overlay::InfernalBrandTextFor(Actor), true, AbilitySystem, TEXT("Status.Debuff.InfernalBrand"));
 	AddText(Debuffs, Overlay::TouchOfNothingTextFor(Actor), true, AbilitySystem, TEXT("Status.Debuff.TouchofNothing"));
 	AddText(Debuffs, Overlay::NegatedTextFor(Actor), true, AbilitySystem, nullptr);
 	for (const FGameplayTag& Tag : InNameOrder(OtherDebuffTags))

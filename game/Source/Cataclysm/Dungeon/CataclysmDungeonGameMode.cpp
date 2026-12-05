@@ -6041,6 +6041,13 @@ void ACataclysmDungeonGameMode::NoteTheCataclysmBoss(ACataclysmEnemyCharacter* B
 	CataclysmBoss = Boss;
 	bCataclysmBossPlaced = Boss != nullptr;
 	bCataclysmHoardDropped = false;
+	// AND THE CREATURE ITSELF MARKED, so its brain takes the player rather than the nearest minion, gadget or trap
+	// (`ACataclysmEnemyCharacter::bIsACataclysmArenaBoss`). Here, because both the population's placing and a load's
+	// putting it back come through this call. The project owner, 2026-12-05.
+	if (Boss)
+	{
+		Boss->bIsACataclysmArenaBoss = true;
+	}
 	UE_LOG(LogCataclysm, Log, TEXT("Cataclysm boss dungeon: the Cataclysm Boss %s stands on floor %d; the way out is "
 								   "sealed until it dies"),
 		   Boss ? *Boss->GetName() : TEXT("(none)"), FloorNumber);

@@ -12,8 +12,19 @@ The coordinating session ruled the same day:
    `bIsDamageOverTime` itself. Issue #2874's reasoning: a tick is not a hit.
 2. The hit log names a modifier's explosion by its source ("Infernal Brand explosion") instead of "attack".
 
+After a second loss the owner said "the beams from the pillars are instant, undodgeable, an have no projectile you can
+even see", and it was ruled that day:
+
+3. The beams become shots fired through `ACataclysmProjectile::Fire` every 2 seconds, and a shot applies no on-hit
+   modifiers either, through a field of the projectile's own copied into the deliveries it builds.
+4. Psychic Pressure's reach is drawn as a ring that follows the Psyker.
+5. The combat overlay and the effects list count Infernal Brand, "Infernal Brand n/5".
+
 WHY IT IS CHECKED FROM PYTHON AS WELL. Continuous integration compiles no C++, so the automation tests that prove these
-(`Cataclysm.Psyker.ItsBeamsAndPressureBrandNothingAndMindLashStillDoes` and
+(`Cataclysm.Psyker.ItsPillarShotsAndPressureBrandNothingAndMindLashStillDoes`,
+`Cataclysm.Psyker.EachPillarStandingFiresADodgeableShotEveryTwoSeconds`,
+`Cataclysm.Psyker.PsychicPressureIsMarkedByARingThatFollowsIt`,
+`Cataclysm.PlayerEffects.InfernalBrandIsListedWithItsCount` and
 `Cataclysm.HitLog.AnInfernalBrandExplosionIsNamedAndNotCalledAnAttack`) never run on a pull request. Reading the source
 does. Whether the guards WORK is what the Unreal tests are for; this file checks each link is present, where it acts,
 and not in a comment.
@@ -33,6 +44,11 @@ SKILL_EFFECTS = SOURCE / "AbilitySystem" / "CataclysmSkillEffects.cpp"
 SKILL_EFFECTS_HEADER = SOURCE / "AbilitySystem" / "CataclysmSkillEffects.h"
 COMBAT_EVENTS = SOURCE / "AbilitySystem" / "CataclysmCombatEvents.cpp"
 PSYKER = SOURCE / "Character" / "CataclysmPsykerCharacter.cpp"
+PSYKER_HEADER = SOURCE / "Character" / "CataclysmPsykerCharacter.h"
+PROJECTILE = SOURCE / "AbilitySystem" / "CataclysmProjectile.cpp"
+PROJECTILE_HEADER = SOURCE / "AbilitySystem" / "CataclysmProjectile.h"
+OVERLAY = SOURCE / "Interface" / "CataclysmCombatOverlay.cpp"
+PLAYER_EFFECTS = SOURCE / "Interface" / "CataclysmPlayerEffects.cpp"
 ENEMY_MODIFIERS = SOURCE / "Character" / "CataclysmEnemyModifiers.cpp"
 HIT_LOG = SOURCE / "Character" / "CataclysmHitLog.cpp"
 
@@ -80,7 +96,7 @@ def position(body: str, needle: str, where: str) -> int:
 
 
 def test_the_psykers_steady_damage_is_marked_as_applying_no_on_hit_modifiers() -> None:
-    """`PulseSteadyDamage` sets the mark on the one delivery both its blows are sent with, before either is sent."""
+    """`PulseSteadyDamage` sets the mark on its delivery before it sends Psychic Pressure's blow with it."""
     where = "ACataclysmPsykerCharacter::PulseSteadyDamage"
     body = body_of(PSYKER, f"int32 {where}")
     declared = re.search(r"FCataclysmHitDelivery\s+(\w+)\s*;", body)
@@ -88,15 +104,72 @@ def test_the_psykers_steady_damage_is_marked_as_applying_no_on_hit_modifiers() -
     name = declared.group(1)
     marked = position(body, f"{name}.bAppliesNoOnHitModifiers = true;", where)
     sends = [match.start() for match in re.finditer(rf"UCataclysmSkillEffects::ApplyHit\([^;]*\b{name}\)", body)]
-    assert len(sends) == 2, (
-        f"{where} should send two kinds of steady blow with `{name}`, Psychic Pressure's and the pillar beams'; "
-        f"found {len(sends)}")
+    assert len(sends) == 1, (
+        f"{where} should send one kind of blow with `{name}`, Psychic Pressure's, since the pillar beams became shots "
+        f"on 2026-12-05; found {len(sends)}")
     assert all(marked < sent for sent in sends), (
         f"{where} must mark `{name}` before it sends a blow with it: the owner died on 2026-12-05 to five Infernal "
-        "Brand explosions whose stacks were these beams")
+        "Brand explosions whose stacks were this and the pillar beams")
     assert f"{name}.bIsDamageOverTime" not in body, (
         "ruled 2026-12-05: a mark of its own and not `bIsDamageOverTime`, which also changes the energy shield's "
         "rules, its refill wait, the damage over time multipliers and what the hit log calls the blow")
+
+
+def test_each_pillar_shot_is_marked_before_it_is_kept_and_no_beam_is_left() -> None:
+    """`FirePillarShots` fires through `ACataclysmProjectile::Fire` and marks each shot before keeping it."""
+    where = "ACataclysmPsykerCharacter::FirePillarShots"
+    body = body_of(PSYKER, f"int32 {where}")
+    fired = re.search(r"ACataclysmProjectile\*\s+(\w+)\s*=\s*ACataclysmProjectile::Fire\(", body)
+    assert fired, f"{where} no longer fires its shots through ACataclysmProjectile::Fire"
+    shot = fired.group(1)
+    marked = position(body, f"{shot}->bAppliesNoOnHitModifiers = true;", where)
+    kept = position(body, f"LastPillarShots.Add({shot});", where)
+    assert fired.start() < marked < kept, (
+        f"{where} must mark each shot after firing it and before keeping it: ruled 2026-12-05, three pillars at a shot "
+        "each every 2 seconds would otherwise brand a player who stands still to an explosion every 3.3 seconds")
+    header = read_code(PSYKER_HEADER)
+    for gone in ("PillarBeams", "PillarBeamPercentPerSecond", "SpanPillarBeams", "ClearPillarBeams"):
+        assert gone not in header and gone not in read_code(PSYKER), (
+            f"{gone} is the beam the owner rejected on 2026-12-05 and should be gone")
+
+
+def test_a_projectile_copies_the_mark_into_every_delivery_it_builds() -> None:
+    """The hit and the blast on its own wearer both copy `bAppliesNoOnHitModifiers`; the field defaults to false."""
+    for signature in ("void ACataclysmProjectile::HitOne", "void ACataclysmProjectile::StrikeTheWearerInItsBlast"):
+        body = body_of(PROJECTILE, signature)
+        declared = re.search(r"FCataclysmHitDelivery\s+(\w+)\s*;", body)
+        assert declared, f"{signature} no longer builds a delivery of its own"
+        copied = position(body, f"{declared.group(1)}.bAppliesNoOnHitModifiers = bAppliesNoOnHitModifiers;", signature)
+        sent = re.search(rf"\w+\([^;]*\b{declared.group(1)}\b[^;]*\)\s*;", body[copied:])
+        assert sent, f"{signature} passes `{declared.group(1)}` to nothing after copying the mark into it"
+    assert re.search(r"\bbool\s+bAppliesNoOnHitModifiers\s*=\s*false\s*;", read_code(PROJECTILE_HEADER)), (
+        "ACataclysmProjectile::bAppliesNoOnHitModifiers must default to false, so every other shot is as it was")
+
+
+def test_the_pressure_ring_is_spanned_each_frame_and_taken_away_with_the_psyker() -> None:
+    """`Tick` spans the ring and steps the shots; a dead or split Psyker, and one removed, takes the ring away."""
+    tick = body_of(PSYKER, "void ACataclysmPsykerCharacter::Tick")
+    spanned = position(tick, "SpanPressureRing();", "Tick")
+    assert spanned < position(tick, "StepPillarShots(", "Tick")
+    assert tick.count("ClearPressureRing();") == 2, "Tick should take the ring away when it is dead and when it splits"
+    assert "ClearPressureRing();" in body_of(PSYKER, "void ACataclysmPsykerCharacter::EndPlay")
+    span = body_of(PSYKER, "void ACataclysmPsykerCharacter::SpanPressureRing")
+    assert "ACataclysmTelegraphMarker::ShowAuraRing(" in span and "PsychicPressureRadiusCm" in span
+
+
+def test_the_brand_is_counted_where_withering_is() -> None:
+    """The overlay's list says the brand's count after Withering's, and the effects list says it in place of the tag."""
+    overlay = read_code(OVERLAY)
+    assert re.search(r"WitheringTextFor\(Actor\),\s*WitheredTextFor\(Actor\),[^;]*InfernalBrandTextFor\(Actor\)",
+                     overlay), "the overlay's list no longer says the brand's count after Withering's"
+    text = body_of(OVERLAY, "FString UCataclysmCombatOverlay::InfernalBrandTextFor")
+    assert "UCataclysmStacks::Held(AbilitySystem, ECataclysmStackKind::InfernalBrand)" in text
+    effects = read_code(PLAYER_EFFECTS)
+    named = effects[effects.find("NamedByAText[]"):]
+    assert 'TEXT("Status.Debuff.InfernalBrand")' in named[:named.find("};")], (
+        "the effects list must leave the brand's tag to its text, or it lists the bare name beside the count")
+    assert re.search(r'AddText\(Debuffs, Overlay::InfernalBrandTextFor\(Actor\), true, AbilitySystem, '
+                     r'TEXT\("Status\.Debuff\.InfernalBrand"\)\);', effects)
 
 
 def test_the_mark_travels_to_the_target_as_a_stamp_on_the_blow() -> None:

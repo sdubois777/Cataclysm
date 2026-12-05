@@ -5820,7 +5820,7 @@ For a creature with the standard 0.48 metre body that is **6.5 metres**. Above i
 
 - **Its areas may be larger than their wind-up lets the slowest class walk out of, with the warning left as it was.** The Psyker's Dive (a line 8 metres wide) and Mind Rain (circles of 4 metres) are warned for 1.5 and 1.4 seconds where this rule gives 1.54; the slowest class cannot walk out of them from the middle, and a faster class or a Movement skill can. Such an area stays under the shortest Movement-shape skill range, 8 metres, so a Movement skill always gets out.
 - **An attack that kills from full health stays within the cap for the body the boss stands in.** The Psyker's finale, Psychic Collapse, is that cap: 6.72 metres for its unscaled 0.7 metre body and 7.76 metres at the Cataclysm Boss rung, whose body is 2.48832 times as wide. That needs no exception: it is the ordinary rule applied to a scaled body, the radius computed from the body as it stands when the attack is cast.
-- **The telegraph rule protects the player from its heavy hits only. Its steady damage is meant to land**, and need not be avoidable by walking: a quick cast (the Psyker's Psychic Bolt, under the quick cast rule below), an aura held on (its Psychic Pressure, under the exemption above), and **damage from its protectors for as long as they stand** (the Psyker's pillar beams), which has no moment it lands and whose stated answer is breaking them.
+- **The telegraph rule protects the player from its heavy hits only. Its steady damage is meant to land**, and need not be avoidable by walking: a quick cast (the Psyker's Psychic Bolt, under the quick cast rule below), an aura held on (its Psychic Pressure, under the exemption above), and **damage from its protectors for as long as they stand** (the Psyker's pillar shots, each of which can be stepped aside from in flight), whose stated answer is breaking them. Until the second play of 2026-12-05 those were beams that could not be dodged, and the owner rejected them (below).
 
   
 
@@ -7345,13 +7345,28 @@ were read for principles only, by the owner's "Inspiration is fine, copying is n
 | Mirror Split | 3 | Kill as many of its three bodies as possible before they join |
 | Psychic Collapse: a ring at its feet, cast as the bodies join and every 20 seconds after | 3 | Walk out |
 | Psychic Bolt: a quick cast at a target beyond 3 m, at 30% of a hit | 1, 3 | Step aside from it, or take it |
-| Psychic Pressure: an aura striking everything within 6 m of it once a second, at 10% of a hit | 1, 2, 3 | Stand off, or recover the health |
-| Pillar beams: each anchor and conduit standing strikes the nearest player once a second, at 5% of a hit, anywhere in the room | 1, 2, 3 | Break the pillars |
+| Psychic Pressure: an aura striking everything within 6 m of it once a second, at 10% of a hit, its reach drawn as a ring on the floor that follows it | 1, 2, 3 | Stand off, or recover the health |
+| Pillar shots: each anchor and conduit standing fires a shot at where the nearest player stands once every 2 seconds, at 10% of a hit, from anywhere in the room | 1, 2, 3 | Step aside from the shots, or break the pillars |
 
-- **Its steady damage applies none of its on-hit modifiers.** Psychic Pressure and the pillar beams are hits, met
+- **Its steady damage applies none of its on-hit modifiers.** Psychic Pressure and the pillar shots are hits, met
   by the player's defences, but they add no Infernal Brand stack and apply no Withering Blows, Touch of Nothing,
   Mortal Reminder or Haunt, as a damage over time tick applies none (issue #2874). Ruled by the coordinating
   session on 2026-12-05, after the owner died to five Infernal Brand explosions whose stacks were beams.
+- **Its pillars fire shots, and its aura's reach is drawn, 2026-12-05.** After a second loss the project owner said,
+  verbatim: "Ok, the issue is the beams from the pillars are instant, undodgeable, an have no projectile you can even see." So each anchor and conduit
+  standing fires a shot every 2 seconds, flat, toward where the nearest player stood when it fired, at 10% of a hit:
+  a player who never moves takes what a beam gave (5% a second for 2 seconds), and one who steps aside takes
+  nothing. The shots apply none of its on-hit modifiers. Psychic Pressure's 6 m reach is drawn as a ring on the
+  floor that follows it. The shots' percentage is provisional. Ruled by the coordinating session under the owner's
+  delegation; `docs/DECISIONS.md` has the reasons.
+
+- **It attacks the player, not the player's minions, 2026-12-05.** In that second fight 17 of its 18 attacks were
+  begun on the player's Bolt Turrets, the nearest things it could attack. The project owner ruled, verbatim:
+  "it should target you unless a minion/gadget/trap has a taunt effect or something that pulls aggro", and of which creatures, "Just the cataclysm bosses". So every Cataclysm boss dungeon's arena boss, and
+  each body the Psyker splits into, takes the nearest player within its notice distance, below a taunt and above
+  every other choice. A boss stays immune to taunts (the owner, verbatim: "yeah leave them immune to taunts"), so in
+  play it always takes the player. Its areas still strike
+  minions inside them. Ordinary creatures and ordinary dungeons' bosses keep taking the nearest hostile thing.
 - **It is never fully immune**, and while it is in the air its health stops at 31% until the conduits break. The
   project owner chose this on 2026-12-04 ("Keep ban + 31% floor"), keeping the rule that no boss has a window in
   which it cannot be hurt.
@@ -7376,7 +7391,7 @@ were read for principles only, by the owner's "Inspiration is fine, copying is n
   verbatim: "I did the boss fight, and it was extremely easy. That guy needs a lot more health"; "the things that spawn that you have to destroy need a lot more health as well. They died in seconds"; and "Also, make sure that boss actually does damage. Not everything needs to be some slow wind up ability the player can dodge, it's ok if they get hit by stuff. This is a gear check as well as a boss fight". So it holds five
   times its rung's health, as every arena's boss does ("The arenas"); each anchor and conduit holds
   30% of its maximum health; and three sources of damage land without a long warning, Psychic Bolt, Psychic
-  Pressure and the pillar beams. Their percentages are provisional until a play of the fight measures the boss's
+  Pressure and the pillar beams, which became dodgeable shots the same day (above). Their percentages are provisional until a play of the fight measures the boss's
   real hit. Ruled by the coordinating session under the owner's delegation; `docs/DECISIONS.md` has the reasons.
 - **The Psyker's art is the `PsykerEpic` pack**, which exists only in the main checkout. Which of its attack clips
   plays which attack was chosen from the strike times an editor run recorded on 2026-12-04 (Mind Lash on Attack6 at

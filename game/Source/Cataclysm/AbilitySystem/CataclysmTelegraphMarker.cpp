@@ -384,6 +384,22 @@ void ACataclysmTelegraphMarker::ApplyColours()
 	// have to be visible from the first frame. They are hollowed out instead,
 	// so each draws as a ring of its own width and the ground inside the
 	// marker is left alone. See ApplyRingShapes for why that was not always so.
+	// AN AURA'S RING: THE TELEGRAPH'S OUTLINE AND INNER LINE, ITS OWN MIDDLE COLOUR, AND NO FILL. Ruled by the coordinating session on 2026-12-05.
+	// The fill is hidden rather than painted see-through, so the ground inside an aura that is on for a whole fight is
+	// not tinted for a whole fight.
+	if (bIsAuraRing)
+	{
+		ApplyRingShapes(Paint(Edge, Outline, 1.0f), RadiusCm + OutlineThicknessCm, RimDarkCm);
+		ApplyRingShapes(Paint(Ring, ResolveColour(FString(), *AuraColourHex), 1.0f), RadiusCm + RimBrightCm + RimLightCm,
+						RimBrightCm);
+		ApplyRingShapes(Paint(Inner, InnerLine, 1.0f), RadiusCm + RimLightCm, RimLightCm);
+		if (Patch)
+		{
+			Patch->SetVisibility(false, /*bPropagateToChildren=*/false);
+		}
+		return;
+	}
+
 	// A CONE IS PAINTED ON ITS OWN FOUR, as a lane's bands are: each a whole layer under the one above, so only its
 	// rim shows. The fill sweeps out from the apex (`ApplySweep`).
 	if (IsCone())
@@ -575,6 +591,49 @@ ACataclysmTelegraphMarker* ACataclysmTelegraphMarker::ShowCircle(
 		TEXT("A telegraph circle of %.0f cm was drawn for %s for %.2f s."),
 		RadiusCm, *GetNameSafe(Caster), Seconds);
 
+	return Marker;
+}
+
+ACataclysmTelegraphMarker* ACataclysmTelegraphMarker::ShowAuraRing(AActor* Caster, const FVector& Centre,
+																float RadiusCm, const TCHAR* ColourHex)
+{
+	if (RadiusCm < SmallestUsefulRadiusCm)
+	{
+		return nullptr;
+	}
+
+	// SPAWNED WITH A LIFESPAN AS EVERY MARKER IS, THEN GIVEN NONE: an aura's ring lasts as long as its aura, and its
+	// caller takes it away. The one second here is only `SpawnTelegraphMarker`'s refusal of a wind-up of nought.
+	ACataclysmTelegraphMarker* Marker = SpawnTelegraphMarker(Caster, Centre, FRotator::ZeroRotator, 1.0f);
+	if (!Marker)
+	{
+		return nullptr;
+	}
+	Marker->SetLifeSpan(0.0f);
+	Marker->WindUpSeconds = 0.0f;
+	Marker->RadiusCm = RadiusCm;
+	Marker->LengthCm = 0.0f;
+	Marker->bIsAuraRing = true;
+	Marker->AuraColourHex = ColourHex ? ColourHex : TEXT("");
+
+	if (Marker->Patch)
+	{
+		Marker->Patch->SetStaticMesh(Marker->CircleMesh);
+		Marker->Patch->SetRelativeScale3D(FVector(
+			(RadiusCm * 2.0f) / ACataclysmCharacterBase::BasicShapeSize,
+			(RadiusCm * 2.0f) / ACataclysmCharacterBase::BasicShapeSize,
+			MarkerThicknessCm / ACataclysmCharacterBase::BasicShapeSize));
+		// NO FILL, HERE AS WELL AS IN `ApplyColours`, which returns before it hides anything when the material is
+		// missing: a disc 12 m across held all fight would cover the floor the player is meant to read.
+		Marker->Patch->SetVisibility(false, /*bPropagateToChildren=*/false);
+	}
+	Marker->BuildCircleBand(Marker->Edge, RadiusCm + OutlineThicknessCm, 3);
+	Marker->BuildCircleBand(Marker->Ring, RadiusCm + RimBrightCm + RimLightCm, 2);
+	Marker->BuildCircleBand(Marker->Inner, RadiusCm + RimLightCm, 1);
+	Marker->ApplyColours();
+
+	UE_LOG(LogCataclysm, Verbose, TEXT("An aura ring of %.0f cm was drawn for %s in %s."), RadiusCm,
+		   *GetNameSafe(Caster), *Marker->AuraColourHex);
 	return Marker;
 }
 

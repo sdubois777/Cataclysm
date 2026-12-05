@@ -379,6 +379,55 @@ bool FCataclysmPlayerEffectsWitheringTest::RunTest(const FString&)
 	return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmPlayerEffectsInfernalBrandTest,
+	"Cataclysm.PlayerEffects.InfernalBrandIsListedWithItsCount",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmPlayerEffectsInfernalBrandTest::RunTest(const FString&)
+{
+	using namespace CataclysmPlayerEffectsTest;
+
+	// RULED BY THE COORDINATING SESSION ON 2026-12-05: the brand did 97% or more of the damage in both of the owner's
+	// Psyker fights that day, and the list showed its name with no count. "Infernal Brand n/5", Withering's form.
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("set-up: a world"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+
+	ACataclysmPlayerCharacter* Player = PlayerEffectsPlayer(World);
+	UCataclysmAbilitySystemComponent* System = PlayerEffectsSystemOf(Player);
+	const FGameplayTag Brand = PlayerEffectsTagNamed(TEXT("Status.Debuff.InfernalBrand"));
+	if (!TestTrue(TEXT("set-up: a player with an ability system, and the brand registered"), System && Brand.IsValid()))
+	{
+		return false;
+	}
+
+	TestEqual(TEXT("CONTROL: nothing held, no text"), UCataclysmCombatOverlay::InfernalBrandTextFor(Player), FString());
+	// THE STATUS AS A BARE TAG, as `PastEightTheRestAreCountedAsMore` lays it, which lists it by its name.
+	System->AddLooseGameplayTag(Brand);
+	TestEqual(TEXT("**the status with no stack keeps its bare name**"),
+		UCataclysmCombatOverlay::InfernalBrandTextFor(Player), FString(TEXT("Infernal Brand")));
+
+	for (int32 Note = 0; Note < 3; ++Note)
+	{
+		UCataclysmStacks::NoteInfernalBrand(System);
+	}
+	const FString Overlays = UCataclysmCombatOverlay::InfernalBrandTextFor(Player);
+	TestEqual(TEXT("**three stacks: the overlay's count**"), Overlays, FString(TEXT("Infernal Brand 3/5")));
+	const TArray<FCataclysmPlayerEffect> Entries = UCataclysmPlayerEffects::EntriesFor(Player);
+	TestEqual(TEXT("**the list holds the count, and not the bare name as well**"), PlayerEffectsTexts(Entries), Overlays);
+	TestTrue(TEXT("as a debuff"), Entries.Num() == 1 && Entries[0].bDebuff);
+
+	TestFalse(TEXT("set-up: the fourth is not the fifth"), UCataclysmStacks::NoteInfernalBrand(System));
+	TestEqual(TEXT("**four**"), UCataclysmCombatOverlay::InfernalBrandTextFor(Player), FString(TEXT("Infernal Brand 4/5")));
+	TestTrue(TEXT("set-up: the fifth explodes and spends them"), UCataclysmStacks::NoteInfernalBrand(System));
+	TestEqual(TEXT("**spent, the status keeps its bare name**"), UCataclysmCombatOverlay::InfernalBrandTextFor(Player),
+		FString(TEXT("Infernal Brand")));
+	return true;
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmPlayerEffectsForcedMarchTest,
 	"Cataclysm.PlayerEffects.ForcedMarchStacksAreReadThroughTheList",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)

@@ -241,6 +241,27 @@ public:
 	static ACataclysmTelegraphMarker* ShowCone(AActor* Caster, const FVector& Apex, const FVector& Facing,
 											   float RadiusCm, float AngleDegrees, float Seconds);
 
+	/**
+	 * Draw a ring of `RadiusCm` on the floor under `Centre` that stays until it is taken away: the edge of an aura that
+	 * is always on, not a wind-up. Its outline and inner line are the telegraph's, so it keeps their contrast on every
+	 * ground; its middle ring is `ColourHex` rather than the telegraph's red, so it is not read as an attack about to
+	 * land; and it has no fill, so the ground inside it is left alone. No lifespan: the caller moves it with
+	 * `SetActorLocation` and takes it away with `Dismiss`. Refused as `ShowCircle` is, below one metre. Ruled by the coordinating session on 2026-12-05
+	 * for the Psyker's Psychic Pressure, which drew nothing.
+	 *
+	 * @param ColourHex  sRGB hex, no leading hash, for the middle ring
+	 */
+	static ACataclysmTelegraphMarker* ShowAuraRing(AActor* Caster, const FVector& Centre, float RadiusCm,
+												   const TCHAR* ColourHex);
+
+	/** Whether this is an aura's permanent ring (`ShowAuraRing`). Read by tests. */
+	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Telegraph")
+	bool bIsAuraRing = false;
+
+	/** An aura ring's middle colour, sRGB hex; empty for every other marker. Read by tests. */
+	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Telegraph")
+	FString AuraColourHex;
+
 	/** The degrees of arc one triangle of a cone covers. 24 triangles for a 120 degree cone. */
 	static constexpr float ConeDegreesPerTriangle = 5.0f;
 
