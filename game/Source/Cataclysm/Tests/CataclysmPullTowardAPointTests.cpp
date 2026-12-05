@@ -2,7 +2,8 @@
 
 // Death's first shared enchantment mechanism, "pull toward a point", ruled by the coordinating session 2026-12-04:
 // `pull_toward_aim_metres`, asked with a skill's tags on every landed blow (`UCataclysmSkillTemplate::
-// LayTheLandedBlowsHolds`), drags the target that many metres toward the point the use was aimed at (`AimPoint`),
+// LayTheLandedBlowsHolds`), drags the target that many metres toward the point the use was cast on (`PullTowardAimPoint`:
+// the aim clamped to the skill's range since 2026-12-05, and the aim itself for a skill stating no range),
 // through `UCataclysmSkillEffects::ApplyPullFrom`. Where it applies, the skill's own Knockback, Pull, Drag and Launch
 // are skipped on that blow, and its holds (Knockdown, Pin) still apply, after the pull.
 //
@@ -694,5 +695,175 @@ bool FCataclysmPullTowardAimReplacesAKnockbackTest::RunTest(const FString&)
 	TestTrue(TEXT("and was not pushed away from the caster"), Cursed.At().X <= 6.0f * PullMetre + PullPlaceAllowance);
 	TestEqual(TEXT("control, no row: knocked 3 m straight back, to (9 m, 0)"),
 			  FloorGap(PlainCursed.At(), Along + FVector(9.0f * PullMetre, 0.0f, 0.0f)), 0.0f, PullPlaceAllowance);
+	return true;
+}
+
+// ==========================================================================
+// 8-10. Death's slice 2 (issue #2882, 2026-12-05): the point is the skill's CAST POINT, the aim clamped to the range it
+// states (`UCataclysmSkillTemplate::PullTowardAimPoint`), and a speed-0 shot's own seize point. Ruled by the
+// coordinating session 2026-12-05; see `docs/DECISIONS.md`.
+// ==========================================================================
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmPullTowardAimStopsAtTheClampedCastPointTest,
+	"Cataclysm.PullTowardAPoint.AimedBeyondItsRangeDeathRattlePullsTowardItsClampedCastPointAndNotPastIt",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * DTH-GAX-P-4, "Death Rattle drags every enemy it rattles 2 meters toward the point you cast it on". Death Rattle
+ * reaches 12 m; the cursor is 20 m off along +X and the creature stands at 11 m on the same line. The point it was cast
+ * on is 12 m out, so the creature moves 1 m and stops there. Toward the cursor it would have gone the whole 2 m, to 13 m.
+ */
+bool FCataclysmPullTowardAimStopsAtTheClampedCastPointTest::RunTest(const FString&)
+{
+	using namespace CataclysmPullTowardAPointTest;
+
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("set-up: a world"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+
+	const FCataclysmWeaponSkill Row = PullRowOf(TEXT("Greataxe"), TEXT("Death"), ECataclysmAbilitySlot::Support);
+	const FGameplayTag Cripple = UCataclysmSkillShapes::StatusTagFor(TEXT("Cripple"));
+	if (!TestEqual(TEXT("set-up: Death Rattle. If empty, DT_WeaponSkills is older than the CSV"), Row.Name,
+				   FString(TEXT("Death Rattle")))
+		|| !TestTrue(TEXT("set-up: the Cripple curse"), Cripple.IsValid()))
+	{
+		return false;
+	}
+
+	FPullCreature PlayersSide(World, FVector(0.0f, -100.0f * PullMetre, 0.0f), ECataclysmTeam::Players);
+	FPullFighter Caster(World, FVector::ZeroVector);
+	PullSideWithThePlayers(Caster, PlayersSide);
+	FPullCreature Rattled(World, FVector(11.0f * PullMetre, 0.0f, 0.0f), ECataclysmTeam::Monsters);
+	ATargetPoint* Aim = PullAimAt(World, FVector(20.0f * PullMetre, 0.0f, 0.0f));
+	UCataclysmDebuffSkill* Rattle = GrantPullRow<UCataclysmDebuffSkill>(Caster.AbilitySystem, Caster.Actor, Row);
+	GrantPullTowardAim(Caster.Actor, 2.0f,
+					   ThreeTags(TEXT("Item.Weapon.Greataxe"), TEXT("Element.Death"), TEXT("Slot.Support")));
+	if (!TestNotNull(TEXT("set-up: a point to aim at"), Aim)
+		|| !TestNotNull(TEXT("set-up: Death Rattle is granted"), Rattle)
+		|| !TestEqual(TEXT("set-up: Death Rattle reaches 12 m"), Rattle->ScaledRangeCm(), 12.0f * PullMetre, 0.5f)
+		|| !TestTrue(TEXT("Death Rattle is cast past its reach"), CastAimedAt(Caster.AbilitySystem, Rattle, Aim)))
+	{
+		return false;
+	}
+
+	TestTrue(TEXT("the creature is Crippled: the cast landed"), Rattled.AbilitySystem->HasMatchingGameplayTag(Cripple));
+	AddInfo(FString::Printf(TEXT("the creature stands at (%.1f, %.1f) cm"), Rattled.At().X, Rattled.At().Y));
+	TestEqual(TEXT("it stands on the cast point, 12 m out"),
+			  FloorGap(Rattled.At(), FVector(12.0f * PullMetre, 0.0f, 0.0f)), 0.0f, PullPlaceAllowance);
+	TestTrue(TEXT("and not past it, toward the cursor"), Rattled.At().X <= 12.0f * PullMetre + PullPlaceAllowance);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmPullTowardAimGraspingDeadToItsCentreTest,
+	"Cataclysm.PullTowardAPoint.GraspingDeadDragsWhatItSeizesToItsCentreAndHoldsItThere",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * DTH-STF-P-2, "Your Grasping Dead drags every enemy it seizes to the centre before holding it", as its row's 5 m.
+ * Grasping Dead is a shot with no speed that seizes everything within 5 m of the point it is cast on, up to 14 m away.
+ * The cursor is 20 m off along +X, so the hands rise 14 m out; a creature at 16 m is seized, dragged the 2 m to the
+ * centre, and pinned there. Toward the cursor it would have gone 4 m the other way, to 20 m.
+ */
+bool FCataclysmPullTowardAimGraspingDeadToItsCentreTest::RunTest(const FString&)
+{
+	using namespace CataclysmPullTowardAPointTest;
+
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("set-up: a world"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+
+	const FCataclysmWeaponSkill Row = PullRowOf(TEXT("Staff"), TEXT("Death"), ECataclysmAbilitySlot::Support);
+	if (!TestEqual(TEXT("set-up: the Death Staff's Support row is Grasping Dead. If empty, DT_WeaponSkills is older "
+						"than the CSV"), Row.Name, FString(TEXT("Grasping Dead"))))
+	{
+		return false;
+	}
+
+	FPullCreature PlayersSide(World, FVector(0.0f, -100.0f * PullMetre, 0.0f), ECataclysmTeam::Players);
+	FPullFighter Caster(World, FVector::ZeroVector);
+	PullSideWithThePlayers(Caster, PlayersSide);
+	FPullCreature Seized(World, FVector(16.0f * PullMetre, 0.0f, 0.0f), ECataclysmTeam::Monsters);
+	ATargetPoint* Aim = PullAimAt(World, FVector(20.0f * PullMetre, 0.0f, 0.0f));
+	UCataclysmProjectileSkill* Hands =
+		GrantPullRow<UCataclysmProjectileSkill>(Caster.AbilitySystem, Caster.Actor, Row);
+	GrantPullTowardAim(Caster.Actor, 5.0f,
+					   ThreeTags(TEXT("Item.Weapon.Staff"), TEXT("Element.Death"), TEXT("Slot.Support")));
+	if (!TestNotNull(TEXT("set-up: a point to aim at"), Aim)
+		|| !TestNotNull(TEXT("set-up: Grasping Dead is granted"), Hands)
+		|| !TestEqual(TEXT("set-up: it has no speed"), Hands->ScaledProjectileSpeed(), 0.0f, 0.01f)
+		|| !TestEqual(TEXT("set-up: it reaches 14 m"), Hands->ScaledRangeCm(), 14.0f * PullMetre, 0.5f)
+		|| !TestTrue(TEXT("Grasping Dead is cast past its reach"), CastAimedAt(Caster.AbilitySystem, Hands, Aim)))
+	{
+		return false;
+	}
+
+	AddInfo(FString::Printf(TEXT("the creature stands at (%.1f, %.1f) cm"), Seized.At().X, Seized.At().Y));
+	TestEqual(TEXT("it stands on the centre, 14 m out"),
+			  FloorGap(Seized.At(), FVector(14.0f * PullMetre, 0.0f, 0.0f)), 0.0f, PullPlaceAllowance);
+	TestTrue(TEXT("and it is held there"), UCataclysmSkillEffects::IsPinned(Seized.Actor));
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmPullTowardAimSoulSnareTest,
+	"Cataclysm.PullTowardAPoint.SoulSnareDragsEverySnaredEnemyThreeMetresTowardWhereItWasAimed",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * DTH-WND-P-3, "Your Soul Snare drags every snared enemy 3 meters toward where you aimed", as its row's 3 m. The
+ * generated Soul Snare, aimed at a point 4 m to the side of a creature 6 m off and inside its 14 m reach: the creature
+ * is Shredded and stands 3 m nearer the aim, at (6 m, 3 m). A second creature 2 m beyond it is snared too, and ends
+ * 3 m nearer the aim.
+ */
+bool FCataclysmPullTowardAimSoulSnareTest::RunTest(const FString&)
+{
+	using namespace CataclysmPullTowardAPointTest;
+
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("set-up: a world"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+
+	const FCataclysmWeaponSkill Row = PullRowOf(TEXT("Wand"), TEXT("Death"), ECataclysmAbilitySlot::Support);
+	const FGameplayTag Shred = UCataclysmSkillShapes::StatusTagFor(TEXT("Shred"));
+	if (!TestEqual(TEXT("set-up: the Death Wand's Support row is Soul Snare. If empty, DT_WeaponSkills is older than "
+						"the CSV"), Row.Name, FString(TEXT("Soul Snare")))
+		|| !TestTrue(TEXT("set-up: the Shred curse"), Shred.IsValid()))
+	{
+		return false;
+	}
+
+	FPullCreature PlayersSide(World, FVector(0.0f, -100.0f * PullMetre, 0.0f), ECataclysmTeam::Players);
+	FPullFighter Caster(World, FVector::ZeroVector);
+	PullSideWithThePlayers(Caster, PlayersSide);
+	FPullCreature Near(World, FVector(6.0f * PullMetre, 0.0f, 0.0f), ECataclysmTeam::Monsters);
+	FPullCreature Far(World, FVector(8.0f * PullMetre, 0.0f, 0.0f), ECataclysmTeam::Monsters);
+	ATargetPoint* Aim = PullAimAt(World, FVector(6.0f * PullMetre, 4.0f * PullMetre, 0.0f));
+	UCataclysmDebuffSkill* Snare = GrantPullRow<UCataclysmDebuffSkill>(Caster.AbilitySystem, Caster.Actor, Row);
+	GrantPullTowardAim(Caster.Actor, 3.0f,
+					   ThreeTags(TEXT("Item.Weapon.Wand"), TEXT("Element.Death"), TEXT("Slot.Support")));
+	if (!TestNotNull(TEXT("set-up: a point to aim at"), Aim)
+		|| !TestNotNull(TEXT("set-up: Soul Snare is granted"), Snare)
+		|| !TestEqual(TEXT("set-up: Soul Snare reads the row as 300 cm"), Snare->PullTowardAimCm(), 300.0f, 0.01f)
+		|| !TestTrue(TEXT("Soul Snare is cast at the aim"), CastAimedAt(Caster.AbilitySystem, Snare, Aim)))
+	{
+		return false;
+	}
+
+	const FVector AimAt(6.0f * PullMetre, 4.0f * PullMetre, 0.0f);
+	const FVector FarStart(8.0f * PullMetre, 0.0f, 0.0f);
+	TestTrue(TEXT("the near creature is Shredded: the cast landed"), Near.AbilitySystem->HasMatchingGameplayTag(Shred));
+	TestTrue(TEXT("and the far one: both were snared"), Far.AbilitySystem->HasMatchingGameplayTag(Shred));
+	TestEqual(TEXT("the near creature stands 3 m toward the aim, at (6 m, 3 m)"),
+			  FloorGap(Near.At(), FVector(6.0f * PullMetre, 3.0f * PullMetre, 0.0f)), 0.0f, PullPlaceAllowance);
+	TestEqual(TEXT("the far creature ends 3 m nearer the aim"), FloorGap(FarStart, AimAt) - FloorGap(Far.At(), AimAt),
+			  3.0f * PullMetre, PullPlaceAllowance);
 	return true;
 }

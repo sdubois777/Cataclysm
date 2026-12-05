@@ -468,6 +468,11 @@ STATED_BY_WORD: dict[str, dict[str, float]] = {
     # resets Flashpoint's cooldown", the first skill-specific enchantment on this action that states no chance (issue
     # #2882, 2026-12-04). Skull Splitter's sentence on the same action states its 25%-50% and says "reset".
     "cooldown_reset_event_skill": {"resets": 100.0},
+    # "CENTRE" IS 5 ON `pull_toward_aim_metres`, for Grasping Dead's "drags every enemy it seizes to the centre before
+    # holding it" (issue #2882, Death's slice 2, 2026-12-05): 5 m is Grasping Dead's radius, so a seized enemy anywhere
+    # in it reaches the centre, and the pull never carries it past the centre (`ApplyPullFrom`). The coordinating
+    # session approved the figure and kept the pool's sentence as written.
+    "pull_toward_aim_metres": {"centre": 5.0},
     # AND "ALL" IS 100 ON `penetration`, for "Your first hit against each enemy
     # in a combat ignores all resistances", issue #1833's small engine halves.
     # The same reasoning as armour: penetration stops at the target's own
@@ -1099,8 +1104,12 @@ BASE_PLUS_SINGLE_VALUES = {
 #: one row on each of seven, and three on each of Coffin Nail's and None
 #: Spared's (the pierce, and the less damage as `attack_damage` and
 #: `spell_damage`).
-AUTHORED_ROWS = 730
-AUTHORED_ENCHANTMENTS = 589
+#: AND 733 OVER 592 SINCE DEATH'S SLICE 2 OF 2026-12-05, issue #2882
+#: (`tools/apply_death_skill_enchantments_slice2_2026_12_05.py`): one
+#: `pull_toward_aim_metres` row on each of three, for Soul Snare, Death Rattle
+#: and Grasping Dead.
+AUTHORED_ROWS = 733
+AUTHORED_ENCHANTMENTS = 592
 
 #: How many rows remove their stat, measured with the 201 above. Issue #1791.
 #: Without it `test_a_removed_row_is_worded_as_a_removal` and
