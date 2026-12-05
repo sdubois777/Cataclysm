@@ -153,6 +153,20 @@ contributed Psyker attacked faster than its bodies. `TakeTheStatsOf` now copies 
 The creatures per call are none for the Psyker, which calls nothing, and the drawn modifiers were already copied as
 rows; both are copied so a body is the Psyker's figures whole.
 
+### The Psyker dies with its last body even when it is immune to the body's killer, 2026-12-05
+
+**The coordinating session's judgement; the project owner may change it.** A Cataclysm boss's scripted death is not
+refused by the player's "immune after 15 seconds" row (`EnchantmentEffects.csv`,
+`Negative_Enemies_that_have_been_alive_for_more_than_15_se#1`). Design's review of P3 found the refusal: the row makes
+an enemy immune to its wearer 15 seconds after the wearer's first blow in one unbroken combat, fighting the bodies
+keeps that combat unbroken, and `DieWithItsLastBody` took the Psyker's health in the killer's name through
+`UCataclysmSkillEffects::ReduceHealthDirectly`, which refuses a loss to a character immune to its instigator. The
+Psyker then came back in phase 3, immune to that player until they had been out of combat for 3 seconds.
+`ReduceHealthDirectly` now takes an optional `bEvenIfImmune`, false by default, and only `DieWithItsLastBody` passes
+true; the killer is still the instigator, so the death keeps its killer. The row still applies to ordinary blows,
+including on the bodies. Tested by `Cataclysm.Psyker.ItDiesWithItsLastBodyEvenWhenItIsImmuneToTheBodysKiller`.
+Built on the breakable pillars' pull request (P4) rather than on its own.
+
 ### What guards it
 
 Twelve automation tests in `CataclysmPsykerTests.cpp`, one of them a Psyker given contributions whose bodies are checked

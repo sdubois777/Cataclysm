@@ -988,9 +988,13 @@ void ACataclysmPsykerCharacter::DieWithItsLastBody()
 	}
 	HideWhileSplit(false);
 
+	// EVEN IF IT IS IMMUNE TO THAT HAND: a player wearing "Enemies that have been alive for more than 15 seconds become
+	// immune to your damage until you disengage for 3 seconds" is still in the combat that began on the Psyker, and the
+	// death the split owes is not that player's damage (the coordinating session's judgement, 2026-12-05).
 	AActor* Killer = LastBodyKilledBy.Get();
 	const float Health = CataclysmPsykerSplit::HealthOf(this);
-	UCataclysmSkillEffects::ReduceHealthDirectly(IsValid(Killer) ? Killer : this, this, FMath::Max(Health, 1.0f));
+	UCataclysmSkillEffects::ReduceHealthDirectly(IsValid(Killer) ? Killer : this, this, FMath::Max(Health, 1.0f),
+												 /*bEvenIfImmune=*/true);
 	UE_LOG(LogCataclysm, Log, TEXT("%s died: every one of its %d bodies was killed, so there is no finale."),
 		   *GetNameSafe(this), SplitBodies.Num());
 }

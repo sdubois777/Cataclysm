@@ -12,6 +12,8 @@
 #include "AbilitySystem/CataclysmTelegraphMarker.h"
 #include "AbilitySystem/CataclysmCombatAttributeSet.h"
 #include "AbilitySystem/CataclysmVitalAttributeSet.h"
+#include "AbilitySystem/CataclysmAbilitySystemComponent.h"
+#include "AbilitySystem/CataclysmStatPipeline.h"
 #include "AbilitySystemComponent.h"
 #include "Animation/AnimSequence.h"
 #include "Character/CataclysmEnemyCharacter.h"
@@ -2062,6 +2064,97 @@ bool FCataclysmPsykerBodiesCarryItsContributions::RunTest(const FString&)
 	}
 	TestEqual(TEXT("**the three hold the contributed Psyker's health between them**"), SumOfTheBodies(Boss),
 		MaxHealthOf(Boss) * Psyker_t::MirrorSplitHealthFraction, 1.0f);
+	return true;
+}
+
+// --------------------------------------------------------------------------
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(
+	FCataclysmPsykerDiesWithItsLastBodyEvenIfImmuneToItsKiller,
+	"Cataclysm.Psyker.ItDiesWithItsLastBodyEvenWhenItIsImmuneToTheBodysKiller",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmPsykerDiesWithItsLastBodyEvenIfImmuneToItsKiller::RunTest(const FString&)
+{
+	using namespace CataclysmPsykerTest;
+
+	// A PLAYER WEARING "Enemies that have been alive for more than 15 seconds become immune to your damage until you
+	// disengage for 3 seconds" who struck the Psyker more than 15 seconds ago in one unbroken combat: the Psyker is
+	// immune to them. Killing its three bodies, which are new creatures and not immune, must still kill it, because the
+	// death the split owes is not the wearer's damage. The coordinating session's judgement, 2026-12-05. Until then the
+	// health loss in `DieWithItsLastBody` was refused, and the Psyker came back in phase 3 instead of dying.
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!World)
+	{
+		AddError(TEXT("could not make a world"));
+		return false;
+	}
+	ON_SCOPE_EXIT { TearDown(World); };
+
+	ACataclysmEnemyCharacter* Attacker = SpawnOn(World, ECataclysmTeam::Players, FVector(-3000.0f, 0.0f, 0.0f), 1000.0f);
+	Psyker_t* Boss = SpawnOn<Psyker_t>(World, ECataclysmTeam::Monsters, FVector::ZeroVector, 100000.0f);
+	UCataclysmAbilitySystemComponent* Wearer =
+		Attacker ? Cast<UCataclysmAbilitySystemComponent>(UCataclysmTargeting::AbilitySystemOf(Attacker)) : nullptr;
+	const UCataclysmAbilitySystemComponent* Struck =
+		Boss ? Cast<UCataclysmAbilitySystemComponent>(UCataclysmTargeting::AbilitySystemOf(Boss)) : nullptr;
+	if (!Attacker || !Boss || !Wearer || !Struck)
+	{
+		AddError(TEXT("could not spawn the attacker and the Psyker with their ability systems"));
+		return false;
+	}
+
+	// THE ROW'S STAT LINE, 15 seconds flat, as a worn enchantment writes it.
+	{
+		FCataclysmStatModifier Flat;
+		Flat.Bucket = ECataclysmStatBucket::Flat;
+		Flat.Source = ECataclysmModifierSource::Enchantment;
+		Flat.Value = 15.0f;
+		TMap<FName, FCataclysmStatInputs> Inputs;
+		FCataclysmStatInputs& Line =
+			Inputs.FindOrAdd(FName(UCataclysmAbilitySystemComponent::EnemiesImmuneAfterSecondsStat));
+		Line.Base = 0.0f;
+		Line.Modifiers = {Flat};
+		Wearer->SetStatInputs(MoveTemp(Inputs));
+	}
+
+	// ITS FIRST BLOW ON THE PSYKER, at the world's time 0, then the split.
+	if (!TestTrue(TEXT("set-up: the wearer's first blow on the Psyker takes health"),
+			WhatABlowTakes(Attacker, Boss, 100.0f) > 0.0f))
+	{
+		return false;
+	}
+	BringToTheSplit(Attacker, Boss, Psyker_t::MirrorSplitHealthFraction);
+	const TArray<Body_t*> Bodies = BodiesOf(Boss);
+	if (!TestEqual(TEXT("set-up: it split into three"), Bodies.Num(), 3))
+	{
+		return false;
+	}
+	StepTo(Boss, LandsAt);
+
+	// SIXTEEN SECONDS OF UNBROKEN COMBAT, a blow of the wearer's every second, as the fight on its bodies would be.
+	for (int32 Second = 0; Second < 16; ++Second)
+	{
+		World->TimeSeconds += 1.0f;
+		Wearer->NoteHitDealt();
+	}
+	if (!TestTrue(TEXT("set-up: the Psyker is now immune to the wearer"), Struck->IsImmuneToDamageOf(Wearer)))
+	{
+		return false;
+	}
+
+	for (Body_t* Body : Bodies)
+	{
+		Kill(Attacker, Body);
+	}
+	StepTo(Boss, LandsAt + 0.5f);
+	TestTrue(TEXT("set-up: every body was killed by the wearer"),
+		Bodies.Num() == 3 && UCataclysmSkillEffects::IsDead(Bodies[0]) && UCataclysmSkillEffects::IsDead(Bodies[1])
+			&& UCataclysmSkillEffects::IsDead(Bodies[2]));
+	TestTrue(TEXT("**every body killed, it is dead, though it is immune to their killer**"),
+		UCataclysmSkillEffects::IsDead(Boss));
+	TestTrue(TEXT("with no finale"), Boss->MirrorSplit == Psyker_t::EMirrorSplit::AllKilled);
+	TestTrue(TEXT("CONTROL: and the wearer's ordinary blows are still refused by a creature immune to it"),
+		Struck->IsImmuneToDamageOf(Wearer));
 	return true;
 }
 
