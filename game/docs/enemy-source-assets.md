@@ -1256,3 +1256,43 @@ python tools/run_editor_python.py tools/probe_gatekeeper_foot_bones.py
 
 Both change nothing. The results land in
 `game/Saved/Logs/run_editor_python.log`, on lines beginning `PROBE|`.
+
+### The Psyker — PsykerEpic (the Demonic Cataclysm's boss)
+
+**Measured 2026-12-04** with `tools/measure_psyker_clips.py`, for issue
+[#3037](https://github.com/sdubois777/Cataclysm/issues/3037), slice S4. It reads and
+changes nothing; its lines begin `PSYKER|` and `IMPACT|` in
+`game/Saved/Logs/run_editor_python.log`. The pack is in the main checkout only.
+
+The mesh is `SK_PsykerEpic`, **285.6 cm tall**: imported box extent 130.7 by 68.4 by
+142.8 cm, its pivot at its feet. **Its capsule is a half height of 142.8 cm and a
+radius of 70 cm**, the half height from the box and the radius a judgement of the
+coordinating session (2026-12-04), about the box's 68.4 cm half-depth.
+
+**No clip carries an animation notify.** All 42 in `/Game/PsykerEpic/Animations` were
+listed, `Attack7_Flying` among them, and every one read "none". The proposal's
+reading of a `Hit` notify on `Attack7_Flying` was wrong.
+
+**When each attack strikes**, by the three rules of `tools/measure_attack_impact.py`
+(peak speed, furthest reach, lowest point). The control, `Iddle1`, peaks at 10 cm/s:
+
+| Clip | Length (s) | Strike (s) | Rules | What plays it |
+|---|:-:|:-:|---|---|
+| `Attack1` | 2.500 | 0.672 | peak speed and lowest point agree | Hurled Ruin, delayed 0.328 s at rate 1 so its strike lands as its 1.0 s wind-up ends |
+| `Attack2` | 2.000 | 0.146 | peak speed and furthest reach agree | Nothing. A spare |
+| `Attack3` | 2.167 | -- | **the three disagree**, 1.04 s apart | Nothing |
+| `Attack4` | 2.500 | 0.172 | peak speed and furthest reach agree; lowest point at 1.000 | Psychic Echo's cast. Not lined up: the echo times its own eruption |
+| `Attack5` | 3.000 | 0.994 | peak speed and furthest reach agree | Psychic Collapse (P3), started so its strike lands as its wind-up (1.4 s to 2.0 s) ends |
+| `Attack6` | 1.625 | 0.518 | peak speed and furthest reach agree | Mind Lash, delayed 0.739 s at rate 1 so its strike lands as its 1.257 s wind-up ends |
+| `Attack7_Flying` | 2.500 | 0.172 | as `Attack4`'s, except its lowest point is at 1.125 | Dive (P2): played at its authored speed, started so its lowest point is in the middle of the dive |
+
+Every clip choice above was chosen from the measured strike times, provisional until
+the owner has seen it play. `ACataclysmPsykerCharacter` holds the two strikes it lines
+up as `MindLashStrikeSeconds` and `HurledRuinStrikeSeconds`, and
+`tools/tests/test_psyker_matches_the_design.py` pins them to this table.
+
+**Re-run the measurement after importing or replacing the pack:**
+
+```
+python tools/run_editor_python.py <absolute path to tools/measure_psyker_clips.py>
+```

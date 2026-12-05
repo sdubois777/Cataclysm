@@ -60,6 +60,13 @@ public:
 	FName SkillRow;
 
 	/**
+	 * `Row` made the blast a trap it leaves casts, as `RowForALeftTrap` makes this skill's. Static and public so a
+	 * save's load can rebuild a standing left trap's row from the weapon-skills table when the skill that left it is
+	 * not held (`FCataclysmSaveApply::MinionInto`, 2026-12-04). ONE FUNCTION, so the two cannot drift apart.
+	 */
+	static FCataclysmWeaponSkill LeftTrapRowFrom(FCataclysmWeaponSkill Row);
+
+	/**
 	 * Where Follow Through's free repeat is aimed: the nearest living enemy in
 	 * reach when it was made. Issue #1515. `AimPoint` answers this instead of
 	 * the cursor while `bFreeRepeat` is set, ruled 2026-09-24, so the repeat
@@ -1062,6 +1069,36 @@ public:
 							   float DealtToHealth);
 
 	/**
+	 * Whether this granted ability is a skill that is running now.
+	 *
+	 * THE RULE `NoteBlowTaken` USED, MOVED HERE so it is written once. Since 2026-12-04, for the condition "this skill is
+	 * running" the skill enchantments need. A skill is running when its ability is active and it is one of:
+	 *
+	 *   A SELF BUFF. A buff that lasts is an active ability for as long as it lasts.
+	 *   AN AURA. The same.
+	 *   A STRIKE WITH ITS SWING DRAWN BACK (`IsHoldingASwing`): Backswing and The Whole Weight.
+	 *   A STRIKE THAT REPEATS, while its repeats run, but ONLY WHEN `bARepeatingStrikeCounts`: an active Strike whose
+	 *   row states both `Duration` and `Interval`, Annihilator and Pyroclasm among them.
+	 *
+	 * ANY OTHER ABILITY IS NOT RUNNING, active or not: a Strike that swings once is over in the frame it starts.
+	 *
+	 * THE REPEATING STRIKE IS A FLAG BECAUSE THE TWO CALLERS ASK DIFFERENT QUESTIONS. The coordinating session's
+	 * judgement, 2026-12-04. `NoteBlowTaken` asks which skills should be told about a blow, and no row asks a spinning
+	 * Strike to hear one, so it passes false and tells exactly the skills it told before. The condition asks whether a
+	 * skill is running, and "during Annihilator" (WAR-GAX-U-6) means while it spins, so it passes true.
+	 *
+	 * @param Spec  one of a character's granted abilities
+	 * @param bARepeatingStrikeCounts  whether a Strike that is repeating counts as running
+	 */
+	static bool IsRunning(const FGameplayAbilitySpec& Spec, bool bARepeatingStrikeCounts);
+
+	/**
+	 * Every skill of this character's that `IsRunning` says is running now, in the order its abilities were granted.
+	 * Empty for an actor with no ability system.
+	 */
+	static TArray<UGameplayAbility*> RunningSkillsOf(const AActor* Who, bool bARepeatingStrikeCounts);
+
+	/**
 	 * Tell this character's running skills that one of its blows landed, and
 	 * where.
 	 *
@@ -1211,6 +1248,9 @@ protected:
 	 */
 	bool PlaceItsTrapInstead();
 
+	// PUBLIC SO A TEST CAN READ THE ROW A HELD SKILL GIVES ITS TRAP: `Cataclysm.SaveLoad.ATrapCastingItsSkillsRow...`
+	// compares it with the row a load rebuilds from the table (`FCataclysmSaveApply::MinionInto`). Both only read.
+public:
 	/** The row this skill was stamped from, rebuilt from what `UCataclysmWeaponSkills::StampOnto` wrote: a W8 trap's. */
 	FCataclysmWeaponSkill RowForItsTrap() const;
 
@@ -1226,6 +1266,7 @@ protected:
 	 */
 	FCataclysmWeaponSkill RowForALeftTrap() const;
 
+protected:
 	/**
 	 * Place the trap this skill leaves (`RowForALeftTrap`) at `Where`, for its avatar, through
 	 * `ACataclysmMinion::PlaceRowTrap`, reserving no Fervour (W8's judgement, after the ruled "Mines from this ability

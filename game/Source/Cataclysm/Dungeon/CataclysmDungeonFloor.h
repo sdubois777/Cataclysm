@@ -9,6 +9,7 @@
 
 class UInstancedStaticMeshComponent;
 class UStaticMesh;
+class UProceduralMeshComponent;
 
 /**
  * The geometry of one dungeon floor: the thing a player can actually stand on.
@@ -88,6 +89,40 @@ public:
 
 	/** The engine's unit cube, which both components draw. 100 cm on a side. */
 	static const TCHAR* BlockMeshPath;
+
+	// ----------------------------------------------------------------------
+	// The round Cataclysm boss room. Issue #3037
+	// ----------------------------------------------------------------------
+
+	/**
+	 * The radius of a Cataclysm boss room's wall at its inner face, in centimetres: 22 m from the room's centre, which
+	 * is the actor's location. Issue #3037.
+	 *
+	 * 2 M BEYOND THE FURTHEST CELL CENTRE. The plan's walkable cells reach 20 m from the centre
+	 * (`FCataclysmFloorGenerator::CataclysmBossRoomRadiusCells`), and anything the game puts on a cell is put on its
+	 * centre, so every one of them stands 2 m inside the wall. The wall is as thick and as tall as every other wall
+	 * (`WallThicknessCm`, `WallHeightCm`), and the round floor reaches under all of it, to 24 m.
+	 */
+	static constexpr float RoundRoomWallRadiusCm = 2200.0f;
+
+	/**
+	 * How many sides the round floor and the round wall have. Every round mesh is a polygon, the engine's own
+	 * cylinder included. At 128 the largest gap between a side and a true circle of 22 m is
+	 * 2200 x (1 - cos(180 / 128 degrees)), 0.66 cm. The curved faces have smooth normals, so the light does not show the
+	 * sides either.
+	 */
+	static constexpr int32 RoundRoomSides = 128;
+
+	/**
+	 * The radius of a Cataclysm boss room's round pillars, in centimetres: 4 m across, the width of the cell each stands
+	 * on, and as tall as a wall. Approved by the coordinating session, 2026-12-04.
+	 */
+	static constexpr float RoundRoomPillarRadiusCm = 200.0f;
+
+	/** The round room's sections in `RoundRoom`: its floor, its wall, and its four pillars together. */
+	static constexpr int32 RoundRoomFloorSection = 0;
+	static constexpr int32 RoundRoomWallSection = 1;
+	static constexpr int32 RoundRoomPillarSection = 2;
 
 	// ----------------------------------------------------------------------
 	// Building
@@ -257,13 +292,44 @@ public:
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Cataclysm|Dungeon")
 	TObjectPtr<UInstancedStaticMeshComponent> ChamberWalls;
 
+	/**
+	 * A Cataclysm boss room's round floor and round wall, built in code, and empty on every other floor. Issue #3037.
+	 *
+	 * A PROCEDURAL MESH, the engine's `ProceduralMeshComponent` plugin, which is on by default. The engine's basic
+	 * shapes have no ring, and a ring made once in the editor would be a binary asset nobody can read in a diff.
+	 *
+	 * ITS TRIANGLES ARE ITS COLLISION (`bUseComplexAsSimpleCollision`), BlockAll like the blocks, so a character's
+	 * capsule and a trace both stop on the wall's inner face. It is seen by the navigation system as the blocks are,
+	 * and the navigation mesh is built from those same triangles.
+	 *
+	 * ON A BOSS ROOM `Ground` AND `Walls` HOLD NOTHING. The round floor is the only ground, since two surfaces at one
+	 * height would both be drawn there, and the pillars are round too. Its sections take the materials `Ground` and
+	 * `Walls` draw with: the floor as the ground, the wall and the pillars as the walls.
+	 */
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Cataclysm|Dungeon")
+	TObjectPtr<UProceduralMeshComponent> RoundRoom;
+
+	/** Whether the floor built is a Cataclysm boss room: a round floor, wall and pillars rather than a block per cell. */
+	bool IsRoundRoom() const { return Plan.Layout == ECataclysmFloorLayout::CataclysmBossRoom; }
+
+	/** How many sections `RoundRoom` holds: three on a boss room, its floor, its wall and its pillars, and none on any
+	 * other floor. */
+	int32 RoundRoomSectionCount() const;
+
+	/**
+	 * The vertices and triangles of one section of a round room, in the actor's own space, for a test that checks
+	 * the mesh's shape and which way each triangle faces. Empty for a section that is not built.
+	 */
+	void RoundRoomSection(int32 Section, TArray<FVector>& OutPositions, TArray<FVector>& OutNormals,
+						  TArray<int32>& OutTriangles) const;
+
 	/** How many ground blocks the hidden chamber has. */
 	int32 HiddenChamberGroundBlockCount() const;
 
 	/** How many wall blocks the hidden chamber has. */
 	int32 HiddenChamberWallBlockCount() const;
 
-	/** How many ground blocks were placed. Equals the plan's walkable cells. */
+	/** How many ground blocks were placed. Equals the plan's walkable cells, except on a boss room, which has none. */
 	UFUNCTION(BlueprintPure, Category = "Cataclysm|Dungeon")
 	int32 GroundBlockCount() const;
 
@@ -291,6 +357,8 @@ public:
 	 * Nothing can walk that diagonal -- movement is along sides -- but the hole is
 	 * two metres across and the navigation mesh would route a character through
 	 * it, taking a shortcut the floor plan says is solid.
+	 *
+	 * A CATACLYSM BOSS ROOM NEEDS NONE. Its wall and its pillars are `RoundRoom`'s. Issue #3037.
 	 */
 	static int32 WallPiecesFor(const FCataclysmFloorPlan& Plan);
 

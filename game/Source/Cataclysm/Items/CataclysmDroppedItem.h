@@ -9,6 +9,7 @@
 #include "CataclysmDroppedItem.generated.h"
 
 struct FCataclysmEmpireTreeDropRules;
+struct FCataclysmWeaponCarrying;
 
 class UCataclysmInventoryComponent;
 class UDataTable;
@@ -379,6 +380,13 @@ public:
 	 *            guaranteed items, is no limit
 	 * @param bAPlacedBossesGuaranteedItem  marks each drop `ACataclysmDroppedItem::bAPlacedBossesGuaranteedItem`;
 	 *            only `SpawnTheBossesGuaranteedDropsFor` passes true. Issue #3047
+	 * @param RolledGearTimes  how many times a ROLLED gear count is taken: one count draw, multiplied, so each of the
+	 *            items after it is rolled on its own. A given count (`GearCountGiven` 0 or more) is never multiplied.
+	 *            Only the kill site passes more than 1, `ACataclysmGameMode::GearRollsIn`: twice on a Cow Level (the
+	 *            owner's choice of 2026-12-04). 1, the default, draws exactly what it drew before
+	 * @param RarityTierGiven  the tier whose rarity chances the gear rolls at; 0, every caller's, asks the world
+	 *            (`ACataclysmGameMode::GearRarityTierIn`: the next tier's on a Cow Level). A test gives one, because a
+	 *            test world has no game mode to ask
 	 *
 	 * @return how many actors were spawned
 	 */
@@ -392,7 +400,8 @@ public:
 							   float MaterialsMore = 1.0f, bool bTheCataclysmBossesPiece = false,
 							   float GearMore = 1.0f,
 							   ECataclysmRarity HighestRarity = ECataclysmRarity::Cataclysmic,
-							   bool bAPlacedBossesGuaranteedItem = false);
+							   bool bAPlacedBossesGuaranteedItem = false,
+							   int32 RolledGearTimes = 1, int32 RarityTierGiven = 0);
 
 	/** The rung named Elite, which Opportunistic Looting asks for; and the first boss rung, as
 	 *  `ACataclysmEnemyCharacter::IsBoss` reads it, which The High Roller asks for. Issue #2741 slice 5b. */
@@ -545,7 +554,8 @@ public:
 	 * @return how many gem drops were placed
 	 */
 	static int32 SpawnGemsFor(UWorld* World, int32 EnemyRarityStep, float MagicFind, float LootQuantity,
-							  const FVector& At, const FRandomStream& KillStream, bool bMarked = false);
+							  const FVector& At, const FRandomStream& KillStream, bool bMarked = false,
+							  int32 RarityTierGiven = 0);
 
 	/** The salt that seeds a kill's gem stream from its own: "GEM". Issue #46, slice G5. */
 	static constexpr int32 GemStreamSalt = 0x47454D;
@@ -595,6 +605,20 @@ public:
 	 */
 	static void LootStatsOf(const AActor* Character, float& OutMagicFind,
 							float& OutLootQuantity);
+
+	/**
+	 * The weapons the player holds now, each with the damage types it carries: what a ring that drops favours. Issue
+	 * #2882. Found as `PlayerLootStats` finds the player, the first player controller's pawn, and read by
+	 * `HeldWeaponsOf`. Empty with no player, which is every automation test that kills a creature with no player made.
+	 */
+	static TArray<FCataclysmWeaponCarrying> PlayerHeldWeapons(const UWorld* World);
+
+	/**
+	 * The weapons one character holds, each with the damage types it carries, as its skill pool reads them
+	 * (`UCataclysmEquipmentComponent::WornWeaponsCarrying`): a weapon carrying no damage type counts as carrying the
+	 * character's creation type. Empty for an actor with no equipment.
+	 */
+	static TArray<FCataclysmWeaponCarrying> HeldWeaponsOf(const AActor* Character);
 
 	/**
 	 * Roll the crafting materials a kill drops and put them on the floor.

@@ -1,0 +1,1529 @@
+// Copyright Stephen Dubois. All Rights Reserved.
+
+#include "Character/CataclysmPsykerCharacter.h"
+#include "Cataclysm.h"
+#include "AbilitySystem/CataclysmAbilitySystemComponent.h"
+#include "AbilitySystem/CataclysmCombatEvents.h"
+#include "AbilitySystem/CataclysmDamageTakenMultiplier.h"
+#include "AbilitySystem/CataclysmDeviceWire.h"
+#include "AbilitySystem/CataclysmGroundZone.h"
+#include "AbilitySystem/CataclysmProjectile.h"
+#include "AbilitySystem/CataclysmSkillEffects.h"
+#include "AbilitySystem/CataclysmSkillShape.h"
+#include "AbilitySystem/CataclysmTargeting.h"
+#include "AbilitySystem/CataclysmTelegraphMarker.h"
+#include "AbilitySystem/CataclysmVitalAttributeSet.h"
+#include "AbilitySystemComponent.h"
+#include "Animation/AnimSequence.h"
+#include "Character/CataclysmCreatureAnimInstance.h"
+#include "Character/CataclysmEnemyController.h"
+#include "Character/CataclysmPsychicConduitCharacter.h"
+#include "Character/CataclysmPsykerBodyCharacter.h"
+#include "Character/CataclysmSoulAnchorCharacter.h"
+#include "Components/CapsuleComponent.h"
+#include "Components/SkeletalMeshComponent.h"
+#include "Components/StaticMeshComponent.h"
+#include "Engine/SkeletalMesh.h"
+#include "Engine/World.h"
+#include "EngineUtils.h"
+#include "GameFramework/CharacterMovementComponent.h"
+#include "NavigationSystem.h"
+#include "UObject/SoftObjectPath.h"
+
+// THE PSYKEREPIC PACK, not in git (`.gitignore`), in the main checkout only. Every path and clip name below was read
+// from the pack's folder on 2026-12-04. WHICH CLIP PLAYS WHICH ATTACK WAS CHOSEN FROM THE MEASURED STRIKE TIMES
+// (`tools/measure_psyker_clips.py`, 2026-12-04), PROVISIONAL UNTIL THE OWNER HAS SEEN IT PLAY.
+const TCHAR* ACataclysmPsykerCharacter::PsykerName = TEXT("The Psyker");
+const TCHAR* ACataclysmPsykerCharacter::PsykerMeshPath = TEXT("/Game/PsykerEpic/Mesh/SK_PsykerEpic.SK_PsykerEpic");
+const TCHAR* ACataclysmPsykerCharacter::PsykerAnimationFolder = TEXT("/Game/PsykerEpic/Animations");
+const TCHAR* ACataclysmPsykerCharacter::PsykerIdleName = TEXT("Anim_PsykerEpic_Iddle1");
+const TCHAR* ACataclysmPsykerCharacter::PsykerWalkName = TEXT("Anim_PsykerEpic_Walking");
+const TCHAR* ACataclysmPsykerCharacter::MindLashClipName = TEXT("Anim_PsykerEpic_Attack6");
+const TCHAR* ACataclysmPsykerCharacter::HurledRuinClipName = TEXT("Anim_PsykerEpic_Attack1");
+const TCHAR* ACataclysmPsykerCharacter::PsychicEchoClipName = TEXT("Anim_PsykerEpic_Attack4");
+const TCHAR* ACataclysmPsykerCharacter::PhaseChangeClipName = TEXT("Anim_PsykerEpic_Gethit3");
+const TCHAR* ACataclysmPsykerCharacter::PsykerDeathClipName = TEXT("Anim_PsykerEpic_Dead1");
+// THE AIR PHASE'S, from the proposal's table (P2): FlyingUP for Ascension, FlyingDN for The Fall, Attack7_Flying for
+// Dive and Flying2 for Mind Rain. Flying1, its hover, is the proposal's "FlyingUP, Flying1". Provisional, as every clip.
+const TCHAR* ACataclysmPsykerCharacter::AscensionClipName = TEXT("Anim_PsykerEpic_FlyingUP");
+const TCHAR* ACataclysmPsykerCharacter::TheFallClipName = TEXT("Anim_PsykerEpic_FlyingDN");
+const TCHAR* ACataclysmPsykerCharacter::HoverClipName = TEXT("Anim_PsykerEpic_Flying1");
+const TCHAR* ACataclysmPsykerCharacter::DiveClipName = TEXT("Anim_PsykerEpic_Attack7_Flying");
+const TCHAR* ACataclysmPsykerCharacter::MindRainClipName = TEXT("Anim_PsykerEpic_Flying2");
+// THE FINALE'S, from the proposal's table (P3): Dodge then Jump for Mirror Split's bodies, Attack5 for Psychic Collapse.
+// Provisional, as every clip.
+const TCHAR* ACataclysmPsykerCharacter::MirrorSplitDodgeClipName = TEXT("Anim_PsykerEpic_Dodge");
+const TCHAR* ACataclysmPsykerCharacter::MirrorSplitJumpClipName = TEXT("Anim_PsykerEpic_Jump");
+const TCHAR* ACataclysmPsykerCharacter::PsychicCollapseClipName = TEXT("Anim_PsykerEpic_Attack5");
+
+// WHAT ITS ATTACKS ARE, AS GAMEPLAY TAGS, in the words the Gatekeeper's use: a cone at its feet, a thrown shot, and
+// ground that erupts.
+const TCHAR* ACataclysmPsykerCharacter::MindLashTags = TEXT("Type.AOE.PointBlank, Type.Strike, Type.Melee");
+const TCHAR* ACataclysmPsykerCharacter::HurledRuinTags = TEXT("Type.Projectile, Type.Ranged");
+const TCHAR* ACataclysmPsykerCharacter::PsychicEchoTags = TEXT("Type.AOE, Type.Ranged");
+const TCHAR* ACataclysmPsykerCharacter::MindRainTags = TEXT("Type.AOE, Type.Ranged");
+// A RING AT ITS FEET, in the words of Soul Harvest's, the ring at a boss's weight it is measured against.
+const TCHAR* ACataclysmPsykerCharacter::PsychicCollapseTags = TEXT("Type.AOE.PointBlank, Type.Strike, Type.Melee");
+
+ACataclysmPsykerCharacter::ACataclysmPsykerCharacter()
+{
+	// THE GATEKEEPER'S ROW, ruled 2026-12-04 "until there is a reason for its own", which its parent's constructor
+	// has already named. Its phases, its reach and its flinches are its own.
+	PhaseHealthFractions = {PsykerSecondPhaseHealthFraction, PsykerThirdPhaseHealthFraction};
+	MeleeReachCm = MindLashRadiusCm;
+
+	// ITS OWN BODY'S HEIGHT, from the mesh's measured bounds, in place of the Gatekeeper's.
+	GetCapsuleComponent()->InitCapsuleSize(PsykerCapsuleRadius, PsykerCapsuleHalfHeight);
+
+	// THREE HIT CLIPS AND NO DIRECTIONS in the pack, so front and left take one and back and right the other.
+	// Provisional, with every clip choice.
+	SetHitReactionClipsIn(PsykerAnimationFolder, TEXT("Anim_PsykerEpic_Gethit1"), TEXT("Anim_PsykerEpic_Gethit2"),
+						  TEXT("Anim_PsykerEpic_Gethit1"), TEXT("Anim_PsykerEpic_Gethit2"));
+}
+
+void ACataclysmPsykerCharacter::Tick(float DeltaSeconds)
+{
+	Super::Tick(DeltaSeconds);
+
+	const UWorld* World = GetWorld();
+	if (!World || UCataclysmSkillEffects::IsDead(this))
+	{
+		return;
+	}
+
+	// THE MIDDLE OF ITS FIGHT, where it stands the first time it has a maximum health: Mirror Split's circle is centred
+	// here and its bodies join here.
+	if (!bHasFightCentre)
+	{
+		const UAbilitySystemComponent* Mine = UCataclysmTargeting::AbilitySystemOf(this);
+		const float MaxHealth =
+			Mine ? Mine->GetNumericAttribute(UCataclysmVitalAttributeSet::GetMaxHealthAttribute()) : 0.0f;
+		if (MaxHealth > 0.0f)
+		{
+			FightCentre = GetActorLocation();
+			bHasFightCentre = true;
+			// A FIGHT LOADED PAST PHASE 1 RAISES NO ANCHORS: they are phase 1's, and its health is already past them.
+			bSoulAnchorsPassedOver = Mine->GetNumericAttribute(UCataclysmVitalAttributeSet::GetHealthAttribute())
+				<= MaxHealth * PsykerSecondPhaseHealthFraction;
+		}
+	}
+
+	// MIRROR SPLIT, AT 20% IN PHASE 3. Asked here rather than as a blow lands, so a load's write of its health is
+	// finished before anything is spawned, and so a fight loaded at or below 20% splits too (the coordinating session's
+	// judgement, 2026-12-04).
+	if (ShouldSplit())
+	{
+		BeginMirrorSplit();
+	}
+	if (IsSplitApart())
+	{
+		StepMirrorSplit(static_cast<float>(World->GetTimeSeconds()));
+		return;
+	}
+
+	// THE ANCHORS RISE THE FIRST TIME IT HAS A MAXIMUM HEALTH, which a spawner sets after `BeginPlay`, so their health
+	// can be a share of it; not for a fight loaded past phase 1.
+	if (SoulAnchorsRaised == 0 && !bSoulAnchorsPassedOver)
+	{
+		RaiseSoulAnchors();
+	}
+	SpanSoulAnchorTethers();
+
+	// IN THE AIR FROM PHASE 2 UNTIL IT FALLS. Asked here as well as on a hit, for a fight loaded in phase 2: phases are
+	// not saved, and its health puts it back in phase 2 before anything hits it.
+	if (CurrentPhase() == 2 && !bAirborne && !bHasFallen)
+	{
+		Ascend();
+	}
+	if (bAirborne)
+	{
+		if (PsychicConduitsRaised == 0)
+		{
+			RaisePsychicConduits();
+		}
+		SpanTethers(PsychicConduits, PsychicConduitTethers);
+		// THE LAST CONDUIT BROKEN, IT FALLS. Read each frame rather than on the conduit's death, so a conduit gone
+		// any way at all (killed, destroyed, never raised in a world with no room for it) brings it down.
+		if (PsychicConduitsRaised > 0 && PsychicConduitsStanding() == 0)
+		{
+			BeginTheFall();
+		}
+	}
+
+	PlayThePendingClip();
+
+	// ITS TARGET'S PATH, sampled while it has one.
+	const ACataclysmEnemyController* Brain = Cast<ACataclysmEnemyController>(GetController());
+	const AActor* Target = Brain ? Brain->CurrentTarget.Get() : nullptr;
+	const float Now = static_cast<float>(World->GetTimeSeconds());
+	if (Target && (LastPathSampleSeconds < 0.0f || Now - LastPathSampleSeconds >= PsychicEchoSampleSeconds))
+	{
+		LastPathSampleSeconds = Now;
+		RememberPathPoint(Target->GetActorLocation(), Now);
+	}
+}
+
+void ACataclysmPsykerCharacter::PlayThePendingClip()
+{
+	// A CLIP THAT WAITS TO START, so its strike arrives as its wind-up ends; dropped if the wind-up was cancelled.
+	const UWorld* World = GetWorld();
+	if (PsykerPendingClip == INDEX_NONE || !World)
+	{
+		return;
+	}
+	const ACataclysmEnemyController* Brain = Cast<ACataclysmEnemyController>(GetController());
+	const bool bStillWindingUp = Brain && Brain->WindingUpAbility == PsykerPendingClip;
+	const float Elapsed = static_cast<float>(World->GetTimeSeconds()) - PsykerWindUpBeganAtSeconds;
+	const bool bLash = PsykerPendingClip == MindLashAbility;
+	const bool bDive = PsykerPendingClip == DiveAbility;
+	const bool bCollapse = PsykerPendingClip == PsychicCollapseAbility;
+	const float CollapseWindUp = PsychicCollapseWindUpFor(BodiesKilledAtTheJoin);
+	const float Delay = bCollapse
+		? StrikeAlignedDelaySeconds(PsychicCollapseStrikeSeconds, CollapseWindUp, MinimumPlayRate, MaximumPlayRate)
+		: bDive ? DiveDelaySeconds() : bLash ? MindLashDelaySeconds() : HurledRuinDelaySeconds();
+	if (!bStillWindingUp)
+	{
+		PsykerPendingClip = INDEX_NONE;
+	}
+	else if (Elapsed + UE_KINDA_SMALL_NUMBER >= Delay)
+	{
+		PsykerPendingClip = INDEX_NONE;
+		if (bDive)
+		{
+			// AT ITS AUTHORED SPEED, so its lowest point arrives in the middle of the dive.
+			PlayOneShotAtRate(DiveAnimation.Get(), 1.0f);
+		}
+		else if (bCollapse)
+		{
+			PlayOneShotAtRate(PsychicCollapseAnimation.Get(),
+							  StrikeAlignedPlayRate(PsychicCollapseStrikeSeconds, CollapseWindUp, MinimumPlayRate,
+													MaximumPlayRate));
+		}
+		else
+		{
+			PlayOneShotAtRate(bLash ? MindLashAnimation.Get() : HurledRuinAnimation.Get(),
+							  bLash ? MindLashPlayRate() : HurledRuinPlayRate());
+		}
+	}
+}
+
+void ACataclysmPsykerCharacter::RememberPathPoint(const FVector& Where, float AtSeconds)
+{
+	RememberedPath.Add(Where);
+	RememberedPathTimes.Add(AtSeconds);
+	while (!RememberedPathTimes.IsEmpty() && AtSeconds - RememberedPathTimes[0] > PsychicEchoPathSeconds)
+	{
+		RememberedPath.RemoveAt(0);
+		RememberedPathTimes.RemoveAt(0);
+	}
+}
+
+// --------------------------------------------------------------------------
+// Soul Anchors
+// --------------------------------------------------------------------------
+
+int32 ACataclysmPsykerCharacter::RaiseSoulAnchors()
+{
+	UWorld* World = GetWorld();
+	const UAbilitySystemComponent* Mine = UCataclysmTargeting::AbilitySystemOf(this);
+	const float MaxHealth =
+		Mine ? Mine->GetNumericAttribute(UCataclysmVitalAttributeSet::GetMaxHealthAttribute()) : 0.0f;
+	if (!World || SoulAnchorsRaised > 0 || MaxHealth <= 0.0f)
+	{
+		return 0;
+	}
+
+	// A LOADED FIGHT KEEPS THE ANCHORS IT SAVED: the floor's creatures come back from the save, anchors among them, so
+	// the Psyker takes those rather than raising three more. They count against the three it raised, so a fight saved
+	// with one broken keeps two thirds of the reduction.
+	for (TActorIterator<ACataclysmSoulAnchorCharacter> It(World); It; ++It)
+	{
+		if (IsValid(*It) && !UCataclysmSkillEffects::IsDead(*It))
+		{
+			SoulAnchors.Add(*It);
+		}
+	}
+	if (!SoulAnchors.IsEmpty())
+	{
+		SoulAnchorsRaised = SoulAnchorCount;
+		SpanSoulAnchorTethers();
+		return 0;
+	}
+
+	// A THIRD OF THE WAY ROUND FROM EACH OTHER, starting to its right.
+	const int32 Raised = RaiseRing(ACataclysmSoulAnchorCharacter::StaticClass(), SoulAnchorCount,
+								   SoulAnchorRingRadiusCm, 90.0f, SoulAnchorHealthFraction, SoulAnchors);
+	SoulAnchorsRaised = SoulAnchorCount;
+	SpanSoulAnchorTethers();
+
+	UE_LOG(LogCataclysm, Log, TEXT("%s raised %d Soul Anchor(s) of %.0f health each; it takes %.0f%% less damage "
+								   "while all stand."),
+		   *GetNameSafe(this), Raised, MaxHealth * SoulAnchorHealthFraction, SoulAnchorsMostLessFraction * 100.0f);
+	return Raised;
+}
+
+int32 ACataclysmPsykerCharacter::SoulAnchorsStanding() const
+{
+	int32 Standing = 0;
+	for (const TWeakObjectPtr<ACataclysmEnemyCharacter>& Anchor : SoulAnchors)
+	{
+		Standing += (Anchor.IsValid() && !UCataclysmSkillEffects::IsDead(Anchor.Get())) ? 1 : 0;
+	}
+	return Standing;
+}
+
+float ACataclysmPsykerCharacter::SoulAnchorsDamageTakenShare() const
+{
+	// ONE MULTIPLIER, NOT ONE PER ANCHOR: 75% times the share still standing, so it never passes 75% however many
+	// anchors there are ("How the reductions combine").
+	if (SoulAnchorsRaised <= 0)
+	{
+		return 1.0f;
+	}
+	const float Share = FMath::Clamp(static_cast<float>(SoulAnchorsStanding()) / SoulAnchorsRaised, 0.0f, 1.0f);
+	return 1.0f - SoulAnchorsMostLessFraction * Share;
+}
+
+int32 ACataclysmPsykerCharacter::RaiseRing(TSubclassOf<ACataclysmEnemyCharacter> SourceClass, int32 Count,
+										   float RadiusCm, float FirstAngleDegrees, float HealthFraction,
+										   TArray<TWeakObjectPtr<ACataclysmEnemyCharacter>>& Into)
+{
+	UWorld* World = GetWorld();
+	const UAbilitySystemComponent* Mine = UCataclysmTargeting::AbilitySystemOf(this);
+	const float MaxHealth =
+		Mine ? Mine->GetNumericAttribute(UCataclysmVitalAttributeSet::GetMaxHealthAttribute()) : 0.0f;
+	if (!World || !SourceClass || Count <= 0 || MaxHealth <= 0.0f)
+	{
+		return 0;
+	}
+
+	const FVector Middle = GetActorLocation();
+	const float FeetZ = Middle.Z - (GetCapsuleComponent() ? GetCapsuleComponent()->GetScaledCapsuleHalfHeight() : 0.0f);
+	const UNavigationSystemV1* Navigation = FNavigationSystem::GetCurrent<UNavigationSystemV1>(World);
+	FActorSpawnParameters Spawn;
+	Spawn.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+
+	// HOW WIDE A SOURCE IS, so it is stopped clear of a wall rather than inside it. No wider than half the Psyker's own
+	// half height, so the sweep below, at the height of its middle, never grazes the floor.
+	const ACharacter* SourceDefaults = SourceClass->GetDefaultObject<ACharacter>();
+	const float SourceRadiusCm = FMath::Min(
+		SourceDefaults && SourceDefaults->GetCapsuleComponent()
+			? SourceDefaults->GetCapsuleComponent()->GetScaledCapsuleRadius() : 50.0f,
+		0.5f * (GetCapsuleComponent() ? GetCapsuleComponent()->GetScaledCapsuleHalfHeight() : 100.0f));
+	FCollisionQueryParams Params(SCENE_QUERY_STAT(CataclysmPsykerRing), /*bInTraceComplex=*/false, this);
+
+	int32 Raised = 0;
+	for (int32 Index = 0; Index < Count; ++Index)
+	{
+		// EVENLY ROUND, on the floor it stands on.
+		const float Angle = FMath::DegreesToRadians(FirstAngleDegrees + 360.0f * Index / Count);
+		FVector Out(Middle.X + RadiusCm * FMath::Cos(Angle), Middle.Y + RadiusCm * FMath::Sin(Angle), Middle.Z);
+
+		// IN THE ROOM IT STANDS IN: a spot past the room's wall is moved back to the last point on the line out from the
+		// Psyker that is clear of the wall. Ruled by the coordinating session on 2026-12-04, for a room smaller than the
+		// ring. ALONG THAT LINE AND NOT THE NEAREST WALKABLE POINT IN EVERY DIRECTION, which can be in the next room
+		// through the wall. By the sweep a charge uses (`ACataclysmEnemyCharacter::AdvanceCharge`): what IS a
+		// WorldStatic object, so no body stops it.
+		FHitResult Wall;
+		if (World->SweepSingleByObjectType(Wall, Middle, Out, FQuat::Identity,
+										   FCollisionObjectQueryParams(ECC_WorldStatic),
+										   FCollisionShape::MakeSphere(SourceRadiusCm), Params))
+		{
+			Out = Wall.Location;
+		}
+
+		// AND ONTO THE NAVIGATION MESH WHERE THERE IS ONE, so a source stands on walkable ground.
+		FVector Where(Out.X, Out.Y, FeetZ);
+		FNavLocation OnTheMesh;
+		if (Navigation && Navigation->ProjectPointToNavigation(Where, OnTheMesh, FVector(400.0f, 400.0f, 300.0f)))
+		{
+			Where = OnTheMesh.Location;
+		}
+
+		ACataclysmEnemyCharacter* Source = World->SpawnActor<ACataclysmEnemyCharacter>(
+			SourceClass, FVector(Where.X, Where.Y, Where.Z + 30000.0f), FRotator::ZeroRotator, Spawn);
+		if (!Source)
+		{
+			continue;
+		}
+		const float HalfHeight =
+			Source->GetCapsuleComponent() ? Source->GetCapsuleComponent()->GetScaledCapsuleHalfHeight() : 0.0f;
+		Source->SetActorLocation(FVector(Where.X, Where.Y, Where.Z + HalfHeight));
+		Source->SetGenericTeamId(GetGenericTeamId());
+		Source->SetHealth(MaxHealth * HealthFraction);
+		Source->SetRarityStep(0);
+		// IT PAYS NOTHING: it is a part of the boss's fight, not a creature of the floor.
+		Source->bDiesUnpaid = true;
+		// NOT SAVED, as a floor source a rule raises is not (`CataclysmSaveGather.cpp`): a reloaded Psyker raises its own.
+		Source->bRaisedByARule = true;
+		Into.Add(Source);
+		++Raised;
+	}
+	return Raised;
+}
+
+float ACataclysmPsykerCharacter::DamageTakenShareFromItsOwnMechanics() const
+{
+	// MULTIPLIED, NEVER ADDED: with every anchor standing during a phase change it takes 0.25 x 0.1 of a blow, and with
+	// the conduits up as well 0.25 x 0.5 x 0.1.
+	return Super::DamageTakenShareFromItsOwnMechanics() * SoulAnchorsDamageTakenShare()
+		* PsychicConduitsDamageTakenShare();
+}
+
+void ACataclysmPsykerCharacter::SpanSoulAnchorTethers()
+{
+	SpanTethers(SoulAnchors, SoulAnchorTethers);
+}
+
+void ACataclysmPsykerCharacter::SpanTethers(const TArray<TWeakObjectPtr<ACataclysmEnemyCharacter>>& Sources,
+											TArray<TWeakObjectPtr<ACataclysmDeviceWire>>& Tethers)
+{
+	UWorld* World = GetWorld();
+	if (!World)
+	{
+		return;
+	}
+	Tethers.SetNum(Sources.Num());
+	for (int32 Index = 0; Index < Sources.Num(); ++Index)
+	{
+		const ACataclysmEnemyCharacter* Source = Sources[Index].Get();
+		ACataclysmDeviceWire* Tether = Tethers[Index].Get();
+		const bool bStands = Source && !UCataclysmSkillEffects::IsDead(Source);
+		if (!bStands)
+		{
+			// A BROKEN SOURCE'S TETHER GOES WITH IT, so the tethers still drawn are the sources still standing.
+			if (Tether)
+			{
+				Tether->Destroy();
+				Tethers[Index] = nullptr;
+			}
+			continue;
+		}
+		if (Tether)
+		{
+			Tether->Span(GetActorLocation(), Source->GetActorLocation());
+		}
+		else
+		{
+			Tethers[Index] = ACataclysmDeviceWire::Stretch(World, this, GetActorLocation(), Source->GetActorLocation());
+		}
+	}
+}
+
+// --------------------------------------------------------------------------
+// The air phase
+// --------------------------------------------------------------------------
+
+void ACataclysmPsykerCharacter::HealthChanged()
+{
+	// ITS PARENT MOVES ITS PHASE FIRST, so the blow that crossed 65% raises it.
+	Super::HealthChanged();
+	if (CurrentPhase() == 2 && !bAirborne && !bHasFallen)
+	{
+		Ascend();
+	}
+}
+
+bool ACataclysmPsykerCharacter::TakesNoHostileAction() const
+{
+	return IsSplitApart() || Super::TakesNoHostileAction();
+}
+
+bool ACataclysmPsykerCharacter::IsNeverATarget() const
+{
+	return IsSplitApart() || Super::IsNeverATarget();
+}
+
+float ACataclysmPsykerCharacter::HealthItCannotFallBelow() const
+{
+	// NONE ONCE IT HAS FALLEN, AND NONE IN PHASE 3 HOWEVER IT GOT THERE: a fight loaded below 30% is in phase 3 without
+	// having fallen (phases are not saved), and a floor above its health would leave it unkillable.
+	if (bHasFallen || CurrentPhase() >= 3)
+	{
+		return 0.0f;
+	}
+	const UAbilitySystemComponent* Mine = UCataclysmTargeting::AbilitySystemOf(this);
+	const float MaxHealth =
+		Mine ? Mine->GetNumericAttribute(UCataclysmVitalAttributeSet::GetMaxHealthAttribute()) : 0.0f;
+	return FMath::Max(0.0f, MaxHealth * PsykerAirHealthFloorFraction);
+}
+
+bool ACataclysmPsykerCharacter::Ascend()
+{
+	if (bAirborne || bHasFallen || UCataclysmSkillEffects::IsDead(this))
+	{
+		return false;
+	}
+	bAirborne = true;
+
+	// ITS MESH RISES AND ITS CAPSULE STAYS ON THE FLOOR, so every skill still reaches it.
+	if (USkeletalMeshComponent* MeshComponent = GetMesh())
+	{
+		FVector Relative = MeshComponent->GetRelativeLocation();
+		GroundMeshZ = Relative.Z;
+		Relative.Z += PsykerHoverHeightCm;
+		MeshComponent->SetRelativeLocation(Relative);
+	}
+
+	// IT HOVERS RATHER THAN STANDS, and its walk is its hover too: it moves in the air only by diving.
+	GroundIdleAnimation = IdleAnimation;
+	GroundWalkAnimation = JogAnimation;
+	if (HoverAnimation)
+	{
+		IdleAnimation = HoverAnimation;
+		JogAnimation = HoverAnimation;
+	}
+
+	// A GROUND WIND-UP ALREADY BEGUN STILL LANDS, as a phase change lets one, so nothing it started is cancelled here.
+	if (ACataclysmEnemyController* Brain = Cast<ACataclysmEnemyController>(GetController()))
+	{
+		Brain->StopMovement();
+	}
+
+	RaisePsychicConduits();
+	UE_LOG(LogCataclysm, Log, TEXT("%s rose into the air; %d Psychic Conduit(s) hold it up, and it takes %.0f%% less "
+								   "damage while any stands."),
+		   *GetNameSafe(this), PsychicConduitsStanding(), PsychicConduitsLessFraction * 100.0f);
+	return true;
+}
+
+bool ACataclysmPsykerCharacter::BeginTheFall()
+{
+	if (!bAirborne || bHasFallen)
+	{
+		return false;
+	}
+	bAirborne = false;
+	bHasFallen = true;
+
+	if (IsCharging())
+	{
+		CancelCharge();
+	}
+	if (USkeletalMeshComponent* MeshComponent = GetMesh())
+	{
+		FVector Relative = MeshComponent->GetRelativeLocation();
+		Relative.Z = GroundMeshZ;
+		MeshComponent->SetRelativeLocation(Relative);
+	}
+	if (GroundIdleAnimation)
+	{
+		IdleAnimation = GroundIdleAnimation;
+	}
+	if (GroundWalkAnimation)
+	{
+		JogAnimation = GroundWalkAnimation;
+	}
+	PlayOneShot(TheFallAnimation.Get(), 0.0f);
+
+	// "TAKES 50% MORE DAMAGE FOR 6 SECONDS", one "more" multiplier, read at step 6 of the damage calculation.
+	UCataclysmDamageTakenMultiplier::Hold(this, TheFallDamageTakenMultiplier, TheFallSeconds);
+
+	// "A RING AT ITS FEET SHOWING THE WINDOW", for as long as the window is open.
+	const float FeetZ = GetActorLocation().Z
+		- (GetCapsuleComponent() ? GetCapsuleComponent()->GetScaledCapsuleHalfHeight() : 0.0f);
+	ACataclysmTelegraphMarker::ShowCircle(this, FVector(GetActorLocation().X, GetActorLocation().Y, FeetZ),
+										  TheFallRingRadiusCm, TheFallSeconds);
+
+	// AND ITS THIRD PHASE BEGINS, ON THE CONDUITS AND NOT ON HEALTH. Forward only, as every phase.
+	PhaseReached = FMath::Max(PhaseReached, 3);
+	UE_LOG(LogCataclysm, Log, TEXT("%s fell: the last Psychic Conduit is broken. It takes %.0f%% more damage for %.0f "
+								   "seconds and enters phase 3 on the ground."),
+		   *GetNameSafe(this), (TheFallDamageTakenMultiplier - 1.0f) * 100.0f, TheFallSeconds);
+	return true;
+}
+
+int32 ACataclysmPsykerCharacter::RaisePsychicConduits()
+{
+	if (PsychicConduitsRaised > 0 || !GetWorld())
+	{
+		return 0;
+	}
+	const int32 Raised = RaiseRing(ACataclysmPsychicConduitCharacter::StaticClass(), PsychicConduitCount,
+								   PsychicConduitRingRadiusCm, 90.0f + PsychicConduitRingTurnDegrees,
+								   PsychicConduitHealthFraction, PsychicConduits);
+	if (Raised > 0)
+	{
+		PsychicConduitsRaised = PsychicConduitCount;
+		SpanTethers(PsychicConduits, PsychicConduitTethers);
+	}
+	return Raised;
+}
+
+int32 ACataclysmPsykerCharacter::PsychicConduitsStanding() const
+{
+	int32 Standing = 0;
+	for (const TWeakObjectPtr<ACataclysmEnemyCharacter>& Conduit : PsychicConduits)
+	{
+		Standing += (Conduit.IsValid() && !UCataclysmSkillEffects::IsDead(Conduit.Get())) ? 1 : 0;
+	}
+	return Standing;
+}
+
+float ACataclysmPsykerCharacter::PsychicConduitsDamageTakenShare() const
+{
+	// ONE MULTIPLIER WHILE ANY STANDS, "not 50% for each".
+	return bAirborne && PsychicConduitsStanding() > 0 ? 1.0f - PsychicConduitsLessFraction : 1.0f;
+}
+
+TArray<FVector> ACataclysmPsykerCharacter::MindRainCentres(const FVector& Otherwise) const
+{
+	if (RememberedPath.IsEmpty() || RememberedPathTimes.Num() != RememberedPath.Num())
+	{
+		return {Otherwise};
+	}
+	const float Latest = RememberedPathTimes.Last();
+	TArray<FVector> Centres;
+	for (int32 Circle = 0; Circle < MindRainCircleCount; ++Circle)
+	{
+		const float Wanted = Latest - Circle * MindRainSpacingSeconds;
+		int32 Nearest = 0;
+		for (int32 Index = 1; Index < RememberedPathTimes.Num(); ++Index)
+		{
+			if (FMath::Abs(RememberedPathTimes[Index] - Wanted) < FMath::Abs(RememberedPathTimes[Nearest] - Wanted))
+			{
+				Nearest = Index;
+			}
+		}
+		Centres.Add(RememberedPath[Nearest]);
+	}
+	return Centres;
+}
+
+void ACataclysmPsykerCharacter::MarkTheRain(const AActor* Target)
+{
+	MindRainCircles = MindRainCentres(Target ? Target->GetActorLocation() : GetActorLocation());
+	for (const FVector& Centre : MindRainCircles)
+	{
+		ACataclysmTelegraphMarker::ShowCircle(this, Centre, MindRainRadiusCm, MindRainWindUpSeconds);
+	}
+}
+
+void ACataclysmPsykerCharacter::BurstTheRain()
+{
+	UWorld* World = GetWorld();
+	if (!World)
+	{
+		return;
+	}
+	const FGameplayTagContainer RainTags = UCataclysmSkillShapes::TagsFromCell(MindRainTags);
+	// EACH CIRCLE STRIKES EACH ENEMY IN IT ONCE: two circles over one place strike it twice, for standing still.
+	for (const FVector& Centre : MindRainCircles)
+	{
+		for (AActor* Caught : UCataclysmTargeting::FindEnemiesInSphere(World, this, Centre, MindRainRadiusCm))
+		{
+			UCataclysmSkillEffects::ApplyHit(this, Caught, MindRainDamagePercent, RainTags);
+		}
+	}
+}
+
+float ACataclysmPsykerCharacter::DiveDelaySeconds()
+{
+	// ITS LOWEST POINT IN THE MIDDLE OF THE DIVE: the wind-up, then half the run, less the clip's time to its lowest.
+	return FMath::Max(0.0f,
+					  DiveWindUpSeconds + 0.5f * DiveLengthCm / DiveSpeedCmPerSecond - DiveLowestPointSeconds);
+}
+
+// --------------------------------------------------------------------------
+// Mirror Split and Psychic Collapse
+// --------------------------------------------------------------------------
+
+namespace CataclysmPsykerSplit
+{
+	float HealthOf(const AActor* Actor)
+	{
+		const UAbilitySystemComponent* AbilitySystem = UCataclysmTargeting::AbilitySystemOf(Actor);
+		return AbilitySystem ? AbilitySystem->GetNumericAttribute(UCataclysmVitalAttributeSet::GetHealthAttribute())
+							 : 0.0f;
+	}
+
+	/** Who dealt `Body` its last blow: whoever killed it, once it is dead. */
+	AActor* KillerOf(const AActor* Body)
+	{
+		const UCataclysmAbilitySystemComponent* AbilitySystem =
+			Cast<UCataclysmAbilitySystemComponent>(UCataclysmTargeting::AbilitySystemOf(Body));
+		AActor* Attacker = AbilitySystem ? AbilitySystem->GetLastBlow().Attacker.Get() : nullptr;
+		return IsValid(Attacker) ? Attacker : nullptr;
+	}
+}
+
+bool ACataclysmPsykerCharacter::ShouldSplit() const
+{
+	if (MirrorSplit != EMirrorSplit::NotYet || bAirborne || CurrentPhase() < 3 || UCataclysmSkillEffects::IsDead(this))
+	{
+		return false;
+	}
+	const UAbilitySystemComponent* Mine = UCataclysmTargeting::AbilitySystemOf(this);
+	const float MaxHealth =
+		Mine ? Mine->GetNumericAttribute(UCataclysmVitalAttributeSet::GetMaxHealthAttribute()) : 0.0f;
+	const float Health = CataclysmPsykerSplit::HealthOf(this);
+	return MaxHealth > 0.0f && Health > 0.0f && Health <= MaxHealth * MirrorSplitHealthFraction;
+}
+
+TArray<FVector> ACataclysmPsykerCharacter::MirrorSplitLandingPoints(const FVector& Centre, const FVector& Player) const
+{
+	TArray<FVector> Points;
+	const UWorld* World = GetWorld();
+
+	// TURNED SO THE PLAYER IS HALF WAY BETWEEN TWO POINTS, so the nearest is 13 m x sin 60 degrees, 11.3 m, from them
+	// wherever they stand: the proposal's "no point is within 6 m of the player" always holds.
+	const FVector Away(Player.X - Centre.X, Player.Y - Centre.Y, 0.0f);
+	const float PlayerDegrees = Away.SizeSquared2D() > 1.0f ? FMath::RadiansToDegrees(FMath::Atan2(Away.Y, Away.X)) : 0.0f;
+	const float HalfGapDegrees = 180.0f / MirrorSplitBodyCount;
+
+	const float BodyRadiusCm = GetCapsuleComponent() ? GetCapsuleComponent()->GetScaledCapsuleRadius() : PsykerCapsuleRadius;
+	const float HalfHeightCm =
+		GetCapsuleComponent() ? GetCapsuleComponent()->GetScaledCapsuleHalfHeight() : PsykerCapsuleHalfHeight;
+	const UNavigationSystemV1* Navigation = World ? FNavigationSystem::GetCurrent<UNavigationSystemV1>(World) : nullptr;
+	FCollisionQueryParams Params(SCENE_QUERY_STAT(CataclysmPsykerSplit), /*bInTraceComplex=*/false, this);
+	constexpr float StepCm = 25.0f;
+
+	for (int32 Index = 0; Index < MirrorSplitBodyCount; ++Index)
+	{
+		const float Angle = FMath::DegreesToRadians(PlayerDegrees + HalfGapDegrees + 360.0f * Index / MirrorSplitBodyCount);
+		FVector Out(Centre.X + MirrorSplitCircleRadiusCm * FMath::Cos(Angle),
+					Centre.Y + MirrorSplitCircleRadiusCm * FMath::Sin(Angle), Centre.Z);
+
+		// OFF A PILLAR OR A WALL IT WOULD LAND IN, toward the middle until a body fits: "a point that falls on a pillar
+		// or a wall moves to the nearest open floor". The bodies jump, so what lies between does not matter, only where
+		// they land: unlike the anchors' ring, the line out is not swept. A WorldStatic object only, so no body moves it.
+		if (World)
+		{
+			const FVector Inward = FVector(Centre.X - Out.X, Centre.Y - Out.Y, 0.0f).GetSafeNormal() * StepCm;
+			for (int32 Step = 0; Step * StepCm < MirrorSplitCircleRadiusCm
+				 && World->OverlapAnyTestByObjectType(Out, FQuat::Identity, FCollisionObjectQueryParams(ECC_WorldStatic),
+													  FCollisionShape::MakeSphere(BodyRadiusCm), Params);
+				 ++Step)
+			{
+				Out += Inward;
+			}
+		}
+
+		// AND ONTO THE NAVIGATION MESH WHERE THERE IS ONE, which in a dungeon also brings a point past a small room's wall
+		// back inside it.
+		FNavLocation OnTheMesh;
+		if (Navigation && Navigation->ProjectPointToNavigation(FVector(Out.X, Out.Y, Out.Z - HalfHeightCm), OnTheMesh,
+																 FVector(400.0f, 400.0f, 300.0f)))
+		{
+			Out = FVector(OnTheMesh.Location.X, OnTheMesh.Location.Y, OnTheMesh.Location.Z + HalfHeightCm);
+		}
+		Points.Add(Out);
+	}
+	return Points;
+}
+
+void ACataclysmPsykerCharacter::HideWhileSplit(bool bHide)
+{
+	// HIDDEN, WITH NO BODY AND NO MOVEMENT: nothing walks into it, it does not fall through a floor it no longer touches,
+	// and the overhead bar, which skips a hidden creature, is not drawn. The boss bar still reads it, and shows its
+	// bodies' health, which it holds.
+	SetActorHiddenInGame(bHide);
+	SetActorEnableCollision(!bHide);
+	if (UCharacterMovementComponent* Movement = GetCharacterMovement())
+	{
+		if (bHide)
+		{
+			Movement->StopMovementImmediately();
+			Movement->DisableMovement();
+		}
+		else
+		{
+			Movement->SetMovementMode(MOVE_Walking);
+		}
+	}
+}
+
+bool ACataclysmPsykerCharacter::BeginMirrorSplit()
+{
+	UWorld* World = GetWorld();
+	UAbilitySystemComponent* Mine = UCataclysmTargeting::AbilitySystemOf(this);
+	if (!World || !Mine || MirrorSplit != EMirrorSplit::NotYet || UCataclysmSkillEffects::IsDead(this))
+	{
+		return false;
+	}
+	const float MaxHealth = Mine->GetNumericAttribute(UCataclysmVitalAttributeSet::GetMaxHealthAttribute());
+	const float Health = CataclysmPsykerSplit::HealthOf(this);
+	if (MaxHealth <= 0.0f || Health <= 0.0f)
+	{
+		return false;
+	}
+	const float Now = static_cast<float>(World->GetTimeSeconds());
+
+	ACataclysmEnemyController* Brain = Cast<ACataclysmEnemyController>(GetController());
+	const AActor* Target = Brain ? Brain->CurrentTarget.Get() : nullptr;
+	const FVector Centre = bHasFightCentre ? FightCentre : GetActorLocation();
+	const TArray<FVector> Points = MirrorSplitLandingPoints(Centre, Target ? Target->GetActorLocation() : Centre);
+
+	// IT STOPS WHAT IT WAS DOING: a hidden creature's attack would land from nowhere, and the marker of one it was
+	// winding up goes with it, or it would warn of an attack that never comes.
+	if (Brain)
+	{
+		Brain->CancelWindUp();
+		Brain->StopMovement();
+	}
+	PsykerPendingClip = INDEX_NONE;
+	if (IsCharging())
+	{
+		CancelCharge();
+	}
+
+	const FVector From = GetActorLocation();
+	const float HalfHeightCm = GetCapsuleComponent() ? GetCapsuleComponent()->GetScaledCapsuleHalfHeight() : 0.0f;
+	const FVector FromFeet(From.X, From.Y, From.Z - HalfHeightCm);
+	HideWhileSplit(true);
+	MirrorSplit = EMirrorSplit::JumpingOut;
+	MirrorSplitStageBeganAtSeconds = Now;
+
+	// "EACH HOLDING A THIRD OF ITS REMAINING HEALTH": the split adds none and takes none.
+	const float Share = Health / MirrorSplitBodyCount;
+	const float OutSeconds = MirrorSplitDodgeSeconds + MirrorSplitJumpSeconds;
+	FActorSpawnParameters Spawn;
+	Spawn.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+	for (const FVector& Point : Points)
+	{
+		ACataclysmPsykerBodyCharacter* Body = World->SpawnActor<ACataclysmPsykerBodyCharacter>(
+			ACataclysmPsykerBodyCharacter::StaticClass(), From + FVector(0.0f, 0.0f, 30000.0f), GetActorRotation(), Spawn);
+		if (!Body)
+		{
+			continue;
+		}
+		Body->SetActorLocation(From);
+		Body->SetGenericTeamId(GetGenericTeamId());
+		Body->Whole = this;
+		// IT PAYS NOTHING AND IS NOT SAVED, as the anchors: the Psyker pays when it dies, and a reloaded fight splits again
+		// from the health it saved.
+		Body->bDiesUnpaid = true;
+		Body->bRaisedByARule = true;
+
+		// WHATEVER THE PSYKER CARRIES, as it stands at the split (the coordinating session's ruling, 2026-12-04).
+		Body->TakeTheStatsOf(*this);
+		Body->SetHealth(GetStartingMaxHealth() > 0.0f ? GetStartingMaxHealth() * Share / MaxHealth : Share);
+		if (UAbilitySystemComponent* Its = UCataclysmTargeting::AbilitySystemOf(Body))
+		{
+			// EXACTLY THE SHARE, whatever its scale makes of the figure above, and its own bar full.
+			Its->SetNumericAttributeBase(UCataclysmVitalAttributeSet::GetMaxHealthAttribute(), Share);
+			Its->SetNumericAttributeBase(UCataclysmVitalAttributeSet::GetHealthAttribute(), Share);
+		}
+
+		Body->BeginJump(Point, MirrorSplitDodgeSeconds, MirrorSplitJumpSeconds, Now);
+
+		// "A RING MARKER AT EACH LANDING POINT AND A LINE FROM THE PSYKER TO IT, FOR THE WHOLE JUMP".
+		const FVector PointFeet(Point.X, Point.Y, Point.Z - HalfHeightCm);
+		ACataclysmTelegraphMarker::ShowCircle(this, PointFeet, MirrorSplitLandingRingRadiusCm, OutSeconds);
+		ACataclysmTelegraphMarker::ShowLine(this, FromFeet, PointFeet, MirrorSplitLandingRingRadiusCm, OutSeconds);
+		SplitBodies.Add(Body);
+	}
+	SplitBodySeenDead.Init(false, SplitBodies.Num());
+
+	// NOTHING COULD BE RAISED: it fights on as one, at full strength, rather than standing hidden for ever.
+	if (SplitBodies.IsEmpty())
+	{
+		HideWhileSplit(false);
+		MirrorSplit = EMirrorSplit::Joined;
+		BodiesKilledAtTheJoin = 0;
+		NextPsychicCollapseAtSeconds = Now;
+		return false;
+	}
+
+	UE_LOG(LogCataclysm, Log, TEXT("%s split into %d bodies of %.0f health each; they join again after %.0f seconds."),
+		   *GetNameSafe(this), SplitBodies.Num(), Share, MirrorSplitHoldSeconds);
+	return true;
+}
+
+int32 ACataclysmPsykerCharacter::SplitBodiesStanding() const
+{
+	int32 Standing = 0;
+	for (const TWeakObjectPtr<ACataclysmPsykerBodyCharacter>& Body : SplitBodies)
+	{
+		Standing += (Body.IsValid() && !UCataclysmSkillEffects::IsDead(Body.Get())) ? 1 : 0;
+	}
+	return Standing;
+}
+
+void ACataclysmPsykerCharacter::StepMirrorSplit(float NowSeconds)
+{
+	if (!IsSplitApart())
+	{
+		return;
+	}
+
+	// HIDDEN FOR AS LONG AS IT IS SPLIT, whatever else showed it: the game mode shows a creature it hid for being out of
+	// sight when it comes back into sight.
+	if (!IsHidden())
+	{
+		SetActorHiddenInGame(true);
+	}
+
+	// ITS BODIES' HEALTH, AND WHERE AND TO WHOM EACH FELL.
+	SplitBodySeenDead.SetNum(SplitBodies.Num());
+	float Sum = 0.0f;
+	int32 Standing = 0;
+	for (int32 Index = 0; Index < SplitBodies.Num(); ++Index)
+	{
+		const ACataclysmPsykerBodyCharacter* Body = SplitBodies[Index].Get();
+		if (Body && !UCataclysmSkillEffects::IsDead(Body))
+		{
+			Sum += CataclysmPsykerSplit::HealthOf(Body);
+			++Standing;
+			continue;
+		}
+		if (!SplitBodySeenDead[Index])
+		{
+			SplitBodySeenDead[Index] = true;
+			if (Body)
+			{
+				LastBodyFellAt = Body->GetActorLocation();
+				LastBodyKilledBy = CataclysmPsykerSplit::KillerOf(Body);
+			}
+		}
+	}
+
+	// "ALL THREE KILLED: THE PSYKER DIES AND THE FINALE IS SKIPPED".
+	if (Standing == 0)
+	{
+		DieWithItsLastBody();
+		return;
+	}
+
+	// ITS HEALTH IS ITS BODIES', so the boss bar shows what is left of the fight.
+	if (UAbilitySystemComponent* Mine = UCataclysmTargeting::AbilitySystemOf(this))
+	{
+		if (!FMath::IsNearlyEqual(CataclysmPsykerSplit::HealthOf(this), Sum, 0.01f))
+		{
+			Mine->SetNumericAttributeBase(UCataclysmVitalAttributeSet::GetHealthAttribute(), Sum);
+		}
+	}
+
+	const float InStage = NowSeconds - MirrorSplitStageBeganAtSeconds;
+	switch (MirrorSplit)
+	{
+	case EMirrorSplit::JumpingOut:
+		// "OR AT ONCE WHEN ONLY ONE BODY IS LEFT", even before they have landed.
+		if (Standing <= 1 && SplitBodies.Num() > 1)
+		{
+			BeginTheJoin(NowSeconds);
+		}
+		else if (InStage + UE_KINDA_SMALL_NUMBER >= MirrorSplitDodgeSeconds + MirrorSplitJumpSeconds)
+		{
+			// LANDED: "After 20 seconds (counted from the landing)".
+			MirrorSplit = EMirrorSplit::Holding;
+			MirrorSplitStageBeganAtSeconds = NowSeconds;
+		}
+		return;
+	case EMirrorSplit::Holding:
+		if (Standing <= 1 || InStage + UE_KINDA_SMALL_NUMBER >= MirrorSplitHoldSeconds)
+		{
+			BeginTheJoin(NowSeconds);
+		}
+		return;
+	case EMirrorSplit::Joining:
+		if (InStage + UE_KINDA_SMALL_NUMBER >= MirrorSplitJumpSeconds)
+		{
+			FinishTheJoin(NowSeconds);
+		}
+		return;
+	default:
+		return;
+	}
+}
+
+void ACataclysmPsykerCharacter::BeginTheJoin(float NowSeconds)
+{
+	// "THE BODIES STILL STANDING JUMP BACK TO THE MIDDLE OF THE ROOM AND JOIN". A body killed on the way still counts.
+	MirrorSplit = EMirrorSplit::Joining;
+	MirrorSplitStageBeganAtSeconds = NowSeconds;
+	const FVector Middle = bHasFightCentre ? FightCentre : GetActorLocation();
+	for (const TWeakObjectPtr<ACataclysmPsykerBodyCharacter>& Body : SplitBodies)
+	{
+		if (Body.IsValid() && !UCataclysmSkillEffects::IsDead(Body.Get()))
+		{
+			Body->BeginJump(Middle, /*WaitSeconds=*/0.0f, MirrorSplitJumpSeconds, NowSeconds);
+		}
+	}
+}
+
+void ACataclysmPsykerCharacter::FinishTheJoin(float NowSeconds)
+{
+	// "THEIR REMAINING HEALTH IS ADDED BACK INTO ONE PSYKER", and the kills are counted for the finale.
+	float Sum = 0.0f;
+	int32 Standing = 0;
+	for (const TWeakObjectPtr<ACataclysmPsykerBodyCharacter>& Body : SplitBodies)
+	{
+		if (Body.IsValid() && !UCataclysmSkillEffects::IsDead(Body.Get()))
+		{
+			Sum += CataclysmPsykerSplit::HealthOf(Body.Get());
+			++Standing;
+			Body->Destroy();
+		}
+	}
+	BodiesKilledAtTheJoin = SplitBodies.Num() - Standing;
+
+	SetActorLocation(bHasFightCentre ? FightCentre : GetActorLocation());
+	HideWhileSplit(false);
+	if (UAbilitySystemComponent* Mine = UCataclysmTargeting::AbilitySystemOf(this))
+	{
+		Mine->SetNumericAttributeBase(UCataclysmVitalAttributeSet::GetHealthAttribute(), Sum);
+	}
+	MirrorSplit = EMirrorSplit::Joined;
+	// "CAST AS THE BODIES JOIN AND EVERY 20 SECONDS AFTER".
+	NextPsychicCollapseAtSeconds = NowSeconds;
+
+	UE_LOG(LogCataclysm, Log, TEXT("%s joined again with %.0f health; %d of its %d bodies were killed, so Psychic "
+								   "Collapse is %.1f m at %.0f%%."),
+		   *GetNameSafe(this), Sum, BodiesKilledAtTheJoin, SplitBodies.Num(),
+		   PsychicCollapseRadiusFor(BodiesKilledAtTheJoin) / 100.0f,
+		   PsychicCollapseDamagePercentFor(BodiesKilledAtTheJoin, SplitBodies.Num()));
+}
+
+void ACataclysmPsykerCharacter::DieWithItsLastBody()
+{
+	// "ITS HEALTH WAS THE THREE BODIES' HEALTH": none is left, so it dies, where the last fell, by the hand that felled
+	// it, so its death pays and opens the stairs as any other.
+	MirrorSplit = EMirrorSplit::AllKilled;
+	BodiesKilledAtTheJoin = SplitBodies.Num();
+	if (!LastBodyFellAt.IsZero())
+	{
+		SetActorLocation(LastBodyFellAt);
+	}
+	HideWhileSplit(false);
+
+	AActor* Killer = LastBodyKilledBy.Get();
+	const float Health = CataclysmPsykerSplit::HealthOf(this);
+	UCataclysmSkillEffects::ReduceHealthDirectly(IsValid(Killer) ? Killer : this, this, FMath::Max(Health, 1.0f));
+	UE_LOG(LogCataclysm, Log, TEXT("%s died: every one of its %d bodies was killed, so there is no finale."),
+		   *GetNameSafe(this), SplitBodies.Num());
+}
+
+bool ACataclysmPsykerCharacter::MayThrowDuringTheSplit(const ACataclysmPsykerBodyCharacter* Body, float NowSeconds) const
+{
+	if (!Body || !IsSplitApart() || MirrorSplit == EMirrorSplit::Joining || Body->bJumping
+		|| UCataclysmSkillEffects::IsDead(Body))
+	{
+		return false;
+	}
+
+	// ONE WINDING UP HAS IT: no other may begin, and it may finish.
+	float LastThrow = -1.0f;
+	for (const TWeakObjectPtr<ACataclysmPsykerBodyCharacter>& Each : SplitBodies)
+	{
+		const ACataclysmPsykerBodyCharacter* Other = Each.Get();
+		if (!Other)
+		{
+			continue;
+		}
+		const ACataclysmEnemyController* Brain = Cast<ACataclysmEnemyController>(Other->GetController());
+		if (!UCataclysmSkillEffects::IsDead(Other) && Brain && Brain->WindingUpAbility == HurledRuinAbility)
+		{
+			return Other == Body;
+		}
+		// "NEVER A SECOND BLOCK WHILE ONE IS IN FLIGHT".
+		if (IsValid(Other->LastRuinHurled))
+		{
+			return false;
+		}
+		LastThrow = FMath::Max(LastThrow, Other->LastThrewAtSeconds);
+	}
+
+	// ONE EVERY 8 SECONDS FOR THE THREE TOGETHER, Hurled Ruin's own cooldown.
+	if (LastThrow >= 0.0f && NowSeconds - LastThrow < HurledRuinCooldownSeconds)
+	{
+		return false;
+	}
+
+	// THE ONE THAT HAS GONE LONGEST WITHOUT THROWING, of those with a target beyond Mind Lash: a body the player stands
+	// beside lashes rather than throws.
+	const ACataclysmPsykerBodyCharacter* Chosen = nullptr;
+	for (const TWeakObjectPtr<ACataclysmPsykerBodyCharacter>& Each : SplitBodies)
+	{
+		const ACataclysmPsykerBodyCharacter* Other = Each.Get();
+		if (!Other || UCataclysmSkillEffects::IsDead(Other) || Other->bJumping)
+		{
+			continue;
+		}
+		const ACataclysmEnemyController* Brain = Cast<ACataclysmEnemyController>(Other->GetController());
+		const AActor* Target = Brain ? Brain->CurrentTarget.Get() : nullptr;
+		if (!Target
+			|| FVector::Dist2D(Other->GetActorLocation(), Target->GetActorLocation()) < HurledRuinMinimumRangeCm)
+		{
+			continue;
+		}
+		if (!Chosen || Other->LastThrewAtSeconds < Chosen->LastThrewAtSeconds)
+		{
+			Chosen = Other;
+		}
+	}
+	return Chosen == Body;
+}
+
+float ACataclysmPsykerCharacter::PsychicCollapseRadiusFor(int32 Killed)
+{
+	return FMath::Max(0.0f, PsychicCollapseRadiusCm - PsychicCollapseRadiusPerKillCm * FMath::Max(0, Killed));
+}
+
+float ACataclysmPsykerCharacter::PsychicCollapseWindUpFor(int32 Killed)
+{
+	// THE DESIGN DOCUMENT'S RULE, `0.4 + radius / 3.5` seconds with the radius in metres, and its 2-second ceiling.
+	return FMath::Min(PsychicCollapseLongestWindUpSeconds, 0.4f + PsychicCollapseRadiusFor(Killed) / 100.0f / 3.5f);
+}
+
+float ACataclysmPsykerCharacter::PsychicCollapseDamagePercentFor(int32 Killed, int32 Bodies)
+{
+	// "EACH BODY KILLED TAKES A THIRD OFF ITS DAMAGE", a share of the whole for each of however many there are.
+	if (Bodies <= 0)
+	{
+		return PsychicCollapseDamagePercent;
+	}
+	return PsychicCollapseDamagePercent * static_cast<float>(FMath::Clamp(Bodies - Killed, 0, Bodies)) / Bodies;
+}
+
+// --------------------------------------------------------------------------
+// Its attacks
+// --------------------------------------------------------------------------
+
+TArray<FCataclysmEnemyAbility> ACataclysmPsykerCharacter::EnemyAbilities() const
+{
+	// ONLY ONE SET CAN BE CHOSEN: the ground's on the ground, the air's in the air. "Ground attacks stop; air attacks
+	// begin". The other set is given a phase no fight reaches, so its indices stay where they are.
+	const int32 GroundPhase = bAirborne ? PhaseNeverReached : 1;
+	const int32 AirPhase = bAirborne ? 2 : PhaseNeverReached;
+
+	FCataclysmEnemyAbility Echo;
+	Echo.Name = TEXT("Psychic Echo");
+	Echo.Phase = GroundPhase;
+	Echo.MinRangeCm = 0.0f;
+	Echo.MaxRangeCm = GatekeeperNoticeRadiusCm;
+	Echo.CooldownSeconds = PsychicEchoCooldownSeconds;
+	Echo.WindUpSeconds = PsychicEchoGlowSeconds;
+	Echo.Shape = ECataclysmSkillShape::Strike;
+	Echo.bArcsOntoItsTarget = false;
+	// THE PSYKER DRAWS THE GLOWING PATH ITSELF (`MarkTheEcho`): the controller draws one marker, and a path is
+	// several lanes.
+	Echo.bDrawsNoMarker = true;
+	Echo.MarkerRadiusCm = 0.0f;
+
+	FCataclysmEnemyAbility Ruin;
+	Ruin.Name = TEXT("Hurled Ruin");
+	Ruin.Phase = GroundPhase;
+	Ruin.MinRangeCm = HurledRuinMinimumRangeCm;
+	Ruin.MaxRangeCm = HurledRuinRangeCm;
+	Ruin.CooldownSeconds = HurledRuinCooldownSeconds;
+	Ruin.WindUpSeconds = HurledRuinWindUpSeconds;
+	Ruin.Shape = ECataclysmSkillShape::Projectile;
+	Ruin.bArcsOntoItsTarget = false;
+	// "No ground marker: the block is seen lifting, then in flight, as the design's quick casts are".
+	Ruin.bDrawsNoMarker = true;
+	Ruin.MarkerRadiusCm = HurledRuinRadiusCm;
+
+	FCataclysmEnemyAbility Lash;
+	Lash.Name = TEXT("Mind Lash");
+	Lash.Phase = GroundPhase;
+	Lash.MinRangeCm = 0.0f;
+	Lash.MaxRangeCm = MindLashRadiusCm;
+	Lash.CooldownSeconds = 0.0f;
+	Lash.WindUpSeconds = MindLashWindUpSeconds;
+	Lash.Shape = ECataclysmSkillShape::Strike;
+	Lash.bArcsOntoItsTarget = false;
+	Lash.MarkerRadiusCm = MindLashRadiusCm;
+	Lash.ConeAngleDegrees = MindLashAngleDegrees;
+	Lash.bIsBasicAttack = true;
+
+	FCataclysmEnemyAbility Rain;
+	Rain.Name = TEXT("Mind Rain");
+	Rain.Phase = AirPhase;
+	Rain.MinRangeCm = 0.0f;
+	Rain.MaxRangeCm = GatekeeperNoticeRadiusCm;
+	Rain.CooldownSeconds = MindRainCooldownSeconds;
+	Rain.WindUpSeconds = MindRainWindUpSeconds;
+	Rain.Shape = ECataclysmSkillShape::Strike;
+	Rain.bArcsOntoItsTarget = false;
+	// THE PSYKER DRAWS ITS THREE CIRCLES ITSELF (`MarkTheRain`): the controller draws one marker.
+	Rain.bDrawsNoMarker = true;
+	Rain.MarkerRadiusCm = MindRainRadiusCm;
+
+	FCataclysmEnemyAbility Dive;
+	Dive.Name = TEXT("Dive");
+	Dive.Phase = AirPhase;
+	Dive.MinRangeCm = 0.0f;
+	// THE LINE'S LENGTH: a Movement ability's lane runs this far ahead of it (`ACataclysmEnemyController::AimPointFor`).
+	Dive.MaxRangeCm = DiveLengthCm;
+	Dive.CooldownSeconds = DiveCooldownSeconds;
+	Dive.WindUpSeconds = DiveWindUpSeconds;
+	Dive.Shape = ECataclysmSkillShape::Movement;
+	Dive.bArcsOntoItsTarget = false;
+	Dive.MarkerRadiusCm = DiveHalfWidthCm;
+
+	// PSYCHIC COLLAPSE ONCE THE BODIES HAVE JOINED: a ring at its feet, wherever its target is.
+	FCataclysmEnemyAbility Collapse;
+	Collapse.Name = TEXT("Psychic Collapse");
+	Collapse.Phase = MirrorSplit == EMirrorSplit::Joined ? 3 : PhaseNeverReached;
+	Collapse.MinRangeCm = 0.0f;
+	Collapse.MaxRangeCm = PsykerAirReachCm;
+	Collapse.CooldownSeconds = PsychicCollapseCooldownSeconds;
+	Collapse.WindUpSeconds = PsychicCollapseWindUpFor(BodiesKilledAtTheJoin);
+	Collapse.Shape = ECataclysmSkillShape::Strike;
+	Collapse.bArcsOntoItsTarget = false;
+	// THE PSYKER DRAWS ITS RING ITSELF, at its own feet (`BeginEnemyAbilityWindUp`).
+	Collapse.bDrawsNoMarker = true;
+	Collapse.MarkerRadiusCm = PsychicCollapseRadiusFor(BodiesKilledAtTheJoin);
+
+	TArray<FCataclysmEnemyAbility> Abilities = {Echo, Ruin, Lash, Rain, Dive, Collapse};
+
+	// "CAST AS THE BODIES JOIN AND EVERY 20 SECONDS AFTER": while it is due nothing else is chosen before it, which the
+	// order alone would not give, the basic attack being always ready.
+	const UWorld* World = GetWorld();
+	if (Collapse.Phase != PhaseNeverReached && World
+		&& static_cast<float>(World->GetTimeSeconds()) + UE_KINDA_SMALL_NUMBER >= NextPsychicCollapseAtSeconds)
+	{
+		for (int32 Index = 0; Index < PsychicCollapseAbility; ++Index)
+		{
+			Abilities[Index].Phase = PhaseNeverReached;
+		}
+	}
+	return Abilities;
+}
+
+float ACataclysmPsykerCharacter::MindLashPlayRate()
+{
+	return StrikeAlignedPlayRate(MindLashStrikeSeconds, MindLashWindUpSeconds, MinimumPlayRate, MaximumPlayRate);
+}
+
+float ACataclysmPsykerCharacter::MindLashDelaySeconds()
+{
+	return StrikeAlignedDelaySeconds(MindLashStrikeSeconds, MindLashWindUpSeconds, MinimumPlayRate, MaximumPlayRate);
+}
+
+float ACataclysmPsykerCharacter::HurledRuinPlayRate()
+{
+	return StrikeAlignedPlayRate(HurledRuinStrikeSeconds, HurledRuinWindUpSeconds, MinimumPlayRate, MaximumPlayRate);
+}
+
+float ACataclysmPsykerCharacter::HurledRuinDelaySeconds()
+{
+	return StrikeAlignedDelaySeconds(HurledRuinStrikeSeconds, HurledRuinWindUpSeconds, MinimumPlayRate,
+									 MaximumPlayRate);
+}
+
+void ACataclysmPsykerCharacter::BeginEnemyAbilityWindUp(int32 Index, AActor* Target)
+{
+	PsykerPendingClip = INDEX_NONE;
+	const UWorld* World = GetWorld();
+
+	switch (Index)
+	{
+	case PsychicEchoAbility:
+		// ONLY THE CAST: the eruption is timed by the echo itself, so the clip is not lined up to it.
+		MarkTheEcho();
+		PlayOneShot(PsychicEchoAnimation.Get(), PsychicEchoGlowSeconds);
+		return;
+	case HurledRuinAbility:
+	case MindLashAbility:
+	{
+		// THE STRIKE AT THE END OF THE WIND-UP, as Dread Cleave's: the clip starts late where it strikes early.
+		const bool bLash = Index == MindLashAbility;
+		if (World && (bLash ? MindLashDelaySeconds() : HurledRuinDelaySeconds()) > 0.0f)
+		{
+			PsykerWindUpBeganAtSeconds = static_cast<float>(World->GetTimeSeconds());
+			PsykerPendingClip = Index;
+			return;
+		}
+		PlayOneShotAtRate(bLash ? MindLashAnimation.Get() : HurledRuinAnimation.Get(),
+						  bLash ? MindLashPlayRate() : HurledRuinPlayRate());
+		return;
+	}
+	case MindRainAbility:
+		MarkTheRain(Target);
+		PlayOneShot(MindRainAnimation.Get(), MindRainWindUpSeconds);
+		return;
+	case DiveAbility:
+		// ITS LOWEST POINT IN THE MIDDLE OF THE DIVE: the clip waits, then plays at its authored speed.
+		if (World && DiveDelaySeconds() > 0.0f)
+		{
+			PsykerWindUpBeganAtSeconds = static_cast<float>(World->GetTimeSeconds());
+			PsykerPendingClip = Index;
+			return;
+		}
+		PlayOneShotAtRate(DiveAnimation.Get(), 1.0f);
+		return;
+	case PsychicCollapseAbility:
+	{
+		// THE RING AT ITS FEET, as large as the kills left it, for the whole wind-up.
+		const float Radius = PsychicCollapseRadiusFor(BodiesKilledAtTheJoin);
+		const float WindUp = PsychicCollapseWindUpFor(BodiesKilledAtTheJoin);
+		const float FeetZ = GetActorLocation().Z
+			- (GetCapsuleComponent() ? GetCapsuleComponent()->GetScaledCapsuleHalfHeight() : 0.0f);
+		ACataclysmTelegraphMarker::ShowCircle(this, FVector(GetActorLocation().X, GetActorLocation().Y, FeetZ), Radius,
+											  WindUp);
+		// AND ITS CLIP'S STRIKE AT THE END OF THE WIND-UP, as Mind Lash's.
+		if (World
+			&& StrikeAlignedDelaySeconds(PsychicCollapseStrikeSeconds, WindUp, MinimumPlayRate, MaximumPlayRate) > 0.0f)
+		{
+			PsykerWindUpBeganAtSeconds = static_cast<float>(World->GetTimeSeconds());
+			PsykerPendingClip = Index;
+			return;
+		}
+		PlayOneShotAtRate(PsychicCollapseAnimation.Get(),
+						  StrikeAlignedPlayRate(PsychicCollapseStrikeSeconds, WindUp, MinimumPlayRate, MaximumPlayRate));
+		return;
+	}
+	default:
+		return;
+	}
+}
+
+void ACataclysmPsykerCharacter::UseEnemyAbility(int32 Index, AActor* /*Target*/, const FVector& AimedAt)
+{
+	UWorld* World = GetWorld();
+	if (!World)
+	{
+		return;
+	}
+
+	if (Index == MindLashAbility)
+	{
+		// THE CONE IT DREW: from its feet toward where the wind-up was aimed, its own forward when that is its feet.
+		FVector Facing = AimedAt - GetActorLocation();
+		Facing.Z = 0.0f;
+		if (Facing.IsNearlyZero())
+		{
+			Facing = GetActorForwardVector();
+		}
+		const FGameplayTagContainer LashTags = UCataclysmSkillShapes::TagsFromCell(MindLashTags);
+		for (AActor* Hit : UCataclysmTargeting::FindEnemiesInCone(World, this, GetActorLocation(),
+																 Facing.GetSafeNormal(), MindLashRadiusCm,
+																 MindLashAngleDegrees))
+		{
+			UCataclysmSkillEffects::ApplyHit(this, Hit, MindLashDamagePercent, LashTags);
+		}
+		return;
+	}
+
+	if (Index == HurledRuinAbility)
+	{
+		// FLAT, WITH A SPEED AND NO FLIGHT TIME, as the Succubus's quick cast: the flight is what is stepped around,
+		// and anything solid on the way stops it.
+		LastRuinHurled = ACataclysmProjectile::Fire(
+			this, GetActorLocation(), AimedAt, HurledRuinRadiusCm, HurledRuinSpeedCmPerSecond, /*InPierce=*/0,
+			/*bInReturns=*/false, HurledRuinDamagePercent, UCataclysmSkillShapes::TagsFromCell(HurledRuinTags),
+			/*bInBurns=*/false, /*InBodyMesh=*/nullptr, /*InFlightSeconds=*/0.0f, /*InCritChancePercent=*/-1.0f,
+			/*InSkillHealthCostPercent=*/-1.0f, /*InFiringSkill=*/nullptr, /*bInQuickCast=*/true);
+		return;
+	}
+
+	if (Index == PsychicEchoAbility)
+	{
+		EruptTheEcho();
+		return;
+	}
+
+	if (Index == MindRainAbility)
+	{
+		BurstTheRain();
+		return;
+	}
+
+	if (Index == DiveAbility)
+	{
+		// TO THE END OF THE LINE IT DREW, as the Warden's Stampede runs to the end of its lane, whether or not anything is
+		// still on it. It hovers at the far end ("then hovers at the far end"): the capsule ends there.
+		BeginCharge(AimedAt, DiveSpeedCmPerSecond, DiveHalfWidthCm, DiveDamagePercent);
+		return;
+	}
+
+	if (Index == PsychicCollapseAbility)
+	{
+		// THE RING AT ITS FEET, AS LARGE AND AS STRONG AS THE KILLS LEFT IT, and the next in 20 seconds.
+		NextPsychicCollapseAtSeconds = static_cast<float>(World->GetTimeSeconds()) + PsychicCollapseCooldownSeconds;
+		const int32 Bodies = SplitBodies.IsEmpty() ? MirrorSplitBodyCount : SplitBodies.Num();
+		const float Percent = PsychicCollapseDamagePercentFor(BodiesKilledAtTheJoin, Bodies);
+		const FGameplayTagContainer CollapseTags = UCataclysmSkillShapes::TagsFromCell(PsychicCollapseTags);
+		for (AActor* Hit : UCataclysmTargeting::FindEnemiesInSphere(World, this, GetActorLocation(),
+																	PsychicCollapseRadiusFor(BodiesKilledAtTheJoin)))
+		{
+			UCataclysmSkillEffects::ApplyHit(this, Hit, Percent, CollapseTags);
+		}
+		return;
+	}
+}
+
+void ACataclysmPsykerCharacter::MarkTheEcho()
+{
+	EchoLanes.Reset();
+	if (RememberedPath.IsEmpty())
+	{
+		return;
+	}
+
+	// LANES OF AT LEAST 2 M ALONG THE PATH, oldest first, and the remainder as a last shorter one. A path that never
+	// moved is one point, marked as a circle of the lane's width.
+	FVector From = RememberedPath[0];
+	for (int32 Index = 1; Index < RememberedPath.Num(); ++Index)
+	{
+		if (FVector::Dist2D(From, RememberedPath[Index]) >= PsychicEchoSegmentCm || Index == RememberedPath.Num() - 1)
+		{
+			if (FVector::Dist2D(From, RememberedPath[Index]) > 1.0f)
+			{
+				EchoLanes.Add({From, RememberedPath[Index]});
+				From = RememberedPath[Index];
+			}
+		}
+	}
+	if (EchoLanes.IsEmpty())
+	{
+		EchoLanes.Add({From, From});
+	}
+
+	for (const TPair<FVector, FVector>& Lane : EchoLanes)
+	{
+		if (FVector::Dist2D(Lane.Key, Lane.Value) > 1.0f)
+		{
+			ACataclysmTelegraphMarker::ShowLine(this, Lane.Key, Lane.Value, PsychicEchoHalfWidthCm,
+												PsychicEchoGlowSeconds);
+		}
+		else
+		{
+			ACataclysmTelegraphMarker::ShowCircle(this, Lane.Key, PsychicEchoHalfWidthCm, PsychicEchoGlowSeconds);
+		}
+	}
+}
+
+void ACataclysmPsykerCharacter::EruptTheEcho()
+{
+	UWorld* World = GetWorld();
+	if (!World || EchoLanes.IsEmpty())
+	{
+		return;
+	}
+
+	const FGameplayTagContainer EchoTags = UCataclysmSkillShapes::TagsFromCell(PsychicEchoTags);
+	const float PerSecond = UCataclysmSkillEffects::WeaponDamageOf(UCataclysmTargeting::AbilitySystemOf(this))
+		* PsychicEchoGroundPercent / 100.0f;
+
+	// EACH ENEMY ON THE PATH IS STRUCK ONCE, however many lanes it stands across.
+	TSet<AActor*> Struck;
+	EchoGroundLeftBurning.Reset();
+	for (const TPair<FVector, FVector>& Lane : EchoLanes)
+	{
+		const FVector Start(Lane.Key.X, Lane.Key.Y, 0.0f);
+		const FVector End(Lane.Value.X, Lane.Value.Y, 0.0f);
+		const float Reach = FVector::Dist(Start, End) * 0.5f + PsychicEchoHalfWidthCm + 200.0f;
+		for (AActor* Near : UCataclysmTargeting::FindEnemiesInSphere(World, this, (Lane.Key + Lane.Value) * 0.5f, Reach))
+		{
+			if (!Near || Struck.Contains(Near))
+			{
+				continue;
+			}
+			const FVector At(Near->GetActorLocation().X, Near->GetActorLocation().Y, 0.0f);
+			const ACharacter* Body = Cast<ACharacter>(Near);
+			const float Width = PsychicEchoHalfWidthCm
+				+ (Body && Body->GetCapsuleComponent() ? Body->GetCapsuleComponent()->GetScaledCapsuleRadius() : 0.0f);
+			if (FMath::PointDistToSegment(At, Start, End) <= Width)
+			{
+				Struck.Add(Near);
+				UCataclysmSkillEffects::ApplyHit(this, Near, PsychicEchoDamagePercent, EchoTags);
+			}
+		}
+
+		// AND THE PATH BURNS FOR 5 SECONDS, so the ground the player used is ground they cannot use for a while.
+		ACataclysmGroundZone* Burning = FVector::Dist2D(Lane.Key, Lane.Value) > 1.0f
+			? ACataclysmGroundZone::SpawnAlong(this, Lane.Key, Lane.Value, PsychicEchoHalfWidthCm,
+											   PsychicEchoGroundSeconds, PerSecond)
+			: ACataclysmGroundZone::Spawn(this, Lane.Key, PsychicEchoHalfWidthCm, PsychicEchoGroundSeconds, PerSecond);
+		if (Burning)
+		{
+			EchoGroundLeftBurning.Add(Burning);
+		}
+	}
+}
+
+void ACataclysmPsykerCharacter::PlayPhaseChangeClip(float Seconds)
+{
+	const ACataclysmEnemyController* Brain = Cast<ACataclysmEnemyController>(GetController());
+	if ((Brain && Brain->WindingUpAbility != INDEX_NONE) || PsykerPendingClip != INDEX_NONE)
+	{
+		return;
+	}
+	// THE CHANGE TO PHASE 2 IS ASCENSION, "FlyingUP, 1.125 s", at its authored length.
+	if (CurrentPhase() == 2 && AscensionAnimation)
+	{
+		PlayOneShot(AscensionAnimation.Get(), 0.0f);
+		return;
+	}
+	PlayOneShot(PhaseChangeAnimation.Get(), Seconds);
+}
+
+// --------------------------------------------------------------------------
+// What it wears
+// --------------------------------------------------------------------------
+
+bool ACataclysmPsykerCharacter::ResolveBody(bool bIncludeAnimation)
+{
+	USkeletalMeshComponent* MeshComponent = GetMesh();
+	if (!MeshComponent)
+	{
+		return false;
+	}
+
+	USkeletalMesh* Body = Cast<USkeletalMesh>(FSoftObjectPath(PsykerMeshPath).TryLoad());
+	if (!Body)
+	{
+		UE_LOG(LogCataclysm, Warning,
+			   TEXT("Psyker art not found at %s, so it is keeping the placeholder cylinder. This is expected anywhere "
+					"but the main checkout, which alone has the PsykerEpic pack."),
+			   PsykerMeshPath);
+		return false;
+	}
+
+	MeshComponent->SetSkeletalMesh(Body);
+	// PROVISIONAL, as the Gatekeeper's: feet at the capsule's foot, turned to face along the capsule's forward.
+	MeshComponent->SetRelativeLocationAndRotation(FVector(0.0f, 0.0f, -PsykerCapsuleHalfHeight),
+												  FRotator(0.0f, -90.0f, 0.0f));
+
+	if (bIncludeAnimation)
+	{
+		auto Load = [](const TCHAR* Name)
+		{ return Cast<UAnimSequence>(FSoftObjectPath(ClipPathIn(PsykerAnimationFolder, Name)).TryLoad()); };
+
+		// THE PARENT'S IDLE AND WALK SLOTS, so its looping animation plays the Psyker's.
+		IdleAnimation = Load(PsykerIdleName);
+		JogAnimation = Load(PsykerWalkName);
+		MindLashAnimation = Load(MindLashClipName);
+		HurledRuinAnimation = Load(HurledRuinClipName);
+		PsychicEchoAnimation = Load(PsychicEchoClipName);
+		PhaseChangeAnimation = Load(PhaseChangeClipName);
+		AscensionAnimation = Load(AscensionClipName);
+		TheFallAnimation = Load(TheFallClipName);
+		HoverAnimation = Load(HoverClipName);
+		DiveAnimation = Load(DiveClipName);
+		MindRainAnimation = Load(MindRainClipName);
+		MirrorSplitDodgeAnimation = Load(MirrorSplitDodgeClipName);
+		MirrorSplitJumpAnimation = Load(MirrorSplitJumpClipName);
+		PsychicCollapseAnimation = Load(PsychicCollapseClipName);
+		DeathAnimations.Reset();
+		DeathAnimations.Add(Load(PsykerDeathClipName));
+		// NONE OF THE GATEKEEPER'S CLIPS: it plays none of its attacks.
+		CleaveAnimation = nullptr;
+		SoulfallAnimation = nullptr;
+		CallAnimation = nullptr;
+		UltimateAnimation = nullptr;
+
+		LoadHitReactionClips();
+		UCataclysmCreatureAnimInstance::UseOn(MeshComponent);
+
+		if (!IdleAnimation || !JogAnimation || !MindLashAnimation || !HurledRuinAnimation || !PsychicEchoAnimation)
+		{
+			UE_LOG(LogCataclysm, Warning,
+				   TEXT("Psyker animations missing: idle %s, walk %s, Mind Lash %s, Hurled Ruin %s, Psychic Echo %s."),
+				   IdleAnimation ? TEXT("found") : TEXT("MISSING"), JogAnimation ? TEXT("found") : TEXT("MISSING"),
+				   MindLashAnimation ? TEXT("found") : TEXT("MISSING"),
+				   HurledRuinAnimation ? TEXT("found") : TEXT("MISSING"),
+				   PsychicEchoAnimation ? TEXT("found") : TEXT("MISSING"));
+		}
+	}
+
+	if (PlaceholderBody)
+	{
+		PlaceholderBody->SetVisibility(false);
+	}
+	UE_LOG(LogCataclysm, Verbose, TEXT("Psyker is wearing %s."), PsykerMeshPath);
+	return true;
+}

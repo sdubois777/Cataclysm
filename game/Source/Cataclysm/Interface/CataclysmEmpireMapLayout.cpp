@@ -763,8 +763,14 @@ FString UCataclysmEmpireMapLayout::CataclysmDungeonMarkerLabel(const UCataclysmE
 		return FString();
 	}
 
-	// THE DEPTH ON THE BOX, because it is the one figure about it that changes: every ordinary dungeon defeated adds
-	// a floor. One floor is not a depth a boss rolls, but a dungeon built by hand can have it.
+	// THE ARENAS ON THE BOX, since slice S3 of issue #3037 (2026-12-04): the game walks one floor per arena, and the
+	// floors are only the depth the dungeon is worth. A boss with no arenas, which only a run built by hand has, is
+	// walked as its floors, so it shows them, as every boss did before S3.
+	if (Boss->Arenas.Num() > 0)
+	{
+		return FString::Printf(TEXT("Cataclysm boss: %d arena%s"), Boss->Arenas.Num(),
+							   Boss->Arenas.Num() == 1 ? TEXT("") : TEXT("s"));
+	}
 	return FString::Printf(TEXT("Cataclysm boss: %d floor%s"), Boss->Floors, Boss->Floors == 1 ? TEXT("") : TEXT("s"));
 }
 
@@ -792,8 +798,19 @@ FString UCataclysmEmpireMapLayout::CataclysmDungeonBrief(const UCataclysmEmpireR
 		? FString()
 		: FString::Printf(TEXT(" (%s)"), *FString::Join(Marks, TEXT(", ")));
 
-	// THE FLOORS THE ORDINARY DUNGEONS ADDED, which are the dungeon's floors less the ones it rolled. Never below
-	// none, whatever a hand-built run holds.
+	// THE ARENAS, AS THE BOX SHOWS THEM, since slice S3: one for each active Cataclysm, which is what is walked.
+	if (Boss->Arenas.Num() > 0)
+	{
+		return FString::Printf(
+			TEXT("The Cataclysm boss dungeon%s: %d arena%s, one for each active Cataclysm, %s. It stands on no city and "
+				 "never resolves. Walk, under this box, enters it."),
+			*Marked, Boss->Arenas.Num(), Boss->Arenas.Num() == 1 ? TEXT("") : TEXT("s"),
+			*WalkPartFor(Run, Boss->DungeonId));
+	}
+
+	// A BOSS WITH NO ARENAS, which only a run built by hand has, as every boss read before S3. THE FLOORS THE ORDINARY
+	// DUNGEONS ADDED, which are the dungeon's floors less the ones it rolled. Never below none, whatever a hand-built
+	// run holds.
 	const int32 Added = FMath::Max(0, Boss->Floors - Run->CataclysmDungeonBaseFloors);
 	FString AddedPart;
 	if (Added == 0)
@@ -939,6 +956,32 @@ FString UCataclysmEmpireMapLayout::LastRunWonLine(const UCataclysmEmpireRun* Run
 
 	return FString::Printf(TEXT("Run won on day %d at tier %d against %s. %s %s"), Run->LastRunWonDay,
 						   Run->LastRunWonTier, *Against, *PointsPart, *FacesPart);
+}
+
+FString UCataclysmEmpireMapLayout::LastRunLostLine(const UCataclysmEmpireRun* Run)
+{
+	// NOTHING TO SAY: no run, a run that has not begun, or no loss before it. Asked by the tier, which is 1 or more for
+	// any lost run, rather than by the day: a loss on day 0 is possible when the boss is walked on the first day.
+	if (Run == nullptr || Run->Clock == nullptr || Run->LastRunLostTier <= 0)
+	{
+		return FString();
+	}
+
+	// THE CATACLYSMS THIS RUN REPLAYS, BY NAME, as the design names them: "The Void" with its article.
+	FString Against;
+	const int32 Count = Run->ActiveCataclysms.Num();
+	for (int32 Index = 0; Index < Count; ++Index)
+	{
+		const ECataclysmType Each = Run->ActiveCataclysms[Index];
+		const FString Name =
+			Each == ECataclysmType::Void ? FString(TEXT("The Void")) : UCataclysmRoster::NameFor(Each).ToString();
+		Against += Index == 0 ? Name : (Index == Count - 1 ? FString(TEXT(" and ")) : FString(TEXT(", "))) + Name;
+	}
+
+	return FString::Printf(TEXT("Run lost on day %d at tier %d: died in arena %d of %d of the Cataclysm dungeon. This "
+								"run replays tier %d against %s."),
+						   Run->LastRunLostDay, Run->LastRunLostTier, Run->LastRunLostArena, Run->LastRunLostArenas,
+						   Run->LastRunLostTier, *Against);
 }
 
 FString UCataclysmEmpireMapLayout::ScoreText(int32 Score)

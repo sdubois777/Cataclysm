@@ -3,6 +3,7 @@
 #include "Items/CataclysmForge.h"
 
 #include "Cataclysm.h"
+#include "AbilitySystem/CataclysmWeaponSkills.h"
 #include "Data/CataclysmDataRows.h"
 #include "Empire/CataclysmSeedMix.h"
 #include "Engine/DataTable.h"
@@ -1959,7 +1960,8 @@ bool UCataclysmForge::ApplyImprint(const FCataclysmItem& Item, int32 Affix, cons
 
 bool UCataclysmForge::DrawImprint(const FCataclysmItem& Item, const UDataTable* BaseTable,
 								  const UDataTable* PositiveTable, const UDataTable* NegativeTable, int32 WalkSeedMask,
-								  int32 Day, FCataclysmRolledEnchantment& OutPair, FRandomStream& OutStream)
+								  int32 Day, FCataclysmRolledEnchantment& OutPair, FRandomStream& OutStream,
+								  const TArray<FCataclysmWeaponCarrying>* CrafterWeapons)
 {
 	// SLICE F2'S SLOT AND SEED, its index the pairs the item holds before the craft.
 	const FString Slot = SlotOf(Item, BaseTable);
@@ -1967,10 +1969,16 @@ bool UCataclysmForge::DrawImprint(const FCataclysmItem& Item, const UDataTable* 
 	{
 		return false;
 	}
+	// WHAT THE ITEM FAVOURS, as `UCataclysmDropRoll::RollItem` asks it: a weapon its own skills, a ring the crafter's
+	// held weapons' (issue #2882).
+	const FCataclysmItemBaseRow* BaseRow =
+		BaseTable->FindRow<FCataclysmItemBaseRow>(Item.Base, TEXT("UCataclysmForge::DrawImprint"), /*bWarnIfMissing=*/false);
+	const TArray<FCataclysmWeaponCarrying> Favoured = UCataclysmDropRoll::FavouredWeaponsFor(
+		Slot, BaseRow != nullptr ? BaseRow->WeaponType : FString(), Item.DamageTypes, CrafterWeapons);
 	FRandomStream Stream(AffixCraftSeed(Item, ImprintSalt, Item.Enchantments.Num(), WalkSeedMask, Day));
 	TArray<FCataclysmRolledEnchantment> Rolled;
 	if (!UCataclysmDropRoll::RollEnchantments(PositiveTable, NegativeTable, Slot, 1, Stream, Rolled,
-											  &Item.Enchantments)
+											  &Item.Enchantments, &Favoured)
 		|| Rolled.Num() != 1)
 	{
 		return false;

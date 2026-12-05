@@ -88,6 +88,10 @@ public:
 								 const FVector& AimedAt) override;
 	virtual void BeginEnemyAbilityWindUp(int32 Index, AActor* Target) override;
 
+	/** Its phase change plays Soul_Siphon, the design's "channels its soul-siphon animation for about 2 seconds";
+	 *  not over a wind-up it has already begun, whose clip it leaves playing. Issue #3037, slice S4. */
+	virtual void PlayPhaseChangeClip(float Seconds) override;
+
 	/**
 	 * Which entry of EnemyAbilities is which.
 	 *
@@ -662,8 +666,11 @@ public:
 	 * PUBLIC SO A TEST CAN CALL IT, the same reason every other creature's is.
 	 *
 	 * @return whether the mesh was found and worn
+	 *
+	 * VIRTUAL SINCE ISSUE #3037, SLICE S4: the Psyker (`ACataclysmPsykerCharacter`) is this class to the game mode and
+	 * wears its own pack.
 	 */
-	bool ResolveBody(bool bIncludeAnimation = true);
+	virtual bool ResolveBody(bool bIncludeAnimation = true);
 
 	/** Puts the idle or the walk back on once a one-shot has finished. PUBLIC SO
 	 *  A TEST CAN DRIVE IT WITHOUT TICKING A WORLD. */
@@ -733,7 +740,9 @@ public:
 	 *  PUBLIC SO A TEST CAN ASK. */
 	int32 ImpsStillAlive();
 
-private:
+protected:
+	// PROTECTED RATHER THAN PRIVATE SINCE ISSUE #3037, SLICE S4, so the Psyker plays its clips the same way.
+
 	/** Plays one clip once and records it. Returns how long it will take.
 	 *
 	 *  IT WORKS OUT ITS OWN RATE from the clip's length and the window, which is

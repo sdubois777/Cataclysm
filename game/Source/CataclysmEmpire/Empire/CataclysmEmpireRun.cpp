@@ -192,6 +192,7 @@ void UCataclysmEmpireRun::BeginForCharacter(int32 InSeed, int32 InCataclysmOrder
 	bCataclysmDungeonOpened = false;
 	CataclysmDungeonOpenedDay = 0;
 	CataclysmDungeonBaseFloors = 0;
+	CataclysmContributions.Reset();
 
 	// AND IT IS NOT WON, AND CARRIES NO WIN LINE: the caller that begins the run after a win notes the last one's
 	// afterwards (`NoteLastRunWon`), so a fresh run begun any other way says nothing about one. Issue #1324 slice 6e.
@@ -201,6 +202,15 @@ void UCataclysmEmpireRun::BeginForCharacter(int32 InSeed, int32 InCataclysmOrder
 	LastRunWonTier = 0;
 	LastRunWonCataclysm = ECataclysmType::None;
 	LastRunWonPassivePoints = 0;
+
+	// AND IT IS NOT LOST, AND CARRIES NO LOST-RUN LINE, for the same reason: only the run begun after a loss notes one
+	// (`NoteLastRunLost`). Issue #3034.
+	bLost = false;
+	LostDay = 0;
+	LastRunLostDay = 0;
+	LastRunLostTier = 0;
+	LastRunLostArena = 0;
+	LastRunLostArenas = 0;
 
 	Stream.Initialize(InSeed);
 
@@ -488,6 +498,11 @@ void UCataclysmEmpireRun::OpenCataclysmDungeonIfEarned()
 	// difficulty tier, from the active Cataclysms' pool. The model's
 	// `_make_dungeon` samples them for a Cataclysm dungeon too.
 	GiveModifiers(Dungeon);
+
+	// ONE ARENA PER ACTIVE CATACLYSM, IN ORDER, the newest -- the sender above -- last. Issue #3037, slice S2; the
+	// model's `arena_count` is `len(self.active_types)`. Its floors and walk keep today's rule: the floors are the depth
+	// it is worth, and since slice S3 the game walks one floor per arena (`ACataclysmDungeonGameMode::FloorsWalkedIn`).
+	Dungeon.Arenas = ActiveCataclysms;
 
 	// THE SAME TWO STEPS EVERY DUNGEON TAKES ONTO THE BOARD, so the dungeons and
 	// the timers stay in step (`DungeonsAgreeWithTimers`). Its timer is
@@ -1913,6 +1928,9 @@ bool UCataclysmEmpireRun::ClearDungeon(int32 DungeonId)
 		? Dungeon->Type : ECataclysmDungeonType::Basic;
 	const ECataclysmType Sender = Dungeon != nullptr
 		? Dungeon->Cataclysm : ECataclysmType::None;
+	// AND ITS SUB-TYPE, which an ordinary clear records with its sender (issue #3037, slice S2).
+	const ECataclysmDungeonSubType SubType = Dungeon != nullptr
+		? Dungeon->SubType : ECataclysmDungeonSubType::None;
 	// AND WHETHER SCOUT PARTIES DISCOVERED IT (issue #2741 slice 9, V16).
 	const bool bBonus = Dungeon != nullptr && Dungeon->bBonus;
 	LastBonusDungeonAdded = INDEX_NONE;
@@ -1981,6 +1999,13 @@ bool UCataclysmEmpireRun::ClearDungeon(int32 DungeonId)
 	else if (Kind == ECataclysmDungeonType::Basic)
 	{
 		++BasicDungeonsCleared;
+
+		// AND IT IS A CONTRIBUTION TO THE BOSS'S FIGHT, with the Cataclysm that sent it and its sub-type, as the model's
+		// `_finish_current` appends `(d.source, d.subtype)`. Issue #3037, slice S2.
+		FCataclysmContribution Contribution;
+		Contribution.Sender = Sender;
+		Contribution.SubType = SubType;
+		CataclysmContributions.Add(Contribution);
 
 		// AND A BOSS ALREADY STANDING GROWS BY IT, since 2026-11-02: the ordinary
 		// dungeons defeated after it opened count as well as those before.
@@ -2137,6 +2162,23 @@ void UCataclysmEmpireRun::NoteLastRunWon(int32 InDay, int32 InTier, ECataclysmTy
 	LastRunWonTier = InTier;
 	LastRunWonCataclysm = InCataclysm;
 	LastRunWonPassivePoints = InPassivePoints;
+}
+
+void UCataclysmEmpireRun::LoseTheRun()
+{
+	// THE DAY THE WALK HAD REACHED, as a win's day is, and the owed days dropped, not run: the coordinating session's
+	// ruling R6 of 2026-12-04 on issue #3034. See the declaration.
+	bLost = true;
+	LostDay = Day() + OwedDays;
+	OwedDays = 0; // A loss's: the walk's owed days are not run.
+}
+
+void UCataclysmEmpireRun::NoteLastRunLost(int32 InDay, int32 InTier, int32 InArena, int32 InArenas)
+{
+	LastRunLostDay = InDay;
+	LastRunLostTier = InTier;
+	LastRunLostArena = InArena;
+	LastRunLostArenas = InArenas;
 }
 
 double UCataclysmEmpireRun::EmpirePointsBaseFor(ECataclysmDungeonType Type)
@@ -3771,4 +3813,22 @@ void UCataclysmEmpireRun::NotePopulationAgainstHalf()
 	{
 		bPopulationFellBelowHalf = true;
 	}
+}
+
+FCataclysmArenaContributions UCataclysmEmpireRun::ContributionsToTheArenaOf(
+	ECataclysmType Arena, const TArray<ECataclysmType>& Arenas, const TArray<FCataclysmContribution>& Contributions)
+{
+	// ONE ARENA WHEN THE DUNGEON NAMES NONE, as the model's `or [""]`. See the declaration.
+	const float Share = 1.0f / static_cast<float>(FMath::Max(1, Arenas.Num()));
+	FCataclysmArenaContributions Out;
+	for (const FCataclysmContribution& Contribution : Contributions)
+	{
+		const bool bPlaced = Contribution.Sender != ECataclysmType::None && Arenas.Contains(Contribution.Sender);
+		if (bPlaced && Contribution.Sender != Arena)
+		{
+			continue; // ANOTHER ARENA'S OWN.
+		}
+		Out.BySubType.FindOrAdd(Contribution.SubType) += bPlaced ? 1.0f : Share;
+	}
+	return Out;
 }

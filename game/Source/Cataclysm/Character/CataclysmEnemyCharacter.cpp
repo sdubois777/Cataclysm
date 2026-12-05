@@ -48,6 +48,7 @@
 #include "Dungeon/CataclysmDungeonModifierEffects.h"
 #include "Dungeon/CataclysmEnemyScore.h"
 #include "Items/CataclysmDropRoll.h"
+#include "Player/CataclysmGameMode.h"
 #include "Items/CataclysmDroppedItem.h"
 #include "Player/CataclysmPlayerState.h"
 #include "GameFramework/PlayerController.h"
@@ -395,7 +396,11 @@ void ACataclysmEnemyCharacter::HandleDeath()
 				Stream, /*bMarked=*/bRaisedByARule, /*bInfested=*/false, RandomGearDropsGiven(),
 				/*MaterialCountGiven=*/-1, TreeDrops.LowTierMaterialExtraChance, ECataclysmRarity::Everyday,
 				CityRewards.MaterialsMore * TreeDrops.MaterialsMultiplier, /*bTheCataclysmBossesPiece=*/false,
-				/*GearMore=*/AbominationGearMore); // A lair's Cursed Abomination pays more gear (L6). Issue #51 slice B5.
+				/*GearMore=*/AbominationGearMore, // A lair's Cursed Abomination pays more gear (L6). Issue #51 slice B5.
+				ECataclysmRarity::Cataclysmic, /*bAPlacedBossesGuaranteedItem=*/false,
+				// TWICE THE ROLLED GEAR ON A COW LEVEL, once elsewhere: the owner's choice of 2026-12-04. Asking draws
+				// nothing, so a kill anywhere else is as it was.
+				/*RolledGearTimes=*/ACataclysmGameMode::GearRollsIn(World));
 			DropWhatItWore(World, GetActorLocation(), Stream);
 
 			// AND ITS GOLD, LAST, so the piles draw on the stream after every item and leave each item as it was. The
@@ -1175,11 +1180,39 @@ bool ACataclysmEnemyCharacter::RefreshPhase()
 		*GetNameSafe(this), PhaseReached, PhaseHealthFractions.Num() + 1,
 		Fraction * 100.0f);
 
-	// The value is unused today and is what a future transition animation or
-	// a screen effect would hang off.
-	(void)From;
+	// AND THE PHASE CHANGE BEGINS: about 2 seconds at 90% less damage taken, during which it starts nothing new. Once
+	// for the move, however many thresholds this blow passed.
+	BeginPhaseChange(From, PhaseReached);
 
 	return true;
+}
+
+void ACataclysmEnemyCharacter::BeginPhaseChange(int32 FromPhase, int32 ToPhase)
+{
+	const UWorld* World = GetWorld();
+	if (!World)
+	{
+		return;
+	}
+	PhaseChangeEndsAtSeconds = World->GetTimeSeconds() + PhaseChangeSeconds;
+	++PhaseChangesBegun;
+	UE_LOG(LogCataclysm, Log,
+		TEXT("%s is changing from phase %d to phase %d for %.1f seconds, taking %.0f%% less damage and starting "
+			 "nothing new."),
+		*GetNameSafe(this), FromPhase, ToPhase, PhaseChangeSeconds,
+		(1.0f - PhaseChangeDamageTakenShare) * 100.0f);
+	PlayPhaseChangeClip(PhaseChangeSeconds);
+}
+
+bool ACataclysmEnemyCharacter::IsChangingPhase() const
+{
+	const UWorld* World = GetWorld();
+	return World && PhaseChangeEndsAtSeconds >= 0.0f && World->GetTimeSeconds() < PhaseChangeEndsAtSeconds;
+}
+
+float ACataclysmEnemyCharacter::DamageTakenShareFromItsOwnMechanics() const
+{
+	return IsChangingPhase() ? PhaseChangeDamageTakenShare : 1.0f;
 }
 
 float ACataclysmEnemyCharacter::CommanderMultiplier() const
@@ -2241,8 +2274,9 @@ void ACataclysmEnemyCharacter::SetRarityStep(int32 NewStep)
 
 void ACataclysmEnemyCharacter::DrawModifiersForRarity(int32 FromTheFloor)
 {
+	// AND A CATACLYSM BOSS'S VOLATILE CONTRIBUTIONS, issue #3037 slice S4. See `ContributedModifiers`.
 	const int32 Wanted =
-		UCataclysmEnemyModifiers::CountForRarityStep(RarityStep);
+		UCataclysmEnemyModifiers::CountForRarityStep(RarityStep) + FMath::Max(0, ContributedModifiers);
 	// THE FLOOR'S REALITY IS NOT THE CREATURE'S OWN ROW, so it does not fill a rung. Ruled 2026-10-01.
 	const int32 Shortfall = Wanted - ModifierRows.Num() + (ModifierRows.Contains(FloorRealityRow) ? 1 : 0);
 	if (Shortfall <= 0)
@@ -2641,6 +2675,40 @@ bool ACataclysmEnemyCharacter::TakeAStrikeBackIfDue()
 	bHasStruckBack = true;
 	LastStrikeBackSeconds = Now;
 	return true;
+}
+
+void ACataclysmEnemyCharacter::TakeTheStatsOf(const ACataclysmEnemyCharacter& From)
+{
+	// WHAT IT CARRIES FIRST, so the rung's write below reads it: the modifier rows scale its armour, its critical
+	// strike chance and its resistance in `ApplyStartingAttributes`.
+	ModifierRows = From.ModifierRows;
+	FloorRealityRow = From.FloorRealityRow;
+	StartingAttackDamage = From.StartingAttackDamage;
+	StartingArmour = From.StartingArmour;
+	EvasionPercent = From.EvasionPercent;
+	CritChancePercent = From.CritChancePercent;
+	CritMultiplierPercent = From.CritMultiplierPercent;
+	ResistancePercent = From.ResistancePercent;
+	EnergyShieldFraction = From.EnergyShieldFraction;
+	DamageType = From.DamageType;
+	DamageMultipliersBySource = From.DamageMultipliersBySource;
+	RuleDamageParts = From.RuleDamageParts;
+
+	// AND WHAT THE ORDINARY DUNGEONS DEFEATED GAVE IT, issue #3037 slice S4: a body carries every contribution of the
+	// Psyker it splits from (the coordinating session's judgement, 2026-12-04). The attack speed is applied by
+	// `SecondsBetweenAttacks` after the interval copied below, so it is copied here and applied once, on the body.
+	ContributedAttackSpeedMultiplier = From.ContributedAttackSpeedMultiplier;
+	ContributedCreaturesPerCall = From.ContributedCreaturesPerCall;
+	ContributedModifiers = From.ContributedModifiers;
+
+	// ITS INTERVAL AS IT STANDS, which its own class may work out rather than hold (the Gatekeeper's does). Taken before
+	// the buffs `SecondsBetweenAttacks` divides by, which belong to where each creature stands and are worked out for
+	// each on its own.
+	AttackIntervalSeconds = From.DesignedSecondsBetweenAttacks();
+
+	// AND ITS RUNG, WHICH WRITES THEM ALL: its body's scale and `ApplyStartingAttributes`.
+	SetRarityStep(From.RarityStep);
+	ApplyModifierAttributes();
 }
 
 void ACataclysmEnemyCharacter::ApplyModifierAttributes()

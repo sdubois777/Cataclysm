@@ -310,6 +310,15 @@ FCataclysmFloorPopulation FCataclysmFloorPopulator::Populate(
 		}
 	}
 
+	// AN ARENA OF A CATACLYSM DUNGEON HOLDS ITS BOSS AND NOTHING ELSE. Slice S3 of
+	// `docs/Proposal_Cataclysm_Boss_Room.md`, 2026-12-04: one sealed room per active Cataclysm with its boss in it.
+	// No group is placed and none is wanted, so this draws no numbers.
+	if (Brief.bArena)
+	{
+		Out.Wanted = 0;
+		return Out;
+	}
+
 	// THE BOSS ROOM HOLDS THE BOSS AND NOTHING ELSE, issue #3047: its cells and its doorway are held as though a
 	// creature stood there, so no group and no Succubus is placed in it. IT DRAWS NO NUMBERS, and a plan with no boss
 	// room adds nothing, so every other floor is placed exactly as before.

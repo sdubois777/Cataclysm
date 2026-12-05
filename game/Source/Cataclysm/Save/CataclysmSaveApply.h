@@ -8,6 +8,7 @@
 
 class ACataclysmDroppedItem;
 class ACataclysmEnemyCharacter;
+class ACataclysmMinion;
 class ACataclysmDungeonGameMode;
 class ACataclysmPlayerCharacter;
 class UWorld;
@@ -65,10 +66,10 @@ struct CATACLYSM_API FCataclysmFloorRestored
  * destroys actors. It is not safe to call on a world you did not mean to
  * rebuild.**
  *
- * WHAT IT DOES NOT TOUCH: minions. A summoned minion belongs to the character
- * that summoned it rather than to the floor, and the record has no place for
- * one. Nothing in the design says what happens to a minion across a save, so
- * nothing here decides it.
+ * MINIONS ARE NOT PUT BACK HERE. A summoned minion belongs to the character
+ * that summoned it rather than to the floor, so it is put back after the
+ * character, with the thralls, by `MinionInto`. The owner ruled on 2026-12-04
+ * that gadgets and summoned minions come back, "Keep them (Recommended)".
  */
 class CATACLYSM_API FCataclysmSaveApply
 {
@@ -101,9 +102,14 @@ public:
 	 *         and killed**: the record should never hold one, because
 	 *         `FCataclysmSaveGather::FloorFrom` skips the dead, so one arriving
 	 *         here came from a file somebody edited.
+	 *
+	 * `ClassInstead`, when given, is the class put back in place of the one its archetype names: the Cataclysm Boss,
+	 * which reads its archetype row from the Gatekeeper's and is the class of its Cataclysm
+	 * (`ACataclysmDungeonGameMode::ClassToRestore`). Issue #3037, slice S4.
 	 */
 	static ACataclysmEnemyCharacter* CreatureInto(UWorld& World,
-												  const FCataclysmSavedCreature& Saved);
+												  const FCataclysmSavedCreature& Saved,
+												  TSubclassOf<ACataclysmEnemyCharacter> ClassInstead = nullptr);
 
 	/** Put one drop back, gear or crafting materials. */
 	static ACataclysmDroppedItem* GroundItemInto(UWorld& World,
@@ -175,6 +181,28 @@ public:
 	 * field existed reads back as.
 	 */
 	static bool MaximumsInto(AActor& Actor, float MaxHealth, float MaxEnergyShield);
+
+	/**
+	 * Put back one minion, gadget or trap `Player` commanded, as `Saved` holds it. The owner's ruling of 2026-12-04,
+	 * "Keep them (Recommended)": where it stood, with its health and the Fervour it holds, as a thrall comes back.
+	 *
+	 * MADE THROUGH `ACataclysmMinion::Spawn` AND THEN WRITTEN OVER, so its summoner, owner and side are the player's as a
+	 * new one's are, and every figure the spawn worked out from the player's rows is replaced by the saved one. NOTHING A
+	 * PLACING DOES IS DONE AGAIN: no placing event, no Fervour for placing, no Scattershot roll, no bolting, no
+	 * Precision Placement, and no `UCataclysmCommand::HoldReserve`, which would spend again under Bound Offering. The
+	 * reserve is written straight onto it.
+	 *
+	 * RE-LINKED TO THE SKILL THAT MADE IT when the player holds that skill: a summon skill's `Minions` and its
+	 * `SummonedBy`, a deployable skill's `Deployed`. One whose skill is not held comes back all the same and is linked
+	 * to no skill (ruled by the coordinating session, 2026-12-04), as a risen imp is.
+	 *
+	 * A TRAP THAT CASTS ITS SKILL'S OWN ROW has the row rebuilt from the weapon-skills table by its saved name, held or
+	 * not. Only a name the table no longer holds leaves it out, holding nothing. Logged.
+	 *
+	 * @return the minion put back, or null when it could not be
+	 */
+	static ACataclysmMinion* MinionInto(UWorld& World, const FCataclysmSavedMinion& Saved,
+										ACataclysmPlayerCharacter& Player);
 
 	/**
 	 * Puts a saved run back into a run object, so that it advances exactly as

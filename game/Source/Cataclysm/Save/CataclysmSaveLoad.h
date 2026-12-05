@@ -35,6 +35,9 @@ struct CATACLYSM_API FCataclysmLoadReport
 	/** Creatures put back on the floor. */
 	int32 CreaturesRestored = 0;
 
+	/** Minions, gadgets and traps the player commanded, put back (`FCataclysmSaveApply::MinionInto`). */
+	int32 MinionsRestored = 0;
+
 	/**
 	 * Whether the character was put back where its record says it stood: a placement found for it, on a record that
 	 * holds a floor. False for a record with no floor (the character stays at the level's own start), a dropped sandbox
@@ -53,6 +56,16 @@ struct CATACLYSM_API FCataclysmLoadReport
 	 * Issue #2970.
 	 */
 	bool bResumedAWalk = false;
+
+	/**
+	 * Whether the walk was resumed at the first arena of a Cataclysm dungeon, without the saved floor's contents,
+	 * because it was saved before the dungeon had arenas, on any floor, or on a floor deeper than its arena count. A
+	 * walk saved in an arena resumes as any walk does. Slice S3 of `docs/Proposal_Cataclysm_Boss_Room.md`, the
+	 * coordinating session's answers of 2026-12-04 (Q3, "arena 1, with the saved floor's contents dropped", and its
+	 * answer 3, which made it any floor of a walk saved before the arenas). The character's health and potion charges
+	 * come back, and its place does not.
+	 */
+	bool bStartedAtTheFirstArena = false;
 
 	/**
 	 * Whether the load asked the game's controller to pause the resumed walk until the first press

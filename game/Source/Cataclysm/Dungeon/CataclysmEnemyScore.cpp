@@ -237,6 +237,16 @@ FCataclysmScoredFloor UCataclysmEnemyScore::FloorFor(
 	Floor.Type = Mode->RunDungeonType();
 	Floor.SubType = Mode->RunDungeonSubType();
 
+	// EVERY ARENA OF A CATACLYSM DUNGEON IS SCORED AS THE LAST FLOOR OF A 125-FLOOR DUNGEON, whichever arena it is and
+	// however many there are. Slice S3, 2026-12-04: the coordinating session's judgement, because the fight was
+	// measured on a 125-floor dungeon and a dungeon a few arenas deep would otherwise score its boss as a shallow
+	// dungeon's. The arena's rung (`ACataclysmDungeonGameMode::PopulationRungFor`) is what tells the arenas apart.
+	if (Floor.Type == ECataclysmDungeonType::Cataclysm)
+	{
+		Floor.TotalFloors = FCataclysmDungeon::ArenaScoredAsFloors;
+		Floor.FloorNumber = FCataclysmDungeon::ArenaScoredAsFloors;
+	}
+
 	// THE RING THE DUNGEON WAS ROLLED ON, which moves a creature's damage at tier 1 and nothing else (issue #2749's ring
 	// slice). An Outpost for every game mode but a dungeon walking a bound empire dungeon.
 	Floor.CityTier = Mode->RunCityTier();

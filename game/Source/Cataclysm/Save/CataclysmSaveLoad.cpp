@@ -83,8 +83,13 @@ namespace CataclysmSaveLoad
 	 * Each creature put back that its record says was something to the walk: a thrall re-linked to the player (not
 	 * taken again), and in a dungeon Soul Harvest's souls and Nothing Is Forgotten's boss. Issue #753, Group 2. BEFORE
 	 * THE PLACEMENT, so the player's Fervour is written back against the reserve its thralls hold.
+	 *
+	 * AND THE MINIONS, GADGETS AND TRAPS THE PLAYER COMMANDED, put back after the creatures for the same reason. The
+	 * owner's ruling of 2026-12-04, "Keep them (Recommended)", which reads "On a load in a dungeon" and ends "as thralls
+	 * already do": thralls come back on both load paths, so minions do too (the coordinating session's judgement of the
+	 * same day). Oldest first, as they were saved. Returns how many came back.
 	 */
-	void RelinkTheCreatures(const FCataclysmFloorRestored& Floor, const FCataclysmSavedFloor& Saved,
+	int32 RelinkTheCreatures(const FCataclysmFloorRestored& Floor, const FCataclysmSavedFloor& Saved,
 							ACataclysmPlayerCharacter& Player, ACataclysmDungeonGameMode* Dungeon)
 	{
 		// THE REBUILT FLOOR'S SOUL CHAINS BEARERS FORGOTTEN FIRST: the load has destroyed them, and the saved bearers
@@ -106,6 +111,19 @@ namespace CataclysmSaveLoad
 				Dungeon->RestoreCreatureRoles(*One.Key, Record);
 			}
 		}
+
+		int32 MinionsBack = 0;
+		if (UWorld* World = Player.GetWorld())
+		{
+			for (const FCataclysmSavedMinion& Minion : Saved.Minions)
+			{
+				if (FCataclysmSaveApply::MinionInto(*World, Minion, Player))
+				{
+					++MinionsBack;
+				}
+			}
+		}
+		return MinionsBack;
 	}
 
 	FCataclysmLoadReport Refused(const FString& Why)
@@ -323,33 +341,66 @@ FCataclysmLoadReport FCataclysmSaveLoad::CharacterAndRun(UWorld& World, ACatacly
 
 		if (DungeonMode && RestoredEmpire)
 		{
+			// A WALK OF THE BOSS DUNGEON SAVED BEFORE IT HAD ARENAS IS ENTERED AT THE FIRST ARENA, WITHOUT THE SAVED
+			// FLOOR'S CONTENTS, whatever floor it was saved on: it was walked as the dungeon's floors, and none of them is
+			// an arena. The record's own copy of the dungeon says so, as it was written: no arenas there, while the
+			// restored run has given it some (`FCataclysmSaveApply::RunInto`). A walk saved in an arena resumes as any
+			// walk does, its boss's health included. Slice S3; the coordinating session's Q3 and its answer 3 of
+			// 2026-12-04. A floor past the arena count starts there too, as `ResumeEmpireDungeon` would refuse it. The
+			// walk's counters still come back, as the ruling keeps run-long counters.
+			const FCataclysmDungeon* Restored = RestoredEmpire->FindDungeon(SavedRun->CurrentDungeonId);
+			const FCataclysmDungeon* AsWritten = SavedRun->Dungeons.FindByPredicate(
+				[Id = SavedRun->CurrentDungeonId](const FCataclysmDungeon& Candidate) { return Candidate.DungeonId == Id; });
+			const bool bWalkedAsFloors = AsWritten != nullptr && AsWritten->Arenas.Num() == 0;
+			Report.bStartedAtTheFirstArena = Restored != nullptr && Restored->Type == ECataclysmDungeonType::Cataclysm
+				&& Restored->Arenas.Num() > 0
+				&& (bWalkedAsFloors || SavedRun->Floor.Floor > Restored->Arenas.Num());
+			const int32 ResumeFloor = Report.bStartedAtTheFirstArena ? 1 : SavedRun->Floor.Floor;
+			if (Report.bStartedAtTheFirstArena)
+			{
+				UE_LOG(LogCataclysm, Log,
+					   TEXT("Cataclysm.LoadCharacter: the walk was saved on floor %d of Cataclysm dungeon %d (%s), which "
+							"has %d arenas: it begins again at the first arena, and the saved floor's %d creatures are "
+							"dropped."),
+					   SavedRun->Floor.Floor, SavedRun->CurrentDungeonId,
+					   bWalkedAsFloors ? TEXT("walked as its floors when saved") : TEXT("deeper than its arenas"),
+					   Restored->Arenas.Num(),
+					   SavedRun->Floor.Creatures.Num());
+			}
+
 			// THE DUNGEON ENTERED AGAIN AT THE SAVED FLOOR, then the floor's creatures and drops put back onto what
 			// it built. Asked of nothing that can refuse: every refusal of `ResumeEmpireDungeon` is asked above.
-			Report.bResumedAWalk = DungeonMode->ResumeEmpireDungeon(SavedRun->CurrentDungeonId, SavedRun->Floor.Floor,
-																	SavedRun->Floor.bOnTheDarkFloor,
-																	SavedRun->Floor.DarkFloorFellFrom, &SavedRun->Walk);
+			Report.bResumedAWalk = DungeonMode->ResumeEmpireDungeon(
+				SavedRun->CurrentDungeonId, ResumeFloor, SavedRun->Floor.bOnTheDarkFloor && !Report.bStartedAtTheFirstArena,
+				Report.bStartedAtTheFirstArena ? 0 : SavedRun->Floor.DarkFloorFellFrom, &SavedRun->Walk);
 			if (!Report.bResumedAWalk)
 			{
 				UE_LOG(LogCataclysm, Error, TEXT("Cataclysm.LoadCharacter: dungeon %d could not be entered again at "
 												 "floor %d after every check for it had passed."),
-					   SavedRun->CurrentDungeonId, SavedRun->Floor.Floor);
+					   SavedRun->CurrentDungeonId, ResumeFloor);
 			}
-			const FCataclysmFloorRestored Floor = FCataclysmSaveApply::DungeonFloorInto(*DungeonMode, OnlyTheFloor);
-			Report.CreaturesRestored = Floor.Creatures;
-			RelinkTheCreatures(Floor, OnlyTheFloor, Character, DungeonMode);
+			// NOTHING OF THE SAVED FLOOR ON THE FIRST ARENA: its creatures, minions, drops, used objects and rule state
+			// were placed on a floor that is not this one. NOT EVEN AN EMPTY RESTORE, which clears the rebuilt floor
+			// first (`FCataclysmSaveApply::DungeonFloorInto`) and would take the arena's boss with it.
+			if (!Report.bStartedAtTheFirstArena)
+			{
+				const FCataclysmFloorRestored Floor = FCataclysmSaveApply::DungeonFloorInto(*DungeonMode, OnlyTheFloor);
+				Report.CreaturesRestored = Floor.Creatures;
+				Report.MinionsRestored = RelinkTheCreatures(Floor, OnlyTheFloor, Character, DungeonMode);
 
-			// AND THE FLOOR OBJECTS THE PLAYER USED, MARKED USED WITHOUT THEIR REWARD OR COST, once the floor is rebuilt
-			// and the walk is back. Issue #753, Group 3b.
-			DungeonMode->RestoreFloorChoices(OnlyTheFloor.Choices, OnlyTheFloor.UsedObjects);
+				// AND THE FLOOR OBJECTS THE PLAYER USED, MARKED USED WITHOUT THEIR REWARD OR COST, once the floor is
+				// rebuilt and the walk is back. Issue #753, Group 3b.
+				DungeonMode->RestoreFloorChoices(OnlyTheFloor.Choices, OnlyTheFloor.UsedObjects);
 
-			// AND WHAT THE FLOOR'S RULE CREATURES LEFT, without any death's reward or cost again. Issue #753, 3c-1.
-			DungeonMode->RestoreFloorRuleState(OnlyTheFloor.RuleState);
+				// AND WHAT THE FLOOR'S RULE CREATURES LEFT, without any death's reward or cost again. Issue #753, 3c-1.
+				DungeonMode->RestoreFloorRuleState(OnlyTheFloor.RuleState);
+			}
 		}
 		else if (SavedRun->Floor.IsOccupied() && !bDropsTheSandboxFloor) // Not the sandbox's floor in the capital.
 		{
 			const FCataclysmFloorRestored Floor = FCataclysmSaveApply::FloorInto(World, OnlyTheFloor);
 			Report.CreaturesRestored = Floor.Creatures;
-			RelinkTheCreatures(Floor, OnlyTheFloor, Character, nullptr);
+			Report.MinionsRestored = RelinkTheCreatures(Floor, OnlyTheFloor, Character, nullptr);
 		}
 	}
 	else
@@ -365,11 +416,13 @@ FCataclysmLoadReport FCataclysmSaveLoad::CharacterAndRun(UWorld& World, ACatacly
 
 	// THE WRITER GOES ON INTO THE LOADED SLOTS, FROM THE LOADED RECORDS, on the saved floor when there is one.
 	const bool bSavedFloor = SavedRun && SavedRun->Floor.IsOccupied() && !bDropsTheSandboxFloor; // The level's own, then.
+	// THE FIRST ARENA, WHEN THE WALK BEGAN AGAIN THERE (slice S3).
+	const bool bFirstArena = Report.bStartedAtTheFirstArena;
 	Writer->BeginRun(RunId, CharacterId,
 					 bSavedFloor ? SavedRun->Floor.Dungeon : Writer->HoldsTheDungeon(),
-					 bSavedFloor ? SavedRun->Floor.Floor : Writer->HoldsTheFloor(),
-					 bSavedFloor && SavedRun->Floor.bOnTheDarkFloor,
-					 bSavedFloor ? SavedRun->Floor.DarkFloorFellFrom : 0);
+					 bSavedFloor ? (bFirstArena ? 1 : SavedRun->Floor.Floor) : Writer->HoldsTheFloor(),
+					 bSavedFloor && SavedRun->Floor.bOnTheDarkFloor && !bFirstArena,
+					 bSavedFloor && !bFirstArena ? SavedRun->Floor.DarkFloorFellFrom : 0);
 	Writer->AdoptLoaded(SavedRun, SavedCharacter);
 
 	// THE PLACEMENT LAST, AND ONCE: a character saved at no health dies here, after the writer was told the loaded
@@ -379,7 +432,9 @@ FCataclysmLoadReport FCataclysmSaveLoad::CharacterAndRun(UWorld& World, ACatacly
 	// trip between levels writes, whose place was in a level that is not this one. The character stays where this
 	// level put it. Issue #2733 slice 3, ruled by the coordinating session on 2026-11-17 (Q2).
 	bool bPlaced = false;
-	const bool bPutInPlace = SavedRun && SavedRun->Floor.IsOccupied();
+	// NOT ON THE FIRST ARENA A DEEPER SAVE BEGINS AGAIN AT (slice S3): the place was on another floor, so the character
+	// stays at the arena's entrance, where `ResumeEmpireDungeon` stood it, with its health and potions.
+	const bool bPutInPlace = SavedRun && SavedRun->Floor.IsOccupied() && !Report.bStartedAtTheFirstArena;
 	if (SavedRun && !bDropsTheSandboxFloor) // The sandbox's floor dropped in the capital: no place on it either.
 	{
 		for (const FCataclysmSavedCharacterPlacement& Placement : SavedRun->Floor.Characters)

@@ -21,8 +21,9 @@ A NEW CHARACTER STARTS AT LEVEL 1 SINCE ISSUE #2744, AND LEVELS AS IT KILLS. The
 guard on tier 1's creature damage, at the bottom of this file, walks that
 character through the dungeons the first surge really makes, levelling as it
 goes (issue #2749). The guard on each ring's tier 1 figure, after it, walks
-every Bulwark, Sanctuary and Pillar dungeon tier 1 campaigns clear, from the
-level the character held when it entered. The sandbox's fixed pack in the first
+every Bulwark and Sanctuary dungeon tier 1 campaigns clear, from the level the
+character held when it entered. The Pillar's clears are all Cataclysm boss
+dungeons, whose arenas hold no packs, so it has none to walk (issue #3037, S3). The sandbox's fixed pack in the first
 tests is still fought at `DefaultLevel`, which stays the level of a character
 nothing made or loaded.
 
@@ -847,12 +848,19 @@ def clears(model) -> list:
     by_ring = {ring: sum(1 for c in found if c.ring == ring) for ring in ("Outpost", "Bulwark", "Sanctuary", "Pillar")}
     # Measured 2026-11-19 on seeds 0 to 14: 3,884 Outpost, 493 Bulwark, 217 Sanctuary and 60 Pillar clears. Measured
     # 2026-11-24 on seeds 0 to 16, with the surge rulings of issue #2865: 2,320 Outpost, 1,032 Bulwark, 1,180 Sanctuary
-    # and 23 Pillar.
+    # and 23 Pillar. Measured 2026-12-04 on seeds 0 to 16 after issue #3037: 2,677 Outpost, 1,398 Bulwark, 1,266
+    # Sanctuary and 39 Pillar. THE PILLAR COUNT IS BOSS CLEARS: all 39 are Cataclysm-type dungeons, 38 of them the boss
+    # dungeon standing on no city. The walk below has no Pillar case, because an arena holds its boss and no pack (slice
+    # S3 of issue #3037), so this count is what holds that the campaigns reach the boss.
     assert by_ring["Bulwark"] > 200 and by_ring["Sanctuary"] > 100 and by_ring["Pillar"] > 20, by_ring
     return found
 
 
-@pytest.mark.parametrize("ring", ["Bulwark", "Sanctuary", "Pillar"])
+#: NO PILLAR CASE, since slice S3 of issue #3037. Every Pillar clear is a Cataclysm-type dungeon, and every floor of one
+#: is an arena that holds its boss and no pack (the coordinating session's ruling of 2026-12-04), so there is no Imp pack
+#: there for this guard to walk, now or later. S1 skipped the case until S3; the coordinating session ruled on
+#: 2026-12-04 to remove it rather than skip it for ever. The `clears` fixture still asserts more than 20 Pillar clears.
+@pytest.mark.parametrize("ring", ["Bulwark", "Sanctuary"])
 def test_every_dungeon_a_tier_one_campaign_clears_on_this_ring_is_won_with_health_left(
         ring, model, clears, constants, class_lines, slots, weapon) -> None:
     """THE GUARD ON EACH RING'S FIGURE (`UCataclysmEnemyScore::DamageScale(1, Ring)`, issue #2749's ring slice). The

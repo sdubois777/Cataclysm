@@ -874,6 +874,17 @@ ECataclysmBrainAction ACataclysmEnemyController::Think()
 		return LastAction;
 	}
 
+	// A CREATURE CHANGING PHASE STANDS AND STARTS NOTHING NEW, for the about 2 seconds the design gives the change
+	// ("channels its soul-siphon animation for about 2 seconds"). AFTER THE WIND-UP ABOVE, so an attack it had already
+	// begun still lands: crossing a threshold is never a way to cancel a telegraphed attack, Soul Harvest included.
+	// Issue #3037, slice S4.
+	if (Driven->IsChangingPhase())
+	{
+		StopMovement();
+		LastAction = ECataclysmBrainAction::Idle;
+		return LastAction;
+	}
+
 	// AN ECHO OF ECHOES OF THE PAST STANDS STILL UNTIL THE GAME MODE HAS SEEN IT NOTICE THE PLAYER, THEN WALKS IN TO
 	// ITS REACH OF THEM AND STOPS, AND DOES NOTHING ELSE. Issue #2740, the owner's ruling of 2026-11-18. After death, a
 	// hard stop and flight, which still hold it as they hold any creature, and after the charge and wind-up branches,
@@ -1410,6 +1421,19 @@ void ACataclysmEnemyController::ShowWindUpMarker(
 	switch (Ability.Shape)
 	{
 	case ECataclysmSkillShape::Strike:
+		// A CONE IS DRAWN AS A CONE, toward where the wind-up was aimed; its own forward when that is its own feet.
+		if (Ability.ConeAngleDegrees > 0.0f && Ability.ConeAngleDegrees < 360.0f)
+		{
+			FVector Facing = WindUpAimedAt - Feet;
+			Facing.Z = 0.0f;
+			if (Facing.IsNearlyZero())
+			{
+				Facing = Driven->GetActorForwardVector();
+			}
+			WindUpMarker = ACataclysmTelegraphMarker::ShowCone(
+				Driven, Feet, Facing, Ability.MarkerRadiusCm, Ability.ConeAngleDegrees, ShownForSeconds);
+			return;
+		}
 		// CENTRED ON THE CREATURE, because that is where a Strike hits from.
 		// The Brute's stomp sweeps from its own location, so the circle drawn
 		// here is the circle that sweep will use.
@@ -1476,6 +1500,12 @@ void ACataclysmEnemyController::ShowWindUpMarker(
 		// one yet, so it is not built; when one is, it lands here.
 		return;
 	}
+}
+
+void ACataclysmEnemyController::CancelWindUp()
+{
+	WindingUpAbility = INDEX_NONE;
+	DismissWindUpMarker();
 }
 
 void ACataclysmEnemyController::DismissWindUpMarker()

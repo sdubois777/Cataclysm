@@ -19,6 +19,7 @@ import tempfile
 REPO_ROOT = pathlib.Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO_ROOT / "tools"))
 
+import apply_skill_enchantments_2026_12_04 as skill_enchantments  # noqa: E402
 import apply_war_trees_sentences_2026_11_27 as sentences  # noqa: E402
 import reapply_war_class_stats_workbook as class_lines  # noqa: E402
 import reapply_war_trees_data_rows_workbook as rows  # noqa: E402
@@ -34,7 +35,11 @@ def docs() -> pathlib.Path:
     shutil.copyfile(DOCS / "All_Things_Cataclysm.xlsx", folder / "All_Things_Cataclysm.xlsx")
     for tree in DOCS.glob("*_Class_Tree_*.json"):
         shutil.copyfile(tree, folder / tree.name)
-    # THE SABOTEUR REWORK FIRST, the latest out first: its slice (b) (2026-12-03) rewrote Reinforced Housing's sentence,
+    # THE FIVE SKILL-SPECIFIC ENCHANTMENTS OF 2026-12-04 BEFORE ANYTHING, the latest of all: they append benefits and
+    # effect rows after the aura reservation's, so its round trip (`test_apply_aura_reservation.py`) would append its
+    # own after theirs. Issue #2882.
+    skill_enchantments.take_out(folder / "All_Things_Cataclysm.xlsx")
+    # AND THE SABOTEUR REWORK NEXT, the latest out first: its slice (b) (2026-12-03) rewrote Reinforced Housing's sentence,
     # which the War trees' sentence script wrote, so that script's `take_out` finds its sentence only once the rework's
     # is taken back.
     without_the_saboteur_rework.rework.take_out(folder / "All_Things_Cataclysm.xlsx", folder)

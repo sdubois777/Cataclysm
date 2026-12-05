@@ -85,6 +85,14 @@ ECataclysmFloorLayout FCataclysmDungeonFloorRules::LayoutFor(
 	// rather than a change to how the seam is called.
 	(void)FloorNumber;
 
+	// A CATACLYSM DUNGEON'S ARENAS ARE THE ROUND BOSS ROOM, every one, the Gatekeeper's included. Issue #3037,
+	// 2026-12-04. Before the Horde rule, because a surge gives a Cataclysm dungeon a sub-type too, Horde among them.
+	if (Dungeon.bCataclysmArenas)
+	{
+		return ECataclysmFloorLayout::CataclysmBossRoom;
+	}
+
+	// A HORDE DUNGEON'S WAVES ARE FOUGHT IN ONE OPEN ROOM. Slice S3, 2026-12-04, kept it so.
 	if (Dungeon.SubType == ECataclysmDungeonSubType::Horde)
 	{
 		return ECataclysmFloorLayout::Arena;
@@ -114,7 +122,9 @@ bool FCataclysmDungeonFloorRules::BossAtTheExit(
 		return false;
 	}
 
-	if (Dungeon.SubType == ECataclysmDungeonSubType::Elite)
+	// EVERY ARENA OF A CATACLYSM DUNGEON HOLDS A BOSS, A ONE-ARENA DUNGEON'S INCLUDED: the arena is the boss's room.
+	// Before the floor-count test below, which answers no for a dungeon one floor deep. Slice S3, 2026-12-04.
+	if (Dungeon.bCataclysmArenas || Dungeon.SubType == ECataclysmDungeonSubType::Elite)
 	{
 		return true;
 	}
@@ -210,7 +220,8 @@ bool FCataclysmDungeonFloorRules::OneWave(
 	const FCataclysmDungeonIdentity& Dungeon, int32 FloorNumber)
 {
 	(void)FloorNumber;
-	return Dungeon.SubType == ECataclysmDungeonSubType::Horde;
+	// AN ARENA HOLDS ITS BOSS AND NO WAVE, whatever sub-type the dungeon carries. Slice S3, 2026-12-04.
+	return !Dungeon.bCataclysmArenas && Dungeon.SubType == ECataclysmDungeonSubType::Horde;
 }
 
 bool FCataclysmDungeonFloorRules::WaveWalksIn(
@@ -220,8 +231,8 @@ bool FCataclysmDungeonFloorRules::WaveWalksIn(
 
 	// EVERY WAVE OF A HORDE DUNGEON WALKS IN, THE FIRST INCLUDED. The owner's
 	// rule names no exception, and a first wave that stood waiting while every
-	// later one arrived would read as two different dungeons.
-	return Dungeon.SubType == ECataclysmDungeonSubType::Horde;
+	// later one arrived would read as two different dungeons. NONE ON AN ARENA, which holds no wave. Slice S3.
+	return !Dungeon.bCataclysmArenas && Dungeon.SubType == ECataclysmDungeonSubType::Horde;
 }
 
 bool FCataclysmDungeonFloorRules::SameArenaAsLastFloor(
@@ -229,8 +240,9 @@ bool FCataclysmDungeonFloorRules::SameArenaAsLastFloor(
 {
 	// FLOOR 1 CARVES THE ARENA AND THE REST ARE WAVES INTO IT. There is no
 	// floor before the first for it to be the same space as, so the rule is
-	// false there however deep the dungeon is.
-	return Dungeon.SubType == ECataclysmDungeonSubType::Horde && FloorNumber > 1;
+	// false there however deep the dungeon is. AND EACH ARENA OF A CATACLYSM DUNGEON IS ITS OWN ROOM, reached by the
+	// stairs of the one before. Slice S3, 2026-12-04.
+	return !Dungeon.bCataclysmArenas && Dungeon.SubType == ECataclysmDungeonSubType::Horde && FloorNumber > 1;
 }
 
 int32 FCataclysmDungeonFloorRules::CarvedAsFloorNumber(
@@ -238,8 +250,9 @@ int32 FCataclysmDungeonFloorRules::CarvedAsFloorNumber(
 {
 	// EVERY FLOOR OF A HORDE DUNGEON IS FLOOR 1'S ARENA. The floor number still
 	// decides the modifiers, the wave and the day spent; it decides nothing
-	// about the shape of the space, because there is only one space.
-	if (Dungeon.SubType == ECataclysmDungeonSubType::Horde)
+	// about the shape of the space, because there is only one space. A CATACLYSM DUNGEON'S ARENAS ARE EACH CARVED FOR
+	// THEIR OWN FLOOR. Slice S3, 2026-12-04.
+	if (!Dungeon.bCataclysmArenas && Dungeon.SubType == ECataclysmDungeonSubType::Horde)
 	{
 		return 1;
 	}
@@ -252,7 +265,8 @@ float FCataclysmDungeonFloorRules::SightRadiusMultiplierFor(
 {
 	(void)FloorNumber;
 
-	if (Dungeon.SubType == ECataclysmDungeonSubType::Horde)
+	// NOT ON AN ARENA, which holds its boss and no wave. Slice S3, 2026-12-04.
+	if (!Dungeon.bCataclysmArenas && Dungeon.SubType == ECataclysmDungeonSubType::Horde)
 	{
 		return HordeSightRadiusMultiplier;
 	}
@@ -304,6 +318,17 @@ void FCataclysmDungeonFloorRules::ModifiersFor(
 	if (OutRuleOfChaosChange)
 	{
 		*OutRuleOfChaosChange = RuleOfChaosNoChange;
+	}
+
+	// AN ARENA CARRIES NO MODIFIER, the dungeon's own included, and so no floor object, which every modifier row that
+	// has one places. The coordinating session's ruling of 2026-12-04 for slice S3: the boss's own objects are part of
+	// the boss, and the run's counters (Starvation Curse's stacks and the like) stay as they are, because nothing here
+	// touches them.
+	if (Dungeon.bCataclysmArenas)
+	{
+		OutModifiers.Reset();
+		OutScore = 0.0f;
+		return;
 	}
 
 	FRandomStream Stream =
@@ -446,6 +471,8 @@ FCataclysmFloorBrief FCataclysmDungeonFloorRules::BriefFor(
 				 &Brief.EveryCreatureModifier, &Brief.RuleOfChaosChange);
 	// AND WHO SENT THE DUNGEON, for the roster the population pass draws from. Slice B3, 2026-11-25.
 	Brief.Cataclysm = Dungeon.Cataclysm;
+	// AND WHETHER IT IS AN ARENA, for the population pass. Slice S3, 2026-12-04.
+	Brief.bArena = Dungeon.bCataclysmArenas;
 
 	return Brief;
 }

@@ -166,6 +166,13 @@ namespace
 		AActor* Avatar = System ? System->GetAvatarActor() : nullptr;
 		return Avatar ? Avatar : Set.GetOwningActor();
 	}
+
+	/** The health the body of `Set` may not be brought below by its own fight's rule, or nought. Issue #3037, P2. */
+	float CataclysmHealthFloorOf(const UAttributeSet& Set)
+	{
+		const ACataclysmCharacterBase* Body = Cast<ACataclysmCharacterBase>(CataclysmDefendingBody(Set));
+		return Body ? Body->HealthItCannotFallBelow() : 0.0f;
+	}
 }
 
 UCataclysmVitalAttributeSet::UCataclysmVitalAttributeSet()
@@ -2595,7 +2602,15 @@ void UCataclysmVitalAttributeSet::PostGameplayEffectExecute(
 			const float KeptOfWhole = Arriving > 0.0f
 				? Whole * UCataclysmEnemyModifiers::ShareOfDamageKept(GetOwningActor(), &Sharing)
 				: Arriving;
-			const float ToHealth = Arriving > 0.0f ? FMath::Min(KeptOfWhole, GetHealth()) : Arriving;
+			// AND NO FURTHER THAN A FLOOR THE CHARACTER'S OWN FIGHT HOLDS: the Psyker until it falls, "its health cannot
+			// fall below 31%; damage past that is lost". Issue #3037, pull request P2. ON THE BLOW AND NOT ON EVERY WRITE
+			// TO HEALTH, so a load still writes back the health a fight was saved with ("a boss that was down to a tenth
+			// comes back down to a tenth", `FCataclysmSaveApply`). Nought for every other character, so this reads what
+			// it read.
+			const float ToHealth = Arriving > 0.0f
+				? FMath::Min(FMath::Min(KeptOfWhole, GetHealth()),
+							 FMath::Max(0.0f, GetHealth() - CataclysmHealthFloorOf(*this)))
+				: Arriving;
 
 			// A BLOW THAT WOULD KILL A CREATURE IN AN UNHOLY SIGIL DOES NOT.
 			// Issue #1559. `PreAttributeChange` holds it at one health; this is

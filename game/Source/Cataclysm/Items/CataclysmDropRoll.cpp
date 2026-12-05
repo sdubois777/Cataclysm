@@ -1,6 +1,7 @@
 // Copyright Stephen Dubois. All Rights Reserved.
 
 #include "Items/CataclysmDropRoll.h"
+#include "AbilitySystem/CataclysmWeaponSkills.h"
 #include "Cataclysm.h"
 #include "Data/CataclysmDataRows.h"
 #include "Dungeon/CataclysmEnemyScore.h"
@@ -285,6 +286,19 @@ ECataclysmRarity UCataclysmDropRoll::CataclysmBossPieceRarity(int32 DifficultyTi
 	// THE NEXT TIER'S CAP, the owner's own words for it, and the last tier's own at the last tier. Issue #2853.
 	const int32 Tier = FMath::Clamp(DifficultyTier, 1, DifficultyTiers);
 	return HighestDroppableRarity(FMath::Min(Tier + 1, DifficultyTiers));
+}
+
+int32 UCataclysmDropRoll::RarityTierFor(int32 DifficultyTier, ECataclysmDungeonSubType SubType)
+{
+	// THE NEXT TIER'S CHANCES ON A COW LEVEL, AND THE LAST TIER'S OWN AT THE LAST. The owner's ruling of 2026-12-04.
+	const int32 Tier = FMath::Clamp(DifficultyTier, 1, DifficultyTiers);
+	return SubType == ECataclysmDungeonSubType::CowLevel ? FMath::Min(Tier + 1, DifficultyTiers) : Tier;
+}
+
+int32 UCataclysmDropRoll::GearRollsFor(ECataclysmDungeonSubType SubType)
+{
+	// TWICE THE GEAR ON A COW LEVEL, at every tier. The owner's choice of 2026-12-04.
+	return SubType == ECataclysmDungeonSubType::CowLevel ? CowLevelGearRolls : 1;
 }
 
 float UCataclysmDropRoll::PenaltyAboveTheTier(ECataclysmRarity Rarity,
@@ -1569,9 +1583,149 @@ bool UCataclysmDropRoll::EnchantmentSuitsSlot(const FCataclysmEnchantmentRow& Ro
 	return !bHasSlotTag;
 }
 
+ECataclysmEnchantmentScope UCataclysmDropRoll::EnchantmentScopeOf(const FCataclysmEnchantmentRow& Row,
+																  FString& OutWeaponTag, FString& OutDamageType)
+{
+	OutWeaponTag.Reset();
+	OutDamageType.Reset();
+
+	static const FString WeaponPrefix = TEXT("Item.Weapon.");
+	static const FString ElementPrefix = TEXT("Element.");
+	static const FString SlotPrefix = TEXT("Slot.");
+	static const FString AuraSlot = TEXT("Slot.Aura");
+
+	TArray<FString> Tags;
+	Row.Tags.ParseIntoArray(Tags, TEXT(","), /*InCullEmpty=*/true);
+	int32 Weapons = 0;
+	int32 Elements = 0;
+	int32 Slots = 0;
+	bool bAura = false;
+	FString Weapon;
+	FString Element;
+	for (FString& Each : Tags)
+	{
+		Each.TrimStartAndEndInline();
+		if (Each.StartsWith(WeaponPrefix))
+		{
+			++Weapons;
+			Weapon = Each;
+		}
+		else if (Each.StartsWith(ElementPrefix))
+		{
+			++Elements;
+			Element = Each.RightChop(ElementPrefix.Len());
+		}
+		else if (Each.StartsWith(SlotPrefix))
+		{
+			// `Item.Slot.Weapon` starts with "Item.", so it is never counted here: it says which gear slot a row may
+			// sit on, not which skill slot it reaches.
+			++Slots;
+			bAura = bAura || Each.Equals(AuraSlot, ESearchCase::IgnoreCase);
+		}
+	}
+
+	// EXACTLY ONE OF EACH, OR IT IS NOT ONE SKILL. A row naming two elements or two skill slots reaches more than one
+	// skill and is generic; `tools/tests/test_skill_enchantment_rows.py` refuses one written that way.
+	if (Elements != 1 || Slots != 1)
+	{
+		return ECataclysmEnchantmentScope::Generic;
+	}
+	if (Weapons == 1 && !bAura)
+	{
+		OutWeaponTag = Weapon;
+		OutDamageType = Element;
+		return ECataclysmEnchantmentScope::Skill;
+	}
+	if (Weapons == 0 && bAura)
+	{
+		OutDamageType = Element;
+		return ECataclysmEnchantmentScope::Aura;
+	}
+	return ECataclysmEnchantmentScope::Generic;
+}
+
+float UCataclysmDropRoll::EnchantmentRowWeightOn(const FCataclysmEnchantmentRow& Row, const FString& Slot,
+												 const TArray<FCataclysmWeaponCarrying>* Favoured)
+{
+	if (!EnchantmentSuitsSlot(Row, Slot))
+	{
+		return 0.0f;
+	}
+
+	FString WeaponTag;
+	FString DamageType;
+	const ECataclysmEnchantmentScope Scope = EnchantmentScopeOf(Row, WeaponTag, DamageType);
+	if (Scope == ECataclysmEnchantmentScope::Generic)
+	{
+		return 1.0f;
+	}
+
+	// ON WEAPONS AND RINGS AND ON NOTHING ELSE: "skill specific enchantments on weapons and rings" (the owner,
+	// 2026-12-03).
+	const bool bWeapon = Slot.Equals(TEXT("Weapon"), ESearchCase::IgnoreCase);
+	const bool bRing = Slot.Equals(TEXT("Ring"), ESearchCase::IgnoreCase);
+	if (!bWeapon && !bRing)
+	{
+		return 0.0f;
+	}
+
+	if (Favoured)
+	{
+		for (const FCataclysmWeaponCarrying& Weapon : *Favoured)
+		{
+			const bool bCarriesTheType = Weapon.DamageTypes.ContainsByPredicate(
+				[&DamageType](const FString& Each) { return Each.Equals(DamageType, ESearchCase::IgnoreCase); });
+			if (!bCarriesTheType)
+			{
+				continue;
+			}
+			// THE WEAPON TAG IS THE BASE'S WEAPON TYPE WITHOUT ITS SPACES: "2H Crossbow" is `Item.Weapon.2HCrossbow`.
+			// `tools/tests/test_skill_enchantment_rows.py` holds that for every skill row of WeaponSkills.csv that
+			// carries a weapon tag.
+			if (Scope == ECataclysmEnchantmentScope::Aura
+				|| (TEXT("Item.Weapon.") + Weapon.WeaponType.Replace(TEXT(" "), TEXT("")))
+					   .Equals(WeaponTag, ESearchCase::IgnoreCase))
+			{
+				return FavouredSkillEnchantmentWeight;
+			}
+		}
+	}
+
+	// A WEAPON ROLLS NO OTHER SKILL'S ROW (#2882's first ruling); A RING ROLLS ANY OTHER AT THE LOWER CHANCE.
+	return bRing ? UnheldSkillEnchantmentWeight : 0.0f;
+}
+
+TArray<FCataclysmWeaponCarrying> UCataclysmDropRoll::FavouredWeaponsFor(
+	const FString& Slot, const FString& WeaponType, const TArray<FName>& DamageTypes,
+	const TArray<FCataclysmWeaponCarrying>* HeldWeapons)
+{
+	TArray<FCataclysmWeaponCarrying> Favoured;
+	if (Slot.Equals(TEXT("Weapon"), ESearchCase::IgnoreCase))
+	{
+		if (!WeaponType.IsEmpty())
+		{
+			FCataclysmWeaponCarrying& Itself = Favoured.AddDefaulted_GetRef();
+			Itself.WeaponType = WeaponType;
+			for (const FName& Type : DamageTypes)
+			{
+				if (!Type.IsNone())
+				{
+					Itself.DamageTypes.AddUnique(Type.ToString());
+				}
+			}
+		}
+	}
+	else if (Slot.Equals(TEXT("Ring"), ESearchCase::IgnoreCase) && HeldWeapons)
+	{
+		Favoured = *HeldWeapons;
+	}
+	return Favoured;
+}
+
 void UCataclysmDropRoll::EnchantmentCandidatesFor(const UDataTable* Table,
 												  const FString& Slot,
-												  TArray<FName>& OutCandidates)
+												  TArray<FName>& OutCandidates,
+												  const TArray<FCataclysmWeaponCarrying>* Favoured)
 {
 	OutCandidates.Reset();
 	if (!Table)
@@ -1590,7 +1744,10 @@ void UCataclysmDropRoll::EnchantmentCandidatesFor(const UDataTable* Table,
 			{
 				return;
 			}
-			if (EnchantmentSuitsSlot(Row, Slot)
+			// THE SLOT'S RULE AND, SINCE #2882, WHAT THE ITEM FAVOURS: a skill-specific row this item may not roll
+			// weighs 0 and is not a candidate at all, so a band holding only such rows is empty, as a band with no rows
+			// written is.
+			if (EnchantmentRowWeightOn(Row, Slot, Favoured) > 0.0f
 				&& EnchantmentDrawWeight(Row.Weight) > 0.0f)
 			{
 				OutCandidates.Add(Key);
@@ -1817,7 +1974,8 @@ void UCataclysmDropRoll::EveryEnchantmentSet(
 
 void UCataclysmDropRoll::EnchantmentCandidatesByWeight(
 	const UDataTable* Table, const FString& Slot,
-	TArray<TArray<FName>>& OutByWeight)
+	TArray<TArray<FName>>& OutByWeight,
+	const TArray<FCataclysmWeaponCarrying>* Favoured)
 {
 	// ALWAYS FOUR BANDS, EVEN WHEN A BAND IS EMPTY. A caller that has to check
 	// whether a band exists as well as whether it holds anything gets the check
@@ -1830,7 +1988,7 @@ void UCataclysmDropRoll::EnchantmentCandidatesByWeight(
 	}
 
 	TArray<FName> Candidates;
-	EnchantmentCandidatesFor(Table, Slot, Candidates);
+	EnchantmentCandidatesFor(Table, Slot, Candidates, Favoured);
 
 	for (const FName& Candidate : Candidates)
 	{
@@ -1903,13 +2061,62 @@ int32 UCataclysmDropRoll::DrawEnchantmentWeight(
 	return 0;
 }
 
+namespace CataclysmDropRollSkillWeights
+{
+	/** A row's weight in `RowWeights`, or 1 when it has none. */
+	float WeightOf(const TMap<FName, float>* RowWeights, const FName& Row)
+	{
+		const float* Found = RowWeights ? RowWeights->Find(Row) : nullptr;
+		return Found ? *Found : 1.0f;
+	}
+
+	/**
+	 * One index into `Count` options weighted by `WeightAt`, or INDEX_NONE when every weight is 1 and the caller should
+	 * draw uniformly as it did before #2882. A weighted walk takes one `FRand`; the uniform draw it replaces took one
+	 * `RandRange`, so the two never mix inside one draw.
+	 */
+	template <typename WeightAtType>
+	int32 WeightedIndexOrNone(int32 Count, WeightAtType WeightAt, FRandomStream& Stream)
+	{
+		float Total = 0.0f;
+		bool bAllOne = true;
+		for (int32 Index = 0; Index < Count; ++Index)
+		{
+			const float Weight = WeightAt(Index);
+			Total += Weight;
+			bAllOne = bAllOne && Weight == 1.0f;
+		}
+		if (bAllOne || Total <= 0.0f)
+		{
+			return INDEX_NONE;
+		}
+		float Landed = Stream.FRand() * Total;
+		for (int32 Index = 0; Index < Count; ++Index)
+		{
+			Landed -= WeightAt(Index);
+			if (Landed <= 0.0f)
+			{
+				return Index;
+			}
+		}
+		// FLOATING POINT LANDED PAST THE END, as `DrawEnchantmentWeight` allows for: the last option with a weight.
+		for (int32 Index = Count - 1; Index >= 0; --Index)
+		{
+			if (WeightAt(Index) > 0.0f)
+			{
+				return Index;
+			}
+		}
+		return 0;
+	}
+}
+
 FName UCataclysmDropRoll::DrawEnchantmentInBand(
 	const TArray<FName>& BandCandidates, const TSet<FName>& Taken,
-	FRandomStream& Stream)
+	FRandomStream& Stream, const TMap<FName, float>* RowWeights)
 {
-	// UNIFORM, so the untaken rows are gathered and one index is drawn. Walking
-	// a weighted total the way DrawEnchantmentWeight does would be the same
-	// arithmetic with every term equal, which is a longer way to write this.
+	// UNIFORM UNLESS A WEIGHT SAYS OTHERWISE, so the untaken rows are gathered and one index is drawn: by one
+	// `RandRange` when every weight is 1, exactly as before #2882, and by a weighted walk otherwise.
 	TArray<FName> Available;
 	Available.Reserve(BandCandidates.Num());
 	for (const FName& Candidate : BandCandidates)
@@ -1924,6 +2131,13 @@ FName UCataclysmDropRoll::DrawEnchantmentInBand(
 	{
 		return NAME_None;
 	}
+	const int32 Weighted = CataclysmDropRollSkillWeights::WeightedIndexOrNone(
+		Available.Num(),
+		[&](int32 Index) { return CataclysmDropRollSkillWeights::WeightOf(RowWeights, Available[Index]); }, Stream);
+	if (Weighted != INDEX_NONE)
+	{
+		return Available[Weighted];
+	}
 	return Available[Stream.RandRange(0, Available.Num() - 1)];
 }
 
@@ -1931,7 +2145,8 @@ bool UCataclysmDropRoll::RollEnchantments(
 	const UDataTable* PositiveTable, const UDataTable* NegativeTable,
 	const FString& Slot, int32 Count, FRandomStream& Stream,
 	TArray<FCataclysmRolledEnchantment>& OutRolled,
-	const TArray<FCataclysmRolledEnchantment>* AlreadyOn)
+	const TArray<FCataclysmRolledEnchantment>* AlreadyOn,
+	const TArray<FCataclysmWeaponCarrying>* Favoured)
 {
 	OutRolled.Reset();
 	if (Count <= 0)
@@ -1945,8 +2160,28 @@ bool UCataclysmDropRoll::RollEnchantments(
 
 	TArray<TArray<FName>> PositivesByWeight;
 	TArray<TArray<FName>> NegativesByWeight;
-	EnchantmentCandidatesByWeight(PositiveTable, Slot, PositivesByWeight);
-	EnchantmentCandidatesByWeight(NegativeTable, Slot, NegativesByWeight);
+	EnchantmentCandidatesByWeight(PositiveTable, Slot, PositivesByWeight, Favoured);
+	EnchantmentCandidatesByWeight(NegativeTable, Slot, NegativesByWeight, Favoured);
+
+	// EACH CANDIDATE'S WEIGHT INSIDE ITS BAND, issue #2882: 1 for a generic row, and for a skill-specific row what this
+	// item favours (`EnchantmentRowWeightOn`). Both tables are weighed by one rule, though only positives are written
+	// skill-specific today.
+	auto WeighCandidates = [&Slot, Favoured](const UDataTable* Table, const TArray<TArray<FName>>& ByWeight)
+	{
+		TMap<FName, float> Weights;
+		for (const TArray<FName>& Band : ByWeight)
+		{
+			for (const FName& Candidate : Band)
+			{
+				const FCataclysmEnchantmentRow* Row = Table->FindRow<FCataclysmEnchantmentRow>(
+					Candidate, TEXT("RollEnchantments"), /*bWarnIfMissing=*/false);
+				Weights.Add(Candidate, Row ? EnchantmentRowWeightOn(*Row, Slot, Favoured) : 1.0f);
+			}
+		}
+		return Weights;
+	};
+	const TMap<FName, float> PositiveWeights = WeighCandidates(PositiveTable, PositivesByWeight);
+	const TMap<FName, float> NegativeWeights = WeighCandidates(NegativeTable, NegativesByWeight);
 
 	// A SET IS ONE MORE OPTION IN THE WEIGHT 1 BAND, NOT A FIFTH BAND.
 	//
@@ -2139,7 +2374,21 @@ bool UCataclysmDropRoll::RollEnchantments(
 			const int32 Total = OrdinaryOptions + SetOptions.Num();
 			if (Total > 0)
 			{
-				const int32 Picked = Stream.RandRange(0, Total - 1);
+				// A SET WEIGHS WHAT A GENERIC ROW DOES, AND A SKILL-SPECIFIC ROW WHAT THE ITEM FAVOURS (#2882). With every
+				// option at 1, one `RandRange` across them all, as before.
+				int32 Picked = CataclysmDropRollSkillWeights::WeightedIndexOrNone(
+					Total,
+					[&](int32 Index)
+					{
+						return Index < OrdinaryOptions
+							? CataclysmDropRollSkillWeights::WeightOf(&PositiveWeights, Options[Index])
+							: 1.0f;
+					},
+					Stream);
+				if (Picked == INDEX_NONE)
+				{
+					Picked = Stream.RandRange(0, Total - 1);
+				}
 				if (Picked < OrdinaryOptions)
 				{
 					Rolled.Positive = Options[Picked];
@@ -2154,7 +2403,7 @@ bool UCataclysmDropRoll::RollEnchantments(
 		else
 		{
 			Rolled.Positive = DrawEnchantmentInBand(
-				PositivesByWeight[BenefitBand], TakenPositives, Stream);
+				PositivesByWeight[BenefitBand], TakenPositives, Stream, &PositiveWeights);
 		}
 
 		if (DrawnSet)
@@ -2190,7 +2439,7 @@ bool UCataclysmDropRoll::RollEnchantments(
 				Rolled.Negative = DrawEnchantmentInBand(
 					NegativesByWeight[DrawbackWeight
 						- static_cast<int32>(LowestEnchantmentWeight)],
-					TakenNegatives, Stream);
+					TakenNegatives, Stream, &NegativeWeights);
 			}
 		}
 
@@ -2321,7 +2570,9 @@ bool UCataclysmDropRoll::RollItem(const UDataTable* BaseTable,
 								  FCataclysmItem& OutItem, bool bChaoticTiers,
 								  const UDataTable* EnchantmentEffectTable,
 								  ECataclysmRarity LowestRarity,
-								  ECataclysmRarity HighestRarity)
+								  ECataclysmRarity HighestRarity,
+								  int32 RarityTier,
+								  const TArray<FCataclysmWeaponCarrying>* HeldWeapons)
 {
 	OutItem = FCataclysmItem();
 
@@ -2343,10 +2594,15 @@ bool UCataclysmDropRoll::RollItem(const UDataTable* BaseTable,
 
 	// THE RARITY IS ROLLED FIRST AND THE CONTENTS FOLLOW FROM IT. From a lowest rarity when one is given, which only The
 	// High Roller's extra item gives (issue #2741 slice 5b); everything after takes the rarity as it does for any drop.
+	//
+	// AT THE RARITY TIER, which is the difficulty tier unless one is given: the next tier's on a Cow Level
+	// (`RarityTierFor`, the owner's ruling of 2026-12-04). Nothing below this line reads it; the affix cap and
+	// `TierAtDrop` stay on the difficulty tier.
+	const int32 RollsRarityAt = RarityTier > 0 ? RarityTier : DifficultyTier;
 	const ECataclysmRarity Rarity =
 		(LowestRarity == ECataclysmRarity::Everyday && HighestRarity == ECataclysmRarity::Cataclysmic)
-		? RollRarity(GearRarityTable, DifficultyTier, MagicFind, Stream)
-		: RollRarityAtLeast(GearRarityTable, DifficultyTier, MagicFind, LowestRarity, Stream, HighestRarity);
+		? RollRarity(GearRarityTable, RollsRarityAt, MagicFind, Stream)
+		: RollRarityAtLeast(GearRarityTable, RollsRarityAt, MagicFind, LowestRarity, Stream, HighestRarity);
 
 	OutItem.Base = Base;
 	OutItem.GearLevel = GearLevelGateFor(GearRarityTable, Rarity);
@@ -2444,9 +2700,15 @@ bool UCataclysmDropRoll::RollItem(const UDataTable* BaseTable,
 
 	// AFTER THE DAMAGE TYPES, FOR THE SAME REASON THEY COME AFTER THE AFFIXES.
 	// This was the newest draw when it was added, so it goes on the end.
+	//
+	// AND AFTER THEM BECAUSE A WEAPON'S SKILL-SPECIFIC ROWS ARE THE SKILLS OF THE DAMAGE TYPES IT CARRIES (issue #2882).
+	// A damage type an enchantment adds below, "This weapon has 2-4 damage types", is drawn after this and does not
+	// count for this draw.
+	const TArray<FCataclysmWeaponCarrying> Favoured =
+		FavouredWeaponsFor(Slot, BaseRow->WeaponType, OutItem.DamageTypes, HeldWeapons);
 	if (!RollEnchantments(PositiveEnchantmentTable, NegativeEnchantmentTable,
 						  Slot, OutItem.EnchantmentCount, Stream,
-						  OutItem.Enchantments))
+						  OutItem.Enchantments, /*AlreadyOn=*/nullptr, &Favoured))
 	{
 		return false;
 	}

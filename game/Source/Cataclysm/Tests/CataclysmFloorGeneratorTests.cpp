@@ -49,13 +49,22 @@
 
 namespace CataclysmFloorTest
 {
-	/** Every layout a floor can be carved by, for a sweep that cannot miss one. */
+	/**
+	 * Every layout a floor can be carved by, for a sweep that cannot miss one.
+	 *
+	 * NOT THE CATACLYSM BOSS ROOM, which is not carved: it is one room, the same on every seed, so the sweeps that ask
+	 * whether seeds give different floors would fail on it by design. Issue #3037. Its own tests are at the end of this
+	 * file, and `Cataclysm.Dungeon.TheSweepsLeaveOutOnlyTheCataclysmBossRoom` holds this list to that one exception.
+	 */
 	TArray<ECataclysmFloorLayout> EveryLayout()
 	{
 		TArray<ECataclysmFloorLayout> Out;
 		for (uint8 Index = 0; Index < static_cast<uint8>(ECataclysmFloorLayout::Count); ++Index)
 		{
-			Out.Add(static_cast<ECataclysmFloorLayout>(Index));
+			if (static_cast<ECataclysmFloorLayout>(Index) != ECataclysmFloorLayout::CataclysmBossRoom)
+			{
+				Out.Add(static_cast<ECataclysmFloorLayout>(Index));
+			}
 		}
 		return Out;
 	}
@@ -2596,6 +2605,180 @@ bool FCataclysmFloorArenaIsSmallerTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("an arena asked to be 40 wide is 40 wide"), NamedShape.Width, 40);
 	TestEqual(TEXT("and 36 deep is 36 deep"), NamedShape.Height, 36);
 
+	return true;
+}
+
+// ---------------------------------------------------------------------------
+// The Cataclysm boss room. Issue #3037
+// ---------------------------------------------------------------------------
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmBossRoomSweepExceptionTest,
+	"Cataclysm.Dungeon.TheSweepsLeaveOutOnlyTheCataclysmBossRoom",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmBossRoomSweepExceptionTest::RunTest(const FString& Parameters)
+{
+	using namespace CataclysmFloorTest;
+
+	// THE SWEEPS ABOVE COVER EVERY LAYOUT BUT ONE, and a layout added later must not drop out of them unseen.
+	const TArray<ECataclysmFloorLayout> Swept = EveryLayout();
+	TestEqual(TEXT("the sweeps cover every layout but one"), Swept.Num(),
+			  static_cast<int32>(ECataclysmFloorLayout::Count) - 1);
+	TestFalse(TEXT("and the one is the Cataclysm boss room"), Swept.Contains(ECataclysmFloorLayout::CataclysmBossRoom));
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmBossRoomShapeTest,
+	"Cataclysm.Dungeon.TheCataclysmBossRoomIsTheCellsWithin20MetresWithTheStairsInTheMiddleAndFourPillars",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmBossRoomShapeTest::RunTest(const FString& Parameters)
+{
+	using namespace CataclysmFloorTest;
+
+	// THE ROOM THE COORDINATING SESSION APPROVED, 2026-12-04, counted cell by cell: every cell whose centre is within
+	// 5 cells (20 m) of the centre cell is walkable but the four pillars, and no other cell is. 81 cells are within 5,
+	// so 77 are walkable.
+	const FCataclysmFloorPlan Plan = Build(1, 1, ECataclysmFloorLayout::CataclysmBossRoom);
+	if (!TestTrue(TEXT("set-up: the boss room is built"), Plan.IsBuilt()))
+	{
+		return false;
+	}
+	const int32 Side = FCataclysmFloorGenerator::CataclysmBossRoomSide;
+	const FIntPoint Centre(Side / 2, Side / 2);
+	TestEqual(TEXT("it is 13 cells a side"), Plan.Width, 13);
+	TestEqual(TEXT("and 13 deep"), Plan.Height, 13);
+	TestEqual(TEXT("its layout is the boss room"), static_cast<int32>(Plan.Layout),
+			  static_cast<int32>(ECataclysmFloorLayout::CataclysmBossRoom));
+
+	const FIntPoint Pillars[] = {Centre + FIntPoint(2, 0), Centre - FIntPoint(2, 0), Centre + FIntPoint(0, 2),
+								 Centre - FIntPoint(0, 2)};
+	int32 Wrong = 0;
+	for (int32 Y = 0; Y < Plan.Height; ++Y)
+	{
+		for (int32 X = 0; X < Plan.Width; ++X)
+		{
+			const FIntPoint Cell(X, Y);
+			const FIntPoint Off = Cell - Centre;
+			const bool bWithin = Off.X * Off.X + Off.Y * Off.Y <= 25;
+			const bool bPillar = Cell == Pillars[0] || Cell == Pillars[1] || Cell == Pillars[2] || Cell == Pillars[3];
+			if (Plan.IsFloor(Cell) != (bWithin && !bPillar))
+			{
+				++Wrong;
+				AddError(FString::Printf(TEXT("cell (%d, %d) is %s"), X, Y,
+										 Plan.IsFloor(Cell) ? TEXT("walkable and should not be") : TEXT("solid and should not be")));
+			}
+		}
+	}
+	TestEqual(TEXT("**every cell within 20 m is walkable but the pillars, and no other**"), Wrong, 0);
+	TestEqual(TEXT("**77 walkable cells**"), Plan.FloorCount(), 77);
+
+	TestEqual(TEXT("**the stairs, where the boss stands, are on the centre cell**"), Plan.Exit, Centre);
+	TestEqual(TEXT("**the player arrives at the west edge on the centre row**"), Plan.Entrance, Centre - FIntPoint(5, 0));
+	TestFalse(TEXT("no doorway boss room is carved in it"), Plan.HasBossRoom());
+
+	TestEqual(TEXT("**four pillar spots are listed**"), Plan.PillarSpots.Num(), 4);
+	for (const FIntPoint& Pillar : Pillars)
+	{
+		TestTrue(FString::Printf(TEXT("the pillar at (%d, %d) is listed"), Pillar.X, Pillar.Y),
+				 Plan.PillarSpots.Contains(Pillar));
+		TestFalse(TEXT("and is solid"), Plan.IsFloor(Pillar));
+	}
+
+	// THE PILLARS' INNER FACES ARE INSIDE PSYCHIC COLLAPSE'S 6.5 M CAP: a cell centre 8 m out, less half a cell.
+	const float PillarInnerFaceCm = FCataclysmFloorGenerator::CataclysmBossRoomPillarCells
+		* FCataclysmFloorGenerator::CellSizeCm - FCataclysmFloorGenerator::CellSizeCm * 0.5f;
+	TestEqual(TEXT("**a pillar's inner face is 6 m from the centre**"), PillarInnerFaceCm, 600.0f);
+	TestTrue(TEXT("which is inside the 6.5 m cap"), PillarInnerFaceCm < 650.0f);
+
+	// EVERY WALKABLE CELL CAN BE WALKED TO FROM WHERE THE PLAYER ARRIVES.
+	const TArray<int32> Distance = CataclysmFloorDistancesFrom(Plan, Plan.Entrance);
+	int32 Unreached = 0;
+	for (int32 Index = 0; Index < Plan.Cells.Num(); ++Index)
+	{
+		Unreached += (Plan.Cells[Index] == ECataclysmFloorCell::Floor && Distance[Index] == INDEX_NONE) ? 1 : 0;
+	}
+	TestEqual(TEXT("**every walkable cell can be walked to from the arrival**"), Unreached, 0);
+	// SEVEN, NOT FIVE. The arrival is 5 cells west of the boss on the centre row, and the west pillar stands on that
+	// row between them, 2 cells west of the boss. It is the cover the room was designed with, so the walk goes round it.
+	TestEqual(TEXT("the boss is 7 cells' walk from the arrival, round the west pillar"),
+			  Distance[Plan.IndexOf(Plan.Exit)], 7);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmBossRoomEverySeedTest,
+	"Cataclysm.Dungeon.TheCataclysmBossRoomIsTheSameRoomOnEverySeedAndEveryFloor",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmBossRoomEverySeedTest::RunTest(const FString& Parameters)
+{
+	using namespace CataclysmFloorTest;
+
+	// ONE ROOM, NOT CARVED: what is asked of the fight must not depend on the seed. A request's size does not change it.
+	const FCataclysmFloorPlan First = Build(1, 1, ECataclysmFloorLayout::CataclysmBossRoom);
+	int32 Different = 0;
+	int32 Compared = 0;
+	for (int32 Seed = 1; Seed <= SweepSeeds; ++Seed)
+	{
+		for (int32 FloorNumber = 1; FloorNumber <= 3; ++FloorNumber)
+		{
+			FCataclysmFloorRequest Request;
+			Request.DungeonSeed = Seed * 7919;
+			Request.FloorNumber = FloorNumber;
+			Request.Layout = ECataclysmFloorLayout::CataclysmBossRoom;
+			Request.Width = (Seed % 2 == 0) ? 40 : 0;
+			Request.Height = (Seed % 3 == 0) ? 36 : 0;
+			Request.bBossRoom = Seed % 5 == 0;
+			Request.bExitAlongTheWalk = Seed % 7 == 0;
+			const FCataclysmFloorPlan Plan = FCataclysmFloorGenerator::Generate(Request);
+			++Compared;
+			const bool bSame = Plan.Width == First.Width && Plan.Height == First.Height && Plan.Cells == First.Cells
+				&& Plan.Entrance == First.Entrance && Plan.Exit == First.Exit && Plan.PillarSpots == First.PillarSpots
+				&& Plan.Seed == FCataclysmFloorGenerator::SeedForFloor(Request.DungeonSeed, FloorNumber);
+			Different += bSame ? 0 : 1;
+		}
+	}
+	TestEqual(TEXT("set-up: every seed and floor was compared"), Compared, SweepSeeds * 3);
+	TestEqual(TEXT("**every seed and floor gives the same room, and keeps its own seed**"), Different, 0);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmBossRoomPsykerRingsTest,
+	"Cataclysm.Dungeon.ThePsykersRingsInTheCataclysmBossRoomStandOnWalkableCells",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmBossRoomPsykerRingsTest::RunTest(const FString& Parameters)
+{
+	using namespace CataclysmFloorTest;
+
+	// THE ROOM IS SIZED TO THE PSYKER'S FIGHT (`docs/Proposal_Psyker_Boss_Fight.md`): its soul anchors and conduits
+	// at 12 m, its Mirror Split bodies on circles of 13 m and 15 m, and its Dive to 14 m. On every bearing, each of
+	// those points is over a walkable cell that is not a pillar: the cell a point is in is its offset in cells,
+	// rounded, from the centre cell.
+	const FCataclysmFloorPlan Plan = Build(1, 1, ECataclysmFloorLayout::CataclysmBossRoom);
+	const FIntPoint Centre(Plan.Width / 2, Plan.Height / 2);
+	const float Cell = FCataclysmFloorGenerator::CellSizeCm;
+	const float Rings[] = {1200.0f, 1300.0f, 1400.0f, 1500.0f};
+	int32 Points = 0;
+	int32 OffTheFloor = 0;
+	for (const float Ring : Rings)
+	{
+		for (int32 Bearing = 0; Bearing < 360; ++Bearing)
+		{
+			const float Angle = FMath::DegreesToRadians(static_cast<float>(Bearing));
+			const FIntPoint Here = Centre + FIntPoint(FMath::RoundToInt(FMath::Cos(Angle) * Ring / Cell),
+													  FMath::RoundToInt(FMath::Sin(Angle) * Ring / Cell));
+			++Points;
+			if (!Plan.IsFloor(Here) || Plan.PillarSpots.Contains(Here))
+			{
+				++OffTheFloor;
+				AddError(FString::Printf(TEXT("%.0f m on bearing %d is over cell (%d, %d), which is not open floor"),
+										 Ring / 100.0f, Bearing, Here.X, Here.Y));
+			}
+		}
+	}
+	TestEqual(TEXT("set-up: four rings of 360 points"), Points, 4 * 360);
+	TestEqual(TEXT("**every point of the Psyker's rings is over open floor**"), OffTheFloor, 0);
 	return true;
 }
 

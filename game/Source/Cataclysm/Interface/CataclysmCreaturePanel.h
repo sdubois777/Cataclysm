@@ -125,6 +125,13 @@ public:
 									   FName Row);
 
 	/**
+	 * What a creature is called on screen: its own name where it has one (`NameInsteadOfItsRow`), and its archetype
+	 * row's otherwise. The panel's title and the boss bar both read it, so the Psyker is the Psyker in both. Issue
+	 * #3037, slice S4.
+	 */
+	static FString NameOf(const class ACataclysmEnemyCharacter* Creature, const UDataTable* EnemyArchetypeTable);
+
+	/**
 	 * What a modifier row is called. The name only, not its description.
 	 *
 	 * THE NAME AND NOT THE SENTENCE. `game/Data/EnemyModifiers.csv` carries a
@@ -218,9 +225,11 @@ public:
 	 * @param Viewport       the whole drawable area, in pixels
 	 * @param ContentWidth   the widest thing that has to fit, without padding
 	 * @param ContentHeight  everything stacked up, without padding
+	 * @param TopPx          where its top is: `TopMarginPx`, or under the boss bar while that shows
+	 *                       (`UCataclysmBossBar::CreaturePanelTopBelow`, issue #3037)
 	 */
 	static FBox2D PanelBoxFor(const FVector2D& Viewport, float ContentWidth,
-							  float ContentHeight);
+							  float ContentHeight, float TopPx = TopMarginPx);
 
 	//~ Layout, in pixels at an unscaled viewport. None of this can be seen by a
 	//~ test; every figure is a starting point and only play settles it.

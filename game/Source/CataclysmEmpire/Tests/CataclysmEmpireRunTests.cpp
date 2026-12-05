@@ -8927,6 +8927,116 @@ bool FCataclysmEarnedBossDepthTest::RunTest(const FString& Parameters)
 	return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmEarnedBossContributionsTest,
+	"Cataclysm.EarnedBoss.AnOrdinaryClearRecordsItsSenderAndSubTypeAndABonusOrQuestClearDoesNot",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * Issue #3037, slice S2. An ordinary dungeon defeated is a contribution to the boss's fight, recorded with the
+ * Cataclysm that sent it and its sub-type, as the model's `_finish_current` appends `(d.source, d.subtype)`. A Scout
+ * Parties bonus dungeon and a Quest dungeon add none, exactly as they add no floor. Prints "BOSS CONTRIBUTIONS".
+ */
+bool FCataclysmEarnedBossContributionsTest::RunTest(const FString& Parameters)
+{
+	using namespace CataclysmEarnedBossTest;
+
+	UCataclysmEmpireRun* Run = MakeTierRun(/* Seed */ 7, /* DifficultyTier */ 1);
+	Run->AdvanceDays(2);
+
+	const auto ClearOne = [Run](ECataclysmDungeonType Kind, ECataclysmType Sender, ECataclysmDungeonSubType SubType,
+								bool bBonus)
+	{
+		FCataclysmDungeon Dungeon;
+		Dungeon.DungeonId = Run->NextDungeonId++;
+		Dungeon.Type = Kind;
+		Dungeon.Cataclysm = Sender;
+		Dungeon.SubType = SubType;
+		Dungeon.bBonus = bBonus;
+		Dungeon.CityId = Run->Map->Cities[0].CityId;
+		Run->Dungeons.Add(Dungeon);
+		Run->ClearDungeon(Dungeon.DungeonId);
+	};
+
+	ClearOne(ECataclysmDungeonType::Basic, ECataclysmType::Demonic, ECataclysmDungeonSubType::Siege, false);
+	ClearOne(ECataclysmDungeonType::Basic, ECataclysmType::None, ECataclysmDungeonSubType::None, false);
+	ClearOne(ECataclysmDungeonType::Basic, ECataclysmType::Death, ECataclysmDungeonSubType::Horde, /* bBonus */ true);
+	ClearOne(ECataclysmDungeonType::Quest, ECataclysmType::None, ECataclysmDungeonSubType::Timed, false);
+
+	AddInfo(FString::Printf(TEXT("BOSS CONTRIBUTIONS: %d recorded, %d ordinary, %d bonus, %d quest objectives"),
+							Run->CataclysmContributions.Num(), Run->BasicDungeonsCleared, Run->BonusDungeonsCleared,
+							Run->QuestObjectives));
+
+	if (!TestEqual(TEXT("set-up: two ordinary dungeons were defeated"), Run->BasicDungeonsCleared, 2)
+		|| !TestEqual(TEXT("CONTROL: the bonus dungeon was counted as one"), Run->BonusDungeonsCleared, 1)
+		|| !TestEqual(TEXT("CONTROL: the quest dungeon was counted as an objective"), Run->QuestObjectives, 1))
+	{
+		return false;
+	}
+	if (!TestEqual(TEXT("one contribution for each ordinary dungeon and none for the bonus or the quest"),
+				   Run->CataclysmContributions.Num(), 2))
+	{
+		return false;
+	}
+	TestTrue(TEXT("the first names the Cataclysm that sent it"),
+			 Run->CataclysmContributions[0].Sender == ECataclysmType::Demonic);
+	TestTrue(TEXT("and its sub-type"), Run->CataclysmContributions[0].SubType == ECataclysmDungeonSubType::Siege);
+	TestTrue(TEXT("one nobody sent has no sender"), Run->CataclysmContributions[1].Sender == ECataclysmType::None);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmEarnedBossArenasTest,
+	"Cataclysm.EarnedBoss.ItOpensWithOneArenaPerActiveCataclysmTheNewestLast",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * Issue #3037, slice S2. The boss dungeon opens with one arena per active Cataclysm, in the run's order, the newest --
+ * the one that sends it -- last; the model's `arena_count` is `len(self.active_types)`. At tier 1 that is one arena, at
+ * tier 2 two. Its floors still follow today's rule: they are the depth it is worth, and since slice S3 the game walks
+ * one floor per arena and not its floors. Prints "BOSS ARENAS".
+ */
+bool FCataclysmEarnedBossArenasTest::RunTest(const FString& Parameters)
+{
+	using namespace CataclysmEarnedBossTest;
+
+	for (const int32 Tier : {1, 2})
+	{
+		UCataclysmEmpireRun* Run = MakeTierRun(/* Seed */ 7, Tier);
+		Run->AdvanceDays(2);
+		const TArray<ECataclysmType> Active = Run->ActiveCataclysms;
+		if (!TestEqual(FString::Printf(TEXT("set-up: tier %d faces %d Cataclysms"), Tier, Tier), Active.Num(), Tier))
+		{
+			return false;
+		}
+		for (const ECataclysmType Cataclysm : Active)
+		{
+			FinishOne(*Run, Cataclysm);
+		}
+
+		const FCataclysmDungeon* Boss = Run->FindCataclysmDungeon();
+		if (!TestNotNull(FString::Printf(TEXT("set-up: the boss opened at tier %d"), Tier), Boss))
+		{
+			return false;
+		}
+
+		FString Names;
+		for (const ECataclysmType Arena : Boss->Arenas)
+		{
+			Names += Names.IsEmpty() ? TEXT("") : TEXT(", ");
+			Names += UEnum::GetValueAsString(Arena);
+		}
+		AddInfo(FString::Printf(TEXT("BOSS ARENAS: tier %d, %d arenas (%s), sent by %s, %d floors"), Tier,
+								Boss->Arenas.Num(), *Names, *UEnum::GetValueAsString(Boss->Cataclysm), Boss->Floors));
+
+		TestTrue(FString::Printf(TEXT("tier %d: one arena per active Cataclysm, in the run's order"), Tier),
+				 Boss->Arenas == Active);
+		TestTrue(FString::Printf(TEXT("tier %d: the last arena is the Cataclysm that sent it"), Tier),
+				 Boss->Arenas.Num() > 0 && Boss->Arenas.Last() == Boss->Cataclysm);
+		TestEqual(FString::Printf(TEXT("tier %d: its floors, the depth it is worth and not what is walked, keep today's rule"), Tier), Boss->Floors,
+				  Run->CataclysmDungeonFloorsNow());
+	}
+	return true;
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmEarnedBossNoSiegeTest,
 	"Cataclysm.EarnedBoss.ACataclysmDungeonIsNeverASiege",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
@@ -9205,6 +9315,77 @@ bool FCataclysmBossClearedWinsBeginTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("the Cataclysm given"), static_cast<int32>(Run->LastRunWonCataclysm),
 			  static_cast<int32>(ECataclysmType::Death));
 	TestEqual(TEXT("and the points given"), Run->LastRunWonPassivePoints, 0);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmEmpireRunLosingTest,
+	"Cataclysm.EmpireRun.LosingTheRunDropsTheOwedDaysAndMarksItLost",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * The empire's half of a death in an arena of the Cataclysm boss dungeon, issue #3034: a tier 1 run at seed 9 opens its
+ * boss on day 2; the player walks into it and spends four days of floors, which the walk owes; `LoseTheRun` marks the
+ * run lost on day 6, the day the walk had reached, and drops the four days, so leaving runs none and the run's day stays
+ * at 2 (the coordinating session's ruling R6 of 2026-12-04, as a win drops them). The boss is not cleared and still
+ * stands. Then the run, begun again, is not lost and carries no lost-run line, and the line noted afterwards holds
+ * exactly the four figures given.
+ *
+ * CONTROL: before `LoseTheRun` the run is not lost and the walk owes the four days. Prints "RUN LOST".
+ */
+bool FCataclysmEmpireRunLosingTest::RunTest(const FString& Parameters)
+{
+	using namespace CataclysmBossClearedWinsTest;
+
+	UCataclysmEmpireRun* Run = MakeRunWithItsBossOpen(/* Seed */ 9);
+	const FCataclysmDungeon* Boss = Run->FindCataclysmDungeon();
+	if (!TestNotNull(TEXT("set-up: the tier 1 run opened its boss"), Boss)
+		|| !TestEqual(TEXT("set-up: on day 2"), Run->Day(), 2))
+	{
+		return false;
+	}
+	const int32 BossId = Boss->DungeonId;
+	Run->Clock->EnterDungeon(BossId);
+	Run->SpendFloorTime(4.0f);
+	const bool bLostBefore = Run->bLost;
+	const int32 OwedBefore = Run->DaysOwed();
+
+	Run->LoseTheRun();
+	const int32 OwedAfter = Run->DaysOwed();
+	const TArray<FCataclysmDayReport> Settled = Run->SettleDaysOwed();
+	const bool bLost = Run->bLost;
+	const int32 LostDay = Run->LostDay;
+	const int32 DayAfter = Run->Day();
+	const bool bBossStands = Run->FindCataclysmDungeon() != nullptr;
+
+	const CataclysmTestRun::FBuiltAsWritten BuiltAsWritten10; // Issue #2928: the Cataclysms this run faces are named.
+	Run->Begin(/* Seed */ 10, ECataclysmSurgeMode::Static, /* LethalityRung */ 0, /* DifficultyTier */ 2);
+	const bool bLostAfterBegin = Run->bLost;
+	const int32 LineFiguresAfterBegin =
+		Run->LastRunLostDay + Run->LastRunLostTier + Run->LastRunLostArena + Run->LastRunLostArenas + Run->LostDay;
+	Run->NoteLastRunLost(412, 3, 2, 3);
+
+	AddInfo(FString::Printf(
+		TEXT("RUN LOST: before, lost %s owing %d; after, lost %s on day %d owing %d, %d days run on leaving, the run's "
+			 "day %d, the boss %s; begun again lost %s, figures summing %d; noted day %d tier %d arena %d of %d"),
+		bLostBefore ? TEXT("YES") : TEXT("no"), OwedBefore, bLost ? TEXT("yes") : TEXT("NO"), LostDay, OwedAfter,
+		Settled.Num(), DayAfter, bBossStands ? TEXT("still stands") : TEXT("is GONE"),
+		bLostAfterBegin ? TEXT("YES") : TEXT("no"), LineFiguresAfterBegin, Run->LastRunLostDay, Run->LastRunLostTier,
+		Run->LastRunLostArena, Run->LastRunLostArenas));
+
+	TestFalse(TEXT("CONTROL: before it, the run is not lost"), bLostBefore);
+	TestEqual(TEXT("CONTROL: and the walk owes four days"), OwedBefore, 4);
+	TestTrue(TEXT("losing marks the run lost"), bLost);
+	TestEqual(TEXT("on day 6, the day the walk had reached"), LostDay, 6);
+	TestEqual(TEXT("the walk owes nothing once the run is lost"), OwedAfter, 0);
+	TestEqual(TEXT("so leaving runs none of its days"), Settled.Num(), 0);
+	TestEqual(TEXT("and the run's day stays where it was"), DayAfter, 2);
+	TestTrue(TEXT("the boss was not cleared and still stands"), bBossStands);
+	TestFalse(TEXT("a run begun again is not lost"), bLostAfterBegin);
+	TestEqual(TEXT("and carries no lost-run figures"), LineFiguresAfterBegin, 0);
+	TestEqual(TEXT("the line noted has the day given"), Run->LastRunLostDay, 412);
+	TestEqual(TEXT("the tier given"), Run->LastRunLostTier, 3);
+	TestEqual(TEXT("the arena given"), Run->LastRunLostArena, 2);
+	TestEqual(TEXT("and the arenas given"), Run->LastRunLostArenas, 3);
 	return true;
 }
 

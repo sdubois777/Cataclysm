@@ -5,7 +5,11 @@
 #include "AbilitySystemComponent.h"
 #include "AbilitySystem/CataclysmAbilitySystemComponent.h"
 #include "AbilitySystem/CataclysmClassResourceAttributeSet.h"
+#include "AbilitySystem/CataclysmMinion.h"
 #include "AbilitySystem/CataclysmMovement.h"
+#include "AbilitySystem/CataclysmNecromancerArmy.h"
+#include "AbilitySystem/CataclysmSkillTemplate.h"
+#include "AbilitySystem/CataclysmSkillTemplates.h"
 #include "AbilitySystem/CataclysmPotions.h"
 #include "Dungeon/CataclysmDungeonGameMode.h"
 #include "AbilitySystem/CataclysmTargeting.h"
@@ -100,6 +104,18 @@ namespace
 			// different monster. There is no such pair today and this says so if
 			// one is ever made.
 			const FName Archetype = Default->ArchetypeRow;
+
+			// NOT A CLASS THAT READS ITS PARENT'S ROW, which the parent answers for: the Psyker reads the Gatekeeper's
+			// (ruled 2026-12-04) and is put back by the dungeon that knows which Cataclysm's boss it is
+			// (`ACataclysmDungeonGameMode::ClassToRestore`), never by its row. Issue #3037, slice S4.
+			const UClass* Parent = Class->GetSuperClass();
+			if (Parent && Parent->IsChildOf(ACataclysmEnemyCharacter::StaticClass())
+				&& Parent != ACataclysmEnemyCharacter::StaticClass()
+				&& Parent->GetDefaultObject<ACataclysmEnemyCharacter>()->ArchetypeRow == Archetype)
+			{
+				continue;
+			}
+
 			if (const TSubclassOf<ACataclysmEnemyCharacter>* Already = Map.Find(Archetype))
 			{
 				UE_LOG(LogCataclysm, Warning,
@@ -225,7 +241,7 @@ bool FCataclysmSaveApply::MaximumsInto(AActor& Actor, float MaxHealth,
 }
 
 ACataclysmEnemyCharacter* FCataclysmSaveApply::CreatureInto(
-	UWorld& World, const FCataclysmSavedCreature& Saved)
+	UWorld& World, const FCataclysmSavedCreature& Saved, TSubclassOf<ACataclysmEnemyCharacter> ClassInstead)
 {
 	if (Saved.Health <= 0.0f)
 	{
@@ -240,7 +256,7 @@ ACataclysmEnemyCharacter* FCataclysmSaveApply::CreatureInto(
 	}
 
 	const TSubclassOf<ACataclysmEnemyCharacter> Class =
-		ClassForArchetype(Saved.ArchetypeRow);
+		ClassInstead ? ClassInstead : ClassForArchetype(Saved.ArchetypeRow);
 	if (!Class)
 	{
 		UE_LOG(LogCataclysm, Warning,
@@ -416,7 +432,7 @@ FCataclysmFloorRestored FCataclysmSaveApply::DungeonFloorInto(
 	// count. One spawned beside the list would let the stairs open with it standing.
 	for (const FCataclysmSavedCreature& Creature : Saved.Creatures)
 	{
-		if (ACataclysmEnemyCharacter* Back = CreatureInto(*World, Creature))
+		if (ACataclysmEnemyCharacter* Back = CreatureInto(*World, Creature, Dungeon.ClassToRestore(Creature)))
 		{
 			// OF THE CATACLYSM THAT SENT THE DUNGEON, as it was when it was saved: the record holds no damage type, and
 			// the dungeon bound again before this (`ResumeEmpireDungeon`) holds the saved sender. Its modifiers came
@@ -482,6 +498,200 @@ bool FCataclysmSaveApply::ThrallInto(ACataclysmEnemyCharacter& Creature, const F
 	float Mana = 0.0f;
 	VitalsInto(Creature, Saved.Health, Mana, Saved.EnergyShield);
 	return true;
+}
+
+namespace CataclysmSaveApplyMinion
+{
+	FGameplayTagContainer TagsNamed(const TArray<FName>& Names)
+	{
+		FGameplayTagContainer Tags;
+		for (const FName& Name : Names)
+		{
+			const FGameplayTag Tag = FGameplayTag::RequestGameplayTag(Name, /*ErrorIfNotFound=*/false);
+			if (Tag.IsValid())
+			{
+				Tags.AddTag(Tag);
+			}
+		}
+		return Tags;
+	}
+
+	TArray<FGameplayTag> TagListNamed(const TArray<FName>& Names)
+	{
+		TArray<FGameplayTag> Tags;
+		for (const FName& Name : Names)
+		{
+			const FGameplayTag Tag = FGameplayTag::RequestGameplayTag(Name, /*ErrorIfNotFound=*/false);
+			if (Tag.IsValid())
+			{
+				Tags.Add(Tag);
+			}
+		}
+		return Tags;
+	}
+
+	/** The player's held skill whose row is `Row`, its per-actor instance, or null. */
+	UCataclysmSkillTemplate* HeldSkillOfRow(const ACataclysmPlayerCharacter& Player, FName Row)
+	{
+		UAbilitySystemComponent* Abilities = UCataclysmTargeting::AbilitySystemOf(&Player);
+		if (!Abilities || Row.IsNone())
+		{
+			return nullptr;
+		}
+		for (const FGameplayAbilitySpec& Spec : Abilities->GetActivatableAbilities())
+		{
+			UCataclysmSkillTemplate* Skill = Cast<UCataclysmSkillTemplate>(Spec.GetPrimaryInstance());
+			if (Skill && Skill->SkillRow == Row)
+			{
+				return Skill;
+			}
+		}
+		return nullptr;
+	}
+}
+
+ACataclysmMinion* FCataclysmSaveApply::MinionInto(UWorld& World, const FCataclysmSavedMinion& Saved,
+												  ACataclysmPlayerCharacter& Player)
+{
+	using namespace CataclysmSaveApplyMinion;
+
+	// A TRAP THAT CASTS ITS SKILL'S OWN ROW HAS THAT ROW REBUILT FROM THE WEAPON-SKILLS TABLE by its saved name, so it
+	// comes back whether or not the skill is still held. A granted skill holds its row's figures unchanged
+	// (`UCataclysmWeaponSkills::StampOnto`), so the table's row is the one the placing used. Only a name the table no
+	// longer holds leaves it out, logged: a build that renamed or removed the row.
+	FCataclysmWeaponSkill OwnRow;
+	const bool bOwnRowFound = Saved.bSkillTrapCastsItsOwnRow
+		&& UCataclysmWeaponSkills::SkillOfRow(UCataclysmWeaponSkills::LoadGeneratedTable(), Saved.SkillTrapOwnRow, OwnRow);
+	if (Saved.bSkillTrapCastsItsOwnRow && !bOwnRowFound)
+	{
+		UE_LOG(LogCataclysm, Warning,
+			   TEXT("Cataclysm.LoadCharacter: a trap casting '%s' was not put back, because the weapon-skills table "
+					"holds no such row."),
+			   *Saved.SkillTrapOwnRow.ToString());
+		return nullptr;
+	}
+
+	// MADE AS A NEW ONE IS, so its summoner, owner and side are the player's. The life given here is replaced below.
+	ACataclysmMinion* Minion = ACataclysmMinion::Spawn(&Player, Saved.Location, /*Lifetime=*/1.0f,
+													   Saved.bBurnsWhatItHits, Saved.TypeName);
+	if (!Minion)
+	{
+		return nullptr;
+	}
+	const float Now = World.GetTimeSeconds();
+
+	Minion->SetActorRotation(Saved.Rotation);
+	Minion->SetActorScale3D(Saved.Scale);
+	Minion->TypeTags = TagsNamed(Saved.TypeTags);
+
+	// THE LIFE IT HAD LEFT, and nought for one that never expires: not lengthened again by the player's rows.
+	Minion->SetLifeSpan(FMath::Max(0.0f, Saved.LifeSecondsLeft));
+	Minion->GrantedLifetimeSeconds = Saved.GrantedLifetimeSeconds;
+	Minion->TimesLifetimeRenewed = Saved.TimesLifetimeRenewed;
+
+	Minion->SummoningSkillRow = Saved.SummoningSkillRow;
+	Minion->LevelFactorOnCreatures = Saved.LevelFactorOnCreatures;
+	Minion->OwnDamagePerHit = Saved.OwnDamagePerHit;
+
+	Minion->SkillGadgetSlot = Saved.SkillGadgetSlot;
+	if (Saved.SkillGadgetSlot != ECataclysmAbilitySlot::None)
+	{
+		Minion->SkillGadgetPlacedAtSeconds = Now - Saved.SkillGadgetSecondsStanding;
+	}
+
+	Minion->bSkillTrapUnreserved = Saved.bSkillTrapUnreserved;
+	Minion->bSkillTrapCastsItsOwnRow = Saved.bSkillTrapCastsItsOwnRow;
+	if (bOwnRowFound)
+	{
+		// AS `ACataclysmMinion::PlaceRowTrap` HOLDS IT: the blast a move or a volley leaves made as its skill makes
+		// it, the slot it was made for, and never a trap again.
+		Minion->SkillTrapOwnRow =
+			Saved.bSkillTrapOwnRowIsALeftTrap ? UCataclysmSkillTemplate::LeftTrapRowFrom(OwnRow) : OwnRow;
+		Minion->SkillTrapOwnRow.Slot = Saved.SkillTrapSlot;
+		Minion->SkillTrapOwnRow.Params.bPlacesTrap = false;
+		Minion->bSkillTrapOwnRowIsALeftTrap = Saved.bSkillTrapOwnRowIsALeftTrap;
+	}
+	Minion->SkillTrapSlot = Saved.SkillTrapSlot;
+	if (Saved.SkillTrapSlot != ECataclysmAbilitySlot::None)
+	{
+		if (Saved.bSkillTrapArmed)
+		{
+			// ARMED ALREADY, WITH NOTHING ANNOUNCED: `trap_armed` was raised when it armed, before the save.
+			Minion->bSkillTrapArmed = true;
+			Minion->SkillTrapArmsAtAgeSeconds = 0.0f;
+			Minion->ShowSkillTrapTint();
+		}
+		else
+		{
+			Minion->BeginSkillTrapArming(Saved.SkillTrapSecondsToArm);
+		}
+	}
+
+	Minion->BoltedAttacks.Reset();
+	for (int32 Index = 0; Index < Saved.BoltedAttackSlots.Num() && Index < Saved.BoltedAttackFigures.Num(); ++Index)
+	{
+		ACataclysmMinion::FBoltedAttack Attack;
+		Attack.Slot = Saved.BoltedAttackSlots[Index];
+		Attack.BlowFigure = Saved.BoltedAttackFigures[Index];
+		Minion->BoltedAttacks.Add(Attack);
+	}
+	Minion->GadgetsBoltedIn = FMath::Max(1, Saved.GadgetsBoltedIn);
+	Minion->EmpoweredFervour = Saved.EmpoweredFervour;
+	Minion->OverclockFervourDrained = Saved.OverclockFervourDrained;
+	Minion->bJuryRigged = Saved.bJuryRigged;
+
+	Minion->ExplosionRadiusCm = Saved.ExplosionRadiusCm;
+	Minion->TauntRadiusCm = Saved.TauntRadiusCm;
+	Minion->TauntEverySeconds = Saved.TauntEverySeconds;
+	Minion->bWidensSummonersSiphon = Saved.bWidensSummonersSiphon;
+
+	Minion->EffectTagsItsBlowsLay = TagListNamed(Saved.EffectTagsItsBlowsLay);
+	Minion->EffectSecondsItsBlowsLay = Saved.EffectSecondsItsBlowsLay;
+	Minion->EffectMagnitudeItsBlowsLay = Saved.EffectMagnitudeItsBlowsLay;
+	Minion->EffectDamageTypeItsBlowsLay = Saved.EffectDamageTypeItsBlowsLay;
+	Minion->DamageOverTimeTagsItsBlowsLay = TagListNamed(Saved.DamageOverTimeTagsItsBlowsLay);
+
+	if (Saved.SecondsSinceRisen >= 0.0f)
+	{
+		Minion->RisenAtSeconds = Now - Saved.SecondsSinceRisen;
+	}
+
+	// THE ARMY MARK BEFORE THE HEALTH, because a mark that keeps health live rewrites the maximum from its figures.
+	if (Saved.bHasArmyMark)
+	{
+		if (UCataclysmArmyMark* Mark = UCataclysmArmyMark::On(Minion))
+		{
+			Mark->bRaisedFromTheDead = Saved.bRaisedFromTheDead;
+			Mark->bHealthKeptLive = Saved.bHealthKeptLive;
+			Mark->TypeHealth = Saved.TypeHealth;
+			Mark->HealthFromRows = Saved.HealthFromRows;
+		}
+	}
+
+	// THE MAXIMUMS FIRST, then the health, as a thrall's: the vital set clamps health to its maximum.
+	MaximumsInto(*Minion, Saved.MaxHealth, Saved.MaxEnergyShield);
+	float Mana = 0.0f;
+	VitalsInto(*Minion, Saved.Health, Mana, Saved.EnergyShield);
+	Minion->SpawnedMaxHealth = Saved.SpawnedMaxHealth;
+
+	// THE RESERVE, WRITTEN STRAIGHT ON: `UCataclysmCommand::HoldReserve` would spend again under Bound Offering.
+	Minion->ReservedFervour = Saved.ReservedFervour;
+	Minion->ExtraReservedFervour = Saved.ExtraReservedFervour;
+
+	// AND BACK IN THE LIST OF THE SKILL THAT MADE IT, when the player holds that skill.
+	if (UCataclysmSkillTemplate* Maker = HeldSkillOfRow(Player, Saved.SummoningSkillRow))
+	{
+		if (UCataclysmSummonSkill* Summoner = Cast<UCataclysmSummonSkill>(Maker))
+		{
+			Minion->SummonedBy = Summoner;
+			Summoner->Minions.Add(Minion);
+		}
+		else if (UCataclysmDeployableSkill* Deployer = Cast<UCataclysmDeployableSkill>(Maker))
+		{
+			Deployer->Deployed.Add(Minion);
+		}
+	}
+	return Minion;
 }
 
 FCataclysmFloorRestored FCataclysmSaveApply::FloorInto(
@@ -669,6 +879,10 @@ bool FCataclysmSaveApply::RunInto(const UCataclysmRunSave& Record, UCataclysmEmp
 	// run still shows the win line it began with. `NoteLastRunWon` is the one writer of the four.
 	Run.NoteLastRunWon(Record.LastRunWonDay, Record.LastRunWonTier, Record.LastRunWonCataclysm,
 					   Record.LastRunWonPassivePoints);
+	// AND THE LOSS OF THE RUN BEFORE THIS ONE, issue #3034, so a restored run still shows the lost-run line it began
+	// with. `NoteLastRunLost` is the one writer of the four.
+	Run.NoteLastRunLost(Record.LastRunLostDay, Record.LastRunLostTier, Record.LastRunLostArena,
+						Record.LastRunLostArenas);
 	// THE LAST DEFEAT'S AWARD AND THE LAST CLEAR, since run record version 6 (issue #2733 slice 3, 2026-11-17), so the
 	// map a walk's end returns to shows the "+x" and the clear line: the return is a load. `NoteClear` is the one
 	// writer of the clear's three.
@@ -676,6 +890,31 @@ bool FCataclysmSaveApply::RunInto(const UCataclysmRunSave& Record, UCataclysmEmp
 	Run.NoteClear(Record.LastClearDay, Record.LastClearDungeonName, Record.LastClearWalkDays);
 	Run.LastDaysAway = Record.LastDaysAway;
 	Run.ActiveCataclysms = Record.ActiveCataclysms;
+
+	// THE BOSS DUNGEON'S CONTRIBUTIONS AND ARENAS, issue #3037 slice S2, AND THE CONVERSION OF A FILE WRITTEN BEFORE
+	// THEM. No version was raised for either, by the save rule of 2026-12-04, so a file without them is converted
+	// here, after `ActiveCataclysms` and `Dungeons` are in place, and the new shape reaches disk at the next ordinary
+	// save (`docs/Save_System_Design.md` rule 6: nothing is written back on a read). Both steps leave a record already
+	// in the new shape as it is.
+	//
+	// (a) ONE CONTRIBUTION FOR EVERY ORDINARY DUNGEON DEFEATED THAT THE FILE DOES NOT NAME, with no sender and no
+	// sub-type: an older file counted them in `BasicDungeonsCleared` and recorded nothing else, so the fight spreads
+	// them evenly over every arena (`Simulation.arena_contributions`).
+	Run.CataclysmContributions = Record.CataclysmContributions;
+	while (Run.CataclysmContributions.Num() < Run.BasicDungeonsCleared)
+	{
+		Run.CataclysmContributions.Add(FCataclysmContribution());
+	}
+
+	// (b) A BOSS DUNGEON WITH NO ARENAS IS GIVEN ONE PER ACTIVE CATACLYSM, in order, as it would have opened with.
+	// Its floors, walk and timer are left as they are; since slice S3 the game walks it as these arenas.
+	for (FCataclysmDungeon& Standing : Run.Dungeons)
+	{
+		if (Standing.Type == ECataclysmDungeonType::Cataclysm && Standing.Arenas.Num() == 0)
+		{
+			Standing.Arenas = Run.ActiveCataclysms;
+		}
+	}
 
 	OutWhy.Reset();
 	return true;

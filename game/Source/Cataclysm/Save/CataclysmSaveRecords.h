@@ -1043,6 +1043,196 @@ struct CATACLYSM_API FCataclysmSavedFloorRuleState
  * cannot be mistaken for the first one, and a record whose floor is zero should
  * have no creatures in it.
  */
+/**
+ * ONE MINION, GADGET OR TRAP A PLAYER COMMANDS, as it stood at the save. Ruled by the owner on 2026-12-04, choosing
+ * "Keep them (Recommended)": "On a load in a dungeon, gadgets and summoned minions come back where they stood, with
+ * their health and the Fervour they hold, as thralls already do. Quitting then costs you nothing." Written by
+ * `FCataclysmSaveGather::MinionFrom` and put back by `FCataclysmSaveApply::MinionInto`, after the character, as a thrall
+ * is re-linked.
+ *
+ * NO OWNER IS STORED. Every way a minion is made names a player as its summoner, so the load names the loading player.
+ *
+ * WHAT IS NOT HERE, ON PURPOSE: the moment each interval clock last fired (a volley, a cast, a copy, a taunt beat).
+ * They restart at the load, as every creature "resumes from a still moment" (`docs/Save_System_Design.md`). And the
+ * kinds a later change brings back (`FCataclysmSaveGather::IsAMinionTheSaveKeeps` names them).
+ *
+ * A NEW STRUCT ON THE FLOOR RECORD, NOT A VERSION BUMP: a file without `FCataclysmSavedFloor::Minions` reads back an
+ * empty list, which is what every older file held.
+ */
+USTRUCT(BlueprintType)
+struct CATACLYSM_API FCataclysmSavedMinion
+{
+	GENERATED_BODY()
+
+	/** Which row of `game/Data/MinionTypes.csv` it was made from, as `ACataclysmMinion::TypeName` holds it. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, SaveGame, Category = "Cataclysm|Save")
+	FString TypeName;
+
+	/** Its type tags by name, as it held them (a permanent minion adds `Minion.Permanent`). Names, because a tag container's own fields are not marked for saving. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, SaveGame, Category = "Cataclysm|Save")
+	TArray<FName> TypeTags;
+
+	/** Its place in the order minions were made: the load makes them oldest first, so the oldest is still the oldest. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, SaveGame, Category = "Cataclysm|Save")
+	int64 SpawnOrder = 0;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, SaveGame, Category = "Cataclysm|Save")
+	FVector Location = FVector::ZeroVector;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, SaveGame, Category = "Cataclysm|Save")
+	FRotator Rotation = FRotator::ZeroRotator;
+
+	/** Its size: a husk and a raised giant are drawn larger. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, SaveGame, Category = "Cataclysm|Save")
+	FVector Scale = FVector::OneVector;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, SaveGame, Category = "Cataclysm|Save")
+	float Health = 0.0f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, SaveGame, Category = "Cataclysm|Save")
+	float MaxHealth = 0.0f;
+
+	/** The share of its summoner's shield Shared Blood gave it, and its full figure. Nought for most. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, SaveGame, Category = "Cataclysm|Save")
+	float EnergyShield = 0.0f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, SaveGame, Category = "Cataclysm|Save")
+	float MaxEnergyShield = 0.0f;
+
+	/** Whether what it hits is set alight, as its maker said at the spawn. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, SaveGame, Category = "Cataclysm|Save")
+	bool bBurnsWhatItHits = false;
+
+	/** What one of its own blows deals before its summoner's rows, which some makers scale after the spawn. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, SaveGame, Category = "Cataclysm|Save")
+	float OwnDamagePerHit = 0.0f;
+
+	/** The Fervour it holds back, and what passive nodes add on top (`ACataclysmCharacterBase::ExtraReservedFervour`). */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, SaveGame, Category = "Cataclysm|Save")
+	float ReservedFervour = 0.0f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, SaveGame, Category = "Cataclysm|Save")
+	float ExtraReservedFervour = 0.0f;
+
+	/** Seconds of life it had left; nought for one that never expires (the engine's life span of nought). */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, SaveGame, Category = "Cataclysm|Save")
+	float LifeSecondsLeft = 0.0f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, SaveGame, Category = "Cataclysm|Save")
+	float GrantedLifetimeSeconds = 0.0f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, SaveGame, Category = "Cataclysm|Save")
+	int32 TimesLifetimeRenewed = 0;
+
+	/** The skill that made it, by its row, and that skill's level factor at the making. None and 1 for one no skill made. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, SaveGame, Category = "Cataclysm|Save")
+	FName SummoningSkillRow;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, SaveGame, Category = "Cataclysm|Save")
+	float LevelFactorOnCreatures = 1.0f;
+
+	/** A converted slot's gadget: the slot whose skill it casts. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, SaveGame, Category = "Cataclysm|Save")
+	ECataclysmAbilitySlot SkillGadgetSlot = ECataclysmAbilitySlot::None;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, SaveGame, Category = "Cataclysm|Save")
+	float SkillGadgetSecondsStanding = 0.0f;
+
+	/** A skill trap: its slot, whether it is armed, and the seconds it had left to arm. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, SaveGame, Category = "Cataclysm|Save")
+	ECataclysmAbilitySlot SkillTrapSlot = ECataclysmAbilitySlot::None;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, SaveGame, Category = "Cataclysm|Save")
+	bool bSkillTrapArmed = false;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, SaveGame, Category = "Cataclysm|Save")
+	float SkillTrapSecondsToArm = 0.0f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, SaveGame, Category = "Cataclysm|Save")
+	bool bSkillTrapUnreserved = false;
+
+	/** A trap that casts its skill's own row: the row, and whether it is the blast a move or a volley leaves (`UCataclysmSkillTemplate::RowForALeftTrap`). */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, SaveGame, Category = "Cataclysm|Save")
+	bool bSkillTrapCastsItsOwnRow = false;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, SaveGame, Category = "Cataclysm|Save")
+	FName SkillTrapOwnRow;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, SaveGame, Category = "Cataclysm|Save")
+	bool bSkillTrapOwnRowIsALeftTrap = false;
+
+	/** Gadgets bolted onto it: each held attack's slot and figure, and how many gadgets it is. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, SaveGame, Category = "Cataclysm|Save")
+	TArray<ECataclysmAbilitySlot> BoltedAttackSlots;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, SaveGame, Category = "Cataclysm|Save")
+	TArray<float> BoltedAttackFigures;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, SaveGame, Category = "Cataclysm|Save")
+	int32 GadgetsBoltedIn = 1;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, SaveGame, Category = "Cataclysm|Save")
+	float EmpoweredFervour = 0.0f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, SaveGame, Category = "Cataclysm|Save")
+	float OverclockFervourDrained = 0.0f;
+
+	/** Whether it has already been spared a lethal blow once, so a load does not give it a second. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, SaveGame, Category = "Cataclysm|Save")
+	bool bJuryRigged = false;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, SaveGame, Category = "Cataclysm|Save")
+	float SpawnedMaxHealth = 0.0f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, SaveGame, Category = "Cataclysm|Save")
+	float ExplosionRadiusCm = 0.0f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, SaveGame, Category = "Cataclysm|Save")
+	float TauntRadiusCm = 0.0f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, SaveGame, Category = "Cataclysm|Save")
+	float TauntEverySeconds = 0.0f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, SaveGame, Category = "Cataclysm|Save")
+	bool bWidensSummonersSiphon = false;
+
+	/** What its blows lay, as the skill that made it taught it (`UCataclysmSkillTemplate::TeachTheRowsEffectsTo`). */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, SaveGame, Category = "Cataclysm|Save")
+	TArray<FName> EffectTagsItsBlowsLay;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, SaveGame, Category = "Cataclysm|Save")
+	TArray<float> EffectSecondsItsBlowsLay;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, SaveGame, Category = "Cataclysm|Save")
+	float EffectMagnitudeItsBlowsLay = 0.0f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, SaveGame, Category = "Cataclysm|Save")
+	FName EffectDamageTypeItsBlowsLay = NAME_None;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, SaveGame, Category = "Cataclysm|Save")
+	TArray<FName> DamageOverTimeTagsItsBlowsLay;
+
+	/** Seconds since it rose from a dying creature, or a negative number if it never did. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, SaveGame, Category = "Cataclysm|Save")
+	float SecondsSinceRisen = -1.0f;
+
+	/** The Necromancer's army mark (`UCataclysmArmyMark`), when it carries one: whether it rose from the dead, and the figures its live health is kept from. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, SaveGame, Category = "Cataclysm|Save")
+	bool bHasArmyMark = false;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, SaveGame, Category = "Cataclysm|Save")
+	bool bRaisedFromTheDead = false;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, SaveGame, Category = "Cataclysm|Save")
+	bool bHealthKeptLive = false;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, SaveGame, Category = "Cataclysm|Save")
+	float TypeHealth = 0.0f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, SaveGame, Category = "Cataclysm|Save")
+	float HealthFromRows = 0.0f;
+};
+
 USTRUCT(BlueprintType)
 struct CATACLYSM_API FCataclysmSavedFloor
 {
@@ -1099,6 +1289,10 @@ struct CATACLYSM_API FCataclysmSavedFloor
 
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, SaveGame, Category = "Cataclysm|Save")
 	TArray<FCataclysmSavedCharacterPlacement> Characters;
+
+	/** The minions, gadgets and traps the player commanded (`FCataclysmSavedMinion`). Empty in an older file. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, SaveGame, Category = "Cataclysm|Save")
+	TArray<FCataclysmSavedMinion> Minions;
 
 	/** Whether anybody is on a floor at all. */
 	bool IsOccupied() const { return Floor > 0; }
@@ -2428,6 +2622,18 @@ public:
 	int32 CataclysmDungeonBaseFloors = 0;
 
 	/**
+	 * `UCataclysmEmpireRun::CataclysmContributions`: every ordinary dungeon defeated this run, with its sender and
+	 * sub-type. Issue #3037, slice S2.
+	 *
+	 * NO VERSION WAS RAISED FOR IT, by the save rule of 2026-12-04 (`docs/Save_System_Design.md`, "What a version
+	 * bump means in practice"): a file without it is converted on load, in `FCataclysmSaveApply::RunInto`, into one
+	 * contribution with no sender and no sub-type for each of its `BasicDungeonsCleared`, which the fight spreads
+	 * evenly over every arena. `Cataclysm.EarnedBossSave.AnOldShapeBossAndNoContributionsLoadAsTheNewShape` holds it.
+	 */
+	UPROPERTY(SaveGame, BlueprintReadWrite, Category = "Cataclysm|Save")
+	TArray<FCataclysmContribution> CataclysmContributions;
+
+	/**
 	 * The run before this one, when it was won: the day it was won, the tier it was played at, the Cataclysm whose boss
 	 * the win was paid for, and the passive points that paid. `UCataclysmEmpireRun::LastRunWonDay` and the three beside
 	 * it; issue #1324 slice 6e, 2026-11-03. A SCHEMA VERSION, 5: the upgrade step to version 5 (removed 2026-11-27) wrote "not won" -- 0, 0, `None` and
@@ -2447,6 +2653,28 @@ public:
 
 	UPROPERTY(SaveGame, BlueprintReadWrite, Category = "Cataclysm|Save")
 	int32 LastRunWonPassivePoints = 0;
+
+	/**
+	 * The run before this one, when it was lost: the day, the tier, the arena died in and how many arenas there were.
+	 * `UCataclysmEmpireRun::LastRunLostDay` and the three beside it; issue #3034, the coordinating session's ruling R1
+	 * of 2026-12-04. A lost run is replaced by the next one at once, in the same slot, as a won one is, and the next one
+	 * shows the lost-run line on its map.
+	 *
+	 * NO SCHEMA VERSION RAISED, by the same ruling. Since issue #2928 a save of an older version is refused, so raising
+	 * it would lose the owner's run. A file written before these existed has none of the four, and each keeps its default,
+	 * 0, which is "the run before was not lost": true of every such run, since no run could be lost before.
+	 */
+	UPROPERTY(SaveGame, BlueprintReadWrite, Category = "Cataclysm|Save")
+	int32 LastRunLostDay = 0;
+
+	UPROPERTY(SaveGame, BlueprintReadWrite, Category = "Cataclysm|Save")
+	int32 LastRunLostTier = 0;
+
+	UPROPERTY(SaveGame, BlueprintReadWrite, Category = "Cataclysm|Save")
+	int32 LastRunLostArena = 0;
+
+	UPROPERTY(SaveGame, BlueprintReadWrite, Category = "Cataclysm|Save")
+	int32 LastRunLostArenas = 0;
 
 	/**
 	 * What the last defeat in this run awarded in empire upgrade points: `UCataclysmEmpireRun::LastEmpirePointsAwarded`,

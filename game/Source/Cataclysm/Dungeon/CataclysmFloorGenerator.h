@@ -351,6 +351,40 @@ public:
 	static constexpr int32 BossRoomTries = 16;
 
 	// ----------------------------------------------------------------------
+	// The Cataclysm boss room. Issue #3037. Approved by the coordinating session, 2026-12-04.
+	// ----------------------------------------------------------------------
+
+	/**
+	 * How far from the centre cell, in cells, a Cataclysm boss room's walkable cells reach: every cell whose centre
+	 * is within 5 cells, 20 m, of the centre cell's. Issue #3037.
+	 *
+	 * SIZED TO THE PSYKER'S FIGHT (`docs/Proposal_Psyker_Boss_Fight.md`), the first Cataclysm boss built on it. Its
+	 * soul anchors stand 12 m from it and its conduits 12 m, its Mirror Split bodies on a circle of 13 m (15 m with
+	 * four bodies) and its Dive covers 14 m; that proposal assumed "the smallest boss room, 40 m across". The round
+	 * wall stands 2 m beyond the furthest cell centre, at `ACataclysmDungeonFloor::RoundRoomWallRadiusCm`.
+	 */
+	static constexpr int32 CataclysmBossRoomRadiusCells = 5;
+
+	/**
+	 * The room's grid side, in cells: the walkable disc and one ring of solid cells around it, so the plan's edge is
+	 * rock as every other layout's is. The centre cell is `(CataclysmBossRoomSide / 2, CataclysmBossRoomSide / 2)`.
+	 */
+	static constexpr int32 CataclysmBossRoomSide = 2 * CataclysmBossRoomRadiusCells + 3;
+
+	/**
+	 * How far the four pillars stand from the centre cell, in cells, on the two axes: 8 m. The coordinating
+	 * session's judgement, 2026-12-04, recorded as this session's: a pillar one cell wide at 8 m has its inner face at
+	 * 6 m, inside Psychic Collapse's 6.5 m cap, so the pillars are cover within the fight and not only at its edge.
+	 */
+	static constexpr int32 CataclysmBossRoomPillarCells = 2;
+
+	/**
+	 * The Cataclysm boss room. Draws nothing at random: the room is the same on every seed, and the seed is kept on
+	 * the plan only so the plan says which floor it is. Public so a test can ask for it without a request.
+	 */
+	static FCataclysmFloorPlan CataclysmBossRoomPlan(int32 Seed);
+
+	// ----------------------------------------------------------------------
 
 	/**
 	 * The seed for one floor of one dungeon.

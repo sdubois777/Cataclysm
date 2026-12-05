@@ -815,8 +815,9 @@ public:
 	 * row gives the words a meaning. Raised in `ClearDungeon` beside `DungeonsCleared`; set to 0 by `NoteDeath`, which
 	 * every death the run hears of goes through, and by `BeginForCharacter`.
 	 *
-	 * A DEATH IN THE CATACLYSM BOSS DUNGEON DOES NOT END IT (E3): the run does not note that death, by the ruling that
-	 * left that dungeon's deaths to issue #43, and clearing the boss begins the next run, which starts it again.
+	 * A DEATH IN THE CATACLYSM BOSS DUNGEON DOES NOT SET IT TO 0 HERE (E3): the run does not note that death. Since issue
+	 * #3034 such a death loses the run (`LoseTheRun`), and the next run begins at once and starts it again, as clearing
+	 * the boss does.
 	 *
 	 * SAVED, RUN RECORD VERSION 11, because no other count can say it: the run keeps its last death, not a history.
 	 */
@@ -1665,6 +1666,30 @@ public:
 	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Empire")
 	int32 CataclysmDungeonBaseFloors = 0;
 
+	/**
+	 * Every ordinary dungeon defeated this run, with its sender and sub-type, in the order defeated: one entry each time
+	 * `BasicDungeonsCleared` rises, before the boss opens and after. Issue #3037, slice S2; the model's
+	 * `Simulation.contributions`.
+	 *
+	 * ON THE RUN AND NOT ON THE BOSS DUNGEON, because most of them are earned before it exists. A Scout Parties bonus
+	 * dungeon, a Quest dungeon and a Fallen City add none, exactly as they add no floor.
+	 */
+	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Empire")
+	TArray<FCataclysmContribution> CataclysmContributions;
+
+	/**
+	 * What the arena of `Arena` holds out of `Contributions`, in a boss dungeon whose arenas are `Arenas`. Issue #3037,
+	 * slice S4. A PORT OF `Simulation.arena_contributions` in `sim/cataclysm_sim/engine.py`, by sub-type:
+	 * - a contribution whose sender has an arena joins that arena whole;
+	 * - one with no sender, or whose sender has no arena, is spread evenly over every arena, a share of one over the
+	 *   arena count to each (the coordinating session's judgement of 2026-12-04);
+	 * - with no arenas at all, a boss dungeon built by hand, there is one arena and it holds everything, as the model's
+	 *   `order = list(self.active_types) or [""]` does.
+	 * An `Arena` that is not one of `Arenas` holds only the shares.
+	 */
+	static FCataclysmArenaContributions ContributionsToTheArenaOf(
+		ECataclysmType Arena, const TArray<ECataclysmType>& Arenas, const TArray<FCataclysmContribution>& Contributions);
+
 	// ----------------------------------------------------------------------
 	// Winning the run -- issue #1324 slice 6e
 	// ----------------------------------------------------------------------
@@ -1729,6 +1754,66 @@ public:
 	 * any of them out again. Issue #1324 slice 6e.
 	 */
 	void NoteLastRunWon(int32 Day, int32 Tier, ECataclysmType Cataclysm, int32 PassivePoints);
+
+	/**
+	 * Whether the run was lost: the player died in an arena of the Cataclysm boss dungeon. Set only by `LoseTheRun`.
+	 * Issue #3034, slice S5 of `docs/Proposal_Cataclysm_Boss_Room.md`.
+	 *
+	 * NOT SAVED, as `bWon` is not, for its reason: in play the lost run is replaced by the next one before anything is
+	 * written (`UCataclysmGameInstance::BeginTheRunAfterALoss`), so no record of a lost run is ever written. `Begin`
+	 * clears it.
+	 */
+	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Empire")
+	bool bLost = false;
+
+	/** The day the run was lost, counted as `WonDay` is: the run's day and the days the walk owed. 0 until lost. */
+	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Empire")
+	int32 LostDay = 0;
+
+	/**
+	 * Ends the run as lost, the empire's half of a death in an arena of the Cataclysm boss dungeon: marks it lost on the
+	 * day the walk had reached, and DROPS THE WALK'S OWED DAYS, as a win does, so `SettleDaysOwed` (which leaving the
+	 * dungeon runs next) finds none. The empire is discarded and the next run begins at once, so a day run here would
+	 * only let surges and resolves act on an empire nobody will play. Issue #3034, the coordinating session's ruling R6
+	 * of 2026-12-04.
+	 *
+	 * WHAT A LOSS DOES TO THE CHARACTER IS NOT THIS MODULE'S, as a win's is not: `UCataclysmGameInstance::
+	 * BeginTheRunAfterALoss` begins the next run at the same tier.
+	 */
+	void LoseTheRun();
+
+	/**
+	 * The run before this one, when it was lost: the day it was lost, the tier it was played at, the arena the player
+	 * died in, and how many arenas its Cataclysm dungeon had. All four are 0 when the run before this one was not lost,
+	 * or there was none: `Begin` clears them and only `NoteLastRunLost` sets them.
+	 *
+	 * WHY THE NEW RUN CARRIES THEM: the coordinating session's ruling R1 of 2026-12-04 on issue #3034, the next run's
+	 * map says the last run was lost, and the lost run is gone by then. `UCataclysmEmpireMapLayout::LastRunLostLine`
+	 * turns them into that line.
+	 *
+	 * SAVED, all four, in the run record WITH NO VERSION RAISED (the same ruling): a field missing from an older file
+	 * keeps its default, 0, which is "the run before was not lost".
+	 */
+	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Empire")
+	int32 LastRunLostDay = 0;
+
+	/** The tier the lost run was played at, 1 to 8, which is also this run's; 0 when the run before was not lost. */
+	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Empire")
+	int32 LastRunLostTier = 0;
+
+	/** The arena the player died in, 1 for the first; 0 when the run before was not lost. */
+	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Empire")
+	int32 LastRunLostArena = 0;
+
+	/** How many arenas the lost run's Cataclysm dungeon had; 0 when the run before was not lost. */
+	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Empire")
+	int32 LastRunLostArenas = 0;
+
+	/**
+	 * Keeps the four figures above, all at once, replacing whatever they held. `UCataclysmGameInstance::
+	 * BeginTheRunAfterALoss` is the caller, on the run it has just begun. Issue #3034.
+	 */
+	void NoteLastRunLost(int32 Day, int32 Tier, int32 Arena, int32 Arenas);
 
 	/**
 	 * How deep the Cataclysm boss dungeon is: its rolled floors plus one for

@@ -143,6 +143,18 @@ struct FCataclysmEnemyAbility
 	float MarkerRadiusCm = 0.0f;
 
 	/**
+	 * A Strike that sweeps a cone rather than a full circle: the cone's whole angle in degrees, drawn by
+	 * `ACataclysmTelegraphMarker::ShowCone` from the creature's feet toward where the wind-up was aimed. Zero, the
+	 * default, draws the circle every Strike drew before. Issue #3037, slice S4: the Psyker's Mind Lash, 120 degrees.
+	 * The Gatekeeper's Dread Cleave is a 120 degree cone still drawn as a circle; moving it is queued separately.
+	 *
+	 * NOT A SECOND COPY OF THE ABILITY'S ANGLE, for `MarkerRadiusCm`'s reason: fill it from the constant the strike
+	 * itself sweeps.
+	 */
+	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|AI")
+	float ConeAngleDegrees = 0.0f;
+
+	/**
 	 * Which phase of the fight this becomes available in. 1 from the start.
 	 *
 	 * **A PHASE SELECTS WHICH ABILITIES ARE IN THE ROTATION AND CHANGES NO
@@ -366,6 +378,31 @@ public:
 	 * ability, whose default phase is also 1, is available to it.
 	 */
 	virtual int32 CurrentPhase() const { return 1; }
+
+	/**
+	 * Whether this character is changing phase: the design's "channel" of about 2 seconds at each phase threshold
+	 * ("A transition is brief and partial, never a stop", the Gatekeeper's section of `docs/Cataclysm_GDD_v2.md`).
+	 * While it is, the controller starts no new ability and no basic attack and the character stands; a wind-up already
+	 * begun still lands. False here; `ACataclysmEnemyCharacter` answers for a creature with phases. HERE RATHER THAN ON
+	 * THE ENEMY, so the controller can ask any character it drives without a cast, as it asks `CurrentPhase`.
+	 */
+	virtual bool IsChangingPhase() const { return false; }
+
+	/**
+	 * The share of a blow this character's own fight mechanics let through, between 0 and 1: one "less" multiplier,
+	 * read once by `UCataclysmDamageCalculation::Resolve` at step 6a5. One here. A creature changing phase answers 0.1
+	 * (90% less); the Psyker multiplies in its Soul Anchors. Never 0: no boss is ever wholly immune.
+	 */
+	virtual float DamageTakenShareFromItsOwnMechanics() const { return 1.0f; }
+
+	/**
+	 * The health this character's own fight mechanics hold it at or above, or nought for none. Issue #3037, slice S4,
+	 * pull request P2, for the Psyker: "While it is in the air its health cannot fall below 31%; damage past that is
+	 * lost" (`docs/Proposal_Psyker_Boss_Fight.md`). Read by `UCataclysmVitalAttributeSet` on every blow and tick, which
+	 * takes no more than would leave it there. A direct write to health is not held, so a load writes back what was
+	 * saved. It never raises health: a character already below it loses nothing more to a blow.
+	 */
+	virtual float HealthItCannotFallBelow() const { return 0.0f; }
 
 	/**
 	 * Its health just changed. Inert here.

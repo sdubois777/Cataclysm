@@ -514,8 +514,13 @@ void ACataclysmGatekeeperCharacter::UseEnemyAbility(
 		// THE CAP COUNTS WHAT IS ALIVE, not what was ever summoned. Dead Imps
 		// are forgotten first, which is what lets killing them buy the player
 		// the ten seconds until the next cast.
+		//
+		// AND A CATACLYSM BOSS'S HORDE CONTRIBUTIONS RAISE THE CALL AND THE CAP TOGETHER, issue #3037 slice S4. See
+		// `ContributedCreaturesPerCall`.
+		const int32 Contributed = FMath::Max(0, ContributedCreaturesPerCall);
+		const int32 Cap = CallTheDamnedMaxAlive + Contributed;
 		const int32 Alive = ImpsStillAlive();
-		const int32 Room = CallTheDamnedMaxAlive - Alive;
+		const int32 Room = Cap - Alive;
 		if (Room <= 0)
 		{
 			// FULL. The cooldown is still stamped by the controller, which is
@@ -524,11 +529,11 @@ void ACataclysmGatekeeperCharacter::UseEnemyAbility(
 			UE_LOG(LogCataclysm, Verbose,
 				TEXT("%s called the damned with %d already up, at a cap of %d, "
 					 "so none arrived."),
-				*GetNameSafe(this), Alive, CallTheDamnedMaxAlive);
+				*GetNameSafe(this), Alive, Cap);
 			return;
 		}
 
-		const int32 Arriving = FMath::Min(CallTheDamnedCount, Room);
+		const int32 Arriving = FMath::Min(CallTheDamnedCount + Contributed, Room);
 
 		FActorSpawnParameters SpawnParams;
 		SpawnParams.SpawnCollisionHandlingOverride =
@@ -606,7 +611,7 @@ void ACataclysmGatekeeperCharacter::UseEnemyAbility(
 		UE_LOG(LogCataclysm, Verbose,
 			TEXT("%s called %d of the damned; %d are now up, at a cap of %d."),
 			*GetNameSafe(this), Arriving, ImpsStillAlive(),
-			CallTheDamnedMaxAlive);
+			Cap);
 		return;
 	}
 }
@@ -799,6 +804,18 @@ float ACataclysmGatekeeperCharacter::PlayOneShotAtRate(UAnimSequence* Animation,
 	CurrentLoopingAnimation = nullptr;
 
 	return Seconds;
+}
+
+void ACataclysmGatekeeperCharacter::PlayPhaseChangeClip(float Seconds)
+{
+	// NOT OVER A WIND-UP IT HAS BEGUN: that attack still lands (see `ACataclysmEnemyController::Think`), and its clip
+	// is what shows the player when.
+	const ACataclysmEnemyController* Brain = Cast<ACataclysmEnemyController>(GetController());
+	if (PendingWindUpAbility != INDEX_NONE || (Brain && Brain->WindingUpAbility != INDEX_NONE))
+	{
+		return;
+	}
+	PlayOneShot(SoulfallAnimation.Get(), Seconds);
 }
 
 bool ACataclysmGatekeeperCharacter::IsPlayingAOneShot() const

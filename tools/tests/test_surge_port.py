@@ -2435,6 +2435,40 @@ class TestTheEarnedBossDungeon:
         assert "DeepenCataclysmDungeon();" in branch, (
             "an ordinary clear no longer deepens an open boss in the game")
 
+    def test_both_record_a_contribution_with_its_sender_and_sub_type_on_an_ordinary_clear(self):
+        """ISSUE #3037, SLICE S2. Each ordinary dungeon defeated is a contribution to the boss's fight, recorded with
+        the Cataclysm that sent it and its sub-type, in the branch that counts it in both halves. The floor rule above stands
+        beside it: the depth still grows by one floor for each, and is what the boss dungeon is worth. Since slice S3
+        the game walks one floor per arena and not that depth, as the model fights the arenas; the empire's walk days
+        are still worked out from the arena count in the model and from the floors in the game, and the owner ruled on
+        2026-12-04 that the day count does not matter."""
+        from cataclysm_sim.engine import Simulation
+
+        model = self.model_code(Simulation._finish_current)
+        ordinary = model.split("if d.dtype is DungeonType.BASIC:", 1)[1]
+        ordinary = ordinary.split("city = ", 1)[0]
+        assert "self.contributions.append((d.source, d.subtype))" in ordinary, (
+            "an ordinary clear no longer records its sender and sub-type in the model")
+
+        game = TestWhatClearingADungeonCounts.cleared_in_the_game()
+        branch = game.split("if (Kind == ECataclysmDungeonType::Basic)", 1)[1]
+        branch = branch.split("if (Kind == ECataclysmDungeonType::Quest)", 1)[0]
+        for line in ("Contribution.Sender = Sender;", "Contribution.SubType = SubType;",
+                     "CataclysmContributions.Add(Contribution);"):
+            assert line in branch, f"an ordinary clear no longer records `{line}` in the game"
+
+    def test_both_give_the_boss_one_arena_per_active_cataclysm(self):
+        """ISSUE #3037, SLICE S2. One arena per active Cataclysm, in the run's order, the newest last: the model counts
+        them from `active_types`, and the game stamps the run's `ActiveCataclysms` on the boss when it opens."""
+        from cataclysm_sim.engine import Simulation
+
+        assert "len(self.active_types)" in self.model_code(Simulation.arena_count)
+
+        opener = body_of(read(self.RUN_SOURCE),
+                         "void UCataclysmEmpireRun::OpenCataclysmDungeonIfEarned()")
+        assert "Dungeon.Arenas = ActiveCataclysms;" in opener, (
+            "the game no longer gives the boss one arena per active Cataclysm when it opens")
+
     def test_both_work_the_depth_out_from_the_count(self, surge_header, model):
         from cataclysm_sim.engine import Simulation
 

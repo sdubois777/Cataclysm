@@ -139,6 +139,45 @@ def death_chance(player_power: float, tier: int, dtype: str, subtype: str,
     return 1.0 - survive
 
 
+def arena_risk(player_power: float, tier: int, rarity: str, contributions: float,
+               risk: float, per_floor_risk: float, reference_floors: int,
+               growth: float, rate: float = 0.25, cap: float = 0.50) -> float:
+    """One boss arena's death chance, issue #3037.
+
+    min(0.95, per_floor_risk x risk x (D - 1)), where D is the Overwhelm damage
+    multiplier against the arena's boss times `growth` ** its contributions.
+    The boss is scored as the last floor of a `reference_floors`-deep Cataclysm
+    dungeon, at no sub-type and no modifiers, as the 2026-12-04 measurement in
+    `sim/analyse_boss_room.py` scored it. `player_power` is the player's power
+    against the fight, the content relief already added, as `death_chance`
+    takes it."""
+    boss = scoring.enemy_scores(tier, "Cataclysm", "None", reference_floors,
+                                reference_floors, 0.0)[rarity]
+    ow = overwhelm(player_power, boss, scoring.tier_width(tier), rate, cap)
+    danger = damage_multiplier(ow) * growth ** contributions
+    return min(0.95, max(0.0, per_floor_risk * risk * (danger - 1.0)))
+
+
+def arena_death_chance(player_power: float, tier: int,
+                       contributions_by_arena: list[float], final_risk: float,
+                       earlier_risk: float, per_floor_risk: float,
+                       reference_floors: int, growth: float,
+                       rate: float = 0.25, cap: float = 0.50) -> float:
+    """The chance of dying somewhere in a sequence of boss arenas, fought in
+    order, issue #3037. One entry of `contributions_by_arena` per arena, the
+    oldest Cataclysm's first. The last arena's boss is at the Cataclysm Boss
+    rung with `final_risk`; every other at the Boss rung with `earlier_risk`."""
+    survive = 1.0
+    last = len(contributions_by_arena) - 1
+    for i, contributions in enumerate(contributions_by_arena):
+        final = i == last
+        survive *= 1.0 - arena_risk(
+            player_power, tier, "Cataclysm Boss" if final else "Boss",
+            contributions, final_risk if final else earlier_risk,
+            per_floor_risk, reference_floors, growth, rate, cap)
+    return 1.0 - survive
+
+
 def _death_chance_against_a_deeper_dungeon(
         player_power: float, tier: int, dtype: str, subtype: str,
         total_floors: int, strength_floors: int, modifier_score: float,

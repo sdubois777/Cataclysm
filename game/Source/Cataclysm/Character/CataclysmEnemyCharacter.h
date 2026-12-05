@@ -506,6 +506,25 @@ public:
 	/** What `SetArmour` was last given: the armour before its rarity's scale. A save records it (#753). */
 	float GetStartingArmour() const { return StartingArmour; }
 
+	/**
+	 * Gives this creature the fighting figures `From` carries now: its rung, its attack damage, armour, evasion,
+	 * critical strike, resistance and energy shield share, its damage type, the modifier rows it carries, every rule's
+	 * part of its damage, and the attack interval it has now. Then writes them onto the attributes, as a spawner's
+	 * setters do. Issue #3037, the Psyker's Mirror Split (P3): each of its bodies "is the Psyker".
+	 *
+	 * NOT ITS HEALTH, which the caller sets: a body holds a share of the Psyker's, not the whole of it.
+	 *
+	 * A COPY OF WHAT IT CARRIES, NOT A SECOND DRAW FROM ITS ROW, so whatever raised `From` after it was placed -- a
+	 * dungeon's contributions to a Cataclysm boss (slice S4), a floor rule's part of its damage -- is carried across
+	 * without being applied a second time. The coordinating session's ruling of 2026-12-04: the bodies "copy whatever
+	 * the Psyker carries", and nothing that strengthens the boss as it spawns is called on them.
+	 *
+	 * A FIELD ADDED TO THIS CLASS THAT CHANGES HOW A CREATURE FIGHTS BELONGS HERE TOO.
+	 * `tools/tests/test_a_split_body_copies_what_the_psyker_carries.py` fails for any field named `Contributed...` this
+	 * does not copy, which is the shape slice S4's are named in.
+	 */
+	void TakeTheStatsOf(const ACataclysmEnemyCharacter& From);
+
 	/** What `SetPlacedDamageMultiplier` set, 1 when nothing did. A save records it (#753). */
 	float GetPlacedDamageMultiplier() const { return DamageMultiplierFrom(PlacedDamageSource); }
 
@@ -1650,6 +1669,30 @@ public:
 	float DarknessAttackSpeedMultiplier = 1.0f;
 
 	/**
+	 * WHAT THE ORDINARY DUNGEONS DEFEATED GIVE A CATACLYSM BOSS, issue #3037 slice S4, written once by
+	 * `ACataclysmDungeonGameMode::GiveTheArenaBossItsContributions` and 1, 0 and 0 on every other creature. Its health,
+	 * damage and armour need no field here: they are the Starting figures, which a save already records.
+	 *
+	 * `ContributedAttackSpeedMultiplier` is the Timed contributions' attack speed. It divides `SecondsBetweenAttacks`
+	 * and nothing else: an ability's wind-up keeps its length, so a telegraph stays one a player can walk out of (the
+	 * coordinating session's judgement, 2026-12-04). Not saved: a load works it out again from the run.
+	 */
+	float ContributedAttackSpeedMultiplier = 1.0f;
+
+	/**
+	 * The Horde contributions' creatures: this many more arrive on each call AND the most that may be alive at once
+	 * rises by the same, so the cap does not take back what the call adds (the coordinating session's judgement,
+	 * 2026-12-04). Read by a boss that calls, today the Gatekeeper's Call the Damned. Not saved, as above.
+	 */
+	int32 ContributedCreaturesPerCall = 0;
+
+	/**
+	 * The Volatile contributions' modifiers: `DrawModifiersForRarity` wants this many more than the rung's count. Set
+	 * before that draw; the rows it draws are saved with the creature's others.
+	 */
+	int32 ContributedModifiers = 0;
+
+	/**
 	 * Everything acting on this creature's movement and attack speed at once.
 	 *
 	 * ONE FUNCTION SO THE TWO STATS CANNOT DISAGREE. Commander raises both
@@ -2195,8 +2238,11 @@ public:
 		//
 		// AND THE BLACKEST SHADOW'S INVISIBLE STALKER, FOR THE SAME REASON: its row
 		// names attack speed and not movement. See `DarknessAttackSpeedMultiplier`.
+		//
+		// AND A CATACLYSM BOSS'S TIMED CONTRIBUTIONS, issue #3037 slice S4. See `ContributedAttackSpeedMultiplier`.
 		return DesignedSecondsBetweenAttacks()
-			/ (SpeedMultiplier() * FeastingMultiplier() * FMath::Max(0.01f, DarknessAttackSpeedMultiplier));
+			/ (SpeedMultiplier() * FeastingMultiplier() * FMath::Max(0.01f, DarknessAttackSpeedMultiplier)
+			   * FMath::Max(0.01f, ContributedAttackSpeedMultiplier));
 	}
 
 	/**
@@ -2349,6 +2395,57 @@ public:
 	/** The highest phase this creature has reached. One until it loses health. */
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Cataclysm|Enemy")
 	int32 PhaseReached = 1;
+
+	// ----------------------------------------------------------------------
+	// Changing phase
+	//
+	// "A transition is brief and partial, never a stop. At each threshold the creature channels its soul-siphon
+	// animation for about 2 seconds and takes 90% reduced damage while it plays. It stays killable" (the Gatekeeper's
+	// section of `docs/Cataclysm_GDD_v2.md`). Built for issue #3037, slice S4, because the Psyker's phase changes need
+	// it too. **A "less" multiplier, never an immunity**: it multiplies with every other share
+	// (`DamageTakenShareFromItsOwnMechanics`), so with the Psyker's anchors all standing it takes 0.25 x 0.1 of a blow,
+	// and never nothing.
+	// ----------------------------------------------------------------------
+
+	/** How long a phase change lasts, in seconds: the design's "about 2 seconds". */
+	static constexpr float PhaseChangeSeconds = 2.0f;
+
+	/** The share of a blow a creature changing phase takes: the design's "90% reduced damage". */
+	static constexpr float PhaseChangeDamageTakenShare = 0.1f;
+
+	static_assert(PhaseChangeDamageTakenShare > 0.0f,
+		"A phase change that took no damage would be the full invulnerability the design forbids.");
+
+	/** When the phase change under way ends, in world seconds; below zero when none has begun. Read by tests. */
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Cataclysm|Enemy")
+	float PhaseChangeEndsAtSeconds = -1.0f;
+
+	/** How many phase changes this creature has begun. One for each time `RefreshPhase` moved it, however many
+	 *  thresholds that move passed. Read by tests. */
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Cataclysm|Enemy")
+	int32 PhaseChangesBegun = 0;
+
+	virtual bool IsChangingPhase() const override;
+
+	virtual float DamageTakenShareFromItsOwnMechanics() const override;
+
+protected:
+	/**
+	 * Begins the phase change: the clock above, and `PlayPhaseChangeClip`. Called by `RefreshPhase` when it moves the
+	 * creature, once however many thresholds one blow passed.
+	 */
+	void BeginPhaseChange(int32 FromPhase, int32 ToPhase);
+
+	/** Plays the clip a creature changes phase with, over `Seconds`. Nothing here; a class with art overrides it. */
+	virtual void PlayPhaseChangeClip(float Seconds) {}
+
+public:
+	/**
+	 * What it is called on screen when that is not its archetype row's name, or an empty string for the row's. The
+	 * Psyker reads the Gatekeeper's row and is called the Psyker. `UCataclysmCreaturePanel::NameOf` reads it. Issue
+	 * #3037, slice S4.
+	 */
+	virtual FString NameInsteadOfItsRow() const { return FString(); }
 
 	// ----------------------------------------------------------------------
 	// Lining an attack animation up with the moment it deals damage

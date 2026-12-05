@@ -400,6 +400,10 @@ If a clear path is opened to the capital, the Cataclysm boss dungeon moves there
 
   
 
+**Ruled 2026-12-02 and 2026-12-04, not yet built (#3037): the Last Stand becomes the same sequence of boss arenas as the Cataclysm dungeon, and its floors become contributions at the same counts, limited by tier.** See "The Last Stand as arenas" under "The Cataclysm dungeon as boss arenas". What follows describes the floor dungeon the game and the simulation build today, and its measured figures stay until the arenas are built and measured. The Last Stand itself is not built in the game yet (issue [#43](https://github.com/sdubois777/Cataclysm/issues/43)).
+
+  
+
 **Reaching the Last Stand was designed to be effectively the end of the run**, a fight the player can win in principle and almost never wins in practice. **That design is superseded**: on 2026-10-29 the project owner accepted a balance in which a collapse is rare and the Last Stand is cleared about 1 time in 7 of those reached, verbatim "Accept today's balance". See the measured paragraph and the ruling below.
 
   
@@ -437,7 +441,7 @@ If a clear path is opened to the capital, the Cataclysm boss dungeon moves there
 | 2026-09-06, after [#1349](https://github.com/sdubois777/Cataclysm/issues/1349) halved the Siege, before [#1369](https://github.com/sdubois777/Cataclysm/issues/1369) | 55.7% / 56.7% | 1 in 34.8 / 1 in 31.5 | 51.2% / 48.9% | not stated |
 | 2026-09-06, on `e8b33c2`, six blocks of 1,000 | 56.4% | 1 in 34.5 | 50.0% | 38.3% |
 | 2026-09-07, on `a71ee1f`, six blocks of 1,000 | 45.9% | 1 in 24.6 | 54.9% | 40.4% |
-| **2026-10-29, today, on `17366a34d`, six blocks of 1,000, the rules of that date** | **1.9%** | **1 in 6.8** | **99.0%** | **49.0%** |
+| **2026-10-29, today, on `17366a34d`, six blocks of 1,000, the rules of that date; measured on the floor model; see #3037** | **1.9%** | **1 in 6.8** | **99.0%** | **49.0%** |
 
 **The first three rows were measured against one Cataclysm, and it was always Demonic.** The simulation set the active Cataclysms to the first N of a fixed list and never varied N with the difficulty tier, so a tier 1 measurement was a Demonic measurement — and Demonic was then the one of the eight the simulation let ignore the frontier, while the Last Stand is reached by a chain of frontier cities falling. (Since 2026-11-19 the simulation's Demonic follows the front line, as the game's does, by the ruling on [#1085](https://github.com/sdubois777/Cataclysm/issues/1085).) [#1338](https://github.com/sdubois777/Cataclysm/issues/1338) corrected that on 2026-09-06: the count now follows the tier and which ones are drawn follows the character. Which Cataclysm is active moves the win rate by 13.6 points at tier 1, so the size of the correction was not assumed to be small.
 
@@ -468,6 +472,17 @@ the cities, the days elapsed and the progress made toward the active Cataclysms
 are all lost, and the next run replays the same tier — the same number of
 simultaneous Cataclysms, **and the same ones** — rather than adding one. Only
 defeating the boss dungeon adds a Cataclysm to the next run.
+
+  
+
+**Ruled 2026-12-02 and 2026-12-04, not yet built (#3037): the boss dungeon becomes one
+boss arena per active Cataclysm, and a death in any of its arenas, or of the Last
+Stand's, ends the run as failed.** Defeating the boss of its last arena is defeating
+the boss dungeon. See "The Cataclysm dungeon as boss arenas". A death in any arena of
+the Cataclysm dungeon ends the run in the game since 2026-12-04 (issue
+[#3034](https://github.com/sdubois777/Cataclysm/issues/3034)): the next run begins at
+once at the same tier, against the same Cataclysms, and its map says the last run was
+lost. The Last Stand is not built yet (issue #43).
 
   
 
@@ -2016,6 +2031,10 @@ Measured at 125 floors, the midpoint of the 100 to 150 the Cataclysm boss dungeo
 
   
 
+**Ruled 2026-12-02 and 2026-12-04, not yet built (#3037): the floors are replaced by one boss arena per active Cataclysm, and this band with them.** The project owner chose to keep today's campaign win rate rather than this band ("Keep today's win rate"), and accepted that a player at the top of their tier then dies against the earned boss in about a third of attempts at tier 1 and more at higher tiers ("Yes, acceptable"). The figures at the ruled constants are in "The Cataclysm dungeon as boss arenas". The band above describes the floor dungeon the game builds today, and stays until the arenas are built and measured.
+
+  
+
 ### **Maximum Resistance**
 
 Over-capping and raising the maximum are two different things and are easy to confuse. **Over-capping** is having more than 70% resistance, which any resistance affix does and which is worth having because penetration and Overwhelm are subtracted before the cap. **Raising the maximum** moves the 70% itself, so more of a hit is actually stopped.
@@ -3343,6 +3362,8 @@ Everyday, Quality, Superb and Masterful keep their chances: no tier's cap is bel
 | 3 | Ascendant |
 | 4 to 8 | Cataclysmic |
 
+**Ruled 2026-12-02 and 2026-12-04, not yet built (#3037): with the Cataclysm dungeon's floors gone, the boss of its last arena also drops a hoard** of a few items of the tier's best droppable rarity, some of them guaranteed upgrades, and the crafting materials the floors dropped. The next-tier piece above stays beside it, one piece as before. Counts by tier are in "What the bosses drop in place of the floors", under "The Cataclysm dungeon as boss arenas".
+
 **A PLACED BOSS ALWAYS DROPS GUARANTEED ITEMS, beside its ordinary drops, and more the deeper its dungeon.** Ruled by the project owner on 2026-12-02 (issue #3047), verbatim "Yes, as proposed (Rec.)", after "Nobody likes doing a hard fight and getting nothing for it." The Boss at the exit of a dungeon's last floor drops 2 + floor(floors / 10) items, 1 + floor(floors / 20) of them at the tier's best droppable rarity and the rest one rung below it. The Boss at the exit of an Elite floor that is not the last drops 1 item, one rung below the best. Each is exactly its rarity, gear only, and neither loot quantity nor the Power Score gap changes how many. Depth is the reward axis, so a deeper dungeon's last boss pays more:
 
 | Floors in the dungeon | Guaranteed items | Of them at the tier's best |
@@ -3903,7 +3924,7 @@ Enchantments are high-power modifiers available only on Legendary and above item
 
 ### **How Enchantments Roll**
 
-Most enchantments are tag-based, which keeps the loot pool manageable while still feeling relevant to builds. Skill-specific enchantments also exist: each changes how one weapon skill behaves, and reaches only that skill because it requires the skill's weapon, damage type and slot tags together. They roll on weapons and rings and on nothing else (the owner, 2026-12-03: "skill specific enchantments on weapons and rings. That should provide enough slots for a real build."). Neither slot loses the generic enchantments; each gives a higher chance to the skill-specific ones it favours ("rings and weapons should still be able to roll the more generic enchantments, they should just have a higher chance to roll enchantments based on your available skills"). A weapon favours the skills of its own weapon type and of the damage types it carries (issue #2882: "if a demonic whip drops, it will only roll skill enchantments for demonic whip skills"). A ring favours the skills of the weapon type and damage type of each weapon held when it drops ("both weapons count"), and with no weapon held it favours none ("no weapon held means no skill bias"). An aura's skill-specific enchantments are favoured by a weapon of the aura's damage type ("aura enchantment favored by a weapon of it's damage type"). A ring can also roll a skill-specific enchantment for a skill the player does not hold, at a lower than normal chance ("A ring can, but it should be a lower than normal chance. To inspire the player making a new build"). How much higher the favoured chance is, and how much lower a ring's chance for a skill not held is, have not been set; both are tuned in play. Their design pool is `docs/Skill_Enchantments.md`; a row from it enters the game only when it is built. Each enchantment has one or more tags. **A NEGATIVE IS NEVER MILDER THAN THE POSITIVE IT IS PAIRED WITH.** The project owner ruled on 2026-09-07 that the weight column exists "to determine what benefits go with what negatives … to ensure you can't get the most powerful benefits with negatives that barely do anything", and chose a floor rather than an exact match:
+Most enchantments are tag-based, which keeps the loot pool manageable while still feeling relevant to builds. Skill-specific enchantments also exist: each changes how one weapon skill behaves, and reaches only that skill because it requires the skill's weapon, damage type and slot tags together. They roll on weapons and rings and on nothing else (the owner, 2026-12-03: "skill specific enchantments on weapons and rings. That should provide enough slots for a real build."). Neither slot loses the generic enchantments; each gives a higher chance to the skill-specific ones it favours ("rings and weapons should still be able to roll the more generic enchantments, they should just have a higher chance to roll enchantments based on your available skills"). A weapon favours the skills of its own weapon type and of the damage types it carries (issue #2882: "if a demonic whip drops, it will only roll skill enchantments for demonic whip skills"). A ring favours the skills of the weapon type and damage type of each weapon held when it drops ("both weapons count"), and with no weapon held it favours none ("no weapon held means no skill bias"). An aura's skill-specific enchantments are favoured by a weapon of the aura's damage type ("aura enchantment favored by a weapon of it's damage type"). A ring can also roll a skill-specific enchantment for a skill the player does not hold, at a lower than normal chance ("A ring can, but it should be a lower than normal chance. To inspire the player making a new build"). A ring favours the auras of the held weapons' damage types (the owner, 2026-12-04: "Yes they should"). **How the favour is drawn (#2882, built 2026-12-04).** The weight band is drawn first, exactly as below, so the favour never changes how often a weight comes up. Inside the band, a generic enchantment weighs 1 and a skill-specific one the item favours weighs 4. A skill-specific enchantment the item does not favour weighs 1/32 on a ring and nothing on a weapon, so a weapon never rolls another weapon's skills, as #2882 says. A ring with no weapon held draws every skill-specific enchantment at 1/32. The forge's imprint follows the same rule, reading the weapons the crafter holds. The figures 4 and 1/32, the no-weapon ring and the forge are the coordinating session's judgement rather than rulings, and the two figures are tuned in play; `docs/DECISIONS.md` holds the reasons and the research. Their design pool is `docs/Skill_Enchantments.md`; a row from it enters the game only when it is built. Each enchantment has one or more tags. **A NEGATIVE IS NEVER MILDER THAN THE POSITIVE IT IS PAIRED WITH.** The project owner ruled on 2026-09-07 that the weight column exists "to determine what benefits go with what negatives … to ensure you can't get the most powerful benefits with negatives that barely do anything", and chose a floor rather than an exact match:
 
 | Positive's weight | Negative may be |
 | :-: | --- |
@@ -4462,6 +4483,7 @@ Whether anyone is actually consumed is decided by the party rule in section VIII
   - Dying costs 5 days (modified by difficulty setting) and respawns the player at the capital.
   - **Dying in an ordinary dungeon also resolves it at once**, however many days its resolve timer had left, and its consequence lands on its city: the dungeon's forces, emboldened by the death, attack the city while the player revives. The days above are still paid. A death resolves an ordinary dungeon and no other kind: dying in a Quest dungeon or a Dungeon City costs the same days, the player leaves that dungeon, and nothing resolves. A Quest dungeon's city pays nothing for the death; its timer is not touched by the death, runs on through the days paid, and hits the city when it runs out. That much is a judgement made on 2026-10-09 under the project owner's delegation. The rest of this rule was ruled by the project owner on 2026-09-10; `docs/DECISIONS.md` has the reasoning for both.
   - Every **ordinary** dungeon defeated adds one floor to the Cataclysm boss dungeon. Quest dungeons and retaken Dungeon Cities do not: a Quest dungeon is the win condition itself, and retaking your own city is recovery rather than progress. **Pursuing the win condition therefore never makes the final fight harder**, and a player who clears the map meets a deeper boss than one who beelines the objectives. Settled with the project owner on 2026-09-06. **Those defeated before the boss dungeon opens and those defeated after it both count**, with no cap: it opens as deep as its roll plus every ordinary dungeon defeated so far, and grows by one for each defeated while it stands (ruled by the coordinating session on 2026-11-02, issue #1324).
+    - **Ruled 2026-12-02 and 2026-12-04, not yet built (#3037):** with the Cataclysm dungeon made one boss arena per active Cataclysm, each ordinary dungeon defeated becomes one contribution to the boss of the Cataclysm that sent it, in place of one floor. See "The Cataclysm dungeon as boss arenas".
   - **The Last Stand takes none of that growth.** When the Cataclysm reaches the capital the fight is built from its own bonuses alone — see the Last Stand section — because adding earned growth on top would punish a player twice for the same run. That fight is won once in 54 by deliberate design and the figure was chosen on purpose. Settled the same day.
 
   
@@ -4547,6 +4569,10 @@ This makes a surviving player's escape worth something to the whole party, and i
 | Quest | When its timer runs out it hits its host city with an ordinary dungeon's hit for that city, then its timer refreshes and it may move to an adjacent city. Required to challenge the Cataclysm. |
 | Fallen City | Captured player city. Must be retaken to restore it. Higher floor count and multiple bosses. |
 | Cataclysm | The final boss dungeon for the current run tier. Grows by one floor for every **ordinary** dungeon the player defeats, before it opens and after; Quest dungeons and retaken Dungeon Cities do not count, and the Last Stand takes none of the growth. Once earned it stands on no city: it never bites one and no timer runs on it. It is never a Cow Level or a Siege. |
+
+  
+
+**The Cataclysm row above describes the floor dungeon the game builds today.** Ruled 2026-12-02 and 2026-12-04, not yet built (#3037): the Cataclysm dungeon becomes one boss arena per active Cataclysm, and the ordinary dungeons defeated become contributions to those bosses instead of floors. See "The Cataclysm dungeon as boss arenas".
 
   
 
@@ -4670,7 +4696,7 @@ Its timer follows its depth as an ordinary dungeon's does: a deeper Quest dungeo
 | Elite | Every floor ends with a boss fight. |
 | Siege | Deals 1% damage to city defenses and population per day while active. Increases in power by 2.5 points per day. Pauses city upgrades. Max 1 per city. A Quest dungeon does not roll a sub-type: its Cataclysm fixes it (below), and only War's are Sieges. A War Quest Siege does a quarter of this damage, its growth counts only the days it has stood on the city it stands on now, and a wave brings at most two (see World War). |
 | Volatile | Dungeon modifiers change every floor. |
-| Cow Level | Enemies drop ridiculous amounts of loot. Time to complete is doubled and cannot be reduced. |
+| Cow Level | Enemies drop twice the gear: every kill's rolled gear drops are rolled twice. Gear and gems roll rarity at the next difficulty tier's rates, and at the last tier at its own. Time to complete is doubled and cannot be reduced. |
 
 Each Cataclysm's Quest dungeons are one sub-type, not rolled: War, Siege; Death (Dead Rising), Horde; Demonic (Hell on Earth), Elite; Pestilence, Timed; Famine, Sacrificial; Chaos, Volatile; Celestial (Heaven's Wrath), Ascendant; Void (The Void), Hollow. Ascendant and Hollow are new sub-types, and an ordinary dungeon never rolls either. The Hollow's rule is under The Void. The Ascendant's rule is under Heaven's Wrath. The simulation stands in for it with one more average modifier a floor, down to four; it does not model the Edicts, their strength, the Core or the Edict left on a city. The owner, 2026-10-16, verbatim: "Oh I should be more clear. War quest dungeons WILL be sieges. Each cataclysm's quest dungeons will be one specific type." and "We probably need to come up with two more sub types. Also, I really thought you would have picked horde for dead rising... as the whole undead zombie swarm thing kinda makes sense there. I assumed hell on earth would be Elite." and "I kinda like Ascendant more. Any argument against?"
 
@@ -6157,7 +6183,7 @@ A Cataclysm dungeon cannot be a Cow Level or a Siege; for that kind the excluded
 
 
 
-**A Cow Level is the rarest at 7 in 100**, which is what “ridiculous amounts of loot” is paid for with. It was 4 in 100 while a third of dungeons were plain.
+**A Cow Level is the rarest at 7 in 100**, which is what its loot (twice the gear, at the next difficulty tier's rarity) is paid for with. It was 4 in 100 while a third of dungeons were plain.
 
 
 
@@ -7278,6 +7304,62 @@ The two are built and run together in one window.
 
   
 
+### **The Psyker, the Demonic Cataclysm's boss (ruled 2026-12-04; its ground fight, air phase and finale are built, #3037 P1, P2 and P3, and breakable pillars are not yet built)**
+
+**The Psyker replaces the Gatekeeper as the Demonic Cataclysm's boss, in the Demonic arena of the Cataclysm dungeon
+only.** The project owner, 2026-12-04, verbatim: "I have that "Psyker" enemy that I think we should use for the
+demonic cataclysm boss. I think it has a bunch of attack animations and stuff too we can build around to make a real
+boss fight", and: "I want it to feel like a real boss fight. Not just a damage sponge where you just go dps it down
+and it dies. It should be challenging, have phases/abilities/etc, mechanics you have to play around". The Gatekeeper
+stays as the ordinary dungeons' floor boss and as the stand-in for Death's and War's bosses. The full fight, its
+sources and every figure's reasoning are in `docs/Proposal_Psyker_Boss_Fight.md`; Path of Exile 2's endgame bosses
+were read for principles only, by the owner's "Inspiration is fine, copying is not".
+
+**Its length comes from when damage can land, not only from how much health it has.**
+
+| Phase | Health | How it fights |
+| :-- | :-- | :-- |
+| 1, Grounded | 100% to 65% | On foot. Three Soul Anchors stand at the room's edge, tied to it by visible tethers, and make it harder to hurt while they stand |
+| 2, Ascended | 65% to 30% | In the air over the room, held up by Psychic Conduits. This phase ends when the last conduit breaks, not on health |
+| 3, Unbound | 30% to 0% | On the ground again with every phase 1 attack; at 20% it splits into three bodies; its finale, Psychic Collapse, follows the split |
+
+| Attack or mechanic | Phase | What the player must do |
+| :-- | :-- | :-- |
+| Mind Lash: a 120° cone, 3 m out | 1, 3 | Step out of the cone |
+| Hurled Ruin: a block of floor thrown as a projectile that stops on geometry | 1, 3 | Put a pillar between themselves and the Psyker; each pillar breaks after three blocks |
+| Psychic Echo: the path the player walked in the last 3 seconds erupts | 1, 3 | Leave the glowing path and do not walk back along it |
+| Soul Anchors | 1 | Break the anchors |
+| Ascension and Psychic Conduits | 2 | Break the conduits |
+| Dive: a flight along a line 4 m wide | 2 | Step off the line |
+| Mind Rain: three circles of 2.5 m under the player's recent positions | 2 | Keep moving |
+| The Fall: the last conduit breaks and it lands, taking 50% more damage for 6 seconds | end of 2 | Be near it and spend everything |
+| Mirror Split | 3 | Kill as many of its three bodies as possible before they join |
+| Psychic Collapse: a ring at its feet, cast as the bodies join and every 20 seconds after | 3 | Walk out |
+
+- **It is never fully immune**, and while it is in the air its health stops at 31% until the conduits break. The
+  project owner chose this on 2026-12-04 ("Keep ban + 31% floor"), keeping the rule that no boss has a window in
+  which it cannot be hurt.
+- **Its reductions multiply and never add**, by the rule in "Damage Taken" that each "more" or "less" damage taken
+  is a separate multiplier. The anchors are one multiplier of 75% times the share of anchors still standing, however
+  many there are; the conduits are one of 50% while any stands. The most it is ever reduced is 0.25 × 0.5, 87.5%.
+- **Mirror Split, to the owner's shape.** The project owner, 2026-12-04, verbatim: "Things that die in 1 hit are
+  basically irrelevant, especially in a boss fight. Maybe they should be clones and each one gets 33% of the
+  remaining health, and killing them lowers the power of the finale?" At 20% the Psyker becomes three bodies, each
+  holding a third of its remaining health, and they jump to three points spread across the arena, so the player
+  chooses which to chase (the owner chose "Spread across arena"). After 20 seconds the bodies still standing join
+  again with their remaining health added together (the owner chose "Rejoin after 20 s"). Each body killed takes a
+  third off Psychic Collapse's damage and 1.5 m off its 6.5 m radius. Killing all three kills the Psyker, and the
+  finale is skipped (the owner chose "Psyker dies, no finale").
+- **Every telegraph is escaped by walking** under the wind-up rule in "How long a wind-up lasts", and no marker is
+  larger than its 6.5 metre cap.
+- **The Psyker's art is the `PsykerEpic` pack**, which exists only in the main checkout. Which of its attack clips
+  plays which attack was chosen from the strike times an editor run recorded on 2026-12-04 (Mind Lash on Attack6 at
+  0.518 s, Hurled Ruin on Attack1 at 0.672 s, Psychic Echo's cast on Attack4; every clip's figures are in
+  `game/docs/enemy-source-assets.md`, "The Psyker"), and is provisional until the owner has seen it play. Tests that need its mesh
+  check the mechanics with a stand-in body and report the art half as skipped.
+- The thresholds, the counts of anchors and conduits, the reductions and the timings are proposals for tuning after
+  play, except where the owner's choice is quoted above.
+
 ## **Dead Rising (Death)**
 
 Cursed Abominations spawn as cities fall, growing stronger with each subsequent loss. Players must defeat Abominations in their quest dungeon lairs to collect 5 Seeds of Undeath and unlock the enemy capital. Each fallen city adds a more powerful Abomination.
@@ -7453,6 +7535,153 @@ At one Cataclysm the rule gives one, so it reduces to the single count the table
 **Where it stands once earned: on no city.** The project owner decided it on 2026-11-02, verbatim: "On no city (Recommended)". The boss dungeon opens the moment the requirement is met, on the quest dungeon clear that meets it, and once a run. The empire map shows a marker for it that the player enters from. It never bites a city and no timer runs on it, so it cannot resolve; it stays until the player defeats it, or until a Last Stand moves it to the Pillar. Its depth is a roll of 100 to 150 floors plus one floor for every ordinary dungeon defeated in the run, before it opened and after (see Dungeon Basics). It is sent by the newest of the Cataclysms the player faces, and it is never a Cow Level or a Siege. Issue [#1324](https://github.com/sdubois777/Cataclysm/issues/1324).
 
   
+
+**Ruled 2026-12-02 and 2026-12-04, not yet built (#3037): its depth is replaced by one boss arena per active Cataclysm**, the newest Cataclysm's boss last, and the ordinary dungeons defeated become contributions to those bosses instead of floors. Where it stands, when it opens and who sends it are unchanged. See the next section.
+
+  
+
+## **The Cataclysm dungeon as boss arenas (ruled 2026-12-02 and 2026-12-04, not yet built, #3037)**
+
+**This section is ruled design that is not built yet.** The game and the simulation still build the 100 to 150 floor
+Cataclysm dungeon described in "Dungeon Basics", "Last Stand" and "The Final Fight Is Never Safe, and That Is
+Deliberate", and the measured figures in those sections describe that floor dungeon. They stay until the simulation
+and the game are changed together and re-measured (issue
+[#3037](https://github.com/sdubois777/Cataclysm/issues/3037)). Where this section and those differ, this section is
+the design. The full reasoning, the sources and the measurements are in `docs/Proposal_Cataclysm_Boss_Room.md`; the
+Demonic Cataclysm's own fight is in "The Psyker, the Demonic Cataclysm's boss" under "Hell on Earth (Demonic)".
+
+**Why.** The project owner, 2026-12-04, verbatim: "Yeah we should get that cataclysm dungeon change in. 100+ floor
+dungeons are not fun to play." Measured on 2026-12-02, about seven tenths of the risk of dying in today's Cataclysm
+dungeon at a tier's ceiling comes from walking its floors, not from the boss, and the floors that ordinary dungeons
+add are about one in fifteen of its depth.
+
+### **The arenas**
+
+- **One arena per active Cataclysm**, fought in sequence: one at tier 1, eight at tier 8. On 2026-12-02 the
+  project owner chose "One per active Cataclysm (Rec.)". That and the other choices this section quotes from that day
+  are the labels of options the coordinating session wrote and the owner picked, not the owner's own words; "(Rec.)"
+  marks the option the coordinating session recommended. Each arena is one room, not a floor to walk: the player
+  enters, the boss is there, and the door seals until one of them dies.
+- **The oldest Cataclysm's boss first, the newest's last.** The last arena holds a boss at the Cataclysm Boss rung;
+  the arenas before it hold bosses at the Boss rung.
+- **The door seals at the first arena**, and the player cannot leave to the capital between arenas (ruled by the
+  coordinating session, 2026-12-02). Health and potion charges carry from one arena to the next.
+- **The day count does not matter.** The owner, 2026-12-04, verbatim: "the day count for a cataclysm dungeon doesn't
+  matter. Either you beat it and move to the next tier, or you lose and have to restart that tier". The run ends on
+  the boss fight, won (the next tier) or lost (the tier restarts, issue
+  [#3034](https://github.com/sdubois777/Cataclysm/issues/3034)), so no rule here sets how many days the arenas take.
+- **Every Cataclysm boss has at least one phase change, after which it adds an attack**, as Path of Exile 2's Xesht
+  does at half its health. A phase adds and never takes away.
+- **Who the bosses are.** Demonic's is the Psyker (below). Until Death and War have their own, the Gatekeeper stands
+  in for them, belonging to the Cataclysm it stands in for.
+
+### **What the player's clearing gives the bosses**
+
+**Every ordinary dungeon defeated is one contribution to the boss of the Cataclysm that sent it**, in place of one
+floor. Quest dungeons and retaken Dungeon Cities still do not count. The project owner's lean in #3037 was that
+dungeons defeated give "the boss health/damage/etc. Maybe a different stat based on what type of dungeon contributed."
+**Each contribution is sized to be worth +2% of the boss's danger**, and the defeated dungeon's sub-type decides the
+form it takes:
+
+| Sub-type of the defeated dungeon | What one contribution does to its Cataclysm's boss |
+| :-- | :-- |
+| Elite | +2% maximum health |
+| Sacrificial | +2% damage |
+| Timed | +2% attack and cast speed |
+| Siege | +4% armour, judged about equal to +2% health against a player with no armour penetration; to be measured |
+| Horde | One more creature per call for every 4 Horde contributions; a boss that calls nothing takes +2% health instead |
+| Volatile | One more enemy modifier for every 4 Volatile contributions, from its Cataclysm's column and the Generic one |
+| Cow Level | No strength: +10% item quantity from that boss (ruled by the coordinating session, 2026-12-02) |
+
+- **Every 5 contributions to one boss, of any sub-type, raise it one ability level, up to 4.** Each level
+  strengthens one of that boss's attacks, chosen when its attacks are designed.
+- **Every contribution also adds +2% item quantity to its boss's drops.**
+- **The empire map's marker for the Cataclysm dungeon lists each arena's boss and what it has taken**, for example
+  "health +14% from 7 Elite dungeons".
+- The +2%, the 5 and the 4 are proposals for tuning after play.
+
+### **The Last Stand as arenas**
+
+When a clear path opens to the capital the Cataclysm dungeon moves to the Pillar, as "Last Stand" describes, and is
+the same arena sequence. Its terms that are floors today become contributions at the same counts: 25 flat, spread
+evenly over the arenas, raising health and damage equally; 5 of the absorbed dungeon's sub-type, to its sender's
+boss, for each dungeon absorbed; and 4 for each city already lost, spread as the flat 25 are. The power increase per
+city lost is unchanged, and the Last Stand still takes none of the earned contributions. **From tier 2 the
+contributions are limited by tier: 10, 20, 25, 28, 44, 60 and 75 at tiers 2 to 8.** Tier 1 has no limit.
+
+### **A death in an arena ends the run**
+
+**A death in any arena of the Cataclysm dungeon, or of the Last Stand, ends the run as failed**, as "Ending a Run"
+says of the Cataclysm boss dungeon today. The project owner ruled on 2026-12-02 that this is built with the arenas,
+choosing "With the boss room (Rec.)". Built on 2026-12-04 for the Cataclysm dungeon (issue
+[#3034](https://github.com/sdubois777/Cataclysm/issues/3034)); the Last Stand is not built yet (issue #43).
+
+### **How hard the arenas are**
+
+On 2026-12-02 the project owner chose **"Keep today's win rate"**. Each arena's death chance is
+`min(0.95, 0.01 × M × (D − 1))`, where `D` is today's Overwhelm damage multiplier against the last-floor boss of a
+125-floor Cataclysm dungeon, times 1.02 for each contribution, and `M` is the arena's risk constant:
+
+| Constant | Value |
+| :-- | :-- |
+| The last arena's `M` | 30 at every tier |
+| The earlier arenas' `M` | 25 at tier 2, 15 at tiers 3 to 8 |
+| The Last Stand's contribution limit | 10, 20, 25, 28, 44, 60, 75 at tiers 2 to 8; none at tier 1 |
+
+**`M` = 30 was ruled by the coordinating session on 2026-12-04, under the project owner's delegation of numbers.**
+Measured over 1,000 simulated campaigns at tier 1, a player with no empire tree under the `triage` policy wins 31.5%
+of them with the arenas, against 29.8% with today's floors; at `M` = 27 it was 35.0%. With the arenas, a fully
+invested Explorer's campaign win rate falls at every step from tier 1 to tier 8, as the project owner ruled on
+2026-10-30, reaching 2.1% at tier 8. That Explorer's tier 1 rate is 40.3% with the arenas against 50.3% today.
+
+**What it costs a player at the top of their tier.** Against the earned boss, with 9 contributions at tier 1 and 4
+above, a player at their tier's maximum Power Score dies in 36.0% of attempts at tier 1, 43.0% at tier 2, 44.6% at
+tier 3, 52.2% at tier 4, 57.7% at tier 5, 62.9% at tier 6, 68.3% at tier 7 and 71.9% at tier 8. The project owner
+accepted the figures at `M` = 27, 32%, 50% and 71% at tiers 1, 4 and 8, choosing "Yes, acceptable"; these are the
+figures at the ruled `M` = 30. They replace the band stated in "The Final Fight Is Never Safe, and That Is
+Deliberate" once the arenas are built.
+
+### **What the bosses drop in place of the floors**
+
+On 2026-12-02 the project owner chose "Bosses drop more (Rec.)", then "Fewer, better items". **The last arena's
+boss drops a hoard of items of the tier's best droppable rarity, some of them guaranteed upgrades, on top of its
+ordinary drops and its next-tier piece, and 1,685 crafting materials.** No gold: the run ends at the fight (ruled by
+the coordinating session).
+
+| Difficulty tier | Hoard: items of the tier's best droppable rarity | Of which guaranteed upgrades |
+| :-: | :-: | :-: |
+| 1 | 8 | 3 |
+| 2 | 8 | 3 |
+| 3 | 8 | 2 |
+| 4 | 3 | 1 |
+| 5 | 1 | 1 |
+| 6 | 2 | 1 |
+| 7 | 2 | 1 |
+| 8 | 2 | 1 |
+
+- **How the counts were set.** By the merchant's price ladder, on which one item of a rung is worth two of the rung
+  below, each count is what today's 125 floors pay in their two highest droppable rarities at 45% of creatures
+  killed, counted in items of the best rarity, rounded, at least 1 and at most 8. `sim/analyse_boss_room_loot.py`
+  computes it. At tiers 1 to 3 the cap of 8 holds the count well below the floors' value, and the guaranteed upgrades
+  stand in for the rest. 1,685 materials is what the floors drop at that kill share.
+- **A guaranteed upgrade** is an item rolled for one of the player's slots whose worn piece is of a lower rarity than
+  the hoard's; where every slot already holds that rarity or better, it is for the slot whose worn piece has the
+  lowest Power Score, rolled until it beats that piece's Power Score, at most ten rolls, then the best of them.
+- **Rarity stays at the tier's best droppable rung.** Only the next-tier piece goes above it.
+- **The +2% item quantity per contribution** applies to the hoard's count, rounded down.
+
+### **A save made before the arenas loads after them**
+
+The project owner, 2026-12-04, verbatim: "alright, I wont start the cataclysm dungeon right now then. I'd rather wait
+for the new boss fight. Hopefully you can preserve my save with that change". Ruled by the coordinating session the
+same day:
+
+- **The arenas raise no save version.** Since 2026-11-27 a save of an older version is refused outright (issue
+  [#2928](https://github.com/sdubois777/Cataclysm/issues/2928)), so a raised version is the one change that certainly
+  loses a save. New fields are added so that a field missing from a file keeps its default.
+- **A Cataclysm dungeon saved in today's shape becomes the arena sequence when it loads**: one arena per active
+  Cataclysm, the newest last. It is converted once, on load, and saved in the new shape after.
+- **A save in the new shape loads and saves again unchanged.**
 
 # **XII. Progression System**
 

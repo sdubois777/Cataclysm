@@ -464,6 +464,10 @@ STATED_BY_WORD: dict[str, dict[str, float]] = {
     "cooldown_reset_others": {"resets": 100.0},
     "cooldown_reset_special": {"reset": 100.0},
     "cooldown_reset_heavy": {"resets": 100.0},
+    # AND "RESETS" IS 100 ON `cooldown_reset_event_skill`, for Flashpoint's "Killing an enemy with Flashpoint's burst
+    # resets Flashpoint's cooldown", the first skill-specific enchantment on this action that states no chance (issue
+    # #2882, 2026-12-04). Skull Splitter's sentence on the same action states its 25%-50% and says "reset".
+    "cooldown_reset_event_skill": {"resets": 100.0},
     # AND "ALL" IS 100 ON `penetration`, for "Your first hit against each enemy
     # in a combat ignores all resistances", issue #1833's small engine halves.
     # The same reasoning as armour: penetration stops at the target's own
@@ -1086,8 +1090,12 @@ BASE_PLUS_SINGLE_VALUES = {
 #: new enchantments -- "Your auras reserve 15%-30% reduced mana", "Each aura you
 #: hold reserves 5-15 less mana" and "Your gadgets reserve 15%-30% reduced
 #: Fervour". The two aura mana sentences it reworded keep one row each.
-AUTHORED_ROWS = 712
-AUTHORED_ENCHANTMENTS = 575
+#: AND 717 OVER 580 SINCE THE FIRST FIVE SKILL-SPECIFIC ENCHANTMENTS OF
+#: 2026-12-04, issue #2882 (`tools/apply_skill_enchantments_2026_12_04.py`):
+#: one row on each of five new enchantments, for Skull Splitter, Flashpoint,
+#: Snare Line, Quench and Lunge.
+AUTHORED_ROWS = 717
+AUTHORED_ENCHANTMENTS = 580
 
 #: How many rows remove their stat, measured with the 201 above. Issue #1791.
 #: Without it `test_a_removed_row_is_worded_as_a_removal` and
@@ -1168,7 +1176,9 @@ SETS_THAT_WORK = [5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18]
 #:
 #: 394 SINCE 2026-11-27, the aura reservation: three new enchantments state one
 #: range each. The two aura mana sentences it reworded still state one each.
-STATED_RANGES = 394
+#: 395 SINCE 2026-12-04, the first skill-specific enchantments: Skull Splitter's
+#: "25%-50% chance" states one range; the other four state none.
+STATED_RANGES = 395
 
 
 def read(path: pathlib.Path) -> list[dict]:
