@@ -81,6 +81,7 @@
 #include "Character/CataclysmEnemyCharacter.h"
 #include "Character/CataclysmEnemyController.h"
 #include "Character/CataclysmGatekeeperCharacter.h"
+#include "Character/CataclysmPsykerCharacter.h"
 #include "Character/CataclysmHellhoundCharacter.h"
 #include "Character/CataclysmWraithCharacter.h"
 #include "Character/CataclysmImpCharacter.h"
@@ -105,6 +106,7 @@
 #include "Interface/CataclysmCharacterSelectWidget.h"
 #include "HAL/IConsoleManager.h"
 #include "Save/CataclysmSaveRecords.h"
+#include "Save/CataclysmSaveApply.h"
 #include "Save/CataclysmSaveWriter.h"
 #include "HAL/PlatformTime.h"
 #include "Misc/DateTime.h"
@@ -3018,7 +3020,13 @@ ACataclysmEnemyCharacter* ACataclysmDungeonGameMode::SpawnPlacedCreature(
 		return nullptr;
 	}
 
-	const TSubclassOf<ACataclysmEnemyCharacter> Class = ClassFor(Placement.Creature);
+	// THE CATACLYSM BOSS IS ITS OWN CATACLYSM'S BOSS: the Gatekeeper placed on its rung is the class
+	// `CataclysmBossClassFor` names. Issue #3037, slice S4. Every other placement is the class of its kind.
+	const bool bTheCataclysmBoss = FixedRung == CataclysmBossRung
+		&& Placement.Creature == ECataclysmDungeonCreature::Gatekeeper && IsTheCataclysmBossFloor();
+	const TSubclassOf<ACataclysmEnemyCharacter> Class = bTheCataclysmBoss
+		? CataclysmBossClassFor(CataclysmTheBossBelongsTo())
+		: ClassFor(Placement.Creature);
 	if (!Class)
 	{
 		return nullptr;
@@ -6046,6 +6054,41 @@ ACataclysmEnemyCharacter* ACataclysmDungeonGameMode::CataclysmBossNow() const
 {
 	ACataclysmEnemyCharacter* Boss = CataclysmBoss.Get();
 	return IsValid(Boss) && !UCataclysmSkillEffects::IsDead(Boss) ? Boss : nullptr;
+}
+
+ECataclysmType ACataclysmDungeonGameMode::CataclysmTheBossBelongsTo() const
+{
+	// THE CATACLYSM THAT SENT THE DUNGEON, until the boss arenas of slices S2 and S3 say otherwise.
+	return DungeonCataclysm;
+}
+
+ACataclysmEnemyCharacter* ACataclysmDungeonGameMode::CataclysmBossIn(const UObject* WorldContext)
+{
+	const UWorld* World = GEngine
+		? GEngine->GetWorldFromContextObject(WorldContext, EGetWorldErrorMode::ReturnNull)
+		: nullptr;
+	const ACataclysmDungeonGameMode* Mode = World ? World->GetAuthGameMode<ACataclysmDungeonGameMode>() : nullptr;
+	return Mode ? Mode->CataclysmBossNow() : nullptr;
+}
+
+TSubclassOf<ACataclysmEnemyCharacter> ACataclysmDungeonGameMode::CataclysmBossClassFor(ECataclysmType Cataclysm)
+{
+	switch (Cataclysm)
+	{
+	case ECataclysmType::Demonic:
+		return ACataclysmPsykerCharacter::StaticClass();
+	default:
+		return ACataclysmGatekeeperCharacter::StaticClass();
+	}
+}
+
+TSubclassOf<ACataclysmEnemyCharacter> ACataclysmDungeonGameMode::ClassToRestore(const FCataclysmSavedCreature& Saved) const
+{
+	// THE SAME CREATURE `SpawnPlacedCreature` MADE ITS CATACLYSM'S BOSS: the Gatekeeper's row, on its rung, on its
+	// floor. Every other record comes back as its archetype names.
+	const bool bTheCataclysmBoss = IsTheCataclysmBossFloor() && Saved.RarityStep == CataclysmBossRung
+		&& FCataclysmSaveApply::ClassForArchetype(Saved.ArchetypeRow) == ACataclysmGatekeeperCharacter::StaticClass();
+	return bTheCataclysmBoss ? CataclysmBossClassFor(CataclysmTheBossBelongsTo()) : nullptr;
 }
 
 bool ACataclysmDungeonGameMode::CataclysmBossSealsTheStairs() const

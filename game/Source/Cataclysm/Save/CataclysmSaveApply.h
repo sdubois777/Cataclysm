@@ -102,9 +102,14 @@ public:
 	 *         and killed**: the record should never hold one, because
 	 *         `FCataclysmSaveGather::FloorFrom` skips the dead, so one arriving
 	 *         here came from a file somebody edited.
+	 *
+	 * `ClassInstead`, when given, is the class put back in place of the one its archetype names: the Cataclysm Boss,
+	 * which reads its archetype row from the Gatekeeper's and is the class of its Cataclysm
+	 * (`ACataclysmDungeonGameMode::ClassToRestore`). Issue #3037, slice S4.
 	 */
 	static ACataclysmEnemyCharacter* CreatureInto(UWorld& World,
-												  const FCataclysmSavedCreature& Saved);
+												  const FCataclysmSavedCreature& Saved,
+												  TSubclassOf<ACataclysmEnemyCharacter> ClassInstead = nullptr);
 
 	/** Put one drop back, gear or crafting materials. */
 	static ACataclysmDroppedItem* GroundItemInto(UWorld& World,

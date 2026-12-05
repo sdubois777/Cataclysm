@@ -258,7 +258,13 @@ def test_the_section_says_an_enemy_ability_uses_the_player_skill_columns(section
 
 def test_the_section_lists_exactly_the_enemies_that_are_designed(section):
     """Five of the seven are still open issues, and a section that reads as
-    complete would let one of them be skipped."""
+    complete would let one of them be skipped.
+
+    THE PSYKER IS NOT IN THIS SECTION AND NOT IN ABILITIES, AS AN EXCEPTION
+    NAMED HERE: a Cataclysm boss is designed in its own subsection and its own
+    proposal (`docs/Proposal_Psyker_Boss_Fight.md`), and ruled E4 on 2026-12-04
+    gives it no simulation model, because its chance of killing the player comes
+    from the arena formula's risk constant M. Issue #3037, slice S4."""
     from cataclysm_sim.enemy_abilities import ABILITIES
     from cataclysm_sim.enemy_stats import ARCHETYPES
 

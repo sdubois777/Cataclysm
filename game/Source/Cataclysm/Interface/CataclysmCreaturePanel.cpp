@@ -2,6 +2,7 @@
 
 #include "Interface/CataclysmCreaturePanel.h"
 #include "Cataclysm.h"
+#include "Character/CataclysmEnemyCharacter.h"
 #include "Character/CataclysmEnemyModifiers.h"
 #include "Data/CataclysmDataRows.h"
 #include "Dungeon/CataclysmEnemyStrength.h"
@@ -127,6 +128,17 @@ FString UCataclysmCreaturePanel::ArchetypeNameForRow(
 	return Found ? Found->ArchetypeName : FString();
 }
 
+FString UCataclysmCreaturePanel::NameOf(const ACataclysmEnemyCharacter* Creature,
+									   const UDataTable* EnemyArchetypeTable)
+{
+	if (!Creature)
+	{
+		return FString();
+	}
+	const FString Own = Creature->NameInsteadOfItsRow();
+	return Own.IsEmpty() ? ArchetypeNameForRow(EnemyArchetypeTable, Creature->ArchetypeRow) : Own;
+}
+
 FString UCataclysmCreaturePanel::ModifierNameForRow(
 	const UDataTable* EnemyModifierTable, FName Row)
 {
@@ -195,7 +207,7 @@ FString UCataclysmCreaturePanel::TitleFor(const FString& ArchetypeName,
 
 FBox2D UCataclysmCreaturePanel::PanelBoxFor(const FVector2D& Viewport,
 											float ContentWidth,
-											float ContentHeight)
+											float ContentHeight, float TopPx)
 {
 	const float Floor = static_cast<float>(Viewport.X) * MinimumWidthShare;
 	float Width = FMath::Max(ContentWidth + PaddingPx * 2.0f, Floor);
@@ -210,6 +222,6 @@ FBox2D UCataclysmCreaturePanel::PanelBoxFor(const FVector2D& Viewport,
 	const float Left = FMath::Max((static_cast<float>(Viewport.X) - Width) * 0.5f,
 								  0.0f);
 
-	return FBox2D(FVector2D(Left, TopMarginPx),
-				  FVector2D(Left + Width, TopMarginPx + Height));
+	return FBox2D(FVector2D(Left, TopPx),
+				  FVector2D(Left + Width, TopPx + Height));
 }

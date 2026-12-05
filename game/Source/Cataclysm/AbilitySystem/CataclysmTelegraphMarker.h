@@ -231,6 +231,20 @@ public:
 											   float HalfWidthCm, float Seconds);
 
 	/**
+	 * Draw a cone: the ground a sweep of `AngleDegrees` and `RadiusCm` covers, from `Apex` toward `Facing`, and take it
+	 * away after `Seconds`. **A cone is drawn as a cone**, so the player is not told to leave ground nothing strikes:
+	 * a 120 degree sweep drawn as a full circle marks two thirds more ground than it hits. Issue #3037, slice S4, for
+	 * the Psyker's Mind Lash. Refused as `ShowCircle` is, and for an angle not between 0 and 360 or no facing.
+	 *
+	 * @param Facing  the direction the sweep's middle points; only its floor-plane part is read
+	 */
+	static ACataclysmTelegraphMarker* ShowCone(AActor* Caster, const FVector& Apex, const FVector& Facing,
+											   float RadiusCm, float AngleDegrees, float Seconds);
+
+	/** The degrees of arc one triangle of a cone covers. 24 triangles for a 120 degree cone. */
+	static constexpr float ConeDegreesPerTriangle = 5.0f;
+
+	/**
 	 * Take it away now.
 	 *
 	 * Called when the attack lands and when a wind-up is abandoned. Safe on a
@@ -285,6 +299,19 @@ public:
 	/** Whether this marks a lane rather than a circle. Read by tests. */
 	UFUNCTION(BlueprintPure, Category = "Cataclysm|Telegraph")
 	bool IsLane() const { return LengthCm > 0.0f; }
+
+	/** The cone's whole angle in degrees; zero for a circle or a lane, which is what tells a cone apart. Read by
+	 *  tests. */
+	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Telegraph")
+	float AngleDegrees = 0.0f;
+
+	/** Whether this marks a cone. Read by tests. */
+	UFUNCTION(BlueprintPure, Category = "Cataclysm|Telegraph")
+	bool IsCone() const { return AngleDegrees > 0.0f; }
+
+	/** The cone's fill, a fan of triangles in centimetres around the apex; empty unless this is a cone. Read by
+	 *  tests. */
+	class UProceduralMeshComponent* GetConePatch() const { return ConePatch; }
 
 	/** The innermost band, covering the ground that hurts. Read by tests, which
 	 *  check what it is coloured with, how opaque it is, and that the material
@@ -433,4 +460,24 @@ protected:
 
 	UPROPERTY()
 	TObjectPtr<UStaticMesh> LaneMesh;
+
+	/** A cone's fill and its three outline bands, in the order of the circle's: drawn only by `ShowCone`. */
+	UPROPERTY(VisibleAnywhere, Category = "Cataclysm|Telegraph")
+	TObjectPtr<class UProceduralMeshComponent> ConePatch;
+
+	UPROPERTY(VisibleAnywhere, Category = "Cataclysm|Telegraph")
+	TObjectPtr<class UProceduralMeshComponent> ConeEdge;
+
+	UPROPERTY(VisibleAnywhere, Category = "Cataclysm|Telegraph")
+	TObjectPtr<class UProceduralMeshComponent> ConeRing;
+
+	UPROPERTY(VisibleAnywhere, Category = "Cataclysm|Telegraph")
+	TObjectPtr<class UProceduralMeshComponent> ConeInner;
+
+	/**
+	 * Fills `Component` with a fan of triangles: the cone of this marker grown outward by `GrowByCm` on every side
+	 * (its apex moved back so the straight sides move out by that much), `StepsDown` thicknesses below the fill as
+	 * the circle's bands are, so each band shows only as a rim around the one above it.
+	 */
+	void BuildConeBand(class UProceduralMeshComponent* Component, float GrowByCm, int32 StepsDown) const;
 };

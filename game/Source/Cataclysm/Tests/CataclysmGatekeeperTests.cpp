@@ -621,6 +621,11 @@ bool FCataclysmGatekeeperKeepsEveryEarlierPhasesAbilities::RunTest(const FString
 		return false;
 	}
 
+	// **PAST THE PHASE CHANGE FIRST.** Reaching phase 2 begins the design's 2 second change, during which it starts
+	// nothing new (issue #3037, slice S4; `Cataclysm.PhaseChange.`). This test is about what each phase offers, not
+	// about the change, so it waits the change out before asking the brain to act.
+	AdvanceWorldClock(World, Gatekeeper_t::PhaseChangeSeconds + 0.05);
+
 	TestEqual(TEXT("**phase 2 adds the summon**, which now outranks the sweep"),
 		Brain->ChooseAbility(Close), (int32)Gatekeeper_t::CallTheDamnedAbility);
 
@@ -656,6 +661,9 @@ bool FCataclysmGatekeeperKeepsEveryEarlierPhasesAbilities::RunTest(const FString
 			Boss->CurrentPhase()));
 		return false;
 	}
+
+	// AND PAST THIS PHASE CHANGE TOO, for the reason given at phase 2.
+	AdvanceWorldClock(World, Gatekeeper_t::PhaseChangeSeconds + 0.05);
 
 	TestEqual(TEXT("**phase 3 adds the ring**, which outranks everything"),
 		Brain->ChooseAbility(Close), (int32)Gatekeeper_t::SoulHarvestAbility);
