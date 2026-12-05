@@ -2,6 +2,71 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-04 — The Psyker rises at 65% and is held up by three Psychic Conduits; its health stops at 31% until the last breaks; it then falls, takes 50% more for 6 seconds and begins its third phase on the ground
+
+**Affects:** `game/Source/Cataclysm/Character/CataclysmPsykerCharacter.h` and `.cpp` (the anchors' ring now also stops at a
+wall); `game/Source/Cataclysm/Character/CataclysmPsychicConduitCharacter.h` and `.cpp` (new);
+`game/Source/Cataclysm/Character/CataclysmCharacterBase.h` (`HealthItCannotFallBelow`);
+`game/Source/Cataclysm/AbilitySystem/CataclysmVitalAttributeSet.cpp` (a blow stops at that floor);
+`game/Source/Cataclysm/Tests/CataclysmPsykerTests.cpp`; `tools/tests/test_psyker_matches_the_design.py`;
+`docs/Cataclysm_GDD_v2.md` (the subsection's heading); `game/docs/enemy-source-assets.md` (`Attack7_Flying`'s use);
+this file. No data and no workbook change.
+
+### What it is
+
+Issue #3037, slice S4, pull request P2 of four: the Psyker's air phase, as `docs/Proposal_Psyker_Boss_Fight.md`
+designs it (Ascension, Dive, Mind Rain, The Fall) and the project owner ruled it on 2026-12-04. Mirror Split and
+Psychic Collapse (P3) and pillars that break (P4) are not in this change.
+
+### What the design states, built as stated
+
+- **At 65% it rises**, its mesh raised and its capsule left on the floor ("animation and a raised mesh only ... so
+  every skill still reaches it"), playing FlyingUP for its phase change in place of Gethit3.
+- **Three Psychic Conduits rise**, and while any stands it takes 50% less damage, one multiplier whatever their
+  number. It multiplies with the anchors and the phase change: everything standing during the change lets
+  0.25 x 0.5 x 0.1 of a blow through.
+- **"Ground attacks stop; air attacks begin."** In the air it chooses only Mind Rain and Dive, and on the ground only
+  Mind Lash, Hurled Ruin and Psychic Echo. The other set is given a phase no fight reaches, so every ability keeps its
+  index.
+- **Dive**: a line 4 m wide (a 2 m half-width), warned for 1.5 s, run with the charge the Warden's Stampede uses; it
+  ends where the line ends and hovers there.
+- **Mind Rain**: three circles of 2.5 m, warned for 1.4 s.
+- **The Fall**: when the last conduit breaks it comes down on FlyingDN, takes 50% more damage for 6 seconds
+  (`UCataclysmDamageTakenMultiplier::Hold`) and a ring at its feet shows the window.
+- **Its health cannot fall below 31% until it falls**, the owner's "Keep ban + 31% floor", and **its third phase
+  begins when it falls, not on health**: the floor keeps its health above 30% until then.
+
+### The coordinating session's judgements, approved 2026-12-04
+
+The proposal leaves these open. The writing session proposed each and the coordinating session approved all of them on
+2026-12-04 as its own judgements. **The project owner may change any of them after playing the fight.**
+
+| What | Judgement | Why |
+|---|---|---|
+| Where the floor applies | On every blow and tick, from the fight's start until the fall, and never in phase 3 | The blow that carries it past 65% is written before it rises, so a floor held only in the air would let one blow take it from 66% to 10% and skip the conduits. A fight loaded below 30% is in phase 3 without having fallen (phases are not saved), and a floor there would leave it unkillable |
+| A direct write to health is not held | The floor is on the blow, not on `PreAttributeChange` | A load writes the saved health straight to the attribute ("a boss that was down to a tenth comes back down to a tenth", `FCataclysmSaveApply`), and a floor there would bring a fight saved at 20% back at 31% |
+| The fall begins no phase change | It sets phase 3 directly | The fall is this phase's change, and 90% less for its first 2 seconds would take a third of the 6-second window the design gives as the reward |
+| It does not walk to the room's middle to rise | It rises where it stands | "Above the middle of the room" needs a walk the clips do not cover; the arena of slice S3 can place it |
+| In the air it never walks | Its reach in the air is 100 m, so its brain stands it still and turns it to its target | It moves in the air only by diving |
+| Conduits | 5% of its maximum health each; a 12 m ring turned 60 degrees from the anchors' | The anchors' figures, turned so that a conduit never rises on an anchor |
+| A ring larger than the room | A conduit or anchor whose spot is past the room's wall rises at the last point clear of the wall on the line out from the Psyker, then on the navigation mesh where there is one | The coordinating session's addition of 2026-12-04: "place it at the nearest walkable point". Along the line and not the nearest point in every direction, which can be in the next room through the wall. Found by the sweep a charge uses to stop at a wall |
+| Hover height | 3 m | A body 2.9 m tall clear of the floor and of the player |
+| Dive | 14 m long, 20 m a second, 200% of a hit, 8 s cooldown | Hurled Ruin's 14 m and 8 s; 0.7 s across, the Stampede's run; above the special slot's 150% for a line 4 m wide warned for 1.5 s |
+| Dive's clip | `Attack7_Flying` at its authored speed, started so its measured lowest point (1.125 s) falls in the middle of the dive | The strike at 0.172 s is the lift, not the pass |
+| Mind Rain | Where its target stood now, 1 s and 2 s ago; 150% of a hit per circle, each enemy once per circle; 6 s cooldown | Three points of the path it already remembers for Psychic Echo; the special slot's 150%; it rains between dives |
+| The Fall's ring | 3 m, Mind Lash's reach | Standing in the ring is standing where it hits |
+
+**Its air clips are provisional** with every other clip, until the owner has seen them play.
+
+### What guards it
+
+Seven automation tests in `CataclysmPsykerTests.cpp` and the air rows of `tools/tests/test_psyker_matches_the_design.py`,
+which pin each figure the proposal and the design document state to the C++. Three P1 tests changed: the share with
+anchors and a phase change now includes the conduits (0.0125, not 0.025), the Psyker has five abilities, not three,
+and its change to phase 2 plays FlyingUP.
+
+---
+
 ## 2026-12-04 — The Psyker fights on the ground as the Demonic Cataclysm's boss; a boss changing phase takes 90% less for 2 seconds; a boss bar shows its health and phase marks
 
 **Affects:** `game/Source/Cataclysm/Character/CataclysmPsykerCharacter.h` and `.cpp` (new);

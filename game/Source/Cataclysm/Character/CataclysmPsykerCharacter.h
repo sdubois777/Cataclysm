@@ -17,7 +17,7 @@ class UAnimSequence;
  *
  * THE DESIGN is `docs/Proposal_Psyker_Boss_Fight.md`, ruled by the project owner on 2026-12-04, and the subsection
  * "The Psyker, the Demonic Cataclysm's boss" of `docs/Cataclysm_GDD_v2.md`. Its three phases begin at full health, at
- * 65% and at 30%. This change builds what it does on the ground:
+ * 65% and when it falls. Pull request P1 built what it does on the ground:
  *
  * - **Mind Lash**, its ordinary attack: a 120 degree cone 3 m out, drawn as a cone.
  * - **Hurled Ruin**: a block thrown flat, bursting 1.5 m where it stops, which stops on anything solid in its way.
@@ -26,8 +26,17 @@ class UAnimSequence;
  * - **Soul Anchors**: three at the fight's start, tied to it by drawn tethers; while any stands it takes less damage,
  *   75% times the share still standing, as one "less" multiplier.
  *
- * NOT YET: the air phase (P2: Ascension, the conduits, the 31% floor, Dive, Mind Rain, The Fall), Mirror Split and
- * Psychic Collapse (P3), and pillars that break (P4). Until P2 its second phase fights as its first does.
+ * Pull request P2 builds its air phase, the second:
+ *
+ * - **Ascension**: at 65% it rises (its mesh, not its capsule) and three Psychic Conduits rise around it; while any
+ *   stands it takes 50% less damage. Its ground attacks stop and its air attacks begin.
+ * - **The 31% floor**: until it falls its health cannot be brought below 31%, so the conduits cannot be skipped.
+ * - **Dive**: it flies along a 4 m wide line and strikes everything on it.
+ * - **Mind Rain**: three 2.5 m circles burst under where its target stood in the last few seconds.
+ * - **The Fall**: when the last conduit breaks it comes down, takes 50% more damage for 6 seconds, and its third phase
+ *   begins on the ground with its ground attacks. **The third phase begins on the conduits, not on health.**
+ *
+ * NOT YET: Mirror Split and Psychic Collapse (P3), and pillars that break (P4).
  *
  * IT IS A GATEKEEPER TO THE GAME MODE, which is why it derives from that class: the game mode knows the boss by that
  * class when it records the Cataclysm Boss, seals the stairs, puts it on its rung, saves it and loads it, and the
@@ -53,21 +62,32 @@ public:
 	virtual void PlayPhaseChangeClip(float Seconds) override;
 	virtual bool ResolveBody(bool bIncludeAnimation = true) override;
 
-	virtual float AttackReachCm() const override { return MindLashRadiusCm; }
+	/** Mind Lash's reach on the ground. IN THE AIR, THE ROOM'S, so its brain holds it still and turns it to its target
+	 *  rather than walking after it: it moves in the air only by diving. */
+	virtual float AttackReachCm() const override { return bAirborne ? PsykerAirReachCm : MindLashRadiusCm; }
+
+	/** Rises when its health puts it in phase 2, after its parent has moved it there. */
+	virtual void HealthChanged() override;
+
+	/** 31% of its maximum health until it falls, and nought after it falls or in phase 3. */
+	virtual float HealthItCannotFallBelow() const override;
 
 	/** "The Psyker", in the design's own words, rather than the Gatekeeper row's name it reads. */
 	virtual FString NameInsteadOfItsRow() const override { return PsykerName; }
 	static const TCHAR* PsykerName;
 
-	/** Its own share of a blow: the phase change's, times the Soul Anchors'. Never nought. */
+	/** Its own share of a blow: the phase change's, times the Soul Anchors', times the Psychic Conduits'. Never nought. */
 	virtual float DamageTakenShareFromItsOwnMechanics() const override;
 
-	/** Which entry of `EnemyAbilities` is which. Order is priority, and the basic attack is last. */
+	/** Which entry of `EnemyAbilities` is which. Order is priority. The ground's three come first, the basic attack
+	 *  last of them, and the air's two after, so P1's indices did not move. Only one set can be chosen at a time. */
 	enum : int32
 	{
 		PsychicEchoAbility = 0,
 		HurledRuinAbility = 1,
 		MindLashAbility = 2,
+		MindRainAbility = 3,
+		DiveAbility = 4,
 	};
 
 	// ----------------------------------------------------------------------
@@ -206,6 +226,156 @@ public:
 	int32 SoulAnchorsRaised = 0;
 
 	// ----------------------------------------------------------------------
+	// The air phase, P2: "It plays FlyingUP and hovers. Ground attacks stop; air attacks begin" (the phases table).
+	// ----------------------------------------------------------------------
+
+	/**
+	 * "While it is in the air its health cannot fall below 31%; damage past that is lost" (the owner's answer of
+	 * 2026-12-04: "Keep ban + 31% floor").
+	 *
+	 * HELD FROM THE FIGHT'S START UNTIL THE FALL, not only in the air. A judgement: the blow that carries it past 65% is
+	 * written before it rises, so a floor held only in the air would let one large blow take it from 66% to 10% and
+	 * skip the conduits, which "a player cannot skip the conduits by dealing damage" forbids. On the ground in phase 1
+	 * its health is above 65%, so no blow but that one ever reaches the floor.
+	 */
+	static constexpr float PsykerAirHealthFloorFraction = 0.31f;
+
+	static_assert(PsykerAirHealthFloorFraction > PsykerThirdPhaseHealthFraction,
+		"A floor at or below the third phase's threshold would let damage end the air phase, which the conduits end.");
+
+	/** "Three Psychic Conduits rise around the room. While any conduit stands, it takes 50% less damage: 50% with one
+	 *  conduit or with all of them, not 50% for each". */
+	static constexpr int32 PsychicConduitCount = 3;
+	static constexpr float PsychicConduitsLessFraction = 0.5f;
+
+	/** Judgement, the anchors' figure: each holds 5% of the Psyker's own maximum health. */
+	static constexpr float PsychicConduitHealthFraction = 0.05f;
+
+	/** Judgement: the anchors' 12 m ring, turned 60 degrees so that a conduit never rises on an anchor. */
+	static constexpr float PsychicConduitRingRadiusCm = 1200.0f;
+	static constexpr float PsychicConduitRingTurnDegrees = 60.0f;
+
+	/** Judgement: how far its mesh is raised while it flies. "Animation and a raised mesh only, with the capsule left on
+	 *  the floor, so every skill still reaches it". */
+	static constexpr float PsykerHoverHeightCm = 300.0f;
+
+	/** Its reach in the air: further than any room, so its brain never walks it. */
+	static constexpr float PsykerAirReachCm = 10000.0f;
+
+	/** The phase given to an attack it cannot use where it is now, the ground's in the air and the air's on the ground:
+	 *  a phase no fight reaches, so `ACataclysmEnemyController::ChooseAbility` skips it. */
+	static constexpr int32 PhaseNeverReached = 1000;
+
+	// Dive: "Flies across the room along a line and strikes everything on it, then hovers at the far end", warned by
+	// "The line marker, 4 m wide (radius 2 m); 0.97 s by the rule; proposed 1.5 s". "Heavy hit".
+
+	static constexpr float DiveHalfWidthCm = 200.0f;
+	static constexpr float DiveWindUpSeconds = 1.5f;
+
+	/** Judgement: Hurled Ruin's 14 m, the Gatekeeper's reach at range. */
+	static constexpr float DiveLengthCm = 1400.0f;
+
+	/** Judgement: 20 m a second, so the 14 m are crossed in 0.7 s, the Warden's Stampede's run. */
+	static constexpr float DiveSpeedCmPerSecond = 2000.0f;
+
+	/** Judgement: "Heavy hit", above the special slot's 150% because the line is 1.5 s warned and 4 m wide. */
+	static constexpr float DiveDamagePercent = 200.0f;
+
+	/** Judgement: Hurled Ruin's 8 seconds. */
+	static constexpr float DiveCooldownSeconds = 8.0f;
+
+	// Mind Rain: "Marks three circles of 2.5 m under the player's recent positions; each bursts", "Each circle, 1.11 s by
+	// the rule; proposed 1.4 s".
+
+	static constexpr int32 MindRainCircleCount = 3;
+	static constexpr float MindRainRadiusCm = 250.0f;
+	static constexpr float MindRainWindUpSeconds = 1.4f;
+
+	/** Judgement: where its target stood now, a second ago and two seconds ago. */
+	static constexpr float MindRainSpacingSeconds = 1.0f;
+
+	/** Judgement: the special slot's 150%. */
+	static constexpr float MindRainDamagePercent = 150.0f;
+
+	/** Judgement: 6 seconds, so it rains between dives. */
+	static constexpr float MindRainCooldownSeconds = 6.0f;
+
+	static_assert((MindRainCircleCount - 1) * MindRainSpacingSeconds <= PsychicEchoPathSeconds,
+		"The oldest circle must fall where it still remembers its target standing.");
+
+	// The Fall: "The last conduit breaks; it falls, lands and takes 50% more damage for 6 seconds", "FlyingDN, then a
+	// ring at its feet showing the window".
+
+	static constexpr float TheFallDamageTakenMultiplier = 1.5f;
+	static constexpr float TheFallSeconds = 6.0f;
+
+	/** Judgement: Mind Lash's 3 m, the ground it strikes, so standing in the ring is standing where it hits. */
+	static constexpr float TheFallRingRadiusCm = 300.0f;
+
+	/** Whether it is in the air: from Ascension until The Fall. */
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Cataclysm|Enemy")
+	bool bAirborne = false;
+
+	/** Whether it has fallen. Once, and never back up. */
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Cataclysm|Enemy")
+	bool bHasFallen = false;
+
+	/**
+	 * Rises: raises its mesh, plays FlyingUP, raises the Psychic Conduits, and changes which attacks it can choose.
+	 * Once. Called when it reaches phase 2, from `HealthChanged` and from `Tick` (a loaded fight). PUBLIC FOR TESTS.
+	 *
+	 * @return whether it rose
+	 */
+	bool Ascend();
+
+	/**
+	 * Falls: lowers its mesh, plays FlyingDN, takes 50% more for 6 seconds, draws the ring, and begins phase 3 on the
+	 * ground. Once. Called from `Tick` when no conduit stands. PUBLIC FOR TESTS.
+	 *
+	 * NO PHASE CHANGE BEGINS: a judgement. The fall is this phase's change, and 90% less for its first 2 seconds would
+	 * take a third of the window the design gives as the reward for breaking the conduits.
+	 *
+	 * @return whether it fell
+	 */
+	bool BeginTheFall();
+
+	/** Raises the three Psychic Conduits, once, as `RaiseSoulAnchors` raises the anchors. @return how many it raised */
+	int32 RaisePsychicConduits();
+
+	/** How many of its Psychic Conduits still stand. */
+	int32 PsychicConduitsStanding() const;
+
+	/** The share of a blow its conduits let through: a half while it is in the air and any stands, else the whole. */
+	float PsychicConduitsDamageTakenShare() const;
+
+	UPROPERTY(VisibleAnywhere, Category = "Cataclysm|Enemy")
+	TArray<TWeakObjectPtr<ACataclysmEnemyCharacter>> PsychicConduits;
+
+	UPROPERTY(VisibleAnywhere, Category = "Cataclysm|Enemy")
+	TArray<TWeakObjectPtr<ACataclysmDeviceWire>> PsychicConduitTethers;
+
+	/** How many it raised: three, once. Zero until then. */
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Cataclysm|Enemy")
+	int32 PsychicConduitsRaised = 0;
+
+	/**
+	 * Where Mind Rain's circles fall: for each of now, a second ago and two seconds ago, the remembered point of its
+	 * target's path nearest that time. `Otherwise` alone when it remembers nothing. PUBLIC FOR TESTS.
+	 */
+	TArray<FVector> MindRainCentres(const FVector& Otherwise) const;
+
+	/** The circles Mind Rain marked, frozen when its wind-up began. Read by tests. */
+	TArray<FVector> MindRainCircles;
+
+	/** When Dive's clip reaches its lowest point, measured by `tools/measure_psyker_clips.py` on 2026-12-04
+	 *  (`game/docs/enemy-source-assets.md`): put at the middle of the dive, so it is lowest where the line is crossed. */
+	static constexpr float DiveLowestPointSeconds = 1.125f;
+	static constexpr float DiveClipSeconds = 2.5f;
+
+	/** The wait from the start of Dive's wind-up to the start of its clip. */
+	static float DiveDelaySeconds();
+
+	// ----------------------------------------------------------------------
 	// The path it remembers, and what it leaves
 	// ----------------------------------------------------------------------
 
@@ -247,6 +417,12 @@ public:
 	static const TCHAR* PsychicEchoClipName;
 	static const TCHAR* PhaseChangeClipName;
 	static const TCHAR* PsykerDeathClipName;
+	static const TCHAR* AscensionClipName;
+	static const TCHAR* TheFallClipName;
+	static const TCHAR* HoverClipName;
+	static const TCHAR* DiveClipName;
+	static const TCHAR* MindRainClipName;
+	static const TCHAR* MindRainTags;
 
 	/**
 	 * WHEN EACH CLIP STRIKES, AT ITS AUTHORED SPEED, measured by `tools/measure_psyker_clips.py` on 2026-12-04 (the
@@ -289,12 +465,56 @@ public:
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Cataclysm|Enemy")
 	TObjectPtr<UAnimSequence> PhaseChangeAnimation;
 
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Cataclysm|Enemy")
+	TObjectPtr<UAnimSequence> AscensionAnimation;
+
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Cataclysm|Enemy")
+	TObjectPtr<UAnimSequence> TheFallAnimation;
+
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Cataclysm|Enemy")
+	TObjectPtr<UAnimSequence> HoverAnimation;
+
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Cataclysm|Enemy")
+	TObjectPtr<UAnimSequence> DiveAnimation;
+
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Cataclysm|Enemy")
+	TObjectPtr<UAnimSequence> MindRainAnimation;
+
+	/** Its idle and walk on the ground, kept while it flies on `HoverAnimation`. */
+	UPROPERTY()
+	TObjectPtr<UAnimSequence> GroundIdleAnimation;
+
+	UPROPERTY()
+	TObjectPtr<UAnimSequence> GroundWalkAnimation;
+
 private:
 	/** When the path was last sampled, in world seconds. */
 	float LastPathSampleSeconds = -1.0f;
 
 	/** Moves each tether to run from the Psyker to its anchor, and takes down the tether of a broken one. */
 	void SpanSoulAnchorTethers();
+
+	/** Moves each of `Tethers` to run from the Psyker to its one of `Sources`, and takes down a broken one's. */
+	void SpanTethers(const TArray<TWeakObjectPtr<ACataclysmEnemyCharacter>>& Sources,
+					 TArray<TWeakObjectPtr<ACataclysmDeviceWire>>& Tethers);
+
+	/**
+	 * Raises `Count` floor sources of `SourceClass` in a ring of `RadiusCm` around it, the first at `FirstAngleDegrees`,
+	 * each holding `HealthFraction` of its maximum health, into `Into`. The anchors and the conduits share it.
+	 *
+	 * @return how many it raised
+	 */
+	int32 RaiseRing(TSubclassOf<ACataclysmEnemyCharacter> SourceClass, int32 Count, float RadiusCm,
+					float FirstAngleDegrees, float HealthFraction, TArray<TWeakObjectPtr<ACataclysmEnemyCharacter>>& Into);
+
+	/** Draws Mind Rain's circles and freezes them. */
+	void MarkTheRain(const AActor* Target);
+
+	/** Hits what stands in each circle, once per circle. */
+	void BurstTheRain();
+
+	/** The mesh's height on the ground, kept while it is raised. */
+	float GroundMeshZ = 0.0f;
 
 	/** Draws the glowing path and freezes the lanes it will erupt along. */
 	void MarkTheEcho();

@@ -1,7 +1,8 @@
 """The Psyker's C++ constants must agree with its design.
 
 `game/Source/Cataclysm/Character/CataclysmPsykerCharacter.h` hard-codes the figures
-of the Psyker's fight on the ground (issue #3037, slice S4, pull request P1), and
+of the Psyker's fight on the ground (issue #3037, slice S4, pull request P1) and in
+the air (pull request P2), and
 `docs/Proposal_Psyker_Boss_Fight.md`, ruled by the project owner on 2026-12-04,
 states them. Two copies of one number drift.
 
@@ -10,9 +11,10 @@ WHAT IS CHECKED AGAINST WHAT:
 - every figure below against the proposal, which states them all;
 - the figures the design document's subsection "The Psyker, the Demonic Cataclysm's
   boss" (`docs/Cataclysm_GDD_v2.md`, from pull request #3157) states as well --
-  its phases' thresholds, Mind Lash's cone, Psychic Echo's 3 s and the anchors'
-  count and 75% -- against that subsection too, so the two documents cannot part
-  either;
+  its phases' thresholds, Mind Lash's cone, Psychic Echo's 3 s, the anchors'
+  count and 75%, the 31% floor, the conduits' 50%, Dive's line, Mind Rain's
+  circles and The Fall's 50% for 6 seconds -- against that subsection too, so the
+  two documents cannot part either;
 - its body and the strikes its clips are lined up by against the measurement in
   `game/docs/enemy-source-assets.md`, "The Psyker".
 
@@ -27,8 +29,10 @@ in `test_gatekeeper_matches_the_model.py`; these are pinned to the document.
 
 ONLY WHAT THE DOCUMENT STATES IS PINNED. The figures the C++ labels as judgements
 (Hurled Ruin's range, speed and cooldown, the anchors' health and ring, Psychic
-Echo's 1 m half-width) are not in the document and are not checked here; their
-reasons are in `docs/DECISIONS.md`.
+Echo's 1 m half-width; the conduits' health and ring, the hover height, Dive's
+length, speed, damage and cooldown, Mind Rain's spacing, damage and cooldown, and
+The Fall's ring) are not in the document and are not checked here; their reasons
+are in `docs/DECISIONS.md`.
 
 ITS BODY AND ITS STRIKES ARE PINNED TO THE MEASUREMENT, not to the proposal: the
 editor run of 2026-12-04 (`tools/measure_psyker_clips.py`) is recorded in
@@ -175,6 +179,11 @@ def design_section() -> str:
     ("MindLashRadiusCm", r"Mind Lash: a \d+° cone, (\d+(?:\.\d+)?) m out", CM_PER_METRE),
     ("PsychicEchoPathSeconds", r"walked in the last (\d+(?:\.\d+)?) seconds erupts", 1.0),
     ("SoulAnchorsMostLessFraction", r"The anchors are one multiplier of (\d+)% times the share", 0.01),
+    ("PsykerAirHealthFloorFraction", r"its health stops at (\d+)% until the conduits break", 0.01),
+    ("PsychicConduitsLessFraction", r"the conduits are one of (\d+)% while any stands", 0.01),
+    ("DiveHalfWidthCm", r"Dive: a flight along a line (\d+(?:\.\d+)?) m wide", CM_PER_METRE / 2.0),
+    ("MindRainRadiusCm", r"Mind Rain: three circles of (\d+(?:\.\d+)?) m", CM_PER_METRE),
+    ("TheFallSeconds", r"taking \d+% more damage for (\d+) seconds", 1.0),
 ])
 def test_the_design_documents_subsection_states_the_same_figure(name, pattern, scale):
     """The figures the design document's Psyker subsection states as well as the proposal."""
@@ -239,6 +248,69 @@ def test_its_capsule_is_as_tall_as_the_measured_mesh():
     assert constant("PsykerCapsuleRadius") == figure(section, r"and a\s+radius of (\d+(?:\.\d+)?) cm")
     assert constant("PsykerCapsuleHalfHeight") == pytest.approx(
         figure(section, r"\*\*(\d+(?:\.\d+)?) cm tall\*\*") / 2.0, abs=0.05)
+
+
+# --------------------------------------------------------------------------
+# Its air phase, pull request P2
+# --------------------------------------------------------------------------
+
+def test_the_conduits_take_half_while_any_stands_and_there_are_three():
+    """"Three Psychic Conduits rise around the room. While any conduit stands, it takes 50% less damage"."""
+    row = attack_row("Ascension")
+    assert "Three Psychic Conduits rise" in row, "the design no longer raises three conduits"
+    assert constant("PsychicConduitCount") == 3
+    assert constant("PsychicConduitsLessFraction") == figure(row, r"it takes (\d+)% less damage") / 100.0
+
+
+def test_its_health_stops_at_the_designed_floor_in_the_air():
+    """"While it is in the air its health cannot fall below 31%"."""
+    stated = figure(read(PROPOSAL), r"its health cannot fall below (\d+)%") / 100.0
+    assert constant("PsykerAirHealthFloorFraction") == pytest.approx(stated)
+
+
+def test_dive_is_the_designed_line_and_wind_up():
+    """"The line marker, 4 m wide (radius 2 m); 0.97 s by the rule; proposed 1.5 s"."""
+    row = attack_row("Dive")
+    assert constant("DiveHalfWidthCm") == figure(row, r"4 m wide \(radius (\d+(?:\.\d+)?) m\)") * CM_PER_METRE
+    assert constant("DiveWindUpSeconds") == figure(row, r"proposed (\d+(?:\.\d+)?) s")
+
+
+def test_mind_rain_is_the_designed_circles_and_wind_up():
+    """"Marks three circles of 2.5 m under the player's recent positions", "proposed 1.4 s"."""
+    row = attack_row("Mind Rain")
+    assert "three circles" in row, "the design no longer marks three circles"
+    assert constant("MindRainCircleCount") == 3
+    assert constant("MindRainRadiusCm") == figure(row, r"circles of (\d+(?:\.\d+)?) m") * CM_PER_METRE
+    assert constant("MindRainWindUpSeconds") == figure(row, r"proposed (\d+(?:\.\d+)?) s")
+
+
+def test_the_fall_opens_the_designed_window():
+    """"takes 50% more damage for 6 seconds"."""
+    row = attack_row("The Fall")
+    assert constant("TheFallDamageTakenMultiplier") == pytest.approx(
+        1.0 + figure(row, r"takes (\d+)% more damage") / 100.0)
+    assert constant("TheFallSeconds") == figure(row, r"more damage for (\d+) seconds")
+
+
+@pytest.mark.parametrize("attack,clip,cpp_name", [
+    ("Ascension", "FlyingUP", "AscensionClipName"),
+    ("Dive", "Attack7_Flying", "DiveClipName"),
+    ("Mind Rain", "Flying2", "MindRainClipName"),
+    ("The Fall", "FlyingDN", "TheFallClipName"),
+])
+def test_each_air_attack_plays_the_clip_the_design_names(attack, clip, cpp_name):
+    """The air rows name their clips in their last column, with others beside them, so the name is looked for."""
+    last_column = attack_row(attack).rstrip().rstrip("|").rsplit("|", 1)[-1]
+    assert re.search(rf"\b{re.escape(clip)}\b", last_column), f"the {attack} row no longer names {clip}"
+    assert clip_name(cpp_name) == f"Anim_PsykerEpic_{clip}"
+
+
+def test_dives_clip_is_timed_from_its_measured_lowest_point():
+    """The asset notes: Attack7_Flying is 2.5 s and "its lowest point is at 1.125"."""
+    length, _ = measured_clip("Attack7_Flying")
+    assert constant("DiveClipSeconds") == pytest.approx(length, abs=0.0005)
+    lowest = figure(psyker_section(), r"`Attack7_Flying`[^\n]*lowest point is at (\d+\.\d+)")
+    assert constant("DiveLowestPointSeconds") == pytest.approx(lowest, abs=0.0005)
 
 
 def test_the_constant_reader_really_reads_the_code_and_not_a_comment():

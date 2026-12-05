@@ -396,6 +396,15 @@ public:
 	virtual float DamageTakenShareFromItsOwnMechanics() const { return 1.0f; }
 
 	/**
+	 * The health this character's own fight mechanics hold it at or above, or nought for none. Issue #3037, slice S4,
+	 * pull request P2, for the Psyker: "While it is in the air its health cannot fall below 31%; damage past that is
+	 * lost" (`docs/Proposal_Psyker_Boss_Fight.md`). Read by `UCataclysmVitalAttributeSet` on every blow and tick, which
+	 * takes no more than would leave it there. A direct write to health is not held, so a load writes back what was
+	 * saved. It never raises health: a character already below it loses nothing more to a blow.
+	 */
+	virtual float HealthItCannotFallBelow() const { return 0.0f; }
+
+	/**
 	 * Its health just changed. Inert here.
 	 *
 	 * THE SAME SHAPE AS `HandleDeath`, and called from the same two places in
