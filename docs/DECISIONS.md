@@ -88,6 +88,76 @@ as the next-tier piece's marker is not.
 
 ---
 
+## 2026-12-04 — A death in an arena of the Cataclysm boss dungeon loses the run, and the next run replays the same tier
+
+**Affects:** `game/Source/CataclysmEmpire/Empire/CataclysmEmpireRun.h` and `.cpp` (`LoseTheRun`, `bLost`, `LostDay`,
+`NoteLastRunLost` and the four `LastRunLost` fields); `game/Source/Cataclysm/Player/CataclysmGameInstance.h` and `.cpp`
+(`BeginTheRunAfterALoss`); `game/Source/Cataclysm/Dungeon/CataclysmDungeonGameMode.h` and `.cpp`
+(`EndTheDungeonForADeath`, `LoseTheRunForADeath`, `DeathCostLine`, `LastDeathLostTheRun`);
+`game/Source/Cataclysm/Interface/CataclysmEmpireMapLayout.h` and `.cpp` (`LastRunLostLine`) and
+`CataclysmEmpireMapWidget.cpp`; `game/Source/Cataclysm/Player/CataclysmPlayLoopLog.h` and `.cpp` (`LostRunLine`);
+`game/Source/Cataclysm/Save/CataclysmSaveRecords.h`, `CataclysmSaveGather.cpp` and `CataclysmSaveApply.cpp` (the
+four fields in the run record); comments in `game/Source/Cataclysm/Character/CataclysmPlayerCharacter.cpp`; the tests
+named below; `docs/Cataclysm_GDD_v2.md` (Ending a Run); `docs/Proposal_Cataclysm_Boss_Room.md` (the S5 row); this
+file. Issue [#3034](https://github.com/sdubois777/Cataclysm/issues/3034), slice S5 of the boss-room proposal.
+
+### What the design already said
+
+`docs/Cataclysm_GDD_v2.md`, Ending a Run: "What a failed run costs is the run: the empire and the tier", and the next
+run "replays the same tier — the same number of simultaneous Cataclysms, and the same ones — rather than adding one".
+The owner chose on 2026-12-02 to build the lost-run path with the boss room ("With the boss room (Rec.)"), and said on
+2026-12-04, verbatim: "Either you beat it and move to the next tier, or you lose and have to restart that tier". The
+simulation already ended a run on such a death (`Simulation._finish_current`). No formula or mechanic is new here, so
+no genre research was done: the rule is the design document's.
+
+### What was built
+
+- **A death in any arena of a Cataclysm-type dungeon loses the run.** Every floor of that dungeon is an arena
+  (`FCataclysmDungeonFloorRules::LayoutFor`), so the dungeon's kind decides it, for the earlier arenas as well as the
+  last. Until this change `EndTheDungeonForADeath` returned early for that kind and the player stood back up inside.
+- **The empire's half** (`UCataclysmEmpireRun::LoseTheRun`): the run is marked lost on the day the walk had reached,
+  and the walk's owed days are dropped, as a win drops them.
+- **The character's half** (`UCataclysmGameInstance::BeginTheRunAfterALoss`): this run's kills go to 0, and the next
+  run begins at once at the lost run's tier with the character's order seed, so it faces the same Cataclysms by name.
+  No tier is raised, no boss defeat is recorded, and no passive points are paid.
+- **The player stands up in the level and is sent to the capital of the new run**, as any death that ends a walk is.
+
+### The rulings, the coordinating session's of 2026-12-04 under the owner's delegation; each is a judgement the owner may change
+
+- **R1. The next run's map says the last run was lost**: "Run lost on day D at tier T: died in arena N of M of the
+  Cataclysm dungeon. This run replays tier T against ...". The four figures are saved in the run record **with no
+  save version raised**: since issue #2928 an older version is refused, so raising it would lose the owner's run, and
+  a field missing from an older file keeps its default, 0, which means "the run before was not lost".
+- **R2. The notice the player stands up to is the lost-run line**, in place of the death-cost line, and then the
+  player goes back to the new run's capital.
+- **R3. No save trigger of its own.** `Revive` raises `DeathProcessed` after the loss, which writes the new run's
+  record (run kills included), and the trip to the capital writes both records (`LeavingTheLevel`).
+- **R4. This run's kills go to 0; the lifetime count is kept.**
+- **R5. The playtest switch `Cataclysm.DeathKeepsThePlayerInTheDungeon` still keeps the player inside an arena**, and
+  nothing is lost, so the owner can practise the boss.
+- **R6. No days are charged and the walk's owed days are not run**; nothing resolves; empire upgrade points and gold
+  from earlier clears are kept, since both are held outside the run.
+- **R7. No equipment is lost.** Equipment loss on a death in Hardcore and Heretic is not built for any death.
+
+### Not built here
+
+The capital falling and the Last Stand (issue #43). A kill by the Worn Residue double, which the design also lists as
+ending a run: the double exists as a creature and ends no run; the coordinating session holds the question for the
+owner after the boss fight.
+
+### Tests
+
+`Cataclysm.LosingTheRun.` is a new group in `CataclysmLosingTheRunTests.cpp`:
+`ADeathInTheLastArenaBeginsTheNextRunAtTheSameTier`, `ADeathInAnEarlierArenaLosesTheRunToo`,
+`WhatIsHeldOutsideTheRunIsKept`, `ThePlaytestSwitchStillKeepsThePlayerInside` and
+`TheNextRunsMapSaysTheLastRunWasLost`. `Cataclysm.Travel.ADeathInTheCataclysmsOwnDungeonStandsThePlayerBackUpInside`
+is replaced by `Cataclysm.Travel.ADeathInTheCataclysmDungeonLosesTheRunAndGoesBackToTheCapital`. New:
+`Cataclysm.SaveLoad.ASaveMadeDeadInAnArenaLosesTheRunWhenLoaded` and
+`Cataclysm.EmpireRun.LosingTheRunDropsTheOwedDaysAndMarksItLost`. Python:
+`tools/tests/test_a_death_in_the_cataclysm_dungeon_loses_the_run.py`.
+
+---
+
 ## 2026-12-04 — At 20% the Psyker splits into three bodies that each hold a third of its health and carry its stats; they join after 20 seconds, and Psychic Collapse is smaller and weaker for each one killed
 
 **Affects:** `game/Source/Cataclysm/Character/CataclysmPsykerCharacter.h` and `.cpp`;

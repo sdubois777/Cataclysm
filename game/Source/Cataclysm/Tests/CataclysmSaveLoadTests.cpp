@@ -1661,6 +1661,97 @@ bool FCataclysmSaveLoadDungeonDeathTest::RunTest(const FString&)
 }
 
 /**
+ * A character saved dead in arena 2 of 2 of a Cataclysm boss dungeon -- the death's own write, made before it stood up
+ * -- is loaded dead, and standing up loses the run there as it would have before the quit: the walk ends, a new run
+ * begins at the saved run's tier carrying arena 2 of 2, and the character goes to the capital. The record on disk
+ * afterwards is the new run's (the coordinating session's ruling R3 of 2026-12-04: no save trigger of its own). Issue
+ * #3034. `Cataclysm.SaveLoad.ADeathInADungeonIsPaidForAfterALoad`, above, is the ordinary dungeon's. Prints "LOAD
+ * ARENA DEATH".
+ */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmSaveLoadArenaDeathTest,
+	"Cataclysm.SaveLoad.ASaveMadeDeadInAnArenaLosesTheRunWhenLoaded",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmSaveLoadArenaDeathTest::RunTest(const FString&)
+{
+	using namespace CataclysmSaveLoadTest;
+	const CataclysmTestRun::FBuiltAsWritten BuiltAsWrittenWholeTest; // Issue #2928: a loss reads the character's draw.
+
+	FSavedInADungeon Saved;
+	ON_SCOPE_EXIT { Saved.Forget(); };
+	if (!SaveInADungeon(*this, /*bDies=*/true, /*bWithTheGuide=*/false, /*Floor=*/2, Saved, ECataclysmType::None,
+						MakeItABossDungeon({ECataclysmType::Death, ECataclysmType::Demonic})))
+	{
+		return false;
+	}
+
+	FDungeonScene Scene = MakeDungeonScene();
+	if (!TestTrue(TEXT("set-up: the loading dungeon world was built"), Scene.IsUsable()))
+	{
+		if (Scene.Base.World)
+		{
+			Scene.Base.World->DestroyWorld(false);
+		}
+		return false;
+	}
+	ON_SCOPE_EXIT { Scene.Base.World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+
+	const FCataclysmLoadReport Report = FCataclysmSaveLoad::CharacterAndRun(*Scene.Base.World, *Scene.Base.Character,
+																			 Saved.CharacterId);
+	const bool bDeadAfterTheLoad = UCataclysmSkillEffects::IsDead(Scene.Base.Character);
+	UCataclysmEmpireRun* Loaded = Scene.Base.Instance->EmpireRun.Get();
+	const int32 Tier = Loaded ? Loaded->DifficultyTier : -1;
+	const int32 WalkingAfterTheLoad = Scene.Mode->EmpireDungeonId;
+	const int32 FloorAfterTheLoad = Scene.Mode->FloorNumber;
+
+	Scene.Base.Character->Revive();
+	const UCataclysmEmpireRun* Next = Scene.Base.Instance->EmpireRun.Get();
+	WaitForSlot(Saved.RunSlot());
+	const UCataclysmRunSave* Record = Read<UCataclysmRunSave>(Saved.RunSlot());
+
+	AddInfo(FString::Printf(TEXT("LOAD ARENA DEATH: %s (%s); %s after the load, walking %d on floor %d; the loaded run %s, "
+								 "a new one %s at tier %d (was %d), arena %d of %d; walking %d; asked for '%s'; the "
+								 "record day %d (the new run's %d) walking %d, lost-run arena %d of %d"),
+							FCataclysmSaveLoad::Describe(Report.Outcome), *Report.Why,
+							bDeadAfterTheLoad ? TEXT("dead") : TEXT("ALIVE"), WalkingAfterTheLoad, FloorAfterTheLoad,
+							Loaded && Loaded->bLost ? TEXT("lost") : TEXT("NOT lost"),
+							Next != Loaded ? TEXT("yes") : TEXT("NO"), Next ? Next->DifficultyTier : -1, Tier,
+							Next ? Next->LastRunLostArena : -1, Next ? Next->LastRunLostArenas : -1,
+							Scene.Mode->EmpireDungeonId, *Scene.Mode->TravelRequested(), Record ? Record->Day : -1,
+							Next ? Next->Day() : -1, Record ? Record->CurrentDungeonId : -2,
+							Record ? Record->LastRunLostArena : -1, Record ? Record->LastRunLostArenas : -1));
+
+	TestEqual(TEXT("the load put the character and its run back"),
+			  static_cast<int32>(Report.Outcome), static_cast<int32>(ECataclysmLoadOutcome::Loaded));
+	TestTrue(TEXT("the character is dead after the load"), bDeadAfterTheLoad);
+	TestEqual(TEXT("in the boss dungeon"), WalkingAfterTheLoad, Saved.DungeonId);
+	TestEqual(TEXT("on arena 2"), FloorAfterTheLoad, 2);
+	if (!TestNotNull(TEXT("set-up: the load gave the game a run"), Loaded))
+	{
+		return false;
+	}
+	TestTrue(TEXT("standing up lost the loaded run"), Loaded->bLost);
+	if (!TestTrue(TEXT("and began a new one"), Next != nullptr && Next != Loaded))
+	{
+		return false;
+	}
+	TestEqual(TEXT("at the saved run's tier"), Next->DifficultyTier, Tier);
+	TestEqual(TEXT("carrying arena 2"), Next->LastRunLostArena, 2);
+	TestEqual(TEXT("of 2"), Next->LastRunLostArenas, 2);
+	TestEqual(TEXT("the walk ended"), Scene.Mode->EmpireDungeonId, static_cast<int32>(INDEX_NONE));
+	TestEqual(TEXT("and the character travels to the capital"), Scene.Mode->TravelRequested(),
+			  FString(UCataclysmCharacterSelectWidget::CapitalMap));
+	if (TestNotNull(TEXT("the run record was written"), Record))
+	{
+		TestEqual(TEXT("it is the new run's: walking nothing"), Record->CurrentDungeonId, static_cast<int32>(INDEX_NONE));
+		TestEqual(TEXT("on the new run's day"), Record->Day, Next->Day());
+		TestEqual(TEXT("carrying arena 2"), Record->LastRunLostArena, 2);
+		TestEqual(TEXT("of 2"), Record->LastRunLostArenas, 2);
+	}
+	return true;
+}
+
+/**
  * A run saved inside a dungeon that cannot be entered again here is refused, and nothing changes: no dungeon in the
  * level, a walk already under way, a dungeon the record does not hold, a floor the dungeon does not have.
  */
@@ -12010,6 +12101,8 @@ namespace CataclysmTravelTest
 		FString DeathLine;
 		FString ClearLine;
 		FString ReturnLine;
+		// THE LOST-RUN LINE OF THE RUN LOADED, empty unless the run before it was lost. Issue #3034.
+		FString LostLine;
 		// THE PLAY LOOP'S ACCOUNT OF THE DAYS AWAY, as the arrival left it on the game instance: empty once the capital
 		// has said it. Issue #2733 slice 4.
 		FString AwayLeft = TEXT("(not read)");
@@ -12053,6 +12146,7 @@ namespace CataclysmTravelTest
 		Out.DeathLine = UCataclysmEmpireMapLayout::LastDeathLine(Run);
 		Out.ClearLine = UCataclysmEmpireMapLayout::LastClearLine(Run);
 		Out.ReturnLine = UCataclysmEmpireMapLayout::ReturnLine(Run);
+		Out.LostLine = UCataclysmEmpireMapLayout::LastRunLostLine(Run);
 		return true;
 	}
 }
@@ -12529,17 +12623,21 @@ bool FCataclysmTravelDeathTest::RunTest(const FString&)
 }
 
 /**
- * A death in the Cataclysm's own dungeon ends no walk -- `EndTheDungeonForADeath` leaves that dungeon alone by ruling --
- * so the character stands back up inside and goes nowhere: still walking it, still writing. The death in an ordinary
- * dungeon, above, is the control. Prints "TRAVEL BOSS DEATH".
+ * A death in the Cataclysm's own dungeon loses the run (issue #3034, slice S5 of `docs/Proposal_Cataclysm_Boss_Room.md`):
+ * the walk ends, a new run begins at the same tier, the character stands up and is sent to the capital, carried, and
+ * the record on disk is the new run's -- walking nothing, on its own day, carrying the lost-run line's figures. The
+ * capital it arrives in loads the new run and its map has the lost-run line. Until 2026-12-04 this test was
+ * `Cataclysm.Travel.ADeathInTheCataclysmsOwnDungeonStandsThePlayerBackUpInside`, which held the opposite: the death ended
+ * no walk. The death in an ordinary dungeon, above, is the control. Prints "TRAVEL BOSS DEATH".
  */
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmTravelBossDeathTest,
-	"Cataclysm.Travel.ADeathInTheCataclysmsOwnDungeonStandsThePlayerBackUpInside",
+	"Cataclysm.Travel.ADeathInTheCataclysmDungeonLosesTheRunAndGoesBackToTheCapital",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
 bool FCataclysmTravelBossDeathTest::RunTest(const FString&)
 {
 	using namespace CataclysmTravelTest;
+	const CataclysmTestRun::FBuiltAsWritten BuiltAsWrittenWholeTest; // Issue #2928: a loss reads the character's draw.
 
 	FWalking Walking;
 	ON_SCOPE_EXIT
@@ -12558,25 +12656,63 @@ bool FCataclysmTravelBossDeathTest::RunTest(const FString&)
 	ACataclysmDungeonGameMode* Mode = Walking.Scene.Mode;
 	ACataclysmPlayerCharacter* Character = Walking.Scene.Base.Character;
 
+	const int32 Tier = Walking.Run->DifficultyTier;
 	UCataclysmSkillEffects::ReduceHealthDirectly(Character, Character, 1000000.0f);
 	if (!TestTrue(TEXT("set-up: the character died"), UCataclysmSkillEffects::IsDead(Character)))
 	{
 		return false;
 	}
 	Character->Revive();
+	const UCataclysmEmpireRun* Next = Walking.Scene.Base.Instance->EmpireRun.Get();
+	const FGuid Carried = Walking.Scene.Base.Instance->PendingCharacterId;
+	const UCataclysmRunSave* Record = Read<UCataclysmRunSave>(Walking.RunSlot());
 
-	AddInfo(FString::Printf(TEXT("TRAVEL BOSS DEATH: stood up %s; walking %d (the dungeon %d); asked for '%s'; writing "
-								 "%s; carried %s"),
+	FArrived Arrived;
+	const bool bArrived = ArriveInTheCapital(*this, Carried, Arrived);
+
+	AddInfo(FString::Printf(TEXT("TRAVEL BOSS DEATH: stood up %s; walking %d (the dungeon %d); the run %s, a new one %s "
+								 "at tier %d (was %d); asked for '%s'; carried %s; the record day %d (the new run's %d) "
+								 "walking %d floor %d, lost-run tier %d arena %d of %d; the capital: outcome %d, day %d"),
 							UCataclysmSkillEffects::IsDead(Character) ? TEXT("NO") : TEXT("yes"), Mode->EmpireDungeonId,
-							Walking.DungeonId, *Mode->TravelRequested(),
-							Walking.Scene.Base.Writer->IsWriting() ? TEXT("yes") : TEXT("NO"),
-							Walking.Scene.Base.Instance->PendingCharacterId.IsValid() ? TEXT("SOMEONE") : TEXT("nobody")));
+							Walking.DungeonId, Walking.Run->bLost ? TEXT("lost") : TEXT("NOT lost"),
+							Next != Walking.Run ? TEXT("yes") : TEXT("NO"), Next ? Next->DifficultyTier : -1, Tier,
+							*Mode->TravelRequested(),
+							Carried == Walking.CharacterId ? TEXT("the character") : TEXT("NOT the character"),
+							Record ? Record->Day : -1, Next ? Next->Day() : -1, Record ? Record->CurrentDungeonId : -2,
+							Record ? Record->Floor.Floor : -1, Record ? Record->LastRunLostTier : -1,
+							Record ? Record->LastRunLostArena : -1, Record ? Record->LastRunLostArenas : -1,
+							static_cast<int32>(Arrived.Outcome), Arrived.Day));
 
 	TestFalse(TEXT("the character stood back up"), UCataclysmSkillEffects::IsDead(Character));
-	TestEqual(TEXT("still walking the Cataclysm's own dungeon"), Mode->EmpireDungeonId, Walking.DungeonId);
-	TestEqual(TEXT("and going nowhere"), Mode->TravelRequested(), FString());
-	TestTrue(TEXT("the writer still writing"), Walking.Scene.Base.Writer->IsWriting());
-	TestFalse(TEXT("and nobody carried"), Walking.Scene.Base.Instance->PendingCharacterId.IsValid());
+	TestEqual(TEXT("the walk ended"), Mode->EmpireDungeonId, static_cast<int32>(INDEX_NONE));
+	TestTrue(TEXT("the run was lost"), Walking.Run->bLost);
+	if (!TestTrue(TEXT("and a new run began"), Next != nullptr && Next != Walking.Run))
+	{
+		return false;
+	}
+	TestEqual(TEXT("at the same tier"), Next->DifficultyTier, Tier);
+	TestEqual(TEXT("standing up sends it to the capital"), Mode->TravelRequested(),
+			  FString(UCataclysmCharacterSelectWidget::CapitalMap));
+	TestEqual(TEXT("carried"), Carried, Walking.CharacterId);
+	if (TestNotNull(TEXT("the run record was written"), Record))
+	{
+		TestEqual(TEXT("it is the new run's: walking nothing"), Record->CurrentDungeonId, static_cast<int32>(INDEX_NONE));
+		TestEqual(TEXT("with no floor"), Record->Floor.Floor, 0);
+		TestEqual(TEXT("on the new run's day"), Record->Day, Next->Day());
+		TestEqual(TEXT("at the same tier"), Record->DifficultyTier, Tier);
+		TestEqual(TEXT("carrying the lost run's tier"), Record->LastRunLostTier, Tier);
+		TestEqual(TEXT("and the arena died in, the first"), Record->LastRunLostArena, 1);
+	}
+	if (!bArrived)
+	{
+		return true;
+	}
+	TestEqual(TEXT("the capital loads the character"), static_cast<int32>(Arrived.Outcome),
+			  static_cast<int32>(ACataclysmGameMode::EPendingLoad::Loaded));
+	TestEqual(TEXT("on the new run's day"), Arrived.Day, Next->Day());
+	TestFalse(TEXT("the capital's map has a lost-run line"), Arrived.LostLine.IsEmpty());
+	TestEqual(TEXT("the line the new run had before the trip"), Arrived.LostLine,
+			  UCataclysmEmpireMapLayout::LastRunLostLine(Next));
 	return true;
 }
 
