@@ -642,7 +642,7 @@ namespace CataclysmPsykerSplit
 	{
 		const UCataclysmAbilitySystemComponent* AbilitySystem =
 			Cast<UCataclysmAbilitySystemComponent>(UCataclysmTargeting::AbilitySystemOf(Body));
-		AActor* Attacker = AbilitySystem ? AbilitySystem->GetLastBlow().Attacker : nullptr;
+		AActor* Attacker = AbilitySystem ? AbilitySystem->GetLastBlow().Attacker.Get() : nullptr;
 		return IsValid(Attacker) ? Attacker : nullptr;
 	}
 }
