@@ -1143,10 +1143,15 @@ public:
 	 * evasion, block, armour, resistance, a critical strike or an ailment should
 	 * touch it either.
 	 *
+	 * `bEvenIfImmune` TAKES IT EVEN FROM A CHARACTER IMMUNE TO THE INSTIGATOR, which nothing else does: for a death a
+	 * script owes, not a blow. Today only a Psyker whose last Mirror Split body is killed
+	 * (`ACataclysmPsykerCharacter::DieWithItsLastBody`), whose killer the player's "immune after 15 seconds" row would
+	 * otherwise refuse. The coordinating session's judgement, 2026-12-05; issue #3037.
+	 *
 	 * @return whether any health was taken
 	 */
 	static bool ReduceHealthDirectly(AActor* Instigator, AActor* Target,
-									 float Amount);
+									 float Amount, bool bEvenIfImmune = false);
 
 	/**
 	 * Send a blow at a target and, if asked, report what became of it.

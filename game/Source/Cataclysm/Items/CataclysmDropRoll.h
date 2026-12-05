@@ -757,9 +757,13 @@ public:
 	static FString RollSlot(const UDataTable* BaseTable, FRandomStream& Stream);
 
 	/** A random base within one slot, all equally likely. Returns NAME_None
-	 *  when the slot has no bases. */
+	 *  when the slot has no bases.
+	 *
+	 *  `WeaponType`, when given, keeps only the bases whose `WeaponType` is it: the hoard's guaranteed upgrade for a
+	 *  weapon slot is the worn weapon's own type (issue #3037, slice S6, ruling R3). Empty, every other caller's, keeps
+	 *  every base in the slot and draws exactly what it drew before. */
 	static FName RollBase(const UDataTable* BaseTable, const FString& Slot,
-						  FRandomStream& Stream);
+						  FRandomStream& Stream, const FString& WeaponType = FString());
 
 	/**
 	 * Which damage types a weapon of this type can carry at all.
@@ -1268,6 +1272,9 @@ public:
 	 *        `DifficultyTier`, which rolls exactly what it rolled before
 	 * @param HeldWeapons  the weapons the player holds as the item drops, which a ring's skill-specific enchantments
 	 *        favour (issue #2882); null is none. A weapon favours its own skills whatever this holds.
+	 * @param WeaponType  the weapon type its base must be (`RollBase`); empty, every caller's but the hoard's guaranteed
+	 *        upgrade for a weapon slot (issue #3037, slice S6), is any base in the slot, and draws exactly what it drew
+	 *        before
 	 * @return false when a table is missing or the pool cannot fill the item
 	 */
 	static bool RollItem(const UDataTable* BaseTable,
@@ -1285,7 +1292,8 @@ public:
 						 ECataclysmRarity LowestRarity = ECataclysmRarity::Everyday,
 						 ECataclysmRarity HighestRarity = ECataclysmRarity::Cataclysmic,
 						 int32 RarityTier = 0,
-						 const TArray<FCataclysmWeaponCarrying>* HeldWeapons = nullptr);
+						 const TArray<FCataclysmWeaponCarrying>* HeldWeapons = nullptr,
+						 const FString& WeaponType = FString());
 
 	// -----------------------------------------------------------------------
 	// What a kill drops

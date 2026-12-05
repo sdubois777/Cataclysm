@@ -552,6 +552,7 @@ FVector ACataclysmProjectile::TraceStep(const FVector& From, const FVector& To)
 	if (World->LineTraceSingleByChannel(Blocked, From, To, ECC_Visibility, Query))
 	{
 		bBlockedByGeometry = true;
+		BlockedBy = Blocked.GetActor();
 		return Blocked.ImpactPoint;
 	}
 	return To;

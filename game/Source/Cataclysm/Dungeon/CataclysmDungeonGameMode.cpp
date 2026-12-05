@@ -2,6 +2,7 @@
 
 #include "Dungeon/CataclysmDungeonGameMode.h"
 #include "Dungeon/CataclysmArenaBossStrength.h"
+#include "Items/CataclysmHoard.h"
 #include "Character/CataclysmConsumptionDoubleCharacter.h"
 #include "Character/CataclysmCorruptedStalkerCharacter.h"
 #include "Dungeon/CataclysmFloorObject.h"
@@ -6039,6 +6040,7 @@ void ACataclysmDungeonGameMode::NoteTheCataclysmBoss(ACataclysmEnemyCharacter* B
 {
 	CataclysmBoss = Boss;
 	bCataclysmBossPlaced = Boss != nullptr;
+	bCataclysmHoardDropped = false;
 	UE_LOG(LogCataclysm, Log, TEXT("Cataclysm boss dungeon: the Cataclysm Boss %s stands on floor %d; the way out is "
 								   "sealed until it dies"),
 		   Boss ? *Boss->GetName() : TEXT("(none)"), FloorNumber);
@@ -6090,11 +6092,8 @@ void ACataclysmDungeonGameMode::GiveTheArenaBossItsContributions(ACataclysmEnemy
 		UCataclysmEmpireRun::ContributionsToTheArenaOf(Arena, Dungeon->Arenas, Run->CataclysmContributions);
 
 	// A BOSS THAT CALLS is one with a Summon among its attacks, whatever its class: the Gatekeeper's Call the Damned.
-	bool bCalls = false;
-	for (const FCataclysmEnemyAbility& Ability : Boss->EnemyAbilities())
-	{
-		bCalls |= Ability.Shape == ECataclysmSkillShape::Summon;
-	}
+	// Asked through `FCataclysmArenaBossStrength::Calls`, as the empire map asks it, since slice S7.
+	const bool bCalls = FCataclysmArenaBossStrength::Calls(Boss->EnemyAbilities());
 	const FCataclysmArenaBossStrength Strength = FCataclysmArenaBossStrength::For(Held, bCalls);
 
 	Boss->ContributedAttackSpeedMultiplier = Strength.AttackSpeedMultiplier;
@@ -6196,6 +6195,47 @@ void ACataclysmDungeonGameMode::NoteDeathForTheCataclysmBoss(const FCataclysmDea
 	UE_LOG(LogCataclysm, Log, TEXT("Cataclysm boss dungeon: the Cataclysm Boss died on floor %d; the stairs are open"),
 		   FloorNumber);
 	RefreshFloorModifierPanel();
+
+	// THE HOARD, ON THE LAST ARENA ONLY, ONCE, AND NOT FOR A DEATH THAT PAYS NOTHING. Issue #3037, slice S6: ruling R6,
+	// the last arena's boss with its own arena's contributions.
+	ACataclysmEnemyCharacter* Boss = CataclysmBoss.Get();
+	if (bCataclysmHoardDropped || !IsOnTheLastFloor() || CurrentFloor == nullptr || !Boss->PaysForItsDeath())
+	{
+		return;
+	}
+	bCataclysmHoardDropped = true;
+
+	UWorld* World = GetWorld();
+	const int32 Tier = ACataclysmGameMode::DifficultyTierIn(World);
+	FCataclysmArenaContributions Held;
+	const UCataclysmEmpireRun* Run = EmpireRun();
+	const FCataclysmDungeon* Dungeon = BoundDungeon();
+	if (Run != nullptr && Dungeon != nullptr)
+	{
+		Held = UCataclysmEmpireRun::ContributionsToTheArenaOf(CataclysmTheBossBelongsTo(), Dungeon->Arenas,
+															  Run->CataclysmContributions);
+	}
+	const int32 Items = FCataclysmHoard::ItemsAt(Tier, Held);
+
+	// THE GUARANTEED UPGRADES, AGAINST WHAT THE PLAYER WEARS AS THE BOSS DIES. None of the base count's upgrades is
+	// lost to the raise, and none is added by it (ruling R1).
+	const APlayerController* Controller = World ? World->GetFirstPlayerController() : nullptr;
+	const ACataclysmPlayerCharacter* Player = Controller ? Cast<ACataclysmPlayerCharacter>(Controller->GetPawn()) : nullptr;
+	const UCataclysmEquipmentComponent* Equipment = Player ? Player->GetEquipment() : nullptr;
+	const ECataclysmRarity Best = UCataclysmDropRoll::HighestDroppableRarity(Tier);
+	const TArray<FCataclysmHoardUpgrade> Plan = FCataclysmHoard::UpgradePlanFor(
+		Equipment ? Equipment->GetSlots() : TArray<FCataclysmItem>(), Best,
+		UCataclysmDropRoll::GearLevelGateFor(UCataclysmDropRoll::LoadGearRarityTable(), Best),
+		FMath::Min(FCataclysmHoard::UpgradesAt(Tier), Items), UCataclysmItemModifiers::LoadBaseTable());
+
+	FRandomStream Stream(FCataclysmFloorGenerator::SeedForFloor(CurrentFloor->GetPlan().Seed, HoardDropsSalt));
+	const FCataclysmHoardDropped Dropped =
+		UCataclysmDropSpawner::SpawnTheHoardFor(World, Tier, Items, Plan, Boss->GetActorLocation(), Stream);
+	UE_LOG(LogCataclysm, Log, TEXT("Cataclysm boss dungeon: the last arena's boss dropped its hoard at tier %d: %d items "
+								   "(%d of them upgrades), %d crafting materials in %d stacks; the arena held %.2f "
+								   "contributions, %.2f of them Cow Level"),
+		   Tier, Dropped.Items, Dropped.Upgrades, Dropped.Materials, Dropped.MaterialStacks, Held.Total(),
+		   Held.Of(ECataclysmDungeonSubType::CowLevel));
 }
 
 float ACataclysmDungeonGameMode::EdictStrengthHere() const

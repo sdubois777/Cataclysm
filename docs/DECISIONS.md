@@ -77,6 +77,154 @@ five are taken out before earlier scripts.
 
 ---
 
+## 2026-12-05 — The empire map's boss brief gives each arena's boss and what it has taken, with the figures the fight applies, compounded; ten wording rulings are the coordinating session's judgements
+
+**Affects:** `game/Source/Cataclysm/Interface/CataclysmEmpireMapLayout.h` and `.cpp` (`ArenaBossLine`, and the brief's
+arena branch); `game/Source/Cataclysm/Dungeon/CataclysmArenaBossStrength.h` and `.cpp` (`Calls`, now shared by the
+fight and the map); `game/Source/Cataclysm/Dungeon/CataclysmDungeonGameMode.cpp` (`GiveTheArenaBossItsContributions`
+asks `Calls`); `game/Source/Cataclysm/Tests/CataclysmBossOnTheMapTests.cpp`;
+`tools/tests/test_the_boss_marker_example_compounds.py` (new); `docs/Cataclysm_GDD_v2.md` (the marker's bullet under
+"What the player's clearing gives the bosses"); `docs/Proposal_Cataclysm_Boss_Room.md` (the S7 row); this file. No data
+and no workbook change.
+
+### What it is
+
+Issue [#3037](https://github.com/sdubois777/Cataclysm/issues/3037), slice S7: the design document says the empire map's
+marker for the Cataclysm dungeon "lists each arena's boss and what it has taken". The brief shown when the marker is
+pressed now holds one sentence per arena, in the order they are fought, between the walk and "It stands on no city":
+
+> Arena 1, Gatekeeper (Death): health +15% from 7 Elite dungeons; 1 more creature per call from 5 Horde dungeons; 3
+> Volatile dungeons, one more enemy modifier at 4.
+
+The figures are the fight's: each is `FCataclysmArenaBossStrength::For` of what
+`UCataclysmEmpireRun::ContributionsToTheArenaOf` gives that arena, and whether the boss calls is asked of the class
+the fight places, through the one function both now use.
+
+**The design document's example was corrected.** It read "health +14% from 7 Elite dungeons", which is 7 × 2% added.
+The fight compounds, 1.02 to the 7th power is 1.149, and the brief shows +15%. The bullet now says the growth compounds,
+and `tools/tests/test_the_boss_marker_example_compounds.py` holds the example to the header's `Growth` (proved: put
+back to +14%, two of its three tests fail).
+
+**No genre research was done for this**, because nothing here is a formula: the strength is S4's, already decided
+(2026-12-04, "Each arena's boss takes the ordinary dungeons defeated as its sub-types say, compounded"). What follows is
+how it is worded.
+
+### The coordinating session's judgements, approved 2026-12-05; the owner may change any of them
+
+The writing session proposed each; the coordinating session approved them, with R6 changed.
+
+| | Ruling |
+|---|---|
+| R1 | The sentences go in the brief shown on pressing the marker. The box's label is unchanged ("Cataclysm boss: 3 arenas"), because it is two cities wide. |
+| R2 | Figures are compounded, as the fight applies them, and rounded to a whole percent. |
+| R3 | A count that is a share of contributions nobody sent, spread evenly over the arenas, is shown to one decimal when it is not whole: "1.5 Elite dungeons". |
+| R4 | One clause per sub-type, and "health +N% in all" or "damage +N% in all" when two or more sources raise that statistic, the compounded product. |
+| R5 | Horde or Volatile short of 4 says what 4 gives: "3 Volatile dungeons, one more enemy modifier at 4". Horde given to a boss that calls nothing is health, "since it calls nothing". |
+| R6 | **Changed by the coordinating session.** The last arena's sentence ends with what its hoard will hold, read from S6's own functions, for example "Its hoard: 9 Masterful items, up to 3 of them upgrades over what you wear when it drops"; **the upgrade figure is a maximum, the tier's planned count from S6's own function, and the sentence says it is decided when the hoard drops, because the upgrade plan gives fewer when fewer worn slots can be beaten** (the coordinating session, 2026-12-05). `Cataclysm.BossOnTheMap.TheLastArenaSaysWhatItsHoardWillHold` will check the item count exactly and the "up to" figure against S6's per-tier upgrade count, with a Cow Level control. Cow Level contributions appear there as quantity, not as strength. Earlier arenas get no hoard clause. Built in `UCataclysmEmpireMapLayout::HoardSentence` once S6 was on development. A Cow Level contribution to an earlier arena reads "no strength from 1 Cow Level dungeon"; one to the last arena is named in the hoard, "with +10% hoard items each from 1 Cow Level dungeon", and a last arena holding only Cow Level "has taken no strength": the writing session's judgement, approved by the coordinating session on 2026-12-05, which the owner may change. |
+| R7 | Contributions with no recorded sub-type, which an older save was converted into, read "dungeons whose kind was not recorded". |
+| R8 | The Psyker is "The Psyker", its own name; the Gatekeeper is named from its row key. |
+| R9 | Ability levels are not shown. |
+| R10 | An arena that has taken nothing says "has taken nothing". |
+
+**The owner's save** (one arena, Demonic's, tier 1, nine contributions with neither sender nor sub-type) reads:
+"Arena 1, The Psyker (Demonic): health +9% and damage +9% from 9 dungeons whose kind was not recorded. Its hoard: 9
+Masterful items, up to 3 of them upgrades over what you wear when it drops." The 9 is S6's `FCataclysmHoard::ItemsAt(1,
+...)`, 8 × 1.18 = 9.44 rounded down; the 3 is tier 1's planned upgrades, and how many the hoard gives is decided when
+it drops, from what the player wears then. Masterful is tier 1's best droppable rarity, as the Unreal run printed it on 2026-12-05.
+
+### Evidence
+
+The Unreal tests are registered and not yet run; this entry states no Unreal result. The Python figures are on the
+pull request.
+
+---
+
+## 2026-12-04 — The last arena's boss drops the hoard; its guaranteed upgrades are planned by gear term, and the design's re-roll rule and quantity arithmetic are corrected
+
+**Affects:** `game/Source/Cataclysm/Items/CataclysmHoard.h` and `game/Source/Cataclysm/Items/CataclysmHoard.cpp` (new:
+`FCataclysmHoard`); `game/Source/Cataclysm/Items/CataclysmDroppedItem.h` and
+`game/Source/Cataclysm/Items/CataclysmDroppedItem.cpp` (`UCataclysmDropSpawner::SpawnTheHoardFor`,
+`ACataclysmDroppedItem::bAHoardItem`); `game/Source/Cataclysm/Items/CataclysmDropRoll.h` and
+`game/Source/Cataclysm/Items/CataclysmDropRoll.cpp` (a weapon-type filter on `RollBase` and `RollItem`);
+`game/Source/Cataclysm/Dungeon/CataclysmDungeonGameMode.h` and `game/Source/Cataclysm/Dungeon/CataclysmDungeonGameMode.cpp`
+(`NoteDeathForTheCataclysmBoss`); `game/Source/Cataclysm/Tests/CataclysmHoardTests.cpp`;
+`tools/tests/test_the_hoard_matches_the_loot_script.py`; `docs/Cataclysm_GDD_v2.md`;
+`docs/Proposal_Cataclysm_Boss_Room.md`; this file. Issue [#3037](https://github.com/sdubois777/Cataclysm/issues/3037),
+slice S6.
+
+**What the design already fixed** (`docs/Cataclysm_GDD_v2.md`, "What the bosses drop in place of the floors"): the last
+arena's boss drops, beside its ordinary drops and its next-tier piece, a hoard of 8, 8, 8, 3, 1, 2, 2, 2 items of the
+tier's best droppable rarity at tiers 1 to 8, of which 3, 3, 2, 1, 1, 1, 1, 1 are guaranteed upgrades, and 1,685
+crafting materials. `sim/analyse_boss_room_loot.py` computes the counts and the materials, and
+`tools/tests/test_the_hoard_matches_the_loot_script.py` holds the game's literals to it.
+
+**Seven rulings by the coordinating session on 2026-12-04**, on this session's plan, each a judgement the owner may
+change:
+
+1. **R1, the item count.** Each contribution the last arena holds adds 2% to the hoard's item count, and each Cow Level
+   contribution a further 10%. The percentages are ADDED, not compounded, and the count is rounded down once after
+   adding; shares are fractional, as in slice S4. The cap of 8 holds the base count only, and the extra items are
+   ordinary hoard items, not upgrades. **The proposal's sentence "50 contributions add one item to an eight-item hoard"
+   was wrong arithmetic**: 2% of 8 items is 0.16 items, so 50 contributions add 8 items, not 1 (8 x 2 = 16).
+2. **R2, what "beats" means.** A guaranteed upgrade beats the worn piece when its gear term -- the Power Score's rarity
+   (1 Everyday to 8 Cataclysmic) times one plus the upgrade level -- is STRICTLY higher. It drops at the lowest upgrade
+   level, from its rarity's gate up to +10, that does so. The weakest slot by that term goes first and each slot is
+   taken once; an empty slot is the weakest; gems are not compared, because a new piece's sockets are empty and gems
+   move between pieces. Where no slot can be beaten, the piece is an ordinary hoard item.
+3. **R3, a weapon slot.** A weapon slot's upgrade is of the worn weapon's own type, so it is something the player
+   fights with; an empty weapon slot's is any weapon. `RollBase` and `RollItem` take an optional weapon type for it,
+   whose default, empty, keeps every base in the slot and draws exactly what it drew before
+   (`Cataclysm.Hoard.AWeaponTypeFilterRollsTheWornTypeAndNoFilterRollsAsBefore` compares 200 seeds with the earlier
+   draw).
+4. **R4, the materials.** The floors' own mix: each creature rarity's share of the 1,685 (Common 343, Elite 363,
+   Legendary 544, Herald 435, the script's figures split by largest remainder) is rolled at that rarity's own magic
+   find and the difficulty tier's cap. Each kind lies in one stack rather than one drop per material.
+5. **R5, what reaches the hoard.** Nothing else: no loot quantity, no player magic find, no city reward and no Power
+   Score gap, as none reaches the next-tier piece (#2853) or a placed Boss's guaranteed items (#3047). The rarity is
+   exactly the tier's best droppable.
+6. **R6, which boss.** The last arena's boss only, with its own arena's contributions. An earlier arena's boss drops no
+   hoard, and its ordinary drops are as they were.
+7. **R7, the design's re-roll rule.** The design said a guaranteed upgrade is for "a slot whose worn piece is of a lower
+   rarity", or else "rolled until it beats that piece's Power Score (at most ten rolls, then the best of them)". **That
+   cannot work, and R2 replaces it.** What a piece rolled does not enter its Power Score (`FCataclysmScoredGear`:
+   rarity and upgrade level only), and every drop arrives at its rarity's gate, so every roll scores the same. And a
+   lower rarity does not guarantee a win: a worn Superb +10 has a gear term of 33, and a Masterful +0 only 4.
+
+**The genre's precedent for R2, and how far it was checked.** Destiny 2's "powerful" rewards are upgrades by
+construction: the D2 wiki's page "Powerful Gear (Tier 1)" (d2.destinygamewiki.com, a stub, fetched 2026-12-05) says
+such an item drops at "+3 Power Levels above their highest equipable Power Level", +4 and +5 at the higher tiers, and is
+guaranteed to raise Power until the cap. That is the shape adopted: the level is set from what the player has, rather
+than re-rolled until it wins. Two other Destiny guides found by search could not be read (HTTP 404 and 403). For R3,
+Wikipedia's article on Diablo III: Reaper of Souls (fetched 2026-12-05) says Loot 2.0 made drops carry properties
+usable by the character that found them. **The figure search summaries gave for Diablo III's Smart Loot, about 85% of
+drops for the player's class, is unverified**: the pages that would state it (diablowiki.net, icy-veins.com, the
+Diablo fandom wikis) refused the fetch, and it is not relied on. **Which parts are this game's own judgement** and are
+settled by no source: comparing by the gear term, weakest first, and an empty slot as the weakest.
+
+**The writing session's judgements, listed for the owner:**
+
+- **A weapon slot left empty because the other holds a two-handed weapon is not a candidate**, since nothing could be
+  worn there beside it. Without this, a player holding a Greatsword would have an upgrade for the empty second hand
+  planned before any other slot.
+- **A guaranteed upgrade keeps the residue it rolled, and the level it was given is where it arrived**
+  (`GearLevelAtDrop`), so a dismantle refunds nothing for the levels it was given.
+- **The materials include upgrade stones**, as the floors' do, within the tier's cap. This session's plan said "no
+  upgrade stones"; that was wrong for "the floors' mix", because a stone is a crafting material the material roll
+  gives.
+- **The hoard lies in one ring around where the boss fell**, items first and then stacks, as a kill's drops lie
+  (`ScatterOffset`).
+
+**The owner's save.** The coordinating session read a copy of it on 2026-12-04: `DifficultyTier` 1, `BasicDungeonsCleared`
+9, one arena, Demonic's. A load converts the 9 into contributions with no sub-type (slice S2), all held by that arena,
+so the hoard is 8 x 1.18 = 9.44, rounded down to **9 Masterful items, 3 of them guaranteed upgrades**, and 1,685
+materials.
+
+**Saving.** No field and no version. The hoard is dropped when the boss dies; a boss dead before a save has no record,
+so a load cannot drop it again, and the items on the floor are saved as any are. The `bAHoardItem` marker is not saved,
+as the next-tier piece's marker is not.
+
+---
+
 ## 2026-12-04 — A death in an arena of the Cataclysm boss dungeon loses the run, and the next run replays the same tier
 
 **Affects:** `game/Source/CataclysmEmpire/Empire/CataclysmEmpireRun.h` and `.cpp` (`LoseTheRun`, `bLost`, `LostDay`,
@@ -144,6 +292,71 @@ is replaced by `Cataclysm.Travel.ADeathInTheCataclysmDungeonLosesTheRunAndGoesBa
 `Cataclysm.SaveLoad.ASaveMadeDeadInAnArenaLosesTheRunWhenLoaded` and
 `Cataclysm.EmpireRun.LosingTheRunDropsTheOwedDaysAndMarksItLost`. Python:
 `tools/tests/test_a_death_in_the_cataclysm_dungeon_loses_the_run.py`.
+
+---
+
+## 2026-12-04 — A round boss room's four pillars are actors that break on the third Hurled Ruin block that stops on them
+
+**Affects:** `game/Source/Cataclysm/Dungeon/CataclysmBreakablePillar.h` and `.cpp` (new);
+`game/Source/Cataclysm/Dungeon/CataclysmRoundMesh.h` and `.cpp` (new, moved out of `CataclysmDungeonFloor.cpp`);
+`game/Source/Cataclysm/Dungeon/CataclysmDungeonFloor.h` and `.cpp` (`StandingPillars`, `OpenPillarCell`; the pillar
+section removed from `RoundRoom`); `game/Source/Cataclysm/AbilitySystem/CataclysmProjectile.h` and `.cpp`
+(`WhatBlockedIt`); `game/Source/Cataclysm/Character/CataclysmPsykerCharacter.h` and `.cpp` (Hurled Ruin counts its
+blocks); `game/Source/Cataclysm/Tests/CataclysmBreakablePillarTests.cpp` (new),
+`game/Source/Cataclysm/Tests/CataclysmDungeonFloorTests.cpp`, `game/Source/Cataclysm/Tests/CataclysmBossFloorTests.cpp`
+and `game/Source/CataclysmEditor/Tests/CataclysmDungeonNavigationTests.cpp`;
+`tools/tests/test_breakable_pillars_match_the_proposal.py` (new); `docs/Cataclysm_GDD_v2.md` (the Psyker
+subsection's heading); this file. Issue #3037, slice S4, P4 of
+`docs/Proposal_Psyker_Boss_Fight.md`.
+
+### What the design states, built as stated
+
+- **"Put a pillar between yourself and the Psyker: the block stops on geometry. Each pillar breaks after three
+  blocks"** (the proposal's row 2, Hurled Ruin). A block already stopped on anything solid
+  (`ACataclysmProjectile`'s Visibility trace); it now also records which actor stopped it, and a pillar that stopped
+  one of the Psyker's blocks counts it.
+- **"Pillars break after three blocks, as before, at the same rate as one Psyker"** during Mirror Split. Each body is a
+  Psyker (`ACataclysmPsykerBodyCharacter`) and throws through the Psyker's own `UseEnemyAbility`, which listens for
+  the block to stop, so a body's block counts as the Psyker's does; a body's three blocks breaking a pillar is an
+  automation test of its own.
+
+### The coordinating session's judgements, approved 2026-12-04
+
+The proposal leaves these open. The writing session proposed each and the coordinating session approved them on
+2026-12-04 as its own judgements, changing the first. **The project owner may change any of them after playing the
+fight.**
+
+| What | Judgement | Why |
+|---|---|---|
+| What a pillar is | An actor of its own, `ACataclysmBreakablePillar`, with its own procedural mesh built by the room's 128-sided cylinder, moved to `CataclysmRoundMesh` so the room and the pillar share one copy; BlockAll; the walls' material; a NavArea_Null navigation modifier over its cell | The coordinating session changed the proposed engine cylinder to this: the engine's has few sides, and the owner asked for round shapes after saying every level is "a bunch of corners". The modifier is the floor obstacle's method, measured 2026-10-02 |
+| Which rooms | Every round boss room, Demonic, War and Death, has the four actors | One way to build the room; only the Psyker's blocks count, so War's and Death's pillars never break |
+| What counts as a block | Only a Psyker's Hurled Ruin block that stops on the pillar. No player skill, no other creature's shot, not Psychic Collapse, Mind Lash or a body's landing | The proposal's "after three blocks" is about Hurled Ruin |
+| Blocks to break | 3. Ability level 4's 2 (contributions) is a constant ready for slice S4 and is not read | The proposal's figures; the contributions are S4's, as Mirror Split's fourth body is |
+| When it breaks | As the third block's burst lands, so the third is still stopped and a pillar always stops three. Broken: its collision off, the actor destroyed (taking its navigation modifier), its cell walkable in the plan | Cover that is used up, without a block passing through it |
+| The tell | It darkens a step on each of the first two blocks and is gone on the third. No art and no effect on breaking | A placeholder until the owner has seen it |
+| Saved | Not saved. A fight loaded part way has four whole pillars | No floor obstacle is saved; saving these would need a save-version change |
+| The burst behind cover | Unchanged: 1.5 m from where the block stops | A player against the far side of a 4 m pillar is at least 4 m from where the block stops |
+| The anchors, the split's landing points | Unchanged | Both test for solid geometry when they are placed, so a broken pillar frees room |
+
+**This replaces two lines of the round room's entry, below:** its pillars are no longer "in the same component" as
+the floor and wall, and they are no longer taken off the navigation mesh by that component's filling underneath, which
+now serves the wall alone. Their shape, place and material are unchanged.
+
+### Found while building it, and decided by the writing session
+
+- **The walls' material has no colour to set** (the engine's `WorldGridMaterial` has no parameters), so a struck
+  pillar changes to the engine's basic shape material, whose "Color" it darkens: 40% of white after one block, 15%
+  after two.
+- **The pillar removed for a broken one is not marked by an effect.** The only ready effect is the danger marker, which
+  says an attack is coming, so none is shown.
+
+### What guards it
+
+Automation tests in `CataclysmBreakablePillarTests.cpp` (five: two of the pillar alone, the Psyker's blocks, a Mirror Split
+body's blocks, and a shot that is not the Psyker's), `CataclysmDungeonFloorTests.cpp` (the room's shape, now two
+sections and four pillar actors) and `CataclysmDungeonNavigationTests.cpp` (a broken pillar's cell is back on the
+navigation mesh); `tools/tests/test_breakable_pillars_match_the_proposal.py` pins the two figures to the proposal's
+sentences and checks the round mesh exists once.
 
 ---
 
@@ -232,6 +445,20 @@ contributed Psyker attacked faster than its bodies. `TakeTheStatsOf` now copies 
 `tools/tests/test_a_split_body_copies_what_the_psyker_carries.py` named exactly those three before it did.
 The creatures per call are none for the Psyker, which calls nothing, and the drawn modifiers were already copied as
 rows; both are copied so a body is the Psyker's figures whole.
+
+### The Psyker dies with its last body even when it is immune to the body's killer, 2026-12-05
+
+**The coordinating session's judgement; the project owner may change it.** A Cataclysm boss's scripted death is not
+refused by the player's "immune after 15 seconds" row (`EnchantmentEffects.csv`,
+`Negative_Enemies_that_have_been_alive_for_more_than_15_se#1`). Design's review of P3 found the refusal: the row makes
+an enemy immune to its wearer 15 seconds after the wearer's first blow in one unbroken combat, fighting the bodies
+keeps that combat unbroken, and `DieWithItsLastBody` took the Psyker's health in the killer's name through
+`UCataclysmSkillEffects::ReduceHealthDirectly`, which refuses a loss to a character immune to its instigator. The
+Psyker then came back in phase 3, immune to that player until they had been out of combat for 3 seconds.
+`ReduceHealthDirectly` now takes an optional `bEvenIfImmune`, false by default, and only `DieWithItsLastBody` passes
+true; the killer is still the instigator, so the death keeps its killer. The row still applies to ordinary blows,
+including on the bodies. Tested by `Cataclysm.Psyker.ItDiesWithItsLastBodyEvenWhenItIsImmuneToTheBodysKiller`.
+Built on the breakable pillars' pull request (P4) rather than on its own.
 
 ### What guards it
 
