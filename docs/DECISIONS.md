@@ -302,6 +302,67 @@ list); the tests in `Cataclysm.EarnedBoss.`, `Cataclysm.EarnedBossSave.` and `to
 
 ---
 
+## 2026-12-04 — The Cataclysm dungeon becomes one boss arena per active Cataclysm, and the Psyker is the Demonic Cataclysm's boss: ruled, not yet built
+
+**Affects:** `docs/Cataclysm_GDD_v2.md` (a new section "The Cataclysm dungeon as boss arenas", a new subsection "The
+Psyker, the Demonic Cataclysm's boss" under "Hell on Earth (Demonic)", and seven short paragraphs beside the floor
+dungeon's figures pointing to them); this file. **No code, data, workbook or test changes.** The reasoning, the
+sources and every measurement are in `docs/Proposal_Cataclysm_Boss_Room.md` and `docs/Proposal_Psyker_Boss_Fight.md`.
+Issue [#3037](https://github.com/sdubois777/Cataclysm/issues/3037), slice S0 of the boss-room proposal.
+
+### Why it is written down before it is built
+
+A design decision is not real until it is in `docs/`, and these were ruled on 2026-12-02 and 2026-12-04. The build
+comes in the proposal's slices S1 to S7. Until they land, the game, the simulation and the tests still describe the
+100 to 150 floor Cataclysm dungeon. **So the design document's floor figures stay where they are**, because tests pin
+them and they still describe what is built, and each now carries a paragraph labelled "not yet built (#3037)" pointing
+to the new section. Where the two differ, the new section is the design.
+
+### The owner's rulings
+
+On 2026-12-02 the project owner chose these options: "Keep today's win rate"; "One per active Cataclysm (Rec.)";
+"With the boss room (Rec.)", for when a death in the Cataclysm dungeon ends the run (issue
+[#3034](https://github.com/sdubois777/Cataclysm/issues/3034)); "Bosses drop more (Rec.)"; "Fewer, better items"; and,
+of the death at a tier's ceiling, "Yes, acceptable". **These are the labels of options the coordinating session wrote
+and the owner picked, not the owner's own words**; "(Rec.)" marks the option it recommended.
+
+On 2026-12-04 the owner wrote, verbatim: "Yeah we should get that cataclysm dungeon change in. 100+ floor dungeons
+are not fun to play." On the Demonic boss, verbatim: "I have that "Psyker" enemy that I think we should use for the
+demonic cataclysm boss". On Mirror Split, verbatim: "Maybe they should be clones and each one gets 33% of the
+remaining health, and killing them lowers the power of the finale?", and the section was rewritten to that shape. On
+the save, verbatim: "alright, I wont start the cataclysm dungeon right now then. I'd rather wait for the new boss
+fight. Hopefully you can preserve my save with that change". For the Psyker's fight the owner also chose these
+options, which the coordinating session wrote: "Keep ban + 31% floor", "Ends on conduits", "Psyker dies, no finale",
+"Spread across arena" and "Rejoin after 20 s".
+
+### What the coordinating session ruled, under the owner's delegation of numbers
+
+- **The final arena's risk constant is 30**, in `min(0.95, 0.01 × M × (D − 1))`. Measured on development at
+  `ad2175131`, 1,000 campaigns each: the no-tree tier 1 win rate is 29.8% today, 31.5% at 30 and 35.0% at 27, so 30
+  is the value that keeps today's win rate; and the fully invested Explorer's wins still fall at every tier, to 2.1% at
+  tier 8. Two consequences are stated in the section rather than hidden: the Explorer at the bottom of tier 1 wins
+  40.3% against 50.3% today, and the death at a tier's ceiling is 36.0% to 71.9%, above the 32% to 71% the owner
+  accepted at 27.
+- **The bosses' hoard** is 8, 8, 8, 3, 1, 2, 2 and 2 items at tiers 1 to 8, with 3, 3, 2, 1, 1, 1, 1 and 1 of them
+  guaranteed upgrades, from the expected value of what the floors drop today.
+- **No save version is raised.** Since issue [#2928](https://github.com/sdubois777/Cataclysm/issues/2928) a save of
+  an older version is refused, so raising it would lose the owner's run. A Cataclysm dungeon saved in the floor shape
+  is converted to the arena shape when it loads, and a save made after the change loads unchanged. Two tests in the
+  build's save slice hold both.
+
+### Sources, and what is this game's own judgement
+
+The genre research is recorded in the two proposals, in "What shipped games do, and what each source settles" and
+"What the research settles, and what it does not". It settles the shape: a run can end in one arena fight or a short
+sequence of them instead of a long dungeon (Path of Exile 2's pinnacle bosses, Slay the Spire's last act); the final
+fight can be built from what the player defeated (the Arbiter of Ash's fragments, the Maven); and a fight's intensity
+comes from phases and rules as much as from numbers (Xesht, Mithrix). **It does not settle** the size of a
+contribution, how many contributions make an ability level, how the run's risk is split between arenas, or any of the
+Psyker's thresholds and timings. Those are judgements, labelled as such in the design document, to be tuned in play.
+Path of Exile 2 was read for principles only, by the owner's "Inspiration is fine, copying is not".
+
+---
+
 ## 2026-12-04 — A weapon and a ring favour the skill-specific enchantments of the skills they serve: 4 times a generic row inside the band, and 1/32 for a skill a ring does not serve
 
 **Affects:** `game/Source/Cataclysm/Items/CataclysmDropRoll.h` and `.cpp` (`EnchantmentScopeOf`, `EnchantmentRowWeightOn`,
@@ -541,6 +602,62 @@ The log held no "Package is unloadable" line after any run, and every checkout h
 Python, after the merge, at `d8de6289e`: `python -u -m pytest --junit-xml=...` printed
 `10752 passed, 10 skipped in 1419.07s`, and the JUnit file agrees: 10762 tests, 0 failures, 0 errors, 10 skipped.
 `ruff check .` printed `All checks passed!`.
+
+---
+
+## 2026-12-04 — Which skills are running is one function, and a spinning Strike counts as running only when its caller asks
+
+**Affects:**
+- `game/Source/Cataclysm/AbilitySystem/CataclysmSkillTemplate.h` and `.cpp`: `UCataclysmSkillTemplate::IsRunning` and
+  `RunningSkillsOf` are new, and `NoteBlowTaken` calls `IsRunning`.
+- `game/Source/Cataclysm/Tests/CataclysmSkillTemplateTests.cpp`: four tests in `Cataclysm.Skills.`.
+- This file.
+
+### Why
+
+Many skill enchantments in `docs/Skill_Enchantments.md` act "while" or "during" a skill: War's buffs act while the buff
+runs, Demonic's "struck while running" rows act while a skill runs, and WAR-GAX-U-6 acts "during Annihilator". They will
+be one stat condition, "this skill is running", judged against `CurrentConditions` like every other condition. That
+condition is not built yet: naming which skill it waits on waits for the skill-enchantment roll (#2882) to merge.
+
+The game already had one rule for "running", inside `NoteBlowTaken`, which tells running skills that their wearer took
+a blow: an active self buff, an active aura, and a Strike while a swing is held (`IsHoldingASwing`). That rule now lives
+in `IsRunning`, so the condition and `NoteBlowTaken` cannot drift apart.
+
+### The judgement, the coordinating session, 2026-12-04
+
+A Strike that repeats (its parameters give a `Duration` and an `Interval`, as Annihilator's spin does) stays active until
+it finishes, but `NoteBlowTaken` has never told it about blows. The coordinating session ruled, verbatim:
+
+> Annihilator: as you recommend. For the condition, a Strike counts as running while its repeats still run (an active
+> spec with Duration and Interval). NoteBlowTaken keeps its present rule. The two answer different questions: "is this
+> skill running" and "should this skill be told about blows". So keeping them separate is right, and the shared
+> function takes a flag. My judgement; record it in the DECISIONS entry.
+
+This is a judgement, not a ruling of the owner's, and nothing in the genre settles it; it is a question about this
+game's own two callers.
+
+### What the game does now
+
+- `IsRunning(Spec, bARepeatingStrikeCounts)`: true for an active self buff, an active aura, and an active Strike that is
+  holding a swing. An active Strike that repeats counts only when `bARepeatingStrikeCounts` is true. Anything else, and
+  any inactive skill, is false.
+- `RunningSkillsOf(Who, bARepeatingStrikeCounts)` lists the running skills' instances on a character.
+- `NoteBlowTaken` passes false, so it tells exactly the skills it told before. The condition, when it is built, will
+  pass true.
+
+### Tests
+
+In `Cataclysm.Skills.`:
+- `IsRunningCountsABuffAndAnAuraWhileTheyLast`
+- `IsRunningCountsAHeldSwingAndNotASingleSwing`
+- `IsRunningCountsASpinOnlyWhenTheCallerAsks`
+- `ABlowTakenTellsTheSkillsItToldBeforeTheRuleMoved`: with a buff, an aura and a spin running, `RunningSkillsOf` with
+  the flag lists 3 and `NoteBlowTaken` tells 2.
+
+### Registered before the run
+
+None of these tests has been compiled or run when this entry was written.
 
 ---
 

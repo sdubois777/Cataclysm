@@ -11304,6 +11304,254 @@ bool FCataclysmHeldSwingCountsBlowsTest::RunTest(const FString&)
 }
 
 
+// --------------------------------------------------------------------------
+// Which skills are running: `UCataclysmSkillTemplate::IsRunning`, 2026-12-04.
+// The rule `NoteBlowTaken` used, moved into one function for the skill enchantments' condition "this skill is
+// running". A repeating Strike counts only when the caller asks, which the condition does and `NoteBlowTaken` does not.
+// --------------------------------------------------------------------------
+
+namespace CataclysmSkillRunningTest
+{
+	/** The granted spec behind one of a fighter's skills, or null. */
+	const FGameplayAbilitySpec* SpecOf(CataclysmSkillTest::FScopedFighter& Who, const UGameplayAbility* Skill)
+	{
+		return Skill ? Who.AbilitySystem->FindAbilitySpecFromHandle(Skill->GetCurrentAbilitySpecHandle()) : nullptr;
+	}
+
+	/** Whether `IsRunning` says this skill is running, asked with the flag given. False for a skill with no spec. */
+	bool Running(CataclysmSkillTest::FScopedFighter& Who, const UGameplayAbility* Skill, bool bARepeatingStrikeCounts)
+	{
+		const FGameplayAbilitySpec* Spec = SpecOf(Who, Skill);
+		return Spec && UCataclysmSkillTemplate::IsRunning(*Spec, bARepeatingStrikeCounts);
+	}
+
+	/** End a running skill from outside, as an interruption would. */
+	void EndFromOutside(CataclysmSkillTest::FScopedFighter& Who, const UGameplayAbility* Skill)
+	{
+		Who.AbilitySystem->CancelAbilityHandle(Skill->GetCurrentAbilitySpecHandle());
+	}
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmIsRunningBuffAndAuraTest,
+	"Cataclysm.Skills.IsRunningCountsABuffAndAnAuraWhileTheyLast",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * A self buff and an aura are running while their abilities are active, and not before or after.
+ *
+ * ASKED BOTH WAYS. Neither is a Strike, so the repeating-Strike flag must not change the answer for either.
+ */
+bool FCataclysmIsRunningBuffAndAuraTest::RunTest(const FString&)
+{
+	using namespace CataclysmSkillTest;
+	using namespace CataclysmSkillRunningTest;
+
+	UWorld* World = MakeWorld();
+	ON_SCOPE_EXIT { World->DestroyWorld(false); };
+
+	FScopedFighter Caster(World, FVector::ZeroVector);
+
+	UCataclysmSelfBuffSkill* Buff = GrantSkill<UCataclysmSelfBuffSkill>(
+		Caster, ECataclysmAbilitySlot::Support, TEXT("Duration=10"), TEXT("A Buff"));
+	UCataclysmAuraSkill* Aura = GrantSkill<UCataclysmAuraSkill>(
+		Caster, ECataclysmAbilitySlot::Aura, TEXT("Radius=10; Interval=1"), TEXT("An Aura"));
+	if (!Buff || !Aura)
+	{
+		AddError(TEXT("Could not grant the buff and the aura."));
+		return false;
+	}
+
+	TestFalse(TEXT("a buff not yet used is not running"), Running(Caster, Buff, true));
+	TestFalse(TEXT("nor is an aura not yet switched on"), Running(Caster, Aura, true));
+	TestEqual(TEXT("so nothing is running"),
+		UCataclysmSkillTemplate::RunningSkillsOf(Caster.Actor, /*bARepeatingStrikeCounts=*/true).Num(), 0);
+
+	TestTrue(TEXT("the buff goes up"), Activate(Caster, Buff));
+	TestTrue(TEXT("the aura goes on"), Activate(Caster, Aura));
+
+	TestTrue(TEXT("the buff is running"), Running(Caster, Buff, false));
+	TestTrue(TEXT("and is running whatever the repeating-Strike flag says"), Running(Caster, Buff, true));
+	TestTrue(TEXT("the aura is running"), Running(Caster, Aura, false));
+	TestTrue(TEXT("and is running whatever the flag says"), Running(Caster, Aura, true));
+
+	const TArray<UGameplayAbility*> Both =
+		UCataclysmSkillTemplate::RunningSkillsOf(Caster.Actor, /*bARepeatingStrikeCounts=*/false);
+	TestEqual(TEXT("the list holds the two of them"), Both.Num(), 2);
+	TestTrue(TEXT("the buff among them"), Both.Contains(Buff));
+	TestTrue(TEXT("and the aura"), Both.Contains(Aura));
+
+	EndFromOutside(Caster, Buff);
+
+	TestFalse(TEXT("an ended buff is not running"), Running(Caster, Buff, true));
+	TestTrue(TEXT("while the aura still is"), Running(Caster, Aura, true));
+	const TArray<UGameplayAbility*> One =
+		UCataclysmSkillTemplate::RunningSkillsOf(Caster.Actor, /*bARepeatingStrikeCounts=*/true);
+	TestEqual(TEXT("so the list holds one"), One.Num(), 1);
+	TestTrue(TEXT("the aura"), One.Contains(Aura));
+
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmIsRunningHeldSwingTest,
+	"Cataclysm.Skills.IsRunningCountsAHeldSwingAndNotASingleSwing",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * A Strike drawn back is running until it is let go. A Strike that swings once is never running: it ends inside the
+ * call that starts it.
+ *
+ * THE HELD SWING IS THE WHOLE WEIGHT'S ROW, as `BlowsTakenDuringAWindUpMakeTheSwingHeavierUpToItsCap` grants it.
+ */
+bool FCataclysmIsRunningHeldSwingTest::RunTest(const FString&)
+{
+	using namespace CataclysmSkillTest;
+	using namespace CataclysmSkillRunningTest;
+
+	UWorld* World = MakeWorld();
+	ON_SCOPE_EXIT { World->DestroyWorld(false); };
+
+	FScopedFighter Caster(World, FVector::ZeroVector);
+
+	Caster.GiveFervourForUltimates(1);
+	UCataclysmStrikeSkill* Held = GrantSkill<UCataclysmStrikeSkill>(
+		Caster, ECataclysmAbilitySlot::Ultimate,
+		TEXT("Radius=9; Angle=180; ChargeTime=3; MoreDamagePer=8; "
+			 "ScalingSource=HitTaken; MaxDamagePercent=500; "
+			 "ChargeBreaksOn=Death"),
+		TEXT("The Whole Weight"));
+	UCataclysmStrikeSkill* Once = GrantSkill<UCataclysmStrikeSkill>(
+		Caster, ECataclysmAbilitySlot::Heavy, TEXT("Radius=3; Angle=90"), TEXT("A Single Swing"));
+	if (!Held || !Once)
+	{
+		AddError(TEXT("Could not grant the two swings."));
+		return false;
+	}
+
+	TestTrue(TEXT("the single swing is used"), Activate(Caster, Once));
+	TestFalse(TEXT("and is over, so it is not running"), Running(Caster, Once, true));
+
+	TestTrue(TEXT("the held swing is drawn back"), Activate(Caster, Held));
+	TestTrue(TEXT("and is held"), Held->IsHoldingASwing());
+	TestTrue(TEXT("so it is running"), Running(Caster, Held, false));
+	TestTrue(TEXT("whatever the repeating-Strike flag says"), Running(Caster, Held, true));
+	TestEqual(TEXT("and it is the one running skill"),
+		UCataclysmSkillTemplate::RunningSkillsOf(Caster.Actor, /*bARepeatingStrikeCounts=*/false).Num(), 1);
+
+	Held->LetTheHoldFinish();
+
+	TestFalse(TEXT("let go, it is not running"), Running(Caster, Held, true));
+
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmIsRunningSpinTest,
+	"Cataclysm.Skills.IsRunningCountsASpinOnlyWhenTheCallerAsks",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * A Strike that repeats is running while it repeats when the caller counts it, and not otherwise.
+ *
+ * PYROCLASM'S AND ANNIHILATOR'S SHAPE: a 3 second spin swinging every half second. "During Annihilator" (WAR-GAX-U-6)
+ * is the row that needs it counted. Ended from outside, it is running for neither caller.
+ */
+bool FCataclysmIsRunningSpinTest::RunTest(const FString&)
+{
+	using namespace CataclysmSkillTest;
+	using namespace CataclysmSkillRunningTest;
+
+	UWorld* World = MakeWorld();
+	ON_SCOPE_EXIT { World->DestroyWorld(false); };
+
+	FScopedFighter Caster(World, FVector::ZeroVector);
+
+	UCataclysmStrikeSkill* Spin = GrantSkill<UCataclysmStrikeSkill>(
+		Caster, ECataclysmAbilitySlot::Special,
+		TEXT("Radius=3.5; Angle=360; Duration=3; Interval=0.5; FinalHitPercent=300"), TEXT("A Spin"));
+	if (!Spin)
+	{
+		AddError(TEXT("Could not grant the spin."));
+		return false;
+	}
+
+	TestFalse(TEXT("a spin not yet used is not running"), Running(Caster, Spin, true));
+
+	TestTrue(TEXT("the spin starts"), Activate(Caster, Spin));
+	TestTrue(TEXT("and is still going after its first swing"), Spin->IsActive());
+
+	TestTrue(TEXT("counted, it is running"), Running(Caster, Spin, true));
+	TestFalse(TEXT("not counted, it is not"), Running(Caster, Spin, false));
+	TestTrue(TEXT("the list that counts it holds it"),
+		UCataclysmSkillTemplate::RunningSkillsOf(Caster.Actor, /*bARepeatingStrikeCounts=*/true).Contains(Spin));
+	TestEqual(TEXT("and the list that does not is empty"),
+		UCataclysmSkillTemplate::RunningSkillsOf(Caster.Actor, /*bARepeatingStrikeCounts=*/false).Num(), 0);
+
+	EndFromOutside(Caster, Spin);
+
+	TestFalse(TEXT("ended, it is not running even counted"), Running(Caster, Spin, true));
+
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmBlowTakenTellsTheSameSkillsTest,
+	"Cataclysm.Skills.ABlowTakenTellsTheSkillsItToldBeforeTheRuleMoved",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * `NoteBlowTaken` tells a running buff and a running aura, and not a spinning Strike, now that it asks `IsRunning`.
+ *
+ * THE CONTROL FOR THE MOVE. Before 2026-12-04 the loop told an active self buff, an active aura and a held Strike, and
+ * nothing else; a spin was active and was not told. A rule moved without its flag would tell the spin as well, and
+ * this counts three where it should count two. The held Strike is told in
+ * `BlowsTakenDuringAWindUpMakeTheSwingHeavierUpToItsCap`.
+ */
+bool FCataclysmBlowTakenTellsTheSameSkillsTest::RunTest(const FString&)
+{
+	using namespace CataclysmSkillTest;
+	using namespace CataclysmSkillRunningTest;
+
+	UWorld* World = MakeWorld();
+	ON_SCOPE_EXIT { World->DestroyWorld(false); };
+
+	FScopedFighter Caster(World, FVector::ZeroVector);
+	FScopedFighter Striker(World, FVector(3 * M, 0, 0));
+
+	UCataclysmSelfBuffSkill* Buff = GrantSkill<UCataclysmSelfBuffSkill>(
+		Caster, ECataclysmAbilitySlot::Support, TEXT("Duration=10"), TEXT("A Buff"));
+	UCataclysmAuraSkill* Aura = GrantSkill<UCataclysmAuraSkill>(
+		Caster, ECataclysmAbilitySlot::Aura, TEXT("Radius=10; Interval=1"), TEXT("An Aura"));
+	UCataclysmStrikeSkill* Spin = GrantSkill<UCataclysmStrikeSkill>(
+		Caster, ECataclysmAbilitySlot::Special,
+		TEXT("Radius=3.5; Angle=360; Duration=3; Interval=0.5; FinalHitPercent=300"), TEXT("A Spin"));
+	if (!Buff || !Aura || !Spin)
+	{
+		AddError(TEXT("Could not grant the buff, the aura and the spin."));
+		return false;
+	}
+
+	TestTrue(TEXT("the buff goes up"), Activate(Caster, Buff));
+	TestTrue(TEXT("the aura goes on"), Activate(Caster, Aura));
+	TestTrue(TEXT("the spin starts"), Activate(Caster, Spin));
+
+	TestEqual(TEXT("three skills are running when a spin counts"),
+		UCataclysmSkillTemplate::RunningSkillsOf(Caster.Actor, /*bARepeatingStrikeCounts=*/true).Num(), 3);
+
+	const int32 Told = UCataclysmSkillTemplate::NoteBlowTaken(
+		Caster.Actor, Striker.Actor, /*bWasMelee=*/true, /*bWasDamageOverTime=*/false, /*DealtToHealth=*/40.0f);
+	TestEqual(TEXT("but a blow taken tells two: the buff and the aura, not the spin"), Told, 2);
+
+	EndFromOutside(Caster, Buff);
+	EndFromOutside(Caster, Aura);
+
+	TestTrue(TEXT("with only the spin left, it is still running when counted"), Running(Caster, Spin, true));
+	TestEqual(TEXT("and a blow taken tells nobody"),
+		UCataclysmSkillTemplate::NoteBlowTaken(Caster.Actor, Striker.Actor, /*bWasMelee=*/true,
+											   /*bWasDamageOverTime=*/false, /*DealtToHealth=*/40.0f),
+		0);
+
+	return true;
+}
+
+
 /**
  * Being staggered loses the swing entirely.
  *
