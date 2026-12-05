@@ -22,10 +22,11 @@ Unreal automation tests for the game. Nor the game's half of the order on its
 own, which `test_a_death_ends_the_dungeon.py` already holds; it is read again
 here so that one failing test names both files.
 
-WHAT THE TWO HALVES DO NOT SHARE, AND THIS FILE DOES NOT PRETEND THEY DO. A
-death in the Cataclysm's own dungeon ends the run in the model and leaves the
-player standing in the level in the game, where nothing puts such a dungeon on
-the map yet. The model was left as it was, by instruction.
+A DEATH IN THE CATACLYSM'S OWN DUNGEON ENDS THE RUN IN BOTH HALVES since
+issue #3034: in the model through `self.lost`, in the game through
+`ACataclysmDungeonGameMode::LoseTheRunForADeath`, before anything resolves.
+`test_a_death_in_the_cataclysm_dungeon_loses_the_run.py` holds both. Until
+2026-12-04 the game stood the player back up in the level instead.
 
 A LINE THAT IS A COMMENT DOES NOT COUNT, in either language. Both functions
 name every call below in their comments.

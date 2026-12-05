@@ -9318,6 +9318,77 @@ bool FCataclysmBossClearedWinsBeginTest::RunTest(const FString& Parameters)
 	return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmEmpireRunLosingTest,
+	"Cataclysm.EmpireRun.LosingTheRunDropsTheOwedDaysAndMarksItLost",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * The empire's half of a death in an arena of the Cataclysm boss dungeon, issue #3034: a tier 1 run at seed 9 opens its
+ * boss on day 2; the player walks into it and spends four days of floors, which the walk owes; `LoseTheRun` marks the
+ * run lost on day 6, the day the walk had reached, and drops the four days, so leaving runs none and the run's day stays
+ * at 2 (the coordinating session's ruling R6 of 2026-12-04, as a win drops them). The boss is not cleared and still
+ * stands. Then the run, begun again, is not lost and carries no lost-run line, and the line noted afterwards holds
+ * exactly the four figures given.
+ *
+ * CONTROL: before `LoseTheRun` the run is not lost and the walk owes the four days. Prints "RUN LOST".
+ */
+bool FCataclysmEmpireRunLosingTest::RunTest(const FString& Parameters)
+{
+	using namespace CataclysmBossClearedWinsTest;
+
+	UCataclysmEmpireRun* Run = MakeRunWithItsBossOpen(/* Seed */ 9);
+	const FCataclysmDungeon* Boss = Run->FindCataclysmDungeon();
+	if (!TestNotNull(TEXT("set-up: the tier 1 run opened its boss"), Boss)
+		|| !TestEqual(TEXT("set-up: on day 2"), Run->Day(), 2))
+	{
+		return false;
+	}
+	const int32 BossId = Boss->DungeonId;
+	Run->Clock->EnterDungeon(BossId);
+	Run->SpendFloorTime(4.0f);
+	const bool bLostBefore = Run->bLost;
+	const int32 OwedBefore = Run->DaysOwed();
+
+	Run->LoseTheRun();
+	const int32 OwedAfter = Run->DaysOwed();
+	const TArray<FCataclysmDayReport> Settled = Run->SettleDaysOwed();
+	const bool bLost = Run->bLost;
+	const int32 LostDay = Run->LostDay;
+	const int32 DayAfter = Run->Day();
+	const bool bBossStands = Run->FindCataclysmDungeon() != nullptr;
+
+	const CataclysmTestRun::FBuiltAsWritten BuiltAsWritten10; // Issue #2928: the Cataclysms this run faces are named.
+	Run->Begin(/* Seed */ 10, ECataclysmSurgeMode::Static, /* LethalityRung */ 0, /* DifficultyTier */ 2);
+	const bool bLostAfterBegin = Run->bLost;
+	const int32 LineFiguresAfterBegin =
+		Run->LastRunLostDay + Run->LastRunLostTier + Run->LastRunLostArena + Run->LastRunLostArenas + Run->LostDay;
+	Run->NoteLastRunLost(412, 3, 2, 3);
+
+	AddInfo(FString::Printf(
+		TEXT("RUN LOST: before, lost %s owing %d; after, lost %s on day %d owing %d, %d days run on leaving, the run's "
+			 "day %d, the boss %s; begun again lost %s, figures summing %d; noted day %d tier %d arena %d of %d"),
+		bLostBefore ? TEXT("YES") : TEXT("no"), OwedBefore, bLost ? TEXT("yes") : TEXT("NO"), LostDay, OwedAfter,
+		Settled.Num(), DayAfter, bBossStands ? TEXT("still stands") : TEXT("is GONE"),
+		bLostAfterBegin ? TEXT("YES") : TEXT("no"), LineFiguresAfterBegin, Run->LastRunLostDay, Run->LastRunLostTier,
+		Run->LastRunLostArena, Run->LastRunLostArenas));
+
+	TestFalse(TEXT("CONTROL: before it, the run is not lost"), bLostBefore);
+	TestEqual(TEXT("CONTROL: and the walk owes four days"), OwedBefore, 4);
+	TestTrue(TEXT("losing marks the run lost"), bLost);
+	TestEqual(TEXT("on day 6, the day the walk had reached"), LostDay, 6);
+	TestEqual(TEXT("the walk owes nothing once the run is lost"), OwedAfter, 0);
+	TestEqual(TEXT("so leaving runs none of its days"), Settled.Num(), 0);
+	TestEqual(TEXT("and the run's day stays where it was"), DayAfter, 2);
+	TestTrue(TEXT("the boss was not cleared and still stands"), bBossStands);
+	TestFalse(TEXT("a run begun again is not lost"), bLostAfterBegin);
+	TestEqual(TEXT("and carries no lost-run figures"), LineFiguresAfterBegin, 0);
+	TestEqual(TEXT("the line noted has the day given"), Run->LastRunLostDay, 412);
+	TestEqual(TEXT("the tier given"), Run->LastRunLostTier, 3);
+	TestEqual(TEXT("the arena given"), Run->LastRunLostArena, 2);
+	TestEqual(TEXT("and the arenas given"), Run->LastRunLostArenas, 3);
+	return true;
+}
+
 // ---------------------------------------------------------------------------
 // Empire upgrade points a defeat earns -- issue #52, the first slice
 // ---------------------------------------------------------------------------

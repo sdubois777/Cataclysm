@@ -196,6 +196,51 @@ UCataclysmEmpireRun* UCataclysmGameInstance::BeginTheRunAfterAWin(ACataclysmPlay
 	return Next;
 }
 
+UCataclysmEmpireRun* UCataclysmGameInstance::BeginTheRunAfterALoss(ACataclysmPlayerState& Loser,
+																   UCataclysmSaveWriter* Writer, int32 Arena,
+																   int32 Arenas)
+{
+	// ONLY A LOST RUN. Issue #3034.
+	const UCataclysmEmpireRun* Lost = EmpireRun.Get();
+	if (Lost == nullptr || !Lost->bLost)
+	{
+		return nullptr;
+	}
+
+	// 1. WHAT WAS LOST, READ BEFORE THE NEXT RUN REPLACES IT. `Lost` is not read after `BeginACharactersEmpireRun`.
+	const int32 Tier = FMath::Clamp(Lost->DifficultyTier, ACataclysmGameMode::LowestDifficultyTier,
+									ACataclysmGameMode::HighestDifficultyTier);
+	const int32 LostDay = Lost->LostDay;
+	const ECataclysmSurgeMode Mode = Lost->Surges != nullptr ? Lost->Surges->Mode : ECataclysmSurgeMode::Static;
+	const int32 LethalityRung = Lost->Surges != nullptr ? Lost->Surges->LethalityRung : 0;
+
+	// 2. THE CHARACTER'S DRAW, given as a win gives it to a character that never drew one, so the next run faces the
+	// Cataclysms its record will say it faces.
+	if (!Loser.HasCataclysmOrderSeed())
+	{
+		const FGuid Identifier = Writer != nullptr ? Writer->HoldsTheCharacter() : FGuid();
+		Loser.SetCataclysmOrderSeed(UCataclysmCharacterSave::CataclysmOrderSeedFor(Identifier));
+	}
+	const int32 OrderSeed = Loser.GetCataclysmOrderSeed();
+
+	// 3. THIS RUN'S KILLS START AGAIN; the lifetime count is kept. Ruling R4 of 2026-12-04.
+	Loser.RestoreRunKills(0);
+
+	// 4. THE NEXT RUN, AT ONCE, AT THE SAME TIER: the same Cataclysms by name, since they are the character's draw up to
+	// the tier. No tier is raised and no boss defeat recorded.
+	const int32 Seed = static_cast<int32>(FDateTime::Now().GetTicks() & 0x7FFFFFFF);
+	UCataclysmEmpireRun* Next = BeginACharactersEmpireRun(Seed, OrderSeed, Mode, LethalityRung, Tier);
+	Next->NoteLastRunLost(LostDay, Tier, Arena, Arenas);
+
+	UE_LOG(LogCataclysm, Log,
+		   TEXT("Run lost on day %d at tier %d: the character died in arena %d of %d of the Cataclysm dungeon. The next "
+				"run replays tier %d, facing %d Cataclysms."),
+		   LostDay, Tier, Arena, Arenas, Tier, Next->ActiveCataclysms.Num());
+
+	// NO WRITE HERE: ruling R3 of 2026-12-04. See the declaration.
+	return Next;
+}
+
 UCataclysmEmpireRun* UCataclysmGameInstance::EmpireRunFor(
 	const UObject* WorldContext, bool bStartIfNone)
 {

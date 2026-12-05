@@ -114,6 +114,9 @@ struct CATACLYSM_API FCataclysmPlayLoopLog
 	/** A death that ended a walk. */
 	static FString DeathLine(int32 DungeonId, int32 Floor, int32 Floors, int32 DaysTheDeathCost);
 
+	/** A death in an arena of the Cataclysm boss dungeon, which lost the run. Issue #3034. */
+	static FString LostRunLine(int32 DungeonId, int32 Arena, int32 Arenas, int32 Tier);
+
 	/**
 	 * The gold a walk picked up and the balance it left, said at the walk's end after the clear's or the death's line:
 	 * "dungeon 3's walk picked up 1,234 gold; 5,678 gold held". Issue #2742, slice 1: what a walk earns, measured, so

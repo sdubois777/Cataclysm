@@ -585,6 +585,11 @@ bool FCataclysmSaveGather::ProgressFrom(const UCataclysmEmpireRun& Run,
 	Record.LastRunWonTier = Run.LastRunWonTier;
 	Record.LastRunWonCataclysm = Run.LastRunWonCataclysm;
 	Record.LastRunWonPassivePoints = Run.LastRunWonPassivePoints;
+	// THE LOSS OF THE RUN BEFORE THIS ONE, issue #3034 (no version raised), for the same reason.
+	Record.LastRunLostDay = Run.LastRunLostDay;
+	Record.LastRunLostTier = Run.LastRunLostTier;
+	Record.LastRunLostArena = Run.LastRunLostArena;
+	Record.LastRunLostArenas = Run.LastRunLostArenas;
 	// THE LAST DEFEAT'S AWARD AND THE LAST CLEAR, since run record version 6 (issue #2733 slice 3, 2026-11-17), for the
 	// map a walk's end returns to.
 	Record.LastEmpirePointsAwarded = Run.LastEmpirePointsAwarded;

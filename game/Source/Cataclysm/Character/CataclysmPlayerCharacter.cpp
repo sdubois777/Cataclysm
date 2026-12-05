@@ -2387,7 +2387,9 @@ void ACataclysmPlayerCharacter::HandleDeath()
 	// Inside a dungeon of the empire a death ends the walk of that dungeon,
 	// resolves it at once if it is an ordinary one -- the 2026-09-10 ruling
 	// "Dying in an ordinary dungeon resolves it at once" (docs/DECISIONS.md) --
-	// and costs 5 days in Standard, 10 in Hardcore and 15 in Heretic.
+	// and costs 5 days in Standard, 10 in Hardcore and 15 in Heretic. A death
+	// in an arena of the Cataclysm boss dungeon is not ordinary: it loses the
+	// run, and the next run begins at the same tier (issue #3034).
 	// `ACataclysmDungeonGameMode::EndTheDungeonForADeath` does all three and
 	// its comment carries the rulings for each kind of dungeon.
 	//
@@ -2667,8 +2669,9 @@ void ACataclysmPlayerCharacter::Revive()
 	// AND, WHEN THE DEATH ENDED A WALK, BACK TO THE CAPITAL: the design's "respawns the player at the capital". After
 	// everything above, so the hand-over holds the character standing, whole and paid for. The notice above goes with
 	// this level; the empire map in the capital shows the same words. Issue #2733 slice 3, ruled 2026-11-17. A death
-	// that ended no walk -- in the Cataclysm's own dungeon, with no dungeon bound, or under the playtest switch --
-	// stands the player back up here, as before.
+	// that ended no walk -- with no dungeon bound, or under the playtest switch -- stands the player back up here, as
+	// before. A death in an arena of the Cataclysm's own dungeon ends the walk and loses the run since issue #3034, so
+	// it comes here too, and the capital is the next run's, begun at the same tier.
 	if (WalkEndedIn != nullptr)
 	{
 		WalkEndedIn->ReturnToTheCapital();
