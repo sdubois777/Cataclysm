@@ -11,6 +11,7 @@
 #include "AbilitySystem/CataclysmTeams.h"
 #include "AbilitySystem/CataclysmTelegraphMarker.h"
 #include "AbilitySystem/CataclysmCombatAttributeSet.h"
+#include "AbilitySystem/CataclysmDeviceWire.h"
 #include "AbilitySystem/CataclysmVitalAttributeSet.h"
 #include "AbilitySystem/CataclysmAbilitySystemComponent.h"
 #include "AbilitySystem/CataclysmStatPipeline.h"
@@ -22,6 +23,7 @@
 #include "Character/CataclysmPsychicConduitCharacter.h"
 #include "Character/CataclysmEnemyController.h"
 #include "Character/CataclysmPsykerBodyCharacter.h"
+#include "Character/CataclysmPlayerCharacter.h"
 #include "Character/CataclysmPsykerCharacter.h"
 #include "Character/CataclysmSoulAnchorCharacter.h"
 #include "Components/BoxComponent.h"
@@ -34,6 +36,7 @@
 #include "EngineUtils.h"
 #include "Interface/CataclysmCreaturePanel.h"
 #include "Misc/ScopeExit.h"
+#include "Player/CataclysmPlayerState.h"
 #include "Save/CataclysmSaveApply.h"
 #include "Tests/CataclysmTestSkip.h"
 #include "Tests/CataclysmTestWorld.h"
@@ -174,7 +177,7 @@ bool FCataclysmPsykerItsAnchorsLetThroughAShareOfABlow::RunTest(const FString&)
 		{
 			return false;
 		}
-		TestEqual(TEXT("each holds 5% of the Psyker's maximum health"), HealthOf(Anchor.Get()), 5000.0f, 1.0f);
+		TestEqual(TEXT("**each holds 30% of the Psyker's maximum health**"), HealthOf(Anchor.Get()), 30000.0f, 1.0f);
 		TestEqual(TEXT("each is on the Psyker's side"), Anchor->GetGenericTeamId(), Boss->GetGenericTeamId());
 		TestTrue(TEXT("each pays nothing when broken"), Anchor->bDiesUnpaid);
 		TestEqual(TEXT("each stands the design's 12 m from it"),
@@ -287,8 +290,8 @@ bool FCataclysmPsykerMindLashHitsOnlyInsideItsCone::RunTest(const FString&)
 	Boss->SetAttackDamage(100.0f);
 
 	const TArray<FCataclysmEnemyAbility> Abilities = Boss->EnemyAbilities();
-	if (!TestEqual(TEXT("set-up: it has its three ground attacks, its two in the air and Psychic Collapse"),
-		Abilities.Num(), 6))
+	if (!TestEqual(TEXT("set-up: it has its three ground attacks, its two in the air, Psychic Collapse and Psychic Bolt"),
+		Abilities.Num(), 7))
 	{
 		return false;
 	}
@@ -368,7 +371,7 @@ bool FCataclysmPsykerHurledRuinIsAQuickCastThrownFlat::RunTest(const FString&)
 	TestEqual(TEXT("**flat, at its speed**"), Block->SpeedCmPerSecond, Psyker_t::HurledRuinSpeedCmPerSecond);
 	TestEqual(TEXT("**with no flight time, so it is not lobbed**"), Block->FlightSeconds, 0.0f);
 	TestTrue(TEXT("as a quick cast, drawing no marker of its own"), Block->bQuickCast);
-	TestEqual(TEXT("bursting 1.5 m"), Block->RadiusCm, Psyker_t::HurledRuinRadiusCm);
+	TestEqual(TEXT("bursting 3 m"), Block->RadiusCm, Psyker_t::HurledRuinRadiusCm);
 	return true;
 }
 
@@ -700,7 +703,7 @@ bool FCataclysmPsykerItRisesAtSixtyFivePercent::RunTest(const FString&)
 	TestEqual(TEXT("**in the air Mind Rain can be chosen**"), Abilities[Psyker_t::MindRainAbility].Phase, 2);
 	TestEqual(TEXT("**and Dive**"), Abilities[Psyker_t::DiveAbility].Phase, 2);
 	TestTrue(TEXT("Dive is a Movement lane"), Abilities[Psyker_t::DiveAbility].Shape == ECataclysmSkillShape::Movement);
-	TestEqual(TEXT("**Dive's line is the design's 4 m wide**"), Abilities[Psyker_t::DiveAbility].MarkerRadiusCm, 200.0f);
+	TestEqual(TEXT("**Dive's line is the design's 8 m wide**"), Abilities[Psyker_t::DiveAbility].MarkerRadiusCm, 400.0f);
 	TestEqual(TEXT("**warned for the design's 1.5 s**"), Abilities[Psyker_t::DiveAbility].WindUpSeconds, 1.5f);
 	TestEqual(TEXT("**Mind Rain warned for the design's 1.4 s**"), Abilities[Psyker_t::MindRainAbility].WindUpSeconds,
 		1.4f);
@@ -716,7 +719,7 @@ bool FCataclysmPsykerItRisesAtSixtyFivePercent::RunTest(const FString&)
 		{
 			return false;
 		}
-		TestEqual(TEXT("each holds 5% of the Psyker's maximum health"), HealthOf(Conduit.Get()), 5000.0f, 1.0f);
+		TestEqual(TEXT("**each holds 30% of the Psyker's maximum health**"), HealthOf(Conduit.Get()), 30000.0f, 1.0f);
 		TestTrue(TEXT("each pays nothing when broken"), Conduit->bDiesUnpaid);
 		TestEqual(TEXT("each stands 12 m from it"),
 			FVector::Dist2D(Conduit->GetActorLocation(), Boss->GetActorLocation()),
@@ -1414,8 +1417,8 @@ bool FCataclysmPsykerJoinAfterTwentySeconds::RunTest(const FString&)
 	using namespace CataclysmPsykerTest;
 
 	// "After 20 seconds (counted from the landing) ... the bodies still standing jump back to the middle of the room and
-	// join. Their remaining health is added back into one Psyker". Psychic Collapse "6.5 m and lethal from full health
-	// with none killed".
+	// join. Their remaining health is added back into one Psyker". Psychic Collapse at the cap for its body with none
+	// killed, 6.72 m for the unscaled 0.7 m one (2026-12-05; 6.5 m until then).
 	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
 	if (!World)
 	{
@@ -1471,7 +1474,7 @@ bool FCataclysmPsykerJoinAfterTwentySeconds::RunTest(const FString&)
 	const FCataclysmEnemyAbility Collapse = Boss->EnemyAbilities()[Psyker_t::PsychicCollapseAbility];
 	TestEqual(TEXT("Psychic Collapse is its Psychic Collapse"), Collapse.Name, FName(TEXT("Psychic Collapse")));
 	TestEqual(TEXT("**joined, Psychic Collapse can be chosen**"), Collapse.Phase, 3);
-	TestEqual(TEXT("**6.5 m with none killed**"), Collapse.MarkerRadiusCm, 650.0f);
+	TestEqual(TEXT("**6.72 m with none killed, its unscaled body's cap**"), Collapse.MarkerRadiusCm, 672.0f, 0.01f);
 	TestEqual(TEXT("**warned for the 2-second ceiling**"), Collapse.WindUpSeconds, 2.0f, 0.0001f);
 	TestEqual(TEXT("**every 20 seconds**"), Collapse.CooldownSeconds, 20.0f);
 	TestEqual(TEXT("**at 400%**"), Psyker_t::PsychicCollapseDamagePercentFor(0, 3), 400.0f, 0.001f);
@@ -1491,8 +1494,8 @@ bool FCataclysmPsykerKillsShrinkTheCollapse::RunTest(const FString&)
 {
 	using namespace CataclysmPsykerTest;
 
-	// "Each body killed takes a third off its damage and 1.5 m off its radius": 5.0 m at 1.83 s with one killed, 3.5 m
-	// at 1.4 s with two. With one body left they join at once.
+	// "Each body killed takes a third off its damage and 1.5 m off its radius": for its unscaled 0.7 m body, whose cap is
+	// 6.72 m, 5.22 m at 1.89 s with one killed, 3.72 m at 1.46 s with two. With one body left they join at once.
 	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
 	if (!World)
 	{
@@ -1502,11 +1505,11 @@ bool FCataclysmPsykerKillsShrinkTheCollapse::RunTest(const FString&)
 	ON_SCOPE_EXIT { TearDown(World); };
 	CataclysmTestWorld::SilenceCriticalStrikes();
 
-	TestEqual(TEXT("**one killed: 5.0 m**"), Psyker_t::PsychicCollapseRadiusFor(1), 500.0f, 0.001f);
-	TestEqual(TEXT("**warned for 1.83 s**"), Psyker_t::PsychicCollapseWindUpFor(1), 0.4f + 5.0f / 3.5f, 0.001f);
+	TestEqual(TEXT("**one killed: 5.22 m**"), Psyker_t::PsychicCollapseRadiusFor(1, 70.0f), 522.0f, 0.001f);
+	TestEqual(TEXT("**warned for 1.89 s**"), Psyker_t::PsychicCollapseWindUpAt(522.0f), 0.4f + 5.22f / 3.5f, 0.001f);
 	TestEqual(TEXT("**at two thirds of 400%**"), Psyker_t::PsychicCollapseDamagePercentFor(1, 3), 800.0f / 3.0f, 0.01f);
-	TestEqual(TEXT("**two killed: 3.5 m**"), Psyker_t::PsychicCollapseRadiusFor(2), 350.0f, 0.001f);
-	TestEqual(TEXT("**warned for 1.4 s**"), Psyker_t::PsychicCollapseWindUpFor(2), 1.4f, 0.001f);
+	TestEqual(TEXT("**two killed: 3.72 m**"), Psyker_t::PsychicCollapseRadiusFor(2, 70.0f), 372.0f, 0.001f);
+	TestEqual(TEXT("**warned for 1.46 s**"), Psyker_t::PsychicCollapseWindUpAt(372.0f), 0.4f + 3.72f / 3.5f, 0.001f);
 	TestEqual(TEXT("**at a third of 400%**"), Psyker_t::PsychicCollapseDamagePercentFor(2, 3), 400.0f / 3.0f, 0.01f);
 
 	ACataclysmEnemyCharacter* Attacker = SpawnOn(World, ECataclysmTeam::Players, FVector(-3000.0f, 0.0f, 0.0f), 1000.0f);
@@ -1541,10 +1544,10 @@ bool FCataclysmPsykerKillsShrinkTheCollapse::RunTest(const FString&)
 	}
 	TestEqual(TEXT("**two were killed**"), Boss->BodiesKilledAtTheJoin, 2);
 	const FCataclysmEnemyAbility Collapse = Boss->EnemyAbilities()[Psyker_t::PsychicCollapseAbility];
-	TestEqual(TEXT("**its ring is 3.5 m**"), Collapse.MarkerRadiusCm, 350.0f, 0.001f);
-	TestEqual(TEXT("**warned for 1.4 s**"), Collapse.WindUpSeconds, 1.4f, 0.001f);
+	TestEqual(TEXT("**its ring is 3.72 m**"), Collapse.MarkerRadiusCm, 372.0f, 0.001f);
+	TestEqual(TEXT("**warned for 1.46 s**"), Collapse.WindUpSeconds, 0.4f + 3.72f / 3.5f, 0.001f);
 
-	// ITS RING STRIKES INSIDE 3.5 M AND NOT OUTSIDE.
+	// ITS RING STRIKES INSIDE 3.72 M AND NOT OUTSIDE.
 	Boss->SetAttackDamage(100.0f);
 	ACataclysmEnemyCharacter* Inside = SpawnOn(World, ECataclysmTeam::Players, FVector(250.0f, 0.0f, 0.0f), 100000.0f);
 	ACataclysmEnemyCharacter* Outside = SpawnOn(World, ECataclysmTeam::Players, FVector(0.0f, 550.0f, 0.0f), 100000.0f);
@@ -2155,6 +2158,280 @@ bool FCataclysmPsykerDiesWithItsLastBodyEvenIfImmuneToItsKiller::RunTest(const F
 	TestTrue(TEXT("with no finale"), Boss->MirrorSplit == Psyker_t::EMirrorSplit::AllKilled);
 	TestTrue(TEXT("CONTROL: and the wearer's ordinary blows are still refused by a creature immune to it"),
 		Struck->IsImmuneToDamageOf(Wearer));
+	return true;
+}
+
+// --------------------------------------------------------------------------
+// Its steady damage and its cap, 2026-12-05
+// --------------------------------------------------------------------------
+
+/**
+ * THE DAMAGE THAT LANDS, added on 2026-12-05 after the owner's play of the fight: "Also, make sure that boss actually
+ * does damage. Not everything needs to be some slow wind up ability the player can dodge, it's ok if they get hit by
+ * stuff. This is a gear check as well as a boss fight". Psychic Bolt, Psychic Pressure and the pillars' beams, ruled by
+ * the coordinating session under the owner's delegation; their percentages are provisional. And Psychic Collapse at
+ * the cap of the body it stands in, which a rung's scale makes larger.
+ */
+namespace CataclysmPsykerSteadyDamageTest
+{
+	/** A player character with its ability system on its player state, as `CataclysmHitLogTests.cpp` builds one. */
+	static ACataclysmPlayerCharacter* SpawnPsykerTestPlayer(UWorld* World, const FVector& Where)
+	{
+		ACataclysmPlayerState* State = World->SpawnActor<ACataclysmPlayerState>();
+		ACataclysmPlayerCharacter* Player = World->SpawnActor<ACataclysmPlayerCharacter>(Where, FRotator::ZeroRotator);
+		if (State == nullptr || Player == nullptr)
+		{
+			return nullptr;
+		}
+		Player->SetPlayerState(State);
+		Player->OnRep_PlayerState();
+		return Player;
+	}
+
+	/** How many of its pillar beams are drawn. */
+	static int32 BeamsDrawn(const ACataclysmPsykerCharacter* Boss)
+	{
+		int32 Drawn = 0;
+		for (const TWeakObjectPtr<ACataclysmDeviceWire>& Beam : Boss->PillarBeams)
+		{
+			Drawn += Beam.IsValid() ? 1 : 0;
+		}
+		return Drawn;
+	}
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(
+	FCataclysmPsykerPsychicBoltIsAQuickCast,
+	"Cataclysm.Psyker.PsychicBoltIsAQuickCastFiredFlatBeyondMindLash",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmPsykerPsychicBoltIsAQuickCast::RunTest(const FString&)
+{
+	using namespace CataclysmPsykerTest;
+
+	// A RANGED ATTACK ON THE GROUND, so a player who keeps their distance is still struck: a quick cast with no marker,
+	// in the Corrupted Sentinel's Siege Bolt shape, chosen only beyond Mind Lash's 3 m.
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!World)
+	{
+		AddError(TEXT("could not make a world"));
+		return false;
+	}
+	ON_SCOPE_EXIT { TearDown(World); };
+
+	Psyker_t* Boss = SpawnOn<Psyker_t>(World, ECataclysmTeam::Monsters, FVector::ZeroVector, 100000.0f);
+	if (!Boss)
+	{
+		AddError(TEXT("could not spawn the Psyker"));
+		return false;
+	}
+
+	const TArray<FCataclysmEnemyAbility> Abilities = Boss->EnemyAbilities();
+	if (!TestTrue(TEXT("set-up: it has a Psychic Bolt entry"), Abilities.IsValidIndex(Psyker_t::PsychicBoltAbility)))
+	{
+		return false;
+	}
+	const FCataclysmEnemyAbility& Bolt = Abilities[Psyker_t::PsychicBoltAbility];
+	TestEqual(TEXT("Psychic Bolt is its Psychic Bolt"), Bolt.Name, FName(TEXT("Psychic Bolt")));
+	TestEqual(TEXT("**it is chosen on the ground**"), Bolt.Phase, 1);
+	TestEqual(TEXT("**only beyond Mind Lash's 3 m**"), Bolt.MinRangeCm, Psyker_t::MindLashRadiusCm);
+	TestEqual(TEXT("and out to where it notices a target"), Bolt.MaxRangeCm, Psyker_t::GatekeeperNoticeRadiusCm);
+	TestEqual(TEXT("**with no cooldown: its attack interval spaces it**"), Bolt.CooldownSeconds, 0.0f);
+	TestEqual(TEXT("**cast in the quick cast's 0.5 s**"), Bolt.WindUpSeconds, FCataclysmEnemyAbility::QuickCastSeconds);
+	TestTrue(TEXT("**with no marker on the ground**"), Bolt.bDrawsNoMarker);
+	TestFalse(TEXT("and not its basic attack, which Mind Lash stays"), Bolt.bIsBasicAttack);
+	TestTrue(TEXT("a projectile"), Bolt.Shape == ECataclysmSkillShape::Projectile);
+	TestFalse(TEXT("fired flat, never lobbed"), Bolt.bArcsOntoItsTarget);
+
+	ACataclysmEnemyCharacter* Target = SpawnOn(World, ECataclysmTeam::Players, FVector(800.0f, 0.0f, 0.0f), 1000.0f);
+	if (!Target)
+	{
+		AddError(TEXT("could not spawn its target"));
+		return false;
+	}
+	Boss->UseEnemyAbility(Psyker_t::PsychicBoltAbility, Target, Target->GetActorLocation());
+	const ACataclysmProjectile* Fired = Boss->LastBoltFired.Get();
+	if (!TestNotNull(TEXT("**it fires a bolt**"), Fired))
+	{
+		return false;
+	}
+	TestEqual(TEXT("**flat, at its 14 m a second**"), Fired->SpeedCmPerSecond, 1400.0f);
+	TestEqual(TEXT("**with no flight time, so it is not lobbed**"), Fired->FlightSeconds, 0.0f);
+	TestEqual(TEXT("**half a metre across its radius**"), Fired->RadiusCm, 50.0f);
+	TestTrue(TEXT("**as a quick cast**"), Fired->bQuickCast);
+	TestEqual(TEXT("**at the provisional 30% of a hit**"), Fired->DamagePercentOfAHit(), 30.0f);
+
+	// IN THE AIR IT IS NEVER CHOSEN, as none of its ground attacks is.
+	WoundTo(Boss, 100000.0f * (Psyker_t::PsykerSecondPhaseHealthFraction - 0.01f));
+	if (!TestTrue(TEXT("set-up: wounded past 65%, it rises"), Boss->bAirborne))
+	{
+		return false;
+	}
+	TestEqual(TEXT("**in the air Psychic Bolt is never chosen**"),
+		Boss->EnemyAbilities()[Psyker_t::PsychicBoltAbility].Phase, Psyker_t::PhaseNeverReached);
+	return true;
+}
+
+// --------------------------------------------------------------------------
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(
+	FCataclysmPsykerPsychicPressure,
+	"Cataclysm.Psyker.PsychicPressureStrikesWithinSixMetresOnceASecond",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmPsykerPsychicPressure::RunTest(const FString&)
+{
+	using namespace CataclysmPsykerTest;
+
+	// AN AURA HELD ON FOR AS LONG AS IT LIVES: whatever is hostile within 6 m of it is struck once a second, from a
+	// second after its first frame, and whatever stands farther off is not.
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!World)
+	{
+		AddError(TEXT("could not make a world"));
+		return false;
+	}
+	ON_SCOPE_EXIT { TearDown(World); };
+	CataclysmTestWorld::SilenceCriticalStrikes();
+
+	Psyker_t* Boss = SpawnOn<Psyker_t>(World, ECataclysmTeam::Monsters, FVector::ZeroVector, 100000.0f);
+	ACataclysmEnemyCharacter* Near = SpawnOn(World, ECataclysmTeam::Players, FVector(400.0f, 0.0f, 0.0f), 100000.0f);
+	ACataclysmEnemyCharacter* Far = SpawnOn(World, ECataclysmTeam::Players, FVector(800.0f, 0.0f, 0.0f), 100000.0f);
+	if (!Boss || !Near || !Far)
+	{
+		AddError(TEXT("could not spawn the Psyker and the two it could strike"));
+		return false;
+	}
+	Boss->SetAttackDamage(1000.0f);
+	TestEqual(TEXT("its radius is 6 m"), Psyker_t::PsychicPressureRadiusCm, 600.0f);
+	TestEqual(TEXT("at the provisional 5% of a hit a second"), Psyker_t::PsychicPressurePercentPerSecond, 5.0f);
+
+	TestFalse(TEXT("**its first frame starts the clock and strikes nothing**"), Boss->StepSteadyDamage(0.0f));
+	TestFalse(TEXT("nor half a second later"), Boss->StepSteadyDamage(0.5f));
+	TestEqual(TEXT("so the one within 6 m is untouched so far"), HealthOf(Near), 100000.0f);
+	TestTrue(TEXT("**a second after its first frame, it pulses**"), Boss->StepSteadyDamage(1.0f));
+	const float NearAfterOne = HealthOf(Near);
+	TestTrue(TEXT("**the one 4 m away is struck**"), NearAfterOne < 100000.0f);
+	TestEqual(TEXT("**the one 8 m away is not**"), HealthOf(Far), 100000.0f);
+	TestFalse(TEXT("**not again half a second on**"), Boss->StepSteadyDamage(1.5f));
+	TestTrue(TEXT("**and again a second on**"), Boss->StepSteadyDamage(2.0f));
+	TestTrue(TEXT("striking the near one a second time"), HealthOf(Near) < NearAfterOne);
+	TestEqual(TEXT("and still not the far one"), HealthOf(Far), 100000.0f);
+	TestEqual(TEXT("CONTROL: with no player in the room, a pulse is the near one's blow alone"),
+		Boss->PulseSteadyDamage(), 1);
+	return true;
+}
+
+// --------------------------------------------------------------------------
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(
+	FCataclysmPsykerPillarBeams,
+	"Cataclysm.Psyker.EachPillarStandingBeamsTheNearestPlayerUntilItBreaks",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmPsykerPillarBeams::RunTest(const FString&)
+{
+	using namespace CataclysmPsykerTest;
+	using namespace CataclysmPsykerSteadyDamageTest;
+
+	// "THE PILLARS FIGHT BACK": each Soul Anchor standing strikes the player anywhere in the room, as its own blow, and
+	// a broken one strikes no more. A beam is drawn from each to the player while it stands.
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!World)
+	{
+		AddError(TEXT("could not make a world"));
+		return false;
+	}
+	ON_SCOPE_EXIT { TearDown(World); };
+	CataclysmTestWorld::SilenceCriticalStrikes();
+
+	ACataclysmEnemyCharacter* Attacker = SpawnOn(World, ECataclysmTeam::Players, FVector(-3000.0f, 0.0f, 0.0f), 1000.0f);
+	Psyker_t* Boss = SpawnOn<Psyker_t>(World, ECataclysmTeam::Monsters, FVector::ZeroVector, 100000.0f);
+	// 20 M AWAY, past Psychic Pressure's 6 m, so every blow it takes is a beam's.
+	ACataclysmPlayerCharacter* Player = SpawnPsykerTestPlayer(World, FVector(2000.0f, 0.0f, 0.0f));
+	if (!Attacker || !Boss || !Player)
+	{
+		AddError(TEXT("could not spawn the attacker, the Psyker and the player"));
+		return false;
+	}
+	Boss->SetAttackDamage(100.0f); // EACH BEAM 2% OF IT, 2 a strike: six strikes take 12 of the player's 100.
+	TestEqual(TEXT("each beam at the provisional 2% of a hit a second"), Psyker_t::PillarBeamPercentPerSecond, 2.0f);
+
+	TestTrue(TEXT("set-up: the player is whom a beam would strike"), Boss->PillarBeamTarget() == Player);
+	TestEqual(TEXT("CONTROL: with no pillar standing, a pulse strikes nothing at 20 m"), Boss->PulseSteadyDamage(), 0);
+	// NO TICK BEFORE THE ANCHORS ARE RAISED: they rise on the Psyker's own first Tick, once it has a maximum health, so
+	// this test raises them through RaiseSoulAnchors() before any Tick. The last step below checks no beam with none.
+
+	if (!TestEqual(TEXT("set-up: its three anchors rise"), Boss->RaiseSoulAnchors(), Psyker_t::SoulAnchorCount))
+	{
+		return false;
+	}
+	const float Before = HealthOf(Player);
+	TestEqual(TEXT("**three anchors standing strike three times**"), Boss->PulseSteadyDamage(), 3);
+	TestTrue(TEXT("**and the player, 20 m off, is struck**"), HealthOf(Player) < Before);
+	Boss->Tick(0.0f);
+	TestEqual(TEXT("**a beam is drawn from each of the three**"), BeamsDrawn(Boss), 3);
+
+	for (int32 Broken = 1; Broken <= 3; ++Broken)
+	{
+		Kill(Attacker, Boss->SoulAnchors[Broken - 1].Get());
+		TestEqual(*FString::Printf(TEXT("**with %d broken, %d strike**"), Broken, 3 - Broken), Boss->PulseSteadyDamage(),
+			3 - Broken);
+		Boss->Tick(0.0f);
+		TestEqual(*FString::Printf(TEXT("**and %d beams are drawn**"), 3 - Broken), BeamsDrawn(Boss), 3 - Broken);
+	}
+	// A DEAD PLAYER IS NO TARGET, so the counts above would read 0 for that reason alone.
+	TestFalse(TEXT("set-up: the player lived through every beam"), UCataclysmSkillEffects::IsDead(Player));
+	return true;
+}
+
+// --------------------------------------------------------------------------
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(
+	FCataclysmPsykerCollapseIsTheBodysCap,
+	"Cataclysm.Psyker.PsychicCollapseIsTheCapOfTheBodyItStandsIn",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmPsykerCollapseIsTheBodysCap::RunTest(const FString&)
+{
+	using namespace CataclysmPsykerTest;
+
+	// THE CAP ON A TELEGRAPH IS "3.5 x (2.0 - 0.4) + the contact distance", and the contact distance holds the boss's own
+	// body: 5.6 m, the player's 0.42 m and its radius. Psychic Collapse is that cap with none killed, 1.5 m less a body
+	// killed, so a larger body at a higher rung is a larger ring and is still walked out of in its 2 seconds.
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!World)
+	{
+		AddError(TEXT("could not make a world"));
+		return false;
+	}
+	ON_SCOPE_EXIT { TearDown(World); };
+
+	TestEqual(TEXT("**an unscaled 0.7 m body: 6.72 m**"), Psyker_t::PsychicCollapseRadiusFor(0, 70.0f), 672.0f, 0.01f);
+	TestEqual(TEXT("**the Boss rung's x2.0736 body, 1.4515 m: 7.4715 m**"),
+		Psyker_t::PsychicCollapseRadiusFor(0, 70.0f * 2.0736f), 747.152f, 0.01f);
+	TestEqual(TEXT("**the Cataclysm Boss rung's x2.48832 body, 1.7418 m: 7.7618 m**"),
+		Psyker_t::PsychicCollapseRadiusFor(0, 70.0f * 2.48832f), 776.182f, 0.01f);
+	TestEqual(TEXT("**1.5 m less for each body killed**"), Psyker_t::PsychicCollapseRadiusFor(2, 70.0f * 2.48832f),
+		476.182f, 0.01f);
+	TestEqual(TEXT("**every cap is warned for the 2-second ceiling**"),
+		Psyker_t::PsychicCollapseWindUpAt(Psyker_t::PsychicCollapseRadiusFor(0, 70.0f)), 2.0f, 0.0001f);
+
+	Psyker_t* Boss = SpawnOn<Psyker_t>(World, ECataclysmTeam::Monsters, FVector::ZeroVector, 100000.0f);
+	if (!Boss)
+	{
+		AddError(TEXT("could not spawn the Psyker"));
+		return false;
+	}
+	TestEqual(TEXT("set-up: spawned, its body is the unscaled one"), Boss->PsychicCollapseRadiusNow(0), 672.0f, 0.01f);
+	// SCALED AS `EnemyRarities.csv` SCALES THE CATACLYSM BOSS RUNG, 2.48832, without the table's other figures.
+	Boss->SetActorScale3D(FVector(2.48832f));
+	TestEqual(TEXT("**scaled as the Cataclysm Boss rung, its ring is that body's 7.7618 m**"),
+		Boss->PsychicCollapseRadiusNow(0), 776.182f, 0.01f);
+	TestEqual(TEXT("**and its ability's ring is the same**"),
+		Boss->EnemyAbilities()[Psyker_t::PsychicCollapseAbility].MarkerRadiusCm, 776.182f, 0.01f);
+	TestEqual(TEXT("**warned for the 2-second ceiling**"),
+		Boss->EnemyAbilities()[Psyker_t::PsychicCollapseAbility].WindUpSeconds, 2.0f, 0.0001f);
 	return true;
 }
 

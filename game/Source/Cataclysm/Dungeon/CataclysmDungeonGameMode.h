@@ -2970,6 +2970,17 @@ public:
 	void GiveTheArenaBossItsContributions(class ACataclysmEnemyCharacter* Boss, bool bRestored);
 
 	/**
+	 * EVERY ARENA BOSS OF THE CATACLYSM BOSS DUNGEON HOLDS FIVE TIMES THE HEALTH ITS RUNG GIVES, before its contributions.
+	 * Ruled by the coordinating session on 2026-12-05 under the owner's delegation, after the owner's play of the
+	 * Psyker: "I did the boss fight, and it was extremely easy. That guy needs a lot more health", and their answer
+	 * "About 3 minutes (Recommended)". Every arena of all three Cataclysms, at both rungs, so the Gatekeepers that stand
+	 * in for Death's and War's bosses hold it too. A judgement from one character's measured damage, in
+	 * `docs/DECISIONS.md`. Written by `GiveTheArenaBossItsContributions`, never on a restored boss, whose saved health
+	 * already holds it.
+	 */
+	static constexpr float CataclysmArenaBossHealthMultiplier = 5.0f;
+
+	/**
 	 * WHICH CATACLYSM THE CATACLYSM BOSS ON THIS FLOOR BELONGS TO, AND SO WHICH BOSS IT IS. Issue #3037, slices S3 and
 	 * S4. THE ONE PLACE THAT DECIDES IT.
 	 *

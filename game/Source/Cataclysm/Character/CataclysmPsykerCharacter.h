@@ -95,7 +95,9 @@ public:
 	virtual float DamageTakenShareFromItsOwnMechanics() const override;
 
 	/** Which entry of `EnemyAbilities` is which. Order is priority. The ground's three come first, the basic attack
-	 *  last of them, and the air's two after, so P1's indices did not move. Only one set can be chosen at a time. */
+	 *  last of them, and the air's two after, so P1's indices did not move. Only one set can be chosen at a time.
+	 *  PSYCHIC BOLT LAST (2026-12-05), after Psychic Collapse, so no index moved and nothing is chosen before it but
+	 *  what was chosen before it already. */
 	enum : int32
 	{
 		PsychicEchoAbility = 0,
@@ -104,6 +106,7 @@ public:
 		MindRainAbility = 3,
 		DiveAbility = 4,
 		PsychicCollapseAbility = 5,
+		PsychicBoltAbility = 6,
 	};
 
 	// ----------------------------------------------------------------------
@@ -143,11 +146,14 @@ public:
 		"Mind Lash's telegraph no longer fits inside half the attack interval, the rule that keeps a marker walkable.");
 
 	// ----------------------------------------------------------------------
-	// Hurled Ruin: "Tears a block of floor up and throws it; the block is a projectile that bursts 1.5 m where it
+	// Hurled Ruin: "Tears a block of floor up and throws it; the block is a projectile that bursts 3 m where it
 	// stops", with "No ground marker: the block is seen lifting, then in flight, as the design's quick casts are".
 	// ----------------------------------------------------------------------
 
-	static constexpr float HurledRuinRadiusCm = 150.0f;
+	/** 3 m, twice the 1.5 m it was until 2026-12-05, when the owner found its attacks took "no effort to avoid" and
+	 *  chose "Bigger, same warning". Its minimum range grows with it, so the slowest class still walks out: thrown at
+	 *  its nearest it is 1.39 s from the lift to the burst, 3.47 m of walking after the reaction for the 3 m out. */
+	static constexpr float HurledRuinRadiusCm = 300.0f;
 
 	/** Judgement: Soulfall's 14 m, the Gatekeeper's own reach at range. */
 	static constexpr float HurledRuinRangeCm = 1400.0f;
@@ -179,10 +185,11 @@ public:
 	 *  own past, so they need the time to step off it. */
 	static constexpr float PsychicEchoGlowSeconds = 1.5f;
 
-	/** Judgement against the proposal's 0.75 m: a marker narrower than 1 m is not drawn at all
-	 *  (`ACataclysmTelegraphMarker::SmallestUsefulRadiusCm`), and a path that erupted unmarked would break the rule
-	 *  that every telegraph is drawn. */
-	static constexpr float PsychicEchoHalfWidthCm = 100.0f;
+	/** A path 4 m wide, twice the 1 m half-width it was until 2026-12-05, by the owner's "Bigger, same warning". The
+	 *  glow is unchanged, so the slowest class has 3.85 m of walking after the reaction for the 2 m out. Judgement:
+	 *  the proposal's own figure was 0.75 m, and the 1 m it was built at was the narrowest marker drawn
+	 *  (`ACataclysmTelegraphMarker::SmallestUsefulRadiusCm`). */
+	static constexpr float PsychicEchoHalfWidthCm = 200.0f;
 
 	/** Judgement: the special slot's 150%. */
 	static constexpr float PsychicEchoDamagePercent = 150.0f;
@@ -202,6 +209,81 @@ public:
 	static_assert(PsychicEchoHalfWidthCm >= 100.0f, "A narrower path would not be drawn.");
 
 	// ----------------------------------------------------------------------
+	// Its steady damage, which is meant to land. The owner, 2026-12-05, verbatim: "Also, make sure that boss actually does damage. Not everything needs to be some slow wind up ability the player can dodge, it's ok if they get hit by stuff. This is a gear check as well as a boss fight".
+	// Three sources, and none of them a telegraph: a quick cast, an aura held on while it lives, and beams from its
+	// pillars. Every percentage is of its own hit, and PROVISIONAL: set from the design's "two hits kill" figure
+	// for a Cataclysm boss, until a play of the fight measures one of its hits against the owner's character.
+	// ----------------------------------------------------------------------
+
+	/** Psychic Bolt: a flat bolt with no marker, the design's quick cast, in the shape of the Corrupted Sentinel's Siege
+	 *  Bolt: half a metre wide, at 14 m a second, cast in `FCataclysmEnemyAbility::QuickCastSeconds`. */
+	static constexpr float PsychicBoltRadiusCm = 50.0f;
+	static constexpr float PsychicBoltSpeedCmPerSecond = 1400.0f;
+
+	/** Beyond Mind Lash's reach, so a target within it is lashed and one beyond it is shot. */
+	static constexpr float PsychicBoltMinimumRangeCm = MindLashRadiusCm;
+
+	/** Judgement, provisional: 30% of a hit. Its attack interval spaces every attack it starts, this one included, so
+	 *  it fires at most once in each 3 seconds and only when nothing before it in the order is ready. */
+	static constexpr float PsychicBoltDamagePercent = 30.0f;
+
+	static_assert(FCataclysmEnemyAbility::QuickCastSeconds + PsychicBoltMinimumRangeCm / PsychicBoltSpeedCmPerSecond
+			>= 0.4f + (PsychicBoltRadiusCm / 100.0f + 0.42f) / 3.5f,
+		"A Psychic Bolt fired at its nearest could not be stepped around in flight, which the quick cast rule requires.");
+
+	/** Psychic Pressure: everything hostile within 6 m of its middle, struck once a second for as long as it lives.
+	 *  "An aura held on for as long as the creature lives" is the cap's one exemption, and 6 m is under the cap
+	 *  besides. Judgement: where a player who fights it at arm's length stands. */
+	static constexpr float PsychicPressureRadiusCm = 600.0f;
+
+	/** Judgement, provisional: 5% of a hit each second, what standing at it costs. */
+	static constexpr float PsychicPressurePercentPerSecond = 5.0f;
+
+	/** The pillars' beams: each Soul Anchor and Psychic Conduit still standing strikes the player anywhere in the room
+	 *  for 2% of a hit each second, so leaving them standing costs health as well as time. Judgement, provisional. */
+	static constexpr float PillarBeamPercentPerSecond = 2.0f;
+
+	/** How often its steady damage lands. */
+	static constexpr float SteadyDamageIntervalSeconds = 1.0f;
+
+	/**
+	 * Its steady damage at `NowSeconds`, when a pulse is due: the first call only starts the clock, so the first pulse is
+	 * a second after it, and one each second after that. Nothing while it takes no hostile action. Called from `Tick`
+	 * with the world's time. PUBLIC SO A TEST CAN STEP IT THROUGH TIME.
+	 *
+	 * @return whether it pulsed
+	 */
+	bool StepSteadyDamage(float NowSeconds);
+
+	/** One pulse now: Psychic Pressure on everything hostile within its radius, then a beam's blow from each pillar
+	 *  still standing on `PillarBeamTarget`. PUBLIC FOR TESTS. @return how many blows it struck */
+	int32 PulseSteadyDamage();
+
+	/** Its Soul Anchors and Psychic Conduits still standing, anchors first. */
+	TArray<ACataclysmEnemyCharacter*> PillarsStanding() const;
+
+	/** Whom its pillars' beams strike: the nearest living player character, or null when there is none. */
+	AActor* PillarBeamTarget() const;
+
+	/** When its next pulse is due, in world seconds; below nought until the first call starts the clock. */
+	float NextSteadyDamageAtSeconds = -1.0f;
+
+	/** The beams drawn from its standing pillars to the player they strike, one a pillar. Read by tests. */
+	UPROPERTY(VisibleAnywhere, Category = "Cataclysm|Enemy")
+	TArray<TWeakObjectPtr<ACataclysmDeviceWire>> PillarBeams;
+
+	/** The beams' colour, sRGB hex: violet, apart from the tethers' steel and the telegraph's red. */
+	static const TCHAR* PillarBeamColourHex;
+
+	/** The last bolt it fired. Read by tests. */
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Cataclysm|Enemy")
+	TObjectPtr<ACataclysmProjectile> LastBoltFired;
+
+	static const TCHAR* PsychicBoltTags;
+	static const TCHAR* PsychicPressureTags;
+	static const TCHAR* PillarBeamTags;
+
+	// ----------------------------------------------------------------------
 	// Soul Anchors: "three anchors stand at the room's edge, each tied to the Psyker by a visible tether. While any
 	// stands, the Psyker takes less damage: 75% less with every anchor standing, and that share of 75% for fewer".
 	// ----------------------------------------------------------------------
@@ -213,9 +295,13 @@ public:
 	 *  boss room is 40 m across, and the arena of slice S3 will place them on its own edge. */
 	static constexpr float SoulAnchorRingRadiusCm = 1200.0f;
 
-	/** Judgement: each holds 5% of the Psyker's own maximum health, so breaking all three costs 15% of its bar where
-	 *  taking phase 1's 35% through 75% less would cost the time of 140%. */
-	static constexpr float SoulAnchorHealthFraction = 0.05f;
+	/** Judgement, ruled by the coordinating session on 2026-12-05 under the owner's delegation: each holds 30% of the
+	 *  Psyker's own maximum health. It was 5%, and the owner found "the things that spawn that you have to destroy
+	 *  need a lot more health as well. They died in seconds", and chose "About 10 seconds each". 30% is about ten
+	 *  seconds each for the owner's level 18 character, measured at about 8,000 a second on an unarmoured pillar; a
+	 *  different build breaks them faster or slower. The alternative held back until play, giving the pillars the
+	 *  Psyker's own armour at a smaller share, is recorded in `docs/DECISIONS.md`. */
+	static constexpr float SoulAnchorHealthFraction = 0.30f;
 
 	/**
 	 * Raises the three Soul Anchors and their tethers, once. Called from `Tick` the first time it has a maximum health
@@ -270,8 +356,8 @@ public:
 	static constexpr int32 PsychicConduitCount = 3;
 	static constexpr float PsychicConduitsLessFraction = 0.5f;
 
-	/** Judgement, the anchors' figure: each holds 5% of the Psyker's own maximum health. */
-	static constexpr float PsychicConduitHealthFraction = 0.05f;
+	/** Judgement, the anchors' figure: each holds 30% of the Psyker's own maximum health (5% until 2026-12-05). */
+	static constexpr float PsychicConduitHealthFraction = 0.30f;
 
 	/** Judgement: the anchors' 12 m ring, turned 60 degrees so that a conduit never rises on an anchor. */
 	static constexpr float PsychicConduitRingRadiusCm = 1200.0f;
@@ -289,9 +375,11 @@ public:
 	static constexpr int32 PhaseNeverReached = 1000;
 
 	// Dive: "Flies across the room along a line and strikes everything on it, then hovers at the far end", warned by
-	// "The line marker, 4 m wide (radius 2 m); 0.97 s by the rule; proposed 1.5 s". "Heavy hit".
+	// "The line marker, 8 m wide (radius 4 m); proposed 1.5 s". "Heavy hit". 4 m wide until 2026-12-05, when the owner
+	// chose "Bigger, same warning": from the line's middle the slowest class is 0.15 m short of walking out, and steps
+	// out with a movement skill, under the Cataclysm boss's exception in "How long a wind-up lasts".
 
-	static constexpr float DiveHalfWidthCm = 200.0f;
+	static constexpr float DiveHalfWidthCm = 400.0f;
 	static constexpr float DiveWindUpSeconds = 1.5f;
 
 	/** Judgement: Hurled Ruin's 14 m, the Gatekeeper's reach at range. */
@@ -300,17 +388,19 @@ public:
 	/** Judgement: 20 m a second, so the 14 m are crossed in 0.7 s, the Warden's Stampede's run. */
 	static constexpr float DiveSpeedCmPerSecond = 2000.0f;
 
-	/** Judgement: "Heavy hit", above the special slot's 150% because the line is 1.5 s warned and 4 m wide. */
+	/** Judgement: "Heavy hit", above the special slot's 150% because the line is 1.5 s warned. */
 	static constexpr float DiveDamagePercent = 200.0f;
 
 	/** Judgement: Hurled Ruin's 8 seconds. */
 	static constexpr float DiveCooldownSeconds = 8.0f;
 
-	// Mind Rain: "Marks three circles of 2.5 m under the player's recent positions; each bursts", "Each circle, 1.11 s by
-	// the rule; proposed 1.4 s".
+	// Mind Rain: "Marks three circles of 4 m under the player's recent positions; each bursts", "Each circle, proposed
+	// 1.4 s". 2.5 m until 2026-12-05, when the owner chose "Bigger, same warning": from a circle's middle the slowest
+	// class is 0.5 m short of walking out, under the Cataclysm boss's exception in "How long a wind-up lasts". Its
+	// circles fall where its target stood, so a player who keeps moving is rarely in a middle.
 
 	static constexpr int32 MindRainCircleCount = 3;
-	static constexpr float MindRainRadiusCm = 250.0f;
+	static constexpr float MindRainRadiusCm = 400.0f;
 	static constexpr float MindRainWindUpSeconds = 1.4f;
 
 	/** Judgement: where its target stood now, a second ago and two seconds ago. */
@@ -510,8 +600,19 @@ public:
 	// depend on how many bodies the player killed" (the attacks table, row 10).
 	// ----------------------------------------------------------------------
 
-	/** "6.5 m and lethal from full health with none killed", the cap on any telegraph. */
-	static constexpr float PsychicCollapseRadiusCm = 650.0f;
+	/**
+	 * WITH NONE KILLED, THE CAP FOR ITS OWN BODY: "Cap = 3.5 x (2.0 - 0.4) + the contact distance", the contact distance
+	 * being the player's body and its own ("How long a wind-up lasts"). Its body is scaled by its rung, so the cap is
+	 * about 7.47 m at the Boss rung and 7.76 m at the Cataclysm Boss rung, and 6.72 m for an unscaled body. Ruled by the
+	 * coordinating session on 2026-12-05 under the owner's delegation: Psychic Collapse goes to the ordinary
+	 * per-creature cap, so it needs no exception. It was 6.5 m, the cap for the standard 0.48 m body, not this one's.
+	 *
+	 * The first term: the slowest class's 3.5 m a second over the 2-second ceiling less the 0.4 s reaction.
+	 */
+	static constexpr float TelegraphCapLessContactCm = 3.5f * (2.0f - 0.4f) * 100.0f;
+
+	/** The player's body in the contact distance, the simulation's `PLAYER_BODY_RADIUS` of 0.42 m. */
+	static constexpr float TelegraphCapPlayerBodyCm = 42.0f;
 
 	/** "Each body killed takes a third off its damage and 1.5 m off its radius". */
 	static constexpr float PsychicCollapseRadiusPerKillCm = 150.0f;
@@ -524,7 +625,7 @@ public:
 	/** "Cast as the bodies join and every 20 seconds after". */
 	static constexpr float PsychicCollapseCooldownSeconds = 20.0f;
 
-	/** "2.0 s at 6.5 m, the ceiling": the wind-up rule's 2-second ceiling. */
+	/** The wind-up rule's 2-second ceiling, which every radius past 5.6 m reaches. */
 	static constexpr float PsychicCollapseLongestWindUpSeconds = 2.0f;
 
 	/** Its clip, `Attack5` (3.0 s), strikes at 0.994 s (`game/docs/enemy-source-assets.md`, "The Psyker"). */
@@ -533,11 +634,14 @@ public:
 
 	static_assert(PsychicCollapseStrikeSeconds < PsychicCollapseClipSeconds, "A clip's strike is inside the clip.");
 
-	/** Its radius with `Killed` bodies killed: 6.5 m less 1.5 m a kill. */
-	static float PsychicCollapseRadiusFor(int32 Killed);
+	/** Its radius with `Killed` bodies killed, for a body of `BodyRadiusCm`: that body's cap less 1.5 m a kill. */
+	static float PsychicCollapseRadiusFor(int32 Killed, float BodyRadiusCm);
 
-	/** Its wind-up at that radius: `0.4 + radius / 3.5` seconds, no longer than 2 seconds. */
-	static float PsychicCollapseWindUpFor(int32 Killed);
+	/** Its radius with `Killed` bodies killed, for the body it stands in now (its capsule's scaled radius). */
+	float PsychicCollapseRadiusNow(int32 Killed) const;
+
+	/** Its wind-up at `RadiusCm`: `0.4 + radius / 3.5` seconds, no longer than 2 seconds. */
+	static float PsychicCollapseWindUpAt(float RadiusCm);
 
 	/** Its damage with `Killed` of `Bodies` killed: 400% less a share for each. */
 	static float PsychicCollapseDamagePercentFor(int32 Killed, int32 Bodies);
@@ -688,6 +792,12 @@ private:
 
 	/** Hides it, with no body and no movement, or shows it again where it is. */
 	void HideWhileSplit(bool bHide);
+
+	/** Draws a beam from each pillar still standing to `PillarBeamTarget`, and none when there is no one to strike. */
+	void SpanPillarBeams();
+
+	/** Takes every pillar beam down. */
+	void ClearPillarBeams();
 
 	/** Sends the bodies still standing back to the middle. */
 	void BeginTheJoin(float NowSeconds);

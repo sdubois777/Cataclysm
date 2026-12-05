@@ -5678,7 +5678,7 @@ Those are the same `Shape` and `ShapeParams` columns that `game/Data/WeaponSkill
 
   
 
-**Every telegraph is escaped by walking.** There is no dodge roll and no evade button. Walking is always available to every class, so designing every marker to be walked out of is what makes the promise "every class can clear every telegraph" true rather than aspirational.
+**Every telegraph is escaped by walking.** There is no dodge roll and no evade button. Walking is always available to every class, so designing every marker to be walked out of is what makes the promise "every class can clear every telegraph" true rather than aspirational. A Cataclysm's boss is allowed more, in "The wind-up has a ceiling" below (2026-12-05).
 
   
 
@@ -5816,6 +5816,14 @@ For a creature with the standard 0.48 metre body that is **6.5 metres**. Above i
 
   
 
+**One exception: a Cataclysm's boss, since 2026-12-05.** After playing the Psyker the project owner said, verbatim: "and much larger aoes on some of his attacks... it takes no effort to avoid them", and: "Also, make sure that boss actually does damage. Not everything needs to be some slow wind up ability the player can dodge, it's ok if they get hit by stuff. This is a gear check as well as a boss fight". Asked how, they chose "Bigger, same warning", whose description read: "Bosses may go past 6.5 m without a longer warning, so the slowest classes sometimes need a movement skill to get out." The coordinating session ruled on that under the owner's delegation. For a Cataclysm's boss, and no other creature:
+
+- **Its areas may be larger than their wind-up lets the slowest class walk out of, with the warning left as it was.** The Psyker's Dive (a line 8 metres wide) and Mind Rain (circles of 4 metres) are warned for 1.5 and 1.4 seconds where this rule gives 1.54; the slowest class cannot walk out of them from the middle, and a faster class or a Movement skill can. Such an area stays under the shortest Movement-shape skill range, 8 metres, so a Movement skill always gets out.
+- **An attack that kills from full health stays within the cap for the body the boss stands in.** The Psyker's finale, Psychic Collapse, is that cap: 6.72 metres for its unscaled 0.7 metre body and 7.76 metres at the Cataclysm Boss rung, whose body is 2.48832 times as wide. That needs no exception: it is the ordinary rule applied to a scaled body, the radius computed from the body as it stands when the attack is cast.
+- **The telegraph rule protects the player from its heavy hits only. Its steady damage is meant to land**, and need not be avoidable by walking: a quick cast (the Psyker's Psychic Bolt, under the quick cast rule below), an aura held on (its Psychic Pressure, under the exemption above), and **damage from its protectors for as long as they stand** (the Psyker's pillar beams), which has no moment it lands and whose stated answer is breaking them.
+
+  
+
 **A large telegraph looks different from a small one.** The player has to read the size at a glance, and radius alone is not readable in a fight. That is presentation, and it no longer implies a different rule.
 
   
@@ -5857,6 +5865,7 @@ Three conditions follow, and `sim/cataclysm_sim/enemy_abilities.py` checks all t
 | The Succubus's Soulfire | 0.5 s | 0.5 m | 1200 cm/s | 1.95 m |
 | The Corrupted Sentinel's Siege Bolt | 0.5 s | 0.5 m | 1400 cm/s | 2.28 m |
 | The Lich's Grave Bolt | 0.5 s | 0.5 m | 1200 cm/s | 1.95 m |
+| The Psyker's Psychic Bolt | 0.5 s | 0.5 m | 1400 cm/s | 2.28 m |
 
   
 
@@ -7328,13 +7337,16 @@ were read for principles only, by the owner's "Inspiration is fine, copying is n
 | Mind Lash: a 120° cone, 3 m out | 1, 3 | Step out of the cone |
 | Hurled Ruin: a block of floor thrown as a projectile that stops on geometry | 1, 3 | Put a pillar between themselves and the Psyker; each pillar breaks after three blocks |
 | Psychic Echo: the path the player walked in the last 3 seconds erupts | 1, 3 | Leave the glowing path and do not walk back along it |
-| Soul Anchors | 1 | Break the anchors |
-| Ascension and Psychic Conduits | 2 | Break the conduits |
-| Dive: a flight along a line 4 m wide | 2 | Step off the line |
-| Mind Rain: three circles of 2.5 m under the player's recent positions | 2 | Keep moving |
+| Soul Anchors, each holding 30% of its maximum health | 1 | Break the anchors |
+| Ascension and Psychic Conduits, each holding 30% of its maximum health | 2 | Break the conduits |
+| Dive: a flight along a line 8 m wide | 2 | Step off the line, or use a Movement skill |
+| Mind Rain: three circles of 4 m under the player's recent positions | 2 | Keep moving |
 | The Fall: the last conduit breaks and it lands, taking 50% more damage for 6 seconds | end of 2 | Be near it and spend everything |
 | Mirror Split | 3 | Kill as many of its three bodies as possible before they join |
 | Psychic Collapse: a ring at its feet, cast as the bodies join and every 20 seconds after | 3 | Walk out |
+| Psychic Bolt: a quick cast at a target beyond 3 m, at 30% of a hit | 1, 3 | Step aside from it, or take it |
+| Psychic Pressure: an aura striking everything within 6 m of it once a second, at 5% of a hit | 1, 2, 3 | Stand off, or recover the health |
+| Pillar beams: each anchor and conduit standing strikes the nearest player once a second, at 2% of a hit, anywhere in the room | 1, 2, 3 | Break the pillars |
 
 - **It is never fully immune**, and while it is in the air its health stops at 31% until the conduits break. The
   project owner chose this on 2026-12-04 ("Keep ban + 31% floor"), keeping the rule that no boss has a window in
@@ -7348,10 +7360,20 @@ were read for principles only, by the owner's "Inspiration is fine, copying is n
   holding a third of its remaining health, and they jump to three points spread across the arena, so the player
   chooses which to chase (the owner chose "Spread across arena"). After 20 seconds the bodies still standing join
   again with their remaining health added together (the owner chose "Rejoin after 20 s"). Each body killed takes a
-  third off Psychic Collapse's damage and 1.5 m off its 6.5 m radius. Killing all three kills the Psyker, and the
+  third off Psychic Collapse's damage and 1.5 m off its radius, which with none killed is the cap for the body it
+  stands in (6.72 m unscaled, 7.76 m at the Cataclysm Boss rung). Killing all three kills the Psyker, and the
   finale is skipped (the owner chose "Psyker dies, no finale").
-- **Every telegraph is escaped by walking** under the wind-up rule in "How long a wind-up lasts", and no marker is
-  larger than its 6.5 metre cap.
+- **Every telegraph is escaped by walking** under the wind-up rule in "How long a wind-up lasts", **except where
+  a Cataclysm's boss is allowed more** ("The wind-up has a ceiling", 2026-12-05): Dive and Mind Rain are warned
+  for less than their size asks. No marker is larger than the cap for the body it stands in, 6.72 metres
+  unscaled and 7.76 metres at the Cataclysm Boss rung. Until 2026-12-05 this said "its 6.5 metre cap", which is
+  the standard 0.48 metre body's cap and smaller than the Psyker's.
+- **Its health, its pillars and its steady damage, 2026-12-05.** After playing the fight the project owner said,
+  verbatim: "I did the boss fight, and it was extremely easy. That guy needs a lot more health"; "the things that spawn that you have to destroy need a lot more health as well. They died in seconds"; and "Also, make sure that boss actually does damage. Not everything needs to be some slow wind up ability the player can dodge, it's ok if they get hit by stuff. This is a gear check as well as a boss fight". So it holds five
+  times its rung's health, as every arena's boss does ("The arenas"); each anchor and conduit holds
+  30% of its maximum health; and three sources of damage land without a long warning, Psychic Bolt, Psychic
+  Pressure and the pillar beams. Their percentages are provisional until a play of the fight measures the boss's
+  real hit. Ruled by the coordinating session under the owner's delegation; `docs/DECISIONS.md` has the reasons.
 - **The Psyker's art is the `PsykerEpic` pack**, which exists only in the main checkout. Which of its attack clips
   plays which attack was chosen from the strike times an editor run recorded on 2026-12-04 (Mind Lash on Attack6 at
   0.518 s, Hurled Ruin on Attack1 at 0.672 s, Psychic Echo's cast on Attack4; every clip's figures are in
@@ -7564,6 +7586,11 @@ add are about one in fifteen of its depth.
   enters, the boss is there, and the door seals until one of them dies.
 - **The oldest Cataclysm's boss first, the newest's last.** The last arena holds a boss at the Cataclysm Boss rung;
   the arenas before it hold bosses at the Boss rung.
+- **Every arena's boss holds five times the health its rung gives**, before what the player's clearing gives it
+  (below). Ruled by the coordinating session on 2026-12-05 under the project owner's delegation, after the owner
+  played the Psyker: "I did the boss fight, and it was extremely easy. That guy needs a lot more health", and chose "About 3 minutes (Recommended)" for
+  the fight's length. It holds in every arena of all three Cataclysms, at both rungs, so the Gatekeeper standing
+  in for Death's and War's bosses holds it too, which takes its fight from about 21 seconds to an estimated 105.
 - **The door seals at the first arena**, and the player cannot leave to the capital between arenas (ruled by the
   coordinating session, 2026-12-02). Health and potion charges carry from one arena to the next.
 - **The day count does not matter.** The owner, 2026-12-04, verbatim: "the day count for a cataclysm dungeon doesn't

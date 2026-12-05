@@ -5,6 +5,7 @@
 #if WITH_AUTOMATION_TESTS
 
 #include "AbilitySystem/CataclysmCombatEvents.h"
+#include "AbilitySystem/CataclysmMinion.h"
 #include "AbilitySystem/CataclysmRetaliation.h"
 #include "AbilitySystem/CataclysmSkillEffects.h"
 #include "AbilitySystem/CataclysmTargeting.h"
@@ -12,8 +13,10 @@
 #include "AbilitySystem/CataclysmVitalAttributeSet.h"
 #include "AbilitySystemComponent.h"
 #include "Character/CataclysmEnemyCharacter.h"
+#include "Character/CataclysmEnemyController.h"
 #include "Character/CataclysmHitLog.h"
 #include "Character/CataclysmPlayerCharacter.h"
+#include "Character/CataclysmPsykerCharacter.h"
 #include "Engine/World.h"
 #include "GameFramework/Actor.h"
 #include "GameplayTagContainer.h"
@@ -771,6 +774,175 @@ CATACLYSM_HIT_LOG_TEST(FCataclysmHitLogDeathPoolsTest,
 			 ShieldAfter < Expected.EnergyShieldBefore);
 	TestEqual(TEXT("one death line"), Deaths.Num(), 1);
 	TestEqual(TEXT("the death line says the pools the killing blow met"), Said.Num(), 1);
+	return true;
+}
+
+/**
+ * The two lines added on 2026-12-05, after the owner's Psyker fight could not say which attacks the boss began or
+ * whether it struck their Bolt Turrets: a creature beginning an ability, and a blow on one of the player's minions.
+ * Prints nothing; every figure is given.
+ */
+CATACLYSM_HIT_LOG_TEST(FCataclysmHitLogAbilityAndMinionWordsTest,
+	"Cataclysm.HitLog.TheAbilityAndMinionLinesSayWhoWhatAndWhen")
+{
+	TestEqual(TEXT("**an ability with a wind-up says when it lands**"),
+		FCataclysmHitLog::AbilityStartLine(nullptr, FName(TEXT("Psychic Bolt")), nullptr, 0.5f),
+		FString(TEXT("ABILITY: nobody began Psychic Bolt on nobody, landing in 0.50 s")));
+	TestEqual(TEXT("**one with none says at once**"),
+		FCataclysmHitLog::AbilityStartLine(nullptr, FName(TEXT("Mind Lash")), nullptr, 0.0f),
+		FString(TEXT("ABILITY: nobody began Mind Lash on nobody, at once")));
+
+	FCataclysmHitNotice Struck;
+	Struck.SkillName = FName(TEXT("Psychic Bolt"));
+	Struck.Sent = 120.0f;
+	Struck.Landed = 90.0f;
+	Struck.DealtToHealth = 80.0f;
+	Struck.bCritical = true;
+	TestEqual(TEXT("**a blow on a minion says what was sent, what landed and what reached health, and its flags**"),
+		FCataclysmHitLog::MinionStruckLine(Struck),
+		FString(TEXT("MINION STRUCK: nobody by nobody, Psychic Bolt: sent 120, landed 90, 80 to health; critical")));
+
+	FCataclysmHitNotice Evaded;
+	Evaded.SkillName = FName(TEXT("Psychic Bolt"));
+	Evaded.Sent = 120.0f;
+	Evaded.bEvaded = true;
+	TestEqual(TEXT("**an evaded one says so and nothing landed**"), FCataclysmHitLog::MinionStruckLine(Evaded),
+		FString(TEXT("MINION STRUCK: nobody by nobody, Psychic Bolt: sent 120, evaded")));
+	TestFalse(TEXT("neither begins with the blow line's HIT, so a filter on blows does not find them"),
+		FString(FCataclysmHitLog::AbilityStartPrefix).StartsWith(TEXT("HIT"))
+			|| FString(FCataclysmHitLog::MinionStruckPrefix).StartsWith(TEXT("HIT")));
+	return true;
+}
+
+/**
+ * The Psyker's brain beginning an attack on a target 6 m away says one ABILITY line naming the boss, the attack, the
+ * target and its wind-up. Said by `ACataclysmEnemyController`, so every creature's brain says it.
+ */
+CATACLYSM_HIT_LOG_TEST(FCataclysmHitLogAbilityStartTest,
+	"Cataclysm.HitLog.ACreatureBeginningAnAbilitySaysOneLine")
+{
+	using namespace CataclysmHitLogTest;
+
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a world"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+
+	FActorSpawnParameters Spawn;
+	Spawn.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+	ACataclysmPsykerCharacter* Boss = World->SpawnActor<ACataclysmPsykerCharacter>(
+		ACataclysmPsykerCharacter::StaticClass(), FVector::ZeroVector, FRotator::ZeroRotator, Spawn);
+	ACataclysmEnemyCharacter* Target = World->SpawnActor<ACataclysmEnemyCharacter>(
+		ACataclysmEnemyCharacter::StaticClass(), FVector(600.0f, 0.0f, 0.0f), FRotator::ZeroRotator, Spawn);
+	if (!TestNotNull(TEXT("the Psyker"), Boss) || !TestNotNull(TEXT("a target"), Target))
+	{
+		return false;
+	}
+	Boss->SetGenericTeamId(UCataclysmTeams::IdFor(ECataclysmTeam::Monsters));
+	Boss->SetHealth(100000.0f);
+	Target->SetGenericTeamId(UCataclysmTeams::IdFor(ECataclysmTeam::Players));
+	Target->SetHealth(100000.0f);
+	ACataclysmEnemyController* Brain = Cast<ACataclysmEnemyController>(Boss->GetController());
+	if (!TestNotNull(TEXT("its brain"), Brain))
+	{
+		return false;
+	}
+	const int32 Expected = Brain->ChooseAbility(600.0f);
+	const TArray<FCataclysmEnemyAbility> Abilities = Boss->EnemyAbilities();
+	if (!TestTrue(TEXT("set-up: at 6 m it has an attack to begin"), Abilities.IsValidIndex(Expected)))
+	{
+		return false;
+	}
+
+	FHitLogCapture Capture;
+	const ECataclysmBrainAction Action = Brain->Think();
+	const TArray<TPair<FString, ELogVerbosity::Type>> Said = Capture.Holding({TEXT("ABILITY: ")});
+	AddInfo(FString::Printf(TEXT("ABILITY LINE: action %d; lines [%s]"), static_cast<int32>(Action),
+							Said.Num() > 0 ? *Said[0].Key : TEXT("none")));
+
+	if (!TestEqual(TEXT("set-up: it began a wind-up"), static_cast<int32>(Action),
+		static_cast<int32>(ECataclysmBrainAction::WindingUp)))
+	{
+		return false;
+	}
+	if (TestEqual(TEXT("**one line for the one attack it began**"), Said.Num(), 1))
+	{
+		TestTrue(TEXT("**naming the boss, the attack and the target, and when it lands**"),
+			Said[0].Key.Contains(FString::Printf(TEXT(" began %s on %s"), *Abilities[Expected].Name.ToString(),
+				*Target->GetName()))
+				&& Said[0].Key.Contains(FString::Printf(TEXT("landing in %.2f s"), Abilities[Expected].WindUpSeconds))
+				&& Said[0].Key.Contains(Boss->GetName()));
+	}
+	return true;
+}
+
+/**
+ * A creature's blow on one of the player's minions says one MINION STRUCK line. CONTROLS: the same blow on a minion of
+ * somebody else's says none, and a blow on the player says the blow line and no minion line.
+ */
+CATACLYSM_HIT_LOG_TEST(FCataclysmHitLogMinionStruckTest,
+	"Cataclysm.HitLog.ABlowOnThePlayersMinionSaysOneLine")
+{
+	using namespace CataclysmHitLogTest;
+
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a world"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+
+	ACataclysmPlayerCharacter* Player = SpawnHitLogPlayer(World);
+	ACataclysmEnemyCharacter* Creature = SpawnHitLogCreature(World, /*RarityStep=*/4);
+	ACataclysmEnemyCharacter* Stranger = World->SpawnActor<ACataclysmEnemyCharacter>(
+		FVector(-600.0f, 0.0f, 0.0f), FRotator::ZeroRotator);
+	if (!TestNotNull(TEXT("a player"), Player) || !TestNotNull(TEXT("a creature"), Creature)
+		|| !TestNotNull(TEXT("another summoner"), Stranger))
+	{
+		return false;
+	}
+	Stranger->SetGenericTeamId(UCataclysmTeams::IdFor(ECataclysmTeam::Players));
+	Stranger->SetHealth(1000.0f);
+	ACataclysmMinion* Ours = ACataclysmMinion::Spawn(Player, FVector(0.0f, 400.0f, 0.0f), /*Lifetime=*/60.0f,
+		/*bBurns=*/false, /*TypeName=*/TEXT("Imp"));
+	ACataclysmMinion* Theirs = ACataclysmMinion::Spawn(Stranger, FVector(0.0f, -400.0f, 0.0f), /*Lifetime=*/60.0f,
+		/*bBurns=*/false, /*TypeName=*/TEXT("Imp"));
+	if (!TestNotNull(TEXT("the player's minion"), Ours) || !TestNotNull(TEXT("the other's minion"), Theirs))
+	{
+		return false;
+	}
+	TestTrue(TEXT("set-up: the player's minion answers to the player"), UCataclysmTeams::IsOwnedBy(Ours, Player));
+	TestFalse(TEXT("set-up: the other's does not"), UCataclysmTeams::IsOwnedBy(Theirs, Player));
+
+	FHitLogCapture Capture;
+	const float OursBefore = HitLogHealthOf(Ours);
+	UCataclysmSkillEffects::ApplyDirectDamage(Creature, Ours, 5.0f);
+	const float OursAfter = HitLogHealthOf(Ours);
+	const TArray<TPair<FString, ELogVerbosity::Type>> OnOurs = Capture.Holding({TEXT("MINION STRUCK: ")});
+
+	const float TheirsBefore = HitLogHealthOf(Theirs);
+	UCataclysmSkillEffects::ApplyDirectDamage(Creature, Theirs, 5.0f);
+	const float TheirsAfter = HitLogHealthOf(Theirs);
+	UCataclysmSkillEffects::ApplyDirectDamage(Creature, Player, 5.0f);
+	const TArray<TPair<FString, ELogVerbosity::Type>> AfterAll = Capture.Holding({TEXT("MINION STRUCK: ")});
+
+	AddInfo(FString::Printf(TEXT("MINION STRUCK: ours %.1f to %.1f, theirs %.1f to %.1f; lines [%s]"), OursBefore,
+							OursAfter, TheirsBefore, TheirsAfter, OnOurs.Num() > 0 ? *OnOurs[0].Key : TEXT("none")));
+
+	TestTrue(TEXT("set-up: the blow reached the player's minion"), OursAfter < OursBefore);
+	TestTrue(TEXT("set-up: and the other blow the other's"), TheirsAfter < TheirsBefore);
+	if (TestEqual(TEXT("**one line for the blow on the player's minion**"), OnOurs.Num(), 1))
+	{
+		TestTrue(TEXT("**naming the minion and the creature that struck it**"),
+			OnOurs[0].Key.Contains(FString::Printf(TEXT("MINION STRUCK: %s by %s"), *Ours->GetName(),
+				*Creature->GetName())));
+		TestEqual(TEXT("at Display, as the blow lines are"), static_cast<int32>(OnOurs[0].Value),
+			static_cast<int32>(ELogVerbosity::Display));
+	}
+	TestEqual(TEXT("**CONTROL: a blow on somebody else's minion, and one on the player, say no minion line**"),
+		AfterAll.Num(), OnOurs.Num());
 	return true;
 }
 

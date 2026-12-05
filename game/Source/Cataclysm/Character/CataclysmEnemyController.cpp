@@ -28,6 +28,7 @@
 #include "Character/CataclysmEnemyCharacter.h"
 // For Death's Shadow Step, which a creature's attack reveals. 2026-11-24.
 #include "Character/CataclysmEnemyModifiers.h"
+#include "Character/CataclysmHitLog.h"
 // The player's body, which every melee reach is designed against. Issue #2706.
 #include "Character/CataclysmPlayerCharacter.h"
 #include "Character/CataclysmTargetCandidates.h"
@@ -1841,6 +1842,10 @@ ECataclysmBrainAction ACataclysmEnemyController::UseAbilitiesOn(
 		// SEEN AS ITS WIND-UP BEGINS, beside the marker: Death's Shadow Step, 2026-11-24.
 		UCataclysmEnemyModifiers::RevealForShadowStep(Driven);
 		Driven->BeginEnemyAbilityWindUp(Chosen, Target);
+		// SAID AS IT BEGINS, 2026-12-05: the owner's Psyker fight could not say which attacks it began, or at whom.
+		UE_LOG(LogCataclysm, Log, TEXT("%s"),
+			   *FCataclysmHitLog::AbilityStartLine(Driven, Abilities[Chosen].Name, Target,
+												   Abilities[Chosen].WindUpSeconds));
 
 		LastAction = ECataclysmBrainAction::WindingUp;
 		return LastAction;
@@ -1853,6 +1858,9 @@ ECataclysmBrainAction ACataclysmEnemyController::UseAbilitiesOn(
 	AbilityLastUsedAt[Chosen] = Now;
 	// SEEN AS IT ACTS, an ability with no wind-up: Death's Shadow Step, 2026-11-24.
 	UCataclysmEnemyModifiers::RevealForShadowStep(Driven);
+	// SAID AS IT BEGINS, as a wound-up one is above.
+	UE_LOG(LogCataclysm, Log, TEXT("%s"),
+		   *FCataclysmHitLog::AbilityStartLine(Driven, Abilities[Chosen].Name, Target, /*WindUpSeconds=*/0.0f));
 	Driven->UseEnemyAbility(Chosen, Target,
 							AimPointFor(Driven, Target, Abilities[Chosen]));
 	++AbilitiesUsed;
