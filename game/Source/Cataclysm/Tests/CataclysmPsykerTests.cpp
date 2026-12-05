@@ -2359,8 +2359,8 @@ bool FCataclysmPsykerPillarBeams::RunTest(const FString&)
 
 	TestTrue(TEXT("set-up: the player is whom a beam would strike"), Boss->PillarBeamTarget() == Player);
 	TestEqual(TEXT("CONTROL: with no pillar standing, a pulse strikes nothing at 20 m"), Boss->PulseSteadyDamage(), 0);
-	Boss->Tick(0.0f);
-	TestEqual(TEXT("CONTROL: and no beam is drawn"), BeamsDrawn(Boss), 0);
+	// NO TICK BEFORE THE ANCHORS ARE RAISED: they rise on the Psyker's own first Tick, once it has a maximum health, so
+	// this test raises them through RaiseSoulAnchors() before any Tick. The last step below checks no beam with none.
 
 	if (!TestEqual(TEXT("set-up: its three anchors rise"), Boss->RaiseSoulAnchors(), Psyker_t::SoulAnchorCount))
 	{
