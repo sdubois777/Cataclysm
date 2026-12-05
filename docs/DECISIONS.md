@@ -8,6 +8,7 @@ Decisions made outside the Google Drive documents, newest first.
 `game/Source/Cataclysm/Character/CataclysmPsykerBodyCharacter.h` and `.cpp` (new);
 `game/Source/Cataclysm/Character/CataclysmEnemyCharacter.h` and `.cpp` (`TakeTheStatsOf`);
 `game/Source/Cataclysm/Dungeon/CataclysmDungeonGameMode.cpp` (a body's death is not a floor boss's);
+`game/Source/Cataclysm/Character/CataclysmEnemyController.h` and `.cpp` (`CancelWindUp`);
 `game/Source/Cataclysm/Tests/CataclysmPsykerTests.cpp`; `tools/tests/test_psyker_matches_the_design.py`;
 `tools/tests/test_a_split_body_copies_what_the_psyker_carries.py` (new); `docs/Cataclysm_GDD_v2.md` (the subsection's
 heading); `game/docs/enemy-source-assets.md` (`Attack5`'s use); this file. No data and no workbook change.
@@ -62,17 +63,25 @@ after playing the fight.**
   before anything is spawned.
 - **Horde Leader and Final Curse may fire on a body's death** as on any creature carrying them; Undying Will and
   Haunting do not, because a body pays nothing when it dies (`bDiesUnpaid`).
-- **A wind-up cancelled by the split may leave its marker up for the rest of its time**, because the brain's marker is
-  not the Psyker's to take down.
+
+### The coordinating session's two rulings on what the first version left, 2026-12-04
+
+- **The split takes down the marker of the wind-up it cancels**, through a new public call on the brain,
+  `CancelWindUp`. A marker left up would warn of an attack that never lands, which the owner would read as a bug.
+- **The Soul Anchors rise only for a fight whose health is above 65% when it first has one.** A fight loaded past
+  phase 1 raised them again before this change, because they rose the first time the Psyker had a maximum health,
+  whatever its health. P2's test of a fight loaded in phase 3 now loads it at 25% rather than 20%, so it stays one
+  Psyker a killing blow can reach rather than splitting.
 
 **The finale's clips are provisional** with every other clip, until the owner has seen them play.
 
 ### What guards it
 
-Nine automation tests in `CataclysmPsykerTests.cpp`, the finale's rows of `tools/tests/test_psyker_matches_the_design.py`,
+Eleven automation tests in `CataclysmPsykerTests.cpp`, the finale's rows of `tools/tests/test_psyker_matches_the_design.py`,
 which pin each figure the proposal and the design document state to the C++, and
 `tools/tests/test_a_split_body_copies_what_the_psyker_carries.py`, which fails for a contribution field the enemy class
-declares and `TakeTheStatsOf` does not copy. One P2 test changed: the Psyker has six abilities, not five.
+declares and `TakeTheStatsOf` does not copy. Two earlier tests changed: the Psyker has six abilities, not five, and the
+fight loaded in phase 3 is loaded at 25%.
 
 ---
 

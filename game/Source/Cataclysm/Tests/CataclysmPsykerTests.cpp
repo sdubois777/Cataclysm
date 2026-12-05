@@ -798,7 +798,7 @@ bool FCataclysmPsykerAFightLoadedInPhaseThreeCanBeKilled::RunTest(const FString&
 {
 	using namespace CataclysmPsykerTest;
 
-	// PHASES ARE NOT SAVED, so a fight loaded at 20% is in phase 3 without having fallen. A floor of 31% above its
+	// PHASES ARE NOT SAVED, so a fight loaded at 25% is in phase 3 without having fallen. A floor of 31% above its
 	// health would keep it from losing any more, and it could never be killed.
 	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
 	if (!World)
@@ -818,10 +818,11 @@ bool FCataclysmPsykerAFightLoadedInPhaseThreeCanBeKilled::RunTest(const FString&
 	}
 
 	// A LOAD WRITES ITS SAVED HEALTH STRAIGHT TO THE ATTRIBUTE, which the floor does not hold.
-	WoundTo(Boss, 20000.0f);
-	TestEqual(TEXT("**a load's write below the floor is kept**"), HealthOf(Boss), 20000.0f, 1.0f);
+	// AT 25%, ABOVE MIRROR SPLIT'S 20% (P3), so it is still one Psyker a killing blow can reach.
+	WoundTo(Boss, 25000.0f);
+	TestEqual(TEXT("**a load's write below the floor is kept**"), HealthOf(Boss), 25000.0f, 1.0f);
 	Boss->RefreshPhase();
-	if (!TestEqual(TEXT("set-up: loaded at 20%, it is in phase 3"), Boss->CurrentPhase(), 3))
+	if (!TestEqual(TEXT("set-up: loaded at 25%, it is in phase 3"), Boss->CurrentPhase(), 3))
 	{
 		return false;
 	}
@@ -1838,6 +1839,111 @@ bool FCataclysmPsykerSplitInWarsRoundRoom::RunTest(const FString&)
 		FMath::Abs(FVector::DotProduct(After[0].GetSafeNormal2D(), Before[0].GetSafeNormal2D())), 1.0, 0.001);
 	TestEqual(TEXT("the other two stay where they were"), FVector::Dist2D(After[1], Before[1]), 0.0, 0.5);
 	TestEqual(TEXT("the other two stay where they were"), FVector::Dist2D(After[2], Before[2]), 0.0, 0.5);
+	return true;
+}
+
+// --------------------------------------------------------------------------
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(
+	FCataclysmPsykerSplitTakesDownAWindUpsMarker,
+	"Cataclysm.Psyker.TheSplitTakesDownTheMarkerOfTheWindUpItCancels",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmPsykerSplitTakesDownAWindUpsMarker::RunTest(const FString&)
+{
+	using namespace CataclysmPsykerTest;
+
+	// RULED 2026-12-04 BY THE COORDINATING SESSION: a marker left up after the split cancels its wind-up warns of an
+	// attack that never lands. The split cancels the wind-up through the brain, which takes its marker down.
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!World)
+	{
+		AddError(TEXT("could not make a world"));
+		return false;
+	}
+	ON_SCOPE_EXIT { TearDown(World); };
+
+	ACataclysmEnemyCharacter* Attacker = SpawnOn(World, ECataclysmTeam::Players, FVector(-3000.0f, 0.0f, 0.0f), 1000.0f);
+	Psyker_t* Boss = SpawnOn<Psyker_t>(World, ECataclysmTeam::Monsters, FVector::ZeroVector, 100000.0f);
+	if (!Attacker || !Boss)
+	{
+		AddError(TEXT("could not spawn the attacker and the Psyker"));
+		return false;
+	}
+	ACataclysmEnemyController* Brain = Cast<ACataclysmEnemyController>(Boss->GetController());
+	if (!TestNotNull(TEXT("set-up: it has a brain"), Brain))
+	{
+		return false;
+	}
+
+	// JUST ABOVE 20%, WINDING UP MIND LASH WITH ITS MARKER UP, AS ITS BRAIN LEAVES IT.
+	BringToTheSplit(Attacker, Boss, Psyker_t::MirrorSplitHealthFraction + 0.01f);
+	if (!TestTrue(TEXT("set-up: not split yet"), Boss->MirrorSplit == Psyker_t::EMirrorSplit::NotYet))
+	{
+		return false;
+	}
+	Brain->WindingUpAbility = Psyker_t::MindLashAbility;
+	ACataclysmTelegraphMarker* Marker =
+		ACataclysmTelegraphMarker::ShowCircle(Boss, Boss->GetActorLocation(), Psyker_t::MindLashRadiusCm, 10.0f);
+	Brain->WindUpMarker = Marker;
+	if (!TestTrue(TEXT("set-up: its wind-up's marker is up"), IsValid(Marker)))
+	{
+		return false;
+	}
+
+	WoundTo(Boss, MaxHealthOf(Boss) * Psyker_t::MirrorSplitHealthFraction);
+	Boss->Tick(0.0f);
+	if (!TestTrue(TEXT("set-up: it split"), Boss->IsSplitApart()))
+	{
+		return false;
+	}
+	TestEqual(TEXT("**the split cancels its wind-up**"), Brain->WindingUpAbility, static_cast<int32>(INDEX_NONE));
+	TestFalse(TEXT("**and no marker of it stands**"), IsValid(Marker));
+	TestFalse(TEXT("and its brain holds none"), Brain->WindUpMarker.IsValid());
+	return true;
+}
+
+// --------------------------------------------------------------------------
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(
+	FCataclysmPsykerLoadedPastPhaseOneRaisesNoAnchors,
+	"Cataclysm.Psyker.AFightLoadedPastPhaseOneRaisesNoSoulAnchors",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmPsykerLoadedPastPhaseOneRaisesNoAnchors::RunTest(const FString&)
+{
+	using namespace CataclysmPsykerTest;
+
+	// RULED 2026-12-04 BY THE COORDINATING SESSION: the anchors are phase 1's, so they rise only for a fight whose health
+	// is above 65% when it first has one. A fight loaded at 50% raises none; its control, a fight loaded at 90%, raises
+	// three. Each in a world of its own, since a Psyker takes up the anchors it finds standing.
+	auto AnchorsForAFightLoadedAt = [this](float Fraction) -> int32
+	{
+		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+		if (!World)
+		{
+			AddError(TEXT("could not make a world"));
+			return -1;
+		}
+		ON_SCOPE_EXIT { TearDown(World); };
+		Psyker_t* Boss = SpawnOn<Psyker_t>(World, ECataclysmTeam::Monsters, FVector::ZeroVector, 100000.0f);
+		if (!Boss)
+		{
+			AddError(TEXT("could not spawn the Psyker"));
+			return -1;
+		}
+		// AS A LOAD WRITES IT: its health straight onto the attribute, then its phase from that health.
+		WoundTo(Boss, MaxHealthOf(Boss) * Fraction);
+		Boss->RefreshPhase();
+		Boss->PhaseChangeEndsAtSeconds = -1.0f;
+		Boss->Tick(0.0f);
+		Boss->Tick(0.0f);
+		return CountOf<ACataclysmSoulAnchorCharacter>(World);
+	};
+
+	TestEqual(TEXT("**a fight loaded at 50% raises no anchors**"), AnchorsForAFightLoadedAt(0.50f), 0);
+	TestEqual(TEXT("**its control: a fight loaded at 90% raises three**"), AnchorsForAFightLoadedAt(0.90f),
+		Psyker_t::SoulAnchorCount);
 	return true;
 }
 

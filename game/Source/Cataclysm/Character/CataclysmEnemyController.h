@@ -1308,6 +1308,13 @@ private:
 public:
 
 	/**
+	 * Abandons the wind-up under way, if any, and takes its marker down: the attack it warned of will not land. For a
+	 * creature that stops what it was doing for a reason of its own -- the Psyker splitting into its bodies (issue
+	 * #3037, P3) -- since a marker left up would warn of an attack that never comes. Safe with no wind-up.
+	 */
+	void CancelWindUp();
+
+	/**
 	 * How far off a creature may be pointed and still be counted as facing its
 	 * target, in degrees.
 	 *

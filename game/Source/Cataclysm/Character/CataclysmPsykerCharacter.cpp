@@ -96,10 +96,15 @@ void ACataclysmPsykerCharacter::Tick(float DeltaSeconds)
 	if (!bHasFightCentre)
 	{
 		const UAbilitySystemComponent* Mine = UCataclysmTargeting::AbilitySystemOf(this);
-		if (Mine && Mine->GetNumericAttribute(UCataclysmVitalAttributeSet::GetMaxHealthAttribute()) > 0.0f)
+		const float MaxHealth =
+			Mine ? Mine->GetNumericAttribute(UCataclysmVitalAttributeSet::GetMaxHealthAttribute()) : 0.0f;
+		if (MaxHealth > 0.0f)
 		{
 			FightCentre = GetActorLocation();
 			bHasFightCentre = true;
+			// A FIGHT LOADED PAST PHASE 1 RAISES NO ANCHORS: they are phase 1's, and its health is already past them.
+			bSoulAnchorsPassedOver = Mine->GetNumericAttribute(UCataclysmVitalAttributeSet::GetHealthAttribute())
+				<= MaxHealth * PsykerSecondPhaseHealthFraction;
 		}
 	}
 
@@ -117,8 +122,8 @@ void ACataclysmPsykerCharacter::Tick(float DeltaSeconds)
 	}
 
 	// THE ANCHORS RISE THE FIRST TIME IT HAS A MAXIMUM HEALTH, which a spawner sets after `BeginPlay`, so their health
-	// can be a share of it.
-	if (SoulAnchorsRaised == 0)
+	// can be a share of it; not for a fight loaded past phase 1.
+	if (SoulAnchorsRaised == 0 && !bSoulAnchorsPassedOver)
 	{
 		RaiseSoulAnchors();
 	}
@@ -749,10 +754,11 @@ bool ACataclysmPsykerCharacter::BeginMirrorSplit()
 	const FVector Centre = bHasFightCentre ? FightCentre : GetActorLocation();
 	const TArray<FVector> Points = MirrorSplitLandingPoints(Centre, Target ? Target->GetActorLocation() : Centre);
 
-	// IT STOPS WHAT IT WAS DOING: a hidden creature's attack would land from nowhere.
+	// IT STOPS WHAT IT WAS DOING: a hidden creature's attack would land from nowhere, and the marker of one it was
+	// winding up goes with it, or it would warn of an attack that never comes.
 	if (Brain)
 	{
-		Brain->WindingUpAbility = INDEX_NONE;
+		Brain->CancelWindUp();
 		Brain->StopMovement();
 	}
 	PsykerPendingClip = INDEX_NONE;

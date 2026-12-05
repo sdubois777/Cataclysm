@@ -241,6 +241,12 @@ public:
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Cataclysm|Enemy")
 	int32 SoulAnchorsRaised = 0;
 
+	/**
+	 * Set the first time it has a maximum health when its health is then at or below 65%: a fight loaded past phase 1
+	 * raises no anchors, which belong to phase 1. The coordinating session's ruling, 2026-12-04.
+	 */
+	bool bSoulAnchorsPassedOver = false;
+
 	// ----------------------------------------------------------------------
 	// The air phase, P2: "It plays FlyingUP and hovers. Ground attacks stop; air attacks begin" (the phases table).
 	// ----------------------------------------------------------------------
