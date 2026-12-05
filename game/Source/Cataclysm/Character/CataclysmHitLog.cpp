@@ -11,6 +11,8 @@
 const TCHAR* const FCataclysmHitLog::Prefix = TEXT("HIT: ");
 const TCHAR* const FCataclysmHitLog::OutgoingPrefix = TEXT("HIT OUT: ");
 const TCHAR* const FCataclysmHitLog::CreatureDeathPrefix = TEXT("DIED: ");
+const TCHAR* const FCataclysmHitLog::AbilityStartPrefix = TEXT("ABILITY: ");
+const TCHAR* const FCataclysmHitLog::MinionStruckPrefix = TEXT("MINION STRUCK: ");
 
 namespace CataclysmHitLog
 {
@@ -167,6 +169,40 @@ FString FCataclysmHitLog::PoolsBefore(const FBlow& Blow)
 	return FString::Printf(TEXT("before it: health %s of %s, energy shield %s, absorb %s"),
 						   *NumberText(Blow.HealthBefore), *NumberText(Blow.MaxHealth),
 						   *NumberText(Blow.EnergyShieldBefore), *NumberText(Blow.AbsorbBefore));
+}
+
+FString FCataclysmHitLog::AbilityStartLine(const AActor* Creature, FName Ability, const AActor* Target,
+										   float WindUpSeconds)
+{
+	const FString When = WindUpSeconds > 0.0f ? FString::Printf(TEXT("landing in %.2f s"), WindUpSeconds)
+											  : FString(TEXT("at once"));
+	return FString::Printf(TEXT("%s%s began %s on %s, %s"), AbilityStartPrefix, *AttackerText(Creature, nullptr),
+						   *Ability.ToString(), *AttackerText(Target, nullptr), *When);
+}
+
+FString FCataclysmHitLog::MinionStruckLine(const FCataclysmHitNotice& Notice)
+{
+	using CataclysmHitLog::NumberText;
+
+	FString Out = FString::Printf(TEXT("%s%s by %s, %s: sent %s"), MinionStruckPrefix,
+								  Notice.Target ? *Notice.Target->GetName() : TEXT("nobody"),
+								  *AttackerText(Notice.Attacker, Notice.Target), *WhatText(Notice),
+								  *NumberText(Notice.Sent));
+	if (Notice.bEvaded)
+	{
+		return Out + TEXT(", evaded");
+	}
+	Out += FString::Printf(TEXT(", landed %s, %s to health"), *NumberText(Notice.Landed),
+						   *NumberText(Notice.DealtToHealth));
+	if (Notice.bCritical)
+	{
+		Out += TEXT("; critical");
+	}
+	if (Notice.bBlocked)
+	{
+		Out += TEXT("; blocked");
+	}
+	return Out;
 }
 
 FString FCataclysmHitLog::OutgoingLine(const FCataclysmHitNotice& Notice)

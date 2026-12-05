@@ -130,6 +130,30 @@ struct CATACLYSM_API FCataclysmHitLog
 	 */
 	static FString CreatureDeathLine(const AActor* Creature, float Health, float MaxHealth, const AActor* LastStruckBy);
 
+	/** What the line of a creature beginning an ability begins with. Not "HIT", so a filter on blows does not find it. */
+	static const TCHAR* const AbilityStartPrefix;
+
+	/**
+	 * A creature beginning one of its abilities, said by `ACataclysmEnemyController` as it begins it: "ABILITY:
+	 * CataclysmPsykerCharacter_0 (Cataclysm Boss) began Psychic Bolt on CataclysmPlayerCharacter_0, landing in 0.50 s",
+	 * and "at once" in place of the landing for one with no wind-up. 2026-12-05: the owner's Psyker landed nothing on
+	 * them, and nothing in the log said which of its attacks it had begun, or at whom. Who and on whom are named as
+	 * `AttackerText` names an attacker, "nobody" for no target.
+	 */
+	static FString AbilityStartLine(const AActor* Creature, FName Ability, const AActor* Target, float WindUpSeconds);
+
+	/** What the line of a blow on one of the player's minions begins with. Not "HIT", for the same reason. */
+	static const TCHAR* const MinionStruckPrefix;
+
+	/**
+	 * A blow struck on one of the player's minions, said by `ACataclysmPlayerCharacter::OnSomethingWasHit`: "MINION
+	 * STRUCK: CataclysmMinion_3 by CataclysmPsykerCharacter_0 (Cataclysm Boss), ranged attack: sent 1200, landed 900, 900
+	 * to health". 2026-12-05: whether the Psyker had spent its attacks on the owner's Bolt Turrets could not be told,
+	 * since no line said a blow a minion took. What struck as `WhatText` names it, by whom as `AttackerText` names an
+	 * attacker, and the flags a blow dealt says; "sent N, evaded" for an evaded blow.
+	 */
+	static FString MinionStruckLine(const FCataclysmHitNotice& Notice);
+
 	/**
 	 * Notes a blow the character took at world time `Now`, and answers the lines to say now: every second's total
 	 * that has run out by `Now`, then this blow's own line unless it is damage over time, which is added to its

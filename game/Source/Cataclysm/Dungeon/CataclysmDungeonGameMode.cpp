@@ -6101,11 +6101,9 @@ void ACataclysmDungeonGameMode::GiveTheArenaBossItsContributions(ACataclysmEnemy
 	Boss->ContributedModifiers = Strength.ExtraModifiers;
 	if (!bRestored)
 	{
-		// ONLY A FIGURE THAT MOVES IS WRITTEN, so a boss given nothing is built exactly as it was before slice S4.
-		if (Strength.HealthMultiplier != 1.0f)
-		{
-			Boss->SetHealth(Boss->GetStartingMaxHealth() * Strength.HealthMultiplier);
-		}
+		// THE ARENA'S FIVE TIMES, ALWAYS, and the contributions' share on top (2026-12-05). Every other figure is written
+		// only when it moves, so a boss given nothing is otherwise built as it was before slice S4.
+		Boss->SetHealth(Boss->GetStartingMaxHealth() * CataclysmArenaBossHealthMultiplier * Strength.HealthMultiplier);
 		if (Strength.DamageMultiplier != 1.0f)
 		{
 			Boss->SetAttackDamage(Boss->GetStartingAttackDamage() * Strength.DamageMultiplier);
@@ -6126,6 +6124,15 @@ void ACataclysmDungeonGameMode::GiveTheArenaBossItsContributions(ACataclysmEnemy
 		   *Boss->GetName(), static_cast<int32>(Arena), Held.Total(), bRestored ? TEXT(" (restored)") : TEXT(""),
 		   Strength.HealthMultiplier, Strength.DamageMultiplier, Strength.AttackSpeedMultiplier,
 		   Strength.ArmourMultiplier, Strength.ExtraCreaturesPerCall, Strength.ExtraModifiers);
+
+	// AND WHAT IT HOLDS AND STRIKES FOR, in figures rather than multipliers (2026-12-05): the owner's Psyker landed
+	// nothing on them, and nothing in the log said how hard a hit of its would have been.
+	const UAbilitySystemComponent* Its = UCataclysmTargeting::AbilitySystemOf(Boss);
+	UE_LOG(LogCataclysm, Log, TEXT("Cataclysm boss %s: %.0f health (the arena's x%.1f included), and a hit of 100%% "
+								   "sends %.0f before the target's defences"),
+		   *Boss->GetName(),
+		   Its ? Its->GetNumericAttribute(UCataclysmVitalAttributeSet::GetMaxHealthAttribute()) : 0.0f,
+		   CataclysmArenaBossHealthMultiplier, UCataclysmSkillEffects::WeaponDamageOf(Its));
 }
 
 ACataclysmEnemyCharacter* ACataclysmDungeonGameMode::CataclysmBossNow() const

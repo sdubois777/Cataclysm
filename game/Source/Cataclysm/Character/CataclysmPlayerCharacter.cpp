@@ -1152,6 +1152,15 @@ void ACataclysmPlayerCharacter::OnSomethingWasHit(
 		NoteBlowTakenInTheHitLog(Notice);
 	}
 
+	// AND A BLOW SOMEBODY ELSE STRUCK ON ONE OF THIS CHARACTER'S MINIONS, said as it lands, ticks left out. 2026-12-05:
+	// the owner's Psyker fight could not say whether the boss had spent its attacks on their Bolt Turrets. The log
+	// changes nothing about the blow.
+	if (!Notice.bDamageOverTime && Notice.Target != this && Cast<ACataclysmMinion>(Notice.Target)
+		&& UCataclysmTeams::IsOwnedBy(Notice.Target, this) && !UCataclysmTeams::IsOwnedBy(Notice.Attacker, this))
+	{
+		SayHitLogLines(TArray<FString>{FCataclysmHitLog::MinionStruckLine(Notice)});
+	}
+
 	// THE BLOWS THIS CHARACTER DEALT, not the ones it took. The clock for those
 	// is `seconds_after_hit_taken` and it is stamped on whoever was hit.
 	if (Notice.Attacker != this)

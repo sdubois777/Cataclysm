@@ -17,6 +17,7 @@
 #include "Animation/AnimSequence.h"
 #include "Character/CataclysmCreatureAnimInstance.h"
 #include "Character/CataclysmEnemyController.h"
+#include "Character/CataclysmPlayerCharacter.h"
 #include "Character/CataclysmPsychicConduitCharacter.h"
 #include "Character/CataclysmPsykerBodyCharacter.h"
 #include "Character/CataclysmSoulAnchorCharacter.h"
@@ -65,6 +66,11 @@ const TCHAR* ACataclysmPsykerCharacter::PsychicEchoTags = TEXT("Type.AOE, Type.R
 const TCHAR* ACataclysmPsykerCharacter::MindRainTags = TEXT("Type.AOE, Type.Ranged");
 // A RING AT ITS FEET, in the words of Soul Harvest's, the ring at a boss's weight it is measured against.
 const TCHAR* ACataclysmPsykerCharacter::PsychicCollapseTags = TEXT("Type.AOE.PointBlank, Type.Strike, Type.Melee");
+// ITS STEADY DAMAGE (2026-12-05): a flat bolt, as Hurled Ruin's block is; an area at its feet; and a blow from range.
+const TCHAR* ACataclysmPsykerCharacter::PsychicBoltTags = TEXT("Type.Projectile, Type.Ranged");
+const TCHAR* ACataclysmPsykerCharacter::PsychicPressureTags = TEXT("Type.AOE.PointBlank");
+const TCHAR* ACataclysmPsykerCharacter::PillarBeamTags = TEXT("Type.Ranged");
+const TCHAR* ACataclysmPsykerCharacter::PillarBeamColourHex = TEXT("9B30FF");
 
 ACataclysmPsykerCharacter::ACataclysmPsykerCharacter()
 {
@@ -89,6 +95,7 @@ void ACataclysmPsykerCharacter::Tick(float DeltaSeconds)
 	const UWorld* World = GetWorld();
 	if (!World || UCataclysmSkillEffects::IsDead(this))
 	{
+		ClearPillarBeams();
 		return;
 	}
 
@@ -119,6 +126,7 @@ void ACataclysmPsykerCharacter::Tick(float DeltaSeconds)
 	if (IsSplitApart())
 	{
 		StepMirrorSplit(static_cast<float>(World->GetTimeSeconds()));
+		ClearPillarBeams();
 		return;
 	}
 
@@ -153,6 +161,10 @@ void ACataclysmPsykerCharacter::Tick(float DeltaSeconds)
 
 	PlayThePendingClip();
 
+	// ITS STEADY DAMAGE, once a second, and a beam drawn from each pillar still standing to the player it strikes.
+	SpanPillarBeams();
+	StepSteadyDamage(static_cast<float>(World->GetTimeSeconds()));
+
 	// ITS TARGET'S PATH, sampled while it has one.
 	const ACataclysmEnemyController* Brain = Cast<ACataclysmEnemyController>(GetController());
 	const AActor* Target = Brain ? Brain->CurrentTarget.Get() : nullptr;
@@ -178,7 +190,7 @@ void ACataclysmPsykerCharacter::PlayThePendingClip()
 	const bool bLash = PsykerPendingClip == MindLashAbility;
 	const bool bDive = PsykerPendingClip == DiveAbility;
 	const bool bCollapse = PsykerPendingClip == PsychicCollapseAbility;
-	const float CollapseWindUp = PsychicCollapseWindUpFor(BodiesKilledAtTheJoin);
+	const float CollapseWindUp = PsychicCollapseWindUpAt(PsychicCollapseRadiusNow(BodiesKilledAtTheJoin));
 	const float Delay = bCollapse
 		? StrikeAlignedDelaySeconds(PsychicCollapseStrikeSeconds, CollapseWindUp, MinimumPlayRate, MaximumPlayRate)
 		: bDive ? DiveDelaySeconds() : bLash ? MindLashDelaySeconds() : HurledRuinDelaySeconds();
@@ -972,7 +984,7 @@ void ACataclysmPsykerCharacter::FinishTheJoin(float NowSeconds)
 	UE_LOG(LogCataclysm, Log, TEXT("%s joined again with %.0f health; %d of its %d bodies were killed, so Psychic "
 								   "Collapse is %.1f m at %.0f%%."),
 		   *GetNameSafe(this), Sum, BodiesKilledAtTheJoin, SplitBodies.Num(),
-		   PsychicCollapseRadiusFor(BodiesKilledAtTheJoin) / 100.0f,
+		   PsychicCollapseRadiusNow(BodiesKilledAtTheJoin) / 100.0f,
 		   PsychicCollapseDamagePercentFor(BodiesKilledAtTheJoin, SplitBodies.Num()));
 }
 
@@ -1060,15 +1072,24 @@ bool ACataclysmPsykerCharacter::MayThrowDuringTheSplit(const ACataclysmPsykerBod
 	return Chosen == Body;
 }
 
-float ACataclysmPsykerCharacter::PsychicCollapseRadiusFor(int32 Killed)
+float ACataclysmPsykerCharacter::PsychicCollapseRadiusFor(int32 Killed, float BodyRadiusCm)
 {
-	return FMath::Max(0.0f, PsychicCollapseRadiusCm - PsychicCollapseRadiusPerKillCm * FMath::Max(0, Killed));
+	// THE CAP FOR THIS BODY, "3.5 x (2.0 - 0.4) + the contact distance", less 1.5 m for each body killed.
+	const float Cap = TelegraphCapLessContactCm + TelegraphCapPlayerBodyCm + FMath::Max(0.0f, BodyRadiusCm);
+	return FMath::Max(0.0f, Cap - PsychicCollapseRadiusPerKillCm * FMath::Max(0, Killed));
 }
 
-float ACataclysmPsykerCharacter::PsychicCollapseWindUpFor(int32 Killed)
+float ACataclysmPsykerCharacter::PsychicCollapseRadiusNow(int32 Killed) const
+{
+	// THE BODY IT STANDS IN NOW, scaled by its rung, which is the body the player has to walk round.
+	const UCapsuleComponent* Capsule = GetCapsuleComponent();
+	return PsychicCollapseRadiusFor(Killed, Capsule ? Capsule->GetScaledCapsuleRadius() : PsykerCapsuleRadius);
+}
+
+float ACataclysmPsykerCharacter::PsychicCollapseWindUpAt(float RadiusCm)
 {
 	// THE DESIGN DOCUMENT'S RULE, `0.4 + radius / 3.5` seconds with the radius in metres, and its 2-second ceiling.
-	return FMath::Min(PsychicCollapseLongestWindUpSeconds, 0.4f + PsychicCollapseRadiusFor(Killed) / 100.0f / 3.5f);
+	return FMath::Min(PsychicCollapseLongestWindUpSeconds, 0.4f + FMath::Max(0.0f, RadiusCm) / 100.0f / 3.5f);
 }
 
 float ACataclysmPsykerCharacter::PsychicCollapseDamagePercentFor(int32 Killed, int32 Bodies)
@@ -1164,24 +1185,43 @@ TArray<FCataclysmEnemyAbility> ACataclysmPsykerCharacter::EnemyAbilities() const
 	Collapse.MinRangeCm = 0.0f;
 	Collapse.MaxRangeCm = PsykerAirReachCm;
 	Collapse.CooldownSeconds = PsychicCollapseCooldownSeconds;
-	Collapse.WindUpSeconds = PsychicCollapseWindUpFor(BodiesKilledAtTheJoin);
+	Collapse.WindUpSeconds = PsychicCollapseWindUpAt(PsychicCollapseRadiusNow(BodiesKilledAtTheJoin));
 	Collapse.Shape = ECataclysmSkillShape::Strike;
 	Collapse.bArcsOntoItsTarget = false;
 	// THE PSYKER DRAWS ITS RING ITSELF, at its own feet (`BeginEnemyAbilityWindUp`).
 	Collapse.bDrawsNoMarker = true;
-	Collapse.MarkerRadiusCm = PsychicCollapseRadiusFor(BodiesKilledAtTheJoin);
+	Collapse.MarkerRadiusCm = PsychicCollapseRadiusNow(BodiesKilledAtTheJoin);
 
-	TArray<FCataclysmEnemyAbility> Abilities = {Echo, Ruin, Lash, Rain, Dive, Collapse};
+	// PSYCHIC BOLT, ON THE GROUND: a quick cast at a target beyond Mind Lash, so a player who keeps their distance is
+	// still struck. The owner, 2026-12-05: "it's ok if they get hit by stuff". Last in the order, so it fills the
+	// intervals the attacks before it leave.
+	FCataclysmEnemyAbility Bolt;
+	Bolt.Name = TEXT("Psychic Bolt");
+	Bolt.Phase = GroundPhase;
+	Bolt.MinRangeCm = PsychicBoltMinimumRangeCm;
+	Bolt.MaxRangeCm = GatekeeperNoticeRadiusCm;
+	Bolt.CooldownSeconds = 0.0f;
+	Bolt.WindUpSeconds = FCataclysmEnemyAbility::QuickCastSeconds;
+	Bolt.Shape = ECataclysmSkillShape::Projectile;
+	Bolt.bArcsOntoItsTarget = false;
+	// A QUICK CAST: NO LANE ON THE GROUND. The bolt in flight is the warning.
+	Bolt.bDrawsNoMarker = true;
+	Bolt.MarkerRadiusCm = PsychicBoltRadiusCm;
 
-	// "CAST AS THE BODIES JOIN AND EVERY 20 SECONDS AFTER": while it is due nothing else is chosen before it, which the
-	// order alone would not give, the basic attack being always ready.
+	TArray<FCataclysmEnemyAbility> Abilities = {Echo, Ruin, Lash, Rain, Dive, Collapse, Bolt};
+
+	// "CAST AS THE BODIES JOIN AND EVERY 20 SECONDS AFTER": while it is due nothing else is chosen, which the order
+	// alone would not give, the basic attack being always ready.
 	const UWorld* World = GetWorld();
 	if (Collapse.Phase != PhaseNeverReached && World
 		&& static_cast<float>(World->GetTimeSeconds()) + UE_KINDA_SMALL_NUMBER >= NextPsychicCollapseAtSeconds)
 	{
-		for (int32 Index = 0; Index < PsychicCollapseAbility; ++Index)
+		for (int32 Index = 0; Index < Abilities.Num(); ++Index)
 		{
-			Abilities[Index].Phase = PhaseNeverReached;
+			if (Index != PsychicCollapseAbility)
+			{
+				Abilities[Index].Phase = PhaseNeverReached;
+			}
 		}
 	}
 	return Abilities;
@@ -1252,8 +1292,8 @@ void ACataclysmPsykerCharacter::BeginEnemyAbilityWindUp(int32 Index, AActor* Tar
 	case PsychicCollapseAbility:
 	{
 		// THE RING AT ITS FEET, as large as the kills left it, for the whole wind-up.
-		const float Radius = PsychicCollapseRadiusFor(BodiesKilledAtTheJoin);
-		const float WindUp = PsychicCollapseWindUpFor(BodiesKilledAtTheJoin);
+		const float Radius = PsychicCollapseRadiusNow(BodiesKilledAtTheJoin);
+		const float WindUp = PsychicCollapseWindUpAt(Radius);
 		const float FeetZ = GetActorLocation().Z
 			- (GetCapsuleComponent() ? GetCapsuleComponent()->GetScaledCapsuleHalfHeight() : 0.0f);
 		ACataclysmTelegraphMarker::ShowCircle(this, FVector(GetActorLocation().X, GetActorLocation().Y, FeetZ), Radius,
@@ -1349,12 +1389,171 @@ void ACataclysmPsykerCharacter::UseEnemyAbility(int32 Index, AActor* /*Target*/,
 		const float Percent = PsychicCollapseDamagePercentFor(BodiesKilledAtTheJoin, Bodies);
 		const FGameplayTagContainer CollapseTags = UCataclysmSkillShapes::TagsFromCell(PsychicCollapseTags);
 		for (AActor* Hit : UCataclysmTargeting::FindEnemiesInSphere(World, this, GetActorLocation(),
-																	PsychicCollapseRadiusFor(BodiesKilledAtTheJoin)))
+																	PsychicCollapseRadiusNow(BodiesKilledAtTheJoin)))
 		{
 			UCataclysmSkillEffects::ApplyHit(this, Hit, Percent, CollapseTags);
 		}
 		return;
 	}
+
+	if (Index == PsychicBoltAbility)
+	{
+		// FLAT, AT WHERE ITS TARGET STOOD WHEN THE CAST BEGAN, as the Siege Bolt is fired.
+		LastBoltFired = ACataclysmProjectile::Fire(
+			this, GetActorLocation(), AimedAt, PsychicBoltRadiusCm, PsychicBoltSpeedCmPerSecond, /*InPierce=*/0,
+			/*bInReturns=*/false, PsychicBoltDamagePercent, UCataclysmSkillShapes::TagsFromCell(PsychicBoltTags),
+			/*bInBurns=*/false, /*InBodyMesh=*/nullptr, /*InFlightSeconds=*/0.0f, /*InCritChancePercent=*/-1.0f,
+			/*InSkillHealthCostPercent=*/-1.0f, /*InFiringSkill=*/nullptr, /*bInQuickCast=*/true);
+		return;
+	}
+}
+
+// --------------------------------------------------------------------------
+// Its steady damage
+// --------------------------------------------------------------------------
+
+bool ACataclysmPsykerCharacter::StepSteadyDamage(float NowSeconds)
+{
+	// THE FIRST CALL STARTS THE CLOCK, so the first pulse is a second after the fight's first frame.
+	if (NextSteadyDamageAtSeconds < 0.0f)
+	{
+		NextSteadyDamageAtSeconds = NowSeconds + SteadyDamageIntervalSeconds;
+		return false;
+	}
+	if (NowSeconds + UE_KINDA_SMALL_NUMBER < NextSteadyDamageAtSeconds)
+	{
+		return false;
+	}
+	// FROM NOW, NOT FROM WHEN IT WAS DUE, so a long frame never lands two pulses at once.
+	NextSteadyDamageAtSeconds = NowSeconds + SteadyDamageIntervalSeconds;
+	if (TakesNoHostileAction())
+	{
+		return false;
+	}
+	PulseSteadyDamage();
+	return true;
+}
+
+int32 ACataclysmPsykerCharacter::PulseSteadyDamage()
+{
+	UWorld* World = GetWorld();
+	if (!World || UCataclysmSkillEffects::IsDead(this))
+	{
+		return 0;
+	}
+
+	// NEITHER IS A BLOW TO DODGE OR TO CRITICALLY STRIKE WITH, AND NEITHER IS ANSWERED: an aura that is simply on, and a
+	// beam from a pillar. Each is a blow the player's defences still meet, armour, resistance and the energy shield.
+	FCataclysmHitDelivery Steady;
+	Steady.bIsArea = true;
+	Steady.bIsSpell = true;
+	Steady.bCannotBeEvaded = true;
+	Steady.bCannotCriticallyStrike = true;
+	Steady.bCannotBeRetaliatedAgainst = true;
+
+	int32 Struck = 0;
+	const FGameplayTagContainer PressureTags = UCataclysmSkillShapes::TagsFromCell(PsychicPressureTags);
+	for (AActor* Hit : UCataclysmTargeting::FindEnemiesInSphere(World, this, GetActorLocation(), PsychicPressureRadiusCm))
+	{
+		UCataclysmSkillEffects::ApplyHit(this, Hit, PsychicPressurePercentPerSecond, PressureTags, Steady);
+		++Struck;
+	}
+
+	// A BLOW FROM EACH PILLAR STILL STANDING, as its own blow, so three standing strike three times.
+	if (AActor* Target = PillarBeamTarget())
+	{
+		const FGameplayTagContainer BeamTags = UCataclysmSkillShapes::TagsFromCell(PillarBeamTags);
+		const int32 Pillars = PillarsStanding().Num();
+		for (int32 Pillar = 0; Pillar < Pillars; ++Pillar)
+		{
+			UCataclysmSkillEffects::ApplyHit(this, Target, PillarBeamPercentPerSecond, BeamTags, Steady);
+			++Struck;
+		}
+	}
+	return Struck;
+}
+
+TArray<ACataclysmEnemyCharacter*> ACataclysmPsykerCharacter::PillarsStanding() const
+{
+	TArray<ACataclysmEnemyCharacter*> Standing;
+	for (const TArray<TWeakObjectPtr<ACataclysmEnemyCharacter>>* Ring : {&SoulAnchors, &PsychicConduits})
+	{
+		for (const TWeakObjectPtr<ACataclysmEnemyCharacter>& Pillar : *Ring)
+		{
+			if (Pillar.IsValid() && !UCataclysmSkillEffects::IsDead(Pillar.Get()))
+			{
+				Standing.Add(Pillar.Get());
+			}
+		}
+	}
+	return Standing;
+}
+
+AActor* ACataclysmPsykerCharacter::PillarBeamTarget() const
+{
+	// THE NEAREST LIVING PLAYER CHARACTER, wherever in the room: a beam cannot be walked out of, only broken.
+	UWorld* World = GetWorld();
+	if (!World)
+	{
+		return nullptr;
+	}
+	AActor* Nearest = nullptr;
+	double NearestCm = TNumericLimits<double>::Max();
+	for (TActorIterator<ACataclysmPlayerCharacter> It(World); It; ++It)
+	{
+		ACataclysmPlayerCharacter* Player = *It;
+		if (!IsValid(Player) || UCataclysmSkillEffects::IsDead(Player))
+		{
+			continue;
+		}
+		const double Cm = FVector::Dist(Player->GetActorLocation(), GetActorLocation());
+		if (Cm < NearestCm)
+		{
+			NearestCm = Cm;
+			Nearest = Player;
+		}
+	}
+	return Nearest;
+}
+
+void ACataclysmPsykerCharacter::SpanPillarBeams()
+{
+	UWorld* World = GetWorld();
+	const AActor* Target = PillarBeamTarget();
+	const TArray<ACataclysmEnemyCharacter*> Pillars = PillarsStanding();
+	const int32 Wanted = (World && Target) ? Pillars.Num() : 0;
+
+	// REBUILT WHEN HOW MANY ARE WANTED CHANGES, a pillar broken or the player gone; otherwise each is re-stretched.
+	if (PillarBeams.Num() != Wanted)
+	{
+		ClearPillarBeams();
+		PillarBeams.SetNum(Wanted);
+	}
+	for (int32 Index = 0; Index < Wanted; ++Index)
+	{
+		const FVector From = Pillars[Index]->GetActorLocation();
+		const FVector To = Target->GetActorLocation();
+		if (ACataclysmDeviceWire* Beam = PillarBeams[Index].Get())
+		{
+			Beam->Span(From, To);
+		}
+		else
+		{
+			PillarBeams[Index] = ACataclysmDeviceWire::Stretch(World, this, From, To, PillarBeamColourHex);
+		}
+	}
+}
+
+void ACataclysmPsykerCharacter::ClearPillarBeams()
+{
+	for (const TWeakObjectPtr<ACataclysmDeviceWire>& Beam : PillarBeams)
+	{
+		if (Beam.IsValid())
+		{
+			Beam->Destroy();
+		}
+	}
+	PillarBeams.Reset();
 }
 
 void ACataclysmPsykerCharacter::HurledRuinStopped(ACataclysmProjectile* Block)

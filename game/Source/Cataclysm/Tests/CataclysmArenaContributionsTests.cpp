@@ -5,17 +5,21 @@
 #if WITH_AUTOMATION_TESTS
 
 #include "Character/CataclysmEnemyCharacter.h"
+#include "Character/CataclysmEnemyRarity.h"
 #include "Character/CataclysmGatekeeperCharacter.h"
 #include "Character/CataclysmPlayerCharacter.h"
 #include "Character/CataclysmPsykerCharacter.h"
 #include "Dungeon/CataclysmArenaBossStrength.h"
 #include "Dungeon/CataclysmDungeonGameMode.h"
+#include "Dungeon/CataclysmEnemyScore.h"
+#include "Dungeon/CataclysmEnemyStrength.h"
 #include "Empire/CataclysmDungeonKind.h"
 #include "Empire/CataclysmEmpireRun.h"
 #include "Empire/CataclysmSurge.h"
 #include "Engine/World.h"
 #include "GameFramework/PlayerController.h"
 #include "Misc/ScopeExit.h"
+#include "Player/CataclysmGameMode.h"
 #include "Player/CataclysmPlayerState.h"
 #include "Save/CataclysmSaveRecords.h"
 #include "Tests/CataclysmTestRun.h"
@@ -610,6 +614,85 @@ bool FCataclysmArenaContributionsRestoredTest::RunTest(const FString& Parameters
 	TestEqual(TEXT("its 10 Timed contributions, which a save does not hold, are given again"),
 			  IntervalWithNothing / Saved->SecondsBetweenAttacks(), FMath::Pow(1.02f, 10.0f), 1.0e-3f);
 	TestEqual(TEXT("and so are its 8 Horde contributions' 2 creatures per call"), Saved->ContributedCreaturesPerCall, 2);
+	return true;
+}
+
+// ---------------------------------------------------------------------------
+// The arena's five times, 2026-12-05
+// ---------------------------------------------------------------------------
+
+/**
+ * EVERY ARENA BOSS HOLDS FIVE TIMES THE HEALTH ITS RUNG GIVES, with nothing contributed: the Gatekeeper standing in for
+ * War's boss in the first arena at the Boss rung, and the Psyker in the last at the Cataclysm Boss rung. Ruled by the
+ * coordinating session on 2026-12-05 under the owner's delegation, after "That guy needs a lot more health". Each is
+ * compared with the health the design's enemy score gives its archetype row on that floor at that rung, read the way
+ * the population reads it, so the comparison holds whatever the score model prices.
+ */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmArenaContributionsFiveTimesTest,
+	"Cataclysm.ArenaContributions.EveryArenaBossHoldsFiveTimesItsRungsHealthAtBothRungs",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmArenaContributionsFiveTimesTest::RunTest(const FString& Parameters)
+{
+	using namespace CataclysmArenaContributionsTest;
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a test world was created"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+	const FArenaPlayer Player(World);
+	FArenaScene Scene;
+	// THE PSYKER'S ARENA LAST, so floor 1 is War's, whose boss is the Gatekeeper.
+	if (!TestTrue(TEXT("a possessed player"), Player.IsUsable())
+		|| !MakeScene(*this, World, ECataclysmDungeonType::Cataclysm, Scene, ECataclysmType::Demonic))
+	{
+		return false;
+	}
+	Scene.Run->CataclysmContributions.Reset();
+	TestEqual(TEXT("the arena's multiplier is the ruled five"), ACataclysmDungeonGameMode::CataclysmArenaBossHealthMultiplier,
+			  5.0f);
+
+	struct FArenaFloor
+	{
+		int32 Floor;
+		int32 Rung;
+		bool bPsyker;
+	};
+	for (const FArenaFloor& Arena : {FArenaFloor{1, ACataclysmEnemyCharacter::FirstBossRarityStep, false},
+									 FArenaFloor{2, ACataclysmDungeonGameMode::CataclysmBossRung, true}})
+	{
+		if (!TestTrue(*FString::Printf(TEXT("set-up: floor %d was reached"), Arena.Floor),
+				Scene.Mode->GoToFloor(Arena.Floor)))
+		{
+			return false;
+		}
+		const ACataclysmEnemyCharacter* Boss = Scene.Mode->CataclysmBossNow();
+		if (!TestNotNull(*FString::Printf(TEXT("set-up: floor %d has its arena's boss"), Arena.Floor), Boss))
+		{
+			return false;
+		}
+		TestTrue(*FString::Printf(TEXT("set-up: floor %d's boss is the Psyker only in the Psyker's arena"), Arena.Floor),
+				 Boss->IsA<ACataclysmPsykerCharacter>() == Arena.bPsyker);
+		TestEqual(*FString::Printf(TEXT("set-up: floor %d's boss stands at rung %d"), Arena.Floor, Arena.Rung),
+				  Boss->RarityStep, Arena.Rung);
+
+		FCataclysmStartingFigures Built;
+		if (!TestTrue(*FString::Printf(TEXT("set-up: floor %d's score gives its boss's row a health"), Arena.Floor),
+				UCataclysmEnemyStrength::StartingFiguresFor(
+					UCataclysmEnemyRarity::LoadEnemyRarityTable(), UCataclysmEnemyStrength::LoadEnemyArchetypeTable(),
+					Boss->ArchetypeRow,
+					UCataclysmEnemyScore::FloorFor(Scene.Mode, ACataclysmGameMode::DifficultyTierIn(Scene.Mode)),
+					Boss->RarityStep, Built)))
+		{
+			return false;
+		}
+		AddInfo(FString::Printf(TEXT("FIVE TIMES: floor %d, rung %d, row %s: built %.1f, holds %.1f"), Arena.Floor,
+								Boss->RarityStep, *Boss->ArchetypeRow.ToString(), Built.Health,
+								Boss->GetStartingMaxHealth()));
+		TestEqual(*FString::Printf(TEXT("**floor %d's boss holds five times the health its rung gives**"), Arena.Floor),
+				  Boss->GetStartingMaxHealth(), Built.Health * 5.0f, FMath::Max(0.5f, Built.Health * 1.0e-4f));
+	}
 	return true;
 }
 

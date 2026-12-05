@@ -6,6 +6,12 @@ and `docs/Cataclysm_GDD_v2.md` is not changed by this file.** Every number here 
 [#3037](https://github.com/sdubois777/Cataclysm/issues/3037), slices S3 and S4 of
 `docs/Proposal_Cataclysm_Boss_Room.md`.
 
+**Changed on 2026-12-05, after the owner played the fight** (section "The owner's play, 2026-12-05"): every
+arena boss holds five times the health its rung gives, the anchors and conduits hold 30% of the Psyker's maximum
+health each, four of its areas are larger, Psychic Collapse is the cap for the body it stands in, and three sources
+of damage that land without a long warning are added (rows 11 to 13). The figures below are the changed ones, and
+what each was is said beside it.
+
 ## What the owner asked for
 
 Relayed by the coordinating session on 2026-12-04, verbatim:
@@ -92,8 +98,14 @@ health thresholds, the number of anchors and conduits, and how much damage reduc
 
 ## The rules this fight must keep, from the design document
 
-- **Every telegraph is escaped by walking**, with `wind-up = 0.4 + radius ÷ 3.5` seconds and a 6.5 metre cap
-  (section "Attack Telegraphs").
+- **Every telegraph is escaped by walking**, with `wind-up = 0.4 + radius ÷ 3.5` seconds and a cap of
+  `3.5 × (2.0 − 0.4)` metres plus the contact distance: 6.5 m for the standard 0.48 m body, 6.72 m for the
+  Psyker's unscaled 0.7 m body, and more for the wider body a higher rung gives it (section "Attack Telegraphs").
+  Until 2026-12-05 this said "a 6.5 metre cap", which is the standard body's and smaller than the Psyker's.
+- **Except where a Cataclysm's boss is allowed more, since 2026-12-05** (section "The owner's play,
+  2026-12-05"): its areas may be larger than their wind-up lets the slowest class walk out of, with the warning
+  left as it was, and its steady damage (rows 11 to 13) is meant to land. For it the telegraph rule protects the
+  player from the heavy hits only.
 - **A boss cannot be stunned** (`UCataclysmSkillEffects::ApplyStun` refuses `IsBoss()`), so nothing here is an
   interrupt.
 - **No full invulnerability.** The Gatekeeper's section records that "Last Epoch shipped full invulnerability windows
@@ -119,15 +131,18 @@ The clip column was chosen from the measured strike times, provisional until the
 | # | Name | Phase | What it does | Warning, and time to react | What the player must do | The cost of ignoring it | Clip (provisional) |
 |---|---|---|---|---|---|---|---|
 | 1 | **Mind Lash** | 1, 3 | Its ordinary attack: a 120° cone, 3 m out | The cone marker, 1.26 s (the rule at 3 m) | Step out of the cone | One heavy hit | Attack6, 1.625 s |
-| 2 | **Hurled Ruin** | 1, 3 | Tears a block of floor up and throws it; the block is a projectile that bursts 1.5 m where it stops | No ground marker: the block is seen lifting, then in flight, as the design's quick casts are | Put a pillar between yourself and the Psyker: the block stops on geometry. **Each pillar breaks after three blocks** | Heavy damage; and cover is used up, so ignoring it early leaves no cover later | Attack1, 2.5 s |
-| 3 | **Psychic Echo** | 1, 3 | Marks the path the player has walked in the last 3 s; that path erupts | The path glows for 1.5 s (the rule asks 0.61 s at its 0.75 m half-width) | Leave the glowing path and do not walk back along it | Damage, and burning ground on the path for 5 s that shrinks the room the player has used | Attack4, 2.5 s |
-| 4 | **Soul Anchors** | 1 | At the fight's start three anchors stand at the room's edge, each tied to the Psyker by a visible tether. **While any stands, the Psyker takes less damage: 75% less with every anchor standing, and that share of 75% for fewer (with three, 25 points for each one standing).** It is one "less" multiplier, so it never passes 75% however many anchors there are (see "How the reductions combine") | The tethers are visible from the first second | Break the anchors. Each has its own health and does not fight back | The Psyker takes 75% less damage with all three up: phase 1 takes about four times as long | Iddle clip while they are made (no attack) |
-| 5 | **Ascension** | 2 starts | It rises and hovers above the middle of the room. Three Psychic Conduits rise around the room. **While any conduit stands, it takes 50% less damage**: 50% with one conduit or with all of them, not 50% for each | FlyingUP, 1.125 s, and the conduits rising | Break the conduits | It stays up, diving and bombarding, for as long as any conduit stands | FlyingUP, Flying1/2 |
-| 6 | **Dive** | 2 | Flies across the room along a line and strikes everything on it, then hovers at the far end | The line marker, 4 m wide (radius 2 m); 0.97 s by the rule; proposed 1.5 s | Step off the line | Heavy hit | Attack7_Flying, 2.5 s (it carries no notify; its landing is timed from its measured strike, in P2) |
-| 7 | **Mind Rain** | 2 | Marks three circles of 2.5 m under the player's recent positions; each bursts | Each circle, 1.11 s by the rule; proposed 1.4 s | Keep moving; do not stop to break a conduit inside a circle | Damage; the conduits are where the player wants to stand still, so this forces a choice of when to break them | Flying2, 2.708 s |
+| 2 | **Hurled Ruin** | 1, 3 | Tears a block of floor up and throws it; the block is a projectile that bursts 3 m where it stops (1.5 m until 2026-12-05) | No ground marker: the block is seen lifting, then in flight, as the design's quick casts are | Put a pillar between yourself and the Psyker: the block stops on geometry. **Each pillar breaks after three blocks** | Heavy damage; and cover is used up, so ignoring it early leaves no cover later | Attack1, 2.5 s |
+| 3 | **Psychic Echo** | 1, 3 | Marks the path the player has walked in the last 3 s; that path erupts | The path, 4 m wide since 2026-12-05 (a 2 m half-width; 1 m before), glows for 1.5 s (the rule asks 0.97 s at 2 m) | Leave the glowing path and do not walk back along it | Damage, and burning ground on the path for 5 s that shrinks the room the player has used | Attack4, 2.5 s |
+| 4 | **Soul Anchors** | 1 | At the fight's start three anchors stand at the room's edge, each tied to the Psyker by a visible tether. **While any stands, the Psyker takes less damage: 75% less with every anchor standing, and that share of 75% for fewer (with three, 25 points for each one standing).** It is one "less" multiplier, so it never passes 75% however many anchors there are (see "How the reductions combine") | The tethers are visible from the first second | Break the anchors. Each holds 30% of the Psyker's maximum health (5% until 2026-12-05), and while it stands it beams the player (row 13): until 2026-12-05 this said they do not fight back | The Psyker takes 75% less damage with all three up: phase 1 takes about four times as long | Iddle clip while they are made (no attack) |
+| 5 | **Ascension** | 2 starts | It rises and hovers above the middle of the room. Three Psychic Conduits rise around the room. **While any conduit stands, it takes 50% less damage**: 50% with one conduit or with all of them, not 50% for each | FlyingUP, 1.125 s, and the conduits rising | Break the conduits. Each holds 30% of the Psyker's maximum health (5% until 2026-12-05), and while it stands it beams the player (row 13) | It stays up, diving and bombarding, for as long as any conduit stands | FlyingUP, Flying1/2 |
+| 6 | **Dive** | 2 | Flies across the room along a line and strikes everything on it, then hovers at the far end | The line marker, 8 m wide (radius 4 m; 4 m wide until 2026-12-05); 1.54 s by the rule; proposed 1.5 s, kept under the Cataclysm boss's allowance | Step off the line | Heavy hit | Attack7_Flying, 2.5 s (it carries no notify; its landing is timed from its measured strike, in P2) |
+| 7 | **Mind Rain** | 2 | Marks three circles of 4 m under the player's recent positions (2.5 m until 2026-12-05); each bursts | Each circle, 1.54 s by the rule; proposed 1.4 s, kept under the Cataclysm boss's allowance | Keep moving; do not stop to break a conduit inside a circle | Damage; the conduits are where the player wants to stand still, so this forces a choice of when to break them | Flying2, 2.708 s |
 | 8 | **The Fall** | end of 2 | The last conduit breaks; it falls, lands and **takes 50% more damage for 6 seconds** | FlyingDN, then a ring at its feet showing the window | Be near it and spend everything | Nothing; this is the reward | FlyingDN, Gethit3 |
 | 9 | **Mirror Split** | 3, once, at 20% | It becomes three bodies, **each holding a third of its remaining health**, which jump to three points 22.5 m apart around the room and hold them. Each lashes at a player within reach; the three throw Hurled Ruin on one shared timer. After 20 seconds, or as soon as one body is left, the bodies still standing join into one, and their health is added back together | A ring marker at each landing point and a line from the Psyker to it, for the whole jump; each body has its own health bar | Choose a body, reach it and kill it, then the next, before they join | Blocks from across the room, and a full-strength finale (row 10). See "Mirror Split" below | Dodge, 1.208 s, then Jump, 2.042 s |
-| 10 | **Psychic Collapse** | 3, from the join | Its finale: a ring at its feet, cast as the bodies join and every 20 seconds after. **Its size and damage depend on how many bodies the player killed**: 6.5 m and lethal from full health with none killed, 5.0 m and two thirds of that damage with one killed | 2.0 s at 6.5 m, the ceiling; 1.83 s at 5.0 m, the rule | Walk out | Death from full health if no body was killed | Attack5, 3.0 s |
+| 10 | **Psychic Collapse** | 3, from the join | Its finale: a ring at its feet, cast as the bodies join and every 20 seconds after. **Its size and damage depend on how many bodies the player killed**: with none killed it is the cap for the body it stands in and lethal from full health (6.72 m for its unscaled body, 7.76 m at the Cataclysm Boss rung; 6.5 m until 2026-12-05), and each body killed takes 1.5 m and a third of that damage off | 2.0 s at the cap, the ceiling; the rule's own below 5.6 m | Walk out | Death from full health if no body was killed | Attack5, 3.0 s |
+| 11 | **Psychic Bolt** | 1, 3 | Added 2026-12-05. A flat bolt fired at a target beyond Mind Lash's 3 m and out to 14 m, at 30% of a hit (provisional). Its 3-second attack interval spaces it, as it spaces every attack it starts | None on the ground: a quick cast of 0.5 s with a 0.5 m radius at 14 m a second, the Corrupted Sentinel's Siege Bolt shape, which can be stepped around from beyond 2.28 m | Step aside from the bolt in flight, or take it | 30% of a hit, which lands on a player who stands still to break a pillar | None of its own |
+| 12 | **Psychic Pressure** | 1, 2, 3 | Added 2026-12-05. An aura on for as long as it lives: everything hostile within 6 m of it is struck once a second at 5% of a hit (provisional). Not while it is split into bodies | None: an aura held on, which the design document exempts from the telegraph rule | Fight it from beyond 6 m, or recover the health | What standing at it costs a melee build | None |
+| 13 | **Pillar beams** | 1, 2, 3 | Added 2026-12-05. Each Soul Anchor and Psychic Conduit still standing sends a violet beam to the nearest player anywhere in the room and strikes once a second at 2% of a hit (provisional): 6% with three standing. It cannot be walked out of | The beams, drawn from each pillar to the player | Break the pillars | Health as well as time: ignoring the pillars costs both | None |
 
 Attack2 and Attack3 (2.0 s and 2.167 s) are left free. Hurled Ruin moved from Attack2 to Attack1 on 2026-12-04:
 Attack2 strikes 0.146 s in, before its block could be seen lifting, and Attack1 at 0.672 s. Attack3's three rules
@@ -165,13 +180,13 @@ with its 2-second ceiling):
 
 | Bodies killed before the join | Psychic Collapse radius | Wind-up | Damage | What the rule says about escaping it |
 |---|---|---|---|---|
-| 0 | 6.5 m, the cap | 2.0 s, the ceiling | 400% of the Ultimate slot: it kills from full health, as Soul Harvest does | The hardest legal telegraph; the design document gives a ring of this size a 1.4 m margin (Molten Roar), against 2.3 m for a 3.5 m ring |
-| 1 | 5.0 m | 1.83 s | Two thirds of that | Below 5.6 m, where the 2-second ceiling begins, the wind-up is the rule's own; easier to escape as well as weaker |
-| 2 | 3.5 m | 1.4 s | One third of that | The rule's own wind-up; the ring covers 29% of the floor the 6.5 m ring covers |
+| 0 | 6.72 m for its unscaled 0.7 m body; 7.76 m at the Cataclysm Boss rung. The cap for the body it stands in | 2.0 s; 2.0 s at the Cataclysm Boss rung. The ceiling | 400% of the Ultimate slot: it kills from full health, as Soul Harvest does | The hardest legal telegraph for that body: the ceiling's 5.6 m of walking plus the contact distance |
+| 1 | 5.22 m for its unscaled body; 6.26 m at the Cataclysm Boss rung | 1.89 s; 2.0 s at the Cataclysm Boss rung | Two thirds of that | Below 5.6 m, where the 2-second ceiling begins, the wind-up is the rule's own; easier to escape as well as weaker, and 1.5 m inside the cap at either rung |
+| 2 | 3.72 m for its unscaled body; 4.76 m at the Cataclysm Boss rung | 1.46 s; 1.76 s at the Cataclysm Boss rung | One third of that | The rule's own wind-up; the ring covers about 31% of the floor the ring with none killed covers (38% at the Cataclysm Boss rung) |
 | 3 | — | — | — | The Psyker is dead |
 
 With four bodies (ability level 3), each body killed takes a quarter off the damage and still 1.5 m off the radius,
-so three killed leaves a ring of 2.0 m at a quarter of the damage. **Four points 90° apart on the 13 m circle would
+so three killed leaves a ring 4.5 m inside the cap, 2.22 m for its unscaled body, at a quarter of the damage. **Four points 90° apart on the 13 m circle would
 be only 18.4 m apart**, close enough for one 10 m area to reach two; so with four bodies the circle is 15 m, which
 puts neighbours 21.2 m apart and leaves about 5 m to the edge of a 40 m room. Judgement.
 
@@ -189,8 +204,9 @@ of the player, and a pillar is cover from one direction only.
   others are dangerous only through the shared blocks. The danger of the split is therefore one body at hand and one
   block at a time from elsewhere, not three bodies at once; what leaving bodies standing costs is the finale.
 
-The 6.5 m cap and the walk-out rule are kept at every row: no row is larger than the cap, and every row is escaped
-by walking.
+The cap for the body it stands in and the walk-out rule are kept at every row: no row is larger than that cap,
+and every row is escaped by walking. Until 2026-12-05 this said "the 6.5 m cap", which is the cap for the
+standard 0.48 m body and smaller than the Psyker's own.
 
 **What the research says.** No shipped ARPG was found whose boss divides its health among copies, so **the
 division of health is the owner's own idea and not drawn from a source.** Two fights were read for the principles
@@ -219,7 +235,7 @@ source's mechanic.
 | Mind Rain | Force a choice between two things the player wants | The Arbiter's advice not to push phase 2 during Flame Seeds | The choice is when to stand still at a conduit, against circles that follow where the player stood |
 | The Fall | Damage that lands only at certain times | Xesht and the King each have a stretch where they cannot be hurt | The reverse: a stretch where it takes more, earned by breaking the conduits, and never a stretch of none |
 | Mirror Split | The player's kills during the fight change what follows | Atziri's split (Path of Exile 1) and the Assembly of Iron (World of Warcraft), in the section "Mirror Split" | The health is divided rather than copied, which is the owner's idea; every kill counts, and a kill weakens the finale rather than ending the split or strengthening the survivors |
-| Psychic Collapse | A finale at the hardest legal warning | The Gatekeeper's own Soul Harvest in this game | This game's rule (the 6.5 m cap), already used twice |
+| Psychic Collapse | A finale at the hardest legal warning | The Gatekeeper's own Soul Harvest in this game | This game's rule (the cap for the body it stands in, 6.5 m for the standard one), already used twice |
 
 ## Why it is not a damage sponge
 
@@ -284,7 +300,7 @@ so it is listed here rather than assumed.
 
 | Part | Every Cataclysm boss | The Psyker's own | Raised by contributions (S4) |
 |---|---|---|---|
-| Phases that only add, a finale at the 6.5 m cap | Yes | | |
+| Phases that only add, a finale at the cap for its body | Yes | | |
 | Things to break that make the boss harder to hurt while they stand (anchors) | Yes: each boss gets its own form | The Soul Anchors' look and tethers | **Horde contributions add one anchor every 4, up to 5.** More anchors are more to break, **not a larger reduction**: the anchors' 75% is shared among however many there are (section "How the reductions combine"). The boss-room proposal gives Horde "one more creature per call", and the anchors are this boss's adds. Judgement |
 | A phase that ends on an event, not on health | No | Ascension and the conduits | Ability level 1 (5 contributions of any kind): one more conduit, to break before the Psyker falls; the 50% stays 50% |
 | The player's own path made dangerous | No | Psychic Echo | Ability level 2 (10): the recorded path grows from 3 s to 4 s |
@@ -326,6 +342,43 @@ damage for area builds.
 These remain this proposal's judgements, with no owner ruling: that the three bodies are equal with no real one;
 that each body killed takes a third off the finale's damage and 1.5 m off its radius; the split at 20%; what the
 bodies do (Mind Lash, and Hurled Ruin on one shared timer); the landing points; and four bodies at ability level 3.
+
+## The owner's play, 2026-12-05
+
+The owner played the fight in a packaged build and said, verbatim:
+
+- "I did the boss fight, and it was extremely easy. That guy needs a lot more health"
+- "and much larger aoes on some of his attacks... it takes no effort to avoid them"
+- "the things that spawn that you have to destroy need a lot more health as well. They died in seconds"
+- "Also, make sure that boss actually does damage. Not everything needs to be some slow wind up ability the player can dodge, it's ok if they get hit by stuff. This is a gear check as well as a boss fight"
+
+Asked how, they chose "About 3 minutes (Recommended)" for the fight's length, "About 10 seconds each
+(Recommended)" for a pillar, and "Bigger, same warning" for the areas, whose description read: "Bosses may go past 6.5 m without a longer warning, so the slowest classes sometimes need a movement skill to get out."
+
+**What the log showed** (`Saved/Logs/Cataclysm.log` of the packaged game): the fight took about 23 seconds.
+Phase 1 lasted 14 seconds; all three conduits died during the 2-second change into phase 2, so Dive and Mind Rain
+were never cast; the three bodies died within 0.4 seconds of the split, so Psychic Collapse was never cast. No
+blow of the Psyker's reached the player.
+
+**What changed, ruled by the coordinating session on 2026-12-05 under the owner's delegation** (the reasons are in
+`docs/DECISIONS.md`):
+
+| Change | Before | Now |
+|---|---|---|
+| Every arena boss's health, all three Cataclysms, both rungs | its rung's | five times its rung's |
+| Each Soul Anchor's and Psychic Conduit's health | 5% of the Psyker's maximum | 30% |
+| Hurled Ruin's burst | 1.5 m | 3 m |
+| Psychic Echo's path | 2 m wide | 4 m wide |
+| Mind Rain's circles | 2.5 m | 4 m |
+| Dive's line | 4 m wide | 8 m wide |
+| Psychic Collapse with none killed | 6.5 m | the cap for the body it stands in: 6.72 m unscaled, 7.76 m at the Cataclysm Boss rung |
+| Damage that lands without a long warning | none | Psychic Bolt, Psychic Pressure and the pillar beams (rows 11 to 13) |
+
+Every wind-up and Mind Lash are unchanged. **The pillars fight back now**: the proposal's "Each has its own
+health and does not fight back" changed with the owner's fourth sentence above. **The three new percentages are
+provisional**, set from the design's two hits that kill a geared player, until a play of the fight measures the
+boss's real hit against the player's character; three log lines were added for that play (an enemy beginning an
+attack, a blow on one of the player's minions, and the boss's health and hit in figures).
 
 ## What happens next
 

@@ -14,9 +14,10 @@ WHAT IS CHECKED AGAINST WHAT:
   boss" (`docs/Cataclysm_GDD_v2.md`, from pull request #3157) states as well --
   its phases' thresholds, Mind Lash's cone, Psychic Echo's 3 s, the anchors'
   count and 75%, the 31% floor, the conduits' 50%, Dive's line, Mind Rain's
-  circles, The Fall's 50% for 6 seconds, Mirror Split's 20% and 20 seconds and
-  Psychic Collapse's 6.5 m less 1.5 m a kill -- against that subsection too, so
-  the two documents cannot part either;
+  circles, The Fall's 50% for 6 seconds, Mirror Split's 20% and 20 seconds,
+  Psychic Collapse's cap for its body less 1.5 m a kill, the pillars' 30% and
+  the three sources of steady damage of 2026-12-05 -- against that subsection
+  too, so the two documents cannot part either;
 - its body and the strikes its clips are lined up by against the measurement in
   `game/docs/enemy-source-assets.md`, "The Psyker".
 
@@ -30,8 +31,8 @@ document is the only other copy. The Gatekeeper's figures are pinned to its mode
 in `test_gatekeeper_matches_the_model.py`; these are pinned to the document.
 
 ONLY WHAT THE DOCUMENT STATES IS PINNED. The figures the C++ labels as judgements
-(Hurled Ruin's range, speed and cooldown, the anchors' health and ring, Psychic
-Echo's 1 m half-width; the conduits' health and ring, the hover height, Dive's
+(Hurled Ruin's range, speed and cooldown, the anchors' ring; the conduits' ring,
+the hover height, Dive's
 length, speed, damage and cooldown, Mind Rain's spacing, damage and cooldown, and
 The Fall's ring; the landing ring's size) are not in the document and are not
 checked here; their reasons are in `docs/DECISIONS.md`.
@@ -43,6 +44,7 @@ editor run of 2026-12-04 (`tools/measure_psyker_clips.py`) is recorded in
 
 from __future__ import annotations
 
+import csv
 import pathlib
 import re
 
@@ -189,7 +191,6 @@ def design_section() -> str:
     ("MirrorSplitHealthFraction", r"At (\d+)% the Psyker becomes three bodies", 0.01),
     ("MirrorSplitHoldSeconds", r"After (\d+) seconds the bodies still standing join", 1.0),
     ("PsychicCollapseRadiusPerKillCm", r"third off Psychic Collapse's damage and (\d+(?:\.\d+)?) m off", CM_PER_METRE),
-    ("PsychicCollapseRadiusCm", r"m off its (\d+(?:\.\d+)?) m radius", CM_PER_METRE),
 ])
 def test_the_design_documents_subsection_states_the_same_figure(name, pattern, scale):
     """The figures the design document's Psyker subsection states as well as the proposal."""
@@ -277,9 +278,10 @@ def test_its_health_stops_at_the_designed_floor_in_the_air():
 
 
 def test_dive_is_the_designed_line_and_wind_up():
-    """"The line marker, 4 m wide (radius 2 m); 0.97 s by the rule; proposed 1.5 s"."""
+    """"The line marker, 8 m wide (radius 4 m; 4 m wide until 2026-12-05); 1.54 s by the rule; proposed 1.5 s"."""
     row = attack_row("Dive")
-    assert constant("DiveHalfWidthCm") == figure(row, r"4 m wide \(radius (\d+(?:\.\d+)?) m\)") * CM_PER_METRE
+    assert constant("DiveHalfWidthCm") == figure(row, r"\d+ m wide \(radius (\d+(?:\.\d+)?) m") * CM_PER_METRE
+    assert constant("DiveHalfWidthCm") * 2 == figure(row, r"line marker, (\d+(?:\.\d+)?) m wide") * CM_PER_METRE
     assert constant("DiveWindUpSeconds") == figure(row, r"proposed (\d+(?:\.\d+)?) s")
 
 
@@ -371,18 +373,10 @@ def test_its_bodies_jump_for_the_clips_the_design_names():
     assert clip_name("MirrorSplitJumpClipName") == "Anim_PsykerEpic_Jump"
 
 
-def test_psychic_collapse_is_the_designed_ring_for_each_count_of_bodies_killed():
-    """The finale table: 6.5 m at 2.0 s with none killed, 5.0 m at 1.83 s with one, 3.5 m at 1.4 s with two, and
-    "Each body killed takes a third off its damage and 1.5 m off its radius"."""
-    full = constant("PsychicCollapseRadiusCm")
+def test_psychic_collapse_takes_the_designed_figure_off_its_radius_a_kill():
+    """"Each body killed takes a third off its damage and 1.5 m off its radius". The rings themselves, at both
+    rungs, are checked by `test_psychic_collapse_is_the_cap_for_its_body_less_the_designed_figure_a_kill`."""
     per_kill = constant("PsychicCollapseRadiusPerKillCm")
-    ceiling = constant("PsychicCollapseLongestWindUpSeconds")
-    for killed in (0, 1, 2):
-        cells = finale_row(killed)
-        radius = figure(cells[1], r"(\d+(?:\.\d+)?) m") * CM_PER_METRE
-        wind_up = figure(cells[2], r"(\d+(?:\.\d+)?) s")
-        assert full - per_kill * killed == pytest.approx(radius), f"{killed} killed"
-        assert min(ceiling, 0.4 + radius / CM_PER_METRE / 3.5) == pytest.approx(wind_up, abs=0.005), f"{killed} killed"
     assert figure(mirror_split_section(), r"a third off its damage and (\d+(?:\.\d+)?) m off its radius") \
         == per_kill / CM_PER_METRE
 
@@ -398,3 +392,153 @@ def test_the_constant_reader_really_reads_the_code_and_not_a_comment():
     """The negative control: a figure quoted only in a comment is not found."""
     assert without_comments("// static constexpr float X = 1.0f;\nint Y;") == "\nint Y;"
     assert without_comments("/* static constexpr float X = 1.0f; */int Y;") == "int Y;"
+
+
+# --------------------------------------------------------------------------
+# After the owner's play, 2026-12-05: pillars, areas, the cap, and damage that lands
+# --------------------------------------------------------------------------
+
+DUNGEON_MODE_HEADER = REPO_ROOT / "game" / "Source" / "Cataclysm" / "Dungeon" / "CataclysmDungeonGameMode.h"
+CONTROLLER_SOURCE = REPO_ROOT / "game" / "Source" / "Cataclysm" / "Character" / "CataclysmEnemyController.cpp"
+PLAYER_SOURCE = REPO_ROOT / "game" / "Source" / "Cataclysm" / "Character" / "CataclysmPlayerCharacter.cpp"
+ENEMY_RARITIES = REPO_ROOT / "game" / "Data" / "EnemyRarities.csv"
+
+WORDS = {"two": 2, "three": 3, "four": 4, "five": 5, "six": 6, "seven": 7, "eight": 8, "nine": 9, "ten": 10}
+
+
+@pytest.mark.parametrize("attack,name", [
+    ("Soul Anchors", "SoulAnchorHealthFraction"),
+    ("Ascension", "PsychicConduitHealthFraction"),
+])
+def test_each_pillar_holds_the_designed_share_of_its_health(attack, name):
+    """Rows 4 and 5: "Each holds 30% of the Psyker's maximum health (5% until 2026-12-05)"."""
+    stated = figure(attack_row(attack), r"Each holds (\d+)% of the Psyker's maximum health") / 100.0
+    assert constant(name) == pytest.approx(stated)
+
+
+def test_the_design_documents_subsection_gives_each_pillar_the_same_share():
+    """"Soul Anchors, each holding 30% of its maximum health" and the conduits' row, in the GDD's table."""
+    found = re.findall(r"each holding (\d+)% of its maximum health", design_section())
+    assert len(found) == 2, f"the GDD's Psyker table should give the anchors and the conduits a share, found {found}"
+    for share in found:
+        assert constant("SoulAnchorHealthFraction") == pytest.approx(float(share) / 100.0)
+        assert constant("PsychicConduitHealthFraction") == pytest.approx(float(share) / 100.0)
+
+
+def test_psychic_echos_path_is_as_wide_as_the_design_says():
+    """Row 3: "The path, 4 m wide since 2026-12-05 (a 2 m half-width; 1 m before)"."""
+    row = attack_row("Psychic Echo")
+    assert constant("PsychicEchoHalfWidthCm") == figure(row, r"\(a (\d+(?:\.\d+)?) m half-width") * CM_PER_METRE
+    assert constant("PsychicEchoHalfWidthCm") * 2 == figure(row, r"The path, (\d+(?:\.\d+)?) m wide") * CM_PER_METRE
+
+
+def the_cap_cm(body_radius_cm: float) -> float:
+    """The design's cap, `3.5 x (2.0 - 0.4)` metres plus the player's body and the creature's, as the C++ adds it."""
+    return constant("TelegraphCapLessContactCm") + constant("TelegraphCapPlayerBodyCm") + body_radius_cm
+
+
+def body_scale(step: int) -> float:
+    """The `BodyScale` column of `game/Data/EnemyRarities.csv` for one rarity step."""
+    if not ENEMY_RARITIES.is_file():
+        pytest.fail(f"{ENEMY_RARITIES.relative_to(REPO_ROOT)} does not exist")
+    with ENEMY_RARITIES.open(encoding="utf-8", newline="") as handle:
+        for row in csv.DictReader(handle):
+            if int(row["Step"]) == step:
+                return float(row["BodyScale"])
+    pytest.fail(f"EnemyRarities.csv has no row for step {step}.")
+
+
+def test_the_caps_parts_are_the_simulations_rule():
+    """The C++ cap is the model's `telegraph_cap_metres` with the Psyker's body: the same walking speed, reaction
+    allowance, ceiling and player body."""
+    from cataclysm_sim.enemy_abilities import (MAXIMUM_WIND_UP_SECONDS, PLAYER_BODY_RADIUS, REACTION_ALLOWANCE,
+                                               WALK_OUT_SPEED)
+    assert constant("TelegraphCapLessContactCm") == pytest.approx(
+        WALK_OUT_SPEED * (MAXIMUM_WIND_UP_SECONDS - REACTION_ALLOWANCE) * CM_PER_METRE)
+    assert constant("TelegraphCapPlayerBodyCm") == pytest.approx(PLAYER_BODY_RADIUS * CM_PER_METRE)
+    assert constant("PsychicCollapseLongestWindUpSeconds") == MAXIMUM_WIND_UP_SECONDS
+
+
+def test_the_design_documents_subsection_gives_psychic_collapse_the_cap_for_its_body():
+    """"(6.72 m unscaled, 7.76 m at the Cataclysm Boss rung)": the cap for the unscaled body, and for the body the
+    Cataclysm Boss rung's scale in `EnemyRarities.csv` gives it."""
+    section = design_section()
+    unscaled = figure(section, r"(\d+\.\d+) m unscaled, \d+\.\d+ m at the Cataclysm Boss rung\)")
+    scaled = figure(section, r"\d+\.\d+ m unscaled, (\d+\.\d+) m at the Cataclysm Boss rung\)")
+    body = constant("PsykerCapsuleRadius")
+    assert the_cap_cm(body) == pytest.approx(unscaled * CM_PER_METRE, abs=0.5)
+    assert the_cap_cm(body * body_scale(5)) == pytest.approx(scaled * CM_PER_METRE, abs=0.5)
+
+
+def test_psychic_collapse_is_the_cap_for_its_body_less_the_designed_figure_a_kill():
+    """The finale table, at both rungs: "6.72 m for its unscaled 0.7 m body; 7.76 m at the Cataclysm Boss rung" with
+    none killed and 1.5 m less a kill, each warned by the rule with its 2-second ceiling."""
+    per_kill = constant("PsychicCollapseRadiusPerKillCm")
+    ceiling = constant("PsychicCollapseLongestWindUpSeconds")
+    for label, body in (("unscaled", constant("PsykerCapsuleRadius")),
+                        ("at the Cataclysm Boss rung", constant("PsykerCapsuleRadius") * body_scale(5))):
+        for killed in (0, 1, 2):
+            cells = finale_row(killed)
+            radius_cell, wind_up_cell = cells[1].split(";"), cells[2].split(";")
+            index = 0 if label == "unscaled" else 1
+            radius = figure(radius_cell[index], r"(\d+(?:\.\d+)?) m") * CM_PER_METRE
+            wind_up = figure(wind_up_cell[index], r"(\d+(?:\.\d+)?) s")
+            expected = the_cap_cm(body) - per_kill * killed
+            assert expected == pytest.approx(radius, abs=0.5), f"{killed} killed, {label}"
+            assert min(ceiling, 0.4 + expected / CM_PER_METRE / 3.5) == pytest.approx(wind_up, abs=0.005), (
+                f"{killed} killed, {label}")
+
+
+def test_psychic_bolt_is_the_designed_quick_cast():
+    """Row 11: "beyond Mind Lash's 3 m", "at 30% of a hit", "a quick cast of 0.5 s with a 0.5 m radius at 14 m a
+    second"; and the GDD's quick cast table has its row, its dodge distance worked out by the quick cast rule."""
+    row = attack_row("Psychic Bolt")
+    assert constant("PsychicBoltDamagePercent") == figure(row, r"at (\d+)% of a hit")
+    assert constant("PsychicBoltRadiusCm") == figure(row, r"with a (\d+(?:\.\d+)?) m radius") * CM_PER_METRE
+    assert constant("PsychicBoltSpeedCmPerSecond") == figure(row, r"at (\d+(?:\.\d+)?) m a second") * CM_PER_METRE
+    assert constant("MindLashRadiusCm") == figure(row, r"beyond Mind Lash's (\d+(?:\.\d+)?) m") * CM_PER_METRE
+    assert "PsychicBoltMinimumRangeCm = MindLashRadiusCm;" in without_comments(read(PSYKER_HEADER))
+
+    from cataclysm_sim.enemy_abilities import PLAYER_BODY_RADIUS, QUICK_CAST_SECONDS, REACTION_ALLOWANCE, WALK_OUT_SPEED
+    radius = constant("PsychicBoltRadiusCm") / CM_PER_METRE
+    speed = constant("PsychicBoltSpeedCmPerSecond") / CM_PER_METRE
+    dodge = speed * (REACTION_ALLOWANCE + (radius + PLAYER_BODY_RADIUS) / WALK_OUT_SPEED - QUICK_CAST_SECONDS)
+    table_row = (f"| The Psyker's Psychic Bolt | {QUICK_CAST_SECONDS:.1f} s | {radius:.1f} m "
+                 f"| {int(constant('PsychicBoltSpeedCmPerSecond'))} cm/s | {dodge:.2f} m |")
+    assert table_row in read(DESIGN), f"docs/Cataclysm_GDD_v2.md has no quick cast row {table_row!r}."
+    assert constant("MindLashRadiusCm") / CM_PER_METRE >= dodge, (
+        "Psychic Bolt could not be stepped around at its nearest, which the quick cast rule requires.")
+
+
+def test_psychic_pressure_and_the_pillar_beams_are_the_designed_steady_damage():
+    """Rows 12 and 13, and the GDD's table: "within 6 m of it ... at 5% of a hit", "at 2% of a hit"; once a second."""
+    pressure = attack_row("Psychic Pressure")
+    assert constant("PsychicPressureRadiusCm") == figure(pressure, r"within (\d+(?:\.\d+)?) m of it") * CM_PER_METRE
+    assert constant("PsychicPressurePercentPerSecond") == figure(pressure, r"at (\d+)% of a hit")
+    assert constant("PillarBeamPercentPerSecond") == figure(attack_row("Pillar beams"), r"at (\d+)% of a hit")
+    assert "once a second" in pressure and "once a second" in attack_row("Pillar beams")
+    assert constant("SteadyDamageIntervalSeconds") == 1.0
+    section = design_section()
+    assert constant("PsychicPressureRadiusCm") == figure(
+        section, r"Psychic Pressure: an aura striking everything within (\d+(?:\.\d+)?) m") * CM_PER_METRE
+    assert constant("PsychicPressurePercentPerSecond") == figure(
+        section, r"within \d+ m of it once a second, at (\d+)% of a hit")
+    assert constant("PillarBeamPercentPerSecond") == figure(
+        section, r"strikes the nearest player once a second, at (\d+)% of a hit")
+
+
+def test_every_arena_boss_holds_the_designed_multiple_of_its_health():
+    """The GDD, "The arenas": "Every arena's boss holds five times the health its rung gives"."""
+    code = without_comments(read(DUNGEON_MODE_HEADER))
+    match = re.search(r"static\s+constexpr\s+float\s+CataclysmArenaBossHealthMultiplier\s*=\s*([\d.]+)f?;", code)
+    assert match is not None, "CataclysmDungeonGameMode.h no longer declares CataclysmArenaBossHealthMultiplier."
+    stated = re.search(r"Every arena's boss holds (\w+) times the health its rung gives", read(DESIGN))
+    assert stated is not None, "the GDD no longer says how many times its rung's health every arena boss holds"
+    assert float(match.group(1)) == WORDS[stated.group(1)]
+
+
+def test_the_brain_says_each_ability_it_begins_and_the_player_says_each_blow_on_its_minions():
+    """The two log lines added for the next play, called where they are said: the enemy brain on both of its paths,
+    an ability with a wind-up and one without, and the player's character on a blow on one of its minions."""
+    assert without_comments(read(CONTROLLER_SOURCE)).count("FCataclysmHitLog::AbilityStartLine(") == 2
+    assert without_comments(read(PLAYER_SOURCE)).count("FCataclysmHitLog::MinionStruckLine(") == 1

@@ -158,6 +158,164 @@ rather than the creature panel's (24 px).
 
 ---
 
+## 2026-12-05 — The Psyker after the owner's play: five times the health in every arena, pillars at 30%, larger areas, Psychic Collapse at its body's cap, and damage that lands
+
+**Affects:** `game/Source/Cataclysm/Dungeon/CataclysmDungeonGameMode.h` and `.cpp`
+(`CataclysmArenaBossHealthMultiplier`, `GiveTheArenaBossItsContributions`),
+`game/Source/Cataclysm/Character/CataclysmPsykerCharacter.h` and `.cpp` (the pillar fractions, the area sizes, Psychic
+Collapse's radius, and Psychic Bolt, Psychic Pressure and the pillar beams), `CataclysmHitLog.h` and `.cpp`,
+`CataclysmEnemyController.cpp` and `CataclysmPlayerCharacter.cpp` (three log lines), `docs/Proposal_Psyker_Boss_Fight.md`
+(section "The owner's play, 2026-12-05") and `docs/Cataclysm_GDD_v2.md` ("The wind-up has a ceiling", the quick cast
+table, "The Psyker, the Demonic Cataclysm's boss" and "The arenas").
+
+### What the owner said and chose
+
+The owner played the Demonic Cataclysm's arena in a packaged build on 2026-12-05 and said, verbatim:
+
+- "I did the boss fight, and it was extremely easy. That guy needs a lot more health"
+- "and much larger aoes on some of his attacks... it takes no effort to avoid them"
+- "the things that spawn that you have to destroy need a lot more health as well. They died in seconds"
+- "Also, make sure that boss actually does damage. Not everything needs to be some slow wind up ability the player can dodge, it's ok if they get hit by stuff. This is a gear check as well as a boss fight"
+
+Asked how, they chose "About 3 minutes (Recommended)", "About 10 seconds each (Recommended)" and "Bigger, same
+warning", whose description read: "Bosses may go past 6.5 m without a longer warning, so the slowest classes sometimes need a movement skill to get out." Everything below was ruled by the coordinating session the same day
+under the owner's delegation.
+
+**What the log showed.** The fight took about 23 seconds. Phase 1 lasted 14 seconds; the three conduits died during
+the 2-second change into phase 2, so Dive and Mind Rain were never cast; the three bodies died within 0.4 seconds of
+the split, so Psychic Collapse was never cast. No blow of the Psyker's reached the player: the one blow line in the
+fight was an 11-damage tick that did nothing to health, written four seconds after the boss died.
+
+### 1. Every arena boss holds five times the health its rung gives
+
+`CataclysmArenaBossHealthMultiplier = 5.0`, written by `GiveTheArenaBossItsContributions` on every arena boss that is
+not restored from a save, with the contributions' multiplier on top. **Every arena of all three Cataclysms, at both
+rungs.**
+
+- **Why five.** A judgement from one character's measured damage (level 18, Wand and Crossbow, Restless Spirits, Bolt
+  Turrets). With the boss's own reductions removed, the player dealt about 2,250 a second in The Fall's window and
+  about 2,550 a second in phase 1; 2,400 is the central figure. Played as designed, the fight spends about 77 seconds
+  on pillars, the phase change, walking and The Fall's window whatever the boss's health; a 3-minute fight needs about
+  103 seconds more of damage on the boss, about 247,000 health, which is 4.9 times the 50,363 it had with 9
+  contributions. The range of the measured damage gives 4.6 to 5.2.
+- **Why a constant of its own rather than the rung.** Raising the Cataclysm Boss row of `EnemyRarities.csv` would break
+  the rarity ladder (each step is 1.85 times the last) and move the body-size curve that reads that row. A Psyker-only
+  figure would leave the Psyker in an earlier arena, at the Boss rung, falling in about 12 seconds.
+- **The known cost: the Gatekeeper's fights.** The Gatekeeper stands in for Death's and War's bosses and holds the
+  five times too. Estimated from the same character, assuming its health and armour match the Psyker's (it uses the
+  same archetype row) and no reductions, its fight goes from about 21 seconds to about 105, with no pillars and no
+  phases to break it up: a damage sponge until Death and War have their own bosses. Leaving them out would keep them at
+  about 21 seconds.
+- **A restored boss is not given it a second time**: its saved health already holds it.
+
+### 2. Each Soul Anchor and Psychic Conduit holds 30% of the Psyker's maximum health
+
+`SoulAnchorHealthFraction` and `PsychicConduitHealthFraction`, 0.05 to 0.30.
+
+- **Why 0.30.** The owner chose about 10 seconds a pillar. The player hit an unarmoured pillar for 7,264 to 9,526 a
+  second by phase, about 8,000 central. At five times the health, 5% is about 12,600 a pillar, gone in about 1.5
+  seconds; 30% is about 74,000, which is 7.8 to 10.2 seconds across the measured range. The six pillars then hold
+  about 1.8 times the boss's own health. A judgement tied to this character.
+- **The option offered with that choice was wrong.** It said "3 to 4 times" today's pillar health; about 10 seconds
+  needs about 29 times. The ruling follows the owner's "About 10 seconds each".
+- **Held back until play: giving the pillars the Psyker's armour and resistances**, at a fraction of about 0.10. Each
+  pillar would then cost a fixed number of seconds of the player's damage on the boss whatever the build, which holds
+  across builds better than a fraction of health does. It is a change to how pillars are made rather than a figure,
+  so it waits until the fight has been played again.
+
+### 3. Four areas are larger and every warning is unchanged
+
+| Attack | Before | Now | Warning (unchanged) | The slowest class, at 3.5 m a second, from the worst place |
+|---|---|---|---|---|
+| Hurled Ruin's burst | 1.5 m | 3 m | the lift and the flight | walks out: its least range grows with the burst, to 4.7 m |
+| Psychic Echo's path | 2 m wide | 4 m wide | glows 1.5 s | walks out: 3.85 m of walking for the 2 m out |
+| Mind Rain's circles | 2.5 m | 4 m | 1.4 s | 0.5 m short from the middle: a Movement skill, or a faster class |
+| Dive's line | 4 m wide | 8 m wide | 1.5 s | 0.15 m short from the middle line: likewise |
+
+Mind Lash is unchanged: its 3 m is also where the Psyker stops to attack, so a longer reach would make it stand off
+a melee player. **The design document's exception for a Cataclysm's boss** ("The wind-up has a ceiling") allows the
+two that are short, by the owner's choice, and bounds it: such an area keeps its warning, stays under the shortest
+Movement-shape skill range of 8 metres, and an attack that kills from full health stays within the cap.
+
+### 4. Psychic Collapse is the cap for the body it stands in
+
+**The cap was understated.** The design's cap is `3.5 × (2.0 − 0.4)` metres plus the contact distance, the player's
+0.42 m and the creature's own radius, so it is per creature. The GDD said "no marker is larger than its 6.5 metre cap"
+of the Psyker, but 6.5 m is the cap for the standard 0.48 m body. The Psyker's is 6.72 m unscaled (0.7 m), 7.47 m at
+the Boss rung and 7.76 m at the Cataclysm Boss rung, whose body scales are 2.0736 and 2.48832.
+
+**This is the ordinary rule applied to a scaled body, not the exception in section 3.** The coordinating session
+ruled it on 2026-12-05, choosing it over one radius legal at both rungs, in these words: "The radius is computed
+from GetScaledCapsuleRadius() when the attack is cast, so it is the ordinary rule's cap for the body as it stands.
+Each body killed still takes 1.5 m off." Built as `PsychicCollapseRadiusFor(Killed, BodyRadiusCm)` and
+`PsychicCollapseRadiusNow`. The alternative was the Boss rung's 7.47 m at both rungs, which leaves the Cataclysm
+Boss rung 0.29 m short of what its body allows, and a hard-coded figure would go stale the next time a body scale
+moves. Its warning is the rule's: the 2-second ceiling at the cap.
+
+### 5. Damage that lands without a long warning
+
+The proposal said of the pillars "Each has its own health and does not fight back". **That changed with the owner's
+fourth sentence above.** The telegraph rule now protects the player from a Cataclysm boss's heavy hits only; its
+steady damage is meant to land:
+
+| Source | What it does | Percentage (provisional) | Why it is legal |
+|---|---|---|---|
+| Psychic Bolt | a flat bolt at a target beyond Mind Lash's 3 m, out to 14 m; 0.5 s cast, 0.5 m radius, 14 m a second | 30% of a hit | the quick cast rule; stepped around from 2.28 m |
+| Psychic Pressure | everything hostile within 6 m of it, once a second, not while split | 5% of a hit a second | the existing exemption for an aura held on |
+| Pillar beams | each anchor and conduit standing strikes the nearest player anywhere in the room, once a second | 2% of a hit a second each | the new clause: damage from its protectors while they stand, answered by breaking them |
+
+- **Why the boss landed nothing.** From the code rather than the log, which recorded none of its attacks: on the
+  ground it had Mind Lash at 3 m and two attacks with long warnings, and the owner played at range. Its 3-second
+  attack interval spaced even those, and the fight was short.
+- **The bolt is 30% every 3 seconds** rather than the planned 15% every 1.5: the attack interval spaces every attack
+  it starts, the bolt included, so a 1.5-second bolt is not possible without changing that interval. **It is the
+  provisional figure**: the coordinating session accepted 30% every 3 seconds as that on 2026-12-05.
+- **The percentages are set from the design's own figure, as the ruling asked, and are provisional.** The Psyker uses
+  the Gatekeeper's archetype row, whose design is that two average hits kill the reference geared character, so its
+  100% is about half a geared player's health. On that assumption a player who avoids every telegraph takes about 1.5%
+  to 3% of their maximum health a second over the fight, which their recovery has to replace; that is the gear check.
+  The real hit against a real character is what the next play measures.
+
+### 6. Three log lines for that play
+
+- `ABILITY: <creature> began <attack> on <target>, landing in N s` (or "at once"), from `ACataclysmEnemyController`
+  when any creature begins an attack.
+- `MINION STRUCK: <minion> by <attacker>, <what>: sent N, landed N, N to health`, from the player's character when
+  somebody else's blow lands on one of its minions. Whether the Psyker spent its attacks on the owner's Bolt Turrets
+  could not be told from the log.
+- `Cataclysm boss <name>: N health (the arena's x5.0 included), and a hit of 100% sends N before the target's
+  defences`, beside the existing contributions line.
+
+### Research
+
+No shipped game publishes a target length for a boss fight or for its adds, so the 3 minutes and the 10 seconds are
+the owner's, and every figure above is a judgement from one character's play. Two sources, re-read on 2026-12-05,
+show the shape of steady damage in a boss fight:
+
+- **Diablo IV, Echo of Lilith** (maxroll.gg/d4/bosses/echo-of-lilith, updated 2026-07-14): her Blood Orb Creation
+  deals unavoidable damage that stacks, and the guide says "You have to kill her quickly, or you will be overwhelmed by
+  these stacks". Unavoidable damage that grows with the fight's length makes the fight a check on damage and survival
+  together.
+- **Path of Exile's defence guide** (maxroll.gg/poe/resources/defenses-and-defensive-layering, updated 2026-03-20)
+  names three layers, avoidance, mitigation and recovery. The telegraphs test the first; the steady damage tests the
+  other two.
+
+**Not recorded, because they could not be read back on 2026-12-05:** the plan cited Icy Veins on Diablo IV Season 10's
+boss shields and the Guild Wars 2 wiki on Qadim's pylons; both refused the request. The plan also said Maxroll's
+Lilith guide asks for "at least 1 million damage a second"; the page as read does not say that.
+
+### What guards it
+
+C++: `Cataclysm.ArenaContributions.EveryArenaBossHoldsFiveTimesItsRungsHealthAtBothRungs`; in `Cataclysm.Psyker.`,
+`PsychicBoltIsAQuickCastFiredFlatBeyondMindLash`, `PsychicPressureStrikesWithinSixMetresOnceASecond`,
+`EachPillarStandingBeamsTheNearestPlayerUntilItBreaks` and `PsychicCollapseIsTheCapOfTheBodyItStandsIn`, with the
+existing anchor, conduit, Dive and Psychic Collapse tests moved to the new figures; in `Cataclysm.HitLog.`,
+`TheAbilityAndMinionLinesSayWhoWhatAndWhen`, `ACreatureBeginningAnAbilitySaysOneLine` and
+`ABlowOnThePlayersMinionSaysOneLine`. Python: `tools/tests/test_psyker_matches_the_design.py` pins the new figures to
+the proposal and the GDD, and the multiplier, the cap's parts and the log lines' callers.
+
+---
+
 ## 2026-12-05 — A row's pull toward the aim drags toward the skill's cast point, and Death's slice 2 builds three such rows
 
 **Affects:** `game/Source/Cataclysm/AbilitySystem/CataclysmSkillTemplate.h` and `.cpp` (`PullTowardAimPoint`, which
