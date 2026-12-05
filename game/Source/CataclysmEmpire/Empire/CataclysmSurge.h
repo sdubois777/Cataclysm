@@ -139,9 +139,44 @@ struct CATACLYSMEMPIRE_API FCataclysmContribution
 	UPROPERTY(SaveGame, BlueprintReadOnly, Category = "Cataclysm|Empire")
 	ECataclysmType Sender = ECataclysmType::None;
 
-	/** The dungeon's sub-type. Recorded for slice S3, which may weigh a contribution by it; nothing reads it yet. */
+	/**
+	 * The dungeon's sub-type, which decides what the contribution does to its arena's boss (slice S4,
+	 * `FCataclysmArenaBossStrength` in the game module).
+	 */
 	UPROPERTY(SaveGame, BlueprintReadOnly, Category = "Cataclysm|Empire")
 	ECataclysmDungeonSubType SubType = ECataclysmDungeonSubType::None;
+};
+
+/**
+ * How many contributions ONE arena of the Cataclysm boss dungeon holds, by sub-type: its own -- the ordinary dungeons
+ * its Cataclysm sent and the player defeated -- and an even share of every one that cannot be placed. Issue #3037, slice
+ * S4. Worked out by `UCataclysmEmpireRun::ContributionsToTheArenaOf`; never saved, because the run's
+ * `CataclysmContributions` and the dungeon's `Arenas` it is worked out from are.
+ *
+ * FRACTIONAL, because the share of the unplaced is: 3 of them over 2 arenas is 1.5 each, as the simulation's
+ * `Simulation.arena_contributions` gives. The coordinating session's judgement of 2026-12-04.
+ */
+struct CATACLYSMEMPIRE_API FCataclysmArenaContributions
+{
+	/** How many of this sub-type the arena holds; `None` is the count with no sub-type (an older save's, converted). */
+	float Of(ECataclysmDungeonSubType SubType) const
+	{
+		const float* Count = BySubType.Find(SubType);
+		return Count != nullptr ? *Count : 0.0f;
+	}
+
+	/** Every contribution the arena holds, of any sub-type. */
+	float Total() const
+	{
+		float Sum = 0.0f;
+		for (const TPair<ECataclysmDungeonSubType, float>& Entry : BySubType)
+		{
+			Sum += Entry.Value;
+		}
+		return Sum;
+	}
+
+	TMap<ECataclysmDungeonSubType, float> BySubType;
 };
 
 /**

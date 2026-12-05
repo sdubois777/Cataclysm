@@ -1,6 +1,7 @@
 // Copyright Stephen Dubois. All Rights Reserved.
 
 #include "Dungeon/CataclysmDungeonGameMode.h"
+#include "Dungeon/CataclysmArenaBossStrength.h"
 #include "Character/CataclysmConsumptionDoubleCharacter.h"
 #include "Character/CataclysmCorruptedStalkerCharacter.h"
 #include "Dungeon/CataclysmFloorObject.h"
@@ -2888,6 +2889,8 @@ int32 ACataclysmDungeonGameMode::PopulateFloor()
 					&& PlacedRung == CataclysmBossRungHere())
 				{
 					NoteTheCataclysmBoss(Enemy);
+					// AND WHAT THE ORDINARY DUNGEONS DEFEATED GIVE IT. Issue #3037, slice S4.
+					GiveTheArenaBossItsContributions(Enemy, /*bRestored=*/false);
 				}
 				// AND THE FLOOR'S PLACED BOSS, whose death drops its guaranteed items. Issue #3047.
 				else if (Placement.Creature == ECataclysmDungeonCreature::Gatekeeper
@@ -3388,6 +3391,8 @@ int32 ACataclysmDungeonGameMode::ContinueTheWaveArriving(bool bReleaseEverything
 				&& PlacedRung == CataclysmBossRungHere())
 			{
 				NoteTheCataclysmBoss(Enemy);
+				// AND WHAT THE ORDINARY DUNGEONS DEFEATED GIVE IT. Issue #3037, slice S4.
+				GiveTheArenaBossItsContributions(Enemy, /*bRestored=*/false);
 			}
 			// AND THE LAST WAVE'S PLACED BOSS, whose death drops its guaranteed items. Issue #3047.
 			else if (WaveStillToArrive[Index].Creature == ECataclysmDungeonCreature::Gatekeeper
@@ -6067,6 +6072,61 @@ void ACataclysmDungeonGameMode::NoteDeathForTheFloorBoss(const FCataclysmDeathNo
 		GetWorld(), Floors, bLastFloor, Boss->GetActorLocation(), Stream);
 	UE_LOG(LogCataclysm, Log, TEXT("Boss: the placed Boss died on floor %d of %d (%s); its guaranteed items: %d dropped"),
 		   FloorNumber, Floors, bLastFloor ? TEXT("the last") : TEXT("not the last"), Spawned);
+}
+
+void ACataclysmDungeonGameMode::GiveTheArenaBossItsContributions(ACataclysmEnemyCharacter* Boss, bool bRestored)
+{
+	const UCataclysmEmpireRun* Run = EmpireRun();
+	const FCataclysmDungeon* Dungeon = BoundDungeon();
+	if (Boss == nullptr || Run == nullptr || Dungeon == nullptr || Dungeon->Type != ECataclysmDungeonType::Cataclysm)
+	{
+		return;
+	}
+
+	// THE ARENA OF THIS FLOOR, which slice S3 names: floor N is arena N, and the Cataclysm that sent the dungeon when
+	// the bound dungeon has no arena for it.
+	const ECataclysmType Arena = CataclysmTheBossBelongsTo();
+	const FCataclysmArenaContributions Held =
+		UCataclysmEmpireRun::ContributionsToTheArenaOf(Arena, Dungeon->Arenas, Run->CataclysmContributions);
+
+	// A BOSS THAT CALLS is one with a Summon among its attacks, whatever its class: the Gatekeeper's Call the Damned.
+	bool bCalls = false;
+	for (const FCataclysmEnemyAbility& Ability : Boss->EnemyAbilities())
+	{
+		bCalls |= Ability.Shape == ECataclysmSkillShape::Summon;
+	}
+	const FCataclysmArenaBossStrength Strength = FCataclysmArenaBossStrength::For(Held, bCalls);
+
+	Boss->ContributedAttackSpeedMultiplier = Strength.AttackSpeedMultiplier;
+	Boss->ContributedCreaturesPerCall = Strength.ExtraCreaturesPerCall;
+	Boss->ContributedModifiers = Strength.ExtraModifiers;
+	if (!bRestored)
+	{
+		// ONLY A FIGURE THAT MOVES IS WRITTEN, so a boss given nothing is built exactly as it was before slice S4.
+		if (Strength.HealthMultiplier != 1.0f)
+		{
+			Boss->SetHealth(Boss->GetStartingMaxHealth() * Strength.HealthMultiplier);
+		}
+		if (Strength.DamageMultiplier != 1.0f)
+		{
+			Boss->SetAttackDamage(Boss->GetStartingAttackDamage() * Strength.DamageMultiplier);
+		}
+		if (Strength.ArmourMultiplier != 1.0f && Boss->GetStartingArmour() > 0.0f)
+		{
+			Boss->SetArmour(Boss->GetStartingArmour() * Strength.ArmourMultiplier);
+		}
+		if (Strength.ExtraModifiers > 0)
+		{
+			// FROM THE FLOOR'S SEED AND THE BOSS'S PLACE, as its own were drawn, so the same seed draws the same rows.
+			Boss->DrawModifiersForRarity(ModifierSeedNow);
+		}
+	}
+
+	UE_LOG(LogCataclysm, Log, TEXT("Cataclysm boss %s (arena of Cataclysm %d) holds %.2f contributions%s: health x%.3f, "
+								   "damage x%.3f, attack speed x%.3f, armour x%.3f, %d more per call, %d more modifiers"),
+		   *Boss->GetName(), static_cast<int32>(Arena), Held.Total(), bRestored ? TEXT(" (restored)") : TEXT(""),
+		   Strength.HealthMultiplier, Strength.DamageMultiplier, Strength.AttackSpeedMultiplier,
+		   Strength.ArmourMultiplier, Strength.ExtraCreaturesPerCall, Strength.ExtraModifiers);
 }
 
 ACataclysmEnemyCharacter* ACataclysmDungeonGameMode::CataclysmBossNow() const
@@ -17843,6 +17903,8 @@ void ACataclysmDungeonGameMode::RestoreCreatureRoles(ACataclysmEnemyCharacter& C
 		&& Saved.RarityStep == CataclysmBossRungHere() && !Saved.bRisenFromTheDead)
 	{
 		NoteTheCataclysmBoss(&Creature);
+		// AND THE TWO FIGURES OF ITS CONTRIBUTIONS A SAVE DOES NOT HOLD. Issue #3037, slice S4.
+		GiveTheArenaBossItsContributions(&Creature, /*bRestored=*/true);
 	}
 
 	// AND THE BOSS OF A RIFT'S LAST FLOOR, FOR THE SAME REASON: the saved Gatekeeper that neither rose from the dead nor
