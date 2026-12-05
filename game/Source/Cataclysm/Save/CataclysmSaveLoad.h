@@ -58,6 +58,15 @@ struct CATACLYSM_API FCataclysmLoadReport
 	bool bResumedAWalk = false;
 
 	/**
+	 * Whether the walk was resumed at the first arena of a Cataclysm dungeon, without the saved floor's contents,
+	 * because it was saved on a floor deeper than the dungeon's arena count: a walk of the boss dungeon saved before it
+	 * was made of arenas. Slice S3 of `docs/Proposal_Cataclysm_Boss_Room.md`, the coordinating session's answer of
+	 * 2026-12-04 (Q3): "arena 1, with the saved floor's contents dropped". The character's health and potion charges
+	 * come back, and its place does not.
+	 */
+	bool bStartedAtTheFirstArena = false;
+
+	/**
 	 * Whether the load asked the game's controller to pause the resumed walk until the first press
 	 * (`ACataclysmPlayerController::HoldUntilFirstInput`). False when no walk was resumed, when the placement left the
 	 * character dead, and when the character's controller is not the game's. Issue #2970.

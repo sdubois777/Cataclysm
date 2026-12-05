@@ -7,8 +7,12 @@ Decisions made outside the Google Drive documents, newest first.
 **Affects:** `game/Source/Cataclysm/Dungeon/CataclysmFloorBrief.h` and `.cpp` (`FCataclysmDungeonIdentity::bCataclysmArenas`,
 `FCataclysmFloorBrief::bArena`, and every rule in `FCataclysmDungeonFloorRules` that a sub-type or the floor count
 answered); `Dungeon/CataclysmFloorPopulation.cpp`; `Dungeon/CataclysmDungeonGameMode.h` and `.cpp` (`DungeonIdentity`);
-`Dungeon/CataclysmEnemyScore.cpp` (`FloorFor`); `CataclysmEmpire/Empire/CataclysmSurge.h`
-(`FCataclysmDungeon::ArenaScoredAsFloors`); `Tests/CataclysmFloorBriefTests.cpp` and `Tests/CataclysmEnemyScoreTests.cpp`;
+`Dungeon/CataclysmEnemyScore.cpp` (`FloorFor`); `game/Source/CataclysmEmpire/Empire/CataclysmSurge.h`
+(`FCataclysmDungeon::ArenaScoredAsFloors`); `Dungeon/CataclysmDungeonGameMode.h` and `.cpp` (`FloorsWalkedIn`,
+`IsTheCataclysmBossFloor`, `CataclysmBossRungHere`, `CataclysmTheBossBelongsTo`, `EmpireTreeClearPayHere`, and the
+places that note the Cataclysm Boss); `Save/CataclysmSaveLoad.h` and `.cpp` (`FCataclysmLoadReport::bStartedAtTheFirstArena`);
+`Tests/CataclysmFloorBriefTests.cpp`, `Tests/CataclysmEnemyScoreTests.cpp`, `Tests/CataclysmEmpireTreeClearGoldTests.cpp`,
+`Tests/CataclysmBossFloorTests.cpp`, `Tests/CataclysmWinningTheRunTests.cpp` and `Tests/CataclysmSaveLoadTests.cpp`;
 this file. Slice S3 of `docs/Proposal_Cataclysm_Boss_Room.md`.
 
 ### The rulings this builds
@@ -20,6 +24,10 @@ this file. Slice S3 of `docs/Proposal_Cataclysm_Boss_Room.md`.
   = 125, the same reference as 2b, for any per-floor pay at a Cataclysm dungeon's clear. Gold is held by the account
   and outlives the run, so this keeps today's payout. The hoard adds no gold of its own. This is my judgement." "2b" is
   the scoring below, which the coordinating session approved in the slice's plan.
+- **A save deeper than the arenas loads at the first arena.** The coordinating session's answer Q3 of 2026-12-04: "arena
+  1, with the saved floor's contents dropped", with one test.
+- **The arenas' order.** The coordinating session's answer Q4 of 2026-12-04, verbatim: "Arenas is in ActiveCataclysms
+  order: the oldest is fought first and the newest last, and the last is at the Cataclysm Boss rung".
 
 ### What is built
 
@@ -38,11 +46,33 @@ this file. Slice S3 of `docs/Proposal_Cataclysm_Boss_Room.md`.
   125-floor dungeon, and a dungeon a few arenas deep would score its boss as a shallow dungeon's. The arenas differ by
   their rung, which the game mode decides.
 
-### What is not built yet
+- **A Cataclysm dungeon is walked as its arenas.** `ACataclysmDungeonGameMode::FloorsWalkedIn` answers
+  `FCataclysmDungeon::Arenas.Num()` for a Cataclysm dungeon that has arenas, and `Floors` for every other dungeon. The
+  game mode's floor count, `EmpireDungeonFloors` and the check on a resumed floor all read it, so the last arena's
+  stairs clear the dungeon. `Floors` itself is not changed, so the empire's walk days and timers are as before.
+- **Every arena's boss is a Cataclysm Boss, and the arena's own Cataclysm's.** `IsTheCataclysmBossFloor` is true on
+  every arena. `CataclysmBossRungHere` is the Cataclysm Boss rung, 5, on the last arena and the Boss rung, 4, on every
+  earlier one. `CataclysmTheBossBelongsTo` answers `Arenas[floor - 1]`. The population pass, the wave pass and the
+  load's role lookup note the arena's Gatekeeper at that rung as the Cataclysm Boss, so every arena's stairs are sealed
+  while its boss stands. An earlier arena's boss is a Cataclysm Boss and not a floor boss, so it does not drop the floor
+  boss's guaranteed items, as the last floor's boss did not before this slice.
+- **The clear pays as 125 floors.** `EmpireTreeClearPayHere` passes `ArenaScoredAsFloors` in place of `Floors` for a
+  Cataclysm dungeon. It is the only per-floor pay at a clear.
+- **A save deeper than the arenas.** `FCataclysmSaveLoad::CharacterAndRun` reads the restored dungeon. When it is a
+  Cataclysm dungeon with arenas and the saved floor is past their count, the walk is resumed at floor 1, nothing of the
+  saved floor is restored (not even an empty restore, which clears the rebuilt floor and would remove the arena's
+  boss), the writer is told floor 1, and the character is not put where it stood. Its health, potions and the walk's
+  counters come back. The report says so in `bStartedAtTheFirstArena`.
 
-The arenas' count and order (`FCataclysmDungeon::Arenas`, from Design's S1 and S2), each arena's rung, which Cataclysm
-each arena's boss belongs to, the 125-floor pay at a clear, and a mid-walk save past the arena count. Until those
-land, a Cataclysm dungeon still has the floor count it had, and every one of its floors is an arena.
+### What is not decided yet
+
+- The empire side's `Floors` and walk days of the boss dungeon. `DeepenCataclysmDungeon` still deepens `Floors`, and
+  the walk days per floor are the walk days divided by `Floors`.
+- A save made on a floor within the arena count, while the dungeon was walked as its floors, still restores that
+  floor's creatures onto the arena.
+- The Python guard that walks Imp packs floor by floor through every dungeon a tier-one campaign clears
+  (`tools/tests/test_the_starting_character_survives_a_pack.py`) skips the Pillar ring. Every Pillar clear is a
+  Cataclysm dungeon, whose arenas have no packs, so the skip now has nothing it could walk.
 
 ### The tests
 
@@ -52,6 +82,10 @@ land, a Cataclysm dungeon still has the floor count it had, and every one of its
 | `Cataclysm.FloorBrief.AnArenaHoldsItsBossAndNothingElse` | 40 arenas of a Horde-sub-type Cataclysm dungeon hold one Gatekeeper, no group, nothing wanted; control: the same plan and brief without the flag places groups |
 | `Cataclysm.FloorBrief.TheGameModeMakesOnlyACataclysmDungeonsFloorsArenas` | the game mode sets the flag for a Cataclysm dungeon and for no other type |
 | `Cataclysm.EnemyScore.EveryArenaOfACataclysmDungeonIsScoredAsTheLastFloorOf125` | each of three arenas reads as floor 125 of 125 and scores the same; control: a Fallen City's first floor reads as floor 1 of 3 and scores lower |
+| `Cataclysm.EmpireTreeClearGold.ACataclysmDungeonsClearPaysAs125Floors` | a Cataclysm dungeon's clear pays 10 gold a floor for 125 floors; control: a Basic dungeon of 20 floors pays for 20 |
+| `Cataclysm.BossFloor.EveryArenaHoldsItsCataclysmsBossAtItsRungAndSealsItsStairs` (replaces the rung test) | a 40-floor Elite Cataclysm dungeon with arenas Death, War, Demonic is walked as 3; each arena holds its own Cataclysm's boss, at rung 4, 4 and 5, alone, sealing the stairs until it dies; the last arena's stairs clear the dungeon; control: an Elite Quest dungeon's last floor holds a Boss-rung Gatekeeper that is not a Cataclysm Boss |
+| `Cataclysm.BossFloor.TheEarnedBossDungeonsArenasEachHoldTheirCataclysmBossUntilItDies` (renamed) | the boss dungeon a run earns has the run's active Cataclysms as its arenas, is walked as them while its `Floors` is 100 or more, and every arena holds its boss until it dies |
+| `Cataclysm.SaveLoad.ACharacterSavedDeeperThanABossDungeonsArenasComesBackAtTheFirstArena` | a save on floor 2 of a boss dungeon with one arena loads on floor 1, an arena, with Demonic's boss standing alone, no creature restored and the character not put where it stood; control: with two arenas the same save loads on floor 2 |
 
 ---
 

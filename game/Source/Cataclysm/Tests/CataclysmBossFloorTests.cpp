@@ -225,22 +225,24 @@ namespace CataclysmBossFloorTest
 // ---------------------------------------------------------------------------
 
 /**
- * The last floor of a Cataclysm boss dungeon puts its Gatekeeper at the Cataclysm Boss rung, and nothing else does.
+ * Every arena of a Cataclysm boss dungeon holds a Cataclysm Boss, the arena's own Cataclysm's, and seals its stairs
+ * while it stands; the last arena's stands at the Cataclysm Boss rung and every earlier one's at the Boss rung. Slice S3
+ * of `docs/Proposal_Cataclysm_Boss_Room.md`, 2026-12-04, and the coordinating session's answer Q4: "Arenas is in
+ * ActiveCataclysms order: the oldest is fought first and the newest last, and the last is at the Cataclysm Boss rung".
  *
- * AN ELITE CATACLYSM DUNGEON, because "every floor ends with a boss fight" there: floors 1 and 2 have a Gatekeeper too,
- * so the CONTROL on them has a boss to look at. And THE CONTROL OF ANOTHER KIND: the last floor of an Elite Quest
- * dungeon, whose Gatekeeper stands at the Boss rung, 4, since issue #3047 (it drew its rung before then, and a drawn rung
- * is never 5, because the Cataclysm Boss's weight is 0).
+ * THREE ARENAS ON A DUNGEON RECORDED AS 40 FLOORS DEEP, so the walk is seen to follow the arenas and not the floors. AN
+ * ELITE SUB-TYPE, which would put a Gatekeeper on every floor of any dungeon, so it is the arena rule and not the
+ * sub-type that decides the rung. Each arena's boss is killed and its stairs taken, which goes down to the next arena.
+ * THE CONTROL OF ANOTHER KIND: the last floor of an Elite Quest dungeon, whose Gatekeeper stands at the Boss rung, 4,
+ * since issue #3047, and is not a Cataclysm Boss. Prints "ARENA WALK".
  */
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmBossFloorRungTest,
-	"Cataclysm.BossFloor.OnlyTheLastFloorOfACataclysmDungeonPlacesTheCataclysmBoss",
+	"Cataclysm.BossFloor.EveryArenaHoldsItsCataclysmsBossAtItsRungAndSealsItsStairs",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
 bool FCataclysmBossFloorRungTest::RunTest(const FString& Parameters)
 {
-	// THE BUILT LIST THIS TEST WAS WRITTEN AGAINST, Demonic, Death and War: its fixed seed faced War, and since War left
-	// the built list (2026-11-26) the same seed faces Demonic or Death, whose waves, Quest dungeons and modifiers follow
-	// their own rules. See `FCataclysmBuiltCataclysmsForTests`.
+	// THE BUILT LIST THIS FILE WAS WRITTEN AGAINST, Demonic, Death and War. See `FCataclysmBuiltCataclysmsForTests`.
 	const FCataclysmBuiltCataclysmsForTests WarAsWhenWritten(
 		{ECataclysmType::Demonic, ECataclysmType::Death, ECataclysmType::War});
 	using namespace CataclysmBossFloorTest;
@@ -261,55 +263,84 @@ bool FCataclysmBossFloorRungTest::RunTest(const FString& Parameters)
 		return false;
 	}
 
-	if (EnterBossFloorDungeon(*this, Mode, Scene.Run, 3, ECataclysmDungeonType::Cataclysm,
-							  ECataclysmDungeonSubType::Elite) == INDEX_NONE)
+	// THE ARENAS GIVEN BEFORE ENTERING, as `UCataclysmEmpireRun::OpenCataclysmDungeonIfEarned` gives them when it opens.
+	const TArray<ECataclysmType> Arenas = {ECataclysmType::Death, ECataclysmType::War, ECataclysmType::Demonic};
+	int32 Chosen = INDEX_NONE;
+	for (int32 Index = 0; Index < Scene.Run->Dungeons.Num() && Chosen == INDEX_NONE; ++Index)
+	{
+		if (Scene.Run->Dungeons[Index].SubType != ECataclysmDungeonSubType::CowLevel)
+		{
+			Chosen = Index;
+		}
+	}
+	if (!TestTrue(TEXT("set-up: the run has a dungeon to walk"), Chosen != INDEX_NONE))
 	{
 		return false;
 	}
-
-	// FLOORS 1 AND 2: A GATEKEEPER EACH, AT THE BOSS RUNG SINCE ISSUE #3047, AND NO CATACLYSM BOSS.
-	for (int32 Floor = 1; Floor <= 2; ++Floor)
+	Scene.Run->Dungeons[Chosen].Arenas = Arenas;
+	const int32 DungeonId = EnterBossFloorDungeon(*this, Mode, Scene.Run, 40, ECataclysmDungeonType::Cataclysm,
+												  ECataclysmDungeonSubType::Elite);
+	if (DungeonId == INDEX_NONE || !TestEqual(TEXT("set-up: the dungeon entered is the one given arenas"),
+											   Scene.Run->Dungeons[Chosen].DungeonId, DungeonId))
 	{
-		if (Floor > 1 && !TestTrue(FString::Printf(TEXT("set-up: floor %d was reached"), Floor), Mode->GoToFloor(Floor)))
+		return false;
+	}
+	TestEqual(TEXT("the dungeon recorded as 40 floors is walked as its 3 arenas"), Mode->EmpireDungeonFloors(), 3);
+	TestEqual(TEXT("and the game mode's own count says 3"), Mode->ChooseTotalFloors(), 3);
+
+	const FName Seal(ACataclysmDungeonGameMode::CataclysmBossSealKey);
+	FString Walked;
+	for (int32 Arena = 1; Arena <= 3; ++Arena)
+	{
+		const bool bLast = Arena == 3;
+		if (!TestEqual(FString::Printf(TEXT("set-up: arena %d is the floor stood on"), Arena), Mode->FloorNumber, Arena)
+			|| !TestTrue(FString::Printf(TEXT("arena %d is an arena"), Arena),
+						 Mode->FloorBrief.bArena && Mode->FloorBrief.Layout == ECataclysmFloorLayout::Arena))
 		{
 			return false;
 		}
-		const ACataclysmEnemyCharacter* Gatekeeper = BossFloorGatekeeper(Mode);
-		if (!TestNotNull(FString::Printf(TEXT("set-up: floor %d of an Elite dungeon has a Gatekeeper"), Floor),
-						 Gatekeeper))
+		ACataclysmEnemyCharacter* Boss = BossFloorGatekeeper(Mode);
+		if (!TestNotNull(FString::Printf(TEXT("arena %d holds a Gatekeeper"), Arena), Boss))
 		{
 			return false;
 		}
-		TestFalse(FString::Printf(TEXT("CONTROL: floor %d is not the Cataclysm Boss's floor"), Floor),
-				  Mode->IsTheCataclysmBossFloor());
-		TestTrue(FString::Printf(TEXT("CONTROL: floor %d's Gatekeeper stands below the Cataclysm Boss's rung "
-									  "(it stands at %d)"),
-								 Floor, Gatekeeper->RarityStep),
-				 Gatekeeper->RarityStep < ACataclysmDungeonGameMode::CataclysmBossRung);
-		TestNull(FString::Printf(TEXT("CONTROL: and no Cataclysm Boss is recorded on floor %d"), Floor),
-				 Mode->CataclysmBossNow());
-		TestTrue(FString::Printf(TEXT("CONTROL: and nothing seals floor %d's stairs"), Floor),
+		const int32 Rung = Boss->RarityStep;
+		const ECataclysmType Owner = Mode->CataclysmTheBossBelongsTo();
+		const bool bSealed = Mode->StairsSealedBy() == TArray<FName>({Seal});
+		Walked += FString::Printf(TEXT("%sarena %d: rung %d, %s, sealed %s"), Walked.IsEmpty() ? TEXT("") : TEXT("; "),
+								  Arena, Rung, *UCataclysmRoster::NameFor(Owner).ToString(),
+								  bSealed ? TEXT("yes") : TEXT("NO"));
+
+		TestTrue(FString::Printf(TEXT("arena %d is a Cataclysm Boss's floor"), Arena), Mode->IsTheCataclysmBossFloor());
+		TestTrue(FString::Printf(TEXT("arena %d's Gatekeeper is the Cataclysm Boss the floor records"), Arena),
+				 Mode->CataclysmBossNow() == Boss);
+		TestEqual(FString::Printf(TEXT("arena %d's boss stands at %s"), Arena,
+								  bLast ? TEXT("the Cataclysm Boss rung, 5") : TEXT("the Boss rung, 4")),
+				  Rung, bLast ? ACataclysmDungeonGameMode::CataclysmBossRung : ACataclysmEnemyCharacter::FirstBossRarityStep);
+		TestEqual(FString::Printf(TEXT("arena %d's boss belongs to arena %d's Cataclysm"), Arena, Arena),
+				  static_cast<int32>(Owner), static_cast<int32>(Arenas[Arena - 1]));
+		TestTrue(FString::Printf(TEXT("while it stands, arena %d's stairs are sealed by it alone"), Arena), bSealed);
+		TestEqual(FString::Printf(TEXT("arena %d holds its boss and nothing else"), Arena), Mode->FloorEnemies.Num(), 1);
+
+		// CONTROL: WHILE IT STANDS, THE STAIRS DO NOTHING.
+		Mode->HandleStairsTaken();
+		TestEqual(FString::Printf(TEXT("CONTROL: taking arena %d's stairs while its boss stands stays in arena %d"),
+								  Arena, Arena),
+				  Mode->FloorNumber, Arena);
+
+		ReadyTheBossToDie(Boss);
+		UCataclysmSkillEffects::ApplyHit(Player.Character, Boss, 100000.0f);
+		if (!TestTrue(FString::Printf(TEXT("set-up: arena %d's boss was killed"), Arena),
+					  UCataclysmSkillEffects::IsDead(Boss)))
+		{
+			return false;
+		}
+		TestTrue(FString::Printf(TEXT("once it is dead nothing seals arena %d's stairs"), Arena),
 				 Mode->StairsSealedBy().IsEmpty());
+		Mode->HandleStairsTaken();
 	}
-
-	// FLOOR 3, THE LAST: THE CATACLYSM BOSS.
-	if (!TestTrue(TEXT("set-up: floor 3 was reached"), Mode->GoToFloor(3))
-		|| !TestTrue(TEXT("set-up: and is the last"), Mode->IsOnTheLastFloor()))
-	{
-		return false;
-	}
-	TestTrue(TEXT("the last floor of a Cataclysm dungeon is the Cataclysm Boss's floor"), Mode->IsTheCataclysmBossFloor());
-	ACataclysmEnemyCharacter* Boss = BossFloorGatekeeper(Mode);
-	if (!TestNotNull(TEXT("its exit holds a Gatekeeper"), Boss))
-	{
-		return false;
-	}
-	TestEqual(TEXT("at rung 5"), Boss->RarityStep, 5);
-	TestEqual(TEXT("which the rarity table names the Cataclysm Boss"),
-			  UCataclysmEnemyRarity::RarityNameForStep(UCataclysmEnemyRarity::LoadEnemyRarityTable(), Boss->RarityStep),
-			  FString(TEXT("Cataclysm Boss")));
-	TestTrue(TEXT("a boss, so it cannot be stunned or executed"), Boss->IsBoss());
-	TestTrue(TEXT("and it is the Cataclysm Boss the floor records"), Mode->CataclysmBossNow() == Boss);
+	AddInfo(FString::Printf(TEXT("ARENA WALK: %s"), *Walked));
+	TestNull(TEXT("taking the last arena's stairs clears the dungeon"), Scene.Run->FindDungeon(DungeonId));
 
 	// THE CONTROL OF ANOTHER KIND: THE LAST FLOOR OF AN ELITE QUEST DUNGEON.
 	Mode->LeaveEmpireDungeon();
@@ -330,6 +361,7 @@ bool FCataclysmBossFloorRungTest::RunTest(const FString& Parameters)
 	}
 	TestFalse(TEXT("CONTROL: another kind's last floor is not the Cataclysm Boss's floor"),
 			  Mode->IsTheCataclysmBossFloor());
+	TestFalse(TEXT("CONTROL: nor an arena"), Mode->FloorBrief.bArena);
 	TestTrue(FString::Printf(TEXT("CONTROL: its Gatekeeper stands below the Cataclysm Boss's rung (it stands at "
 								  "%d)"),
 							 QuestBoss->RarityStep),
@@ -506,14 +538,15 @@ bool FCataclysmBossFloorSealByAnotherCauseTest::RunTest(const FString& Parameter
 // ---------------------------------------------------------------------------
 
 /**
- * The real Cataclysm boss dungeon, opened by the quest clears that earn it (issue #1324 slice 6b), on no city and 100
- * to 150 floors deep: its last floor places the Cataclysm Boss and is sealed until it dies, and its first is not. The
- * tests above rewrite an ordinary dungeon into the Cataclysm kind; this one walks the dungeon the run itself opened.
+ * The real Cataclysm boss dungeon, opened by the quest clears that earn it (issue #1324 slice 6b), on no city and
+ * recorded as 100 to 150 floors deep: it is walked as its arenas, one per active Cataclysm (slice S3, 2026-12-04), and
+ * each arena places its Cataclysm's boss and is sealed until it dies. The tests above rewrite an ordinary dungeon into
+ * the Cataclysm kind; this one walks the dungeon the run itself opened.
  * Its rolled sub-type and modifiers are taken off, as the others' are, so no floor rule and no Horde wave decides what
  * stands at the exit.
  */
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmBossFloorEarnedDungeonTest,
-	"Cataclysm.BossFloor.TheEarnedBossDungeonsLastFloorHoldsTheCataclysmBossUntilItDies",
+	"Cataclysm.BossFloor.TheEarnedBossDungeonsArenasEachHoldTheirCataclysmBossUntilItDies",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
 bool FCataclysmBossFloorEarnedDungeonTest::RunTest(const FString& Parameters)
@@ -544,8 +577,15 @@ bool FCataclysmBossFloorEarnedDungeonTest::RunTest(const FString& Parameters)
 	FCataclysmDungeon& Earned = Scene.Run->Dungeons[Index];
 	TestEqual(TEXT("set-up: it is the earned one, standing on no city"), Earned.CityId, INDEX_NONE);
 	const int32 Floors = Earned.Floors;
-	if (!TestTrue(FString::Printf(TEXT("set-up: it is as deep as its roll, 100 or more (it is %d)"), Floors),
+	if (!TestTrue(FString::Printf(TEXT("set-up: it is recorded as deep as its roll, 100 or more (it is %d)"), Floors),
 				  Floors >= 100))
+	{
+		return false;
+	}
+	// ONE ARENA PER ACTIVE CATACLYSM, IN THE RUN'S ORDER, given when it opened (Design's slice S2).
+	const TArray<ECataclysmType> Arenas = Earned.Arenas;
+	if (!TestTrue(TEXT("set-up: it has an arena for every active Cataclysm, in their order"),
+				  Arenas.Num() > 0 && Arenas == Scene.Run->ActiveCataclysms))
 	{
 		return false;
 	}
@@ -557,49 +597,58 @@ bool FCataclysmBossFloorEarnedDungeonTest::RunTest(const FString& Parameters)
 	{
 		return false;
 	}
+	TestEqual(FString::Printf(TEXT("it is walked as its %d arenas and not its %d floors"), Arenas.Num(), Floors),
+			  Mode->EmpireDungeonFloors(), Arenas.Num());
 	const FName Seal(ACataclysmDungeonGameMode::CataclysmBossSealKey);
 
-	// ITS FIRST FLOOR: NOTHING OF THE BOSS'S.
-	TestFalse(TEXT("CONTROL: the earned boss dungeon's first floor is not the Cataclysm Boss's floor"),
-			  Mode->IsTheCataclysmBossFloor());
-	TestNull(TEXT("CONTROL: and no Cataclysm Boss is recorded there"), Mode->CataclysmBossNow());
-	TestFalse(TEXT("CONTROL: and the boss seals none of its stairs"), Mode->StairsSealedBy().Contains(Seal));
+	// EVERY ARENA: ITS CATACLYSM'S BOSS, SEALING THE STAIRS UNTIL IT DIES. A tier 1 run faces one Cataclysm, so its
+	// first arena is its last.
+	for (int32 Arena = 1; Arena <= Arenas.Num(); ++Arena)
+	{
+		const bool bLast = Arena == Arenas.Num();
+		if (!TestEqual(FString::Printf(TEXT("set-up: arena %d is the floor stood on"), Arena), Mode->FloorNumber, Arena))
+		{
+			return false;
+		}
+		TestTrue(FString::Printf(TEXT("arena %d is a Cataclysm Boss's floor"), Arena), Mode->IsTheCataclysmBossFloor());
+		TestEqual(FString::Printf(TEXT("arena %d is the last exactly when it is the last arena"), Arena),
+				  Mode->IsOnTheLastFloor(), bLast);
+		ACataclysmEnemyCharacter* Boss = BossFloorGatekeeper(Mode);
+		if (!TestNotNull(FString::Printf(TEXT("arena %d's exit holds a Gatekeeper"), Arena), Boss))
+		{
+			return false;
+		}
+		TestEqual(FString::Printf(TEXT("arena %d's boss at its rung"), Arena), Boss->RarityStep,
+				  bLast ? ACataclysmDungeonGameMode::CataclysmBossRung : ACataclysmEnemyCharacter::FirstBossRarityStep);
+		TestEqual(FString::Printf(TEXT("arena %d's boss belongs to its Cataclysm"), Arena),
+				  static_cast<int32>(Mode->CataclysmTheBossBelongsTo()), static_cast<int32>(Arenas[Arena - 1]));
+		TestTrue(FString::Printf(TEXT("and it is the Cataclysm Boss arena %d records"), Arena),
+				 Mode->CataclysmBossNow() == Boss);
+		if (!TestTrue(FString::Printf(TEXT("while it stands arena %d's stairs are sealed by it alone"), Arena),
+					  Mode->StairsSealedBy() == TArray<FName>({Seal})))
+		{
+			return false;
+		}
+		Mode->HandleStairsTaken();
+		if (!TestNotNull(TEXT("so taking them does not clear the boss dungeon"), Scene.Run->FindCataclysmDungeon())
+			|| !TestEqual(TEXT("nor go down"), Mode->FloorNumber, Arena))
+		{
+			return false;
+		}
 
-	// ITS LAST FLOOR: THE CATACLYSM BOSS, AND THE STAIRS SEALED BY IT.
-	if (!TestTrue(TEXT("set-up: its last floor was reached"), Mode->GoToFloor(Floors))
-		|| !TestTrue(TEXT("set-up: and is the last"), Mode->IsOnTheLastFloor()))
-	{
-		return false;
+		// IT DIES, AND THE WAY ON IS OPEN.
+		ReadyTheBossToDie(Boss);
+		UCataclysmSkillEffects::ApplyHit(Player.Character, Boss, 100000.0f);
+		if (!TestTrue(FString::Printf(TEXT("set-up: the player's blow killed arena %d's boss"), Arena),
+					  UCataclysmSkillEffects::IsDead(Boss)))
+		{
+			return false;
+		}
+		TestTrue(FString::Printf(TEXT("once it is dead nothing seals arena %d's stairs"), Arena),
+				 Mode->StairsSealedBy().IsEmpty());
+		Mode->HandleStairsTaken();
 	}
-	TestTrue(TEXT("the earned boss dungeon's last floor is the Cataclysm Boss's floor"), Mode->IsTheCataclysmBossFloor());
-	ACataclysmEnemyCharacter* Boss = BossFloorGatekeeper(Mode);
-	if (!TestNotNull(TEXT("its exit holds a Gatekeeper"), Boss))
-	{
-		return false;
-	}
-	TestEqual(TEXT("at the Cataclysm Boss rung, 5"), Boss->RarityStep, 5);
-	TestTrue(TEXT("and it is the Cataclysm Boss the floor records"), Mode->CataclysmBossNow() == Boss);
-	if (!TestTrue(TEXT("while it stands the earned boss dungeon's last stairs are sealed by it alone"),
-				  Mode->StairsSealedBy() == TArray<FName>({Seal})))
-	{
-		return false;
-	}
-	Mode->HandleStairsTaken();
-	if (!TestNotNull(TEXT("so taking them does not clear the boss dungeon"), Scene.Run->FindCataclysmDungeon()))
-	{
-		return false;
-	}
-
-	// IT DIES, AND THE WAY OUT IS OPEN.
-	ReadyTheBossToDie(Boss);
-	UCataclysmSkillEffects::ApplyHit(Player.Character, Boss, 100000.0f);
-	if (!TestTrue(TEXT("set-up: the player's blow killed the Cataclysm Boss"), UCataclysmSkillEffects::IsDead(Boss)))
-	{
-		return false;
-	}
-	TestTrue(TEXT("once it is dead nothing seals the earned boss dungeon's last stairs"), Mode->StairsSealedBy().IsEmpty());
-	Mode->HandleStairsTaken();
-	TestNull(TEXT("and taking them clears the boss dungeon"), Scene.Run->FindCataclysmDungeon());
+	TestNull(TEXT("and taking the last arena's stairs clears the boss dungeon"), Scene.Run->FindCataclysmDungeon());
 	return true;
 }
 

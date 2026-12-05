@@ -633,6 +633,17 @@ public:
 	int32 EmpireDungeonFloors() const;
 
 	/**
+	 * How many floors walking `Dungeon` takes: its arena count for a Cataclysm dungeon that has arenas
+	 * (`FCataclysmDungeon::Arenas`, one per active Cataclysm), and its `Floors` for every other dungeon. Slice S3 of
+	 * `docs/Proposal_Cataclysm_Boss_Room.md`, 2026-12-04. A Cataclysm dungeon with no arenas -- one built by hand in a
+	 * test -- is walked as its floors.
+	 *
+	 * NOT WHAT IT IS WORTH OR WHAT IT PAYS: its creatures are scored, and its clear is paid, as 125 floors
+	 * (`FCataclysmDungeon::ArenaScoredAsFloors`).
+	 */
+	static int32 FloorsWalkedIn(const struct FCataclysmDungeon& Dungeon);
+
+	/**
 	 * Whether the floor being walked is the last one.
 	 *
 	 * ALWAYS FALSE WITH NO DUNGEON BOUND, which is what keeps the stairs
@@ -2893,13 +2904,21 @@ public:
 	static constexpr const TCHAR* CataclysmBossSealKey = TEXT("Cataclysm_Boss");
 
 	/**
-	 * Whether the floor being walked is the last floor of a Cataclysm boss dungeon, whose boss is the Cataclysm Boss:
-	 * the dungeon bound from the empire is of `ECataclysmDungeonType::Cataclysm`, this is its last floor
-	 * (`IsOnTheLastFloor`, so never the sandbox's and never the dark floor), and the floor's brief puts a boss at its
-	 * exit. Issue #1324 slice 6d, since 2026-11-03. Every other floor, and every other kind's last floor, keeps the
-	 * Gatekeeper's drawn rung.
+	 * Whether the floor being walked is one of a Cataclysm boss dungeon's arenas, whose boss is a Cataclysm Boss: a
+	 * dungeon of `ECataclysmDungeonType::Cataclysm` is bound from the empire, the floor's brief makes it an arena
+	 * (`FCataclysmFloorBrief::bArena`) with a boss at its exit, and it is not the dark floor. Issue #1324 slice 6d, since
+	 * 2026-11-03; EVERY ARENA AND NOT ONLY THE LAST since slice S3 of `docs/Proposal_Cataclysm_Boss_Room.md`
+	 * (2026-12-04), so each arena's stairs are sealed while its boss stands. Its rung is `CataclysmBossRungHere`.
 	 */
 	bool IsTheCataclysmBossFloor() const;
+
+	/**
+	 * The rung this arena's boss stands at: `CataclysmBossRung` in the last arena and
+	 * `ACataclysmEnemyCharacter::FirstBossRarityStep`, the Boss rung, in every earlier one. Slice S3, the coordinating
+	 * session's answer of 2026-12-04 (Q4): "the last is at the Cataclysm Boss rung". Read by `PopulationRungFor` when
+	 * the boss is placed and by a load when it is found again (`RestoreCreatureRoles`).
+	 */
+	int32 CataclysmBossRungHere() const;
 
 	/**
 	 * The Cataclysm Boss on this floor while it stands, or null: the Gatekeeper the population placed at the exit of
@@ -2908,6 +2927,17 @@ public:
 	 * killer. A creature that rises from it afterwards (Dead Rising) is a new creature and is not it.
 	 */
 	class ACataclysmEnemyCharacter* CataclysmBossNow() const;
+
+	/**
+	 * WHICH CATACLYSM THE CATACLYSM BOSS ON THIS FLOOR BELONGS TO, AND SO WHICH BOSS IT IS. Issue #3037, slices S3 and
+	 * S4. THE ONE PLACE THAT DECIDES IT.
+	 *
+	 * The arena's own Cataclysm, `FCataclysmDungeon::Arenas` at this floor: the oldest active Cataclysm's in the first
+	 * arena and the newest's in the last (the coordinating session's answer of 2026-12-04, Q4). The Cataclysm that sent
+	 * the dungeon (`DungeonCataclysm`) when the bound dungeon has no arena for this floor, and `None` when nobody sent
+	 * it: a floor built with no empire behind it.
+	 */
+	ECataclysmType CataclysmTheBossBelongsTo() const;
 
 	/**
 	 * Whether the Cataclysm Boss seals the stairs: on its floor, while it stands. Ruling R5 of 2026-11-02 by the

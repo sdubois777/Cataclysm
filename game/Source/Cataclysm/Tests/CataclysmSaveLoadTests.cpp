@@ -1192,6 +1192,144 @@ bool FCataclysmSaveLoadDungeonTest::RunTest(const FString&)
 namespace CataclysmSaveLoadTest
 {
 	/**
+	 * Makes the dungeon being walked a Cataclysm boss dungeon with these arenas, on the saving world just before the
+	 * save is written, so the run record holds it as one. The walk to the floor was a Basic dungeon's, which has
+	 * creatures to save. Slice S3.
+	 */
+	TFunction<bool(FDungeonScene&)> MakeItABossDungeon(const TArray<ECataclysmType>& Arenas)
+	{
+		return [Arenas](FDungeonScene& Scene)
+		{
+			UCataclysmEmpireRun* Run = UCataclysmGameInstance::EmpireRunFor(Scene.Base.World);
+			if (Run == nullptr)
+			{
+				return false;
+			}
+			for (FCataclysmDungeon& Dungeon : Run->Dungeons)
+			{
+				if (Dungeon.DungeonId == Scene.Mode->EmpireDungeonId)
+				{
+					Dungeon.Type = ECataclysmDungeonType::Cataclysm;
+					Dungeon.Arenas = Arenas;
+					return true;
+				}
+			}
+			return false;
+		};
+	}
+}
+
+/**
+ * A character saved on a floor of a Cataclysm boss dungeon deeper than its arenas comes back at the first arena, with
+ * none of the saved floor's creatures and the arena's boss standing: a walk saved while the boss dungeon was still
+ * walked as its floors. Slice S3 of `docs/Proposal_Cataclysm_Boss_Room.md`, 2026-12-04; the coordinating session's
+ * answer Q3: "arena 1, with the saved floor's contents dropped". Prints "ARENA LOAD".
+ *
+ * ONE ARENA AND A SAVE ON FLOOR 2. THE CONTROL: the same save with two arenas, which floor 2 is within, comes back on
+ * floor 2 and does not start again.
+ */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmSaveLoadDeeperThanTheArenasTest,
+	"Cataclysm.SaveLoad.ACharacterSavedDeeperThanABossDungeonsArenasComesBackAtTheFirstArena",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmSaveLoadDeeperThanTheArenasTest::RunTest(const FString&)
+{
+	using namespace CataclysmSaveLoadTest;
+
+	// CONTROL: TWO ARENAS, AND FLOOR 2 IS WITHIN THEM.
+	bool bControlStartedAgain = true;
+	int32 ControlFloor = -1;
+	ECataclysmLoadOutcome ControlOutcome = ECataclysmLoadOutcome::Refused;
+	{
+		FSavedInADungeon Saved;
+		ON_SCOPE_EXIT { Saved.Forget(); };
+		if (!SaveInADungeon(*this, /*bDies=*/false, /*bWithTheGuide=*/false, /*Floor=*/2, Saved, ECataclysmType::None,
+							MakeItABossDungeon({ECataclysmType::Death, ECataclysmType::Demonic})))
+		{
+			return false;
+		}
+		FDungeonScene Scene = MakeDungeonScene();
+		if (!TestTrue(TEXT("set-up: the control's loading dungeon world was built"), Scene.IsUsable()))
+		{
+			if (Scene.Base.World)
+			{
+				Scene.Base.World->DestroyWorld(false);
+			}
+			return false;
+		}
+		ON_SCOPE_EXIT { Scene.Base.World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+		const FCataclysmLoadReport Report = FCataclysmSaveLoad::CharacterAndRun(*Scene.Base.World, *Scene.Base.Character,
+																				 Saved.CharacterId);
+		bControlStartedAgain = Report.bStartedAtTheFirstArena;
+		ControlFloor = Scene.Mode->FloorNumber;
+		ControlOutcome = Report.Outcome;
+	}
+
+	// ONE ARENA, AND FLOOR 2 IS DEEPER.
+	FSavedInADungeon Saved;
+	ON_SCOPE_EXIT { Saved.Forget(); };
+	if (!SaveInADungeon(*this, /*bDies=*/false, /*bWithTheGuide=*/false, /*Floor=*/2, Saved, ECataclysmType::None,
+						MakeItABossDungeon({ECataclysmType::Demonic})))
+	{
+		return false;
+	}
+	FDungeonScene Scene = MakeDungeonScene();
+	if (!TestTrue(TEXT("set-up: the loading dungeon world was built"), Scene.IsUsable()))
+	{
+		if (Scene.Base.World)
+		{
+			Scene.Base.World->DestroyWorld(false);
+		}
+		return false;
+	}
+	ON_SCOPE_EXIT { Scene.Base.World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+
+	const FCataclysmLoadReport Report = FCataclysmSaveLoad::CharacterAndRun(*Scene.Base.World, *Scene.Base.Character,
+																			 Saved.CharacterId);
+	const ACataclysmEnemyCharacter* Boss = Scene.Mode->CataclysmBossNow();
+	int32 Standing = 0;
+	for (const TObjectPtr<ACataclysmEnemyCharacter>& Enemy : Scene.Mode->FloorEnemies)
+	{
+		Standing += IsValid(Enemy) && !UCataclysmSkillEffects::IsDead(Enemy) ? 1 : 0;
+	}
+
+	AddInfo(FString::Printf(TEXT("ARENA LOAD: control (2 arenas, saved on floor 2) %s, floor %d, started again %s; "
+								 "1 arena, saved on floor 2 with %d creatures: %s (%s), dungeon %d floor %d, started "
+								 "again %s, arena %s, boss %s (%d), %d standing, %d restored, put where saved %s"),
+							FCataclysmSaveLoad::Describe(ControlOutcome), ControlFloor,
+							bControlStartedAgain ? TEXT("YES") : TEXT("no"), Saved.CreaturesSaved,
+							FCataclysmSaveLoad::Describe(Report.Outcome), *Report.Why, Scene.Mode->EmpireDungeonId,
+							Scene.Mode->FloorNumber, Report.bStartedAtTheFirstArena ? TEXT("yes") : TEXT("NO"),
+							Scene.Mode->FloorBrief.bArena ? TEXT("yes") : TEXT("NO"),
+							Boss ? TEXT("standing") : TEXT("NONE"),
+							static_cast<int32>(Scene.Mode->CataclysmTheBossBelongsTo()), Standing,
+							Report.CreaturesRestored, Report.bPutWhereSaved ? TEXT("YES") : TEXT("no")));
+
+	TestEqual(TEXT("CONTROL: the save within the arenas loaded"), static_cast<int32>(ControlOutcome),
+			  static_cast<int32>(ECataclysmLoadOutcome::Loaded));
+	TestFalse(TEXT("CONTROL: and did not start again at the first arena"), bControlStartedAgain);
+	TestEqual(TEXT("CONTROL: it came back on the floor it was saved on"), ControlFloor, 2);
+
+	TestTrue(TEXT("set-up: the saved floor had creatures"), Saved.CreaturesSaved > 0);
+	TestEqual(TEXT("the load put the character and its run back"), static_cast<int32>(Report.Outcome),
+			  static_cast<int32>(ECataclysmLoadOutcome::Loaded));
+	TestTrue(TEXT("it resumed the walk"), Report.bResumedAWalk);
+	TestEqual(TEXT("in the dungeon it was saved in"), Scene.Mode->EmpireDungeonId, Saved.DungeonId);
+	TestTrue(TEXT("**the load says it started again at the first arena**"), Report.bStartedAtTheFirstArena);
+	TestEqual(TEXT("**on floor 1**"), Scene.Mode->FloorNumber, 1);
+	TestTrue(TEXT("which is an arena"), Scene.Mode->FloorBrief.bArena);
+	TestNotNull(TEXT("**the arena's boss stands**"), Boss);
+	TestEqual(TEXT("and it is the arena's Cataclysm's"), static_cast<int32>(Scene.Mode->CataclysmTheBossBelongsTo()),
+			  static_cast<int32>(ECataclysmType::Demonic));
+	TestEqual(TEXT("**and nothing else stands: the saved floor's creatures were dropped**"), Standing, 1);
+	TestEqual(TEXT("no creature was restored"), Report.CreaturesRestored, 0);
+	TestFalse(TEXT("the character was not put where it stood on the saved floor"), Report.bPutWhereSaved);
+	return true;
+}
+
+namespace CataclysmSaveLoadTest
+{
+	/**
 	 * Puts the game's own controller on the scene's character, in place of the plain one `MakeScene` gives it, and the
 	 * engine's own game mode into the world, which the engine's pause asks (`CataclysmPauseTests.cpp` says why a test
 	 * world needs one). The dungeon game mode stays a spawned actor, as `MakeDungeonScene` leaves it. Issue #2970.
