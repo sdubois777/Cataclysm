@@ -24,7 +24,10 @@
 #include "Character/CataclysmSoulAnchorCharacter.h"
 #include "Components/BoxComponent.h"
 #include "Components/CapsuleComponent.h"
+#include "Dungeon/CataclysmArenaBossStrength.h"
 #include "Dungeon/CataclysmDungeonGameMode.h"
+#include "Empire/CataclysmEmpireRun.h"
+#include "Empire/CataclysmSurge.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
 #include "Interface/CataclysmCreaturePanel.h"
@@ -1944,6 +1947,118 @@ bool FCataclysmPsykerLoadedPastPhaseOneRaisesNoAnchors::RunTest(const FString&)
 	TestEqual(TEXT("**a fight loaded at 50% raises no anchors**"), AnchorsForAFightLoadedAt(0.50f), 0);
 	TestEqual(TEXT("**its control: a fight loaded at 90% raises three**"), AnchorsForAFightLoadedAt(0.90f),
 		Psyker_t::SoulAnchorCount);
+	return true;
+}
+
+// --------------------------------------------------------------------------
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(
+	FCataclysmPsykerBodiesCarryItsContributions,
+	"Cataclysm.Psyker.AContributedPsykersBodiesCarryItsContributions",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmPsykerBodiesCarryItsContributions::RunTest(const FString&)
+{
+	using namespace CataclysmPsykerTest;
+	using Combat = UCataclysmCombatAttributeSet;
+	using ESub = ECataclysmDungeonSubType;
+
+	// THE COORDINATING SESSION'S JUDGEMENT OF 2026-12-04: a Mirror Split body carries every contribution of the Psyker
+	// it splits from (slice S4, `FCataclysmArenaBossStrength`). Until then the bodies copied the health, damage, armour
+	// and modifiers the contributions raise, because those are the Psyker's Starting figures and its rows, and lost the
+	// Timed contributions' attack speed, which `SecondsBetweenAttacks` applies after the interval a body copies.
+	//
+	// THE PSYKER IS GIVEN ITS CONTRIBUTIONS AS `ACataclysmDungeonGameMode::GiveTheArenaBossItsContributions` GIVES A
+	// PLACED ONE, field for field and setter for setter, from `FCataclysmArenaBossStrength::For` on what one arena
+	// holds; without a game mode, a run and a built floor, so the bodies land in an empty world as the other split
+	// tests' do. `Cataclysm.ArenaContributions.` checks that the game mode gives these.
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!World)
+	{
+		AddError(TEXT("could not make a world"));
+		return false;
+	}
+	ON_SCOPE_EXIT { TearDown(World); };
+
+	ACataclysmEnemyCharacter* Attacker = SpawnOn(World, ECataclysmTeam::Players, FVector(-3000.0f, 0.0f, 0.0f), 1000.0f);
+	Psyker_t* Boss = SpawnOn<Psyker_t>(World, ECataclysmTeam::Monsters, FVector::ZeroVector, 100000.0f);
+	if (!Attacker || !Boss)
+	{
+		AddError(TEXT("could not spawn the attacker and the Psyker"));
+		return false;
+	}
+	// A DAMAGE AND AN ARMOUR AS A FLOOR'S SPAWNER SETS THEM, which a creature spawned bare does not hold: the
+	// contributions multiply these.
+	Boss->SetAttackDamage(500.0f);
+	Boss->SetArmour(1000.0f);
+	const float PlainInterval = Boss->SecondsBetweenAttacks();
+	const float PlainDamage = Boss->GetStartingAttackDamage();
+	const float PlainArmour = Boss->GetStartingArmour();
+
+	// TEN TIMED, TEN ELITE, TEN SACRIFICIAL, FIVE SIEGE AND EIGHT VOLATILE, all in Demonic's one arena.
+	TArray<FCataclysmContribution> Given;
+	const TPair<ESub, int32> Counts[] = {
+		{ESub::Timed, 10}, {ESub::Elite, 10}, {ESub::Sacrificial, 10}, {ESub::Siege, 5}, {ESub::Volatile, 8}};
+	for (const TPair<ESub, int32>& Count : Counts)
+	{
+		for (int32 Index = 0; Index < Count.Value; ++Index)
+		{
+			FCataclysmContribution One;
+			One.Sender = ECataclysmType::Demonic;
+			One.SubType = Count.Key;
+			Given.Add(One);
+		}
+	}
+	const FCataclysmArenaContributions Held = UCataclysmEmpireRun::ContributionsToTheArenaOf(
+		ECataclysmType::Demonic, TArray<ECataclysmType>{ECataclysmType::Demonic}, Given);
+	const FCataclysmArenaBossStrength Strength = FCataclysmArenaBossStrength::For(Held, /*bTheBossCalls=*/false);
+
+	Boss->ContributedAttackSpeedMultiplier = Strength.AttackSpeedMultiplier;
+	Boss->ContributedCreaturesPerCall = Strength.ExtraCreaturesPerCall;
+	Boss->ContributedModifiers = Strength.ExtraModifiers;
+	Boss->SetHealth(Boss->GetStartingMaxHealth() * Strength.HealthMultiplier);
+	Boss->SetAttackDamage(Boss->GetStartingAttackDamage() * Strength.DamageMultiplier);
+	if (Boss->GetStartingArmour() > 0.0f)
+	{
+		Boss->SetArmour(Boss->GetStartingArmour() * Strength.ArmourMultiplier);
+	}
+	Boss->DrawModifiersForRarity(/*FromTheFloor=*/7);
+
+	// SET-UP: every figure the contributions reach moved on the Psyker.
+	if (!TestTrue(TEXT("set-up: the Timed contributions shortened its interval"),
+			Boss->SecondsBetweenAttacks() < PlainInterval * 0.9f)
+		|| !TestTrue(TEXT("set-up: the Sacrificial ones raised its damage"),
+			Boss->GetStartingAttackDamage() > PlainDamage * 1.1f)
+		|| !TestTrue(TEXT("set-up: the Siege ones raised its armour"), Boss->GetStartingArmour() > PlainArmour * 1.1f)
+		|| !TestEqual(TEXT("set-up: eight Volatile are two more modifiers"), Boss->ContributedModifiers, 2))
+	{
+		return false;
+	}
+	const float Damage = AttributeOf(Boss, Combat::GetAttackDamageAttribute());
+	const float Armour = AttributeOf(Boss, Combat::GetArmorAttribute());
+
+	BringToTheSplit(Attacker, Boss, Psyker_t::MirrorSplitHealthFraction);
+	const TArray<Body_t*> Bodies = BodiesOf(Boss);
+	if (!TestEqual(TEXT("set-up: it split into three"), Bodies.Num(), 3))
+	{
+		return false;
+	}
+	for (const Body_t* Body : Bodies)
+	{
+		TestEqual(TEXT("**a body attacks as often as the contributed Psyker**"), Body->SecondsBetweenAttacks(),
+			Boss->SecondsBetweenAttacks(), 0.0001f);
+		TestEqual(TEXT("**it holds the Timed contributions' multiplier**"), Body->ContributedAttackSpeedMultiplier,
+			Boss->ContributedAttackSpeedMultiplier);
+		TestEqual(TEXT("**its attack damage is the contributed Psyker's**"),
+			AttributeOf(Body, Combat::GetAttackDamageAttribute()), Damage, 0.01f);
+		TestEqual(TEXT("**and its armour**"), AttributeOf(Body, Combat::GetArmorAttribute()), Armour, 0.01f);
+		TestTrue(TEXT("**and the modifiers the Volatile ones drew**"), Body->ModifierRows == Boss->ModifierRows);
+		TestEqual(TEXT("**and their count**"), Body->ContributedModifiers, Boss->ContributedModifiers);
+		TestEqual(TEXT("and the creatures per call, none for a Psyker"), Body->ContributedCreaturesPerCall,
+			Boss->ContributedCreaturesPerCall);
+	}
+	TestEqual(TEXT("**the three hold the contributed Psyker's health between them**"), SumOfTheBodies(Boss),
+		MaxHealthOf(Boss) * Psyker_t::MirrorSplitHealthFraction, 1.0f);
 	return true;
 }
 

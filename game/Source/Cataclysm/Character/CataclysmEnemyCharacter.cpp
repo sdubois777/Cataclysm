@@ -2694,6 +2694,13 @@ void ACataclysmEnemyCharacter::TakeTheStatsOf(const ACataclysmEnemyCharacter& Fr
 	DamageMultipliersBySource = From.DamageMultipliersBySource;
 	RuleDamageParts = From.RuleDamageParts;
 
+	// AND WHAT THE ORDINARY DUNGEONS DEFEATED GAVE IT, issue #3037 slice S4: a body carries every contribution of the
+	// Psyker it splits from (the coordinating session's judgement, 2026-12-04). The attack speed is applied by
+	// `SecondsBetweenAttacks` after the interval copied below, so it is copied here and applied once, on the body.
+	ContributedAttackSpeedMultiplier = From.ContributedAttackSpeedMultiplier;
+	ContributedCreaturesPerCall = From.ContributedCreaturesPerCall;
+	ContributedModifiers = From.ContributedModifiers;
+
 	// ITS INTERVAL AS IT STANDS, which its own class may work out rather than hold (the Gatekeeper's does). Taken before
 	// the buffs `SecondsBetweenAttacks` divides by, which belong to where each creature stands and are worked out for
 	// each on its own.

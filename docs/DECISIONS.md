@@ -75,9 +75,23 @@ after playing the fight.**
 
 **The finale's clips are provisional** with every other clip, until the owner has seen them play.
 
+### A Mirror Split body carries every contribution of the Psyker it splits from
+
+**The coordinating session's judgement of 2026-12-04; the project owner may change it.** The ordinary dungeons
+defeated strengthen each arena's boss (the entry below on what they give it). A body already carried the health,
+damage, armour and modifiers they raise, because those are the Psyker's Starting figures and its modifier rows, which
+`TakeTheStatsOf` copies. It did not carry the three figures that entry adds as fields: the Timed contributions'
+attack speed, the Horde contributions' creatures per call and the Volatile contributions' count of modifiers. The
+attack speed is applied by `SecondsBetweenAttacks` after the interval a body copies, so before this change a
+contributed Psyker attacked faster than its bodies. `TakeTheStatsOf` now copies all three, and
+`tools/tests/test_a_split_body_copies_what_the_psyker_carries.py` named exactly those three before it did.
+The creatures per call are none for the Psyker, which calls nothing, and the drawn modifiers were already copied as
+rows; both are copied so a body is the Psyker's figures whole.
+
 ### What guards it
 
-Eleven automation tests in `CataclysmPsykerTests.cpp`, the finale's rows of `tools/tests/test_psyker_matches_the_design.py`,
+Twelve automation tests in `CataclysmPsykerTests.cpp`, one of them a Psyker given contributions whose bodies are checked
+for each, the finale's rows of `tools/tests/test_psyker_matches_the_design.py`,
 which pin each figure the proposal and the design document state to the C++, and
 `tools/tests/test_a_split_body_copies_what_the_psyker_carries.py`, which fails for a contribution field the enemy class
 declares and `TakeTheStatsOf` does not copy. Two earlier tests changed: the Psyker has six abilities, not five, and the
