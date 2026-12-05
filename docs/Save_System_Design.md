@@ -116,6 +116,12 @@ this record is never deleted as a consequence of play.
   replays every surge the run has already generated
 - Cataclysm quest progress, for example rifts sealed of the ten Hell on Earth
   requires
+- **The Cataclysm boss dungeon's arenas and contributions**, since 2026-12-04
+  (issue #3037, slice S2): the arenas on the boss dungeon, one per active
+  Cataclysm in order, and every ordinary dungeon defeated with its sender and
+  sub-type. No version was raised: a file without them is converted on load,
+  each ordinary dungeon it counted becoming a contribution with no sender, and
+  the boss given one arena per active Cataclysm
 - The identifiers of the character records taking part, one in solo play and up
   to four in co-operative play
 - **The floor being fought on, as it stands**: where each character is, the
@@ -320,13 +326,32 @@ chose to reset instead while nothing has shipped. Its history is in git and in `
 
 ### What a version bump means in practice
 
-**A field added to a record takes a version**, even one with a sensible default, as
-it has since 2026-11-01: `Cataclysm.SaveRecords.EveryFixtureHoldsEveryFieldItsRecordWrites`
-requires each committed example file to hold every field its record writes. So a
-new field means raising the record's `SchemaVersion` and replacing its example file
-with one at the new version. **It also means every save of that record written
-before is refused from then on**; that is the owner's choice, and a change worth
-refusing every old character for is worth saying so in the change.
+**A field added to a record does not raise its version when an older file without
+it is still read correctly.** Two kinds of field are read correctly from an older
+file: one whose default is right when the key is missing, because the reader is not
+strict and a missing field keeps its default, and one that a conversion on load
+derives from what the older file holds. **The version is raised only when an older
+file cannot be read correctly by a default or by a conversion.**
+
+This rule is the coordinating session's ruling of 2026-12-04, made from the owner's
+sentence about the boss-room change, verbatim: "Hopefully you can preserve my save
+with that change" (issue #3037; `docs/DECISIONS.md` has the entry). From 2026-11-01
+until then, every field added raised the version, including one with a sensible
+default.
+
+**Every field added without a raise needs two things.**
+
+- Its record's example file in `game/Tests/SaveFixtures/` gains the field, because
+  `Cataclysm.SaveRecords.EveryFixtureHoldsEveryFieldItsRecordWrites` requires each
+  committed example file to hold every field its record writes.
+- A test shows that a file without the field still loads correctly.
+  `Cataclysm.SaveRecords.AFileWithoutThePartOfADayStillLoads` is the precedent.
+
+**A raise refuses every save of that record written before.** There is no upgrade
+step (the owner's "Remove; old saves reset" of 2026-11-27, at the top of this
+section), so raising a
+version is the owner's choice. A change worth refusing every old character for
+should say so in the change.
 
 ### Testing it
 

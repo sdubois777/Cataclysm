@@ -220,9 +220,10 @@ split between arenas. Those are labelled as judgements below.
    code's `RefreshPhase` (`CataclysmEnemyCharacter.h`) only writes a log line.
    It is built in slice S4 below, because the Psyker's phase changes need the
    same code.
-6. **Time.** The whole Cataclysm dungeon costs **one day per arena**
-   (proposal), not one per floor. Upgrades that shorten walks do not apply,
-   since there is nothing to walk.
+6. **Time.** The walk is whatever `_walk_days` gives for the arena count, and
+   no rule is built around it. The owner ruled on 2026-12-04, verbatim:
+   "the day count for a cataclysm dungeon doesn't matter. Either you beat it and move to the next tier, or you lose and have to restart that tier". UNTIL 2026-12-04 THIS SAID one day per
+   arena, and that upgrades that shorten walks do not apply.
 7. **The reward stays.** The last boss still drops one piece of the next tier's
    best (the paragraph beginning "THE CATACLYSM BOSS ALWAYS DROPS ONE PIECE OF
    THE NEXT TIER'S BEST"). Removing 100 to 150 floors removes the loot those
@@ -324,7 +325,9 @@ requirements below the same day.
    auras-on-load work adds them: a field missing from a file keeps its default.
 2. **An old-shape Cataclysm dungeon record becomes the new shape when it loads.** A record written by today's game
    (a floor count and a walk, no arenas) is turned into what the ruled design says exists: one arena per active
-   Cataclysm, the newest last, at one day per arena. It is converted once, on load, and saved in the new shape after.
+   Cataclysm, the newest last; the walk is whatever `_walk_days` gives for the arena count (the owner, 2026-12-04,
+   verbatim: "the day count for a cataclysm dungeon doesn't matter. Either you beat it and move to the next tier, or you lose and have to restart that tier"). It is converted once, on load, and saved in the new
+   shape after.
    **How its contributions are counted is a proposal:** the floors the record gained from ordinary dungeons defeated
    (its depth above the roll) are not recorded by sender or sub-type today, so they cannot be given back to the boss
    that earned them. Proposed: the run's own count of ordinary dungeons defeated, if the save holds one, spread evenly
@@ -344,7 +347,9 @@ simulation's death chance and walk; everything else is the shipped engine. Each
 arena's death chance is `min(0.95, 0.01 x M x (D - 1))`, where `D` is today's
 Overwhelm damage multiplier against the last-floor boss of a 125-floor Cataclysm
 dungeon times 1.02 per contribution (the contributions spread evenly over the
-arenas), and `M` is the arena's risk constant. The walk is one day per arena.
+arenas), and `M` is the arena's risk constant. **In this measurement the walk
+was one day per arena.** The shipped walk is whatever `_walk_days` gives for
+the arena count, because the owner ruled on 2026-12-04, verbatim: "the day count for a cataclysm dungeon doesn't matter. Either you beat it and move to the next tier, or you lose and have to restart that tier".
 **The model cannot tell health from damage from armour; it sees only the size of
 each contribution.** Its figures are for the size of the fight, not for the
 sub-type table.
@@ -371,7 +376,7 @@ Explorer, 500 campaigns, tier 4 from 17.6% won to 35.4% at M = 30, tier 8 from
 | Earlier arenas' risk | **25 at tier 2** (one earlier arena), **15 at tiers 3 to 8** |
 | Danger per contribution | +2% |
 | Last Stand contribution limit | 10, 20, 25, 28, 44, 60, 75 at tiers 2 to 8; none at tier 1 |
-| Walk | 1 day per arena |
+| Walk | 1 day per arena in this measurement; shipped, whatever `_walk_days` gives for the arena count (the owner, 2026-12-04, verbatim: "the day count for a cataclysm dungeon doesn't matter. Either you beat it and move to the next tier, or you lose and have to restart that tier") |
 
 **Measured 2026-12-04 on `ad2175131`**, the 2026-10-30 ladder's world
 (`analyse_surge_cadence.py`'s settings at the shipped cadence: 12 opening
@@ -564,9 +569,10 @@ Each slice is one pull request and registers its tests before its window.
 | Slice | What it builds | Tests |
 |---|---|---|
 | S0, design | `docs/Cataclysm_GDD_v2.md`: sections "Last Stand", "The Final Fight Is Never Safe", "Dungeon Basics", the Cataclysm row of the Dungeon Types table, "How many Cataclysms must be finished", and the Cataclysm Boss drop paragraph. The owner's choice of the Psyker as Demonic's boss. A `docs/DECISIONS.md` entry | The `tools/tests` checks that pin those numbers, updated |
-| S1, simulation (lands with S2, below) | `room_death` and the constants move into `combat.py` and `TuningConfig`; `_deepen_cataclysm` counts contributions by sender and sub-type; `_open_last_stand` produces contributions under the limit table; the walk is one day per arena | The simulation tests listed under "The simulation" below, rewritten; new tests that a contribution lands on its sender's boss and that the limit caps the Last Stand |
-| S1 and S2 together, simulation and empire (C++), ruled 2026-12-04 | S1's simulation work, with `MakeCataclysmDungeon` given no floor roll, one arena per active Cataclysm, the newest last, one day per arena; a per-arena record replaces floor growth; `DeepenCataclysmDungeon` records a contribution. **No save version raised; an old-shape record is converted on load** (section "The owner's save"). One pull request, because `test_surge_port.py` `TestTheEarnedBossDungeon` pins the simulation and the C++ to each other | `Cataclysm.EarnedBoss.` and `Cataclysm.EarnedBossSave.` rewritten; `test_surge_port.py` `TestTheEarnedBossDungeon`; an old-shape record loads as the new shape; a new-shape record round-trips unchanged. The window ends with the coordinating session loading a copy of the owner's save |
-| S3, the arena (C++) | A floor kind that is one sealed room; the boss's rung by order; health and potion charges carried between arenas | `Cataclysm.BossFloor.` rewritten; the door seals at the first arena; the order follows age; each arena's rung |
+| S1, simulation (lands with S2, below) | `room_death` and the constants move into `combat.py` and `TuningConfig`; `_deepen_cataclysm` counts contributions by sender and sub-type; `_open_last_stand` produces contributions under the limit table; the walk is whatever `_walk_days` gives for the arena count (the owner, 2026-12-04, verbatim: "the day count for a cataclysm dungeon doesn't matter. Either you beat it and move to the next tier, or you lose and have to restart that tier") | The simulation tests listed under "The simulation" below, rewritten; new tests that a contribution lands on its sender's boss and that the limit caps the Last Stand |
+| S1 and S2 together, simulation and empire (C++), ruled 2026-12-04 | S1's simulation work, with one arena per active Cataclysm, the newest last; a per-arena record; `DeepenCataclysmDungeon` records a contribution. **The floor count is kept until S3**, ruled 2026-12-04: the dungeon's floors, and in the game its walk, keep today's rule, the rolled depth plus one per contribution, because a one-floor dungeon does not yet place its boss at the exit. The simulation's walk is worked out from the arena count from S1, so for this one slice the simulation's walk and the game's differ, and `TestTheEarnedBossDungeon` says so; the owner, 2026-12-04, verbatim: "the day count for a cataclysm dungeon doesn't matter. Either you beat it and move to the next tier, or you lose and have to restart that tier", so neither walk is a rule. **No save version raised; an old-shape record is converted on load** (section "The owner's save"). One pull request, because `test_surge_port.py` `TestTheEarnedBossDungeon` pins the simulation and the C++ to each other | `Cataclysm.EarnedBoss.` and `Cataclysm.EarnedBossSave.` rewritten; `test_surge_port.py` `TestTheEarnedBossDungeon`; an old-shape record loads as the new shape; a new-shape record round-trips unchanged. The window ends with the coordinating session loading a copy of the owner's save |
+| S3, the arena (C++) | A floor kind that is one sealed room; the boss's rung by order; health and potion charges carried between arenas; `MakeCataclysmDungeon` given no floor roll, its walk worked out from the arena count (the day count does not matter, ruled by the owner 2026-12-04). **Not done, ruled by the coordinating session on 2026-12-04:** the empire's floors, walk days and deepening, the tree's floor counters and the model are left as they are, because the game walks one floor per arena and nothing in play reads the grown depth; the map shows the arena count. **Required before S3 ships, ruled 2026-12-04:** (a) a Cataclysm dungeon of one arena places its boss, so the boss-at-the-exit rule must hold at one floor (today a dungeon of one floor has no boss at the exit); (b) each arena's boss is scored as the last floor of a 125-floor Cataclysm dungeon (`arena_reference_floors`), as the constants were measured, because scored at 1 to 8 floors the bosses are 8% to 18% weaker than measured; (c) the empire tree's "gold per floor at clear" nodes at the boss clear: decide what they pay, after first checking whether gold paid on the clear that ends the run matters; (d) Blood Debt, Those in the Dark and the Rift altars on a Cataclysm dungeon: check whether it can roll each, and what each does at 1 to 8 floors; (e) a save made mid-walk inside the boss dungeon at a floor above the new count; (f) the Pillar case of the ring walk in test_the_starting_character_survives_a_pack.py is removed rather than restored, with the `pytest.skip` S1 put on it: every Pillar clear is a Cataclysm-type dungeon, whose arenas hold no pack, so there is nothing to walk; the fixture's count of more than 20 Pillar clears stays (the coordinating session, 2026-12-04) | `Cataclysm.BossFloor.` rewritten; the door seals at the first arena; the order follows age; each arena's rung |
+| S3b, the round room (C++, issue #3037) | Every arena is one round room, the same on every seed: a floor and a wall built as round meshes, the wall's inner face 22 m from the centre; the walkable cells within 20 m of the centre cell; the boss and the stairs on the centre; the player at the west edge; four round pillars, 4 m across, 8 m out on the axes, their cells solid and listed for the Psyker's slice P4; the round sections drawn with the ground and wall blocks' materials; the floor map still draws the room from its cells. A Horde dungeon keeps the Arena layout. See `docs/DECISIONS.md`, 2026-12-04, "A Cataclysm dungeon's arenas are one round room" | `Cataclysm.Dungeon.TheCataclysmBossRoom`, `Cataclysm.Dungeon.ThePsykersRingsInTheCataclysmBossRoomStandOnWalkableCells`, `Cataclysm.DungeonFloor.ABossRoom`; the S3 tests now expect the boss room |
 | S4, the boss | Contributions on the boss (Elite health, Sacrificial damage, Timed speed, Siege armour, Horde calls, Volatile modifiers, Cow Level item quantity); an ability level every 5 contributions, up to 4; **the phase transition the design describes, a channel of about 2 seconds at 90% reduced damage taken, which `RefreshPhase` does not do today**; the Psyker's fight, once the owner has answered `docs/Proposal_Psyker_Boss_Fight.md`. May split | One per sub-type, built inside the test; the transition reduces damage taken for its length and ends; tests that need the Psyker's mesh report the art half skipped with `CataclysmTestSkip::ReportSkippedHalf` |
 | S5, a lost run (#3034) | A death in an arena ends the run as failed and the next run begins at the same tier | `Cataclysm.Travel.ADeathInTheCataclysmsOwnDungeonStandsThePlayerBackUpInside` replaced; the next run keeps the tier |
 | S6, the hoard | The counts above, the guaranteed-upgrade rule, the materials, +2% quantity per contribution | Count and rarity by tier; an upgrade beats the worn piece; Cow Level adds quantity |
@@ -591,10 +597,10 @@ the game (#43), so its contributions exist only in the simulation until then.
 
 ### The game (C++)
 
-- `CataclysmSurge.cpp` `MakeCataclysmDungeon`: no floor roll; arenas from the
-  active Cataclysm count; walk of one day per arena. `FCataclysmDungeon` gains a
+- `CataclysmSurge.cpp` `MakeCataclysmDungeon`: arenas from the active Cataclysm
+  count; from S3, no floor roll and a walk worked out from the arena count (see the slice table). `FCataclysmDungeon` gains a
   per-arena record (sender, contributions by sub-type) in place of `Floors`
-  growth; the save records follow (`CataclysmSaveRecords.h` lines 2384-2390 and
+  growth; the save records follow (`TArray<FCataclysmDungeon> Dungeons` in the run record and
   the gather and apply files), with no save version raised and an old-shape
   record converted on load (section "The owner's save").
 - `CataclysmEmpireRun.cpp` `DeepenCataclysmDungeon` becomes "record a
@@ -621,7 +627,8 @@ the game (#43), so its contributions exist only in the simulation until then.
   above moved into `TuningConfig`.
 - `engine.py`: `_deepen_cataclysm` counts contributions by sender and sub-type
   rather than floors; `_open_last_stand` produces contributions with the limit
-  table above; the walk is one day per arena.
+  table above; the walk is whatever `_walk_days` gives for the arena count.
+  The owner ruled on 2026-12-04, verbatim: "the day count for a cataclysm dungeon doesn't matter. Either you beat it and move to the next tier, or you lose and have to restart that tier".
 - `config.py`: `cataclysm_floors_per_dungeon_cleared` and the Last Stand floor
   constants replaced by contribution constants.
 - Tests that pin floors and would be rewritten:

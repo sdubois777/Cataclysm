@@ -31,13 +31,25 @@
 
 namespace CataclysmPopulationTest
 {
-	/** Every layout a floor can be carved by, for a sweep that cannot miss one. */
+	/**
+	 * Every layout a floor can be carved by but the Cataclysm boss room, for a sweep that cannot miss one.
+	 *
+	 * THE BOSS ROOM IS LEFT OUT, issue #3037. A boss room is never populated with groups: an arena holds its boss and
+	 * nothing else, which `Cataclysm.BossFloor.AnArenaHoldsItsBossAndNothingElse` pins. Populated here as an ordinary
+	 * floor, its 77 cells round the boss, the stairs and four pillars cannot hold an ordinary floor's density or
+	 * variety, so sweeping it measures a case play never makes. Only that one value is left out: the loop still runs
+	 * to Count, so a layout added later is swept.
+	 */
 	TArray<ECataclysmFloorLayout> EveryLayout()
 	{
 		TArray<ECataclysmFloorLayout> Out;
 		for (uint8 Index = 0; Index < static_cast<uint8>(ECataclysmFloorLayout::Count); ++Index)
 		{
-			Out.Add(static_cast<ECataclysmFloorLayout>(Index));
+			const ECataclysmFloorLayout Layout = static_cast<ECataclysmFloorLayout>(Index);
+			if (Layout != ECataclysmFloorLayout::CataclysmBossRoom)
+			{
+				Out.Add(Layout);
+			}
 		}
 		return Out;
 	}

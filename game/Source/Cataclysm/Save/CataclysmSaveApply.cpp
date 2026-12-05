@@ -887,6 +887,31 @@ bool FCataclysmSaveApply::RunInto(const UCataclysmRunSave& Record, UCataclysmEmp
 	Run.LastDaysAway = Record.LastDaysAway;
 	Run.ActiveCataclysms = Record.ActiveCataclysms;
 
+	// THE BOSS DUNGEON'S CONTRIBUTIONS AND ARENAS, issue #3037 slice S2, AND THE CONVERSION OF A FILE WRITTEN BEFORE
+	// THEM. No version was raised for either, by the save rule of 2026-12-04, so a file without them is converted
+	// here, after `ActiveCataclysms` and `Dungeons` are in place, and the new shape reaches disk at the next ordinary
+	// save (`docs/Save_System_Design.md` rule 6: nothing is written back on a read). Both steps leave a record already
+	// in the new shape as it is.
+	//
+	// (a) ONE CONTRIBUTION FOR EVERY ORDINARY DUNGEON DEFEATED THAT THE FILE DOES NOT NAME, with no sender and no
+	// sub-type: an older file counted them in `BasicDungeonsCleared` and recorded nothing else, so the fight spreads
+	// them evenly over every arena (`Simulation.arena_contributions`).
+	Run.CataclysmContributions = Record.CataclysmContributions;
+	while (Run.CataclysmContributions.Num() < Run.BasicDungeonsCleared)
+	{
+		Run.CataclysmContributions.Add(FCataclysmContribution());
+	}
+
+	// (b) A BOSS DUNGEON WITH NO ARENAS IS GIVEN ONE PER ACTIVE CATACLYSM, in order, as it would have opened with.
+	// Its floors, walk and timer are left as they are; since slice S3 the game walks it as these arenas.
+	for (FCataclysmDungeon& Standing : Run.Dungeons)
+	{
+		if (Standing.Type == ECataclysmDungeonType::Cataclysm && Standing.Arenas.Num() == 0)
+		{
+			Standing.Arenas = Run.ActiveCataclysms;
+		}
+	}
+
 	OutWhy.Reset();
 	return true;
 }

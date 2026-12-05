@@ -40,6 +40,23 @@ enum class ECataclysmFloorLayout : uint8
 	/** One open space. What a Horde floor is, and what a boss floor wants. */
 	Arena UMETA(DisplayName = "Arena"),
 
+	/**
+	 * The round room a Cataclysm boss is fought in: every arena of a Cataclysm dungeon, the Gatekeeper's included.
+	 * Issue #3037, `docs/Proposal_Cataclysm_Boss_Room.md`.
+	 *
+	 * NOT CARVED FROM THE SEED. It is one room, the same on every seed: the cells whose centres are within
+	 * `FCataclysmFloorGenerator::CataclysmBossRoomRadiusCells` of the centre cell, the stairs and the boss on the
+	 * centre cell, the player arriving at the west edge on the centre row, and four solid pillar cells
+	 * (`FCataclysmFloorPlan::PillarSpots`). The owner, 2026-12-04: "I just don't want it to be too big and wonky so
+	 * it's better to make it kinda intentionally of there's room mechanics", and "If you can actually make the room
+	 * circular that would be cool too."
+	 *
+	 * THE GRID IS FOR WHAT READS IT, NOT FOR THE WALL. `ACataclysmDungeonFloor` builds this layout as one round floor,
+	 * one round wall (`ACataclysmDungeonFloor::RoundRoomWallRadiusCm`) and four round pillars, not as a block per cell. The cells say
+	 * where creatures, the player, the stairs and the pillars go, and what the floor map draws.
+	 */
+	CataclysmBossRoom UMETA(DisplayName = "Cataclysm Boss Room"),
+
 	/** Not a layout. The number of them, for a test that must cover every one. */
 	Count UMETA(Hidden)
 };
@@ -184,6 +201,15 @@ struct CATACLYSM_API FCataclysmFloorPlan
 	 * Kept as its own field so the rule can move without the callers changing. `(-1, -1)` with no room.
 	 */
 	FIntPoint BossSpot = FIntPoint(-1, -1);
+
+	/**
+	 * The pillar cells of a Cataclysm boss room, each solid in `Cells`. Empty on every other layout. Issue #3037.
+	 *
+	 * LISTED FOR SLICE P4 of `docs/Proposal_Psyker_Boss_Fight.md`, the pillars Hurled Ruin's blocks stop on. This
+	 * slice builds them as round pillars 4 m across that do not break: nothing opens them. Making a pillar break
+	 * after three blocks is P4's work, on these cells.
+	 */
+	TArray<FIntPoint> PillarSpots;
 
 	/** Whether the floor has a boss room. */
 	bool HasBossRoom() const

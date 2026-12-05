@@ -882,8 +882,9 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmWinningTheRunThroughTheStairsTest,
  * are paid for the first Cataclysm of its draw, the walk's owed day is not run, the next run is begun facing two, and
  * the win is written. The other tests here call `ClearEmpireDungeon` as the stairs do; this one takes the stairs.
  *
- * GOING TO THE LAST FLOOR IS A JUMP, as `Cataclysm.BossFloor.`'s test of the earned boss dungeon makes it: the earned
- * dungeon is 100 to 150 floors deep, and `GoToFloor` spends no day, so the walk owes only the day entering spent.
+ * GOING TO THE LAST ARENA IS A JUMP: the earned dungeon is walked as one arena per active Cataclysm (slice S3,
+ * 2026-12-04), one at tier 1, so the jump is to the floor already stood on, and `GoToFloor` spends no day, so the walk
+ * owes only the day entering spent. Until slice S3 it jumped to the last of 100 to 150 floors.
  * `EnemyScale` is 0, so each floor holds its boss and nothing else. The kill's experience may raise the level, so the
  * points are counted after it. Prints "WIN BY THE STAIRS".
  */
@@ -934,7 +935,7 @@ bool FCataclysmWinningTheRunThroughTheStairsTest::RunTest(const FString& Paramet
 	}
 	const int32 DayInside = WonRun->Day();
 	const int32 OwedInside = WonRun->DaysOwed();
-	if (!TestTrue(TEXT("set-up: its last floor was reached"), Scene.Mode->GoToFloor(Floors))
+	if (!TestTrue(TEXT("set-up: its last arena was reached"), Scene.Mode->GoToFloor(Scene.Mode->EmpireDungeonFloors()))
 		|| !TestTrue(TEXT("set-up: and is the last"), Scene.Mode->IsOnTheLastFloor()))
 	{
 		return false;

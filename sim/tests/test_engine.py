@@ -369,25 +369,22 @@ class TestTheBossGrowsWithOrdinaryDungeonsCleared:
             "the last stand grew with dungeons cleared; it takes its own "
             "bonuses only")
 
-    def test_the_walk_gets_longer_with_the_extra_floors(
-            self, meet_the_unlock_requirement):
-        """Depth and time are the same axis at the starting rate, so a deeper
-        boss is a longer commitment. A grown boss whose walk was still worked
-        out from its rolled depth would be free floors."""
+    def test_the_extra_floors_deepen_it(self, meet_the_unlock_requirement):
+        """Every ordinary dungeon defeated is one more floor of depth, and
+        depth is what the dungeon is worth. UNTIL ISSUE #3037 THIS TEST ALSO
+        HELD THAT THE WALK GREW WITH IT; the boss is fought as arenas now, and
+        the owner ruled on 2026-12-04 that the day count of a Cataclysm
+        dungeon does not matter, so no test pins its days."""
         cfg = self._safe()
 
-        def walk(cleared):
+        def floors(cleared):
             sim = Simulation(cfg, seed=11)
             sim.basic_cleared = cleared
             meet_the_unlock_requirement(sim)
             sim._maybe_open_cataclysm()
-            return sim.cataclysm.run_days, sim.cataclysm.floors
+            return sim.cataclysm.floors
 
-        short_days, short_floors = walk(0)
-        long_days, long_floors = walk(40)
-
-        assert long_floors == short_floors + 40
-        assert long_days > short_days
+        assert floors(40) == floors(0) + 40
 
     def test_the_earned_boss_recomputes_its_walk_through_the_subtype_helper(
             self, meet_the_unlock_requirement):
@@ -403,12 +400,15 @@ class TestTheBossGrowsWithOrdinaryDungeonsCleared:
         the rule that replaced it.
 
         WHAT IS LEFT IS STILL WORTH CHECKING. The reason the boss goes through
-        `_walk_days` is that a caller which changes a dungeon's depth after it
+        `_walk_days` is that a caller which changes a dungeon's walk after it
         is built has to work the days out again, and doing that with a bare
         `run_days_for` is what dropped the doubling in the first place. The
         helper is the guard against a future dungeon kind that CAN be a Cow
-        Level and CAN grow; a boss wired straight to `run_days_for` would lose
-        it again silently.
+        Level and CAN change its walk; a boss wired straight to `run_days_for`
+        would lose it again silently.
+
+        SINCE ISSUE #3037 THE DAYS ARE WORKED OUT FROM THE ARENA COUNT, one
+        arena per active Cataclysm, and not from the floors.
         """
         cfg = self._safe()
         sim = Simulation(cfg, seed=11)
@@ -417,10 +417,12 @@ class TestTheBossGrowsWithOrdinaryDungeonsCleared:
         sim._maybe_open_cataclysm()
         boss = sim.cataclysm
 
-        # THE CONTROL. The growth really happened, so the days below were
-        # recomputed rather than left at what the roll built.
+        # THE CONTROL. The growth really happened, and the days are not what
+        # the floors would give, so they were worked out again from the arenas
+        # rather than left at what the roll built.
         assert boss.floors > 25
-        assert boss.run_days == sim._walk_days(boss.floors, boss.subtype)
+        assert boss.run_days == sim._walk_days(sim.arena_count(), boss.subtype)
+        assert boss.run_days < sim._walk_days(boss.floors, boss.subtype)
 
         # AND THE HELPER STILL CARRIES BOTH HALVES OF THE COW LEVEL RULE, asked
         # directly, because no Cataclysm dungeon can reach that branch any more.

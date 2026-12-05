@@ -1051,6 +1051,36 @@ public:
 							   float DealtToHealth);
 
 	/**
+	 * Whether this granted ability is a skill that is running now.
+	 *
+	 * THE RULE `NoteBlowTaken` USED, MOVED HERE so it is written once. Since 2026-12-04, for the condition "this skill is
+	 * running" the skill enchantments need. A skill is running when its ability is active and it is one of:
+	 *
+	 *   A SELF BUFF. A buff that lasts is an active ability for as long as it lasts.
+	 *   AN AURA. The same.
+	 *   A STRIKE WITH ITS SWING DRAWN BACK (`IsHoldingASwing`): Backswing and The Whole Weight.
+	 *   A STRIKE THAT REPEATS, while its repeats run, but ONLY WHEN `bARepeatingStrikeCounts`: an active Strike whose
+	 *   row states both `Duration` and `Interval`, Annihilator and Pyroclasm among them.
+	 *
+	 * ANY OTHER ABILITY IS NOT RUNNING, active or not: a Strike that swings once is over in the frame it starts.
+	 *
+	 * THE REPEATING STRIKE IS A FLAG BECAUSE THE TWO CALLERS ASK DIFFERENT QUESTIONS. The coordinating session's
+	 * judgement, 2026-12-04. `NoteBlowTaken` asks which skills should be told about a blow, and no row asks a spinning
+	 * Strike to hear one, so it passes false and tells exactly the skills it told before. The condition asks whether a
+	 * skill is running, and "during Annihilator" (WAR-GAX-U-6) means while it spins, so it passes true.
+	 *
+	 * @param Spec  one of a character's granted abilities
+	 * @param bARepeatingStrikeCounts  whether a Strike that is repeating counts as running
+	 */
+	static bool IsRunning(const FGameplayAbilitySpec& Spec, bool bARepeatingStrikeCounts);
+
+	/**
+	 * Every skill of this character's that `IsRunning` says is running now, in the order its abilities were granted.
+	 * Empty for an actor with no ability system.
+	 */
+	static TArray<UGameplayAbility*> RunningSkillsOf(const AActor* Who, bool bARepeatingStrikeCounts);
+
+	/**
 	 * Tell this character's running skills that one of its blows landed, and
 	 * where.
 	 *

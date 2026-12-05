@@ -28,6 +28,13 @@ that read them. Their history is in git and in
 the old one, and update the file name in the tests that read it. Nothing reads the old file any more,
 and leaving it would only be a file of a version the game refuses.
 
+**A field added without raising the version goes into the current file.** Since 2026-12-04 a field
+that an older file is still read correctly without -- by its default, or by a conversion on load --
+does not raise the version (`docs/Save_System_Design.md`, "What a version bump means in practice").
+The field is added to its record's file here, because
+`Cataclysm.SaveRecords.EveryFixtureHoldsEveryFieldItsRecordWrites` requires every field, and a test
+shows that a file without it still loads.
+
 ## Every number in a fixture must survive a 32-bit float exactly
 
 `Cataclysm.SaveRecords.EveryFixtureHoldsEveryFieldItsRecordWrites` loads a

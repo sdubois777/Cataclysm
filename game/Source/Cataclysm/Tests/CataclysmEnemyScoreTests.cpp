@@ -6,6 +6,7 @@
 
 #include "Dungeon/CataclysmEnemyScore.h"
 #include "Dungeon/CataclysmDungeonGameMode.h"
+#include "Empire/CataclysmSurge.h"
 #include "Player/CataclysmPlayerState.h"
 #include "Character/CataclysmEnemyCharacter.h"
 #include "Character/CataclysmPlayerCharacter.h"
@@ -743,6 +744,57 @@ bool FCataclysmEnemyScoreAKillIsWhatGrantsIt::RunTest(const FString&)
 			FromCommon, Worth),
 		FromCommon > 0 && FromCommon < Worth);
 
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmEnemyScoreArenaIsTheLastOf125,
+	"Cataclysm.EnemyScore.EveryArenaOfACataclysmDungeonIsScoredAsTheLastFloorOf125",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmEnemyScoreArenaIsTheLastOf125::RunTest(const FString&)
+{
+	// SLICE S3 OF `docs/Proposal_Cataclysm_Boss_Room.md`, 2026-12-04, the coordinating session's judgement: a Cataclysm
+	// dungeon is a few arenas deep, and every arena is scored as floor 125 of a 125-floor dungeon, the depth its fight
+	// was measured at. THE CONTROL is a Fallen City of the same depth, scored by its own floor.
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("world"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+
+	ACataclysmDungeonGameMode* Mode = World->SpawnActor<ACataclysmDungeonGameMode>();
+	if (!TestNotNull(TEXT("dungeon game mode"), Mode))
+	{
+		return false;
+	}
+
+	TestEqual(TEXT("the constant is 125"), FCataclysmDungeon::ArenaScoredAsFloors, 125);
+	Mode->TotalFloors = 3;
+	Mode->DungeonType = ECataclysmDungeonType::Cataclysm;
+	TArray<int32> Scores;
+	for (int32 Arena = 1; Arena <= 3; ++Arena)
+	{
+		Mode->FloorNumber = Arena;
+		const FCataclysmScoredFloor Read = UCataclysmEnemyScore::FloorFor(Mode, 4);
+		TestEqual(FString::Printf(TEXT("arena %d is scored as floor 125"), Arena), Read.FloorNumber, 125);
+		TestEqual(TEXT("of 125"), Read.TotalFloors, 125);
+		Scores.Add(UCataclysmEnemyScore::ScoreFor(Read, 4));
+	}
+	TestTrue(TEXT("every arena's Boss rung is worth the same"), Scores[0] == Scores[1] && Scores[1] == Scores[2]);
+
+	Mode->DungeonType = ECataclysmDungeonType::FallenCity;
+	Mode->FloorNumber = 1;
+	const FCataclysmScoredFloor Fallen = UCataclysmEnemyScore::FloorFor(Mode, 4);
+	TestEqual(TEXT("control: a Fallen City's first floor is floor 1"), Fallen.FloorNumber, 1);
+	TestEqual(TEXT("control: of 3"), Fallen.TotalFloors, 3);
+
+	FCataclysmScoredFloor ShallowCataclysm = Fallen;
+	ShallowCataclysm.Type = ECataclysmDungeonType::Cataclysm;
+	const int32 Shallow = UCataclysmEnemyScore::ScoreFor(ShallowCataclysm, 4);
+	AddInfo(FString::Printf(TEXT("ARENA SCORE: the Boss rung at tier 4 is worth %d in an arena, %d as floor 1 of 3"),
+							Scores[0], Shallow));
+	TestTrue(TEXT("and the depth moves the score: an arena's Boss is worth more than floor 1 of 3's"), Scores[0] > Shallow);
 	return true;
 }
 

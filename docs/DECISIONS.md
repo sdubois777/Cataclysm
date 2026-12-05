@@ -159,6 +159,196 @@ and its change to phase 2 plays FlyingUP.
 
 ---
 
+## 2026-12-04 — A Cataclysm dungeon's arenas are one round room, 44 m across, with the boss and the stairs in its middle
+
+**Affects:** `game/Source/Cataclysm/Dungeon/CataclysmFloorPlan.h` and `.cpp` (`ECataclysmFloorLayout::CataclysmBossRoom`,
+`FCataclysmFloorPlan::PillarSpots`); `game/Source/Cataclysm/Dungeon/CataclysmFloorGenerator.h` and `.cpp`
+(`CataclysmBossRoomRadiusCells`, `CataclysmBossRoomSide`, `CataclysmBossRoomPillarCells`, `CataclysmBossRoomPlan`);
+`game/Source/Cataclysm/Dungeon/CataclysmFloorBrief.h` and `.cpp` (`LayoutFor`);
+`game/Source/Cataclysm/Dungeon/CataclysmDungeonFloor.h` and `.cpp` (`RoundRoom`, `RoundRoomWallRadiusCm`,
+`RoundRoomSides`); `game/Source/Cataclysm/Cataclysm.Build.cs` (the `ProceduralMeshComponent` module);
+`game/Source/Cataclysm/Tests/CataclysmFloorGeneratorTests.cpp`, `game/Source/Cataclysm/Tests/CataclysmDungeonFloorTests.cpp`,
+`game/Source/Cataclysm/Tests/CataclysmFloorBriefTests.cpp`, `game/Source/Cataclysm/Tests/CataclysmBossFloorTests.cpp`
+and `game/Source/CataclysmEditor/Tests/CataclysmDungeonNavigationTests.cpp`; `docs/Proposal_Cataclysm_Boss_Room.md`
+(the S3b row); this file. Issue #3037.
+
+### What the owner asked for
+
+The owner, 2026-12-04, verbatim: "Your rec for the boss room. I just don't want it to be too big and wonky so it's
+better to make it kinda intentionally of there's room mechanics"; "If you can actually make the room circular that
+would be cool too. Right now every level is just a bunch of corners"; and, when a wall of short straight pieces was
+proposed, "We don't need to do it that way though... We have circle shapes in unreal".
+
+### The rulings this builds
+
+- **The size, the starts and the pillars**, approved by the coordinating session on 2026-12-04: the walkable cells are
+  those whose centres are within 20 m (5 cells of 4 m) of the centre cell; the boss and the stairs on the centre
+  cell; the player arriving at the west edge on the centre row; four solid pillars of one cell each, 8 m out on the two
+  axes, listed for slice P4 of `docs/Proposal_Psyker_Boss_Fight.md`. The coordinating session, 2026-12-04: the pillars
+  round too, 128-sided cylinders 4 m across and 4 m tall, built the same way, with their cells kept Solid.
+- **The pillars' distance is this session's judgement, recorded as the coordinating session asked:** a pillar's inner
+  face is 6 m from the centre, inside the Psyker's Psychic Collapse cap of 6.5 m, so the pillars are cover inside the
+  fight and not only at its edge.
+- **A round mesh, not a wall of cells or of straight pieces**, the coordinating session on 2026-12-04, after the
+  owner's answer: "Use a round mesh for the room, and keep the 4 m grid only for what the game logic reads".
+- **The cubes' materials**, the coordinating session, 2026-12-04: the round sections use the materials the ground and
+  wall blocks use, "so the room looks like the rest of the dungeon".
+
+### What is built
+
+- **Every arena of a Cataclysm dungeon is the round boss room**, the Gatekeeper's included: `LayoutFor` gives
+  `CataclysmBossRoom` when `bCataclysmArenas` is set, before the Horde rule. A Horde dungeon keeps the Arena layout.
+  This replaces the S3 entry's "the brief then gives every floor the Arena layout", below.
+- **The room is the same on every seed.** The generator does not carve it: 13 by 13 cells, the 81 cells within 5 of
+  the centre walkable but the four pillar cells, 77 in all. The plan keeps its own seed. A request's size is ignored.
+- **One round floor and one round wall**, built in code by a procedural mesh component (the engine's
+  `ProceduralMeshComponent` plugin, on by default, so only the module is added to the build file). The floor is a disc
+  24 m in radius and 40 cm thick with its top at the floor's height; the wall's inner face is at 22 m, 2 m beyond the
+  furthest cell centre, and it is 2 m thick and 4 m tall, as every other wall is. Both have 128 sides; the largest
+  gap from a true circle at 22 m is 0.66 cm. The four pillars are round too: cylinders of 128 sides, 4 m across and
+  4 m tall, in the same component. No ground block and no wall block is built on a boss room.
+- **The same materials as the blocks**: the floor is drawn with the ground blocks' material and the wall and the
+  pillars with the wall blocks', read from those components when the floor is built.
+- **The mesh's own triangles are its collision** (complex as simple, BlockAll), and the component is visible to the
+  navigation system, so the navigation mesh is built from those triangles. Each triangle is ordered to face the way the
+  engine draws, read from the engine's own `UKismetProceduralMeshLibrary::GenerateBoxMesh`.
+- **The wall and the pillars are filled underneath for the navigation mesh** (`bFillCollisionUnderneathForNavmesh`,
+  which the engine's Recast generator turns into `RC_PROJECT_TO_BOTTOM`). They are hollow shells with no bottom face
+  standing on the round floor, and the first window's navigation test found walkable mesh inside the wall on all 72
+  bearings and on all 4 pillar cells. Filled, each triangle is a column down to the bottom of the navigation build,
+  and the floor's top stays walkable.
+- **The grid stays for what reads it**: where the boss, the player, the stairs and the pillars go, and what the floor
+  map draws.
+
+### Why the size
+
+The room is sized to the Psyker's fight, the first Cataclysm boss: its soul anchors stand 12 m from it and its conduits
+12 m, its Mirror Split bodies on circles of 13 m and 15 m, its Dive covers 14 m, and that proposal assumed "the
+smallest boss room, 40 m across". No shipped game was read for the size; it is derived from the fight it holds.
+
+### What is not known
+
+- **Nothing has been drawn.** The automation tests run without rendering, so whether the room looks right, which way
+  the faces are lit and whether the material suits a round surface are unseen until someone plays it. The material
+  is the one the blocks already use, the engine cube's own `WorldGridMaterial`, which is the engine's default grid;
+  every dungeon floor is drawn with it.
+- **Collision cooked while the game runs in a packaged build** has not been tried. The tests run in the editor. The
+  plugin is packaged: the build staged on 2026-12-04 lists `ProceduralMeshComponent.uplugin` in
+  `Manifest_UFSFiles_Win64.txt`, and its `Cataclysm.exe` holds the plugin's name. No packaged build has used it yet.
+- **The floor map still draws the room from its cells**, so its outline there is stepped. The coordinating session
+  accepted that for now, 2026-12-04.
+
+---
+
+## 2026-12-04 — A Cataclysm dungeon's arenas hold their boss and nothing else, and are scored and paid as 125 floors
+
+**Affects:** `game/Source/Cataclysm/Dungeon/CataclysmFloorBrief.h` and `.cpp` (`FCataclysmDungeonIdentity::bCataclysmArenas`,
+`FCataclysmFloorBrief::bArena`, and every rule in `FCataclysmDungeonFloorRules` that a sub-type or the floor count
+answered); `Dungeon/CataclysmFloorPopulation.cpp`; `Dungeon/CataclysmDungeonGameMode.h` and `.cpp` (`DungeonIdentity`);
+`Dungeon/CataclysmEnemyScore.cpp` (`FloorFor`); `game/Source/CataclysmEmpire/Empire/CataclysmSurge.h`
+(`FCataclysmDungeon::ArenaScoredAsFloors`); `Dungeon/CataclysmDungeonGameMode.h` and `.cpp` (`FloorsWalkedIn`,
+`IsTheCataclysmBossFloor`, `CataclysmBossRungHere`, `CataclysmTheBossBelongsTo`, `EmpireTreeClearPayHere`, and the
+places that note the Cataclysm Boss); `Save/CataclysmSaveLoad.h` and `.cpp` (`FCataclysmLoadReport::bStartedAtTheFirstArena`);
+`Tests/CataclysmFloorBriefTests.cpp`, `Tests/CataclysmEnemyScoreTests.cpp`, `Tests/CataclysmEmpireTreeClearGoldTests.cpp`,
+`Tests/CataclysmBossFloorTests.cpp`, `Tests/CataclysmWinningTheRunTests.cpp` and `Tests/CataclysmSaveLoadTests.cpp`;
+`Interface/CataclysmEmpireMapLayout.h` and `.cpp` (`CataclysmDungeonMarkerLabel`, `CataclysmDungeonBrief`) and
+`Tests/CataclysmBossOnTheMapTests.cpp`; comments only in `game/Source/CataclysmEmpire/Empire/CataclysmEmpireRun.cpp`,
+`game/Source/CataclysmEmpire/Tests/CataclysmEmpireRunTests.cpp`, `Tests/CataclysmEarnedBossSaveTests.cpp`,
+`sim/cataclysm_sim/engine.py`, `sim/tests/test_the_cataclysm_is_fought_as_boss_arenas.py`,
+`sim/tests/test_tiers_five_to_eight_are_winnable.py` and `tools/tests/test_surge_port.py`;
+`tools/tests/test_the_starting_character_survives_a_pack.py`; `docs/Proposal_Cataclysm_Boss_Room.md` (the S3 row);
+this file. Slice S3 of `docs/Proposal_Cataclysm_Boss_Room.md`.
+
+### The rulings this builds
+
+- **An arena holds its boss and nothing else.** The coordinating session's ruling of 2026-12-04, verbatim: "An arena
+  holds its boss and nothing else: no floor modifiers and no floor objects. Run-long counters stay as they are. The
+  boss's own objects, such as the Psyker's anchors, are part of the boss. This is my ruling; record it in DECISIONS."
+- **Per-floor pay counts 125 floors.** The coordinating session's judgement of 2026-12-04, verbatim: "pay it as Floors
+  = 125, the same reference as 2b, for any per-floor pay at a Cataclysm dungeon's clear. Gold is held by the account
+  and outlives the run, so this keeps today's payout. The hoard adds no gold of its own. This is my judgement." "2b" is
+  the scoring below, which the coordinating session approved in the slice's plan.
+- **A save deeper than the arenas loads at the first arena.** The coordinating session's answer Q3 of 2026-12-04: "arena
+  1, with the saved floor's contents dropped", with one test. Its later answer 3 the same day widened it: a save
+  written inside a boss dungeon that had no arenas when it was written starts at arena 1, fresh, whatever its floor,
+  and a save written in an arena resumes normally, the boss's health included, if the record can be told apart
+  cheaply. It can: the record's own copy of the dungeon has no arenas.
+- **The empire side is left as it is.** The coordinating session, 2026-12-04, withdrawing most of its answer 2: the
+  empire's `Floors`, `WalkDays` and deepening, the tree's floor counters, and the model and its growth tests stay as
+  they are, because the game walks one floor per arena and the owner ruled the day count does not matter; the map
+  shows the arena count, and anything more on the map is slice S7. The comments that said S3 would change the depth
+  now say what is true.
+- **The Pillar case of the pack walk is removed, not skipped.** The coordinating session, 2026-12-04: arenas hold no
+  packs, so there is nothing to walk there, now or later, and a skip that never ends is noise in every run.
+- **The arenas' order.** The coordinating session's answer Q4 of 2026-12-04, verbatim: "Arenas is in ActiveCataclysms
+  order: the oldest is fought first and the newest last, and the last is at the Cataclysm Boss rung".
+
+### What is built
+
+- **Every floor of a Cataclysm dungeon is an arena.** `ACataclysmDungeonGameMode::DungeonIdentity` sets
+  `bCataclysmArenas` when the dungeon's type is `ECataclysmDungeonType::Cataclysm`. The brief then gives every floor the
+  Arena layout and a boss at its exit, a one-floor dungeon's included, carved for its own floor number, with no wave,
+  the ordinary sight radius and no modifier. The flag is checked before the sub-type in each rule, because a surge gives
+  every dungeon a sub-type and a Horde sub-type would otherwise make an arena a wave.
+- **No floor modifier and no floor object.** `ModifiersFor` returns an empty list with a score of zero. Every floor
+  object the game mode places is placed by a modifier row's rule or by a Rift's or an Ascendant's dungeon type, so an
+  arena gets none. Nothing in this change touches the run-long counters.
+- **The population pass places the boss and nothing else.** It stands the Gatekeeper on the exit, as every boss
+  floor does, and returns with nothing wanted.
+- **Every arena is scored as floor 125 of a 125-floor dungeon.** `UCataclysmEnemyScore::FloorFor` reads a Cataclysm
+  dungeon's floor and floor count as `FCataclysmDungeon::ArenaScoredAsFloors`. The proposal measured the fight on a
+  125-floor dungeon, and a dungeon a few arenas deep would score its boss as a shallow dungeon's. The arenas differ by
+  their rung, which the game mode decides.
+
+- **A Cataclysm dungeon is walked as its arenas.** `ACataclysmDungeonGameMode::FloorsWalkedIn` answers
+  `FCataclysmDungeon::Arenas.Num()` for a Cataclysm dungeon that has arenas, and `Floors` for every other dungeon. The
+  game mode's floor count, `EmpireDungeonFloors` and the check on a resumed floor all read it, so the last arena's
+  stairs clear the dungeon. `Floors` itself is not changed, so the empire's walk days and timers are as before.
+- **Every arena's boss is a Cataclysm Boss, and the arena's own Cataclysm's.** `IsTheCataclysmBossFloor` is true on
+  every arena. `CataclysmBossRungHere` is the Cataclysm Boss rung, 5, on the last arena and the Boss rung, 4, on every
+  earlier one. `CataclysmTheBossBelongsTo` answers `Arenas[floor - 1]`. The population pass, the wave pass and the
+  load's role lookup note the arena's Gatekeeper at that rung as the Cataclysm Boss, so every arena's stairs are sealed
+  while its boss stands. An earlier arena's boss is a Cataclysm Boss and not a floor boss, so it does not drop the floor
+  boss's guaranteed items, as the last floor's boss did not before this slice.
+- **The clear pays as 125 floors.** `EmpireTreeClearPayHere` passes `ArenaScoredAsFloors` in place of `Floors` for a
+  Cataclysm dungeon. It is the only per-floor pay at a clear.
+- **A save from before the arenas, or deeper than them.** `FCataclysmSaveLoad::CharacterAndRun` reads the restored
+  dungeon and the record's own copy of it. When the restored one is a Cataclysm dungeon with arenas, and the record's
+  copy had none or the saved floor is past their count, the walk is resumed at floor 1, nothing of the
+  saved floor is restored (not even an empty restore, which clears the rebuilt floor and would remove the arena's
+  boss), the writer is told floor 1, and the character is not put where it stood. Its health, potions and the walk's
+  counters come back. The report says so in `bStartedAtTheFirstArena`.
+
+- **The map shows the arenas.** The boss marker's box reads "Cataclysm boss: 3 arenas" and the line under the map "3
+  arenas, one for each active Cataclysm", with the walk; it no longer gives the floors or the floors added. A boss with
+  no arenas, which only a run built by hand has, reads as every boss did before S3.
+- **The pack walk has no Pillar case.** The ring walk in `test_the_starting_character_survives_a_pack.py` is
+  parametrized over the Bulwark and the Sanctuary, and its fixture still asserts more than 20 Pillar clears.
+
+### What is not handled
+
+- A save written by S2's code (the parent branch, unmerged) inside the boss dungeon holds arenas but was walked as
+  floors, so it resumes on its floor. No such save exists outside a test; the owner's save is not inside the boss
+  dungeon.
+- The empire's walk days for the boss are still worked out from its floors in the game and from its arena count in the
+  model. The owner ruled the day count does not matter.
+
+### The tests
+
+| Test | What it shows |
+|---|---|
+| `Cataclysm.FloorBrief.EveryFloorOfACataclysmDungeonIsAnArenaWithABossAndNoModifier` | every sub-type, dungeons of 1, 3 and 20 floors, 40 seeds: every floor an arena with a boss and no modifier; controls: without the flag a one-floor dungeon has no boss, a Horde floor is a wave, an ordinary floor carries its four modifiers |
+| `Cataclysm.FloorBrief.AnArenaHoldsItsBossAndNothingElse` | 40 arenas of a Horde-sub-type Cataclysm dungeon hold one Gatekeeper, no group, nothing wanted; control: the same plan and brief without the flag places groups |
+| `Cataclysm.FloorBrief.TheGameModeMakesOnlyACataclysmDungeonsFloorsArenas` | the game mode sets the flag for a Cataclysm dungeon and for no other type |
+| `Cataclysm.EnemyScore.EveryArenaOfACataclysmDungeonIsScoredAsTheLastFloorOf125` | each of three arenas reads as floor 125 of 125 and scores the same; control: a Fallen City's first floor reads as floor 1 of 3 and scores lower |
+| `Cataclysm.EmpireTreeClearGold.ACataclysmDungeonsClearPaysAs125Floors` | a Cataclysm dungeon's clear pays 10 gold a floor for 125 floors; control: a Basic dungeon of 20 floors pays for 20 |
+| `Cataclysm.BossFloor.EveryArenaHoldsItsCataclysmsBossAtItsRungAndSealsItsStairs` (replaces the rung test) | a 40-floor Elite Cataclysm dungeon with arenas Death, War, Demonic is walked as 3; each arena holds its own Cataclysm's boss, at rung 4, 4 and 5, alone, sealing the stairs until it dies; the last arena's stairs clear the dungeon; control: an Elite Quest dungeon's last floor holds a Boss-rung Gatekeeper that is not a Cataclysm Boss |
+| `Cataclysm.BossFloor.TheEarnedBossDungeonsArenasEachHoldTheirCataclysmBossUntilItDies` (renamed) | the boss dungeon a run earns has the run's active Cataclysms as its arenas, is walked as them while its `Floors` is 100 or more, and every arena holds its boss until it dies |
+| `Cataclysm.SaveLoad.ACharacterSavedDeeperThanABossDungeonsArenasComesBackAtTheFirstArena` | a save on floor 2 of a boss dungeon with one arena loads on floor 1, an arena, with Demonic's boss standing alone, no creature restored and the character not put where it stood; a save on floor 1 of a boss dungeon with no arenas when saved also starts again at arena 1 with nothing restored; control: a save on floor 2 of a dungeon with two arenas loads on floor 2 |
+| `Cataclysm.BossOnTheMap.TheMarkerSaysHowManyArenasItHasWhoSentItAndThatItNeverResolves` (renamed from `TheMarkerSaysHowDeepItIsWhoSentItAndThatItNeverResolves`) | the box and the brief give 1 arena, singular, and 3, plural, and no floors; control: with no arenas, the floors with four added, and "as it rolled" with none |
+
+---
+
 ## 2026-12-04 — The Psyker fights on the ground as the Demonic Cataclysm's boss; a boss changing phase takes 90% less for 2 seconds; a boss bar shows its health and phase marks
 
 **Affects:** `game/Source/Cataclysm/Character/CataclysmPsykerCharacter.h` and `.cpp` (new);
@@ -296,6 +486,116 @@ it and on the creature panel (`NameInsteadOfItsRow`), not by the row it reads.
 no simulation model (E4): its chance of killing the player comes from the arena formula's risk constant M. The two
 guards that say the Gatekeeper is the only creature with phases and that the enemy section lists exactly the designed
 enemies name the Psyker as their one exception, with that reason, and are otherwise unchanged.
+
+---
+
+## 2026-12-04 — The simulation fights the Cataclysm dungeon as boss arenas, and a save field an older file is read correctly without raises no version
+
+**Affects:** `sim/cataclysm_sim/config.py` (`final_arena_risk`, `earlier_arena_risk_by_tier`, `contribution_growth`,
+`arena_reference_floors`, `last_stand_contribution_limit_by_tier` and their two methods); `sim/cataclysm_sim/combat.py`
+(`arena_risk`, `arena_death_chance`); `sim/cataclysm_sim/engine.py` (`Simulation.contributions`, `arena_count`,
+`arena_contributions`, `death_chance`, `_deepen_cataclysm`, `_open_last_stand`, `Dungeon.contributions`);
+`sim/analyse_boss_room.py`; the simulation tests the pull request names; `docs/Save_System_Design.md` ("What a version
+bump means in practice"); `game/Tests/SaveFixtures/README.md`; `docs/Proposal_Cataclysm_Boss_Room.md` (the slice table
+and one citation); this file. Issue #3037, slice S1.
+
+### The save rule: the coordinating session's ruling
+
+The owner, 2026-12-04, about the boss-room change, verbatim: "Hopefully you can preserve my save with that change".
+From that sentence the coordinating session ruled the same day:
+
+- A field added to a save record does not raise its version when an older file without it is still read correctly,
+  either because the field's default is right when the key is missing or because a conversion on load derives it.
+- The version is raised only when an older file cannot be read correctly by a default or by a conversion. Raising it
+  refuses every older save of that record, so it is the owner's choice, and the change that raises it says so.
+- Every field added without a raise is added to its record's example file, and gets a test that a file without it
+  loads. `Cataclysm.SaveRecords.AFileWithoutThePartOfADayStillLoads` is the precedent.
+
+This replaces the rule of 2026-11-01, under which every field added raised the version, including one with a sensible
+default. The entries below that cite that rule are left as they were written.
+
+### What the simulation now does
+
+The model `sim/analyse_boss_room.py` measured on 2026-12-02 and 2026-12-04 by patching the engine is now the engine:
+
+- **The fight.** A Cataclysm-type dungeon (the earned boss and the Last Stand) is fought as one arena per active
+  Cataclysm, in `active_types` order, the newest Cataclysm's last. Each arena's death chance is
+  `min(0.95, per_floor_risk x M x (D - 1))`, where `D` is the Overwhelm damage multiplier against the arena's boss
+  times 1.02 to the power of its contributions. `M` is 30 for the last arena and 25 at tier 2 or 15 at tiers 3 to 8 for
+  the others. Each boss is scored as the last floor of a 125-floor Cataclysm dungeon. Ordinary dungeons are unchanged.
+- **The earned boss's contributions** are the ordinary dungeons defeated in the run, each recorded with its sender
+  and sub-type. Each one joins the arena of the Cataclysm that sent it.
+- **The Last Stand's contributions** are the old floor terms at the same counts (25, plus 5 per dungeon absorbed,
+  plus 4 per city fallen), limited by tier to 10, 20, 25, 28, 44, 60 and 75 at tiers 2 to 8, and spread evenly.
+- **The walk** is what `_walk_days` gives for the arena count, the existing walk rule, so the empire tree's reduction
+  applies and a walk is never under one day. No rule beyond that sets it: the owner ruled on 2026-12-04 that the day
+  count does not matter (quoted below).
+- **The floor count is kept until slice S3.** `floors` still grows by one per ordinary dungeon defeated and still
+  sets what the dungeon is worth. The fight no longer reads it.
+
+### The simulation's figures that moved, re-measured
+
+**Campaigns now end at the boss fight rather than about 120 days into a floor walk.** The boss dungeon's walk is worked
+out from its arena count through `_walk_days`, and the owner ruled on 2026-12-04, verbatim: "the day count for a
+cataclysm dungeon doesn't matter. Either you beat it and move to the next tier, or you lose and have to restart that
+tier". No rule sets how many days the arenas take, and no test pins it.
+
+- **The cause was proved by a control run, not by reading.** At the Siege prose test's settings, 320 campaigns with
+  only the boss walk put back to its floors gave exactly what the code before this entry gave, seed for seed: 55,209
+  dungeons, a median campaign of 277.5 days and 10.79 Sieges a campaign. With the arena walk the same seeds give
+  29,539 dungeons, a median campaign of 147.5 days and 5.73 Sieges a campaign.
+- **A script run outside pytest faces three Cataclysms, not two, and measures different figures.** The root
+  `conftest.py` (issue #2928) replaces `engine.cataclysm_order_for` while pytest runs, so a config left at the
+  default `BUILT_CATACLYSMS` draws from Demonic and Death only; outside pytest the same config draws from Demonic,
+  Death and War. A first measurement of the Siege figures made without that hold gave a Bulwark median of 22 days
+  where the test measured 18. The control run above and the Siege figures below were measured with the same hold
+  applied, so they are the figures the tests see. The win rates in the next bullet were measured without it, so
+  they are for three Cataclysms.
+- **The Siege prose in `sim/cataclysm_sim/policies.py`**, over 10,000 campaigns (seeds 0 to 9999, 925,528 dungeons) by
+  the method of `sim/tests/test_the_siege_prose_in_policies_is_true.py`. Against a median walk of 6 / 15 / 4 days, the
+  slack is nineteen, twenty-four and fifty-one days (the Pillar's median walk is 125, the walk the Cataclysm dungeon
+  is made with). It was 6 / 19 / 32. The Sanctuary figure is now almost entirely Demonic's four-floor Rifts: in 1,000
+  of those campaigns 4 ordinary dungeons reached a Sanctuary, against 4,788 before. The 58,731 Sieges that reached the
+  map were 98% Basic, 0% Quest, 2% Fallen City and 0% Cataclysm, about 5.87 a campaign, where they were 95 / 0 / 5 / 0
+  and 12.03. `config.py`'s copy of the medians follows.
+- **The win rates did not move.** With every contribution spread evenly and the walk set to the bare arena count, the
+  engine reproduces the 2026-12-02 measurement script seed for seed (9,000 campaigns, every result field identical).
+  With the shipped rules, 1,000 campaigns a row: the no-tree tier 1 player under `triage` wins 31.5%, and the fully
+  invested Explorer under `chase_quests` wins 40.3, 36.4, 20.6, 18.3, 9.9, 5.7, 3.1 and 2.1% at tiers 1 to 8.
+
+### Judgements, not rulings
+
+- **A contribution with no sender, or with a sender that has no arena, is spread evenly over every arena.** This
+  session's judgement, approved by the coordinating session on 2026-12-04. The measurement script spread every
+  contribution evenly, because it could not tell senders apart.
+- **No empire tree node changes the arena count**, and the walk goes through the existing walk pipeline. This
+  session's judgement, approved by the coordinating session on 2026-12-04.
+- **The Last Stand's contributions are set once, when it opens.** The measurement script set them again every time
+  `_open_last_stand` was called while the Pillar was exposed, from the counts of that moment. This session judged that
+  a defect in the script and not a rule.
+
+### Slice S2: what the game records, and how an older save is converted
+
+**Affects:** `game/Source/CataclysmEmpire/Empire/CataclysmSurge.h` (`FCataclysmContribution`,
+`FCataclysmDungeon::Arenas`); `game/Source/CataclysmEmpire/Empire/CataclysmEmpireRun.h` and
+`game/Source/CataclysmEmpire/Empire/CataclysmEmpireRun.cpp` (`CataclysmContributions`, `ClearDungeon`,
+`OpenCataclysmDungeonIfEarned`, `Begin`); `game/Source/Cataclysm/Save/CataclysmSaveRecords.h`,
+`game/Source/Cataclysm/Save/CataclysmSaveGather.cpp` and `game/Source/Cataclysm/Save/CataclysmSaveApply.cpp`;
+`game/Tests/SaveFixtures/Run_v23.json`; `docs/Save_System_Design.md` (the run record's
+list); the tests in `Cataclysm.EarnedBoss.`, `Cataclysm.EarnedBossSave.` and `tools/tests/test_surge_port.py`.
+
+- **Each ordinary dungeon defeated is a contribution**, recorded on the run with the Cataclysm that sent it and its
+  sub-type, in the branch of `ClearDungeon` that counts `BasicDungeonsCleared`, so a bonus, Quest or Fallen City clear
+  records none. The model's `_finish_current` appends the same pair.
+- **The boss dungeon opens with one arena per active Cataclysm**, the run's `ActiveCataclysms` in order, the newest
+  (its sender) last.
+- **Nothing in the game reads either yet.** The boss dungeon is still walked as its floors, which still grow by one
+  per ordinary dungeon, until slice S3 builds the arena room (ruled 2026-12-04).
+- **An older save is converted on load, with no version raised**, by the save rule above:
+  `FCataclysmSaveApply::RunInto` tops the contributions up to `BasicDungeonsCleared` with entries that have no sender
+  and no sub-type, which the fight spreads evenly, and gives a boss dungeon with no arenas one per active Cataclysm.
+  A record already in the new shape is left as it is. This session's judgement, in the plan the coordinating session
+  approved on 2026-12-04.
 
 ---
 
@@ -599,6 +899,62 @@ The log held no "Package is unloadable" line after any run, and every checkout h
 Python, after the merge, at `d8de6289e`: `python -u -m pytest --junit-xml=...` printed
 `10752 passed, 10 skipped in 1419.07s`, and the JUnit file agrees: 10762 tests, 0 failures, 0 errors, 10 skipped.
 `ruff check .` printed `All checks passed!`.
+
+---
+
+## 2026-12-04 — Which skills are running is one function, and a spinning Strike counts as running only when its caller asks
+
+**Affects:**
+- `game/Source/Cataclysm/AbilitySystem/CataclysmSkillTemplate.h` and `.cpp`: `UCataclysmSkillTemplate::IsRunning` and
+  `RunningSkillsOf` are new, and `NoteBlowTaken` calls `IsRunning`.
+- `game/Source/Cataclysm/Tests/CataclysmSkillTemplateTests.cpp`: four tests in `Cataclysm.Skills.`.
+- This file.
+
+### Why
+
+Many skill enchantments in `docs/Skill_Enchantments.md` act "while" or "during" a skill: War's buffs act while the buff
+runs, Demonic's "struck while running" rows act while a skill runs, and WAR-GAX-U-6 acts "during Annihilator". They will
+be one stat condition, "this skill is running", judged against `CurrentConditions` like every other condition. That
+condition is not built yet: naming which skill it waits on waits for the skill-enchantment roll (#2882) to merge.
+
+The game already had one rule for "running", inside `NoteBlowTaken`, which tells running skills that their wearer took
+a blow: an active self buff, an active aura, and a Strike while a swing is held (`IsHoldingASwing`). That rule now lives
+in `IsRunning`, so the condition and `NoteBlowTaken` cannot drift apart.
+
+### The judgement, the coordinating session, 2026-12-04
+
+A Strike that repeats (its parameters give a `Duration` and an `Interval`, as Annihilator's spin does) stays active until
+it finishes, but `NoteBlowTaken` has never told it about blows. The coordinating session ruled, verbatim:
+
+> Annihilator: as you recommend. For the condition, a Strike counts as running while its repeats still run (an active
+> spec with Duration and Interval). NoteBlowTaken keeps its present rule. The two answer different questions: "is this
+> skill running" and "should this skill be told about blows". So keeping them separate is right, and the shared
+> function takes a flag. My judgement; record it in the DECISIONS entry.
+
+This is a judgement, not a ruling of the owner's, and nothing in the genre settles it; it is a question about this
+game's own two callers.
+
+### What the game does now
+
+- `IsRunning(Spec, bARepeatingStrikeCounts)`: true for an active self buff, an active aura, and an active Strike that is
+  holding a swing. An active Strike that repeats counts only when `bARepeatingStrikeCounts` is true. Anything else, and
+  any inactive skill, is false.
+- `RunningSkillsOf(Who, bARepeatingStrikeCounts)` lists the running skills' instances on a character.
+- `NoteBlowTaken` passes false, so it tells exactly the skills it told before. The condition, when it is built, will
+  pass true.
+
+### Tests
+
+In `Cataclysm.Skills.`:
+- `IsRunningCountsABuffAndAnAuraWhileTheyLast`
+- `IsRunningCountsAHeldSwingAndNotASingleSwing`
+- `IsRunningCountsASpinOnlyWhenTheCallerAsks`
+- `ABlowTakenTellsTheSkillsItToldBeforeTheRuleMoved`: with a buff, an aura and a spin running, `RunningSkillsOf` with
+  the flag lists 3 and `NoteBlowTaken` tells 2.
+
+### Registered before the run
+
+None of these tests has been compiled or run when this entry was written.
 
 ---
 

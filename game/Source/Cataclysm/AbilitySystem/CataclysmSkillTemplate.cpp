@@ -1724,7 +1724,10 @@ int32 UCataclysmSkillTemplate::NoteBlowTaken(AActor* Defender, AActor* Striker,
 	int32 Told = 0;
 	for (const FGameplayAbilitySpec& Spec : AbilitySystem->GetActivatableAbilities())
 	{
-		if (!Spec.IsActive())
+		// WHICH SKILLS ARE RUNNING IS `IsRunning`'S RULE, and a repeating Strike is not told: no row asks one to hear a
+		// blow. The three kinds below are the three it counts, so a skill reaching them is one this loop told before
+		// the rule moved (2026-12-04).
+		if (!IsRunning(Spec, /*bARepeatingStrikeCounts=*/false))
 		{
 			continue;
 		}
@@ -1782,6 +1785,49 @@ int32 UCataclysmSkillTemplate::NoteBlowTaken(AActor* Defender, AActor* Striker,
 	}
 
 	return Told;
+}
+
+bool UCataclysmSkillTemplate::IsRunning(const FGameplayAbilitySpec& Spec, bool bARepeatingStrikeCounts)
+{
+	if (!Spec.IsActive())
+	{
+		return false;
+	}
+
+	const UGameplayAbility* Instance = Spec.GetPrimaryInstance();
+	if (Cast<UCataclysmSelfBuffSkill>(Instance) || Cast<UCataclysmAuraSkill>(Instance))
+	{
+		return true;
+	}
+
+	if (const UCataclysmStrikeSkill* Swing = Cast<UCataclysmStrikeSkill>(Instance))
+	{
+		// HELD, OR REPEATING WHEN THE CALLER COUNTS IT. A Strike that swings once ends in the frame it starts, so an
+		// active one that is neither is in the middle of that frame and is not running in any sense a row means.
+		const bool bRepeats = Swing->Params.Duration > 0.0f && Swing->Params.Interval > 0.0f;
+		return Swing->IsHoldingASwing() || (bARepeatingStrikeCounts && bRepeats);
+	}
+
+	return false;
+}
+
+TArray<UGameplayAbility*> UCataclysmSkillTemplate::RunningSkillsOf(const AActor* Who, bool bARepeatingStrikeCounts)
+{
+	TArray<UGameplayAbility*> Running;
+	const UAbilitySystemComponent* AbilitySystem = UCataclysmTargeting::AbilitySystemOf(Who);
+	if (!AbilitySystem)
+	{
+		return Running;
+	}
+
+	for (const FGameplayAbilitySpec& Spec : AbilitySystem->GetActivatableAbilities())
+	{
+		if (IsRunning(Spec, bARepeatingStrikeCounts))
+		{
+			Running.Add(Spec.GetPrimaryInstance());
+		}
+	}
+	return Running;
 }
 
 int32 UCataclysmSkillTemplate::NoteBlowLanded(AActor* Attacker,
