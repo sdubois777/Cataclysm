@@ -12625,22 +12625,27 @@ bool UCataclysmAbilitySystemComponent::ApplyStatusOf(const FCataclysmPoolAction&
 }
 
 /**
- * THE DELIVERY OF A BLOW SIZED AS A SHARE OF ANOTHER BLOW: the smite sized by a hit (Ragnarok's shockwaves, Pure
- * Carnage) and the line sized by a hit (Seismic Slam, Reaping Arc's line). The four flags every returned blow carries
- * (a reflected block, Spreading Thorns, the retaliation payments): never retaliated against, never a critical strike,
- * no weapon sub-type, never a leech.
+ * THE DELIVERY OF EVERY BLOW `ActOnNearby` SENDS THAT IS NOT THE WEAPON'S OWN SWING: the smite sized by a hit
+ * (Ragnarok's shockwaves, Pure Carnage), the line sized by a hit (Seismic Slam, Reaping Arc's line), the smite sized by
+ * the wearer's maximum health (The Inevitable, Seismic Slam's Bulwark node) and the smite sized by damage taken recently
+ * (Wrathful Presence). The four flags every returned blow carries (a reflected block, Spreading Thorns, the retaliation
+ * payments): never retaliated against, never a critical strike, no weapon sub-type, never a leech.
  *
  * WHY, FOR A SHARE OF A HIT. Its size is a share of what the hit took from health, and that figure already holds
  * everything the attacker's side gave the hit. The design's table of sub-types gives "Slashing | 10% more damage vs.
  * HP", read from the attacker's weapon at the last step of the defender's calculation; a share sent without this
  * delivery met it a second time, so Seismic Slam's "30% per point of the hit's damage" landed 33%. A critical strike
  * is the same: a share of a critical hit already holds the multiplier, and a direct blow rolls the attacker's chance
- * again. And a leech would take life from damage already leeched. The coordinating session's ruling, 2026-12-05;
- * `docs/DECISIONS.md` carries it.
+ * again. And a leech would take life from damage already leeched. The coordinating session's ruling, 2026-12-05.
+ *
+ * WHY, FOR THE TWO SIZED BY THE WEARER. Neither is a swing of the weapon. The one sized by damage taken answers damage
+ * taken, as the retaliation payments do; the one sized by maximum health is sized by the wearer, not by a weapon. So one
+ * rule covers every blow here that is not the weapon's own swing. The coordinating session's judgement under the owner's
+ * delegation, 2026-12-05. `docs/DECISIONS.md` carries both.
  *
  * NOT `bIsRetaliation`: the hit log names these as blows the wearer dealt, not as blows returned for blows taken.
  */
-static FCataclysmHitDelivery ActOnNearbyShareOfAHitDelivery()
+static FCataclysmHitDelivery ActOnNearbyNotTheWeaponsOwnBlowDelivery()
 {
 	FCataclysmHitDelivery Delivery;
 	Delivery.bCannotBeRetaliatedAgainst = true;
@@ -12682,11 +12687,11 @@ void UCataclysmAbilitySystemComponent::ActOnNearby(const FCataclysmPoolAction& A
 		const FVector Start = Self->GetActorLocation();
 		const FVector End = Start + Self->GetActorForwardVector() * Action.EventValue * 100.0f;
 		// DELIVERED AS A SHARE OF A BLOW, so what the first hit already counted is not counted again. See
-		// `ActOnNearbyShareOfAHitDelivery`.
-		const FCataclysmHitDelivery ShareOfAHit = ActOnNearbyShareOfAHitDelivery();
+		// `ActOnNearbyNotTheWeaponsOwnBlowDelivery`.
+		const FCataclysmHitDelivery NotTheWeaponsOwnBlow = ActOnNearbyNotTheWeaponsOwnBlowDelivery();
 		for (AActor* Other : UCataclysmTargeting::FindEnemiesInLine(World, Self, Start, End, /*HalfWidthCm=*/100.0f))
 		{
-			UCataclysmSkillEffects::ApplyDirectDamage(Self, Other, AlongLine, ShareOfAHit);
+			UCataclysmSkillEffects::ApplyDirectDamage(Self, Other, AlongLine, NotTheWeaponsOwnBlow);
 		}
 		return;
 	}
@@ -12723,13 +12728,17 @@ void UCataclysmAbilitySystemComponent::ActOnNearby(const FCataclysmPoolAction& A
 		if (bByRecentDamage)
 		{
 			// A DIRECT BLOW OF THE SHARE OF DAMAGE TAKEN ON EACH ONE, as the maximum health one below. War trees E3.
-			UCataclysmSkillEffects::ApplyDirectDamage(Self, Other, ByRecentDamage);
+			// NOT THE WEAPON'S OWN BLOW. See `ActOnNearbyNotTheWeaponsOwnBlowDelivery`.
+			UCataclysmSkillEffects::ApplyDirectDamage(
+				Self, Other, ByRecentDamage, ActOnNearbyNotTheWeaponsOwnBlowDelivery());
 			continue;
 		}
 		if (bByMaximumHealth)
 		{
 			// A DIRECT BLOW OF THE SHARE OF MAXIMUM HEALTH ON EACH ONE, as the hit-sized one below. War trees E2.
-			UCataclysmSkillEffects::ApplyDirectDamage(Self, Other, ByMaximumHealth);
+			// NOT THE WEAPON'S OWN BLOW. See `ActOnNearbyNotTheWeaponsOwnBlowDelivery`.
+			UCataclysmSkillEffects::ApplyDirectDamage(
+				Self, Other, ByMaximumHealth, ActOnNearbyNotTheWeaponsOwnBlowDelivery());
 			continue;
 		}
 		if (bByHit)
@@ -12737,8 +12746,8 @@ void UCataclysmAbilitySystemComponent::ActOnNearby(const FCataclysmPoolAction& A
 			// A BLOW OF THE SHARE OF WHAT THE HIT TOOK FROM HEALTH, meeting each enemy's mitigation as a blow does, the
 			// struck one included: "all enemies within". ACT ON EVENT IS DEPTH ONE, so these blows fire none of the
 			// wearer's own rows, this one included.
-			// DELIVERED AS A SHARE OF A BLOW, as the line above is. See `ActOnNearbyShareOfAHitDelivery`.
-			UCataclysmSkillEffects::ApplyDirectDamage(Self, Other, ByHit, ActOnNearbyShareOfAHitDelivery());
+			// DELIVERED AS A SHARE OF A BLOW, as the line above is. See `ActOnNearbyNotTheWeaponsOwnBlowDelivery`.
+			UCataclysmSkillEffects::ApplyDirectDamage(Self, Other, ByHit, ActOnNearbyNotTheWeaponsOwnBlowDelivery());
 			continue;
 		}
 		if (Action.Nearby == ECataclysmNearbyAction::ArmourRemoved)
