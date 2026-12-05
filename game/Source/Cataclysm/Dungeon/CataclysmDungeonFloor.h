@@ -7,6 +7,7 @@
 #include "Dungeon/CataclysmFloorPlan.h"
 #include "CataclysmDungeonFloor.generated.h"
 
+class ACataclysmBreakablePillar;
 class UInstancedStaticMeshComponent;
 class UStaticMesh;
 class UProceduralMeshComponent;
@@ -115,14 +116,18 @@ public:
 
 	/**
 	 * The radius of a Cataclysm boss room's round pillars, in centimetres: 4 m across, the width of the cell each stands
-	 * on, and as tall as a wall. Approved by the coordinating session, 2026-12-04.
+	 * on, and as tall as a wall. Approved by the coordinating session, 2026-12-04. Each pillar is an
+	 * `ACataclysmBreakablePillar` of its own since P4 of the Psyker's fight, built with the same round mesh.
 	 */
 	static constexpr float RoundRoomPillarRadiusCm = 200.0f;
 
-	/** The round room's sections in `RoundRoom`: its floor, its wall, and its four pillars together. */
+	/**
+	 * The round room's sections in `RoundRoom`: its floor and its wall. Its pillars were a third section until P4 of
+	 * the Psyker's fight gave each an actor that can break (`RoundRoomPillars`).
+	 */
 	static constexpr int32 RoundRoomFloorSection = 0;
 	static constexpr int32 RoundRoomWallSection = 1;
-	static constexpr int32 RoundRoomPillarSection = 2;
+	static constexpr int32 RoundRoomSectionsBuilt = 2;
 
 	// ----------------------------------------------------------------------
 	// Building
@@ -161,6 +166,15 @@ public:
 
 	/** The cells `BlockCell` has closed since the floor was built. */
 	const TArray<FIntPoint>& BlockedCells() const { return Blocked; }
+
+	/**
+	 * Walkable again, for a round boss room's pillar that has broken (`ACataclysmBreakablePillar`). Issue #3037, P4 of
+	 * the Psyker's fight. Only a cell the plan lists as a pillar spot and that is still Solid, so nothing else can be
+	 * carved by it.
+	 *
+	 * @return true when the cell was opened
+	 */
+	bool OpenPillarCell(FIntPoint Cell);
 
 	/**
 	 * Builds a hidden chamber beside the floor: `Side` by `Side` cells of ground, walled all round, whose least cell
@@ -312,9 +326,14 @@ public:
 	/** Whether the floor built is a Cataclysm boss room: a round floor, wall and pillars rather than a block per cell. */
 	bool IsRoundRoom() const { return Plan.Layout == ECataclysmFloorLayout::CataclysmBossRoom; }
 
-	/** How many sections `RoundRoom` holds: three on a boss room, its floor, its wall and its pillars, and none on any
-	 * other floor. */
+	/** How many sections `RoundRoom` holds: two on a boss room, its floor and its wall, and none on any other floor. */
 	int32 RoundRoomSectionCount() const;
+
+	/**
+	 * A round boss room's pillars still standing, raised by `Build` on the plan's pillar spots: four on a boss room
+	 * until any breaks, and none on any other floor. Issue #3037, P4 of the Psyker's fight.
+	 */
+	TArray<ACataclysmBreakablePillar*> StandingPillars() const;
 
 	/**
 	 * The vertices and triangles of one section of a round room, in the actor's own space, for a test that checks
@@ -358,7 +377,7 @@ public:
 	 * two metres across and the navigation mesh would route a character through
 	 * it, taking a shortcut the floor plan says is solid.
 	 *
-	 * A CATACLYSM BOSS ROOM NEEDS NONE. Its wall and its pillars are `RoundRoom`'s. Issue #3037.
+	 * A CATACLYSM BOSS ROOM NEEDS NONE. Its wall is `RoundRoom`'s and its pillars are actors of their own. Issue #3037.
 	 */
 	static int32 WallPiecesFor(const FCataclysmFloorPlan& Plan);
 
@@ -380,4 +399,12 @@ private:
 
 	/** See `BuildGeneration`. */
 	int32 Builds = 0;
+
+	/** See `StandingPillars`. Destroyed and emptied by `Build`, and by the floor's own end. */
+	TArray<TWeakObjectPtr<ACataclysmBreakablePillar>> RoundRoomPillars;
+
+	/** Destroys every pillar `RoundRoomPillars` holds and empties it. */
+	void DestroyRoundRoomPillars();
+
+	virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
 };

@@ -24,6 +24,7 @@
 #include "HAL/PlatformTime.h"
 #include "Misc/IQueuedWork.h"
 #include "Misc/QueuedThreadPool.h"
+#include "Dungeon/CataclysmBreakablePillar.h"
 #include "Dungeon/CataclysmFloorObstacle.h"
 
 // For a clicked walk on a real navigation mesh. Issues #1174 and #793.
@@ -832,6 +833,54 @@ bool FCataclysmObstacleRemovedTest::RunTest(const FString& Parameters)
 	TestTrue(TEXT("the rebuild after removing it finished"), WaitForTheNavigationMesh(Setup));
 	TestTrue(TEXT("the cell is on the navigation mesh again"),
 			 Setup.Navigation->ProjectPointToNavigation(Setup.Floor->WorldOfCell(Cell), Landed, CloseEnough));
+	TearDown(Setup);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmBrokenPillarNavigationTest,
+	"Cataclysm.DungeonFloor.ABrokenBossRoomPillarGivesItsCellToTheNavigationMesh",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmBrokenPillarNavigationTest::RunTest(const FString& Parameters)
+{
+	using namespace CataclysmDungeonNavTest;
+
+	// A ROUND BOSS ROOM'S PILLAR, issue #3037, P4 of the Psyker's fight: off the mesh while it stands, by its own
+	// navigation modifier, and its cell back on the mesh once three blocks have broken it. The other three stay off.
+	FNavigableFloor Setup = Build(1, ECataclysmFloorLayout::CataclysmBossRoom);
+	if (!TestTrue(FString::Printf(TEXT("a navigable floor was set up: %s"), *Setup.Trouble), Setup.IsReady())
+		|| !TestTrue(TEXT("set-up: it is the round room"), Setup.Floor->IsRoundRoom()))
+	{
+		TearDown(Setup);
+		return false;
+	}
+	const TArray<ACataclysmBreakablePillar*> Pillars = Setup.Floor->StandingPillars();
+	if (!TestEqual(TEXT("set-up: four pillars stand"), Pillars.Num(), 4))
+	{
+		TearDown(Setup);
+		return false;
+	}
+	FNavLocation Landed;
+	auto OnTheMesh = [&Setup, &Landed](FIntPoint Cell)
+	{
+		return Setup.Navigation->ProjectPointToNavigation(Setup.Floor->WorldOfCell(Cell), Landed, CloseEnough);
+	};
+	ACataclysmBreakablePillar* Broken = Pillars[0];
+	const FIntPoint Cell = Broken->StandsOn();
+	TestFalse(TEXT("set-up: its cell is off the mesh while it stands"), OnTheMesh(Cell));
+
+	for (int32 Block = 0; Block < ACataclysmBreakablePillar::BlocksToBreak; ++Block)
+	{
+		Broken->TakeABlock();
+	}
+	TestTrue(TEXT("the rebuild after it broke finished"), WaitForTheNavigationMesh(Setup));
+	TestTrue(TEXT("**the broken pillar's cell is on the navigation mesh**"), OnTheMesh(Cell));
+	int32 StandingOn = 0;
+	for (int32 Index = 1; Index < Pillars.Num(); ++Index)
+	{
+		StandingOn += OnTheMesh(Pillars[Index]->StandsOn()) ? 1 : 0;
+	}
+	TestEqual(TEXT("**the three still standing are still off it**"), StandingOn, 0);
 	TearDown(Setup);
 	return true;
 }
