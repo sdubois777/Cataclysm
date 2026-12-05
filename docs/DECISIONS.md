@@ -55,6 +55,11 @@ proposed, "We don't need to do it that way though... We have circle shapes in un
 - **The mesh's own triangles are its collision** (complex as simple, BlockAll), and the component is visible to the
   navigation system, so the navigation mesh is built from those triangles. Each triangle is ordered to face the way the
   engine draws, read from the engine's own `UKismetProceduralMeshLibrary::GenerateBoxMesh`.
+- **The wall and the pillars are filled underneath for the navigation mesh** (`bFillCollisionUnderneathForNavmesh`,
+  which the engine's Recast generator turns into `RC_PROJECT_TO_BOTTOM`). They are hollow shells with no bottom face
+  standing on the round floor, and the first window's navigation test found walkable mesh inside the wall on all 72
+  bearings and on all 4 pillar cells. Filled, each triangle is a column down to the bottom of the navigation build,
+  and the floor's top stays walkable.
 - **The grid stays for what reads it**: where the boss, the player, the stairs and the pillars go, and what the floor
   map draws.
 
@@ -67,7 +72,9 @@ smallest boss room, 40 m across". No shipped game was read for the size; it is d
 ### What is not known
 
 - **Nothing has been drawn.** The automation tests run without rendering, so whether the room looks right, which way
-  the faces are lit and whether the material suits a round surface are unseen until someone plays it.
+  the faces are lit and whether the material suits a round surface are unseen until someone plays it. The material
+  is the one the blocks already use, the engine cube's own `WorldGridMaterial`, which is the engine's default grid;
+  every dungeon floor is drawn with it.
 - **Collision cooked while the game runs in a packaged build** has not been tried. The tests run in the editor. The
   plugin is packaged: the build staged on 2026-12-04 lists `ProceduralMeshComponent.uplugin` in
   `Manifest_UFSFiles_Win64.txt`, and its `Cataclysm.exe` holds the plugin's name. No packaged build has used it yet.

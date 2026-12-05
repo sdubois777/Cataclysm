@@ -775,15 +775,14 @@ bool FCataclysmFloorBossRoomIsRoundTest::RunTest(const FString& Parameters)
 			  ACataclysmDungeonFloor::WallPiecesFor(Plan));
 
 	// THE MATERIALS THE CUBES ARE DRAWN WITH, so the room looks like the rest of the dungeon: the floor as the ground
-	// blocks, the wall and the pillars as the wall blocks. And not the engine's default material, which a section
-	// given none is drawn with.
-	UMaterialInterface* Default = UMaterial::GetDefaultMaterial(MD_Surface);
+	// blocks, the wall and the pillars as the wall blocks. The cubes' material is the engine cube's own,
+	// /Engine/EngineMaterials/WorldGridMaterial, which is also the engine's default surface material, so "not the
+	// default" cannot be asked. What is asked: a section given no material answers null from GetMaterial, and the
+	// cubes' material is not null, so the equality checks below fail if a SetMaterial call is missing.
 	UMaterialInterface* GroundMaterial = Floor->Ground->GetMaterial(0);
 	UMaterialInterface* WallMaterial = Floor->Walls->GetMaterial(0);
-	TestTrue(TEXT("set-up: the ground blocks have a material that is not the default"),
-			 GroundMaterial != nullptr && GroundMaterial != Default);
-	TestTrue(TEXT("set-up: the wall blocks have a material that is not the default"),
-			 WallMaterial != nullptr && WallMaterial != Default);
+	TestNotNull(TEXT("set-up: the ground blocks have a material"), GroundMaterial);
+	TestNotNull(TEXT("set-up: the wall blocks have a material"), WallMaterial);
 	TestTrue(TEXT("**the round floor is drawn with the ground blocks' material**"),
 			 Floor->RoundRoom->GetMaterial(ACataclysmDungeonFloor::RoundRoomFloorSection) == GroundMaterial);
 	TestTrue(TEXT("**the round wall is drawn with the wall blocks' material**"),

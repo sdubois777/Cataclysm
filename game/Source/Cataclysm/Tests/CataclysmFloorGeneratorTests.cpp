@@ -2699,7 +2699,10 @@ bool FCataclysmBossRoomShapeTest::RunTest(const FString& Parameters)
 		Unreached += (Plan.Cells[Index] == ECataclysmFloorCell::Floor && Distance[Index] == INDEX_NONE) ? 1 : 0;
 	}
 	TestEqual(TEXT("**every walkable cell can be walked to from the arrival**"), Unreached, 0);
-	TestEqual(TEXT("the boss is 5 cells' walk from the arrival"), Distance[Plan.IndexOf(Plan.Exit)], 5);
+	// SEVEN, NOT FIVE. The arrival is 5 cells west of the boss on the centre row, and the west pillar stands on that
+	// row between them, 2 cells west of the boss. It is the cover the room was designed with, so the walk goes round it.
+	TestEqual(TEXT("the boss is 7 cells' walk from the arrival, round the west pillar"),
+			  Distance[Plan.IndexOf(Plan.Exit)], 7);
 	return true;
 }
 

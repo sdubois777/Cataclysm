@@ -313,7 +313,12 @@ ACataclysmDungeonFloor::ACataclysmDungeonFloor()
 	RoundRoom->SetCollisionEnabled(ECollisionEnabled::QueryAndPhysics);
 	RoundRoom->SetCollisionProfileName(TEXT("BlockAll"));
 	RoundRoom->SetCanEverAffectNavigation(true);
-
+	// FILLED UNDERNEATH FOR THE NAVIGATION MESH. The wall ring and the pillars are hollow shells with no bottom face,
+	// standing on the round floor, so without this Recast finds the floor inside each one with 4 m of open space above
+	// it and builds walkable islands inside the wall and inside every pillar. This rasterises every triangle as a
+	// column down to the bottom of the navigation heightfield (RC_PROJECT_TO_BOTTOM), so the wall and the pillars are
+	// solid to the navigation system. The floor's top stays walkable: only what lies below it is filled.
+	RoundRoom->bFillCollisionUnderneathForNavmesh = true;
 }
 
 int32 ACataclysmDungeonFloor::WallPiecesFor(const FCataclysmFloorPlan& InPlan)
