@@ -4159,15 +4159,26 @@ bool UCataclysmSkillTemplate::ApplyStatedAilmentTo(AActor* Self, AActor* Target,
 	}
 	// AND THE WAR WEAPON SKILLS' CHANCE AND MAGNITUDE (slice WS1, issue #2972): a chance below 100 rolls per blow, and the
 	// ailment lands at the row's magnitude, 1 by default, which is the magnitude every row had before.
-	if (Params.AilmentChancePercent < 100.0f)
+	if (!StatedAilmentChanceLands(Params.AilmentChancePercent))
 	{
-		const float Pinned = CVarCataclysmSkillAilmentRoll.GetValueOnAnyThread();
-		if ((Pinned >= 0.0f ? Pinned : FMath::FRandRange(0.0f, 100.0f)) >= Params.AilmentChancePercent)
-		{
-			return false;
-		}
+		return false;
 	}
 	return UCataclysmAilments::Apply(Self, Target, *Kind, /*Magnitude=*/FMath::Max(0.0f, Params.AilmentMagnitude), this);
+}
+
+bool UCataclysmSkillTemplate::StatedAilmentChanceLands(float ChancePercent)
+{
+	if (ChancePercent >= 100.0f)
+	{
+		return true;
+	}
+	const float Pinned = CVarCataclysmSkillAilmentRoll.GetValueOnAnyThread();
+	return (Pinned >= 0.0f ? Pinned : FMath::FRandRange(0.0f, 100.0f)) < ChancePercent;
+}
+
+float UCataclysmSkillTemplate::HealthShareOf(const AActor* Who)
+{
+	return CataclysmSkillTemplateHealth::ShareOf(Who);
 }
 
 void UCataclysmSkillTemplate::ApplyStatedHitMarksTo(AActor* Self, AActor* Target, float HealthShareBeforeBlow) const

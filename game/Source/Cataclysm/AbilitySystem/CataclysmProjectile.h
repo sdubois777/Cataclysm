@@ -631,6 +631,15 @@ public:
 	FString StatedAilment;
 
 	/**
+	 * The firing row's `AilmentChance` and `AilmentMagnitude`, copied with `StatedAilment` when it is fired: 100 and 1,
+	 * which every row stated before the War weapon skills, for a shot fired by no skill. Issue #3098, ruled by the
+	 * coordinating session 2026-12-05: until then a flown shot laid its stated ailment certainly and at magnitude one,
+	 * whatever its row said, while the same skill's blows through `HitTargets` rolled the chance and took the magnitude.
+	 */
+	float StatedAilmentChancePercent = 100.0f;
+	float StatedAilmentMagnitude = 1.0f;
+
+	/**
 	 * The share of a target's armour each of its contacts ignores: the firing row's `ArmourIgnored=`, copied when it is
 	 * fired, or nought. Carried on each contact's delivery as `NamedArmorPenetrationPercent`. The War Crossbow's Armor
 	 * Piercing Bolt (issue #2972, slice WS4a). PUBLIC, as `StatedAilment` beside it is, so a test can read what was copied.

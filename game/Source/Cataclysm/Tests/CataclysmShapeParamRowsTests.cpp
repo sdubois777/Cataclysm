@@ -10,6 +10,7 @@
 #include "AbilitySystem/CataclysmCombatAttributeSet.h"
 #include "AbilitySystem/CataclysmGroundZone.h"
 #include "AbilitySystem/CataclysmKillFervour.h"
+#include "AbilitySystem/CataclysmMinion.h"
 #include "AbilitySystem/CataclysmShapeParamRows.h"
 #include "AbilitySystem/CataclysmSkillEffects.h"
 #include "AbilitySystem/CataclysmSkillShape.h"
@@ -596,6 +597,82 @@ CATACLYSM_SHAPE_ROWS_TEST(FCataclysmShapeRowsNoBlowBleedShieldTest,
 			 ShapeRowsNoBlowRollBleeds(*this, 30.0f, 70.0f, 0.0f));
 	TestFalse(TEXT("a certain bleed does not land on an enemy with 50 energy shield"),
 			  ShapeRowsNoBlowRollBleeds(*this, 30.0f, 70.0f, 50.0f));
+	return true;
+}
+
+// ==========================================================================
+// Ruling D, 2026-12-05: a summon's Count and Duration rows, at the use and at a re-summon
+// ==========================================================================
+
+CATACLYSM_SHAPE_ROWS_TEST(FCataclysmShapeRowsSummonCountAndDurationTest,
+	"Cataclysm.ShapeParamRows.ASummonsCountAndDurationRowsCombineAtTheUseAndAReSummonReadsTheRowsNow")
+{
+	using namespace CataclysmShapeParamRowsTest;
+
+	// A SUMMON SKILL STATING ONE IMP FOR 10 SECONDS, used once. Carrying 2 of `shape_count` and 5 of `shape_duration`, the
+	// use raises three imps of 15 seconds each: the two rows combine. THE CONTROL carries neither: one imp of 10. Then the
+	// rows change to 8 of `shape_duration` alone, with nothing re-granted and the skill not pressed again, and a minion
+	// lost is replaced (`SummonReplacementAt`, which Press-Ganged and Rekindled call outside any use): it lasts 18.
+	const auto Raised = [this](bool bRows, TArray<float>& OutLifetimes, float& OutReplacement) -> bool
+	{
+		FShapeRowsWorld Scope;
+		if (!TestNotNull(TEXT("a world"), Scope.World))
+		{
+			return false;
+		}
+		const FShapeRowsCaster Caster = ShapeRowsMakeCaster(Scope.World);
+		FGameplayAbilitySpecHandle Handle;
+		UCataclysmSummonSkill* Summon = ShapeRowsGrant<UCataclysmSummonSkill>(
+			Caster, ECataclysmAbilitySlot::Special, TEXT("Type.Melee"), TEXT("Count=1; Duration=10; Minions=Imp:1"), Handle);
+		if (!TestNotNull(TEXT("set-up: a summon skill"), Summon))
+		{
+			return false;
+		}
+		if (bRows)
+		{
+			ShapeRowsSetRows(Caster.AbilitySystem, {
+				{TEXT("shape_count"), {ShapeRowsModifier(ECataclysmStatBucket::Flat, 2.0f, TEXT("Type.Melee"))}},
+				{TEXT("shape_duration"), {ShapeRowsModifier(ECataclysmStatBucket::Flat, 5.0f, TEXT("Type.Melee"))}}});
+		}
+		if (!TestTrue(TEXT("set-up: the summon was used"),
+					  Caster.AbilitySystem->TryActivateAbility(Handle, /*bAllowRemoteActivation=*/false)))
+		{
+			return false;
+		}
+		for (const ACataclysmMinion* Minion : Summon->Minions)
+		{
+			OutLifetimes.Add(IsValid(Minion) ? Minion->GetLifeSpan() : -1.0f);
+		}
+		ShapeRowsSetRows(Caster.AbilitySystem, {
+			{TEXT("shape_duration"), {ShapeRowsModifier(ECataclysmStatBucket::Flat, 8.0f, TEXT("Type.Melee"))}}});
+		const ACataclysmMinion* Replacement = Summon->SummonReplacementAt(FVector(300.0f, 0.0f, 0.0f));
+		OutReplacement = IsValid(Replacement) ? Replacement->GetLifeSpan() : -1.0f;
+		return true;
+	};
+
+	TArray<float> Control;
+	float ControlReplacement = 0.0f;
+	if (!Raised(false, Control, ControlReplacement)
+		|| !TestEqual(TEXT("control: the use raised one imp"), Control.Num(), 1))
+	{
+		return false;
+	}
+	TestEqual(TEXT("control: of 10 seconds"), Control[0], 10.0f, 0.01f);
+
+	TArray<float> WithRows;
+	float Replacement = 0.0f;
+	if (!Raised(true, WithRows, Replacement)
+		|| !TestEqual(TEXT("carrying a count of 2, the use raised three imps"), WithRows.Num(), 3))
+	{
+		return false;
+	}
+	for (int32 Index = 0; Index < WithRows.Num(); ++Index)
+	{
+		TestEqual(*FString::Printf(TEXT("and imp %d lasts 15 seconds: the duration row combines with the count"), Index),
+				  WithRows[Index], 15.0f, 0.01f);
+	}
+	TestEqual(TEXT("a replacement made after the rows changed reads them now: 18 seconds"), Replacement, 18.0f, 0.01f);
+	TestEqual(TEXT("control: and the control's replacement read the same row, 18"), ControlReplacement, 18.0f, 0.01f);
 	return true;
 }
 

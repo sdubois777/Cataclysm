@@ -1525,6 +1525,19 @@ public:  // THE STATED AILMENT AND THE WAR WEAPON SKILLS' MARKS, public so `Cata
 	 * `KillsBelowPercent`, judged on what the blow left. Executioner's Arc.
 	 */
 	void ApplyStatedHitMarksTo(AActor* Self, AActor* Target, float HealthShareBeforeBlow = -1.0f) const;
+
+	/**
+	 * Whether a blow's roll of a row's `AilmentChance` lands: true at 100 or more, otherwise a draw below the chance, the
+	 * draw pinned by `Cataclysm.SkillAilmentRoll` for tests. The one roll `ApplyStatedAilmentTo` makes, public so a fired
+	 * projectile, which lands after its skill's use, rolls the same (issue #3098).
+	 */
+	static bool StatedAilmentChanceLands(float ChancePercent);
+
+	/**
+	 * `Who`'s health over its maximum health, in percent from 0 to 100, or below nought when it cannot be read. The share a
+	 * gated stagger (`StaggerAbovePercent`) is judged on, asked before a blow. Public for a fired projectile (issue #3098).
+	 */
+	static float HealthShareOf(const AActor* Who);
 protected:
 
 	/**

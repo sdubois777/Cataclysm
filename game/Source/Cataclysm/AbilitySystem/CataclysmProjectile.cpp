@@ -320,6 +320,9 @@ ACataclysmProjectile* ACataclysmProjectile::Fire(
 		// AND THE AILMENT ITS ROW STATES, read off the firing skill here rather than added to the argument list above,
 		// so the three places that fire a shot carry it without each being told. Issue #2580, [N1].
 		Projectile->StatedAilment = Firing->Params.Ailment;
+		// AND ITS CHANCE AND MAGNITUDE, so the shot lays it as the skill's other blows do. Issue #3098.
+		Projectile->StatedAilmentChancePercent = Firing->Params.AilmentChancePercent;
+		Projectile->StatedAilmentMagnitude = Firing->Params.AilmentMagnitude;
 
 		// AND THE SHARE OF ARMOUR ITS ROW'S BLOWS IGNORE, read the same way and for the same reason: the War Crossbow's
 		// Armor Piercing Bolt (issue #2972, slice WS4a, `ArmourIgnored`). Nought for every other row.
@@ -767,6 +770,13 @@ void ACataclysmProjectile::HitOne(AActor* Target)
 	// does; one for every other target. 2026-11-25, ahead of its window.
 	Percent *= UCataclysmEnemyModifiers::ShareOfProjectileDamageTaken(Target);
 
+	// THE TARGET'S SHARE OF ITS HEALTH BEFORE THIS CONTACT, for a firing row whose stagger is gated on it, as
+	// `UCataclysmSkillTemplate::HitTargets` asks it before its blow. Below nought for every other shot. Issue #3098.
+	const UCataclysmSkillTemplate* MarkingSkill = Cast<const UCataclysmSkillTemplate>(FiringSkill.Get());
+	const float HealthShareBeforeContact = MarkingSkill && MarkingSkill->Params.StaggerAbovePercent > 0.0f
+		? UCataclysmSkillTemplate::HealthShareOf(Target)
+		: -1.0f;
+
 	FCataclysmDamageResult Resolved;
 	const float Dealt = UCataclysmSkillEffects::ApplyHit(
 		Firer, Target, Percent, SkillTags, Delivery, &Resolved);
@@ -825,19 +835,30 @@ void ACataclysmProjectile::HitOne(AActor* Target)
 		}
 
 		// AND THE AILMENT THE FIRING ROW STATES, BY THE BURN'S OWN RULE: landed, and carrying damage. Issue #2580,
-		// [N1]. At magnitude one, with the firing skill when it is still there, as
-		// `UCataclysmSkillTemplate::ApplyStatedAilmentTo` lays it for every blow that passes through `HitTargets`.
+		// [N1]. With the firing skill when it is still there, as `UCataclysmSkillTemplate::ApplyStatedAilmentTo` lays it
+		// for every blow that passes through `HitTargets`: AT THE ROW'S CHANCE AND MAGNITUDE since issue #3098 (ruled by
+		// the coordinating session 2026-12-05), which until then this left out, laying it certainly and at one.
 		if (!StatedAilment.IsEmpty() && !Resolved.bEvaded && SpentMoreMultiplier > 0.0f)
 		{
 			const FCataclysmAilmentKind* Kind = UCataclysmAilments::KindNamedInASkillRow(StatedAilment);
 			// A STATED BLEED STILL NEEDS HEALTH (the owner, 2026-11-26), as `ApplyStatedAilmentTo` asks.
 			if (Kind && (!UCataclysmAilments::IsBleed(*Kind)
-						 || UCataclysmAilments::BlowCanCarryABleed(Target, Resolved.DealtToHealth)))
+						 || UCataclysmAilments::BlowCanCarryABleed(Target, Resolved.DealtToHealth))
+				&& UCataclysmSkillTemplate::StatedAilmentChanceLands(StatedAilmentChancePercent))
 			{
-				UCataclysmAilments::Apply(Firer, Target, *Kind, /*Magnitude=*/1.0f, FiringSkill.Get(),
-					/*DamageType=*/NAME_None, /*Seconds=*/0.0f, /*SkillTagsWithNoSkill=*/nullptr,
+				UCataclysmAilments::Apply(Firer, Target, *Kind, /*Magnitude=*/FMath::Max(0.0f, StatedAilmentMagnitude),
+					FiringSkill.Get(), /*DamageType=*/NAME_None, /*Seconds=*/0.0f, /*SkillTagsWithNoSkill=*/nullptr,
 					/*SkillRowWithNoSkill=*/FiringSkillRow);
 			}
+		}
+
+		// AND THE WAR WEAPON SKILLS' MARKS THE FIRING ROW STATES (armour removed, damage taken increased, a stagger and an
+		// execute), by the same rule, as `HitTargets` lays them after its blow. Issue #3098, ruled by the coordinating
+		// session 2026-12-05: until then a flown shot laid none, so Catapult Stone's `ArmourRemoved=25` reached nothing it
+		// flew into. Read off the firing skill, so a shot whose skill has gone lays none.
+		if (MarkingSkill && !Resolved.bEvaded && SpentMoreMultiplier > 0.0f)
+		{
+			MarkingSkill->ApplyStatedHitMarksTo(Firer, Target, HealthShareBeforeContact);
 		}
 
 		// AND THE FERVOUR THIS ENEMY EARNS THE FIRER, when the shot landed.

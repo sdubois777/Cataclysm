@@ -12,7 +12,10 @@ Decisions made outside the Google Drive documents, newest first.
 `CataclysmNecromancerArmy.cpp`, `CataclysmRisingCurse.cpp` and `CataclysmRisenImps.cpp`, `CataclysmAilments.h` and
 `.cpp` (`RollChancesOn`), `CataclysmGroundZone.h` and `.cpp` (`ChancesItCarries`), `CataclysmAbilitySystemComponent.h`
 and `.cpp` and `CataclysmStatPipeline.h` and `Items/CataclysmItem.cpp` (the `roll_skill_ailments` action),
-`Character/CataclysmPlayerClassStats.cpp` (`StatsWithNoAttribute`), `tools/generate_datatables.py`, and the tests named
+`Character/CataclysmPlayerClassStats.cpp` (`StatsWithNoAttribute`), `CataclysmProjectile.h` and `.cpp` (a flown shot's
+ailment chance and marks), the rack, marked-area, plant and possession paths in `CataclysmSkillTemplates.cpp`
+(`ProjectilesOfOneThrow`, `ThrowOne`, `ThrowOneAtTheMarkedArea`, `FinishOneShot`, `OnRackShotFinished`,
+`PullTheWeaponFree`, `Possess`), `tools/generate_datatables.py`, and the tests named
 under "What guards it". Issue #3098, Parts 1, 2 and 4.
 
 ### What was decided
@@ -107,6 +110,64 @@ rows in `docs/Skill_Enchantments.md`) or with no blow at all (23 rows) could not
   no damage to health to read, so the shield left is what decides. **The building session's judgement, accepted by
   the coordinating session.**
 
+**Every instance a use makes gets what a row adds** (#3098). The owner's ruling above, "if an enchantment adds multiple
+projectiles, and another enchantment makes them explode, then all of your projectiles from that skill should explode",
+was read by the coordinating session (2026-12-05) as a rule over every instance one use creates: each projectile of a
+fan, each throw of a rack, each point of a scattered rack, each returning shot and each extra summon. Every path that
+skipped what a finished shot or a landed blow lays was fixed here, each with a test:
+
+1. **Each throw of a rack is fanned as a single throw is.** `ProjectilesOfOneThrow` answers one plus what
+   `projectile_count` adds, and `ThrowOne` fires that many round the aim, ten degrees apart. **This replaces, for racks
+   only, the ruling of 2026-10-12 (R5) that a rack fires one at a time.** `ProjectilesOfOneUse` still answers one for a
+   rack, because a use of a rack is still one throw at a time. A rack carrying no row throws one a throw, exactly as
+   before. Reaches Butcher's Bill, Restless Spirits, None Spared and Artillery Barrage, and only for a player carrying
+   `projectile_count`: `Positive_Skills_get_1_4_to_projectile_count#1` (scoped `Type.Projectile`, which all four carry)
+   and `SoulCollector_capstone_50#4` and `#8`.
+2. **Each shot of a rack leaves what a finished shot leaves** (`FinishOneShot`, run by `OnRackShotFinished`): the
+   ground its row states, the zone a row gives a shot that states none, the caster's minions and remains detonated
+   along its flight, curses spread, an `OnDeath` Release, and a buried weapon. Until now a rack's axes left none of
+   these. None of the four shipped racks states ground or an `OnDeath` word, so what changes in play is what a player's
+   rows give: `Positive_Your_spells_leave_a_persistent_AOE_zone_at_the_i#1` (scoped `Type.Spell`) now reaches Restless
+   Spirits' shots, and Mantle of Bone's remains detonation now reaches every rack's shots.
+3. **A rack that puts nothing in the air strikes through `HitTargets`** and lays the row's named effects after it.
+   Until now it called `ApplyHit` by hand and laid no `Burn=1`, no stated ailment or War mark, no forced movement and
+   no named effect. No shipped rack states no speed and no `ScatterRadius`, so nothing shipped changes.
+4. **A scattered rack throws one point for each projectile of the throw** (`ThrowOneAtTheMarkedArea`), each its own
+   point of the spiral, and each leaves what a finished shot leaves: the row zone, and the caster's minions and remains
+   detonated. Until now a point left neither. Reaches Artillery Barrage.
+5. **A planted weapon's eruption lays the row's named effects** (`PullTheWeaponFree`), as `SwingOnce` does after its
+   blow. Buried Fire, the shipped plant, states no `Effect`, so nothing shipped changes.
+6. **A possession's blow lays the row's named effects** (`Possess`), while the target is still held alive. Subjugate,
+   the shipped possession, states no `Effect`, so nothing shipped changes.
+
+**A flown shot rolls its row's ailment chance and lays its War marks** (#3098, ruled by the coordinating session
+2026-12-05). Until now a projectile's contact laid its row's ailment certainly and at magnitude one, whatever
+`AilmentChance` and `AilmentMagnitude` said, and laid none of `ApplyStatedHitMarksTo`'s marks (armour removed, damage
+taken increased, the stagger and the execute), which every blow through `HitTargets` lays. It now does both, by the same
+rule as the ailment: landed, not evaded, and carrying damage. This changes the first shot of three shipped skills:
+
+- **Thrown Axe** (`War_Axe_Special`, `AilmentChance=40`) and **Bolas** (`War_Fist_Special`, `AilmentChance=40`) now
+  bleed 40% of the time, as their text says ("Each enemy hit has a 40% chance to begin bleeding"), instead of always.
+- **Catapult Stone** (`War_Warhammer_Special`, `ArmourRemoved=25; ArmourRemovedDuration=8`) now removes the armour of
+  what it flies into, as its text says ("shattering armor on all enemies hit by 25% for 8 seconds"). Until now it
+  removed none.
+
+**One enemy is still struck by at most one projectile of one use. The owner's ruling** (2026-12-05, through the
+coordinating session), verbatim, and the reason the default stands:
+
+> "There's a word for that in the arpg community. It's called "shotgunning" and it's incredibly powerful and sought
+> after. I think we can default them to not shotgun, and then add some generic t1 enchantments that are things like,
+> "all of your projectile attacks can now shotgun""
+
+So the ruling of 2026-10-12 (R4) is kept: the projectiles of one fanned throw share one record of which first landed on
+each enemy, and a later throw of a rack may strike it again, as a rack always has. A scattered rack's points keep the
+same rule within one throw. The enchantments that let a skill shotgun are a later change, not this one.
+
+**A piercing skill does not yet explode per shot.** A projectile that does not pierce already goes off in its radius
+where it stops, so N shots of such a skill go off N times, and a test holds that. A projectile that pierces never stops
+at an enemy, and no stat yet makes a piercing shot go off where its flight ends. That mechanism belongs to the War
+skills' work, which is where the coordinating session placed it, and is not built here.
+
 **Minion ailment stats (#3098, Part 6) are not built here.** They are to be proposed to the coordinating session
 separately, after this change merges, starting from the owner's ruling of 2026-11-28 that minions are allies.
 
@@ -156,7 +217,26 @@ The Unreal tests, group `Cataclysm.ShapeParamRows.`:
 - `AReaderOutsideAUseReadsTheRowsNow`;
 - `AZoneRollsTheChancesOfTheSkillThatLeftIt`;
 - `RollSkillAilmentsAddsThePlayersChanceWithNoBlow`;
-- `WithNoBlowABleedLandsOnlyWhereNoEnergyShieldIsLeft`.
+- `WithNoBlowABleedLandsOnlyWhereNoEnergyShieldIsLeft`;
+- `ASummonsCountAndDurationRowsCombineAtTheUseAndAReSummonReadsTheRowsNow`.
+
+Every instance a use makes, group `Cataclysm.ProjectileCount.`:
+
+- `ARackFansEachThrowAndASkillThatStatesNoSpeedFiresWhatItFiredBefore`, which was
+  `ASkillThatThrowsRepeatedlyAndASkillThatStatesNoSpeedFireWhatTheyFiredBefore` and asserted the R5 rule this change
+  replaces: carrying 4, a rack's first throw is now five and a rack of three throws fifteen; the control, carrying no
+  row, still throws one and then three;
+- `EachShotOfARackLeavesTheZoneARowGivesItAndTheRowsCombine`;
+- `ARackThatPutsNothingInTheAirLaysItsRowsAilmentThroughTheSharedBlow`;
+- `AScatteredRackThrowsAPointForEachProjectileAndEachLeavesItsZone`, which also holds that an enemy every point of a
+  throw reached is struck once by that throw;
+- `AFlownShotRollsItsRowsAilmentChanceAndLaysItsMarks`;
+- `NShotsThatDoNotPierceGoOffNTimesAndEachLeavesItsZone`, with its N=1 control;
+- `EveryShotOfAUseComesBackWhenARowMakesTheSkillReturn`.
+
+And `Cataclysm.Skills.APlantedWeaponsEruptionLaysTheRowsNamedEffectsOnWhatItLandedOn` and
+`Cataclysm.Command.APossessionsBlowLaysTheRowsNamedEffectsOnWhatItLandedOn`, each with a row stating no effect as its
+control.
 
 `Cataclysm.StatExemption.EveryStatWithNoAttributeIsActuallyRead` gains one probe per shape stat: each is granted on the
 first shape that acts on its key and must change the parameters. The existing `Cataclysm.Ailments.`,

@@ -36289,4 +36289,45 @@ bool FCataclysmImmuneToSlowIgnoresReductionsTest::RunTest(const FString&)
 	return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmPulledWeaponLaysItsNamedEffectsTest,
+	"Cataclysm.Skills.APlantedWeaponsEruptionLaysTheRowsNamedEffectsOnWhatItLandedOn",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmPulledWeaponLaysItsNamedEffectsTest::RunTest(const FString&)
+{
+	using namespace CataclysmSkillTest;
+
+	// ISSUE #3098: an effect a row states reaches every blow of its skill, the planted weapon's eruption included, as
+	// `SwingOnce` lays it after its blow. A Buried Fire row with `Effect=Weaken` beside it, planted, and pulled free with
+	// an enemy 2 m from the sword. THE CONTROL is the same row stating no effect.
+	const auto WeakenedByTheEruption = [this](const TCHAR* Row) -> bool
+	{
+		UWorld* World = MakeWorld();
+		ON_SCOPE_EXIT { World->DestroyWorld(false); };
+		FScopedFighter Caster(World, FVector::ZeroVector);
+		// FORTY METRES OFF WHILE THE SWORD GOES IN, so the plant's own swing cannot be what weakened it.
+		FScopedFighter ByTheSword(World, FVector(40 * M, 0, 0));
+		UCataclysmStrikeSkill* Plant =
+			GrantSkill<UCataclysmStrikeSkill>(Caster, ECataclysmAbilitySlot::Special, Row, TEXT("Buried Fire"));
+		if (!TestNotNull(TEXT("set-up: the plant"), Plant) || !TestTrue(TEXT("set-up: it activates"), Activate(Caster, Plant))
+			|| !TestNotNull(TEXT("set-up: the weapon stands in the ground"), ACataclysmPlantedWeapon::HeldBy(Caster.Actor)))
+		{
+			return false;
+		}
+		TestFalse(TEXT("set-up: the plant's own swing weakened nothing"),
+				  UCataclysmSkillEffects::HasTag(ByTheSword.Actor, UCataclysmSkillShapes::StatusTagFor(TEXT("Weaken"))));
+		ByTheSword.Actor->SetActorLocation(FVector(2 * M, 0, 0));
+		TestEqual(TEXT("set-up: the eruption caught the enemy by the sword"), Plant->PullTheWeaponFree(), 1);
+		return UCataclysmSkillEffects::HasTag(ByTheSword.Actor, UCataclysmSkillShapes::StatusTagFor(TEXT("Weaken")));
+	};
+
+	TestTrue(TEXT("a row stating Effect=Weaken weakens what its eruption landed on"),
+			 WeakenedByTheEruption(TEXT("Radius=4; Angle=360; GroundRadius=4; GroundDuration=10; GroundPercent=10.0; "
+										"DisarmsUntilRecalled=1; Effect=Weaken")));
+	TestFalse(TEXT("the control: the same row stating no effect weakens nothing"),
+			  WeakenedByTheEruption(TEXT("Radius=4; Angle=360; GroundRadius=4; GroundDuration=10; GroundPercent=10.0; "
+										 "DisarmsUntilRecalled=1")));
+	return true;
+}
+
 #endif // WITH_AUTOMATION_TESTS

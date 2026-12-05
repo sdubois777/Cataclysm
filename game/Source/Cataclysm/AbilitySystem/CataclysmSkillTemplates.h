@@ -650,6 +650,16 @@ public:
 	int32 ProjectilesOfOneUse() const;
 
 	/**
+	 * How many projectiles one throw of this skill puts in the air: `ProjectilesOfOneUse` for a skill that throws once,
+	 * and for a skill that throws repeatedly one plus `ExtraProjectilesWithRows` on EACH THROW, fanned as a single throw's
+	 * are (issue #3098, ruled by the coordinating session 2026-12-05 under the owner's rule that the effects an
+	 * enchantment gives a skill reach every instance a use creates). A rack throwing at nothing in the air (no speed and
+	 * no `ScatterRadius`) still throws one. A rack scattering over a marked area lands this many points a throw. Replaces
+	 * the ruling of 2026-10-12 (R5) that a skill which throws repeatedly gets no added projectiles.
+	 */
+	int32 ProjectilesOfOneThrow() const;
+
+	/**
 	 * How many degrees from the aim projectile `Index` of `Total` flies, counting from nought. Nought for a lone
 	 * one, and for the middle one of an odd number.
 	 */
@@ -956,6 +966,20 @@ private:
 
 	/** Called when a fired projectile stops. Leaves ground and ends the ability. */
 	void OnProjectileFinished(ACataclysmProjectile* Projectile);
+
+	/**
+	 * Called when a projectile a rack threw stops: what `FinishOneShot` leaves, and nothing about the use, which the rack's
+	 * count or its time ends. Issue #3098: until 2026-12-05 nothing was hooked to a rack's axe, so each skipped its ground,
+	 * its zone, the minions it detonates, the curses it spreads, the line it binds and the weapon it buries.
+	 */
+	void OnRackShotFinished(ACataclysmProjectile* Projectile);
+
+	/**
+	 * What one finished projectile of this skill leaves, whatever threw it: the ground or the row's zone where its flight
+	 * ended, the caster's minions on its line detonated, the curses on what it struck spread, what it pinned bound into a
+	 * line, and its weapon buried. Shared by a single throw's projectiles and a rack's, so every instance leaves the same.
+	 */
+	void FinishOneShot(ACataclysmProjectile* Projectile);
 
 	/**
 	 * Tell a fired projectile how many times it glances onward, how far a glance looks and what each adds.
