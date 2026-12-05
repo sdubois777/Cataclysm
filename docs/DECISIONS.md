@@ -158,6 +158,71 @@ is replaced by `Cataclysm.Travel.ADeathInTheCataclysmDungeonLosesTheRunAndGoesBa
 
 ---
 
+## 2026-12-04 — A round boss room's four pillars are actors that break on the third Hurled Ruin block that stops on them
+
+**Affects:** `game/Source/Cataclysm/Dungeon/CataclysmBreakablePillar.h` and `.cpp` (new);
+`game/Source/Cataclysm/Dungeon/CataclysmRoundMesh.h` and `.cpp` (new, moved out of `CataclysmDungeonFloor.cpp`);
+`game/Source/Cataclysm/Dungeon/CataclysmDungeonFloor.h` and `.cpp` (`StandingPillars`, `OpenPillarCell`; the pillar
+section removed from `RoundRoom`); `game/Source/Cataclysm/AbilitySystem/CataclysmProjectile.h` and `.cpp`
+(`WhatBlockedIt`); `game/Source/Cataclysm/Character/CataclysmPsykerCharacter.h` and `.cpp` (Hurled Ruin counts its
+blocks); `game/Source/Cataclysm/Tests/CataclysmBreakablePillarTests.cpp` (new),
+`game/Source/Cataclysm/Tests/CataclysmDungeonFloorTests.cpp`, `game/Source/Cataclysm/Tests/CataclysmBossFloorTests.cpp`
+and `game/Source/CataclysmEditor/Tests/CataclysmDungeonNavigationTests.cpp`;
+`tools/tests/test_breakable_pillars_match_the_proposal.py` (new); `docs/Cataclysm_GDD_v2.md` (the Psyker
+subsection's heading); this file. Issue #3037, slice S4, P4 of
+`docs/Proposal_Psyker_Boss_Fight.md`.
+
+### What the design states, built as stated
+
+- **"Put a pillar between yourself and the Psyker: the block stops on geometry. Each pillar breaks after three
+  blocks"** (the proposal's row 2, Hurled Ruin). A block already stopped on anything solid
+  (`ACataclysmProjectile`'s Visibility trace); it now also records which actor stopped it, and a pillar that stopped
+  one of the Psyker's blocks counts it.
+- **"Pillars break after three blocks, as before, at the same rate as one Psyker"** during Mirror Split. Each body is a
+  Psyker (`ACataclysmPsykerBodyCharacter`) and throws through the Psyker's own `UseEnemyAbility`, which listens for
+  the block to stop, so a body's block counts as the Psyker's does; a body's three blocks breaking a pillar is an
+  automation test of its own.
+
+### The coordinating session's judgements, approved 2026-12-04
+
+The proposal leaves these open. The writing session proposed each and the coordinating session approved them on
+2026-12-04 as its own judgements, changing the first. **The project owner may change any of them after playing the
+fight.**
+
+| What | Judgement | Why |
+|---|---|---|
+| What a pillar is | An actor of its own, `ACataclysmBreakablePillar`, with its own procedural mesh built by the room's 128-sided cylinder, moved to `CataclysmRoundMesh` so the room and the pillar share one copy; BlockAll; the walls' material; a NavArea_Null navigation modifier over its cell | The coordinating session changed the proposed engine cylinder to this: the engine's has few sides, and the owner asked for round shapes after saying every level is "a bunch of corners". The modifier is the floor obstacle's method, measured 2026-10-02 |
+| Which rooms | Every round boss room, Demonic, War and Death, has the four actors | One way to build the room; only the Psyker's blocks count, so War's and Death's pillars never break |
+| What counts as a block | Only a Psyker's Hurled Ruin block that stops on the pillar. No player skill, no other creature's shot, not Psychic Collapse, Mind Lash or a body's landing | The proposal's "after three blocks" is about Hurled Ruin |
+| Blocks to break | 3. Ability level 4's 2 (contributions) is a constant ready for slice S4 and is not read | The proposal's figures; the contributions are S4's, as Mirror Split's fourth body is |
+| When it breaks | As the third block's burst lands, so the third is still stopped and a pillar always stops three. Broken: its collision off, the actor destroyed (taking its navigation modifier), its cell walkable in the plan | Cover that is used up, without a block passing through it |
+| The tell | It darkens a step on each of the first two blocks and is gone on the third. No art and no effect on breaking | A placeholder until the owner has seen it |
+| Saved | Not saved. A fight loaded part way has four whole pillars | No floor obstacle is saved; saving these would need a save-version change |
+| The burst behind cover | Unchanged: 1.5 m from where the block stops | A player against the far side of a 4 m pillar is at least 4 m from where the block stops |
+| The anchors, the split's landing points | Unchanged | Both test for solid geometry when they are placed, so a broken pillar frees room |
+
+**This replaces two lines of the round room's entry, below:** its pillars are no longer "in the same component" as
+the floor and wall, and they are no longer taken off the navigation mesh by that component's filling underneath, which
+now serves the wall alone. Their shape, place and material are unchanged.
+
+### Found while building it, and decided by the writing session
+
+- **The walls' material has no colour to set** (the engine's `WorldGridMaterial` has no parameters), so a struck
+  pillar changes to the engine's basic shape material, whose "Color" it darkens: 40% of white after one block, 15%
+  after two.
+- **The pillar removed for a broken one is not marked by an effect.** The only ready effect is the danger marker, which
+  says an attack is coming, so none is shown.
+
+### What guards it
+
+Automation tests in `CataclysmBreakablePillarTests.cpp` (five: two of the pillar alone, the Psyker's blocks, a Mirror Split
+body's blocks, and a shot that is not the Psyker's), `CataclysmDungeonFloorTests.cpp` (the room's shape, now two
+sections and four pillar actors) and `CataclysmDungeonNavigationTests.cpp` (a broken pillar's cell is back on the
+navigation mesh); `tools/tests/test_breakable_pillars_match_the_proposal.py` pins the two figures to the proposal's
+sentences and checks the round mesh exists once.
+
+---
+
 ## 2026-12-04 — At 20% the Psyker splits into three bodies that each hold a third of its health and carry its stats; they join after 20 seconds, and Psychic Collapse is smaller and weaker for each one killed
 
 **Affects:** `game/Source/Cataclysm/Character/CataclysmPsykerCharacter.h` and `.cpp`;
@@ -243,6 +308,20 @@ contributed Psyker attacked faster than its bodies. `TakeTheStatsOf` now copies 
 `tools/tests/test_a_split_body_copies_what_the_psyker_carries.py` named exactly those three before it did.
 The creatures per call are none for the Psyker, which calls nothing, and the drawn modifiers were already copied as
 rows; both are copied so a body is the Psyker's figures whole.
+
+### The Psyker dies with its last body even when it is immune to the body's killer, 2026-12-05
+
+**The coordinating session's judgement; the project owner may change it.** A Cataclysm boss's scripted death is not
+refused by the player's "immune after 15 seconds" row (`EnchantmentEffects.csv`,
+`Negative_Enemies_that_have_been_alive_for_more_than_15_se#1`). Design's review of P3 found the refusal: the row makes
+an enemy immune to its wearer 15 seconds after the wearer's first blow in one unbroken combat, fighting the bodies
+keeps that combat unbroken, and `DieWithItsLastBody` took the Psyker's health in the killer's name through
+`UCataclysmSkillEffects::ReduceHealthDirectly`, which refuses a loss to a character immune to its instigator. The
+Psyker then came back in phase 3, immune to that player until they had been out of combat for 3 seconds.
+`ReduceHealthDirectly` now takes an optional `bEvenIfImmune`, false by default, and only `DieWithItsLastBody` passes
+true; the killer is still the instigator, so the death keeps its killer. The row still applies to ordinary blows,
+including on the bodies. Tested by `Cataclysm.Psyker.ItDiesWithItsLastBodyEvenWhenItIsImmuneToTheBodysKiller`.
+Built on the breakable pillars' pull request (P4) rather than on its own.
 
 ### What guards it
 
