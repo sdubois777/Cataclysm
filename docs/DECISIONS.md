@@ -31,6 +31,11 @@ the adds.
   Psychic Conduits and the split bodies. Any other creature is described as before, under the strip.
 - **Each creature the fight raised carries the ordinary overhead bar from the moment it stands**, even unhurt. Every
   other creature still shows one only once hurt.
+- **The strip's text is drawn at relative scale 0.7**, the size the old bar's health figures and the creature panel's
+  lines already used, so the owner has read text at that size in this HUD. Measured with the real font, a line is
+  18 px and the strip's bottom edge is 49 px. A scale of 0.45 was tried first and measured 12 px a line; it was
+  rejected as smaller than anything the HUD drew. Whether 0.7 reads well enough during a fight is for the owner to
+  judge in play.
 - **The count of the adds still standing stays on the strip**, because the anchors and conduits stand on a ring 12 m
   out and some can be off screen with their bars.
 

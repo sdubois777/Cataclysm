@@ -139,10 +139,12 @@ public:
 	static constexpr float GapToCreaturePanelPx = 8.0f;
 
 	/**
-	 * The strip's one line of text, relative to a damage number: smaller than the creature panel's 0.7, within the
-	 * empire status line's own range (0.6, shrinking to 0.35).
+	 * The strip's one line of text, relative to a damage number: 0.7, the size the old boss bar's figures and the
+	 * creature panel's lines are drawn at, so it is a size the owner has already read in this HUD rather than a new
+	 * smaller one. Measured with the real font, a line is 18 px and the strip's bottom edge 49 px. The coordinating
+	 * session's judgement, 2026-12-05; 0.45 measured 12 px.
 	 */
-	static constexpr float StripTextScale = 0.45f;
+	static constexpr float StripTextScale = 0.7f;
 
 	/** The mark's colour, as six-digit sRGB hex: the panel's ink, so it reads against the red fill and the panel. */
 	static const TCHAR* MarkHex;
