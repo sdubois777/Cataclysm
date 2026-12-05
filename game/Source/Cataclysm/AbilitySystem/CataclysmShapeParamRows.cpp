@@ -107,9 +107,12 @@ namespace CataclysmShapeParamRows
 			{
 				return Stamped.BurstPercentOfMaximumHealth > 0.0f;
 			}
+			// NO ROW GIVES `Gore`, and it has no stat in `Stats()` (issue #3098): Gore needs an `OnDeathAilment`, and a skill's
+			// row may state one only beside `OnDeath=Gore`, so the only skill a Gore row could change already gores. A Gore
+			// row carrying its own ailment would need a new stat, and is not built.
 			if (Word == TEXT("Gore"))
 			{
-				return !Stamped.OnDeathAilment.IsEmpty();
+				return false;
 			}
 		}
 		if (Key == TEXT("ScalingSource") && Word == TEXT("FervourSpent"))
@@ -181,7 +184,6 @@ const TArray<FCataclysmShapeParamStat>& UCataclysmShapeParamRows::Stats()
 		{TEXT("shape_on_death_release"), TEXT("OnDeath"), TEXT("Release")},
 		{TEXT("shape_on_death_leap"), TEXT("OnDeath"), TEXT("Leap")},
 		{TEXT("shape_on_death_burst"), TEXT("OnDeath"), TEXT("Burst")},
-		{TEXT("shape_on_death_gore"), TEXT("OnDeath"), TEXT("Gore")},
 		{TEXT("shape_scaling_source_kill"), TEXT("ScalingSource"), TEXT("Kill")},
 		{TEXT("shape_scaling_source_burning"), TEXT("ScalingSource"), TEXT("Burning")},
 		{TEXT("shape_scaling_source_bleeding"), TEXT("ScalingSource"), TEXT("Bleeding")},

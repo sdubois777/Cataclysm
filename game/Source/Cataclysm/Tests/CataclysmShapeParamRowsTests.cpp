@@ -188,6 +188,48 @@ namespace CataclysmShapeParamRowsTest
 		const FCataclysmAilmentKind* Kind = UCataclysmAilments::KindNamed(Ailment);
 		return Kind && UCataclysmSkillEffects::HasTag(Creature, ShapeRowsTag(Kind->TagName));
 	}
+
+	/**
+	 * Uses the skill, and fails naming the use when it did not run. A refused use leaves `Params` as the last use rebuilt
+	 * them, which reads as a wrong number rather than as a use that never happened. Issue #3098: that is how the first
+	 * Unreal run of these tests failed.
+	 */
+	bool ShapeRowsUse(FAutomationTestBase& Test, const FShapeRowsCaster& User, FGameplayAbilitySpecHandle Handle,
+					  const TCHAR* What)
+	{
+		return Test.TestTrue(FString::Printf(TEXT("%s: the use ran"), What),
+							 User.AbilitySystem->TryActivateAbility(Handle, /*bAllowRemoteActivation=*/false));
+	}
+
+	/**
+	 * Writes into the run's log what would stand in the way of the skill's next use: whether it is still running, and
+	 * whether its cooldown and its cost allow it now. Read before `ShapeRowsClearTheWay`, so the log says what refused
+	 * a second use when nothing clears the way.
+	 */
+	void ShapeRowsSayWhatStandsInTheWay(FAutomationTestBase& Test, UCataclysmSkillTemplate* Skill,
+										FGameplayAbilitySpecHandle Handle, const TCHAR* When)
+	{
+		const FGameplayAbilityActorInfo* Info = Skill->GetCurrentActorInfo();
+		Test.AddInfo(FString::Printf(TEXT("%s: still running %s; its cooldown %s a use now; its cost %s it"), When,
+									 Skill->IsActive() ? TEXT("yes") : TEXT("no"),
+									 Skill->CheckCooldown(Handle, Info) ? TEXT("allows") : TEXT("refuses"),
+									 Skill->CheckCost(Handle, Info) ? TEXT("allows") : TEXT("refuses")));
+	}
+
+	/**
+	 * Ends the skill's use if it is still running and takes away its slot's cooldown and mana cost, so the caster's next
+	 * use of it is refused by nothing these tests are about. The same caster keeps its rows: these tests are about a row
+	 * gained or lost between two uses by one player.
+	 */
+	void ShapeRowsClearTheWay(const FShapeRowsCaster& User, UCataclysmSkillTemplate* Skill, FGameplayAbilitySpecHandle Handle)
+	{
+		if (Skill->IsActive())
+		{
+			User.AbilitySystem->CancelAbilityHandle(Handle);
+		}
+		Skill->CooldownOverride = 0.0f;
+		Skill->ManaCostOverride = 0.0f;
+	}
 }
 
 #define CATACLYSM_SHAPE_ROWS_TEST(TestClass, TestName) \
@@ -221,18 +263,23 @@ CATACLYSM_SHAPE_ROWS_TEST(FCataclysmShapeRowsRebuildEachUseTest,
 		return false;
 	}
 
-	const auto UseAndRead = [&]()
+	// EACH USE MUST RUN, AND THE NEXT MUST NOT BE REFUSED BY THE ONE BEFORE: the first is read as it stands, then the way
+	// is cleared (`ShapeRowsClearTheWay`). Before issue #3098's second window the later uses were refused unseen.
+	const auto UseAndRead = [&](const TCHAR* What)
 	{
-		Caster.AbilitySystem->TryActivateAbility(Handle, /*bAllowRemoteActivation=*/false);
-		return Strike->Params.MaxTargets;
+		const int32 Read = ShapeRowsUse(*this, Caster, Handle, What) ? Strike->Params.MaxTargets : -1;
+		ShapeRowsSayWhatStandsInTheWay(*this, Strike, Handle, *FString::Printf(TEXT("after %s"), What));
+		ShapeRowsClearTheWay(Caster, Strike, Handle);
+		return Read;
 	};
 
-	TestEqual(TEXT("with no row, a use reads the stamped 3"), UseAndRead(), 3);
+	TestEqual(TEXT("with no row, a use reads the stamped 3"), UseAndRead(TEXT("the use with no row")), 3);
 	ShapeRowsSetRows(Caster.AbilitySystem, {{TEXT("shape_max_targets"), {ShapeRowsModifier(ECataclysmStatBucket::Flat, 2.0f)}}});
-	TestEqual(TEXT("with a flat 2 gained and nothing re-granted, the next use reads 5"), UseAndRead(), 5);
+	TestEqual(TEXT("with a flat 2 gained and nothing re-granted, the next use reads 5"),
+			  UseAndRead(TEXT("the use with the row gained")), 5);
 	TestEqual(TEXT("and the stamp is still 3"), Strike->StampedParamsOf().MaxTargets, 3);
 	ShapeRowsSetRows(Caster.AbilitySystem, {});
-	TestEqual(TEXT("with the row lost, the next use reads 3 again"), UseAndRead(), 3);
+	TestEqual(TEXT("with the row lost, the next use reads 3 again"), UseAndRead(TEXT("the use with the row lost")), 3);
 	return true;
 }
 
@@ -261,8 +308,11 @@ CATACLYSM_SHAPE_ROWS_TEST(FCataclysmShapeRowsScopedTest,
 	}
 	ShapeRowsSetRows(Caster.AbilitySystem, {{TEXT("shape_max_targets"),
 		{ShapeRowsModifier(ECataclysmStatBucket::Flat, 2.0f, TEXT("Type.Ranged"))}}});
-	Caster.AbilitySystem->TryActivateAbility(MeleeHandle, false);
-	Caster.AbilitySystem->TryActivateAbility(RangedHandle, false);
+	ShapeRowsUse(*this, Caster, MeleeHandle, TEXT("the melee strike"));
+	ShapeRowsSayWhatStandsInTheWay(*this, Ranged, RangedHandle, TEXT("the ranged strike, after the melee strike's use"));
+	ShapeRowsClearTheWay(Caster, Melee, MeleeHandle);
+	ShapeRowsClearTheWay(Caster, Ranged, RangedHandle);
+	ShapeRowsUse(*this, Caster, RangedHandle, TEXT("the ranged strike"));
 	TestEqual(TEXT("the melee strike, which the row does not reach, keeps 3"), Melee->Params.MaxTargets, 3);
 	TestEqual(TEXT("the ranged strike, which it reaches, reads 5"), Ranged->Params.MaxTargets, 5);
 	return true;
@@ -317,14 +367,16 @@ CATACLYSM_SHAPE_ROWS_TEST(FCataclysmShapeRowsHandSetStampTest,
 		return false;
 	}
 	ShapeRowsSetRows(Caster.AbilitySystem, {{TEXT("shape_max_targets"), {ShapeRowsModifier(ECataclysmStatBucket::Flat, 2.0f)}}});
-	Caster.AbilitySystem->TryActivateAbility(Handle, false);
-	if (!TestEqual(TEXT("set-up: the first use reads 5"), Strike->Params.MaxTargets, 5))
+	if (!ShapeRowsUse(*this, Caster, Handle, TEXT("the first use"))
+		|| !TestEqual(TEXT("set-up: the first use reads 5"), Strike->Params.MaxTargets, 5))
 	{
 		return false;
 	}
+	ShapeRowsSayWhatStandsInTheWay(*this, Strike, Handle, TEXT("after the first use"));
+	ShapeRowsClearTheWay(Caster, Strike, Handle);
 	Strike->Params.MaxTargets = 7;
 	TestEqual(TEXT("written by hand, the stamp is the 7 written"), Strike->StampedParamsOf().MaxTargets, 7);
-	Caster.AbilitySystem->TryActivateAbility(Handle, false);
+	ShapeRowsUse(*this, Caster, Handle, TEXT("the next use"));
 	TestEqual(TEXT("the next use reads the new stamp with the row: 9"), Strike->Params.MaxTargets, 9);
 	return true;
 }
@@ -384,7 +436,7 @@ CATACLYSM_SHAPE_ROWS_TEST(FCataclysmShapeRowsListsCombineTest,
 		TEXT("Radius=2; OnDeath=SpreadDebuff; OnDeathRange=3; BurstPercentOfMaximumHealth=10"));
 	const FCataclysmStatModifier One = ShapeRowsModifier(ECataclysmStatBucket::Flat, 1.0f);
 	ShapeRowsSetRows(Caster.AbilitySystem, {{TEXT("shape_on_death_release"), {One}}, {TEXT("shape_on_death_burst"), {One}},
-											{TEXT("shape_on_death_leap"), {One}}, {TEXT("shape_on_death_gore"), {One}},
+											{TEXT("shape_on_death_leap"), {One}},
 											{TEXT("shape_forced_movement_pull"), {One}}});
 	const FCataclysmSkillShapeParams Now =
 		UCataclysmShapeParamRows::ParamsFor(Stamped, ECataclysmSkillShape::Strike, Tags, Caster.AbilitySystem);
@@ -392,8 +444,7 @@ CATACLYSM_SHAPE_ROWS_TEST(FCataclysmShapeRowsListsCombineTest,
 	TestTrue(TEXT("Release is added"), UCataclysmShapeParamRows::ListHolds(Now.OnDeath, TEXT("Release")));
 	TestTrue(TEXT("Burst is added beside it"), UCataclysmShapeParamRows::ListHolds(Now.OnDeath, TEXT("Burst")));
 	TestFalse(TEXT("Leap is not: a Strike does not act on it"), UCataclysmShapeParamRows::ListHolds(Now.OnDeath, TEXT("Leap")));
-	TestFalse(TEXT("Gore is not: the strike states no OnDeathAilment"),
-			  UCataclysmShapeParamRows::ListHolds(Now.OnDeath, TEXT("Gore")));
+	TestFalse(TEXT("Gore is not: no row gives it"), UCataclysmShapeParamRows::ListHolds(Now.OnDeath, TEXT("Gore")));
 	TestTrue(TEXT("a Pull row adds Pull to ForcedMovement"), UCataclysmShapeParamRows::ListHolds(Now.ForcedMovement, TEXT("Pull")));
 
 	// AND A LIST A READER ASKS: a flicker scaling by `Bleeding, Kill` counts the deaths while it runs, which it did only

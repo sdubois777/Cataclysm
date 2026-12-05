@@ -60,8 +60,8 @@ def test_a_number_on_a_shape_that_ignores_it_is_refused():
 
 
 def test_a_word_missing_what_it_needs_is_refused_with_the_skill_rows_own_reason():
-    """`Gore` needs an `OnDeathAilment` the axe does not state, so its own row would be refused too."""
-    problems = refused(row("gore#1", "shape_on_death_gore", AXE_TAGS))
+    """`FervourSpent` needs `SpendsAllFervour`, which the axe does not state, so its own row would be refused too."""
+    problems = refused(row("spent#1", "shape_scaling_source_fervour_spent", AXE_TAGS))
     assert len(problems) == 1 and "would be refused in the skill's own row" in problems[0], problems
 
 

@@ -24,7 +24,7 @@ under "What guards it". Issue #3098, Parts 1, 2 and 4.
 Skills row and copied onto the ability when it was granted (`UCataclysmWeaponSkills::StampOnto`). `docs/Skill_Enchantments.md`
 recommended one general step for this before building its PARTIAL proposals one by one, and #3098 asked for it.
 
-**The step: 45 stats, `shape_<key>` or `shape_<key>_<word>`, reach twelve keys.** The numbers `Interval`, `Duration`,
+**The step: 44 stats, `shape_<key>` or `shape_<key>_<word>`, reach twelve keys.** The numbers `Interval`, `Duration`,
 `ChargeTime`, `Count` and `MaxTargets`; the flag `Returns`; the list keys `ForcedMovement`, `Immune`, `OnDeath` and
 `ScalingSource`, one stat per word the code acts on; and the one-value keys `Mode` and `Terrain`, one stat per word.
 `Pierce` and `Bounces` already had stats (`projectile_pierce_all`, `projectile_bounces`) and are not touched. Every new
@@ -68,8 +68,12 @@ It replaced the coordinating session's earlier ruling that, across items, the hi
 - **For `ScalingSource`, the units of every source add before the one per-unit figure.** A skill scaling with both
   kills and seconds counts kills plus seconds. **The coordinating session's judgement, provisional, to be re-tuned from
   play.**
+- **No row gives `OnDeath=Gore`.** Gore needs an `OnDeathAilment`, and a skill's row may state one only beside
+  `OnDeath=Gore`, so the only skill a Gore row could change already gores; the stat `shape_on_death_gore` would have
+  changed nothing anywhere, and was removed before merging when the first Unreal run's stat probe could not stamp a
+  skill for it. A Gore row carrying its own ailment would need a new stat, and is not built.
 - **A word is given only to a skill whose shape acts on it**, and only when the skill states what the word needs
-  (`Gore` needs an `OnDeathAilment`, for example). The table of which shapes act on each word is
+  (`FervourSpent` needs `SpendsAllFervour`, for example). The table of which shapes act on each word is
   `ShapesThatActOn` in `CataclysmShapeParamRows.cpp`, and the generator reads that table, so it refuses a row on a skill
   that would ignore it and the two cannot disagree.
 

@@ -17194,10 +17194,6 @@ namespace CataclysmStatExemptionTest
 		{
 			Cell += TEXT("; BurstPercentOfMaximumHealth=10; OnDeathRange=3");
 		}
-		if (Word == TEXT("Gore"))
-		{
-			Cell += TEXT("; OnDeathAilment=Bleed; OnDeathRange=3");
-		}
 		if (Word == TEXT("FervourSpent"))
 		{
 			Cell += TEXT("; SpendsAllFervour=1");

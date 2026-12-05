@@ -210,9 +210,9 @@ Found by reading the code at `f0bc369d3`; the main facts were checked by hand, n
   or its equipment changes would turn most PARTIAL rows into data rows. The catalogue could not confirm when the copied
   parameters are refreshed after an equipment change, which that step would have to settle first.
   **That step is built (#3098, 2026-12-05), as a rebuild at each use rather than an overlay at the grant**, because
-  spending a passive re-grants nothing. 45 stats named `shape_<key>` or `shape_<key>_<word>` reach twelve keys:
+  spending a passive re-grants nothing. 44 stats named `shape_<key>` or `shape_<key>_<word>` reach twelve keys:
   `Interval`, `Duration`, `ChargeTime`, `Count`, `MaxTargets`, `Returns`, `ForcedMovement` (Pull, Drag, Launch,
-  Knockdown, Pin), `Immune`, `OnDeath` (Burst, Gore, Leap, Release, Rise, SpreadDebuff), `ScalingSource` (13 sources),
+  Knockdown, Pin), `Immune`, `OnDeath` (Burst, Leap, Release, Rise, SpreadDebuff; no row gives Gore, see DECISIONS), `ScalingSource` (13 sources),
   `Mode` (Blink, Charge, Flicker, Leap, Recall) and `Terrain` (Fissure, Pit, Thicket, Wall). A PARTIAL row whose work is
   one of those keys on a skill whose shape acts on it is now data rows, in the slice that builds it. Not reached: a
   figure the skill does not state above 0 (a row cannot give a skill a duration or charge time it lacks), a

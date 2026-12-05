@@ -1489,7 +1489,6 @@ const TArray<FString>& UCataclysmPlayerClassStats::StatsWithNoAttribute()
 		TEXT("shape_on_death_release"),
 		TEXT("shape_on_death_leap"),
 		TEXT("shape_on_death_burst"),
-		TEXT("shape_on_death_gore"),
 		TEXT("shape_scaling_source_kill"),
 		TEXT("shape_scaling_source_burning"),
 		TEXT("shape_scaling_source_bleeding"),

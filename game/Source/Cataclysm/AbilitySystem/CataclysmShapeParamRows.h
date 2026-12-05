@@ -52,7 +52,8 @@ struct FCataclysmShapeParamStat
  *
  * A WORD IS ADDED ONLY WHERE THE SKILL'S SHAPE ACTS ON IT (`ShapeActsOn`, the table `ShapesThatActOn` in the .cpp, read
  * by `tools/generate_datatables.py`) and the skill states what the word needs beside it (`Rise` its `RisesAs`, `Burst`
- * its `BurstPercentOfMaximumHealth`, `Gore` its `OnDeathAilment`, `FervourSpent` its `SpendsAllFervour`).
+ * its `BurstPercentOfMaximumHealth`, `FervourSpent` its `SpendsAllFervour`). No row gives `Gore`, which has no stat: it
+ * needs an `OnDeathAilment`, which a skill states only beside `OnDeath=Gore` (issue #3098).
  */
 UCLASS()
 class CATACLYSM_API UCataclysmShapeParamRows : public UBlueprintFunctionLibrary
