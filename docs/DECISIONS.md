@@ -2,6 +2,57 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-05 — The three built auras' descriptions say they reserve mana, not that they drain it
+
+**Affects:** `docs/All_Things_Cataclysm.xlsx` (three Skill Description cells on the Weapon Skills sheet, written by
+`tools/apply_aura_sentences_2026_12_05.py`), the generated `game/Data/WeaponSkills.csv` and the
+`DT_WeaponSkills` asset built from it, and `docs/Skill_Enchantments.md` (the side finding about Conflagration).
+
+### What was decided
+
+Auras reserve part of their caster's maximum mana and drain none, since the owner's choice of 2026-11-27, "Reserve,
+don't drain" (#2963). The three built auras still ended their descriptions, which the skill tooltip shows, with
+"Drains mana per second while active.". That last sentence now reads **"Reserves part of your maximum mana while
+active."** for:
+
+- Blood and Iron (`War_All_Aura`)
+- Conflagration (`Demonic_All_Aura`)
+- Pall of Ending (`Death_All_Aura`)
+
+Nothing else in those descriptions changed, and no number or key on the rows changed.
+
+**The wording is the coordinating session's judgement of 2026-12-05, and the owner may change it.** It states no
+amount, because the amount is not the row's: it is the skill slot's figure (`ManaReserved` on the Aura row of
+`SkillSlots.csv`), lowered by the skill's level and by reduction rows (`ManaReservationFor`,
+`RepriceAuraReservations`).
+
+**It is not exact for the Masochist's Water to Blood.** With no mana pool, an aura reserves health instead, the same
+figure (ruled 2026-11-27; `CataclysmAbilitySystemComponent.cpp`, "AND WHAT AURAS HOLD UNDER WATER TO BLOOD"). The
+sentence does not say so. A description is one row shared by every class, so it states the common case.
+
+### What was left alone
+
+**Five unbuilt auras still say "Drains mana per second while active."**: Exposing Light (Celestial), Miasma
+(Pestilence), Undertow (Void), Unreason (Chaos) and Gnawing Want (Famine). The owner's scope is Demonic, War and Death.
+Their sentence should change the same way when each is built.
+
+**The older workbook scripts are kept as history, unchanged.** `tools/reapply_damage_type_auras_workbook_edit.py` and
+`tools/reapply_aura_damage_workbook_edit.py` record these descriptions ending in the drain sentence. Run with `--check`
+against the workbook on 2026-12-05, both refuse and write nothing, which is correct: they re-applied edits for
+branches that have long since merged. The second already refused Conflagration before this change, because its
+"after" text is a wording a later edit replaced. No test runs either script.
+
+### What guards it
+
+`tools/tests/test_apply_aura_sentences.py`: the repository's workbook holds the three new sentences; only the last
+sentence differs; the five unbuilt auras keep the drain sentence; with the three taken out, `--check` reports work and
+writes nothing, a run reproduces the repository's Weapon Skills sheet value for value, a second run writes nothing, and
+a cell holding a third value is refused with nothing saved.
+
+A search on 2026-12-05 found no other Python or Unreal test that reads these three descriptions.
+
+---
+
 ## 2026-12-05 — A blow sized as a share of a hit counts the weapon's sub-type once, and is never a critical strike or a leech
 
 **Affects:** `game/Source/Cataclysm/AbilitySystem/CataclysmAbilitySystemComponent.cpp` (`ActOnNearby`, the line sized
