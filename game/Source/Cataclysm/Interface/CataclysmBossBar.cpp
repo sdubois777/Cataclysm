@@ -3,11 +3,14 @@
 #include "Interface/CataclysmBossBar.h"
 #include "AbilitySystem/CataclysmSkillEffects.h"
 #include "Character/CataclysmEnemyCharacter.h"
+#include "Character/CataclysmPsychicConduitCharacter.h"
+#include "Character/CataclysmPsykerBodyCharacter.h"
+#include "Character/CataclysmSoulAnchorCharacter.h"
 #include "HAL/IConsoleManager.h"
 #include "Interface/CataclysmCreaturePanel.h"
 
 const float UCataclysmBossBar::WidthShare = UCataclysmCreaturePanel::MinimumWidthShare;
-const float UCataclysmBossBar::TopMarginPx = UCataclysmCreaturePanel::TopMarginPx;
+const TCHAR* UCataclysmBossBar::Separator = TEXT(" - ");
 const TCHAR* UCataclysmBossBar::MarkHex = TEXT("E8E4DE");
 
 namespace
@@ -66,4 +69,53 @@ float UCataclysmBossBar::MarkXFor(float BarLeft, float BarWidth, float Fraction)
 float UCataclysmBossBar::CreaturePanelTopBelow(const FBox2D& BossBox)
 {
 	return static_cast<float>(BossBox.Max.Y) + GapToCreaturePanelPx;
+}
+
+float UCataclysmBossBar::ContentHeightFor(float TextHeight)
+{
+	return FMath::Max(TextHeight, 0.0f) + LineGapPx + BarHeightPx;
+}
+
+bool UCataclysmBossBar::RaisedByTheFight(const AActor* Creature)
+{
+	return Creature != nullptr
+		&& (Creature->IsA<ACataclysmSoulAnchorCharacter>() || Creature->IsA<ACataclysmPsychicConduitCharacter>()
+			|| Creature->IsA<ACataclysmPsykerBodyCharacter>());
+}
+
+FString UCataclysmBossBar::StandingCountText(int32 SoulAnchors, int32 PsychicConduits, int32 SplitBodies)
+{
+	TArray<FString> Parts;
+	const auto Add = [&Parts](int32 Count, const TCHAR* One, const TCHAR* Many)
+	{
+		if (Count > 0)
+		{
+			Parts.Add(FString::Printf(TEXT("%d %s"), Count, Count == 1 ? One : Many));
+		}
+	};
+	Add(SoulAnchors, TEXT("anchor"), TEXT("anchors"));
+	Add(PsychicConduits, TEXT("conduit"), TEXT("conduits"));
+	Add(SplitBodies, TEXT("body"), TEXT("bodies"));
+	return FString::Join(Parts, TEXT(", "));
+}
+
+FString UCataclysmBossBar::NameLineFor(const FString& Name, const FString& StandingCount)
+{
+	return StandingCount.IsEmpty() ? Name : Name + Separator + StandingCount;
+}
+
+int32 UCataclysmBossBar::ModifiersThatFit(const TArray<float>& ModifierWidths, float SeparatorWidth, float Room)
+{
+	float Used = 0.0f;
+	int32 Fitting = 0;
+	for (const float Width : ModifierWidths)
+	{
+		Used += SeparatorWidth + Width;
+		if (Used > Room)
+		{
+			break;
+		}
+		++Fitting;
+	}
+	return Fitting;
 }

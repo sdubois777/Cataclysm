@@ -383,6 +383,17 @@ bool UCataclysmCombatOverlay::ShouldShowBarFor(float Health, float MaxHealth,
 	return Health < MaxHealth || (MaxShield > 0.0f && Shield < MaxShield);
 }
 
+bool UCataclysmCombatOverlay::ShouldShowBarFor(float Health, float MaxHealth,
+											   float Shield, float MaxShield,
+											   bool bRaisedByTheFight)
+{
+	if (bRaisedByTheFight)
+	{
+		return MaxHealth > 0.0f && Health > 0.0f;
+	}
+	return ShouldShowBarFor(Health, MaxHealth, Shield, MaxShield);
+}
+
 bool UCataclysmCombatOverlay::ShouldShowBarFor(float Health, float MaxHealth)
 {
 	if (MaxHealth <= 0.0f)

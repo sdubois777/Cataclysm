@@ -425,6 +425,19 @@ public:
 	static bool ShouldShowBarFor(float Health, float MaxHealth, float Shield,
 								 float MaxShield);
 
+	/**
+	 * The same question for a creature a boss fight raised (`UCataclysmBossBar::RaisedByTheFight`): a Soul Anchor, a
+	 * Psychic Conduit or a split body carries its bar from the moment it stands, even unhurt. The other creatures
+	 * answer exactly as the overload above.
+	 *
+	 * THE EXCEPTION TO "NOTHING OVER AN UNDAMAGED CREATURE", and the reason is the creature panel. While the boss
+	 * strip shows, the panel is not drawn for these creatures (`UCataclysmCreaturePanel::SuppressedBy`), so the bar
+	 * over each is the only place its health is shown; and the fight is about them, so it has started before they are
+	 * struck. The coordinating session's judgement, 2026-12-05. Nothing over a corpse, as above.
+	 */
+	static bool ShouldShowBarFor(float Health, float MaxHealth, float Shield,
+								 float MaxShield, bool bRaisedByTheFight);
+
 	/** How much of a bar is filled, 0 to 1. Zero when the maximum is not real. */
 	static float BarFractionFor(float Current, float Maximum);
 

@@ -7,6 +7,7 @@
 #include "Data/CataclysmDataRows.h"
 #include "Dungeon/CataclysmEnemyStrength.h"
 #include "Engine/DataTable.h"
+#include "Interface/CataclysmBossBar.h"
 #include "Interface/CataclysmCombatOverlay.h"
 
 // ---------------------------------------------------------------------------
@@ -47,6 +48,12 @@ namespace
 bool UCataclysmCreaturePanel::CreaturePanelEnabled()
 {
 	return CVarShowCreaturePanel.GetValueOnAnyThread() != 0;
+}
+
+bool UCataclysmCreaturePanel::SuppressedBy(bool bBossBarShows, const AActor* Creature, const AActor* Boss)
+{
+	return bBossBarShows && Creature != nullptr
+		&& (Creature == Boss || UCataclysmBossBar::RaisedByTheFight(Creature));
 }
 
 bool UCataclysmCreaturePanel::ShouldShowFor(const AActor* Creature,

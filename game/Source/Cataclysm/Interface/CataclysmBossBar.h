@@ -7,6 +7,7 @@
 #include "Math/Box2D.h"
 #include "CataclysmBossBar.generated.h"
 
+class AActor;
 class ACataclysmEnemyCharacter;
 
 /**
@@ -19,6 +20,15 @@ class ACataclysmEnemyCharacter;
  * THE TOP OF THE SCREEN, as the coordinating session asked on 2026-12-04 (addition B to the Psyker's plan). The top
  * centre is also where this game's creature panel already is; while the bar shows, that panel is drawn under it
  * rather than over it (`CreaturePanelTopBelow`). Its look is a judgement, settled by play.
+ *
+ * ONE THIN STRIP, since the owner played the Psyker fight on 2026-12-05: "all of the information at the top about
+ * the boss like it's health and then the little ads health under it takes up way too much space. Basically blocks a
+ * third of the arena from view". One line of text (the name, how many of the fight's creatures still stand, and as
+ * many of its modifier names as fit, at the left; the health figures at the right) over a bar the strip's full width,
+ * its bottom edge at most `TargetBottomPx` from the top of the screen. The creature panel is not drawn for the boss or
+ * for anything its fight raised while this shows (`UCataclysmCreaturePanel::SuppressedBy`), and those creatures carry
+ * a bar over them from the moment they stand (`UCataclysmCombatOverlay::ShouldShowBarFor`). The coordinating
+ * session's judgement, 2026-12-05; `docs/DECISIONS.md` carries it and the genre sources.
  *
  * THE SAME SPLIT AS `UCataclysmCreaturePanel`, for the same reason: no automation test can watch anything reach the
  * screen under `-nullrhi`, so every judgement is a static function over plain values and `ACataclysmHUD::DrawBossBar`
@@ -60,6 +70,39 @@ public:
 	/** The top of the creature panel while the bar shows: under the bar's panel, by `GapToCreaturePanelPx`. */
 	static float CreaturePanelTopBelow(const FBox2D& BossBox);
 
+	/**
+	 * How tall the strip's contents are, without its padding, for a line of text `TextHeight` tall at `StripTextScale`: the
+	 * line, `LineGapPx`, then the bar. Hand it to `BoxFor`. The bar's phase marks stand `MarkOverhangPx` into the gap
+	 * above and the padding below, so they add nothing.
+	 */
+	static float ContentHeightFor(float TextHeight);
+
+	/**
+	 * Whether a creature is one a boss fight raised: a Soul Anchor, a Psychic Conduit or one of the Psyker's split
+	 * bodies. Read by the class, so the Psyker's own files need no change.
+	 */
+	static bool RaisedByTheFight(const AActor* Creature);
+
+	/**
+	 * How many of the creatures the fight raised still stand, as the strip says it after the name: "3 anchors", "1
+	 * conduit", "2 anchors, 1 body". Empty when none stands, so the name stands alone.
+	 */
+	static FString StandingCountText(int32 SoulAnchors, int32 PsychicConduits, int32 SplitBodies);
+
+	/** The strip's left text before any modifier names: the name, then `Separator` and the count when there is one. */
+	static FString NameLineFor(const FString& Name, const FString& StandingCount);
+
+	/**
+	 * How many of the boss's modifier names, in order, fit after the name line: each costs `SeparatorWidth` and its own
+	 * width, and the total must fit in `Room`. The rest are not drawn. A boss's modifiers had the creature panel to
+	 * themselves until the strip; a name cut part-way would read as a different modifier, so a name either fits whole or
+	 * is left off.
+	 */
+	static int32 ModifiersThatFit(const TArray<float>& ModifierWidths, float SeparatorWidth, float Room);
+
+	/** Between the name, the count and each modifier name on the strip's line. */
+	static const TCHAR* Separator;
+
 	//~ Layout, in pixels at an unscaled viewport. Starting points; only play settles them.
 
 	/**
@@ -68,24 +111,38 @@ public:
 	 */
 	static const float WidthShare;
 
-	/** The creature panel's own margin above it, so the two line up. */
-	static const float TopMarginPx;
+	/**
+	 * THE MOST THE STRIP MAY REACH DOWN THE SCREEN, its bottom edge in pixels from the top: 56, 5.2% of a screen 1080
+	 * tall. The coordinating session's target, 2026-12-05. `Cataclysm.BossStrip.*` holds the strip to it with the real
+	 * font.
+	 */
+	static constexpr float TargetBottomPx = 56.0f;
 
-	static constexpr float PaddingPx = 10.0f;
-	static constexpr float LineGapPx = 6.0f;
+	/** Its own margin above it: less than the creature panel's 24, because every pixel here is arena hidden. */
+	static constexpr float TopMarginPx = 10.0f;
 
-	/** Taller than the creature panel's 16, because it is the one bar the fight is read from. */
-	static constexpr float BarHeightPx = 20.0f;
+	static constexpr float PaddingPx = 4.0f;
+
+	/** Between the line of text and the bar under it. */
+	static constexpr float LineGapPx = 3.0f;
+
+	/** Between the left text and the figures at the right, so the two never touch. */
+	static constexpr float ItemGapPx = 16.0f;
+
+	/** Thinner than the creature panel's 16; the bar runs the strip's full width, so its length carries it. */
+	static constexpr float BarHeightPx = 10.0f;
 
 	/** A phase mark: a line this wide across the whole bar's height and this far above and below it. */
 	static constexpr float MarkWidthPx = 3.0f;
-	static constexpr float MarkOverhangPx = 3.0f;
+	static constexpr float MarkOverhangPx = 2.0f;
 
 	static constexpr float GapToCreaturePanelPx = 8.0f;
 
-	/** The name's size, relative to a damage number: the creature panel's title's. */
-	static constexpr float NameScale = 1.0f;
-	static constexpr float FiguresScale = 0.7f;
+	/**
+	 * The strip's one line of text, relative to a damage number: smaller than the creature panel's 0.7, within the
+	 * empire status line's own range (0.6, shrinking to 0.35).
+	 */
+	static constexpr float StripTextScale = 0.45f;
 
 	/** The mark's colour, as six-digit sRGB hex: the panel's ink, so it reads against the red fill and the panel. */
 	static const TCHAR* MarkHex;

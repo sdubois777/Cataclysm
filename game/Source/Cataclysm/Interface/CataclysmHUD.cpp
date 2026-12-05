@@ -13,6 +13,7 @@
 #include "Character/CataclysmPlayerCharacter.h"
 #include "Character/CataclysmEnemyCharacter.h"
 #include "Character/CataclysmEnemyRarity.h"
+#include "Character/CataclysmPsykerCharacter.h"
 #include "Dungeon/CataclysmDungeonGameMode.h"
 #include "Dungeon/CataclysmHarvestedSoul.h"
 #include "Engine/Canvas.h"
@@ -1147,8 +1148,11 @@ void ACataclysmHUD::DrawOverheadBars()
 		float MaxShield = 0.0f;
 		UCataclysmCombatOverlay::ShieldOf(Character, Shield, MaxShield);
 
+		// AND FROM THE MOMENT IT STANDS, FOR A CREATURE A BOSS FIGHT RAISED, since the creature panel is not drawn
+		// for it while the boss strip shows. See the overload.
 		if (!UCataclysmCombatOverlay::ShouldShowBarFor(Health, MaxHealth,
-													  Shield, MaxShield))
+													  Shield, MaxShield,
+													  UCataclysmBossBar::RaisedByTheFight(Character)))
 		{
 			continue;
 		}
@@ -1406,6 +1410,14 @@ void ACataclysmHUD::DrawCreaturePanel()
 		return;
 	}
 
+	// NOT FOR THE BOSS OR WHAT ITS FIGHT RAISED WHILE THE BOSS STRIP SHOWS: the strip and the bars over those
+	// creatures say it. `BossBarBottomPx` is set only when `DrawBossBar` drew this frame.
+	if (UCataclysmCreaturePanel::SuppressedBy(BossBarBottomPx >= 0.0f, Creature,
+											  ACataclysmDungeonGameMode::CataclysmBossIn(this)))
+	{
+		return;
+	}
+
 	// THE WORDS FIRST, ALL OF THEM, before anything is measured. Each comes out
 	// of a generated table rather than out of this file, so a creature or a rung
 	// renamed in the design workbook is renamed on screen.
@@ -1569,17 +1581,56 @@ void ACataclysmHUD::DrawBossBar()
 		return;
 	}
 
-	const FString Name = UCataclysmCreaturePanel::NameOf(Boss, UCataclysmCreaturePanel::LoadEnemyArchetypeTable());
+	// ONE LINE OF TEXT OVER ONE FULL-WIDTH BAR. The owner, 2026-12-05: the old bar and the creature panel under it
+	// "Basically blocks a third of the arena from view". `UCataclysmBossBar` carries the layout and the judgement.
+	// The name, then how many of the fight's creatures still stand, then as many modifier names as fit, at the left;
+	// the health figures at the right.
+	FString StandingCount;
+	if (const ACataclysmPsykerCharacter* Psyker = Cast<ACataclysmPsykerCharacter>(Boss))
+	{
+		StandingCount = UCataclysmBossBar::StandingCountText(Psyker->SoulAnchorsStanding(),
+			Psyker->PsychicConduitsStanding(), Psyker->SplitBodiesStanding());
+	}
+	FString Left = UCataclysmBossBar::NameLineFor(
+		UCataclysmCreaturePanel::NameOf(Boss, UCataclysmCreaturePanel::LoadEnemyArchetypeTable()), StandingCount);
 	const FString Figures = UCataclysmCombatOverlay::PoolTextFor(Health, MaxHealth);
-	const FBox2D NameBox = MeasureTextCentred(Name, 0.0f, 0.0f, UCataclysmBossBar::NameScale);
-	const FBox2D FiguresBox = MeasureTextCentred(Figures, 0.0f, 0.0f, UCataclysmBossBar::FiguresScale);
-	const float NameHeight = static_cast<float>(NameBox.Max.Y - NameBox.Min.Y);
-	const float FiguresHeight = static_cast<float>(FiguresBox.Max.Y - FiguresBox.Min.Y);
-	const float BarRowHeight = FMath::Max(UCataclysmBossBar::BarHeightPx, FiguresHeight);
+
+	const float Scale = UCataclysmBossBar::StripTextScale;
+	const FBox2D LeftBox = MeasureTextCentred(Left, 0.0f, 0.0f, Scale);
+	const FBox2D FiguresBox = MeasureTextCentred(Figures, 0.0f, 0.0f, Scale);
+	const float TextHeight = static_cast<float>(FMath::Max(LeftBox.Max.Y - LeftBox.Min.Y, FiguresBox.Max.Y - FiguresBox.Min.Y));
 
 	const FBox2D Panel = UCataclysmBossBar::BoxFor(FVector2D(Canvas->SizeX, Canvas->SizeY),
-												   NameHeight + UCataclysmBossBar::LineGapPx + BarRowHeight);
+												   UCataclysmBossBar::ContentHeightFor(TextHeight));
 	BossBarBottomPx = static_cast<float>(Panel.Max.Y);
+
+	const float InnerLeft = static_cast<float>(Panel.Min.X) + UCataclysmBossBar::PaddingPx;
+	const float InnerWidth = static_cast<float>(Panel.Max.X - Panel.Min.X) - UCataclysmBossBar::PaddingPx * 2.0f;
+	const float FiguresWidth = static_cast<float>(FiguresBox.Max.X - FiguresBox.Min.X);
+
+	// THE BOSS'S MODIFIER NAMES, WHOLE OR NOT AT ALL, in what room the line has left. The creature panel used to carry
+	// them and is not drawn for the boss while this shows (`UCataclysmCreaturePanel::SuppressedBy`).
+	TArray<FString> ModifierNames;
+	UCataclysmCreaturePanel::ModifierNamesFor(UCataclysmCreaturePanel::LoadEnemyModifierTable(), Boss->ModifierRows,
+											  ModifierNames);
+	if (ModifierNames.Num() > 0)
+	{
+		TArray<float> Widths;
+		for (const FString& ModifierName : ModifierNames)
+		{
+			const FBox2D Box = MeasureTextCentred(ModifierName, 0.0f, 0.0f, Scale);
+			Widths.Add(static_cast<float>(Box.Max.X - Box.Min.X));
+		}
+		const FBox2D SeparatorBox = MeasureTextCentred(UCataclysmBossBar::Separator, 0.0f, 0.0f, Scale);
+		const float Room = InnerWidth - FiguresWidth - UCataclysmBossBar::ItemGapPx
+			- static_cast<float>(LeftBox.Max.X - LeftBox.Min.X);
+		const int32 Fit = UCataclysmBossBar::ModifiersThatFit(Widths, static_cast<float>(SeparatorBox.Max.X - SeparatorBox.Min.X), Room);
+		for (int32 Index = 0; Index < Fit; ++Index)
+		{
+			Left += UCataclysmBossBar::Separator;
+			Left += ModifierNames[Index];
+		}
+	}
 
 	// THE CREATURE PANEL'S OWN PANEL, EDGE, INK AND BAR, so the two read as one game's.
 	FLinearColor Fill = UCataclysmCombatOverlay::ColourFromHex(UCataclysmCreaturePanel::PanelHex);
@@ -1590,15 +1641,11 @@ void ACataclysmHUD::DrawBossBar()
 			   UCataclysmCombatOverlay::ColourFromHex(UCataclysmCreaturePanel::EdgeHex));
 
 	const FLinearColor Ink = UCataclysmCombatOverlay::ColourFromHex(UCataclysmCreaturePanel::InkHex);
-	const float CentreX = static_cast<float>(Panel.Min.X + Panel.Max.X) * 0.5f;
-	const float InnerLeft = static_cast<float>(Panel.Min.X) + UCataclysmBossBar::PaddingPx;
-	const float InnerWidth = static_cast<float>(Panel.Max.X - Panel.Min.X) - UCataclysmBossBar::PaddingPx * 2.0f;
-	float Top = static_cast<float>(Panel.Min.Y) + UCataclysmBossBar::PaddingPx;
+	const float Top = static_cast<float>(Panel.Min.Y) + UCataclysmBossBar::PaddingPx;
+	DrawOutlinedText(Left, Ink, InnerLeft, Top, Scale);
+	DrawOutlinedText(Figures, Ink, InnerLeft + InnerWidth - FiguresWidth, Top, Scale);
 
-	DrawTextCentred(Name, Ink, CentreX, Top, UCataclysmBossBar::NameScale);
-	Top += NameHeight + UCataclysmBossBar::LineGapPx;
-
-	const float BarTop = Top + (BarRowHeight - UCataclysmBossBar::BarHeightPx) * 0.5f;
+	const float BarTop = Top + TextHeight + UCataclysmBossBar::LineGapPx;
 	DrawRect(UCataclysmCombatOverlay::ColourFromHex(UCataclysmCombatOverlay::HealthFillHexFor(Boss, GetOwningPawn())),
 			 InnerLeft, BarTop, InnerWidth * UCataclysmBossBar::FillFor(Health, MaxHealth),
 			 UCataclysmBossBar::BarHeightPx);
@@ -1615,9 +1662,6 @@ void ACataclysmHUD::DrawBossBar()
 		DrawRect(MarkInk, X - UCataclysmBossBar::MarkWidthPx * 0.5f, BarTop - UCataclysmBossBar::MarkOverhangPx,
 				 UCataclysmBossBar::MarkWidthPx, UCataclysmBossBar::BarHeightPx + UCataclysmBossBar::MarkOverhangPx * 2.0f);
 	}
-
-	DrawTextCentred(Figures, Ink, CentreX, Top + (BarRowHeight - FiguresHeight) * 0.5f,
-					UCataclysmBossBar::FiguresScale);
 }
 
 void ACataclysmHUD::DrawDropNames()

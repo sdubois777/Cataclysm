@@ -89,7 +89,7 @@ bool FCataclysmBossBarSitsAtTheTopAboveTheCreaturePanel::RunTest(const FString&)
 	const FVector2D Viewport(1920.0f, 1080.0f);
 	const FBox2D Box = Bar::BoxFor(Viewport, 60.0f);
 
-	TestEqual(TEXT("**at the top, where the creature panel's top is**"), Box.Min.Y, double(Panel::TopMarginPx));
+	TestEqual(TEXT("**at the top, its own margin down**"), Box.Min.Y, double(Bar::TopMarginPx));
 	TestEqual(TEXT("**centred**"), (Box.Min.X + Box.Max.X) * 0.5, 960.0, 0.01);
 	TestEqual(TEXT("**as wide as the creature panel at its narrowest, so the empire line beside it stays clear**"),
 		Box.Max.X - Box.Min.X, 1920.0 * Panel::MinimumWidthShare, 0.01);
