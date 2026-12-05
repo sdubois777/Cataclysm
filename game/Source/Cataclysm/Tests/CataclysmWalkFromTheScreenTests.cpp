@@ -364,7 +364,8 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmWalkFromTheScreenBossPressTest,
 
 /**
  * `Cataclysm.BossOnTheMap.`'s run with its boss open. The map's Walk box, pressed through the name it carries, enters
- * the boss dungeon: the game mode walks it, as deep as it is, with no refusal, and it still stands. Prints "WALK BOSS".
+ * the boss dungeon: the game mode walks it, one floor per arena, with no refusal, and it still stands. Prints "WALK BOSS".
+ * Changed with slice S3 (2026-12-04): the game walks the boss dungeon as its arenas, not its floors.
  */
 bool FCataclysmWalkFromTheScreenBossPressTest::RunTest(const FString& Parameters)
 {
@@ -389,6 +390,7 @@ bool FCataclysmWalkFromTheScreenBossPressTest::RunTest(const FString& Parameters
 	}
 	const int32 BossId = Boss->DungeonId;
 	const int32 BossFloors = Boss->Floors;
+	const int32 BossArenas = Boss->Arenas.Num();
 	const double AwardBefore = Run->LastEmpirePointsAwarded;
 	Scene.Mode->SetEmpireRunForTests(Run);
 
@@ -404,7 +406,9 @@ bool FCataclysmWalkFromTheScreenBossPressTest::RunTest(const FString& Parameters
 							*Map->LastWalkRefusal(), Run->LastEmpirePointsAwarded, AwardBefore));
 
 	TestEqual(TEXT("pressing Walk under the boss marker enters the boss dungeon"), Scene.Mode->EmpireDungeonId, BossId);
-	TestEqual(TEXT("as deep as the boss dungeon is"), Scene.Mode->TotalFloors, BossFloors);
+	// CHANGED WITH SLICE S3: one floor per arena, and not `Floors`, which is the depth the boss dungeon is worth.
+	TestTrue(TEXT("set-up: the boss dungeon has arenas"), BossArenas > 0);
+	TestEqual(TEXT("one floor for each of the boss dungeon's arenas"), Scene.Mode->TotalFloors, BossArenas);
 	TestEqual(TEXT("with no refusal written under the map"), Map->LastWalkRefusal(), FString());
 	TestNotNull(TEXT("and the boss dungeon still stands while it is walked"), Run->FindCataclysmDungeon());
 

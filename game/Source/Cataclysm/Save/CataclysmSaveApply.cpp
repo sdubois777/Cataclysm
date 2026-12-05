@@ -104,6 +104,18 @@ namespace
 			// different monster. There is no such pair today and this says so if
 			// one is ever made.
 			const FName Archetype = Default->ArchetypeRow;
+
+			// NOT A CLASS THAT READS ITS PARENT'S ROW, which the parent answers for: the Psyker reads the Gatekeeper's
+			// (ruled 2026-12-04) and is put back by the dungeon that knows which Cataclysm's boss it is
+			// (`ACataclysmDungeonGameMode::ClassToRestore`), never by its row. Issue #3037, slice S4.
+			const UClass* Parent = Class->GetSuperClass();
+			if (Parent && Parent->IsChildOf(ACataclysmEnemyCharacter::StaticClass())
+				&& Parent != ACataclysmEnemyCharacter::StaticClass()
+				&& Parent->GetDefaultObject<ACataclysmEnemyCharacter>()->ArchetypeRow == Archetype)
+			{
+				continue;
+			}
+
 			if (const TSubclassOf<ACataclysmEnemyCharacter>* Already = Map.Find(Archetype))
 			{
 				UE_LOG(LogCataclysm, Warning,
@@ -229,7 +241,7 @@ bool FCataclysmSaveApply::MaximumsInto(AActor& Actor, float MaxHealth,
 }
 
 ACataclysmEnemyCharacter* FCataclysmSaveApply::CreatureInto(
-	UWorld& World, const FCataclysmSavedCreature& Saved)
+	UWorld& World, const FCataclysmSavedCreature& Saved, TSubclassOf<ACataclysmEnemyCharacter> ClassInstead)
 {
 	if (Saved.Health <= 0.0f)
 	{
@@ -244,7 +256,7 @@ ACataclysmEnemyCharacter* FCataclysmSaveApply::CreatureInto(
 	}
 
 	const TSubclassOf<ACataclysmEnemyCharacter> Class =
-		ClassForArchetype(Saved.ArchetypeRow);
+		ClassInstead ? ClassInstead : ClassForArchetype(Saved.ArchetypeRow);
 	if (!Class)
 	{
 		UE_LOG(LogCataclysm, Warning,
@@ -420,7 +432,7 @@ FCataclysmFloorRestored FCataclysmSaveApply::DungeonFloorInto(
 	// count. One spawned beside the list would let the stairs open with it standing.
 	for (const FCataclysmSavedCreature& Creature : Saved.Creatures)
 	{
-		if (ACataclysmEnemyCharacter* Back = CreatureInto(*World, Creature))
+		if (ACataclysmEnemyCharacter* Back = CreatureInto(*World, Creature, Dungeon.ClassToRestore(Creature)))
 		{
 			// OF THE CATACLYSM THAT SENT THE DUNGEON, as it was when it was saved: the record holds no damage type, and
 			// the dungeon bound again before this (`ResumeEmpireDungeon`) holds the saved sender. Its modifiers came
@@ -891,7 +903,7 @@ bool FCataclysmSaveApply::RunInto(const UCataclysmRunSave& Record, UCataclysmEmp
 	}
 
 	// (b) A BOSS DUNGEON WITH NO ARENAS IS GIVEN ONE PER ACTIVE CATACLYSM, in order, as it would have opened with.
-	// Its floors, walk and timer are left as they are: the floor count is kept until slice S3, ruled 2026-12-04.
+	// Its floors, walk and timer are left as they are; since slice S3 the game walks it as these arenas.
 	for (FCataclysmDungeon& Standing : Run.Dungeons)
 	{
 		if (Standing.Type == ECataclysmDungeonType::Cataclysm && Standing.Arenas.Num() == 0)

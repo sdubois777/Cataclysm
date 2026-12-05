@@ -1416,6 +1416,22 @@ FCataclysmDamageResult UCataclysmDamageCalculation::Resolve(
 		{
 			Damage *= 1.0f - Sheltered / 100.0f;
 		}
+
+		// 6a5. WHAT THE DEFENDER'S OWN FIGHT LETS THROUGH: a creature changing phase takes 90% less, and the Psyker
+		// takes less while its Soul Anchors stand (issue #3037, slice S4). ONE "LESS" MULTIPLIER, beside 6a3 and 6a4
+		// and for their reasons: "A source that says "more" or "less" damage taken is a separate multiplier"
+		// (`docs/Cataclysm_GDD_v2.md`), so these multiply with every other step and never add to one. Not for a blow
+		// that cannot be mitigated (ruled 2026-10-12), which retaliation and Blood for Blood's reflection are. Held
+		// above nought here as well as by the character, because no boss may be wholly immune.
+		const AActor* DefenderBody = Defender ? Defender->GetAvatarActor() : nullptr;
+		const ACataclysmCharacterBase* DefenderCharacter = Cast<const ACataclysmCharacterBase>(DefenderBody);
+		const float OwnMechanicsShare =
+			DefenderCharacter ? FMath::Clamp(DefenderCharacter->DamageTakenShareFromItsOwnMechanics(), 0.01f, 1.0f)
+							  : 1.0f;
+		if (!Hit.bCannotBeMitigated && OwnMechanicsShare < 1.0f)
+		{
+			Damage *= OwnMechanicsShare;
+		}
 	}
 
 	// 6a2. A BLEED AGAINST A STANDING ENERGY SHIELD DEALS NOTHING, AND USES NOTHING UP. The project owner,

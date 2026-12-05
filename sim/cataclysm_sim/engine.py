@@ -2302,8 +2302,9 @@ class Simulation:
         # arena count, the existing walk rule. The owner ruled on 2026-12-04,
         # verbatim: "the day count for a cataclysm dungeon doesn't matter.
         # Either you beat it and move to the next tier, or you lose and have
-        # to restart that tier". `floors` above is kept: it is still what
-        # the fight is worth, until slice S3.
+        # to restart that tier". `floors` above is kept: it is what the
+        # dungeon is worth, and since slice S3 the game walks one floor per
+        # arena and not these floors.
         n = (cfg.last_stand_floor_bonus
              + len(absorbed) * cfg.last_stand_floors_per_absorbed
              + ruin * cfg.last_stand_floors_per_fallen_city)
@@ -2439,7 +2440,8 @@ class Simulation:
         # matter. Either you beat it and move to the next tier, or you lose and
         # have to restart that tier", so no rule sets it beyond the existing
         # `_walk_days`. Its depth above still
-        # grows, because depth is what it is worth (slice S3 moves that).
+        # grows, because depth is what it is worth; since slice S3 the game
+        # walks one floor per arena and not this depth.
         d.run_days = self._walk_days(self.arena_count(), d.subtype)
         self.cataclysm_floors_earned = earned
 

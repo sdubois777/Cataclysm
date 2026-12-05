@@ -9,6 +9,7 @@
 #include "Engine/World.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Materials/MaterialInterface.h"
+#include "ProceduralMeshComponent.h"
 #include "UObject/ConstructorHelpers.h"
 
 const TCHAR* const ACataclysmTelegraphMarker::DesignedOutlineHex = TEXT("0A0F12");
@@ -254,6 +255,20 @@ ACataclysmTelegraphMarker::ACataclysmTelegraphMarker()
 	Inner->SetAbsolute(false, false, /*bInAbsoluteScale=*/true);
 	Inner->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 
+	// A CONE'S FOUR, EMPTY UNTIL `ShowCone` FILLS THEM, so a circle or a lane draws nothing extra. In centimetres, at
+	// a scale of one whatever the root's: the fan is built to size rather than scaled from a unit mesh.
+	for (TObjectPtr<UProceduralMeshComponent>* Slot : {&ConePatch, &ConeEdge, &ConeRing, &ConeInner})
+	{
+		const FName Name = Slot == &ConePatch ? TEXT("ConePatch")
+			: Slot == &ConeEdge				  ? TEXT("ConeEdge")
+			: Slot == &ConeRing				  ? TEXT("ConeRing")
+											  : TEXT("ConeInner");
+		*Slot = CreateDefaultSubobject<UProceduralMeshComponent>(Name);
+		(*Slot)->SetupAttachment(RootComponent);
+		(*Slot)->SetAbsolute(false, false, /*bInAbsoluteScale=*/true);
+		(*Slot)->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	}
+
 	// BOTH FOUND HERE, EVEN THOUGH ONLY ONE IS USED PER MARKER. The static
 	// ShowCircle and ShowLine below cannot look an asset up themselves: every
 	// ConstructorHelpers finder calls CheckIfIsInConstructor and asserts outside
@@ -347,7 +362,7 @@ void ACataclysmTelegraphMarker::ApplyColours()
 	// THE THREE RINGS ARE FULLY OPAQUE and the fill is not. That split is the
 	// whole arrangement: the rings carry the measured contrast and the fill only
 	// tints the ground that hurts.
-	auto Paint = [this](UStaticMeshComponent* Component,
+	auto Paint = [this](UMeshComponent* Component,
 						const FLinearColor& Colour,
 						float Opacity) -> UMaterialInstanceDynamic*
 	{
@@ -369,6 +384,18 @@ void ACataclysmTelegraphMarker::ApplyColours()
 	// have to be visible from the first frame. They are hollowed out instead,
 	// so each draws as a ring of its own width and the ground inside the
 	// marker is left alone. See ApplyRingShapes for why that was not always so.
+	// A CONE IS PAINTED ON ITS OWN FOUR, as a lane's bands are: each a whole layer under the one above, so only its
+	// rim shows. The fill sweeps out from the apex (`ApplySweep`).
+	if (IsCone())
+	{
+		Paint(ConeEdge, Outline, 1.0f);
+		Paint(ConeRing, Ring3020, 1.0f);
+		Paint(ConeInner, InnerLine, 1.0f);
+		ApplySweep(Paint(ConePatch,
+						 ResolveColour(CVarTelegraphRingColour.GetValueOnAnyThread(), DesignedFillHex), FillOpacity));
+		return;
+	}
+
 	ApplyRingShapes(Paint(Edge, Outline, 1.0f),
 					RadiusCm + OutlineThicknessCm, RimDarkCm);
 	ApplyRingShapes(Paint(Ring, Ring3020, 1.0f),
@@ -415,9 +442,11 @@ void ACataclysmTelegraphMarker::ApplySweep(UMaterialInstanceDynamic* Fill) const
 	// One over the distance from the origin to the edge, per axis. Zero on an
 	// axis the sweep ignores: a lane's width does not decide when a pixel is
 	// drawn, and neither shape sweeps through its own thickness.
-	const FVector Reach = IsLane()
-		? FVector(1.0f / Whole, 0.0f, 0.0f)
-		: FVector(1.0f / Half, 1.0f / Half, 0.0f);
+	// A CONE'S FAN IS BUILT IN CENTIMETRES AROUND ITS APEX, so the sweep runs from the apex and reaches its edge at
+	// the cone's own radius rather than at a unit mesh's half width.
+	const FVector Reach = IsCone() && RadiusCm > 0.0f ? FVector(1.0f / RadiusCm, 1.0f / RadiusCm, 0.0f)
+		: IsLane()									  ? FVector(1.0f / Whole, 0.0f, 0.0f)
+													  : FVector(1.0f / Half, 1.0f / Half, 0.0f);
 
 	Fill->SetVectorParameterValue(TelegraphSweepOriginParameter,
 								  FLinearColor(Origin));
@@ -615,6 +644,82 @@ ACataclysmTelegraphMarker* ACataclysmTelegraphMarker::ShowLine(
 		Length, HalfWidthCm * 2.0f, *GetNameSafe(Caster), Seconds);
 
 	return Marker;
+}
+
+ACataclysmTelegraphMarker* ACataclysmTelegraphMarker::ShowCone(AActor* Caster, const FVector& Apex,
+																 const FVector& Facing, float RadiusCm,
+																 float AngleDegrees, float Seconds)
+{
+	FVector Flat = Facing;
+	Flat.Z = 0.0f;
+	if (RadiusCm < SmallestUsefulRadiusCm || AngleDegrees <= 0.0f || AngleDegrees > 360.0f || Flat.IsNearlyZero())
+	{
+		return nullptr;
+	}
+
+	// THE ACTOR TURNED TO FACE THE SWEEP, so the fan is built along its own forward axis.
+	ACataclysmTelegraphMarker* Marker = SpawnTelegraphMarker(Caster, Apex, Flat.Rotation(), Seconds);
+	if (!Marker)
+	{
+		return nullptr;
+	}
+
+	Marker->RadiusCm = RadiusCm;
+	Marker->LengthCm = 0.0f;
+	Marker->AngleDegrees = AngleDegrees;
+
+	Marker->BuildConeBand(Marker->ConeEdge, OutlineThicknessCm, 3);
+	Marker->BuildConeBand(Marker->ConeRing, RimBrightCm + RimLightCm, 2);
+	Marker->BuildConeBand(Marker->ConeInner, RimLightCm, 1);
+	Marker->BuildConeBand(Marker->ConePatch, 0.0f, 0);
+
+	Marker->ApplyColours();
+
+	UE_LOG(LogCataclysm, Verbose, TEXT("A telegraph cone of %.0f cm and %.0f degrees was drawn for %s for %.2f s."),
+		   RadiusCm, AngleDegrees, *GetNameSafe(Caster), Seconds);
+	return Marker;
+}
+
+void ACataclysmTelegraphMarker::BuildConeBand(UProceduralMeshComponent* Component, float GrowByCm,
+											  int32 StepsDown) const
+{
+	if (!Component || RadiusCm <= 0.0f || AngleDegrees <= 0.0f)
+	{
+		return;
+	}
+
+	const float HalfAngle = FMath::DegreesToRadians(AngleDegrees * 0.5f);
+	const int32 Triangles = FMath::Max(1, FMath::CeilToInt(AngleDegrees / ConeDegreesPerTriangle));
+	const float Z = -MarkerThicknessCm * 0.2f * StepsDown;
+
+	// THE APEX MOVED BACK so each straight side lies `GrowByCm` outside the fill's; a full circle has no sides to
+	// move, and is only grown at its rim.
+	const float Sine = FMath::Sin(HalfAngle);
+	const float Back = (GrowByCm > 0.0f && AngleDegrees < 360.0f && Sine > KINDA_SMALL_NUMBER) ? GrowByCm / Sine : 0.0f;
+	const float Reach = RadiusCm + GrowByCm + Back;
+
+	TArray<FVector> Vertices;
+	TArray<int32> Indices;
+	TArray<FVector> Normals;
+	TArray<FVector2D> UVs;
+	Vertices.Add(FVector(-Back, 0.0f, Z));
+	for (int32 Step = 0; Step <= Triangles; ++Step)
+	{
+		const float Angle = -HalfAngle + (2.0f * HalfAngle) * Step / Triangles;
+		Vertices.Add(FVector(-Back + Reach * FMath::Cos(Angle), Reach * FMath::Sin(Angle), Z));
+	}
+	for (int32 Step = 0; Step < Triangles; ++Step)
+	{
+		// WOUND TO FACE UP, so the fan is seen from above as the floor is.
+		Indices.Append({0, Step + 2, Step + 1});
+	}
+	for (const FVector& Vertex : Vertices)
+	{
+		Normals.Add(FVector::UpVector);
+		UVs.Add(FVector2D(Vertex.X / Reach, Vertex.Y / Reach));
+	}
+	Component->CreateMeshSection(0, Vertices, Indices, Normals, UVs, TArray<FColor>(),
+								 TArray<FProcMeshTangent>(), /*bCreateCollision=*/false);
 }
 
 void ACataclysmTelegraphMarker::Dismiss()

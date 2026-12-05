@@ -160,6 +160,18 @@ struct CATACLYSM_API FCataclysmDungeonIdentity
 	 * the way `ACataclysmDungeonGameMode::DungeonCityTier` comes back.
 	 */
 	ECataclysmType Cataclysm = ECataclysmType::None;
+
+	/**
+	 * Whether every floor of the dungeon is an arena: a Cataclysm dungeon (`ECataclysmDungeonType::Cataclysm`), whose
+	 * floors are one sealed room per active Cataclysm with that Cataclysm's boss in it. Slice S3 of
+	 * `docs/Proposal_Cataclysm_Boss_Room.md`, 2026-12-04. Set by `ACataclysmDungeonGameMode::DungeonIdentity`.
+	 *
+	 * IT OVERRIDES THE SUB-TYPE AND THE MODIFIERS. An arena is the round Cataclysm boss room
+	 * (`ECataclysmFloorLayout::CataclysmBossRoom`, issue #3037) with a boss at its exit, the stairs on its centre, with
+	 * no wave and no modifier: the coordinating session's ruling of 2026-12-04 is that an arena holds
+	 * no floor modifier and no floor object, and every floor object is placed by a modifier row. See `BriefFor`.
+	 */
+	bool bCataclysmArenas = false;
 };
 
 /**
@@ -349,6 +361,13 @@ struct CATACLYSM_API FCataclysmFloorBrief
 	 * War's own creatures exist. A default-constructed brief carries `None`, which draws the same roster.
 	 */
 	ECataclysmType Cataclysm = ECataclysmType::None;
+
+	/**
+	 * Whether this floor is one of a Cataclysm dungeon's arenas: `FCataclysmDungeonIdentity::bCataclysmArenas`. Slice
+	 * S3, 2026-12-04. READ BY THE POPULATION PASS, which places the boss and nothing else on it
+	 * (`FCataclysmFloorPopulator::Populate`).
+	 */
+	bool bArena = false;
 };
 
 /**

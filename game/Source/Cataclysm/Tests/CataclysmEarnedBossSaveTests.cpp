@@ -445,7 +445,7 @@ bool FCataclysmEarnedBossSaveOldShapeTest::RunTest(const FString& Parameters)
 	TestTrue(TEXT("the boss is given one arena per active Cataclysm, in order"),
 			 Boss->Arenas == Restored->ActiveCataclysms && Boss->Arenas.Num() > 0);
 	TestTrue(TEXT("which are the arenas it opened with"), Boss->Arenas == LiveBoss->Arenas);
-	TestEqual(TEXT("and it keeps its floors until slice S3"), Boss->Floors, LiveBoss->Floors);
+	TestEqual(TEXT("and it keeps its floors, the depth it is worth, which the game does not walk since slice S3"), Boss->Floors, LiveBoss->Floors);
 	return true;
 }
 

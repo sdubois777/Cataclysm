@@ -367,6 +367,70 @@ bool FCataclysmFloorCanBeWalkedTest::RunTest(const FString& Parameters)
 	return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmBossRoomNavigationTest,
+	"Cataclysm.DungeonFloor.ABossRoomGetsANavigationMeshUpToItsRoundWallAndNotBeyond",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmBossRoomNavigationTest::RunTest(const FString& Parameters)
+{
+	using namespace CataclysmDungeonNavTest;
+
+	// THE ROUND BOSS ROOM'S NAVIGATION MESH, issue #3037, built from the round floor's and the round wall's own
+	// triangles. On 72 bearings, one every 5 degrees: a point 20 m out, 2 m inside the wall, is on the mesh; a point
+	// inside the wall itself, 23 m out, and one beyond it, 26 m out, are not. Asked with a search box 60 cm across
+	// and 1 m high, so a point counts as on the mesh only when the mesh is under it, and the wall's top, 4 m up, is
+	// out of reach. And the four pillars' cells are not on it either.
+	FNavigableFloor Setup = Build(1, ECataclysmFloorLayout::CataclysmBossRoom);
+	if (!TestTrue(FString::Printf(TEXT("a navigable floor was set up: %s"), *Setup.Trouble), Setup.IsReady())
+		|| !TestTrue(TEXT("set-up: it is the round room"), Setup.Floor->IsRoundRoom()))
+	{
+		TearDown(Setup);
+		return false;
+	}
+
+	const FVector Tight(60.0, 60.0, 100.0);
+	const FVector Middle = Setup.Floor->GetActorLocation();
+	auto OnTheMesh = [&Setup, &Tight](const FVector& Point)
+	{
+		FNavLocation Landed;
+		return Setup.Navigation->ProjectPointToNavigation(Point, Landed, Tight);
+	};
+	auto Out = [&Middle](int32 Bearing, double Radius)
+	{
+		const double Angle = FMath::DegreesToRadians(static_cast<double>(Bearing));
+		return Middle + FVector(FMath::Cos(Angle) * Radius, FMath::Sin(Angle) * Radius, 0.0);
+	};
+
+	int32 Bearings = 0;
+	int32 InsideOff = 0;
+	int32 InTheWallOn = 0;
+	int32 BeyondOn = 0;
+	for (int32 Bearing = 0; Bearing < 360; Bearing += 5)
+	{
+		++Bearings;
+		InsideOff += OnTheMesh(Out(Bearing, 2000.0)) ? 0 : 1;
+		InTheWallOn += OnTheMesh(Out(Bearing, 2300.0)) ? 1 : 0;
+		BeyondOn += OnTheMesh(Out(Bearing, 2600.0)) ? 1 : 0;
+	}
+	int32 PillarsOn = 0;
+	for (const FIntPoint& Pillar : Setup.Floor->GetPlan().PillarSpots)
+	{
+		PillarsOn += OnTheMesh(Setup.Floor->WorldOfCell(Pillar)) ? 1 : 0;
+	}
+	AddInfo(FString::Printf(TEXT("BOSS ROOM MESH: of %d bearings, 20 m off the mesh on %d, 23 m on it on %d, 26 m on "
+								 "it on %d; %d of 4 pillar cells on it"),
+							Bearings, InsideOff, InTheWallOn, BeyondOn, PillarsOn));
+	TestEqual(TEXT("set-up: 72 bearings"), Bearings, 72);
+	TestEqual(TEXT("**20 m out, 2 m inside the wall, is on the mesh on every bearing**"), InsideOff, 0);
+	TestEqual(TEXT("**23 m out, inside the wall, is on it on none**"), InTheWallOn, 0);
+	TestEqual(TEXT("**26 m out, beyond the wall, is on it on none**"), BeyondOn, 0);
+	TestEqual(TEXT("**no pillar cell is on it**"), PillarsOn, 0);
+	TestTrue(TEXT("where the player arrives is on it"), OnTheMesh(Setup.Floor->EntranceWorld()));
+
+	TearDown(Setup);
+	return true;
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmFloorRockIsNotWalkableTest,
 	"Cataclysm.DungeonFloor.TheRockBetweenTheRoomsIsNotWalkable",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)

@@ -10,9 +10,9 @@ opens -- the old floor terms at the same counts, limited by tier -- spread
 evenly. How many days the arenas take is not ruled: the owner, 2026-12-04, said
 the day count of a Cataclysm dungeon does not matter, so no test here pins it.
 
-WHAT IS KEPT UNTIL SLICE S3. `floors` still grows with every ordinary dungeon
-defeated, because depth is what the dungeon is worth; the fight does not read
-it. The proposal is `docs/Proposal_Cataclysm_Boss_Room.md`.
+WHAT IS KEPT. `floors` still grows with every ordinary dungeon defeated,
+because depth is what the dungeon is worth; the fight does not read it, and
+since slice S3 the game walks one floor per arena and not these floors. The proposal is `docs/Proposal_Cataclysm_Boss_Room.md`.
 """
 
 from __future__ import annotations

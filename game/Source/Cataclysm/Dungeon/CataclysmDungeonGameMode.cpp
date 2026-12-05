@@ -82,6 +82,7 @@
 #include "Character/CataclysmEnemyCharacter.h"
 #include "Character/CataclysmEnemyController.h"
 #include "Character/CataclysmGatekeeperCharacter.h"
+#include "Character/CataclysmPsykerCharacter.h"
 #include "Character/CataclysmHellhoundCharacter.h"
 #include "Character/CataclysmWraithCharacter.h"
 #include "Character/CataclysmImpCharacter.h"
@@ -106,6 +107,7 @@
 #include "Interface/CataclysmCharacterSelectWidget.h"
 #include "HAL/IConsoleManager.h"
 #include "Save/CataclysmSaveRecords.h"
+#include "Save/CataclysmSaveApply.h"
 #include "Save/CataclysmSaveWriter.h"
 #include "HAL/PlatformTime.h"
 #include "Misc/DateTime.h"
@@ -1718,6 +1720,8 @@ FCataclysmDungeonIdentity ACataclysmDungeonGameMode::DungeonIdentity() const
 	Dungeon.Bosses = DungeonBosses;
 	// AND WHO SENT IT, whose creatures every one it places is. Slice B3, 2026-11-25.
 	Dungeon.Cataclysm = DungeonCataclysm;
+	// AND WHETHER ITS FLOORS ARE ARENAS: a Cataclysm dungeon's are. Slice S3, 2026-12-04.
+	Dungeon.bCataclysmArenas = DungeonType == ECataclysmDungeonType::Cataclysm;
 	return Dungeon;
 }
 
@@ -2878,7 +2882,10 @@ int32 ACataclysmDungeonGameMode::PopulateFloor()
 			if (ACataclysmEnemyCharacter* Enemy =
 					SpawnPlacedCreature(Placement, FloorBrief.SightRadiusMultiplier, PlacedRung))
 			{
-				if (PlacedRung == CataclysmBossRung)
+				// EVERY ARENA'S BOSS, AT ITS ARENA'S RUNG, since slice S3 (2026-12-04): the Boss rung in an earlier arena,
+				// so the rung alone no longer tells it apart. Until then this asked for the Cataclysm Boss rung.
+				if (IsTheCataclysmBossFloor() && Placement.Creature == ECataclysmDungeonCreature::Gatekeeper
+					&& PlacedRung == CataclysmBossRungHere())
 				{
 					NoteTheCataclysmBoss(Enemy);
 					// AND WHAT THE ORDINARY DUNGEONS DEFEATED GIVE IT. Issue #3037, slice S4.
@@ -3021,7 +3028,15 @@ ACataclysmEnemyCharacter* ACataclysmDungeonGameMode::SpawnPlacedCreature(
 		return nullptr;
 	}
 
-	const TSubclassOf<ACataclysmEnemyCharacter> Class = ClassFor(Placement.Creature);
+	// THE CATACLYSM BOSS IS ITS OWN CATACLYSM'S BOSS: the Gatekeeper placed on this arena's rung
+	// (`CataclysmBossRungHere`: the Cataclysm Boss rung in the last arena and the Boss rung in every earlier one,
+	// since slice S3) is the class `CataclysmBossClassFor` names. Issue #3037, slice S4. Every other placement is
+	// the class of its kind.
+	const bool bTheCataclysmBoss = FixedRung == CataclysmBossRungHere()
+		&& Placement.Creature == ECataclysmDungeonCreature::Gatekeeper && IsTheCataclysmBossFloor();
+	const TSubclassOf<ACataclysmEnemyCharacter> Class = bTheCataclysmBoss
+		? CataclysmBossClassFor(CataclysmTheBossBelongsTo())
+		: ClassFor(Placement.Creature);
 	if (!Class)
 	{
 		return nullptr;
@@ -3369,7 +3384,10 @@ int32 ACataclysmDungeonGameMode::ContinueTheWaveArriving(bool bReleaseEverything
 		if (ACataclysmEnemyCharacter* Enemy = SpawnPlacedCreature(
 				WaveStillToArrive[Index], ArrivingSightRadiusMultiplier, PlacedRung))
 		{
-			if (PlacedRung == CataclysmBossRung)
+			// AS ON THE ORDINARY PATH, by the arena's rung (slice S3). An arena holds no wave, so this is the same
+			// question asked of a path an arena never takes.
+			if (IsTheCataclysmBossFloor() && WaveStillToArrive[Index].Creature == ECataclysmDungeonCreature::Gatekeeper
+				&& PlacedRung == CataclysmBossRungHere())
 			{
 				NoteTheCataclysmBoss(Enemy);
 				// AND WHAT THE ORDINARY DUNGEONS DEFEATED GIVE IT. Issue #3037, slice S4.
@@ -5970,10 +5988,18 @@ bool ACataclysmDungeonGameMode::HeavenlyCoreSealsTheStairs() const
 
 bool ACataclysmDungeonGameMode::IsTheCataclysmBossFloor() const
 {
-	// THE BOUND DUNGEON'S KIND, ITS LAST FLOOR, AND A BOSS AT THE EXIT. `IsOnTheLastFloor` answers no with no dungeon
-	// bound and on the dark floor; the brief answers no boss on a dungeon of one floor, which has no bottom to put one on
-	// (`FCataclysmDungeonFloorRules::BossAtTheExit`). Issue #1324 slice 6d.
-	return DungeonType == ECataclysmDungeonType::Cataclysm && IsOnTheLastFloor() && FloorBrief.bBossAtTheExit;
+	// THE BOUND DUNGEON'S KIND, AN ARENA, AND A BOSS AT THE EXIT, on every arena since slice S3 (2026-12-04) and on the
+	// last floor alone before it. Bound, because the sandbox and a game mode a test builds have no Cataclysm Boss; never
+	// the dark floor, which an arena has no chasm to fall into. Issue #1324 slice 6d.
+	return DungeonType == ECataclysmDungeonType::Cataclysm && BoundDungeon() != nullptr && !bOnTheDarkFloor
+		&& FloorBrief.bArena && FloorBrief.bBossAtTheExit;
+}
+
+int32 ACataclysmDungeonGameMode::CataclysmBossRungHere() const
+{
+	// THE LAST ARENA'S BOSS AT THE CATACLYSM BOSS RUNG AND EVERY EARLIER ONE AT THE BOSS RUNG. Slice S3, Q4 of
+	// 2026-12-04. `IsOnTheLastFloor` answers by the arena count (`FloorsWalkedIn`).
+	return IsOnTheLastFloor() ? CataclysmBossRung : ACataclysmEnemyCharacter::FirstBossRarityStep;
 }
 
 int32 ACataclysmDungeonGameMode::PopulationRungFor(const FCataclysmEnemyPlacement& Placement) const
@@ -5982,7 +6008,7 @@ int32 ACataclysmDungeonGameMode::PopulationRungFor(const FCataclysmEnemyPlacemen
 	// give it, and the last floor of the Cataclysm boss dungeon puts its boss on that rung. Issue #1324 slice 6d.
 	if (Placement.Creature == ECataclysmDungeonCreature::Gatekeeper && IsTheCataclysmBossFloor())
 	{
-		return CataclysmBossRung;
+		return CataclysmBossRungHere();
 	}
 
 	// A LAIR'S LAST-FLOOR GATEKEEPER, ITS CURSED ABOMINATION, IS PLACED AT THE BOSS RUNG (L3, the coordinating session,
@@ -6056,9 +6082,9 @@ void ACataclysmDungeonGameMode::GiveTheArenaBossItsContributions(ACataclysmEnemy
 		return;
 	}
 
-	// THE ARENA IS THE CATACLYSM THAT SENT THE DUNGEON, the newest and the last arena, which is where the boss stands
-	// until slice S3 makes each floor an arena. S3 names the arena of this floor; this reads it when S3 lands.
-	const ECataclysmType Arena = DungeonCataclysm;
+	// THE ARENA OF THIS FLOOR, which slice S3 names: floor N is arena N, and the Cataclysm that sent the dungeon when
+	// the bound dungeon has no arena for it.
+	const ECataclysmType Arena = CataclysmTheBossBelongsTo();
 	const FCataclysmArenaContributions Held =
 		UCataclysmEmpireRun::ContributionsToTheArenaOf(Arena, Dungeon->Arenas, Run->CataclysmContributions);
 
@@ -6106,6 +6132,48 @@ ACataclysmEnemyCharacter* ACataclysmDungeonGameMode::CataclysmBossNow() const
 {
 	ACataclysmEnemyCharacter* Boss = CataclysmBoss.Get();
 	return IsValid(Boss) && !UCataclysmSkillEffects::IsDead(Boss) ? Boss : nullptr;
+}
+
+ECataclysmType ACataclysmDungeonGameMode::CataclysmTheBossBelongsTo() const
+{
+	// THE ARENA'S OWN CATACLYSM, arena N being floor N. Slice S3, 2026-12-04. The Cataclysm that sent the dungeon when
+	// the bound dungeon has no arena for this floor.
+	const FCataclysmDungeon* Dungeon = BoundDungeon();
+	const int32 Arena = ChooseFloorNumber() - 1;
+	if (Dungeon != nullptr && Dungeon->Type == ECataclysmDungeonType::Cataclysm && Dungeon->Arenas.IsValidIndex(Arena))
+	{
+		return Dungeon->Arenas[Arena];
+	}
+	return DungeonCataclysm;
+}
+
+ACataclysmEnemyCharacter* ACataclysmDungeonGameMode::CataclysmBossIn(const UObject* WorldContext)
+{
+	const UWorld* World = GEngine
+		? GEngine->GetWorldFromContextObject(WorldContext, EGetWorldErrorMode::ReturnNull)
+		: nullptr;
+	const ACataclysmDungeonGameMode* Mode = World ? World->GetAuthGameMode<ACataclysmDungeonGameMode>() : nullptr;
+	return Mode ? Mode->CataclysmBossNow() : nullptr;
+}
+
+TSubclassOf<ACataclysmEnemyCharacter> ACataclysmDungeonGameMode::CataclysmBossClassFor(ECataclysmType Cataclysm)
+{
+	switch (Cataclysm)
+	{
+	case ECataclysmType::Demonic:
+		return ACataclysmPsykerCharacter::StaticClass();
+	default:
+		return ACataclysmGatekeeperCharacter::StaticClass();
+	}
+}
+
+TSubclassOf<ACataclysmEnemyCharacter> ACataclysmDungeonGameMode::ClassToRestore(const FCataclysmSavedCreature& Saved) const
+{
+	// THE SAME CREATURE `SpawnPlacedCreature` MADE ITS CATACLYSM'S BOSS: the Gatekeeper's row, on this arena's rung
+	// (`CataclysmBossRungHere`, since slice S3), on its floor. Every other record comes back as its archetype names.
+	const bool bTheCataclysmBoss = IsTheCataclysmBossFloor() && Saved.RarityStep == CataclysmBossRungHere()
+		&& FCataclysmSaveApply::ClassForArchetype(Saved.ArchetypeRow) == ACataclysmGatekeeperCharacter::StaticClass();
+	return bTheCataclysmBoss ? CataclysmBossClassFor(CataclysmTheBossBelongsTo()) : nullptr;
 }
 
 bool ACataclysmDungeonGameMode::CataclysmBossSealsTheStairs() const
@@ -17233,10 +17301,15 @@ FCataclysmEmpireTreeClearPay ACataclysmDungeonGameMode::EmpireTreeClearPayHere()
 		return FCataclysmEmpireTreeClearPay();
 	}
 
-	// THE DUNGEON'S OWN FLOORS, read while it is still on the map (B4), and the tier's gold scale (R10).
+	// THE DUNGEON'S OWN FLOORS, read while it is still on the map (B4), and the tier's gold scale (R10). A CATACLYSM
+	// DUNGEON PAYS AS 125 FLOORS, however many arenas it holds: the coordinating session's judgement of 2026-12-04 for
+	// slice S3, "pay it as Floors = 125, the same reference as 2b, for any per-floor pay at a Cataclysm dungeon's
+	// clear", which keeps today's payout. This is the only pay at a clear that counts floors.
+	const int32 PaidFloors = Dungeon->Type == ECataclysmDungeonType::Cataclysm
+		? FCataclysmDungeon::ArenaScoredAsFloors : Dungeon->Floors;
 	return UCataclysmEmpireTree::ClearPayFor(
 		EmpireTreePlayerBonusesHere(),
-		UCataclysmEmpireTree::DungeonStateFor(*Run, *Dungeon, FloorBrief.Modifiers, FloorNumber), Dungeon->Floors,
+		UCataclysmEmpireTree::DungeonStateFor(*Run, *Dungeon, FloorBrief.Modifiers, FloorNumber), PaidFloors,
 		UCataclysmDropRoll::GoldScaleFor(Run->DifficultyTier), GoldDroppedThisWalk, GoldPickedUpThisWalk);
 }
 
@@ -17311,7 +17384,14 @@ int32 ACataclysmDungeonGameMode::EmpireDungeonFloors() const
 	// the player leaves, so no city falls and nothing resolves underneath them. The depth recorded on entry that
 	// issue #2414 kept for that case was removed with it.
 	const FCataclysmDungeon* Dungeon = BoundDungeon();
-	return Dungeon != nullptr ? Dungeon->Floors : 0;
+	return Dungeon != nullptr ? FloorsWalkedIn(*Dungeon) : 0;
+}
+
+int32 ACataclysmDungeonGameMode::FloorsWalkedIn(const FCataclysmDungeon& Dungeon)
+{
+	// ONE FLOOR PER ARENA, slice S3 of `docs/Proposal_Cataclysm_Boss_Room.md`, 2026-12-04.
+	return (Dungeon.Type == ECataclysmDungeonType::Cataclysm && Dungeon.Arenas.Num() > 0) ? Dungeon.Arenas.Num()
+																						  : Dungeon.Floors;
 }
 
 bool ACataclysmDungeonGameMode::IsOnTheLastFloor() const
@@ -17452,7 +17532,8 @@ void ACataclysmDungeonGameMode::BindEmpireDungeon(int32 DungeonId, const FCatacl
 	// too: an Ascendant's Edicts are drawn on a stream made from it.
 	EmpireDungeonId = DungeonId;
 	DungeonSeed = Dungeon.WalkSeed(Run.WalkSeedMask);
-	TotalFloors = FMath::Max(1, Dungeon.Floors);
+	// A CATACLYSM DUNGEON IS WALKED AS ITS ARENAS, one floor each. Slice S3, 2026-12-04.
+	TotalFloors = FMath::Max(1, FloorsWalkedIn(Dungeon));
 	DungeonType = Dungeon.Type;
 
 	// AND WHAT IT DOES DIFFERENTLY. `UCataclysmEnemyScore` reads this back off
@@ -17547,7 +17628,7 @@ bool ACataclysmDungeonGameMode::ResumeEmpireDungeon(int32 DungeonId, int32 Floor
 		return false;
 	}
 	const FCataclysmDungeon* Dungeon = Run->FindDungeon(DungeonId);
-	if (!Dungeon || Floor < 1 || Floor > FMath::Max(1, Dungeon->Floors))
+	if (!Dungeon || Floor < 1 || Floor > FMath::Max(1, FloorsWalkedIn(*Dungeon)))
 	{
 		return false;
 	}
@@ -17806,8 +17887,9 @@ void ACataclysmDungeonGameMode::RestoreCreatureRoles(ACataclysmEnemyCharacter& C
 		Void.Added = NothingIsForgottenDamageGiven;
 		Creature.SetRuleDamagePart(ACataclysmEnemyCharacter::NothingIsForgottenDamageSource, Void);
 	}
-	// AND THE CATACLYSM BOSS, which the rebuild placed and the load destroyed: the saved Gatekeeper at the Cataclysm Boss
-	// rung that did not rise from the dead, which only the population places. Without it a load would open the stairs
+	// AND THE CATACLYSM BOSS, which the rebuild placed and the load destroyed: the saved Gatekeeper at its arena's rung
+	// (`CataclysmBossRungHere`, the Cataclysm Boss rung in the last arena and the Boss rung before it since slice S3) that
+	// did not rise from the dead, which only the population places. Without it a load would open the stairs
 	// under a boss still standing. A boss dead when the floor was saved has no record, so the stairs stay open. Issue
 	// #1324 slice 6d. NO SAVED FIELD IS ADDED: the record's class and rung already say it, and its `bRisenFromTheDead`
 	// says the rest -- Dead Rising and Divine Resurgence raise a fallen boss at rung 5 and mark it,
@@ -17815,7 +17897,7 @@ void ACataclysmDungeonGameMode::RestoreCreatureRoles(ACataclysmEnemyCharacter& C
 	// guards, a Demon Prince and a Plague Lord are held to Herald, and the rules that raise a standing creature's rung
 	// stop at Herald, so the population's boss is the one Gatekeeper at rung 5 that rose from nothing.
 	if (IsTheCataclysmBossFloor() && Creature.IsA<ACataclysmGatekeeperCharacter>()
-		&& Saved.RarityStep == CataclysmBossRung && !Saved.bRisenFromTheDead)
+		&& Saved.RarityStep == CataclysmBossRungHere() && !Saved.bRisenFromTheDead)
 	{
 		NoteTheCataclysmBoss(&Creature);
 		// AND THE TWO FIGURES OF ITS CONTRIBUTIONS A SAVE DOES NOT HOLD. Issue #3037, slice S4.

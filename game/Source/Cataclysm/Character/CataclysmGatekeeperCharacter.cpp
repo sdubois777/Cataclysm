@@ -806,6 +806,18 @@ float ACataclysmGatekeeperCharacter::PlayOneShotAtRate(UAnimSequence* Animation,
 	return Seconds;
 }
 
+void ACataclysmGatekeeperCharacter::PlayPhaseChangeClip(float Seconds)
+{
+	// NOT OVER A WIND-UP IT HAS BEGUN: that attack still lands (see `ACataclysmEnemyController::Think`), and its clip
+	// is what shows the player when.
+	const ACataclysmEnemyController* Brain = Cast<ACataclysmEnemyController>(GetController());
+	if (PendingWindUpAbility != INDEX_NONE || (Brain && Brain->WindingUpAbility != INDEX_NONE))
+	{
+		return;
+	}
+	PlayOneShot(SoulfallAnimation.Get(), Seconds);
+}
+
 bool ACataclysmGatekeeperCharacter::IsPlayingAOneShot() const
 {
 	// THE RECORD `UpdateLoopingAnimation` ALREADY READS. Issue #745.

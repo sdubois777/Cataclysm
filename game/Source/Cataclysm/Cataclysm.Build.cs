@@ -100,6 +100,15 @@ public class Cataclysm : ModuleRules
 			// Making it public would put Niagara on every module that depends
 			// on this one. Issue #555.
 			"Niagara",
+
+			// Two things built from triangles in code, both with the engine's own plugin, which is enabled by
+			// default, so the project file does not list it. Private for Niagara's reason above: both headers only
+			// forward-declare the component.
+			// - The Cataclysm boss room's round floor, round wall and round pillars, built by
+			//   `ACataclysmDungeonFloor`. Issue #3037.
+			// - A cone-shaped wind-up marker, drawn as a fan of triangles: the Psyker's Mind Lash, a 120 degree cone
+			//   (issue #3037, slice S4).
+			"ProceduralMeshComponent",
 		});
 	}
 }

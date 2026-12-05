@@ -43,7 +43,7 @@ session's proposal:
 4. **Horde raises the creatures per call and the cap on those alive together**, by the same number. The Gatekeeper's
    Call the Damned brings 3 Imps with at most 6 alive; with 8 Horde contributions it brings 5 with at most 8, because a
    cap left at 6 would take back what the call adds. A boss with no Summon among its attacks takes +2% health for each
-   Horde contribution instead; the Psyker, as `feat/psyker-boss-fight` builds it on 2026-12-04, has none.
+   Horde contribution instead; the Psyker (`ACataclysmPsykerCharacter`), Demonic's boss, has none.
 5. **Timed shortens the time between attacks and nothing else.** Wind-ups keep their length, so a telegraph stays one a
    player can walk out of (`docs/Cataclysm_GDD_v2.md`, "How long a wind-up lasts"). The factor joins Feasting and the
    Blackest Shadow's beside `SpeedMultiplier`, by that function's rule that an effect naming attack speed alone goes
@@ -62,9 +62,338 @@ the creatures per call are not saved; a load works them out again from the run, 
 `ACataclysmDungeonGameMode::RestoreCreatureRoles`, and gives nothing else, so nothing is given twice
 (`Cataclysm.ArenaContributions.ARestoredBossCarriesItsContributionsOnceAndNotTwice`).
 
-**Which arena.** Until slice S3 makes each floor an arena, the boss stands on the dungeon's last floor and is the
-newest Cataclysm's, the one that sent the dungeon, so it takes that arena's contributions. When S3 lands the arena is
-the one S3 names for the floor.
+**Which arena.** The arena slice S3 names for the boss's floor, `ACataclysmDungeonGameMode::CataclysmTheBossBelongsTo`:
+that arena's own Cataclysm, or the Cataclysm that sent the dungeon when the bound dungeon has no arena for the floor.
+
+---
+
+## 2026-12-04 — A Cataclysm dungeon's arenas are one round room, 44 m across, with the boss and the stairs in its middle
+
+**Affects:** `game/Source/Cataclysm/Dungeon/CataclysmFloorPlan.h` and `.cpp` (`ECataclysmFloorLayout::CataclysmBossRoom`,
+`FCataclysmFloorPlan::PillarSpots`); `game/Source/Cataclysm/Dungeon/CataclysmFloorGenerator.h` and `.cpp`
+(`CataclysmBossRoomRadiusCells`, `CataclysmBossRoomSide`, `CataclysmBossRoomPillarCells`, `CataclysmBossRoomPlan`);
+`game/Source/Cataclysm/Dungeon/CataclysmFloorBrief.h` and `.cpp` (`LayoutFor`);
+`game/Source/Cataclysm/Dungeon/CataclysmDungeonFloor.h` and `.cpp` (`RoundRoom`, `RoundRoomWallRadiusCm`,
+`RoundRoomSides`); `game/Source/Cataclysm/Cataclysm.Build.cs` (the `ProceduralMeshComponent` module);
+`game/Source/Cataclysm/Tests/CataclysmFloorGeneratorTests.cpp`, `game/Source/Cataclysm/Tests/CataclysmDungeonFloorTests.cpp`,
+`game/Source/Cataclysm/Tests/CataclysmFloorBriefTests.cpp`, `game/Source/Cataclysm/Tests/CataclysmBossFloorTests.cpp`
+and `game/Source/CataclysmEditor/Tests/CataclysmDungeonNavigationTests.cpp`; `docs/Proposal_Cataclysm_Boss_Room.md`
+(the S3b row); this file. Issue #3037.
+
+### What the owner asked for
+
+The owner, 2026-12-04, verbatim: "Your rec for the boss room. I just don't want it to be too big and wonky so it's
+better to make it kinda intentionally of there's room mechanics"; "If you can actually make the room circular that
+would be cool too. Right now every level is just a bunch of corners"; and, when a wall of short straight pieces was
+proposed, "We don't need to do it that way though... We have circle shapes in unreal".
+
+### The rulings this builds
+
+- **The size, the starts and the pillars**, approved by the coordinating session on 2026-12-04: the walkable cells are
+  those whose centres are within 20 m (5 cells of 4 m) of the centre cell; the boss and the stairs on the centre
+  cell; the player arriving at the west edge on the centre row; four solid pillars of one cell each, 8 m out on the two
+  axes, listed for slice P4 of `docs/Proposal_Psyker_Boss_Fight.md`. The coordinating session, 2026-12-04: the pillars
+  round too, 128-sided cylinders 4 m across and 4 m tall, built the same way, with their cells kept Solid.
+- **The pillars' distance is this session's judgement, recorded as the coordinating session asked:** a pillar's inner
+  face is 6 m from the centre, inside the Psyker's Psychic Collapse cap of 6.5 m, so the pillars are cover inside the
+  fight and not only at its edge.
+- **A round mesh, not a wall of cells or of straight pieces**, the coordinating session on 2026-12-04, after the
+  owner's answer: "Use a round mesh for the room, and keep the 4 m grid only for what the game logic reads".
+- **The cubes' materials**, the coordinating session, 2026-12-04: the round sections use the materials the ground and
+  wall blocks use, "so the room looks like the rest of the dungeon".
+
+### What is built
+
+- **Every arena of a Cataclysm dungeon is the round boss room**, the Gatekeeper's included: `LayoutFor` gives
+  `CataclysmBossRoom` when `bCataclysmArenas` is set, before the Horde rule. A Horde dungeon keeps the Arena layout.
+  This replaces the S3 entry's "the brief then gives every floor the Arena layout", below.
+- **The room is the same on every seed.** The generator does not carve it: 13 by 13 cells, the 81 cells within 5 of
+  the centre walkable but the four pillar cells, 77 in all. The plan keeps its own seed. A request's size is ignored.
+- **One round floor and one round wall**, built in code by a procedural mesh component (the engine's
+  `ProceduralMeshComponent` plugin, on by default, so only the module is added to the build file). The floor is a disc
+  24 m in radius and 40 cm thick with its top at the floor's height; the wall's inner face is at 22 m, 2 m beyond the
+  furthest cell centre, and it is 2 m thick and 4 m tall, as every other wall is. Both have 128 sides; the largest
+  gap from a true circle at 22 m is 0.66 cm. The four pillars are round too: cylinders of 128 sides, 4 m across and
+  4 m tall, in the same component. No ground block and no wall block is built on a boss room.
+- **The same materials as the blocks**: the floor is drawn with the ground blocks' material and the wall and the
+  pillars with the wall blocks', read from those components when the floor is built.
+- **The mesh's own triangles are its collision** (complex as simple, BlockAll), and the component is visible to the
+  navigation system, so the navigation mesh is built from those triangles. Each triangle is ordered to face the way the
+  engine draws, read from the engine's own `UKismetProceduralMeshLibrary::GenerateBoxMesh`.
+- **The wall and the pillars are filled underneath for the navigation mesh** (`bFillCollisionUnderneathForNavmesh`,
+  which the engine's Recast generator turns into `RC_PROJECT_TO_BOTTOM`). They are hollow shells with no bottom face
+  standing on the round floor, and the first window's navigation test found walkable mesh inside the wall on all 72
+  bearings and on all 4 pillar cells. Filled, each triangle is a column down to the bottom of the navigation build,
+  and the floor's top stays walkable.
+- **The grid stays for what reads it**: where the boss, the player, the stairs and the pillars go, and what the floor
+  map draws.
+
+### Why the size
+
+The room is sized to the Psyker's fight, the first Cataclysm boss: its soul anchors stand 12 m from it and its conduits
+12 m, its Mirror Split bodies on circles of 13 m and 15 m, its Dive covers 14 m, and that proposal assumed "the
+smallest boss room, 40 m across". No shipped game was read for the size; it is derived from the fight it holds.
+
+### What is not known
+
+- **Nothing has been drawn.** The automation tests run without rendering, so whether the room looks right, which way
+  the faces are lit and whether the material suits a round surface are unseen until someone plays it. The material
+  is the one the blocks already use, the engine cube's own `WorldGridMaterial`, which is the engine's default grid;
+  every dungeon floor is drawn with it.
+- **Collision cooked while the game runs in a packaged build** has not been tried. The tests run in the editor. The
+  plugin is packaged: the build staged on 2026-12-04 lists `ProceduralMeshComponent.uplugin` in
+  `Manifest_UFSFiles_Win64.txt`, and its `Cataclysm.exe` holds the plugin's name. No packaged build has used it yet.
+- **The floor map still draws the room from its cells**, so its outline there is stepped. The coordinating session
+  accepted that for now, 2026-12-04.
+
+---
+
+## 2026-12-04 — A Cataclysm dungeon's arenas hold their boss and nothing else, and are scored and paid as 125 floors
+
+**Affects:** `game/Source/Cataclysm/Dungeon/CataclysmFloorBrief.h` and `.cpp` (`FCataclysmDungeonIdentity::bCataclysmArenas`,
+`FCataclysmFloorBrief::bArena`, and every rule in `FCataclysmDungeonFloorRules` that a sub-type or the floor count
+answered); `Dungeon/CataclysmFloorPopulation.cpp`; `Dungeon/CataclysmDungeonGameMode.h` and `.cpp` (`DungeonIdentity`);
+`Dungeon/CataclysmEnemyScore.cpp` (`FloorFor`); `game/Source/CataclysmEmpire/Empire/CataclysmSurge.h`
+(`FCataclysmDungeon::ArenaScoredAsFloors`); `Dungeon/CataclysmDungeonGameMode.h` and `.cpp` (`FloorsWalkedIn`,
+`IsTheCataclysmBossFloor`, `CataclysmBossRungHere`, `CataclysmTheBossBelongsTo`, `EmpireTreeClearPayHere`, and the
+places that note the Cataclysm Boss); `Save/CataclysmSaveLoad.h` and `.cpp` (`FCataclysmLoadReport::bStartedAtTheFirstArena`);
+`Tests/CataclysmFloorBriefTests.cpp`, `Tests/CataclysmEnemyScoreTests.cpp`, `Tests/CataclysmEmpireTreeClearGoldTests.cpp`,
+`Tests/CataclysmBossFloorTests.cpp`, `Tests/CataclysmWinningTheRunTests.cpp` and `Tests/CataclysmSaveLoadTests.cpp`;
+`Interface/CataclysmEmpireMapLayout.h` and `.cpp` (`CataclysmDungeonMarkerLabel`, `CataclysmDungeonBrief`) and
+`Tests/CataclysmBossOnTheMapTests.cpp`; comments only in `game/Source/CataclysmEmpire/Empire/CataclysmEmpireRun.cpp`,
+`game/Source/CataclysmEmpire/Tests/CataclysmEmpireRunTests.cpp`, `Tests/CataclysmEarnedBossSaveTests.cpp`,
+`sim/cataclysm_sim/engine.py`, `sim/tests/test_the_cataclysm_is_fought_as_boss_arenas.py`,
+`sim/tests/test_tiers_five_to_eight_are_winnable.py` and `tools/tests/test_surge_port.py`;
+`tools/tests/test_the_starting_character_survives_a_pack.py`; `docs/Proposal_Cataclysm_Boss_Room.md` (the S3 row);
+this file. Slice S3 of `docs/Proposal_Cataclysm_Boss_Room.md`.
+
+### The rulings this builds
+
+- **An arena holds its boss and nothing else.** The coordinating session's ruling of 2026-12-04, verbatim: "An arena
+  holds its boss and nothing else: no floor modifiers and no floor objects. Run-long counters stay as they are. The
+  boss's own objects, such as the Psyker's anchors, are part of the boss. This is my ruling; record it in DECISIONS."
+- **Per-floor pay counts 125 floors.** The coordinating session's judgement of 2026-12-04, verbatim: "pay it as Floors
+  = 125, the same reference as 2b, for any per-floor pay at a Cataclysm dungeon's clear. Gold is held by the account
+  and outlives the run, so this keeps today's payout. The hoard adds no gold of its own. This is my judgement." "2b" is
+  the scoring below, which the coordinating session approved in the slice's plan.
+- **A save deeper than the arenas loads at the first arena.** The coordinating session's answer Q3 of 2026-12-04: "arena
+  1, with the saved floor's contents dropped", with one test. Its later answer 3 the same day widened it: a save
+  written inside a boss dungeon that had no arenas when it was written starts at arena 1, fresh, whatever its floor,
+  and a save written in an arena resumes normally, the boss's health included, if the record can be told apart
+  cheaply. It can: the record's own copy of the dungeon has no arenas.
+- **The empire side is left as it is.** The coordinating session, 2026-12-04, withdrawing most of its answer 2: the
+  empire's `Floors`, `WalkDays` and deepening, the tree's floor counters, and the model and its growth tests stay as
+  they are, because the game walks one floor per arena and the owner ruled the day count does not matter; the map
+  shows the arena count, and anything more on the map is slice S7. The comments that said S3 would change the depth
+  now say what is true.
+- **The Pillar case of the pack walk is removed, not skipped.** The coordinating session, 2026-12-04: arenas hold no
+  packs, so there is nothing to walk there, now or later, and a skip that never ends is noise in every run.
+- **The arenas' order.** The coordinating session's answer Q4 of 2026-12-04, verbatim: "Arenas is in ActiveCataclysms
+  order: the oldest is fought first and the newest last, and the last is at the Cataclysm Boss rung".
+
+### What is built
+
+- **Every floor of a Cataclysm dungeon is an arena.** `ACataclysmDungeonGameMode::DungeonIdentity` sets
+  `bCataclysmArenas` when the dungeon's type is `ECataclysmDungeonType::Cataclysm`. The brief then gives every floor the
+  Arena layout and a boss at its exit, a one-floor dungeon's included, carved for its own floor number, with no wave,
+  the ordinary sight radius and no modifier. The flag is checked before the sub-type in each rule, because a surge gives
+  every dungeon a sub-type and a Horde sub-type would otherwise make an arena a wave.
+- **No floor modifier and no floor object.** `ModifiersFor` returns an empty list with a score of zero. Every floor
+  object the game mode places is placed by a modifier row's rule or by a Rift's or an Ascendant's dungeon type, so an
+  arena gets none. Nothing in this change touches the run-long counters.
+- **The population pass places the boss and nothing else.** It stands the Gatekeeper on the exit, as every boss
+  floor does, and returns with nothing wanted.
+- **Every arena is scored as floor 125 of a 125-floor dungeon.** `UCataclysmEnemyScore::FloorFor` reads a Cataclysm
+  dungeon's floor and floor count as `FCataclysmDungeon::ArenaScoredAsFloors`. The proposal measured the fight on a
+  125-floor dungeon, and a dungeon a few arenas deep would score its boss as a shallow dungeon's. The arenas differ by
+  their rung, which the game mode decides.
+
+- **A Cataclysm dungeon is walked as its arenas.** `ACataclysmDungeonGameMode::FloorsWalkedIn` answers
+  `FCataclysmDungeon::Arenas.Num()` for a Cataclysm dungeon that has arenas, and `Floors` for every other dungeon. The
+  game mode's floor count, `EmpireDungeonFloors` and the check on a resumed floor all read it, so the last arena's
+  stairs clear the dungeon. `Floors` itself is not changed, so the empire's walk days and timers are as before.
+- **Every arena's boss is a Cataclysm Boss, and the arena's own Cataclysm's.** `IsTheCataclysmBossFloor` is true on
+  every arena. `CataclysmBossRungHere` is the Cataclysm Boss rung, 5, on the last arena and the Boss rung, 4, on every
+  earlier one. `CataclysmTheBossBelongsTo` answers `Arenas[floor - 1]`. The population pass, the wave pass and the
+  load's role lookup note the arena's Gatekeeper at that rung as the Cataclysm Boss, so every arena's stairs are sealed
+  while its boss stands. An earlier arena's boss is a Cataclysm Boss and not a floor boss, so it does not drop the floor
+  boss's guaranteed items, as the last floor's boss did not before this slice.
+- **The clear pays as 125 floors.** `EmpireTreeClearPayHere` passes `ArenaScoredAsFloors` in place of `Floors` for a
+  Cataclysm dungeon. It is the only per-floor pay at a clear.
+- **A save from before the arenas, or deeper than them.** `FCataclysmSaveLoad::CharacterAndRun` reads the restored
+  dungeon and the record's own copy of it. When the restored one is a Cataclysm dungeon with arenas, and the record's
+  copy had none or the saved floor is past their count, the walk is resumed at floor 1, nothing of the
+  saved floor is restored (not even an empty restore, which clears the rebuilt floor and would remove the arena's
+  boss), the writer is told floor 1, and the character is not put where it stood. Its health, potions and the walk's
+  counters come back. The report says so in `bStartedAtTheFirstArena`.
+
+- **The map shows the arenas.** The boss marker's box reads "Cataclysm boss: 3 arenas" and the line under the map "3
+  arenas, one for each active Cataclysm", with the walk; it no longer gives the floors or the floors added. A boss with
+  no arenas, which only a run built by hand has, reads as every boss did before S3.
+- **The pack walk has no Pillar case.** The ring walk in `test_the_starting_character_survives_a_pack.py` is
+  parametrized over the Bulwark and the Sanctuary, and its fixture still asserts more than 20 Pillar clears.
+
+### What is not handled
+
+- A save written by S2's code (the parent branch, unmerged) inside the boss dungeon holds arenas but was walked as
+  floors, so it resumes on its floor. No such save exists outside a test; the owner's save is not inside the boss
+  dungeon.
+- The empire's walk days for the boss are still worked out from its floors in the game and from its arena count in the
+  model. The owner ruled the day count does not matter.
+
+### The tests
+
+| Test | What it shows |
+|---|---|
+| `Cataclysm.FloorBrief.EveryFloorOfACataclysmDungeonIsAnArenaWithABossAndNoModifier` | every sub-type, dungeons of 1, 3 and 20 floors, 40 seeds: every floor an arena with a boss and no modifier; controls: without the flag a one-floor dungeon has no boss, a Horde floor is a wave, an ordinary floor carries its four modifiers |
+| `Cataclysm.FloorBrief.AnArenaHoldsItsBossAndNothingElse` | 40 arenas of a Horde-sub-type Cataclysm dungeon hold one Gatekeeper, no group, nothing wanted; control: the same plan and brief without the flag places groups |
+| `Cataclysm.FloorBrief.TheGameModeMakesOnlyACataclysmDungeonsFloorsArenas` | the game mode sets the flag for a Cataclysm dungeon and for no other type |
+| `Cataclysm.EnemyScore.EveryArenaOfACataclysmDungeonIsScoredAsTheLastFloorOf125` | each of three arenas reads as floor 125 of 125 and scores the same; control: a Fallen City's first floor reads as floor 1 of 3 and scores lower |
+| `Cataclysm.EmpireTreeClearGold.ACataclysmDungeonsClearPaysAs125Floors` | a Cataclysm dungeon's clear pays 10 gold a floor for 125 floors; control: a Basic dungeon of 20 floors pays for 20 |
+| `Cataclysm.BossFloor.EveryArenaHoldsItsCataclysmsBossAtItsRungAndSealsItsStairs` (replaces the rung test) | a 40-floor Elite Cataclysm dungeon with arenas Death, War, Demonic is walked as 3; each arena holds its own Cataclysm's boss, at rung 4, 4 and 5, alone, sealing the stairs until it dies; the last arena's stairs clear the dungeon; control: an Elite Quest dungeon's last floor holds a Boss-rung Gatekeeper that is not a Cataclysm Boss |
+| `Cataclysm.BossFloor.TheEarnedBossDungeonsArenasEachHoldTheirCataclysmBossUntilItDies` (renamed) | the boss dungeon a run earns has the run's active Cataclysms as its arenas, is walked as them while its `Floors` is 100 or more, and every arena holds its boss until it dies |
+| `Cataclysm.SaveLoad.ACharacterSavedDeeperThanABossDungeonsArenasComesBackAtTheFirstArena` | a save on floor 2 of a boss dungeon with one arena loads on floor 1, an arena, with Demonic's boss standing alone, no creature restored and the character not put where it stood; a save on floor 1 of a boss dungeon with no arenas when saved also starts again at arena 1 with nothing restored; control: a save on floor 2 of a dungeon with two arenas loads on floor 2 |
+| `Cataclysm.BossOnTheMap.TheMarkerSaysHowManyArenasItHasWhoSentItAndThatItNeverResolves` (renamed from `TheMarkerSaysHowDeepItIsWhoSentItAndThatItNeverResolves`) | the box and the brief give 1 arena, singular, and 3, plural, and no floors; control: with no arenas, the floors with four added, and "as it rolled" with none |
+
+---
+
+## 2026-12-04 — The Psyker fights on the ground as the Demonic Cataclysm's boss; a boss changing phase takes 90% less for 2 seconds; a boss bar shows its health and phase marks
+
+**Affects:** `game/Source/Cataclysm/Character/CataclysmPsykerCharacter.h` and `.cpp` (new);
+`game/Source/Cataclysm/Character/CataclysmSoulAnchorCharacter.h` and `.cpp` (new);
+`game/Source/Cataclysm/Character/CataclysmEnemyCharacter.h` and `.cpp` (the phase change, `NameInsteadOfItsRow`);
+`game/Source/Cataclysm/Character/CataclysmCharacterBase.h` (`IsChangingPhase`, `DamageTakenShareFromItsOwnMechanics`,
+`FCataclysmEnemyAbility::ConeAngleDegrees`); `game/Source/Cataclysm/Character/CataclysmGatekeeperCharacter.h` and
+`.cpp` (its phase-change clip; `ResolveBody` virtual; its one-shot helpers protected);
+`game/Source/Cataclysm/Character/CataclysmEnemyController.cpp` (the phase-change gate, the cone marker);
+`game/Source/Cataclysm/AbilitySystem/CataclysmDamageCalculation.cpp` (step 6a5);
+`game/Source/Cataclysm/AbilitySystem/CataclysmTelegraphMarker.h` and `.cpp` (`ShowCone`);
+`game/Source/Cataclysm/Cataclysm.Build.cs` (`ProceduralMeshComponent`);
+`game/Source/Cataclysm/Dungeon/CataclysmDungeonGameMode.h` and `.cpp` (`CataclysmTheBossBelongsTo`,
+`CataclysmBossClassFor`, `ClassToRestore`, `CataclysmBossIn`); `game/Source/Cataclysm/Save/CataclysmSaveApply.h` and
+`.cpp`; `game/Source/Cataclysm/Interface/CataclysmBossBar.h` and `.cpp` (new), `CataclysmHUD.h` and `.cpp`,
+`CataclysmCreaturePanel.h` and `.cpp`; the tests in `CataclysmPhaseChangeTests.cpp`, `CataclysmConeMarkerTests.cpp`,
+`CataclysmPsykerTests.cpp` and `CataclysmBossBarTests.cpp` (new), `CataclysmGatekeeperTests.cpp` and
+`CataclysmBossFloorTests.cpp`; `tools/tests/test_psyker_matches_the_design.py` (new),
+`test_gatekeeper_matches_the_model.py`, `test_enemy_abilities.py` and
+`test_hooks_no_headless_test_can_drive_still_call_their_jobs.py`; `tools/measure_psyker_clips.py` (new);
+`game/Config/DefaultGame.ini` (the PsykerEpic folders cooked); `game/docs/enemy-source-assets.md` (the Psyker's
+measurement); `docs/Proposal_Psyker_Boss_Fight.md` (its clip column and a correction); this file. No data and no
+workbook change.
+
+### What it is
+
+Issue #3037, slice S4, pull request P1 of four: the Psyker's fight on the ground, as `docs/Proposal_Psyker_Boss_Fight.md`
+designs it and the project owner ruled it on 2026-12-04. Its air phase (P2), Mirror Split and Psychic Collapse (P3) and
+pillars that break (P4) are not in this change. **Until P2, its second phase fights as its first does.**
+
+### The phase change, for every boss with phases
+
+The Gatekeeper's section of `docs/Cataclysm_GDD_v2.md` already designs it: "A transition is brief and partial, never a
+stop ... for about 2 seconds and takes 90% reduced damage while it plays. It stays killable". The coordinating session
+ruled on 2026-12-04 (E2) that it is built once, in `ACataclysmEnemyCharacter`, for every creature with phases.
+
+- **2 seconds, from the blow that crossed the threshold.** One blow past two thresholds begins one change.
+- **It starts nothing new while it changes.** The controller stops it and chooses nothing.
+- **A wind-up it had already begun still lands.** Judgement: crossing a threshold never cancels a telegraphed attack,
+  so a player cannot erase a marker they are standing in by pushing the boss over a line.
+- **90% less, as one "less" multiplier and never an immunity.** It is step 6a5 of the damage calculation, read from
+  `DamageTakenShareFromItsOwnMechanics`, clamped to at least 0.01 so nothing ever reads as immune.
+- **A blow that cannot be mitigated is not lowered**, as the rule of 2026-10-12 already gives every "less" step.
+
+The Gatekeeper channels Soul_Siphon (Soulfall's clip) for its change, unless it is winding up.
+`Cataclysm.Gatekeeper.ItKeepsEveryEarlierPhasesAbilities` waits out each change before it reads the next phase's
+choice; that is the only existing test the change touches.
+
+### The Psyker
+
+**It is a Gatekeeper to the game mode**, which is why `ACataclysmPsykerCharacter` derives from that class: the game mode
+knows the boss by it when it records the Cataclysm Boss, seals the stairs, puts it on its rung, saves it and loads it.
+
+**It reads the Gatekeeper's archetype row**, ruled by the coordinating session on 2026-12-04 (E3): its stat block is
+the Gatekeeper's until there is a reason for its own. Its phases, attacks, reach and clips are its own.
+
+**Which boss stands on the Cataclysm floor** is decided in one place, `CataclysmTheBossBelongsTo`, which returns the
+Cataclysm that sent the dungeon (addition A). Slices S2 and S3 change that function and nothing else.
+`CataclysmBossClassFor` gives the Psyker for Demonic and the Gatekeeper for every other. **`None` takes the Gatekeeper.
+Judgement**, so a boss floor built with no empire behind it is the floor it always was.
+
+**A save puts it back as the Psyker.** A save record names an archetype row, and the Psyker's is the Gatekeeper's, so
+the row cannot tell them apart. The save's map from row to class now skips a class that reads its parent's row, and the
+dungeon names the class to put back for the saved Gatekeeper on the Cataclysm Boss's rung on its floor
+(`ClassToRestore`), by the same rule `SpawnPlacedCreature` used.
+
+**Its attacks on the ground**, the proposal's figures and these judgements:
+
+| Attack | From the proposal | Judgement |
+|---|---|---|
+| Mind Lash, its basic attack | 120 degree cone, 3 m; the cone marker, 1.26 s (the rule at 3 m); Attack6 | 100% of a hit, the basic slot's, as Dread Cleave's |
+| Hurled Ruin | bursts 1.5 m where it stops; no ground marker; stops on geometry; Attack1 (was Attack2) | 14 m reach (Soulfall's); never inside 1.5 m + its body + 1 m; 12 m/s flat; a 1 s wind-up while the block is seen lifting; 8 s cooldown; 150% |
+| Psychic Echo | the target's last 3 s of path; glows 1.5 s; burns 5 s; Attack4 | **1 m half-width, not the proposal's 0.75 m**: a marker narrower than 1 m is not drawn at all (`ACataclysmTelegraphMarker::SmallestUsefulRadiusCm`), and an undrawn telegraph breaks the rule that every telegraph is drawn. 150%; 10% a second burning; 12 s cooldown; lanes of at least 2 m; each enemy struck once |
+| Soul Anchors | three, tethered; 75% times the share standing, one multiplier | each holds 5% of the Psyker's maximum health; they rise 12 m from it, a third of the way round from each other |
+
+**The 1.5 s glow is a judgement against the 0.61 s the rule gives** the proposal's 0.75 m half-width (E6, approved
+2026-12-04): the path is the player's own past, so they need the time to step off it.
+
+**Reductions multiply**, the owner's ruling of 2026-12-04: with every anchor standing during a phase change, a blow
+takes 0.25 x 0.1 = 0.025 of itself, 97.5% less.
+
+**A blow that cannot be mitigated skips the anchors as well as the change**, the rule of 2026-10-12 kept. Ruled by the
+coordinating session on 2026-12-04 (E5), which is telling the owner, who may overrule it. The only such blows are
+retaliation carrying `retaliation_cannot_be_mitigated` (the enchantment that grants it has weight 3.0 of 1,124, about
+0.27%; Undying Rage grants it below 25% health) and the reflection of the Blood for Blood keystone
+(`Bulwark_keystone_tw_final`), **which is the case that passes the anchors**. The ruling's reason: no common build
+ignores the anchors through such hits. Both sources are retaliation, paid for by taking the Psyker's hits, and the
+anchors still cut that build's own skill damage. Overruling it means deleting one condition, the
+`!Hit.bCannotBeMitigated` in step 6a5.
+
+**Its anchors on a loaded floor.** The anchors are marked as raised by a rule, so the save skips them as it skips
+every rule-raised creature it cannot place again (`CataclysmSaveGather.cpp`), and they never hold a floor uncleared. A
+reloaded Psyker raises three new anchors. If any anchors are found standing when it raises them, it takes those
+instead of raising more. Judgement. `Cataclysm.BossFloor.TheDemonicCataclysmsBossIsThePsykerAndALoadPutsItBackAsThePsyker`
+places the Psyker on a Demonic boss floor and puts a saved one back as the Psyker, with War's boss as its control.
+
+**Its body and its clips, measured 2026-12-04** by `tools/measure_psyker_clips.py` in the main checkout; the figures
+are in `game/docs/enemy-source-assets.md`, "The Psyker". Every clip choice below was **chosen from the measured strike
+times, provisional until the owner has seen it play**, ruled by the coordinating session on 2026-12-04:
+
+- **Its capsule is 142.8 cm half height**, half the mesh's measured 285.6 cm, **and 70 cm radius**, a judgement about
+  the box's 68.4 cm half-depth. It was the Gatekeeper's 155.53 cm.
+- **Mind Lash plays Attack6, struck at 0.518 s**, and the clip starts 0.739 s into the 1.257 s wind-up at rate 1, so
+  its strike lands as the wind-up ends, the way Dread Cleave's is lined up.
+- **Hurled Ruin plays Attack1, struck at 0.672 s**, started 0.328 s into its 1.0 s wind-up. It was Attack2, which
+  strikes 0.146 s in, too early for a block to be seen lifting. Attack2 is now a spare.
+- **Psychic Echo keeps Attack4.** It is only the cast; the echo times its own eruption, so the clip is not lined up.
+- **Attack3 is not used**: its three rules disagree by 1.04 s.
+- The strike and clip times are constants in `CataclysmPsykerCharacter.h`, pinned to the measurement by
+  `tools/tests/test_psyker_matches_the_design.py`.
+
+**A CORRECTION TO `docs/Proposal_Psyker_Boss_Fight.md`: `Attack7_Flying` carries no `Hit` notify.** The proposal read
+one there and gave the Dive's landing to it. The run listed the notifies of all 42 clips in
+`/Game/PsykerEpic/Animations` and found none on any clip. By the three rules `Attack7_Flying` strikes as `Attack4` does,
+at 0.172 s, except that its lowest point is at 1.125 s rather than 1.000 s. P2 times the Dive from those figures. The
+proposal is corrected in this change.
+
+### The cone marker
+
+Addition C, 2026-12-04. A Strike whose `ConeAngleDegrees` is above 0 and below 360 is drawn as a cone, a fan of
+triangles from the creature's feet toward its aim, with the circle's fill and outline. Dread Cleave is unchanged and
+still drawn as a circle.
+
+### The boss bar
+
+Addition B, 2026-12-04. While the Cataclysm Boss stands, a bar at the top middle of the screen shows its name, its
+health and a mark where each of its phases begins; the Gatekeeper on the Cataclysm floor shows it too. It is as wide as
+the creature panel at its narrowest, so the empire line at the top left stays clear of it, and **the creature panel is
+drawn under it while it shows**. Its look is a judgement, to be settled by play. The Psyker is called "The Psyker" on
+it and on the creature panel (`NameInsteadOfItsRow`), not by the row it reads.
+
+### What guards it
+
+`tools/tests/test_psyker_matches_the_design.py` pins the figures the proposal states to the C++, because the Psyker has
+no simulation model (E4): its chance of killing the player comes from the arena formula's risk constant M. The two
+guards that say the Gatekeeper is the only creature with phases and that the enemy section lists exactly the designed
+enemies name the Psyker as their one exception, with that reason, and are otherwise unchanged.
 
 ---
 

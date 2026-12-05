@@ -2090,9 +2090,59 @@ FCataclysmFloorSections FCataclysmFloorGenerator::FindSections(const FCataclysmF
 	return Out;
 }
 
+FCataclysmFloorPlan FCataclysmFloorGenerator::CataclysmBossRoomPlan(int32 Seed)
+{
+	FCataclysmFloorPlan Plan;
+	Plan.Reset(CataclysmBossRoomSide, CataclysmBossRoomSide);
+	Plan.Layout = ECataclysmFloorLayout::CataclysmBossRoom;
+	Plan.Seed = Seed;
+	Plan.Attempts = 1;
+	Plan.Shape.Width = CataclysmBossRoomSide;
+	Plan.Shape.Height = CataclysmBossRoomSide;
+
+	// EVERY CELL WHOSE CENTRE IS WITHIN THE RADIUS, measured from centre to centre and compared squared, so the room
+	// is the same disc of cells on every compiler.
+	const FIntPoint Centre(CataclysmBossRoomSide / 2, CataclysmBossRoomSide / 2);
+	const int32 RadiusSquared = CataclysmBossRoomRadiusCells * CataclysmBossRoomRadiusCells;
+	for (int32 Y = 0; Y < Plan.Height; ++Y)
+	{
+		for (int32 X = 0; X < Plan.Width; ++X)
+		{
+			const int32 DX = X - Centre.X;
+			const int32 DY = Y - Centre.Y;
+			if (DX * DX + DY * DY <= RadiusSquared)
+			{
+				Plan.Carve(FIntPoint(X, Y));
+			}
+		}
+	}
+
+	// THE FOUR PILLARS, on the axes, east, west, south and north, in that order.
+	const FIntPoint PillarSteps[4] = {FIntPoint(1, 0), FIntPoint(-1, 0), FIntPoint(0, 1), FIntPoint(0, -1)};
+	for (const FIntPoint& Step : PillarSteps)
+	{
+		const FIntPoint Pillar = Centre + Step * CataclysmBossRoomPillarCells;
+		Plan.Fill(Pillar);
+		Plan.PillarSpots.Add(Pillar);
+	}
+
+	// THE BOSS AND THE STAIRS ON THE CENTRE, AND THE PLAYER AT THE WEST EDGE on the centre row: the walkable cell
+	// furthest along minus X, 20 m from the boss.
+	Plan.Exit = Centre;
+	Plan.Entrance = Centre - FIntPoint(CataclysmBossRoomRadiusCells, 0);
+	return Plan;
+}
+
 FCataclysmFloorPlan FCataclysmFloorGenerator::Generate(const FCataclysmFloorRequest& Request)
 {
 	const int32 Seed = SeedForFloor(Request.DungeonSeed, Request.FloorNumber);
+
+	// THE CATACLYSM BOSS ROOM IS ONE ROOM AND IS NOT CARVED, so it skips everything below: the shape roll, the
+	// re-rolls, the pruning and the placing of the ends. Issue #3037. A request's width and height do not change it.
+	if (Request.Layout == ECataclysmFloorLayout::CataclysmBossRoom)
+	{
+		return CataclysmBossRoomPlan(Seed);
+	}
 
 	FCataclysmFloorPlan Plan;
 

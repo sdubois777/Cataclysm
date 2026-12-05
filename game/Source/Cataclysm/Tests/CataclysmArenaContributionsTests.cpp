@@ -4,10 +4,10 @@
 
 #if WITH_AUTOMATION_TESTS
 
-#include "Character/CataclysmBruteCharacter.h"
 #include "Character/CataclysmEnemyCharacter.h"
 #include "Character/CataclysmGatekeeperCharacter.h"
 #include "Character/CataclysmPlayerCharacter.h"
+#include "Character/CataclysmPsykerCharacter.h"
 #include "Dungeon/CataclysmArenaBossStrength.h"
 #include "Dungeon/CataclysmDungeonGameMode.h"
 #include "Empire/CataclysmDungeonKind.h"
@@ -27,9 +27,12 @@
  *
  * EVERY FIXTURE'S STARTING STATE, AND WHERE IT COMES FROM:
  * - the run is `UCataclysmEmpireRun::Begin(1)` and one `AdvanceDay`, as `Cataclysm.BossFloor.` builds its run, and the
- *   first dungeon that is not a Cow Level is taken and rewritten: two floors deep, Cataclysm-type, no sub-type and no
- *   modifiers, sent by the run's first active Cataclysm, with that one Cataclysm as its one arena;
- * - `EnemyScale` is 0, so the population places the Cataclysm boss on floor 2 and nothing else;
+ *   first dungeon that is not a Cow Level is taken and rewritten: Cataclysm-type, no sub-type and no modifiers, sent by
+ *   the run's first active Cataclysm, with TWO ARENAS, so it is walked as two floors (slice S3: floor N is arena N). The
+ *   second arena, floor 2, is the one each test names: War's, whose boss is the Gatekeeper, or Demonic's, whose boss is
+ *   the Psyker (`ACataclysmDungeonGameMode::CataclysmBossClassFor`). The first arena is the other of the two. The
+ *   contributions a test gives are sent by floor 2's Cataclysm, so its arena holds every one of them whole;
+ * - `EnemyScale` is 0, so the population places each arena's boss and nothing else;
  * - THE SAME FLOOR IS BUILT TWICE, first with no contributions and then with the ones the test names, by walking back to
  *   floor 1 and down again. Floor 2 is built from the same seed both times, so its boss is the same creature at the
  *   same rung with the same figures, and what differs is what the contributions gave. `Cataclysm.BossFloor.` rebuilds a
@@ -107,15 +110,18 @@ namespace CataclysmArenaContributionsTest
 	{
 		ACataclysmDungeonGameMode* Mode = nullptr;
 		UCataclysmEmpireRun* Run = nullptr;
+		/** The Cataclysm whose contributions the tests give: floor 2's arena's, or the sender of an ordinary dungeon. */
 		ECataclysmType Sender = ECataclysmType::None;
 		int32 DungeonIndex = INDEX_NONE;
 	};
 
 	/**
 	 * Makes the scene and rewrites one dungeon as the file's comment says, of `Type`, and enters it. `Type` is Cataclysm
-	 * for every test but the control, which walks an ordinary dungeon whose last floor has a boss at its exit.
+	 * for every test but the control, which walks an ordinary dungeon of two floors whose last floor has a boss at its
+	 * exit. `LastArena` is the Cataclysm of floor 2's arena, and is read only for a Cataclysm-type dungeon.
 	 */
-	bool MakeScene(FAutomationTestBase& Test, UWorld* World, ECataclysmDungeonType Type, FArenaScene& Out)
+	bool MakeScene(FAutomationTestBase& Test, UWorld* World, ECataclysmDungeonType Type, FArenaScene& Out,
+				   ECataclysmType LastArena = ECataclysmType::War)
 	{
 		Out.Mode = World->SpawnActor<ACataclysmDungeonGameMode>();
 		Out.Run = NewObject<UCataclysmEmpireRun>();
@@ -153,12 +159,15 @@ namespace CataclysmArenaContributionsTest
 		Dungeon.Arenas.Reset();
 		if (Type == ECataclysmDungeonType::Cataclysm)
 		{
-			Dungeon.Arenas.Add(Out.Sender);
+			Dungeon.Arenas = {LastArena == ECataclysmType::Demonic ? ECataclysmType::War : ECataclysmType::Demonic,
+							  LastArena};
+			Out.Sender = LastArena;
 		}
-		return Test.TestTrue(TEXT("set-up: the dungeon was entered"), Out.Mode->EnterEmpireDungeon(Dungeon.DungeonId));
+		return Test.TestTrue(TEXT("set-up: the dungeon was entered"), Out.Mode->EnterEmpireDungeon(Dungeon.DungeonId))
+			&& Test.TestEqual(TEXT("set-up: and it is walked as two floors"), Out.Mode->ChooseTotalFloors(), 2);
 	}
 
-	/** The Gatekeeper the population placed on this floor, or null. */
+	/** The Gatekeeper, or the Psyker, which is one, that the population placed on this floor, or null. */
 	ACataclysmEnemyCharacter* FloorGatekeeper(const ACataclysmDungeonGameMode* Mode)
 	{
 		for (ACataclysmEnemyCharacter* Enemy : Mode->FloorEnemies)
@@ -275,10 +284,11 @@ bool FCataclysmArenaContributionsCountTest::RunTest(const FString& Parameters)
 // ---------------------------------------------------------------------------
 
 /**
- * Builds the arena twice, the second time with `Count` contributions of `SubType` from its own Cataclysm, and returns
- * false when the set-up failed. Declared as a macro body so every sub-type's test reads as the rule it checks.
+ * Builds the arena of `LastArena` on floor 2 twice, the second time with `Count` contributions of `SubType` from that
+ * Cataclysm, and returns false when the set-up failed. Declared as a macro body so every sub-type's test reads as the
+ * rule it checks.
  */
-#define CATACLYSM_ARENA_BEFORE_AND_AFTER(Count, SubType, Out)                                                       \
+#define CATACLYSM_ARENA_BEFORE_AND_AFTER(Count, SubType, LastArena, Out)                                            \
 	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();                                                \
 	if (!TestNotNull(TEXT("a test world was created"), World))                                                      \
 	{                                                                                                               \
@@ -288,7 +298,8 @@ bool FCataclysmArenaContributionsCountTest::RunTest(const FString& Parameters)
 	const CataclysmArenaContributionsTest::FArenaPlayer Player(World);                                             \
 	CataclysmArenaContributionsTest::FArenaRun Out;                                                                \
 	if (!TestTrue(TEXT("a possessed player"), Player.IsUsable())                                                    \
-		|| !CataclysmArenaContributionsTest::MakeScene(*this, World, ECataclysmDungeonType::Cataclysm, Out.Scene)) \
+		|| !CataclysmArenaContributionsTest::MakeScene(*this, World, ECataclysmDungeonType::Cataclysm, Out.Scene,  \
+				LastArena))                                                                                         \
 	{                                                                                                               \
 		return false;                                                                                               \
 	}                                                                                                               \
@@ -306,7 +317,7 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmArenaContributionsEliteTest,
 bool FCataclysmArenaContributionsEliteTest::RunTest(const FString& Parameters)
 {
 	using namespace CataclysmArenaContributionsTest;
-	CATACLYSM_ARENA_BEFORE_AND_AFTER(10, ECataclysmDungeonSubType::Elite, Arena)
+	CATACLYSM_ARENA_BEFORE_AND_AFTER(10, ECataclysmDungeonSubType::Elite, ECataclysmType::War, Arena)
 
 	TestEqual(TEXT("10 Elite contributions raise the boss's maximum health by 1.02 to the tenth, compounded"),
 			  Ratio(Arena.After.Health, Arena.Before.Health), FMath::Pow(1.02f, 10.0f), 1.0e-3f);
@@ -324,7 +335,7 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmArenaContributionsSacrificialTest,
 bool FCataclysmArenaContributionsSacrificialTest::RunTest(const FString& Parameters)
 {
 	using namespace CataclysmArenaContributionsTest;
-	CATACLYSM_ARENA_BEFORE_AND_AFTER(10, ECataclysmDungeonSubType::Sacrificial, Arena)
+	CATACLYSM_ARENA_BEFORE_AND_AFTER(10, ECataclysmDungeonSubType::Sacrificial, ECataclysmType::War, Arena)
 
 	TestEqual(TEXT("10 Sacrificial contributions raise the boss's damage by 1.02 to the tenth"),
 			  Ratio(Arena.After.Damage, Arena.Before.Damage), FMath::Pow(1.02f, 10.0f), 1.0e-3f);
@@ -339,7 +350,7 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmArenaContributionsTimedTest,
 bool FCataclysmArenaContributionsTimedTest::RunTest(const FString& Parameters)
 {
 	using namespace CataclysmArenaContributionsTest;
-	CATACLYSM_ARENA_BEFORE_AND_AFTER(10, ECataclysmDungeonSubType::Timed, Arena)
+	CATACLYSM_ARENA_BEFORE_AND_AFTER(10, ECataclysmDungeonSubType::Timed, ECataclysmType::War, Arena)
 
 	TestEqual(TEXT("10 Timed contributions divide the time between its attacks by 1.02 to the tenth"),
 			  Ratio(Arena.Before.SecondsBetweenAttacks, Arena.After.SecondsBetweenAttacks), FMath::Pow(1.02f, 10.0f),
@@ -357,7 +368,7 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmArenaContributionsSiegeTest,
 bool FCataclysmArenaContributionsSiegeTest::RunTest(const FString& Parameters)
 {
 	using namespace CataclysmArenaContributionsTest;
-	CATACLYSM_ARENA_BEFORE_AND_AFTER(10, ECataclysmDungeonSubType::Siege, Arena)
+	CATACLYSM_ARENA_BEFORE_AND_AFTER(10, ECataclysmDungeonSubType::Siege, ECataclysmType::War, Arena)
 
 	if (!TestTrue(TEXT("set-up: the boss has armour to raise"), Arena.Before.Armour > 0.0f))
 	{
@@ -378,7 +389,7 @@ bool FCataclysmArenaContributionsHordeCallTest::RunTest(const FString& Parameter
 	using namespace CataclysmArenaContributionsTest;
 	using Gatekeeper_t = ACataclysmGatekeeperCharacter;
 	// 9 HORDE: two whole steps of 4, and a remainder of 1 that gives nothing.
-	CATACLYSM_ARENA_BEFORE_AND_AFTER(9, ECataclysmDungeonSubType::Horde, Arena)
+	CATACLYSM_ARENA_BEFORE_AND_AFTER(9, ECataclysmDungeonSubType::Horde, ECataclysmType::War, Arena)
 
 	TestEqual(TEXT("CONTROL: with nothing contributed it calls no more than its own"), Arena.Before.PerCall, 0);
 	TestEqual(TEXT("9 Horde contributions add 2 creatures to each call, the remainder of 1 giving nothing"),
@@ -409,43 +420,24 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmArenaContributionsHordeNoCallTest,
 bool FCataclysmArenaContributionsHordeNoCallTest::RunTest(const FString& Parameters)
 {
 	using namespace CataclysmArenaContributionsTest;
-	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
-	if (!TestNotNull(TEXT("a test world was created"), World))
-	{
-		return false;
-	}
-	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
-	const FArenaPlayer Player(World);
-	FArenaScene Scene;
-	if (!TestTrue(TEXT("a possessed player"), Player.IsUsable())
-		|| !MakeScene(*this, World, ECataclysmDungeonType::Cataclysm, Scene)
-		|| !TestTrue(TEXT("set-up: floor 2 was reached"), Scene.Mode->GoToFloor(2)))
-	{
-		return false;
-	}
+	// DEMONIC'S ARENA, WHOSE BOSS IS THE PSYKER, which has no Summon among its attacks.
+	CATACLYSM_ARENA_BEFORE_AND_AFTER(10, ECataclysmDungeonSubType::Horde, ECataclysmType::Demonic, Arena)
 
-	// A BOSS WITH NO SUMMON AMONG ITS ATTACKS. The Psyker is one; a Brute stands in for it here, given its
-	// contributions the way a placed boss is, because this branch's boss is always the Gatekeeper.
-	ACataclysmBruteCharacter* Brute = World->SpawnActor<ACataclysmBruteCharacter>(
-		FVector(600.0f, 0.0f, 100.0f), FRotator::ZeroRotator);
-	if (!TestNotNull(TEXT("set-up: a Brute was spawned"), Brute))
+	if (!TestTrue(TEXT("set-up: Demonic's arena's boss is the Psyker"), Arena.Boss->IsA<ACataclysmPsykerCharacter>()))
 	{
 		return false;
 	}
-	for (const FCataclysmEnemyAbility& Ability : Brute->EnemyAbilities())
+	for (const FCataclysmEnemyAbility& Ability : Arena.Boss->EnemyAbilities())
 	{
-		if (!TestTrue(TEXT("set-up: the Brute calls nothing"), Ability.Shape != ECataclysmSkillShape::Summon))
+		if (!TestTrue(TEXT("set-up: the Psyker calls nothing"), Ability.Shape != ECataclysmSkillShape::Summon))
 		{
 			return false;
 		}
 	}
-	Brute->SetHealth(1000.0f);
-	Scene.Run->CataclysmContributions = Contributions(10, ECataclysmDungeonSubType::Horde, Scene.Sender);
-	Scene.Mode->GiveTheArenaBossItsContributions(Brute, /*bRestored=*/false);
-
 	TestEqual(TEXT("10 Horde contributions raise a boss that calls nothing by 1.02 to the tenth in health"),
-			  Brute->GetStartingMaxHealth(), 1000.0f * FMath::Pow(1.02f, 10.0f), 1.0e-1f);
-	TestEqual(TEXT("and it has no creatures per call"), Brute->ContributedCreaturesPerCall, 0);
+			  Ratio(Arena.After.Health, Arena.Before.Health), FMath::Pow(1.02f, 10.0f), 1.0e-3f);
+	TestEqual(TEXT("and it has no creatures per call"), Arena.After.PerCall, 0);
+	TestEqual(TEXT("CONTROL: and its damage is as it was"), Arena.After.Damage, Arena.Before.Damage);
 	return true;
 }
 
@@ -456,7 +448,7 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmArenaContributionsVolatileTest,
 bool FCataclysmArenaContributionsVolatileTest::RunTest(const FString& Parameters)
 {
 	using namespace CataclysmArenaContributionsTest;
-	CATACLYSM_ARENA_BEFORE_AND_AFTER(8, ECataclysmDungeonSubType::Volatile, Arena)
+	CATACLYSM_ARENA_BEFORE_AND_AFTER(8, ECataclysmDungeonSubType::Volatile, ECataclysmType::War, Arena)
 
 	TestEqual(TEXT("8 Volatile contributions draw 2 modifiers more than the boss's rung carries"),
 			  Arena.After.Modifiers, Arena.Before.Modifiers + 2);
@@ -473,8 +465,15 @@ bool FCataclysmArenaContributionsNoSubTypeTest::RunTest(const FString& Parameter
 {
 	using namespace CataclysmArenaContributionsTest;
 	// 9, THE OWNER'S SAVE'S COUNT: its `BasicDungeonsCleared`, which a load converts into contributions with no sender
-	// and no sub-type (`FCataclysmSaveApply::RunInto`).
-	CATACLYSM_ARENA_BEFORE_AND_AFTER(9, ECataclysmDungeonSubType::None, Arena)
+	// and no sub-type (`FCataclysmSaveApply::RunInto`), and DEMONIC'S ARENA, the owner's save's one, whose boss is the
+	// Psyker. Here they are sent by Demonic so its arena holds all 9, as the owner's one arena does; the even share of
+	// contributions with no sender is `EachArenaHoldsItsSendersContributionsAndAnEvenShareOfTheUnplaced`'s.
+	CATACLYSM_ARENA_BEFORE_AND_AFTER(9, ECataclysmDungeonSubType::None, ECataclysmType::Demonic, Arena)
+
+	if (!TestTrue(TEXT("set-up: Demonic's arena's boss is the Psyker"), Arena.Boss->IsA<ACataclysmPsykerCharacter>()))
+	{
+		return false;
+	}
 
 	TestEqual(TEXT("9 contributions with no sub-type raise the boss's health by 1.01 to the ninth"),
 			  Ratio(Arena.After.Health, Arena.Before.Health), FMath::Pow(1.01f, 9.0f), 1.0e-3f);
@@ -493,7 +492,7 @@ bool FCataclysmArenaContributionsCowLevelTest::RunTest(const FString& Parameters
 {
 	using namespace CataclysmArenaContributionsTest;
 	// THEIR ITEM QUANTITY IS THE HOARD'S, slice S6. Nothing about the fight moves.
-	CATACLYSM_ARENA_BEFORE_AND_AFTER(10, ECataclysmDungeonSubType::CowLevel, Arena)
+	CATACLYSM_ARENA_BEFORE_AND_AFTER(10, ECataclysmDungeonSubType::CowLevel, ECataclysmType::War, Arena)
 
 	TestEqual(TEXT("10 Cow Level contributions leave its health"), Arena.After.Health, Arena.Before.Health);
 	TestEqual(TEXT("its damage"), Arena.After.Damage, Arena.Before.Damage);

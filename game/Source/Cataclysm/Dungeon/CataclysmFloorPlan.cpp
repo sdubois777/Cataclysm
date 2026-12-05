@@ -28,6 +28,7 @@ void FCataclysmFloorPlan::Reset(int32 InWidth, int32 InHeight)
 	Exit = FIntPoint(-1, -1);
 	BossRoom = FIntRect(0, 0, 0, 0);
 	BossSpot = FIntPoint(-1, -1);
+	PillarSpots.Reset();
 }
 
 int32 FCataclysmFloorPlan::FloorCount() const
@@ -368,6 +369,7 @@ const TCHAR* CataclysmFloorLayoutName(ECataclysmFloorLayout Layout)
 	case ECataclysmFloorLayout::Halls:   return TEXT("Halls");
 	case ECataclysmFloorLayout::Caverns: return TEXT("Caverns");
 	case ECataclysmFloorLayout::Arena:   return TEXT("Arena");
-	default:                             return TEXT("Unknown");
+	case ECataclysmFloorLayout::CataclysmBossRoom: return TEXT("CataclysmBossRoom");
+	default:                            return TEXT("Unknown");
 	}
 }
