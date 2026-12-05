@@ -2354,7 +2354,7 @@ bool FCataclysmPsykerPillarBeams::RunTest(const FString&)
 		AddError(TEXT("could not spawn the attacker, the Psyker and the player"));
 		return false;
 	}
-	Boss->SetAttackDamage(1000.0f);
+	Boss->SetAttackDamage(100.0f); // EACH BEAM 2% OF IT, 2 a strike: six strikes take 12 of the player's 100.
 	TestEqual(TEXT("each beam at the provisional 2% of a hit a second"), Psyker_t::PillarBeamPercentPerSecond, 2.0f);
 
 	TestTrue(TEXT("set-up: the player is whom a beam would strike"), Boss->PillarBeamTarget() == Player);
@@ -2380,6 +2380,8 @@ bool FCataclysmPsykerPillarBeams::RunTest(const FString&)
 		Boss->Tick(0.0f);
 		TestEqual(*FString::Printf(TEXT("**and %d beams are drawn**"), 3 - Broken), BeamsDrawn(Boss), 3 - Broken);
 	}
+	// A DEAD PLAYER IS NO TARGET, so the counts above would read 0 for that reason alone.
+	TestFalse(TEXT("set-up: the player lived through every beam"), UCataclysmSkillEffects::IsDead(Player));
 	return true;
 }
 
