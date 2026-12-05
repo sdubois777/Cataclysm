@@ -1033,6 +1033,8 @@ bool FCataclysmFloorBossRoomWallStopsTest::RunTest(const FString& Parameters)
 	}
 	// AND A SHOT FROM THE CENTRE ALONG EACH AXIS IS STOPPED BY THAT AXIS'S PILLAR, on its inner face 6 m out: a pillar
 	// 2 m in radius standing 8 m out. Each axis meets a corner of the pillar's 128 sides, so 1 cm is allowed.
+	// THE PILLAR IS AN ACTOR OF ITS OWN since P4 (`ACataclysmBreakablePillar`), not part of `RoundRoom`: the shot counts
+	// when what stopped it is the pillar standing on one of the plan's pillar spots, on this axis, 8 m out.
 	int32 PillarMissed = 0;
 	for (int32 Bearing = 0; Bearing < 360; Bearing += 90)
 	{
@@ -1042,8 +1044,10 @@ bool FCataclysmFloorBossRoomWallStopsTest::RunTest(const FString& Parameters)
 			ECC_Visibility, Query);
 		const double At = bStopped ? RoundRoomRadiusOf(*Floor, Hit.ImpactPoint) : -1.0;
 		AddInfo(FString::Printf(TEXT("a shot from the centre on bearing %d stopped at %.2f cm"), Bearing, At));
-		PillarMissed += (bStopped && Hit.GetComponent() == Floor->RoundRoom.Get() && FMath::Abs(At - 600.0) <= 1.0)
-			? 0 : 1;
+		const ACataclysmBreakablePillar* Pillar = bStopped ? ACataclysmBreakablePillar::From(Hit.GetActor()) : nullptr;
+		const bool bItsPillar = Pillar && Floor->GetPlan().PillarSpots.Contains(Pillar->StandsOn())
+			&& FVector::Dist2D(Pillar->GetActorLocation(), RoundRoomPoint(*Floor, Bearing, 800.0, 0.0)) <= 50.0;
+		PillarMissed += (bItsPillar && FMath::Abs(At - 600.0) <= 1.0) ? 0 : 1;
 	}
 	TestEqual(TEXT("**a shot from the centre along each axis stops on its pillar, 6 m out**"), PillarMissed, 0);
 
