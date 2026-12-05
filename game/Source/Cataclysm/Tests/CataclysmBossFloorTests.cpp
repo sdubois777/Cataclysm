@@ -1299,6 +1299,9 @@ bool FCataclysmBossFloorEarlierArenaPsykerTest::RunTest(const FString& Parameter
 	{
 		return false;
 	}
+	// THE LOAD'S SECOND STEP: a load hands every creature it put back to `RestoreCreatureRoles` with its record
+	// (`CataclysmSaveLoad.cpp`, `RelinkTheCreatures`), which is what records the boss again, by this arena's rung.
+	Mode->RestoreCreatureRoles(*Back, *Record);
 	TestTrue(TEXT("**the loaded earlier-arena boss is the Psyker, not a Gatekeeper**"),
 			 Back->IsA<ACataclysmPsykerCharacter>());
 	TestEqual(TEXT("and it is back at the Boss rung"), Back->RarityStep, ACataclysmEnemyCharacter::FirstBossRarityStep);
