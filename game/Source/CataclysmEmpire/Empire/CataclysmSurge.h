@@ -168,6 +168,15 @@ struct CATACLYSMEMPIRE_API FCataclysmDungeon
 {
 	GENERATED_BODY()
 
+	/**
+	 * The floor count a Cataclysm dungeon's arena is scored and paid as: every arena's creatures are scored as floor
+	 * 125 of a 125-floor dungeon (`UCataclysmEnemyScore::FloorFor`), and a clear's pay per floor counts 125 floors.
+	 * The coordinating session's judgement of 2026-12-04 for slice S3 of `docs/Proposal_Cataclysm_Boss_Room.md`, whose
+	 * fight was measured on a 125-floor dungeon. A Cataclysm dungeon is a few arenas deep, so the arena count would
+	 * score its boss as a shallow dungeon's.
+	 */
+	static constexpr int32 ArenaScoredAsFloors = 125;
+
 	UPROPERTY(SaveGame, BlueprintReadOnly, Category = "Cataclysm|Empire")
 	int32 DungeonId = INDEX_NONE;
 
@@ -236,8 +245,8 @@ struct CATACLYSMEMPIRE_API FCataclysmDungeon
 	 * slice S2; the model's `Simulation.arena_count` and `arena_contributions` read `active_types` the same way.
 	 *
 	 * SET ONCE, WHEN THE DUNGEON OPENS (`UCataclysmEmpireRun::OpenCataclysmDungeonIfEarned`), and given to a boss
-	 * dungeon an older save holds without them when it loads (`FCataclysmSaveApply::RunInto`). Nothing fights them
-	 * until slice S3 builds the arena room; until then the dungeon is walked as its floors, ruled 2026-12-04.
+	 * dungeon an older save holds without them when it loads (`FCataclysmSaveApply::RunInto`). Since slice S3 the
+	 * dungeon is walked as its arenas, one floor each, and not as its `Floors` (`ACataclysmDungeonGameMode::FloorsWalkedIn`).
 	 */
 	UPROPERTY(SaveGame, BlueprintReadOnly, Category = "Cataclysm|Empire")
 	TArray<ECataclysmType> Arenas;

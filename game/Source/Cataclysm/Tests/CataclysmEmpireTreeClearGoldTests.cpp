@@ -475,4 +475,77 @@ bool FCataclysmEmpireTreeClearGoldSavedTest::RunTest(const FString&)
 	return true;
 }
 
+/**
+ * A Cataclysm dungeon's clear pays Salvage Rights as 125 floors, whatever its own floor count: the coordinating
+ * session's judgement of 2026-12-04 for slice S3 of `docs/Proposal_Cataclysm_Boss_Room.md`. THE CONTROL: an ordinary
+ * dungeon of the same 20 floors, on the same city, is paid for its 20. Prints "CLEAR GOLD ARENAS".
+ */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmEmpireTreeClearGoldArenasTest,
+	"Cataclysm.EmpireTreeClearGold.ACataclysmDungeonsClearPaysAs125Floors",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmEmpireTreeClearGoldArenasTest::RunTest(const FString&)
+{
+	using namespace CataclysmEmpireTreeClearGoldTest;
+
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("set-up: a test world"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+
+	ACataclysmDungeonGameMode* Mode = World->SpawnActor<ACataclysmDungeonGameMode>();
+	if (!TestNotNull(TEXT("set-up: the dungeon game mode"), Mode))
+	{
+		return false;
+	}
+	Mode->StartPlay();
+	UCataclysmEmpireRun* Run = QuietClearRun(2741);
+	Mode->SetEmpireRunForTests(Run);
+	const FCataclysmCity* City = nullptr;
+	for (const FCataclysmCity& Each : Run->Map->Cities)
+	{
+		if (!Each.bFallen)
+		{
+			City = &Each;
+			break;
+		}
+	}
+	if (!TestNotNull(TEXT("set-up: a standing city"), City))
+	{
+		return false;
+	}
+	PlaceOn(*Run, 1, ECataclysmDungeonType::Cataclysm, *City);
+	PlaceOn(*Run, 2, ECataclysmDungeonType::Basic, *City);
+
+	FCataclysmEmpireTreePlayerBonuses Bonuses;
+	Bonuses.GoldPerFloorAtClear = 10.0f;
+	Mode->SetEmpireTreePlayerBonusesForTests(Bonuses);
+	const double Scale = UCataclysmDropRoll::GoldScaleFor(Run->DifficultyTier);
+
+	if (!TestTrue(TEXT("set-up: the Cataclysm dungeon is entered"), Mode->EnterEmpireDungeon(1)))
+	{
+		return false;
+	}
+	const FCataclysmEmpireTreeClearPay Arenas = Mode->EmpireTreeClearPayHere();
+	Mode->LeaveEmpireDungeon();
+	if (!TestTrue(TEXT("set-up: the ordinary dungeon is entered"), Mode->EnterEmpireDungeon(2)))
+	{
+		return false;
+	}
+	const FCataclysmEmpireTreeClearPay Ordinary = Mode->EmpireTreeClearPayHere();
+	Mode->LeaveEmpireDungeon();
+	AddInfo(FString::Printf(TEXT("CLEAR GOLD ARENAS: at a gold scale of %.3f, the Cataclysm dungeon pays %lld and the "
+								 "ordinary dungeon of 20 floors %lld"),
+							Scale, Arenas.Salvage, Ordinary.Salvage));
+
+	TestEqual(TEXT("the constant is 125"), FCataclysmDungeon::ArenaScoredAsFloors, 125);
+	TestEqual(TEXT("the Cataclysm dungeon pays 10 gold a floor for 125 floors, scaled"), Arenas.Salvage,
+			  FMath::RoundToInt64(10.0 * 125.0 * Scale));
+	TestEqual(TEXT("control: the ordinary dungeon pays for its own 20 floors"), Ordinary.Salvage,
+			  FMath::RoundToInt64(10.0 * 20.0 * Scale));
+	return true;
+}
+
 #endif // WITH_AUTOMATION_TESTS

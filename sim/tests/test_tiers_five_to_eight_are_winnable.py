@@ -76,7 +76,8 @@ def test_a_last_stand_deeper_than_its_limit_is_cut_to_it():
         f"a tier 6 Last Stand over 60 dungeons has {stand.floors} floors; the "
         "limit at tier 6 is 188. Issue #1425's tiers 5-8 ruling, 2026-10-30.")
     # SINCE ISSUE #3037 THE FIGHT IS BOSS ARENAS. The floors above are still
-    # limited, because depth is still what the dungeon is worth until slice S3;
+    # limited, because depth is still what the dungeon is worth (the game
+    # walks one floor per arena since slice S3, and not these floors);
     # what the fight reads is the contributions, limited at tier 6 to 44, and
     # the walk is worked out from the arena count.
     assert stand.contributions == 44, (

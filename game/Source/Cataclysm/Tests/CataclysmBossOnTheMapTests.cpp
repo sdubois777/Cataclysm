@@ -203,15 +203,19 @@ bool FCataclysmBossOnTheMapProgressTest::RunTest(const FString& Parameters)
 // ---------------------------------------------------------------------------
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmBossOnTheMapMarkerTextTest,
-	"Cataclysm.BossOnTheMap.TheMarkerSaysHowDeepItIsWhoSentItAndThatItNeverResolves",
+	"Cataclysm.BossOnTheMap.TheMarkerSaysHowManyArenasItHasWhoSentItAndThatItNeverResolves",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
 /**
- * Three tier 1 runs at seed 11 open the boss after three ordinary dungeons defeated and one more after it opened
- * (four added), after one before it (one added), and with none (as it rolled). The box says the depth; the brief
- * names the Cataclysm that sent it and its sub-type, the floors and the floors the ordinary dungeons added, singular
- * and plural, that it stands on no city and never resolves, and -- since issue #2715 -- the Walk box under it that
- * enters it, and no console command. Prints "BOSS MARKER".
+ * The box and the brief give the boss dungeon's arenas, one for each active Cataclysm, which the game walks one floor
+ * each since slice S3 of issue #3037 (2026-12-04), and not its floors, which are only the depth it is worth. The brief
+ * names the Cataclysm that sent it and its sub-type, that it stands on no city and never resolves, and -- since issue
+ * #2715 -- the Walk box under it that enters it, and no console command. A tier 1 run at seed 11 opens the boss after
+ * three ordinary dungeons defeated and one more after it opened: one arena, singular; given three arenas by hand,
+ * plural. Prints "BOSS MARKER".
+ *
+ * THE CONTROL: the same boss with its arenas taken away by hand, which only a hand-built run has, reads as every boss
+ * read before S3: its floors and the four the ordinary dungeons added. And with none added, "as it rolled".
  */
 bool FCataclysmBossOnTheMapMarkerTextTest::RunTest(const FString& Parameters)
 {
@@ -221,16 +225,19 @@ bool FCataclysmBossOnTheMapMarkerTextTest::RunTest(const FString& Parameters)
 			  FString());
 	TestEqual(TEXT("and no brief"), UCataclysmEmpireMapLayout::CataclysmDungeonBrief(nullptr), FString());
 
-	const FString Rule = TEXT(". Every ordinary dungeon defeated adds a floor. It stands on no city and never "
-							  "resolves. ");
+	const FString Rule = TEXT(". It stands on no city and never resolves. ");
 
-	// FOUR ADDED: three before it opened and one after.
+	// FOUR ADDED: three before it opened and one after. Its floors grow; its arenas do not.
 	UCataclysmEmpireRun* Four = RunWithItsBossOpen(/* OrdinaryBefore */ 3, /* OrdinaryAfter */ 1);
-	const FCataclysmDungeon* Boss = Four->FindCataclysmDungeon();
+	FCataclysmDungeon* Boss = Four->Dungeons.FindByPredicate([](const FCataclysmDungeon& Standing)
+	{
+		return Standing.Type == ECataclysmDungeonType::Cataclysm;
+	});
 	if (!TestNotNull(TEXT("set-up: the run opened its boss"), Boss)
 		|| !TestEqual(TEXT("set-up: four ordinary dungeons were defeated"), Four->BasicDungeonsCleared, 4)
 		|| !TestEqual(TEXT("set-up: so it is four floors deeper than its roll"), Boss->Floors,
-					  Four->CataclysmDungeonBaseFloors + 4))
+					  Four->CataclysmDungeonBaseFloors + 4)
+		|| !TestEqual(TEXT("set-up: a tier 1 run faces one Cataclysm, so its boss has one arena"), Boss->Arenas.Num(), 1))
 	{
 		return false;
 	}
@@ -239,18 +246,18 @@ bool FCataclysmBossOnTheMapMarkerTextTest::RunTest(const FString& Parameters)
 	const FString Brief = UCataclysmEmpireMapLayout::CataclysmDungeonBrief(Four);
 	const FString Sender = UCataclysmRoster::NameFor(Boss->Cataclysm).ToString();
 	const FString SubType = UCataclysmSurgeScheduler::SubTypeName(Boss->SubType);
+	const FString Walk = UCataclysmEmpireMapLayout::WalkPartFor(Four, Boss->DungeonId);
 	AddInfo(FString::Printf(TEXT("BOSS MARKER: \"%s\" / \"%s\""), *Label, *Brief));
 
-	TestEqual(TEXT("the box says how deep it is"), Label,
-			  FString::Printf(TEXT("Cataclysm boss: %d floors"), Boss->Floors));
+	TestEqual(TEXT("**the box says how many arenas it has**"), Label, FString(TEXT("Cataclysm boss: 1 arena")));
 	TestTrue(TEXT("the brief names the Cataclysm that sent it, which is the run's one"),
 			 Boss->Cataclysm == Four->ActiveCataclysms[0]
 				 && Brief.StartsWith(FString::Printf(TEXT("The Cataclysm boss dungeon (%s"), *Sender)));
 	TestTrue(TEXT("and its sub-type, when it has one"),
 			 SubType.IsEmpty() || Brief.Contains(FString::Printf(TEXT(", %s): "), *SubType)));
-	TestTrue(TEXT("and says four of its floors were added by ordinary dungeons defeated"),
-			 Brief.Contains(FString::Printf(TEXT(": %d floors, 4 of them added by ordinary dungeons defeated, %s. "),
-											Boss->Floors, *UCataclysmEmpireMapLayout::WalkPartFor(Four, Boss->DungeonId))));
+	TestTrue(TEXT("**and says it has one arena, one for each active Cataclysm, and its walk**"),
+			 Brief.Contains(FString::Printf(TEXT(": 1 arena, one for each active Cataclysm, %s. "), *Walk)));
+	TestFalse(TEXT("and no longer gives its floors"), Brief.Contains(TEXT("floor")));
 	TestTrue(TEXT("and that it stands on no city and never resolves"), Brief.Contains(Rule));
 
 	// AND WHAT ENTERS IT: the Walk box under the marker, since issue #2715. It named the console command until then,
@@ -259,28 +266,41 @@ bool FCataclysmBossOnTheMapMarkerTextTest::RunTest(const FString& Parameters)
 			 Brief.EndsWith(TEXT("never resolves. Walk, under this box, enters it.")));
 	TestFalse(TEXT("and no longer names a console command"), Brief.Contains(TEXT("Cataclysm.")));
 
-	// ONE ADDED, SINGULAR.
-	UCataclysmEmpireRun* One = RunWithItsBossOpen(/* OrdinaryBefore */ 1, /* OrdinaryAfter */ 0);
-	const FCataclysmDungeon* OneBoss = One->FindCataclysmDungeon();
-	if (!TestNotNull(TEXT("set-up: the second run opened its boss"), OneBoss))
-	{
-		return false;
-	}
-	TestTrue(TEXT("one floor added is singular"), UCataclysmEmpireMapLayout::CataclysmDungeonBrief(One).Contains(
-		FString::Printf(TEXT(": %d floors, 1 of them added by an ordinary dungeon defeated, %s. "), OneBoss->Floors,
-						*UCataclysmEmpireMapLayout::WalkPartFor(One, OneBoss->DungeonId))));
+	// THREE ARENAS, PLURAL.
+	Boss->Arenas = {ECataclysmType::Death, ECataclysmType::War, ECataclysmType::Demonic};
+	TestEqual(TEXT("three arenas on the box are plural"), UCataclysmEmpireMapLayout::CataclysmDungeonMarkerLabel(Four),
+			  FString(TEXT("Cataclysm boss: 3 arenas")));
+	TestTrue(TEXT("and in the brief"), UCataclysmEmpireMapLayout::CataclysmDungeonBrief(Four).Contains(
+		FString::Printf(TEXT(": 3 arenas, one for each active Cataclysm, %s. "), *Walk)));
 
-	// NONE ADDED.
+	// CONTROL: NO ARENAS, AS ONLY A HAND-BUILT RUN HAS: its floors, as every boss read before S3.
+	Boss->Arenas.Reset();
+	TestEqual(TEXT("CONTROL: a boss with no arenas shows its floors on the box"),
+			  UCataclysmEmpireMapLayout::CataclysmDungeonMarkerLabel(Four),
+			  FString::Printf(TEXT("Cataclysm boss: %d floors"), Boss->Floors));
+	const FString FloorsBrief = UCataclysmEmpireMapLayout::CataclysmDungeonBrief(Four);
+	TestTrue(TEXT("CONTROL: and in the brief, with the four the ordinary dungeons added"),
+			 FloorsBrief.Contains(FString::Printf(TEXT(": %d floors, 4 of them added by ordinary dungeons defeated, %s. "),
+												  Boss->Floors, *Walk)));
+	TestTrue(TEXT("CONTROL: and the rule that adds them"),
+			 FloorsBrief.Contains(TEXT(". Every ordinary dungeon defeated adds a floor. It stands on no city")));
+
+	// CONTROL, NONE ADDED: "as it rolled".
 	UCataclysmEmpireRun* NoneAdded = RunWithItsBossOpen(/* OrdinaryBefore */ 0, /* OrdinaryAfter */ 0);
-	const FCataclysmDungeon* NoneBoss = NoneAdded->FindCataclysmDungeon();
-	if (!TestNotNull(TEXT("set-up: the third run opened its boss"), NoneBoss)
+	FCataclysmDungeon* NoneBoss = NoneAdded->Dungeons.FindByPredicate([](const FCataclysmDungeon& Standing)
+	{
+		return Standing.Type == ECataclysmDungeonType::Cataclysm;
+	});
+	if (!TestNotNull(TEXT("set-up: the second run opened its boss"), NoneBoss)
 		|| !TestEqual(TEXT("set-up: as deep as its roll"), NoneBoss->Floors, NoneAdded->CataclysmDungeonBaseFloors))
 	{
 		return false;
 	}
-	TestTrue(TEXT("none added reads as it rolled"), UCataclysmEmpireMapLayout::CataclysmDungeonBrief(NoneAdded).Contains(
-		FString::Printf(TEXT(": %d floors, as it rolled, %s. "), NoneBoss->Floors,
-						*UCataclysmEmpireMapLayout::WalkPartFor(NoneAdded, NoneBoss->DungeonId))));
+	NoneBoss->Arenas.Reset();
+	TestTrue(TEXT("CONTROL: with none added and no arenas, it reads as it rolled"),
+			 UCataclysmEmpireMapLayout::CataclysmDungeonBrief(NoneAdded).Contains(
+				 FString::Printf(TEXT(": %d floors, as it rolled, %s. "), NoneBoss->Floors,
+								 *UCataclysmEmpireMapLayout::WalkPartFor(NoneAdded, NoneBoss->DungeonId))));
 	return true;
 }
 

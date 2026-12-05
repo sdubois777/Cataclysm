@@ -9,6 +9,9 @@
 #include "Dungeon/CataclysmFloorGenerator.h"
 #include "Dungeon/CataclysmFloorPlan.h"
 #include "Engine/StaticMesh.h"
+#include "Engine/World.h"
+#include "Materials/Material.h"
+#include "ProceduralMeshComponent.h"
 #include "Tests/CataclysmTestWorld.h"
 
 /**
@@ -50,6 +53,17 @@ namespace CataclysmDungeonFloorTest
 		return Out;
 	}
 
+	/**
+	 * Every layout built as a block per walkable cell: every layout but the Cataclysm boss room, whose ground is one
+	 * round floor (`ACataclysmDungeonFloor::RoundRoom`). Issue #3037. The boss room's tests are at the end of this file.
+	 */
+	TArray<ECataclysmFloorLayout> EveryLayoutBuiltOfBlocks()
+	{
+		TArray<ECataclysmFloorLayout> Out = EveryLayout();
+		Out.Remove(ECataclysmFloorLayout::CataclysmBossRoom);
+		return Out;
+	}
+
 	ACataclysmDungeonFloor* SpawnFloor(UWorld* World)
 	{
 		return World ? World->SpawnActor<ACataclysmDungeonFloor>(
@@ -84,7 +98,9 @@ bool FCataclysmFloorGroundIsTheWalkableCellsTest::RunTest(const FString& Paramet
 		return false;
 	}
 
-	for (const ECataclysmFloorLayout Layout : EveryLayout())
+	// NOT THE CATACLYSM BOSS ROOM, whose ground is one round floor and has no blocks. Issue #3037.
+	// `Cataclysm.DungeonFloor.ABossRoomsFloorReachesItsRoundWallAndNothingLiesBeyondIt` asks it this test's question.
+	for (const ECataclysmFloorLayout Layout : EveryLayoutBuiltOfBlocks())
 	{
 		for (int32 Seed = 1; Seed <= SweepSeeds; ++Seed)
 		{
@@ -153,7 +169,8 @@ bool FCataclysmFloorWallsEncloseTest::RunTest(const FString& Parameters)
 	int32 TotalWalls = 0;
 	int32 TotalGround = 0;
 
-	for (const ECataclysmFloorLayout Layout : EveryLayout())
+	// NOT THE CATACLYSM BOSS ROOM, whose wall and pillars are round and have no blocks. Issue #3037.
+	for (const ECataclysmFloorLayout Layout : EveryLayoutBuiltOfBlocks())
 	{
 		for (int32 Seed = 1; Seed <= SweepSeeds; ++Seed)
 		{
@@ -682,6 +699,322 @@ bool FCataclysmFloorGridWayToTheExitTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("**every step is to a walkable cell beside the last**"), BadSteps, 0);
 	TestEqual(TEXT("from the exit the next point is the exit"),
 			  Floor->CellOfWorld(Floor->NextCellTowardTheExit(Floor->ExitWorld())), Floor->GetPlan().Exit);
+	World->DestroyWorld(false);
+	return true;
+}
+
+// ---------------------------------------------------------------------------
+// The round Cataclysm boss room. Issue #3037
+// ---------------------------------------------------------------------------
+
+namespace CataclysmDungeonFloorTest
+{
+	/** The horizontal distance of a point from the floor actor's location. */
+	double RoundRoomRadiusOf(const ACataclysmDungeonFloor& Floor, const FVector& World)
+	{
+		return FVector::Dist2D(World, Floor.GetActorLocation());
+	}
+
+	/** The point `Radius` from the actor's location on `Bearing` degrees, `Height` above it. */
+	FVector RoundRoomPoint(const ACataclysmDungeonFloor& Floor, double Bearing, double Radius, double Height)
+	{
+		const double Angle = FMath::DegreesToRadians(Bearing);
+		return Floor.GetActorLocation() + FVector(FMath::Cos(Angle) * Radius, FMath::Sin(Angle) * Radius, Height);
+	}
+
+	/** Whether `Value` is within `Tolerance` of any of `Wanted`. */
+	bool RoundRoomIsOneOf(double Value, const TArray<double>& Wanted, double Tolerance)
+	{
+		for (const double One : Wanted)
+		{
+			if (FMath::Abs(Value - One) <= Tolerance)
+			{
+				return true;
+			}
+		}
+		return false;
+	}
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmFloorBossRoomIsRoundTest,
+	"Cataclysm.DungeonFloor.ABossRoomIsOneRoundFloorAndOneRoundWallWithItsInnerFaceAt22Metres",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmFloorBossRoomIsRoundTest::RunTest(const FString& Parameters)
+{
+	using namespace CataclysmDungeonFloorTest;
+
+	// THE OWNER, 2026-12-04: "If you can actually make the room circular that would be cool too. Right now every level
+	// is just a bunch of corners", and "We have circle shapes in unreal". So the room is one round floor, one round
+	// wall and four round pillars, and no block. Built away from the origin, because the blocks were once left at the origin when
+	// the actor moved, and a mesh in the actor's own space can be wrong the same way.
+	UWorld* World = MakeWorldThatHasBegunPlay();
+	ACataclysmDungeonFloor* Floor = SpawnFloor(World);
+	if (!TestNotNull(TEXT("a test world was created"), World) || !TestNotNull(TEXT("the floor actor spawned"), Floor))
+	{
+		if (World)
+		{
+			World->DestroyWorld(false);
+		}
+		return false;
+	}
+	Floor->SetActorLocation(FVector(300.0, -700.0, 50.0));
+	const FCataclysmFloorPlan Plan = PlanFor(1, ECataclysmFloorLayout::CataclysmBossRoom);
+	if (!TestTrue(TEXT("set-up: the boss room builds"), Floor->Build(Plan))
+		|| !TestTrue(TEXT("set-up: it is a round room"), Floor->IsRoundRoom()))
+	{
+		World->DestroyWorld(false);
+		return false;
+	}
+
+	TestEqual(TEXT("**it has three round sections, its floor, its wall and its pillars**"),
+			  Floor->RoundRoomSectionCount(), 3);
+	TestEqual(TEXT("**no ground block: the round floor is the only ground**"), Floor->GroundBlockCount(), 0);
+	TestEqual(TEXT("**no wall block: the wall and the pillars are round**"), Floor->WallBlockCount(), 0);
+	TestEqual(TEXT("which is what WallPiecesFor says it needs"), Floor->WallBlockCount(),
+			  ACataclysmDungeonFloor::WallPiecesFor(Plan));
+
+	// THE MATERIALS THE CUBES ARE DRAWN WITH, so the room looks like the rest of the dungeon: the floor as the ground
+	// blocks, the wall and the pillars as the wall blocks. The cubes' material is the engine cube's own,
+	// /Engine/EngineMaterials/WorldGridMaterial, which is also the engine's default surface material, so "not the
+	// default" cannot be asked. What is asked: a section given no material answers null from GetMaterial, and the
+	// cubes' material is not null, so the equality checks below fail if a SetMaterial call is missing.
+	UMaterialInterface* GroundMaterial = Floor->Ground->GetMaterial(0);
+	UMaterialInterface* WallMaterial = Floor->Walls->GetMaterial(0);
+	TestNotNull(TEXT("set-up: the ground blocks have a material"), GroundMaterial);
+	TestNotNull(TEXT("set-up: the wall blocks have a material"), WallMaterial);
+	TestTrue(TEXT("**the round floor is drawn with the ground blocks' material**"),
+			 Floor->RoundRoom->GetMaterial(ACataclysmDungeonFloor::RoundRoomFloorSection) == GroundMaterial);
+	TestTrue(TEXT("**the round wall is drawn with the wall blocks' material**"),
+			 Floor->RoundRoom->GetMaterial(ACataclysmDungeonFloor::RoundRoomWallSection) == WallMaterial);
+	TestTrue(TEXT("**the pillars are drawn with the wall blocks' material**"),
+			 Floor->RoundRoom->GetMaterial(ACataclysmDungeonFloor::RoundRoomPillarSection) == WallMaterial);
+
+	// WHERE THE PILLARS STAND: the middles of the four pillar cells, in the world.
+	TArray<FVector> PillarMiddles;
+	for (const FIntPoint& Pillar : Plan.PillarSpots)
+	{
+		PillarMiddles.Add(Floor->WorldOfCell(Pillar));
+	}
+	TestEqual(TEXT("set-up: four pillar cells"), PillarMiddles.Num(), 4);
+
+	// THE THREE SECTIONS' SHAPES. Every floor vertex is at the centre or on the wall's outer face, 24 m, on the floor's
+	// top or underside. Every wall vertex is on the wall's inner face, 22 m, or its outer face, from the floor to a wall
+	// above it. Every pillar vertex is at a pillar's middle or 2 m from it, on the floor or a wall above it. A vertex
+	// anywhere else is a mesh that is not the room.
+	const double Inner = ACataclysmDungeonFloor::RoundRoomWallRadiusCm;
+	const double Outer = Inner + ACataclysmDungeonFloor::WallThicknessCm;
+	const double Tall = ACataclysmDungeonFloor::WallHeightCm;
+	const double Under = -ACataclysmDungeonFloor::GroundThicknessCm;
+	const FBox Bounds = FBox::BuildAABB(Floor->GetActorLocation(), Floor->Extent());
+
+	struct FSectionWanted
+	{
+		int32 Section;
+		const TCHAR* Name;
+		TArray<double> Radii;
+		TArray<double> Heights;
+		int32 Triangles;
+		bool bAroundPillars;
+	};
+	const int32 Sides = ACataclysmDungeonFloor::RoundRoomSides;
+	const FSectionWanted Sections[] = {
+		// The top and the underside, one triangle a side each, and the edge, two a side.
+		{ACataclysmDungeonFloor::RoundRoomFloorSection, TEXT("floor"), {0.0, Outer}, {0.0, Under}, Sides * 4, false},
+		// The inner face, the outer face and the top, two triangles a side each.
+		{ACataclysmDungeonFloor::RoundRoomWallSection, TEXT("wall"), {Inner, Outer}, {0.0, Tall}, Sides * 6, false},
+		// Four pillars, each a top of one triangle a side and a side of two: no underside, as they stand on the floor.
+		{ACataclysmDungeonFloor::RoundRoomPillarSection, TEXT("pillar"),
+		 {0.0, ACataclysmDungeonFloor::RoundRoomPillarRadiusCm}, {0.0, Tall}, 4 * Sides * 3, true},
+	};
+	for (const FSectionWanted& Wanted : Sections)
+	{
+		TArray<FVector> Positions;
+		TArray<FVector> Normals;
+		TArray<int32> Triangles;
+		Floor->RoundRoomSection(Wanted.Section, Positions, Normals, Triangles);
+
+		int32 OffTheShape = 0;
+		int32 OutsideTheExtent = 0;
+		double Nearest = TNumericLimits<double>::Max();
+		for (const FVector& Position : Positions)
+		{
+			const FVector World3 = Floor->GetActorTransform().TransformPosition(Position);
+			double Radius = RoundRoomRadiusOf(*Floor, World3);
+			if (Wanted.bAroundPillars)
+			{
+				Radius = TNumericLimits<double>::Max();
+				for (const FVector& PillarMiddle : PillarMiddles)
+				{
+					Radius = FMath::Min(Radius, FVector::Dist2D(World3, PillarMiddle));
+				}
+			}
+			OffTheShape += (RoundRoomIsOneOf(Radius, Wanted.Radii, 0.5)
+							&& RoundRoomIsOneOf(Position.Z, Wanted.Heights, 0.01)) ? 0 : 1;
+			OutsideTheExtent += Bounds.IsInsideOrOn(World3) ? 0 : 1;
+			Nearest = (Radius > 1.0) ? FMath::Min(Nearest, Radius) : Nearest;
+		}
+		TestTrue(FString::Printf(TEXT("set-up: the %s has vertices: %d"), Wanted.Name, Positions.Num()),
+				 Positions.Num() > 0);
+		TestEqual(FString::Printf(TEXT("**every %s vertex is where the room's shape puts one**"), Wanted.Name),
+				  OffTheShape, 0);
+		TestEqual(FString::Printf(TEXT("every %s vertex is inside the floor's stated extent"), Wanted.Name),
+				  OutsideTheExtent, 0);
+		TestEqual(FString::Printf(TEXT("the %s has %d triangles"), Wanted.Name, Wanted.Triangles),
+				  Triangles.Num() / 3, Wanted.Triangles);
+		if (Wanted.Section == ACataclysmDungeonFloor::RoundRoomWallSection)
+		{
+			TestEqual(TEXT("**the wall's inner face is 22 m from the centre**"), Nearest, Inner, 0.5);
+		}
+
+		// EVERY TRIANGLE FACES THE WAY ITS VERTICES' NORMALS SAY, by the engine's rule: the front of (A, B, C) is where
+		// (C - A) x (B - A) points (`UKismetProceduralMeshLibrary::GenerateBoxMesh`'s top face). A triangle the other
+		// way round is drawn from its back only, and the room would be seen through from inside.
+		int32 Backwards = 0;
+		for (int32 Corner = 0; Corner + 2 < Triangles.Num(); Corner += 3)
+		{
+			const int32 A = Triangles[Corner];
+			const int32 B = Triangles[Corner + 1];
+			const int32 C = Triangles[Corner + 2];
+			const FVector Front = FVector::CrossProduct(Positions[C] - Positions[A], Positions[B] - Positions[A]);
+			Backwards += FVector::DotProduct(Front, Normals[A] + Normals[B] + Normals[C]) > 0.0 ? 0 : 1;
+		}
+		TestEqual(FString::Printf(TEXT("**every %s triangle faces the way its normals point**"), Wanted.Name),
+				  Backwards, 0);
+	}
+
+	// AND A FLOOR BUILT AFTER IT HAS NO ROUND ROOM, then one built after that has it again.
+	const FCataclysmFloorPlan Halls = PlanFor(1, ECataclysmFloorLayout::Halls);
+	Floor->Build(Halls);
+	TestEqual(TEXT("**a Halls floor built after the boss room has no round sections**"),
+			  Floor->RoundRoomSectionCount(), 0);
+	TestEqual(TEXT("and its ground is its blocks"), Floor->GroundBlockCount(), Halls.FloorCount());
+	Floor->Build(Plan);
+	TestEqual(TEXT("the boss room built again has its three sections"), Floor->RoundRoomSectionCount(), 3);
+	TestEqual(TEXT("and no ground block"), Floor->GroundBlockCount(), 0);
+
+	World->DestroyWorld(false);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmFloorBossRoomWallStopsTest,
+	"Cataclysm.DungeonFloor.ABossRoomsFloorReachesItsRoundWallAndNothingLiesBeyondIt",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmFloorBossRoomWallStopsTest::RunTest(const FString& Parameters)
+{
+	using namespace CataclysmDungeonFloorTest;
+
+	// THE ROOM'S COLLISION, ON 360 BEARINGS, one a degree. Just inside the wall there is floor to stand on; beyond the
+	// wall there is nothing; and a shot or a walking capsule sent out from the middle of the room stops on the wall's
+	// inner face. The traces start at 11 m, past the pillars, whose outer faces are 10 m out. Then a shot from the
+	// centre along each axis meets that axis's pillar.
+	UWorld* World = MakeWorldThatHasBegunPlay();
+	ACataclysmDungeonFloor* Floor = SpawnFloor(World);
+	if (!TestNotNull(TEXT("a test world was created"), World) || !TestNotNull(TEXT("the floor actor spawned"), Floor))
+	{
+		if (World)
+		{
+			World->DestroyWorld(false);
+		}
+		return false;
+	}
+	Floor->SetActorLocation(FVector(300.0, -700.0, 50.0));
+	if (!TestTrue(TEXT("set-up: the boss room builds"),
+				  Floor->Build(PlanFor(1, ECataclysmFloorLayout::CataclysmBossRoom))))
+	{
+		World->DestroyWorld(false);
+		return false;
+	}
+
+	const double Inner = ACataclysmDungeonFloor::RoundRoomWallRadiusCm;
+	const double Outer = Inner + ACataclysmDungeonFloor::WallThicknessCm;
+	const double Ground = Floor->GetActorLocation().Z;
+	const float CapsuleRadius = 34.0f;
+	const float CapsuleHalfHeight = 88.0f;
+	const FCollisionQueryParams Query(SCENE_QUERY_STAT(BossRoomWallTest), /*bTraceComplex=*/false);
+
+	int32 NoFloorInside = 0;
+	int32 FloorOutside = 0;
+	int32 ShotNotStopped = 0;
+	int32 ShotStoppedElsewhere = 0;
+	int32 WalkerNotStopped = 0;
+	int32 WalkerStoppedElsewhere = 0;
+	double WorstShot = 0.0;
+	double WorstWalker = 0.0;
+	for (int32 Bearing = 0; Bearing < 360; ++Bearing)
+	{
+		FHitResult Hit;
+
+		// 10 CM INSIDE THE WALL: THE ROUND FLOOR, at the floor's height.
+		const bool bFloor = World->LineTraceSingleByChannel(
+			Hit, RoundRoomPoint(*Floor, Bearing, Inner - 10.0, 100.0), RoundRoomPoint(*Floor, Bearing, Inner - 10.0, -100.0),
+			ECC_Visibility, Query);
+		NoFloorInside += (bFloor && Hit.GetComponent() == Floor->RoundRoom.Get() && FMath::Abs(Hit.ImpactPoint.Z - Ground) <= 1.0)
+			? 0 : 1;
+
+		// 50 CM BEYOND THE WALL'S OUTER FACE: NOTHING.
+		FloorOutside += World->LineTraceSingleByChannel(
+			Hit, RoundRoomPoint(*Floor, Bearing, Outer + 50.0, 100.0), RoundRoomPoint(*Floor, Bearing, Outer + 50.0, -500.0),
+			ECC_Visibility, Query) ? 1 : 0;
+
+		// A SHOT FROM 11 M OUT: STOPPED ON THE INNER FACE. The faces are flat between the 128 corners, so a shot between
+		// two corners stops up to 0.66 cm short of 22 m; 2 cm is allowed.
+		const FVector From = RoundRoomPoint(*Floor, Bearing, 1100.0, 100.0);
+		const FVector To = RoundRoomPoint(*Floor, Bearing, 3000.0, 100.0);
+		if (!World->LineTraceSingleByChannel(Hit, From, To, ECC_Visibility, Query))
+		{
+			++ShotNotStopped;
+		}
+		else
+		{
+			const double Off = RoundRoomRadiusOf(*Floor, Hit.ImpactPoint) - Inner;
+			WorstShot = FMath::Max(WorstShot, FMath::Abs(Off));
+			ShotStoppedElsewhere += (Hit.GetComponent() == Floor->RoundRoom.Get() && FMath::Abs(Off) <= 2.0) ? 0 : 1;
+		}
+
+		// A WALKING CAPSULE, a pawn's shape, swept the same way just above the floor: its middle stops one capsule
+		// radius short of the inner face.
+		const FVector Lifted(0.0, 0.0, CapsuleHalfHeight + 2.0);
+		const FVector WalkFrom = RoundRoomPoint(*Floor, Bearing, 1100.0, 0.0) + Lifted;
+		const FVector WalkTo = RoundRoomPoint(*Floor, Bearing, 3000.0, 0.0) + Lifted;
+		if (!World->SweepSingleByChannel(Hit, WalkFrom, WalkTo, FQuat::Identity, ECC_Pawn,
+										 FCollisionShape::MakeCapsule(CapsuleRadius, CapsuleHalfHeight), Query))
+		{
+			++WalkerNotStopped;
+		}
+		else
+		{
+			const double Off = RoundRoomRadiusOf(*Floor, Hit.Location) - (Inner - CapsuleRadius);
+			WorstWalker = FMath::Max(WorstWalker, FMath::Abs(Off));
+			WalkerStoppedElsewhere += (Hit.GetComponent() == Floor->RoundRoom.Get() && FMath::Abs(Off) <= 2.0) ? 0 : 1;
+		}
+	}
+	// AND A SHOT FROM THE CENTRE ALONG EACH AXIS IS STOPPED BY THAT AXIS'S PILLAR, on its inner face 6 m out: a pillar
+	// 2 m in radius standing 8 m out. Each axis meets a corner of the pillar's 128 sides, so 1 cm is allowed.
+	int32 PillarMissed = 0;
+	for (int32 Bearing = 0; Bearing < 360; Bearing += 90)
+	{
+		FHitResult Hit;
+		const bool bStopped = World->LineTraceSingleByChannel(
+			Hit, RoundRoomPoint(*Floor, Bearing, 0.0, 100.0), RoundRoomPoint(*Floor, Bearing, 3000.0, 100.0),
+			ECC_Visibility, Query);
+		const double At = bStopped ? RoundRoomRadiusOf(*Floor, Hit.ImpactPoint) : -1.0;
+		AddInfo(FString::Printf(TEXT("a shot from the centre on bearing %d stopped at %.2f cm"), Bearing, At));
+		PillarMissed += (bStopped && Hit.GetComponent() == Floor->RoundRoom.Get() && FMath::Abs(At - 600.0) <= 1.0)
+			? 0 : 1;
+	}
+	TestEqual(TEXT("**a shot from the centre along each axis stops on its pillar, 6 m out**"), PillarMissed, 0);
+
+	AddInfo(FString::Printf(TEXT("BOSS ROOM WALL: shots stopped within %.2f cm of 22 m, capsules within %.2f cm of "
+								 "where they touch"), WorstShot, WorstWalker));
+	TestEqual(TEXT("**on every bearing there is floor 10 cm inside the wall, at the floor's height**"), NoFloorInside, 0);
+	TestEqual(TEXT("**on no bearing is there anything 50 cm beyond the wall**"), FloorOutside, 0);
+	TestEqual(TEXT("**on every bearing a shot from the middle is stopped**"), ShotNotStopped, 0);
+	TestEqual(TEXT("**and by the round wall's inner face, within 2 cm of 22 m**"), ShotStoppedElsewhere, 0);
+	TestEqual(TEXT("**on every bearing a walking capsule is stopped**"), WalkerNotStopped, 0);
+	TestEqual(TEXT("**and by the round wall, touching its inner face**"), WalkerStoppedElsewhere, 0);
+
 	World->DestroyWorld(false);
 	return true;
 }

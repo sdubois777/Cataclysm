@@ -8991,7 +8991,8 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmEarnedBossArenasTest,
 /**
  * Issue #3037, slice S2. The boss dungeon opens with one arena per active Cataclysm, in the run's order, the newest --
  * the one that sends it -- last; the model's `arena_count` is `len(self.active_types)`. At tier 1 that is one arena, at
- * tier 2 two. Its floors still follow today's rule until slice S3. Prints "BOSS ARENAS".
+ * tier 2 two. Its floors still follow today's rule: they are the depth it is worth, and since slice S3 the game walks
+ * one floor per arena and not its floors. Prints "BOSS ARENAS".
  */
 bool FCataclysmEarnedBossArenasTest::RunTest(const FString& Parameters)
 {
@@ -9030,7 +9031,7 @@ bool FCataclysmEarnedBossArenasTest::RunTest(const FString& Parameters)
 				 Boss->Arenas == Active);
 		TestTrue(FString::Printf(TEXT("tier %d: the last arena is the Cataclysm that sent it"), Tier),
 				 Boss->Arenas.Num() > 0 && Boss->Arenas.Last() == Boss->Cataclysm);
-		TestEqual(FString::Printf(TEXT("tier %d: its floors keep today's rule until slice S3"), Tier), Boss->Floors,
+		TestEqual(FString::Printf(TEXT("tier %d: its floors, the depth it is worth and not what is walked, keep today's rule"), Tier), Boss->Floors,
 				  Run->CataclysmDungeonFloorsNow());
 	}
 	return true;

@@ -7,6 +7,8 @@
 #include "Dungeon/CataclysmFloorGenerator.h"
 #include "Interface/CataclysmFloorMap.h"
 #include "Engine/StaticMesh.h"
+#include "Materials/MaterialInterface.h"
+#include "ProceduralMeshComponent.h"
 #include "UObject/ConstructorHelpers.h"
 
 const TCHAR* ACataclysmDungeonFloor::BlockMeshPath = TEXT("/Engine/BasicShapes/Cube.Cube");
@@ -38,6 +40,171 @@ namespace
 	const FIntPoint DungeonFloorCorners[4] = {
 		FIntPoint(1, 1), FIntPoint(1, -1), FIntPoint(-1, 1), FIntPoint(-1, -1)
 	};
+
+	// THE ROUND BOSS ROOM'S SIZE AGAINST THE PLAN'S. Issue #3037. Two separate figures held together: the furthest
+	// walkable cell centre must be inside the wall, and the outside of the wall inside the floor's stated extent,
+	// which is what a navigation bounds volume is sized from.
+	static_assert(FCataclysmFloorGenerator::CataclysmBossRoomRadiusCells * FCataclysmFloorGenerator::CellSizeCm
+					  < ACataclysmDungeonFloor::RoundRoomWallRadiusCm,
+				  "every walkable cell centre of a Cataclysm boss room must be inside its round wall");
+	static_assert(ACataclysmDungeonFloor::RoundRoomWallRadiusCm + ACataclysmDungeonFloor::WallThicknessCm
+					  <= FCataclysmFloorGenerator::CataclysmBossRoomSide * FCataclysmFloorGenerator::CellSizeCm * 0.5f,
+				  "a Cataclysm boss room's round wall must be inside the floor's extent");
+
+	/** One section of the round room being built, in the actor's own space. */
+	struct FDungeonFloorRoundMesh
+	{
+		TArray<FVector> Positions;
+		TArray<FVector> Normals;
+		TArray<FVector2D> UVs;
+		TArray<int32> Triangles;
+
+		int32 Add(const FVector& Position, const FVector& Normal, const FVector2D& UV)
+		{
+			Positions.Add(Position);
+			Normals.Add(Normal);
+			UVs.Add(UV);
+			return Positions.Num() - 1;
+		}
+
+		/**
+		 * A triangle whose front faces `Facing`, ordered here so no caller has to get the order right.
+		 *
+		 * THE ENGINE'S RULE, READ FROM ITS OWN BOX: `UKismetProceduralMeshLibrary::GenerateBoxMesh` makes its top
+		 * face, normal +Z, from the triangles (0, 1, 3) and (1, 2, 3) of the corners (-X, +Y), (+X, +Y), (+X, -Y) and
+		 * (-X, -Y). For (0, 1, 3), (C - A) x (B - A) points along +Z. So a triangle faces where (C - A) x (B - A)
+		 * points.
+		 */
+		void AddFacing(int32 A, int32 B, int32 C, const FVector& Facing)
+		{
+			const FVector Front =
+				FVector::CrossProduct(Positions[C] - Positions[A], Positions[B] - Positions[A]);
+			Triangles.Add(A);
+			if (FVector::DotProduct(Front, Facing) >= 0.0)
+			{
+				Triangles.Add(B);
+				Triangles.Add(C);
+			}
+			else
+			{
+				Triangles.Add(C);
+				Triangles.Add(B);
+			}
+		}
+
+		/** Two triangles over four corners given in order round the quad, facing `Facing`. */
+		void AddQuadFacing(int32 A, int32 B, int32 C, int32 D, const FVector& Facing)
+		{
+			AddFacing(A, B, C, Facing);
+			AddFacing(A, C, D, Facing);
+		}
+	};
+
+	/** The direction out from the centre at side boundary `Index` of `Sides`, in the horizontal plane. */
+	FVector DungeonFloorRoundDirection(int32 Index, int32 Sides)
+	{
+		const double Angle = 2.0 * UE_DOUBLE_PI * static_cast<double>(Index) / static_cast<double>(Sides);
+		return FVector(FMath::Cos(Angle), FMath::Sin(Angle), 0.0);
+	}
+
+	/**
+	 * A solid cylinder of `Radius` round `Centre`, from `Bottom` to `Top`, added to `Mesh`: its top facing up, its
+	 * underside facing down when `bUnderside`, and its side facing out. The round floor is a flat one; a pillar is a
+	 * tall one with no underside, because it stands on the floor. Each ring has one vertex more than it has sides, the
+	 * last at the first's place, so the texture coordinates do not jump at the seam.
+	 */
+	void DungeonFloorAddCylinder(FDungeonFloorRoundMesh& Mesh, const FVector& Centre, double Radius, double Bottom,
+								 double Top, int32 Sides, bool bUnderside)
+	{
+		const FVector Up(0.0, 0.0, 1.0);
+		const double UVSize = FCataclysmFloorGenerator::CellSizeCm;
+		const double Round = 2.0 * UE_DOUBLE_PI * Radius;
+
+		for (int32 Face = 0; Face < (bUnderside ? 2 : 1); ++Face)
+		{
+			const double Height = (Face == 0) ? Top : Bottom;
+			const FVector Facing = (Face == 0) ? Up : -Up;
+			const int32 Middle = Mesh.Add(Centre + FVector(0.0, 0.0, Height), Facing, FVector2D::ZeroVector);
+			const int32 First = Mesh.Positions.Num();
+			for (int32 Index = 0; Index <= Sides; ++Index)
+			{
+				const FVector Out = DungeonFloorRoundDirection(Index, Sides) * Radius;
+				Mesh.Add(Centre + FVector(Out.X, Out.Y, Height), Facing, FVector2D(Out.X / UVSize, Out.Y / UVSize));
+			}
+			for (int32 Index = 0; Index < Sides; ++Index)
+			{
+				Mesh.AddFacing(Middle, First + Index, First + Index + 1, Facing);
+			}
+		}
+
+		const int32 Edge = Mesh.Positions.Num();
+		for (int32 Index = 0; Index <= Sides; ++Index)
+		{
+			const FVector Direction = DungeonFloorRoundDirection(Index, Sides);
+			const FVector Out = Direction * Radius;
+			const double Along = Round * Index / Sides / UVSize;
+			Mesh.Add(Centre + FVector(Out.X, Out.Y, Top), Direction, FVector2D(Along, 0.0));
+			Mesh.Add(Centre + FVector(Out.X, Out.Y, Bottom), Direction, FVector2D(Along, (Top - Bottom) / UVSize));
+		}
+		for (int32 Index = 0; Index < Sides; ++Index)
+		{
+			const int32 Here = Edge + Index * 2;
+			const FVector Facing = DungeonFloorRoundDirection(Index, Sides) + DungeonFloorRoundDirection(Index + 1, Sides);
+			Mesh.AddQuadFacing(Here, Here + 1, Here + 3, Here + 2, Facing);
+		}
+	}
+
+	/**
+	 * A hollow ring from `Inner` to `Outer` and from `Bottom` to `Top`: its inner face facing the centre, its outer face
+	 * facing away and its top facing up. No underside: it stands on the round floor, which reaches under all of it.
+	 */
+	FDungeonFloorRoundMesh DungeonFloorRoundRing(double Inner, double Outer, double Bottom, double Top, int32 Sides)
+	{
+		FDungeonFloorRoundMesh Mesh;
+		const double UVSize = FCataclysmFloorGenerator::CellSizeCm;
+
+		// THE TWO CURVED FACES: the inner one faces in, -1, and the outer one out, +1.
+		for (int32 Face = 0; Face < 2; ++Face)
+		{
+			const double Radius = (Face == 0) ? Inner : Outer;
+			const double Side = (Face == 0) ? -1.0 : 1.0;
+			const double Round = 2.0 * UE_DOUBLE_PI * Radius;
+			const int32 First = Mesh.Positions.Num();
+			for (int32 Index = 0; Index <= Sides; ++Index)
+			{
+				const FVector Direction = DungeonFloorRoundDirection(Index, Sides);
+				const FVector Out = Direction * Radius;
+				const double Along = Round * Index / Sides / UVSize;
+				Mesh.Add(FVector(Out.X, Out.Y, Top), Direction * Side, FVector2D(Along, 0.0));
+				Mesh.Add(FVector(Out.X, Out.Y, Bottom), Direction * Side, FVector2D(Along, (Top - Bottom) / UVSize));
+			}
+			for (int32 Index = 0; Index < Sides; ++Index)
+			{
+				const int32 Here = First + Index * 2;
+				const FVector Facing =
+					(DungeonFloorRoundDirection(Index, Sides) + DungeonFloorRoundDirection(Index + 1, Sides)) * Side;
+				Mesh.AddQuadFacing(Here, Here + 1, Here + 3, Here + 2, Facing);
+			}
+		}
+
+		// THE TOP, between the two curved faces.
+		const FVector Up(0.0, 0.0, 1.0);
+		const int32 First = Mesh.Positions.Num();
+		for (int32 Index = 0; Index <= Sides; ++Index)
+		{
+			const FVector Direction = DungeonFloorRoundDirection(Index, Sides);
+			const FVector In = Direction * Inner;
+			const FVector Out = Direction * Outer;
+			Mesh.Add(FVector(In.X, In.Y, Top), Up, FVector2D(In.X / UVSize, In.Y / UVSize));
+			Mesh.Add(FVector(Out.X, Out.Y, Top), Up, FVector2D(Out.X / UVSize, Out.Y / UVSize));
+		}
+		for (int32 Index = 0; Index < Sides; ++Index)
+		{
+			const int32 Here = First + Index * 2;
+			Mesh.AddQuadFacing(Here, Here + 1, Here + 3, Here + 2, Up);
+		}
+		return Mesh;
+	}
 }
 
 ACataclysmDungeonFloor::ACataclysmDungeonFloor()
@@ -133,10 +300,35 @@ ACataclysmDungeonFloor::ACataclysmDungeonFloor()
 		ChamberGround->SetStaticMesh(BlockMesh.Object);
 		ChamberWalls->SetStaticMesh(BlockMesh.Object);
 	}
+
+	// THE ROUND BOSS ROOM'S FLOOR AND WALL, EMPTY ON EVERY OTHER FLOOR. Issue #3037. Set up as the blocks are, for the
+	// reasons given above: movable, blocking, and seen by the navigation system. Its own triangles are its collision,
+	// which is the component's default and is set here so nothing depends on the default. Cooked at once rather than
+	// on another thread, so the floor can be walked into the moment `Build` returns.
+	RoundRoom = CreateDefaultSubobject<UProceduralMeshComponent>(TEXT("RoundRoom"));
+	RoundRoom->SetupAttachment(Root);
+	RoundRoom->SetMobility(EComponentMobility::Movable);
+	RoundRoom->bUseComplexAsSimpleCollision = true;
+	RoundRoom->bUseAsyncCooking = false;
+	RoundRoom->SetCollisionEnabled(ECollisionEnabled::QueryAndPhysics);
+	RoundRoom->SetCollisionProfileName(TEXT("BlockAll"));
+	RoundRoom->SetCanEverAffectNavigation(true);
+	// FILLED UNDERNEATH FOR THE NAVIGATION MESH. The wall ring and the pillars are hollow shells with no bottom face,
+	// standing on the round floor, so without this Recast finds the floor inside each one with 4 m of open space above
+	// it and builds walkable islands inside the wall and inside every pillar. This rasterises every triangle as a
+	// column down to the bottom of the navigation heightfield (RC_PROJECT_TO_BOTTOM), so the wall and the pillars are
+	// solid to the navigation system. The floor's top stays walkable: only what lies below it is filled.
+	RoundRoom->bFillCollisionUnderneathForNavmesh = true;
 }
 
 int32 ACataclysmDungeonFloor::WallPiecesFor(const FCataclysmFloorPlan& InPlan)
 {
+	// A BOSS ROOM'S WALL AND PILLARS ARE ROUND AND ARE NOT BUILT FROM PIECES. Issue #3037.
+	if (InPlan.Layout == ECataclysmFloorLayout::CataclysmBossRoom)
+	{
+		return 0;
+	}
+
 	int32 Pieces = 0;
 
 	for (int32 Index = 0; Index < InPlan.Cells.Num(); ++Index)
@@ -187,6 +379,14 @@ bool ACataclysmDungeonFloor::Build(const FCataclysmFloorPlan& InPlan)
 		Walls->ClearInstances();
 	}
 
+	// THE LAST FLOOR'S ROUND ROOM GOES TOO, and the navigation system is told, so a floor built after a boss room is
+	// not walked on the boss room's navigation mesh. Issue #3037.
+	if (RoundRoom && RoundRoom->GetNumSections() > 0)
+	{
+		RoundRoom->ClearAllMeshSections();
+		FNavigationSystem::UpdateComponentData(*RoundRoom);
+	}
+
 	if (!Ground || !Walls || Plan.Cells.Num() <= 0)
 	{
 		return false;
@@ -196,6 +396,49 @@ bool ACataclysmDungeonFloor::Build(const FCataclysmFloorPlan& InPlan)
 	const float BlockScale = Cell / DungeonFloorUnitCubeSizeCm;
 	const float ThickScale = WallThicknessCm / DungeonFloorUnitCubeSizeCm;
 	const float TallScale = WallHeightCm / DungeonFloorUnitCubeSizeCm;
+
+	// A CATACLYSM BOSS ROOM IS ONE ROUND FLOOR, ONE ROUND WALL AND FOUR ROUND PILLARS, and no block. Issue #3037. The
+	// floor's top is at the actor's height, as a ground block's is, and it reaches under the wall to the wall's outer
+	// face. Each pillar stands on the middle of its cell, as wide as the cell and as tall as a wall.
+	if (IsRoundRoom())
+	{
+		if (!RoundRoom)
+		{
+			return false;
+		}
+
+		const double Outer = RoundRoomWallRadiusCm + WallThicknessCm;
+		FDungeonFloorRoundMesh Disc;
+		DungeonFloorAddCylinder(Disc, FVector::ZeroVector, Outer, -GroundThicknessCm, 0.0, RoundRoomSides,
+								/*bUnderside=*/true);
+		const FDungeonFloorRoundMesh Ring =
+			DungeonFloorRoundRing(RoundRoomWallRadiusCm, Outer, 0.0, WallHeightCm, RoundRoomSides);
+		FDungeonFloorRoundMesh Pillars;
+		for (const FIntPoint& Pillar : Plan.PillarSpots)
+		{
+			DungeonFloorAddCylinder(Pillars, WorldOfCell(Pillar) - GetActorLocation(), RoundRoomPillarRadiusCm, 0.0,
+									WallHeightCm, RoundRoomSides, /*bUnderside=*/false);
+		}
+		const TArray<FColor> NoColours;
+		const TArray<FProcMeshTangent> NoTangents;
+		RoundRoom->CreateMeshSection(RoundRoomFloorSection, Disc.Positions, Disc.Triangles, Disc.Normals, Disc.UVs,
+									 NoColours, NoTangents, /*bCreateCollision=*/true);
+		RoundRoom->CreateMeshSection(RoundRoomWallSection, Ring.Positions, Ring.Triangles, Ring.Normals, Ring.UVs,
+									 NoColours, NoTangents, /*bCreateCollision=*/true);
+		RoundRoom->CreateMeshSection(RoundRoomPillarSection, Pillars.Positions, Pillars.Triangles, Pillars.Normals,
+									 Pillars.UVs, NoColours, NoTangents, /*bCreateCollision=*/true);
+
+		// THE CUBES' OWN MATERIALS, read from the two components that draw them, so the round room is drawn as the
+		// rest of the dungeon is: the floor as the ground, the wall and the pillars as the walls.
+		RoundRoom->SetMaterial(RoundRoomFloorSection, Ground->GetMaterial(0));
+		RoundRoom->SetMaterial(RoundRoomWallSection, Walls->GetMaterial(0));
+		RoundRoom->SetMaterial(RoundRoomPillarSection, Walls->GetMaterial(0));
+
+		FNavigationSystem::UpdateComponentData(*Ground);
+		FNavigationSystem::UpdateComponentData(*Walls);
+		FNavigationSystem::UpdateComponentData(*RoundRoom);
+		return IsBuilt();
+	}
 
 	// The ground block's top surface has to land at the actor's own height, so a
 	// character put at `WorldOfCell` stands on the floor rather than in it. The
@@ -405,7 +648,35 @@ int32 ACataclysmDungeonFloor::HiddenChamberWallBlockCount() const
 
 bool ACataclysmDungeonFloor::IsBuilt() const
 {
-	return Plan.IsBuilt() && GroundBlockCount() > 0;
+	// A BOSS ROOM'S GROUND IS ITS ROUND FLOOR, which has no blocks. Issue #3037.
+	return Plan.IsBuilt() && (IsRoundRoom() ? RoundRoomSectionCount() == 3 : GroundBlockCount() > 0);
+}
+
+int32 ACataclysmDungeonFloor::RoundRoomSectionCount() const
+{
+	return RoundRoom ? RoundRoom->GetNumSections() : 0;
+}
+
+void ACataclysmDungeonFloor::RoundRoomSection(int32 Section, TArray<FVector>& OutPositions,
+											  TArray<FVector>& OutNormals, TArray<int32>& OutTriangles) const
+{
+	OutPositions.Reset();
+	OutNormals.Reset();
+	OutTriangles.Reset();
+	const FProcMeshSection* Built = RoundRoom ? RoundRoom->GetProcMeshSection(Section) : nullptr;
+	if (!Built)
+	{
+		return;
+	}
+	for (const FProcMeshVertex& Vertex : Built->ProcVertexBuffer)
+	{
+		OutPositions.Add(Vertex.Position);
+		OutNormals.Add(Vertex.Normal);
+	}
+	for (const uint32 Index : Built->ProcIndexBuffer)
+	{
+		OutTriangles.Add(static_cast<int32>(Index));
+	}
 }
 
 int32 ACataclysmDungeonFloor::GroundBlockCount() const

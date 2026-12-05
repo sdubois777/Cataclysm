@@ -903,7 +903,7 @@ bool FCataclysmSaveApply::RunInto(const UCataclysmRunSave& Record, UCataclysmEmp
 	}
 
 	// (b) A BOSS DUNGEON WITH NO ARENAS IS GIVEN ONE PER ACTIVE CATACLYSM, in order, as it would have opened with.
-	// Its floors, walk and timer are left as they are: the floor count is kept until slice S3, ruled 2026-12-04.
+	// Its floors, walk and timer are left as they are; since slice S3 the game walks it as these arenas.
 	for (FCataclysmDungeon& Standing : Run.Dungeons)
 	{
 		if (Standing.Type == ECataclysmDungeonType::Cataclysm && Standing.Arenas.Num() == 0)
