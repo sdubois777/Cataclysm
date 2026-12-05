@@ -736,6 +736,13 @@ const TArray<FString>& UCataclysmPlayerClassStats::StatsWithNoAttribute()
 		// their path". Neither has a base.
 		TEXT("projectile_bounces"),
 		TEXT("projectile_pierce_all"),
+		// Metres every landed blow of a skill drags its target toward the
+		// point the use was aimed at, read by
+		// UCataclysmSkillTemplate::PullTowardAimCm with the skill's tags in
+		// LayTheLandedBlowsHolds. Death's shared enchantment mechanism "pull
+		// toward a point", ruled 2026-12-04: "Death Rattle drags every enemy it
+		// rattles 2 meters toward the point you cast it on". No base.
+		TEXT("pull_toward_aim_metres"),
 		// Increases, read by ACataclysmMinion::Spawn at the summoning, on the
 		// reach and notice radius the minion's type states. Issue #1833:
 		// "Gadgets have 20%-40% increased attack range".
