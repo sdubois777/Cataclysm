@@ -1968,10 +1968,13 @@ bool FCataclysmPsykerBodiesCarryItsContributions::RunTest(const FString&)
 	// and modifiers the contributions raise, because those are the Psyker's Starting figures and its rows, and lost the
 	// Timed contributions' attack speed, which `SecondsBetweenAttacks` applies after the interval a body copies.
 	//
-	// THE PSYKER IS GIVEN ITS CONTRIBUTIONS AS `ACataclysmDungeonGameMode::GiveTheArenaBossItsContributions` GIVES A
-	// PLACED ONE, field for field and setter for setter, from `FCataclysmArenaBossStrength::For` on what one arena
-	// holds; without a game mode, a run and a built floor, so the bodies land in an empty world as the other split
-	// tests' do. `Cataclysm.ArenaContributions.` checks that the game mode gives these.
+	// THIS TEST REPEATS THE WRITES OF `ACataclysmDungeonGameMode::GiveTheArenaBossItsContributions` AND DOES NOT CALL
+	// IT: the same three fields, then the same setters (health, damage, armour, the modifier draw), in the same order,
+	// from `FCataclysmArenaBossStrength::For` on what one arena holds. It does not call that function because the
+	// function needs a game mode, a run and an entered Cataclysm dungeon, which builds a floor that places its own
+	// Psyker; the bodies would then land among that floor's walls, and the build could write a test save. Here the
+	// bodies land in an empty world, as the other split tests' do. `Cataclysm.ArenaContributions.` checks that the
+	// function makes these writes (the coordinating session's approval of this, 2026-12-04).
 	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
 	if (!World)
 	{
