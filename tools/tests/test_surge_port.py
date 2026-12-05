@@ -2437,9 +2437,11 @@ class TestTheEarnedBossDungeon:
 
     def test_both_record_a_contribution_with_its_sender_and_sub_type_on_an_ordinary_clear(self):
         """ISSUE #3037, SLICE S2. Each ordinary dungeon defeated is a contribution to the boss's fight, recorded with
-        the Cataclysm that sent it and its sub-type, in the branch that counts it in both halves. Until slice S3 the
-        floor rule above stands beside it: the depth still grows by one floor for each, ruled 2026-12-04, while the
-        model's walk is worked out from the arena count and the game's from the floors."""
+        the Cataclysm that sent it and its sub-type, in the branch that counts it in both halves. The floor rule above stands
+        beside it: the depth still grows by one floor for each, and is what the boss dungeon is worth. Since slice S3
+        the game walks one floor per arena and not that depth, as the model fights the arenas; the empire's walk days
+        are still worked out from the arena count in the model and from the floors in the game, and the owner ruled on
+        2026-12-04 that the day count does not matter."""
         from cataclysm_sim.engine import Simulation
 
         model = self.model_code(Simulation._finish_current)

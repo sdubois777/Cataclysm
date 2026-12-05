@@ -341,21 +341,30 @@ FCataclysmLoadReport FCataclysmSaveLoad::CharacterAndRun(UWorld& World, ACatacly
 
 		if (DungeonMode && RestoredEmpire)
 		{
-			// A CATACLYSM DUNGEON SAVED DEEPER THAN ITS ARENAS IS ENTERED AT THE FIRST ARENA, WITHOUT THE SAVED FLOOR'S
-			// CONTENTS: a walk of the boss dungeon saved while it was still walked as its floors. Slice S3, Q3 of
-			// 2026-12-04. Read off the restored run, which gives an older boss dungeon its arenas
-			// (`FCataclysmSaveApply::RunInto`). The walk's counters still come back, as the ruling keeps run-long counters.
+			// A WALK OF THE BOSS DUNGEON SAVED BEFORE IT HAD ARENAS IS ENTERED AT THE FIRST ARENA, WITHOUT THE SAVED
+			// FLOOR'S CONTENTS, whatever floor it was saved on: it was walked as the dungeon's floors, and none of them is
+			// an arena. The record's own copy of the dungeon says so, as it was written: no arenas there, while the
+			// restored run has given it some (`FCataclysmSaveApply::RunInto`). A walk saved in an arena resumes as any
+			// walk does, its boss's health included. Slice S3; the coordinating session's Q3 and its answer 3 of
+			// 2026-12-04. A floor past the arena count starts there too, as `ResumeEmpireDungeon` would refuse it. The
+			// walk's counters still come back, as the ruling keeps run-long counters.
 			const FCataclysmDungeon* Restored = RestoredEmpire->FindDungeon(SavedRun->CurrentDungeonId);
+			const FCataclysmDungeon* AsWritten = SavedRun->Dungeons.FindByPredicate(
+				[Id = SavedRun->CurrentDungeonId](const FCataclysmDungeon& Candidate) { return Candidate.DungeonId == Id; });
+			const bool bWalkedAsFloors = AsWritten != nullptr && AsWritten->Arenas.Num() == 0;
 			Report.bStartedAtTheFirstArena = Restored != nullptr && Restored->Type == ECataclysmDungeonType::Cataclysm
-				&& Restored->Arenas.Num() > 0 && SavedRun->Floor.Floor > Restored->Arenas.Num();
+				&& Restored->Arenas.Num() > 0
+				&& (bWalkedAsFloors || SavedRun->Floor.Floor > Restored->Arenas.Num());
 			const int32 ResumeFloor = Report.bStartedAtTheFirstArena ? 1 : SavedRun->Floor.Floor;
 			if (Report.bStartedAtTheFirstArena)
 			{
 				UE_LOG(LogCataclysm, Log,
-					   TEXT("Cataclysm.LoadCharacter: the walk was saved on floor %d of Cataclysm dungeon %d, which has "
-							"%d arenas: it begins again at the first arena, and the saved floor's %d creatures are "
+					   TEXT("Cataclysm.LoadCharacter: the walk was saved on floor %d of Cataclysm dungeon %d (%s), which "
+							"has %d arenas: it begins again at the first arena, and the saved floor's %d creatures are "
 							"dropped."),
-					   SavedRun->Floor.Floor, SavedRun->CurrentDungeonId, Restored->Arenas.Num(),
+					   SavedRun->Floor.Floor, SavedRun->CurrentDungeonId,
+					   bWalkedAsFloors ? TEXT("walked as its floors when saved") : TEXT("deeper than its arenas"),
+					   Restored->Arenas.Num(),
 					   SavedRun->Floor.Creatures.Num());
 			}
 

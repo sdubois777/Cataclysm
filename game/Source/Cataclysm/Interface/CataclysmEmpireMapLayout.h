@@ -655,7 +655,8 @@ public:
 	static FName CataclysmDungeonWalkButtonName(const UCataclysmEmpireRun* Run);
 
 	/**
-	 * What the marker's box says: "Cataclysm boss: 137 floors". Empty while no Cataclysm boss dungeon stands --
+	 * What the marker's box says: "Cataclysm boss: 3 arenas", since slice S3 of issue #3037; "Cataclysm boss: 137
+	 * floors" for a boss with no arenas, which only a run built by hand has. Empty while no Cataclysm boss dungeon stands --
 	 * before it opens, and after it has been cleared -- which is what hides the marker.
 	 *
 	 * @param Run the run to describe. Null, or one that has not begun, answers an empty string.
@@ -665,9 +666,11 @@ public:
 
 	/**
 	 * What the line under the map says when the cursor is on the marker, or it is pressed: "The Cataclysm boss
-	 * dungeon (Death, Horde): 137 floors, 12 of them added by ordinary dungeons defeated. Every ordinary dungeon
-	 * defeated adds a floor. It stands on no city and never resolves. Walk, under this box, enters it." Empty while
-	 * none stands.
+	 * dungeon (Death, Horde): 3 arenas, one for each active Cataclysm, <the walk>. It stands on no city and never
+	 * resolves. Walk, under this box, enters it." Empty while none stands. THE ARENAS since slice S3 of issue #3037
+	 * (2026-12-04), which the game walks one floor each. A boss with no arenas, which only a run built by hand has,
+	 * reads as every boss did before S3: "137 floors, 12 of them added by ordinary dungeons defeated, <the walk>.
+	 * Every ordinary dungeon defeated adds a floor."
 	 *
 	 * IT NAMES THE WALK BOX, since issue #2715, which is what enters it. Until then it named the console command
 	 * `Cataclysm.EnterDungeon` with the dungeon's identifier and said nothing entered a dungeon from this map, which

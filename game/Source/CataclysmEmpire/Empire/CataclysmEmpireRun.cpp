@@ -491,7 +491,8 @@ void UCataclysmEmpireRun::OpenCataclysmDungeonIfEarned()
 	GiveModifiers(Dungeon);
 
 	// ONE ARENA PER ACTIVE CATACLYSM, IN ORDER, the newest -- the sender above -- last. Issue #3037, slice S2; the
-	// model's `arena_count` is `len(self.active_types)`. Its floors and walk keep today's rule until slice S3.
+	// model's `arena_count` is `len(self.active_types)`. Its floors and walk keep today's rule: the floors are the depth
+	// it is worth, and since slice S3 the game walks one floor per arena (`ACataclysmDungeonGameMode::FloorsWalkedIn`).
 	Dungeon.Arenas = ActiveCataclysms;
 
 	// THE SAME TWO STEPS EVERY DUNGEON TAKES ONTO THE BOARD, so the dungeons and

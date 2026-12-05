@@ -59,9 +59,10 @@ struct CATACLYSM_API FCataclysmLoadReport
 
 	/**
 	 * Whether the walk was resumed at the first arena of a Cataclysm dungeon, without the saved floor's contents,
-	 * because it was saved on a floor deeper than the dungeon's arena count: a walk of the boss dungeon saved before it
-	 * was made of arenas. Slice S3 of `docs/Proposal_Cataclysm_Boss_Room.md`, the coordinating session's answer of
-	 * 2026-12-04 (Q3): "arena 1, with the saved floor's contents dropped". The character's health and potion charges
+	 * because it was saved before the dungeon had arenas, on any floor, or on a floor deeper than its arena count. A
+	 * walk saved in an arena resumes as any walk does. Slice S3 of `docs/Proposal_Cataclysm_Boss_Room.md`, the
+	 * coordinating session's answers of 2026-12-04 (Q3, "arena 1, with the saved floor's contents dropped", and its
+	 * answer 3, which made it any floor of a walk saved before the arenas). The character's health and potion charges
 	 * come back, and its place does not.
 	 */
 	bool bStartedAtTheFirstArena = false;

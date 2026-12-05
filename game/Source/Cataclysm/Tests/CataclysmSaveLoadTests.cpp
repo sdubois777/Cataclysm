@@ -1221,12 +1221,15 @@ namespace CataclysmSaveLoadTest
 
 /**
  * A character saved on a floor of a Cataclysm boss dungeon deeper than its arenas comes back at the first arena, with
- * none of the saved floor's creatures and the arena's boss standing: a walk saved while the boss dungeon was still
- * walked as its floors. Slice S3 of `docs/Proposal_Cataclysm_Boss_Room.md`, 2026-12-04; the coordinating session's
- * answer Q3: "arena 1, with the saved floor's contents dropped". Prints "ARENA LOAD".
+ * none of the saved floor's creatures and the arena's boss standing; and so does one saved on any floor of a boss
+ * dungeon that had no arenas when it was saved, which was walked as its floors. Slice S3 of
+ * `docs/Proposal_Cataclysm_Boss_Room.md`, 2026-12-04; the coordinating session's answer Q3: "arena 1, with the saved
+ * floor's contents dropped", and its answer 3, which made it any floor of a walk saved before the arenas. Prints
+ * "ARENA LOAD".
  *
- * ONE ARENA AND A SAVE ON FLOOR 2. THE CONTROL: the same save with two arenas, which floor 2 is within, comes back on
- * floor 2 and does not start again.
+ * ONE ARENA AND A SAVE ON FLOOR 2. AND A SAVE ON FLOOR 1 OF A BOSS DUNGEON WITH NO ARENAS, which the load gives the
+ * run's. THE CONTROL: a save on floor 2 of a dungeon with two arenas, written in an arena, comes back on floor 2 and does
+ * not start again.
  */
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmSaveLoadDeeperThanTheArenasTest,
 	"Cataclysm.SaveLoad.ACharacterSavedDeeperThanABossDungeonsArenasComesBackAtTheFirstArena",
@@ -1265,6 +1268,41 @@ bool FCataclysmSaveLoadDeeperThanTheArenasTest::RunTest(const FString&)
 		ControlOutcome = Report.Outcome;
 	}
 
+	// A BOSS DUNGEON WITH NO ARENAS WHEN SAVED, ON FLOOR 1, which the arena count does not exceed.
+	bool bOldShapeStartedAgain = false;
+	int32 OldShapeFloor = -1;
+	int32 OldShapeRestored = -1;
+	int32 OldShapeArenas = -1;
+	bool bOldShapeBoss = false;
+	ECataclysmLoadOutcome OldShapeOutcome = ECataclysmLoadOutcome::Refused;
+	{
+		FSavedInADungeon Saved;
+		ON_SCOPE_EXIT { Saved.Forget(); };
+		if (!SaveInADungeon(*this, /*bDies=*/false, /*bWithTheGuide=*/false, /*Floor=*/1, Saved, ECataclysmType::None,
+							MakeItABossDungeon({})))
+		{
+			return false;
+		}
+		FDungeonScene Scene = MakeDungeonScene();
+		if (!TestTrue(TEXT("set-up: the old shape's loading dungeon world was built"), Scene.IsUsable()))
+		{
+			if (Scene.Base.World)
+			{
+				Scene.Base.World->DestroyWorld(false);
+			}
+			return false;
+		}
+		ON_SCOPE_EXIT { Scene.Base.World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+		const FCataclysmLoadReport Report = FCataclysmSaveLoad::CharacterAndRun(*Scene.Base.World, *Scene.Base.Character,
+																				 Saved.CharacterId);
+		bOldShapeStartedAgain = Report.bStartedAtTheFirstArena;
+		OldShapeFloor = Scene.Mode->FloorNumber;
+		OldShapeRestored = Report.CreaturesRestored;
+		OldShapeArenas = Scene.Mode->EmpireDungeonFloors();
+		bOldShapeBoss = Scene.Mode->CataclysmBossNow() != nullptr;
+		OldShapeOutcome = Report.Outcome;
+	}
+
 	// ONE ARENA, AND FLOOR 2 IS DEEPER.
 	FSavedInADungeon Saved;
 	ON_SCOPE_EXIT { Saved.Forget(); };
@@ -1293,6 +1331,11 @@ bool FCataclysmSaveLoadDeeperThanTheArenasTest::RunTest(const FString&)
 		Standing += IsValid(Enemy) && !UCataclysmSkillEffects::IsDead(Enemy) ? 1 : 0;
 	}
 
+	AddInfo(FString::Printf(TEXT("ARENA LOAD: no arenas when saved, on floor 1: %s, floor %d of %d, started again %s, "
+								 "%d restored, boss %s"),
+							FCataclysmSaveLoad::Describe(OldShapeOutcome), OldShapeFloor, OldShapeArenas,
+							bOldShapeStartedAgain ? TEXT("yes") : TEXT("NO"), OldShapeRestored,
+							bOldShapeBoss ? TEXT("standing") : TEXT("NONE")));
 	AddInfo(FString::Printf(TEXT("ARENA LOAD: control (2 arenas, saved on floor 2) %s, floor %d, started again %s; "
 								 "1 arena, saved on floor 2 with %d creatures: %s (%s), dungeon %d floor %d, started "
 								 "again %s, arena %s, boss %s (%d), %d standing, %d restored, put where saved %s"),
@@ -1309,6 +1352,15 @@ bool FCataclysmSaveLoadDeeperThanTheArenasTest::RunTest(const FString&)
 			  static_cast<int32>(ECataclysmLoadOutcome::Loaded));
 	TestFalse(TEXT("CONTROL: and did not start again at the first arena"), bControlStartedAgain);
 	TestEqual(TEXT("CONTROL: it came back on the floor it was saved on"), ControlFloor, 2);
+
+	TestEqual(TEXT("a walk saved with no arenas loaded"), static_cast<int32>(OldShapeOutcome),
+			  static_cast<int32>(ECataclysmLoadOutcome::Loaded));
+	TestTrue(TEXT("set-up: the load gave its boss dungeon arenas"), OldShapeArenas > 0);
+	TestTrue(TEXT("**a walk saved with no arenas started again at the first arena, though floor 1 is within them**"),
+			 bOldShapeStartedAgain);
+	TestEqual(TEXT("on floor 1"), OldShapeFloor, 1);
+	TestEqual(TEXT("with none of the saved floor's creatures"), OldShapeRestored, 0);
+	TestTrue(TEXT("and the arena's boss standing"), bOldShapeBoss);
 
 	TestTrue(TEXT("set-up: the saved floor had creatures"), Saved.CreaturesSaved > 0);
 	TestEqual(TEXT("the load put the character and its run back"), static_cast<int32>(Report.Outcome),
