@@ -59,6 +59,15 @@ UCataclysmEmpireRun* UCataclysmGameInstance::BeginACharactersEmpireRun(
 	int32 Seed, int32 CataclysmOrderSeed, ECataclysmSurgeMode Mode, int32 LethalityRung,
 	int32 DifficultyTier)
 {
+	// NO LIST KEPT FROM A RUN BEFORE, SO THE CHARACTER'S DRAW AT THE TIER. See `BeginACharactersEmpireRunFacing`.
+	return BeginACharactersEmpireRunFacing(Seed, CataclysmOrderSeed, Mode, LethalityRung, DifficultyTier,
+										   TArray<ECataclysmType>());
+}
+
+UCataclysmEmpireRun* UCataclysmGameInstance::BeginACharactersEmpireRunFacing(
+	int32 Seed, int32 CataclysmOrderSeed, ECataclysmSurgeMode Mode, int32 LethalityRung,
+	int32 DifficultyTier, const TArray<ECataclysmType>& Facing)
+{
 	EmpireRun = NewObject<UCataclysmEmpireRun>(this);
 
 	// WHICH TIER THE GAME IS BEING PLAYED AT, WHEN NOBODY SAID.
@@ -104,7 +113,8 @@ UCataclysmEmpireRun* UCataclysmGameInstance::BeginACharactersEmpireRun(
 	EmpireRun->SetTreeBonuses(EmpireTreeBonusesFor(this));
 	WireTheRunToTheBalance(this, EmpireRun);
 
-	EmpireRun->BeginForCharacter(Seed, CataclysmOrderSeed, Mode, LethalityRung, Tier);
+	// FACING THE LIST NAMED, when the run after a win or a loss names one (ruled 2026-12-05); otherwise the draw.
+	EmpireRun->BeginForCharacterFacing(Seed, CataclysmOrderSeed, Facing, Mode, LethalityRung, Tier);
 
 	// AND THE FIRST SURGE, ON DAY 0, so a new run's map shows its dungeons before any day has passed: "A Surge is
 	// triggered at run start" (`docs/Cataclysm_GDD_v2.md`, the Surge section). HERE AND NOT IN `BeginForCharacter`,
@@ -146,6 +156,7 @@ UCataclysmEmpireRun* UCataclysmGameInstance::BeginTheRunAfterAWin(ACataclysmPlay
 	const int32 WonDay = Won->WonDay;
 	const ECataclysmSurgeMode Mode = Won->Surges != nullptr ? Won->Surges->Mode : ECataclysmSurgeMode::Static;
 	const int32 LethalityRung = Won->Surges != nullptr ? Won->Surges->LethalityRung : 0;
+	const TArray<ECataclysmType> WonCataclysms = Won->ActiveCataclysms; // The next run keeps them (step 6).
 
 	// 2. THE CHARACTER'S DRAW. One that never drew a seed is given the seed its identifier gives, the seed its record is
 	// written with in any case (`FCataclysmSaveGather::CharacterFrom`), so the boss paid for and the next run agree
@@ -180,10 +191,16 @@ UCataclysmEmpireRun* UCataclysmGameInstance::BeginTheRunAfterAWin(ACataclysmPlay
 	Winner.RestoreRunKills(0);
 
 	// 6. THE NEXT RUN, AT ONCE: the ruling R7. A new run's chance from the clock, as a loaded character's new run takes
-	// it (`FCataclysmSaveLoad::CharacterAndRun`); its Cataclysms from the character's draw at the new tier, so it faces
-	// the won run's and one more, or at tier 8 the same eight.
+	// it (`FCataclysmSaveLoad::CharacterAndRun`). ITS CATACLYSMS ARE THE WON RUN'S, IN THEIR ORDER, AND ONE MORE: the
+	// first of the character's draw not among them, or at tier 8 the same eight (`UCataclysmRoster::ActiveAfterAWin`).
+	// The design, `docs/Cataclysm_GDD_v2.md`, section II, Ending a Run, the paragraph led by "What a failed run costs is
+	// the run: the empire and the tier.": "Only defeating the boss dungeon adds a Cataclysm to the next run." Ruled
+	// 2026-12-05. Until then the next run drew afresh at the new tier, which named different Cataclysms once the built
+	// list had changed: a won [Demonic] could be followed by [War, Death].
 	const int32 Seed = static_cast<int32>(FDateTime::Now().GetTicks() & 0x7FFFFFFF);
-	UCataclysmEmpireRun* Next = BeginACharactersEmpireRun(Seed, OrderSeed, Mode, LethalityRung, TierNow);
+	const TArray<ECataclysmType> NextCataclysms = UCataclysmRoster::ActiveAfterAWin(WonCataclysms, OrderSeed, TierNow);
+	UCataclysmEmpireRun* Next = BeginACharactersEmpireRunFacing(Seed, OrderSeed, Mode, LethalityRung, TierNow,
+																NextCataclysms);
 	Next->NoteLastRunWon(WonDay, TierWon, Against, PassivePoints);
 
 	UE_LOG(LogCataclysm, Log,

@@ -170,6 +170,35 @@ TArray<ECataclysmType> UCataclysmRoster::ActiveFor(int32 Seed,
 	return Active;
 }
 
+TArray<ECataclysmType> UCataclysmRoster::ActiveAfterAWin(const TArray<ECataclysmType>& Won, int32 Seed,
+														 int32 DifficultyTier)
+{
+	// AN EMPTY LIST DRAWS AS A NEW RUN DOES. See the header.
+	if (Won.IsEmpty())
+	{
+		return ActiveFor(Seed, DifficultyTier);
+	}
+
+	// THE WON RUN'S, IN THEIR ORDER, THEN TODAY'S DRAW'S FIRST NOT AMONG THEM, until the tier's count is reached.
+	const int32 Count = ActiveCountFor(DifficultyTier);
+	TArray<ECataclysmType> Active = Won;
+	for (const ECataclysmType Cataclysm : OrderFor(Seed))
+	{
+		if (Active.Num() >= Count)
+		{
+			break;
+		}
+		Active.AddUnique(Cataclysm);
+	}
+
+	// NEVER MORE THAN THE COUNT, for a list a malformed record made too long.
+	if (Active.Num() > Count)
+	{
+		Active.SetNum(Count);
+	}
+	return Active;
+}
+
 int32 UCataclysmRoster::QuestObjectivesFor(ECataclysmType Cataclysm)
 {
 	// THE EIGHT COUNTS FROM `docs/Cataclysm_GDD_v2.md` SECTION XI, which states

@@ -1500,4 +1500,132 @@ bool FCataclysmWinningTheRunCreditsNoneTest::RunTest(const FString& Parameters)
 	return true;
 }
 
+// ---------------------------------------------------------------------------
+// The run after a win keeps the won run's Cataclysms and adds one. 2026-12-05.
+// ---------------------------------------------------------------------------
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmWinningTheRunKeepsTheWonListTest,
+	"Cataclysm.WinningTheRun.TheRunAfterAWinKeepsTheWonRunsCataclysmsAndAddsOneFromTodaysDraw",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * THE OWNER'S CASE AGAIN, FOR THE NEXT RUN. A tier 1 run begun while War is not built faces Demonic or Death; it is won
+ * once War is built again. The next run, at tier 2, faces that Cataclysm first and War, today's draw's first, second.
+ * Until 2026-12-05 it drew afresh at tier 2 and faced War first: the same two here, in the other order, and at a
+ * higher tier a draw that could leave the won Cataclysm out. The design: "Only defeating the boss dungeon adds a
+ * Cataclysm to the next run." Prints "NEXT RUN KEPT".
+ */
+bool FCataclysmWinningTheRunKeepsTheWonListTest::RunTest(const FString& Parameters)
+{
+	using namespace CataclysmWinningTheRunTest;
+
+	const int32 OrderSeed = ASeedWhoseDrawPutWarInFront();
+	if (!TestTrue(TEXT("set-up: a seed whose draw put War in front when War came back"), OrderSeed != 0))
+	{
+		return false;
+	}
+
+	FWinScene Scene = MakeWinScene();
+	if (!TestTrue(TEXT("set-up: the world was built"), Scene.IsUsable()))
+	{
+		if (Scene.World)
+		{
+			Scene.World->DestroyWorld(false);
+		}
+		return false;
+	}
+	ON_SCOPE_EXIT { Scene.World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+	ON_SCOPE_EXIT { Scene.ForgetTheSlots(); };
+	Scene.State->SetCataclysmOrderSeed(OrderSeed);
+
+	int32 BossId = INDEX_NONE;
+	{
+		const FCataclysmBuiltCataclysmsForTests WithoutWar(CataclysmTestRun::BuiltOn20261126());
+		BossId = BeginAtTierWithTheBoss(Scene, /* Tier */ 1, /* RunSeed */ 11);
+	}
+	if (!TestTrue(TEXT("set-up: a tier 1 run was begun with its boss on the board"), BossId != INDEX_NONE))
+	{
+		return false;
+	}
+	const TArray<ECataclysmType> Faced = Scene.Instance->EmpireRun->ActiveCataclysms;
+
+	const FCataclysmBuiltCataclysmsForTests WithWar(BuiltWithWar());
+	const TArray<ECataclysmType> TodaysDraw = UCataclysmRoster::ActiveFor(OrderSeed, 2);
+	const bool bCleared = WalkInAndClear(Scene, BossId);
+	const UCataclysmEmpireRun* Next = Scene.Instance->EmpireRun;
+	const TArray<ECataclysmType> NextList = Next ? Next->ActiveCataclysms : TArray<ECataclysmType>();
+
+	AddInfo(FString::Printf(TEXT("NEXT RUN KEPT: seed %d; the won run faced %s; today's draw at tier 2 is %s; cleared "
+								 "%s; the next run faces %s"),
+							OrderSeed, *NamesOf(Faced), *NamesOf(TodaysDraw), bCleared ? TEXT("yes") : TEXT("NO"),
+							*NamesOf(NextList)));
+
+	if (!TestEqual(TEXT("set-up: the won run faced one Cataclysm"), Faced.Num(), 1)
+		|| !TestEqual(TEXT("set-up: today's draw at tier 2 begins with War"), static_cast<int32>(TodaysDraw[0]),
+					  static_cast<int32>(ECataclysmType::War)))
+	{
+		return false;
+	}
+	TestTrue(TEXT("the boss dungeon was cleared"), bCleared);
+	TestEqual(TEXT("the next run faces the won run's Cataclysm, then War"), NamesOf(NextList),
+			  NamesOf({Faced[0], ECataclysmType::War}));
+	TestEqual(TEXT("two of them, at tier 2"), Next ? Next->DifficultyTier : -1, 2);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmWinningTheRunKeepsAPrefixTest,
+	"Cataclysm.WinningTheRun.TheRunAfterAWinWhoseListIsTodaysPrefixFacesTodaysDraw",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * CONTROL for the test above: the same seed, with War built from before the run begins to after it is won, so the won
+ * run's list is the start of today's draw. Keeping it and adding one gives exactly today's draw at tier 2, as drawing
+ * afresh did before 2026-12-05. Prints "NEXT RUN PREFIX".
+ */
+bool FCataclysmWinningTheRunKeepsAPrefixTest::RunTest(const FString& Parameters)
+{
+	using namespace CataclysmWinningTheRunTest;
+
+	const int32 OrderSeed = ASeedWhoseDrawPutWarInFront();
+	if (!TestTrue(TEXT("set-up: a seed whose draw put War in front when War came back"), OrderSeed != 0))
+	{
+		return false;
+	}
+	const FCataclysmBuiltCataclysmsForTests WithWar(BuiltWithWar());
+
+	FWinScene Scene = MakeWinScene();
+	if (!TestTrue(TEXT("set-up: the world was built"), Scene.IsUsable()))
+	{
+		if (Scene.World)
+		{
+			Scene.World->DestroyWorld(false);
+		}
+		return false;
+	}
+	ON_SCOPE_EXIT { Scene.World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+	ON_SCOPE_EXIT { Scene.ForgetTheSlots(); };
+	Scene.State->SetCataclysmOrderSeed(OrderSeed);
+
+	const int32 BossId = BeginAtTierWithTheBoss(Scene, /* Tier */ 1, /* RunSeed */ 11);
+	if (!TestTrue(TEXT("set-up: a tier 1 run was begun with its boss on the board"), BossId != INDEX_NONE))
+	{
+		return false;
+	}
+	const TArray<ECataclysmType> Faced = Scene.Instance->EmpireRun->ActiveCataclysms;
+	const TArray<ECataclysmType> TodaysDraw = UCataclysmRoster::ActiveFor(OrderSeed, 2);
+	const bool bCleared = WalkInAndClear(Scene, BossId);
+	const UCataclysmEmpireRun* Next = Scene.Instance->EmpireRun;
+	const TArray<ECataclysmType> NextList = Next ? Next->ActiveCataclysms : TArray<ECataclysmType>();
+
+	AddInfo(FString::Printf(TEXT("NEXT RUN PREFIX: seed %d; the won run faced %s; today's draw at tier 2 is %s; the "
+								 "next run faces %s"),
+							OrderSeed, *NamesOf(Faced), *NamesOf(TodaysDraw), *NamesOf(NextList)));
+
+	TestEqual(TEXT("CONTROL: the won run's list is the start of today's draw"), NamesOf(Faced),
+			  NamesOf({TodaysDraw[0]}));
+	TestTrue(TEXT("the boss dungeon was cleared"), bCleared);
+	TestEqual(TEXT("the next run faces today's draw at tier 2"), NamesOf(NextList), NamesOf(TodaysDraw));
+	return true;
+}
+
 #endif // WITH_AUTOMATION_TESTS
