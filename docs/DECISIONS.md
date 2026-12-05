@@ -2,6 +2,80 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-04 — A Cataclysm dungeon's arenas are one round room, 44 m across, with the boss and the stairs in its middle
+
+**Affects:** `game/Source/Cataclysm/Dungeon/CataclysmFloorPlan.h` and `.cpp` (`ECataclysmFloorLayout::CataclysmBossRoom`,
+`FCataclysmFloorPlan::PillarSpots`); `game/Source/Cataclysm/Dungeon/CataclysmFloorGenerator.h` and `.cpp`
+(`CataclysmBossRoomRadiusCells`, `CataclysmBossRoomSide`, `CataclysmBossRoomPillarCells`, `CataclysmBossRoomPlan`);
+`game/Source/Cataclysm/Dungeon/CataclysmFloorBrief.h` and `.cpp` (`LayoutFor`);
+`game/Source/Cataclysm/Dungeon/CataclysmDungeonFloor.h` and `.cpp` (`RoundRoom`, `RoundRoomWallRadiusCm`,
+`RoundRoomSides`); `game/Source/Cataclysm/Cataclysm.Build.cs` (the `ProceduralMeshComponent` module);
+`game/Source/Cataclysm/Tests/CataclysmFloorGeneratorTests.cpp`, `game/Source/Cataclysm/Tests/CataclysmDungeonFloorTests.cpp`,
+`game/Source/Cataclysm/Tests/CataclysmFloorBriefTests.cpp`, `game/Source/Cataclysm/Tests/CataclysmBossFloorTests.cpp`
+and `game/Source/CataclysmEditor/Tests/CataclysmDungeonNavigationTests.cpp`; `docs/Proposal_Cataclysm_Boss_Room.md`
+(the S3b row); this file. Issue #3037.
+
+### What the owner asked for
+
+The owner, 2026-12-04, verbatim: "Your rec for the boss room. I just don't want it to be too big and wonky so it's
+better to make it kinda intentionally of there's room mechanics"; "If you can actually make the room circular that
+would be cool too. Right now every level is just a bunch of corners"; and, when a wall of short straight pieces was
+proposed, "We don't need to do it that way though... We have circle shapes in unreal".
+
+### The rulings this builds
+
+- **The size, the starts and the pillars**, approved by the coordinating session on 2026-12-04: the walkable cells are
+  those whose centres are within 20 m (5 cells of 4 m) of the centre cell; the boss and the stairs on the centre
+  cell; the player arriving at the west edge on the centre row; four solid pillars of one cell each, 8 m out on the two
+  axes, listed for slice P4 of `docs/Proposal_Psyker_Boss_Fight.md`. The coordinating session, 2026-12-04: the pillars
+  round too, 128-sided cylinders 4 m across and 4 m tall, built the same way, with their cells kept Solid.
+- **The pillars' distance is this session's judgement, recorded as the coordinating session asked:** a pillar's inner
+  face is 6 m from the centre, inside the Psyker's Psychic Collapse cap of 6.5 m, so the pillars are cover inside the
+  fight and not only at its edge.
+- **A round mesh, not a wall of cells or of straight pieces**, the coordinating session on 2026-12-04, after the
+  owner's answer: "Use a round mesh for the room, and keep the 4 m grid only for what the game logic reads".
+- **The cubes' materials**, the coordinating session, 2026-12-04: the round sections use the materials the ground and
+  wall blocks use, "so the room looks like the rest of the dungeon".
+
+### What is built
+
+- **Every arena of a Cataclysm dungeon is the round boss room**, the Gatekeeper's included: `LayoutFor` gives
+  `CataclysmBossRoom` when `bCataclysmArenas` is set, before the Horde rule. A Horde dungeon keeps the Arena layout.
+  This replaces the S3 entry's "the brief then gives every floor the Arena layout", below.
+- **The room is the same on every seed.** The generator does not carve it: 13 by 13 cells, the 81 cells within 5 of
+  the centre walkable but the four pillar cells, 77 in all. The plan keeps its own seed. A request's size is ignored.
+- **One round floor and one round wall**, built in code by a procedural mesh component (the engine's
+  `ProceduralMeshComponent` plugin, on by default, so only the module is added to the build file). The floor is a disc
+  24 m in radius and 40 cm thick with its top at the floor's height; the wall's inner face is at 22 m, 2 m beyond the
+  furthest cell centre, and it is 2 m thick and 4 m tall, as every other wall is. Both have 128 sides; the largest
+  gap from a true circle at 22 m is 0.66 cm. The four pillars are round too: cylinders of 128 sides, 4 m across and
+  4 m tall, in the same component. No ground block and no wall block is built on a boss room.
+- **The same materials as the blocks**: the floor is drawn with the ground blocks' material and the wall and the
+  pillars with the wall blocks', read from those components when the floor is built.
+- **The mesh's own triangles are its collision** (complex as simple, BlockAll), and the component is visible to the
+  navigation system, so the navigation mesh is built from those triangles. Each triangle is ordered to face the way the
+  engine draws, read from the engine's own `UKismetProceduralMeshLibrary::GenerateBoxMesh`.
+- **The grid stays for what reads it**: where the boss, the player, the stairs and the pillars go, and what the floor
+  map draws.
+
+### Why the size
+
+The room is sized to the Psyker's fight, the first Cataclysm boss: its soul anchors stand 12 m from it and its conduits
+12 m, its Mirror Split bodies on circles of 13 m and 15 m, its Dive covers 14 m, and that proposal assumed "the
+smallest boss room, 40 m across". No shipped game was read for the size; it is derived from the fight it holds.
+
+### What is not known
+
+- **Nothing has been drawn.** The automation tests run without rendering, so whether the room looks right, which way
+  the faces are lit and whether the material suits a round surface are unseen until someone plays it.
+- **Collision cooked while the game runs in a packaged build** has not been tried. The tests run in the editor. The
+  plugin is packaged: the build staged on 2026-12-04 lists `ProceduralMeshComponent.uplugin` in
+  `Manifest_UFSFiles_Win64.txt`, and its `Cataclysm.exe` holds the plugin's name. No packaged build has used it yet.
+- **The floor map still draws the room from its cells**, so its outline there is stepped. The coordinating session
+  accepted that for now, 2026-12-04.
+
+---
+
 ## 2026-12-04 — A Cataclysm dungeon's arenas hold their boss and nothing else, and are scored and paid as 125 floors
 
 **Affects:** `game/Source/Cataclysm/Dungeon/CataclysmFloorBrief.h` and `.cpp` (`FCataclysmDungeonIdentity::bCataclysmArenas`,

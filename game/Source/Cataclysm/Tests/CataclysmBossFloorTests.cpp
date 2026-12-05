@@ -13,6 +13,7 @@
 #include "Character/CataclysmEnemyRarity.h"
 #include "Character/CataclysmGatekeeperCharacter.h"
 #include "Character/CataclysmPlayerCharacter.h"
+#include "Dungeon/CataclysmDungeonFloor.h"
 #include "Dungeon/CataclysmDungeonGameMode.h"
 #include "Dungeon/CataclysmDungeonModifierTable.h"
 #include "Empire/CataclysmDungeonKind.h"
@@ -295,10 +296,15 @@ bool FCataclysmBossFloorRungTest::RunTest(const FString& Parameters)
 		const bool bLast = Arena == 3;
 		if (!TestEqual(FString::Printf(TEXT("set-up: arena %d is the floor stood on"), Arena), Mode->FloorNumber, Arena)
 			|| !TestTrue(FString::Printf(TEXT("arena %d is an arena"), Arena),
-						 Mode->FloorBrief.bArena && Mode->FloorBrief.Layout == ECataclysmFloorLayout::Arena))
+						 Mode->FloorBrief.bArena
+						 && Mode->FloorBrief.Layout == ECataclysmFloorLayout::CataclysmBossRoom))
 		{
 			return false;
 		}
+		// THE ROUND BOSS ROOM IS WHAT IS BUILT, issue #3037: its round floor, wall and pillars, and no block of ground.
+		TestTrue(FString::Printf(TEXT("arena %d is built as the round boss room"), Arena),
+				 Mode->CurrentFloor && Mode->CurrentFloor->IsRoundRoom() && Mode->CurrentFloor->RoundRoomSectionCount() == 3
+					 && Mode->CurrentFloor->GroundBlockCount() == 0);
 		ACataclysmEnemyCharacter* Boss = BossFloorGatekeeper(Mode);
 		if (!TestNotNull(FString::Printf(TEXT("arena %d holds a Gatekeeper"), Arena), Boss))
 		{

@@ -166,8 +166,9 @@ struct CATACLYSM_API FCataclysmDungeonIdentity
 	 * floors are one sealed room per active Cataclysm with that Cataclysm's boss in it. Slice S3 of
 	 * `docs/Proposal_Cataclysm_Boss_Room.md`, 2026-12-04. Set by `ACataclysmDungeonGameMode::DungeonIdentity`.
 	 *
-	 * IT OVERRIDES THE SUB-TYPE AND THE MODIFIERS. An arena is the Arena layout with a boss at its exit, carved for its
-	 * own floor, with no wave and no modifier: the coordinating session's ruling of 2026-12-04 is that an arena holds
+	 * IT OVERRIDES THE SUB-TYPE AND THE MODIFIERS. An arena is the round Cataclysm boss room
+	 * (`ECataclysmFloorLayout::CataclysmBossRoom`, issue #3037) with a boss at its exit, the stairs on its centre, with
+	 * no wave and no modifier: the coordinating session's ruling of 2026-12-04 is that an arena holds
 	 * no floor modifier and no floor object, and every floor object is placed by a modifier row. See `BriefFor`.
 	 */
 	bool bCataclysmArenas = false;

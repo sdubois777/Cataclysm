@@ -2847,7 +2847,7 @@ bool FCataclysmFloorBriefCataclysmArenasTest::RunTest(const FString& Parameters)
 				{
 					const FCataclysmFloorBrief Brief = FCataclysmDungeonFloorRules::BriefFor(Arenas, FloorNumber);
 					++Floors;
-					if (!Brief.bArena || Brief.Layout != ECataclysmFloorLayout::Arena || !Brief.bBossAtTheExit
+					if (!Brief.bArena || Brief.Layout != ECataclysmFloorLayout::CataclysmBossRoom || !Brief.bBossAtTheExit
 						|| Brief.bOneWave || Brief.bWaveWalksIn || Brief.bSameArenaAsLastFloor
 						|| Brief.CarvedAsFloorNumber != FloorNumber || Brief.SightRadiusMultiplier != 1.0f
 						|| Brief.Modifiers.Num() != 0 || Brief.ModifierScore != 0.0f || Brief.TwistedIn != NAME_None
@@ -2867,7 +2867,8 @@ bool FCataclysmFloorBriefCataclysmArenasTest::RunTest(const FString& Parameters)
 			}
 		}
 	}
-	AddInfo(FString::Printf(TEXT("ARENAS: %d floors over %d sub-types, every one an arena with a boss and no modifier"),
+	AddInfo(FString::Printf(TEXT("ARENAS: %d floors over %d sub-types, every one a round boss room with a boss and no "
+								 "modifier"),
 							Floors, SubTypes.Num()));
 
 	// THE CONTROLS: the same dungeons without the flag are what they were. A one-floor dungeon has no boss, a Horde
@@ -2878,6 +2879,8 @@ bool FCataclysmFloorBriefCataclysmArenasTest::RunTest(const FString& Parameters)
 		FCataclysmDungeonFloorRules::BriefFor(Dungeon(ECataclysmDungeonSubType::Horde), 2);
 	TestTrue(TEXT("control: a Horde dungeon's second floor is a wave walking into the same arena"),
 			 HordeWave.bWaveWalksIn && HordeWave.bSameArenaAsLastFloor && HordeWave.CarvedAsFloorNumber == 1);
+	TestEqual(TEXT("control: and a Horde dungeon's floors are still the open Arena, not the round boss room"),
+			  static_cast<int32>(HordeWave.Layout), static_cast<int32>(ECataclysmFloorLayout::Arena));
 	const FCataclysmFloorBrief Ordinary = FCataclysmDungeonFloorRules::BriefFor(Dungeon(ECataclysmDungeonSubType::None), 2);
 	TestEqual(TEXT("control: an ordinary floor carries the dungeon's four modifiers"), Ordinary.Modifiers.Num(), 4);
 	TestFalse(TEXT("control: and is not an arena"), Ordinary.bArena);

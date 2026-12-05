@@ -100,6 +100,12 @@ public class Cataclysm : ModuleRules
 			// Making it public would put Niagara on every module that depends
 			// on this one. Issue #555.
 			"Niagara",
+
+			// The Cataclysm boss room's round floor and round wall, built in code
+			// by `ACataclysmDungeonFloor`. Issue #3037. The engine's plugin, which
+			// is on by default, so the .uproject does not list it. Private: the
+			// floor's header only forward-declares the component.
+			"ProceduralMeshComponent",
 		});
 	}
 }

@@ -85,8 +85,15 @@ ECataclysmFloorLayout FCataclysmDungeonFloorRules::LayoutFor(
 	// rather than a change to how the seam is called.
 	(void)FloorNumber;
 
-	// A CATACLYSM DUNGEON'S ARENAS AND A HORDE DUNGEON'S WAVES ARE BOTH ONE OPEN ROOM. Slice S3, 2026-12-04.
-	if (Dungeon.bCataclysmArenas || Dungeon.SubType == ECataclysmDungeonSubType::Horde)
+	// A CATACLYSM DUNGEON'S ARENAS ARE THE ROUND BOSS ROOM, every one, the Gatekeeper's included. Issue #3037,
+	// 2026-12-04. Before the Horde rule, because a surge gives a Cataclysm dungeon a sub-type too, Horde among them.
+	if (Dungeon.bCataclysmArenas)
+	{
+		return ECataclysmFloorLayout::CataclysmBossRoom;
+	}
+
+	// A HORDE DUNGEON'S WAVES ARE FOUGHT IN ONE OPEN ROOM. Slice S3, 2026-12-04, kept it so.
+	if (Dungeon.SubType == ECataclysmDungeonSubType::Horde)
 	{
 		return ECataclysmFloorLayout::Arena;
 	}
