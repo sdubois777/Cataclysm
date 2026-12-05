@@ -43,8 +43,6 @@ The proposal leaves these open. The writing session proposed each and the coordi
 
 | What | Judgement | Why |
 |---|---|---|
-| Where the floor applies | On every blow and tick, from the fight's start until the fall, and never in phase 3 | The blow that carries it past 65% is written before it rises, so a floor held only in the air would let one blow take it from 66% to 10% and skip the conduits. A fight loaded below 30% is in phase 3 without having fallen (phases are not saved), and a floor there would leave it unkillable |
-| A direct write to health is not held | The floor is on the blow, not on `PreAttributeChange` | A load writes the saved health straight to the attribute ("a boss that was down to a tenth comes back down to a tenth", `FCataclysmSaveApply`), and a floor there would bring a fight saved at 20% back at 31% |
 | The fall begins no phase change | It sets phase 3 directly | The fall is this phase's change, and 90% less for its first 2 seconds would take a third of the 6-second window the design gives as the reward |
 | It does not walk to the room's middle to rise | It rises where it stands | "Above the middle of the room" needs a walk the clips do not cover; the arena of slice S3 can place it |
 | In the air it never walks | Its reach in the air is 100 m, so its brain stands it still and turns it to its target | It moves in the air only by diving |
@@ -55,6 +53,17 @@ The proposal leaves these open. The writing session proposed each and the coordi
 | Dive's clip | `Attack7_Flying` at its authored speed, started so its measured lowest point (1.125 s) falls in the middle of the dive | The strike at 0.172 s is the lift, not the pass |
 | Mind Rain | Where its target stood now, 1 s and 2 s ago; 150% of a hit per circle, each enemy once per circle; 6 s cooldown | Three points of the path it already remembers for Psychic Echo; the special slot's 150%; it rains between dives |
 | The Fall's ring | 3 m, Mind Lash's reach | Standing in the ring is standing where it hits |
+
+### The writing session's judgement on the 31% floor, approved 2026-12-04
+
+The design says only that the floor holds "while it is in the air". Where it applies was decided by the session that
+wrote this change, and the coordinating session approved it on 2026-12-04. The project owner may change it after
+playing the fight.
+
+| What | Judgement | Why |
+|---|---|---|
+| Where the floor applies | On every blow and tick, from the fight's start until the fall, and never in phase 3 | The blow that carries it past 65% is written before it rises, so a floor held only in the air would let one blow take it from 66% to 10% and skip the conduits. A fight loaded below 30% is in phase 3 without having fallen (phases are not saved), and a floor there would leave it unkillable |
+| A direct write to health is not held | The floor is on the blow, not on `PreAttributeChange` | A load writes the saved health straight to the attribute ("a boss that was down to a tenth comes back down to a tenth", `FCataclysmSaveApply`), and a floor there would bring a fight saved at 20% back at 31% |
 
 **Its air clips are provisional** with every other clip, until the owner has seen them play.
 
