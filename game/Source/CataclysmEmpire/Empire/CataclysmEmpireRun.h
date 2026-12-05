@@ -1665,6 +1665,17 @@ public:
 	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Empire")
 	int32 CataclysmDungeonBaseFloors = 0;
 
+	/**
+	 * Every ordinary dungeon defeated this run, with its sender and sub-type, in the order defeated: one entry each time
+	 * `BasicDungeonsCleared` rises, before the boss opens and after. Issue #3037, slice S2; the model's
+	 * `Simulation.contributions`.
+	 *
+	 * ON THE RUN AND NOT ON THE BOSS DUNGEON, because most of them are earned before it exists. A Scout Parties bonus
+	 * dungeon, a Quest dungeon and a Fallen City add none, exactly as they add no floor.
+	 */
+	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Empire")
+	TArray<FCataclysmContribution> CataclysmContributions;
+
 	// ----------------------------------------------------------------------
 	// Winning the run -- issue #1324 slice 6e
 	// ----------------------------------------------------------------------

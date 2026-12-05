@@ -2272,8 +2272,22 @@ def test_the_two_readings_of_won_per_last_stand_are_not_the_same(
     about a factor of two**, because most campaigns that reach a Last Stand
     opened the earned boss first, and a win there is counted by the first
     reading: 11 of 17 at seeds 0 to 999 under the shipped rules on 2026-10-29,
-    giving 1 in 1.9 against 1 in 4.2. This batch of 150 holds 3 Last Stands,
-    all 3 of which opened the earned boss.
+    giving 1 in 1.9 against 1 in 4.2.
+
+    TIER 3 ON FIVE FIXED SEEDS SINCE ISSUE #3037. Until then this ran seeds 0 to
+    149 at the script's tier 1, which held 3 Last Stands, all 3 of which opened
+    the earned boss. Since the Cataclysm dungeon became boss arenas a campaign
+    ends at the boss fight, and no tier 1 or tier 2 campaign at these settings
+    reaches a Last Stand: 0 in 3,000 tier 1 seeds and 0 in 150 tier 2 seeds,
+    measured under pytest on 2026-12-04. So the batch is the tier 3 seeds that
+    both opened the earned boss and reached a Last Stand, found by running this
+    test's loop over `range(150)` at `replace(cfg, tier=3)` and keeping every
+    seed where `result.last_stand and result.cataclysm_floors > 0`; that search
+    found 95 Last Stands and these five seeds. The first assertion below stays
+    as the control that these seeds still reach one.
+    On 2026-12-04 the five reached 5 Last Stands; 4 of the 5 campaigns won,
+    every one through the earned boss, and 0 Last Stands were cleared, so the
+    first reading is 4 in 5 and the second 0 in 5.
 
     That gap is what made a session's reproduction of the issue #1349 baseline
     look like a disagreement with the model when it was a disagreement about the
@@ -2281,14 +2295,16 @@ def test_the_two_readings_of_won_per_last_stand_are_not_the_same(
     #1286's ruling was made on. This holds both apart so a future edit cannot
     quietly collapse them into one number again.
     """
+    from dataclasses import replace
+
     from cataclysm_sim import policies
 
     _, ns = siege_dose_run
-    cfg = ns["base_config"]()
+    cfg = replace(ns["base_config"](), tier=3)
     counted = ns["instrumented"](policies.ALL["triage"])
 
     reached = cleared = won_anything = both_routes = 0
-    for seed in range(150):
+    for seed in (51, 106, 117, 128, 135):
         sim = ns["_InstrumentedSimulation"](cfg, seed=seed)
         result = sim.run(counted)
         if not result.last_stand:
@@ -4025,15 +4041,26 @@ def test_the_shipped_rate_fills_every_tiers_reference_character(gem_drops_run):
 # analyse_boss_room.py -- issue #3037
 # --------------------------------------------------------------------------
 
-def test_the_boss_room_script_puts_the_shipped_engine_back():
-    """It swaps three `Simulation` methods for its model and must restore them,
-    or every campaign run after it in this process would fight boss arenas."""
+def test_the_boss_room_script_reports_the_engine_and_changes_nothing_in_it():
+    """UNTIL SLICE S1 IT SWAPPED THREE `Simulation` METHODS FOR ITS MODEL, and this
+    test held that it put them back. The engine now carries the model, so the
+    script reads it: its death chance is the engine's `combat.arena_death_chance`
+    at the shipped constants, and nothing it runs is left changed behind it."""
+    from cataclysm_sim.config import TuningConfig
     from cataclysm_sim.engine import Simulation
     before = (Simulation.death_chance, Simulation._deepen_cataclysm,
-              Simulation._open_last_stand)
-    run("analyse_boss_room.py")
+              Simulation._open_last_stand, Simulation.arena_contributions)
+    _, ns = run("analyse_boss_room.py")
     assert (Simulation.death_chance, Simulation._deepen_cataclysm,
-            Simulation._open_last_stand) == before
+            Simulation._open_last_stand, Simulation.arena_contributions) == before
+
+    cfg = TuningConfig()
+    power = scoring.PLAYER_MAX_SCORES[4]
+    assert ns["room_death"](power, 4, 4, 8) == combat.arena_death_chance(
+        player_power=power, tier=4, contributions_by_arena=[2.0] * 4,
+        final_risk=cfg.final_arena_risk, earlier_risk=cfg.earlier_arena_risk(4),
+        per_floor_risk=cfg.per_floor_risk, reference_floors=cfg.arena_reference_floors,
+        growth=cfg.contribution_growth, rate=cfg.overwhelm_rate, cap=cfg.overwhelm_cap)
 
 
 def test_the_boss_room_death_rises_with_contributions_and_arenas():
@@ -4046,8 +4073,8 @@ def test_the_boss_room_death_rises_with_contributions_and_arenas():
 
 
 def test_the_boss_room_final_arena_constant_comes_from_the_environment(monkeypatch):
-    """27 and 30 were measured on the same engine by setting this, 2026-12-04. Unset, it is the ruled 30; set to 27,
-    the last arena is less deadly than at 30 for the same player."""
+    """27 and 30 were measured on the same engine by setting this, 2026-12-04. Unset, it is the engine's ruled 30;
+    set to 27, the last arena is less deadly than at 30 for the same player."""
     monkeypatch.delenv("CATACLYSM_BOSS_ROOM_FINAL_RISK", raising=False)
     _, default = run("analyse_boss_room.py")
     monkeypatch.setenv("CATACLYSM_BOSS_ROOM_FINAL_RISK", "27")

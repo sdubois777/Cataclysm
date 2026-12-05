@@ -75,8 +75,15 @@ def test_a_last_stand_deeper_than_its_limit_is_cut_to_it():
     assert stand.floors == 188, (
         f"a tier 6 Last Stand over 60 dungeons has {stand.floors} floors; the "
         "limit at tier 6 is 188. Issue #1425's tiers 5-8 ruling, 2026-10-30.")
-    assert stand.run_days == sim._walk_days(188, stand.subtype), (
-        "the walk was not worked out from the limited depth")
+    # SINCE ISSUE #3037 THE FIGHT IS BOSS ARENAS. The floors above are still
+    # limited, because depth is still what the dungeon is worth until slice S3;
+    # what the fight reads is the contributions, limited at tier 6 to 44, and
+    # the walk is worked out from the arena count.
+    assert stand.contributions == 44, (
+        f"a tier 6 Last Stand over 60 dungeons holds {stand.contributions} "
+        "contributions; the limit at tier 6 is 44")
+    assert stand.run_days == sim._walk_days(sim.arena_count(), stand.subtype), (
+        "the walk was not worked out from the arena count")
 
 
 def test_control_a_tier_one_last_stand_is_not_limited():
@@ -86,6 +93,7 @@ def test_control_a_tier_one_last_stand_is_not_limited():
     gained a limit on 2026-10-30."""
     _, stand = stand_over(1, standing=60)
     assert stand.floors > 250
+    assert stand.contributions == 25 + 5 * 60
 
 
 # -- Infinite Depths and the boss dungeon ------------------------------------------

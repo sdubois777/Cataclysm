@@ -555,7 +555,7 @@ class TestWhichSubTypesAKindOfDungeonMayNotRoll:
 
         assert stand, "Simulation._open_last_stand is gone"
 
-        assert "d.run_days = self._walk_days(d.floors, d.subtype)" in \
+        assert "d.run_days = self._walk_days(self.arena_count(), d.subtype)" in \
             stand.group(1), (
                 "Simulation._open_last_stand works its walk out without the "
                 "sub-type again, which is the shape issue #1333 was about")

@@ -8927,6 +8927,115 @@ bool FCataclysmEarnedBossDepthTest::RunTest(const FString& Parameters)
 	return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmEarnedBossContributionsTest,
+	"Cataclysm.EarnedBoss.AnOrdinaryClearRecordsItsSenderAndSubTypeAndABonusOrQuestClearDoesNot",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * Issue #3037, slice S2. An ordinary dungeon defeated is a contribution to the boss's fight, recorded with the
+ * Cataclysm that sent it and its sub-type, as the model's `_finish_current` appends `(d.source, d.subtype)`. A Scout
+ * Parties bonus dungeon and a Quest dungeon add none, exactly as they add no floor. Prints "BOSS CONTRIBUTIONS".
+ */
+bool FCataclysmEarnedBossContributionsTest::RunTest(const FString& Parameters)
+{
+	using namespace CataclysmEarnedBossTest;
+
+	UCataclysmEmpireRun* Run = MakeTierRun(/* Seed */ 7, /* DifficultyTier */ 1);
+	Run->AdvanceDays(2);
+
+	const auto ClearOne = [Run](ECataclysmDungeonType Kind, ECataclysmType Sender, ECataclysmDungeonSubType SubType,
+								bool bBonus)
+	{
+		FCataclysmDungeon Dungeon;
+		Dungeon.DungeonId = Run->NextDungeonId++;
+		Dungeon.Type = Kind;
+		Dungeon.Cataclysm = Sender;
+		Dungeon.SubType = SubType;
+		Dungeon.bBonus = bBonus;
+		Dungeon.CityId = Run->Map->Cities[0].CityId;
+		Run->Dungeons.Add(Dungeon);
+		Run->ClearDungeon(Dungeon.DungeonId);
+	};
+
+	ClearOne(ECataclysmDungeonType::Basic, ECataclysmType::Demonic, ECataclysmDungeonSubType::Siege, false);
+	ClearOne(ECataclysmDungeonType::Basic, ECataclysmType::None, ECataclysmDungeonSubType::None, false);
+	ClearOne(ECataclysmDungeonType::Basic, ECataclysmType::Death, ECataclysmDungeonSubType::Horde, /* bBonus */ true);
+	ClearOne(ECataclysmDungeonType::Quest, ECataclysmType::None, ECataclysmDungeonSubType::Timed, false);
+
+	AddInfo(FString::Printf(TEXT("BOSS CONTRIBUTIONS: %d recorded, %d ordinary, %d bonus, %d quest objectives"),
+							Run->CataclysmContributions.Num(), Run->BasicDungeonsCleared, Run->BonusDungeonsCleared,
+							Run->QuestObjectives));
+
+	if (!TestEqual(TEXT("set-up: two ordinary dungeons were defeated"), Run->BasicDungeonsCleared, 2)
+		|| !TestEqual(TEXT("CONTROL: the bonus dungeon was counted as one"), Run->BonusDungeonsCleared, 1)
+		|| !TestEqual(TEXT("CONTROL: the quest dungeon was counted as an objective"), Run->QuestObjectives, 1))
+	{
+		return false;
+	}
+	if (!TestEqual(TEXT("one contribution for each ordinary dungeon and none for the bonus or the quest"),
+				   Run->CataclysmContributions.Num(), 2))
+	{
+		return false;
+	}
+	TestTrue(TEXT("the first names the Cataclysm that sent it"),
+			 Run->CataclysmContributions[0].Sender == ECataclysmType::Demonic);
+	TestTrue(TEXT("and its sub-type"), Run->CataclysmContributions[0].SubType == ECataclysmDungeonSubType::Siege);
+	TestTrue(TEXT("one nobody sent has no sender"), Run->CataclysmContributions[1].Sender == ECataclysmType::None);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmEarnedBossArenasTest,
+	"Cataclysm.EarnedBoss.ItOpensWithOneArenaPerActiveCataclysmTheNewestLast",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * Issue #3037, slice S2. The boss dungeon opens with one arena per active Cataclysm, in the run's order, the newest --
+ * the one that sends it -- last; the model's `arena_count` is `len(self.active_types)`. At tier 1 that is one arena, at
+ * tier 2 two. Its floors still follow today's rule until slice S3. Prints "BOSS ARENAS".
+ */
+bool FCataclysmEarnedBossArenasTest::RunTest(const FString& Parameters)
+{
+	using namespace CataclysmEarnedBossTest;
+
+	for (const int32 Tier : {1, 2})
+	{
+		UCataclysmEmpireRun* Run = MakeTierRun(/* Seed */ 7, Tier);
+		Run->AdvanceDays(2);
+		const TArray<ECataclysmType> Active = Run->ActiveCataclysms;
+		if (!TestEqual(FString::Printf(TEXT("set-up: tier %d faces %d Cataclysms"), Tier, Tier), Active.Num(), Tier))
+		{
+			return false;
+		}
+		for (const ECataclysmType Cataclysm : Active)
+		{
+			FinishOne(*Run, Cataclysm);
+		}
+
+		const FCataclysmDungeon* Boss = Run->FindCataclysmDungeon();
+		if (!TestNotNull(FString::Printf(TEXT("set-up: the boss opened at tier %d"), Tier), Boss))
+		{
+			return false;
+		}
+
+		FString Names;
+		for (const ECataclysmType Arena : Boss->Arenas)
+		{
+			Names += Names.IsEmpty() ? TEXT("") : TEXT(", ");
+			Names += UEnum::GetValueAsString(Arena);
+		}
+		AddInfo(FString::Printf(TEXT("BOSS ARENAS: tier %d, %d arenas (%s), sent by %s, %d floors"), Tier,
+								Boss->Arenas.Num(), *Names, *UEnum::GetValueAsString(Boss->Cataclysm), Boss->Floors));
+
+		TestTrue(FString::Printf(TEXT("tier %d: one arena per active Cataclysm, in the run's order"), Tier),
+				 Boss->Arenas == Active);
+		TestTrue(FString::Printf(TEXT("tier %d: the last arena is the Cataclysm that sent it"), Tier),
+				 Boss->Arenas.Num() > 0 && Boss->Arenas.Last() == Boss->Cataclysm);
+		TestEqual(FString::Printf(TEXT("tier %d: its floors keep today's rule until slice S3"), Tier), Boss->Floors,
+				  Run->CataclysmDungeonFloorsNow());
+	}
+	return true;
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmEarnedBossNoSiegeTest,
 	"Cataclysm.EarnedBoss.ACataclysmDungeonIsNeverASiege",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
