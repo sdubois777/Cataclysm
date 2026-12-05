@@ -765,7 +765,8 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmPullTowardAimGraspingDeadToItsCentreT
  * DTH-STF-P-2, "Your Grasping Dead drags every enemy it seizes to the centre before holding it", as its row's 5 m.
  * Grasping Dead is a shot with no speed that seizes everything within 5 m of the point it is cast on, up to 14 m away.
  * The cursor is 20 m off along +X, so the hands rise 14 m out; a creature at 16 m is seized, dragged the 2 m to the
- * centre, and pinned there. Toward the cursor it would have gone 4 m the other way, to 20 m.
+ * centre, and pinned there. Toward the cursor it would have gone 4 m the other way, to 20 m. And the point stays the
+ * one the hands rose at when the aim moves afterwards.
  */
 bool FCataclysmPullTowardAimGraspingDeadToItsCentreTest::RunTest(const FString&)
 {
@@ -807,6 +808,13 @@ bool FCataclysmPullTowardAimGraspingDeadToItsCentreTest::RunTest(const FString&)
 	TestEqual(TEXT("it stands on the centre, 14 m out"),
 			  FloorGap(Seized.At(), FVector(14.0f * PullMetre, 0.0f, 0.0f)), 0.0f, PullPlaceAllowance);
 	TestTrue(TEXT("and it is held there"), UCataclysmSkillEffects::IsPinned(Seized.Actor));
+
+	// AND THE POINT IS THE ONE THE HANDS ROSE AT, NOT WHEREVER THE AIM IS NOW. In play the hands rise at the release,
+	// and a cursor moved during the wind-up must not move the point; here the cast lands at once, so the aim is moved
+	// afterwards and the point asked again. The clamped aim would now be 14 m along +Y.
+	Aim->SetActorLocation(FVector(0.0f, 20.0f * PullMetre, 0.0f));
+	TestEqual(TEXT("with the aim moved after the cast, the pull's point is still the centre the hands rose at"),
+			  FloorGap(Hands->PullTowardAimPoint(), FVector(14.0f * PullMetre, 0.0f, 0.0f)), 0.0f, PullPlaceAllowance);
 	return true;
 }
 
