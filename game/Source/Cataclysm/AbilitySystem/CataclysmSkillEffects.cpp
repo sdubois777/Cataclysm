@@ -1845,6 +1845,8 @@ bool UCataclysmSkillEffects::ApplyDirectDamage(AActor* Instigator, AActor* Targe
 	// AND THE SKILL ROW THIS BLOW IS CREDITED TO, on its own effect, for the struck creature's attribute set to credit
 	// before a death is handled. Issue #2764, slice 1b. None unless `ApplyHit` set it.
 	Effect->SkillRowToCredit = Delivery.SkillRowToCredit;
+	// AND WHAT THE HIT LOG CALLS IT WHEN IT NAMES NO SKILL, on the same effect for the hit announcement. 2026-12-05.
+	Effect->BlowName = Delivery.BlowName;
 
 	const int32 Index = Effect->Modifiers.Num();
 	Effect->Modifiers.SetNum(Index + 1);
@@ -1952,6 +1954,7 @@ int32 UCataclysmSkillEffects::ExplodeForOverkill(AActor* Killer, const AActor* V
 const TCHAR* UCataclysmSkillEffects::DotExplodesAtExpiryChanceStat = TEXT("dot_explodes_at_expiry_chance");
 const TCHAR* UCataclysmSkillEffects::ExplosionAtAnAilmentsEndDataName = TEXT("Cataclysm.ExplosionAtAnAilmentsEnd");
 const TCHAR* UCataclysmSkillEffects::ExtraStrikeDataName = TEXT("Cataclysm.ExtraStrike");
+const TCHAR* UCataclysmSkillEffects::AppliesNoOnHitModifiersDataName = TEXT("Cataclysm.AppliesNoOnHitModifiers");
 
 const TCHAR* UCataclysmSkillEffects::StruckFromSetDataName = TEXT("Cataclysm.StruckFromSet");
 const TCHAR* UCataclysmSkillEffects::StruckFromXDataName = TEXT("Cataclysm.StruckFromX");
@@ -2537,6 +2540,13 @@ void UCataclysmSkillEffects::ApplyTypedSpec(UGameplayEffect* Effect,
 	if (Delivery.bIsAnExtraStrike)
 	{
 		Spec.SetSetByCallerMagnitude(FName(ExtraStrikeDataName), 1.0f);
+	}
+
+	// AND WHETHER IT APPLIES NONE OF ITS STRIKER'S ON-HIT MODIFIERS: the Psyker's steady damage. Ruled 2026-12-05. Not
+	// stamped when false, so every other blow is as it was.
+	if (Delivery.bAppliesNoOnHitModifiers)
+	{
+		Spec.SetSetByCallerMagnitude(FName(AppliesNoOnHitModifiersDataName), 1.0f);
 	}
 
 	// AND WHERE IT WAS STRUCK FROM, WHEN THAT WAS NOT ITS INSTIGATOR'S PLACE: a gadget's copy of its summoner's

@@ -7345,9 +7345,13 @@ were read for principles only, by the owner's "Inspiration is fine, copying is n
 | Mirror Split | 3 | Kill as many of its three bodies as possible before they join |
 | Psychic Collapse: a ring at its feet, cast as the bodies join and every 20 seconds after | 3 | Walk out |
 | Psychic Bolt: a quick cast at a target beyond 3 m, at 30% of a hit | 1, 3 | Step aside from it, or take it |
-| Psychic Pressure: an aura striking everything within 6 m of it once a second, at 5% of a hit | 1, 2, 3 | Stand off, or recover the health |
-| Pillar beams: each anchor and conduit standing strikes the nearest player once a second, at 2% of a hit, anywhere in the room | 1, 2, 3 | Break the pillars |
+| Psychic Pressure: an aura striking everything within 6 m of it once a second, at 10% of a hit | 1, 2, 3 | Stand off, or recover the health |
+| Pillar beams: each anchor and conduit standing strikes the nearest player once a second, at 5% of a hit, anywhere in the room | 1, 2, 3 | Break the pillars |
 
+- **Its steady damage applies none of its on-hit modifiers.** Psychic Pressure and the pillar beams are hits, met
+  by the player's defences, but they add no Infernal Brand stack and apply no Withering Blows, Touch of Nothing,
+  Mortal Reminder or Haunt, as a damage over time tick applies none (issue #2874). Ruled by the coordinating
+  session on 2026-12-05, after the owner died to five Infernal Brand explosions whose stacks were beams.
 - **It is never fully immune**, and while it is in the air its health stops at 31% until the conduits break. The
   project owner chose this on 2026-12-04 ("Keep ban + 31% floor"), keeping the rule that no boss has a window in
   which it cannot be hurt.

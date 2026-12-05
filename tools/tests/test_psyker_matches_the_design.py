@@ -511,7 +511,7 @@ def test_psychic_bolt_is_the_designed_quick_cast():
 
 
 def test_psychic_pressure_and_the_pillar_beams_are_the_designed_steady_damage():
-    """Rows 12 and 13, and the GDD's table: "within 6 m of it ... at 5% of a hit", "at 2% of a hit"; once a second."""
+    """Rows 12 and 13, and the GDD's table: "within 6 m of it ... at 10% of a hit", "at 5% of a hit"; once a second."""
     pressure = attack_row("Psychic Pressure")
     assert constant("PsychicPressureRadiusCm") == figure(pressure, r"within (\d+(?:\.\d+)?) m of it") * CM_PER_METRE
     assert constant("PsychicPressurePercentPerSecond") == figure(pressure, r"at (\d+)% of a hit")

@@ -1450,6 +1450,10 @@ int32 ACataclysmPsykerCharacter::PulseSteadyDamage()
 	Steady.bCannotBeEvaded = true;
 	Steady.bCannotCriticallyStrike = true;
 	Steady.bCannotBeRetaliatedAgainst = true;
+	// AND NEITHER APPLIES THE PSYKER'S ON-HIT MODIFIERS, ruled by the coordinating session on 2026-12-05 by #2874's
+	// reasoning: steady damage is not a blow a player can answer. The owner's fight of that day died to five Infernal
+	// Brand explosions of 560 whose stacks were these beams, two or three a second.
+	Steady.bAppliesNoOnHitModifiers = true;
 
 	int32 Struck = 0;
 	const FGameplayTagContainer PressureTags = UCataclysmSkillShapes::TagsFromCell(PsychicPressureTags);

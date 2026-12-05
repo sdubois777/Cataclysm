@@ -3240,17 +3240,30 @@ void UCataclysmVitalAttributeSet::PostGameplayEffectExecute(
 					// every blow that took health, ticks included, and a Boss Brute carrying Hellfire Aura branded the
 					// owner four times in three seconds by its burn alone: one rock and four ticks made five stacks, and
 					// the explosion was the blow that killed.
-					UCataclysmEnemyModifiers::BrandOnHit(Striker, GetOwningActor());
-					UCataclysmEnemyModifiers::WitherOnHit(Striker, GetOwningActor());
-					// AND VOID'S TOUCH OF NOTHING, by the same rule: a hit that took health. Issue #1722.
-					UCataclysmEnemyModifiers::TouchOfNothingOnHit(Striker, GetOwningActor());
+					//
+					// NOR FROM A BLOW STAMPED AS APPLYING NONE OF ITS STRIKER'S ON-HIT MODIFIERS: the Psyker's Psychic
+					// Pressure and pillar beams. Ruled by the coordinating session on 2026-12-05, by #2874's reasoning:
+					// steady damage is not a blow a player can answer. The owner's fight of 2026-12-05 died to five brand
+					// explosions of 560 whose stacks were 2.2-health beams. The five calls below are the STRIKER's; the
+					// pyre after them is this character's own answer and is left as it was.
+					const bool bAppliesNoOnHitModifiers = Data.EffectSpec.GetSetByCallerMagnitude(
+						FName(UCataclysmSkillEffects::AppliesNoOnHitModifiersDataName),
+						/*WarnIfNotFound=*/false, 0.0f) > 0.0f;
+					if (!bAppliesNoOnHitModifiers)
+					{
+						UCataclysmEnemyModifiers::BrandOnHit(Striker, GetOwningActor());
+						UCataclysmEnemyModifiers::WitherOnHit(Striker, GetOwningActor());
+						// AND VOID'S TOUCH OF NOTHING, by the same rule: a hit that took health. Issue #1722.
+						UCataclysmEnemyModifiers::TouchOfNothingOnHit(Striker, GetOwningActor());
 
-					// AND THREE OF DEATH'S, BY THE SAME RULE, 2026-11-24, ahead of their window. Mortal Reminder's
-					// "Attacks apply a debuff", read after the health above is written, so the ceiling is the health
-					// the hit left; a Haunting copy's resistance cut; and Funeral Pyre, which is the other way round:
-					// THIS character was hit, so it is asked whether this character raises a pyre at whoever struck.
-					UCataclysmEnemyModifiers::MortalReminderOnHit(Striker, GetOwningActor());
-					UCataclysmEnemyModifiers::HauntOnHit(Striker, GetOwningActor());
+						// AND TWO OF DEATH'S, BY THE SAME RULE, 2026-11-24, ahead of their window. Mortal Reminder's
+						// "Attacks apply a debuff", read after the health above is written, so the ceiling is the health
+						// the hit left; and a Haunting copy's resistance cut.
+						UCataclysmEnemyModifiers::MortalReminderOnHit(Striker, GetOwningActor());
+						UCataclysmEnemyModifiers::HauntOnHit(Striker, GetOwningActor());
+					}
+					// AND DEATH'S FUNERAL PYRE, by the same rule, 2026-11-24, which is the other way round: THIS character
+					// was hit, so it is asked whether this character raises a pyre at whoever struck.
 					// THE BODY STRUCK AND NOT THE SET'S OWNER, since issue #2899: a player wearing Funeral Pyre or Soul
 					// Tether is struck as its pawn, and its set is owned by its player state. For a creature the two are
 					// the same actor.

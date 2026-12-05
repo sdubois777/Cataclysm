@@ -22,8 +22,9 @@ struct FCataclysmHitNotice;
  * reader can find what the creature carried; and a creature's rarity. "itself" for a blow the character dealt to
  * itself (Echo Chamber's copy), "nobody" for a blow with no attacker (converted damage).
  *
- * WHAT. The skill's name when the blow carries one; the ailment for damage over time; otherwise the kind of blow from
- * the announcement's own facts: a spell, a ranged attack, a melee attack, or an attack. A CREATURE'S NAMED ABILITY
+ * WHAT. The skill's name when the blow carries one; the ailment for damage over time; the blow's own name when it
+ * gives one (an enemy modifier's "Infernal Brand explosion", 2026-12-05); otherwise the kind of blow from the
+ * announcement's own facts: a spell, a ranged attack, a melee attack, or an attack. A CREATURE'S NAMED ABILITY
  * CANNOT BE NAMED: the damage effect it applies carries no ability name. Ruled acceptable for slice 1.
  *
  * WHICH BLOWS. Any blow the announcement says landed above nought, on mana, energy shield, a temporary pool or health.
@@ -92,7 +93,10 @@ struct CATACLYSM_API FCataclysmHitLog
 	/** "CataclysmBruteCharacter_3 (Boss)", "itself", "nobody", or another actor's object name. */
 	static FString AttackerText(const AActor* Attacker, const AActor* Target);
 
-	/** The skill's name, "burn" or "burn of Molten Cleave", "spell", "ranged attack", "melee attack" or "attack". */
+	/**
+	 * The skill's name, "burn" or "burn of Molten Cleave", the blow's own name ("Infernal Brand explosion"), "spell",
+	 * "ranged attack", "melee attack" or "attack".
+	 */
 	static FString WhatText(const FCataclysmHitNotice& Notice);
 
 	/** The blow a notice describes, with the health the character held before it. */

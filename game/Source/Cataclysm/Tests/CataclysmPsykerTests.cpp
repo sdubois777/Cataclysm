@@ -6,6 +6,7 @@
 
 #include "AbilitySystem/CataclysmGroundZone.h"
 #include "AbilitySystem/CataclysmProjectile.h"
+#include "AbilitySystem/CataclysmStacks.h"
 #include "AbilitySystem/CataclysmSkillEffects.h"
 #include "AbilitySystem/CataclysmTargeting.h"
 #include "AbilitySystem/CataclysmTeams.h"
@@ -22,6 +23,7 @@
 #include "AbilitySystem/CataclysmDamageTakenMultiplier.h"
 #include "Character/CataclysmPsychicConduitCharacter.h"
 #include "Character/CataclysmEnemyController.h"
+#include "Character/CataclysmEnemyModifiers.h"
 #include "Character/CataclysmPsykerBodyCharacter.h"
 #include "Character/CataclysmPlayerCharacter.h"
 #include "Character/CataclysmPsykerCharacter.h"
@@ -2304,7 +2306,7 @@ bool FCataclysmPsykerPsychicPressure::RunTest(const FString&)
 	}
 	Boss->SetAttackDamage(1000.0f);
 	TestEqual(TEXT("its radius is 6 m"), Psyker_t::PsychicPressureRadiusCm, 600.0f);
-	TestEqual(TEXT("at the provisional 5% of a hit a second"), Psyker_t::PsychicPressurePercentPerSecond, 5.0f);
+	TestEqual(TEXT("at the provisional 10% of a hit a second"), Psyker_t::PsychicPressurePercentPerSecond, 10.0f);
 
 	TestFalse(TEXT("**its first frame starts the clock and strikes nothing**"), Boss->StepSteadyDamage(0.0f));
 	TestFalse(TEXT("nor half a second later"), Boss->StepSteadyDamage(0.5f));
@@ -2354,8 +2356,8 @@ bool FCataclysmPsykerPillarBeams::RunTest(const FString&)
 		AddError(TEXT("could not spawn the attacker, the Psyker and the player"));
 		return false;
 	}
-	Boss->SetAttackDamage(100.0f); // EACH BEAM 2% OF IT, 2 a strike: six strikes take 12 of the player's 100.
-	TestEqual(TEXT("each beam at the provisional 2% of a hit a second"), Psyker_t::PillarBeamPercentPerSecond, 2.0f);
+	Boss->SetAttackDamage(100.0f); // EACH BEAM 5% OF IT, 5 a strike: six strikes take 30 of the player's 100.
+	TestEqual(TEXT("each beam at the provisional 5% of a hit a second"), Psyker_t::PillarBeamPercentPerSecond, 5.0f);
 
 	TestTrue(TEXT("set-up: the player is whom a beam would strike"), Boss->PillarBeamTarget() == Player);
 	TestEqual(TEXT("CONTROL: with no pillar standing, a pulse strikes nothing at 20 m"), Boss->PulseSteadyDamage(), 0);
@@ -2382,6 +2384,76 @@ bool FCataclysmPsykerPillarBeams::RunTest(const FString&)
 	}
 	// A DEAD PLAYER IS NO TARGET, so the counts above would read 0 for that reason alone.
 	TestFalse(TEXT("set-up: the player lived through every beam"), UCataclysmSkillEffects::IsDead(Player));
+	return true;
+}
+
+// --------------------------------------------------------------------------
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(
+	FCataclysmPsykerSteadyDamageBrandsNothing,
+	"Cataclysm.Psyker.ItsBeamsAndPressureBrandNothingAndMindLashStillDoes",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmPsykerSteadyDamageBrandsNothing::RunTest(const FString&)
+{
+	using namespace CataclysmPsykerTest;
+	using namespace CataclysmPsykerSteadyDamageTest;
+
+	// THE OWNER'S FIGHT OF 2026-12-05: a Psyker carrying Infernal Brand killed them with five explosions of 560 whose
+	// stacks were its 2.2-health pillar beams, two or three a second. Ruled that day: its steady damage applies none of
+	// its on-hit modifiers, as a tick applies none (#2874). Two pulses are eight steady blows that each take health,
+	// three past the brand's five, and leave no stack and no explosion. THE CONTROL: one Mind Lash still brands.
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!World)
+	{
+		AddError(TEXT("could not make a world"));
+		return false;
+	}
+	ON_SCOPE_EXIT { TearDown(World); };
+	CataclysmTestWorld::SilenceCriticalStrikes();
+
+	Psyker_t* Boss = SpawnOn<Psyker_t>(World, ECataclysmTeam::Monsters, FVector::ZeroVector, 100000.0f);
+	// 2 M IN FRONT OF IT, along +X: inside Psychic Pressure's 6 m and inside Mind Lash's 3 m cone.
+	ACataclysmPlayerCharacter* Player = SpawnPsykerTestPlayer(World, FVector(200.0f, 0.0f, 0.0f));
+	UCataclysmAbilitySystemComponent* Branded =
+		Player ? Cast<UCataclysmAbilitySystemComponent>(Player->GetAbilitySystemComponent()) : nullptr;
+	if (!Boss || !Branded)
+	{
+		AddError(TEXT("could not spawn the Psyker and the player with its ability system"));
+		return false;
+	}
+	Boss->ModifierRows.Add(FName(UCataclysmEnemyModifiers::InfernalBrandRow));
+	// 10: A PULSE IS PSYCHIC PRESSURE'S 10% AND THREE BEAMS OF 5%, 2.5 in all, so two take 5 of the player's 100. Low
+	// enough that an explosion, five times it, would not kill the player either, so a broken gate reads as stacks.
+	Boss->SetAttackDamage(10.0f);
+	if (!TestEqual(TEXT("set-up: its three anchors rise"), Boss->RaiseSoulAnchors(), Psyker_t::SoulAnchorCount))
+	{
+		return false;
+	}
+
+	const float Before = HealthOf(Player);
+	const uint32 StampBefore = Branded->GetResolvedHitStamp();
+	TestEqual(TEXT("set-up: a pulse is Psychic Pressure's blow and three beams"), Boss->PulseSteadyDamage(), 4);
+	TestEqual(TEXT("set-up: and a second pulse four more"), Boss->PulseSteadyDamage(), 4);
+	// EVERY BLOW THAT REACHES THE PLAYER MOVES THIS STAMP BY ONE, an explosion set off inside one of them included.
+	const int32 Resolved = static_cast<int32>(Branded->GetResolvedHitStamp() - StampBefore);
+	const int32 HeldAfterPulses = UCataclysmStacks::Held(Branded, ECataclysmStackKind::InfernalBrand);
+	const float AfterPulses = HealthOf(Player);
+
+	Boss->UseEnemyAbility(Psyker_t::MindLashAbility, Player, FVector(1000.0f, 0.0f, 0.0f));
+	const int32 HeldAfterLash = UCataclysmStacks::Held(Branded, ECataclysmStackKind::InfernalBrand);
+
+	AddInfo(FString::Printf(TEXT("STEADY DAMAGE AND THE BRAND: two pulses resolved %d blow(s), held %d stack(s), health "
+								 "%.1f to %.1f; after one Mind Lash held %d, health %.1f"),
+							Resolved, HeldAfterPulses, Before, AfterPulses, HeldAfterLash, HealthOf(Player)));
+
+	// A BLOW THAT TOOK NO HEALTH BRANDS NOTHING ANYWAY, so the steady blows must have taken some for the check to mean
+	// anything.
+	TestTrue(TEXT("set-up: the steady blows took health, the only blows a brand counts"), AfterPulses < Before);
+	TestEqual(TEXT("**eight steady blows leave no brand stack**"), HeldAfterPulses, 0);
+	TestEqual(TEXT("**and set off no explosion: eight blows resolved and none more**"), Resolved, 8);
+	TestEqual(TEXT("CONTROL: one Mind Lash still brands"), HeldAfterLash, 1);
+	TestFalse(TEXT("set-up: the player lived through all of it"), UCataclysmSkillEffects::IsDead(Player));
 	return true;
 }
 

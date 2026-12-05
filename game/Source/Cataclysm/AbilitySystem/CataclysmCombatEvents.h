@@ -63,6 +63,12 @@ struct CATACLYSM_API FCataclysmHitNotice
 	FName SkillName;
 
 	/**
+	 * What the blow is called when it names no skill, or None: an enemy modifier's "Infernal Brand explosion".
+	 * From the blow's effect; see `FCataclysmHitDelivery::BlowName`. Ruled by the coordinating session on 2026-12-05.
+	 */
+	FName BlowName;
+
+	/**
 	 * That skill's own tags, its whole set. Null when no skill dealt the blow.
 	 * Points at the skill's own container, which outlives the notice.
 	 *

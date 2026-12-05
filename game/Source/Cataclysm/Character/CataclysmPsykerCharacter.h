@@ -236,12 +236,15 @@ public:
 	 *  besides. Judgement: where a player who fights it at arm's length stands. */
 	static constexpr float PsychicPressureRadiusCm = 600.0f;
 
-	/** Judgement, provisional: 5% of a hit each second, what standing at it costs. */
-	static constexpr float PsychicPressurePercentPerSecond = 5.0f;
+	/** Judgement, provisional: 10% of a hit each second, what standing at it costs. 5% until the owner's second
+	 *  fight of 2026-12-05, where a 2% beam landed about 2.2 health on a 2734-health character whose defences let 29%
+	 *  through; see `docs/DECISIONS.md`. */
+	static constexpr float PsychicPressurePercentPerSecond = 10.0f;
 
 	/** The pillars' beams: each Soul Anchor and Psychic Conduit still standing strikes the player anywhere in the room
-	 *  for 2% of a hit each second, so leaving them standing costs health as well as time. Judgement, provisional. */
-	static constexpr float PillarBeamPercentPerSecond = 2.0f;
+	 *  for 5% of a hit each second, so leaving them standing costs health as well as time. Judgement, provisional:
+	 *  2% until the owner's second fight of 2026-12-05, for the reason Psychic Pressure's moved. */
+	static constexpr float PillarBeamPercentPerSecond = 5.0f;
 
 	/** How often its steady damage lands. */
 	static constexpr float SteadyDamageIntervalSeconds = 1.0f;

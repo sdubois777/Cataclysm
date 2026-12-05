@@ -2,6 +2,97 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-05 — The Psyker's steady damage applies none of its on-hit modifiers, and a modifier's explosion is named in the hit log
+
+**Affects:** `game/Source/Cataclysm/AbilitySystem/CataclysmSkillEffects.h` and `.cpp`
+(`FCataclysmHitDelivery::bAppliesNoOnHitModifiers`, `FCataclysmHitDelivery::BlowName`,
+`AppliesNoOnHitModifiersDataName`, `ApplyTypedSpec`, `ApplyDirectDamage`),
+`game/Source/Cataclysm/AbilitySystem/CataclysmVitalAttributeSet.cpp` (where the striker's on-hit modifiers are called),
+`game/Source/Cataclysm/AbilitySystem/CataclysmRuntimeEffect.h`, `game/Source/Cataclysm/AbilitySystem/CataclysmCombatEvents.h`
+and `.cpp` (`NoteBlow`), `game/Source/Cataclysm/Character/CataclysmHitLog.h` and `.cpp` (`WhatText`),
+`game/Source/Cataclysm/Character/CataclysmEnemyModifiers.cpp` (three deliveries named),
+`game/Source/Cataclysm/Character/CataclysmPsykerCharacter.h` and `.cpp` (`PulseSteadyDamage` and two percentages),
+`docs/Cataclysm_GDD_v2.md`, `docs/Proposal_Psyker_Boss_Fight.md`, and the tests named under "What guards it".
+
+### What happened
+
+The owner fought the Psyker on the packaged build of development `f601004b4` on 2026-12-05, died about 30 seconds in,
+and wrote "I got wrecked. Not entirely sure why". From that play's `Cataclysm.log`:
+
+- **Five Infernal Brand explosions killed them.** Infernal Brand was one of the five modifiers the boss drew. Each
+  explosion sent 1911, five times the boss's attack damage of about 382 at that moment, and 560 reached health. They
+  came 2.00, 3.01, 2.01, 2.00 and 3.02 seconds apart, and a sixth took the last 154. The explosions took 2954 of the
+  roughly 3030 the character lost.
+- **The brand's stacks were the steady damage.** The pillar beams and Psychic Pressure were hits, each taking about 2.2
+  health, two or three a second, and every hit that takes health adds a stack. Five stacks came round every 2 to 3
+  seconds. Psychic Bolt and Hurled Ruin, aimed at the player, both missed.
+- **The hit log called each explosion "attack".** A blow with no skill was named by its delivery's kind, and the
+  explosion's delivery names none.
+
+The first fight that day drew the same five modifiers; its boss landed one blow on the player, a damage over time tick
+that reached no health, so the brand was never stacked.
+
+### What was decided
+
+Ruled by the coordinating session on 2026-12-05.
+
+**1. Psychic Pressure and the pillar beams apply none of the Psyker's on-hit modifiers.** Infernal Brand, Withering
+Blows, Touch of Nothing, Mortal Reminder and Haunt: the five the attribute set calls for the creature that struck. The
+reason is [#2874](https://github.com/sdubois777/Cataclysm/issues/2874)'s: there a damage over time tick stacked the brand
+to an explosion that killed, and it was ruled that a tick is not a hit, because the brand's row says "on hit". Steady
+damage that lands every second wherever the player stands is not a blow the player can answer either.
+
+It is a field of its own on `FCataclysmHitDelivery`, `bAppliesNoOnHitModifiers`, set in `PulseSteadyDamage`, stamped on
+the blow, and checked inside the `!Hit.bIsDamageOverTime` block. **Not `bIsDamageOverTime`**: that one also changes the
+energy shield's rules, its refill wait, the damage over time multipliers and what the hit log calls the blow. The blow is
+still a hit, met by the player's defences, announced, and a combat event. The struck character's own answers (Beguiling,
+Funeral Pyre, Soul Tether) are not its striker's modifiers and are unchanged.
+
+**2. Psychic Pressure 5% to 10% of a hit a second, and each pillar beam 2% to 5%. A provisional judgement, resting on one
+character.** The arithmetic, for that character (2734 health; its defences let 560 of 1911 through, 29.3%; the boss's
+attack damage about 382):
+
+| | Sent | Landed at 29.3% |
+|---|---|---|
+| A beam at 2%, as it was | 7.6 | 2.2, as the log shows |
+| Psychic Pressure at 10% | 38.2 | 11.2 |
+| A beam at 5% | 19.1 | 5.6 |
+| Three beams and Psychic Pressure, a second | 95.5 | **about 28** |
+
+About 28 health a second is about 1% of that character's 2734 health a second, with every pillar standing and the
+player inside 6 m. Breaking pillars and stepping out of 6 m lower it. At the old 5% and 2% the same steady damage
+lands about 12 a second on that character, about 0.45% of its health, which with the brand no longer stacked by it is
+why both figures rose. **This rests on one character's 71% reduction**; a character with no reduction takes up to
+about 3.4 times as much, and the figures are to be re-tuned against further play.
+
+**3. The hit log names a modifier's own blow by its source.** "Infernal Brand explosion", "Artillery Barrage shell" and
+"Funeral Pyre explosion" instead of "attack". The name is `FCataclysmHitDelivery::BlowName`; `ApplyDirectDamage` copies
+it onto the blow's effect, `NoteBlow` onto the announcement, and `WhatText` says it after a skill's name and before the
+kinds of blow. A skill's name still comes first. Nothing outside the game parses the line's wording: no script in
+`tools/` reads "HIT:", and the Unreal tests that read "attack" build announcements with no name.
+
+### What is not confirmed
+
+Two things in that log were read as likely and were not confirmed:
+
+- **What absorbed every beam before about 21:25:30.** The lines say nothing reached health; the energy shield is the
+  likely absorber, and the log does not say.
+- **What cut the boss's attack damage by 20%, from 478 to 382, before the explosions.** It read 406 on a blow against a
+  minion at 21:25:27. Nothing in the log names the cause.
+
+### What guards it
+
+- `Cataclysm.Psyker.ItsBeamsAndPressureBrandNothingAndMindLashStillDoes`: two pulses, eight steady blows that each take
+  health, leave no brand stack and set off no explosion; the control, one Mind Lash, still brands.
+- `Cataclysm.HitLog.AnInfernalBrandExplosionIsNamedAndNotCalledAnAttack`: the words, and a real explosion through the
+  damage pipeline says "Infernal Brand explosion"; the control, the five blows that set it off, are each "attack".
+- `Cataclysm.Psyker.PsychicPressureStrikesWithinSixMetresOnceASecond` and
+  `Cataclysm.Psyker.EachPillarStandingBeamsTheNearestPlayerUntilItBreaks` pin the new percentages.
+- `tools/tests/test_psyker_steady_damage_applies_no_on_hit_modifiers.py` checks each link is present in the source, and
+  `tools/tests/test_psyker_matches_the_design.py` pins the percentages to both design documents.
+
+---
+
 ## 2026-12-05 — A win pays for the boss the run faced, and the next run keeps the Cataclysms the last one faced
 
 **Affects:** `game/Source/Cataclysm/Player/CataclysmGameInstance.h` and `.cpp` (`BeginTheRunAfterAWin`,
