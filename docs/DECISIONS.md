@@ -2,6 +2,75 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-05 — The boss bar is one thin strip, and the creature panel stands down for the boss fight's creatures
+
+**Affects:** `game/Source/Cataclysm/Interface/CataclysmBossBar.h` and `.cpp` (the strip's layout and its functions),
+`CataclysmHUD.cpp` (`DrawBossBar`, `DrawCreaturePanel`, `DrawOverheadBars`), `CataclysmCreaturePanel.h` and `.cpp`
+(`SuppressedBy`), `CataclysmCombatOverlay.h` and `.cpp` (a `ShouldShowBarFor` overload), and the tests named under
+"What guards it".
+
+### What was decided
+
+The project owner played the Psyker fight and said: "all of the information at the top about the boss like it's
+health and then the little ads health under it takes up way too much space. Basically blocks a third of the arena from
+view".
+
+What sat under the boss bar was the creature panel, which describes the one creature under the cursor. In this fight
+the cursor is nearly always on the boss, an anchor or a conduit, so the panel was nearly always there. Nothing listed
+the adds.
+
+**This is the coordinating session's judgement** (2026-12-05), on a plan it approved:
+
+- **One thin strip** at the top centre, as wide as before (0.28 of the screen, so the empire line beside it stays
+  clear). One line of text: the boss's name, how many of the fight's creatures still stand ("3 anchors"), and as many
+  of its modifier names as fit whole, at the left; the health figures at the right. Under it, a 10 px bar the strip's
+  full width, with the phase marks on it.
+- **Its bottom edge at most 56 px from the top of the screen**, 5.2% of a screen 1080 tall. The owner plays at
+  2560x1080. The layout is in unscaled pixels, so a 1280x720 screen gets the same pixels, which is a larger share.
+- **While the strip shows, no creature panel for the boss or for anything its fight raised**: the Soul Anchors, the
+  Psychic Conduits and the split bodies. Any other creature is described as before, under the strip.
+- **Each creature the fight raised carries the ordinary overhead bar from the moment it stands**, even unhurt. Every
+  other creature still shows one only once hurt.
+- **The strip's text is drawn at relative scale 0.7**, the size the old bar's health figures and the creature panel's
+  lines already used, so the owner has read text at that size in this HUD. Measured with the real font, a line is
+  18 px and the strip's bottom edge is 49 px. A scale of 0.45 was tried first and measured 12 px a line; it was
+  rejected as smaller than anything the HUD drew. Whether 0.7 reads well enough during a fight is for the owner to
+  judge in play.
+- **The count of the adds still standing stays on the strip**, because the anchors and conduits stand on a ring 12 m
+  out and some can be off screen with their bars.
+
+### What the genre does, and what it does not settle
+
+- **Path of Exile 2**: the boss's bar at the top of the screen with a thin stun bar under it (gamepressure.com, "How
+  bar under enemy's (boss's) health works in PoE 2"). Players call it "too thick and blocks important visual ques"
+  (pathofexile.com forum, thread 3912257).
+- **Last Epoch**: one bar at the top, for the boss or the enemy last pointed at (forum.lastepoch.com, threads 77670 and
+  80557).
+- **Diablo IV**: a red bar at the top of the screen with a thinner stagger bar under it
+  (purediablo.com/diablo4/Stagger_Meter, a May 2023 revision).
+
+Settled by the research: one bar for the boss, at the top centre, thin, with nothing stacked under it per creature.
+Not settled: how the adds show their health. No source read describes it, so the overhead bars for the raised
+creatures, the count on the strip, and the 56 px target are judgements. Pages that could not be read:
+mobalytics.gg's Path of Exile 2 interface guide (403) and vhpg.com's Diablo IV stagger page (404).
+
+### What guards it
+
+In `CataclysmBossStripTests.cpp`, group `Cataclysm.BossStrip.`:
+
+- `TheOldBarAndPanelAreMeasuredWithTheRealFont` reports the old layout's heights from the font the HUD draws with;
+- `ItsBottomEdgeIsWithinTheTargetOnTheOwnersScreen`, with the old bar's height as its control;
+- `TheCreaturePanelIsNotDrawnForTheBossOrWhatItsFightRaised`, with an ordinary creature and no strip as controls;
+- `EveryCreatureThePsykersFightRaisesCarriesABarFromTheMomentItStands`, through a real Psyker's anchors, conduits
+  and split, with an unhurt ordinary creature and a dead add as controls;
+- `ItCountsTheFightsCreaturesStillStandingAndFitsWholeModifierNames`;
+- `EveryPhaseMarkLiesInsideTheStrip`.
+
+`Cataclysm.BossBar.ItSitsAtTheTopMiddleAndTheCreaturePanelStandsUnderIt` now checks the strip's own top margin (10 px)
+rather than the creature panel's (24 px).
+
+---
+
 ## 2026-12-05 — The Psyker after the owner's play: five times the health in every arena, pillars at 30%, larger areas, Psychic Collapse at its body's cap, and damage that lands
 
 **Affects:** `game/Source/Cataclysm/Dungeon/CataclysmDungeonGameMode.h` and `.cpp`
