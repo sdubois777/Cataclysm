@@ -445,6 +445,62 @@ Python, after the merge, at `d8de6289e`: `python -u -m pytest --junit-xml=...` p
 
 ---
 
+## 2026-12-04 — Which skills are running is one function, and a spinning Strike counts as running only when its caller asks
+
+**Affects:**
+- `game/Source/Cataclysm/AbilitySystem/CataclysmSkillTemplate.h` and `.cpp`: `UCataclysmSkillTemplate::IsRunning` and
+  `RunningSkillsOf` are new, and `NoteBlowTaken` calls `IsRunning`.
+- `game/Source/Cataclysm/Tests/CataclysmSkillTemplateTests.cpp`: four tests in `Cataclysm.Skills.`.
+- This file.
+
+### Why
+
+Many skill enchantments in `docs/Skill_Enchantments.md` act "while" or "during" a skill: War's buffs act while the buff
+runs, Demonic's "struck while running" rows act while a skill runs, and WAR-GAX-U-6 acts "during Annihilator". They will
+be one stat condition, "this skill is running", judged against `CurrentConditions` like every other condition. That
+condition is not built yet: naming which skill it waits on waits for the skill-enchantment roll (#2882) to merge.
+
+The game already had one rule for "running", inside `NoteBlowTaken`, which tells running skills that their wearer took
+a blow: an active self buff, an active aura, and a Strike while a swing is held (`IsHoldingASwing`). That rule now lives
+in `IsRunning`, so the condition and `NoteBlowTaken` cannot drift apart.
+
+### The judgement, the coordinating session, 2026-12-04
+
+A Strike that repeats (its parameters give a `Duration` and an `Interval`, as Annihilator's spin does) stays active until
+it finishes, but `NoteBlowTaken` has never told it about blows. The coordinating session ruled, verbatim:
+
+> Annihilator: as you recommend. For the condition, a Strike counts as running while its repeats still run (an active
+> spec with Duration and Interval). NoteBlowTaken keeps its present rule. The two answer different questions: "is this
+> skill running" and "should this skill be told about blows". So keeping them separate is right, and the shared
+> function takes a flag. My judgement; record it in the DECISIONS entry.
+
+This is a judgement, not a ruling of the owner's, and nothing in the genre settles it; it is a question about this
+game's own two callers.
+
+### What the game does now
+
+- `IsRunning(Spec, bARepeatingStrikeCounts)`: true for an active self buff, an active aura, and an active Strike that is
+  holding a swing. An active Strike that repeats counts only when `bARepeatingStrikeCounts` is true. Anything else, and
+  any inactive skill, is false.
+- `RunningSkillsOf(Who, bARepeatingStrikeCounts)` lists the running skills' instances on a character.
+- `NoteBlowTaken` passes false, so it tells exactly the skills it told before. The condition, when it is built, will
+  pass true.
+
+### Tests
+
+In `Cataclysm.Skills.`:
+- `IsRunningCountsABuffAndAnAuraWhileTheyLast`
+- `IsRunningCountsAHeldSwingAndNotASingleSwing`
+- `IsRunningCountsASpinOnlyWhenTheCallerAsks`
+- `ABlowTakenTellsTheSkillsItToldBeforeTheRuleMoved`: with a buff, an aura and a spin running, `RunningSkillsOf` with
+  the flag lists 3 and `NoteBlowTaken` tells 2.
+
+### Registered before the run
+
+None of these tests has been compiled or run when this entry was written.
+
+---
+
 ## 2026-12-04 — Rapid Descent is a share of the walk, -2.5% a point compounded, as the other Explorer speed nodes are
 
 **Affects:**
