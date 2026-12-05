@@ -24,8 +24,8 @@ subsection's heading); this file. Issue #3037, slice S4, P4 of
   one of the Psyker's blocks counts it.
 - **"Pillars break after three blocks, as before, at the same rate as one Psyker"** during Mirror Split. Each body is a
   Psyker (`ACataclysmPsykerBodyCharacter`) and throws through the Psyker's own `UseEnemyAbility`, which listens for
-  the block to stop, so a body's block counts as the Psyker's does. No automation test throws a body's block at a
-  pillar; this is read from the code.
+  the block to stop, so a body's block counts as the Psyker's does; a body's three blocks breaking a pillar is an
+  automation test of its own.
 
 ### The coordinating session's judgements, approved 2026-12-04
 
@@ -59,7 +59,8 @@ now serves the wall alone. Their shape, place and material are unchanged.
 
 ### What guards it
 
-Automation tests in `CataclysmBreakablePillarTests.cpp`, `CataclysmDungeonFloorTests.cpp` (the room's shape, now two
+Automation tests in `CataclysmBreakablePillarTests.cpp` (five: two of the pillar alone, the Psyker's blocks, a Mirror Split
+body's blocks, and a shot that is not the Psyker's), `CataclysmDungeonFloorTests.cpp` (the room's shape, now two
 sections and four pillar actors) and `CataclysmDungeonNavigationTests.cpp` (a broken pillar's cell is back on the
 navigation mesh); `tools/tests/test_breakable_pillars_match_the_proposal.py` pins the two figures to the proposal's
 sentences and checks the round mesh exists once.

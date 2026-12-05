@@ -7,6 +7,7 @@
 #include "AbilitySystem/CataclysmProjectile.h"
 #include "AbilitySystem/CataclysmTeams.h"
 #include "Character/CataclysmEnemyCharacter.h"
+#include "Character/CataclysmPsykerBodyCharacter.h"
 #include "Character/CataclysmPsykerCharacter.h"
 #include "Dungeon/CataclysmBreakablePillar.h"
 #include "Dungeon/CataclysmDungeonFloor.h"
@@ -328,6 +329,59 @@ bool FCataclysmPillarIgnoresOtherShotsTest::RunTest(const FString&)
 	TestEqual(TEXT("set-up: all four shots stopped on the pillar and named it"), StoppedOnIt, 4);
 	TestTrue(TEXT("**the pillar still stands**"), IsValid(Pillar) && !Pillar->IsBroken());
 	TestEqual(TEXT("**and has counted none of them**"), IsValid(Pillar) ? Pillar->BlocksTaken() : -1, 0);
+
+	World->DestroyWorld(false);
+	return true;
+}
+
+// --------------------------------------------------------------------------
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(
+	FCataclysmPillarCountsASplitBodysBlocksTest,
+	"Cataclysm.BreakablePillar.AMirrorSplitBodysBlockCountsAsThePsykersDoes",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmPillarCountsASplitBodysBlocksTest::RunTest(const FString&)
+{
+	using namespace CataclysmBreakablePillarTest;
+
+	// "PILLARS BREAK AFTER THREE BLOCKS, AS BEFORE, AT THE SAME RATE AS ONE PSYKER" during Mirror Split. A body
+	// (`ACataclysmPsykerBodyCharacter`) throws Hurled Ruin through the Psyker's own `UseEnemyAbility`, which listens for
+	// the block to stop, so a body's block counts as the Psyker's does. A body throwing east from the room's centre, as
+	// the Psyker does in the test above: each block stops on the east pillar and is counted, and the third breaks it.
+	UWorld* World = MakeWorldThatHasBegunPlay();
+	ACataclysmDungeonFloor* Floor = BuildBossRoom(World);
+	ACataclysmBreakablePillar* Pillar = Floor ? EastPillar(*Floor) : nullptr;
+	ACataclysmPsykerBodyCharacter* Body =
+		Pillar ? SpawnOn<ACataclysmPsykerBodyCharacter>(World, ECataclysmTeam::Monsters, ThrowFrom) : nullptr;
+	if (!TestNotNull(TEXT("set-up: a boss room, its east pillar and a Mirror Split body in its centre"), Body))
+	{
+		if (World)
+		{
+			World->DestroyWorld(false);
+		}
+		return false;
+	}
+
+	for (int32 Throw = 1; Throw <= ACataclysmBreakablePillar::BlocksToBreak; ++Throw)
+	{
+		Body->UseEnemyAbility(ACataclysmPsykerCharacter::HurledRuinAbility, nullptr, ThrowAt);
+		ACataclysmProjectile* Block = Body->LastRuinHurled.Get();
+		if (!TestNotNull(FString::Printf(TEXT("set-up: the body threw block %d"), Throw), Block))
+		{
+			World->DestroyWorld(false);
+			return false;
+		}
+		const FStopped Heard = FlyUntilItStops(Block);
+		TestTrue(FString::Printf(TEXT("**the body's block %d stopped on the pillar**"), Throw), Heard.bBlocked);
+		if (Throw < ACataclysmBreakablePillar::BlocksToBreak)
+		{
+			TestEqual(FString::Printf(TEXT("**after the body's block %d the pillar has counted %d**"), Throw, Throw),
+					  Pillar->BlocksTaken(), Throw);
+		}
+	}
+	TestFalse(TEXT("**the body's third block broke it**"), IsValid(Pillar));
+	TestEqual(TEXT("three pillars stand"), Floor->StandingPillars().Num(), 3);
 
 	World->DestroyWorld(false);
 	return true;
