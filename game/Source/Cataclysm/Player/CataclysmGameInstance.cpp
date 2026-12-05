@@ -157,12 +157,18 @@ UCataclysmEmpireRun* UCataclysmGameInstance::BeginTheRunAfterAWin(ACataclysmPlay
 	}
 	const int32 OrderSeed = Winner.GetCataclysmOrderSeed();
 
-	// 3. THE FIRST-KILL PASSIVE POINTS, FOR THE BOSS OF THE TIER-TH CATACLYSM IN THE CHARACTER'S DRAW. The coordinating
-	// session's ruling R4 of 2026-11-02: a win at tier T pays the first-kill 10 for `OrderFor(seed)[T-1]`. Eight wins at
-	// tiers 1 to 8 pay 80, the design's budget: "Levelling to 100 gives 150 ... and the boss kills give the other 80"
+	// 3. THE FIRST-KILL PASSIVE POINTS, FOR THE BOSS OF THE CATACLYSM THAT SENT THE WON RUN'S BOSS DUNGEON: the last of
+	// the run's own list, which `UCataclysmEmpireRun::OpenCataclysmDungeonIfEarned` stamps on that dungeon. Since
+	// 2026-12-05. Until then this drew `OrderFor(seed)[T-1]` again here, the coordinating session's ruling R4 of
+	// 2026-11-02; `OrderFor` reads the built list each time (`UCataclysmRoster::Built`), so a run begun before that list
+	// changed was paid for a boss it never fought -- the owner fought Demonic and the log said "Run won on day 557 at
+	// tier 1 against War". The two agree whenever the run's list is as drawn, so R4's count holds: eight wins at tiers 1
+	// to 8 pay 80, the design's budget: "Levelling to 100 gives 150 ... and the boss kills give the other 80"
 	// (`docs/Cataclysm_GDD_v2.md`, section XII). A boss defeated before pays nothing.
-	const TArray<ECataclysmType> Order = UCataclysmRoster::OrderFor(OrderSeed);
-	const ECataclysmType Against = Order.IsValidIndex(TierWon - 1) ? Order[TierWon - 1] : ECataclysmType::None;
+	//
+	// A RUN THAT LISTS NO CATACLYSM, which only a malformed record can be, credits none and pays nothing: its boss dungeon
+	// was sent by none. Both are the coordinating session's judgements of 2026-12-05; `docs/DECISIONS.md` records them.
+	const ECataclysmType Against = Won->ActiveCataclysms.IsEmpty() ? ECataclysmType::None : Won->ActiveCataclysms.Last();
 	const bool bFirstDefeat = Winner.RecordCataclysmBossDefeat(UCataclysmRoster::NameFor(Against));
 	const int32 PassivePoints = bFirstDefeat ? UCataclysmPassivePoints::PerFirstBossKill : 0;
 

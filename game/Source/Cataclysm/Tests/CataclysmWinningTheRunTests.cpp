@@ -384,6 +384,37 @@ namespace CataclysmWinningTheRunTest
 			Abilities->SetNumericAttributeBase(UCataclysmVitalAttributeSet::GetHealthAttribute(), 1.0f);
 		}
 	}
+
+	/** The built list after War came back on 2026-12-03: Demonic, Death and War. */
+	const TArray<ECataclysmType>& BuiltWithWar()
+	{
+		static const TArray<ECataclysmType> Built = {ECataclysmType::Demonic, ECataclysmType::Death, ECataclysmType::War};
+		return Built;
+	}
+
+	/**
+	 * THE OWNER'S CASE OF 2026-12-05: a character seed whose draw puts War first once War is built (`BuiltWithWar`),
+	 * and Demonic or Death first while it is not (`CataclysmTestRun::BuiltOn20261126`). A run begun before War came back
+	 * faced the one; today's draw names the other. The first such seed from 1, found at run time so no Cataclysm's name
+	 * is written here; 0 when none below 1000 is.
+	 */
+	int32 ASeedWhoseDrawPutWarInFront()
+	{
+		for (int32 Seed = 1; Seed < 1000; ++Seed)
+		{
+			ECataclysmType Then = ECataclysmType::None;
+			{
+				const FCataclysmBuiltCataclysmsForTests WithoutWar(CataclysmTestRun::BuiltOn20261126());
+				Then = UCataclysmRoster::OrderFor(Seed)[0];
+			}
+			const FCataclysmBuiltCataclysmsForTests WithWar(BuiltWithWar());
+			if (UCataclysmRoster::OrderFor(Seed)[0] == ECataclysmType::War && Then != ECataclysmType::War)
+			{
+				return Seed;
+			}
+		}
+		return 0;
+	}
 }
 
 // ---------------------------------------------------------------------------
@@ -1259,6 +1290,213 @@ bool FCataclysmWinningTheRunCommittedFileTest::RunTest(const FString& Parameters
 	TestEqual(TEXT("against War"), static_cast<int32>(Read->LastRunWonCataclysm),
 			  static_cast<int32>(ECataclysmType::War));
 	TestEqual(TEXT("for 10 passive points"), Read->LastRunWonPassivePoints, 10);
+	return true;
+}
+
+// ---------------------------------------------------------------------------
+// Which boss a win pays for: the one the run faced, not today's draw. 2026-12-05.
+// ---------------------------------------------------------------------------
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmWinningTheRunCreditsTheRunsOwnTest,
+	"Cataclysm.WinningTheRun.AWinCreditsTheBossOfTheCataclysmsTheRunFacedNotTodaysDraw",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * THE OWNER'S CASE. A tier 1 run is begun while War is not built, so it faces Demonic or Death; War is then built again,
+ * and the run is won. Today's draw at tier 1 names War. The win pays for the Cataclysm the run faced, and the next
+ * run's line names it. Until 2026-12-05 the win drew `OrderFor(seed)[0]` again and paid for War: the owner fought a
+ * Demonic boss and the log said "Run won on day 557 at tier 1 against War". Prints "WIN CREDIT".
+ */
+bool FCataclysmWinningTheRunCreditsTheRunsOwnTest::RunTest(const FString& Parameters)
+{
+	using namespace CataclysmWinningTheRunTest;
+
+	const int32 OrderSeed = ASeedWhoseDrawPutWarInFront();
+	if (!TestTrue(TEXT("set-up: a seed whose draw put War in front when War came back"), OrderSeed != 0))
+	{
+		return false;
+	}
+
+	FWinScene Scene = MakeWinScene();
+	if (!TestTrue(TEXT("set-up: the world was built"), Scene.IsUsable()))
+	{
+		if (Scene.World)
+		{
+			Scene.World->DestroyWorld(false);
+		}
+		return false;
+	}
+	ON_SCOPE_EXIT { Scene.World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+	ON_SCOPE_EXIT { Scene.ForgetTheSlots(); };
+	Scene.State->SetCataclysmOrderSeed(OrderSeed);
+
+	// BEGUN WHILE WAR WAS NOT BUILT.
+	int32 BossId = INDEX_NONE;
+	{
+		const FCataclysmBuiltCataclysmsForTests WithoutWar(CataclysmTestRun::BuiltOn20261126());
+		BossId = BeginAtTierWithTheBoss(Scene, /* Tier */ 1, /* RunSeed */ 11);
+	}
+	if (!TestTrue(TEXT("set-up: a tier 1 run was begun with its boss on the board"), BossId != INDEX_NONE))
+	{
+		return false;
+	}
+	const TArray<ECataclysmType> Faced = Scene.Instance->EmpireRun->ActiveCataclysms;
+
+	// WON ONCE WAR IS BUILT AGAIN.
+	const FCataclysmBuiltCataclysmsForTests WithWar(BuiltWithWar());
+	const ECataclysmType Today = DrawnAtTier(OrderSeed, 1);
+	const int32 BossesBefore = Scene.State->GetDefeatedCataclysmBosses().Num();
+	const bool bCleared = WalkInAndClear(Scene, BossId);
+	const UCataclysmEmpireRun* Next = Scene.Instance->EmpireRun;
+	const TArray<FName>& Defeated = Scene.State->GetDefeatedCataclysmBosses();
+	const ECataclysmType Credited = Next ? Next->LastRunWonCataclysm : ECataclysmType::None;
+
+	AddInfo(FString::Printf(
+		TEXT("WIN CREDIT: seed %d; the run faced %s; today's draw at tier 1 names %s; cleared %s; credited %s for %d "
+			 "points; bosses defeated %d, before %d"),
+		OrderSeed, *NamesOf(Faced), *UCataclysmRoster::NameFor(Today).ToString(), bCleared ? TEXT("yes") : TEXT("NO"),
+		*UCataclysmRoster::NameFor(Credited).ToString(), Next ? Next->LastRunWonPassivePoints : -1, Defeated.Num(),
+		BossesBefore));
+
+	if (!TestEqual(TEXT("set-up: the run faced one Cataclysm"), Faced.Num(), 1)
+		|| !TestNotEqual(TEXT("set-up: and today's draw names another"), static_cast<int32>(Faced[0]),
+						 static_cast<int32>(Today)))
+	{
+		return false;
+	}
+	TestTrue(TEXT("the boss dungeon was cleared"), bCleared);
+	TestTrue(TEXT("the boss the run faced is recorded as defeated"),
+			 Defeated.Contains(UCataclysmRoster::NameFor(Faced[0])));
+	TestFalse(TEXT("and today's draw's is not"), Defeated.Contains(UCataclysmRoster::NameFor(Today)));
+	if (!TestNotNull(TEXT("the next run began"), Next))
+	{
+		return false;
+	}
+	TestEqual(TEXT("its line names the Cataclysm the run faced"), static_cast<int32>(Credited),
+			  static_cast<int32>(Faced[0]));
+	TestEqual(TEXT("and pays 10"), Next->LastRunWonPassivePoints, 10);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmWinningTheRunCreditsAnUnchangedDrawTest,
+	"Cataclysm.WinningTheRun.AWinWhoseDrawIsUnchangedCreditsTheSameCataclysmTodaysDrawNames",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * CONTROL for the test above: the same seed, with War built from before the run begins to after it is won, so the run's
+ * list and today's draw agree. The win pays for War, the one both name. Prints "WIN CREDIT UNCHANGED".
+ */
+bool FCataclysmWinningTheRunCreditsAnUnchangedDrawTest::RunTest(const FString& Parameters)
+{
+	using namespace CataclysmWinningTheRunTest;
+
+	const int32 OrderSeed = ASeedWhoseDrawPutWarInFront();
+	if (!TestTrue(TEXT("set-up: a seed whose draw put War in front when War came back"), OrderSeed != 0))
+	{
+		return false;
+	}
+	const FCataclysmBuiltCataclysmsForTests WithWar(BuiltWithWar());
+
+	FWinScene Scene = MakeWinScene();
+	if (!TestTrue(TEXT("set-up: the world was built"), Scene.IsUsable()))
+	{
+		if (Scene.World)
+		{
+			Scene.World->DestroyWorld(false);
+		}
+		return false;
+	}
+	ON_SCOPE_EXIT { Scene.World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+	ON_SCOPE_EXIT { Scene.ForgetTheSlots(); };
+	Scene.State->SetCataclysmOrderSeed(OrderSeed);
+
+	const int32 BossId = BeginAtTierWithTheBoss(Scene, /* Tier */ 1, /* RunSeed */ 11);
+	if (!TestTrue(TEXT("set-up: a tier 1 run was begun with its boss on the board"), BossId != INDEX_NONE))
+	{
+		return false;
+	}
+	const TArray<ECataclysmType> Faced = Scene.Instance->EmpireRun->ActiveCataclysms;
+	const ECataclysmType Today = DrawnAtTier(OrderSeed, 1);
+	const bool bCleared = WalkInAndClear(Scene, BossId);
+	const UCataclysmEmpireRun* Next = Scene.Instance->EmpireRun;
+	const ECataclysmType Credited = Next ? Next->LastRunWonCataclysm : ECataclysmType::None;
+
+	AddInfo(FString::Printf(TEXT("WIN CREDIT UNCHANGED: seed %d; the run faced %s; today's draw names %s; credited %s"),
+							OrderSeed, *NamesOf(Faced), *UCataclysmRoster::NameFor(Today).ToString(),
+							*UCataclysmRoster::NameFor(Credited).ToString()));
+
+	TestEqual(TEXT("CONTROL: the run faced the Cataclysm today's draw names"), NamesOf(Faced),
+			  UCataclysmRoster::NameFor(Today).ToString());
+	TestEqual(TEXT("which is War"), static_cast<int32>(Today), static_cast<int32>(ECataclysmType::War));
+	TestTrue(TEXT("the boss dungeon was cleared"), bCleared);
+	TestTrue(TEXT("War's boss is recorded as defeated"),
+			 Scene.State->GetDefeatedCataclysmBosses().Contains(UCataclysmRoster::NameFor(ECataclysmType::War)));
+	if (!TestNotNull(TEXT("the next run began"), Next))
+	{
+		return false;
+	}
+	TestEqual(TEXT("its line names War"), static_cast<int32>(Credited), static_cast<int32>(ECataclysmType::War));
+	TestEqual(TEXT("and pays 10"), Next->LastRunWonPassivePoints, 10);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmWinningTheRunCreditsNoneTest,
+	"Cataclysm.WinningTheRun.AWonRunWithNoCataclysmsListedCreditsNoBossAndPaysNothing",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * A won run whose list of Cataclysms is empty -- which only a malformed record can hold -- credits no boss and pays
+ * nothing, and its line names none: its boss dungeon was sent by none. The next run still begins, a tier higher. The
+ * coordinating session's judgement of 2026-12-05. Prints "WIN CREDIT NONE".
+ */
+bool FCataclysmWinningTheRunCreditsNoneTest::RunTest(const FString& Parameters)
+{
+	const CataclysmTestRun::FBuiltAsWritten BuiltAsWrittenWholeTest; // Issue #2928: a win reads the character's draw.
+	using namespace CataclysmWinningTheRunTest;
+
+	FWinScene Scene = MakeWinScene();
+	if (!TestTrue(TEXT("set-up: the world was built"), Scene.IsUsable()))
+	{
+		if (Scene.World)
+		{
+			Scene.World->DestroyWorld(false);
+		}
+		return false;
+	}
+	ON_SCOPE_EXIT { Scene.World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+	ON_SCOPE_EXIT { Scene.ForgetTheSlots(); };
+
+	const int32 BossId = BeginAtTierWithTheBoss(Scene, /* Tier */ 1, /* RunSeed */ 11);
+	if (!TestTrue(TEXT("set-up: a tier 1 run was begun with its boss on the board"), BossId != INDEX_NONE))
+	{
+		return false;
+	}
+	Scene.Instance->EmpireRun->ActiveCataclysms.Empty();
+	const int32 BossesBefore = Scene.State->GetDefeatedCataclysmBosses().Num();
+	const int32 PointsBefore = Scene.State->PassivePointsAvailable();
+
+	const bool bCleared = WalkInAndClear(Scene, BossId);
+	const UCataclysmEmpireRun* Next = Scene.Instance->EmpireRun;
+
+	AddInfo(FString::Printf(TEXT("WIN CREDIT NONE: cleared %s; credited %s for %d points; bosses %d, before %d; points "
+								 "%d, before %d; the next run at tier %d"),
+							bCleared ? TEXT("yes") : TEXT("NO"),
+							Next ? *UCataclysmRoster::NameFor(Next->LastRunWonCataclysm).ToString() : TEXT("-"),
+							Next ? Next->LastRunWonPassivePoints : -1, Scene.State->GetDefeatedCataclysmBosses().Num(),
+							BossesBefore, Scene.State->PassivePointsAvailable(), PointsBefore,
+							Next ? Next->DifficultyTier : -1));
+
+	TestTrue(TEXT("the boss dungeon was cleared"), bCleared);
+	TestEqual(TEXT("no boss is recorded as defeated"), Scene.State->GetDefeatedCataclysmBosses().Num(), BossesBefore);
+	TestEqual(TEXT("no passive points are paid"), Scene.State->PassivePointsAvailable(), PointsBefore);
+	if (!TestNotNull(TEXT("the next run began"), Next))
+	{
+		return false;
+	}
+	TestEqual(TEXT("its line names no Cataclysm"), static_cast<int32>(Next->LastRunWonCataclysm),
+			  static_cast<int32>(ECataclysmType::None));
+	TestEqual(TEXT("and pays nothing"), Next->LastRunWonPassivePoints, 0);
+	TestEqual(TEXT("it is a tier higher"), Next->DifficultyTier, 2);
 	return true;
 }
 

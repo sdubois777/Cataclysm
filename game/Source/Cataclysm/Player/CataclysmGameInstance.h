@@ -274,9 +274,12 @@ public:
 	 *   2. THE CHARACTER'S DRAW. A character that never drew a Cataclysm order seed -- the fresh start's nameless one,
 	 *      one a test stands up -- is given the seed its identifier gives (`UCataclysmCharacterSave::
 	 *      CataclysmOrderSeedFor` of `Writer`'s character), which is the seed its record is written with anyway.
-	 *   3. THE FIRST-KILL PASSIVE POINTS (R4): a win at tier T pays for the boss of the T-th Cataclysm in that draw,
-	 *      `UCataclysmRoster::OrderFor(seed)[T-1]`, through `ACataclysmPlayerState::RecordCataclysmBossDefeat`, which
-	 *      pays 10 the first time and nothing for a boss defeated before. Eight wins at tiers 1 to 8 pay 80.
+	 *   3. THE FIRST-KILL PASSIVE POINTS (R4): a win pays for the boss of the Cataclysm that sent the won run's boss
+	 *      dungeon, the last of the run's own list (`UCataclysmEmpireRun::ActiveCataclysms`) -- at tier T the T-th of
+	 *      the character's draw, as the run drew it -- through `ACataclysmPlayerState::RecordCataclysmBossDefeat`, which
+	 *      pays 10 the first time and nothing for a boss defeated before. Eight wins at tiers 1 to 8 pay 80. NOT
+	 *      `UCataclysmRoster::OrderFor(seed)[T-1]` drawn again, as until 2026-12-05: that reads today's built list, and
+	 *      paid a run begun before the list changed for a boss it never fought. A run that lists none credits none.
 	 *   4. THE TIER, ONE HIGHER, held at 8 (`RaiseDifficultyTierForAWin`). BEFORE ANY RECORD IS WRITTEN: the
 	 *      coordinating session's comment of 2026-11-01 on #1324.
 	 *   5. THIS RUN'S KILLS START AGAIN at nought, since the run they counted is over (a judgement of the session that
