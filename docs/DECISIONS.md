@@ -112,7 +112,8 @@ steady damage is meant to land:
   ground it had Mind Lash at 3 m and two attacks with long warnings, and the owner played at range. Its 3-second
   attack interval spaced even those, and the fight was short.
 - **The bolt is 30% every 3 seconds** rather than the planned 15% every 1.5: the attack interval spaces every attack
-  it starts, the bolt included, so a 1.5-second bolt is not possible without changing that interval.
+  it starts, the bolt included, so a 1.5-second bolt is not possible without changing that interval. **It is the
+  provisional figure**: the coordinating session accepted 30% every 3 seconds as that on 2026-12-05.
 - **The percentages are set from the design's own figure, as the ruling asked, and are provisional.** The Psyker uses
   the Gatekeeper's archetype row, whose design is that two average hits kill the reference geared character, so its
   100% is about half a geared player's health. On that assumption a player who avoids every telegraph takes about 1.5%
