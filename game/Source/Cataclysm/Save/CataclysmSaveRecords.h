@@ -2655,6 +2655,28 @@ public:
 	int32 LastRunWonPassivePoints = 0;
 
 	/**
+	 * The run before this one, when it was lost: the day, the tier, the arena died in and how many arenas there were.
+	 * `UCataclysmEmpireRun::LastRunLostDay` and the three beside it; issue #3034, the coordinating session's ruling R1
+	 * of 2026-12-04. A lost run is replaced by the next one at once, in the same slot, as a won one is, and the next one
+	 * shows the lost-run line on its map.
+	 *
+	 * NO SCHEMA VERSION RAISED, by the same ruling. Since issue #2928 a save of an older version is refused, so raising
+	 * it would lose the owner's run. A file written before these existed has none of the four, and each keeps its default,
+	 * 0, which is "the run before was not lost": true of every such run, since no run could be lost before.
+	 */
+	UPROPERTY(SaveGame, BlueprintReadWrite, Category = "Cataclysm|Save")
+	int32 LastRunLostDay = 0;
+
+	UPROPERTY(SaveGame, BlueprintReadWrite, Category = "Cataclysm|Save")
+	int32 LastRunLostTier = 0;
+
+	UPROPERTY(SaveGame, BlueprintReadWrite, Category = "Cataclysm|Save")
+	int32 LastRunLostArena = 0;
+
+	UPROPERTY(SaveGame, BlueprintReadWrite, Category = "Cataclysm|Save")
+	int32 LastRunLostArenas = 0;
+
+	/**
 	 * What the last defeat in this run awarded in empire upgrade points: `UCataclysmEmpireRun::LastEmpirePointsAwarded`,
 	 * which the empire map shows as "(+x from the last dungeon defeated)". Issue #2733 slice 3, ruled by the coordinating
 	 * session on 2026-11-17 (Q3). A SCHEMA VERSION, 6: the upgrade step to version 6 (removed 2026-11-27) wrote 0, no award, into a run written at 5.

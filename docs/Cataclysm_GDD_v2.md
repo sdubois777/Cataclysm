@@ -478,10 +478,11 @@ defeating the boss dungeon adds a Cataclysm to the next run.
 **Ruled 2026-12-02 and 2026-12-04, not yet built (#3037): the boss dungeon becomes one
 boss arena per active Cataclysm, and a death in any of its arenas, or of the Last
 Stand's, ends the run as failed.** Defeating the boss of its last arena is defeating
-the boss dungeon. See "The Cataclysm dungeon as boss arenas". The game does not yet
-end a run on a death in the Cataclysm dungeon (issue
-[#3034](https://github.com/sdubois777/Cataclysm/issues/3034)); it is built with the
-arenas.
+the boss dungeon. See "The Cataclysm dungeon as boss arenas". A death in any arena of
+the Cataclysm dungeon ends the run in the game since 2026-12-04 (issue
+[#3034](https://github.com/sdubois777/Cataclysm/issues/3034)): the next run begins at
+once at the same tier, against the same Cataclysms, and its map says the last run was
+lost. The Last Stand is not built yet (issue #43).
 
   
 
@@ -7612,8 +7613,8 @@ contributions are limited by tier: 10, 20, 25, 28, 44, 60 and 75 at tiers 2 to 8
 
 **A death in any arena of the Cataclysm dungeon, or of the Last Stand, ends the run as failed**, as "Ending a Run"
 says of the Cataclysm boss dungeon today. The project owner ruled on 2026-12-02 that this is built with the arenas,
-choosing "With the boss room (Rec.)" (issue [#3034](https://github.com/sdubois777/Cataclysm/issues/3034): the game
-does not yet end a run on that death).
+choosing "With the boss room (Rec.)". Built on 2026-12-04 for the Cataclysm dungeon (issue
+[#3034](https://github.com/sdubois777/Cataclysm/issues/3034)); the Last Stand is not built yet (issue #43).
 
 ### **How hard the arenas are**
 
