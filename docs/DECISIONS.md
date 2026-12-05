@@ -1471,6 +1471,77 @@ None of these tests has been compiled or run when this entry was written.
 
 ---
 
+## 2026-12-04 — A skill's blow can drag its target toward the point the skill was aimed at, and that pull replaces the skill's own knockback, pull, drag and launch
+
+**Affects:** `game/Source/Cataclysm/AbilitySystem/CataclysmSkillTemplate.h` and `.cpp` (`PullTowardAimMetresStat`,
+`PullTowardAimCm`, `LayTheLandedBlowsHolds`, and `ApplyForcedMovementTo`'s new `bDisplacementsReplaced` argument);
+`game/Source/Cataclysm/Character/CataclysmPlayerClassStats.cpp` (`StatsWithNoAttribute`);
+`game/Source/Cataclysm/Tests/CataclysmStatExemptionTests.cpp` (a probe); `game/Source/Cataclysm/Tests/
+CataclysmPullTowardAPointTests.cpp` (seven new tests); this file. No data row, no workbook change and no generated
+file: the stat is the mechanism, and the enchantment rows that use it are built later.
+
+### Why
+
+`docs/Skill_Enchantments.md` proposes 1,096 skill-specific enchantments. The coordinating session assigned the
+mechanisms several of them share to one builder each, and "pull toward a point (callers for `ApplyPullFrom`)" to Death.
+It serves the most rows of Death's mechanisms: 14 Death rows, 1 War row and 2 Demonic rows drag enemies toward a point
+that is not the caster. Those points are the aim, the centre of the blow, the enemy struck, a minion, and where the
+caster leapt from. This entry builds the first: the aim.
+
+Before this, the one function that pulls toward a point, `UCataclysmSkillEffects::ApplyPullFrom`, was called only for a
+gadget's copy of a skill (toward the gadget, ruled 2026-10-14) and for a skill trap. No stat could make a skill pull
+toward its aim.
+
+### What it does
+
+**The stat.** `pull_toward_aim_metres`, flat, asked with the skill's own tags on every landed blow, in the pattern of
+`projectile_bounces`. A row scoped to one skill's three tags (weapon, damage type, slot) reaches that skill alone. Nought
+or less is no pull. It has no gameplay attribute and is on `UCataclysmPlayerClassStats::StatsWithNoAttribute()`, with a
+probe in `Cataclysm.StatExemption.EveryStatWithNoAttributeIsActuallyRead`.
+
+**The step.** `UCataclysmSkillTemplate::LayTheLandedBlowsHolds`, which every template that hits reaches (a curse's
+zero-damage blow included, because a blow of 0% is never evaded), first asks the stat. Above nought, it drags the target
+that far toward `AimPoint()` through `ApplyPullFrom`. So crowd control resistance, the health ceiling a character may carry, displacement
+immunity and the target's displacement share all apply, as they do to every pull, and a pull longer than the gap stops
+at the aim.
+
+**The aim.** `AimPoint()`: a free start's aim, else the clicked enemy, else the cursor, else the caster's own place. So
+a use with no cursor (an enemy's, or a test's) pulls toward the caster. The aim is not clamped to the skill's range;
+a row that states a limit ("up to 12 meters away") needs one, later.
+
+**Names for the other four points**, ruled by the coordinating session: `pull_toward_blow_centre_metres`,
+`pull_toward_struck_enemy_metres`, `pull_toward_minion_metres` and `pull_toward_leap_start_metres`. Metres, as every
+distance stat on the no-attribute list names metres.
+
+### The ruling: the row's pull replaces the skill's own displacements
+
+On a blow where the row's pull applies, the skill's own Knockback, Pull, Drag and Launch are all skipped. Its holds
+(Knockdown, Pin) and its stun still apply, after the pull.
+
+- **Pull and Drag are decided by the rows' sentences**, verbatim: "The Gathering gathers the heap at the aimed point up
+  to 12 meters away instead of at your feet" (DEM-WHP-U-2), and "Your Soul Herd drags every enemy within 6 meters of
+  where you land 3 meters toward where you leapt from, not toward you" (DTH-WHP-M-4).
+- **The holds are kept** because the rows that drag and hold say both: "drags every enemy within 4 meters into it and
+  holds them for 1.5 seconds" (DTH-STF-S-3).
+- **Knockback and Launch were not decided by any sentence.** No pull row is on a skill that knocks back or launches.
+  The coordinating session ruled, as its judgement on 2026-12-04, that the row's pull replaces them too. The row
+  states where the enemy ends up, and a knockback first would spend the target's displacement share and leave the pull
+  shorter.
+
+### What waits
+
+Four of the Death rows need the skill's identity on something that outlives the cast, which the three tags reach only
+on the skill's own blow: Open Grave's pit (DTH-GAX-M-2), Barrow Guards (DTH-GS-U-6), Death Grip changing other skills'
+blows (DTH-WHP-P-3), and Demonic's Buried Fire (DEM-GS-S-1). They wait for the mechanisms that give those things the
+skill's tags, and no copy is built here. No genre research was needed: this adds a stat to an existing displacement and
+adopts no new formula.
+
+### Evidence
+
+To be filled in from the runs.
+
+---
+
 ## 2026-12-04 — Rapid Descent is a share of the walk, -2.5% a point compounded, as the other Explorer speed nodes are
 
 **Affects:**

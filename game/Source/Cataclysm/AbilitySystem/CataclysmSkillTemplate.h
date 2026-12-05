@@ -237,6 +237,24 @@ public:
 	static const TCHAR* ProjectileSpeedStat;
 
 	/**
+	 * `pull_toward_aim_metres`: metres every landed blow of this skill drags its target toward the point the use was
+	 * aimed at (`AimPoint`). The first of Death's shared enchantment mechanisms, "pull toward a point", for rows such
+	 * as DTH-GAX-P-4 "Death Rattle drags every enemy it rattles 2 meters toward the point you cast it on". Asked with
+	 * the skill's tags, so a row scoped to one skill's three tags reaches that skill alone. Flat, nought or less is no
+	 * pull. No gameplay attribute; in `UCataclysmPlayerClassStats::StatsWithNoAttribute()`.
+	 *
+	 * THE OTHER POINTS FOLLOW THIS NAME: `pull_toward_blow_centre_metres`, `pull_toward_struck_enemy_metres`,
+	 * `pull_toward_minion_metres` and `pull_toward_leap_start_metres`. Ruled by the coordinating session 2026-12-04.
+	 */
+	static const TCHAR* PullTowardAimMetresStat;
+
+	/**
+	 * The centimetres `pull_toward_aim_metres` gives this skill, asked with its tags: nought with no row, or with no
+	 * character holding the skill. What `LayTheLandedBlowsHolds` reads, and what the stat's exemption probe observes.
+	 */
+	float PullTowardAimCm() const;
+
+	/**
 	 * The range this skill states, after the caster's increases to
 	 * `skill_range` asked with this skill's tags, floored at nought. EVERY READ
 	 * OF THE STATED RANGE GOES THROUGH THIS, so a ranged skill aims, searches,
@@ -1464,6 +1482,11 @@ protected:
 	 * `HitTargets` on 2026-11-17 (issue #2580) so a fired projectile's contact reaches the same code. The caller has
 	 * already refused an evaded blow.
 	 *
+	 * A ROW'S PULL TOWARD THE AIM COMES FIRST, AND REPLACES THE SKILL'S OWN DISPLACEMENTS. When `PullTowardAimCm` is
+	 * above nought the target is dragged toward `AimPoint`, and the skill's own Knockback, Pull, Drag and Launch are
+	 * skipped on that blow; its holds (Knockdown, Pin) and its stun still apply, after the pull. Ruled by the
+	 * coordinating session 2026-12-04; `docs/DECISIONS.md` has the sentences.
+	 *
 	 * @return whether the blow pinned the target
 	 */
 	bool LayTheLandedBlowsHolds(AActor* Self, AActor* Target, float Dealt) const;
@@ -1516,11 +1539,15 @@ protected:
 	 *
 	 * @param DamageDealt  what this blow actually did, after mitigation, which
 	 *                     only an undesigned knockdown would weigh
+	 * @param bDisplacementsReplaced  true when a row's pull toward a point has
+	 *                     already moved the target on this blow
+	 *                     (`LayTheLandedBlowsHolds`): Pull, Drag and Launch
+	 *                     are skipped, and Knockdown and Pin still apply
 	 * @return whether the target was pinned, which is what `OnDeath=Release`
 	 *         needs to know to bind a line together afterwards
 	 */
 	bool ApplyForcedMovementTo(AActor* Self, AActor* Target,
-							   float DamageDealt) const;
+							   float DamageDealt, bool bDisplacementsReplaced = false) const;
 
 	/**
 	 * Whether this skill's `ForcedMovement` names one particular verb.

@@ -7104,6 +7104,32 @@ namespace CataclysmStatExemptionTest
 	}
 
 	/**
+	 * `pull_toward_aim_metres`, read by `UCataclysmSkillTemplate::PullTowardAimCm` with the skill's tags, which
+	 * `LayTheLandedBlowsHolds` asks on every landed blow. Death's "pull toward a point", ruled 2026-12-04. The
+	 * projectile skill above: nought with nothing granted, and 2 metres granted reads as 200 centimetres. What the
+	 * pull does with it is `Cataclysm.PullTowardAPoint.`.
+	 */
+	void ProbePullTowardAimMetres(FAutomationTestBase& Test)
+	{
+		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+		if (!Test.TestNotNull(TEXT("a world"), World))
+		{
+			return;
+		}
+		ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+		FScopedSwinger Holder(World, FVector::ZeroVector);
+		const UCataclysmProjectileSkill* Skill = ProjectileSkillOn(Holder);
+		if (!Test.TestNotNull(TEXT("a projectile skill"), Skill))
+		{
+			return;
+		}
+		Test.TestEqual(TEXT("nothing granted: no pull"), Skill->PullTowardAimCm(), 0.0f, 0.01f);
+		GrantFlat(Holder.Actor, UCataclysmSkillTemplate::PullTowardAimMetresStat, 2.0f);
+		Test.TestEqual(TEXT("pull_toward_aim_metres is read: 2 granted gives 200 cm"), Skill->PullTowardAimCm(),
+					   200.0f, 0.01f);
+	}
+
+	/**
 	 * `minion_range`, read by `ACataclysmMinion::Spawn` at the summoning on the
 	 * reach and the notice radius the type row states. Issue #1833, "Gadgets
 	 * have 20%-40% increased attack range". Two imps, one from a summoner
@@ -17231,6 +17257,7 @@ namespace CataclysmStatExemptionTest
 			{TEXT("projectile_speed"), &ProbeProjectileSpeed},
 			{TEXT("projectile_bounces"), &ProbeProjectileBounces},
 			{TEXT("projectile_pierce_all"), &ProbeProjectilePierceAll},
+			{TEXT("pull_toward_aim_metres"), &ProbePullTowardAimMetres},
 			{TEXT("minion_range"), &ProbeMinionRange},
 			{TEXT("critical_armor_penetration"), &ProbeCriticalArmorPenetration},
 			{TEXT("max_crit_chance"), &ProbeMaxCritChance},
