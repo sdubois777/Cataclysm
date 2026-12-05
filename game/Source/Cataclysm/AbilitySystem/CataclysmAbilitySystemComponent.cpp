@@ -12624,6 +12624,32 @@ bool UCataclysmAbilitySystemComponent::ApplyStatusOf(const FCataclysmPoolAction&
 		/*Skill=*/nullptr, NAME_None, bSeconds ? Action.Percent : 0.0f);
 }
 
+/**
+ * THE DELIVERY OF A BLOW SIZED AS A SHARE OF ANOTHER BLOW: the smite sized by a hit (Ragnarok's shockwaves, Pure
+ * Carnage) and the line sized by a hit (Seismic Slam, Reaping Arc's line). The four flags every returned blow carries
+ * (a reflected block, Spreading Thorns, the retaliation payments): never retaliated against, never a critical strike,
+ * no weapon sub-type, never a leech.
+ *
+ * WHY, FOR A SHARE OF A HIT. Its size is a share of what the hit took from health, and that figure already holds
+ * everything the attacker's side gave the hit. The design's table of sub-types gives "Slashing | 10% more damage vs.
+ * HP", read from the attacker's weapon at the last step of the defender's calculation; a share sent without this
+ * delivery met it a second time, so Seismic Slam's "30% per point of the hit's damage" landed 33%. A critical strike
+ * is the same: a share of a critical hit already holds the multiplier, and a direct blow rolls the attacker's chance
+ * again. And a leech would take life from damage already leeched. The coordinating session's ruling, 2026-12-05;
+ * `docs/DECISIONS.md` carries it.
+ *
+ * NOT `bIsRetaliation`: the hit log names these as blows the wearer dealt, not as blows returned for blows taken.
+ */
+static FCataclysmHitDelivery ActOnNearbyShareOfAHitDelivery()
+{
+	FCataclysmHitDelivery Delivery;
+	Delivery.bCannotBeRetaliatedAgainst = true;
+	Delivery.bCannotCriticallyStrike = true;
+	Delivery.bCarriesNoWeaponSubType = true;
+	Delivery.bCannotLeech = true;
+	return Delivery;
+}
+
 void UCataclysmAbilitySystemComponent::ActOnNearby(const FCataclysmPoolAction& Action, float EventAmount)
 {
 	// FROM THE CHARACTER, NOT THE PLAYER STATE THAT OWNS THIS COMPONENT: the
@@ -12655,9 +12681,12 @@ void UCataclysmAbilitySystemComponent::ActOnNearby(const FCataclysmPoolAction& A
 		}
 		const FVector Start = Self->GetActorLocation();
 		const FVector End = Start + Self->GetActorForwardVector() * Action.EventValue * 100.0f;
+		// DELIVERED AS A SHARE OF A BLOW, so what the first hit already counted is not counted again. See
+		// `ActOnNearbyShareOfAHitDelivery`.
+		const FCataclysmHitDelivery ShareOfAHit = ActOnNearbyShareOfAHitDelivery();
 		for (AActor* Other : UCataclysmTargeting::FindEnemiesInLine(World, Self, Start, End, /*HalfWidthCm=*/100.0f))
 		{
-			UCataclysmSkillEffects::ApplyDirectDamage(Self, Other, AlongLine);
+			UCataclysmSkillEffects::ApplyDirectDamage(Self, Other, AlongLine, ShareOfAHit);
 		}
 		return;
 	}
@@ -12708,7 +12737,8 @@ void UCataclysmAbilitySystemComponent::ActOnNearby(const FCataclysmPoolAction& A
 			// A BLOW OF THE SHARE OF WHAT THE HIT TOOK FROM HEALTH, meeting each enemy's mitigation as a blow does, the
 			// struck one included: "all enemies within". ACT ON EVENT IS DEPTH ONE, so these blows fire none of the
 			// wearer's own rows, this one included.
-			UCataclysmSkillEffects::ApplyDirectDamage(Self, Other, ByHit);
+			// DELIVERED AS A SHARE OF A BLOW, as the line above is. See `ActOnNearbyShareOfAHitDelivery`.
+			UCataclysmSkillEffects::ApplyDirectDamage(Self, Other, ByHit, ActOnNearbyShareOfAHitDelivery());
 			continue;
 		}
 		if (Action.Nearby == ECataclysmNearbyAction::ArmourRemoved)
