@@ -879,6 +879,10 @@ bool FCataclysmSaveApply::RunInto(const UCataclysmRunSave& Record, UCataclysmEmp
 	// run still shows the win line it began with. `NoteLastRunWon` is the one writer of the four.
 	Run.NoteLastRunWon(Record.LastRunWonDay, Record.LastRunWonTier, Record.LastRunWonCataclysm,
 					   Record.LastRunWonPassivePoints);
+	// AND THE LOSS OF THE RUN BEFORE THIS ONE, issue #3034, so a restored run still shows the lost-run line it began
+	// with. `NoteLastRunLost` is the one writer of the four.
+	Run.NoteLastRunLost(Record.LastRunLostDay, Record.LastRunLostTier, Record.LastRunLostArena,
+						Record.LastRunLostArenas);
 	// THE LAST DEFEAT'S AWARD AND THE LAST CLEAR, since run record version 6 (issue #2733 slice 3, 2026-11-17), so the
 	// map a walk's end returns to shows the "+x" and the clear line: the return is a load. `NoteClear` is the one
 	// writer of the clear's three.

@@ -203,6 +203,15 @@ void UCataclysmEmpireRun::BeginForCharacter(int32 InSeed, int32 InCataclysmOrder
 	LastRunWonCataclysm = ECataclysmType::None;
 	LastRunWonPassivePoints = 0;
 
+	// AND IT IS NOT LOST, AND CARRIES NO LOST-RUN LINE, for the same reason: only the run begun after a loss notes one
+	// (`NoteLastRunLost`). Issue #3034.
+	bLost = false;
+	LostDay = 0;
+	LastRunLostDay = 0;
+	LastRunLostTier = 0;
+	LastRunLostArena = 0;
+	LastRunLostArenas = 0;
+
 	Stream.Initialize(InSeed);
 
 	// WHICH CATACLYSMS THIS CHARACTER FACES. How many comes from the difficulty
@@ -2153,6 +2162,23 @@ void UCataclysmEmpireRun::NoteLastRunWon(int32 InDay, int32 InTier, ECataclysmTy
 	LastRunWonTier = InTier;
 	LastRunWonCataclysm = InCataclysm;
 	LastRunWonPassivePoints = InPassivePoints;
+}
+
+void UCataclysmEmpireRun::LoseTheRun()
+{
+	// THE DAY THE WALK HAD REACHED, as a win's day is, and the owed days dropped, not run: the coordinating session's
+	// ruling R6 of 2026-12-04 on issue #3034. See the declaration.
+	bLost = true;
+	LostDay = Day() + OwedDays;
+	OwedDays = 0; // A loss's: the walk's owed days are not run.
+}
+
+void UCataclysmEmpireRun::NoteLastRunLost(int32 InDay, int32 InTier, int32 InArena, int32 InArenas)
+{
+	LastRunLostDay = InDay;
+	LastRunLostTier = InTier;
+	LastRunLostArena = InArena;
+	LastRunLostArenas = InArenas;
 }
 
 double UCataclysmEmpireRun::EmpirePointsBaseFor(ECataclysmDungeonType Type)

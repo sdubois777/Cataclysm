@@ -274,6 +274,13 @@ FString FCataclysmPlayLoopLog::DeathLine(int32 DungeonId, int32 Floor, int32 Flo
 						   DungeonId, Floor, Floors, *CataclysmPlayLoopLog::DaysText(DaysTheDeathCost));
 }
 
+FString FCataclysmPlayLoopLog::LostRunLine(int32 DungeonId, int32 Arena, int32 Arenas, int32 Tier)
+{
+	return FString::Printf(TEXT("died in arena %d of %d of dungeon %d: the run is lost: the next run replays tier %d: "
+								"back to the capital"),
+						   Arena, Arenas, DungeonId, Tier);
+}
+
 FString FCataclysmPlayLoopLog::GoldLine(int32 DungeonId, int64 PickedUp, int64 Held)
 {
 	if (Held < 0)

@@ -134,8 +134,8 @@ public:
 	 * and `ACataclysmPlayerCharacter::Revive`, when a death has ended it. By then the walk's days have run, and a
 	 * death's days and a win's next run with them. A trip is `TravelTo`: both records written, the character carried.
 	 *
-	 * NOT FOR A DEATH IN THE CATACLYSM'S OWN DUNGEON, which `EndTheDungeonForADeath` leaves alone and which therefore
-	 * never reaches this: the player stands back up inside, as before.
+	 * A DEATH IN THE CATACLYSM'S OWN DUNGEON comes here too since issue #3034: it loses the run, and the capital the
+	 * character goes back to is the next run's, begun at once at the same tier.
 	 *
 	 * @return whether the trip began
 	 */
@@ -567,11 +567,16 @@ public:
 	 *                         the days pass
 	 *   a Dungeon City        nothing resolves, the walk ends, the days are
 	 *                         charged
-	 *   the Cataclysm's own   nothing, and false: not touched by this layer
+	 *   the Cataclysm's own   THE RUN IS LOST, since issue #3034: nothing
+	 *                         resolves, no day is charged, the walk's owed
+	 *                         days are not run, the walk ends and the next
+	 *                         run begins at the same tier
+	 *                         (`LoseTheRunForADeath`); true
 	 *   no dungeon bound      nothing, and false: the player stands back up in
 	 *                         the level, as before this was built
 	 *
-	 * IN THAT ORDER, AND THE ORDER MATTERS: resolve, leave, charge.
+	 * IN THAT ORDER, AND THE ORDER MATTERS: resolve, leave, charge. (A death that
+	 * loses the run does none of the three but the leaving.)
 	 *
 	 *   - Resolved while still inside, through the one function the empire has
 	 *     for it, `UCataclysmEmpireRun::ResolveDungeonOnDeath`. An ordinary
@@ -617,10 +622,19 @@ public:
 	 * The words saying what the last death in a dungeon of the empire cost, from the run this game mode walks for:
 	 * `UCataclysmEmpireMapLayout::LastDeathLine`. Empty with no run, or no death in it. Issue #41, 2026-11-02.
 	 *
+	 * AFTER A DEATH THAT LOST THE RUN, the lost-run line of the run begun after it instead
+	 * (`UCataclysmEmpireMapLayout::LastRunLostLine`): the coordinating session's ruling R2 of 2026-12-04 on issue #3034.
+	 *
 	 * HERE BECAUSE `ACataclysmPlayerCharacter::Revive` NEEDS THE RUN THIS GAME MODE USES, and a test world's run is
 	 * handed to the game mode through `SetEmpireRunForTests` rather than found on a game instance.
 	 */
 	FString DeathCostLine() const;
+
+	/**
+	 * Whether the last death `EndTheDungeonForADeath` handled lost the run: false until such a death, set again by every
+	 * call that gets past the playtest switch and finds a dungeon bound. `DeathCostLine` reads it. Issue #3034.
+	 */
+	bool LastDeathLostTheRun() const { return bLastDeathLostTheRun; }
 
 	/**
 	 * How deep the dungeon being walked is, or 0 when none is bound.
@@ -1586,6 +1600,18 @@ public:
 	void GiveTheDungeonsCataclysm(ACataclysmEnemyCharacter* Enemy) const;
 
 private:
+	/**
+	 * The lost-run half of `EndTheDungeonForADeath`, for a death in an arena of the Cataclysm boss dungeon. Issue #3034.
+	 * Reads the arena died in (the floor being walked) and how many there were, marks the run lost
+	 * (`UCataclysmEmpireRun::LoseTheRun`, which drops the walk's owed days), leaves the walk, says the play loop's line,
+	 * and hands over to `UCataclysmGameInstance::BeginTheRunAfterALoss`, which begins the next run at the same tier.
+	 * Answers true: the walk ended.
+	 */
+	bool LoseTheRunForADeath(UCataclysmEmpireRun& Run, int32 DiedInDungeon);
+
+	/** See `LastDeathLostTheRun`. */
+	bool bLastDeathLostTheRun = false;
+
 	/**
 	 * Seconds since the wave was last looked at.
 	 *

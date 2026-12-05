@@ -607,6 +607,16 @@ void UCataclysmEmpireMapWidget::WriteStatus()
 			LastHit = LastHit.IsEmpty() ? Won : FString::Printf(TEXT("%s   %s"), *Won, *LastHit);
 		}
 
+		// OR THE LOSS OF THE RUN BEFORE THIS ONE, FIRST, in the same place: the run this map shows began at once after
+		// it, at the same tier. The coordinating session's ruling R1 of 2026-12-04 on issue #3034. A run carries one
+		// or the other, never both: `UCataclysmEmpireRun::Begin` clears both and each door into a run notes only its
+		// own. See `UCataclysmEmpireMapLayout::LastRunLostLine`.
+		const FString Lost = UCataclysmEmpireMapLayout::LastRunLostLine(Run);
+		if (!Lost.IsEmpty())
+		{
+			LastHit = LastHit.IsEmpty() ? Lost : FString::Printf(TEXT("%s   %s"), *Lost, *LastHit);
+		}
+
 		SurgeLabel->SetText(FText::FromString(FString::Printf(
 			TEXT("%s   Next surge in %.0f days, bringing %d.%s%s%s%s"),
 			*Threat,

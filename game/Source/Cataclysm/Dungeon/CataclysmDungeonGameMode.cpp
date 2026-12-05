@@ -27630,14 +27630,22 @@ bool ACataclysmDungeonGameMode::EndTheDungeonForADeath()
 	const int32 DiedInDungeon = EmpireDungeonId;
 	const FCataclysmDungeon* DungeonDiedIn = Run->FindDungeon(DiedInDungeon);
 
-	// THE CATACLYSM'S OWN DUNGEON IS NOT THIS LAYER'S, BY RULING. What a death
-	// in it does is left exactly as it was: the player stands back up in the
-	// level. Nothing puts such a dungeon on the map yet, and the Last Stand is
-	// issue #43.
+	// WHETHER THIS DEATH LOST THE RUN, for `DeathCostLine`: set below, and only there.
+	bLastDeathLostTheRun = false;
+
+	// A DEATH IN AN ARENA OF THE CATACLYSM'S OWN DUNGEON LOSES THE RUN. Issue #3034, slice S5 of
+	// `docs/Proposal_Cataclysm_Boss_Room.md`; the owner, 2026-12-04: "Either you beat it and move to the next tier, or
+	// you lose and have to restart that tier". Every floor of that dungeon is an arena (`FCataclysmDungeonFloorRules::
+	// LayoutFor`), the earlier arenas' as well as the last, so the dungeon's kind is the whole question.
+	//
+	// BEFORE THE RESOLVE, AND NONE OF WHAT FOLLOWS IT HAPPENS: nothing resolves, no day is charged and the walk's owed
+	// days are not run (the coordinating session's ruling R6 of 2026-12-04). The empire is discarded, and the next run
+	// begins at once at the same tier (`UCataclysmGameInstance::BeginTheRunAfterALoss`). AFTER THE PLAYTEST SWITCH
+	// above, which still keeps the player inside an arena with nothing lost (ruling R5).
 	if (DungeonDiedIn != nullptr
 		&& DungeonDiedIn->Type == ECataclysmDungeonType::Cataclysm)
 	{
-		return false;
+		return LoseTheRunForADeath(*Run, DiedInDungeon);
 	}
 
 	// READ BEFORE THE RESOLVE, FOR THE LOG LINE BELOW. `DungeonDiedIn` is not
@@ -27762,8 +27770,51 @@ bool ACataclysmDungeonGameMode::EndTheDungeonForADeath()
 	return true;
 }
 
+bool ACataclysmDungeonGameMode::LoseTheRunForADeath(UCataclysmEmpireRun& Run, int32 DiedInDungeon)
+{
+	// THE ARENA DIED IN AND HOW MANY THERE WERE, READ BEFORE THE WALK IS LEFT: leaving unbinds the dungeon. Each arena
+	// is one floor of the walk.
+	const int32 Arena = FloorNumber;
+	const int32 Arenas = EmpireDungeonFloors();
+
+	// 1. THE EMPIRE'S HALF: the run is marked lost and the walk's owed days are dropped, as a win drops them.
+	Run.LoseTheRun();
+
+	// 2. THE WALK ENDS, as it does for every death; it runs no days, since there are none owed now.
+	LastWalksDays.Reset();
+	LeaveEmpireDungeon();
+	bLastDeathLostTheRun = true;
+
+	// THE PLAY LOOP'S LINE, before the next run replaces this one.
+	FCataclysmPlayLoopLog::Say(FCataclysmPlayLoopLog::LostRunLine(DiedInDungeon, Arena, Arenas, Run.DifficultyTier));
+
+	// 3. THE CHARACTER'S HALF AND THE NEXT RUN, the game instance's, the one door into a run. NOT WITHOUT A GAME
+	// INSTANCE OF THIS PROJECT'S CLASS HOLDING THIS RUN, as a win's is not: a run handed over through
+	// `SetEmpireRunForTests` is still marked lost and its walk ended, and nothing else happens.
+	UWorld* World = GetWorld();
+	APlayerController* Controller = World ? World->GetFirstPlayerController() : nullptr;
+	ACataclysmPlayerState* Loser = Controller ? Controller->GetPlayerState<ACataclysmPlayerState>() : nullptr;
+	UCataclysmGameInstance* Instance = World ? Cast<UCataclysmGameInstance>(World->GetGameInstance()) : nullptr;
+	if (Loser != nullptr && Instance != nullptr && Instance->EmpireRun == &Run)
+	{
+		Instance->BeginTheRunAfterALoss(*Loser, UCataclysmSaveWriter::In(World), Arena, Arenas);
+	}
+
+	UE_LOG(LogCataclysm, Log,
+		   TEXT("The death in arena %d of %d of the Cataclysm dungeon %d lost the run on day %d."), Arena, Arenas,
+		   DiedInDungeon, Run.LostDay);
+	return true;
+}
+
 FString ACataclysmDungeonGameMode::DeathCostLine() const
 {
+	// AFTER A DEATH THAT LOST THE RUN, THE LOST-RUN LINE, read from the run begun after it: the coordinating session's
+	// ruling R2 of 2026-12-04 on issue #3034. A death that lost the run cost no days, so the death line has nothing to
+	// say. Every other death's line is what it cost, as before.
+	if (bLastDeathLostTheRun)
+	{
+		return UCataclysmEmpireMapLayout::LastRunLostLine(EmpireRun());
+	}
 	return UCataclysmEmpireMapLayout::LastDeathLine(EmpireRun());
 }
 
