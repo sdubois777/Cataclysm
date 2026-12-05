@@ -80,3 +80,20 @@ def test_a_broken_pillar_opens_its_cell_and_is_destroyed():
     take = body[opening : body.index("\n}\n", opening)]
     assert "OpenPillarCell(Cell)" in take, "a broken pillar must open its cell in the plan"
     assert "Destroy()" in take, "and be destroyed, taking its collision and navigation modifier with it"
+
+
+def test_only_the_psykers_hurled_ruin_counts_a_block_against_a_pillar():
+    """The coordinating session's judgement of 2026-12-04: no other shot wears a pillar down. So the one call to
+    `TakeABlock` outside the pillar's own tests is the Psyker's, made when its thrown block stops."""
+    source = REPO_ROOT / "game" / "Source"
+    callers = sorted(
+        path.relative_to(source).as_posix()
+        for path in source.rglob("*.cpp")
+        if "Tests" not in path.parts and "TakeABlock(" in without_comments(path.read_text(encoding="utf-8"))
+    )
+    assert callers == [
+        "Cataclysm/Character/CataclysmPsykerCharacter.cpp",
+        "Cataclysm/Dungeon/CataclysmBreakablePillar.cpp",
+    ], callers
+    psyker = without_comments(read(source / "Cataclysm" / "Character" / "CataclysmPsykerCharacter.cpp"))
+    assert "OnFinished.AddUObject(this, &ACataclysmPsykerCharacter::HurledRuinStopped)" in psyker

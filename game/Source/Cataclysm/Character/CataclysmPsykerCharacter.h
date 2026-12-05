@@ -675,6 +675,13 @@ protected:
 	 *  body calls it too. */
 	void PlayThePendingClip();
 
+	/**
+	 * A thrown block has stopped. One that stopped on a round boss room's pillar counts against it
+	 * (`ACataclysmBreakablePillar::TakeABlock`), after its burst: "Each pillar breaks after three blocks". Issue #3037,
+	 * P4. Only its own blocks are counted this way, so no other shot wears a pillar down.
+	 */
+	void HurledRuinStopped(ACataclysmProjectile* Block);
+
 private:
 	/** When the path was last sampled, in world seconds. */
 	float LastPathSampleSeconds = -1.0f;

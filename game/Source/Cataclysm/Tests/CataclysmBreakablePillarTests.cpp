@@ -4,6 +4,10 @@
 
 #if WITH_AUTOMATION_TESTS
 
+#include "AbilitySystem/CataclysmProjectile.h"
+#include "AbilitySystem/CataclysmTeams.h"
+#include "Character/CataclysmEnemyCharacter.h"
+#include "Character/CataclysmPsykerCharacter.h"
 #include "Dungeon/CataclysmBreakablePillar.h"
 #include "Dungeon/CataclysmDungeonFloor.h"
 #include "Dungeon/CataclysmFloorGenerator.h"
@@ -71,6 +75,57 @@ namespace CataclysmBreakablePillarTest
 		}
 		return bStopped;
 	}
+
+	/** A creature on `Side` at `Where`, spawned far off and moved, so no capsule starts inside another. */
+	template <typename T = ACataclysmEnemyCharacter>
+	T* SpawnOn(UWorld* World, ECataclysmTeam Side, const FVector& Where)
+	{
+		FActorSpawnParameters Params;
+		Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+		T* Actor = World->SpawnActor<T>(T::StaticClass(), FVector(30000.0f, 30000.0f, 0.0f), FRotator::ZeroRotator,
+										Params);
+		if (Actor)
+		{
+			Actor->SetGenericTeamId(UCataclysmTeams::IdFor(Side));
+			Actor->SetHealth(100000.0f);
+			Actor->SetActorLocation(Where);
+		}
+		return Actor;
+	}
+
+	/** What a shot said when it stopped: whether geometry blocked it, and what. */
+	struct FStopped
+	{
+		bool bStopped = false;
+		bool bBlocked = false;
+		TWeakObjectPtr<AActor> By;
+	};
+
+	/** Listens for `Shot` to stop, then flies it until it does, in steps of 1/60 s, for at most 5 s. */
+	FStopped FlyUntilItStops(ACataclysmProjectile* Shot)
+	{
+		TSharedRef<FStopped> Heard = MakeShared<FStopped>();
+		if (!Shot)
+		{
+			return *Heard;
+		}
+		Shot->OnFinished.AddLambda([Heard](ACataclysmProjectile* Done)
+		{
+			Heard->bStopped = true;
+			Heard->bBlocked = Done->bBlockedByGeometry;
+			Heard->By = Done->WhatBlockedIt();
+		});
+		for (int32 Step = 0; Step < 300 && IsValid(Shot) && Shot->Step(1.0f / 60.0f); ++Step)
+		{
+		}
+		return *Heard;
+	}
+
+	/** Where the Psyker stands and throws from: the room's centre, 1 m up, so the block flies above the floor. */
+	const FVector ThrowFrom(0.0, 0.0, 100.0);
+
+	/** Where it throws: 13 m east, past the east pillar, whose near face is 6 m out. */
+	const FVector ThrowAt(1300.0, 0.0, 100.0);
 }
 
 // --------------------------------------------------------------------------
@@ -170,6 +225,109 @@ bool FCataclysmPillarStopsATraceUntilItBreaksTest::RunTest(const FString&)
 	TestTrue(TEXT("after two blocks it still stops one"), ATraceAcrossStops(World, Middle));
 	Pillar->TakeABlock();
 	TestFalse(TEXT("**broken, the same trace passes**"), ATraceAcrossStops(World, Middle));
+
+	World->DestroyWorld(false);
+	return true;
+}
+
+// --------------------------------------------------------------------------
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(
+	FCataclysmPillarCountsThePsykersBlocksTest,
+	"Cataclysm.BreakablePillar.APsykersBlockThatStopsOnItCountsAndTheThirdBreaksIt",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmPillarCountsThePsykersBlocksTest::RunTest(const FString&)
+{
+	using namespace CataclysmBreakablePillarTest;
+
+	// "Put a pillar between yourself and the Psyker: the block stops on geometry. Each pillar breaks after three
+	// blocks." The Psyker in the room's centre throws Hurled Ruin east, through the east pillar 8 m out: each block stops
+	// on it and is counted, and the third breaks it. A fourth, thrown the same way, then flies past where it stood.
+	UWorld* World = MakeWorldThatHasBegunPlay();
+	ACataclysmDungeonFloor* Floor = BuildBossRoom(World);
+	ACataclysmBreakablePillar* Pillar = Floor ? EastPillar(*Floor) : nullptr;
+	ACataclysmPsykerCharacter* Psyker =
+		Pillar ? SpawnOn<ACataclysmPsykerCharacter>(World, ECataclysmTeam::Monsters, ThrowFrom) : nullptr;
+	if (!TestNotNull(TEXT("set-up: a boss room, its east pillar and a Psyker in its centre"), Psyker))
+	{
+		if (World)
+		{
+			World->DestroyWorld(false);
+		}
+		return false;
+	}
+
+	FString Throws;
+	for (int32 Throw = 1; Throw <= ACataclysmBreakablePillar::BlocksToBreak; ++Throw)
+	{
+		Psyker->UseEnemyAbility(ACataclysmPsykerCharacter::HurledRuinAbility, nullptr, ThrowAt);
+		const FStopped Heard = FlyUntilItStops(Psyker->LastRuinHurled.Get());
+		Throws += FString::Printf(TEXT("%sblock %d: stopped %s, blocked %s"), Throws.IsEmpty() ? TEXT("") : TEXT("; "),
+								  Throw, Heard.bStopped ? TEXT("yes") : TEXT("NO"), Heard.bBlocked ? TEXT("yes") : TEXT("NO"));
+		TestTrue(FString::Printf(TEXT("**block %d stopped on the pillar**"), Throw), Heard.bBlocked);
+		// NOT ASKED OF THE THIRD: the Psyker hears it stop first and breaks the pillar, so by the time this test hears
+		// it, what stopped it is gone.
+		if (Throw < ACataclysmBreakablePillar::BlocksToBreak)
+		{
+			TestTrue(FString::Printf(TEXT("block %d named the pillar as what stopped it"), Throw), Heard.By.Get() == Pillar);
+			TestEqual(FString::Printf(TEXT("**after block %d the pillar has counted %d**"), Throw, Throw),
+					  Pillar->BlocksTaken(), Throw);
+		}
+	}
+	AddInfo(Throws);
+	TestFalse(TEXT("**the third block broke it**"), IsValid(Pillar));
+	TestEqual(TEXT("three pillars stand"), Floor->StandingPillars().Num(), 3);
+
+	Psyker->UseEnemyAbility(ACataclysmPsykerCharacter::HurledRuinAbility, nullptr, ThrowAt);
+	const FStopped Fourth = FlyUntilItStops(Psyker->LastRuinHurled.Get());
+	TestTrue(TEXT("set-up: the fourth block stopped"), Fourth.bStopped);
+	TestFalse(TEXT("**the fourth flies past where the pillar stood**"), Fourth.bBlocked);
+
+	World->DestroyWorld(false);
+	return true;
+}
+
+// --------------------------------------------------------------------------
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(
+	FCataclysmPillarIgnoresOtherShotsTest,
+	"Cataclysm.BreakablePillar.AShotThatIsNotThePsykersBlockDoesNotCount",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmPillarIgnoresOtherShotsTest::RunTest(const FString&)
+{
+	using namespace CataclysmBreakablePillarTest;
+
+	// THE COORDINATING SESSION'S JUDGEMENT, 2026-12-04: only the Psyker's Hurled Ruin wears a pillar down. A player's
+	// shot fired the same way stops on the pillar, and names it, and is not counted, however many are fired.
+	UWorld* World = MakeWorldThatHasBegunPlay();
+	ACataclysmDungeonFloor* Floor = BuildBossRoom(World);
+	ACataclysmBreakablePillar* Pillar = Floor ? EastPillar(*Floor) : nullptr;
+	ACataclysmEnemyCharacter* Shooter =
+		Pillar ? SpawnOn(World, ECataclysmTeam::Players, ThrowFrom) : nullptr;
+	if (!TestNotNull(TEXT("set-up: a boss room, its east pillar and a shooter on the player's side"), Shooter))
+	{
+		if (World)
+		{
+			World->DestroyWorld(false);
+		}
+		return false;
+	}
+
+	int32 StoppedOnIt = 0;
+	for (int32 Shot = 0; Shot < ACataclysmBreakablePillar::BlocksToBreak + 1; ++Shot)
+	{
+		ACataclysmProjectile* Fired = ACataclysmProjectile::Fire(
+			Shooter, ThrowFrom, ThrowAt, ACataclysmPsykerCharacter::HurledRuinRadiusCm,
+			ACataclysmPsykerCharacter::HurledRuinSpeedCmPerSecond, /*InPierce=*/0, /*bInReturns=*/false, 100.0f,
+			FGameplayTagContainer(), /*bInBurns=*/false);
+		const FStopped Heard = FlyUntilItStops(Fired);
+		StoppedOnIt += (Heard.bBlocked && Heard.By.Get() == Pillar) ? 1 : 0;
+	}
+	TestEqual(TEXT("set-up: all four shots stopped on the pillar and named it"), StoppedOnIt, 4);
+	TestTrue(TEXT("**the pillar still stands**"), IsValid(Pillar) && !Pillar->IsBroken());
+	TestEqual(TEXT("**and has counted none of them**"), IsValid(Pillar) ? Pillar->BlocksTaken() : -1, 0);
 
 	World->DestroyWorld(false);
 	return true;
