@@ -7303,7 +7303,7 @@ The two are built and run together in one window.
 
   
 
-### **The Psyker, the Demonic Cataclysm's boss (ruled 2026-12-04, not yet built, #3037)**
+### **The Psyker, the Demonic Cataclysm's boss (ruled 2026-12-04; its ground fight is built, #3037 P1, and its air phase, Mirror Split and breakable pillars are not yet built)**
 
 **The Psyker replaces the Gatekeeper as the Demonic Cataclysm's boss, in the Demonic arena of the Cataclysm dungeon
 only.** The project owner, 2026-12-04, verbatim: "I have that "Psyker" enemy that I think we should use for the
@@ -7352,7 +7352,9 @@ were read for principles only, by the owner's "Inspiration is fine, copying is n
 - **Every telegraph is escaped by walking** under the wind-up rule in "How long a wind-up lasts", and no marker is
   larger than its 6.5 metre cap.
 - **The Psyker's art is the `PsykerEpic` pack**, which exists only in the main checkout. Which of its attack clips
-  plays which attack is provisional until an editor run reads each clip's striking frame. Tests that need its mesh
+  plays which attack was chosen from the strike times an editor run recorded on 2026-12-04 (Mind Lash on Attack6 at
+  0.518 s, Hurled Ruin on Attack1 at 0.672 s, Psychic Echo's cast on Attack4; every clip's figures are in
+  `game/docs/enemy-source-assets.md`, "The Psyker"), and is provisional until the owner has seen it play. Tests that need its mesh
   check the mechanics with a stand-in body and report the art half as skipped.
 - The thresholds, the counts of anchors and conduits, the reductions and the timings are proposals for tuning after
   play, except where the owner's choice is quoted above.
