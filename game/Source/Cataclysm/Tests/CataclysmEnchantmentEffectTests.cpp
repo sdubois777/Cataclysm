@@ -31022,4 +31022,48 @@ bool FCataclysmVeilstepBehindRowTest::RunTest(const FString&)
 	return true;
 }
 
+// ---------------------------------------------------------------------------
+// DEATH'S SLICE 2 OF 2026-12-05 (issue #2882): three `pull_toward_aim_metres` rows, each worn as the real row beside a
+// control, another Death Support skill. What the stat does in play is tested beside it, in `Cataclysm.PullTowardAPoint.`.
+// ---------------------------------------------------------------------------
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmSoulSnarePullRowTest,
+	"Cataclysm.SkillEnchantmentRows.SoulSnareDragsThreeMetresTowardItsCastPointAndNoOtherDeathSupportDoes",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/** "Your Soul Snare drags every snared enemy 3 meters toward where you aimed", worn: 3 metres for Soul Snare. */
+bool FCataclysmSoulSnarePullRowTest::RunTest(const FString&)
+{
+	CataclysmDeathSkillEnchantmentRowsTest::ReadsOnlyForItsSkill(
+		*this, TEXT("Positive_Your_Soul_Snare_drags_every_snared_enemy_3_meter"), TEXT("pull_toward_aim_metres"),
+		TEXT("Soul Snare"), ECataclysmAbilitySlot::Support, 3.0f);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmDeathRattlePullRowTest,
+	"Cataclysm.SkillEnchantmentRows.DeathRattleDragsTwoMetresTowardItsCastPointAndNoOtherDeathSupportDoes",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/** "Death Rattle drags every enemy it rattles 2 meters toward the point you cast it on", worn: 2 metres for it. */
+bool FCataclysmDeathRattlePullRowTest::RunTest(const FString&)
+{
+	CataclysmDeathSkillEnchantmentRowsTest::ReadsOnlyForItsSkill(
+		*this, TEXT("Positive_Death_Rattle_drags_every_enemy_it_rattles_2_mete"), TEXT("pull_toward_aim_metres"),
+		TEXT("Death Rattle"), ECataclysmAbilitySlot::Support, 2.0f);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmGraspingDeadPullRowTest,
+	"Cataclysm.SkillEnchantmentRows.GraspingDeadDragsFiveMetresToItsCentreAndNoOtherDeathSupportDoes",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/** "Your Grasping Dead drags every enemy it seizes to the centre before holding it", worn: 5 metres, its radius. */
+bool FCataclysmGraspingDeadPullRowTest::RunTest(const FString&)
+{
+	CataclysmDeathSkillEnchantmentRowsTest::ReadsOnlyForItsSkill(
+		*this, TEXT("Positive_Your_Grasping_Dead_drags_every_enemy_it_seizes_t"), TEXT("pull_toward_aim_metres"),
+		TEXT("Grasping Dead"), ECataclysmAbilitySlot::Support, 5.0f);
+	return true;
+}
+
 #endif // WITH_AUTOMATION_TESTS
