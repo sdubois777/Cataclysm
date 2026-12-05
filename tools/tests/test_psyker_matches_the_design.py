@@ -5,7 +5,18 @@ of the Psyker's fight on the ground (issue #3037, slice S4, pull request P1), an
 `docs/Proposal_Psyker_Boss_Fight.md`, ruled by the project owner on 2026-12-04,
 states them. Two copies of one number drift.
 
-WHICH IS AUTHORITATIVE. The design document. When this file fails, the usual fix is
+WHAT IS CHECKED AGAINST WHAT:
+
+- every figure below against the proposal, which states them all;
+- the figures the design document's subsection "The Psyker, the Demonic Cataclysm's
+  boss" (`docs/Cataclysm_GDD_v2.md`, from pull request #3157) states as well --
+  its phases' thresholds, Mind Lash's cone, Psychic Echo's 3 s and the anchors'
+  count and 75% -- against that subsection too, so the two documents cannot part
+  either;
+- its body and the strikes its clips are lined up by against the measurement in
+  `game/docs/enemy-source-assets.md`, "The Psyker".
+
+WHICH IS AUTHORITATIVE. The design documents. When this file fails, the usual fix is
 to change the C++.
 
 WHY THE DOCUMENT AND NOT THE SIMULATION. The Psyker has no model in
@@ -22,9 +33,6 @@ reasons are in `docs/DECISIONS.md`.
 ITS BODY AND ITS STRIKES ARE PINNED TO THE MEASUREMENT, not to the proposal: the
 editor run of 2026-12-04 (`tools/measure_psyker_clips.py`) is recorded in
 `game/docs/enemy-source-assets.md`, "The Psyker", and the C++ copies its figures.
-
-ONCE PULL REQUEST #3157 MERGES, the Psyker's subsection of `docs/Cataclysm_GDD_v2.md`
-states the same figures, and these checks are to read it as well.
 """
 
 from __future__ import annotations
@@ -39,6 +47,7 @@ PSYKER_HEADER = (REPO_ROOT / "game" / "Source" / "Cataclysm" / "Character"
                  / "CataclysmPsykerCharacter.h")
 PSYKER_SOURCE = PSYKER_HEADER.with_suffix(".cpp")
 PROPOSAL = REPO_ROOT / "docs" / "Proposal_Psyker_Boss_Fight.md"
+DESIGN = REPO_ROOT / "docs" / "Cataclysm_GDD_v2.md"
 ASSET_NOTES = REPO_ROOT / "game" / "docs" / "enemy-source-assets.md"
 
 CM_PER_METRE = 100.0
@@ -143,6 +152,38 @@ def test_there_are_three_soul_anchors_and_they_take_at_most_three_quarters():
     assert "three anchors stand" in row, "the design no longer raises three anchors"
     assert constant("SoulAnchorCount") == 3
     assert constant("SoulAnchorsMostLessFraction") == figure(row, r"(\d+)% less with every anchor standing") / 100.0
+
+
+# --------------------------------------------------------------------------
+# The design document's subsection states the same figures
+# --------------------------------------------------------------------------
+
+def design_section() -> str:
+    """`docs/Cataclysm_GDD_v2.md`'s subsection on the Psyker, up to the next heading of its level or above."""
+    text = read(DESIGN)
+    match = re.search(r"^### \*\*The Psyker, the Demonic Cataclysm's boss.*?(?=^#{1,3} |\Z)", text,
+                      flags=re.MULTILINE | re.DOTALL)
+    if match is None:
+        pytest.fail("docs/Cataclysm_GDD_v2.md has no subsection \"The Psyker, the Demonic Cataclysm's boss\".")
+    return match.group(0)
+
+
+@pytest.mark.parametrize("name,pattern,scale", [
+    ("PsykerSecondPhaseHealthFraction", r"\|\s*1, Grounded\s*\|\s*100% to (\d+)%", 0.01),
+    ("PsykerThirdPhaseHealthFraction", r"\|\s*2, Ascended\s*\|\s*\d+% to (\d+)%", 0.01),
+    ("MindLashAngleDegrees", r"Mind Lash: a (\d+)° cone", 1.0),
+    ("MindLashRadiusCm", r"Mind Lash: a \d+° cone, (\d+(?:\.\d+)?) m out", CM_PER_METRE),
+    ("PsychicEchoPathSeconds", r"walked in the last (\d+(?:\.\d+)?) seconds erupts", 1.0),
+    ("SoulAnchorsMostLessFraction", r"The anchors are one multiplier of (\d+)% times the share", 0.01),
+])
+def test_the_design_documents_subsection_states_the_same_figure(name, pattern, scale):
+    """The figures the design document's Psyker subsection states as well as the proposal."""
+    assert constant(name) == pytest.approx(figure(design_section(), pattern) * scale)
+
+
+def test_the_design_documents_subsection_raises_three_anchors():
+    assert "Three Soul Anchors stand" in design_section(), "the design document no longer raises three anchors"
+    assert constant("SoulAnchorCount") == 3
 
 
 # --------------------------------------------------------------------------
