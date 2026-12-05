@@ -238,7 +238,7 @@ public:
 
 	/**
 	 * `pull_toward_aim_metres`: metres every landed blow of this skill drags its target toward the point the use was
-	 * aimed at (`AimPoint`). The first of Death's shared enchantment mechanisms, "pull toward a point", for rows such
+	 * cast on (`PullTowardAimPoint`: the aim clamped to the skill's range, since 2026-12-05). The first of Death's shared enchantment mechanisms, "pull toward a point", for rows such
 	 * as DTH-GAX-P-4 "Death Rattle drags every enemy it rattles 2 meters toward the point you cast it on". Asked with
 	 * the skill's tags, so a row scoped to one skill's three tags reaches that skill alone. Flat, nought or less is no
 	 * pull. No gameplay attribute; in `UCataclysmPlayerClassStats::StatsWithNoAttribute()`.
@@ -253,6 +253,19 @@ public:
 	 * character holding the skill. What `LayTheLandedBlowsHolds` reads, and what the stat's exemption probe observes.
 	 */
 	float PullTowardAimCm() const;
+
+	/**
+	 * The point `pull_toward_aim_metres` drags a target toward: THE SKILL'S CAST POINT, the aim clamped to the range it
+	 * states (`AimedPointWithin`), and the aim itself for a skill that states no range. Ruled by the coordinating
+	 * session 2026-12-05 as a judgement, recorded in `docs/DECISIONS.md`: Death Rattle's row reads "toward the point
+	 * you cast it on", and its own sentence names that point, "a point up to 12 meters away". The first enemy, which a
+	 * Debuff centres its circle on, cannot be the point: a lone enemy would be its own centre and never move.
+	 *
+	 * NO RANGE, NO CLAMP: `AimedPointWithin(0)` is the caster's own place, which would turn every pull of a skill
+	 * stating no range (The Gathering, a Strike) into a pull to the caster. Virtual for the projectile with no speed,
+	 * whose seize is centred on the point it stored at the press.
+	 */
+	virtual FVector PullTowardAimPoint() const;
 
 	/**
 	 * The range this skill states, after the caster's increases to
@@ -1483,8 +1496,8 @@ protected:
 	 * already refused an evaded blow.
 	 *
 	 * A ROW'S PULL TOWARD THE AIM COMES FIRST, AND REPLACES THE SKILL'S OWN DISPLACEMENTS. When `PullTowardAimCm` is
-	 * above nought the target is dragged toward `AimPoint`, and the skill's own Knockback, Pull, Drag and Launch are
-	 * skipped on that blow; its holds (Knockdown, Pin) and its stun still apply, after the pull. Ruled by the
+	 * above nought the target is dragged toward `PullTowardAimPoint`, and the skill's own Knockback, Pull, Drag and
+	 * Launch are skipped on that blow; its holds (Knockdown, Pin) and its stun still apply, after the pull. Ruled by the
 	 * coordinating session 2026-12-04; `docs/DECISIONS.md` has the sentences.
 	 *
 	 * @return whether the blow pinned the target

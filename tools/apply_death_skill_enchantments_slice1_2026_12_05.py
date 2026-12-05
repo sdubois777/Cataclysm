@@ -148,10 +148,11 @@ SKILL_ENCHANTMENTS = (
 )
 
 
-def _enchantments(book, plan: _Plan) -> None:
+def _enchantments(book, plan: _Plan, enchantments: tuple = SKILL_ENCHANTMENTS) -> None:
+    """Plan the benefits' cells. `enchantments` lets slice 2's script reuse this with its own rows."""
     sheet = book["Enchantments"]
     taken: set[int] = set()
-    for each in SKILL_ENCHANTMENTS:
+    for each in enchantments:
         found = _rows_where(sheet, POSITIVES, each.sentence)
         if len(found) > 1:
             raise RulingError(f"Enchantments: {len(found)} rows hold {each.sentence!r}. Nothing was written")
@@ -170,12 +171,13 @@ def _enchantments(book, plan: _Plan) -> None:
         plan.cell(sheet, row, POSITIVE_SET, None, f"{where} set")
 
 
-def _effects(book, plan: _Plan) -> None:
+def _effects(book, plan: _Plan, enchantments: tuple = SKILL_ENCHANTMENTS) -> None:
+    """Plan the effect rows' cells. `enchantments` as `_enchantments`."""
     sheet = book["Enchantment Effects"]
     headers = _headers(sheet)
     key = headers["Enchantment"]
     taken: set[int] = set()
-    for each in SKILL_ENCHANTMENTS:
+    for each in enchantments:
         found = _rows_where(sheet, key, each.key)
         if found and len(found) != len(each.effects):
             raise RulingError(f"Enchantment Effects: {len(found)} rows hold {each.key}, not 0 or "
