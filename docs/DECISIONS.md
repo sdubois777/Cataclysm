@@ -32,9 +32,10 @@ session's proposal:
    `arena_death_chance`), and the arena constants were measured that way.
 2. **A contribution with no sub-type gives +1% health and +1% damage.** Only an older save's contributions have none,
    converted on load (the S2 entry below). The figure is the proposal's for the Last Stand's flat 25, "raising health
-   and damage equally (+1% each per contribution)". The coordinating session reports that the owner's save holds 20
-   of them, converted on its load of 2026-12-04, with one arena, Demonic's; that boss would take 1.01 to the
-   twentieth, about 1.22, on both health and damage.
+   and damage equally (+1% each per contribution)". The owner's run records `BasicDungeonsCleared` 9 and no
+   contributions, as the coordinating session read its run file on 2026-12-04, so a load converts it into 9 with no
+   sub-type, all held by its one arena, Demonic's; that boss takes 1.01 to the ninth, about 1.09, on both health and
+   damage.
 3. **A share is fractional, and "every 4" is rounded down after adding.** A contribution with no sender, or whose sender
    has no arena, is spread over every arena as a fraction, as `Simulation.arena_contributions` does. An arena's Horde
    and Volatile counts are its own plus its shares, rounded down to whole steps of 4, so a remainder of 1 to 3 gives

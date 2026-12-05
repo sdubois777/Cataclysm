@@ -472,13 +472,14 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmArenaContributionsNoSubTypeTest,
 bool FCataclysmArenaContributionsNoSubTypeTest::RunTest(const FString& Parameters)
 {
 	using namespace CataclysmArenaContributionsTest;
-	// 20, THE OWNER'S SAVE'S COUNT: an older save's contributions, converted on load with no sender and no sub-type.
-	CATACLYSM_ARENA_BEFORE_AND_AFTER(20, ECataclysmDungeonSubType::None, Arena)
+	// 9, THE OWNER'S SAVE'S COUNT: its `BasicDungeonsCleared`, which a load converts into contributions with no sender
+	// and no sub-type (`FCataclysmSaveApply::RunInto`).
+	CATACLYSM_ARENA_BEFORE_AND_AFTER(9, ECataclysmDungeonSubType::None, Arena)
 
-	TestEqual(TEXT("20 contributions with no sub-type raise the boss's health by 1.01 to the twentieth"),
-			  Ratio(Arena.After.Health, Arena.Before.Health), FMath::Pow(1.01f, 20.0f), 1.0e-3f);
+	TestEqual(TEXT("9 contributions with no sub-type raise the boss's health by 1.01 to the ninth"),
+			  Ratio(Arena.After.Health, Arena.Before.Health), FMath::Pow(1.01f, 9.0f), 1.0e-3f);
 	TestEqual(TEXT("and its damage by the same"), Ratio(Arena.After.Damage, Arena.Before.Damage),
-			  FMath::Pow(1.01f, 20.0f), 1.0e-3f);
+			  FMath::Pow(1.01f, 9.0f), 1.0e-3f);
 	TestEqual(TEXT("CONTROL: and the time between its attacks is as it was"), Arena.After.SecondsBetweenAttacks,
 			  Arena.Before.SecondsBetweenAttacks);
 	return true;
