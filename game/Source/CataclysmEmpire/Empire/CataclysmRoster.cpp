@@ -180,11 +180,11 @@ TArray<ECataclysmType> UCataclysmRoster::ActiveAfterAWin(const TArray<ECataclysm
 	}
 
 	// THE WON RUN'S, IN THEIR ORDER, THEN TODAY'S DRAW'S FIRST NOT AMONG THEM, until the tier's count is reached.
-	const int32 Count = ActiveCountFor(DifficultyTier);
+	const int32 Wanted = ActiveCountFor(DifficultyTier);
 	TArray<ECataclysmType> Active = Won;
 	for (const ECataclysmType Cataclysm : OrderFor(Seed))
 	{
-		if (Active.Num() >= Count)
+		if (Active.Num() >= Wanted)
 		{
 			break;
 		}
@@ -192,9 +192,9 @@ TArray<ECataclysmType> UCataclysmRoster::ActiveAfterAWin(const TArray<ECataclysm
 	}
 
 	// NEVER MORE THAN THE COUNT, for a list a malformed record made too long.
-	if (Active.Num() > Count)
+	if (Active.Num() > Wanted)
 	{
-		Active.SetNum(Count);
+		Active.SetNum(Wanted);
 	}
 	return Active;
 }
