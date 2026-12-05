@@ -88,6 +88,177 @@ as the next-tier piece's marker is not.
 
 ---
 
+## 2026-12-04 — At 20% the Psyker splits into three bodies that each hold a third of its health and carry its stats; they join after 20 seconds, and Psychic Collapse is smaller and weaker for each one killed
+
+**Affects:** `game/Source/Cataclysm/Character/CataclysmPsykerCharacter.h` and `.cpp`;
+`game/Source/Cataclysm/Character/CataclysmPsykerBodyCharacter.h` and `.cpp` (new);
+`game/Source/Cataclysm/Character/CataclysmEnemyCharacter.h` and `.cpp` (`TakeTheStatsOf`);
+`game/Source/Cataclysm/Dungeon/CataclysmDungeonGameMode.cpp` (a body's death is not a floor boss's);
+`game/Source/Cataclysm/Character/CataclysmEnemyController.h` and `.cpp` (`CancelWindUp`);
+`game/Source/Cataclysm/Tests/CataclysmPsykerTests.cpp`; `tools/tests/test_psyker_matches_the_design.py`;
+`tools/tests/test_a_split_body_copies_what_the_psyker_carries.py` (new); `docs/Cataclysm_GDD_v2.md` (the subsection's
+heading); `game/docs/enemy-source-assets.md` (`Attack5`'s use); this file. No data and no workbook change.
+
+### What it is
+
+Issue #3037, slice S4, pull request P3 of four: the Psyker's finale, Mirror Split and Psychic Collapse, as
+`docs/Proposal_Psyker_Boss_Fight.md` designs them (rows 9 and 10, and its section "Mirror Split") and the project owner
+ruled them on 2026-12-04. Pillars that break (P4) are not in this change.
+
+### What the design states, built as stated
+
+- **Once, at 20%, in phase 3**, it becomes three bodies, **each holding a third of its remaining health**. The split
+  adds none and takes none. There is no real one: the Psyker is hidden while they stand, nothing can target it, and its
+  health is theirs added together, so the boss bar shows what is left.
+- **They jump to three points on a 13 m circle**, 120 degrees apart, so each pair is 22.5 m apart, and hold them. A ring
+  at each landing point and a line to it are drawn for the whole jump. The landing does no damage.
+- **Each lashes** with Mind Lash at a player within its 3 m, and **the three throw Hurled Ruin on one shared timer**.
+- **After 20 seconds, counted from the landing, or at once when only one is left**, those still standing jump back to
+  the middle and join, and their health is added back into one Psyker.
+- **All three killed: the Psyker dies** where the last fell, credited to whoever killed it, and there is no finale.
+- **Psychic Collapse** is cast as they join and every 20 seconds after: a ring at its feet, 6.5 m and 400% with none
+  killed, and each body killed takes a third off its damage and 1.5 m off its radius (5.0 m at 1.83 s with one, 3.5 m
+  at 1.4 s with two). Its wind-up is the design document's rule with its 2-second ceiling. It plays `Attack5`, whose
+  measured strike (0.994 s) is lined up with the end of the wind-up.
+
+### The coordinating session's judgements, approved 2026-12-04
+
+The proposal leaves these open. The writing session proposed each and the coordinating session approved all of them on
+2026-12-04 as its own judgements, adding the stat rule in the first row. **The project owner may change any of them
+after playing the fight.**
+
+| What | Judgement | Why |
+|---|---|---|
+| What a body is | A Psyker of its own class (`ACataclysmPsykerBodyCharacter`) holding a third of the health; the Psyker hides and holds their sum; it reappears at the join; the last body's death kills it | "All three bodies are the Psyker": three new bodies and a hidden whole keep one boss for the boss bar, the save and the payout |
+| A body's stats | **Copied from the Psyker as it stands at the split**: its rung, attack damage, armour, evasion, critical strike, resistance, energy shield, damage type, modifier rows, every rule's part of its damage, and its attack interval (`TakeTheStatsOf`). Nothing that strengthens a boss as it spawns is called on a body | The coordinating session's addition: a body "is the Psyker", and whatever raised it after it was placed (a dungeon's contributions, slice S4) must be carried once, not drawn from its row again or applied twice |
+| Where the circle is centred | Where the Psyker stood the first time it had a maximum health; the bodies join there | In a boss room it starts at the centre; where it has been walked to by 20% is not the room's middle |
+| How the circle is turned | So the player is half way between two points: a player on the circle is at least 11.3 m from every point | "No point is within 6 m of the player", with room to spare wherever they stand |
+| A point on a pillar or a wall | Moves toward the centre, 25 cm at a time, until a body fits, then onto the navigation mesh where there is one | The bodies jump, so only where they land matters, not what lies between: unlike the anchors' ring, the line out is not swept |
+| The jump | `Dodge` (1.208 s), then `Jump` (2.042 s), landing at 3.25 s; the 20 seconds count from the landing; a body can be hit during it. The join is one 2.042 s jump back, and a kill during it counts | The clips row 9 names, at their lengths |
+| The shared Hurled Ruin | One every 8 seconds across the three, thrown by the standing body that has gone longest without throwing, never while a block is in flight; from anywhere in the room. A body with the player within 3 m lashes instead | "One block at a time, from one body", and "blocks from across the room" |
+| Damage past a body's health | Lost | A blow on a body takes health from that body only |
+| Psychic Collapse | 400%, 266.7% and 133.3% of a hit for 0, 1 and 2 killed; 20 seconds between casts; `Attack5` lined up with the wind-up's end. While it is due nothing else is chosen before it | The finale table, and "cast as the bodies join and every 20 seconds after" |
+| A fight loaded at or below 20% | Splits on its first frame | The bodies are not saved; a fight saved during the split comes back as one Psyker holding their health, which is at or below 20% |
+| Four bodies at ability level 3 (contributions) | Not in this change | The contributions are slice S4's; the body count is a constant ready for it |
+
+### Found while building it, and decided by the writing session
+
+- **A body's death is not the floor boss's death.** A body is a Gatekeeper at the Psyker's rung, which
+  `DiedAsAFloorsBoss` would have counted; the Psyker's own death is the boss's.
+- **The split is asked for on the Psyker's frame, not as a blow lands**, so a load's write of its health is finished
+  before anything is spawned.
+- **Horde Leader and Final Curse may fire on a body's death** as on any creature carrying them; Undying Will and
+  Haunting do not, because a body pays nothing when it dies (`bDiesUnpaid`).
+
+### The coordinating session's two rulings on what the first version left, 2026-12-04
+
+- **The split takes down the marker of the wind-up it cancels**, through a new public call on the brain,
+  `CancelWindUp`. A marker left up would warn of an attack that never lands, which the owner would read as a bug.
+- **The Soul Anchors rise only for a fight whose health is above 65% when it first has one.** A fight loaded past
+  phase 1 raised them again before this change, because they rose the first time the Psyker had a maximum health,
+  whatever its health. P2's test of a fight loaded in phase 3 now loads it at 25% rather than 20%, so it stays one
+  Psyker a killing blow can reach rather than splitting.
+
+**The finale's clips are provisional** with every other clip, until the owner has seen them play.
+
+### A Mirror Split body carries every contribution of the Psyker it splits from
+
+**The coordinating session's judgement of 2026-12-04; the project owner may change it.** The ordinary dungeons
+defeated strengthen each arena's boss (the entry below on what they give it). A body already carried the health,
+damage, armour and modifiers they raise, because those are the Psyker's Starting figures and its modifier rows, which
+`TakeTheStatsOf` copies. It did not carry the three figures that entry adds as fields: the Timed contributions'
+attack speed, the Horde contributions' creatures per call and the Volatile contributions' count of modifiers. The
+attack speed is applied by `SecondsBetweenAttacks` after the interval a body copies, so before this change a
+contributed Psyker attacked faster than its bodies. `TakeTheStatsOf` now copies all three, and
+`tools/tests/test_a_split_body_copies_what_the_psyker_carries.py` named exactly those three before it did.
+The creatures per call are none for the Psyker, which calls nothing, and the drawn modifiers were already copied as
+rows; both are copied so a body is the Psyker's figures whole.
+
+### What guards it
+
+Twelve automation tests in `CataclysmPsykerTests.cpp`, one of them a Psyker given contributions whose bodies are checked
+for each, the finale's rows of `tools/tests/test_psyker_matches_the_design.py`,
+which pin each figure the proposal and the design document state to the C++, and
+`tools/tests/test_a_split_body_copies_what_the_psyker_carries.py`, which fails for a contribution field the enemy class
+declares and `TakeTheStatsOf` does not copy. Two earlier tests changed: the Psyker has six abilities, not five, and the
+fight loaded in phase 3 is loaded at 25%.
+
+---
+
+## 2026-12-04 — The Psyker rises at 65% and is held up by three Psychic Conduits; its health stops at 31% until the last breaks; it then falls, takes 50% more for 6 seconds and begins its third phase on the ground
+
+**Affects:** `game/Source/Cataclysm/Character/CataclysmPsykerCharacter.h` and `.cpp` (the anchors' ring now also stops at a
+wall); `game/Source/Cataclysm/Character/CataclysmPsychicConduitCharacter.h` and `.cpp` (new);
+`game/Source/Cataclysm/Character/CataclysmCharacterBase.h` (`HealthItCannotFallBelow`);
+`game/Source/Cataclysm/AbilitySystem/CataclysmVitalAttributeSet.cpp` (a blow stops at that floor);
+`game/Source/Cataclysm/Tests/CataclysmPsykerTests.cpp`; `tools/tests/test_psyker_matches_the_design.py`;
+`docs/Cataclysm_GDD_v2.md` (the subsection's heading); `game/docs/enemy-source-assets.md` (`Attack7_Flying`'s use);
+this file. No data and no workbook change.
+
+### What it is
+
+Issue #3037, slice S4, pull request P2 of four: the Psyker's air phase, as `docs/Proposal_Psyker_Boss_Fight.md`
+designs it (Ascension, Dive, Mind Rain, The Fall) and the project owner ruled it on 2026-12-04. Mirror Split and
+Psychic Collapse (P3) and pillars that break (P4) are not in this change.
+
+### What the design states, built as stated
+
+- **At 65% it rises**, its mesh raised and its capsule left on the floor ("animation and a raised mesh only ... so
+  every skill still reaches it"), playing FlyingUP for its phase change in place of Gethit3.
+- **Three Psychic Conduits rise**, and while any stands it takes 50% less damage, one multiplier whatever their
+  number. It multiplies with the anchors and the phase change: everything standing during the change lets
+  0.25 x 0.5 x 0.1 of a blow through.
+- **"Ground attacks stop; air attacks begin."** In the air it chooses only Mind Rain and Dive, and on the ground only
+  Mind Lash, Hurled Ruin and Psychic Echo. The other set is given a phase no fight reaches, so every ability keeps its
+  index.
+- **Dive**: a line 4 m wide (a 2 m half-width), warned for 1.5 s, run with the charge the Warden's Stampede uses; it
+  ends where the line ends and hovers there.
+- **Mind Rain**: three circles of 2.5 m, warned for 1.4 s.
+- **The Fall**: when the last conduit breaks it comes down on FlyingDN, takes 50% more damage for 6 seconds
+  (`UCataclysmDamageTakenMultiplier::Hold`) and a ring at its feet shows the window.
+- **Its health cannot fall below 31% until it falls**, the owner's "Keep ban + 31% floor", and **its third phase
+  begins when it falls, not on health**: the floor keeps its health above 30% until then.
+
+### The coordinating session's judgements, approved 2026-12-04
+
+The proposal leaves these open. The writing session proposed each and the coordinating session approved all of them on
+2026-12-04 as its own judgements. **The project owner may change any of them after playing the fight.**
+
+| What | Judgement | Why |
+|---|---|---|
+| The fall begins no phase change | It sets phase 3 directly | The fall is this phase's change, and 90% less for its first 2 seconds would take a third of the 6-second window the design gives as the reward |
+| It does not walk to the room's middle to rise | It rises where it stands | "Above the middle of the room" needs a walk the clips do not cover; the arena of slice S3 can place it |
+| In the air it never walks | Its reach in the air is 100 m, so its brain stands it still and turns it to its target | It moves in the air only by diving |
+| Conduits | 5% of its maximum health each; a 12 m ring turned 60 degrees from the anchors' | The anchors' figures, turned so that a conduit never rises on an anchor |
+| A ring larger than the room | A conduit or anchor whose spot is past the room's wall rises at the last point clear of the wall on the line out from the Psyker, then on the navigation mesh where there is one | The coordinating session's addition of 2026-12-04: "place it at the nearest walkable point". Along the line and not the nearest point in every direction, which can be in the next room through the wall. Found by the sweep a charge uses to stop at a wall |
+| Hover height | 3 m | A body 2.9 m tall clear of the floor and of the player |
+| Dive | 14 m long, 20 m a second, 200% of a hit, 8 s cooldown | Hurled Ruin's 14 m and 8 s; 0.7 s across, the Stampede's run; above the special slot's 150% for a line 4 m wide warned for 1.5 s |
+| Dive's clip | `Attack7_Flying` at its authored speed, started so its measured lowest point (1.125 s) falls in the middle of the dive | The strike at 0.172 s is the lift, not the pass |
+| Mind Rain | Where its target stood now, 1 s and 2 s ago; 150% of a hit per circle, each enemy once per circle; 6 s cooldown | Three points of the path it already remembers for Psychic Echo; the special slot's 150%; it rains between dives |
+| The Fall's ring | 3 m, Mind Lash's reach | Standing in the ring is standing where it hits |
+
+### The writing session's judgement on the 31% floor, approved 2026-12-04
+
+The design says only that the floor holds "while it is in the air". Where it applies was decided by the session that
+wrote this change, and the coordinating session approved it on 2026-12-04. The project owner may change it after
+playing the fight.
+
+| What | Judgement | Why |
+|---|---|---|
+| Where the floor applies | On every blow and tick, from the fight's start until the fall, and never in phase 3 | The blow that carries it past 65% is written before it rises, so a floor held only in the air would let one blow take it from 66% to 10% and skip the conduits. A fight loaded below 30% is in phase 3 without having fallen (phases are not saved), and a floor there would leave it unkillable |
+| A direct write to health is not held | The floor is on the blow, not on `PreAttributeChange` | A load writes the saved health straight to the attribute ("a boss that was down to a tenth comes back down to a tenth", `FCataclysmSaveApply`), and a floor there would bring a fight saved at 20% back at 31% |
+
+**Its air clips are provisional** with every other clip, until the owner has seen them play.
+
+### What guards it
+
+Seven automation tests in `CataclysmPsykerTests.cpp` and the air rows of `tools/tests/test_psyker_matches_the_design.py`,
+which pin each figure the proposal and the design document state to the C++. Three P1 tests changed: the share with
+anchors and a phase change now includes the conduits (0.0125, not 0.025), the Psyker has five abilities, not three,
+and its change to phase 2 plays FlyingUP.
+
+---
+
 ## 2026-12-04 — Each arena's boss takes the ordinary dungeons defeated as its sub-types say, compounded, and five details the design leaves open are the coordinating session's judgements
 
 **Affects:** `game/Source/Cataclysm/Dungeon/CataclysmArenaBossStrength.h` and

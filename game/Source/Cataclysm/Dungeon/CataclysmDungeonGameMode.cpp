@@ -83,6 +83,7 @@
 #include "Character/CataclysmEnemyCharacter.h"
 #include "Character/CataclysmEnemyController.h"
 #include "Character/CataclysmGatekeeperCharacter.h"
+#include "Character/CataclysmPsykerBodyCharacter.h"
 #include "Character/CataclysmPsykerCharacter.h"
 #include "Character/CataclysmHellhoundCharacter.h"
 #include "Character/CataclysmWraithCharacter.h"
@@ -16616,7 +16617,9 @@ void ACataclysmDungeonGameMode::StepTrickOrTreat(
 bool ACataclysmDungeonGameMode::DiedAsAFloorsBoss(const AActor* Died)
 {
 	const ACataclysmEnemyCharacter* Creature = Cast<ACataclysmEnemyCharacter>(Died);
-	return Creature
+	// NOT ONE OF THE PSYKER'S MIRROR SPLIT BODIES, a Gatekeeper at the Psyker's rung that is a third of it: the Psyker's
+	// own death is the boss's (issue #3037, P3).
+	return Creature && !Creature->IsA<ACataclysmPsykerBodyCharacter>()
 		&& (Creature->IsBoss() || Creature->IsA<ACataclysmGatekeeperCharacter>());
 }
 

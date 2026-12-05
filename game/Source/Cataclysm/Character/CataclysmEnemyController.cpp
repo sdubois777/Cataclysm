@@ -1502,6 +1502,12 @@ void ACataclysmEnemyController::ShowWindUpMarker(
 	}
 }
 
+void ACataclysmEnemyController::CancelWindUp()
+{
+	WindingUpAbility = INDEX_NONE;
+	DismissWindUpMarker();
+}
+
 void ACataclysmEnemyController::DismissWindUpMarker()
 {
 	if (ACataclysmTelegraphMarker* Marker = WindUpMarker.Get())
