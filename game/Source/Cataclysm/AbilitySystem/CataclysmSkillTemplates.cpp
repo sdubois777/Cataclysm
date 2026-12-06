@@ -274,6 +274,10 @@ void UCataclysmStrikeSkill::ActivateAbility(
 			// DELIBERATELY NOT ENDED WHEN THE PLANT SUCCEEDED. The skill stays
 			// active for as long as the sword stands, so that the second press
 			// reaches `InputPressed` rather than the Special slot's cooldown.
+			//
+			// BUT THE ACT IS OVER: the sword is in the ground and the player is not swinging. The skill-use slow, the
+			// owner's ruling of 2026-12-06, ends with the swing's time.
+			NoteTheActIsOver();
 			return;
 		}
 
@@ -1870,6 +1874,11 @@ void UCataclysmProjectileSkill::ActivateAbility(
 				AlsoInFlight.Add(Shot);
 			}
 		}
+
+		// THE LAST SHOT HAS LEFT, AND THE SKILL RUNS ON WHILE IT FLIES. The skill-use slow, the owner's ruling of
+		// 2026-12-06, lasts "until the last shot leaves", not while shots fly, so the act is over here. A rack returned
+		// above and its act ends with the rack, at `EndAbility`.
+		NoteTheActIsOver();
 	};
 
 	// SHARED PIECE B, A DELAYED CAST AT A DISTANT POINT (the War weapon skills, issue #2972, slice WS3): Artillery

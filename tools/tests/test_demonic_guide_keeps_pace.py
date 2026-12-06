@@ -72,8 +72,10 @@ def test_the_share_is_below_one_and_named_in_the_rules_description() -> None:
 
 def test_each_step_sets_the_guides_walk_from_the_players_own() -> None:
     step = squeeze(body(code(MODE), "void ACataclysmDungeonGameMode::StepDemonicGuide(", "CataclysmDungeonGameMode.cpp"))
-    assert "Player->GetCharacterMovement()" in step, "the step no longer reads the player's movement"
-    assert ("Guide->SetGuideWalkSpeed(PlayerMovement->MaxWalkSpeed * Effects::DemonicGuideWalkShareOfPlayer)"
+    # THE PLAYER'S SPEED WITHOUT THE SKILL-USE SLOW, the coordinating session's ruling of 2026-12-06: what keeps pace
+    # with the player follows its speed without the slow. Until then this read the movement component's MaxWalkSpeed,
+    # which now holds the slow while a skill is in use.
+    assert ("Guide->SetGuideWalkSpeed(Player->WalkSpeedToKeepPaceWithCm() * Effects::DemonicGuideWalkShareOfPlayer)"
             in step), "the step no longer sets the guide's walk to its share of the player's own walk speed"
 
 

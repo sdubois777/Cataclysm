@@ -3718,10 +3718,11 @@ void ACataclysmDungeonGameMode::StepTheReapersWalk(ACataclysmPlayerCharacter* Pl
 {
 	// HALF THE PLAYER'S WALK, READ ON EVERY BEAT, issue #2988: a speed buff, a slow or gear reaches it within a beat.
 	ACataclysmWraithCharacter* Reaper = Cast<ACataclysmWraithCharacter>(TheReaper.Get());
-	const UCharacterMovementComponent* Theirs = IsValid(Player) ? Player->GetCharacterMovement() : nullptr;
-	if (IsValid(Reaper) && Theirs)
+	// THE SPEED BEFORE THE SKILL-USE SLOW, the coordinating session's ruling of 2026-12-06, so it does not slow down
+	// each time the player swings (`ACataclysmCharacterBase::WalkSpeedToKeepPaceWithCm`).
+	if (IsValid(Reaper) && IsValid(Player))
 	{
-		Reaper->FollowThePlayersWalk(Theirs->MaxWalkSpeed);
+		Reaper->FollowThePlayersWalk(Player->WalkSpeedToKeepPaceWithCm());
 	}
 }
 
@@ -8065,10 +8066,9 @@ void ACataclysmDungeonGameMode::StepDemonicGuide(
 
 		// AND IT WALKS AT ITS SHARE OF THE PLAYER'S OWN WALK SPEED, read now, so a faster or a slowed player has a
 		// faster or a slower guide. Issue #2790.
-		if (const UCharacterMovementComponent* PlayerMovement = Player->GetCharacterMovement())
-		{
-			Guide->SetGuideWalkSpeed(PlayerMovement->MaxWalkSpeed * Effects::DemonicGuideWalkShareOfPlayer);
-		}
+		// THE SPEED BEFORE THE SKILL-USE SLOW, the coordinating session's ruling of 2026-12-06, so it does not slow
+		// down each time the player swings (`ACataclysmCharacterBase::WalkSpeedToKeepPaceWithCm`).
+		Guide->SetGuideWalkSpeed(Player->WalkSpeedToKeepPaceWithCm() * Effects::DemonicGuideWalkShareOfPlayer);
 
 		// ITS FOOTPRINTS: printed along where it walked since the last beat, at its feet, and aged by this beat unless it
 		// waits for the player. Issue #2862. AND ITS STEADY RING, moved to its feet. Until 2026-12-02 the chain was
