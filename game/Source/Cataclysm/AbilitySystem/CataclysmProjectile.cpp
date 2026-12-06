@@ -32,6 +32,9 @@
 #include "Engine/StaticMesh.h"
 #include "Engine/World.h"
 
+const TCHAR* ACataclysmProjectile::EndBurstMetresStat = TEXT("projectile_end_burst_metres");
+const TCHAR* ACataclysmProjectile::EndBurstDamageStat = TEXT("projectile_end_burst_damage");
+
 namespace
 {
 	/**
@@ -331,6 +334,20 @@ ACataclysmProjectile* ACataclysmProjectile::Fire(
 		// AND THE SKILL'S RANGE WITH ITS INCREASES, read now while the use is live, for the line `Finish` logs: a shot
 		// given less than this was sent short of its skill's range. The owner's report of 2026-12-02.
 		Projectile->ScaledRangeAtFireCm = Firing->ScaledRangeCm();
+
+		// AND WHETHER ITS END BURST MAY STRIKE AGAIN WHAT IT PIERCED, the shotgun stat asked of the firing skill now.
+		Projectile->bEndBurstStrikesAgain = Firing->CanShotgun();
+	}
+
+	// AND ITS END BURST, asked of the firer with the tags it was fired with, now while the use is live, as the figures
+	// above are. Only a piercing shot reads it (`Finish`). Nought and 100 for a firer with no stat line, a creature's.
+	if (const UCataclysmAbilitySystemComponent* Asking =
+			Cast<const UCataclysmAbilitySystemComponent>(UCataclysmTargeting::AbilitySystemOf(Instigator)))
+	{
+		Projectile->EndBurstRadiusCm =
+			FMath::Max(0.0f, Asking->StatForSkill(FName(EndBurstMetresStat), InSkillTags, 0.0f)) * 100.0f;
+		Projectile->EndBurstDamagePercent =
+			FMath::Max(0.0f, Asking->StatForSkill(FName(EndBurstDamageStat), InSkillTags, 100.0f));
 	}
 	Projectile->bBurns = bInBurns;
 
@@ -1195,6 +1212,40 @@ void ACataclysmProjectile::Finish()
 			{
 				StrikeTheWearerInItsBlast(Wearer, LandedBefore);
 			}
+			LandedContacts = LandedBefore + (bAnyLanded ? 1 : 0);
+		}
+	}
+
+	// A PIERCING SHOT A ROW GAVE AN END BURST STRIKES EVERY ENEMY WITHIN IT WHERE IT STOPPED, at the row's share of its
+	// damage. "Your Siege Bolt bursts where its flight ends, dealing 50% of its damage in 3 metres". NOT AN ENEMY IT
+	// ALREADY STRUCK ON ITS WAY, NOR ONE ANOTHER SHOT OF ITS USE LANDED ON, unless its use shotguns: the owner, 2026-12-05,
+	// "anything that sends multiple projectiles/explosions/fissures/etc can only hit the same target once". NOT FOR A SHOT
+	// A VOID AURA CONSUMED, which ends with no blast. ONE LANDING, as the blast above is: every enemy in the burst is
+	// struck at the count the shot arrived with.
+	if (bPierces && EndBurstRadiusCm > 0.0f && !bConsumedByAVoidAura)
+	{
+		if (AActor* Firer = GetOwner())
+		{
+			const int32 LandedBefore = LandedContacts;
+			const float ShotPercent = DamagePercent;
+			DamagePercent = ShotPercent * EndBurstDamagePercent / 100.0f;
+			bool bAnyLanded = false;
+			for (AActor* Target : UCataclysmTargeting::FindEnemiesInSphere(
+					GetWorld(), Firer, GetActorLocation(), EndBurstRadiusCm))
+			{
+				if ((!bEndBurstStrikesAgain && AlreadyHit.Contains(Target)) || WasLandedOnByAnotherOfItsUse(Target))
+				{
+					continue;
+				}
+				LandedContacts = LandedBefore;
+				HitOne(Target);
+				if (LandedContacts > LandedBefore)
+				{
+					bAnyLanded = true;
+					++EndBurstLandings;
+				}
+			}
+			DamagePercent = ShotPercent;
 			LandedContacts = LandedBefore + (bAnyLanded ? 1 : 0);
 		}
 	}

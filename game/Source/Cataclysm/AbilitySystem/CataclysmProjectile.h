@@ -534,6 +534,37 @@ public:
 	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Projectile")
 	bool bPierces = false;
 
+	/**
+	 * Metres, asked with the firing skill's tags when it is fired: above nought, a PIERCING shot also strikes every
+	 * enemy within this radius of where it stops, at `EndBurstDamagePercent` of its damage. "Your Siege Bolt bursts
+	 * where its flight ends, dealing 50% of its damage in 3 metres" (pool row WAR-2HXB-H-4, the owner's "explodes at the
+	 * end" example). A shot that does not pierce already blasts where it stops, in `Finish`, and is not given a second.
+	 */
+	static const TCHAR* EndBurstMetresStat;
+
+	/** The share of the shot's damage its end burst strikes at, in percent. 100 when no row states one. */
+	static const TCHAR* EndBurstDamageStat;
+
+	/** `EndBurstMetresStat` in centimetres, copied when it was fired. Nought for no burst. Read by tests. */
+	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Projectile")
+	float EndBurstRadiusCm = 0.0f;
+
+	/** `EndBurstDamageStat`, copied when it was fired. Read by tests. */
+	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Projectile")
+	float EndBurstDamagePercent = 100.0f;
+
+	/**
+	 * Whether its end burst may strike an enemy the shot already struck on its way: its firing skill could shotgun
+	 * (`UCataclysmSkillTemplate::CanShotgun`) when it was fired. Read there because a single shot never carries
+	 * `bShotguns`, which is set only for a use that fires several.
+	 */
+	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Projectile")
+	bool bEndBurstStrikesAgain = false;
+
+	/** How many enemies its end burst landed on. Read by tests. */
+	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Projectile")
+	int32 EndBurstLandings = 0;
+
 	/** Whether it is on its way back. Emberhurl "returns to your hand". */
 	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Projectile")
 	bool bReturning = false;
