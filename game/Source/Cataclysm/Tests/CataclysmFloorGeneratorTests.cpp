@@ -2685,10 +2685,12 @@ bool FCataclysmBossRoomShapeTest::RunTest(const FString& Parameters)
 		TestFalse(TEXT("and is solid"), Plan.IsFloor(Pillar));
 	}
 
-	// THE PILLARS' INNER FACES ARE INSIDE PSYCHIC COLLAPSE'S 6.5 M CAP: a cell centre 8 m out, less half a cell.
+	// THE PILLAR CELLS' INNER EDGES ARE INSIDE PSYCHIC COLLAPSE'S 6.5 M CAP: a cell centre 8 m out, less half a cell.
+	// This is the plan's cell, which is solid. The stone pillar standing on it is narrower since 2026-12-06
+	// (`ACataclysmDungeonFloor::RoundRoomPillarRadiusCm`), so the stone's own near face is further out than this edge.
 	const float PillarInnerFaceCm = FCataclysmFloorGenerator::CataclysmBossRoomPillarCells
 		* FCataclysmFloorGenerator::CellSizeCm - FCataclysmFloorGenerator::CellSizeCm * 0.5f;
-	TestEqual(TEXT("**a pillar's inner face is 6 m from the centre**"), PillarInnerFaceCm, 600.0f);
+	TestEqual(TEXT("**a pillar cell's inner edge is 6 m from the centre**"), PillarInnerFaceCm, 600.0f);
 	TestTrue(TEXT("which is inside the 6.5 m cap"), PillarInnerFaceCm < 650.0f);
 
 	// EVERY WALKABLE CELL CAN BE WALKED TO FROM WHERE THE PLAYER ARRIVES.

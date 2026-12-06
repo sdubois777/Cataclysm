@@ -460,8 +460,11 @@ public:
 	 * own default and could not tell that apart from the values never being
 	 * applied. Measured: before this was public, two of the three tests in
 	 * CataclysmEnemyAttributeTests.cpp failed for exactly that reason.
+	 *
+	 * `Caller` NAMES WHO ASKED, for the warning it writes when it runs after the creature's first frame in combat
+	 * (`bEnteredCombat`): it writes every starting figure again, health included. Added after the owner's seventh play of the Psyker's fight, 2026-12-06, when the owner saw its boss bar refill during a Psychic Nova and the log could not say why.
 	 */
-	void ApplyStartingAttributes();
+	void ApplyStartingAttributes(const TCHAR* Caller = TEXT("a caller that did not name itself"));
 
 	/**
 	 * Multiplies this creature's maximum health from now on, and fills it. Issue #1715:
@@ -2403,6 +2406,63 @@ public:
 	 * @return whether the phase changed
 	 */
 	bool RefreshPhase();
+
+	/**
+	 * On a boss, write one fight-log line when the cuts on what it deals change: each cut by name and percent, from
+	 * `UCataclysmAbilitySystemComponent::DamageCutsDescription`, and one line when the last of them ends. Nothing is
+	 * written while nothing changes, nor before the first cut. Ruled by the coordinating session after the owner's
+	 * seventh play of the Psyker's fight, 2026-12-06, when every blow the Psyker sent was 0.8 of its designed share and
+	 * the log did not say why.
+	 *
+	 * Called each frame from `Tick`. PUBLIC SO A TEST CAN CALL IT, because no automation test ticks a world.
+	 *
+	 * @return whether it wrote a line
+	 */
+	bool NoteDamageCutsIfChanged();
+
+	/** The cuts the last such line named; empty before the first and after the last ends. */
+	FString DamageCutsLogged;
+
+	/**
+	 * One line saying a boss's health: its phase, its health and maximum, and its energy shield if it has any. Written
+	 * on every phase change (`RefreshPhase`) and every `BossHealthLineIntervalSeconds` in combat (`NoteCombatFrame`).
+	 * Added after the owner's seventh play of the Psyker's fight, 2026-12-06, when the owner saw its boss bar refill during a Psychic Nova and the log could not say why. `Why` says which.
+	 */
+	FString BossHealthLine(const TCHAR* Why) const;
+
+	/**
+	 * One frame of its fight, `bInCombat` being whether its brain has a target. The first such frame sets
+	 * `bEnteredCombat`, after which `ApplyStartingAttributes` warns. On a boss it writes `BossHealthLine` on that first
+	 * frame and every `BossHealthLineIntervalSeconds` after while in combat; and with it, on a boss carrying
+	 * Relentless, the health its regeneration restored since the last such line (`NoteRegeneratedHealth`).
+	 *
+	 * Called each frame from `Tick`. PUBLIC SO A TEST CAN CALL IT with a clock of its own, because no automation test
+	 * ticks a world.
+	 *
+	 * @return whether it wrote the health line
+	 */
+	bool NoteCombatFrame(float NowSeconds, bool bInCombat);
+
+	/** Count `Restored` toward the Relentless line's window; nothing below nought. Public for the same reason. */
+	void NoteRegeneratedHealth(float Restored);
+
+	/** Forwards each regeneration step's health to `NoteRegeneratedHealth`. */
+	virtual void OnHealthRegenerated(float Restored) override;
+
+	/** How often a boss in combat writes its health: every 5 seconds, as the coordinating session asked. */
+	static constexpr float BossHealthLineIntervalSeconds = 5.0f;
+
+	/** Whether its brain has had a target on any frame so far. */
+	bool bEnteredCombat = false;
+
+	/** When the next health line is due, in world seconds; below nought until its first frame in combat. */
+	float NextBossHealthLineAtSeconds = -1.0f;
+
+	/** When the Relentless line's window began, in world seconds; below nought before its first health line. */
+	float RegenerationWindowBeganAtSeconds = -1.0f;
+
+	/** The health its regeneration restored in that window. */
+	float RegeneratedInWindow = 0.0f;
 
 	/** The highest phase this creature has reached. One until it loses health. */
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Cataclysm|Enemy")

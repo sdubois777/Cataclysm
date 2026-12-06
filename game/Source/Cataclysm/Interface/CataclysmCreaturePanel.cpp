@@ -56,6 +56,22 @@ bool UCataclysmCreaturePanel::SuppressedBy(bool bBossBarShows, const AActor* Cre
 		&& (Creature == Boss || UCataclysmBossBar::RaisedByTheFight(Creature));
 }
 
+bool UCataclysmCreaturePanel::LogsAChange(const AActor* Last, bool bLastHidden, const AActor* Now, bool bNowHidden)
+{
+	return Now != nullptr && (Now != Last || bNowHidden != bLastHidden);
+}
+
+FString UCataclysmCreaturePanel::LogLineFor(const FString& Name, float Health, float MaxHealth, bool bIsTheBoss,
+											bool bHiddenUnderTheBossStrip)
+{
+	const float Percent = MaxHealth > 0.0f ? Health / MaxHealth * 100.0f : 0.0f;
+	return FString::Printf(TEXT("CREATURE PANEL: %s %s: health %.0f of %.0f, %.1f%%; %s."),
+						   bHiddenUnderTheBossStrip ? TEXT("hidden, because the boss strip stands in for")
+													: TEXT("now describing"),
+						   Name.IsEmpty() ? UnnamedCreature : *Name, Health, MaxHealth, Percent,
+						   bIsTheBoss ? TEXT("it is the boss") : TEXT("it is not the boss"));
+}
+
 bool UCataclysmCreaturePanel::ShouldShowFor(const AActor* Creature,
 											const AActor* LocalPlayerPawn,
 											float Health, float MaxHealth)

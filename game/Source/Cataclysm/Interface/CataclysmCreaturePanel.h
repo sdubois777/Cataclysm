@@ -89,6 +89,25 @@ public:
 	static bool SuppressedBy(bool bBossBarShows, const AActor* Creature, const AActor* Boss);
 
 	/**
+	 * Whether what the panel does this frame differs from what the fight log last said it did: it describes another
+	 * creature (`Now` is not `Last`), or the same one is shown where it was hidden under the boss strip, or hidden where
+	 * it was shown. The HUD writes `LogLineFor` only then, so a creature held on screen writes one line, not one a frame.
+	 *
+	 * ADDED AFTER THE OWNER'S SEVENTH PLAY OF THE PSYKER, 2026-12-06. The owner saw a health bar at the top of the
+	 * screen refill during a Psychic Nova, while the log has the boss's health falling. This panel stands directly under
+	 * the boss strip and describes the last creature the cursor was on, so a full-health creature described there is
+	 * one explanation; the coordinating session asked for the line so the next fight's log can say.
+	 */
+	static bool LogsAChange(const AActor* Last, bool bLastHidden, const AActor* Now, bool bNowHidden);
+
+	/**
+	 * The fight-log line for that change: the creature's name, its health and maximum, whether it is the boss, and
+	 * whether the panel is now describing it or hidden for it because the boss strip stands in (`SuppressedBy`).
+	 */
+	static FString LogLineFor(const FString& Name, float Health, float MaxHealth, bool bIsTheBoss,
+							  bool bHiddenUnderTheBossStrip);
+
+	/**
 	 * Whether a creature is still described this long after the cursor last
 	 * pointed at it.
 	 *

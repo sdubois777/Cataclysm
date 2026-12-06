@@ -2,6 +2,248 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-06 — Dungeons mix the creatures of every active Cataclysm, and each Cataclysm's objectives open only its own boss
+
+**Affects:** `docs/Cataclysm_GDD_v2.md` ("Dungeon Modifiers", "Enemy Modifiers", "Ending a Run", "How many objectives
+each Cataclysm asks for", "How many Cataclysms must be finished to unlock the Cataclysm dungeon" and "The Cataclysm
+dungeon as boss arenas") and `docs/Proposal_Cataclysm_Boss_Room.md` (where it states the arenas' order and the unlock
+rule). **Both rulings are design only: nothing in the game or the simulation is built to them yet.** The project owner
+said: "This work doesn't need to be done now btw, I just wanted to clarify it all before we got too far ahead".
+
+### Ruling A: dungeons with the creatures of every active Cataclysm
+
+The project owner, 2026-12-06, verbatim: "Well that's the point of having resistances, eventually you'll need to cap
+all 8. So yes, we do want mixed cataclysm dungeons spawning in enemies from all active cataclysms, and those enemies
+carry their damage type, modifiers shouldn't change their damage type."
+
+Ruled, not yet built:
+
+- **Each dungeon keeps one main Cataclysm**, the one that sent it.
+- **Dungeon modifiers: half from the main Cataclysm, the rest from the others.** At tier 2, 1 and 1. At tier 3, 3
+  modifiers: 2 from the main Cataclysm and 1 from one of the other two. The rest are spread as evenly as possible over
+  the other active Cataclysms: no other Cataclysm gets a second before each has one, and when they do not divide evenly,
+  which ones get the extra is picked at random. A Sacrificial dungeon has double the modifiers and splits them the same
+  way.
+- **Enemies: 50% the main Cataclysm's**, the rest spread as evenly as possible over the other active Cataclysms: no
+  other Cataclysm gets a second enemy before each has one, and when they do not divide evenly, which ones get the extra
+  is picked at random.
+- **Each enemy deals its own Cataclysm's damage type.** Its modifiers do not change it.
+- **Enemy modifiers: each modifier an enemy rolls has a 50% chance of coming from the main Cataclysm's list**, and
+  otherwise comes from the other active Cataclysms' lists. Generic modifiers stay open to every enemy.
+- **Drops lean toward the enemy's own Cataclysm.**
+- **Each Cataclysm's enemies carry a colour tint, and the name and the creature panel say which Cataclysm**, until War
+  and Death have creatures of their own.
+
+**It replaces the rule of 2026-11-25** (the design document's sentence beginning "An enemy draws its modifiers from
+its own Cataclysm's column and the Generic one"), once it is built. Today's game:
+`UCataclysmDungeonModifierRules::PoolFor` pools the columns of every active Cataclysm, each with an equal chance, and
+an enemy draws from its dungeon's Cataclysm's column and the Generic one.
+
+**Read by the session that wrote this entry, and to be confirmed when it is built:**
+
+- "Half, rounded up" from the main Cataclysm, which gives the owner's 1 of 2 and 2 of 3.
+- **The coordinating session's reading of "evenly/ish"**, from the owner's "the rest would be split evenly/ish
+  among the remaining active types": the rest, of modifiers and of enemies, are spread as evenly as possible over the
+  other active Cataclysms, so no other Cataclysm gets a second before each has one, and when they do not divide
+  evenly, which ones get the extra is picked at random. At tier 3 that is 2 from the main Cataclysm and 1 from one of
+  the other two; at tier 8, 4 modifiers go to 4 of the 7 other Cataclysms, one each.
+
+**Not settled:**
+
+- How a Generic modifier's chance sits beside the 50%.
+- How much drops lean toward the enemy's Cataclysm.
+- Whether the creatures a dungeon modifier raises, a Horde dungeon's waves and a Fallen City's creatures follow the
+  same split.
+
+### Ruling B: each Cataclysm's objectives open only its own boss
+
+The project owner, 2026-12-06, verbatim: "Or, we can make it so you can only fight the bosses of the quests you've
+cleared and then that type of quest dungeon stops spawning and the current ones are defeated and the dungeons and mobs
+stop rolling modifiers from that cataclysm?"
+
+The owner then chose from options the coordinating session wrote. These are that session's labels, not the owner's
+own words; "(Recommended)" marks the option it recommended. Ruled, not yet built:
+
+- **Clearing a Cataclysm's quest objectives opens only that Cataclysm's boss**: "When its boss dies (Recommended)".
+- **When that boss dies, the Cataclysm stops**: "All its dungeons (Recommended)". It sends no more dungeons of any
+  kind, every standing dungeon it sent is removed, and its dungeon modifiers and enemies leave the mix.
+- **The run is won when every active Cataclysm's boss is dead**: "Beat every active boss (Recommended)". Each boss is
+  fought in its own arena, in any order the player unlocks them.
+- **The quest counts are open**: "Measure first (Recommended)". Today's counts are Demonic 10, War 10, Death 5, and 58
+  across all eight (the simulation's `QUEST_OBJECTIVES`). The measurement compares the full counts against each count
+  divided by the square root of the number of Cataclysms faced, rounded up, with today's half rule as the baseline,
+  for the win rate and the days to win at each tier.
+
+**It replaces two rules**, once it is built:
+
+- The unlock rule "meet the quest objectives of half of the Cataclysms you are facing, rounded up" (the owner,
+  2026-09-06).
+- The order of 2026-12-02 and 2026-12-04: one arena per Cataclysm, fought in sequence, the newest Cataclysm's boss last
+  (issue [#3037](https://github.com/sdubois777/Cataclysm/issues/3037), `docs/Proposal_Cataclysm_Boss_Room.md`).
+
+**Not settled**, because the arena rules were written for one sealed sequence:
+
+- Which rung each boss holds, since the rung went by position.
+- Whether the door seals and health carries between arenas.
+- Which boss drops the hoard, since only the last arena's did.
+- The Last Stand as arenas.
+- The risk constants `M`.
+- How a saved Cataclysm dungeon converts when it loads.
+
+The design document lists these under "The Cataclysm dungeon as boss arenas".
+
+---
+
+## 2026-12-06 — A boss writes its health to the log every 5 s in combat and on each phase change, starting attributes written mid-fight warn, and the creature panel says what it describes
+
+**Affects:** `game/Source/Cataclysm/Character/CataclysmEnemyCharacter.h` and `.cpp` (`BossHealthLine`, `NoteCombatFrame`, `NoteRegeneratedHealth`, the `Caller` argument of `ApplyStartingAttributes`), `game/Source/Cataclysm/Character/CataclysmCharacterBase.h` and `.cpp` (`OnHealthRegenerated`, called from `RegenerationStep`), `tools/tests/test_hooks_no_headless_test_can_drive_still_call_their_jobs.py` (the health read listed as a question), `game/Source/Cataclysm/Dungeon/CataclysmDungeonGameMode.cpp` (the one caller outside the setters), `game/Source/Cataclysm/Interface/CataclysmCreaturePanel.h` and `.cpp` (`LogsAChange`, `LogLineFor`), `game/Source/Cataclysm/Interface/CataclysmHUD.h` and `.cpp` (`DrawCreaturePanel`), `game/Source/Cataclysm/Tests/CataclysmBossHealthLogTests.cpp`, `tools/tests/test_boss_health_lines.py`.
+
+### Why
+
+In the seventh play of the Psyker's fight the owner saw the boss's health go back to full during a Psychic Nova, phased the Psyker a second time, and saw no flying phase. The owner's words: "yeah the healthbar at the top refilled." The log of that fight does not show a refill. Rebuilt from its hit lines, the Psyker's health fell steadily, from 72.85% when the Nova began to the 65.0% its phase-two line gives. **The cause is not found.** The top bar reads the same health and maximum as the phase check, and no line in that log was written when the boss's health was written or regenerated. So whether the health refilled or only the display did cannot be told from that log. The coordinating session asked for three lines so the next fight settles it, and ruled that Relentless itself is not changed until the line shows what it does. It asked for a fourth because the creature panel, which describes the last creature the cursor was on, stands directly under the boss strip: a full-health creature described there is the best remaining explanation, and the log could not say whether one was.
+
+### What it writes
+
+- **On a boss** (rarity rung 4 and up), on its first frame with a target, every 5 s after that while it has one (`BossHealthLineIntervalSeconds`), and on every phase change: `BOSS HEALTH (<why>): <boss> in phase <n> of <count>: health <h> of <max>, <percent>%`. When the boss has a maximum energy shield, the line adds `; energy shield <es> of <max>`.
+- **On any enemy**, a Warning whenever `ApplyStartingAttributes` runs after the creature's first frame in combat: `<creature>: ApplyStartingAttributes ran from <caller> after its first frame in combat, with health <h> of <max> before it; it writes every starting figure again, health included.` Each of the nine setters that call it passes its own name, and so does the floor's every-creature modifier in the game mode. A Python check fails if a call outside the tests passes no name.
+- **On a boss carrying Relentless**, with each 5 s health line: `RELENTLESS: <boss> regenerated <amount> health in the last <seconds> s, <rate> a second; its health regeneration reads <rate> a second, and <share>% of its maximum health a second is <amount>.` The amount is what the regeneration steps actually restored. `RegenerationStep` reads health either side of `UCataclysmRegeneration::ApplyStep` and passes the difference to `OnHealthRegenerated`, so a step that restores nothing counts nothing.
+- **From the creature panel**, once each time it takes up a different creature and once each time it is hidden for one because the boss strip stands in (`UCataclysmCreaturePanel::SuppressedBy`): `CREATURE PANEL: now describing <name>: health <h> of <max>, <percent>%; it is not the boss.`, or `CREATURE PANEL: hidden, because the boss strip stands in for <name>: ...; it is the boss.` A creature held on screen writes one line, not one a frame (`LogsAChange`).
+
+`RegenerationStep` calls `UCataclysmVitalAttributeSet::GetHealthAttribute` directly, and `tools/tests/test_hooks_no_headless_test_can_drive_still_call_their_jobs.py`, which fails on any call in that hook it does not list, lists it under `questions`: it reads a value and does no job. A member function wrapping the read was tried first and undone at the coordinating session's ruling, because it hid the call from that check. `test_boss_health_lines.py` pins the read itself.
+
+### Tests
+
+Unreal, new, in the group `Cataclysm.BossHealthLog.`:
+
+- `ABossWritesItsHealthOnItsFirstFrameInCombatAndEveryFiveSecondsAfter`
+- `ABossWritesItsHealthOnAPhaseChange`
+- `ACreatureBelowTheBossRungsWritesNoHealthLineWhenItsPhaseChanges` (the control: the same phase change one rung below the bosses writes no line)
+- `StartingAttributesWrittenAfterTheFirstFrameInCombatWarnAndNameTheSetter`
+- `ARelentlessBossSaysWhatItsRegenerationRestoredInEachWindow`
+- `TheCreaturePanelLogsEachCreatureItTakesUpAndEachHidingOnce`
+- `TheCreaturePanelLineGivesTheNameHealthAndWhetherItIsTheBoss`
+
+The last one also records, as information, the health the regeneration timer actually restored over the window. Python, new: `tools/tests/test_boss_health_lines.py`.
+
+---
+
+## 2026-12-06 — A boss's fight log names each cut on what it deals, when the cuts change
+
+**Affects:** `game/Source/Cataclysm/AbilitySystem/CataclysmAbilitySystemComponent.h` and `.cpp` (`DamageCutsDescription`), `game/Source/Cataclysm/Character/CataclysmEnemyCharacter.h` and `.cpp` (`NoteDamageCutsIfChanged`, called from `Tick`), `game/Source/Cataclysm/Tests/CataclysmBossDamageCutLogTests.cpp`, `tools/tests/test_boss_damage_cut_line.py`.
+
+### Why
+
+In the seventh play of the Psyker's fight every blow it sent was 0.8 of its designed share (the same day's entry on the Psyker's shots, ruled item 4). `UCataclysmSkillEffects::WeaponDamageOf` cuts what a creature's blow is worth by a debuff's "deals less" cut, a Siphon's, an ailment's damage-dealt rider and Weaken, and none of them was logged, so which one did it could not be told from the log. The coordinating session accepted the 0.8 as the player's own damage cut on the boss, working as designed, and ruled: "add one boss fight-log line that names each active damage cut on the boss when it changes, with its source row and percent. Add a test that the line is written when a cut is laid and when it ends."
+
+### What it writes
+
+On a boss (rarity rung 4 and up), one `LogCataclysm` line when the set of cuts on it changes, for example:
+
+`<boss>'s damage cuts changed: a blow sends 0.800 of its attack damage's base. Status.Debuff.Cripple 20.0% less (debuffed_enemies_deal_less_percent, laid by <the player>)`
+
+and, when the last one ends, `<boss>'s damage cuts changed: none now, so a blow sends its whole attack damage.` Nothing is written before the first cut or while nothing changes. A Siphon's cut is named by its stat (`siphon_enemies_deal_less_percent`), an ailment's rider by the ailment and who laid it, and Weaken as the attack damage held below its base.
+
+**The source row is not named**, which the ruling asked for. A stat's modifiers record only the kind of source they came from (an enchantment, a passive keystone, a gear affix and so on), never the row, so the stat and the character who laid the cut are the most the line can say. Carrying the row's name through the stat pipeline is a larger change and is not made here.
+
+The boss asks every frame, because nothing announces a debuff ending: the record of a debuff's cut counts only while the debuff's tag is held, and is read, not told.
+
+### Tests
+
+Unreal, new: `Cataclysm.BossDamageCutLog.ABossWritesALineNamingACutWhenItIsLaidAndAnotherWhenItEnds` (a Cripple of a 20% row on a boss: no line before it, one line naming the debuff, its percent, the stat, who laid it and "a blow sends 0.800", no second line while it holds, and one saying none is left once the Cripple ends) and `Cataclysm.BossDamageCutLog.ACreatureBelowTheBossRungsWritesNoLine` (the control). Python, new: `tools/tests/test_boss_damage_cut_line.py` reads that `Tick` calls the check and that the description reads each cut `WeaponDamageOf` applies.
+
+---
+
+## 2026-12-06 — The boss room's stone pillars are halved, to 2 m across, and cover may take a Movement skill to reach
+
+**Affects:** `game/Source/Cataclysm/Dungeon/CataclysmDungeonFloor.h` (`RoundRoomPillarRadiusCm`, 200 to 100), comments in `CataclysmBreakablePillar.cpp`, `CataclysmFloorPlan.h`, `CataclysmPsykerCharacter.h` and `CataclysmBreakablePillarTests.cpp`, `tools/tests/test_boss_room_pillars_are_halved.py`, `docs/Cataclysm_GDD_v2.md` (the cover rule and the Psyker's Nova bullet), `docs/Proposal_Psyker_Boss_Fight.md` (row 14 and Psychic Collapse's row 0), `docs/Proposal_Cataclysm_Boss_Room.md` (row S3b).
+
+### What the owner said
+
+After the seventh play of the Psyker's fight, on 2026-12-06, the project owner, verbatim:
+
+> "I think we should cut the width of the pillars by around half, it's ok if the player needs to use a movement skill to get to safety so don't adjust the speed of the abilities."
+
+### Which pillars
+
+The four stone pillars of the round boss room (`ACataclysmBreakablePillar`), 8 m out on the axes, which shelter the player from Psychic Nova and Psychic Collapse and stop Hurled Ruin. The coordinating session read "get to safety" as these. The Soul Anchors and Psychic Conduits, which fire the shots, are creatures with bodies of their own and are not changed.
+
+### What changes
+
+The pillar's radius is halved, from 200 cm to 100 cm: its drawn mesh, its collision and its navigation block all read the one constant. The navigation block was the pillar's whole 4 m cell and is now a 2 m square, so the ground of the cell round the pillar can be walked and a player can stand close behind it. The cell stays solid in the floor plan.
+
+Shelter from the room's middle, computed as the proposal's figures were (a wedge bounded by the lines from the middle that touch the pillar; the worst-placed player at the wall, 22 m out, half-way between two pillars):
+
+| | 4 m across (before) | 2 m across (now) |
+|---|---|---|
+| The wedge a pillar shelters | 29° | 14.4° |
+| Its width at the wall | 11.4 m | 5.5 m |
+| The worst-placed player's distance to shelter | 11.2 m | 13.5 m |
+| At the default 4 m a second | 2.8 s | 3.4 s |
+| At the 5.92 m a second assumed since the sixth play | 1.9 s | 2.3 s |
+
+**No warning time and no speed changed**, as the owner said. Psychic Nova warns for about 4.04 s, so the worst-placed player still reaches cover on foot at 4 m a second (0.3 s to see it, then 3.4 s). Psychic Collapse with none of its bodies killed warns for 3.1 s, which leaves 2.8 s after 0.3 s to see it: enough at 5.92 m a second, not enough at 4. There the player needs a Movement skill, which the owner accepted.
+
+### The walk-out rule is about open floor
+
+"Every telegraph is escaped by walking" (the GDD's "How long a wind-up lasts") sets how long a marker on open floor warns, so that every class can walk out of it. It does not promise that cover can be reached on foot. Psychic Nova and Psychic Collapse are escaped by cover, and reaching cover may take a Movement skill. The GDD's cover bullet now says so.
+
+### The pillar cells stay 8 m out
+
+The pillar cells were put 8 m out so that a pillar's inner face, 6 m out, was inside Psychic Collapse's 6.5 m cap (`FCataclysmFloorGenerator::CataclysmBossRoomPillarCells`, the coordinating session's judgement of 2026-12-04). The cell is still solid to its 6 m edge, but the halved stone on it has its near face at 7 m, outside that cap. The coordinating session ruled on 2026-12-06 that nothing changes: the reason for the 8 m centres ended on 2026-12-05, when Psychic Collapse became larger than the cap and began to use the Nova's pillar cover, so a stone face at 7 m changes nothing in play.
+
+### What this does not settle
+
+Whether 2 m pillars make Psychic Collapse too hard for a player with no Movement skill ready is for the owner's next play. `Cataclysm.Psyker.InTheRoundBossRoomItsBodiesLandOnOpenFloor` stands in its own 4 m squares for the pillars and is left as it is: they hold the new 2 m pillar, so a point it finds clear of them is clear of the pillar.
+
+### Tests
+
+The boss room's mesh (`Cataclysm.DungeonFloor.`), the pillars' three blocks (`Cataclysm.BreakablePillar.`) and the Nova's shelter (`Cataclysm.Psyker.`) are re-run. Two existing tests did not read the constant, and the whole Unreal run at this change printed 6747 of 6749: `Cataclysm.DungeonFloor.ABossRoomsFloorReachesItsRoundWallAndNothingLiesBeyondIt` required a shot from the centre to stop at 600 cm, the old near face, and `Cataclysm.DungeonFloor.ABrokenBossRoomPillarGivesItsCellToTheNavigationMesh` searched 150 cm round a pillar cell's middle, which now reaches the floor beside a standing pillar. With the coordinating session's approval both now read the pillar's radius: the first stops at the pillar's centre distance less its radius, and the second searches half its radius. A sweep of every C++ test for the old width corrected the statements that named it. Python, new: `tools/tests/test_boss_room_pillars_are_halved.py` checks the radius is half the cell's width across, that the navigation block reads it, and that the documents' 13.5 m is the distance the constants give.
+
+---
+
+## 2026-12-06 — The Psyker's pillar shots and Psychic Bolt fly on past where they were aimed, to the round room's width
+
+**Affects:** `game/Source/Cataclysm/Character/CataclysmPsykerCharacter.h` and `.cpp` (`SteadyShotReachCm`, `OnPastTheAim`, `FirePillarShots`, Psychic Bolt in `UseEnemyAbility`, and the stale "every 2 seconds" comment in `Tick`), `game/Source/Cataclysm/Tests/CataclysmPsykerTests.cpp`, `game/Source/Cataclysm/Tests/CataclysmBreakablePillarTests.cpp`, `tools/tests/test_psyker_shots_fly_on_past_the_aim.py`, `docs/Cataclysm_GDD_v2.md` (the Psyker's table and a bullet), `docs/Proposal_Psyker_Boss_Fight.md` (rows 11 and 13).
+
+### What the owner said
+
+After the seventh play of the fight, on the packaged build of `b806e70ba`, the project owner, verbatim:
+
+> "It's good enough for now. I think we need to increase the range of the pillar fireballs but other than that the telegraphs went much faster and it felt like if I wasn't always moving I would have gotten hit a lot more."
+
+### What the log shows
+
+From `Cataclysm-psyker-fight-7.log`. **The log records no pillar shot**: the per-shot line in `ACataclysmProjectile::Finish` is written only for a shot a player's skill fired. So the shot count is reconstructed from when each pillar stood and the 6-second volley clock, whose start is not logged, and could be off by a few.
+
+- About 29 pillar shots: about 15 from the three Soul Anchors, 15:50:33 to 15:51:16, and about 14 from the three Psychic Conduits, 15:51:44 to 15:52:24.
+- One blow of a pillar shot's size, 115 sent, struck a Bolt Turret at 15:51:46. None struck the player: the player's two ranged hits, 504 taken, land as a Mind Rain and a Hurled Ruin landed.
+- 21 Psychic Bolts were begun, and no blow of a Bolt's size, about 229 sent, appears.
+- The player stood 4.9 to 35.7 m from the Psyker, a median of 9.3 m, in the 48 "ABILITY CHOICE" lines.
+
+**Why.** A shot had no range of its own. `ACataclysmProjectile::Fire` sets `RemainingRangeCm` to the flat distance from where a shot starts to where it is aimed, and the shot stops there. Each was aimed at where the player stood as it was fired, so in a flight of d metres a player moving at 5.92 m/s had moved 0.59 d metres off that point. Only a player who stood still, or walked into the shot, was struck.
+
+### What the coordinating session ruled, 2026-12-06
+
+1. **A pillar shot flies on past the aim point to twice `ACataclysmDungeonFloor::RoundRoomWallRadiusCm`**, written as that expression and not as 4400 (`SteadyShotReachCm`). Walls and stone pillars still stop it: a shot's trace against world geometry is unchanged. It is still aimed at where the player stood, so a step across its line dodges it, and a step back along the line does not: 10 m a second against 5.92.
+2. **Psychic Bolt gets the same change.** Its 14 m a second outruns the player in the same way.
+3. **The stale comment is fixed.** `Tick` said the pillars fire "every 2 seconds"; it now names `PillarShotIntervalSeconds`, 6 since the sixth play.
+4. **The 0.8 factor is reported and not changed.** Every Psyker blow in the log sent 0.8 of its designed share of "a hit of 100% sends 478" (0.849 for the first two blows, 0.800 from 15:50:39.97 to the end). It comes from `UCataclysmSkillEffects::WeaponDamageOf`, which multiplies the attack damage by one minus an ailment rider's damage-dealt cut and by one minus `UCataclysmDebuffs::DealLessPercentOn`: the largest "deals less" debuff the attacker holds and any siphon cut, for example the enchantment that makes an enemy given a debuff deal 10% to 20% less, or the Soul Collector passive's `siphon_enemies_deal_less_percent`. None of these cuts is logged, so which one applied in that fight is not known. Whether that cut was meant to apply in that fight is not known from the log; as ruled, nothing here changes it.
+
+**Why 44 m.** A shot fired from anywhere inside the round room then reaches the far wall: a pillar raised 12 m from a Psyker that has drifted off the room's middle stands at most about 19 m from it, and the far wall is then about 41 m away. Read from the wall's own constant, so a room made larger carries the shots with it.
+
+**What this does not settle.** Whether every shot now landing on a player who backs away makes the fight too hard is for the owner's next play. The shot's speed, damage and interval are unchanged.
+
+### Tests
+
+Unreal, new:
+- `Cataclysm.Psyker.APillarShotFliesOnPastWhereThePlayerStoodSoASidestepDodgesItAndAStepBackDoesNot`: one anchor standing, the player 10 m from it; 3 m across, the shot flies its whole 44 m and takes nothing; 3 m straight back, it lands.
+- `Cataclysm.Psyker.APsychicBoltFliesOnPastWhereItsTargetStoodSoASidestepDodgesItAndAStepBackDoesNot`: the same for Psychic Bolt at a player 8 m away.
+- `Cataclysm.BreakablePillar.APillarShotSentOnPastWhereThePlayerStoodStopsOnAStonePillar`: in the boss room, an anchor 16 m north of the east stone pillar and the player half-way, who steps 5 m aside; the shot flies on past where the player stood, stops on the stone pillar well short of 44 m, and the pillar counts no block.
+
+Python, new: `tools/tests/test_psyker_shots_fly_on_past_the_aim.py` reads the source for the reach expression and for both shots passing through `OnPastTheAim`, since continuous integration compiles no C++.
+
+---
+
 ## 2026-12-06 — A summoner's `minion_<ailment>_chance` stats give its minions' blows their own chance to apply each ailment, priced as the summoned imp's burn
 
 **Affects:** `game/Source/Cataclysm/Character/CataclysmPlayerClassStats.cpp` (13 stats with no attribute), `game/Source/Cataclysm/AbilitySystem/CataclysmAilments.h` and `.cpp` (`MinionChancesFor`, `MinionStatFor`, `FCataclysmLaidByAMinion`, and a trailing argument on `RollChancesOn` and `Apply`), `game/Source/Cataclysm/AbilitySystem/CataclysmMinion.cpp` (`AttackTarget` rolls them), `game/Source/Cataclysm/Tests/CataclysmMinionAilmentChanceTests.cpp` (new), `game/Source/Cataclysm/Tests/CataclysmStatExemptionTests.cpp` (13 probes), `tools/tests/test_stat_lookups_hand_over_what_they_should.py` (two entries). Issue #3098, Part 6.

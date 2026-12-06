@@ -380,7 +380,7 @@ bool FCataclysmBossRoomNavigationTest::RunTest(const FString& Parameters)
 	// triangles. On 72 bearings, one every 5 degrees: a point 20 m out, 2 m inside the wall, is on the mesh; a point
 	// inside the wall itself, 23 m out, and one beyond it, 26 m out, are not. Asked with a search box 60 cm across
 	// and 1 m high, so a point counts as on the mesh only when the mesh is under it, and the wall's top, 4 m up, is
-	// out of reach. And the four pillars' cells are not on it either.
+	// out of reach. And the middles of the four pillars' cells, which each pillar covers, are not on it either.
 	FNavigableFloor Setup = Build(1, ECataclysmFloorLayout::CataclysmBossRoom);
 	if (!TestTrue(FString::Printf(TEXT("a navigable floor was set up: %s"), *Setup.Trouble), Setup.IsReady())
 		|| !TestTrue(TEXT("set-up: it is the round room"), Setup.Floor->IsRoundRoom()))
@@ -425,7 +425,7 @@ bool FCataclysmBossRoomNavigationTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("**20 m out, 2 m inside the wall, is on the mesh on every bearing**"), InsideOff, 0);
 	TestEqual(TEXT("**23 m out, inside the wall, is on it on none**"), InTheWallOn, 0);
 	TestEqual(TEXT("**26 m out, beyond the wall, is on it on none**"), BeyondOn, 0);
-	TestEqual(TEXT("**no pillar cell is on it**"), PillarsOn, 0);
+	TestEqual(TEXT("**no pillar cell's middle is on it**"), PillarsOn, 0);
 	TestTrue(TEXT("where the player arrives is on it"), OnTheMesh(Setup.Floor->EntranceWorld()));
 
 	TearDown(Setup);
@@ -861,13 +861,19 @@ bool FCataclysmBrokenPillarNavigationTest::RunTest(const FString& Parameters)
 		return false;
 	}
 	FNavLocation Landed;
-	auto OnTheMesh = [&Setup, &Landed](FIntPoint Cell)
+	// ASKED INSIDE THE PILLAR'S OWN FOOTPRINT, not with `CloseEnough`. The pillar's navigation block is its footprint,
+	// a square its radius each side of the cell's middle (`RoundRoomPillarRadiusCm`), and since the pillars were halved
+	// on 2026-12-06 that is less than `CloseEnough`'s 150 cm, so a search that wide finds the floor beside a standing
+	// pillar. A search inside half its radius cannot reach mesh while the pillar stands.
+	const double InsideTheFootprint = ACataclysmDungeonFloor::RoundRoomPillarRadiusCm * 0.5;
+	const FVector Footprint(InsideTheFootprint, InsideTheFootprint, CloseEnough.Z);
+	auto OnTheMesh = [&Setup, &Landed, &Footprint](FIntPoint Cell)
 	{
-		return Setup.Navigation->ProjectPointToNavigation(Setup.Floor->WorldOfCell(Cell), Landed, CloseEnough);
+		return Setup.Navigation->ProjectPointToNavigation(Setup.Floor->WorldOfCell(Cell), Landed, Footprint);
 	};
 	ACataclysmBreakablePillar* Broken = Pillars[0];
 	const FIntPoint Cell = Broken->StandsOn();
-	TestFalse(TEXT("set-up: its cell is off the mesh while it stands"), OnTheMesh(Cell));
+	TestFalse(TEXT("set-up: its footprint is off the mesh while it stands"), OnTheMesh(Cell));
 
 	for (int32 Block = 0; Block < ACataclysmBreakablePillar::BlocksToBreak; ++Block)
 	{

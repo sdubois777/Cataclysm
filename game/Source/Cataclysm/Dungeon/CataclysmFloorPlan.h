@@ -206,7 +206,8 @@ struct CATACLYSM_API FCataclysmFloorPlan
 	 * The pillar cells of a Cataclysm boss room, each solid in `Cells`. Empty on every other layout. Issue #3037.
 	 *
 	 * LISTED FOR SLICE P4 of `docs/Proposal_Psyker_Boss_Fight.md`, the pillars Hurled Ruin's blocks stop on. This
-	 * slice builds them as round pillars 4 m across that do not break: nothing opens them. Making a pillar break
+	 * slice builds them as round pillars 4 m across that do not break: nothing opens them (2 m across since the owner's
+	 * seventh play of the Psyker's fight, 2026-12-06, `ACataclysmDungeonFloor::RoundRoomPillarRadiusCm`). Making a pillar break
 	 * after three blocks is P4's work, on these cells.
 	 */
 	TArray<FIntPoint> PillarSpots;
