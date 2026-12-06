@@ -95,11 +95,13 @@ Shelter from the room's middle, computed as the proposal's figures were (a wedge
 
 "Every telegraph is escaped by walking" (the GDD's "How long a wind-up lasts") sets how long a marker on open floor warns, so that every class can walk out of it. It does not promise that cover can be reached on foot. Psychic Nova and Psychic Collapse are escaped by cover, and reaching cover may take a Movement skill. The GDD's cover bullet now says so.
 
+### The pillar cells stay 8 m out
+
+The pillar cells were put 8 m out so that a pillar's inner face, 6 m out, was inside Psychic Collapse's 6.5 m cap (`FCataclysmFloorGenerator::CataclysmBossRoomPillarCells`, the coordinating session's judgement of 2026-12-04). The cell is still solid to its 6 m edge, but the halved stone on it has its near face at 7 m, outside that cap. The coordinating session ruled on 2026-12-06 that nothing changes: the reason for the 8 m centres ended on 2026-12-05, when Psychic Collapse became larger than the cap and began to use the Nova's pillar cover, so a stone face at 7 m changes nothing in play.
+
 ### What this does not settle
 
 Whether 2 m pillars make Psychic Collapse too hard for a player with no Movement skill ready is for the owner's next play. `Cataclysm.Psyker.InTheRoundBossRoomItsBodiesLandOnOpenFloor` stands in its own 4 m squares for the pillars and is left as it is: they hold the new 2 m pillar, so a point it finds clear of them is clear of the pillar.
-
-The pillar cells stand 8 m out so that a pillar's inner face, 6 m out, was inside Psychic Collapse's 6.5 m cap (`FCataclysmFloorGenerator::CataclysmBossRoomPillarCells`, the coordinating session's judgement of 2026-12-04). The cell is still solid to its 6 m edge, but the stone on it now has its near face at 7 m, outside that cap. Since 2026-12-05 Psychic Collapse is larger than the cap and uses the Nova's cover, so this may not matter in play. Found after the change and not ruled on; recorded so it is not lost.
 
 ### Tests
 
