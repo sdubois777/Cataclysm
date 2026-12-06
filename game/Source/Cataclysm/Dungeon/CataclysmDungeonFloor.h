@@ -115,11 +115,17 @@ public:
 	static constexpr int32 RoundRoomSides = 128;
 
 	/**
-	 * The radius of a Cataclysm boss room's round pillars, in centimetres: 4 m across, the width of the cell each stands
-	 * on, and as tall as a wall. Approved by the coordinating session, 2026-12-04. Each pillar is an
-	 * `ACataclysmBreakablePillar` of its own since P4 of the Psyker's fight, built with the same round mesh.
+	 * The radius of a Cataclysm boss room's round pillars, in centimetres: 2 m across, half the width of the cell each
+	 * stands on, and as tall as a wall. Each pillar is an `ACataclysmBreakablePillar` of its own since P4 of the
+	 * Psyker's fight, built with the same round mesh.
+	 *
+	 * HALVED AFTER THE OWNER'S SEVENTH PLAY OF THE PSYKER'S FIGHT, 2026-12-06, verbatim: "I think we should cut the width of the pillars by around half, it's ok if the player needs to use a movement skill to get to safety so don't adjust the speed of the abilities."
+	 * Until then 4 m across, the cell's whole width, as the coordinating session approved on 2026-12-04. Only these
+	 * stone pillars changed; the Soul Anchors and Psychic Conduits that fire the shots are creatures with bodies of
+	 * their own. No warning time or speed changed, so the worst-placed player now takes 3.4 s at 4 m a second to reach
+	 * the shelter of one, and may need a Movement skill. `docs/DECISIONS.md` has the entry.
 	 */
-	static constexpr float RoundRoomPillarRadiusCm = 200.0f;
+	static constexpr float RoundRoomPillarRadiusCm = 100.0f;
 
 	/**
 	 * The round room's sections in `RoundRoom`: its floor and its wall. Its pillars were a third section until P4 of

@@ -375,6 +375,9 @@ public:
 	 * How far the four pillars stand from the centre cell, in cells, on the two axes: 8 m. The coordinating
 	 * session's judgement, 2026-12-04, recorded as this session's: a pillar one cell wide at 8 m has its inner face at
 	 * 6 m, inside Psychic Collapse's 6.5 m cap, so the pillars are cover within the fight and not only at its edge.
+	 * SINCE 2026-12-06 THE STONE IS NARROWER THAN ITS CELL: the owner had the pillars halved
+	 * (`ACataclysmDungeonFloor::RoundRoomPillarRadiusCm`), so the cell is still solid to its 6 m edge while the stone's
+	 * near face is its centre distance less its radius, further out.
 	 */
 	static constexpr int32 CataclysmBossRoomPillarCells = 2;
 

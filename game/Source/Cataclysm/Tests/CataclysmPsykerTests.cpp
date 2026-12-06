@@ -2805,6 +2805,188 @@ bool FCataclysmPsykerPillarShots::RunTest(const FString&)
 // --------------------------------------------------------------------------
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(
+	FCataclysmPsykerPillarShotFliesOn,
+	"Cataclysm.Psyker.APillarShotFliesOnPastWhereThePlayerStoodSoASidestepDodgesItAndAStepBackDoesNot",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmPsykerPillarShotFliesOn::RunTest(const FString&)
+{
+	using namespace CataclysmPsykerTest;
+	using namespace CataclysmPsykerSteadyDamageTest;
+
+	// THE OWNER, after the seventh play on 2026-12-06: "I think we need to increase the range of the pillar fireballs".
+	// Ruled that day: a shot is still aimed at where the player stood, and flies on past it to the round room's width.
+	// One anchor standing and the player 10 m from it: a step of 3 m across the shot's line dodges it, and a step of
+	// 3 m straight back along the line does not. Until the ruling the shot stopped where the player had stood, so the
+	// step back dodged it too.
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!World)
+	{
+		AddError(TEXT("could not make a world"));
+		return false;
+	}
+	ON_SCOPE_EXIT { TearDown(World); };
+	CataclysmTestWorld::SilenceCriticalStrikes();
+
+	ACataclysmEnemyCharacter* Attacker = SpawnOn(World, ECataclysmTeam::Players, FVector(-3000.0f, 0.0f, 0.0f), 1000.0f);
+	Psyker_t* Boss = SpawnOn<Psyker_t>(World, ECataclysmTeam::Monsters, FVector::ZeroVector, 100000.0f);
+	ACataclysmPlayerCharacter* Player = SpawnPsykerTestPlayer(World, FVector(2000.0f, 0.0f, 0.0f));
+	if (!Attacker || !Boss || !Player)
+	{
+		AddError(TEXT("could not spawn the attacker, the Psyker and the player"));
+		return false;
+	}
+	Boss->SetAttackDamage(30.0f); // A SHOT 30% OF IT, 9 sent.
+	TestEqual(TEXT("**a shot reaches 44 m, the round boss room's width**"), Psyker_t::SteadyShotReachCm(), 4400.0f);
+	if (!TestEqual(TEXT("set-up: its three anchors rise"), Boss->RaiseSoulAnchors(), Psyker_t::SoulAnchorCount))
+	{
+		return false;
+	}
+	// ONE ANCHOR LEFT STANDING, so a volley is one shot along one line.
+	Kill(Attacker, Boss->SoulAnchors[1].Get());
+	Kill(Attacker, Boss->SoulAnchors[2].Get());
+	const ACataclysmEnemyCharacter* Anchor = Boss->SoulAnchors[0].Get();
+	if (!TestNotNull(TEXT("set-up: the anchor left standing"), Anchor))
+	{
+		return false;
+	}
+
+	// OUTWARD FROM THE PSYKER, so the player stands 22 m from it, beyond Psychic Pressure, and the attacker is put on
+	// the far side, off every line a shot flies.
+	const float Z = Player->GetActorLocation().Z;
+	const FVector From = Anchor->GetActorLocation();
+	const FVector Along = FVector(From.X, From.Y, 0.0f).GetSafeNormal();
+	const FVector Across(-Along.Y, Along.X, 0.0f);
+	const FVector Stood = FVector(From.X, From.Y, Z) + Along * 1000.0f;
+	Attacker->SetActorLocation(-Along * 3000.0f);
+
+	const auto VolleyThenStepTo = [Boss, Player, &Stood](const FVector& StepTo) -> const ACataclysmProjectile*
+	{
+		Player->SetActorLocation(Stood);
+		if (Boss->FirePillarShots() != 1)
+		{
+			return nullptr;
+		}
+		Player->SetActorLocation(StepTo);
+		FlyLastVolley(Boss);
+		return Boss->LastPillarShots[0].Get();
+	};
+
+	const float Before = HealthOf(Player);
+	const ACataclysmProjectile* Aside = VolleyThenStepTo(Stood + Across * 300.0f);
+	if (!TestNotNull(TEXT("set-up: the anchor fired at the player"), Aside) ||
+		!TestTrue(TEXT("set-up: the shot stepped across from stopped"), Aside->bFinished))
+	{
+		return false;
+	}
+	const float AsideFlew = FVector::Dist2D(Aside->StartedAt, Aside->FurthestReached);
+	TestTrue(*FString::Printf(TEXT("**stepped across from, it flew on past where the player stood to its whole reach: "
+								   "%.0f cm**"), AsideFlew),
+			 AsideFlew >= Psyker_t::SteadyShotReachCm() - 1.0f);
+	TestEqual(TEXT("**stepped across from, it takes nothing**"), HealthOf(Player), Before);
+
+	const ACataclysmProjectile* Back = VolleyThenStepTo(Stood + Along * 300.0f);
+	if (!TestNotNull(TEXT("set-up: the anchor fired again"), Back) ||
+		!TestTrue(TEXT("set-up: the shot stepped back from stopped"), Back->bFinished))
+	{
+		return false;
+	}
+	const float BackFlew = FVector::Dist2D(Back->StartedAt, Back->FurthestReached);
+	const float AfterBack = HealthOf(Player);
+	TestTrue(*FString::Printf(TEXT("**stepped straight back from, it lands: health %.1f, from %.1f**"), AfterBack, Before),
+			 AfterBack < Before);
+	TestTrue(*FString::Printf(TEXT("and it stopped on the player, 13 m out and not at its reach: %.0f cm"), BackFlew),
+			 BackFlew < 1400.0f);
+	AddInfo(FString::Printf(TEXT("stepped across: flew %.0f cm and took nothing; stepped back: flew %.0f cm and took %.1f"),
+							AsideFlew, BackFlew, Before - AfterBack));
+	TestFalse(TEXT("set-up: the player lived through both shots"), UCataclysmSkillEffects::IsDead(Player));
+	return true;
+}
+
+// --------------------------------------------------------------------------
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(
+	FCataclysmPsykerBoltFliesOn,
+	"Cataclysm.Psyker.APsychicBoltFliesOnPastWhereItsTargetStoodSoASidestepDodgesItAndAStepBackDoesNot",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmPsykerBoltFliesOn::RunTest(const FString&)
+{
+	using namespace CataclysmPsykerTest;
+	using namespace CataclysmPsykerSteadyDamageTest;
+
+	// THE SAME RULING FOR PSYCHIC BOLT, 2026-12-06: in the seventh fight none of its 21 bolts struck the player, since
+	// each stopped where the player had stood. Fired at a player 8 m away: a step of 3 m across its line dodges it, and a step
+	// of 3 m straight back does not.
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!World)
+	{
+		AddError(TEXT("could not make a world"));
+		return false;
+	}
+	ON_SCOPE_EXIT { TearDown(World); };
+	CataclysmTestWorld::SilenceCriticalStrikes();
+
+	Psyker_t* Boss = SpawnOn<Psyker_t>(World, ECataclysmTeam::Monsters, FVector::ZeroVector, 100000.0f);
+	ACataclysmPlayerCharacter* Player = SpawnPsykerTestPlayer(World, FVector(800.0f, 0.0f, 0.0f));
+	if (!Boss || !Player)
+	{
+		AddError(TEXT("could not spawn the Psyker and the player"));
+		return false;
+	}
+	Boss->SetAttackDamage(30.0f); // A BOLT 60% OF IT, 18 sent.
+	const FVector Stood = Player->GetActorLocation();
+
+	const auto BoltThenStepTo = [this, Boss, Player, &Stood](const FVector& StepTo) -> ACataclysmProjectile*
+	{
+		Player->SetActorLocation(Stood);
+		Boss->UseEnemyAbility(Psyker_t::PsychicBoltAbility, Player, Stood);
+		ACataclysmProjectile* Bolt = Boss->LastBoltFired.Get();
+		if (!Bolt)
+		{
+			return nullptr;
+		}
+		TestEqual(TEXT("**it is sent the room's width, 44 m**"), Bolt->RemainingRangeCm, Psyker_t::SteadyShotReachCm(),
+				  1.0f);
+		Player->SetActorLocation(StepTo);
+		for (int32 Frame = 0; Frame < 600 && IsValid(Bolt) && Bolt->Step(1.0f / 60.0f); ++Frame)
+		{
+		}
+		return Bolt;
+	};
+
+	const float Before = HealthOf(Player);
+	const ACataclysmProjectile* Aside = BoltThenStepTo(Stood + FVector(0.0f, 300.0f, 0.0f));
+	if (!TestNotNull(TEXT("set-up: it fired a bolt"), Aside) ||
+		!TestTrue(TEXT("set-up: the bolt stepped across from stopped"), Aside->bFinished))
+	{
+		return false;
+	}
+	const float AsideFlew = FVector::Dist2D(Aside->StartedAt, Aside->FurthestReached);
+	TestTrue(*FString::Printf(TEXT("**stepped across from, it flew on to its whole reach: %.0f cm**"), AsideFlew),
+			 AsideFlew >= Psyker_t::SteadyShotReachCm() - 1.0f);
+	TestEqual(TEXT("**stepped across from, it takes nothing**"), HealthOf(Player), Before);
+
+	const ACataclysmProjectile* Back = BoltThenStepTo(Stood + FVector(300.0f, 0.0f, 0.0f));
+	if (!TestNotNull(TEXT("set-up: it fired a second bolt"), Back) ||
+		!TestTrue(TEXT("set-up: the bolt stepped back from stopped"), Back->bFinished))
+	{
+		return false;
+	}
+	const float BackFlew = FVector::Dist2D(Back->StartedAt, Back->FurthestReached);
+	const float AfterBack = HealthOf(Player);
+	TestTrue(*FString::Printf(TEXT("**stepped straight back from, it lands: health %.1f, from %.1f**"), AfterBack, Before),
+			 AfterBack < Before);
+	TestTrue(*FString::Printf(TEXT("and it stopped on the player, 11 m out and not at its reach: %.0f cm"), BackFlew),
+			 BackFlew < 1200.0f);
+	AddInfo(FString::Printf(TEXT("stepped across: flew %.0f cm and took nothing; stepped back: flew %.0f cm and took %.1f"),
+							AsideFlew, BackFlew, Before - AfterBack));
+	return true;
+}
+
+// --------------------------------------------------------------------------
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(
 	FCataclysmPsykerPressureRing,
 	"Cataclysm.Psyker.PsychicPressureIsMarkedByARingThatFollowsIt",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)

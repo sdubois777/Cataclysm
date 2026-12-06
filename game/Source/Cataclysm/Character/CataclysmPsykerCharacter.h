@@ -315,8 +315,8 @@ public:
 	static constexpr float PsychicPressurePercentPerSecond = 40.0f;
 
 	/**
-	 * The pillars' shots: each Soul Anchor and Psychic Conduit still standing fires a shot every 2 seconds at where the
-	 * player stands, which the player sees in flight and can step out of, so leaving the pillars standing costs health
+	 * The pillars' shots: each Soul Anchor and Psychic Conduit still standing fires a shot toward where the player
+	 * stands, which the player sees in flight and can step out of, so leaving the pillars standing costs health
 	 * as well as time. Ruled by the coordinating session on 2026-12-05, replacing a beam that struck once a second, could not be
 	 * seen to land and could not be moved out of. The owner, that day: "the beams from the pillars are instant,
 	 * undodgeable, an have no projectile you can even see". Shipped games give the same shape to things that must be
@@ -338,6 +338,25 @@ public:
 
 	/** How far past the pillar's own body and the shot's own radius a shot starts, so it starts clear of the pillar. */
 	static constexpr float PillarShotClearanceCm = 10.0f;
+
+	/**
+	 * How far a pillar shot and a Psychic Bolt fly: ON PAST WHERE THE PLAYER STOOD, to the round boss room's width,
+	 * twice `ACataclysmDungeonFloor::RoundRoomWallRadiusCm`, unless a wall, a stone pillar or a blow stops them first.
+	 * Ruled by the coordinating session after the owner's seventh play, 2026-12-06. The owner, verbatim: "I think we
+	 * need to increase the range of the pillar fireballs". Until then each stopped at the point it was aimed at, so a
+	 * player who kept moving had always left that point: in the seventh fight none of about 29 pillar shots and none
+	 * of 21 Psychic Bolts struck the player. Still aimed at where the player stood, so a step across the line
+	 * dodges it; flying on, it catches a player who backs away along the line, at 10 or 14 m a second against
+	 * 5.92. See `docs/DECISIONS.md`.
+	 */
+	static float SteadyShotReachCm();
+
+	/**
+	 * Where a pillar shot or a Psychic Bolt fired from `From` toward `Aim` is sent: on along that line, flat, to
+	 * `SteadyShotReachCm` from `From`. `Aim` itself when it is straight above or below `From`, so a shot aimed at its
+	 * own feet is refused by `ACataclysmProjectile::Fire` as it was before. PUBLIC FOR TESTS.
+	 */
+	static FVector OnPastTheAim(const FVector& From, const FVector& Aim);
 
 	/** How often its steady damage lands. */
 	static constexpr float SteadyDamageIntervalSeconds = 1.0f;
@@ -895,8 +914,9 @@ public:
 	static constexpr float PsychicNovaChannelSeconds = 2.0f;
 
 	/** The whole warning, the room marked from the jump to the strike: about 4 seconds, as ruled ("Hold the ~4 s
-	 *  total warning"). The worst-placed player, at the wall halfway between two pillars, is 11.2 m from shelter:
-	 *  2.8 s at 4 m a second. */
+	 *  total warning"). The worst-placed player, at the wall halfway between two pillars, is 13.5 m from shelter:
+	 *  3.4 s at 4 m a second, since the stone pillars were halved to 2 m across on 2026-12-06 (11.2 m and 2.8 s
+	 *  before). */
 	static constexpr float PsychicNovaWindUpSeconds = PsychicNovaJumpSeconds + PsychicNovaChannelSeconds;
 
 	/** 1200% of a hit, three times the 400% it was built with: the coordinating session's ruling, 2026-12-05, with
