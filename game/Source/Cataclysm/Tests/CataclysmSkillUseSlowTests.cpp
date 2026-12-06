@@ -1,0 +1,710 @@
+// Copyright Stephen Dubois. All Rights Reserved.
+
+#include "Misc/AutomationTest.h"
+
+#if WITH_AUTOMATION_TESTS
+
+#include "AbilitySystem/CataclysmAbilitySystemComponent.h"
+#include "AbilitySystem/CataclysmCombatAttributeSet.h"
+#include "AbilitySystem/CataclysmCommand.h"
+#include "AbilitySystem/CataclysmMinion.h"
+#include "AbilitySystem/CataclysmSkillShape.h"
+#include "AbilitySystem/CataclysmSkillSlots.h"
+#include "AbilitySystem/CataclysmSkillTemplate.h"
+#include "AbilitySystem/CataclysmSkillTemplates.h"
+#include "AbilitySystem/CataclysmStatPipeline.h"
+#include "AbilitySystem/CataclysmTargeting.h"
+#include "AbilitySystem/CataclysmTeams.h"
+#include "AbilitySystem/CataclysmVitalAttributeSet.h"
+#include "AbilitySystem/CataclysmWeaponSkills.h"
+#include "Character/CataclysmCharacterBase.h"
+#include "Character/CataclysmEnemyCharacter.h"
+#include "Character/CataclysmPlayerCharacter.h"
+#include "Engine/World.h"
+#include "GameFramework/CharacterMovementComponent.h"
+#include "Misc/ScopeExit.h"
+#include "Player/CataclysmPlayerState.h"
+#include "Tests/CataclysmTestWorld.h"
+
+/**
+ * The skill-use slow. The owner's ruling of 2026-12-06: 50% less movement speed while a skill is in use
+ * (`ACataclysmPlayerCharacter::SkillUseMovementSpeedShare`), applied last, after every increase.
+ *
+ *   - Every press on the basic attack, Heavy, Special and Ultimate slots slows for as long as the use lasts: for a
+ *     strike, the whole swing, which attack speed shortens; for a rack, until its last throw.
+ *   - Auras, supports, movement skills and minions do not slow, and a buff slows for its press only.
+ *   - Pressing a movement skill ends the slow and the use goes on.
+ *   - The Ravager keystone Unstoppable removes it while an enemy is within 4 m; an immunity to Slow does not.
+ *   - What keeps pace with the player reads its speed without the slow.
+ *
+ * WHERE THE ACTORS STAND is said in each test. TIME is moved with `CataclysmTestWorld::RunClock`, and no reading is
+ * taken at the moment a timer falls due: a swing of 0.5 s is read at 0.4 s and at 0.6 s.
+ */
+namespace CataclysmSkillUseSlowTest
+{
+	/** Centimetres in a metre, so a case can place a body in metres. */
+	constexpr float M = 100.0f;
+
+	/** The walking speed the player is given, in metres per second. */
+	constexpr float MetresPerSecond = 6.0f;
+
+	/** Attacks a second: a whole swing of half a second (`UCataclysmBasicAttack::SecondsBetweenSwingsFor`). */
+	constexpr float TwoAttacksASecond = 2.0f;
+
+	/** A plain strike with no burn and no ground, so nothing but its blow is in the world. */
+	const TCHAR* const StrikeParams = TEXT("Radius=2; Angle=90");
+
+	/** A channelled spin of 3 seconds, the shape `Cataclysm.Channelling.` uses: a use that lasts. */
+	const TCHAR* const SpinParams = TEXT("Radius=3.5; Angle=360; Duration=3; Interval=0.5; FinalHitPercent=300");
+
+	/** A player character with its own player state and ability system, standing at the origin. */
+	struct FSlowedPlayer
+	{
+		ACataclysmPlayerState* State = nullptr;
+		UCataclysmAbilitySystemComponent* System = nullptr;
+		ACataclysmPlayerCharacter* Character = nullptr;
+		const UCharacterMovementComponent* Movement = nullptr;
+
+		/**
+		 * Made with `MetresPerSecond` and the stat lines given, written before the pawn exists as
+		 * `Cataclysm.Player.MovementSpeedFollowsABonusThatDependsOnHealth` writes its own. A `movement_speed` line is
+		 * added with that base when the lines carry none.
+		 */
+		FSlowedPlayer(UWorld* World, TMap<FName, FCataclysmStatInputs> Lines = {})
+		{
+			State = World->SpawnActor<ACataclysmPlayerState>();
+			System = State ? State->GetCataclysmAbilitySystemComponent() : nullptr;
+			if (!System)
+			{
+				return;
+			}
+			System->SetNumericAttributeBase(UCataclysmCombatAttributeSet::GetMovementSpeedAttribute(), MetresPerSecond);
+			System->SetNumericAttributeBase(UCataclysmCombatAttributeSet::GetAttackSpeedAttribute(), TwoAttacksASecond);
+			if (!Lines.Contains(FName(TEXT("movement_speed"))))
+			{
+				FCataclysmStatInputs Speed;
+				Speed.Base = MetresPerSecond;
+				Lines.Add(FName(TEXT("movement_speed")), Speed);
+			}
+			System->SetStatInputs(MoveTemp(Lines));
+
+			Character = World->SpawnActor<ACataclysmPlayerCharacter>(FVector::ZeroVector, FRotator::ZeroRotator);
+			Movement = Character ? Character->GetCharacterMovement() : nullptr;
+			if (!Movement)
+			{
+				return;
+			}
+			Character->SetPlayerState(State);
+			Character->OnRep_PlayerState();
+			Refill();
+		}
+
+		bool IsReady() const
+		{
+			return System && Character && Movement;
+		}
+
+		/** Mana enough for any use here, given again before each use. */
+		void Refill() const
+		{
+			System->SetNumericAttributeBase(UCataclysmVitalAttributeSet::GetMaxManaAttribute(), 1000.0f);
+			System->SetNumericAttributeBase(UCataclysmVitalAttributeSet::GetManaAttribute(), 1000.0f);
+		}
+
+		/** The walking speed now, in centimetres per second. */
+		float Walk() const
+		{
+			return Movement->MaxWalkSpeed;
+		}
+
+		/** Press a granted skill, as the slot's key does. */
+		bool Use(const UGameplayAbility* Skill) const
+		{
+			Refill();
+			return Skill && System->TryActivateAbility(Skill->GetCurrentAbilitySpecHandle(),
+													   /*bAllowRemoteActivation=*/false);
+		}
+	};
+
+	/**
+	 * A skill granted on an ability system, stamped as `GrantSkill` stamps one, with no cooldown so one test can use it
+	 * more than once. The same steps as `CataclysmChannellingTest::GrantSkillOn`, which is file-local there.
+	 */
+	template <typename T>
+	T* GrantSlowTestSkill(UCataclysmAbilitySystemComponent* System, UObject* Source, ECataclysmAbilitySlot Slot,
+						  const FString& ParamText, const FString& Name, const FString& TagCell)
+	{
+		const FGameplayAbilitySpecHandle Handle = System->GiveAbilityInSlot(T::StaticClass(), Slot, /*Level=*/100, Source);
+		FGameplayAbilitySpec* Spec = Handle.IsValid() ? System->FindAbilitySpecFromHandle(Handle) : nullptr;
+		T* Instance = Spec ? Cast<T>(Spec->GetPrimaryInstance()) : nullptr;
+		if (Instance)
+		{
+			Instance->SkillName = Name;
+			Instance->Params = UCataclysmSkillShapes::ParseParams(ParamText);
+			Instance->SkillTags = UCataclysmSkillShapes::TagsFromCell(TagCell);
+			Instance->CooldownOverride = 0.0f;
+		}
+		return Instance;
+	}
+
+	/** A hostile body that cannot die here and deals nothing, for a skill to throw at or a row to count. */
+	ACataclysmEnemyCharacter* SpawnSlowTestHostile(UWorld* World, const FVector& Where)
+	{
+		ACataclysmEnemyCharacter* Made = World->SpawnActor<ACataclysmEnemyCharacter>(Where, FRotator::ZeroRotator);
+		if (Made)
+		{
+			Made->SetGenericTeamId(UCataclysmTeams::IdFor(ECataclysmTeam::Monsters));
+			Made->SetHealth(1'000'000.0f);
+			Made->SetAttackDamage(0.0f);
+		}
+		return Made;
+	}
+
+	/** One stat row with every field stated, as `CataclysmPlayerMovementTest::Row` writes one. */
+	FCataclysmStatModifier SlowTestRow(ECataclysmStatBucket Bucket, float Value, ECataclysmStatCondition Condition,
+									   float ConditionValue, float ReachMetres)
+	{
+		FCataclysmStatModifier Made;
+		Made.Bucket = Bucket;
+		Made.Source = ECataclysmModifierSource::PassiveKeystone;
+		Made.Value = Value;
+		Made.Condition = Condition;
+		Made.ConditionValue = ConditionValue;
+		Made.Scale = ECataclysmStatScale::Fixed;
+		Made.ScaleStep = 0.0f;
+		Made.ReachMetres = ReachMetres;
+		return Made;
+	}
+
+	/** A row that applies always. */
+	FCataclysmStatModifier SlowTestAlways(ECataclysmStatBucket Bucket, float Value)
+	{
+		return SlowTestRow(Bucket, Value, ECataclysmStatCondition::Always, 0.0f, /*ReachMetres=*/-1.0f);
+	}
+}
+
+// --------------------------------------------------------------------------
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmSkillUseSlowInstantUseTest,
+	"Cataclysm.SkillUseSlow.AnInstantUseSlowsForItsWholeSwingThenEnds",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * A strike on the Heavy slot halves the walking speed the moment it is pressed, keeps it halved for its whole swing
+ * after the skill itself has ended at its blow, and gives it back once the swing is over. At two attacks a second the
+ * swing is 0.5 s: halved at 0.4 s, whole at 0.6 s. At four attacks a second it is 0.25 s, so attack speed shortens it:
+ * whole again at 0.35 s. STANDING: the player at the origin and nobody else.
+ */
+bool FCataclysmSkillUseSlowInstantUseTest::RunTest(const FString&)
+{
+	using namespace CataclysmSkillUseSlowTest;
+
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("set-up: a world"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+
+	FSlowedPlayer Player(World);
+	if (!TestTrue(TEXT("set-up: a player character with an ability system and a movement component"), Player.IsReady()))
+	{
+		return false;
+	}
+	UCataclysmStrikeSkill* Strike = GrantSlowTestSkill<UCataclysmStrikeSkill>(
+		Player.System, Player.Character, ECataclysmAbilitySlot::Heavy, StrikeParams, TEXT("Cleave"),
+		TEXT("Element.Demonic, Type.Melee"));
+	const float Before = Player.Walk();
+	if (!TestNotNull(TEXT("set-up: the strike is granted"), Strike)
+		|| !TestEqual(TEXT("set-up: the player walks at 6 m/s before any skill is used"), Before,
+					  MetresPerSecond * ACataclysmPlayerCharacter::CentimetresPerMetre, 0.01f))
+	{
+		return false;
+	}
+
+	if (!TestTrue(TEXT("set-up: the strike is used"), Player.Use(Strike)))
+	{
+		return false;
+	}
+	TestEqual(TEXT("**the moment it is pressed, the walking speed is halved**"), Player.Walk(),
+			  Before * ACataclysmPlayerCharacter::SkillUseMovementSpeedShare, 0.01f);
+	TestFalse(TEXT("the strike itself ended at its blow, which lands at once in a world with no animation"),
+			  Strike->IsActive());
+
+	CataclysmTestWorld::RunClock(World, 0.4f);
+	TestEqual(TEXT("**0.4 s on, inside its 0.5 s swing, it is still halved**"), Player.Walk(),
+			  Before * ACataclysmPlayerCharacter::SkillUseMovementSpeedShare, 0.01f);
+
+	CataclysmTestWorld::RunClock(World, 0.2f);
+	TestEqual(TEXT("**0.6 s on, past the swing, the walking speed is whole again**"), Player.Walk(), Before, 0.01f);
+	TestFalse(TEXT("and nothing is counted as slowing the player"), Player.System->IsSlowedBySkillUse());
+
+	// ATTACK SPEED SHORTENS IT: four attacks a second is a swing of 0.25 s.
+	Player.System->SetNumericAttributeBase(UCataclysmCombatAttributeSet::GetAttackSpeedAttribute(),
+										   2.0f * TwoAttacksASecond);
+	TestTrue(TEXT("set-up: the strike is used again at four attacks a second"), Player.Use(Strike));
+	TestEqual(TEXT("halved again at its press"), Player.Walk(),
+			  Before * ACataclysmPlayerCharacter::SkillUseMovementSpeedShare, 0.01f);
+	CataclysmTestWorld::RunClock(World, 0.35f);
+	TestEqual(TEXT("**0.35 s on, past its 0.25 s swing, it is whole: attack speed shortened the slow**"), Player.Walk(),
+			  Before, 0.01f);
+	return true;
+}
+
+// --------------------------------------------------------------------------
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmSkillUseSlowRestlessSpiritsTest,
+	"Cataclysm.SkillUseSlow.RestlessSpiritsSlowsUntilItsLastThrowAndARackCutShortEndsItEarly",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * The Death Wand's Restless Spirits, its generated row: six spirits, one every 0.33 s, within a 2 s ceiling. The slow
+ * follows the throws, the coordinating session's ruling of 2026-12-06: the first spirit goes at the press, the sixth at
+ * 1.65 s, and the rack ends there. Halved at 1.5 s, five thrown; whole at 1.8 s, before the 2 s ceiling, with the rack
+ * over. A SECOND USE CUT SHORT at 0.6 s, past the swing's 0.5 s so only the rack still holds the slow, gives the speed
+ * back at once. STANDING: the player at the origin, a creature that cannot die 6 m east for the spirits to fly at.
+ */
+bool FCataclysmSkillUseSlowRestlessSpiritsTest::RunTest(const FString&)
+{
+	using namespace CataclysmSkillUseSlowTest;
+
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("set-up: a world"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+
+	FCataclysmWeaponSkill Row;
+	for (const FCataclysmWeaponSkill& Skill :
+		 UCataclysmWeaponSkills::SkillsFor(UCataclysmWeaponSkills::LoadGeneratedTable(), TEXT("Wand"), TEXT("Death")))
+	{
+		if (UCataclysmWeaponSkills::DesignedSlotOf(Skill) == ECataclysmAbilitySlot::Special)
+		{
+			Row = Skill;
+		}
+	}
+	if (!TestEqual(TEXT("set-up: the Death Wand's Special row is Restless Spirits. If empty, DT_WeaponSkills is older "
+						"than the CSV"), Row.Name, FString(TEXT("Restless Spirits"))))
+	{
+		return false;
+	}
+
+	FSlowedPlayer Player(World);
+	if (!TestTrue(TEXT("set-up: a player character with an ability system and a movement component"), Player.IsReady())
+		|| !TestNotNull(TEXT("set-up: a creature 6 m east"), SpawnSlowTestHostile(World, FVector(6.0f * M, 0.0f, 0.0f))))
+	{
+		return false;
+	}
+	const FGameplayAbilitySpecHandle Handle = Player.System->GiveAbilityInSlot(
+		UCataclysmProjectileSkill::StaticClass(), ECataclysmAbilitySlot::Special, /*Level=*/100, Player.Character);
+	FGameplayAbilitySpec* Spec = Handle.IsValid() ? Player.System->FindAbilitySpecFromHandle(Handle) : nullptr;
+	UCataclysmProjectileSkill* Spirits = Spec ? Cast<UCataclysmProjectileSkill>(Spec->GetPrimaryInstance()) : nullptr;
+	if (!TestNotNull(TEXT("set-up: Restless Spirits is granted"), Spirits))
+	{
+		return false;
+	}
+	UCataclysmWeaponSkills::StampOnto(*Spirits, Row);
+	Spirits->CooldownOverride = 0.0f;
+	const float Before = Player.Walk();
+
+	if (!TestTrue(TEXT("set-up: Restless Spirits is used"), Player.Use(Spirits)))
+	{
+		return false;
+	}
+	TestEqual(TEXT("halved at its press"), Player.Walk(), Before * ACataclysmPlayerCharacter::SkillUseMovementSpeedShare,
+			  0.01f);
+
+	CataclysmTestWorld::RunClock(World, 1.5f);
+	TestTrue(TEXT("set-up: 1.5 s on, the rack is still throwing"), Spirits->IsActive());
+	TestEqual(TEXT("set-up: five spirits are thrown"), Spirits->ThrowsMade, 5);
+	TestEqual(TEXT("**1.5 s on, past its 0.5 s swing and with the rack still throwing, it is still halved**"),
+			  Player.Walk(), Before * ACataclysmPlayerCharacter::SkillUseMovementSpeedShare, 0.01f);
+
+	CataclysmTestWorld::RunClock(World, 0.3f);
+	TestFalse(TEXT("set-up: 1.8 s on, the rack has ended at its sixth spirit"), Spirits->IsActive());
+	TestEqual(TEXT("set-up: six were thrown"), Spirits->ThrowsMade, 6);
+	TestEqual(TEXT("**1.8 s on, before the 2 s ceiling, the walking speed is whole: the slow followed the throws**"),
+			  Player.Walk(), Before, 0.01f);
+
+	// A RACK CUT SHORT.
+	if (!TestTrue(TEXT("set-up: Restless Spirits is used again"), Player.Use(Spirits)))
+	{
+		return false;
+	}
+	CataclysmTestWorld::RunClock(World, 0.6f);
+	TestEqual(TEXT("0.6 s on, past the swing, the rack alone holds it halved"), Player.Walk(),
+			  Before * ACataclysmPlayerCharacter::SkillUseMovementSpeedShare, 0.01f);
+	Player.System->CancelAbilityHandle(Spirits->GetCurrentAbilitySpecHandle());
+	TestFalse(TEXT("set-up: the rack is cut short"), Spirits->IsActive());
+	TestEqual(TEXT("**a rack cut short gives the walking speed back at once**"), Player.Walk(), Before, 0.01f);
+	return true;
+}
+
+// --------------------------------------------------------------------------
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmSkillUseSlowMovementPressTest,
+	"Cataclysm.SkillUseSlow.AMovementSkillPressedMidUseEndsTheSlowAndTheUseGoesOn",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * The owner's choice: "Pressing a dash/leap ends the slow; the lasting skill keeps running." A channelled spin of 3 s on
+ * the Heavy slot is pressed and halves the speed; 1 s on a blink is pressed: the speed is whole and the spin still runs.
+ * THE SPIN'S OWN END, at 3 s, takes nothing more away and slows nothing again. A NEW PRESS after it slows again.
+ * STANDING: the player at the origin and nobody else.
+ */
+bool FCataclysmSkillUseSlowMovementPressTest::RunTest(const FString&)
+{
+	using namespace CataclysmSkillUseSlowTest;
+
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("set-up: a world"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+
+	FSlowedPlayer Player(World);
+	if (!TestTrue(TEXT("set-up: a player character with an ability system and a movement component"), Player.IsReady()))
+	{
+		return false;
+	}
+	UCataclysmStrikeSkill* Spin = GrantSlowTestSkill<UCataclysmStrikeSkill>(
+		Player.System, Player.Character, ECataclysmAbilitySlot::Heavy, SpinParams, TEXT("Spin"),
+		TEXT("Element.Demonic, Type.Melee, Type.Channel"));
+	UCataclysmMovementSkill* Blink = GrantSlowTestSkill<UCataclysmMovementSkill>(
+		Player.System, Player.Character, ECataclysmAbilitySlot::Movement, TEXT("Mode=Blink; Range=6"), TEXT("Blink"),
+		TEXT("Element.Death, Slot.Movement"));
+	const float Before = Player.Walk();
+	if (!TestNotNull(TEXT("set-up: the spin is granted"), Spin) || !TestNotNull(TEXT("set-up: the blink"), Blink))
+	{
+		return false;
+	}
+
+	if (!TestTrue(TEXT("set-up: the spin is used"), Player.Use(Spin)))
+	{
+		return false;
+	}
+	TestEqual(TEXT("the spin halves the walking speed"), Player.Walk(),
+			  Before * ACataclysmPlayerCharacter::SkillUseMovementSpeedShare, 0.01f);
+	CataclysmTestWorld::RunClock(World, 1.0f);
+	TestEqual(TEXT("1 s on, past its swing, the spin still running holds it halved"), Player.Walk(),
+			  Before * ACataclysmPlayerCharacter::SkillUseMovementSpeedShare, 0.01f);
+
+	Player.Use(Blink);
+	TestEqual(TEXT("**the blink's press gives the walking speed back**"), Player.Walk(), Before, 0.01f);
+	TestTrue(TEXT("**and the spin goes on running**"), Spin->IsActive());
+
+	CataclysmTestWorld::RunClock(World, 2.5f);
+	TestFalse(TEXT("set-up: 3.5 s on, the spin has ended by its own timer"), Spin->IsActive());
+	TestEqual(TEXT("its end slows nothing again"), Player.Walk(), Before, 0.01f);
+	TestFalse(TEXT("and nothing is counted as slowing the player"), Player.System->IsSlowedBySkillUse());
+
+	TestTrue(TEXT("set-up: the spin is used again"), Player.Use(Spin));
+	TestEqual(TEXT("**a use pressed after the blink slows again**"), Player.Walk(),
+			  Before * ACataclysmPlayerCharacter::SkillUseMovementSpeedShare, 0.01f);
+	return true;
+}
+
+// --------------------------------------------------------------------------
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmSkillUseSlowExemptTest,
+	"Cataclysm.SkillUseSlow.AnAuraASupportAMinionAndABuffAfterItsPressDoNotSlow",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * What does not slow. An aura on the Aura slot, and a timed aura on the Ultimate slot (Living Pyre's shape): the speed
+ * is whole. A strike on the Support slot: whole. A minion of the player's using a strike: the player's speed is whole
+ * and nothing is counted on the player, while THE MINION'S OWN SYSTEM COUNTS ITS USE, which shows it acted. A self buff
+ * of 5 s on the Special slot: halved at its press, as a press is, and whole at 0.6 s, past its swing, while the buff
+ * still runs. STANDING: the player at the origin, its imp 3 m north.
+ */
+bool FCataclysmSkillUseSlowExemptTest::RunTest(const FString&)
+{
+	using namespace CataclysmSkillUseSlowTest;
+
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("set-up: a world"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+
+	FSlowedPlayer Player(World);
+	if (!TestTrue(TEXT("set-up: a player character with an ability system and a movement component"), Player.IsReady()))
+	{
+		return false;
+	}
+	UCataclysmAuraSkill* Aura = GrantSlowTestSkill<UCataclysmAuraSkill>(
+		Player.System, Player.Character, ECataclysmAbilitySlot::Aura, TEXT("Radius=6"), TEXT("Aura"),
+		TEXT("Element.Demonic, Type.AOE.Aura"));
+	UCataclysmAuraSkill* TimedAura = GrantSlowTestSkill<UCataclysmAuraSkill>(
+		Player.System, Player.Character, ECataclysmAbilitySlot::Ultimate, TEXT("Radius=6; Duration=6"),
+		TEXT("Timed aura"), TEXT("Element.Demonic, Type.AOE.Aura"));
+	UCataclysmStrikeSkill* Support = GrantSlowTestSkill<UCataclysmStrikeSkill>(
+		Player.System, Player.Character, ECataclysmAbilitySlot::Support, StrikeParams, TEXT("Support strike"),
+		TEXT("Element.Demonic, Type.Melee"));
+	UCataclysmSelfBuffSkill* Buff = GrantSlowTestSkill<UCataclysmSelfBuffSkill>(
+		Player.System, Player.Character, ECataclysmAbilitySlot::Special, TEXT("Duration=5"), TEXT("Buff"),
+		TEXT("Element.Demonic, Type.Buff"));
+	const float Before = Player.Walk();
+	if (!TestNotNull(TEXT("set-up: the aura is granted"), Aura) || !TestNotNull(TEXT("set-up: the timed aura"), TimedAura)
+		|| !TestNotNull(TEXT("set-up: the support strike"), Support) || !TestNotNull(TEXT("set-up: the buff"), Buff))
+	{
+		return false;
+	}
+
+	TestTrue(TEXT("set-up: the aura is switched on"), Player.Use(Aura));
+	TestEqual(TEXT("**an aura's press does not slow**"), Player.Walk(), Before, 0.01f);
+	TestTrue(TEXT("set-up: the timed aura on the Ultimate slot is used"), Player.Use(TimedAura));
+	TestEqual(TEXT("**nor does an aura on the Ultimate slot**"), Player.Walk(), Before, 0.01f);
+	TestTrue(TEXT("set-up: the support strike is used"), Player.Use(Support));
+	TestEqual(TEXT("**nor does a skill on the Support slot**"), Player.Walk(), Before, 0.01f);
+
+	// A MINION ACTING.
+	ACataclysmMinion* Imp = ACataclysmMinion::Spawn(Player.Character, FVector(0.0f, 3.0f * M, 0.0f), /*Lifetime=*/60.0f,
+													/*bBurns=*/false);
+	UCataclysmAbilitySystemComponent* ImpSystem =
+		Imp ? Cast<UCataclysmAbilitySystemComponent>(UCataclysmTargeting::AbilitySystemOf(Imp)) : nullptr;
+	UCataclysmStrikeSkill* ImpStrike = ImpSystem
+		? GrantSlowTestSkill<UCataclysmStrikeSkill>(ImpSystem, Imp, ECataclysmAbilitySlot::Heavy, StrikeParams,
+													TEXT("Imp strike"), TEXT("Element.Demonic, Type.Melee"))
+		: nullptr;
+	if (!TestNotNull(TEXT("set-up: the player's imp with a strike"), ImpStrike))
+	{
+		return false;
+	}
+	ImpSystem->SetNumericAttributeBase(UCataclysmCombatAttributeSet::GetAttackSpeedAttribute(), TwoAttacksASecond);
+	TestTrue(TEXT("set-up: the imp uses its strike"),
+			 ImpSystem->TryActivateAbility(ImpStrike->GetCurrentAbilitySpecHandle(), /*bAllowRemoteActivation=*/false));
+	TestTrue(TEXT("CONTROL: the imp's own system counts its use, so it acted"), ImpSystem->IsSlowedBySkillUse());
+	TestFalse(TEXT("**nothing is counted on the player for a minion acting**"), Player.System->IsSlowedBySkillUse());
+	TestEqual(TEXT("**and the player's walking speed is whole**"), Player.Walk(), Before, 0.01f);
+
+	// A BUFF: ITS PRESS ONLY.
+	TestTrue(TEXT("set-up: the buff is used"), Player.Use(Buff));
+	TestEqual(TEXT("a buff's press slows, as every press on the Special slot does"), Player.Walk(),
+			  Before * ACataclysmPlayerCharacter::SkillUseMovementSpeedShare, 0.01f);
+	CataclysmTestWorld::RunClock(World, 0.6f);
+	TestTrue(TEXT("set-up: 0.6 s on, the buff still runs"), Buff->IsActive());
+	TestEqual(TEXT("**0.6 s on, past its swing, the buff running does not slow**"), Player.Walk(), Before, 0.01f);
+	return true;
+}
+
+// --------------------------------------------------------------------------
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmSkillUseSlowIncreasesTest,
+	"Cataclysm.SkillUseSlow.MovementSpeedIncreasesStillApplyUnderTheSlowWhichIsMultipliedLast",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * A final multiplier, after movement speed increases, as ruled. The player's line: 6 m/s base, 50% increased and 20%
+ * less. Whole it walks at 6 x 1.5 x 0.8 = 7.2 m/s; under the slow at half of that, 3.6 m/s, and not at the 3 m/s of a
+ * player with no increase. STANDING: the player at the origin and nobody else.
+ */
+bool FCataclysmSkillUseSlowIncreasesTest::RunTest(const FString&)
+{
+	using namespace CataclysmSkillUseSlowTest;
+
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("set-up: a world"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+
+	FCataclysmStatInputs Speed;
+	Speed.Base = MetresPerSecond;
+	Speed.Modifiers.Add(SlowTestAlways(ECataclysmStatBucket::Increased, 50.0f));
+	Speed.Modifiers.Add(SlowTestAlways(ECataclysmStatBucket::More, -20.0f));
+	TMap<FName, FCataclysmStatInputs> Lines;
+	Lines.Add(FName(TEXT("movement_speed")), Speed);
+	FSlowedPlayer Player(World, MoveTemp(Lines));
+	if (!TestTrue(TEXT("set-up: a player character with an ability system and a movement component"), Player.IsReady()))
+	{
+		return false;
+	}
+	UCataclysmStrikeSkill* Strike = GrantSlowTestSkill<UCataclysmStrikeSkill>(
+		Player.System, Player.Character, ECataclysmAbilitySlot::Heavy, StrikeParams, TEXT("Cleave"),
+		TEXT("Element.Demonic, Type.Melee"));
+	const float Whole = MetresPerSecond * 1.5f * 0.8f * ACataclysmPlayerCharacter::CentimetresPerMetre;
+	if (!TestNotNull(TEXT("set-up: the strike is granted"), Strike)
+		|| !TestEqual(TEXT("set-up: whole, the player walks at 7.2 m/s"), Player.Walk(), Whole, 0.01f))
+	{
+		return false;
+	}
+
+	TestTrue(TEXT("set-up: the strike is used"), Player.Use(Strike));
+	TestEqual(TEXT("**under the slow it walks at half of 7.2, 3.6 m/s: the increase still applies**"), Player.Walk(),
+			  Whole * ACataclysmPlayerCharacter::SkillUseMovementSpeedShare, 0.01f);
+	TestNotEqual(TEXT("CONTROL: not the 3 m/s of the base alone halved"), Player.Walk(),
+				 MetresPerSecond * ACataclysmPlayerCharacter::SkillUseMovementSpeedShare
+					 * ACataclysmPlayerCharacter::CentimetresPerMetre);
+	return true;
+}
+
+// --------------------------------------------------------------------------
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmSkillUseSlowUnstoppableTest,
+	"Cataclysm.SkillUseSlow.UnstoppableRemovesTheSlowOnlyWhileAnEnemyIsWithinFourMetres",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * The owner's "Yes, it removes the slow": the Ravager keystone Unstoppable's row, `movement_speed_reduction_suppressed`
+ * granted only while an enemy is within 4 m. A strike is used at a quarter of an attack a second, a swing of 4 s, so
+ * the slow stands through the readings with no time passing. Alone: halved. A creature 10 m off, THE CONTROL: still
+ * halved. A creature 2 m off: whole. STANDING: the player at the origin; the creatures where said.
+ */
+bool FCataclysmSkillUseSlowUnstoppableTest::RunTest(const FString&)
+{
+	using namespace CataclysmSkillUseSlowTest;
+
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("set-up: a world"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+
+	FCataclysmStatInputs Flag;
+	Flag.Base = 0.0f;
+	Flag.Modifiers.Add(SlowTestRow(ECataclysmStatBucket::Flat, 1.0f, ECataclysmStatCondition::EnemiesInReachAtLeast,
+								   1.0f, /*ReachMetres=*/4.0f));
+	TMap<FName, FCataclysmStatInputs> Lines;
+	Lines.Add(FName(ACataclysmPlayerCharacter::MovementSpeedReductionSuppressedStat), Flag);
+	FSlowedPlayer Player(World, MoveTemp(Lines));
+	if (!TestTrue(TEXT("set-up: a player character with an ability system and a movement component"), Player.IsReady()))
+	{
+		return false;
+	}
+	Player.System->SetNumericAttributeBase(UCataclysmCombatAttributeSet::GetAttackSpeedAttribute(), 0.25f);
+	UCataclysmStrikeSkill* Strike = GrantSlowTestSkill<UCataclysmStrikeSkill>(
+		Player.System, Player.Character, ECataclysmAbilitySlot::Heavy, StrikeParams, TEXT("Cleave"),
+		TEXT("Element.Demonic, Type.Melee"));
+	const float Before = Player.Walk();
+	if (!TestNotNull(TEXT("set-up: the strike is granted"), Strike)
+		|| !TestTrue(TEXT("set-up: the strike is used"), Player.Use(Strike)))
+	{
+		return false;
+	}
+
+	TestEqual(TEXT("alone, the row grants nothing and the slow halves the speed"), Player.Walk(),
+			  Before * ACataclysmPlayerCharacter::SkillUseMovementSpeedShare, 0.01f);
+
+	SpawnSlowTestHostile(World, FVector(10.0f * M, 0.0f, 0.0f));
+	Player.Character->RefreshMovementSpeed();
+	TestEqual(TEXT("**CONTROL: a creature 10 m off is not within 4 m, so the slow stands**"), Player.Walk(),
+			  Before * ACataclysmPlayerCharacter::SkillUseMovementSpeedShare, 0.01f);
+
+	SpawnSlowTestHostile(World, FVector(0.0f, 2.0f * M, 0.0f));
+	Player.Character->RefreshMovementSpeed();
+	TestEqual(TEXT("**a creature 2 m off is within 4 m, and Unstoppable removes the slow**"), Player.Walk(), Before,
+			  0.01f);
+	TestTrue(TEXT("while the use is still counted"), Player.System->IsSlowedBySkillUse());
+	return true;
+}
+
+// --------------------------------------------------------------------------
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmSkillUseSlowImmunityTest,
+	"Cataclysm.SkillUseSlow.AnImmunityToSlowDoesNotRemoveIt",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * The coordinating session's ruling of 2026-12-06: an immunity to Slow is about the debuff, and this is the cost of
+ * acting. The player holds `immune_to_crowd_control`, which `UCataclysmSkillTemplate::IsImmuneTo` answers as immune to
+ * Slow, and a strike still halves its speed. STANDING: the player at the origin and nobody else.
+ */
+bool FCataclysmSkillUseSlowImmunityTest::RunTest(const FString&)
+{
+	using namespace CataclysmSkillUseSlowTest;
+
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("set-up: a world"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+
+	FCataclysmStatInputs Immune;
+	Immune.Base = 0.0f;
+	Immune.Modifiers.Add(SlowTestAlways(ECataclysmStatBucket::Flat, 1.0f));
+	TMap<FName, FCataclysmStatInputs> Lines;
+	Lines.Add(FName(TEXT("immune_to_crowd_control")), Immune);
+	FSlowedPlayer Player(World, MoveTemp(Lines));
+	if (!TestTrue(TEXT("set-up: a player character with an ability system and a movement component"), Player.IsReady())
+		|| !TestTrue(TEXT("set-up: the player is immune to Slow"),
+					 UCataclysmSkillTemplate::IsImmuneTo(Player.Character, TEXT("Slow"))))
+	{
+		return false;
+	}
+	UCataclysmStrikeSkill* Strike = GrantSlowTestSkill<UCataclysmStrikeSkill>(
+		Player.System, Player.Character, ECataclysmAbilitySlot::Heavy, StrikeParams, TEXT("Cleave"),
+		TEXT("Element.Demonic, Type.Melee"));
+	const float Before = Player.Walk();
+	if (!TestNotNull(TEXT("set-up: the strike is granted"), Strike)
+		|| !TestTrue(TEXT("set-up: the strike is used"), Player.Use(Strike)))
+	{
+		return false;
+	}
+	TestEqual(TEXT("**immune to Slow, the player is still halved while the strike is in use**"), Player.Walk(),
+			  Before * ACataclysmPlayerCharacter::SkillUseMovementSpeedShare, 0.01f);
+	return true;
+}
+
+// --------------------------------------------------------------------------
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmSkillUseSlowPaceTest,
+	"Cataclysm.SkillUseSlow.WhatKeepsPaceWithThePlayerReadsItsSpeedWithoutTheSlow",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * The coordinating session's ruling of 2026-12-06: what keeps pace with the player reads its speed without the slow.
+ * Under a strike's slow the movement component holds half the speed; `WalkSpeedToKeepPaceWithCm` answers the whole,
+ * and so does the static for any actor. The player's imp is given the same walking speed before and during the slow
+ * (`UCataclysmCommand::CommandedWalkSpeedCmPerSecond`). STANDING: the player at the origin, its imp 3 m north.
+ */
+bool FCataclysmSkillUseSlowPaceTest::RunTest(const FString&)
+{
+	using namespace CataclysmSkillUseSlowTest;
+
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("set-up: a world"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+
+	FSlowedPlayer Player(World);
+	if (!TestTrue(TEXT("set-up: a player character with an ability system and a movement component"), Player.IsReady()))
+	{
+		return false;
+	}
+	UCataclysmStrikeSkill* Strike = GrantSlowTestSkill<UCataclysmStrikeSkill>(
+		Player.System, Player.Character, ECataclysmAbilitySlot::Heavy, StrikeParams, TEXT("Cleave"),
+		TEXT("Element.Demonic, Type.Melee"));
+	ACataclysmMinion* Imp = ACataclysmMinion::Spawn(Player.Character, FVector(0.0f, 3.0f * M, 0.0f), /*Lifetime=*/60.0f,
+													/*bBurns=*/false);
+	const float Before = Player.Walk();
+	const float ImpBefore = UCataclysmCommand::CommandedWalkSpeedCmPerSecond(Imp);
+	if (!TestNotNull(TEXT("set-up: the strike is granted"), Strike) || !TestNotNull(TEXT("set-up: the imp"), Imp)
+		|| !TestTrue(TEXT("set-up: the imp is given a walking speed"), ImpBefore > 1.0f)
+		|| !TestEqual(TEXT("set-up: with no slow, the pace is the speed itself"),
+					  Player.Character->WalkSpeedToKeepPaceWithCm(), Before, 0.01f))
+	{
+		return false;
+	}
+
+	TestTrue(TEXT("set-up: the strike is used"), Player.Use(Strike));
+	TestEqual(TEXT("set-up: the movement component holds half the speed"), Player.Walk(),
+			  Before * ACataclysmPlayerCharacter::SkillUseMovementSpeedShare, 0.01f);
+	TestEqual(TEXT("**the pace answers the whole speed under the slow**"), Player.Character->WalkSpeedToKeepPaceWithCm(),
+			  Before, 0.01f);
+	TestEqual(TEXT("and so does the static for any actor"),
+			  ACataclysmCharacterBase::WalkSpeedToKeepPaceWithCmOf(Player.Character), Before, 0.01f);
+	TestEqual(TEXT("**the imp is given the same walking speed as before the slow**"),
+			  UCataclysmCommand::CommandedWalkSpeedCmPerSecond(Imp), ImpBefore, 0.01f);
+	return true;
+}
+
+#endif // WITH_AUTOMATION_TESTS

@@ -666,6 +666,24 @@ public:
 	}
 
 	/**
+	 * The walking speed, in centimetres per second, that something keeping pace with this character follows. For every
+	 * character but the player it is the movement component's `MaxWalkSpeed`.
+	 *
+	 * THE PLAYER ANSWERS ITS SPEED WITHOUT THE SKILL-USE SLOW (`ACataclysmPlayerCharacter::SkillUseMovementSpeedShare`).
+	 * The coordinating session's ruling of 2026-12-06: what keeps pace with or follows the player -- its commanded
+	 * minions, a gadget that follows it, the Demonic Guide, the Reaper, the Shadow images and a ground zone that follows
+	 * it -- reads this, so it does not slow down each time the player swings. What predicts where the player will be
+	 * reads the real `MaxWalkSpeed`.
+	 */
+	virtual float WalkSpeedToKeepPaceWithCm() const;
+
+	/**
+	 * `WalkSpeedToKeepPaceWithCm` of any actor: that answer for one of our characters, the movement component's
+	 * `MaxWalkSpeed` for another character, and nought for anything that does not walk.
+	 */
+	static float WalkSpeedToKeepPaceWithCmOf(const AActor* Who);
+
+	/**
 	 * What this character can do beyond its ordinary attack, in the order it
 	 * would rather use them. Empty means it only has AttackTarget.
 	 *

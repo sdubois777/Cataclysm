@@ -171,6 +171,12 @@ DECLARE_MULTICAST_DELEGATE_OneParam(FCataclysmOnActionEvent, FName);
 DECLARE_MULTICAST_DELEGATE_OneParam(FCataclysmOnChannellingChanged, bool);
 
 /**
+ * Raised by `UCataclysmAbilitySystemComponent` when its character's skill-use slow begins and when it ends, with
+ * whether it is slowed now. The owner's ruling of 2026-12-06: 50% less movement speed while a skill is in use.
+ */
+DECLARE_MULTICAST_DELEGATE_OneParam(FCataclysmOnSkillUseSlowChanged, bool);
+
+/**
  * The state the Berserker's Wrath or Frenzy holds a character in, or none. The Berserker's states,
  * `plan_death_and_war.md` slice B29, 2026-11-25. `FCataclysmBerserkerStates` decides when one begins and ends; the
  * ability system component only holds it, so `CurrentConditions` can read it for `in_wrath` and `in_frenzy`.
@@ -6317,6 +6323,52 @@ public:
 	 */
 	FCataclysmOnChannellingChanged OnChannellingChanged;
 
+	//~ The skill-use slow. The owner's ruling of 2026-12-06: 50% less movement speed while a skill is in use.
+
+	/**
+	 * Record that a use which slows its user has begun, and answer the count's epoch, which the use hands back to
+	 * `NoteSlowedUseEnded`. CALLED FROM ONE PLACE, `UCataclysmSkillTemplate::BeginTheUseSlow`. The first raises
+	 * `OnSkillUseSlowChanged`.
+	 *
+	 * A COUNT AND NOT A FLAG, as the channel count above is: a basic attack swung while a Heavy's swing is still under
+	 * way is a second use beside the first, and the slow lasts until both are over.
+	 */
+	int32 NoteSlowedUseBegan();
+
+	/**
+	 * Record that a use counted by `NoteSlowedUseBegan` has stopped slowing. The last to stop raises
+	 * `OnSkillUseSlowChanged`.
+	 *
+	 * A USE WHOSE EPOCH IS NOT THE CURRENT ONE TAKES NOTHING AWAY: `EndTheSkillUseSlow` released it already. A call with
+	 * nothing counted does nothing, so the count cannot go below nought.
+	 */
+	void NoteSlowedUseEnded(int32 Epoch);
+
+	/**
+	 * End the slow of every use under way, and leave the uses running: pressing a movement skill. The owner's choice of
+	 * 2026-12-06, "Pressing a dash/leap ends the slow; the lasting skill keeps running." The count returns to nought and
+	 * the epoch moves on, so those uses' own ends take nothing away. A use begun after this slows again.
+	 */
+	void EndTheSkillUseSlow();
+
+	/** Whether a use is slowing this character now. Read by `ACataclysmPlayerCharacter::RefreshMovementSpeed`. */
+	bool IsSlowedBySkillUse() const
+	{
+		return SlowedUsesRunning > 0;
+	}
+
+	/** The count's epoch now: moved on by every `EndTheSkillUseSlow`. */
+	int32 SkillUseSlowEpoch() const
+	{
+		return SkillUseSlowEpochNow;
+	}
+
+	/**
+	 * Raised when the skill-use slow begins and when it ends, after the state has changed. `ACataclysmPlayerCharacter`
+	 * binds it to work its walking speed out again, as it binds `OnChannellingChanged`: the slow moves no attribute.
+	 */
+	FCataclysmOnSkillUseSlowChanged OnSkillUseSlowChanged;
+
 	//~ The Berserker's states. `plan_death_and_war.md` slice B29, 2026-11-25.
 
 	/**
@@ -7624,6 +7676,15 @@ protected:
 	 * nought to one and cleared when it returns to nought.
 	 */
 	float ChannellingSinceSeconds = -1.0f;
+
+	/**
+	 * How many uses are slowing this character now. The owner's ruling of 2026-12-06. Written only by
+	 * `NoteSlowedUseBegan`, `NoteSlowedUseEnded` and `EndTheSkillUseSlow`. Not replicated, as the channel count is not.
+	 */
+	int32 SlowedUsesRunning = 0;
+
+	/** Moved on by `EndTheSkillUseSlow`, so a use it released does not take from the count a second time. */
+	int32 SkillUseSlowEpochNow = 0;
 
 	/**
 	 * The Berserker's state, and whether Berserking is armed. The Berserker's states, 2026-11-25. Not replicated and

@@ -4032,10 +4032,10 @@ bool ACataclysmMinion::WalkAfterSummoner(float Seconds)
 	// AT THE SPEED THE SUMMONER'S OTHER FOLLOWERS WALK (ruled A1): its walking speed now, times the share every commanded
 	// creature walks at. `UCataclysmCommand::CommandedWalkSpeedCmPerSecond` itself answers nought for a gadget, which
 	// stays where it is put, so the figure is taken from the summoner here.
-	const ACharacter* Walker = Cast<ACharacter>(Player);
-	const UCharacterMovementComponent* Movement = Walker ? Walker->GetCharacterMovement() : nullptr;
-	const float Speed =
-		Movement ? Movement->MaxWalkSpeed * UCataclysmCommand::CommandedWalkSpeedShareOfCommander : 0.0f;
+	// THE SPEED BEFORE THE SKILL-USE SLOW, the coordinating session's ruling of 2026-12-06, so it does not slow down
+	// each time the player swings (`ACataclysmCharacterBase::WalkSpeedToKeepPaceWithCm`).
+	const float Speed = ACataclysmCharacterBase::WalkSpeedToKeepPaceWithCmOf(Player)
+		* UCataclysmCommand::CommandedWalkSpeedShareOfCommander;
 	if (Speed <= 0.0f)
 	{
 		return false;

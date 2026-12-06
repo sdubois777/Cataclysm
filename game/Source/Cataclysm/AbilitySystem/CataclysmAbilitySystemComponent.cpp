@@ -5035,6 +5035,44 @@ float UCataclysmAbilitySystemComponent::SecondsChannelling() const
 	return FMath::Max(0.0f, World->GetTimeSeconds() - ChannellingSinceSeconds);
 }
 
+int32 UCataclysmAbilitySystemComponent::NoteSlowedUseBegan()
+{
+	++SlowedUsesRunning;
+	if (SlowedUsesRunning == 1)
+	{
+		// ANNOUNCED AFTER THE STATE IS WRITTEN, so a listener that asks reads it.
+		OnSkillUseSlowChanged.Broadcast(true);
+	}
+	return SkillUseSlowEpochNow;
+}
+
+void UCataclysmAbilitySystemComponent::NoteSlowedUseEnded(int32 Epoch)
+{
+	if (Epoch != SkillUseSlowEpochNow || SlowedUsesRunning <= 0)
+	{
+		// RELEASED ALREADY BY A MOVEMENT SKILL'S PRESS, or nothing was counted. See the header.
+		return;
+	}
+
+	--SlowedUsesRunning;
+	if (SlowedUsesRunning == 0)
+	{
+		OnSkillUseSlowChanged.Broadcast(false);
+	}
+}
+
+void UCataclysmAbilitySystemComponent::EndTheSkillUseSlow()
+{
+	++SkillUseSlowEpochNow;
+	if (SlowedUsesRunning <= 0)
+	{
+		return;
+	}
+
+	SlowedUsesRunning = 0;
+	OnSkillUseSlowChanged.Broadcast(false);
+}
+
 void UCataclysmAbilitySystemComponent::RefreshLiveMaximumHealth()
 {
 	const FName Stat(TEXT("max_health"));

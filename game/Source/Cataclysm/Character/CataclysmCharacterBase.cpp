@@ -42,6 +42,7 @@
 #include "Components/SkeletalMeshComponent.h"
 #include "Engine/EngineTypes.h"
 #include "Engine/SkeletalMesh.h"
+#include "GameFramework/CharacterMovementComponent.h"
 #include "Engine/World.h"
 #include "TimerManager.h"
 #include "UObject/SoftObjectPath.h"
@@ -652,4 +653,21 @@ FGenericTeamId ACataclysmCharacterBase::GetGenericTeamId() const
 void ACataclysmCharacterBase::InitAbilityActorInfo()
 {
 	// Subclasses supply the owner and avatar.
+}
+
+float ACataclysmCharacterBase::WalkSpeedToKeepPaceWithCm() const
+{
+	const UCharacterMovementComponent* Movement = GetCharacterMovement();
+	return Movement ? Movement->MaxWalkSpeed : 0.0f;
+}
+
+float ACataclysmCharacterBase::WalkSpeedToKeepPaceWithCmOf(const AActor* Who)
+{
+	if (const ACataclysmCharacterBase* Ours = Cast<const ACataclysmCharacterBase>(Who))
+	{
+		return Ours->WalkSpeedToKeepPaceWithCm();
+	}
+	const ACharacter* Walker = Cast<const ACharacter>(Who);
+	const UCharacterMovementComponent* Movement = Walker ? Walker->GetCharacterMovement() : nullptr;
+	return Movement ? Movement->MaxWalkSpeed : 0.0f;
 }

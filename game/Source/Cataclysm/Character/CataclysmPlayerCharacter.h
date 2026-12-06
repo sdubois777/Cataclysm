@@ -101,6 +101,21 @@ public:
 	static constexpr float CentimetresPerMetre = 100.0f;
 
 	/**
+	 * What is left of the walking speed while a skill is in use: 0.5. The owner's choice of 2026-12-06, "50%
+	 * (Recommended)": "2.96 m/s at your speed. Backing away while attacking loses ground to most monsters but you can
+	 * still reposition."
+	 *
+	 * A FINAL MULTIPLIER, applied in `RefreshMovementSpeed` after every increase and every other slow, as ruled. Path of
+	 * Exile 2 keeps its penalty for using a skill while moving as a separate multiplier with its own "less" modifiers;
+	 * docs/DECISIONS.md has the sources.
+	 *
+	 * REMOVED WHILE `MovementSpeedReductionSuppressedStat` IS ABOVE NOUGHT: the Ravager keystone Unstoppable with an
+	 * enemy within 4 m, the owner's "Yes, it removes the slow". NOT REMOVED BY AN IMMUNITY TO SLOW, which is about the
+	 * Slow debuff; this is the cost of acting (the coordinating session's ruling of 2026-12-06).
+	 */
+	static constexpr float SkillUseMovementSpeedShare = 0.5f;
+
+	/**
 	 * The radius of the player's collision capsule, in centimetres: the
 	 * `CapsuleRadius` this class's constructor gives its capsule, 42.
 	 *
@@ -141,6 +156,16 @@ public:
 	 * reaches it through the MovementSpeed attribute.
 	 */
 	void ApplyMovementSpeed(float MetresPerSecond);
+
+	/**
+	 * Writes a walking speed, in metres per second, with the skill-use slow applied last when a use is slowing this
+	 * character and `bSlowRemoved` is false, and records whether it was applied, for `WalkSpeedToKeepPaceWithCm`. The
+	 * one writer `RefreshMovementSpeed` uses. A non-positive speed is refused, as `ApplyMovementSpeed` refuses it.
+	 */
+	void ApplyWalkSpeedWithTheSkillUseSlow(float MetresPerSecond, bool bSlowRemoved);
+
+	/** The walking speed before the skill-use slow. See `ACataclysmCharacterBase::WalkSpeedToKeepPaceWithCm`. */
+	virtual float WalkSpeedToKeepPaceWithCm() const override;
 
 	/**
 	 * Works the speed out again and writes it, asking for any bonus that depends
@@ -1120,6 +1145,20 @@ private:
 
 	/** The binding of `OnChannellingChanged`, kept so a second set-up does not leave two. */
 	FDelegateHandle ChannellingChangedHandle;
+
+	/** Refreshes the walking speed when the skill-use slow begins and when it ends. The owner's ruling of 2026-12-06.
+	 *  Bound in InitAbilityActorInfo to `UCataclysmAbilitySystemComponent::OnSkillUseSlowChanged`. */
+	void OnSkillUseSlowChanged(bool bIsSlowed);
+
+	/** The binding of `OnSkillUseSlowChanged`, kept so a second set-up does not leave two. */
+	FDelegateHandle SkillUseSlowChangedHandle;
+
+	/**
+	 * Set, the walking speed on the movement component has the skill-use slow in it. Written by
+	 * `ApplyWalkSpeedWithTheSkillUseSlow` and cleared by every `ApplyMovementSpeed`, so the speed before the slow is
+	 * worked out from the speed now and not kept beside it, where a direct write of the speed would leave it stale.
+	 */
+	bool bSkillUseSlowInTheWalkSpeed = false;
 
 	/** Re-asks for the movement speed when the class resource pool or its
 	 *  maximum moves, so a bonus conditioned on the pool being full reaches the
