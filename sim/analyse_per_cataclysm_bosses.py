@@ -190,6 +190,7 @@ class PerBoss(Observed):
             return
         # THE BOSS IS DEAD, NOT THE RUN WON: its Cataclysm stops.
         self.won = False
+        self.won_by = ""  # `Observed` labelled this boss's death a win; the run is not won yet
         t = d.source
         self.dead.add(t)
         self.active_types = [x for x in self.active_types if x != t]
@@ -211,6 +212,10 @@ class PerBoss(Observed):
 
     def step(self, policy) -> None:
         super().step(policy)
+        if self.won:
+            # The day the last boss died ends the run, and its own dungeons are left standing on purpose: see
+            # `_finish_current`. Only a run still going can break the rule.
+            return
         self.violations += sum(1 for x in self.dungeons.values() if x.source in self.dead)
 
 
