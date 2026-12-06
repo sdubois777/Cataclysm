@@ -13,6 +13,7 @@
 #include "AbilitySystem/CataclysmVitalAttributeSet.h"
 #include "AbilitySystemComponent.h"
 #include "Character/CataclysmEnemyController.h"
+#include "Components/BoxComponent.h"
 #include "Components/CapsuleComponent.h"
 #include "Character/CataclysmPlayerCharacter.h"
 #include "Character/CataclysmPsychicConduitCharacter.h"
@@ -480,7 +481,10 @@ bool FCataclysmPsykerNovaStrikesTheOpen::RunTest(const FString&)
 	//   a creature behind a Psychic Conduit, A-P, while it is in the air -- struck, and inside it;
 	//   a creature past the room's wall           -- not struck, and outside it;
 	//   a creature behind a dropped item, and one behind a deployed trap -- struck, and inside it: nothing that is not
-	//   room geometry shelters (the coordinating session, 2026-12-05).
+	//   room geometry shelters (the coordinating session, 2026-12-05);
+	//   a creature behind a box that blocks the trace's channel and is WorldDynamic -- struck, and inside it. A dropped
+	//   item has no collision at all and a trap is a pawn, so neither reaches the trace's filter on parts that are not
+	//   WorldStatic; this box is what does (the coordinating session, 2026-12-05).
 	// THEN the pillar is broken, as in the channel: the drawn area is traced again and takes in the floor behind it, and
 	// the next strike reaches the player.
 	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
@@ -564,8 +568,9 @@ bool FCataclysmPsykerNovaStrikesTheOpen::RunTest(const FString&)
 	// checks by tracing each line before anything is put on it.
 	const FVector ItemWay = P.RotateAngleAxis(67.5f, FVector::UpVector);
 	const FVector TrapWay = P.RotateAngleAxis(157.5f, FVector::UpVector);
+	const FVector BoxWay = P.RotateAngleAxis(247.5f, FVector::UpVector);
 	const FVector EmptyFrom = Boss->PsychicNovaTraceOrigin();
-	for (const FVector& Way : {ItemWay, TrapWay})
+	for (const FVector& Way : {ItemWay, TrapWay, BoxWay})
 	{
 		if (!TestTrue(TEXT("set-up: the line is open 16 m out before anything is put on it"),
 				NovaPsyker_t::ReachAlongCm(World, EmptyFrom, EmptyFrom + Way, 1600.0f, Boss) >= 1599.0f))
@@ -587,6 +592,37 @@ bool FCataclysmPsykerNovaStrikesTheOpen::RunTest(const FString&)
 		return false;
 	}
 	TestTrue(TEXT("set-up: DT_MinionTypes supplied the trap row, so it is a trap"), Trap->IsTrap());
+
+	// A BOX THAT BLOCKS EVERY CHANNEL AS WORLDDYNAMIC, 10 m out on a line of its own, 4 m tall about the trace's
+	// height, and a creature 14 m out behind it: what a later movable part with collision would be.
+	AActor* Box = World->SpawnActor<AActor>(NovaOutAlong(Middle, BoxWay, 1000.0f), FRotator::ZeroRotator);
+	UBoxComponent* BoxBody = Box ? NewObject<UBoxComponent>(Box) : nullptr;
+	if (BoxBody)
+	{
+		BoxBody->InitBoxExtent(FVector(60.0f, 60.0f, 200.0f));
+		BoxBody->SetCollisionEnabled(ECollisionEnabled::QueryOnly);
+		BoxBody->SetCollisionObjectType(ECC_WorldDynamic);
+		BoxBody->SetCollisionResponseToAllChannels(ECR_Block);
+		Box->SetRootComponent(BoxBody);
+		BoxBody->RegisterComponent();
+		Box->SetActorLocationAndRotation(NovaOutAlong(Middle, BoxWay, 1000.0f), FRotator::ZeroRotator);
+	}
+	ACataclysmEnemyCharacter* BehindTheBox =
+		NovaSpawnOn(World, ECataclysmTeam::Players, NovaOutAlong(Middle, BoxWay, 1400.0f), 100000.0f);
+	if (!TestNotNull(TEXT("set-up: a box"), BoxBody) || !TestNotNull(TEXT("set-up: one behind it"), BehindTheBox))
+	{
+		return false;
+	}
+	// THE CONTROL: the box is in the trace's way. A plain trace on the channel from the trace's origin toward the one
+	// behind it meets the box, so it is the filter on object type, and nothing else, that lets the line through.
+	{
+		FHitResult Raw;
+		const FVector Toward(BehindTheBox->GetActorLocation().X, BehindTheBox->GetActorLocation().Y, EmptyFrom.Z);
+		const bool bMet = World->LineTraceSingleByChannel(Raw, EmptyFrom, Toward, ECC_Visibility,
+			FCollisionQueryParams(SCENE_QUERY_STAT(CataclysmPsykerNovaTest), false, Boss));
+		TestTrue(TEXT("CONTROL: a plain trace on the channel toward the one behind the box meets the box"),
+				 bMet && Raw.GetActor() == Box);
+	}
 
 	// ITS PSYCHIC CONDUIT, raised while it is in the air, AND ONE BEHIND IT.
 	if (!TestTrue(TEXT("set-up: it rises"), Boss->Ascend()))
@@ -659,6 +695,8 @@ bool FCataclysmPsykerNovaStrikesTheOpen::RunTest(const FString&)
 			 Boss->PsychicNovaShelterFor(BehindTheConduit->GetActorLocation()));
 	TestNull(TEXT("**a dropped item shelters nothing**"), Boss->PsychicNovaShelterFor(BehindTheItem->GetActorLocation()));
 	TestNull(TEXT("**nor does a deployed trap**"), Boss->PsychicNovaShelterFor(BehindTheTrap->GetActorLocation()));
+	TestNull(TEXT("**nor a WorldDynamic box that blocks the channel**"),
+			 Boss->PsychicNovaShelterFor(BehindTheBox->GetActorLocation()));
 	const AActor* Wall = Boss->PsychicNovaShelterFor(PastTheWall->GetActorLocation());
 	TestNotNull(TEXT("**the wall shelters what is past it**"), Wall);
 	TestFalse(TEXT("**and it is no creature**"), Wall && Wall->IsA<APawn>());
@@ -682,6 +720,7 @@ bool FCataclysmPsykerNovaStrikesTheOpen::RunTest(const FString&)
 	TestTrue(TEXT("**behind its conduit is marked**"), Danger->ReachAreaCovers(BehindTheConduit->GetActorLocation()));
 	TestTrue(TEXT("**behind a dropped item is marked**"), Danger->ReachAreaCovers(BehindTheItem->GetActorLocation()));
 	TestTrue(TEXT("**behind a deployed trap is marked**"), Danger->ReachAreaCovers(BehindTheTrap->GetActorLocation()));
+	TestTrue(TEXT("**behind a WorldDynamic box is marked**"), Danger->ReachAreaCovers(BehindTheBox->GetActorLocation()));
 	TestFalse(TEXT("**past the wall is not**"), Danger->ReachAreaCovers(PastTheWall->GetActorLocation()));
 
 	// THE STRIKE.
@@ -693,6 +732,7 @@ bool FCataclysmPsykerNovaStrikesTheOpen::RunTest(const FString&)
 	TestTrue(TEXT("**and the one behind its conduit**"), HealthOf(BehindTheConduit) < 100000.0f);
 	TestTrue(TEXT("**and the one behind a dropped item**"), HealthOf(BehindTheItem) < 100000.0f);
 	TestTrue(TEXT("**and the one behind a deployed trap**"), HealthOf(BehindTheTrap) < 100000.0f);
+	TestTrue(TEXT("**and the one behind a WorldDynamic box**"), HealthOf(BehindTheBox) < 100000.0f);
 	TestEqual(TEXT("**the one past the wall is not**"), HealthOf(PastTheWall), 100000.0f);
 	TestEqual(TEXT("two were sheltered: by the pillar and by the wall"), Boss->LastNovaSheltered, 2);
 	TestEqual(TEXT("it does not strike its own anchor"), HealthOf(Anchor), 1000.0f);
