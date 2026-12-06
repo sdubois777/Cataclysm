@@ -849,9 +849,6 @@ protected:
 	 */
 	virtual void OnHealthRegenerated(float Restored) {}
 
-	/** The health `RegenerationStep` reads either side of its step for `OnHealthRegenerated`; 0 with no ability system. */
-	float HealthNowForTheRegenerationCount() const;
-
 	/** Fires every UCataclysmRegeneration::StepSeconds while alive. */
 	FTimerHandle RegenerationTimer;
 
