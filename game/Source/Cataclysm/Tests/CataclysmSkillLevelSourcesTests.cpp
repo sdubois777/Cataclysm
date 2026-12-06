@@ -1567,7 +1567,8 @@ namespace CataclysmThrallMinionChanceTest
 	{
 		FCataclysmItem Ring;
 		Ring.Base = FName(TEXT("Ring_Band"));
-		// AT +10, because every affix value the design states is the +10 figure (`UCataclysmItemValues`).
+		// AT +10, A FINISHED PIECE. An affix's tier cells are its +0 values (issue #2883), which the upgrade multiplies
+		// by 2.5 at +10 (`UCataclysmItemValues::AffixRangeAt`), so this ring gives more than the cell states.
 		Ring.GearLevel = UCataclysmItemValues::MaxGearLevel;
 		FCataclysmRolledAffix Rolled;
 		Rolled.Affix = FName(Affix);
@@ -1692,10 +1693,11 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmThrallMinionChanceAffixTest,
 
 /**
  * The player holds what one +10 Ring carrying "Flat minion chance to bleed" at its top tier and top roll grants, read
- * from the real tables: `minion_bleed_chance` 25. A creature taken by the Staff's Subjugate strikes a creature with the
- * ailment roll pinned at 24, under 25: a Bleed runs on it, laid by the thrall. THE CONTROLS: the same thrall's blow on
- * another creature with the roll pinned at 26 lays none, and a creature of the same figures that nobody took lays none
- * at 24. Prints "THRALL AFFIX".
+ * from the real tables. The expected chance C is the row's T7 Max, a +0 figure (25 on 2026-12-06), times
+ * `GearLevelMultiplier(10)`, rounded half up as `UpgradedWhole` rounds: 63. A creature taken by the Staff's Subjugate
+ * strikes a creature with the ailment roll pinned at C - 1: a Bleed runs on it, laid by the thrall. THE CONTROLS: the
+ * same thrall's blow on another creature with the roll pinned at C + 1 lays none, and a creature of the same figures
+ * that nobody took lays none at C - 1. Prints "THRALL AFFIX".
  */
 bool FCataclysmThrallMinionChanceAffixTest::RunTest(const FString&)
 {
@@ -1709,16 +1711,25 @@ bool FCataclysmThrallMinionChanceAffixTest::RunTest(const FString&)
 	}
 	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
 	const FGameplayTag Bleed = UCataclysmDebuffs::BleedTag();
+	const UDataTable* Affixes = UCataclysmDropRoll::LoadAffixTable();
+	const FCataclysmAffixRow* Row = Affixes ? Affixes->FindRow<FCataclysmAffixRow>(
+											  FName(TEXT("Stat_Flat_minion_chance_to_bleed")), TEXT("test"), false)
+											: nullptr;
 	if (!TestTrue(TEXT("set-up: the Bleed tag"), Bleed.IsValid())
 		|| !TestNotNull(TEXT("set-up: the affix is a row of the affix table. If missing, DT_Affixes may be older than "
 							 "game/Data/Affixes.csv"),
-						UCataclysmDropRoll::LoadAffixTable()
-							? UCataclysmDropRoll::LoadAffixTable()->FindRow<FCataclysmAffixRow>(
-								  FName(TEXT("Stat_Flat_minion_chance_to_bleed")), TEXT("test"), false)
-							: nullptr))
+						Row))
 	{
 		return false;
 	}
+	// THE FIGURE THE CODE SHOULD GIVE, from the tier cell rather than typed: the top roll is the band's top, and the
+	// upgrade rounds a half up (`UCataclysmItemValues::UpgradedWhole`).
+	int32 TopLow = 0;
+	int32 TopHigh = 0;
+	Row->TierRange(UCataclysmItemValues::MaxAffixTier, TopLow, TopHigh);
+	const float Expected = FMath::FloorToFloat(
+		static_cast<float>(TopHigh) * UCataclysmItemValues::GearLevelMultiplier(UCataclysmItemValues::MaxGearLevel)
+		+ 0.5f);
 
 	FSourcesPlayer Player = SourcesStaffPlayerIn(World, FVector::ZeroVector);
 	UCataclysmSummonSkill* Take = Player.IsUsable() ? SourcesSummonSkillOfRow(Player.Abilities, SourcesSubjugate) : nullptr;
@@ -1747,27 +1758,28 @@ bool FCataclysmThrallMinionChanceAffixTest::RunTest(const FString&)
 	float TookUnder = 0.0f;
 	float TookByFree = 0.0f;
 	{
-		const CataclysmTestWorld::FScopedAilmentRoll Under(24.0f);
+		const CataclysmTestWorld::FScopedAilmentRoll Under(Expected - 1.0f);
 		TookUnder = SourcesBlowFrom(Taken, UnderTheChance);
 		TookByFree = SourcesBlowFrom(Free, StruckByFree);
 	}
 	float TookOver = 0.0f;
 	{
-		const CataclysmTestWorld::FScopedAilmentRoll Over(26.0f);
+		const CataclysmTestWorld::FScopedAilmentRoll Over(Expected + 1.0f);
 		TookOver = SourcesBlowFrom(Taken, OverTheChance);
 	}
-	AddInfo(FString::Printf(TEXT("THRALL AFFIX: the commander's minion Bleed chance %.3f; the thrall's blows took %.3f "
-								 "(roll 24) and %.3f (roll 26) and laid a Bleed %d and %d; the free creature's took %.3f "
-								 "and laid %d"),
-							Chance, TookUnder, TookOver, SourcesRunning(UnderTheChance, Bleed) != nullptr,
+	AddInfo(FString::Printf(TEXT("THRALL AFFIX: the T7 band at +0 is %d to %d; expected %.3f at +10, the commander's "
+								 "minion Bleed chance %.3f; the thrall's blows took %.3f (roll %.0f) and %.3f (roll %.0f) "
+								 "and laid a Bleed %d and %d; the free creature's took %.3f and laid %d"),
+							TopLow, TopHigh, Expected, Chance, TookUnder, Expected - 1.0f, TookOver, Expected + 1.0f, SourcesRunning(UnderTheChance, Bleed) != nullptr,
 							SourcesRunning(OverTheChance, Bleed) != nullptr, TookByFree,
 							SourcesRunning(StruckByFree, Bleed) != nullptr));
 
 	TestTrue(TEXT("set-up: the taken creature is commanded by the player"),
 			 UCataclysmCommand::CommanderOf(Taken) == Player.Character);
 	TestTrue(TEXT("set-up: every blow was dealt to health"), TookUnder > 0.0f && TookOver > 0.0f && TookByFree > 0.0f);
-	TestEqual(TEXT("PREMISE: THE RING'S TOP ROLL GIVES THE COMMANDER'S MINIONS A BLEED CHANCE OF 25"), Chance, 25.0f,
-			  1.0e-3f);
+	TestTrue(TEXT("set-up: the band's top is above nought"), TopHigh > 0);
+	TestEqual(TEXT("PREMISE: THE +10 RING'S TOP ROLL GIVES THE MINIONS ITS T7 TOP TIMES 2.5, ROUNDED HALF UP"), Chance,
+			  Expected, 1.0e-3f);
 	TestTrue(TEXT("A THRALL'S BLOW UNDER THE AFFIX'S CHANCE LAYS A BLEED, THE THRALL LAID IT, AND IT CREDITS SUBJUGATE"),
 			 RunsLaidBy(UnderTheChance, Bleed, Taken));
 	TestNull(TEXT("CONTROL: ITS BLOW OVER THE CHANCE LAYS NONE"), SourcesRunning(OverTheChance, Bleed));

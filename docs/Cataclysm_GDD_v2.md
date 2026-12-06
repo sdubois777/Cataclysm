@@ -1673,7 +1673,7 @@ So the question a player is answering when they compare two items is which indep
 
   
 
-**Gear upgrade level multiplies every affix on that piece.** A +10 piece gives 2.5 times what the same piece gives at +0. Affix values stated anywhere in this document are the +10 figures.
+**Gear upgrade level multiplies every affix on that piece.** A +10 piece gives 2.5 times what the same piece gives at +0. **An affix's seven tier ranges are its +0 figures**, each end multiplied by 2.5 at +10 and rounded half up, so a tier 7 range of 23 to 25 reads 58 to 63 on a +10 piece; an implicit is the other way round, stated at its +10 figure (issue #2883, 2026-11-25). Until 2026-12-06 this sentence said every affix value in this document was the +10 figure, which was the rule #2883 replaced; an affix figure quoted here from before that date was written under the old rule.
 
 **There are two ladders and a player pulls both.** An affix tier is one, gear upgrade level is the other, and having both is what makes finished equipment powerful. A tier 7 affix is 3 times a tier 1 one, and a +10 piece is 2.5 times a +0 one, so the two together span about 10x from the worst early roll to the best late one.
 
@@ -2608,7 +2608,7 @@ The full weapon-and-damage-type matrix is 398 rows. Building each skill by hand 
 | Cold Hands (Necromancer) | `minion_necrosis_chance` | 4 a point, 40 at its 10 points | Passive node |
 | Grave Cold (Necromancer keystone) | `minion_necrosis_chance` | 100: every hit a minion lands inflicts Necrosis. Its 15% more minion damage against enemies with Necrosis is unchanged | Passive node |
 
-The suffixes roll on the five slots the minion attack speed suffix rolls on, and their values are the +10 figures every affix value in this document states. Holding Cold Hands at 10 points and Grave Cold gives 140, so every hit lays Necrosis at 1.4 times its figure.
+The suffixes roll on the five slots the minion attack speed suffix rolls on. **Their bands are +0 figures**, as every affix's tier ranges are, so a +10 piece gives 2.5 times them: the top tier reads about 58 to 63 at +10. That is about 1.7 times the player's own chance to bleed suffix (tier 7 is 14 to 15 at +0) at every upgrade level, and within Last Epoch's range for its minion chance to bleed affix (+52 to 62% at its tier 5 on a helmet). The band is a placeholder, to be tuned in play. Holding Cold Hands at 10 points and Grave Cold gives 140, so every hit lays Necrosis at 1.4 times its figure.
 
 
   
