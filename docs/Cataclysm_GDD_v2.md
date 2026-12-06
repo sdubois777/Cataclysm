@@ -7699,12 +7699,24 @@ One cleared quest dungeon is one objective. The seals, seeds, essences, cores an
 
   
 
-**Ruled 2026-12-06: the counts below are open, waiting on a measurement.** Since the same day each Cataclysm's
-objectives open that Cataclysm's own boss, and the run is won only when every active Cataclysm's boss is dead (next
-section), so a player must meet every active Cataclysm's count, 58 across all eight. The project owner chose "Measure
-first (Recommended)": the simulation compares these full counts against each count divided by the square root of the
-number of Cataclysms faced, rounded up, with today's half rule as the baseline, for the win rate and the days to win at
-each tier. Until that is measured and ruled, the counts below stand.
+**Ruled 2026-12-06, not yet built: each count shrinks with the number of Cataclysms faced.** A Cataclysm asks for
+its full count below divided by the square root of the number of Cataclysms the character faces, rounded up. The
+project owner chose it on 2026-12-06, after the measurement, verbatim: "Shrinking counts seems like the best probably".
+Since the same day each Cataclysm's objectives open that Cataclysm's own boss, and the run is won only when every
+active Cataclysm's boss is dead (next section), so a player must meet every active Cataclysm's count.
+
+| Full count | 1 faced | 2 | 3 | 4 | 5 | 6 | 7 | 8 faced |
+| --: | --: | --: | --: | --: | --: | --: | --: | --: |
+| 10 (Demonic, War, Celestial) | 10 | 8 | 6 | 5 | 5 | 5 | 4 | 4 |
+| 8 (Chaos) | 8 | 6 | 5 | 4 | 4 | 4 | 4 | 3 |
+| 5 (Death, Pestilence, Famine, The Void) | 5 | 4 | 3 | 3 | 3 | 3 | 2 | 2 |
+
+So at tier 8 a player meets 23 objectives across all eight, against 58 at the full counts. **Read by the session that
+measured it, and to be confirmed when it is built:** the number faced is the number of Cataclysms the tier starts
+with, and a count does not change when another Cataclysm's boss dies, which is how it was measured. **Today's game
+does not do this**: today's counts are the full ones below and today's unlock rule is the half rule in the next
+section. `docs/DECISIONS.md`, 2026-12-06, "Each Cataclysm's quest count shrinks with the square root of the
+Cataclysms faced", has the measurement.
 
 | Cataclysm | Objectives | Stated above as |
 | :-- | --: | :-- |
@@ -7740,7 +7752,8 @@ The owner then chose, from options the coordinating session wrote (their labels,
   ("Enemy Modifiers" and "Dungeon Modifiers").
 - **The run is won when every active Cataclysm's boss is dead** ("Beat every active boss (Recommended)"). Each boss is
   fought in its own arena, in any order the player unlocks them.
-- **How many objectives each Cataclysm asks for is open** ("Measure first (Recommended)"); see the section above.
+- **How many objectives each Cataclysm asks for was measured first** ("Measure first (Recommended)"). The owner
+  then chose the shrinking counts in the section above.
 
 **Today's rule, built, until the ruling above is built:**
 
