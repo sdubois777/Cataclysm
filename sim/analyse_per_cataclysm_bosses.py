@@ -29,9 +29,13 @@ JUDGEMENTS OF THE SESSION THAT WROTE THIS, which the ruling does not settle:
   - A defeated ordinary dungeon is a contribution to its sender's boss. One with no sender, or whose sender has
     stopped, is spread evenly over the bosses still alive, as today's arenas spread one with no arena.
   - The Last Stand is today's: one arena sequence at the Pillar, sized by the Cataclysms still active.
-  - The policy is unchanged. `_endgame` takes the first boss dungeon on the board at any odds, as it takes today's;
-    `chase_quests` and `triage` read the rule through `cataclysms_required` and `quest_objectives_for`, which the
-    config below answers per Cataclysm.
+  - Two ways to play, each run under all three rules on the same seeds (the coordinating session, 2026-12-06):
+      "at once": the shipped policy unchanged. `_endgame` takes the first boss dungeon on the board at any odds, as it
+        takes today's; `chase_quests` and `triage` read the rule through `cataclysms_required` and
+        `quest_objectives_for`, which the config below answers per Cataclysm.
+      "wait": `waiting(policy)` below. A boss dungeon is offered to the policy only when the model's own death chance
+        for it is at or below `death_risk_tolerance` (0.35, the threshold every policy already uses to call a dungeon
+        safe, so a win chance of at least 65%), or when waiting is no longer possible. The Last Stand is never held.
 
 IT CHANGES NOTHING IN `cataclysm_sim/`. Everything here is a subclass, and one wrapper around
 `combat.arena_death_chance` that answers for a single arena with a stated rung and passes every other call through.
@@ -49,7 +53,7 @@ from dataclasses import dataclass, fields, replace
 
 from cataclysm_sim import combat, policies
 from cataclysm_sim.config import TREE_EXPLORER_AS_DESIGNED, DungeonType, SurgeMode, TuningConfig
-from cataclysm_sim.engine import Simulation
+from cataclysm_sim.engine import CRAFT, Simulation
 from cataclysm_sim.modifiers import pool_for
 
 TRIALS = int(os.environ.get("CATACLYSM_PER_BOSS_TRIALS", "1000"))
@@ -57,6 +61,7 @@ SECOND_TRIALS = int(os.environ.get("CATACLYSM_PER_BOSS_SECOND_TRIALS", "500"))
 TIERS = tuple(int(t) for t in os.environ.get("CATACLYSM_PER_BOSS_TIERS", "1,2,3,4,5,6,7,8").split(","))
 WORKERS = int(os.environ.get("CATACLYSM_PER_BOSS_WORKERS", str(max(1, (os.cpu_count() or 2) // 2))))
 RULES = ("A", "B", "C")
+PLAYS = ("at once", "wait")
 
 
 # -- one arena with a stated rung ------------------------------------------------------------------------------------
@@ -219,6 +224,48 @@ class PerBoss(Observed):
         self.violations += sum(1 for x in self.dungeons.values() if x.source in self.dead)
 
 
+# -- the waiting player ---------------------------------------------------------------------------------------------
+
+def _is_held_back_candidate(sim, d) -> bool:
+    return d.dtype is DungeonType.CATACLYSM and d is not sim.last_stand
+
+
+def waiting(policy):
+    """`policy`, except that a boss dungeon is entered only at safe odds or when waiting is no longer possible.
+
+    THE THRESHOLD is `cfg.death_risk_tolerance`, the one every shipped policy uses through `_safe` to decide a dungeon
+    may be entered; `_endgame` is the one place that bypasses it, and this puts it back for the bosses alone.
+
+    WAITING IS NO LONGER POSSIBLE, so the boss is offered whatever its odds, when:
+      - the walk would otherwise run past `max_days`, which ends the run unwon; or
+      - the policy, shown the board without the held bosses, would stand idle, and the forge cannot be used. A day
+        spent idle gains nothing, so waiting has nothing left to wait for. When the forge can be used, it is used.
+    The Last Stand is never held: it is not a choice the player can put off. Those two rules are the judgement of the
+    session that wrote this.
+
+    Each boss entered below the threshold is counted on the simulation as `forced_entries`.
+    """
+    def play(sim, dungeons):
+        tol = sim.cfg.death_risk_tolerance
+        held, offered = [], []
+        for d in dungeons:
+            if (_is_held_back_candidate(sim, d) and sim.death_chance(d) > tol
+                    and sim.day + d.run_days + 1 < sim.cfg.max_days):
+                held.append(d)
+            else:
+                offered.append(d)
+        choice = policy(sim, offered)
+        if held and choice is None:
+            if sim.can_craft():
+                return CRAFT
+            choice = min(held, key=sim.death_chance)
+        if choice is not None and choice is not CRAFT and _is_held_back_candidate(sim, choice) \
+                and sim.death_chance(choice) > tol:
+            sim.forced_entries = getattr(sim, "forced_entries", 0) + 1
+        return choice
+    return play
+
+
 # -- the settings ----------------------------------------------------------------------------------------------------
 
 def main_setting(tier: int) -> TuningConfig:
@@ -246,23 +293,25 @@ SETTINGS = {
 
 
 def one(job):
-    """One campaign: (setting, tier, rule, seed) -> its record."""
-    setting, tier, rule, seed = job
+    """One campaign: (setting, play, tier, rule, seed) -> its record."""
+    setting, play, tier, rule, seed = job
     make, policy_name, _ = SETTINGS[setting]
     base = make(tier)
     if rule == "A":
         sim = Observed(base, seed)
     else:
         sim = PerBoss(per_boss_config(base, "full" if rule == "B" else "sqrt"), seed)
-    r = sim.run(policies.ALL[policy_name])
+    policy = policies.ALL[policy_name]
+    r = sim.run(waiting(policy) if play == "wait" else policy)
     return {
-        "setting": setting, "tier": tier, "rule": rule, "seed": seed,
+        "setting": setting, "play": play, "tier": tier, "rule": rule, "seed": seed,
         "won": bool(r.won), "lost": bool(r.lost), "days": r.survived_days,
         "loss": sim.loss if r.lost else ("" if r.won else "out of days"),
         "won_by": sim.won_by,
         "objectives": r.objectives,
         "removed": getattr(sim, "removed", 0), "violations": getattr(sim, "violations", 0),
         "bosses_killed": len(getattr(sim, "dead", ())),
+        "forced": getattr(sim, "forced_entries", 0),
     }
 
 
@@ -291,16 +340,16 @@ def paired(a, b) -> str:
 def report(records) -> None:
     by = {}
     for r in records:
-        by.setdefault((r["setting"], r["tier"], r["rule"]), []).append(r)
+        by.setdefault((r["setting"], r["play"], r["tier"], r["rule"]), []).append(r)
     for key in by:
         by[key].sort(key=lambda r: r["seed"])
-    for setting, (_, policy_name, trials) in SETTINGS.items():
-        print(f"\n== {setting}: {policy_name}, {trials} campaigns a cell, the same seeds for A, B and C ==")
+    for (setting, (_, policy_name, trials)), play in ((s, p) for s in SETTINGS.items() for p in PLAYS):
+        print(f"\n== {setting}, play {play!r}: {policy_name}, {trials} campaigns a cell, the same seeds for A, B and C ==")
         print(" tier rule   won  (by LS)  days to win, median [p25-p75]  lost: arena / last stand / other / out of days"
-              "   quests  removed  bosses")
+              "   quests  removed  bosses  forced")
         for tier in TIERS:
             for rule in RULES:
-                rs = by.get((setting, tier, rule))
+                rs = by.get((setting, play, tier, rule))
                 if not rs:
                     continue
                 n = len(rs)
@@ -312,29 +361,38 @@ def report(records) -> None:
                       f"  {days_text(rs):>26}  "
                       f"{split} / {other:5.1%} / {out:5.1%}   {statistics.fmean(r['objectives'] for r in rs):6.1f}"
                       f"  {statistics.fmean(r['removed'] for r in rs):7.2f}  "
-                      f"{statistics.fmean(r['bosses_killed'] for r in rs):6.2f}")
-            a, b, c = (by.get((setting, tier, x)) for x in RULES)
+                      f"{statistics.fmean(r['bosses_killed'] for r in rs):6.2f}"
+                      f"  {statistics.fmean(r['forced'] for r in rs):6.2f}")
+            a, b, c = (by.get((setting, play, tier, x)) for x in RULES)
             if a and b and c:
                 print(f"      paired won-share differences, points: B-A {paired(a, b)}   C-A {paired(a, c)}"
                       f"   C-B {paired(b, c)}")
 
 
-def check_predictions(records) -> bool:
-    """The registered predictions. 1 and 5 are asserted; 2 to 4 are printed as held or not held."""
+def check_predictions(all_records) -> bool:
+    """The registered predictions. 1 and 5 are asserted; the rest are printed as held or not held.
+
+    2 to 4 were registered for the first run, which had only the "at once" play, and are checked on it alone.
+    W1 to W3 were registered on 2026-12-06 before the first run with the "wait" play.
+    """
+    records = [r for r in all_records if r["play"] == "at once"]
     by = {}
     for r in records:
         by.setdefault((r["setting"], r["tier"], r["rule"]), []).append(r)
     ok = True
     print("\n== registered predictions ==")
-    # 1. At tier 1, B and C are the same rule, so the same seed gives the same campaign.
+    # 1. At tier 1, B and C are the same rule, so the same seed gives the same campaign, in either play.
     for setting in SETTINGS:
-        b, c = by.get((setting, 1, "B"), []), by.get((setting, 1, "C"), [])
-        same = sorted((r["seed"], r["won"], r["days"], r["objectives"]) for r in b) == \
-            sorted((r["seed"], r["won"], r["days"], r["objectives"]) for r in c)
-        print(f"  1. {setting}: tier 1, B and C identical seed for seed: {'HELD' if same else 'NOT HELD'}")
-        ok &= same
+        for play in PLAYS:
+            b = [r for r in all_records if (r["setting"], r["play"], r["tier"], r["rule"]) == (setting, play, 1, "B")]
+            c = [r for r in all_records if (r["setting"], r["play"], r["tier"], r["rule"]) == (setting, play, 1, "C")]
+            same = sorted((r["seed"], r["won"], r["days"], r["objectives"]) for r in b) == \
+                sorted((r["seed"], r["won"], r["days"], r["objectives"]) for r in c)
+            print(f"  1. {setting}, {play}: tier 1, B and C identical seed for seed: {'HELD' if same else 'NOT HELD'}")
+            ok &= same
+    records_all_plays = all_records
     # 5. No dungeon a stopped Cataclysm sent stands on any later day.
-    v = sum(r["violations"] for r in records)
+    v = sum(r["violations"] for r in records_all_plays)
     print(f"  5. dungeons of a stopped Cataclysm standing on a later day, every campaign: {v}"
           f" -> {'HELD' if v == 0 else 'NOT HELD'}")
     ok &= v == 0
@@ -358,12 +416,37 @@ def check_predictions(records) -> bool:
                   f" B most days to win: {'HELD' if slow else 'NOT HELD'}")
         gap8 = abs(share(setting, 8, "C") - share(setting, 8, "A"))
         print(f"  4. {setting}: tier 8, |C - A| won = {gap8:.1f} points, within 5: {'HELD' if gap8 <= 5 else 'NOT HELD'}")
+
+    def cell(setting, play, tier, rule):
+        return [r for r in all_records if (r["setting"], r["play"], r["tier"], r["rule"]) == (setting, play, tier, rule)]
+
+    def arena_loss(rs):
+        return 100.0 * sum(r["loss"] == "boss arena" for r in rs) / len(rs) if rs else float("nan")
+
+    def won(rs):
+        return 100.0 * sum(r["won"] for r in rs) / len(rs) if rs else float("nan")
+
+    for setting in SETTINGS:
+        # W1 (the coordinating session's, and it can fail): waiting lowers C's arena losses at every tier 3 to 8.
+        for tier in (t for t in TIERS if t >= 3):
+            now, wait = arena_loss(cell(setting, "at once", tier, "C")), arena_loss(cell(setting, "wait", tier, "C"))
+            print(f"  W1. {setting}: tier {tier}, C lost in a boss arena {now:.1f}% at once -> {wait:.1f}% waiting,"
+                  f" lower: {'HELD' if wait < now else 'NOT HELD'}")
+        # W2: waiting raises A's tier 1 win share, where the Last Stand ends few runs.
+        now, wait = won(cell(setting, "at once", 1, "A")), won(cell(setting, "wait", 1, "A"))
+        print(f"  W2. {setting}: tier 1, A won {now:.1f}% at once -> {wait:.1f}% waiting, higher:"
+              f" {'HELD' if wait > now else 'NOT HELD'}")
+        # W3: under waiting, C and A stay within 3 points of win share at tiers 5 to 8, the Last Stand still deciding.
+        for tier in (t for t in TIERS if t >= 5):
+            gap = abs(won(cell(setting, "wait", tier, "C")) - won(cell(setting, "wait", tier, "A")))
+            print(f"  W3. {setting}: tier {tier}, waiting, |C - A| won = {gap:.1f} points, within 3:"
+                  f" {'HELD' if gap <= 3 else 'NOT HELD'}")
     return ok
 
 
 def main() -> int:
-    jobs = [(setting, tier, rule, seed)
-            for setting, (_, _, trials) in SETTINGS.items()
+    jobs = [(setting, play, tier, rule, seed)
+            for setting, (_, _, trials) in SETTINGS.items() for play in PLAYS
             for tier in TIERS for rule in RULES for seed in range(trials)]
     print(f"{len(jobs)} campaigns, {WORKERS} workers, tiers {TIERS}", flush=True)
     start = time.time()
