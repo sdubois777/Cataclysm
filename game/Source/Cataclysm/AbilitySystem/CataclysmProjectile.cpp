@@ -727,6 +727,10 @@ void ACataclysmProjectile::HitOne(AActor* Target)
 	Delivery.bStruckFromAPoint = bStrikesFromAPoint;
 	Delivery.StruckFromPoint = StrikesFromPoint;
 
+	// AND WHETHER ITS BLOWS APPLY ITS FIRER'S ON-HIT MODIFIERS: not for the Psyker's pillar shots. 2026-12-05. ABOVE
+	// THE TWO SPENT FIGURES, which `TestADeployablesBlastStrikesItsWearer` reads as the last fields of this list.
+	Delivery.bAppliesNoOnHitModifiers = bAppliesNoOnHitModifiers;
+
 	// AND WHAT ITS USE SPENT FROM NEXT-USE CHARGES. Issue #1833, phase 2.
 	Delivery.IncreasedDamageSpentPercent = SpentIncreasePercent;
 	Delivery.DamageMultiplierSpent = SpentMoreMultiplier;
@@ -931,6 +935,7 @@ void ACataclysmProjectile::StrikeTheWearerInItsBlast(AActor* Wearer, int32 Conta
 	Delivery.SkillTagsWithNoSkill = FiringSkill.IsStale() ? &SkillTags : nullptr;
 	Delivery.bStruckFromAPoint = bStrikesFromAPoint;
 	Delivery.StruckFromPoint = StrikesFromPoint;
+	Delivery.bAppliesNoOnHitModifiers = bAppliesNoOnHitModifiers;
 	Delivery.IncreasedDamageSpentPercent = SpentIncreasePercent;
 	Delivery.DamageMultiplierSpent = SpentMoreMultiplier;
 

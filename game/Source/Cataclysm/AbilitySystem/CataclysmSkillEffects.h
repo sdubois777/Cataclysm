@@ -198,6 +198,22 @@ struct CATACLYSM_API FCataclysmHitDelivery
 	bool bIsAnExtraStrike = false;
 
 	/**
+	 * Whether this blow applies none of its STRIKER's on-hit enemy modifiers: Infernal Brand, Withering Blows, Touch
+	 * of Nothing, Mortal Reminder and Haunt. Set by `ACataclysmPsykerCharacter::PulseSteadyDamage` for Psychic
+	 * Pressure and the pillar beams. Ruled by the coordinating session on 2026-12-05, by issue #2874's reasoning that a
+	 * tick is not a hit: steady damage is not a blow a player can answer. The owner's fight of 2026-12-05 died to five
+	 * Infernal Brand explosions of 560 whose stacks were 2.2-health beams, two or three a second.
+	 *
+	 * IT CHANGES NOTHING ELSE. The blow is still a hit, met by the target's defences, announced, and a combat event
+	 * for both sides. The STRUCK character's own answers -- Beguiling, Funeral Pyre, Soul Tether -- are not its
+	 * striker's modifiers and are left as they were. Stamped with
+	 * `UCataclysmSkillEffects::AppliesNoOnHitModifiersDataName` and read where `UCataclysmVitalAttributeSet` calls
+	 * the five. A MARK OF ITS OWN, and not `bIsDamageOverTime`: that one also changes the energy shield's rules, its
+	 * refill wait, the damage over time multipliers and what the hit log calls the blow.
+	 */
+	bool bAppliesNoOnHitModifiers = false;
+
+	/**
 	 * The blow was struck in melee. Issue #1032.
 	 *
 	 * SET FROM THE SKILL'S OWN TAGS IN `ApplyHit`, the same way and in the same
@@ -791,6 +807,16 @@ struct CATACLYSM_API FCataclysmHitDelivery
 	FName SkillRowToCredit;
 
 	/**
+	 * What the hit log calls this blow when it names no skill, or None: "Infernal Brand explosion", "Funeral Pyre
+	 * explosion", "Artillery Barrage shell". Ruled by the coordinating session on 2026-12-05: the owner died to five Infernal
+	 * Brand explosions that the log called "attack", and wrote "Not entirely sure why". `ApplyDirectDamage` copies it
+	 * onto the blow's effect (`UCataclysmRuntimeEffect::BlowName`), `UCataclysmCombatEvents::NoteBlow` puts it on the
+	 * announcement (`FCataclysmHitNotice::BlowName`), and `FCataclysmHitLog::WhatText` says it. It changes nothing about
+	 * the blow. Not a UPROPERTY, as `SkillRowToCredit` is not.
+	 */
+	FName BlowName;
+
+	/**
 	 * The row of the skill this blow is a blow of, captured while the skill object was there, FOR A BLOW WHOSE SKILL
 	 * OBJECT MAY HAVE GONE: a projectile's (`ACataclysmProjectile::FiringSkillRow`), a ground zone's sweep
 	 * (`ACataclysmGroundZone::SkillRowItWasLeftWith`), a buried weapon's leap. Issue #2764, slice 2a. The row beside
@@ -1260,6 +1286,13 @@ public:
 
 	/** The stamp `FCataclysmHitDelivery::bIsAnExtraStrike` leaves on the effect (Flurry of the Dead). */
 	static const TCHAR* ExtraStrikeDataName;
+
+	/**
+	 * The stamp `FCataclysmHitDelivery::bAppliesNoOnHitModifiers` leaves on the effect, with any value above nought.
+	 * Ruled 2026-12-05. A plain name and no gameplay tag, as `ExtraStrikeDataName` is. Read by
+	 * `UCataclysmVitalAttributeSet::PostGameplayEffectExecute` where it calls its striker's on-hit modifiers.
+	 */
+	static const TCHAR* AppliesNoOnHitModifiersDataName;
 
 	/**
 	 * The stamp of where a blow was struck from, when that was not its instigator's place: three set-by-caller

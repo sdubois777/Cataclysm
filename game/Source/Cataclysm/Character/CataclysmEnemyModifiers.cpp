@@ -968,6 +968,8 @@ float UCataclysmEnemyModifiers::BrandOnHit(AActor* Attacker, AActor* Target)
 	// from a creature rolls its critical strike chance otherwise.
 	FCataclysmHitDelivery Explosion;
 	Explosion.bCannotCriticallyStrike = true;
+	// AND NAMED, so the hit log does not call it "attack". Ruled by the coordinating session on 2026-12-05.
+	Explosion.BlowName = FName(TEXT("Infernal Brand explosion"));
 	UCataclysmSkillEffects::ApplyDirectDamage(Attacker, Target, Damage, Explosion);
 
 	UE_LOG(LogCataclysm, Log,
@@ -1636,6 +1638,8 @@ namespace
 			FCataclysmHitDelivery Shell;
 			Shell.bIsArea = true;
 			Shell.bCannotCriticallyStrike = true;
+			// AND NAMED, so the hit log does not call it "attack". Ruled by the coordinating session on 2026-12-05.
+			Shell.BlowName = FName(TEXT("Artillery Barrage shell"));
 			for (const FVector& Where : Caller->ArtilleryShellsAt)
 			{
 				for (AActor* Target : UCataclysmTargeting::FindEnemiesInSphere(
@@ -2769,6 +2773,8 @@ int32 UCataclysmEnemyModifiers::PyreStep(ACataclysmBonePyreCharacter* Pyre, floa
 		FCataclysmHitDelivery Blast;
 		Blast.bIsArea = true;
 		Blast.bCannotCriticallyStrike = true;
+		// AND NAMED, so the hit log does not call it "attack". Ruled by the coordinating session on 2026-12-05.
+		Blast.BlowName = FName(TEXT("Funeral Pyre explosion"));
 		for (AActor* Target : Caught)
 		{
 			if (UCataclysmSkillEffects::ApplyDirectDamage(Pyre, Target, Pyre->PyreExplosionDamage, Blast))

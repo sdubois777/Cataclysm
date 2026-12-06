@@ -6,10 +6,13 @@
 
 #include "AbilitySystem/CataclysmCombatAttributeSet.h"
 #include "AbilitySystem/CataclysmCombatEvents.h"
+#include "AbilitySystem/CataclysmMinion.h"
+#include "AbilitySystem/CataclysmTaunt.h"
 #include "AbilitySystem/CataclysmSkillEffects.h"
 #include "AbilitySystem/CataclysmVitalAttributeSet.h"
 #include "AbilitySystemComponent.h"
 #include "Character/CataclysmEnemyCharacter.h"
+#include "Character/CataclysmEnemyController.h"
 #include "Character/CataclysmEnemyRarity.h"
 #include "Character/CataclysmGatekeeperCharacter.h"
 #include "Character/CataclysmPlayerCharacter.h"
@@ -1337,6 +1340,265 @@ bool FCataclysmBossFloorEarlierArenaPsykerTest::RunTest(const FString& Parameter
 	AddInfo(FString::Printf(TEXT("EARLIER ARENA: floor 1 %s at rung %d, put back as %s at rung %d; floor 2 %s at rung %d"),
 							*FirstClass, FirstRung, *Back->GetClass()->GetName(), Back->RarityStep,
 							*Last->GetClass()->GetName(), Last->RarityStep));
+	return true;
+}
+
+// ---------------------------------------------------------------------------
+// Whom a Cataclysm arena boss attacks. The project owner, 2026-12-05.
+// ---------------------------------------------------------------------------
+
+namespace CataclysmBossFloorTest
+{
+	/**
+	 * A Gatekeeper with the brain every creature is given on spawning, at `Where`, holding `Health`, at `Rung` when it is
+	 * above nought. Not marked as an arena's boss: a test marks it.
+	 */
+	ACataclysmEnemyCharacter* BossFloorGatekeeperAt(UWorld* World, const FVector& Where, int32 Rung, float Health)
+	{
+		FActorSpawnParameters Spawn;
+		Spawn.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AdjustIfPossibleButAlwaysSpawn;
+		ACataclysmEnemyCharacter* Gatekeeper = World->SpawnActor<ACataclysmGatekeeperCharacter>(
+			ACataclysmGatekeeperCharacter::StaticClass(), Where, FRotator::ZeroRotator, Spawn);
+		if (!Gatekeeper)
+		{
+			return nullptr;
+		}
+		if (Rung > 0)
+		{
+			Gatekeeper->SetRarityStep(Rung);
+		}
+		if (UAbilitySystemComponent* Abilities = Gatekeeper->GetAbilitySystemComponent())
+		{
+			Abilities->SetNumericAttributeBase(UCataclysmVitalAttributeSet::GetMaxHealthAttribute(), Health);
+			Abilities->SetNumericAttributeBase(UCataclysmVitalAttributeSet::GetHealthAttribute(), Health);
+		}
+		return Gatekeeper;
+	}
+
+	/** What `Creature`'s brain would attack now, or null. */
+	const AActor* BossFloorChoiceOf(const ACataclysmEnemyCharacter* Creature)
+	{
+		const ACataclysmEnemyController* Brain =
+			Creature ? Cast<ACataclysmEnemyController>(Creature->GetController()) : nullptr;
+		return Brain ? Brain->ChooseTarget() : nullptr;
+	}
+
+	FString BossFloorNameOf(const AActor* Actor)
+	{
+		return Actor ? Actor->GetName() : FString(TEXT("nothing"));
+	}
+}
+
+/**
+ * THE PROJECT OWNER, 2026-12-05: "it should target you unless a minion/gadget/trap has a taunt effect or something that
+ * pulls aggro", and of which creatures, "Just the cataclysm bosses". In the owner's second Psyker fight that day 17 of
+ * its 18 attacks were begun on the player's Bolt Turrets.
+ *
+ * A Gatekeeper at the Common rung, so a taunt can land on it, with a Bolt Turret of the player's 1.5 m from it and the
+ * player 9 m from it, inside its 14 m notice. THE CONTROL, ON THE SAME CREATURE: not marked, it takes the turret. Marked,
+ * it takes the player; with the player 20 m off, past its 14 m notice and inside the round room's 22 m wall radius, it
+ * still takes the player and not the turret, because an arena boss takes the player at any distance; with the player
+ * dead it takes nothing, and not the turret; and a taunt that lands still wins, because the rule is below the taunt.
+ * Prints "ARENA BOSS CHOICE".
+ */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmArenaBossChoosesThePlayerTest,
+	"Cataclysm.BossFloor.ACataclysmArenaBossChoosesThePlayerOverANearerTurretAndATauntStillWins",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmArenaBossChoosesThePlayerTest::RunTest(const FString& Parameters)
+{
+	using namespace CataclysmBossFloorTest;
+
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a test world was created"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+
+	const FBossFloorPlayer Player(World);
+	const FVector BossAt(0.0f, 3000.0f, 0.0f);
+	ACataclysmEnemyCharacter* Boss = BossFloorGatekeeperAt(World, BossAt, /*Rung=*/0, /*Health=*/1000.0f);
+	if (!TestTrue(TEXT("set-up: a possessed player"), Player.IsUsable()) || !TestNotNull(TEXT("set-up: a Gatekeeper"), Boss)
+		|| !TestNotNull(TEXT("set-up: with its brain"), Cast<ACataclysmEnemyController>(Boss->GetController())))
+	{
+		return false;
+	}
+	const FVector Near = BossAt + FVector(900.0f, 0.0f, 0.0f);
+	Player.Character->SetActorLocation(Near);
+	ACataclysmMinion* Turret = ACataclysmMinion::Spawn(Player.Character, BossAt + FVector(150.0f, 0.0f, 0.0f),
+													  /*Lifetime=*/60.0f, /*bBurns=*/false, TEXT("BoltTurret"));
+	if (!TestNotNull(TEXT("set-up: a Bolt Turret of the player's"), Turret))
+	{
+		return false;
+	}
+	TestFalse(TEXT("set-up: the turret is sought, as a Bolt Turret's row says"), Turret->bDrawsNoAttention);
+	TestTrue(TEXT("set-up: the player stands within its notice"),
+			 FVector::Dist(Near, BossAt) < Boss->NoticesFromCm());
+	TestFalse(TEXT("set-up: it is not a boss, so a taunt can land on it"), Boss->IsBoss());
+
+	const AActor* Unmarked = BossFloorChoiceOf(Boss);
+	Boss->bIsACataclysmArenaBoss = true;
+	const AActor* Marked = BossFloorChoiceOf(Boss);
+	const FVector Far = BossAt + FVector(2000.0f, 0.0f, 0.0f);
+	Player.Character->SetActorLocation(Far);
+	const AActor* PlayerOutOfSight = BossFloorChoiceOf(Boss);
+	const bool bMarkedDead = UCataclysmSkillEffects::MarkDead(Player.Character);
+	const AActor* PlayerDead = BossFloorChoiceOf(Boss);
+	const bool bStoodBackUp = UCataclysmSkillEffects::ClearDead(Player.Character);
+	Player.Character->SetActorLocation(Near);
+	const bool bTaunted = UCataclysmTaunt::ApplyTaunt(Turret, Boss, 10.0f);
+	const AActor* WhileTaunted = BossFloorChoiceOf(Boss);
+
+	AddInfo(FString::Printf(TEXT("ARENA BOSS CHOICE: unmarked %s; marked %s; player 20 m off %s; player dead %s; taunted (%s) %s"),
+							*BossFloorNameOf(Unmarked), *BossFloorNameOf(Marked), *BossFloorNameOf(PlayerOutOfSight),
+							*BossFloorNameOf(PlayerDead),
+							bTaunted ? TEXT("landed") : TEXT("refused"), *BossFloorNameOf(WhileTaunted)));
+	TestTrue(TEXT("CONTROL: not marked, it takes the nearer turret, as every creature does"), Unmarked == Turret);
+	TestTrue(TEXT("**marked as an arena's boss, it takes the player over the nearer turret**"),
+			 Marked == Player.Character);
+	TestTrue(TEXT("set-up: 20 m is past its notice"), FVector::Dist(Far, BossAt) > Boss->NoticesFromCm());
+	TestTrue(TEXT("set-up: and inside the round room's wall"),
+			 FVector::Dist(Far, BossAt) < ACataclysmDungeonFloor::RoundRoomWallRadiusCm);
+	TestTrue(TEXT("**with the player past its notice it still takes the player, and not the turret**"),
+			 PlayerOutOfSight == Player.Character);
+	TestTrue(TEXT("set-up: the player was marked dead"), bMarkedDead);
+	TestNull(TEXT("**with the player dead it takes nothing, and not the turret**"), PlayerDead);
+	TestTrue(TEXT("set-up: and stood back up before the taunt"), bStoodBackUp);
+	TestTrue(TEXT("set-up: the turret's taunt landed"), bTaunted);
+	TestTrue(TEXT("**a taunt that lands still wins: it takes the turret that taunted it**"), WhileTaunted == Turret);
+	return true;
+}
+
+/**
+ * AN ORDINARY DUNGEON'S BOSS IS UNCHANGED, and a boss's immunity to a taunt is unchanged. One Gatekeeper at the Cataclysm
+ * Boss rung, 5, beside a Bolt Turret, with the player 9 m off. Not marked, as every ordinary dungeon's boss is, it takes
+ * the turret. Marked, it takes the player, and a taunt from the turret is refused because it is a boss, so it still
+ * takes the player. Prints "ORDINARY BOSS CHOICE".
+ */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmOrdinaryBossChoosesTheTurretTest,
+	"Cataclysm.BossFloor.AnOrdinaryBossStillChoosesTheNearerTurretAndAMarkedOneIsNotTaunted",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmOrdinaryBossChoosesTheTurretTest::RunTest(const FString& Parameters)
+{
+	using namespace CataclysmBossFloorTest;
+
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a test world was created"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+
+	const FBossFloorPlayer Player(World);
+	const FVector BossAt(0.0f, 3000.0f, 0.0f);
+	ACataclysmEnemyCharacter* Boss =
+		BossFloorGatekeeperAt(World, BossAt, ACataclysmDungeonGameMode::CataclysmBossRung, /*Health=*/1000.0f);
+	if (!TestTrue(TEXT("set-up: a possessed player"), Player.IsUsable()) || !TestNotNull(TEXT("set-up: a Gatekeeper"), Boss)
+		|| !TestNotNull(TEXT("set-up: with its brain"), Cast<ACataclysmEnemyController>(Boss->GetController())))
+	{
+		return false;
+	}
+	const FVector Near = BossAt + FVector(900.0f, 0.0f, 0.0f);
+	Player.Character->SetActorLocation(Near);
+	ACataclysmMinion* Turret = ACataclysmMinion::Spawn(Player.Character, BossAt + FVector(150.0f, 0.0f, 0.0f),
+													  /*Lifetime=*/60.0f, /*bBurns=*/false, TEXT("BoltTurret"));
+	if (!TestNotNull(TEXT("set-up: a Bolt Turret of the player's"), Turret))
+	{
+		return false;
+	}
+	TestTrue(TEXT("set-up: it is a boss"), Boss->IsBoss());
+	TestTrue(TEXT("set-up: the player stands within its notice"),
+			 FVector::Dist(Near, BossAt) < Boss->NoticesFromCm());
+
+	const AActor* Ordinary = BossFloorChoiceOf(Boss);
+	Boss->bIsACataclysmArenaBoss = true;
+	const bool bTaunted = UCataclysmTaunt::ApplyTaunt(Turret, Boss, 10.0f);
+	const AActor* Marked = BossFloorChoiceOf(Boss);
+
+	AddInfo(FString::Printf(TEXT("ORDINARY BOSS CHOICE: unmarked %s; marked, taunt %s, %s"), *BossFloorNameOf(Ordinary),
+							bTaunted ? TEXT("landed") : TEXT("refused"), *BossFloorNameOf(Marked)));
+	TestTrue(TEXT("**an ordinary dungeon's boss, not marked, still takes the nearer turret**"), Ordinary == Turret);
+	TestFalse(TEXT("**a boss is still immune to the turret's taunt**"), bTaunted);
+	TestTrue(TEXT("**so marked, it takes the player**"), Marked == Player.Character);
+	return true;
+}
+
+/**
+ * THE MARK IS GIVEN WHERE THE FLOOR RECORDS ITS CATACLYSM BOSS: when the population places it, and when a load puts the
+ * saved one back. The same two steps as `ALoadFindsTheSavedCataclysmBossAndNotOneThatRoseFromTheDead`. CONTROLS: a
+ * Gatekeeper at the Cataclysm Boss rung that nothing recorded is not marked, and one whose record says it rose from the
+ * dead, which a load does not take for the boss, is not marked either.
+ */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmArenaBossIsMarkedTest,
+	"Cataclysm.BossFloor.TheCataclysmBossIsMarkedAsAnArenaBossWhenPlacedAndWhenALoadPutsItBack",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmArenaBossIsMarkedTest::RunTest(const FString& Parameters)
+{
+	using namespace CataclysmBossFloorTest;
+
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a test world was created"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+
+	const FBossFloorPlayer Player(World);
+	const FBossFloorScene Scene = MakeBossFloorScene(World);
+	ACataclysmDungeonGameMode* Mode = Scene.Mode;
+	if (!TestNotNull(TEXT("the dungeon game mode spawned"), Mode)
+		|| !TestTrue(TEXT("a possessed player"), Player.IsUsable()))
+	{
+		return false;
+	}
+	if (EnterBossFloorDungeon(*this, Mode, Scene.Run, 2, ECataclysmDungeonType::Cataclysm,
+							  ECataclysmDungeonSubType::None) == INDEX_NONE)
+	{
+		return false;
+	}
+	if (!TestTrue(TEXT("set-up: floor 2 was reached"), Mode->GoToFloor(2)))
+	{
+		return false;
+	}
+	ACataclysmEnemyCharacter* Placed = Mode->CataclysmBossNow();
+	if (!TestNotNull(TEXT("set-up: the floor's Cataclysm Boss stands"), Placed))
+	{
+		return false;
+	}
+	TestTrue(TEXT("**placed by the population, the Cataclysm Boss is marked as an arena's boss**"),
+			 Placed->bIsACataclysmArenaBoss);
+
+	// THE LOAD DESTROYS THE PLACED FLOOR'S CREATURES, which raises no death notice.
+	Placed->Destroy();
+	const auto GatekeeperAtTheBossRung = [World](const FVector& Where)
+	{
+		return BossFloorGatekeeperAt(World, Where, ACataclysmDungeonGameMode::CataclysmBossRung, /*Health=*/1000.0f);
+	};
+	ACataclysmEnemyCharacter* Risen = GatekeeperAtTheBossRung(FVector(-800.0f, 0.0f, 0.0f));
+	ACataclysmEnemyCharacter* Saved = GatekeeperAtTheBossRung(FVector(800.0f, 0.0f, 0.0f));
+	if (!TestNotNull(TEXT("set-up: a risen Gatekeeper was put back"), Risen)
+		|| !TestNotNull(TEXT("set-up: and the saved boss"), Saved))
+	{
+		return false;
+	}
+	TestFalse(TEXT("CONTROL: a Gatekeeper at the Cataclysm Boss rung that nothing recorded is not marked"),
+			  Saved->bIsACataclysmArenaBoss);
+
+	FCataclysmSavedCreature RisenRecord;
+	RisenRecord.RarityStep = ACataclysmDungeonGameMode::CataclysmBossRung;
+	RisenRecord.bRisenFromTheDead = true;
+	Mode->RestoreCreatureRoles(*Risen, RisenRecord);
+	TestFalse(TEXT("CONTROL: one that rose from the dead, which a load does not take for the boss, is not marked"),
+			  Risen->bIsACataclysmArenaBoss);
+
+	FCataclysmSavedCreature BossRecord;
+	BossRecord.RarityStep = ACataclysmDungeonGameMode::CataclysmBossRung;
+	Mode->RestoreCreatureRoles(*Saved, BossRecord);
+	TestTrue(TEXT("set-up: the load takes the saved Gatekeeper for the Cataclysm Boss"), Mode->CataclysmBossNow() == Saved);
+	TestTrue(TEXT("**put back by a load, it is marked again**"), Saved->bIsACataclysmArenaBoss);
 	return true;
 }
 

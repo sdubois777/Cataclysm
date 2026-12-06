@@ -1898,6 +1898,18 @@ public:
 	virtual bool HuntsOnlyThePlayer() const { return false; }
 
 	/**
+	 * Whether this creature is an arena boss of a Cataclysm boss dungeon, or one of the bodies such a boss splits into.
+	 * Set by `ACataclysmDungeonGameMode::NoteTheCataclysmBoss`, which marks every arena's boss when the population
+	 * places it and again when a load puts it back, and copied to the Psyker's Mirror Split bodies. While it is set,
+	 * `ACataclysmEnemyController::ChooseTarget` takes the nearest living player at any distance, below a taunt and above
+	 * everything else. The project
+	 * owner, 2026-12-05: "it should target you unless a minion/gadget/trap has a taunt effect or something that pulls aggro", and of which creatures, "Just the cataclysm bosses". NOT SAVED: a load marks it again. False for every ordinary creature and every
+	 * ordinary dungeon's boss, whose targeting is unchanged.
+	 */
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Cataclysm|Enemy")
+	bool bIsACataclysmArenaBoss = false;
+
+	/**
 	 * Whether a portal of the Portal Unleashing floor rule sent this creature. Issues #1820 and #41. It puts
 	 * "Abomination" under the health bar.
 	 *

@@ -621,6 +621,15 @@ public:
 	 */
 	static FString WitheringTextFor(const AActor* Actor);
 
+	/**
+	 * "Infernal Brand 3/5" while a living actor carries `Status.Debuff.InfernalBrand` and holds that many stacks,
+	 * "Infernal Brand" while it carries the status with no stack (an explosion spends the stacks and leaves the status),
+	 * or empty: the count of a creature's Infernal Brand building towards its explosion at five. Ruled by the coordinating session on 2026-12-05:
+	 * the brand did 97% or more of the damage in both of the owner's Psyker fights that day, and the list showed
+	 * its name with no count. Withering's form, from the same `UCataclysmStacks` read.
+	 */
+	static FString InfernalBrandTextFor(const AActor* Actor);
+
 	/** "Withered" while a living actor carries `Status.Debuff.Wither`, the slow at ten, or empty. Issue #1722. */
 	static FString WitheredTextFor(const AActor* Actor);
 

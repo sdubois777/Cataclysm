@@ -6,6 +6,7 @@
 #include "AbilitySystem/CataclysmCombatEvents.h"
 #include "AbilitySystem/CataclysmDamageTakenMultiplier.h"
 #include "AbilitySystem/CataclysmDeviceWire.h"
+#include "AbilitySystem/CataclysmEffectPlacement.h"
 #include "AbilitySystem/CataclysmGroundZone.h"
 #include "AbilitySystem/CataclysmProjectile.h"
 #include "AbilitySystem/CataclysmSkillEffects.h"
@@ -66,11 +67,12 @@ const TCHAR* ACataclysmPsykerCharacter::PsychicEchoTags = TEXT("Type.AOE, Type.R
 const TCHAR* ACataclysmPsykerCharacter::MindRainTags = TEXT("Type.AOE, Type.Ranged");
 // A RING AT ITS FEET, in the words of Soul Harvest's, the ring at a boss's weight it is measured against.
 const TCHAR* ACataclysmPsykerCharacter::PsychicCollapseTags = TEXT("Type.AOE.PointBlank, Type.Strike, Type.Melee");
-// ITS STEADY DAMAGE (2026-12-05): a flat bolt, as Hurled Ruin's block is; an area at its feet; and a blow from range.
+// ITS STEADY DAMAGE (2026-12-05): a flat bolt, as Hurled Ruin's block is; an area at its feet; and a pillar's flat
+// shot, a projectile since the coordinating session's ruling of that day.
 const TCHAR* ACataclysmPsykerCharacter::PsychicBoltTags = TEXT("Type.Projectile, Type.Ranged");
 const TCHAR* ACataclysmPsykerCharacter::PsychicPressureTags = TEXT("Type.AOE.PointBlank");
-const TCHAR* ACataclysmPsykerCharacter::PillarBeamTags = TEXT("Type.Ranged");
-const TCHAR* ACataclysmPsykerCharacter::PillarBeamColourHex = TEXT("9B30FF");
+const TCHAR* ACataclysmPsykerCharacter::PillarShotTags = TEXT("Type.Projectile, Type.Ranged");
+const TCHAR* ACataclysmPsykerCharacter::PsychicPressureRingColourHex = TEXT("9B30FF");
 
 ACataclysmPsykerCharacter::ACataclysmPsykerCharacter()
 {
@@ -88,6 +90,12 @@ ACataclysmPsykerCharacter::ACataclysmPsykerCharacter()
 						  TEXT("Anim_PsykerEpic_Gethit1"), TEXT("Anim_PsykerEpic_Gethit2"));
 }
 
+void ACataclysmPsykerCharacter::EndPlay(const EEndPlayReason::Type EndPlayReason)
+{
+	ClearPressureRing();
+	Super::EndPlay(EndPlayReason);
+}
+
 void ACataclysmPsykerCharacter::Tick(float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);
@@ -95,7 +103,7 @@ void ACataclysmPsykerCharacter::Tick(float DeltaSeconds)
 	const UWorld* World = GetWorld();
 	if (!World || UCataclysmSkillEffects::IsDead(this))
 	{
-		ClearPillarBeams();
+		ClearPressureRing();
 		return;
 	}
 
@@ -126,7 +134,7 @@ void ACataclysmPsykerCharacter::Tick(float DeltaSeconds)
 	if (IsSplitApart())
 	{
 		StepMirrorSplit(static_cast<float>(World->GetTimeSeconds()));
-		ClearPillarBeams();
+		ClearPressureRing();
 		return;
 	}
 
@@ -161,9 +169,11 @@ void ACataclysmPsykerCharacter::Tick(float DeltaSeconds)
 
 	PlayThePendingClip();
 
-	// ITS STEADY DAMAGE, once a second, and a beam drawn from each pillar still standing to the player it strikes.
-	SpanPillarBeams();
+	// ITS STEADY DAMAGE: Psychic Pressure once a second, inside the ring drawn at its edge, and a shot from each
+	// pillar still standing every 2 seconds.
+	SpanPressureRing();
 	StepSteadyDamage(static_cast<float>(World->GetTimeSeconds()));
+	StepPillarShots(static_cast<float>(World->GetTimeSeconds()));
 
 	// ITS TARGET'S PATH, sampled while it has one.
 	const ACataclysmEnemyController* Brain = Cast<ACataclysmEnemyController>(GetController());
@@ -810,6 +820,8 @@ bool ACataclysmPsykerCharacter::BeginMirrorSplit()
 
 		// WHATEVER THE PSYKER CARRIES, as it stands at the split (the coordinating session's ruling, 2026-12-04).
 		Body->TakeTheStatsOf(*this);
+		// AND, AS AN ARENA'S BOSS, IT TAKES THE PLAYER AS THE WHOLE DOES (`bIsACataclysmArenaBoss`). 2026-12-05.
+		Body->bIsACataclysmArenaBoss = bIsACataclysmArenaBoss;
 		Body->SetHealth(GetStartingMaxHealth() > 0.0f ? GetStartingMaxHealth() * Share / MaxHealth : Share);
 		if (UAbilitySystemComponent* Its = UCataclysmTargeting::AbilitySystemOf(Body))
 		{
@@ -1442,14 +1454,18 @@ int32 ACataclysmPsykerCharacter::PulseSteadyDamage()
 		return 0;
 	}
 
-	// NEITHER IS A BLOW TO DODGE OR TO CRITICALLY STRIKE WITH, AND NEITHER IS ANSWERED: an aura that is simply on, and a
-	// beam from a pillar. Each is a blow the player's defences still meet, armour, resistance and the energy shield.
+	// NOT A BLOW TO DODGE OR TO CRITICALLY STRIKE WITH, AND NOT ANSWERED: an aura that is simply on. A blow the player's
+	// defences still meet, armour, resistance and the energy shield.
 	FCataclysmHitDelivery Steady;
 	Steady.bIsArea = true;
 	Steady.bIsSpell = true;
 	Steady.bCannotBeEvaded = true;
 	Steady.bCannotCriticallyStrike = true;
 	Steady.bCannotBeRetaliatedAgainst = true;
+	// AND IT APPLIES NONE OF THE PSYKER'S ON-HIT MODIFIERS, ruled by the coordinating session on 2026-12-05 by #2874's
+	// reasoning: steady damage is not a blow a player can answer. The owner's fight of that day died to five Infernal
+	// Brand explosions of 560 whose stacks were this and the pillars' beams, two or three a second.
+	Steady.bAppliesNoOnHitModifiers = true;
 
 	int32 Struck = 0;
 	const FGameplayTagContainer PressureTags = UCataclysmSkillShapes::TagsFromCell(PsychicPressureTags);
@@ -1458,19 +1474,74 @@ int32 ACataclysmPsykerCharacter::PulseSteadyDamage()
 		UCataclysmSkillEffects::ApplyHit(this, Hit, PsychicPressurePercentPerSecond, PressureTags, Steady);
 		++Struck;
 	}
-
-	// A BLOW FROM EACH PILLAR STILL STANDING, as its own blow, so three standing strike three times.
-	if (AActor* Target = PillarBeamTarget())
-	{
-		const FGameplayTagContainer BeamTags = UCataclysmSkillShapes::TagsFromCell(PillarBeamTags);
-		const int32 Pillars = PillarsStanding().Num();
-		for (int32 Pillar = 0; Pillar < Pillars; ++Pillar)
-		{
-			UCataclysmSkillEffects::ApplyHit(this, Target, PillarBeamPercentPerSecond, BeamTags, Steady);
-			++Struck;
-		}
-	}
 	return Struck;
+}
+
+bool ACataclysmPsykerCharacter::StepPillarShots(float NowSeconds)
+{
+	// THE FIRST CALL STARTS THE CLOCK, so the first volley is an interval after the fight's first frame.
+	if (NextPillarShotAtSeconds < 0.0f)
+	{
+		NextPillarShotAtSeconds = NowSeconds + PillarShotIntervalSeconds;
+		return false;
+	}
+	if (NowSeconds + UE_KINDA_SMALL_NUMBER < NextPillarShotAtSeconds)
+	{
+		return false;
+	}
+	// FROM NOW, NOT FROM WHEN IT WAS DUE, so a long frame never fires two volleys at once.
+	NextPillarShotAtSeconds = NowSeconds + PillarShotIntervalSeconds;
+	if (TakesNoHostileAction())
+	{
+		return false;
+	}
+	FirePillarShots();
+	return true;
+}
+
+int32 ACataclysmPsykerCharacter::FirePillarShots()
+{
+	LastPillarShots.Reset();
+	UWorld* World = GetWorld();
+	AActor* Target = PillarShotTarget();
+	if (!World || !Target || UCataclysmSkillEffects::IsDead(this))
+	{
+		return 0;
+	}
+
+	// AT WHERE THE PLAYER STANDS NOW, flat, as Psychic Bolt is fired at where its target stood: the flight is what is
+	// stepped out of. Fired by the Psyker, so a shot is a percentage of its hit, as the beam was.
+	const FVector Aim = Target->GetActorLocation();
+	const FGameplayTagContainer ShotTags = UCataclysmSkillShapes::TagsFromCell(PillarShotTags);
+	for (const ACataclysmEnemyCharacter* Pillar : PillarsStanding())
+	{
+		const FVector From = Pillar->GetActorLocation();
+		const FVector Toward = FVector(Aim.X - From.X, Aim.Y - From.Y, 0.0f).GetSafeNormal();
+		if (Toward.IsNearlyZero())
+		{
+			continue;
+		}
+		// FROM THE PILLAR'S EDGE, NOT ITS MIDDLE, so the shot starts clear of the pillar that fired it, whatever the
+		// pillar's body answers to a trace.
+		const float PillarRadiusCm =
+			Pillar->GetCapsuleComponent() ? Pillar->GetCapsuleComponent()->GetScaledCapsuleRadius() : 0.0f;
+		const FVector Start = From + Toward * (PillarRadiusCm + PillarShotRadiusCm + PillarShotClearanceCm);
+		ACataclysmProjectile* Shot = ACataclysmProjectile::Fire(
+			this, Start, Aim, PillarShotRadiusCm, PillarShotSpeedCmPerSecond, /*InPierce=*/0, /*bInReturns=*/false,
+			PillarShotDamagePercent, ShotTags, /*bInBurns=*/false, /*InBodyMesh=*/nullptr, /*InFlightSeconds=*/0.0f,
+			/*InCritChancePercent=*/-1.0f, /*InSkillHealthCostPercent=*/-1.0f, /*InFiringSkill=*/nullptr,
+			/*bInQuickCast=*/true);
+		if (!Shot)
+		{
+			continue;
+		}
+		// AND IT APPLIES NONE OF THE PSYKER'S ON-HIT MODIFIERS, as the beam it replaces did not. Ruled by the coordinating session on 2026-12-05:
+		// three pillars at a shot each every 2 seconds would otherwise brand a player who stands still to an explosion
+		// every 3.3 seconds.
+		Shot->bAppliesNoOnHitModifiers = true;
+		LastPillarShots.Add(Shot);
+	}
+	return LastPillarShots.Num();
 }
 
 TArray<ACataclysmEnemyCharacter*> ACataclysmPsykerCharacter::PillarsStanding() const
@@ -1489,9 +1560,9 @@ TArray<ACataclysmEnemyCharacter*> ACataclysmPsykerCharacter::PillarsStanding() c
 	return Standing;
 }
 
-AActor* ACataclysmPsykerCharacter::PillarBeamTarget() const
+AActor* ACataclysmPsykerCharacter::PillarShotTarget() const
 {
-	// THE NEAREST LIVING PLAYER CHARACTER, wherever in the room: a beam cannot be walked out of, only broken.
+	// THE NEAREST LIVING PLAYER CHARACTER, wherever in the room.
 	UWorld* World = GetWorld();
 	if (!World)
 	{
@@ -1516,44 +1587,32 @@ AActor* ACataclysmPsykerCharacter::PillarBeamTarget() const
 	return Nearest;
 }
 
-void ACataclysmPsykerCharacter::SpanPillarBeams()
+void ACataclysmPsykerCharacter::SpanPressureRing()
 {
 	UWorld* World = GetWorld();
-	const AActor* Target = PillarBeamTarget();
-	const TArray<ACataclysmEnemyCharacter*> Pillars = PillarsStanding();
-	const int32 Wanted = (World && Target) ? Pillars.Num() : 0;
-
-	// REBUILT WHEN HOW MANY ARE WANTED CHANGES, a pillar broken or the player gone; otherwise each is re-stretched.
-	if (PillarBeams.Num() != Wanted)
+	if (!World)
 	{
-		ClearPillarBeams();
-		PillarBeams.SetNum(Wanted);
+		return;
 	}
-	for (int32 Index = 0; Index < Wanted; ++Index)
+	// ON THE FLOOR UNDER ITS FEET, on the ground and in the air alike.
+	const float HalfHeight = GetCapsuleComponent() ? GetCapsuleComponent()->GetScaledCapsuleHalfHeight() : 0.0f;
+	const FVector Feet = GetActorLocation() - FVector(0.0f, 0.0f, HalfHeight);
+	if (ACataclysmTelegraphMarker* Ring = PressureRing.Get())
 	{
-		const FVector From = Pillars[Index]->GetActorLocation();
-		const FVector To = Target->GetActorLocation();
-		if (ACataclysmDeviceWire* Beam = PillarBeams[Index].Get())
-		{
-			Beam->Span(From, To);
-		}
-		else
-		{
-			PillarBeams[Index] = ACataclysmDeviceWire::Stretch(World, this, From, To, PillarBeamColourHex);
-		}
+		Ring->SetActorLocation(CataclysmEffectPlacement::OnTheFloor(World, Feet));
+		return;
 	}
+	PressureRing = ACataclysmTelegraphMarker::ShowAuraRing(this, Feet, PsychicPressureRadiusCm,
+														 PsychicPressureRingColourHex);
 }
 
-void ACataclysmPsykerCharacter::ClearPillarBeams()
+void ACataclysmPsykerCharacter::ClearPressureRing()
 {
-	for (const TWeakObjectPtr<ACataclysmDeviceWire>& Beam : PillarBeams)
+	if (ACataclysmTelegraphMarker* Ring = PressureRing.Get())
 	{
-		if (Beam.IsValid())
-		{
-			Beam->Destroy();
-		}
+		Ring->Dismiss();
 	}
-	PillarBeams.Reset();
+	PressureRing.Reset();
 }
 
 void ACataclysmPsykerCharacter::HurledRuinStopped(ACataclysmProjectile* Block)

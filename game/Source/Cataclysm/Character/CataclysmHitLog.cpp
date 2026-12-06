@@ -89,6 +89,13 @@ FString FCataclysmHitLog::WhatText(const FCataclysmHitNotice& Notice)
 		return Skill;
 	}
 
+	// A BLOW THAT NAMES ITSELF: an enemy modifier's, "Infernal Brand explosion". Ruled by the coordinating session on 2026-12-05: the
+	// owner died to five of them that this line called "attack", and could not tell why.
+	if (!Notice.BlowName.IsNone())
+	{
+		return Notice.BlowName.ToString();
+	}
+
 	// NO SKILL: a creature's blow, or one returned for a blow taken. Named by the announcement's own facts. A spell
 	// that fires a projectile is both a spell and ranged, and is called a spell.
 	if (Notice.bIsSpell)
