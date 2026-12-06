@@ -1693,6 +1693,68 @@ bool ACataclysmEnemyController::IsAbilityReady(int32 Index) const
 	return Now - LastUsed >= Abilities[Index].CooldownSeconds;
 }
 
+const TCHAR* ACataclysmEnemyController::AbilityChoicePrefix = TEXT("ABILITY CHOICE: ");
+
+FString ACataclysmEnemyController::AbilityChoiceLine(float DistanceCm, int32 Chosen) const
+{
+	const ACataclysmCharacterBase* Driven = Body();
+	if (!Driven)
+	{
+		return FString(AbilityChoicePrefix) + TEXT("no body");
+	}
+
+	const TArray<FCataclysmEnemyAbility> Abilities = Driven->EnemyAbilities();
+	const int32 Phase = Driven->CurrentPhase();
+	const bool bSilenced = UCataclysmSilence::IsSilenced(Driven);
+	const UWorld* World = GetWorld();
+	const float Now = World ? World->GetTimeSeconds() : 0.0f;
+
+	// THE SAME TESTS AS `ChooseAbility`, IN ITS ORDER, each ability of the present phase sorted by the first it fails.
+	TArray<FString> Ready;
+	TArray<FString> Cooling;
+	TArray<FString> OutOfRange;
+	TArray<FString> Silenced;
+	for (int32 Index = 0; Index < Abilities.Num(); ++Index)
+	{
+		const FCataclysmEnemyAbility& Ability = Abilities[Index];
+		if (Ability.Phase > Phase)
+		{
+			continue;
+		}
+		const FString Name = Ability.Name.ToString();
+		if (bSilenced && !Ability.bIsBasicAttack)
+		{
+			Silenced.Add(Name);
+		}
+		else if (DistanceCm < Ability.MinRangeCm || DistanceCm > Ability.MaxRangeCm)
+		{
+			OutOfRange.Add(FString::Printf(TEXT("%s (%.1f to %.1f m)"), *Name, Ability.MinRangeCm / 100.0f,
+										   Ability.MaxRangeCm / 100.0f));
+		}
+		else if (!IsAbilityReady(Index))
+		{
+			const float LastUsed = AbilityLastUsedAt.IsValidIndex(Index) ? AbilityLastUsedAt[Index] : NeverUsed;
+			Cooling.Add(FString::Printf(TEXT("%s %.1f s"), *Name,
+										FMath::Max(0.0f, Ability.CooldownSeconds - (Now - LastUsed))));
+		}
+		else
+		{
+			Ready.Add(Name);
+		}
+	}
+
+	auto Listed = [](const TArray<FString>& Names) { return Names.Num() > 0 ? FString::Join(Names, TEXT(", ")) : FString(TEXT("none")); };
+	const FString What = Abilities.IsValidIndex(Chosen) ? Abilities[Chosen].Name.ToString() : FString(TEXT("nothing"));
+	FString Out = FString::Printf(TEXT("%s%s chose %s at %.1f m from %s; ready: %s; cooling down: %s; out of range: %s"),
+								  AbilityChoicePrefix, *GetNameSafe(Driven), *What, DistanceCm / 100.0f,
+								  *GetNameSafe(CurrentTarget.Get()), *Listed(Ready), *Listed(Cooling), *Listed(OutOfRange));
+	if (Silenced.Num() > 0)
+	{
+		Out += FString::Printf(TEXT("; silenced: %s"), *Listed(Silenced));
+	}
+	return Out;
+}
+
 int32 ACataclysmEnemyController::ChooseAbility(float DistanceCm) const
 {
 	const ACataclysmCharacterBase* Driven = Body();
@@ -1767,6 +1829,26 @@ ECataclysmBrainAction ACataclysmEnemyController::UseAbilitiesOn(
 	const float Now = World ? World->GetTimeSeconds() : 0.0f;
 
 	const int32 Chosen = ChooseAbility(DistanceCm);
+
+	// THE INTERVAL, ASKED BEFORE THE CHOICE IS ACTED ON (its reasons are below, where it holds an ability back), so a
+	// boss's choice is said only when it is free to attack.
+	const float AbilityInterval = Driven->SecondsBetweenAttacks()
+		* UCataclysmCommand::AttackIntervalScaleFor(Driven, CurrentTarget.Get());
+	const bool bWaitingOnTheInterval = bHasAttacked && AbilityInterval > 0.0f && Now - LastAttackTime < AbilityInterval;
+
+	// A CATACLYSM ARENA BOSS SAYS WHAT IT CHOSE AND WHY THE REST WERE NOT, 2026-12-05: the owner's sixth Psyker fight
+	// spent 33 s in the air with two attacks, and nothing in its log said why it never dived. Only once it is free to
+	// attack, and no more than once each `ChoiceLineRepeatSeconds` for the same choice.
+	const ACataclysmEnemyCharacter* AsCreature = Cast<ACataclysmEnemyCharacter>(Driven);
+	if (!bWaitingOnTheInterval && AsCreature && AsCreature->bIsACataclysmArenaBoss
+		&& (!bHasSaidAChoice || Chosen != LastChoiceLineChosen || Now - LastChoiceLineAt >= ChoiceLineRepeatSeconds))
+	{
+		UE_LOG(LogCataclysm, Log, TEXT("%s"), *AbilityChoiceLine(DistanceCm, Chosen));
+		bHasSaidAChoice = true;
+		LastChoiceLineAt = Now;
+		LastChoiceLineChosen = Chosen;
+	}
+
 	if (Chosen == INDEX_NONE)
 	{
 		return ECataclysmBrainAction::Idle;
@@ -1792,11 +1874,8 @@ ECataclysmBrainAction ACataclysmEnemyController::UseAbilitiesOn(
 	// The caller falls through to chasing or to the ordinary swing, and the
 	// ordinary swing has always been gated by this same interval.
 	// THE SAME SCALE THE ORDINARY SWING TAKES, so a hurried creature is not
-	// hurried for its swing and held back for its abilities.
-	const float AbilityInterval = Driven->SecondsBetweenAttacks()
-		* UCataclysmCommand::AttackIntervalScaleFor(Driven, CurrentTarget.Get());
-	if (bHasAttacked && AbilityInterval > 0.0f
-		&& Now - LastAttackTime < AbilityInterval)
+	// hurried for its swing and held back for its abilities. Measured above, before the choice is said.
+	if (bWaitingOnTheInterval)
 	{
 		return ECataclysmBrainAction::Idle;
 	}

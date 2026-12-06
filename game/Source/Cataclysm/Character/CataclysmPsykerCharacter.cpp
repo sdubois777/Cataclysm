@@ -125,7 +125,7 @@ void ACataclysmPsykerCharacter::Tick(float DeltaSeconds)
 		{
 			FightCentre = GetActorLocation();
 			bHasFightCentre = true;
-			// THE FIRST PSYCHIC NOVA 25 SECONDS INTO THE FIGHT, and every 25 after (`PsychicNovaIntervalSeconds`).
+			// THE FIRST PSYCHIC NOVA 20 SECONDS INTO THE FIGHT, and every 20 after (`PsychicNovaIntervalSeconds`).
 			NextPsychicNovaAtSeconds = static_cast<float>(World->GetTimeSeconds()) + PsychicNovaIntervalSeconds;
 			// A FIGHT LOADED PAST PHASE 1 RAISES NO ANCHORS: they are phase 1's, and its health is already past them.
 			bSoulAnchorsPassedOver = Mine->GetNumericAttribute(UCataclysmVitalAttributeSet::GetHealthAttribute())
@@ -569,7 +569,30 @@ bool ACataclysmPsykerCharacter::Ascend()
 	UE_LOG(LogCataclysm, Log, TEXT("%s rose into the air; %d Psychic Conduit(s) hold it up, and it takes %.0f%% less "
 								   "damage while any stands."),
 		   *GetNameSafe(this), PsychicConduitsStanding(), PsychicConduitsLessFraction * 100.0f);
+	// HOW HIGH IT REACHED, MEASURED: the rise above is one step, so it has reached its hover now.
+	UE_LOG(LogCataclysm, Log, TEXT("%s"), *HoverLine(this, FeetAboveTheFloorCm()));
 	return true;
+}
+
+float ACataclysmPsykerCharacter::FeetAboveTheFloorCm() const
+{
+	const USkeletalMeshComponent* MeshComponent = GetMesh();
+	const UCapsuleComponent* Capsule = GetCapsuleComponent();
+	if (!MeshComponent || !Capsule)
+	{
+		return 0.0f;
+	}
+	// ITS MESH'S ORIGIN IS ITS FEET (`ResolveBody` stands it a half height down), and the capsule's bottom is the floor.
+	const double Floor = Capsule->GetComponentLocation().Z - Capsule->GetScaledCapsuleHalfHeight();
+	return static_cast<float>(MeshComponent->GetComponentLocation().Z - Floor);
+}
+
+FString ACataclysmPsykerCharacter::HoverLine(const AActor* Psyker, float FeetAboveTheFloorCm)
+{
+	const FVector Where = Psyker ? Psyker->GetActorLocation() : FVector::ZeroVector;
+	return FString::Printf(TEXT("PSYKER reached its hover: %s's feet %.0f cm above the floor (designed %.0f) at X=%.0f "
+								"Y=%.0f"),
+						   *GetNameSafe(Psyker), FeetAboveTheFloorCm, PsykerHoverHeightCm, Where.X, Where.Y);
 }
 
 bool ACataclysmPsykerCharacter::BeginTheFall()
@@ -953,8 +976,9 @@ bool ACataclysmPsykerCharacter::BeginMirrorSplit()
 	MirrorSplit = EMirrorSplit::JumpingOut;
 	MirrorSplitStageBeganAtSeconds = Now;
 
-	// "EACH HOLDING A THIRD OF ITS REMAINING HEALTH": the split adds none and takes none.
-	const float Share = Health / MirrorSplitBodyCount;
+	// "EACH HOLDING A THIRD OF ITS REMAINING HEALTH", times `MirrorSplitBodyHealthMultiplier` since the owner's sixth
+	// play of 2026-12-05, so a body lives long enough to act.
+	const float Share = Health / MirrorSplitBodyCount * MirrorSplitBodyHealthMultiplier;
 	const float OutSeconds = MirrorSplitDodgeSeconds + MirrorSplitJumpSeconds;
 	FActorSpawnParameters Spawn;
 	Spawn.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
@@ -987,7 +1011,8 @@ bool ACataclysmPsykerCharacter::BeginMirrorSplit()
 		}
 
 		Body->BeginJump(Point, MirrorSplitDodgeSeconds, MirrorSplitJumpSeconds, Now);
-		// ITS FIRST HURLED RUIN 1, 3.5 OR 6 SECONDS AFTER IT LANDS, then on its own cooldown.
+		// ITS FIRST HURLED RUIN AS IT LANDS, 0.3 SECONDS APART (`MirrorSplitFirstRuinSecondsFor`), then on its own
+		// cooldown.
 		Body->FirstRuinAtSeconds = Now + OutSeconds + MirrorSplitFirstRuinSecondsFor(SplitBodies.Num());
 
 		// "A RING MARKER AT EACH LANDING POINT AND A LINE FROM THE PSYKER TO IT, FOR THE WHOLE JUMP".
@@ -1068,12 +1093,14 @@ void ACataclysmPsykerCharacter::StepMirrorSplit(float NowSeconds)
 		return;
 	}
 
-	// ITS HEALTH IS ITS BODIES', so the boss bar shows what is left of the fight.
+	// ITS HEALTH IS ITS BODIES', ON ITS OWN SCALE (`HealthFromItsBodies`), so the boss bar shows what is left of the
+	// fight and stands at the split health until a body is struck.
 	if (UAbilitySystemComponent* Mine = UCataclysmTargeting::AbilitySystemOf(this))
 	{
-		if (!FMath::IsNearlyEqual(CataclysmPsykerSplit::HealthOf(this), Sum, 0.01f))
+		const float Whole = HealthFromItsBodies(Sum);
+		if (!FMath::IsNearlyEqual(CataclysmPsykerSplit::HealthOf(this), Whole, 0.01f))
 		{
-			Mine->SetNumericAttributeBase(UCataclysmVitalAttributeSet::GetHealthAttribute(), Sum);
+			Mine->SetNumericAttributeBase(UCataclysmVitalAttributeSet::GetHealthAttribute(), Whole);
 		}
 	}
 
@@ -1127,7 +1154,8 @@ void ACataclysmPsykerCharacter::BeginTheJoin(float NowSeconds)
 
 void ACataclysmPsykerCharacter::FinishTheJoin(float NowSeconds)
 {
-	// "THEIR REMAINING HEALTH IS ADDED BACK INTO ONE PSYKER", and the kills are counted for the finale.
+	// "THEIR REMAINING HEALTH IS ADDED BACK INTO ONE PSYKER", on its own scale (`HealthFromItsBodies`), and the kills
+	// are counted for the finale.
 	float Sum = 0.0f;
 	int32 Standing = 0;
 	for (const TWeakObjectPtr<ACataclysmPsykerBodyCharacter>& Body : SplitBodies)
@@ -1143,17 +1171,18 @@ void ACataclysmPsykerCharacter::FinishTheJoin(float NowSeconds)
 
 	SetActorLocation(bHasFightCentre ? FightCentre : GetActorLocation());
 	HideWhileSplit(false);
+	const float Whole = HealthFromItsBodies(Sum);
 	if (UAbilitySystemComponent* Mine = UCataclysmTargeting::AbilitySystemOf(this))
 	{
-		Mine->SetNumericAttributeBase(UCataclysmVitalAttributeSet::GetHealthAttribute(), Sum);
+		Mine->SetNumericAttributeBase(UCataclysmVitalAttributeSet::GetHealthAttribute(), Whole);
 	}
 	MirrorSplit = EMirrorSplit::Joined;
 	// "CAST AS THE BODIES JOIN AND EVERY 20 SECONDS AFTER".
 	NextPsychicCollapseAtSeconds = NowSeconds;
 
-	UE_LOG(LogCataclysm, Log, TEXT("%s joined again with %.0f health; %d of its %d bodies were killed, so Psychic "
-								   "Collapse is %.1f m at %.0f%%, wound up for %.1f s."),
-		   *GetNameSafe(this), Sum, BodiesKilledAtTheJoin, SplitBodies.Num(),
+	UE_LOG(LogCataclysm, Log, TEXT("%s joined again with %.0f health, its bodies' %.0f left over %.1f; %d of its %d "
+								   "bodies were killed, so Psychic Collapse is %.1f m at %.0f%%, wound up for %.1f s."),
+		   *GetNameSafe(this), Whole, Sum, MirrorSplitBodyHealthMultiplier, BodiesKilledAtTheJoin, SplitBodies.Num(),
 		   PsychicCollapseRadiusFor(BodiesKilledAtTheJoin) / 100.0f, PsychicCollapseDamagePercentFor(BodiesKilledAtTheJoin),
 		   PsychicCollapseWindUpFor(BodiesKilledAtTheJoin));
 }
@@ -1241,14 +1270,8 @@ int32 ACataclysmPsykerCharacter::StrikeWithPsychicCollapse()
 		UCataclysmSkillEffects::ApplyHit(this, Hit, Percent, CollapseTags);
 		++Struck;
 	}
-	int32 PillarsStanding = 0;
-	for (TActorIterator<ACataclysmBreakablePillar> It(World); It; ++It)
-	{
-		if (IsValid(*It) && !It->IsBroken())
-		{
-			++PillarsStanding;
-		}
-	}
+	int32 BlocksLeft = 0;
+	const int32 PillarsStanding = BreakablePillarsStanding(BlocksLeft);
 	++PsychicCollapsesCast;
 	LastCollapseStruck = Struck;
 	LastCollapseSheltered = Sheltered;
@@ -1316,7 +1339,10 @@ TArray<FCataclysmEnemyAbility> ACataclysmPsykerCharacter::EnemyAbilities() const
 	Rain.Name = TEXT("Mind Rain");
 	Rain.Phase = AirPhase;
 	Rain.MinRangeCm = 0.0f;
-	Rain.MaxRangeCm = GatekeeperNoticeRadiusCm;
+	// THE ROOM'S, AS IT FLIES: it never walks in the air, so a reach of its 14 m notice left a player standing between
+	// 14 m and the wall's 22 m out of every attack it has up there. The owner's sixth fight of 2026-12-05: 33 s in the
+	// air, two attacks, and its one Mind Rain begun as the player came within 14 m.
+	Rain.MaxRangeCm = PsykerAirReachCm;
 	Rain.CooldownSeconds = MindRainCooldownSeconds;
 	Rain.WindUpSeconds = MindRainWindUpSeconds;
 	Rain.Shape = ECataclysmSkillShape::Strike;
@@ -1329,8 +1355,9 @@ TArray<FCataclysmEnemyAbility> ACataclysmPsykerCharacter::EnemyAbilities() const
 	Dive.Name = TEXT("Dive");
 	Dive.Phase = AirPhase;
 	Dive.MinRangeCm = 0.0f;
-	// THE LINE'S LENGTH: a Movement ability's lane runs this far ahead of it (`ACataclysmEnemyController::AimPointFor`).
-	Dive.MaxRangeCm = DiveLengthCm;
+	// THE ROOM'S, AS MIND RAIN'S (above): `DiveLengthCm` until the sixth fight of 2026-12-05, and Dive was never begun in
+	// the fifth or the sixth. The line it runs is the one it draws to the wall (`DiveLaneEndFor`), not the brain's.
+	Dive.MaxRangeCm = PsykerAirReachCm;
 	Dive.CooldownSeconds = DiveCooldownSeconds;
 	Dive.WindUpSeconds = DiveWindUpSeconds;
 	Dive.Shape = ECataclysmSkillShape::Movement;
@@ -1388,7 +1415,7 @@ TArray<FCataclysmEnemyAbility> ACataclysmPsykerCharacter::EnemyAbilities() const
 	TArray<FCataclysmEnemyAbility> Abilities = {Echo, Ruin, Lash, Rain, Dive, Collapse, Bolt, Nova};
 
 	// "CAST AS THE BODIES JOIN AND EVERY 20 SECONDS AFTER": while it is due nothing else is chosen, which the order
-	// alone would not give, the basic attack being always ready. THE SAME FOR PSYCHIC NOVA, "every 25 s"; when both are
+	// alone would not give, the basic attack being always ready. THE SAME FOR PSYCHIC NOVA, "every 20 s"; when both are
 	// due Psychic Collapse goes first, being the finale "cast as the bodies join", and the Nova waits for it.
 	const UWorld* World = GetWorld();
 	const float Now = World ? static_cast<float>(World->GetTimeSeconds()) : 0.0f;
@@ -1504,7 +1531,7 @@ void ACataclysmPsykerCharacter::BeginEnemyAbilityWindUp(int32 Index, AActor* Tar
 	}
 	case PsychicNovaAbility:
 	{
-		// THE NEXT IN 25 SECONDS, counted from this one's start.
+		// THE NEXT IN 20 SECONDS, counted from this one's start.
 		const float Now = World ? static_cast<float>(World->GetTimeSeconds()) : 0.0f;
 		NextPsychicNovaAtSeconds = Now + PsychicNovaIntervalSeconds;
 
@@ -1631,7 +1658,12 @@ void ACataclysmPsykerCharacter::UseEnemyAbility(int32 Index, AActor* /*Target*/,
 	{
 		// TO THE END OF THE LINE IT DREW, as the Warden's Stampede runs to the end of its lane, whether or not anything is
 		// still on it. It hovers at the far end ("then hovers at the far end"): the capsule ends there.
-		BeginCharge(bDiveLaneDrawn ? DiveLaneEnd : AimedAt, DiveSpeedCmPerSecond, DiveHalfWidthCm, DiveDamagePercent);
+		// WITH NO LINE DRAWN, `DiveLengthCm` along its facing, as the line with no room runs: the brain's aim is its
+		// reach ahead, which is the room's, 100 m.
+		BeginCharge(bDiveLaneDrawn ? DiveLaneEnd
+								   : DiveLaneEndFor(GetActorLocation(), GetActorForwardVector(), /*bHasRoom=*/false,
+													FVector::ZeroVector, 0.0f),
+					DiveSpeedCmPerSecond, DiveHalfWidthCm, DiveDamagePercent);
 		bDiveLaneDrawn = false;
 		return;
 	}
@@ -1777,10 +1809,10 @@ int32 ACataclysmPsykerCharacter::FirePillarShots()
 		{
 			continue;
 		}
-		// AND IT APPLIES NONE OF THE PSYKER'S ON-HIT MODIFIERS, as the beam it replaces did not. Ruled by the coordinating session on 2026-12-05:
-		// three pillars at a shot each every 2 seconds would otherwise brand a player who stands still to an explosion
-		// every 3.3 seconds.
-		Shot->bAppliesNoOnHitModifiers = true;
+		// IT APPLIES THE PSYKER'S ON-HIT MODIFIERS, Infernal Brand's stack among them, since the owner's sixth play of
+		// 2026-12-05: a shot is seen in flight and stepped out of, and at one every 6 seconds three pillars brand a player
+		// who stands still to an explosion every 10 seconds. Psychic Pressure, which cannot be stepped out of, still
+		// applies none (`PulseSteadyDamage`).
 		LastPillarShots.Add(Shot);
 	}
 	return LastPillarShots.Num();
@@ -2038,10 +2070,35 @@ int32 ACataclysmPsykerCharacter::StrikeWithPsychicNova()
 	LastNovaStruck = Struck;
 	LastNovaSheltered = Sheltered;
 	LastNovaPillarsWorn = Worn.Num();
+	// THE COVER LEFT, AFTER THIS NOVA'S BLOCKS: the coordinating session's ruling of 2026-12-05, so a log can say how
+	// fast the room's shelter is used up.
+	LastNovaPillarsStanding = BreakablePillarsStanding(LastNovaBlocksLeft);
 	UE_LOG(LogCataclysm, Display,
-		   TEXT("PSYCHIC NOVA %d: %d struck in the open at %.0f%% of a hit, %d sheltered; %d pillar(s) took a block"),
-		   PsychicNovasCast, Struck, PsychicNovaDamagePercent, Sheltered, Worn.Num());
+		   TEXT("PSYCHIC NOVA %d: %d struck in the open at %.0f%% of a hit, %d sheltered; %d pillar(s) took a block; %d "
+				"pillar(s) standing with %d block(s) left"),
+		   PsychicNovasCast, Struck, PsychicNovaDamagePercent, Sheltered, Worn.Num(), LastNovaPillarsStanding,
+		   LastNovaBlocksLeft);
 	return Struck;
+}
+
+int32 ACataclysmPsykerCharacter::BreakablePillarsStanding(int32& OutBlocksLeft) const
+{
+	OutBlocksLeft = 0;
+	const UWorld* World = GetWorld();
+	if (!World)
+	{
+		return 0;
+	}
+	int32 Standing = 0;
+	for (TActorIterator<ACataclysmBreakablePillar> It(World); It; ++It)
+	{
+		if (IsValid(*It) && !It->IsBroken())
+		{
+			++Standing;
+			OutBlocksLeft += FMath::Max(0, ACataclysmBreakablePillar::BlocksToBreak - It->BlocksTaken());
+		}
+	}
+	return Standing;
 }
 
 // --------------------------------------------------------------------------

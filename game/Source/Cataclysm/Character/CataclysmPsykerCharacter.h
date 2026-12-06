@@ -80,6 +80,10 @@ public:
 	 *  rather than walking after it: it moves in the air only by diving. */
 	virtual float AttackReachCm() const override { return bAirborne ? PsykerAirReachCm : MindLashRadiusCm; }
 
+	/** ITS OWN ATTACK INTERVAL, `PsykerAttackIntervalSeconds`, and not the Gatekeeper's 3.0 (which the Gatekeeper
+	 *  keeps): the coordinating session's ruling of 2026-12-05 after the owner's sixth fight. */
+	virtual float DesignedSecondsBetweenAttacks() const override { return PsykerAttackIntervalSeconds; }
+
 	/** Rises when its health puts it in phase 2, after its parent has moved it there. */
 	virtual void HealthChanged() override;
 
@@ -125,6 +129,34 @@ public:
 	static constexpr float PsykerThirdPhaseHealthFraction = 0.30f;
 
 	// ----------------------------------------------------------------------
+	// Its pace and the walk-out rule, the coordinating session's rulings of 2026-12-05 after the owner's sixth fight:
+	// "I'm not sure what it is, maybe its abilities need shorter cooldowns or something to make it interesting. I
+	// think we can assume a player at the end of t1 will have a higher movespeed like I do."
+	// ----------------------------------------------------------------------
+
+	/**
+	 * 1.5 seconds between its attacks, against the Gatekeeper's 3.0. In the sixth fight the gap from one attack landing
+	 * to the next being begun was 3.0 to 3.3 s almost every time: the interval, not the cooldowns, set its pace, 10.3
+	 * casts a minute and a threatening one every 8.4 s. 1.5 s is Path of Exile's Sirus's attack time (poedb.tw). Its
+	 * brain counts it from the moment an attack LANDS (`ACataclysmEnemyController::LastAttackTime`), so a cycle is the
+	 * wind-up and then this; `docs/DECISIONS.md` has the rest.
+	 */
+	static constexpr float PsykerAttackIntervalSeconds = 1.5f;
+
+	/**
+	 * THE WALK-OUT RULE'S SPEED: 5.92 m a second, the owner's character at the end of the first tier, measured by the
+	 * fight-start line of the sixth fight ("moves at 592 cm/s"). An area centred on the player has a radius of this
+	 * speed times its warning less `WalkOutReactionSeconds`, rounded down to the 10 cm, so a player at this speed
+	 * standing at its middle walks out with nothing to spare. 4 m a second, the base walking speed, until the sixth
+	 * fight.
+	 */
+	static constexpr float WalkOutSpeedCmPerSecond = 592.0f;
+	static constexpr float WalkOutReactionSeconds = 0.3f;
+
+	/** Every area on the player is warned this long: 1.1 s, which the rule makes 4.7 m at 5.92 m a second. */
+	static constexpr float WalkOutWarningSeconds = 1.1f;
+
+	// ----------------------------------------------------------------------
 	// Its body, from the PsykerEpic mesh's measured bounds (`tools/measure_psyker_clips.py`, 2026-12-04)
 	// ----------------------------------------------------------------------
 
@@ -146,11 +178,15 @@ public:
 	/** The design document's rule, `wind-up = 0.4 + radius / 3.5` seconds, at 3 m. */
 	static constexpr float MindLashWindUpSeconds = 0.4f + 3.0f / 3.5f;
 
-	/** The basic attack's slot, as Dread Cleave's is: 100% of a hit. Judgement: the proposal says "One heavy hit". */
-	static constexpr float MindLashDamagePercent = 100.0f;
+	/** 150% of a hit: the coordinating session's ruling after the owner's sixth play, 2026-12-05, on the owner's "the
+	 *  smaller attacks should probably do more damage". 100%, the basic attack's slot as Dread Cleave's is, until then. */
+	static constexpr float MindLashDamagePercent = 150.0f;
 
-	static_assert(MindLashWindUpSeconds * 2.0f <= DesignedAttackIntervalSeconds,
-		"Mind Lash's telegraph no longer fits inside half the attack interval, the rule that keeps a marker walkable.");
+	/** THE MARKER ON THE GROUND FOR AT MOST HALF ITS CYCLE. Its brain counts the interval from the landing, so a cycle
+	 *  is the wind-up and then `PsykerAttackIntervalSeconds`, and the wind-up is at most half of that when it is no
+	 *  longer than the interval. Until 2026-12-05 this compared twice the wind-up with the Gatekeeper's 3.0 s. */
+	static_assert(MindLashWindUpSeconds <= PsykerAttackIntervalSeconds,
+		"Mind Lash's telegraph would be on the ground for more than half of the cycle its brain runs.");
 
 	// ----------------------------------------------------------------------
 	// Hurled Ruin: "Tears a block of floor up and throws it; the block is a projectile that bursts 4.4 m where it
@@ -158,12 +194,13 @@ public:
 	// and the flight together, 1.4 s; until then it drew no ground marker.
 	// ----------------------------------------------------------------------
 
-	/** 4.4 m: 4 m/s x (1.4 s - 0.3 s), its lift and its flight. THE RULE OF 2026-12-05, after the owner's third fight ("a player with any decent amount of movespeed is never
-	 *  going to get hit by the telegraphed attacks"): an area centred on the player has a radius of 4 m a second times
-	 *  its warning less a 0.3 s reaction, so a player at the base 4 m a second standing at its middle walks out with
-	 *  nothing to spare. Proposed in the Psyker's win-three proposal and ruled by the coordinating session.
-	 *  It was 1.5 m, then 3 m from the owner's "Bigger, same warning" earlier that day. */
-	static constexpr float HurledRuinRadiusCm = 440.0f;
+	/** 4.7 m: 5.92 m/s x (1.1 s - 0.3 s), its lift and its flight, rounded down to the 10 cm (`WalkOutSpeedCmPerSecond`).
+	 *  THE RULE OF 2026-12-05, after the owner's third fight ("a player with any decent amount of movespeed is never
+	 *  going to get hit by the telegraphed attacks"): an area centred on the player has a radius of the walk-out speed
+	 *  times its warning less a 0.3 s reaction, so a player at that speed standing at its middle walks out with nothing
+	 *  to spare. The speed was 4 m a second until the sixth fight, when this was 4.4 m over 1.4 s. It was 1.5 m, then
+	 *  3 m from the owner's "Bigger, same warning" earlier that day. */
+	static constexpr float HurledRuinRadiusCm = 470.0f;
 
 	/** Judgement: Soulfall's 14 m, the Gatekeeper's own reach at range. */
 	static constexpr float HurledRuinRangeCm = 1400.0f;
@@ -171,15 +208,15 @@ public:
 	/** Not at its own feet: the burst, its body and a margin, so it never throws into the ground it stands on. */
 	static constexpr float HurledRuinMinimumRangeCm = HurledRuinRadiusCm + PsykerCapsuleRadius + 100.0f;
 
-	/** The lift before the throw: 0.7 s (1.0 s until 2026-12-05). Judgement: the proposal split its 1.4 s as 0.6 s and
-	 *  0.8 s; 0.7 and 0.7 keeps the lift longer than the clip's 0.672 s strike, so the clip still plays at its
-	 *  authored speed. */
+	/** The lift before the throw: 0.7 s (1.0 s until 2026-12-05). Judgement: kept longer than the clip's 0.672 s
+	 *  strike, so the clip still plays at its authored speed; when the warning became 1.1 s after the sixth fight, the
+	 *  flight was shortened and the lift kept. */
 	static constexpr float HurledRuinWindUpSeconds = 0.7f;
 
 	/** The flight, from the throw to the burst, wherever it is aimed: its speed is fitted to the distance
-	 *  (`HurledRuinSpeedFor`), so the block lands as its circle's 1.4 s run out. 2026-12-05; it flew at 12 m a
-	 *  second until then, so a far throw landed well after a near one. */
-	static constexpr float HurledRuinFlightSeconds = 0.7f;
+	 *  (`HurledRuinSpeedFor`), so the block lands as its circle's 1.1 s run out. 0.7 s until the sixth fight of
+	 *  2026-12-05; it flew at 12 m a second until earlier that day, so a far throw landed well after a near one. */
+	static constexpr float HurledRuinFlightSeconds = 0.4f;
 
 	/** Its speed thrown at its full range. */
 	static constexpr float HurledRuinSpeedCmPerSecond = HurledRuinRangeCm / HurledRuinFlightSeconds;
@@ -187,8 +224,9 @@ public:
 	/** The speed that carries a block `DistanceCm` in `HurledRuinFlightSeconds`. */
 	static float HurledRuinSpeedFor(float DistanceCm);
 
-	/** Judgement: 8 seconds, so one block is in the air at a time and a pillar is not spent in a moment. */
-	static constexpr float HurledRuinCooldownSeconds = 8.0f;
+	/** 6 seconds, 8 until the sixth fight of 2026-12-05 (the coordinating session's ruling), so one block is in the air
+	 *  at a time and a pillar is not spent in a moment. A split body's own timer is this cooldown too. */
+	static constexpr float HurledRuinCooldownSeconds = 6.0f;
 
 	/** 450% of a hit, three times the special slot's 150% it had until then. The coordinating session's ruling,
 	 *  2026-12-05, on the owner's "it's ok if they get hit by stuff. This is a gear check as well as a boss fight". */
@@ -211,16 +249,18 @@ public:
 	 *  (`ACataclysmTelegraphMarker::SmallestUsefulRadiusCm`). */
 	static constexpr float PsychicEchoHalfWidthCm = 200.0f;
 
-	/** Judgement: the special slot's 150%. */
-	static constexpr float PsychicEchoDamagePercent = 150.0f;
+	/** 250% of a hit, ruled after the owner's sixth play, 2026-12-05, as Mind Lash's 150%; the special slot's 150%
+	 *  until then. Its burning ground, `PsychicEchoGroundPercent`, is unchanged. */
+	static constexpr float PsychicEchoDamagePercent = 250.0f;
 
 	static constexpr float PsychicEchoGroundSeconds = 5.0f;
 
 	/** Judgement: Soulfall's burning ground, 10% of a hit each second. */
 	static constexpr float PsychicEchoGroundPercent = 10.0f;
 
-	/** Judgement: 12 seconds, so its burning ground is gone well before the next. */
-	static constexpr float PsychicEchoCooldownSeconds = 12.0f;
+	/** 8 seconds, 12 until the sixth fight of 2026-12-05 (the coordinating session's ruling), so its 5 s of burning
+	 *  ground is still gone before the next. */
+	static constexpr float PsychicEchoCooldownSeconds = 8.0f;
 
 	/** How often the path is sampled, and the shortest piece of it marked as one lane. */
 	static constexpr float PsychicEchoSampleSeconds = 0.1f;
@@ -254,9 +294,10 @@ public:
 	/** Beyond Mind Lash's reach, so a target within it is lashed and one beyond it is shot. */
 	static constexpr float PsychicBoltMinimumRangeCm = MindLashRadiusCm;
 
-	/** Judgement, provisional: 30% of a hit. Its attack interval spaces every attack it starts, this one included, so
-	 *  it fires at most once in each 3 seconds and only when nothing before it in the order is ready. */
-	static constexpr float PsychicBoltDamagePercent = 30.0f;
+	/** 60% of a hit, ruled after the owner's sixth play, 2026-12-05, as Mind Lash's 150%; 30% until then. Its attack
+	 *  interval spaces every attack it starts, this one included, so it fires at most once in each 1.5 seconds and
+	 *  only when nothing before it in the order is ready. */
+	static constexpr float PsychicBoltDamagePercent = 60.0f;
 
 	static_assert(FCataclysmEnemyAbility::QuickCastSeconds + PsychicBoltMinimumRangeCm / PsychicBoltSpeedCmPerSecond
 			>= 0.4f + (PsychicBoltRadiusCm / 100.0f + 0.42f) / 3.5f,
@@ -267,10 +308,11 @@ public:
 	 *  besides. Judgement: where a player who fights it at arm's length stands. */
 	static constexpr float PsychicPressureRadiusCm = 600.0f;
 
-	/** Judgement, provisional: 10% of a hit each second, what standing at it costs. 5% until the owner's second
-	 *  fight of 2026-12-05, where a 2% beam landed about 2.2 health on a 2734-health character whose defences let 29%
-	 *  through; see `docs/DECISIONS.md`. */
-	static constexpr float PsychicPressurePercentPerSecond = 10.0f;
+	/** 40% of a hit each second, what standing at it costs, ruled after the owner's sixth play, 2026-12-05. 10% until
+	 *  then, and 5% until the owner's second fight that day, where a 2% beam landed about 2.2 health on a
+	 *  2734-health character whose defences let 29% through; see `docs/DECISIONS.md`. It still applies none of the
+	 *  Psyker's on-hit modifiers (issue #2874). */
+	static constexpr float PsychicPressurePercentPerSecond = 40.0f;
 
 	/**
 	 * The pillars' shots: each Soul Anchor and Psychic Conduit still standing fires a shot every 2 seconds at where the
@@ -280,11 +322,14 @@ public:
 	 * undodgeable, an have no projectile you can even see". Shipped games give the same shape to things that must be
 	 * broken while they harass: see `docs/DECISIONS.md`.
 	 *
-	 * Judgement, provisional: 10% of a hit a shot, which is the beam's 5% a second times the 2 seconds, so a player
-	 * who never moves takes what the beam dealt and one who steps aside takes less.
+	 * Every 6 seconds at 30% of a hit, ruled after the owner's sixth play, 2026-12-05 (every 2 seconds at 10% until
+	 * then). Since then a shot that lands applies the Psyker's on-hit modifiers, Infernal Brand's stack among them:
+	 * the owner, verbatim, "The pillars' fireballs can probably contribute to infernal brand stacks now since they're
+	 * projectiles you can see and dodge". At 6 seconds three pillars standing lay a brand's five stacks in 10 seconds
+	 * on a player who never steps aside, and six (anchors and conduits together) in 5 seconds.
 	 */
-	static constexpr float PillarShotIntervalSeconds = 2.0f;
-	static constexpr float PillarShotDamagePercent = 10.0f;
+	static constexpr float PillarShotIntervalSeconds = 6.0f;
+	static constexpr float PillarShotDamagePercent = 30.0f;
 
 	/** Judgement: half a metre across its radius, as Psychic Bolt is, and slower than it at 10 m a second, as the
 	 *  slow shots of a shipped game's harassing adds are. */
@@ -466,16 +511,19 @@ public:
 	static constexpr int32 PhaseNeverReached = 1000;
 
 	// Dive: "Flies across the room along a line and strikes everything on it, then hovers at the far end", warned by
-	// "The line marker, 9.6 m wide (radius 4.8 m); proposed 1.5 s". "Heavy hit". 4 m wide, then 8 m, until the
-	// owner's third fight on 2026-12-05: 4.8 m is 4 m/s x (1.5 s - 0.3 s), the rule for an area centred on the player,
-	// so a player at the base 4 m a second on the line's middle steps off with nothing to spare. Since the same day the
-	// line runs to the round room's wall, the room's length when it dives from the middle; it draws the line itself.
+	// "The line marker, 9.4 m wide (radius 4.7 m); proposed 1.1 s". "Heavy hit". 4 m wide, then 8 m, until the
+	// owner's third fight on 2026-12-05, then 9.6 m over 1.5 s until the sixth: 4.7 m is 5.92 m/s x (1.1 s - 0.3 s),
+	// rounded down to the 10 cm, the rule for an area centred on the player, so a player at that speed on the line's
+	// middle steps off with nothing to spare. Since the third fight the line runs to the round room's wall, the room's
+	// length when it dives from the middle; it draws the line itself.
 
-	static constexpr float DiveHalfWidthCm = 480.0f;
-	static constexpr float DiveWindUpSeconds = 1.5f;
+	static constexpr float DiveHalfWidthCm = 470.0f;
+	static constexpr float DiveWindUpSeconds = 1.1f;
 
-	/** Judgement: Hurled Ruin's 14 m, the Gatekeeper's reach at range. How far it chooses Dive from, and the line's
-	 *  length where there is no round room to run to the wall of (`DiveLaneEndFor`). */
+	/** Judgement: Hurled Ruin's 14 m, the Gatekeeper's reach at range. The line's length where there is no round room
+	 *  to run to the wall of (`DiveLaneEndFor`). Until the sixth fight of 2026-12-05 it was also how far it chose Dive
+	 *  from, and a player more than 14 m from it in the air was never dived at; it chooses from `PsykerAirReachCm`
+	 *  since. */
 	static constexpr float DiveLengthCm = 1400.0f;
 
 	/** Judgement: 20 m a second, so the 14 m are crossed in 0.7 s, the Warden's Stampede's run. */
@@ -488,24 +536,38 @@ public:
 	/** Judgement: Hurled Ruin's 8 seconds. */
 	static constexpr float DiveCooldownSeconds = 8.0f;
 
-	// Mind Rain: "Marks three circles of 4.4 m, one every 0.7 s, each where the player stands as it is placed; each
-	// bursts", "Each circle, proposed 1.4 s". 2.5 m, then 4 m on the player's recent positions, until the owner's third
-	// fight on 2026-12-05: circles on where the player had been never struck a player who kept moving. 4.4 m is
-	// 4 m/s x (1.4 s - 0.3 s), the rule for an area centred on the player.
+	// Mind Rain: "Marks three circles of 4.7 m, one every 0.7 s, each where the player stands as it is placed; each
+	// bursts", "Each circle, proposed 1.1 s". 2.5 m, then 4 m on the player's recent positions, until the owner's third
+	// fight on 2026-12-05: circles on where the player had been never struck a player who kept moving. 4.4 m over
+	// 1.4 s until the sixth fight; 4.7 m is 5.92 m/s x (1.1 s - 0.3 s), rounded down to the 10 cm, the rule for an
+	// area centred on the player.
 
 	static constexpr int32 MindRainCircleCount = 3;
-	static constexpr float MindRainRadiusCm = 440.0f;
-	static constexpr float MindRainWindUpSeconds = 1.4f;
+	static constexpr float MindRainRadiusCm = 470.0f;
+	static constexpr float MindRainWindUpSeconds = 1.1f;
 
-	/** Judgement: one circle placed every 0.7 s, half its warning, so two are on the ground at once. */
+	/** Judgement: one circle placed every 0.7 s, less than its warning, so two are on the ground at once. */
 	static constexpr float MindRainSpacingSeconds = 0.7f;
 
 	/** 450% of a hit for each circle, three times the special slot's 150% it had until then: the coordinating
 	 *  session's ruling, 2026-12-05, with Hurled Ruin's. */
 	static constexpr float MindRainDamagePercent = 450.0f;
 
-	/** Judgement: 6 seconds, so it rains between dives. */
-	static constexpr float MindRainCooldownSeconds = 6.0f;
+	/** 4 seconds, 6 until the sixth fight of 2026-12-05 (the coordinating session's ruling), so it rains between
+	 *  dives. */
+	static constexpr float MindRainCooldownSeconds = 4.0f;
+
+	/** THE THREE AREAS ON THE PLAYER FOLLOW THE WALK-OUT RULE: each warned `WalkOutWarningSeconds`, and each no wider than
+	 *  the rule allows and within 10 cm of it. */
+	static constexpr float WalkOutRadiusCm = WalkOutSpeedCmPerSecond * (WalkOutWarningSeconds - WalkOutReactionSeconds);
+	static_assert(HurledRuinWindUpSeconds + HurledRuinFlightSeconds > WalkOutWarningSeconds - 0.001f
+		&& HurledRuinWindUpSeconds + HurledRuinFlightSeconds < WalkOutWarningSeconds + 0.001f
+		&& MindRainWindUpSeconds == WalkOutWarningSeconds && DiveWindUpSeconds == WalkOutWarningSeconds,
+		"Hurled Ruin's lift and flight, Mind Rain's wind-up and Dive's are each the walk-out warning.");
+	static_assert(HurledRuinRadiusCm <= WalkOutRadiusCm && HurledRuinRadiusCm > WalkOutRadiusCm - 10.0f
+		&& MindRainRadiusCm <= WalkOutRadiusCm && MindRainRadiusCm > WalkOutRadiusCm - 10.0f
+		&& DiveHalfWidthCm <= WalkOutRadiusCm && DiveHalfWidthCm > WalkOutRadiusCm - 10.0f,
+		"Hurled Ruin's burst, Mind Rain's circles and Dive's line each follow the walk-out rule.");
 
 	// The Fall: "The last conduit breaks; it falls, lands and takes 50% more damage for 6 seconds", "FlyingDN, then a
 	// ring at its feet showing the window".
@@ -592,6 +654,17 @@ public:
 	/** How far its body rises in the world while it flies: `PsykerHoverHeightCm`, at any size. Read by tests. */
 	float HoverRiseInTheWorldCm() const;
 
+	/** How far its mesh's feet stand above the floor under its capsule, measured from the two components as they are
+	 *  now: about `PsykerHoverHeightCm` while it flies, about nought on the ground. PUBLIC FOR TESTS. */
+	float FeetAboveTheFloorCm() const;
+
+	/**
+	 * The line it says as it reaches its hover: how high its feet stand above the floor, against the designed
+	 * `PsykerHoverHeightCm`, and where. The coordinating session's ruling, 2026-12-05: the owner's sixth fight could not
+	 * say how high it flew. Said by `Ascend`, which raises it in one step. PUBLIC FOR TESTS.
+	 */
+	static FString HoverLine(const AActor* Psyker, float FeetAboveTheFloorCm);
+
 	/**
 	 * The round boss room it fights in: its centre on the floor and its wall's radius. False where there is none, as in
 	 * a test world with no floor built.
@@ -623,6 +696,23 @@ public:
 
 	/** "It becomes three bodies, each holding a third of its remaining health". */
 	static constexpr int32 MirrorSplitBodyCount = 3;
+
+	/** EACH BODY HOLDS 2.5 TIMES ITS THIRD, ruled after the owner's sixth play, 2026-12-05: in that fight the bodies
+	 *  were struck from the split onward, through the 3.25 second dodge and jump, and took 45,714 in 12.2 seconds, so
+	 *  they died before they acted. A multiplier on the share, so it scales with the rung and the contributions
+	 *  as the share does. */
+	static constexpr float MirrorSplitBodyHealthMultiplier = 2.5f;
+
+	/** ITS OWN HEALTH WHILE IT IS SPLIT AND WHEN ITS BODIES JOIN: what its living bodies have left, divided by
+	 *  `MirrorSplitBodyHealthMultiplier`. Ruled by the coordinating session, 2026-12-05, so the split adds no health
+	 *  and takes none away: with nothing dealt it joins with the health it split at, and a blow on a body counts
+	 *  1/2.5 of itself against the whole. The per-frame step and `FinishTheJoin` both call it, so the boss bar and
+	 *  the joined Psyker cannot read two scales, and a save made while it is split stores at most its split health,
+	 *  so a load splits again at once. */
+	static constexpr float HealthFromItsBodies(float LeftInItsLivingBodies)
+	{
+		return LeftInItsLivingBodies / MirrorSplitBodyHealthMultiplier;
+	}
 
 	/** "Three points on a circle of 13 m radius around the room's centre, 120 degrees apart, so each pair is 22.5 m
 	 *  apart". */
@@ -714,22 +804,23 @@ public:
 	float MirrorSplitStageBeganAtSeconds = 0.0f;
 
 	/**
-	 * EACH BODY THROWS HURLED RUIN ON ITS OWN 8-SECOND COOLDOWN, its first this long after it lands: 1 s, 3.5 s and
-	 * 6 s for the first, second and third body raised, so the three throws are spread rather than together. The
-	 * coordinating session's ruling, 2026-12-05, replacing the one timer the three shared (2026-12-04), after the
-	 * owner: "When he splits into his mirrors they just mostly stand around for a long time doing nothing? Youd expect
-	 * them to launch their big fireball attacks and try to kill you from range".
+	 * EACH BODY THROWS HURLED RUIN ON ITS OWN COOLDOWN (`HurledRuinCooldownSeconds`), its first this long after it
+	 * lands: as it lands, 0.3 s after and 0.6 s after for the first, second and third body raised, so the three throws
+	 * are spread rather than together. The coordinating session's ruling, 2026-12-05, after the owner: "When he splits
+	 * into his mirrors they just mostly stand around for a long time doing nothing? Youd expect them to launch their
+	 * big fireball attacks and try to kill you from range". 1 s, 3.5 s and 6 s until the sixth fight that day, in which
+	 * the first body killed died about 1.6 s after it landed, before its first throw landed.
 	 */
-	static constexpr float MirrorSplitFirstRuinSecondsFirst = 1.0f;
-	static constexpr float MirrorSplitFirstRuinSecondsSecond = 3.5f;
-	static constexpr float MirrorSplitFirstRuinSecondsThird = 6.0f;
+	static constexpr float MirrorSplitFirstRuinSecondsFirst = 0.0f;
+	static constexpr float MirrorSplitFirstRuinSecondsSecond = 0.3f;
+	static constexpr float MirrorSplitFirstRuinSecondsThird = 0.6f;
 
 	/** The first throw of the body raised `BodyIndex`-th, from 0, in seconds after it lands; the third's for any later
 	 *  one. */
 	static float MirrorSplitFirstRuinSecondsFor(int32 BodyIndex);
 
-	/** A body's seconds between attacks: 2.0, against the Psyker's 3.0, so its Psychic Bolt is cast from range between
-	 *  its throws. The coordinating session's ruling, 2026-12-05. */
+	/** A body's seconds between attacks: 2.0, so its Psychic Bolt is cast from range between its throws. The
+	 *  coordinating session's ruling, 2026-12-05, when the Psyker's own was 3.0; it is 1.5 since the sixth fight. */
 	static constexpr float MirrorSplitBodyAttackIntervalSeconds = 2.0f;
 
 	// ----------------------------------------------------------------------
@@ -812,8 +903,11 @@ public:
 	 *  Hurled Ruin's. It is escaped by cover, not by walking, so a player in the open is meant to feel it. */
 	static constexpr float PsychicNovaDamagePercent = 1200.0f;
 
-	/** "Every 25 s, in all phases": counted from the fight's start, then from each Nova's wind-up. */
-	static constexpr float PsychicNovaIntervalSeconds = 25.0f;
+	/** Every 20 s, in all phases: counted from the fight's start, then from each Nova's wind-up. The proposal's "every
+	 *  25 s" until the owner's sixth fight of 2026-12-05; the coordinating session's ruling then, the low end of the
+	 *  20 to 32 s cooldowns of Path of Exile's Sirus's large mechanics. The room's four pillars hold twelve shelters, so
+	 *  a player sheltering from every Nova keeps cover for about four minutes. */
+	static constexpr float PsychicNovaIntervalSeconds = 20.0f;
 
 	/** "The source is the room's centre at a fixed height", the height it hovers at. Where the Nova is said to come
 	 *  from; its cover is traced lower (`PsychicNovaTraceHeightCm`). */
@@ -911,6 +1005,14 @@ public:
 	/** How many stone pillars the last Nova took a block from: each that sheltered a player, once whatever it
 	 *  sheltered. Read by tests. */
 	int32 LastNovaPillarsWorn = 0;
+
+	/** How many stone pillars still stood after the last Nova's blocks, and how many blocks they had left between them.
+	 *  Said on its line. Read by tests. */
+	int32 LastNovaPillarsStanding = 0;
+	int32 LastNovaBlocksLeft = 0;
+
+	/** The stone pillars standing in its world now, and the blocks they have left between them. */
+	int32 BreakablePillarsStanding(int32& OutBlocksLeft) const;
 
 	// ----------------------------------------------------------------------
 	// Its jump: Mirror Split's bodies to their points, and the Psyker to its room's middle for a Nova

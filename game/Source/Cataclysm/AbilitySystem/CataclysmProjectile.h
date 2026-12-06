@@ -415,9 +415,10 @@ public:
 
 	/**
 	 * Whether its blows apply none of its FIRER's on-hit enemy modifiers, copied into each blow's
-	 * `FCataclysmHitDelivery::bAppliesNoOnHitModifiers`. Set after `Fire` by the Psyker's pillar shots. Ruled by the coordinating session on 2026-12-05:
-	 * the pillars' shots carry what their beams did, and the owner's fights of that day died to Infernal Brand explosions
-	 * whose stacks were the beams. False for every other shot.
+	 * `FCataclysmHitDelivery::bAppliesNoOnHitModifiers`, for a shot set after `Fire`. The Psyker's pillar shots set it
+	 * from the coordinating session's ruling of 2026-12-05 until the ruling after the owner's sixth play the same day,
+	 * which lets them lay Infernal Brand's stacks because they are seen and stepped out of; no shot sets it now. Kept so
+	 * a shot that must apply none can say so. False for every shot.
 	 */
 	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Projectile")
 	bool bAppliesNoOnHitModifiers = false;

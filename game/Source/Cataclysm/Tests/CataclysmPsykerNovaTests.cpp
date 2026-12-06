@@ -34,7 +34,7 @@
 /**
  * Tests for what the Psyker's fight gained after the owner's third fight against it, 2026-12-05: the line that says the
  * player's speed and shield at the fight's start, and the markers resized so a player who sees one at once can walk
- * out of it (radius = 4 m/s x (warning - 0.3 s)), and Psychic Nova, which strikes the whole room from its middle and
+ * out of it (radius = 4 m/s x (warning - 0.3 s), 5.92 m/s since the sixth fight), and Psychic Nova, which strikes the whole room from its middle and
  * spares only what a wall or a stone pillar stands in front of, traced as a projectile's line is. The design is
  * `docs/Proposal_Psyker_Boss_Fight.md`, "The owner's third play, 2026-12-05".
  */
@@ -220,9 +220,9 @@ bool FCataclysmPsykerHurledRuinDrawsItsBurst::RunTest(const FString&)
 {
 	using namespace CataclysmPsykerNovaTest;
 
-	// THE COORDINATING SESSION'S RULING, 2026-12-05: Hurled Ruin had no ground marker, and its burst is now 4.4 m, drawn
-	// where its target stands for the lift and the flight together (0.7 s + 0.7 s), so a player who sees it at once
-	// walks out of it at 4 m/s. THE STRIKE releases the circle, which stays up through the flight; A WIND-UP GIVEN UP
+	// THE COORDINATING SESSION'S RULING, 2026-12-05: Hurled Ruin had no ground marker, and its burst is drawn where its
+	// target stands for the lift and the flight together, so a player who sees it at once walks out of it. 4.4 m over
+	// 0.7 s + 0.7 s at 4 m/s until the sixth fight; since then 4.7 m over 0.7 s + 0.4 s at 5.92 m/s. THE STRIKE releases the circle, which stays up through the flight; A WIND-UP GIVEN UP
 	// takes it away (THE CONTROL), because a marker of an attack that never comes teaches the player to distrust
 	// markers.
 	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
@@ -250,12 +250,13 @@ bool FCataclysmPsykerHurledRuinDrawsItsBurst::RunTest(const FString&)
 	{
 		return false;
 	}
-	TestEqual(TEXT("**4.4 m across its radius**"), Drawn[0]->RadiusCm, 440.0f);
-	TestEqual(TEXT("**for the lift and the flight: 1.4 s**"), Drawn[0]->WindUpSeconds, 1.4f, 0.001f);
+	TestEqual(TEXT("**4.7 m across its radius**"), Drawn[0]->RadiusCm, 470.0f);
+	TestEqual(TEXT("**for the lift and the flight: 1.1 s**"), Drawn[0]->WindUpSeconds, 1.1f, 0.001f);
 	TestEqual(TEXT("**where its target stands (X)**"), Drawn[0]->GetActorLocation().X, 1000.0, 1.0);
 	TestEqual(TEXT("**where its target stands (Y)**"), Drawn[0]->GetActorLocation().Y, 300.0, 1.0);
-	TestEqual(TEXT("the rule: 4 m/s x (1.4 s - 0.3 s) = 4.4 m"), 400.0f * (1.4f - 0.3f),
-			  NovaPsyker_t::HurledRuinRadiusCm, 0.01f);
+	TestTrue(TEXT("the rule: 5.92 m/s x (1.1 s - 0.3 s) = 4.736 m, rounded down to the 10 cm"),
+			 NovaPsyker_t::HurledRuinRadiusCm <= 592.0f * (1.1f - 0.3f)
+				 && NovaPsyker_t::HurledRuinRadiusCm > 592.0f * (1.1f - 0.3f) - 10.0f);
 
 	// THE STRIKE: its brain stops winding up as it lands one, then the Psyker ticks.
 	Brain->WindingUpAbility = INDEX_NONE;
@@ -305,8 +306,9 @@ bool FCataclysmPsykerDiveRunsToTheWall::RunTest(const FString&)
 {
 	using namespace CataclysmPsykerNovaTest;
 
-	// THE COORDINATING SESSION'S RULING, 2026-12-05: Dive's line is 9.6 m wide (4 m/s x (1.5 s - 0.3 s) either side), and
-	// runs from its feet to the round room's wall less its body, because a 9.6 m line that stopped 14 m out would
+	// THE COORDINATING SESSION'S RULING, 2026-12-05: Dive's line is 9.4 m wide (5.92 m/s x (1.1 s - 0.3 s) either side,
+	// rounded down to the 10 cm; 9.6 m at 4 m/s over 1.5 s until the sixth fight), and runs from its feet to the round
+	// room's wall less its body, because a line that stopped 14 m out would
 	// leave the far half of the room unmarked ground it crosses. With no round room, as in a test world, it is the
 	// old 14 m.
 	const FVector Centre(0.0f, 0.0f, 0.0f);
@@ -355,9 +357,10 @@ bool FCataclysmPsykerDiveRunsToTheWall::RunTest(const FString&)
 	{
 		return false;
 	}
-	TestEqual(TEXT("**9.6 m wide**"), Drawn[0]->RadiusCm, 480.0f);
-	TestEqual(TEXT("the rule: 4 m/s x (1.5 s - 0.3 s) = 4.8 m either side"), 400.0f * (1.5f - 0.3f),
-			  NovaPsyker_t::DiveHalfWidthCm, 0.01f);
+	TestEqual(TEXT("**9.4 m wide**"), Drawn[0]->RadiusCm, 470.0f);
+	TestTrue(TEXT("the rule: 5.92 m/s x (1.1 s - 0.3 s) = 4.736 m either side, rounded down to the 10 cm"),
+			 NovaPsyker_t::DiveHalfWidthCm <= 592.0f * (1.1f - 0.3f)
+				 && NovaPsyker_t::DiveHalfWidthCm > 592.0f * (1.1f - 0.3f) - 10.0f);
 	TestEqual(TEXT("**14 m long, with no room**"), Drawn[0]->LengthCm, NovaPsyker_t::DiveLengthCm, 1.0f);
 	TestEqual(TEXT("**for its wind-up**"), Drawn[0]->WindUpSeconds, NovaPsyker_t::DiveWindUpSeconds, 0.001f);
 	TestTrue(TEXT("**and it runs to the line's end**"), Boss->bDiveLaneDrawn);
@@ -367,14 +370,15 @@ bool FCataclysmPsykerDiveRunsToTheWall::RunTest(const FString&)
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(
 	FCataclysmPsykerNovaIsDue,
-	"Cataclysm.Psyker.PsychicNovaIsDueEveryTwentyFiveSecondsAndThenNothingElseIs",
+	"Cataclysm.Psyker.PsychicNovaIsDueEveryTwentySecondsAndThenNothingElseIs",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
 bool FCataclysmPsykerNovaIsDue::RunTest(const FString&)
 {
 	using namespace CataclysmPsykerNovaTest;
 
-	// "Every 25 s, in all phases": the first 25 s into the fight, counted from when it first has a middle; while it
+	// "Every 25 s, in all phases", and every 20 s since the sixth fight (the coordinating session's ruling,
+	// 2026-12-05): the first 20 s into the fight, counted from when it first has a middle; while it
 	// is due nothing else is chosen, as Psychic Collapse's rule; Psychic Collapse goes first when both are due; and
 	// with no round room it is never due (THE CONTROL), since only the room's pillars make it escapable.
 	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
@@ -418,10 +422,10 @@ bool FCataclysmPsykerNovaIsDue::RunTest(const FString&)
 	TestTrue(TEXT("**it finds its round room**"), Boss->bHasNovaRoom);
 	TestEqual(TEXT("**whose middle is the floor's**"), FVector::Dist2D(Boss->NovaRoomCentre, Room->GetActorLocation()),
 			  0.0, 0.5);
-	TestEqual(TEXT("**the first is due 25 s into the fight**"), Boss->NextPsychicNovaAtSeconds,
+	TestEqual(TEXT("**the first is due 20 s into the fight**"), Boss->NextPsychicNovaAtSeconds,
 			  Start + NovaPsyker_t::PsychicNovaIntervalSeconds, 0.01f);
-	TestFalse(TEXT("**not a moment before**"), Boss->IsPsychicNovaDue(Start + 24.9f));
-	TestTrue(TEXT("**and due at 25 s**"), Boss->IsPsychicNovaDue(Start + 25.0f));
+	TestFalse(TEXT("**not a moment before**"), Boss->IsPsychicNovaDue(Start + 19.9f));
+	TestTrue(TEXT("**and due at 20 s**"), Boss->IsPsychicNovaDue(Start + 20.0f));
 
 	TArray<FCataclysmEnemyAbility> Abilities = Boss->EnemyAbilities();
 	if (!TestEqual(TEXT("eight abilities, the Nova last"), Abilities.Num(), 8))
@@ -859,11 +863,19 @@ bool FCataclysmPsykerNovaWearsAPillar::RunTest(const FString&)
 										"not one a creature it shelters**"), Nova, Nova),
 				  Hiding->BlocksTaken(), Nova);
 		TestEqual(TEXT("one pillar took a block"), Boss->LastNovaPillarsWorn, 1);
+		// ITS LINE'S COUNT, the coordinating session's ruling of 2026-12-05: every stone pillar still standing, and the
+		// blocks they have left.
+		TestEqual(TEXT("**its line counts four pillars standing**"), Boss->LastNovaPillarsStanding, 4);
+		TestEqual(TEXT("**with the blocks they have left**"), Boss->LastNovaBlocksLeft,
+				  4 * ACataclysmBreakablePillar::BlocksToBreak - Nova);
 		TestEqual(TEXT("**CONTROL: a pillar sheltering only a minion takes none**"), MinionsOnly->BlocksTaken(), 0);
 	}
 	TestFalse(TEXT("set-up: it stands before the last Nova it can take"), Hiding->IsBroken());
 	Boss->StrikeWithPsychicNova();
 	TestTrue(TEXT("**the third Nova it shelters the player from breaks it**"), Hiding->IsBroken());
+	TestEqual(TEXT("**and its line counts three standing**"), Boss->LastNovaPillarsStanding, 3);
+	TestEqual(TEXT("**with three full pillars' blocks left**"), Boss->LastNovaBlocksLeft,
+			  3 * ACataclysmBreakablePillar::BlocksToBreak);
 	TestEqual(TEXT("**and the next strikes the player and the minion with it**"), Boss->StrikeWithPsychicNova(), 2);
 	TestEqual(TEXT("CONTROL: the other pillar still stands"), MinionsOnly->BlocksTaken(), 0);
 	return true;
@@ -878,7 +890,7 @@ bool FCataclysmPsykerNovaJumpsToTheMiddle::RunTest(const FString&)
 {
 	using namespace CataclysmPsykerNovaTest;
 
-	// "Jump to the centre, 2.0 s channel", the ground it can reach marked for the whole of it, and the next in 25 s. THE
+	// "Jump to the centre, 2.0 s channel", the ground it can reach marked for the whole of it, and the next in 20 s. THE
 	// OWNER, 2026-12-05: "when telegraphing those big attacks they need to not cover places where they can't hit", so
 	// the floor behind each pillar is left unmarked, and marked again when the pillar breaks. THE CONTROL: a wind-up its
 	// brain gives up takes the marking away. AND A JUMP STOPPED (as it dies or splits) puts it on the floor.
@@ -943,7 +955,7 @@ bool FCataclysmPsykerNovaJumpsToTheMiddle::RunTest(const FString&)
 	const float TargetHealthBefore = NovaHealthOf(Target);
 	Boss->BeginEnemyAbilityWindUp(NovaPsyker_t::PsychicNovaAbility, Target);
 	TestTrue(TEXT("**it jumps**"), Boss->bJumping);
-	TestEqual(TEXT("**the next is due 25 s from this one's start**"), Boss->NextPsychicNovaAtSeconds,
+	TestEqual(TEXT("**the next is due 20 s from this one's start**"), Boss->NextPsychicNovaAtSeconds,
 			  Now + NovaPsyker_t::PsychicNovaIntervalSeconds, 0.01f);
 	TArray<ACataclysmTelegraphMarker*> Drawn = NovaMarkersOf(World, Boss);
 	ACataclysmTelegraphMarker* Danger = Boss->NovaDangerArea.Get();
@@ -1086,6 +1098,7 @@ bool FCataclysmPsykerFliesLowInsideItsRoom::RunTest(const FString&)
 		return false;
 	}
 	const double MeshOnTheGround = Boss->GetMesh()->GetComponentLocation().Z;
+	const float FeetOnTheGround = Boss->FeetAboveTheFloorCm();
 	if (!TestTrue(TEXT("set-up: it rises"), Boss->Ascend()))
 	{
 		return false;
@@ -1095,6 +1108,20 @@ bool FCataclysmPsykerFliesLowInsideItsRoom::RunTest(const FString&)
 	TestTrue(TEXT("**its body rises no higher than the ceiling in the world**"), Rise <= CeilingCm + 0.5);
 	TestEqual(TEXT("**and by the hover height, at its boss size**"), Rise, static_cast<double>(CeilingCm), 0.5);
 	TestEqual(TEXT("the rise it reports is the one measured"), static_cast<double>(Boss->HoverRiseInTheWorldCm()), Rise, 0.5);
+	// THE LINE IT SAYS AS IT REACHES ITS HOVER, the coordinating session's ruling of 2026-12-05: measured from its mesh
+	// and its capsule as they stand. With the stand-in body of a worktree the mesh is not stood at its feet, so only
+	// the rise is asserted here; with the PsykerEpic pack its feet stand at its capsule's foot on the ground.
+	const float FeetInTheAir = Boss->FeetAboveTheFloorCm();
+	AddInfo(FString::Printf(TEXT("Its feet stood %.1f cm above its capsule's foot on the ground, %.1f cm in the air."),
+							FeetOnTheGround, FeetInTheAir));
+	TestEqual(TEXT("**its feet rose by the hover height, measured from its mesh and its capsule**"),
+			  static_cast<double>(FeetInTheAir - FeetOnTheGround), static_cast<double>(CeilingCm), 0.5);
+	const FString HoverSaid = NovaPsyker_t::HoverLine(Boss, FeetInTheAir);
+	AddInfo(HoverSaid);
+	TestTrue(TEXT("**its hover line says how high its feet stand, against the designed 150 cm**"),
+			 HoverSaid.StartsWith(TEXT("PSYKER reached its hover: "))
+				 && HoverSaid.Contains(FString::Printf(TEXT("'s feet %.0f cm above the floor (designed 150) at X="),
+													 FeetInTheAir)));
 
 	// DIVE'S LINE, FROM THE MIDDLE TO THE WALL, STOPS ITS SCALED BODY AT THE WALL.
 	const float BodyCm = Boss->GetCapsuleComponent()->GetScaledCapsuleRadius();
