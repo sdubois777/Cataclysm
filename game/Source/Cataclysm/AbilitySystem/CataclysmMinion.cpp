@@ -2760,7 +2760,10 @@ ACataclysmGroundZone* ACataclysmMinion::LeaveChaosPool()
 		Summoner, GetActorLocation(), GetActorLocation(), ChaosPoolRadiusCm, ChaosPoolSeconds, PerSweep,
 		TypeTags, /*HandedDamageType=*/Chaos, /*AilmentOfType=*/Chaos,
 		// NO SKILL LEFT IT: the minion's death did, so its sweeps name none, as before issue #1585.
-		/*LeftBy=*/nullptr);
+		/*LeftBy=*/nullptr,
+		/*DrawnAsType=*/NAME_None,
+		// ONE KEY PER OWNER: pools where minions die together merge and grow. Ruled 2026-12-06.
+		/*MergesAs=*/UCataclysmSkillTemplate::ChaosPoolMergeKey);
 }
 
 bool ACataclysmMinion::ExplodesOnDeath() const

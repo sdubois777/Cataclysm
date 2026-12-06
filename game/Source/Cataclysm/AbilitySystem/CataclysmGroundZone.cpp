@@ -7,6 +7,7 @@
 #include "AbilitySystem/CataclysmGroundEffect.h"
 #include "AbilitySystem/CataclysmSkillEffects.h"
 #include "AbilitySystem/CataclysmTargeting.h"
+#include "AbilitySystem/CataclysmTeams.h"
 // For a sweep's level factor, which multiplies it on a creature only. Issue #2764, slice 2a.
 #include "Character/CataclysmEnemyCharacter.h"
 #include "Cataclysm.h"
@@ -743,4 +744,92 @@ void ACataclysmGroundZone::LastFor(float Seconds)
 	UCataclysmGroundEffect::EndFor(Drawings);
 	Drawings = UCataclysmGroundEffect::PlayFor(
 		this, GetActorLocation(), FarEnd, RadiusCm, Seconds, TypeItIsDrawnAs());
+}
+
+float ACataclysmGroundZone::RadiusScaleAfterMerges(int32 Merges)
+{
+	const float AreaAdded = FMath::Min(static_cast<float>(FMath::Max(0, Merges)) * AreaAddedPerMerge,
+									   MostAreaAddedByMerging);
+	return FMath::Sqrt(1.0f + AreaAdded);
+}
+
+ACataclysmGroundZone* ACataclysmGroundZone::LiveZoneToMergeInto(const AActor* Owner, FName Key, const FVector& Start,
+																 const FVector& End)
+{
+	// ENEMY GROUND IS UNTOUCHED, ruled 2026-12-06: a creature casting a player's skill still stacks as before. An owner
+	// with no side at all -- a test's caster -- merges, as a player's ground does.
+	if (!IsValid(Owner) || Key.IsNone()
+		|| UCataclysmTeams::TeamOf(Owner) == UCataclysmTeams::IdFor(ECataclysmTeam::Monsters))
+	{
+		return nullptr;
+	}
+	UWorld* World = Owner->GetWorld();
+	if (!World)
+	{
+		return nullptr;
+	}
+
+	// THE SAME TEST `IsLong` MAKES, so a new patch and a live one agree on which shape each is.
+	const bool bNewIsLong = !End.Equals(Start);
+	const FVector NewCentre = (Start + End) * 0.5f;
+	ACataclysmGroundZone* Nearest = nullptr;
+	float NearestSquared = TNumericLimits<float>::Max();
+	for (TActorIterator<ACataclysmGroundZone> It(World); It; ++It)
+	{
+		ACataclysmGroundZone* Zone = *It;
+		// A DESTROYED PATCH IS SKIPPED, which is what makes "only one persistent AOE" end the earlier patch rather
+		// than feed it: that rule destroys it before the new one is laid.
+		if (!IsValid(Zone) || Zone->GetOwner() != Owner || Zone->MergesAs != Key || Zone->bLastsTheFloor
+			|| Zone->bIsNotAPersistentArea || Zone->IsLong() != bNewIsLong || !Zone->Covers(NewCentre))
+		{
+			continue;
+		}
+		const float Squared = FVector::DistSquared(NewCentre, (Zone->GetActorLocation() + Zone->FarEnd) * 0.5f);
+		if (Squared < NearestSquared)
+		{
+			NearestSquared = Squared;
+			Nearest = Zone;
+		}
+	}
+	return Nearest;
+}
+
+void ACataclysmGroundZone::TakeOverFrom(ACataclysmGroundZone* Earlier)
+{
+	if (!IsValid(Earlier) || Earlier == this)
+	{
+		return;
+	}
+
+	// GROWN FROM THIS PATCH'S OWN RADIUS, THE NEWEST CAST'S, so a change to the owner's area of effect between casts
+	// takes effect, and capped by the count rather than compounded on the earlier patch's grown radius.
+	MergesTaken = Earlier->MergesTaken + 1;
+	RadiusCm *= RadiusScaleAfterMerges(MergesTaken);
+
+	// WHO STOOD IN IT, so an enemy already inside is not staggered again for "entering" the merged patch; and HOW MANY
+	// SWEEPS IT MADE, so the first sweep's own figure (issue #1686) is dealt once per patch and not once per cast.
+	InsideLastSweep = Earlier->InsideLastSweep;
+	TicksElapsed = Earlier->TicksElapsed;
+
+	// AND ITS SWEEP TIMING. This patch's own timer would first sweep a full tick from now, so casts made less than a
+	// second apart would put the sweep off for as long as they continued. The earlier patch's next sweep is kept, and
+	// every sweep after it is a tick apart: one sweep a second under merged casts, as under one.
+	if (UWorld* World = GetWorld())
+	{
+		FTimerManager& Timers = World->GetTimerManager();
+		const float UntilItsNextSweep = Timers.GetTimerRemaining(Earlier->SweepTimer);
+		if (UntilItsNextSweep > 0.0f)
+		{
+			Timers.SetTimer(SweepTimer, this, &ACataclysmGroundZone::Sweep, TickSeconds, /*bLoop=*/true,
+							/*InFirstDelay=*/UntilItsNextSweep);
+		}
+	}
+
+	// DRAWN AGAIN AT THE GROWN SIZE for what is left of its life, which a patch laid this instant has whole.
+	UCataclysmGroundEffect::EndFor(Drawings);
+	Drawings = UCataclysmGroundEffect::PlayFor(
+		this, GetActorLocation(), FarEnd, RadiusCm, GetLifeSpan(), TypeItIsDrawnAs());
+
+	// AND THE EARLIER PATCH GOES, which ends its drawing: it was cut short rather than expiring (`EndPlay`).
+	Earlier->Destroy();
 }

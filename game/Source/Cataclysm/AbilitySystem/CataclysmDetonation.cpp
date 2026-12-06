@@ -198,7 +198,11 @@ bool UCataclysmDetonation::Detonate(ACataclysmMinion* Minion, UCataclysmSkillTem
 		{
 			UCataclysmSkillTemplate::LeaveAZoneFor(Summoner, Where, Where, RadiusCm, RotSeconds,
 												   Figure * RotPercent / 100.0f,
-												   Skill ? Skill->SkillTagsForStats() : Tags, NAME_None, NAME_None, Skill);
+												   Skill ? Skill->SkillTagsForStats() : Tags, NAME_None, NAME_None, Skill,
+												   /*DrawnAsType=*/NAME_None,
+												   // ONE KEY PER OWNER, whatever set the detonation off: rot laid where
+												   // detonations cluster merges and grows. Ruled 2026-12-06.
+												   /*MergesAs=*/UCataclysmSkillTemplate::LingeringRotMergeKey);
 		}
 
 		// LIVING BOMBS: "each detonation has a 50% chance to raise a husk that lasts 8 seconds where it went off". EVERY
