@@ -3110,7 +3110,7 @@ ACataclysmEnemyCharacter* ACataclysmDungeonGameMode::SpawnPlacedCreature(
 	{
 		Enemy->ModifierRows.Add(FloorBrief.EveryCreatureModifier);
 		Enemy->FloorRealityRow = FloorBrief.EveryCreatureModifier;
-		Enemy->ApplyStartingAttributes();
+		Enemy->ApplyStartingAttributes(TEXT("the floor's every-creature modifier"));
 	}
 
 	// PLACED AGAIN NOW ITS SIZE IS KNOWN. `Where` above was raised by the

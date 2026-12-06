@@ -427,6 +427,13 @@ private:
 	float DescribedAt = 0.0f;
 
 	/**
+	 * The creature the fight log last said the creature panel described or was hidden for, and which of the two
+	 * (`UCataclysmCreaturePanel::LogsAChange`). Weak for the reason `Described` is.
+	 */
+	TWeakObjectPtr<const AActor> PanelLogged;
+	bool bPanelLoggedHidden = false;
+
+	/**
 	 * The empire status bar's line as last written, the figures it was written from and its width at
 	 * `UCataclysmEmpireStatusBar::BaseScale`. `DrawEmpireStatusBar` writes and measures the line again only when the
 	 * figures differ (`FCataclysmEmpireStatusFacts::HasTheSameFiguresAs`); empty until a run is first bound.

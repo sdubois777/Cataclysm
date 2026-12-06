@@ -177,6 +177,9 @@ HOOKS = {
         "questions": {
             "UCataclysmSkillEffects::IsDead",
             "UCataclysmTargeting::AbilitySystemOf",
+            # Reads health either side of the regeneration step, for `OnHealthRegenerated` (a boss's Relentless line,
+            # 2026-12-06). It reads a value and does no job.
+            "UCataclysmVitalAttributeSet::GetHealthAttribute",
         },
     },
     "ACataclysmEnemyCharacter::HandleDeath": {
