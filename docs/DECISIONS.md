@@ -2,6 +2,69 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-06 — Ordinary enemies notice the player by sight, in a cone that walls block
+
+**Affects:** `docs/Cataclysm_GDD_v2.md` ("How an enemy notices the player", under "Vertical Slice Enemy Behaviour");
+`docs/Proposal_Sight_Aggro.md`; this file. **Ruled, not yet built**: no game code, data or workbook changes here, and
+the NPC Eyes Sight System PRO plugin is not enabled in `game/Cataclysm.uproject`. Issue
+[#3188](https://github.com/sdubois777/Cataclysm/issues/3188).
+
+The owner, 2026-12-06, verbatim. First, on buying the plugin: "oh, I also got this NPC Eyes Sight System PRO from FAB
+which I thought might be a more interesting way to set up enemy aggro. So if you're in their vision that's when they
+aggro and attack? Would allow for us to do some cooler stuff later". Then: "Actually sight based aggro would also
+really help the Shadow since a lot of their abilities and passives rely on hitting from behind." Then, answering the
+proposal's questions:
+
+1. Who sees: "Cone for ordinary enemies (Recommended)".
+2. Turning away: "Yes, it can lose you (Recommended)".
+3. The plugin: "Agree, don't use it (Recommended)".
+4. What the player sees: "It's an arpg, we dont' need to let the player know enemies have realized they're nearby."
+
+**The rules**, stated in full in the design document:
+- An ordinary enemy that has noticed nobody sees in a 120° cone out to its notice distance, blocked by walls, plus a
+  3 metre ring all round.
+- Being hit makes it notice the attacker.
+- An enemy that notices calls those within 6 metres that have a clear line to it.
+- Once it has noticed somebody, it chooses the nearest hostile as today. It forgets after 5 seconds with nothing
+  hostile in sight.
+- The Boss and Cataclysm Boss rungs notice their whole room. Horde waves, rift hunters, minions and thralls keep the
+  radius.
+- **Nothing is shown to the player.** This is the owner's exception, for this system, to the practice that every
+  system needs a basic UI.
+
+**The numbers are placeholders to tune in play.** The coordinating session ruled 120°, 3 m and 6 m under the owner's
+delegation of numbers the owner has not stated. The 5 seconds were proposed with the ruling and are not derived from
+any source.
+
+**Why the game's own code and not the plugin, a judgement the owner agreed with:**
+- The plugin (version 1.3.5, read from its source in the engine's Marketplace folder) starts one operating-system
+  thread per seeing component (`NPCEyesSightProComponent.cpp` line 218).
+- On that thread it calls the blocking `LineTraceSingleByChannel` and reads positions off the game thread (line 611).
+- It finds targets with `GetAllActorsOfClass` over a class list (line 94), not by the project's sides.
+- What it adds beyond a cone and a trace is light and shadow detection, which a top-down camera cannot show the player.
+- A cone and one trace added to `UCataclysmTargetCandidates::NearestHostile`'s answer keep the cheap search of issue
+  #1547 and add no dependency. The engine's `UAISense_Sight` is the fallback.
+
+### Sources
+
+| Game | What it does | Source |
+| :-- | :-- | :-- |
+| Path of Exile 1 | A monster aggroes a target within a visibility range. Stealth "reduces the range at which a monster will aggro a target", multiplicatively. No cone and no facing | [poedb.tw/us/Stealth](https://poedb.tw/us/Stealth) |
+| Path of Exile 2, the Shadow (previewed, not released) | Entering an enemy's highlighted area makes a vision cone spread toward the player and breaks Stealth on contact. A skill, a hit landed or a hit taken also breaks it. Most bosses detect over their whole area | [poe-vault.com, the PoE2 Shadow preview](https://www.poe-vault.com/poe2/news/path-of-exile-2s-shadow-is-a-stealth-and-trap-class-with-assassin-and-infiltrator-ascendancies) (a guide site, not game text) |
+| Diablo IV | No facing rule found. Concealment is a timed stealth that attacking breaks; the breaking skill makes the enemy Vulnerable, or with an upgrade always critically strikes | [Fextralife](https://diablo4.wiki.fextralife.com/Concealment), [PureDiablo](https://www.purediablo.com/diablo4/Concealment) (they disagree on durations) |
+| Last Epoch | No official statement found. Players describe enemies attacking from off screen | [forum.lastepoch.com](https://forum.lastepoch.com/t/stop-off-screen-range-attacks/34989) (players, not developers) |
+| Grim Dawn, Titan Quest, Torchlight | No facing or from-behind rule found | [Grim Dawn combat guide](https://www.grimdawn.com/guide/gameplay/combat/) |
+
+**What the research settles:** shipped ARPGs notice by radius, and the one that adds a cone, Path of Exile 2, does it
+for a stealth mechanic and gives bosses detection over their whole arena. **What it does not settle, and is this
+game's judgement:** a cone for every ordinary enemy, the 3 metre ring, the call to allies, the time to forget and every
+number. No shipped ARPG was found that rewards a hit from behind by facing.
+
+**A correction made while writing the ruling.** The proposal first said that an enemy which has noticed the player
+never turns away. `ACataclysmEnemyController::ChooseTarget` answers the nearest hostile on every think, so an enemy
+already turns to a nearer minion and drops the player as soon as the player leaves its notice distance. The rules
+above are written against that.
+
 ## 2026-12-06 — Each Cataclysm's quest count shrinks with the square root of the Cataclysms faced
 
 **Affects:** `docs/Cataclysm_GDD_v2.md` ("How many objectives each Cataclysm asks for", and the last bullet of the

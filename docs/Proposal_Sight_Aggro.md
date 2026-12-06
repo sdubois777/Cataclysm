@@ -1,8 +1,8 @@
 # Proposal: enemies notice the player by sight
 
-**Status: a proposal for the owner to rule on. Nothing is built.** The plugin is not enabled in
-`game/Cataclysm.uproject`, and `docs/Cataclysm_GDD_v2.md` is not changed by this file. Every number here is
-a proposal, and says so. Issue [#3188](https://github.com/sdubois777/Cataclysm/issues/3188).
+**Status: ruled by the owner on 2026-12-06, not yet built.** The ruling is in "Ruled 2026-12-06" below, and the
+rules are in `docs/Cataclysm_GDD_v2.md` ("How an enemy notices the player"), with the sources in `docs/DECISIONS.md`.
+The plugin is not enabled in `game/Cataclysm.uproject`. Issue [#3188](https://github.com/sdubois777/Cataclysm/issues/3188).
 
 Written 2026-12-06 against `origin/development` at `2e21861a7`.
 
@@ -21,6 +21,31 @@ And later the same day:
 > "Actually sight based aggro would also really help the Shadow since a lot of their abilities and passives
 > rely on hitting from behind. I think it's a good idea overall and we can iron out how it works in the sense
 > of this being an arpg later"
+
+## Ruled 2026-12-06
+
+The owner answered four questions, verbatim:
+
+1. Who sees: "Cone for ordinary enemies (Recommended)".
+2. Turning away: "Yes, it can lose you (Recommended)".
+3. The plugin: "Agree, don't use it (Recommended)".
+4. What the player sees, in the owner's own words rather than an option: "It's an arpg, we dont' need to let the
+   player know enemies have realized they're nearby."
+
+**What that rules:**
+- Ordinary enemies see in a 120° cone that walls block, plus a 3 m ring all round. Bosses notice their whole room. Horde waves and minions keep the radius.
+- An enemy can lose the player: it can turn to a minion that hits it, or forget the player after some seconds out of sight.
+- The cone and the wall trace are built in the game's own code. The plugin stays installed and unused.
+- **Nothing is shown to the player**: no mark above the head and no cone on the ground. Rule 4 below is removed. This is the owner's exception, for this system, to the practice that every system needs a basic UI.
+
+**The numbers**, ruled by the coordinating session under the owner's delegation of numbers the owner has not stated:
+- 120°, 3 m and the 6 m call to allies stand, as placeholders to tune in play.
+- **The time an enemy takes to forget the player is 5 seconds out of sight.** This figure is a placeholder proposed in this file, not derived from any source.
+
+**A correction to this proposal as first written.** Question 3 said that today an enemy that has noticed the player never turns away. That was wrong.
+- `ACataclysmEnemyController` calls `ChooseTarget()` on every think, and `ChooseTarget()` answers the nearest hostile within the notice distance (after a taunt, a Quarry mark and a gadget).
+- So today an enemy already turns to a minion that is nearer than the player, and drops the player at once when the player leaves its notice distance. It has no memory of a target.
+- The ruled rules in `docs/Cataclysm_GDD_v2.md` are written against what the code does.
 
 ## How enemies notice the player today
 
@@ -130,18 +155,18 @@ NPC Eyes Sight System PRO, version 1.3.5, by BitProtectStudio. Installed at
 3. **An enemy that notices calls the enemies near it.** Proposed: those within 6 m that can see it.
    - Without this, a pack can be killed one at a time from behind, which turns every fight into a stealth puzzle.
    - Noise is not proposed. No source supports it, and the game has no sound model to hang it on.
-4. **The player sees it:**
-   - a mark above an enemy's head the moment it notices;
-   - optionally, the cone drawn on the ground for enemies near the player, as Path of Exile 2 shows its detection area.
-   - Every system needs a basic UI.
+4. ~~**The player sees it:** a mark above an enemy's head the moment it notices, and optionally the cone drawn on the
+   ground.~~ **Removed by the owner's ruling of 2026-12-06:** nothing is shown.
 5. **Horde floors keep the radius.** A wave is meant to rush the player.
 6. **Minions and thralls keep the radius.** Sight is about enemies noticing the player.
 
 ## Questions for the owner
 
+**All five were answered on 2026-12-06.** See "Ruled 2026-12-06" near the top.
+
 1. **Cone for every ordinary enemy (rule 1), or sight only as a trait some enemies or modifiers carry?**
 2. **The numbers:** a 120° cone, a 3 m ring, and a 6 m call to allies. All are placeholders to tune in play.
-3. **Should an enemy that has noticed the player ever turn away again?** For example, toward a minion attacking it, or after losing sight for some seconds. Today it does not. If it never does, sight helps the Shadow's opening hit only.
+3. **Should an enemy that has noticed the player ever turn away again?** For example, toward a minion attacking it, or after losing sight for some seconds. ~~Today it does not.~~ (This was wrong: today it already turns to a nearer minion. See "Ruled 2026-12-06".) If it never does, sight helps the Shadow's opening hit only.
 4. **The plugin:** you bought it. This proposal recommends not using it for aggro, for the reasons in the table. Do you agree, or do you want its light and shadow tests in the game?
 5. **The cone on the ground (rule 4):** do you want it, or only the mark above the head?
 
