@@ -212,9 +212,10 @@ bool FCataclysmItemTiersNeverOverlapTest::RunTest(const FString& Parameters)
 			static_cast<float>(FValues::UpgradedWhole(Affix->T7Max, FValues::MaxGearLevel)));
 	}
 
-	// 73 SINCE ISSUE #2883, the non-hybrid rows; tools/tests/test_affix_values_port.py
-	// counts the same rows in Affixes.csv.
-	TestEqual(TEXT("every non-hybrid affix was read"), Ranged, 73);
+	// 76 SINCE 2026-12-06, the non-hybrid rows: 73 since issue #2883, and three more when
+	// the minion chances to bleed, burn and necrose landed as suffixes.
+	// tools/tests/test_affix_values_port.py counts the same rows in Affixes.csv.
+	TestEqual(TEXT("every non-hybrid affix was read"), Ranged, 76);
 	return true;
 }
 

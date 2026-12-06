@@ -286,4 +286,6 @@ class TestTheCountsThatAreAssertedInUnreal:
         # affix, so a class with no energy shield regeneration base -- every
         # class but the Ritualist -- had nothing for that increase to
         # multiply, and a shield built entirely from gear never came back.
+        # 89, not 86. A minion's chance to bleed, burn and necrose landed as
+        # three suffixes on 2026-12-06 (the owner: "Yes to the minion affixes").
         assert len(affix_sheet) == model.total_pool_size() > 0

@@ -1591,6 +1591,32 @@ float UCataclysmSkillEffects::ApplyHit(AActor* Instigator, AActor* Target,
 										   Target);
 					Commanders->SetHitBeingAnnouncedLanded(WasLanded);
 				}
+				// AND ITS COMMANDER'S MINION CHANCES TO APPLY AN AILMENT, rolled as an imp's are in
+				// `ACataclysmMinion::AttackTarget` (issue #3184). That change made a summoner's `minion_<ailment>_chance`
+				// stats reach its minions' blows and left the thrall's out; a thrall is one of the player's minions (the
+				// owner: minions are allies, and the player's minions are built for), so the coordinating session ruled on
+				// 2026-12-06 that its blow rolls them too. Asked with the thrall's minion tags
+				// (`UCataclysmCommand::ThrallMinionTags`), as its minion damage is; THE THRALL APPLIES WHAT LANDS, priced as
+				// the imp's burn is (`FCataclysmLaidByAMinion`), with the factor its own burn takes above and crediting the
+				// skill that took it. Through `RollChancesOn`, so the owner's ailment rules hold: a blow landing more than
+				// nought on a target still alive, a bleed only from a blow that reached health, and a chance above 100%
+				// becoming magnitude. Cold Hands and Grave Cold reach a thrall this way since the same day; they were
+				// `apply_status` rows on `minion_hit` until then, and no row lays an ailment on `minion_hit` now, so
+				// nothing is laid twice.
+				if (UCataclysmAilments::BlowCanCarryAnAilment(Target, Landed->Landed()))
+				{
+					const TMap<FName, float> Chances = UCataclysmAilments::MinionChancesFor(
+						UCataclysmCommand::CommanderOf(Instigator), UCataclysmCommand::ThrallMinionTags());
+					if (!Chances.IsEmpty())
+					{
+						FCataclysmLaidByAMinion Pricing;
+						Pricing.LevelFactor = CataclysmSkillEffectsLevels::ThrallsLevelFactor(Instigator, Target);
+						Pricing.SkillRowToCredit = Thrall->TakenBySkillRow;
+						UCataclysmAilments::RollChancesOn(Chances, Instigator, Target, Landed->DealtToHealth,
+														  /*bIsBlunt=*/false, Landed->bWasCritical, /*Skill=*/nullptr,
+														  &Pricing);
+					}
+				}
 			}
 		}
 		// AND A CRITICAL STRIKE THE INSTIGATOR LANDED IS TOLD TO ITS RUNNING BUFFS, ONCE THE BLOW IS WHOLLY RESOLVED. Issue
