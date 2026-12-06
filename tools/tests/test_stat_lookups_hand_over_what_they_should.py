@@ -1287,6 +1287,12 @@ INVENTORY = {
         "asked by SecondsUntilTheSwingConnects with the skill's tags once it "
         "is paid for; the skill has struck nothing yet, so there is no blow "
         "and no target to hand over",
+    ('game/Source/Cataclysm/AbilitySystem/CataclysmSkillTemplate.cpp',
+     'FName(CanShotgunStat), SkillTags, 0.0f'):
+        "the shotgun flag (2026-12-05), asked by CanShotgun with the skill's "
+        "tags when a group of a use's instances is made, before any of them "
+        "has struck; a flag about the skill, so no blow and no target are "
+        "handed over",
     ('game/Source/Cataclysm/AbilitySystem/CataclysmDamageCalculation.cpp',
      'FName(UCataclysmDamageCalculation::MinionDefencesPercentOfYoursStat), Minion->TypeTags, 0.0f'):
         "the share of its summoner's armour and resistances a minion takes "

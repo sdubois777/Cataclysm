@@ -271,7 +271,7 @@ def test_a_stagger_is_turned_into_damage_after_its_refusals_and_before_its_tag()
 
 def test_the_arcs_gate_reads_health_before_the_blow_and_the_execute_comes_last():
     source = (ABILITIES / "CataclysmSkillTemplate.cpp").read_text(encoding="utf-8")
-    hit = function_body(source, "float UCataclysmSkillTemplate::HitTargets(")
+    hit = function_body(source, "float UCataclysmSkillTemplate::HitEveryTarget(")
     assert hit.index("CataclysmSkillTemplateHealth::ShareOf(Target)") < hit.index("UCataclysmSkillEffects::ApplyHit(")
     assert "ApplyStatedHitMarksTo(Self, Target, HealthShareBeforeBlow);" in hit
     marks = function_body(source, "void UCataclysmSkillTemplate::ApplyStatedHitMarksTo(")
@@ -280,10 +280,10 @@ def test_the_arcs_gate_reads_health_before_the_blow_and_the_execute_comes_last()
 
 
 def test_the_armour_ignored_rides_every_blow_of_the_skill():
-    """P11: the row's figure on the delivery `HitTargets` builds and on a flying shot's, copied when it is fired."""
+    """P11: the row's figure on the delivery `HitTargets` builds (in `HitEveryTarget`, the body it filters into) and on a flying shot's, copied when it is fired."""
     template = (ABILITIES / "CataclysmSkillTemplate.cpp").read_text(encoding="utf-8")
     assert "Delivery.NamedArmorPenetrationPercent = Params.ArmourIgnoredPercent;" in function_body(
-        template, "float UCataclysmSkillTemplate::HitTargets(")
+        template, "float UCataclysmSkillTemplate::HitEveryTarget(")
     projectile = (ABILITIES / "CataclysmProjectile.cpp").read_text(encoding="utf-8")
     assert "Delivery.NamedArmorPenetrationPercent = ArmourIgnoredPercent;" in function_body(
         projectile, "void ACataclysmProjectile::HitOne(")

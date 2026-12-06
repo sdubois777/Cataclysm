@@ -9247,7 +9247,7 @@ class TestAShareOfAPointBlankSkillsBlowOnAnAlly:
             body = source[start:source.index("\n}\n", start)]
             return re.findall(r"\bDelivery\.(\w+)\s*=", body)
 
-        enemy = fields("HitTargets")
+        enemy = fields("HitEveryTarget")
         assert enemy[0] == "CritChancePercent"
         assert enemy[-1] == "DamageMultiplierSpent"
         assert fields("ShareTheBlowWithAllies") == enemy
@@ -9731,7 +9731,7 @@ class TestADeployablesBlastStrikesItsWearer:
 
         template = ("CataclysmSkillTemplate.cpp", "UCataclysmSkillTemplate",
                     "float")
-        enemy = fields(*template, "HitTargets")
+        enemy = fields(*template, "HitEveryTarget")
         assert enemy[0] == "CritChancePercent"
         assert enemy[-1] == "DamageMultiplierSpent"
         assert fields(*template, "StrikeTheWearerInItsDeployablesBlast") == (

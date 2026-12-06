@@ -349,8 +349,8 @@ def test_the_ring_is_laid_at_the_cast_and_ended_after_the_grants_are_lifted():
     ring_end = function_body(source, "void UCataclysmSelfBuffSkill::EndTheRing()")
     # THE MAGNITUDE IS SET BACK BEFORE ANY TRAP GOES OFF (P19 before P20), now or on the next tick under a locked list.
     reset = ring_end.index("Trap->SkillTrapOwnRow.Params.AilmentMagnitude = 1.0f;")
-    assert reset < ring_end.index("SetOffTheRing(Ring, Named);") < ring_end.index("SetOffTheRing(Ring, SkillName);")
-    assert ring_end.index("if (Own && Own->AbilityListIsLocked())") < ring_end.index("SetOffTheRing(Ring, SkillName);")
+    assert reset < ring_end.index("SetOffTheRing(Ring, Named, Together);") < ring_end.index("SetOffTheRing(Ring, SkillName, Together);")
+    assert ring_end.index("if (Own && Own->AbilityListIsLocked())") < ring_end.index("SetOffTheRing(Ring, SkillName, Together);")
     set_off = function_body(source, "int32 UCataclysmSelfBuffSkill::SetOffTheRing(")
     assert "Trap->GoOffWhereItStands()" in set_off
 

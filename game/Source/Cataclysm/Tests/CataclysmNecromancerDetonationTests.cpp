@@ -1207,16 +1207,16 @@ bool FCataclysmShotgunDetonationTest::RunTest(const FString&)
 	TArray<ACataclysmMinion*> Made;
 	ON_SCOPE_EXIT { Clear(Made); };
 
-	struct FScene
+	struct FShotgunDetonationScene
 	{
 		bool bSetUp = false;
 		int32 Detonated = 0;
 		float BothLost = -1.0f;
 		float TwinLost = -1.0f;
 	};
-	const auto Detonate = [&](const TCHAR* ShotgunTags, float AcrossMetres) -> FScene
+	const auto Detonate = [&](const TCHAR* ShotgunTags, float AcrossMetres) -> FShotgunDetonationScene
 	{
-		FScene Out;
+		FShotgunDetonationScene Out;
 		const float Y = AcrossMetres * Metre;
 		FDetonationFighter Caster(World, FVector(0.0f, Y, 0.0f));
 		SideWithThePlayers(Caster, Side);
@@ -1252,9 +1252,9 @@ bool FCataclysmShotgunDetonationTest::RunTest(const FString&)
 		return Out;
 	};
 
-	const FScene Plain = Detonate(nullptr, 0.0f);
-	const FScene Minions = Detonate(TEXT("Keyword.Summon"), 100.0f);
-	const FScene Projectiles = Detonate(TEXT("Type.Projectile"), 200.0f);
+	const FShotgunDetonationScene Plain = Detonate(nullptr, 0.0f);
+	const FShotgunDetonationScene Minions = Detonate(TEXT("Keyword.Summon"), 100.0f);
+	const FShotgunDetonationScene Projectiles = Detonate(TEXT("Type.Projectile"), 200.0f);
 	if (!TestTrue(TEXT("set-up: each scene"), Plain.bSetUp && Minions.bSetUp && Projectiles.bSetUp)
 		|| !TestTrue(TEXT("set-up: the twin was struck"), Plain.TwinLost > 0.0f))
 	{
