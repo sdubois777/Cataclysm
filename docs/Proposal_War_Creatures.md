@@ -191,13 +191,13 @@ offered choices, the owner chose "Rarity per squad, modifiers per creature" and 
 - **The leader is one rung above its squad, and never above Herald.** A Herald squad's leader is a Herald. The
   design places Bosses and never rolls them: "a Boss is never rolled but placed, at the exit of a floor that has one".
 - **The squad gets smaller as its rarity rises.** Common 9, Elite 6, Legendary 5, Herald 4 members, not counting the
-  leader. These are placeholders for the simulation to price.
+  leader. These are placeholders for the simulation to price (see the correction below).
 
-**The sizes as relayed did not shrink in order.** The coordinating session relayed the placeholders put to the owner
-as "Common 9, Elite 6, Herald 5, Legendary 4". The rungs run Common, Elite, Legendary, Herald, so that list gives the
-higher rung, Herald, the larger squad. That contradicts the rule the owner chose, that sizes shrink as the rarity
-rises. **This file uses Legendary 5 and Herald 4**, which keeps the rule, and asks the coordinating session to
-confirm.
+**A correction to the sizes, by the coordinating session.** It first relayed the placeholders put to the owner as
+"Common 9, Elite 6, Herald 5, Legendary 4". The rungs run Common, Elite, Legendary, Herald, so that list gave the
+higher rung, Herald, the larger squad. The coordinating session then corrected it: it had put Herald above Legendary
+out of rung order, and the owner meant sizes that shrink as the rarity rises. **Legendary 5 and Herald 4 stand.** The
+sizes are placeholders the coordinating session set under the owner's delegation of unstated numbers.
 
 ### What the genre shows
 
@@ -343,12 +343,10 @@ names.** The rest are my best reading.
 | Terra | "silver" | `GryphonKnight`, `MountainForge` | Either | Guess |
 | Sparrow | "black cloak" | `AutumnFire`, `FelineQueen`, `Monarch`, `Raven`, `Rogue`, `Tough`, `ZechinHuntress` | `Rogue`, which has a material `M_Sparrow_Rogue_Cloak`; `Raven` is the other candidate | Likely |
 
-## Questions remaining
+## Questions remaining for the owner
 
-1. **For the owner: the skins.** Look at each guess above in the editor, and confirm or correct it. Greystone's
+1. **The skins.** Look at each guess above in the editor, and confirm or correct it. Greystone's
    "bear helm" matches no file name.
-2. **For the coordinating session: the Legendary and Herald squad sizes.** This file uses Legendary 5 and Herald 4,
-   because the sizes as relayed gave Herald the larger squad (section "Rarity per squad: ruled").
 
 ## What this does not decide
 
