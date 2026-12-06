@@ -894,9 +894,9 @@ bool UCataclysmSkillTemplate::SlowsWhileInUse() const
 		return false;
 	}
 
-	const ECataclysmAbilitySlot Slot = GetDesignedSlot();
-	return Slot == ECataclysmAbilitySlot::BasicAttack || Slot == ECataclysmAbilitySlot::Heavy
-		|| Slot == ECataclysmAbilitySlot::Special || Slot == ECataclysmAbilitySlot::Ultimate;
+	const ECataclysmAbilitySlot Designed = GetDesignedSlot();
+	return Designed == ECataclysmAbilitySlot::BasicAttack || Designed == ECataclysmAbilitySlot::Heavy
+		|| Designed == ECataclysmAbilitySlot::Special || Designed == ECataclysmAbilitySlot::Ultimate;
 }
 
 float UCataclysmSkillTemplate::SecondsOfTheWholeSwing() const
