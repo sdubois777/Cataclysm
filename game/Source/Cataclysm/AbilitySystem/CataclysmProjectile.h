@@ -413,6 +413,15 @@ public:
 	bool bQuickCast = false;
 
 	/**
+	 * Whether its blows apply none of its FIRER's on-hit enemy modifiers, copied into each blow's
+	 * `FCataclysmHitDelivery::bAppliesNoOnHitModifiers`. Set after `Fire` by the Psyker's pillar shots. Ruled by the coordinating session on 2026-12-05:
+	 * the pillars' shots carry what their beams did, and the owner's fights of that day died to Infernal Brand explosions
+	 * whose stacks were the beams. False for every other shot.
+	 */
+	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Projectile")
+	bool bAppliesNoOnHitModifiers = false;
+
+	/**
 	 * How many of its contacts LANDED: struck and not evaded. Issue #1686.
 	 *
 	 * NOT `EnemiesHit`, which counts an evaded contact too, because the figure

@@ -133,16 +133,16 @@ The clip column was chosen from the measured strike times, provisional until the
 | 1 | **Mind Lash** | 1, 3 | Its ordinary attack: a 120° cone, 3 m out | The cone marker, 1.26 s (the rule at 3 m) | Step out of the cone | One heavy hit | Attack6, 1.625 s |
 | 2 | **Hurled Ruin** | 1, 3 | Tears a block of floor up and throws it; the block is a projectile that bursts 3 m where it stops (1.5 m until 2026-12-05) | No ground marker: the block is seen lifting, then in flight, as the design's quick casts are | Put a pillar between yourself and the Psyker: the block stops on geometry. **Each pillar breaks after three blocks** | Heavy damage; and cover is used up, so ignoring it early leaves no cover later | Attack1, 2.5 s |
 | 3 | **Psychic Echo** | 1, 3 | Marks the path the player has walked in the last 3 s; that path erupts | The path, 4 m wide since 2026-12-05 (a 2 m half-width; 1 m before), glows for 1.5 s (the rule asks 0.97 s at 2 m) | Leave the glowing path and do not walk back along it | Damage, and burning ground on the path for 5 s that shrinks the room the player has used | Attack4, 2.5 s |
-| 4 | **Soul Anchors** | 1 | At the fight's start three anchors stand at the room's edge, each tied to the Psyker by a visible tether. **While any stands, the Psyker takes less damage: 75% less with every anchor standing, and that share of 75% for fewer (with three, 25 points for each one standing).** It is one "less" multiplier, so it never passes 75% however many anchors there are (see "How the reductions combine") | The tethers are visible from the first second | Break the anchors. Each holds 30% of the Psyker's maximum health (5% until 2026-12-05), and while it stands it beams the player (row 13): until 2026-12-05 this said they do not fight back | The Psyker takes 75% less damage with all three up: phase 1 takes about four times as long | Iddle clip while they are made (no attack) |
-| 5 | **Ascension** | 2 starts | It rises and hovers above the middle of the room. Three Psychic Conduits rise around the room. **While any conduit stands, it takes 50% less damage**: 50% with one conduit or with all of them, not 50% for each | FlyingUP, 1.125 s, and the conduits rising | Break the conduits. Each holds 30% of the Psyker's maximum health (5% until 2026-12-05), and while it stands it beams the player (row 13) | It stays up, diving and bombarding, for as long as any conduit stands | FlyingUP, Flying1/2 |
+| 4 | **Soul Anchors** | 1 | At the fight's start three anchors stand at the room's edge, each tied to the Psyker by a visible tether. **While any stands, the Psyker takes less damage: 75% less with every anchor standing, and that share of 75% for fewer (with three, 25 points for each one standing).** It is one "less" multiplier, so it never passes 75% however many anchors there are (see "How the reductions combine") | The tethers are visible from the first second | Break the anchors. Each holds 30% of the Psyker's maximum health (5% until 2026-12-05), and while it stands it fires at the player (row 13): until 2026-12-05 this said they do not fight back | The Psyker takes 75% less damage with all three up: phase 1 takes about four times as long | Iddle clip while they are made (no attack) |
+| 5 | **Ascension** | 2 starts | It rises and hovers above the middle of the room. Three Psychic Conduits rise around the room. **While any conduit stands, it takes 50% less damage**: 50% with one conduit or with all of them, not 50% for each | FlyingUP, 1.125 s, and the conduits rising | Break the conduits. Each holds 30% of the Psyker's maximum health (5% until 2026-12-05), and while it stands it fires at the player (row 13) | It stays up, diving and bombarding, for as long as any conduit stands | FlyingUP, Flying1/2 |
 | 6 | **Dive** | 2 | Flies across the room along a line and strikes everything on it, then hovers at the far end | The line marker, 8 m wide (radius 4 m; 4 m wide until 2026-12-05); 1.54 s by the rule; proposed 1.5 s, kept under the Cataclysm boss's allowance | Step off the line | Heavy hit | Attack7_Flying, 2.5 s (it carries no notify; its landing is timed from its measured strike, in P2) |
 | 7 | **Mind Rain** | 2 | Marks three circles of 4 m under the player's recent positions (2.5 m until 2026-12-05); each bursts | Each circle, 1.54 s by the rule; proposed 1.4 s, kept under the Cataclysm boss's allowance | Keep moving; do not stop to break a conduit inside a circle | Damage; the conduits are where the player wants to stand still, so this forces a choice of when to break them | Flying2, 2.708 s |
 | 8 | **The Fall** | end of 2 | The last conduit breaks; it falls, lands and **takes 50% more damage for 6 seconds** | FlyingDN, then a ring at its feet showing the window | Be near it and spend everything | Nothing; this is the reward | FlyingDN, Gethit3 |
 | 9 | **Mirror Split** | 3, once, at 20% | It becomes three bodies, **each holding a third of its remaining health**, which jump to three points 22.5 m apart around the room and hold them. Each lashes at a player within reach; the three throw Hurled Ruin on one shared timer. After 20 seconds, or as soon as one body is left, the bodies still standing join into one, and their health is added back together | A ring marker at each landing point and a line from the Psyker to it, for the whole jump; each body has its own health bar | Choose a body, reach it and kill it, then the next, before they join | Blocks from across the room, and a full-strength finale (row 10). See "Mirror Split" below | Dodge, 1.208 s, then Jump, 2.042 s |
 | 10 | **Psychic Collapse** | 3, from the join | Its finale: a ring at its feet, cast as the bodies join and every 20 seconds after. **Its size and damage depend on how many bodies the player killed**: with none killed it is the cap for the body it stands in and lethal from full health (6.72 m for its unscaled body, 7.76 m at the Cataclysm Boss rung; 6.5 m until 2026-12-05), and each body killed takes 1.5 m and a third of that damage off | 2.0 s at the cap, the ceiling; the rule's own below 5.6 m | Walk out | Death from full health if no body was killed | Attack5, 3.0 s |
 | 11 | **Psychic Bolt** | 1, 3 | Added 2026-12-05. A flat bolt fired at a target beyond Mind Lash's 3 m and out to 14 m, at 30% of a hit (provisional). Its 3-second attack interval spaces it, as it spaces every attack it starts | None on the ground: a quick cast of 0.5 s with a 0.5 m radius at 14 m a second, the Corrupted Sentinel's Siege Bolt shape, which can be stepped around from beyond 2.28 m | Step aside from the bolt in flight, or take it | 30% of a hit, which lands on a player who stands still to break a pillar | None of its own |
-| 12 | **Psychic Pressure** | 1, 2, 3 | Added 2026-12-05. An aura on for as long as it lives: everything hostile within 6 m of it is struck once a second at 5% of a hit (provisional). Not while it is split into bodies | None: an aura held on, which the design document exempts from the telegraph rule | Fight it from beyond 6 m, or recover the health | What standing at it costs a melee build | None |
-| 13 | **Pillar beams** | 1, 2, 3 | Added 2026-12-05. Each Soul Anchor and Psychic Conduit still standing sends a violet beam to the nearest player anywhere in the room and strikes once a second at 2% of a hit (provisional): 6% with three standing. It cannot be walked out of | The beams, drawn from each pillar to the player | Break the pillars | Health as well as time: ignoring the pillars costs both | None |
+| 12 | **Psychic Pressure** | 1, 2, 3 | Added 2026-12-05. An aura on for as long as it lives: everything hostile within 6 m of it is struck once a second at 10% of a hit (provisional). It applies none of the Psyker's on-hit modifiers. Not while it is split into bodies | A ring on the floor at 6 m that follows it, since the owner's second play; an aura held on is exempt from the telegraph rule, and the ring only shows where it reaches | Fight it from beyond 6 m, or recover the health | What standing at it costs a melee build | None |
+| 13 | **Pillar shots** | 1, 2, 3 | Added 2026-12-05 as beams, and shots since the owner's second play that day. Each Soul Anchor and Psychic Conduit still standing fires a shot at where the nearest player stands once every 2 seconds, at 10% of a hit (provisional): 30% a volley with three standing. A shot flies flat at 10 m a second from the pillar's edge and stops at the first thing it hits. It applies none of the Psyker's on-hit modifiers | Each shot in flight | Step aside from the shots, or break the pillars | Health as well as time: ignoring the pillars costs both | None |
 
 Attack2 and Attack3 (2.0 s and 2.167 s) are left free. Hurled Ruin moved from Attack2 to Attack1 on 2026-12-04:
 Attack2 strikes 0.146 s in, before its block could be seen lifting, and Attack1 at 0.672 s. Attack3's three rules
@@ -372,13 +372,58 @@ blow of the Psyker's reached the player.
 | Mind Rain's circles | 2.5 m | 4 m |
 | Dive's line | 4 m wide | 8 m wide |
 | Psychic Collapse with none killed | 6.5 m | the cap for the body it stands in: 6.72 m unscaled, 7.76 m at the Cataclysm Boss rung |
-| Damage that lands without a long warning | none | Psychic Bolt, Psychic Pressure and the pillar beams (rows 11 to 13) |
+| Damage that lands without a long warning | none | Psychic Bolt, Psychic Pressure and the pillar beams (rows 11 to 13); the beams became shots after the second play |
 
 Every wind-up and Mind Lash are unchanged. **The pillars fight back now**: the proposal's "Each has its own
 health and does not fight back" changed with the owner's fourth sentence above. **The three new percentages are
 provisional**, set from the design's two hits that kill a geared player, until a play of the fight measures the
 boss's real hit against the player's character; three log lines were added for that play (an enemy beginning an
 attack, a blow on one of the player's minions, and the boss's health and hit in figures).
+
+## The owner's second play, 2026-12-05
+
+The owner fought the changed Psyker on the packaged build of development `f601004b4` and died about 30 seconds in,
+writing "I got wrecked. Not entirely sure why". From the log: **five Infernal Brand explosions killed them**, one
+of the five modifiers the boss drew. Each explosion sent 1911 (five times the boss's attack damage at that moment)
+and 560 reached health, every 2 to 3 seconds, and a sixth took the last 154. The brand's stacks were the pillar
+beams and Psychic Pressure, which were hits and took a little health each, two or three a second. The
+explosions took 2954 of the roughly 3030 the character lost; the beams and pulses about 80. Psychic Bolt and Hurled
+Ruin, aimed at the player, both missed. The first fight drew the same five modifiers and its boss landed nothing,
+so the brand was never stacked.
+
+**What changed, ruled by the coordinating session on 2026-12-05** (the reasons are in `docs/DECISIONS.md`):
+
+| Change | Before | Now |
+|---|---|---|
+| Psychic Pressure and the pillar beams apply the Psyker's on-hit modifiers | yes | no, as a tick does not |
+| Psychic Pressure | 5% of a hit a second | 10% |
+| Each pillar beam | 2% of a hit a second | 5% |
+| The hit log's line for an enemy modifier's blow | "attack" | its name: "Infernal Brand explosion" |
+
+**Both percentages are provisional, and rest on one character.** That character's defences let 29% of every blow
+through; for it, the new figures land about 28 health a second with three pillars up and the player inside 6 m,
+about 1% of its 2734 health a second. **Two things in that log were not confirmed**: what absorbed every beam
+before about 21:25:30 (the line says nothing reached health; the energy shield is the likely one), and what cut
+the boss's attack damage by 20%, from 478 to 382, before the explosions.
+
+**Then the beams became shots.** The owner fought it once more on the same build, lost again, and wrote, verbatim:
+"Ok, the issue is the beams from the pillars are instant, undodgeable, an have no projectile you can even see." In that 83-second fight 13 Infernal Brand explosions took
+97.7% of the health the character lost, and 17 of the boss's 18 targeted casts were begun on the player's minions.
+Ruled by the coordinating session on 2026-12-05:
+
+| Change | Before | Now |
+|---|---|---|
+| The pillars' damage | a beam once a second at 5% of a hit, which could not be walked out of | a shot every 2 seconds at 10% of a hit, flying flat at 10 m a second toward where the player stood |
+| Psychic Pressure's reach | not drawn | a ring on the floor at 6 m that follows it |
+| Infernal Brand on the player | no count anywhere on screen | "Infernal Brand n/5" in the combat overlay and the effects list |
+
+**And it attacks the player.** The 17 casts at minions were the nearest search finding the player's Bolt Turrets.
+The owner ruled, verbatim, "it should target you unless a minion/gadget/trap has a taunt effect or something that pulls aggro", and of which creatures, "Just the cataclysm bosses". So a Cataclysm
+arena boss, and each of the Psyker's split bodies, takes the player below a taunt and above every other choice
+(`docs/DECISIONS.md`, decision 8).
+
+**Found in that log and not changed here**, for the owner to rule on: Hurled Ruin flies with no rock on it,
+although a comment in the code says the block is seen lifting.
 
 ## What happens next
 

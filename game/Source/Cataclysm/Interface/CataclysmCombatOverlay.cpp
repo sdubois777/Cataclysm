@@ -679,6 +679,28 @@ FString UCataclysmCombatOverlay::WitheringTextFor(const AActor* Actor)
 		: FString();
 }
 
+FString UCataclysmCombatOverlay::InfernalBrandTextFor(const AActor* Actor)
+{
+	// THE STATUS, AND THE COUNT WHEN THERE IS ONE. Ruled by the coordinating session on 2026-12-05. UNLIKE WITHERING'S
+	// TEXT, THE BARE NAME STAYS WHILE THE STATUS IS HELD WITH NO STACK: an explosion spends the stacks and leaves the
+	// status for the rest of its eight seconds, and before this text the effects list named that status, so a spent
+	// brand keeps the name it was shown with (`Cataclysm.PlayerEffects.PastEightTheRestAreCountedAsMore`).
+	const FString Word = WordWhileHeld(Actor, TEXT("Status.Debuff.InfernalBrand"), TEXT("Infernal Brand"));
+	if (Word.IsEmpty())
+	{
+		return FString();
+	}
+	const UCataclysmAbilitySystemComponent* AbilitySystem =
+		Cast<UCataclysmAbilitySystemComponent>(
+			UAbilitySystemGlobals::GetAbilitySystemComponentFromActor(Actor));
+	const int32 Held = AbilitySystem
+		? UCataclysmStacks::Held(AbilitySystem, ECataclysmStackKind::InfernalBrand) : 0;
+	return Held > 0
+		? FString::Printf(TEXT("Infernal Brand %d/%d"), Held,
+						  UCataclysmStacks::CapFor(ECataclysmStackKind::InfernalBrand))
+		: Word;
+}
+
 FString UCataclysmCombatOverlay::WitheredTextFor(const AActor* Actor)
 {
 	return WordWhileHeld(Actor, TEXT("Status.Debuff.Wither"), TEXT("Withered"));
@@ -1238,6 +1260,8 @@ FString UCataclysmCombatOverlay::StatusLineFor(const AActor* Actor)
 		  // AND FAMINE'S WITHERING COUNT AND ITS SLOW. Issue #1722. Empty for every creature: only a player is hit
 		  // by Withering Blows.
 		  WitheringTextFor(Actor), WitheredTextFor(Actor),
+		  // AND A CREATURE'S INFERNAL BRAND COUNT, beside them. 2026-12-05. Empty for every creature, for the same reason.
+		  InfernalBrandTextFor(Actor),
 		  // AND VOID'S TOUCH OF NOTHING AND ITS REFUSALS. Issue #1722. Empty for every creature, for the same reason.
 		  TouchOfNothingTextFor(Actor), NegatedTextFor(Actor),
 		  SilencedTextFor(Actor),

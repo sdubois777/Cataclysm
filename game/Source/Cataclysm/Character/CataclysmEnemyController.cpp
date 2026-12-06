@@ -407,6 +407,37 @@ AActor* ACataclysmEnemyController::ChooseTarget() const
 		return Taunter;
 	}
 
+	// A CATACLYSM ARENA BOSS TAKES THE PLAYER, BELOW A TAUNT AND ABOVE EVERYTHING ELSE. The project owner, 2026-12-05:
+	// "it should target you unless a minion/gadget/trap has a taunt effect or something that pulls aggro", and of which creatures, "Just the cataclysm bosses". In the owner's second Psyker fight that day 17 of its 18 attacks were begun on
+	// the player's Bolt Turrets, the nearest things it could attack. BELOW THE TAUNT, so a taunt that lands wins; a boss
+	// is immune to one (`UCataclysmTaunt::ApplyTaunt`), so in play it takes the player always. ABOVE THE ORDER, THE
+	// SEARCH AND THE DRAW, each of which can hand it a minion. The nearest living player hostile to it, or nothing: never
+	// a minion, gadget or trap in the player's place. AT ANY DISTANCE, ruled by the coordinating session the same day:
+	// the player is sealed in the arena with it, and its 14 m notice is less than the round room's 22 m wall radius, so
+	// a notice limit would leave a player standing past 14 m untargeted. Ordinary creatures and ordinary dungeons'
+	// bosses never carry the flag and run the lines below exactly as before.
+	if (const ACataclysmEnemyCharacter* ArenaBoss = Cast<ACataclysmEnemyCharacter>(Driven);
+		ArenaBoss && ArenaBoss->bIsACataclysmArenaBoss)
+	{
+		APawn* NearestPlayer = nullptr;
+		double NearestCm = TNumericLimits<double>::Max();
+		for (FConstPlayerControllerIterator It = GetWorld()->GetPlayerControllerIterator(); It; ++It)
+		{
+			APawn* Candidate = It->IsValid() ? (*It)->GetPawn() : nullptr;
+			if (!Candidate || UCataclysmSkillEffects::IsDead(Candidate) || !UCataclysmTargeting::IsHostileTo(Candidate, Driven))
+			{
+				continue;
+			}
+			const double Cm = FVector::Dist(Candidate->GetActorLocation(), Driven->GetActorLocation());
+			if (Cm < NearestCm)
+			{
+				NearestCm = Cm;
+				NearestPlayer = Candidate;
+			}
+		}
+		return NearestPlayer;
+	}
+
 	// AN ORDER OUTRANKS WHATEVER IS NEAREST, AND IT IS ASKED FIRST FOR THAT
 	// REASON. The Staff's Quarry: "mark an enemy as your quarry for 12 seconds.
 	// Everything you command breaks off and attacks it." "Breaks off" is the

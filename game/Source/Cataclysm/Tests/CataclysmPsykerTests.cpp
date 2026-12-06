@@ -6,12 +6,12 @@
 
 #include "AbilitySystem/CataclysmGroundZone.h"
 #include "AbilitySystem/CataclysmProjectile.h"
+#include "AbilitySystem/CataclysmStacks.h"
 #include "AbilitySystem/CataclysmSkillEffects.h"
 #include "AbilitySystem/CataclysmTargeting.h"
 #include "AbilitySystem/CataclysmTeams.h"
 #include "AbilitySystem/CataclysmTelegraphMarker.h"
 #include "AbilitySystem/CataclysmCombatAttributeSet.h"
-#include "AbilitySystem/CataclysmDeviceWire.h"
 #include "AbilitySystem/CataclysmVitalAttributeSet.h"
 #include "AbilitySystem/CataclysmAbilitySystemComponent.h"
 #include "AbilitySystem/CataclysmStatPipeline.h"
@@ -22,6 +22,7 @@
 #include "AbilitySystem/CataclysmDamageTakenMultiplier.h"
 #include "Character/CataclysmPsychicConduitCharacter.h"
 #include "Character/CataclysmEnemyController.h"
+#include "Character/CataclysmEnemyModifiers.h"
 #include "Character/CataclysmPsykerBodyCharacter.h"
 #include "Character/CataclysmPlayerCharacter.h"
 #include "Character/CataclysmPsykerCharacter.h"
@@ -2188,15 +2189,27 @@ namespace CataclysmPsykerSteadyDamageTest
 		return Player;
 	}
 
-	/** How many of its pillar beams are drawn. */
-	static int32 BeamsDrawn(const ACataclysmPsykerCharacter* Boss)
+	/** Flies every shot of its last volley to where it stops, a frame at a time, as the world's ticks would. */
+	static void FlyLastVolley(const ACataclysmPsykerCharacter* Boss)
 	{
-		int32 Drawn = 0;
-		for (const TWeakObjectPtr<ACataclysmDeviceWire>& Beam : Boss->PillarBeams)
+		for (const TWeakObjectPtr<ACataclysmProjectile>& Weak : Boss->LastPillarShots)
 		{
-			Drawn += Beam.IsValid() ? 1 : 0;
+			ACataclysmProjectile* Shot = Weak.Get();
+			for (int32 Frame = 0; Frame < 600 && IsValid(Shot) && Shot->Step(1.0f / 60.0f); ++Frame)
+			{
+			}
 		}
-		return Drawn;
+	}
+
+	/** How many shots of its last volley have stopped. */
+	static int32 ShotsStopped(const ACataclysmPsykerCharacter* Boss)
+	{
+		int32 Stopped = 0;
+		for (const TWeakObjectPtr<ACataclysmProjectile>& Shot : Boss->LastPillarShots)
+		{
+			Stopped += Shot.IsValid() && Shot->bFinished ? 1 : 0;
+		}
+		return Stopped;
 	}
 }
 
@@ -2304,7 +2317,7 @@ bool FCataclysmPsykerPsychicPressure::RunTest(const FString&)
 	}
 	Boss->SetAttackDamage(1000.0f);
 	TestEqual(TEXT("its radius is 6 m"), Psyker_t::PsychicPressureRadiusCm, 600.0f);
-	TestEqual(TEXT("at the provisional 5% of a hit a second"), Psyker_t::PsychicPressurePercentPerSecond, 5.0f);
+	TestEqual(TEXT("at the provisional 10% of a hit a second"), Psyker_t::PsychicPressurePercentPerSecond, 10.0f);
 
 	TestFalse(TEXT("**its first frame starts the clock and strikes nothing**"), Boss->StepSteadyDamage(0.0f));
 	TestFalse(TEXT("nor half a second later"), Boss->StepSteadyDamage(0.5f));
@@ -2317,7 +2330,7 @@ bool FCataclysmPsykerPsychicPressure::RunTest(const FString&)
 	TestTrue(TEXT("**and again a second on**"), Boss->StepSteadyDamage(2.0f));
 	TestTrue(TEXT("striking the near one a second time"), HealthOf(Near) < NearAfterOne);
 	TestEqual(TEXT("and still not the far one"), HealthOf(Far), 100000.0f);
-	TestEqual(TEXT("CONTROL: with no player in the room, a pulse is the near one's blow alone"),
+	TestEqual(TEXT("CONTROL: a pulse is the near one's blow alone, the far one 8 m off untouched"),
 		Boss->PulseSteadyDamage(), 1);
 	return true;
 }
@@ -2325,17 +2338,19 @@ bool FCataclysmPsykerPsychicPressure::RunTest(const FString&)
 // --------------------------------------------------------------------------
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(
-	FCataclysmPsykerPillarBeams,
-	"Cataclysm.Psyker.EachPillarStandingBeamsTheNearestPlayerUntilItBreaks",
+	FCataclysmPsykerPillarShots,
+	"Cataclysm.Psyker.EachPillarStandingFiresADodgeableShotEveryTwoSeconds",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
-bool FCataclysmPsykerPillarBeams::RunTest(const FString&)
+bool FCataclysmPsykerPillarShots::RunTest(const FString&)
 {
 	using namespace CataclysmPsykerTest;
 	using namespace CataclysmPsykerSteadyDamageTest;
 
-	// "THE PILLARS FIGHT BACK": each Soul Anchor standing strikes the player anywhere in the room, as its own blow, and
-	// a broken one strikes no more. A beam is drawn from each to the player while it stands.
+	// THE OWNER, after a second loss on 2026-12-05: "Ok, the issue is the beams from the pillars are instant,
+	// undodgeable, an have no projectile you can even see." Ruled that day: each pillar standing fires a shot every
+	// 2 seconds, flat, toward where the player stood, at 10% of a hit; a shot that lands is a blow and one stepped
+	// aside from is nothing. A broken pillar fires no more.
 	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
 	if (!World)
 	{
@@ -2347,41 +2362,213 @@ bool FCataclysmPsykerPillarBeams::RunTest(const FString&)
 
 	ACataclysmEnemyCharacter* Attacker = SpawnOn(World, ECataclysmTeam::Players, FVector(-3000.0f, 0.0f, 0.0f), 1000.0f);
 	Psyker_t* Boss = SpawnOn<Psyker_t>(World, ECataclysmTeam::Monsters, FVector::ZeroVector, 100000.0f);
-	// 20 M AWAY, past Psychic Pressure's 6 m, so every blow it takes is a beam's.
+	// 20 M AWAY, past Psychic Pressure's 6 m, so every blow it takes is a shot's.
 	ACataclysmPlayerCharacter* Player = SpawnPsykerTestPlayer(World, FVector(2000.0f, 0.0f, 0.0f));
 	if (!Attacker || !Boss || !Player)
 	{
 		AddError(TEXT("could not spawn the attacker, the Psyker and the player"));
 		return false;
 	}
-	Boss->SetAttackDamage(100.0f); // EACH BEAM 2% OF IT, 2 a strike: six strikes take 12 of the player's 100.
-	TestEqual(TEXT("each beam at the provisional 2% of a hit a second"), Psyker_t::PillarBeamPercentPerSecond, 2.0f);
+	Boss->SetAttackDamage(100.0f); // EACH SHOT 10% OF IT, 10 sent: the one volley that lands takes 30 of the player's 100.
+	TestEqual(TEXT("**a volley every 2 seconds**"), Psyker_t::PillarShotIntervalSeconds, 2.0f);
+	TestEqual(TEXT("**each shot at the provisional 10% of a hit**"), Psyker_t::PillarShotDamagePercent, 10.0f);
+	TestTrue(TEXT("set-up: the player is whom a shot is aimed at"), Boss->PillarShotTarget() == Player);
 
-	TestTrue(TEXT("set-up: the player is whom a beam would strike"), Boss->PillarBeamTarget() == Player);
-	TestEqual(TEXT("CONTROL: with no pillar standing, a pulse strikes nothing at 20 m"), Boss->PulseSteadyDamage(), 0);
-	// NO TICK BEFORE THE ANCHORS ARE RAISED: they rise on the Psyker's own first Tick, once it has a maximum health, so
-	// this test raises them through RaiseSoulAnchors() before any Tick. The last step below checks no beam with none.
+	// THE CLOCK, BEFORE ANY PILLAR STANDS, so no volley it calls for fires anything.
+	TestFalse(TEXT("**its first frame starts the clock and fires nothing**"), Boss->StepPillarShots(0.0f));
+	TestFalse(TEXT("**nor a second later**"), Boss->StepPillarShots(1.0f));
+	TestTrue(TEXT("**two seconds after its first frame, a volley**"), Boss->StepPillarShots(2.0f));
+	TestFalse(TEXT("**not again a second on**"), Boss->StepPillarShots(3.0f));
+	TestTrue(TEXT("**and again two seconds on**"), Boss->StepPillarShots(4.0f));
+	TestEqual(TEXT("CONTROL: with no pillar standing, a volley is no shot"), Boss->FirePillarShots(), 0);
 
 	if (!TestEqual(TEXT("set-up: its three anchors rise"), Boss->RaiseSoulAnchors(), Psyker_t::SoulAnchorCount))
 	{
 		return false;
 	}
 	const float Before = HealthOf(Player);
-	TestEqual(TEXT("**three anchors standing strike three times**"), Boss->PulseSteadyDamage(), 3);
-	TestTrue(TEXT("**and the player, 20 m off, is struck**"), HealthOf(Player) < Before);
-	Boss->Tick(0.0f);
-	TestEqual(TEXT("**a beam is drawn from each of the three**"), BeamsDrawn(Boss), 3);
+	if (!TestEqual(TEXT("**three anchors standing fire three shots**"), Boss->FirePillarShots(), 3))
+	{
+		return false;
+	}
+	for (int32 Index = 0; Index < 3; ++Index)
+	{
+		const ACataclysmProjectile* Shot = Boss->LastPillarShots[Index].Get();
+		const ACataclysmEnemyCharacter* Pillar = Boss->SoulAnchors[Index].Get();
+		if (!TestTrue(TEXT("set-up: each shot and the anchor that fired it"), Shot && Pillar))
+		{
+			return false;
+		}
+		const FVector Out = Shot->StartedAt - Pillar->GetActorLocation();
+		const FVector ToPlayer = Player->GetActorLocation() - Pillar->GetActorLocation();
+		const float Clear = Pillar->GetCapsuleComponent()->GetScaledCapsuleRadius() + Shot->RadiusCm;
+		TestTrue(*FString::Printf(TEXT("**shot %d starts outside its pillar: %.0f cm out, past %.0f**"), Index,
+								  Out.Size2D(), Clear), Out.Size2D() > Clear);
+		TestTrue(*FString::Printf(TEXT("**shot %d starts on the player's side of it**"), Index),
+			FVector::DotProduct(Out.GetSafeNormal2D(), ToPlayer.GetSafeNormal2D()) > 0.99f);
+		TestEqual(TEXT("**at 10% of a hit**"), Shot->DamagePercentOfAHit(), 10.0f);
+		TestEqual(TEXT("**flat, at 10 m a second**"), Shot->SpeedCmPerSecond, 1000.0f);
+		TestEqual(TEXT("**with no flight time, so it is not lobbed**"), Shot->FlightSeconds, 0.0f);
+		TestTrue(TEXT("**drawn as a quick cast**"), Shot->bQuickCast);
+		TestTrue(TEXT("**applying none of the Psyker's on-hit modifiers**"), Shot->bAppliesNoOnHitModifiers);
+	}
+	TestEqual(TEXT("**nothing lands as it is fired: the flight is what is stepped out of**"), HealthOf(Player), Before);
+	FlyLastVolley(Boss);
+	TestEqual(TEXT("set-up: every shot of the volley stopped"), ShotsStopped(Boss), 3);
+	const float AfterLanding = HealthOf(Player);
+	TestTrue(TEXT("**a volley at a player who stands still lands**"), AfterLanding < Before);
+
+	// THE DODGE: a volley, then the player steps 4 m aside before it arrives. 4 m clears each of the three lines from
+	// the anchors to where the player stood by 3.3 m or more, and the blast at the end of each is 0.5 m.
+	if (!TestEqual(TEXT("set-up: a second volley"), Boss->FirePillarShots(), 3))
+	{
+		return false;
+	}
+	Player->SetActorLocation(FVector(2000.0f, 400.0f, Player->GetActorLocation().Z));
+	FlyLastVolley(Boss);
+	TestEqual(TEXT("set-up: every shot of it stopped"), ShotsStopped(Boss), 3);
+	TestEqual(TEXT("**stepped aside from, the volley takes nothing**"), HealthOf(Player), AfterLanding);
 
 	for (int32 Broken = 1; Broken <= 3; ++Broken)
 	{
 		Kill(Attacker, Boss->SoulAnchors[Broken - 1].Get());
-		TestEqual(*FString::Printf(TEXT("**with %d broken, %d strike**"), Broken, 3 - Broken), Boss->PulseSteadyDamage(),
+		TestEqual(*FString::Printf(TEXT("**with %d broken, %d fire**"), Broken, 3 - Broken), Boss->FirePillarShots(),
 			3 - Broken);
-		Boss->Tick(0.0f);
-		TestEqual(*FString::Printf(TEXT("**and %d beams are drawn**"), 3 - Broken), BeamsDrawn(Boss), 3 - Broken);
 	}
 	// A DEAD PLAYER IS NO TARGET, so the counts above would read 0 for that reason alone.
-	TestFalse(TEXT("set-up: the player lived through every beam"), UCataclysmSkillEffects::IsDead(Player));
+	TestFalse(TEXT("set-up: the player lived through every shot"), UCataclysmSkillEffects::IsDead(Player));
+	return true;
+}
+
+// --------------------------------------------------------------------------
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(
+	FCataclysmPsykerPressureRing,
+	"Cataclysm.Psyker.PsychicPressureIsMarkedByARingThatFollowsIt",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmPsykerPressureRing::RunTest(const FString&)
+{
+	using namespace CataclysmPsykerTest;
+
+	// RULED BY THE COORDINATING SESSION ON 2026-12-05: Psychic Pressure drew nothing, so nothing showed where 6 m was.
+	// A ring on the floor at its reach, in a colour of its own, that stays and follows the Psyker.
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!World)
+	{
+		AddError(TEXT("could not make a world"));
+		return false;
+	}
+	ON_SCOPE_EXIT { TearDown(World); };
+
+	Psyker_t* Boss = SpawnOn<Psyker_t>(World, ECataclysmTeam::Monsters, FVector::ZeroVector, 100000.0f);
+	if (!Boss)
+	{
+		AddError(TEXT("could not spawn the Psyker"));
+		return false;
+	}
+	TestFalse(TEXT("CONTROL: before it is spanned, no ring"), Boss->PressureRing.IsValid());
+	Boss->SpanPressureRing();
+	ACataclysmTelegraphMarker* Ring = Boss->PressureRing.Get();
+	if (!TestNotNull(TEXT("**a ring is drawn**"), Ring))
+	{
+		return false;
+	}
+	TestTrue(TEXT("**as an aura's ring**"), Ring->bIsAuraRing);
+	TestEqual(TEXT("**at Psychic Pressure's 6 m**"), Ring->RadiusCm, Psyker_t::PsychicPressureRadiusCm);
+	TestEqual(TEXT("**in its own violet**"), Ring->AuraColourHex, FString(Psyker_t::PsychicPressureRingColourHex));
+	TestEqual(TEXT("**that stays: no lifespan**"), Ring->GetLifeSpan(), 0.0f);
+	TestTrue(TEXT("**its ring is shown**"), Ring->GetRing() != nullptr && Ring->GetRing()->IsVisible());
+	TestTrue(TEXT("**and no fill**"), Ring->GetPatch() != nullptr && !Ring->GetPatch()->IsVisible());
+
+	Boss->SetActorLocation(FVector(500.0f, 300.0f, Boss->GetActorLocation().Z));
+	Boss->SpanPressureRing();
+	TestTrue(TEXT("**spanned again, it is the same ring**"), Boss->PressureRing.Get() == Ring);
+	TestEqual(TEXT("**which followed it along X**"), Ring->GetActorLocation().X, 500.0, 1.0);
+	TestEqual(TEXT("**and along Y**"), Ring->GetActorLocation().Y, 300.0, 1.0);
+
+	// REMOVED WITH IT, even before a frame of its own sees it dead: the ring has no lifespan of its own.
+	TestTrue(TEXT("set-up: the ring stands before the Psyker goes"), IsValid(Ring));
+	Boss->Destroy();
+	TestFalse(TEXT("**the Psyker removed, its ring goes with it**"), IsValid(Ring));
+	return true;
+}
+
+// --------------------------------------------------------------------------
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(
+	FCataclysmPsykerSteadyDamageBrandsNothing,
+	"Cataclysm.Psyker.ItsPillarShotsAndPressureBrandNothingAndMindLashStillDoes",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmPsykerSteadyDamageBrandsNothing::RunTest(const FString&)
+{
+	using namespace CataclysmPsykerTest;
+	using namespace CataclysmPsykerSteadyDamageTest;
+
+	// THE OWNER'S FIGHT OF 2026-12-05: a Psyker carrying Infernal Brand killed them with five explosions of 560 whose
+	// stacks were its 2.2-health pillar beams, two or three a second. Ruled that day: its steady damage applies none of
+	// its on-hit modifiers, as a tick applies none (#2874), and the shots that replaced the beams apply none either. Two
+	// pulses and two volleys of three are eight blows that each take health, three past the brand's five, and leave no
+	// stack and no explosion. THE CONTROL: one Mind Lash still brands.
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!World)
+	{
+		AddError(TEXT("could not make a world"));
+		return false;
+	}
+	ON_SCOPE_EXIT { TearDown(World); };
+	CataclysmTestWorld::SilenceCriticalStrikes();
+
+	Psyker_t* Boss = SpawnOn<Psyker_t>(World, ECataclysmTeam::Monsters, FVector::ZeroVector, 100000.0f);
+	// 2 M IN FRONT OF IT, along +X: inside Psychic Pressure's 6 m and inside Mind Lash's 3 m cone.
+	ACataclysmPlayerCharacter* Player = SpawnPsykerTestPlayer(World, FVector(200.0f, 0.0f, 0.0f));
+	UCataclysmAbilitySystemComponent* Branded =
+		Player ? Cast<UCataclysmAbilitySystemComponent>(Player->GetAbilitySystemComponent()) : nullptr;
+	if (!Boss || !Branded)
+	{
+		AddError(TEXT("could not spawn the Psyker and the player with its ability system"));
+		return false;
+	}
+	Boss->ModifierRows.Add(FName(UCataclysmEnemyModifiers::InfernalBrandRow));
+	// 10: A PULSE IS PSYCHIC PRESSURE'S 10% AND A SHOT 10%, 1 each, so the eight take 8 of the player's 100. Low enough
+	// that an explosion, five times it, would not kill the player either, so a broken gate reads as stacks.
+	Boss->SetAttackDamage(10.0f);
+	if (!TestEqual(TEXT("set-up: its three anchors rise"), Boss->RaiseSoulAnchors(), Psyker_t::SoulAnchorCount))
+	{
+		return false;
+	}
+
+	const float Before = HealthOf(Player);
+	const uint32 StampBefore = Branded->GetResolvedHitStamp();
+	TestEqual(TEXT("set-up: a pulse is Psychic Pressure's one blow"), Boss->PulseSteadyDamage(), 1);
+	TestEqual(TEXT("set-up: and a second pulse one more"), Boss->PulseSteadyDamage(), 1);
+	for (int32 Volley = 0; Volley < 2; ++Volley)
+	{
+		// THE PLAYER STANDS STILL, so every shot lands.
+		TestEqual(TEXT("set-up: a volley is a shot from each of the three anchors"), Boss->FirePillarShots(), 3);
+		FlyLastVolley(Boss);
+		TestEqual(TEXT("set-up: and each of the three stopped"), ShotsStopped(Boss), 3);
+	}
+	// EVERY BLOW THAT REACHES THE PLAYER MOVES THIS STAMP BY ONE, an explosion set off inside one of them included.
+	const int32 Resolved = static_cast<int32>(Branded->GetResolvedHitStamp() - StampBefore);
+	const int32 HeldAfterPulses = UCataclysmStacks::Held(Branded, ECataclysmStackKind::InfernalBrand);
+	const float AfterPulses = HealthOf(Player);
+
+	Boss->UseEnemyAbility(Psyker_t::MindLashAbility, Player, FVector(1000.0f, 0.0f, 0.0f));
+	const int32 HeldAfterLash = UCataclysmStacks::Held(Branded, ECataclysmStackKind::InfernalBrand);
+
+	AddInfo(FString::Printf(TEXT("STEADY DAMAGE AND THE BRAND: two pulses and two volleys resolved %d blow(s), held %d stack(s), health "
+								 "%.1f to %.1f; after one Mind Lash held %d, health %.1f"),
+							Resolved, HeldAfterPulses, Before, AfterPulses, HeldAfterLash, HealthOf(Player)));
+
+	// A BLOW THAT TOOK NO HEALTH BRANDS NOTHING ANYWAY, so the steady blows must have taken some for the check to mean
+	// anything.
+	TestTrue(TEXT("set-up: the blows took health, the only blows a brand counts"), AfterPulses < Before);
+	TestEqual(TEXT("**two pulses and six shots leave no brand stack**"), HeldAfterPulses, 0);
+	TestEqual(TEXT("**and set off no explosion: eight blows resolved and none more**"), Resolved, 8);
+	TestEqual(TEXT("CONTROL: one Mind Lash still brands"), HeldAfterLash, 1);
+	TestFalse(TEXT("set-up: the player lived through all of it"), UCataclysmSkillEffects::IsDead(Player));
 	return true;
 }
 

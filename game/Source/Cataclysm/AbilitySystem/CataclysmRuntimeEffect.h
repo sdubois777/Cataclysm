@@ -56,4 +56,12 @@ public:
 	 */
 	UPROPERTY(Transient)
 	FName SkillRowToCredit;
+
+	/**
+	 * What the hit log calls the blow this effect deals when it names no skill, or None. Ruled by the coordinating session on 2026-12-05.
+	 * Written by `UCataclysmSkillEffects::ApplyDirectDamage` from `FCataclysmHitDelivery::BlowName` and read by
+	 * `UCataclysmCombatEvents::NoteBlow`. A field of the effect, as `SkillRowToCredit` is, for the same reason.
+	 */
+	UPROPERTY(Transient)
+	FName BlowName;
 };

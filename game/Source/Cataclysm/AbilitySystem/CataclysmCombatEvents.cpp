@@ -8,6 +8,8 @@
 // For the one question this file asks about a minion: whether its summoner
 // holds the keystone that makes its blows the summoner's. See NoteBlow.
 #include "AbilitySystem/CataclysmMinion.h"
+// For the name a blow gives itself, which its own effect carries. 2026-12-05.
+#include "AbilitySystem/CataclysmRuntimeEffect.h"
 // For the name a blow that is the consequence of a death is stamped under.
 #include "AbilitySystem/CataclysmSkillEffects.h"
 #include "AbilitySystem/CataclysmSkillTemplate.h"
@@ -240,6 +242,11 @@ void UCataclysmCombatEvents::NoteBlow(const FGameplayEffectModCallbackData& Data
 	else
 	{
 		Notice.SkillTags = UCataclysmSkillEffects::SkillTagsOfABlowWithNoSkill(Data.EffectSpec);
+	}
+	// AND WHAT THE BLOW IS CALLED WHEN IT NAMES NO SKILL, off its own effect. Ruled by the coordinating session on 2026-12-05.
+	if (const UCataclysmRuntimeEffect* Runtime = Cast<UCataclysmRuntimeEffect>(Data.EffectSpec.Def.Get()))
+	{
+		Notice.BlowName = Runtime->BlowName;
 	}
 	Notice.Landed = Outcome.Landed();
 	Notice.DealtToHealth = Outcome.DealtToHealth;

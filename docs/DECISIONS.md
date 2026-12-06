@@ -2,6 +2,213 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-05 — The Psyker's steady damage applies none of its on-hit modifiers, its pillars fire dodgeable shots, a modifier's explosion is named in the hit log, and a Cataclysm arena boss attacks the player
+
+**Affects:** `game/Source/Cataclysm/AbilitySystem/CataclysmSkillEffects.h` and `.cpp`
+(`FCataclysmHitDelivery::bAppliesNoOnHitModifiers`, `FCataclysmHitDelivery::BlowName`,
+`AppliesNoOnHitModifiersDataName`, `ApplyTypedSpec`, `ApplyDirectDamage`),
+`game/Source/Cataclysm/AbilitySystem/CataclysmVitalAttributeSet.cpp` (where the striker's on-hit modifiers are called),
+`game/Source/Cataclysm/AbilitySystem/CataclysmRuntimeEffect.h`, `game/Source/Cataclysm/AbilitySystem/CataclysmCombatEvents.h`
+and `.cpp` (`NoteBlow`), `game/Source/Cataclysm/Character/CataclysmHitLog.h` and `.cpp` (`WhatText`),
+`game/Source/Cataclysm/Character/CataclysmEnemyModifiers.cpp` (three deliveries named),
+`game/Source/Cataclysm/Character/CataclysmPsykerCharacter.h` and `.cpp` (`PulseSteadyDamage`, `StepPillarShots`,
+`FirePillarShots`, `SpanPressureRing` and the percentages), `game/Source/Cataclysm/AbilitySystem/CataclysmProjectile.h`
+and `.cpp` (`ACataclysmProjectile::bAppliesNoOnHitModifiers`),
+`game/Source/Cataclysm/AbilitySystem/CataclysmTelegraphMarker.h` and `.cpp` (`ShowAuraRing`),
+`game/Source/Cataclysm/Interface/CataclysmCombatOverlay.h` and `.cpp` (`InfernalBrandTextFor`),
+`game/Source/Cataclysm/Interface/CataclysmPlayerEffects.cpp`,
+`game/Source/Cataclysm/Character/CataclysmEnemyCharacter.h` (`bIsACataclysmArenaBoss`),
+`game/Source/Cataclysm/Character/CataclysmEnemyController.cpp` (`ChooseTarget`),
+`game/Source/Cataclysm/Dungeon/CataclysmDungeonGameMode.cpp` (`NoteTheCataclysmBoss`),
+`docs/Cataclysm_GDD_v2.md`, `docs/Proposal_Psyker_Boss_Fight.md`, and the tests named under "What guards it".
+
+### What happened
+
+The owner fought the Psyker on the packaged build of development `f601004b4` on 2026-12-05, died about 30 seconds in,
+and wrote "I got wrecked. Not entirely sure why". From that play's `Cataclysm.log`:
+
+- **Five Infernal Brand explosions killed them.** Infernal Brand was one of the five modifiers the boss drew. Each
+  explosion sent 1911, five times the boss's attack damage of about 382 at that moment, and 560 reached health. They
+  came 2.00, 3.01, 2.01, 2.00 and 3.02 seconds apart, and a sixth took the last 154. The explosions took 2954 of the
+  roughly 3030 the character lost.
+- **The brand's stacks were the steady damage.** The pillar beams and Psychic Pressure were hits, each taking about 2.2
+  health, two or three a second, and every hit that takes health adds a stack. Five stacks came round every 2 to 3
+  seconds. Psychic Bolt and Hurled Ruin, aimed at the player, both missed.
+- **The hit log called each explosion "attack".** A blow with no skill was named by its delivery's kind, and the
+  explosion's delivery names none.
+
+The first fight that day drew the same five modifiers; its boss landed one blow on the player, a damage over time tick
+that reached no health, so the brand was never stacked.
+
+### What was decided
+
+Ruled by the coordinating session on 2026-12-05.
+
+**1. Psychic Pressure and the pillar beams apply none of the Psyker's on-hit modifiers.** Infernal Brand, Withering
+Blows, Touch of Nothing, Mortal Reminder and Haunt: the five the attribute set calls for the creature that struck. The
+reason is [#2874](https://github.com/sdubois777/Cataclysm/issues/2874)'s: there a damage over time tick stacked the brand
+to an explosion that killed, and it was ruled that a tick is not a hit, because the brand's row says "on hit". Steady
+damage that lands every second wherever the player stands is not a blow the player can answer either.
+
+It is a field of its own on `FCataclysmHitDelivery`, `bAppliesNoOnHitModifiers`, set in `PulseSteadyDamage`, stamped on
+the blow, and checked inside the `!Hit.bIsDamageOverTime` block. **Not `bIsDamageOverTime`**: that one also changes the
+energy shield's rules, its refill wait, the damage over time multipliers and what the hit log calls the blow. The blow is
+still a hit, met by the player's defences, announced, and a combat event. The struck character's own answers (Beguiling,
+Funeral Pyre, Soul Tether) are not its striker's modifiers and are unchanged.
+
+**2. Psychic Pressure 5% to 10% of a hit a second, and each pillar beam 2% to 5%. A provisional judgement, resting on one
+character.** The arithmetic, for that character (2734 health; its defences let 560 of 1911 through, 29.3%; the boss's
+attack damage about 382):
+
+| | Sent | Landed at 29.3% |
+|---|---|---|
+| A beam at 2%, as it was | 7.6 | 2.2, as the log shows |
+| Psychic Pressure at 10% | 38.2 | 11.2 |
+| A beam at 5% | 19.1 | 5.6 |
+| Three beams and Psychic Pressure, a second | 95.5 | **about 28** |
+
+About 28 health a second is about 1% of that character's 2734 health a second, with every pillar standing and the
+player inside 6 m. Breaking pillars and stepping out of 6 m lower it. At the old 5% and 2% the same steady damage
+lands about 12 a second on that character, about 0.45% of its health, which with the brand no longer stacked by it is
+why both figures rose. **This rests on one character's 71% reduction**; a character with no reduction takes up to
+about 3.4 times as much, and the figures are to be re-tuned against further play.
+
+**3. The hit log names a modifier's own blow by its source.** "Infernal Brand explosion", "Artillery Barrage shell" and
+"Funeral Pyre explosion" instead of "attack". The name is `FCataclysmHitDelivery::BlowName`; `ApplyDirectDamage` copies
+it onto the blow's effect, `NoteBlow` onto the announcement, and `WhatText` says it after a skill's name and before the
+kinds of blow. A skill's name still comes first. Nothing outside the game parses the line's wording: no script in
+`tools/` reads "HIT:", and the Unreal tests that read "attack" build announcements with no name.
+
+### Then the beams became shots
+
+The owner lost a second fight on the same build and said, verbatim: "Ok, the issue is the beams from the pillars are instant, undodgeable, an have no projectile you can even see. If you address some of those issues it would help a lot. This probably applies to some of the other boss attacks but idk yet."
+
+That fight's log (83 seconds) agreed with them and with the first:
+
+- **13 Infernal Brand explosions took 6959 health, 97.7% of what the character lost.** Everything else the boss landed
+  on the player was 126 blows logged as "spell", 161.5 to health: by size, 117 beams and 9 Psychic Pressure pulses.
+- **17 of the boss's 18 targeted casts were begun on the player's minions.** The one begun on the player, Psychic
+  Echo, missed.
+- **The beams were damage with no moment of landing.** In the code they were a 3 cm bar from each pillar's centre to
+  the player's, and a strike once a second that nothing marked and no movement avoided. Psychic Pressure drew nothing.
+  Every other attack of the boss is warned for 0.5 to 2.0 seconds and can be walked out of.
+
+The research, read from Maxroll's boss guides (the wikis refused automated reading): adds the player must kill while
+they harass fire slow, visible projectiles that can be dodged. Path of Exile's Uber Elder has Madness Propagators that
+"fire slow projectiles" (https://maxroll.gg/poe/bosses/the-uber-elder-boss-guide); Last Epoch's Majasa has Essences
+that "shoot projectiles at you" (https://maxroll.gg/last-epoch/resources/majasa-chapter-9-boss-guide); Diablo IV's
+Echo of Lilith has Blood Orbs, "Dodge these at all costs" (https://maxroll.gg/d4/bosses/echo-of-lilith). Beams that
+deal damage in those games either sweep a fixed path or lock to where the player stood and fire after a warning;
+the research found none that strikes unseen where the player cannot step out. **It settles the shape**, shots on
+an interval from the pillars; **it does not settle the 2 seconds or the damage**, which are judgements. It did not
+cover a ring for an aura, so that is a judgement too.
+
+**4. Each pillar standing fires a shot every 2 seconds instead of beaming.** Through `ACataclysmProjectile::Fire`,
+as Psychic Bolt is fired: flat, toward where the nearest player stood when it fired, with the shared projectile
+effect drawn as a quick cast, 0.5 m in radius at 10 m a second, starting just outside the pillar's body so it does not
+begin inside it. The beam's bar is gone. The shots apply none of the Psyker's on-hit modifiers, for the reason in 1:
+three pillars at one shot each every 2 seconds is a hit and a half a second, which would still build an explosion
+every 3.3 seconds on a player who stands still. A projectile builds its own delivery, so it carries the rule as a
+field of its own, `ACataclysmProjectile::bAppliesNoOnHitModifiers`, copied into the delivery of a hit and of the
+blast it sets off.
+
+**5. Each shot is 10% of a hit, and Psychic Pressure stays at 10% a second. Provisional.** 10% is 2 seconds of a 5%
+beam, so a player who never moves takes what the beams gave, and one who steps aside takes less, which is the point.
+For the character above, a shot sends 38.2 and lands about 11.2.
+
+**6. Psychic Pressure's reach is drawn: a ring on the floor at 6 m that follows the Psyker.** The telegraph marker's
+ring, `ACataclysmTelegraphMarker::ShowAuraRing`, in violet (9B30FF), with no fill and no end, moved to its feet each
+frame and dismissed when it dies or splits. The pulse is a sphere, so while the Psyker hovers 3 m up it reaches less
+far along the floor than the ring shows: the ring errs on the side of warning too much.
+
+**7. The combat overlay counts Infernal Brand: "Infernal Brand n/5", beside Withering's count**, read from
+`UCataclysmStacks::Held` as Withering's is, and the effects list shows the same text in place of the tag's bare name.
+So the list puts it first, with the debuffs it lists by their own text, ahead of those it lists by name in order of
+name; `Cataclysm.PlayerEffects.PastEightTheRestAreCountedAsMore` expects that order.
+In both fights the brand did 97% or more of the damage and the player could not see the count. The owner wrote of
+the first "Not entirely sure why".
+
+**Found and not changed here**, raised with the owner by the coordinating session: Hurled Ruin flies with no rock on
+it (it is fired with no body mesh, although a comment says the block is seen lifting).
+
+### And a Cataclysm arena boss attacks the player
+
+17 of the 18 casts in the second fight were begun on the player's Bolt Turrets. The reason was in
+`ACataclysmEnemyController::ChooseTarget`: every creature takes the nearest thing hostile to it that it can attack
+(issue #2553), a turret is a minion whose threat is not 0, and the two things that could have kept a boss on the
+player both refuse a boss: `UCataclysmTaunt::ApplyTaunt` (the Boss and Cataclysm Boss rungs are immune) and Behind
+the Veil's draw. The project owner was asked and answered, verbatim:
+
+> "it should target you unless a minion/gadget/trap has a taunt effect or something that pulls aggro"
+
+and, asked which creatures that covers:
+
+> "Just the cataclysm bosses"
+
+**8. A Cataclysm boss dungeon's arena boss takes the player, below a taunt and above every other choice.** A flag,
+`ACataclysmEnemyCharacter::bIsACataclysmArenaBoss`, false by default, is set in
+`ACataclysmDungeonGameMode::NoteTheCataclysmBoss`, the call both the population's placing and a load's putting the
+boss back make, so a loaded boss is marked again and the flag is not saved. The Psyker copies it to its Mirror Split
+bodies. `ChooseTarget` asks it straight after the taunt and before the quarry order, the guard of a master, a
+gadget's own choice, the nearest search and Behind the Veil's draw, each of which can hand a creature a minion. While
+it is set the boss takes the nearest living player hostile to it, at any distance, or nothing: never a minion,
+gadget or trap in the player's place.
+
+- **At any distance, ruled by the coordinating session the same day.** The boss's notice distance is 14 m
+  (`GatekeeperNoticeRadiusCm`) and the round boss room's wall is 22 m from its centre (`RoundRoomWallRadiusCm`), so
+  with a notice limit a player standing more than 14 m away would never be chosen, and with no other choice allowed
+  the boss would have no target, which defeats the owner's rule. The floor is that one room, so the player is in it
+  with the boss.
+
+- **A boss stays immune to taunts, so in play a Cataclysm arena boss always takes the player.** Asked whether that
+  immunity should stay, the owner answered, verbatim:
+
+  > "yeah leave them immune to taunts"
+
+  The taunt is still asked first in `ChooseTarget`, following the owner's first line, but `UCataclysmTaunt::ApplyTaunt`
+  refuses every boss, so no taunt is ever held by one and the check never applies to it.
+- **The Reaper's own rule, that it hunts only the player, is asked before the taunt and is unchanged.** Ordinary
+  creatures and ordinary dungeons' bosses never carry the flag and run exactly as before.
+- **Its attacks against minions near the player are unchanged.** Its areas still strike every hostile body inside
+  them; only the choice of whom it attacks moved.
+
+### What is not confirmed
+
+Two things in the first fight's log were read as likely and were not confirmed:
+
+- **What absorbed every beam before about 21:25:30.** The lines say nothing reached health; the energy shield is the
+  likely absorber, and the log does not say.
+- **What cut the boss's attack damage by 20%, from 478 to 382, before the explosions.** It read 406 on a blow against a
+  minion at 21:25:27. Nothing in the log names the cause.
+
+### What guards it
+
+- `Cataclysm.Psyker.ItsPillarShotsAndPressureBrandNothingAndMindLashStillDoes`: two pulses and two volleys of three
+  shots, eight blows that each take health, leave no brand stack and set off no explosion; the control, one Mind Lash,
+  still brands.
+- `Cataclysm.HitLog.AnInfernalBrandExplosionIsNamedAndNotCalledAnAttack`: the words, and a real explosion through the
+  damage pipeline says "Infernal Brand explosion"; the control, the five blows that set it off, are each "attack".
+- `Cataclysm.Psyker.EachPillarStandingFiresADodgeableShotEveryTwoSeconds`: the interval, a volley of one shot a pillar
+  each starting outside its pillar, a shot that lands and one stepped aside from; it replaces
+  `Cataclysm.Psyker.EachPillarStandingBeamsTheNearestPlayerUntilItBreaks`.
+- `Cataclysm.Psyker.PsychicPressureStrikesWithinSixMetresOnceASecond` pins Psychic Pressure's percentage, and
+  `Cataclysm.Psyker.PsychicPressureIsMarkedByARingThatFollowsIt` its ring.
+- `Cataclysm.PlayerEffects.InfernalBrandIsListedWithItsCount`: the overlay's words and the effects list's one entry.
+- `Cataclysm.BossFloor.ACataclysmArenaBossChoosesThePlayerOverANearerTurretAndATauntStillWins`: with a Bolt Turret
+  1.5 m from it and the player 9 m away, an unmarked Gatekeeper takes the turret (the control) and a marked one the
+  player; with the player 20 m off, past its 14 m notice and inside the room's 22 m wall, it still takes the player;
+  with the player dead it takes nothing, not the turret; a taunt that lands still wins.
+- `Cataclysm.BossFloor.AnOrdinaryBossStillChoosesTheNearerTurretAndAMarkedOneIsNotTaunted`: at the Cataclysm Boss rung
+  an unmarked boss still takes the turret, and a marked one refuses the turret's taunt and takes the player.
+- `Cataclysm.BossFloor.TheCataclysmBossIsMarkedAsAnArenaBossWhenPlacedAndWhenALoadPutsItBack`: the placed boss is
+  marked and the floor's other creatures are not, and a boss a load puts back is marked again.
+- `tools/tests/test_cataclysm_arena_boss_chooses_the_player.py` checks the flag's default, where it is set, the split
+  bodies' copy, and its place in `ChooseTarget` between the taunt and every other choice.
+- `tools/tests/test_psyker_steady_damage_applies_no_on_hit_modifiers.py` checks each link is present in the source, and
+  `tools/tests/test_psyker_matches_the_design.py` pins the percentages to both design documents.
+
+---
+
 ## 2026-12-05 — An enchantment can change a skill's shape parameters, the rows combine, and ground and no-blow effects roll the skill's ailment chances
 
 **Affects:** `game/Source/Cataclysm/AbilitySystem/CataclysmShapeParamRows.h` and `.cpp` (`ParamsFor`, `Stats`,

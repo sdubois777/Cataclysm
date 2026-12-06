@@ -14,6 +14,7 @@
 #include "AbilitySystemComponent.h"
 #include "Character/CataclysmEnemyCharacter.h"
 #include "Character/CataclysmEnemyController.h"
+#include "Character/CataclysmEnemyModifiers.h"
 #include "Character/CataclysmHitLog.h"
 #include "Character/CataclysmPlayerCharacter.h"
 #include "Character/CataclysmPsykerCharacter.h"
@@ -943,6 +944,61 @@ CATACLYSM_HIT_LOG_TEST(FCataclysmHitLogMinionStruckTest,
 	}
 	TestEqual(TEXT("**CONTROL: a blow on somebody else's minion, and one on the player, say no minion line**"),
 		AfterAll.Num(), OnOurs.Num());
+	return true;
+}
+
+/**
+ * A blow an enemy modifier deals is named in its line: "Infernal Brand explosion", not "attack". Ruled by the coordinating
+ * session on 2026-12-05: the owner died to five Infernal Brand explosions this log called "attack", and wrote "Not
+ * entirely sure why". The words first, then the real explosion through the damage pipeline; THE CONTROL is the five
+ * plain blows that set it off, each still called an attack.
+ */
+CATACLYSM_HIT_LOG_TEST(FCataclysmHitLogModifierBlowIsNamedTest,
+	"Cataclysm.HitLog.AnInfernalBrandExplosionIsNamedAndNotCalledAnAttack")
+{
+	using namespace CataclysmHitLogTest;
+
+	FCataclysmHitNotice Notice;
+	Notice.BlowName = FName(TEXT("Infernal Brand explosion"));
+	TestEqual(TEXT("**a blow that names itself is said by its name**"), FCataclysmHitLog::WhatText(Notice),
+			  FString(TEXT("Infernal Brand explosion")));
+	Notice.SkillName = FName(TEXT("Molten Cleave"));
+	TestEqual(TEXT("a skill's name still comes first"), FCataclysmHitLog::WhatText(Notice), FString(TEXT("Molten Cleave")));
+
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a world"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+
+	ACataclysmPlayerCharacter* Player = SpawnHitLogPlayer(World);
+	ACataclysmEnemyCharacter* Creature = SpawnHitLogCreature(World, /*RarityStep=*/2);
+	if (!TestNotNull(TEXT("a player"), Player) || !TestNotNull(TEXT("a creature"), Creature))
+	{
+		return false;
+	}
+	Creature->ModifierRows.Add(FName(UCataclysmEnemyModifiers::InfernalBrandRow));
+	Creature->SetAttackDamage(10.0f); // ITS EXPLOSION IS FIVE TIMES THIS: 50 of the player's 100.
+
+	FHitLogCapture Capture;
+	for (int32 Hit = 0; Hit < 5; ++Hit)
+	{
+		UCataclysmSkillEffects::ApplyDirectDamage(Creature, Player, 1.0f);
+	}
+	const TArray<TPair<FString, ELogVerbosity::Type>> Named =
+		Capture.Holding({TEXT("HIT: took "), TEXT(", Infernal Brand explosion: ")});
+	const int32 Attacks = Capture.Holding({TEXT("HIT: took "), TEXT(", attack: ")}).Num();
+
+	AddInfo(FString::Printf(TEXT("HIT LOG MODIFIER BLOW: %d line(s) called attack, %d named; line [%s]"), Attacks,
+							Named.Num(), Named.Num() > 0 ? *Named[0].Key : TEXT("none")));
+
+	TestEqual(TEXT("CONTROL: the five plain blows are each called an attack"), Attacks, 5);
+	if (TestEqual(TEXT("**the fifth's explosion has one line, naming it by its source**"), Named.Num(), 1))
+	{
+		TestTrue(TEXT("and naming the creature it came from"),
+				 Named[0].Key.Contains(FString::Printf(TEXT("from %s ("), *Creature->GetName())));
+	}
 	return true;
 }
 

@@ -10,6 +10,7 @@ class ACataclysmDeviceWire;
 class ACataclysmEnemyCharacter;
 class ACataclysmGroundZone;
 class ACataclysmProjectile;
+class ACataclysmTelegraphMarker;
 class ACataclysmPsykerBodyCharacter;
 class UAnimSequence;
 
@@ -64,6 +65,10 @@ public:
 	ACataclysmPsykerCharacter();
 
 	virtual void Tick(float DeltaSeconds) override;
+
+	/** Takes Psychic Pressure's ring away with it: the ring is an actor of its own with no lifespan, and a Psyker
+	 *  removed before a frame of its own saw it dead would otherwise leave it on the floor. */
+	virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
 
 	virtual TArray<FCataclysmEnemyAbility> EnemyAbilities() const override;
 	virtual void UseEnemyAbility(int32 Index, AActor* Target, const FVector& AimedAt) override;
@@ -210,7 +215,7 @@ public:
 
 	// ----------------------------------------------------------------------
 	// Its steady damage, which is meant to land. The owner, 2026-12-05, verbatim: "Also, make sure that boss actually does damage. Not everything needs to be some slow wind up ability the player can dodge, it's ok if they get hit by stuff. This is a gear check as well as a boss fight".
-	// Three sources, and none of them a telegraph: a quick cast, an aura held on while it lives, and beams from its
+	// Three sources, and none of them a telegraph: a quick cast, an aura held on while it lives, and shots from its
 	// pillars. Every percentage is of its own hit, and PROVISIONAL: set from the design's "two hits kill" figure
 	// for a Cataclysm boss, until a play of the fight measures one of its hits against the owner's character.
 	// ----------------------------------------------------------------------
@@ -236,12 +241,32 @@ public:
 	 *  besides. Judgement: where a player who fights it at arm's length stands. */
 	static constexpr float PsychicPressureRadiusCm = 600.0f;
 
-	/** Judgement, provisional: 5% of a hit each second, what standing at it costs. */
-	static constexpr float PsychicPressurePercentPerSecond = 5.0f;
+	/** Judgement, provisional: 10% of a hit each second, what standing at it costs. 5% until the owner's second
+	 *  fight of 2026-12-05, where a 2% beam landed about 2.2 health on a 2734-health character whose defences let 29%
+	 *  through; see `docs/DECISIONS.md`. */
+	static constexpr float PsychicPressurePercentPerSecond = 10.0f;
 
-	/** The pillars' beams: each Soul Anchor and Psychic Conduit still standing strikes the player anywhere in the room
-	 *  for 2% of a hit each second, so leaving them standing costs health as well as time. Judgement, provisional. */
-	static constexpr float PillarBeamPercentPerSecond = 2.0f;
+	/**
+	 * The pillars' shots: each Soul Anchor and Psychic Conduit still standing fires a shot every 2 seconds at where the
+	 * player stands, which the player sees in flight and can step out of, so leaving the pillars standing costs health
+	 * as well as time. Ruled by the coordinating session on 2026-12-05, replacing a beam that struck once a second, could not be
+	 * seen to land and could not be moved out of. The owner, that day: "the beams from the pillars are instant,
+	 * undodgeable, an have no projectile you can even see". Shipped games give the same shape to things that must be
+	 * broken while they harass: see `docs/DECISIONS.md`.
+	 *
+	 * Judgement, provisional: 10% of a hit a shot, which is the beam's 5% a second times the 2 seconds, so a player
+	 * who never moves takes what the beam dealt and one who steps aside takes less.
+	 */
+	static constexpr float PillarShotIntervalSeconds = 2.0f;
+	static constexpr float PillarShotDamagePercent = 10.0f;
+
+	/** Judgement: half a metre across its radius, as Psychic Bolt is, and slower than it at 10 m a second, as the
+	 *  slow shots of a shipped game's harassing adds are. */
+	static constexpr float PillarShotRadiusCm = 50.0f;
+	static constexpr float PillarShotSpeedCmPerSecond = 1000.0f;
+
+	/** How far past the pillar's own body and the shot's own radius a shot starts, so it starts clear of the pillar. */
+	static constexpr float PillarShotClearanceCm = 10.0f;
 
 	/** How often its steady damage lands. */
 	static constexpr float SteadyDamageIntervalSeconds = 1.0f;
@@ -255,25 +280,56 @@ public:
 	 */
 	bool StepSteadyDamage(float NowSeconds);
 
-	/** One pulse now: Psychic Pressure on everything hostile within its radius, then a beam's blow from each pillar
-	 *  still standing on `PillarBeamTarget`. PUBLIC FOR TESTS. @return how many blows it struck */
+	/** One pulse now: Psychic Pressure on everything hostile within its radius. The pillars fire on their own clock
+	 *  (`StepPillarShots`). PUBLIC FOR TESTS. @return how many blows it struck */
 	int32 PulseSteadyDamage();
+
+	/**
+	 * Its pillars' shots at `NowSeconds`, when a volley is due: the first call only starts the clock, so the first
+	 * volley is `PillarShotIntervalSeconds` after it, and one each interval after that. Nothing while it takes no
+	 * hostile action. Called from `Tick` with the world's time. PUBLIC SO A TEST CAN STEP IT THROUGH TIME.
+	 *
+	 * @return whether a volley was due and fired
+	 */
+	bool StepPillarShots(float NowSeconds);
+
+	/**
+	 * One volley now: a shot from each pillar still standing, from the pillar's edge toward where `PillarShotTarget`
+	 * stands, flat. Each shot applies none of its on-hit modifiers, as the beam it replaces did not. Kept in
+	 * `LastPillarShots`. PUBLIC FOR TESTS. @return how many shots it fired
+	 */
+	int32 FirePillarShots();
 
 	/** Its Soul Anchors and Psychic Conduits still standing, anchors first. */
 	TArray<ACataclysmEnemyCharacter*> PillarsStanding() const;
 
-	/** Whom its pillars' beams strike: the nearest living player character, or null when there is none. */
-	AActor* PillarBeamTarget() const;
+	/** Whom its pillars' shots are fired at: the nearest living player character, or null when there is none. */
+	AActor* PillarShotTarget() const;
 
 	/** When its next pulse is due, in world seconds; below nought until the first call starts the clock. */
 	float NextSteadyDamageAtSeconds = -1.0f;
 
-	/** The beams drawn from its standing pillars to the player they strike, one a pillar. Read by tests. */
-	UPROPERTY(VisibleAnywhere, Category = "Cataclysm|Enemy")
-	TArray<TWeakObjectPtr<ACataclysmDeviceWire>> PillarBeams;
+	/** When its pillars' next volley is due, in world seconds; below nought until the first call starts the clock. */
+	float NextPillarShotAtSeconds = -1.0f;
 
-	/** The beams' colour, sRGB hex: violet, apart from the tethers' steel and the telegraph's red. */
-	static const TCHAR* PillarBeamColourHex;
+	/** The shots of its last volley, one a pillar that fired. Read by tests. */
+	UPROPERTY(VisibleAnywhere, Category = "Cataclysm|Enemy")
+	TArray<TWeakObjectPtr<ACataclysmProjectile>> LastPillarShots;
+
+	/**
+	 * Psychic Pressure's edge: a ring on the floor at its 6 m, drawn for as long as it lives and moved with it each
+	 * frame (`SpanPressureRing`). Ruled by the coordinating session on 2026-12-05: the aura drew nothing, so the player could not see
+	 * where it stopped. Read by tests.
+	 */
+	UPROPERTY(VisibleAnywhere, Category = "Cataclysm|Enemy")
+	TWeakObjectPtr<ACataclysmTelegraphMarker> PressureRing;
+
+	/** The ring's middle colour, sRGB hex: violet, apart from the telegraph's red, which means an attack about to
+	 *  land. The colour the pillars' beams were drawn in. */
+	static const TCHAR* PsychicPressureRingColourHex;
+
+	/** Draws Psychic Pressure's ring under it, or moves the one drawn to under it. PUBLIC FOR TESTS. */
+	void SpanPressureRing();
 
 	/** The last bolt it fired. Read by tests. */
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Cataclysm|Enemy")
@@ -281,7 +337,7 @@ public:
 
 	static const TCHAR* PsychicBoltTags;
 	static const TCHAR* PsychicPressureTags;
-	static const TCHAR* PillarBeamTags;
+	static const TCHAR* PillarShotTags;
 
 	// ----------------------------------------------------------------------
 	// Soul Anchors: "three anchors stand at the room's edge, each tied to the Psyker by a visible tether. While any
@@ -793,11 +849,9 @@ private:
 	/** Hides it, with no body and no movement, or shows it again where it is. */
 	void HideWhileSplit(bool bHide);
 
-	/** Draws a beam from each pillar still standing to `PillarBeamTarget`, and none when there is no one to strike. */
-	void SpanPillarBeams();
-
-	/** Takes every pillar beam down. */
-	void ClearPillarBeams();
+	/** Takes Psychic Pressure's ring away: while it is dead, and while it is split into bodies, which strike with
+	 *  no pressure. */
+	void ClearPressureRing();
 
 	/** Sends the bodies still standing back to the middle. */
 	void BeginTheJoin(float NowSeconds);
