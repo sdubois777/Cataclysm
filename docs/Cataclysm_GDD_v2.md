@@ -1677,7 +1677,7 @@ So the question a player is answering when they compare two items is which indep
 
   
 
-**Gear upgrade level multiplies every affix on that piece.** A +10 piece gives 2.5 times what the same piece gives at +0. Affix values stated anywhere in this document are the +10 figures.
+**Gear upgrade level multiplies every affix on that piece.** A +10 piece gives 2.5 times what the same piece gives at +0. **An affix's seven tier ranges are its +0 figures**, each end multiplied by 2.5 at +10 and rounded half up, so a tier 7 range of 23 to 25 reads 58 to 63 on a +10 piece; an implicit is the other way round, stated at its +10 figure (issue #2883, 2026-11-25). Until 2026-12-06 this sentence said every affix value in this document was the +10 figure, which was the rule #2883 replaced; an affix figure quoted here from before that date was written under the old rule.
 
 **There are two ladders and a player pulls both.** An affix tier is one, gear upgrade level is the other, and having both is what makes finished equipment powerful. A tier 7 affix is 3 times a tier 1 one, and a +10 piece is 2.5 times a +0 one, so the two together span about 10x from the worst early roll to the best late one.
 
@@ -2591,6 +2591,29 @@ The full weapon-and-damage-type matrix is 398 rows. Building each skill by hand 
   
 
 **Everything else is blocked unless a modifier says "minion".** A minion does not take the summoner's weapon damage, flat added damage, attack speed, critical strike chance or multiplier, penetration, armour, evasion, block, resistances, energy shield, leech, movement speed, cooldown reduction, area of effect, magic find, chance to apply an ailment, damage over time, or increased damage against a type of enemy. If a modifier does not name minions, it does not reach one.
+
+  
+
+**A minion's chance to apply an ailment is a stat that names minions, one per ailment.** `minion_bleed_chance`, `minion_poison_chance`, `minion_disease_chance`, `minion_void_splinter_chance`, `minion_necrosis_chance`, `minion_burn_chance`, `minion_madness_chance`, `minion_cripple_chance`, `minion_weaken_chance`, `minion_shred_chance` and `minion_stun_chance`, each the player's own chance stat with "minion_" in front (issue #3184). They are the summoner's stats, read with the minion's own tags, so one can be scoped to creatures, to machines or to one family. The summoner's own chances still do not reach a minion, as the paragraph above says.
+
+  
+
+**The chance is rolled where the minion's blow lands, and the minion applies the ailment.** The rules a player's blow follows hold: the blow must land more than nought on a living target, a bleed needs health reached, and a chance at or above 100 is not rolled, the part above 100 becoming magnitude. A damage over time laid this way is priced as the summoned Imp's burn is: the ailment's own flat figure times the magnitude, times the summoning skill's level factor on a creature, and not scaled by the summoner's or the minion's damage over time stats. Each tick credits the skill that summoned the minion. This covers summoned creatures, deployed machines and **creatures taken by Subjugate**: a thrall's landed blow rolls its commander's minion chances, priced with the thrall's own level factor and credited to Subjugate, as the thrall's own burn is (2026-12-06; until then a thrall's blow rolled none).
+
+  
+
+**What grants them.** Three item suffixes and two Necromancer passive nodes, all from 2026-12-06. The project owner: "Yes to the minion affixes", and of the two nodes, which until then laid Necrosis through the summoner: "oh, yeah those should be moved to minion chance".
+
+| Source | Stat | Value | Where |
+| :-- | :-- | :-- | :-- |
+| Flat minion chance to bleed ("of the Hound") | `minion_bleed_chance` | 5 to 25, in seven tiers of three whole points: T1 5–7 up to T7 23–25 | Suffix on Gloves, Necklace, Relic, Ring and Weapon |
+| Flat minion chance to burn ("of the Imp") | `minion_burn_chance` | The same | The same |
+| Flat minion chance to necrose ("of the Ghoul") | `minion_necrosis_chance` | The same | The same |
+| Cold Hands (Necromancer) | `minion_necrosis_chance` | 4 a point, 40 at its 10 points | Passive node |
+| Grave Cold (Necromancer keystone) | `minion_necrosis_chance` | 100: every hit a minion lands inflicts Necrosis. Its 15% more minion damage against enemies with Necrosis is unchanged | Passive node |
+
+The suffixes roll on the five slots the minion attack speed suffix rolls on. **Their bands are +0 figures**, as every affix's tier ranges are, so a +10 piece gives 2.5 times them: the top tier reads about 58 to 63 at +10. That is about 1.7 times the player's own chance to bleed suffix (tier 7 is 14 to 15 at +0) at every upgrade level, and within Last Epoch's range for its minion chance to bleed affix (+52 to 62% at its tier 5 on a helmet). The band is a placeholder, to be tuned in play. Holding Cold Hands at 10 points and Grave Cold gives 140, so every hit lays Necrosis at 1.4 times its figure.
+
 
   
 
@@ -3605,11 +3628,21 @@ Every piece has four affix slots, and they are **two prefixes and two suffixes**
 
   
 
-**That dilution is accepted rather than solved, and its size is stated here.** Adding the four minion affixes made the worst-affected pool, the Weapon prefixes, go from 3 entries to 4 — a third more crowded. A Ring's prefixes went from 14 to 17. Every other pool moved by less. Last Epoch solves this class of problem by weighting, so plain increased minion damage is common while affixes scaling two things at once are rare, and this design cannot express that today.
+**That dilution is accepted rather than solved, and its size is stated here.** When the first four minion affixes were added (issue #337), the worst-affected pool, the Weapon prefixes, went from 3 entries to 4, a third more crowded, and a Ring's prefixes went from 14 to 17. The table has grown since: it held 86 affixes before the three minion ailment chance suffixes of 2026-12-06 and holds 89 after them. Those three roll on Gloves, Necklace, Relic, Ring and Weapon, so they move only those five slots' suffix pools. Counted from `game/Data/Affixes.csv`, one entry for each row whose Allowed Slots names the slot, hybrids by their own position:
+
+| Slot | Prefixes | Suffixes before | Suffixes after | More crowded by |
+| :-- | --: | --: | --: | --: |
+| Gloves | 13 | 17 | 20 | 18% |
+| Necklace | 15 | 37 | 40 | 8% |
+| Relic | 18 | 33 | 36 | 9% |
+| Ring | 27 | 38 | 41 | 8% |
+| Weapon | 12 | 29 | 32 | 10% |
+
+The Gloves suffixes are the worst affected, because that pool is the smallest of the five. Last Epoch solves this class of problem by weighting, so plain increased minion damage is common while affixes scaling two things at once are rare, and this design cannot express that today.
 
   
 
-**A weight column is the fix, and it is not urgent.** With no weights at all the pool has never expressed rarity for any affix, so the four minion entries are a slightly larger instance of an existing gap rather than a new problem. It is worth doing before the pool grows much further.
+**A weight column is the fix, and it is not urgent.** With no weights at all the pool has never expressed rarity for any affix, so the seven minion entries are a slightly larger instance of an existing gap rather than a new problem. It is worth doing before the pool grows much further.
 
   
 

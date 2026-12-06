@@ -774,11 +774,18 @@ NODES: tuple[Node, ...] = (
     Node(NE + "keystone_gr_kC", "Ringed in Bone",
          (R("crowd_control_resistance", "flat", 100, cond="minions_in_reach_at_least", cond_value=5, reach=6),
           R("immune_to_slow", "flat", 1, cond="minions_in_reach_at_least", cond_value=5, reach=6))),
+    # COLD HANDS AND GRAVE COLD LAY NECROSIS THROUGH THE MINION'S OWN CHANCE, 2026-12-06. The owner: "oh, yeah those
+    # should be moved to minion chance". Each was an `apply_status` row on `minion_hit`, the summoner laying it; each is
+    # now `minion_necrosis_chance`, rolled where the minion's blow lands. Written by
+    # `tools/reapply_minion_ailment_affixes_workbook.py`; `before` holds what each node held until then.
     Node(NE + "basic_spine_004", "Cold Hands",
-         (A("apply_status", 4, event="minion_hit", ailment="Necrosis", trigger_cooldown=0),)),
+         (R("minion_necrosis_chance", "flat", 4),),
+         before=((A("apply_status", 4, event="minion_hit", ailment="Necrosis", trigger_cooldown=0),),)),
     Node(NE + "keystone_spine_002", "Grave Cold",
-         (A("apply_status", 100, event="minion_hit", ailment="Necrosis", trigger_cooldown=0),
-          R("minion_damage", "more", 15, cond="target_carries_necrosis"))),
+         (R("minion_necrosis_chance", "flat", 100),
+          R("minion_damage", "more", 15, cond="target_carries_necrosis")),
+         before=((A("apply_status", 100, event="minion_hit", ailment="Necrosis", trigger_cooldown=0),
+                  R("minion_damage", "more", 15, cond="target_carries_necrosis")),)),
     Node(NE + "basic_ch_b0", "Hasty Dead",
          (R("minion_attack_speed", "increased", 2), R("minion_movement_speed", "increased", 2))),
     Node(NE + "keystone_lg_kC", "Grave Pact", (R("minion_damage_taken", "more", -30),)),

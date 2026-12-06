@@ -3710,6 +3710,10 @@ VALUE_FORMS = {
 #:
 #: KEYED BY NODE AND STAT, so it exempts one row rather than a stat everywhere.
 VALUE_IN_WORDS = {
+    # GRAVE COLD: "Every hit your minions land inflicts Necrosis", a minion chance of 100. Until 2026-12-06 it was an
+    # `apply_status` row on `minion_hit` (the Death trees' slice C6d1); the owner moved it onto the minion's own chance:
+    # "oh, yeah those should be moved to minion chance".
+    ("Necromancer_keystone_spine_002", "minion_necrosis_chance"): ("every hit your minions land inflicts necrosis", 100.0),
     # THE SABOTEUR'S SWITCHES OF THE WAR TREES' WINDOW 2 (2026-11-28), flags at 1, each a clause that switches a rule on:
     # Calculated Risk's evasion "permanently set to 0%" (removed, 1); Jury Rigged's "cannot be destroyed"; Coordinated
     # Strike's 4-point "triggers for all active gadgets"; Power Surge's charge; Precision Placement's one trap; and The
@@ -4559,9 +4563,6 @@ ACTION_VALUE_IN_WORDS = {
     # to the strongest enemy within 10 metres ... and strikes it", a hit of 100%
     # of weapon damage, as ruled (Q6).
     ("Shadow_capstone_200", "dash_to_strongest_and_strike"): ("and strikes it", 100.0),
-    # GRAVE COLD, the Death trees' slice C6d1 (2026-11-25): "Every hit your
-    # minions land inflicts Necrosis", a 100% chance on `minion_hit`.
-    ("Necromancer_keystone_spine_002", "apply_status"): ("every hit your minions land inflicts necrosis", 100.0),
     # SECOND WIND: "Reaching a full bar refills your health and mana", 100% of
     # each maximum.
     ("SoulCollector_capstone_50", "health"): ("refills your health", 100.0),

@@ -1190,10 +1190,11 @@ bool FCataclysmAttackSpeedReachesTheCharacter::RunTest(const FString& Parameters
 	// A SWORD'S OWN IMPLICIT APPLIES, and it never did before. The Sword states
 	// 1.3 and carries `attack_speed increased 5`, so 1.3 x 1.05 = 1.365.
 	//
-	// AT +10, AND THE UPGRADE LEVEL IS NOT INCIDENTAL HERE. Every stated figure
-	// in the sheets is the +10 one, implicits included, so a +0 Sword's implicit
-	// is worth about 1.42 per cent rather than 5 and the rate comes out 1.318.
-	// That is correct behaviour and it is easy to read as a broken test.
+	// AT +10, AND THE UPGRADE LEVEL IS NOT INCIDENTAL HERE. An implicit and a
+	// base's weapon damage are stated at +10, and an affix's tier ranges at +0
+	// (issue #2883). The Sword's implicit is stored at +0 as 2, its stated 5
+	// over 2.5 (ItemBases.csv), so a +0 Sword's rate comes out 1.3 x 1.02 =
+	// 1.326. That is correct behaviour and it is easy to read as a broken test.
 	TestEqual(TEXT("a Sword's own 5 per cent attack speed implicit applies"),
 		AttributeWearing(World, {Plain(OneHandedBase, 10)}, Speed),
 		1.365f, 0.005f);

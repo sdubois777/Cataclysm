@@ -367,21 +367,25 @@ struct CATACLYSM_API FCataclysmItem
  * Static functions over plain numbers, like UCataclysmDamageCalculation and
  * UCataclysmStatPipeline, so every curve can be tested by passing values in.
  *
- * THREE THINGS MULTIPLY AN AFFIX, and they are independent of each other:
+ * THREE THINGS DECIDE AN AFFIX'S VALUE, and they are independent of each other:
  *
- *   TIER      seven of them, on a linear curve. Tier N is worth N sevenths of
- *             the affix's top value. Linear rather than front-loaded, because a
- *             front-loaded curve hands over most of an affix's value in the
- *             first few tiers and makes the later ones easy to skip.
+ *   TIER      seven of them. Since issue #2883 each affix states seven
+ *             whole-number ranges, tier 1 first, in its row's T1 Min to T7 Max
+ *             cells (`FCataclysmAffixRow::TierRange`).
  *
- *   ROLL      every tier is a range reaching 25% below its top, so that the
- *             crafting materials which reroll and perfect a value have
- *             something to do. Bands overlap by exactly one tier: a perfect T6
- *             roll can beat a poor T7 one, and can never beat a T5.
+ *   ROLL      picks one of the whole numbers in the tier's range, each equally
+ *             likely (`WholeAtRoll`), so that the crafting materials which
+ *             reroll and perfect a value have something to do.
  *
- *   UPGRADE   the piece's +0 to +10 level multiplies everything on it, by about
- *             3.52 at +10. Every affix value stated in the design document is
- *             the +10 figure, so a +0 piece gives a fraction of it.
+ *   UPGRADE   the piece's +0 to +10 level multiplies each end of the range by
+ *             1 + 0.15 a level, 2.5 at +10, rounded half up (`UpgradedWhole`).
+ *             AN AFFIX'S TIER RANGES ARE ITS +0 FIGURES, so a +10 piece gives
+ *             2.5 times what the cells state: a T7 23 to 25 reads 58 to 63.
+ *             An implicit is the other way round: its stated figure is the +10
+ *             one, and its +0 value is that over 2.5 (issue #2883, D9).
+ *             This said every stated affix value was the +10 figure, and the
+ *             tiers sevenths of a top value, until 2026-12-06; both had been
+ *             false since #2883 replaced that rule on 2026-11-25.
  *
  * A two-handed weapon then doubles the result, which is what balances its four
  * affix slots against the eight a dual wielder holds.

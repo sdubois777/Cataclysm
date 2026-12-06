@@ -602,8 +602,10 @@ bool FCataclysmMinionRanksRealRowsTest::RunTest(const FString&)
 		{TEXT("Necromancer_basic_ch_b0"), TEXT("minion_attack_speed"), TEXT("increased"), 2.0f, TEXT(""), 0.0f},
 		{TEXT("Necromancer_basic_ch_b0"), TEXT("minion_movement_speed"), TEXT("increased"), 2.0f, TEXT(""), 0.0f},
 		{TEXT("Necromancer_keystone_lg_kC"), TEXT("minion_damage_taken"), TEXT("more"), -30.0f, TEXT(""), 0.0f},
-		{TEXT("Necromancer_basic_spine_004"), TEXT("apply_status"), TEXT(""), 4.0f, TEXT(""), 0.0f},
-		{TEXT("Necromancer_keystone_spine_002"), TEXT("apply_status"), TEXT(""), 100.0f, TEXT(""), 0.0f},
+		// COLD HANDS AND GRAVE COLD lay Necrosis through the minion's own chance since 2026-12-06 (the owner: "oh, yeah
+		// those should be moved to minion chance"), no longer an `apply_status` row on `minion_hit`.
+		{TEXT("Necromancer_basic_spine_004"), TEXT("minion_necrosis_chance"), TEXT("flat"), 4.0f, TEXT(""), 0.0f},
+		{TEXT("Necromancer_keystone_spine_002"), TEXT("minion_necrosis_chance"), TEXT("flat"), 100.0f, TEXT(""), 0.0f},
 	};
 	for (const FExpected& Want : Expected)
 	{
