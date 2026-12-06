@@ -214,8 +214,23 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmSkillUseSlowInstantUseTest,
  * A strike on the Heavy slot halves the walking speed the moment it is pressed, keeps it halved for its whole swing,
  * and gives it back once the swing and the grace (`UCataclysmSkillTemplate::SkillUseSlowGraceSeconds`) are over. Its
  * blow lands after the player's attack clip has wound up, which is inside the swing (`UCataclysmSwingTiming` holds it
- * to 0.9 of it), and the skill ends there. At two attacks a second the swing is 0.5 s: halved at 0.4 s, whole and the
- * strike ended at 0.6 s. At four attacks a second it is 0.25 s, so attack speed shortens it: whole again at 0.35 s.
+ * to 0.9 of it), and the skill ends there. At two attacks a second the swing is 0.5 s and the slow's timer 0.55 s:
+ * halved at 0.4 s, STILL HALVED AT 0.54 s, INSIDE THE GRACE, and whole with the strike ended at 0.7 s. At four attacks
+ * a second the swing is 0.25 s, so attack speed shortens it: whole again 0.4 s after that press.
+ *
+ * THE READS OF THE WHOLE SPEED ARE PLACED BY MEASUREMENT, NOT BY THE NOMINAL TIME. In a test world the slow's timer
+ * fires after its nominal time, never before it: measured on 2026-12-06 with log lines on the timer, a 0.550 s timer
+ * set at the first press in a fresh world fired at 0.650 s (Restless Spirits, stepping 0.05 s), and a 0.300 s timer
+ * fired 0.350 s after it was set (this test's second half). The latest firing observed was 0.100 s after nominal. A
+ * timer set before the clock's first step is pending until that step, and float rounding on the boundary can cost one
+ * step more. So the first "whole" read is at 0.7 s, 0.150 s after the nominal 0.55 s, one 0.05 s step clear of the
+ * latest firing measured, and the second at 0.4 s, 0.100 s after its nominal 0.3 s, which is where the measured
+ * firing was 0.350 s. In play a press is handled before the timer manager ticks in that frame, so there the lateness
+ * is at most one frame.
+ *
+ * THE READ INSIDE THE GRACE GUARDS IT, and the lateness can only keep it passing: a timer that fires late keeps the
+ * speed halved. The first part steps 0.01 s, so a timer of 0.5 s, which is what the swing alone would give, fires by
+ * 0.52 s at the latest (one step pending, one step of rounding) and the read at 0.54 s would find the speed whole.
  * STANDING: the player at the origin and nobody else.
  */
 bool FCataclysmSkillUseSlowInstantUseTest::RunTest(const FString&)
@@ -254,13 +269,18 @@ bool FCataclysmSkillUseSlowInstantUseTest::RunTest(const FString&)
 	TestEqual(TEXT("**the moment it is pressed, the walking speed is halved**"), Player.Walk(),
 			  Before * ACataclysmPlayerCharacter::SkillUseMovementSpeedShare, 0.01f);
 
-	CataclysmTestWorld::RunClock(World, 0.4f);
+	constexpr float FineStep = 0.01f;
+	CataclysmTestWorld::RunClock(World, 0.4f, FineStep);
 	TestEqual(TEXT("**0.4 s on, inside its 0.5 s swing, it is still halved**"), Player.Walk(),
 			  Before * ACataclysmPlayerCharacter::SkillUseMovementSpeedShare, 0.01f);
 
-	CataclysmTestWorld::RunClock(World, 0.2f);
-	TestFalse(TEXT("set-up: 0.6 s on, the strike has landed its blow and ended"), Strike->IsActive());
-	TestEqual(TEXT("**0.6 s on, past the swing and the grace, the walking speed is whole again**"), Player.Walk(), Before,
+	CataclysmTestWorld::RunClock(World, 0.14f, FineStep);
+	TestEqual(TEXT("**0.54 s on, past the 0.5 s swing but inside the 0.05 s grace, it is still halved**"), Player.Walk(),
+			  Before * ACataclysmPlayerCharacter::SkillUseMovementSpeedShare, 0.01f);
+
+	CataclysmTestWorld::RunClock(World, 0.16f, FineStep);
+	TestFalse(TEXT("set-up: 0.7 s on, the strike has landed its blow and ended"), Strike->IsActive());
+	TestEqual(TEXT("**0.7 s on, past the swing and the grace, the walking speed is whole again**"), Player.Walk(), Before,
 			  0.01f);
 	TestFalse(TEXT("and nothing is counted as slowing the player"), Player.System->IsSlowedBySkillUse());
 
@@ -270,9 +290,9 @@ bool FCataclysmSkillUseSlowInstantUseTest::RunTest(const FString&)
 	TestTrue(TEXT("set-up: the strike is used again at four attacks a second"), Player.Use(Strike));
 	TestEqual(TEXT("halved again at its press"), Player.Walk(),
 			  Before * ACataclysmPlayerCharacter::SkillUseMovementSpeedShare, 0.01f);
-	CataclysmTestWorld::RunClock(World, 0.35f);
-	TestEqual(TEXT("**0.35 s on, past its 0.25 s swing, it is whole: attack speed shortened the slow**"), Player.Walk(),
-			  Before, 0.01f);
+	CataclysmTestWorld::RunClock(World, 0.4f);
+	TestEqual(TEXT("**0.4 s on, past its 0.25 s swing and the grace, it is whole: attack speed shortened the slow**"),
+			  Player.Walk(), Before, 0.01f);
 	return true;
 }
 
@@ -467,8 +487,11 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmSkillUseSlowExemptTest,
  * What does not slow. An aura on the Aura slot, and a timed aura on the Ultimate slot (Living Pyre's shape): the speed
  * is whole. A strike on the Support slot: whole. A minion of the player's using a strike: the player's speed is whole
  * and nothing is counted on the player, while THE MINION'S OWN SYSTEM COUNTS ITS USE, which shows it acted. A self buff
- * of 5 s on the Special slot: halved at its press, as a press is, and whole at 0.6 s, past its swing, while the buff
- * still runs. STANDING: the player at the origin, its imp 3 m north.
+ * of 5 s on the Special slot: halved at its press, as a press is, and whole at 0.7 s, past its swing, while the buff
+ * still runs. THE READ IS AT 0.7 s, 0.150 s AFTER THE SLOW'S TIMER OF 0.55 s FALLS DUE, because in a test world that
+ * timer fires late: measured on 2026-12-06, the latest firing was 0.100 s after nominal (a 0.550 s timer fired at
+ * 0.650 s), and at 0.6 s this read found the speed still halved. `AnInstantUseSlowsForItsWholeSwingThenEnds` has the
+ * measurement. STANDING: the player at the origin, its imp 3 m north.
  */
 bool FCataclysmSkillUseSlowExemptTest::RunTest(const FString&)
 {
@@ -542,9 +565,10 @@ bool FCataclysmSkillUseSlowExemptTest::RunTest(const FString&)
 	TestTrue(TEXT("set-up: the buff is used"), Player.Use(Buff));
 	TestEqual(TEXT("a buff's press slows, as every press on the Special slot does"), Player.Walk(),
 			  Before * ACataclysmPlayerCharacter::SkillUseMovementSpeedShare, 0.01f);
-	CataclysmTestWorld::RunClock(World, 0.6f);
-	TestTrue(TEXT("set-up: 0.6 s on, the buff still runs"), Buff->IsActive());
-	TestEqual(TEXT("**0.6 s on, past its swing, the buff running does not slow**"), Player.Walk(), Before, 0.01f);
+	CataclysmTestWorld::RunClock(World, 0.7f);
+	TestTrue(TEXT("set-up: 0.7 s on, the buff still runs"), Buff->IsActive());
+	TestEqual(TEXT("**0.7 s on, past its swing and the grace, the buff running does not slow**"), Player.Walk(), Before,
+			  0.01f);
 	return true;
 }
 
@@ -782,11 +806,15 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmSkillUseSlowHeldBasicAttackTest,
  * decides whether to swing in the pre-physics group exactly as `ACataclysmPlayerController` does
  * (`UCataclysmBasicAttack::IntervalHasPassed`, then `UCataclysmBasicAttack::Swing`), and the timer manager ticks after
  * the post-physics group. The speed is read after the swing and again after the timers, which is what the rest of the
- * frame sees. Read that way, a swing's timer falls due on the frame before the next swing is allowed, because the timer
- * manager's clock trails the world's by the frame the swing was made in; without the grace that frame reads whole.
- * Frames are 1/60 s. At 2.1 a second, with no grace, the timer falls due at the end of the 28th frame after a swing
- * and the next swing is allowed on the 29th, so each gap reads whole once; with the grace the timer falls due on the
- * 31st, after the swing has started it again. STANDING: the player at the origin and nobody else.
+ * frame sees. Frames are 1/60 s, and at 2.1 a second the next swing is allowed on the 29th frame after a swing.
+ *
+ * WHEN THE SWING'S TIMER FIRES, MEASURED ON 2026-12-06 with log lines on the timer: a 0.526 s timer (the 0.476 s
+ * swing and the grace) set by a swing at 1.467 s fired at 2.000 s, on the 32nd frame after the swing. So the timer
+ * counts from the end of the frame the swing was made in, and with the grace it falls due after the next swing has
+ * started it again. This test is not the guard on the grace: the swing is made before the timers tick in the same
+ * frame, so whether a timer without the grace would fall due before the next swing is not settled by reading this
+ * test. `AnInstantUseSlowsForItsWholeSwingThenEnds` reads inside the grace and is that guard. STANDING: the player at
+ * the origin and nobody else.
  */
 bool FCataclysmSkillUseSlowHeldBasicAttackTest::RunTest(const FString&)
 {
@@ -902,8 +930,8 @@ bool FCataclysmSkillUseSlowHeldBasicAttackTest::RunTest(const FString&)
 								   "first whole one at %.3f s)"), FirstWholeWhileHeld),
 			  WholeFramesWhileHeld, 0);
 
-	// LET GO. Slowed through the last swing's time and the grace, less the frame by which the timer manager's clock
-	// trails the world's; whole from a frame past the grace onward.
+	// LET GO. Slowed through the last swing's time and the grace, less a frame and a half either way for the frame on
+	// which the timer falls due; whole from a frame and a half past the grace onward.
 	const float SlowedUntil = LastSwing + Interval + Grace - 1.5f * Frame;
 	const float WholeFrom = LastSwing + Interval + Grace + 1.5f * Frame;
 	int32 WholeTooEarly = 0;
