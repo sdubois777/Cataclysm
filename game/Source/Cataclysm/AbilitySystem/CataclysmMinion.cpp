@@ -2415,6 +2415,30 @@ void ACataclysmMinion::AttackTarget(AActor* Target)
 		}
 	}
 
+	// AND THE MINION'S OWN CHANCES TO APPLY AN AILMENT, rolled on a blow that landed. Issue #3098, Part 6, ruled
+	// 2026-12-06: the summoner's `minion_<ailment>_chance` stats, asked with this minion's tags
+	// (`UCataclysmAilments::MinionChancesFor`), and never the summoner's own chances, which this blow still does not
+	// carry (`bCarriesNoAilmentChance`, #899). THROUGH THE ROLL A PLAYER'S BLOW TAKES (`RollChancesOn`), so the owner's
+	// rules hold as they hold there: the blow must have landed more than nought on a target still alive (asked here, as
+	// `RollOnLandedBlow` asks it), a bleed only from a blow that reached health, and a chance above 100% becomes
+	// magnitude. THE MINION APPLIES WHAT LANDS, PRICED AS ITS IMP'S BURN IS (`FCataclysmLaidByAMinion`). Not an evaded
+	// blow and not one refused as immune to its attacker, as the effects above. A machine's blow too: every minion type
+	// carries `Type.Minion`, and a row scopes to `Minion.Machine` or `Minion.Creature` by the tags.
+	if (OwnDamagePerHit > 0.0f && !Resolved.bEvaded && !Resolved.bRefusedByImmunityToAttacker
+		&& UCataclysmAilments::BlowCanCarryAnAilment(Target, Resolved.Landed()))
+	{
+		const TMap<FName, float> Chances = UCataclysmAilments::MinionChancesFor(Summoner.Get(), TypeTags);
+		if (!Chances.IsEmpty())
+		{
+			FCataclysmLaidByAMinion Pricing;
+			Pricing.LevelFactor = Cast<const ACataclysmEnemyCharacter>(Target) ? LevelFactorOnCreatures : 1.0f;
+			Pricing.SkillRowToCredit = SummoningSkillRow;
+			UCataclysmAilments::RollChancesOn(
+				Chances, this, Target, Resolved.DealtToHealth, /*bIsBlunt=*/false, Resolved.bWasCritical,
+				/*Skill=*/nullptr, &Pricing);
+		}
+	}
+
 	++AttacksMade;
 
 	// AND A GADGET WHOSE BLOW KILLED FIRES A BURST, WHERE ITS SUMMONER'S ROW SAYS SO. Ruled 2026-10-13 by the

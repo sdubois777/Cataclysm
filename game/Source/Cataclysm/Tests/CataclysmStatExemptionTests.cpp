@@ -10125,6 +10125,86 @@ namespace CataclysmStatExemptionTest
 					   FlaggedSwing->CanShotgun());
 	}
 
+	/**
+	 * One of a minion's own ailment stats (`minion_<ailment>_chance`, `minion_cripple_magnitude`,
+	 * `minion_weaken_magnitude`), read by `UCataclysmAilments::MinionChancesFor` with a minion's tags. Issue #3098, Part
+	 * 6, ruled 2026-12-06. A chance stat: the summoner holding 40 of it is answered 40 under its kind's name, and one
+	 * holding none is answered nothing. A magnitude stat: held beside its kind's chance, it is answered as the magnitude,
+	 * where the chance alone answers `NormalMagnitude`. `Cataclysm.MinionAilments.` shows the roll the answer feeds.
+	 */
+	void ProbeMinionAilmentStat(FAutomationTestBase& Test, const FString& Stat)
+	{
+		const FCataclysmAilmentKind* Probed = nullptr;
+		bool bIsMagnitude = false;
+		for (const FCataclysmAilmentKind& Kind : UCataclysmAilments::Kinds())
+		{
+			if (UCataclysmAilments::MinionStatFor(Kind.Stat) == Stat)
+			{
+				Probed = &Kind;
+			}
+			else if (Kind.MagnitudeStat && UCataclysmAilments::MinionStatFor(Kind.MagnitudeStat) == Stat)
+			{
+				Probed = &Kind;
+				bIsMagnitude = true;
+			}
+		}
+		if (!Test.TestNotNull(*FString::Printf(TEXT("set-up: %s is a minion's stat beside one ailment's"), *Stat),
+							  Probed))
+		{
+			return;
+		}
+
+		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+		if (!Test.TestNotNull(TEXT("a world"), World))
+		{
+			return;
+		}
+		ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+
+		FScopedFighter Plain(World, /*AttackDamage=*/0.0f);
+		FScopedFighter Holding(World, /*AttackDamage=*/0.0f);
+		const FString ChanceStat = UCataclysmAilments::MinionStatFor(Probed->Stat);
+		const auto Hold = [](FScopedFighter& Who, const TMap<FString, float>& Flats)
+		{
+			TMap<FName, FCataclysmStatInputs> Inputs;
+			for (const TPair<FString, float>& Each : Flats)
+			{
+				FCataclysmStatModifier Flat;
+				Flat.Bucket = ECataclysmStatBucket::Flat;
+				Flat.Source = ECataclysmModifierSource::PassiveKeystone;
+				Flat.Value = Each.Value;
+				FCataclysmStatInputs& Line = Inputs.FindOrAdd(FName(*Each.Key));
+				Line.Base = 0.0f;
+				Line.Modifiers = {Flat};
+			}
+			Who.AbilitySystem->SetStatInputs(MoveTemp(Inputs));
+		};
+		FGameplayTagContainer MinionTags;
+		MinionTags.AddTag(FGameplayTag::RequestGameplayTag(FName(TEXT("Type.Minion"))));
+		const FName ChanceKey(Probed->DataName);
+		const FName MagnitudeKey(FString(Probed->DataName) + TEXT(".Magnitude"));
+
+		if (!bIsMagnitude)
+		{
+			Hold(Holding, {{ChanceStat, 40.0f}});
+			Test.TestFalse(*FString::Printf(TEXT("%s: control, a summoner with none gives its minion no chance"), *Stat),
+						   UCataclysmAilments::MinionChancesFor(Plain.Actor, MinionTags).Contains(ChanceKey));
+			Test.TestEqual(*FString::Printf(TEXT("%s: a summoner holding 40 gives its minion 40, so MinionChancesFor "
+												 "really reads it"), *Stat),
+						   UCataclysmAilments::MinionChancesFor(Holding.Actor, MinionTags).FindRef(ChanceKey), 40.0f);
+			return;
+		}
+
+		Hold(Plain, {{ChanceStat, 40.0f}});
+		Hold(Holding, {{ChanceStat, 40.0f}, {Stat, 150.0f}});
+		Test.TestEqual(*FString::Printf(TEXT("%s: control, the chance alone carries the normal magnitude"), *Stat),
+					   UCataclysmAilments::MinionChancesFor(Plain.Actor, MinionTags).FindRef(MagnitudeKey),
+					   UCataclysmAilments::NormalMagnitude);
+		Test.TestEqual(*FString::Printf(TEXT("%s: held at 150 beside the chance, the magnitude is 150, so "
+											 "MinionChancesFor really reads it"), *Stat),
+					   UCataclysmAilments::MinionChancesFor(Holding.Actor, MinionTags).FindRef(MagnitudeKey), 150.0f);
+	}
+
 	/** What one blow took from a defender's energy shield and from its health. */
 	struct FShieldAndHealthLost
 	{
@@ -17351,6 +17431,33 @@ namespace CataclysmStatExemptionTest
 			{TEXT("melee_arc_full_circle"), &ProbeMeleeArcFullCircle},
 			// THE SHOTGUN STAT (ruled 2026-12-05): a flag asked with the skill's tags where a group's record is made.
 			{TEXT("can_shotgun"), &ProbeCanShotgun},
+			// A MINION'S OWN AILMENT STATS (issue #3098, Part 6, ruled 2026-12-06): one probe, told which stat.
+			{TEXT("minion_bleed_chance"), [](FAutomationTestBase& Test)
+				{ ProbeMinionAilmentStat(Test, TEXT("minion_bleed_chance")); }},
+			{TEXT("minion_poison_chance"), [](FAutomationTestBase& Test)
+				{ ProbeMinionAilmentStat(Test, TEXT("minion_poison_chance")); }},
+			{TEXT("minion_disease_chance"), [](FAutomationTestBase& Test)
+				{ ProbeMinionAilmentStat(Test, TEXT("minion_disease_chance")); }},
+			{TEXT("minion_void_splinter_chance"), [](FAutomationTestBase& Test)
+				{ ProbeMinionAilmentStat(Test, TEXT("minion_void_splinter_chance")); }},
+			{TEXT("minion_necrosis_chance"), [](FAutomationTestBase& Test)
+				{ ProbeMinionAilmentStat(Test, TEXT("minion_necrosis_chance")); }},
+			{TEXT("minion_burn_chance"), [](FAutomationTestBase& Test)
+				{ ProbeMinionAilmentStat(Test, TEXT("minion_burn_chance")); }},
+			{TEXT("minion_madness_chance"), [](FAutomationTestBase& Test)
+				{ ProbeMinionAilmentStat(Test, TEXT("minion_madness_chance")); }},
+			{TEXT("minion_cripple_chance"), [](FAutomationTestBase& Test)
+				{ ProbeMinionAilmentStat(Test, TEXT("minion_cripple_chance")); }},
+			{TEXT("minion_cripple_magnitude"), [](FAutomationTestBase& Test)
+				{ ProbeMinionAilmentStat(Test, TEXT("minion_cripple_magnitude")); }},
+			{TEXT("minion_weaken_chance"), [](FAutomationTestBase& Test)
+				{ ProbeMinionAilmentStat(Test, TEXT("minion_weaken_chance")); }},
+			{TEXT("minion_weaken_magnitude"), [](FAutomationTestBase& Test)
+				{ ProbeMinionAilmentStat(Test, TEXT("minion_weaken_magnitude")); }},
+			{TEXT("minion_shred_chance"), [](FAutomationTestBase& Test)
+				{ ProbeMinionAilmentStat(Test, TEXT("minion_shred_chance")); }},
+			{TEXT("minion_stun_chance"), [](FAutomationTestBase& Test)
+				{ ProbeMinionAilmentStat(Test, TEXT("minion_stun_chance")); }},
 			{TEXT("potion_kill_charges_less_percent"), &ProbePotionKillChargesLess},
 			{TEXT("potion_heal_less_percent_per_drink"), &ProbePotionHealLessPerDrink},
 			{TEXT("minion_held_longest_becomes_your_equal"), &ProbeSecondSelf},

@@ -145,6 +145,26 @@ struct FCataclysmAilmentKind
 };
 
 /**
+ * How an ailment a minion's own chance lays is priced, handed to `UCataclysmAilments::RollChancesOn` and `Apply`.
+ * Issue #3098, Part 6: the pricing ruled by the coordinating session on 2026-12-06, "the same as the imp's burn".
+ *
+ * AS THE SUMMONED IMP SETS ITS BURN (`ACataclysmMinion::AttackTarget`, `bBurnsWhatItHits`; ruled 2026-09-17 and issue
+ * #2784, Q4): the minion lays it, a damage over time deals the status row's flat figure times the magnitude, NOT SCALED
+ * BY EITHER SIDE'S DAMAGE OVER TIME STATS, times the summoning skill's level factor on a creature, and every tick
+ * credits the row that summoned the minion. A share of health takes no level factor, as `ApplyShareOfHealthOverTime`
+ * takes none. The other kinds are laid by the minion as they are today, with nothing of its own to scale them.
+ */
+struct FCataclysmLaidByAMinion
+{
+	/** What a damage over time is multiplied by on this target: the summoning skill's level factor on a creature, 1
+	 *  otherwise (`ACataclysmMinion::LevelFactorOnCreatures`). */
+	float LevelFactor = 1.0f;
+
+	/** The row every tick credits: the skill that summoned the minion, or None (`ACataclysmMinion::SummoningSkillRow`). */
+	FName SkillRowToCredit;
+};
+
+/**
  * A chance to apply an ailment on a hit, worked out where the blow is struck and
  * rolled where it lands. Issue #899.
  *
@@ -250,6 +270,29 @@ public:
 										 float SkillHealthCostPercent = -1.0f);
 
 	/**
+	 * What a summoner's minion has a chance to apply with its own blow, keyed as `ChancesFor` keys them, so
+	 * `RollChancesOn` takes it unchanged. Issue #3098, Part 6, ruled 2026-12-06: per-ailment stats, asked with the
+	 * minion's tags.
+	 *
+	 * THE SUMMONER'S `minion_<ailment>_chance` STATS, AND NOT ITS OWN CHANCES. The design document: "Everything else is
+	 * blocked unless a modifier says "minion"", and its list names "chance to apply an ailment". So a summoner's own
+	 * `bleed_chance` never reaches here, and `ACataclysmMinion`'s blow still carries none of it
+	 * (`bCarriesNoAilmentChance`). A magnitude is added beside a chance above nought, as `ChancesFor` adds one, from
+	 * `minion_cripple_magnitude` or `minion_weaken_magnitude`, `NormalMagnitude` with none.
+	 *
+	 * ASKED WITH THE MINION'S TYPE TAGS, so a row can scope a chance to `Minion.Melee`, `Minion.Machine` or one family.
+	 * Empty for a summoner with no stat line, which every enemy summoner is.
+	 */
+	static TMap<FName, float> MinionChancesFor(const AActor* Summoner, const FGameplayTagContainer& MinionTags);
+
+	/**
+	 * The minion's stat beside one of the player's: "minion_" and the player's own name, so the two cannot drift
+	 * apart. `minion_bleed_chance` beside `bleed_chance`, `minion_cripple_magnitude` beside `cripple_magnitude`.
+	 * `UCataclysmPlayerClassStats::StatsWithNoAttribute` writes each out, and a test holds them alike.
+	 */
+	static FString MinionStatFor(const TCHAR* PlayersStat);
+
+	/**
 	 * Roll every chance a blow carried, now that it has landed, and apply what
 	 * the rolls give.
 	 *
@@ -292,10 +335,13 @@ public:
 	 * @param DealtToHealth  what reached health, or negative for no blow
 	 * @param bIsBlunt       whether a blunt weapon's own stun chance is added
 	 * @param Skill          the skill each ailment names, so its ticks name it
+	 * @param LaidByAMinion  how a minion's ailment is priced, for a minion's own chances (`MinionChancesFor`), or null
+	 *                       for every other roll; see `FCataclysmLaidByAMinion`
 	 * @return how many ailments were applied
 	 */
 	static int32 RollChancesOn(const TMap<FName, float>& Chances, AActor* Applier, AActor* Defender,
-							   float DealtToHealth, bool bIsBlunt, bool bCritical, const UGameplayAbility* Skill);
+							   float DealtToHealth, bool bIsBlunt, bool bCritical, const UGameplayAbility* Skill,
+							   const FCataclysmLaidByAMinion* LaidByAMinion = nullptr);
 
 	/**
 	 * Whether a blow that landed this much on this defender may leave an ailment that is not the skill's own on it:
@@ -412,6 +458,9 @@ public:
 	 * @param SkillRowWithNoSkill  the row of that skill, captured while it was there, for the same ailments: handed to
 	 *                   `ApplyDamageOverTime` and to `ApplyShareOfHealthOverTime`, which credit each tick to it, and
 	 *                   the first scales the ticks by its level. Issue #2764, slice 2a
+	 * @param LaidByAMinion  for an ailment a minion's own chance lays, how it is priced, and null for every other: the
+	 *                   two damage over time shapes then ignore `SkillRowWithNoSkill` for the minion's own row. See
+	 *                   `FCataclysmLaidByAMinion`. Issue #3098, Part 6
 	 * @return whether anything was applied
 	 */
 	static bool Apply(AActor* Instigator, AActor* Target,
@@ -419,7 +468,8 @@ public:
 					  const UGameplayAbility* Skill = nullptr,
 					  FName DamageType = NAME_None, float Seconds = 0.0f,
 					  const FGameplayTagContainer* SkillTagsWithNoSkill = nullptr,
-					  FName SkillRowWithNoSkill = NAME_None);
+					  FName SkillRowWithNoSkill = NAME_None,
+					  const FCataclysmLaidByAMinion* LaidByAMinion = nullptr);
 
 	/**
 	 * Lay Cripple's slow on `Target` AT A STATED STRENGTH, in per cent (30 is 30% slower), for `Seconds`. Ruled
