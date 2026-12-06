@@ -7,6 +7,7 @@
 // knows nothing about it.
 #include "AbilitySystem/CataclysmSkillTemplates.h"
 #include "AbilitySystem/CataclysmCastEffect.h"
+#include "AbilitySystem/CataclysmBasicAttack.h"
 #include "AbilitySystem/CataclysmChorus.h"
 // For announcing a skill once it has been paid for. Issue #41, slice 4.
 #include "AbilitySystem/CataclysmCombatEvents.h"
@@ -815,6 +816,26 @@ bool UCataclysmSkillTemplate::CommitAndBegin(
 		}
 	}
 
+	// AND THE SKILL-USE SLOW, the owner's ruling of 2026-12-06: 50% less movement speed while a skill is in use. Here,
+	// after the swing's clip is chosen, so the swing's time is known. A PRESS OF A MOVEMENT SKILL ends the slow of every
+	// use under way and slows nothing itself: the owner's "Pressing a dash/leap ends the slow; the lasting skill keeps
+	// running." NOT FOR A FREE START, which is not a press: Follow Through's repeat and a skill a worn row starts.
+	if (!bFreeRepeat)
+	{
+		if (IsAMovementSkill())
+		{
+			if (UCataclysmAbilitySystemComponent* Moving =
+					Cast<UCataclysmAbilitySystemComponent>(GetAbilitySystemComponentFromActorInfo()))
+			{
+				Moving->EndTheSkillUseSlow();
+			}
+		}
+		else if (SlowsWhileInUse())
+		{
+			BeginTheUseSlow();
+		}
+	}
+
 	return true;
 }
 
@@ -859,6 +880,126 @@ float UCataclysmSkillTemplate::SecondsUntilTheSwingConnects() const
 }
 
 const TCHAR* UCataclysmSkillTemplate::BlowDelaySecondsStat = TEXT("blow_delay_seconds");
+
+bool UCataclysmSkillTemplate::IsAMovementSkill() const
+{
+	return Shape() == ECataclysmSkillShape::Movement || GetDesignedSlot() == ECataclysmAbilitySlot::Movement;
+}
+
+bool UCataclysmSkillTemplate::SlowsWhileInUse() const
+{
+	// MOVEMENT SKILLS ARE EXEMPT, AND AURAS, whichever slot holds them: Living Pyre is an aura on the Ultimate slot.
+	if (IsAMovementSkill() || Shape() == ECataclysmSkillShape::Aura)
+	{
+		return false;
+	}
+
+	const ECataclysmAbilitySlot Designed = GetDesignedSlot();
+	return Designed == ECataclysmAbilitySlot::BasicAttack || Designed == ECataclysmAbilitySlot::Heavy
+		|| Designed == ECataclysmAbilitySlot::Special || Designed == ECataclysmAbilitySlot::Ultimate;
+}
+
+float UCataclysmSkillTemplate::SecondsOfTheWholeSwing() const
+{
+	const UCataclysmAbilitySystemComponent* Mine =
+		Cast<UCataclysmAbilitySystemComponent>(GetAbilitySystemComponentFromActorInfo());
+	const float BetweenSwings = Mine ? UCataclysmBasicAttack::SecondsBetweenSwingsFor(Mine) : 0.0f;
+	return FMath::Max(BetweenSwings, SecondsUntilTheSwingConnects());
+}
+
+void UCataclysmSkillTemplate::BeginTheUseSlow()
+{
+	UCataclysmAbilitySystemComponent* Slowed =
+		Cast<UCataclysmAbilitySystemComponent>(GetAbilitySystemComponentFromActorInfo());
+	if (!Slowed)
+	{
+		return;
+	}
+
+	// A USE OF THIS SKILL STILL SLOWING IS KEPT IN THE COUNT, and its swing's time starts again: the basic attack swung
+	// again as its last swing ends. Counted afresh when a movement skill's press released it (its epoch has moved on).
+	if (!bThisUseSlows || SlowEpoch != Slowed->SkillUseSlowEpoch())
+	{
+		SlowEpoch = Slowed->NoteSlowedUseBegan();
+	}
+	bThisUseSlows = true;
+	bSlowActGoing = true;
+	bSlowSwingTimeLeft = false;
+
+	UWorld* World = GetWorld();
+	const float Swing = SecondsOfTheWholeSwing();
+	if (World)
+	{
+		World->GetTimerManager().ClearTimer(SlowSwingTimer);
+		if (Swing > 0.0f)
+		{
+			// THE GRACE, so the next swing of a held attack is asked for before the slow can lift.
+			const float Seconds = Swing + SkillUseSlowGraceSeconds;
+			bSlowSwingTimeLeft = true;
+			const TWeakObjectPtr<UCataclysmSkillTemplate> Skill(this);
+			World->GetTimerManager().SetTimer(SlowSwingTimer, FTimerDelegate::CreateWeakLambda(Slowed, [Skill]()
+			{
+				if (UCataclysmSkillTemplate* Swung = Skill.Get())
+				{
+					Swung->SwingTimeOfTheSlowIsUp();
+				}
+			}), Seconds, /*bLoop=*/false);
+		}
+	}
+
+	// A SELF BUFF, A SUMMON AND A DEPLOYABLE SLOW FOR THEIR SWING ONLY: the coordinating session's ruling of 2026-12-06,
+	// "the press's own cast or swing time only, never the buff's duration or the minion's or device's life". Their skill
+	// runs on for the buff or the summoning, so its end is not the act's. A channelled one is the exception: a channel is
+	// the act for as long as it runs.
+	const ECataclysmSkillShape Kind = Shape();
+	if (!bThisUseCountedAsChannel
+		&& (Kind == ECataclysmSkillShape::SelfBuff || Kind == ECataclysmSkillShape::Summon
+			|| Kind == ECataclysmSkillShape::Deployable))
+	{
+		NoteTheActIsOver();
+	}
+}
+
+void UCataclysmSkillTemplate::SwingTimeOfTheSlowIsUp()
+{
+	bSlowSwingTimeLeft = false;
+	ReleaseTheUseSlowIfDone();
+}
+
+void UCataclysmSkillTemplate::NoteTheActIsOver()
+{
+	bSlowActGoing = false;
+	ReleaseTheUseSlowIfDone();
+}
+
+void UCataclysmSkillTemplate::ReleaseTheUseSlowIfDone()
+{
+	if (bThisUseSlows && !bSlowSwingTimeLeft && !bSlowActGoing)
+	{
+		EndTheUseSlow();
+	}
+}
+
+void UCataclysmSkillTemplate::EndTheUseSlow()
+{
+	if (!bThisUseSlows)
+	{
+		return;
+	}
+
+	bThisUseSlows = false;
+	bSlowSwingTimeLeft = false;
+	bSlowActGoing = false;
+	if (UWorld* World = GetWorld())
+	{
+		World->GetTimerManager().ClearTimer(SlowSwingTimer);
+	}
+	if (UCataclysmAbilitySystemComponent* Slowed =
+			Cast<UCataclysmAbilitySystemComponent>(GetAbilitySystemComponentFromActorInfo()))
+	{
+		Slowed->NoteSlowedUseEnded(SlowEpoch);
+	}
+}
 
 const TCHAR* UCataclysmSkillTemplate::CanShotgunStat = TEXT("can_shotgun");
 
@@ -1043,6 +1184,23 @@ void UCataclysmSkillTemplate::EndAbility(
 	//
 	// BEFORE THE `skill_end` EVENT BELOW, so a row acting on that event finds
 	// the character no longer channelling: the skill has ended.
+	// AND THE ACT OF A USE THAT SLOWS IS OVER, ONCE THE ABILITY REALLY HAS ENDED. The owner's ruling of 2026-12-06. Its
+	// swing's time may still be running, as a strike's is after its blow, and the slow then lasts until that has passed.
+	// A USE CANCELLED WHILE ITS ACT WAS STILL GOING ends its slow at once: a rack or a channel cut short. A cancel that
+	// finds the act over already, as a press its cost refused does on a skill whose last swing is still slowing, leaves
+	// that swing's time alone.
+	if (bThisUseSlows && !IsActive())
+	{
+		if (bWasCancelled && bSlowActGoing)
+		{
+			EndTheUseSlow();
+		}
+		else
+		{
+			NoteTheActIsOver();
+		}
+	}
+
 	if (bThisUseCountedAsChannel && !IsActive())
 	{
 		bThisUseCountedAsChannel = false;

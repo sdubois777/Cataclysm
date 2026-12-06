@@ -342,8 +342,10 @@ float UCataclysmCommand::CommandedWalkSpeedCmPerSecond(const AActor* Follower)
 
 	// NULL FOR EVERY ORDINARY MONSTER, which is what leaves every creature nobody has taken walking as it was designed.
 	const ACharacter* Commander = Cast<const ACharacter>(CommanderOf(Follower));
-	const UCharacterMovementComponent* Movement = Commander ? Commander->GetCharacterMovement() : nullptr;
-	if (!Movement || Movement->MaxWalkSpeed <= 0.0f)
+	// THE SPEED BEFORE THE SKILL-USE SLOW, the coordinating session's ruling of 2026-12-06, so it does not slow down
+	// each time the player swings (`ACataclysmCharacterBase::WalkSpeedToKeepPaceWithCm`).
+	const float CommanderWalk = ACataclysmCharacterBase::WalkSpeedToKeepPaceWithCmOf(Commander);
+	if (CommanderWalk <= 0.0f)
 	{
 		return 0.0f;
 	}
@@ -359,7 +361,7 @@ float UCataclysmCommand::CommandedWalkSpeedCmPerSecond(const AActor* Follower)
 	// the follower is walking back, every commanded follower and thralls included: a judgement accepted by the
 	// coordinating session. The ordinary share of the walk only otherwise.
 	const ACataclysmEnemyController* Brain = Cast<const ACataclysmEnemyController>(Body->GetController());
-	const float Walk = Movement->MaxWalkSpeed;
+	const float Walk = CommanderWalk;
 	const float Travel = ACataclysmEnemyController::CommanderTravelSpeedCmPerSecond(Commander);
 	const bool bCatchingUp =
 		(Brain && Brain->IsReturningToCommander()) || ACataclysmEnemyController::IsCommanderTravelling(Commander);

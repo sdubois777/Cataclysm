@@ -2190,13 +2190,15 @@ float ACataclysmEnemyController::LeashTravelThresholdShare()
 bool ACataclysmEnemyController::IsCommanderTravelling(const AActor* Commander)
 {
 	// A COMMANDER THAT IS NOT A WALKING CHARACTER HAS NO WALK TO COMPARE AGAINST, so it is never travelling.
-	const ACharacter* Walker = Cast<const ACharacter>(Commander);
-	const UCharacterMovementComponent* Movement = Walker ? Walker->GetCharacterMovement() : nullptr;
-	if (!Movement || Movement->MaxWalkSpeed <= 0.0f)
+	// AGAINST THE WALK A FOLLOWER KEEPS PACE WITH: THE SPEED BEFORE THE SKILL-USE SLOW, the coordinating session's
+	// ruling of 2026-12-06, so it does not slow down each time the player swings
+	// (`ACataclysmCharacterBase::WalkSpeedToKeepPaceWithCm`). A player swinging as it walks is not travelling.
+	const float Walk = ACataclysmCharacterBase::WalkSpeedToKeepPaceWithCmOf(Commander);
+	if (Walk <= 0.0f)
 	{
 		return false;
 	}
-	return CommanderTravelSpeedCmPerSecond(Commander) > LeashTravelThresholdShare() * Movement->MaxWalkSpeed;
+	return CommanderTravelSpeedCmPerSecond(Commander) > LeashTravelThresholdShare() * Walk;
 }
 
 static TAutoConsoleVariable<float> CVarMinionLeadAheadMetres(
@@ -2394,9 +2396,9 @@ bool ACataclysmEnemyController::LeashToCommander(ACataclysmCharacterBase* Driven
 		DismissWindUpMarker();
 		// THE SPEED IT IS GIVEN, read after the flag is set so it is the returning speed, and what it was measured from.
 		// The given speed is recomputed every frame while it walks back (`RefreshWalkSpeed`); this is its first.
-		const ACharacter* Walker = Cast<ACharacter>(Commander);
-		const float CommanderWalk = Walker && Walker->GetCharacterMovement() ? Walker->GetCharacterMovement()->MaxWalkSpeed
-																			  : 0.0f;
+		// THE WALK THE RETURNING SPEED WAS MEASURED FROM (`UCataclysmCommand::CommandedWalkSpeedCmPerSecond`), the speed
+		// before the skill-use slow since 2026-12-06.
+		const float CommanderWalk = ACataclysmCharacterBase::WalkSpeedToKeepPaceWithCmOf(Commander);
 		UE_LOG(LogCataclysm, Log,
 			   TEXT("Minion leash: %s is %.1f m from %s, past %.0f m, and walks back at %.1f m/s; %s travelled %.1f m/s "
 					"over the last %.1f s and walks at %.1f m/s."),
