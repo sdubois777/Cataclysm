@@ -179,11 +179,31 @@ void ACataclysmPsykerCharacter::Tick(float DeltaSeconds)
 	const ACataclysmEnemyController* Brain = Cast<ACataclysmEnemyController>(GetController());
 	const AActor* Target = Brain ? Brain->CurrentTarget.Get() : nullptr;
 	const float Now = static_cast<float>(World->GetTimeSeconds());
+	// THE PLAYER'S SPEED AND SHIELD, once, the first time it takes a player.
+	if (!bSaidTheFightStart && Cast<ACataclysmPlayerCharacter>(Target))
+	{
+		bSaidTheFightStart = true;
+		UE_LOG(LogCataclysm, Display, TEXT("%s"), *FightStartLine(Target));
+	}
 	if (Target && (LastPathSampleSeconds < 0.0f || Now - LastPathSampleSeconds >= PsychicEchoSampleSeconds))
 	{
 		LastPathSampleSeconds = Now;
 		RememberPathPoint(Target->GetActorLocation(), Now);
 	}
+}
+
+FString ACataclysmPsykerCharacter::FightStartLine(const AActor* Player)
+{
+	const ACharacter* Character = Cast<ACharacter>(Player);
+	const UCharacterMovementComponent* Movement = Character ? Character->GetCharacterMovement() : nullptr;
+	const UAbilitySystemComponent* Its = UCataclysmTargeting::AbilitySystemOf(Player);
+	auto Read = [Its](const FGameplayAttribute& Attribute) { return Its ? Its->GetNumericAttribute(Attribute) : 0.0f; };
+	return FString::Printf(
+		TEXT("PSYKER FIGHT START: %s moves at %.0f cm/s; energy shield %.0f of %.0f; health %.0f of %.0f"),
+		*GetNameSafe(Player), Movement ? Movement->MaxWalkSpeed : 0.0f,
+		Read(UCataclysmVitalAttributeSet::GetEnergyShieldAttribute()),
+		Read(UCataclysmVitalAttributeSet::GetMaxEnergyShieldAttribute()),
+		Read(UCataclysmVitalAttributeSet::GetHealthAttribute()), Read(UCataclysmVitalAttributeSet::GetMaxHealthAttribute()));
 }
 
 void ACataclysmPsykerCharacter::PlayThePendingClip()

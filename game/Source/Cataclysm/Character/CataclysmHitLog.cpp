@@ -121,6 +121,8 @@ FCataclysmHitLog::FBlow FCataclysmHitLog::BlowOf(const FCataclysmHitNotice& Noti
 	Blow.What = WhatText(Notice);
 	Blow.Landed = Notice.Landed;
 	Blow.ToHealth = Notice.DealtToHealth;
+	Blow.ToEnergyShield = Notice.AbsorbedByShield;
+	Blow.ToAbsorb = Notice.AbsorbedByTemporary;
 	Blow.bCritical = Notice.bCritical;
 	Blow.bBlocked = Notice.bBlocked;
 	Blow.bRetaliation = Notice.bRetaliation;
@@ -139,6 +141,17 @@ FString FCataclysmHitLog::Description(const FBlow& Blow)
 		: FString();
 	FString Out = FString::Printf(TEXT("%s from %s, %s%s: %s to health"), *NumberText(Blow.Landed), *Blow.Attacker,
 								  *Blow.What, *Ticks, *NumberText(Blow.ToHealth));
+
+	// AND WHAT THE ENERGY SHIELD AND THE TEMPORARY ABSORB TOOK, only when either took any, so a blow that met neither
+	// reads as it always has. The coordinating session's ruling, 2026-12-05.
+	if (Blow.ToEnergyShield > 0.0f)
+	{
+		Out += FString::Printf(TEXT(", %s to energy shield"), *NumberText(Blow.ToEnergyShield));
+	}
+	if (Blow.ToAbsorb > 0.0f)
+	{
+		Out += FString::Printf(TEXT(", %s to absorb"), *NumberText(Blow.ToAbsorb));
+	}
 
 	// THE FLAGS B1 NAMES, and blocked, which the announcement also carries. Only those that are true.
 	if (Blow.bCritical)
@@ -287,6 +300,8 @@ TArray<FString> FCataclysmHitLog::Note(const FCataclysmHitNotice& Notice, float 
 	{
 		Open->Sum.Landed += Blow.Landed;
 		Open->Sum.ToHealth += Blow.ToHealth;
+		Open->Sum.ToEnergyShield += Blow.ToEnergyShield;
+		Open->Sum.ToAbsorb += Blow.ToAbsorb;
 		Open->Sum.bCritical |= Blow.bCritical;
 		Open->Sum.bBlocked |= Blow.bBlocked;
 		Open->Sum.bRetaliation |= Blow.bRetaliation;

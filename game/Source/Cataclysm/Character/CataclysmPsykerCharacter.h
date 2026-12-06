@@ -213,6 +213,17 @@ public:
 
 	static_assert(PsychicEchoHalfWidthCm >= 100.0f, "A narrower path would not be drawn.");
 
+	/**
+	 * The line it says once, the first time it takes a player as its target: how fast that player moves (its movement
+	 * component's walk speed, which follows the movement speed stat) and the energy shield and health it holds, so a
+	 * play's log can tell an attack outrun from one absorbed. The coordinating session's ruling, 2026-12-05, after the
+	 * owner's third fight against it logged neither. PUBLIC FOR TESTS.
+	 */
+	static FString FightStartLine(const AActor* Player);
+
+	/** Whether it has said `FightStartLine`. */
+	bool bSaidTheFightStart = false;
+
 	// ----------------------------------------------------------------------
 	// Its steady damage, which is meant to land. The owner, 2026-12-05, verbatim: "Also, make sure that boss actually does damage. Not everything needs to be some slow wind up ability the player can dodge, it's ok if they get hit by stuff. This is a gear check as well as a boss fight".
 	// Three sources, and none of them a telegraph: a quick cast, an aura held on while it lives, and shots from its
