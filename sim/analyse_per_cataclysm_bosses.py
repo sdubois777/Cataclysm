@@ -39,10 +39,12 @@ JUDGEMENTS OF THE SESSION THAT WROTE THIS, which the ruling does not settle:
 
 IT CHANGES NOTHING IN `cataclysm_sim/`. Everything here is a subclass, and one wrapper around
 `combat.arena_death_chance` that answers for a single arena with a stated rung and passes every other call through.
+The wrapper is installed only while a campaign runs (`one_arena_risk`) and put back after it.
 """
 
 from __future__ import annotations
 
+import contextlib
 import math
 import os
 import statistics
@@ -56,9 +58,14 @@ from cataclysm_sim.config import TREE_EXPLORER_AS_DESIGNED, DungeonType, SurgeMo
 from cataclysm_sim.engine import CRAFT, Simulation
 from cataclysm_sim.modifiers import pool_for
 
-TRIALS = int(os.environ.get("CATACLYSM_PER_BOSS_TRIALS", "1000"))
-SECOND_TRIALS = int(os.environ.get("CATACLYSM_PER_BOSS_SECOND_TRIALS", "500"))
-TIERS = tuple(int(t) for t in os.environ.get("CATACLYSM_PER_BOSS_TIERS", "1,2,3,4,5,6,7,8").split(","))
+# RUN BY `sim/tests/test_analysis_scripts.py` THROUGH `runpy.run_path`, which names the module "<run_path>": then
+# the script runs a small sample in this process, so the test sees it print and finish in seconds. A process-pool
+# worker imports this file as "__mp_main__" and must run nothing at import, so the sample is keyed to that one name.
+SAMPLE = __name__ == "<run_path>"
+TRIALS = int(os.environ.get("CATACLYSM_PER_BOSS_TRIALS", "4" if SAMPLE else "1000"))
+SECOND_TRIALS = int(os.environ.get("CATACLYSM_PER_BOSS_SECOND_TRIALS", "2" if SAMPLE else "500"))
+TIERS = tuple(int(t) for t in os.environ.get("CATACLYSM_PER_BOSS_TIERS",
+                                             "1,2" if SAMPLE else "1,2,3,4,5,6,7,8").split(","))
 WORKERS = int(os.environ.get("CATACLYSM_PER_BOSS_WORKERS", str(max(1, (os.cpu_count() or 2) // 2))))
 RULES = ("A", "B", "C")
 PLAYS = ("at once", "wait")
@@ -89,7 +96,15 @@ def _arena_death_chance(player_power, tier, contributions_by_arena, final_risk, 
                                        per_floor_risk, reference_floors, growth, rate, cap)
 
 
-combat.arena_death_chance = _arena_death_chance
+@contextlib.contextmanager
+def one_arena_risk():
+    """`combat.arena_death_chance` answers for one arena while a campaign runs, and is put back after it."""
+    shipped = combat.arena_death_chance
+    combat.arena_death_chance = _arena_death_chance
+    try:
+        yield
+    finally:
+        combat.arena_death_chance = shipped
 
 
 # -- the rule's config -----------------------------------------------------------------------------------------------
@@ -309,7 +324,8 @@ def one(job):
     else:
         sim = PerBoss(per_boss_config(base, "full" if rule == "B" else "sqrt"), seed)
     policy = policies.ALL[policy_name]
-    r = sim.run(waiting(policy) if play == "wait" else policy)
+    with one_arena_risk():
+        r = sim.run(waiting(policy) if play == "wait" else policy)
     return {
         "setting": setting, "play": play, "tier": tier, "rule": rule, "seed": seed,
         "won": bool(r.won), "lost": bool(r.lost), "days": r.survived_days,
@@ -453,23 +469,36 @@ def check_predictions(all_records) -> bool:
     return ok
 
 
-def main() -> int:
+def run_all(workers: int) -> tuple[list[dict], bool]:
     jobs = [(setting, play, tier, rule, seed)
             for setting, (_, _, trials) in SETTINGS.items() for play in PLAYS
             for tier in TIERS for rule in RULES for seed in range(trials)]
-    print(f"{len(jobs)} campaigns, {WORKERS} workers, tiers {TIERS}", flush=True)
+    print(f"{len(jobs)} campaigns, {workers} workers, tiers {TIERS}", flush=True)
     start = time.time()
     records = []
-    with ProcessPoolExecutor(max_workers=WORKERS) as pool:
-        for i, rec in enumerate(pool.map(one, jobs, chunksize=8), 1):
+    if workers <= 1:
+        results = map(one, jobs)
+        pool = contextlib.nullcontext()
+    else:
+        pool = ProcessPoolExecutor(max_workers=workers)
+        results = pool.map(one, jobs, chunksize=8)
+    with pool:
+        for i, rec in enumerate(results, 1):
             records.append(rec)
             if i % 1000 == 0 or i == len(jobs):
                 print(f"  {i} done, {time.time() - start:.0f} s", flush=True)
     print(f"elapsed {time.time() - start:.0f} s", flush=True)
     report(records)
-    ok = check_predictions(records)
+    return records, check_predictions(records)
+
+
+def main() -> int:
+    _, ok = run_all(WORKERS)
     return 0 if ok else 1
 
 
 if __name__ == "__main__":
     sys.exit(main())
+elif SAMPLE:
+    print(f"*** A SAMPLE OF {TRIALS} AND {SECOND_TRIALS} CAMPAIGNS A CELL AT TIERS {TIERS}: EVERY SHARE IS NOISE. ***")
+    RECORDS, PREDICTIONS_1_AND_5_HELD = run_all(1)
