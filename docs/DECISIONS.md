@@ -2,6 +2,98 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-06 — Dungeons mix the creatures of every active Cataclysm, and each Cataclysm's objectives open only its own boss
+
+**Affects:** `docs/Cataclysm_GDD_v2.md` ("Dungeon Modifiers", "Enemy Modifiers", "Ending a Run", "How many objectives
+each Cataclysm asks for", "How many Cataclysms must be finished to unlock the Cataclysm dungeon" and "The Cataclysm
+dungeon as boss arenas") and `docs/Proposal_Cataclysm_Boss_Room.md` (where it states the arenas' order and the unlock
+rule). **Both rulings are design only: nothing in the game or the simulation is built to them yet.** The project owner
+said: "This work doesn't need to be done now btw, I just wanted to clarify it all before we got too far ahead".
+
+### Ruling A: dungeons with the creatures of every active Cataclysm
+
+The project owner, 2026-12-06, verbatim: "Well that's the point of having resistances, eventually you'll need to cap
+all 8. So yes, we do want mixed cataclysm dungeons spawning in enemies from all active cataclysms, and those enemies
+carry their damage type, modifiers shouldn't change their damage type."
+
+Ruled, not yet built:
+
+- **Each dungeon keeps one main Cataclysm**, the one that sent it.
+- **Dungeon modifiers: half from the main Cataclysm, the rest from the others.** At tier 2, 1 and 1. At tier 3, 3
+  modifiers: 2 from the main Cataclysm and 1 from one of the other two. The rest are spread as evenly as possible over
+  the other active Cataclysms: no other Cataclysm gets a second before each has one, and when they do not divide evenly,
+  which ones get the extra is picked at random. A Sacrificial dungeon has double the modifiers and splits them the same
+  way.
+- **Enemies: 50% the main Cataclysm's**, the rest spread as evenly as possible over the other active Cataclysms: no
+  other Cataclysm gets a second enemy before each has one, and when they do not divide evenly, which ones get the extra
+  is picked at random.
+- **Each enemy deals its own Cataclysm's damage type.** Its modifiers do not change it.
+- **Enemy modifiers: each modifier an enemy rolls has a 50% chance of coming from the main Cataclysm's list**, and
+  otherwise comes from the other active Cataclysms' lists. Generic modifiers stay open to every enemy.
+- **Drops lean toward the enemy's own Cataclysm.**
+- **Each Cataclysm's enemies carry a colour tint, and the name and the creature panel say which Cataclysm**, until War
+  and Death have creatures of their own.
+
+**It replaces the rule of 2026-11-25** (the design document's sentence beginning "An enemy draws its modifiers from
+its own Cataclysm's column and the Generic one"), once it is built. Today's game:
+`UCataclysmDungeonModifierRules::PoolFor` pools the columns of every active Cataclysm, each with an equal chance, and
+an enemy draws from its dungeon's Cataclysm's column and the Generic one.
+
+**Read by the session that wrote this entry, and to be confirmed when it is built:**
+
+- "Half, rounded up" from the main Cataclysm, which gives the owner's 1 of 2 and 2 of 3.
+- **The coordinating session's reading of "evenly/ish"**, from the owner's "the rest would be split evenly/ish
+  among the remaining active types": the rest, of modifiers and of enemies, are spread as evenly as possible over the
+  other active Cataclysms, so no other Cataclysm gets a second before each has one, and when they do not divide
+  evenly, which ones get the extra is picked at random. At tier 3 that is 2 from the main Cataclysm and 1 from one of
+  the other two; at tier 8, 4 modifiers go to 4 of the 7 other Cataclysms, one each.
+
+**Not settled:**
+
+- How a Generic modifier's chance sits beside the 50%.
+- How much drops lean toward the enemy's Cataclysm.
+- Whether the creatures a dungeon modifier raises, a Horde dungeon's waves and a Fallen City's creatures follow the
+  same split.
+
+### Ruling B: each Cataclysm's objectives open only its own boss
+
+The project owner, 2026-12-06, verbatim: "Or, we can make it so you can only fight the bosses of the quests you've
+cleared and then that type of quest dungeon stops spawning and the current ones are defeated and the dungeons and mobs
+stop rolling modifiers from that cataclysm?"
+
+The owner then chose from options the coordinating session wrote. These are that session's labels, not the owner's
+own words; "(Recommended)" marks the option it recommended. Ruled, not yet built:
+
+- **Clearing a Cataclysm's quest objectives opens only that Cataclysm's boss**: "When its boss dies (Recommended)".
+- **When that boss dies, the Cataclysm stops**: "All its dungeons (Recommended)". It sends no more dungeons of any
+  kind, every standing dungeon it sent is removed, and its dungeon modifiers and enemies leave the mix.
+- **The run is won when every active Cataclysm's boss is dead**: "Beat every active boss (Recommended)". Each boss is
+  fought in its own arena, in any order the player unlocks them.
+- **The quest counts are open**: "Measure first (Recommended)". Today's counts are Demonic 10, War 10, Death 5, and 58
+  across all eight (the simulation's `QUEST_OBJECTIVES`). The measurement compares the full counts against each count
+  divided by the square root of the number of Cataclysms faced, rounded up, with today's half rule as the baseline,
+  for the win rate and the days to win at each tier.
+
+**It replaces two rules**, once it is built:
+
+- The unlock rule "meet the quest objectives of half of the Cataclysms you are facing, rounded up" (the owner,
+  2026-09-06).
+- The order of 2026-12-02 and 2026-12-04: one arena per Cataclysm, fought in sequence, the newest Cataclysm's boss last
+  (issue [#3037](https://github.com/sdubois777/Cataclysm/issues/3037), `docs/Proposal_Cataclysm_Boss_Room.md`).
+
+**Not settled**, because the arena rules were written for one sealed sequence:
+
+- Which rung each boss holds, since the rung went by position.
+- Whether the door seals and health carries between arenas.
+- Which boss drops the hoard, since only the last arena's did.
+- The Last Stand as arenas.
+- The risk constants `M`.
+- How a saved Cataclysm dungeon converts when it loads.
+
+The design document lists these under "The Cataclysm dungeon as boss arenas".
+
+---
+
 ## 2026-12-06 — A boss writes its health to the log every 5 s in combat and on each phase change, starting attributes written mid-fight warn, and the creature panel says what it describes
 
 **Affects:** `game/Source/Cataclysm/Character/CataclysmEnemyCharacter.h` and `.cpp` (`BossHealthLine`, `NoteCombatFrame`, `NoteRegeneratedHealth`, the `Caller` argument of `ApplyStartingAttributes`), `game/Source/Cataclysm/Character/CataclysmCharacterBase.h` and `.cpp` (`OnHealthRegenerated`, called from `RegenerationStep`), `tools/tests/test_hooks_no_headless_test_can_drive_still_call_their_jobs.py` (the health read listed as a question), `game/Source/Cataclysm/Dungeon/CataclysmDungeonGameMode.cpp` (the one caller outside the setters), `game/Source/Cataclysm/Interface/CataclysmCreaturePanel.h` and `.cpp` (`LogsAChange`, `LogLineFor`), `game/Source/Cataclysm/Interface/CataclysmHUD.h` and `.cpp` (`DrawCreaturePanel`), `game/Source/Cataclysm/Tests/CataclysmBossHealthLogTests.cpp`, `tools/tests/test_boss_health_lines.py`.
