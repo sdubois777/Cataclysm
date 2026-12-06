@@ -841,9 +841,12 @@ public:
 	 * from `From` toward `Toward`, level at `From`'s height, reaches before something solid stops it, up to `MaxCm`.
 	 * Traced on the Visibility channel, the one a projectile's flight stops on (`ACataclysmProjectile::TraceStep`), and
 	 * STOPPED ONLY BY STATIC WORLD GEOMETRY: a part whose object type is WorldStatic, as the room's walls, floor and
-	 * stone pillars are (the "BlockAll" profile). EVERY PAWN IT MEETS IS PASSED THROUGH and the line traced on: a
-	 * player, a minion, a turret, a deployed trap (a minion), a creature, and the Soul Anchors and Psychic Conduits,
-	 * which are creatures. So is any other part that is not static geometry, the coordinating session's requirement of
+	 * stone pillars are (the "BlockAll" profile). NO PAWN MEETS IT IN PLAY: a player, a minion, a turret, a deployed
+	 * trap (a minion), a creature, and the Soul Anchors and Psychic Conduits, which are creatures, are pawns, and the
+	 * engine's Pawn and CharacterMesh profiles their capsules and meshes take both ignore Visibility. A PAWN THAT DID
+	 * BLOCK IT IS PASSED THROUGH and the line traced on; the object-type check would pass it as well, since a
+	 * capsule's type is Pawn, and both are kept. So is any other part that is not static geometry, the coordinating
+	 * session's requirement of
 	 * 2026-12-05: "Make sure nothing else that is not room geometry blocks it". `Ignore` is passed through as well.
 	 * PUBLIC FOR TESTS.
 	 * @param OutCover  what stopped it, or null when nothing did

@@ -7375,7 +7375,8 @@ were read for principles only, by the owner's "Inspiration is fine, copying is n
   pillar stands in front of, seen from the room's middle, is spared, because the line from the middle is traced
   against the room's geometry on the channel a projectile's flight stops on, and everything that is not the room's
   own static geometry is passed through: every creature, and a dropped item, a ground zone, a deployed trap or
-  gadget, a telegraph marker and a projectile.
+  gadget, a telegraph marker and a projectile. A creature's body does not meet that channel at all, and the trace
+  passes one that would.
   So its own Soul Anchors and Psychic Conduits never block it, nor does a player's turret. The project owner,
   2026-12-05, verbatim: "The easiest way to do the cover part is by making those big attacks behave like projectiles
   I think. That way they can hit walls and such but wont just go around them." and "The bosses soul anchors and

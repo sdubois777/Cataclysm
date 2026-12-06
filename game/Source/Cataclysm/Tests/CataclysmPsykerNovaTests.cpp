@@ -483,8 +483,13 @@ bool FCataclysmPsykerNovaStrikesTheOpen::RunTest(const FString&)
 	//   a creature behind a dropped item, and one behind a deployed trap -- struck, and inside it: nothing that is not
 	//   room geometry shelters (the coordinating session, 2026-12-05);
 	//   a creature behind a box that blocks the trace's channel and is WorldDynamic -- struck, and inside it. A dropped
-	//   item has no collision at all and a trap is a pawn, so neither reaches the trace's filter on parts that are not
-	//   WorldStatic; this box is what does (the coordinating session, 2026-12-05).
+	//   item has no collision at all and a trap is a pawn the channel does not meet, so neither reaches the trace's
+	//   filter on parts that are not WorldStatic; this box is what does (the coordinating session, 2026-12-05).
+	// NO PAWN MEETS THE CHANNEL IN PLAY: a character's capsule and mesh take the engine's Pawn and CharacterMesh
+	// profiles, and both ignore Visibility. So the turret's capsule is set to block it here, so that a pawn reaches the
+	// trace's pawn branch. That capsule's object type is Pawn, so the object-type check after the branch would ignore
+	// it as well: the two overlap, and a test failing with the branch broken shows the test notices a pawn treated as
+	// cover, not that the branch alone is needed (the coordinating session, 2026-12-05).
 	// THEN the pillar is broken, as in the channel: the drawn area is traced again and takes in the floor behind it, and
 	// the next strike reaches the player.
 	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
@@ -560,8 +565,23 @@ bool FCataclysmPsykerNovaStrikesTheOpen::RunTest(const FString&)
 	GiveHealth(BehindThePillar, 100000.0f);
 	GiveHealth(BehindTheTurret, 100000.0f);
 	Boss->SoulAnchors.Emplace(Anchor);
-	// HOW THE TURRET PASSES: it is a minion, a character, so a pawn, and the trace passes through every pawn.
+	// ITS TURRET IS A PAWN, a minion and so a character, and here its capsule blocks the channel, so the line to its
+	// player meets it (THE CONTROL) and it is the pawn branch that lets the line through.
 	TestTrue(TEXT("**its Bolt Turret is a pawn**"), Turret->IsA<APawn>());
+	if (!TestNotNull(TEXT("set-up: its turret's capsule"), Turret->GetCapsuleComponent()))
+	{
+		return false;
+	}
+	Turret->GetCapsuleComponent()->SetCollisionResponseToChannel(ECC_Visibility, ECR_Block);
+	{
+		FHitResult Raw;
+		const FVector From = Boss->PsychicNovaTraceOrigin();
+		const FVector Toward(BehindTheTurret->GetActorLocation().X, BehindTheTurret->GetActorLocation().Y, From.Z);
+		const bool bMet = World->LineTraceSingleByChannel(Raw, From, Toward, ECC_Visibility,
+			FCollisionQueryParams(SCENE_QUERY_STAT(CataclysmPsykerNovaTest), false, Boss));
+		TestTrue(TEXT("CONTROL: a plain trace on the channel toward the player behind its turret meets the turret"),
+				 bMet && Raw.GetActor() == Turret);
+	}
 
 	// A DROPPED ITEM AND A DEPLOYED TRAP, each 10 m out on a line of its own with a creature 14 m out behind it: 67.5 and
 	// 157.5 degrees from the pillar's way, between every other line here and clear of every pillar, which the set-up
@@ -668,8 +688,8 @@ bool FCataclysmPsykerNovaStrikesTheOpen::RunTest(const FString&)
 		return false;
 	}
 
-	// WHAT A PLAIN TRACE ON THE CHANNEL MEETS ON THE TURRET'S LINE, said in the log so a run shows whether the pass
-	// through creatures is what keeps the turret from sheltering its player.
+	// WHAT A PLAIN TRACE ON THE CHANNEL MEETS ON EACH OF THESE LINES, said in the log: the turret, whose capsule was set
+	// to block it above, and nothing on the item's and the trap's lines (the run of 2026-12-05).
 	for (const TPair<const TCHAR*, const AActor*>& Behind :
 		 TArray<TPair<const TCHAR*, const AActor*>>{{TEXT("its turret"), BehindTheTurret},
 													{TEXT("a dropped item"), BehindTheItem},

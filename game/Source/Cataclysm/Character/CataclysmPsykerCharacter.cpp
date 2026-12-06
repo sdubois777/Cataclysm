@@ -1882,7 +1882,9 @@ float ACataclysmPsykerCharacter::ReachAlongCm(const UWorld* World, const FVector
 	const FVector End = From + Along * MaxCm;
 
 	// A PROJECTILE'S CHANNEL, STOPPED ONLY BY STATIC WORLD GEOMETRY. A pawn met is ignored, and so is any part that is
-	// not WorldStatic, and the same line traced again, so the answer is the first wall, floor or stone pillar. The bound
+	// not WorldStatic, and the same line traced again, so the answer is the first wall, floor or stone pillar. No pawn
+	// meets it in play (the engine's Pawn and CharacterMesh profiles ignore Visibility), and the type check would pass
+	// one that did; the pawn branch is kept beside it all the same. The bound
 	// only stops a line that meets an absurd crowd; past it the line is taken to reach.
 	constexpr int32 MostPassedThrough = 64;
 	for (int32 Pass = 0; Pass < MostPassedThrough; ++Pass)
