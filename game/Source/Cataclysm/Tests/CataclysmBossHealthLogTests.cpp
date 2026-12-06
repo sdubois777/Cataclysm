@@ -209,6 +209,49 @@ bool FCataclysmBossWritesItsHealthOnAPhaseChange::RunTest(const FString&)
 // --------------------------------------------------------------------------
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(
+	FCataclysmCreatureBelowTheBossRungsWritesNoHealthLineOnAPhaseChange,
+	"Cataclysm.BossHealthLog.ACreatureBelowTheBossRungsWritesNoHealthLineWhenItsPhaseChanges",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmCreatureBelowTheBossRungsWritesNoHealthLineOnAPhaseChange::RunTest(const FString&)
+{
+	using namespace CataclysmBossHealthLogTest;
+
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("set-up: a world"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+
+	// THE CONTROL FOR `ABossWritesItsHealthOnAPhaseChange`: the same phase change, one rung below the bosses. Without it a
+	// condition that wrote the line for every creature, or for every creature but a boss, would pass that test's half.
+	ACataclysmEnemyCharacter* Herald =
+		EnemyAt(World, ACataclysmEnemyCharacter::FirstBossRarityStep - 1, FVector(0.0, 0.0, 100.0));
+	if (!TestNotNull(TEXT("set-up: a creature below the boss rungs"), Herald)
+		|| !TestFalse(TEXT("set-up: it is not a boss"), Herald->IsBoss()))
+	{
+		return false;
+	}
+	Herald->PhaseHealthFractions = {0.65f};
+	const float MaxHealth = Read(Herald, UCataclysmVitalAttributeSet::GetMaxHealthAttribute());
+
+	FHealthLineCapture Capture(TEXT("BOSS HEALTH"));
+	Herald->GetAbilitySystemComponent()->SetNumericAttributeBase(UCataclysmVitalAttributeSet::GetHealthAttribute(),
+																 MaxHealth * 0.6f);
+	Herald->RefreshPhase();
+	// ITS PHASE DID CHANGE, so the absence below is about the line and not about a phase that never moved.
+	if (!TestEqual(TEXT("set-up: in phase 2"), Herald->PhaseReached, 2))
+	{
+		return false;
+	}
+	TestEqual(TEXT("**no boss health line for a creature below the boss rungs**"), Capture.Read().Num(), 0);
+	return true;
+}
+
+// --------------------------------------------------------------------------
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(
 	FCataclysmStartingAttributesInCombatWarn,
 	"Cataclysm.BossHealthLog.StartingAttributesWrittenAfterTheFirstFrameInCombatWarnAndNameTheSetter",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)

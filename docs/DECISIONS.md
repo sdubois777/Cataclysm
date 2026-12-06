@@ -25,6 +25,7 @@ Unreal, new, in the group `Cataclysm.BossHealthLog.`:
 
 - `ABossWritesItsHealthOnItsFirstFrameInCombatAndEveryFiveSecondsAfter`
 - `ABossWritesItsHealthOnAPhaseChange`
+- `ACreatureBelowTheBossRungsWritesNoHealthLineWhenItsPhaseChanges` (the control: the same phase change one rung below the bosses writes no line)
 - `StartingAttributesWrittenAfterTheFirstFrameInCombatWarnAndNameTheSetter`
 - `ARelentlessBossSaysWhatItsRegenerationRestoredInEachWindow`
 - `TheCreaturePanelLogsEachCreatureItTakesUpAndEachHidingOnce`
