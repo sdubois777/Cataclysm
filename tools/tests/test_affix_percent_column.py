@@ -61,6 +61,9 @@ PERCENTAGE_STATS = [
     ("penetration", "subtracted from a target's resistance"),
     ("cooldown_reduction", "the attribute holds a percentage"),
     ("magic_find", "1 + MagicFind / 100 in CataclysmDropRoll"),
+    ("minion_bleed_chance", "a minion's ailment chance, capped at 100 in UCataclysmAilments::Application"),
+    ("minion_burn_chance", "the same"),
+    ("minion_necrosis_chance", "the same"),
 ]
 
 #: Stats that are pools, ratings, counts or amounts per second.

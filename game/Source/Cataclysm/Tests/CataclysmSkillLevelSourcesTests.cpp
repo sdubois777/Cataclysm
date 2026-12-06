@@ -7,6 +7,7 @@
 #include "AbilitySystem/CataclysmAbilitySystemComponent.h"
 #include "AbilitySystem/CataclysmClassResourceAttributeSet.h"
 #include "AbilitySystem/CataclysmCombatAttributeSet.h"
+#include "AbilitySystem/CataclysmAilments.h"
 #include "AbilitySystem/CataclysmCommand.h"
 #include "AbilitySystem/CataclysmDamageCalculation.h"
 #include "AbilitySystem/CataclysmDebuffs.h"
@@ -27,6 +28,11 @@
 #include "Items/CataclysmWeaponSlotsComponent.h"
 #include "Misc/ScopeExit.h"
 #include "Player/CataclysmPlayerState.h"
+#include "AbilitySystem/CataclysmStatPipeline.h"
+#include "Character/CataclysmPassiveTree.h"
+#include "Data/CataclysmDataRows.h"
+#include "Items/CataclysmDropRoll.h"
+#include "Items/CataclysmItem.h"
 #include "Tests/CataclysmTestWorld.h"
 
 /**
@@ -1523,6 +1529,249 @@ bool FCataclysmThrallBurnImpTest::RunTest(const FString&)
 	TestEqual(TEXT("THE LEVEL 3 IMP'S EXPLOSION BURN TICKS 25 TIMES 1.0567 SQUARED"), BlastAtThree.PerTick,
 			  BurnAtLevelOne * Factor, 1.0e-3f);
 	TestTrue(TEXT("AND THE EXPLOSION'S BURN CREDITS NOTHING"), BlastAtThree.Row.IsNone());
+	return true;
+}
+
+// ==========================================================================
+// 2026-12-06: a thrall's blow rolls its commander's minion chances to apply an ailment, as an imp's does (issue #3184).
+// ==========================================================================
+
+namespace CataclysmThrallMinionChanceTest
+{
+	using namespace CataclysmSkillLevelSourcesTest;
+
+	/**
+	 * The real tables' rows for these passive nodes, as stat lines, with a Death weapon so the Necromancer tree is not
+	 * dormant. The player here holds a Demonic Staff, which a passive allocation on its state would leave dormant, so the
+	 * rows are read from the tables and handed to the commander whole, as `ApplyTo` hands them.
+	 */
+	TMap<FName, FCataclysmStatInputs> PassiveLinesFor(const TArray<TPair<const TCHAR*, int32>>& Nodes)
+	{
+		FCataclysmPassiveAllocation Allocation;
+		for (const TPair<const TCHAR*, int32>& Each : Nodes)
+		{
+			Allocation.Add(FName(Each.Key), Each.Value);
+		}
+		TMap<FName, FCataclysmStatInputs> Lines;
+		for (const TPair<FName, TArray<FCataclysmStatModifier>>& Row : UCataclysmPassiveTree::ModifiersFor(
+				 Allocation, UCataclysmPassiveTree::LoadNodeTable(), UCataclysmPassiveTree::LoadEffectTable(),
+				 {FName(TEXT("Death"))}))
+		{
+			Lines.FindOrAdd(Row.Key).Modifiers = Row.Value;
+		}
+		return Lines;
+	}
+
+	/** What one +10 ring carrying this affix at its top tier and top roll grants, as stat lines. */
+	TMap<FName, FCataclysmStatInputs> RingLinesFor(const TCHAR* Affix)
+	{
+		FCataclysmItem Ring;
+		Ring.Base = FName(TEXT("Ring_Band"));
+		// AT +10, because every affix value the design states is the +10 figure (`UCataclysmItemValues`).
+		Ring.GearLevel = UCataclysmItemValues::MaxGearLevel;
+		FCataclysmRolledAffix Rolled;
+		Rolled.Affix = FName(Affix);
+		Rolled.Tier = UCataclysmItemValues::MaxAffixTier;
+		Rolled.Roll = 1.0f;
+		Ring.Affixes.Add(Rolled);
+		TMap<FName, FCataclysmStatInputs> Lines;
+		for (const TPair<FName, TArray<FCataclysmStatModifier>>& Row : UCataclysmItemModifiers::ModifiersFor(
+				 Ring, UCataclysmItemModifiers::LoadBaseTable(), UCataclysmDropRoll::LoadAffixTable()))
+		{
+			Lines.FindOrAdd(Row.Key).Modifiers = Row.Value;
+		}
+		return Lines;
+	}
+
+	/** Whether `Tag` runs on `Creature`, laid by `Laid`, crediting Subjugate's row as the thrall's own blow does. */
+	bool RunsLaidBy(ACataclysmEnemyCharacter* Creature, const FGameplayTag& Tag, const AActor* Laid)
+	{
+		const FActiveGameplayEffect* Running = SourcesRunning(Creature, Tag);
+		return Running
+			&& (Running->Spec.GetContext().GetInstigator() == Laid || Running->Spec.GetContext().GetEffectCauser() == Laid)
+			&& SourcesRowOf(Running) == SourcesSubjugate;
+	}
+}
+
+// --------------------------------------------------------------------------------------------------------------------
+// TM1. A thrall's blow lays Necrosis from its commander's Cold Hands; a creature that is no thrall's does not.
+// --------------------------------------------------------------------------------------------------------------------
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmThrallMinionChanceColdHandsTest,
+	"Cataclysm.ThrallMinionChance.AThrallsBlowLaysNecrosisFromItsCommandersColdHands",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * The player holds Cold Hands at 10 points, read from the real tables: a minion Necrosis chance of 40. A creature taken
+ * by the Staff's Subjugate strikes a creature with the ailment roll pinned at 39, under 40: Necrosis runs on it, laid by
+ * the thrall. With the roll pinned at 41, over 40, a second blow by the same thrall on another creature lays none, so it
+ * is Cold Hands' 40 that decides. THE CONTROL: a creature of the same figures that nobody took strikes a third creature
+ * at the roll of 39 and lays none. Prints "THRALL COLD HANDS".
+ */
+bool FCataclysmThrallMinionChanceColdHandsTest::RunTest(const FString&)
+{
+	using namespace CataclysmThrallMinionChanceTest;
+	using namespace CataclysmThrallBurnTest;
+
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a world"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+	const FGameplayTag Necrosis = UCataclysmDebuffs::NecrosisTag();
+	if (!TestTrue(TEXT("set-up: the Necrosis tag"), Necrosis.IsValid()))
+	{
+		return false;
+	}
+
+	FSourcesPlayer Player = SourcesStaffPlayerIn(World, FVector::ZeroVector);
+	UCataclysmSummonSkill* Take = Player.IsUsable() ? SourcesSummonSkillOfRow(Player.Abilities, SourcesSubjugate) : nullptr;
+	ACataclysmEnemyCharacter* Taken = Striker(World, FVector(3.0f * SourcesM, 0.0f, 0.0f));
+	if (!TestTrue(TEXT("set-up: a possessed player holding the Staff's Subjugate, and a wounded creature"), Take && Taken)
+		|| !TestTrue(TEXT("set-up: Subjugate takes it"), Take->Possess()))
+	{
+		return false;
+	}
+	// THE OTHERS ONLY NOW, past the skill's 15 m, so the take had one enemy within range to choose.
+	ACataclysmEnemyCharacter* Free = Striker(World, FVector(40.0f * SourcesM, 0.0f, 0.0f));
+	ACataclysmEnemyCharacter* UnderTheChance = SourcesStruckCreature(World, FVector(60.0f * SourcesM, 0.0f, 0.0f));
+	ACataclysmEnemyCharacter* OverTheChance = SourcesStruckCreature(World, FVector(80.0f * SourcesM, 0.0f, 0.0f));
+	ACataclysmEnemyCharacter* StruckByFree = SourcesStruckCreature(World, FVector(100.0f * SourcesM, 0.0f, 0.0f));
+	if (!TestTrue(TEXT("set-up: a creature nobody took, and three to strike"),
+				  Free && UnderTheChance && OverTheChance && StruckByFree))
+	{
+		return false;
+	}
+	UCataclysmAbilitySystemComponent* Commanders = Cast<UCataclysmAbilitySystemComponent>(Player.Abilities);
+	if (!TestNotNull(TEXT("set-up: the player's ability system"), Commanders))
+	{
+		return false;
+	}
+	Commanders->SetStatInputs(PassiveLinesFor({{TEXT("Necromancer_basic_spine_004"), 10}}));
+	const float Chance = UCataclysmAilments::MinionChancesFor(Player.Character, UCataclysmCommand::ThrallMinionTags())
+							 .FindRef(FName(TEXT("Cataclysm.AilmentChance.Necrosis")));
+
+	const CataclysmTestWorld::FScopedCritRoll NeverCrits(100.0f);
+	float TookUnder = 0.0f;
+	float TookByFree = 0.0f;
+	{
+		const CataclysmTestWorld::FScopedAilmentRoll Under(39.0f);
+		TookUnder = SourcesBlowFrom(Taken, UnderTheChance);
+		TookByFree = SourcesBlowFrom(Free, StruckByFree);
+	}
+	float TookOver = 0.0f;
+	{
+		const CataclysmTestWorld::FScopedAilmentRoll Over(41.0f);
+		TookOver = SourcesBlowFrom(Taken, OverTheChance);
+	}
+	AddInfo(FString::Printf(TEXT("THRALL COLD HANDS: the commander's minion Necrosis chance %.3f; the thrall's blows took "
+								 "%.3f (roll 39) and %.3f (roll 41) and laid Necrosis %d and %d; the free creature's "
+								 "took %.3f and laid %d"),
+							Chance, TookUnder, TookOver, SourcesRunning(UnderTheChance, Necrosis) != nullptr,
+							SourcesRunning(OverTheChance, Necrosis) != nullptr, TookByFree,
+							SourcesRunning(StruckByFree, Necrosis) != nullptr));
+
+	TestTrue(TEXT("set-up: the taken creature is commanded by the player"),
+			 UCataclysmCommand::CommanderOf(Taken) == Player.Character);
+	TestTrue(TEXT("set-up: every blow was dealt"), TookUnder > 0.0f && TookOver > 0.0f && TookByFree > 0.0f);
+	TestEqual(TEXT("PREMISE: COLD HANDS AT 10 POINTS GIVES THE COMMANDER'S MINIONS A NECROSIS CHANCE OF 40"), Chance, 40.0f,
+			  1.0e-3f);
+	TestTrue(TEXT("A THRALL'S BLOW UNDER THE CHANCE LAYS NECROSIS, THE THRALL LAID IT, AND IT CREDITS SUBJUGATE"),
+			 RunsLaidBy(UnderTheChance, Necrosis, Taken));
+	TestNull(TEXT("AND ITS BLOW OVER THE CHANCE LAYS NONE"), SourcesRunning(OverTheChance, Necrosis));
+	TestNull(TEXT("CONTROL: A CREATURE NOBODY TOOK LAYS NONE"), SourcesRunning(StruckByFree, Necrosis));
+	return true;
+}
+
+// --------------------------------------------------------------------------------------------------------------------
+// TM2. An affix's minion chance reaches a thrall's blow.
+// --------------------------------------------------------------------------------------------------------------------
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmThrallMinionChanceAffixTest,
+	"Cataclysm.ThrallMinionChance.AnAffixsMinionChanceReachesAThrallsBlow",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * The player holds what one +10 Ring carrying "Flat minion chance to bleed" at its top tier and top roll grants, read
+ * from the real tables: `minion_bleed_chance` 25. A creature taken by the Staff's Subjugate strikes a creature with the
+ * ailment roll pinned at 24, under 25: a Bleed runs on it, laid by the thrall. THE CONTROLS: the same thrall's blow on
+ * another creature with the roll pinned at 26 lays none, and a creature of the same figures that nobody took lays none
+ * at 24. Prints "THRALL AFFIX".
+ */
+bool FCataclysmThrallMinionChanceAffixTest::RunTest(const FString&)
+{
+	using namespace CataclysmThrallMinionChanceTest;
+	using namespace CataclysmThrallBurnTest;
+
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a world"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+	const FGameplayTag Bleed = UCataclysmDebuffs::BleedTag();
+	if (!TestTrue(TEXT("set-up: the Bleed tag"), Bleed.IsValid())
+		|| !TestNotNull(TEXT("set-up: the affix is a row of the affix table. If missing, DT_Affixes may be older than "
+							 "game/Data/Affixes.csv"),
+						UCataclysmDropRoll::LoadAffixTable()
+							? UCataclysmDropRoll::LoadAffixTable()->FindRow<FCataclysmAffixRow>(
+								  FName(TEXT("Stat_Flat_minion_chance_to_bleed")), TEXT("test"), false)
+							: nullptr))
+	{
+		return false;
+	}
+
+	FSourcesPlayer Player = SourcesStaffPlayerIn(World, FVector::ZeroVector);
+	UCataclysmSummonSkill* Take = Player.IsUsable() ? SourcesSummonSkillOfRow(Player.Abilities, SourcesSubjugate) : nullptr;
+	ACataclysmEnemyCharacter* Taken = Striker(World, FVector(3.0f * SourcesM, 0.0f, 0.0f));
+	if (!TestTrue(TEXT("set-up: a possessed player holding the Staff's Subjugate, and a wounded creature"), Take && Taken)
+		|| !TestTrue(TEXT("set-up: Subjugate takes it"), Take->Possess()))
+	{
+		return false;
+	}
+	// THE OTHERS ONLY NOW, past the skill's 15 m, so the take had one enemy within range to choose.
+	ACataclysmEnemyCharacter* Free = Striker(World, FVector(40.0f * SourcesM, 0.0f, 0.0f));
+	ACataclysmEnemyCharacter* UnderTheChance = SourcesStruckCreature(World, FVector(60.0f * SourcesM, 0.0f, 0.0f));
+	ACataclysmEnemyCharacter* OverTheChance = SourcesStruckCreature(World, FVector(80.0f * SourcesM, 0.0f, 0.0f));
+	ACataclysmEnemyCharacter* StruckByFree = SourcesStruckCreature(World, FVector(100.0f * SourcesM, 0.0f, 0.0f));
+	UCataclysmAbilitySystemComponent* Commanders = Cast<UCataclysmAbilitySystemComponent>(Player.Abilities);
+	if (!TestTrue(TEXT("set-up: a creature nobody took, three creatures to strike, and the player's ability system"),
+				  Free && UnderTheChance && OverTheChance && StruckByFree && Commanders))
+	{
+		return false;
+	}
+	Commanders->SetStatInputs(RingLinesFor(TEXT("Stat_Flat_minion_chance_to_bleed")));
+	const float Chance = UCataclysmAilments::MinionChancesFor(Player.Character, UCataclysmCommand::ThrallMinionTags())
+							 .FindRef(FName(TEXT("Cataclysm.AilmentChance.Bleed")));
+
+	const CataclysmTestWorld::FScopedCritRoll NeverCrits(100.0f);
+	float TookUnder = 0.0f;
+	float TookByFree = 0.0f;
+	{
+		const CataclysmTestWorld::FScopedAilmentRoll Under(24.0f);
+		TookUnder = SourcesBlowFrom(Taken, UnderTheChance);
+		TookByFree = SourcesBlowFrom(Free, StruckByFree);
+	}
+	float TookOver = 0.0f;
+	{
+		const CataclysmTestWorld::FScopedAilmentRoll Over(26.0f);
+		TookOver = SourcesBlowFrom(Taken, OverTheChance);
+	}
+	AddInfo(FString::Printf(TEXT("THRALL AFFIX: the commander's minion Bleed chance %.3f; the thrall's blows took %.3f "
+								 "(roll 24) and %.3f (roll 26) and laid a Bleed %d and %d; the free creature's took %.3f "
+								 "and laid %d"),
+							Chance, TookUnder, TookOver, SourcesRunning(UnderTheChance, Bleed) != nullptr,
+							SourcesRunning(OverTheChance, Bleed) != nullptr, TookByFree,
+							SourcesRunning(StruckByFree, Bleed) != nullptr));
+
+	TestTrue(TEXT("set-up: the taken creature is commanded by the player"),
+			 UCataclysmCommand::CommanderOf(Taken) == Player.Character);
+	TestTrue(TEXT("set-up: every blow was dealt to health"), TookUnder > 0.0f && TookOver > 0.0f && TookByFree > 0.0f);
+	TestEqual(TEXT("PREMISE: THE RING'S TOP ROLL GIVES THE COMMANDER'S MINIONS A BLEED CHANCE OF 25"), Chance, 25.0f,
+			  1.0e-3f);
+	TestTrue(TEXT("A THRALL'S BLOW UNDER THE AFFIX'S CHANCE LAYS A BLEED, THE THRALL LAID IT, AND IT CREDITS SUBJUGATE"),
+			 RunsLaidBy(UnderTheChance, Bleed, Taken));
+	TestNull(TEXT("CONTROL: ITS BLOW OVER THE CHANCE LAYS NONE"), SourcesRunning(OverTheChance, Bleed));
+	TestNull(TEXT("CONTROL: A CREATURE NOBODY TOOK LAYS NONE"), SourcesRunning(StruckByFree, Bleed));
 	return true;
 }
 
