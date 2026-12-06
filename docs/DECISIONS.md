@@ -100,11 +100,11 @@ Each of these patches grows to up to 1.41 times its radius in exchange.
 9. Two imps' chaos pools at one point merge.
 10. A creature on the monsters' side still stacks.
 
-**Changed, each because the ruling merges what it counted:**
+**Changed existing tests:**
 - `Cataclysm.StatExemption.EveryStatWithNoAttributeIsActuallyRead`'s `only_one_persistent_area` probe. A plain caster's second blink now leaves three zones, not four. Its start patch merges into the first blink's arrival patch, because both come from one skill's own ground, so they have one key.
 - `Cataclysm.NecromancerDetonation.LingeringRotMassGraveAndLastBreathFollowADetonationAndNothingFollowsWithoutThem`. B's rot is laid 2.5 m from A's and inside its 3 m, so one zone stands, with one merge taken, in place of two. It carries B's figures.
 - `Cataclysm.ProjectileCount.EachShotOfARackLeavesTheZoneARowGivesItAndTheRowsCombine` now counts the zones laid (each standing zone plus the zones it took over): 3 and 9, as before. It also counts the zones standing: 1, because the three single shots stop at one point; and 3, one where each of the count's three fanned rays stops.
-- **One test still passes by 1.07 cm:** `Cataclysm.ProjectileCount.NShotsThatDoNotPierceGoOffNTimesAndEachLeavesItsZone`. Its fanned shots stop 151.07 cm apart against a zone radius of 150 cm, so they do not merge. A change to the shot's speed, the fan's angle or the zone's radius would make them merge.
+- `Cataclysm.ProjectileCount.NShotsThatDoNotPierceGoOffNTimesAndEachLeavesItsZone` now counts the zones laid, as the rack test does. Its fanned shots stop 151.07 cm apart against a zone radius of 150 cm, so today they do not merge, by 1.07 cm. Counting the zones standing would have failed on any change to the shot's speed, the fan's angle or the zone's radius, for a reason unrelated to the test's name. Changed on the coordinating session's instruction, under the owner's rule that a fragile test is fixed when it is found.
 
 ---
 

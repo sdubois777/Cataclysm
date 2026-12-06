@@ -1892,7 +1892,10 @@ bool FCataclysmNShotsGoOffNTimesTest::RunTest(const FString&)
 		}
 		FlyAll(Skill);
 		OutLost = LostBy(Enemies);
-		return EveryInstanceZones(World);
+		// THE ZONES LAID, NOT THE ZONES STANDING, since one skill's zones that land inside one another merge (ruled
+		// 2026-12-06). The fanned shots stop about 1.51 m apart against the row zone's 1.5 m, so they stand apart today
+		// by about a centimetre; counting what was laid keeps "N shots leave N zones" true whichever way that falls.
+		return EveryInstanceZonesLaid(World);
 	};
 
 	const TCHAR* Zone = UCataclysmDamageCalculation::ZoneAtImpactSecondsStat;
