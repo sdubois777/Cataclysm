@@ -9,6 +9,7 @@
 #include "Character/CataclysmEnemyCharacter.h"
 #include "Character/CataclysmEnemyModifiers.h"
 #include "Dungeon/CataclysmDungeonGameMode.h"
+#include "Interface/CataclysmCreaturePanel.h"
 #include "Engine/World.h"
 #include "Misc/OutputDeviceRedirector.h"
 #include "Misc/ScopeExit.h"
@@ -23,6 +24,7 @@
  *   2. A warning when `ApplyStartingAttributes`, which writes health again, runs after an enemy's first frame in combat,
  *      naming the setter that called it.
  *   3. On a boss carrying Relentless, the health its regeneration restored in each 5 s window.
+ *   4. The creature panel under the boss strip: each creature it takes up, and each time it is hidden for one.
  *
  * The frame is driven by hand (`NoteCombatFrame`), because no automation test ticks a world;
  * `tools/tests/test_boss_health_lines.py` checks `Tick` calls it.
@@ -305,6 +307,71 @@ bool FCataclysmRelentlessBossSaysWhatItRestored::RunTest(const FString&)
 			 Lines[0].Contains(FString::Printf(TEXT("regenerated %.0f health in the last 5.0 s"), Restored)));
 	TestTrue(TEXT("**and what it is meant to restore a second**"),
 			 Lines[0].Contains(FString::Printf(TEXT("of its maximum health a second is %.0f"), Designed)));
+	return true;
+}
+
+// --------------------------------------------------------------------------
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(
+	FCataclysmCreaturePanelLogsEachChangeOnce,
+	"Cataclysm.BossHealthLog.TheCreaturePanelLogsEachCreatureItTakesUpAndEachHidingOnce",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmCreaturePanelLogsEachChangeOnce::RunTest(const FString&)
+{
+	using namespace CataclysmBossHealthLogTest;
+
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("set-up: a world"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+
+	const ACataclysmEnemyCharacter* First = EnemyAt(World, 0, FVector(0.0, 0.0, 100.0));
+	const ACataclysmEnemyCharacter* Second = EnemyAt(World, 0, FVector(800.0, 0.0, 100.0));
+	if (!TestNotNull(TEXT("set-up: a creature"), First) || !TestNotNull(TEXT("set-up: another"), Second))
+	{
+		return false;
+	}
+
+	TestTrue(TEXT("the first creature the panel takes up is written"),
+			 UCataclysmCreaturePanel::LogsAChange(nullptr, false, First, false));
+	TestFalse(TEXT("the same creature on the next frame is not"),
+			  UCataclysmCreaturePanel::LogsAChange(First, false, First, false));
+	TestTrue(TEXT("another creature is"), UCataclysmCreaturePanel::LogsAChange(First, false, Second, false));
+	TestTrue(TEXT("the same creature hidden under the boss strip is"),
+			 UCataclysmCreaturePanel::LogsAChange(Second, false, Second, true));
+	TestFalse(TEXT("and still hidden on the next frame is not"),
+			  UCataclysmCreaturePanel::LogsAChange(Second, true, Second, true));
+	TestTrue(TEXT("and shown again is"), UCataclysmCreaturePanel::LogsAChange(Second, true, Second, false));
+	TestFalse(TEXT("CONTROL: no creature described writes nothing"),
+			  UCataclysmCreaturePanel::LogsAChange(First, false, nullptr, false));
+	return true;
+}
+
+// --------------------------------------------------------------------------
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(
+	FCataclysmCreaturePanelLineSaysWhatItDescribes,
+	"Cataclysm.BossHealthLog.TheCreaturePanelLineGivesTheNameHealthAndWhetherItIsTheBoss",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmCreaturePanelLineSaysWhatItDescribes::RunTest(const FString&)
+{
+	const FString Shown = UCataclysmCreaturePanel::LogLineFor(TEXT("Soul Anchor"), 750.0f, 1000.0f, false, false);
+	TestEqual(TEXT("a creature described"), Shown,
+			  FString(TEXT("CREATURE PANEL: now describing Soul Anchor: health 750 of 1000, 75.0%; it is not the boss.")));
+
+	const FString Hidden = UCataclysmCreaturePanel::LogLineFor(TEXT("Psyker"), 163679.0f, 251814.0f, true, true);
+	TestTrue(TEXT("hidden for the boss: says it is hidden"),
+			 Hidden.StartsWith(TEXT("CREATURE PANEL: hidden, because the boss strip stands in for Psyker:")));
+	TestTrue(TEXT("hidden for the boss: its health and maximum"), Hidden.Contains(TEXT("health 163679 of 251814, 65.0%")));
+	TestTrue(TEXT("hidden for the boss: and that it is the boss"), Hidden.EndsWith(TEXT("it is the boss.")));
+
+	TestTrue(TEXT("a creature with no name is still named"),
+			 UCataclysmCreaturePanel::LogLineFor(FString(), 1.0f, 2.0f, false, false)
+				 .Contains(UCataclysmCreaturePanel::UnnamedCreature));
 	return true;
 }
 

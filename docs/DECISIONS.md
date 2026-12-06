@@ -2,19 +2,20 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
-## 2026-12-06 — A boss writes its health to the log every 5 s in combat and on each phase change, and starting attributes written mid-fight warn
+## 2026-12-06 — A boss writes its health to the log every 5 s in combat and on each phase change, starting attributes written mid-fight warn, and the creature panel says what it describes
 
-**Affects:** `game/Source/Cataclysm/Character/CataclysmEnemyCharacter.h` and `.cpp` (`BossHealthLine`, `NoteCombatFrame`, `NoteRegeneratedHealth`, the `Caller` argument of `ApplyStartingAttributes`), `game/Source/Cataclysm/Character/CataclysmCharacterBase.h` and `.cpp` (`OnHealthRegenerated`, `HealthNowForTheRegenerationCount`, read in `RegenerationStep`), `game/Source/Cataclysm/Dungeon/CataclysmDungeonGameMode.cpp` (the one caller outside the setters), `game/Source/Cataclysm/Tests/CataclysmBossHealthLogTests.cpp`, `tools/tests/test_boss_health_lines.py`.
+**Affects:** `game/Source/Cataclysm/Character/CataclysmEnemyCharacter.h` and `.cpp` (`BossHealthLine`, `NoteCombatFrame`, `NoteRegeneratedHealth`, the `Caller` argument of `ApplyStartingAttributes`), `game/Source/Cataclysm/Character/CataclysmCharacterBase.h` and `.cpp` (`OnHealthRegenerated`, `HealthNowForTheRegenerationCount`, read in `RegenerationStep`), `game/Source/Cataclysm/Dungeon/CataclysmDungeonGameMode.cpp` (the one caller outside the setters), `game/Source/Cataclysm/Interface/CataclysmCreaturePanel.h` and `.cpp` (`LogsAChange`, `LogLineFor`), `game/Source/Cataclysm/Interface/CataclysmHUD.h` and `.cpp` (`DrawCreaturePanel`), `game/Source/Cataclysm/Tests/CataclysmBossHealthLogTests.cpp`, `tools/tests/test_boss_health_lines.py`.
 
 ### Why
 
-In the seventh play of the Psyker's fight the owner saw the boss's health go back to full during a Psychic Nova, phased the Psyker a second time, and saw no flying phase. The owner's words: "yeah the healthbar at the top refilled." The log of that fight does not show a refill. Rebuilt from its hit lines, the Psyker's health fell steadily, from 72.85% when the Nova began to the 65.0% its phase-two line gives. **The cause is not found.** The top bar reads the same health and maximum as the phase check, and no line in that log was written when the boss's health was written or regenerated. So whether the health refilled or only the display did cannot be told from that log. The coordinating session asked for three lines so the next fight settles it, and ruled that Relentless itself is not changed until the line shows what it does.
+In the seventh play of the Psyker's fight the owner saw the boss's health go back to full during a Psychic Nova, phased the Psyker a second time, and saw no flying phase. The owner's words: "yeah the healthbar at the top refilled." The log of that fight does not show a refill. Rebuilt from its hit lines, the Psyker's health fell steadily, from 72.85% when the Nova began to the 65.0% its phase-two line gives. **The cause is not found.** The top bar reads the same health and maximum as the phase check, and no line in that log was written when the boss's health was written or regenerated. So whether the health refilled or only the display did cannot be told from that log. The coordinating session asked for three lines so the next fight settles it, and ruled that Relentless itself is not changed until the line shows what it does. It asked for a fourth because the creature panel, which describes the last creature the cursor was on, stands directly under the boss strip: a full-health creature described there is the best remaining explanation, and the log could not say whether one was.
 
 ### What it writes
 
 - **On a boss** (rarity rung 4 and up), on its first frame with a target, every 5 s after that while it has one (`BossHealthLineIntervalSeconds`), and on every phase change: `BOSS HEALTH (<why>): <boss> in phase <n> of <count>: health <h> of <max>, <percent>%`. When the boss has a maximum energy shield, the line adds `; energy shield <es> of <max>`.
 - **On any enemy**, a Warning whenever `ApplyStartingAttributes` runs after the creature's first frame in combat: `<creature>: ApplyStartingAttributes ran from <caller> after its first frame in combat, with health <h> of <max> before it; it writes every starting figure again, health included.` Each of the nine setters that call it passes its own name, and so does the floor's every-creature modifier in the game mode. A Python check fails if a call outside the tests passes no name.
 - **On a boss carrying Relentless**, with each 5 s health line: `RELENTLESS: <boss> regenerated <amount> health in the last <seconds> s, <rate> a second; its health regeneration reads <rate> a second, and <share>% of its maximum health a second is <amount>.` The amount is what the regeneration steps actually restored. `RegenerationStep` reads health either side of `UCataclysmRegeneration::ApplyStep` and passes the difference to `OnHealthRegenerated`, so a step that restores nothing counts nothing.
+- **From the creature panel**, once each time it takes up a different creature and once each time it is hidden for one because the boss strip stands in (`UCataclysmCreaturePanel::SuppressedBy`): `CREATURE PANEL: now describing <name>: health <h> of <max>, <percent>%; it is not the boss.`, or `CREATURE PANEL: hidden, because the boss strip stands in for <name>: ...; it is the boss.` A creature held on screen writes one line, not one a frame (`LogsAChange`).
 
 The health read in `RegenerationStep` goes through a member, `HealthNowForTheRegenerationCount`. Calling the vital set's getter there directly would have added an unregistered call to that hook, and `tools/tests/test_hooks_no_headless_test_can_drive_still_call_their_jobs.py` fails on an unregistered call. The read is instrumentation, neither a job of the step nor a question that decides one. `test_boss_health_lines.py` pins the read itself.
 
@@ -26,6 +27,8 @@ Unreal, new, in the group `Cataclysm.BossHealthLog.`:
 - `ABossWritesItsHealthOnAPhaseChange`
 - `StartingAttributesWrittenAfterTheFirstFrameInCombatWarnAndNameTheSetter`
 - `ARelentlessBossSaysWhatItsRegenerationRestoredInEachWindow`
+- `TheCreaturePanelLogsEachCreatureItTakesUpAndEachHidingOnce`
+- `TheCreaturePanelLineGivesTheNameHealthAndWhetherItIsTheBoss`
 
 The last one also records, as information, the health the regeneration timer actually restored over the window. Python, new: `tools/tests/test_boss_health_lines.py`.
 

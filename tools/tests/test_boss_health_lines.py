@@ -107,6 +107,20 @@ def test_the_relentless_line_is_written_with_the_health_line() -> None:
     assert "NoteRegeneratedHealth(" in forward
 
 
+def test_the_creature_panel_writes_its_line_before_it_is_hidden() -> None:
+    """`DrawCreaturePanel` asks `LogsAChange` and writes `LogLineFor` before it returns for a creature the strip covers.
+
+    A line written after that return would never say the panel was hidden, which is half of what it is for.
+    """
+    hud = SOURCE / "Interface" / "CataclysmHUD.cpp"
+    draw = body_of(read_code(hud), "void ACataclysmHUD::DrawCreaturePanel")
+    asks = draw.find("UCataclysmCreaturePanel::LogsAChange(")
+    writes = draw.find("UCataclysmCreaturePanel::LogLineFor(")
+    hidden_return = draw.find("if (bHiddenUnderTheBossStrip)")
+    assert -1 not in (asks, writes, hidden_return), "DrawCreaturePanel must ask, write the line, then return when hidden"
+    assert asks < writes < hidden_return
+
+
 def test_the_reader_finds_a_call_only_outside_a_comment() -> None:
     """CONTROL: a call named only in a comment is not found."""
     commented = without_comments("void F()\n{\n\t// NoteCombatFrame(1.0f, true);\n}\n")
