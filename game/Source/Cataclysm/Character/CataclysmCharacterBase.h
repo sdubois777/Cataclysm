@@ -842,6 +842,16 @@ protected:
 	 */
 	virtual void AfterRegenerationStep() {}
 
+	/**
+	 * Called in every `RegenerationStep` with the health its regeneration changed, after minus before. EMPTY HERE.
+	 * `ACataclysmEnemyCharacter` counts it for a boss's Relentless line, added after the owner's seventh play of the Psyker's fight, 2026-12-06,
+	 * when the owner saw its boss bar refill during a Psychic Nova and the log could not say why.
+	 */
+	virtual void OnHealthRegenerated(float Restored) {}
+
+	/** The health `RegenerationStep` reads either side of its step for `OnHealthRegenerated`; 0 with no ability system. */
+	float HealthNowForTheRegenerationCount() const;
+
 	/** Fires every UCataclysmRegeneration::StepSeconds while alive. */
 	FTimerHandle RegenerationTimer;
 
