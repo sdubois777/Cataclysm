@@ -2,6 +2,136 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-06 — Each Cataclysm's quest count shrinks with the square root of the Cataclysms faced
+
+**Affects:** `docs/Cataclysm_GDD_v2.md` ("How many objectives each Cataclysm asks for", and the last bullet of the
+2026-12-06 ruling under "How many Cataclysms must be finished to unlock the Cataclysm dungeon"). **Ruled, not yet
+built**: nothing in `sim/cataclysm_sim/` or the game changes here. `QUEST_OBJECTIVES` and `cataclysms_required` keep
+today's counts and today's half rule until the per-Cataclysm bosses of the entry below are built.
+
+The project owner, 2026-12-06, after the measurement below, verbatim: "Shrinking counts seems like the best probably".
+That is rule C of the measurement: **each Cataclysm asks for its full count divided by the square root of the number
+of Cataclysms faced, rounded up.** It answers the "Measure first (Recommended)" choice in the entry below.
+
+| Full count | 1 faced | 2 | 3 | 4 | 5 | 6 | 7 | 8 faced |
+| --: | --: | --: | --: | --: | --: | --: | --: | --: |
+| 10 (Demonic, War, Celestial) | 10 | 8 | 6 | 5 | 5 | 5 | 4 | 4 |
+| 8 (Chaos) | 8 | 6 | 5 | 4 | 4 | 4 | 4 | 3 |
+| 5 (Death, Pestilence, Famine, The Void) | 5 | 4 | 3 | 3 | 3 | 3 | 2 | 2 |
+
+Computed twice, with floating-point square roots and as the smallest whole k with k x k x faced at least full x full;
+both give this table. At tier 8 the eight counts total 23, against 58 at the full counts.
+
+**Read by the session that measured it, and to be confirmed when it is built:** the number faced is the number of
+Cataclysms the tier starts with (`active_cataclysm_count`), and a count does not change when another Cataclysm's boss
+dies. That is how it was measured.
+
+### The measurement
+
+`sim/analyse_per_cataclysm_bosses.py`, commit 09fbffc78, run with `CATACLYSM_PER_BOSS_WORKERS=8 python -u
+analyse_per_cataclysm_bosses.py`: 72,000 campaigns in 609 s, exit 0. Three rules on the same seeds at tiers 1 to 8:
+
+- **A**: today's model. The boss dungeon opens at half the active Cataclysms finished, rounded up.
+- **B**: the per-Cataclysm bosses of the entry below, each Cataclysm asking for its full count.
+- **C**: the same bosses, each count divided by the square root of the Cataclysms faced, rounded up. Chosen.
+
+When a boss dies its Cataclysm leaves the surge draw, so its quest dungeons and its share of the quest-dungeon chance
+(`quest_chance_per_cataclysm_held`) stop with it. Its standing dungeons are removed with no reward and no
+contribution, and its modifiers leave the pool. No campaign had a stopped Cataclysm's dungeon standing on a later day.
+
+**Main setting: the Explorer tree as designed, `chase_quests`, static surges, 1,000 campaigns a cell.** Won %, fighting each boss as soon as it opens, then the paired difference in points with one paired standard error:
+
+| Tier | A | B | C | B - A | C - A |
+| --: | --: | --: | --: | --: | --: |
+| 1 | 40.3 | 40.3 | 40.3 | +0.0 +/- 0.0 | +0.0 +/- 0.0 |
+| 2 | 36.4 | 22.8 | 25.3 | -13.6 +/- 1.9 | -11.1 +/- 2.1 |
+| 3 | 20.6 | 13.1 | 21.8 | -7.5 +/- 1.7 | +1.2 +/- 1.8 |
+| 4 | 18.3 | 10.8 | 9.4 | -7.5 +/- 1.5 | -8.9 +/- 1.5 |
+| 5 | 9.9 | 10.1 | 10.4 | +0.2 +/- 1.2 | +0.5 +/- 1.3 |
+| 6 | 5.7 | 6.2 | 5.3 | +0.5 +/- 1.0 | -0.4 +/- 1.0 |
+| 7 | 3.1 | 2.6 | 3.8 | -0.5 +/- 0.7 | +0.7 +/- 0.8 |
+| 8 | 2.1 | 2.0 | 1.5 | -0.1 +/- 0.6 | -0.6 +/- 0.6 |
+
+Won % and never fought % (no boss arena entered, won or lost; the Last Stand not counted), fighting at once -> waiting:
+
+| Tier | A won | B won | C won | A never fought | B never fought | C never fought |
+| --: | --: | --: | --: | --: | --: | --: |
+| 1 | 40.3 -> 21.4 | 40.3 -> 21.4 | 40.3 -> 21.4 | 4.9 -> 23.4 | 4.9 -> 23.4 | 4.9 -> 23.4 |
+| 2 | 36.4 -> 27.6 | 22.8 -> 16.2 | 25.3 -> 15.1 | 9.9 -> 87.3 | 8.9 -> 13.4 | 2.8 -> 7.1 |
+| 3 | 20.6 -> 17.1 | 13.1 -> 11.7 | 21.8 -> 9.1 | 73.4 -> 100.0 | 3.6 -> 3.6 | 0.4 -> 0.4 |
+| 4 | 18.3 -> 14.3 | 10.8 -> 10.8 | 9.4 -> 8.1 | 80.9 -> 100.0 | 17.6 -> 17.6 | 0.6 -> 0.6 |
+| 5 | 9.9 -> 9.9 | 10.1 -> 10.1 | 10.4 -> 10.4 | 99.6 -> 100.0 | 30.9 -> 30.9 | 2.0 -> 2.0 |
+| 6 | 5.7 -> 5.7 | 6.2 -> 6.2 | 5.3 -> 5.3 | 100.0 -> 100.0 | 43.2 -> 43.2 | 4.0 -> 4.0 |
+| 7 | 3.1 -> 3.1 | 2.6 -> 2.6 | 3.8 -> 3.8 | 100.0 -> 100.0 | 53.5 -> 53.5 | 1.3 -> 1.3 |
+| 8 | 2.1 -> 2.1 | 2.0 -> 2.0 | 1.5 -> 1.5 | 100.0 -> 100.0 | 56.7 -> 56.7 | 1.7 -> 1.7 |
+
+**Second setting: no empire tree, `triage`, 500 campaigns a cell.** Won %, fighting each boss as soon as it opens, then the paired difference in points with one paired standard error:
+
+| Tier | A | B | C | B - A | C - A |
+| --: | --: | --: | --: | --: | --: |
+| 1 | 30.8 | 30.8 | 30.8 | +0.0 +/- 0.0 | +0.0 +/- 0.0 |
+| 2 | 27.8 | 20.8 | 22.4 | -7.0 +/- 1.8 | -5.4 +/- 2.5 |
+| 3 | 21.8 | 19.4 | 18.6 | -2.4 +/- 1.6 | -3.2 +/- 2.5 |
+| 4 | 14.6 | 12.4 | 9.6 | -2.2 +/- 1.3 | -5.0 +/- 2.1 |
+| 5 | 11.8 | 10.0 | 8.6 | -1.8 +/- 1.2 | -3.2 +/- 1.9 |
+| 6 | 5.6 | 7.0 | 4.8 | +1.4 +/- 0.8 | -0.8 +/- 1.4 |
+| 7 | 3.2 | 3.6 | 2.6 | +0.4 +/- 0.6 | -0.6 +/- 1.0 |
+| 8 | 2.2 | 2.0 | 1.8 | -0.2 +/- 0.5 | -0.4 +/- 0.8 |
+
+Won % and never fought % (no boss arena entered, won or lost; the Last Stand not counted), fighting at once -> waiting:
+
+| Tier | A won | B won | C won | A never fought | B never fought | C never fought |
+| --: | --: | --: | --: | --: | --: | --: |
+| 1 | 30.8 -> 4.0 | 30.8 -> 4.0 | 30.8 -> 4.0 | 30.2 -> 100.0 | 30.2 -> 100.0 | 30.2 -> 100.0 |
+| 2 | 27.8 -> 22.2 | 20.8 -> 20.0 | 22.4 -> 20.2 | 37.2 -> 100.0 | 37.2 -> 65.2 | 25.2 -> 48.2 |
+| 3 | 21.8 -> 22.0 | 19.4 -> 19.4 | 18.6 -> 15.0 | 94.0 -> 100.0 | 58.0 -> 58.0 | 10.0 -> 10.0 |
+| 4 | 14.6 -> 14.6 | 12.4 -> 12.4 | 9.6 -> 9.2 | 96.8 -> 100.0 | 64.0 -> 64.0 | 6.0 -> 6.0 |
+| 5 | 11.8 -> 11.8 | 10.0 -> 10.0 | 8.6 -> 8.6 | 100.0 -> 100.0 | 64.2 -> 64.2 | 4.8 -> 4.8 |
+| 6 | 5.6 -> 5.6 | 7.0 -> 7.0 | 4.8 -> 4.8 | 100.0 -> 100.0 | 63.8 -> 63.8 | 6.0 -> 6.0 |
+| 7 | 3.2 -> 3.2 | 3.6 -> 3.6 | 2.6 -> 2.6 | 100.0 -> 100.0 | 70.2 -> 70.2 | 0.4 -> 0.4 |
+| 8 | 2.2 -> 2.2 | 2.0 -> 2.0 | 1.8 -> 1.8 | 100.0 -> 100.0 | 68.2 -> 68.2 | 2.0 -> 2.0 |
+
+**Waiting is worse.** A second play enters a boss arena only when the model's death chance for it is at or below
+`death_risk_tolerance` (0.35, the threshold every shipped policy already uses through `_safe`), so at a win chance of
+at least 65%. It does not help under any rule:
+- At tier 1 the single boss stays above 35% death chance, so the player holds back until the empire falls. The win
+  share falls from 40.3% to 21.4% in the main setting and from 30.8% to 4.0% in the second.
+- At tiers 5 to 8 nothing changes, seed for seed. No boss was held back, because each boss's death chance was already
+  at or below 0.35 when it opened.
+- Rule C's 27 to 39% of campaigns lost in a boss arena at tiers 5 to 8 come from fighting several bosses in a row, each
+  at up to 35% risk. They do not come from entering at bad odds.
+
+**What the figures say.** At tiers 5 to 8 the three rules win within about 1 point of each other in the main setting,
+and within 3.2 in the second. At tiers 2 to 4 both new rules lose 2 to 14 points against A, except C at tier 3 in the main setting,
+which gains 1.2 +/- 1.8. The rules differ most in
+how often a player fights a boss at all. Under A, 73 to 100% of campaigns at tiers 3 to 8 never enter a boss arena,
+because the single boss dungeon rarely opens before the Last Stand. Under B, 31 to 70% never do at tiers 5 to 8. Under
+C it is 0.4 to 10% at tiers 3 to 8.
+
+**A separate open problem: tiers 5 to 8 win only 1.5 to 11.8% under every rule**, in both settings, and the Last Stand
+ends 52 to 98% of those runs. The quest-count rule does not fix that, and this entry does not claim to.
+
+**Judgements of the session that measured it, not the owner's:**
+- The bosses are held to today's total difficulty, set by the coordinating session. Every boss killed before the last
+  is at the Boss rung with `earlier_arena_risk`, and the boss whose death wins the run is at the Cataclysm Boss rung
+  with `final_arena_risk` (M = 30).
+- Each boss is one arena with 1 floor, its walk `_walk_days(1, ...)`. So killing a boss early does not pay the 100 to
+  150 floors of power today's single boss dungeon pays.
+- A defeated ordinary dungeon with no sender, or whose sender has stopped, is a contribution spread evenly over the
+  bosses still alive.
+- The Last Stand is left unchanged: today's fight at the Pillar, sized by the Cataclysms still active.
+- In the waiting play, the boss is entered at any odds when the day limit is near or when the player would otherwise
+  stand idle with the forge unaffordable.
+
+**Registered before the runs**, so a reader can see what failed:
+- Held: tier 1 gives identical campaigns under B and C; no stopped Cataclysm's dungeon stands.
+- Mostly not held: B has the lowest win share and the most days at tiers 3 to 8 (held in 2 of 12 cells on win share).
+- Not held:
+  - Waiting lowers C's arena losses at tiers 3 to 8: held in 4 of 12 cells, all at tiers 3 and 4.
+  - Waiting raises A's tier 1 win share: it lowered it in both settings.
+
+---
+
 ## 2026-12-06 — Using a skill halves the player's movement speed while the use lasts, as a final multiplier; a movement skill's press ends it and Unstoppable removes it
 
 **Affects:** `game/Source/Cataclysm/Character/CataclysmPlayerCharacter.h` and `.cpp` (`SkillUseMovementSpeedShare`, `ApplyWalkSpeedWithTheSkillUseSlow`, `RefreshMovementSpeed`, `WalkSpeedToKeepPaceWithCm`), `game/Source/Cataclysm/AbilitySystem/CataclysmAbilitySystemComponent.h` and `.cpp` (`NoteSlowedUseBegan`, `NoteSlowedUseEnded`, `EndTheSkillUseSlow`, `OnSkillUseSlowChanged`), `game/Source/Cataclysm/AbilitySystem/CataclysmSkillTemplate.h` and `.cpp` (`SlowsWhileInUse`, `BeginTheUseSlow`, `NoteTheActIsOver`, `SecondsOfTheWholeSwing`, `SkillUseSlowGraceSeconds`), `game/Source/Cataclysm/AbilitySystem/CataclysmSkillTemplates.cpp` (a projectile's act ends when its shots leave; a planted weapon's act ends at the plant), `game/Source/Cataclysm/Character/CataclysmCharacterBase.h` and `.cpp` (`WalkSpeedToKeepPaceWithCm`), the pace readers in `CataclysmCommand.cpp`, `CataclysmGroundZone.cpp`, `CataclysmMinion.cpp`, `CataclysmShadowImages.cpp`, `CataclysmEnemyController.cpp` and `CataclysmDungeonGameMode.cpp`, and `docs/Cataclysm_GDD_v2.md` (under "Movement speed is measured in metres per second").
