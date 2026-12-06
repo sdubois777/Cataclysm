@@ -2,6 +2,46 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-06 — A summoner's `minion_<ailment>_chance` stats give its minions' blows their own chance to apply each ailment, priced as the summoned imp's burn
+
+**Affects:** `game/Source/Cataclysm/Character/CataclysmPlayerClassStats.cpp` (13 stats with no attribute), `game/Source/Cataclysm/AbilitySystem/CataclysmAilments.h` and `.cpp` (`MinionChancesFor`, `MinionStatFor`, `FCataclysmLaidByAMinion`, and a trailing argument on `RollChancesOn` and `Apply`), `game/Source/Cataclysm/AbilitySystem/CataclysmMinion.cpp` (`AttackTarget` rolls them), `game/Source/Cataclysm/Tests/CataclysmMinionAilmentChanceTests.cpp` (new), `game/Source/Cataclysm/Tests/CataclysmStatExemptionTests.cpp` (13 probes), `tools/tests/test_stat_lookups_hand_over_what_they_should.py` (two entries). Issue #3098, Part 6.
+
+### The rule this builds on
+
+The design document, under "Everything else is blocked unless a modifier says "minion"": a minion does not take the summoner's "chance to apply an ailment", and "If a modifier does not name minions, it does not reach one." So a summoner's own `bleed_chance` and the ten ailment-chance gems never reach a minion's blow, and until this change nothing gave a minion a chance of its own. That stays true: a minion's blow still carries none of the summoner's own chances (`bCarriesNoAilmentChance`, issue #899).
+
+### What the coordinating session ruled, 2026-12-06
+
+1. **One stat per ailment, asked with the minion's tags.** `minion_bleed_chance`, `minion_poison_chance`, `minion_disease_chance`, `minion_void_splinter_chance`, `minion_necrosis_chance`, `minion_burn_chance`, `minion_madness_chance`, `minion_cripple_chance`, `minion_weaken_chance`, `minion_shred_chance` and `minion_stun_chance`, each the player's own stat's name after "minion_", plus `minion_cripple_magnitude` and `minion_weaken_magnitude` beside the two ailments that have a magnitude stat. They are the summoner's stat lines, read by `UCataclysmAilments::MinionChancesFor` through `StatForSkill` with the minion's type tags, so a row can scope a chance to `Minion.Creature`, `Minion.Machine` or one family. `minion_weaken_magnitude` was added beside `minion_cripple_magnitude` and kept by the same session, to match it.
+2. **Rolled where the minion's blow lands, with the minion as the applier**, through the roll a player's blow takes (`RollChancesOn`). So the owner's ailment rules hold as they hold for a player: a blow must land more than nought on a living target; a bleed needs health reached ("bleed should be the only ailment that doesn't apply against energy shield", the owner, 2026-11-26); a chance at or above 100 is not rolled, and the part above 100 becomes magnitude.
+3. **Priced as the summoned imp's burn** (ruled 2026-09-17 and issue #2784, Q4): a damage over time is the status row's flat figure times the magnitude, not scaled by either side's damage over time stats, times the summoning skill's level factor on a creature, and each tick credits the row that summoned the minion. A share of current health takes no level factor, as `ApplyShareOfHealthOverTime` takes none.
+4. **Machines are included**, because the summoner's `minion_damage` already reaches a machine's blow: `AttackTarget` multiplies every blow with a figure above nought by `UCataclysmCommand::SummonerMultiplierAgainst(Summoner, "minion_damage", ...)` with the machine's tags, and no branch skips machines. The roll sits at the same place, so a row scoped to `Minion.Machine` reaches gadgets and traps.
+5. **The Conduit keystone moves no stats.** It credits the blows; it does not turn a summoner's own chances into minion chances.
+
+### What waits on the owner
+
+Nothing in the game grants these stats yet. Three things are put to the owner and not built:
+- **The three item affixes** that would grant minion ailment chances, and their 5 to 25% band, which the coordinating session will set after the owner rules.
+- **Moving Cold Hands and Grave Cold onto the new stat.** These two Death passive nodes lay Necrosis today through the summoner (`ApplyStatusOf`, the summoner as the applier). Moving them onto `minion_necrosis_chance` would make the minion the applier and price it as above. Until the owner rules, they are unchanged.
+- **The design workbook (`docs/All_Things_Cataclysm.xlsx`) is not touched.**
+
+### The research, re-fetched 2026-12-06
+
+| Game | A minion gets the player's ailment chance? | Minion chance stats | Source |
+|---|---|---|---|
+| Path of Exile 1 | No. "Neither passive skills nor stats from the player's equipment affect minions unless they specifically state" (the wiki Minion page) | One per ailment: "Minions have 8% chance to Poison Enemies on Hit" and 16%, on Crucible weapon mods | https://poedb.tw/us/markdown_raw?oldid=4277, https://poedb.tw/us/Poisoned |
+| Path of Exile 2 | No | A sceptre mod: "Minions have (40—49)% increased Magnitude of Damaging Ailments" | https://poe2db.tw/us/Ailments |
+| Last Epoch | No | "Minion Chance to Inflict Bleed on Hit", a prefix for Helmet and Body Armor, Primalist only, +30 to 34% at tier 1 up to +52 to 62% at tier 5 on a helmet | https://lastepoch.tunklab.com/affix/primalist_minion_chance_to_inflict_bleed_on_hit |
+| Torchlight Infinite | No | One generic stat: "+6% chance for Minions to inflict Damaging Ailments" and +12% on Warlock talents (beta data) | https://tlidb.com/en/Warlock |
+
+**What the research settles:** a minion's chance to apply an ailment is its own stat and not the summoner's, in every game checked. Path of Exile and Last Epoch name the ailment in the stat; Torchlight uses one stat for all. **What it does not settle, and is this game's judgement:** per-ailment stats over one generic stat (chosen to match the player's eleven chance stats one for one), and the pricing. No source states how strongly a minion's ailment should scale; Last Epoch scales it from minion stats and Path of Exile 2 has a minion magnitude stat. The imp's burn was chosen because it is this game's existing answer for a minion's damage over time.
+
+### Tests
+
+Unreal, new, `Cataclysm.MinionAilments.` (7): the stat list holds every derived name (13); an imp lays poison with `minion_poison_chance` 100 and none without it, laid by the imp; the summoner's own `poison_chance` 100 does not reach its imp's blow; a blow a 100,000 energy shield took whole lays no bleed and still poisons; a chance of 250 lays 2.5 times the poison, +100% `dot_damage` on the summoner changes nothing, and a level factor of 2 on a creature lays twice; a chance scoped to `Minion.Machine` does not reach an imp and one scoped to `Minion.Creature` does; a ballista's blow lays poison from a `Minion.Machine`-scoped chance. Unreal, changed: 13 probes in `Cataclysm.StatExemption.EveryStatWithNoAttributeIsActuallyRead`. Python: `test_every_call_site_is_in_the_inventory` lists the two new `StatForSkill` calls.
+
+---
+
 ## 2026-12-05 — The Psyker after the owner's sixth play: its areas follow the walk-out rule at 5.92 m/s with every warning 1.1 s, it attacks every 1.5 seconds on shorter cooldowns, Dive and Mind Rain reach the whole room from the air, Psychic Nova comes every 20 seconds, the split bodies throw as they land and hold 2.5 times their share, its smaller attacks strike harder, its pillar shots lay Infernal Brand, and the log says what it chose, each block a pillar takes and how high it flies
 
 **Affects:** `game/Source/Cataclysm/Character/CataclysmPsykerCharacter.h` and `.cpp` (the walk-out constants, the areas, the cooldowns, its attack interval, Dive's and Mind Rain's reach, the Nova's interval and line, the bodies' first throws, the hover line, the damage percentages, the pillar shots' interval and their on-hit modifiers, the bodies' health), `game/Source/Cataclysm/AbilitySystem/CataclysmProjectile.h` (a comment), `CataclysmEnemyController.h` and `.cpp` (the choice line), `game/Source/Cataclysm/Dungeon/CataclysmBreakablePillar.h` and `.cpp` (the block line), `docs/Proposal_Psyker_Boss_Fight.md` ("The owner's sixth play, 2026-12-05" and the attack rows), `docs/Cataclysm_GDD_v2.md` (the walk-out paragraph under "The wind-up has a ceiling" and the Psyker subsection).

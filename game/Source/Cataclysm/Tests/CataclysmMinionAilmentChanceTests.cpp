@@ -412,7 +412,12 @@ bool FCataclysmMinionAilmentsPricingTest::RunTest(const FString&)
 		MoreDot.Bucket = ECataclysmStatBucket::Increased;
 		MoreDot.Source = ECataclysmModifierSource::Enchantment;
 		MoreDot.Value = 100.0f;
-		Inputs.FindOrAdd(FName(TEXT("dot_damage"))).Modifiers.Add(MoreDot);
+		// WITH THE CLASS LINE'S BASE OF 100, as a character's `dot_damage` line carries (`AsMultiplierForSkill` divides
+		// by 100), so the line reads 200: twice. With a base of nought it would read nought, and a pricing that wrongly
+		// read it would refuse the poison rather than double it.
+		FCataclysmStatInputs& DotLine = Inputs.FindOrAdd(FName(TEXT("dot_damage")));
+		DotLine.Base = 100.0f;
+		DotLine.Modifiers.Add(MoreDot);
 		WithDotDamage.AbilitySystem->SetStatInputs(MoveTemp(Inputs));
 	}
 
