@@ -18,7 +18,8 @@ ruled at 30 (section "What moved between 2026-12-02 and 2026-12-04" below).
 ## The recommendation in one paragraph
 
 Replace the 100 to 150 floor Cataclysm dungeon with **one boss arena for each
-active Cataclysm, fought in sequence, with the newest Cataclysm's boss last**.
+active Cataclysm, fought in sequence, with the newest Cataclysm's boss last (the sequence and the order were
+replaced by the project owner on 2026-12-06: see the next paragraph)**.
 The last arena holds a boss at the Cataclysm Boss rarity rung and decides the
 run; the earlier arenas hold bosses at the Boss rung. **Every ordinary dungeon
 the player defeats is one contribution to the boss of the Cataclysm that sent
@@ -198,7 +199,8 @@ split between arenas. Those are labelled as judgements below.
 1. **One arena per active Cataclysm** (1 at tier 1, rising to 8 at tier 8).
    Each arena is one room, not a floor to walk: the player enters, the boss is
    there, and the door seals until one of them dies. **Judgement.**
-2. **The order: oldest Cataclysm first, the newest last.** The newest is the
+2. **The order: oldest Cataclysm first, the newest last (replaced by the project owner on 2026-12-06: any
+   order the player unlocks them).** The newest is the
    one that sends the Cataclysm dungeon today (`OpenCataclysmDungeonIfEarned`
    stamps it; the simulation's `active_types[-1]`). Its boss is at the
    Cataclysm Boss rung, as the Gatekeeper is today; the bosses before it are at

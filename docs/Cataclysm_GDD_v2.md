@@ -5971,7 +5971,7 @@ done now btw, I just wanted to clarify it all before we got too far ahead". `doc
 
 **Today's rule, built, until the ruling above is built:**
 
-**An enemy draws its modifiers from its own Cataclysm's column and the Generic one, and an enemy belongs to the Cataclysm that sent its dungeon.** A dungeon Death sent fills with Death's creatures: each deals Death damage, meets the player's Death resistance, is struck by "damage against Death", and draws from the Death and Generic columns. This holds while the seven Demonic creatures stand in for Death's and War's own, which are not yet designed: the project owner accepted on 2026-11-24 that "a Death or War dungeon's Demonic bodies belong to that Cataclysm (deal its damage type, draw its modifiers)". It holds for all eight Cataclysms, and for every creature the dungeon places: its floors, a Horde dungeon's waves, the creatures its dungeon modifiers raise (The Reaper in a dungeon War sent is War's, though the row is Death's), and the Cataclysm Boss in the Cataclysm's own dungeon. The Gatekeeper's called Imps are the Gatekeeper's Cataclysm. A Fallen City is sent by nobody, and its creatures belong to the run's newest active Cataclysm (the Cataclysm of the dungeon whose hit felled the city is not recorded). The Corrupted Stalker and the corrupted double are not the Cataclysm's creatures: each deals its own build's damage type, the Stalker its entry's and the double the one its character chose at creation. The things a dungeon modifier stands on a floor to be destroyed are not creatures and keep their own type. **Soul Harvest's "demons" are the dungeon's own creatures**, whichever Cataclysm sent it, so the row works in a Death or War dungeon as in a Demonic one. `docs/DECISIONS.md`, 2026-11-25.
+**An enemy draws its modifiers from its own Cataclysm's column and the Generic one, and an enemy belongs to the Cataclysm that sent its dungeon (today's rule, replaced by the ruling of 2026-12-06 above once that ruling is built).** A dungeon Death sent fills with Death's creatures: each deals Death damage, meets the player's Death resistance, is struck by "damage against Death", and draws from the Death and Generic columns. This holds while the seven Demonic creatures stand in for Death's and War's own, which are not yet designed: the project owner accepted on 2026-11-24 that "a Death or War dungeon's Demonic bodies belong to that Cataclysm (deal its damage type, draw its modifiers)". It holds for all eight Cataclysms, and for every creature the dungeon places: its floors, a Horde dungeon's waves, the creatures its dungeon modifiers raise (The Reaper in a dungeon War sent is War's, though the row is Death's), and the Cataclysm Boss in the Cataclysm's own dungeon. The Gatekeeper's called Imps are the Gatekeeper's Cataclysm. A Fallen City is sent by nobody, and its creatures belong to the run's newest active Cataclysm (the Cataclysm of the dungeon whose hit felled the city is not recorded). The Corrupted Stalker and the corrupted double are not the Cataclysm's creatures: each deals its own build's damage type, the Stalker its entry's and the double the one its character chose at creation. The things a dungeon modifier stands on a floor to be destroyed are not creatures and keep their own type. **Soul Harvest's "demons" are the dungeon's own creatures**, whichever Cataclysm sent it, so the row works in a Death or War dungeon as in a Demonic one. `docs/DECISIONS.md`, 2026-11-25.
 
   
 
@@ -7697,7 +7697,7 @@ The owner then chose, from options the coordinating session wrote (their labels,
 
 **Today's rule, built, until the ruling above is built:**
 
-A character faces more than one Cataclysm from difficulty tier 2 onwards, and all eight at tier 8. **To unlock the Cataclysm dungeon, meet the quest objectives of half of the Cataclysms you are facing, rounded up.** The project owner ruled it on 2026-09-06, verbatim:
+A character faces more than one Cataclysm from difficulty tier 2 onwards, and all eight at tier 8. **To unlock the Cataclysm dungeon, meet the quest objectives of half of the Cataclysms you are facing, rounded up (today's rule, replaced by the ruling of 2026-12-06 above once that ruling is built).** The project owner ruled it on 2026-09-06, verbatim:
 
 > what if we did something a bit more creative. For instance something like, you have to meet the quest objectives for half of the cataclysms you're facing in order to unlock the cataclysm dungeon. So if you're facing 4, you have to complete 2 quests, 8 would be 4. For odd numbers do something like 3 you need 2, 5 you need 3, 7 you need 4? Since what quest dungeons spawn during a surge, if any, is random, this might make it a bit more interesting.
 
@@ -7724,7 +7724,7 @@ At one Cataclysm the rule gives one, so it reduces to the single count the table
 
   
 
-**Ruled 2026-12-02 and 2026-12-04, not yet built (#3037): its depth is replaced by one boss arena per active Cataclysm**, the newest Cataclysm's boss last, and the ordinary dungeons defeated become contributions to those bosses instead of floors. Where it stands, when it opens and who sends it are unchanged. See the next section.
+**Ruled 2026-12-02 and 2026-12-04, not yet built (#3037): its depth is replaced by one boss arena per active Cataclysm**, the newest Cataclysm's boss last (that order is replaced by the ruling of 2026-12-06 in the next section: any order), and the ordinary dungeons defeated become contributions to those bosses instead of floors. Where it stands, when it opens and who sends it are unchanged. See the next section.
 
   
 
@@ -7754,12 +7754,12 @@ add are about one in fifteen of its depth.
 ### **The arenas**
 
 - **Replaced 2026-12-06 (above), for the next two bullets: the arenas are not fought in sequence.**
-- **One arena per active Cataclysm**, fought in sequence: one at tier 1, eight at tier 8. On 2026-12-02 the
+- **One arena per active Cataclysm**, fought in sequence (replaced by the ruling of 2026-12-06 above: in any order, each opened by its own Cataclysm's objectives): one at tier 1, eight at tier 8. On 2026-12-02 the
   project owner chose "One per active Cataclysm (Rec.)". That and the other choices this section quotes from that day
   are the labels of options the coordinating session wrote and the owner picked, not the owner's own words; "(Rec.)"
   marks the option the coordinating session recommended. Each arena is one room, not a floor to walk: the player
   enters, the boss is there, and the door seals until one of them dies.
-- **The oldest Cataclysm's boss first, the newest's last.** The last arena holds a boss at the Cataclysm Boss rung;
+- **The oldest Cataclysm's boss first, the newest's last (replaced by the ruling of 2026-12-06 above: any order).** The last arena holds a boss at the Cataclysm Boss rung;
   the arenas before it hold bosses at the Boss rung.
 - **Every arena's boss holds five times the health its rung gives**, before what the player's clearing gives it
   (below). Ruled by the coordinating session on 2026-12-05 under the project owner's delegation, after the owner
@@ -7898,7 +7898,7 @@ same day:
 - **The arenas raise no save version.** Since 2026-11-27 a save of an older version is refused outright (issue
   [#2928](https://github.com/sdubois777/Cataclysm/issues/2928)), so a raised version is the one change that certainly
   loses a save. New fields are added so that a field missing from a file keeps its default.
-- **A Cataclysm dungeon saved in today's shape becomes the arena sequence when it loads**: one arena per active
+- **A Cataclysm dungeon saved in today's shape becomes the arena sequence when it loads (open since the ruling of 2026-12-06 above replaced the sequence)**: one arena per active
   Cataclysm, the newest last. It is converted once, on load, and saved in the new shape after.
 - **A save in the new shape loads and saves again unchanged.**
 
