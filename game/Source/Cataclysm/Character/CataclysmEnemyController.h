@@ -972,6 +972,23 @@ public:
 	bool IsAbilityReady(int32 Index) const;
 
 	/**
+	 * The line a Cataclysm arena boss's brain says as it chooses, once its attack interval has run: what it chose, or
+	 * nothing, at what distance, and for each ability of its present phase whether it was ready, cooling down and for
+	 * how long, or out of range and what its range is. `Chosen` is `INDEX_NONE` for nothing. The coordinating
+	 * session's ruling, 2026-12-05: the owner's sixth Psyker fight could not say why it never began Dive. Said by
+	 * `UseAbilitiesOn` for an arena boss only, and at most once each `ChoiceLineRepeatSeconds` while the choice is the
+	 * same. PUBLIC FOR TESTS.
+	 */
+	FString AbilityChoiceLine(float DistanceCm, int32 Chosen) const;
+
+	/** The shortest time between two of those lines that name the same choice: a choice repeats each thinking pass
+	 *  while the creature turns, and nothing is chosen each pass while nothing is in range. */
+	static constexpr float ChoiceLineRepeatSeconds = 2.0f;
+
+	/** The text that begins it. */
+	static const TCHAR* AbilityChoicePrefix;
+
+	/**
 	 * Whether a wind-up that lands at `LandsAt` is due at world time `Now`.
 	 *
 	 * AT ITS OWN LENGTH, NOT ON THE NEXT THINKING PASS. Issue #2808, the owner's
@@ -1249,6 +1266,11 @@ private:
 
 	/** Start each ability far enough in the past to be ready immediately. */
 	static constexpr float NeverUsed = -1000000.0f;
+
+	/** When it last said `AbilityChoiceLine`, and what that line chose; below nought until the first. */
+	float LastChoiceLineAt = -1000000.0f;
+	int32 LastChoiceLineChosen = INDEX_NONE;
+	bool bHasSaidAChoice = false;
 
 	/**
 	 * Carry on a wind-up already in progress, landing it if it is due.

@@ -5818,7 +5818,7 @@ For a creature with the standard 0.48 metre body that is **6.5 metres**. Above i
 
 **One exception: a Cataclysm's boss, since 2026-12-05.** After playing the Psyker the project owner said, verbatim: "and much larger aoes on some of his attacks... it takes no effort to avoid them", and: "Also, make sure that boss actually does damage. Not everything needs to be some slow wind up ability the player can dodge, it's ok if they get hit by stuff. This is a gear check as well as a boss fight". Asked how, they chose "Bigger, same warning", whose description read: "Bosses may go past 6.5 m without a longer warning, so the slowest classes sometimes need a movement skill to get out." The coordinating session ruled on that under the owner's delegation. For a Cataclysm's boss, and no other creature:
 
-- **Its areas may be larger than their wind-up lets the slowest class walk out of, with the warning left as it was.** Since the owner's third play of 2026-12-05 the Psyker's areas centred on the player follow one rule, a judgement of the coordinating session's: radius = 4 m/s x (warning - 0.3 s), the default walking speed (`ACataclysmPlayerCharacter::DefaultWalkSpeedCmPerSecond`) after 0.3 seconds to see the marker. So Hurled Ruin's burst is 4.4 metres (warned 1.4 seconds, its lift and its flight), Dive's line 9.6 metres wide (1.5 seconds) and Mind Rain's circles 4.4 metres (1.4 seconds). A player at the default speed walks out from the middle with nothing to spare; the slowest class cannot, and a faster class or a Movement skill can. Until then Dive's line was 8 metres wide, Mind Rain's circles 4 metres, and Hurled Ruin had no marker. Such an area stays under the shortest Movement-shape skill range, 8 metres, so a Movement skill always gets out.
+- **Its areas may be larger than their wind-up lets the slowest class walk out of, with the warning left as it was.** Since the owner's third play of 2026-12-05 the Psyker's areas centred on the player follow one rule, a judgement of the coordinating session's: radius = speed x (warning - 0.3 s), 0.3 seconds being the time to see the marker. **Since the owner's sixth play of 2026-12-05 the speed is 5.92 m/s**, the speed the owner's character moved at in that fight, assumed for a player at the end of tier 1; the owner, verbatim: "I'm not sure what it is, maybe its abilities need shorter cooldowns or something to make it interesting. I think we can assume a player at the end of t1 will have a higher movespeed like I do." Every one of these areas is warned 1.1 seconds, so each radius is 4.736 metres rounded down to the 10 centimetres: Hurled Ruin's burst is 4.7 metres (its 0.7 second lift and 0.4 second flight), Dive's line 9.4 metres wide and Mind Rain's circles 4.7 metres. A player at 5.92 m/s walks out from the middle with nothing to spare; one at the default walking speed of 4 m/s (`ACataclysmPlayerCharacter::DefaultWalkSpeedCmPerSecond`) cannot, and a Movement skill can. From the third play until the sixth the speed was 4 m/s: 4.4 metres over 1.4 seconds for Hurled Ruin and Mind Rain, and 9.6 metres wide over 1.5 seconds for Dive. Until the third, Dive's line was 8 metres wide, Mind Rain's circles 4 metres, and Hurled Ruin had no marker. Such an area stays under the shortest Movement-shape skill range, 8 metres, so a Movement skill always gets out.
 - **An attack that kills from full health and reaches the whole room is escaped by cover, not by walking.** The Psyker's Psychic Nova and its finale, Psychic Collapse with none of its bodies killed, strike from the room's middle and spare what a wall or a stone pillar stands in front of, and only the ground they can reach is marked. Psychic Collapse with one or two bodies killed is smaller and can also be walked out of in its warning. Until 2026-12-05 Psychic Collapse was the cap for the body the boss stands in, 6.72 metres for its unscaled 0.7 metre body and 7.76 metres at the Cataclysm Boss rung.
 - **The telegraph rule protects the player from its heavy hits only. Its steady damage is meant to land**, and need not be avoidable by walking: a quick cast (the Psyker's Psychic Bolt, under the quick cast rule below), an aura held on (its Psychic Pressure, under the exemption above), and **damage from its protectors for as long as they stand** (the Psyker's pillar shots, each of which can be stepped aside from in flight), whose stated answer is breaking them. Until the second play of 2026-12-05 those were beams that could not be dodged, and the owner rejected them (below).
 
@@ -7335,16 +7335,16 @@ were read for principles only, by the owner's "Inspiration is fine, copying is n
 | Attack or mechanic | Phase | What the player must do |
 | :-- | :-- | :-- |
 | Mind Lash: a 120° cone, 3 m out | 1, 3 | Step out of the cone |
-| Hurled Ruin: a block of floor thrown as a projectile that stops on geometry, bursting 4.4 m where its circle is drawn | 1, 3 | Put a pillar between themselves and the Psyker, or walk out of the circle; each pillar breaks after three blocks |
+| Hurled Ruin: a block of floor thrown as a projectile that stops on geometry, bursting 4.7 m where its circle is drawn | 1, 3 | Put a pillar between themselves and the Psyker, or walk out of the circle; each pillar breaks after three blocks |
 | Psychic Echo: the path the player walked in the last 3 seconds erupts | 1, 3 | Leave the glowing path and do not walk back along it |
 | Soul Anchors, each holding 30% of its maximum health | 1 | Break the anchors |
 | Ascension and Psychic Conduits, each holding 30% of its maximum health | 2 | Break the conduits |
-| Dive: a flight along a line 9.6 m wide, to the room's wall | 2 | Step off the line, or use a Movement skill |
-| Mind Rain: three circles of 4.4 m, one every 0.7 s, each where the player stands as it is placed | 2 | Keep moving |
+| Dive: a flight along a line 9.4 m wide, to the room's wall | 2 | Step off the line, or use a Movement skill |
+| Mind Rain: three circles of 4.7 m, one every 0.7 s, each where the player stands as it is placed | 2 | Keep moving |
 | The Fall: the last conduit breaks and it lands, taking 50% more damage for 6 seconds | end of 2 | Be near it and spend everything |
 | Mirror Split | 3 | Kill as many of its three bodies as possible before they join |
 | Psychic Collapse: cast from the room's middle as the bodies join and every 20 seconds after, sheltered from as Psychic Nova is; by the bodies killed, 22 m, 14.7 m or 7.3 m, at 2600%, 1740% or 860% of a hit, warned for 3.1 s, 4.6 s or 9.3 s | 3 | Get behind a pillar, or, after a kill, walk out |
-| Psychic Nova: every 25 seconds it jumps to the room's middle and, after a 2.0 s channel, strikes everything in the room at 1200% of a hit, except what a wall or a stone pillar shelters from the middle, traced as a projectile's line is | 1, 2, 3 | Get behind a pillar; only the ground it can reach is marked |
+| Psychic Nova: every 20 seconds it jumps to the room's middle and, after a 2.0 s channel, strikes everything in the room at 1200% of a hit, except what a wall or a stone pillar shelters from the middle, traced as a projectile's line is | 1, 2, 3 | Get behind a pillar; only the ground it can reach is marked |
 | Psychic Bolt: a quick cast at a target beyond 3 m, at 30% of a hit | 1, 3 | Step aside from it, or take it |
 | Psychic Pressure: an aura striking everything within 6 m of it once a second, at 10% of a hit, its reach drawn as a ring on the floor that follows it | 1, 2, 3 | Stand off, or recover the health |
 | Pillar shots: each anchor and conduit standing fires a shot at where the nearest player stands once every 2 seconds, at 10% of a hit, from anywhere in the room | 1, 2, 3 | Step aside from the shots, or break the pillars |
@@ -7370,7 +7370,7 @@ were read for principles only, by the owner's "Inspiration is fine, copying is n
   minions inside them. Ordinary creatures and ordinary dungeons' bosses keep taking the nearest hostile thing.
 
 - **Psychic Nova, 2026-12-05.** After the owner's third play, which they won in 83 seconds with none of its attacks
-  reaching their health, every 25 seconds it jumps to the room's middle (2.042 seconds), channels for 2.0 seconds
+  reaching their health, every 20 seconds (25 until the owner's sixth play) it jumps to the room's middle (2.042 seconds), channels for 2.0 seconds
   and strikes everything in the room at 1200% of a hit (400% until later that day). **It behaves as a projectile
   does**: what a wall or a stone
   pillar stands in front of, seen from the room's middle, is spared, because the line from the middle is traced
@@ -7390,7 +7390,7 @@ were read for principles only, by the owner's "Inspiration is fine, copying is n
   hiding behind a pillar and the nova starts charging, you should be able to tell where the safe spaces are."
   **It and Psychic Collapse are the markers larger than the cap for the body it stands in**, because they are
   escaped by cover and not by walking. The worst-placed player is 11.2
-  metres from shelter, 2.8 seconds at the default speed. Only in its round room; never while it is split. Ruled
+  metres from shelter, 2.8 seconds at the default speed and 1.9 at 5.92 m/s. Only in its round room; never while it is split. Ruled
   by the coordinating session under the owner's delegation; `docs/DECISIONS.md` has the reasons and the research.
 
 - **Its flight stays low and inside its room, 2026-12-05.** The project owner, verbatim: "When he hit his flying
@@ -7425,12 +7425,22 @@ were read for principles only, by the owner's "Inspiration is fine, copying is n
   The finale is a pretty small circle"; and "For the finale, it should be bigger if all 3 of the mirrors remain
   alive, and shrink by 33% per one killed. Probably can do the same sort of thing for the damage and cast speed of
   it too". So each body casts Psychic Bolt from across the room, two seconds apart, and throws Hurled Ruin on a
-  timer of its own, its first throw 1, 3.5 or 6 seconds after it lands. Psychic Collapse's radius is 22 m, 14.7 m
+  timer of its own, every 6 seconds, the three throwing as they land, 0.3 seconds apart (until the owner's sixth play,
+  every 8 seconds, first 1, 3.5 or 6 seconds after landing). Psychic Collapse's radius is 22 m, 14.7 m
   and 7.3 m with none, one and two of its bodies killed, at 2600%, 1740% and 860% of a hit, warned for 3.1, 4.6
   and 9.3 seconds, the same at every rung. It is cast from the room's middle and spares what a wall or a stone
   pillar stands in front of, as Psychic Nova does, and unlike the Nova it takes no block from the pillar. Its
   largest blows struck a third as hard until then: Hurled Ruin and each Mind Rain circle 450% of a hit, Dive 600%.
   Ruled by the coordinating session; `docs/DECISIONS.md` has the reasons.
+
+- **Its pace, after the owner's sixth play, 2026-12-05.** It won again, and the log showed the Psyker 33 seconds
+  in the air with two attacks: Dive and Mind Rain reached 14 metres, the player stood 18 to 20 metres out, and
+  the flying Psyker never walks. The project owner, verbatim: "I'm not sure what it is, maybe its abilities need shorter cooldowns or something to make it interesting. I think we can assume a player at the end of t1 will have a higher movespeed like I do."
+  So from the air Dive and Mind Rain reach the whole room; it attacks every 1.5 seconds, an interval of its own
+  (the Gatekeeper's stays 3 seconds); Hurled Ruin is cast every 6 seconds, Psychic Echo every 8, Mind Rain every
+  4 and Dive every 8, and Psychic Nova comes every 20 seconds. Psychic Bolt is last in its order, so it is cast
+  only when nothing before it is ready. Its brain says in the log which ability it chose and which were ready,
+  cooling down or out of range. Ruled by the coordinating session; `docs/DECISIONS.md` has the reasons.
 
 - **Every telegraph is escaped by walking** under the wind-up rule in "How long a wind-up lasts", **except where
   a Cataclysm's boss is allowed more** ("The wind-up has a ceiling", 2026-12-05): Hurled Ruin, Dive and Mind Rain

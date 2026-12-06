@@ -175,6 +175,17 @@ bool FCataclysmPillarBreaksOnItsThirdBlockTest::RunTest(const FString&)
 	TestFalse(TEXT("**after two its cell is still not walkable**"), Floor->GetPlan().IsFloor(Cell));
 	TestEqual(TEXT("and four pillars stand"), Floor->StandingPillars().Num(), 4);
 
+	// THE LINE `TakeABlock` SAYS, the coordinating session's ruling of 2026-12-05: the owner's sixth fight could not say
+	// which pillars the Nova wore. Its words here; that `TakeABlock` says it is read from its source in
+	// `tools/tests/test_breakable_pillars_match_the_proposal.py`.
+	const FString Name = Pillar->GetName();
+	const FVector At = Pillar->GetActorLocation();
+	TestEqual(TEXT("**after its second block it says one of three left**"),
+			  ACataclysmBreakablePillar::BlockLine(Pillar, 2, /*bBroke=*/false),
+			  FString::Printf(TEXT("PILLAR %s at X=%.0f Y=%.0f took a block: 1 of 3 left"), *Name, At.X, At.Y));
+	TestEqual(TEXT("**and on its third that it broke**"), ACataclysmBreakablePillar::BlockLine(Pillar, 3, /*bBroke=*/true),
+			  FString::Printf(TEXT("PILLAR %s at X=%.0f Y=%.0f broke on its block 3 of 3"), *Name, At.X, At.Y));
+
 	TestTrue(TEXT("**the third breaks it**"), Pillar->TakeABlock());
 	TestTrue(TEXT("it says it is broken"), Pillar->IsBroken());
 	TestFalse(TEXT("**the actor is gone**"), IsValid(Pillar));

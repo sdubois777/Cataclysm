@@ -293,14 +293,15 @@ def test_mind_rain_is_the_designed_circles_and_wind_up():
 
 
 def test_the_areas_on_the_player_follow_the_walk_out_rule():
-    """"radius = 4 m/s x (warning - 0.3 s)", the proposal's section "The owner's third play, 2026-12-05".
+    """"radius = 5.92 m/s x (warning - 0.3 s)", the proposal's section "The owner's sixth play, 2026-12-05" (4 m/s from
+    the third play until then), each radius rounded down to the 10 cm, as the header's static_assert has it.
 
     Hurled Ruin's warning is its wind-up and its flight together, since its circle is drawn as the throw begins and
     the block lands as it runs out; Dive's radius is half its line's width.
     """
-    assert "radius = 4 m/s x (warning -\n0.3 s)" in read(PROPOSAL).replace("\r\n", "\n"), (
+    assert "radius = 5.92 m/s x (warning - 0.3 s)" in re.sub(r"\s+", " ", read(PROPOSAL)), (
         "the proposal no longer states the rule these three sizes follow")
-    speed_cm, reaction = 400.0, 0.3
+    speed_cm, reaction = 592.0, 0.3
     hurled_warning = constant("HurledRuinWindUpSeconds") + constant("HurledRuinFlightSeconds")
     assert figure(attack_row("Hurled Ruin"), r"and the flight, (\d+(?:\.\d+)?) s") == pytest.approx(hurled_warning)
     for name, warning in [
@@ -308,9 +309,10 @@ def test_the_areas_on_the_player_follow_the_walk_out_rule():
         ("MindRainRadiusCm", constant("MindRainWindUpSeconds")),
         ("DiveHalfWidthCm", constant("DiveWindUpSeconds")),
     ]:
-        assert constant(name) == pytest.approx(speed_cm * (warning - reaction)), (
-            f"{name} is {constant(name)}, and the rule gives {speed_cm * (warning - reaction):.1f} for a "
-            f"warning of {warning} s")
+        rule = speed_cm * (warning - reaction)
+        assert rule - 10.0 < constant(name) <= rule + 1e-6, (
+            f"{name} is {constant(name)}, and the rule gives {rule:.1f} for a warning of {warning} s, rounded down "
+            f"to the 10 cm")
 
 
 def test_the_fall_opens_the_designed_window():
@@ -448,13 +450,13 @@ def test_its_largest_blows_strike_as_hard_as_ruled(change, names):
 
 
 def test_each_split_body_attacks_on_the_designed_timers():
-    """"Psychic Bolt out to 100 m, two seconds apart; Hurled Ruin on an 8-second timer of its own, first 1, 3.5 or
-    6 s after it lands"."""
+    """"Psychic Bolt out to 100 m, two seconds apart; Hurled Ruin on a 6-second timer of its own, first 0, 0.3 or
+    0.6 s after it lands" (an 8-second timer, first 1, 3.5 or 6 s, until the owner's sixth play)."""
     row = bodies_and_blows_row("Each split body")
     assert constant("PsykerAirReachCm") == figure(row, r"Psychic Bolt out to (\d+) m") * CM_PER_METRE
     assert constant("MirrorSplitBodyAttackIntervalSeconds") == WORDS[
         re.search(r"Psychic Bolt out to \d+ m, (\w+) seconds apart", row).group(1)]
-    assert constant("HurledRuinCooldownSeconds") == figure(row, r"Hurled Ruin on an (\d+)-second timer of its own")
+    assert constant("HurledRuinCooldownSeconds") == figure(row, r"Hurled Ruin on an? (\d+)-second timer of its own")
     first = re.search(r"first (\d+(?:\.\d+)?), (\d+(?:\.\d+)?) or (\d+(?:\.\d+)?) s after it lands", row)
     assert first is not None, "the row no longer says when each body first throws"
     assert [constant(f"MirrorSplitFirstRuinSeconds{which}") for which in ("First", "Second", "Third")] == [
@@ -469,7 +471,7 @@ def test_psychic_collapse_is_cast_every_designed_interval():
 
 
 def test_psychic_nova_is_the_designed_timer_channel_and_damage():
-    """Row 14 and the GDD's table: "Every 25 seconds", "channels for 2.0 s", "1200% of a hit" (2026-12-05)."""
+    """Row 14 and the GDD's table: "Every 20 seconds", "channels for 2.0 s", "1200% of a hit" (2026-12-05)."""
     row = attack_row("Psychic Nova")
     assert constant("PsychicNovaIntervalSeconds") == figure(row, r"Every (\d+) seconds")
     assert constant("PsychicNovaChannelSeconds") == figure(row, r"channels for (\d+(?:\.\d+)?) s")

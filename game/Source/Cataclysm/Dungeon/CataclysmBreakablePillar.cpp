@@ -2,6 +2,7 @@
 
 #include "Dungeon/CataclysmBreakablePillar.h"
 
+#include "Cataclysm.h"
 #include "Dungeon/CataclysmDungeonFloor.h"
 #include "Dungeon/CataclysmRoundMesh.h"
 #include "Engine/World.h"
@@ -88,9 +89,11 @@ bool ACataclysmBreakablePillar::TakeABlock()
 	++Blocks;
 	if (Blocks < BlocksToBreak)
 	{
+		UE_LOG(LogCataclysm, Display, TEXT("%s"), *BlockLine(this, Blocks, /*bBroke=*/false));
 		DarkenTo(Blocks == 1 ? BrightnessAfterOneBlock : BrightnessAfterTwoBlocks);
 		return false;
 	}
+	UE_LOG(LogCataclysm, Display, TEXT("%s"), *BlockLine(this, Blocks, /*bBroke=*/true));
 
 	// BROKEN: its cell open in the plan, then the actor gone, which takes its collision and its navigation modifier
 	// with it. Collision is turned off first so nothing traced in the rest of this frame stops on it.
@@ -102,6 +105,18 @@ bool ACataclysmBreakablePillar::TakeABlock()
 	}
 	Destroy();
 	return true;
+}
+
+FString ACataclysmBreakablePillar::BlockLine(const AActor* Pillar, int32 BlocksTaken, bool bBroke)
+{
+	const FVector Where = Pillar ? Pillar->GetActorLocation() : FVector::ZeroVector;
+	const FString Head = FString::Printf(TEXT("PILLAR %s at X=%.0f Y=%.0f"), *GetNameSafe(Pillar), Where.X, Where.Y);
+	if (bBroke)
+	{
+		return FString::Printf(TEXT("%s broke on its block %d of %d"), *Head, BlocksTaken, BlocksToBreak);
+	}
+	return FString::Printf(TEXT("%s took a block: %d of %d left"), *Head, FMath::Max(0, BlocksToBreak - BlocksTaken),
+						   BlocksToBreak);
 }
 
 void ACataclysmBreakablePillar::DarkenTo(float InBrightness)

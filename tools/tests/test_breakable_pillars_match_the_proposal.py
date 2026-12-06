@@ -82,6 +82,27 @@ def test_a_broken_pillar_opens_its_cell_and_is_destroyed():
     assert "Destroy()" in take, "and be destroyed, taking its collision and navigation modifier with it"
 
 
+def test_each_block_a_pillar_takes_is_said_in_the_log():
+    """The coordinating session's ruling of 2026-12-05: the owner's sixth Psyker fight could not say which pillars the
+    Nova wore. `TakeABlock` says each block it takes, and the block that breaks it before the actor goes. The words are
+    `BlockLine`'s, asserted in `Cataclysm.BreakablePillar.ItBreaksOnItsThirdBlockAndNotBefore`; this checks that the
+    one function the game calls says them, which no automation test reads."""
+    body = without_comments(read(PILLAR_CPP))
+    opening = body.index("bool ACataclysmBreakablePillar::TakeABlock()")
+    take = body[opening : body.index("\n}\n", opening)]
+
+    def said(broke: str) -> int:
+        found = re.search(
+            rf'UE_LOG\(LogCataclysm,\s*Display,\s*TEXT\("%s"\),\s*\*BlockLine\(this,\s*Blocks,\s*{broke}\s*\)\);', take)
+        assert found is not None, f"TakeABlock no longer says its line with bBroke {broke}"
+        return found.start()
+
+    counted = take.index("++Blocks;")
+    assert counted < said("false") < take.index("return false;", counted), (
+        "a block that does not break it is said once counted and before it returns")
+    assert said("true") < take.index("Destroy()"), "the block that breaks it is said before the actor goes"
+
+
 def test_only_the_psykers_hurled_ruin_counts_a_block_against_a_pillar():
     """The coordinating session's judgement of 2026-12-04: no other shot wears a pillar down. So the one call to
     `TakeABlock` outside the pillar's own tests is the Psyker's, made when its thrown block stops."""

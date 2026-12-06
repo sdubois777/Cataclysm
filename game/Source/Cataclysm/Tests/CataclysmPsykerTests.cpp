@@ -36,6 +36,7 @@
 #include "Engine/World.h"
 #include "EngineUtils.h"
 #include "GameFramework/CharacterMovementComponent.h"
+#include "GameFramework/PlayerController.h"
 #include "Interface/CataclysmCreaturePanel.h"
 #include "Misc/ScopeExit.h"
 #include "Player/CataclysmPlayerState.h"
@@ -342,7 +343,8 @@ bool FCataclysmPsykerHurledRuinIsAQuickCastThrownFlat::RunTest(const FString&)
 	using namespace CataclysmPsykerTest;
 
 	// A flat projectile with a speed, so what it meets on the way stops it, and never the arc of a lobbed one, which
-	// flies over walls. Since 2026-12-05 its speed lands it 0.7 s after the throw wherever it is aimed, and the Psyker
+	// flies over walls. Since 2026-12-05 its speed lands it 0.4 s after the throw wherever it is aimed (0.7 s until the
+	// sixth fight), and the Psyker
 	// draws its burst's circle itself (`Cataclysm.Psyker.HurledRuinDrawsItsBurstWhereItsTargetStands`).
 	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
 	if (!World)
@@ -378,7 +380,7 @@ bool FCataclysmPsykerHurledRuinIsAQuickCastThrownFlat::RunTest(const FString&)
 		0.01f);
 	TestEqual(TEXT("**with no flight time, so it is not lobbed**"), Block->FlightSeconds, 0.0f);
 	TestTrue(TEXT("as a quick cast, drawing no marker of its own"), Block->bQuickCast);
-	TestEqual(TEXT("bursting 4.4 m"), Block->RadiusCm, Psyker_t::HurledRuinRadiusCm);
+	TestEqual(TEXT("bursting 4.7 m"), Block->RadiusCm, 470.0f);
 	return true;
 }
 
@@ -710,11 +712,16 @@ bool FCataclysmPsykerItRisesAtSixtyFivePercent::RunTest(const FString&)
 	TestEqual(TEXT("**in the air Mind Rain can be chosen**"), Abilities[Psyker_t::MindRainAbility].Phase, 2);
 	TestEqual(TEXT("**and Dive**"), Abilities[Psyker_t::DiveAbility].Phase, 2);
 	TestTrue(TEXT("Dive is a Movement lane"), Abilities[Psyker_t::DiveAbility].Shape == ECataclysmSkillShape::Movement);
-	TestEqual(TEXT("**Dive's line is the design's 9.6 m wide**"), Abilities[Psyker_t::DiveAbility].MarkerRadiusCm,
-		480.0f);
-	TestEqual(TEXT("**warned for the design's 1.5 s**"), Abilities[Psyker_t::DiveAbility].WindUpSeconds, 1.5f);
-	TestEqual(TEXT("**Mind Rain warned for the design's 1.4 s**"), Abilities[Psyker_t::MindRainAbility].WindUpSeconds,
-		1.4f);
+	TestEqual(TEXT("**Dive's line is the design's 9.4 m wide**"), Abilities[Psyker_t::DiveAbility].MarkerRadiusCm,
+		470.0f);
+	TestEqual(TEXT("**warned for the design's 1.1 s**"), Abilities[Psyker_t::DiveAbility].WindUpSeconds, 1.1f);
+	TestEqual(TEXT("**Mind Rain warned for the design's 1.1 s**"), Abilities[Psyker_t::MindRainAbility].WindUpSeconds,
+		1.1f);
+	// THE SIXTH FIGHT, 2026-12-05: from the air both reach across the room. At 14 m, with the player 18 to 20 m out,
+	// Dive was never begun and Mind Rain only when the player came within 14 m.
+	TestEqual(TEXT("**Dive reaches across the room**"), Abilities[Psyker_t::DiveAbility].MaxRangeCm,
+		Psyker_t::PsykerAirReachCm);
+	TestEqual(TEXT("**and Mind Rain**"), Abilities[Psyker_t::MindRainAbility].MaxRangeCm, Psyker_t::PsykerAirReachCm);
 
 	TestEqual(TEXT("**three conduits rise**"), CountOf<ACataclysmPsychicConduitCharacter>(World),
 		Psyker_t::PsychicConduitCount);
@@ -1001,7 +1008,8 @@ bool FCataclysmPsykerMindRain::RunTest(const FString&)
 {
 	using namespace CataclysmPsykerTest;
 
-	// "Marks three circles of 4.4 m, one every 0.7 s, each where the player stands as it is placed; each bursts". Until
+	// "Marks three circles of 4.7 m, one every 0.7 s, each where the player stands as it is placed; each bursts" 1.1 s
+	// after it is placed, so since the sixth fight (2026-12-05) the first bursts before the third is placed. Until
 	// the owner's third fight (2026-12-05) its circles fell on the player's recent positions, which never struck a
 	// player who kept moving.
 	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
@@ -1050,12 +1058,17 @@ bool FCataclysmPsykerMindRain::RunTest(const FString&)
 	TestEqual(TEXT("**where its target stands then**"), Boss->MindRainCircles[1].Y, 1500.0, 1.0);
 	TestEqual(TEXT("and nothing has burst yet"), HealthOf(NearTheFirst), 1000.0f);
 
-	Target->SetActorLocation(FVector(800.0f, 3000.0f, 0.0f));
 	Boss->StepTheRain(Start + Psyker_t::MindRainWindUpSeconds);
-	TestEqual(TEXT("**1.4 s on, the third is placed**"), Boss->MindRainCirclesPlaced, Psyker_t::MindRainCircleCount);
-	TestEqual(TEXT("**and the first has burst**"), Boss->MindRainCirclesBurst, 1);
+	TestEqual(TEXT("**1.1 s on, the first has burst**"), Boss->MindRainCirclesBurst, 1);
 	TestTrue(TEXT("**the one in the first circle is struck**"), HealthOf(NearTheFirst) < 1000.0f);
-	TestEqual(TEXT("the target, 30 m on, is not yet"), HealthOf(Target), 1000.0f);
+	TestEqual(TEXT("**and the third is not placed yet**"), Boss->MindRainCirclesPlaced, 2);
+	TestEqual(TEXT("the target, in the second circle, is not struck yet"), HealthOf(Target), 1000.0f);
+
+	Target->SetActorLocation(FVector(800.0f, 3000.0f, 0.0f));
+	Boss->StepTheRain(Start + 2.0f * Psyker_t::MindRainSpacingSeconds);
+	TestEqual(TEXT("**1.4 s on, the third is placed**"), Boss->MindRainCirclesPlaced, Psyker_t::MindRainCircleCount);
+	TestEqual(TEXT("**where its target stands then**"), Boss->MindRainCircles.Last().Y, 3000.0, 1.0);
+	TestEqual(TEXT("and the second has not burst"), Boss->MindRainCirclesBurst, 1);
 
 	Boss->StepTheRain(Start + Psyker_t::MindRainSpacingSeconds + Psyker_t::MindRainWindUpSeconds);
 	TestEqual(TEXT("the second bursts where nobody stands now"), Boss->MindRainCirclesBurst, 2);
@@ -1643,7 +1656,7 @@ bool FCataclysmPsykerAllThreeKilled::RunTest(const FString&)
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(
 	FCataclysmPsykerBodiesThrowOnTheirOwnTimers,
-	"Cataclysm.Psyker.ItsBodiesEachThrowOnTheirOwnTimerFirstAtOneThreeAndAHalfAndSixSeconds",
+	"Cataclysm.Psyker.ItsBodiesEachThrowOnTheirOwnTimerFirstAtTheLandingThenThreeTenthsApart",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
 bool FCataclysmPsykerBodiesThrowOnTheirOwnTimers::RunTest(const FString&)
@@ -1653,7 +1666,8 @@ bool FCataclysmPsykerBodiesThrowOnTheirOwnTimers::RunTest(const FString&)
 	// THE COORDINATING SESSION, 2026-12-05, after the owner's fight: "each body keeps its OWN Hurled Ruin timer of 8 s,
 	// replacing the shared timer. Stagger the first throws: body 1 at 1 s after the split, body 2 at 3.5 s, body 3 at
 	// 6 s", and each casts Psychic Bolt from across the room with an attack interval of its own of 2 seconds. The
-	// stagger is counted from the landing, when a body can first act.
+	// stagger is counted from the landing, when a body can first act. AFTER THE SIXTH FIGHT (the coordinating session,
+	// 2026-12-05): "all three throw at landing, 0.3 s apart, with the 1.1 s warning", and Hurled Ruin's cooldown is 6 s.
 	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
 	if (!World)
 	{
@@ -1678,7 +1692,7 @@ bool FCataclysmPsykerBodiesThrowOnTheirOwnTimers::RunTest(const FString&)
 	}
 
 	const float Landed = SplitAt + LandsAt;
-	const float FirstAt[3] = {Landed + 1.0f, Landed + 3.5f, Landed + 6.0f};
+	const float FirstAt[3] = {Landed, Landed + 0.3f, Landed + 0.6f};
 	for (int32 Index = 0; Index < 3; ++Index)
 	{
 		TestEqual(FString::Printf(TEXT("**body %d's first throw is due %.1f s after it lands**"), Index + 1,
@@ -1708,8 +1722,8 @@ bool FCataclysmPsykerBodiesThrowOnTheirOwnTimers::RunTest(const FString&)
 		TestTrue(TEXT("**and lash**"), Abilities[Psyker_t::MindLashAbility].Phase != Psyker_t::PhaseNeverReached);
 		TestEqual(TEXT("**Hurled Ruin from across the room**"), Abilities[Psyker_t::HurledRuinAbility].MaxRangeCm,
 				  Psyker_t::PsykerAirReachCm);
-		TestEqual(TEXT("**on an 8-second cooldown of its own**"), Abilities[Psyker_t::HurledRuinAbility].CooldownSeconds,
-				  Psyker_t::HurledRuinCooldownSeconds);
+		TestEqual(TEXT("**on a 6-second cooldown of its own**"), Abilities[Psyker_t::HurledRuinAbility].CooldownSeconds,
+				  6.0f);
 		TestEqual(TEXT("**not offered before its first throw is due**"), Abilities[Psyker_t::HurledRuinAbility].Phase,
 				  Psyker_t::PhaseNeverReached);
 		for (const int32 Never : {static_cast<int32>(Psyker_t::PsychicEchoAbility),
@@ -1723,7 +1737,7 @@ bool FCataclysmPsykerBodiesThrowOnTheirOwnTimers::RunTest(const FString&)
 
 	// ONCE ITS FIRST THROW IS DUE, OFFERED, whatever the others' timers say.
 	World->TimeSeconds = FirstAt[1];
-	TestTrue(TEXT("**at 3.5 s the second is offered Hurled Ruin**"),
+	TestTrue(TEXT("**0.3 s after the landing the second is offered Hurled Ruin**"),
 			 Bodies[1]->EnemyAbilities()[Psyker_t::HurledRuinAbility].Phase != Psyker_t::PhaseNeverReached);
 	TestTrue(TEXT("**and the first still is**"),
 			 Bodies[0]->EnemyAbilities()[Psyker_t::HurledRuinAbility].Phase != Psyker_t::PhaseNeverReached);
@@ -1839,6 +1853,140 @@ bool FCataclysmPsykerBodiesBoltAndThrowFromAcrossTheRoom::RunTest(const FString&
 	}
 	TestTrue(FString::Printf(TEXT("**at least two Hurled Ruins between them within 10 s; %d thrown**"), Ruins), Ruins >= 2);
 	TestEqual(TEXT("set-up: still split"), static_cast<int32>(Boss->MirrorSplit), static_cast<int32>(Psyker_t::EMirrorSplit::Holding));
+	return true;
+}
+
+// --------------------------------------------------------------------------
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(
+	FCataclysmPsykerDivesAtAPlayerTwentyMetresAway,
+	"Cataclysm.Psyker.InTheAirItBeginsADiveAtAPlayerTwentyMetresAwayWithinItsCooldown",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmPsykerDivesAtAPlayerTwentyMetresAway::RunTest(const FString&)
+{
+	using namespace CataclysmPsykerTest;
+
+	// THE OWNER'S SIXTH FIGHT, 2026-12-05: 33 s in the air, two attacks, and Dive never begun. Mind Rain and Dive reached
+	// 14 m and the player stood 18 to 20 m out; the flying Psyker never walks, so it waited. THE COORDINATING SESSION'S
+	// RULING: "with the player 20 m away in the air phase, Dive is begun within its cooldown". Its own brain chooses,
+	// on its own thinking timer, as the clock runs; the player is a possessed one, since an arena boss takes the player
+	// at any distance and a creature only within its 14 m notice. ALSO HERE: its pace, 1.5 s of its own while the
+	// Gatekeeper's stays 3 s, and the line its brain says as it chooses.
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!World)
+	{
+		AddError(TEXT("could not make a world"));
+		return false;
+	}
+	ON_SCOPE_EXIT { TearDown(World); };
+	CataclysmTestWorld::SilenceCriticalStrikes();
+
+	// ITS PACE: ITS OWN, AND THE GATEKEEPER'S UNCHANGED.
+	ACataclysmGatekeeperCharacter* Gatekeeper =
+		SpawnOn<ACataclysmGatekeeperCharacter>(World, ECataclysmTeam::Monsters, FVector(0.0f, -9000.0f, 0.0f), 1000.0f);
+	if (TestNotNull(TEXT("set-up: a Gatekeeper"), Gatekeeper))
+	{
+		TestEqual(TEXT("CONTROL: the Gatekeeper's attack interval is still 3 s"),
+				  Gatekeeper->DesignedSecondsBetweenAttacks(), ACataclysmGatekeeperCharacter::DesignedAttackIntervalSeconds);
+		TestEqual(TEXT("CONTROL: which is 3"), ACataclysmGatekeeperCharacter::DesignedAttackIntervalSeconds, 3.0f);
+		Gatekeeper->Destroy();
+	}
+
+	// ON THE GROUND, WHAT IS OUT OF REACH AT 20 M IS SAID AS SUCH: Mind Lash's 3 m and Psychic Bolt's 14 m.
+	Psyker_t* Grounded = SpawnOn<Psyker_t>(World, ECataclysmTeam::Monsters, FVector(0.0f, 9000.0f, 0.0f), 100000.0f);
+	const ACataclysmEnemyController* GroundBrain =
+		Grounded ? Cast<ACataclysmEnemyController>(Grounded->GetController()) : nullptr;
+	if (TestNotNull(TEXT("set-up: a Psyker on the ground, with its brain"), GroundBrain))
+	{
+		TestEqual(TEXT("**the Psyker's attack interval is its own 1.5 s**"), Grounded->DesignedSecondsBetweenAttacks(), 1.5f);
+		const FString Line = GroundBrain->AbilityChoiceLine(2000.0f, INDEX_NONE);
+		AddInfo(Line);
+		TestTrue(TEXT("**its choice line opens with the prefix**"),
+				 Line.StartsWith(ACataclysmEnemyController::AbilityChoicePrefix));
+		TestTrue(TEXT("**and says it chose nothing at 20 m**"), Line.Contains(TEXT(" chose nothing at 20.0 m from ")));
+		TestTrue(TEXT("**and names Mind Lash out of range, with its reach**"),
+				 Line.Contains(TEXT("Mind Lash (0.0 to 3.0 m)")));
+		TestTrue(TEXT("**and Psychic Bolt**"), Line.Contains(TEXT("Psychic Bolt (3.0 to 14.0 m)")));
+		TestFalse(TEXT("**and no air attack, which is not of its phase**"), Line.Contains(TEXT("Dive")));
+		Grounded->Destroy();
+	}
+
+	Psyker_t* Boss = RisenPsyker(World, 100000.0f);
+	ACataclysmEnemyController* Brain = Boss ? Cast<ACataclysmEnemyController>(Boss->GetController()) : nullptr;
+	if (!TestNotNull(TEXT("set-up: the Psyker, with its brain"), Brain) || !TestTrue(TEXT("set-up: it has risen"), Boss->bAirborne))
+	{
+		return false;
+	}
+	Boss->bIsACataclysmArenaBoss = true;
+	Boss->SetAttackDamage(1.0f);
+	Boss->SetActorRotation(FRotator::ZeroRotator);
+
+	// THE PLAYER, POSSESSED, 20 M OUT ALONG ITS FACING. A floor under both, as the bodies' test has one, so the Psyker
+	// stands on it while its movement component ticks.
+	ACataclysmPlayerState* State = World->SpawnActor<ACataclysmPlayerState>();
+	APlayerController* Hand = World->SpawnActor<APlayerController>();
+	ACataclysmPlayerCharacter* Player =
+		World->SpawnActor<ACataclysmPlayerCharacter>(FVector(30000.0f, 0.0f, 0.0f), FRotator::ZeroRotator);
+	if (!TestNotNull(TEXT("set-up: a player state"), State) || !TestNotNull(TEXT("set-up: a player controller"), Hand)
+		|| !TestNotNull(TEXT("set-up: a player"), Player))
+	{
+		return false;
+	}
+	Hand->SetPlayerState(State);
+	Hand->Possess(Player);
+	Player->SetActorLocation(FVector(2000.0f, 0.0f, 0.0f));
+	if (!TestNotNull(TEXT("set-up: a floor"),
+			SpawnWall(World, FVector(0.0f, 0.0f, -250.0f), FVector(6000.0f, 6000.0f, 50.0f))))
+	{
+		return false;
+	}
+	const float Distance = static_cast<float>(FVector::Dist2D(Player->GetActorLocation(), Boss->GetActorLocation()));
+	TestEqual(TEXT("set-up: the player is 20 m out"), Distance, 2000.0f, 1.0f);
+	TestTrue(TEXT("set-up: past the 14 m Dive and Mind Rain reached until the sixth fight"),
+			 Distance > Psyker_t::DiveLengthCm && Distance > ACataclysmGatekeeperCharacter::GatekeeperNoticeRadiusCm);
+	const FString Before = Brain->AbilityChoiceLine(Distance, Psyker_t::MindRainAbility);
+	AddInfo(Before);
+	TestTrue(TEXT("**in the air at 20 m, Mind Rain and Dive are both ready**"),
+			 Before.Contains(TEXT("ready: Mind Rain, Dive;")));
+	TestTrue(TEXT("**and nothing is out of range**"), Before.Contains(TEXT("out of range: none")));
+
+	// ONE COOLDOWN OF DIVE'S, IN TWENTIETHS OF A SECOND: the clock and its brain's timer, and the Psyker and its
+	// movement component ticked as its own frame would tick them.
+	const float Step = 0.05f;
+	const float Start = static_cast<float>(World->GetTimeSeconds());
+	float RainBegunAfter = -1.0f;
+	float DiveBegunAfter = -1.0f;
+	FString AsItDived;
+	while (static_cast<float>(World->GetTimeSeconds()) < Start + Psyker_t::DiveCooldownSeconds - 0.5f * Step)
+	{
+		CataclysmTestWorld::RunClock(World, Step, Step);
+		const float Now = static_cast<float>(World->GetTimeSeconds());
+		Boss->Tick(Step);
+		if (UCharacterMovementComponent* Moves = Boss->GetCharacterMovement())
+		{
+			Moves->TickComponent(Step, LEVELTICK_All, nullptr);
+		}
+		if (RainBegunAfter < 0.0f && Brain->WindingUpAbility == Psyker_t::MindRainAbility)
+		{
+			RainBegunAfter = Now - Start;
+		}
+		if (DiveBegunAfter < 0.0f && Brain->WindingUpAbility == Psyker_t::DiveAbility)
+		{
+			DiveBegunAfter = Now - Start;
+			AsItDived = Brain->AbilityChoiceLine(Distance, Psyker_t::DiveAbility);
+		}
+	}
+	AddInfo(FString::Printf(TEXT("Mind Rain begun %.2f s in, Dive %.2f s in (-1: never); %d abilities landed."),
+							RainBegunAfter, DiveBegunAfter, Brain->AbilitiesUsed));
+	AddInfo(AsItDived);
+	TestTrue(TEXT("**it begins Mind Rain at the player 20 m away**"), RainBegunAfter >= 0.0f);
+	TestTrue(FString::Printf(TEXT("**it begins Dive at the player 20 m away within Dive's %.0f s cooldown**"),
+							 Psyker_t::DiveCooldownSeconds),
+			 DiveBegunAfter >= 0.0f && DiveBegunAfter <= Psyker_t::DiveCooldownSeconds);
+	TestTrue(TEXT("**and as it dives, its line says Mind Rain is cooling down**"),
+			 AsItDived.Contains(TEXT("cooling down: Mind Rain ")));
+	TestFalse(TEXT("set-up: the player was never killed"), UCataclysmSkillEffects::IsDead(Player));
 	return true;
 }
 
