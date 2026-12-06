@@ -7368,6 +7368,7 @@ were read for principles only, by the owner's "Inspiration is fine, copying is n
   every other choice. A boss stays immune to taunts (the owner, verbatim: "yeah leave them immune to taunts"), so in
   play it always takes the player. Its areas still strike
   minions inside them. Ordinary creatures and ordinary dungeons' bosses keep taking the nearest hostile thing.
+
 - **Psychic Nova, 2026-12-05.** After the owner's third play, which they won in 83 seconds with none of its attacks
   reaching their health, every 25 seconds it jumps to the room's middle (2.042 seconds), channels for 2.0 seconds
   and strikes everything in the room at 1200% of a hit (400% until later that day). **It behaves as a projectile
@@ -7391,6 +7392,7 @@ were read for principles only, by the owner's "Inspiration is fine, copying is n
   escaped by cover and not by walking. The worst-placed player is 11.2
   metres from shelter, 2.8 seconds at the default speed. Only in its round room; never while it is split. Ruled
   by the coordinating session under the owner's delegation; `docs/DECISIONS.md` has the reasons and the research.
+
 - **Its flight stays low and inside its room, 2026-12-05.** The project owner, verbatim: "When he hit his flying
   stage he started flying over the wall and just kinda hung out there till I knocked him out of the sky." and "yeah
   he's just flying way too high. You can only see his shadow". Its body rises 1.5 metres in the world while it
@@ -7400,12 +7402,15 @@ were read for principles only, by the owner's "Inspiration is fine, copying is n
   wall, and while it flies its body is kept inside the wall. The height is ruled by the coordinating session, so
   that the feet and the lower body stay in view: a body 7.1 metres tall at that size cannot be wholly on screen at
   the camera's pitch.
+
 - **It is never fully immune**, and while it is in the air its health stops at 31% until the conduits break. The
   project owner chose this on 2026-12-04 ("Keep ban + 31% floor"), keeping the rule that no boss has a window in
   which it cannot be hurt.
+
 - **Its reductions multiply and never add**, by the rule in "Damage Taken" that each "more" or "less" damage taken
   is a separate multiplier. The anchors are one multiplier of 75% times the share of anchors still standing, however
   many there are; the conduits are one of 50% while any stands. The most it is ever reduced is 0.25 × 0.5, 87.5%.
+
 - **Mirror Split, to the owner's shape.** The project owner, 2026-12-04, verbatim: "Things that die in 1 hit are
   basically irrelevant, especially in a boss fight. Maybe they should be clones and each one gets 33% of the
   remaining health, and killing them lowers the power of the finale?" At 20% the Psyker becomes three bodies, each
@@ -7413,6 +7418,7 @@ were read for principles only, by the owner's "Inspiration is fine, copying is n
   chooses which to chase (the owner chose "Spread across arena"). After 20 seconds the bodies still standing join
   again with their remaining health added together (the owner chose "Rejoin after 20 s"). Killing all three kills
   the Psyker, and the finale is skipped (the owner chose "Psyker dies, no finale").
+
 - **Its bodies attack from where they stand, and its finale shrinks with each kill, 2026-12-05.** The project
   owner, verbatim: "When he splits into his mirrors they just mostly stand around for a long time doing nothing?
   Youd expect them to launch their big fireball attacks and try to kill you from range but they mostly do nothing.
@@ -7425,23 +7431,27 @@ were read for principles only, by the owner's "Inspiration is fine, copying is n
   pillar stands in front of, as Psychic Nova does, and unlike the Nova it takes no block from the pillar. Its
   largest blows struck a third as hard until then: Hurled Ruin and each Mind Rain circle 450% of a hit, Dive 600%.
   Ruled by the coordinating session; `docs/DECISIONS.md` has the reasons.
+
 - **Every telegraph is escaped by walking** under the wind-up rule in "How long a wind-up lasts", **except where
   a Cataclysm's boss is allowed more** ("The wind-up has a ceiling", 2026-12-05): Hurled Ruin, Dive and Mind Rain
   are warned for less than their size asks. No marker is larger than the cap for the body it stands in, 6.72 metres
   unscaled and 7.76 metres at the Cataclysm Boss rung, except the markings of Psychic Nova and Psychic Collapse,
   which are escaped by cover (above). Until 2026-12-05 this said "its 6.5 metre cap", which is
   the standard 0.48 metre body's cap and smaller than the Psyker's.
+
 - **Its health, its pillars and its steady damage, 2026-12-05.** After playing the fight the project owner said,
   verbatim: "I did the boss fight, and it was extremely easy. That guy needs a lot more health"; "the things that spawn that you have to destroy need a lot more health as well. They died in seconds"; and "Also, make sure that boss actually does damage. Not everything needs to be some slow wind up ability the player can dodge, it's ok if they get hit by stuff. This is a gear check as well as a boss fight". So it holds five
   times its rung's health, as every arena's boss does ("The arenas"); each anchor and conduit holds
   30% of its maximum health; and three sources of damage land without a long warning, Psychic Bolt, Psychic
   Pressure and the pillar beams, which became dodgeable shots the same day (above). Their percentages are provisional until a play of the fight measures the boss's
   real hit. Ruled by the coordinating session under the owner's delegation; `docs/DECISIONS.md` has the reasons.
+
 - **The Psyker's art is the `PsykerEpic` pack**, which exists only in the main checkout. Which of its attack clips
   plays which attack was chosen from the strike times an editor run recorded on 2026-12-04 (Mind Lash on Attack6 at
   0.518 s, Hurled Ruin on Attack1 at 0.672 s, Psychic Echo's cast on Attack4; every clip's figures are in
   `game/docs/enemy-source-assets.md`, "The Psyker"), and is provisional until the owner has seen it play. Tests that need its mesh
   check the mechanics with a stand-in body and report the art half as skipped.
+
 - The thresholds, the counts of anchors and conduits, the reductions and the timings are proposals for tuning after
   play, except where the owner's choice is quoted above.
 
