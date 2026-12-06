@@ -99,9 +99,11 @@ Shelter from the room's middle, computed as the proposal's figures were (a wedge
 
 Whether 2 m pillars make Psychic Collapse too hard for a player with no Movement skill ready is for the owner's next play. `Cataclysm.Psyker.InTheRoundBossRoomItsBodiesLandOnOpenFloor` stands in its own 4 m squares for the pillars and is left as it is: they hold the new 2 m pillar, so a point it finds clear of them is clear of the pillar.
 
+The pillar cells stand 8 m out so that a pillar's inner face, 6 m out, was inside Psychic Collapse's 6.5 m cap (`FCataclysmFloorGenerator::CataclysmBossRoomPillarCells`, the coordinating session's judgement of 2026-12-04). The cell is still solid to its 6 m edge, but the stone on it now has its near face at 7 m, outside that cap. Since 2026-12-05 Psychic Collapse is larger than the cap and uses the Nova's cover, so this may not matter in play. Found after the change and not ruled on; recorded so it is not lost.
+
 ### Tests
 
-Unchanged Unreal tests read the constant and are re-run: the boss room's mesh (`Cataclysm.DungeonFloor.`), the pillars' three blocks (`Cataclysm.BreakablePillar.`) and the Nova's shelter (`Cataclysm.Psyker.`). Python, new: `tools/tests/test_boss_room_pillars_are_halved.py` checks the radius is half the cell's width across, that the navigation block reads it, and that the documents' 13.5 m is the distance the constants give.
+The boss room's mesh (`Cataclysm.DungeonFloor.`), the pillars' three blocks (`Cataclysm.BreakablePillar.`) and the Nova's shelter (`Cataclysm.Psyker.`) are re-run. Two existing tests did not read the constant, and the whole Unreal run at this change printed 6747 of 6749: `Cataclysm.DungeonFloor.ABossRoomsFloorReachesItsRoundWallAndNothingLiesBeyondIt` required a shot from the centre to stop at 600 cm, the old near face, and `Cataclysm.DungeonFloor.ABrokenBossRoomPillarGivesItsCellToTheNavigationMesh` searched 150 cm round a pillar cell's middle, which now reaches the floor beside a standing pillar. With the coordinating session's approval both now read the pillar's radius: the first stops at the pillar's centre distance less its radius, and the second searches half its radius. A sweep of every C++ test for the old width corrected the statements that named it. Python, new: `tools/tests/test_boss_room_pillars_are_halved.py` checks the radius is half the cell's width across, that the navigation block reads it, and that the documents' 13.5 m is the distance the constants give.
 
 ---
 
