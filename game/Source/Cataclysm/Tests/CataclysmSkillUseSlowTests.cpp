@@ -8,6 +8,7 @@
 #include "AbilitySystem/CataclysmBasicAttack.h"
 #include "AbilitySystem/CataclysmCombatAttributeSet.h"
 #include "AbilitySystem/CataclysmCommand.h"
+#include "AbilitySystem/CataclysmGameplayAbility.h"
 #include "AbilitySystem/CataclysmMinion.h"
 #include "AbilitySystem/CataclysmSkillShape.h"
 #include "AbilitySystem/CataclysmSkillSlots.h"
@@ -185,6 +186,21 @@ namespace CataclysmSkillUseSlowTest
 	FCataclysmStatModifier SlowTestAlways(ECataclysmStatBucket Bucket, float Value)
 	{
 		return SlowTestRow(Bucket, Value, ECataclysmStatCondition::Always, 0.0f, /*ReachMetres=*/-1.0f);
+	}
+
+	/** The handles of every ability granted on the BasicAttack slot, by the slot's tag, as the basic attack finds one. */
+	TArray<FGameplayAbilitySpecHandle> BasicAttackSpecsOf(const UCataclysmAbilitySystemComponent* System)
+	{
+		TArray<FGameplayAbilitySpecHandle> Found;
+		const FGameplayTag BasicTag = CataclysmAbilitySlots::Tag(ECataclysmAbilitySlot::BasicAttack);
+		for (const FGameplayAbilitySpec& Spec : System->GetActivatableAbilities())
+		{
+			if (Spec.Ability && Spec.GetDynamicSpecSourceTags().HasTagExact(BasicTag))
+			{
+				Found.Add(Spec.Handle);
+			}
+		}
+		return Found;
 	}
 }
 
@@ -793,10 +809,32 @@ bool FCataclysmSkillUseSlowHeldBasicAttackTest::RunTest(const FString&)
 		TEXT("Element.Demonic, Type.Melee"));
 	constexpr float AttacksASecond = 2.1f;
 	Player.System->SetNumericAttributeBase(UCataclysmCombatAttributeSet::GetAttackSpeedAttribute(), AttacksASecond);
+	// THE GRANTED STRIKE IS MADE THE ONLY BASIC ATTACK. The player equips its default Greataxe when it takes its state,
+	// which grants the Greataxe's own basic attack, and `UCataclysmBasicAttack::Swing` uses the first ability on the
+	// slot it finds. Every other one is taken away, so every swing below is the strike this test granted.
+	if (!TestNotNull(TEXT("set-up: the basic attack is granted"), Basic))
+	{
+		return false;
+	}
+	for (const FGameplayAbilitySpecHandle& Other : BasicAttackSpecsOf(Player.System))
+	{
+		if (Other != Basic->GetCurrentAbilitySpecHandle())
+		{
+			Player.System->ClearAbility(Other);
+		}
+	}
+	const TArray<FGameplayAbilitySpecHandle> OnTheSlot = BasicAttackSpecsOf(Player.System);
+	if (!TestEqual(TEXT("set-up: one ability is left on the BasicAttack slot"), OnTheSlot.Num(), 1)
+		|| !TestTrue(TEXT("set-up: and it is the strike this test granted"),
+					 OnTheSlot[0] == Basic->GetCurrentAbilitySpecHandle()))
+	{
+		return false;
+	}
+
 	const float Before = Player.Walk();
 	const float Halved = Before * ACataclysmPlayerCharacter::SkillUseMovementSpeedShare;
 	const float Interval = UCataclysmBasicAttack::SecondsBetweenSwingsFor(Player.System);
-	if (!TestNotNull(TEXT("set-up: the basic attack is granted"), Basic)
+	if (!TestNotNull(TEXT("set-up: the basic attack is still granted"), Basic)
 		|| !TestEqual(TEXT("set-up: at 2.1 attacks a second the basic attack swings every 0.476 s"), Interval,
 					  1.0f / AttacksASecond, 0.001f))
 	{
@@ -890,6 +928,8 @@ bool FCataclysmSkillUseSlowHeldBasicAttackTest::RunTest(const FString&)
 			  0);
 	TestEqual(TEXT("**and is whole once the last swing and the grace are over**"), SlowedTooLate, 0);
 	TestEqual(TEXT("set-up: no swing was made after the hold ended"), Swings, SwingsHeld);
+	TestEqual(TEXT("set-up: the granted strike was still the only basic attack at the end"),
+			  BasicAttackSpecsOf(Player.System).Num(), 1);
 	TestFalse(TEXT("and nothing is counted as slowing the player"), Player.System->IsSlowedBySkillUse());
 	return true;
 }
