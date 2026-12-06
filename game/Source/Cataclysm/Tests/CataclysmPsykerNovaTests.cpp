@@ -249,6 +249,10 @@ bool FCataclysmPsykerHurledRuinDrawsItsBurst::RunTest(const FString&)
 		Marker->Dismiss();
 	}
 	Brain->WindingUpAbility = NovaPsyker_t::HurledRuinAbility;
+	// AND WHEN ITS BRAIN LANDS IT, as `ACataclysmEnemyController` sets it at a wind-up's start. Left at nought, the
+	// next Tick's `LandWindUpIfDue` landed it at once, so the strike came and the marker was let go to run out its
+	// time, which read as a wind-up given up leaving its marker (the run of 2026-12-05).
+	Brain->WindUpLandsAt = static_cast<float>(World->GetTimeSeconds()) + NovaPsyker_t::HurledRuinWindUpSeconds;
 	Boss->BeginEnemyAbilityWindUp(NovaPsyker_t::HurledRuinAbility, Target);
 	AddInfo(FString::Printf(TEXT("Ruin, its second wind-up begun: brain winding up %d; its markers await %d, holding %d"),
 		Brain->WindingUpAbility, Boss->AbilityItsMarkersAwait(), Boss->MarkersItHoldsForTheStrike()));
@@ -843,6 +847,10 @@ bool FCataclysmPsykerNovaJumpsToTheMiddle::RunTest(const FString&)
 		WindUpZ, Ground.ImpactPoint.Z, HalfHeight));
 
 	Brain->WindingUpAbility = NovaPsyker_t::PsychicNovaAbility;
+	// AND WHEN ITS BRAIN LANDS IT, as `ACataclysmEnemyController` sets it at a wind-up's start. Left at nought, the
+	// next Tick's `LandWindUpIfDue` landed it at once, so the strike came and the marker was let go to run out its
+	// time, which read as a wind-up given up leaving its marker (the run of 2026-12-05).
+	Brain->WindUpLandsAt = static_cast<float>(World->GetTimeSeconds()) + NovaPsyker_t::PsychicNovaWindUpSeconds;
 	Boss->BeginEnemyAbilityWindUp(NovaPsyker_t::PsychicNovaAbility, Target);
 	TestTrue(TEXT("**it jumps**"), Boss->bJumping);
 	TestEqual(TEXT("**the next is due 25 s from this one's start**"), Boss->NextPsychicNovaAtSeconds,

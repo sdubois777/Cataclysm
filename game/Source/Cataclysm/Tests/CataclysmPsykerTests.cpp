@@ -1762,6 +1762,14 @@ bool FCataclysmPsykerBodiesBoltAndThrowFromAcrossTheRoom::RunTest(const FString&
 		AddError(TEXT("could not spawn the player and the Psyker"));
 		return false;
 	}
+	// A FLOOR, 2 m under the Psyker's middle and 120 m across, so a body that has landed stands on it while its
+	// movement component ticks. With none, each fell for the rest of the ten seconds and lost the player from sight
+	// (the run of 2026-12-05 at 4c0acea10).
+	if (!TestNotNull(TEXT("set-up: a floor"),
+			SpawnWall(World, FVector(0.0f, 0.0f, -250.0f), FVector(6000.0f, 6000.0f, 50.0f))))
+	{
+		return false;
+	}
 	// IT ONLY STANDS: its own brain would otherwise fight back.
 	if (AController* Its = Player->GetController())
 	{
