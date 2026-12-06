@@ -304,9 +304,10 @@ void ACataclysmGroundZone::FollowItsOwnerAt(float PercentOfTheOwnersSpeed)
 
 float ACataclysmGroundZone::WalkSpeedOf(const AActor* Who)
 {
-	const ACharacter* Walker = Cast<const ACharacter>(Who);
-	const UCharacterMovementComponent* Movement = Walker ? Walker->GetCharacterMovement() : nullptr;
-	return Movement ? Movement->MaxWalkSpeed : 0.0f;
+	// ITS ONE CALLER IS `FollowStep`, A ZONE FOLLOWING ITS OWNER, so it keeps pace and reads
+	// THE SPEED BEFORE THE SKILL-USE SLOW, the coordinating session's ruling of 2026-12-06, so it does not slow down
+	// each time the player swings (`ACataclysmCharacterBase::WalkSpeedToKeepPaceWithCm`).
+	return ACataclysmCharacterBase::WalkSpeedToKeepPaceWithCmOf(Who);
 }
 
 void ACataclysmGroundZone::FollowStep(float StepSeconds)

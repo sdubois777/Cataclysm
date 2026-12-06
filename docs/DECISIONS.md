@@ -197,6 +197,77 @@ ends 52 to 98% of those runs. The quest-count rule does not fix that, and this e
 
 ---
 
+## 2026-12-06 — Using a skill halves the player's movement speed while the use lasts, as a final multiplier; a movement skill's press ends it and Unstoppable removes it
+
+**Affects:** `game/Source/Cataclysm/Character/CataclysmPlayerCharacter.h` and `.cpp` (`SkillUseMovementSpeedShare`, `ApplyWalkSpeedWithTheSkillUseSlow`, `RefreshMovementSpeed`, `WalkSpeedToKeepPaceWithCm`), `game/Source/Cataclysm/AbilitySystem/CataclysmAbilitySystemComponent.h` and `.cpp` (`NoteSlowedUseBegan`, `NoteSlowedUseEnded`, `EndTheSkillUseSlow`, `OnSkillUseSlowChanged`), `game/Source/Cataclysm/AbilitySystem/CataclysmSkillTemplate.h` and `.cpp` (`SlowsWhileInUse`, `BeginTheUseSlow`, `NoteTheActIsOver`, `SecondsOfTheWholeSwing`, `SkillUseSlowGraceSeconds`), `game/Source/Cataclysm/AbilitySystem/CataclysmSkillTemplates.cpp` (a projectile's act ends when its shots leave; a planted weapon's act ends at the plant), `game/Source/Cataclysm/Character/CataclysmCharacterBase.h` and `.cpp` (`WalkSpeedToKeepPaceWithCm`), the pace readers in `CataclysmCommand.cpp`, `CataclysmGroundZone.cpp`, `CataclysmMinion.cpp`, `CataclysmShadowImages.cpp`, `CataclysmEnemyController.cpp` and `CataclysmDungeonGameMode.cpp`, and `docs/Cataclysm_GDD_v2.md` (under "Movement speed is measured in metres per second").
+
+### What the owner chose, 2026-12-06
+
+- **"50% (Recommended)"**: "2.96 m/s at your speed. Backing away while attacking loses ground to most monsters but you can still reposition." One named constant, `ACataclysmPlayerCharacter::SkillUseMovementSpeedShare`, 0.5.
+- **"Movement skill ends slow (Recommended)"**: "Pressing a dash/leap ends the slow; the lasting skill keeps running. Boss warnings stay sized for full speed."
+- **"Yes, it removes the slow"**: "Reads the keystone literally; it becomes a strong melee mobility keystone." The Ravager keystone Unstoppable removes the slow while an enemy is within 4 m.
+- The rest stood as recommended: every press on the basic attack, Heavy, Special and Ultimate slots slows for as long as the use lasts; auras, buffs, supports after their press, minions and deployables do not slow; movement skills are exempt; the slow is a final multiplier, applied after movement speed increases; attack and cast speed only shorten the slowed time.
+
+### What the coordinating session ruled, 2026-12-06
+
+1. **An immunity to Slow does not remove it.** That immunity is about the Slow debuff; this is the cost of acting. Only `movement_speed_reduction_suppressed` removes it, which is the stat Unstoppable's row grants.
+2. **How long a use lasts.** A strike, a curse and the basic attack: from the press until the whole swing ends, not until the blow lands, so a held basic attack does not speed up between swings. A projectile skill: until its last shot leaves, not while shots fly; a rack until its last throw. A self buff, a summon and a deployable: their swing only, never the buff's duration or the minion's or device's life. The Aura, Support and Movement slots: never.
+3. **Restless Spirits slows for its throws**, from the press to the sixth spirit at about 1.65 s, inside its 2 s ceiling, and a rack cut short ends the slow early.
+4. **What keeps pace with the player reads its speed without the slow**: commanded minions, a gadget that follows the player, the Demonic Guide, the Reaper, the Shadow images and a ground zone that follows its owner. What predicts where the player will be reads the real speed.
+5. **Relentless and the 50-Fervour clause of Nothing Moves You remove the slow too**, as Unstoppable does. They grant the same stat, `movement_speed_reduction_suppressed`, which `RefreshMovementSpeed` reads for all three. Found while building and put to the coordinating session, which ruled that it stands.
+6. **A movement skill is one by its shape or its slot**, so Danse Macabre, a Movement-shaped skill on the Death Sword's Ultimate slot, does not slow and its press ends the slow. Accepted by the coordinating session.
+7. **A held basic attack never reads the whole speed between swings.** The swing's timer is held a named grace past the swing, `UCataclysmSkillTemplate::SkillUseSlowGraceSeconds`, 0.05 s. Without it the speed was whole for one frame between two swings: the timer manager's clock trails the world's by the frame a swing was made in, so a swing's timer fell due on the frame before the controller was allowed the next swing. **Corrected by measurement on 2026-12-06:** log lines on the timer showed a swing's timer counting from the end of the frame the swing was made in, not from a clock a frame behind (a 0.526 s timer set by a swing at 1.467 s fired at 2.000 s, on the 32nd frame), and in a test world a timer set before the clock's first step fired up to 0.100 s after nominal (0.650 s for 0.550 s). The ruling stands; the guard on the grace is `AnInstantUseSlowsForItsWholeSwingThenEnds`, which reads the speed still halved at 0.54 s, inside the grace, and whole at 0.7 s.
+
+### How it is built
+
+- **A count on the ability system component**, modelled on the channel count: `NoteSlowedUseBegan` at a press that slows, `NoteSlowedUseEnded` when the use's slow ends, and `OnSkillUseSlowChanged` on the first and last, to which the player character binds `RefreshMovementSpeed` as it binds `OnChannellingChanged`. **A movement skill's press calls `EndTheSkillUseSlow`**, which returns the count to nought and moves an epoch on, so the uses it released give nothing back when they end.
+- **A use's slow ends when both its swing's time and its act are over.** The swing's time is `SecondsOfTheWholeSwing`: the time between swings that attack speed sets (`UCataclysmBasicAttack::SecondsBetweenSwingsFor`), or the wait until the blow lands when a row's cast delay makes that longer. The act ends at `EndAbility` for every use, at the press for a self buff, a summon and a deployable that are not channelled, when the last shot leaves for a projectile skill, and at the plant for a strike that plants its weapon. A use cancelled while its act is going on ends its slow at once. The swing's timer is bound to the ability system, because the engine's `EndAbility` clears every timer bound to the ability, and a strike ends at its blow while its swing goes on.
+- **A movement skill is one by its shape or its slot** (ruling 6 above).
+- **The game has no cast speed stat**, so attack speed is the only thing that shortens the slowed time.
+- **Relentless and the 50-Fervour clause of Nothing Moves You remove it too** (ruling 5 above).
+- **The swing's timer runs for the swing and the grace** (ruling 7 above): `BeginTheUseSlow` sets it for `SecondsOfTheWholeSwing() + SkillUseSlowGraceSeconds`, so every slowed use lasts 0.05 s past its swing.
+- **A free start does not slow.** Follow Through's repeat and a skill a worn row starts are not presses.
+- **The factor is applied in one writer**, `ApplyWalkSpeedWithTheSkillUseSlow`, after `RefreshMovementSpeed` has worked out the speed with every increase, Cripple, Wither and the auras' shares. The player keeps no copy of the speed before the slow: `WalkSpeedToKeepPaceWithCm` divides the speed now by the share when the slow is in it, so a direct write of the speed is still read.
+
+### Which speed each reader takes
+
+| Where | What it does | Reads |
+|---|---|---|
+| `UCataclysmCommand::CommandedWalkSpeedCmPerSecond` | a commanded minion's walking speed | without the slow |
+| `ACataclysmMinion::WalkAfterSummoner` | a gadget following its summoner | without the slow |
+| `ACataclysmGroundZone::WalkSpeedOf` | its one caller, `FollowStep`, is a zone following its owner | without the slow |
+| `UCataclysmShadowImages` | an image walking at its maker's speed | without the slow |
+| `ACataclysmDungeonGameMode::StepTheReapersWalk` and `StepDemonicGuide` | the Reaper and the Demonic Guide pace on the player | without the slow |
+| `ACataclysmEnemyController::IsCommanderTravelling` | whether the player moves faster than its walk, for the minion leash | without the slow: a player swinging as it walks is not travelling |
+| `ACataclysmEnemyController`, the leash's log line | the walk the returning speed was measured from | without the slow, as that speed is |
+| `ACataclysmEnemyController::IsCommanderMovingForTheLead` | whether the player is moving, compared with its own walk | the real speed: a slowed player walking at its slowed speed is moving |
+| `ACataclysmPsykerCharacter`'s fight-log line | logs the player's speed | the real speed, unchanged |
+
+Every read of a `MaxWalkSpeed` outside the tests was searched on 2026-12-06; the others read a creature's own speed or the Demonic Guide's, not the player's.
+
+### The research, fetched 2026-12-06
+
+| Game | What it does | Source |
+|---|---|---|
+| Path of Exile 2 | "a ranged attack or spell allows you to move at a reduced speed while using the skill" (a guide page, updated for 0.5.4) | https://maxroll.gg/poe2/resources/skills-in-path-of-exile-2 |
+| Path of Exile 2 | the penalty is reduced by its own "less" lines: "30% less Movement Speed Penalty from using Skills while moving" (Running Assault, a Pathfinder notable) | https://poe2db.tw/us/Running_Assault |
+| Path of Exile 2 | "25% less Movement Speed penalty while using Supported Skills" (the Mobility support, 0.2.0; 30% before) | https://poe2db.tw/us/Mobility |
+| Path of Exile 2 | "5% reduced Movement Speed Penalty from using Skills while moving" | https://poe2db.tw/us/Freedom_of_Movement |
+| Last Epoch | a community forum post, not the developers: Warpath "applies a “20% less movement speed” modifier while you’re channeling, which is multiplicative with other modifiers", with the worked example "190% × 80% = 152%" | https://forum.lastepoch.com/t/question-warpath-quicksilver-wind-skill-node/42900 |
+
+**What the research settles:** the slow is its own penalty while a skill is in use, a separate multiplier with its own reductions, and not a negative "increased movement speed". **What it does not settle:** the size. Path of Exile 2's base penalty was not found on any page that could be read (poe2wiki.net refuses automated reading). The 50% is the owner's; the exemption of movement skills, the press ending the slow and Unstoppable removing it are this game's judgements, the owner's.
+
+### Existing tests it changes, approved by the coordinating session on 2026-12-06
+
+- **`Cataclysm.Channelling.APlayersWalkingSpeedIsWorkedOutAgainWhenChannellingBeginsAndWhenItEnds`** (`game/Source/Cataclysm/Tests/CataclysmSkillTemplateTests.cpp`). Its channelled spin is on the Heavy slot, so a press of it now slows as well as the test's own `while_channelling` row of `more` -50. Its two readings while channelling expected `Before * 0.5f` and now expect `Before * 0.5f * ACataclysmPlayerCharacter::SkillUseMovementSpeedShare`, with labels that name both halves. Its readings after the spin ends by its own timer and after it is ended from outside are unchanged: the slow has ended by then too.
+- **`test_each_step_sets_the_guides_walk_from_the_players_own`** (`tools/tests/test_demonic_guide_keeps_pace.py`). It held the line that set the Demonic Guide's walk from the player's movement component, `PlayerMovement->MaxWalkSpeed`, which now holds the slow while a skill is in use. By ruling 4 the guide follows the speed without the slow, so it now holds `Player->WalkSpeedToKeepPaceWithCm() * Effects::DemonicGuideWalkShareOfPlayer`, and its check that the step reads `Player->GetCharacterMovement()` is dropped because the step no longer reads it.
+
+### Tests
+
+Unreal, new, `Cataclysm.SkillUseSlow.` (9): an instant use slows for its whole swing and the grace, then ends, and attack speed shortens it; Restless Spirits slows until its last throw and a rack cut short ends it early; a movement skill pressed mid-use ends the slow and the use goes on; an aura, a support, a minion and a buff after its press do not slow; movement speed increases still apply under the slow; Unstoppable removes the slow only while an enemy is within 4 m; an immunity to Slow does not remove it; what keeps pace with the player reads its speed without the slow; a held basic attack never reads the whole speed between swings, read every frame in the engine's order, and is whole once the last swing and the grace are over. Python, new, `tools/tests/test_skill_use_slow.py` (9).
+
+---
+
 ## 2026-12-06 — Dungeons mix the creatures of every active Cataclysm, and each Cataclysm's objectives open only its own boss
 
 **Affects:** `docs/Cataclysm_GDD_v2.md` ("Dungeon Modifiers", "Enemy Modifiers", "Ending a Run", "How many objectives
