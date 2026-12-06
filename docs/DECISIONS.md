@@ -2,6 +2,37 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-06 — Psychic Collapse keeps its full 22 m radius whatever bodies are killed; a kill only lowers its damage and slows its cast
+
+**Affects:** `game/Source/Cataclysm/Character/CataclysmPsykerCharacter.h` and `.cpp` (`PsychicCollapseRadiusCm` replaces `PsychicCollapseRadiusNoneKilledCm`, `PsychicCollapseRadiusOneKilledCm`, `PsychicCollapseRadiusTwoKilledCm` and `PsychicCollapseRadiusFor`), `docs/Cataclysm_GDD_v2.md` (the Psyker's attacks row and its subsection), and `docs/Proposal_Psyker_Boss_Fight.md` (row 10, "How a kill weakens the finale", the finale table and the P3 line).
+
+### What the owner ruled, 2026-12-06
+
+"For the finale attack, I think we should keep it at it's full size regardless of how many of them you kill. Killing the mirrors only lowers damage and cast speed."
+
+So Psychic Collapse is 22 m with none, one or two of the Psyker's bodies killed. Its damage, 2600%, 1740% and 860% of a hit, and its wind-up, 3.1 s, 4.6 s and 9.3 s, stay as the coordinating session ruled them on 2026-12-05. Until now the radius shrank with them, to 14.7 m with one body killed and 7.3 m with two, from the owner's "shrink by 33% per one killed" of 2026-12-05.
+
+### What follows from it
+
+- **Walking out of the finale is no longer an escape.** From the room's middle 22 m reaches the round room's wall, so with any number of bodies killed only cover escapes it: a wall or a stone pillar, as before. The proposal's "Behind a pillar, or walked out of from the middle" for one killed and "Walked out of with time to spare" for two, and the design document's counter "Get behind a pillar, or, after a kill, walk out", now read "Behind a pillar". A kill still makes cover easier to reach: 1.5 s more with one killed and 6.2 s more with two than the 3.1 s with none.
+- **One constant, not a table.** The radius is `ACataclysmPsykerCharacter::PsychicCollapseRadiusCm`, 2200; the function that chose a radius by the bodies killed is gone, so no caller can ask for a smaller one. Its four readers (the join's log line, the strike, the ability's marker radius and the danger area drawn at its wind-up) read the constant.
+- No research was needed: this is the owner's ruling on this boss's size, not a formula.
+
+### Existing tests it changes, approved by the coordinating session on 2026-12-06
+
+- `Cataclysm.Psyker.EachBodyKilledMakesPsychicCollapseSmallerAndWeaker`, renamed `Cataclysm.Psyker.EachBodyKilledMakesPsychicCollapseWeakerAndSlowerButNotSmaller`: 22 m with one and with two killed, and after two kills the player 9 m out is struck.
+- `Cataclysm.Psyker.PsychicCollapseIsTheRuledTableWhateverTheSizeOfItsBody`: 22 m with one killed; its checks that more than two killed reads as two and fewer than none as none ask the wind-up, since the function that chose a radius is gone.
+- `Cataclysm.Psyker.PsychicCollapseIsCastFromTheMiddleAndAPillarSheltersWithoutBeingWorn`: with two killed its area is still drawn to 22 m, and the player 9 m out is marked and struck.
+- `tools/tests/test_psyker_matches_the_design.py`: `test_psychic_collapse_is_the_designed_table_by_bodies_killed` and `test_the_design_documents_subsection_states_the_same_finale` read one radius.
+
+### Tests
+
+Unreal, new: `Cataclysm.Psyker.PsychicCollapseKeepsItsFullSizeWhateverBodiesAreKilled`. In the round boss room, with none, one and two bodies killed, its ability's ring and the area drawn at its wind-up are 22 m, a creature in the open 20 m from the room's middle is marked and struck, one 9 m out is struck, and a hit with two killed is weaker than one with none. Its control is a player behind a stone pillar, who is not struck. A creature past 22 m cannot be the control, because the room's wall is at 22 m and would shelter it whatever the radius.
+
+Python, changed: the two checks in `tools/tests/test_psyker_matches_the_design.py` named above, which hold the one radius against the proposal's finale table and the design document's sentence.
+
+---
+
 ## 2026-12-06 — Three item suffixes grant a minion's chance to bleed, burn and necrose; Cold Hands and Grave Cold lay Necrosis through the minion's chance; and a thrall's blow rolls its commander's minion chances
 
 **Affects:** `docs/All_Things_Cataclysm.xlsx` (Affixes, three rows appended; Passive Effects, two nodes' rows), written by `tools/reapply_minion_ailment_affixes_workbook.py` (new), with the two nodes' rows held in `tools/reapply_death_trees_workbook.py`; `game/Data/Affixes.csv` and `game/Data/PassiveEffects.csv` (generated); `sim/cataclysm_sim/affixes.py`, `affix_ranges.py` and `naming.py`; `game/Source/Cataclysm/AbilitySystem/CataclysmSkillEffects.cpp` (`ApplyHit`, the thrall block); `game/Source/Cataclysm/Items/CataclysmItem.h` (the comment on what decides an affix's value); `docs/Cataclysm_GDD_v2.md` (the minion ailment chance paragraphs beside "Everything else is blocked unless a modifier says "minion"", and the dilution paragraph under "Prefixes and Suffixes"). Follows issue #3184 (the `minion_<ailment>_chance` stats) and its entry below, whose "What waits on the owner" this answers.
