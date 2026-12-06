@@ -1,7 +1,7 @@
 # Proposal: War's creatures fight as squads, cast from seven Paragon heroes
 
-**Status: a proposal for the project owner, written 2026-12-06 and rewritten the same day after the owner's
-answers (section "Ruled 2026-12-06"). Nothing is built, and `docs/Cataclysm_GDD_v2.md` is not changed by this
+**Status: a proposal for the project owner, written 2026-12-06, and rewritten the same day after two sets of
+answers from the owner (section "Ruled 2026-12-06"). Nothing is built, and `docs/Cataclysm_GDD_v2.md` is not changed by this
 file.** It was written without the editor, from the packs' folder and file names in the main checkout. **No clip
 length, triangle count or skin colour in it was measured;** the section "What only the editor can settle" lists them.
 Every squad size, order and timing below is a proposal, and each is labelled as a judgement where it is one.
@@ -42,6 +42,16 @@ simulation needs War archetypes of its own.
 
 **Sight.** The owner has ruled that ordinary enemies see in a cone (issue
 [#3188](https://github.com/sdubois777/Cataclysm/issues/3188)). It is not built.
+
+**The owner's second answers, the same day**, verbatim from the question dialog, after the coordinating session told
+the owner that two of its precedents for rarity per squad were wrong and one was unconfirmed:
+
+5. **Rarity per squad.** "Rarity per squad, modifiers per creature". The whole squad shares one rarity, and each
+   member rolls its own modifiers. The sizes shrink as the rarity rises (section "Rarity per squad").
+6. **The leader's rung.** "One rung up, capped at Herald (Recommended)".
+7. **The Diver in the air.** "No, only after it lands". It cannot be hit or targeted while it is in the air.
+8. **Pushes.** "Yes, both push (Recommended)". Serath's wing flap and the shield line's Advance order both push the
+   player. The player's existing immunity clauses for being moved apply to both.
 
 **Cloth is off,** ruled by the coordinating session, as for every enemy. Terra's pack has `Terra_Cloth_Collisions`
 and Sparrow's has `Sparrow_Dynamics`; neither is used.
@@ -115,16 +125,22 @@ individuals. The seventh hero is the dungeon's boss, and it leads a squad of its
 | Kwang, all grey | Champion | The leader, behind the shield line | Kill it first, to stop the orders and break the formation |
 | Greystone, bear helm | Warlord | The dungeon boss, leading the last squad | A boss fight with its own squad around it |
 
-**Squad sizes**, my judgement, to be tuned in the simulation:
+**A squad's size follows its rarity** (ruled, section "Rarity per squad"). The members, not counting the leader, are
+split this way. The split is my judgement, to be tuned in the simulation:
 
-| Squad | Leader | Shieldbearers | Archers | Gunners | Legionaries | Divers | Total |
-|---|---|--:|--:|--:|--:|--:|--:|
-| Patrol | none | 1 | 2 | 0 | 1 | 0 | 4 |
-| Squad | Champion | 2 | 2 | 1 | 2 | 0 or 1 | 8 or 9 |
-| The Warlord's guard | Warlord | 3 | 3 | 1 | 2 | 1 | 11 |
+| Squad rarity | Members | Shieldbearers | Archers | Gunners | Legionaries | Divers | Leader, one rung up |
+|---|--:|--:|--:|--:|--:|--:|---|
+| Common | 9 | 3 | 2 | 1 | 2 | 1 | an Elite Champion |
+| Elite | 6 | 2 | 2 | 1 | 1 | 0 | a Legendary Champion |
+| Legendary | 5 | 2 | 1 | 1 | 1 | 0 | a Herald Champion |
+| Herald | 4 | 1 | 1 | 1 | 1 | 0 | a Herald Champion (capped at Herald) |
 
-**A patrol has no leader.** It keeps its formation but calls no orders. It is the small group a floor's corridors
-hold, and it teaches the formation before the orders arrive.
+**A patrol is a squad with no leader**, my judgement: half the members of a squad of its rarity, rounded up (5, 3,
+3 and 2), drawn in the same order. It keeps its formation but calls no orders. It is the small group a floor's
+corridors hold, and it teaches the formation before the orders arrive.
+
+**The Warlord's guard** is a squad whose leader is the Warlord. The Warlord is the floor's boss, placed as a Boss is
+placed, so the guard's rarity is drawn as any squad's, and the Warlord's own rung is not one rung above it.
 
 ### The formation
 
@@ -149,7 +165,7 @@ first. That is the design document's telegraph rule.
 |---|---|---|
 | Volley | Every Archer together | One circle is marked on the player's position. The arrows land in it after the marker's delay. This is the Archer's arrow rain. |
 | Hold the line | Every Shieldbearer | The Shieldbearers close their helmets and plant. For a few seconds they cannot be stunned or moved, and they keep their place in the line. |
-| Advance | The shield line | The line steps forward together and shoves whatever is in front of it back. **This would be the first enemy push in the game**, and the remaining question 3 asks. |
+| Advance | The shield line | The line steps forward together and shoves whatever is in front of it back. **It pushes the player** (ruled: "Yes, both push"), and the player's immunity clauses for being moved apply. |
 | Focus | Every ranged creature | They all target one of the player's minions, which the owner ruled are allies (2026-11-28). When the player has no minions, the leader does not call it. |
 
 ### When the leader dies
@@ -159,24 +175,34 @@ ordinary enemy of its kind. For the first two seconds, none of them attacks (my 
 reward for killing the leader first, and the player can see it. **They do not run away.** In this genre, enemies
 that run make the player chase them, and none of the action RPG sources above does it.
 
-## Rarity per squad: the owner's idea, for the owner to rule
+## Rarity per squad: ruled
 
-**Not ruled.** The owner, 2026-12-06, verbatim: "So if war is going to do squads, do you think instead of individual
-enemies having different rarities we should apply it per squad? For instance, instead of a squad of like 10 enemies
-with 1 random herald and an elite, the entire squad would be made of heralds or entirely of elites?"
+**Ruled 2026-12-06.** The owner first asked, verbatim: "So if war is going to do squads, do you think instead of
+individual enemies having different rarities we should apply it per squad? For instance, instead of a squad of like
+10 enemies with 1 random herald and an elite, the entire squad would be made of heralds or entirely of elites?" Then,
+offered choices, the owner chose "Rarity per squad, modifiers per creature" and "One rung up, capped at Herald
+(Recommended)".
 
-**The coordinating session shaped it as follows, as its own judgement:**
-- Rarity is rolled once per squad, and every member has it.
-- Modifiers are rolled once per squad, and every member carries the same ones.
-- The leader is one rarity rung above its squad.
-- The squad gets smaller as its rarity rises. Placeholder sizes: Common 8 to 10, Elite 5 to 6, Herald 3 to 4.
-- The simulation must price it, so that a Herald squad is harder than an ordinary group but not worth ten Heralds of
-  danger and loot.
+**The rule:**
+- **A squad draws its rarity once**, and every member has it. It draws from today's per-creature weights: Common
+  0.59, Elite 0.2, Legendary 0.15, Herald 0.06.
+- **Each member rolls its own modifiers**, as every creature does today: one per rung above Common, from War's
+  column and the Generic one.
+- **The leader is one rung above its squad, and never above Herald.** A Herald squad's leader is a Herald. The
+  design places Bosses and never rolls them: "a Boss is never rolled but placed, at the exit of a floor that has one".
+- **The squad gets smaller as its rarity rises.** Common 9, Elite 6, Legendary 5, Herald 4 members, not counting the
+  leader. These are placeholders for the simulation to price.
+
+**The sizes as relayed did not shrink in order.** The coordinating session relayed the placeholders put to the owner
+as "Common 9, Elite 6, Herald 5, Legendary 4". The rungs run Common, Elite, Legendary, Herald, so that list gives the
+higher rung, Herald, the larger squad. That contradicts the rule the owner chose, that sizes shrink as the rarity
+rises. **This file uses Legendary 5 and Herald 4**, which keeps the rule, and asks the coordinating session to
+confirm.
 
 ### What the genre shows
 
 The coordinating session gave three precedents from memory. I checked them on pages a fetch tool could read on
-2026-12-06. **Two were not confirmed, and one is contradicted.**
+2026-12-06. **Two were not confirmed, and one is contradicted.** The owner was told this before ruling.
 
 | Precedent as given | What the readable page says | Verdict |
 |---|---|---|
@@ -184,56 +210,46 @@ The coordinating session gave three precedents from memory. I checked them on pa
 | Diablo II: a champion pack shares its affixes | `classic.battle.net/diablo2exp/monsters/bonus.shtml`: "Champions spawn in groups of 2-4". All but one are plain Champions; the last has an equal chance of being a Champion or one of four other kinds. A Unique "spawns with 3-6 minions", and in Nightmare and Hell the minions get part of some of its enchantments, e.g. "Minions gain +33-50% Cold Damage." | **Contradicted for champions.** A Diablo II champion group does not all share one kind. A Unique's minions get part of some of its bonuses, not all of them. |
 | Diablo III: a champion pack shares its affixes | No readable page. The wiki pages for Diablo III refused the fetch tool. | **Not confirmed.** |
 
-**So the research settles less than was hoped.** Groups that come in one rarity, smaller as the rarity rises, are
-supported. Path of Exile's magic monsters "appear in smaller groups", and Diablo II's champions come in groups of 2 to
-4. That every member shares the same modifiers is not confirmed by any page I could read. It is a judgement.
+**What it supports:** groups that come in one rarity, smaller as the rarity rises. Path of Exile's magic monsters
+"appear in smaller groups", and Diablo II's champions come in groups of 2 to 4. The owner's choice that each member
+rolls its own modifiers needs no precedent: it is today's rule, kept.
 
 ### How it changes the existing rules
 
-- **Today each creature draws its own rarity.** The draw is Common 0.59, Elite 0.2, Legendary 0.15, Herald 0.06
-  (the design document, "What actually spawns is drawn from its own weights", and `game/Data/EnemyRarities.csv`). A
-  War squad would draw once.
-- **The placeholder sizes skip Legendary.** The rungs are Common, Elite, Legendary, Herald, Boss and Cataclysm Boss.
-  A Legendary squad needs a size; 4 to 5 would sit between Elite and Herald.
-- **A Herald squad's leader would be on the Boss rung**, one above Herald. The design places Bosses and never rolls
-  them: "a Boss is never rolled but placed, at the exit of a floor that has one". So either a Herald squad's leader
-  stays at Herald, or the Boss rule gets an exception for it. I recommend the leader stays at Herald.
-- **Today a creature carries one modifier per rung above Common.** A Herald carries three. Shared, a Herald squad of
-  four with its leader is five creatures carrying the same three modifiers. **Some War modifiers do not suit a whole
-  squad**:
-  - 1 On 1 summons an arena around one creature and the player, and consumes the allies in it. Five creatures
-    cannot each do that.
-  - Commander and Drums of War buff nearby allies, so every member would buff every other.
-
-  Phalanx, worth 10% damage reduction for every other enemy within 5 metres, is at its strongest in a formation.
-  Whether to keep these out of a squad's draw is for the simulation and the owner.
+- **Today each creature draws its own rarity** (the design document, "What actually spawns is drawn from its own
+  weights", and `game/Data/EnemyRarities.csv`). A War squad draws once, at the same weights.
+- **Modifiers do not change.** Each creature still carries one per rung above Common and rolls them itself. A Herald
+  squad is four Heralds and a Herald leader, each with three modifiers of its own.
+- **Phalanx** gives 10% damage reduction for every other enemy within 5 metres, and a formation keeps its members
+  that close. A member that rolls it is stronger in a squad than alone. The simulation should see that.
 - **The Dungeon Score does not change.** Its rarity weights are a port of the authoritative model, and the design
   says they stay untouched.
 
-### What it does to loot per squad
+### What it does to loot
 
-**Today a creature's gear drops per kill** are Common 0.08, Elite 0.25, Legendary 0.5 and Herald 1.0 (the design
-document's loot table). At today's draw weights one creature averages about 0.232 gear drops. A squad of 8 drawn one
-creature at a time therefore averages about 1.86.
+**A creature's gear drops per kill** are Common 0.08, Elite 0.25, Legendary 0.5 and Herald 1.0 (the design
+document's loot table). Material drops are half of those at every rung, so they move in the same proportion. At
+today's weights one creature averages about 0.232 gear drops. Modifiers do not change drops, so "modifiers per
+creature" leaves this arithmetic as it is.
 
-**Per squad**, with sizes of Common 9, Elite 6, Legendary 5 and Herald 4, drawn at the same weights, and before the
-leader:
+**Per squad, with the leader one rung up and capped at Herald:**
 
-| Squad rarity | Chance | Creatures | Gear drops |
-|---|--:|--:|--:|
-| Common | 0.59 | 9 | 0.72 |
-| Elite | 0.20 | 6 | 1.50 |
-| Legendary | 0.15 | 5 | 2.50 |
-| Herald | 0.06 | 4 | 4.00 |
-| Average | | 7.5 | 1.34 |
+| Squad rarity | Chance | Members | Their gear drops | Leader | Leader's gear drops | Squad total |
+|---|--:|--:|--:|---|--:|--:|
+| Common | 0.59 | 9 | 0.72 | Elite | 0.25 | 0.97 |
+| Elite | 0.20 | 6 | 1.50 | Legendary | 0.50 | 2.00 |
+| Legendary | 0.15 | 5 | 2.50 | Herald | 1.00 | 3.50 |
+| Herald | 0.06 | 4 | 4.00 | Herald | 1.00 | 5.00 |
+| Average | | 7.5, and the leader | | | | 1.80 |
 
-The arithmetic is mine, from the design document's table. It shows two things:
-- **Per squad rarity lowers the average loot**, from about 1.86 to about 1.34 gear drops for a squad. The leader,
-  one rung higher, adds some back.
-- **It spreads loot far more unevenly.** A Herald squad drops more than five times what a Common one does. Most
-  squads a player meets are Common and drop less than today's groups.
+The arithmetic is mine, from the design document's table. Against today's rule:
+- **A squad averages 8.5 creatures.** Drawn one at a time at today's weights, 8.5 creatures average about 1.97 gear
+  drops. **Per-squad rarity gives about 1.80, about 9% fewer.**
+- **It spreads loot far more unevenly.** A Herald squad drops 5.0 gear drops, about 5.2 times a Common squad's 0.97.
+  Most squads a player meets, 59%, are Common, and each drops about half of what 8.5 creatures drop today.
 
-Both are what the simulation would have to price before any size is chosen.
+**This is not yet priced.** The simulation has no War archetypes and no squads, so neither how dangerous a squad is
+nor the sizes have been measured.
 
 ## The four attacks made different
 
@@ -267,7 +283,8 @@ damage notifies. Every pack also has an idle, a jog, hit reactions, a death, and
 | Legionary | Basic | Strike | `Melee_A`, `_B`, `_C`, fast variants | A quick sword cut |
 | Legionary | Movement | Movement | `Dash_Attack` | A lunge from the line's end onto a player standing still |
 | Diver | Basic | Strike | `Primary_Attack_A`, `_B` | A blade cut once it has landed |
-| Diver | Movement | Movement | `RMB_Rise`, `RMB_Hover_Loop`, `RMB_Dive`, `RMB_Land` | Rises, hovers over a marked spot where the player stood still, then dives onto it |
+| Diver | Movement | Movement | `RMB_Rise`, `RMB_Hover_Loop`, `RMB_Dive`, `RMB_Land` | Rises, hovers over a marked spot where the player stood still, then dives onto it. **While it is in the air it cannot be hit or targeted** (ruled: "No, only after it lands") |
+| Diver | Special | Strike | `E_Ability_Wing_Flap` | A flap of the wings that pushes the player away (ruled: "Yes, both push"). The player's immunity clauses for being moved apply |
 | Champion | Basic | Strike | `PrimaryAttack_A` to `_D`, with recoveries | A greatsword chain |
 | Champion | Special | Deployable, then Movement | `Ability_Q_Throw`, then `Ability_Q_Catch` | Throws its sword into the ground and later appears at it, striking around it |
 | Champion | orders | none | `Cast`, or a clip the editor shows fits | Calls the squad's orders |
@@ -277,7 +294,7 @@ damage notifies. Every pack also has an idle, a jog, hit reactions, a death, and
 | Warlord | Ultimate | Strike | `Ultimate_Entry`, `Ultimate_Part1`, `Ultimate_Part2` | Two blows, each marked, the second larger |
 | Warlord | orders | none | `CardCast`, or a clip the editor shows fits | Calls its guard's orders |
 
-**Not used:** Serath's `E_Ability_Wing_Flap`, a push (remaining question 3); Sparrow's `Q_Ability`; Kwang's
+**Not used:** Sparrow's `Q_Ability`; Kwang's
 `Ability_R`; Greystone's `Ability_E`, `Ability_Q` and `Ability_R`; Terra's `E_ability`. The editor shows what each
 looks like, and any of them could become a creature's second attack later.
 
@@ -326,17 +343,12 @@ names.** The rest are my best reading.
 | Terra | "silver" | `GryphonKnight`, `MountainForge` | Either | Guess |
 | Sparrow | "black cloak" | `AutumnFire`, `FelineQueen`, `Monarch`, `Raven`, `Rogue`, `Tough`, `ZechinHuntress` | `Rogue`, which has a material `M_Sparrow_Rogue_Cloak`; `Raven` is the other candidate | Likely |
 
-## Questions remaining for the owner
+## Questions remaining
 
-1. **The skins.** Look at each guess above in the editor, and confirm or correct it. Greystone's "bear helm" matches
-   no file name.
-2. **The Diver in the air.** Can the player hit it while it hovers, or only once it lands?
-3. **Pushes.** Two things here would push the player: Serath's wing flap, and the shield line's Advance order. The
-   design says enemy pushes are coming, and the player's immunity clauses are already written for them. Should War
-   bring the first ones?
-4. **Rarity per squad.** Take the shape in "Rarity per squad", or keep each creature's own draw? If taken:
-   - Does a Herald squad's leader stay at Herald?
-   - Are 1 On 1, Commander and Drums of War kept out of a squad's draw?
+1. **For the owner: the skins.** Look at each guess above in the editor, and confirm or correct it. Greystone's
+   "bear helm" matches no file name.
+2. **For the coordinating session: the Legendary and Herald squad sizes.** This file uses Legendary 5 and Herald 4,
+   because the sizes as relayed gave Herald the larger squad (section "Rarity per squad: ruled").
 
 ## What this does not decide
 
