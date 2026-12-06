@@ -9,7 +9,8 @@ ACataclysmPsykerBodyCharacter::ACataclysmPsykerBodyCharacter()
 {
 	// NO PHASES: a body fights in the one it is raised in, which is the Psyker's ground fight.
 	PhaseHealthFractions.Reset();
-	// IT SEES THE WHOLE ROOM, as the Psyker in the air does, so a body across the room from the player throws.
+	// IT SEES THE WHOLE ROOM, as the Psyker in the air does: `SightRadiusCm` returns this reach. The field is set to
+	// the same figure so that anything reading it reads what the body uses.
 	NoticeRadiusCm = PsykerAirReachCm;
 }
 
@@ -25,6 +26,7 @@ void ACataclysmPsykerBodyCharacter::Tick(float DeltaSeconds)
 	}
 	StepTheJump(static_cast<float>(World->GetTimeSeconds()));
 	PlayThePendingClip();
+	DropAbandonedMarkers();
 }
 
 void ACataclysmPsykerBodyCharacter::HealthChanged()
@@ -42,20 +44,25 @@ TArray<FCataclysmEnemyAbility> ACataclysmPsykerBodyCharacter::EnemyAbilities() c
 	TArray<FCataclysmEnemyAbility> Abilities = Super::EnemyAbilities();
 	const UWorld* World = GetWorld();
 	const float Now = World ? static_cast<float>(World->GetTimeSeconds()) : 0.0f;
-	const ACataclysmPsykerCharacter* Psyker = Whole.Get();
-	const bool bMyTurn = Psyker && Psyker->MayThrowDuringTheSplit(this, Now);
+	const bool bMayThrow = MayThrowRuinAt(Now);
 
-	// "EACH BODY THROWS HURLED RUIN AND LASHES WITH MIND LASH", and nothing else.
+	// "EACH BODY THROWS HURLED RUIN AND LASHES WITH MIND LASH", and since 2026-12-05 casts Psychic Bolt from across the
+	// room; nothing else.
 	for (int32 Index = 0; Index < Abilities.Num(); ++Index)
 	{
 		if (Index == HurledRuinAbility)
 		{
-			// "BLOCKS FROM ACROSS THE ROOM", when it is this body's turn.
+			// "BLOCKS FROM ACROSS THE ROOM", from its first throw on; its brain's 8-second cooldown spaces the rest.
 			Abilities[Index].MaxRangeCm = PsykerAirReachCm;
-			if (!bMyTurn)
+			if (!bMayThrow)
 			{
 				Abilities[Index].Phase = PhaseNeverReached;
 			}
+		}
+		else if (Index == PsychicBoltAbility)
+		{
+			// FROM ACROSS THE ROOM, 100 m, still only beyond Mind Lash's reach.
+			Abilities[Index].MaxRangeCm = PsykerAirReachCm;
 		}
 		else if (Index != MindLashAbility)
 		{
@@ -65,72 +72,14 @@ TArray<FCataclysmEnemyAbility> ACataclysmPsykerBodyCharacter::EnemyAbilities() c
 	return Abilities;
 }
 
+bool ACataclysmPsykerBodyCharacter::MayThrowRuinAt(float NowSeconds) const
+{
+	return !bJumping && NowSeconds + UE_KINDA_SMALL_NUMBER >= FirstRuinAtSeconds;
+}
+
 void ACataclysmPsykerBodyCharacter::UseEnemyAbility(int32 Index, AActor* Target, const FVector& AimedAt)
 {
-	if (Index == HurledRuinAbility)
-	{
-		if (const UWorld* World = GetWorld())
-		{
-			LastThrewAtSeconds = static_cast<float>(World->GetTimeSeconds());
-		}
-	}
+	RuinsThrown += Index == HurledRuinAbility ? 1 : 0;
+	BoltsCast += Index == PsychicBoltAbility ? 1 : 0;
 	Super::UseEnemyAbility(Index, Target, AimedAt);
-}
-
-void ACataclysmPsykerBodyCharacter::BeginJump(const FVector& To, float WaitSeconds, float JumpSeconds, float NowSeconds)
-{
-	JumpFrom = GetActorLocation();
-	JumpTo = To;
-	JumpBeganAtSeconds = NowSeconds;
-	JumpWaitSeconds = FMath::Max(0.0f, WaitSeconds);
-	JumpLengthSeconds = FMath::Max(UE_KINDA_SMALL_NUMBER, JumpSeconds);
-	bJumping = true;
-	bJumpClipStarted = false;
-	if (UCharacterMovementComponent* Movement = GetCharacterMovement())
-	{
-		Movement->StopMovementImmediately();
-		Movement->DisableMovement();
-	}
-	if (JumpWaitSeconds > 0.0f)
-	{
-		PlayOneShotAtRate(MirrorSplitDodgeAnimation.Get(), 1.0f);
-	}
-	else
-	{
-		bJumpClipStarted = true;
-		PlayOneShotAtRate(MirrorSplitJumpAnimation.Get(), 1.0f);
-	}
-}
-
-void ACataclysmPsykerBodyCharacter::StepTheJump(float NowSeconds)
-{
-	if (!bJumping)
-	{
-		return;
-	}
-	const float InFlight = NowSeconds - JumpBeganAtSeconds - JumpWaitSeconds;
-	if (InFlight < 0.0f)
-	{
-		return;
-	}
-	if (!bJumpClipStarted)
-	{
-		bJumpClipStarted = true;
-		PlayOneShotAtRate(MirrorSplitJumpAnimation.Get(), 1.0f);
-	}
-	if (InFlight + UE_KINDA_SMALL_NUMBER >= JumpLengthSeconds)
-	{
-		// LANDED, where its marker was.
-		SetActorLocation(JumpTo);
-		bJumping = false;
-		if (UCharacterMovementComponent* Movement = GetCharacterMovement())
-		{
-			Movement->SetMovementMode(MOVE_Walking);
-		}
-		return;
-	}
-	const float Alpha = InFlight / JumpLengthSeconds;
-	FVector Where = FMath::Lerp(JumpFrom, JumpTo, Alpha);
-	Where.Z += JumpArcHeightCm * FMath::Sin(PI * Alpha);
-	SetActorLocation(Where);
 }

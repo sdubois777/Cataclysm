@@ -1002,6 +1002,67 @@ CATACLYSM_HIT_LOG_TEST(FCataclysmHitLogModifierBlowIsNamedTest,
 	return true;
 }
 
+/**
+ * A blow taken says what the energy shield and the temporary absorb took of it, after the health, when either took
+ * any. The coordinating session's ruling, 2026-12-05: the owner's third fight against the Psyker logged eight blows
+ * of "0.0 to health" and could not say what took them. A second's ticks say their sum. CONTROL: a blow neither
+ * pool took any of reads as it always has.
+ */
+CATACLYSM_HIT_LOG_TEST(FCataclysmHitLogShieldTakenTest,
+	"Cataclysm.HitLog.ABlowTakenSaysWhatTheEnergyShieldAndTheAbsorbTook")
+{
+	FCataclysmHitLog Log;
+
+	FCataclysmHitNotice Shielded;
+	Shielded.Landed = 11.0f;
+	Shielded.AbsorbedByShield = 11.0f;
+	TArray<FString> Lines = Log.Note(Shielded, 2734.0f, 2734.0f, /*Now=*/5.0, /*EnergyShieldBefore=*/300.0f, 0.0f);
+	if (TestEqual(TEXT("one line for the shielded blow"), Lines.Num(), 1))
+	{
+		TestEqual(TEXT("**the blow the shield took all of says so**"), Lines[0],
+				  FString(TEXT("HIT: took 11 from nobody, attack: 0.0 to health, 11 to energy shield; health 2734 of 2734 "
+							   "before it")));
+	}
+
+	FCataclysmHitNotice Split;
+	Split.Landed = 30.0f;
+	Split.DealtToHealth = 10.0f;
+	Split.AbsorbedByShield = 15.0f;
+	Split.AbsorbedByTemporary = 5.0f;
+	Split.bCritical = true;
+	Lines = Log.Note(Split, 2734.0f, 2734.0f, /*Now=*/6.0, 289.0f, 5.0f);
+	if (TestEqual(TEXT("one line for the split blow"), Lines.Num(), 1))
+	{
+		TestEqual(TEXT("health, then the shield, then the absorb, then the flags"), Lines[0],
+				  FString(TEXT("HIT: took 30 from nobody, attack: 10 to health, 15 to energy shield, 5.0 to absorb; "
+							   "critical; health 2734 of 2734 before it")));
+	}
+
+	FCataclysmHitNotice Tick;
+	Tick.Landed = 2.0f;
+	Tick.AbsorbedByShield = 2.0f;
+	Tick.bDamageOverTime = true;
+	Log.Note(Tick, 2734.0f, 2734.0f, /*Now=*/7.0, 270.0f, 0.0f);
+	Log.Note(Tick, 2734.0f, 2734.0f, /*Now=*/7.2, 268.0f, 0.0f);
+	Lines = Log.All();
+	if (TestEqual(TEXT("one total for the two ticks"), Lines.Num(), 1))
+	{
+		TestTrue(FString::Printf(TEXT("a second's ticks say what the shield took of them all: [%s]"), *Lines[0]),
+				 Lines[0].Contains(TEXT(": 0.0 to health, 4.0 to energy shield; damage over time")));
+	}
+
+	FCataclysmHitNotice Plain;
+	Plain.Landed = 20.0f;
+	Plain.DealtToHealth = 20.0f;
+	Lines = Log.Note(Plain, 130.0f, 130.0f, /*Now=*/20.0, 0.0f, 0.0f);
+	if (TestEqual(TEXT("one line for the plain blow"), Lines.Num(), 1))
+	{
+		TestEqual(TEXT("CONTROL: a blow neither pool took any of reads as it always has"), Lines[0],
+				  FString(TEXT("HIT: took 20 from nobody, attack: 20 to health; health 130 of 130 before it")));
+	}
+	return true;
+}
+
 #undef CATACLYSM_HIT_LOG_TEST
 
 #endif // WITH_AUTOMATION_TESTS

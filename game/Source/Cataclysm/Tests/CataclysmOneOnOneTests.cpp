@@ -21,6 +21,7 @@
 #include "Character/CataclysmEnemyModifiers.h"
 #include "Character/CataclysmOneOnOneArena.h"
 #include "Character/CataclysmPlayerCharacter.h"
+#include "Character/CataclysmSoulAnchorCharacter.h"
 #include "Components/InstancedStaticMeshComponent.h"
 #include "Engine/World.h"
 #include "GameFramework/CharacterMovementComponent.h"
@@ -1053,6 +1054,48 @@ CATACLYSM_ONE_ON_ONE_TEST(FCataclysmOneOnOneStatusLineTest,
 	}
 	TestFalse(TEXT("after it ends, the carrier's line does not say it"), Says(Carrier));
 	TestFalse(TEXT("nor the player's"), Says(Player.Character));
+	return true;
+}
+
+/**
+ * Test 22. A FLOOR SOURCE INSIDE THE RING IS NOT EATEN. Found 2026-12-05 by checking every ally search in
+ * `CataclysmEnemyModifiers.cpp` after Infernal Sacrifice ate the Psyker's Soul Anchors: the forming ate any ally that
+ * could be hurt, a floor source included. A Soul Anchor 2 m off and an ordinary ally 4 m off, both inside.
+ * CONTROL: the ordinary ally is eaten, so the forming ate. THE CASE: the anchor stands at its whole health.
+ */
+CATACLYSM_ONE_ON_ONE_TEST(FCataclysmOneOnOneSparesAFloorSourceTest, "Cataclysm.OneOnOne.AFloorSourceInsideIsNotEaten")
+{
+	using namespace CataclysmOneOnOneTest;
+	CATACLYSM_ONE_ON_ONE_WORLD();
+
+	FOneOnOnePlayer Player(World);
+	ACataclysmEnemyCharacter* Carrier = OneOnOneCarrier(World);
+	ACataclysmEnemyCharacter* Inside = OneOnOneCreatureAt(World, FVector(-4.0f * OneOnOneMetre, 0.0f, 0.0f), nullptr);
+	FActorSpawnParameters Spawn;
+	Spawn.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AdjustIfPossibleButAlwaysSpawn;
+	ACataclysmSoulAnchorCharacter* Anchor = World->SpawnActor<ACataclysmSoulAnchorCharacter>(
+		ACataclysmSoulAnchorCharacter::StaticClass(), FVector(0.0f, -2.0f * OneOnOneMetre, 0.0f), FRotator::ZeroRotator,
+		Spawn);
+	if (!TestTrue(TEXT("set-up: a player, a carrier, an ally and a Soul Anchor"),
+				  Player.IsUsable() && Carrier && Inside && Anchor))
+	{
+		return false;
+	}
+	Anchor->SetGenericTeamId(Carrier->GetGenericTeamId());
+	Anchor->SetHealth(OneOnOneMostHealth);
+
+	if (!TestNotNull(TEXT("the arena formed"), OneOnOneFormed(Carrier)))
+	{
+		return false;
+	}
+	const float AnchorHealth = OneOnOneRead(Anchor, UCataclysmVitalAttributeSet::GetHealthAttribute());
+	AddInfo(FString::Printf(TEXT("1 ON 1 AND A FLOOR SOURCE: the ally was eaten %s; the Soul Anchor is dead %s, at "
+								 "%.1f health"),
+							UCataclysmSkillEffects::IsDead(Inside) ? TEXT("yes") : TEXT("no"),
+							UCataclysmSkillEffects::IsDead(Anchor) ? TEXT("yes") : TEXT("no"), AnchorHealth));
+	TestTrue(TEXT("CONTROL: the ordinary ally inside is eaten"), UCataclysmSkillEffects::IsDead(Inside));
+	TestFalse(TEXT("THE SOUL ANCHOR INSIDE IS NOT EATEN"), UCataclysmSkillEffects::IsDead(Anchor));
+	TestEqual(TEXT("and it stands at its whole health"), AnchorHealth, OneOnOneMostHealth, 0.01f);
 	return true;
 }
 
