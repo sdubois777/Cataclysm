@@ -16,8 +16,9 @@
  * it stands at the split (`TakeTheStatsOf`). It runs none of the Psyker's own fight: no anchors, no rise, no split of
  * its own, no phases. It jumps to its point, holds it, and fights from there.
  *
- * Its Hurled Ruin is shared with the other two: the Psyker says which body may throw (`MayThrowDuringTheSplit`), so
- * there is one block at a time. Its death pays nothing (`bDiesUnpaid`) and is not a floor boss's death: the Psyker's is.
+ * It throws Hurled Ruin on its own 8-second cooldown, its first 1, 3.5 or 6 seconds after it lands, and casts Psychic
+ * Bolt from across the room between throws, every 2 seconds at most (the coordinating session's ruling, 2026-12-05).
+ * Its death pays nothing (`bDiesUnpaid`) and is not a floor boss's death: the Psyker's is.
  */
 UCLASS()
 class CATACLYSM_API ACataclysmPsykerBodyCharacter : public ACataclysmPsykerCharacter
@@ -30,14 +31,24 @@ public:
 	/** The Gatekeeper's frame and its jump; none of the Psyker's own fight. */
 	virtual void Tick(float DeltaSeconds) override;
 
-	/** Hurled Ruin when the Psyker says it is this body's turn, and Mind Lash; nothing else. */
+	/** Hurled Ruin from its first throw on, Psychic Bolt from across the room, and Mind Lash; nothing else. */
 	virtual TArray<FCataclysmEnemyAbility> EnemyAbilities() const override;
 
-	/** Notes when it threw, for the shared turn. */
+	/** Counts its throws and its bolts. */
 	virtual void UseEnemyAbility(int32 Index, AActor* Target, const FVector& AimedAt) override;
 
 	/** No rise and no phase change: a body has neither. */
 	virtual void HealthChanged() override;
+
+	/**
+	 * IT SEES THE WHOLE ROOM (`PsykerAirReachCm`), so a body across the room from the player Bolts and throws. The
+	 * Gatekeeper's own override returns its 14 m and never reads `NoticeRadiusCm`, so the body overrides it again;
+	 * until 2026-12-05 it set only that field, and a body more than 14 m from the player chose no target.
+	 */
+	virtual float SightRadiusCm() const override { return PsykerAirReachCm; }
+
+	/** 2 seconds between its attacks (`MirrorSplitBodyAttackIntervalSeconds`). */
+	virtual float DesignedSecondsBetweenAttacks() const override { return MirrorSplitBodyAttackIntervalSeconds; }
 
 	/** No floor under its health: the Psyker's 31% floor is the Psyker's. */
 	virtual float HealthItCannotFallBelow() const override { return 0.0f; }
@@ -51,29 +62,17 @@ public:
 	/** Its whole: the Psyker it is a third of. */
 	TWeakObjectPtr<ACataclysmPsykerCharacter> Whole;
 
-	/**
-	 * Jumps to `To`: stands still for `WaitSeconds` playing the Dodge clip, then flies there over `JumpSeconds` playing
-	 * the Jump clip, and lands. From `NowSeconds`, in world seconds. With no wait it plays the Jump clip at once.
-	 */
-	void BeginJump(const FVector& To, float WaitSeconds, float JumpSeconds, float NowSeconds);
+	// ITS JUMP (`BeginJump`, `StepTheJump`, `bJumping`) IS THE PSYKER'S since 2026-12-05, when the Psyker began jumping
+	// to its room's middle for Psychic Nova.
 
-	/** The jump's course at `NowSeconds`. Called each frame; public so a test can step it. */
-	void StepTheJump(float NowSeconds);
+	/** When it may first throw Hurled Ruin, in world seconds; set as it is raised. */
+	float FirstRuinAtSeconds = 0.0f;
 
-	/** Between `BeginJump` and the landing. */
-	bool bJumping = false;
+	/** Whether it may throw Hurled Ruin at `NowSeconds`: landed, and its first throw due. Its brain's cooldown spaces
+	 *  the rest. PUBLIC FOR TESTS. */
+	bool MayThrowRuinAt(float NowSeconds) const;
 
-	/** When it last threw Hurled Ruin, in world seconds; -1 before its first. */
-	float LastThrewAtSeconds = -1.0f;
-
-	/** How high the jump's arc rises at its middle. A look, nothing reads it. */
-	static constexpr float JumpArcHeightCm = 300.0f;
-
-private:
-	FVector JumpFrom = FVector::ZeroVector;
-	FVector JumpTo = FVector::ZeroVector;
-	float JumpBeganAtSeconds = 0.0f;
-	float JumpWaitSeconds = 0.0f;
-	float JumpLengthSeconds = 0.0f;
-	bool bJumpClipStarted = false;
+	/** How many Hurled Ruins and Psychic Bolts it has cast. Read by tests. */
+	int32 RuinsThrown = 0;
+	int32 BoltsCast = 0;
 };

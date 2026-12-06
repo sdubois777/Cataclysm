@@ -400,6 +400,18 @@ void ACataclysmTelegraphMarker::ApplyColours()
 		return;
 	}
 
+	// A REACH AREA IS PAINTED ON THE CONE'S FOUR, but its three outline bands are strips along its edge rather than whole
+	// layers, so each is drawn whole from the first frame, and only its fill sweeps out from the middle. 2026-12-05.
+	if (IsReachArea())
+	{
+		DrawWhole(Paint(ConeEdge, Outline, 1.0f));
+		DrawWhole(Paint(ConeRing, Ring3020, 1.0f));
+		DrawWhole(Paint(ConeInner, InnerLine, 1.0f));
+		ApplySweep(Paint(ConePatch,
+						 ResolveColour(CVarTelegraphRingColour.GetValueOnAnyThread(), DesignedFillHex), FillOpacity));
+		return;
+	}
+
 	// A CONE IS PAINTED ON ITS OWN FOUR, as a lane's bands are: each a whole layer under the one above, so only its
 	// rim shows. The fill sweeps out from the apex (`ApplySweep`).
 	if (IsCone())
@@ -460,7 +472,8 @@ void ACataclysmTelegraphMarker::ApplySweep(UMaterialInstanceDynamic* Fill) const
 	// drawn, and neither shape sweeps through its own thickness.
 	// A CONE'S FAN IS BUILT IN CENTIMETRES AROUND ITS APEX, so the sweep runs from the apex and reaches its edge at
 	// the cone's own radius rather than at a unit mesh's half width.
-	const FVector Reach = IsCone() && RadiusCm > 0.0f ? FVector(1.0f / RadiusCm, 1.0f / RadiusCm, 0.0f)
+	// SO IS A REACH AREA'S, around its middle, reaching its edge at its longest ray.
+	const FVector Reach = (IsCone() || IsReachArea()) && RadiusCm > 0.0f ? FVector(1.0f / RadiusCm, 1.0f / RadiusCm, 0.0f)
 		: IsLane()									  ? FVector(1.0f / Whole, 0.0f, 0.0f)
 													  : FVector(1.0f / Half, 1.0f / Half, 0.0f);
 
@@ -737,6 +750,132 @@ ACataclysmTelegraphMarker* ACataclysmTelegraphMarker::ShowCone(AActor* Caster, c
 	UE_LOG(LogCataclysm, Verbose, TEXT("A telegraph cone of %.0f cm and %.0f degrees was drawn for %s for %.2f s."),
 		   RadiusCm, AngleDegrees, *GetNameSafe(Caster), Seconds);
 	return Marker;
+}
+
+ACataclysmTelegraphMarker* ACataclysmTelegraphMarker::ShowReach(AActor* Caster, const FVector& Centre,
+																  const TArray<float>& ReachCm, float Seconds)
+{
+	float Furthest = 0.0f;
+	for (const float Each : ReachCm)
+	{
+		Furthest = FMath::Max(Furthest, Each);
+	}
+	if (ReachCm.Num() < 3 || Furthest < SmallestUsefulRadiusCm)
+	{
+		return nullptr;
+	}
+
+	// NOT TURNED: ray `i` runs at i/N of a turn from the world's +X, as the caller traced it.
+	ACataclysmTelegraphMarker* Marker = SpawnTelegraphMarker(Caster, Centre, FRotator::ZeroRotator, Seconds);
+	if (!Marker)
+	{
+		return nullptr;
+	}
+	Marker->LengthCm = 0.0f;
+	Marker->AngleDegrees = 0.0f;
+	Marker->SetReach(ReachCm);
+	Marker->ApplyColours();
+
+	UE_LOG(LogCataclysm, Verbose, TEXT("A reach area of %d rays, the longest %.0f cm, was drawn for %s for %.2f s."),
+		   ReachCm.Num(), Furthest, *GetNameSafe(Caster), Seconds);
+	return Marker;
+}
+
+bool ACataclysmTelegraphMarker::SetReach(const TArray<float>& NewReachByRayCm)
+{
+	if (NewReachByRayCm.Num() < 3 || (ReachByRayCm.Num() > 0 && NewReachByRayCm.Num() != ReachByRayCm.Num()))
+	{
+		return false;
+	}
+	ReachByRayCm = NewReachByRayCm;
+	RadiusCm = 0.0f;
+	for (const float Each : ReachByRayCm)
+	{
+		RadiusCm = FMath::Max(RadiusCm, Each);
+	}
+
+	// THE CIRCLE'S BAND WIDTHS, as strips outside the edge, the outline lowest; and the fill under them.
+	BuildReachBand(ConeEdge, OutlineThicknessCm, 3, /*bWholeFan=*/false);
+	BuildReachBand(ConeRing, RimBrightCm + RimLightCm, 2, /*bWholeFan=*/false);
+	BuildReachBand(ConeInner, RimLightCm, 1, /*bWholeFan=*/false);
+	BuildReachBand(ConePatch, 0.0f, 0, /*bWholeFan=*/true);
+	return true;
+}
+
+bool ACataclysmTelegraphMarker::ReachAreaCovers(const FVector& Where) const
+{
+	const int32 Rays = ReachByRayCm.Num();
+	if (Rays < 3)
+	{
+		return false;
+	}
+	const FVector Local = Where - GetActorLocation();
+	float Angle = FMath::Atan2(Local.Y, Local.X);
+	if (Angle < 0.0f)
+	{
+		Angle += 2.0f * PI;
+	}
+	const float Step = Angle / (2.0f * PI) * Rays;
+	const int32 Below = FMath::FloorToInt(Step) % Rays;
+	const int32 Above = (Below + 1) % Rays;
+	const float Between = Step - FMath::FloorToFloat(Step);
+	return FVector2D(Local.X, Local.Y).Size() <= FMath::Lerp(ReachByRayCm[Below], ReachByRayCm[Above], Between);
+}
+
+void ACataclysmTelegraphMarker::BuildReachBand(UProceduralMeshComponent* Component, float GrowByCm, int32 StepsDown,
+											   bool bWholeFan) const
+{
+	const int32 Rays = ReachByRayCm.Num();
+	if (!Component || Rays < 3)
+	{
+		return;
+	}
+	const float Z = -MarkerThicknessCm * 0.2f * StepsDown;
+	TArray<FVector> Vertices;
+	TArray<int32> Indices;
+	auto Along = [&](int32 Ray, float DistanceCm)
+	{
+		const float Angle = 2.0f * PI * Ray / Rays;
+		return FVector(DistanceCm * FMath::Cos(Angle), DistanceCm * FMath::Sin(Angle), Z);
+	};
+	if (bWholeFan)
+	{
+		// THE FILL: a fan from the middle, one triangle between each ray and the next, wound to face up as the cone's is.
+		Vertices.Add(FVector(0.0f, 0.0f, Z));
+		for (int32 Ray = 0; Ray < Rays; ++Ray)
+		{
+			Vertices.Add(Along(Ray, ReachByRayCm[Ray]));
+		}
+		for (int32 Ray = 0; Ray < Rays; ++Ray)
+		{
+			Indices.Append({0, 1 + (Ray + 1) % Rays, 1 + Ray});
+		}
+	}
+	else
+	{
+		// AN OUTLINE BAND: a strip from each ray's reach to `GrowByCm` past it, two triangles between each ray and the
+		// next. Where the reach jumps at a shadow's side, the strip runs along that side too.
+		for (int32 Ray = 0; Ray < Rays; ++Ray)
+		{
+			Vertices.Add(Along(Ray, ReachByRayCm[Ray]));
+			Vertices.Add(Along(Ray, ReachByRayCm[Ray] + GrowByCm));
+		}
+		for (int32 Ray = 0; Ray < Rays; ++Ray)
+		{
+			const int32 Next = (Ray + 1) % Rays;
+			Indices.Append({2 * Ray, 2 * Next + 1, 2 * Ray + 1, 2 * Ray, 2 * Next, 2 * Next + 1});
+		}
+	}
+	const float Scale = FMath::Max(RadiusCm + GrowByCm, 1.0f);
+	TArray<FVector> Normals;
+	TArray<FVector2D> UVs;
+	for (const FVector& Vertex : Vertices)
+	{
+		Normals.Add(FVector::UpVector);
+		UVs.Add(FVector2D(Vertex.X / Scale, Vertex.Y / Scale));
+	}
+	Component->CreateMeshSection(0, Vertices, Indices, Normals, UVs, TArray<FColor>(), TArray<FProcMeshTangent>(),
+								 /*bCreateCollision=*/false);
 }
 
 void ACataclysmTelegraphMarker::BuildConeBand(UProceduralMeshComponent* Component, float GrowByCm,

@@ -69,6 +69,15 @@ struct CATACLYSM_API FCataclysmHitLog
 		/** The part of it that reached health. */
 		float ToHealth = 0.0f;
 
+		/**
+		 * The parts of it the energy shield and the temporary absorb took (`FCataclysmHitNotice::AbsorbedByShield` and
+		 * `AbsorbedByTemporary`), which the line says after the health when either took any. The coordinating session's
+		 * ruling, 2026-12-05: the owner's third fight against the Psyker logged eight blows of "0.0 to health" and
+		 * could not say what took them.
+		 */
+		float ToEnergyShield = 0.0f;
+		float ToAbsorb = 0.0f;
+
 		bool bCritical = false;
 		bool bBlocked = false;
 		bool bRetaliation = false;
@@ -84,7 +93,8 @@ struct CATACLYSM_API FCataclysmHitLog
 		/**
 		 * The energy shield and the temporary absorb held before the blow, which `DeathClause` says beside the health.
 		 * Issue #3016: a character that died at full health had a death line that said nothing of what stood in front of
-		 * its health when the blow came. Nought unless `Note` was given them; no blow's own line says them.
+		 * its health when the blow came. Nought unless `Note` was given them; no blow's own line says them. What the
+		 * pools TOOK of the blow is `ToEnergyShield` and `ToAbsorb`, which every blow's line says.
 		 */
 		float EnergyShieldBefore = 0.0f;
 		float AbsorbBefore = 0.0f;

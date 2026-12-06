@@ -254,6 +254,31 @@ public:
 	static ACataclysmTelegraphMarker* ShowAuraRing(AActor* Caster, const FVector& Centre, float RadiusCm,
 												   const TCHAR* ColourHex);
 
+	/**
+	 * Draw the ground an attack from `Centre` reaches, and nothing beyond it: ray `i` of the N in `ReachByRayCm` runs
+	 * at i/N of a turn from +X and ends `ReachByRayCm[i]` out, so the floor a wall or a pillar shelters is left
+	 * unmarked. Built for the Psyker's Psychic Nova, 2026-12-05, on the owner's ruling that a telegraph must not
+	 * cover floor the attack cannot hit. Its three outline bands are strips along its edge, drawn whole from the first
+	 * frame; its fill sweeps out from the middle over `Seconds`. Refused for fewer than 3 rays or no ray as long as
+	 * `SmallestUsefulRadiusCm`.
+	 */
+	static ACataclysmTelegraphMarker* ShowReach(AActor* Caster, const FVector& Centre, const TArray<float>& ReachByRayCm,
+												float Seconds);
+
+	/** Redraws a reach area with new distances, the same number of rays, as when a pillar breaks. @return whether it
+	 *  redrew */
+	bool SetReach(const TArray<float>& NewReachByRayCm);
+
+	/** Whether `Where` lies inside the reach area as drawn: within the distance the two rays either side of it give,
+	 *  interpolated by angle. Read by tests. */
+	bool ReachAreaCovers(const FVector& Where) const;
+
+	/** A reach area's distance along each ray; empty for every other marker. Read by tests. */
+	TArray<float> ReachByRayCm;
+
+	/** Whether this marks a reach area (`ShowReach`). */
+	bool IsReachArea() const { return ReachByRayCm.Num() > 0; }
+
 	/** Whether this is an aura's permanent ring (`ShowAuraRing`). Read by tests. */
 	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Telegraph")
 	bool bIsAuraRing = false;
@@ -501,4 +526,11 @@ protected:
 	 * the circle's bands are, so each band shows only as a rim around the one above it.
 	 */
 	void BuildConeBand(class UProceduralMeshComponent* Component, float GrowByCm, int32 StepsDown) const;
+
+	/**
+	 * Fills `Component` with a reach area's shape, `StepsDown` layers below the marker's top: the whole fan from the
+	 * middle out to each ray's reach when `bWholeFan`, or else a strip from each ray's reach to `GrowByCm` past it,
+	 * which is an outline band.
+	 */
+	void BuildReachBand(class UProceduralMeshComponent* Component, float GrowByCm, int32 StepsDown, bool bWholeFan) const;
 };

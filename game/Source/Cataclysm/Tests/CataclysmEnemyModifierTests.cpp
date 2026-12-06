@@ -26,6 +26,7 @@
 #include "Character/CataclysmPlayerCharacter.h"
 #include "Character/CataclysmEnemyModifiers.h"
 #include "Character/CataclysmEnemyRarity.h"
+#include "Character/CataclysmSoulAnchorCharacter.h"
 #include "Character/CataclysmSpireCharacter.h"
 #include "Character/CataclysmSuccubusCharacter.h"
 #include "AbilitySystem/CataclysmCombatEvents.h"
@@ -4055,6 +4056,137 @@ CATACLYSM_MODIFIER_TEST(FCataclysmSacrificeSparesTheUnhurtableTest,
 	TestFalse(TEXT("THE ALLY THAT CANNOT BE HURT WAS NOT EATEN, though it stood nearest"),
 			  UCataclysmSkillEffects::IsDead(Unhurtable));
 	TestEqual(TEXT("and it stands at its whole health"), UnhurtableHealth, 1000.0f, 0.01f);
+	return true;
+}
+
+CATACLYSM_MODIFIER_TEST(FCataclysmMedicSkipsAFloorSourceTest,
+	"Cataclysm.EnemyModifiers.TheFieldMedicHealsNoFloorSource")
+{
+	using namespace CataclysmEnemyModifierTest;
+
+	// THE COORDINATING SESSION'S RULING, 2026-12-05: a Soul Anchor's health is the player's objective, so the floor's
+	// medic does not refill it. A MEDIC, A WOUNDED SOUL ANCHOR AND A WOUNDED ORDINARY ALLY, both inside its 6 m, one
+	// pulse. CONTROLS: the ally search finds the anchor, and the ordinary ally is healed. THE CASE: the anchor is not.
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a world"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+
+	ACataclysmEnemyCharacter* Medic =
+		World->SpawnActor<ACataclysmEnemyCharacter>(FVector::ZeroVector, FRotator::ZeroRotator);
+	ACataclysmSoulAnchorCharacter* Anchor =
+		World->SpawnActor<ACataclysmSoulAnchorCharacter>(FVector(150.0f, 0.0f, 0.0f), FRotator::ZeroRotator);
+	ACataclysmEnemyCharacter* Ordinary =
+		World->SpawnActor<ACataclysmEnemyCharacter>(FVector(-400.0f, 0.0f, 0.0f), FRotator::ZeroRotator);
+	if (!TestNotNull(TEXT("set-up: a medic"), Medic) || !TestNotNull(TEXT("set-up: a Soul Anchor"), Anchor)
+		|| !TestNotNull(TEXT("set-up: an ordinary ally"), Ordinary))
+	{
+		return false;
+	}
+	for (ACataclysmEnemyCharacter* Each : TArray<ACataclysmEnemyCharacter*>{Medic, Anchor, Ordinary})
+	{
+		Each->SetGenericTeamId(UCataclysmTeams::IdFor(ECataclysmTeam::Monsters));
+		Each->SetHealth(1000.0f);
+	}
+	Medic->bHealsAlliesForTheFloorRule = true;
+	auto HealthOf = [](ACataclysmEnemyCharacter* Who)
+	{
+		const UAbilitySystemComponent* Its = Who->GetAbilitySystemComponent();
+		return Its ? Its->GetNumericAttribute(UCataclysmVitalAttributeSet::GetHealthAttribute()) : -1.0f;
+	};
+	for (ACataclysmEnemyCharacter* Wounded : TArray<ACataclysmEnemyCharacter*>{Anchor, Ordinary})
+	{
+		if (UAbilitySystemComponent* Its = Wounded->GetAbilitySystemComponent())
+		{
+			Its->SetNumericAttributeBase(UCataclysmVitalAttributeSet::GetHealthAttribute(), 500.0f);
+		}
+	}
+	if (!TestEqual(TEXT("set-up: the anchor is wounded"), HealthOf(Anchor), 500.0f)
+		|| !TestEqual(TEXT("set-up: the ordinary ally is wounded"), HealthOf(Ordinary), 500.0f))
+	{
+		return false;
+	}
+	const TArray<AActor*> Found = UCataclysmTargeting::FindAlliesInSphere(
+		World, Medic, Medic->GetActorLocation(), UCataclysmEnemyModifiers::AuraRadiusCm);
+	if (!TestTrue(TEXT("CONTROL: the ally search finds the anchor, so it was a candidate"), Found.Contains(Anchor)))
+	{
+		return false;
+	}
+
+	const int32 Healed = UCataclysmEnemyModifiers::HealAlliesPulse(Medic);
+	AddInfo(FString::Printf(TEXT("MEDIC AND A FLOOR SOURCE: %d healed; the anchor at %.1f, the ordinary ally at %.1f"),
+							Healed, HealthOf(Anchor), HealthOf(Ordinary)));
+	TestTrue(TEXT("CONTROL: the pulse healed the ordinary ally"), HealthOf(Ordinary) > 500.0f);
+	TestEqual(TEXT("THE SOUL ANCHOR WAS NOT HEALED"), HealthOf(Anchor), 500.0f);
+	TestEqual(TEXT("one healed"), Healed, 1);
+	return true;
+}
+
+CATACLYSM_MODIFIER_TEST(FCataclysmSacrificeSparesAFloorSourceTest,
+	"Cataclysm.EnemyModifiers.InfernalSacrificePassesOverAFloorSource")
+{
+	using namespace CataclysmEnemyModifierTest;
+
+	// THE OWNER'S THIRD FIGHT AGAINST THE PSYKER, 2026-12-05. A Sacrificial dungeon gave the boss Infernal Sacrifice,
+	// and it ate its own Soul Anchors, which are floor sources, at 5.6, 17.6 and 23.6 seconds. Since then it passes
+	// over a floor source, as Sacrificial Bond does.
+	//
+	// AN EATER, A SOUL ANCHOR 1.5 m from it, the nearest, and an ordinary ally 4 m from it, both inside the 6 m it
+	// looks in; stepped through one interval. CONTROLS: the ally search finds the anchor, so it was a candidate; and
+	// the ordinary ally is eaten, so the rule acted and took the next nearest. THE CASE: the anchor stands, whole.
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a world"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+
+	ACataclysmEnemyCharacter* Eater =
+		World->SpawnActor<ACataclysmEnemyCharacter>(FVector::ZeroVector, FRotator::ZeroRotator);
+	ACataclysmSoulAnchorCharacter* Anchor =
+		World->SpawnActor<ACataclysmSoulAnchorCharacter>(FVector(150.0f, 0.0f, 0.0f), FRotator::ZeroRotator);
+	ACataclysmEnemyCharacter* Ordinary =
+		World->SpawnActor<ACataclysmEnemyCharacter>(FVector(-400.0f, 0.0f, 0.0f), FRotator::ZeroRotator);
+	if (!TestNotNull(TEXT("set-up: an eater"), Eater) || !TestNotNull(TEXT("set-up: a Soul Anchor"), Anchor)
+		|| !TestNotNull(TEXT("set-up: an ordinary ally"), Ordinary))
+	{
+		return false;
+	}
+	for (ACataclysmEnemyCharacter* Each : TArray<ACataclysmEnemyCharacter*>{Eater, Anchor, Ordinary})
+	{
+		Each->SetGenericTeamId(UCataclysmTeams::IdFor(ECataclysmTeam::Monsters));
+		Each->SetHealth(1000.0f);
+	}
+	Eater->ModifierRows.Add(FName(UCataclysmEnemyModifiers::InfernalSacrificeRow));
+	Eater->SecondsSinceSacrifice = 0.0f;
+
+	const TArray<AActor*> Found = UCataclysmTargeting::FindAlliesInSphere(
+		World, Eater, Eater->GetActorLocation(), UCataclysmEnemyModifiers::AuraRadiusCm);
+	if (!TestTrue(TEXT("CONTROL: the ally search finds the anchor, so it was a candidate"), Found.Contains(Anchor)))
+	{
+		return false;
+	}
+
+	// SIX SECONDS AT A QUARTER OF A SECOND A STEP IS TWENTY-FOUR STEPS, the interval.
+	for (int32 Step = 0; Step < 24; ++Step)
+	{
+		UCataclysmEnemyModifiers::TimedStep(Eater, 0.25f);
+	}
+
+	const UAbilitySystemComponent* Its = Anchor->GetAbilitySystemComponent();
+	const float AnchorHealth =
+		Its ? Its->GetNumericAttribute(UCataclysmVitalAttributeSet::GetHealthAttribute()) : -1.0f;
+	AddInfo(FString::Printf(TEXT("SACRIFICE AND A FLOOR SOURCE: the ordinary ally was eaten %s; the Soul Anchor is "
+								 "dead %s, at %.1f health"),
+							UCataclysmSkillEffects::IsDead(Ordinary) ? TEXT("yes") : TEXT("no"),
+							UCataclysmSkillEffects::IsDead(Anchor) ? TEXT("yes") : TEXT("no"), AnchorHealth));
+
+	TestTrue(TEXT("CONTROL: the rule acted and ate the ordinary ally, the next nearest"),
+			 UCataclysmSkillEffects::IsDead(Ordinary));
+	TestFalse(TEXT("THE SOUL ANCHOR WAS NOT EATEN, though it stood nearest"), UCataclysmSkillEffects::IsDead(Anchor));
+	TestEqual(TEXT("and it stands at its whole health"), AnchorHealth, 1000.0f, 0.01f);
 	return true;
 }
 
