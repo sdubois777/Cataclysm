@@ -4998,7 +4998,19 @@ ACataclysmGroundZone* UCataclysmSkillTemplate::LeaveGroundAlong(
 	}
 
 	return LeaveZoneAlong(Start, End, ScaledGroundRadiusCm(), Params.GroundDuration, Params.GroundPercent,
-						  /*bTheSkillsOwnGround=*/true);
+						  /*bTheSkillsOwnGround=*/true, OwnGroundSource);
+}
+
+const FName UCataclysmSkillTemplate::OwnGroundSource(TEXT("OwnGround"));
+const FName UCataclysmSkillTemplate::LingeringRotMergeKey(TEXT("LingeringRot"));
+const FName UCataclysmSkillTemplate::ChaosPoolMergeKey(TEXT("ChaosPool"));
+
+FName UCataclysmSkillTemplate::MergeKeyFor(FName Source) const
+{
+	// THE ROW, WHICH NAMES THE SKILL IN THE DATA, or the skill's name where it was made with none, as a test's skill
+	// is. Two uses of one skill share it whichever slot or instance cast them.
+	const FString Skill = SkillRow.IsNone() ? SkillName : SkillRow.ToString();
+	return FName(*FString::Printf(TEXT("%s|%s"), *Skill, *Source.ToString()));
 }
 
 ACataclysmGroundZone* UCataclysmSkillTemplate::LeaveRowZoneAt(const TCHAR* SecondsStat, const FVector& Location)
@@ -5019,13 +5031,15 @@ ACataclysmGroundZone* UCataclysmSkillTemplate::LeaveRowZoneAt(const TCHAR* Secon
 		return nullptr;
 	}
 
+	// THE ROW'S ZONE STAT IS ITS SOURCE in the merge key, so a skill under both zone rows keeps two kinds of zone
+	// that never merge into each other. Ruled 2026-12-06.
 	return LeaveZoneAlong(Location, Location, RowZoneRadiusCm * AreaOfEffectMultiplier(), Seconds,
-						  RowZonePercentPerSweep, /*bTheSkillsOwnGround=*/false);
+						  RowZonePercentPerSweep, /*bTheSkillsOwnGround=*/false, FName(SecondsStat));
 }
 
 ACataclysmGroundZone* UCataclysmSkillTemplate::LeaveZoneAlong(
 	const FVector& Start, const FVector& End, float RadiusCm, float Seconds, float PercentPerSweep,
-	bool bTheSkillsOwnGround)
+	bool bTheSkillsOwnGround, FName Source)
 {
 	AActor* Self = Avatar();
 	if (!Self)
@@ -5120,7 +5134,9 @@ ACataclysmGroundZone* UCataclysmSkillTemplate::LeaveZoneAlong(
 		// the skill, so a creature casting a player's skill still has its ground drawn in its own type. The damage
 		// type above stays unset for this ground: only an enemy's damage is typed (ruled 2026-08-12). A row's zone
 		// is drawn in the type it is handed above, as before, and is given nothing here.
-		/*DrawnAsType=*/bTheSkillsOwnGround ? UCataclysmGroundEffect::DamageTypeFor(Self, ElementTag()) : FName());
+		/*DrawnAsType=*/bTheSkillsOwnGround ? UCataclysmGroundEffect::DamageTypeFor(Self, ElementTag()) : FName(),
+		// AND IT MERGES INTO A LIVE PATCH OF THIS SKILL AND SOURCE THAT HOLDS ITS CENTRE. Ruled 2026-12-06.
+		/*MergesAs=*/MergeKeyFor(Source));
 
 	// AND THE GROUND CARRIES THE SKILL'S CURSE, IF IT NAMES ONE. The Wand's
 	// Foul Wake: "the ground you fled burns for 6 seconds and strips the Demonic
@@ -5175,7 +5191,7 @@ ACataclysmGroundZone* UCataclysmSkillTemplate::LeaveZoneAlong(
 ACataclysmGroundZone* UCataclysmSkillTemplate::LeaveAZoneFor(
 	AActor* ZoneOwner, const FVector& Start, const FVector& End, float RadiusCm, float Seconds, float PerSweep,
 	const FGameplayTagContainer& SkillTags, FName HandedDamageType, FName AilmentOfType, const UGameplayAbility* LeftBy,
-	FName DrawnAsType)
+	FName DrawnAsType, FName MergesAs)
 {
 	if (!ZoneOwner)
 	{
@@ -5186,10 +5202,22 @@ ACataclysmGroundZone* UCataclysmSkillTemplate::LeaveAZoneFor(
 	// FOR THE SHARE OF ITS STATED TIME A ROW LEAVES IT, and with every earlier area ended first when the character
 	// may hold only one. Ruled 2026-10-06.
 	EndEarlierPersistentAreasIfOnlyOne(ZoneOwner, AbilitySystem, SkillTags);
+	// THE PATCH IT MERGES INTO, FOUND BEFORE IT IS LAID and after the earlier areas are ended, so under "only one
+	// persistent AOE" there is nothing left to merge with. Ruled 2026-12-06.
+	ACataclysmGroundZone* const MergesInto =
+		ACataclysmGroundZone::LiveZoneToMergeInto(ZoneOwner, MergesAs, Start, End);
 	ACataclysmGroundZone* Zone = ACataclysmGroundZone::SpawnAlong(
 		ZoneOwner, Start, End, RadiusCm,
 		Seconds * PersistentAreaDurationMultiplier(AbilitySystem, SkillTags), PerSweep,
 		/*bBurnsEveryone=*/false, HandedDamageType, DrawnAsType);
+
+	// LAID WHOLE AS THE NEWEST CAST, THEN GROWN OVER THE PATCH IT MERGES INTO, which it removes. Ruled 2026-12-06: the
+	// newest cast's figures, chances, credited row and drawing carry over, and its timer is the newest cast's.
+	if (Zone)
+	{
+		Zone->MergesAs = MergesAs;
+		Zone->TakeOverFrom(MergesInto);
+	}
 
 	// AND THE SKILL THAT LEFT IT, which every sweep names. Issue #1585. Null for a zone no skill left.
 	// AND ITS TAGS, which the zone keeps for when the skill has gone and which its own ailment carries. Issue #2683.

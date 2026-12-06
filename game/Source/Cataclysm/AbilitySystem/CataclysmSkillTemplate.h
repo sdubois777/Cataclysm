@@ -2253,11 +2253,29 @@ protected:
 	 * `bTheSkillsOwnGround` is true for ground the skill's own row states. Only that ground carries the skill's
 	 * curse and heals its owner, and only a row's zone is handed the skill's damage type by name: a skill's own
 	 * ground is left without one, as it always was, and deals its owner's.
+	 *
+	 * `Source` says what laid the zone, for which patches it merges with (ruled 2026-12-06): `OwnGroundSource` for the
+	 * skill's own ground, or the zone stat a row grants for a row's zone. With the skill's row it makes the zone's
+	 * `ACataclysmGroundZone::MergesAs` key, so two rows' zones on one skill never merge into each other.
 	 */
 	ACataclysmGroundZone* LeaveZoneAlong(const FVector& Start, const FVector& End, float RadiusCm, float Seconds,
-										 float PercentPerSweep, bool bTheSkillsOwnGround);
+										 float PercentPerSweep, bool bTheSkillsOwnGround, FName Source);
+
+	/** The `Source` of a skill's own ground, in its merge key. */
+	static const FName OwnGroundSource;
 
 public:
+	/**
+	 * The key a zone this skill leaves merges by: the skill's row, or its name where it has no row, and what laid the
+	 * zone. Ruled 2026-12-06: "the key is owner + skill row + source (the enchantment row counts as a source)". The
+	 * owner is compared on the zone itself.
+	 */
+	FName MergeKeyFor(FName Source) const;
+
+	/** The merge keys of the two zones that belong to no one skill: one each per owner. Ruled 2026-12-06. */
+	static const FName LingeringRotMergeKey;
+	static const FName ChaosPoolMergeKey;
+
 	/**
 	 * Leave a ground zone for `ZoneOwner` and tell it everything its owner's rows add to a zone. What `LeaveZoneAlong`
 	 * does once a sweep is priced, and static so that something that is not a skill can leave a zone the same way:
@@ -2275,12 +2293,15 @@ public:
 	 * `DrawnAsType` is which element's colours the zone is drawn in, `ACataclysmGroundZone::DrawnAsType`, and nothing
 	 * else: it never types the damage. Given only for a skill's own ground (issue #818); none for every other caller,
 	 * which leaves the zone drawn as before, in its damage type or its owner's.
+	 * `MergesAs` is the key by which the zone merges into a live one of the same owner and key that holds its centre,
+	 * and grows it, rather than stacking on it: ruled 2026-12-06 (`ACataclysmGroundZone::TakeOverFrom`). None, the
+	 * default, never merges.
 	 */
 	static ACataclysmGroundZone* LeaveAZoneFor(AActor* ZoneOwner, const FVector& Start, const FVector& End,
 											   float RadiusCm, float Seconds, float PerSweep,
 											   const FGameplayTagContainer& SkillTags, FName HandedDamageType,
 											   FName AilmentOfType, const UGameplayAbility* LeftBy,
-											   FName DrawnAsType = NAME_None);
+											   FName DrawnAsType = NAME_None, FName MergesAs = NAME_None);
 
 protected:
 

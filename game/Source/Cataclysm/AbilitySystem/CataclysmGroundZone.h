@@ -723,6 +723,68 @@ public:
 	 */
 	void LastFor(float Seconds);
 
+	/**
+	 * MERGE AND GROW. The owner's ruling of 2026-12-06 on overlapping ground of one skill, chosen from the options put
+	 * to them: "Merge and grow" -- "A new patch on an existing one of the same skill makes it bigger and restarts its
+	 * timer, up to a cap". Their earlier line: "instead of stacking each instance adds aoe". The figures below were
+	 * ruled by the coordinating session the same day. `docs/DECISIONS.md` carries the entry and the research.
+	 *
+	 * WHAT MERGES WITH WHAT. A new patch merges into a live patch of the same owner and the same `MergesAs` key when the
+	 * new patch's centre -- a line's midpoint -- lies inside the live one. A line merges only into a line and a circle
+	 * only into a circle, so a line that only crosses another, and a line laid over a circle, merge with nothing.
+	 * Where the centre lies inside two, the patch merges into the one whose own centre is nearest.
+	 *
+	 * HOW. The new patch is laid exactly as it would be with nothing beneath it, so it carries the newest cast's
+	 * figures, chances, credited row, drawing, centre or path, and full duration. It then takes over the earlier patch
+	 * (`TakeOverFrom`): one more merge, its radius grown, the earlier patch's sweep timing and who stood in it, and the
+	 * earlier patch removed. So the damage a sweep deals never grows, and an enemy under merged casts is swept once a
+	 * second, as under one.
+	 */
+
+	/** How much area each merge adds, as a share of the newest patch's own area: +50%. Ruled 2026-12-06. */
+	static constexpr float AreaAddedPerMerge = 0.5f;
+
+	/**
+	 * The most area merging can add, as a share of the newest patch's own area: +100%, reached on the second merge.
+	 * Ruled 2026-12-06, anchored on Path of Exile 2's Encroaching Ground, whose ground grows "up to a maximum of 100%"
+	 * increased area.
+	 */
+	static constexpr float MostAreaAddedByMerging = 1.0f;
+
+	/**
+	 * What a patch's radius is multiplied by after this many merges: the square root of one plus the area added, so
+	 * 1 with none, about 1.22 after one, and about 1.41 after two or more.
+	 */
+	static float RadiusScaleAfterMerges(int32 Merges);
+
+	/**
+	 * Which patches this one merges with: the skill and the source that laid it, or none, which never merges. Set by
+	 * `UCataclysmSkillTemplate::LeaveAZoneFor` from its caller's key: a skill's row and whether its own ground or which
+	 * row's zone stat laid it; the lingering rot of a detonation; a minion's chaos pool. None for every zone made by
+	 * `Spawn`, `SpawnAlong` or `SpawnForTheFloor` alone: a creature's ground and a floor rule's.
+	 */
+	FName MergesAs;
+
+	/** How many earlier patches this one has taken over, counting those they had taken over. Read by tests. */
+	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Ground Zone")
+	int32 MergesTaken = 0;
+
+	/**
+	 * The live patch a new one of this owner and key, laid from `Start` to `End`, merges into, or null. Never a patch
+	 * of an owner on the monsters' side: ruled 2026-12-06, enemy ground and floor ground are untouched. Never a patch
+	 * that lasts the floor or is none of its owner's persistent areas.
+	 */
+	static ACataclysmGroundZone* LiveZoneToMergeInto(const AActor* Owner, FName Key, const FVector& Start,
+													 const FVector& End);
+
+	/**
+	 * Take over `Earlier`, which this newly laid patch merges into: one more merge than it had taken, this patch's own
+	 * radius grown by `RadiusScaleAfterMerges`, the earlier patch's sweep timing and who stood in it last, and its
+	 * sweep count, so a first sweep's own figure is not dealt again. Then the drawing is asked for again at the grown
+	 * size and the earlier patch is destroyed, which ends its drawing.
+	 */
+	void TakeOverFrom(ACataclysmGroundZone* Earlier);
+
 protected:
 	virtual void BeginPlay() override;
 
