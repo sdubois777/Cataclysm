@@ -30,6 +30,11 @@ absorbed dungeon counts as five contributions, as it counts as five floors
 today. **A death in any arena ends the run as failed**, which is today's written
 rule and which the game does not do yet (#3034).
 
+**Replaced 2026-12-06 by the project owner, not yet built: the arenas are not fought in sequence.** Each
+Cataclysm's quest objectives open only that Cataclysm's boss, each boss is fought in its own arena in any order
+the player unlocks them, and the run is won when every active Cataclysm's boss is dead. `docs/Cataclysm_GDD_v2.md`,
+"How many Cataclysms must be finished to unlock the Cataclysm dungeon", and `docs/DECISIONS.md`, 2026-12-06.
+
 The owner's lean in #3037 was "1 boss room with an intense boss fight. Or in the
 case of multiple cataclysms, 1 floor per boss", with dungeons beaten or consumed
 giving "the boss health/damage/etc. Maybe a different stat based on what type of
@@ -78,6 +83,8 @@ they meet.
   ordinary dungeon defeated, before it opens and after (Dungeon Basics bullet
   beginning "Every **ordinary** dungeon defeated adds one floor"; the Dungeon
   Types table's Cataclysm row).
+  **Replaced 2026-12-06, not yet built:** each Cataclysm's own objectives open only its own boss; see the note under
+  "The recommendation in one paragraph".
 - **The Last Stand** (section "Last Stand"): when a clear path opens to the
   capital, the Cataclysm boss dungeon moves there and every dungeon still on
   the map is absorbed into it as extra floors; it takes a flat bonus of floors,
@@ -196,6 +203,8 @@ split between arenas. Those are labelled as judgements below.
    stamps it; the simulation's `active_types[-1]`). Its boss is at the
    Cataclysm Boss rung, as the Gatekeeper is today; the bosses before it are at
    the Boss rung. **Judgement.**
+   **Replaced 2026-12-06 by the project owner, not yet built:** there is no order; each arena is opened by its
+   Cataclysm's objectives and fought on its own. See the note under "The recommendation in one paragraph".
 3. **Between arenas the player keeps their health and potion charges** and
    cannot leave to the capital. Potion slots already refill on kills (11 charges
    for a Boss kill), so no new potion rule is needed. Slay the Spire's last act
@@ -328,6 +337,8 @@ requirements below the same day.
    Cataclysm, the newest last; the walk is whatever `_walk_days` gives for the arena count (the owner, 2026-12-04,
    verbatim: "the day count for a cataclysm dungeon doesn't matter. Either you beat it and move to the next tier, or you lose and have to restart that tier"). It is converted once, on load, and saved in the new
    shape after.
+   **Open since 2026-12-06:** "the newest last" assumes the sequence the owner replaced that day, so how an
+   old-shape record converts to separate arenas is not settled.
    **How its contributions are counted is a proposal:** the floors the record gained from ordinary dungeons defeated
    (its depth above the roll) are not recorded by sender or sub-type today, so they cannot be given back to the boss
    that earned them. Proposed: the run's own count of ordinary dungeons defeated, if the save holds one, spread evenly
