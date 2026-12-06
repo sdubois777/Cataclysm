@@ -43,8 +43,8 @@ class UAnimSequence;
  * - **Mirror Split**: at 20% it becomes three bodies (`ACataclysmPsykerBodyCharacter`), each holding a third of its
  *   health, which jump to three points spread across the room and hold them. After 20 seconds, or when one is left,
  *   those still standing join again with their health added back together. Killing all three kills it.
- * - **Psychic Collapse**: a ring at its feet, cast as the bodies join and every 20 seconds after, smaller and weaker
- *   for each body the player killed.
+ * - **Psychic Collapse**: a ring at its feet, cast as the bodies join and every 20 seconds after, weaker and slower
+ *   to cast for each body the player killed, and its full size whatever the kills (the owner, 2026-12-06).
  *
  * NOT YET: pillars that break (P4).
  *
@@ -848,17 +848,23 @@ public:
 	// ----------------------------------------------------------------------
 
 	/**
-	 * ITS RADIUS, DAMAGE AND WIND-UP WITH 0, 1 AND 2 BODIES KILLED: 100%, 67% and 33% of its size and damage, and of
-	 * its cast speed, so its wind-up is 3.1 s divided by that. The project owner, 2026-12-05: "For the finale, it should
-	 * be bigger if all 3 of the mirrors remain alive, and shrink by 33% per one killed. Probably can do the same sort
-	 * of thing for the damage and cast speed of it too". The figures are the coordinating session's ruling the same
-	 * day: with none killed it reaches the round room's 22 m wall from the room's middle, so only cover escapes it.
-	 * Until then it was a ring at its feet, the 2-second cap for its body (7.76 m at the Cataclysm Boss rung), at 400%
-	 * less a third a kill: the owner, "The finale is a pretty small circle".
+	 * ITS RADIUS, WHATEVER BODIES ARE KILLED: 22 m, so from the room's middle it reaches the round room's 22 m wall and
+	 * only cover escapes it. The project owner, 2026-12-06: "For the finale attack, I think we should keep it at it's
+	 * full size regardless of how many of them you kill. Killing the mirrors only lowers damage and cast speed."
+	 * Until then it shrank by a third a kill, 14.7 m with one killed and 7.3 m with two (the coordinating session's
+	 * table of 2026-12-05, from the owner's "shrink by 33% per one killed").
 	 */
-	static constexpr float PsychicCollapseRadiusNoneKilledCm = 2200.0f;
-	static constexpr float PsychicCollapseRadiusOneKilledCm = 1470.0f;
-	static constexpr float PsychicCollapseRadiusTwoKilledCm = 730.0f;
+	static constexpr float PsychicCollapseRadiusCm = 2200.0f;
+
+	/**
+	 * ITS DAMAGE AND WIND-UP WITH 0, 1 AND 2 BODIES KILLED: 100%, 67% and 33% of its damage and of its cast speed, so
+	 * its wind-up is 3.1 s divided by that. The project owner, 2026-12-05: "For the finale, it should be bigger if all
+	 * 3 of the mirrors remain alive, and shrink by 33% per one killed. Probably can do the same sort of thing for the
+	 * damage and cast speed of it too". The figures are the coordinating session's ruling the same day. The size part of
+	 * that was replaced on 2026-12-06 (`PsychicCollapseRadiusCm`). Until 2026-12-05 it was a ring at its feet, the
+	 * 2-second cap for its body (7.76 m at the Cataclysm Boss rung), at 400% less a third a kill: the owner, "The finale
+	 * is a pretty small circle".
+	 */
 	static constexpr float PsychicCollapseDamagePercentNoneKilled = 2600.0f;
 	static constexpr float PsychicCollapseDamagePercentOneKilled = 1740.0f;
 	static constexpr float PsychicCollapseDamagePercentTwoKilled = 860.0f;
@@ -875,9 +881,8 @@ public:
 
 	static_assert(PsychicCollapseStrikeSeconds < PsychicCollapseClipSeconds, "A clip's strike is inside the clip.");
 
-	/** Its radius, damage and wind-up with `Killed` bodies killed; more than two, which only four bodies reach, takes
-	 *  the two-killed figures. */
-	static float PsychicCollapseRadiusFor(int32 Killed);
+	/** Its damage and wind-up with `Killed` bodies killed; more than two, which only four bodies reach, takes the
+	 *  two-killed figures. Its radius does not depend on the bodies killed: `PsychicCollapseRadiusCm`. */
 	static float PsychicCollapseDamagePercentFor(int32 Killed);
 	static float PsychicCollapseWindUpFor(int32 Killed);
 

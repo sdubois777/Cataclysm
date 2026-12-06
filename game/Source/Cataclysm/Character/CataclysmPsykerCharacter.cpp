@@ -1183,7 +1183,7 @@ void ACataclysmPsykerCharacter::FinishTheJoin(float NowSeconds)
 	UE_LOG(LogCataclysm, Log, TEXT("%s joined again with %.0f health, its bodies' %.0f left over %.1f; %d of its %d "
 								   "bodies were killed, so Psychic Collapse is %.1f m at %.0f%%, wound up for %.1f s."),
 		   *GetNameSafe(this), Whole, Sum, MirrorSplitBodyHealthMultiplier, BodiesKilledAtTheJoin, SplitBodies.Num(),
-		   PsychicCollapseRadiusFor(BodiesKilledAtTheJoin) / 100.0f, PsychicCollapseDamagePercentFor(BodiesKilledAtTheJoin),
+		   PsychicCollapseRadiusCm / 100.0f, PsychicCollapseDamagePercentFor(BodiesKilledAtTheJoin),
 		   PsychicCollapseWindUpFor(BodiesKilledAtTheJoin));
 }
 
@@ -1208,13 +1208,6 @@ void ACataclysmPsykerCharacter::DieWithItsLastBody()
 												 /*bEvenIfImmune=*/true);
 	UE_LOG(LogCataclysm, Log, TEXT("%s died: every one of its %d bodies was killed, so there is no finale."),
 		   *GetNameSafe(this), SplitBodies.Num());
-}
-
-float ACataclysmPsykerCharacter::PsychicCollapseRadiusFor(int32 Killed)
-{
-	return Killed <= 0 ? PsychicCollapseRadiusNoneKilledCm
-		: Killed == 1	? PsychicCollapseRadiusOneKilledCm
-						: PsychicCollapseRadiusTwoKilledCm;
 }
 
 float ACataclysmPsykerCharacter::PsychicCollapseDamagePercentFor(int32 Killed)
@@ -1246,7 +1239,7 @@ int32 ACataclysmPsykerCharacter::StrikeWithPsychicCollapse()
 		return 0;
 	}
 	const int32 Killed = BodiesKilledAtTheJoin;
-	const float Radius = PsychicCollapseRadiusFor(Killed);
+	const float Radius = PsychicCollapseRadiusCm;
 	const float Percent = PsychicCollapseDamagePercentFor(Killed);
 	const FVector Origin = PsychicNovaTraceOrigin();
 	const FVector Floor(Origin.X, Origin.Y, Origin.Z - PsychicNovaTraceHeightCm);
@@ -1379,7 +1372,7 @@ TArray<FCataclysmEnemyAbility> ACataclysmPsykerCharacter::EnemyAbilities() const
 	Collapse.bArcsOntoItsTarget = false;
 	// THE PSYKER DRAWS ITS MARKING ITSELF, from its room's middle (`BeginEnemyAbilityWindUp`).
 	Collapse.bDrawsNoMarker = true;
-	Collapse.MarkerRadiusCm = PsychicCollapseRadiusFor(BodiesKilledAtTheJoin);
+	Collapse.MarkerRadiusCm = PsychicCollapseRadiusCm;
 
 	// PSYCHIC BOLT, ON THE GROUND: a quick cast at a target beyond Mind Lash, so a player who keeps their distance is
 	// still struck. The owner, 2026-12-05: "it's ok if they get hit by stuff". Last in the order, so it fills the
@@ -1558,9 +1551,9 @@ void ACataclysmPsykerCharacter::BeginEnemyAbilityWindUp(int32 Index, AActor* Tar
 	}
 	case PsychicCollapseAbility:
 	{
-		// FROM ITS ROOM'S MIDDLE, AS LARGE AS THE KILLS LEFT IT, and only the ground its traces reach marked, as the Nova's:
-		// the floor behind a wall or a stone pillar is left unmarked, and marked again if the pillar breaks.
-		const float Radius = PsychicCollapseRadiusFor(BodiesKilledAtTheJoin);
+		// FROM ITS ROOM'S MIDDLE, AT ITS FULL SIZE WHATEVER THE KILLS, and only the ground its traces reach marked, as the
+		// Nova's: the floor behind a wall or a stone pillar is left unmarked, and marked again if the pillar breaks.
+		const float Radius = PsychicCollapseRadiusCm;
 		const float WindUp = PsychicCollapseWindUpFor(BodiesKilledAtTheJoin);
 		const FVector Origin = PsychicNovaTraceOrigin();
 		ACataclysmTelegraphMarker* Danger = ACataclysmTelegraphMarker::ShowReach(

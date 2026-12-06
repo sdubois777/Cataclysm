@@ -7421,7 +7421,7 @@ were read for principles only, by the owner's "Inspiration is fine, copying is n
 | Mind Rain: three circles of 4.7 m, one every 0.7 s, each where the player stands as it is placed | 2 | Keep moving |
 | The Fall: the last conduit breaks and it lands, taking 50% more damage for 6 seconds | end of 2 | Be near it and spend everything |
 | Mirror Split | 3 | Kill as many of its three bodies as possible before they join |
-| Psychic Collapse: cast from the room's middle as the bodies join and every 20 seconds after, sheltered from as Psychic Nova is; by the bodies killed, 22 m, 14.7 m or 7.3 m, at 2600%, 1740% or 860% of a hit, warned for 3.1 s, 4.6 s or 9.3 s | 3 | Get behind a pillar, or, after a kill, walk out |
+| Psychic Collapse: cast from the room's middle as the bodies join and every 20 seconds after, sheltered from as Psychic Nova is; 22 m whatever the bodies killed, and by the bodies killed at 2600%, 1740% or 860% of a hit, warned for 3.1 s, 4.6 s or 9.3 s | 3 | Get behind a pillar |
 | Psychic Nova: every 20 seconds it jumps to the room's middle and, after a 2.0 s channel, strikes everything in the room at 1200% of a hit, except what a wall or a stone pillar shelters from the middle, traced as a projectile's line is | 1, 2, 3 | Get behind a pillar; only the ground it can reach is marked |
 | Psychic Bolt: a quick cast at a target beyond 3 m, at 60% of a hit, flying on past where its target stood to 44 m, the round room's width, unless something stops it first | 1, 3 | Step aside from it, or take it |
 | Psychic Pressure: an aura striking everything within 6 m of it once a second, at 40% of a hit, its reach drawn as a ring on the floor that follows it | 1, 2, 3 | Stand off, or recover the health |
@@ -7507,9 +7507,11 @@ were read for principles only, by the owner's "Inspiration is fine, copying is n
   alive, and shrink by 33% per one killed. Probably can do the same sort of thing for the damage and cast speed of
   it too". So each body casts Psychic Bolt from across the room, two seconds apart, and throws Hurled Ruin on a
   timer of its own, every 6 seconds, the three throwing as they land, 0.3 seconds apart (until the owner's sixth play,
-  every 8 seconds, first 1, 3.5 or 6 seconds after landing). Psychic Collapse's radius is 22 m, 14.7 m
-  and 7.3 m with none, one and two of its bodies killed, at 2600%, 1740% and 860% of a hit, warned for 3.1, 4.6
-  and 9.3 seconds, the same at every rung. It is cast from the room's middle and spares what a wall or a stone
+  every 8 seconds, first 1, 3.5 or 6 seconds after landing). Psychic Collapse's radius is 22 m whatever number
+  of its bodies are killed, so it always reaches the round room's wall and only cover escapes it: the owner,
+  2026-12-06, "For the finale attack, I think we should keep it at it's full size regardless of how many of them you kill. Killing the mirrors only lowers damage and cast speed." With none, one and two of its bodies killed it strikes at 2600%, 1740% and 860% of a
+  hit, warned for 3.1, 4.6 and 9.3 seconds, the same at every rung. Until 2026-12-06 its radius shrank too, to
+  14.7 m with one killed and 7.3 m with two. It is cast from the room's middle and spares what a wall or a stone
   pillar stands in front of, as Psychic Nova does, and unlike the Nova it takes no block from the pillar. Its
   largest blows struck a third as hard until then: Hurled Ruin and each Mind Rain circle 450% of a hit, Dive 600%.
   Ruled by the coordinating session; `docs/DECISIONS.md` has the reasons.
