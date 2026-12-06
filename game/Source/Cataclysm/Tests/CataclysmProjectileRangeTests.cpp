@@ -1680,8 +1680,10 @@ bool FCataclysmEveryRackShotLeavesItsZoneTest::RunTest(const FString&)
 	// no zone: the count adds projectiles and nothing else.
 	//
 	// THE ZONES LAID ARE COUNTED, NOT THE ZONES STANDING, since one skill's zones that land inside one another merge
-	// (ruled 2026-12-06). Each single shot stops at one point before the enemy, so the three axes' zones merge into one;
-	// the count's fanned side shots fly past and stop 3.5 m apart, so nine zones stand as three.
+	// (ruled 2026-12-06). Each single shot stops at one point before the enemy, so the three axes' zones merge into one.
+	// The count's fanned side shots stop at the enemy too: they pass 0.52 m off it at 3 m, and a shot's 0.4 m body
+	// reaches the enemy's 0.34 m sphere from 0.74 m off. So all nine zones are laid within about a metre of one another,
+	// inside a 1.5 m zone, and stand as one.
 	int32 Standing = -1;
 	const auto ZonesLeft = [this, &Standing](const TArray<FEveryInstanceLine>& Lines, int32& OutThrown) -> int32
 	{
@@ -1716,7 +1718,7 @@ bool FCataclysmEveryRackShotLeavesItsZoneTest::RunTest(const FString&)
 	TestEqual(TEXT("carrying both, every one of the nine axes leaves one: the rows combine"),
 			  ZonesLeft({{Zone, 3.0f}, {Count, 2.0f}}, Thrown), 9);
 	TestEqual(TEXT("and it threw nine"), Thrown, 9);
-	TestEqual(TEXT("and the nine stand as three, one at each of the three points the shots stop"), Standing, 3);
+	TestEqual(TEXT("and the nine, every one stopped at the enemy, stand as one merged zone"), Standing, 1);
 	return true;
 }
 
