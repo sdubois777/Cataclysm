@@ -131,12 +131,12 @@ The clip column was chosen from the measured strike times, provisional until the
 | # | Name | Phase | What it does | Warning, and time to react | What the player must do | The cost of ignoring it | Clip (provisional) |
 |---|---|---|---|---|---|---|---|
 | 1 | **Mind Lash** | 1, 3 | Its ordinary attack: a 120° cone, 3 m out | The cone marker, 1.26 s (the rule at 3 m) | Step out of the cone | One heavy hit | Attack6, 1.625 s |
-| 2 | **Hurled Ruin** | 1, 3 | Tears a block of floor up and throws it; the block is a projectile that bursts 3 m where it stops (1.5 m until 2026-12-05) | No ground marker: the block is seen lifting, then in flight, as the design's quick casts are | Put a pillar between yourself and the Psyker: the block stops on geometry. **Each pillar breaks after three blocks** | Heavy damage; and cover is used up, so ignoring it early leaves no cover later | Attack1, 2.5 s |
+| 2 | **Hurled Ruin** | 1, 3 | Tears a block of floor up and throws it; the block is a projectile that bursts 4.4 m where it stops (1.5 m until the first play of 2026-12-05, 3 m until the third) | A circle of the burst's size where the player stands, drawn as the throw begins and up for the lift and the flight, 1.4 s: 0.7 s each, its flight's speed set by the distance. Until the third play of 2026-12-05 it had no ground marker | Put a pillar between yourself and the Psyker: the block stops on geometry. **Each pillar breaks after three blocks** | Heavy damage; and cover is used up, so ignoring it early leaves no cover later | Attack1, 2.5 s |
 | 3 | **Psychic Echo** | 1, 3 | Marks the path the player has walked in the last 3 s; that path erupts | The path, 4 m wide since 2026-12-05 (a 2 m half-width; 1 m before), glows for 1.5 s (the rule asks 0.97 s at 2 m) | Leave the glowing path and do not walk back along it | Damage, and burning ground on the path for 5 s that shrinks the room the player has used | Attack4, 2.5 s |
 | 4 | **Soul Anchors** | 1 | At the fight's start three anchors stand at the room's edge, each tied to the Psyker by a visible tether. **While any stands, the Psyker takes less damage: 75% less with every anchor standing, and that share of 75% for fewer (with three, 25 points for each one standing).** It is one "less" multiplier, so it never passes 75% however many anchors there are (see "How the reductions combine") | The tethers are visible from the first second | Break the anchors. Each holds 30% of the Psyker's maximum health (5% until 2026-12-05), and while it stands it fires at the player (row 13): until 2026-12-05 this said they do not fight back | The Psyker takes 75% less damage with all three up: phase 1 takes about four times as long | Iddle clip while they are made (no attack) |
 | 5 | **Ascension** | 2 starts | It rises and hovers above the middle of the room. Three Psychic Conduits rise around the room. **While any conduit stands, it takes 50% less damage**: 50% with one conduit or with all of them, not 50% for each | FlyingUP, 1.125 s, and the conduits rising | Break the conduits. Each holds 30% of the Psyker's maximum health (5% until 2026-12-05), and while it stands it fires at the player (row 13) | It stays up, diving and bombarding, for as long as any conduit stands | FlyingUP, Flying1/2 |
-| 6 | **Dive** | 2 | Flies across the room along a line and strikes everything on it, then hovers at the far end | The line marker, 8 m wide (radius 4 m; 4 m wide until 2026-12-05); 1.54 s by the rule; proposed 1.5 s, kept under the Cataclysm boss's allowance | Step off the line | Heavy hit | Attack7_Flying, 2.5 s (it carries no notify; its landing is timed from its measured strike, in P2) |
-| 7 | **Mind Rain** | 2 | Marks three circles of 4 m under the player's recent positions (2.5 m until 2026-12-05); each bursts | Each circle, 1.54 s by the rule; proposed 1.4 s, kept under the Cataclysm boss's allowance | Keep moving; do not stop to break a conduit inside a circle | Damage; the conduits are where the player wants to stand still, so this forces a choice of when to break them | Flying2, 2.708 s |
+| 6 | **Dive** | 2 | Flies across the room along a line, to the room's wall, and strikes everything on it, then hovers at the far end | The line marker, 9.6 m wide (radius 4.8 m; 4 m wide until the first play of 2026-12-05, 8 m until the third), from it to the wall; proposed 1.5 s, under the Cataclysm boss's allowance | Step off the line | Heavy hit | Attack7_Flying, 2.5 s (it carries no notify; its landing is timed from its measured strike, in P2) |
+| 7 | **Mind Rain** | 2 | Marks three circles of 4.4 m, one every 0.7 s, each where the player stands as it is placed (until the third play of 2026-12-05, 4 m and on the player's recent positions; 2.5 m until the first); each bursts | Each circle, proposed 1.4 s, under the Cataclysm boss's allowance | Keep moving; do not stop to break a conduit inside a circle | Damage; the conduits are where the player wants to stand still, so this forces a choice of when to break them | Flying2, 2.708 s |
 | 8 | **The Fall** | end of 2 | The last conduit breaks; it falls, lands and **takes 50% more damage for 6 seconds** | FlyingDN, then a ring at its feet showing the window | Be near it and spend everything | Nothing; this is the reward | FlyingDN, Gethit3 |
 | 9 | **Mirror Split** | 3, once, at 20% | It becomes three bodies, **each holding a third of its remaining health**, which jump to three points 22.5 m apart around the room and hold them. Each lashes at a player within reach; the three throw Hurled Ruin on one shared timer. After 20 seconds, or as soon as one body is left, the bodies still standing join into one, and their health is added back together | A ring marker at each landing point and a line from the Psyker to it, for the whole jump; each body has its own health bar | Choose a body, reach it and kill it, then the next, before they join | Blocks from across the room, and a full-strength finale (row 10). See "Mirror Split" below | Dodge, 1.208 s, then Jump, 2.042 s |
 | 10 | **Psychic Collapse** | 3, from the join | Its finale: a ring at its feet, cast as the bodies join and every 20 seconds after. **Its size and damage depend on how many bodies the player killed**: with none killed it is the cap for the body it stands in and lethal from full health (6.72 m for its unscaled body, 7.76 m at the Cataclysm Boss rung; 6.5 m until 2026-12-05), and each body killed takes 1.5 m and a third of that damage off | 2.0 s at the cap, the ceiling; the rule's own below 5.6 m | Walk out | Death from full health if no body was killed | Attack5, 3.0 s |
@@ -424,6 +424,38 @@ arena boss, and each of the Psyker's split bodies, takes the player below a taun
 
 **Found in that log and not changed here**, for the owner to rule on: Hurled Ruin flies with no rock on it,
 although a comment in the code says the block is seen lifting.
+
+## The owner's third play, 2026-12-05
+
+The owner won, on the packaged build of development `a427f2554`, in 83 seconds. All 16 of the boss's targeted
+casts were begun on the player, and none of its attacks reached the player's health: 8 blows landed 156 in all,
+and something absorbed every one (the energy shield is the likely one; the log did not say). In that log:
+
+- **The boss ate its own Soul Anchors.** A Sacrificial dungeon gave it Infernal Sacrifice, which kills the nearest
+  ally every 6 seconds and heals it 25%, and it took all three anchors in its first 24 seconds, ending their 75%
+  reduction before the player had broken any. A defect: a floor source is a rule's object, not an ally.
+- **Hurled Ruin, Mind Rain and Dive missed a player who kept moving.** Mind Rain's circles fell where the player
+  had been, and Hurled Ruin had no marker.
+- **The log could not say what absorbed the blows, nor how fast the player moved.**
+
+**What changed, ruled by the coordinating session on 2026-12-05** (the reasons are in `docs/DECISIONS.md`):
+
+| Change | Before | Now |
+|---|---|---|
+| Infernal Sacrifice and 1 On 1's eating | took the nearest ally, a Soul Anchor or Psychic Conduit included | never take a floor source |
+| The player's hit line | the part that reached health | and the parts the energy shield and the temporary absorb took |
+| The fight's start | no line | one line with the player's walk speed, energy shield and health |
+| Hurled Ruin | 3 m; no marker; a 1.0 s wind-up, then a flight at 12 m a second | 4.4 m; a circle where the player stands, 1.4 s: a 0.7 s wind-up and a 0.7 s flight |
+| Mind Rain | three circles of 4 m on the player's recent positions, together | three circles of 4.4 m, one every 0.7 s, each where the player stands as it is placed |
+| Dive | a line 8 m wide and 14 m long | 9.6 m wide, to the room's wall |
+
+**The three sizes follow one rule, a judgement:** an area centred on the player has radius = 4 m/s x (warning -
+0.3 s). A player at the default walking speed, 4 m a second, who moves 0.3 s after the marker appears gets out
+from its middle with nothing to spare; a faster one has some spare. Hurled Ruin's 1.4 s is split 0.7 s and 0.7 s
+rather than the 0.6 s and 0.8 s first proposed, so its clip still strikes inside its wind-up at its authored speed.
+Dive's line runs to the wall, less the Psyker's body, because a line 9.6 m wide that stopped 14 m out would leave
+ground it crosses unmarked. **No health changed**: half the boss's damage in that fight was the player's Bolt
+Turrets, so a health figure tuned to it would be wrong for another build.
 
 ## What happens next
 

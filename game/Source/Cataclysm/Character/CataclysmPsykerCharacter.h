@@ -151,14 +151,17 @@ public:
 		"Mind Lash's telegraph no longer fits inside half the attack interval, the rule that keeps a marker walkable.");
 
 	// ----------------------------------------------------------------------
-	// Hurled Ruin: "Tears a block of floor up and throws it; the block is a projectile that bursts 3 m where it
-	// stops", with "No ground marker: the block is seen lifting, then in flight, as the design's quick casts are".
+	// Hurled Ruin: "Tears a block of floor up and throws it; the block is a projectile that bursts 4.4 m where it
+	// stops". Since 2026-12-05 a circle of the burst is drawn where its target stood as the lift began, for the lift
+	// and the flight together, 1.4 s; until then it drew no ground marker.
 	// ----------------------------------------------------------------------
 
-	/** 3 m, twice the 1.5 m it was until 2026-12-05, when the owner found its attacks took "no effort to avoid" and
-	 *  chose "Bigger, same warning". Its minimum range grows with it, so the slowest class still walks out: thrown at
-	 *  its nearest it is 1.39 s from the lift to the burst, 3.47 m of walking after the reaction for the 3 m out. */
-	static constexpr float HurledRuinRadiusCm = 300.0f;
+	/** 4.4 m: 4 m/s x (1.4 s - 0.3 s), its lift and its flight. THE RULE OF 2026-12-05, after the owner's third fight ("a player with any decent amount of movespeed is never
+	 *  going to get hit by the telegraphed attacks"): an area centred on the player has a radius of 4 m a second times
+	 *  its warning less a 0.3 s reaction, so a player at the base 4 m a second standing at its middle walks out with
+	 *  nothing to spare. Proposed in the Psyker's win-three proposal and ruled by the coordinating session.
+	 *  It was 1.5 m, then 3 m from the owner's "Bigger, same warning" earlier that day. */
+	static constexpr float HurledRuinRadiusCm = 440.0f;
 
 	/** Judgement: Soulfall's 14 m, the Gatekeeper's own reach at range. */
 	static constexpr float HurledRuinRangeCm = 1400.0f;
@@ -166,12 +169,21 @@ public:
 	/** Not at its own feet: the burst, its body and a margin, so it never throws into the ground it stands on. */
 	static constexpr float HurledRuinMinimumRangeCm = HurledRuinRadiusCm + PsykerCapsuleRadius + 100.0f;
 
-	/** Judgement: the Succubus's quick cast flies at 12 m a second, and this is a slower, heavier thing seen lifting
-	 *  for a second first. */
-	static constexpr float HurledRuinSpeedCmPerSecond = 1200.0f;
+	/** The lift before the throw: 0.7 s (1.0 s until 2026-12-05). Judgement: the proposal split its 1.4 s as 0.6 s and
+	 *  0.8 s; 0.7 and 0.7 keeps the lift longer than the clip's 0.672 s strike, so the clip still plays at its
+	 *  authored speed. */
+	static constexpr float HurledRuinWindUpSeconds = 0.7f;
 
-	/** Judgement: the second the block is seen lifting before it is thrown. */
-	static constexpr float HurledRuinWindUpSeconds = 1.0f;
+	/** The flight, from the throw to the burst, wherever it is aimed: its speed is fitted to the distance
+	 *  (`HurledRuinSpeedFor`), so the block lands as its circle's 1.4 s run out. 2026-12-05; it flew at 12 m a
+	 *  second until then, so a far throw landed well after a near one. */
+	static constexpr float HurledRuinFlightSeconds = 0.7f;
+
+	/** Its speed thrown at its full range. */
+	static constexpr float HurledRuinSpeedCmPerSecond = HurledRuinRangeCm / HurledRuinFlightSeconds;
+
+	/** The speed that carries a block `DistanceCm` in `HurledRuinFlightSeconds`. */
+	static float HurledRuinSpeedFor(float DistanceCm);
 
 	/** Judgement: 8 seconds, so one block is in the air at a time and a pillar is not spent in a moment. */
 	static constexpr float HurledRuinCooldownSeconds = 8.0f;
@@ -442,14 +454,16 @@ public:
 	static constexpr int32 PhaseNeverReached = 1000;
 
 	// Dive: "Flies across the room along a line and strikes everything on it, then hovers at the far end", warned by
-	// "The line marker, 8 m wide (radius 4 m); proposed 1.5 s". "Heavy hit". 4 m wide until 2026-12-05, when the owner
-	// chose "Bigger, same warning": from the line's middle the slowest class is 0.15 m short of walking out, and steps
-	// out with a movement skill, under the Cataclysm boss's exception in "How long a wind-up lasts".
+	// "The line marker, 9.6 m wide (radius 4.8 m); proposed 1.5 s". "Heavy hit". 4 m wide, then 8 m, until the
+	// owner's third fight on 2026-12-05: 4.8 m is 4 m/s x (1.5 s - 0.3 s), the rule for an area centred on the player,
+	// so a player at the base 4 m a second on the line's middle steps off with nothing to spare. Since the same day the
+	// line runs to the round room's wall, the room's length when it dives from the middle; it draws the line itself.
 
-	static constexpr float DiveHalfWidthCm = 400.0f;
+	static constexpr float DiveHalfWidthCm = 480.0f;
 	static constexpr float DiveWindUpSeconds = 1.5f;
 
-	/** Judgement: Hurled Ruin's 14 m, the Gatekeeper's reach at range. */
+	/** Judgement: Hurled Ruin's 14 m, the Gatekeeper's reach at range. How far it chooses Dive from, and the line's
+	 *  length where there is no round room to run to the wall of (`DiveLaneEndFor`). */
 	static constexpr float DiveLengthCm = 1400.0f;
 
 	/** Judgement: 20 m a second, so the 14 m are crossed in 0.7 s, the Warden's Stampede's run. */
@@ -461,26 +475,23 @@ public:
 	/** Judgement: Hurled Ruin's 8 seconds. */
 	static constexpr float DiveCooldownSeconds = 8.0f;
 
-	// Mind Rain: "Marks three circles of 4 m under the player's recent positions; each bursts", "Each circle, proposed
-	// 1.4 s". 2.5 m until 2026-12-05, when the owner chose "Bigger, same warning": from a circle's middle the slowest
-	// class is 0.5 m short of walking out, under the Cataclysm boss's exception in "How long a wind-up lasts". Its
-	// circles fall where its target stood, so a player who keeps moving is rarely in a middle.
+	// Mind Rain: "Marks three circles of 4.4 m, one every 0.7 s, each where the player stands as it is placed; each
+	// bursts", "Each circle, proposed 1.4 s". 2.5 m, then 4 m on the player's recent positions, until the owner's third
+	// fight on 2026-12-05: circles on where the player had been never struck a player who kept moving. 4.4 m is
+	// 4 m/s x (1.4 s - 0.3 s), the rule for an area centred on the player.
 
 	static constexpr int32 MindRainCircleCount = 3;
-	static constexpr float MindRainRadiusCm = 400.0f;
+	static constexpr float MindRainRadiusCm = 440.0f;
 	static constexpr float MindRainWindUpSeconds = 1.4f;
 
-	/** Judgement: where its target stood now, a second ago and two seconds ago. */
-	static constexpr float MindRainSpacingSeconds = 1.0f;
+	/** Judgement: one circle placed every 0.7 s, half its warning, so two are on the ground at once. */
+	static constexpr float MindRainSpacingSeconds = 0.7f;
 
 	/** Judgement: the special slot's 150%. */
 	static constexpr float MindRainDamagePercent = 150.0f;
 
 	/** Judgement: 6 seconds, so it rains between dives. */
 	static constexpr float MindRainCooldownSeconds = 6.0f;
-
-	static_assert((MindRainCircleCount - 1) * MindRainSpacingSeconds <= PsychicEchoPathSeconds,
-		"The oldest circle must fall where it still remembers its target standing.");
 
 	// The Fall: "The last conduit breaks; it falls, lands and takes 50% more damage for 6 seconds", "FlyingDN, then a
 	// ring at its feet showing the window".
@@ -538,21 +549,47 @@ public:
 	int32 PsychicConduitsRaised = 0;
 
 	/**
-	 * Where Mind Rain's circles fall: for each of now, a second ago and two seconds ago, the remembered point of its
-	 * target's path nearest that time. `Otherwise` alone when it remembers nothing. PUBLIC FOR TESTS.
+	 * Mind Rain's course at `NowSeconds`: places each circle still to come whose time has come, where its target
+	 * stands then, and bursts each circle whose warning has run out. Each frame from `Tick`, and as its wind-up ends.
+	 * PUBLIC FOR TESTS, which step it at the times they choose.
 	 */
-	TArray<FVector> MindRainCentres(const FVector& Otherwise) const;
+	void StepTheRain(float NowSeconds);
 
-	/** The circles Mind Rain marked, frozen when its wind-up began. Read by tests. */
+	/** The circles placed and not yet burst, and when each bursts, in world seconds. Read by tests. */
 	TArray<FVector> MindRainCircles;
+	TArray<float> MindRainBurstAtSeconds;
+
+	/** How many circles this rain has placed, and how many have burst. Read by tests. */
+	int32 MindRainCirclesPlaced = 0;
+	int32 MindRainCirclesBurst = 0;
+
+	/**
+	 * Where Dive's line ends from `Start` along `Facing`: at the round room's wall, less its body, when `bHasRoom` and
+	 * `Start` is inside it; `DiveLengthCm` along `Facing` otherwise. PUBLIC FOR TESTS.
+	 */
+	static FVector DiveLaneEndFor(const FVector& Start, const FVector& Facing, bool bHasRoom, const FVector& RoomCentre,
+								  float WallRadiusCm);
+
+	/**
+	 * The round boss room it fights in: its centre on the floor and its wall's radius. False where there is none, as in
+	 * a test world with no floor built.
+	 */
+	bool FindItsRoom(FVector& OutCentre, float& OutWallRadiusCm) const;
+
+	/** The end of the line Dive drew as its wind-up began, which it runs to; and that line's length. */
+	FVector DiveLaneEnd = FVector::ZeroVector;
+	bool bDiveLaneDrawn = false;
+	float DiveLaneLengthCm = DiveLengthCm;
 
 	/** When Dive's clip reaches its lowest point, measured by `tools/measure_psyker_clips.py` on 2026-12-04
 	 *  (`game/docs/enemy-source-assets.md`): put at the middle of the dive, so it is lowest where the line is crossed. */
 	static constexpr float DiveLowestPointSeconds = 1.125f;
 	static constexpr float DiveClipSeconds = 2.5f;
 
-	/** The wait from the start of Dive's wind-up to the start of its clip. */
+	/** The wait from the start of Dive's wind-up to the start of its clip, for a line of `DiveLengthCm`, and for a line
+	 *  of `LaneLengthCm`. */
 	static float DiveDelaySeconds();
+	static float DiveDelaySecondsFor(float LaneLengthCm);
 
 	// ----------------------------------------------------------------------
 	// Mirror Split, P3: "It becomes three bodies, each holding a third of its remaining health, which jump to three
@@ -786,6 +823,8 @@ public:
 
 	static_assert(MindLashStrikeSeconds < MindLashClipSeconds && HurledRuinStrikeSeconds < HurledRuinClipSeconds,
 		"A clip's strike is inside the clip.");
+	static_assert(HurledRuinWindUpSeconds >= HurledRuinStrikeSeconds,
+		"A lift shorter than Attack1's strike would play its clip faster than it was made.");
 
 	/** The rate and the wait that put each strike at the end of its wind-up (`StrikeAlignedPlayRate` and
 	 *  `StrikeAlignedDelaySeconds`, the rule Dread Cleave and the Brute use). */
@@ -853,6 +892,20 @@ protected:
 	 */
 	void HurledRuinStopped(ACataclysmProjectile* Block);
 
+	/**
+	 * The markers it drew itself for the wind-up of `MarkersAwaitAbility`, which its brain does not take away when the
+	 * wind-up is abandoned (`ACataclysmEnemyController::CancelWindUp` dismisses only the marker it drew). Taken away by
+	 * `DropAbandonedMarkers` when that wind-up is no longer running and its strike never came; let go when it strikes.
+	 */
+	TArray<TWeakObjectPtr<ACataclysmTelegraphMarker>> MarkersAwaitingTheStrike;
+	int32 MarkersAwaitAbility = INDEX_NONE;
+
+	/** Holds `Marker` until `Ability` strikes or is abandoned. Safe on null. */
+	void AwaitTheStrike(int32 Ability, ACataclysmTelegraphMarker* Marker);
+
+	/** Takes away the markers of a wind-up abandoned before its strike. Each frame; a body calls it too. */
+	void DropAbandonedMarkers();
+
 private:
 	/** When the path was last sampled, in world seconds. */
 	float LastPathSampleSeconds = -1.0f;
@@ -894,11 +947,19 @@ private:
 	int32 RaiseRing(TSubclassOf<ACataclysmEnemyCharacter> SourceClass, int32 Count, float RadiusCm,
 					float FirstAngleDegrees, float HealthFraction, TArray<TWeakObjectPtr<ACataclysmEnemyCharacter>>& Into);
 
-	/** Draws Mind Rain's circles and freezes them. */
-	void MarkTheRain(const AActor* Target);
+	/** Begins Mind Rain: its first circle where `Target` stands, and the rest to come every `MindRainSpacingSeconds`. */
+	void MarkTheRain(const AActor* Target, float NowSeconds);
 
-	/** Hits what stands in each circle, once per circle. */
-	void BurstTheRain();
+	/** Draws one circle at `Centre` and holds it until it bursts. */
+	void PlaceRainCircle(const FVector& Centre, float NowSeconds);
+
+	/** Hits what stands in the circle at `Centre`, once. */
+	void BurstRainCircle(const FVector& Centre);
+
+	/** The rain's target, the circles still to place, and when the next is placed. */
+	TWeakObjectPtr<const AActor> MindRainTarget;
+	int32 MindRainCirclesToPlace = 0;
+	float MindRainNextPlaceAtSeconds = 0.0f;
 
 	/** The mesh's height on the ground, kept while it is raised. */
 	float GroundMeshZ = 0.0f;

@@ -5818,7 +5818,7 @@ For a creature with the standard 0.48 metre body that is **6.5 metres**. Above i
 
 **One exception: a Cataclysm's boss, since 2026-12-05.** After playing the Psyker the project owner said, verbatim: "and much larger aoes on some of his attacks... it takes no effort to avoid them", and: "Also, make sure that boss actually does damage. Not everything needs to be some slow wind up ability the player can dodge, it's ok if they get hit by stuff. This is a gear check as well as a boss fight". Asked how, they chose "Bigger, same warning", whose description read: "Bosses may go past 6.5 m without a longer warning, so the slowest classes sometimes need a movement skill to get out." The coordinating session ruled on that under the owner's delegation. For a Cataclysm's boss, and no other creature:
 
-- **Its areas may be larger than their wind-up lets the slowest class walk out of, with the warning left as it was.** The Psyker's Dive (a line 8 metres wide) and Mind Rain (circles of 4 metres) are warned for 1.5 and 1.4 seconds where this rule gives 1.54; the slowest class cannot walk out of them from the middle, and a faster class or a Movement skill can. Such an area stays under the shortest Movement-shape skill range, 8 metres, so a Movement skill always gets out.
+- **Its areas may be larger than their wind-up lets the slowest class walk out of, with the warning left as it was.** Since the owner's third play of 2026-12-05 the Psyker's areas centred on the player follow one rule, a judgement of the coordinating session's: radius = 4 m/s x (warning - 0.3 s), the default walking speed (`ACataclysmPlayerCharacter::DefaultWalkSpeedCmPerSecond`) after 0.3 seconds to see the marker. So Hurled Ruin's burst is 4.4 metres (warned 1.4 seconds, its lift and its flight), Dive's line 9.6 metres wide (1.5 seconds) and Mind Rain's circles 4.4 metres (1.4 seconds). A player at the default speed walks out from the middle with nothing to spare; the slowest class cannot, and a faster class or a Movement skill can. Until then Dive's line was 8 metres wide, Mind Rain's circles 4 metres, and Hurled Ruin had no marker. Such an area stays under the shortest Movement-shape skill range, 8 metres, so a Movement skill always gets out.
 - **An attack that kills from full health stays within the cap for the body the boss stands in.** The Psyker's finale, Psychic Collapse, is that cap: 6.72 metres for its unscaled 0.7 metre body and 7.76 metres at the Cataclysm Boss rung, whose body is 2.48832 times as wide. That needs no exception: it is the ordinary rule applied to a scaled body, the radius computed from the body as it stands when the attack is cast.
 - **The telegraph rule protects the player from its heavy hits only. Its steady damage is meant to land**, and need not be avoidable by walking: a quick cast (the Psyker's Psychic Bolt, under the quick cast rule below), an aura held on (its Psychic Pressure, under the exemption above), and **damage from its protectors for as long as they stand** (the Psyker's pillar shots, each of which can be stepped aside from in flight), whose stated answer is breaking them. Until the second play of 2026-12-05 those were beams that could not be dodged, and the owner rejected them (below).
 
@@ -7335,12 +7335,12 @@ were read for principles only, by the owner's "Inspiration is fine, copying is n
 | Attack or mechanic | Phase | What the player must do |
 | :-- | :-- | :-- |
 | Mind Lash: a 120° cone, 3 m out | 1, 3 | Step out of the cone |
-| Hurled Ruin: a block of floor thrown as a projectile that stops on geometry | 1, 3 | Put a pillar between themselves and the Psyker; each pillar breaks after three blocks |
+| Hurled Ruin: a block of floor thrown as a projectile that stops on geometry, bursting 4.4 m where its circle is drawn | 1, 3 | Put a pillar between themselves and the Psyker, or walk out of the circle; each pillar breaks after three blocks |
 | Psychic Echo: the path the player walked in the last 3 seconds erupts | 1, 3 | Leave the glowing path and do not walk back along it |
 | Soul Anchors, each holding 30% of its maximum health | 1 | Break the anchors |
 | Ascension and Psychic Conduits, each holding 30% of its maximum health | 2 | Break the conduits |
-| Dive: a flight along a line 8 m wide | 2 | Step off the line, or use a Movement skill |
-| Mind Rain: three circles of 4 m under the player's recent positions | 2 | Keep moving |
+| Dive: a flight along a line 9.6 m wide, to the room's wall | 2 | Step off the line, or use a Movement skill |
+| Mind Rain: three circles of 4.4 m, one every 0.7 s, each where the player stands as it is placed | 2 | Keep moving |
 | The Fall: the last conduit breaks and it lands, taking 50% more damage for 6 seconds | end of 2 | Be near it and spend everything |
 | Mirror Split | 3 | Kill as many of its three bodies as possible before they join |
 | Psychic Collapse: a ring at its feet, cast as the bodies join and every 20 seconds after | 3 | Walk out |
@@ -7383,8 +7383,8 @@ were read for principles only, by the owner's "Inspiration is fine, copying is n
   stands in (6.72 m unscaled, 7.76 m at the Cataclysm Boss rung). Killing all three kills the Psyker, and the
   finale is skipped (the owner chose "Psyker dies, no finale").
 - **Every telegraph is escaped by walking** under the wind-up rule in "How long a wind-up lasts", **except where
-  a Cataclysm's boss is allowed more** ("The wind-up has a ceiling", 2026-12-05): Dive and Mind Rain are warned
-  for less than their size asks. No marker is larger than the cap for the body it stands in, 6.72 metres
+  a Cataclysm's boss is allowed more** ("The wind-up has a ceiling", 2026-12-05): Hurled Ruin, Dive and Mind Rain
+  are warned for less than their size asks. No marker is larger than the cap for the body it stands in, 6.72 metres
   unscaled and 7.76 metres at the Cataclysm Boss rung. Until 2026-12-05 this said "its 6.5 metre cap", which is
   the standard 0.48 metre body's cap and smaller than the Psyker's.
 - **Its health, its pillars and its steady damage, 2026-12-05.** After playing the fight the project owner said,

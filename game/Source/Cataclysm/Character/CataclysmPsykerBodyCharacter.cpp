@@ -25,6 +25,7 @@ void ACataclysmPsykerBodyCharacter::Tick(float DeltaSeconds)
 	}
 	StepTheJump(static_cast<float>(World->GetTimeSeconds()));
 	PlayThePendingClip();
+	DropAbandonedMarkers();
 }
 
 void ACataclysmPsykerBodyCharacter::HealthChanged()

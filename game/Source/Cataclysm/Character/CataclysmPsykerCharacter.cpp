@@ -24,6 +24,7 @@
 #include "Character/CataclysmSoulAnchorCharacter.h"
 #include "Components/CapsuleComponent.h"
 #include "Dungeon/CataclysmBreakablePillar.h"
+#include "Dungeon/CataclysmDungeonFloor.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/SkeletalMesh.h"
@@ -168,6 +169,8 @@ void ACataclysmPsykerCharacter::Tick(float DeltaSeconds)
 	}
 
 	PlayThePendingClip();
+	DropAbandonedMarkers();
+	StepTheRain(static_cast<float>(World->GetTimeSeconds()));
 
 	// ITS STEADY DAMAGE: Psychic Pressure once a second, inside the ring drawn at its edge, and a shot from each
 	// pillar still standing every 2 seconds.
@@ -223,7 +226,7 @@ void ACataclysmPsykerCharacter::PlayThePendingClip()
 	const float CollapseWindUp = PsychicCollapseWindUpAt(PsychicCollapseRadiusNow(BodiesKilledAtTheJoin));
 	const float Delay = bCollapse
 		? StrikeAlignedDelaySeconds(PsychicCollapseStrikeSeconds, CollapseWindUp, MinimumPlayRate, MaximumPlayRate)
-		: bDive ? DiveDelaySeconds() : bLash ? MindLashDelaySeconds() : HurledRuinDelaySeconds();
+		: bDive ? DiveDelaySecondsFor(DiveLaneLengthCm) : bLash ? MindLashDelaySeconds() : HurledRuinDelaySeconds();
 	if (!bStillWindingUp)
 	{
 		PsykerPendingClip = INDEX_NONE;
@@ -609,62 +612,131 @@ float ACataclysmPsykerCharacter::PsychicConduitsDamageTakenShare() const
 	return bAirborne && PsychicConduitsStanding() > 0 ? 1.0f - PsychicConduitsLessFraction : 1.0f;
 }
 
-TArray<FVector> ACataclysmPsykerCharacter::MindRainCentres(const FVector& Otherwise) const
+void ACataclysmPsykerCharacter::MarkTheRain(const AActor* Target, float NowSeconds)
 {
-	if (RememberedPath.IsEmpty() || RememberedPathTimes.Num() != RememberedPath.Num())
+	// A NEW RAIN: what is left of an old one still bursts where it was drawn, and nothing more of it is placed.
+	MindRainTarget = Target;
+	MindRainCirclesPlaced = 0;
+	MindRainCirclesBurst = 0;
+	PlaceRainCircle(Target ? Target->GetActorLocation() : GetActorLocation(), NowSeconds);
+	MindRainCirclesToPlace = MindRainCircleCount - 1;
+	MindRainNextPlaceAtSeconds = NowSeconds + MindRainSpacingSeconds;
+}
+
+void ACataclysmPsykerCharacter::PlaceRainCircle(const FVector& Centre, float NowSeconds)
+{
+	ACataclysmTelegraphMarker::ShowCircle(this, Centre, MindRainRadiusCm, MindRainWindUpSeconds);
+	MindRainCircles.Add(Centre);
+	MindRainBurstAtSeconds.Add(NowSeconds + MindRainWindUpSeconds);
+	++MindRainCirclesPlaced;
+}
+
+void ACataclysmPsykerCharacter::StepTheRain(float NowSeconds)
+{
+	// THE CIRCLES STILL TO COME, each where its target stands as it is placed. A target gone or dead ends the placing:
+	// the circles already drawn still burst, since a marked place must be struck.
+	while (MindRainCirclesToPlace > 0 && NowSeconds + UE_KINDA_SMALL_NUMBER >= MindRainNextPlaceAtSeconds)
 	{
-		return {Otherwise};
-	}
-	const float Latest = RememberedPathTimes.Last();
-	TArray<FVector> Centres;
-	for (int32 Circle = 0; Circle < MindRainCircleCount; ++Circle)
-	{
-		const float Wanted = Latest - Circle * MindRainSpacingSeconds;
-		int32 Nearest = 0;
-		for (int32 Index = 1; Index < RememberedPathTimes.Num(); ++Index)
+		const AActor* Target = MindRainTarget.Get();
+		if (!IsValid(Target) || UCataclysmSkillEffects::IsDead(Target) || UCataclysmSkillEffects::IsDead(this))
 		{
-			if (FMath::Abs(RememberedPathTimes[Index] - Wanted) < FMath::Abs(RememberedPathTimes[Nearest] - Wanted))
-			{
-				Nearest = Index;
-			}
+			MindRainCirclesToPlace = 0;
+			break;
 		}
-		Centres.Add(RememberedPath[Nearest]);
+		PlaceRainCircle(Target->GetActorLocation(), MindRainNextPlaceAtSeconds);
+		--MindRainCirclesToPlace;
+		MindRainNextPlaceAtSeconds += MindRainSpacingSeconds;
 	}
-	return Centres;
-}
 
-void ACataclysmPsykerCharacter::MarkTheRain(const AActor* Target)
-{
-	MindRainCircles = MindRainCentres(Target ? Target->GetActorLocation() : GetActorLocation());
-	for (const FVector& Centre : MindRainCircles)
+	// AND EACH CIRCLE WHOSE WARNING HAS RUN OUT BURSTS, once.
+	for (int32 Index = 0; Index < MindRainCircles.Num();)
 	{
-		ACataclysmTelegraphMarker::ShowCircle(this, Centre, MindRainRadiusCm, MindRainWindUpSeconds);
+		if (NowSeconds + UE_KINDA_SMALL_NUMBER >= MindRainBurstAtSeconds[Index])
+		{
+			const FVector Centre = MindRainCircles[Index];
+			MindRainCircles.RemoveAt(Index);
+			MindRainBurstAtSeconds.RemoveAt(Index);
+			BurstRainCircle(Centre);
+			++MindRainCirclesBurst;
+		}
+		else
+		{
+			++Index;
+		}
 	}
 }
 
-void ACataclysmPsykerCharacter::BurstTheRain()
+void ACataclysmPsykerCharacter::BurstRainCircle(const FVector& Centre)
 {
 	UWorld* World = GetWorld();
 	if (!World)
 	{
 		return;
 	}
-	const FGameplayTagContainer RainTags = UCataclysmSkillShapes::TagsFromCell(MindRainTags);
 	// EACH CIRCLE STRIKES EACH ENEMY IN IT ONCE: two circles over one place strike it twice, for standing still.
-	for (const FVector& Centre : MindRainCircles)
+	const FGameplayTagContainer RainTags = UCataclysmSkillShapes::TagsFromCell(MindRainTags);
+	for (AActor* Caught : UCataclysmTargeting::FindEnemiesInSphere(World, this, Centre, MindRainRadiusCm))
 	{
-		for (AActor* Caught : UCataclysmTargeting::FindEnemiesInSphere(World, this, Centre, MindRainRadiusCm))
-		{
-			UCataclysmSkillEffects::ApplyHit(this, Caught, MindRainDamagePercent, RainTags);
-		}
+		UCataclysmSkillEffects::ApplyHit(this, Caught, MindRainDamagePercent, RainTags);
 	}
 }
 
 float ACataclysmPsykerCharacter::DiveDelaySeconds()
 {
+	return DiveDelaySecondsFor(DiveLengthCm);
+}
+
+float ACataclysmPsykerCharacter::DiveDelaySecondsFor(float LaneLengthCm)
+{
 	// ITS LOWEST POINT IN THE MIDDLE OF THE DIVE: the wind-up, then half the run, less the clip's time to its lowest.
-	return FMath::Max(0.0f,
-					  DiveWindUpSeconds + 0.5f * DiveLengthCm / DiveSpeedCmPerSecond - DiveLowestPointSeconds);
+	return FMath::Max(0.0f, DiveWindUpSeconds + 0.5f * FMath::Max(0.0f, LaneLengthCm) / DiveSpeedCmPerSecond
+							   - DiveLowestPointSeconds);
+}
+
+FVector ACataclysmPsykerCharacter::DiveLaneEndFor(const FVector& Start, const FVector& Facing, bool bHasRoom,
+												  const FVector& RoomCentre, float WallRadiusCm)
+{
+	FVector Along(Facing.X, Facing.Y, 0.0f);
+	Along = Along.GetSafeNormal();
+	if (Along.IsNearlyZero())
+	{
+		Along = FVector::ForwardVector;
+	}
+
+	// TO THE WALL, LESS ITS BODY: where the line from `Start` meets the circle of the wall's radius less its capsule.
+	// Solved in the floor's plane: |Start + t Along - Centre| = Reach, the larger root.
+	const float Reach = WallRadiusCm - PsykerCapsuleRadius;
+	if (bHasRoom && Reach > 0.0f)
+	{
+		const FVector2D From(Start.X - RoomCentre.X, Start.Y - RoomCentre.Y);
+		const float B = From.X * Along.X + From.Y * Along.Y;
+		const float CTerm = From.SizeSquared() - Reach * Reach;
+		const float Discriminant = B * B - CTerm;
+		if (CTerm < 0.0f && Discriminant >= 0.0f)
+		{
+			const float Run = -B + FMath::Sqrt(Discriminant);
+			return Start + Along * Run;
+		}
+	}
+	return Start + Along * DiveLengthCm;
+}
+
+bool ACataclysmPsykerCharacter::FindItsRoom(FVector& OutCentre, float& OutWallRadiusCm) const
+{
+	if (const UWorld* World = GetWorld())
+	{
+		for (TActorIterator<ACataclysmDungeonFloor> It(World); It; ++It)
+		{
+			if (IsValid(*It) && It->IsRoundRoom())
+			{
+				// ITS CENTRE IS THE FLOOR ACTOR'S LOCATION, at the floor's top (`RoundRoomWallRadiusCm`).
+				OutCentre = It->GetActorLocation();
+				OutWallRadiusCm = ACataclysmDungeonFloor::RoundRoomWallRadiusCm;
+				return true;
+			}
+		}
+	}
+	return false;
 }
 
 // --------------------------------------------------------------------------
@@ -1168,7 +1240,8 @@ TArray<FCataclysmEnemyAbility> ACataclysmPsykerCharacter::EnemyAbilities() const
 	Ruin.WindUpSeconds = HurledRuinWindUpSeconds;
 	Ruin.Shape = ECataclysmSkillShape::Projectile;
 	Ruin.bArcsOntoItsTarget = false;
-	// "No ground marker: the block is seen lifting, then in flight, as the design's quick casts are".
+	// THE PSYKER DRAWS ITS CIRCLE ITSELF, where its target stands, for the lift and the flight together
+	// (`BeginEnemyAbilityWindUp`): the brain would draw a projectile's lane, which marks the flight and not the burst.
 	Ruin.bDrawsNoMarker = true;
 	Ruin.MarkerRadiusCm = HurledRuinRadiusCm;
 
@@ -1208,6 +1281,9 @@ TArray<FCataclysmEnemyAbility> ACataclysmPsykerCharacter::EnemyAbilities() const
 	Dive.WindUpSeconds = DiveWindUpSeconds;
 	Dive.Shape = ECataclysmSkillShape::Movement;
 	Dive.bArcsOntoItsTarget = false;
+	// THE PSYKER DRAWS ITS LINE ITSELF, to the room's wall (`BeginEnemyAbilityWindUp`): the brain's runs
+	// `DiveLengthCm` ahead whatever the room.
+	Dive.bDrawsNoMarker = true;
 	Dive.MarkerRadiusCm = DiveHalfWidthCm;
 
 	// PSYCHIC COLLAPSE ONCE THE BODIES HAVE JOINED: a ring at its feet, wherever its target is.
@@ -1274,6 +1350,12 @@ float ACataclysmPsykerCharacter::HurledRuinPlayRate()
 	return StrikeAlignedPlayRate(HurledRuinStrikeSeconds, HurledRuinWindUpSeconds, MinimumPlayRate, MaximumPlayRate);
 }
 
+float ACataclysmPsykerCharacter::HurledRuinSpeedFor(float DistanceCm)
+{
+	// AT LEAST A METRE A SECOND, so a block thrown at its own feet still moves.
+	return FMath::Max(100.0f, DistanceCm / HurledRuinFlightSeconds);
+}
+
 float ACataclysmPsykerCharacter::HurledRuinDelaySeconds()
 {
 	return StrikeAlignedDelaySeconds(HurledRuinStrikeSeconds, HurledRuinWindUpSeconds, MinimumPlayRate,
@@ -1295,6 +1377,13 @@ void ACataclysmPsykerCharacter::BeginEnemyAbilityWindUp(int32 Index, AActor* Tar
 	case HurledRuinAbility:
 	case MindLashAbility:
 	{
+		// HURLED RUIN'S BURST IS DRAWN WHERE ITS TARGET STANDS, the point the brain aims it at, for the lift and the
+		// flight together, so the block lands as the circle's time runs out. 2026-12-05.
+		if (Index == HurledRuinAbility && Target)
+		{
+			AwaitTheStrike(Index, ACataclysmTelegraphMarker::ShowCircle(this, Target->GetActorLocation(), HurledRuinRadiusCm,
+																	  HurledRuinWindUpSeconds + HurledRuinFlightSeconds));
+		}
 		// THE STRIKE AT THE END OF THE WIND-UP, as Dread Cleave's: the clip starts late where it strikes early.
 		const bool bLash = Index == MindLashAbility;
 		if (World && (bLash ? MindLashDelaySeconds() : HurledRuinDelaySeconds()) > 0.0f)
@@ -1308,12 +1397,24 @@ void ACataclysmPsykerCharacter::BeginEnemyAbilityWindUp(int32 Index, AActor* Tar
 		return;
 	}
 	case MindRainAbility:
-		MarkTheRain(Target);
+		MarkTheRain(Target, World ? static_cast<float>(World->GetTimeSeconds()) : 0.0f);
 		PlayOneShot(MindRainAnimation.Get(), MindRainWindUpSeconds);
 		return;
 	case DiveAbility:
+	{
+		// THE LINE, FROM ITS FEET ALONG ITS FACING TO THE ROOM'S WALL: its brain has already turned it at its target.
+		FVector RoomCentre = FVector::ZeroVector;
+		float WallRadiusCm = 0.0f;
+		const bool bHasRoom = FindItsRoom(RoomCentre, WallRadiusCm);
+		DiveLaneEnd = DiveLaneEndFor(GetActorLocation(), GetActorForwardVector(), bHasRoom, RoomCentre, WallRadiusCm);
+		DiveLaneLengthCm = FVector::Dist2D(GetActorLocation(), DiveLaneEnd);
+		bDiveLaneDrawn = true;
+		const float FeetDown = GetCapsuleComponent() ? GetCapsuleComponent()->GetScaledCapsuleHalfHeight() : 0.0f;
+		AwaitTheStrike(Index, ACataclysmTelegraphMarker::ShowLine(this, GetActorLocation() - FVector(0.0f, 0.0f, FeetDown),
+																 DiveLaneEnd - FVector(0.0f, 0.0f, FeetDown), DiveHalfWidthCm,
+																 DiveWindUpSeconds));
 		// ITS LOWEST POINT IN THE MIDDLE OF THE DIVE: the clip waits, then plays at its authored speed.
-		if (World && DiveDelaySeconds() > 0.0f)
+		if (World && DiveDelaySecondsFor(DiveLaneLengthCm) > 0.0f)
 		{
 			PsykerWindUpBeganAtSeconds = static_cast<float>(World->GetTimeSeconds());
 			PsykerPendingClip = Index;
@@ -1321,6 +1422,7 @@ void ACataclysmPsykerCharacter::BeginEnemyAbilityWindUp(int32 Index, AActor* Tar
 		}
 		PlayOneShotAtRate(DiveAnimation.Get(), 1.0f);
 		return;
+	}
 	case PsychicCollapseAbility:
 	{
 		// THE RING AT ITS FEET, as large as the kills left it, for the whole wind-up.
@@ -1355,6 +1457,13 @@ void ACataclysmPsykerCharacter::UseEnemyAbility(int32 Index, AActor* /*Target*/,
 		return;
 	}
 
+	// ITS STRIKE CAME, so the markers it drew for it are let go: each goes at the end of its own time.
+	if (MarkersAwaitAbility == Index)
+	{
+		MarkersAwaitingTheStrike.Reset();
+		MarkersAwaitAbility = INDEX_NONE;
+	}
+
 	if (Index == MindLashAbility)
 	{
 		// THE CONE IT DREW: from its feet toward where the wind-up was aimed, its own forward when that is its feet.
@@ -1378,8 +1487,10 @@ void ACataclysmPsykerCharacter::UseEnemyAbility(int32 Index, AActor* /*Target*/,
 	{
 		// FLAT, WITH A SPEED AND NO FLIGHT TIME, as the Succubus's quick cast: the flight is what is stepped around,
 		// and anything solid on the way stops it.
+		// AT THE SPEED THAT LANDS IT AS ITS CIRCLE'S TIME RUNS OUT, wherever it was aimed.
 		LastRuinHurled = ACataclysmProjectile::Fire(
-			this, GetActorLocation(), AimedAt, HurledRuinRadiusCm, HurledRuinSpeedCmPerSecond, /*InPierce=*/0,
+			this, GetActorLocation(), AimedAt, HurledRuinRadiusCm,
+			HurledRuinSpeedFor(FVector::Dist(GetActorLocation(), AimedAt)), /*InPierce=*/0,
 			/*bInReturns=*/false, HurledRuinDamagePercent, UCataclysmSkillShapes::TagsFromCell(HurledRuinTags),
 			/*bInBurns=*/false, /*InBodyMesh=*/nullptr, /*InFlightSeconds=*/0.0f, /*InCritChancePercent=*/-1.0f,
 			/*InSkillHealthCostPercent=*/-1.0f, /*InFiringSkill=*/nullptr, /*bInQuickCast=*/true);
@@ -1401,7 +1512,8 @@ void ACataclysmPsykerCharacter::UseEnemyAbility(int32 Index, AActor* /*Target*/,
 
 	if (Index == MindRainAbility)
 	{
-		BurstTheRain();
+		// THE FIRST CIRCLE'S WARNING HAS RUN OUT: its course, stepped now; the rest come each frame from `Tick`.
+		StepTheRain(static_cast<float>(World->GetTimeSeconds()));
 		return;
 	}
 
@@ -1409,7 +1521,8 @@ void ACataclysmPsykerCharacter::UseEnemyAbility(int32 Index, AActor* /*Target*/,
 	{
 		// TO THE END OF THE LINE IT DREW, as the Warden's Stampede runs to the end of its lane, whether or not anything is
 		// still on it. It hovers at the far end ("then hovers at the far end"): the capsule ends there.
-		BeginCharge(AimedAt, DiveSpeedCmPerSecond, DiveHalfWidthCm, DiveDamagePercent);
+		BeginCharge(bDiveLaneDrawn ? DiveLaneEnd : AimedAt, DiveSpeedCmPerSecond, DiveHalfWidthCm, DiveDamagePercent);
+		bDiveLaneDrawn = false;
 		return;
 	}
 
@@ -1633,6 +1746,44 @@ void ACataclysmPsykerCharacter::ClearPressureRing()
 		Ring->Dismiss();
 	}
 	PressureRing.Reset();
+}
+
+void ACataclysmPsykerCharacter::AwaitTheStrike(int32 Ability, ACataclysmTelegraphMarker* Marker)
+{
+	if (MarkersAwaitAbility != Ability)
+	{
+		MarkersAwaitingTheStrike.Reset();
+		MarkersAwaitAbility = Ability;
+	}
+	if (Marker)
+	{
+		MarkersAwaitingTheStrike.Add(Marker);
+	}
+}
+
+void ACataclysmPsykerCharacter::DropAbandonedMarkers()
+{
+	if (MarkersAwaitAbility == INDEX_NONE)
+	{
+		return;
+	}
+	const ACataclysmEnemyController* Brain = Cast<ACataclysmEnemyController>(GetController());
+	if (Brain && Brain->WindingUpAbility == MarkersAwaitAbility && !UCataclysmSkillEffects::IsDead(this))
+	{
+		return;
+	}
+	// ABANDONED: its brain landed it (which lets these go first) or gave it up. A marker of an attack that never
+	// comes teaches the player to distrust markers.
+	for (const TWeakObjectPtr<ACataclysmTelegraphMarker>& Marker : MarkersAwaitingTheStrike)
+	{
+		if (Marker.IsValid())
+		{
+			Marker->Dismiss();
+		}
+	}
+	MarkersAwaitingTheStrike.Reset();
+	MarkersAwaitAbility = INDEX_NONE;
+	bDiveLaneDrawn = false;
 }
 
 void ACataclysmPsykerCharacter::HurledRuinStopped(ACataclysmProjectile* Block)

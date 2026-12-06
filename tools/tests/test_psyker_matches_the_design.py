@@ -145,7 +145,7 @@ def test_mind_lash_is_warned_for_what_the_rule_gives_at_its_reach():
 
 def test_hurled_ruin_bursts_as_wide_as_the_design_says():
     stated = figure(attack_row("Hurled Ruin"), r"bursts (\d+(?:\.\d+)?) m where it stops")
-    assert constant("HurledRuinRadiusCm") == stated * CM_PER_METRE
+    assert constant("HurledRuinRadiusCm") == pytest.approx(stated * CM_PER_METRE)
 
 
 def test_psychic_echo_reads_glows_and_burns_for_the_designed_times():
@@ -278,7 +278,7 @@ def test_its_health_stops_at_the_designed_floor_in_the_air():
 
 
 def test_dive_is_the_designed_line_and_wind_up():
-    """"The line marker, 8 m wide (radius 4 m; 4 m wide until 2026-12-05); 1.54 s by the rule; proposed 1.5 s"."""
+    """"The line marker, 9.6 m wide (radius 4.8 m; ...); proposed 1.5 s"."""
     row = attack_row("Dive")
     assert constant("DiveHalfWidthCm") == figure(row, r"\d+ m wide \(radius (\d+(?:\.\d+)?) m") * CM_PER_METRE
     assert constant("DiveHalfWidthCm") * 2 == figure(row, r"line marker, (\d+(?:\.\d+)?) m wide") * CM_PER_METRE
@@ -286,12 +286,33 @@ def test_dive_is_the_designed_line_and_wind_up():
 
 
 def test_mind_rain_is_the_designed_circles_and_wind_up():
-    """"Marks three circles of 2.5 m under the player's recent positions", "proposed 1.4 s"."""
+    """"Marks three circles of 4.4 m, one every 0.7 s, each where the player stands", "proposed 1.4 s"."""
     row = attack_row("Mind Rain")
     assert "three circles" in row, "the design no longer marks three circles"
     assert constant("MindRainCircleCount") == 3
-    assert constant("MindRainRadiusCm") == figure(row, r"circles of (\d+(?:\.\d+)?) m") * CM_PER_METRE
+    assert constant("MindRainRadiusCm") == pytest.approx(figure(row, r"circles of (\d+(?:\.\d+)?) m") * CM_PER_METRE)
     assert constant("MindRainWindUpSeconds") == figure(row, r"proposed (\d+(?:\.\d+)?) s")
+
+
+def test_the_areas_on_the_player_follow_the_walk_out_rule():
+    """"radius = 4 m/s x (warning - 0.3 s)", the proposal's section "The owner's third play, 2026-12-05".
+
+    Hurled Ruin's warning is its wind-up and its flight together, since its circle is drawn as the throw begins and
+    the block lands as it runs out; Dive's radius is half its line's width.
+    """
+    assert "radius = 4 m/s x (warning -\n0.3 s)" in read(PROPOSAL).replace("\r\n", "\n"), (
+        "the proposal no longer states the rule these three sizes follow")
+    speed_cm, reaction = 400.0, 0.3
+    hurled_warning = constant("HurledRuinWindUpSeconds") + constant("HurledRuinFlightSeconds")
+    assert figure(attack_row("Hurled Ruin"), r"and the flight, (\d+(?:\.\d+)?) s") == pytest.approx(hurled_warning)
+    for name, warning in [
+        ("HurledRuinRadiusCm", hurled_warning),
+        ("MindRainRadiusCm", constant("MindRainWindUpSeconds")),
+        ("DiveHalfWidthCm", constant("DiveWindUpSeconds")),
+    ]:
+        assert constant(name) == pytest.approx(speed_cm * (warning - reaction)), (
+            f"{name} is {constant(name)}, and the rule gives {speed_cm * (warning - reaction):.1f} for a "
+            f"warning of {warning} s")
 
 
 def test_the_fall_opens_the_designed_window():

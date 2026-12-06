@@ -339,8 +339,9 @@ bool FCataclysmPsykerHurledRuinIsAQuickCastThrownFlat::RunTest(const FString&)
 {
 	using namespace CataclysmPsykerTest;
 
-	// "No ground marker: the block is seen lifting, then in flight": a flat projectile with a speed, so what it meets
-	// on the way stops it, and never the arc of a lobbed one, which flies over walls.
+	// A flat projectile with a speed, so what it meets on the way stops it, and never the arc of a lobbed one, which
+	// flies over walls. Since 2026-12-05 its speed lands it 0.7 s after the throw wherever it is aimed, and the Psyker
+	// draws its burst's circle itself (`Cataclysm.Psyker.HurledRuinDrawsItsBurstWhereItsTargetStands`).
 	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
 	if (!World)
 	{
@@ -358,7 +359,7 @@ bool FCataclysmPsykerHurledRuinIsAQuickCastThrownFlat::RunTest(const FString&)
 
 	const FCataclysmEnemyAbility Ruin = Boss->EnemyAbilities()[Psyker_t::HurledRuinAbility];
 	TestEqual(TEXT("Hurled Ruin is its Hurled Ruin"), Ruin.Name, FName(TEXT("Hurled Ruin")));
-	TestTrue(TEXT("**it draws no ground marker**"), Ruin.bDrawsNoMarker);
+	TestTrue(TEXT("**its brain draws no marker: the Psyker draws the burst's circle itself**"), Ruin.bDrawsNoMarker);
 	TestFalse(TEXT("and does not arc onto its target"), Ruin.bArcsOntoItsTarget);
 	TestTrue(TEXT("it is never thrown at its own feet"),
 		Ruin.MinRangeCm > Psyker_t::HurledRuinRadiusCm + Psyker_t::PsykerCapsuleRadius);
@@ -369,10 +370,12 @@ bool FCataclysmPsykerHurledRuinIsAQuickCastThrownFlat::RunTest(const FString&)
 	{
 		return false;
 	}
-	TestEqual(TEXT("**flat, at its speed**"), Block->SpeedCmPerSecond, Psyker_t::HurledRuinSpeedCmPerSecond);
+	TestEqual(TEXT("**flat, at the speed that carries it there in its flight time**"), Block->SpeedCmPerSecond,
+		FVector::Dist(Boss->GetActorLocation(), FVector(1000.0f, 0.0f, 0.0f)) / Psyker_t::HurledRuinFlightSeconds,
+		0.01f);
 	TestEqual(TEXT("**with no flight time, so it is not lobbed**"), Block->FlightSeconds, 0.0f);
 	TestTrue(TEXT("as a quick cast, drawing no marker of its own"), Block->bQuickCast);
-	TestEqual(TEXT("bursting 3 m"), Block->RadiusCm, Psyker_t::HurledRuinRadiusCm);
+	TestEqual(TEXT("bursting 4.4 m"), Block->RadiusCm, Psyker_t::HurledRuinRadiusCm);
 	return true;
 }
 
@@ -514,7 +517,7 @@ bool FCataclysmPsykerItsStrikesLandAsItsWindUpsEnd::RunTest(const FString&)
 		Psyker_t::MindLashDelaySeconds() + Psyker_t::MindLashStrikeSeconds / Psyker_t::MindLashPlayRate(),
 		Psyker_t::MindLashWindUpSeconds, 0.0001f);
 	TestEqual(TEXT("Hurled Ruin plays at its authored speed"), Psyker_t::HurledRuinPlayRate(), 1.0f);
-	TestNearlyEqual(TEXT("**Hurled Ruin starts 0.328 s into its wind-up**"), Psyker_t::HurledRuinDelaySeconds(),
+	TestNearlyEqual(TEXT("**Hurled Ruin starts 0.028 s into its wind-up**"), Psyker_t::HurledRuinDelaySeconds(),
 		Psyker_t::HurledRuinWindUpSeconds - Psyker_t::HurledRuinStrikeSeconds, 0.0001f);
 
 	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
@@ -994,7 +997,9 @@ bool FCataclysmPsykerMindRain::RunTest(const FString&)
 {
 	using namespace CataclysmPsykerTest;
 
-	// "Marks three circles of 2.5 m under the player's recent positions; each bursts".
+	// "Marks three circles of 4.4 m, one every 0.7 s, each where the player stands as it is placed; each bursts". Until
+	// the owner's third fight (2026-12-05) its circles fell on the player's recent positions, which never struck a
+	// player who kept moving.
 	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
 	if (!World)
 	{
@@ -1012,38 +1017,51 @@ bool FCataclysmPsykerMindRain::RunTest(const FString&)
 	}
 	Boss->SetAttackDamage(100.0f);
 
-	// ITS TARGET WALKED ALONG +Y, ONE METRE EACH TENTH OF A SECOND, FOR THREE SECONDS.
-	Boss->RememberedPath.Reset();
-	Boss->RememberedPathTimes.Reset();
-	for (int32 Step = 0; Step <= 30; ++Step)
+	// ITS TARGET MOVES 15 M ALONG +Y BETWEEN PLACINGS. A bystander 2 m from the first circle's middle, and one between
+	// the first two circles and in neither. The rain is stepped at the times the test chooses: the world's clock reads
+	// the wind-up's start.
+	ACataclysmEnemyCharacter* Target = SpawnOn(World, ECataclysmTeam::Players, FVector(800.0f, 0.0f, 0.0f), 1000.0f);
+	ACataclysmEnemyCharacter* NearTheFirst =
+		SpawnOn(World, ECataclysmTeam::Players, FVector(800.0f, 200.0f, 0.0f), 1000.0f);
+	ACataclysmEnemyCharacter* Between = SpawnOn(World, ECataclysmTeam::Players, FVector(800.0f, 750.0f, 0.0f), 1000.0f);
+	if (!Target || !NearTheFirst || !Between)
 	{
-		Boss->RememberPathPoint(FVector(800.0f, 100.0f * Step, 0.0f), 10.0f + 0.1f * Step);
+		AddError(TEXT("could not spawn the three it could hit"));
+		return false;
 	}
-	const TArray<FVector> Centres = Boss->MindRainCentres(FVector::ZeroVector);
-	if (!TestEqual(TEXT("**three circles**"), Centres.Num(), Psyker_t::MindRainCircleCount))
+	const float Start = static_cast<float>(World->GetTimeSeconds());
+	Boss->BeginEnemyAbilityWindUp(Psyker_t::MindRainAbility, Target);
+	if (!TestEqual(TEXT("**its wind-up places one circle**"), Boss->MindRainCircles.Num(), 1))
 	{
 		return false;
 	}
-	TestEqual(TEXT("**the first where it stands now**"), Centres[0].Y, 3000.0, 1.0);
-	TestEqual(TEXT("**the second where it stood a second ago**"), Centres[1].Y, 2000.0, 1.0);
-	TestEqual(TEXT("**the third where it stood two seconds ago**"), Centres[2].Y, 1000.0, 1.0);
-	TestEqual(TEXT("remembering nothing, one circle where its target is"),
-		GetDefault<Psyker_t>()->MindRainCentres(FVector(5.0f, 6.0f, 0.0f)).Num(), 1);
+	TestEqual(TEXT("**where its target stands**"), Boss->MindRainCircles[0].Y, 0.0, 1.0);
 
-	// ONE IN THE MIDDLE CIRCLE, ONE BETWEEN TWO CIRCLES AND IN NEITHER.
-	ACataclysmEnemyCharacter* InACircle =
-		SpawnOn(World, ECataclysmTeam::Players, FVector(800.0f, 2000.0f, 0.0f), 1000.0f);
-	ACataclysmEnemyCharacter* Between = SpawnOn(World, ECataclysmTeam::Players, FVector(800.0f, 2500.0f, 0.0f), 1000.0f);
-	if (!InACircle || !Between)
+	Target->SetActorLocation(FVector(800.0f, 1500.0f, 0.0f));
+	Boss->StepTheRain(Start + Psyker_t::MindRainSpacingSeconds);
+	if (!TestEqual(TEXT("**0.7 s on, a second circle**"), Boss->MindRainCircles.Num(), 2))
 	{
-		AddError(TEXT("could not spawn the two it could hit"));
 		return false;
 	}
-	Boss->BeginEnemyAbilityWindUp(Psyker_t::MindRainAbility, InACircle);
-	TestEqual(TEXT("**its wind-up marks the three circles**"), Boss->MindRainCircles.Num(), 3);
-	Boss->UseEnemyAbility(Psyker_t::MindRainAbility, InACircle, InACircle->GetActorLocation());
-	TestTrue(TEXT("**the one in a circle is struck**"), HealthOf(InACircle) < 1000.0f);
-	TestEqual(TEXT("**the one between the circles is not**"), HealthOf(Between), 1000.0f);
+	TestEqual(TEXT("**where its target stands then**"), Boss->MindRainCircles[1].Y, 1500.0, 1.0);
+	TestEqual(TEXT("and nothing has burst yet"), HealthOf(NearTheFirst), 1000.0f);
+
+	Target->SetActorLocation(FVector(800.0f, 3000.0f, 0.0f));
+	Boss->StepTheRain(Start + Psyker_t::MindRainWindUpSeconds);
+	TestEqual(TEXT("**1.4 s on, the third is placed**"), Boss->MindRainCirclesPlaced, Psyker_t::MindRainCircleCount);
+	TestEqual(TEXT("**and the first has burst**"), Boss->MindRainCirclesBurst, 1);
+	TestTrue(TEXT("**the one in the first circle is struck**"), HealthOf(NearTheFirst) < 1000.0f);
+	TestEqual(TEXT("the target, 30 m on, is not yet"), HealthOf(Target), 1000.0f);
+
+	Boss->StepTheRain(Start + Psyker_t::MindRainSpacingSeconds + Psyker_t::MindRainWindUpSeconds);
+	TestEqual(TEXT("the second bursts where nobody stands now"), Boss->MindRainCirclesBurst, 2);
+	TestEqual(TEXT("so the target is still whole"), HealthOf(Target), 1000.0f);
+
+	Boss->StepTheRain(Start + 2.0f * Psyker_t::MindRainSpacingSeconds + Psyker_t::MindRainWindUpSeconds);
+	TestEqual(TEXT("**the third bursts**"), Boss->MindRainCirclesBurst, 3);
+	TestTrue(TEXT("**on the target, which stood where it was placed**"), HealthOf(Target) < 1000.0f);
+	TestEqual(TEXT("**the one between the first two circles was never struck**"), HealthOf(Between), 1000.0f);
+	TestEqual(TEXT("and no circle is left"), Boss->MindRainCircles.Num(), 0);
 	return true;
 }
 
