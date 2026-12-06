@@ -5,6 +5,7 @@
 #include "CoreMinimal.h"
 #include "GameFramework/Actor.h"
 #include "GameplayTagContainer.h"
+#include "AbilitySystem/CataclysmStruckOnce.h"
 #include "CataclysmProjectile.generated.h"
 
 class ACataclysmProjectile;
@@ -603,6 +604,23 @@ public:
 
 	/** The record `JoinsAUse` describes, or null for a projectile fired alone. */
 	TSharedPtr<TMap<TWeakObjectPtr<AActor>, int32>> LandedOnInItsUse;
+
+	/**
+	 * Whether this projectile may strike an enemy another projectile of its use landed on: its skill holds `can_shotgun`
+	 * (`UCataclysmSkillTemplate::CanShotgun`, the shotgun stat ruled 2026-12-05). `WasLandedOnByAnotherOfItsUse` then
+	 * answers false, so every projectile of the use strikes, stops at, glances from and blasts every enemy as a
+	 * projectile fired alone does. THE RECORD IS STILL KEPT, because it also says which landing is the use's first, the
+	 * one that pays mana on hit (#2722): a use that shotguns pays it once, as a use that does not.
+	 */
+	bool bShotguns = false;
+
+	/**
+	 * The record of whom the detonations along this projectile's use have struck (`FCataclysmStruckOnce`), shared by
+	 * every projectile of one fanned use or one throw, so an enemy caught in the blasts several of them set off is struck
+	 * by the first. `UCataclysmProjectileSkill::FinishOneShot` opens it around its detonation. Null for a projectile
+	 * fired alone, whose detonation is a group of its own, and for a skill that can shotgun.
+	 */
+	TSharedPtr<FCataclysmStruckOnce> DetonationsOfItsUse;
 
 	/**
 	 * Whether this projectile has paid its firing slot's mana on hit. Issue #2722: a ranged basic attack's shot pays

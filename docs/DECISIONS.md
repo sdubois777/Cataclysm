@@ -53,6 +53,154 @@ Unreal, new, not yet run: `Cataclysm.Psyker.InTheAirItBeginsADiveAtAPlayerTwenty
 
 ---
 
+## 2026-12-05 — What one use sends out at once strikes each enemy once, and three weight-1 enchantments let a skill's instances shotgun
+
+**Affects:** `game/Source/Cataclysm/AbilitySystem/CataclysmStruckOnce.h` (new: `FCataclysmStruckOnce`, the record of
+which enemies one group has struck), `CataclysmSkillTemplate.h` and `.cpp` (`CanShotgunStat`, `CanShotgun`,
+`NewGroupRecord`, `DetonationsStruck`, and `HitTargets` split into a filter and `HitEveryTarget`),
+`CataclysmSkillTemplates.h` and `.cpp` (the fanned use, the rack throw, the scatter, `FinishOneShot`, the movement
+skill's two ends, `CollapseBursts`, `EndTheRing` and `SetOffTheRing`), `CataclysmProjectile.h` and `.cpp`
+(`bShotguns`, `DetonationsOfItsUse`), `CataclysmMinion.h` and `.cpp` (`WentOffTogetherWith`, `ExplodeAsOneOf`,
+`ExplodeSetOffBy`), `CataclysmRemains.h` and `.cpp` (`Detonate` and `DetonateWhere`), `CataclysmSkillEffects.h` and
+`.cpp` (`ExplodeForOverkill`), `game/Source/Cataclysm/Character/CataclysmPlayerClassStats.cpp` (`can_shotgun` is a
+stat with no attribute), `docs/All_Things_Cataclysm.xlsx` (three benefits on the Enchantments sheet and three rows on the
+Enchantment Effects sheet, written by `tools/apply_shotgun_enchantments_2026_12_05.py`), the generated
+`game/Data/EnchantmentsPositive.csv` and `game/Data/EnchantmentEffects.csv` and their DataTables, `docs/README.md` (the
+two sheets' row counts), and the tests named under "What guards it".
+
+### The owner's words
+
+The owner, 2026-12-05, verbatim:
+
+> There's a word for that in the arpg community. It's called "shotgunning" and it's incredibly powerful and sought
+> after. I think we can default them to not shotgun, and then add some generic t1 enchantments that are things like,
+> "all of your projectile attacks can now shotgun"
+
+> Generally the idea is, anything that sends multiple projectiles/explosions/fissures/etc can only hit the same target
+> once. But that's boring and I think we should have the work around
+
+> Persistent effects like damaging ground don't use that rule. They damage things on their frequency for however long
+> something stands on them
+
+### What was decided
+
+Ruled by the coordinating session on 2026-12-05, under those words.
+
+**1. A group strikes each enemy once.** A group is the instances of one kind that one use makes at the same moment. An
+enemy is noted as struck only when a blow of the group landed on it, so an instance that dealt it nothing leaves it to
+the next. The groups newly limited by this change:
+
+| Group | Where it is made |
+|---|---|
+| The traps of Death by a Thousand Cuts' ring, set off together when the frenzy ends | `EndTheRing`, `SetOffTheRing` |
+| The minions and remains one landing detonates | `DetonateOwnMinionsWhere` |
+| The wisps of Grave Mouth's collapse | `CollapseBursts` |
+| The detonations along the projectiles of one fanned use, and of one throw | `FinishOneShot`, the scatter |
+| The two explosions of a movement skill's ends | `ExplodeAtBothEnds`, and the Swap and Blink arrivals |
+
+**The projectiles of one fanned use already struck each enemy once,** by the share record ruled on 2026-10-12
+(`ACataclysmProjectile::LandedOnInItsUse`). That rule is unchanged.
+
+**2. Instances that come one after another are not a group.** A rack's throws, a spin's swings, an aura's pulses, and
+the mines enemies set off during Death by a Thousand Cuts' frenzy are each unchanged. So the ring's limit applies only
+to its last set-off, when the frenzy ends and the traps go off together.
+
+**The movement skill's two explosions are one moment.** The ruling asked this to be checked: if the departure and the
+arrival were dealt at different moments, they would be sequential and not a group. They are dealt in one call, at
+arrival (`ExplodeAtBothEnds(Start, ArrivedAt)`, and once at the end of a walked charge), so the rule applies. An enemy
+in reach of both ends is struck by one explosion. Before this change it was struck by both, and the old comment there
+called that deliberate.
+
+**3. Persistent ground is not in this change.** Ground already damages on its own frequency for as long as something
+stands on it, which is the owner's third line. Overlapping ground from one use is unchanged.
+
+**4. The work-around is a flag, `can_shotgun`, asked with the skill's own tags wherever a group's record is made.** A
+skill holding it makes no record, and every instance strikes as it did before this change. A blow the flag allows deals
+full damage. There is no falloff.
+
+**One flag lifts every group that skill makes.** Marrow Lance, for example, carries both `Type.Projectile` and
+`Keyword.Summon`, so either row lifts both its fan's record and its detonations' record.
+
+**The mana a fanned use restores is unchanged.** A use that shotguns keeps its share record, which decides the one
+landing that pays the use's mana on hit ([#2722](https://github.com/sdubois777/Cataclysm/issues/2722)). The record is no longer used to stop a second projectile striking
+(`ACataclysmProjectile::bShotguns`).
+
+**5. Three enchantments carry the flag.** All three are generic, at weight 1, the rarest weight on the scale. Weight 1
+is the coordinating session's reading of the owner's "t1", with "sought after".
+
+| Id | Sentence | Tags the row reaches |
+|---|---|---|
+| SHOTGUN-PROJECTILE | "Your projectile skills can shotgun: everything one use sends out at once can strike the same enemy" | `Type.Projectile`: every projectile skill, attacks and spells alike |
+| SHOTGUN-TRAP | "Your trap skills can shotgun: everything one use sends out at once can strike the same enemy" | `Type.Trap` |
+| SHOTGUN-MINION | "Your skills that raise minions can shotgun: everything one use sends out or detonates at once can strike the same enemy" | `Keyword.Summon`, which every skill that detonates or bursts minions carries: Gravebell, Barrow Leap, Open Grave, Grave Return, Marrow Lance and Grave Mouth |
+
+Each is one `can_shotgun` row, flat, stating 1. **The wording is the writing session's judgement.** The flag lifts every
+group a skill makes, so a sentence naming only one kind of group would promise less than the row does.
+
+**Counts moved:**
+- The authored effect rows: from 733 over 592 enchantments to 736 over 595.
+- The README's Enchantments sheet: from 400 rows to 403.
+- The README's Enchantment Effects sheet: from 733 rows to 736.
+
+### The research, re-fetched on 2026-12-05
+
+Re-fetched the day it was recorded, from the pages themselves.
+
+| Source | What it shows |
+|---|---|
+| Path of Exile forum, a Grinding Gear Games staff post of 2012 (pathofexile.com/forum/view-thread/55294, staff filter) | "The inability to shogun applies to all projectiles created at the same time." Projectiles a fork creates count separately. |
+| poedb, Shrapnel Ballista | One attack's arrows can strike the same enemy, a property the skill states for itself; the stat block lists "projectiles can shotgun". |
+| poe2db, Fragmentation Rounds | The same stat, "projectiles can shotgun", stated on one skill. |
+| poe2db, Projectile | Skills state it one at a time; Freezing Shards states that its projectiles can strike the same enemy. |
+| poe2db, Merging | Fragments that strike one target at the same moment combine into one hit: a different answer to the same question, not built here. |
+| Torchlight Infinite (tlidb), Shotgun Effect | Every effect of one skill can strike the same enemy; each after the first deals less, 36% for most skills. |
+| Torchlight Infinite (tlidb), Split Shot | Its projectiles in general cannot strike the same enemy. |
+| poedb, Ground effect | Ground uses no once-per-target rule; of overlapping ground of one type, only the one dealing most damage a second deals damage. |
+
+**What the research settles:** the default (instances made together strike each enemy once) and that shotgunning is a
+property a skill or a modifier grants, not a rule every skill has. Path of Exile states it as a flag on a skill, which
+is the shape built here.
+
+**What it does not settle, and is this game's:** full damage on each allowed blow rather than Torchlight's falloff; the
+three tags the rows reach; weight 1; and whether overlapping ground from one use should be limited. Each is a ruling or
+a judgement as stated above.
+
+**Not used, because they could not be confirmed from the pages' own text:** Earthshatter, Ball Lightning and Molten
+Strike (poedb). The pages loaded, but the parts that would bear on this point were read only as a model's summary, not
+as the page's own words. A search of the Last Epoch forum for Giant Slayer returned an empty page.
+
+poedb, poe2db and tlidb are fan-run wikis, not the publishers' own pages.
+
+### What guards it
+
+**Run on 2026-12-06, every one passing; each was registered before it ran.** `Cataclysm.Shotgun.` performed 6 of 6.
+Three C++ guard proofs and one Python guard proof each failed exactly the tests registered for them and passed once
+restored: the record never refusing fails the ring, both ends, the detonation and Grave Mouth; `CanShotgun` never true
+fails those and the fan; a shotgunning projectile yielding to its use's record fails the fan; Gravebell without
+`Keyword.Summon` fails the workbook test below.
+
+- **Each newly limited group, with a control** (`Cataclysm.Shotgun.`):
+  - The ring: an enemy between two traps loses what a lone trap takes. With the trap row it loses twice that, and with
+    the projectile row once. Measured: 255.20, 510.41 and 255.20, the lone enemy 255.20 each time. **THE ROW IS WORN ON A
+    HELM**, the real enchantment through the game's own stat refresh: the frenzy's evasion line, added at the cast and
+    lifted at the end, rewrites the player's stat lines from worn gear (`RefreshWornStatLine`), and a line written by
+    hand was gone before the ring ended. It is the one shotgun test on that path.
+  - Both ends: an enemy within reach of both ends is struck once. With the flag it is struck twice, and with a flag
+    scoped to `Type.Projectile` once.
+  - Two minions detonated by one landing: an enemy in both blasts is struck once. With the minion row it is struck
+    twice, and with the projectile row once.
+  - Grave Mouth's collapse: an enemy in every wisp's burst is struck once. With the minion row it is struck once per
+    wisp, and with the projectile row once.
+- **The fan:** an enemy in reach of a fanned use's three projectiles is struck once. With the projectile row it is
+  struck three times, and the use still restores its mana once. A row on `Type.Trap` leaves it struck once.
+- **A returning projectile in a fan, without the flag,** still strikes an enemy going out and coming back.
+- **The workbook** (`tools/tests/test_apply_shotgun_enchantments.py`): the round trip; the refusal of a third value;
+  the three rows written out in full; the six detonating skills carry `Keyword.Summon`.
+- **The exemption** (`Cataclysm.StatExemption.EveryStatWithNoAttributeIsActuallyRead`, `ProbeCanShotgun`): a skill
+  can shotgun only with a row its tags meet, and then makes no record.
+
+---
+
 ## 2026-12-05 — The Psyker after the owner's win: no floor source is eaten or healed, the log says the player's shield and speed, three areas follow a walk-out rule, Psychic Nova strikes the room from its middle except behind walls and pillars, its flight stays low and inside the room, its largest blows strike three times as hard, each split body attacks on its own, and Psychic Collapse is a table by the bodies killed, escaped behind a pillar
 
 **Affects:** `game/Source/Cataclysm/Character/CataclysmEnemyModifiers.cpp` (Infernal Sacrifice and 1 On 1's eating, and the Field Medic's heal), `CataclysmHitLog.h` and `.cpp` (the hit line), `CataclysmPsykerCharacter.h` and `.cpp` (the fight-start line, the three areas, Psychic Nova and its cover, the jump, moved from `CataclysmPsykerBodyCharacter`, the flight's height and bounds, the damage figures, the bodies' first throws and Psychic Collapse), `CataclysmPsykerBodyCharacter.h` and `.cpp` (each body's Hurled Ruin timer, Psychic Bolt and attack interval), `game/Source/Cataclysm/AbilitySystem/CataclysmTelegraphMarker.h` and `.cpp` (`ShowReach`), `docs/Proposal_Psyker_Boss_Fight.md` (row 14 and "The owner's third play, 2026-12-05"), `docs/Cataclysm_GDD_v2.md` ("The Psyker, the Demonic Cataclysm's boss"), and `tools/tests/test_psyker_matches_the_design.py`.

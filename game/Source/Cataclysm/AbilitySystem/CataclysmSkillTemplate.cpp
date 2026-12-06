@@ -860,6 +860,25 @@ float UCataclysmSkillTemplate::SecondsUntilTheSwingConnects() const
 
 const TCHAR* UCataclysmSkillTemplate::BlowDelaySecondsStat = TEXT("blow_delay_seconds");
 
+const TCHAR* UCataclysmSkillTemplate::CanShotgunStat = TEXT("can_shotgun");
+
+bool UCataclysmSkillTemplate::CanShotgun() const
+{
+	// `GetCurrentActorInfo`, which does not ensure on a skill no character holds, as
+	// `UCataclysmProjectileSkill::BouncesWithRows` asks. A FLAG, ASKED WITH THE SKILL'S TAGS, so a row requiring
+	// `Type.Projectile` reaches every projectile skill, spell or not, and nothing else.
+	const FGameplayAbilityActorInfo* Info = GetCurrentActorInfo();
+	const UCataclysmAbilitySystemComponent* Mine = Info
+		? Cast<UCataclysmAbilitySystemComponent>(Info->AbilitySystemComponent.Get())
+		: nullptr;
+	return Mine && Mine->StatForSkill(FName(CanShotgunStat), SkillTags, 0.0f) > 0.0f;
+}
+
+TSharedPtr<FCataclysmStruckOnce> UCataclysmSkillTemplate::NewGroupRecord() const
+{
+	return CanShotgun() ? TSharedPtr<FCataclysmStruckOnce>() : MakeShared<FCataclysmStruckOnce>();
+}
+
 float UCataclysmSkillTemplate::SwingWaitWithDelay(float WindUpSeconds, float RowDelaySeconds)
 {
 	// ADDED, NOT IN PLACE OF. Ruled 2026-10-08: the delay lengthens the wind-up
@@ -2308,11 +2327,18 @@ bool UCataclysmSkillTemplate::DetonatesOwnMinions() const
 int32 UCataclysmSkillTemplate::DetonateOwnMinionsWhere(TFunctionRef<bool(const AActor&)> IsInside)
 {
 	AActor* Self = Avatar();
+
+	// ONE GROUP FOR EVERYTHING THIS LANDING DETONATES, its remains and its minions and Mass Grave's chain from them, so an
+	// enemy caught in several of their blasts is struck by the first (`FCataclysmStruckOnce`, the shotgun stat ruled
+	// 2026-12-05). A caller that has already opened a wider group (a movement skill's two ends, a fanned use's
+	// projectiles) keeps it. Put back as it was when this call ends, so no record outlives the group it was made for.
+	TGuardValue<TSharedPtr<FCataclysmStruckOnce>> OneGroup(
+		DetonationsStruck, DetonationsStruck.IsValid() ? DetonationsStruck : NewGroupRecord());
 	// AND THE CASTER'S OWN REMAINS INSIDE THE SAME AREA, BEFORE THE MINIONS' OWN RULE: Mantle of Bone, "Your weapon skills
 	// that land on remains detonate them". The Death finish's slice D (2026-11-26), approved by the coordinating session:
 	// every weapon skill's landing reaches this function, and the remains need no `Detonates=1`. AT THE TOP, before
 	// slice C's rule for the caster's minions (`DetonatesOwnMinions`, below), as slice C left room for.
-	UCataclysmRemains::DetonateWhere(Self, IsInside);
+	UCataclysmRemains::DetonateWhere(Self, IsInside, DetonationsStruck.Get());
 	if (!Self)
 	{
 		MinionsDetonated = 0;
@@ -3337,6 +3363,32 @@ FVector UCataclysmSkillTemplate::AimedPointWithin(float RangeCm) const
 
 float UCataclysmSkillTemplate::HitTargets(const TArray<AActor*>& Targets,
 										  float DamagePercent)
+{
+	// THE CAST OF A TRAP OF A RING SET OFF TOGETHER (`ACataclysmMinion::WentOffTogetherWith`, the shotgun stat ruled
+	// 2026-12-05): an enemy another trap of the ring struck is not struck by this one, and an enemy this one's blow lands
+	// on is noted for the traps after it. "LANDS" IS `BlowLandedOn`: the blow was sent and not evaded, which is a
+	// projectile's rule (`ACataclysmProjectile::JoinsAUse`). Every other use, and a ring whose skill can shotgun, hits
+	// every target as before.
+	const ACataclysmMinion* const CastingTrap = ACataclysmMinion::SkillTrapCasting(this);
+	FCataclysmStruckOnce* const Together = CastingTrap ? CastingTrap->WentOffTogetherWith.Get() : nullptr;
+	if (!Together)
+	{
+		return HitEveryTarget(Targets, DamagePercent);
+	}
+	TArray<AActor*> NotYetStruck = Targets;
+	NotYetStruck.RemoveAll([Together](const AActor* One) { return !FCataclysmStruckOnce::MayStrike(Together, One); });
+	const float Dealt = HitEveryTarget(NotYetStruck, DamagePercent);
+	for (const AActor* One : NotYetStruck)
+	{
+		if (BlowLandedOn(One))
+		{
+			FCataclysmStruckOnce::NoteStruck(Together, One);
+		}
+	}
+	return Dealt;
+}
+
+float UCataclysmSkillTemplate::HitEveryTarget(const TArray<AActor*>& Targets, float DamagePercent)
 {
 	AActor* Self = Avatar();
 	if (!Self || Targets.IsEmpty())

@@ -205,7 +205,7 @@ def _code(body: str) -> str:
 def test_every_weapon_skills_landing_detonates_remains_before_the_minions_rule():
     body = _code(_function_body(SOURCE / "AbilitySystem" / "CataclysmSkillTemplate.cpp",
                                 "int32 UCataclysmSkillTemplate::DetonateOwnMinionsWhere("))
-    assert "UCataclysmRemains::DetonateWhere(Self, IsInside);" in body
+    assert "UCataclysmRemains::DetonateWhere(Self, IsInside, DetonationsStruck.Get());" in body
     # SLICE C'S RULE FOR THE MINIONS IS `DetonatesOwnMinions()`, the row's key or Lit Fuse; it asked
     # `Params.bDetonates` itself before the bundle (2026-11-26) joined the two slices.
     assert body.index("UCataclysmRemains::DetonateWhere") < body.index("DetonatesOwnMinions()")

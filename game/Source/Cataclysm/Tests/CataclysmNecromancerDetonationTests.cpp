@@ -1172,4 +1172,105 @@ bool FCataclysmNecromancerDetonationRowsTest::RunTest(const FString&)
 	return true;
 }
 
+// ==========================================================================
+// The shotgun stat
+// ==========================================================================
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmShotgunDetonationTest,
+	"Cataclysm.Shotgun.TwoMinionsOneLandingDetonatesStrikeAnEnemyInBothBlastsOnceUnlessTheSkillCanShotgun",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * THE SHOTGUN STAT, ruled 2026-12-05: the minions one landing detonates are one group, so an enemy in reach of two of
+ * their blasts is struck by one (`UCataclysmSkillTemplate::DetonationsStruck`). A skill holding `can_shotgun` strikes
+ * it with each.
+ *
+ * A REAL SWING STATING `Detonates=1`, Gravebell's tags (`Keyword.Summon` among them), facing +X: 4 m, 90 degrees. Two
+ * Imps of the caster's, at (2 m, 1 m) and (2 m, -1 m), inside the swing, each with a 3 m blast. BOTH stands at
+ * (4.5 m, 0): 2.69 m from each Imp, so inside both blasts (a fighter's body is 34 cm), and 4.5 m from the caster,
+ * outside the swing. THE TWIN, 40 m aside, takes one blast's figure as the skill's area hit at 200% of the weapon.
+ * Three scenes: no row; a `can_shotgun` row requiring `Keyword.Summon` (the minion row); one requiring
+ * `Type.Projectile` (the projectile row, which the swing does not carry).
+ */
+bool FCataclysmShotgunDetonationTest::RunTest(const FString&)
+{
+	using namespace CataclysmNecromancerDetonationTest;
+
+	UWorld* World = MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("set-up: a world"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+
+	FDetonationPlayersSide Side(World, FVector(0.0f, -500.0f * Metre, 0.0f));
+	TArray<ACataclysmMinion*> Made;
+	ON_SCOPE_EXIT { Clear(Made); };
+
+	struct FShotgunDetonationScene
+	{
+		bool bSetUp = false;
+		int32 Detonated = 0;
+		float BothLost = -1.0f;
+		float TwinLost = -1.0f;
+	};
+	const auto Detonate = [&](const TCHAR* ShotgunTags, float AcrossMetres) -> FShotgunDetonationScene
+	{
+		FShotgunDetonationScene Out;
+		const float Y = AcrossMetres * Metre;
+		FDetonationFighter Caster(World, FVector(0.0f, Y, 0.0f));
+		SideWithThePlayers(Caster, Side);
+		if (ShotgunTags)
+		{
+			FCataclysmStatModifier Shotgun = Flat(1.0f);
+			Shotgun.RequiredTags = UCataclysmSkillShapes::TagsFromCell(ShotgunTags);
+			Caster.Lines({{UCataclysmSkillTemplate::CanShotgunStat, Shotgun}});
+		}
+		ACataclysmMinion* Left = ImpOf(Caster.Actor, FVector(2.0f * Metre, Y + 1.0f * Metre, 0.0f));
+		ACataclysmMinion* Right = ImpOf(Caster.Actor, FVector(2.0f * Metre, Y - 1.0f * Metre, 0.0f));
+		Made.Add(Left);
+		Made.Add(Right);
+		FDetonationFighter Both(World, FVector(4.5f * Metre, Y, 0.0f));
+		FDetonationFighter Twin(World, FVector(0.0f, Y + 40.0f * Metre, 0.0f));
+		UCataclysmStrikeSkill* Strike = Grant<UCataclysmStrikeSkill>(
+			Caster, ECataclysmAbilitySlot::Heavy, TEXT("Radius=4; Angle=90; Detonates=1"), TEXT("A detonating swing"));
+		if (!Left || !Right || !Strike)
+		{
+			return Out;
+		}
+		Strike->SkillTags = UCataclysmSkillShapes::TagsFromCell(
+			TEXT("Item.Weapon.Greatsword, Element.Death, Type.Strike, Type.Melee, Type.AOE.PointBlank, Keyword.Summon, "
+				 "Slot.Heavy"));
+		Out.bSetUp = true;
+		const float TwinBefore = Twin.Health();
+		TwinStruck(Caster, Twin, Strike, ACataclysmMinion::DetonatedPercentOfWeaponDamage);
+		Out.TwinLost = TwinBefore - Twin.Health();
+		const float BothBefore = Both.Health();
+		Strike->SwingOnce();
+		Out.Detonated = Strike->MinionsDetonated;
+		Out.BothLost = BothBefore - Both.Health();
+		return Out;
+	};
+
+	const FShotgunDetonationScene Plain = Detonate(nullptr, 0.0f);
+	const FShotgunDetonationScene Minions = Detonate(TEXT("Keyword.Summon"), 100.0f);
+	const FShotgunDetonationScene Projectiles = Detonate(TEXT("Type.Projectile"), 200.0f);
+	if (!TestTrue(TEXT("set-up: each scene"), Plain.bSetUp && Minions.bSetUp && Projectiles.bSetUp)
+		|| !TestTrue(TEXT("set-up: the twin was struck"), Plain.TwinLost > 0.0f))
+	{
+		return false;
+	}
+	AddInfo(FString::Printf(TEXT("one blast %.2f; the enemy in both lost %.2f, %.2f and %.2f"), Plain.TwinLost,
+							Plain.BothLost, Minions.BothLost, Projectiles.BothLost));
+	TestEqual(TEXT("control: the swing detonated both Imps, with no row"), Plain.Detonated, 2);
+	TestEqual(TEXT("control: and with the minion row"), Minions.Detonated, 2);
+	TestEqual(TEXT("with no row, the enemy in both blasts is struck by one"), Plain.BothLost, Plain.TwinLost,
+			  Plain.TwinLost * 0.01f);
+	TestEqual(TEXT("with the minion row, it is struck by both"), Minions.BothLost, Minions.TwinLost * 2.0f,
+			  Minions.TwinLost * 0.02f);
+	TestEqual(TEXT("with only the projectile row, which the swing's tags do not meet, it is struck by one"),
+			  Projectiles.BothLost, Projectiles.TwinLost, Projectiles.TwinLost * 0.01f);
+	return true;
+}
+
 #endif // WITH_AUTOMATION_TESTS

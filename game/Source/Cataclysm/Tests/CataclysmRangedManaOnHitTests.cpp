@@ -15,6 +15,7 @@
 #include "AbilitySystem/CataclysmVitalAttributeSet.h"
 #include "Components/SphereComponent.h"
 #include "Engine/World.h"
+#include "HAL/IConsoleManager.h"
 #include "Misc/ScopeExit.h"
 #include "Templates/UniquePtr.h"
 #include "Tests/CataclysmTestWorld.h"
@@ -376,6 +377,191 @@ CATACLYSM_RANGED_MANA_TEST(FCataclysmRangedManaThreeProjectilesTest,
 		return false;
 	}
 	TestEqual(TEXT("three projectiles of one use restore the 6 once"), Caster.Mana(), ManaOnHitAtLevel100, 0.05f);
+	return true;
+}
+
+/**
+ * THE SHOTGUN STAT ON A FANNED USE. The owner, 2026-12-05: "Generally the idea is, anything that sends multiple
+ * projectiles/explosions/fissures/etc can only hit the same target once. But that's boring and I think we should have
+ * the work around". The projectiles of one fanned use already strike each enemy once, by the share record of
+ * 2026-10-12 (`ACataclysmProjectile::LandedOnInItsUse`); the flag `can_shotgun`, asked with the skill's tags, makes them
+ * strike as though each were fired alone (`ACataclysmProjectile::bShotguns`), and keeps the record for which landing pays
+ * the use's mana.
+ *
+ * EACH SCENE IS ITS OWN WORLD: a caster firing the Wand's shot at one enemy, the crit roll pinned so every landing deals
+ * the same. A row of the caster's adds two projectiles to a use, ten degrees apart; a second row, when a scene names
+ * tags, carries the flag scoped to them.
+ */
+namespace CataclysmShotgunFanTest
+{
+	using namespace CataclysmRangedManaTest;
+
+	/** The roll pinned above every chance, so no landing is critical. The shape of the war tests' own, renamed for a
+	 * unity build. */
+	struct FShotgunFanNeverCritical
+	{
+		FShotgunFanNeverCritical()
+		{
+			Variable = IConsoleManager::Get().FindConsoleVariable(TEXT("Cataclysm.CritRoll"));
+			if (Variable)
+			{
+				Variable->Set(100.0f, ECVF_SetByConsole);
+			}
+		}
+		~FShotgunFanNeverCritical()
+		{
+			if (Variable)
+			{
+				Variable->Set(-1.0f, ECVF_SetByConsole);
+			}
+		}
+		IConsoleVariable* Variable = nullptr;
+	};
+
+	/** What one use did to its one enemy. */
+	struct FFanOutcome
+	{
+		bool bSetUp = false;
+		int32 Fired = 0;
+		float Lost = -1.0f;
+		float Mana = -1.0f;
+	};
+
+	/**
+	 * One use of a shot written `ParamText`, with `AddedProjectiles` on `projectile_count` and, when `ShotgunTags` is not
+	 * null, the flag scoped to those tags, at one enemy standing at `EnemyAt`.
+	 */
+	FFanOutcome FireAtOne(FAutomationTestBase& Test, int32 AddedProjectiles, const TCHAR* ShotgunTags,
+						  const TCHAR* ParamText, const FVector& EnemyAt)
+	{
+		FFanOutcome Outcome;
+		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+		if (!Test.TestNotNull(TEXT("set-up: a world"), World))
+		{
+			return Outcome;
+		}
+		ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+		const FShotgunFanNeverCritical Pinned;
+
+		FRangedManaFighter Caster(World, FVector::ZeroVector);
+		FRangedManaFighter Enemy(World, EnemyAt);
+		TMap<FName, FCataclysmStatInputs> Inputs;
+		if (AddedProjectiles > 0)
+		{
+			FCataclysmStatModifier Row;
+			Row.Bucket = ECataclysmStatBucket::Flat;
+			Row.Source = ECataclysmModifierSource::Enchantment;
+			Row.Value = static_cast<float>(AddedProjectiles);
+			Row.RequiredTags = UCataclysmSkillShapes::TagsFromCell(TEXT("Type.Projectile"));
+			FCataclysmStatInputs& Line = Inputs.FindOrAdd(FName(UCataclysmProjectileSkill::ProjectileCountStat));
+			Line.Base = 0.0f;
+			Line.Modifiers = {Row};
+		}
+		if (ShotgunTags)
+		{
+			FCataclysmStatModifier Row;
+			Row.Bucket = ECataclysmStatBucket::Flat;
+			Row.Source = ECataclysmModifierSource::Enchantment;
+			Row.Value = 1.0f;
+			Row.RequiredTags = UCataclysmSkillShapes::TagsFromCell(ShotgunTags);
+			FCataclysmStatInputs& Line = Inputs.FindOrAdd(FName(UCataclysmSkillTemplate::CanShotgunStat));
+			Line.Base = 0.0f;
+			Line.Modifiers = {Row};
+		}
+		Caster.AbilitySystem->SetStatInputs(MoveTemp(Inputs));
+
+		UCataclysmProjectileSkill* Shot = GrantShot(Caster, ECataclysmAbilitySlot::BasicAttack, ParamText);
+		const float Before = Enemy.Health();
+		if (!Test.TestNotNull(TEXT("set-up: the shot"), Shot)
+			|| !Test.TestTrue(TEXT("set-up: it is used"), UseShot(Caster, Shot)))
+		{
+			return Outcome;
+		}
+		Outcome.Fired = Shot->FiredThisUse.Num();
+		FlyEveryShot(Shot);
+		Outcome.Lost = Before - Enemy.Health();
+		Outcome.Mana = Caster.Mana();
+		Outcome.bSetUp = true;
+		return Outcome;
+	}
+}
+
+/**
+ * A FANNED USE'S THREE PROJECTILES STRIKE AN ENEMY IN REACH OF ALL THREE ONCE, UNLESS ITS PROJECTILES CAN SHOTGUN. The
+ * enemy stands a metre and a half out on the middle line, where the outer lines pass 26 cm from it, inside the Wand's
+ * 60 cm and the enemy's 34 cm: every projectile of the use reaches it.
+ *
+ * - ONE PROJECTILE, the measure: what one landing takes.
+ * - THREE, NO FLAG: one landing's worth, as before this change.
+ * - THREE, THE FLAG ON `Type.Projectile`, the row the coordinating session ruled: three landings' worth, and the caster
+ *   holds the 6 once, because the first landing of the use still pays and no other.
+ * - THREE, THE FLAG ON `Type.Trap`, a row whose tags the shot does not carry: one landing's worth.
+ */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmShotgunFanTest,
+	"Cataclysm.Shotgun.AFannedUsesProjectilesStrikeAnEnemyInReachOfAllOfThemOnceUnlessTheyCanShotgun",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmShotgunFanTest::RunTest(const FString& Parameters)
+{
+	using namespace CataclysmShotgunFanTest;
+	const FVector Close(1.5f * M, 0.0f, 0.0f);
+
+	const FFanOutcome One = FireAtOne(*this, 0, nullptr, WandShot, Close);
+	const FFanOutcome Fan = FireAtOne(*this, 2, nullptr, WandShot, Close);
+	const FFanOutcome Shotgun = FireAtOne(*this, 2, TEXT("Type.Projectile"), WandShot, Close);
+	const FFanOutcome TrapsOnly = FireAtOne(*this, 2, TEXT("Type.Trap"), WandShot, Close);
+	if (!One.bSetUp || !Fan.bSetUp || !Shotgun.bSetUp || !TrapsOnly.bSetUp)
+	{
+		return false;
+	}
+	AddInfo(FString::Printf(TEXT("SHOTGUN FAN: one %.2f; fan %.2f; shotgun %.2f (%.2f mana); traps-only %.2f"),
+							One.Lost, Fan.Lost, Shotgun.Lost, Shotgun.Mana, TrapsOnly.Lost));
+	if (!TestEqual(TEXT("set-up: a use with no row fires one projectile"), One.Fired, 1)
+		|| !TestEqual(TEXT("set-up: each fanned use fires three"), Fan.Fired + Shotgun.Fired + TrapsOnly.Fired, 9)
+		|| !TestTrue(TEXT("set-up: one projectile lands"), One.Lost > 0.0f))
+	{
+		return false;
+	}
+	TestEqual(TEXT("three projectiles of one use with no flag strike the enemy once"), Fan.Lost, One.Lost, 0.05f);
+	TestEqual(TEXT("with the projectile row, each of the three strikes it"), Shotgun.Lost, 3.0f * One.Lost, 0.05f);
+	TestEqual(TEXT("and the use restores its mana once"), Shotgun.Mana, ManaOnHitAtLevel100, 0.05f);
+	TestEqual(TEXT("a row on the trap tag does not reach the shot: once"), TrapsOnly.Lost, One.Lost, 0.05f);
+	return true;
+}
+
+/**
+ * A FANNED RETURNING PROJECTILE STILL STRIKES AN ENEMY GOING OUT AND COMING BACK, WITHOUT THE FLAG. A projectile's own
+ * return is not another instance of its use: Emberhurl "hits once going out and once returning to your hand"
+ * (`Cataclysm.Skills.AReturningProjectileComesBackAndHitsAgain`, fired alone). Here it is fired as one of three, a
+ * 20 cm shot, at an enemy six metres out on the middle line, where the outer lines pass a metre wide of it: only the
+ * middle projectile reaches it, and takes two landings' worth from it, measured against the same shot fired alone
+ * without returning.
+ */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmShotgunFanReturnsTest,
+	"Cataclysm.Shotgun.AFannedReturningProjectileStillStrikesAnEnemyGoingOutAndComingBack",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmShotgunFanReturnsTest::RunTest(const FString& Parameters)
+{
+	using namespace CataclysmShotgunFanTest;
+	const FVector Far(6.0f * M, 0.0f, 0.0f);
+
+	const FFanOutcome OneWay = FireAtOne(*this, 0, nullptr, TEXT("Range=8.4; Radius=0.2; Pierce=99; Speed=2600"), Far);
+	const FFanOutcome Returning =
+		FireAtOne(*this, 2, nullptr, TEXT("Range=8.4; Radius=0.2; Pierce=99; Returns=1; Speed=2600"), Far);
+	if (!OneWay.bSetUp || !Returning.bSetUp)
+	{
+		return false;
+	}
+	AddInfo(FString::Printf(TEXT("SHOTGUN FAN RETURNS: one way %.2f; fanned and returning %.2f"), OneWay.Lost,
+							Returning.Lost));
+	if (!TestEqual(TEXT("set-up: the returning use fires three"), Returning.Fired, 3)
+		|| !TestTrue(TEXT("set-up: one projectile lands"), OneWay.Lost > 0.0f))
+	{
+		return false;
+	}
+	TestEqual(TEXT("the middle projectile strikes the enemy going out and coming back"), Returning.Lost,
+			  2.0f * OneWay.Lost, 0.05f);
 	return true;
 }
 

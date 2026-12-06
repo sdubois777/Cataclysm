@@ -225,9 +225,14 @@ public:
 	 * every weapon skill's landing reaches, before its own `Detonates=1` rule. GATHERED FIRST AND DETONATED AFTER, as the
 	 * minions are.
 	 *
+	 * ONE GROUP WITH THE LANDING'S MINIONS: `OncePerTarget` is the landing's record
+	 * (`UCataclysmSkillTemplate::DetonationsStruck`), so an enemy in several blasts of one landing is struck by the
+	 * first. Null for a skill that can shotgun.
+	 *
 	 * @return how many were detonated
 	 */
-	static int32 DetonateWhere(AActor* Caster, TFunctionRef<bool(const AActor&)> IsInside);
+	static int32 DetonateWhere(AActor* Caster, TFunctionRef<bool(const AActor&)> IsInside,
+							   struct FCataclysmStruckOnce* OncePerTarget = nullptr);
 
 	/**
 	 * Detonate one remains of `Caster`'s: `DetonationPercentStat` of the creature's maximum health, increased by
@@ -238,9 +243,13 @@ public:
 	 * Nothing for remains that are not the caster's. AT NOUGHT PER CENT (Mantle of Bone's first point) IT IS STILL
 	 * DETONATED AND CONSUMED, and strikes nobody.
 	 *
+	 * NOT AN ENEMY THE GROUP ALREADY STRUCK, when `OncePerTarget` is given: `DetonateWhere`'s record. Such an enemy is
+	 * neither struck nor told `remains_detonation_hit`, nor passed an ailment. Null strikes every enemy in reach.
+	 *
 	 * @return how many enemies a blow was sent at
 	 */
-	static int32 Detonate(AActor* Caster, ACataclysmRemainsMarker* Remains);
+	static int32 Detonate(AActor* Caster, ACataclysmRemainsMarker* Remains,
+						  struct FCataclysmStruckOnce* OncePerTarget = nullptr);
 
 	/** What a detonation of `Remains` by `Caster` deals each enemy, before the enemy's defences. */
 	static float DetonationDamage(const AActor* Caster, const ACataclysmRemainsMarker* Remains);

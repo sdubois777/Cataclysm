@@ -10070,6 +10070,61 @@ namespace CataclysmStatExemptionTest
 		System->SetStatInputs(MoveTemp(Inputs));
 	}
 
+	/**
+	 * `can_shotgun`, asked by `UCataclysmSkillTemplate::CanShotgun` with the skill's own tags, wherever a group's record
+	 * is made (`NewGroupRecord`). The shotgun stat, ruled 2026-12-05. Two fighters, each with the same swing; one holds
+	 * the flag scoped to `Type.Trap`, as the trap row grants it. Its swing tagged `Type.Trap` can shotgun and makes no
+	 * record; the same swing re-tagged `Type.Melee` cannot, so the answer really follows the skill's tags.
+	 */
+	void ProbeCanShotgun(FAutomationTestBase& Test)
+	{
+		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+		if (!Test.TestNotNull(TEXT("a world"), World))
+		{
+			return;
+		}
+		ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+
+		FScopedFighter Plain(World, /*AttackDamage=*/0.0f);
+		FScopedFighter Flagged(World, /*AttackDamage=*/0.0f);
+		GrantFlatRequiring(Flagged.Actor, UCataclysmSkillTemplate::CanShotgunStat, 1.0f, TEXT("Type.Trap"));
+
+		const auto TrapSwing = [&Test](FScopedFighter& Who) -> UCataclysmStrikeSkill*
+		{
+			const FGameplayAbilitySpecHandle Handle = Who.AbilitySystem->GiveAbilityInSlot(
+				UCataclysmStrikeSkill::StaticClass(), ECataclysmAbilitySlot::Heavy,
+				/*Level=*/1, Who.Actor);
+			FGameplayAbilitySpec* Spec = Who.AbilitySystem->FindAbilitySpecFromHandle(Handle);
+			UCataclysmStrikeSkill* Skill =
+				Spec ? Cast<UCataclysmStrikeSkill>(Spec->GetPrimaryInstance()) : nullptr;
+			if (Skill)
+			{
+				Skill->Params = UCataclysmSkillShapes::ParseParams(TEXT("Radius=3; Angle=360"));
+				Skill->SkillTags = UCataclysmSkillShapes::TagsFromCell(TEXT("Type.Trap"));
+			}
+			Test.TestNotNull(TEXT("set-up: a swing is granted"), Skill);
+			return Skill;
+		};
+		const UCataclysmStrikeSkill* PlainSwing = TrapSwing(Plain);
+		UCataclysmStrikeSkill* FlaggedSwing = TrapSwing(Flagged);
+		if (!PlainSwing || !FlaggedSwing)
+		{
+			return;
+		}
+
+		Test.TestFalse(TEXT("a trap skill without can_shotgun cannot shotgun"), PlainSwing->CanShotgun());
+		Test.TestTrue(TEXT("and its groups are limited: it makes a record"), PlainSwing->NewGroupRecord().IsValid());
+		Test.TestTrue(TEXT("a trap skill holding can_shotgun for Type.Trap can shotgun, so CanShotgun really reads "
+						   "can_shotgun"),
+					  FlaggedSwing->CanShotgun());
+		Test.TestFalse(TEXT("and it makes no record, so nothing limits its groups"),
+					   FlaggedSwing->NewGroupRecord().IsValid());
+
+		FlaggedSwing->SkillTags = UCataclysmSkillShapes::TagsFromCell(TEXT("Type.Melee"));
+		Test.TestFalse(TEXT("the same skill tagged Type.Melee cannot, so the flag is asked with the skill's own tags"),
+					   FlaggedSwing->CanShotgun());
+	}
+
 	/** What one blow took from a defender's energy shield and from its health. */
 	struct FShieldAndHealthLost
 	{
@@ -17294,6 +17349,8 @@ namespace CataclysmStatExemptionTest
 			{TEXT("fervour_kill_decay_per_second"), &ProbeConditionedFervourKillDecayPerSecond},
 			{TEXT("fervour_kill_decay_grace_seconds"), &ProbeConditionedFervourKillDecayGraceSeconds},
 			{TEXT("melee_arc_full_circle"), &ProbeMeleeArcFullCircle},
+			// THE SHOTGUN STAT (ruled 2026-12-05): a flag asked with the skill's tags where a group's record is made.
+			{TEXT("can_shotgun"), &ProbeCanShotgun},
 			{TEXT("potion_kill_charges_less_percent"), &ProbePotionKillChargesLess},
 			{TEXT("potion_heal_less_percent_per_drink"), &ProbePotionHealLessPerDrink},
 			{TEXT("minion_held_longest_becomes_your_equal"), &ProbeSecondSelf},
@@ -20367,6 +20424,73 @@ bool FCataclysmEndExplosionsRowTest::RunTest(const FString&)
 	TestEqual(TEXT("the enemy 5 m from both loses nothing"), Exploding.Lost[2], 0.0f, 0.001f);
 	TestEqual(TEXT("the enemy the leap struck loses that hit and a tenth of it"),
 			  Exploding.Lost[3], TheSkillsHit * 1.1f, 0.01f);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmShotgunBothEndsTest,
+	"Cataclysm.Shotgun.AnEnemyWithinReachOfBothEndsIsStruckByOneExplosionUnlessTheSkillCanShotgun",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * THE SHOTGUN STAT, ruled 2026-12-05: a movement skill's two end explosions go off at the same moment, once it has
+ * arrived, so they are one group and strike an enemy within reach of both once. Until that ruling such an enemy was
+ * struck by each, deliberately. A skill holding `can_shotgun` strikes it with both.
+ *
+ * A LEAP OF 4 M WHOSE OWN BLOW REACHES 2 M AROUND WHERE IT LANDS, at (4 m, 0). Two enemies (a swinger's body is 34 cm,
+ * so an explosion of 3 m reaches a centre within 3.34 m):
+ *   0  at (2 m, 2.2 m): 2.97 m from each end, inside both explosions; 2.97 m from where it lands, outside its own blow
+ *   1  at (4 m, -2 m):  THE CONTROL ENEMY, 2 m from where it lands and 4.47 m from where it began: the leap's own blow
+ *                       and the end explosion, the same in every run
+ * Four runs: no row; the explosions' row alone; that and a `can_shotgun` worn on every skill; that and one requiring
+ * `Type.Projectile`, which a movement skill does not carry.
+ */
+bool FCataclysmShotgunBothEndsTest::RunTest(const FString&)
+{
+	using namespace CataclysmStatExemptionTest;
+	const TArray<FVector> Two = {FVector(200.0f, 220.0f, 0.0f), FVector(400.0f, -200.0f, 0.0f)};
+	const TCHAR* Leap = TEXT("Mode=Leap; Range=4; Radius=2");
+	const FMovementRiderRun Plain = UseAMovementSkillAmong(Leap, MovementRiderTags,
+		[](TMap<FName, FCataclysmStatInputs>&) {}, Two);
+	const FMovementRiderRun Once = UseAMovementSkillAmong(Leap, MovementRiderTags,
+		[](TMap<FName, FCataclysmStatInputs>& Inputs)
+		{
+			CarryFlat(Inputs, UCataclysmMovementSkill::ExplodesAtBothEndsStat, 1.0f);
+		}, Two);
+	const FMovementRiderRun Shotgun = UseAMovementSkillAmong(Leap, MovementRiderTags,
+		[](TMap<FName, FCataclysmStatInputs>& Inputs)
+		{
+			CarryFlat(Inputs, UCataclysmMovementSkill::ExplodesAtBothEndsStat, 1.0f);
+			CarryFlat(Inputs, UCataclysmSkillTemplate::CanShotgunStat, 1.0f);
+		}, Two);
+	const FMovementRiderRun ProjectilesOnly = UseAMovementSkillAmong(Leap, MovementRiderTags,
+		[](TMap<FName, FCataclysmStatInputs>& Inputs)
+		{
+			CarryFlat(Inputs, UCataclysmMovementSkill::ExplodesAtBothEndsStat, 1.0f);
+			FCataclysmStatModifier Row;
+			Row.Bucket = ECataclysmStatBucket::Flat;
+			Row.Source = ECataclysmModifierSource::Enchantment;
+			Row.Value = 1.0f;
+			Row.RequiredTags = UCataclysmSkillShapes::TagsFromCell(TEXT("Type.Projectile"));
+			Inputs.FindOrAdd(FName(UCataclysmSkillTemplate::CanShotgunStat)).Modifiers.Add(Row);
+		}, Two);
+	if (!TestTrue(TEXT("set-up: every user leapt"), Plain.bUsed && Once.bUsed && Shotgun.bUsed && ProjectilesOnly.bUsed)
+		|| !TestTrue(TEXT("set-up: the plain leap's own blow hurt the control enemy"), Plain.Lost[1] > 10.0f))
+	{
+		return false;
+	}
+	const float TheSkillsHit = Plain.Lost[1];
+	const float OneExplosion = TheSkillsHit / 10.0f;
+	AddInfo(FString::Printf(TEXT("the skill's hit %.2f; the enemy in reach of both ends lost %.2f, %.2f and %.2f"),
+							TheSkillsHit, Once.Lost[0], Shotgun.Lost[0], ProjectilesOnly.Lost[0]));
+
+	TestEqual(TEXT("control: with no row the enemy between the ends loses nothing"), Plain.Lost[0], 0.0f, 0.001f);
+	TestEqual(TEXT("control: the control enemy takes the hit and one explosion, with the row"), Once.Lost[1],
+			  TheSkillsHit + OneExplosion, 0.01f);
+	TestEqual(TEXT("control: and the same with the shotgun row"), Shotgun.Lost[1], TheSkillsHit + OneExplosion, 0.01f);
+	TestEqual(TEXT("the enemy within reach of both ends is struck by one explosion"), Once.Lost[0], OneExplosion, 0.01f);
+	TestEqual(TEXT("a skill that can shotgun strikes it with both"), Shotgun.Lost[0], OneExplosion * 2.0f, 0.01f);
+	TestEqual(TEXT("a shotgun row requiring Type.Projectile does not reach a movement skill: struck by one"),
+			  ProjectilesOnly.Lost[0], OneExplosion, 0.01f);
 	return true;
 }
 
