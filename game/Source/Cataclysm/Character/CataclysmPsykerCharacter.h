@@ -178,8 +178,9 @@ public:
 	/** The design document's rule, `wind-up = 0.4 + radius / 3.5` seconds, at 3 m. */
 	static constexpr float MindLashWindUpSeconds = 0.4f + 3.0f / 3.5f;
 
-	/** The basic attack's slot, as Dread Cleave's is: 100% of a hit. Judgement: the proposal says "One heavy hit". */
-	static constexpr float MindLashDamagePercent = 100.0f;
+	/** 150% of a hit: the coordinating session's ruling after the owner's sixth play, 2026-12-05, on the owner's "the
+	 *  smaller attacks should probably do more damage". 100%, the basic attack's slot as Dread Cleave's is, until then. */
+	static constexpr float MindLashDamagePercent = 150.0f;
 
 	/** THE MARKER ON THE GROUND FOR AT MOST HALF ITS CYCLE. Its brain counts the interval from the landing, so a cycle
 	 *  is the wind-up and then `PsykerAttackIntervalSeconds`, and the wind-up is at most half of that when it is no
@@ -248,8 +249,9 @@ public:
 	 *  (`ACataclysmTelegraphMarker::SmallestUsefulRadiusCm`). */
 	static constexpr float PsychicEchoHalfWidthCm = 200.0f;
 
-	/** Judgement: the special slot's 150%. */
-	static constexpr float PsychicEchoDamagePercent = 150.0f;
+	/** 250% of a hit, ruled after the owner's sixth play, 2026-12-05, as Mind Lash's 150%; the special slot's 150%
+	 *  until then. Its burning ground, `PsychicEchoGroundPercent`, is unchanged. */
+	static constexpr float PsychicEchoDamagePercent = 250.0f;
 
 	static constexpr float PsychicEchoGroundSeconds = 5.0f;
 
@@ -292,9 +294,10 @@ public:
 	/** Beyond Mind Lash's reach, so a target within it is lashed and one beyond it is shot. */
 	static constexpr float PsychicBoltMinimumRangeCm = MindLashRadiusCm;
 
-	/** Judgement, provisional: 30% of a hit. Its attack interval spaces every attack it starts, this one included, so
-	 *  it fires at most once in each 3 seconds and only when nothing before it in the order is ready. */
-	static constexpr float PsychicBoltDamagePercent = 30.0f;
+	/** 60% of a hit, ruled after the owner's sixth play, 2026-12-05, as Mind Lash's 150%; 30% until then. Its attack
+	 *  interval spaces every attack it starts, this one included, so it fires at most once in each 1.5 seconds and
+	 *  only when nothing before it in the order is ready. */
+	static constexpr float PsychicBoltDamagePercent = 60.0f;
 
 	static_assert(FCataclysmEnemyAbility::QuickCastSeconds + PsychicBoltMinimumRangeCm / PsychicBoltSpeedCmPerSecond
 			>= 0.4f + (PsychicBoltRadiusCm / 100.0f + 0.42f) / 3.5f,
@@ -305,10 +308,11 @@ public:
 	 *  besides. Judgement: where a player who fights it at arm's length stands. */
 	static constexpr float PsychicPressureRadiusCm = 600.0f;
 
-	/** Judgement, provisional: 10% of a hit each second, what standing at it costs. 5% until the owner's second
-	 *  fight of 2026-12-05, where a 2% beam landed about 2.2 health on a 2734-health character whose defences let 29%
-	 *  through; see `docs/DECISIONS.md`. */
-	static constexpr float PsychicPressurePercentPerSecond = 10.0f;
+	/** 40% of a hit each second, what standing at it costs, ruled after the owner's sixth play, 2026-12-05. 10% until
+	 *  then, and 5% until the owner's second fight that day, where a 2% beam landed about 2.2 health on a
+	 *  2734-health character whose defences let 29% through; see `docs/DECISIONS.md`. It still applies none of the
+	 *  Psyker's on-hit modifiers (issue #2874). */
+	static constexpr float PsychicPressurePercentPerSecond = 40.0f;
 
 	/**
 	 * The pillars' shots: each Soul Anchor and Psychic Conduit still standing fires a shot every 2 seconds at where the
@@ -318,11 +322,14 @@ public:
 	 * undodgeable, an have no projectile you can even see". Shipped games give the same shape to things that must be
 	 * broken while they harass: see `docs/DECISIONS.md`.
 	 *
-	 * Judgement, provisional: 10% of a hit a shot, which is the beam's 5% a second times the 2 seconds, so a player
-	 * who never moves takes what the beam dealt and one who steps aside takes less.
+	 * Every 6 seconds at 30% of a hit, ruled after the owner's sixth play, 2026-12-05 (every 2 seconds at 10% until
+	 * then). Since then a shot that lands applies the Psyker's on-hit modifiers, Infernal Brand's stack among them:
+	 * the owner, verbatim, "The pillars' fireballs can probably contribute to infernal brand stacks now since they're
+	 * projectiles you can see and dodge". At 6 seconds three pillars standing lay a brand's five stacks in 10 seconds
+	 * on a player who never steps aside, and six (anchors and conduits together) in 5 seconds.
 	 */
-	static constexpr float PillarShotIntervalSeconds = 2.0f;
-	static constexpr float PillarShotDamagePercent = 10.0f;
+	static constexpr float PillarShotIntervalSeconds = 6.0f;
+	static constexpr float PillarShotDamagePercent = 30.0f;
 
 	/** Judgement: half a metre across its radius, as Psychic Bolt is, and slower than it at 10 m a second, as the
 	 *  slow shots of a shipped game's harassing adds are. */
@@ -689,6 +696,23 @@ public:
 
 	/** "It becomes three bodies, each holding a third of its remaining health". */
 	static constexpr int32 MirrorSplitBodyCount = 3;
+
+	/** EACH BODY HOLDS 2.5 TIMES ITS THIRD, ruled after the owner's sixth play, 2026-12-05: in that fight the bodies
+	 *  were struck from the split onward, through the 3.25 second dodge and jump, and took 45,714 in 12.2 seconds, so
+	 *  they died before they acted. A multiplier on the share, so it scales with the rung and the contributions
+	 *  as the share does. */
+	static constexpr float MirrorSplitBodyHealthMultiplier = 2.5f;
+
+	/** ITS OWN HEALTH WHILE IT IS SPLIT AND WHEN ITS BODIES JOIN: what its living bodies have left, divided by
+	 *  `MirrorSplitBodyHealthMultiplier`. Ruled by the coordinating session, 2026-12-05, so the split adds no health
+	 *  and takes none away: with nothing dealt it joins with the health it split at, and a blow on a body counts
+	 *  1/2.5 of itself against the whole. The per-frame step and `FinishTheJoin` both call it, so the boss bar and
+	 *  the joined Psyker cannot read two scales, and a save made while it is split stores at most its split health,
+	 *  so a load splits again at once. */
+	static constexpr float HealthFromItsBodies(float LeftInItsLivingBodies)
+	{
+		return LeftInItsLivingBodies / MirrorSplitBodyHealthMultiplier;
+	}
 
 	/** "Three points on a circle of 13 m radius around the room's centre, 120 degrees apart, so each pair is 22.5 m
 	 *  apart". */

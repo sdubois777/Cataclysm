@@ -7345,21 +7345,22 @@ were read for principles only, by the owner's "Inspiration is fine, copying is n
 | Mirror Split | 3 | Kill as many of its three bodies as possible before they join |
 | Psychic Collapse: cast from the room's middle as the bodies join and every 20 seconds after, sheltered from as Psychic Nova is; by the bodies killed, 22 m, 14.7 m or 7.3 m, at 2600%, 1740% or 860% of a hit, warned for 3.1 s, 4.6 s or 9.3 s | 3 | Get behind a pillar, or, after a kill, walk out |
 | Psychic Nova: every 20 seconds it jumps to the room's middle and, after a 2.0 s channel, strikes everything in the room at 1200% of a hit, except what a wall or a stone pillar shelters from the middle, traced as a projectile's line is | 1, 2, 3 | Get behind a pillar; only the ground it can reach is marked |
-| Psychic Bolt: a quick cast at a target beyond 3 m, at 30% of a hit | 1, 3 | Step aside from it, or take it |
-| Psychic Pressure: an aura striking everything within 6 m of it once a second, at 10% of a hit, its reach drawn as a ring on the floor that follows it | 1, 2, 3 | Stand off, or recover the health |
-| Pillar shots: each anchor and conduit standing fires a shot at where the nearest player stands once every 2 seconds, at 10% of a hit, from anywhere in the room | 1, 2, 3 | Step aside from the shots, or break the pillars |
+| Psychic Bolt: a quick cast at a target beyond 3 m, at 60% of a hit | 1, 3 | Step aside from it, or take it |
+| Psychic Pressure: an aura striking everything within 6 m of it once a second, at 40% of a hit, its reach drawn as a ring on the floor that follows it | 1, 2, 3 | Stand off, or recover the health |
+| Pillar shots: each anchor and conduit standing fires a shot at where the nearest player stands once every 6 seconds, at 30% of a hit, from anywhere in the room | 1, 2, 3 | Step aside from the shots, or break the pillars |
 
-- **Its steady damage applies none of its on-hit modifiers.** Psychic Pressure and the pillar shots are hits, met
-  by the player's defences, but they add no Infernal Brand stack and apply no Withering Blows, Touch of Nothing,
-  Mortal Reminder or Haunt, as a damage over time tick applies none (issue #2874). Ruled by the coordinating
-  session on 2026-12-05, after the owner died to five Infernal Brand explosions whose stacks were beams.
+- **Its steady damage applies none of its on-hit modifiers.** Psychic Pressure is a hit, met by the player's
+  defences, but it adds no Infernal Brand stack and applies no Withering Blows, Touch of Nothing, Mortal
+  Reminder or Haunt, as a damage over time tick applies none (issue #2874). Ruled by the coordinating session on
+  2026-12-05, after the owner died to five Infernal Brand explosions whose stacks were beams. The pillar shots
+  that replaced the beams applied none either until the owner's sixth play, and apply them since (below).
 - **Its pillars fire shots, and its aura's reach is drawn, 2026-12-05.** After a second loss the project owner said,
   verbatim: "Ok, the issue is the beams from the pillars are instant, undodgeable, an have no projectile you can even see." So each anchor and conduit
-  standing fires a shot every 2 seconds, flat, toward where the nearest player stood when it fired, at 10% of a hit:
-  a player who never moves takes what a beam gave (5% a second for 2 seconds), and one who steps aside takes
-  nothing. The shots apply none of its on-hit modifiers. Psychic Pressure's 6 m reach is drawn as a ring on the
-  floor that follows it. The shots' percentage is provisional. Ruled by the coordinating session under the owner's
-  delegation; `docs/DECISIONS.md` has the reasons.
+  standing fires a shot, flat, toward where the nearest player stood when it fired: a player who steps aside takes
+  nothing. Until the owner's sixth play a shot came every 2 seconds at 10% of a hit, what a beam gave a player who
+  never moved, and applied none of its on-hit modifiers; the pace bullet below has what changed. Psychic
+  Pressure's 6 m reach is drawn as a ring on the floor that follows it. Ruled by the coordinating session under
+  the owner's delegation; `docs/DECISIONS.md` has the reasons.
 
 - **It attacks the player, not the player's minions, 2026-12-05.** In that second fight 17 of its 18 attacks were
   begun on the player's Bolt Turrets, the nearest things it could attack. The project owner ruled, verbatim:
@@ -7416,7 +7417,8 @@ were read for principles only, by the owner's "Inspiration is fine, copying is n
   remaining health, and killing them lowers the power of the finale?" At 20% the Psyker becomes three bodies, each
   holding a third of its remaining health, and they jump to three points spread across the arena, so the player
   chooses which to chase (the owner chose "Spread across arena"). After 20 seconds the bodies still standing join
-  again with their remaining health added together (the owner chose "Rejoin after 20 s"). Killing all three kills
+  again with their remaining health added together (the owner chose "Rejoin after 20 s"); since the owner's sixth
+  play each body holds 2.5 times its third and the sum is divided by 2.5 (below). Killing all three kills
   the Psyker, and the finale is skipped (the owner chose "Psyker dies, no finale").
 
 - **Its bodies attack from where they stand, and its finale shrinks with each kill, 2026-12-05.** The project
@@ -7440,7 +7442,17 @@ were read for principles only, by the owner's "Inspiration is fine, copying is n
   (the Gatekeeper's stays 3 seconds); Hurled Ruin is cast every 6 seconds, Psychic Echo every 8, Mind Rain every
   4 and Dive every 8, and Psychic Nova comes every 20 seconds. Psychic Bolt is last in its order, so it is cast
   only when nothing before it is ready. Its brain says in the log which ability it chose and which were ready,
-  cooling down or out of range. Ruled by the coordinating session; `docs/DECISIONS.md` has the reasons.
+  cooling down or out of range. Its smaller attacks strike harder. The project owner, verbatim: "the smaller attacks should probably do more damage. Like the fireballs from the pillars, you just don't need to dodge them at all"; and "The pillars' fireballs can probably contribute to infernal brand stacks now since they're projectiles you can see and dodge". So Mind Lash is 150% of a hit (100% until then), Psychic Echo 250%
+  (150%), Psychic Bolt 60% (30%) and Psychic Pressure 40% a second (10%), still applying no on-hit modifiers. Each
+  anchor and conduit standing fires every 6 seconds at 30% of a hit (every 2 at 10%), all at once, and a shot that
+  lands applies its on-hit modifiers, Infernal Brand among them, because it can be seen and stepped aside from.
+  No cap on a volley was set: six pillars stand only when the player left all three anchors standing into the
+  rise, keeping their 75% reduction, and an explosion about every 5 seconds from shots that can be dodged is the
+  price of that. Each split body holds 2.5 times its third of the Psyker's health, because in that fight the bodies
+  were struck from the split onward, through the 3.25 second dodge and jump, and died before they acted. The
+  Psyker's own health while it is split and when the bodies join is what they have left divided by 2.5, so the
+  split adds no health and takes none away, and damage dealt to a body counts 1/2.5 of itself toward it. Ruled
+  by the coordinating session; `docs/DECISIONS.md` has the reasons.
 
 - **Every telegraph is escaped by walking** under the wind-up rule in "How long a wind-up lasts", **except where
   a Cataclysm's boss is allowed more** ("The wind-up has a ceiling", 2026-12-05): Hurled Ruin, Dive and Mind Rain

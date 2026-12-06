@@ -20,9 +20,16 @@ even see", and it was ruled that day:
 4. Psychic Pressure's reach is drawn as a ring that follows the Psyker.
 5. The combat overlay and the effects list count Infernal Brand, "Infernal Brand n/5".
 
+After the owner's sixth play the same day, the owner wrote "The pillars' fireballs can probably contribute to
+infernal brand stacks now since they're projectiles you can see and dodge", and it was ruled:
+
+6. A pillar shot applies the Psyker's on-hit modifiers again: `FirePillarShots` no longer sets the projectile's mark,
+   and each pillar fires every 6 seconds at 30% of a hit (every 2 at 10% until then). Psychic Pressure, which cannot
+   be stepped out of, still applies none. The projectile's field is kept, defaulting to false.
+
 WHY IT IS CHECKED FROM PYTHON AS WELL. Continuous integration compiles no C++, so the automation tests that prove these
-(`Cataclysm.Psyker.ItsPillarShotsAndPressureBrandNothingAndMindLashStillDoes`,
-`Cataclysm.Psyker.EachPillarStandingFiresADodgeableShotEveryTwoSeconds`,
+(`Cataclysm.Psyker.ItsPillarShotsBrandAndPressureDoesNotAndMindLashStillDoes`,
+`Cataclysm.Psyker.EachPillarStandingFiresADodgeableShotEverySixSeconds`,
 `Cataclysm.Psyker.PsychicPressureIsMarkedByARingThatFollowsIt`,
 `Cataclysm.PlayerEffects.InfernalBrandIsListedWithItsCount` and
 `Cataclysm.HitLog.AnInfernalBrandExplosionIsNamedAndNotCalledAnAttack`) never run on a pull request. Reading the source
@@ -115,18 +122,18 @@ def test_the_psykers_steady_damage_is_marked_as_applying_no_on_hit_modifiers() -
         "rules, its refill wait, the damage over time multipliers and what the hit log calls the blow")
 
 
-def test_each_pillar_shot_is_marked_before_it_is_kept_and_no_beam_is_left() -> None:
-    """`FirePillarShots` fires through `ACataclysmProjectile::Fire` and marks each shot before keeping it."""
+def test_each_pillar_shot_applies_the_psykers_on_hit_modifiers_and_no_beam_is_left() -> None:
+    """`FirePillarShots` fires through `ACataclysmProjectile::Fire` and keeps each shot without marking it."""
     where = "ACataclysmPsykerCharacter::FirePillarShots"
     body = body_of(PSYKER, f"int32 {where}")
     fired = re.search(r"ACataclysmProjectile\*\s+(\w+)\s*=\s*ACataclysmProjectile::Fire\(", body)
     assert fired, f"{where} no longer fires its shots through ACataclysmProjectile::Fire"
     shot = fired.group(1)
-    marked = position(body, f"{shot}->bAppliesNoOnHitModifiers = true;", where)
     kept = position(body, f"LastPillarShots.Add({shot});", where)
-    assert fired.start() < marked < kept, (
-        f"{where} must mark each shot after firing it and before keeping it: ruled 2026-12-05, three pillars at a shot "
-        "each every 2 seconds would otherwise brand a player who stands still to an explosion every 3.3 seconds")
+    assert fired.start() < kept, f"{where} must keep each shot after firing it"
+    assert "bAppliesNoOnHitModifiers" not in body, (
+        f"{where} must not mark its shots: ruled after the owner's sixth play, 2026-12-05, a pillar shot is a "
+        "projectile the player can see and dodge, and lays Infernal Brand when it lands")
     header = read_code(PSYKER_HEADER)
     for gone in ("PillarBeams", "PillarBeamPercentPerSecond", "SpanPillarBeams", "ClearPillarBeams"):
         assert gone not in header and gone not in read_code(PSYKER), (

@@ -366,12 +366,33 @@ def finale_row(killed: int) -> list[str]:
 
 
 def test_mirror_split_is_once_at_the_designed_health_into_three_thirds():
-    """Row 9: "3, once, at 20%", "three bodies, each holding a third of its remaining health"."""
+    """Row 9: "3, once, at 20%", "three bodies, each holding two and a half times a third of its remaining health"
+    (a third until the owner's sixth play, 2026-12-05)."""
     row = attack_row("Mirror Split")
     assert constant("MirrorSplitHealthFraction") == figure(row, r"3, once, at (\d+)%") / 100.0
-    assert "three bodies, **each holding a third of its remaining health**" in row, (
-        "the design no longer divides the Psyker's health into three thirds")
+    assert "three bodies, **each holding two and a half times a third of its remaining health**" in row, (
+        "the design no longer gives each body two and a half times a third of the Psyker's health")
     assert constant("MirrorSplitBodyCount") == 3
+    assert constant("MirrorSplitBodyHealthMultiplier") == 2.5
+
+
+def test_the_split_bodies_hold_the_ruled_multiple_and_the_psyker_divides_by_it():
+    """Ruled after the owner's sixth play: each body holds 2.5 times its third, and the Psyker's own health while
+    split and at the join is what its bodies have left divided by that multiplier, through one function both call."""
+    now = sixth_play_row("Each split body's health").rstrip().rstrip("|").rsplit("|", 1)[-1]
+    assert constant("MirrorSplitBodyHealthMultiplier") == figure(now, r"(\d+(?:\.\d+)?) times that")
+    assert constant("MirrorSplitBodyHealthMultiplier") == figure(
+        design_section(), r"Each split body holds (\d+(?:\.\d+)?) times its third")
+    header = without_comments(read(PSYKER_HEADER))
+    assert re.search(r"HealthFromItsBodies\(float \w+\)\s*\{\s*return \w+ / MirrorSplitBodyHealthMultiplier;",
+                     header), "HealthFromItsBodies no longer divides by the named multiplier"
+    code = without_comments(read(PSYKER_SOURCE))
+    assert "Health / MirrorSplitBodyCount * MirrorSplitBodyHealthMultiplier;" in code, (
+        "the split no longer gives each body its third times the multiplier")
+    for function in ("void ACataclysmPsykerCharacter::StepMirrorSplit", "void ACataclysmPsykerCharacter::FinishTheJoin"):
+        start = code.index(function)
+        body = code[start:code.index("\n}\n", start)]
+        assert "HealthFromItsBodies(Sum)" in body, f"{function} no longer sets its health through HealthFromItsBodies"
 
 
 def test_its_bodies_land_on_the_designed_circle_and_hold_for_the_designed_time():
@@ -463,6 +484,54 @@ def test_each_split_body_attacks_on_the_designed_timers():
         float(value) for value in first.groups()]
 
 
+def sixth_play_row(change: str) -> str:
+    """A row of the table in the proposal's section "The owner's sixth play, 2026-12-05"."""
+    match = re.search(r"^## The owner's sixth play, 2026-12-05\b.*?(?=^## |\Z)", read(PROPOSAL),
+                      flags=re.MULTILINE | re.DOTALL)
+    if match is None:
+        pytest.fail("docs/Proposal_Psyker_Boss_Fight.md has no section \"The owner's sixth play, 2026-12-05\".")
+    for line in match.group(0).splitlines():
+        if line.startswith(f"| {change} |"):
+            return line
+    pytest.fail(f"that section has no row for {change}.")
+
+
+def test_its_cooldowns_are_those_ruled_after_the_sixth_play():
+    """Ruled after the owner's sixth play, 2026-12-05: Hurled Ruin every 6 s, Psychic Echo 8, Mind Rain 4, Dive 8,
+    Psychic Collapse unchanged. The design document's pace bullet states the four, the proposal's table the three that
+    changed, and each ability the brain is given takes its cooldown from the constant, so a figure here is the game's."""
+    stated = re.search(r"Hurled Ruin is cast every (\d+) seconds, Psychic Echo every (\d+), Mind Rain every\s+(\d+) "
+                       r"and Dive every (\d+)", design_section())
+    assert stated is not None, "the design document's pace bullet no longer states the four cooldowns"
+    names = ("HurledRuinCooldownSeconds", "PsychicEchoCooldownSeconds", "MindRainCooldownSeconds",
+             "DiveCooldownSeconds")
+    assert [constant(name) for name in names] == [float(value) for value in stated.groups()]
+    for change, name in (("Hurled Ruin", "HurledRuinCooldownSeconds"), ("Mind Rain", "MindRainCooldownSeconds"),
+                         ("Psychic Echo", "PsychicEchoCooldownSeconds")):
+        now = sixth_play_row(change).rstrip().rstrip("|").rsplit("|", 1)[-1]
+        assert constant(name) == figure(now, r"every (\d+) s\b"), f"the proposal's row for {change}: {now}"
+    code = without_comments(read(PSYKER_SOURCE))
+    for ability, name in (("Ruin", "HurledRuinCooldownSeconds"), ("Echo", "PsychicEchoCooldownSeconds"),
+                          ("Rain", "MindRainCooldownSeconds"), ("Dive", "DiveCooldownSeconds"),
+                          ("Collapse", "PsychicCollapseCooldownSeconds")):
+        assert f"\t{ability}.CooldownSeconds = {name};" in code, f"{ability} no longer takes its cooldown from {name}"
+
+
+def test_psychic_bolt_is_chosen_only_when_nothing_before_it_is_ready():
+    """Ruled after the owner's sixth play: Psychic Bolt is cast only when nothing threatening is ready. The brain takes
+    the first ability in its order that is in range and off cooldown, so the Bolt is last of the attacks; only Psychic
+    Nova follows it, and the Nova is chosen only while it is due, when nothing else is."""
+    code = without_comments(read(PSYKER_SOURCE))
+    order = re.search(r"TArray<FCataclysmEnemyAbility> Abilities = \{([^}]*)\};", code)
+    assert order is not None, "EnemyAbilities no longer lists its abilities in one braced list"
+    assert [name.strip() for name in order.group(1).split(",")] == [
+        "Echo", "Ruin", "Lash", "Rain", "Dive", "Collapse", "Bolt", "Nova"]
+    header = without_comments(read(PSYKER_HEADER))
+    assert re.search(r"PsychicBoltAbility = 6,\s*PsychicNovaAbility = 7,", header), (
+        "the header's indices no longer put Psychic Bolt sixth and Psychic Nova last")
+    assert "\tBolt.CooldownSeconds = 0.0f;" in code, "the Bolt is the filler and has no cooldown of its own"
+
+
 def test_psychic_collapse_is_cast_every_designed_interval():
     """Row 10: "cast from the room's middle as the bodies join and every 20 seconds after". Its damage is in the
     finale table, checked by `test_psychic_collapse_is_the_designed_table_by_bodies_killed`."""
@@ -526,11 +595,27 @@ def test_psychic_echos_path_is_as_wide_as_the_design_says():
     assert constant("PsychicEchoHalfWidthCm") * 2 == figure(row, r"The path, (\d+(?:\.\d+)?) m wide") * CM_PER_METRE
 
 
+def test_its_smaller_attacks_strike_as_hard_as_ruled_after_the_sixth_play():
+    """Ruled after the owner's sixth play, 2026-12-05: Mind Lash 150% of a hit, Psychic Echo 250%, Psychic Bolt 60%
+    and Psychic Pressure 40% a second. The proposal's rows 1 and 3 and the design document's pace bullet say the
+    two the attack tables give no percentage for; the Bolt's and Pressure's are read below from both tables."""
+    assert constant("MindLashDamagePercent") == figure(attack_row("Mind Lash"), r"One heavy hit, (\d+)% of a hit")
+    assert constant("PsychicEchoDamagePercent") == figure(attack_row("Psychic Echo"), r"Damage, (\d+)% of a hit")
+    stated = re.search(r"So Mind Lash is (\d+)% of a hit \(\d+% until then\), Psychic Echo (\d+)%\s+\(\d+%\), "
+                       r"Psychic Bolt (\d+)% \(\d+%\) and Psychic Pressure (\d+)% a second", design_section())
+    assert stated is not None, "the design document's pace bullet no longer states the four percentages"
+    assert [constant(name) for name in ("MindLashDamagePercent", "PsychicEchoDamagePercent",
+                                        "PsychicBoltDamagePercent", "PsychicPressurePercentPerSecond")] == [
+        float(value) for value in stated.groups()]
+
+
 def test_psychic_bolt_is_the_designed_quick_cast():
-    """Row 11: "beyond Mind Lash's 3 m", "at 30% of a hit", "a quick cast of 0.5 s with a 0.5 m radius at 14 m a
+    """Row 11: "beyond Mind Lash's 3 m", "at 60% of a hit", "a quick cast of 0.5 s with a 0.5 m radius at 14 m a
     second"; and the GDD's quick cast table has its row, its dodge distance worked out by the quick cast rule."""
     row = attack_row("Psychic Bolt")
     assert constant("PsychicBoltDamagePercent") == figure(row, r"at (\d+)% of a hit")
+    assert constant("PsychicBoltDamagePercent") == figure(
+        design_section(), r"Psychic Bolt: a quick cast at a target beyond \d+ m, at (\d+)% of a hit")
     assert constant("PsychicBoltRadiusCm") == figure(row, r"with a (\d+(?:\.\d+)?) m radius") * CM_PER_METRE
     assert constant("PsychicBoltSpeedCmPerSecond") == figure(row, r"at (\d+(?:\.\d+)?) m a second") * CM_PER_METRE
     assert constant("MindLashRadiusCm") == figure(row, r"beyond Mind Lash's (\d+(?:\.\d+)?) m") * CM_PER_METRE
@@ -548,8 +633,9 @@ def test_psychic_bolt_is_the_designed_quick_cast():
 
 
 def test_psychic_pressure_and_the_pillar_shots_are_the_designed_steady_damage():
-    """Rows 12 and 13, and the GDD's table: "within 6 m of it ... at 10% of a hit", once a second; a shot "once every
-    2 seconds, at 10% of a hit". The beams became shots after the owner's second play, 2026-12-05."""
+    """Rows 12 and 13, and the GDD's table: "within 6 m of it ... at 40% of a hit", once a second; a shot "once every
+    6 seconds, at 30% of a hit". The beams became shots after the owner's second play, 2026-12-05, every 2 seconds
+    at 10%, Pressure at 10% a second; the figures now are those ruled after the sixth play the same day."""
     pressure = attack_row("Psychic Pressure")
     assert constant("PsychicPressureRadiusCm") == figure(pressure, r"within (\d+(?:\.\d+)?) m of it") * CM_PER_METRE
     assert constant("PsychicPressurePercentPerSecond") == figure(pressure, r"at (\d+)% of a hit")

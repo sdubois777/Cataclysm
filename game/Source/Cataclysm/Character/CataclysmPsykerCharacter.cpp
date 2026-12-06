@@ -976,8 +976,9 @@ bool ACataclysmPsykerCharacter::BeginMirrorSplit()
 	MirrorSplit = EMirrorSplit::JumpingOut;
 	MirrorSplitStageBeganAtSeconds = Now;
 
-	// "EACH HOLDING A THIRD OF ITS REMAINING HEALTH": the split adds none and takes none.
-	const float Share = Health / MirrorSplitBodyCount;
+	// "EACH HOLDING A THIRD OF ITS REMAINING HEALTH", times `MirrorSplitBodyHealthMultiplier` since the owner's sixth
+	// play of 2026-12-05, so a body lives long enough to act.
+	const float Share = Health / MirrorSplitBodyCount * MirrorSplitBodyHealthMultiplier;
 	const float OutSeconds = MirrorSplitDodgeSeconds + MirrorSplitJumpSeconds;
 	FActorSpawnParameters Spawn;
 	Spawn.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
@@ -1010,7 +1011,8 @@ bool ACataclysmPsykerCharacter::BeginMirrorSplit()
 		}
 
 		Body->BeginJump(Point, MirrorSplitDodgeSeconds, MirrorSplitJumpSeconds, Now);
-		// ITS FIRST HURLED RUIN 1, 3.5 OR 6 SECONDS AFTER IT LANDS, then on its own cooldown.
+		// ITS FIRST HURLED RUIN AS IT LANDS, 0.3 SECONDS APART (`MirrorSplitFirstRuinSecondsFor`), then on its own
+		// cooldown.
 		Body->FirstRuinAtSeconds = Now + OutSeconds + MirrorSplitFirstRuinSecondsFor(SplitBodies.Num());
 
 		// "A RING MARKER AT EACH LANDING POINT AND A LINE FROM THE PSYKER TO IT, FOR THE WHOLE JUMP".
@@ -1091,12 +1093,14 @@ void ACataclysmPsykerCharacter::StepMirrorSplit(float NowSeconds)
 		return;
 	}
 
-	// ITS HEALTH IS ITS BODIES', so the boss bar shows what is left of the fight.
+	// ITS HEALTH IS ITS BODIES', ON ITS OWN SCALE (`HealthFromItsBodies`), so the boss bar shows what is left of the
+	// fight and stands at the split health until a body is struck.
 	if (UAbilitySystemComponent* Mine = UCataclysmTargeting::AbilitySystemOf(this))
 	{
-		if (!FMath::IsNearlyEqual(CataclysmPsykerSplit::HealthOf(this), Sum, 0.01f))
+		const float Whole = HealthFromItsBodies(Sum);
+		if (!FMath::IsNearlyEqual(CataclysmPsykerSplit::HealthOf(this), Whole, 0.01f))
 		{
-			Mine->SetNumericAttributeBase(UCataclysmVitalAttributeSet::GetHealthAttribute(), Sum);
+			Mine->SetNumericAttributeBase(UCataclysmVitalAttributeSet::GetHealthAttribute(), Whole);
 		}
 	}
 
@@ -1150,7 +1154,8 @@ void ACataclysmPsykerCharacter::BeginTheJoin(float NowSeconds)
 
 void ACataclysmPsykerCharacter::FinishTheJoin(float NowSeconds)
 {
-	// "THEIR REMAINING HEALTH IS ADDED BACK INTO ONE PSYKER", and the kills are counted for the finale.
+	// "THEIR REMAINING HEALTH IS ADDED BACK INTO ONE PSYKER", on its own scale (`HealthFromItsBodies`), and the kills
+	// are counted for the finale.
 	float Sum = 0.0f;
 	int32 Standing = 0;
 	for (const TWeakObjectPtr<ACataclysmPsykerBodyCharacter>& Body : SplitBodies)
@@ -1166,17 +1171,18 @@ void ACataclysmPsykerCharacter::FinishTheJoin(float NowSeconds)
 
 	SetActorLocation(bHasFightCentre ? FightCentre : GetActorLocation());
 	HideWhileSplit(false);
+	const float Whole = HealthFromItsBodies(Sum);
 	if (UAbilitySystemComponent* Mine = UCataclysmTargeting::AbilitySystemOf(this))
 	{
-		Mine->SetNumericAttributeBase(UCataclysmVitalAttributeSet::GetHealthAttribute(), Sum);
+		Mine->SetNumericAttributeBase(UCataclysmVitalAttributeSet::GetHealthAttribute(), Whole);
 	}
 	MirrorSplit = EMirrorSplit::Joined;
 	// "CAST AS THE BODIES JOIN AND EVERY 20 SECONDS AFTER".
 	NextPsychicCollapseAtSeconds = NowSeconds;
 
-	UE_LOG(LogCataclysm, Log, TEXT("%s joined again with %.0f health; %d of its %d bodies were killed, so Psychic "
-								   "Collapse is %.1f m at %.0f%%, wound up for %.1f s."),
-		   *GetNameSafe(this), Sum, BodiesKilledAtTheJoin, SplitBodies.Num(),
+	UE_LOG(LogCataclysm, Log, TEXT("%s joined again with %.0f health, its bodies' %.0f left over %.1f; %d of its %d "
+								   "bodies were killed, so Psychic Collapse is %.1f m at %.0f%%, wound up for %.1f s."),
+		   *GetNameSafe(this), Whole, Sum, MirrorSplitBodyHealthMultiplier, BodiesKilledAtTheJoin, SplitBodies.Num(),
 		   PsychicCollapseRadiusFor(BodiesKilledAtTheJoin) / 100.0f, PsychicCollapseDamagePercentFor(BodiesKilledAtTheJoin),
 		   PsychicCollapseWindUpFor(BodiesKilledAtTheJoin));
 }
@@ -1409,7 +1415,7 @@ TArray<FCataclysmEnemyAbility> ACataclysmPsykerCharacter::EnemyAbilities() const
 	TArray<FCataclysmEnemyAbility> Abilities = {Echo, Ruin, Lash, Rain, Dive, Collapse, Bolt, Nova};
 
 	// "CAST AS THE BODIES JOIN AND EVERY 20 SECONDS AFTER": while it is due nothing else is chosen, which the order
-	// alone would not give, the basic attack being always ready. THE SAME FOR PSYCHIC NOVA, "every 25 s"; when both are
+	// alone would not give, the basic attack being always ready. THE SAME FOR PSYCHIC NOVA, "every 20 s"; when both are
 	// due Psychic Collapse goes first, being the finale "cast as the bodies join", and the Nova waits for it.
 	const UWorld* World = GetWorld();
 	const float Now = World ? static_cast<float>(World->GetTimeSeconds()) : 0.0f;
@@ -1803,10 +1809,10 @@ int32 ACataclysmPsykerCharacter::FirePillarShots()
 		{
 			continue;
 		}
-		// AND IT APPLIES NONE OF THE PSYKER'S ON-HIT MODIFIERS, as the beam it replaces did not. Ruled by the coordinating session on 2026-12-05:
-		// three pillars at a shot each every 2 seconds would otherwise brand a player who stands still to an explosion
-		// every 3.3 seconds.
-		Shot->bAppliesNoOnHitModifiers = true;
+		// IT APPLIES THE PSYKER'S ON-HIT MODIFIERS, Infernal Brand's stack among them, since the owner's sixth play of
+		// 2026-12-05: a shot is seen in flight and stepped out of, and at one every 6 seconds three pillars brand a player
+		// who stands still to an explosion every 10 seconds. Psychic Pressure, which cannot be stepped out of, still
+		// applies none (`PulseSteadyDamage`).
 		LastPillarShots.Add(Shot);
 	}
 	return LastPillarShots.Num();
