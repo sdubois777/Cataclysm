@@ -4059,6 +4059,71 @@ CATACLYSM_MODIFIER_TEST(FCataclysmSacrificeSparesTheUnhurtableTest,
 	return true;
 }
 
+CATACLYSM_MODIFIER_TEST(FCataclysmMedicSkipsAFloorSourceTest,
+	"Cataclysm.EnemyModifiers.TheFieldMedicHealsNoFloorSource")
+{
+	using namespace CataclysmEnemyModifierTest;
+
+	// THE COORDINATING SESSION'S RULING, 2026-12-05: a Soul Anchor's health is the player's objective, so the floor's
+	// medic does not refill it. A MEDIC, A WOUNDED SOUL ANCHOR AND A WOUNDED ORDINARY ALLY, both inside its 6 m, one
+	// pulse. CONTROLS: the ally search finds the anchor, and the ordinary ally is healed. THE CASE: the anchor is not.
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a world"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+
+	ACataclysmEnemyCharacter* Medic =
+		World->SpawnActor<ACataclysmEnemyCharacter>(FVector::ZeroVector, FRotator::ZeroRotator);
+	ACataclysmSoulAnchorCharacter* Anchor =
+		World->SpawnActor<ACataclysmSoulAnchorCharacter>(FVector(150.0f, 0.0f, 0.0f), FRotator::ZeroRotator);
+	ACataclysmEnemyCharacter* Ordinary =
+		World->SpawnActor<ACataclysmEnemyCharacter>(FVector(-400.0f, 0.0f, 0.0f), FRotator::ZeroRotator);
+	if (!TestNotNull(TEXT("set-up: a medic"), Medic) || !TestNotNull(TEXT("set-up: a Soul Anchor"), Anchor)
+		|| !TestNotNull(TEXT("set-up: an ordinary ally"), Ordinary))
+	{
+		return false;
+	}
+	for (ACataclysmEnemyCharacter* Each : TArray<ACataclysmEnemyCharacter*>{Medic, Anchor, Ordinary})
+	{
+		Each->SetGenericTeamId(UCataclysmTeams::IdFor(ECataclysmTeam::Monsters));
+		Each->SetHealth(1000.0f);
+	}
+	Medic->bHealsAlliesForTheFloorRule = true;
+	auto HealthOf = [](ACataclysmEnemyCharacter* Who)
+	{
+		const UAbilitySystemComponent* Its = Who->GetAbilitySystemComponent();
+		return Its ? Its->GetNumericAttribute(UCataclysmVitalAttributeSet::GetHealthAttribute()) : -1.0f;
+	};
+	for (ACataclysmEnemyCharacter* Wounded : TArray<ACataclysmEnemyCharacter*>{Anchor, Ordinary})
+	{
+		if (UAbilitySystemComponent* Its = Wounded->GetAbilitySystemComponent())
+		{
+			Its->SetNumericAttributeBase(UCataclysmVitalAttributeSet::GetHealthAttribute(), 500.0f);
+		}
+	}
+	if (!TestEqual(TEXT("set-up: the anchor is wounded"), HealthOf(Anchor), 500.0f)
+		|| !TestEqual(TEXT("set-up: the ordinary ally is wounded"), HealthOf(Ordinary), 500.0f))
+	{
+		return false;
+	}
+	const TArray<AActor*> Found = UCataclysmTargeting::FindAlliesInSphere(
+		World, Medic, Medic->GetActorLocation(), UCataclysmEnemyModifiers::AuraRadiusCm);
+	if (!TestTrue(TEXT("CONTROL: the ally search finds the anchor, so it was a candidate"), Found.Contains(Anchor)))
+	{
+		return false;
+	}
+
+	const int32 Healed = UCataclysmEnemyModifiers::HealAlliesPulse(Medic);
+	AddInfo(FString::Printf(TEXT("MEDIC AND A FLOOR SOURCE: %d healed; the anchor at %.1f, the ordinary ally at %.1f"),
+							Healed, HealthOf(Anchor), HealthOf(Ordinary)));
+	TestTrue(TEXT("CONTROL: the pulse healed the ordinary ally"), HealthOf(Ordinary) > 500.0f);
+	TestEqual(TEXT("THE SOUL ANCHOR WAS NOT HEALED"), HealthOf(Anchor), 500.0f);
+	TestEqual(TEXT("one healed"), Healed, 1);
+	return true;
+}
+
 CATACLYSM_MODIFIER_TEST(FCataclysmSacrificeSparesAFloorSourceTest,
 	"Cataclysm.EnemyModifiers.InfernalSacrificePassesOverAFloorSource")
 {

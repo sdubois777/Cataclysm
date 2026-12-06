@@ -2238,6 +2238,13 @@ int32 UCataclysmEnemyModifiers::HealAlliesPulse(AActor* Character)
 	int32 Healed = 0;
 	for (AActor* Ally : Allies)
 	{
+		// NOR A FLOOR SOURCE (`ACataclysmFloorSourceCharacter`), as Sacrificial Bond and Infernal Sacrifice leave one
+		// out: a Soul Anchor's or a Psychic Conduit's health is the player's objective, and a medic refilling it undoes
+		// the player's work. The coordinating session's ruling, 2026-12-05.
+		if (Ally == nullptr || Ally->IsA<ACataclysmFloorSourceCharacter>())
+		{
+			continue;
+		}
 		UAbilitySystemComponent* AbilitySystem =
 			UCataclysmTargeting::AbilitySystemOf(Ally);
 		if (AbilitySystem == nullptr)
