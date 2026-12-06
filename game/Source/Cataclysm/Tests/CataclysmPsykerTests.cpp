@@ -1793,21 +1793,18 @@ bool FCataclysmPsykerBodiesBoltAndThrowFromAcrossTheRoom::RunTest(const FString&
 		CataclysmTestWorld::RunClock(World, Step, Step);
 		const float Now = static_cast<float>(World->GetTimeSeconds());
 		StepTo(Boss, Now);
-		// EACH BODY TURNS TOWARD WHERE ITS BRAIN FACES IT, at its own turn rate, as its movement component's frame would
-		// turn it in play (`UCharacterMovementComponent::PhysicsRotation`). The clock here ticks no actor, and its brain
+		// EACH BODY'S OWN MOVEMENT COMPONENT TICKED FOR THE STEP, so the engine's own code makes its turn toward where its
+		// brain faces it (`UCharacterMovementComponent::PhysicsRotation`). The clock here ticks no actor, and its brain
 		// waits to face its target before a projectile's wind-up: without this every body read "Turning" for all ten
-		// seconds (the diagnostic run of 2026-12-05).
+		// seconds (the diagnostic run of 2026-12-05). This world has no floor, so a landed body falls as it turns; the
+		// brain measures its distances flat, and nothing here stands in the way of a shot.
 		for (Body_t* Body : Bodies)
 		{
-			const AController* Its = Body->GetController();
-			const UCharacterMovementComponent* Moves = Body->GetCharacterMovement();
-			if (!Its || !Moves || Body->bJumping || UCataclysmSkillEffects::IsDead(Body))
+			if (UCharacterMovementComponent* Moves = Body->GetCharacterMovement();
+				Moves && !UCataclysmSkillEffects::IsDead(Body))
 			{
-				continue;
+				Moves->TickComponent(Step, LEVELTICK_All, nullptr);
 			}
-			FRotator Facing = Body->GetActorRotation();
-			Facing.Yaw = FMath::FixedTurn(Facing.Yaw, Its->GetControlRotation().Yaw, Moves->RotationRate.Yaw * Step);
-			Body->SetActorRotation(Facing);
 		}
 		// EACH SECOND, WHAT EACH BODY'S BRAIN DID AND WHY IT MIGHT NOT ATTACK.
 		if (Now + 0.5f * Step >= NextPrintAt)
@@ -1835,6 +1832,20 @@ bool FCataclysmPsykerBodiesBoltAndThrowFromAcrossTheRoom::RunTest(const FString&
 	for (int32 Index = 0; Index < Bodies.Num(); ++Index)
 	{
 		const Body_t* Body = Bodies[Index];
+		// WHAT ITS TURN NEEDS IN PLAY, which ticking its movement component here does not prove by itself: a component
+		// the engine ticks, a turn rate, the brain's facing flag (`ACataclysmEnemyController::FaceTarget` sets
+		// bUseControllerDesiredRotation and clears bOrientRotationToMovement), and a movement mode that turns.
+		if (const UCharacterMovementComponent* Moves = Body->GetCharacterMovement();
+			TestNotNull(FString::Printf(TEXT("body %d has a movement component"), Index + 1), Moves))
+		{
+			TestTrue(FString::Printf(TEXT("**body %d's movement component is active and ticks**"), Index + 1),
+				Moves->IsActive() && Moves->IsComponentTickEnabled());
+			TestTrue(FString::Printf(TEXT("**body %d turns: a yaw rate above 0**"), Index + 1), Moves->RotationRate.Yaw > 0.0);
+			TestTrue(FString::Printf(TEXT("**body %d faces where its brain points it**"), Index + 1),
+				Moves->bUseControllerDesiredRotation && !Moves->bOrientRotationToMovement);
+			TestTrue(FString::Printf(TEXT("**body %d is in a movement mode that turns, not none**"), Index + 1),
+				Moves->MovementMode != MOVE_None);
+		}
 		AddInfo(FString::Printf(TEXT("Body %d, %.0f m from the player: %d Psychic Bolt(s), %d Hurled Ruin(s) in 10 s."),
 								Index + 1, FVector::Dist2D(Body->GetActorLocation(), Player->GetActorLocation()) / 100.0f,
 								Body->BoltsCast, Body->RuinsThrown));
