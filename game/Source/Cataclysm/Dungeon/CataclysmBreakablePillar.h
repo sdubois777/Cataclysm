@@ -54,6 +54,14 @@ public:
 	 */
 	bool TakeABlock();
 
+	/**
+	 * The line it says as a block stops on it: its name and where it stands, and the blocks it has left, or that the
+	 * block broke it. Said by `TakeABlock`, whatever stopped on it, a Psychic Nova it sheltered the player from or a
+	 * Hurled Ruin. The coordinating session's ruling, 2026-12-05: the owner's sixth fight could not say which pillar
+	 * was worn or how much cover was left. PUBLIC FOR TESTS.
+	 */
+	static FString BlockLine(const AActor* Pillar, int32 BlocksTaken, bool bBroke);
+
 	/** How many blocks have stopped on it. */
 	int32 BlocksTaken() const { return Blocks; }
 
