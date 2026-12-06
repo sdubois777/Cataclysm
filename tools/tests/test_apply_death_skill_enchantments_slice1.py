@@ -22,15 +22,18 @@ sys.path.insert(0, str(REPO_ROOT / "tools"))
 
 import apply_death_skill_enchantments_slice1_2026_12_05 as script  # noqa: E402
 import apply_death_skill_enchantments_slice2_2026_12_05 as later  # noqa: E402
+import apply_shotgun_enchantments_2026_12_05 as shotgun  # noqa: E402
 
 SHEETS = ("Enchantments", "Enchantment Effects")
 
 
 @pytest.fixture(scope="module")
 def repository(tmp_path_factory) -> pathlib.Path:
-    """The repository's workbook with slice 2's three taken out: what the nine were written against."""
+    """The repository's workbook with the three shotgun rows and then slice 2's three taken out, the latest first: what
+    the nine were written against."""
     workbook = tmp_path_factory.mktemp("without_slice_2") / "All_Things_Cataclysm.xlsx"
     shutil.copyfile(script.WORKBOOK, workbook)
+    shotgun.take_out(workbook)
     later.take_out(workbook)
     return workbook
 

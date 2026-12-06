@@ -1256,10 +1256,15 @@ public:
 	 * @param Victim  the enemy killed, which takes nothing. May be null.
 	 * @param At      where the body is.
 	 * @param RadiusCm  how far it reaches from `At`.
+	 * @param OncePerTarget  the group this explosion is one instance of, so an enemy another instance already struck is
+	 *                       not struck again (`FCataclysmStruckOnce`, the shotgun stat ruled 2026-12-05): a remains
+	 *                       detonation's, from `UCataclysmRemains::Detonate`. Null for every other caller, which strikes
+	 *                       every enemy in reach as before.
 	 * @return how many enemies a blow was sent at. Nought for an overkill or a share of nought.
 	 */
 	static int32 ExplodeForOverkill(AActor* Killer, const AActor* Victim, const FVector& At, float Overkill,
-									float SharePercent, float RadiusCm = OverkillExplosionRadiusCm);
+									float SharePercent, float RadiusCm = OverkillExplosionRadiusCm,
+									struct FCataclysmStruckOnce* OncePerTarget = nullptr);
 
 	/** How far "Enemies killed by traps explode" reaches from the body: the sentence's 4 meters. Traps layer 4. */
 	static constexpr float KillingBlowExplosionRadiusCm = 400.0f;

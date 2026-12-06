@@ -7103,4 +7103,159 @@ bool FCataclysmWarSkillsSnareLineWidenedTest::RunTest(const FString&)
 	return true;
 }
 
+// ---------------------------------------------------------------------------
+// THE SHOTGUN STAT, ruled 2026-12-05: the traps of a ring set off together are one group, so an enemy in reach of two of
+// them is struck by one; a skill holding `can_shotgun` strikes it with each. The owner: "Generally the idea is, anything
+// that sends multiple projectiles/explosions/fissures/etc can only hit the same target once. But that's boring and I
+// think we should have the work around".
+
+namespace CataclysmShotgunRingTest
+{
+	using namespace CataclysmWarSkillsTest;
+
+	/** Pins `Cataclysm.CritRoll` at 100, which never critically strikes, for the life of this object. */
+	struct FNeverCritical
+	{
+		FNeverCritical()
+		{
+			Variable = IConsoleManager::Get().FindConsoleVariable(TEXT("Cataclysm.CritRoll"));
+			if (Variable)
+			{
+				Variable->Set(100.0f, ECVF_SetByConsole);
+			}
+		}
+		~FNeverCritical()
+		{
+			if (Variable)
+			{
+				Variable->Set(-1.0f, ECVF_SetByConsole);
+			}
+		}
+		IConsoleVariable* Variable = nullptr;
+	};
+
+	/** What the ring's end took from two enemies: one between two neighbouring traps, and one beside a third alone. */
+	struct FRingLosses
+	{
+		bool bSetUp = false;
+		float Between = -1.0f;
+		float Lone = -1.0f;
+	};
+
+	/**
+	 * Death by a Thousand Cuts' own cell is cast by a player at the origin and cancelled at once, so the five traps go
+	 * off together on the next tick (`UCataclysmSelfBuffSkill::EndTheRing`). `ShotgunTags`, when given, is the tags a
+	 * `can_shotgun` row of the player's requires, as a row's `Required Tags` cell; null wears none.
+	 *
+	 * THE GEOMETRY. The traps stand on a 3 m ring a fifth of a turn apart, each blasting 3 m; a monster's capsule is
+	 * 48 cm, so a blast reaches a monster whose centre is within 3.48 m. BETWEEN stands at the middle of the chord from
+	 * the first trap to the second: 1.76 m from each, and 4.4 m from the other three. LONE stands 1 m outside the fourth
+	 * trap, 4 m from the centre: 1 m from it and 4.19 m from its neighbours, the cancel test's placement.
+	 */
+	FRingLosses SetTheRingOff(FAutomationTestBase& Test, const TCHAR* ShotgunTags)
+	{
+		FRingLosses Out;
+		UWorld* World = MakeWorldThatHasBegunPlay();
+		if (!Test.TestNotNull(TEXT("a world"), World))
+		{
+			return Out;
+		}
+		ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+		const FNeverCritical Pinned;
+		FWarSkillsRowTrapper Player(World, FVector::ZeroVector);
+		if (!Test.TestTrue(TEXT("set-up: a player"), Player.IsUsable()))
+		{
+			return Out;
+		}
+		if (ShotgunTags)
+		{
+			FCataclysmStatModifier Row;
+			Row.Bucket = ECataclysmStatBucket::Flat;
+			Row.Source = ECataclysmModifierSource::Enchantment;
+			Row.Value = 1.0f;
+			Row.RequiredTags = UCataclysmSkillShapes::TagsFromCell(ShotgunTags);
+			TMap<FName, FCataclysmStatInputs> Lines;
+			Lines.FindOrAdd(FName(UCataclysmSkillTemplate::CanShotgunStat)).Modifiers.Add(Row);
+			Player.System->SetStatInputs(MoveTemp(Lines));
+		}
+		UCataclysmSelfBuffSkill* Cuts = WarSkillsGrantRowOn<UCataclysmSelfBuffSkill>(
+			Player.System, Player.Character, ECataclysmAbilitySlot::Ultimate, DeathByAThousandCutsCell,
+			TEXT("Death by a Thousand Cuts"), DeathByAThousandCutsTags);
+		if (!Test.TestNotNull(TEXT("set-up: the frenzy granted"), Cuts)
+			|| !Test.TestTrue(TEXT("set-up: the frenzy is cast"),
+							  Player.System->TryActivateAbility(Cuts->GetCurrentAbilitySpecHandle(),
+															   /*bAllowRemoteActivation=*/false)))
+		{
+			return Out;
+		}
+		const FVector Home = Player.Character->GetActorLocation();
+		TArray<ACataclysmMinion*> Ring;
+		for (const TWeakObjectPtr<ACataclysmMinion>& Each : Cuts->RingTrapsThisCast)
+		{
+			if (Each.IsValid())
+			{
+				Ring.Add(Each.Get());
+			}
+		}
+		if (!Test.TestEqual(TEXT("set-up: five traps were left in the ring"), Ring.Num(), 5))
+		{
+			return Out;
+		}
+		const FVector Midway = (Ring[0]->GetActorLocation() + Ring[1]->GetActorLocation()) * 0.5f;
+		ACataclysmEnemyCharacter* Between = WarSkillsStillMonsterAt(World, FVector(Midway.X, Midway.Y, Home.Z));
+		ACataclysmEnemyCharacter* Lone = WarSkillsStillMonsterAt(World, WarSkillsOutsideARingTrap(Home, Ring[3], 1.0f));
+		if (!Test.TestNotNull(TEXT("set-up: the enemy between two traps"), Between)
+			|| !Test.TestNotNull(TEXT("set-up: the enemy beside a third alone"), Lone))
+		{
+			return Out;
+		}
+		for (int32 Index = 0; Index < Ring.Num(); ++Index)
+		{
+			const float Metres = FVector::Dist2D(Between->GetActorLocation(), Ring[Index]->GetActorLocation()) / 100.0f;
+			Test.AddInfo(FString::Printf(TEXT("the enemy between is %.2f m from trap %d"), Metres, Index));
+		}
+
+		Player.System->CancelAbilityHandle(Cuts->GetCurrentAbilitySpecHandle());
+		CataclysmTestWorld::RunClock(World, 0.05f);
+		Test.TestEqual(TEXT("set-up: all five went off"), ACataclysmMinion::SkillTrapsOf(Player.Character).Num(), 0);
+		Out.Between = WarSkillsHealthLost(Between);
+		Out.Lone = WarSkillsHealthLost(Lone);
+		Out.bSetUp = Out.Lone > 0.0f;
+		Test.AddInfo(FString::Printf(TEXT("%s: between lost %.2f, lone lost %.2f"),
+									 ShotgunTags ? ShotgunTags : TEXT("no row"), Out.Between, Out.Lone));
+		return Out;
+	}
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmShotgunRingTest,
+	"Cataclysm.Shotgun.ARingSetOffTogetherStrikesAnEnemyInReachOfTwoTrapsOnceUnlessItsTrapsCanShotgun",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * Death by a Thousand Cuts' ring is set off together three times: with no row, with a `can_shotgun` row requiring
+ * `Type.Trap` (the trap row), and with one requiring `Type.Projectile` (the projectile row, which the frenzy does not
+ * carry). An enemy between two traps loses what an enemy beside one trap alone loses, unless the trap row is worn, when
+ * it loses twice that. THE LONE ENEMY IS THE CONTROL: one trap's blast, the same in every run.
+ */
+bool FCataclysmShotgunRingTest::RunTest(const FString&)
+{
+	using namespace CataclysmShotgunRingTest;
+	const FRingLosses Plain = SetTheRingOff(*this, nullptr);
+	const FRingLosses Traps = SetTheRingOff(*this, TEXT("Type.Trap"));
+	const FRingLosses Projectiles = SetTheRingOff(*this, TEXT("Type.Projectile"));
+	if (!TestTrue(TEXT("set-up: every lone enemy was hurt"), Plain.bSetUp && Traps.bSetUp && Projectiles.bSetUp))
+	{
+		return false;
+	}
+	TestEqual(TEXT("control: one trap's blast is the same in every run"), Traps.Lone, Plain.Lone, Plain.Lone * 0.01f);
+	TestEqual(TEXT("control: and with the projectile row"), Projectiles.Lone, Plain.Lone, Plain.Lone * 0.01f);
+	TestEqual(TEXT("with no row, the enemy in reach of two traps is struck by one: it loses one blast"),
+			  Plain.Between, Plain.Lone, Plain.Lone * 0.01f);
+	TestEqual(TEXT("with the trap row, it is struck by both: it loses two blasts"),
+			  Traps.Between, Traps.Lone * 2.0f, Traps.Lone * 0.02f);
+	TestEqual(TEXT("with only the projectile row, which the frenzy's tags do not meet, it is struck by one"),
+			  Projectiles.Between, Projectiles.Lone, Projectiles.Lone * 0.01f);
+	return true;
+}
+
 #endif // WITH_AUTOMATION_TESTS

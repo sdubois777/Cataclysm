@@ -1596,8 +1596,13 @@ private:
 	 * Set off each trap of `Ring` still standing where it stands (`ACataclysmMinion::GoOffWhereItStands`), and answer how
 	 * many went off. Static, so the next tick's set-off `EndTheRing` defers under a locked ability list holds nothing of
 	 * this instance. `Named` is the skill's name, for the log.
+	 *
+	 * `Together` IS THE RING'S RECORD OF WHOM ITS TRAPS HAVE STRUCK (`FCataclysmStruckOnce`, the shotgun stat ruled
+	 * 2026-12-05), handed to each trap as it goes off (`ACataclysmMinion::WentOffTogetherWith`), so an enemy in reach of
+	 * several of them is struck by the first. Null for a skill that can shotgun: every trap strikes every enemy in reach.
 	 */
-	static int32 SetOffTheRing(const TArray<TWeakObjectPtr<ACataclysmMinion>>& Ring, const FString& Named);
+	static int32 SetOffTheRing(const TArray<TWeakObjectPtr<ACataclysmMinion>>& Ring, const FString& Named,
+							   const TSharedPtr<FCataclysmStruckOnce>& Together = TSharedPtr<FCataclysmStruckOnce>());
 
 	/**
 	 * The allies near the caster at the cast, for a row stating `AllyRadius` (P7, P8): the caster's own gadgets within it

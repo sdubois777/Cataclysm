@@ -12,6 +12,7 @@
 #include "AbilitySystem/CataclysmDetonation.h"
 #include "AbilitySystem/CataclysmMinion.h"
 #include "AbilitySystem/CataclysmSkillEffects.h"
+#include "AbilitySystem/CataclysmStruckOnce.h"
 #include "AbilitySystem/CataclysmTargeting.h"
 #include "AbilitySystem/CataclysmTeams.h"
 #include "AbilitySystem/CataclysmVitalAttributeSet.h"
@@ -439,7 +440,8 @@ void UCataclysmRemains::Consume(AActor* Player, ACataclysmRemainsMarker* Remains
 // Detonating them
 // ==========================================================================
 
-int32 UCataclysmRemains::DetonateWhere(AActor* Caster, TFunctionRef<bool(const AActor&)> IsInside)
+int32 UCataclysmRemains::DetonateWhere(AActor* Caster, TFunctionRef<bool(const AActor&)> IsInside,
+									  FCataclysmStruckOnce* OncePerTarget)
 {
 	if (!IsValid(Caster) || StatOf(Caster, DetonateStat) <= 0.0f)
 	{
@@ -464,7 +466,7 @@ int32 UCataclysmRemains::DetonateWhere(AActor* Caster, TFunctionRef<bool(const A
 	{
 		if (ACataclysmRemainsMarker* Remains = One.Get(); IsValid(Remains))
 		{
-			Detonate(Caster, Remains);
+			Detonate(Caster, Remains, OncePerTarget);
 			++Detonated;
 		}
 	}
@@ -488,7 +490,8 @@ float UCataclysmRemains::DetonationDamage(const AActor* Caster, const ACataclysm
 	return Remains->MaximumHealth * Percent / 100.0f * (1.0f + Increased / 100.0f);
 }
 
-int32 UCataclysmRemains::Detonate(AActor* Caster, ACataclysmRemainsMarker* Remains)
+int32 UCataclysmRemains::Detonate(AActor* Caster, ACataclysmRemainsMarker* Remains,
+								  FCataclysmStruckOnce* OncePerTarget)
 {
 	if (!IsValid(Caster) || !IsValid(Remains) || Remains->LeftFor.Get() != Caster)
 	{
@@ -511,6 +514,13 @@ int32 UCataclysmRemains::Detonate(AActor* Caster, ACataclysmRemainsMarker* Remai
 	if (World && Damage > 0.0f)
 	{
 		Struck = UCataclysmTargeting::FindEnemiesInSphere(World, Caster, At, DetonationRadiusCm);
+		// NOT AN ENEMY ANOTHER BLAST OF THE SAME GROUP STRUCK (`OncePerTarget`, the shotgun stat ruled 2026-12-05), so it
+		// is neither struck nor told nor passed an ailment below. `ExplodeForOverkill` asks the same record and notes
+		// whom it struck.
+		Struck.RemoveAll([OncePerTarget](const AActor* Enemy)
+		{
+			return !FCataclysmStruckOnce::MayStrike(OncePerTarget, Enemy);
+		});
 		for (const AActor* Enemy : Struck)
 		{
 			HealthBefore.Add(RemainsHealthOf(Enemy));
@@ -519,7 +529,7 @@ int32 UCataclysmRemains::Detonate(AActor* Caster, ACataclysmRemainsMarker* Remai
 		// AS ONE BLOW OF THE CASTER'S, sized by `Damage` at 100 per cent, unscaled by its increases: The Ferryman's
 		// burst's shape, a detonation sized by the dead creature's health.
 		Sent = UCataclysmSkillEffects::ExplodeForOverkill(Caster, /*Victim=*/nullptr, At, Damage, 100.0f,
-														  DetonationRadiusCm);
+														  DetonationRadiusCm, OncePerTarget);
 	}
 
 	UCataclysmAbilitySystemComponent* Theirs = RemainsAbilitySystemOf(Caster);

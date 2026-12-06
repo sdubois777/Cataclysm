@@ -5,6 +5,7 @@
 #include "CoreMinimal.h"
 #include "AbilitySystem/CataclysmGameplayAbility.h"
 #include "AbilitySystem/CataclysmSkillShape.h"
+#include "AbilitySystem/CataclysmStruckOnce.h"
 #include "CataclysmSkillTemplate.generated.h"
 
 class UCataclysmAbilitySystemComponent;
@@ -557,6 +558,20 @@ public:
 	int32 MinionsDetonated = 0;
 
 	/**
+	 * Which enemies the detonations of this skill's open group have struck, so each enemy is struck by one blast of the
+	 * group (`FCataclysmStruckOnce`, the shotgun stat ruled 2026-12-05). Null while no group is open, and always null for
+	 * a skill that can shotgun (`CanShotgun`).
+	 *
+	 * OPENED BY `DetonateOwnMinionsWhere` FOR ITS OWN CALL when nothing has opened one, so one landing's minions and
+	 * remains are one group. OPENED WIDER BY A CALLER whose instances are one group across several calls: a movement
+	 * skill's start and end, a scattered throw's points, and the projectiles of one fanned use or one throw (each
+	 * projectile carries its use's record, `ACataclysmProjectile::DetonationsOfItsUse`). READ BY THE BLASTS:
+	 * `ACataclysmMinion::ExplodeSetOffBy` for a minion, Mass Grave's chain included, and `UCataclysmRemains::Detonate`
+	 * for remains.
+	 */
+	TSharedPtr<FCataclysmStruckOnce> DetonationsStruck;
+
+	/**
 	 * The Fervour this skill's last use spent when its row states `SpendsAllFervour=1`: its own cost and every point
 	 * held beside it. Nought for every other skill and for a free start that pays nothing. Issue #2885, the Death
 	 * draft's N13, slice DS4: what `ScalingSource=FervourSpent` counts, the Wand's Requiem, "1% more for every Fervour
@@ -795,6 +810,24 @@ public:
 	 * immunity a skill's row states while it runs.
 	 */
 	static const TCHAR* BlowDelaySecondsStat;
+
+	/**
+	 * `can_shotgun`, a flag: above nought, every instance of a group this skill makes may strike the same enemy. The
+	 * owner, 2026-12-05: "There's a word for that in the arpg community. It's called "shotgunning" and it's incredibly
+	 * powerful and sought after. I think we can default them to not shotgun, and then add some generic t1 enchantments
+	 * that are things like, "all of your projectile attacks can now shotgun"". Asked with the skill's tags by
+	 * `CanShotgun`, wherever a group's record is made (`FCataclysmStruckOnce`). No base, no attribute.
+	 */
+	static const TCHAR* CanShotgunStat;
+
+	/**
+	 * Whether this skill's groups may strike one enemy with each instance: `can_shotgun` above nought, asked with the
+	 * skill's tags. False for a skill no character holds.
+	 */
+	bool CanShotgun() const;
+
+	/** A new record for a group of this skill's, or null when the skill can shotgun. */
+	TSharedPtr<FCataclysmStruckOnce> NewGroupRecord() const;
 
 	/**
 	 * The wait before a blow: the wind-up the animation gave, and the seconds a
@@ -1362,6 +1395,13 @@ protected:
 	 * impossible to evade. Issue #513.
 	 */
 	float HitTargets(const TArray<AActor*>& Targets, float DamagePercent = -1.0f);
+
+	/**
+	 * `HitTargets`'s blows, to every one of `Targets`. `HitTargets` calls it with the enemies a trap's ring has not yet
+	 * struck, when this use is the cast of a trap of a ring set off together (`ACataclysmMinion::WentOffTogetherWith`,
+	 * the shotgun stat ruled 2026-12-05), and with every target otherwise.
+	 */
+	float HitEveryTarget(const TArray<AActor*>& Targets, float DamagePercent);
 
 	/**
 	 * True while this skill deals hits that come AFTER its cast rather than as

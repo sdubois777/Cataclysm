@@ -5,6 +5,7 @@
 // For Blood Frenzy's count of bleeding enemies, by the tag the Bleed row grants (W10, issue #2972).
 #include "AbilitySystem/CataclysmAilments.h"
 #include "AbilitySystem/CataclysmDetonation.h"
+#include "AbilitySystem/CataclysmStruckOnce.h"
 #include "AbilitySystem/CataclysmRegeneration.h"
 // For a buried axe's row, captured when it is thrown. Issue #2764, slice 2a.
 #include "Character/CataclysmSkillLevels.h"
@@ -1825,11 +1826,21 @@ void UCataclysmProjectileSkill::ActivateAbility(
 		//
 		// NO PROJECTILE CAN FINISH BEFORE THIS LOOP DOES. `Fire` moves nothing; a projectile first moves on its own
 		// next tick. So every one of them is listed before `OnProjectileFinished` is first called.
+		//
+		// UNLESS THE SKILL CAN SHOTGUN (`CanShotgun`, the shotgun stat ruled 2026-12-05): then every projectile of the use
+		// may strike the same enemy. The record is kept all the same, for the landing that pays mana (`bShotguns`).
+		//
+		// AND THEY SHARE ONE RECORD OF WHOM THE DETONATIONS ALONG THEIR FLIGHTS HAVE STRUCK (`DetonationsOfItsUse`), so an
+		// enemy caught in the blasts several of them set off is struck by the first. Null for a skill that can shotgun.
 		if (ProjectilesThisUse > 1)
 		{
 			const TSharedPtr<TMap<TWeakObjectPtr<AActor>, int32>> LandedOn =
 				MakeShared<TMap<TWeakObjectPtr<AActor>, int32>>();
+			const bool bUseShotguns = CanShotgun();
+			const TSharedPtr<FCataclysmStruckOnce> BlastsOfTheUse = NewGroupRecord();
 			InFlight->JoinsAUse(LandedOn, 0);
+			InFlight->bShotguns = bUseShotguns;
+			InFlight->DetonationsOfItsUse = BlastsOfTheUse;
 
 			for (int32 Index = 1; Index < ProjectilesThisUse; ++Index)
 			{
@@ -1850,6 +1861,8 @@ void UCataclysmProjectileSkill::ActivateAbility(
 				Shot->CastBy = FreeRepeatCastBy;
 				Shot->HitFervourStatedInItsUse = HitFervourOfThisUse;
 				Shot->JoinsAUse(LandedOn, Index);
+				Shot->bShotguns = bUseShotguns;
+				Shot->DetonationsOfItsUse = BlastsOfTheUse;
 				LetItGlance(Shot);
 				Shot->OnFinished.AddUObject(
 					this, &UCataclysmProjectileSkill::OnProjectileFinished);
@@ -1964,6 +1977,14 @@ bool UCataclysmProjectileSkill::ThrowOneAtTheMarkedArea()
 
 	// ONE ENEMY IS STRUCK BY AT MOST ONE POINT OF ONE THROW, as one enemy is landed on by at most one projectile of a
 	// fanned throw (ruled 2026-10-12, R4, kept by the owner on 2026-12-05). A later throw may strike it again, as before.
+	// UNLESS THE SKILL CAN SHOTGUN (`CanShotgun`, the shotgun stat ruled 2026-12-05): then every point strikes every enemy
+	// in its radius.
+	//
+	// AND THE POINTS' DETONATIONS ARE ONE GROUP FOR THE THROW (`DetonationsStruck`), as a fanned use's are, so an enemy
+	// caught in the blasts of several points' minions is struck by the first. Put back when the throw is done.
+	const bool bThrowShotguns = CanShotgun();
+	TGuardValue<TSharedPtr<FCataclysmStruckOnce>> OneGroupOfDetonations(
+		DetonationsStruck, PointsThisThrow > 1 ? NewGroupRecord() : TSharedPtr<FCataclysmStruckOnce>());
 	TSet<AActor*> StruckThisThrow;
 	for (int32 Index = 0; Index < PointsThisThrow; ++Index)
 	{
@@ -1976,7 +1997,10 @@ bool UCataclysmProjectileSkill::ThrowOneAtTheMarkedArea()
 		// on those its blow landed on.
 		TArray<AActor*> Targets =
 			UCataclysmTargeting::FindEnemiesInSphere(GetWorld(), Self, Point, ScaledRadiusCm(), Params.MaxTargets);
-		Targets.RemoveAll([&StruckThisThrow](AActor* One) { return StruckThisThrow.Contains(One); });
+		if (!bThrowShotguns)
+		{
+			Targets.RemoveAll([&StruckThisThrow](AActor* One) { return StruckThisThrow.Contains(One); });
+		}
 		HitTargets(Targets);
 		for (AActor* Target : Targets)
 		{
@@ -2084,7 +2108,15 @@ void UCataclysmProjectileSkill::FinishOneShot(ACataclysmProjectile* Projectile)
 		// stopped by a wall detonates nothing beyond it. Its own radius is the line's width, so the circle a shot that
 		// stops on its first enemy lands in is the line's far end. ASKED OF EVERY SHOT since the finishing of the Death
 		// Cataclysm (2026-11-26); `DetonateOwnMinionsWhere` asks the key, or Lit Fuse.
-		DetonateOwnMinionsAlong(Projectile->StartedAt, Projectile->FurthestReached, ScaledRadiusCm());
+		//
+		// AS ONE OF ITS USE'S DETONATIONS (`DetonationsOfItsUse`, the shotgun stat ruled 2026-12-05): an enemy another
+		// projectile of the same fanned use or throw caught in its blasts is not struck by this one's. Null for a
+		// projectile fired alone, whose detonation opens its own group.
+		{
+			TGuardValue<TSharedPtr<FCataclysmStruckOnce>> AsOneOfItsUse(DetonationsStruck,
+																	   Projectile->DetonationsOfItsUse);
+			DetonateOwnMinionsAlong(Projectile->StartedAt, Projectile->FurthestReached, ScaledRadiusCm());
+		}
 
 		// AND THE CURSES ON WHAT IT STRUCK ARE COPIED OUTWARD. The Wand's
 		// Malefice: "copying every curse it already carries onto the two nearest
@@ -2323,10 +2355,16 @@ bool UCataclysmProjectileSkill::ThrowOne()
 	// RECORD OF WHICH FIRST LANDED ON EACH ENEMY, made for this throw alone, so one enemy is landed on by at most one
 	// projectile of a throw (R4 of 2026-10-12, kept by the owner on 2026-12-05) and the next throw may strike it again,
 	// as a rack always has.
+	//
+	// UNLESS THE SKILL CAN SHOTGUN, as a fanned use (`CanShotgun`, the shotgun stat ruled 2026-12-05). AND ONE RECORD OF
+	// WHOM THE THROW'S DETONATIONS HAVE STRUCK, as a fanned use's (`DetonationsOfItsUse`).
 	const int32 ShotsThisThrow = ProjectilesOfOneThrow();
 	const TSharedPtr<TMap<TWeakObjectPtr<AActor>, int32>> LandedOn = ShotsThisThrow > 1
 		? MakeShared<TMap<TWeakObjectPtr<AActor>, int32>>()
 		: TSharedPtr<TMap<TWeakObjectPtr<AActor>, int32>>();
+	const bool bThrowShotguns = ShotsThisThrow > 1 && CanShotgun();
+	const TSharedPtr<FCataclysmStruckOnce> BlastsOfTheThrow =
+		ShotsThisThrow > 1 ? NewGroupRecord() : TSharedPtr<FCataclysmStruckOnce>();
 	ACataclysmProjectile* Axe = nullptr;
 	for (int32 Index = 0; Index < ShotsThisThrow; ++Index)
 	{
@@ -2357,6 +2395,8 @@ bool UCataclysmProjectileSkill::ThrowOne()
 		if (LandedOn.IsValid())
 		{
 			Shot->JoinsAUse(LandedOn, Index);
+			Shot->bShotguns = bThrowShotguns;
+			Shot->DetonationsOfItsUse = BlastsOfTheThrow;
 		}
 
 		// AND EACH AXE OF A RACK GLANCES AS A SINGLE THROW DOES, when the row states bounces or a row of the
@@ -4212,27 +4252,44 @@ void UCataclysmSelfBuffSkill::EndTheRing()
 	// sets off in between lays bleed at its normal damage, as one going off at the end does.
 	const UCataclysmAbilitySystemComponent* Own =
 		Cast<UCataclysmAbilitySystemComponent>(GetAbilitySystemComponentFromActorInfo());
+	//
+	// ONE GROUP, since the shotgun stat (ruled 2026-12-05): the traps go off together, so an enemy in reach of several is
+	// struck by the first. Asked of this skill's tags now, while the skill is still held; a skill that can shotgun makes
+	// no record. The traps an enemy set off one by one during the frenzy came one after another and make no group.
+	const TSharedPtr<FCataclysmStruckOnce> Together = NewGroupRecord();
 	if (Own && Own->AbilityListIsLocked())
 	{
 		const FString Named = SkillName;
-		World->GetTimerManager().SetTimerForNextTick(FTimerDelegate::CreateLambda([Ring, Named]()
+		World->GetTimerManager().SetTimerForNextTick(FTimerDelegate::CreateLambda([Ring, Named, Together]()
 		{
-			SetOffTheRing(Ring, Named);
+			SetOffTheRing(Ring, Named, Together);
 		}));
 		return;
 	}
-	SetOffTheRing(Ring, SkillName);
+	SetOffTheRing(Ring, SkillName, Together);
 }
 
-int32 UCataclysmSelfBuffSkill::SetOffTheRing(const TArray<TWeakObjectPtr<ACataclysmMinion>>& Ring, const FString& Named)
+int32 UCataclysmSelfBuffSkill::SetOffTheRing(const TArray<TWeakObjectPtr<ACataclysmMinion>>& Ring, const FString& Named,
+											 const TSharedPtr<FCataclysmStruckOnce>& Together)
 {
 	int32 WentOff = 0;
 	for (const TWeakObjectPtr<ACataclysmMinion>& Each : Ring)
 	{
 		ACataclysmMinion* Trap = Each.Get();
-		if (IsValid(Trap) && !Trap->IsActorBeingDestroyed() && Trap->GoOffWhereItStands())
+		if (!IsValid(Trap) || Trap->IsActorBeingDestroyed())
+		{
+			continue;
+		}
+		// THE RING'S RECORD, held by the trap while its cast's blows land, which is inside `GoOffWhereItStands`: a strike
+		// with no wind-up lands in the same call (`WhenTheSwingConnects`). Cleared after, should the trap stand on.
+		Trap->WentOffTogetherWith = Together;
+		if (Trap->GoOffWhereItStands())
 		{
 			++WentOff;
+		}
+		if (IsValid(Trap))
+		{
+			Trap->WentOffTogetherWith.Reset();
 		}
 	}
 	UE_LOG(LogCataclysm, Log, TEXT("%s ended: %d of the %d traps it left in its ring were still standing and went off."),
@@ -4676,6 +4733,10 @@ void UCataclysmMovementSkill::DetonateWhereItArrived(const FVector& Start, const
 	case ECataclysmMovementMode::Blink:
 	{
 		// BOTH ENDS, COUNTED ONCE: `MinionsDetonated` is the last call's, so it is added up here.
+		//
+		// AND ONE GROUP OF DETONATIONS FOR BOTH ENDS (`DetonationsStruck`, the shotgun stat ruled 2026-12-05): the move
+		// detonates both at its arrival, in one call, so an enemy caught by blasts at both ends is struck by the first.
+		TGuardValue<TSharedPtr<FCataclysmStruckOnce>> BothEndsOneGroup(DetonationsStruck, NewGroupRecord());
 		const int32 AtStart = DetonateOwnMinionsAround(Start, Reach);
 		const int32 AtEnd = DetonateOwnMinionsAround(End, Reach);
 		MinionsDetonated = AtStart + AtEnd;
@@ -4749,15 +4810,28 @@ void UCataclysmMovementSkill::ExplodeAtBothEnds(const FVector& Began, const FVec
 	BlastDelivery.IncreasedDamageSpentPercent = LastNextUseIncreasePercent;
 	BlastDelivery.DamageMultiplierSpent = LastNextUseMoreMultiplier;
 
-	// TWO EXPLOSIONS AND NOT ONE MERGED SEARCH: an enemy within reach of both ends of a short move is struck by
-	// each. Widened by area of effect, as a row's zone is.
+	// TWO EXPLOSIONS AND NOT ONE MERGED SEARCH. Widened by area of effect, as a row's zone is.
+	//
+	// AN ENEMY WITHIN REACH OF BOTH ENDS IS STRUCK BY THE FIRST EXPLOSION ONLY, since the shotgun stat (ruled
+	// 2026-12-05): the two are one group, because both go off at the same moment, in this one call, once the move has
+	// arrived (`ActivateAbility` and the walked charge's end each call this once). Until that ruling such an enemy was
+	// struck by each, deliberately. A skill that can shotgun (`CanShotgun`) makes no record, and each explosion strikes
+	// every enemy in its reach, as before.
 	const float BlastRadiusCm = EndExplosionRadiusCm * AreaOfEffectMultiplier();
-	const FVector BothEnds[] = {Began, Ended};
-	for (const FVector& BlastAt : BothEnds)
+	const TSharedPtr<FCataclysmStruckOnce> BothEnds = NewGroupRecord();
+	const FVector Ends[] = {Began, Ended};
+	for (const FVector& BlastAt : Ends)
 	{
 		for (AActor* InTheBlast : UCataclysmTargeting::FindEnemiesInSphere(GetWorld(), Self, BlastAt, BlastRadiusCm))
 		{
-			UCataclysmSkillEffects::ApplyHit(Self, InTheBlast, Percent, SkillTags, BlastDelivery);
+			if (!FCataclysmStruckOnce::MayStrike(BothEnds.Get(), InTheBlast))
+			{
+				continue;
+			}
+			if (UCataclysmSkillEffects::ApplyHit(Self, InTheBlast, Percent, SkillTags, BlastDelivery) > 0.0f)
+			{
+				FCataclysmStruckOnce::NoteStruck(BothEnds.Get(), InTheBlast);
+			}
 		}
 	}
 }
@@ -7336,12 +7410,16 @@ void UCataclysmSummonSkill::Collapse()
 				StillOut.Add(Made.Get());
 			}
 		}
+		// ONE GROUP, since the shotgun stat (ruled 2026-12-05): every wisp bursts at once, so an enemy in reach of several
+		// bursts is struck by the first (`ACataclysmMinion::ExplodeAsOneOf`). A skill that can shotgun makes no record,
+		// and every burst strikes every enemy in its reach, as before.
+		const TSharedPtr<FCataclysmStruckOnce> AllAtOnce = NewGroupRecord();
 		for (const TWeakObjectPtr<ACataclysmMinion>& One : StillOut)
 		{
 			ACataclysmMinion* Bursting = One.Get();
 			if (IsValid(Bursting) && !UCataclysmSkillEffects::IsDead(Bursting))
 			{
-				Bursting->Explode();
+				Bursting->ExplodeAsOneOf(AllAtOnce.Get());
 				++BurstAtCollapse;
 			}
 		}

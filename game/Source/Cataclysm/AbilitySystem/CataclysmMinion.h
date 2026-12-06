@@ -8,6 +8,7 @@
 #include "AbilitySystem/CataclysmGameplayAbility.h"
 // For the row a W8 trap holds whole, `SkillTrapOwnRow` (issue #2972, slice WS3). It includes nothing of this file's.
 #include "AbilitySystem/CataclysmWeaponSkills.h"
+#include "AbilitySystem/CataclysmStruckOnce.h"
 #include "CataclysmMinion.generated.h"
 
 struct FCataclysmHitDelivery;
@@ -1093,6 +1094,14 @@ public:
 	void Explode();
 
 	/**
+	 * `Explode`, as one burst of a group whose bursts strike each enemy once (`FCataclysmStruckOnce`, the shotgun stat
+	 * ruled 2026-12-05): an enemy another burst of `OncePerTarget` struck is not struck, nor burned, by this one, and an
+	 * enemy this burst's blow lands on is noted. Grave Mouth's collapse (`CollapseBursts=1`) bursts its wisps through
+	 * this. Null is `Explode`. Not a `UFUNCTION`, because the record is not a reflected type.
+	 */
+	void ExplodeAsOneOf(struct FCataclysmStruckOnce* OncePerTarget);
+
+	/**
 	 * Blow up as `SetOffBy`'s area hit, then be destroyed: what a skill stating `Detonates=1` does to its caster's
 	 * minions (`UCataclysmSkillTemplate::DetonateOwnMinionsWhere`). Ruled by the coordinating session on 2026-11-26,
 	 * after the owner's play-test ("the minion pop from open grave seems to be doing barely any damage").
@@ -1108,6 +1117,9 @@ public:
 	 * which Mass Grave's chain passes as 0.4. Answers the figure the blast was worth before any defender, for Lingering
 	 * Rot's share: the largest it sent, or with nothing caught what it would have sent. Nought when it fell back to
 	 * `Explode`. Every detonation goes through `UCataclysmDetonation::Detonate`, which calls this.
+	 *
+	 * ONE BLAST OF ITS SKILL'S GROUP, since the shotgun stat (ruled 2026-12-05): an enemy another blast of
+	 * `SetOffBy->DetonationsStruck` struck is not struck by this one. With no group open, every enemy in reach is.
 	 */
 	float ExplodeSetOffBy(class UCataclysmSkillTemplate* SetOffBy, float ShareOfFigure = 1.0f);
 
@@ -2041,6 +2053,16 @@ public:
 	 */
 	TWeakObjectPtr<AActor> SkillTrapTriggeringEnemy;
 	mutable float SkillTrapTookFromItsEnemy = 0.0f;
+
+	/**
+	 * The record of whom the traps set off together with this one have struck, while they go off: a ring a self buff left
+	 * and sets off as it ends (`UCataclysmSelfBuffSkill::SetOffTheRing`, Death by a Thousand Cuts' "When the frenzy ends,
+	 * any remaining mines detonate simultaneously"). `UCataclysmSkillTemplate::HitTargets` asks it for the blows of this
+	 * trap's cast, so an enemy in reach of several of the ring's traps is struck by the first (`FCataclysmStruckOnce`, the
+	 * shotgun stat ruled 2026-12-05). Null for a trap an enemy sets off on its own, whenever it comes, and for a ring
+	 * whose skill can shotgun.
+	 */
+	TSharedPtr<FCataclysmStruckOnce> WentOffTogetherWith;
 
 	/** Keep `DealtToHealth` if `Struck` is the enemy that set this trap off and the blow is the largest on it so far. */
 	void NoteSkillTrapBlowOn(const AActor* Struck, float DealtToHealth) const;

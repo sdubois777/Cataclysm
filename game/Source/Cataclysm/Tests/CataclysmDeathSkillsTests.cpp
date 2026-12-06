@@ -43,6 +43,7 @@
 #include "EngineUtils.h"
 #include "GameFramework/CharacterMovementComponent.h"
 #include "GameplayEffect.h"
+#include "HAL/IConsoleManager.h"
 #include "Misc/ScopeExit.h"
 #include "Tests/CataclysmTestWorld.h"
 
@@ -6464,6 +6465,108 @@ bool FCataclysmDeathSkillsCarrionCrowsTest::RunTest(const FString&)
 	TestTrue(TEXT("set-up: a 40% blow takes health from the reference"), FortyPercent > 0.0f);
 	TestEqual(TEXT("at the creature struck, for 40% weapon damage"), DeathSkillHealthLost(Struck) - 2.0f * OneSwing,
 			  FortyPercent, 1.0f);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmShotgunGraveMouthTest,
+	"Cataclysm.Shotgun.GraveMouthsWispsBurstingTogetherStrikeAnEnemyInEveryBurstOnceUnlessTheSkillCanShotgun",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * THE SHOTGUN STAT, ruled 2026-12-05: Grave Mouth's wisps burst at once as it closes (`CollapseBursts=1`), so they are
+ * one group, and an enemy in reach of every burst is struck by one (`ACataclysmMinion::ExplodeAsOneOf`). A skill holding
+ * `can_shotgun` strikes it with each. Grave Mouth's own row, opened 12 m ahead with its eight wisps spawned by hand, as
+ * `Cataclysm.DeathSkills.GraveMouthStreamsEightWispsReservingTwoAndBurstsThemAllAsItCloses` opens it; the creature
+ * 13 m ahead stands in all eight 3 m bursts (each wisp's distance to it is printed). Three graves: no row; a
+ * `can_shotgun` row requiring `Keyword.Summon`, which Grave Mouth carries (the minion row); and one requiring
+ * `Type.Projectile`, which it does not (the projectile row).
+ */
+bool FCataclysmShotgunGraveMouthTest::RunTest(const FString&)
+{
+	using namespace CataclysmDeathSkillsTest;
+
+	const auto Close = [this](const TCHAR* ShotgunTags) -> float
+	{
+		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+		if (!TestNotNull(TEXT("set-up: a world"), World))
+		{
+			return -1.0f;
+		}
+		ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+		IConsoleVariable* CritRoll = IConsoleManager::Get().FindConsoleVariable(TEXT("Cataclysm.CritRoll"));
+		if (CritRoll)
+		{
+			CritRoll->Set(100.0f, ECVF_SetByConsole);
+		}
+		ON_SCOPE_EXIT
+		{
+			if (CritRoll)
+			{
+				CritRoll->Set(-1.0f, ECVF_SetByConsole);
+			}
+		};
+
+		const FCataclysmWeaponSkill Row = DeathRowOf(TEXT("Staff"), ECataclysmAbilitySlot::Special);
+		if (!TestEqual(TEXT("set-up: the Death Staff's Special row is Grave Mouth. If empty, DT_WeaponSkills is older "
+							"than the CSV"), Row.Name, FString(TEXT("Grave Mouth"))))
+		{
+			return -1.0f;
+		}
+		FDeathSkillCreature PlayersSide(World, FVector(0.0f, -100.0f * DeathSkillMetre, 0.0f), ECataclysmTeam::Players);
+		FDeathSkillFighter Caster(World, FVector::ZeroVector);
+		DeathSkillSideWithThePlayers(Caster, PlayersSide);
+		if (ShotgunTags)
+		{
+			FCataclysmStatModifier Shotgun;
+			Shotgun.Bucket = ECataclysmStatBucket::Flat;
+			Shotgun.Source = ECataclysmModifierSource::Enchantment;
+			Shotgun.Value = 1.0f;
+			Shotgun.RequiredTags = UCataclysmSkillShapes::TagsFromCell(ShotgunTags);
+			TMap<FName, FCataclysmStatInputs> Lines;
+			Lines.FindOrAdd(FName(UCataclysmSkillTemplate::CanShotgunStat)).Modifiers.Add(Shotgun);
+			Caster.AbilitySystem->SetStatInputs(MoveTemp(Lines));
+		}
+		FDeathSkillCreature PastTheGrave(World, FVector(13.0f * DeathSkillMetre, 0.0f, 0.0f), ECataclysmTeam::Monsters);
+		UCataclysmSummonSkill* Grave = GrantDeathRow<UCataclysmSummonSkill>(Caster.AbilitySystem, Caster.Actor, Row);
+		TArray<ACataclysmMinion*> Wisps;
+		ON_SCOPE_EXIT { DeathSkillClear(Wisps); };
+		if (!TestNotNull(TEXT("set-up: the row is granted"), Grave)
+			|| !TestTrue(TEXT("set-up: the grave is torn open"), ActivateDeathSkill(Caster.AbilitySystem, Grave)))
+		{
+			return -1.0f;
+		}
+		for (int32 Spawn = 0; Spawn < 8; ++Spawn)
+		{
+			Grave->SpawnTick();
+		}
+		for (ACataclysmMinion* Made : Grave->Minions)
+		{
+			Wisps.Add(Made);
+			AddInfo(FString::Printf(TEXT("a wisp %.2f m from the creature"),
+									FVector::Dist2D(Made->GetActorLocation(), PastTheGrave.Actor->GetActorLocation())
+										/ DeathSkillMetre));
+		}
+		if (!TestEqual(TEXT("set-up: eight wisps"), Wisps.Num(), 8))
+		{
+			return -1.0f;
+		}
+		Grave->Collapse();
+		TestEqual(TEXT("set-up: as the grave closed all eight burst"), Grave->BurstAtCollapse, 8);
+		return DeathSkillHealthLost(PastTheGrave);
+	};
+
+	const float Plain = Close(nullptr);
+	const float Minions = Close(TEXT("Keyword.Summon"));
+	const float Projectiles = Close(TEXT("Type.Projectile"));
+	AddInfo(FString::Printf(TEXT("the creature in every burst lost %.2f, %.2f and %.2f"), Plain, Minions, Projectiles));
+	if (!TestTrue(TEXT("set-up: the creature was struck with no row"), Plain > 0.0f))
+	{
+		return false;
+	}
+	TestEqual(TEXT("with the minion row it is struck by all eight bursts: eight times what one struck it for"), Minions,
+			  Plain * 8.0f, Plain * 0.08f);
+	TestEqual(TEXT("with only the projectile row, which Grave Mouth does not carry, it is struck by one"), Projectiles,
+			  Plain, Plain * 0.01f);
 	return true;
 }
 

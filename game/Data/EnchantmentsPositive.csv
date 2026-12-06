@@ -398,3 +398,6 @@ Positive_Veilstep_takes_you_behind_the_enemy_you_aim_at_w,"Veilstep takes you be
 Positive_Your_Soul_Snare_drags_every_snared_enemy_3_meter,Your Soul Snare drags every snared enemy 3 meters toward where you aimed,Generic,3.0,"Item.Weapon.Wand, Element.Death, Slot.Support",False,,0
 Positive_Death_Rattle_drags_every_enemy_it_rattles_2_mete,Death Rattle drags every enemy it rattles 2 meters toward the point you cast it on,Generic,3.0,"Item.Weapon.Greataxe, Element.Death, Slot.Support",False,,0
 Positive_Your_Grasping_Dead_drags_every_enemy_it_seizes_t,Your Grasping Dead drags every enemy it seizes to the centre before holding it,Generic,3.0,"Item.Weapon.Staff, Element.Death, Slot.Support",False,,0
+Positive_Your_projectile_skills_can_shotgun_everything_o,Your projectile skills can shotgun: everything one use sends out at once can strike the same enemy,Generic,1.0,Type.Projectile,False,,0
+Positive_Your_trap_skills_can_shotgun_everything_one_use,Your trap skills can shotgun: everything one use sends out at once can strike the same enemy,Generic,1.0,Type.Trap,False,,0
+Positive_Your_skills_that_raise_minions_can_shotgun_ever,Your skills that raise minions can shotgun: everything one use sends out or detonates at once can strike the same enemy,Generic,1.0,Keyword.Summon,False,,0
