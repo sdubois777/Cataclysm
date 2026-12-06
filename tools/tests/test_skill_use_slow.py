@@ -17,7 +17,8 @@ WHAT IS CHECKED:
   3. a press, not a free start, begins the slow or, for a movement skill, ends it, after the swing's clip is chosen;
   4. the slots that slow are the basic attack, Heavy, Special and Ultimate, and an aura or a movement skill never does;
   5. a self buff, a summon and a deployable slow for their swing only, and a projectile's act ends when its shots leave;
-  6. what keeps pace with the player reads its speed without the slow.
+  6. the slow is held a named grace of 0.05 s past the swing, so a held basic attack never reads the whole speed;
+  7. what keeps pace with the player reads its speed without the slow.
 """
 
 from __future__ import annotations
@@ -29,6 +30,7 @@ REPO_ROOT = pathlib.Path(__file__).resolve().parents[2]
 SOURCE = REPO_ROOT / "game" / "Source" / "Cataclysm"
 PLAYER_H = SOURCE / "Character" / "CataclysmPlayerCharacter.h"
 PLAYER_CPP = SOURCE / "Character" / "CataclysmPlayerCharacter.cpp"
+TEMPLATE_H = SOURCE / "AbilitySystem" / "CataclysmSkillTemplate.h"
 TEMPLATE_CPP = SOURCE / "AbilitySystem" / "CataclysmSkillTemplate.cpp"
 SHAPES_CPP = SOURCE / "AbilitySystem" / "CataclysmSkillTemplates.cpp"
 
@@ -131,6 +133,19 @@ def test_a_buff_summon_and_deployable_slow_for_their_swing_and_a_shot_ends_the_a
     release = release[:release.index("const float Delay = Params.CastDelaySeconds;")]
     assert squeeze(release).rstrip().endswith("NoteTheActIsOver(); };"), (
         "a projectile skill no longer ends its act when the last shot of a use leaves")
+
+
+def test_the_slow_is_held_a_named_grace_past_the_swing() -> None:
+    """The coordinating session's ruling of 2026-12-06: a named grace of 0.05 s on the slow's swing timer, so a held
+    basic attack, asked for again on the frame after its last swing's time, never reads the whole speed between swings."""
+    found = re.findall(r"\bSkillUseSlowGraceSeconds\s*=\s*([0-9.]+)f\s*;", code(TEMPLATE_H))
+    assert found == ["0.05"], f"SkillUseSlowGraceSeconds should be stated once, as 0.05f: found {found}"
+    begin = squeeze(body(code(TEMPLATE_CPP), "void UCataclysmSkillTemplate::BeginTheUseSlow()", "the template"))
+    assert "const float Seconds = Swing + SkillUseSlowGraceSeconds;" in begin, (
+        "the slow's swing timer is no longer set for the swing's time and the grace")
+    # The comment naming bLoop is stripped with the others, so the timer's call reads "}), Seconds, false);".
+    assert "SetTimer(SlowSwingTimer," in begin and "}), Seconds, false);" in begin, (
+        "the slow's swing timer is no longer set for Seconds, the swing and the grace")
 
 
 def test_what_keeps_pace_with_the_player_reads_its_speed_without_the_slow() -> None:

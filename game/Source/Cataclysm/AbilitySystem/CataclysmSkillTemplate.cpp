@@ -927,12 +927,14 @@ void UCataclysmSkillTemplate::BeginTheUseSlow()
 	bSlowSwingTimeLeft = false;
 
 	UWorld* World = GetWorld();
-	const float Seconds = SecondsOfTheWholeSwing();
+	const float Swing = SecondsOfTheWholeSwing();
 	if (World)
 	{
 		World->GetTimerManager().ClearTimer(SlowSwingTimer);
-		if (Seconds > 0.0f)
+		if (Swing > 0.0f)
 		{
+			// THE GRACE, so the next swing of a held attack is asked for before the slow can lift.
+			const float Seconds = Swing + SkillUseSlowGraceSeconds;
 			bSlowSwingTimeLeft = true;
 			const TWeakObjectPtr<UCataclysmSkillTemplate> Skill(this);
 			World->GetTimerManager().SetTimer(SlowSwingTimer, FTimerDelegate::CreateWeakLambda(Slowed, [Skill]()

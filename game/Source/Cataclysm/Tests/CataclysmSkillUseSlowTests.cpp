@@ -5,6 +5,7 @@
 #if WITH_AUTOMATION_TESTS
 
 #include "AbilitySystem/CataclysmAbilitySystemComponent.h"
+#include "AbilitySystem/CataclysmBasicAttack.h"
 #include "AbilitySystem/CataclysmCombatAttributeSet.h"
 #include "AbilitySystem/CataclysmCommand.h"
 #include "AbilitySystem/CataclysmMinion.h"
@@ -704,6 +705,152 @@ bool FCataclysmSkillUseSlowPaceTest::RunTest(const FString&)
 			  ACataclysmCharacterBase::WalkSpeedToKeepPaceWithCmOf(Player.Character), Before, 0.01f);
 	TestEqual(TEXT("**the imp is given the same walking speed as before the slow**"),
 			  UCataclysmCommand::CommandedWalkSpeedCmPerSecond(Imp), ImpBefore, 0.01f);
+	return true;
+}
+
+// --------------------------------------------------------------------------
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmSkillUseSlowHeldBasicAttackTest,
+	"Cataclysm.SkillUseSlow.AHeldBasicAttackNeverReadsWholeSpeedBetweenSwings",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * The coordinating session's ruling of 2026-12-06: a held basic attack never reads the whole walking speed between two
+ * swings, and once the hold ends the speed is whole again after the last swing and the grace
+ * (`UCataclysmSkillTemplate::SkillUseSlowGraceSeconds`). A strike on the BasicAttack slot is held for four swings at 2.1
+ * attacks a second, a swing every 0.476 s, then let go. THAT RATE IS CHOSEN SO THE SWING'S TIME IS NOT A WHOLE NUMBER OF
+ * FRAMES: at two a second, 0.5 s is thirty frames exactly, and whether a timer or a swing falls on that boundary first
+ * would be decided by rounding in two clocks, not by the code.
+ *
+ * FRAME BY FRAME, IN THE ENGINE'S ORDER (`UWorld::Tick` in LevelTick.cpp): the world's clock moves on, the controller
+ * decides whether to swing in the pre-physics group exactly as `ACataclysmPlayerController` does
+ * (`UCataclysmBasicAttack::IntervalHasPassed`, then `UCataclysmBasicAttack::Swing`), and the timer manager ticks after
+ * the post-physics group. The speed is read after the swing and again after the timers, which is what the rest of the
+ * frame sees. Read that way, a swing's timer falls due on the frame before the next swing is allowed, because the timer
+ * manager's clock trails the world's by the frame the swing was made in; without the grace that frame reads whole.
+ * Frames are 1/60 s. At 2.1 a second, with no grace, the timer falls due at the end of the 28th frame after a swing
+ * and the next swing is allowed on the 29th, so each gap reads whole once; with the grace the timer falls due on the
+ * 31st, after the swing has started it again. STANDING: the player at the origin and nobody else.
+ */
+bool FCataclysmSkillUseSlowHeldBasicAttackTest::RunTest(const FString&)
+{
+	using namespace CataclysmSkillUseSlowTest;
+
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("set-up: a world"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+
+	FSlowedPlayer Player(World);
+	if (!TestTrue(TEXT("set-up: a player character with an ability system and a movement component"), Player.IsReady()))
+	{
+		return false;
+	}
+	UCataclysmStrikeSkill* Basic = GrantSlowTestSkill<UCataclysmStrikeSkill>(
+		Player.System, Player.Character, ECataclysmAbilitySlot::BasicAttack, StrikeParams, TEXT("Basic Attack"),
+		TEXT("Element.Demonic, Type.Melee"));
+	constexpr float AttacksASecond = 2.1f;
+	Player.System->SetNumericAttributeBase(UCataclysmCombatAttributeSet::GetAttackSpeedAttribute(), AttacksASecond);
+	const float Before = Player.Walk();
+	const float Halved = Before * ACataclysmPlayerCharacter::SkillUseMovementSpeedShare;
+	const float Interval = UCataclysmBasicAttack::SecondsBetweenSwingsFor(Player.System);
+	if (!TestNotNull(TEXT("set-up: the basic attack is granted"), Basic)
+		|| !TestEqual(TEXT("set-up: at 2.1 attacks a second the basic attack swings every 0.476 s"), Interval,
+					  1.0f / AttacksASecond, 0.001f))
+	{
+		return false;
+	}
+
+	constexpr float Frame = 1.0f / 60.0f;
+	constexpr int32 SwingsHeld = 4;
+	const float Grace = UCataclysmSkillTemplate::SkillUseSlowGraceSeconds;
+	float LastSwing = -1'000.0f;
+	int32 Swings = 0;
+	int32 WholeFramesWhileHeld = 0;
+	float FirstWholeWhileHeld = -1.0f;
+
+	// ONE FRAME: the clock, the controller's swing while held, a reading, the timers, a second reading.
+	auto StepFrame = [&](bool bHeld, TArray<float>& Readings)
+	{
+		++GFrameCounter;
+		World->TimeSeconds += Frame;
+		const float Now = World->GetTimeSeconds();
+		if (bHeld && UCataclysmBasicAttack::IntervalHasPassed(LastSwing, Now, Interval))
+		{
+			Player.Refill();
+			if (UCataclysmBasicAttack::Swing(Player.System))
+			{
+				LastSwing = Now;
+				++Swings;
+			}
+		}
+		Readings.Add(Player.Walk());
+		World->GetTimerManager().Tick(Frame);
+		Readings.Add(Player.Walk());
+		return Now;
+	};
+
+	// HELD, until the fourth swing has started: the three gaps between four swings are read. The fourth swing's own
+	// time is read after the hold ends, below.
+	TArray<float> Readings;
+	while (Swings < SwingsHeld)
+	{
+		Readings.Reset();
+		const float Now = StepFrame(/*bHeld=*/true, Readings);
+		if (Swings == 0)
+		{
+			continue;
+		}
+		for (const float Read : Readings)
+		{
+			if (!FMath::IsNearlyEqual(Read, Halved, 0.01f))
+			{
+				++WholeFramesWhileHeld;
+				if (FirstWholeWhileHeld < 0.0f)
+				{
+					FirstWholeWhileHeld = Now;
+				}
+			}
+		}
+		if (Now > 10.0f)
+		{
+			break; // A hold that never reaches four swings is reported by the set-up check below, not run for ever.
+		}
+	}
+	TestEqual(TEXT("set-up: the hold swung four times"), Swings, SwingsHeld);
+	TestEqual(FString::Printf(TEXT("**while held, no reading of the walking speed is whole between swings** (the "
+								   "first whole one at %.3f s)"), FirstWholeWhileHeld),
+			  WholeFramesWhileHeld, 0);
+
+	// LET GO. Slowed through the last swing's time and the grace, less the frame by which the timer manager's clock
+	// trails the world's; whole from a frame past the grace onward.
+	const float SlowedUntil = LastSwing + Interval + Grace - 1.5f * Frame;
+	const float WholeFrom = LastSwing + Interval + Grace + 1.5f * Frame;
+	int32 WholeTooEarly = 0;
+	int32 SlowedTooLate = 0;
+	while (World->GetTimeSeconds() < LastSwing + Interval + Grace + 0.2f)
+	{
+		Readings.Reset();
+		const float Now = StepFrame(/*bHeld=*/false, Readings);
+		for (const float Read : Readings)
+		{
+			if (Now <= SlowedUntil && !FMath::IsNearlyEqual(Read, Halved, 0.01f))
+			{
+				++WholeTooEarly;
+			}
+			if (Now >= WholeFrom && !FMath::IsNearlyEqual(Read, Before, 0.01f))
+			{
+				++SlowedTooLate;
+			}
+		}
+	}
+	TestEqual(TEXT("**let go, the speed stays halved through the last swing's time and the grace**"), WholeTooEarly,
+			  0);
+	TestEqual(TEXT("**and is whole once the last swing and the grace are over**"), SlowedTooLate, 0);
+	TestEqual(TEXT("set-up: no swing was made after the hold ended"), Swings, SwingsHeld);
+	TestFalse(TEXT("and nothing is counted as slowing the player"), Player.System->IsSlowedBySkillUse());
 	return true;
 }
 

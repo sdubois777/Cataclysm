@@ -27521,9 +27521,9 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmChannellingWalkingSpeedTest,
  * hold a stale speed. What this test holds is that the speed is worked out again when channelling begins and when
  * it ends.
  *
- * EVERY SPEED IS A RATIO OF THE ONE READ BEFORE ANY SKILL WAS USED. Half of it the moment the spin is used; all of
- * it once the spin has ended by its own timer; half again on a second use; all of it the moment that use is ended
- * from outside. THE COUNT OF REFRESHES MADE ON THE STEP DOES NOT MOVE, so each change came by the announcement.
+ * EVERY SPEED IS A RATIO OF THE ONE READ BEFORE ANY SKILL WAS USED. Half of it the moment the spin is used, and half
+ * again for the skill-use slow (since 2026-12-06); all of it once the spin has ended by its own timer; the same
+ * quarter again on a second use; all of it the moment that use is ended from outside. THE COUNT OF REFRESHES MADE ON THE STEP DOES NOT MOVE, so each change came by the announcement.
  *
  * STANDING: the player at the origin and nobody else.
  */
@@ -27598,8 +27598,10 @@ bool FCataclysmChannellingWalkingSpeedTest::RunTest(const FString&)
 	{
 		return false;
 	}
-	TestEqual(TEXT("the moment channelling begins, the walking speed is half what it was"), Movement->MaxWalkSpeed,
-			  Before * 0.5f, 0.01f);
+	// THE ROW'S HALF AND THE SKILL-USE SLOW'S. Since 2026-12-06 a press on the Heavy slot also slows its user for as long
+	// as the use lasts (`ACataclysmPlayerCharacter::SkillUseMovementSpeedShare`), applied last, after this row.
+	TestEqual(TEXT("the moment channelling begins, the walking speed is the row's half and the skill-use slow's"),
+			  Movement->MaxWalkSpeed, Before * 0.5f * ACataclysmPlayerCharacter::SkillUseMovementSpeedShare, 0.01f);
 
 	// IT ENDS BY ITS OWN TIMER. Four and a half seconds, which is past its three and any wind-up before them.
 	CataclysmTestWorld::RunClock(World, 4.5f);
@@ -27619,8 +27621,8 @@ bool FCataclysmChannellingWalkingSpeedTest::RunTest(const FString&)
 	{
 		return false;
 	}
-	TestEqual(TEXT("a second channel halves the walking speed again"), Movement->MaxWalkSpeed, Before * 0.5f,
-			  0.01f);
+	TestEqual(TEXT("a second channel gives the row's half and the skill-use slow's again"), Movement->MaxWalkSpeed,
+			  Before * 0.5f * ACataclysmPlayerCharacter::SkillUseMovementSpeedShare, 0.01f);
 	CancelFromOutside(System, Spin);
 	if (!TestFalse(TEXT("set-up: the spin was ended from outside and the player is not channelling"),
 				   Spin->IsActive() || System->IsChannelling()))

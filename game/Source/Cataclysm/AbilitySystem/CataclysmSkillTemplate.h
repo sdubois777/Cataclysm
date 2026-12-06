@@ -712,6 +712,14 @@ public:
 	 */
 	float SecondsOfTheWholeSwing() const;
 
+	/**
+	 * Seconds the slow is held past the end of a swing's time, so a held basic attack never reads the whole speed
+	 * between two swings. The next swing is asked for on the first frame after the last one's time has passed, which is
+	 * up to a frame after the swing's timer has fired; without this the speed would be whole for that frame. The
+	 * coordinating session's ruling of 2026-12-06: a named grace of 0.05 s, about three frames at 60 a second.
+	 */
+	static constexpr float SkillUseSlowGraceSeconds = 0.05f;
+
 	/** Whether this use is slowing its user now. Public so a test can ask. */
 	bool IsSlowingItsUser() const
 	{
