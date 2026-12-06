@@ -51,29 +51,9 @@ public:
 	/** Its whole: the Psyker it is a third of. */
 	TWeakObjectPtr<ACataclysmPsykerCharacter> Whole;
 
-	/**
-	 * Jumps to `To`: stands still for `WaitSeconds` playing the Dodge clip, then flies there over `JumpSeconds` playing
-	 * the Jump clip, and lands. From `NowSeconds`, in world seconds. With no wait it plays the Jump clip at once.
-	 */
-	void BeginJump(const FVector& To, float WaitSeconds, float JumpSeconds, float NowSeconds);
-
-	/** The jump's course at `NowSeconds`. Called each frame; public so a test can step it. */
-	void StepTheJump(float NowSeconds);
-
-	/** Between `BeginJump` and the landing. */
-	bool bJumping = false;
+	// ITS JUMP (`BeginJump`, `StepTheJump`, `bJumping`) IS THE PSYKER'S since 2026-12-05, when the Psyker began jumping
+	// to its room's middle for Psychic Nova.
 
 	/** When it last threw Hurled Ruin, in world seconds; -1 before its first. */
 	float LastThrewAtSeconds = -1.0f;
-
-	/** How high the jump's arc rises at its middle. A look, nothing reads it. */
-	static constexpr float JumpArcHeightCm = 300.0f;
-
-private:
-	FVector JumpFrom = FVector::ZeroVector;
-	FVector JumpTo = FVector::ZeroVector;
-	float JumpBeganAtSeconds = 0.0f;
-	float JumpWaitSeconds = 0.0f;
-	float JumpLengthSeconds = 0.0f;
-	bool bJumpClipStarted = false;
 };

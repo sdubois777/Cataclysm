@@ -7344,6 +7344,7 @@ were read for principles only, by the owner's "Inspiration is fine, copying is n
 | The Fall: the last conduit breaks and it lands, taking 50% more damage for 6 seconds | end of 2 | Be near it and spend everything |
 | Mirror Split | 3 | Kill as many of its three bodies as possible before they join |
 | Psychic Collapse: a ring at its feet, cast as the bodies join and every 20 seconds after | 3 | Walk out |
+| Psychic Nova: every 25 seconds it jumps to the room's middle and, after a 2.0 s channel, strikes everything in the room at 400% of a hit, except what a stone pillar, Soul Anchor or Psychic Conduit shelters from the middle | 1, 2, 3 | Get behind a pillar, an anchor or a conduit; the shelter behind each is drawn |
 | Psychic Bolt: a quick cast at a target beyond 3 m, at 30% of a hit | 1, 3 | Step aside from it, or take it |
 | Psychic Pressure: an aura striking everything within 6 m of it once a second, at 10% of a hit, its reach drawn as a ring on the floor that follows it | 1, 2, 3 | Stand off, or recover the health |
 | Pillar shots: each anchor and conduit standing fires a shot at where the nearest player stands once every 2 seconds, at 10% of a hit, from anywhere in the room | 1, 2, 3 | Step aside from the shots, or break the pillars |
@@ -7367,6 +7368,16 @@ were read for principles only, by the owner's "Inspiration is fine, copying is n
   every other choice. A boss stays immune to taunts (the owner, verbatim: "yeah leave them immune to taunts"), so in
   play it always takes the player. Its areas still strike
   minions inside them. Ordinary creatures and ordinary dungeons' bosses keep taking the nearest hostile thing.
+- **Psychic Nova, 2026-12-05.** After the owner's third play, which they won in 83 seconds with none of its attacks
+  reaching their health, every 25 seconds it jumps to the room's middle (2.042 seconds), channels for 2.0 seconds
+  and strikes everything in the room at 400% of a hit. What a stone pillar, a Soul Anchor or a Psychic Conduit
+  stands in front of, seen from the room's middle, is spared: the test is a line in the floor's plane from the
+  middle to the target passing within the blocker's radius, so it matches what is drawn. A blocker broken during
+  the channel shelters nothing. The whole room is tinted for the whole warning, and the shelter behind each
+  blocker is drawn in its own colour from the blocker to the wall. **It is the one marker larger than the cap for
+  the body it stands in**, because it is escaped by cover and not by walking. The worst-placed player is 11.2
+  metres from shelter, 2.8 seconds at the default speed. Only in its round room; never while it is split. Ruled
+  by the coordinating session under the owner's delegation; `docs/DECISIONS.md` has the reasons and the research.
 - **It is never fully immune**, and while it is in the air its health stops at 31% until the conduits break. The
   project owner chose this on 2026-12-04 ("Keep ban + 31% floor"), keeping the rule that no boss has a window in
   which it cannot be hurt.
@@ -7385,7 +7396,7 @@ were read for principles only, by the owner's "Inspiration is fine, copying is n
 - **Every telegraph is escaped by walking** under the wind-up rule in "How long a wind-up lasts", **except where
   a Cataclysm's boss is allowed more** ("The wind-up has a ceiling", 2026-12-05): Hurled Ruin, Dive and Mind Rain
   are warned for less than their size asks. No marker is larger than the cap for the body it stands in, 6.72 metres
-  unscaled and 7.76 metres at the Cataclysm Boss rung. Until 2026-12-05 this said "its 6.5 metre cap", which is
+  unscaled and 7.76 metres at the Cataclysm Boss rung, except Psychic Nova's tint of the whole room (below). Until 2026-12-05 this said "its 6.5 metre cap", which is
   the standard 0.48 metre body's cap and smaller than the Psyker's.
 - **Its health, its pillars and its steady damage, 2026-12-05.** After playing the fight the project owner said,
   verbatim: "I did the boss fight, and it was extremely easy. That guy needs a lot more health"; "the things that spawn that you have to destroy need a lot more health as well. They died in seconds"; and "Also, make sure that boss actually does damage. Not everything needs to be some slow wind up ability the player can dodge, it's ok if they get hit by stuff. This is a gear check as well as a boss fight". So it holds five

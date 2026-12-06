@@ -2,6 +2,52 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-05 — The Psyker after the owner's win: no floor source is eaten, the log says the player's shield and speed, three areas follow a walk-out rule, and Psychic Nova strikes the room from its middle except behind cover
+
+**Affects:** `game/Source/Cataclysm/Character/CataclysmEnemyModifiers.cpp` (Infernal Sacrifice and 1 On 1's eating), `CataclysmHitLog.h` and `.cpp` (the hit line), `CataclysmPsykerCharacter.h` and `.cpp` (the fight-start line, the three areas, Psychic Nova and its shelters, and the jump, moved from `CataclysmPsykerBodyCharacter`), `game/Source/Cataclysm/AbilitySystem/CataclysmTelegraphMarker.h` and `.cpp` (`ShowSector`), `docs/Proposal_Psyker_Boss_Fight.md` (row 14 and "The owner's third play, 2026-12-05"), `docs/Cataclysm_GDD_v2.md` ("The Psyker, the Demonic Cataclysm's boss"), and `tools/tests/test_psyker_matches_the_design.py`.
+
+### What the log showed
+
+The owner won on the packaged build of development `a427f2554`, in 83 seconds. All 16 of the boss's targeted casts were begun on the player; 8 blows landed 156 in all, and none reached health. The log could not say what absorbed them or how fast the player moved. A Sacrificial dungeon had given the boss Infernal Sacrifice, which ate all three Soul Anchors in its first 24 seconds. Half the damage on the boss was the player's Bolt Turrets.
+
+### What the coordinating session ruled, the same day
+
+1. **A floor source is never eaten.** Infernal Sacrifice and 1 On 1's eating pass over a Soul Anchor, a Psychic Conduit or any other floor source: it is a rule's object, not an ally. A defect fix, not a judgement.
+2. **The log says what absorbed a blow and how fast the player moves.** The player's hit line adds what the energy shield and the temporary absorb took, when either took any; the Psyker says, once, the player's walk speed, energy shield and health when it first takes the player.
+3. **Hurled Ruin, Mind Rain and Dive follow one rule: radius = 4 m/s x (warning - 0.3 s).** A judgement: the default walking speed after 0.3 seconds to see the marker. Hurled Ruin 4.4 m over 1.4 s (a 0.7 s wind-up and a 0.7 s flight, its flight's speed set by the distance, its circle drawn where the player stands); Mind Rain three circles of 4.4 m, one every 0.7 s, each where the player stands as it is placed; Dive a line 9.6 m wide to the room's wall. **No health change.**
+4. **Psychic Nova**, in every phase: a jump to the room's middle, a 2.0 s channel, 400% of a hit, every 25 seconds. The source is the room's middle at a fixed height. Shelter is a 2D segment-against-circle test, not a physics trace. Stone pillars and each standing Soul Anchor or Psychic Conduit block it, and a pillar that breaks during the channel is tested again at the strike. About 4 s of warning in all (2.042 s of jump and 2.0 s of channel). No rotating second attack.
+5. **Its telegraph is the room-wide tint and the shelter behind each blocker drawn as a sector**, the colour and contrast this session's choice, for the owner to judge at play.
+
+### The research, re-read on 2026-12-05 before this entry was written
+
+| Game | What it does | Source |
+|---|---|---|
+| World of Warcraft, Sindragosa | Players "in line of sight of one of the bomb explosions take ~24k damage"; "You need to hide behind Ice Tombs to avoid this damage". The tombs are players the raid frees by breaking them, and on 25-player heroic the advice is to "avoid destroying any tombs until after the fourth Frost Bomb" | warcraft.wiki.gg/wiki/Sindragosa_(tactics) |
+| Final Fantasy XIV, Garuda (The Howling Eye, Hard) | Mistral Song: "Players need to hide behind stone pillars to avoid the damage". Her Friction and Wicked Wheel damage the pillars, and so do her Plumes while alive. Aerial Blast: "The amount of damage dealt depends on the number of stone pillars kept alive" | ffxiv.consolegameswiki.com/wiki/The_Howling_Eye_(Hard) |
+| Path of Exile 2, Xyclucian (Act 3) | "Players can hide behind the stone pillars to avoid damage from most of the bosses ranged abilities." The page does not say these pillars break | maxroll.gg/poe2/getting-started/act-3-boss-guide |
+| Diablo IV, Echo of Lilith | "3 warning markers are created on the ground"; "One second later" her clones land on them. Ground Slam deals "lethal damage in a large circle" "After a short delay", with no figure | maxroll.gg/d4/bosses/echo-of-lilith |
+
+**Three corrections to the proposal sent to the coordinating session**, none of which changes a ruling: Sindragosa's page gives "~24k damage" rather than "heavy damage"; its advice on the tombs is for 25-player heroic only; and Xyclucian's page says "the bosses ranged abilities".
+
+**What the research settles:** an attack from one point may cover the whole arena when objects in it block it by line of sight, and that cover may be destroyed, at a cost to the player. **What it does not settle:** the wind-up, the size, the damage and which objects block. No page gave a figure for a warning; every figure here is a judgement.
+
+### Judgements made in building it
+
+- **Each shelter is a sector from the blocker's centre to the wall**, its edges the lines from the room's middle that touch the blocker, so the drawn edge and the strike's test agree; a test checks a point just inside and just outside each edge. Each pillar, 8 m out with a 2 m radius, shelters 29°, 11.4 m across at the wall. The worst-placed player, at the wall half-way between two pillars, is 11.2 m from shelter: 2.8 s at 4 m a second, inside the 4 s warning.
+- **Colour: cyan, `30E0FF`, fill 0.45, drawn one marker thickness above the tint.** Cyan is the far side of the colour wheel from the warning's red; 0.45 is more than the tint's 0.35 so safe ground reads over it. Every band is drawn whole from the first frame, since nothing counts down on safe ground.
+- **The tint is the one marker larger than the cap for the body it stands in** ("The wind-up has a ceiling"): the cap exists so a marker can be walked out of, and this one is answered by cover.
+- **The clip is Attack5 slowed to about 0.497 of its speed**, so its strike lands as the channel ends, rather than a hover loop and a release. Slowing a clip to strike at a chosen time is code Psychic Collapse already uses, and Collapse is the same kind of burst.
+- **It strikes everything hostile in the room**, the player's minions included, as its other areas do. The proposal said "every player". The owner's rule that a Cataclysm boss attacks the player is about whom it chooses, not what its areas strike.
+- **When Psychic Collapse and the Nova are due together, Psychic Collapse goes first.** It is the finale, and the Nova is the next attack it begins.
+- **Only in its round room**, whose pillars are the shelter: elsewhere a Nova could not be escaped. Its split bodies never cast it. The first is 25 seconds after the fight begins.
+- **Markers drawn for a wind-up that will not land are taken away at once** when it dies or splits, not when each marker's time runs out.
+
+### Tests
+
+Unreal, new, not yet run: `Cataclysm.EnemyModifiers.InfernalSacrificePassesOverAFloorSource`, `Cataclysm.OneOnOne.AFloorSourceInsideIsNotEaten`, `Cataclysm.HitLog.ABlowTakenSaysWhatTheEnergyShieldAndTheAbsorbTook`, `Cataclysm.Psyker.ItSaysThePlayersSpeedAndShieldOnceWhenItFirstTakesThePlayer`, `Cataclysm.Psyker.HurledRuinDrawsItsBurstWhereItsTargetStands`, `Cataclysm.Psyker.DiveDrawsItsLineToTheRoomsWall`, `Cataclysm.Psyker.PsychicNovaShelterIsASegmentPassingWithinABlocker`, `Cataclysm.Psyker.PsychicNovaIsDueEveryTwentyFiveSecondsAndThenNothingElseIs`, `Cataclysm.Psyker.PsychicNovaStrikesTheOpenAndSparesWhatAPillarOrAnAnchorShelters` and `Cataclysm.Psyker.PsychicNovaJumpsToTheMiddleTintsTheRoomAndDrawsEachShelter`. Changed: the Psyker's ability count (7 to 8), Hurled Ruin's speed and Mind Rain's test, and the rising test's Dive line (8 m to 9.6 m wide). Python: `test_the_areas_on_the_player_follow_the_walk_out_rule` and `test_psychic_nova_is_the_designed_timer_channel_and_damage` in `tools/tests/test_psyker_matches_the_design.py`.
+
+---
+
 ## 2026-12-05 — The Psyker's steady damage applies none of its on-hit modifiers, its pillars fire dodgeable shots, a modifier's explosion is named in the hit log, and a Cataclysm arena boss attacks the player
 
 **Affects:** `game/Source/Cataclysm/AbilitySystem/CataclysmSkillEffects.h` and `.cpp`

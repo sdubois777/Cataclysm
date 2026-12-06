@@ -102,7 +102,8 @@ public:
 	/** Which entry of `EnemyAbilities` is which. Order is priority. The ground's three come first, the basic attack
 	 *  last of them, and the air's two after, so P1's indices did not move. Only one set can be chosen at a time.
 	 *  PSYCHIC BOLT LAST (2026-12-05), after Psychic Collapse, so no index moved and nothing is chosen before it but
-	 *  what was chosen before it already. */
+	 *  what was chosen before it already. PSYCHIC NOVA AFTER IT (2026-12-05), for the same reason: it is chosen only
+	 *  while it is due, and then nothing else is (`EnemyAbilities`). */
 	enum : int32
 	{
 		PsychicEchoAbility = 0,
@@ -112,6 +113,7 @@ public:
 		DiveAbility = 4,
 		PsychicCollapseAbility = 5,
 		PsychicBoltAbility = 6,
+		PsychicNovaAbility = 7,
 	};
 
 	// ----------------------------------------------------------------------
@@ -754,6 +756,113 @@ public:
 	float NextPsychicCollapseAtSeconds = 0.0f;
 
 	// ----------------------------------------------------------------------
+	// Psychic Nova, every phase: it jumps to the room's middle and strikes the whole room from there, and only what
+	// stands behind a stone pillar, a Soul Anchor or a Psychic Conduit is spared. The coordinating session's ruling,
+	// 2026-12-05, after the owner's third fight, in which none of its attacks reached the player's health. The
+	// research (cover by line of sight from one point: Sindragosa, Garuda, Xyclucian) is in `docs/DECISIONS.md`;
+	// every figure here is a judgement.
+	// ----------------------------------------------------------------------
+
+	/** "Jump to the centre": the Jump clip Mirror Split's bodies leave on, at its own length. */
+	static constexpr float PsychicNovaJumpSeconds = MirrorSplitJumpSeconds;
+
+	/** "A 2.0 s channel" once it has landed. */
+	static constexpr float PsychicNovaChannelSeconds = 2.0f;
+
+	/** The whole warning, the room tinted from the jump to the strike: about 4 seconds, as ruled ("Hold the ~4 s
+	 *  total warning"). The worst-placed player, at the wall halfway between two pillars, is 11.2 m from shelter:
+	 *  2.8 s at 4 m a second. */
+	static constexpr float PsychicNovaWindUpSeconds = PsychicNovaJumpSeconds + PsychicNovaChannelSeconds;
+
+	/** "400% of a hit", Psychic Collapse's figure at its cap. */
+	static constexpr float PsychicNovaDamagePercent = 400.0f;
+
+	/** "Every 25 s, in all phases": counted from the fight's start, then from each Nova's wind-up. */
+	static constexpr float PsychicNovaIntervalSeconds = 25.0f;
+
+	/** "The source is the room's centre at a fixed height", the height it hovers at. The shelter test is in the floor's
+	 *  plane, so the height is where the Nova is said to come from and nothing else. */
+	static constexpr float PsychicNovaSourceHeightCm = PsykerHoverHeightCm;
+
+	static_assert(PsychicNovaWindUpSeconds > 4.0f && PsychicNovaWindUpSeconds < 4.1f, "About 4 s of warning, as ruled.");
+
+	/**
+	 * Whether the segment from `From` to `To` passes within `RadiusCm` of `Centre`, all in the floor's plane: the
+	 * shelter test, "2D segment-against-circle, not a physics trace", so it agrees with the drawn shelter exactly and
+	 * nothing but a blocker it names can block it. PUBLIC FOR TESTS.
+	 */
+	static bool SegmentPassesWithin(const FVector2D& From, const FVector2D& To, const FVector2D& Centre, float RadiusCm);
+
+	/** What shelters from a Nova now: each stone pillar of its room still standing, and each of its Soul Anchors and
+	 *  Psychic Conduits still standing. */
+	TArray<AActor*> PsychicNovaBlockers() const;
+
+	/** How wide `Blocker` is in the shelter test: a pillar's round radius, a creature's capsule radius. */
+	static float PsychicNovaBlockerRadiusCm(const AActor* Blocker);
+
+	/** The blocker that shelters `Where` from a Nova now, or null in the open. */
+	AActor* PsychicNovaShelterFor(const FVector& Where) const;
+
+	/** Where a Nova comes from: its room's middle at `PsychicNovaSourceHeightCm`, or the middle of its fight with no
+	 *  round room found. */
+	FVector PsychicNovaSource() const;
+
+	/** Whether a Nova is due at `NowSeconds`: never before its fight has a middle, nor with no round room. */
+	bool IsPsychicNovaDue(float NowSeconds) const;
+
+	/** Strikes everything hostile in its room that no blocker shelters. Its brain calls it as the wind-up lands.
+	 *  PUBLIC FOR TESTS. @return how many it struck */
+	int32 StrikeWithPsychicNova();
+
+	/** When the next Nova is due, in world seconds: unset (never) until its fight has a middle. */
+	float NextPsychicNovaAtSeconds = TNumericLimits<float>::Max();
+
+	/** The round room it fights in, found once (`FindItsRoom`). */
+	bool bHasNovaRoom = false;
+	FVector NovaRoomCentre = FVector::ZeroVector;
+	float NovaWallRadiusCm = 0.0f;
+
+	/** The colour its shelters are drawn in (`ACataclysmTelegraphMarker::ShowSector`): cyan, the far side of the
+	 *  wheel from the warning's red under it, so safe ground and the room's warning are not confused. A judgement,
+	 *  2026-12-05; the owner judges it at play. */
+	static const TCHAR* PsychicNovaShelterColourHex;
+
+	/** Each shelter drawn for the Nova being wound up, with the blocker that casts it: a shelter whose blocker breaks
+	 *  during the channel is taken away (`WithdrawBrokenShelters`). Read by tests. */
+	TArray<TPair<TWeakObjectPtr<AActor>, TWeakObjectPtr<ACataclysmTelegraphMarker>>> NovaShelterMarkers;
+
+	/** Takes away each shelter whose blocker has broken, been killed or gone. Each frame, from `Tick`. */
+	void WithdrawBrokenShelters();
+
+	/** How many Novas have struck, and the last one's count of those struck and those sheltered. Read by tests. */
+	int32 PsychicNovasCast = 0;
+	int32 LastNovaStruck = 0;
+	int32 LastNovaSheltered = 0;
+
+	// ----------------------------------------------------------------------
+	// Its jump: Mirror Split's bodies to their points, and the Psyker to its room's middle for a Nova
+	// ----------------------------------------------------------------------
+
+	/**
+	 * Jumps to `To`: stands still for `WaitSeconds` playing the Dodge clip, then flies there over `JumpSeconds` playing
+	 * the Jump clip, and lands. From `NowSeconds`, in world seconds. With no wait it plays the Jump clip at once. On the
+	 * split body until 2026-12-05, when the Nova needed it on the Psyker.
+	 */
+	void BeginJump(const FVector& To, float WaitSeconds, float JumpSeconds, float NowSeconds);
+
+	/** The jump's course at `NowSeconds`. Called each frame; public so a test can step it. */
+	void StepTheJump(float NowSeconds);
+
+	/** Ends a jump at once, down on the floor under where it is: as it dies, and as it splits. */
+	void StopTheJump();
+
+	/** Between `BeginJump` and the landing. */
+	bool bJumping = false;
+
+	/** How high the jump's arc rises at its middle. A look, nothing reads it. */
+	static constexpr float JumpArcHeightCm = 300.0f;
+
+	// ----------------------------------------------------------------------
 	// The path it remembers, and what it leaves
 	// ----------------------------------------------------------------------
 
@@ -805,6 +914,7 @@ public:
 	static const TCHAR* MirrorSplitJumpClipName;
 	static const TCHAR* PsychicCollapseClipName;
 	static const TCHAR* PsychicCollapseTags;
+	static const TCHAR* PsychicNovaTags;
 
 	/**
 	 * WHEN EACH CLIP STRIKES, AT ITS AUTHORED SPEED, measured by `tools/measure_psyker_clips.py` on 2026-12-04 (the
@@ -963,6 +1073,14 @@ private:
 
 	/** The mesh's height on the ground, kept while it is raised. */
 	float GroundMeshZ = 0.0f;
+
+	/** The jump's course (`BeginJump`). */
+	FVector JumpFrom = FVector::ZeroVector;
+	FVector JumpTo = FVector::ZeroVector;
+	float JumpBeganAtSeconds = 0.0f;
+	float JumpWaitSeconds = 0.0f;
+	float JumpLengthSeconds = 0.0f;
+	bool bJumpClipStarted = false;
 
 	/** Draws the glowing path and freezes the lanes it will erupt along. */
 	void MarkTheEcho();

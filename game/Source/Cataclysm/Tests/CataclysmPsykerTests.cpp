@@ -291,8 +291,9 @@ bool FCataclysmPsykerMindLashHitsOnlyInsideItsCone::RunTest(const FString&)
 	Boss->SetAttackDamage(100.0f);
 
 	const TArray<FCataclysmEnemyAbility> Abilities = Boss->EnemyAbilities();
-	if (!TestEqual(TEXT("set-up: it has its three ground attacks, its two in the air, Psychic Collapse and Psychic Bolt"),
-		Abilities.Num(), 7))
+	if (!TestEqual(TEXT("set-up: it has its three ground attacks, its two in the air, Psychic Collapse, Psychic Bolt and "
+						"Psychic Nova"),
+		Abilities.Num(), 8))
 	{
 		return false;
 	}

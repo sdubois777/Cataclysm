@@ -400,6 +400,18 @@ void ACataclysmTelegraphMarker::ApplyColours()
 		return;
 	}
 
+	// A SECTOR IS SAFE GROUND: its own colour for its ring and fill, the telegraph's outline and inner line for contrast,
+	// and every band drawn whole from the first frame, since there is nothing for a sweep to count down. 2026-12-05.
+	if (IsSector())
+	{
+		const FLinearColor Safe = ResolveColour(FString(), *SectorColourHex);
+		DrawWhole(Paint(ConeEdge, Outline, 1.0f));
+		DrawWhole(Paint(ConeRing, Safe, 1.0f));
+		DrawWhole(Paint(ConeInner, InnerLine, 1.0f));
+		DrawWhole(Paint(ConePatch, Safe, SectorFillOpacity));
+		return;
+	}
+
 	// A CONE IS PAINTED ON ITS OWN FOUR, as a lane's bands are: each a whole layer under the one above, so only its
 	// rim shows. The fill sweeps out from the apex (`ApplySweep`).
 	if (IsCone())
@@ -739,6 +751,44 @@ ACataclysmTelegraphMarker* ACataclysmTelegraphMarker::ShowCone(AActor* Caster, c
 	return Marker;
 }
 
+ACataclysmTelegraphMarker* ACataclysmTelegraphMarker::ShowSector(AActor* Caster, const FVector& Apex,
+																   const FVector& Facing, float InnerRadiusCm,
+																   float OuterRadiusCm, float AngleDegrees, float Seconds,
+																   const TCHAR* ColourHex)
+{
+	FVector Flat = Facing;
+	Flat.Z = 0.0f;
+	if (OuterRadiusCm < SmallestUsefulRadiusCm || InnerRadiusCm <= 0.0f || InnerRadiusCm >= OuterRadiusCm
+		|| AngleDegrees <= 0.0f || AngleDegrees >= 360.0f || Flat.IsNearlyZero())
+	{
+		return nullptr;
+	}
+
+	// TURNED TO FACE ITS MIDDLE, as a cone is, and lifted above a warning drawn under it.
+	ACataclysmTelegraphMarker* Marker = SpawnTelegraphMarker(Caster, Apex, Flat.Rotation(), Seconds);
+	if (!Marker)
+	{
+		return nullptr;
+	}
+	Marker->AddActorWorldOffset(FVector(0.0f, 0.0f, SectorLiftCm));
+	Marker->RadiusCm = OuterRadiusCm;
+	Marker->InnerRadiusCm = InnerRadiusCm;
+	Marker->LengthCm = 0.0f;
+	Marker->AngleDegrees = AngleDegrees;
+	Marker->SectorColourHex = ColourHex ? ColourHex : TEXT("");
+
+	Marker->BuildConeBand(Marker->ConeEdge, OutlineThicknessCm, 3);
+	Marker->BuildConeBand(Marker->ConeRing, RimBrightCm + RimLightCm, 2);
+	Marker->BuildConeBand(Marker->ConeInner, RimLightCm, 1);
+	Marker->BuildConeBand(Marker->ConePatch, 0.0f, 0);
+
+	Marker->ApplyColours();
+
+	UE_LOG(LogCataclysm, Verbose, TEXT("A sector from %.0f to %.0f cm and %.0f degrees was drawn for %s in %s for %.2f s."),
+		   InnerRadiusCm, OuterRadiusCm, AngleDegrees, *GetNameSafe(Caster), *Marker->SectorColourHex, Seconds);
+	return Marker;
+}
+
 void ACataclysmTelegraphMarker::BuildConeBand(UProceduralMeshComponent* Component, float GrowByCm,
 											  int32 StepsDown) const
 {
@@ -750,6 +800,37 @@ void ACataclysmTelegraphMarker::BuildConeBand(UProceduralMeshComponent* Componen
 	const float HalfAngle = FMath::DegreesToRadians(AngleDegrees * 0.5f);
 	const int32 Triangles = FMath::Max(1, FMath::CeilToInt(AngleDegrees / ConeDegreesPerTriangle));
 	const float Z = -MarkerThicknessCm * 0.2f * StepsDown;
+
+	// A SECTOR: A STRIP BETWEEN ITS TWO ARCS, two triangles a step, wound as the fan is.
+	if (InnerRadiusCm > 0.0f)
+	{
+		const float Inner = FMath::Max(0.0f, InnerRadiusCm - GrowByCm);
+		const float Outer = RadiusCm + GrowByCm;
+		const float Half = FMath::Min(PI, HalfAngle + GrowByCm / FMath::Max(InnerRadiusCm, 1.0f));
+		TArray<FVector> Strip;
+		TArray<int32> StripIndices;
+		for (int32 Step = 0; Step <= Triangles; ++Step)
+		{
+			const float Angle = -Half + (2.0f * Half) * Step / Triangles;
+			Strip.Add(FVector(Inner * FMath::Cos(Angle), Inner * FMath::Sin(Angle), Z));
+			Strip.Add(FVector(Outer * FMath::Cos(Angle), Outer * FMath::Sin(Angle), Z));
+		}
+		for (int32 Step = 0; Step < Triangles; ++Step)
+		{
+			const int32 In = 2 * Step;
+			StripIndices.Append({In, In + 3, In + 1, In, In + 2, In + 3});
+		}
+		TArray<FVector> StripNormals;
+		TArray<FVector2D> StripUVs;
+		for (const FVector& Vertex : Strip)
+		{
+			StripNormals.Add(FVector::UpVector);
+			StripUVs.Add(FVector2D(Vertex.X / Outer, Vertex.Y / Outer));
+		}
+		Component->CreateMeshSection(0, Strip, StripIndices, StripNormals, StripUVs, TArray<FColor>(),
+									 TArray<FProcMeshTangent>(), /*bCreateCollision=*/false);
+		return;
+	}
 
 	// THE APEX MOVED BACK so each straight side lies `GrowByCm` outside the fill's; a full circle has no sides to
 	// move, and is only grown at its rim.

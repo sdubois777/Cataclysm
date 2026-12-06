@@ -68,6 +68,9 @@ const TCHAR* ACataclysmPsykerCharacter::PsychicEchoTags = TEXT("Type.AOE, Type.R
 const TCHAR* ACataclysmPsykerCharacter::MindRainTags = TEXT("Type.AOE, Type.Ranged");
 // A RING AT ITS FEET, in the words of Soul Harvest's, the ring at a boss's weight it is measured against.
 const TCHAR* ACataclysmPsykerCharacter::PsychicCollapseTags = TEXT("Type.AOE.PointBlank, Type.Strike, Type.Melee");
+// AN AREA FROM AFAR, as Mind Rain's: it is cast from the room's middle at the whole room.
+const TCHAR* ACataclysmPsykerCharacter::PsychicNovaTags = TEXT("Type.AOE, Type.Ranged");
+const TCHAR* ACataclysmPsykerCharacter::PsychicNovaShelterColourHex = TEXT("30E0FF");
 // ITS STEADY DAMAGE (2026-12-05): a flat bolt, as Hurled Ruin's block is; an area at its feet; and a pillar's flat
 // shot, a projectile since the coordinating session's ruling of that day.
 const TCHAR* ACataclysmPsykerCharacter::PsychicBoltTags = TEXT("Type.Projectile, Type.Ranged");
@@ -105,6 +108,10 @@ void ACataclysmPsykerCharacter::Tick(float DeltaSeconds)
 	if (!World || UCataclysmSkillEffects::IsDead(this))
 	{
 		ClearPressureRing();
+		// A JUMP IT DIED IN ends on the floor under it, rather than leaving it in the air.
+		StopTheJump();
+		// AND WHAT IT DREW FOR A STRIKE THAT WILL NOT COME goes now, not when each marker's time runs out.
+		DropAbandonedMarkers();
 		return;
 	}
 
@@ -119,10 +126,18 @@ void ACataclysmPsykerCharacter::Tick(float DeltaSeconds)
 		{
 			FightCentre = GetActorLocation();
 			bHasFightCentre = true;
+			// THE FIRST PSYCHIC NOVA 25 SECONDS INTO THE FIGHT, and every 25 after (`PsychicNovaIntervalSeconds`).
+			NextPsychicNovaAtSeconds = static_cast<float>(World->GetTimeSeconds()) + PsychicNovaIntervalSeconds;
 			// A FIGHT LOADED PAST PHASE 1 RAISES NO ANCHORS: they are phase 1's, and its health is already past them.
 			bSoulAnchorsPassedOver = Mine->GetNumericAttribute(UCataclysmVitalAttributeSet::GetHealthAttribute())
 				<= MaxHealth * PsykerSecondPhaseHealthFraction;
 		}
+	}
+
+	// ITS ROOM, FOUND ONCE: the middle a Psychic Nova is cast from, and whose pillars shelter from it.
+	if (!bHasNovaRoom)
+	{
+		bHasNovaRoom = FindItsRoom(NovaRoomCentre, NovaWallRadiusCm);
 	}
 
 	// MIRROR SPLIT, AT 20% IN PHASE 3. Asked here rather than as a blow lands, so a load's write of its health is
@@ -168,8 +183,10 @@ void ACataclysmPsykerCharacter::Tick(float DeltaSeconds)
 		}
 	}
 
+	StepTheJump(static_cast<float>(World->GetTimeSeconds()));
 	PlayThePendingClip();
 	DropAbandonedMarkers();
+	WithdrawBrokenShelters();
 	StepTheRain(static_cast<float>(World->GetTimeSeconds()));
 
 	// ITS STEADY DAMAGE: Psychic Pressure once a second, inside the ring drawn at its edge, and a shot from each
@@ -223,8 +240,14 @@ void ACataclysmPsykerCharacter::PlayThePendingClip()
 	const bool bLash = PsykerPendingClip == MindLashAbility;
 	const bool bDive = PsykerPendingClip == DiveAbility;
 	const bool bCollapse = PsykerPendingClip == PsychicCollapseAbility;
+	const bool bNova = PsykerPendingClip == PsychicNovaAbility;
 	const float CollapseWindUp = PsychicCollapseWindUpAt(PsychicCollapseRadiusNow(BodiesKilledAtTheJoin));
-	const float Delay = bCollapse
+	// PSYCHIC NOVA'S CLIP AS IT LANDS: Attack5, Psychic Collapse's, slowed so its strike comes as the channel ends.
+	const float Delay = bNova
+		? PsychicNovaJumpSeconds
+			+ StrikeAlignedDelaySeconds(PsychicCollapseStrikeSeconds, PsychicNovaChannelSeconds, MinimumPlayRate,
+										MaximumPlayRate)
+		: bCollapse
 		? StrikeAlignedDelaySeconds(PsychicCollapseStrikeSeconds, CollapseWindUp, MinimumPlayRate, MaximumPlayRate)
 		: bDive ? DiveDelaySecondsFor(DiveLaneLengthCm) : bLash ? MindLashDelaySeconds() : HurledRuinDelaySeconds();
 	if (!bStillWindingUp)
@@ -238,6 +261,12 @@ void ACataclysmPsykerCharacter::PlayThePendingClip()
 		{
 			// AT ITS AUTHORED SPEED, so its lowest point arrives in the middle of the dive.
 			PlayOneShotAtRate(DiveAnimation.Get(), 1.0f);
+		}
+		else if (bNova)
+		{
+			PlayOneShotAtRate(PsychicCollapseAnimation.Get(),
+							  StrikeAlignedPlayRate(PsychicCollapseStrikeSeconds, PsychicNovaChannelSeconds,
+													MinimumPlayRate, MaximumPlayRate));
 		}
 		else if (bCollapse)
 		{
@@ -881,6 +910,10 @@ bool ACataclysmPsykerCharacter::BeginMirrorSplit()
 	{
 		CancelCharge();
 	}
+	// AND A NOVA'S JUMP, so its bodies leave from the floor, and the markers of the wind-up it gave up: its frames stop
+	// reading them while it is split.
+	StopTheJump();
+	DropAbandonedMarkers();
 
 	const FVector From = GetActorLocation();
 	const float HalfHeightCm = GetCapsuleComponent() ? GetCapsuleComponent()->GetScaledCapsuleHalfHeight() : 0.0f;
@@ -1316,17 +1349,41 @@ TArray<FCataclysmEnemyAbility> ACataclysmPsykerCharacter::EnemyAbilities() const
 	Bolt.bDrawsNoMarker = true;
 	Bolt.MarkerRadiusCm = PsychicBoltRadiusCm;
 
-	TArray<FCataclysmEnemyAbility> Abilities = {Echo, Ruin, Lash, Rain, Dive, Collapse, Bolt};
+	// PSYCHIC NOVA, IN EVERY PHASE, AND ONLY WHILE IT IS DUE (below). It strikes the whole room, so its range is the
+	// room's, and the Psyker draws the room's tint and its shelters itself (`BeginEnemyAbilityWindUp`).
+	FCataclysmEnemyAbility Nova;
+	Nova.Name = TEXT("Psychic Nova");
+	Nova.Phase = 1;
+	Nova.MinRangeCm = 0.0f;
+	Nova.MaxRangeCm = PsykerAirReachCm;
+	// ITS OWN INTERVAL, NOT A COOLDOWN: `NextPsychicNovaAtSeconds`.
+	Nova.CooldownSeconds = 0.0f;
+	Nova.WindUpSeconds = PsychicNovaWindUpSeconds;
+	Nova.Shape = ECataclysmSkillShape::Strike;
+	Nova.bArcsOntoItsTarget = false;
+	Nova.bDrawsNoMarker = true;
+	Nova.MarkerRadiusCm = 0.0f;
+
+	TArray<FCataclysmEnemyAbility> Abilities = {Echo, Ruin, Lash, Rain, Dive, Collapse, Bolt, Nova};
 
 	// "CAST AS THE BODIES JOIN AND EVERY 20 SECONDS AFTER": while it is due nothing else is chosen, which the order
-	// alone would not give, the basic attack being always ready.
+	// alone would not give, the basic attack being always ready. THE SAME FOR PSYCHIC NOVA, "every 25 s"; when both are
+	// due Psychic Collapse goes first, being the finale "cast as the bodies join", and the Nova waits for it.
 	const UWorld* World = GetWorld();
-	if (Collapse.Phase != PhaseNeverReached && World
-		&& static_cast<float>(World->GetTimeSeconds()) + UE_KINDA_SMALL_NUMBER >= NextPsychicCollapseAtSeconds)
+	const float Now = World ? static_cast<float>(World->GetTimeSeconds()) : 0.0f;
+	const bool bCollapseDue = Collapse.Phase != PhaseNeverReached && World
+		&& Now + UE_KINDA_SMALL_NUMBER >= NextPsychicCollapseAtSeconds;
+	const bool bNovaDue = !bCollapseDue && World && IsPsychicNovaDue(Now);
+	if (!bNovaDue)
+	{
+		Abilities[PsychicNovaAbility].Phase = PhaseNeverReached;
+	}
+	const int32 OnlyOne = bCollapseDue ? PsychicCollapseAbility : bNovaDue ? PsychicNovaAbility : INDEX_NONE;
+	if (OnlyOne != INDEX_NONE)
 	{
 		for (int32 Index = 0; Index < Abilities.Num(); ++Index)
 		{
-			if (Index != PsychicCollapseAbility)
+			if (Index != OnlyOne)
 			{
 				Abilities[Index].Phase = PhaseNeverReached;
 			}
@@ -1421,6 +1478,50 @@ void ACataclysmPsykerCharacter::BeginEnemyAbilityWindUp(int32 Index, AActor* Tar
 			return;
 		}
 		PlayOneShotAtRate(DiveAnimation.Get(), 1.0f);
+		return;
+	}
+	case PsychicNovaAbility:
+	{
+		// THE NEXT IN 25 SECONDS, counted from this one's start.
+		const float Now = World ? static_cast<float>(World->GetTimeSeconds()) : 0.0f;
+		NextPsychicNovaAtSeconds = Now + PsychicNovaIntervalSeconds;
+
+		// IT JUMPS TO THE ROOM'S MIDDLE, on the Jump clip, and channels there.
+		const FVector Source = PsychicNovaSource();
+		BeginJump(FVector(Source.X, Source.Y, GetActorLocation().Z), /*WaitSeconds=*/0.0f, PsychicNovaJumpSeconds, Now);
+
+		// THE WHOLE ROOM TINTED from the jump to the strike, about 4 seconds.
+		const float RoomRadiusCm = bHasNovaRoom ? NovaWallRadiusCm : ACataclysmDungeonFloor::RoundRoomWallRadiusCm;
+		AwaitTheStrike(Index, ACataclysmTelegraphMarker::ShowCircle(
+								   this, FVector(Source.X, Source.Y, Source.Z - PsychicNovaSourceHeightCm), RoomRadiusCm,
+								   PsychicNovaWindUpSeconds));
+
+		// AND EACH SHELTER, in its own colour: from each blocker, away from the middle, to the wall. Its edges are the
+		// lines from the middle that graze the blocker, so a player inside it is one the strike's test spares.
+		NovaShelterMarkers.Reset();
+		const FVector Floor(Source.X, Source.Y, Source.Z - PsychicNovaSourceHeightCm);
+		for (AActor* Blocker : PsychicNovaBlockers())
+		{
+			const FVector Out = Blocker->GetActorLocation() - Floor;
+			const float Distance = FVector(Out.X, Out.Y, 0.0f).Size();
+			const float Radius = PsychicNovaBlockerRadiusCm(Blocker);
+			if (Distance <= Radius || Distance >= RoomRadiusCm)
+			{
+				continue;
+			}
+			const float Angle = 2.0f * FMath::RadiansToDegrees(FMath::Asin(Radius / Distance));
+			ACataclysmTelegraphMarker* Shelter = ACataclysmTelegraphMarker::ShowSector(
+				this, Floor, Out, Distance, RoomRadiusCm, Angle, PsychicNovaWindUpSeconds, PsychicNovaShelterColourHex);
+			if (Shelter)
+			{
+				AwaitTheStrike(Index, Shelter);
+				NovaShelterMarkers.Emplace(Blocker, Shelter);
+			}
+		}
+
+		// AND ITS CLIP AS IT LANDS, slowed to strike as the channel ends (`PlayThePendingClip`).
+		PsykerWindUpBeganAtSeconds = Now;
+		PsykerPendingClip = Index;
 		return;
 	}
 	case PsychicCollapseAbility:
@@ -1538,6 +1639,12 @@ void ACataclysmPsykerCharacter::UseEnemyAbility(int32 Index, AActor* /*Target*/,
 		{
 			UCataclysmSkillEffects::ApplyHit(this, Hit, Percent, CollapseTags);
 		}
+		return;
+	}
+
+	if (Index == PsychicNovaAbility)
+	{
+		StrikeWithPsychicNova();
 		return;
 	}
 
@@ -1746,6 +1853,238 @@ void ACataclysmPsykerCharacter::ClearPressureRing()
 		Ring->Dismiss();
 	}
 	PressureRing.Reset();
+}
+
+// --------------------------------------------------------------------------
+// Psychic Nova
+// --------------------------------------------------------------------------
+
+bool ACataclysmPsykerCharacter::SegmentPassesWithin(const FVector2D& From, const FVector2D& To, const FVector2D& Centre,
+													 float RadiusCm)
+{
+	// THE POINT OF THE SEGMENT NEAREST THE CENTRE: along it by the projection, held to its two ends.
+	const FVector2D Along = To - From;
+	const double LengthSquared = Along.SizeSquared();
+	const double T = LengthSquared > UE_SMALL_NUMBER
+		? FMath::Clamp(FVector2D::DotProduct(Centre - From, Along) / LengthSquared, 0.0, 1.0)
+		: 0.0;
+	return FVector2D::DistSquared(From + Along * T, Centre) <= static_cast<double>(RadiusCm) * RadiusCm;
+}
+
+TArray<AActor*> ACataclysmPsykerCharacter::PsychicNovaBlockers() const
+{
+	TArray<AActor*> Blockers;
+	// THE ROOM'S STONE PILLARS STILL STANDING.
+	if (const UWorld* World = GetWorld())
+	{
+		for (TActorIterator<ACataclysmDungeonFloor> It(World); It; ++It)
+		{
+			if (IsValid(*It) && It->IsRoundRoom())
+			{
+				for (ACataclysmBreakablePillar* Pillar : It->StandingPillars())
+				{
+					if (IsValid(Pillar) && !Pillar->IsBroken())
+					{
+						Blockers.Add(Pillar);
+					}
+				}
+			}
+		}
+	}
+	// AND ITS OWN SOUL ANCHORS AND PSYCHIC CONDUITS STILL STANDING, so breaking one to lower its reduction costs a
+	// shelter, as freeing a player from Sindragosa's tomb does.
+	for (const TArray<TWeakObjectPtr<ACataclysmEnemyCharacter>>* Sources : {&SoulAnchors, &PsychicConduits})
+	{
+		for (const TWeakObjectPtr<ACataclysmEnemyCharacter>& Source : *Sources)
+		{
+			if (Source.IsValid() && !UCataclysmSkillEffects::IsDead(Source.Get()))
+			{
+				Blockers.Add(Source.Get());
+			}
+		}
+	}
+	return Blockers;
+}
+
+float ACataclysmPsykerCharacter::PsychicNovaBlockerRadiusCm(const AActor* Blocker)
+{
+	if (Cast<ACataclysmBreakablePillar>(Blocker))
+	{
+		return ACataclysmDungeonFloor::RoundRoomPillarRadiusCm;
+	}
+	if (const ACharacter* Character = Cast<ACharacter>(Blocker))
+	{
+		return Character->GetCapsuleComponent() ? Character->GetCapsuleComponent()->GetScaledCapsuleRadius() : 0.0f;
+	}
+	return 0.0f;
+}
+
+AActor* ACataclysmPsykerCharacter::PsychicNovaShelterFor(const FVector& Where) const
+{
+	const FVector Source = PsychicNovaSource();
+	const FVector2D From(Source.X, Source.Y);
+	const FVector2D To(Where.X, Where.Y);
+	for (AActor* Blocker : PsychicNovaBlockers())
+	{
+		const FVector At = Blocker->GetActorLocation();
+		if (SegmentPassesWithin(From, To, FVector2D(At.X, At.Y), PsychicNovaBlockerRadiusCm(Blocker)))
+		{
+			return Blocker;
+		}
+	}
+	return nullptr;
+}
+
+FVector ACataclysmPsykerCharacter::PsychicNovaSource() const
+{
+	if (bHasNovaRoom)
+	{
+		return NovaRoomCentre + FVector(0.0f, 0.0f, PsychicNovaSourceHeightCm);
+	}
+	// NO ROUND ROOM FOUND: the middle of its fight, on its floor.
+	const FVector Middle = bHasFightCentre ? FightCentre : GetActorLocation();
+	const float HalfHeightCm = GetCapsuleComponent() ? GetCapsuleComponent()->GetScaledCapsuleHalfHeight() : 0.0f;
+	return FVector(Middle.X, Middle.Y, Middle.Z - HalfHeightCm + PsychicNovaSourceHeightCm);
+}
+
+bool ACataclysmPsykerCharacter::IsPsychicNovaDue(float NowSeconds) const
+{
+	// ONLY IN ITS ROUND ROOM, whose pillars are the shelter: anywhere else a Nova could not be escaped.
+	return bHasNovaRoom && bHasFightCentre && NowSeconds + UE_KINDA_SMALL_NUMBER >= NextPsychicNovaAtSeconds;
+}
+
+int32 ACataclysmPsykerCharacter::StrikeWithPsychicNova()
+{
+	UWorld* World = GetWorld();
+	if (!World)
+	{
+		return 0;
+	}
+	// TESTED AGAIN NOW, AT THE STRIKE: a pillar or an anchor broken during the channel shelters nothing.
+	const FVector Source = PsychicNovaSource();
+	const FVector Floor(Source.X, Source.Y, Source.Z - PsychicNovaSourceHeightCm);
+	const float ReachCm = (bHasNovaRoom ? NovaWallRadiusCm : ACataclysmDungeonFloor::RoundRoomWallRadiusCm) + 200.0f;
+	const FGameplayTagContainer NovaTags = UCataclysmSkillShapes::TagsFromCell(PsychicNovaTags);
+	int32 Struck = 0;
+	int32 Sheltered = 0;
+	for (AActor* Hit : UCataclysmTargeting::FindEnemiesInSphere(World, this, Floor, ReachCm))
+	{
+		if (PsychicNovaShelterFor(Hit->GetActorLocation()))
+		{
+			++Sheltered;
+			continue;
+		}
+		UCataclysmSkillEffects::ApplyHit(this, Hit, PsychicNovaDamagePercent, NovaTags);
+		++Struck;
+	}
+	++PsychicNovasCast;
+	LastNovaStruck = Struck;
+	LastNovaSheltered = Sheltered;
+	UE_LOG(LogCataclysm, Display,
+		   TEXT("PSYCHIC NOVA %d: %d struck in the open at %.0f%% of a hit, %d sheltered; %d blocker(s) standing"),
+		   PsychicNovasCast, Struck, PsychicNovaDamagePercent, Sheltered, PsychicNovaBlockers().Num());
+	return Struck;
+}
+
+void ACataclysmPsykerCharacter::WithdrawBrokenShelters()
+{
+	for (int32 Index = NovaShelterMarkers.Num() - 1; Index >= 0; --Index)
+	{
+		const AActor* Blocker = NovaShelterMarkers[Index].Key.Get();
+		ACataclysmTelegraphMarker* Shelter = NovaShelterMarkers[Index].Value.Get();
+		const ACataclysmBreakablePillar* Pillar = Cast<ACataclysmBreakablePillar>(Blocker);
+		const bool bStands = Blocker && !Blocker->IsActorBeingDestroyed() && !(Pillar && Pillar->IsBroken())
+			&& !(Cast<ACataclysmEnemyCharacter>(Blocker) && UCataclysmSkillEffects::IsDead(Blocker));
+		if (Shelter && bStands)
+		{
+			continue;
+		}
+		// "A PILLAR THAT BREAKS DURING THE CHANNEL is tested again at the strike, and its shelter is withdrawn from the
+		// telegraph".
+		if (Shelter)
+		{
+			Shelter->Dismiss();
+		}
+		NovaShelterMarkers.RemoveAt(Index);
+	}
+}
+
+// --------------------------------------------------------------------------
+// Its jump
+// --------------------------------------------------------------------------
+
+void ACataclysmPsykerCharacter::BeginJump(const FVector& To, float WaitSeconds, float JumpSeconds, float NowSeconds)
+{
+	JumpFrom = GetActorLocation();
+	JumpTo = To;
+	JumpBeganAtSeconds = NowSeconds;
+	JumpWaitSeconds = FMath::Max(0.0f, WaitSeconds);
+	JumpLengthSeconds = FMath::Max(UE_KINDA_SMALL_NUMBER, JumpSeconds);
+	bJumping = true;
+	bJumpClipStarted = false;
+	if (UCharacterMovementComponent* Movement = GetCharacterMovement())
+	{
+		Movement->StopMovementImmediately();
+		Movement->DisableMovement();
+	}
+	if (JumpWaitSeconds > 0.0f)
+	{
+		PlayOneShotAtRate(MirrorSplitDodgeAnimation.Get(), 1.0f);
+	}
+	else
+	{
+		bJumpClipStarted = true;
+		PlayOneShotAtRate(MirrorSplitJumpAnimation.Get(), 1.0f);
+	}
+}
+
+void ACataclysmPsykerCharacter::StepTheJump(float NowSeconds)
+{
+	if (!bJumping)
+	{
+		return;
+	}
+	const float InFlight = NowSeconds - JumpBeganAtSeconds - JumpWaitSeconds;
+	if (InFlight < 0.0f)
+	{
+		return;
+	}
+	if (!bJumpClipStarted)
+	{
+		bJumpClipStarted = true;
+		PlayOneShotAtRate(MirrorSplitJumpAnimation.Get(), 1.0f);
+	}
+	if (InFlight + UE_KINDA_SMALL_NUMBER >= JumpLengthSeconds)
+	{
+		// LANDED, where its marker was.
+		SetActorLocation(JumpTo);
+		bJumping = false;
+		if (UCharacterMovementComponent* Movement = GetCharacterMovement())
+		{
+			Movement->SetMovementMode(MOVE_Walking);
+		}
+		return;
+	}
+	const float Alpha = InFlight / JumpLengthSeconds;
+	FVector Where = FMath::Lerp(JumpFrom, JumpTo, Alpha);
+	Where.Z += JumpArcHeightCm * FMath::Sin(PI * Alpha);
+	SetActorLocation(Where);
+}
+
+void ACataclysmPsykerCharacter::StopTheJump()
+{
+	if (!bJumping)
+	{
+		return;
+	}
+	// DOWN WHERE IT IS, at the height it would have landed at: the floor it jumps across is flat.
+	const FVector Here = GetActorLocation();
+	SetActorLocation(FVector(Here.X, Here.Y, JumpTo.Z));
+	bJumping = false;
+	if (UCharacterMovementComponent* Movement = GetCharacterMovement())
+	{
+		Movement->SetMovementMode(MOVE_Walking);
+	}
 }
 
 void ACataclysmPsykerCharacter::AwaitTheStrike(int32 Ability, ACataclysmTelegraphMarker* Marker)

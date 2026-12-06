@@ -409,6 +409,19 @@ def test_psychic_collapse_is_cast_every_designed_interval_at_the_designed_damage
     assert constant("PsychicCollapseDamagePercent") == figure(finale_row(0)[3], r"(\d+)% of the Ultimate slot")
 
 
+def test_psychic_nova_is_the_designed_timer_channel_and_damage():
+    """Row 14 and the GDD's table: "Every 25 seconds", "channels for 2.0 s", "400% of a hit" (2026-12-05)."""
+    row = attack_row("Psychic Nova")
+    assert constant("PsychicNovaIntervalSeconds") == figure(row, r"Every (\d+) seconds")
+    assert constant("PsychicNovaChannelSeconds") == figure(row, r"channels for (\d+(?:\.\d+)?) s")
+    assert constant("PsychicNovaDamagePercent") == figure(row, r"at (\d+)% of a hit")
+    design_row = next((line for line in read(DESIGN).splitlines() if line.startswith("| Psychic Nova:")), None)
+    assert design_row is not None, "docs/Cataclysm_GDD_v2.md's Psyker table has no Psychic Nova row."
+    assert constant("PsychicNovaIntervalSeconds") == figure(design_row, r"every (\d+) seconds")
+    assert constant("PsychicNovaChannelSeconds") == figure(design_row, r"after a (\d+(?:\.\d+)?) s channel")
+    assert constant("PsychicNovaDamagePercent") == figure(design_row, r"at (\d+)% of a hit")
+
+
 def test_the_constant_reader_really_reads_the_code_and_not_a_comment():
     """The negative control: a figure quoted only in a comment is not found."""
     assert without_comments("// static constexpr float X = 1.0f;\nint Y;") == "\nint Y;"
