@@ -4767,8 +4767,8 @@ A dungeon carries **one modifier per difficulty tier**, so a tier 8 dungeon carr
 
 **Ruled 2026-12-06, not yet built: a dungeon's modifiers come half from the Cataclysm that sent it.** Every dungeon
 keeps one main Cataclysm, the one that sent it. Half its dungeon modifiers, rounded up, come from the main
-Cataclysm's list; each of the rest comes from one of the other active Cataclysms, picked at random. At tier 2 that is
-1 and 1; at tier 3 it is 3 modifiers, 2 from the main Cataclysm and 1 from one of the others. A Sacrificial dungeon
+Cataclysm's list; the rest are spread as evenly as possible over the other active Cataclysms: no other Cataclysm gets a second before each has one, and when they do not divide evenly, which ones get the extra is picked at random. At tier 2 that is
+1 and 1; at tier 3 it is 3 modifiers, 2 from the main Cataclysm and 1 from one of the other two. A Sacrificial dungeon
 carries double the modifiers and splits them the same way. At tier 1 there is no other Cataclysm, so every modifier is
 the main one's. The project owner ruled it on 2026-12-06 with the mixed-Cataclysm enemies under "Enemy Modifiers", and
 said: "This work doesn't need to be done now btw, I just wanted to clarify it all before we got too far ahead".
@@ -5951,8 +5951,9 @@ rule in the next paragraph, which is today's game, once it is built. The project
 "Well that's the point of having resistances, eventually you'll need to cap all 8. So yes, we do want mixed cataclysm dungeons spawning in enemies from all active cataclysms, and those enemies carry their damage type, modifiers shouldn't change their damage type."
 
 - **Each dungeon keeps one main Cataclysm**, the one that sent it.
-- **Half its enemies are the main Cataclysm's**, and the other half are split evenly among the other active
-  Cataclysms. At tier 1 every enemy is the main Cataclysm's.
+- **Half its enemies are the main Cataclysm's**, and the other half are spread as evenly as possible over the
+  other active Cataclysms: no other Cataclysm gets a second enemy before each has one, and when they do not divide
+  evenly, which ones get the extra is picked at random. At tier 1 every enemy is the main Cataclysm's.
 - **Each enemy deals its own Cataclysm's damage type**, whatever its modifiers are. A dungeon with enemies of several
   Cataclysms is what makes a player raise more than one resistance.
 - **Each modifier an enemy rolls has a 50% chance of coming from the main Cataclysm's list**, and otherwise comes from

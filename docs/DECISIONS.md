@@ -20,9 +20,13 @@ Ruled, not yet built:
 
 - **Each dungeon keeps one main Cataclysm**, the one that sent it.
 - **Dungeon modifiers: half from the main Cataclysm, the rest from the others.** At tier 2, 1 and 1. At tier 3, 3
-  modifiers: 2 from the main Cataclysm and 1 from one of the others, picked at random. A Sacrificial dungeon has
-  double the modifiers and splits them the same way.
-- **Enemies: 50% the main Cataclysm's**, the rest split evenly among the other active Cataclysms.
+  modifiers: 2 from the main Cataclysm and 1 from one of the other two. The rest are spread as evenly as possible over
+  the other active Cataclysms: no other Cataclysm gets a second before each has one, and when they do not divide evenly,
+  which ones get the extra is picked at random. A Sacrificial dungeon has double the modifiers and splits them the same
+  way.
+- **Enemies: 50% the main Cataclysm's**, the rest spread as evenly as possible over the other active Cataclysms: no
+  other Cataclysm gets a second enemy before each has one, and when they do not divide evenly, which ones get the extra
+  is picked at random.
 - **Each enemy deals its own Cataclysm's damage type.** Its modifiers do not change it.
 - **Enemy modifiers: each modifier an enemy rolls has a 50% chance of coming from the main Cataclysm's list**, and
   otherwise comes from the other active Cataclysms' lists. Generic modifiers stay open to every enemy.
@@ -38,8 +42,11 @@ an enemy draws from its dungeon's Cataclysm's column and the Generic one.
 **Read by the session that wrote this entry, and to be confirmed when it is built:**
 
 - "Half, rounded up" from the main Cataclysm, which gives the owner's 1 of 2 and 2 of 3.
-- Each of the rest from one of the other active Cataclysms picked at random, which is the owner's tier 3 example; at
-  tier 8 that is 4 modifiers among 7 other Cataclysms.
+- **The coordinating session's reading of "evenly/ish"**, from the owner's "the rest would be split evenly/ish
+  among the remaining active types": the rest, of modifiers and of enemies, are spread as evenly as possible over the
+  other active Cataclysms, so no other Cataclysm gets a second before each has one, and when they do not divide
+  evenly, which ones get the extra is picked at random. At tier 3 that is 2 from the main Cataclysm and 1 from one of
+  the other two; at tier 8, 4 modifiers go to 4 of the 7 other Cataclysms, one each.
 
 **Not settled:**
 
