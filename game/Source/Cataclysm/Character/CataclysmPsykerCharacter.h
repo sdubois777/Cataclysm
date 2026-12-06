@@ -914,8 +914,9 @@ public:
 	static constexpr float PsychicNovaChannelSeconds = 2.0f;
 
 	/** The whole warning, the room marked from the jump to the strike: about 4 seconds, as ruled ("Hold the ~4 s
-	 *  total warning"). The worst-placed player, at the wall halfway between two pillars, is 11.2 m from shelter:
-	 *  2.8 s at 4 m a second. */
+	 *  total warning"). The worst-placed player, at the wall halfway between two pillars, is 13.5 m from shelter:
+	 *  3.4 s at 4 m a second, since the stone pillars were halved to 2 m across on 2026-12-06 (11.2 m and 2.8 s
+	 *  before). */
 	static constexpr float PsychicNovaWindUpSeconds = PsychicNovaJumpSeconds + PsychicNovaChannelSeconds;
 
 	/** 1200% of a hit, three times the 400% it was built with: the coordinating session's ruling, 2026-12-05, with

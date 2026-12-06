@@ -127,7 +127,8 @@ namespace CataclysmBreakablePillarTest
 	/** Where the Psyker stands and throws from: the room's centre, 1 m up, so the block flies above the floor. */
 	const FVector ThrowFrom(0.0, 0.0, 100.0);
 
-	/** Where it throws: 13 m east, past the east pillar, whose near face is 6 m out. */
+	/** Where it throws: 13 m east, past the east pillar, whose near face is 7 m out (6 m before the pillars were halved
+	 *  on 2026-12-06). */
 	const FVector ThrowAt(1300.0, 0.0, 100.0);
 }
 

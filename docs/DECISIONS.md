@@ -2,6 +2,50 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-06 — The boss room's stone pillars are halved, to 2 m across, and cover may take a Movement skill to reach
+
+**Affects:** `game/Source/Cataclysm/Dungeon/CataclysmDungeonFloor.h` (`RoundRoomPillarRadiusCm`, 200 to 100), comments in `CataclysmBreakablePillar.cpp`, `CataclysmFloorPlan.h`, `CataclysmPsykerCharacter.h` and `CataclysmBreakablePillarTests.cpp`, `tools/tests/test_boss_room_pillars_are_halved.py`, `docs/Cataclysm_GDD_v2.md` (the cover rule and the Psyker's Nova bullet), `docs/Proposal_Psyker_Boss_Fight.md` (row 14 and Psychic Collapse's row 0), `docs/Proposal_Cataclysm_Boss_Room.md` (row S3b).
+
+### What the owner said
+
+After the seventh play of the Psyker's fight, on 2026-12-06, the project owner, verbatim:
+
+> "I think we should cut the width of the pillars by around half, it's ok if the player needs to use a movement skill to get to safety so don't adjust the speed of the abilities."
+
+### Which pillars
+
+The four stone pillars of the round boss room (`ACataclysmBreakablePillar`), 8 m out on the axes, which shelter the player from Psychic Nova and Psychic Collapse and stop Hurled Ruin. The coordinating session read "get to safety" as these. The Soul Anchors and Psychic Conduits, which fire the shots, are creatures with bodies of their own and are not changed.
+
+### What changes
+
+The pillar's radius is halved, from 200 cm to 100 cm: its drawn mesh, its collision and its navigation block all read the one constant. The navigation block was the pillar's whole 4 m cell and is now a 2 m square, so the ground of the cell round the pillar can be walked and a player can stand close behind it. The cell stays solid in the floor plan.
+
+Shelter from the room's middle, computed as the proposal's figures were (a wedge bounded by the lines from the middle that touch the pillar; the worst-placed player at the wall, 22 m out, half-way between two pillars):
+
+| | 4 m across (before) | 2 m across (now) |
+|---|---|---|
+| The wedge a pillar shelters | 29° | 14.4° |
+| Its width at the wall | 11.4 m | 5.5 m |
+| The worst-placed player's distance to shelter | 11.2 m | 13.5 m |
+| At the default 4 m a second | 2.8 s | 3.4 s |
+| At the 5.92 m a second assumed since the sixth play | 1.9 s | 2.3 s |
+
+**No warning time and no speed changed**, as the owner said. Psychic Nova warns for about 4.04 s, so the worst-placed player still reaches cover on foot at 4 m a second (0.3 s to see it, then 3.4 s). Psychic Collapse with none of its bodies killed warns for 3.1 s, which leaves 2.8 s after 0.3 s to see it: enough at 5.92 m a second, not enough at 4. There the player needs a Movement skill, which the owner accepted.
+
+### The walk-out rule is about open floor
+
+"Every telegraph is escaped by walking" (the GDD's "How long a wind-up lasts") sets how long a marker on open floor warns, so that every class can walk out of it. It does not promise that cover can be reached on foot. Psychic Nova and Psychic Collapse are escaped by cover, and reaching cover may take a Movement skill. The GDD's cover bullet now says so.
+
+### What this does not settle
+
+Whether 2 m pillars make Psychic Collapse too hard for a player with no Movement skill ready is for the owner's next play. `Cataclysm.Psyker.InTheRoundBossRoomItsBodiesLandOnOpenFloor` stands in its own 4 m squares for the pillars and is left as it is: they hold the new 2 m pillar, so a point it finds clear of them is clear of the pillar.
+
+### Tests
+
+Unchanged Unreal tests read the constant and are re-run: the boss room's mesh (`Cataclysm.DungeonFloor.`), the pillars' three blocks (`Cataclysm.BreakablePillar.`) and the Nova's shelter (`Cataclysm.Psyker.`). Python, new: `tools/tests/test_boss_room_pillars_are_halved.py` checks the radius is half the cell's width across, that the navigation block reads it, and that the documents' 13.5 m is the distance the constants give.
+
+---
+
 ## 2026-12-06 — The Psyker's pillar shots and Psychic Bolt fly on past where they were aimed, to the round room's width
 
 **Affects:** `game/Source/Cataclysm/Character/CataclysmPsykerCharacter.h` and `.cpp` (`SteadyShotReachCm`, `OnPastTheAim`, `FirePillarShots`, Psychic Bolt in `UseEnemyAbility`, and the stale "every 2 seconds" comment in `Tick`), `game/Source/Cataclysm/Tests/CataclysmPsykerTests.cpp`, `game/Source/Cataclysm/Tests/CataclysmBreakablePillarTests.cpp`, `tools/tests/test_psyker_shots_fly_on_past_the_aim.py`, `docs/Cataclysm_GDD_v2.md` (the Psyker's table and a bullet), `docs/Proposal_Psyker_Boss_Fight.md` (rows 11 and 13).

@@ -56,8 +56,9 @@ ACataclysmBreakablePillar* ACataclysmBreakablePillar::Raise(UWorld* World, ACata
 	Pillar->Floor = &Floor;
 	Pillar->Cell = Cell;
 
-	// THE ROOM'S PILLAR, as the room built it before each pillar had an actor of its own: 2 m in radius, as tall as a
-	// wall, standing on the floor with no underside, 128 sides. In its own space, so its middle is the actor.
+	// THE ROOM'S PILLAR, as the room built it before each pillar had an actor of its own: `RoundRoomPillarRadiusCm` in
+	// radius (1 m since 2026-12-06, 2 m before), as tall as a wall, standing on the floor with no underside, 128 sides.
+	// In its own space, so its middle is the actor.
 	const float Tall = ACataclysmDungeonFloor::WallHeightCm;
 	FCataclysmRoundMesh Mesh;
 	CataclysmRoundMesh::AddCylinder(Mesh, FVector::ZeroVector, ACataclysmDungeonFloor::RoundRoomPillarRadiusCm, 0.0,
@@ -68,9 +69,10 @@ ACataclysmBreakablePillar* ACataclysmBreakablePillar::Raise(UWorld* World, ACata
 									 /*bCreateCollision=*/true);
 	Pillar->Drawn->SetMaterial(0, Material);
 
-	// OFF THE NAVIGATION MESH: its whole cell, and half the wall height up and down from the floor, which holds the
-	// walking surface at the floor's height. A cell's square holds the round pillar, so the corners of the cell round
-	// it are off the mesh too, as a one-cell obstacle's are.
+	// OFF THE NAVIGATION MESH: the square that holds the round pillar, and half the wall height up and down from the
+	// floor, which holds the walking surface at the floor's height. The square's corners round it are off the mesh too.
+	// It was the pillar's whole 4 m cell until the pillars were halved on 2026-12-06; it is now 2 m across, so the
+	// ground of the cell round the pillar can be walked, and a player can stand close behind it for shelter.
 	const float Half = ACataclysmDungeonFloor::RoundRoomPillarRadiusCm;
 	Pillar->NavBlock = NewObject<UNavModifierComponent>(Pillar, TEXT("PillarNavigationBlock"));
 	Pillar->NavBlock->FailsafeExtent = FVector(Half, Half, Tall * 0.5f);
