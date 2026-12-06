@@ -163,9 +163,10 @@ bool ACataclysmShadowImage::CloneStep(double NowSeconds)
 	// OUT OF REACH, IT WALKS, at its maker's walking speed, along the ground; a wall stops it.
 	if (Nearest > ReachCm + UCataclysmTargeting::BodyRadiusOf(Target))
 	{
-		const ACharacter* Walker = Cast<ACharacter>(Player);
-		const UCharacterMovementComponent* Moves = Walker ? Walker->GetCharacterMovement() : nullptr;
-		const float Speed = Moves && Moves->MaxWalkSpeed > 0.0f ? Moves->MaxWalkSpeed : FallbackWalkCmPerSecond;
+		// THE SPEED BEFORE THE SKILL-USE SLOW, the coordinating session's ruling of 2026-12-06, so it does not slow
+		// down each time the player swings (`ACataclysmCharacterBase::WalkSpeedToKeepPaceWithCm`).
+		const float MakersWalk = ACataclysmCharacterBase::WalkSpeedToKeepPaceWithCmOf(Player);
+		const float Speed = MakersWalk > 0.0f ? MakersWalk : FallbackWalkCmPerSecond;
 		const float Walk = FMath::Min(Speed * static_cast<float>(FMath::Min(Since, static_cast<double>(LongestStepSeconds))),
 									  Nearest - ReachCm);
 		if (Walk > 0.0f)
