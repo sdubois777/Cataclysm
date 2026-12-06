@@ -132,7 +132,8 @@ def penetration_run():
                                   "analyse_gem_drops.py",
                                   "analyse_power_gap_rewards.py",
                                   "analyse_boss_room.py",
-                                  "analyse_boss_room_loot.py"])
+                                  "analyse_boss_room_loot.py",
+                                  "analyse_per_cataclysm_bosses.py"])
 def test_the_script_runs_and_prints_something(name):
     printed, _ = run(name)
     assert len(printed.splitlines()) > 20, printed
@@ -4106,3 +4107,21 @@ def test_the_hoard_is_the_value_rounded_with_a_floor_of_one_and_a_ceiling():
     size = ns["hoard_size"]
     assert [size(v) for v in (0.0, 0.4, 1.6, 3.49, 3.5, 7.6, 211.6)] == [1, 1, 2, 3, 4, 8, 8]
     assert all(1 <= row["hoard"] <= ns["HOARD_CAP"] for row in ns["ROWS"].values())
+
+
+# --------------------------------------------------------------------------
+# analyse_per_cataclysm_bosses.py -- the owner's rulings of 2026-12-06
+# --------------------------------------------------------------------------
+
+def test_the_per_boss_script_keeps_its_two_asserted_predictions_and_leaves_the_engine_as_it_was():
+    """Run by this file, the script plays a small sample in this process: tiers 1 and 2, both plays, three rules.
+    Its two asserted predictions must hold -- at tier 1 the full and the shrunk counts are the same rule, so the same
+    seed gives the same campaign, and no dungeon of a stopped Cataclysm stands on a later day -- and the arena-risk
+    wrapper it installs for each campaign must be gone afterwards, so no later test runs against it."""
+    before = combat.arena_death_chance
+    _, ns = run("analyse_per_cataclysm_bosses.py")
+    assert combat.arena_death_chance is before
+    assert ns["PREDICTIONS_1_AND_5_HELD"] is True
+    records = ns["RECORDS"]
+    assert {(r["play"], r["rule"]) for r in records} == {(p, x) for p in ("at once", "wait") for x in "ABC"}
+    assert sum(r["violations"] for r in records) == 0
