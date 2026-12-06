@@ -1,6 +1,7 @@
 // Copyright Stephen Dubois. All Rights Reserved.
 
 #include "Interface/CataclysmHUD.h"
+#include "Cataclysm.h"
 #include "Dungeon/CataclysmFloorObject.h"
 #include "AbilitySystem/CataclysmAbilitySystemComponent.h"
 #include "AbilitySystem/CataclysmFervour.h"
@@ -1412,8 +1413,21 @@ void ACataclysmHUD::DrawCreaturePanel()
 
 	// NOT FOR THE BOSS OR WHAT ITS FIGHT RAISED WHILE THE BOSS STRIP SHOWS: the strip and the bars over those
 	// creatures say it. `BossBarBottomPx` is set only when `DrawBossBar` drew this frame.
-	if (UCataclysmCreaturePanel::SuppressedBy(BossBarBottomPx >= 0.0f, Creature,
-											  ACataclysmDungeonGameMode::CataclysmBossIn(this)))
+	const ACataclysmEnemyCharacter* Boss = ACataclysmDungeonGameMode::CataclysmBossIn(this);
+	const bool bHiddenUnderTheBossStrip = UCataclysmCreaturePanel::SuppressedBy(BossBarBottomPx >= 0.0f, Creature, Boss);
+
+	// AND THE FIGHT LOG SAYS SO, once for each creature the panel takes up and once each time it is hidden for one, so
+	// a log can show what stood under the boss strip. Added after the owner's seventh play of the Psyker, 2026-12-06.
+	if (UCataclysmCreaturePanel::LogsAChange(PanelLogged.Get(), bPanelLoggedHidden, Creature, bHiddenUnderTheBossStrip))
+	{
+		PanelLogged = Creature;
+		bPanelLoggedHidden = bHiddenUnderTheBossStrip;
+		UE_LOG(LogCataclysm, Log, TEXT("%s"),
+			   *UCataclysmCreaturePanel::LogLineFor(
+				   UCataclysmCreaturePanel::NameOf(Creature, UCataclysmCreaturePanel::LoadEnemyArchetypeTable()), Health,
+				   MaxHealth, Creature == Boss, bHiddenUnderTheBossStrip));
+	}
+	if (bHiddenUnderTheBossStrip)
 	{
 		return;
 	}

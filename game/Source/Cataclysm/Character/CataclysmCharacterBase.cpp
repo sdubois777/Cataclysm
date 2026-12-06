@@ -28,6 +28,7 @@
 #include "AbilitySystem/CataclysmRegeneration.h"
 #include "AbilitySystem/CataclysmSecondSelf.h"
 #include "AbilitySystem/CataclysmSharedBuffs.h"
+#include "AbilitySystem/CataclysmVitalAttributeSet.h"
 #include "AbilitySystem/CataclysmSkillEffects.h"
 #include "AbilitySystem/CataclysmTargeting.h"
 // For the side a body's pass-through bit is read from. Issue #2861.
@@ -149,8 +150,17 @@ void ACataclysmCharacterBase::EndPlay(const EEndPlayReason::Type EndPlayReason)
 
 void ACataclysmCharacterBase::RegenerationStep()
 {
+	// THE HEALTH IT RESTORED, read either side of the step, for whoever wants to count it (`OnHealthRegenerated`).
+	const UAbilitySystemComponent* Regenerating = GetAbilitySystemComponent();
+	const float HealthBeforeTheStep = Regenerating
+		? Regenerating->GetNumericAttribute(UCataclysmVitalAttributeSet::GetHealthAttribute()) : 0.0f;
 	UCataclysmRegeneration::ApplyStep(this, UCataclysmRegeneration::StepSeconds,
 									  SecondsSinceLastDamage());
+	if (Regenerating)
+	{
+		OnHealthRegenerated(Regenerating->GetNumericAttribute(UCataclysmVitalAttributeSet::GetHealthAttribute())
+							- HealthBeforeTheStep);
+	}
 
 	// LEECH ARRIVES ON THE SAME TIMER, AND IS NOT REGENERATION. Issue #895. The
 	// design pays a hit's leech out over time rather than at once, across the
