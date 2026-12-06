@@ -41,6 +41,7 @@ The owner won on the packaged build of development `a427f2554`, in 83 seconds. A
 - **When Psychic Collapse and the Nova are due together, Psychic Collapse goes first.** It is the finale, and the Nova is the next attack it begins.
 - **Only in its round room**, whose pillars are the shelter: elsewhere a Nova could not be escaped. Its split bodies never cast it. The first is 25 seconds after the fight begins.
 - **Markers drawn for a wind-up that will not land are taken away at once** when it dies or splits, not when each marker's time runs out.
+- **For the owner, built as its own last commit so it can be dropped: each Nova a stone pillar shelters the player from takes one of that pillar's three blocks**, the coordinating session's question. Once a Nova however many it shelters, so a pillar lasts three Novas of hiding, 75 seconds at one every 25, less any Hurled Ruin blocks it has stopped. Garuda's pillars are worn by her attacks in the same way. What shelters only the player's minions is not worn, so a turret behind a pillar does not use up the player's cover. Test: `Cataclysm.Psyker.EachNovaAPillarSheltersThePlayerFromTakesOneOfItsBlocks`.
 
 ### Tests
 

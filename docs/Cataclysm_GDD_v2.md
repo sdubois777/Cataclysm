@@ -7373,7 +7373,8 @@ were read for principles only, by the owner's "Inspiration is fine, copying is n
   and strikes everything in the room at 400% of a hit. What a stone pillar, a Soul Anchor or a Psychic Conduit
   stands in front of, seen from the room's middle, is spared: the test is a line in the floor's plane from the
   middle to the target passing within the blocker's radius, so it matches what is drawn. A blocker broken during
-  the channel shelters nothing. The whole room is tinted for the whole warning, and the shelter behind each
+  the channel shelters nothing, and each Nova a stone pillar shelters the player from takes one of its three
+  blocks, once however many it shelters (built for the owner to accept or drop). The whole room is tinted for the whole warning, and the shelter behind each
   blocker is drawn in its own colour from the blocker to the wall. **It is the one marker larger than the cap for
   the body it stands in**, because it is escaped by cover and not by walking. The worst-placed player is 11.2
   metres from shelter, 2.8 seconds at the default speed. Only in its round room; never while it is split. Ruled

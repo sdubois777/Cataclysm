@@ -522,6 +522,92 @@ bool FCataclysmPsykerNovaStrikesTheOpen::RunTest(const FString&)
 }
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(
+	FCataclysmPsykerNovaWearsAPillar,
+	"Cataclysm.Psyker.EachNovaAPillarSheltersThePlayerFromTakesOneOfItsBlocks",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmPsykerNovaWearsAPillar::RunTest(const FString&)
+{
+	using namespace CataclysmPsykerNovaTest;
+
+	// FOR THE OWNER: "does each Nova a stone pillar shelters a player from use up one of that pillar's 3 blocks?"
+	// Built so. The player and a minion behind one pillar: one block a Nova, not two. A minion alone behind another:
+	// none. The third Nova breaks the first pillar, and the fourth strikes the player.
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a world"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+	CataclysmTestWorld::SilenceCriticalStrikes();
+
+	ACataclysmDungeonFloor* Room = NovaBossRoom(World);
+	const TArray<ACataclysmBreakablePillar*> Pillars = Room ? Room->StandingPillars() : TArray<ACataclysmBreakablePillar*>();
+	if (!TestNotNull(TEXT("set-up: a round boss room"), Room) || !TestEqual(TEXT("set-up: four pillars"), Pillars.Num(), 4))
+	{
+		return false;
+	}
+	NovaPsyker_t* Boss =
+		NovaSpawnOn<NovaPsyker_t>(World, ECataclysmTeam::Monsters, FVector(300.0f, 300.0f, 100.0f), 100000.0f);
+	if (!TestNotNull(TEXT("set-up: the Psyker"), Boss))
+	{
+		return false;
+	}
+	Boss->SetAttackDamage(100.0f);
+	Boss->bHasNovaRoom = Boss->FindItsRoom(Boss->NovaRoomCentre, Boss->NovaWallRadiusCm);
+	if (!TestTrue(TEXT("set-up: it finds its room"), Boss->bHasNovaRoom))
+	{
+		return false;
+	}
+	const FVector Middle = Boss->NovaRoomCentre;
+	ACataclysmBreakablePillar* Hiding = Pillars[0];
+	ACataclysmBreakablePillar* MinionsOnly = Pillars[1];
+	ACataclysmPlayerCharacter* Player =
+		NovaPlayerAt(World, NovaOutAlong(Middle, Hiding->GetActorLocation() - Middle, 1400.0f));
+	ACataclysmEnemyCharacter* MinionWithIt = NovaSpawnOn(
+		World, ECataclysmTeam::Players, NovaOutAlong(Middle, Hiding->GetActorLocation() - Middle, 1800.0f), 100000.0f);
+	ACataclysmEnemyCharacter* MinionAlone = NovaSpawnOn(
+		World, ECataclysmTeam::Players, NovaOutAlong(Middle, MinionsOnly->GetActorLocation() - Middle, 1400.0f), 100000.0f);
+	if (!TestNotNull(TEXT("set-up: the player"), Player) || !TestNotNull(TEXT("set-up: a minion with it"), MinionWithIt)
+		|| !TestNotNull(TEXT("set-up: a minion alone"), MinionAlone))
+	{
+		return false;
+	}
+	// ALIVE, so the Nova's search finds it: a player built this way has no health until it is given some.
+	UAbilitySystemComponent* Its = UCataclysmTargeting::AbilitySystemOf(Player);
+	if (!TestNotNull(TEXT("set-up: the player's ability system"), Its))
+	{
+		return false;
+	}
+	Its->SetNumericAttributeBase(UCataclysmVitalAttributeSet::GetMaxHealthAttribute(), 100000.0f);
+	Its->SetNumericAttributeBase(UCataclysmVitalAttributeSet::GetHealthAttribute(), 100000.0f);
+	if (!TestTrue(TEXT("set-up: the player hides behind the first pillar"),
+				  Boss->PsychicNovaShelterFor(Player->GetActorLocation()) == Hiding)
+		|| !TestTrue(TEXT("set-up: and so does a minion"), Boss->PsychicNovaShelterFor(MinionWithIt->GetActorLocation()) == Hiding)
+		|| !TestTrue(TEXT("set-up: a minion alone behind the second"),
+					 Boss->PsychicNovaShelterFor(MinionAlone->GetActorLocation()) == MinionsOnly))
+	{
+		return false;
+	}
+
+	for (int32 Nova = 1; Nova < ACataclysmBreakablePillar::BlocksToBreak; ++Nova)
+	{
+		TestEqual(FString::Printf(TEXT("**Nova %d strikes nobody**"), Nova), Boss->StrikeWithPsychicNova(), 0);
+		TestEqual(FString::Printf(TEXT("**Nova %d: the pillar hiding the player has taken %d block(s), one a Nova, "
+										"not one a creature it shelters**"), Nova, Nova),
+				  Hiding->BlocksTaken(), Nova);
+		TestEqual(TEXT("one pillar took a block"), Boss->LastNovaPillarsWorn, 1);
+		TestEqual(TEXT("**CONTROL: a pillar sheltering only a minion takes none**"), MinionsOnly->BlocksTaken(), 0);
+	}
+	TestFalse(TEXT("set-up: it stands before the last Nova it can take"), Hiding->IsBroken());
+	Boss->StrikeWithPsychicNova();
+	TestTrue(TEXT("**the third Nova it shelters the player from breaks it**"), Hiding->IsBroken());
+	TestEqual(TEXT("**and the next strikes the player and the minion with it**"), Boss->StrikeWithPsychicNova(), 2);
+	TestEqual(TEXT("CONTROL: the other pillar still stands"), MinionsOnly->BlocksTaken(), 0);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(
 	FCataclysmPsykerNovaJumpsToTheMiddle,
 	"Cataclysm.Psyker.PsychicNovaJumpsToTheMiddleTintsTheRoomAndDrawsEachShelter",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)

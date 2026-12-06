@@ -1967,22 +1967,39 @@ int32 ACataclysmPsykerCharacter::StrikeWithPsychicNova()
 	const FGameplayTagContainer NovaTags = UCataclysmSkillShapes::TagsFromCell(PsychicNovaTags);
 	int32 Struck = 0;
 	int32 Sheltered = 0;
+	TSet<ACataclysmBreakablePillar*> Worn;
 	for (AActor* Hit : UCataclysmTargeting::FindEnemiesInSphere(World, this, Floor, ReachCm))
 	{
-		if (PsychicNovaShelterFor(Hit->GetActorLocation()))
+		if (AActor* Shelter = PsychicNovaShelterFor(Hit->GetActorLocation()))
 		{
 			++Sheltered;
+			// A STONE PILLAR THAT SHELTERS A PLAYER takes one of its blocks, once a Nova however many it shelters, so
+			// hiding uses the cover up as Hurled Ruin's blocks do. Built for the owner to accept or drop (2026-12-05).
+			// What shelters a minion is not worn by it.
+			if (Cast<ACataclysmPlayerCharacter>(Hit))
+			{
+				if (ACataclysmBreakablePillar* Pillar = Cast<ACataclysmBreakablePillar>(Shelter))
+				{
+					Worn.Add(Pillar);
+				}
+			}
 			continue;
 		}
 		UCataclysmSkillEffects::ApplyHit(this, Hit, PsychicNovaDamagePercent, NovaTags);
 		++Struck;
 	}
+	for (ACataclysmBreakablePillar* Pillar : Worn)
+	{
+		Pillar->TakeABlock();
+	}
 	++PsychicNovasCast;
 	LastNovaStruck = Struck;
 	LastNovaSheltered = Sheltered;
+	LastNovaPillarsWorn = Worn.Num();
 	UE_LOG(LogCataclysm, Display,
-		   TEXT("PSYCHIC NOVA %d: %d struck in the open at %.0f%% of a hit, %d sheltered; %d blocker(s) standing"),
-		   PsychicNovasCast, Struck, PsychicNovaDamagePercent, Sheltered, PsychicNovaBlockers().Num());
+		   TEXT("PSYCHIC NOVA %d: %d struck in the open at %.0f%% of a hit, %d sheltered; %d pillar(s) took a block; "
+				"%d blocker(s) standing"),
+		   PsychicNovasCast, Struck, PsychicNovaDamagePercent, Sheltered, Worn.Num(), PsychicNovaBlockers().Num());
 	return Struck;
 }
 

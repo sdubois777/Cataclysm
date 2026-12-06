@@ -839,6 +839,10 @@ public:
 	int32 LastNovaStruck = 0;
 	int32 LastNovaSheltered = 0;
 
+	/** How many stone pillars the last Nova took a block from: each that sheltered a player, once whatever it
+	 *  sheltered. Read by tests. */
+	int32 LastNovaPillarsWorn = 0;
+
 	// ----------------------------------------------------------------------
 	// Its jump: Mirror Split's bodies to their points, and the Psyker to its room's middle for a Nova
 	// ----------------------------------------------------------------------
