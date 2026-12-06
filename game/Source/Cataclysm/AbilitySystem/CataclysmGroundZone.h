@@ -244,6 +244,19 @@ public:
 	FName OwnAilment;
 
 	/**
+	 * The ailment chances of the skill that left this zone, as `UCataclysmAilments::ChancesFor` gives them with that
+	 * skill's tags, asked once when the zone was left. Issue #3098, Part 4(a): every sweep rolls them on each enemy it
+	 * damaged, as a blow rolls the chances it carries (`UCataclysmAilments::RollChancesOn`). Empty for a zone no skill
+	 * left, so a minion's pool and a floor rule's patch roll nothing.
+	 *
+	 * THE ONE DAMAGE OVER TIME THAT ROLLS, a judgement of this change: a tick of an ailment carries no chance
+	 * (`FCataclysmHitDelivery::bCarriesNoAilmentChance`, and the roll in `UCataclysmVitalAttributeSet` skips damage over
+	 * time), and a zone's sweep is damage over time. Part 4(a) asks for exactly this exception.
+	 */
+	UPROPERTY(Transient)
+	TMap<FName, float> ChancesItCarries;
+
+	/**
 	 * Whether a sweep also damages the character who left this zone, when they stand in it. "Persistent AOE zones
 	 * also damage you if you stand in them". THE OWNER DECIDED ON 2026-10-06 that a character's own zones may hurt
 	 * them where a row's sentence says so.

@@ -5,6 +5,7 @@
 #include "AbilitySystem/CataclysmCommand.h"
 #include "AbilitySystem/CataclysmSecondSelf.h"
 #include "AbilitySystem/CataclysmAbilitySystemComponent.h"
+#include "AbilitySystem/CataclysmShapeParamRows.h"
 #include "AbilitySystem/CataclysmMovement.h"
 #include "Misc/ScopeExit.h"
 // For the owner's ailment rule, asked of a trap's damage over time. Traps layer 4, 2026-10-21 (a tenth of maximum
@@ -3669,7 +3670,8 @@ bool ACataclysmMinion::SkillTrapStillCasts(const UCataclysmAbilitySystemComponen
 	return bSkillTrapCastsItsOwnRow || (Theirs && Theirs->SlotIsASkillTrap(SkillTrapSlot));
 }
 
-bool ACataclysmMinion::RowTrapCastsFromItsEnemy(const FCataclysmWeaponSkill& Row)
+bool ACataclysmMinion::RowTrapCastsFromItsEnemy(const FCataclysmWeaponSkill& Row,
+												 const UCataclysmAbilitySystemComponent* Owner)
 {
 	if (Row.Shape == ECataclysmSkillShape::Projectile)
 	{
@@ -3688,8 +3690,11 @@ bool ACataclysmMinion::RowTrapCastsFromItsEnemy(const FCataclysmWeaponSkill& Row
 	// READ AS `ApplyForcedMovementTo` READS IT: `ForcedMovement` is a comma list, each entry trimmed and compared with
 	// "Pull" or "Drag" ignoring case. NO OTHER ROW IS CHANGED: no other W8 row states a pull or a drag (Impaler, Gut
 	// Wire and Proximity Mine pin or hold nothing), and a Projectile casts from the trap already.
+	// AND THE PULL OR DRAG A ROW OF THE OWNER'S GIVES IT, asked now (issue #3098): the trap holds the skill's parameters as
+	// stamped, and a row the player holds when it goes off is what decides where it casts from.
 	TArray<FString> Named;
-	Row.Params.ForcedMovement.ParseIntoArray(Named, TEXT(","), /*InCullEmpty=*/true);
+	UCataclysmShapeParamRows::ParamsFor(Row.Params, Row.Shape, Row.Tags, Owner)
+		.ForcedMovement.ParseIntoArray(Named, TEXT(","), /*InCullEmpty=*/true);
 	for (const FString& One : Named)
 	{
 		const FString Verb = One.TrimStartAndEnd();
@@ -4586,7 +4591,7 @@ bool ACataclysmMinion::TriggerSkillTrap(AActor* TriggeringEnemy, bool bEvenForAD
 	// shot from the trap at that enemy, and a strike that pulls or drags from the trap, so it hauls to the trap
 	// (`RowTrapCastsFromItsEnemy`, ruled 2026-11-28). The slot sentences below are the converted slots'.
 	const bool bFromThePlace = !Enemy
-		|| (bSkillTrapCastsItsOwnRow ? RowTrapCastsFromItsEnemy(Skill) : SkillTrapCastsAroundItsEnemy(SentenceSlot));
+		|| (bSkillTrapCastsItsOwnRow ? RowTrapCastsFromItsEnemy(Skill, Theirs) : SkillTrapCastsAroundItsEnemy(SentenceSlot));
 	// THE BASIC ATTACK AND THE HEAVY "FIRE ... AT THE NEAREST ENEMY" (ruled 2026-10-21): at the nearest living enemy now,
 	// which the triggering enemy usually is; the slots cast around it keep the triggering enemy. A W8 TRAP KEEPS THE
 	// TRIGGERING ENEMY: its rows name "the first enemy" to come near, never the nearest.

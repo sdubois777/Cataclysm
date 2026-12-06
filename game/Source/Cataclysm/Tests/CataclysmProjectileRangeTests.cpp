@@ -5,12 +5,16 @@
 #if WITH_AUTOMATION_TESTS
 
 #include "AbilitySystem/CataclysmAbilitySystemComponent.h"
+#include "AbilitySystem/CataclysmAilments.h"
 #include "AbilitySystem/CataclysmClassResourceAttributeSet.h"
 #include "AbilitySystem/CataclysmCombatAttributeSet.h"
 #include "AbilitySystem/CataclysmCombatEvents.h"
+#include "AbilitySystem/CataclysmDamageCalculation.h"
+#include "AbilitySystem/CataclysmGroundZone.h"
 #include "AbilitySystem/CataclysmMinion.h"
 #include "AbilitySystem/CataclysmProjectile.h"
 #include "AbilitySystem/CataclysmResistanceAttributeSet.h"
+#include "AbilitySystem/CataclysmSkillEffects.h"
 #include "AbilitySystem/CataclysmSkillShape.h"
 #include "AbilitySystem/CataclysmSkillTemplates.h"
 #include "AbilitySystem/CataclysmStatPipeline.h"
@@ -18,6 +22,7 @@
 #include "Components/SphereComponent.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
+#include "HAL/IConsoleManager.h"
 #include "Misc/ScopeExit.h"
 #include "Templates/UniquePtr.h"
 #include "Tests/CataclysmTestWorld.h"
@@ -1332,7 +1337,7 @@ bool FCataclysmProjectileCountOneHitTest::RunTest(const FString&)
 }
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmProjectileCountLeavesOthersTest,
-	"Cataclysm.ProjectileCount.ASkillThatThrowsRepeatedlyAndASkillThatStatesNoSpeedFireWhatTheyFiredBefore",
+	"Cataclysm.ProjectileCount.ARackFansEachThrowAndASkillThatStatesNoSpeedFiresWhatItFiredBefore",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
 bool FCataclysmProjectileCountLeavesOthersTest::RunTest(const FString&)
@@ -1350,6 +1355,11 @@ bool FCataclysmProjectileCountLeavesOthersTest::RunTest(const FString&)
 	// A RACK OF THREE, one throw each half second, at one enemy 3 m away. The first throw leaves at once; the test
 	// asks for the other two by hand, as the rack's own tests do, and the third ends the skill. What is counted is
 	// the projectiles the user fired, in the world.
+	//
+	// EACH THROW OF A RACK IS FANNED AS ONE THROW OF A SKILL THAT THROWS ONCE IS. Issue #3098, ruled by the
+	// coordinating session 2026-12-05, replacing for racks the 2026-10-12 ruling that a rack fires one at a time: the
+	// projectiles a row adds reach every throw. THE CONTROL, a rack carrying no row, throws exactly what it threw
+	// before, one a throw.
 	const TCHAR* Rack = TEXT("Range=10; Radius=1; Speed=2000; Count=3; Interval=0.5");
 	int32 LanesUsed = 0;
 	const auto ThrownByARack = [&](float Count, int32& OutAfterTheFirst, bool& bOutRan) -> int32
@@ -1372,8 +1382,10 @@ bool FCataclysmProjectileCountLeavesOthersTest::RunTest(const FString&)
 					  Skill->ThrowsMade, 3);
 			TestEqual(*FString::Printf(TEXT("%.0f on the stat: the rack lists no projectile of a fanned use"), Count),
 					  Skill->FiredThisUse.Num(), 0);
-			TestEqual(*FString::Printf(TEXT("%.0f on the stat: one use of a rack is one projectile at a time"), Count),
+			TestEqual(*FString::Printf(TEXT("%.0f on the stat: one use of a rack is still one throw at a time"), Count),
 					  Skill->ProjectilesOfOneUse(), 1);
+			TestEqual(*FString::Printf(TEXT("%.0f on the stat: and each throw is one projectile and the row's"), Count),
+					  Skill->ProjectilesOfOneThrow(), 1 + FMath::RoundToInt(Count));
 		}
 		return ProjectilesFiredBy(World, User.Actor);
 	};
@@ -1390,8 +1402,8 @@ bool FCataclysmProjectileCountLeavesOthersTest::RunTest(const FString&)
 	int32 WearerFirst = 0;
 	const int32 WearerThrown = ThrownByARack(4.0f, WearerFirst, bRan);
 	TestTrue(TEXT("the wearer's rack ran"), bRan);
-	TestEqual(TEXT("carrying 4, a rack's first throw is still one projectile"), WearerFirst, ControlFirst);
-	TestEqual(TEXT("and a rack of three still throws three"), WearerThrown, ControlThrown);
+	TestEqual(TEXT("carrying 4, a rack's first throw is five projectiles"), WearerFirst, 5);
+	TestEqual(TEXT("and a rack of three throws fifteen"), WearerThrown, 15);
 
 	// A BEAM, WHICH STATES NO SPEED, aimed 10 m along its lane with a 2 m radius, and one enemy where it is aimed.
 	// It lands once and puts nothing in the air.
@@ -1531,6 +1543,395 @@ bool FCataclysmProjectileCountOneUseTest::RunTest(const FString&)
 	TestFalse(TEXT("when the last of the three has finished the skill is over"), Skill->IsActive());
 	TestEqual(TEXT("having counted three landings"), Skill->Landings, 3);
 	TestTrue(TEXT("and naming nothing as in flight"), Skill->InFlight.Get() == nullptr);
+	return true;
+}
+
+// ==========================================================================
+// Issue #3098: every projectile a use makes leaves what a finished shot leaves, and lays what its row states
+// ==========================================================================
+
+/**
+ * WHAT A ROW ADDS REACHES EVERY INSTANCE A USE MAKES. Ruled by the coordinating session 2026-12-05 under the owner's rule
+ * that "Things need to be able to be combined": each throw of a rack is fanned as a single throw is, each shot of a rack
+ * leaves the ground or row zone a finished shot leaves, a rack that puts nothing in the air lays its row's ailment
+ * through the shared blow, a scattered rack throws a point for each projectile, and a flown shot rolls its row's ailment
+ * chance and lays its War marks. One enemy is still struck by at most one projectile of one throw.
+ */
+namespace CataclysmEveryInstanceTest
+{
+	using namespace CataclysmProjectileCountTest;
+
+	/** A rack of three, one throw each half second, that stops at the first enemy and goes off in 1 m there. */
+	constexpr const TCHAR* EveryInstanceRack = TEXT("Range=10; Radius=1; Speed=2000; Count=3; Interval=0.5");
+
+	/** One flat line of a stat, as a row's. */
+	struct FEveryInstanceLine
+	{
+		const TCHAR* Stat;
+		float Value;
+	};
+
+	/** Replace the stat lines with one flat line of each stat named, as rows scoped by `RowTags`. */
+	void EveryInstanceCarry(const FBody& Who, const TArray<FEveryInstanceLine>& Lines)
+	{
+		TMap<FName, FCataclysmStatInputs> Inputs;
+		for (const FEveryInstanceLine& Each : Lines)
+		{
+			FCataclysmStatModifier Row;
+			Row.Bucket = ECataclysmStatBucket::Flat;
+			Row.Source = ECataclysmModifierSource::Enchantment;
+			Row.Value = Each.Value;
+			Row.RequiredTags = UCataclysmSkillShapes::TagsFromCell(RowTags);
+			FCataclysmStatInputs& Line = Inputs.FindOrAdd(FName(Each.Stat));
+			Line.Base = 0.0f;
+			Line.Modifiers = {Row};
+		}
+		Who.AbilitySystem->SetStatInputs(MoveTemp(Inputs));
+	}
+
+	/** Step every projectile this actor fired, a rack's included, until all have finished. */
+	void EveryInstanceFlyAllOf(UWorld* World, const AActor* Firer)
+	{
+		for (int32 Steps = 0; Steps < 600; ++Steps)
+		{
+			bool bAnyFlew = false;
+			for (TActorIterator<ACataclysmProjectile> It(World); It; ++It)
+			{
+				if (It->GetOwner() == Firer && !It->bFinished)
+				{
+					It->Step(1.0f / 60.0f);
+					bAnyFlew = true;
+				}
+			}
+			if (!bAnyFlew)
+			{
+				return;
+			}
+		}
+	}
+
+	/** How many ground zones stand in the world. */
+	int32 EveryInstanceZones(UWorld* World)
+	{
+		int32 Found = 0;
+		for (TActorIterator<ACataclysmGroundZone> It(World); It; ++It)
+		{
+			Found += IsValid(*It) ? 1 : 0;
+		}
+		return Found;
+	}
+
+	/** Whether the creature carries the ailment named. */
+	bool EveryInstanceCarries(const AActor* Creature, const TCHAR* Ailment)
+	{
+		const FCataclysmAilmentKind* Kind = UCataclysmAilments::KindNamed(Ailment);
+		return Kind && UCataclysmSkillEffects::HasTag(Creature,
+			FGameplayTag::RequestGameplayTag(FName(Kind->TagName), /*ErrorIfNotFound=*/false));
+	}
+
+	/** Pins `Cataclysm.SkillAilmentRoll`, the draw a row's `AilmentChance` is compared with, and unpins it after. */
+	struct FEveryInstanceAilmentRoll
+	{
+		explicit FEveryInstanceAilmentRoll(float Roll)
+			: Variable(IConsoleManager::Get().FindConsoleVariable(TEXT("Cataclysm.SkillAilmentRoll")))
+		{
+			if (Variable)
+			{
+				Variable->Set(Roll, ECVF_SetByConsole);
+			}
+		}
+		~FEveryInstanceAilmentRoll()
+		{
+			if (Variable)
+			{
+				Variable->Set(-1.0f, ECVF_SetByConsole);
+			}
+		}
+		IConsoleVariable* Variable = nullptr;
+	};
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmEveryRackShotLeavesItsZoneTest,
+	"Cataclysm.ProjectileCount.EachShotOfARackLeavesTheZoneARowGivesItAndTheRowsCombine",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmEveryRackShotLeavesItsZoneTest::RunTest(const FString&)
+{
+	using namespace CataclysmEveryInstanceTest;
+
+	// A RACK OF THREE THROWN WHOLE at one enemy 3 m away, every shot flown until it finishes, and the zones counted. The
+	// row's zone is `zone_at_impact_seconds`, "Your spells leave a persistent AOE zone at the impact point", which until
+	// 2026-12-05 no rack's axe left. THE CONTROL is the same rack carrying no row: no zone. And carrying only the count,
+	// no zone: the count adds projectiles and nothing else.
+	const auto ZonesLeft = [this](const TArray<FEveryInstanceLine>& Lines, int32& OutThrown) -> int32
+	{
+		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+		ON_SCOPE_EXIT { World->DestroyWorld(false); };
+		FBody User(World, FVector::ZeroVector);
+		FBody Enemy(World, FVector(3.0f * Metre, 0.0f, 0.0f));
+		EveryInstanceCarry(User, Lines);
+		UCataclysmProjectileSkill* Skill = User.Skill(ECataclysmAbilitySlot::Special, EveryInstanceRack, AttackTags);
+		if (!TestTrue(TEXT("set-up: the rack ran"), Use(User, Skill)))
+		{
+			return -1;
+		}
+		Skill->ThrowOne();
+		Skill->ThrowOne();
+		OutThrown = ProjectilesFiredBy(World, User.Actor);
+		EveryInstanceFlyAllOf(World, User.Actor);
+		return EveryInstanceZones(World);
+	};
+
+	const TCHAR* Zone = UCataclysmDamageCalculation::ZoneAtImpactSecondsStat;
+	const TCHAR* Count = UCataclysmProjectileSkill::ProjectileCountStat;
+	int32 Thrown = 0;
+	TestEqual(TEXT("control: a rack carrying no row leaves no zone"), ZonesLeft({}, Thrown), 0);
+	TestEqual(TEXT("control: and threw three"), Thrown, 3);
+	TestEqual(TEXT("carrying the zone row, each of the three axes leaves one"), ZonesLeft({{Zone, 3.0f}}, Thrown), 3);
+	TestEqual(TEXT("and it threw three"), Thrown, 3);
+	TestEqual(TEXT("carrying the count alone, no zone"), ZonesLeft({{Count, 2.0f}}, Thrown), 0);
+	TestEqual(TEXT("and it threw nine"), Thrown, 9);
+	TestEqual(TEXT("carrying both, every one of the nine axes leaves one: the rows combine"),
+			  ZonesLeft({{Zone, 3.0f}, {Count, 2.0f}}, Thrown), 9);
+	TestEqual(TEXT("and it threw nine"), Thrown, 9);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmARackWithNoSpeedLaysItsAilmentTest,
+	"Cataclysm.ProjectileCount.ARackThatPutsNothingInTheAirLaysItsRowsAilmentThroughTheSharedBlow",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmARackWithNoSpeedLaysItsAilmentTest::RunTest(const FString&)
+{
+	using namespace CataclysmEveryInstanceTest;
+
+	// A RACK THAT STATES NO SPEED AND SCATTERS OVER NO AREA strikes its target at once. Until 2026-12-05 it called
+	// `ApplyHit` by hand and laid nothing its row states; now it strikes through `HitTargets`, as every other blow a skill
+	// deals at once. THE CONTROL is the same rack stating no ailment: the enemy is struck and not poisoned.
+	const auto Poisoned = [this](const TCHAR* Row, float& OutLost) -> bool
+	{
+		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+		ON_SCOPE_EXIT { World->DestroyWorld(false); };
+		const CataclysmTestWorld::FScopedCritRoll NeverCrits(100.0f);
+		FBody User(World, FVector::ZeroVector);
+		FBody Enemy(World, FVector(3.0f * Metre, 0.0f, 0.0f));
+		UCataclysmProjectileSkill* Skill = User.Skill(ECataclysmAbilitySlot::Special, Row, AttackTags);
+		if (!TestTrue(TEXT("set-up: the rack ran"), Use(User, Skill)))
+		{
+			return false;
+		}
+		TestEqual(TEXT("set-up: its first throw went at once"), Skill->ThrowsMade, 1);
+		TestEqual(TEXT("and put nothing in the air"), ProjectilesFiredBy(World, User.Actor), 0);
+		OutLost = Pool - Enemy.Health();
+		return EveryInstanceCarries(Enemy.Actor, TEXT("Poison"));
+	};
+
+	float Lost = 0.0f;
+	TestTrue(TEXT("a rack with no speed stating Ailment=Poison poisons what it strikes"),
+			 Poisoned(TEXT("Range=10; Radius=1; Speed=0; Count=3; Interval=0.5; Ailment=Poison"), Lost));
+	TestTrue(TEXT("and struck it"), Lost > 0.0f);
+	TestFalse(TEXT("control: the same rack stating no ailment poisons nothing"),
+			  Poisoned(TEXT("Range=10; Radius=1; Speed=0; Count=3; Interval=0.5"), Lost));
+	TestTrue(TEXT("control: and struck it"), Lost > 0.0f);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmAScatteredRackThrowsAPointPerProjectileTest,
+	"Cataclysm.ProjectileCount.AScatteredRackThrowsAPointForEachProjectileAndEachLeavesItsZone",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmAScatteredRackThrowsAPointPerProjectileTest::RunTest(const FString&)
+{
+	using namespace CataclysmEveryInstanceTest;
+
+	// A RACK OF THREE SCATTERED OVER A 6 M AREA AT MOST 5 M AWAY, as Artillery Barrage scatters its eighteen, each point
+	// striking 15 m round itself, so every point of every throw reaches the one enemy 3 m from the user. Thrown whole and
+	// the zones counted, and the enemy's loss after the first throw alone.
+	const auto Thrown = [this](const TArray<FEveryInstanceLine>& Lines, int32& OutPerThrow, float& OutLostToOne)
+		-> int32
+	{
+		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+		ON_SCOPE_EXIT { World->DestroyWorld(false); };
+		const CataclysmTestWorld::FScopedCritRoll NeverCrits(100.0f);
+		FBody User(World, FVector::ZeroVector);
+		FBody Enemy(World, FVector(3.0f * Metre, 0.0f, 0.0f));
+		EveryInstanceCarry(User, Lines);
+		UCataclysmProjectileSkill* Skill = User.Skill(ECataclysmAbilitySlot::Special,
+			TEXT("Range=5; Radius=15; Speed=0; Count=3; Interval=0.5; ScatterRadius=6"), AttackTags);
+		if (!TestTrue(TEXT("set-up: the rack ran"), Use(User, Skill)))
+		{
+			return -1;
+		}
+		OutPerThrow = Skill->ProjectilesOfOneThrow();
+		OutLostToOne = Pool - Enemy.Health();
+		Skill->ThrowOne();
+		Skill->ThrowOne();
+		TestEqual(TEXT("set-up: it threw three"), Skill->ThrowsMade, 3);
+		TestEqual(TEXT("and put nothing in the air"), ProjectilesFiredBy(World, User.Actor), 0);
+		return EveryInstanceZones(World);
+	};
+
+	const TCHAR* Zone = UCataclysmDamageCalculation::ZoneAtImpactSecondsStat;
+	const TCHAR* Count = UCataclysmProjectileSkill::ProjectileCountStat;
+	int32 PerThrow = 0;
+	float ControlLost = 0.0f;
+	TestEqual(TEXT("control: a scattered rack carrying no row leaves no zone"), Thrown({}, PerThrow, ControlLost), 0);
+	TestEqual(TEXT("control: one point a throw"), PerThrow, 1);
+	if (!TestTrue(TEXT("set-up: control: the first throw struck the enemy"), ControlLost > 0.0f))
+	{
+		return false;
+	}
+	float Lost = 0.0f;
+	TestEqual(TEXT("carrying the zone row, each of the three points leaves one"), Thrown({{Zone, 3.0f}}, PerThrow, Lost), 3);
+	TestEqual(TEXT("carrying the zone row and a count of 2, each of the nine points leaves one"),
+			  Thrown({{Zone, 3.0f}, {Count, 2.0f}}, PerThrow, Lost), 9);
+	TestEqual(TEXT("three points a throw"), PerThrow, 3);
+	TestEqual(TEXT("and an enemy every point of the first throw reached was struck once by that throw, not three times"),
+			  Lost, ControlLost, 0.01f);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmAFlownShotRollsItsChanceAndLaysItsMarksTest,
+	"Cataclysm.ProjectileCount.AFlownShotRollsItsRowsAilmentChanceAndLaysItsMarks",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmAFlownShotRollsItsChanceAndLaysItsMarksTest::RunTest(const FString&)
+{
+	using namespace CataclysmEveryInstanceTest;
+
+	// ONE SHOT FLOWN INTO ONE ENEMY 3 M AWAY. Until 2026-12-05 a flown shot laid its row's ailment certainly and at one,
+	// whatever `AilmentChance` said, and laid none of the War marks: Thrown Axe's "40% chance to begin bleeding" bled
+	// every time, and Catapult Stone's "shattering armor ... by 25%" reached nothing it flew into.
+	const auto Flown = [this](const TCHAR* Row, float Roll, float& OutArmourRemoved) -> bool
+	{
+		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+		ON_SCOPE_EXIT { World->DestroyWorld(false); };
+		const CataclysmTestWorld::FScopedCritRoll NeverCrits(100.0f);
+		const FEveryInstanceAilmentRoll Pinned(Roll);
+		FBody User(World, FVector::ZeroVector);
+		FBody Enemy(World, FVector(3.0f * Metre, 0.0f, 0.0f));
+		UCataclysmProjectileSkill* Skill = User.Skill(ECataclysmAbilitySlot::Special, Row, AttackTags);
+		if (!TestTrue(TEXT("set-up: the shot ran"), Use(User, Skill)))
+		{
+			return false;
+		}
+		FlyAll(Skill);
+		TestTrue(TEXT("set-up: it struck the enemy"), Pool - Enemy.Health() > 0.0f);
+		OutArmourRemoved = Enemy.AbilitySystem->ArmourRemovedPercentNow();
+		return EveryInstanceCarries(Enemy.Actor, TEXT("Bleed"));
+	};
+
+	float Armour = 0.0f;
+	TestFalse(TEXT("AilmentChance=40 with the roll pinned at 50 lays no bleed"),
+			  Flown(TEXT("Range=10; Radius=1; Speed=2000; Ailment=Bleed; AilmentChance=40"), 50.0f, Armour));
+	TestTrue(TEXT("and with the roll pinned at 30 lays it"),
+			 Flown(TEXT("Range=10; Radius=1; Speed=2000; Ailment=Bleed; AilmentChance=40"), 30.0f, Armour));
+	TestTrue(TEXT("control: a row stating no chance lays it with the roll pinned at 99"),
+			 Flown(TEXT("Range=10; Radius=1; Speed=2000; Ailment=Bleed"), 99.0f, Armour));
+	TestEqual(TEXT("control: and removes no armour"), Armour, 0.0f, 0.001f);
+	Flown(TEXT("Range=10; Radius=1; Speed=2000; ArmourRemoved=25; ArmourRemovedDuration=8"), -1.0f, Armour);
+	TestEqual(TEXT("a row stating ArmourRemoved=25 removes 25% of the armour of what its shot flew into"),
+			  Armour, 25.0f, 0.001f);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmNShotsGoOffNTimesTest,
+	"Cataclysm.ProjectileCount.NShotsThatDoNotPierceGoOffNTimesAndEachLeavesItsZone",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmNShotsGoOffNTimesTest::RunTest(const FString&)
+{
+	using namespace CataclysmEveryInstanceTest;
+
+	// A BOLT THAT DOES NOT PIERCE, going off in half a metre where it stops, and three enemies 9 m out on the fan's three
+	// paths: ten degrees left of the aim, on it, and ten degrees right. Nine metres out the paths are 1.57 m apart, so no
+	// blast reaches a neighbour. THE N=1 CONTROL carries no row: one shot, one blast on the enemy on the aim, one zone
+	// when the zone row is carried. With a count of 2 and the zone row: three shots, three blasts, three zones.
+	const auto Struck = [this](const TArray<FEveryInstanceLine>& Lines, TArray<float>& OutLost) -> int32
+	{
+		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+		ON_SCOPE_EXIT { World->DestroyWorld(false); };
+		const CataclysmTestWorld::FScopedCritRoll NeverCrits(100.0f);
+		FBody User(World, FVector::ZeroVector);
+		TArray<TUniquePtr<FBody>> Enemies;
+		for (const float Degrees : {-10.0f, 0.0f, 10.0f})
+		{
+			const float Radians = FMath::DegreesToRadians(Degrees);
+			Enemies.Add(MakeUnique<FBody>(World, FVector(9.0f * Metre * FMath::Cos(Radians),
+														 9.0f * Metre * FMath::Sin(Radians), 0.0f)));
+		}
+		EveryInstanceCarry(User, Lines);
+		UCataclysmProjectileSkill* Skill = User.Skill(ECataclysmAbilitySlot::Special,
+			TEXT("Range=12; Radius=0.5; Speed=2000"), AttackTags);
+		if (!TestTrue(TEXT("set-up: the use ran"), Use(User, Skill)))
+		{
+			return -1;
+		}
+		FlyAll(Skill);
+		OutLost = LostBy(Enemies);
+		return EveryInstanceZones(World);
+	};
+
+	const TCHAR* Zone = UCataclysmDamageCalculation::ZoneAtImpactSecondsStat;
+	const TCHAR* Count = UCataclysmProjectileSkill::ProjectileCountStat;
+	TArray<float> Control;
+	TestEqual(TEXT("control: one shot carrying the zone row leaves one zone"), Struck({{Zone, 3.0f}}, Control), 1);
+	if (!TestEqual(TEXT("set-up: three enemies"), Control.Num(), 3)
+		|| !TestTrue(TEXT("control: its blast struck the enemy on the aim"), Control[1] > 0.0f))
+	{
+		return false;
+	}
+	TestEqual(TEXT("control: and not the one to its left"), Control[0], 0.0f, 0.01f);
+	TestEqual(TEXT("control: nor the one to its right"), Control[2], 0.0f, 0.01f);
+
+	TArray<float> Three;
+	TestEqual(TEXT("three shots carrying the zone row leave three zones"),
+			  Struck({{Zone, 3.0f}, {Count, 2.0f}}, Three), 3);
+	if (Three.Num() == 3)
+	{
+		TestEqual(TEXT("and the enemy left of the aim lost one blast"), Three[0], Control[1], 0.01f);
+		TestEqual(TEXT("and the enemy on the aim lost one blast"), Three[1], Control[1], 0.01f);
+		TestEqual(TEXT("and the enemy right of the aim lost one blast"), Three[2], Control[1], 0.01f);
+	}
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmEveryShotOfAUseReturnsTest,
+	"Cataclysm.ProjectileCount.EveryShotOfAUseComesBackWhenARowMakesTheSkillReturn",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmEveryShotOfAUseReturnsTest::RunTest(const FString&)
+{
+	using namespace CataclysmEveryInstanceTest;
+
+	// A BOLT THAT PIERCES, flown its whole 10 m with nothing in its way. `shape_returns` makes the skill return; a count
+	// of 2 makes three shots. Each shot reports the legs it flew. THE CONTROL carries no row: one shot, one leg.
+	const auto LegsOfEach = [this](const TArray<FEveryInstanceLine>& Lines) -> TArray<int32>
+	{
+		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+		ON_SCOPE_EXIT { World->DestroyWorld(false); };
+		FBody User(World, FVector::ZeroVector);
+		EveryInstanceCarry(User, Lines);
+		UCataclysmProjectileSkill* Skill = User.Skill(ECataclysmAbilitySlot::Special, PiercingBolt, AttackTags);
+		TArray<int32> Legs;
+		if (!TestTrue(TEXT("set-up: the use ran"), Use(User, Skill)))
+		{
+			return Legs;
+		}
+		FlyAll(Skill);
+		for (const ACataclysmProjectile* Shot : Skill->FiredThisUse)
+		{
+			Legs.Add(Shot && Shot->bFinished ? Shot->LegsFlown() : -1);
+		}
+		return Legs;
+	};
+
+	TestEqual(TEXT("control: one shot that flew one leg"), LegsOfEach({}), TArray<int32>{1});
+	TestEqual(TEXT("carrying shape_returns, one shot that flew out and back"),
+			  LegsOfEach({{TEXT("shape_returns"), 1.0f}}), TArray<int32>{2});
+	TestEqual(TEXT("carrying shape_returns and a count of 2, every one of three shots flew out and back"),
+			  LegsOfEach({{TEXT("shape_returns"), 1.0f}, {UCataclysmProjectileSkill::ProjectileCountStat, 2.0f}}),
+			  TArray<int32>{2, 2, 2});
 	return true;
 }
 

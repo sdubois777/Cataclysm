@@ -7,6 +7,7 @@
 #include "AbilitySystem/CataclysmMinion.h"
 #include "AbilitySystem/CataclysmSkillEffects.h"
 #include "AbilitySystem/CataclysmSkillShape.h"
+#include "AbilitySystem/CataclysmShapeParamRows.h"
 #include "AbilitySystem/CataclysmWeaponSkills.h"
 #include "Cataclysm.h"
 #include "Engine/World.h"
@@ -118,9 +119,11 @@ ACataclysmMinion* UCataclysmRisingCurse::RiseFromDying(AActor* Dying)
 		return nullptr;
 	}
 
-	// WHERE IT DIED, FOR THE ROW'S SECONDS. The lifetime is the row's own, as a risen imp's is Summon Imp's.
+	// WHERE IT DIED, FOR THE ROW'S SECONDS. The lifetime is the row's own, as a risen imp's is Summon Imp's, AS THE
+	// CURSER'S ROWS CHANGE IT WHEN IT RISES (issue #3098), as its reserve above is asked then.
+	const float Lasts = UCataclysmShapeParamRows::SummonDurationFor(Mark->LifetimeSeconds, Mark->RowTags, Curser);
 	ACataclysmMinion* Risen =
-		ACataclysmMinion::Spawn(Curser, Dying->GetActorLocation(), Mark->LifetimeSeconds, Mark->bBurns, Mark->Kind);
+		ACataclysmMinion::Spawn(Curser, Dying->GetActorLocation(), Lasts, Mark->bBurns, Mark->Kind);
 	if (!Risen)
 	{
 		return nullptr;
@@ -141,6 +144,6 @@ ACataclysmMinion* UCataclysmRisingCurse::RiseFromDying(AActor* Dying)
 
 	UE_LOG(LogCataclysm, Display,
 		TEXT("%s died under a rising curse and rose as %s's %s for %s, lasting %.1f s and reserving %.0f Fervour."),
-		*GetNameSafe(Dying), *Mark->FromRow, *Mark->Kind, *GetNameSafe(Curser), Mark->LifetimeSeconds, Reserve);
+		*GetNameSafe(Dying), *Mark->FromRow, *Mark->Kind, *GetNameSafe(Curser), Lasts, Reserve);
 	return Risen;
 }

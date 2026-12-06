@@ -1,6 +1,7 @@
 // Copyright Stephen Dubois. All Rights Reserved.
 
 #include "AbilitySystem/CataclysmSkillTemplates.h"
+#include "AbilitySystem/CataclysmShapeParamRows.h"
 // For Blood Frenzy's count of bleeding enemies, by the tag the Bleed row grants (W10, issue #2972).
 #include "AbilitySystem/CataclysmAilments.h"
 #include "AbilitySystem/CataclysmDetonation.h"
@@ -1113,6 +1114,16 @@ int32 UCataclysmStrikeSkill::PullTheWeaponFree()
 	Sword->HandBack();
 	// AND THE ALLIES IN THE SAME ATTACK, after the enemies, for their share. Ruled 2026-10-15.
 	Erupted = HitScaledSharingWithAllies(Caught, TArray<AActor*>(), CaughtAllies);
+	// AND THE ROW'S NAMED EFFECTS ON WHAT IT LANDED ON, as `SwingOnce` lays them after its blow. Issue #3098, ruled by the
+	// coordinating session 2026-12-05: until then the eruption laid none. Buried Fire states none, so nothing it does
+	// changes; a row stating `Effect=` on a planted weapon is now met.
+	for (AActor* Target : Caught)
+	{
+		if (BlowLandedOn(Target))
+		{
+			ApplyNamedEffectsTo(Target);
+		}
+	}
 
 	UCataclysmStrikeEffect::PlayAt(Self, Where, AimDirection(),
 								   UCataclysmStrikeEffect::DamageTypeFor(
@@ -1486,6 +1497,22 @@ int32 UCataclysmProjectileSkill::ProjectilesOfOneUse() const
 	return 1 + ExtraProjectilesWithRows();
 }
 
+int32 UCataclysmProjectileSkill::ProjectilesOfOneThrow() const
+{
+	if (!ThrowsRepeatedly())
+	{
+		return ProjectilesOfOneUse();
+	}
+	// EACH THROW OF A RACK IS FANNED AS A SINGLE THROW'S USE IS. Issue #3098, ruled by the coordinating session
+	// 2026-12-05 under the owner's rule that "Things need to be able to be combined": the projectiles a row adds reach a
+	// rack too. A rack that puts nothing in the air and scatters over no area still throws one.
+	if (ScaledProjectileSpeed() <= 0.0f && Params.ScatterRadiusCm <= 0.0f)
+	{
+		return 1;
+	}
+	return 1 + ExtraProjectilesWithRows();
+}
+
 float UCataclysmProjectileSkill::FanDegreesFor(int32 Index, int32 Total)
 {
 	// CENTRED: the first is half the whole spread to one side, and each next one is one step further round.
@@ -1538,8 +1565,7 @@ void UCataclysmProjectileSkill::LetItGlance(ACataclysmProjectile* Shot)
 		return;
 	}
 
-	const bool bScalesOnBounce = Params.ScalingSource.Equals(
-		TEXT("Bounce"), ESearchCase::IgnoreCase);
+	const bool bScalesOnBounce = UCataclysmShapeParamRows::ListHolds(Params.ScalingSource, TEXT("Bounce"));
 	const float PerGlance = bScalesOnBounce
 		? GetDamagePercent() * Params.IncreasedDamagePer / 100.0f
 		: 0.0f;
@@ -1930,28 +1956,49 @@ bool UCataclysmProjectileSkill::ThrowOneAtTheMarkedArea()
 		return false;
 	}
 
-	// ITS OWN POINT OF THE MARKED AREA, the next of the spiral (slice WS3, Artillery Barrage's "rain down 18 explosive
-	// bolts on the marked area over 3 seconds"). Landing at once, as a throw with no speed does.
-	const FVector Point = ScatterPoint(Destination, Params.ScatterRadiusCm, ThrowsMade, FMath::Max(1, Params.Count));
+	// AS MANY POINTS A THROW AS A THROW HAS PROJECTILES: one, or one plus what a row adds (issue #3098,
+	// `ProjectilesOfOneThrow`). Each its own point of the spiral, the spiral spread over every point of the rack, so one
+	// point a throw is the spiral it always was.
+	const int32 PointsThisThrow = FMath::Max(1, ProjectilesOfOneThrow());
+	const int32 PointsInTheRack = FMath::Max(1, Params.Count) * PointsThisThrow;
 
-	// EVERY ENEMY WITHIN THE ROW'S RADIUS OF IT, as a throw that lands strikes (`Land`), and the row's named effects on
-	// those its blow landed on.
-	const TArray<AActor*> Targets =
-		UCataclysmTargeting::FindEnemiesInSphere(GetWorld(), Self, Point, ScaledRadiusCm(), Params.MaxTargets);
-	HitTargets(Targets);
-	for (AActor* Target : Targets)
+	// ONE ENEMY IS STRUCK BY AT MOST ONE POINT OF ONE THROW, as one enemy is landed on by at most one projectile of a
+	// fanned throw (ruled 2026-10-12, R4, kept by the owner on 2026-12-05). A later throw may strike it again, as before.
+	TSet<AActor*> StruckThisThrow;
+	for (int32 Index = 0; Index < PointsThisThrow; ++Index)
 	{
-		if (BlowLandedOn(Target))
+		// ITS OWN POINT OF THE MARKED AREA, the next of the spiral (slice WS3, Artillery Barrage's "rain down 18 explosive
+		// bolts on the marked area over 3 seconds"). Landing at once, as a throw with no speed does.
+		const FVector Point = ScatterPoint(Destination, Params.ScatterRadiusCm, ThrowsMade * PointsThisThrow + Index,
+										   PointsInTheRack);
+
+		// EVERY ENEMY WITHIN THE ROW'S RADIUS OF IT, as a throw that lands strikes (`Land`), and the row's named effects
+		// on those its blow landed on.
+		TArray<AActor*> Targets =
+			UCataclysmTargeting::FindEnemiesInSphere(GetWorld(), Self, Point, ScaledRadiusCm(), Params.MaxTargets);
+		Targets.RemoveAll([&StruckThisThrow](AActor* One) { return StruckThisThrow.Contains(One); });
+		HitTargets(Targets);
+		for (AActor* Target : Targets)
 		{
-			ApplyNamedEffectsTo(Target);
+			StruckThisThrow.Add(Target);
+			if (BlowLandedOn(Target))
+			{
+				ApplyNamedEffectsTo(Target);
+			}
 		}
-	}
 
-	// AND THE TRAP IT DEPLOYS WHERE IT LANDED, for a row stating `LeavesTrapWhereItLands=1`: "each bolt deploying a
-	// proximity mine on landing". After the blow, so the bolt's own blast never sets off the mine it laid.
-	if (Params.bLeavesTrapWhereItLands && LeaveTrapAt(Point))
-	{
-		++TrapsLeftThisUse;
+		// AND WHAT A FINISHED SHOT LEAVES WHERE IT LANDED (issue #3098): the ground the row states, or the zone a row of
+		// the user's gives a shot that states none (`LeaveGroundForFlight`), and the caster's own minions there detonated
+		// (`DetonateOwnMinionsAlong`, a circle of the shot's radius). Until 2026-12-05 a scattered throw left neither.
+		LeaveGroundForFlight(Point, Point);
+		DetonateOwnMinionsAlong(Point, Point, ScaledRadiusCm());
+
+		// AND THE TRAP IT DEPLOYS WHERE IT LANDED, for a row stating `LeavesTrapWhereItLands=1`: "each bolt deploying a
+		// proximity mine on landing". After the blow, so the bolt's own blast never sets off the mine it laid.
+		if (Params.bLeavesTrapWhereItLands && LeaveTrapAt(Point))
+		{
+			++TrapsLeftThisUse;
+		}
 	}
 
 	++ThrowsMade;
@@ -1991,7 +2038,40 @@ void UCataclysmProjectileSkill::OnProjectileFinished(
 		// One per leg, so a throw that came back reports two the way a beam
 		// that hits twice does.
 		Landings += Projectile->LegsFlown();
+		FinishOneShot(Projectile);
+	}
+	else
+	{
+		++Landings;
+	}
 
+	// THE USE ENDS WHEN THE LAST OF ITS PROJECTILES HAS FINISHED, AND NOT BEFORE. Ruled 2026-10-12. Each leaves its
+	// own ground, buried weapon and spread curses above, through this skill, as it finishes. A skill that throws
+	// once has always stayed active until its shot finished, and a use of several keeps that: until the last has
+	// finished the skill reads as running, and `CanBeInterruptedByAHit` answers as it does for one shot in the air.
+	if (InFlight)
+	{
+		return;
+	}
+
+	EndAbility(GetCurrentAbilitySpecHandle(), GetCurrentActorInfo(),
+			   GetCurrentActivationInfo(), true, false);
+}
+
+void UCataclysmProjectileSkill::OnRackShotFinished(ACataclysmProjectile* Projectile)
+{
+	// NOTHING ABOUT THE USE: the rack's count or its time ends it (`StopThrowing`), and its landings are counted as each
+	// is thrown. Issue #3098.
+	if (Projectile)
+	{
+		FinishOneShot(Projectile);
+	}
+}
+
+void UCataclysmProjectileSkill::FinishOneShot(ACataclysmProjectile* Projectile)
+{
+	if (Projectile)
+	{
 		// FROM WHERE IT STARTED TO THE FURTHEST IT GOT, which is not
 		// necessarily where it was aimed and not where it ended up. A throw
 		// stopped by a wall half way burns half the path; one that returns
@@ -2016,7 +2096,8 @@ void UCataclysmProjectileSkill::OnProjectileFinished(
 		// pinned. The Spear's Skewer: "the whole line is held together for 4 seconds. Killing any one of them frees the
 		// rest." Since 2026-11-17 (issue #2580) a shot with a speed pins what it lands on, one contact at a time, so the
 		// line is known only when it finishes.
-		if (Params.OnDeath.Equals(TEXT("Release"), ESearchCase::IgnoreCase))
+		// AS THE PLAYER'S ROWS GIVE IT WHEN THE SHOT FINISHES (issue #3098), which may be after its use ended.
+		if (UCataclysmShapeParamRows::ListHolds(ParamsNow().OnDeath, TEXT("Release")))
 		{
 			TArray<AActor*> Line;
 			for (const TWeakObjectPtr<AActor>& One : Projectile->PinnedAlongItsFlight)
@@ -2053,22 +2134,6 @@ void UCataclysmProjectileSkill::OnProjectileFinished(
 			BuryInStruck(Struck);
 		}
 	}
-	else
-	{
-		++Landings;
-	}
-
-	// THE USE ENDS WHEN THE LAST OF ITS PROJECTILES HAS FINISHED, AND NOT BEFORE. Ruled 2026-10-12. Each leaves its
-	// own ground, buried weapon and spread curses above, through this skill, as it finishes. A skill that throws
-	// once has always stayed active until its shot finished, and a use of several keeps that: until the last has
-	// finished the skill reads as running, and `CanBeInterruptedByAHit` answers as it does for one shot in the air.
-	if (InFlight)
-	{
-		return;
-	}
-
-	EndAbility(GetCurrentAbilitySpecHandle(), GetCurrentActorInfo(),
-			   GetCurrentActivationInfo(), true, false);
 }
 
 int32 UCataclysmProjectileSkill::SpreadCursesFrom(const TArray<AActor*>& Struck)
@@ -2251,80 +2316,84 @@ bool UCataclysmProjectileSkill::ThrowOne()
 	// OR FROM WHERE THE USE IS CAST, when a free start was given another place: a gadget's copy throws its rack
 	// from the gadget, which does not move. Ruled 2026-10-14.
 	const FVector From = CastOrigin();
+	const FVector Aim = Target->GetActorLocation();
 
-	ACataclysmProjectile* Axe = ACataclysmProjectile::Fire(
-		Self, From, Target->GetActorLocation(), ScaledRadiusCm(),
-		ScaledProjectileSpeed(), PierceWithRows(), Params.bReturns,
-		GetDamagePercent(), SkillTags, Params.bBurns,
-		/*InBodyMesh=*/nullptr, /*InFlightSeconds=*/0.0f,
-		CritChancePercent, LastHealthCostPercentOfMaximum, /*InFiringSkill=*/this);
-	if (Axe)
+	// AS MANY AS ONE THROW HAS, FANNED ROUND THE AIM AS A SINGLE THROW'S ARE (issue #3098, `ProjectilesOfOneThrow`). One
+	// for a user with no row, and `FanAim` then answers the aim itself, so that throw is what it was before. THEY SHARE ONE
+	// RECORD OF WHICH FIRST LANDED ON EACH ENEMY, made for this throw alone, so one enemy is landed on by at most one
+	// projectile of a throw (R4 of 2026-10-12, kept by the owner on 2026-12-05) and the next throw may strike it again,
+	// as a rack always has.
+	const int32 ShotsThisThrow = ProjectilesOfOneThrow();
+	const TSharedPtr<TMap<TWeakObjectPtr<AActor>, int32>> LandedOn = ShotsThisThrow > 1
+		? MakeShared<TMap<TWeakObjectPtr<AActor>, int32>>()
+		: TSharedPtr<TMap<TWeakObjectPtr<AActor>, int32>>();
+	ACataclysmProjectile* Axe = nullptr;
+	for (int32 Index = 0; Index < ShotsThisThrow; ++Index)
 	{
-		Axe->bStrikesFromAPoint = bFreeRepeatHasOrigin;
-		Axe->StrikesFromPoint = From;
+		ACataclysmProjectile* Shot = ACataclysmProjectile::Fire(
+			Self, From, FanAim(From, Aim, FanDegreesFor(Index, ShotsThisThrow)), ScaledRadiusCm(),
+			ScaledProjectileSpeed(), PierceWithRows(), Params.bReturns,
+			GetDamagePercent(), SkillTags, Params.bBurns,
+			/*InBodyMesh=*/nullptr, /*InFlightSeconds=*/0.0f,
+			CritChancePercent, LastHealthCostPercentOfMaximum, /*InFiringSkill=*/this);
+		if (!Shot)
+		{
+			// THE FIRST REFUSED IS THE THROW WITH NO SPEED, answered below; a later one the world refused to spawn, and
+			// the throw goes on with the ones it has.
+			if (Index == 0)
+			{
+				break;
+			}
+			continue;
+		}
+		Shot->bStrikesFromAPoint = bFreeRepeatHasOrigin;
+		Shot->StrikesFromPoint = From;
 		// AND WHO IT WAS CAST BY: A RACK'S LAST AXES LAND AFTER THE USE HAS ENDED, and are still a skill gadget's.
 		// Ruled 2026-10-16, stack 2.
-		Axe->CastBy = FreeRepeatCastBy;
+		Shot->CastBy = FreeRepeatCastBy;
 		// AND THE USE'S RECORD OF THE FERVOUR PAID FOR ENEMIES HIT, so a rack's cap a cast is the rack's. Null for a
 		// throw a test made with no use begun, whose axe then counts its own. Issue #2885, N19.
-		Axe->HitFervourStatedInItsUse = HitFervourOfThisUse;
+		Shot->HitFervourStatedInItsUse = HitFervourOfThisUse;
+		if (LandedOn.IsValid())
+		{
+			Shot->JoinsAUse(LandedOn, Index);
+		}
+
+		// AND EACH AXE OF A RACK GLANCES AS A SINGLE THROW DOES, when the row states bounces or a row of the
+		// user's adds them: "Projectiles ricochet 1-4 times" names no kind of projectile. Ruled 2026-10-07.
+		// No designed rack states bounces, so nothing changes for a user with no row.
+		LetItGlance(Shot);
+
+		// AND WHAT IT LEAVES WHEN IT STOPS, as a single throw's projectile leaves it (issue #3098): `OnRackShotFinished`
+		// runs `FinishOneShot` and nothing about the use. Thirty axes are in the air at once and the ability must not end
+		// when the first of them lands; what ends it is the count or the rack's own time, below.
+		Shot->OnFinished.AddUObject(this, &UCataclysmProjectileSkill::OnRackShotFinished);
+		if (!Axe)
+		{
+			Axe = Shot;
+		}
 	}
 
-	// AND EACH AXE OF A RACK GLANCES AS A SINGLE THROW DOES, when the row states bounces or a row of the
-	// user's adds them: "Projectiles ricochet 1-4 times" names no kind of projectile. Ruled 2026-10-07.
-	// Nothing for a null axe. No designed rack states bounces, so nothing changes for a user with no row.
-	LetItGlance(Axe);
-
-	// NOTHING IS HOOKED TO ITS FINISH, unlike a single throw. Thirty axes are in
-	// the air at once and the ability must not end when the first of them lands;
-	// what ends it is the count or the rack's own time, below.
 	++ThrowsMade;
 	++Landings;
 
 	if (!Axe)
 	{
-		// No speed stated, so it arrives at once. Butcher's Bill states 2000 and
-		// nothing else empties a rack, so this is a guard rather than a case.
+		// No speed stated, so it arrives at once. No shipped rack states no speed and no `ScatterRadius`, so this is a
+		// guard rather than a case.
 		//
-		// AND IT ASKS WHAT THE BLOW RESOLVED TO, for the Fervour it earns. Issue
-		// #1515: the Ravager's starting node pays for each enemy a blow lands on,
-		// and `Dealt` is what was sent, so only the result says whether it landed.
-		// WHICH SIDE, ASKED BEFORE THE HIT as a fired contact asks it. Issue #1938.
-		// FROM WHERE THE AXE WAS THROWN when that was another place than the caster's, ruled 2026-10-14.
-		const bool bFromBehind = bFreeRepeatHasOrigin
-			? UCataclysmSkillEffects::IsBehindFrom(From, Target)
-			: UCataclysmSkillEffects::IsBehind(Self, Target);
-
-		// AND WHAT THIS USE SPENT FROM NEXT-USE CHARGES, as a fired axe carries
-		// it. Issue #1833, phase 2.
-		FCataclysmHitDelivery Delivery;
-		Delivery.IncreasedDamageSpentPercent = LastNextUseIncreasePercent;
-		Delivery.DamageMultiplierSpent = LastNextUseMoreMultiplier;
-		// AND WHERE IT WAS THROWN FROM, for the distance to the target. Ruled 2026-10-14: a gadget's copy.
-		Delivery.bStruckFromAPoint = bFreeRepeatHasOrigin;
-		Delivery.StruckFromPoint = From;
-		// AND THE SKILL AND WHO IT WAS CAST BY, which a fired axe carries and this set neither of, so a skill gadget's
-		// rack never priced it as the gadget's. Ruled 2026-10-16, stack 2.
-		Delivery.Skill = this;
-		Delivery.CastBy = FreeRepeatCastBy;
-
-		FCataclysmDamageResult Resolved;
-		const float Dealt = UCataclysmSkillEffects::ApplyHit(
-			Self, Target, GetDamagePercent(), SkillTags, Delivery, &Resolved);
-		if (Dealt > 0.0f && !Resolved.bEvaded)
+		// THROUGH `HitTargets`, AS EVERY OTHER BLOW A SKILL DEALS AT ONCE, and the row's named effects after it, as
+		// `ThrowOneAtTheMarkedArea` lays them. Issue #3098, ruled by the coordinating session 2026-12-05: until then this
+		// called `ApplyHit` by hand, which paid the Fervour, told the running buffs and let Chorus repeat it (issues #1515
+		// and #1938) and laid nothing else: no `Burn=1`, no stated ailment or War mark, no forced movement or shove, no
+		// named effect, and no critical strike chance of the skill's own. `HitTargets` does all of those and the first
+		// three; it measures from `FreeRepeatOrigin`, which is `CastOrigin` when a free start was given a place, and the
+		// gadget a blow names is the use's `FreeRepeatCastBy`, which `ApplyHit` reads while the use runs.
+		const TArray<AActor*> Struck{Target};
+		HitTargets(Struck);
+		if (BlowLandedOn(Target))
 		{
-			UCataclysmFervour::GainForEnemiesHit(
-				GetAbilitySystemComponentFromActorInfo(), SkillTags,
-				/*EnemiesHit=*/1);
-
-			// AND THE RUNNING BUFFS ARE TOLD, as a fired axe's contact tells them
-			// in `ACataclysmProjectile::HitOne`. Issue #1938, ruled 2026-09-24:
-			// this fallback does what a fired projectile does.
-			NoteBlowLanded(Self, Target, Target->GetActorLocation(), bFromBehind);
-
-			// AND THE CASTER'S MINIONS REPEAT IT, when it holds Chorus, as a
-			// fired axe's contact does. Issue #1515.
-			UCataclysmChorus::Repeat(Self, Target, Dealt, this);
+			ApplyNamedEffectsTo(Target);
 		}
 	}
 
@@ -2457,7 +2526,7 @@ bool UCataclysmProjectileSkill::CanBeInterruptedByAHit() const
 int32 UCataclysmProjectileSkill::BuryInStruck(const TArray<AActor*>& Struck)
 {
 	if (Struck.IsEmpty() || Params.OnDeathRangeCm <= 0.0f
-		|| !Params.OnDeath.Equals(TEXT("Leap"), ESearchCase::IgnoreCase))
+		|| !UCataclysmShapeParamRows::ListHolds(Params.OnDeath, TEXT("Leap")))
 	{
 		return 0;
 	}
@@ -2892,7 +2961,7 @@ void UCataclysmSelfBuffSkill::ActivateAbility(
 	// N7, slice DS3: the Sword's Cold Blood, "your hits deal 1% more damage for every 4 Fervour you hold". "Hold" is
 	// now, so the bonus granted above is put back each time the pool crosses a whole point, unlike Burning Wrath's
 	// count, which its sentence fixes at the cast ("currently burning").
-	if (Params.ScalingSource.Equals(TEXT("Fervour"), ESearchCase::IgnoreCase))
+	if (UCataclysmShapeParamRows::ListHolds(Params.ScalingSource, TEXT("Fervour")))
 	{
 		WatchTheFervourHeld();
 	}
@@ -2965,8 +3034,7 @@ void UCataclysmSelfBuffSkill::ActivateAbility(
 		// FIRST FIRING A SECOND IN, because no time has passed at the moment
 		// the buff goes up and the row pays for seconds held rather than for
 		// casting it.
-		if (Params.ScalingSource.Equals(TEXT("Second"),
-										ESearchCase::IgnoreCase))
+		if (UCataclysmShapeParamRows::ListHolds(Params.ScalingSource, TEXT("Second")))
 		{
 			World->GetTimerManager().SetTimer(
 				SecondTimer, this, &UCataclysmSelfBuffSkill::SecondPassed,
@@ -3124,21 +3192,32 @@ void UCataclysmSelfBuffSkill::GrantIncrease()
 
 int32 UCataclysmSelfBuffSkill::ScalingCount() const
 {
-	if (Params.ScalingSource.Equals(TEXT("Burning"), ESearchCase::IgnoreCase))
+	// EVERY SOURCE LISTED, their counts added (issue #3098), as `UCataclysmSkillTemplate::ScalingUnits` adds units.
+	int32 Count = 0;
+	for (const FString& Source : UCataclysmShapeParamRows::ListWords(Params.ScalingSource))
+	{
+		Count += ScalingCountOf(Source);
+	}
+	return Count;
+}
+
+int32 UCataclysmSelfBuffSkill::ScalingCountOf(const FString& Source) const
+{
+	if (Source.Equals(TEXT("Burning"), ESearchCase::IgnoreCase))
 	{
 		return BurningEnemiesAtCast;
 	}
 	// W10 (issue #2972): the bleeding enemies counted at the cast.
-	if (Params.ScalingSource.Equals(TEXT("Bleeding"), ESearchCase::IgnoreCase))
+	if (Source.Equals(TEXT("Bleeding"), ESearchCase::IgnoreCase))
 	{
 		return BleedingEnemiesAtCast;
 	}
-	if (Params.ScalingSource.Equals(TEXT("Kill"), ESearchCase::IgnoreCase))
+	if (Source.Equals(TEXT("Kill"), ESearchCase::IgnoreCase))
 	{
 		return KillsCounted;
 	}
 
-	if (Params.ScalingSource.Equals(TEXT("Pinned"), ESearchCase::IgnoreCase))
+	if (Source.Equals(TEXT("Pinned"), ESearchCase::IgnoreCase))
 	{
 		return PinnedEnemiesAtCast;
 	}
@@ -3149,7 +3228,7 @@ int32 UCataclysmSelfBuffSkill::ScalingCount() const
 	// player did, which is why it needs a timer of its own: `Burning` is read
 	// once at the cast, `Kill` and `Pinned` are told when they change, and
 	// nothing tells anybody that a second has gone by.
-	if (Params.ScalingSource.Equals(TEXT("Second"), ESearchCase::IgnoreCase))
+	if (Source.Equals(TEXT("Second"), ESearchCase::IgnoreCase))
 	{
 		return SecondsHeld;
 	}
@@ -3157,7 +3236,7 @@ int32 UCataclysmSelfBuffSkill::ScalingCount() const
 	// AND `Fervour` IS WHAT IS HELD NOW, IN WHOLE POINTS. Issue #2885, the Death draft's N7, slice DS3: the Sword's Cold
 	// Blood, `MoreDamagePer=0.25; ScalingSource=Fervour`, so 100 held is 25% more. Read afresh each time the bonus is
 	// put back, which `FervourChanged` does whenever the pool crosses a whole point.
-	if (Params.ScalingSource.Equals(TEXT("Fervour"), ESearchCase::IgnoreCase))
+	if (Source.Equals(TEXT("Fervour"), ESearchCase::IgnoreCase))
 	{
 		return FMath::FloorToInt(FervourHeldBy(Avatar()));
 	}
@@ -3267,7 +3346,7 @@ void UCataclysmSelfBuffSkill::NoteKill()
 		RefreshDurationForAKill();
 	}
 
-	if (!Params.ScalingSource.Equals(TEXT("Kill"), ESearchCase::IgnoreCase))
+	if (!UCataclysmShapeParamRows::ListHolds(Params.ScalingSource, TEXT("Kill")))
 	{
 		return;
 	}
@@ -3335,7 +3414,7 @@ void UCataclysmSelfBuffSkill::RepeatTick()
 	// that gets relit cannot disagree; a second parameter meaning the same thing
 	// could.
 	const bool bOnlyPinned =
-		Params.ScalingSource.Equals(TEXT("Pinned"), ESearchCase::IgnoreCase);
+		UCataclysmShapeParamRows::ListHolds(Params.ScalingSource, TEXT("Pinned"));
 
 	// AROUND WHERE THE USE WAS CAST, the caster's own place unless a free start was given another: a support skill
 	// gadget's, ruled 2026-10-16 (S13), so Coil of Embers and Held Fast pulse around the gadget.
@@ -6392,7 +6471,10 @@ ACataclysmMinion* UCataclysmSummonSkill::ResummonNow(AActor* Commander,
 ACataclysmMinion* UCataclysmSummonSkill::SummonReplacementAt(const FVector& Location)
 {
 	AActor* Self = Avatar();
-	if (!Self || Params.bPossess)
+	// THE SKILL AS THE PLAYER'S ROWS LEAVE IT NOW (issue #3098): a replacement is made outside any use, often by a
+	// summon skill that was never pressed this life, so `Params` may hold no rebuild or an old one.
+	const FCataclysmSkillShapeParams Now = CurrentParams();
+	if (!Self || Now.bPossess)
 	{
 		return nullptr;
 	}
@@ -6401,30 +6483,30 @@ ACataclysmMinion* UCataclysmSummonSkill::SummonReplacementAt(const FVector& Loca
 	// cost" is the cast, and the row's reserve is held while the minion is out.
 	// The lost one has already left the total, so this normally fits; when the
 	// maximum fell meanwhile, nothing is summoned.
-	const float Reserve = FervourReserveFor(Self, Params, SkillTags, this);
+	const float Reserve = FervourReserveFor(Self, Now, SkillTags, this);
 	if (!UCataclysmCommand::HasRoomToReserve(Self, Reserve))
 	{
 		return nullptr;
 	}
 
-	const float Lifetime = Params.Duration > 0.0f ? Params.Duration : 20.0f;
+	const float Lifetime = Now.Duration > 0.0f ? Now.Duration : 20.0f;
 	const FString SummonedType =
-		Params.Minions.IsEmpty() ? FString() : Params.Minions[0].Type;
+		Now.Minions.IsEmpty() ? FString() : Now.Minions[0].Type;
 
 	ACataclysmMinion* Minion = ACataclysmMinion::Spawn(
-		Self, Location, Lifetime, Params.bBurns, SummonedType);
+		Self, Location, Lifetime, Now.bBurns, SummonedType);
 	if (Minion)
 	{
-		Minion->RecordExplosionRadius(Params.RadiusCm);
+		Minion->RecordExplosionRadius(Now.RadiusCm);
 		Minion->SummonedBy = this;
 		RecordTheSkillOn(Minion);
 		Minions.Add(Minion);
 		UCataclysmCommand::HoldReserve(Self, Minion, Reserve, &SkillTags);
 
 		// AND A REPLACEMENT OF A TAUNTING KIND TAUNTS AS THE ONE IT REPLACES DID. Issue #2885, C3; see `SummonOne`.
-		if (Params.bTaunts)
+		if (Now.bTaunts)
 		{
-			Minion->BeginTaunting(Params.RadiusCm, ACataclysmMinion::RowTauntEverySeconds);
+			Minion->BeginTaunting(Now.RadiusCm, ACataclysmMinion::RowTauntEverySeconds);
 		}
 	}
 	return Minion;
@@ -6767,6 +6849,16 @@ bool UCataclysmSummonSkill::Possess()
 	// landed, not what it had when the skill was pressed. `HitTargets` also
 	// carries the row's `Burn=1`, so "setting it alight" comes with it.
 	HitTargets(Targets);
+	// AND THE ROW'S NAMED EFFECTS ON WHAT IT LANDED ON, as every other strike lays them after its blow, while the target is
+	// still held alive for the take. Issue #3098, ruled by the coordinating session 2026-12-05: until then the possession
+	// blow laid none. Subjugate states none, so nothing it does changes.
+	for (AActor* Struck : Targets)
+	{
+		if (BlowLandedOn(Struck))
+		{
+			ApplyNamedEffectsTo(Struck);
+		}
+	}
 
 	if (ACataclysmCharacterBase* Held = HeldForTheTake.Get())
 	{
@@ -7413,7 +7505,13 @@ bool UCataclysmAuraSkill::Reserves(const UAbilitySystemComponent* AbilitySystem)
 {
 	// A TOGGLE ONLY. A timed aura -- Living Pyre, an Ultimate of 6 seconds -- pays its slot's cost once and holds
 	// nothing, as it paid once and drained nothing before 2026-11-27; its slot reserves nought anyway.
-	return Params.Duration <= 0.0f && ManaReservationFor(AbilitySystem) > 0.0f;
+	//
+	// THE DURATION THE HOLDER'S ROWS GIVE IT NOW (issue #3098), not `Params`, because `CheckCost` and the skill bar ask
+	// this before a use rebuilds `Params`; all three callers get the one answer. A row only changes a duration the
+	// skill states above nought, so a toggle stays a toggle.
+	const FCataclysmSkillShapeParams Now = UCataclysmShapeParamRows::ParamsFor(
+		StampedParamsOf(), Shape(), SkillTags, Cast<const UCataclysmAbilitySystemComponent>(AbilitySystem));
+	return Now.Duration <= 0.0f && ManaReservationFor(AbilitySystem) > 0.0f;
 }
 
 float UCataclysmAuraSkill::ReservedNow() const
@@ -7536,7 +7634,7 @@ int32 UCataclysmAuraSkill::Pulse()
 	const float Units =
 		ScalingUnits(/*ConsumedCount=*/0, /*bThisTargetConsumed=*/false);
 	const bool bGrowsByHitsTaken =
-		Params.ScalingSource.Equals(TEXT("HitTaken"), ESearchCase::IgnoreCase);
+		UCataclysmShapeParamRows::ListHolds(Params.ScalingSource, TEXT("HitTaken"));
 	const float Percent = MoreEffective(
 		ScaledDamagePercent(bGrowsByHitsTaken ? MoreEffective(Units) : Units));
 	{

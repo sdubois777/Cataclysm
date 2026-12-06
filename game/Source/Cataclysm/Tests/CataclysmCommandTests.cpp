@@ -5993,4 +5993,41 @@ bool FCataclysmIronFortressAllOrNoneTest::RunTest(const FString&)
 	return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmPossessionLaysItsNamedEffectsTest,
+	"Cataclysm.Command.APossessionsBlowLaysTheRowsNamedEffectsOnWhatItLandedOn",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmPossessionLaysItsNamedEffectsTest::RunTest(const FString&)
+{
+	using namespace CataclysmCommandTest;
+
+	// ISSUE #3098: an effect a row states reaches every blow of its skill, the possession's included, as every other
+	// strike lays it after its blow. A Subjugate row with `Effect=Weaken` beside it, used on a healthy enemy 3 m away,
+	// which it does not take. THE CONTROL is the same row stating no effect.
+	const auto WeakenedByThePossession = [this](const TCHAR* Row, float Lane) -> bool
+	{
+		UWorld* World = MakeWorldThatHasBegunPlay();
+		ON_SCOPE_EXIT { World->DestroyWorld(false); };
+		FScopedCaster Caster(World, FVector(0, Lane, 0));
+		FScopedCreature Healthy(World, FVector(3 * M, Lane, 0));
+		UCataclysmSummonSkill* Subjugate =
+			GrantSkill<UCataclysmSummonSkill>(Caster, ECataclysmAbilitySlot::Ultimate, Row, TEXT("Subjugate"));
+		if (!TestNotNull(TEXT("set-up: Subjugate"), Subjugate) || !TestTrue(TEXT("set-up: it activates"), Activate(Caster, Subjugate)))
+		{
+			return false;
+		}
+		TestFalse(TEXT("set-up: it takes nothing healthy"), Subjugate->bTookIt);
+		TestTrue(TEXT("set-up: the blow landed"), Healthy.Health() < 1000.0f);
+		return UCataclysmSkillEffects::HasTag(Healthy.Actor, UCataclysmSkillShapes::StatusTagFor(TEXT("Weaken")));
+	};
+
+	TestTrue(TEXT("a row stating Effect=Weaken weakens what its blow landed on"),
+			 WeakenedByThePossession(TEXT("Range=15; MaxTargets=1; Burn=1; Possess=1; FervourReserve=30; "
+										  "HealthThresholdPercent=50; Effect=Weaken"), 0.0f));
+	TestFalse(TEXT("the control: the same row stating no effect weakens nothing"),
+			  WeakenedByThePossession(TEXT("Range=15; MaxTargets=1; Burn=1; Possess=1; FervourReserve=30; "
+										   "HealthThresholdPercent=50"), 30 * M));
+	return true;
+}
+
 #endif // WITH_AUTOMATION_TESTS

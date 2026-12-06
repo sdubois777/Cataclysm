@@ -1,6 +1,7 @@
 // Copyright Stephen Dubois. All Rights Reserved.
 
 #include "AbilitySystem/CataclysmSkillShape.h"
+#include "AbilitySystem/CataclysmShapeParamRows.h"
 // For `UCataclysmAilments::KindNamedInASkillRow`, which checks a `GroundAilment` (issue #2972).
 #include "AbilitySystem/CataclysmAilments.h"
 #include "Cataclysm.h"
@@ -1630,7 +1631,7 @@ FCataclysmSkillShapeParams UCataclysmSkillShapes::ParseParams(
 	// THE WAR WEAPON SKILLS' SLICE WS4c (issue #2972), asked here after every entry for the same reason: the cell may
 	// state them in any order. `check_war_skill_keys_ws4c` in `tools/generate_datatables.py` refuses the same rows, and
 	// holds the shapes that may state each key.
-	const bool bGores = Params.OnDeath.Equals(TEXT("Gore"), ESearchCase::IgnoreCase);
+	const bool bGores = UCataclysmShapeParamRows::ListHolds(Params.OnDeath, TEXT("Gore"));
 	if (bGores && (Params.OnDeathAilment.IsEmpty() || Params.OnDeathRangeCm <= 0.0f))
 	{
 		Fail(TEXT("OnDeath=Gore needs an OnDeathAilment and an OnDeathRange above nought, or the gore lays nothing"));

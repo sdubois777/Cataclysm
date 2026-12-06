@@ -11237,6 +11237,49 @@ void UCataclysmAbilitySystemComponent::ActOnEvent(
 			}
 			continue;
 		}
+		// THE EVENT SKILL'S AILMENT CHANCES, ROLLED WITH NO BLOW. Issue #3098, Part 4(b). Landed only, once per row per
+		// event. The wearer's chances with the event's tags, the row's value added to its ailment's, on every enemy within
+		// the row's Event Value in metres, or on the event's other character. See `RollSkillAilmentsAction`.
+		if (Action.bRollSkillAilments)
+		{
+			AActor* Roller = GetAvatarActor() ? GetAvatarActor() : GetOwnerActor();
+			if (bLanded && Roller && !StackedThisEvent.Contains(Action.TriggerKey) && TriggerReady(Action))
+			{
+				StackedThisEvent.Add(Action.TriggerKey);
+				TMap<FName, float> Chances =
+					UCataclysmAilments::ChancesFor(this, EventTags ? *EventTags : FGameplayTagContainer());
+				if (const FCataclysmAilmentKind* Kind = UCataclysmAilments::KindWithTag(Action.Ailment))
+				{
+					Chances.FindOrAdd(FName(Kind->DataName)) += Action.Percent;
+				}
+				TArray<AActor*> Rolled;
+				if (Action.EventValue > 0.0f)
+				{
+					Rolled = UCataclysmTargeting::FindEnemiesInSphere(GetWorld(), Roller, Roller->GetActorLocation(),
+																	  Action.EventValue * 100.0f);
+				}
+				else if (EventTarget)
+				{
+					Rolled.Add(const_cast<AActor*>(EventTarget));
+				}
+				bool bRolledOnAny = false;
+				for (AActor* Target : Rolled)
+				{
+					if (IsValid(Target) && Target != Roller && !UCataclysmSkillEffects::IsDead(Target))
+					{
+						bRolledOnAny = true;
+						// A NEGATIVE FIGURE: no blow, so a bleed asks whether the target's shield is down.
+						UCataclysmAilments::RollChancesOn(Chances, Roller, Target, /*DealtToHealth=*/-1.0f,
+														  /*bIsBlunt=*/false, /*bCritical=*/false, /*Skill=*/nullptr);
+					}
+				}
+				if (bRolledOnAny)
+				{
+					NoteTriggerFired(Action);
+				}
+			}
+			continue;
+		}
 		// THE PLAYER'S OTHER TRAPS ARMED, OR SET OFF. Ruled 2026-10-22 (traps layer 5, H1 to H11). Landed only, once per
 		// row per event; NO TRIGGER COOLDOWN (H9): each event is bounded by the chain guard and the cap on standing traps.
 		if (Action.bArmTrapsNearby || Action.bSetOffTrapsNearby)
@@ -13522,6 +13565,7 @@ float UCataclysmAbilitySystemComponent::BasicSkillTrapSecondsLeft() const
 
 const TCHAR* UCataclysmAbilitySystemComponent::ApplyStatusSizedAction = TEXT("apply_status_sized");
 const TCHAR* UCataclysmAbilitySystemComponent::SlowForSecondsAction = TEXT("slow_for_seconds");
+const TCHAR* UCataclysmAbilitySystemComponent::RollSkillAilmentsAction = TEXT("roll_skill_ailments");
 
 void UCataclysmAbilitySystemComponent::GrantOwnStackLastingAlone(FName StackKey, float WindowSeconds)
 {

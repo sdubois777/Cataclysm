@@ -321,6 +321,12 @@ def call_sites() -> dict[tuple[str, str], list[str]]:
 
 
 INVENTORY = {
+    # ISSUE #3098: `Given` in `UCataclysmShapeParamRows`, whether a `shape_<key>_<word>` row reaches a skill, asked with
+    # the skill's own tags as a use begins (`PreActivate`) or when a reader outside a use asks `CurrentParams`.
+    ('game/Source/Cataclysm/AbilitySystem/CataclysmShapeParamRows.cpp',
+     'FName(Stat), Tags, 0.0f'):
+        "whether a shape word row reaches the skill, asked of its owner with the skill's tags as a use begins or "
+        "outside one; it changes the skill's parameters, so there is no blow or target in hand",
     # THE FINISHING OF THE DEATH CATACLYSM, SLICE C (2026-11-26).
     ('game/Source/Cataclysm/AbilitySystem/CataclysmDetonation.cpp',
      'FName(Stat), Tags, 0.0f'):

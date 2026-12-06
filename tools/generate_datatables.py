@@ -9864,6 +9864,7 @@ def takes_a_trigger_cooldown(action: str) -> bool:
             # A SLOW MAKES SOMETHING HAPPEN TOO. Traps layer 3, 2026-10-21: on
             # `trap_triggered`, which no hit fires, so it takes none by default.
             or action == SLOW_FOR_SECONDS_ACTION
+            or action == ROLL_SKILL_AILMENTS_ACTION
             or action == STRIKE_TARGET_ACTION
             # AND THE WAR TREES' ACTIONS SIZED BY A STAT (engine slice E2): Mountain's Wrath's "Once every 10 seconds".
             or action == STRIKE_TARGET_OF_MAX_HEALTH_ACTION or action in NEXT_ATTACK_BONUS_ACTIONS
@@ -10545,6 +10546,10 @@ def _check_pool_action(index: int, who: str, action: str, event: str,
         _check_slow_for_seconds_action(index, who, action, event, fraction_of,
                                        kind, raw, headers)
         return
+    if action == ROLL_SKILL_AILMENTS_ACTION:
+        _check_roll_skill_ailments_action(index, who, fraction_of, kind, raw,
+                                          headers)
+        return
     if action == KILLING_BLOW_EXPLOSION_ACTION:
         _check_killing_blow_explosion_action(index, who, action, event,
                                              fraction_of, kind, raw, headers)
@@ -10601,6 +10606,7 @@ def _check_pool_action(index: int, who: str, action: str, event: str,
             f"or {REFLECT_BLOCKED_ACTION}; or {BLAST_FROM_THE_DYING_ACTION}; "
             f"or {STUN_NEAR_THE_DYING_ACTION}; "
             f"or {SLOW_FOR_SECONDS_ACTION}; "
+            f"or {ROLL_SKILL_AILMENTS_ACTION}; "
             f"or {CLEANSE_ACTION}; "
             f"or {OVERKILL_EXPLOSION_ACTION}; "
             f"or {KILLING_BLOW_EXPLOSION_ACTION}; "
@@ -11655,6 +11661,7 @@ def _effect_row(raw, headers: dict[str, int], index: int, name: str,
                 and action != BLAST_FROM_THE_DYING_ACTION \
                 and action != STUN_NEAR_THE_DYING_ACTION \
                 and action != SLOW_FOR_SECONDS_ACTION \
+                and action != ROLL_SKILL_AILMENTS_ACTION \
                 and action != CLEANSE_ACTION \
                 and action != OVERKILL_EXPLOSION_ACTION \
                 and action != KILLING_BLOW_EXPLOSION_ACTION \
@@ -12276,6 +12283,13 @@ def _effect_row(raw, headers: dict[str, int], index: int, name: str,
                 f"{MAX_STATUS_SECONDS:g}.")
     # A SLOW'S VALUE IS ITS STRENGTH IN PER CENT, above 0 and up to
     # Cripple's cap. Traps layer 3, ruled 2026-10-21 (M3).
+    # A ROLL'S VALUE IS THE CHANCE IT ADDS, above 0 and up to 100. Issue #3098.
+    if action == ROLL_SKILL_AILMENTS_ACTION:
+        if not (0 < low <= 100 and 0 < high <= 100):
+            raise DataError(
+                f"Enchantment Effects row {index}: {name} adds a chance of "
+                f"{low:g} to {high:g} to its ailment. A chance is above 0 and "
+                f"up to 100.")
     if action == SLOW_FOR_SECONDS_ACTION:
         if not (0 < low <= MAX_SLOW_PERCENT and 0 < high <= MAX_SLOW_PERCENT):
             raise DataError(
@@ -12878,6 +12892,17 @@ def _effect_row(raw, headers: dict[str, int], index: int, name: str,
                     f"Enchantment Effects row {index}: {name} reaches a death "
                     f"{event_value:g} metres away. It is 0, the 3 metres every "
                     f"such row reached before, up to {MAX_NEARBY_DEATH_METRES:g}.")
+    elif action == ROLL_SKILL_AILMENTS_ACTION:
+        # OR THE RADIUS OF A ROLL WITH NO BLOW, in metres: empty or nought is
+        # the event's other character alone. Issue #3098, Part 4(b).
+        if event_value_text:
+            event_value = number(event_value_text, "Event Value", index)
+            if not 0 <= event_value <= MAX_ROLL_SKILL_AILMENTS_METRES:
+                raise DataError(
+                    f"Enchantment Effects row {index}: {name} rolls its "
+                    f"ailments within {event_value:g} metres. It is 0, the "
+                    f"event's other character, up to "
+                    f"{MAX_ROLL_SKILL_AILMENTS_METRES:g}.")
     elif action == ECHO_STRIKE_LATER_ACTION:
         # OR THE ECHO'S DELAY, in seconds, required. Phantom Blades (2026-11-27).
         event_value = number(event_value_text or "0", "Event Value", index)
@@ -13063,6 +13088,13 @@ def _effect_row(raw, headers: dict[str, int], index: int, name: str,
                 f"Enchantment Effects row {index}: {name} applies the status "
                 f"{ailment or '(none)'!r}, which {action} cannot. Known: "
                 f"{', '.join(known)}.")
+    elif action == ROLL_SKILL_AILMENTS_ACTION:
+        # THE AILMENT WHOSE CHANCE THE ROW ADDS TO, required. Issue #3098.
+        if ailment not in ROLL_SKILL_AILMENTS_STATUSES:
+            raise DataError(
+                f"Enchantment Effects row {index}: {name} adds its chance to "
+                f"{ailment or '(none)'!r}, which {action} cannot. Known: "
+                f"{', '.join(ROLL_SKILL_AILMENTS_STATUSES)}.")
     elif action in (KEPT_STACKS_REPEAT_SKILL_ACTION,
                     KEPT_STACKS_FREE_NEXT_ABILITY_ACTION):
         # WHAT THE SENTENCE CALLS THE STACKS, in the same cell. Ruled
@@ -17701,6 +17733,28 @@ def refuse_a_reserve_percent_row_the_game_cannot_read(
 SLOW_FOR_SECONDS_ACTION = "slow_for_seconds"
 SLOW_FOR_SECONDS_EVENTS = ("trap_triggered",)
 
+#: THE ACTION THAT ROLLS THE EVENT SKILL'S AILMENT CHANCES WITH NO BLOW. Issue
+#: #3098, Part 4(b), ruled by the coordinating session 2026-12-05. The wearer's
+#: own chances, asked with the event's tags (on `skill_use`, the skill's), plus
+#: the row's value added to the chance of the ailment its Ailment cell names,
+#: rolled on every enemy within the row's Event Value in metres, or on the
+#: event's other character when that is empty or nought. With no blow, a bleed
+#: lands only on a target with no energy shield left (a judgement of that
+#: change). `UCataclysmAbilitySystemComponent::RollSkillAilmentsAction` holds
+#: the name.
+ROLL_SKILL_AILMENTS_ACTION = "roll_skill_ailments"
+
+#: The ailments it may name: those with a chance the game rolls and that
+#: `UCataclysmAilments::Apply` lays, which is `apply_status`'s list without the
+#: stagger and the random debuff, neither of which has a chance stat.
+ROLL_SKILL_AILMENTS_STATUSES = tuple(
+    status for status in APPLY_STATUSES
+    if status not in ("Stagger", "Random Debuff"))
+
+#: The furthest its Event Value may reach, in metres: the nova radius the
+#: nearby smites keep to.
+MAX_ROLL_SKILL_AILMENTS_METRES = 10.0
+
 #: THE ACTIONS THAT READ A `Stack Seconds` CELL, built from the same names the
 #: reading branches of `enchantment_effects` test rather than typed again. Issue
 #: #2337. A placed stack's window (`PLACED_ACTIONS`), a nearby action's window
@@ -17729,6 +17783,25 @@ MAX_SLOW_PERCENT = 80.0
 #: written wrong. The item reads a cap of nought as
 #: `FCataclysmPoolAction::bOwnStacksLapseAlone`.
 OWN_STACKS_LAPSING_ALONE_EVENTS = ("trap_triggered",)
+
+
+def _check_roll_skill_ailments_action(index: int, who: str, fraction_of: str,
+                                      kind: str, raw,
+                                      headers: dict[str, int]) -> None:
+    """A roll with no blow states its chance, its ailment and its radius, and
+    nothing else. Issue #3098, Part 4(b). Any event: on one with no other
+    character, a radius above nought is what gives it enemies to roll on. A
+    fraction, a value kind and a scale each mean nothing here, so each is
+    refused rather than dropped.
+    """
+    for column, written in (("Fraction Of", fraction_of),
+                            ("Value Kind", kind),
+                            ("Scale", clean(_cell(raw, headers, "Scale")))):
+        if written:
+            raise DataError(
+                f"Enchantment Effects row {index}: {who} rolls its skill's "
+                f"ailments and states {column} {written!r}. Its value is the "
+                f"chance it adds and nothing else, so the column must be empty.")
 
 
 def _check_slow_for_seconds_action(index: int, who: str, action: str,
@@ -19703,6 +19776,129 @@ def validate_risen_kinds(tables: dict[str, list[dict]]) -> list[str]:
     return problems
 
 
+#: Where the engine keeps the stats that change a skill's shape parameters, and
+#: which shapes act on each key. Issue #3098, Part 1. Read, not restated, for the
+#: reason `stats_with_no_attribute` gives.
+SHAPE_PARAM_ROWS_CPP = (
+    REPO_ROOT / "game" / "Source" / "Cataclysm" / "AbilitySystem"
+    / "CataclysmShapeParamRows.cpp")
+_SHAPE_PARAM_STAT = re.compile(
+    r'\{TEXT\("(shape_\w+)"\),\s*TEXT\("(\w+)"\),\s*(?:nullptr|TEXT\("(\w+)"\))\}')
+_SHAPE_PARAM_ACTING = re.compile(
+    r'\{TEXT\("(\w+)"\),\s*TEXT\("(\w*)"\),\s*TEXT\("([\w, ]+)"\)\}')
+
+
+def _shape_param_source() -> str:
+    if not SHAPE_PARAM_ROWS_CPP.is_file():
+        raise DataError(f"{SHAPE_PARAM_ROWS_CPP} is missing, so the stats that "
+                        f"change a skill's shape parameters cannot be read.")
+    return SHAPE_PARAM_ROWS_CPP.read_text(encoding="utf-8", errors="replace")
+
+
+def shape_param_stats() -> dict[str, tuple[str, str | None]]:
+    """Each shape-parameter stat, to the key it changes and the word it gives
+    (None for a number or the `Returns` flag), READ FROM
+    `UCataclysmShapeParamRows::Stats()`. Raises rather than returning empty."""
+    source = _shape_param_source()
+    start = source.find("UCataclysmShapeParamRows::Stats()")
+    found = _SHAPE_PARAM_STAT.findall(source[start:]) if start >= 0 else []
+    if not found:
+        raise DataError(f"UCataclysmShapeParamRows::Stats() was not found in "
+                        f"{SHAPE_PARAM_ROWS_CPP.name} in its expected shape.")
+    return {stat: (key, word or None) for stat, key, word in found}
+
+
+def shape_param_acting_shapes() -> list[tuple[str, str, frozenset[str]]]:
+    """`(key, word or "", shapes)` for each entry of the C++ table
+    `ShapesThatActOn`, in its order. Raises rather than returning empty."""
+    source = _shape_param_source()
+    start = source.find("ShapesThatActOn[] = {")
+    end = source.find("};", start)
+    found = _SHAPE_PARAM_ACTING.findall(source[start:end]) if start >= 0 else []
+    if not found:
+        raise DataError(f"ShapesThatActOn was not found in "
+                        f"{SHAPE_PARAM_ROWS_CPP.name} in its expected shape.")
+    return [(key, word, frozenset(s.strip() for s in shapes.split(",")))
+            for key, word, shapes in found]
+
+
+def shape_acts_on(shape: str, key: str, word: str | None = None) -> bool:
+    """`UCataclysmShapeParamRows::ShapeActsOn`: a word's own entry decides alone
+    where one exists, and otherwise the key's."""
+    table = shape_param_acting_shapes()
+    for entry_key, entry_word, shapes in table:
+        if word and entry_key == key and entry_word == word:
+            return shape in shapes
+    for entry_key, entry_word, shapes in table:
+        if entry_key == key and not entry_word:
+            return shape in shapes
+    return False
+
+
+def _reaches(required: list[str], skill_tags: list[str]) -> bool:
+    """`ModifierApplies`: every required tag but `Scope.Global` is held, or a
+    child of it is."""
+    return all(any(tag == need or tag.startswith(need + ".")
+                   for tag in skill_tags)
+               for need in required if need != "Scope.Global")
+
+
+def refuse_a_shape_row_its_skills_ignore(tables: dict[str, list[dict]]) -> list[str]:
+    """A row naming a shape-parameter stat reaches a skill, and every skill it
+    reaches acts on what it changes. Issue #3098, Part 1.
+
+    WHAT IS REFUSED, each a row that would be written, imported and change
+    nothing, or change something no reader acts on:
+      - a row that reaches no named weapon skill;
+      - a row reaching a skill whose shape does not act on its key or word
+        (`ShapesThatActOn` in `CataclysmShapeParamRows.cpp`, the table the game
+        reads, so the two cannot disagree). The coordinating session's rule of
+        2026-12-05: a word-valued key may be set only to a value the skill's
+        shape already acts on;
+      - a word that, written into the skill's own row, the Weapon Skills checks
+        here would refuse (`parse_shape_params`): `Gore` with no
+        `OnDeathAilment`, `FervourSpent` with no `SpendsAllFervour`, and the rest
+        of what those checks hold.
+    """
+    stats = shape_param_stats()
+    skills = [row for row in tables.get("WeaponSkills") or []
+              if row.get("SkillName") and row.get("Shape")]
+    problems = []
+    for sheet in ("EnchantmentEffects", "PassiveEffects"):
+        for row in tables.get(sheet) or []:
+            stat = row.get("Stat")
+            if row.get("Action") or stat not in stats:
+                continue
+            key, word = stats[stat]
+            where = f"{sheet}/{row['Name']}"
+            required = [t.strip() for t in str(row.get("RequiredTags") or "").split(",")
+                        if t.strip()]
+            reached = [skill for skill in skills
+                       if _reaches(required, [t.strip() for t in skill["Tags"].split(",")])]
+            if not reached:
+                problems.append(f"{where}: {stat} reaches no named weapon skill "
+                                f"(RequiredTags {required})")
+                continue
+            for skill in reached:
+                shape = skill["Shape"]
+                if not shape_acts_on(shape, key, word):
+                    problems.append(
+                        f"{where}: {stat} reaches {skill['Name']}, a {shape}, "
+                        f"which does not act on {key}{'=' + word if word else ''}")
+                    continue
+                if word is None:
+                    continue
+                own = [piece for piece in (skill.get("ShapeParams") or "").split(";")
+                       if piece.strip() and piece.split("=", 1)[0].strip() != key]
+                try:
+                    parse_shape_params("; ".join(own + [f"{key}={word}"]), shape,
+                                       f"{where} on {skill['Name']}")
+                except DataError as error:
+                    problems.append(f"{where}: {stat} on {skill['Name']} would be "
+                                    f"refused in the skill's own row: {error}")
+    return problems
+
+
 def refuse_a_count_cap_on_a_summon(tables: dict[str, list[dict]]) -> list[str]:
     """A Summon row states no `MaxActive` unless it states an `Interval` too.
 
@@ -20189,6 +20385,7 @@ def main(argv: list[str] | None = None) -> int:
                 + validate_minion_references(tables)
                 + validate_risen_kinds(tables)
                 + refuse_a_count_cap_on_a_summon(tables)
+                + refuse_a_shape_row_its_skills_ignore(tables)
                 + validate_targeted_shapes_state_a_radius(tables)
                 + validate_hybrid_parts(tables)
                 + validate_affix_percent_agrees(tables)

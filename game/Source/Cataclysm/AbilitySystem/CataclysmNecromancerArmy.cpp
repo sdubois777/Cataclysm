@@ -12,6 +12,7 @@
 #include "AbilitySystem/CataclysmSkillShape.h"
 #include "AbilitySystem/CataclysmSkillTemplates.h"
 #include "AbilitySystem/CataclysmStatPipeline.h"
+#include "AbilitySystem/CataclysmShapeParamRows.h"
 #include "AbilitySystem/CataclysmTargeting.h"
 #include "AbilitySystem/CataclysmTeams.h"
 #include "AbilitySystem/CataclysmVitalAttributeSet.h"
@@ -605,8 +606,10 @@ ACataclysmMinion* UCataclysmNecromancerArmy::RaiseHusk(AActor* Commander, const 
 		return nullptr;
 	}
 
-	ACataclysmMinion* Risen =
-		ACataclysmMinion::Spawn(Commander, Where, Row.Params.Duration, Row.Params.bBurns, TEXT("Husk"));
+	// FOR THE ROW'S SECONDS AS THE COMMANDER'S ROWS CHANGE THEM (issue #3098).
+	ACataclysmMinion* Risen = ACataclysmMinion::Spawn(
+		Commander, Where, UCataclysmShapeParamRows::SummonDurationFor(Row.Params.Duration, Row.Tags, Commander),
+		Row.Params.bBurns, TEXT("Husk"));
 	if (!Risen)
 	{
 		return nullptr;

@@ -73,7 +73,11 @@ def table(accessor: str) -> set[str]:
         raise AssertionError(f"{PROBES_CPP} is missing")
     block = re.compile(
         r"const TMap<FString, FProbe>& " + re.escape(accessor) + r"\(\)\s*\{.*?"
-        r"static const TMap<FString, FProbe> Made = \{(?P<body>.*?)\};", re.S)
+        # `Probes` builds its map in a lambda since issue #3098, which adds one probe per shape-parameter stat after
+        # the literal; the literal `Listed` is what this reads. The shape stats are held by
+        # `tools/tests/test_shape_param_stats_are_exempt.py`, not here.
+        r"static const TMap<FString, FProbe> Made = "
+        r"(?:\[\]\s*\{\s*TMap<FString, FProbe> Listed = )?\{(?P<body>.*?)\};", re.S)
     found = block.search(PROBES_CPP.read_text(encoding="utf-8", errors="replace"))
     if not found:
         raise AssertionError(

@@ -147,6 +147,12 @@ How the game treats a chance, read from the code at `5679a835b`:
     maddened enemy's blows.
   The groundwork story proposes one general step for ground and one for no blow, rather than one per row. Nine rows that
   were EXISTS because the ground or minion already laid the ailment are PARTIAL for this reason.
+  **Since #3098 (2026-12-05) both general steps exist**, so the ground and no-blow rows can be met by data; the minion
+  rows cannot yet. A zone a skill leaves carries the skill's chances and rolls them on each enemy its sweep damages, and
+  the pool action `roll_skill_ailments` rolls the event skill's chances, plus the player's and the row's own, on the
+  event's target or within a radius. With no blow a bleed lands only on a target with no energy shield left. The Status
+  cells above and below were written before it and are not changed here; each row is re-read when its slice is built.
+  The decision is in `docs/DECISIONS.md`, entry of 2026-12-05 "An enchantment can change a skill's shape parameters".
 - **The ailments that deal no damage** (Madness, Cripple, Weaken, Shred, Stun) are chances in the code too, so a row that
   lays one with no figure of its own is worded the same way (10 rows). A row that states its own strength or duration
   ("stunned for 2 seconds", "Crippled by 40% for 3 seconds") keeps it, because a chance cannot state one: a stun at
@@ -179,7 +185,8 @@ Found by reading the code at `f0bc369d3`; the main facts were checked by hand, n
   RequiredTags cell: the check on that cell found in the enchantment validator is that each tag is declared
   (`tools/generate_datatables.py` lines 18807-18810), and they are declared because every skill row uses them. No
   generation was run to prove it. **No test guards that the combination stays unique**; one
-  should be added with the first skill-specific row.
+  should be added with the first skill-specific row. **Since #3098 one does:**
+  `tools/tests/test_weapon_skill_tags_name_one_skill.py`, naming both rows when two share the three tags.
 - **An enchantment cannot change a skill's ShapeParams.** The parameters are parsed once from the row and copied onto
   the ability (`UCataclysmWeaponSkills::StampOnto`, `CataclysmWeaponSkills.cpp:79-108`). An enchantment changes a skill
   only through a named stat that the skill's code asks for with the skill's tags (for example `projectile_count`,
@@ -202,6 +209,18 @@ Found by reading the code at `f0bc369d3`; the main facts were checked by hand, n
   Knockback, SpreadCurses, Duration and so on). One overlay merged into the copied parameters when a skill is granted
   or its equipment changes would turn most PARTIAL rows into data rows. The catalogue could not confirm when the copied
   parameters are refreshed after an equipment change, which that step would have to settle first.
+  **That step is built (#3098, 2026-12-05), as a rebuild at each use rather than an overlay at the grant**, because
+  spending a passive re-grants nothing. 44 stats named `shape_<key>` or `shape_<key>_<word>` reach twelve keys:
+  `Interval`, `Duration`, `ChargeTime`, `Count`, `MaxTargets`, `Returns`, `ForcedMovement` (Pull, Drag, Launch,
+  Knockdown, Pin), `Immune`, `OnDeath` (Burst, Leap, Release, Rise, SpreadDebuff; no row gives Gore, see DECISIONS), `ScalingSource` (13 sources),
+  `Mode` (Blink, Charge, Flicker, Leap, Recall) and `Terrain` (Fissure, Pit, Thicket, Wall). A PARTIAL row whose work is
+  one of those keys on a skill whose shape acts on it is now data rows, in the slice that builds it. Not reached: a
+  figure the skill does not state above 0 (a row cannot give a skill a duration or charge time it lacks), a
+  projectile's `Count` on a single throw (that is `projectile_count`), and the keys outside the twelve (`GroundDuration`,
+  `Knockback`, `SpreadCurses` and the rest; a radius still grows only through the area-of-effect stat). `Pierce` and `Bounces` already had their stats. List
+  keys gain every word given; `Mode` and `Terrain` hold one, and a data test allows at most one row reaching a skill to
+  set each. **The Status cells are not changed here.** Which keys a shape acts on is the table `ShapesThatActOn` in
+  `CataclysmShapeParamRows.cpp`, which the generator reads.
 - **Limits found that decide several statuses:**
   - Extra projectiles from `projectile_count` fan at a fixed 10 degrees (`FanDegreesBetweenProjectiles`,
     `CataclysmSkillTemplates.h:630`). They do not reach a timed throw (Butcher's Bill, Restless Spirits, Artillery

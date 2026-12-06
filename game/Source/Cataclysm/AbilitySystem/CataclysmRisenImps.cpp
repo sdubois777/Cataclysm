@@ -6,6 +6,7 @@
 #include "AbilitySystem/CataclysmCommand.h"
 #include "AbilitySystem/CataclysmMinion.h"
 #include "AbilitySystem/CataclysmSkillTemplates.h"
+#include "AbilitySystem/CataclysmShapeParamRows.h"
 #include "AbilitySystem/CataclysmTargeting.h"
 #include "AbilitySystem/CataclysmTeams.h"
 #include "AbilitySystem/CataclysmWeaponSkills.h"
@@ -136,8 +137,10 @@ ACataclysmMinion* UCataclysmRisenImps::SummonImpKindFor(AActor* Commander, const
 		return nullptr;
 	}
 
-	const float Lifetime =
-		SummonImp->Params.Duration > 0.0f ? SummonImp->Params.Duration : 20.0f;
+	// AS THE COMMANDER'S ROWS CHANGE SUMMON IMP'S OWN (issue #3098).
+	const float Lifetime = SummonImp->Params.Duration > 0.0f
+		? UCataclysmShapeParamRows::SummonDurationFor(SummonImp->Params.Duration, SummonImp->Tags, Commander)
+		: 20.0f;
 	ACataclysmMinion* Imp = ACataclysmMinion::Spawn(
 		Commander, Where, Lifetime, SummonImp->Params.bBurns, Type);
 	if (Imp)
