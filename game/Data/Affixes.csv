@@ -85,3 +85,6 @@ Stat_Increased_minion_health,Increased minion health,Stat,prefix,minion_health,i
 Stat_Increased_minion_attack_speed,Increased minion attack speed,Stat,suffix,minion_attack_speed,increased,15.0,0,,,,,"Gloves, Necklace, Relic, Ring, Weapon",the Master,False,0.0,8,9,10,11,12,13,14,15,16,17,18,19,20,21
 Hybrid_Minion_damage_and_minion_health,Minion damage and minion health,Hybrid,prefix,,,0.0,0,,,Increased minion damage,Increased minion health,Ring,,False,0.0,0,0,0,0,0,0,0,0,0,0,0,0,0,0
 Stat_Flat_energy_shield_regeneration,Flat energy shield regeneration,Stat,suffix,energy_shield_regen,flat,10.0,0,,,,,"Chest, Head, Shoulders",Reforming,False,0.0,1,2,3,4,5,6,7,8,9,10,11,12,13,14
+Stat_Flat_minion_chance_to_bleed,Flat minion chance to bleed,Stat,suffix,minion_bleed_chance,flat,25.0,0,,,,,"Gloves, Necklace, Relic, Ring, Weapon",the Hound,True,0.0,5,7,8,10,11,13,14,16,17,19,20,22,23,25
+Stat_Flat_minion_chance_to_burn,Flat minion chance to burn,Stat,suffix,minion_burn_chance,flat,25.0,0,,,,,"Gloves, Necklace, Relic, Ring, Weapon",the Imp,True,0.0,5,7,8,10,11,13,14,16,17,19,20,22,23,25
+Stat_Flat_minion_chance_to_necrose,Flat minion chance to necrose,Stat,suffix,minion_necrosis_chance,flat,25.0,0,,,,,"Gloves, Necklace, Relic, Ring, Weapon",the Ghoul,True,0.0,5,7,8,10,11,13,14,16,17,19,20,22,23,25

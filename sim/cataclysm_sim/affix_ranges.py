@@ -130,6 +130,10 @@ TIER_RANGES: dict[str, tuple[tuple[int, int], ...]] = {
     'Increased minion damage': ((13, 15), (16, 18), (19, 21), (22, 26), (27, 31), (32, 37), (38, 50)),
     'Increased minion health': ((8, 9), (10, 11), (12, 13), (14, 15), (16, 17), (18, 19), (20, 21)),
     'Increased minion attack speed': ((8, 9), (10, 11), (12, 13), (14, 15), (16, 17), (18, 19), (20, 21)),
+    # Ruled by the coordinating session on 2026-12-06: three whole points a tier, 5 to 25.
+    'Flat minion chance to bleed': ((5, 7), (8, 10), (11, 13), (14, 16), (17, 19), (20, 22), (23, 25)),
+    'Flat minion chance to burn': ((5, 7), (8, 10), (11, 13), (14, 16), (17, 19), (20, 22), (23, 25)),
+    'Flat minion chance to necrose': ((5, 7), (8, 10), (11, 13), (14, 16), (17, 19), (20, 22), (23, 25)),
     'Flat energy shield regeneration': ((1, 2), (3, 4), (5, 6), (7, 8), (9, 10), (11, 12), (13, 14)),
 }
 

@@ -63,7 +63,7 @@ def test_every_affix_row_states_the_simulations_seven_ranges():
             continue
         stated[row["AffixName"]] = tuple(zip(numbers[0::2], numbers[1::2], strict=True))
     assert stated == affix_ranges.TIER_RANGES
-    assert len(stated) == 73
+    assert len(stated) == 76
 
 
 def test_every_implicit_states_the_simulations_whole_value_at_plus_nought():

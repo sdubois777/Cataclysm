@@ -118,6 +118,10 @@ AFFIX_NAME_WORD: dict[str, str] = {
 
     # Minions
     "Increased minion attack speed": "the Master",
+    # A minion's chance to lay an ailment, 2026-12-06: each named for a minion, ruled by the coordinating session.
+    "Flat minion chance to bleed": "the Hound",
+    "Flat minion chance to burn": "the Imp",
+    "Flat minion chance to necrose": "the Ghoul",
 
     # Hybrids, named for the pairing rather than for either half
     "Attack speed and critical strike chance": "the Duelist",
