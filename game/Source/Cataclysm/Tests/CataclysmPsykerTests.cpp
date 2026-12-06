@@ -1795,7 +1795,6 @@ bool FCataclysmPsykerBodiesBoltAndThrowFromAcrossTheRoom::RunTest(const FString&
 	// split stepped as each body's and the Psyker's own frame would step them.
 	const float Step = 0.05f;
 	int32 Ruins = 0;
-	float NextPrintAt = SplitAt + 1.0f;
 	while (static_cast<float>(World->GetTimeSeconds()) < SplitAt + 10.0f - 0.5f * Step)
 	{
 		CataclysmTestWorld::RunClock(World, Step, Step);
@@ -1804,36 +1803,14 @@ bool FCataclysmPsykerBodiesBoltAndThrowFromAcrossTheRoom::RunTest(const FString&
 		// EACH BODY'S OWN MOVEMENT COMPONENT TICKED FOR THE STEP, so the engine's own code makes its turn toward where its
 		// brain faces it (`UCharacterMovementComponent::PhysicsRotation`). The clock here ticks no actor, and its brain
 		// waits to face its target before a projectile's wind-up: without this every body read "Turning" for all ten
-		// seconds (the diagnostic run of 2026-12-05). This world has no floor, so a landed body falls as it turns; the
-		// brain measures its distances flat, and nothing here stands in the way of a shot.
+		// seconds (the diagnostic run of 2026-12-05). A landed body stands on the floor spawned before the split while it
+		// turns, and nothing here stands in the way of a shot.
 		for (Body_t* Body : Bodies)
 		{
 			if (UCharacterMovementComponent* Moves = Body->GetCharacterMovement();
 				Moves && !UCataclysmSkillEffects::IsDead(Body))
 			{
 				Moves->TickComponent(Step, LEVELTICK_All, nullptr);
-			}
-		}
-		// EACH SECOND, WHAT EACH BODY'S BRAIN DID AND WHY IT MIGHT NOT ATTACK.
-		if (Now + 0.5f * Step >= NextPrintAt)
-		{
-			NextPrintAt += 1.0f;
-			for (int32 Index = 0; Index < Bodies.Num(); ++Index)
-			{
-				Body_t* Body = Bodies[Index];
-				const ACataclysmEnemyController* Its = Cast<ACataclysmEnemyController>(Body->GetController());
-				const float Distance = FVector::Dist2D(Body->GetActorLocation(), Player->GetActorLocation());
-				AddInfo(FString::Printf(
-					TEXT("%.2f s after the split, split state %d, body %d at %.0f m: last action %s, target %s, winding up %d, "
-						 "chooses %d, jumping %d, takes no hostile action %d, changing phase %d, cannot act %d, clear shot %d, "
-						 "interval %.2f s, may throw Ruin %d (first at %.2f s after the split), Bolts %d, Ruins %d"),
-					Now - SplitAt, static_cast<int32>(Boss->MirrorSplit), Index + 1, Distance / 100.0f,
-					Its ? *UEnum::GetValueAsString(Its->LastAction) : TEXT("no brain"),
-					Its ? *GetNameSafe(Its->CurrentTarget.Get()) : TEXT("-"), Its ? Its->WindingUpAbility : -2,
-					Its ? Its->ChooseAbility(Distance) : -2, Body->bJumping ? 1 : 0, Body->TakesNoHostileAction() ? 1 : 0,
-					Body->IsChangingPhase() ? 1 : 0, UCataclysmSkillEffects::CannotAct(Body) ? 1 : 0,
-					Body->HasAClearShotAt(Player) ? 1 : 0, Body->SecondsBetweenAttacks(), Body->MayThrowRuinAt(Now) ? 1 : 0,
-					Body->FirstRuinAtSeconds - SplitAt, Body->BoltsCast, Body->RuinsThrown));
 			}
 		}
 	}
