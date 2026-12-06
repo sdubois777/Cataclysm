@@ -237,7 +237,9 @@ def waiting(policy):
     may be entered; `_endgame` is the one place that bypasses it, and this puts it back for the bosses alone.
 
     WAITING IS NO LONGER POSSIBLE, so the boss is offered whatever its odds, when:
-      - the walk would otherwise run past `max_days`, which ends the run unwon; or
+      - the days left before `max_days`, which ends the run unwon, are no more than the longest thing the player
+        could start today (the forge, the longest walk on the board, or a death's recovery) plus one day, so the
+        next free day might come too late; or
       - the policy, shown the board without the held bosses, would stand idle, and the forge cannot be used. A day
         spent idle gains nothing, so waiting has nothing left to wait for. When the forge can be used, it is used.
     The Last Stand is never held: it is not a choice the player can put off. Those two rules are the judgement of the
@@ -246,11 +248,13 @@ def waiting(policy):
     Each boss entered below the threshold is counted on the simulation as `forced_entries`.
     """
     def play(sim, dungeons):
-        tol = sim.cfg.death_risk_tolerance
+        cfg = sim.cfg
+        tol = cfg.death_risk_tolerance
+        longest = max([cfg.craft_days, cfg.death_day_cost] + [x.run_days for x in dungeons])
+        out_of_time = sim.day + longest + 1 >= cfg.max_days
         held, offered = [], []
         for d in dungeons:
-            if (_is_held_back_candidate(sim, d) and sim.death_chance(d) > tol
-                    and sim.day + d.run_days + 1 < sim.cfg.max_days):
+            if _is_held_back_candidate(sim, d) and sim.death_chance(d) > tol and not out_of_time:
                 held.append(d)
             else:
                 offered.append(d)
