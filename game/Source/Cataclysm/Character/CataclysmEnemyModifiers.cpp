@@ -1743,9 +1743,12 @@ namespace
 		for (AActor* Ally : UCataclysmTargeting::FindAlliesInSphere(FormWorld, Carrier, Centre, EatsWithinCm))
 		{
 			ACataclysmEnemyCharacter* Victim = Cast<ACataclysmEnemyCharacter>(Ally);
+			// NOR A FLOOR SOURCE (`ACataclysmFloorSourceCharacter`): a rule's object, not an ally, as Infernal
+			// Sacrifice and Sacrificial Bond leave it out. Found 2026-12-05 by checking every ally search in this file
+			// after Infernal Sacrifice ate the Psyker's Soul Anchors.
 			if (Victim == nullptr || Victim == Carrier || UCataclysmSkillEffects::IsDead(Victim)
 				|| UCataclysmSkillEffects::IsBeingMarkedDead(Victim) || Victim->bCannotBeHurt
-				|| Victim->IsNeverATarget())
+				|| Victim->IsNeverATarget() || Victim->IsA<ACataclysmFloorSourceCharacter>())
 			{
 				continue;
 			}
@@ -1990,10 +1993,17 @@ int32 UCataclysmEnemyModifiers::TimedStep(AActor* Character, float StepSeconds)
 				// creature standing (`UCataclysmVitalAttributeSet::PreAttributeChange`), so a creature a rule had made
 				// unhurtable (`bCannotBeHurt`) could be eaten by a carrier beside it. Passed over, as a dead ally is,
 				// and the next nearest is taken. Issue #2874's branch.
+				//
+				// NOR A FLOOR SOURCE (`ACataclysmFloorSourceCharacter`), as Sacrificial Bond leaves one out: it is a rule's
+				// object and not an ally in the row's sense. The owner's third fight against the Psyker, 2026-12-05: a
+				// Sacrificial dungeon gave the boss this row, and it ate all three of its own Soul Anchors in its first 24
+				// seconds, ending the 75% reduction they give it before the player had broken any. Ruled by the
+				// coordinating session that day.
 				if (Victim == nullptr
 					|| UCataclysmSkillEffects::IsDead(Victim)
 					|| UCataclysmSkillEffects::IsBeingMarkedDead(Victim)
-					|| Victim->bCannotBeHurt)
+					|| Victim->bCannotBeHurt
+					|| Victim->IsA<ACataclysmFloorSourceCharacter>())
 				{
 					continue;
 				}

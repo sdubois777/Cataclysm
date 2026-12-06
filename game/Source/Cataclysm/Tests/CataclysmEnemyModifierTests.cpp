@@ -26,6 +26,7 @@
 #include "Character/CataclysmPlayerCharacter.h"
 #include "Character/CataclysmEnemyModifiers.h"
 #include "Character/CataclysmEnemyRarity.h"
+#include "Character/CataclysmSoulAnchorCharacter.h"
 #include "Character/CataclysmSpireCharacter.h"
 #include "Character/CataclysmSuccubusCharacter.h"
 #include "AbilitySystem/CataclysmCombatEvents.h"
@@ -4055,6 +4056,72 @@ CATACLYSM_MODIFIER_TEST(FCataclysmSacrificeSparesTheUnhurtableTest,
 	TestFalse(TEXT("THE ALLY THAT CANNOT BE HURT WAS NOT EATEN, though it stood nearest"),
 			  UCataclysmSkillEffects::IsDead(Unhurtable));
 	TestEqual(TEXT("and it stands at its whole health"), UnhurtableHealth, 1000.0f, 0.01f);
+	return true;
+}
+
+CATACLYSM_MODIFIER_TEST(FCataclysmSacrificeSparesAFloorSourceTest,
+	"Cataclysm.EnemyModifiers.InfernalSacrificePassesOverAFloorSource")
+{
+	using namespace CataclysmEnemyModifierTest;
+
+	// THE OWNER'S THIRD FIGHT AGAINST THE PSYKER, 2026-12-05. A Sacrificial dungeon gave the boss Infernal Sacrifice,
+	// and it ate its own Soul Anchors, which are floor sources, at 5.6, 17.6 and 23.6 seconds. Since then it passes
+	// over a floor source, as Sacrificial Bond does.
+	//
+	// AN EATER, A SOUL ANCHOR 1.5 m from it, the nearest, and an ordinary ally 4 m from it, both inside the 6 m it
+	// looks in; stepped through one interval. CONTROLS: the ally search finds the anchor, so it was a candidate; and
+	// the ordinary ally is eaten, so the rule acted and took the next nearest. THE CASE: the anchor stands, whole.
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a world"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+
+	ACataclysmEnemyCharacter* Eater =
+		World->SpawnActor<ACataclysmEnemyCharacter>(FVector::ZeroVector, FRotator::ZeroRotator);
+	ACataclysmSoulAnchorCharacter* Anchor =
+		World->SpawnActor<ACataclysmSoulAnchorCharacter>(FVector(150.0f, 0.0f, 0.0f), FRotator::ZeroRotator);
+	ACataclysmEnemyCharacter* Ordinary =
+		World->SpawnActor<ACataclysmEnemyCharacter>(FVector(-400.0f, 0.0f, 0.0f), FRotator::ZeroRotator);
+	if (!TestNotNull(TEXT("set-up: an eater"), Eater) || !TestNotNull(TEXT("set-up: a Soul Anchor"), Anchor)
+		|| !TestNotNull(TEXT("set-up: an ordinary ally"), Ordinary))
+	{
+		return false;
+	}
+	for (ACataclysmEnemyCharacter* Each : TArray<ACataclysmEnemyCharacter*>{Eater, Anchor, Ordinary})
+	{
+		Each->SetGenericTeamId(UCataclysmTeams::IdFor(ECataclysmTeam::Monsters));
+		Each->SetHealth(1000.0f);
+	}
+	Eater->ModifierRows.Add(FName(UCataclysmEnemyModifiers::InfernalSacrificeRow));
+	Eater->SecondsSinceSacrifice = 0.0f;
+
+	const TArray<AActor*> Found = UCataclysmTargeting::FindAlliesInSphere(
+		World, Eater, Eater->GetActorLocation(), UCataclysmEnemyModifiers::AuraRadiusCm);
+	if (!TestTrue(TEXT("CONTROL: the ally search finds the anchor, so it was a candidate"), Found.Contains(Anchor)))
+	{
+		return false;
+	}
+
+	// SIX SECONDS AT A QUARTER OF A SECOND A STEP IS TWENTY-FOUR STEPS, the interval.
+	for (int32 Step = 0; Step < 24; ++Step)
+	{
+		UCataclysmEnemyModifiers::TimedStep(Eater, 0.25f);
+	}
+
+	const UAbilitySystemComponent* Its = Anchor->GetAbilitySystemComponent();
+	const float AnchorHealth =
+		Its ? Its->GetNumericAttribute(UCataclysmVitalAttributeSet::GetHealthAttribute()) : -1.0f;
+	AddInfo(FString::Printf(TEXT("SACRIFICE AND A FLOOR SOURCE: the ordinary ally was eaten %s; the Soul Anchor is "
+								 "dead %s, at %.1f health"),
+							UCataclysmSkillEffects::IsDead(Ordinary) ? TEXT("yes") : TEXT("no"),
+							UCataclysmSkillEffects::IsDead(Anchor) ? TEXT("yes") : TEXT("no"), AnchorHealth));
+
+	TestTrue(TEXT("CONTROL: the rule acted and ate the ordinary ally, the next nearest"),
+			 UCataclysmSkillEffects::IsDead(Ordinary));
+	TestFalse(TEXT("THE SOUL ANCHOR WAS NOT EATEN, though it stood nearest"), UCataclysmSkillEffects::IsDead(Anchor));
+	TestEqual(TEXT("and it stands at its whole health"), AnchorHealth, 1000.0f, 0.01f);
 	return true;
 }
 
