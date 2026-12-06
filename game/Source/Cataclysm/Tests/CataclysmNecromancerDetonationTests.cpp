@@ -676,6 +676,7 @@ bool FCataclysmNecromancerDetonationAfterTest::RunTest(const FString&)
 	struct FAfter
 	{
 		int32 Zones = -1;
+		int32 Merges = -1;
 		TArray<float> ZoneTicks;
 		TArray<float> ZoneLives;
 		float ChainSent = -1.0f;
@@ -729,8 +730,10 @@ bool FCataclysmNecromancerDetonationAfterTest::RunTest(const FString&)
 		Out.Fervour = Caster.Get(UCataclysmClassResourceAttributeSet::GetClassResourceAttribute());
 		const TArray<ACataclysmGroundZone*> Zones = ZonesOf(World, Caster.Actor);
 		Out.Zones = Zones.Num();
+		Out.Merges = 0;
 		for (const ACataclysmGroundZone* Zone : Zones)
 		{
+			Out.Merges += Zone->MergesTaken;
 			Out.ZoneTicks.Add(Zone->DamagePerTick);
 			Out.ZoneLives.Add(Zone->GetLifeSpan());
 		}
@@ -746,9 +749,12 @@ bool FCataclysmNecromancerDetonationAfterTest::RunTest(const FString&)
 	{
 		return false;
 	}
-	// LINGERING ROT. A zone for each detonation, A's and B's. B's blast struck the enemy beside it, so its ground deals a
-	// tenth of what that blast sent: what the chain's twin was sent at 80%.
-	TestEqual(TEXT("LINGERING ROT: a zone for each detonation, A's and B's"), Held.Zones, 2);
+	// LINGERING ROT. A zone for each detonation, A's and B's -- and B's, laid 2.5 m from A's and inside its 3 m, merges
+	// into it, since one owner's rot merges and grows (ruled 2026-12-06): one zone stands, having taken one merge, and it
+	// carries B's figures, B's being the newer. B's blast struck the enemy beside it, so its ground deals a tenth of
+	// what that blast sent: what the chain's twin was sent at 80%.
+	TestEqual(TEXT("LINGERING ROT: one zone stands after A's and B's detonations"), Held.Zones, 1);
+	TestEqual(TEXT("LINGERING ROT: B's zone merged into A's: one merge taken"), Held.Merges, 1);
 	TestTrue(TEXT("LINGERING ROT: B's ground deals a tenth of what its blast sent, each second"),
 			 Held.ZoneTicks.ContainsByPredicate([&Held](float Tick)
 			 {

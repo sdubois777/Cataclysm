@@ -2,6 +2,112 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-06 — Ground one skill lays on its own live ground merges into it and grows it, up to twice its area, rather than stacking
+
+**Affects:** `game/Source/Cataclysm/AbilitySystem/CataclysmGroundZone.h` and `.cpp` (`MergesAs`, `MergesTaken`, `AreaAddedPerMerge`, `MostAreaAddedByMerging`, `RadiusScaleAfterMerges`, `LiveZoneToMergeInto`, `TakeOverFrom`), `game/Source/Cataclysm/AbilitySystem/CataclysmSkillTemplate.h` and `.cpp` (`LeaveAZoneFor` takes a merge key; `LeaveZoneAlong` takes the zone's source; `MergeKeyFor`, `OwnGroundSource`, `LingeringRotMergeKey`, `ChaosPoolMergeKey`), `game/Source/Cataclysm/AbilitySystem/CataclysmDetonation.cpp` (the lingering rot's key), `game/Source/Cataclysm/AbilitySystem/CataclysmMinion.cpp` (the chaos pool's key), `game/Source/Cataclysm/Tests/CataclysmGroundMergeTests.cpp` (new), `game/Source/Cataclysm/Tests/CataclysmStatExemptionTests.cpp` (one count).
+
+### The owner's choice
+
+The owner chose, from the options the coordinating session put to them on 2026-12-06: **"Merge and grow"**, described in that dialog as "A new patch on an existing one of the same skill makes it bigger and restarts its timer, up to a cap". The owner's earlier line on the same question: "instead of stacking each instance adds aoe".
+
+Before this, every cast laid its own patch, and patches of one skill laid on one another each swept an enemy standing in all of them. That departed from issue #361's pricing, which makes standing in one patch for its whole duration cost one hit of the skill.
+
+### What the coordinating session ruled, 2026-12-06
+
+1. **Growth and cap.** Each merge adds 50% of the newest patch's own area, and merging adds at most 100%. The radius is the newest patch's own radius times the square root of one plus the area added: about 1.22 after one merge, and about 1.41 after two or more. Written as the named constants `AreaAddedPerMerge` and `MostAreaAddedByMerging`.
+2. **Damage.** The damage a sweep deals does not change. The merged patch carries the newest cast's figures, ailment chances, credited skill row and drawing.
+3. **Timer.** The merged patch's timer restarts to the newest cast's full duration, as the owner's option text says.
+4. **Lines.** A new line merges into a live line of the same key when the new line's midpoint lies inside the live line, and takes the newest line's path. Crossing lines do not merge, and a line never merges with a circle.
+5. **What counts as the same.** The key is the owner, plus the skill's row, plus the source. The source is the skill's own ground, or the enchantment row that laid the zone. The lingering rot of a detonation and a minion's chaos pool each have one key per owner.
+6. **Untouched:** floor ground and enemy ground.
+
+### How it is built
+
+- **The newest cast is laid exactly as it would be with nothing beneath it.** It then takes over the patch it lands in (`TakeOverFrom`). From that patch it takes:
+  - one more merge;
+  - its sweep timing;
+  - who stood in it last;
+  - how many sweeps it made.
+
+  Its own radius is grown, its drawing is asked for again at the new size, and the earlier patch is destroyed.
+  - This is how the newest cast's figures, chances, row, drawing, centre and full duration all carry over with no copying.
+  - The kept sweep timing is what keeps an enemy under merged casts to one sweep a second. A patch's own timer first sweeps a full second after it is laid, so casts less than a second apart would otherwise put every sweep off for as long as they continued.
+  - Keeping who stood inside means an enemy already standing there is not staggered again for "entering".
+  - Keeping the sweep count means the first-sweep figure (issue #1686) is dealt once per patch.
+- **Which patch it merges into.** The new patch's centre must lie inside a live patch of the same owner, key and shape. A line's centre is its midpoint. If the centre lies inside two, the patch merges into the one whose own centre is nearest. This is the coordinating session's ruling for lines, applied to circles as the design put to it proposed.
+- **Where the patch stands.** The merged patch stands where the newest cast put it, and on the newest line's path. For circles this was proposed by this change and ruled by the coordinating session on 2026-12-06, to match the rule for lines, so the player controls where the merged patch is.
+- **Enemy ground.** It is told apart by its owner's side: an owner on the monsters' side never merges. An owner with no side merges, as the player's ground does. Zones made by `Spawn`, `SpawnAlong` or `SpawnForTheFloor` alone carry no key and never merge: a creature's ground and a floor rule's.
+- **The source of a row's zone is the stat that row grants:** `zone_at_impact_seconds` or `zone_at_start_and_end_seconds`. Rows granting one stat already lay one zone between them, so this is one key per row sentence. Proposed by this change and ruled by the coordinating session on 2026-12-06.
+- **"You can only have 1 persistent AOE effect active at a time" is unchanged.** It ends the earlier patch before the new one is laid, so there is nothing to merge into.
+- **The skill's row names it in the key.** A skill made with no row, which only a test makes, is named by `SkillName`.
+
+### The research, and what it does not settle
+
+No shipped game was found in which a recast grows an existing patch. The one shipped figure for ground growing up to a cap is Path of Exile 2's Encroaching Ground support, fetched 2026-12-06 from https://poedb.tw/us/Encroaching_Ground. It reads "Ground Surfaces ... gain 20% increased Area of Effect per second, up to a maximum of 100%". It grows with time, not with recasts, and the page names no change to damage or duration.
+
+**What it settles:** a cap of +100% area on growing ground has shipped, so the cap is anchored on it.
+
+**What is this game's judgement:**
+- growth by recast rather than by time;
+- +50% a merge;
+- the unchanged damage;
+- the restarted timer;
+- the line rule;
+- the key.
+
+The +50% is anchored on the area overlapping patches cover today. Two patches with centres one radius apart cover 1.61 times one patch's area, and three in a triangle one radius apart cover 2.05 times. So a merged patch covers about what the same casts covered before. These figures are calculated, not measured in a run.
+
+### What changes in play
+
+Recast in one place, the deepest overlap one enemy could stand in before this change becomes one patch at one patch's figure. The share of a hit per second at that depth:
+
+| Skill | Patches deep before | Share of a hit per second before | After |
+|---|---|---|---|
+| Blood Pyre | 5 | 62.5% | 12.5% |
+| Bile Flask | 4 | 66.8% | 16.7% |
+| Molten Cleave | 4 | 66.8% | 16.7% |
+| Earthquake | 3 | 60% | 20% |
+| Foul Wake | 2 | 33.4% | 16.7% |
+| Infernal Plunge | 2 | 40% | 20% |
+| Emberhurl (a line) | 2 | 50% | 25% |
+| Cinder Rush and Retch Rush (lines) | 2 | 40% | 20% |
+| Emberhaul (a line, with its refund) | 2 | 50% | 25% |
+
+Each of these patches grows to up to 1.41 times its radius in exchange.
+
+**The cost per cast falls when a skill is recast faster than its ground lasts.** With the timer restarting, n casts made c seconds apart give an enemy at the centre ((n-1)c + D) / D hits, not n, where D is the ground's duration. For example, five Blood Pyres 1.7 seconds apart give 1.85 hits, not 5.
+
+**Other changes:**
+- **Several patches from one use now merge.** Extra projectiles that land within one radius of each other make one larger patch. The rot merges where detonations cluster, and chaos pools merge where minions die together.
+- **Blood Pyre's healing of its owner is the same amount**, because `RegenerationScaleFor` already took the largest scale. Only the area where it heals grows.
+- **Unchanged:**
+  - two different skills' patches overlapping;
+  - Buried Fire and Sundering Throw, which keep one at a time;
+  - a creature's ground;
+  - floor ground.
+
+### Tests
+
+**New Unreal tests, `Cataclysm.GroundMerge.`, 10 of them:**
+1. A second cast inside a live patch grows its radius by sqrt(1.5) and restarts its time to the full 6 seconds, at the newest cast's centre.
+2. A third merge reaches sqrt(2), and a fourth stays at sqrt(2).
+3. One sweep after three merged casts deals what one patch's sweep deals.
+4. Five casts 0.6 seconds apart are swept three times in 3.5 seconds.
+5. Two skills' patches at one point do not merge, and both damage.
+6. A blink under both zone rows leaves its two arrival zones unmerged. A second blink merges only the start-and-end row's zone.
+7. A line laid with its midpoint inside a live line merges, takes the newest path and grows its half-width. A crossing line and a circle laid on the line do not merge.
+8. "Only one persistent AOE" still ends the earlier patch, with no merge.
+9. Two imps' chaos pools at one point merge.
+10. A creature on the monsters' side still stacks.
+
+**Changed, each because the ruling merges what it counted:**
+- `Cataclysm.StatExemption.EveryStatWithNoAttributeIsActuallyRead`'s `only_one_persistent_area` probe. A plain caster's second blink now leaves three zones, not four. Its start patch merges into the first blink's arrival patch, because both come from one skill's own ground, so they have one key.
+- `Cataclysm.NecromancerDetonation.LingeringRotMassGraveAndLastBreathFollowADetonationAndNothingFollowsWithoutThem`. B's rot is laid 2.5 m from A's and inside its 3 m, so one zone stands, with one merge taken, in place of two. It carries B's figures.
+- `Cataclysm.ProjectileCount.EachShotOfARackLeavesTheZoneARowGivesItAndTheRowsCombine` now counts the zones laid (each standing zone plus the zones it took over): 3 and 9, as before. It also counts the zones standing: 1, because the three single shots stop at one point; and 3, one where each of the count's three fanned rays stops.
+- **One test still passes by 1.07 cm:** `Cataclysm.ProjectileCount.NShotsThatDoNotPierceGoOffNTimesAndEachLeavesItsZone`. Its fanned shots stop 151.07 cm apart against a zone radius of 150 cm, so they do not merge. A change to the shot's speed, the fan's angle or the zone's radius would make them merge.
+
+---
+
 ## 2026-12-06 — A summoner's `minion_<ailment>_chance` stats give its minions' blows their own chance to apply each ailment, priced as the summoned imp's burn
 
 **Affects:** `game/Source/Cataclysm/Character/CataclysmPlayerClassStats.cpp` (13 stats with no attribute), `game/Source/Cataclysm/AbilitySystem/CataclysmAilments.h` and `.cpp` (`MinionChancesFor`, `MinionStatFor`, `FCataclysmLaidByAMinion`, and a trailing argument on `RollChancesOn` and `Apply`), `game/Source/Cataclysm/AbilitySystem/CataclysmMinion.cpp` (`AttackTarget` rolls them), `game/Source/Cataclysm/Tests/CataclysmMinionAilmentChanceTests.cpp` (new), `game/Source/Cataclysm/Tests/CataclysmStatExemptionTests.cpp` (13 probes), `tools/tests/test_stat_lookups_hand_over_what_they_should.py` (two entries). Issue #3098, Part 6.

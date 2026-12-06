@@ -1621,6 +1621,21 @@ namespace CataclysmEveryInstanceTest
 		return Found;
 	}
 
+	/**
+	 * How many zones were laid in the world: each standing zone, and each earlier zone one of them took over. One
+	 * skill's zones that land inside one another merge (ruled 2026-12-06), so a count of the standing zones no longer
+	 * says how many shots left one.
+	 */
+	int32 EveryInstanceZonesLaid(UWorld* World)
+	{
+		int32 Laid = 0;
+		for (TActorIterator<ACataclysmGroundZone> It(World); It; ++It)
+		{
+			Laid += IsValid(*It) ? 1 + It->MergesTaken : 0;
+		}
+		return Laid;
+	}
+
 	/** Whether the creature carries the ailment named. */
 	bool EveryInstanceCarries(const AActor* Creature, const TCHAR* Ailment)
 	{
@@ -1663,7 +1678,12 @@ bool FCataclysmEveryRackShotLeavesItsZoneTest::RunTest(const FString&)
 	// row's zone is `zone_at_impact_seconds`, "Your spells leave a persistent AOE zone at the impact point", which until
 	// 2026-12-05 no rack's axe left. THE CONTROL is the same rack carrying no row: no zone. And carrying only the count,
 	// no zone: the count adds projectiles and nothing else.
-	const auto ZonesLeft = [this](const TArray<FEveryInstanceLine>& Lines, int32& OutThrown) -> int32
+	//
+	// THE ZONES LAID ARE COUNTED, NOT THE ZONES STANDING, since one skill's zones that land inside one another merge
+	// (ruled 2026-12-06). Each single shot stops at one point before the enemy, so the three axes' zones merge into one;
+	// the count's fanned side shots fly past and stop 3.5 m apart, so nine zones stand as three.
+	int32 Standing = -1;
+	const auto ZonesLeft = [this, &Standing](const TArray<FEveryInstanceLine>& Lines, int32& OutThrown) -> int32
 	{
 		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
 		ON_SCOPE_EXIT { World->DestroyWorld(false); };
@@ -1679,7 +1699,8 @@ bool FCataclysmEveryRackShotLeavesItsZoneTest::RunTest(const FString&)
 		Skill->ThrowOne();
 		OutThrown = ProjectilesFiredBy(World, User.Actor);
 		EveryInstanceFlyAllOf(World, User.Actor);
-		return EveryInstanceZones(World);
+		Standing = EveryInstanceZones(World);
+		return EveryInstanceZonesLaid(World);
 	};
 
 	const TCHAR* Zone = UCataclysmDamageCalculation::ZoneAtImpactSecondsStat;
@@ -1689,11 +1710,13 @@ bool FCataclysmEveryRackShotLeavesItsZoneTest::RunTest(const FString&)
 	TestEqual(TEXT("control: and threw three"), Thrown, 3);
 	TestEqual(TEXT("carrying the zone row, each of the three axes leaves one"), ZonesLeft({{Zone, 3.0f}}, Thrown), 3);
 	TestEqual(TEXT("and it threw three"), Thrown, 3);
+	TestEqual(TEXT("and the three, laid at one point, stand as one merged zone"), Standing, 1);
 	TestEqual(TEXT("carrying the count alone, no zone"), ZonesLeft({{Count, 2.0f}}, Thrown), 0);
 	TestEqual(TEXT("and it threw nine"), Thrown, 9);
 	TestEqual(TEXT("carrying both, every one of the nine axes leaves one: the rows combine"),
 			  ZonesLeft({{Zone, 3.0f}, {Count, 2.0f}}, Thrown), 9);
 	TestEqual(TEXT("and it threw nine"), Thrown, 9);
+	TestEqual(TEXT("and the nine stand as three, one at each of the three points the shots stop"), Standing, 3);
 	return true;
 }
 
