@@ -5,6 +5,7 @@
 #if WITH_AUTOMATION_TESTS
 
 #include "AbilitySystem/CataclysmMinion.h"
+#include "AbilitySystem/CataclysmProjectile.h"
 #include "AbilitySystem/CataclysmSkillEffects.h"
 #include "AbilitySystem/CataclysmTelegraphMarker.h"
 #include "AbilitySystem/CataclysmTargeting.h"
@@ -110,6 +111,24 @@ namespace CataclysmPsykerNovaTest
 			}
 		}
 		return Out;
+	}
+
+	/** The projectiles in `World` not being destroyed: a strike that came fired one. */
+	static int32 NovaProjectilesIn(UWorld* World)
+	{
+		int32 Count = 0;
+		for (TActorIterator<ACataclysmProjectile> It(World); It; ++It)
+		{
+			Count += IsValid(*It) && !It->IsActorBeingDestroyed() ? 1 : 0;
+		}
+		return Count;
+	}
+
+	/** `Actor`'s health, or -1 with none. */
+	static float NovaHealthOf(const AActor* Actor)
+	{
+		const UAbilitySystemComponent* Its = UCataclysmTargeting::AbilitySystemOf(Actor);
+		return Its ? Its->GetNumericAttribute(UCataclysmVitalAttributeSet::GetHealthAttribute()) : -1.0f;
 	}
 
 	/** Every telegraph marker in `World`, its owner and its shape, for a count that came out wrong. */
@@ -253,6 +272,8 @@ bool FCataclysmPsykerHurledRuinDrawsItsBurst::RunTest(const FString&)
 	// next Tick's `LandWindUpIfDue` landed it at once, so the strike came and the marker was let go to run out its
 	// time, which read as a wind-up given up leaving its marker (the run of 2026-12-05).
 	Brain->WindUpLandsAt = static_cast<float>(World->GetTimeSeconds()) + NovaPsyker_t::HurledRuinWindUpSeconds;
+	const int32 LandedBefore = Brain->AbilitiesUsed;
+	const int32 FlyingBefore = NovaProjectilesIn(World);
 	Boss->BeginEnemyAbilityWindUp(NovaPsyker_t::HurledRuinAbility, Target);
 	AddInfo(FString::Printf(TEXT("Ruin, its second wind-up begun: brain winding up %d; its markers await %d, holding %d"),
 		Brain->WindingUpAbility, Boss->AbilityItsMarkersAwait(), Boss->MarkersItHoldsForTheStrike()));
@@ -266,6 +287,10 @@ bool FCataclysmPsykerHurledRuinDrawsItsBurst::RunTest(const FString&)
 	AddInfo(FString::Printf(TEXT("Ruin, given up: brain winding up %d; its markers await %d, holding %d"),
 		Brain->WindingUpAbility, Boss->AbilityItsMarkersAwait(), Boss->MarkersItHoldsForTheStrike()));
 	AddInfo(FString::Printf(TEXT("Ruin, given up: %s"), *NovaDescribeMarkers(World, Boss)));
+	// GIVEN UP, NOT LANDED: its brain landed no ability and no block was thrown, so the marker counted below is one
+	// whose strike never came.
+	TestEqual(TEXT("**given up, not landed: its brain landed nothing**"), Brain->AbilitiesUsed, LandedBefore);
+	TestEqual(TEXT("**and no block was thrown**"), NovaProjectilesIn(World), FlyingBefore);
 	TestEqual(TEXT("**a wind-up given up takes its circle away**"), NovaMarkersOf(World, Boss).Num(), 0);
 	return true;
 }
@@ -851,6 +876,8 @@ bool FCataclysmPsykerNovaJumpsToTheMiddle::RunTest(const FString&)
 	// next Tick's `LandWindUpIfDue` landed it at once, so the strike came and the marker was let go to run out its
 	// time, which read as a wind-up given up leaving its marker (the run of 2026-12-05).
 	Brain->WindUpLandsAt = static_cast<float>(World->GetTimeSeconds()) + NovaPsyker_t::PsychicNovaWindUpSeconds;
+	const int32 LandedBefore = Brain->AbilitiesUsed;
+	const float TargetHealthBefore = NovaHealthOf(Target);
 	Boss->BeginEnemyAbilityWindUp(NovaPsyker_t::PsychicNovaAbility, Target);
 	TestTrue(TEXT("**it jumps**"), Boss->bJumping);
 	TestEqual(TEXT("**the next is due 25 s from this one's start**"), Boss->NextPsychicNovaAtSeconds,
@@ -918,7 +945,12 @@ bool FCataclysmPsykerNovaJumpsToTheMiddle::RunTest(const FString&)
 	TestEqual(TEXT("**on the floor: its top plus the scaled half height**"), Boss->GetActorLocation().Z,
 		Ground.ImpactPoint.Z + HalfHeight, 3.0);
 
-	// THE CONTROL: given up, its marking goes.
+	// THE CONTROL: given up, its marking goes. The blocks the pillars hold now, after the one broken above by hand.
+	int32 BlocksBefore = 0;
+	for (const ACataclysmBreakablePillar* Pillar : Pillars)
+	{
+		BlocksBefore += IsValid(Pillar) ? Pillar->BlocksTaken() : 0;
+	}
 	Boss->Tick(0.1f);
 	TestEqual(TEXT("CONTROL: while it winds up, the marking stays"), NovaMarkersOf(World, Boss).Num(), Drawn.Num());
 	AddInfo(FString::Printf(TEXT("Nova, before it is given up: brain winding up %d; its markers await %d, holding %d"),
@@ -928,6 +960,15 @@ bool FCataclysmPsykerNovaJumpsToTheMiddle::RunTest(const FString&)
 	AddInfo(FString::Printf(TEXT("Nova, given up: brain winding up %d; its markers await %d, holding %d"),
 		Brain->WindingUpAbility, Boss->AbilityItsMarkersAwait(), Boss->MarkersItHoldsForTheStrike()));
 	AddInfo(FString::Printf(TEXT("Nova, given up: %s"), *NovaDescribeMarkers(World, Boss)));
+	// GIVEN UP, NOT LANDED: its brain landed no ability, its target took no damage and no pillar took a block.
+	int32 BlocksAfter = 0;
+	for (const ACataclysmBreakablePillar* Pillar : Pillars)
+	{
+		BlocksAfter += IsValid(Pillar) ? Pillar->BlocksTaken() : 0;
+	}
+	TestEqual(TEXT("**given up, not landed: its brain landed nothing**"), Brain->AbilitiesUsed, LandedBefore);
+	TestEqual(TEXT("**its target took no Nova damage**"), NovaHealthOf(Target), TargetHealthBefore);
+	TestEqual(TEXT("**and no pillar took a block**"), BlocksAfter, BlocksBefore);
 	TestEqual(TEXT("**a Nova given up takes its marking away**"), NovaMarkersOf(World, Boss).Num(), 0);
 
 	// A JUMP STOPPED PART WAY: down on the floor under it.
