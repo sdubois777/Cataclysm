@@ -918,8 +918,6 @@ void UCataclysmSkillTemplate::BeginTheUseSlow()
 
 	// A USE OF THIS SKILL STILL SLOWING IS KEPT IN THE COUNT, and its swing's time starts again: the basic attack swung
 	// again as its last swing ends. Counted afresh when a movement skill's press released it (its epoch has moved on).
-	UE_LOG(LogCataclysm, Display, TEXT("SLOWTRACE Begin epoch=%d now=%d slowed=%d  %s t=%.3f frame=%llu slows=%d swingLeft=%d actGoing=%d active=%d timerActive=%d"),
-		SlowEpoch, Slowed->SkillUseSlowEpoch(), Slowed->IsSlowedBySkillUse() ? 1 : 0, *GetName(), GetWorld() ? GetWorld()->TimeSeconds : -1.0, (uint64)GFrameCounter, (int)bThisUseSlows, (int)bSlowSwingTimeLeft, (int)bSlowActGoing, (int)IsActive(), (GetWorld() && GetWorld()->GetTimerManager().IsTimerActive(SlowSwingTimer)) ? 1 : 0);
 	if (!bThisUseSlows || SlowEpoch != Slowed->SkillUseSlowEpoch())
 	{
 		SlowEpoch = Slowed->NoteSlowedUseBegan();
@@ -946,12 +944,6 @@ void UCataclysmSkillTemplate::BeginTheUseSlow()
 					Swung->SwingTimeOfTheSlowIsUp();
 				}
 			}), Seconds, /*bLoop=*/false);
-			UE_LOG(LogCataclysm, Display, TEXT("SLOWTRACE SetTimer seconds=%.3f handleValid=%d remaining=%.3f  %s t=%.3f frame=%llu slows=%d swingLeft=%d actGoing=%d active=%d timerActive=%d"),
-				Seconds, SlowSwingTimer.IsValid() ? 1 : 0, World->GetTimerManager().GetTimerRemaining(SlowSwingTimer), *GetName(), GetWorld() ? GetWorld()->TimeSeconds : -1.0, (uint64)GFrameCounter, (int)bThisUseSlows, (int)bSlowSwingTimeLeft, (int)bSlowActGoing, (int)IsActive(), (GetWorld() && GetWorld()->GetTimerManager().IsTimerActive(SlowSwingTimer)) ? 1 : 0);
-		}
-		else
-		{
-			UE_LOG(LogCataclysm, Display, TEXT("SLOWTRACE NoTimer swing=%.3f  %s t=%.3f frame=%llu slows=%d swingLeft=%d actGoing=%d active=%d timerActive=%d"), Swing, *GetName(), GetWorld() ? GetWorld()->TimeSeconds : -1.0, (uint64)GFrameCounter, (int)bThisUseSlows, (int)bSlowSwingTimeLeft, (int)bSlowActGoing, (int)IsActive(), (GetWorld() && GetWorld()->GetTimerManager().IsTimerActive(SlowSwingTimer)) ? 1 : 0);
 		}
 	}
 
@@ -970,14 +962,12 @@ void UCataclysmSkillTemplate::BeginTheUseSlow()
 
 void UCataclysmSkillTemplate::SwingTimeOfTheSlowIsUp()
 {
-	UE_LOG(LogCataclysm, Display, TEXT("SLOWTRACE SwingTimeOfTheSlowIsUp %s t=%.3f frame=%llu slows=%d swingLeft=%d actGoing=%d active=%d timerActive=%d"), *GetName(), GetWorld() ? GetWorld()->TimeSeconds : -1.0, (uint64)GFrameCounter, (int)bThisUseSlows, (int)bSlowSwingTimeLeft, (int)bSlowActGoing, (int)IsActive(), (GetWorld() && GetWorld()->GetTimerManager().IsTimerActive(SlowSwingTimer)) ? 1 : 0);
 	bSlowSwingTimeLeft = false;
 	ReleaseTheUseSlowIfDone();
 }
 
 void UCataclysmSkillTemplate::NoteTheActIsOver()
 {
-	UE_LOG(LogCataclysm, Display, TEXT("SLOWTRACE NoteTheActIsOver %s t=%.3f frame=%llu slows=%d swingLeft=%d actGoing=%d active=%d timerActive=%d"), *GetName(), GetWorld() ? GetWorld()->TimeSeconds : -1.0, (uint64)GFrameCounter, (int)bThisUseSlows, (int)bSlowSwingTimeLeft, (int)bSlowActGoing, (int)IsActive(), (GetWorld() && GetWorld()->GetTimerManager().IsTimerActive(SlowSwingTimer)) ? 1 : 0);
 	bSlowActGoing = false;
 	ReleaseTheUseSlowIfDone();
 }
@@ -992,7 +982,6 @@ void UCataclysmSkillTemplate::ReleaseTheUseSlowIfDone()
 
 void UCataclysmSkillTemplate::EndTheUseSlow()
 {
-	UE_LOG(LogCataclysm, Display, TEXT("SLOWTRACE EndTheUseSlow epoch=%d %s t=%.3f frame=%llu slows=%d swingLeft=%d actGoing=%d active=%d timerActive=%d"), SlowEpoch, *GetName(), GetWorld() ? GetWorld()->TimeSeconds : -1.0, (uint64)GFrameCounter, (int)bThisUseSlows, (int)bSlowSwingTimeLeft, (int)bSlowActGoing, (int)IsActive(), (GetWorld() && GetWorld()->GetTimerManager().IsTimerActive(SlowSwingTimer)) ? 1 : 0);
 	if (!bThisUseSlows)
 	{
 		return;
@@ -1200,8 +1189,6 @@ void UCataclysmSkillTemplate::EndAbility(
 	// A USE CANCELLED WHILE ITS ACT WAS STILL GOING ends its slow at once: a rack or a channel cut short. A cancel that
 	// finds the act over already, as a press its cost refused does on a skill whose last swing is still slowing, leaves
 	// that swing's time alone.
-	UE_LOG(LogCataclysm, Display, TEXT("SLOWTRACE EndAbility cancelled=%d wasRunning=%d %s t=%.3f frame=%llu slows=%d swingLeft=%d actGoing=%d active=%d timerActive=%d"),
-		bWasCancelled ? 1 : 0, bWasRunning ? 1 : 0, *GetName(), GetWorld() ? GetWorld()->TimeSeconds : -1.0, (uint64)GFrameCounter, (int)bThisUseSlows, (int)bSlowSwingTimeLeft, (int)bSlowActGoing, (int)IsActive(), (GetWorld() && GetWorld()->GetTimerManager().IsTimerActive(SlowSwingTimer)) ? 1 : 0);
 	if (bThisUseSlows && !IsActive())
 	{
 		if (bWasCancelled && bSlowActGoing)

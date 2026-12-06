@@ -5039,7 +5039,6 @@ float UCataclysmAbilitySystemComponent::SecondsChannelling() const
 int32 UCataclysmAbilitySystemComponent::NoteSlowedUseBegan()
 {
 	++SlowedUsesRunning;
-	UE_LOG(LogCataclysm, Display, TEXT("SLOWTRACE ASC Began frame=%llu count=%d epoch=%d"), (uint64)GFrameCounter, SlowedUsesRunning, SkillUseSlowEpochNow);
 	if (SlowedUsesRunning == 1)
 	{
 		// ANNOUNCED AFTER THE STATE IS WRITTEN, so a listener that asks reads it.
@@ -5050,7 +5049,6 @@ int32 UCataclysmAbilitySystemComponent::NoteSlowedUseBegan()
 
 void UCataclysmAbilitySystemComponent::NoteSlowedUseEnded(int32 Epoch)
 {
-	UE_LOG(LogCataclysm, Display, TEXT("SLOWTRACE ASC Ended asked=%d frame=%llu count=%d epoch=%d"), Epoch, (uint64)GFrameCounter, SlowedUsesRunning, SkillUseSlowEpochNow);
 	if (Epoch != SkillUseSlowEpochNow || SlowedUsesRunning <= 0)
 	{
 		// RELEASED ALREADY BY A MOVEMENT SKILL'S PRESS, or nothing was counted. See the header.
@@ -5066,7 +5064,6 @@ void UCataclysmAbilitySystemComponent::NoteSlowedUseEnded(int32 Epoch)
 
 void UCataclysmAbilitySystemComponent::EndTheSkillUseSlow()
 {
-	UE_LOG(LogCataclysm, Display, TEXT("SLOWTRACE ASC EndAll frame=%llu count=%d epoch=%d"), (uint64)GFrameCounter, SlowedUsesRunning, SkillUseSlowEpochNow);
 	++SkillUseSlowEpochNow;
 	if (SlowedUsesRunning <= 0)
 	{
