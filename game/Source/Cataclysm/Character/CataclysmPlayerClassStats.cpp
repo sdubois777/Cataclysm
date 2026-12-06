@@ -736,6 +736,10 @@ const TArray<FString>& UCataclysmPlayerClassStats::StatsWithNoAttribute()
 		// their path". Neither has a base.
 		TEXT("projectile_bounces"),
 		TEXT("projectile_pierce_all"),
+		// A flag every group of a skill's instances asks with the skill's tags where it makes its record of whom it has
+		// struck, in UCataclysmSkillTemplate::CanShotgun: above nought, each instance of the group may strike the same
+		// enemy. The shotgun stat, ruled 2026-12-05: "all of your projectile attacks can now shotgun". No base.
+		TEXT("can_shotgun"),
 		// Metres every landed blow of a skill drags its target toward the
 		// point the use was aimed at, read by
 		// UCataclysmSkillTemplate::PullTowardAimCm with the skill's tags in

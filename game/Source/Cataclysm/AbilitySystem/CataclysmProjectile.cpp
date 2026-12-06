@@ -1000,6 +1000,12 @@ bool ACataclysmProjectile::WasLandedOnByAnotherOfItsUse(AActor* Target) const
 		// Fired alone, which is every projectile of a user with no row and every creature's.
 		return false;
 	}
+	// AND NEVER FOR A USE THAT SHOTGUNS (`bShotguns`): it strikes as though fired alone, and keeps the record only for
+	// which landing pays mana.
+	if (bShotguns)
+	{
+		return false;
+	}
 	const int32* LandedBy = LandedOnInItsUse->Find(TWeakObjectPtr<AActor>(Target));
 	return LandedBy && *LandedBy != NumberInItsUse;
 }

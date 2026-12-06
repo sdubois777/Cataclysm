@@ -20,14 +20,25 @@ REPO_ROOT = pathlib.Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO_ROOT / "tools"))
 
 import apply_death_skill_enchantments_slice2_2026_12_05 as script  # noqa: E402
+import apply_shotgun_enchantments_2026_12_05 as shotgun  # noqa: E402
 
 SHEETS = ("Enchantments", "Enchantment Effects")
 
 
-@pytest.fixture
-def taken_out(tmp_path) -> pathlib.Path:
-    workbook = tmp_path / "All_Things_Cataclysm.xlsx"
+@pytest.fixture(scope="module")
+def repository(tmp_path_factory) -> pathlib.Path:
+    """The repository's workbook with the three shotgun rows of 2026-12-05 taken out: what the three were written
+    against. They append after these, so a round trip of these would append its own after theirs."""
+    workbook = tmp_path_factory.mktemp("without_the_shotgun_rows") / "All_Things_Cataclysm.xlsx"
     shutil.copyfile(script.WORKBOOK, workbook)
+    shotgun.take_out(workbook)
+    return workbook
+
+
+@pytest.fixture
+def taken_out(tmp_path, repository) -> pathlib.Path:
+    workbook = tmp_path / "All_Things_Cataclysm.xlsx"
+    shutil.copyfile(repository, workbook)
     script.take_out(workbook)
     return workbook
 
@@ -56,10 +67,10 @@ def test_check_reports_work_pending_on_a_copy_without_them_and_writes_nothing(ta
     assert taken_out.read_bytes() == before
 
 
-def test_a_run_reproduces_the_repository_and_a_second_run_writes_nothing(taken_out):
+def test_a_run_reproduces_the_repository_and_a_second_run_writes_nothing(taken_out, repository):
     assert script.main(["--workbook", str(taken_out)]) == 0
     for name in SHEETS:
-        assert _values(taken_out, name) == _values(script.WORKBOOK, name), name
+        assert _values(taken_out, name) == _values(repository, name), name
     after_first = taken_out.read_bytes()
     assert script.apply(taken_out)[-1] == "everything is already written; nothing written"
     assert taken_out.read_bytes() == after_first

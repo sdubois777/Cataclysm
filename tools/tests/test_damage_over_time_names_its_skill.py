@@ -54,7 +54,8 @@ _SIPHON = ("the Soul Collector's Siphon, a passive tree's rule and no skill: dam
 
 #: The calls that name neither a skill nor a row, by rule, each with its reason.
 CREDITS_NOTHING_BY_RULE: dict[tuple[str, str, str, int], str] = {
-    ("AbilitySystem/CataclysmMinion.cpp", "ACataclysmMinion::Explode", "ApplyBurn", 0): _EXPLOSION,
+    # `ExplodeAsOneOf` holds what `Explode` held, since the shotgun stat (2026-12-05) gave an explosion a group.
+    ("AbilitySystem/CataclysmMinion.cpp", "ACataclysmMinion::ExplodeAsOneOf", "ApplyBurn", 0): _EXPLOSION,
     # PLAGUE PIT, the Necromancer's keystone, a passive tree's rule and no skill: an ailment a creature died with,
     # passed from its detonated remains to each enemy the blast strikes. The Death finish's slice D, 2026-11-26.
     ("AbilitySystem/CataclysmRemains.cpp", "UCataclysmRemains::Detonate", "UCataclysmAilments::Apply", 0):

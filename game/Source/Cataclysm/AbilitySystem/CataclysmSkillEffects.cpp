@@ -22,6 +22,7 @@
 #include "AbilitySystem/CataclysmCombatEvents.h"
 #include "AbilitySystem/CataclysmCommand.h"
 #include "AbilitySystem/CataclysmCurseSpread.h"
+#include "AbilitySystem/CataclysmStruckOnce.h"
 // For the Fervour a skill's killing blow pays. Issue #2885, N6.
 #include "AbilitySystem/CataclysmKillFervour.h"
 // For a line of creatures run through by one spear, which comes apart when any
@@ -1909,7 +1910,8 @@ bool UCataclysmSkillEffects::ApplyDirectDamage(AActor* Instigator, AActor* Targe
 }
 
 int32 UCataclysmSkillEffects::ExplodeForOverkill(AActor* Killer, const AActor* Victim, const FVector& At,
-												 float Overkill, float SharePercent, float RadiusCm)
+												 float Overkill, float SharePercent, float RadiusCm,
+												 FCataclysmStruckOnce* OncePerTarget)
 {
 	const float Damage = Overkill * SharePercent / 100.0f;
 	if (!IsValid(Killer) || Overkill <= 0.0f || SharePercent <= 0.0f || Damage <= 0.0f)
@@ -1943,8 +1945,15 @@ int32 UCataclysmSkillEffects::ExplodeForOverkill(AActor* Killer, const AActor* V
 		{
 			continue;
 		}
+		// AND NOT AN ENEMY ANOTHER INSTANCE OF THE SAME GROUP STRUCK: a remains detonation's (`OncePerTarget`). Null for
+		// every other caller.
+		if (!FCataclysmStruckOnce::MayStrike(OncePerTarget, Target))
+		{
+			continue;
+		}
 		if (ApplyDirectDamage(Killer, Target, Damage, Delivery))
 		{
+			FCataclysmStruckOnce::NoteStruck(OncePerTarget, Target);
 			++Struck;
 		}
 	}

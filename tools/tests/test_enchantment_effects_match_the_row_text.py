@@ -272,6 +272,12 @@ FLAG_STATS = {"skill_locked", "skill_cost_paid_from_health", "auras_end_at_death
               # ONE MORE JOINED with its row, issue #1833: "Spells pierce through all
               # enemies in their path". A projectile skill asks whether it is above nought.
               "projectile_pierce_all",
+              # ONE MORE JOINED with its three rows on 2026-12-05, the shotgun
+              # stat: "Your projectile skills can shotgun", and the same for
+              # traps and minion detonations. Every group of a skill's
+              # instances asks whether it is above nought where it makes its
+              # record of whom it has struck.
+              "can_shotgun",
               # ONE MORE JOINED with its row, issue #1833: "You cannot move while
               # channeling any skill". The player controller asks whether it is
               # above nought before it lets the character take a step.
@@ -1108,8 +1114,11 @@ BASE_PLUS_SINGLE_VALUES = {
 #: (`tools/apply_death_skill_enchantments_slice2_2026_12_05.py`): one
 #: `pull_toward_aim_metres` row on each of three, for Soul Snare, Death Rattle
 #: and Grasping Dead.
-AUTHORED_ROWS = 733
-AUTHORED_ENCHANTMENTS = 592
+#: AND 736 OVER 595 SINCE THE THREE SHOTGUN ENCHANTMENTS OF 2026-12-05
+#: (`tools/apply_shotgun_enchantments_2026_12_05.py`): one `can_shotgun` row on
+#: each of three, scoped to `Type.Projectile`, `Type.Trap` and `Keyword.Summon`.
+AUTHORED_ROWS = 736
+AUTHORED_ENCHANTMENTS = 595
 
 #: How many rows remove their stat, measured with the 201 above. Issue #1791.
 #: Without it `test_a_removed_row_is_worded_as_a_removal` and

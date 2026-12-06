@@ -21,6 +21,7 @@
 #include "AbilitySystem/CataclysmSkillTemplate.h"
 #include "AbilitySystem/CataclysmRegeneration.h"
 #include "AbilitySystem/CataclysmSkillEffects.h"
+#include "AbilitySystem/CataclysmStruckOnce.h"
 #include "AbilitySystem/CataclysmTargeting.h"
 #include "AbilitySystem/CataclysmTeams.h"
 // For the copy of its summoner's last skill a gadget casts. Ruled 2026-10-14.
@@ -2774,12 +2775,21 @@ float ACataclysmMinion::ExplodeSetOffBy(UCataclysmSkillTemplate* SetOffBy, float
 	Delivery.bIsArea = true;
 	Delivery.Skill = SetOffBy;
 	float Sent = 0.0f;
+	// ONE BLAST OF ITS SKILL'S GROUP (`UCataclysmSkillTemplate::DetonationsStruck`, the shotgun stat ruled 2026-12-05): an
+	// enemy another blast of the same landing struck is not struck by this one. Mass Grave's chain sets its minions off
+	// with the same skill, so they are of the same group. Null for a skill that can shotgun, or with no group open.
+	FCataclysmStruckOnce* const Group = SetOffBy->DetonationsStruck.Get();
 	for (AActor* Target : Caught)
 	{
-		if (IsValid(Target) && !UCataclysmSkillEffects::IsDead(Target))
+		if (IsValid(Target) && !UCataclysmSkillEffects::IsDead(Target) && FCataclysmStruckOnce::MayStrike(Group, Target))
 		{
-			Sent = FMath::Max(Sent, UCataclysmSkillEffects::ApplyHit(Caster, Target, Percent, SetOffBy->SkillTagsForStats(),
-																	 Delivery));
+			const float Landed =
+				UCataclysmSkillEffects::ApplyHit(Caster, Target, Percent, SetOffBy->SkillTagsForStats(), Delivery);
+			if (Landed > 0.0f)
+			{
+				FCataclysmStruckOnce::NoteStruck(Group, Target);
+			}
+			Sent = FMath::Max(Sent, Landed);
 		}
 	}
 	UE_LOG(LogCataclysm, Display,
@@ -2801,6 +2811,11 @@ float ACataclysmMinion::ExplodeSetOffBy(UCataclysmSkillTemplate* SetOffBy, float
 }
 
 void ACataclysmMinion::Explode()
+{
+	ExplodeAsOneOf(/*OncePerTarget=*/nullptr);
+}
+
+void ACataclysmMinion::ExplodeAsOneOf(FCataclysmStruckOnce* OncePerTarget)
 {
 	// WHAT IT IS WORTH IS ITS OWN BLOW, NOT ITS SUMMONER'S WEAPON. Issue
 	// #1515. `game/Data/MinionTypes.csv` states the share -- the owner's
@@ -2857,6 +2872,13 @@ void ACataclysmMinion::Explode()
 
 		for (AActor* Target : Caught)
 		{
+			// NOT AN ENEMY ANOTHER BURST OF THE SAME GROUP STRUCK (`ExplodeAsOneOf`, the shotgun stat ruled 2026-12-05):
+			// neither struck nor burned by this one. Null for a minion exploding on its own, which strikes every enemy.
+			if (!FCataclysmStruckOnce::MayStrike(OncePerTarget, Target))
+			{
+				continue;
+			}
+
 			// AREA DAMAGE: an explosion swept a sphere. The melee attack
 			// above is a single blow and stays evadable. Issue #513.
 			// AN AMOUNT, NOT A PERCENTAGE, SINCE ISSUE #1515: `ApplyHit` reads a
@@ -2883,7 +2905,10 @@ void ACataclysmMinion::Explode()
 				/*SkillHealthCostPercent=*/-1.0f, /*MetresMovedBeforeBlow=*/-1.0f,
 				/*TargetDistanceMetres=*/-1.0f, /*bTargetIsStaggered=*/false, Target);
 			float Dealt = 0.0f;
-			UCataclysmSkillEffects::ApplyDirectDamage(this, Target, Landed, MinionDelivery(this, /*bIsArea=*/true));
+			if (UCataclysmSkillEffects::ApplyDirectDamage(this, Target, Landed, MinionDelivery(this, /*bIsArea=*/true)))
+			{
+				FCataclysmStruckOnce::NoteStruck(OncePerTarget, Target);
+			}
 			Dealt = Landed;
 			// Designed, for the reason the melee attack above records.
 			//
