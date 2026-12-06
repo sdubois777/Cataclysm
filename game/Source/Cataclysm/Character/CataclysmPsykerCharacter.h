@@ -350,6 +350,10 @@ public:
 	UPROPERTY(VisibleAnywhere, Category = "Cataclysm|Enemy")
 	TWeakObjectPtr<ACataclysmTelegraphMarker> PressureRing;
 
+	/** The ability whose strike its own markers wait for (`MarkersAwaitAbility`), and how many it holds. Read by tests. */
+	int32 AbilityItsMarkersAwait() const { return MarkersAwaitAbility; }
+	int32 MarkersItHoldsForTheStrike() const { return MarkersAwaitingTheStrike.Num(); }
+
 	/** The ring's middle colour, sRGB hex: violet, apart from the telegraph's red, which means an attack about to
 	 *  land. The colour the pillars' beams were drawn in. */
 	static const TCHAR* PsychicPressureRingColourHex;

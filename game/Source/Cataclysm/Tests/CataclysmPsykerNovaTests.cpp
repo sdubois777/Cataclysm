@@ -250,11 +250,17 @@ bool FCataclysmPsykerHurledRuinDrawsItsBurst::RunTest(const FString&)
 	}
 	Brain->WindingUpAbility = NovaPsyker_t::HurledRuinAbility;
 	Boss->BeginEnemyAbilityWindUp(NovaPsyker_t::HurledRuinAbility, Target);
+	AddInfo(FString::Printf(TEXT("Ruin, its second wind-up begun: brain winding up %d; its markers await %d, holding %d"),
+		Brain->WindingUpAbility, Boss->AbilityItsMarkersAwait(), Boss->MarkersItHoldsForTheStrike()));
 	Boss->Tick(0.1f);
+	AddInfo(FString::Printf(TEXT("Ruin, a tick later: brain winding up %d; its markers await %d, holding %d"),
+		Brain->WindingUpAbility, Boss->AbilityItsMarkersAwait(), Boss->MarkersItHoldsForTheStrike()));
 	AddInfo(FString::Printf(TEXT("Ruin, winding up again: %s"), *NovaDescribeMarkers(World, Boss)));
 	TestEqual(TEXT("CONTROL: while it winds up, its circle stays"), NovaMarkersOf(World, Boss).Num(), 1);
 	Brain->WindingUpAbility = INDEX_NONE;
 	Boss->Tick(0.1f);
+	AddInfo(FString::Printf(TEXT("Ruin, given up: brain winding up %d; its markers await %d, holding %d"),
+		Brain->WindingUpAbility, Boss->AbilityItsMarkersAwait(), Boss->MarkersItHoldsForTheStrike()));
 	AddInfo(FString::Printf(TEXT("Ruin, given up: %s"), *NovaDescribeMarkers(World, Boss)));
 	TestEqual(TEXT("**a wind-up given up takes its circle away**"), NovaMarkersOf(World, Boss).Num(), 0);
 	return true;
@@ -907,8 +913,12 @@ bool FCataclysmPsykerNovaJumpsToTheMiddle::RunTest(const FString&)
 	// THE CONTROL: given up, its marking goes.
 	Boss->Tick(0.1f);
 	TestEqual(TEXT("CONTROL: while it winds up, the marking stays"), NovaMarkersOf(World, Boss).Num(), Drawn.Num());
+	AddInfo(FString::Printf(TEXT("Nova, before it is given up: brain winding up %d; its markers await %d, holding %d"),
+		Brain->WindingUpAbility, Boss->AbilityItsMarkersAwait(), Boss->MarkersItHoldsForTheStrike()));
 	Brain->WindingUpAbility = INDEX_NONE;
 	Boss->Tick(0.1f);
+	AddInfo(FString::Printf(TEXT("Nova, given up: brain winding up %d; its markers await %d, holding %d"),
+		Brain->WindingUpAbility, Boss->AbilityItsMarkersAwait(), Boss->MarkersItHoldsForTheStrike()));
 	AddInfo(FString::Printf(TEXT("Nova, given up: %s"), *NovaDescribeMarkers(World, Boss)));
 	TestEqual(TEXT("**a Nova given up takes its marking away**"), NovaMarkersOf(World, Boss).Num(), 0);
 

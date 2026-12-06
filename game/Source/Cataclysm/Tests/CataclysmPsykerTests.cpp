@@ -35,6 +35,7 @@
 #include "Empire/CataclysmSurge.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
+#include "GameFramework/CharacterMovementComponent.h"
 #include "Interface/CataclysmCreaturePanel.h"
 #include "Misc/ScopeExit.h"
 #include "Player/CataclysmPlayerState.h"
@@ -1792,6 +1793,22 @@ bool FCataclysmPsykerBodiesBoltAndThrowFromAcrossTheRoom::RunTest(const FString&
 		CataclysmTestWorld::RunClock(World, Step, Step);
 		const float Now = static_cast<float>(World->GetTimeSeconds());
 		StepTo(Boss, Now);
+		// EACH BODY TURNS TOWARD WHERE ITS BRAIN FACES IT, at its own turn rate, as its movement component's frame would
+		// turn it in play (`UCharacterMovementComponent::PhysicsRotation`). The clock here ticks no actor, and its brain
+		// waits to face its target before a projectile's wind-up: without this every body read "Turning" for all ten
+		// seconds (the diagnostic run of 2026-12-05).
+		for (Body_t* Body : Bodies)
+		{
+			const AController* Its = Body->GetController();
+			const UCharacterMovementComponent* Moves = Body->GetCharacterMovement();
+			if (!Its || !Moves || Body->bJumping || UCataclysmSkillEffects::IsDead(Body))
+			{
+				continue;
+			}
+			FRotator Facing = Body->GetActorRotation();
+			Facing.Yaw = FMath::FixedTurn(Facing.Yaw, Its->GetControlRotation().Yaw, Moves->RotationRate.Yaw * Step);
+			Body->SetActorRotation(Facing);
+		}
 		// EACH SECOND, WHAT EACH BODY'S BRAIN DID AND WHY IT MIGHT NOT ATTACK.
 		if (Now + 0.5f * Step >= NextPrintAt)
 		{
