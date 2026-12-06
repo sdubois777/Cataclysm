@@ -807,8 +807,8 @@ bool FCataclysmFloorBossRoomIsRoundTest::RunTest(const FString& Parameters)
 
 	// THE SHAPES OF THE TWO SECTIONS AND THE FOUR PILLARS. Every floor vertex is at the centre or on the wall's outer
 	// face, 24 m, on the floor's top or underside. Every wall vertex is on the wall's inner face, 22 m, or its outer
-	// face, from the floor to a wall above it. Every pillar vertex is at a pillar's middle or 2 m from it, on the floor
-	// or a wall above it. A vertex anywhere else is a mesh that is not the room.
+	// face, from the floor to a wall above it. Every pillar vertex is at a pillar's middle or its radius from it
+	// (`RoundRoomPillarRadiusCm`), on the floor or a wall above it. A vertex anywhere else is a mesh that is not the room.
 	const double Inner = ACataclysmDungeonFloor::RoundRoomWallRadiusCm;
 	const double Outer = Inner + ACataclysmDungeonFloor::WallThicknessCm;
 	const double Tall = ACataclysmDungeonFloor::WallHeightCm;
@@ -948,7 +948,8 @@ bool FCataclysmFloorBossRoomWallStopsTest::RunTest(const FString& Parameters)
 
 	// THE ROOM'S COLLISION, ON 360 BEARINGS, one a degree. Just inside the wall there is floor to stand on; beyond the
 	// wall there is nothing; and a shot or a walking capsule sent out from the middle of the room stops on the wall's
-	// inner face. The traces start at 11 m, past the pillars, whose outer faces are 10 m out. Then a shot from the
+	// inner face. The traces start at 11 m, past the pillars' outer faces, their centre distance plus
+	// their radius. Then a shot from the
 	// centre along each axis meets that axis's pillar.
 	UWorld* World = MakeWorldThatHasBegunPlay();
 	ACataclysmDungeonFloor* Floor = SpawnFloor(World);
@@ -1031,10 +1032,14 @@ bool FCataclysmFloorBossRoomWallStopsTest::RunTest(const FString& Parameters)
 			WalkerStoppedElsewhere += (Hit.GetComponent() == Floor->RoundRoom.Get() && FMath::Abs(Off) <= 2.0) ? 0 : 1;
 		}
 	}
-	// AND A SHOT FROM THE CENTRE ALONG EACH AXIS IS STOPPED BY THAT AXIS'S PILLAR, on its inner face 6 m out: a pillar
-	// 2 m in radius standing 8 m out. Each axis meets a corner of the pillar's 128 sides, so 1 cm is allowed.
+	// AND A SHOT FROM THE CENTRE ALONG EACH AXIS IS STOPPED BY THAT AXIS'S PILLAR, on its near face: the pillar's
+	// centre distance (`CataclysmBossRoomPillarCells` cells) less its radius (`RoundRoomPillarRadiusCm`). Each axis meets
+	// a corner of the pillar's 128 sides, so 1 cm is allowed.
 	// THE PILLAR IS AN ACTOR OF ITS OWN since P4 (`ACataclysmBreakablePillar`), not part of `RoundRoom`: the shot counts
-	// when what stopped it is the pillar standing on one of the plan's pillar spots, on this axis, 8 m out.
+	// when what stopped it is the pillar standing on one of the plan's pillar spots, on this axis, at that centre distance.
+	const double PillarCentreCm =
+		FCataclysmFloorGenerator::CataclysmBossRoomPillarCells * FCataclysmFloorGenerator::CellSizeCm;
+	const double PillarNearFaceCm = PillarCentreCm - ACataclysmDungeonFloor::RoundRoomPillarRadiusCm;
 	int32 PillarMissed = 0;
 	for (int32 Bearing = 0; Bearing < 360; Bearing += 90)
 	{
@@ -1046,10 +1051,12 @@ bool FCataclysmFloorBossRoomWallStopsTest::RunTest(const FString& Parameters)
 		AddInfo(FString::Printf(TEXT("a shot from the centre on bearing %d stopped at %.2f cm"), Bearing, At));
 		const ACataclysmBreakablePillar* Pillar = bStopped ? ACataclysmBreakablePillar::From(Hit.GetActor()) : nullptr;
 		const bool bItsPillar = Pillar && Floor->GetPlan().PillarSpots.Contains(Pillar->StandsOn())
-			&& FVector::Dist2D(Pillar->GetActorLocation(), RoundRoomPoint(*Floor, Bearing, 800.0, 0.0)) <= 50.0;
-		PillarMissed += (bItsPillar && FMath::Abs(At - 600.0) <= 1.0) ? 0 : 1;
+			&& FVector::Dist2D(Pillar->GetActorLocation(), RoundRoomPoint(*Floor, Bearing, PillarCentreCm, 0.0)) <= 50.0;
+		PillarMissed += (bItsPillar && FMath::Abs(At - PillarNearFaceCm) <= 1.0) ? 0 : 1;
 	}
-	TestEqual(TEXT("**a shot from the centre along each axis stops on its pillar, 6 m out**"), PillarMissed, 0);
+	TestEqual(FString::Printf(TEXT("**a shot from the centre along each axis stops on its pillar's near face, its centre "
+									"distance less its radius: %.0f cm**"), PillarNearFaceCm),
+			  PillarMissed, 0);
 
 	AddInfo(FString::Printf(TEXT("BOSS ROOM WALL: shots stopped within %.2f cm of 22 m, capsules within %.2f cm of "
 								 "where they touch"), WorstShot, WorstWalker));

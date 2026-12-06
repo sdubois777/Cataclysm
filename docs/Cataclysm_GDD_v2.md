@@ -5838,6 +5838,7 @@ For a creature with the standard 0.48 metre body that is **6.5 metres**. Above i
 
 - **Its areas may be larger than their wind-up lets the slowest class walk out of, with the warning left as it was.** Since the owner's third play of 2026-12-05 the Psyker's areas centred on the player follow one rule, a judgement of the coordinating session's: radius = speed x (warning - 0.3 s), 0.3 seconds being the time to see the marker. **Since the owner's sixth play of 2026-12-05 the speed is 5.92 m/s**, the speed the owner's character moved at in that fight, assumed for a player at the end of tier 1; the owner, verbatim: "I'm not sure what it is, maybe its abilities need shorter cooldowns or something to make it interesting. I think we can assume a player at the end of t1 will have a higher movespeed like I do." Every one of these areas is warned 1.1 seconds, so each radius is 4.736 metres rounded down to the 10 centimetres: Hurled Ruin's burst is 4.7 metres (its 0.7 second lift and 0.4 second flight), Dive's line 9.4 metres wide and Mind Rain's circles 4.7 metres. A player at 5.92 m/s walks out from the middle with nothing to spare; one at the default walking speed of 4 m/s (`ACataclysmPlayerCharacter::DefaultWalkSpeedCmPerSecond`) cannot, and a Movement skill can. From the third play until the sixth the speed was 4 m/s: 4.4 metres over 1.4 seconds for Hurled Ruin and Mind Rain, and 9.6 metres wide over 1.5 seconds for Dive. Until the third, Dive's line was 8 metres wide, Mind Rain's circles 4 metres, and Hurled Ruin had no marker. Such an area stays under the shortest Movement-shape skill range, 8 metres, so a Movement skill always gets out.
 - **An attack that kills from full health and reaches the whole room is escaped by cover, not by walking.** The Psyker's Psychic Nova and its finale, Psychic Collapse with none of its bodies killed, strike from the room's middle and spare what a wall or a stone pillar stands in front of, and only the ground they can reach is marked. Psychic Collapse with one or two bodies killed is smaller and can also be walked out of in its warning. Until 2026-12-05 Psychic Collapse was the cap for the body the boss stands in, 6.72 metres for its unscaled 0.7 metre body and 7.76 metres at the Cataclysm Boss rung.
+  **Cover may take a Movement skill to reach.** The walk-out rule above is about open floor: it sets how long a marker on open floor warns, so that every class can walk out of it. It does not promise that cover can be reached on foot. Since the owner's seventh play of the Psyker's fight, 2026-12-06, the stone pillars are 2 metres across, half what they were, and the worst-placed player at the default 4 metres a second is 3.4 seconds from cover, more than the 2.8 seconds Psychic Collapse's 3.1 second warning leaves after 0.3 seconds to see it. The project owner, verbatim: "I think we should cut the width of the pillars by around half, it's ok if the player needs to use a movement skill to get to safety so don't adjust the speed of the abilities." No warning time or speed changed.
 - **The telegraph rule protects the player from its heavy hits only. Its steady damage is meant to land**, and need not be avoidable by walking: a quick cast (the Psyker's Psychic Bolt, under the quick cast rule below), an aura held on (its Psychic Pressure, under the exemption above), and **damage from its protectors for as long as they stand** (the Psyker's pillar shots, each of which can be stepped aside from in flight), whose stated answer is breaking them. Until the second play of 2026-12-05 those were beams that could not be dodged, and the owner rejected them (below).
 
   
@@ -7389,9 +7390,9 @@ were read for principles only, by the owner's "Inspiration is fine, copying is n
 | Mirror Split | 3 | Kill as many of its three bodies as possible before they join |
 | Psychic Collapse: cast from the room's middle as the bodies join and every 20 seconds after, sheltered from as Psychic Nova is; by the bodies killed, 22 m, 14.7 m or 7.3 m, at 2600%, 1740% or 860% of a hit, warned for 3.1 s, 4.6 s or 9.3 s | 3 | Get behind a pillar, or, after a kill, walk out |
 | Psychic Nova: every 20 seconds it jumps to the room's middle and, after a 2.0 s channel, strikes everything in the room at 1200% of a hit, except what a wall or a stone pillar shelters from the middle, traced as a projectile's line is | 1, 2, 3 | Get behind a pillar; only the ground it can reach is marked |
-| Psychic Bolt: a quick cast at a target beyond 3 m, at 60% of a hit | 1, 3 | Step aside from it, or take it |
+| Psychic Bolt: a quick cast at a target beyond 3 m, at 60% of a hit, flying on past where its target stood to 44 m, the round room's width, unless something stops it first | 1, 3 | Step aside from it, or take it |
 | Psychic Pressure: an aura striking everything within 6 m of it once a second, at 40% of a hit, its reach drawn as a ring on the floor that follows it | 1, 2, 3 | Stand off, or recover the health |
-| Pillar shots: each anchor and conduit standing fires a shot at where the nearest player stands once every 6 seconds, at 30% of a hit, from anywhere in the room | 1, 2, 3 | Step aside from the shots, or break the pillars |
+| Pillar shots: each anchor and conduit standing fires a shot at where the nearest player stands once every 6 seconds, at 30% of a hit, from anywhere in the room, flying on past where the player stood to 44 m, the round room's width, unless the player, a wall or a stone pillar stops it first | 1, 2, 3 | Step aside from the shots, or break the pillars |
 
 - **Its steady damage applies none of its on-hit modifiers.** Psychic Pressure is a hit, met by the player's
   defences, but it adds no Infernal Brand stack and applies no Withering Blows, Touch of Nothing, Mortal
@@ -7434,8 +7435,9 @@ were read for principles only, by the owner's "Inspiration is fine, copying is n
   The owner: "when telegraphing those big attacks they need to not cover places where they can't hit. So if you're
   hiding behind a pillar and the nova starts charging, you should be able to tell where the safe spaces are."
   **It and Psychic Collapse are the markers larger than the cap for the body it stands in**, because they are
-  escaped by cover and not by walking. The worst-placed player is 11.2
-  metres from shelter, 2.8 seconds at the default speed and 1.9 at 5.92 m/s. Only in its round room; never while it is split. Ruled
+  escaped by cover and not by walking. The worst-placed player is 13.5
+  metres from shelter, 3.4 seconds at the default speed and 2.3 at 5.92 m/s, since the stone pillars were halved to
+  2 metres across on 2026-12-06 (11.2 metres, 2.8 and 1.9 seconds before). Only in its round room; never while it is split. Ruled
   by the coordinating session under the owner's delegation; `docs/DECISIONS.md` has the reasons and the research.
 
 - **Its flight stays low and inside its room, 2026-12-05.** The project owner, verbatim: "When he hit his flying
@@ -7497,6 +7499,17 @@ were read for principles only, by the owner's "Inspiration is fine, copying is n
   Psyker's own health while it is split and when the bodies join is what they have left divided by 2.5, so the
   split adds no health and takes none away, and damage dealt to a body counts 1/2.5 of itself toward it. Ruled
   by the coordinating session; `docs/DECISIONS.md` has the reasons.
+
+- **Its shots fly on past where they were aimed, after the owner's seventh play, 2026-12-06.** The project
+  owner, verbatim: "It's good enough for now. I think we need to increase the range of the pillar fireballs but other than that the telegraphs went much faster and it felt like if I wasn't always moving I would have gotten hit a lot more."
+  Until then a pillar shot and a Psychic Bolt stopped at the point they were aimed at, where the player stood
+  when they were fired, so a player who kept moving had always left that point: in the seventh fight's log none
+  of about 29 pillar shots and none of 21 Psychic Bolts struck the player. Both are still aimed at where the
+  player stood, and now fly on along that line to 44 metres, twice the round room's wall radius, unless the
+  player, a wall or a stone pillar stops them first. A step across the line still dodges one; a step back along
+  it does not, because a shot flies at 10 metres a second and a bolt at 14, against the 5.92 assumed for the
+  player. A shot a stone pillar stops is not one of the pillar's three blocks. Ruled by the coordinating
+  session; `docs/DECISIONS.md` has the reasons.
 
 - **Every telegraph is escaped by walking** under the wind-up rule in "How long a wind-up lasts", **except where
   a Cataclysm's boss is allowed more** ("The wind-up has a ceiling", 2026-12-05): Hurled Ruin, Dive and Mind Rain

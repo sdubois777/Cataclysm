@@ -34,6 +34,7 @@
 #include "AbilitySystem/CataclysmDamageCalculation.h"
 // For the debuffs a conditional or scaling bonus asks about. Issue #962.
 #include "AbilitySystem/CataclysmDebuffs.h"
+#include "AbilitySystem/CataclysmSiphon.h"
 #include "AbilitySystem/CataclysmFervour.h"
 #include "AbilitySystem/CataclysmBerserkerStates.h"
 // For the cooldown tags and the self buffs a respawn tells apart. Issue #1535.
@@ -7102,6 +7103,69 @@ float UCataclysmAbilitySystemComponent::DebuffDamageCutPercentNow() const
 		}
 	}
 	return FMath::Clamp(Largest, 0.0f, 100.0f);
+}
+
+FString UCataclysmAbilitySystemComponent::DamageCutsDescription() const
+{
+	TArray<FString> Cuts;
+	const auto NameOf = [](const TWeakObjectPtr<const UCataclysmAbilitySystemComponent>& Applier)
+	{
+		return GetNameSafe(Applier.IsValid() ? Applier->GetOwner() : nullptr);
+	};
+
+	// EACH DEBUFF'S CUT IT STILL CARRIES, IN THE TAGS' ORDER so the same cuts always read the same. Only the largest
+	// counts (`DebuffDamageCutPercentNow`); every one is named, so a reader can see which.
+	TArray<FGameplayTag> Debuffs;
+	DebuffDamageCuts.GenerateKeyArray(Debuffs);
+	Debuffs.Sort([](const FGameplayTag& A, const FGameplayTag& B) { return A.ToString() < B.ToString(); });
+	for (const FGameplayTag& Debuff : Debuffs)
+	{
+		const FDebuffDamageCut& Held = DebuffDamageCuts[Debuff];
+		if (HasMatchingGameplayTag(Debuff) && Held.Percent > 0.0f)
+		{
+			Cuts.Add(FString::Printf(TEXT("%s %.1f%% less (%s, laid by %s)"), *Debuff.ToString(), Held.Percent,
+									   UCataclysmDebuffs::DebuffedEnemiesDealLessPercentStat, *NameOf(Held.Applier)));
+		}
+	}
+
+	// A SIPHON'S, while it runs.
+	const float Siphon = SiphonDamageCutPercentNow();
+	if (Siphon > 0.0f)
+	{
+		Cuts.Add(FString::Printf(TEXT("Siphon %.1f%% less (%s)"), Siphon, FCataclysmSiphon::EnemiesDealLessStat));
+	}
+
+	// AN AILMENT'S DAMAGE-DEALT RIDER, each it still carries, in the tags' order. These add (`AilmentRiderPercentNow`).
+	TArray<FGameplayTag> Ailments;
+	AilmentRiders.GenerateKeyArray(Ailments);
+	Ailments.Sort([](const FGameplayTag& A, const FGameplayTag& B) { return A.ToString() < B.ToString(); });
+	for (const FGameplayTag& Ailment : Ailments)
+	{
+		const FCarriedRiders& Held = AilmentRiders[Ailment];
+		const float* Percent = Held.Percent.Find(ECataclysmAilmentRider::DamageDealt);
+		if (HasMatchingGameplayTag(Ailment) && Percent && *Percent > 0.0f)
+		{
+			Cuts.Add(FString::Printf(TEXT("%s rider %.1f%% less (laid by %s)"), *Ailment.ToString(), *Percent,
+									   *NameOf(Held.Applier)));
+		}
+	}
+
+	// THE ATTACK DAMAGE HELD BELOW ITS BASE, which is where Weaken works: its cut is in the attribute itself.
+	const float Base = GetNumericAttributeBase(UCataclysmCombatAttributeSet::GetAttackDamageAttribute());
+	const float Current = GetNumericAttribute(UCataclysmCombatAttributeSet::GetAttackDamageAttribute());
+	if (Base > 0.0f && Current < Base * 0.9995f)
+	{
+		Cuts.Add(FString::Printf(TEXT("attack damage %.1f%% below its base (Weaken, or another effect on it)"),
+								   100.0f * (1.0f - Current / Base)));
+	}
+
+	if (Cuts.IsEmpty())
+	{
+		return FString();
+	}
+	const float Sends = Base > 0.0f ? UCataclysmSkillEffects::WeaponDamageOf(this) / Base : 0.0f;
+	return FString::Printf(TEXT("a blow sends %.3f of its attack damage's base. %s"), Sends,
+						   *FString::Join(Cuts, TEXT("; ")));
 }
 const TCHAR* UCataclysmAbilitySystemComponent::RepeatSkillAction = TEXT("repeat_skill");
 const TCHAR* UCataclysmAbilitySystemComponent::KeptStacksRepeatSkillAction = TEXT("kept_stacks_repeat_skill");

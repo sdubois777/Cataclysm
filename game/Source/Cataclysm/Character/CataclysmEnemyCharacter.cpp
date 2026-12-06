@@ -787,6 +787,16 @@ void ACataclysmEnemyCharacter::Tick(float DeltaSeconds)
 	HoldAgainstMovingAway();
 	RefreshWalkSpeed();
 
+	// A BOSS SAYS WHEN THE CUTS ON WHAT IT DEALS CHANGE. Asked each frame, because nothing announces a debuff ending.
+	NoteDamageCutsIfChanged();
+
+	// AND WHETHER IT IS IN A FIGHT: its brain has a target. A boss in one writes its health every 5 seconds.
+	if (const UWorld* TickWorld = GetWorld())
+	{
+		const ACataclysmEnemyController* Its = Cast<ACataclysmEnemyController>(GetController());
+		NoteCombatFrame(static_cast<float>(TickWorld->GetTimeSeconds()), Its && IsValid(Its->CurrentTarget));
+	}
+
 	// AN ORDINARY BLOW WAITING FOR ITS SWING LANDS HERE, or is dropped here if
 	// the creature lost its attack. Issue #783. Nothing else calls it in play,
 	// and `tools/tests/test_hooks_no_headless_test_can_drive_still_call_their_jobs.py`
@@ -1184,6 +1194,110 @@ bool ACataclysmEnemyCharacter::RefreshPhase()
 	// for the move, however many thresholds this blow passed.
 	BeginPhaseChange(From, PhaseReached);
 
+	// A BOSS'S HEALTH, ON EVERY PHASE CHANGE.
+	if (IsBoss())
+	{
+		UE_LOG(LogCataclysm, Log, TEXT("%s"), *BossHealthLine(TEXT("phase change")));
+	}
+
+	return true;
+}
+
+FString ACataclysmEnemyCharacter::BossHealthLine(const TCHAR* Why) const
+{
+	const UCataclysmAbilitySystemComponent* Mine = AbilitySystemComponent.Get();
+	const auto Read = [Mine](const FGameplayAttribute& Attribute)
+	{
+		return Mine ? Mine->GetNumericAttribute(Attribute) : 0.0f;
+	};
+	const float Health = Read(UCataclysmVitalAttributeSet::GetHealthAttribute());
+	const float MaxHealth = Read(UCataclysmVitalAttributeSet::GetMaxHealthAttribute());
+	FString Line = FString::Printf(TEXT("BOSS HEALTH (%s): %s in phase %d of %d: health %.0f of %.0f, %.1f%%"), Why,
+								   *GetNameSafe(this), CurrentPhase(), PhaseHealthFractions.Num() + 1, Health, MaxHealth,
+								   MaxHealth > 0.0f ? 100.0f * Health / MaxHealth : 0.0f);
+	const float MaxShield = Read(UCataclysmVitalAttributeSet::GetMaxEnergyShieldAttribute());
+	if (MaxShield > 0.0f)
+	{
+		Line += FString::Printf(TEXT("; energy shield %.0f of %.0f"),
+								Read(UCataclysmVitalAttributeSet::GetEnergyShieldAttribute()), MaxShield);
+	}
+	return Line;
+}
+
+bool ACataclysmEnemyCharacter::NoteCombatFrame(float NowSeconds, bool bInCombat)
+{
+	if (!bInCombat || UCataclysmSkillEffects::IsDead(this))
+	{
+		return false;
+	}
+	bEnteredCombat = true;
+	if (!IsBoss())
+	{
+		return false;
+	}
+	if (NextBossHealthLineAtSeconds >= 0.0f && NowSeconds + UE_KINDA_SMALL_NUMBER < NextBossHealthLineAtSeconds)
+	{
+		return false;
+	}
+	NextBossHealthLineAtSeconds = NowSeconds + BossHealthLineIntervalSeconds;
+	UE_LOG(LogCataclysm, Log, TEXT("%s"), *BossHealthLine(TEXT("every 5 s in combat")));
+
+	// AND WHAT RELENTLESS RESTORED SINCE THE LAST LINE, beside what it is meant to: whether its 2% a second runs.
+	// The first line only starts the window.
+	if (UCataclysmEnemyModifiers::Carries(ModifierRows, UCataclysmEnemyModifiers::RelentlessRow))
+	{
+		if (RegenerationWindowBeganAtSeconds >= 0.0f)
+		{
+			const float Window = NowSeconds - RegenerationWindowBeganAtSeconds;
+			const UCataclysmAbilitySystemComponent* Mine = AbilitySystemComponent.Get();
+			const float Rate =
+				Mine ? Mine->GetNumericAttribute(UCataclysmVitalAttributeSet::GetHealthRegenAttribute()) : 0.0f;
+			const float MaxHealth =
+				Mine ? Mine->GetNumericAttribute(UCataclysmVitalAttributeSet::GetMaxHealthAttribute()) : 0.0f;
+			UE_LOG(LogCataclysm, Log,
+				   TEXT("RELENTLESS: %s regenerated %.0f health in the last %.1f s, %.0f a second; its health "
+						"regeneration reads %.0f a second, and %.0f%% of its maximum health a second is %.0f."),
+				   *GetNameSafe(this), RegeneratedInWindow, Window, Window > 0.0f ? RegeneratedInWindow / Window : 0.0f,
+				   Rate, UCataclysmEnemyModifiers::RelentlessHealthPerSecondShare * 100.0f,
+				   MaxHealth * UCataclysmEnemyModifiers::RelentlessHealthPerSecondShare);
+		}
+		RegenerationWindowBeganAtSeconds = NowSeconds;
+		RegeneratedInWindow = 0.0f;
+	}
+	return true;
+}
+
+void ACataclysmEnemyCharacter::NoteRegeneratedHealth(float Restored)
+{
+	RegeneratedInWindow += FMath::Max(0.0f, Restored);
+}
+
+void ACataclysmEnemyCharacter::OnHealthRegenerated(float Restored)
+{
+	NoteRegeneratedHealth(Restored);
+}
+
+bool ACataclysmEnemyCharacter::NoteDamageCutsIfChanged()
+{
+	if (!IsBoss() || !AbilitySystemComponent)
+	{
+		return false;
+	}
+	const FString Now = AbilitySystemComponent->DamageCutsDescription();
+	if (Now == DamageCutsLogged)
+	{
+		return false;
+	}
+	DamageCutsLogged = Now;
+	if (Now.IsEmpty())
+	{
+		UE_LOG(LogCataclysm, Log, TEXT("%s's damage cuts changed: none now, so a blow sends its whole attack damage."),
+			   *GetNameSafe(this));
+	}
+	else
+	{
+		UE_LOG(LogCataclysm, Log, TEXT("%s's damage cuts changed: %s"), *GetNameSafe(this), *Now);
+	}
 	return true;
 }
 
@@ -1954,7 +2068,7 @@ void ACataclysmEnemyCharacter::SetHealth(float NewMaxHealth)
 	// engine ensure. Storing it means InitAbilityActorInfo applies it when the
 	// ability system is genuinely ready.
 	StartingMaxHealth = NewMaxHealth;
-	ApplyStartingAttributes();
+	ApplyStartingAttributes(TEXT("SetHealth"));
 }
 
 void ACataclysmEnemyCharacter::SetIsAnIllusion(bool bNowAnIllusion)
@@ -1965,7 +2079,7 @@ void ACataclysmEnemyCharacter::SetIsAnIllusion(bool bNowAnIllusion)
 	}
 
 	bIsAnIllusion = bNowAnIllusion;
-	ApplyStartingAttributes();
+	ApplyStartingAttributes(TEXT("SetIsAnIllusion"));
 }
 
 void ACataclysmEnemyCharacter::SetPlacedDamageMultiplier(float NewMultiplier)
@@ -2216,7 +2330,7 @@ void ACataclysmEnemyCharacter::SetAttackDamage(float NewAttackDamage)
 	}
 
 	StartingAttackDamage = NewAttackDamage;
-	ApplyStartingAttributes();
+	ApplyStartingAttributes(TEXT("SetAttackDamage"));
 }
 
 float ACataclysmEnemyCharacter::BodyGrowthCm() const
@@ -2269,7 +2383,7 @@ void ACataclysmEnemyCharacter::SetRarityStep(int32 NewStep)
 	// spawner sets these on the lines after SpawnActor, in whatever order suits
 	// it, and the order must not matter. This one did not, because rarity used
 	// to change nothing about the creature -- only what its corpse dropped.
-	ApplyStartingAttributes();
+	ApplyStartingAttributes(TEXT("SetRarityStep"));
 }
 
 void ACataclysmEnemyCharacter::DrawModifiersForRarity(int32 FromTheFloor)
@@ -2361,7 +2475,7 @@ void ACataclysmEnemyCharacter::DrawModifiersForRarity(int32 FromTheFloor)
 	// Nothing here tries to tell the two cases apart, for the reason
 	// `SetRarityStep` gives about the creature's height: from inside this
 	// function they look the same.
-	ApplyStartingAttributes();
+	ApplyStartingAttributes(TEXT("DrawModifiersForRarity"));
 }
 
 void ACataclysmEnemyCharacter::SetCommanderHealthMultiplier(float NewMultiplier)
@@ -2374,15 +2488,28 @@ void ACataclysmEnemyCharacter::SetCommanderHealthMultiplier(float NewMultiplier)
 		return;
 	}
 	CommanderHealthMultiplier = Wanted;
-	ApplyStartingAttributes();
+	ApplyStartingAttributes(TEXT("SetCommanderHealthMultiplier"));
 }
 
-void ACataclysmEnemyCharacter::ApplyStartingAttributes()
+void ACataclysmEnemyCharacter::ApplyStartingAttributes(const TCHAR* Caller)
 {
 	// NOR OVER A PLAYER'S BUILD, which every setter below would otherwise undo. See `bHoldsAPlayerBuild`.
 	if (!AbilitySystemComponent || bHoldsAPlayerBuild)
 	{
 		return;
+	}
+
+	// AFTER ITS FIRST FRAME IN COMBAT IT IS SAID OUT LOUD, because it writes every starting figure again, health
+	// included. Added after the owner's seventh play of the Psyker's fight, 2026-12-06, when its boss bar was seen to
+	// refill and nothing in the log said why.
+	if (bEnteredCombat)
+	{
+		UE_LOG(LogCataclysm, Warning,
+			   TEXT("%s: ApplyStartingAttributes ran from %s after its first frame in combat, with health %.0f of %.0f "
+					"before it; it writes every starting figure again, health included."),
+			   *GetNameSafe(this), Caller,
+			   AbilitySystemComponent->GetNumericAttribute(UCataclysmVitalAttributeSet::GetHealthAttribute()),
+			   AbilitySystemComponent->GetNumericAttribute(UCataclysmVitalAttributeSet::GetMaxHealthAttribute()));
 	}
 
 	// WHAT THE RARITY MULTIPLIES THESE BY. Issue #848: until it, an enemy's
@@ -2804,7 +2931,7 @@ void ACataclysmEnemyCharacter::SetArmour(float NewArmour)
 	}
 
 	StartingArmour = NewArmour;
-	ApplyStartingAttributes();
+	ApplyStartingAttributes(TEXT("SetArmour"));
 }
 
 void ACataclysmEnemyCharacter::SetEnergyShieldFraction(float NewFraction)
@@ -2815,7 +2942,7 @@ void ACataclysmEnemyCharacter::SetEnergyShieldFraction(float NewFraction)
 	}
 
 	EnergyShieldFraction = NewFraction;
-	ApplyStartingAttributes();
+	ApplyStartingAttributes(TEXT("SetEnergyShieldFraction"));
 }
 
 void ACataclysmEnemyCharacter::AttackTarget(AActor* Target)
@@ -2901,7 +3028,7 @@ void ACataclysmEnemyCharacter::InitAbilityActorInfo()
 
 	// Now that the attribute sets are registered, whatever health and attack
 	// damage a spawner asked for before this point can finally be written.
-	ApplyStartingAttributes();
+	ApplyStartingAttributes(TEXT("InitAbilityActorInfo"));
 
 	if (HasAuthority() && StartingAbilitySet)
 	{
