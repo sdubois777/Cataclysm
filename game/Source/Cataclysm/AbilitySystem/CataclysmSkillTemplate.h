@@ -689,6 +689,84 @@ public:
 	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Skill")
 	bool bThisUseCountedAsChannel = false;
 
+	//~ The skill-use slow. The owner's ruling of 2026-12-06: 50% less movement speed while a skill is in use
+	//~ (`ACataclysmPlayerCharacter::SkillUseMovementSpeedShare`).
+
+	/**
+	 * Whether a press of this skill slows its user: a skill on the basic attack, Heavy, Special or Ultimate slot, unless
+	 * it is an aura or a movement skill. A support, an aura and a movement skill never slow. What a buff, a minion or a
+	 * device does after the press does not slow either: those shapes slow for their swing only (`BeginTheUseSlow`).
+	 */
+	bool SlowsWhileInUse() const;
+
+	/** Whether this is a movement skill, by its shape or by its slot. A press of one ends the skill-use slow. */
+	bool IsAMovementSkill() const;
+
+	/**
+	 * The length of this use's whole swing, which is the least time the slow lasts: the time between swings that attack
+	 * speed sets (`UCataclysmBasicAttack::SecondsBetweenSwingsFor`), or the wait until the blow lands when that is
+	 * longer, as a row's cast delay makes it. Attack speed is what shortens it; the game has no cast speed stat.
+	 *
+	 * THE WHOLE SWING AND NOT UNTIL THE BLOW, the coordinating session's ruling of 2026-12-06: a held basic attack
+	 * swings again as the last swing ends, so the slow does not lift between two swings.
+	 */
+	float SecondsOfTheWholeSwing() const;
+
+	/**
+	 * Seconds the slow is held past the end of a swing's time, so a held basic attack never reads the whole speed
+	 * between two swings. The next swing is asked for on the first frame after the last one's time has passed, which is
+	 * up to a frame after the swing's timer has fired; without this the speed would be whole for that frame. The
+	 * coordinating session's ruling of 2026-12-06: a named grace of 0.05 s, about three frames at 60 a second.
+	 */
+	static constexpr float SkillUseSlowGraceSeconds = 0.05f;
+
+	/** Whether this use is slowing its user now. Public so a test can ask. */
+	bool IsSlowingItsUser() const
+	{
+		return bThisUseSlows;
+	}
+
+	/**
+	 * Record that the act this use performs is over: its last shot has left, or its rack, spin, channel or hold has
+	 * ended. The slow ends once the swing's time is over too.
+	 *
+	 * CALLED BY `EndAbility` FOR EVERY USE, and earlier by two shapes whose skill runs on after the act: a projectile
+	 * skill once its shots have left, because the skill stays active while they fly, and a strike that plants its weapon.
+	 * A self buff, a summon and a deployable slow for their swing only, so `BeginTheUseSlow` calls it at the press.
+	 */
+	void NoteTheActIsOver();
+
+	/** Begin this use's slow. Called from `CommitAndBegin` after the swing's clip is chosen, for a press that slows. */
+	void BeginTheUseSlow();
+
+	/** The swing's time has passed. Called by `SlowSwingTimer`. */
+	void SwingTimeOfTheSlowIsUp();
+
+	/** End the slow once both the swing's time and the act are over. */
+	void ReleaseTheUseSlowIfDone();
+
+	/** End this use's slow now, whatever is left of it: a use cancelled while its act was going on. */
+	void EndTheUseSlow();
+
+	/** Set from the press of a use that slows until its slow ends. */
+	bool bThisUseSlows = false;
+
+	/** Set while the swing's time (`SecondsOfTheWholeSwing`) has not yet passed. */
+	bool bSlowSwingTimeLeft = false;
+
+	/** Set while the act is going on (`NoteTheActIsOver`). */
+	bool bSlowActGoing = false;
+
+	/** The ability system's epoch when this use's slow was counted (`UCataclysmAbilitySystemComponent::NoteSlowedUseBegan`).
+	 */
+	int32 SlowEpoch = 0;
+
+	/**
+	 * Ends the swing's time. BOUND TO THE ABILITY SYSTEM AND NOT TO THIS SKILL, because the engine's `EndAbility` clears
+	 * every timer bound to the skill, and a strike ends at its blow while its swing goes on.
+	 */
+	FTimerHandle SlowSwingTimer;
+
 	/**
 	 * Whether a hit landing on this skill's user would cut it short right now.
 	 * Ruled 2026-10-08, for `hit_taken_cancels_skills`: "Taking a hit interrupts

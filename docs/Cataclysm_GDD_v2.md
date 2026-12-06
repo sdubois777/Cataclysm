@@ -1343,6 +1343,10 @@ Attributes only scale. A stat therefore needs a base value before any attribute 
 
 **Movement speed is measured in metres per second.** A tank sits at roughly 3. Agility scales that value, so a tank with points invested moves at 3 × (1 + increases).
 
+
+
+**Using a skill halves your movement speed while the use lasts.** The project owner ruled it on 2026-12-06: 50% less movement speed, "2.96 m/s at your speed. Backing away while attacking loses ground to most monsters but you can still reposition." It is a final multiplier, applied after every movement speed increase and every other slow, so an increase still counts under it. Every press on the basic attack, Heavy, Special and Ultimate slots slows: a strike for its whole swing, a projectile skill until its last shot leaves (a rack such as Restless Spirits until its last throw), a channelled or held skill for as long as it runs, and a self buff, a summon or a deployable for its swing only, not for the buff's duration or the minion's or device's life. Attack speed shortens a swing and so shortens the slow. Auras, supports and movement skills never slow, and nor does a minion acting. **Pressing a movement skill ends the slow** and the skill in use keeps running ("Pressing a dash/leap ends the slow; the lasting skill keeps running. Boss warnings stay sized for full speed."). **The Ravager keystone Unstoppable removes it** while an enemy is within 4 metres ("Reads the keystone literally; it becomes a strong melee mobility keystone."); an immunity to Slow does not, because that immunity is about the debuff and this is the cost of acting. Minions, the Demonic Guide, the Reaper and anything else that keeps pace with the player follow its speed without the slow. `docs/DECISIONS.md` has the research.
+
   
 
 ### **Leech**
