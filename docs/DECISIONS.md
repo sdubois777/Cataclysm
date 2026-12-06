@@ -2,6 +2,49 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-06 — The Psyker's pillar shots and Psychic Bolt fly on past where they were aimed, to the round room's width
+
+**Affects:** `game/Source/Cataclysm/Character/CataclysmPsykerCharacter.h` and `.cpp` (`SteadyShotReachCm`, `OnPastTheAim`, `FirePillarShots`, Psychic Bolt in `UseEnemyAbility`, and the stale "every 2 seconds" comment in `Tick`), `game/Source/Cataclysm/Tests/CataclysmPsykerTests.cpp`, `game/Source/Cataclysm/Tests/CataclysmBreakablePillarTests.cpp`, `tools/tests/test_psyker_shots_fly_on_past_the_aim.py`, `docs/Cataclysm_GDD_v2.md` (the Psyker's table and a bullet), `docs/Proposal_Psyker_Boss_Fight.md` (rows 11 and 13).
+
+### What the owner said
+
+After the seventh play of the fight, on the packaged build of `b806e70ba`, the project owner, verbatim:
+
+> "It's good enough for now. I think we need to increase the range of the pillar fireballs but other than that the telegraphs went much faster and it felt like if I wasn't always moving I would have gotten hit a lot more."
+
+### What the log shows
+
+From `Cataclysm-psyker-fight-7.log`. **The log records no pillar shot**: the per-shot line in `ACataclysmProjectile::Finish` is written only for a shot a player's skill fired. So the shot count is reconstructed from when each pillar stood and the 6-second volley clock, whose start is not logged, and could be off by a few.
+
+- About 29 pillar shots: about 15 from the three Soul Anchors, 15:50:33 to 15:51:16, and about 14 from the three Psychic Conduits, 15:51:44 to 15:52:24.
+- One blow of a pillar shot's size, 115 sent, struck a Bolt Turret at 15:51:46. None struck the player: the player's two ranged hits, 504 taken, land as a Mind Rain and a Hurled Ruin landed.
+- 21 Psychic Bolts were begun, and no blow of a Bolt's size, about 229 sent, appears.
+- The player stood 4.9 to 35.7 m from the Psyker, a median of 9.3 m, in the 48 "ABILITY CHOICE" lines.
+
+**Why.** A shot had no range of its own. `ACataclysmProjectile::Fire` sets `RemainingRangeCm` to the flat distance from where a shot starts to where it is aimed, and the shot stops there. Each was aimed at where the player stood as it was fired, so in a flight of d metres a player moving at 5.92 m/s had moved 0.59 d metres off that point. Only a player who stood still, or walked into the shot, was struck.
+
+### What the coordinating session ruled, 2026-12-06
+
+1. **A pillar shot flies on past the aim point to twice `ACataclysmDungeonFloor::RoundRoomWallRadiusCm`**, written as that expression and not as 4400 (`SteadyShotReachCm`). Walls and stone pillars still stop it: a shot's trace against world geometry is unchanged. It is still aimed at where the player stood, so a step across its line dodges it, and a step back along the line does not: 10 m a second against 5.92.
+2. **Psychic Bolt gets the same change.** Its 14 m a second outruns the player in the same way.
+3. **The stale comment is fixed.** `Tick` said the pillars fire "every 2 seconds"; it now names `PillarShotIntervalSeconds`, 6 since the sixth play.
+4. **The 0.8 factor is reported and not changed.** Every Psyker blow in the log sent 0.8 of its designed share of "a hit of 100% sends 478" (0.849 for the first two blows, 0.800 from 15:50:39.97 to the end). It comes from `UCataclysmSkillEffects::WeaponDamageOf`, which multiplies the attack damage by one minus an ailment rider's damage-dealt cut and by one minus `UCataclysmDebuffs::DealLessPercentOn`: the largest "deals less" debuff the attacker holds and any siphon cut, for example the enchantment that makes an enemy given a debuff deal 10% to 20% less, or the Soul Collector passive's `siphon_enemies_deal_less_percent`. None of these cuts is logged, so which one applied in that fight is not known. Whether that cut was meant to apply in that fight is not known from the log; as ruled, nothing here changes it.
+
+**Why 44 m.** A shot fired from anywhere inside the round room then reaches the far wall: a pillar raised 12 m from a Psyker that has drifted off the room's middle stands at most about 19 m from it, and the far wall is then about 41 m away. Read from the wall's own constant, so a room made larger carries the shots with it.
+
+**What this does not settle.** Whether every shot now landing on a player who backs away makes the fight too hard is for the owner's next play. The shot's speed, damage and interval are unchanged.
+
+### Tests
+
+Unreal, new:
+- `Cataclysm.Psyker.APillarShotFliesOnPastWhereThePlayerStoodSoASidestepDodgesItAndAStepBackDoesNot`: one anchor standing, the player 10 m from it; 3 m across, the shot flies its whole 44 m and takes nothing; 3 m straight back, it lands.
+- `Cataclysm.Psyker.APsychicBoltFliesOnPastWhereItsTargetStoodSoASidestepDodgesItAndAStepBackDoesNot`: the same for Psychic Bolt at a player 8 m away.
+- `Cataclysm.BreakablePillar.APillarShotSentOnPastWhereThePlayerStoodStopsOnAStonePillar`: in the boss room, an anchor 16 m north of the east stone pillar and the player half-way, who steps 5 m aside; the shot flies on past where the player stood, stops on the stone pillar well short of 44 m, and the pillar counts no block.
+
+Python, new: `tools/tests/test_psyker_shots_fly_on_past_the_aim.py` reads the source for the reach expression and for both shots passing through `OnPastTheAim`, since continuous integration compiles no C++.
+
+---
+
 ## 2026-12-06 — A summoner's `minion_<ailment>_chance` stats give its minions' blows their own chance to apply each ailment, priced as the summoned imp's burn
 
 **Affects:** `game/Source/Cataclysm/Character/CataclysmPlayerClassStats.cpp` (13 stats with no attribute), `game/Source/Cataclysm/AbilitySystem/CataclysmAilments.h` and `.cpp` (`MinionChancesFor`, `MinionStatFor`, `FCataclysmLaidByAMinion`, and a trailing argument on `RollChancesOn` and `Apply`), `game/Source/Cataclysm/AbilitySystem/CataclysmMinion.cpp` (`AttackTarget` rolls them), `game/Source/Cataclysm/Tests/CataclysmMinionAilmentChanceTests.cpp` (new), `game/Source/Cataclysm/Tests/CataclysmStatExemptionTests.cpp` (13 probes), `tools/tests/test_stat_lookups_hand_over_what_they_should.py` (two entries). Issue #3098, Part 6.

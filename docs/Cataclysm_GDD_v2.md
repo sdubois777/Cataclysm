@@ -7345,9 +7345,9 @@ were read for principles only, by the owner's "Inspiration is fine, copying is n
 | Mirror Split | 3 | Kill as many of its three bodies as possible before they join |
 | Psychic Collapse: cast from the room's middle as the bodies join and every 20 seconds after, sheltered from as Psychic Nova is; by the bodies killed, 22 m, 14.7 m or 7.3 m, at 2600%, 1740% or 860% of a hit, warned for 3.1 s, 4.6 s or 9.3 s | 3 | Get behind a pillar, or, after a kill, walk out |
 | Psychic Nova: every 20 seconds it jumps to the room's middle and, after a 2.0 s channel, strikes everything in the room at 1200% of a hit, except what a wall or a stone pillar shelters from the middle, traced as a projectile's line is | 1, 2, 3 | Get behind a pillar; only the ground it can reach is marked |
-| Psychic Bolt: a quick cast at a target beyond 3 m, at 60% of a hit | 1, 3 | Step aside from it, or take it |
+| Psychic Bolt: a quick cast at a target beyond 3 m, at 60% of a hit, flying on past where its target stood to 44 m, the round room's width, unless something stops it first | 1, 3 | Step aside from it, or take it |
 | Psychic Pressure: an aura striking everything within 6 m of it once a second, at 40% of a hit, its reach drawn as a ring on the floor that follows it | 1, 2, 3 | Stand off, or recover the health |
-| Pillar shots: each anchor and conduit standing fires a shot at where the nearest player stands once every 6 seconds, at 30% of a hit, from anywhere in the room | 1, 2, 3 | Step aside from the shots, or break the pillars |
+| Pillar shots: each anchor and conduit standing fires a shot at where the nearest player stands once every 6 seconds, at 30% of a hit, from anywhere in the room, flying on past where the player stood to 44 m, the round room's width, unless the player, a wall or a stone pillar stops it first | 1, 2, 3 | Step aside from the shots, or break the pillars |
 
 - **Its steady damage applies none of its on-hit modifiers.** Psychic Pressure is a hit, met by the player's
   defences, but it adds no Infernal Brand stack and applies no Withering Blows, Touch of Nothing, Mortal
@@ -7453,6 +7453,17 @@ were read for principles only, by the owner's "Inspiration is fine, copying is n
   Psyker's own health while it is split and when the bodies join is what they have left divided by 2.5, so the
   split adds no health and takes none away, and damage dealt to a body counts 1/2.5 of itself toward it. Ruled
   by the coordinating session; `docs/DECISIONS.md` has the reasons.
+
+- **Its shots fly on past where they were aimed, after the owner's seventh play, 2026-12-06.** The project
+  owner, verbatim: "It's good enough for now. I think we need to increase the range of the pillar fireballs but other than that the telegraphs went much faster and it felt like if I wasn't always moving I would have gotten hit a lot more."
+  Until then a pillar shot and a Psychic Bolt stopped at the point they were aimed at, where the player stood
+  when they were fired, so a player who kept moving had always left that point: in the seventh fight's log none
+  of about 29 pillar shots and none of 21 Psychic Bolts struck the player. Both are still aimed at where the
+  player stood, and now fly on along that line to 44 metres, twice the round room's wall radius, unless the
+  player, a wall or a stone pillar stops them first. A step across the line still dodges one; a step back along
+  it does not, because a shot flies at 10 metres a second and a bolt at 14, against the 5.92 assumed for the
+  player. A shot a stone pillar stops is not one of the pillar's three blocks. Ruled by the coordinating
+  session; `docs/DECISIONS.md` has the reasons.
 
 - **Every telegraph is escaped by walking** under the wind-up rule in "How long a wind-up lasts", **except where
   a Cataclysm's boss is allowed more** ("The wind-up has a ceiling", 2026-12-05): Hurled Ruin, Dive and Mind Rain

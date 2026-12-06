@@ -199,7 +199,7 @@ void ACataclysmPsykerCharacter::Tick(float DeltaSeconds)
 	StepTheRain(static_cast<float>(World->GetTimeSeconds()));
 
 	// ITS STEADY DAMAGE: Psychic Pressure once a second, inside the ring drawn at its edge, and a shot from each
-	// pillar still standing every 2 seconds.
+	// pillar still standing every `PillarShotIntervalSeconds`.
 	SpanPressureRing();
 	StepSteadyDamage(static_cast<float>(World->GetTimeSeconds()));
 	StepPillarShots(static_cast<float>(World->GetTimeSeconds()));
@@ -1684,9 +1684,10 @@ void ACataclysmPsykerCharacter::UseEnemyAbility(int32 Index, AActor* /*Target*/,
 
 	if (Index == PsychicBoltAbility)
 	{
-		// FLAT, AT WHERE ITS TARGET STOOD WHEN THE CAST BEGAN, as the Siege Bolt is fired.
+		// FLAT, AT WHERE ITS TARGET STOOD WHEN THE CAST BEGAN, as the Siege Bolt is fired, AND ON PAST IT to the room's
+		// width (`OnPastTheAim`), as a pillar shot is since the owner's seventh play.
 		LastBoltFired = ACataclysmProjectile::Fire(
-			this, GetActorLocation(), AimedAt, PsychicBoltRadiusCm, PsychicBoltSpeedCmPerSecond, /*InPierce=*/0,
+			this, GetActorLocation(), OnPastTheAim(GetActorLocation(), AimedAt), PsychicBoltRadiusCm, PsychicBoltSpeedCmPerSecond, /*InPierce=*/0,
 			/*bInReturns=*/false, PsychicBoltDamagePercent, UCataclysmSkillShapes::TagsFromCell(PsychicBoltTags),
 			/*bInBurns=*/false, /*InBodyMesh=*/nullptr, /*InFlightSeconds=*/0.0f, /*InCritChancePercent=*/-1.0f,
 			/*InSkillHealthCostPercent=*/-1.0f, /*InFiringSkill=*/nullptr, /*bInQuickCast=*/true);
@@ -1784,7 +1785,9 @@ int32 ACataclysmPsykerCharacter::FirePillarShots()
 	}
 
 	// AT WHERE THE PLAYER STANDS NOW, flat, as Psychic Bolt is fired at where its target stood: the flight is what is
-	// stepped out of. Fired by the Psyker, so a shot is a percentage of its hit, as the beam was.
+	// stepped out of. Fired by the Psyker, so a shot is a percentage of its hit, as the beam was. AND ON PAST IT, to
+	// the room's width (`OnPastTheAim`), since the owner's seventh play: a shot that stopped where the player had
+	// stood never reached a player who kept moving.
 	const FVector Aim = Target->GetActorLocation();
 	const FGameplayTagContainer ShotTags = UCataclysmSkillShapes::TagsFromCell(PillarShotTags);
 	for (const ACataclysmEnemyCharacter* Pillar : PillarsStanding())
@@ -1801,7 +1804,8 @@ int32 ACataclysmPsykerCharacter::FirePillarShots()
 			Pillar->GetCapsuleComponent() ? Pillar->GetCapsuleComponent()->GetScaledCapsuleRadius() : 0.0f;
 		const FVector Start = From + Toward * (PillarRadiusCm + PillarShotRadiusCm + PillarShotClearanceCm);
 		ACataclysmProjectile* Shot = ACataclysmProjectile::Fire(
-			this, Start, Aim, PillarShotRadiusCm, PillarShotSpeedCmPerSecond, /*InPierce=*/0, /*bInReturns=*/false,
+			this, Start, OnPastTheAim(Start, Aim), PillarShotRadiusCm, PillarShotSpeedCmPerSecond, /*InPierce=*/0,
+			/*bInReturns=*/false,
 			PillarShotDamagePercent, ShotTags, /*bInBurns=*/false, /*InBodyMesh=*/nullptr, /*InFlightSeconds=*/0.0f,
 			/*InCritChancePercent=*/-1.0f, /*InSkillHealthCostPercent=*/-1.0f, /*InFiringSkill=*/nullptr,
 			/*bInQuickCast=*/true);
@@ -1816,6 +1820,26 @@ int32 ACataclysmPsykerCharacter::FirePillarShots()
 		LastPillarShots.Add(Shot);
 	}
 	return LastPillarShots.Num();
+}
+
+float ACataclysmPsykerCharacter::SteadyShotReachCm()
+{
+	// THE ROUND ROOM'S WIDTH, read from its wall rather than written again: a shot fired from anywhere inside it
+	// reaches the far wall. A pillar 12 m from a Psyker that has drifted off the room's middle stands at most about
+	// 19 m from it, and the far wall is then about 41 m away.
+	return 2.0f * ACataclysmDungeonFloor::RoundRoomWallRadiusCm;
+}
+
+FVector ACataclysmPsykerCharacter::OnPastTheAim(const FVector& From, const FVector& Aim)
+{
+	const FVector Toward = FVector(Aim.X - From.X, Aim.Y - From.Y, 0.0f).GetSafeNormal();
+	if (Toward.IsNearlyZero())
+	{
+		return Aim;
+	}
+	// AT THE AIM'S HEIGHT: a flat shot keeps the height it was fired at whatever this says, and the height is kept
+	// only so the point means the same thing the aim did.
+	return FVector(From.X, From.Y, Aim.Z) + Toward * SteadyShotReachCm();
 }
 
 TArray<ACataclysmEnemyCharacter*> ACataclysmPsykerCharacter::PillarsStanding() const

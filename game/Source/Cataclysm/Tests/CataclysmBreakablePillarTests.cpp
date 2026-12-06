@@ -7,6 +7,7 @@
 #include "AbilitySystem/CataclysmProjectile.h"
 #include "AbilitySystem/CataclysmTeams.h"
 #include "Character/CataclysmEnemyCharacter.h"
+#include "Character/CataclysmPlayerCharacter.h"
 #include "Character/CataclysmPsykerBodyCharacter.h"
 #include "Character/CataclysmPsykerCharacter.h"
 #include "Dungeon/CataclysmBreakablePillar.h"
@@ -15,6 +16,7 @@
 #include "Dungeon/CataclysmFloorPlan.h"
 #include "Engine/World.h"
 #include "NavModifierComponent.h"
+#include "Player/CataclysmPlayerState.h"
 #include "ProceduralMeshComponent.h"
 #include "Tests/CataclysmTestWorld.h"
 
@@ -393,6 +395,105 @@ bool FCataclysmPillarCountsASplitBodysBlocksTest::RunTest(const FString&)
 	}
 	TestFalse(TEXT("**the body's third block broke it**"), IsValid(Pillar));
 	TestEqual(TEXT("three pillars stand"), Floor->StandingPillars().Num(), 3);
+
+	World->DestroyWorld(false);
+	return true;
+}
+
+// --------------------------------------------------------------------------
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(
+	FCataclysmPillarStopsAShotSentOnPastThePlayerTest,
+	"Cataclysm.BreakablePillar.APillarShotSentOnPastWhereThePlayerStoodStopsOnAStonePillar",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmPillarStopsAShotSentOnPastThePlayerTest::RunTest(const FString&)
+{
+	using namespace CataclysmBreakablePillarTest;
+
+	// THE COORDINATING SESSION, 2026-12-06: a pillar shot flies on past where the player stood to the room's width,
+	// and "walls and stone pillars still stop them". The Psyker in the room's centre raises its anchors, and one is
+	// moved 16 m north of the east stone pillar; the player stands half-way between the two, then steps 5 m aside. That
+	// anchor's shot flies on past where the player stood and stops on the stone pillar, well short of 44 m, and the
+	// pillar does not count it as a block, which only Hurled Ruin's are.
+	UWorld* World = MakeWorldThatHasBegunPlay();
+	ACataclysmDungeonFloor* Floor = BuildBossRoom(World);
+	ACataclysmBreakablePillar* Stone = Floor ? EastPillar(*Floor) : nullptr;
+	ACataclysmPsykerCharacter* Psyker =
+		Stone ? SpawnOn<ACataclysmPsykerCharacter>(World, ECataclysmTeam::Monsters, ThrowFrom) : nullptr;
+	ACataclysmPlayerState* State = Psyker ? World->SpawnActor<ACataclysmPlayerState>() : nullptr;
+	ACataclysmPlayerCharacter* Player =
+		State ? World->SpawnActor<ACataclysmPlayerCharacter>(FVector(0.0, 1500.0, 100.0), FRotator::ZeroRotator)
+			  : nullptr;
+	if (!TestNotNull(TEXT("set-up: a boss room, its east stone pillar, a Psyker in its centre and a player"), Player))
+	{
+		if (World)
+		{
+			World->DestroyWorld(false);
+		}
+		return false;
+	}
+	Player->SetPlayerState(State);
+	Player->OnRep_PlayerState();
+	if (!TestEqual(TEXT("set-up: its three anchors rise"), Psyker->RaiseSoulAnchors(),
+				   ACataclysmPsykerCharacter::SoulAnchorCount))
+	{
+		World->DestroyWorld(false);
+		return false;
+	}
+
+	// ONE ANCHOR MOVED 16 M NORTH OF THE STONE PILLAR, so its line south to the pillar meets nothing else: the north
+	// pillar stands 8 m off that line and the Psyker 8 m. Where the ring put it, every anchor's line to the east pillar
+	// either is too short to stand a player half-way along or passes within a shot's reach of the north pillar.
+	ACataclysmEnemyCharacter* Anchor = Psyker->SoulAnchors[0].Get();
+	if (!TestNotNull(TEXT("set-up: the first anchor"), Anchor))
+	{
+		World->DestroyWorld(false);
+		return false;
+	}
+	const FVector StoneAt = Stone->GetActorLocation();
+	const FVector AnchorAt(StoneAt.X, StoneAt.Y + 1600.0, Anchor->GetActorLocation().Z);
+	Anchor->SetActorLocation(AnchorAt);
+	const FVector Toward = FVector(StoneAt.X - AnchorAt.X, StoneAt.Y - AnchorAt.Y, 0.0).GetSafeNormal();
+	const FVector Stood(StoneAt.X, StoneAt.Y + 800.0, Player->GetActorLocation().Z);
+	Player->SetActorLocation(Stood);
+	const int32 Fired = Psyker->FirePillarShots();
+	if (!TestEqual(TEXT("set-up: each anchor fired"), Fired, ACataclysmPsykerCharacter::SoulAnchorCount))
+	{
+		World->DestroyWorld(false);
+		return false;
+	}
+	Player->SetActorLocation(Stood + FVector(-Toward.Y, Toward.X, 0.0) * 500.0);
+	// THE MOVED ANCHOR'S SHOT: the one that started nearest it.
+	ACataclysmProjectile* Shot = nullptr;
+	for (const TWeakObjectPtr<ACataclysmProjectile>& Each : Psyker->LastPillarShots)
+	{
+		if (Each.IsValid() &&
+			(!Shot || FVector::Dist2D(Each->StartedAt, AnchorAt) < FVector::Dist2D(Shot->StartedAt, AnchorAt)))
+		{
+			Shot = Each.Get();
+		}
+	}
+	if (!TestTrue(TEXT("set-up: the moved anchor's shot"), Shot && FVector::Dist2D(Shot->StartedAt, AnchorAt) < 300.0))
+	{
+		World->DestroyWorld(false);
+		return false;
+	}
+	const float ToWhereThePlayerStood = FVector::Dist2D(Shot->StartedAt, Stood);
+	const FStopped Heard = FlyUntilItStops(Shot);
+	const float Flew = IsValid(Shot) ? FVector::Dist2D(Shot->StartedAt, Shot->FurthestReached) : -1.0f;
+	AddInfo(FString::Printf(TEXT("aimed %.0f cm out at where the player stood; flew %.0f cm; stopped %s, by geometry %s"),
+							ToWhereThePlayerStood, Flew, Heard.bStopped ? TEXT("yes") : TEXT("NO"),
+							Heard.bBlocked ? TEXT("yes") : TEXT("NO")));
+	TestTrue(TEXT("set-up: the shot stopped"), Heard.bStopped);
+	TestTrue(*FString::Printf(TEXT("**it flew on past where the player stood: %.0f cm, past %.0f**"), Flew,
+							  ToWhereThePlayerStood), Flew > ToWhereThePlayerStood + 100.0f);
+	TestTrue(TEXT("**it stopped on geometry**"), Heard.bBlocked);
+	TestTrue(TEXT("**on the stone pillar**"), Heard.By.Get() == Stone);
+	TestTrue(*FString::Printf(TEXT("**well short of its 44 m reach: %.0f cm**"), Flew),
+			 Flew < ACataclysmPsykerCharacter::SteadyShotReachCm() - 1000.0f);
+	TestTrue(TEXT("**the stone pillar still stands**"), IsValid(Stone) && !Stone->IsBroken());
+	TestEqual(TEXT("**and counted no block: only Hurled Ruin's are**"), IsValid(Stone) ? Stone->BlocksTaken() : -1, 0);
 
 	World->DestroyWorld(false);
 	return true;
