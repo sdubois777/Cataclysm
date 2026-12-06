@@ -531,6 +531,24 @@ const TArray<FString>& UCataclysmPlayerClassStats::StatsWithNoAttribute()
 		// UCataclysmCombatEvents::NoteBlow. A flag: the Conduit keystone sets
 		// it to one, and without it a minion's blow is the minion's own.
 		TEXT("minion_hits_count_as_yours"),
+		// A minion's own chance to apply each ailment, and the two magnitudes, read by
+		// UCataclysmAilments::MinionChancesFor with the minion's type tags when its blow lands. Issue #3098, Part 6,
+		// ruled 2026-12-06: one per ailment, each the player's own stat's name after "minion_", in the order of
+		// UCataclysmAilments' kinds. Written out because tools/generate_datatables.py reads this list as text;
+		// Cataclysm.MinionAilments.EveryMinionAilmentStatIsAStatWithNoAttribute holds the two lists alike.
+		TEXT("minion_bleed_chance"),
+		TEXT("minion_poison_chance"),
+		TEXT("minion_disease_chance"),
+		TEXT("minion_void_splinter_chance"),
+		TEXT("minion_necrosis_chance"),
+		TEXT("minion_burn_chance"),
+		TEXT("minion_madness_chance"),
+		TEXT("minion_cripple_chance"),
+		TEXT("minion_cripple_magnitude"),
+		TEXT("minion_weaken_chance"),
+		TEXT("minion_weaken_magnitude"),
+		TEXT("minion_shred_chance"),
+		TEXT("minion_stun_chance"),
 		// Whether a creature that dies carrying a curse this character laid
 		// rises as an imp for it, read by UCataclysmRisenImps::CurserOf. A flag:
 		// the Ritualist's starting node sets it to one. Issue #1479.

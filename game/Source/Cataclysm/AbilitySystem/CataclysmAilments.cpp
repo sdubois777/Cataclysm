@@ -294,6 +294,44 @@ TMap<FName, float> UCataclysmAilments::ChancesFor(
 	return Chances;
 }
 
+FString UCataclysmAilments::MinionStatFor(const TCHAR* PlayersStat)
+{
+	return FString(TEXT("minion_")) + PlayersStat;
+}
+
+TMap<FName, float> UCataclysmAilments::MinionChancesFor(const AActor* Summoner, const FGameplayTagContainer& MinionTags)
+{
+	TMap<FName, float> Chances;
+
+	// THE SUMMONER'S STAT LINE, ASKED THROUGH `StatForSkill` with the minion's tags, as `ACataclysmMinion` asks its other
+	// stats. These stats have no attribute (`UCataclysmPlayerClassStats::StatsWithNoAttribute`), so the line is the only
+	// place a value exists, and nought is the answer with none.
+	const UCataclysmAbilitySystemComponent* Theirs =
+		Cast<UCataclysmAbilitySystemComponent>(UCataclysmTargeting::AbilitySystemOf(Summoner));
+	if (!Theirs)
+	{
+		return Chances;
+	}
+
+	for (const FCataclysmAilmentKind& Kind : EveryKind)
+	{
+		const float Chance = Theirs->StatForSkill(FName(MinionStatFor(Kind.Stat)), MinionTags, 0.0f);
+		if (Chance <= 0.0f)
+		{
+			continue;
+		}
+		Chances.Add(FName(Kind.DataName), Chance);
+
+		// AND THE MAGNITUDE, beside a chance above nought, as `ChancesFor` adds one: `NormalMagnitude` with no row.
+		if (Kind.MagnitudeStat)
+		{
+			Chances.Add(FName(MagnitudeDataNameFor(Kind)),
+						Theirs->StatForSkill(FName(MinionStatFor(Kind.MagnitudeStat)), MinionTags, NormalMagnitude));
+		}
+	}
+	return Chances;
+}
+
 bool UCataclysmAilments::BlowCanCarryAnAilment(const AActor* Defender, float Landed)
 {
 	const UAbilitySystemComponent* Struck =
@@ -464,7 +502,7 @@ int32 UCataclysmAilments::RollOnLandedBlow(const FGameplayEffectSpec& Spec,
 
 int32 UCataclysmAilments::RollChancesOn(const TMap<FName, float>& Chances, AActor* Applier, AActor* Defender,
 										float DealtToHealth, bool bIsBlunt, bool bCritical,
-										const UGameplayAbility* Skill)
+										const UGameplayAbility* Skill, const FCataclysmLaidByAMinion* LaidByAMinion)
 {
 	if (!IsValid(Defender))
 	{
@@ -553,8 +591,10 @@ int32 UCataclysmAilments::RollChancesOn(const TMap<FName, float>& Chances, AActo
 		float Unlent = 0.0f;
 		float& LentSlot = Lender ? Lender->AilmentIncreasePercentLentByCritical : Unlent;
 		TGuardValue<float> LendsIt(LentSlot, Lent);
+		// AND HOW A MINION'S OWN CHANCE IS PRICED, when it is one (issue #3098, Part 6); null for every other roll.
 		if ((Chance >= ChanceCap || AilmentRoll() < Chance)
-			&& Apply(Applier, Defender, Kind, Magnitude, Skill))
+			&& Apply(Applier, Defender, Kind, Magnitude, Skill, NAME_None, /*Seconds=*/0.0f,
+					 /*SkillTagsWithNoSkill=*/nullptr, /*SkillRowWithNoSkill=*/NAME_None, LaidByAMinion))
 		{
 			++Applied;
 		}
@@ -683,7 +723,7 @@ bool UCataclysmAilments::Apply(AActor* Instigator, AActor* Target,
 							   const FCataclysmAilmentKind& Kind, float Magnitude,
 							   const UGameplayAbility* Skill, FName DamageType,
 							   float Seconds, const FGameplayTagContainer* SkillTagsWithNoSkill,
-							   FName SkillRowWithNoSkill)
+							   FName SkillRowWithNoSkill, const FCataclysmLaidByAMinion* LaidByAMinion)
 {
 	if (Kind.Shape == EShape::Stun)
 	{
@@ -718,6 +758,18 @@ bool UCataclysmAilments::Apply(AActor* Instigator, AActor* Target,
 	switch (Kind.Shape)
 	{
 	case EShape::DamageOverTime:
+		// A MINION'S OWN CHANCE LAYS IT AS THE SUMMONED IMP SETS ITS BURN. Issue #3098, Part 6, ruled 2026-12-06: the
+		// row's flat figure times the magnitude, not scaled by either side's damage over time stats
+		// (`bScalesWithInstigator` false), times the summoning skill's level factor on a creature, dealt by the minion and
+		// crediting the row that summoned it. See `FCataclysmLaidByAMinion`.
+		if (LaidByAMinion)
+		{
+			return Row.bUsable
+				&& UCataclysmSkillEffects::ApplyDamageOverTime(Instigator, Target,
+					Row.FlatDamagePerTick * Scale * FMath::Max(0.0f, LaidByAMinion->LevelFactor), Row.DurationSeconds,
+					Tag, /*bScalesWithInstigator=*/false, /*DealtBy=*/Instigator, /*Skill=*/nullptr, NAME_None,
+					/*bIsConvertedDamage=*/false, /*SkillTagsWithNoSkill=*/nullptr, LaidByAMinion->SkillRowToCredit);
+		}
 		// `bUsable` IS THE TABLE'S OWN ANSWER TO "IS THIS DAMAGE OVER TIME": a
 		// duration and a per-tick amount. It scales with the attacker's three
 		// damage over time stats, as every damage over time a character
@@ -796,9 +848,12 @@ bool UCataclysmAilments::Apply(AActor* Instigator, AActor* Target,
 		// answer on #915 keeps that. The row states a percent and the applier
 		// takes a fraction.
 		// AND THE SKILL AND ITS ROW, so each tick credits the skill that laid it. Issue #2764, slice 2a (F4).
+		// A MINION'S OWN CHANCE LAYS IT UNSCALED BY THE MINION AND CREDITING ITS SUMMONING ROW, with no level factor: a
+		// share of health takes none. Issue #3098, Part 6.
 		return UCataclysmSkillEffects::ApplyShareOfHealthOverTime(Instigator, Target,
 			Row.PercentOfCurrentHealth / 100.0f * Scale, Row.DurationSeconds, Tag,
-			/*bScalesWithInstigator=*/true, Skill, SkillRowWithNoSkill);
+			/*bScalesWithInstigator=*/LaidByAMinion == nullptr, Skill,
+			LaidByAMinion ? LaidByAMinion->SkillRowToCredit : SkillRowWithNoSkill);
 
 	default:
 		return false;

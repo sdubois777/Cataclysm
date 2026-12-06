@@ -492,6 +492,16 @@ INVENTORY = {
         "an ailment's chance and magnitude, asked with the skill's tags "
         'so a row scoped to a kind of skill reaches it; no blow is in '
         'hand',
+    ('game/Source/Cataclysm/AbilitySystem/CataclysmAilments.cpp',
+     'FName(MinionStatFor(Kind.Stat)), MinionTags, 0.0f'):
+        "a minion's own chance to apply an ailment, asked of its summoner "
+        "with the minion's tags so a row scoped to a kind of minion reaches "
+        'it; no skill and no blow is in hand. Issue #3098, Part 6',
+    ('game/Source/Cataclysm/AbilitySystem/CataclysmAilments.cpp',
+     'FName(MinionStatFor(Kind.MagnitudeStat)), MinionTags, NormalMagnitude'):
+        "a minion's own ailment magnitude, beside its chance, asked of its "
+        "summoner with the minion's tags; no skill and no blow is in hand. "
+        'Issue #3098, Part 6',
     ('game/Source/Cataclysm/AbilitySystem/CataclysmContagion.cpp',
      'FName(AuraDurationStat), FGameplayTagContainer(), 0.0f'):
         "an aura's duration and chance, asked of the character rather "

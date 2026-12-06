@@ -4828,8 +4828,9 @@ ACataclysmGroundZone* UCataclysmSkillTemplate::LeaveGroundAlong(
 	{
 		// A patch with a radius and a duration and no stated damage would burn
 		// visibly and hurt nobody, which reads as working. The generator writes
-		// GroundPercent on all 22 rows that leave ground, so reaching here means
-		// the imported table is older than the sheet.
+		// GroundPercent on every row that leaves ground (20 rows of
+		// WeaponSkills.csv on 2026-12-06), so reaching here means the imported
+		// table is older than the sheet.
 		UE_LOG(LogCataclysm, Warning,
 			TEXT("'%s' leaves ground and states no GroundPercent, so that ground "
 				 "would deal nothing. None was left. Run "
