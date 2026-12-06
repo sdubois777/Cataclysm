@@ -64,8 +64,14 @@ DAMAGE_TYPES = ("War", "Demonic", "Death", "Pestilence",
 #: and Agility raise different families. An affix needs no tag, because increased
 #: minion damage reaches every minion by definition; a narrower affix would name
 #: a narrower stat rather than carry a tag.
+#:
+#: THE THREE MINION AILMENT CHANCES ARE OFF THE SHEET FOR THE SAME REASON, added
+#: 2026-12-06 (the owner: "Yes to the minion affixes"). They are the summoner's
+#: stat lines, but they are rolled where a minion's blow lands
+#: (`UCataclysmAilments::MinionChancesFor`), never by the summoner's own blows.
 OFF_SHEET_STATS = frozenset({"attack_damage", "minion_damage", "minion_health",
-                             "minion_attack_speed"})
+                             "minion_attack_speed", "minion_bleed_chance",
+                             "minion_burn_chance", "minion_necrosis_chance"})
 
 #: AN ATTRIBUTE IS NOT A STAT, and an affix may still name one.
 #:
@@ -1222,6 +1228,22 @@ INCREASED_MINION_ATTACK_SPEED = StatAffix(
     "Increased minion attack speed", "minion_attack_speed", "increased", 15.0,
     INCREASED_ATTACK_SPEED.allowed_slots, SUFFIX)
 
+#: A minion's chance to lay three ailments with its blows, 2026-12-06. The owner:
+#: "Yes to the minion affixes". The coordinating session ruled them suffixes, on
+#: the minion attack speed suffix's five slots, at 5 to 25 per cent: the same top
+#: as the player's own chance suffixes (`AILMENT_AFFIXES`). Flat, since a chance
+#: has no base for an increase to scale. Above 100 the rest becomes magnitude, as
+#: the player's chance does.
+MINION_CHANCE_TO_BLEED = StatAffix(
+    "Flat minion chance to bleed", "minion_bleed_chance", "flat", 25.0,
+    INCREASED_MINION_ATTACK_SPEED.allowed_slots, SUFFIX)
+MINION_CHANCE_TO_BURN = StatAffix(
+    "Flat minion chance to burn", "minion_burn_chance", "flat", 25.0,
+    INCREASED_MINION_ATTACK_SPEED.allowed_slots, SUFFIX)
+MINION_CHANCE_TO_NECROSE = StatAffix(
+    "Flat minion chance to necrose", "minion_necrosis_chance", "flat", 25.0,
+    INCREASED_MINION_ATTACK_SPEED.allowed_slots, SUFFIX)
+
 #: Against the class base: baselines at 100%, being a percentage of whatever
 #: the skill itself does, so 12% is the same ratio the other increases use.
 INCREASED_AREA_OF_EFFECT = StatAffix("Increased area of effect",
@@ -1549,6 +1571,7 @@ AFFIX_POOL: tuple[StatAffix, ...] = (
     INCREASED_SPELL_DAMAGE,
     INCREASED_MINION_DAMAGE, INCREASED_MINION_HEALTH,
     INCREASED_MINION_ATTACK_SPEED,
+    MINION_CHANCE_TO_BLEED, MINION_CHANCE_TO_BURN, MINION_CHANCE_TO_NECROSE,
     FLAT_CLASS_RESOURCE,
     FLAT_HEALTH_REGEN, INCREASED_HEALTH_REGEN,
     FLAT_MANA_REGEN, INCREASED_MANA_REGEN,

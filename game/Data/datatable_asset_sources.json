@@ -4,8 +4,8 @@
     {
       "asset": "DT_Affixes",
       "csv": "Affixes.csv",
-      "rows": 86,
-      "csv_sha256": "f5ea6c74e0fef3663b8aaabd0845d375ff570d5c0ace92dd0a617b2c8d503ea1"
+      "rows": 89,
+      "csv_sha256": "bfcb0a2462c5e5d7e19ce15b68ddfa65f63657e53a18272f76238e9652bc60b1"
     },
     {
       "asset": "DT_AffixTiers",
@@ -179,7 +179,7 @@
       "asset": "DT_PassiveEffects",
       "csv": "PassiveEffects.csv",
       "rows": 1231,
-      "csv_sha256": "f8857e21cbf1706f8b189a34c998a65116bf2a9ee70a353409182e75bc5fbb6d"
+      "csv_sha256": "a4e99c64502d2e328a323c086ab4941de3a18a632b2893d8b5ec4d8429d4bc46"
     },
     {
       "asset": "DT_PassiveNodes",

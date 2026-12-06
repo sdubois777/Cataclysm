@@ -976,7 +976,9 @@ def test_only_stats_belonging_to_something_other_than_the_character_are_off_shee
     designed.
     """
     assert af.OFF_SHEET_STATS == {"attack_damage", "minion_damage",
-                                  "minion_health", "minion_attack_speed"}
+                                  "minion_health", "minion_attack_speed",
+                                  "minion_bleed_chance", "minion_burn_chance",
+                                  "minion_necrosis_chance"}
 
 
 def test_every_off_sheet_stat_is_named_by_at_least_one_affix():
