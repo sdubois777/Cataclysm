@@ -486,6 +486,12 @@ lost. The Last Stand is not built yet (issue #43).
 
   
 
+**Ruled 2026-12-06, not yet built: the run is won when every active Cataclysm's boss is dead**, each in its own
+arena, in any order the player unlocks them. A Cataclysm whose boss is dead sends no more dungeons. See "How many
+Cataclysms must be finished to unlock the Cataclysm dungeon" in section XI.
+
+  
+
 **The same tier means the same Cataclysms, by name and not only by count.** The
 project owner settled that on 2026-09-06: a character at difficulty tier 3
 facing Demonic, War and Death, who fails, restarts against Demonic, War and
@@ -4792,6 +4798,18 @@ A dungeon carries **one modifier per difficulty tier**, so a tier 8 dungeon carr
 
   
 
+**Ruled 2026-12-06, not yet built: a dungeon's modifiers come half from the Cataclysm that sent it.** Every dungeon
+keeps one main Cataclysm, the one that sent it. Half its dungeon modifiers, rounded up, come from the main
+Cataclysm's list; the rest are spread as evenly as possible over the other active Cataclysms: no other Cataclysm gets a second before each has one, and when they do not divide evenly, which ones get the extra is picked at random. At tier 2 that is
+1 and 1; at tier 3 it is 3 modifiers, 2 from the main Cataclysm and 1 from one of the other two. A Sacrificial dungeon
+carries double the modifiers and splits them the same way. At tier 1 there is no other Cataclysm, so every modifier is
+the main one's. The project owner ruled it on 2026-12-06 with the mixed-Cataclysm enemies under "Enemy Modifiers", and
+said: "This work doesn't need to be done now btw, I just wanted to clarify it all before we got too far ahead".
+**Today's game does not do this**: `UCataclysmDungeonModifierRules::PoolFor` pools the columns of every active
+Cataclysm, each with an equal chance. `docs/DECISIONS.md`, 2026-12-06.
+
+  
+
 **Each dungeon modifier carries a weight**, and the sum of the weights on a dungeon is the Modifier Score in the Enemy Score formula in section X. This is how a dungeon modifier makes the enemies inside it harder, and it is why dungeon modifiers are scored where enemy modifiers are not: an environmental effect applies to everything in the dungeon, so a score is the only way its difficulty is expressed.
 
   
@@ -5962,7 +5980,33 @@ An enemy carries **one modifier per rarity above Common**:
 
   
 
-**An enemy draws its modifiers from its own Cataclysm's column and the Generic one, and an enemy belongs to the Cataclysm that sent its dungeon.** A dungeon Death sent fills with Death's creatures: each deals Death damage, meets the player's Death resistance, is struck by "damage against Death", and draws from the Death and Generic columns. This holds while the seven Demonic creatures stand in for Death's and War's own, which are not yet designed: the project owner accepted on 2026-11-24 that "a Death or War dungeon's Demonic bodies belong to that Cataclysm (deal its damage type, draw its modifiers)". It holds for all eight Cataclysms, and for every creature the dungeon places: its floors, a Horde dungeon's waves, the creatures its dungeon modifiers raise (The Reaper in a dungeon War sent is War's, though the row is Death's), and the Cataclysm Boss in the Cataclysm's own dungeon. The Gatekeeper's called Imps are the Gatekeeper's Cataclysm. A Fallen City is sent by nobody, and its creatures belong to the run's newest active Cataclysm (the Cataclysm of the dungeon whose hit felled the city is not recorded). The Corrupted Stalker and the corrupted double are not the Cataclysm's creatures: each deals its own build's damage type, the Stalker its entry's and the double the one its character chose at creation. The things a dungeon modifier stands on a floor to be destroyed are not creatures and keep their own type. **Soul Harvest's "demons" are the dungeon's own creatures**, whichever Cataclysm sent it, so the row works in a Death or War dungeon as in a Demonic one. `docs/DECISIONS.md`, 2026-11-25.
+**Ruled 2026-12-06, not yet built: a dungeon fills with the creatures of every active Cataclysm.** It replaces the
+rule in the next paragraph, which is today's game, once it is built. The project owner, 2026-12-06, verbatim:
+"Well that's the point of having resistances, eventually you'll need to cap all 8. So yes, we do want mixed cataclysm dungeons spawning in enemies from all active cataclysms, and those enemies carry their damage type, modifiers shouldn't change their damage type."
+
+- **Each dungeon keeps one main Cataclysm**, the one that sent it.
+- **Half its enemies are the main Cataclysm's**, and the other half are spread as evenly as possible over the
+  other active Cataclysms: no other Cataclysm gets a second enemy before each has one, and when they do not divide
+  evenly, which ones get the extra is picked at random. At tier 1 every enemy is the main Cataclysm's.
+- **Each enemy deals its own Cataclysm's damage type**, whatever its modifiers are. A dungeon with enemies of several
+  Cataclysms is what makes a player raise more than one resistance.
+- **Each modifier an enemy rolls has a 50% chance of coming from the main Cataclysm's list**, and otherwise comes from
+  the other active Cataclysms' lists. Generic modifiers stay open to every enemy.
+- **An enemy's drops lean toward its own Cataclysm.**
+- **The player can tell the Cataclysms' enemies apart**: each Cataclysm's enemies carry a colour tint, and the name
+  over the enemy and the creature panel say which Cataclysm it belongs to. This holds until War and Death have
+  creatures of their own.
+
+**Not settled by the ruling**, and to be decided when it is built: how a Generic modifier's chance sits beside the
+50%; how much drops lean toward the enemy's Cataclysm; and whether the creatures a dungeon modifier raises, a Horde
+dungeon's waves and a Fallen City's creatures follow the same split. The owner said: "This work doesn't need to be
+done now btw, I just wanted to clarify it all before we got too far ahead". `docs/DECISIONS.md`, 2026-12-06.
+
+  
+
+**Today's rule, built, until the ruling above is built:**
+
+**An enemy draws its modifiers from its own Cataclysm's column and the Generic one, and an enemy belongs to the Cataclysm that sent its dungeon (today's rule, replaced by the ruling of 2026-12-06 above once that ruling is built).** A dungeon Death sent fills with Death's creatures: each deals Death damage, meets the player's Death resistance, is struck by "damage against Death", and draws from the Death and Generic columns. This holds while the seven Demonic creatures stand in for Death's and War's own, which are not yet designed: the project owner accepted on 2026-11-24 that "a Death or War dungeon's Demonic bodies belong to that Cataclysm (deal its damage type, draw its modifiers)". It holds for all eight Cataclysms, and for every creature the dungeon places: its floors, a Horde dungeon's waves, the creatures its dungeon modifiers raise (The Reaper in a dungeon War sent is War's, though the row is Death's), and the Cataclysm Boss in the Cataclysm's own dungeon. The Gatekeeper's called Imps are the Gatekeeper's Cataclysm. A Fallen City is sent by nobody, and its creatures belong to the run's newest active Cataclysm (the Cataclysm of the dungeon whose hit felled the city is not recorded). The Corrupted Stalker and the corrupted double are not the Cataclysm's creatures: each deals its own build's damage type, the Stalker its entry's and the double the one its character chose at creation. The things a dungeon modifier stands on a floor to be destroyed are not creatures and keep their own type. **Soul Harvest's "demons" are the dungeon's own creatures**, whichever Cataclysm sent it, so the row works in a Death or War dungeon as in a Demonic one. `docs/DECISIONS.md`, 2026-11-25.
 
   
 
@@ -7653,6 +7697,15 @@ An ordinary Void dungeon whose timer runs out adds 1, 2 or 3 void stacks to its 
 
 One cleared quest dungeon is one objective. The seals, seeds, essences, cores and rituals named above are flavour for one mechanic: clear a quest dungeon, gain one objective, and the enemy capital opens when the count is met. **The count differs per Cataclysm and that is deliberate.**
 
+  
+
+**Ruled 2026-12-06: the counts below are open, waiting on a measurement.** Since the same day each Cataclysm's
+objectives open that Cataclysm's own boss, and the run is won only when every active Cataclysm's boss is dead (next
+section), so a player must meet every active Cataclysm's count, 58 across all eight. The project owner chose "Measure
+first (Recommended)": the simulation compares these full counts against each count divided by the square root of the
+number of Cataclysms faced, rounded up, with today's half rule as the baseline, for the win rate and the days to win at
+each tier. Until that is measured and ruled, the counts below stand.
+
 | Cataclysm | Objectives | Stated above as |
 | :-- | --: | :-- |
 | Demonic | 10 | seal 10 Rifts |
@@ -7672,7 +7725,26 @@ One cleared quest dungeon is one objective. The seals, seeds, essences, cores an
 
 ## **How many Cataclysms must be finished to unlock the Cataclysm dungeon**
 
-A character faces more than one Cataclysm from difficulty tier 2 onwards, and all eight at tier 8. **To unlock the Cataclysm dungeon, meet the quest objectives of half of the Cataclysms you are facing, rounded up.** The project owner ruled it on 2026-09-06, verbatim:
+**Ruled 2026-12-06, not yet built: each Cataclysm's objectives open only that Cataclysm's boss, and the run is won
+when every active Cataclysm's boss is dead.** It replaces the half rule below and the order of the arenas in the next
+section. The project owner, 2026-12-06, verbatim:
+
+> Or, we can make it so you can only fight the bosses of the quests you've cleared and then that type of quest dungeon stops spawning and the current ones are defeated and the dungeons and mobs stop rolling modifiers from that cataclysm?
+
+The owner then chose, from options the coordinating session wrote (their labels, not the owner's own words;
+"(Recommended)" marks the option that session recommended):
+
+- **Clearing a Cataclysm's quest objectives opens only that Cataclysm's boss** ("When its boss dies (Recommended)").
+- **When that boss dies, that Cataclysm stops** ("All its dungeons (Recommended)"): it sends no more dungeons of any
+  kind, every standing dungeon it sent is removed, and its dungeon modifiers and its enemies leave every dungeon's mix
+  ("Enemy Modifiers" and "Dungeon Modifiers").
+- **The run is won when every active Cataclysm's boss is dead** ("Beat every active boss (Recommended)"). Each boss is
+  fought in its own arena, in any order the player unlocks them.
+- **How many objectives each Cataclysm asks for is open** ("Measure first (Recommended)"); see the section above.
+
+**Today's rule, built, until the ruling above is built:**
+
+A character faces more than one Cataclysm from difficulty tier 2 onwards, and all eight at tier 8. **To unlock the Cataclysm dungeon, meet the quest objectives of half of the Cataclysms you are facing, rounded up (today's rule, replaced by the ruling of 2026-12-06 above once that ruling is built).** The project owner ruled it on 2026-09-06, verbatim:
 
 > what if we did something a bit more creative. For instance something like, you have to meet the quest objectives for half of the cataclysms you're facing in order to unlock the cataclysm dungeon. So if you're facing 4, you have to complete 2 quests, 8 would be 4. For odd numbers do something like 3 you need 2, 5 you need 3, 7 you need 4? Since what quest dungeons spawn during a surge, if any, is random, this might make it a bit more interesting.
 
@@ -7699,7 +7771,7 @@ At one Cataclysm the rule gives one, so it reduces to the single count the table
 
   
 
-**Ruled 2026-12-02 and 2026-12-04, not yet built (#3037): its depth is replaced by one boss arena per active Cataclysm**, the newest Cataclysm's boss last, and the ordinary dungeons defeated become contributions to those bosses instead of floors. Where it stands, when it opens and who sends it are unchanged. See the next section.
+**Ruled 2026-12-02 and 2026-12-04, not yet built (#3037): its depth is replaced by one boss arena per active Cataclysm**, the newest Cataclysm's boss last (that order is replaced by the ruling of 2026-12-06 in the next section: any order), and the ordinary dungeons defeated become contributions to those bosses instead of floors. Where it stands, when it opens and who sends it are unchanged. See the next section.
 
   
 
@@ -7713,6 +7785,14 @@ and the game are changed together and re-measured (issue
 the design. The full reasoning, the sources and the measurements are in `docs/Proposal_Cataclysm_Boss_Room.md`; the
 Demonic Cataclysm's own fight is in "The Psyker, the Demonic Cataclysm's boss" under "Hell on Earth (Demonic)".
 
+**Ruled 2026-12-06, not yet built: one arena per Cataclysm, each opened by that Cataclysm's own objectives and fought
+on its own, in any order.** It replaces the first two bullets under "The arenas" below (the arenas fought in sequence,
+the oldest Cataclysm's boss first and the newest's last) and the half rule in the section above. See the ruling at the
+top of that section. The rest of this section was written for one sealed sequence, and these parts of it are not
+settled for separate arenas: which rung each boss holds, since the rung went by position; whether the door seals and
+health carries between arenas; which arena's boss drops the hoard, since only the last did; the Last Stand as arenas;
+the risk constants `M`, which were set for the sequence; and how a saved Cataclysm dungeon is converted on load.
+
 **Why.** The project owner, 2026-12-04, verbatim: "Yeah we should get that cataclysm dungeon change in. 100+ floor
 dungeons are not fun to play." Measured on 2026-12-02, about seven tenths of the risk of dying in today's Cataclysm
 dungeon at a tier's ceiling comes from walking its floors, not from the boss, and the floors that ordinary dungeons
@@ -7720,12 +7800,13 @@ add are about one in fifteen of its depth.
 
 ### **The arenas**
 
-- **One arena per active Cataclysm**, fought in sequence: one at tier 1, eight at tier 8. On 2026-12-02 the
+- **Replaced 2026-12-06 (above), for the next two bullets: the arenas are not fought in sequence.**
+- **One arena per active Cataclysm**, fought in sequence (replaced by the ruling of 2026-12-06 above: in any order, each opened by its own Cataclysm's objectives): one at tier 1, eight at tier 8. On 2026-12-02 the
   project owner chose "One per active Cataclysm (Rec.)". That and the other choices this section quotes from that day
   are the labels of options the coordinating session wrote and the owner picked, not the owner's own words; "(Rec.)"
   marks the option the coordinating session recommended. Each arena is one room, not a floor to walk: the player
   enters, the boss is there, and the door seals until one of them dies.
-- **The oldest Cataclysm's boss first, the newest's last.** The last arena holds a boss at the Cataclysm Boss rung;
+- **The oldest Cataclysm's boss first, the newest's last (replaced by the ruling of 2026-12-06 above: any order).** The last arena holds a boss at the Cataclysm Boss rung;
   the arenas before it hold bosses at the Boss rung.
 - **Every arena's boss holds five times the health its rung gives**, before what the player's clearing gives it
   (below). Ruled by the coordinating session on 2026-12-05 under the project owner's delegation, after the owner
@@ -7864,7 +7945,7 @@ same day:
 - **The arenas raise no save version.** Since 2026-11-27 a save of an older version is refused outright (issue
   [#2928](https://github.com/sdubois777/Cataclysm/issues/2928)), so a raised version is the one change that certainly
   loses a save. New fields are added so that a field missing from a file keeps its default.
-- **A Cataclysm dungeon saved in today's shape becomes the arena sequence when it loads**: one arena per active
+- **A Cataclysm dungeon saved in today's shape becomes the arena sequence when it loads (open since the ruling of 2026-12-06 above replaced the sequence)**: one arena per active
   Cataclysm, the newest last. It is converted once, on load, and saved in the new shape after.
 - **A save in the new shape loads and saves again unchanged.**
 
