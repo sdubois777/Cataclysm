@@ -707,7 +707,8 @@ bool FCataclysmPsykerItRisesAtSixtyFivePercent::RunTest(const FString&)
 	TestEqual(TEXT("**in the air Mind Rain can be chosen**"), Abilities[Psyker_t::MindRainAbility].Phase, 2);
 	TestEqual(TEXT("**and Dive**"), Abilities[Psyker_t::DiveAbility].Phase, 2);
 	TestTrue(TEXT("Dive is a Movement lane"), Abilities[Psyker_t::DiveAbility].Shape == ECataclysmSkillShape::Movement);
-	TestEqual(TEXT("**Dive's line is the design's 8 m wide**"), Abilities[Psyker_t::DiveAbility].MarkerRadiusCm, 400.0f);
+	TestEqual(TEXT("**Dive's line is the design's 9.6 m wide**"), Abilities[Psyker_t::DiveAbility].MarkerRadiusCm,
+		480.0f);
 	TestEqual(TEXT("**warned for the design's 1.5 s**"), Abilities[Psyker_t::DiveAbility].WindUpSeconds, 1.5f);
 	TestEqual(TEXT("**Mind Rain warned for the design's 1.4 s**"), Abilities[Psyker_t::MindRainAbility].WindUpSeconds,
 		1.4f);
@@ -934,8 +935,8 @@ bool FCataclysmPsykerDive::RunTest(const FString&)
 {
 	using namespace CataclysmPsykerTest;
 
-	// "Flies across the room along a line and strikes everything on it, then hovers at the far end", on "The line
-	// marker, 4 m wide (radius 2 m)".
+	// "Flies across the room along a line and strikes everything on it, then hovers at the far end". With no round room,
+	// as here, its line is `DiveLengthCm` long; `Cataclysm.Psyker.DiveDrawsItsLineToTheRoomsWall` has the wall.
 	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
 	if (!World)
 	{
