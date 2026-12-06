@@ -40,6 +40,13 @@ public:
 	/** No rise and no phase change: a body has neither. */
 	virtual void HealthChanged() override;
 
+	/**
+	 * IT SEES THE WHOLE ROOM (`PsykerAirReachCm`), so a body across the room from the player Bolts and throws. The
+	 * Gatekeeper's own override returns its 14 m and never reads `NoticeRadiusCm`, so the body overrides it again;
+	 * until 2026-12-05 it set only that field, and a body more than 14 m from the player chose no target.
+	 */
+	virtual float SightRadiusCm() const override { return PsykerAirReachCm; }
+
 	/** 2 seconds between its attacks (`MirrorSplitBodyAttackIntervalSeconds`). */
 	virtual float DesignedSecondsBetweenAttacks() const override { return MirrorSplitBodyAttackIntervalSeconds; }
 

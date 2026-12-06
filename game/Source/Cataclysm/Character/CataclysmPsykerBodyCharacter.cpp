@@ -9,7 +9,8 @@ ACataclysmPsykerBodyCharacter::ACataclysmPsykerBodyCharacter()
 {
 	// NO PHASES: a body fights in the one it is raised in, which is the Psyker's ground fight.
 	PhaseHealthFractions.Reset();
-	// IT SEES THE WHOLE ROOM, as the Psyker in the air does, so a body across the room from the player throws.
+	// IT SEES THE WHOLE ROOM, as the Psyker in the air does: `SightRadiusCm` returns this reach. The field is set to
+	// the same figure so that anything reading it reads what the body uses.
 	NoticeRadiusCm = PsykerAirReachCm;
 }
 

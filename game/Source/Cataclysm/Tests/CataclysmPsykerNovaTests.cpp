@@ -94,13 +94,17 @@ namespace CataclysmPsykerNovaTest
 		return FVector(Middle.X, Middle.Y, Middle.Z + 100.0f) + Flat * DistanceCm;
 	}
 
-	/** The markers `Caster` drew that are still up. */
-	static TArray<ACataclysmTelegraphMarker*> NovaMarkersOf(UWorld* World, const AActor* Caster)
+	/**
+	 * The markers `Caster` drew that are still up, less its Psychic Pressure ring: the Psyker's Tick draws that ring
+	 * every frame (`SpanPressureRing`), so it is up whatever attack is being counted.
+	 */
+	static TArray<ACataclysmTelegraphMarker*> NovaMarkersOf(UWorld* World, const NovaPsyker_t* Caster)
 	{
 		TArray<ACataclysmTelegraphMarker*> Out;
+		const ACataclysmTelegraphMarker* Ring = Caster ? Caster->PressureRing.Get() : nullptr;
 		for (TActorIterator<ACataclysmTelegraphMarker> It(World); It; ++It)
 		{
-			if (IsValid(*It) && !It->IsActorBeingDestroyed() && It->GetOwner() == Caster)
+			if (IsValid(*It) && !It->IsActorBeingDestroyed() && It->GetOwner() == Caster && *It != Ring)
 			{
 				Out.Add(*It);
 			}
@@ -785,6 +789,20 @@ bool FCataclysmPsykerNovaJumpsToTheMiddle::RunTest(const FString&)
 	}
 	const FVector Middle = Boss->NovaRoomCentre;
 	const float Now = static_cast<float>(World->GetTimeSeconds());
+	// THE HEIGHT IT JUMPS FROM, read as the wind-up begins: the jump lands at it.
+	const double WindUpZ = Boss->GetActorLocation().Z;
+	// AND THE FLOOR'S TOP UNDER THE ROOM'S MIDDLE, traced, so the landing can be checked against the floor too.
+	FHitResult Ground;
+	FCollisionQueryParams NotTheBoss(SCENE_QUERY_STAT(PsykerNovaFloorTop), /*bTraceComplex=*/false, Boss);
+	const bool bFoundTheFloor = World->LineTraceSingleByChannel(Ground, FVector(Middle.X, Middle.Y, Middle.Z + 1000.0f),
+		FVector(Middle.X, Middle.Y, Middle.Z - 1000.0f), ECC_Visibility, NotTheBoss);
+	const double HalfHeight = Boss->GetCapsuleComponent()->GetScaledCapsuleHalfHeight();
+	if (!TestTrue(TEXT("set-up: a floor under the room's middle"), bFoundTheFloor))
+	{
+		return false;
+	}
+	AddInfo(FString::Printf(TEXT("height at the wind-up's start %.3f cm; floor top %.3f cm; scaled half height %.3f cm"),
+		WindUpZ, Ground.ImpactPoint.Z, HalfHeight));
 
 	Brain->WindingUpAbility = NovaPsyker_t::PsychicNovaAbility;
 	Boss->BeginEnemyAbilityWindUp(NovaPsyker_t::PsychicNovaAbility, Target);
@@ -846,7 +864,11 @@ bool FCataclysmPsykerNovaJumpsToTheMiddle::RunTest(const FString&)
 	Boss->StepTheJump(Now + NovaPsyker_t::PsychicNovaJumpSeconds);
 	TestFalse(TEXT("**landed**"), Boss->bJumping);
 	TestEqual(TEXT("**in the room's middle**"), FVector::Dist2D(Boss->GetActorLocation(), Middle), 0.0, 1.0);
-	TestEqual(TEXT("**at the height it left from**"), Boss->GetActorLocation().Z, static_cast<double>(From.Z), 1.0);
+	TestEqual(TEXT("**at the height it left from**"), Boss->GetActorLocation().Z, WindUpZ, 1.0);
+	// ON THE FLOOR, NOT MERELY WHERE IT STARTED: a walking capsule rests 1.9 to 2.4 cm above the floor
+	// (`UCharacterMovementComponent`'s MIN_FLOOR_DIST and MAX_FLOOR_DIST), so the tolerance is 3 cm.
+	TestEqual(TEXT("**on the floor: its top plus the scaled half height**"), Boss->GetActorLocation().Z,
+		Ground.ImpactPoint.Z + HalfHeight, 3.0);
 
 	// THE CONTROL: given up, its marking goes.
 	Boss->Tick(0.1f);
@@ -862,7 +884,7 @@ bool FCataclysmPsykerNovaJumpsToTheMiddle::RunTest(const FString&)
 	TestTrue(TEXT("set-up: in the air, above the floor"), Boss->GetActorLocation().Z > From.Z + 100.0f);
 	Boss->StopTheJump();
 	TestFalse(TEXT("**a stopped jump has ended**"), Boss->bJumping);
-	TestEqual(TEXT("**on the floor**"), Boss->GetActorLocation().Z, static_cast<double>(From.Z), 1.0);
+	TestEqual(TEXT("**on the floor**"), Boss->GetActorLocation().Z, Ground.ImpactPoint.Z + HalfHeight, 3.0);
 	return true;
 }
 

@@ -1421,7 +1421,10 @@ bool FCataclysmPsykerBodiesCarryItsStats::RunTest(const FString&)
 		TestEqual(TEXT("**its rung**"), Body->RarityStep, Boss->RarityStep);
 		TestTrue(TEXT("**the modifiers it carries**"), Body->ModifierRows == Boss->ModifierRows);
 		TestEqual(TEXT("its critical strike chance"), Body->CritChancePercent, 37.0f);
-		TestEqual(TEXT("its attack interval"), Body->SecondsBetweenAttacks(), Boss->SecondsBetweenAttacks(), 0.0001f);
+		// ITS OWN 2 SECONDS, SCALED AS THE PSYKER'S IS (ruling C of 2026-12-05 replaced the copy for the interval only).
+		TestEqual(TEXT("its attack interval"), Body->SecondsBetweenAttacks(),
+			Boss->SecondsBetweenAttacks() * Body->DesignedSecondsBetweenAttacks() / Boss->DesignedSecondsBetweenAttacks(),
+			0.0001f);
 		TestEqual(TEXT("and its size"), Body->GetActorScale3D().X, Boss->GetActorScale3D().X, 0.0001);
 	}
 	return true;
@@ -2135,8 +2138,11 @@ bool FCataclysmPsykerBodiesCarryItsContributions::RunTest(const FString&)
 	}
 	for (const Body_t* Body : Bodies)
 	{
-		TestEqual(TEXT("**a body attacks as often as the contributed Psyker**"), Body->SecondsBetweenAttacks(),
-			Boss->SecondsBetweenAttacks(), 0.0001f);
+		// ITS OWN 2 SECONDS, SCALED BY THE SAME CONTRIBUTIONS (ruling C of 2026-12-05 replaced the copy for the interval).
+		TestEqual(TEXT("**a body's own interval is shortened as the contributed Psyker's is**"),
+			Body->SecondsBetweenAttacks(),
+			Boss->SecondsBetweenAttacks() * Body->DesignedSecondsBetweenAttacks() / Boss->DesignedSecondsBetweenAttacks(),
+			0.0001f);
 		TestEqual(TEXT("**it holds the Timed contributions' multiplier**"), Body->ContributedAttackSpeedMultiplier,
 			Boss->ContributedAttackSpeedMultiplier);
 		TestEqual(TEXT("**its attack damage is the contributed Psyker's**"),
