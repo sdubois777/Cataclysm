@@ -422,7 +422,7 @@ CATACLYSM_SHAPE_ROWS_TEST(FCataclysmShapeRowsListsCombineTest,
 {
 	using namespace CataclysmShapeParamRowsTest;
 
-	// THE OWNER'S RULE, 2026-12-05: "Things need to be able to be combined". A strike stating `OnDeath=SpreadDebuff`
+	// THE OWNER'S RULE, 2026-12-05: "When possible, they should combine". A strike stating `OnDeath=SpreadDebuff`
 	// and a burst figure gains Release and Burst from two rows and keeps SpreadDebuff; Leap, which only a projectile
 	// acts on, is not added; Gore is not added to a skill stating no `OnDeathAilment`.
 	FShapeRowsWorld Scope;

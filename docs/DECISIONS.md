@@ -256,9 +256,8 @@ tags, as every skill-specific enchantment is.
 
 **How rows combine. The owner's ruling** (2026-12-05, through the coordinating session), verbatim:
 
-> "Another example of something that should work, if an enchantment adds multiple projectiles, and another enchantment
-> makes them explode, then all of your projectiles from that skill should explode. See what I'm saying? Things need to
-> be able to be combined in order to create an interesting build"
+> "The point of the skill enchantments is to be able to apply a variety of effects to your skills so they all interact
+> and change. When possible, they should combine"
 
 It replaced the coordinating session's earlier ruling that, across items, the higher rolled value wins a setting. So:
 
@@ -321,10 +320,17 @@ rows in `docs/Skill_Enchantments.md`) or with no blow at all (23 rows) could not
   no damage to health to read, so the shield left is what decides. **The building session's judgement, accepted by
   the coordinating session.**
 
-**Every instance a use makes gets what a row adds** (#3098). The owner's ruling above, "if an enchantment adds multiple
-projectiles, and another enchantment makes them explode, then all of your projectiles from that skill should explode",
-was read by the coordinating session (2026-12-05) as a rule over every instance one use creates: each projectile of a
-fan, each throw of a rack, each point of a scattered rack, each returning shot and each extra summon. Every path that
+**Every instance a use makes gets what a row adds** (#3098). **The owner added a rule the same day** (2026-12-05,
+through the coordinating session), verbatim:
+
+> "Another example of something that should work, if an enchantment adds multiple projectiles, and another enchantment
+> makes them explode, then all of your projectiles from that skill should explode. See what I'm saying? Things need to
+> be able to be combined in order to create an interesting build"
+
+The coordinating session's rule for this change, from it: an effect an enchantment gives a skill applies to every
+instance that use creates, including instances that another enchantment added (extra projectiles from Count,
+returned projectiles, extra summons, extra targets, chained or split hits). Here that meant each projectile of a fan,
+each throw of a rack, each point of a scattered rack, each returning shot and each extra summon. Every path that
 skipped what a finished shot or a landed blow lays was fixed here, each with a test:
 
 1. **Each throw of a rack is fanned as a single throw is.** `ProjectilesOfOneThrow` answers one plus what
