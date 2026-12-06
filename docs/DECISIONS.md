@@ -122,12 +122,18 @@ poedb, poe2db and tlidb are fan-run wikis, not the publishers' own pages.
 
 ### What guards it
 
-**Registered, not yet run.** The figures each test reads are reasoned from the code, and the run that proves them comes
-after this entry.
+**Run on 2026-12-06, every one passing; each was registered before it ran.** `Cataclysm.Shotgun.` performed 6 of 6.
+Three C++ guard proofs and one Python guard proof each failed exactly the tests registered for them and passed once
+restored: the record never refusing fails the ring, both ends, the detonation and Grave Mouth; `CanShotgun` never true
+fails those and the fan; a shotgunning projectile yielding to its use's record fails the fan; Gravebell without
+`Keyword.Summon` fails the workbook test below.
 
 - **Each newly limited group, with a control** (`Cataclysm.Shotgun.`):
   - The ring: an enemy between two traps loses what a lone trap takes. With the trap row it loses twice that, and with
-    the projectile row once.
+    the projectile row once. Measured: 255.20, 510.41 and 255.20, the lone enemy 255.20 each time. **THE ROW IS WORN ON A
+    HELM**, the real enchantment through the game's own stat refresh: the frenzy's evasion line, added at the cast and
+    lifted at the end, rewrites the player's stat lines from worn gear (`RefreshWornStatLine`), and a line written by
+    hand was gone before the ring ended. It is the one shotgun test on that path.
   - Both ends: an enemy within reach of both ends is struck once. With the flag it is struck twice, and with a flag
     scoped to `Type.Projectile` once.
   - Two minions detonated by one landing: an enemy in both blasts is struck once. With the minion row it is struck
@@ -139,6 +145,8 @@ after this entry.
 - **A returning projectile in a fan, without the flag,** still strikes an enemy going out and coming back.
 - **The workbook** (`tools/tests/test_apply_shotgun_enchantments.py`): the round trip; the refusal of a third value;
   the three rows written out in full; the six detonating skills carry `Keyword.Summon`.
+- **The exemption** (`Cataclysm.StatExemption.EveryStatWithNoAttributeIsActuallyRead`, `ProbeCanShotgun`): a skill
+  can shotgun only with a row its tags meet, and then makes no record.
 
 ---
 
