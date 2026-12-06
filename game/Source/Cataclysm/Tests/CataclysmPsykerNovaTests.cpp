@@ -111,6 +111,25 @@ namespace CataclysmPsykerNovaTest
 		}
 		return Out;
 	}
+
+	/** Every telegraph marker in `World`, its owner and its shape, for a count that came out wrong. */
+	static FString NovaDescribeMarkers(UWorld* World, const NovaPsyker_t* Caster)
+	{
+		const ACataclysmTelegraphMarker* Ring = Caster ? Caster->PressureRing.Get() : nullptr;
+		FString Out;
+		int32 Count = 0;
+		for (TActorIterator<ACataclysmTelegraphMarker> It(World); It; ++It)
+		{
+			++Count;
+			Out += FString::Printf(
+				TEXT(" [%s, owner %s%s, radius %.0f cm, length %.0f cm, %d rays, warning %.2f s, at (%.0f, %.0f, %.0f)%s%s]"),
+				*GetNameSafe(*It), *GetNameSafe(It->GetOwner()), It->GetOwner() == Caster ? TEXT(" (the Psyker)") : TEXT(""),
+				It->RadiusCm, It->LengthCm, It->ReachByRayCm.Num(), It->WindUpSeconds, It->GetActorLocation().X,
+				It->GetActorLocation().Y, It->GetActorLocation().Z, *It == Ring ? TEXT(", its Pressure Ring") : TEXT(""),
+				It->IsActorBeingDestroyed() ? TEXT(", being destroyed") : TEXT(""));
+		}
+		return FString::Printf(TEXT("%d marker(s) in the world:%s"), Count, *Out);
+	}
 }
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(
@@ -232,9 +251,11 @@ bool FCataclysmPsykerHurledRuinDrawsItsBurst::RunTest(const FString&)
 	Brain->WindingUpAbility = NovaPsyker_t::HurledRuinAbility;
 	Boss->BeginEnemyAbilityWindUp(NovaPsyker_t::HurledRuinAbility, Target);
 	Boss->Tick(0.1f);
+	AddInfo(FString::Printf(TEXT("Ruin, winding up again: %s"), *NovaDescribeMarkers(World, Boss)));
 	TestEqual(TEXT("CONTROL: while it winds up, its circle stays"), NovaMarkersOf(World, Boss).Num(), 1);
 	Brain->WindingUpAbility = INDEX_NONE;
 	Boss->Tick(0.1f);
+	AddInfo(FString::Printf(TEXT("Ruin, given up: %s"), *NovaDescribeMarkers(World, Boss)));
 	TestEqual(TEXT("**a wind-up given up takes its circle away**"), NovaMarkersOf(World, Boss).Num(), 0);
 	return true;
 }
@@ -781,6 +802,19 @@ bool FCataclysmPsykerNovaJumpsToTheMiddle::RunTest(const FString&)
 	{
 		return false;
 	}
+	// RESTING ON THE FLOOR, its capsule's bottom on the floor's top: spawned at 100 cm it sat 42.8 cm inside the floor,
+	// and the walking switch at the landing pushed it to 187.875 cm (the run of 2026-12-05).
+	FHitResult UnderFrom;
+	FCollisionQueryParams NotTheBoss(SCENE_QUERY_STAT(PsykerNovaFloorTop), /*bTraceComplex=*/false, Boss);
+	const bool bFloorUnderFrom = World->LineTraceSingleByChannel(UnderFrom, FVector(From.X, From.Y, From.Z + 1000.0f),
+		FVector(From.X, From.Y, From.Z - 1000.0f), ECC_Visibility, NotTheBoss);
+	const double HalfHeight = Boss->GetCapsuleComponent()->GetScaledCapsuleHalfHeight();
+	if (!TestTrue(TEXT("set-up: a floor where it stands"), bFloorUnderFrom))
+	{
+		return false;
+	}
+	const FVector StandsAt(From.X, From.Y, UnderFrom.ImpactPoint.Z + HalfHeight);
+	Boss->SetActorLocation(StandsAt);
 	Boss->SoulAnchorsRaised = NovaPsyker_t::SoulAnchorCount;
 	Boss->Tick(0.1f);
 	if (!TestTrue(TEXT("set-up: it found its room"), Boss->bHasNovaRoom))
@@ -793,10 +827,8 @@ bool FCataclysmPsykerNovaJumpsToTheMiddle::RunTest(const FString&)
 	const double WindUpZ = Boss->GetActorLocation().Z;
 	// AND THE FLOOR'S TOP UNDER THE ROOM'S MIDDLE, traced, so the landing can be checked against the floor too.
 	FHitResult Ground;
-	FCollisionQueryParams NotTheBoss(SCENE_QUERY_STAT(PsykerNovaFloorTop), /*bTraceComplex=*/false, Boss);
 	const bool bFoundTheFloor = World->LineTraceSingleByChannel(Ground, FVector(Middle.X, Middle.Y, Middle.Z + 1000.0f),
 		FVector(Middle.X, Middle.Y, Middle.Z - 1000.0f), ECC_Visibility, NotTheBoss);
-	const double HalfHeight = Boss->GetCapsuleComponent()->GetScaledCapsuleHalfHeight();
 	if (!TestTrue(TEXT("set-up: a floor under the room's middle"), bFoundTheFloor))
 	{
 		return false;
@@ -864,9 +896,11 @@ bool FCataclysmPsykerNovaJumpsToTheMiddle::RunTest(const FString&)
 	Boss->StepTheJump(Now + NovaPsyker_t::PsychicNovaJumpSeconds);
 	TestFalse(TEXT("**landed**"), Boss->bJumping);
 	TestEqual(TEXT("**in the room's middle**"), FVector::Dist2D(Boss->GetActorLocation(), Middle), 0.0, 1.0);
-	TestEqual(TEXT("**at the height it left from**"), Boss->GetActorLocation().Z, WindUpZ, 1.0);
-	// ON THE FLOOR, NOT MERELY WHERE IT STARTED: a walking capsule rests 1.9 to 2.4 cm above the floor
-	// (`UCharacterMovementComponent`'s MIN_FLOOR_DIST and MAX_FLOOR_DIST), so the tolerance is 3 cm.
+	AddInfo(FString::Printf(TEXT("landed at %.3f cm"), Boss->GetActorLocation().Z));
+	// A WALKING CAPSULE RESTS 1.9 TO 2.4 CM ABOVE THE FLOOR (`UCharacterMovementComponent`'s MIN_FLOOR_DIST and
+	// MAX_FLOOR_DIST), and the switch to walking at the landing may lift it so far; hence 3 cm, in both checks.
+	TestEqual(TEXT("**at the height it left from**"), Boss->GetActorLocation().Z, WindUpZ, 3.0);
+	// ON THE FLOOR, NOT MERELY WHERE IT STARTED.
 	TestEqual(TEXT("**on the floor: its top plus the scaled half height**"), Boss->GetActorLocation().Z,
 		Ground.ImpactPoint.Z + HalfHeight, 3.0);
 
@@ -875,15 +909,17 @@ bool FCataclysmPsykerNovaJumpsToTheMiddle::RunTest(const FString&)
 	TestEqual(TEXT("CONTROL: while it winds up, the marking stays"), NovaMarkersOf(World, Boss).Num(), Drawn.Num());
 	Brain->WindingUpAbility = INDEX_NONE;
 	Boss->Tick(0.1f);
+	AddInfo(FString::Printf(TEXT("Nova, given up: %s"), *NovaDescribeMarkers(World, Boss)));
 	TestEqual(TEXT("**a Nova given up takes its marking away**"), NovaMarkersOf(World, Boss).Num(), 0);
 
 	// A JUMP STOPPED PART WAY: down on the floor under it.
 	const float Later = static_cast<float>(World->GetTimeSeconds());
-	Boss->BeginJump(From, 0.0f, NovaPsyker_t::PsychicNovaJumpSeconds, Later);
+	Boss->BeginJump(StandsAt, 0.0f, NovaPsyker_t::PsychicNovaJumpSeconds, Later);
 	Boss->StepTheJump(Later + 0.5f * NovaPsyker_t::PsychicNovaJumpSeconds);
-	TestTrue(TEXT("set-up: in the air, above the floor"), Boss->GetActorLocation().Z > From.Z + 100.0f);
+	TestTrue(TEXT("set-up: in the air, above the floor"), Boss->GetActorLocation().Z > StandsAt.Z + 100.0f);
 	Boss->StopTheJump();
 	TestFalse(TEXT("**a stopped jump has ended**"), Boss->bJumping);
+	AddInfo(FString::Printf(TEXT("stopped at %.3f cm"), Boss->GetActorLocation().Z));
 	TestEqual(TEXT("**on the floor**"), Boss->GetActorLocation().Z, Ground.ImpactPoint.Z + HalfHeight, 3.0);
 	return true;
 }
