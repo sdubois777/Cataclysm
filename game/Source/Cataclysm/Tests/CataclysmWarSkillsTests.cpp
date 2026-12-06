@@ -33,6 +33,7 @@
 #include "Character/CataclysmPlayerCharacter.h"
 #include "Dungeon/CataclysmEnemyStrength.h"
 #include "Items/CataclysmEquipmentComponent.h"
+#include "Items/CataclysmItem.h"
 #include "Player/CataclysmPlayerState.h"
 #include "Tests/CataclysmTestWorld.h"
 #include "Components/BoxComponent.h"
@@ -7144,15 +7145,16 @@ namespace CataclysmShotgunRingTest
 
 	/**
 	 * Death by a Thousand Cuts' own cell is cast by a player at the origin and cancelled at once, so the five traps go
-	 * off together on the next tick (`UCataclysmSelfBuffSkill::EndTheRing`). `ShotgunTags`, when given, is the tags a
-	 * `can_shotgun` row of the player's requires, as a row's `Required Tags` cell; null wears none.
+	 * off together on the next tick (`UCataclysmSelfBuffSkill::EndTheRing`). `ShotgunEnchantment`, when given, is the
+	 * row name of a shotgun enchantment the player's helm carries, and `ShotgunTags` the tags its `can_shotgun` row
+	 * requires (`game/Data/EnchantmentEffects.csv`); null for both wears the helm with no enchantment.
 	 *
 	 * THE GEOMETRY. The traps stand on a 3 m ring a fifth of a turn apart, each blasting 3 m; a monster's capsule is
 	 * 48 cm, so a blast reaches a monster whose centre is within 3.48 m. BETWEEN stands at the middle of the chord from
 	 * the first trap to the second: 1.76 m from each, and 4.4 m from the other three. LONE stands 1 m outside the fourth
 	 * trap, 4 m from the centre: 1 m from it and 4.19 m from its neighbours, the cancel test's placement.
 	 */
-	FRingLosses SetTheRingOff(FAutomationTestBase& Test, const TCHAR* ShotgunTags)
+	FRingLosses SetTheRingOff(FAutomationTestBase& Test, const TCHAR* ShotgunTags, const TCHAR* ShotgunEnchantment)
 	{
 		FRingLosses Out;
 		UWorld* World = MakeWorldThatHasBegunPlay();
@@ -7167,16 +7169,42 @@ namespace CataclysmShotgunRingTest
 		{
 			return Out;
 		}
-		if (ShotgunTags)
+		// THE ROW FROM A WORN HELM, THROUGH THE GAME'S OWN REFRESH, and never a line written by hand: the frenzy's own
+		// evasion line is added at the cast and lifted at the end (`AddSkillBuffStatLine`, `RemoveSkillBuffStatLine`),
+		// and each rewrites the player's stat lines from what is worn (`RefreshWornStatLine`), so a hand-written line
+		// was gone before the ring ended (measured 2026-12-05). A HELM IN EVERY RUN, the enchantment only where a row is
+		// named, so the three players differ by that one row. The pools and the weapon damage the refresh writes are put
+		// back as `FWarSkillsRowTrapper` set them.
 		{
-			FCataclysmStatModifier Row;
-			Row.Bucket = ECataclysmStatBucket::Flat;
-			Row.Source = ECataclysmModifierSource::Enchantment;
-			Row.Value = 1.0f;
-			Row.RequiredTags = UCataclysmSkillShapes::TagsFromCell(ShotgunTags);
-			TMap<FName, FCataclysmStatInputs> Lines;
-			Lines.FindOrAdd(FName(UCataclysmSkillTemplate::CanShotgunStat)).Modifiers.Add(Row);
-			Player.System->SetStatInputs(MoveTemp(Lines));
+			FCataclysmItem Helm;
+			Helm.Base = FName(TEXT("Head_Helm"));
+			if (ShotgunEnchantment)
+			{
+				FCataclysmRolledEnchantment Rolled;
+				Rolled.Positive = FName(ShotgunEnchantment);
+				Rolled.Negative = FName(TEXT("Negative_Can_t_use_a_basic_attack"));
+				Helm.Enchantments.Add(Rolled);
+				Helm.EnchantmentCount = 1;
+			}
+			FCataclysmItem Removed;
+			FCataclysmItem AlsoRemoved;
+			ECataclysmGearSlot Went = ECataclysmGearSlot::Count;
+			UCataclysmEquipmentComponent* Equipment = Player.Character->GetEquipment();
+			const ECataclysmEquipResult Worn = Equipment
+				? Equipment->Equip(Helm, Removed, AlsoRemoved, Went)
+				: ECataclysmEquipResult::NotAnItem;
+			if (!Test.TestTrue(TEXT("set-up: the helm goes on"),
+							   Worn == ECataclysmEquipResult::Equipped || Worn == ECataclysmEquipResult::Swapped))
+			{
+				return Out;
+			}
+			Equipment->RefreshAttributes(Player.System);
+			Player.System->SetNumericAttributeBase(UCataclysmClassResourceAttributeSet::GetMaxClassResourceAttribute(), 100.0f);
+			Player.System->SetNumericAttributeBase(UCataclysmClassResourceAttributeSet::GetClassResourceAttribute(), 100.0f);
+			Player.System->SetNumericAttributeBase(UCataclysmCombatAttributeSet::GetAttackDamageAttribute(),
+												   WarSkillsWeaponDamage);
+			Player.System->SetNumericAttributeBase(UCataclysmVitalAttributeSet::GetMaxManaAttribute(), 10000.0f);
+			Player.System->SetNumericAttributeBase(UCataclysmVitalAttributeSet::GetManaAttribute(), 10000.0f);
 		}
 		UCataclysmSelfBuffSkill* Cuts = WarSkillsGrantRowOn<UCataclysmSelfBuffSkill>(
 			Player.System, Player.Character, ECataclysmAbilitySlot::Ultimate, DeathByAThousandCutsCell,
@@ -7215,6 +7243,13 @@ namespace CataclysmShotgunRingTest
 			Test.AddInfo(FString::Printf(TEXT("the enemy between is %.2f m from trap %d"), Metres, Index));
 		}
 
+		// AND STILL HELD AS THE FRENZY ENDS, so a row lost on the way fails here and is not read as the limit.
+		const bool bFrenzyCanShotgun = ShotgunTags && FCString::Strcmp(ShotgunTags, TEXT("Type.Trap")) == 0;
+		if (!Test.TestEqual(TEXT("set-up: the frenzy can shotgun exactly when the trap row is worn"),
+							 Cuts->CanShotgun(), bFrenzyCanShotgun))
+		{
+			return Out;
+		}
 		Player.System->CancelAbilityHandle(Cuts->GetCurrentAbilitySpecHandle());
 		CataclysmTestWorld::RunClock(World, 0.05f);
 		Test.TestEqual(TEXT("set-up: all five went off"), ACataclysmMinion::SkillTrapsOf(Player.Character).Num(), 0);
@@ -7240,9 +7275,11 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmShotgunRingTest,
 bool FCataclysmShotgunRingTest::RunTest(const FString&)
 {
 	using namespace CataclysmShotgunRingTest;
-	const FRingLosses Plain = SetTheRingOff(*this, nullptr);
-	const FRingLosses Traps = SetTheRingOff(*this, TEXT("Type.Trap"));
-	const FRingLosses Projectiles = SetTheRingOff(*this, TEXT("Type.Projectile"));
+	const FRingLosses Plain = SetTheRingOff(*this, nullptr, nullptr);
+	const FRingLosses Traps = SetTheRingOff(*this, TEXT("Type.Trap"),
+										 TEXT("Positive_Your_trap_skills_can_shotgun_everything_one_use"));
+	const FRingLosses Projectiles = SetTheRingOff(*this, TEXT("Type.Projectile"),
+											   TEXT("Positive_Your_projectile_skills_can_shotgun_everything_o"));
 	if (!TestTrue(TEXT("set-up: every lone enemy was hurt"), Plain.bSetUp && Traps.bSetUp && Projectiles.bSetUp))
 	{
 		return false;

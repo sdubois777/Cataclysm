@@ -10070,6 +10070,61 @@ namespace CataclysmStatExemptionTest
 		System->SetStatInputs(MoveTemp(Inputs));
 	}
 
+	/**
+	 * `can_shotgun`, asked by `UCataclysmSkillTemplate::CanShotgun` with the skill's own tags, wherever a group's record
+	 * is made (`NewGroupRecord`). The shotgun stat, ruled 2026-12-05. Two fighters, each with the same swing; one holds
+	 * the flag scoped to `Type.Trap`, as the trap row grants it. Its swing tagged `Type.Trap` can shotgun and makes no
+	 * record; the same swing re-tagged `Type.Melee` cannot, so the answer really follows the skill's tags.
+	 */
+	void ProbeCanShotgun(FAutomationTestBase& Test)
+	{
+		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+		if (!Test.TestNotNull(TEXT("a world"), World))
+		{
+			return;
+		}
+		ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+
+		FScopedFighter Plain(World, /*AttackDamage=*/0.0f);
+		FScopedFighter Flagged(World, /*AttackDamage=*/0.0f);
+		GrantFlatRequiring(Flagged.Actor, UCataclysmSkillTemplate::CanShotgunStat, 1.0f, TEXT("Type.Trap"));
+
+		const auto TrapSwing = [&Test](FScopedFighter& Who) -> UCataclysmStrikeSkill*
+		{
+			const FGameplayAbilitySpecHandle Handle = Who.AbilitySystem->GiveAbilityInSlot(
+				UCataclysmStrikeSkill::StaticClass(), ECataclysmAbilitySlot::Heavy,
+				/*Level=*/1, Who.Actor);
+			FGameplayAbilitySpec* Spec = Who.AbilitySystem->FindAbilitySpecFromHandle(Handle);
+			UCataclysmStrikeSkill* Skill =
+				Spec ? Cast<UCataclysmStrikeSkill>(Spec->GetPrimaryInstance()) : nullptr;
+			if (Skill)
+			{
+				Skill->Params = UCataclysmSkillShapes::ParseParams(TEXT("Radius=3; Angle=360"));
+				Skill->SkillTags = UCataclysmSkillShapes::TagsFromCell(TEXT("Type.Trap"));
+			}
+			Test.TestNotNull(TEXT("set-up: a swing is granted"), Skill);
+			return Skill;
+		};
+		const UCataclysmStrikeSkill* PlainSwing = TrapSwing(Plain);
+		UCataclysmStrikeSkill* FlaggedSwing = TrapSwing(Flagged);
+		if (!PlainSwing || !FlaggedSwing)
+		{
+			return;
+		}
+
+		Test.TestFalse(TEXT("a trap skill without can_shotgun cannot shotgun"), PlainSwing->CanShotgun());
+		Test.TestTrue(TEXT("and its groups are limited: it makes a record"), PlainSwing->NewGroupRecord().IsValid());
+		Test.TestTrue(TEXT("a trap skill holding can_shotgun for Type.Trap can shotgun, so CanShotgun really reads "
+						   "can_shotgun"),
+					  FlaggedSwing->CanShotgun());
+		Test.TestFalse(TEXT("and it makes no record, so nothing limits its groups"),
+					   FlaggedSwing->NewGroupRecord().IsValid());
+
+		FlaggedSwing->SkillTags = UCataclysmSkillShapes::TagsFromCell(TEXT("Type.Melee"));
+		Test.TestFalse(TEXT("the same skill tagged Type.Melee cannot, so the flag is asked with the skill's own tags"),
+					   FlaggedSwing->CanShotgun());
+	}
+
 	/** What one blow took from a defender's energy shield and from its health. */
 	struct FShieldAndHealthLost
 	{
@@ -17294,6 +17349,8 @@ namespace CataclysmStatExemptionTest
 			{TEXT("fervour_kill_decay_per_second"), &ProbeConditionedFervourKillDecayPerSecond},
 			{TEXT("fervour_kill_decay_grace_seconds"), &ProbeConditionedFervourKillDecayGraceSeconds},
 			{TEXT("melee_arc_full_circle"), &ProbeMeleeArcFullCircle},
+			// THE SHOTGUN STAT (ruled 2026-12-05): a flag asked with the skill's tags where a group's record is made.
+			{TEXT("can_shotgun"), &ProbeCanShotgun},
 			{TEXT("potion_kill_charges_less_percent"), &ProbePotionKillChargesLess},
 			{TEXT("potion_heal_less_percent_per_drink"), &ProbePotionHealLessPerDrink},
 			{TEXT("minion_held_longest_becomes_your_equal"), &ProbeSecondSelf},
