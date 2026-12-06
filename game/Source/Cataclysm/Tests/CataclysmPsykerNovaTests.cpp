@@ -486,8 +486,8 @@ bool FCataclysmPsykerNovaStrikesTheOpen::RunTest(const FString&)
 	//   item has no collision at all and a trap is a pawn the channel does not meet, so neither reaches the trace's
 	//   filter on parts that are not WorldStatic; this box is what does (the coordinating session, 2026-12-05).
 	// NO PAWN MEETS THE CHANNEL IN PLAY: a character's capsule and mesh take the engine's Pawn and CharacterMesh
-	// profiles, and both ignore Visibility. So the turret's capsule is set to block it here, so that a pawn reaches the
-	// trace's pawn branch. That capsule's object type is Pawn, so the object-type check after the branch would ignore
+	// profiles, and both ignore Visibility. So its Soul Anchor's capsule is set to block it here, so that a pawn reaches
+	// the trace's pawn branch. That capsule's object type is Pawn, so the object-type check after the branch would ignore
 	// it as well: the two overlap, and a test failing with the branch broken shows the test notices a pawn treated as
 	// cover, not that the branch alone is needed (the coordinating session, 2026-12-05).
 	// THEN the pillar is broken, as in the channel: the drawn area is traced again and takes in the floor behind it, and
@@ -552,7 +552,6 @@ bool FCataclysmPsykerNovaStrikesTheOpen::RunTest(const FString&)
 		BehindTheTurret ? ACataclysmMinion::Spawn(BehindTheTurret, NovaOutAlong(Middle, -P - A, 1000.0f),
 												  /*Lifetime=*/600.0f, /*bBurns=*/false, TEXT("BoltTurret"))
 						: nullptr;
-	const FVector TurretAtSpawn = Turret ? Turret->GetActorLocation() : FVector::ZeroVector;
 	if (!TestNotNull(TEXT("set-up: a player behind the pillar"), BehindThePillar)
 		|| !TestNotNull(TEXT("set-up: one in the open"), InTheOpen) || !TestNotNull(TEXT("set-up: an anchor"), Anchor)
 		|| !TestNotNull(TEXT("set-up: one behind the anchor"), BehindTheAnchor)
@@ -566,42 +565,25 @@ bool FCataclysmPsykerNovaStrikesTheOpen::RunTest(const FString&)
 	GiveHealth(BehindThePillar, 100000.0f);
 	GiveHealth(BehindTheTurret, 100000.0f);
 	Boss->SoulAnchors.Emplace(Anchor);
-	// ITS TURRET IS A PAWN, a minion and so a character, and here its capsule blocks the channel, so the line to its
-	// player meets it (THE CONTROL) and it is the pawn branch that lets the line through.
+	// ITS TURRET IS A PAWN, a minion and so a character. It shelters nothing for two reasons, either enough: its capsule
+	// and mesh ignore the channel, and it stands from the floor to 90 cm, below the trace's 1 m (the diagnostic run of
+	// 2026-12-05 printed its capsule from Z 0 to 90 against a trace at 100).
 	TestTrue(TEXT("**its Bolt Turret is a pawn**"), Turret->IsA<APawn>());
-	if (!TestNotNull(TEXT("set-up: its turret's capsule"), Turret->GetCapsuleComponent()))
+	// ITS SOUL ANCHOR'S CAPSULE BLOCKS THE CHANNEL HERE, so the line to the one behind it meets it (THE CONTROL) and it
+	// is the pawn branch that lets the line through. An anchor is an enemy character, tall enough to stand in the line.
+	if (!TestNotNull(TEXT("set-up: its anchor's capsule"), Anchor->GetCapsuleComponent()))
 	{
 		return false;
 	}
-	Turret->GetCapsuleComponent()->SetCollisionResponseToChannel(ECC_Visibility, ECR_Block);
+	Anchor->GetCapsuleComponent()->SetCollisionResponseToChannel(ECC_Visibility, ECR_Block);
 	{
 		FHitResult Raw;
 		const FVector From = Boss->PsychicNovaTraceOrigin();
-		const FVector Toward(BehindTheTurret->GetActorLocation().X, BehindTheTurret->GetActorLocation().Y, From.Z);
+		const FVector Toward(BehindTheAnchor->GetActorLocation().X, BehindTheAnchor->GetActorLocation().Y, From.Z);
 		const bool bMet = World->LineTraceSingleByChannel(Raw, From, Toward, ECC_Visibility,
 			FCollisionQueryParams(SCENE_QUERY_STAT(CataclysmPsykerNovaTest), false, Boss));
-		TestTrue(TEXT("CONTROL: a plain trace on the channel toward the player behind its turret meets the turret"),
-				 bMet && Raw.GetActor() == Turret);
-		// WHY IT MET WHAT IT MET (the diagnostic run of 2026-12-05): the line, the turret's capsule against it, and
-		// whether the capsule is in the physics scene at all.
-		const UCapsuleComponent* Capsule = Turret->GetCapsuleComponent();
-		const FBodyInstance* Body = Capsule->GetBodyInstance();
-		const FVector At = Turret->GetActorLocation();
-		const FVector CapsuleAt = Capsule->GetComponentLocation();
-		const float Half = Capsule->GetScaledCapsuleHalfHeight();
-		AddInfo(FString::Printf(
-			TEXT("Turret diagnostic: trace from %s to %s; met %s at %.1f cm. Turret at spawn %s, at the trace %s; capsule "
-				 "at %s, radius %.1f, half height %.1f, Z %.1f to %.1f; %.1f cm from the line. Capsule registered %d, "
-				 "physics state created %d, IsCollisionEnabled %d, CollisionEnabled %d, actor collision %d, body instance %d, "
-				 "valid body %d, object type %d, Visibility response %d."),
-			*From.ToString(), *Toward.ToString(), bMet ? *GetNameSafe(Raw.GetActor()) : TEXT("nothing"),
-			bMet ? Raw.Distance : -1.0f, *TurretAtSpawn.ToString(), *At.ToString(), *CapsuleAt.ToString(),
-			Capsule->GetScaledCapsuleRadius(), Half, CapsuleAt.Z - Half, CapsuleAt.Z + Half,
-			FMath::PointDistToSegment(FVector(CapsuleAt.X, CapsuleAt.Y, From.Z), From, Toward),
-			Capsule->IsRegistered() ? 1 : 0, Capsule->IsPhysicsStateCreated() ? 1 : 0, Capsule->IsCollisionEnabled() ? 1 : 0,
-			static_cast<int32>(Capsule->GetCollisionEnabled()), Turret->GetActorEnableCollision() ? 1 : 0,
-			Body ? 1 : 0, Body && Body->IsValidBodyInstance() ? 1 : 0, static_cast<int32>(Capsule->GetCollisionObjectType()),
-			static_cast<int32>(Capsule->GetCollisionResponseToChannel(ECC_Visibility))));
+		TestTrue(TEXT("CONTROL: a plain trace on the channel toward the one behind its anchor meets the anchor"),
+				 bMet && Raw.GetActor() == Anchor);
 	}
 
 	// A DROPPED ITEM AND A DEPLOYED TRAP, each 10 m out on a line of its own with a creature 14 m out behind it: 67.5 and
@@ -709,8 +691,8 @@ bool FCataclysmPsykerNovaStrikesTheOpen::RunTest(const FString&)
 		return false;
 	}
 
-	// WHAT A PLAIN TRACE ON THE CHANNEL MEETS ON EACH OF THESE LINES, said in the log: the turret, whose capsule was set
-	// to block it above, and nothing on the item's and the trap's lines (the run of 2026-12-05).
+	// WHAT A PLAIN TRACE ON THE CHANNEL MEETS ON EACH OF THESE LINES, said in the log: nothing, on the turret's, the
+	// item's and the trap's lines (the runs of 2026-12-05).
 	for (const TPair<const TCHAR*, const AActor*>& Behind :
 		 TArray<TPair<const TCHAR*, const AActor*>>{{TEXT("its turret"), BehindTheTurret},
 													{TEXT("a dropped item"), BehindTheItem},
