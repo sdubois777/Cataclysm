@@ -3948,7 +3948,10 @@ namespace CataclysmStatExemptionTest
 			return;
 		}
 		Test.TestEqual(TEXT("a plain caster's blink leaves two zones"), Plain.LiveZones, 2);
-		Test.TestEqual(TEXT("and four after a second blink"), Plain.LiveZonesAfterASecondBlink, 4);
+		// THREE, NOT FOUR, SINCE GROUND OF ONE SKILL MERGES (ruled 2026-12-06): the second blink begins where the first
+		// arrived, so its start patch merges into the first blink's arrival patch and grows it.
+		Test.TestEqual(TEXT("and three after a second blink, which merges a patch into the first's"),
+			Plain.LiveZonesAfterASecondBlink, 3);
 		Test.TestEqual(TEXT("a carrying caster is left with one"), OnlyOne.LiveZones, 1);
 		Test.TestEqual(TEXT("and with one after a second blink"), OnlyOne.LiveZonesAfterASecondBlink, 1);
 	}
