@@ -54,6 +54,7 @@
 #include "AbilitySystem/CataclysmPlantedWeapon.h"
 #include "AbilitySystem/CataclysmSkillEffects.h"
 #include "AbilitySystem/CataclysmSkillSlots.h"
+#include "AbilitySystem/CataclysmShapeParamRows.h"
 // For the persistent geometry a skill leaves: a pit, a wall, a fissure
 // or a thicket. Five rows across the Spear and the Warhammer. Issue #37.
 #include "AbilitySystem/CataclysmTerrain.h"
@@ -942,6 +943,42 @@ void UCataclysmSkillTemplate::WhenTheSwingConnects(TFunction<void()> Blow)
 		Delay, /*bLoop=*/false);
 }
 
+namespace
+{
+	/** The owner a skill's rows are asked of: the ability system in `ActorInfo`, as the game's own. */
+	const UCataclysmAbilitySystemComponent* RowOwnerIn(const FGameplayAbilityActorInfo* ActorInfo)
+	{
+		return ActorInfo ? Cast<UCataclysmAbilitySystemComponent>(ActorInfo->AbilitySystemComponent.Get()) : nullptr;
+	}
+}
+
+FCataclysmSkillShapeParams UCataclysmSkillTemplate::StampedParamsOf() const
+{
+	const bool bWrittenSinceTheRebuild = !bParamsRebuilt
+		|| !FCataclysmSkillShapeParams::StaticStruct()->CompareScriptStruct(&Params, &LastRebuiltParams, PPF_None);
+	return bWrittenSinceTheRebuild ? Params : StampedParams;
+}
+
+FCataclysmSkillShapeParams UCataclysmSkillTemplate::CurrentParams(const FGameplayAbilityActorInfo* ActorInfo) const
+{
+	// A class default has no owner and no use; asking it for its actor information trips an engine ensure.
+	const FGameplayAbilityActorInfo* const Asked = ActorInfo ? ActorInfo : (IsInstantiated() ? GetCurrentActorInfo() : nullptr);
+	return UCataclysmShapeParamRows::ParamsFor(StampedParamsOf(), Shape(), SkillTags, RowOwnerIn(Asked));
+}
+
+void UCataclysmSkillTemplate::PreActivate(const FGameplayAbilitySpecHandle Handle,
+										  const FGameplayAbilityActorInfo* ActorInfo,
+										  const FGameplayAbilityActivationInfo ActivationInfo,
+										  FOnGameplayAbilityEnded::FDelegate* OnGameplayAbilityEndedDelegate,
+										  const FGameplayEventData* TriggerEventData)
+{
+	StampedParams = StampedParamsOf();
+	Params = UCataclysmShapeParamRows::ParamsFor(StampedParams, Shape(), SkillTags, RowOwnerIn(ActorInfo));
+	LastRebuiltParams = Params;
+	bParamsRebuilt = true;
+	Super::PreActivate(Handle, ActorInfo, ActivationInfo, OnGameplayAbilityEndedDelegate, TriggerEventData);
+}
+
 void UCataclysmSkillTemplate::EndAbility(
 	const FGameplayAbilitySpecHandle Handle,
 	const FGameplayAbilityActorInfo* ActorInfo,
@@ -1360,7 +1397,11 @@ bool UCataclysmSkillTemplate::CanActivateAbility(
 	// trade is an exchange of places, and with a creature behind a wall it would carry the character through the
 	// wall. `ThingsCommandedInSightOf` says what blocks the sight. With nothing in sight, the press is refused here,
 	// before anything is spent.
-	if (Params.MovementMode == ECataclysmMovementMode::Swap
+	//
+	// THE MODE THE PLAYER'S ROWS LEAVE IT, asked now (issue #3098): a row may turn a stamped Swap into another mode,
+	// and this is decided before the use that would rebuild `Params`. No row sets Swap, so only a stamped one is asked.
+	if (StampedParamsOf().MovementMode == ECataclysmMovementMode::Swap
+		&& CurrentParams(ActorInfo).MovementMode == ECataclysmMovementMode::Swap
 		&& UCataclysmCommand::ThingsCommandedInSightOf(
 			   ActorInfo ? ActorInfo->AvatarActor.Get() : Avatar(),
 			   ScaledRangeCm()).IsEmpty())
@@ -2214,7 +2255,7 @@ int32 UCataclysmSkillTemplate::ApplyNamedEffectsTo(AActor* Target,
 	// Spear's Skewer releases what it pinned; both need a thing to move rather
 	// than a tag to copy, which is why they are not handled here.
 	if (Applied > 0 && Params.OnDeathRangeCm > 0.0f
-		&& Params.OnDeath.Equals(TEXT("SpreadDebuff"), ESearchCase::IgnoreCase))
+		&& UCataclysmShapeParamRows::ListHolds(Params.OnDeath, TEXT("SpreadDebuff")))
 	{
 		UCataclysmCurseSpread* Mark = UCataclysmCurseSpread::MarkOn(Target, Self, Params.OnDeathRangeCm);
 
@@ -2235,7 +2276,7 @@ int32 UCataclysmSkillTemplate::ApplyNamedEffectsTo(AActor* Target,
 	// slice DS3: the Greataxe's Death Rattle, "any that dies while it rattles rises at once as a husk, the same husk
 	// Shallow Graves raises", written as `OnDeath=Rise; RisesAs=Husk`. Marked only when something was laid, as the
 	// spreading curse above is; what rises is read from the Summon row of this skill's damage type that raises the kind.
-	if (Applied > 0 && !Params.RisesAs.IsEmpty() && Params.OnDeath.Equals(TEXT("Rise"), ESearchCase::IgnoreCase))
+	if (Applied > 0 && !Params.RisesAs.IsEmpty() && UCataclysmShapeParamRows::ListHolds(Params.OnDeath, TEXT("Rise")))
 	{
 		UCataclysmRisingCurse::MarkOn(Target, Self, Params.RisesAs, Type.ToString(), Laying);
 	}
@@ -2755,7 +2796,19 @@ float UCataclysmSkillTemplate::HeldMeleeReachCm(const AActor* Self)
 float UCataclysmSkillTemplate::ScalingUnits(int32 ConsumedCount,
 										   bool bThisTargetConsumed) const
 {
-	if (Params.ScalingSource.Equals(TEXT("HealthMissing"), ESearchCase::IgnoreCase))
+	// EVERY SOURCE LISTED, their units added (issue #3098). A skill's own row names one; a player's row may add more.
+	float Units = 0.0f;
+	for (const FString& Source : UCataclysmShapeParamRows::ListWords(Params.ScalingSource))
+	{
+		Units += UnitsFromOneSource(Source, ConsumedCount, bThisTargetConsumed);
+	}
+	return Units;
+}
+
+float UCataclysmSkillTemplate::UnitsFromOneSource(const FString& Source, int32 ConsumedCount,
+												 bool bThisTargetConsumed) const
+{
+	if (Source.Equals(TEXT("HealthMissing"), ESearchCase::IgnoreCase))
 	{
 		const UAbilitySystemComponent* AbilitySystem =
 			UCataclysmTargeting::AbilitySystemOf(Avatar());
@@ -2781,7 +2834,7 @@ float UCataclysmSkillTemplate::ScalingUnits(int32 ConsumedCount,
 		return FMath::Clamp((Maximum - Current) / Maximum * 100.0f, 0.0f, 100.0f);
 	}
 
-	if (Params.ScalingSource.Equals(TEXT("Meter"), ESearchCase::IgnoreCase))
+	if (Source.Equals(TEXT("Meter"), ESearchCase::IgnoreCase))
 	{
 		// HOW FAR A LASTING CHARGE HAS ALREADY WALKED. The Greatsword's
 		// Inexorable: "the further you walked, the harder it hits", written as
@@ -2803,7 +2856,7 @@ float UCataclysmSkillTemplate::ScalingUnits(int32 ConsumedCount,
 		return 0.0f;
 	}
 
-	if (Params.ScalingSource.Equals(TEXT("Second"), ESearchCase::IgnoreCase))
+	if (Source.Equals(TEXT("Second"), ESearchCase::IgnoreCase))
 	{
 		// HOW LONG A PLANTED WEAPON HAS STOOD IN THE GROUND. The Greatsword's
 		// Buried Fire: "erupt for damage that rises with how long you left it",
@@ -2828,14 +2881,14 @@ float UCataclysmSkillTemplate::ScalingUnits(int32 ConsumedCount,
 		return 0.0f;
 	}
 
-	if (Params.ScalingSource.Equals(TEXT("Consumed"), ESearchCase::IgnoreCase))
+	if (Source.Equals(TEXT("Consumed"), ESearchCase::IgnoreCase))
 	{
 		// EVERY OTHER ENEMY, so one fire put out is worth nothing. Extinction:
 		// "rising by 15% for every OTHER enemy consumed in the same instant".
 		return static_cast<float>(FMath::Max(0, ConsumedCount - 1));
 	}
 
-	if (Params.ScalingSource.Equals(TEXT("Consume"), ESearchCase::IgnoreCase))
+	if (Source.Equals(TEXT("Consume"), ESearchCase::IgnoreCase))
 	{
 		// ONE OR NOTHING, ASKED OF THE ENEMY IN FRONT. Quench: "any enemy
 		// already alight has their fire consumed and takes 50% more damage for
@@ -2843,7 +2896,7 @@ float UCataclysmSkillTemplate::ScalingUnits(int32 ConsumedCount,
 		return bThisTargetConsumed ? 1.0f : 0.0f;
 	}
 
-	if (Params.ScalingSource.Equals(TEXT("HitTaken"), ESearchCase::IgnoreCase))
+	if (Source.Equals(TEXT("HitTaken"), ESearchCase::IgnoreCase))
 	{
 		// HOW MANY BLOWS LANDED ON THE CASTER WHILE THE SWING WAS DRAWN BACK.
 		// The Greatsword's The Whole Weight: "every hit you take during the
@@ -2881,7 +2934,7 @@ float UCataclysmSkillTemplate::ScalingUnits(int32 ConsumedCount,
 		return 0.0f;
 	}
 
-	if (Params.ScalingSource.Equals(TEXT("Fervour"), ESearchCase::IgnoreCase))
+	if (Source.Equals(TEXT("Fervour"), ESearchCase::IgnoreCase))
 	{
 		// THE FERVOUR HELD AS THE BLOW LANDS. Issue #2885, the Death draft's N7, slice DS3: the Greataxe's Grim Swath,
 		// "208% weapon damage, 1% more for every 2 Fervour you hold, to at most 364%", written as `MoreDamagePer=0.5;
@@ -2891,7 +2944,7 @@ float UCataclysmSkillTemplate::ScalingUnits(int32 ConsumedCount,
 		return FervourHeldBy(Avatar());
 	}
 
-	if (Params.ScalingSource.Equals(TEXT("FervourSpent"), ESearchCase::IgnoreCase))
+	if (Source.Equals(TEXT("FervourSpent"), ESearchCase::IgnoreCase))
 	{
 		// THE FERVOUR THIS USE SPENT, ITS COST AMONG IT. Issue #2885, the Death draft's N13, slice DS4: the Wand's
 		// Requiem, "spend every Fervour you hold, the Ultimate's 50 among it ... 250% weapon damage, 1% more for every
@@ -2966,7 +3019,7 @@ float UCataclysmSkillTemplate::HitScaled(const TArray<AActor*>& Targets,
 	// PER TARGET OR PER USE, and only `Consume` is per target. Splitting the
 	// group for a source that is not would deal two identical blows in two
 	// calls, which changes nothing but costs a second pass over the targets.
-	if (!Params.ScalingSource.Equals(TEXT("Consume"), ESearchCase::IgnoreCase))
+	if (!UCataclysmShapeParamRows::ListHolds(Params.ScalingSource, TEXT("Consume")))
 	{
 		return HitTargets(Targets,
 						  ScaledDamagePercent(ScalingUnits(Consumed.Num(), false)));
@@ -3086,7 +3139,9 @@ FCataclysmWeaponSkill UCataclysmSkillTemplate::RowForItsTrap() const
 	Row.RowName = SkillRow;
 	Row.Description = SkillDescription;
 	Row.Shape = Shape();
-	Row.Params = Params;
+	// AS STAMPED, not as this use's rows left them (issue #3098): the trap's cast is a skill of its own, and its own
+	// `PreActivate` applies the player's rows when it goes off. Copying `Params` would apply them twice.
+	Row.Params = StampedParamsOf();
 	Row.Tags = SkillTags;
 	Row.CritChancePercent = CritChancePercent;
 	Row.DamagePercent = DamagePercentOverride;
@@ -3573,7 +3628,7 @@ float UCataclysmSkillTemplate::HitTargets(const TArray<AActor*>& Targets,
 	// pinned by something else has its pin refreshed rather than joining this
 	// line. Binding the hit list instead would put creatures in a line that were
 	// never held in it.
-	if (Params.OnDeath.Equals(TEXT("Release"), ESearchCase::IgnoreCase))
+	if (UCataclysmShapeParamRows::ListHolds(Params.OnDeath, TEXT("Release")))
 	{
 		UCataclysmPinnedLine::BindTogether(Pinned);
 	}
@@ -4104,15 +4159,26 @@ bool UCataclysmSkillTemplate::ApplyStatedAilmentTo(AActor* Self, AActor* Target,
 	}
 	// AND THE WAR WEAPON SKILLS' CHANCE AND MAGNITUDE (slice WS1, issue #2972): a chance below 100 rolls per blow, and the
 	// ailment lands at the row's magnitude, 1 by default, which is the magnitude every row had before.
-	if (Params.AilmentChancePercent < 100.0f)
+	if (!StatedAilmentChanceLands(Params.AilmentChancePercent))
 	{
-		const float Pinned = CVarCataclysmSkillAilmentRoll.GetValueOnAnyThread();
-		if ((Pinned >= 0.0f ? Pinned : FMath::FRandRange(0.0f, 100.0f)) >= Params.AilmentChancePercent)
-		{
-			return false;
-		}
+		return false;
 	}
 	return UCataclysmAilments::Apply(Self, Target, *Kind, /*Magnitude=*/FMath::Max(0.0f, Params.AilmentMagnitude), this);
+}
+
+bool UCataclysmSkillTemplate::StatedAilmentChanceLands(float ChancePercent)
+{
+	if (ChancePercent >= 100.0f)
+	{
+		return true;
+	}
+	const float Pinned = CVarCataclysmSkillAilmentRoll.GetValueOnAnyThread();
+	return (Pinned >= 0.0f ? Pinned : FMath::FRandRange(0.0f, 100.0f)) < ChancePercent;
+}
+
+float UCataclysmSkillTemplate::HealthShareOf(const AActor* Who)
+{
+	return CataclysmSkillTemplateHealth::ShareOf(Who);
 }
 
 void UCataclysmSkillTemplate::ApplyStatedHitMarksTo(AActor* Self, AActor* Target, float HealthShareBeforeBlow) const
@@ -4275,30 +4341,23 @@ float UCataclysmSkillTemplate::StrikeTheWallImpact(AActor* Self, AActor* Target)
 
 bool UCataclysmSkillTemplate::ForcedMovementNames(const TCHAR* Verb) const
 {
-	if (Params.ForcedMovement.IsEmpty())
-	{
-		return false;
-	}
-
-	TArray<FString> Named;
-	Params.ForcedMovement.ParseIntoArray(Named, TEXT(","), /*InCullEmpty=*/true);
-	for (const FString& One : Named)
-	{
-		if (One.TrimStartAndEnd().Equals(Verb, ESearchCase::IgnoreCase))
-		{
-			return true;
-		}
-	}
-	return false;
+	return UCataclysmShapeParamRows::ListHolds(ParamsNow().ForcedMovement, Verb);
 }
 
 bool UCataclysmSkillTemplate::ApplyForcedMovementTo(AActor* Self, AActor* Target,
 													float DamageDealt, bool bDisplacementsReplaced) const
 {
-	if (Params.ForcedMovement.IsEmpty() || !IsValid(Self) || !IsValid(Target))
+	// THE VERBS AS THE PLAYER'S ROWS GIVE THEM NOW (issue #3098), asked once: a rack's shot lands after its use ended,
+	// when `Params` holds the last use's rebuild, and a row gained since is what decides.
+	const FString Verbs = ParamsNow().ForcedMovement;
+	if (Verbs.IsEmpty() || !IsValid(Self) || !IsValid(Target))
 	{
 		return false;
 	}
+	const auto Names = [&Verbs](const TCHAR* Verb)
+	{
+		return UCataclysmShapeParamRows::ListHolds(Verbs, Verb);
+	};
 
 	// THE DISPLACEMENTS FIRST. A target that is going to be both moved and held
 	// must be moved before it is held, or the hold applies where the target is
@@ -4307,7 +4366,7 @@ bool UCataclysmSkillTemplate::ApplyForcedMovementTo(AActor* Self, AActor* Target
 	// cannot rise for 2 seconds."
 	// SKIPPED WHEN A ROW'S PULL TOWARD A POINT HAS ALREADY MOVED THE TARGET ON THIS BLOW (`LayTheLandedBlowsHolds`):
 	// the row's pull replaces this Pull or Drag and the Launch below. The holds further down still apply.
-	if (!bDisplacementsReplaced && (ForcedMovementNames(TEXT("Pull")) || ForcedMovementNames(TEXT("Drag"))))
+	if (!bDisplacementsReplaced && (Names(TEXT("Pull")) || Names(TEXT("Drag"))))
 	{
 		// TOWARD WHERE THE USE IS CAST, ruled 2026-10-14: a gadget's copy hauls its catch to the gadget.
 		if (bFreeRepeatHasOrigin)
@@ -4322,7 +4381,7 @@ bool UCataclysmSkillTemplate::ApplyForcedMovementTo(AActor* Self, AActor* Target
 		}
 	}
 
-	if (!bDisplacementsReplaced && ForcedMovementNames(TEXT("Launch")))
+	if (!bDisplacementsReplaced && Names(TEXT("Launch")))
 	{
 		UCataclysmSkillEffects::ApplyLaunch(Self, Target,
 											Params.ForcedMovementDistanceCm);
@@ -4332,14 +4391,14 @@ bool UCataclysmSkillTemplate::ApplyForcedMovementTo(AActor* Self, AActor* Target
 	// rules inside `ApplyKnockdown` and a pin against none of them; the reasoning
 	// for that difference is on `UCataclysmSkillEffects::ApplyPin` and the
 	// question is open as issue #1149.
-	if (ForcedMovementNames(TEXT("Knockdown")))
+	if (Names(TEXT("Knockdown")))
 	{
 		UCataclysmSkillEffects::ApplyKnockdown(
 			Self, Target, Params.ForcedMovementDuration, DamageDealt,
 			/*bKnockdownIsDesigned=*/true);
 	}
 
-	if (!ForcedMovementNames(TEXT("Pin")))
+	if (!Names(TEXT("Pin")))
 	{
 		return false;
 	}
@@ -4935,6 +4994,8 @@ ACataclysmGroundZone* UCataclysmSkillTemplate::LeaveAZoneFor(
 			// credits the row and, on a creature, is multiplied by the factor (F2). See `ACataclysmGroundZone`.
 			Zone->SkillRowItWasLeftWith = UCataclysmSkillLevels::RowThatLevels(LeftBy);
 			Zone->LevelFactorOnCreatures = static_cast<float>(UCataclysmSkillLevels::LevelFactorOf(LeftBy));
+			// AND THE SKILL'S AILMENT CHANCES, asked now with its tags, as a blow stamps them. Issue #3098, Part 4(a).
+			Zone->ChancesItCarries = UCataclysmAilments::ChancesFor(AbilitySystem, SkillTags);
 		}
 	}
 

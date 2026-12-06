@@ -11082,3 +11082,43 @@ class TestASetRowCarriesItsNumberInItsOwnColumn:
     def test_a_set_number_cell_that_is_not_a_whole_number_from_1_is_refused(self, cell):
         with pytest.raises(gen.DataError, match="set number"):
             gen.set_number(cell, 2)
+
+class TestTheRollOfASkillsAilmentsWithNoBlow(GadgetRowsOnAMadeUpSheet):
+    """`roll_skill_ailments`, issue #3098 Part 4(b): the event skill's ailment
+    chances rolled with no blow, the row's value added to its ailment's chance,
+    within its Event Value in metres. Carried through under a made-up sentence
+    and refused by nothing; each wrong shape refused by name. The shipped
+    sheets carry no such row yet."""
+
+    TAG = "Type.Trap"
+    WORDS = ("Using a skill rolls its ailments on every enemy within 4 metres, "
+             "with 10%-20% added chance to bleed")
+    ROW = {"Value Low": 10, "Value High": 20, "Required Tags": "Type.Trap",
+           "Action": "roll_skill_ailments", "Action Event": "skill_use",
+           "Ailment": "Bleed", "Event Value": 4, "Trigger Cooldown": 0}
+
+    def test_the_row_is_carried_through_and_is_not_refused(self, tmp_path):
+        out = self.out(tmp_path, self.WORDS, [self.ROW])
+        assert [(row["Action"], row["ActionEvent"], row["ValueLow"], row["ValueHigh"],
+                 row["Ailment"], row["EventValue"], row["RequiredTags"])
+                for row in out] == [
+            ("roll_skill_ailments", "skill_use", 10.0, 20.0, "Bleed", 4.0, "Type.Trap")]
+        assert self.validation(out) == []
+
+    def test_a_row_the_game_would_read_wrongly_is_refused(self, tmp_path):
+        """THE CONTROL is the row above, carried through."""
+        for change, said in (
+                ({"Ailment": None}, r"adds its chance to '\(none\)'"),
+                ({"Ailment": "Stagger"}, "adds its chance to 'Stagger'"),
+                ({"Event Value": 11}, "rolls its ailments within 11 metres"),
+                ({"Value Kind": "flat"}, "states Value Kind 'flat'")):
+            with pytest.raises(gen.DataError, match=said):
+                self.out(tmp_path, self.WORDS, [dict(self.ROW, **change)])
+
+    def test_a_chance_past_a_hundred_is_refused(self, tmp_path):
+        """A roll's value is the chance it adds, above 0 and up to 100. The words
+        state the same range, so this check is the only refusal the row meets.
+        THE CONTROL is the row above, carried through."""
+        words = self.WORDS.replace("10%-20%", "150%-160%")
+        with pytest.raises(gen.DataError, match="adds a chance of 150 to 160 to its ailment"):
+            self.out(tmp_path, words, [dict(self.ROW, **{"Value Low": 150, "Value High": 160})])

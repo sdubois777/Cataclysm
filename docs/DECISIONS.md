@@ -209,6 +209,262 @@ Two things in the first fight's log were read as likely and were not confirmed:
 
 ---
 
+## 2026-12-05 — An enchantment can change a skill's shape parameters, the rows combine, and ground and no-blow effects roll the skill's ailment chances
+
+**Affects:** `game/Source/Cataclysm/AbilitySystem/CataclysmShapeParamRows.h` and `.cpp` (`ParamsFor`, `Stats`,
+`ShapesThatActOn`, `ListHolds`, `SummonDurationFor`), `CataclysmSkillTemplate.h` and `.cpp` (`PreActivate`,
+`CurrentParams`, `StampedParamsOf`, `ParamsNow`, `ScalingUnits`, `UnitsFromOneSource`, `LeaveAZoneFor`),
+`CataclysmSkillTemplates.h` and `.cpp` (`ScalingCountOf`, the aura's `Reserves`, `SummonReplacementAt`), the readers in
+`CataclysmSkillShape.cpp`, `CataclysmWoundBurst.cpp`, `CataclysmKillFervour.cpp`, `CataclysmMinion.cpp`,
+`CataclysmNecromancerArmy.cpp`, `CataclysmRisingCurse.cpp` and `CataclysmRisenImps.cpp`, `CataclysmAilments.h` and
+`.cpp` (`RollChancesOn`), `CataclysmGroundZone.h` and `.cpp` (`ChancesItCarries`), `CataclysmAbilitySystemComponent.h`
+and `.cpp` and `CataclysmStatPipeline.h` and `Items/CataclysmItem.cpp` (the `roll_skill_ailments` action),
+`Character/CataclysmPlayerClassStats.cpp` (`StatsWithNoAttribute`), `CataclysmProjectile.h` and `.cpp` (a flown shot's
+ailment chance and marks), the rack, marked-area, plant and possession paths in `CataclysmSkillTemplates.cpp`
+(`ProjectilesOfOneThrow`, `ThrowOne`, `ThrowOneAtTheMarkedArea`, `FinishOneShot`, `OnRackShotFinished`,
+`PullTheWeaponFree`, `Possess`), `tools/generate_datatables.py`, and the tests named
+under "What guards it". Issue #3098, Parts 1, 2 and 4.
+
+### What was decided
+
+**Until this change an enchantment could not change a skill's ShapeParams.** They were parsed once from the Weapon
+Skills row and copied onto the ability when it was granted (`UCataclysmWeaponSkills::StampOnto`). `docs/Skill_Enchantments.md`
+recommended one general step for this before building its PARTIAL proposals one by one, and #3098 asked for it.
+
+**The step: 44 stats, `shape_<key>` or `shape_<key>_<word>`, reach twelve keys.** The numbers `Interval`, `Duration`,
+`ChargeTime`, `Count` and `MaxTargets`; the flag `Returns`; the list keys `ForcedMovement`, `Immune`, `OnDeath` and
+`ScalingSource`, one stat per word the code acts on; and the one-value keys `Mode` and `Terrain`, one stat per word.
+`Pierce` and `Bounces` already had stats (`projectile_pierce_all`, `projectile_bounces`) and are not touched. Every new
+stat is in `StatsWithNoAttribute()` and the generator's list of the same, and a row is scoped to one skill by its three
+tags, as every skill-specific enchantment is.
+
+**When the rows are read. The coordinating session's judgement** (2026-12-04, refined 2026-12-05):
+
+- `UCataclysmShapeParamRows::ParamsFor` returns the skill's stamped parameters with the owner's rows applied, asked with
+  the skill's tags at that moment. **It stores nothing.**
+- `PreActivate`, which the engine runs before every shape's `ActivateAbility`, stores its result in `Params`. So a row
+  gained or lost counts at the next use, whatever changed it: an item equipped or removed, a passive spent, a level
+  gained or a timed grant. Spending a passive re-grants nothing, so a copy written at the grant would have gone stale.
+- **A reader that decides outside a use asks for the rows when it decides**, through `CurrentParams` or `ParamsFor`:
+  the Movement shape's `Swap` check in `CanActivateAbility`, the aura's reservation, a summon's replacement, a wound
+  that bursts or gores at a death, the kill count of a fervour buff, the rack shot's forced movement, a projectile's
+  `OnDeath=Release` where its flight ends, a trap cast from the enemy's row, and the lifetimes of a Husk, a risen
+  curse and a risen imp. **An effect that outlives its use reads the player's enchantments at the moment it decides,
+  not at the cast.** So a gear swap while a projectile is in flight changes what it does when it lands.
+- Left on the data row, and said so here: `WildMagic`'s charge time, the Corrupted Stalker, and `FindTheRowThatRaises`,
+  which filters on the stamped Duration. None of the three is reached by a skill-specific row today.
+
+**How rows combine. The owner's ruling** (2026-12-05, through the coordinating session), verbatim:
+
+> "The point of the skill enchantments is to be able to apply a variety of effects to your skills so they all interact
+> and change. When possible, they should combine"
+
+It replaced the coordinating session's earlier ruling that, across items, the higher rolled value wins a setting. So:
+
+- **Numbers go through the stat pipeline** on the skill's own figure: Flat, Increased and More rows all count, the
+  result is never below 0, and a count is rounded and never below 1. **Only a figure the skill states above 0 is
+  changed.** A row cannot give a skill a duration, a charge time or a count it does not have, because a skill with no
+  hold or no timer has nothing in its code for the figure to drive. **This is the building session's judgement.**
+- **A projectile's `Count` is changed only on a skill that throws repeatedly** (`Count` above 1 and an `Interval`). A
+  single throw's extra shots are `projectile_count`'s, and a `Count` on one would turn a fan into a rack.
+- **The list keys gain every word given.** Two `OnDeath` words both happen at a death, and two `ForcedMovement` words
+  both land. `OnDeath` and `ScalingSource` were one-value fields until now; every reader of them now asks whether the
+  list holds the word (`UCataclysmShapeParamRows::ListHolds`). Every `OnDeath` word shares the skill's one
+  `OnDeathRangeCm` and `OnDeathAilment`.
+- **For `ScalingSource`, the units of every source add before the one per-unit figure.** A skill scaling with both
+  kills and seconds counts kills plus seconds. **The coordinating session's judgement, provisional, to be re-tuned from
+  play.**
+- **No row gives `OnDeath=Gore`.** Gore needs an `OnDeathAilment`, and a skill's row may state one only beside
+  `OnDeath=Gore`, so the only skill a Gore row could change already gores; the stat `shape_on_death_gore` would have
+  changed nothing anywhere, and was removed before merging when the first Unreal run's stat probe could not stamp a
+  skill for it. A Gore row carrying its own ailment would need a new stat, and is not built.
+- **A word is given only to a skill whose shape acts on it**, and only when the skill states what the word needs
+  (`FervourSpent` needs `SpendsAllFervour`, for example). The table of which shapes act on each word is
+  `ShapesThatActOn` in `CataclysmShapeParamRows.cpp`, and the generator reads that table, so it refuses a row on a skill
+  that would ignore it and the two cannot disagree.
+
+**`Mode` and `Terrain` hold one value, and that is kept in the data. The owner's ruling** (2026-12-05, through the
+coordinating session), verbatim:
+
+> "Yeah obviously certain stuff doesnt work right, however that should be managed by the skill enchantments available.
+> So you shouldn't have one for a movement skill that changes it to a charge, and another that changes it to a teleport.
+> One or the other, offering both is just inviting problems"
+
+- At most one row that can reach a skill may set its `Mode`, and at most one its `Terrain`. A Python data test reads
+  every table that can give the player a stat and fails naming the skill and both rows. A row setting either must be
+  scoped to a skill; one that reaches every skill fails the same test.
+- If two values still meet at run time (a hand-made row), the skill keeps its own value and a warning is logged.
+- **Not done here:** the owner's rule asks for "the moves in order" once Demonic's multi-leg movement exists. Until
+  then `Mode` is one movement per use.
+
+**Each skill's three tags name it alone** (#3098, Part 2). A data test fails when two named rows of the Weapon Skills
+sheet share their weapon, element and slot tags, or two auras share an element, naming both rows. A skill-specific row
+reaches its skill through those three tags, so a shared combination would give one skill's enchantments to another.
+
+**Ground and no-blow effects roll the skill's ailment chances** (#3098, Part 4). Until now a skill's chances, and the
+player's `*_chance` stats, were rolled only on a landed blow. The rows that lay an ailment from a pool or a trail (21
+rows in `docs/Skill_Enchantments.md`) or with no blow at all (23 rows) could not be met by data.
+
+- **The shared roll.** `UCataclysmAilments::RollChancesOn` is the core of `RollOnLandedBlow`, taking a map of chances.
+  `RollOnLandedBlow` builds the map from the blow and calls it, so a blow rolls exactly as before.
+- **Ground.** A zone a skill leaves carries that skill's chances, asked with its tags when it is left
+  (`ChancesItCarries`), and its sweep rolls them on each enemy it damaged. A bleed needs damage that reached health, as
+  on a blow. The zone's own ailment is laid as before. **The building session's judgement, accepted by the coordinating
+  session:** until now damage over time carried no chance, and a zone's sweep is now the one exception.
+- **No blow.** A new pool action, `roll_skill_ailments`, rolls the event skill's chances plus the player's `*_chance`
+  for each ailment, with the row's Value added to the ailment it names, on the event's target or on every enemy within
+  its Event Value in metres (at most 10). The generator refuses a Value outside 0 to 100, an unnamed ailment, Stagger
+  and Random Debuff, and the Fraction Of, Value Kind and Scale cells.
+- **With no blow, a bleed lands only on a target with no energy shield left.** It follows the owner's rule of
+  2026-11-26 that "bleed should be the only ailment that doesn't apply against energy shield"; with no blow there is
+  no damage to health to read, so the shield left is what decides. **The building session's judgement, accepted by
+  the coordinating session.**
+
+**Every instance a use makes gets what a row adds** (#3098). **The owner added a rule the same day** (2026-12-05,
+through the coordinating session), verbatim:
+
+> "Another example of something that should work, if an enchantment adds multiple projectiles, and another enchantment
+> makes them explode, then all of your projectiles from that skill should explode. See what I'm saying? Things need to
+> be able to be combined in order to create an interesting build"
+
+The coordinating session's rule for this change, from it: an effect an enchantment gives a skill applies to every
+instance that use creates, including instances that another enchantment added (extra projectiles from Count,
+returned projectiles, extra summons, extra targets, chained or split hits). Here that meant each projectile of a fan,
+each throw of a rack, each point of a scattered rack, each returning shot and each extra summon. Every path that
+skipped what a finished shot or a landed blow lays was fixed here, each with a test:
+
+1. **Each throw of a rack is fanned as a single throw is.** `ProjectilesOfOneThrow` answers one plus what
+   `projectile_count` adds, and `ThrowOne` fires that many round the aim, ten degrees apart. **This replaces, for racks
+   only, the ruling of 2026-10-12 (R5) that a rack fires one at a time.** `ProjectilesOfOneUse` still answers one for a
+   rack, because a use of a rack is still one throw at a time. A rack carrying no row throws one a throw, exactly as
+   before. Reaches Butcher's Bill, Restless Spirits, None Spared and Artillery Barrage, and only for a player carrying
+   `projectile_count`: `Positive_Skills_get_1_4_to_projectile_count#1` (scoped `Type.Projectile`, which all four carry)
+   and `SoulCollector_capstone_50#4` and `#8`.
+2. **Each shot of a rack leaves what a finished shot leaves** (`FinishOneShot`, run by `OnRackShotFinished`): the
+   ground its row states, the zone a row gives a shot that states none, the caster's minions and remains detonated
+   along its flight, curses spread, an `OnDeath` Release, and a buried weapon. Until now a rack's axes left none of
+   these. None of the four shipped racks states ground or an `OnDeath` word, so what changes in play is what a player's
+   rows give: `Positive_Your_spells_leave_a_persistent_AOE_zone_at_the_i#1` (scoped `Type.Spell`) now reaches Restless
+   Spirits' shots, and Mantle of Bone's remains detonation now reaches every rack's shots.
+3. **A rack that puts nothing in the air strikes through `HitTargets`** and lays the row's named effects after it.
+   Until now it called `ApplyHit` by hand and laid no `Burn=1`, no stated ailment or War mark, no forced movement and
+   no named effect. No shipped rack states no speed and no `ScatterRadius`, so nothing shipped changes.
+4. **A scattered rack throws one point for each projectile of the throw** (`ThrowOneAtTheMarkedArea`), each its own
+   point of the spiral, and each leaves what a finished shot leaves: the row zone, and the caster's minions and remains
+   detonated. Until now a point left neither. Reaches Artillery Barrage.
+5. **A planted weapon's eruption lays the row's named effects** (`PullTheWeaponFree`), as `SwingOnce` does after its
+   blow. Buried Fire, the shipped plant, states no `Effect`, so nothing shipped changes.
+6. **A possession's blow lays the row's named effects** (`Possess`), while the target is still held alive. Subjugate,
+   the shipped possession, states no `Effect`, so nothing shipped changes.
+
+**A flown shot rolls its row's ailment chance and lays its War marks** (#3098, ruled by the coordinating session
+2026-12-05). Until now a projectile's contact laid its row's ailment certainly and at magnitude one, whatever
+`AilmentChance` and `AilmentMagnitude` said, and laid none of `ApplyStatedHitMarksTo`'s marks (armour removed, damage
+taken increased, the stagger and the execute), which every blow through `HitTargets` lays. It now does both, by the same
+rule as the ailment: landed, not evaded, and carrying damage. This changes the first shot of three shipped skills:
+
+- **Thrown Axe** (`War_Axe_Special`, `AilmentChance=40`) and **Bolas** (`War_Fist_Special`, `AilmentChance=40`) now
+  bleed 40% of the time, as their text says ("Each enemy hit has a 40% chance to begin bleeding"), instead of always.
+- **Catapult Stone** (`War_Warhammer_Special`, `ArmourRemoved=25; ArmourRemovedDuration=8`) now removes the armour of
+  what it flies into, as its text says ("shattering armor on all enemies hit by 25% for 8 seconds"). Until now it
+  removed none.
+
+**One enemy is still struck by at most one projectile of one use. The owner's ruling** (2026-12-05, through the
+coordinating session), verbatim, and the reason the default stands:
+
+> "There's a word for that in the arpg community. It's called "shotgunning" and it's incredibly powerful and sought
+> after. I think we can default them to not shotgun, and then add some generic t1 enchantments that are things like,
+> "all of your projectile attacks can now shotgun""
+
+So the ruling of 2026-10-12 (R4) is kept: the projectiles of one fanned throw share one record of which first landed on
+each enemy, and a later throw of a rack may strike it again, as a rack always has. A scattered rack's points keep the
+same rule within one throw. The enchantments that let a skill shotgun are a later change, not this one.
+
+**A piercing skill does not yet explode per shot.** A projectile that does not pierce already goes off in its radius
+where it stops, so N shots of such a skill go off N times, and a test holds that. A projectile that pierces never stops
+at an enemy, and no stat yet makes a piercing shot go off where its flight ends. That mechanism belongs to the War
+skills' work, which is where the coordinating session placed it, and is not built here.
+
+**Minion ailment stats (#3098, Part 6) are not built here.** They are to be proposed to the coordinating session
+separately, after this change merges, starting from the owner's ruling of 2026-11-28 that minions are allies.
+
+### What the genre does, and what it does not settle
+
+Researched 2026-12-05. poewiki and the fandom wikis refused to load, so the Path of Exile evidence is from poedb.tw;
+Last Epoch was not fully verified.
+
+- **One item holds one modifier of a family.** Path of Exile: an item holds one modifier per mod group, separate from
+  prefix and suffix (https://poedb.tw/us/Forbidden_Shako, the Family field; players in
+  https://www.pathofexile.com/forum/view-thread/3898394). This project's data test does the same job for `Mode` and
+  `Terrain` across every table rather than within one item.
+- **Duplicates of the same effect do not stack: the strongest applies.** Path of Exile: of two copies of one support,
+  only the higher level applies (poedb, Forbidden Shako). Diablo IV: of two copies of one legendary aspect, the
+  strongest applies (https://wp-prod.icy-veins.com/?p=121064, read as a search snippet only; the Blizzard patch note
+  was a 404). Here a word is a flag, so a second row giving the same word adds nothing, which agrees.
+- **Different effects on one setting: no game found settles them by the higher roll.** Path of Exile ranks damage
+  conversion by the kind of source, the skill's own first, and scales the rest to 100%
+  (https://poedb.tw/us/Damage_conversion). A Last Epoch staff member: "Damage only converts once"
+  (https://forum.lastepoch.com/t/what-exactly-happens-when-you-combine-these-3-items/44641).
+- **What the research does not settle, and this project departs from:** that different effects on one trigger all
+  happen. That is the owner's ruling above, specific to this game, where the enchantments on one skill are meant to
+  build on each other.
+
+### What guards it
+
+The Python tests, run by `pytest`:
+
+- `tools/tests/test_shape_param_rows_reach_skills_that_act_on_them.py`: the generator reads the acting table from the
+  game and refuses a row on a skill that ignores it.
+- `tools/tests/test_shape_param_stats_are_exempt.py`: the stats `ParamsFor` reads are the stats exempt from needing an
+  attribute, and each names a key the acting table knows.
+- `tools/tests/test_one_value_shape_words_reach_a_skill_once.py`: at most one row reaching a skill sets its `Mode`, and
+  one its `Terrain`, across every table read; such a row must be scoped.
+- `tools/tests/test_weapon_skill_tags_name_one_skill.py`: each skill's three tags name it alone.
+- `TestTheRollOfASkillsAilmentsWithNoBlow` in `tools/tests/test_generate_datatables.py`, and
+  `RollSkillAilmentsAction` in `tools/tests/test_charge_and_placed_action_names_match_the_engine.py`.
+
+The Unreal tests, group `Cataclysm.ShapeParamRows.`:
+
+- `ARowGainedOrLostWithNothingRegrantedCountsAtTheNextUse`;
+- `ARowReachesOnlyTheSkillsItsTagsName`;
+- `NumbersGoThroughThePipelineAndOnlyAFigureAboveNought`;
+- `ParamsWrittenAfterAUseAreTheNewStamp`;
+- `OneModeRowSetsTheModeAndTwoKeepTheStamp`;
+- `ListKeysGainEveryWordAndAWordTheShapeIgnoresIsNotAdded`;
+- `AReaderOutsideAUseReadsTheRowsNow`;
+- `AZoneRollsTheChancesOfTheSkillThatLeftIt`;
+- `RollSkillAilmentsAddsThePlayersChanceWithNoBlow`;
+- `WithNoBlowABleedLandsOnlyWhereNoEnergyShieldIsLeft`;
+- `ASummonsCountAndDurationRowsCombineAtTheUseAndAReSummonReadsTheRowsNow`.
+
+Every instance a use makes, group `Cataclysm.ProjectileCount.`:
+
+- `ARackFansEachThrowAndASkillThatStatesNoSpeedFiresWhatItFiredBefore`, which was
+  `ASkillThatThrowsRepeatedlyAndASkillThatStatesNoSpeedFireWhatTheyFiredBefore` and asserted the R5 rule this change
+  replaces: carrying 4, a rack's first throw is now five and a rack of three throws fifteen; the control, carrying no
+  row, still throws one and then three;
+- `EachShotOfARackLeavesTheZoneARowGivesItAndTheRowsCombine`;
+- `ARackThatPutsNothingInTheAirLaysItsRowsAilmentThroughTheSharedBlow`;
+- `AScatteredRackThrowsAPointForEachProjectileAndEachLeavesItsZone`, which also holds that an enemy every point of a
+  throw reached is struck once by that throw;
+- `AFlownShotRollsItsRowsAilmentChanceAndLaysItsMarks`;
+- `NShotsThatDoNotPierceGoOffNTimesAndEachLeavesItsZone`, with its N=1 control;
+- `EveryShotOfAUseComesBackWhenARowMakesTheSkillReturn`.
+
+And `Cataclysm.Skills.APlantedWeaponsEruptionLaysTheRowsNamedEffectsOnWhatItLandedOn` and
+`Cataclysm.Command.APossessionsBlowLaysTheRowsNamedEffectsOnWhatItLandedOn`, each with a row stating no effect as its
+control.
+
+`Cataclysm.StatExemption.EveryStatWithNoAttributeIsActuallyRead` gains one probe per shape stat: each is granted on the
+first shape that acts on its key and must change the parameters. The existing `Cataclysm.Ailments.`,
+`Cataclysm.ApplyStatus.` and `Cataclysm.NoSkillDotTags.` groups guard that a blow rolls as before.
+
+**Not covered by a test of its own:** the rack shot's forced movement, the wound burst and gore at a death, the aura's
+reservation, the `Swap` check, and the Husk, risen curse and risen imp lifetimes. Each reads the rows through the same
+`CurrentParams` or `SummonDurationFor`, which the tests above cover.
+
+---
+
 ## 2026-12-05 — A win pays for the boss the run faced, and the next run keeps the Cataclysms the last one faced
 
 **Affects:** `game/Source/Cataclysm/Player/CataclysmGameInstance.h` and `.cpp` (`BeginTheRunAfterAWin`,

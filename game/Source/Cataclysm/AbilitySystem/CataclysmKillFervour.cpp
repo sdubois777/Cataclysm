@@ -1,6 +1,7 @@
 // Copyright Stephen Dubois. All Rights Reserved.
 
 #include "AbilitySystem/CataclysmKillFervour.h"
+#include "AbilitySystem/CataclysmShapeParamRows.h"
 
 #include "AbilitySystem/CataclysmAbilitySystemComponent.h"
 #include "AbilitySystem/CataclysmBuriedWeapon.h"
@@ -43,7 +44,8 @@ float UCataclysmKillFervour::PayForTheKillingBlow(AActor* Dying)
 	}
 
 	// A FLICKER COUNTING DEATHS IS PAID FOR EACH DEATH DURING IT, by the flicker, and not here for its own arrivals'.
-	if (CountsTheDeathsWhileItRuns(Skill->Params))
+	// AS ITS OWNER'S ROWS LEAVE IT AT THIS DEATH (issue #3098): the creature may die after the use ended.
+	if (CountsTheDeathsWhileItRuns(Skill->CurrentParams()))
 	{
 		return 0.0f;
 	}
@@ -139,5 +141,5 @@ bool UCataclysmKillFervour::AMarkOfTheSameSkillPaysFor(const AActor* Dying, cons
 bool UCataclysmKillFervour::CountsTheDeathsWhileItRuns(const FCataclysmSkillShapeParams& Params)
 {
 	return Params.MovementMode == ECataclysmMovementMode::Flicker
-		&& Params.ScalingSource.Equals(TEXT("Kill"), ESearchCase::IgnoreCase);
+		&& UCataclysmShapeParamRows::ListHolds(Params.ScalingSource, TEXT("Kill"));
 }

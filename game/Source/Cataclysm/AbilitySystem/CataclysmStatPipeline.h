@@ -6477,6 +6477,15 @@ struct CATACLYSM_API FCataclysmPoolAction
 	bool bSlowForSeconds = false;
 
 	/**
+	 * Set, this action ROLLS THE AILMENT CHANCES OF THE EVENT'S SKILL with no blow, instead of moving a pool. Issue #3098,
+	 * Part 4(b). The chances are the wearer's own, asked with the event's tags as a blow of that skill asks them
+	 * (`UCataclysmAilments::ChancesFor`), with `Percent` added to the chance of the ailment `Ailment` names. Rolled on
+	 * every enemy within `EventValue` metres of the wearer, or on the event's other character alone when that is nought.
+	 * See `UCataclysmAbilitySystemComponent::RollSkillAilmentsAction`.
+	 */
+	bool bRollSkillAilments = false;
+
+	/**
 	 * Set, the own stacks this action grants LAPSE ALONE, each `StackSeconds` after it was granted, and have NO CAP: the
 	 * row states none (`StackCap` 0). Ruled 2026-10-21 (traps layer 3, M4 (a)), for "Each trap triggered in the last 10
 	 * seconds increases your damage by 8%-15%". Clear, a grant restarts the window and the count lapses together, as

@@ -6686,6 +6686,19 @@ public:
 	static const TCHAR* SlowForSecondsAction;
 
 	/**
+	 * `RollSkillAilmentsAction` ROLLS THE EVENT SKILL'S AILMENT CHANCES WITH NO BLOW. Issue #3098, Part 4(b), ruled by
+	 * the coordinating session 2026-12-05: the wearer's own chances, asked with the event's tags (on `skill_use`, the
+	 * skill's), plus the row's value added to the chance of the ailment its Ailment cell names, rolled on every enemy
+	 * within the row's Event Value in metres, or on the event's other character when that is nought.
+	 *
+	 * NO BLOW, SO NOTHING OF ONE IS ASKED, a judgement of that change: not `BlowCanCarryAnAilment`'s "dealt more than
+	 * nought", which no blow can answer. A BLEED STILL ASKS FOR HEALTH: with no blow it lands only on a target with no
+	 * energy shield left, the fallback `BlowCanCarryABleed` keeps for a caller with no figure, under the owner's rule of
+	 * 2026-11-26 that "bleed should be the only ailment that doesn't apply against energy shield".
+	 */
+	static const TCHAR* RollSkillAilmentsAction;
+
+	/**
 	 * Grant one own stack under `StackKey` THAT LAPSES ALONE, `WindowSeconds` after it was granted, with NO CAP: "Each trap
 	 * triggered in the last 10 seconds increases your damage by 8%-15%" (M4 (a)). An own-stack row with no cap
 	 * (`FCataclysmPoolAction::bOwnStacksLapseAlone`) grants through this and not `GrantOwnStack`, whose stacks lapse

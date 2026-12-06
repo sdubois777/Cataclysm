@@ -174,6 +174,8 @@ CONSTANTS = {
     # size on the other character, and a slow at a strength on it.
     "ApplyStatusSizedAction": "apply_status_sized",
     "SlowForSecondsAction": "slow_for_seconds",
+    # AND THE ROLL OF THE EVENT SKILL'S AILMENT CHANCES WITH NO BLOW, issue #3098 Part 4(b) (2026-12-05).
+    "RollSkillAilmentsAction": "roll_skill_ailments",
     # AND THE ONE OF TRAPS LAYER 4, ruled 2026-10-21: an enemy killed explodes
     # for a share of the blow that killed it.
     "ExplodeVictimForKillingBlowAction": "explode_victim_for_killing_blow",
