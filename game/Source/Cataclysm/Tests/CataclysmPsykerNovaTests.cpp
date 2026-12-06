@@ -552,6 +552,7 @@ bool FCataclysmPsykerNovaStrikesTheOpen::RunTest(const FString&)
 		BehindTheTurret ? ACataclysmMinion::Spawn(BehindTheTurret, NovaOutAlong(Middle, -P - A, 1000.0f),
 												  /*Lifetime=*/600.0f, /*bBurns=*/false, TEXT("BoltTurret"))
 						: nullptr;
+	const FVector TurretAtSpawn = Turret ? Turret->GetActorLocation() : FVector::ZeroVector;
 	if (!TestNotNull(TEXT("set-up: a player behind the pillar"), BehindThePillar)
 		|| !TestNotNull(TEXT("set-up: one in the open"), InTheOpen) || !TestNotNull(TEXT("set-up: an anchor"), Anchor)
 		|| !TestNotNull(TEXT("set-up: one behind the anchor"), BehindTheAnchor)
@@ -581,6 +582,26 @@ bool FCataclysmPsykerNovaStrikesTheOpen::RunTest(const FString&)
 			FCollisionQueryParams(SCENE_QUERY_STAT(CataclysmPsykerNovaTest), false, Boss));
 		TestTrue(TEXT("CONTROL: a plain trace on the channel toward the player behind its turret meets the turret"),
 				 bMet && Raw.GetActor() == Turret);
+		// WHY IT MET WHAT IT MET (the diagnostic run of 2026-12-05): the line, the turret's capsule against it, and
+		// whether the capsule is in the physics scene at all.
+		const UCapsuleComponent* Capsule = Turret->GetCapsuleComponent();
+		const FBodyInstance* Body = Capsule->GetBodyInstance();
+		const FVector At = Turret->GetActorLocation();
+		const FVector CapsuleAt = Capsule->GetComponentLocation();
+		const float Half = Capsule->GetScaledCapsuleHalfHeight();
+		AddInfo(FString::Printf(
+			TEXT("Turret diagnostic: trace from %s to %s; met %s at %.1f cm. Turret at spawn %s, at the trace %s; capsule "
+				 "at %s, radius %.1f, half height %.1f, Z %.1f to %.1f; %.1f cm from the line. Capsule registered %d, "
+				 "physics state created %d, IsCollisionEnabled %d, CollisionEnabled %d, actor collision %d, body instance %d, "
+				 "valid body %d, object type %d, Visibility response %d."),
+			*From.ToString(), *Toward.ToString(), bMet ? *GetNameSafe(Raw.GetActor()) : TEXT("nothing"),
+			bMet ? Raw.Distance : -1.0f, *TurretAtSpawn.ToString(), *At.ToString(), *CapsuleAt.ToString(),
+			Capsule->GetScaledCapsuleRadius(), Half, CapsuleAt.Z - Half, CapsuleAt.Z + Half,
+			FMath::PointDistToSegment(FVector(CapsuleAt.X, CapsuleAt.Y, From.Z), From, Toward),
+			Capsule->IsRegistered() ? 1 : 0, Capsule->IsPhysicsStateCreated() ? 1 : 0, Capsule->IsCollisionEnabled() ? 1 : 0,
+			static_cast<int32>(Capsule->GetCollisionEnabled()), Turret->GetActorEnableCollision() ? 1 : 0,
+			Body ? 1 : 0, Body && Body->IsValidBodyInstance() ? 1 : 0, static_cast<int32>(Capsule->GetCollisionObjectType()),
+			static_cast<int32>(Capsule->GetCollisionResponseToChannel(ECC_Visibility))));
 	}
 
 	// A DROPPED ITEM AND A DEPLOYED TRAP, each 10 m out on a line of its own with a creature 14 m out behind it: 67.5 and
