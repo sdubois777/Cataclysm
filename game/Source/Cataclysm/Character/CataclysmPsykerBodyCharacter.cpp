@@ -43,20 +43,25 @@ TArray<FCataclysmEnemyAbility> ACataclysmPsykerBodyCharacter::EnemyAbilities() c
 	TArray<FCataclysmEnemyAbility> Abilities = Super::EnemyAbilities();
 	const UWorld* World = GetWorld();
 	const float Now = World ? static_cast<float>(World->GetTimeSeconds()) : 0.0f;
-	const ACataclysmPsykerCharacter* Psyker = Whole.Get();
-	const bool bMyTurn = Psyker && Psyker->MayThrowDuringTheSplit(this, Now);
+	const bool bMayThrow = MayThrowRuinAt(Now);
 
-	// "EACH BODY THROWS HURLED RUIN AND LASHES WITH MIND LASH", and nothing else.
+	// "EACH BODY THROWS HURLED RUIN AND LASHES WITH MIND LASH", and since 2026-12-05 casts Psychic Bolt from across the
+	// room; nothing else.
 	for (int32 Index = 0; Index < Abilities.Num(); ++Index)
 	{
 		if (Index == HurledRuinAbility)
 		{
-			// "BLOCKS FROM ACROSS THE ROOM", when it is this body's turn.
+			// "BLOCKS FROM ACROSS THE ROOM", from its first throw on; its brain's 8-second cooldown spaces the rest.
 			Abilities[Index].MaxRangeCm = PsykerAirReachCm;
-			if (!bMyTurn)
+			if (!bMayThrow)
 			{
 				Abilities[Index].Phase = PhaseNeverReached;
 			}
+		}
+		else if (Index == PsychicBoltAbility)
+		{
+			// FROM ACROSS THE ROOM, 100 m, still only beyond Mind Lash's reach.
+			Abilities[Index].MaxRangeCm = PsykerAirReachCm;
 		}
 		else if (Index != MindLashAbility)
 		{
@@ -66,14 +71,14 @@ TArray<FCataclysmEnemyAbility> ACataclysmPsykerBodyCharacter::EnemyAbilities() c
 	return Abilities;
 }
 
+bool ACataclysmPsykerBodyCharacter::MayThrowRuinAt(float NowSeconds) const
+{
+	return !bJumping && NowSeconds + UE_KINDA_SMALL_NUMBER >= FirstRuinAtSeconds;
+}
+
 void ACataclysmPsykerBodyCharacter::UseEnemyAbility(int32 Index, AActor* Target, const FVector& AimedAt)
 {
-	if (Index == HurledRuinAbility)
-	{
-		if (const UWorld* World = GetWorld())
-		{
-			LastThrewAtSeconds = static_cast<float>(World->GetTimeSeconds());
-		}
-	}
+	RuinsThrown += Index == HurledRuinAbility ? 1 : 0;
+	BoltsCast += Index == PsychicBoltAbility ? 1 : 0;
 	Super::UseEnemyAbility(Index, Target, AimedAt);
 }

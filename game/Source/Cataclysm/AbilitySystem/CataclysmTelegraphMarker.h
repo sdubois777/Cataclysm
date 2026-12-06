@@ -255,40 +255,29 @@ public:
 												   const TCHAR* ColourHex);
 
 	/**
-	 * Draw an annular sector: the ground from `InnerRadiusCm` to `OuterRadiusCm` out from `Apex`, `AngleDegrees` wide
-	 * about `Facing`, and take it away after `Seconds`. Drawn whole from the first frame, in `ColourHex` with the
-	 * telegraph's outline and inner line for contrast, and `SectorLiftCm` above the floor, so it reads on top of a
-	 * warning drawn under it: it marks ground that is SAFE. Ruled by the coordinating session on 2026-12-05 for the
-	 * Psyker's Psychic Nova, whose shelter behind a pillar is a wedge from the pillar to the wall; a cone from the
-	 * room's middle would also mark the open ground in front of the pillar. Refused for an outer radius under
-	 * `SmallestUsefulRadiusCm`, an inner radius not between nought and the outer, an angle not between 0 and 360, or
-	 * no facing.
-	 *
-	 * @param ColourHex  sRGB hex, no leading hash, for its ring and its fill
+	 * Draw the ground an attack from `Centre` reaches, and nothing beyond it: ray `i` of the N in `ReachByRayCm` runs
+	 * at i/N of a turn from +X and ends `ReachByRayCm[i]` out, so the floor a wall or a pillar shelters is left
+	 * unmarked. Built for the Psyker's Psychic Nova, 2026-12-05, on the owner's ruling that a telegraph must not
+	 * cover floor the attack cannot hit. Its three outline bands are strips along its edge, drawn whole from the first
+	 * frame; its fill sweeps out from the middle over `Seconds`. Refused for fewer than 3 rays or no ray as long as
+	 * `SmallestUsefulRadiusCm`.
 	 */
-	static ACataclysmTelegraphMarker* ShowSector(AActor* Caster, const FVector& Apex, const FVector& Facing,
-												 float InnerRadiusCm, float OuterRadiusCm, float AngleDegrees, float Seconds,
-												 const TCHAR* ColourHex);
+	static ACataclysmTelegraphMarker* ShowReach(AActor* Caster, const FVector& Centre, const TArray<float>& ReachByRayCm,
+												float Seconds);
 
-	/** A sector's inner radius; nought for every other marker, which is what tells a sector from a cone. Read by
-	 *  tests. */
-	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Telegraph")
-	float InnerRadiusCm = 0.0f;
+	/** Redraws a reach area with new distances, the same number of rays, as when a pillar breaks. @return whether it
+	 *  redrew */
+	bool SetReach(const TArray<float>& NewReachByRayCm);
 
-	/** A sector's colour, sRGB hex; empty for every other marker. Read by tests. */
-	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Telegraph")
-	FString SectorColourHex;
+	/** Whether `Where` lies inside the reach area as drawn: within the distance the two rays either side of it give,
+	 *  interpolated by angle. Read by tests. */
+	bool ReachAreaCovers(const FVector& Where) const;
 
-	/** Whether this marks a sector (`ShowSector`). Read by tests. */
-	bool IsSector() const { return InnerRadiusCm > 0.0f && AngleDegrees > 0.0f; }
+	/** A reach area's distance along each ray; empty for every other marker. Read by tests. */
+	TArray<float> ReachByRayCm;
 
-	/** How opaque a sector's fill is: more than a warning's 0.35, so safe ground reads over a warning's tint under it.
-	 *  A judgement, 2026-12-05; the owner judges it at play. */
-	static constexpr float SectorFillOpacity = 0.45f;
-
-	/** How far a sector is drawn above the floor's marker height: one marker's thickness, so it is never drawn in
-	 *  the same plane as a warning under it. */
-	static constexpr float SectorLiftCm = MarkerThicknessCm;
+	/** Whether this marks a reach area (`ShowReach`). */
+	bool IsReachArea() const { return ReachByRayCm.Num() > 0; }
 
 	/** Whether this is an aura's permanent ring (`ShowAuraRing`). Read by tests. */
 	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Telegraph")
@@ -518,8 +507,7 @@ protected:
 	UPROPERTY()
 	TObjectPtr<UStaticMesh> LaneMesh;
 
-	/** A cone's fill and its three outline bands, in the order of the circle's: drawn only by `ShowCone`, and by
-	 *  `ShowSector`, which is a cone with an inner radius. */
+	/** A cone's fill and its three outline bands, in the order of the circle's: drawn only by `ShowCone`. */
 	UPROPERTY(VisibleAnywhere, Category = "Cataclysm|Telegraph")
 	TObjectPtr<class UProceduralMeshComponent> ConePatch;
 
@@ -535,9 +523,14 @@ protected:
 	/**
 	 * Fills `Component` with a fan of triangles: the cone of this marker grown outward by `GrowByCm` on every side
 	 * (its apex moved back so the straight sides move out by that much), `StepsDown` thicknesses below the fill as
-	 * the circle's bands are, so each band shows only as a rim around the one above it. A SECTOR (`InnerRadiusCm` above
-	 * nought) is a strip between its two arcs instead, grown the same way: its inner arc drawn in by `GrowByCm` and
-	 * its straight sides moved out by `GrowByCm` at the inner arc.
+	 * the circle's bands are, so each band shows only as a rim around the one above it.
 	 */
 	void BuildConeBand(class UProceduralMeshComponent* Component, float GrowByCm, int32 StepsDown) const;
+
+	/**
+	 * Fills `Component` with a reach area's shape, `StepsDown` layers below the marker's top: the whole fan from the
+	 * middle out to each ray's reach when `bWholeFan`, or else a strip from each ray's reach to `GrowByCm` past it,
+	 * which is an outline band.
+	 */
+	void BuildReachBand(class UProceduralMeshComponent* Component, float GrowByCm, int32 StepsDown, bool bWholeFan) const;
 };

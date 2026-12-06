@@ -15,9 +15,9 @@ WHAT IS CHECKED AGAINST WHAT:
   its phases' thresholds, Mind Lash's cone, Psychic Echo's 3 s, the anchors'
   count and 75%, the 31% floor, the conduits' 50%, Dive's line, Mind Rain's
   circles, The Fall's 50% for 6 seconds, Mirror Split's 20% and 20 seconds,
-  Psychic Collapse's cap for its body less 1.5 m a kill, the pillars' 30% and
-  the three sources of steady damage of 2026-12-05 -- against that subsection
-  too, so the two documents cannot part either;
+  Psychic Collapse's table by bodies killed, the pillars' 30% and the three
+  sources of steady damage of 2026-12-05 -- against that subsection too, so
+  the two documents cannot part either;
 - its body and the strikes its clips are lined up by against the measurement in
   `game/docs/enemy-source-assets.md`, "The Psyker".
 
@@ -44,7 +44,6 @@ editor run of 2026-12-04 (`tools/measure_psyker_clips.py`) is recorded in
 
 from __future__ import annotations
 
-import csv
 import pathlib
 import re
 
@@ -190,7 +189,6 @@ def design_section() -> str:
     ("TheFallSeconds", r"taking \d+% more damage for (\d+) seconds", 1.0),
     ("MirrorSplitHealthFraction", r"At (\d+)% the Psyker becomes three bodies", 0.01),
     ("MirrorSplitHoldSeconds", r"After (\d+) seconds the bodies still standing join", 1.0),
-    ("PsychicCollapseRadiusPerKillCm", r"third off Psychic Collapse's damage and (\d+(?:\.\d+)?) m off", CM_PER_METRE),
 ])
 def test_the_design_documents_subsection_states_the_same_figure(name, pattern, scale):
     """The figures the design document's Psyker subsection states as well as the proposal."""
@@ -394,23 +392,84 @@ def test_its_bodies_jump_for_the_clips_the_design_names():
     assert clip_name("MirrorSplitJumpClipName") == "Anim_PsykerEpic_Jump"
 
 
-def test_psychic_collapse_takes_the_designed_figure_off_its_radius_a_kill():
-    """"Each body killed takes a third off its damage and 1.5 m off its radius". The rings themselves, at both
-    rungs, are checked by `test_psychic_collapse_is_the_cap_for_its_body_less_the_designed_figure_a_kill`."""
-    per_kill = constant("PsychicCollapseRadiusPerKillCm")
-    assert figure(mirror_split_section(), r"a third off its damage and (\d+(?:\.\d+)?) m off its radius") \
-        == per_kill / CM_PER_METRE
+COLLAPSE_BY_KILLED = ("NoneKilled", "OneKilled", "TwoKilled")
 
 
-def test_psychic_collapse_is_cast_every_designed_interval_at_the_designed_damage():
-    """Row 10: "cast as the bodies join and every 20 seconds after"; the table: "400% of the Ultimate slot"."""
+@pytest.mark.parametrize("killed", [0, 1, 2])
+def test_psychic_collapse_is_the_designed_table_by_bodies_killed(killed):
+    """The finale table, ruled 2026-12-05: "| 0 | 22 m | 3.1 s | 2600% of a hit |" and its rows for one and two."""
+    cells = finale_row(killed)
+    which = COLLAPSE_BY_KILLED[killed]
+    assert constant(f"PsychicCollapseRadius{which}Cm") == pytest.approx(
+        figure(cells[1], r"^(\d+(?:\.\d+)?) m$") * CM_PER_METRE)
+    assert constant(f"PsychicCollapseWindUp{which}Seconds") == figure(cells[2], r"^(\d+(?:\.\d+)?) s$")
+    assert constant(f"PsychicCollapseDamagePercent{which}") == figure(cells[3], r"^(\d+)% of a hit$")
+
+
+def test_the_design_documents_subsection_states_the_same_finale():
+    """"Psychic Collapse's radius is 22 m, 14.7 m and 7.3 m with none, one and two of its bodies killed, at 2600%,
+    1740% and 860% of a hit, warned for 3.1, 4.6 and 9.3 seconds"."""
+    number = r"(\d+(?:\.\d+)?)"
+    match = re.search(
+        rf"Psychic Collapse's radius is {number} m, {number} m and {number} m with none, one and two of its bodies "
+        rf"killed, at {number}%, {number}% and {number}% of a hit, warned for {number}, {number} and {number} seconds",
+        re.sub(r"\s+", " ", design_section()))
+    assert match is not None, "the design document's Psyker subsection no longer states Psychic Collapse's table"
+    stated = [float(value) for value in match.groups()]
+    for killed, which in enumerate(COLLAPSE_BY_KILLED):
+        assert constant(f"PsychicCollapseRadius{which}Cm") == pytest.approx(stated[killed] * CM_PER_METRE)
+        assert constant(f"PsychicCollapseDamagePercent{which}") == stated[3 + killed]
+        assert constant(f"PsychicCollapseWindUp{which}Seconds") == pytest.approx(stated[6 + killed])
+
+
+def bodies_and_blows_row(change: str) -> str:
+    """A row of the table in the proposal's section "The damage, the bodies and the finale, 2026-12-05"."""
+    match = re.search(r"^## The damage, the bodies and the finale, 2026-12-05\b.*?(?=^## |\Z)", read(PROPOSAL),
+                      flags=re.MULTILINE | re.DOTALL)
+    if match is None:
+        pytest.fail("docs/Proposal_Psyker_Boss_Fight.md has no section \"The damage, the bodies and the finale, "
+                    "2026-12-05\".")
+    for line in match.group(0).splitlines():
+        if line.startswith(f"| {change} |"):
+            return line
+    pytest.fail(f"that section has no row for {change}.")
+
+
+@pytest.mark.parametrize("change,names", [
+    ("Hurled Ruin, and each Mind Rain circle", ("HurledRuinDamagePercent", "MindRainDamagePercent")),
+    ("Dive", ("DiveDamagePercent",)),
+    ("Psychic Nova", ("PsychicNovaDamagePercent",)),
+])
+def test_its_largest_blows_strike_as_hard_as_ruled(change, names):
+    """"| Hurled Ruin, and each Mind Rain circle | 150% of a hit | 450% |", Dive's 600% and Psychic Nova's 1200%."""
+    now = figure(bodies_and_blows_row(change).rstrip().rstrip("|").rsplit("|", 1)[-1], r"(\d+)%")
+    for name in names:
+        assert constant(name) == now
+
+
+def test_each_split_body_attacks_on_the_designed_timers():
+    """"Psychic Bolt out to 100 m, two seconds apart; Hurled Ruin on an 8-second timer of its own, first 1, 3.5 or
+    6 s after it lands"."""
+    row = bodies_and_blows_row("Each split body")
+    assert constant("PsykerAirReachCm") == figure(row, r"Psychic Bolt out to (\d+) m") * CM_PER_METRE
+    assert constant("MirrorSplitBodyAttackIntervalSeconds") == WORDS[
+        re.search(r"Psychic Bolt out to \d+ m, (\w+) seconds apart", row).group(1)]
+    assert constant("HurledRuinCooldownSeconds") == figure(row, r"Hurled Ruin on an (\d+)-second timer of its own")
+    first = re.search(r"first (\d+(?:\.\d+)?), (\d+(?:\.\d+)?) or (\d+(?:\.\d+)?) s after it lands", row)
+    assert first is not None, "the row no longer says when each body first throws"
+    assert [constant(f"MirrorSplitFirstRuinSeconds{which}") for which in ("First", "Second", "Third")] == [
+        float(value) for value in first.groups()]
+
+
+def test_psychic_collapse_is_cast_every_designed_interval():
+    """Row 10: "cast from the room's middle as the bodies join and every 20 seconds after". Its damage is in the
+    finale table, checked by `test_psychic_collapse_is_the_designed_table_by_bodies_killed`."""
     assert constant("PsychicCollapseCooldownSeconds") == figure(attack_row("Psychic Collapse"),
                                                                 r"every (\d+) seconds after")
-    assert constant("PsychicCollapseDamagePercent") == figure(finale_row(0)[3], r"(\d+)% of the Ultimate slot")
 
 
 def test_psychic_nova_is_the_designed_timer_channel_and_damage():
-    """Row 14 and the GDD's table: "Every 25 seconds", "channels for 2.0 s", "400% of a hit" (2026-12-05)."""
+    """Row 14 and the GDD's table: "Every 25 seconds", "channels for 2.0 s", "1200% of a hit" (2026-12-05)."""
     row = attack_row("Psychic Nova")
     assert constant("PsychicNovaIntervalSeconds") == figure(row, r"Every (\d+) seconds")
     assert constant("PsychicNovaChannelSeconds") == figure(row, r"channels for (\d+(?:\.\d+)?) s")
@@ -435,7 +494,6 @@ def test_the_constant_reader_really_reads_the_code_and_not_a_comment():
 DUNGEON_MODE_HEADER = REPO_ROOT / "game" / "Source" / "Cataclysm" / "Dungeon" / "CataclysmDungeonGameMode.h"
 CONTROLLER_SOURCE = REPO_ROOT / "game" / "Source" / "Cataclysm" / "Character" / "CataclysmEnemyController.cpp"
 PLAYER_SOURCE = REPO_ROOT / "game" / "Source" / "Cataclysm" / "Character" / "CataclysmPlayerCharacter.cpp"
-ENEMY_RARITIES = REPO_ROOT / "game" / "Data" / "EnemyRarities.csv"
 
 WORDS = {"two": 2, "three": 3, "four": 4, "five": 5, "six": 6, "seven": 7, "eight": 8, "nine": 9, "ten": 10}
 
@@ -464,63 +522,6 @@ def test_psychic_echos_path_is_as_wide_as_the_design_says():
     row = attack_row("Psychic Echo")
     assert constant("PsychicEchoHalfWidthCm") == figure(row, r"\(a (\d+(?:\.\d+)?) m half-width") * CM_PER_METRE
     assert constant("PsychicEchoHalfWidthCm") * 2 == figure(row, r"The path, (\d+(?:\.\d+)?) m wide") * CM_PER_METRE
-
-
-def the_cap_cm(body_radius_cm: float) -> float:
-    """The design's cap, `3.5 x (2.0 - 0.4)` metres plus the player's body and the creature's, as the C++ adds it."""
-    return constant("TelegraphCapLessContactCm") + constant("TelegraphCapPlayerBodyCm") + body_radius_cm
-
-
-def body_scale(step: int) -> float:
-    """The `BodyScale` column of `game/Data/EnemyRarities.csv` for one rarity step."""
-    if not ENEMY_RARITIES.is_file():
-        pytest.fail(f"{ENEMY_RARITIES.relative_to(REPO_ROOT)} does not exist")
-    with ENEMY_RARITIES.open(encoding="utf-8", newline="") as handle:
-        for row in csv.DictReader(handle):
-            if int(row["Step"]) == step:
-                return float(row["BodyScale"])
-    pytest.fail(f"EnemyRarities.csv has no row for step {step}.")
-
-
-def test_the_caps_parts_are_the_simulations_rule():
-    """The C++ cap is the model's `telegraph_cap_metres` with the Psyker's body: the same walking speed, reaction
-    allowance, ceiling and player body."""
-    from cataclysm_sim.enemy_abilities import (MAXIMUM_WIND_UP_SECONDS, PLAYER_BODY_RADIUS, REACTION_ALLOWANCE,
-                                               WALK_OUT_SPEED)
-    assert constant("TelegraphCapLessContactCm") == pytest.approx(
-        WALK_OUT_SPEED * (MAXIMUM_WIND_UP_SECONDS - REACTION_ALLOWANCE) * CM_PER_METRE)
-    assert constant("TelegraphCapPlayerBodyCm") == pytest.approx(PLAYER_BODY_RADIUS * CM_PER_METRE)
-    assert constant("PsychicCollapseLongestWindUpSeconds") == MAXIMUM_WIND_UP_SECONDS
-
-
-def test_the_design_documents_subsection_gives_psychic_collapse_the_cap_for_its_body():
-    """"(6.72 m unscaled, 7.76 m at the Cataclysm Boss rung)": the cap for the unscaled body, and for the body the
-    Cataclysm Boss rung's scale in `EnemyRarities.csv` gives it."""
-    section = design_section()
-    unscaled = figure(section, r"(\d+\.\d+) m unscaled, \d+\.\d+ m at the Cataclysm Boss rung\)")
-    scaled = figure(section, r"\d+\.\d+ m unscaled, (\d+\.\d+) m at the Cataclysm Boss rung\)")
-    body = constant("PsykerCapsuleRadius")
-    assert the_cap_cm(body) == pytest.approx(unscaled * CM_PER_METRE, abs=0.5)
-    assert the_cap_cm(body * body_scale(5)) == pytest.approx(scaled * CM_PER_METRE, abs=0.5)
-
-
-def test_psychic_collapse_is_the_cap_for_its_body_less_the_designed_figure_a_kill():
-    """The finale table, at both rungs: "6.72 m for its unscaled 0.7 m body; 7.76 m at the Cataclysm Boss rung" with
-    none killed and 1.5 m less a kill, each warned by the rule with its 2-second ceiling."""
-    per_kill = constant("PsychicCollapseRadiusPerKillCm")
-    ceiling = constant("PsychicCollapseLongestWindUpSeconds")
-    for label, body in (("unscaled", constant("PsykerCapsuleRadius")),
-                        ("at the Cataclysm Boss rung", constant("PsykerCapsuleRadius") * body_scale(5))):
-        for killed in (0, 1, 2):
-            cells = finale_row(killed)
-            radius_cell, wind_up_cell = cells[1].split(";"), cells[2].split(";")
-            index = 0 if label == "unscaled" else 1
-            radius = figure(radius_cell[index], r"(\d+(?:\.\d+)?) m") * CM_PER_METRE
-            wind_up = figure(wind_up_cell[index], r"(\d+(?:\.\d+)?) s")
-            expected = the_cap_cm(body) - per_kill * killed
-            assert expected == pytest.approx(radius, abs=0.5), f"{killed} killed, {label}"
-            assert min(ceiling, 0.4 + expected / CM_PER_METRE / 3.5) == pytest.approx(wind_up, abs=0.005), (
-                f"{killed} killed, {label}")
 
 
 def test_psychic_bolt_is_the_designed_quick_cast():

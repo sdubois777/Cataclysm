@@ -5819,7 +5819,7 @@ For a creature with the standard 0.48 metre body that is **6.5 metres**. Above i
 **One exception: a Cataclysm's boss, since 2026-12-05.** After playing the Psyker the project owner said, verbatim: "and much larger aoes on some of his attacks... it takes no effort to avoid them", and: "Also, make sure that boss actually does damage. Not everything needs to be some slow wind up ability the player can dodge, it's ok if they get hit by stuff. This is a gear check as well as a boss fight". Asked how, they chose "Bigger, same warning", whose description read: "Bosses may go past 6.5 m without a longer warning, so the slowest classes sometimes need a movement skill to get out." The coordinating session ruled on that under the owner's delegation. For a Cataclysm's boss, and no other creature:
 
 - **Its areas may be larger than their wind-up lets the slowest class walk out of, with the warning left as it was.** Since the owner's third play of 2026-12-05 the Psyker's areas centred on the player follow one rule, a judgement of the coordinating session's: radius = 4 m/s x (warning - 0.3 s), the default walking speed (`ACataclysmPlayerCharacter::DefaultWalkSpeedCmPerSecond`) after 0.3 seconds to see the marker. So Hurled Ruin's burst is 4.4 metres (warned 1.4 seconds, its lift and its flight), Dive's line 9.6 metres wide (1.5 seconds) and Mind Rain's circles 4.4 metres (1.4 seconds). A player at the default speed walks out from the middle with nothing to spare; the slowest class cannot, and a faster class or a Movement skill can. Until then Dive's line was 8 metres wide, Mind Rain's circles 4 metres, and Hurled Ruin had no marker. Such an area stays under the shortest Movement-shape skill range, 8 metres, so a Movement skill always gets out.
-- **An attack that kills from full health stays within the cap for the body the boss stands in.** The Psyker's finale, Psychic Collapse, is that cap: 6.72 metres for its unscaled 0.7 metre body and 7.76 metres at the Cataclysm Boss rung, whose body is 2.48832 times as wide. That needs no exception: it is the ordinary rule applied to a scaled body, the radius computed from the body as it stands when the attack is cast.
+- **An attack that kills from full health and reaches the whole room is escaped by cover, not by walking.** The Psyker's Psychic Nova and its finale, Psychic Collapse with none of its bodies killed, strike from the room's middle and spare what a wall or a stone pillar stands in front of, and only the ground they can reach is marked. Psychic Collapse with one or two bodies killed is smaller and can also be walked out of in its warning. Until 2026-12-05 Psychic Collapse was the cap for the body the boss stands in, 6.72 metres for its unscaled 0.7 metre body and 7.76 metres at the Cataclysm Boss rung.
 - **The telegraph rule protects the player from its heavy hits only. Its steady damage is meant to land**, and need not be avoidable by walking: a quick cast (the Psyker's Psychic Bolt, under the quick cast rule below), an aura held on (its Psychic Pressure, under the exemption above), and **damage from its protectors for as long as they stand** (the Psyker's pillar shots, each of which can be stepped aside from in flight), whose stated answer is breaking them. Until the second play of 2026-12-05 those were beams that could not be dodged, and the owner rejected them (below).
 
   
@@ -7343,8 +7343,8 @@ were read for principles only, by the owner's "Inspiration is fine, copying is n
 | Mind Rain: three circles of 4.4 m, one every 0.7 s, each where the player stands as it is placed | 2 | Keep moving |
 | The Fall: the last conduit breaks and it lands, taking 50% more damage for 6 seconds | end of 2 | Be near it and spend everything |
 | Mirror Split | 3 | Kill as many of its three bodies as possible before they join |
-| Psychic Collapse: a ring at its feet, cast as the bodies join and every 20 seconds after | 3 | Walk out |
-| Psychic Nova: every 25 seconds it jumps to the room's middle and, after a 2.0 s channel, strikes everything in the room at 400% of a hit, except what a stone pillar, Soul Anchor or Psychic Conduit shelters from the middle | 1, 2, 3 | Get behind a pillar, an anchor or a conduit; the shelter behind each is drawn |
+| Psychic Collapse: cast from the room's middle as the bodies join and every 20 seconds after, sheltered from as Psychic Nova is; by the bodies killed, 22 m, 14.7 m or 7.3 m, at 2600%, 1740% or 860% of a hit, warned for 3.1 s, 4.6 s or 9.3 s | 3 | Get behind a pillar, or, after a kill, walk out |
+| Psychic Nova: every 25 seconds it jumps to the room's middle and, after a 2.0 s channel, strikes everything in the room at 1200% of a hit, except what a wall or a stone pillar shelters from the middle, traced as a projectile's line is | 1, 2, 3 | Get behind a pillar; only the ground it can reach is marked |
 | Psychic Bolt: a quick cast at a target beyond 3 m, at 30% of a hit | 1, 3 | Step aside from it, or take it |
 | Psychic Pressure: an aura striking everything within 6 m of it once a second, at 10% of a hit, its reach drawn as a ring on the floor that follows it | 1, 2, 3 | Stand off, or recover the health |
 | Pillar shots: each anchor and conduit standing fires a shot at where the nearest player stands once every 2 seconds, at 10% of a hit, from anywhere in the room | 1, 2, 3 | Step aside from the shots, or break the pillars |
@@ -7370,15 +7370,35 @@ were read for principles only, by the owner's "Inspiration is fine, copying is n
   minions inside them. Ordinary creatures and ordinary dungeons' bosses keep taking the nearest hostile thing.
 - **Psychic Nova, 2026-12-05.** After the owner's third play, which they won in 83 seconds with none of its attacks
   reaching their health, every 25 seconds it jumps to the room's middle (2.042 seconds), channels for 2.0 seconds
-  and strikes everything in the room at 400% of a hit. What a stone pillar, a Soul Anchor or a Psychic Conduit
-  stands in front of, seen from the room's middle, is spared: the test is a line in the floor's plane from the
-  middle to the target passing within the blocker's radius, so it matches what is drawn. A blocker broken during
-  the channel shelters nothing, and each Nova a stone pillar shelters the player from takes one of its three
-  blocks, once however many it shelters (built for the owner to accept or drop). The whole room is tinted for the whole warning, and the shelter behind each
-  blocker is drawn in its own colour from the blocker to the wall. **It is the one marker larger than the cap for
-  the body it stands in**, because it is escaped by cover and not by walking. The worst-placed player is 11.2
+  and strikes everything in the room at 1200% of a hit (400% until later that day). **It behaves as a projectile
+  does**: what a wall or a stone
+  pillar stands in front of, seen from the room's middle, is spared, because the line from the middle is traced
+  against the room's geometry on the channel a projectile's flight stops on, and everything that is not the room's
+  own static geometry is passed through: every creature, and a dropped item, a ground zone, a deployed trap or
+  gadget, a telegraph marker and a projectile.
+  So its own Soul Anchors and Psychic Conduits never block it, nor does a player's turret. The project owner,
+  2026-12-05, verbatim: "The easiest way to do the cover part is by making those big attacks behave like projectiles
+  I think. That way they can hit walls and such but wont just go around them." and "The bosses soul anchors and
+  conduits shouldn't be blocking its own attacks by the way". A pillar broken during the channel shelters nothing,
+  and each Nova a stone pillar shelters the player from takes one of its three blocks, once however many it
+  shelters; the owner: "Yes to the nova taking a pillars hits". **Only the ground it can reach is marked**, for the
+  whole warning: the marking is drawn from 720 rays out of the room's middle, each the same trace and each stopped
+  where it is blocked, so the floor behind a pillar is left unmarked, and is marked again when the pillar breaks.
+  The owner: "when telegraphing those big attacks they need to not cover places where they can't hit. So if you're
+  hiding behind a pillar and the nova starts charging, you should be able to tell where the safe spaces are."
+  **It and Psychic Collapse are the markers larger than the cap for the body it stands in**, because they are
+  escaped by cover and not by walking. The worst-placed player is 11.2
   metres from shelter, 2.8 seconds at the default speed. Only in its round room; never while it is split. Ruled
   by the coordinating session under the owner's delegation; `docs/DECISIONS.md` has the reasons and the research.
+- **Its flight stays low and inside its room, 2026-12-05.** The project owner, verbatim: "When he hit his flying
+  stage he started flying over the wall and just kinda hung out there till I knocked him out of the sky." and "yeah
+  he's just flying way too high. You can only see his shadow". Its body rises 1.5 metres in the world while it
+  flies, whatever its size. It rose 3 metres of its own unscaled space, which at the Cataclysm Boss rung's size is
+  7.46 metres, and seen from the camera's 60 degrees a body that high is drawn about 4.3 metres beyond where it
+  stands (7.46 / tan 60°). Dive's line stops its body, at its size, inside the
+  wall, and while it flies its body is kept inside the wall. The height is ruled by the coordinating session, so
+  that the feet and the lower body stay in view: a body 7.1 metres tall at that size cannot be wholly on screen at
+  the camera's pitch.
 - **It is never fully immune**, and while it is in the air its health stops at 31% until the conduits break. The
   project owner chose this on 2026-12-04 ("Keep ban + 31% floor"), keeping the rule that no boss has a window in
   which it cannot be hurt.
@@ -7390,14 +7410,25 @@ were read for principles only, by the owner's "Inspiration is fine, copying is n
   remaining health, and killing them lowers the power of the finale?" At 20% the Psyker becomes three bodies, each
   holding a third of its remaining health, and they jump to three points spread across the arena, so the player
   chooses which to chase (the owner chose "Spread across arena"). After 20 seconds the bodies still standing join
-  again with their remaining health added together (the owner chose "Rejoin after 20 s"). Each body killed takes a
-  third off Psychic Collapse's damage and 1.5 m off its radius, which with none killed is the cap for the body it
-  stands in (6.72 m unscaled, 7.76 m at the Cataclysm Boss rung). Killing all three kills the Psyker, and the
-  finale is skipped (the owner chose "Psyker dies, no finale").
+  again with their remaining health added together (the owner chose "Rejoin after 20 s"). Killing all three kills
+  the Psyker, and the finale is skipped (the owner chose "Psyker dies, no finale").
+- **Its bodies attack from where they stand, and its finale shrinks with each kill, 2026-12-05.** The project
+  owner, verbatim: "When he splits into his mirrors they just mostly stand around for a long time doing nothing?
+  Youd expect them to launch their big fireball attacks and try to kill you from range but they mostly do nothing.
+  The finale is a pretty small circle"; and "For the finale, it should be bigger if all 3 of the mirrors remain
+  alive, and shrink by 33% per one killed. Probably can do the same sort of thing for the damage and cast speed of
+  it too". So each body casts Psychic Bolt from across the room, two seconds apart, and throws Hurled Ruin on a
+  timer of its own, its first throw 1, 3.5 or 6 seconds after it lands. Psychic Collapse's radius is 22 m, 14.7 m
+  and 7.3 m with none, one and two of its bodies killed, at 2600%, 1740% and 860% of a hit, warned for 3.1, 4.6
+  and 9.3 seconds, the same at every rung. It is cast from the room's middle and spares what a wall or a stone
+  pillar stands in front of, as Psychic Nova does, and unlike the Nova it takes no block from the pillar. Its
+  largest blows struck a third as hard until then: Hurled Ruin and each Mind Rain circle 450% of a hit, Dive 600%.
+  Ruled by the coordinating session; `docs/DECISIONS.md` has the reasons.
 - **Every telegraph is escaped by walking** under the wind-up rule in "How long a wind-up lasts", **except where
   a Cataclysm's boss is allowed more** ("The wind-up has a ceiling", 2026-12-05): Hurled Ruin, Dive and Mind Rain
   are warned for less than their size asks. No marker is larger than the cap for the body it stands in, 6.72 metres
-  unscaled and 7.76 metres at the Cataclysm Boss rung, except Psychic Nova's tint of the whole room (below). Until 2026-12-05 this said "its 6.5 metre cap", which is
+  unscaled and 7.76 metres at the Cataclysm Boss rung, except the markings of Psychic Nova and Psychic Collapse,
+  which are escaped by cover (above). Until 2026-12-05 this said "its 6.5 metre cap", which is
   the standard 0.48 metre body's cap and smaller than the Psyker's.
 - **Its health, its pillars and its steady damage, 2026-12-05.** After playing the fight the project owner said,
   verbatim: "I did the boss fight, and it was extremely easy. That guy needs a lot more health"; "the things that spawn that you have to destroy need a lot more health as well. They died in seconds"; and "Also, make sure that boss actually does damage. Not everything needs to be some slow wind up ability the player can dodge, it's ok if they get hit by stuff. This is a gear check as well as a boss fight". So it holds five

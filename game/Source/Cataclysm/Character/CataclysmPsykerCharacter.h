@@ -190,8 +190,9 @@ public:
 	/** Judgement: 8 seconds, so one block is in the air at a time and a pillar is not spent in a moment. */
 	static constexpr float HurledRuinCooldownSeconds = 8.0f;
 
-	/** Judgement: the special slot's 150%, as Soulfall's; "Heavy damage". */
-	static constexpr float HurledRuinDamagePercent = 150.0f;
+	/** 450% of a hit, three times the special slot's 150% it had until then. The coordinating session's ruling,
+	 *  2026-12-05, on the owner's "it's ok if they get hit by stuff. This is a gear check as well as a boss fight". */
+	static constexpr float HurledRuinDamagePercent = 450.0f;
 
 	// ----------------------------------------------------------------------
 	// Psychic Echo: "Marks the path the player has walked in the last 3 s; that path erupts", "The path glows for
@@ -444,9 +445,14 @@ public:
 	static constexpr float PsychicConduitRingRadiusCm = 1200.0f;
 	static constexpr float PsychicConduitRingTurnDegrees = 60.0f;
 
-	/** Judgement: how far its mesh is raised while it flies. "Animation and a raised mesh only, with the capsule left on
-	 *  the floor, so every skill still reaches it". */
-	static constexpr float PsykerHoverHeightCm = 300.0f;
+	/**
+	 * Judgement: how far its body rises while it flies, IN THE WORLD, whatever its size. "Animation and a raised mesh
+	 * only, with the capsule left on the floor, so every skill still reaches it". 300 cm of its mesh's own space until
+	 * 2026-12-05, which the Cataclysm Boss rung's 2.48832 scale made 746 cm: seen from the camera's 60 degrees, a
+	 * body that high is drawn about 4.3 m beyond where it stands (746 / tan 60), past the wall it has dived to. The owner: "he's just flying way
+	 * too high. You can only see his shadow". `Ascend` divides by its scale.
+	 */
+	static constexpr float PsykerHoverHeightCm = 150.0f;
 
 	/** Its reach in the air: further than any room, so its brain never walks it. */
 	static constexpr float PsykerAirReachCm = 10000.0f;
@@ -471,8 +477,9 @@ public:
 	/** Judgement: 20 m a second, so the 14 m are crossed in 0.7 s, the Warden's Stampede's run. */
 	static constexpr float DiveSpeedCmPerSecond = 2000.0f;
 
-	/** Judgement: "Heavy hit", above the special slot's 150% because the line is 1.5 s warned. */
-	static constexpr float DiveDamagePercent = 200.0f;
+	/** 600% of a hit, three times the 200% it had until then: the coordinating session's ruling, 2026-12-05, with
+	 *  Hurled Ruin's. */
+	static constexpr float DiveDamagePercent = 600.0f;
 
 	/** Judgement: Hurled Ruin's 8 seconds. */
 	static constexpr float DiveCooldownSeconds = 8.0f;
@@ -489,8 +496,9 @@ public:
 	/** Judgement: one circle placed every 0.7 s, half its warning, so two are on the ground at once. */
 	static constexpr float MindRainSpacingSeconds = 0.7f;
 
-	/** Judgement: the special slot's 150%. */
-	static constexpr float MindRainDamagePercent = 150.0f;
+	/** 450% of a hit for each circle, three times the special slot's 150% it had until then: the coordinating
+	 *  session's ruling, 2026-12-05, with Hurled Ruin's. */
+	static constexpr float MindRainDamagePercent = 450.0f;
 
 	/** Judgement: 6 seconds, so it rains between dives. */
 	static constexpr float MindRainCooldownSeconds = 6.0f;
@@ -570,7 +578,15 @@ public:
 	 * `Start` is inside it; `DiveLengthCm` along `Facing` otherwise. PUBLIC FOR TESTS.
 	 */
 	static FVector DiveLaneEndFor(const FVector& Start, const FVector& Facing, bool bHasRoom, const FVector& RoomCentre,
-								  float WallRadiusCm);
+								  float WallRadiusCm, float BodyRadiusCm = PsykerCapsuleRadius);
+
+	/** `Where`, moved in along the floor until its body of `BodyRadiusCm` is inside a round room's wall: unmoved when it
+	 *  already is. PUBLIC FOR TESTS. */
+	static FVector KeptInsideTheWall(const FVector& Where, const FVector& RoomCentre, float WallRadiusCm,
+									 float BodyRadiusCm);
+
+	/** How far its body rises in the world while it flies: `PsykerHoverHeightCm`, at any size. Read by tests. */
+	float HoverRiseInTheWorldCm() const;
 
 	/**
 	 * The round boss room it fights in: its centre on the floor and its wall's radius. False where there is none, as in
@@ -694,12 +710,23 @@ public:
 	float MirrorSplitStageBeganAtSeconds = 0.0f;
 
 	/**
-	 * Whether `Body` is the one of its bodies that may throw Hurled Ruin at `NowSeconds`. THE THREE SHARE ONE TIMER
-	 * (the coordinating session's judgement, 2026-12-04): one block at a time, from one body, never a second while one
-	 * is in flight, one every 8 seconds, thrown by the standing body that has gone longest without throwing among
-	 * those whose target is beyond Mind Lash's reach.
+	 * EACH BODY THROWS HURLED RUIN ON ITS OWN 8-SECOND COOLDOWN, its first this long after it lands: 1 s, 3.5 s and
+	 * 6 s for the first, second and third body raised, so the three throws are spread rather than together. The
+	 * coordinating session's ruling, 2026-12-05, replacing the one timer the three shared (2026-12-04), after the
+	 * owner: "When he splits into his mirrors they just mostly stand around for a long time doing nothing? Youd expect
+	 * them to launch their big fireball attacks and try to kill you from range".
 	 */
-	bool MayThrowDuringTheSplit(const ACataclysmPsykerBodyCharacter* Body, float NowSeconds) const;
+	static constexpr float MirrorSplitFirstRuinSecondsFirst = 1.0f;
+	static constexpr float MirrorSplitFirstRuinSecondsSecond = 3.5f;
+	static constexpr float MirrorSplitFirstRuinSecondsThird = 6.0f;
+
+	/** The first throw of the body raised `BodyIndex`-th, from 0, in seconds after it lands; the third's for any later
+	 *  one. */
+	static float MirrorSplitFirstRuinSecondsFor(int32 BodyIndex);
+
+	/** A body's seconds between attacks: 2.0, against the Psyker's 3.0, so its Psychic Bolt is cast from range between
+	 *  its throws. The coordinating session's ruling, 2026-12-05. */
+	static constexpr float MirrorSplitBodyAttackIntervalSeconds = 2.0f;
 
 	// ----------------------------------------------------------------------
 	// Psychic Collapse, P3: "a ring at its feet, cast as the bodies join and every 20 seconds after. Its size and damage
@@ -707,32 +734,26 @@ public:
 	// ----------------------------------------------------------------------
 
 	/**
-	 * WITH NONE KILLED, THE CAP FOR ITS OWN BODY: "Cap = 3.5 x (2.0 - 0.4) + the contact distance", the contact distance
-	 * being the player's body and its own ("How long a wind-up lasts"). Its body is scaled by its rung, so the cap is
-	 * about 7.47 m at the Boss rung and 7.76 m at the Cataclysm Boss rung, and 6.72 m for an unscaled body. Ruled by the
-	 * coordinating session on 2026-12-05 under the owner's delegation: Psychic Collapse goes to the ordinary
-	 * per-creature cap, so it needs no exception. It was 6.5 m, the cap for the standard 0.48 m body, not this one's.
-	 *
-	 * The first term: the slowest class's 3.5 m a second over the 2-second ceiling less the 0.4 s reaction.
+	 * ITS RADIUS, DAMAGE AND WIND-UP WITH 0, 1 AND 2 BODIES KILLED: 100%, 67% and 33% of its size and damage, and of
+	 * its cast speed, so its wind-up is 3.1 s divided by that. The project owner, 2026-12-05: "For the finale, it should
+	 * be bigger if all 3 of the mirrors remain alive, and shrink by 33% per one killed. Probably can do the same sort
+	 * of thing for the damage and cast speed of it too". The figures are the coordinating session's ruling the same
+	 * day: with none killed it reaches the round room's 22 m wall from the room's middle, so only cover escapes it.
+	 * Until then it was a ring at its feet, the 2-second cap for its body (7.76 m at the Cataclysm Boss rung), at 400%
+	 * less a third a kill: the owner, "The finale is a pretty small circle".
 	 */
-	static constexpr float TelegraphCapLessContactCm = 3.5f * (2.0f - 0.4f) * 100.0f;
-
-	/** The player's body in the contact distance, the simulation's `PLAYER_BODY_RADIUS` of 0.42 m. */
-	static constexpr float TelegraphCapPlayerBodyCm = 42.0f;
-
-	/** "Each body killed takes a third off its damage and 1.5 m off its radius". */
-	static constexpr float PsychicCollapseRadiusPerKillCm = 150.0f;
-
-	/** "400% of the Ultimate slot: it kills from full health, as Soul Harvest does". */
-	static constexpr float PsychicCollapseDamagePercent = 400.0f;
-
-	static_assert(PsychicCollapseDamagePercent == SoulHarvestDamagePercent, "Soul Harvest's figure, as the design says.");
+	static constexpr float PsychicCollapseRadiusNoneKilledCm = 2200.0f;
+	static constexpr float PsychicCollapseRadiusOneKilledCm = 1470.0f;
+	static constexpr float PsychicCollapseRadiusTwoKilledCm = 730.0f;
+	static constexpr float PsychicCollapseDamagePercentNoneKilled = 2600.0f;
+	static constexpr float PsychicCollapseDamagePercentOneKilled = 1740.0f;
+	static constexpr float PsychicCollapseDamagePercentTwoKilled = 860.0f;
+	static constexpr float PsychicCollapseWindUpNoneKilledSeconds = 3.1f;
+	static constexpr float PsychicCollapseWindUpOneKilledSeconds = 4.6f;
+	static constexpr float PsychicCollapseWindUpTwoKilledSeconds = 9.3f;
 
 	/** "Cast as the bodies join and every 20 seconds after". */
 	static constexpr float PsychicCollapseCooldownSeconds = 20.0f;
-
-	/** The wind-up rule's 2-second ceiling, which every radius past 5.6 m reaches. */
-	static constexpr float PsychicCollapseLongestWindUpSeconds = 2.0f;
 
 	/** Its clip, `Attack5` (3.0 s), strikes at 0.994 s (`game/docs/enemy-source-assets.md`, "The Psyker"). */
 	static constexpr float PsychicCollapseStrikeSeconds = 0.994f;
@@ -740,27 +761,36 @@ public:
 
 	static_assert(PsychicCollapseStrikeSeconds < PsychicCollapseClipSeconds, "A clip's strike is inside the clip.");
 
-	/** Its radius with `Killed` bodies killed, for a body of `BodyRadiusCm`: that body's cap less 1.5 m a kill. */
-	static float PsychicCollapseRadiusFor(int32 Killed, float BodyRadiusCm);
+	/** Its radius, damage and wind-up with `Killed` bodies killed; more than two, which only four bodies reach, takes
+	 *  the two-killed figures. */
+	static float PsychicCollapseRadiusFor(int32 Killed);
+	static float PsychicCollapseDamagePercentFor(int32 Killed);
+	static float PsychicCollapseWindUpFor(int32 Killed);
 
-	/** Its radius with `Killed` bodies killed, for the body it stands in now (its capsule's scaled radius). */
-	float PsychicCollapseRadiusNow(int32 Killed) const;
+	/**
+	 * Strikes everything hostile within its radius of its room's middle that the cover trace reaches
+	 * (`PsychicNovaShelterFor`), so only walls and stone pillars shelter from it, as from the Nova. IT WEARS NO PILLAR:
+	 * only the Nova and Hurled Ruin do (the coordinating session's ruling, 2026-12-05). Says one line in the log. Its
+	 * brain calls it as the wind-up lands. PUBLIC FOR TESTS. @return how many it struck
+	 */
+	int32 StrikeWithPsychicCollapse();
 
-	/** Its wind-up at `RadiusCm`: `0.4 + radius / 3.5` seconds, no longer than 2 seconds. */
-	static float PsychicCollapseWindUpAt(float RadiusCm);
-
-	/** Its damage with `Killed` of `Bodies` killed: 400% less a share for each. */
-	static float PsychicCollapseDamagePercentFor(int32 Killed, int32 Bodies);
+	/** How many Psychic Collapses have struck, and the last one's count of those struck and those sheltered. */
+	int32 PsychicCollapsesCast = 0;
+	int32 LastCollapseStruck = 0;
+	int32 LastCollapseSheltered = 0;
 
 	/** When it may cast Psychic Collapse next, in world seconds; the join sets it to the join. */
 	float NextPsychicCollapseAtSeconds = 0.0f;
 
 	// ----------------------------------------------------------------------
-	// Psychic Nova, every phase: it jumps to the room's middle and strikes the whole room from there, and only what
-	// stands behind a stone pillar, a Soul Anchor or a Psychic Conduit is spared. The coordinating session's ruling,
-	// 2026-12-05, after the owner's third fight, in which none of its attacks reached the player's health. The
-	// research (cover by line of sight from one point: Sindragosa, Garuda, Xyclucian) is in `docs/DECISIONS.md`;
-	// every figure here is a judgement.
+	// Psychic Nova, every phase: it jumps to the room's middle and strikes the whole room from there, and only what a
+	// wall or a stone pillar stands in front of is spared. The coordinating session's ruling, 2026-12-05, after the
+	// owner's third fight. COVER WORKS AS A PROJECTILE'S LINE DOES, on the owner's direction the same day: "The easiest
+	// way to do the cover part is by making those big attacks behave like projectiles I think. That way they can hit
+	// walls and such but wont just go around them." ITS OWN SOUL ANCHORS AND PSYCHIC CONDUITS NEVER BLOCK IT: "The
+	// bosses soul anchors and conduits shouldn't be blocking its own attacks by the way". The research is in
+	// `docs/DECISIONS.md`; every figure here is a judgement.
 	// ----------------------------------------------------------------------
 
 	/** "Jump to the centre": the Jump clip Mirror Split's bodies leave on, at its own length. */
@@ -769,39 +799,67 @@ public:
 	/** "A 2.0 s channel" once it has landed. */
 	static constexpr float PsychicNovaChannelSeconds = 2.0f;
 
-	/** The whole warning, the room tinted from the jump to the strike: about 4 seconds, as ruled ("Hold the ~4 s
+	/** The whole warning, the room marked from the jump to the strike: about 4 seconds, as ruled ("Hold the ~4 s
 	 *  total warning"). The worst-placed player, at the wall halfway between two pillars, is 11.2 m from shelter:
 	 *  2.8 s at 4 m a second. */
 	static constexpr float PsychicNovaWindUpSeconds = PsychicNovaJumpSeconds + PsychicNovaChannelSeconds;
 
-	/** "400% of a hit", Psychic Collapse's figure at its cap. */
-	static constexpr float PsychicNovaDamagePercent = 400.0f;
+	/** 1200% of a hit, three times the 400% it was built with: the coordinating session's ruling, 2026-12-05, with
+	 *  Hurled Ruin's. It is escaped by cover, not by walking, so a player in the open is meant to feel it. */
+	static constexpr float PsychicNovaDamagePercent = 1200.0f;
 
 	/** "Every 25 s, in all phases": counted from the fight's start, then from each Nova's wind-up. */
 	static constexpr float PsychicNovaIntervalSeconds = 25.0f;
 
-	/** "The source is the room's centre at a fixed height", the height it hovers at. The shelter test is in the floor's
-	 *  plane, so the height is where the Nova is said to come from and nothing else. */
+	/** "The source is the room's centre at a fixed height", the height it hovers at. Where the Nova is said to come
+	 *  from; its cover is traced lower (`PsychicNovaTraceHeightCm`). */
 	static constexpr float PsychicNovaSourceHeightCm = PsykerHoverHeightCm;
 
 	static_assert(PsychicNovaWindUpSeconds > 4.0f && PsychicNovaWindUpSeconds < 4.1f, "About 4 s of warning, as ruled.");
 
+	/** How far above its room's floor its cover is traced: over the 60 cm stairs in the room's middle
+	 *  (`ACataclysmDungeonStairs`), and under the top of every wall and pillar. A judgement. */
+	static constexpr float PsychicNovaTraceHeightCm = 100.0f;
+
+	/** How many rays its danger area is drawn from: one each half degree, 19 cm apart at the 22 m wall. */
+	static constexpr int32 PsychicNovaRays = 720;
+
+	/** How often its danger area is traced again while it is up, so a pillar broken in the channel stops sheltering on
+	 *  the floor as it stops sheltering from the strike. */
+	static constexpr float PsychicNovaRedrawSeconds = 0.25f;
+
+	/** How far past its room's wall its rays are traced, so the wall and not the range is what stops them, and a
+	 *  doorway's gap is marked as far as the strike reaches. */
+	static constexpr float PsychicNovaTracePastTheWallCm = 400.0f;
+
 	/**
-	 * Whether the segment from `From` to `To` passes within `RadiusCm` of `Centre`, all in the floor's plane: the
-	 * shelter test, "2D segment-against-circle, not a physics trace", so it agrees with the drawn shelter exactly and
-	 * nothing but a blocker it names can block it. PUBLIC FOR TESTS.
+	 * THE ONE FUNCTION THAT DECIDES COVER, for the strike and for the drawn danger area alike: how far a straight line
+	 * from `From` toward `Toward`, level at `From`'s height, reaches before something solid stops it, up to `MaxCm`.
+	 * Traced on the Visibility channel, the one a projectile's flight stops on (`ACataclysmProjectile::TraceStep`), and
+	 * STOPPED ONLY BY STATIC WORLD GEOMETRY: a part whose object type is WorldStatic, as the room's walls, floor and
+	 * stone pillars are (the "BlockAll" profile). EVERY PAWN IT MEETS IS PASSED THROUGH and the line traced on: a
+	 * player, a minion, a turret, a deployed trap (a minion), a creature, and the Soul Anchors and Psychic Conduits,
+	 * which are creatures. So is any other part that is not static geometry, the coordinating session's requirement of
+	 * 2026-12-05: "Make sure nothing else that is not room geometry blocks it". `Ignore` is passed through as well.
+	 * PUBLIC FOR TESTS.
+	 * @param OutCover  what stopped it, or null when nothing did
 	 */
-	static bool SegmentPassesWithin(const FVector2D& From, const FVector2D& To, const FVector2D& Centre, float RadiusCm);
+	static float ReachAlongCm(const UWorld* World, const FVector& From, const FVector& Toward, float MaxCm,
+							  const AActor* Ignore, AActor** OutCover = nullptr);
 
-	/** What shelters from a Nova now: each stone pillar of its room still standing, and each of its Soul Anchors and
-	 *  Psychic Conduits still standing. */
-	TArray<AActor*> PsychicNovaBlockers() const;
+	/** Where its cover is traced from: its room's middle, `PsychicNovaTraceHeightCm` above the floor. */
+	FVector PsychicNovaTraceOrigin() const;
 
-	/** How wide `Blocker` is in the shelter test: a pillar's round radius, a creature's capsule radius. */
-	static float PsychicNovaBlockerRadiusCm(const AActor* Blocker);
+	/** How far its rays and its strike reach: its room's wall and `PsychicNovaTracePastTheWallCm` past it. */
+	float PsychicNovaTraceRangeCm() const;
 
-	/** The blocker that shelters `Where` from a Nova now, or null in the open. */
+	/** What stops a Nova before `Where`, or null when it reaches it: `ReachAlongCm` from `PsychicNovaTraceOrigin`. */
 	AActor* PsychicNovaShelterFor(const FVector& Where) const;
+
+	/** The reach of each of its `PsychicNovaRays` rays from `PsychicNovaTraceOrigin`, ray `i` at i/N of a turn from +X,
+	 *  traced no further than `MaxCm` (its whole range when 0 or less): `ReachAlongCm` again, so the drawn area is the
+	 *  strike's own answer. */
+	TArray<float> PsychicNovaReachByRay(float MaxCm = 0.0f) const;
 
 	/** Where a Nova comes from: its room's middle at `PsychicNovaSourceHeightCm`, or the middle of its fight with no
 	 *  round room found. */
@@ -810,8 +868,8 @@ public:
 	/** Whether a Nova is due at `NowSeconds`: never before its fight has a middle, nor with no round room. */
 	bool IsPsychicNovaDue(float NowSeconds) const;
 
-	/** Strikes everything hostile in its room that no blocker shelters. Its brain calls it as the wind-up lands.
-	 *  PUBLIC FOR TESTS. @return how many it struck */
+	/** Strikes everything hostile its trace reaches. Its brain calls it as the wind-up lands. PUBLIC FOR TESTS.
+	 *  @return how many it struck */
 	int32 StrikeWithPsychicNova();
 
 	/** When the next Nova is due, in world seconds: unset (never) until its fight has a middle. */
@@ -822,17 +880,21 @@ public:
 	FVector NovaRoomCentre = FVector::ZeroVector;
 	float NovaWallRadiusCm = 0.0f;
 
-	/** The colour its shelters are drawn in (`ACataclysmTelegraphMarker::ShowSector`): cyan, the far side of the
-	 *  wheel from the warning's red under it, so safe ground and the room's warning are not confused. A judgement,
-	 *  2026-12-05; the owner judges it at play. */
-	static const TCHAR* PsychicNovaShelterColourHex;
+	/** The danger area drawn for the Nova or the Psychic Collapse being wound up (`ACataclysmTelegraphMarker::ShowReach`).
+	 *  Read by tests. */
+	TWeakObjectPtr<ACataclysmTelegraphMarker> NovaDangerArea;
 
-	/** Each shelter drawn for the Nova being wound up, with the blocker that casts it: a shelter whose blocker breaks
-	 *  during the channel is taken away (`WithdrawBrokenShelters`). Read by tests. */
-	TArray<TPair<TWeakObjectPtr<AActor>, TWeakObjectPtr<ACataclysmTelegraphMarker>>> NovaShelterMarkers;
+	/** How far that area's rays are traced: no further than a Psychic Collapse's radius, or the Nova's whole range when
+	 *  this is 0 or less. */
+	float NovaDangerReachCm = 0.0f;
 
-	/** Takes away each shelter whose blocker has broken, been killed or gone. Each frame, from `Tick`. */
-	void WithdrawBrokenShelters();
+	/** When `NovaDangerArea` was last traced, in world seconds. */
+	float NovaDangerTracedAtSeconds = 0.0f;
+
+	/** Traces the danger area again once `PsychicNovaRedrawSeconds` have passed since it was last traced, and redraws it
+	 *  if any ray's reach moved. Each frame, from `Tick`; PUBLIC FOR TESTS, which pass the time. @return whether it
+	 *  redrew */
+	bool RedrawNovaDangerArea(float NowSeconds);
 
 	/** How many Novas have struck, and the last one's count of those struck and those sheltered. Read by tests. */
 	int32 PsychicNovasCast = 0;

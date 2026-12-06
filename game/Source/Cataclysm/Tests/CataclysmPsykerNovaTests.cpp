@@ -4,6 +4,7 @@
 
 #if WITH_AUTOMATION_TESTS
 
+#include "AbilitySystem/CataclysmMinion.h"
 #include "AbilitySystem/CataclysmSkillEffects.h"
 #include "AbilitySystem/CataclysmTelegraphMarker.h"
 #include "AbilitySystem/CataclysmTargeting.h"
@@ -11,7 +12,9 @@
 #include "AbilitySystem/CataclysmVitalAttributeSet.h"
 #include "AbilitySystemComponent.h"
 #include "Character/CataclysmEnemyController.h"
+#include "Components/CapsuleComponent.h"
 #include "Character/CataclysmPlayerCharacter.h"
+#include "Character/CataclysmPsychicConduitCharacter.h"
 #include "Character/CataclysmPsykerCharacter.h"
 #include "Character/CataclysmSoulAnchorCharacter.h"
 #include "Dungeon/CataclysmBreakablePillar.h"
@@ -21,6 +24,7 @@
 #include "Engine/World.h"
 #include "EngineUtils.h"
 #include "GameFramework/CharacterMovementComponent.h"
+#include "Items/CataclysmDroppedItem.h"
 #include "Misc/ScopeExit.h"
 #include "Player/CataclysmPlayerState.h"
 #include "Tests/CataclysmTestWorld.h"
@@ -29,7 +33,7 @@
  * Tests for what the Psyker's fight gained after the owner's third fight against it, 2026-12-05: the line that says the
  * player's speed and shield at the fight's start, and the markers resized so a player who sees one at once can walk
  * out of it (radius = 4 m/s x (warning - 0.3 s)), and Psychic Nova, which strikes the whole room from its middle and
- * spares only what a stone pillar, a Soul Anchor or a Psychic Conduit shelters. The design is
+ * spares only what a wall or a stone pillar stands in front of, traced as a projectile's line is. The design is
  * `docs/Proposal_Psyker_Boss_Fight.md`, "The owner's third play, 2026-12-05".
  */
 namespace CataclysmPsykerNovaTest
@@ -301,36 +305,6 @@ bool FCataclysmPsykerDiveRunsToTheWall::RunTest(const FString&)
 }
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(
-	FCataclysmPsykerNovaShelterGeometry,
-	"Cataclysm.Psyker.PsychicNovaShelterIsASegmentPassingWithinABlocker",
-	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
-
-bool FCataclysmPsykerNovaShelterGeometry::RunTest(const FString&)
-{
-	using namespace CataclysmPsykerNovaTest;
-
-	// THE COORDINATING SESSION'S RULING, 2026-12-05: "the shelter test is 2D segment-against-circle, not a physics
-	// trace". From the room's middle to a player 14 m east, past a blocker of 2 m radius 8 m east.
-	const FVector2D Middle(0.0, 0.0);
-	const FVector2D Player(1400.0, 0.0);
-	TestTrue(TEXT("**straight behind a blocker: sheltered**"),
-			 NovaPsyker_t::SegmentPassesWithin(Middle, Player, FVector2D(800.0, 0.0), 200.0f));
-	TestTrue(TEXT("**the line grazing its edge: sheltered**"),
-			 NovaPsyker_t::SegmentPassesWithin(Middle, Player, FVector2D(800.0, 199.0), 200.0f));
-	TestFalse(TEXT("**the line passing just clear of it: in the open**"),
-			  NovaPsyker_t::SegmentPassesWithin(Middle, Player, FVector2D(800.0, 201.0), 200.0f));
-	TestFalse(TEXT("**a blocker behind the player shelters nothing**"),
-			  NovaPsyker_t::SegmentPassesWithin(Middle, FVector2D(500.0, 0.0), FVector2D(800.0, 0.0), 200.0f));
-	TestFalse(TEXT("**nor one on the other side of the middle**"),
-			  NovaPsyker_t::SegmentPassesWithin(Middle, Player, FVector2D(-800.0, 0.0), 200.0f));
-	TestTrue(TEXT("standing against its far side: sheltered"),
-			 NovaPsyker_t::SegmentPassesWithin(Middle, FVector2D(1050.0, 0.0), FVector2D(800.0, 0.0), 200.0f));
-	TestFalse(TEXT("CONTROL: a blocker of no width shelters only what is on the exact line"),
-			  NovaPsyker_t::SegmentPassesWithin(Middle, Player, FVector2D(800.0, 1.0), 0.0f));
-	return true;
-}
-
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(
 	FCataclysmPsykerNovaIsDue,
 	"Cataclysm.Psyker.PsychicNovaIsDueEveryTwentyFiveSecondsAndThenNothingElseIs",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
@@ -429,17 +403,26 @@ bool FCataclysmPsykerNovaIsDue::RunTest(const FString&)
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(
 	FCataclysmPsykerNovaStrikesTheOpen,
-	"Cataclysm.Psyker.PsychicNovaStrikesTheOpenAndSparesWhatAPillarOrAnAnchorShelters",
+	"Cataclysm.Psyker.PsychicNovaIsStoppedByWallsAndPillarsAndByNoCreature",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
 bool FCataclysmPsykerNovaStrikesTheOpen::RunTest(const FString&)
 {
 	using namespace CataclysmPsykerNovaTest;
 
-	// THE RULING: "stone pillars plus each standing Soul Anchor or Psychic Conduit block it", and "a pillar that breaks
-	// during the channel is tested again at the strike". In a round boss room: one creature in the open, between two
-	// pillars; one straight behind a stone pillar; one straight behind a Soul Anchor. THEN the anchor is broken and the
-	// Nova strikes again, and then the pillar, and again.
+	// THE OWNER, 2026-12-05: "making those big attacks behave like projectiles ... they can hit walls and such but wont
+	// just go around them", and "The bosses soul anchors and conduits shouldn't be blocking its own attacks". So in a
+	// round boss room, with P the way to a stone pillar and A square to it:
+	//   a player straight behind the pillar      -- not struck, and outside the drawn area;
+	//   a creature in the open, along P+A         -- struck, and inside it;
+	//   a creature behind a Soul Anchor, P-A      -- struck, and inside it;
+	//   a player behind its own Bolt Turret, -P-A -- struck, and inside it;
+	//   a creature behind a Psychic Conduit, A-P, while it is in the air -- struck, and inside it;
+	//   a creature past the room's wall           -- not struck, and outside it;
+	//   a creature behind a dropped item, and one behind a deployed trap -- struck, and inside it: nothing that is not
+	//   room geometry shelters (the coordinating session, 2026-12-05).
+	// THEN the pillar is broken, as in the channel: the drawn area is traced again and takes in the floor behind it, and
+	// the next strike reaches the player.
 	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
 	if (!TestNotNull(TEXT("a world"), World))
 	{
@@ -468,56 +451,212 @@ bool FCataclysmPsykerNovaStrikesTheOpen::RunTest(const FString&)
 	}
 	const FVector Middle = Boss->NovaRoomCentre;
 	ACataclysmBreakablePillar* Pillar = Pillars[0];
-	const FVector ToPillar = Pillar->GetActorLocation() - Middle;
-	const FVector Aside = FVector(-ToPillar.Y, ToPillar.X, 0.0f);
+	const FVector P = (Pillar->GetActorLocation() - Middle).GetSafeNormal2D();
+	const FVector A(-P.Y, P.X, 0.0f);
 
-	ACataclysmSoulAnchorCharacter* Anchor = NovaSpawnOn<ACataclysmSoulAnchorCharacter>(
-		World, ECataclysmTeam::Monsters, NovaOutAlong(Middle, ToPillar - Aside, 600.0f), 1000.0f);
-	ACataclysmEnemyCharacter* InTheOpen =
-		NovaSpawnOn(World, ECataclysmTeam::Players, NovaOutAlong(Middle, ToPillar + Aside, 1400.0f), 100000.0f);
-	ACataclysmEnemyCharacter* BehindThePillar =
-		NovaSpawnOn(World, ECataclysmTeam::Players, NovaOutAlong(Middle, ToPillar, 1400.0f), 100000.0f);
-	ACataclysmEnemyCharacter* BehindTheAnchor =
-		NovaSpawnOn(World, ECataclysmTeam::Players, NovaOutAlong(Middle, ToPillar - Aside, 1400.0f), 100000.0f);
-	if (!TestNotNull(TEXT("set-up: an anchor"), Anchor) || !TestNotNull(TEXT("set-up: one in the open"), InTheOpen)
-		|| !TestNotNull(TEXT("set-up: one behind the pillar"), BehindThePillar)
-		|| !TestNotNull(TEXT("set-up: one behind the anchor"), BehindTheAnchor))
+	auto GiveHealth = [](AActor* Actor, float Health)
 	{
-		return false;
-	}
-	Boss->SoulAnchors.Emplace(Anchor);
+		if (UAbilitySystemComponent* Its = UCataclysmTargeting::AbilitySystemOf(Actor))
+		{
+			Its->SetNumericAttributeBase(UCataclysmVitalAttributeSet::GetMaxHealthAttribute(), Health);
+			Its->SetNumericAttributeBase(UCataclysmVitalAttributeSet::GetHealthAttribute(), Health);
+		}
+	};
 	auto HealthOf = [](const AActor* Actor)
 	{
 		const UAbilitySystemComponent* Its = UCataclysmTargeting::AbilitySystemOf(Actor);
 		return Its ? Its->GetNumericAttribute(UCataclysmVitalAttributeSet::GetHealthAttribute()) : -1.0f;
 	};
-	TestEqual(TEXT("set-up: the pillar and the anchor are its blockers"), Boss->PsychicNovaBlockers().Num(), 5);
-	TestTrue(TEXT("set-up: the open one is in the open"), Boss->PsychicNovaShelterFor(InTheOpen->GetActorLocation()) == nullptr);
 
-	TestEqual(TEXT("**the Nova strikes one**"), Boss->StrikeWithPsychicNova(), 1);
-	TestTrue(TEXT("**the one in the open**"), HealthOf(InTheOpen) < 100000.0f);
-	TestEqual(TEXT("**the pillar shelters the one behind it**"), HealthOf(BehindThePillar), 100000.0f);
-	TestEqual(TEXT("**and the anchor the one behind it**"), HealthOf(BehindTheAnchor), 100000.0f);
-	TestEqual(TEXT("two were sheltered"), Boss->LastNovaSheltered, 2);
+	// ITS PLAYER BEHIND THE PILLAR, AND ONE IN THE OPEN.
+	ACataclysmPlayerCharacter* BehindThePillar = NovaPlayerAt(World, NovaOutAlong(Middle, P, 1400.0f));
+	ACataclysmEnemyCharacter* InTheOpen =
+		NovaSpawnOn(World, ECataclysmTeam::Players, NovaOutAlong(Middle, P + A, 1400.0f), 100000.0f);
+	// ITS OWN SOUL ANCHOR, AND ONE BEHIND IT.
+	ACataclysmSoulAnchorCharacter* Anchor = NovaSpawnOn<ACataclysmSoulAnchorCharacter>(
+		World, ECataclysmTeam::Monsters, NovaOutAlong(Middle, P - A, 600.0f), 1000.0f);
+	ACataclysmEnemyCharacter* BehindTheAnchor =
+		NovaSpawnOn(World, ECataclysmTeam::Players, NovaOutAlong(Middle, P - A, 1400.0f), 100000.0f);
+	// A PLAYER'S OWN BOLT TURRET, AND THAT PLAYER BEHIND IT.
+	ACataclysmPlayerCharacter* BehindTheTurret = NovaPlayerAt(World, NovaOutAlong(Middle, -P - A, 1400.0f));
+	ACataclysmMinion* Turret =
+		BehindTheTurret ? ACataclysmMinion::Spawn(BehindTheTurret, NovaOutAlong(Middle, -P - A, 1000.0f),
+												  /*Lifetime=*/600.0f, /*bBurns=*/false, TEXT("BoltTurret"))
+						: nullptr;
+	if (!TestNotNull(TEXT("set-up: a player behind the pillar"), BehindThePillar)
+		|| !TestNotNull(TEXT("set-up: one in the open"), InTheOpen) || !TestNotNull(TEXT("set-up: an anchor"), Anchor)
+		|| !TestNotNull(TEXT("set-up: one behind the anchor"), BehindTheAnchor)
+		|| !TestNotNull(TEXT("set-up: a player behind its turret"), BehindTheTurret)
+		|| !TestNotNull(TEXT("set-up: its turret"), Turret))
+	{
+		return false;
+	}
+	TestEqual(TEXT("set-up: DT_MinionTypes supplied the BoltTurret row"), Turret->TypeName, FString(TEXT("BoltTurret")));
+	// ALIVE, so the Nova's search finds them: a player built this way has no health until it is given some.
+	GiveHealth(BehindThePillar, 100000.0f);
+	GiveHealth(BehindTheTurret, 100000.0f);
+	Boss->SoulAnchors.Emplace(Anchor);
+	// HOW THE TURRET PASSES: it is a minion, a character, so a pawn, and the trace passes through every pawn.
+	TestTrue(TEXT("**its Bolt Turret is a pawn**"), Turret->IsA<APawn>());
+
+	// A DROPPED ITEM AND A DEPLOYED TRAP, each 10 m out on a line of its own with a creature 14 m out behind it: 67.5 and
+	// 157.5 degrees from the pillar's way, between every other line here and clear of every pillar, which the set-up
+	// checks by tracing each line before anything is put on it.
+	const FVector ItemWay = P.RotateAngleAxis(67.5f, FVector::UpVector);
+	const FVector TrapWay = P.RotateAngleAxis(157.5f, FVector::UpVector);
+	const FVector EmptyFrom = Boss->PsychicNovaTraceOrigin();
+	for (const FVector& Way : {ItemWay, TrapWay})
+	{
+		if (!TestTrue(TEXT("set-up: the line is open 16 m out before anything is put on it"),
+				NovaPsyker_t::ReachAlongCm(World, EmptyFrom, EmptyFrom + Way, 1600.0f, Boss) >= 1599.0f))
+		{
+			return false;
+		}
+	}
+	ACataclysmDroppedItem* Dropped = UCataclysmDropSpawner::PutOnTheFloor(
+		World, NovaOutAlong(Middle, ItemWay, 1000.0f), FCataclysmItem(), NAME_None, 0, /*Gold=*/50);
+	ACataclysmEnemyCharacter* BehindTheItem =
+		NovaSpawnOn(World, ECataclysmTeam::Players, NovaOutAlong(Middle, ItemWay, 1400.0f), 100000.0f);
+	ACataclysmMinion* Trap = ACataclysmMinion::Spawn(BehindTheTurret, NovaOutAlong(Middle, TrapWay, 1000.0f),
+		/*Lifetime=*/600.0f, /*bBurns=*/false, ACataclysmMinion::SkillTrapTypeName);
+	ACataclysmEnemyCharacter* BehindTheTrap =
+		NovaSpawnOn(World, ECataclysmTeam::Players, NovaOutAlong(Middle, TrapWay, 1400.0f), 100000.0f);
+	if (!TestNotNull(TEXT("set-up: a dropped item"), Dropped) || !TestNotNull(TEXT("set-up: one behind it"), BehindTheItem)
+		|| !TestNotNull(TEXT("set-up: a deployed trap"), Trap) || !TestNotNull(TEXT("set-up: one behind it"), BehindTheTrap))
+	{
+		return false;
+	}
+	TestTrue(TEXT("set-up: DT_MinionTypes supplied the trap row, so it is a trap"), Trap->IsTrap());
+
+	// ITS PSYCHIC CONDUIT, raised while it is in the air, AND ONE BEHIND IT.
+	if (!TestTrue(TEXT("set-up: it rises"), Boss->Ascend()))
+	{
+		return false;
+	}
+	ACataclysmPsychicConduitCharacter* Conduit = NovaSpawnOn<ACataclysmPsychicConduitCharacter>(
+		World, ECataclysmTeam::Monsters, NovaOutAlong(Middle, A - P, 600.0f), 1000.0f);
+	ACataclysmEnemyCharacter* BehindTheConduit =
+		NovaSpawnOn(World, ECataclysmTeam::Players, NovaOutAlong(Middle, A - P, 1400.0f), 100000.0f);
+	if (!TestNotNull(TEXT("set-up: a conduit"), Conduit) || !TestNotNull(TEXT("set-up: one behind it"), BehindTheConduit))
+	{
+		return false;
+	}
+	Boss->PsychicConduits.Emplace(Conduit);
+
+	// AND ONE PAST THE ROOM'S WALL: a way out from the middle, between the pillar and the turret's line, that a wall
+	// stops short of the trace's range, so no doorway.
+	const float Range = Boss->PsychicNovaTraceRangeCm();
+	const FVector Origin = Boss->PsychicNovaTraceOrigin();
+	FVector WallWay = FVector::ZeroVector;
+	float WallAt = 0.0f;
+	for (float Degrees = 20.0f; Degrees < 360.0f && WallAt <= 0.0f; Degrees += 5.0f)
+	{
+		const FVector Way = P.RotateAngleAxis(Degrees, FVector::UpVector);
+		const float Reach = NovaPsyker_t::ReachAlongCm(World, Origin, Origin + Way, Range, Boss);
+		const bool bClearOfEverySpawn = FMath::Abs(FMath::Fmod(Degrees, 45.0f)) > 10.0f
+			&& FMath::Abs(FMath::Fmod(Degrees, 45.0f) - 45.0f) > 10.0f;
+		if (bClearOfEverySpawn && Reach > ACataclysmDungeonFloor::RoundRoomWallRadiusCm - 300.0f && Reach < Range - 1.0f)
+		{
+			WallWay = Way;
+			WallAt = Reach;
+		}
+	}
+	if (!TestTrue(TEXT("set-up: a way out that a wall stops"), WallAt > 0.0f))
+	{
+		return false;
+	}
+	ACataclysmEnemyCharacter* PastTheWall =
+		NovaSpawnOn(World, ECataclysmTeam::Players, NovaOutAlong(Middle, WallWay, WallAt + 150.0f), 100000.0f);
+	if (!TestNotNull(TEXT("set-up: one past the wall"), PastTheWall))
+	{
+		return false;
+	}
+
+	// WHAT A PLAIN TRACE ON THE CHANNEL MEETS ON THE TURRET'S LINE, said in the log so a run shows whether the pass
+	// through creatures is what keeps the turret from sheltering its player.
+	for (const TPair<const TCHAR*, const AActor*>& Behind :
+		 TArray<TPair<const TCHAR*, const AActor*>>{{TEXT("its turret"), BehindTheTurret},
+													{TEXT("a dropped item"), BehindTheItem},
+													{TEXT("a deployed trap"), BehindTheTrap}})
+	{
+		FHitResult Raw;
+		FCollisionQueryParams Plain(SCENE_QUERY_STAT(CataclysmPsykerNovaTest), false, Boss);
+		const FVector Toward(Behind.Value->GetActorLocation().X, Behind.Value->GetActorLocation().Y, Origin.Z);
+		const bool bMet = World->LineTraceSingleByChannel(Raw, Origin, Toward, ECC_Visibility, Plain);
+		AddInfo(FString::Printf(TEXT("A plain Visibility trace toward the one behind %s first meets %s."), Behind.Key,
+								bMet ? *GetNameSafe(Raw.GetActor()) : TEXT("nothing")));
+	}
+
+	// WHAT SHELTERS WHAT.
+	TestTrue(TEXT("**the pillar shelters the player behind it**"),
+			 Boss->PsychicNovaShelterFor(BehindThePillar->GetActorLocation()) == Pillar);
+	TestNull(TEXT("**nothing shelters the one in the open**"), Boss->PsychicNovaShelterFor(InTheOpen->GetActorLocation()));
+	TestNull(TEXT("**its own Soul Anchor shelters nothing**"),
+			 Boss->PsychicNovaShelterFor(BehindTheAnchor->GetActorLocation()));
+	TestNull(TEXT("**a Bolt Turret does not shelter its player**"),
+			 Boss->PsychicNovaShelterFor(BehindTheTurret->GetActorLocation()));
+	TestNull(TEXT("**its own Psychic Conduit shelters nothing, in the air**"),
+			 Boss->PsychicNovaShelterFor(BehindTheConduit->GetActorLocation()));
+	TestNull(TEXT("**a dropped item shelters nothing**"), Boss->PsychicNovaShelterFor(BehindTheItem->GetActorLocation()));
+	TestNull(TEXT("**nor does a deployed trap**"), Boss->PsychicNovaShelterFor(BehindTheTrap->GetActorLocation()));
+	const AActor* Wall = Boss->PsychicNovaShelterFor(PastTheWall->GetActorLocation());
+	TestNotNull(TEXT("**the wall shelters what is past it**"), Wall);
+	TestFalse(TEXT("**and it is no creature**"), Wall && Wall->IsA<APawn>());
+	TestTrue(TEXT("CONTROL: nor the pillar"), Wall != Pillar);
+
+	// THE DRAWN AREA, FROM THE SAME TRACES, AGREES.
+	const float Now = static_cast<float>(World->GetTimeSeconds());
+	ACataclysmTelegraphMarker* Danger = ACataclysmTelegraphMarker::ShowReach(
+		Boss, FVector(Origin.X, Origin.Y, Middle.Z), Boss->PsychicNovaReachByRay(), NovaPsyker_t::PsychicNovaWindUpSeconds);
+	if (!TestNotNull(TEXT("set-up: the danger area is drawn"), Danger))
+	{
+		return false;
+	}
+	Boss->NovaDangerArea = Danger;
+	Boss->NovaDangerTracedAtSeconds = Now;
+	TestFalse(TEXT("**the floor behind the pillar is left unmarked**"),
+			  Danger->ReachAreaCovers(BehindThePillar->GetActorLocation()));
+	TestTrue(TEXT("**the open is marked**"), Danger->ReachAreaCovers(InTheOpen->GetActorLocation()));
+	TestTrue(TEXT("**behind its anchor is marked**"), Danger->ReachAreaCovers(BehindTheAnchor->GetActorLocation()));
+	TestTrue(TEXT("**behind a turret is marked**"), Danger->ReachAreaCovers(BehindTheTurret->GetActorLocation()));
+	TestTrue(TEXT("**behind its conduit is marked**"), Danger->ReachAreaCovers(BehindTheConduit->GetActorLocation()));
+	TestTrue(TEXT("**behind a dropped item is marked**"), Danger->ReachAreaCovers(BehindTheItem->GetActorLocation()));
+	TestTrue(TEXT("**behind a deployed trap is marked**"), Danger->ReachAreaCovers(BehindTheTrap->GetActorLocation()));
+	TestFalse(TEXT("**past the wall is not**"), Danger->ReachAreaCovers(PastTheWall->GetActorLocation()));
+
+	// THE STRIKE.
+	Boss->StrikeWithPsychicNova();
+	TestEqual(TEXT("**the player behind the pillar is not struck**"), HealthOf(BehindThePillar), 100000.0f);
+	TestTrue(TEXT("**the one in the open is**"), HealthOf(InTheOpen) < 100000.0f);
+	TestTrue(TEXT("**and the one behind its anchor**"), HealthOf(BehindTheAnchor) < 100000.0f);
+	TestTrue(TEXT("**and the player behind its turret**"), HealthOf(BehindTheTurret) < 100000.0f);
+	TestTrue(TEXT("**and the one behind its conduit**"), HealthOf(BehindTheConduit) < 100000.0f);
+	TestTrue(TEXT("**and the one behind a dropped item**"), HealthOf(BehindTheItem) < 100000.0f);
+	TestTrue(TEXT("**and the one behind a deployed trap**"), HealthOf(BehindTheTrap) < 100000.0f);
+	TestEqual(TEXT("**the one past the wall is not**"), HealthOf(PastTheWall), 100000.0f);
+	TestEqual(TEXT("two were sheltered: by the pillar and by the wall"), Boss->LastNovaSheltered, 2);
 	TestEqual(TEXT("it does not strike its own anchor"), HealthOf(Anchor), 1000.0f);
-	TestEqual(TEXT("it counts its Novas"), Boss->PsychicNovasCast, 1);
+	TestEqual(TEXT("nor its own conduit"), HealthOf(Conduit), 1000.0f);
 
-	// THE ANCHOR BROKEN BEFORE THE NEXT STRIKE.
-	Anchor->Destroy();
-	const float PillarSheltered = HealthOf(BehindThePillar);
-	TestEqual(TEXT("**a broken anchor shelters nothing: two struck**"), Boss->StrikeWithPsychicNova(), 2);
-	TestTrue(TEXT("**the one behind where it stood is struck**"), HealthOf(BehindTheAnchor) < 100000.0f);
-	TestEqual(TEXT("**the pillar still shelters**"), HealthOf(BehindThePillar), PillarSheltered);
-
-	// AND THE PILLAR BROKEN, as three blocks break it, before the next.
-	for (int32 Block = 0; Block < ACataclysmBreakablePillar::BlocksToBreak; ++Block)
+	// THE PILLAR BROKEN, AS IN THE CHANNEL. Before it breaks, a redraw finds nothing moved (THE CONTROL).
+	TestFalse(TEXT("CONTROL: nothing has moved, so nothing is redrawn"), Boss->RedrawNovaDangerArea(Now + 0.5f));
+	for (int32 Block = 0; Block < ACataclysmBreakablePillar::BlocksToBreak && !Pillar->IsBroken(); ++Block)
 	{
 		Pillar->TakeABlock();
 	}
-	TestTrue(TEXT("set-up: the pillar is broken"), Pillar->IsBroken());
-	TestEqual(TEXT("**a pillar broken before the strike shelters nothing: three struck**"),
-			  Boss->StrikeWithPsychicNova(), 3);
-	TestTrue(TEXT("**the one behind where it stood is struck**"), HealthOf(BehindThePillar) < 100000.0f);
+	if (!TestTrue(TEXT("set-up: the pillar is broken"), Pillar->IsBroken()))
+	{
+		return false;
+	}
+	TestFalse(TEXT("CONTROL: not traced again within a quarter second"), Boss->RedrawNovaDangerArea(Now + 0.6f));
+	TestTrue(TEXT("**traced again, the area is redrawn**"), Boss->RedrawNovaDangerArea(Now + 1.0f));
+	TestTrue(TEXT("**and the floor behind where the pillar stood is marked**"),
+			 Danger->ReachAreaCovers(BehindThePillar->GetActorLocation()));
+	TestFalse(TEXT("CONTROL: past the wall still is not"), Danger->ReachAreaCovers(PastTheWall->GetActorLocation()));
+	TestNull(TEXT("**the broken pillar shelters nothing**"), Boss->PsychicNovaShelterFor(BehindThePillar->GetActorLocation()));
+	Boss->StrikeWithPsychicNova();
+	TestTrue(TEXT("**and the next strike reaches the player**"), HealthOf(BehindThePillar) < 100000.0f);
+	TestEqual(TEXT("only the wall shelters now"), Boss->LastNovaSheltered, 1);
 	return true;
 }
 
@@ -530,8 +669,8 @@ bool FCataclysmPsykerNovaWearsAPillar::RunTest(const FString&)
 {
 	using namespace CataclysmPsykerNovaTest;
 
-	// FOR THE OWNER: "does each Nova a stone pillar shelters a player from use up one of that pillar's 3 blocks?"
-	// Built so. The player and a minion behind one pillar: one block a Nova, not two. A minion alone behind another:
+	// THE OWNER, 2026-12-05: "Yes to the nova taking a pillars hits". The player and a minion behind one pillar: one
+	// block a Nova, not two. A minion alone behind another:
 	// none. The third Nova breaks the first pillar, and the fourth strikes the player.
 	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
 	if (!TestNotNull(TEXT("a world"), World))
@@ -609,16 +748,17 @@ bool FCataclysmPsykerNovaWearsAPillar::RunTest(const FString&)
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(
 	FCataclysmPsykerNovaJumpsToTheMiddle,
-	"Cataclysm.Psyker.PsychicNovaJumpsToTheMiddleTintsTheRoomAndDrawsEachShelter",
+	"Cataclysm.Psyker.PsychicNovaJumpsToTheMiddleAndMarksOnlyTheGroundItCanReach",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
 bool FCataclysmPsykerNovaJumpsToTheMiddle::RunTest(const FString&)
 {
 	using namespace CataclysmPsykerNovaTest;
 
-	// "Jump to the centre, 2.0 s channel", the room tinted for the whole of it, each shelter drawn, and the next in 25 s.
-	// A SHELTER WHOSE PILLAR BREAKS is taken away. THE CONTROL: a
-	// wind-up its brain gives up takes the tint away. AND A JUMP STOPPED (as it dies or splits) puts it on the floor.
+	// "Jump to the centre, 2.0 s channel", the ground it can reach marked for the whole of it, and the next in 25 s. THE
+	// OWNER, 2026-12-05: "when telegraphing those big attacks they need to not cover places where they can't hit", so
+	// the floor behind each pillar is left unmarked, and marked again when the pillar breaks. THE CONTROL: a wind-up its
+	// brain gives up takes the marking away. AND A JUMP STOPPED (as it dies or splits) puts it on the floor.
 	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
 	if (!TestNotNull(TEXT("a world"), World))
 	{
@@ -652,71 +792,52 @@ bool FCataclysmPsykerNovaJumpsToTheMiddle::RunTest(const FString&)
 	TestEqual(TEXT("**the next is due 25 s from this one's start**"), Boss->NextPsychicNovaAtSeconds,
 			  Now + NovaPsyker_t::PsychicNovaIntervalSeconds, 0.01f);
 	TArray<ACataclysmTelegraphMarker*> Drawn = NovaMarkersOf(World, Boss);
-	ACataclysmTelegraphMarker* Tint = nullptr;
-	for (ACataclysmTelegraphMarker* Marker : Drawn)
-	{
-		if (FMath::IsNearlyEqual(Marker->RadiusCm, ACataclysmDungeonFloor::RoundRoomWallRadiusCm))
-		{
-			Tint = Marker;
-		}
-	}
-	if (!TestNotNull(TEXT("**the whole room is tinted**"), Tint))
+	ACataclysmTelegraphMarker* Danger = Boss->NovaDangerArea.Get();
+	if (!TestNotNull(TEXT("**the ground it can reach is marked**"), Danger))
 	{
 		return false;
 	}
-	TestEqual(TEXT("**from the room's middle**"), FVector::Dist2D(Tint->GetActorLocation(), Middle), 0.0, 1.0);
-	TestEqual(TEXT("**for the whole warning**"), Tint->WindUpSeconds, NovaPsyker_t::PsychicNovaWindUpSeconds, 0.001f);
-	TestFalse(TEXT("the tint is not a sector"), Tint->IsSector());
+	TestEqual(TEXT("**one marker, and nothing else**"), Drawn.Num(), 1);
+	TestTrue(TEXT("**a reach area**"), Danger->IsReachArea());
+	TestEqual(TEXT("**of 720 rays**"), Danger->ReachByRayCm.Num(), NovaPsyker_t::PsychicNovaRays);
+	TestEqual(TEXT("**from the room's middle**"), FVector::Dist2D(Danger->GetActorLocation(), Middle), 0.0, 1.0);
+	TestEqual(TEXT("**for the whole warning**"), Danger->WindUpSeconds, NovaPsyker_t::PsychicNovaWindUpSeconds, 0.001f);
+	TestTrue(TEXT("**its rays are the strike's own traces**"), Danger->ReachByRayCm == Boss->PsychicNovaReachByRay());
 
-	// A SHELTER FOR EACH OF THE ROOM'S FOUR PILLARS: a sector from the pillar to the wall, in its own colour, whose edges
-	// graze the pillar, so it is the ground the strike's test spares.
-	if (!TestEqual(TEXT("**a shelter for each pillar**"), Boss->NovaShelterMarkers.Num(), 4))
+	// BEHIND EACH OF THE ROOM'S FOUR PILLARS, UNMARKED AND SHELTERED; 30 DEGREES ASIDE, MARKED AND NOT.
+	const TArray<ACataclysmBreakablePillar*> Pillars = Room->StandingPillars();
+	if (!TestEqual(TEXT("set-up: four pillars"), Pillars.Num(), 4))
 	{
 		return false;
 	}
-	TestEqual(TEXT("**and nothing else drawn but the tint**"), Drawn.Num(), 5);
-	for (const TPair<TWeakObjectPtr<AActor>, TWeakObjectPtr<ACataclysmTelegraphMarker>>& Pair : Boss->NovaShelterMarkers)
+	for (ACataclysmBreakablePillar* Pillar : Pillars)
 	{
-		const ACataclysmTelegraphMarker* Shelter = Pair.Value.Get();
-		const AActor* Pillar = Pair.Key.Get();
-		if (!TestNotNull(TEXT("each shelter is drawn"), Shelter) || !TestNotNull(TEXT("behind its pillar"), Pillar))
-		{
-			return false;
-		}
-		const double Out = FVector::Dist2D(Pillar->GetActorLocation(), Middle);
-		TestTrue(TEXT("**a sector**"), Shelter->IsSector());
-		TestEqual(TEXT("**from the pillar**"), static_cast<double>(Shelter->InnerRadiusCm), Out, 1.0);
-		TestEqual(TEXT("**to the wall**"), Shelter->RadiusCm, ACataclysmDungeonFloor::RoundRoomWallRadiusCm);
-		TestEqual(TEXT("**its edges graze the pillar**"), static_cast<double>(Shelter->AngleDegrees),
-				  2.0 * FMath::RadiansToDegrees(FMath::Asin(ACataclysmDungeonFloor::RoundRoomPillarRadiusCm / Out)), 0.01);
-		TestEqual(TEXT("**in the shelter's colour**"), Shelter->SectorColourHex,
-				  FString(NovaPsyker_t::PsychicNovaShelterColourHex));
-		TestEqual(TEXT("for the whole warning"), Shelter->WindUpSeconds, NovaPsyker_t::PsychicNovaWindUpSeconds, 0.001f);
-		TestTrue(TEXT("**drawn above the tint**"), Shelter->GetActorLocation().Z > Tint->GetActorLocation().Z);
-		// THE DRAWN EDGE AGREES WITH THE TEST: just inside it, half way to the wall, is sheltered; just outside, not.
-		const FVector Facing = (Pillar->GetActorLocation() - Middle).GetSafeNormal2D();
-		const float HalfAngle = FMath::DegreesToRadians(Shelter->AngleDegrees * 0.5f);
-		const float Reach = 0.5f * (Shelter->InnerRadiusCm + Shelter->RadiusCm);
-		const FVector Inside = Middle + Facing.RotateAngleAxisRad(HalfAngle - 0.01f, FVector::UpVector) * Reach;
-		const FVector Outside = Middle + Facing.RotateAngleAxisRad(HalfAngle + 0.01f, FVector::UpVector) * Reach;
-		TestTrue(TEXT("**just inside its drawn edge: sheltered**"), Boss->PsychicNovaShelterFor(Inside) == Pillar);
-		TestTrue(TEXT("**just outside it: not by this pillar**"), Boss->PsychicNovaShelterFor(Outside) != Pillar);
+		const FVector Way = (Pillar->GetActorLocation() - Middle).GetSafeNormal2D();
+		const float Behind = FVector::Dist2D(Pillar->GetActorLocation(), Middle) + 600.0f;
+		const FVector Sheltered = NovaOutAlong(Middle, Way, Behind);
+		const FVector Aside = NovaOutAlong(Middle, Way.RotateAngleAxis(30.0f, FVector::UpVector), Behind);
+		TestFalse(TEXT("**behind a pillar: unmarked**"), Danger->ReachAreaCovers(Sheltered));
+		TestTrue(TEXT("**and sheltered by it**"), Boss->PsychicNovaShelterFor(Sheltered) == Pillar);
+		TestTrue(TEXT("**aside: marked**"), Danger->ReachAreaCovers(Aside));
+		TestNull(TEXT("**and in the open**"), Boss->PsychicNovaShelterFor(Aside));
 	}
 
-	// A PILLAR BROKEN DURING THE CHANNEL: its shelter is withdrawn, the rest stay.
-	ACataclysmBreakablePillar* Breaking = Cast<ACataclysmBreakablePillar>(Boss->NovaShelterMarkers[0].Key.Get());
-	const TWeakObjectPtr<ACataclysmTelegraphMarker> ItsShelter = Boss->NovaShelterMarkers[0].Value;
-	if (!TestNotNull(TEXT("set-up: a pillar to break"), Breaking))
-	{
-		return false;
-	}
+	// A PILLAR BROKEN DURING THE CHANNEL: traced again, the floor behind it is marked; the rest stay unmarked.
+	ACataclysmBreakablePillar* Breaking = Pillars[0];
+	const FVector BehindBreaking =
+		NovaOutAlong(Middle, (Breaking->GetActorLocation() - Middle).GetSafeNormal2D(),
+					 FVector::Dist2D(Breaking->GetActorLocation(), Middle) + 600.0f);
+	const FVector BehindAnother =
+		NovaOutAlong(Middle, (Pillars[1]->GetActorLocation() - Middle).GetSafeNormal2D(),
+					 FVector::Dist2D(Pillars[1]->GetActorLocation(), Middle) + 600.0f);
 	for (int32 Block = 0; Block < ACataclysmBreakablePillar::BlocksToBreak; ++Block)
 	{
 		Breaking->TakeABlock();
 	}
-	Boss->Tick(0.1f);
-	TestEqual(TEXT("**a pillar broken in the channel: its shelter is withdrawn**"), Boss->NovaShelterMarkers.Num(), 3);
-	TestTrue(TEXT("**and taken off the floor**"), !ItsShelter.IsValid() || ItsShelter->IsActorBeingDestroyed());
+	TestTrue(TEXT("**traced again a second on, the area is redrawn**"), Boss->RedrawNovaDangerArea(Now + 1.0f));
+	TestTrue(TEXT("**the floor behind the broken pillar is marked**"), Danger->ReachAreaCovers(BehindBreaking));
+	TestFalse(TEXT("CONTROL: behind a standing one it is not"), Danger->ReachAreaCovers(BehindAnother));
+	TestTrue(TEXT("the same marker, redrawn"), Boss->NovaDangerArea.Get() == Danger);
 	Drawn = NovaMarkersOf(World, Boss);
 
 	Boss->StepTheJump(Now + 0.5f * NovaPsyker_t::PsychicNovaJumpSeconds);
@@ -727,12 +848,12 @@ bool FCataclysmPsykerNovaJumpsToTheMiddle::RunTest(const FString&)
 	TestEqual(TEXT("**in the room's middle**"), FVector::Dist2D(Boss->GetActorLocation(), Middle), 0.0, 1.0);
 	TestEqual(TEXT("**at the height it left from**"), Boss->GetActorLocation().Z, static_cast<double>(From.Z), 1.0);
 
-	// THE CONTROL: given up, its tint goes.
+	// THE CONTROL: given up, its marking goes.
 	Boss->Tick(0.1f);
-	TestEqual(TEXT("CONTROL: while it winds up, the tint stays"), NovaMarkersOf(World, Boss).Num(), Drawn.Num());
+	TestEqual(TEXT("CONTROL: while it winds up, the marking stays"), NovaMarkersOf(World, Boss).Num(), Drawn.Num());
 	Brain->WindingUpAbility = INDEX_NONE;
 	Boss->Tick(0.1f);
-	TestEqual(TEXT("**a Nova given up takes its tint away**"), NovaMarkersOf(World, Boss).Num(), 0);
+	TestEqual(TEXT("**a Nova given up takes its marking away**"), NovaMarkersOf(World, Boss).Num(), 0);
 
 	// A JUMP STOPPED PART WAY: down on the floor under it.
 	const float Later = static_cast<float>(World->GetTimeSeconds());
@@ -742,6 +863,198 @@ bool FCataclysmPsykerNovaJumpsToTheMiddle::RunTest(const FString&)
 	Boss->StopTheJump();
 	TestFalse(TEXT("**a stopped jump has ended**"), Boss->bJumping);
 	TestEqual(TEXT("**on the floor**"), Boss->GetActorLocation().Z, static_cast<double>(From.Z), 1.0);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(
+	FCataclysmPsykerFliesLowInsideItsRoom,
+	"Cataclysm.Psyker.InTheAirItStaysLowAndInsideItsRoomAtItsBossSize",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmPsykerFliesLowInsideItsRoom::RunTest(const FString&)
+{
+	using namespace CataclysmPsykerNovaTest;
+
+	// THE OWNER, 2026-12-05: "When he hit his flying stage he started flying over the wall and just kinda hung out there",
+	// and "he's just flying way too high. You can only see his shadow". At the Cataclysm Boss rung's scale, 2.48832
+	// (`UCataclysmEnemyRarity::BodyScaleForStep`), the 300 cm hover of its mesh's own space was 746 cm in the world. So
+	// at that size: its body rises no more than the stated ceiling in the world; Dive's line stops its scaled body at
+	// the wall; and a body somehow past the wall while it flies is brought back inside on its next frame.
+	constexpr float BossScale = 2.48832f;
+	constexpr float CeilingCm = NovaPsyker_t::PsykerHoverHeightCm;
+	static_assert(CeilingCm <= 150.0f, "The ceiling stated to the coordinating session: 150 cm in the world.");
+
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a world"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+
+	ACataclysmDungeonFloor* Room = NovaBossRoom(World);
+	NovaPsyker_t* Boss =
+		Room ? NovaSpawnOn<NovaPsyker_t>(World, ECataclysmTeam::Monsters, FVector(300.0f, 300.0f, 250.0f), 100000.0f)
+			 : nullptr;
+	if (!TestNotNull(TEXT("set-up: the Psyker in a round room"), Boss) || !TestNotNull(TEXT("set-up: its mesh"), Boss->GetMesh()))
+	{
+		return false;
+	}
+	Boss->SetActorScale3D(FVector(BossScale));
+	Boss->Tick(0.1f);
+	if (!TestTrue(TEXT("set-up: it found its room"), Boss->bHasNovaRoom))
+	{
+		return false;
+	}
+	const double MeshOnTheGround = Boss->GetMesh()->GetComponentLocation().Z;
+	if (!TestTrue(TEXT("set-up: it rises"), Boss->Ascend()))
+	{
+		return false;
+	}
+	const double Rise = Boss->GetMesh()->GetComponentLocation().Z - MeshOnTheGround;
+	AddInfo(FString::Printf(TEXT("At scale %.5f its body rose %.1f cm in the world."), BossScale, Rise));
+	TestTrue(TEXT("**its body rises no higher than the ceiling in the world**"), Rise <= CeilingCm + 0.5);
+	TestEqual(TEXT("**and by the hover height, at its boss size**"), Rise, static_cast<double>(CeilingCm), 0.5);
+	TestEqual(TEXT("the rise it reports is the one measured"), static_cast<double>(Boss->HoverRiseInTheWorldCm()), Rise, 0.5);
+
+	// DIVE'S LINE, FROM THE MIDDLE TO THE WALL, STOPS ITS SCALED BODY AT THE WALL.
+	const float BodyCm = Boss->GetCapsuleComponent()->GetScaledCapsuleRadius();
+	TestEqual(TEXT("set-up: its body is the boss size"), BodyCm, NovaPsyker_t::PsykerCapsuleRadius * BossScale, 0.5f);
+	const FVector Middle = Boss->NovaRoomCentre;
+	const float Wall = Boss->NovaWallRadiusCm;
+	const FVector LineEnd =
+		NovaPsyker_t::DiveLaneEndFor(Middle, FVector::ForwardVector, true, Middle, Wall, BodyCm);
+	TestEqual(TEXT("**Dive's line ends its body's width inside the wall**"), FVector::Dist2D(LineEnd, Middle),
+			  static_cast<double>(Wall - BodyCm), 0.5);
+	TestTrue(TEXT("CONTROL: the unscaled radius would have run it past that"),
+			 FVector::Dist2D(NovaPsyker_t::DiveLaneEndFor(Middle, FVector::ForwardVector, true, Middle, Wall), Middle)
+				 > Wall - BodyCm + 100.0);
+
+	// A BODY PAST THE WALL WHILE IT FLIES is brought back inside, its body's width in.
+	const FVector Outside = NovaOutAlong(Middle, FVector(1.0f, 1.0f, 0.0f), Wall + 500.0f);
+	Boss->SetActorLocation(FVector(Outside.X, Outside.Y, Boss->GetActorLocation().Z));
+	TestTrue(TEXT("set-up: it stands past the wall"), FVector::Dist2D(Boss->GetActorLocation(), Middle) > Wall);
+	Boss->Tick(0.1f);
+	TestTrue(TEXT("set-up: still in the air"), Boss->bAirborne);
+	TestTrue(TEXT("**on its next frame its body is inside the wall**"),
+			 FVector::Dist2D(Boss->GetActorLocation(), Middle) <= Wall - BodyCm + 0.5);
+	TestTrue(TEXT("**and still no higher**"), Boss->HoverRiseInTheWorldCm() <= CeilingCm + 0.5f);
+	TestTrue(TEXT("CONTROL: inside the wall, it is not moved"),
+			 NovaPsyker_t::KeptInsideTheWall(Middle + FVector(500.0f, 0.0f, 0.0f), Middle, Wall, BodyCm)
+				 .Equals(Middle + FVector(500.0f, 0.0f, 0.0f)));
+	return true;
+}
+
+// --------------------------------------------------------------------------
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(
+	FCataclysmPsykerCollapseShelteredByPillars,
+	"Cataclysm.Psyker.PsychicCollapseIsCastFromTheMiddleAndAPillarSheltersWithoutBeingWorn",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmPsykerCollapseShelteredByPillars::RunTest(const FString&)
+{
+	using namespace CataclysmPsykerNovaTest;
+
+	// THE COORDINATING SESSION, 2026-12-05: "Cast from the middle with the same cover trace. Collapse does NOT use up
+	// pillar blocks. Only the Nova and Hurled Ruin do." With none of its bodies killed, 22 m: a player behind a stone
+	// pillar is not struck and the pillar takes no block, and a creature in the open is struck. THE CONTROL: a Nova
+	// then takes a block from the same pillar, so the test can see a block taken. With two killed, 7.3 m: what stands
+	// 6 m out is struck and marked, and what stands 9 m out is neither.
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a world"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+	CataclysmTestWorld::SilenceCriticalStrikes();
+
+	ACataclysmDungeonFloor* Room = NovaBossRoom(World);
+	const TArray<ACataclysmBreakablePillar*> Pillars = Room ? Room->StandingPillars() : TArray<ACataclysmBreakablePillar*>();
+	if (!TestNotNull(TEXT("set-up: a round boss room"), Room) || !TestEqual(TEXT("set-up: four pillars"), Pillars.Num(), 4))
+	{
+		return false;
+	}
+	// AWAY FROM THE MIDDLE, so a strike that came from where it stands rather than from the middle would be seen.
+	NovaPsyker_t* Boss =
+		NovaSpawnOn<NovaPsyker_t>(World, ECataclysmTeam::Monsters, FVector(-900.0f, 600.0f, 100.0f), 100000.0f);
+	if (!TestNotNull(TEXT("set-up: the Psyker"), Boss))
+	{
+		return false;
+	}
+	Boss->SetAttackDamage(100.0f);
+	Boss->bHasNovaRoom = Boss->FindItsRoom(Boss->NovaRoomCentre, Boss->NovaWallRadiusCm);
+	if (!TestTrue(TEXT("set-up: it finds its room"), Boss->bHasNovaRoom))
+	{
+		return false;
+	}
+	Boss->MirrorSplit = NovaPsyker_t::EMirrorSplit::Joined;
+	Boss->BodiesKilledAtTheJoin = 0;
+	const FVector Middle = Boss->NovaRoomCentre;
+	ACataclysmBreakablePillar* Pillar = Pillars[0];
+	const FVector P = (Pillar->GetActorLocation() - Middle).GetSafeNormal2D();
+	const FVector A(-P.Y, P.X, 0.0f);
+
+	ACataclysmPlayerCharacter* BehindThePillar = NovaPlayerAt(World, NovaOutAlong(Middle, P, 1400.0f));
+	ACataclysmEnemyCharacter* InTheOpen =
+		NovaSpawnOn(World, ECataclysmTeam::Players, NovaOutAlong(Middle, P + A, 1400.0f), 100000.0f);
+	ACataclysmEnemyCharacter* SixMetresOut =
+		NovaSpawnOn(World, ECataclysmTeam::Players, NovaOutAlong(Middle, A - P, 600.0f), 100000.0f);
+	ACataclysmEnemyCharacter* NineMetresOut =
+		NovaSpawnOn(World, ECataclysmTeam::Players, NovaOutAlong(Middle, -P - A, 900.0f), 100000.0f);
+	if (!TestNotNull(TEXT("set-up: a player behind the pillar"), BehindThePillar)
+		|| !TestNotNull(TEXT("set-up: one in the open"), InTheOpen) || !TestNotNull(TEXT("set-up: one 6 m out"), SixMetresOut)
+		|| !TestNotNull(TEXT("set-up: one 9 m out"), NineMetresOut))
+	{
+		return false;
+	}
+	UAbilitySystemComponent* Its = UCataclysmTargeting::AbilitySystemOf(BehindThePillar);
+	if (!TestNotNull(TEXT("set-up: the player's ability system"), Its))
+	{
+		return false;
+	}
+	Its->SetNumericAttributeBase(UCataclysmVitalAttributeSet::GetMaxHealthAttribute(), 100000.0f);
+	Its->SetNumericAttributeBase(UCataclysmVitalAttributeSet::GetHealthAttribute(), 100000.0f);
+	auto HealthOf = [](const AActor* Actor)
+	{
+		const UAbilitySystemComponent* Of = UCataclysmTargeting::AbilitySystemOf(Actor);
+		return Of ? Of->GetNumericAttribute(UCataclysmVitalAttributeSet::GetHealthAttribute()) : -1.0f;
+	};
+	if (!TestTrue(TEXT("set-up: the pillar shelters the player from the middle"),
+				  Boss->PsychicNovaShelterFor(BehindThePillar->GetActorLocation()) == Pillar))
+	{
+		return false;
+	}
+
+	// NONE KILLED: 22 M.
+	TestEqual(TEXT("**cast from the room's middle, not from where it stands**"),
+			  FVector::Dist2D(Boss->PsychicNovaTraceOrigin(), Middle), 0.0, 1.0);
+	Boss->StrikeWithPsychicCollapse();
+	TestEqual(TEXT("**the player behind the pillar is not struck**"), HealthOf(BehindThePillar), 100000.0f);
+	TestTrue(TEXT("**the one in the open is**"), HealthOf(InTheOpen) < 100000.0f);
+	TestTrue(TEXT("**and, 22 m reaching past it, the one 9 m out**"), HealthOf(NineMetresOut) < 100000.0f);
+	TestEqual(TEXT("one was sheltered"), Boss->LastCollapseSheltered, 1);
+	TestEqual(TEXT("**and the pillar that sheltered it took no block**"), Pillar->BlocksTaken(), 0);
+	Boss->StrikeWithPsychicNova();
+	TestEqual(TEXT("CONTROL: a Nova sheltered by the same pillar takes a block from it"), Pillar->BlocksTaken(), 1);
+
+	// TWO KILLED: 7.3 M, MARKED AND STRUCK OUT TO THAT AND NO FURTHER.
+	Boss->BodiesKilledAtTheJoin = 2;
+	const float SixBefore = HealthOf(SixMetresOut);
+	const float NineBefore = HealthOf(NineMetresOut);
+	Boss->BeginEnemyAbilityWindUp(NovaPsyker_t::PsychicCollapseAbility, InTheOpen);
+	ACataclysmTelegraphMarker* Danger = Boss->NovaDangerArea.Get();
+	if (!TestNotNull(TEXT("set-up: its wind-up draws its area"), Danger))
+	{
+		return false;
+	}
+	TestEqual(TEXT("**its area is drawn out to 7.3 m and no further**"), Boss->NovaDangerReachCm,
+			  NovaPsyker_t::PsychicCollapseRadiusTwoKilledCm);
+	TestTrue(TEXT("**6 m out is marked**"), Danger->ReachAreaCovers(SixMetresOut->GetActorLocation()));
+	TestFalse(TEXT("**9 m out is not**"), Danger->ReachAreaCovers(NineMetresOut->GetActorLocation()));
+	Boss->StrikeWithPsychicCollapse();
+	TestTrue(TEXT("**6 m out is struck**"), HealthOf(SixMetresOut) < SixBefore);
+	TestEqual(TEXT("**9 m out is not**"), HealthOf(NineMetresOut), NineBefore);
+	TestEqual(TEXT("CONTROL: still no block taken by a Collapse"), Pillar->BlocksTaken(), 1);
 	return true;
 }
 

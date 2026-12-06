@@ -16,8 +16,9 @@
  * it stands at the split (`TakeTheStatsOf`). It runs none of the Psyker's own fight: no anchors, no rise, no split of
  * its own, no phases. It jumps to its point, holds it, and fights from there.
  *
- * Its Hurled Ruin is shared with the other two: the Psyker says which body may throw (`MayThrowDuringTheSplit`), so
- * there is one block at a time. Its death pays nothing (`bDiesUnpaid`) and is not a floor boss's death: the Psyker's is.
+ * It throws Hurled Ruin on its own 8-second cooldown, its first 1, 3.5 or 6 seconds after it lands, and casts Psychic
+ * Bolt from across the room between throws, every 2 seconds at most (the coordinating session's ruling, 2026-12-05).
+ * Its death pays nothing (`bDiesUnpaid`) and is not a floor boss's death: the Psyker's is.
  */
 UCLASS()
 class CATACLYSM_API ACataclysmPsykerBodyCharacter : public ACataclysmPsykerCharacter
@@ -30,14 +31,17 @@ public:
 	/** The Gatekeeper's frame and its jump; none of the Psyker's own fight. */
 	virtual void Tick(float DeltaSeconds) override;
 
-	/** Hurled Ruin when the Psyker says it is this body's turn, and Mind Lash; nothing else. */
+	/** Hurled Ruin from its first throw on, Psychic Bolt from across the room, and Mind Lash; nothing else. */
 	virtual TArray<FCataclysmEnemyAbility> EnemyAbilities() const override;
 
-	/** Notes when it threw, for the shared turn. */
+	/** Counts its throws and its bolts. */
 	virtual void UseEnemyAbility(int32 Index, AActor* Target, const FVector& AimedAt) override;
 
 	/** No rise and no phase change: a body has neither. */
 	virtual void HealthChanged() override;
+
+	/** 2 seconds between its attacks (`MirrorSplitBodyAttackIntervalSeconds`). */
+	virtual float DesignedSecondsBetweenAttacks() const override { return MirrorSplitBodyAttackIntervalSeconds; }
 
 	/** No floor under its health: the Psyker's 31% floor is the Psyker's. */
 	virtual float HealthItCannotFallBelow() const override { return 0.0f; }
@@ -54,6 +58,14 @@ public:
 	// ITS JUMP (`BeginJump`, `StepTheJump`, `bJumping`) IS THE PSYKER'S since 2026-12-05, when the Psyker began jumping
 	// to its room's middle for Psychic Nova.
 
-	/** When it last threw Hurled Ruin, in world seconds; -1 before its first. */
-	float LastThrewAtSeconds = -1.0f;
+	/** When it may first throw Hurled Ruin, in world seconds; set as it is raised. */
+	float FirstRuinAtSeconds = 0.0f;
+
+	/** Whether it may throw Hurled Ruin at `NowSeconds`: landed, and its first throw due. Its brain's cooldown spaces
+	 *  the rest. PUBLIC FOR TESTS. */
+	bool MayThrowRuinAt(float NowSeconds) const;
+
+	/** How many Hurled Ruins and Psychic Bolts it has cast. Read by tests. */
+	int32 RuinsThrown = 0;
+	int32 BoltsCast = 0;
 };

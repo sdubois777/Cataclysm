@@ -10,7 +10,9 @@ and `docs/Cataclysm_GDD_v2.md` is not changed by this file.** Every number here 
 arena boss holds five times the health its rung gives, the anchors and conduits hold 30% of the Psyker's maximum
 health each, four of its areas are larger, Psychic Collapse is the cap for the body it stands in, and three sources
 of damage that land without a long warning are added (rows 11 to 13). The figures below are the changed ones, and
-what each was is said beside it.
+what each was is said beside it. **Later the same day** (section "The damage, the bodies and the finale,
+2026-12-05") its largest blows struck three times as hard, each split body threw and cast on its own, and Psychic
+Collapse became a table by the bodies killed, cast from the room's middle and escaped behind a pillar.
 
 ## What the owner asked for
 
@@ -138,12 +140,12 @@ The clip column was chosen from the measured strike times, provisional until the
 | 6 | **Dive** | 2 | Flies across the room along a line, to the room's wall, and strikes everything on it, then hovers at the far end | The line marker, 9.6 m wide (radius 4.8 m; 4 m wide until the first play of 2026-12-05, 8 m until the third), from it to the wall; proposed 1.5 s, under the Cataclysm boss's allowance | Step off the line | Heavy hit | Attack7_Flying, 2.5 s (it carries no notify; its landing is timed from its measured strike, in P2) |
 | 7 | **Mind Rain** | 2 | Marks three circles of 4.4 m, one every 0.7 s, each where the player stands as it is placed (until the third play of 2026-12-05, 4 m and on the player's recent positions; 2.5 m until the first); each bursts | Each circle, proposed 1.4 s, under the Cataclysm boss's allowance | Keep moving; do not stop to break a conduit inside a circle | Damage; the conduits are where the player wants to stand still, so this forces a choice of when to break them | Flying2, 2.708 s |
 | 8 | **The Fall** | end of 2 | The last conduit breaks; it falls, lands and **takes 50% more damage for 6 seconds** | FlyingDN, then a ring at its feet showing the window | Be near it and spend everything | Nothing; this is the reward | FlyingDN, Gethit3 |
-| 9 | **Mirror Split** | 3, once, at 20% | It becomes three bodies, **each holding a third of its remaining health**, which jump to three points 22.5 m apart around the room and hold them. Each lashes at a player within reach; the three throw Hurled Ruin on one shared timer. After 20 seconds, or as soon as one body is left, the bodies still standing join into one, and their health is added back together | A ring marker at each landing point and a line from the Psyker to it, for the whole jump; each body has its own health bar | Choose a body, reach it and kill it, then the next, before they join | Blocks from across the room, and a full-strength finale (row 10). See "Mirror Split" below | Dodge, 1.208 s, then Jump, 2.042 s |
-| 10 | **Psychic Collapse** | 3, from the join | Its finale: a ring at its feet, cast as the bodies join and every 20 seconds after. **Its size and damage depend on how many bodies the player killed**: with none killed it is the cap for the body it stands in and lethal from full health (6.72 m for its unscaled body, 7.76 m at the Cataclysm Boss rung; 6.5 m until 2026-12-05), and each body killed takes 1.5 m and a third of that damage off | 2.0 s at the cap, the ceiling; the rule's own below 5.6 m | Walk out | Death from full health if no body was killed | Attack5, 3.0 s |
+| 9 | **Mirror Split** | 3, once, at 20% | It becomes three bodies, **each holding a third of its remaining health**, which jump to three points 22.5 m apart around the room and hold them. Each lashes at a player within reach, casts Psychic Bolt from across the room, and throws Hurled Ruin on a timer of its own, its first throw 1, 3.5 or 6 s after it lands (since 2026-12-05; on one timer shared by the three until then). After 20 seconds, or as soon as one body is left, the bodies still standing join into one, and their health is added back together | A ring marker at each landing point and a line from the Psyker to it, for the whole jump; each body has its own health bar | Choose a body, reach it and kill it, then the next, before they join | Blocks from across the room, and a full-strength finale (row 10). See "Mirror Split" below | Dodge, 1.208 s, then Jump, 2.042 s |
+| 10 | **Psychic Collapse** | 3, from the join | Its finale, cast from the room's middle as the bodies join and every 20 seconds after. **Its size, damage and warning depend on how many bodies the player killed** (the table under "Mirror Split"): 22 m at 2600% of a hit with none killed, which reaches the whole round room; 14.7 m at 1740% with one; 7.3 m at 860% with two. What a wall or a stone pillar stands in front of, seen from the room's middle, is spared, traced as Psychic Nova's line is; unlike the Nova it takes no block from the pillar. Until 2026-12-05 it was a ring at its feet, the cap for the body it stood in, at 400% of the Ultimate slot | Only the ground it can reach is marked, as the Nova's: 3.1 s, 4.6 s or 9.3 s | Get behind a pillar, or, after a kill, walk out | Death from full health if no body was killed | Attack5, 3.0 s |
 | 11 | **Psychic Bolt** | 1, 3 | Added 2026-12-05. A flat bolt fired at a target beyond Mind Lash's 3 m and out to 14 m, at 30% of a hit (provisional). Its 3-second attack interval spaces it, as it spaces every attack it starts | None on the ground: a quick cast of 0.5 s with a 0.5 m radius at 14 m a second, the Corrupted Sentinel's Siege Bolt shape, which can be stepped around from beyond 2.28 m | Step aside from the bolt in flight, or take it | 30% of a hit, which lands on a player who stands still to break a pillar | None of its own |
 | 12 | **Psychic Pressure** | 1, 2, 3 | Added 2026-12-05. An aura on for as long as it lives: everything hostile within 6 m of it is struck once a second at 10% of a hit (provisional). It applies none of the Psyker's on-hit modifiers. Not while it is split into bodies | A ring on the floor at 6 m that follows it, since the owner's second play; an aura held on is exempt from the telegraph rule, and the ring only shows where it reaches | Fight it from beyond 6 m, or recover the health | What standing at it costs a melee build | None |
 | 13 | **Pillar shots** | 1, 2, 3 | Added 2026-12-05 as beams, and shots since the owner's second play that day. Each Soul Anchor and Psychic Conduit still standing fires a shot at where the nearest player stands once every 2 seconds, at 10% of a hit (provisional): 30% a volley with three standing. A shot flies flat at 10 m a second from the pillar's edge and stops at the first thing it hits. It applies none of the Psyker's on-hit modifiers | Each shot in flight | Step aside from the shots, or break the pillars | Health as well as time: ignoring the pillars costs both | None |
-| 14 | **Psychic Nova** | 1, 2, 3 | Added after the owner's third play, 2026-12-05. Every 25 seconds it jumps to the room's middle on the Jump clip, channels for 2.0 s and strikes everything hostile in the room at 400% of a hit, except what a stone pillar, a Soul Anchor or a Psychic Conduit stands between it and the room's middle. Shelter is tested in the floor's plane, as a line from the room's middle to the player passing within a blocker's radius, so it matches the drawn shelter exactly. A blocker broken during the channel shelters nothing at the strike. Only in its round room, never while split into bodies, and when Psychic Collapse is due too, Psychic Collapse first | The whole room tinted from the jump to the strike, about 4 s (2.042 s and 2.0 s); the shelter behind each blocker drawn in cyan, from the blocker to the wall, and taken off the floor if its blocker breaks. Each pillar 8 m out shelters a wedge 29° wide, 11.4 m across at the wall; the worst-placed player, at the wall half-way between two pillars, is 11.2 m from shelter, 2.8 s at 4 m a second | Get behind a pillar, an anchor or a conduit, as seen from the room's middle | 400% of a hit; and breaking the anchors and conduits that make it harder to hurt takes cover away; **each Nova a stone pillar shelters the player from takes one of its three blocks** (built for the owner to accept or drop) | Jump, 2.042 s, then Attack5 slowed to strike as the channel ends |
+| 14 | **Psychic Nova** | 1, 2, 3 | Added after the owner's third play, 2026-12-05. Every 25 seconds it jumps to the room's middle on the Jump clip, channels for 2.0 s and strikes everything hostile in the room at 1200% of a hit (400% until the coordinating session's ruling later that day), except what a wall or a stone pillar stands between it and the room's middle. It behaves as a projectile does (the owner, 2026-12-05): the line from the room's middle is traced on the channel a projectile's flight stops on, passing through every creature, so its own anchors and conduits and a player's turret never shelter anything. A pillar broken during the channel shelters nothing at the strike. Only in its round room, never while split into bodies, and when Psychic Collapse is due too, Psychic Collapse first | Only the ground it can reach is marked, from the jump to the strike, about 4 s (2.042 s and 2.0 s): drawn from 720 rays out of the room's middle, each the strike's own trace, so the floor behind each pillar is left unmarked and is marked again if the pillar breaks. Each pillar 8 m out shelters a wedge 29° wide, 11.4 m across at the wall; the worst-placed player, at the wall half-way between two pillars, is 11.2 m from shelter, 2.8 s at 4 m a second | Get behind a pillar, as seen from the room's middle | 1200% of a hit; **each Nova a stone pillar shelters the player from takes one of its three blocks** (the owner: "Yes to the nova taking a pillars hits") | Jump, 2.042 s, then Attack5 slowed to strike as the channel ends |
 
 Attack2 and Attack3 (2.0 s and 2.167 s) are left free. Hurled Ruin moved from Attack2 to Attack1 on 2026-12-04:
 Attack2 strikes 0.146 s in, before its block could be seen lifting, and Attack1 at 0.672 s. Attack3's three rules
@@ -167,17 +169,32 @@ owner's.**
 | Does "which one is real" still exist? | **No. Judgement.** Each body shows its own health bar | With real health in every body, a hidden real one would make the damage on the other two count for less, which is the "irrelevant" problem the owner named, moved from the clones to the player's damage. Atziri's split (below) asks a question of that kind; this one does not |
 | Where the bodies go | **Owner, 2026-12-04: they spread across the arena**, so the player chooses which to chase. **Three points on a circle of 13 m radius around the room's centre, 120° apart, so each pair is 22.5 m apart. The circle is turned so that no point is within 6 m of the player; a point that falls on a pillar or a wall moves to the nearest open floor. Judgement** | The largest area any skill outside the Ultimate slot covers is 10 m in radius (the auras, `Demonic_Warhammer_Special`, `Death_Crossbow_Movement`; `game/Data/WeaponSkills.csv`), 20 m across; with a body's 0.48 m half-width on each side, two bodies 21 m or more apart cannot both be reached by one of those. 22.5 m clears that. The Ultimate slot's 12 to 15 m areas can reach two when the player stands between them; an Ultimate is a build's largest and least frequent attack, so that is left as it is. Judgement. A 13 m circle leaves about 7 m to the edge of the smallest boss room, 40 m across |
 | How each body gets there | **It jumps.** At the split three ring markers appear at the landing points, each joined to the Psyker by a line, and stay for the whole jump; the three bodies leave together in the Jump clip (2.042 s) and land on their markers. The landing does no damage. A body can be hit during the jump. **Judgement** | The owner's ruling asks that the player can see where each body went; the markers show it before the bodies arrive. With no damage on landing, the markers are information, not a telegraph, so the wind-up rule does not apply to them |
-| What the bodies do once there | **Each holds its point** and lashes (Mind Lash, 3 m) at a player who comes within reach. **The three throw Hurled Ruin on one shared timer: one block at a time, from one body, and never a second block while one is in flight. Judgement** | If the bodies walked to the player they would gather, and an area attack would reach all three again. See "Hurled Ruin and the pillars during the split" below |
+| What the bodies do once there | **Each holds its point** and lashes (Mind Lash, 3 m) at a player who comes within reach. **Since 2026-12-05 each casts Psychic Bolt from across the room, 100 m, two seconds apart, and throws Hurled Ruin on an 8-second timer of its own, its first throw 1 s, 3.5 s or 6 s after it lands**, about seven blocks in the 20 seconds; the coordinating session's ruling, after the owner found the bodies "mostly do nothing". Until then the three threw on one shared timer, one block at a time | If the bodies walked to the player they would gather, and an area attack would reach all three again. See "Hurled Ruin and the pillars during the split" below |
 | How damage lands | A hit on a body takes health from that body only. An area attack that covers two bodies damages both | The owner's point that players fight with large areas and many projectiles: with the bodies spread, an area attack outside the Ultimate slot reaches one body, and the choice of which body to chase is the player's |
 | When the bodies join | **Owner, 2026-12-04: after 20 seconds** (counted from the landing), or at once when only one body is left. The bodies still standing jump back to the middle of the room and join; **their remaining health is added back into one Psyker** | No health is lost or gained by the split. Damage dealt to a body that was not killed still counts, so nothing a player does in the split is wasted |
 | A body that is not killed | Gives its remaining health back at the join, and counts as "standing" for the finale | The only thing a kill changes is the finale; health is the same either way |
 | All three killed | **Owner, 2026-12-04: the Psyker dies and the finale is skipped.** Its health was the three bodies' health | Killing every body is killing the boss |
-| How a kill weakens the finale | Psychic Collapse is cast as the bodies join and every 20 seconds after, for the rest of the fight. **Each body killed takes a third off its damage and 1.5 m off its radius. Judgement** | See the table below |
+| How a kill weakens the finale | Psychic Collapse is cast as the bodies join and every 20 seconds after, for the rest of the fight. **Each body killed makes it about a third smaller and weaker, and slower to cast**: the owner, 2026-12-05, "shrink by 33% per one killed. Probably can do the same sort of thing for the damage and cast speed of it too"; the figures are the coordinating session's. Until then each kill took a third off its damage and 1.5 m off its radius | See the table below |
 | The 31% floor | **Does not interact.** The floor holds only while the Psyker is in the air, in phase 2; the split is at 20%, in phase 3, on the ground | — |
 | Contributions | Ability level 3 (15 contributions): **four bodies instead of three**, each holding a quarter. Each body killed then takes a quarter off the finale's damage | Replaces "one more image". Judgement |
 
-**The finale, by bodies killed** (three bodies; the wind-up is the design document's rule, `0.4 + radius ÷ 3.5`,
-with its 2-second ceiling):
+**The finale, by bodies killed** (three bodies; ruled by the coordinating session on 2026-12-05 from the owner's
+"shrink by 33% per one killed", the same for the damage and, slowing, for the cast; the same at every rung):
+
+| Bodies killed before the join | Psychic Collapse radius | Wind-up | Damage | How it is escaped |
+|---|---|---|---|---|
+| 0 | 22 m | 3.1 s | 2600% of a hit | Behind a pillar: it reaches the whole round room. The worst-placed player is 11.2 m from shelter, 2.8 s at 4 m a second |
+| 1 | 14.7 m | 4.6 s | 1740% of a hit | Behind a pillar, or walked out of from the middle: 14.7 m at 4 m a second is 3.7 s, after 0.3 s to see it |
+| 2 | 7.3 m | 9.3 s | 860% of a hit | Walked out of with time to spare |
+| 3 | — | — | — | The Psyker is dead |
+
+Cast from the room's middle, with Psychic Nova's cover: what a wall or a stone pillar stands in front of is spared,
+and only the ground it can reach is marked. **It takes no block from a pillar**, which only the Nova and Hurled
+Ruin do, so the finale does not use up the cover it asks the player to take. More than two killed cannot join,
+and is read as two.
+
+**Until 2026-12-05 the table was this**, the cap for the body it stood in less 1.5 m a kill, its wind-up the
+design document's rule `0.4 + radius ÷ 3.5` with its 2-second ceiling:
 
 | Bodies killed before the join | Psychic Collapse radius | Wind-up | Damage | What the rule says about escaping it |
 |---|---|---|---|---|
@@ -186,14 +203,18 @@ with its 2-second ceiling):
 | 2 | 3.72 m for its unscaled body; 4.76 m at the Cataclysm Boss rung | 1.46 s; 1.76 s at the Cataclysm Boss rung | One third of that | The rule's own wind-up; the ring covers about 31% of the floor the ring with none killed covers (38% at the Cataclysm Boss rung) |
 | 3 | — | — | — | The Psyker is dead |
 
-With four bodies (ability level 3), each body killed takes a quarter off the damage and still 1.5 m off the radius,
-so three killed leaves a ring 4.5 m inside the cap, 2.22 m for its unscaled body, at a quarter of the damage. **Four points 90° apart on the 13 m circle would
+With four bodies (ability level 3, not built), the table above has no row for three killed; until one is ruled,
+three killed would be read as two. **Four points 90° apart on the 13 m circle would
 be only 18.4 m apart**, close enough for one 10 m area to reach two; so with four bodies the circle is 15 m, which
 puts neighbours 21.2 m apart and leaves about 5 m to the edge of a 40 m room. Judgement.
 
 **Hurled Ruin and the pillars during the split.** Checked because the owner's spread puts the bodies on three sides
 of the player, and a pillar is cover from one direction only.
 
+- **Since 2026-12-05 each body throws on its own timer**, the coordinating session's ruling after the owner's
+  "they mostly do nothing". A player behind a pillar from one body is open to the other two, and about seven
+  blocks in the 20 seconds can break two pillars; the staggered first throws, 1, 3.5 and 6 s after the landing,
+  keep the three from arriving together. The two bullets below are what this proposal said until then.
 - **If each body threw on its own timer, the pillars would stop working as cover.** A player behind a pillar from
   one body is open to the other two, and three bodies throwing would break pillars three times as fast, so most of
   the cover would be gone before the split ended.
@@ -205,9 +226,9 @@ of the player, and a pillar is cover from one direction only.
   others are dangerous only through the shared blocks. The danger of the split is therefore one body at hand and one
   block at a time from elsewhere, not three bodies at once; what leaving bodies standing costs is the finale.
 
-The cap for the body it stands in and the walk-out rule are kept at every row: no row is larger than that cap,
-and every row is escaped by walking. Until 2026-12-05 this said "the 6.5 m cap", which is the cap for the
-standard 0.48 m body and smaller than the Psyker's own.
+Since 2026-12-05 the row with none killed is larger than the cap for the body it stands in and is answered by
+cover, as Psychic Nova is; the rows with one and two killed can also be walked out of in their warning. Until then
+this said the cap and the walk-out rule were kept at every row.
 
 **What the research says.** No shipped ARPG was found whose boss divides its health among copies, so **the
 division of health is the owner's own idea and not drawn from a source.** Two fights were read for the principles
@@ -236,8 +257,8 @@ source's mechanic.
 | Mind Rain | Force a choice between two things the player wants | The Arbiter's advice not to push phase 2 during Flame Seeds | The choice is when to stand still at a conduit, against circles that follow where the player stood |
 | The Fall | Damage that lands only at certain times | Xesht and the King each have a stretch where they cannot be hurt | The reverse: a stretch where it takes more, earned by breaking the conduits, and never a stretch of none |
 | Mirror Split | The player's kills during the fight change what follows | Atziri's split (Path of Exile 1) and the Assembly of Iron (World of Warcraft), in the section "Mirror Split" | The health is divided rather than copied, which is the owner's idea; every kill counts, and a kill weakens the finale rather than ending the split or strengthening the survivors |
-| Psychic Collapse | A finale at the hardest legal warning | The Gatekeeper's own Soul Harvest in this game | This game's rule (the cap for the body it stands in, 6.5 m for the standard one), already used twice |
-| Psychic Nova | Cover by line of sight from one point, which the fight uses up | Sindragosa's Frost Bomb and Ice Tombs (World of Warcraft), Garuda's Mistral Song and stone pillars (Final Fantasy XIV), Xyclucian's stone pillars (Path of Exile 2) | Part of the cover is the anchors and conduits that make the Psyker harder to hurt, so breaking them costs shelter; and the source is always the room's middle, so every shelter is drawn before the strike |
+| Psychic Collapse | A finale at the hardest legal warning | The Gatekeeper's own Soul Harvest in this game | This game's rule (the cap for the body it stands in, 6.5 m for the standard one), already used twice. Since 2026-12-05 it is larger and uses Psychic Nova's cover instead |
+| Psychic Nova | Cover by line of sight from one point, which the fight uses up | Sindragosa's Frost Bomb and Ice Tombs (World of Warcraft), Garuda's Mistral Song and stone pillars (Final Fantasy XIV), Xyclucian's stone pillars (Path of Exile 2) | The cover is the room's own stone, its walls and pillars, traced as a projectile's line is, and the Psyker's own anchors and conduits never block it (the owner, 2026-12-05); the source is always the room's middle, so the ground it reaches is drawn before the strike |
 
 ## Why it is not a damage sponge
 
@@ -291,7 +312,7 @@ Read from `game/Source/Cataclysm/` on 2026-12-04.
 | The Fall | `UCataclysmDamageTakenMultiplier::Hold` (raises damage taken) | — |
 | Mirror Split | Spawning creatures beside a boss (the Gatekeeper's Call the Damned); the boss health bar; ring and line markers | **Bodies that divide the boss's health**: three bodies made from the Psyker, each with its own health, whose remaining health is added back into one Psyker when they join; a jump to chosen landing points that keeps clear of pillars and walls; one Hurled Ruin timer shared by several bodies; and a count of bodies killed that sets Psychic Collapse's radius and damage |
 | Psychic Collapse | The Strike shape and its marker | A radius and damage set at cast time from the bodies killed |
-| Psychic Nova | Mirror Split's jump, moved from its bodies to the Psyker; the round room's breakable pillars; `ShowCircle` for the tint | A shelter test in the floor's plane, and a marker shape for a shelter: a sector between two radii (`ACataclysmTelegraphMarker::ShowSector`) |
+| Psychic Nova | Mirror Split's jump, moved from its bodies to the Psyker; the round room's breakable pillars; the Visibility channel a projectile's flight stops on | A trace that passes through every creature (`ACataclysmPsykerCharacter::ReachAlongCm`), and a marker drawn from rays, each ending where its trace is stopped (`ACataclysmTelegraphMarker::ShowReach`) |
 | The arena | The boss room of issue #3047 (`FCataclysmFloorRequest::bBossRoom`, 10 to 12 cells, 40 to 48 m, a 3-cell doorway); the Cataclysm Boss's stairs seal | The door sealing at the first arena (S3) |
 
 **One thing found that the design says and the code does not do.** The design document's Gatekeeper section says
@@ -345,6 +366,8 @@ damage for area builds.
 These remain this proposal's judgements, with no owner ruling: that the three bodies are equal with no real one;
 that each body killed takes a third off the finale's damage and 1.5 m off its radius; the split at 20%; what the
 bodies do (Mind Lash, and Hurled Ruin on one shared timer); the landing points; and four bodies at ability level 3.
+The finale's figures and what the bodies do were ruled on 2026-12-05 (section "The damage, the bodies and the
+finale, 2026-12-05").
 
 ## The owner's play, 2026-12-05
 
@@ -451,7 +474,7 @@ and something absorbed every one (the energy shield is the likely one; the log d
 | Hurled Ruin | 3 m; no marker; a 1.0 s wind-up, then a flight at 12 m a second | 4.4 m; a circle where the player stands, 1.4 s: a 0.7 s wind-up and a 0.7 s flight |
 | Mind Rain | three circles of 4 m on the player's recent positions, together | three circles of 4.4 m, one every 0.7 s, each where the player stands as it is placed |
 | Dive | a line 8 m wide and 14 m long | 9.6 m wide, to the room's wall |
-| Psychic Nova | none | every 25 s: a jump to the room's middle, a 2.0 s channel, then 400% of a hit to everything in the room no pillar, anchor or conduit shelters; the room tinted and each shelter drawn in cyan (row 14) |
+| Psychic Nova | none | every 25 s: a jump to the room's middle, a 2.0 s channel, then 400% of a hit to everything in the room no wall or pillar shelters; only the ground it can reach marked (row 14) |
 
 **The three sizes follow one rule, a judgement:** an area centred on the player has radius = 4 m/s x (warning -
 0.3 s). A player at the default walking speed, 4 m a second, who moves 0.3 s after the marker appears gets out
@@ -461,7 +484,30 @@ Dive's line runs to the wall, less the Psyker's body, because a line 9.6 m wide 
 ground it crosses unmarked. **No health changed**: half the boss's damage in that fight was the player's Bolt
 Turrets, so a health figure tuned to it would be wrong for another build.
 
-**Psychic Nova is the attack that answers "none of its attacks reached the player"**: it covers the whole room, so moving does not escape it, and only cover does. Its figures are the coordinating session's judgements: 25 s between Novas, 400% of a hit (Psychic Collapse's figure at its cap), about 4 s of warning. The shelter is drawn in cyan over the room's red tint, at a fill of 0.45 against the tint's 0.35, for the owner to judge at play. Its clip is Attack5 slowed to about half speed so it strikes as the channel ends, rather than a new hover loop: the slowing reuses the timing code Psychic Collapse already uses, and Collapse is the same kind of burst. **Its tint is larger than the marker cap** in the design document's "The wind-up has a ceiling", on purpose: an attack answered by cover is not one answered by walking out, and the shelters are drawn instead. Two judgements differ from what was proposed: it strikes everything hostile in the room, the player's minions included, as its other areas do; and when Psychic Collapse is due at the same time, Psychic Collapse goes first.
+**Psychic Nova is the attack that answers "none of its attacks reached the player"**: it covers the whole room, so moving does not escape it, and only cover does. Its figures are the coordinating session's judgements: 25 s between Novas, 400% of a hit (Psychic Collapse's figure at its cap; 1200% since the section below), about 4 s of warning. It marks only the ground it can reach, drawn from the same traces that decide its strike, so the floor behind each pillar is left unmarked and is marked again if the pillar breaks: the owner's direction of the same day. Its clip is Attack5 slowed to about half speed so it strikes as the channel ends, rather than a new hover loop: the slowing reuses the timing code Psychic Collapse already uses, and Collapse is the same kind of burst. **Its marking is larger than the marker cap** in the design document's "The wind-up has a ceiling", on purpose: an attack answered by cover is not one answered by walking out, and the sheltered floor is left unmarked instead. Two judgements differ from what was proposed: it strikes everything hostile in the room, the player's minions included, as its other areas do; and when Psychic Collapse is due at the same time, Psychic Collapse goes first.
+
+## The damage, the bodies and the finale, 2026-12-05
+
+After the owner's third play the project owner said, verbatim: "When he splits into his mirrors they just mostly
+stand around for a long time doing nothing? Youd expect them to launch their big fireball attacks and try to kill
+you from range but they mostly do nothing. The finale is a pretty small circle"; and "For the finale, it should be
+bigger if all 3 of the mirrors remain alive, and shrink by 33% per one killed. Probably can do the same sort of
+thing for the damage and cast speed of it too". The third play's log had shown 8 of its blows landing 156 in all.
+
+**What changed, ruled by the coordinating session on 2026-12-05** (the reasons are in `docs/DECISIONS.md`):
+
+| Change | Before | Now |
+|---|---|---|
+| Hurled Ruin, and each Mind Rain circle | 150% of a hit | 450% |
+| Dive | 200% of a hit | 600% |
+| Psychic Nova | 400% of a hit | 1200% |
+| Mind Lash, Psychic Echo, Psychic Bolt | 100%, 150%, 30% | unchanged |
+| Each split body | Mind Lash, and Hurled Ruin on one timer shared by the three | Mind Lash; Psychic Bolt out to 100 m, two seconds apart; Hurled Ruin on an 8-second timer of its own, first 1, 3.5 or 6 s after it lands |
+| Psychic Collapse | a ring at its feet, the cap for its body (6.72 m unscaled, 7.76 m at the Cataclysm Boss rung) less 1.5 m a kill, at 400% less a third a kill | from the room's middle with the Nova's cover: 22, 14.7 or 7.3 m, 2600%, 1740% or 860% of a hit, warned 3.1, 4.6 or 9.3 s, by the bodies killed; it takes no block from a pillar |
+| Its flight | it rose 3 m of its own space, 7.46 m at the Cataclysm Boss rung, and could drift past the wall | 1.5 m in the world, and kept inside the room's wall |
+
+**Only room geometry gives cover**, to the Nova and to Psychic Collapse alike: a wall, a stone pillar, the floor's
+ridges. A dropped item, a ground zone, a deployed trap or gadget, a telegraph marker and a projectile never do.
 
 ## What happens next
 
