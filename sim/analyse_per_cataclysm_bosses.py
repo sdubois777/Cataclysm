@@ -129,9 +129,12 @@ class Observed(Simulation):
         super().__init__(cfg, seed=seed)
         self.loss = ""
         self.won_by = ""
+        self.arenas_entered = 0  # boss arenas walked into, won or lost; the Last Stand is not counted
 
     def _finish_current(self) -> None:
         d = self.current
+        if d is not None and d.dtype is DungeonType.CATACLYSM and d is not self.last_stand:
+            self.arenas_entered += 1
         super()._finish_current()
         if self.lost and not self.loss and d is not None and d.dtype is DungeonType.CATACLYSM:
             self.loss = "last stand" if d is self.last_stand else "boss arena"
@@ -316,6 +319,7 @@ def one(job):
         "removed": getattr(sim, "removed", 0), "violations": getattr(sim, "violations", 0),
         "bosses_killed": len(getattr(sim, "dead", ())),
         "forced": getattr(sim, "forced_entries", 0),
+        "entered": sim.arenas_entered,
     }
 
 
@@ -350,7 +354,7 @@ def report(records) -> None:
     for (setting, (_, policy_name, trials)), play in ((s, p) for s in SETTINGS.items() for p in PLAYS):
         print(f"\n== {setting}, play {play!r}: {policy_name}, {trials} campaigns a cell, the same seeds for A, B and C ==")
         print(" tier rule   won  (by LS)  days to win, median [p25-p75]  lost: arena / last stand / other / out of days"
-              "   quests  removed  bosses  forced")
+              "   quests  removed  bosses  forced  never fought")
         for tier in TIERS:
             for rule in RULES:
                 rs = by.get((setting, play, tier, rule))
@@ -366,7 +370,8 @@ def report(records) -> None:
                       f"{split} / {other:5.1%} / {out:5.1%}   {statistics.fmean(r['objectives'] for r in rs):6.1f}"
                       f"  {statistics.fmean(r['removed'] for r in rs):7.2f}  "
                       f"{statistics.fmean(r['bosses_killed'] for r in rs):6.2f}"
-                      f"  {statistics.fmean(r['forced'] for r in rs):6.2f}")
+                      f"  {statistics.fmean(r['forced'] for r in rs):6.2f}"
+                      f"  {pct([r['entered'] == 0 for r in rs]):>12}")
             a, b, c = (by.get((setting, play, tier, x)) for x in RULES)
             if a and b and c:
                 print(f"      paired won-share differences, points: B-A {paired(a, b)}   C-A {paired(a, c)}"
