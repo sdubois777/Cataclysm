@@ -2404,6 +2404,22 @@ public:
 	 */
 	bool RefreshPhase();
 
+	/**
+	 * On a boss, write one fight-log line when the cuts on what it deals change: each cut by name and percent, from
+	 * `UCataclysmAbilitySystemComponent::DamageCutsDescription`, and one line when the last of them ends. Nothing is
+	 * written while nothing changes, nor before the first cut. Ruled by the coordinating session after the owner's
+	 * seventh play of the Psyker's fight, 2026-12-06, when every blow the Psyker sent was 0.8 of its designed share and
+	 * the log did not say why.
+	 *
+	 * Called each frame from `Tick`. PUBLIC SO A TEST CAN CALL IT, because no automation test ticks a world.
+	 *
+	 * @return whether it wrote a line
+	 */
+	bool NoteDamageCutsIfChanged();
+
+	/** The cuts the last such line named; empty before the first and after the last ends. */
+	FString DamageCutsLogged;
+
 	/** The highest phase this creature has reached. One until it loses health. */
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Cataclysm|Enemy")
 	int32 PhaseReached = 1;

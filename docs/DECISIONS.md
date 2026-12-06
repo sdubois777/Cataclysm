@@ -2,6 +2,32 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-06 — A boss's fight log names each cut on what it deals, when the cuts change
+
+**Affects:** `game/Source/Cataclysm/AbilitySystem/CataclysmAbilitySystemComponent.h` and `.cpp` (`DamageCutsDescription`), `game/Source/Cataclysm/Character/CataclysmEnemyCharacter.h` and `.cpp` (`NoteDamageCutsIfChanged`, called from `Tick`), `game/Source/Cataclysm/Tests/CataclysmBossDamageCutLogTests.cpp`, `tools/tests/test_boss_damage_cut_line.py`.
+
+### Why
+
+In the seventh play of the Psyker's fight every blow it sent was 0.8 of its designed share (the same day's entry on the Psyker's shots, ruled item 4). `UCataclysmSkillEffects::WeaponDamageOf` cuts what a creature's blow is worth by a debuff's "deals less" cut, a Siphon's, an ailment's damage-dealt rider and Weaken, and none of them was logged, so which one did it could not be told from the log. The coordinating session accepted the 0.8 as the player's own damage cut on the boss, working as designed, and ruled: "add one boss fight-log line that names each active damage cut on the boss when it changes, with its source row and percent. Add a test that the line is written when a cut is laid and when it ends."
+
+### What it writes
+
+On a boss (rarity rung 4 and up), one `LogCataclysm` line when the set of cuts on it changes, for example:
+
+`<boss>'s damage cuts changed: a blow sends 0.800 of its attack damage's base. Status.Debuff.Cripple 20.0% less (debuffed_enemies_deal_less_percent, laid by <the player>)`
+
+and, when the last one ends, `<boss>'s damage cuts changed: none now, so a blow sends its whole attack damage.` Nothing is written before the first cut or while nothing changes. A Siphon's cut is named by its stat (`siphon_enemies_deal_less_percent`), an ailment's rider by the ailment and who laid it, and Weaken as the attack damage held below its base.
+
+**The source row is not named**, which the ruling asked for. A stat's modifiers record only the kind of source they came from (an enchantment, a passive keystone, a gear affix and so on), never the row, so the stat and the character who laid the cut are the most the line can say. Carrying the row's name through the stat pipeline is a larger change and is not made here.
+
+The boss asks every frame, because nothing announces a debuff ending: the record of a debuff's cut counts only while the debuff's tag is held, and is read, not told.
+
+### Tests
+
+Unreal, new: `Cataclysm.BossDamageCutLog.ABossWritesALineNamingACutWhenItIsLaidAndAnotherWhenItEnds` (a Cripple of a 20% row on a boss: no line before it, one line naming the debuff, its percent, the stat, who laid it and "a blow sends 0.800", no second line while it holds, and one saying none is left once the Cripple ends) and `Cataclysm.BossDamageCutLog.ACreatureBelowTheBossRungsWritesNoLine` (the control). Python, new: `tools/tests/test_boss_damage_cut_line.py` reads that `Tick` calls the check and that the description reads each cut `WeaponDamageOf` applies.
+
+---
+
 ## 2026-12-06 — The boss room's stone pillars are halved, to 2 m across, and cover may take a Movement skill to reach
 
 **Affects:** `game/Source/Cataclysm/Dungeon/CataclysmDungeonFloor.h` (`RoundRoomPillarRadiusCm`, 200 to 100), comments in `CataclysmBreakablePillar.cpp`, `CataclysmFloorPlan.h`, `CataclysmPsykerCharacter.h` and `CataclysmBreakablePillarTests.cpp`, `tools/tests/test_boss_room_pillars_are_halved.py`, `docs/Cataclysm_GDD_v2.md` (the cover rule and the Psyker's Nova bullet), `docs/Proposal_Psyker_Boss_Fight.md` (row 14 and Psychic Collapse's row 0), `docs/Proposal_Cataclysm_Boss_Room.md` (row S3b).

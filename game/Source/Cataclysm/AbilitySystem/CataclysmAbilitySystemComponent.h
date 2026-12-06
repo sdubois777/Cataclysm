@@ -5761,6 +5761,19 @@ public:
 	 */
 	float DebuffDamageCutPercentNow() const;
 
+	/**
+	 * Every cut on what this character deals now, one by one, and what a blow of its sends of its attack damage's base
+	 * after them all; empty when it carries none. The text of a boss's fight-log line
+	 * (`ACataclysmEnemyCharacter::NoteDamageCutsIfChanged`), added after the owner's seventh play of the Psyker's fight,
+	 * 2026-12-06, when every blow it sent was 0.8 of its designed share and nothing in the log said why.
+	 *
+	 * Each cut is named by what it is and its percent: a debuff's (its tag, the stat that set it, and who laid it), a
+	 * Siphon's (its stat), an ailment's damage-dealt rider (the ailment's tag and who laid it), and the attack damage
+	 * held below its base, which is where Weaken works. THE ROW IS NOT NAMED: a stat's modifiers record only the kind
+	 * of source they came from, so the stat and the character who laid the cut are the most this can say.
+	 */
+	FString DamageCutsDescription() const;
+
 	/** Whether a critical strike of `Striker`'s has got through to it. */
 	bool WasCriticallyStruckBy(const UAbilitySystemComponent* Striker) const;
 

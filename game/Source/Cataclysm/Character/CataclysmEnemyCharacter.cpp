@@ -787,6 +787,9 @@ void ACataclysmEnemyCharacter::Tick(float DeltaSeconds)
 	HoldAgainstMovingAway();
 	RefreshWalkSpeed();
 
+	// A BOSS SAYS WHEN THE CUTS ON WHAT IT DEALS CHANGE. Asked each frame, because nothing announces a debuff ending.
+	NoteDamageCutsIfChanged();
+
 	// AN ORDINARY BLOW WAITING FOR ITS SWING LANDS HERE, or is dropped here if
 	// the creature lost its attack. Issue #783. Nothing else calls it in play,
 	// and `tools/tests/test_hooks_no_headless_test_can_drive_still_call_their_jobs.py`
@@ -1184,6 +1187,30 @@ bool ACataclysmEnemyCharacter::RefreshPhase()
 	// for the move, however many thresholds this blow passed.
 	BeginPhaseChange(From, PhaseReached);
 
+	return true;
+}
+
+bool ACataclysmEnemyCharacter::NoteDamageCutsIfChanged()
+{
+	if (!IsBoss() || !AbilitySystemComponent)
+	{
+		return false;
+	}
+	const FString Now = AbilitySystemComponent->DamageCutsDescription();
+	if (Now == DamageCutsLogged)
+	{
+		return false;
+	}
+	DamageCutsLogged = Now;
+	if (Now.IsEmpty())
+	{
+		UE_LOG(LogCataclysm, Log, TEXT("%s's damage cuts changed: none now, so a blow sends its whole attack damage."),
+			   *GetNameSafe(this));
+	}
+	else
+	{
+		UE_LOG(LogCataclysm, Log, TEXT("%s's damage cuts changed: %s"), *GetNameSafe(this), *Now);
+	}
 	return true;
 }
 
