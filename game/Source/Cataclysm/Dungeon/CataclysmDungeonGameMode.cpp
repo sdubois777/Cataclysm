@@ -3554,6 +3554,7 @@ void ACataclysmDungeonGameMode::BringTheNextWaveIn()
 	// later. A dungeon with no bottom never gets here, as `ShouldTheNextWaveArrive` says.
 	if (IsOnTheLastFloor())
 	{
+		bHordeArenaCleared = true;
 		OpenTheClearedArenasStairwell();
 		UE_LOG(LogCataclysm, Verbose,
 			   TEXT("The last wave of the arena, wave %d, was down to %d of the %d it arrived with; the stairwell "
@@ -18537,6 +18538,8 @@ FCataclysmSavedFloorRuleState ACataclysmDungeonGameMode::FloorRuleStateNow() con
 	using Effects = UCataclysmDungeonModifierEffects;
 
 	FCataclysmSavedFloorRuleState Out;
+	// A HORDE DUNGEON'S LAST WAVE CLEARED, its stairwell out standing. Issue #3205.
+	Out.bHordeArenaCleared = bHordeArenaCleared;
 	// THE CORE DESTROYED: on the floor that places one, and standing no more.
 	Out.bHeavenlyCoreDestroyed = ChooseSubType() == ECataclysmDungeonSubType::Ascendant && IsOnTheLastFloor()
 		&& !HeavenlyCoreStands();
@@ -18748,6 +18751,30 @@ void ACataclysmDungeonGameMode::RestoreFloorRuleState(const FCataclysmSavedFloor
 	if (!World || !CurrentFloor || !CurrentFloor->IsBuilt())
 	{
 		return;
+	}
+
+	// **A HORDE ARENA SAVED CLEARED LOADS CLEARED, WITH ITS STAIRWELL.** Issue #3205. Building the last floor again
+	// queued its wave again, and `FCataclysmSaveApply::DungeonFloorInto` cleared only what of it had arrived, so the
+	// rest walked in and the player fought the last wave a second time with no way out until it fell. The wave is
+	// forgotten here as `ClearFloorEnemies` forgets one. WHAT IS DESTROYED IS ONLY THAT WAVE'S: the floor's restored
+	// creatures, earlier waves' survivors among them, are in `FloorEnemies` and never in `CurrentWave`.
+	if (State.bHordeArenaCleared && FloorBrief.bWaveWalksIn && IsOnTheLastFloor())
+	{
+		for (const TObjectPtr<ACataclysmEnemyCharacter>& Enemy : CurrentWave)
+		{
+			if (IsValid(Enemy))
+			{
+				Enemy->Destroy();
+			}
+		}
+		FloorEnemies.RemoveAll([](const TObjectPtr<ACataclysmEnemyCharacter>& Enemy) { return !IsValid(Enemy); });
+		CurrentWave.Reset();
+		WaveSpawned = 0;
+		WaveStillToArrive.Reset();
+		WavePlacementsTried = 0;
+		WaveReleasedNotPlaced = 0;
+		bHordeArenaCleared = true;
+		OpenTheClearedArenasStairwell();
 	}
 
 	// THE HEAVENLY CORE DESTROYED, which unseals the stairs and lowers the edict's strength.
@@ -28080,6 +28107,9 @@ bool ACataclysmDungeonGameMode::GoToFloor(int32 NewFloorNumber, APawn* PawnToMov
 		// floor that does not exist.
 		return false;
 	}
+
+	// A NEW FLOOR IS NOT A CLEARED ARENA, until its last wave falls. Issue #3205.
+	bHordeArenaCleared = false;
 
 	// PESTILENT EMPOWERMENT COUNTS THE BEACONS LEFT STANDING ON THE FLOOR OR WAVE BEING LEFT, here: after
 	// the next floor is built, so a floor that fails to build counts nothing, and before the block below

@@ -849,6 +849,16 @@ struct CATACLYSM_API FCataclysmSavedFloorRuleState
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, SaveGame, Category = "Cataclysm|Save")
 	bool bHeavenlyCoreDestroyed = false;
 
+	/**
+	 * A Horde dungeon's last wave cleared, with the stairwell out standing (`ACataclysmDungeonGameMode::bHordeArenaCleared`).
+	 * Issue #3205: a load builds the last floor again, which sends its wave in again; this says not to, and to open the
+	 * stairwell. FALSE IS THE HONEST DEFAULT and NOT A SCHEMA VERSION BUMP, for the reason `PartialDay` gives: a field
+	 * missing from a file keeps its default, and no save written before #3205 can be in a cleared arena, because until
+	 * then clearing one took the player out of the dungeon.
+	 */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, SaveGame, Category = "Cataclysm|Save")
+	bool bHordeArenaCleared = false;
+
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, SaveGame, Category = "Cataclysm|Save")
 	bool bQuarantineBroken = false;
 

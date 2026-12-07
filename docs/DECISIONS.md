@@ -4,7 +4,7 @@ Decisions made outside the Google Drive documents, newest first.
 
 ## 2026-12-06 — A cleared Horde arena keeps the player and opens a stairwell in its middle
 
-**Affects:** `game/Source/Cataclysm/Dungeon/CataclysmDungeonGameMode.cpp` and `.h` (`BringTheNextWaveIn`, the new `ClearedArenasStairwellCell` and `OpenTheClearedArenasStairwell`, `StairwellDropClearanceCm` and `StairwellDropMovedToCm`); `game/Source/Cataclysm/Tests/CataclysmDungeonGameModeTests.cpp` and `CataclysmSaveLoadTests.cpp`; the Horde section of `docs/Cataclysm_GDD_v2.md`. Issue [#3205](https://github.com/sdubois777/Cataclysm/issues/3205).
+**Affects:** `game/Source/Cataclysm/Dungeon/CataclysmDungeonGameMode.cpp` and `.h` (`BringTheNextWaveIn`, the new `ClearedArenasStairwellCell` and `OpenTheClearedArenasStairwell`, `StairwellDropClearanceCm` and `StairwellDropMovedToCm`); `game/Source/Cataclysm/Save/CataclysmSaveRecords.h` (`FCataclysmSavedFloorRuleState::bHordeArenaCleared`); `game/Source/Cataclysm/Tests/CataclysmDungeonGameModeTests.cpp` and `CataclysmSaveLoadTests.cpp`; the Horde section of `docs/Cataclysm_GDD_v2.md`. Issue [#3205](https://github.com/sdubois777/Cataclysm/issues/3205).
 
 ### The owner's words, 2026-12-06
 
@@ -24,6 +24,12 @@ The stairs have no prompt; walking into their reach takes them. Two things follo
 - **No stairwell opens under the player.** The player's own cell is held, as every living pawn's is. A player still within reach anyway must step off before the stairs will take them.
 - **Drops within reach are moved out.** Every drop within `StairwellDropClearanceCm` (250 cm, the stairs' 200 cm reach and a margin) is moved straight out to `StairwellDropMovedToCm` (300 cm) onto a floor cell. Without this, picking up a drop lying on the stairwell would take the player out of the dungeon with the rest of the loot still on the floor. The coordinating session approved the move.
 
+### A save made in a cleared arena loads cleared
+
+**A save made in a cleared arena loads as a cleared arena, with the stairwell standing.** Before this, loading built the last floor again, which sent its whole wave in again; `Cataclysm.SaveLoad.AHordeArenaSavedAfterItsLastWaveLoadsClearedWithItsStairwell` measured 45 creatures walking in and no stairwell. The floor's saved rule state carries a new field, `bHordeArenaCleared`, written by `FloorRuleStateNow` and read by `RestoreFloorRuleState`. When it is true, the load forgets the wave it queued, removes what of that wave had arrived, and opens the stairwell again. The floor's other creatures, which the save restores, are untouched.
+
+**Old saves read false, and the save version did not move.** A field missing from a file keeps its default, as `docs/Save_System_Design.md` section 5 says, and no save written before this change can be in a cleared arena, because until then clearing one took the player out of the dungeon. The coordinating session approved the field and the default.
+
 ### The coordinating session's ruling, 2026-12-06
 
 **A death between the clear and the stairwell loses the dungeon**, as a death on any dungeon's last floor does. The clear is taken at the stairwell, not at the kill.
@@ -31,7 +37,7 @@ The stairs have no prompt; walking into their reach takes them. Two things follo
 ### What this entry judges and does not derive
 
 - That the stairwell's reach and its drop clearance are the ordinary stairs' 200 cm plus a 50 cm margin, and that a moved drop lands a metre past the reach. These are first figures.
-- That a load in a cleared arena should give back a cleared arena with its stairwell. `Cataclysm.SaveLoad.AHordeArenaSavedAfterItsLastWaveLoadsClearedWithItsStairwell` measures it.
+- That the stairwell opened again after a load stands on the free cell nearest the middle at that moment, which may not be the cell it stood on when saved: the stairwell's place is not saved.
 
 ---
 

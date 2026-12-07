@@ -1441,6 +1441,13 @@ public:
 	 */
 	ACataclysmDungeonStairs* OpenTheClearedArenasStairwell(const APawn* Standing = nullptr);
 
+	/**
+	 * Whether this floor is a Horde dungeon's last wave, cleared, with the stairwell out standing. Set by
+	 * `BringTheNextWaveIn`, forgotten by `GoToFloor`, saved by `FloorRuleStateNow` and read back by
+	 * `RestoreFloorRuleState`, so a load in a cleared arena does not send the last wave in again. Issue #3205.
+	 */
+	bool bHordeArenaCleared = false;
+
 	/** A drop this close to a cleared arena's stairwell, along the floor, is moved: the stairs' reach and a margin. */
 	static constexpr float StairwellDropClearanceCm = 250.0f;
 
