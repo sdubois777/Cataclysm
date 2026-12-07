@@ -23,7 +23,15 @@
 #include "Character/CataclysmEnemyCharacter.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
+#include "AbilitySystem/CataclysmWeaponSkills.h"
+#include "Character/CataclysmPlayerCharacter.h"
+#include "Interface/CataclysmSkillBar.h"
+#include "Items/CataclysmEquipmentComponent.h"
+#include "Items/CataclysmItem.h"
 #include "Items/CataclysmWeaponSlotsComponent.h"
+#include "Misc/ScopeExit.h"
+#include "Player/CataclysmPlayerController.h"
+#include "Player/CataclysmPlayerState.h"
 #include "Tests/CataclysmTestWorld.h"
 
 /**
@@ -724,6 +732,242 @@ CATACLYSM_SHAPE_ROWS_TEST(FCataclysmShapeRowsSummonCountAndDurationTest,
 	}
 	TestEqual(TEXT("a replacement made after the rows changed reads them now: 18 seconds"), Replacement, 18.0f, 0.01f);
 	TestEqual(TEXT("control: and the control's replacement read the same row, 18"), ControlReplacement, 18.0f, 0.01f);
+	return true;
+}
+
+// ==========================================================================
+// Part 1's follow-up: a row worn on a real item, through the game's own change of gear
+// ==========================================================================
+
+/**
+ * WHAT THE TWO TESTS BELOW ADD. `ARowGainedOrLostWithNothingRegrantedCountsAtTheNextUse`, above, writes the stat line by
+ * hand and shows that a use reads whatever the line holds. Issue #3098 also asked for the line to follow the gear: a
+ * row applies when its item goes on and stops when it comes off, including across a weapon swap that leaves the skill on
+ * its key. These wear a real item through the equipment's own `Equip`, `EquipInto` and `Unequip`, on a player the game's
+ * own controller possesses, and never call `RefreshAttributes`: the change of gear the component announces is what
+ * refreshes the line (`ACataclysmPlayerCharacter::OnEquipmentChanged`).
+ *
+ * THE ROW IS SNARE LINE'S, `strike_arc_at_least_degrees` at 360, AND NOT A `shape_*` ROW, because no row in
+ * `game/Data/EnchantmentEffects.csv` carries a `shape_*` stat yet. Both are skill-scoped stats on the same stat line,
+ * asked with the skill's tags when it is used, so what these show about the line holds for both. When the first
+ * `shape_*` row is built, a test of it worn belongs here.
+ *
+ * Helper names begin `RowsWorn` so no unity build meets two of one name.
+ */
+namespace CataclysmRowsWornTest
+{
+	const TCHAR* const RowsWornSnareLineRow = TEXT("Positive_Your_Snare_Line_seizes_every_enemy_within_4_mete");
+	const TCHAR* const RowsWornDrawback = TEXT("Negative_Can_t_use_a_basic_attack");
+	const FName RowsWornWar(TEXT("War"));
+
+	/** A player possessed by the game's own controller, with its equipment. */
+	struct FRowsWornPlayer
+	{
+		ACataclysmPlayerCharacter* Character = nullptr;
+		ACataclysmPlayerState* State = nullptr;
+		UCataclysmEquipmentComponent* Equipment = nullptr;
+		UCataclysmAbilitySystemComponent* System = nullptr;
+
+		explicit FRowsWornPlayer(UWorld* World)
+		{
+			State = World->SpawnActor<ACataclysmPlayerState>();
+			ACataclysmPlayerController* Controller = World->SpawnActor<ACataclysmPlayerController>();
+			Character = World->SpawnActor<ACataclysmPlayerCharacter>(FVector::ZeroVector, FRotator::ZeroRotator);
+			if (!State || !Controller || !Character)
+			{
+				return;
+			}
+			Controller->SetActorTickEnabled(false);
+			Controller->SetPlayerState(State);
+			Controller->Possess(Character);
+			State->SetLevelAndExperience(100, 0);
+			Equipment = Character->GetEquipment();
+			System = State->GetCataclysmAbilitySystemComponent();
+		}
+
+		bool IsUsable() const { return Character && State && Equipment && System; }
+
+		/** The name the skill bar shows on the Special key, empty for an empty box. */
+		FString SpecialOnTheBar() const
+		{
+			for (const FCataclysmSkillBarSlot& Box : UCataclysmSkillBar::Read(Character))
+			{
+				if (Box.Slot == ECataclysmAbilitySlot::Special)
+				{
+					return Box.bFilled ? Box.Name : FString();
+				}
+			}
+			return FString();
+		}
+	};
+
+	/** A War item of this base, carrying the Snare Line row beside a drawback when `bWithTheRow`. */
+	FCataclysmItem RowsWornItem(const TCHAR* Base, bool bWithTheRow)
+	{
+		FCataclysmItem Item;
+		Item.Base = FName(Base);
+		Item.GearLevel = 0;
+		if (FString(Base).StartsWith(TEXT("Weapon_")))
+		{
+			Item.DamageTypes = {RowsWornWar};
+		}
+		if (bWithTheRow)
+		{
+			FCataclysmRolledEnchantment Rolled;
+			Rolled.Positive = FName(RowsWornSnareLineRow);
+			Rolled.Negative = FName(RowsWornDrawback);
+			Item.Enchantments.Add(Rolled);
+			Item.EnchantmentCount = 1;
+		}
+		return Item;
+	}
+
+	/** The real War skill row of this name, or none. */
+	TOptional<FCataclysmWeaponSkill> RowsWornWarSkill(const TCHAR* Name)
+	{
+		for (const FCataclysmWeaponSkill& Row :
+			 UCataclysmWeaponSkills::SkillsOfDamageType(UCataclysmWeaponSkills::LoadGeneratedTable(), TEXT("War")))
+		{
+			if (Row.Name == Name)
+			{
+				return Row;
+			}
+		}
+		return {};
+	}
+
+	/** A real War Special other than Snare Line, or none. It shares `Element.War` and `Slot.Special`. */
+	TOptional<FCataclysmWeaponSkill> RowsWornAnotherWarSpecial()
+	{
+		for (const FCataclysmWeaponSkill& Row :
+			 UCataclysmWeaponSkills::SkillsOfDamageType(UCataclysmWeaponSkills::LoadGeneratedTable(), TEXT("War")))
+		{
+			if (Row.Slot == ECataclysmAbilitySlot::Special && Row.Name != TEXT("Snare Line"))
+			{
+				return Row;
+			}
+		}
+		return {};
+	}
+
+	/** What the arc stat comes to for these tags, with `Type.Trap` added as Snare Line's trap casts its strike. */
+	float RowsWornArc(const FRowsWornPlayer& Player, const FCataclysmWeaponSkill& Skill)
+	{
+		FGameplayTagContainer Tags = Skill.Tags;
+		Tags.AddTag(FGameplayTag::RequestGameplayTag(FName(TEXT("Type.Trap")), /*ErrorIfNotFound=*/false));
+		return Player.System->StatForSkill(FName(UCataclysmStrikeSkill::StrikeArcAtLeastDegreesStat), Tags, 0.0f);
+	}
+}
+
+CATACLYSM_SHAPE_ROWS_TEST(FCataclysmRowsWornRingTest,
+	"Cataclysm.RowsFollowTheGear.ARingsSkillRowCountsWhenItGoesOnAndStopsWhenItComesOff")
+{
+	using namespace CataclysmRowsWornTest;
+
+	// A WAR WHIP IN THE FIRST HAND, put there by `EquipInto` as the game puts any weapon there, and the Snare Line row on
+	// a ring that goes on and comes off through `Equip` and `Unequip`. No call refreshes the stat line by hand.
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a test world was created"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+
+	const FRowsWornPlayer Player(World);
+	const TOptional<FCataclysmWeaponSkill> Snare = RowsWornWarSkill(TEXT("Snare Line"));
+	const TOptional<FCataclysmWeaponSkill> Other = RowsWornAnotherWarSpecial();
+	if (!TestTrue(TEXT("set-up: a possessed player with equipment and an ability system"), Player.IsUsable())
+		|| !TestTrue(TEXT("set-up: Snare Line and another War Special are real skills"), Snare.IsSet() && Other.IsSet()))
+	{
+		return false;
+	}
+	AddInfo(FString::Printf(TEXT("the control's Special is %s"), *Other->Name));
+
+	FCataclysmItem Removed;
+	FCataclysmItem AlsoRemoved;
+	const ECataclysmEquipResult Wielded = Player.Equipment->EquipInto(
+		RowsWornItem(TEXT("Weapon_Whip"), /*bWithTheRow=*/false), ECataclysmGearSlot::Weapon1, Removed, AlsoRemoved);
+	if (!TestTrue(TEXT("set-up: a War Whip goes into the first hand"),
+				  Wielded == ECataclysmEquipResult::Equipped || Wielded == ECataclysmEquipResult::Swapped)
+		|| !TestEqual(TEXT("set-up: the Special key holds Snare Line"), Player.SpecialOnTheBar(), FString(TEXT("Snare Line"))))
+	{
+		return false;
+	}
+	TestEqual(TEXT("CONTROL: with no ring, Snare Line is not widened"), RowsWornArc(Player, *Snare), 0.0f, 0.001f);
+
+	ECataclysmGearSlot RingSlot = ECataclysmGearSlot::Count;
+	const ECataclysmEquipResult RingOn = Player.Equipment->Equip(
+		RowsWornItem(TEXT("Ring_Band"), /*bWithTheRow=*/true), Removed, AlsoRemoved, RingSlot);
+	if (!TestTrue(TEXT("set-up: the ring carrying the row goes on"),
+				  RingOn == ECataclysmEquipResult::Equipped || RingOn == ECataclysmEquipResult::Swapped))
+	{
+		return false;
+	}
+	TestEqual(TEXT("the ring on: Snare Line strikes across 360 degrees, with no refresh by hand"),
+			  RowsWornArc(Player, *Snare), 360.0f, 0.001f);
+	TestEqual(TEXT("CONTROL: and another War Special is not widened"), RowsWornArc(Player, *Other), 0.0f, 0.001f);
+
+	TestTrue(TEXT("set-up: the ring comes off"), Player.Equipment->Unequip(RingSlot, Removed));
+	TestEqual(TEXT("the ring off: Snare Line is not widened again"), RowsWornArc(Player, *Snare), 0.0f, 0.001f);
+	TestEqual(TEXT("and the Special key still holds Snare Line"), Player.SpecialOnTheBar(), FString(TEXT("Snare Line")));
+	return true;
+}
+
+CATACLYSM_SHAPE_ROWS_TEST(FCataclysmRowsWornWeaponSwapTest,
+	"Cataclysm.RowsFollowTheGear.AWeaponSwapThatKeepsTheSkillOnItsKeyBringsTheNewWeaponsRows")
+{
+	using namespace CataclysmRowsWornTest;
+
+	// TWO WAR WHIPS, ONE CARRYING THE ROW, swapped in the first hand through `EquipInto`. The skill stays on its key
+	// through each swap, so the only thing that can change what Snare Line reads is the stat line following the weapon.
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a test world was created"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+
+	const FRowsWornPlayer Player(World);
+	const TOptional<FCataclysmWeaponSkill> Snare = RowsWornWarSkill(TEXT("Snare Line"));
+	if (!TestTrue(TEXT("set-up: a possessed player with equipment and an ability system"), Player.IsUsable())
+		|| !TestTrue(TEXT("set-up: Snare Line is a real skill"), Snare.IsSet()))
+	{
+		return false;
+	}
+
+	FCataclysmItem Removed;
+	FCataclysmItem AlsoRemoved;
+	const auto Wield = [&](bool bWithTheRow, const TCHAR* What)
+	{
+		const ECataclysmEquipResult Result = Player.Equipment->EquipInto(
+			RowsWornItem(TEXT("Weapon_Whip"), bWithTheRow), ECataclysmGearSlot::Weapon1, Removed, AlsoRemoved);
+		AddInfo(FString::Printf(TEXT("%s: %s"), What, *Player.Character->HandsAndKeysLine()));
+		return TestTrue(*FString::Printf(TEXT("set-up: %s goes into the first hand"), What),
+						Result == ECataclysmEquipResult::Equipped || Result == ECataclysmEquipResult::Swapped);
+	};
+
+	if (!Wield(/*bWithTheRow=*/true, TEXT("the whip carrying the row"))
+		|| !TestEqual(TEXT("set-up: the Special key holds Snare Line"), Player.SpecialOnTheBar(), FString(TEXT("Snare Line"))))
+	{
+		return false;
+	}
+	TestEqual(TEXT("the whip carrying the row: Snare Line strikes across 360 degrees"),
+			  RowsWornArc(Player, *Snare), 360.0f, 0.001f);
+
+	if (!Wield(/*bWithTheRow=*/false, TEXT("a whip without the row")))
+	{
+		return false;
+	}
+	TestEqual(TEXT("swapped to a whip without it: the Special key still holds Snare Line"), Player.SpecialOnTheBar(),
+			  FString(TEXT("Snare Line")));
+	TestEqual(TEXT("and Snare Line is not widened"), RowsWornArc(Player, *Snare), 0.0f, 0.001f);
+
+	if (!Wield(/*bWithTheRow=*/true, TEXT("the whip carrying the row, again")))
+	{
+		return false;
+	}
+	TestEqual(TEXT("swapped back: Snare Line strikes across 360 degrees again"), RowsWornArc(Player, *Snare), 360.0f,
+			  0.001f);
 	return true;
 }
 
