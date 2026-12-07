@@ -6387,6 +6387,38 @@ The machine-readable copy is `ABILITIES` in `sim/cataclysm_sim/enemy_abilities.p
 
   
 
+### **How an enemy notices the player**
+
+  
+
+**Ruled 2026-12-06, not yet built.** Today every enemy notices the nearest hostile within its notice distance, whichever way it faces and through walls. The owner ruled that ordinary enemies notice by sight instead. The full reasoning, the research and the comparison with the NPC Eyes Sight System PRO plugin are in `docs/Proposal_Sight_Aggro.md`; the sources are in `docs/DECISIONS.md`. Issue [#3188](https://github.com/sdubois777/Cataclysm/issues/3188).
+
+  
+
+The owner, 2026-12-06, verbatim: "Cone for ordinary enemies (Recommended)"; "Yes, it can lose you (Recommended)"; of the plugin, "Agree, don't use it (Recommended)"; and of what the player sees, "It's an arpg, we dont' need to let the player know enemies have realized they're nearby."
+
+  
+
+- **An ordinary enemy that has noticed nobody sees in a cone.** The cone is 120° wide, centred on the way the enemy faces, and reaches as far as its notice distance. A wall between the enemy and a target blocks it. The enemy also notices anything hostile within 3 metres of it, whichever way it faces.
+- **Being hit makes an enemy notice the attacker**, wherever the attacker stands.
+- **An enemy that notices somebody calls the enemies within 6 metres of it** that have a clear line to it, whichever way they face. They notice the same target.
+- **Once an enemy has noticed somebody, it chooses its target as it does today:** the nearest hostile within its notice distance, on every think, after a taunt, a Quarry mark and a gadget. So it turns to a minion that is nearer than the player, as it already does.
+- **An enemy forgets.** When nothing hostile has been within its notice distance and in its line of sight for 5 seconds, it goes back to seeing only in its cone. For those 5 seconds it keeps going after the last target it had. Today an enemy drops its target at once and remembers nothing.
+- **Who keeps the radius, whichever way it faces:**
+  - an enemy at the Boss or Cataclysm Boss rung notices anything hostile in the whole room or arena it stands in;
+  - the creatures of a Horde wave, whose notice distance the arena multiplies so that the wave rushes the player;
+  - a rift's hunters, which notice the player from anywhere on the floor;
+  - the player's minions and thralls.
+- **Nothing is shown to the player**: no mark above an enemy's head and no cone on the ground. **This is the owner's exception, for this system, to the practice that every system needs a basic UI.**
+- **The plugin is not used.** The cone and the wall test are built in the game's own code, on top of the target search issue #1547 made cheap. The plugin stays installed in the engine and is not enabled in the project.
+- **Every number here is a placeholder to tune in play:** the 120° cone, the 3 metre ring, the 6 metre call and the 5 seconds to forget. The coordinating session ruled the first three under the owner's delegation of numbers the owner has not stated. The 5 seconds were proposed with the ruling, not derived from a source.
+
+  
+
+**What it changes for the Shadow.** A hit counts as from behind when the attacker stands in the 90° arc behind the target's facing. An enemy that has not noticed the player keeps facing where it faced, so a player who approaches from behind can open with a hit from behind. From Behind, Emberpierce, Gravepoint and Slipstream read that. Veilstep, Danse Macabre and Everywhere at Once count every hit as from behind already, so sight does not change them.
+
+  
+
 ### **The Imp**
 
   
