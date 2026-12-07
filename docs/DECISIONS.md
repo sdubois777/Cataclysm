@@ -17,6 +17,7 @@ This replaces ruling 2's "A self buff, a summon and a deployable: their swing on
 - **Only an attack, a curse and a projectile skill slow**, on the basic attack, Heavy, Special and Ultimate slots. `SlowsWhileInUse` answers no for a self buff, a summon and a deployable, as it already did for an aura and a movement skill, so their press begins no slow at all.
 - **A channelled buff or summon does not slow either.** The old rule made a channelled one the exception, slowing for as long as it ran; the owner's "none of them slow" leaves no exception.
 - `BeginTheUseSlow` no longer ends those three shapes' act at the press, because it is no longer called for them.
+- **Traps are not yet ruled.** A trap is the tag `Type.Trap`, not a shape, so the six skills tagged `Type.Trap` but shaped Strike or Projectile still slow: Gut Wire, Impaler, Proximity Mine, Snare Line, Bolt Trap and Artillery Barrage. The coordinating session has put the question to the owner. Death by a Thousand Cuts (a self buff) and Iron Fortress (a deployable) carry the tag and no longer slow; a slot an enchantment converts into a trap or a gadget never starts its skill, so it never slowed.
 - No research was needed: this is the owner's choice of which skills carry the cost, not a formula.
 
 ### Existing tests it changes, approved by the coordinating session on 2026-12-06
