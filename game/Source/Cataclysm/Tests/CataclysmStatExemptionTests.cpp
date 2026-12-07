@@ -7108,6 +7108,60 @@ namespace CataclysmStatExemptionTest
 	}
 
 	/**
+	 * `projectile_end_burst_metres` and `projectile_end_burst_damage`, asked by `ACataclysmProjectile::Fire` with the
+	 * tags the shot is fired with, for a piercing shot's burst where it stops. Pool row WAR-2HXB-H-4, Siege Bolt.
+	 *
+	 * ONE CHARACTER at the origin fires a shot with nothing granted, then another with the stat granted, and each shot's
+	 * copy is read. What the burst then does is `Cataclysm.EndBurst.`.
+	 */
+	float EndBurstProbeFire(AActor* Firer, bool bRadius)
+	{
+		ACataclysmProjectile* Shot = ACataclysmProjectile::Fire(
+			Firer, FVector::ZeroVector, FVector(1000.0f, 0.0f, 0.0f), /*InRadiusCm=*/50.0f, /*InSpeed=*/2000.0f,
+			/*InPierce=*/1, /*bInReturns=*/false, /*InDamagePercent=*/100.0f, FGameplayTagContainer(),
+			/*bInBurns=*/false);
+		if (!Shot)
+		{
+			return -1.0f;
+		}
+		const float Read = bRadius ? Shot->EndBurstRadiusCm : Shot->EndBurstDamagePercent;
+		Shot->Destroy();
+		return Read;
+	}
+
+	void ProbeProjectileEndBurstMetres(FAutomationTestBase& Test)
+	{
+		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+		if (!Test.TestNotNull(TEXT("a world"), World))
+		{
+			return;
+		}
+		ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+		FScopedSwinger Holder(World, FVector::ZeroVector);
+		Test.TestEqual(TEXT("nothing granted: a shot carries no end burst"),
+					   EndBurstProbeFire(Holder.Actor, /*bRadius=*/true), 0.0f, 0.01f);
+		GrantFlat(Holder.Actor, ACataclysmProjectile::EndBurstMetresStat, 3.0f);
+		Test.TestEqual(TEXT("projectile_end_burst_metres is read: 3 metres granted gives a 300 centimetre burst"),
+					   EndBurstProbeFire(Holder.Actor, /*bRadius=*/true), 300.0f, 0.01f);
+	}
+
+	void ProbeProjectileEndBurstDamage(FAutomationTestBase& Test)
+	{
+		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+		if (!Test.TestNotNull(TEXT("a world"), World))
+		{
+			return;
+		}
+		ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+		FScopedSwinger Holder(World, FVector::ZeroVector);
+		Test.TestEqual(TEXT("nothing granted: the burst strikes at 100% of the shot's damage"),
+					   EndBurstProbeFire(Holder.Actor, /*bRadius=*/false), 100.0f, 0.01f);
+		GrantFlat(Holder.Actor, ACataclysmProjectile::EndBurstDamageStat, 50.0f);
+		Test.TestEqual(TEXT("projectile_end_burst_damage is read: 50 granted gives 50%"),
+					   EndBurstProbeFire(Holder.Actor, /*bRadius=*/false), 50.0f, 0.01f);
+	}
+
+	/**
 	 * `pull_toward_aim_metres`, read by `UCataclysmSkillTemplate::PullTowardAimCm` with the skill's tags, which
 	 * `LayTheLandedBlowsHolds` asks on every landed blow. Death's "pull toward a point", ruled 2026-12-04. The
 	 * projectile skill above: nought with nothing granted, and 2 metres granted reads as 200 centimetres. What the
@@ -17517,6 +17571,8 @@ namespace CataclysmStatExemptionTest
 			{TEXT("projectile_speed"), &ProbeProjectileSpeed},
 			{TEXT("projectile_bounces"), &ProbeProjectileBounces},
 			{TEXT("projectile_pierce_all"), &ProbeProjectilePierceAll},
+			{TEXT("projectile_end_burst_metres"), &ProbeProjectileEndBurstMetres},
+			{TEXT("projectile_end_burst_damage"), &ProbeProjectileEndBurstDamage},
 			{TEXT("pull_toward_aim_metres"), &ProbePullTowardAimMetres},
 			{TEXT("minion_range"), &ProbeMinionRange},
 			{TEXT("critical_armor_penetration"), &ProbeCriticalArmorPenetration},

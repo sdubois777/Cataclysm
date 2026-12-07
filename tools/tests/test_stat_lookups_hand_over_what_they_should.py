@@ -785,6 +785,14 @@ INVENTORY = {
         "the share a projectile's later contact keeps (issue #1686), with "
         "the firing skill's tags; the count of contacts is the "
         "projectile's own, so no blow state is handed over",
+    ('game/Source/Cataclysm/AbilitySystem/CataclysmProjectile.cpp',
+     'FName(EndBurstMetresStat), InSkillTags, 0.0f'):
+        "the radius of a piercing shot's burst where it stops (Siege Bolt), "
+        "asked once at firing with the firing skill's tags, before any blow",
+    ('game/Source/Cataclysm/AbilitySystem/CataclysmProjectile.cpp',
+     'FName(EndBurstDamageStat), InSkillTags, 100.0f'):
+        "the share of the shot's damage that burst deals (Siege Bolt), asked "
+        "once at firing with the firing skill's tags, before any blow",
     ('game/Source/Cataclysm/AbilitySystem/CataclysmAbilitySystemComponent.cpp',
      'FName(ShadowMarksStat), FGameplayTagContainer(), 0.0f'):
         "how many enemies the character marks (the Death trees' slice C6e, "
