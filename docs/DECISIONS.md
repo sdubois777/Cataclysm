@@ -2,6 +2,35 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-06 — Pierce is how many enemies a shot passes through, so a flying shot with Pierce N strikes N+1; Siege Bolt keeps Pierce 2 and strikes 3
+
+**Affects:** `game/Source/Cataclysm/AbilitySystem/CataclysmProjectile.cpp` (`ACataclysmProjectile::HitAlongStep`, the piercing branch); `docs/Cataclysm_GDD_v2.md` (the Projectile row of the shape table). Issue [#3206](https://github.com/sdubois777/Cataclysm/issues/3206), found while building Siege Bolt's end burst ([#3196](https://github.com/sdubois777/Cataclysm/pull/3196)).
+
+### What the project owner ruled, 2026-12-06
+
+Asked by the coordinating session whether Pierce N means a shot strikes N enemies or passes through N: **"Passes through N (Recommended)"**. A shot with Pierce N passes through N enemies and strikes the next, N+1 in all, as in Path of Exile.
+
+### What changed
+
+- **Before:** a flying shot (`ACataclysmProjectile`) spent one pierce on each enemy it struck and stopped when none was left, so `Pierce=N` struck N. The instant line search (`UCataclysmProjectileSkill::Land`, a skill with no speed) already asked for `Pierce + 1`, so the two kinds of skill read Pierce differently.
+- **Now:** the flying shot strikes, then stops only when it has no passes left, so `Pierce=N` strikes N+1 and stops in the last. It still does not detonate there; a piercing shot bursts where it stops only with a row giving it an end burst. `Pierce=0` is unchanged: the shot stops in the first enemy and strikes in its radius.
+- **What reaches play:** Siege Bolt (`Pierce=2`) strikes 3 enemies instead of 2. The eight skills stating `Pierce=99`, and `projectile_pierce_all`, strike 100 instead of 99, which changes nothing in play. Every creature's shot states pierce 0 and is unchanged.
+
+### What the coordinating session ruled, 2026-12-06
+
+**Siege Bolt keeps `Pierce=2` and its text**, "Fire a massive bolt that punches through up to 3 enemies in a line, dealing enormous damage to each", so it strikes 3. When the owner chose, the coordinating session had told them "Siege Bolt will then hit 3, as its text says", and "dealing enormous damage to each" reads as the 3 it strikes. This is the coordinating session's ruling and not a new question for the owner.
+
+### What follows and is recorded rather than changed
+
+- **The pricing already read Pierce as passes.** `tools/skill_costs.py` widens a skill's area by 1 + 0.25 x min(Pierce, 4), and `tools/skill_damage.py` counts the same way, so `Pierce=0` is one enemy and `Pierce=2` is three. Siege Bolt was priced as striking 3 while it struck 2. Nothing there changes.
+- **The Siege Bolt end-burst tests** (`Cataclysm.EndBurst.`) stated `Pierce=2` so that the shot stopped in the second enemy. They now state `Pierce=1` for the same stop, approved by the coordinating session.
+
+### Tests
+
+Unreal, new, `Cataclysm.PierceCount.` (3), each a lane of four enemies 2 m apart: `Pierce=0` strikes only the first, `Pierce=1` the first two, `Pierce=2` the first three. Unreal, changed: the two shots of `Cataclysm.EndBurst.` go from `Pierce=2` to `Pierce=1`.
+
+---
+
 ## 2026-12-06 — Conflagration's skill enchantment passes a dying enemy's burn to 2-3 enemies; the count is the total, floored and held to at least 1
 
 **Affects:** `docs/All_Things_Cataclysm.xlsx` (Enchantments and Enchantment Effects, one benefit and one effect row appended), written by `tools/apply_conflagration_burn_count_2026_12_06.py` (new); `game/Data/EnchantmentsPositive.csv` and `game/Data/EnchantmentEffects.csv` (generated); `game/Source/Cataclysm/AbilitySystem/CataclysmSkillTemplates.h` and `.cpp` (`UCataclysmAuraSkill::BurnPassesOnDeathCount`, and `OnSomeoneDied`); `game/Source/Cataclysm/Character/CataclysmPlayerClassStats.cpp` (`StatsWithNoAttribute()`). The pool row DEM-ALL-A-1 in `docs/Skill_Enchantments.md`, issue [#2882](https://github.com/sdubois777/Cataclysm/issues/2882).
