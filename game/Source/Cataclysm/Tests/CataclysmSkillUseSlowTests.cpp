@@ -481,18 +481,17 @@ bool FCataclysmSkillUseSlowMovementPressTest::RunTest(const FString&)
 // --------------------------------------------------------------------------
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmSkillUseSlowExemptTest,
-	"Cataclysm.SkillUseSlow.AnAuraASupportAMinionAndABuffAfterItsPressDoNotSlow",
+	"Cataclysm.SkillUseSlow.AnAuraASupportAMinionAndABuffDoNotSlow",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
 /**
  * What does not slow. An aura on the Aura slot, and a timed aura on the Ultimate slot (Living Pyre's shape): the speed
  * is whole. A strike on the Support slot: whole. A minion of the player's using a strike: the player's speed is whole
  * and nothing is counted on the player, while THE MINION'S OWN SYSTEM COUNTS ITS USE, which shows it acted. A self buff
- * of 5 s on the Special slot: slowed at its press, as a press is, and whole at 0.7 s, past its swing, while the buff
- * still runs. THE READ IS AT 0.7 s, 0.150 s AFTER THE SLOW'S TIMER OF 0.55 s FALLS DUE, because in a test world that
- * timer fires late: measured on 2026-12-06, the latest firing was 0.100 s after nominal (a 0.550 s timer fired at
- * 0.650 s), and at 0.6 s this read found the speed still slowed. `AnInstantUseSlowsForItsWholeSwingThenEnds` has the
- * measurement. STANDING: the player at the origin, its imp 3 m north.
+ * of 5 s on the Special slot: whole at its press, with nothing counted on the player, and whole at 0.7 s while the buff
+ * still runs. The owner's answer on issue #3197, 2026-12-06, "Yes, none of them slow (Recommended)": a self buff, a summon
+ * and a gadget never slow. Until then a buff's press slowed for its swing. STANDING: the player at the origin, its imp
+ * 3 m north.
  */
 bool FCataclysmSkillUseSlowExemptTest::RunTest(const FString&)
 {
@@ -562,14 +561,95 @@ bool FCataclysmSkillUseSlowExemptTest::RunTest(const FString&)
 	TestFalse(TEXT("**nothing is counted on the player for a minion acting**"), Player.System->IsSlowedBySkillUse());
 	TestEqual(TEXT("**and the player's walking speed is whole**"), Player.Walk(), Before, 0.01f);
 
-	// A BUFF: ITS PRESS ONLY.
+	// A BUFF: NOT EVEN ITS PRESS.
 	TestTrue(TEXT("set-up: the buff is used"), Player.Use(Buff));
-	TestEqual(TEXT("a buff's press slows, as every press on the Special slot does"), Player.Walk(),
-			  Before * ACataclysmPlayerCharacter::SkillUseMovementSpeedShare, 0.01f);
+	TestEqual(TEXT("**a buff's press does not slow, though it is on the Special slot**"), Player.Walk(), Before, 0.01f);
+	TestFalse(TEXT("**and nothing is counted on the player for it**"), Player.System->IsSlowedBySkillUse());
 	CataclysmTestWorld::RunClock(World, 0.7f);
 	TestTrue(TEXT("set-up: 0.7 s on, the buff still runs"), Buff->IsActive());
-	TestEqual(TEXT("**0.7 s on, past its swing and the grace, the buff running does not slow**"), Player.Walk(), Before,
-			  0.01f);
+	TestEqual(TEXT("**0.7 s on, the buff still running does not slow**"), Player.Walk(), Before, 0.01f);
+	return true;
+}
+
+// --------------------------------------------------------------------------
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmSkillUseSlowNoSlowForGadgetsTest,
+	"Cataclysm.SkillUseSlow.AGadgetASummonAndASelfBuffNeverSlow",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * The owner's answer on issue #3197, 2026-12-06: "Yes, none of them slow (Recommended)". A gadget (a deployable), a
+ * summon and a self buff never slow the player, not even for their swing; only an attack, a curse and a projectile
+ * skill do. A Bolt Turret on the Special slot, an imp summoned on the Heavy slot and a self buff of 5 s on the Ultimate
+ * slot are pressed in turn, each on a slot whose strike would slow, and each press is read AT ONCE, inside the swing
+ * the old rule slowed for: the walking speed is whole and nothing is counted on the player.
+ *
+ * CONTROLS THAT EACH PRESS HAPPENED: after them the player commands two things, the turret and the imp, and the buff is
+ * active. THE CONTROL THAT THE SLOW STILL WORKS: a strike on the basic attack slot, pressed last, slows the player to
+ * the share. STANDING: the player at the origin and nobody else.
+ */
+bool FCataclysmSkillUseSlowNoSlowForGadgetsTest::RunTest(const FString&)
+{
+	using namespace CataclysmSkillUseSlowTest;
+
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("set-up: a world"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+
+	FSlowedPlayer Player(World);
+	if (!TestTrue(TEXT("set-up: a player character with an ability system and a movement component"), Player.IsReady()))
+	{
+		return false;
+	}
+	UCataclysmDeployableSkill* Gadget = GrantSlowTestSkill<UCataclysmDeployableSkill>(
+		Player.System, Player.Character, ECataclysmAbilitySlot::Special,
+		TEXT("Count=1; Duration=20; Minions=BoltTurret:1"), TEXT("Bolt Turret"), TEXT("Element.Demonic, Type.Deployable"));
+	UCataclysmSummonSkill* Summon = GrantSlowTestSkill<UCataclysmSummonSkill>(
+		Player.System, Player.Character, ECataclysmAbilitySlot::Heavy, TEXT("Minions=Imp:1; Duration=20"),
+		TEXT("Summon Imp"), TEXT("Element.Demonic, Type.Minion"));
+	UCataclysmSelfBuffSkill* Buff = GrantSlowTestSkill<UCataclysmSelfBuffSkill>(
+		Player.System, Player.Character, ECataclysmAbilitySlot::Ultimate, TEXT("Duration=5"), TEXT("Buff"),
+		TEXT("Element.Demonic, Type.Buff"));
+	UCataclysmStrikeSkill* Strike = GrantSlowTestSkill<UCataclysmStrikeSkill>(
+		Player.System, Player.Character, ECataclysmAbilitySlot::BasicAttack, StrikeParams, TEXT("Cleave"),
+		TEXT("Element.Demonic, Type.Melee"));
+	if (Buff)
+	{
+		// AN ULTIMATE COSTS ITS SLOT'S 50 FERVOUR, and this player holds none. Nought here, so the press is made and what
+		// is measured is whether it slows, as `AnAuraASupportAMinionAndABuffDoNotSlow` does for its timed aura.
+		Buff->FervourCostOverride = 0.0f;
+	}
+	const float Before = Player.Walk();
+	if (!TestNotNull(TEXT("set-up: the gadget is granted"), Gadget) || !TestNotNull(TEXT("set-up: the summon"), Summon)
+		|| !TestNotNull(TEXT("set-up: the buff"), Buff) || !TestNotNull(TEXT("set-up: the strike"), Strike)
+		|| !TestEqual(TEXT("set-up: the player walks at 6 m/s before any skill is used"), Before,
+					  MetresPerSecond * ACataclysmPlayerCharacter::CentimetresPerMetre, 0.01f))
+	{
+		return false;
+	}
+
+	TestTrue(TEXT("set-up: the gadget is placed"), Player.Use(Gadget));
+	TestEqual(TEXT("**placing a gadget does not slow, not even for its swing**"), Player.Walk(), Before, 0.01f);
+	TestFalse(TEXT("**and nothing is counted on the player for it**"), Player.System->IsSlowedBySkillUse());
+
+	TestTrue(TEXT("set-up: the imp is summoned"), Player.Use(Summon));
+	TestEqual(TEXT("**summoning does not slow**"), Player.Walk(), Before, 0.01f);
+	TestFalse(TEXT("**and nothing is counted on the player for it**"), Player.System->IsSlowedBySkillUse());
+
+	TestTrue(TEXT("set-up: the buff is used"), Player.Use(Buff));
+	TestEqual(TEXT("**a self buff's press does not slow**"), Player.Walk(), Before, 0.01f);
+	TestFalse(TEXT("**and nothing is counted on the player for it**"), Player.System->IsSlowedBySkillUse());
+
+	TestEqual(TEXT("CONTROL: the presses happened, so the player commands the turret and the imp"),
+			  UCataclysmCommand::ThingsCommandedBy(Player.Character).Num(), 2);
+	TestTrue(TEXT("CONTROL: and the buff is active"), Buff->IsActive());
+
+	TestTrue(TEXT("set-up: the strike is used"), Player.Use(Strike));
+	TestEqual(TEXT("CONTROL: a strike's press still slows to the share"), Player.Walk(),
+			  Before * ACataclysmPlayerCharacter::SkillUseMovementSpeedShare, 0.01f);
 	return true;
 }
 
