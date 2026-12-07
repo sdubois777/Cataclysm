@@ -420,29 +420,34 @@ COLLAPSE_BY_KILLED = ("NoneKilled", "OneKilled", "TwoKilled")
 
 @pytest.mark.parametrize("killed", [0, 1, 2])
 def test_psychic_collapse_is_the_designed_table_by_bodies_killed(killed):
-    """The finale table, ruled 2026-12-05: "| 0 | 22 m | 3.1 s | 2600% of a hit |" and its rows for one and two."""
+    """The finale table: "| 0 | 22 m | 3.1 s | 2600% of a hit |" and its rows for one and two. Its wind-up and damage
+    by the bodies killed were ruled 2026-12-05; its radius is 22 m in every row since the owner's ruling of
+    2026-12-06, "keep it at it's full size regardless of how many of them you kill"."""
     cells = finale_row(killed)
     which = COLLAPSE_BY_KILLED[killed]
-    assert constant(f"PsychicCollapseRadius{which}Cm") == pytest.approx(
+    assert constant("PsychicCollapseRadiusCm") == pytest.approx(
         figure(cells[1], r"^(\d+(?:\.\d+)?) m$") * CM_PER_METRE)
     assert constant(f"PsychicCollapseWindUp{which}Seconds") == figure(cells[2], r"^(\d+(?:\.\d+)?) s$")
     assert constant(f"PsychicCollapseDamagePercent{which}") == figure(cells[3], r"^(\d+)% of a hit$")
 
 
 def test_the_design_documents_subsection_states_the_same_finale():
-    """"Psychic Collapse's radius is 22 m, 14.7 m and 7.3 m with none, one and two of its bodies killed, at 2600%,
-    1740% and 860% of a hit, warned for 3.1, 4.6 and 9.3 seconds"."""
+    """"Psychic Collapse's radius is 22 m whatever number of its bodies are killed" and "With none, one and two of
+    its bodies killed it strikes at 2600%, 1740% and 860% of a hit, warned for 3.1, 4.6 and 9.3 seconds"."""
     number = r"(\d+(?:\.\d+)?)"
+    section = re.sub(r"\s+", " ", design_section())
+    radius = re.search(rf"Psychic Collapse's radius is {number} m whatever number of its bodies are killed", section)
+    assert radius is not None, "the design document's Psyker subsection no longer states Psychic Collapse's radius"
+    assert constant("PsychicCollapseRadiusCm") == pytest.approx(float(radius.group(1)) * CM_PER_METRE)
     match = re.search(
-        rf"Psychic Collapse's radius is {number} m, {number} m and {number} m with none, one and two of its bodies "
-        rf"killed, at {number}%, {number}% and {number}% of a hit, warned for {number}, {number} and {number} seconds",
-        re.sub(r"\s+", " ", design_section()))
+        rf"With none, one and two of its bodies killed it strikes at {number}%, {number}% and {number}% of a hit, "
+        rf"warned for {number}, {number} and {number} seconds",
+        section)
     assert match is not None, "the design document's Psyker subsection no longer states Psychic Collapse's table"
     stated = [float(value) for value in match.groups()]
     for killed, which in enumerate(COLLAPSE_BY_KILLED):
-        assert constant(f"PsychicCollapseRadius{which}Cm") == pytest.approx(stated[killed] * CM_PER_METRE)
-        assert constant(f"PsychicCollapseDamagePercent{which}") == stated[3 + killed]
-        assert constant(f"PsychicCollapseWindUp{which}Seconds") == pytest.approx(stated[6 + killed])
+        assert constant(f"PsychicCollapseDamagePercent{which}") == stated[killed]
+        assert constant(f"PsychicCollapseWindUp{which}Seconds") == pytest.approx(stated[3 + killed])
 
 
 def bodies_and_blows_row(change: str) -> str:
