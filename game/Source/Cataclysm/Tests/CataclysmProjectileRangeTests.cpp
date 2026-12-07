@@ -1963,4 +1963,267 @@ bool FCataclysmEveryShotOfAUseReturnsTest::RunTest(const FString&)
 	return true;
 }
 
+/**
+ * A PIERCING SHOT'S BURST WHERE IT STOPS, `projectile_end_burst_metres` and `projectile_end_burst_damage`. Pool row
+ * WAR-2HXB-H-4: "Your Siege Bolt bursts where its flight ends, dealing 50% of its damage in 3 metres". `Finish` strikes
+ * every enemy within the burst where the shot stopped, at the row's share, but not one the shot already struck on its
+ * way unless the skill can shotgun (the owner, 2026-12-05: "anything that sends multiple projectiles/explosions/
+ * fissures/etc can only hit the same target once").
+ *
+ * EACH LANE, 60 m from the next, holds its own user at the lane's start and four enemies: the first 3 m along the lane,
+ * the second 6 m along it, the third 2 m to the side of the second, the fourth 5 m to the side of the second. The shot
+ * states `Pierce=2` and a 0.5 m radius. A flying shot spends one pierce on each enemy it strikes and stops when none
+ * is left (`ACataclysmProjectile`, the pierce branch of its contact step), so `Pierce=2` strikes two enemies: it passes
+ * through the first and stops against the second, about 5.16 m along the lane (the second's 34 cm body and its own
+ * 50 cm). This said `Pierce=1` until the tests first ran, and that shot stopped at the first. From there the first is
+ * about 2.2 m, the third about 2.2 m and the fourth about 5.1 m. The third and the fourth are never on the shot's line.
+ */
+namespace CataclysmEndBurstTest
+{
+	using namespace CataclysmRicochetPierceTest;
+
+	const TCHAR* const EndBurstShot = TEXT("Range=10; Radius=0.5; Speed=2000; Pierce=2");
+
+	/** One lane: its user and its four enemies, in the order the comment above gives. */
+	struct FEndBurstLane
+	{
+		FEndBurstLane(UWorld* World, float Y)
+		{
+			User = MakeUnique<FBody>(World, FVector(0.0f, Y, 0.0f));
+			Enemies.Add(MakeUnique<FBody>(World, FVector(3.0f * Metre, Y, 0.0f)));
+			Enemies.Add(MakeUnique<FBody>(World, FVector(6.0f * Metre, Y, 0.0f)));
+			Enemies.Add(MakeUnique<FBody>(World, FVector(6.0f * Metre, Y + 2.0f * Metre, 0.0f)));
+			Enemies.Add(MakeUnique<FBody>(World, FVector(6.0f * Metre, Y + 5.0f * Metre, 0.0f)));
+		}
+
+		/** The user's stat lines: these flat lines, each scoped to `Type.Projectile`, and nothing else. */
+		void Carry(const TMap<FName, float>& Flats) const
+		{
+			TMap<FName, FCataclysmStatInputs> Inputs;
+			for (const TPair<FName, float>& Flat : Flats)
+			{
+				FCataclysmStatModifier Row;
+				Row.Bucket = ECataclysmStatBucket::Flat;
+				Row.Source = ECataclysmModifierSource::Enchantment;
+				Row.Value = Flat.Value;
+				Row.RequiredTags = UCataclysmSkillShapes::TagsFromCell(TEXT("Type.Projectile"));
+				FCataclysmStatInputs& Line = Inputs.FindOrAdd(Flat.Key);
+				Line.Base = 0.0f;
+				Line.Modifiers = {Row};
+			}
+			User->AbilitySystem->SetStatInputs(MoveTemp(Inputs));
+		}
+
+		/** Use the lane's shot, which flies along +X as the user faces, fly it until it stops, and return what each
+		 *  enemy lost and the shot. */
+		TArray<float> Fire(FAutomationTestBase& Test, const TCHAR* ParamText, ACataclysmProjectile*& OutShot) const
+		{
+			UCataclysmProjectileSkill* Skill = User->Skill(ECataclysmAbilitySlot::Special, ParamText, AttackTags);
+			OutShot = nullptr;
+			if (!Test.TestNotNull(TEXT("set-up: the projectile skill was granted"), Skill))
+			{
+				return {};
+			}
+			// THE SHOT IS TAKEN BEFORE IT FLIES, since the skill lets go of a shot that has finished.
+			if (!Test.TestTrue(TEXT("set-up: the shot was used"),
+							   User->AbilitySystem->TryActivateAbility(Skill->GetCurrentAbilitySpecHandle(),
+																	   /*bAllowRemoteActivation=*/false)))
+			{
+				return {};
+			}
+			OutShot = Skill->InFlight.Get();
+			for (int32 Steps = 0; OutShot && Steps < 600 && !OutShot->bFinished; ++Steps)
+			{
+				OutShot->Step(1.0f / 60.0f);
+			}
+			return LostBy(Enemies);
+		}
+
+		TUniquePtr<FBody> User;
+		TArray<TUniquePtr<FBody>> Enemies;
+	};
+
+	const FName EndBurstMetres(ACataclysmProjectile::EndBurstMetresStat);
+	const FName EndBurstDamage(ACataclysmProjectile::EndBurstDamageStat);
+	const FName EndBurstShotgun(UCataclysmSkillTemplate::CanShotgunStat);
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmEndBurstStrikesAroundTheStopTest,
+	"Cataclysm.EndBurst.APiercingShotBurstsWhereItStopsAtTheRowsShareAndSparesWhatItStruck",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmEndBurstStrikesAroundTheStopTest::RunTest(const FString&)
+{
+	using namespace CataclysmEndBurstTest;
+
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a world"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(false); };
+	const CataclysmTestWorld::FScopedCritRoll NeverCrits(100.0f);
+
+	// THE CONTROL: no row. The shot strikes the first and the second, and nothing else.
+	const FEndBurstLane Control(World, 0.0f);
+	ACataclysmProjectile* ControlShot = nullptr;
+	const TArray<float> Plain = Control.Fire(*this, EndBurstShot, ControlShot);
+	if (!TestEqual(TEXT("set-up: four enemies read in the control lane"), Plain.Num(), 4)
+		|| !TestTrue(TEXT("set-up: the control shot struck the first"), Plain[0] > 0.0f)
+		|| !TestTrue(TEXT("set-up: and the second"), Plain[1] > 0.0f))
+	{
+		return false;
+	}
+	TestEqual(TEXT("CONTROL: with no row the third, beside where it stopped, is not struck"), Plain[2], 0.0f, 0.01f);
+	TestEqual(TEXT("CONTROL: nor the fourth"), Plain[3], 0.0f, 0.01f);
+
+	// THE ROW: a 3 m burst at 50%.
+	const FEndBurstLane Burst(World, LaneApart);
+	Burst.Carry({{EndBurstMetres, 3.0f}, {EndBurstDamage, 50.0f}});
+	ACataclysmProjectile* BurstShot = nullptr;
+	const TArray<float> Lost = Burst.Fire(*this, EndBurstShot, BurstShot);
+	if (!TestEqual(TEXT("set-up: four enemies read in the burst lane"), Lost.Num(), 4))
+	{
+		return false;
+	}
+	if (TestNotNull(TEXT("set-up: the burst lane's shot is still there to read"), BurstShot))
+	{
+		TestEqual(TEXT("the shot carried a 300 cm burst"), BurstShot->EndBurstRadiusCm, 300.0f, 0.01f);
+		TestEqual(TEXT("and the burst landed on one enemy"), BurstShot->EndBurstLandings, 1);
+	}
+	TestEqual(TEXT("the third, beside where it stopped, takes half what the second took from the shot"), Lost[2],
+			  0.5f * Plain[1], 0.5f);
+	TestEqual(TEXT("the first, which it pierced and which stands inside the burst, is not struck again"), Lost[0],
+			  Plain[0], 0.5f);
+	TestEqual(TEXT("the second, where it stopped, is not struck again"), Lost[1], Plain[1], 0.5f);
+	TestEqual(TEXT("the fourth, outside the burst, is not struck"), Lost[3], 0.0f, 0.01f);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmEndBurstShotgunTest,
+	"Cataclysm.EndBurst.ASkillThatCanShotgunBurstsOnWhatItStruckAsWell",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmEndBurstShotgunTest::RunTest(const FString&)
+{
+	using namespace CataclysmEndBurstTest;
+
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a world"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(false); };
+	const CataclysmTestWorld::FScopedCritRoll NeverCrits(100.0f);
+
+	const FEndBurstLane Control(World, 0.0f);
+	ACataclysmProjectile* ControlShot = nullptr;
+	const TArray<float> Plain = Control.Fire(*this, EndBurstShot, ControlShot);
+
+	// THE SAME BURST, AND THE SHOTGUN STAT: the first and the second, inside the burst, are struck by it as well.
+	const FEndBurstLane Shotgun(World, LaneApart);
+	Shotgun.Carry({{EndBurstMetres, 3.0f}, {EndBurstDamage, 50.0f}, {EndBurstShotgun, 1.0f}});
+	ACataclysmProjectile* Shot = nullptr;
+	const TArray<float> Lost = Shotgun.Fire(*this, EndBurstShot, Shot);
+	if (!TestEqual(TEXT("set-up: four enemies read in each lane"), Plain.Num() + Lost.Num(), 8)
+		|| !TestTrue(TEXT("set-up: the control shot struck the first and the second"), Plain[0] > 0.0f && Plain[1] > 0.0f))
+	{
+		return false;
+	}
+	TestEqual(TEXT("the first takes the shot and half again from the burst"), Lost[0], 1.5f * Plain[0], 0.5f);
+	TestEqual(TEXT("the second takes the shot and half again from the burst"), Lost[1], 1.5f * Plain[1], 0.5f);
+	TestEqual(TEXT("the third takes half"), Lost[2], 0.5f * Plain[1], 0.5f);
+	TestEqual(TEXT("the fourth, outside, nothing"), Lost[3], 0.0f, 0.01f);
+	if (TestNotNull(TEXT("set-up: the shot is still there to read"), Shot))
+	{
+		TestEqual(TEXT("and the burst landed on three enemies"), Shot->EndBurstLandings, 3);
+	}
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmEndBurstNotOnANonPiercerTest,
+	"Cataclysm.EndBurst.AShotThatDoesNotPierceKeepsItsOwnBlastAndIsGivenNoSecond",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmEndBurstNotOnANonPiercerTest::RunTest(const FString&)
+{
+	using namespace CataclysmEndBurstTest;
+
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a world"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(false); };
+	const CataclysmTestWorld::FScopedCritRoll NeverCrits(100.0f);
+
+	// A SHOT STATING NO PIERCE stops against the first and goes off there in its own 0.5 m: the burst row is not read.
+	const FEndBurstLane Lane(World, 0.0f);
+	Lane.Carry({{EndBurstMetres, 3.0f}, {EndBurstDamage, 50.0f}});
+	ACataclysmProjectile* Shot = nullptr;
+	const TArray<float> Lost = Lane.Fire(*this, TEXT("Range=10; Radius=0.5; Speed=2000"), Shot);
+	if (!TestEqual(TEXT("set-up: four enemies read"), Lost.Num(), 4)
+		|| !TestTrue(TEXT("set-up: the shot struck the first"), Lost[0] > 0.0f))
+	{
+		return false;
+	}
+	TestEqual(TEXT("the second, 3 m on and inside a 3 m burst from the first, is not struck"), Lost[1], 0.0f, 0.01f);
+	if (TestNotNull(TEXT("set-up: the shot is still there to read"), Shot))
+	{
+		TestEqual(TEXT("and no burst landed"), Shot->EndBurstLandings, 0);
+	}
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmEndBurstLaysTheShotsAilmentTest,
+	"Cataclysm.EndBurst.TheBurstLaysTheShotsAilmentOnWhatOnlyTheBurstStruck",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmEndBurstLaysTheShotsAilmentTest::RunTest(const FString&)
+{
+	using namespace CataclysmEndBurstTest;
+	using CataclysmEveryInstanceTest::EveryInstanceCarries;
+
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a world"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(false); };
+	const CataclysmTestWorld::FScopedCritRoll NeverCrits(100.0f);
+
+	// THE SHOT STATES `Ailment=Bleed` and no chance, so every blow of it lays a bleed. A blow of the burst is a blow of the
+	// shot, so the third enemy, which only the burst strikes, bleeds; the fourth, outside the burst, does not.
+	const TCHAR* const BleedingShot = TEXT("Range=10; Radius=0.5; Speed=2000; Pierce=2; Ailment=Bleed");
+
+	// THE CONTROL: no row. The shot lays its bleed on the first and the second, which it strikes, and not on the third.
+	const FEndBurstLane Control(World, 0.0f);
+	ACataclysmProjectile* ControlShot = nullptr;
+	const TArray<float> Plain = Control.Fire(*this, BleedingShot, ControlShot);
+	if (!TestEqual(TEXT("set-up: four enemies read in the control lane"), Plain.Num(), 4)
+		|| !TestTrue(TEXT("set-up: the control shot bled the second, where it stopped"),
+					 EveryInstanceCarries(Control.Enemies[1]->Actor, TEXT("Bleed"))))
+	{
+		return false;
+	}
+	TestFalse(TEXT("CONTROL: with no row the third, beside where it stopped, does not bleed"),
+			  EveryInstanceCarries(Control.Enemies[2]->Actor, TEXT("Bleed")));
+
+	// THE ROW: a 3 m burst at 50%.
+	const FEndBurstLane Burst(World, LaneApart);
+	Burst.Carry({{EndBurstMetres, 3.0f}, {EndBurstDamage, 50.0f}});
+	ACataclysmProjectile* BurstShot = nullptr;
+	const TArray<float> Lost = Burst.Fire(*this, BleedingShot, BurstShot);
+	if (!TestEqual(TEXT("set-up: four enemies read in the burst lane"), Lost.Num(), 4)
+		|| !TestTrue(TEXT("set-up: the burst struck the third"), Lost[2] > 0.0f))
+	{
+		return false;
+	}
+	TestTrue(TEXT("the third, struck only by the burst, bleeds"),
+			 EveryInstanceCarries(Burst.Enemies[2]->Actor, TEXT("Bleed")));
+	TestFalse(TEXT("the fourth, outside the burst, does not bleed"),
+			  EveryInstanceCarries(Burst.Enemies[3]->Actor, TEXT("Bleed")));
+	return true;
+}
+
 #endif // WITH_AUTOMATION_TESTS
