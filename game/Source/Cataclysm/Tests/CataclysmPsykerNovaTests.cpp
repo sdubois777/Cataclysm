@@ -18,6 +18,7 @@
 #include "Components/CapsuleComponent.h"
 #include "Character/CataclysmPlayerCharacter.h"
 #include "Character/CataclysmPsychicConduitCharacter.h"
+#include "Character/CataclysmPsykerBodyCharacter.h"
 #include "Character/CataclysmPsykerCharacter.h"
 #include "Character/CataclysmSoulAnchorCharacter.h"
 #include "Dungeon/CataclysmBreakablePillar.h"
@@ -1519,6 +1520,116 @@ bool FCataclysmPsykerWhatItDrewEndsAtItsDeath::RunTest(const FString&)
 		TestEqual(TEXT("CONTROL: which lasts its whole wind-up, to the strike"), LivingArea->GetLifeSpan(), FinaleWindUp,
 				  0.05f);
 	}
+	return true;
+}
+
+// --------------------------------------------------------------------------
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(
+	FCataclysmPsykerThrownBlockKeepsItsCircle,
+	"Cataclysm.Psyker.ABodysThrownBlockStillLandsUnderItsCircleAfterTheBodyDies",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmPsykerThrownBlockKeepsItsCircle::RunTest(const FString&)
+{
+	using namespace CataclysmPsykerNovaTest;
+
+	// THE COORDINATING SESSION, 2026-12-06, on issue #3199: every boss attack is visible, so a strike that still lands
+	// after its caster dies keeps its warning. Hurled Ruin is the one: its block flies on its own once thrown
+	// (`ACataclysmProjectile`), and its circle lasts the flight. Two Mirror Split bodies; one throws, then begins a
+	// second wind-up, then dies while the block is in the air. Its thrown block's circle stays and the block lands on
+	// its target; the second wind-up's circle, whose strike never comes, goes. CONTROL: the other body, alive, keeps
+	// the circle of its own wind-up.
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a world"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+	CataclysmTestWorld::SilenceCriticalStrikes();
+
+	if (!TestNotNull(TEXT("set-up: a round boss room"), NovaBossRoom(World)))
+	{
+		return false;
+	}
+	// ON A LINE 3 M OFF THE MIDDLE, clear of the pillars on the room's axes.
+	ACataclysmPsykerBodyCharacter* Dies = NovaSpawnOn<ACataclysmPsykerBodyCharacter>(
+		World, ECataclysmTeam::Monsters, FVector(-500.0f, 300.0f, 100.0f), 100000.0f);
+	ACataclysmPsykerBodyCharacter* Lives = NovaSpawnOn<ACataclysmPsykerBodyCharacter>(
+		World, ECataclysmTeam::Monsters, FVector(-500.0f, -300.0f, 100.0f), 100000.0f);
+	ACataclysmEnemyCharacter* Target =
+		NovaSpawnOn(World, ECataclysmTeam::Players, FVector(500.0f, 300.0f, 100.0f), 100000.0f);
+	if (!TestNotNull(TEXT("set-up: the body that dies"), Dies) || !TestNotNull(TEXT("set-up: the one that lives"), Lives)
+		|| !TestNotNull(TEXT("set-up: a target"), Target))
+	{
+		return false;
+	}
+	Dies->SetAttackDamage(100.0f);
+	Lives->SetAttackDamage(100.0f);
+
+	auto LiveMarkersOf = [World](const AActor* Owner)
+	{
+		TArray<ACataclysmTelegraphMarker*> Found;
+		for (TActorIterator<ACataclysmTelegraphMarker> It(World); It; ++It)
+		{
+			if (It->GetOwner() == Owner && !It->IsActorBeingDestroyed())
+			{
+				Found.Add(*It);
+			}
+		}
+		return Found;
+	};
+	auto HealthOf = [](const AActor* Actor)
+	{
+		const UAbilitySystemComponent* Of = UCataclysmTargeting::AbilitySystemOf(Actor);
+		return Of ? Of->GetNumericAttribute(UCataclysmVitalAttributeSet::GetHealthAttribute()) : -1.0f;
+	};
+
+	// ITS WIND-UP DRAWS THE CIRCLE, THEN ITS STRIKE THROWS THE BLOCK.
+	Dies->BeginEnemyAbilityWindUp(NovaPsyker_t::HurledRuinAbility, Target);
+	const TArray<ACataclysmTelegraphMarker*> FirstDrawn = LiveMarkersOf(Dies);
+	if (!TestEqual(TEXT("set-up: its wind-up draws one circle"), FirstDrawn.Num(), 1))
+	{
+		return false;
+	}
+	ACataclysmTelegraphMarker* ThrownCircle = FirstDrawn[0];
+	Dies->UseEnemyAbility(NovaPsyker_t::HurledRuinAbility, Target, Target->GetActorLocation());
+	ACataclysmProjectile* Block = Dies->LastRuinHurled.Get();
+	if (!TestNotNull(TEXT("set-up: it threw a block"), Block))
+	{
+		return false;
+	}
+	// AND A SECOND WIND-UP, whose strike will never come.
+	Dies->BeginEnemyAbilityWindUp(NovaPsyker_t::HurledRuinAbility, Target);
+	Lives->BeginEnemyAbilityWindUp(NovaPsyker_t::HurledRuinAbility, Target);
+	const int32 LivingBefore = LiveMarkersOf(Lives).Num();
+	if (!TestEqual(TEXT("set-up: it owns both circles"), LiveMarkersOf(Dies).Num(), 2)
+		|| !TestEqual(TEXT("set-up: the living body drew its own"), LivingBefore, 1))
+	{
+		return false;
+	}
+
+	const float TargetBefore = HealthOf(Target);
+	Dies->HandleDeath();
+	if (!TestTrue(TEXT("set-up: it is dead"), UCataclysmSkillEffects::IsDead(Dies)))
+	{
+		return false;
+	}
+	const TArray<ACataclysmTelegraphMarker*> Left = LiveMarkersOf(Dies);
+	TestEqual(TEXT("**one circle is left**"), Left.Num(), 1);
+	TestTrue(TEXT("**and it is the thrown block's**"), Left.Num() == 1 && Left[0] == ThrownCircle);
+	TestTrue(TEXT("**the block is still in the air**"), IsValid(Block));
+	TestEqual(TEXT("CONTROL: the living body keeps its circle"), LiveMarkersOf(Lives).Num(), LivingBefore);
+
+	// THE BLOCK FLIES ON AND LANDS.
+	bool bStopped = false;
+	Block->OnFinished.AddLambda([&bStopped](ACataclysmProjectile*) { bStopped = true; });
+	for (int32 Step = 0; Step < 300 && IsValid(Block) && Block->Step(1.0f / 60.0f); ++Step)
+	{
+	}
+	TestTrue(TEXT("set-up: the block stopped"), bStopped);
+	TestTrue(TEXT("**and struck its target under the circle that warned of it**"), HealthOf(Target) < TargetBefore);
+	AddInfo(FString::Printf(TEXT("the target went from %.0f to %.0f"), TargetBefore, HealthOf(Target)));
 	return true;
 }
 

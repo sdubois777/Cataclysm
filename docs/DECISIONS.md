@@ -14,11 +14,13 @@ In the owner's play of 2026-12-06, the Psyker died during Psychic Collapse's win
 
 Under the owner's report that the area "should go away if the boss is dead": **everything the Psyker draws ends at its death.** That is every `ACataclysmTelegraphMarker` and every `ACataclysmDeviceWire` it owns: the finale's and Psychic Nova's areas, the Dive's line, Hurled Ruin's and Mind Rain's circles, The Fall's ring, Mirror Split's landing rings and lines, Psychic Echo's glows, Psychic Pressure's ring and its tethers. Mind Rain circles still to be placed are not placed. A Psyker destroyed in play takes them away too.
 
+**Except a warning whose strike is already under way.** The coordinating session asked whether anything a dead Psyker or Mirror Split body began can still strike, since every boss attack must be visible. From the code: Psychic Collapse, Psychic Nova, the Dive, Mind Lash and Psychic Echo's eruption strike only through `UseEnemyAbility`, which only its brain calls, and the brain abandons a dead creature's wind-up (`ACataclysmEnemyController::LandWindUpIfDue` and `Think` both refuse one). Mind Rain's placed circles burst only from the Psyker's own Tick, which its death switches off. Hurled Ruin is the exception: its block is an `ACataclysmProjectile` that flies on its own once thrown, and its circle lasts the flight. So a marker whose strike has come (`MarkersOfAStrikeThatCame`) is kept at the death and goes at the end of its own time, as the block lands.
+
 **Not changed:** Psychic Echo's burning ground (`ACataclysmGroundZone`) is a hazard that deals damage, not a drawing, and stays for its own time.
 
 ### Tests
 
-Unreal, new, `Cataclysm.Psyker.EverythingItDrewGoesTheMomentItDiesMidFinale`: a Psyker killed through `HandleDeath` during the finale's wind-up, having drawn a Mind Rain circle, a Dive's line, a 6 s ring and a tether, owns no live marker and no tether afterwards. Control: a second Psyker, alive, drawing the same, keeps all of it, and its finale's area lasts its whole wind-up.
+Unreal, new, `Cataclysm.Psyker.EverythingItDrewGoesTheMomentItDiesMidFinale`: a Psyker killed through `HandleDeath` during the finale's wind-up, having drawn a Mind Rain circle, a Dive's line, a 6 s ring and a tether, owns no live marker and no tether afterwards. Control: a second Psyker, alive, drawing the same, keeps all of it, and its finale's area lasts its whole wind-up. Unreal, new, `Cataclysm.Psyker.ABodysThrownBlockStillLandsUnderItsCircleAfterTheBodyDies`: a Mirror Split body throws Hurled Ruin, begins a second wind-up and dies with the block in the air; the thrown block's circle stays and the block strikes its target, and the second wind-up's circle goes. Control: a living body keeps its circle.
 
 ---
 

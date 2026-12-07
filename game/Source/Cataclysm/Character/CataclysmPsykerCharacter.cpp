@@ -133,7 +133,8 @@ void ACataclysmPsykerCharacter::TakeAwayWhatItDrew()
 	}
 	for (TActorIterator<ACataclysmTelegraphMarker> It(World); It; ++It)
 	{
-		if (It->GetOwner() == this)
+		// EXCEPT THE WARNING OF A STRIKE ALREADY UNDER WAY: a thrown block still lands, so its circle stays.
+		if (It->GetOwner() == this && !MarkersOfAStrikeThatCame.Contains(TWeakObjectPtr<ACataclysmTelegraphMarker>(*It)))
 		{
 			It->Dismiss();
 		}
@@ -1637,6 +1638,11 @@ void ACataclysmPsykerCharacter::UseEnemyAbility(int32 Index, AActor* /*Target*/,
 	// ITS STRIKE CAME, so the markers it drew for it are let go: each goes at the end of its own time.
 	if (MarkersAwaitAbility == Index)
 	{
+		MarkersOfAStrikeThatCame.RemoveAll([](const TWeakObjectPtr<ACataclysmTelegraphMarker>& Marker)
+		{
+			return !Marker.IsValid();
+		});
+		MarkersOfAStrikeThatCame.Append(MarkersAwaitingTheStrike);
 		MarkersAwaitingTheStrike.Reset();
 		MarkersAwaitAbility = INDEX_NONE;
 	}

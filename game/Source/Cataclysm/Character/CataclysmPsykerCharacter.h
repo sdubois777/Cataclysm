@@ -1217,6 +1217,13 @@ protected:
 	TArray<TWeakObjectPtr<ACataclysmTelegraphMarker>> MarkersAwaitingTheStrike;
 	int32 MarkersAwaitAbility = INDEX_NONE;
 
+	/**
+	 * The markers let go because their strike came. KEPT AT ITS DEATH (`TakeAwayWhatItDrew`): Hurled Ruin's circle
+	 * lasts the block's flight, and a block already thrown still lands after its thrower dies, so its warning stays
+	 * until it lands. Each goes at the end of its own time, which is the strike's end.
+	 */
+	TArray<TWeakObjectPtr<ACataclysmTelegraphMarker>> MarkersOfAStrikeThatCame;
+
 	/** Holds `Marker` until `Ability` strikes or is abandoned. Safe on null. */
 	void AwaitTheStrike(int32 Ability, ACataclysmTelegraphMarker* Marker);
 
@@ -1237,7 +1244,8 @@ private:
 	/**
 	 * Takes away everything it drew: Psychic Pressure's ring, the markers awaiting a strike, and every other
 	 * `ACataclysmTelegraphMarker` and `ACataclysmDeviceWire` it owns (Mind Rain's circles, The Fall's ring, Mirror
-	 * Split's rings and lines, Psychic Echo's glows, the tethers). Called at its death and when it is destroyed. The
+	 * Split's rings and lines, Psychic Echo's glows, the tethers), except the markers of a strike that already came
+	 * (`MarkersOfAStrikeThatCame`). Called at its death and when it is destroyed. The
 	 * coordinating session, 2026-12-06, under the owner's report that the area "should go away if the boss is dead":
 	 * everything the Psyker draws ends at its death.
 	 */
