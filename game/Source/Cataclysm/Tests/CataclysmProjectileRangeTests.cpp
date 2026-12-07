@@ -1972,15 +1972,17 @@ bool FCataclysmEveryShotOfAUseReturnsTest::RunTest(const FString&)
  *
  * EACH LANE, 60 m from the next, holds its own user at the lane's start and four enemies: the first 3 m along the lane,
  * the second 6 m along it, the third 2 m to the side of the second, the fourth 5 m to the side of the second. The shot
- * states `Pierce=1` and a 0.5 m radius: it pierces the first and stops against the second, out of pierces, about
- * 5.16 m along the lane (the second's 34 cm body and its own 50 cm). From there the first is about 2.2 m, the third
- * about 2.2 m and the fourth about 5.1 m. The third and the fourth are never on the shot's line.
+ * states `Pierce=2` and a 0.5 m radius. A flying shot spends one pierce on each enemy it strikes and stops when none
+ * is left (`ACataclysmProjectile`, the pierce branch of its contact step), so `Pierce=2` strikes two enemies: it passes
+ * through the first and stops against the second, about 5.16 m along the lane (the second's 34 cm body and its own
+ * 50 cm). This said `Pierce=1` until the tests first ran, and that shot stopped at the first. From there the first is
+ * about 2.2 m, the third about 2.2 m and the fourth about 5.1 m. The third and the fourth are never on the shot's line.
  */
 namespace CataclysmEndBurstTest
 {
 	using namespace CataclysmRicochetPierceTest;
 
-	const TCHAR* const EndBurstShot = TEXT("Range=10; Radius=0.5; Speed=2000; Pierce=1");
+	const TCHAR* const EndBurstShot = TEXT("Range=10; Radius=0.5; Speed=2000; Pierce=2");
 
 	/** One lane: its user and its four enemies, in the order the comment above gives. */
 	struct FEndBurstLane
@@ -2192,7 +2194,7 @@ bool FCataclysmEndBurstLaysTheShotsAilmentTest::RunTest(const FString&)
 
 	// THE SHOT STATES `Ailment=Bleed` and no chance, so every blow of it lays a bleed. A blow of the burst is a blow of the
 	// shot, so the third enemy, which only the burst strikes, bleeds; the fourth, outside the burst, does not.
-	const TCHAR* const BleedingShot = TEXT("Range=10; Radius=0.5; Speed=2000; Pierce=1; Ailment=Bleed");
+	const TCHAR* const BleedingShot = TEXT("Range=10; Radius=0.5; Speed=2000; Pierce=2; Ailment=Bleed");
 
 	// THE CONTROL: no row. The shot lays its bleed on the first and the second, which it strikes, and not on the third.
 	const FEndBurstLane Control(World, 0.0f);
