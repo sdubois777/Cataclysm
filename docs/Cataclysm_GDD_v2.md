@@ -4784,11 +4784,15 @@ amazing".
 
   
 
-**A Horde dungeon has no stairs.** The way to the next floor is beating the wave in front of you.
+**A Horde dungeon has no stairs until its last wave is cleared.** The way to the next floor is beating the wave in front of you.
 
   
 
-**The last wave is cleared rather than thinned.** The ten percent rule says when the *next* wave spawns, and after the last wave there is no next one. So the last wave has to be killed to the last creature, and killing it finishes the dungeon. The dungeon's boss stands in that last wave, because every dungeon has a boss on its final floor and a Horde dungeon's final floor is its final wave — ending the dungeon at a tenth remaining would let a player beat it with the boss still standing.
+**The last wave is cleared rather than thinned.** The ten percent rule says when the *next* wave spawns, and after the last wave there is no next one. So the last wave has to be killed to the last creature, and killing it opens the way out. The dungeon's boss stands in that last wave, because every dungeon has a boss on its final floor and a Horde dungeon's final floor is its final wave — ending the dungeon at a tenth remaining would let a player beat it with the boss still standing.
+
+  
+
+**A cleared arena keeps the player, and a stairwell opens in its middle.** The owner, 2026-12-06: "Horde dungeons should get an exit stairwell in the middle and not automatically kick you out when the waves are killed so you can loot". Killing the last wave does not take the player out of the dungeon. A stairwell opens on the free floor cell nearest the arena's middle, and walking into it clears the dungeon, with the same rewards and result clearing the last wave gave before. The stairs take the player on contact, so none opens under the player, and drops lying within its reach are moved just outside it. A death before the player reaches the stairwell loses the dungeon, as a death on any dungeon's last floor does.
 
   
 
