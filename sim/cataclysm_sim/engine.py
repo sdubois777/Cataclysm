@@ -2329,8 +2329,9 @@ class Simulation:
         """Which active Cataclysms have had their own objective count met.
 
         A CATACLYSM IS FINISHED WHEN ITS OWN NUMBER IS REACHED, and the numbers
-        differ: Death asks for 5 quest dungeons and Demonic for 10. See
-        `TuningConfig.quest_objectives_for`.
+        differ: Death asks for 5 quest dungeons and Demonic for 10, fewer of
+        each in a run facing more than one. See
+        `TuningConfig.quest_objectives_needed`.
 
         IN THE ROSTER'S DRAWN ORDER, so the answer is stable rather than
         whatever order a dictionary happens to hold.
@@ -2338,7 +2339,7 @@ class Simulation:
         cfg = self.cfg
         return tuple(t for t in self.active_types
                      if self.objectives_by_type.get(t, 0)
-                     >= cfg.quest_objectives_for(t))
+                     >= cfg.quest_objectives_needed(t))
 
     def _maybe_open_cataclysm(self) -> None:
         """Once HALF the active Cataclysms are finished, the enemy capital opens.

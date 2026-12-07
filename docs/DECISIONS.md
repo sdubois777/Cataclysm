@@ -2,6 +2,45 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-07 — The quest counts shrink with the Cataclysms faced, in the game and the simulation; the half rule still opens the one boss
+
+**Affects:** `game/Source/CataclysmEmpire/Empire/CataclysmRoster.h` and `.cpp` (`QuestObjectivesNeededFor`, new),
+`game/Source/CataclysmEmpire/Empire/CataclysmEmpireRun.h` and `.cpp` (`QuestObjectivesToFinish`, new, which
+`IsCataclysmComplete` now reads), `sim/cataclysm_sim/config.py` (`quest_objectives_needed`, new), `sim/cataclysm_sim/engine.py`
+(`cataclysms_complete`), `sim/cataclysm_sim/policies.py` (`quest_dungeons_to_finish` and the triage's nearest
+Cataclysms), `sim/analyse_per_cataclysm_bosses.py` and `sim/analyse_tier_throughput.py`, `docs/Cataclysm_GDD_v2.md`
+("How many objectives each Cataclysm asks for"), and the tests named below. The first slice of the per-Cataclysm
+bosses (the 2026-12-06 entries "Each Cataclysm's quest count shrinks with the square root of the Cataclysms faced" and
+the per-Cataclysm boss ruling below it).
+
+### What is built
+- **A Cataclysm is finished at its design count divided by the square root of the Cataclysms the run faces, rounded
+  up**, the owner's rule C of 2026-12-06. A 10 asks for 10, 8, 6, 5, 5, 5, 4, 4 at one to eight faced.
+- **"Faced" is the number the run began facing**, `ActiveCataclysms.Num()` in the game and `active_cataclysm_count()`
+  in the simulation. The measuring session read it that way and the coordinating session confirmed it on 2026-12-07.
+- **The design counts are kept as they were**, as `UCataclysmRoster::QuestObjectivesFor` and
+  `TuningConfig.quest_objectives_for`; the shrunk counts are new functions beside them. The design document states the
+  design counts and `tools/tests/test_quest_objective_counts_are_stated.py` guards them there.
+
+### What is not built
+- **The per-Cataclysm bosses.** The game and the simulation still open ONE boss dungeon when half the faced
+  Cataclysms are finished, rounded up, now at the shrunk counts. That makes the one boss reachable sooner until the
+  later slices replace the half rule; the coordinating session accepted that state on development.
+
+### What moved in the tests
+- Every test helper that clears "as many quest dungeons as the Cataclysm asks for" now reads the run's shrunk count
+  (`QuestObjectivesToFinish`, `quest_objectives_needed`), in the game's roster, empire-run, earned-boss, boss-floor,
+  map, walk and winning tests and in the simulation's tests. A tier 1 run faces one, so its counts are unchanged.
+- `sim/tests/test_analysis_scripts.py::test_the_two_readings_of_won_per_last_stand_are_not_the_same` ran five tier 3
+  seeds chosen under the full counts; with the shrunk counts none of them reached a Last Stand. It now runs tier 4
+  seeds 39, 41 and 54, found by the search its docstring describes, under the built list every test holds.
+
+### Judgement, not ruled
+- The game computes the count in double precision. The two faced counts with whole square roots, 1 and 4, divide
+  exactly, and the other six give irrational quotients that cannot round onto a whole number by error.
+
+---
+
 ## 2026-12-06 — The Psyker's Dive passes over the boss room's stone pillars; the pillars still shelter the player from the finale and still block the player
 
 **Affects:** `game/Source/Cataclysm/Character/CataclysmEnemyCharacter.h` and `.cpp` (`AddWhatItsChargePassesOver`, new,
