@@ -24,6 +24,45 @@ Unreal, new, `Cataclysm.Psyker.EverythingItDrewGoesTheMomentItDiesMidFinale`: a 
 
 ---
 
+## 2026-12-06 — A cleared Horde arena keeps the player and opens a stairwell in its middle
+
+**Affects:** `game/Source/Cataclysm/Dungeon/CataclysmDungeonGameMode.cpp` and `.h` (`BringTheNextWaveIn`, the new `ClearedArenasStairwellCell` and `OpenTheClearedArenasStairwell`, `StairwellDropClearanceCm` and `StairwellDropMovedToCm`); `game/Source/Cataclysm/Save/CataclysmSaveRecords.h` (`FCataclysmSavedFloorRuleState::bHordeArenaCleared`); `game/Source/Cataclysm/Tests/CataclysmDungeonGameModeTests.cpp` and `CataclysmSaveLoadTests.cpp`; the Horde section of `docs/Cataclysm_GDD_v2.md`. Issue [#3205](https://github.com/sdubois777/Cataclysm/issues/3205).
+
+### The owner's words, 2026-12-06
+
+"Horde dungeons should get an exit stairwell in the middle and not automatically kick you out when the waves are killed so you can loot"
+
+### What changed
+
+1. **Killing the last creature of a Horde dungeon's last wave no longer takes the player out.** Until now the tick that found that wave dead cleared the dungeon and sent the player to the capital at once, and the last waves' drops were left on the floor.
+2. **A stairwell opens instead, on the free floor cell nearest the arena's middle.** A free cell is one that no living pawn, floor object, ground zone, entrance or exit stands on (`CellsTheFloorHolds`). Ties go to the lower row and then the lower column.
+3. **The stairwell is the ordinary stairs.** Taking it runs `HandleStairsTaken` and then `GoDownOneFloor`, which on the last floor calls `ClearEmpireDungeon`. So the clear, its empire points, the tree's clear gold, the days and the result are the same as clearing the last wave gave before; only the moment changes. The run's day does not move while the player is inside, so the wait costs no days.
+4. **Every rule that seals the stairs seals this one too**, because it is the same actor, read by the same `StairsSealedBy`. None of today's sealing rows applies to a cleared Horde arena.
+
+### Because the stairs take the player on contact
+
+The stairs have no prompt; walking into their reach takes them. Two things follow, and both are there for that reason:
+
+- **No stairwell opens under the player.** The player's own cell is held, as every living pawn's is. A player still within reach anyway must step off before the stairs will take them.
+- **Drops within reach are moved out.** Every drop within `StairwellDropClearanceCm` (250 cm, the stairs' 200 cm reach and a margin) is moved straight out to `StairwellDropMovedToCm` (300 cm) onto a floor cell. Without this, picking up a drop lying on the stairwell would take the player out of the dungeon with the rest of the loot still on the floor. The coordinating session approved the move.
+
+### A save made in a cleared arena loads cleared
+
+**A save made in a cleared arena loads as a cleared arena, with the stairwell standing.** Before this, loading built the last floor again, which sent its whole wave in again; `Cataclysm.SaveLoad.AHordeArenaSavedAfterItsLastWaveLoadsClearedWithItsStairwell` measured 45 creatures walking in and no stairwell. The floor's saved rule state carries a new field, `bHordeArenaCleared`, written by `FloorRuleStateNow` and read by `RestoreFloorRuleState`. When it is true, the load forgets the wave it queued, removes what of that wave had arrived, and opens the stairwell again. The floor's other creatures, which the save restores, are untouched.
+
+**Old saves read false, and the save version did not move.** A field missing from a file keeps its default, as `docs/Save_System_Design.md` section 5 says, and no save written before this change can be in a cleared arena, because until then clearing one took the player out of the dungeon. The coordinating session approved the field and the default.
+
+### The coordinating session's ruling, 2026-12-06
+
+**A death between the clear and the stairwell loses the dungeon**, as a death on any dungeon's last floor does. The clear is taken at the stairwell, not at the kill.
+
+### What this entry judges and does not derive
+
+- That the stairwell's reach and its drop clearance are the ordinary stairs' 200 cm plus a 50 cm margin, and that a moved drop lands a metre past the reach. These are first figures.
+- That the stairwell opened again after a load stands on the free cell nearest the middle at that moment, which may not be the cell it stood on when saved: the stairwell's place is not saved.
+
+---
+
 ## 2026-12-06 — The Psyker's Dive passes over the boss room's stone pillars; the pillars still shelter the player from the finale and still block the player
 
 **Affects:** `game/Source/Cataclysm/Character/CataclysmEnemyCharacter.h` and `.cpp` (`AddWhatItsChargePassesOver`, new,

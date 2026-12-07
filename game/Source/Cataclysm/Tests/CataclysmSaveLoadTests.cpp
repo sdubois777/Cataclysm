@@ -3392,6 +3392,227 @@ bool FCataclysmSaveLoadHordeArenaTest::RunTest(const FString&)
 	return true;
 }
 
+namespace CataclysmSaveLoadTest
+{
+	/** What a Horde dungeon's last wave looked like when saved, and after it was loaded and given time to arrive. */
+	struct FLastHordeWaveLoaded
+	{
+		bool bSetUp = false;
+		FCataclysmLoadReport Report;
+		int32 DungeonId = INDEX_NONE;
+		int32 Floors = 0;
+		int32 DungeonIdLoaded = INDEX_NONE;
+		int32 FloorLoaded = 0;
+		/** Living creatures not of the last wave when saved: an earlier wave's, which a load must not take away. */
+		int32 OthersSaved = 0;
+		int32 OthersLoaded = 0;
+		int32 WaveArrivingAtTheLoad = 0;
+		int32 WaveStandingAtTheLoad = 0;
+		/** The last wave standing and still to arrive, after the load and 32 ticks. */
+		int32 WaveStanding = 0;
+		int32 WaveArriving = 0;
+		bool bStairwellSaved = false;
+		bool bStairwellLoaded = false;
+	};
+
+	/** Living creatures that are not in the current wave, so neither the wave a load sends in nor its stairwell. */
+	int32 LivingOutsideTheWave(UWorld& World, const ACataclysmDungeonGameMode& Mode)
+	{
+		int32 Out = 0;
+		for (TActorIterator<ACataclysmEnemyCharacter> It(&World); It; ++It)
+		{
+			if (IsValid(*It) && !UCataclysmSkillEffects::IsDead(*It) && !Mode.CurrentWave.Contains(*It))
+			{
+				++Out;
+			}
+		}
+		return Out;
+	}
+
+	bool HordeStairwellStands(const ACataclysmDungeonGameMode& Mode)
+	{
+		return IsValid(Mode.Stairs) && Mode.Stairs->IsWatching();
+	}
+
+	/**
+	 * A Horde dungeon entered and taken to its last wave, the wave killed as it arrives until the stairwell opens when
+	 * `bClearIt` and left standing when not, saved, then loaded into a fresh world and ticked 32 times killing nothing.
+	 * Issue #3205.
+	 */
+	FLastHordeWaveLoaded SaveAndLoadTheLastHordeWave(FAutomationTestBase& Test, bool bClearIt)
+	{
+		FLastHordeWaveLoaded Out;
+		FSaved Saved;
+		ON_SCOPE_EXIT { Saved.Forget(); };
+		{
+			FDungeonScene Scene = MakeDungeonScene();
+			if (!Test.TestTrue(TEXT("set-up: the saving dungeon world was built"), Scene.IsUsable()))
+			{
+				if (Scene.Base.World)
+				{
+					Scene.Base.World->DestroyWorld(false);
+				}
+				return Out;
+			}
+			ON_SCOPE_EXIT { Scene.Base.World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+
+			Saved.RunId = FGuid::NewGuid();
+			Saved.CharacterId = FGuid::NewGuid();
+			Scene.Base.Writer->BeginRun(Saved.RunId, Saved.CharacterId, Scene.Mode->DungeonName,
+										Scene.Mode->FloorNumber);
+			Out.DungeonId = PlaceADungeonOfSubType(Test, Scene, {}, ECataclysmDungeonSubType::Horde);
+			const UCataclysmEmpireRun* Run = Scene.Base.Instance->GetOrBeginEmpireRun();
+			const FCataclysmDungeon* Dungeon = Run ? Run->FindDungeon(Out.DungeonId) : nullptr;
+			Out.Floors = Dungeon ? Dungeon->Floors : 0;
+			// A THIN WAVE, as the dungeon mode's Horde tests use, so it is quick to kill.
+			Scene.Mode->EnemyScale = 0.1f;
+			// STRAIGHT TO THE LAST WAVE: `GoToFloor` puts the rest of wave 1 down at once when called directly, and
+			// those creatures stay, as an earlier wave's survivors do. They are what `OthersSaved` counts.
+			if (!Test.TestTrue(TEXT("set-up: a Horde dungeon was placed"), Out.DungeonId != INDEX_NONE && Out.Floors > 1)
+				|| !Test.TestTrue(TEXT("set-up: the dungeon was entered"), Scene.Mode->EnterEmpireDungeon(Out.DungeonId))
+				|| !Test.TestTrue(TEXT("set-up: its last wave walked in"), Scene.Mode->GoToFloor(Out.Floors))
+				|| !Test.TestTrue(TEXT("set-up: it is the last wave"), Scene.Mode->IsOnTheLastFloor()))
+			{
+				return Out;
+			}
+
+			if (bClearIt)
+			{
+				// KILLED AS IT ARRIVES, until the stairwell opens. The bound is far above what any wave takes.
+				for (int32 Step = 0; Step < 2000 && !HordeStairwellStands(*Scene.Mode); ++Step)
+				{
+					for (const TObjectPtr<ACataclysmEnemyCharacter>& Enemy : Scene.Mode->CurrentWave)
+					{
+						if (IsValid(Enemy) && !UCataclysmSkillEffects::IsDead(Enemy.Get()))
+						{
+							if (UAbilitySystemComponent* Abilities = Enemy->GetAbilitySystemComponent())
+							{
+								Abilities->SetNumericAttributeBase(UCataclysmVitalAttributeSet::GetHealthAttribute(),
+																   0.0f);
+							}
+						}
+					}
+					++GFrameCounter;
+					Scene.Mode->Tick(ACataclysmDungeonGameMode::WaveGroupMinGapSeconds);
+				}
+				if (!Test.TestTrue(TEXT("set-up: the last wave was cleared and the stairwell opened"),
+								   HordeStairwellStands(*Scene.Mode)))
+				{
+					return Out;
+				}
+			}
+			Out.bStairwellSaved = HordeStairwellStands(*Scene.Mode);
+			Out.OthersSaved = LivingOutsideTheWave(*Scene.Base.World, *Scene.Mode);
+			Scene.Base.Writer->NoteTrigger(ECataclysmSaveTrigger::CharacterDied);
+			WaitForSlot(Saved.RunSlot());
+		}
+
+		FDungeonScene Scene = MakeDungeonScene();
+		if (!Test.TestTrue(TEXT("set-up: the loading dungeon world was built"), Scene.IsUsable()))
+		{
+			if (Scene.Base.World)
+			{
+				Scene.Base.World->DestroyWorld(false);
+			}
+			return Out;
+		}
+		ON_SCOPE_EXIT { Scene.Base.World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+
+		Out.Report = FCataclysmSaveLoad::CharacterAndRun(*Scene.Base.World, *Scene.Base.Character, Saved.CharacterId);
+		Out.DungeonIdLoaded = Scene.Mode->EmpireDungeonId;
+		Out.FloorLoaded = Scene.Mode->FloorNumber;
+		Out.OthersLoaded = LivingOutsideTheWave(*Scene.Base.World, *Scene.Mode);
+		Out.WaveArrivingAtTheLoad = Scene.Mode->CreaturesStillArriving();
+		Out.WaveStandingAtTheLoad = Scene.Mode->WaveStillAlive();
+
+		// AND TIME TO ARRIVE, killing nothing: a wave that is coming comes in this.
+		for (int32 Step = 0; Step < 32; ++Step)
+		{
+			++GFrameCounter;
+			Scene.Mode->Tick(ACataclysmDungeonGameMode::WaveGroupMaxGapSeconds);
+		}
+		Out.WaveArriving = Scene.Mode->CreaturesStillArriving();
+		Out.WaveStanding = Scene.Mode->WaveStillAlive();
+		Out.bStairwellLoaded = HordeStairwellStands(*Scene.Mode);
+		Out.bSetUp = true;
+		return Out;
+	}
+
+	FString DescribeTheLastHordeWave(const TCHAR* Which, const FLastHordeWaveLoaded& Loaded)
+	{
+		return FString::Printf(TEXT("%s: %s (%s); dungeon %d floor %d of %d; saved with %d other creatures living and a "
+									"stairwell %s; loaded with %d other creatures living; at the load the wave had %d "
+									"standing and %d to arrive; after 32 ticks %d standing and %d to arrive; a "
+									"stairwell %s"),
+							   Which, FCataclysmSaveLoad::Describe(Loaded.Report.Outcome), *Loaded.Report.Why,
+							   Loaded.DungeonIdLoaded, Loaded.FloorLoaded, Loaded.Floors, Loaded.OthersSaved,
+							   Loaded.bStairwellSaved ? TEXT("standing") : TEXT("not standing"), Loaded.OthersLoaded,
+							   Loaded.WaveStandingAtTheLoad, Loaded.WaveArrivingAtTheLoad, Loaded.WaveStanding,
+							   Loaded.WaveArriving, Loaded.bStairwellLoaded ? TEXT("stands") : TEXT("DOES NOT STAND"));
+	}
+}
+
+/**
+ * A Horde arena saved after its last wave was cleared, with the stairwell out standing, loads as a cleared arena with
+ * its stairwell: the last wave does not walk in again, and the creatures living when it was saved still live. Issue
+ * #3205, which made a cleared arena a place the player stays in and so a place a save can be taken. Prints "LOAD
+ * CLEARED ARENA".
+ */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmSaveLoadClearedHordeArenaTest,
+	"Cataclysm.SaveLoad.AHordeArenaSavedAfterItsLastWaveLoadsClearedWithItsStairwell",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmSaveLoadClearedHordeArenaTest::RunTest(const FString&)
+{
+	using namespace CataclysmSaveLoadTest;
+
+	const FLastHordeWaveLoaded Loaded = SaveAndLoadTheLastHordeWave(*this, /*bClearIt=*/true);
+	if (!Loaded.bSetUp)
+	{
+		return false;
+	}
+	AddInfo(DescribeTheLastHordeWave(TEXT("LOAD CLEARED ARENA"), Loaded));
+
+	TestEqual(TEXT("the load put the character and its run back"),
+			  static_cast<int32>(Loaded.Report.Outcome), static_cast<int32>(ECataclysmLoadOutcome::Loaded));
+	TestEqual(TEXT("in the dungeon it was saved in"), Loaded.DungeonIdLoaded, Loaded.DungeonId);
+	TestEqual(TEXT("on its last wave"), Loaded.FloorLoaded, Loaded.Floors);
+	TestEqual(TEXT("the cleared last wave does not walk in again"), Loaded.WaveStanding + Loaded.WaveArriving, 0);
+	TestTrue(TEXT("and the stairwell out stands"), Loaded.bStairwellLoaded);
+	TestEqual(TEXT("and every other creature living when saved lives after the load"), Loaded.OthersLoaded,
+			  Loaded.OthersSaved);
+	return true;
+}
+
+/**
+ * THE CONTROL: a Horde arena saved on its last wave BEFORE that wave was cleared loads with the wave coming in and no
+ * stairwell, so the saved field that says "cleared" is what makes the difference. Issue #3205. Prints "LOAD UNCLEARED
+ * ARENA".
+ */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmSaveLoadUnclearedHordeArenaTest,
+	"Cataclysm.SaveLoad.AHordeArenaSavedBeforeItsLastWaveIsClearedLoadsWithThatWaveComing",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmSaveLoadUnclearedHordeArenaTest::RunTest(const FString&)
+{
+	using namespace CataclysmSaveLoadTest;
+
+	const FLastHordeWaveLoaded Loaded = SaveAndLoadTheLastHordeWave(*this, /*bClearIt=*/false);
+	if (!Loaded.bSetUp)
+	{
+		return false;
+	}
+	AddInfo(DescribeTheLastHordeWave(TEXT("LOAD UNCLEARED ARENA"), Loaded));
+
+	TestEqual(TEXT("the load put the character and its run back"),
+			  static_cast<int32>(Loaded.Report.Outcome), static_cast<int32>(ECataclysmLoadOutcome::Loaded));
+	TestFalse(TEXT("set-up: no stairwell stood when it was saved"), Loaded.bStairwellSaved);
+	TestEqual(TEXT("on its last wave"), Loaded.FloorLoaded, Loaded.Floors);
+	TestTrue(TEXT("the uncleared last wave comes in"), Loaded.WaveStanding + Loaded.WaveArriving > 0);
+	TestFalse(TEXT("and no stairwell stands"), Loaded.bStairwellLoaded);
+	return true;
+}
+
 /**
  * A restored creature sees as far as it did and keeps the row of its modifiers the floor gave it. Placement sets both
  * and nothing set either again. Issue #753, Group 3a. THE SIGHT IS SET BY HAND to thirty, the Horde figure, because a

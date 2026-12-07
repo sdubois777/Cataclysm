@@ -3545,6 +3545,28 @@ void ACataclysmDungeonGameMode::BringTheNextWaveIn()
 	const int32 LeftStanding = WaveStillAlive();
 	const int32 ArrivedWith = WaveSpawned;
 
+	// **THE LAST WAVE OF A DUNGEON FROM THE EMPIRE MAP OPENS A STAIRWELL IN THE ARENA'S MIDDLE, AND THE PLAYER STAYS.**
+	// Issue #3205, the owner, 2026-12-06: "Horde dungeons should get an exit stairwell in the middle and not
+	// automatically kick you out when the waves are killed so you can loot". Until then this fell through to
+	// `GoDownOneFloor`, which on the last floor clears the dungeon and takes the player to the capital at once, and the
+	// last waves' drops were left on the floor. The stairwell is the ordinary stairs, so taking it runs
+	// `HandleStairsTaken` and then `GoDownOneFloor`: the same clear, the same rewards and the same days as before, only
+	// later. A dungeon with no bottom never gets here, as `ShouldTheNextWaveArrive` says.
+	if (IsOnTheLastFloor())
+	{
+		bHordeArenaCleared = true;
+		OpenTheClearedArenasStairwell();
+		UE_LOG(LogCataclysm, Verbose,
+			   TEXT("The last wave of the arena, wave %d, was down to %d of the %d it arrived with; the stairwell "
+					"out stands in the arena's middle."),
+			   Finished, LeftStanding, ArrivedWith);
+
+		// FORGOTTEN, as below, so the cleared wave is not judged again on every tick.
+		CurrentWave.Reset();
+		WaveSpawned = 0;
+		return;
+	}
+
 	// THE SAME CALL THE STAIRS MAKE. A wave is a floor, so bringing the next one
 	// in spends a day, moves the floor number, and -- on the last wave --
 	// finishes the dungeon, all without any of those rules being written down a
@@ -3607,6 +3629,111 @@ ACataclysmDungeonStairs* ACataclysmDungeonGameMode::PlaceStairs()
 	Stairs->PlaceAt(CurrentFloor->ExitWorld());
 	Stairs->StartWatching();
 
+	return Stairs;
+}
+
+FIntPoint ACataclysmDungeonGameMode::ClearedArenasStairwellCell() const
+{
+	if (!CurrentFloor || !CurrentFloor->IsBuilt())
+	{
+		return FIntPoint(INDEX_NONE, INDEX_NONE);
+	}
+
+	// THE FLOOR CELL NEAREST THE PLAN'S MIDDLE THAT THE FLOOR HOLDS NO USE FOR. Issue #3205: "The middle must be
+	// clear." `CellsTheFloorHolds` is every cell a living creature, a floor object, a ground zone, the entrance or the
+	// exit stands on, which is what may not be under the stairs. Ties go to the lower row and then the lower column, so
+	// the same arena always puts its stairwell on the same cell.
+	const FCataclysmFloorPlan& Plan = CurrentFloor->GetPlan();
+	const FIntPoint Middle(Plan.Width / 2, Plan.Height / 2);
+	const TSet<FIntPoint> Held = CellsTheFloorHolds();
+	FIntPoint Best(INDEX_NONE, INDEX_NONE);
+	int32 BestDistanceSquared = MAX_int32;
+	for (int32 Y = 0; Y < Plan.Height; ++Y)
+	{
+		for (int32 X = 0; X < Plan.Width; ++X)
+		{
+			const FIntPoint Cell(X, Y);
+			if (!Plan.IsFloor(Cell) || Held.Contains(Cell))
+			{
+				continue;
+			}
+			const int32 DistanceSquared = (Cell - Middle).SizeSquared();
+			if (DistanceSquared < BestDistanceSquared)
+			{
+				BestDistanceSquared = DistanceSquared;
+				Best = Cell;
+			}
+		}
+	}
+	return Best;
+}
+
+ACataclysmDungeonStairs* ACataclysmDungeonGameMode::OpenTheClearedArenasStairwell(const APawn* Standing)
+{
+	const FIntPoint Cell = ClearedArenasStairwellCell();
+	UWorld* World = GetWorld();
+	if (!World || Cell.X == INDEX_NONE)
+	{
+		UE_LOG(LogCataclysm, Warning, TEXT("A cleared Horde arena found no free floor cell for its stairwell."));
+		return nullptr;
+	}
+
+	// THE ORDINARY STAIRS, MADE OR MOVED AS `PlaceStairs` MAKES THEM, and bound to `HandleStairsTaken`, so every rule
+	// that reads or seals the stairs reads these too. Issue #3205: "Reuse the exit stairs that ordinary floors use".
+	if (!PlaceStairs())
+	{
+		return nullptr;
+	}
+	const FVector Where = CurrentFloor->WorldOfCell(Cell);
+	Stairs->PlaceAt(Where);
+
+	// A PLAYER ALREADY STANDING THERE IS NOT TAKEN OUT, because the stairs take the player on contact: they step off,
+	// and the next time they step on, they leave.
+	const APlayerController* Controller = World->GetFirstPlayerController();
+	const APawn* Pawn = Standing ? Standing : (Controller ? Controller->GetPawn() : nullptr);
+	if (Pawn && Stairs->IsWithinReach(Pawn->GetActorLocation()))
+	{
+		Stairs->RequireThePlayerToLeaveFirst();
+	}
+
+	// AND NO DROP IS LEFT WITHIN THE STAIRS' REACH, for the same reason: walking to pick it up would take the player
+	// out of the dungeon with the loot still on the floor. Each is moved straight out from the stairwell to just past
+	// the reach, onto a floor cell; the first of eight directions, starting from its own, that lands on one.
+	static_assert(StairwellDropClearanceCm > ACataclysmDungeonStairs::ReachCm,
+				  "Every drop the stairs could take the player onto is moved.");
+	static_assert(StairwellDropMovedToCm > StairwellDropClearanceCm,
+				  "A moved drop lands outside the distance that moves drops, so it is not within reach again.");
+	const FCataclysmFloorPlan& Plan = CurrentFloor->GetPlan();
+	int32 Moved = 0;
+	for (TActorIterator<ACataclysmDroppedItem> It(World); It; ++It)
+	{
+		ACataclysmDroppedItem* Drop = *It;
+		const FVector From = Drop->GetActorLocation();
+		if (FVector::Dist2D(From, Where) > StairwellDropClearanceCm)
+		{
+			continue;
+		}
+		FVector Direction = (From - Where).GetSafeNormal2D();
+		if (Direction.IsNearlyZero())
+		{
+			Direction = FVector::ForwardVector;
+		}
+		for (int32 Turn = 0; Turn < 8; ++Turn)
+		{
+			const FVector Out = Direction.RotateAngleAxis(45.0f * Turn, FVector::UpVector);
+			FVector To = Where + Out * StairwellDropMovedToCm;
+			To.Z = From.Z;
+			if (Plan.IsFloor(CurrentFloor->CellOfWorld(To)))
+			{
+				Drop->SetActorLocation(To);
+				++Moved;
+				break;
+			}
+		}
+	}
+
+	UE_LOG(LogCataclysm, Log, TEXT("The cleared arena's stairwell stands on cell (%d, %d); %d drop(s) moved out of its reach."),
+		   Cell.X, Cell.Y, Moved);
 	return Stairs;
 }
 
@@ -18411,6 +18538,8 @@ FCataclysmSavedFloorRuleState ACataclysmDungeonGameMode::FloorRuleStateNow() con
 	using Effects = UCataclysmDungeonModifierEffects;
 
 	FCataclysmSavedFloorRuleState Out;
+	// A HORDE DUNGEON'S LAST WAVE CLEARED, its stairwell out standing. Issue #3205.
+	Out.bHordeArenaCleared = bHordeArenaCleared;
 	// THE CORE DESTROYED: on the floor that places one, and standing no more.
 	Out.bHeavenlyCoreDestroyed = ChooseSubType() == ECataclysmDungeonSubType::Ascendant && IsOnTheLastFloor()
 		&& !HeavenlyCoreStands();
@@ -18622,6 +18751,30 @@ void ACataclysmDungeonGameMode::RestoreFloorRuleState(const FCataclysmSavedFloor
 	if (!World || !CurrentFloor || !CurrentFloor->IsBuilt())
 	{
 		return;
+	}
+
+	// **A HORDE ARENA SAVED CLEARED LOADS CLEARED, WITH ITS STAIRWELL.** Issue #3205. Building the last floor again
+	// queued its wave again, and `FCataclysmSaveApply::DungeonFloorInto` cleared only what of it had arrived, so the
+	// rest walked in and the player fought the last wave a second time with no way out until it fell. The wave is
+	// forgotten here as `ClearFloorEnemies` forgets one. WHAT IS DESTROYED IS ONLY THAT WAVE'S: the floor's restored
+	// creatures, earlier waves' survivors among them, are in `FloorEnemies` and never in `CurrentWave`.
+	if (State.bHordeArenaCleared && FloorBrief.bWaveWalksIn && IsOnTheLastFloor())
+	{
+		for (const TObjectPtr<ACataclysmEnemyCharacter>& Enemy : CurrentWave)
+		{
+			if (IsValid(Enemy))
+			{
+				Enemy->Destroy();
+			}
+		}
+		FloorEnemies.RemoveAll([](const TObjectPtr<ACataclysmEnemyCharacter>& Enemy) { return !IsValid(Enemy); });
+		CurrentWave.Reset();
+		WaveSpawned = 0;
+		WaveStillToArrive.Reset();
+		WavePlacementsTried = 0;
+		WaveReleasedNotPlaced = 0;
+		bHordeArenaCleared = true;
+		OpenTheClearedArenasStairwell();
 	}
 
 	// THE HEAVENLY CORE DESTROYED, which unseals the stairs and lowers the edict's strength.
@@ -27955,6 +28108,9 @@ bool ACataclysmDungeonGameMode::GoToFloor(int32 NewFloorNumber, APawn* PawnToMov
 		return false;
 	}
 
+	// A NEW FLOOR IS NOT A CLEARED ARENA, until its last wave falls. Issue #3205.
+	bHordeArenaCleared = false;
+
 	// PESTILENT EMPOWERMENT COUNTS THE BEACONS LEFT STANDING ON THE FLOOR OR WAVE BEING LEFT, here: after
 	// the next floor is built, so a floor that fails to build counts nothing, and before the block below
 	// clears the last floor's creatures, the beacons among them. Issues #1820 and #41.
@@ -28049,6 +28205,8 @@ bool ACataclysmDungeonGameMode::GoToFloor(int32 NewFloorNumber, APawn* PawnToMov
 	// the way to the next floor is to beat the wave standing in front of you,
 	// and `BringTheNextWaveIn` is what takes it. A flight of stairs in the
 	// middle of an arena would be a second way down that skipped the fight.
+	// THE ONE EXCEPTION COMES AFTER THE FIGHT: once a dungeon's last wave is cleared, `BringTheNextWaveIn` opens a
+	// stairwell in the arena's middle with `OpenTheClearedArenasStairwell`, as the way out. Issue #3205.
 	if (!FloorBrief.bWaveWalksIn)
 	{
 		PlaceStairs();
