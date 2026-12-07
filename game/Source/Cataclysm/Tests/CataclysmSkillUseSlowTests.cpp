@@ -29,8 +29,9 @@
 #include "Tests/CataclysmTestWorld.h"
 
 /**
- * The skill-use slow. The owner's ruling of 2026-12-06: 50% less movement speed while a skill is in use
- * (`ACataclysmPlayerCharacter::SkillUseMovementSpeedShare`), applied last, after every increase.
+ * The skill-use slow. The owner's ruling of 2026-12-06: 30% less movement speed while a skill is in use, "Also,
+ * let's adjust the movespeed penalty while attacking to a 30% penalty instead of 50"; 50% less until then
+ * (`ACataclysmPlayerCharacter::SkillUseMovementSpeedShare`, 0.7), applied last, after every increase.
  *
  *   - Every press on the basic attack, Heavy, Special and Ultimate slots slows for as long as the use lasts: for a
  *     strike, the whole swing, which attack speed shortens; for a rack, until its last throw.
@@ -211,11 +212,11 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmSkillUseSlowInstantUseTest,
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
 /**
- * A strike on the Heavy slot halves the walking speed the moment it is pressed, keeps it halved for its whole swing,
+ * A strike on the Heavy slot slows the walking speed the moment it is pressed, keeps it slowed for its whole swing,
  * and gives it back once the swing and the grace (`UCataclysmSkillTemplate::SkillUseSlowGraceSeconds`) are over. Its
  * blow lands after the player's attack clip has wound up, which is inside the swing (`UCataclysmSwingTiming` holds it
  * to 0.9 of it), and the skill ends there. At two attacks a second the swing is 0.5 s and the slow's timer 0.55 s:
- * halved at 0.4 s, STILL HALVED AT 0.54 s, INSIDE THE GRACE, and whole with the strike ended at 0.7 s. At four attacks
+ * slowed at 0.4 s, STILL SLOWED AT 0.54 s, INSIDE THE GRACE, and whole with the strike ended at 0.7 s. At four attacks
  * a second the swing is 0.25 s, so attack speed shortens it: whole again 0.4 s after that press.
  *
  * THE READS OF THE WHOLE SPEED ARE PLACED BY MEASUREMENT, NOT BY THE NOMINAL TIME. In a test world the slow's timer
@@ -229,7 +230,7 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmSkillUseSlowInstantUseTest,
  * is at most one frame.
  *
  * THE READ INSIDE THE GRACE GUARDS IT, and the lateness can only keep it passing: a timer that fires late keeps the
- * speed halved. The first part steps 0.01 s, so a timer of 0.5 s, which is what the swing alone would give, fires by
+ * speed slowed. The first part steps 0.01 s, so a timer of 0.5 s, which is what the swing alone would give, fires by
  * 0.52 s at the latest (one step pending, one step of rounding) and the read at 0.54 s would find the speed whole.
  * STANDING: the player at the origin and nobody else.
  */
@@ -266,16 +267,16 @@ bool FCataclysmSkillUseSlowInstantUseTest::RunTest(const FString&)
 	{
 		return false;
 	}
-	TestEqual(TEXT("**the moment it is pressed, the walking speed is halved**"), Player.Walk(),
+	TestEqual(TEXT("**the moment it is pressed, the walking speed is slowed**"), Player.Walk(),
 			  Before * ACataclysmPlayerCharacter::SkillUseMovementSpeedShare, 0.01f);
 
 	constexpr float FineStep = 0.01f;
 	CataclysmTestWorld::RunClock(World, 0.4f, FineStep);
-	TestEqual(TEXT("**0.4 s on, inside its 0.5 s swing, it is still halved**"), Player.Walk(),
+	TestEqual(TEXT("**0.4 s on, inside its 0.5 s swing, it is still slowed**"), Player.Walk(),
 			  Before * ACataclysmPlayerCharacter::SkillUseMovementSpeedShare, 0.01f);
 
 	CataclysmTestWorld::RunClock(World, 0.14f, FineStep);
-	TestEqual(TEXT("**0.54 s on, past the 0.5 s swing but inside the 0.05 s grace, it is still halved**"), Player.Walk(),
+	TestEqual(TEXT("**0.54 s on, past the 0.5 s swing but inside the 0.05 s grace, it is still slowed**"), Player.Walk(),
 			  Before * ACataclysmPlayerCharacter::SkillUseMovementSpeedShare, 0.01f);
 
 	CataclysmTestWorld::RunClock(World, 0.16f, FineStep);
@@ -288,7 +289,7 @@ bool FCataclysmSkillUseSlowInstantUseTest::RunTest(const FString&)
 	Player.System->SetNumericAttributeBase(UCataclysmCombatAttributeSet::GetAttackSpeedAttribute(),
 										   2.0f * TwoAttacksASecond);
 	TestTrue(TEXT("set-up: the strike is used again at four attacks a second"), Player.Use(Strike));
-	TestEqual(TEXT("halved again at its press"), Player.Walk(),
+	TestEqual(TEXT("slowed again at its press"), Player.Walk(),
 			  Before * ACataclysmPlayerCharacter::SkillUseMovementSpeedShare, 0.01f);
 	CataclysmTestWorld::RunClock(World, 0.4f);
 	TestEqual(TEXT("**0.4 s on, past its 0.25 s swing and the grace, it is whole: attack speed shortened the slow**"),
@@ -306,7 +307,7 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmSkillUseSlowRestlessSpiritsTest,
  * The Death Wand's Restless Spirits, its generated row: six spirits, one every 0.33 s, within a 2 s ceiling. The slow
  * follows the throws, the coordinating session's ruling of 2026-12-06: the rack ends at its sixth spirit, 1.65 s after
  * its first, and the slow ends with it. The first spirit waits for the player's attack clip to wind up, so the rack is
- * followed a step of 0.05 s at a time rather than read at fixed times: halved at every step while it throws, whole at
+ * followed a step of 0.05 s at a time rather than read at fixed times: slowed at every step while it throws, whole at
  * the step it ends, which is with its sixth spirit, five throws and a step after its first, not at its ceiling. A
  * SECOND USE CUT SHORT past its swing and the grace, so only the rack still holds the slow, gives the speed back at
  * once. STANDING: the player at the origin, a creature that cannot die 6 m east for the spirits to fly at.
@@ -359,10 +360,10 @@ bool FCataclysmSkillUseSlowRestlessSpiritsTest::RunTest(const FString&)
 	{
 		return false;
 	}
-	TestEqual(TEXT("halved at its press"), Player.Walk(), Before * ACataclysmPlayerCharacter::SkillUseMovementSpeedShare,
+	TestEqual(TEXT("slowed at its press"), Player.Walk(), Before * ACataclysmPlayerCharacter::SkillUseMovementSpeedShare,
 			  0.01f);
 
-	const float Halved = Before * ACataclysmPlayerCharacter::SkillUseMovementSpeedShare;
+	const float Slowed = Before * ACataclysmPlayerCharacter::SkillUseMovementSpeedShare;
 	const float PastTheSwing = Spirits->SecondsOfTheWholeSwing() + UCataclysmSkillTemplate::SkillUseSlowGraceSeconds;
 	constexpr float Step = 0.05f;
 	// FIVE THROWS AFTER THE FIRST, at the rack's own interval, which is the row's 0.33 s unless the row scales it with
@@ -379,7 +380,7 @@ bool FCataclysmSkillUseSlowRestlessSpiritsTest::RunTest(const FString&)
 		{
 			FirstSpiritAt = Clock;
 		}
-		if (Spirits->IsActive() && !FMath::IsNearlyEqual(Player.Walk(), Halved, 0.01f))
+		if (Spirits->IsActive() && !FMath::IsNearlyEqual(Player.Walk(), Slowed, 0.01f))
 		{
 			++WholeWhileThrowing;
 		}
@@ -393,7 +394,7 @@ bool FCataclysmSkillUseSlowRestlessSpiritsTest::RunTest(const FString&)
 	TestTrue(FString::Printf(TEXT("the rack ended with its sixth spirit (at %.2f s, the first at %.2f s), not at its "
 								  "ceiling"), Clock, FirstSpiritAt),
 			 Clock <= FirstSpiritAt + SixthAfterFirst + Step + 0.01f);
-	TestEqual(TEXT("**at every step while the rack threw, past its swing as well, the walking speed was halved**"),
+	TestEqual(TEXT("**at every step while the rack threw, past its swing as well, the walking speed was slowed**"),
 			  WholeWhileThrowing, 0);
 	TestEqual(TEXT("**at the step the rack ended, the walking speed is whole: the slow followed the throws**"),
 			  Player.Walk(), Before, 0.01f);
@@ -405,7 +406,7 @@ bool FCataclysmSkillUseSlowRestlessSpiritsTest::RunTest(const FString&)
 	}
 	CataclysmTestWorld::RunClock(World, PastTheSwing + 0.1f, Step);
 	TestTrue(TEXT("set-up: past its swing and the grace, the second rack is still throwing"), Spirits->IsActive());
-	TestEqual(TEXT("past its swing and the grace, the rack alone holds it halved"), Player.Walk(), Halved, 0.01f);
+	TestEqual(TEXT("past its swing and the grace, the rack alone holds it slowed"), Player.Walk(), Slowed, 0.01f);
 	Player.System->CancelAbilityHandle(Spirits->GetCurrentAbilitySpecHandle());
 	TestFalse(TEXT("set-up: the rack is cut short"), Spirits->IsActive());
 	TestEqual(TEXT("**a rack cut short gives the walking speed back at once**"), Player.Walk(), Before, 0.01f);
@@ -420,7 +421,7 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmSkillUseSlowMovementPressTest,
 
 /**
  * The owner's choice: "Pressing a dash/leap ends the slow; the lasting skill keeps running." A channelled spin of 3 s on
- * the Heavy slot is pressed and halves the speed; 1 s on a blink is pressed: the speed is whole and the spin still runs.
+ * the Heavy slot is pressed and slows the speed; 1 s on a blink is pressed: the speed is whole and the spin still runs.
  * THE SPIN'S OWN END, at 3 s, takes nothing more away and slows nothing again. A NEW PRESS after it slows again.
  * STANDING: the player at the origin and nobody else.
  */
@@ -456,10 +457,10 @@ bool FCataclysmSkillUseSlowMovementPressTest::RunTest(const FString&)
 	{
 		return false;
 	}
-	TestEqual(TEXT("the spin halves the walking speed"), Player.Walk(),
+	TestEqual(TEXT("the spin slows the walking speed"), Player.Walk(),
 			  Before * ACataclysmPlayerCharacter::SkillUseMovementSpeedShare, 0.01f);
 	CataclysmTestWorld::RunClock(World, 1.0f);
-	TestEqual(TEXT("1 s on, past its swing, the spin still running holds it halved"), Player.Walk(),
+	TestEqual(TEXT("1 s on, past its swing, the spin still running holds it slowed"), Player.Walk(),
 			  Before * ACataclysmPlayerCharacter::SkillUseMovementSpeedShare, 0.01f);
 
 	Player.Use(Blink);
@@ -487,10 +488,10 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmSkillUseSlowExemptTest,
  * What does not slow. An aura on the Aura slot, and a timed aura on the Ultimate slot (Living Pyre's shape): the speed
  * is whole. A strike on the Support slot: whole. A minion of the player's using a strike: the player's speed is whole
  * and nothing is counted on the player, while THE MINION'S OWN SYSTEM COUNTS ITS USE, which shows it acted. A self buff
- * of 5 s on the Special slot: halved at its press, as a press is, and whole at 0.7 s, past its swing, while the buff
+ * of 5 s on the Special slot: slowed at its press, as a press is, and whole at 0.7 s, past its swing, while the buff
  * still runs. THE READ IS AT 0.7 s, 0.150 s AFTER THE SLOW'S TIMER OF 0.55 s FALLS DUE, because in a test world that
  * timer fires late: measured on 2026-12-06, the latest firing was 0.100 s after nominal (a 0.550 s timer fired at
- * 0.650 s), and at 0.6 s this read found the speed still halved. `AnInstantUseSlowsForItsWholeSwingThenEnds` has the
+ * 0.650 s), and at 0.6 s this read found the speed still slowed. `AnInstantUseSlowsForItsWholeSwingThenEnds` has the
  * measurement. STANDING: the player at the origin, its imp 3 m north.
  */
 bool FCataclysmSkillUseSlowExemptTest::RunTest(const FString&)
@@ -580,7 +581,7 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmSkillUseSlowIncreasesTest,
 
 /**
  * A final multiplier, after movement speed increases, as ruled. The player's line: 6 m/s base, 50% increased and 20%
- * less. Whole it walks at 6 x 1.5 x 0.8 = 7.2 m/s; under the slow at half of that, 3.6 m/s, and not at the 3 m/s of a
+ * less. Whole it walks at 6 x 1.5 x 0.8 = 7.2 m/s; under the slow at 70% of that, 5.04 m/s, and not at the 4.2 m/s of a
  * player with no increase. STANDING: the player at the origin and nobody else.
  */
 bool FCataclysmSkillUseSlowIncreasesTest::RunTest(const FString&)
@@ -616,9 +617,9 @@ bool FCataclysmSkillUseSlowIncreasesTest::RunTest(const FString&)
 	}
 
 	TestTrue(TEXT("set-up: the strike is used"), Player.Use(Strike));
-	TestEqual(TEXT("**under the slow it walks at half of 7.2, 3.6 m/s: the increase still applies**"), Player.Walk(),
+	TestEqual(TEXT("**under the slow it walks at 70% of 7.2, 5.04 m/s: the increase still applies**"), Player.Walk(),
 			  Whole * ACataclysmPlayerCharacter::SkillUseMovementSpeedShare, 0.01f);
-	TestNotEqual(TEXT("CONTROL: not the 3 m/s of the base alone halved"), Player.Walk(),
+	TestNotEqual(TEXT("CONTROL: not the 4.2 m/s of the base alone slowed"), Player.Walk(),
 				 MetresPerSecond * ACataclysmPlayerCharacter::SkillUseMovementSpeedShare
 					 * ACataclysmPlayerCharacter::CentimetresPerMetre);
 	return true;
@@ -633,8 +634,8 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmSkillUseSlowUnstoppableTest,
 /**
  * The owner's "Yes, it removes the slow": the Ravager keystone Unstoppable's row, `movement_speed_reduction_suppressed`
  * granted only while an enemy is within 4 m. A strike is used at a quarter of an attack a second, a swing of 4 s, so
- * the slow stands through the readings with no time passing. Alone: halved. A creature 10 m off, THE CONTROL: still
- * halved. A creature 2 m off: whole. STANDING: the player at the origin; the creatures where said.
+ * the slow stands through the readings with no time passing. Alone: slowed. A creature 10 m off, THE CONTROL: still
+ * slowed. A creature 2 m off: whole. STANDING: the player at the origin; the creatures where said.
  */
 bool FCataclysmSkillUseSlowUnstoppableTest::RunTest(const FString&)
 {
@@ -669,7 +670,7 @@ bool FCataclysmSkillUseSlowUnstoppableTest::RunTest(const FString&)
 		return false;
 	}
 
-	TestEqual(TEXT("alone, the row grants nothing and the slow halves the speed"), Player.Walk(),
+	TestEqual(TEXT("alone, the row grants nothing and the slow slows the speed"), Player.Walk(),
 			  Before * ACataclysmPlayerCharacter::SkillUseMovementSpeedShare, 0.01f);
 
 	SpawnSlowTestHostile(World, FVector(10.0f * M, 0.0f, 0.0f));
@@ -694,7 +695,7 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmSkillUseSlowImmunityTest,
 /**
  * The coordinating session's ruling of 2026-12-06: an immunity to Slow is about the debuff, and this is the cost of
  * acting. The player holds `immune_to_crowd_control`, which `UCataclysmSkillTemplate::IsImmuneTo` answers as immune to
- * Slow, and a strike still halves its speed. STANDING: the player at the origin and nobody else.
+ * Slow, and a strike still slows its speed. STANDING: the player at the origin and nobody else.
  */
 bool FCataclysmSkillUseSlowImmunityTest::RunTest(const FString&)
 {
@@ -728,7 +729,7 @@ bool FCataclysmSkillUseSlowImmunityTest::RunTest(const FString&)
 	{
 		return false;
 	}
-	TestEqual(TEXT("**immune to Slow, the player is still halved while the strike is in use**"), Player.Walk(),
+	TestEqual(TEXT("**immune to Slow, the player is still slowed while the strike is in use**"), Player.Walk(),
 			  Before * ACataclysmPlayerCharacter::SkillUseMovementSpeedShare, 0.01f);
 	return true;
 }
@@ -741,7 +742,7 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmSkillUseSlowPaceTest,
 
 /**
  * The coordinating session's ruling of 2026-12-06: what keeps pace with the player reads its speed without the slow.
- * Under a strike's slow the movement component holds half the speed; `WalkSpeedToKeepPaceWithCm` answers the whole,
+ * Under a strike's slow the movement component holds the slowed speed; `WalkSpeedToKeepPaceWithCm` answers the whole,
  * and so does the static for any actor. The player's imp is given the same walking speed before and during the slow
  * (`UCataclysmCommand::CommandedWalkSpeedCmPerSecond`). STANDING: the player at the origin, its imp 3 m north.
  */
@@ -777,7 +778,7 @@ bool FCataclysmSkillUseSlowPaceTest::RunTest(const FString&)
 	}
 
 	TestTrue(TEXT("set-up: the strike is used"), Player.Use(Strike));
-	TestEqual(TEXT("set-up: the movement component holds half the speed"), Player.Walk(),
+	TestEqual(TEXT("set-up: the movement component holds the slowed speed"), Player.Walk(),
 			  Before * ACataclysmPlayerCharacter::SkillUseMovementSpeedShare, 0.01f);
 	TestEqual(TEXT("**the pace answers the whole speed under the slow**"), Player.Character->WalkSpeedToKeepPaceWithCm(),
 			  Before, 0.01f);
@@ -860,7 +861,7 @@ bool FCataclysmSkillUseSlowHeldBasicAttackTest::RunTest(const FString&)
 	}
 
 	const float Before = Player.Walk();
-	const float Halved = Before * ACataclysmPlayerCharacter::SkillUseMovementSpeedShare;
+	const float Slowed = Before * ACataclysmPlayerCharacter::SkillUseMovementSpeedShare;
 	const float Interval = UCataclysmBasicAttack::SecondsBetweenSwingsFor(Player.System);
 	if (!TestNotNull(TEXT("set-up: the basic attack is still granted"), Basic)
 		|| !TestEqual(TEXT("set-up: at 2.1 attacks a second the basic attack swings every 0.476 s"), Interval,
@@ -911,7 +912,7 @@ bool FCataclysmSkillUseSlowHeldBasicAttackTest::RunTest(const FString&)
 		}
 		for (const float Read : Readings)
 		{
-			if (!FMath::IsNearlyEqual(Read, Halved, 0.01f))
+			if (!FMath::IsNearlyEqual(Read, Slowed, 0.01f))
 			{
 				++WholeFramesWhileHeld;
 				if (FirstWholeWhileHeld < 0.0f)
@@ -942,7 +943,7 @@ bool FCataclysmSkillUseSlowHeldBasicAttackTest::RunTest(const FString&)
 		const float Now = StepFrame(/*bHeld=*/false, Readings);
 		for (const float Read : Readings)
 		{
-			if (Now <= SlowedUntil && !FMath::IsNearlyEqual(Read, Halved, 0.01f))
+			if (Now <= SlowedUntil && !FMath::IsNearlyEqual(Read, Slowed, 0.01f))
 			{
 				++WholeTooEarly;
 			}
@@ -952,7 +953,7 @@ bool FCataclysmSkillUseSlowHeldBasicAttackTest::RunTest(const FString&)
 			}
 		}
 	}
-	TestEqual(TEXT("**let go, the speed stays halved through the last swing's time and the grace**"), WholeTooEarly,
+	TestEqual(TEXT("**let go, the speed stays slowed through the last swing's time and the grace**"), WholeTooEarly,
 			  0);
 	TestEqual(TEXT("**and is whole once the last swing and the grace are over**"), SlowedTooLate, 0);
 	TestEqual(TEXT("set-up: no swing was made after the hold ended"), Swings, SwingsHeld);

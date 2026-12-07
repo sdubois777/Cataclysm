@@ -1,7 +1,8 @@
-"""The skill-use slow: 50% less movement speed while a skill is in use.
+"""The skill-use slow: 30% less movement speed while a skill is in use.
 
 WHY THIS EXISTS. The owner's ruling of 2026-12-06, through the coordinating session: "50% (Recommended)" less movement
-speed while a skill is in use, as one named constant; pressing a movement skill ends a lasting use's slow while the use
+speed while a skill is in use, as one named constant, made 30% later the same day ("Also, let's adjust the movespeed
+penalty while attacking to a 30% penalty instead of 50"); pressing a movement skill ends a lasting use's slow while the use
 goes on; the Ravager keystone Unstoppable removes it while an enemy is within 4 m. The slow is a final multiplier,
 applied after movement speed increases, and attack speed only shortens the slowed time. Auras, supports, movement skills,
 minions and what a buff or a device does after its press do not slow. What keeps pace with the player reads its speed
@@ -12,7 +13,8 @@ never run on a pull request. These checks hold the wiring those tests measure.
 
 WHAT IS CHECKED:
 
-  1. the share is one constant of 0.5, and the player's speed is written through one writer that applies it last;
+  1. the share is one constant of 0.7, the design document's slowed speed is that share of its speed, and the
+     player's speed is written through one writer that applies it last;
   2. that writer is given the Unstoppable stat's answer, and never the immunity to Slow;
   3. a press, not a free start, begins the slow or, for a movement skill, ends it, after the swing's clip is chosen;
   4. the slots that slow are the basic attack, Heavy, Special and Ultimate, and an aura or a movement skill never does;
@@ -27,6 +29,7 @@ import pathlib
 import re
 
 REPO_ROOT = pathlib.Path(__file__).resolve().parents[2]
+DESIGN = REPO_ROOT / "docs" / "Cataclysm_GDD_v2.md"
 SOURCE = REPO_ROOT / "game" / "Source" / "Cataclysm"
 PLAYER_H = SOURCE / "Character" / "CataclysmPlayerCharacter.h"
 PLAYER_CPP = SOURCE / "Character" / "CataclysmPlayerCharacter.cpp"
@@ -60,9 +63,29 @@ def body(text: str, signature: str, where: str) -> str:
     raise AssertionError(f"{signature!r} in {where} is not closed")
 
 
-def test_the_share_is_one_constant_of_one_half() -> None:
+def test_the_share_is_one_constant_of_seven_tenths() -> None:
     found = re.findall(r"\bSkillUseMovementSpeedShare\s*=\s*([0-9.]+)f\s*;", code(PLAYER_H))
-    assert found == ["0.5"], f"SkillUseMovementSpeedShare should be stated once, as 0.5f: found {found}"
+    assert found == ["0.7"], f"SkillUseMovementSpeedShare should be stated once, as 0.7f: found {found}"
+
+
+def test_the_design_documents_slowed_speed_is_the_constants_share_of_its_speed() -> None:
+    """The design document's paragraph on the slow states a percentage and a slowed speed. Both must be what the
+    constant gives: the percentage is 100 times one less the share, and the slowed speed is the stated speed times the
+    share, ROUNDED TO TWO DECIMAL PLACES, the places the document states it to (5.92 x 0.7 = 4.144, stated 4.14)."""
+    design = DESIGN.read_text(encoding="utf-8")
+    start = design.find("**Using a skill slows your movement speed by ")
+    assert start != -1, "the design document no longer has its paragraph on the skill-use slow"
+    paragraph = design[start:design.index("\n", start)]
+    share = float(re.findall(r"\bSkillUseMovementSpeedShare\s*=\s*([0-9.]+)f\s*;", code(PLAYER_H))[0])
+
+    percent = re.match(r"\*\*Using a skill slows your movement speed by (\d+)% ", paragraph)
+    assert percent and int(percent.group(1)) == round((1.0 - share) * 100), (
+        f"the document says {percent and percent.group(1)}% less; the constant {share} is {round((1.0 - share) * 100)}%")
+    speeds = re.search(r"At (\d+\.\d\d) m/s that is (\d+\.\d\d) m/s\.", paragraph)
+    assert speeds, "the paragraph no longer states the slowed speed as 'At <speed> m/s that is <slowed> m/s.'"
+    speed, slowed = float(speeds.group(1)), speeds.group(2)
+    assert f"{speed * share:.2f}" == slowed, (
+        f"the document states {slowed} m/s at {speed} m/s; the constant {share} gives {speed * share:.2f}")
 
 
 def test_every_write_of_the_walking_speed_goes_through_the_writer_that_applies_the_slow_last() -> None:
