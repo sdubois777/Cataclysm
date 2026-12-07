@@ -614,6 +614,14 @@ public:
 	bool Ascend();
 
 	/**
+	 * ITS DIVE PASSES OVER ITS ROOM'S STONE PILLARS. The owner's ruling on issue #3198, 2026-12-06, "Flies over pillars
+	 * (Recommended)": the dive passes over the pillars to the end of its line; the pillars still shelter the player from
+	 * the finale and still block the player. While it is in the air every standing `ACataclysmBreakablePillar` is added,
+	 * and its only charge, there or anywhere, is the Dive. See `ACataclysmEnemyCharacter::AddWhatItsChargePassesOver`.
+	 */
+	virtual void AddWhatItsChargePassesOver(FCollisionQueryParams& Params) const override;
+
+	/**
 	 * Falls: lowers its mesh, plays FlyingDN, takes 50% more for 6 seconds, draws the ring, and begins phase 3 on the
 	 * ground. Once. Called from `Tick` when no conduit stands. PUBLIC FOR TESTS.
 	 *

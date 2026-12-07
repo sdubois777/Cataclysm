@@ -2,6 +2,53 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-06 — The Psyker's Dive passes over the boss room's stone pillars; the pillars still shelter the player from the finale and still block the player
+
+**Affects:** `game/Source/Cataclysm/Character/CataclysmEnemyCharacter.h` and `.cpp` (`AddWhatItsChargePassesOver`, new,
+asked by `StepCharge` and `SetChargeStepHeight`), `game/Source/Cataclysm/Character/CataclysmPsykerCharacter.h` and
+`.cpp` (its override), `game/Source/Cataclysm/Tests/CataclysmPsykerNovaTests.cpp` (one test),
+`docs/Proposal_Psyker_Boss_Fight.md` and `docs/Cataclysm_GDD_v2.md` (the Psyker's Dive). Issue #3198.
+
+### What was wrong
+
+The owner played the packaged build at bd099597c on 2026-12-06. In the Psyker's air phase its Dive ran into the boss
+room's stone pillars and stopped there: "should probably figure out a way to not do that."
+
+The Dive is a charge (`ACataclysmEnemyCharacter::BeginCharge`). Each step of a charge sweeps a sphere of the body's
+radius from the capsule's centre and stops on any WorldStatic object. While the Psyker flies only its mesh rises: its
+capsule stays on the floor (`Ascend`), so the sweep met a pillar at body height. The line its wind-up drew still ran
+to the room's wall (`DiveLaneEndFor`), so the dive stopped short of the line the player was warned about.
+
+### What was decided
+
+**The owner's answer, 2026-12-06, asked by the coordinating session:** "Flies over pillars (Recommended)": the dive
+passes over the pillars to the end of its line; the pillars still shelter the player from the finale and still block
+the player.
+
+- **While the Psyker is in the air, its charge passes over every standing `ACataclysmBreakablePillar`.** Its only
+  charge is the Dive. The pillars are left out of the two queries a charge step makes: the sweep that stops it, and
+  the trace that finds the floor under it.
+- **The pillars keep their collision.** So they still block the player and every other body, and the finale's trace
+  (`PsychicNovaShelterFor`, which Psychic Collapse and Psychic Nova both ask) still stops on them.
+- **The room's wall still stops it**, as do other WorldStatic objects. The line it draws already ends at the wall,
+  less its body, so the line drawn at the wind-up is the line it runs.
+- **Another creature's charge is unchanged**: by default a charge passes over nothing.
+
+The other shape, a dive line chosen so that no pillar crosses it, was not taken. The issue's recommendation, carried
+to the owner: passing over keeps the dive aimed at the player, and a flying boss clearing a pillar reads as intended.
+
+### What guards it
+
+`Cataclysm.Psyker.DiveFliesOverAPillarToTheEndOfItsLineAndThePillarStillShelters`, in a round boss room with a
+pillar on the line its wind-up draws:
+- the dive reaches the end of that line, having run all of it, and the line drawn is as long as the dive;
+- the pillar still stands, unworn;
+- CONTROL: a player behind the pillar is still sheltered by it from the finale's trace;
+- CONTROL: the pillar's collision is on and blocks Pawn, and a creature on the ground charging the same line is
+  stopped short of it.
+
+---
+
 ## 2026-12-06 — Pierce is how many enemies a shot passes through, so a flying shot with Pierce N strikes N+1; Siege Bolt keeps Pierce 2 and strikes 3
 
 **Affects:** `game/Source/Cataclysm/AbilitySystem/CataclysmProjectile.cpp` (`ACataclysmProjectile::HitAlongStep`, the piercing branch); `docs/Cataclysm_GDD_v2.md` (the Projectile row of the shape table). Issue [#3206](https://github.com/sdubois777/Cataclysm/issues/3206), found while building Siege Bolt's end burst ([#3196](https://github.com/sdubois777/Cataclysm/pull/3196)).

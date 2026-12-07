@@ -2118,6 +2118,26 @@ int32 ACataclysmPsykerCharacter::BreakablePillarsStanding(int32& OutBlocksLeft) 
 	return Standing;
 }
 
+void ACataclysmPsykerCharacter::AddWhatItsChargePassesOver(FCollisionQueryParams& Params) const
+{
+	// IN THE AIR, WHERE ITS ONLY CHARGE IS THE DIVE. Its capsule stays on the floor while its mesh flies (`Ascend`), so a
+	// pillar stood in the dive's way at body height and stopped it short of the line it drew. The owner, 2026-12-06:
+	// "Flies over pillars (Recommended)". Only this charge's queries pass over them: the pillars keep their collision, so
+	// they still block the player, and the finale's trace (`PsychicNovaShelterFor`) still stops on them.
+	UWorld* World = GetWorld();
+	if (!bAirborne || !World)
+	{
+		return;
+	}
+	for (TActorIterator<ACataclysmBreakablePillar> It(World); It; ++It)
+	{
+		if (IsValid(*It))
+		{
+			Params.AddIgnoredActor(*It);
+		}
+	}
+}
+
 // --------------------------------------------------------------------------
 // Its jump
 // --------------------------------------------------------------------------
