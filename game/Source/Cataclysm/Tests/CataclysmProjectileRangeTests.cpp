@@ -2173,4 +2173,55 @@ bool FCataclysmEndBurstNotOnANonPiercerTest::RunTest(const FString&)
 	return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmEndBurstLaysTheShotsAilmentTest,
+	"Cataclysm.EndBurst.TheBurstLaysTheShotsAilmentOnWhatOnlyTheBurstStruck",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmEndBurstLaysTheShotsAilmentTest::RunTest(const FString&)
+{
+	using namespace CataclysmEndBurstTest;
+	using CataclysmEveryInstanceTest::EveryInstanceCarries;
+
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a world"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(false); };
+	const CataclysmTestWorld::FScopedCritRoll NeverCrits(100.0f);
+
+	// THE SHOT STATES `Ailment=Bleed` and no chance, so every blow of it lays a bleed. A blow of the burst is a blow of the
+	// shot, so the third enemy, which only the burst strikes, bleeds; the fourth, outside the burst, does not.
+	const TCHAR* const BleedingShot = TEXT("Range=10; Radius=0.5; Speed=2000; Pierce=1; Ailment=Bleed");
+
+	// THE CONTROL: no row. The shot lays its bleed on the first and the second, which it strikes, and not on the third.
+	const FEndBurstLane Control(World, 0.0f);
+	ACataclysmProjectile* ControlShot = nullptr;
+	const TArray<float> Plain = Control.Fire(*this, BleedingShot, ControlShot);
+	if (!TestEqual(TEXT("set-up: four enemies read in the control lane"), Plain.Num(), 4)
+		|| !TestTrue(TEXT("set-up: the control shot bled the second, where it stopped"),
+					 EveryInstanceCarries(Control.Enemies[1]->Actor, TEXT("Bleed"))))
+	{
+		return false;
+	}
+	TestFalse(TEXT("CONTROL: with no row the third, beside where it stopped, does not bleed"),
+			  EveryInstanceCarries(Control.Enemies[2]->Actor, TEXT("Bleed")));
+
+	// THE ROW: a 3 m burst at 50%.
+	const FEndBurstLane Burst(World, LaneApart);
+	Burst.Carry({{EndBurstMetres, 3.0f}, {EndBurstDamage, 50.0f}});
+	ACataclysmProjectile* BurstShot = nullptr;
+	const TArray<float> Lost = Burst.Fire(*this, BleedingShot, BurstShot);
+	if (!TestEqual(TEXT("set-up: four enemies read in the burst lane"), Lost.Num(), 4)
+		|| !TestTrue(TEXT("set-up: the burst struck the third"), Lost[2] > 0.0f))
+	{
+		return false;
+	}
+	TestTrue(TEXT("the third, struck only by the burst, bleeds"),
+			 EveryInstanceCarries(Burst.Enemies[2]->Actor, TEXT("Bleed")));
+	TestFalse(TEXT("the fourth, outside the burst, does not bleed"),
+			  EveryInstanceCarries(Burst.Enemies[3]->Actor, TEXT("Bleed")));
+	return true;
+}
+
 #endif // WITH_AUTOMATION_TESTS
