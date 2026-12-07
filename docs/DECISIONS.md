@@ -24,6 +24,82 @@ Unreal, new, `Cataclysm.Psyker.EverythingItDrewGoesTheMomentItDiesMidFinale`: a 
 
 ---
 
+## 2026-12-06 — The Psyker's Dive passes over the boss room's stone pillars; the pillars still shelter the player from the finale and still block the player
+
+**Affects:** `game/Source/Cataclysm/Character/CataclysmEnemyCharacter.h` and `.cpp` (`AddWhatItsChargePassesOver`, new,
+asked by `StepCharge` and `SetChargeStepHeight`), `game/Source/Cataclysm/Character/CataclysmPsykerCharacter.h` and
+`.cpp` (its override), `game/Source/Cataclysm/Tests/CataclysmPsykerNovaTests.cpp` (one test),
+`docs/Proposal_Psyker_Boss_Fight.md` and `docs/Cataclysm_GDD_v2.md` (the Psyker's Dive). Issue #3198.
+
+### What was wrong
+
+The owner played the packaged build at bd099597c on 2026-12-06. In the Psyker's air phase its Dive ran into the boss
+room's stone pillars and stopped there: "should probably figure out a way to not do that."
+
+The Dive is a charge (`ACataclysmEnemyCharacter::BeginCharge`). Each step of a charge sweeps a sphere of the body's
+radius from the capsule's centre and stops on any WorldStatic object. While the Psyker flies only its mesh rises: its
+capsule stays on the floor (`Ascend`), so the sweep met a pillar at body height. The line its wind-up drew still ran
+to the room's wall (`DiveLaneEndFor`), so the dive stopped short of the line the player was warned about.
+
+### What was decided
+
+**The owner's answer, 2026-12-06, asked by the coordinating session:** "Flies over pillars (Recommended)": the dive
+passes over the pillars to the end of its line; the pillars still shelter the player from the finale and still block
+the player.
+
+- **While the Psyker is in the air, its charge passes over every standing `ACataclysmBreakablePillar`.** Its only
+  charge is the Dive. The pillars are left out of the two queries a charge step makes: the sweep that stops it, and
+  the trace that finds the floor under it.
+- **The pillars keep their collision.** So they still block the player and every other body, and the finale's trace
+  (`PsychicNovaShelterFor`, which Psychic Collapse and Psychic Nova both ask) still stops on them.
+- **The room's wall still stops it**, as do other WorldStatic objects. The line it draws already ends at the wall,
+  less its body, so the line drawn at the wind-up is the line it runs.
+- **Another creature's charge is unchanged**: by default a charge passes over nothing.
+
+The other shape, a dive line chosen so that no pillar crosses it, was not taken. The issue's recommendation, carried
+to the owner: passing over keeps the dive aimed at the player, and a flying boss clearing a pillar reads as intended.
+
+### What guards it
+
+`Cataclysm.Psyker.DiveFliesOverAPillarToTheEndOfItsLineAndThePillarStillShelters`, in a round boss room with a
+pillar on the line its wind-up draws:
+- the dive reaches the end of that line, having run all of it, and the line drawn is as long as the dive;
+- the pillar still stands, unworn;
+- CONTROL: a player behind the pillar is still sheltered by it from the finale's trace;
+- CONTROL: the pillar's collision is on and blocks Pawn, and a creature on the ground charging the same line is
+  stopped short of it.
+
+---
+
+## 2026-12-06 — A gadget, a summon and a self buff never slow the player, not even for their swing; only attacks, curses and projectile skills slow
+
+**Affects:** `game/Source/Cataclysm/AbilitySystem/CataclysmSkillTemplate.h` and `.cpp` (`SlowsWhileInUse`, `BeginTheUseSlow`), `docs/Cataclysm_GDD_v2.md` (the paragraph on the skill-use slow, under "Movement speed is measured in metres per second"), `game/Source/Cataclysm/Tests/CataclysmSkillUseSlowTests.cpp` and `tools/tests/test_skill_use_slow.py`. Issue #3197.
+
+### What the owner ruled, 2026-12-06
+
+The owner reported that placing a gadget slowed the player for about a second, and that it should not slow at all. Asked whether a summon and a self buff, which the same rule covered, should stop slowing too, the owner answered: "Yes, none of them slow (Recommended)".
+
+This replaces ruling 2's "A self buff, a summon and a deployable: their swing only, never the buff's duration or the minion's or device's life" in the entry "Using a skill halves the player's movement speed while the use lasts" of the same day. The rest of ruling 2 stands.
+
+### What follows from it
+
+- **Only an attack, a curse and a projectile skill slow**, on the basic attack, Heavy, Special and Ultimate slots. `SlowsWhileInUse` answers no for a self buff, a summon and a deployable, as it already did for an aura and a movement skill, so their press begins no slow at all.
+- **A channelled buff or summon does not slow either.** The old rule made a channelled one the exception, slowing for as long as it ran; the owner's "none of them slow" leaves no exception.
+- `BeginTheUseSlow` no longer ends those three shapes' act at the press, because it is no longer called for them.
+- **Traps are not yet ruled.** A trap is the tag `Type.Trap`, not a shape, so the six skills tagged `Type.Trap` but shaped Strike or Projectile still slow: Gut Wire, Impaler, Proximity Mine, Snare Line, Bolt Trap and Artillery Barrage. The coordinating session has put the question to the owner. Death by a Thousand Cuts (a self buff) and Iron Fortress (a deployable) carry the tag and no longer slow; a slot an enchantment converts into a trap or a gadget never starts its skill, so it never slowed.
+- No research was needed: this is the owner's choice of which skills carry the cost, not a formula.
+
+### Existing tests it changes, approved by the coordinating session on 2026-12-06
+
+- `Cataclysm.SkillUseSlow.AnAuraASupportAMinionAndABuffAfterItsPressDoNotSlow`, renamed `Cataclysm.SkillUseSlow.AnAuraASupportAMinionAndABuffDoNotSlow`: a buff's press reads the whole walking speed and counts nothing on the player, where it read the slowed speed.
+- `tools/tests/test_skill_use_slow.py`: `test_the_four_slots_slow_and_an_aura_or_a_movement_skill_never_does` holds the three shapes in the exemption; `test_a_buff_summon_and_deployable_slow_for_their_swing_and_a_shot_ends_the_act_when_it_leaves`, renamed `test_a_projectile_skills_act_ends_when_its_shots_leave`, no longer holds the swing-only rule.
+
+### Tests
+
+Unreal, new: `Cataclysm.SkillUseSlow.AGadgetASummonAndASelfBuffNeverSlow`. A gadget on the Special slot, a summon on the Heavy slot and a self buff on the Ultimate slot are each pressed, and the player's walking speed stays whole with nothing counted. Its controls: the gadget and the summoned creature are commanded by the player and the buff is active, so each press happened; and a strike on the Heavy slot, pressed afterwards, still slows.
+
+---
+
 ## 2026-12-06 — Conflagration's skill enchantment passes a dying enemy's burn to 2-3 enemies; the count is the total, floored and held to at least 1
 
 **Affects:** `docs/All_Things_Cataclysm.xlsx` (Enchantments and Enchantment Effects, one benefit and one effect row appended), written by `tools/apply_conflagration_burn_count_2026_12_06.py` (new); `game/Data/EnchantmentsPositive.csv` and `game/Data/EnchantmentEffects.csv` (generated); `game/Source/Cataclysm/AbilitySystem/CataclysmSkillTemplates.h` and `.cpp` (`UCataclysmAuraSkill::BurnPassesOnDeathCount`, and `OnSomeoneDied`); `game/Source/Cataclysm/Character/CataclysmPlayerClassStats.cpp` (`StatsWithNoAttribute()`). The pool row DEM-ALL-A-1 in `docs/Skill_Enchantments.md`, issue [#2882](https://github.com/sdubois777/Cataclysm/issues/2882).

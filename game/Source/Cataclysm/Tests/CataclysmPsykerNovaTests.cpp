@@ -31,6 +31,7 @@
 #include "Items/CataclysmDroppedItem.h"
 #include "Misc/ScopeExit.h"
 #include "Player/CataclysmPlayerState.h"
+#include "ProceduralMeshComponent.h"
 #include "Tests/CataclysmTestWorld.h"
 
 /**
@@ -1386,6 +1387,160 @@ bool FCataclysmPsykerCollapseKeepsItsFullSize::RunTest(const FString&)
 					 Hit > 0.0f && Hit < HitWithNoneKilled);
 		}
 	}
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(
+	FCataclysmPsykerDiveFliesOverPillars,
+	"Cataclysm.Psyker.DiveFliesOverAPillarToTheEndOfItsLineAndThePillarStillShelters",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmPsykerDiveFliesOverPillars::RunTest(const FString&)
+{
+	using namespace CataclysmPsykerNovaTest;
+
+	// THE OWNER'S RULING ON ISSUE #3198, 2026-12-06, "Flies over pillars (Recommended)": the dive passes over the pillars
+	// to the end of its line; the pillars still shelter the player from the finale and still block the player. So, in a
+	// round boss room, with a stone pillar on the line its wind-up draws:
+	//   the dive reaches the end of the line drawn, and the line drawn is as long as the dive it runs;
+	//   the pillar is still standing, unworn;
+	//   CONTROL: a player behind that pillar is still sheltered by it from the finale's trace (`PsychicNovaShelterFor`,
+	//   which Psychic Collapse and Psychic Nova both ask);
+	//   CONTROL: the pillar still blocks a body: its collision is on and blocks Pawn, and a creature on the ground
+	//   charging the same line is stopped short of it.
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a world"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+	CataclysmTestWorld::SilenceCriticalStrikes();
+
+	ACataclysmDungeonFloor* Room = NovaBossRoom(World);
+	const TArray<ACataclysmBreakablePillar*> Pillars = Room ? Room->StandingPillars() : TArray<ACataclysmBreakablePillar*>();
+	if (!TestNotNull(TEXT("set-up: a round boss room"), Room) || !TestEqual(TEXT("set-up: four pillars"), Pillars.Num(), 4))
+	{
+		return false;
+	}
+	NovaPsyker_t* Boss =
+		NovaSpawnOn<NovaPsyker_t>(World, ECataclysmTeam::Monsters, FVector(300.0f, 300.0f, 100.0f), 100000.0f);
+	ACataclysmEnemyController* Brain = Boss ? Cast<ACataclysmEnemyController>(Boss->GetController()) : nullptr;
+	if (!TestNotNull(TEXT("set-up: the Psyker"), Boss) || !TestNotNull(TEXT("set-up: its brain"), Brain))
+	{
+		return false;
+	}
+	Boss->bHasNovaRoom = Boss->FindItsRoom(Boss->NovaRoomCentre, Boss->NovaWallRadiusCm);
+	if (!TestTrue(TEXT("set-up: it finds its room"), Boss->bHasNovaRoom)
+		|| !TestTrue(TEXT("set-up: it rises into the air, where it dives"), Boss->Ascend()))
+	{
+		return false;
+	}
+	const FVector Middle = Boss->NovaRoomCentre;
+	ACataclysmBreakablePillar* Pillar = Pillars[0];
+	const FVector P = (Pillar->GetActorLocation() - Middle).GetSafeNormal2D();
+	const FVector A(-P.Y, P.X, 0.0f);
+
+	// IT STARTS 3 M BEHIND THE MIDDLE AND 0.6 M TO ONE SIDE, FACING THE PILLAR, on its feet.
+	const float HalfHeightCm = Boss->GetCapsuleComponent() ? Boss->GetCapsuleComponent()->GetScaledCapsuleHalfHeight() : 0.0f;
+	const float BodyRadiusCm = Boss->GetCapsuleComponent() ? Boss->GetCapsuleComponent()->GetScaledCapsuleRadius() : 0.0f;
+	const FVector Start = FVector(Middle.X, Middle.Y, Middle.Z + HalfHeightCm + 5.0f) - P * 300.0f + A * 60.0f;
+	Boss->SetActorLocation(Start);
+	Boss->SetActorRotation(P.Rotation());
+	Brain->WindingUpAbility = NovaPsyker_t::DiveAbility;
+	Boss->BeginEnemyAbilityWindUp(NovaPsyker_t::DiveAbility, nullptr);
+	const TArray<ACataclysmTelegraphMarker*> Drawn = NovaMarkersOf(World, Boss);
+	if (!TestEqual(TEXT("set-up: its wind-up draws one line"), Drawn.Num(), 1) || !TestTrue(TEXT("set-up: to the room's wall"),
+		Boss->bDiveLaneDrawn))
+	{
+		return false;
+	}
+	const FVector LineEnd = Boss->DiveLaneEnd;
+	const float LineLengthCm = Boss->DiveLaneLengthCm;
+
+	// SET-UP: THIS PILLAR, AND NO OTHER, STANDS ON THE LINE, between its start and its end, nearer the line than its own
+	// radius and the Psyker's body together, which is where the dive's sweep met it before the ruling.
+	auto Along = [&](const FVector& Where) { return FVector::DotProduct(Where - Start, P); };
+	auto Aside = [&](const FVector& Where) { return FMath::Abs(FVector::DotProduct(Where - Start, A)); };
+	int32 OnTheLine = 0;
+	for (const ACataclysmBreakablePillar* Each : Pillars)
+	{
+		const FVector At = Each->GetActorLocation();
+		OnTheLine += Along(At) > 0.0f && Along(At) < LineLengthCm
+						 && Aside(At) < ACataclysmDungeonFloor::RoundRoomPillarRadiusCm + BodyRadiusCm
+					 ? 1
+					 : 0;
+	}
+	AddInfo(FString::Printf(TEXT("DIVE OVER A PILLAR: from (%.0f, %.0f) to (%.0f, %.0f), %.0f cm drawn; the pillar at "
+								 "(%.0f, %.0f), %.0f cm along and %.0f cm aside; body radius %.0f cm"),
+							Start.X, Start.Y, LineEnd.X, LineEnd.Y, LineLengthCm, Pillar->GetActorLocation().X,
+							Pillar->GetActorLocation().Y, Along(Pillar->GetActorLocation()), Aside(Pillar->GetActorLocation()),
+							BodyRadiusCm));
+	if (!TestEqual(TEXT("set-up: one pillar stands on the line"), OnTheLine, 1)
+		|| !TestTrue(TEXT("set-up: and it is this one"), Along(Pillar->GetActorLocation()) > 0.0f
+			&& Along(Pillar->GetActorLocation()) < LineLengthCm
+			&& Aside(Pillar->GetActorLocation()) < ACataclysmDungeonFloor::RoundRoomPillarRadiusCm + BodyRadiusCm))
+	{
+		return false;
+	}
+	TestEqual(TEXT("**the line drawn is the line it will run**"), Drawn[0]->LengthCm, LineLengthCm, 1.0f);
+
+	// THE DIVE.
+	Boss->UseEnemyAbility(NovaPsyker_t::DiveAbility, nullptr, LineEnd);
+	if (!TestTrue(TEXT("**it dives**"), Boss->IsCharging()))
+	{
+		return false;
+	}
+	for (int32 Frame = 0; Frame < 600 && Boss->IsCharging(); ++Frame)
+	{
+		Boss->AdvanceCharge(1.0f / 60.0f);
+	}
+	const FVector Landed = Boss->GetActorLocation();
+	AddInfo(FString::Printf(TEXT("DIVE OVER A PILLAR: it travelled %.1f cm of %.1f and stopped at (%.0f, %.0f), %.1f cm "
+								 "from the line's end"),
+							Boss->ChargeTravelledCm, LineLengthCm, Landed.X, Landed.Y, FVector::Dist2D(Landed, LineEnd)));
+	TestFalse(TEXT("it has finished"), Boss->IsCharging());
+	TestTrue(TEXT("**it passed the pillar**"), Along(Landed) > Along(Pillar->GetActorLocation()));
+	TestTrue(TEXT("**and reached the end of the line it drew**"), FVector::Dist2D(Landed, LineEnd) < 5.0f);
+	TestEqual(TEXT("**having run the whole line**"), Boss->ChargeTravelledCm, LineLengthCm, 5.0f);
+	TestTrue(TEXT("and hovers there, still in the air"), Boss->bAirborne);
+	TestFalse(TEXT("**the pillar still stands**"), Pillar->IsBroken());
+	TestEqual(TEXT("**unworn by the dive**"), Pillar->BlocksTaken(), 0);
+
+	// CONTROL: IT STILL SHELTERS THE PLAYER FROM THE FINALE, a player 3 m behind it from the room's middle.
+	ACataclysmPlayerCharacter* Behind =
+		NovaPlayerAt(World, NovaOutAlong(Middle, P, FVector::Dist2D(Middle, Pillar->GetActorLocation()) + 300.0f));
+	if (!TestNotNull(TEXT("set-up: a player behind the pillar"), Behind))
+	{
+		return false;
+	}
+	TestTrue(TEXT("**CONTROL: the pillar still shelters the player behind it from the finale**"),
+			 Boss->PsychicNovaShelterFor(Behind->GetActorLocation()) == Pillar);
+
+	// CONTROL: IT STILL BLOCKS A BODY.
+	UPrimitiveComponent* Solid = Pillar->Shape();
+	if (!TestNotNull(TEXT("set-up: the pillar's shape"), Solid))
+	{
+		return false;
+	}
+	TestTrue(TEXT("**CONTROL: its collision is still on**"), Solid->IsCollisionEnabled());
+	TestEqual(TEXT("**CONTROL: and still blocks a pawn, so the player**"),
+			  static_cast<int32>(Solid->GetCollisionResponseToChannel(ECC_Pawn)), static_cast<int32>(ECR_Block));
+	ACataclysmEnemyCharacter* Runner = NovaSpawnOn(World, ECataclysmTeam::Monsters, Start, 100000.0f);
+	if (!TestNotNull(TEXT("set-up: a creature on the ground at the dive's start"), Runner))
+	{
+		return false;
+	}
+	Runner->SetActorRotation(P.Rotation());
+	Runner->BeginCharge(LineEnd, NovaPsyker_t::DiveSpeedCmPerSecond, 50.0f, 0.0f);
+	for (int32 Frame = 0; Frame < 600 && Runner->IsCharging(); ++Frame)
+	{
+		Runner->AdvanceCharge(1.0f / 60.0f);
+	}
+	AddInfo(FString::Printf(TEXT("DIVE OVER A PILLAR: the creature on the ground charging the same line stopped %.0f cm "
+								 "along it, the pillar's middle %.0f cm along"),
+							Along(Runner->GetActorLocation()), Along(Pillar->GetActorLocation())));
+	TestTrue(TEXT("**CONTROL: a creature on the ground charging the same line is stopped short of the pillar**"),
+			 Along(Runner->GetActorLocation()) < Along(Pillar->GetActorLocation()));
 	return true;
 }
 
