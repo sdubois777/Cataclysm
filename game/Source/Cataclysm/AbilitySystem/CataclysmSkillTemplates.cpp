@@ -8222,16 +8222,26 @@ void UCataclysmAuraSkill::OnSomeoneDied(const FCataclysmDeathNotice& Notice)
 		return;
 	}
 
-	// TO THE NEAREST OTHER LIVING ENEMY WITHIN THE ROW'S METRES OF THE BODY, raised by a row making the caster's
-	// auras more effective. The search refuses the dead, so the body is never its own recipient. The copy carries the
-	// rate and the seconds left, credited to the caster, and the receiver takes it by the ordinary rule for burns.
+	// TO THE NEAREST OTHER LIVING ENEMIES WITHIN THE ROW'S METRES OF THE BODY, raised by a row making the caster's
+	// auras more effective: as many as `BurnPassesOnDeathCount`, one with no row. The search is nearest first and asks
+	// for one more than the count, so the body, should it be found, does not cost a recipient. The search refuses the
+	// dead, so the body is never its own recipient. The copy carries the rate and the seconds left, credited to the
+	// caster, and the receiver takes it by the ordinary rule for burns.
 	const float RangeCm = MoreEffective(Params.BurnPassesOnDeath) * 100.0f;
-	for (AActor* Target : UCataclysmTargeting::FindEnemiesInSphere(GetWorld(), Self, Notice.Location, RangeCm, 2))
+	const int32 Count = BurnPassesOnDeathCount();
+	int32 Tried = 0;
+	for (AActor* Target :
+		 UCataclysmTargeting::FindEnemiesInSphere(GetWorld(), Self, Notice.Location, RangeCm, Count + 1))
 	{
+		if (Tried >= Count)
+		{
+			break;
+		}
 		if (Target == Victim)
 		{
 			continue;
 		}
+		++Tried;
 		if (UCataclysmSkillEffects::ApplySpreadCopy(Self, Target, Running))
 		{
 			++BurnsPassedOn;
@@ -8239,8 +8249,20 @@ void UCataclysmAuraSkill::OnSomeoneDied(const FCataclysmDeathNotice& Notice)
 										   "passed to %s."),
 				   *SkillName, *Victim->GetName(), Running.DamagePerSecond, Running.SecondsLeft, *Target->GetName());
 		}
-		break;
 	}
+}
+
+const TCHAR* UCataclysmAuraSkill::BurnPassesOnDeathCountStat = TEXT("burn_passes_on_death_count");
+
+int32 UCataclysmAuraSkill::BurnPassesOnDeathCount() const
+{
+	// `GetCurrentActorInfo`, for the reason `BouncesWithRows` gives.
+	const FGameplayAbilityActorInfo* Info = GetCurrentActorInfo();
+	const UCataclysmAbilitySystemComponent* Mine = Info
+		? Cast<UCataclysmAbilitySystemComponent>(Info->AbilitySystemComponent.Get())
+		: nullptr;
+	const float Stated = Mine ? Mine->StatForSkill(FName(BurnPassesOnDeathCountStat), SkillTags, 1.0f) : 1.0f;
+	return FMath::Max(1, FMath::FloorToInt(Stated + KINDA_SMALL_NUMBER));
 }
 
 void UCataclysmAuraSkill::StopHelpingEveryone()

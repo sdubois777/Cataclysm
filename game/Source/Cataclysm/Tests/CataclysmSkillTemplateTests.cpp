@@ -36110,6 +36110,166 @@ bool FCataclysmConflagrationBurnPassesTest::RunTest(const FString&)
 	return true;
 }
 
+// ==========================================================================
+// Conflagration's burn passing to more than one enemy, 2026-12-06
+// ==========================================================================
+//
+// The skill enchantment DEM-ALL-A-1: "When a burning enemy dies inside your Conflagration, its burn passes to 2-3
+// enemies instead of 1". The stat `burn_passes_on_death_count` is the TOTAL, floored and held to at least 1 (the
+// coordinating session's rulings of 2026-12-06). The real row on a worn item is
+// `Cataclysm.SkillEnchantmentRows.ConflagrationPassesItsBurnToTwoOrThreeAndBloodAndIronReadsNothing`.
+
+namespace CataclysmAuraBurnPassTest
+{
+	using namespace CataclysmDamageTypeAurasTest;
+
+	/** Which of the four living enemies near the body burn after it dies, and how many burns the aura passed. */
+	struct FAfterTheDeath
+	{
+		bool bRan = false;
+		int32 Passed = 0;
+		bool bNearest = false;
+		bool bSecond = false;
+		bool bThird = false;
+		bool bOutside = false;
+	};
+
+	/**
+	 * A burning enemy 2 m from the caster dies inside Conflagration's 4 m reach. Around the body stand living enemies
+	 * 1 m, 2 m and 3 m from it, and one 6 m from it, outside the reach. `Count` below 0 gives the caster no line for
+	 * `burn_passes_on_death_count`; otherwise one flat line of `Count`, unscoped.
+	 */
+	FAfterTheDeath DieInTheRing(FAutomationTestBase& Test, float Count)
+	{
+		FAfterTheDeath After;
+		UWorld* World = MakeWorld();
+		ON_SCOPE_EXIT { World->DestroyWorld(false); };
+
+		FScopedFighter Caster(World, FVector::ZeroVector);
+		FScopedFighter Dying(World, FVector(2 * M, 0, 0));
+		FScopedFighter Nearest(World, FVector(2 * M, 1 * M, 0));
+		FScopedFighter Second(World, FVector(2 * M, -2 * M, 0));
+		FScopedFighter Third(World, FVector(5 * M, 0, 0));
+		FScopedFighter Outside(World, FVector(2 * M, 6 * M, 0));
+
+		if (Count >= 0.0f)
+		{
+			FCataclysmStatModifier Flat;
+			Flat.Bucket = ECataclysmStatBucket::Flat;
+			Flat.Source = ECataclysmModifierSource::PassiveKeystone;
+			Flat.Value = Count;
+			FCataclysmStatInputs Inputs;
+			Inputs.Base = 0.0f;
+			Inputs.Modifiers.Add(Flat);
+			TMap<FName, FCataclysmStatInputs> Stats;
+			Stats.Add(FName(UCataclysmAuraSkill::BurnPassesOnDeathCountStat), Inputs);
+			Caster.AbilitySystem->SetStatInputs(MoveTemp(Stats));
+		}
+
+		UCataclysmAuraSkill* Aura = GrantSkill<UCataclysmAuraSkill>(
+			Caster, ECataclysmAbilitySlot::Aura, Conflagration, TEXT("Conflagration"), TEXT("Element.Demonic"));
+		if (!Test.TestNotNull(TEXT("set-up: the aura is granted"), Aura)
+			|| !Test.TestTrue(TEXT("set-up: the aura activates"), Activate(Caster, Aura)))
+		{
+			return After;
+		}
+
+		UCataclysmSkillEffects::ApplyBurn(Caster.Actor, Dying.Actor, 100.0f, /*bScalesWithInstigator=*/true,
+										  /*bBurnIsDesigned=*/true);
+		if (!Test.TestTrue(TEXT("set-up: the dying enemy burns"),
+						   UCataclysmSkillEffects::HasTag(Dying.Actor, UCataclysmSkillEffects::BurnTag()))
+			|| !Test.TestTrue(TEXT("set-up: it dies"), UCataclysmSkillEffects::MarkDead(Dying.Actor)))
+		{
+			return After;
+		}
+
+		const FGameplayTag Burn = UCataclysmSkillEffects::BurnTag();
+		After.bRan = true;
+		After.Passed = Aura->BurnsPassedOn;
+		After.bNearest = UCataclysmSkillEffects::HasTag(Nearest.Actor, Burn);
+		After.bSecond = UCataclysmSkillEffects::HasTag(Second.Actor, Burn);
+		After.bThird = UCataclysmSkillEffects::HasTag(Third.Actor, Burn);
+		After.bOutside = UCataclysmSkillEffects::HasTag(Outside.Actor, Burn);
+		Test.AddInfo(FString::Printf(TEXT("BURN PASS at a count of %.2f: %d passed; 1 m %s, 2 m %s, 3 m %s, 6 m %s"),
+									 Count, After.Passed, After.bNearest ? TEXT("burns") : TEXT("-"),
+									 After.bSecond ? TEXT("burns") : TEXT("-"), After.bThird ? TEXT("burns") : TEXT("-"),
+									 After.bOutside ? TEXT("burns") : TEXT("-")));
+		return After;
+	}
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmAuraBurnPassNoRowTest,
+	"Cataclysm.AuraBurnPass.WithNoRowOrALineOfNoughtTheBurnPassesToTheOneNearestEnemy",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * The aura's own behaviour stands: with no line for the stat, the burn passes to the nearest enemy only. A line of
+ * nought, which is what a refreshed character with no row carries, is held to 1 and does the same.
+ */
+bool FCataclysmAuraBurnPassNoRowTest::RunTest(const FString&)
+{
+	using namespace CataclysmAuraBurnPassTest;
+
+	for (const float Count : {-1.0f, 0.0f})
+	{
+		const FAfterTheDeath After = DieInTheRing(*this, Count);
+		if (!After.bRan)
+		{
+			return false;
+		}
+		TestEqual(TEXT("one burn passed"), After.Passed, 1);
+		TestTrue(TEXT("to the enemy 1 m from the body"), After.bNearest);
+		TestFalse(TEXT("and not to the one 2 m away"), After.bSecond);
+		TestFalse(TEXT("nor the one 3 m away"), After.bThird);
+		TestFalse(TEXT("nor the one outside the reach"), After.bOutside);
+	}
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmAuraBurnPassThreeTest,
+	"Cataclysm.AuraBurnPass.ACountOfThreePassesTheBurnToTheThreeNearestAndNotOutsideTheReach",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/** A count of 3, the top of Conflagration's row: all three enemies inside the reach burn, and the one outside does not. */
+bool FCataclysmAuraBurnPassThreeTest::RunTest(const FString&)
+{
+	using namespace CataclysmAuraBurnPassTest;
+
+	const FAfterTheDeath After = DieInTheRing(*this, 3.0f);
+	if (!After.bRan)
+	{
+		return false;
+	}
+	TestEqual(TEXT("three burns passed"), After.Passed, 3);
+	TestTrue(TEXT("to the enemy 1 m from the body"), After.bNearest);
+	TestTrue(TEXT("to the one 2 m away"), After.bSecond);
+	TestTrue(TEXT("and to the one 3 m away"), After.bThird);
+	TestFalse(TEXT("CONTROL: not to the one outside the reach"), After.bOutside);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmAuraBurnPassFloorTest,
+	"Cataclysm.AuraBurnPass.ACountOfTwoAndAHalfIsFlooredToTheTwoNearest",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/** A count of 2.5 is FLOORED to 2, the ruling of 2026-12-06: the two nearest burn and the third does not. */
+bool FCataclysmAuraBurnPassFloorTest::RunTest(const FString&)
+{
+	using namespace CataclysmAuraBurnPassTest;
+
+	const FAfterTheDeath After = DieInTheRing(*this, 2.5f);
+	if (!After.bRan)
+	{
+		return false;
+	}
+	TestEqual(TEXT("two burns passed"), After.Passed, 2);
+	TestTrue(TEXT("to the enemy 1 m from the body"), After.bNearest);
+	TestTrue(TEXT("and to the one 2 m away"), After.bSecond);
+	TestFalse(TEXT("not to the one 3 m away, which a count rounded up would reach"), After.bThird);
+	TestFalse(TEXT("nor to the one outside the reach"), After.bOutside);
+	return true;
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmBloodAndIronEnemiesTest,
 	"Cataclysm.DamageTypeAuras.BloodAndIronTakesArmourAndSpeedFromEnemiesInsideAndNotOutside",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)

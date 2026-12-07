@@ -11857,6 +11857,39 @@ namespace CataclysmStatExemptionTest
 	}
 
 	/**
+	 * `burn_passes_on_death_count`, read by `UCataclysmAuraSkill::BurnPassesOnDeathCount` with the aura's tags, which
+	 * `OnSomeoneDied` asks when a burning enemy dies inside the aura. Conflagration's row, DEM-ALL-A-1. With nothing
+	 * granted the count is 1, the hold at 1 on a stat that reads nought; granted 3 it is 3.
+	 *
+	 * THE FUNCTION IS OBSERVED AND NOT A DEATH. The aura is granted and never switched on. What the count does to a
+	 * death is `Cataclysm.AuraBurnPass.` in `CataclysmSkillTemplateTests.cpp`.
+	 */
+	void ProbeBurnPassesOnDeathCount(FAutomationTestBase& Test)
+	{
+		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+		if (!Test.TestNotNull(TEXT("a world"), World))
+		{
+			return;
+		}
+		ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+
+		FScopedFighter Holder(World, /*AttackDamage=*/0.0f);
+		const FGameplayAbilitySpecHandle Handle = Holder.AbilitySystem->GiveAbilityInSlot(
+			UCataclysmAuraSkill::StaticClass(), ECataclysmAbilitySlot::Aura, /*Level=*/1, Holder.Actor);
+		FGameplayAbilitySpec* Spec = Holder.AbilitySystem->FindAbilitySpecFromHandle(Handle);
+		const UCataclysmAuraSkill* Aura = Spec ? Cast<UCataclysmAuraSkill>(Spec->GetPrimaryInstance()) : nullptr;
+		if (!Test.TestNotNull(TEXT("an aura"), Aura))
+		{
+			return;
+		}
+
+		Test.TestEqual(TEXT("control: nothing granted, the burn passes to 1 enemy"), Aura->BurnPassesOnDeathCount(), 1);
+		GrantFlat(Holder.Actor, UCataclysmAuraSkill::BurnPassesOnDeathCountStat, 3.0f);
+		Test.TestEqual(TEXT("burn_passes_on_death_count is read: 3 granted gives 3, the total"),
+					   Aura->BurnPassesOnDeathCount(), 3);
+	}
+
+	/**
 	 * `buff_potency`, read by `UCataclysmSelfBuffSkill::MorePotent`. Ruled 2026-10-13, for "Buff effects you apply
 	 * are 20%-40% more potent". A figure of 100 handed to that function for a plain character comes back 100; with
 	 * the character granted 50% on the stat it comes back 150.
@@ -17637,6 +17670,7 @@ namespace CataclysmStatExemptionTest
 			{TEXT("damage_taken_delayed_percent"), &ProbeDamageTakenDelayedPercent},
 			{TEXT("damage_taken_delayed_seconds"), &ProbeDamageTakenDelayedSeconds},
 			{TEXT("aura_effect"), &ProbeAuraEffect},
+			{TEXT("burn_passes_on_death_count"), &ProbeBurnPassesOnDeathCount},
 			{TEXT("buff_potency"), &ProbeBuffPotency},
 			{TEXT("debuffed_enemies_deal_less_percent"), &ProbeDebuffedEnemiesDealLessPercent},
 			{TEXT("immune_to_debuffs_and_applies_none"), &ProbeImmuneToDebuffsAndAppliesNone},

@@ -22,6 +22,7 @@ import pytest
 REPO_ROOT = pathlib.Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO_ROOT / "tools"))
 
+import apply_conflagration_burn_count_2026_12_06 as conflagration  # noqa: E402
 import apply_death_skill_enchantments_slice1_2026_12_05 as later  # noqa: E402
 import apply_death_skill_enchantments_slice2_2026_12_05 as latest  # noqa: E402
 import apply_shotgun_enchantments_2026_12_05 as shotgun  # noqa: E402
@@ -37,7 +38,9 @@ def repository(tmp_path_factory) -> pathlib.Path:
     three, then slice 1's nine: what the five were written against."""
     workbook = tmp_path_factory.mktemp("without_the_later_nine") / "All_Things_Cataclysm.xlsx"
     shutil.copyfile(script.WORKBOOK, workbook)
-    # SIEGE BOLT'S END BURST OF 2026-12-06 FIRST, the latest: it appends after the shotgun three.
+    # CONFLAGRATION'S BURN COUNT OF 2026-12-06 FIRST, the latest: it appends after Siege Bolt's end burst.
+    conflagration.take_out(workbook)
+    # THEN SIEGE BOLT'S END BURST OF 2026-12-06: it appends after the shotgun three.
     siege_bolt.take_out(workbook)
     shotgun.take_out(workbook)
     latest.take_out(workbook)

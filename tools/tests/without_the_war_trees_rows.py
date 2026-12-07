@@ -19,6 +19,7 @@ import tempfile
 REPO_ROOT = pathlib.Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO_ROOT / "tools"))
 
+import apply_conflagration_burn_count_2026_12_06 as conflagration  # noqa: E402
 import apply_death_skill_enchantments_slice1_2026_12_05 as death_skill_enchantments  # noqa: E402
 import apply_death_skill_enchantments_slice2_2026_12_05 as death_skill_enchantments_slice2  # noqa: E402
 import apply_shotgun_enchantments_2026_12_05 as shotgun  # noqa: E402
@@ -39,7 +40,9 @@ def docs() -> pathlib.Path:
     shutil.copyfile(DOCS / "All_Things_Cataclysm.xlsx", folder / "All_Things_Cataclysm.xlsx")
     for tree in DOCS.glob("*_Class_Tree_*.json"):
         shutil.copyfile(tree, folder / tree.name)
-    # SIEGE BOLT'S END BURST OF 2026-12-06 FIRST, the latest of all: it appends after the shotgun three.
+    # CONFLAGRATION'S BURN COUNT OF 2026-12-06 FIRST, the latest of all: it appends after Siege Bolt's end burst.
+    conflagration.take_out(folder / "All_Things_Cataclysm.xlsx")
+    # THEN SIEGE BOLT'S END BURST OF 2026-12-06: it appends after the shotgun three.
     siege_bolt.take_out(folder / "All_Things_Cataclysm.xlsx")
     # THEN THE THREE SHOTGUN ENCHANTMENTS OF 2026-12-05: they append after slice 2's three.
     shotgun.take_out(folder / "All_Things_Cataclysm.xlsx")

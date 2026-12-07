@@ -31120,4 +31120,55 @@ bool FCataclysmSiegeBoltEndBurstRowTest::RunTest(const FString&)
 	return true;
 }
 
+// ---------------------------------------------------------------------------
+// CONFLAGRATION'S BURN COUNT OF 2026-12-06 (the pool's DEM-ALL-A-1, issue #2882), worn as the real row beside a
+// control: Blood and Iron, War's aura, which shares `Slot.Aura` and differs in its element. The stat is read as
+// `UCataclysmAuraSkill::BurnPassesOnDeathCount` asks it, with the aura's tags. What the count then does at a death is
+// `Cataclysm.AuraBurnPass.`.
+// ---------------------------------------------------------------------------
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmConflagrationBurnCountRowTest,
+	"Cataclysm.SkillEnchantmentRows.ConflagrationPassesItsBurnToTwoOrThreeAndBloodAndIronReadsNothing",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * "When a burning enemy dies inside your Conflagration, its burn passes to 2-3 enemies instead of 1", worn:
+ * `burn_passes_on_death_count` reads 3 for Conflagration, because a worn item rolls the top of its range, and nothing
+ * for Blood and Iron or for Conflagration unworn.
+ */
+bool FCataclysmConflagrationBurnCountRowTest::RunTest(const FString&)
+{
+	using namespace CataclysmSkillEnchantmentRowsTest;
+	const TCHAR* const ConflagrationRow = TEXT("Positive_When_a_burning_enemy_dies_inside_your_Conflagrat");
+	const TOptional<FCataclysmWeaponSkill> Conflagration = RealSkill(TEXT("Demonic"), TEXT("Conflagration"));
+	const TOptional<FCataclysmWeaponSkill> BloodAndIron = RealSkill(TEXT("War"), TEXT("Blood and Iron"));
+	if (!TestTrue(TEXT("set-up: Conflagration and Blood and Iron are real skills"),
+				  Conflagration.IsSet() && BloodAndIron.IsSet()))
+	{
+		return false;
+	}
+	const FName Count(UCataclysmAuraSkill::BurnPassesOnDeathCountStat);
+	{
+		CataclysmSmallHalvesTest::FWorn Worn(ConflagrationRow, /*bBenefit=*/true);
+		if (!TestNotNull(TEXT("set-up: a wearer in a world"), Worn.ASC()))
+		{
+			return false;
+		}
+		// THE FALLBACK IS NOUGHT, what a refreshed wearer with no row reads, so a reading above it is the row's.
+		TestEqual(TEXT("worn: Conflagration passes its burn to 3, the top of 2-3"),
+				  Worn.ASC()->StatForSkill(Count, Conflagration->Tags, 0.0f), 3.0f, 0.001f);
+		TestEqual(TEXT("CONTROL: Blood and Iron reads nothing"),
+				  Worn.ASC()->StatForSkill(Count, BloodAndIron->Tags, 0.0f), 0.0f, 0.001f);
+	}
+	{
+		CataclysmSmallHalvesTest::FWorn Bare(CataclysmEnchantmentEffectTest::BenefitWithNoEffect, /*bBenefit=*/true);
+		if (TestNotNull(TEXT("set-up: a second wearer"), Bare.ASC()))
+		{
+			TestEqual(TEXT("CONTROL: without the row, Conflagration reads nothing"),
+					  Bare.ASC()->StatForSkill(Count, Conflagration->Tags, 0.0f), 0.0f, 0.001f);
+		}
+	}
+	return true;
+}
+
 #endif // WITH_AUTOMATION_TESTS
