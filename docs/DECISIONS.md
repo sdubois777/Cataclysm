@@ -2,6 +2,26 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-06 — Everything the Psyker draws ends at its death: the finale's area, its other markers and its tethers
+
+**Affects:** `game/Source/Cataclysm/Character/CataclysmPsykerCharacter.h` and `.cpp` (`HandleDeath`, `EndPlay`, `TakeAwayWhatItDrew`, new); `game/Source/Cataclysm/Tests/CataclysmPsykerNovaTests.cpp`. Issue [#3199](https://github.com/sdubois777/Cataclysm/issues/3199).
+
+### What was wrong
+
+In the owner's play of 2026-12-06, the Psyker died during Psychic Collapse's wind-up and the finale's red danger area went on spreading. The Psyker's Tick had a branch that took its markers away once it was dead, but `ACataclysmEnemyCharacter::HandleDeath` switches the actor's Tick off in the call that marks it dead, so that branch never ran. Each marker stayed until its own lifespan ran out: the finale's area for its whole wind-up, 3.1 s to 9.3 s.
+
+### What the coordinating session ruled, 2026-12-06
+
+Under the owner's report that the area "should go away if the boss is dead": **everything the Psyker draws ends at its death.** That is every `ACataclysmTelegraphMarker` and every `ACataclysmDeviceWire` it owns: the finale's and Psychic Nova's areas, the Dive's line, Hurled Ruin's and Mind Rain's circles, The Fall's ring, Mirror Split's landing rings and lines, Psychic Echo's glows, Psychic Pressure's ring and its tethers. Mind Rain circles still to be placed are not placed. A Psyker destroyed in play takes them away too.
+
+**Not changed:** Psychic Echo's burning ground (`ACataclysmGroundZone`) is a hazard that deals damage, not a drawing, and stays for its own time.
+
+### Tests
+
+Unreal, new, `Cataclysm.Psyker.EverythingItDrewGoesTheMomentItDiesMidFinale`: a Psyker killed through `HandleDeath` during the finale's wind-up, having drawn a Mind Rain circle, a Dive's line, a 6 s ring and a tether, owns no live marker and no tether afterwards. Control: a second Psyker, alive, drawing the same, keeps all of it, and its finale's area lasts its whole wind-up.
+
+---
+
 ## 2026-12-06 — Conflagration's skill enchantment passes a dying enemy's burn to 2-3 enemies; the count is the total, floored and held to at least 1
 
 **Affects:** `docs/All_Things_Cataclysm.xlsx` (Enchantments and Enchantment Effects, one benefit and one effect row appended), written by `tools/apply_conflagration_burn_count_2026_12_06.py` (new); `game/Data/EnchantmentsPositive.csv` and `game/Data/EnchantmentEffects.csv` (generated); `game/Source/Cataclysm/AbilitySystem/CataclysmSkillTemplates.h` and `.cpp` (`UCataclysmAuraSkill::BurnPassesOnDeathCount`, and `OnSomeoneDied`); `game/Source/Cataclysm/Character/CataclysmPlayerClassStats.cpp` (`StatsWithNoAttribute()`). The pool row DEM-ALL-A-1 in `docs/Skill_Enchantments.md`, issue [#2882](https://github.com/sdubois777/Cataclysm/issues/2882).

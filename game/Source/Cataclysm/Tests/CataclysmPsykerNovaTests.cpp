@@ -4,6 +4,7 @@
 
 #if WITH_AUTOMATION_TESTS
 
+#include "AbilitySystem/CataclysmDeviceWire.h"
 #include "AbilitySystem/CataclysmMinion.h"
 #include "AbilitySystem/CataclysmProjectile.h"
 #include "AbilitySystem/CataclysmSkillEffects.h"
@@ -1383,6 +1384,140 @@ bool FCataclysmPsykerCollapseKeepsItsFullSize::RunTest(const FString&)
 			TestTrue(TEXT("**a hit with two killed is weaker than one with none: a kill lowers its damage**"),
 					 Hit > 0.0f && Hit < HitWithNoneKilled);
 		}
+	}
+	return true;
+}
+
+// --------------------------------------------------------------------------
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(
+	FCataclysmPsykerWhatItDrewEndsAtItsDeath,
+	"Cataclysm.Psyker.EverythingItDrewGoesTheMomentItDiesMidFinale",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmPsykerWhatItDrewEndsAtItsDeath::RunTest(const FString&)
+{
+	using namespace CataclysmPsykerNovaTest;
+
+	// ISSUE #3199, the owner's play of 2026-12-06: after the Psyker died its finale's danger area kept spreading. Its
+	// death switches its Tick off, and the Tick was the only place that took its markers away. The coordinating
+	// session, 2026-12-06: everything the Psyker draws ends at its death. One Psyker is killed part way through
+	// Psychic Collapse's wind-up, with a Mind Rain circle, a Dive's line, a long ring and a tether of its own also
+	// drawn; nothing it owns may be left. CONTROL: a second Psyker, alive, drawing the same, keeps every one of them,
+	// and its finale's area lasts its whole wind-up, so it still ends at the strike as it did.
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a world"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+	CataclysmTestWorld::SilenceCriticalStrikes();
+
+	ACataclysmDungeonFloor* Room = NovaBossRoom(World);
+	if (!TestNotNull(TEXT("set-up: a round boss room"), Room))
+	{
+		return false;
+	}
+	NovaPsyker_t* Dies =
+		NovaSpawnOn<NovaPsyker_t>(World, ECataclysmTeam::Monsters, FVector(-900.0f, 600.0f, 100.0f), 100000.0f);
+	NovaPsyker_t* Lives =
+		NovaSpawnOn<NovaPsyker_t>(World, ECataclysmTeam::Monsters, FVector(900.0f, -600.0f, 100.0f), 100000.0f);
+	ACataclysmEnemyCharacter* Target =
+		NovaSpawnOn(World, ECataclysmTeam::Players, FVector(0.0f, 1200.0f, 100.0f), 100000.0f);
+	if (!TestNotNull(TEXT("set-up: the Psyker that dies"), Dies) || !TestNotNull(TEXT("set-up: the one that lives"), Lives)
+		|| !TestNotNull(TEXT("set-up: a target"), Target))
+	{
+		return false;
+	}
+
+	auto Owned = [World](const AActor* Owner, int32& Markers, int32& Wires, int32& ReachAreas)
+	{
+		Markers = 0;
+		Wires = 0;
+		ReachAreas = 0;
+		for (TActorIterator<ACataclysmTelegraphMarker> It(World); It; ++It)
+		{
+			if (It->GetOwner() == Owner && !It->IsActorBeingDestroyed())
+			{
+				++Markers;
+				ReachAreas += It->IsReachArea() ? 1 : 0;
+			}
+		}
+		for (TActorIterator<ACataclysmDeviceWire> It(World); It; ++It)
+		{
+			if (It->GetOwner() == Owner && !It->IsActorBeingDestroyed())
+			{
+				++Wires;
+			}
+		}
+	};
+
+	// EACH DRAWS THE SAME: Mind Rain's first circle, a Dive's line, a ring of 6 s as The Fall's, a tether, and last
+	// the finale's area, whose wind-up is the one running when it dies.
+	float FinaleWindUp = 0.0f;
+	for (NovaPsyker_t* Boss : {Dies, Lives})
+	{
+		Boss->bHasNovaRoom = Boss->FindItsRoom(Boss->NovaRoomCentre, Boss->NovaWallRadiusCm);
+		Boss->MirrorSplit = NovaPsyker_t::EMirrorSplit::Joined;
+		Boss->BodiesKilledAtTheJoin = 2;
+		Boss->BeginEnemyAbilityWindUp(NovaPsyker_t::MindRainAbility, Target);
+		Boss->BeginEnemyAbilityWindUp(NovaPsyker_t::DiveAbility, Target);
+		ACataclysmTelegraphMarker::ShowCircle(Boss, Boss->GetActorLocation(), 300.0f, 6.0f);
+		ACataclysmDeviceWire::Stretch(World, Boss, Boss->GetActorLocation(), Target->GetActorLocation());
+		Boss->BeginEnemyAbilityWindUp(NovaPsyker_t::PsychicCollapseAbility, Target);
+		FinaleWindUp = NovaPsyker_t::PsychicCollapseWindUpFor(Boss->BodiesKilledAtTheJoin);
+	}
+	if (!TestTrue(TEXT("set-up: it finds its room"), Dies->bHasNovaRoom))
+	{
+		return false;
+	}
+
+	int32 Markers = 0;
+	int32 Wires = 0;
+	int32 ReachAreas = 0;
+	Owned(Dies, Markers, Wires, ReachAreas);
+	AddInfo(FString::Printf(TEXT("before its death it owns %d markers (%d a reach area) and %d wires"), Markers,
+							ReachAreas, Wires));
+	if (!TestNotNull(TEXT("set-up: its finale's wind-up draws its area"), Dies->NovaDangerArea.Get())
+		|| !TestEqual(TEXT("set-up: one reach area"), ReachAreas, 1)
+		|| !TestTrue(TEXT("set-up: a rain circle, a dive line and the ring as well"), Markers >= 4)
+		|| !TestEqual(TEXT("set-up: one wire"), Wires, 1)
+		|| !TestEqual(TEXT("set-up: a rain circle placed"), Dies->MindRainCircles.Num(), 1))
+	{
+		return false;
+	}
+	const int32 LivingMarkersBefore = [&]()
+	{
+		int32 M = 0, W = 0, R = 0;
+		Owned(Lives, M, W, R);
+		return M;
+	}();
+
+	// THE DEATH, by the path a real one takes.
+	Dies->HandleDeath();
+	if (!TestTrue(TEXT("set-up: it is dead"), UCataclysmSkillEffects::IsDead(Dies)))
+	{
+		return false;
+	}
+	Owned(Dies, Markers, Wires, ReachAreas);
+	TestEqual(TEXT("**its finale's area is gone**"), ReachAreas, 0);
+	TestEqual(TEXT("**and every other marker it drew**"), Markers, 0);
+	TestEqual(TEXT("**and its tether**"), Wires, 0);
+	TestNull(TEXT("**it holds no danger area**"), Dies->NovaDangerArea.Get());
+
+	// CONTROL: THE ONE STILL ALIVE KEEPS ALL OF IT, and its finale's area lasts to the strike.
+	int32 LivingMarkers = 0;
+	int32 LivingWires = 0;
+	int32 LivingReach = 0;
+	Owned(Lives, LivingMarkers, LivingWires, LivingReach);
+	TestEqual(TEXT("CONTROL: the living one keeps every marker it drew"), LivingMarkers, LivingMarkersBefore);
+	TestEqual(TEXT("CONTROL: and its finale's area"), LivingReach, 1);
+	TestEqual(TEXT("CONTROL: and its tether"), LivingWires, 1);
+	const ACataclysmTelegraphMarker* LivingArea = Lives->NovaDangerArea.Get();
+	if (TestNotNull(TEXT("CONTROL: it holds its danger area"), LivingArea))
+	{
+		TestEqual(TEXT("CONTROL: which lasts its whole wind-up, to the strike"), LivingArea->GetLifeSpan(), FinaleWindUp,
+				  0.05f);
 	}
 	return true;
 }
