@@ -2,6 +2,102 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-06 — Psychic Collapse keeps its full 22 m radius whatever bodies are killed; a kill only lowers its damage and slows its cast
+
+**Affects:** `game/Source/Cataclysm/Character/CataclysmPsykerCharacter.h` and `.cpp` (`PsychicCollapseRadiusCm` replaces `PsychicCollapseRadiusNoneKilledCm`, `PsychicCollapseRadiusOneKilledCm`, `PsychicCollapseRadiusTwoKilledCm` and `PsychicCollapseRadiusFor`), `docs/Cataclysm_GDD_v2.md` (the Psyker's attacks row and its subsection), and `docs/Proposal_Psyker_Boss_Fight.md` (row 10, "How a kill weakens the finale", the finale table and the P3 line).
+
+### What the owner ruled, 2026-12-06
+
+"For the finale attack, I think we should keep it at it's full size regardless of how many of them you kill. Killing the mirrors only lowers damage and cast speed."
+
+So Psychic Collapse is 22 m with none, one or two of the Psyker's bodies killed. Its damage, 2600%, 1740% and 860% of a hit, and its wind-up, 3.1 s, 4.6 s and 9.3 s, stay as the coordinating session ruled them on 2026-12-05. Until now the radius shrank with them, to 14.7 m with one body killed and 7.3 m with two, from the owner's "shrink by 33% per one killed" of 2026-12-05.
+
+### What follows from it
+
+- **Walking out of the finale is no longer an escape.** From the room's middle 22 m reaches the round room's wall, so with any number of bodies killed only cover escapes it: a wall or a stone pillar, as before. The proposal's "Behind a pillar, or walked out of from the middle" for one killed and "Walked out of with time to spare" for two, and the design document's counter "Get behind a pillar, or, after a kill, walk out", now read "Behind a pillar". A kill still makes cover easier to reach: 1.5 s more with one killed and 6.2 s more with two than the 3.1 s with none.
+- **One constant, not a table.** The radius is `ACataclysmPsykerCharacter::PsychicCollapseRadiusCm`, 2200; the function that chose a radius by the bodies killed is gone, so no caller can ask for a smaller one. Its four readers (the join's log line, the strike, the ability's marker radius and the danger area drawn at its wind-up) read the constant.
+- No research was needed: this is the owner's ruling on this boss's size, not a formula.
+
+### Existing tests it changes, approved by the coordinating session on 2026-12-06
+
+- `Cataclysm.Psyker.EachBodyKilledMakesPsychicCollapseSmallerAndWeaker`, renamed `Cataclysm.Psyker.EachBodyKilledMakesPsychicCollapseWeakerAndSlowerButNotSmaller`: 22 m with one and with two killed, and after two kills the player 9 m out is struck.
+- `Cataclysm.Psyker.PsychicCollapseIsTheRuledTableWhateverTheSizeOfItsBody`: 22 m with one killed; its checks that more than two killed reads as two and fewer than none as none ask the wind-up, since the function that chose a radius is gone.
+- `Cataclysm.Psyker.PsychicCollapseIsCastFromTheMiddleAndAPillarSheltersWithoutBeingWorn`: with two killed its area is still drawn to 22 m, and the player 9 m out is marked and struck.
+- `tools/tests/test_psyker_matches_the_design.py`: `test_psychic_collapse_is_the_designed_table_by_bodies_killed` and `test_the_design_documents_subsection_states_the_same_finale` read one radius.
+
+### Tests
+
+Unreal, new: `Cataclysm.Psyker.PsychicCollapseKeepsItsFullSizeWhateverBodiesAreKilled`. In the round boss room, with none, one and two bodies killed, its ability's ring and the area drawn at its wind-up are 22 m, a creature in the open 20 m from the room's middle is marked and struck, one 9 m out is struck, and a hit with two killed is weaker than one with none. Its control is a player behind a stone pillar, who is not struck. A creature past 22 m cannot be the control, because the room's wall is at 22 m and would shelter it whatever the radius.
+
+Python, changed: the two checks in `tools/tests/test_psyker_matches_the_design.py` named above, which hold the one radius against the proposal's finale table and the design document's sentence.
+
+---
+
+## 2026-12-06 — Ordinary enemies notice the player by sight, in a cone that walls block
+
+**Affects:** `docs/Cataclysm_GDD_v2.md` ("How an enemy notices the player", under "Vertical Slice Enemy Behaviour");
+`docs/Proposal_Sight_Aggro.md`; this file. **Ruled, not yet built**: no game code, data or workbook changes here, and
+the NPC Eyes Sight System PRO plugin is not enabled in `game/Cataclysm.uproject`. Issue
+[#3188](https://github.com/sdubois777/Cataclysm/issues/3188).
+
+The owner, 2026-12-06, verbatim. First, on buying the plugin: "oh, I also got this NPC Eyes Sight System PRO from FAB
+which I thought might be a more interesting way to set up enemy aggro. So if you're in their vision that's when they
+aggro and attack? Would allow for us to do some cooler stuff later". Then: "Actually sight based aggro would also
+really help the Shadow since a lot of their abilities and passives rely on hitting from behind." Then, answering the
+proposal's questions:
+
+1. Who sees: "Cone for ordinary enemies (Recommended)".
+2. Turning away: "Yes, it can lose you (Recommended)".
+3. The plugin: "Agree, don't use it (Recommended)".
+4. What the player sees: "It's an arpg, we dont' need to let the player know enemies have realized they're nearby."
+
+**The rules**, stated in full in the design document:
+- An ordinary enemy that has noticed nobody sees in a 120° cone out to its notice distance, blocked by walls, plus a
+  3 metre ring all round.
+- Being hit makes it notice the attacker.
+- An enemy that notices calls those within 6 metres that have a clear line to it.
+- Once it has noticed somebody, it chooses the nearest hostile as today. It forgets after 5 seconds with nothing
+  hostile in sight.
+- The Boss and Cataclysm Boss rungs notice their whole room. Horde waves, rift hunters, minions and thralls keep the
+  radius.
+- **Nothing is shown to the player.** This is the owner's exception, for this system, to the practice that every
+  system needs a basic UI.
+
+**The numbers are placeholders to tune in play.** The coordinating session ruled 120°, 3 m and 6 m under the owner's
+delegation of numbers the owner has not stated. The 5 seconds were proposed with the ruling and are not derived from
+any source.
+
+**Why the game's own code and not the plugin, a judgement the owner agreed with:**
+- The plugin (version 1.3.5, read from its source in the engine's Marketplace folder) starts one operating-system
+  thread per seeing component (`NPCEyesSightProComponent.cpp` line 218).
+- On that thread it calls the blocking `LineTraceSingleByChannel` and reads positions off the game thread (line 611).
+- It finds targets with `GetAllActorsOfClass` over a class list (line 94), not by the project's sides.
+- What it adds beyond a cone and a trace is light and shadow detection, which a top-down camera cannot show the player.
+- A cone and one trace added to `UCataclysmTargetCandidates::NearestHostile`'s answer keep the cheap search of issue
+  #1547 and add no dependency. The engine's `UAISense_Sight` is the fallback.
+
+### Sources
+
+| Game | What it does | Source |
+| :-- | :-- | :-- |
+| Path of Exile 1 | A monster aggroes a target within a visibility range. Stealth "reduces the range at which a monster will aggro a target", multiplicatively. No cone and no facing | [poedb.tw/us/Stealth](https://poedb.tw/us/Stealth) |
+| Path of Exile 2, the Shadow (previewed, not released) | Entering an enemy's highlighted area makes a vision cone spread toward the player and breaks Stealth on contact. A skill, a hit landed or a hit taken also breaks it. Most bosses detect over their whole area | [poe-vault.com, the PoE2 Shadow preview](https://www.poe-vault.com/poe2/news/path-of-exile-2s-shadow-is-a-stealth-and-trap-class-with-assassin-and-infiltrator-ascendancies) (a guide site, not game text) |
+| Diablo IV | No facing rule found. Concealment is a timed stealth that attacking breaks; the breaking skill makes the enemy Vulnerable, or with an upgrade always critically strikes | [Fextralife](https://diablo4.wiki.fextralife.com/Concealment), [PureDiablo](https://www.purediablo.com/diablo4/Concealment) (they disagree on durations) |
+| Last Epoch | No official statement found. Players describe enemies attacking from off screen | [forum.lastepoch.com](https://forum.lastepoch.com/t/stop-off-screen-range-attacks/34989) (players, not developers) |
+| Grim Dawn, Titan Quest, Torchlight | No facing or from-behind rule found | [Grim Dawn combat guide](https://www.grimdawn.com/guide/gameplay/combat/) |
+
+**What the research settles:** shipped ARPGs notice by radius, and the one that adds a cone, Path of Exile 2, does it
+for a stealth mechanic and gives bosses detection over their whole arena. **What it does not settle, and is this
+game's judgement:** a cone for every ordinary enemy, the 3 metre ring, the call to allies, the time to forget and every
+number. No shipped ARPG was found that rewards a hit from behind by facing.
+
+**A correction made while writing the ruling.** The proposal first said that an enemy which has noticed the player
+never turns away. `ACataclysmEnemyController::ChooseTarget` answers the nearest hostile on every think, so an enemy
+already turns to a nearer minion and drops the player as soon as the player leaves its notice distance. The rules
+above are written against that.
+
+---
+
 ## 2026-12-06 — Three item suffixes grant a minion's chance to bleed, burn and necrose; Cold Hands and Grave Cold lay Necrosis through the minion's chance; and a thrall's blow rolls its commander's minion chances
 
 **Affects:** `docs/All_Things_Cataclysm.xlsx` (Affixes, three rows appended; Passive Effects, two nodes' rows), written by `tools/reapply_minion_ailment_affixes_workbook.py` (new), with the two nodes' rows held in `tools/reapply_death_trees_workbook.py`; `game/Data/Affixes.csv` and `game/Data/PassiveEffects.csv` (generated); `sim/cataclysm_sim/affixes.py`, `affix_ranges.py` and `naming.py`; `game/Source/Cataclysm/AbilitySystem/CataclysmSkillEffects.cpp` (`ApplyHit`, the thrall block); `game/Source/Cataclysm/Items/CataclysmItem.h` (the comment on what decides an affix's value); `docs/Cataclysm_GDD_v2.md` (the minion ailment chance paragraphs beside "Everything else is blocked unless a modifier says "minion"", and the dilution paragraph under "Prefixes and Suffixes"). Follows issue #3184 (the `minion_<ailment>_chance` stats) and its entry below, whose "What waits on the owner" this answers.

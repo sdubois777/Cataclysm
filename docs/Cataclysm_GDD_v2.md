@@ -6387,6 +6387,38 @@ The machine-readable copy is `ABILITIES` in `sim/cataclysm_sim/enemy_abilities.p
 
   
 
+### **How an enemy notices the player**
+
+  
+
+**Ruled 2026-12-06, not yet built.** Today every enemy notices the nearest hostile within its notice distance, whichever way it faces and through walls. The owner ruled that ordinary enemies notice by sight instead. The full reasoning, the research and the comparison with the NPC Eyes Sight System PRO plugin are in `docs/Proposal_Sight_Aggro.md`; the sources are in `docs/DECISIONS.md`. Issue [#3188](https://github.com/sdubois777/Cataclysm/issues/3188).
+
+  
+
+The owner, 2026-12-06, verbatim: "Cone for ordinary enemies (Recommended)"; "Yes, it can lose you (Recommended)"; of the plugin, "Agree, don't use it (Recommended)"; and of what the player sees, "It's an arpg, we dont' need to let the player know enemies have realized they're nearby."
+
+  
+
+- **An ordinary enemy that has noticed nobody sees in a cone.** The cone is 120° wide, centred on the way the enemy faces, and reaches as far as its notice distance. A wall between the enemy and a target blocks it. The enemy also notices anything hostile within 3 metres of it, whichever way it faces.
+- **Being hit makes an enemy notice the attacker**, wherever the attacker stands.
+- **An enemy that notices somebody calls the enemies within 6 metres of it** that have a clear line to it, whichever way they face. They notice the same target.
+- **Once an enemy has noticed somebody, it chooses its target as it does today:** the nearest hostile within its notice distance, on every think, after a taunt, a Quarry mark and a gadget. So it turns to a minion that is nearer than the player, as it already does.
+- **An enemy forgets.** When nothing hostile has been within its notice distance and in its line of sight for 5 seconds, it goes back to seeing only in its cone. For those 5 seconds it keeps going after the last target it had. Today an enemy drops its target at once and remembers nothing.
+- **Who keeps the radius, whichever way it faces:**
+  - an enemy at the Boss or Cataclysm Boss rung notices anything hostile in the whole room or arena it stands in;
+  - the creatures of a Horde wave, whose notice distance the arena multiplies so that the wave rushes the player;
+  - a rift's hunters, which notice the player from anywhere on the floor;
+  - the player's minions and thralls.
+- **Nothing is shown to the player**: no mark above an enemy's head and no cone on the ground. **This is the owner's exception, for this system, to the practice that every system needs a basic UI.**
+- **The plugin is not used.** The cone and the wall test are built in the game's own code, on top of the target search issue #1547 made cheap. The plugin stays installed in the engine and is not enabled in the project.
+- **Every number here is a placeholder to tune in play:** the 120° cone, the 3 metre ring, the 6 metre call and the 5 seconds to forget. The coordinating session ruled the first three under the owner's delegation of numbers the owner has not stated. The 5 seconds were proposed with the ruling, not derived from a source.
+
+  
+
+**What it changes for the Shadow.** A hit counts as from behind when the attacker stands in the 90° arc behind the target's facing. An enemy that has not noticed the player keeps facing where it faced, so a player who approaches from behind can open with a hit from behind. From Behind, Emberpierce, Gravepoint and Slipstream read that. Veilstep, Danse Macabre and Everywhere at Once count every hit as from behind already, so sight does not change them.
+
+  
+
 ### **The Imp**
 
   
@@ -7425,7 +7457,7 @@ were read for principles only, by the owner's "Inspiration is fine, copying is n
 | Mind Rain: three circles of 4.7 m, one every 0.7 s, each where the player stands as it is placed | 2 | Keep moving |
 | The Fall: the last conduit breaks and it lands, taking 50% more damage for 6 seconds | end of 2 | Be near it and spend everything |
 | Mirror Split | 3 | Kill as many of its three bodies as possible before they join |
-| Psychic Collapse: cast from the room's middle as the bodies join and every 20 seconds after, sheltered from as Psychic Nova is; by the bodies killed, 22 m, 14.7 m or 7.3 m, at 2600%, 1740% or 860% of a hit, warned for 3.1 s, 4.6 s or 9.3 s | 3 | Get behind a pillar, or, after a kill, walk out |
+| Psychic Collapse: cast from the room's middle as the bodies join and every 20 seconds after, sheltered from as Psychic Nova is; 22 m whatever the bodies killed, and by the bodies killed at 2600%, 1740% or 860% of a hit, warned for 3.1 s, 4.6 s or 9.3 s | 3 | Get behind a pillar |
 | Psychic Nova: every 20 seconds it jumps to the room's middle and, after a 2.0 s channel, strikes everything in the room at 1200% of a hit, except what a wall or a stone pillar shelters from the middle, traced as a projectile's line is | 1, 2, 3 | Get behind a pillar; only the ground it can reach is marked |
 | Psychic Bolt: a quick cast at a target beyond 3 m, at 60% of a hit, flying on past where its target stood to 44 m, the round room's width, unless something stops it first | 1, 3 | Step aside from it, or take it |
 | Psychic Pressure: an aura striking everything within 6 m of it once a second, at 40% of a hit, its reach drawn as a ring on the floor that follows it | 1, 2, 3 | Stand off, or recover the health |
@@ -7511,9 +7543,11 @@ were read for principles only, by the owner's "Inspiration is fine, copying is n
   alive, and shrink by 33% per one killed. Probably can do the same sort of thing for the damage and cast speed of
   it too". So each body casts Psychic Bolt from across the room, two seconds apart, and throws Hurled Ruin on a
   timer of its own, every 6 seconds, the three throwing as they land, 0.3 seconds apart (until the owner's sixth play,
-  every 8 seconds, first 1, 3.5 or 6 seconds after landing). Psychic Collapse's radius is 22 m, 14.7 m
-  and 7.3 m with none, one and two of its bodies killed, at 2600%, 1740% and 860% of a hit, warned for 3.1, 4.6
-  and 9.3 seconds, the same at every rung. It is cast from the room's middle and spares what a wall or a stone
+  every 8 seconds, first 1, 3.5 or 6 seconds after landing). Psychic Collapse's radius is 22 m whatever number
+  of its bodies are killed, so it always reaches the round room's wall and only cover escapes it: the owner,
+  2026-12-06, "For the finale attack, I think we should keep it at it's full size regardless of how many of them you kill. Killing the mirrors only lowers damage and cast speed." With none, one and two of its bodies killed it strikes at 2600%, 1740% and 860% of a
+  hit, warned for 3.1, 4.6 and 9.3 seconds, the same at every rung. Until 2026-12-06 its radius shrank too, to
+  14.7 m with one killed and 7.3 m with two. It is cast from the room's middle and spares what a wall or a stone
   pillar stands in front of, as Psychic Nova does, and unlike the Nova it takes no block from the pillar. Its
   largest blows struck a third as hard until then: Hurled Ruin and each Mind Rain circle 450% of a hit, Dive 600%.
   Ruled by the coordinating session; `docs/DECISIONS.md` has the reasons.

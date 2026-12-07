@@ -1165,8 +1165,9 @@ bool FCataclysmPsykerCollapseShelteredByPillars::RunTest(const FString&)
 	// THE COORDINATING SESSION, 2026-12-05: "Cast from the middle with the same cover trace. Collapse does NOT use up
 	// pillar blocks. Only the Nova and Hurled Ruin do." With none of its bodies killed, 22 m: a player behind a stone
 	// pillar is not struck and the pillar takes no block, and a creature in the open is struck. THE CONTROL: a Nova
-	// then takes a block from the same pillar, so the test can see a block taken. With two killed, 7.3 m: what stands
-	// 6 m out is struck and marked, and what stands 9 m out is neither.
+	// then takes a block from the same pillar, so the test can see a block taken. With two killed, still 22 m (the
+	// owner, 2026-12-06: "keep it at it's full size regardless of how many of them you kill"): what stands 6 m out and
+	// what stands 9 m out are both marked and struck. Until then it was 7.3 m and 9 m out was neither.
 	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
 	if (!TestNotNull(TEXT("a world"), World))
 	{
@@ -1244,7 +1245,7 @@ bool FCataclysmPsykerCollapseShelteredByPillars::RunTest(const FString&)
 	Boss->StrikeWithPsychicNova();
 	TestEqual(TEXT("CONTROL: a Nova sheltered by the same pillar takes a block from it"), Pillar->BlocksTaken(), 1);
 
-	// TWO KILLED: 7.3 M, MARKED AND STRUCK OUT TO THAT AND NO FURTHER.
+	// TWO KILLED: STILL 22 M, MARKED AND STRUCK 9 M OUT.
 	Boss->BodiesKilledAtTheJoin = 2;
 	const float SixBefore = HealthOf(SixMetresOut);
 	const float NineBefore = HealthOf(NineMetresOut);
@@ -1254,14 +1255,135 @@ bool FCataclysmPsykerCollapseShelteredByPillars::RunTest(const FString&)
 	{
 		return false;
 	}
-	TestEqual(TEXT("**its area is drawn out to 7.3 m and no further**"), Boss->NovaDangerReachCm,
-			  NovaPsyker_t::PsychicCollapseRadiusTwoKilledCm);
+	TestEqual(TEXT("**its area is drawn out to 22 m**"), Boss->NovaDangerReachCm, 2200.0f, 0.01f);
 	TestTrue(TEXT("**6 m out is marked**"), Danger->ReachAreaCovers(SixMetresOut->GetActorLocation()));
-	TestFalse(TEXT("**9 m out is not**"), Danger->ReachAreaCovers(NineMetresOut->GetActorLocation()));
+	TestTrue(TEXT("**and so is 9 m out**"), Danger->ReachAreaCovers(NineMetresOut->GetActorLocation()));
 	Boss->StrikeWithPsychicCollapse();
 	TestTrue(TEXT("**6 m out is struck**"), HealthOf(SixMetresOut) < SixBefore);
-	TestEqual(TEXT("**9 m out is not**"), HealthOf(NineMetresOut), NineBefore);
+	TestTrue(TEXT("**and so is 9 m out**"), HealthOf(NineMetresOut) < NineBefore);
 	TestEqual(TEXT("CONTROL: still no block taken by a Collapse"), Pillar->BlocksTaken(), 1);
+	return true;
+}
+
+// --------------------------------------------------------------------------
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(
+	FCataclysmPsykerCollapseKeepsItsFullSize,
+	"Cataclysm.Psyker.PsychicCollapseKeepsItsFullSizeWhateverBodiesAreKilled",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmPsykerCollapseKeepsItsFullSize::RunTest(const FString&)
+{
+	using namespace CataclysmPsykerNovaTest;
+
+	// THE PROJECT OWNER, 2026-12-06: "For the finale attack, I think we should keep it at it's full size regardless of
+	// how many of them you kill. Killing the mirrors only lowers damage and cast speed." With none, one and two bodies
+	// killed, in the round boss room whose wall is 22 m from the middle: its ability's ring and the area drawn at its
+	// wind-up are 22 m, a creature in the open 20 m from the middle is marked and struck, and with two killed so is one
+	// 9 m out, which the 7.3 m ring of two kills did not reach until that day. A hit with two killed is weaker than one
+	// with none. THE CONTROL IS A PLAYER BEHIND A STONE PILLAR, who is not struck, so the test can see a Collapse that
+	// leaves something unstruck. A creature past 22 m cannot be the control: the room's wall is at 22 m, so anything
+	// past the radius is past the wall too, and the wall would shelter it whatever the radius.
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a world"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+	CataclysmTestWorld::SilenceCriticalStrikes();
+
+	ACataclysmDungeonFloor* Room = NovaBossRoom(World);
+	const TArray<ACataclysmBreakablePillar*> Pillars = Room ? Room->StandingPillars() : TArray<ACataclysmBreakablePillar*>();
+	if (!TestNotNull(TEXT("set-up: a round boss room"), Room) || !TestEqual(TEXT("set-up: four pillars"), Pillars.Num(), 4))
+	{
+		return false;
+	}
+	NovaPsyker_t* Boss =
+		NovaSpawnOn<NovaPsyker_t>(World, ECataclysmTeam::Monsters, FVector(-900.0f, 600.0f, 100.0f), 100000.0f);
+	if (!TestNotNull(TEXT("set-up: the Psyker"), Boss))
+	{
+		return false;
+	}
+	Boss->SetAttackDamage(100.0f);
+	Boss->bHasNovaRoom = Boss->FindItsRoom(Boss->NovaRoomCentre, Boss->NovaWallRadiusCm);
+	if (!TestTrue(TEXT("set-up: it finds its room"), Boss->bHasNovaRoom)
+		|| !TestEqual(TEXT("set-up: its wall is 22 m from the middle"), Boss->NovaWallRadiusCm, 2200.0f, 1.0f))
+	{
+		return false;
+	}
+	Boss->MirrorSplit = NovaPsyker_t::EMirrorSplit::Joined;
+	const FVector Middle = Boss->NovaRoomCentre;
+	ACataclysmBreakablePillar* Pillar = Pillars[0];
+	const FVector P = (Pillar->GetActorLocation() - Middle).GetSafeNormal2D();
+	const FVector A(-P.Y, P.X, 0.0f);
+
+	// BETWEEN TWO PILLARS, 20 m out, and 9 m out the other way between two others.
+	ACataclysmPlayerCharacter* BehindThePillar = NovaPlayerAt(World, NovaOutAlong(Middle, P, 1400.0f));
+	ACataclysmEnemyCharacter* TwentyMetresOut =
+		NovaSpawnOn(World, ECataclysmTeam::Players, NovaOutAlong(Middle, P + A, 2000.0f), 100000.0f);
+	ACataclysmEnemyCharacter* NineMetresOut =
+		NovaSpawnOn(World, ECataclysmTeam::Players, NovaOutAlong(Middle, -P - A, 900.0f), 100000.0f);
+	if (!TestNotNull(TEXT("set-up: a player behind the pillar"), BehindThePillar)
+		|| !TestNotNull(TEXT("set-up: one 20 m out"), TwentyMetresOut)
+		|| !TestNotNull(TEXT("set-up: one 9 m out"), NineMetresOut))
+	{
+		return false;
+	}
+	UAbilitySystemComponent* Its = UCataclysmTargeting::AbilitySystemOf(BehindThePillar);
+	if (!TestNotNull(TEXT("set-up: the player's ability system"), Its))
+	{
+		return false;
+	}
+	Its->SetNumericAttributeBase(UCataclysmVitalAttributeSet::GetMaxHealthAttribute(), 100000.0f);
+	Its->SetNumericAttributeBase(UCataclysmVitalAttributeSet::GetHealthAttribute(), 100000.0f);
+	auto HealthOf = [](const AActor* Actor)
+	{
+		const UAbilitySystemComponent* Of = UCataclysmTargeting::AbilitySystemOf(Actor);
+		return Of ? Of->GetNumericAttribute(UCataclysmVitalAttributeSet::GetHealthAttribute()) : -1.0f;
+	};
+	if (!TestTrue(TEXT("set-up: the pillar shelters the player from the middle"),
+				  Boss->PsychicNovaShelterFor(BehindThePillar->GetActorLocation()) == Pillar))
+	{
+		return false;
+	}
+
+	float HitWithNoneKilled = -1.0f;
+	for (int32 Killed = 0; Killed <= 2; ++Killed)
+	{
+		Boss->BodiesKilledAtTheJoin = Killed;
+		const FString With = FString::Printf(TEXT("with %d killed"), Killed);
+		TestEqual(FString::Printf(TEXT("**%s, its ring is 22 m**"), *With),
+				  Boss->EnemyAbilities()[NovaPsyker_t::PsychicCollapseAbility].MarkerRadiusCm, 2200.0f, 0.01f);
+		Boss->BeginEnemyAbilityWindUp(NovaPsyker_t::PsychicCollapseAbility, TwentyMetresOut);
+		ACataclysmTelegraphMarker* Danger = Boss->NovaDangerArea.Get();
+		if (!TestNotNull(FString::Printf(TEXT("set-up: %s, its wind-up draws its area"), *With), Danger))
+		{
+			return false;
+		}
+		TestEqual(FString::Printf(TEXT("**%s, its area is drawn out to 22 m**"), *With), Boss->NovaDangerReachCm, 2200.0f,
+				  0.01f);
+		TestTrue(FString::Printf(TEXT("**%s, 20 m out is marked**"), *With),
+				 Danger->ReachAreaCovers(TwentyMetresOut->GetActorLocation()));
+
+		const float TwentyBefore = HealthOf(TwentyMetresOut);
+		const float NineBefore = HealthOf(NineMetresOut);
+		const float PlayerBefore = HealthOf(BehindThePillar);
+		Boss->StrikeWithPsychicCollapse();
+		const float Hit = TwentyBefore - HealthOf(TwentyMetresOut);
+		TestTrue(FString::Printf(TEXT("**%s, 20 m out is struck**"), *With), Hit > 0.0f);
+		TestTrue(FString::Printf(TEXT("**%s, 9 m out is struck**"), *With), HealthOf(NineMetresOut) < NineBefore);
+		TestEqual(FString::Printf(TEXT("CONTROL: %s, the player behind the pillar is not struck"), *With),
+				  HealthOf(BehindThePillar), PlayerBefore);
+		if (Killed == 0)
+		{
+			HitWithNoneKilled = Hit;
+		}
+		else if (Killed == 2)
+		{
+			TestTrue(TEXT("**a hit with two killed is weaker than one with none: a kill lowers its damage**"),
+					 Hit > 0.0f && Hit < HitWithNoneKilled);
+		}
+	}
 	return true;
 }
 
