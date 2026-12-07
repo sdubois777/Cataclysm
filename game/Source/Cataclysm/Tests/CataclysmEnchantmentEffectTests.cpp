@@ -31066,4 +31066,58 @@ bool FCataclysmGraspingDeadPullRowTest::RunTest(const FString&)
 	return true;
 }
 
+// ---------------------------------------------------------------------------
+// SIEGE BOLT'S END BURST OF 2026-12-06 (the pool's WAR-2HXB-H-4, issue #2882), worn as the real row beside a control:
+// another War heavy, which shares `Element.War` and `Slot.Heavy` and differs only in its weapon. Each stat is read as the
+// projectile asks it when fired, with the skill's tags. What the burst then does in play is `Cataclysm.EndBurst.`.
+// ---------------------------------------------------------------------------
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmSiegeBoltEndBurstRowTest,
+	"Cataclysm.SkillEnchantmentRows.SiegeBoltsEndBurstIsThreeMetresAtHalfItsDamage",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * "Your Siege Bolt bursts where its flight ends, dealing 50% of its damage to every enemy within 3 meters, and every
+ * enemy the burst catches bleeds", worn: `projectile_end_burst_metres` 3 and `projectile_end_burst_damage` 50 for Siege
+ * Bolt, and no burst for another War heavy or for Siege Bolt unworn.
+ */
+bool FCataclysmSiegeBoltEndBurstRowTest::RunTest(const FString&)
+{
+	using namespace CataclysmSkillEnchantmentRowsTest;
+	const TCHAR* const SiegeBoltRow = TEXT("Positive_Your_Siege_Bolt_bursts_where_its_flight_ends_de");
+	const TOptional<FCataclysmWeaponSkill> Bolt = RealSkill(TEXT("War"), TEXT("Siege Bolt"));
+	const TOptional<FCataclysmWeaponSkill> Other =
+		AnotherSkill(TEXT("War"), ECataclysmAbilitySlot::Heavy, TEXT("Siege Bolt"));
+	if (!TestTrue(TEXT("set-up: Siege Bolt and another War heavy are real skills"), Bolt.IsSet() && Other.IsSet()))
+	{
+		return false;
+	}
+	AddInfo(FString::Printf(TEXT("the control is %s"), *Other->Name));
+	const FName Metres(ACataclysmProjectile::EndBurstMetresStat);
+	const FName Share(ACataclysmProjectile::EndBurstDamageStat);
+	{
+		CataclysmSmallHalvesTest::FWorn Worn(SiegeBoltRow, /*bBenefit=*/true);
+		if (!TestNotNull(TEXT("set-up: a wearer in a world"), Worn.ASC()))
+		{
+			return false;
+		}
+		// THE FALLBACKS ARE THE PROJECTILE'S OWN, nought metres and 100 per cent, so a reading of either is the row's.
+		TestEqual(TEXT("worn: Siege Bolt bursts in 3 metres"), Worn.ASC()->StatForSkill(Metres, Bolt->Tags, 0.0f), 3.0f,
+				  0.001f);
+		TestEqual(TEXT("worn: at 50% of the shot's damage"), Worn.ASC()->StatForSkill(Share, Bolt->Tags, 100.0f), 50.0f,
+				  0.001f);
+		TestEqual(TEXT("CONTROL: another War heavy has no burst"), Worn.ASC()->StatForSkill(Metres, Other->Tags, 0.0f),
+				  0.0f, 0.001f);
+	}
+	{
+		CataclysmSmallHalvesTest::FWorn Bare(CataclysmEnchantmentEffectTest::BenefitWithNoEffect, /*bBenefit=*/true);
+		if (TestNotNull(TEXT("set-up: a second wearer"), Bare.ASC()))
+		{
+			TestEqual(TEXT("CONTROL: without the row, Siege Bolt has no burst"),
+					  Bare.ASC()->StatForSkill(Metres, Bolt->Tags, 0.0f), 0.0f, 0.001f);
+		}
+	}
+	return true;
+}
+
 #endif // WITH_AUTOMATION_TESTS
