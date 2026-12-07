@@ -689,13 +689,14 @@ public:
 	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Skill")
 	bool bThisUseCountedAsChannel = false;
 
-	//~ The skill-use slow. The owner's ruling of 2026-12-06: 50% less movement speed while a skill is in use
+	//~ The skill-use slow. The owner's ruling of 2026-12-06: 30% less movement speed while a skill is in use
 	//~ (`ACataclysmPlayerCharacter::SkillUseMovementSpeedShare`).
 
 	/**
 	 * Whether a press of this skill slows its user: a skill on the basic attack, Heavy, Special or Ultimate slot, unless
-	 * it is an aura or a movement skill. A support, an aura and a movement skill never slow. What a buff, a minion or a
-	 * device does after the press does not slow either: those shapes slow for their swing only (`BeginTheUseSlow`).
+	 * it is an aura, a movement skill, a self buff, a summon or a deployable. A support never slows either. So only an
+	 * attack, a curse and a projectile skill slow: the owner's answer on issue #3197, 2026-12-06, "Yes, none of them
+	 * slow (Recommended)", for gadgets, summons and self buffs.
 	 */
 	bool SlowsWhileInUse() const;
 
@@ -732,7 +733,6 @@ public:
 	 *
 	 * CALLED BY `EndAbility` FOR EVERY USE, and earlier by two shapes whose skill runs on after the act: a projectile
 	 * skill once its shots have left, because the skill stays active while they fly, and a strike that plants its weapon.
-	 * A self buff, a summon and a deployable slow for their swing only, so `BeginTheUseSlow` calls it at the press.
 	 */
 	void NoteTheActIsOver();
 
