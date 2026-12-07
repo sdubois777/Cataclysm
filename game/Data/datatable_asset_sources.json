@@ -65,19 +65,19 @@
       "asset": "DT_EmpireTreeEdges",
       "csv": "EmpireTreeEdges.csv",
       "rows": 158,
-      "csv_sha256": "72ce170b19c9be4708e7b322af37db050a0562ff36d2464592f94e771b6c2181"
+      "csv_sha256": "8a8d5093291ba75eb1363e1c503fdd5160394b84e2407c5115a27a7ce3fafd44"
     },
     {
       "asset": "DT_EmpireTreeEffects",
       "csv": "EmpireTreeEffects.csv",
       "rows": 148,
-      "csv_sha256": "33edc30a57879b61d03f55fd23b929991e1959eb150ab4b014706e63a0c98352"
+      "csv_sha256": "7dec4f1e806b397fc784a231dba5a99ca69c13bf735994412e1be90393348379"
     },
     {
       "asset": "DT_EmpireTreeNodes",
       "csv": "EmpireTreeNodes.csv",
       "rows": 159,
-      "csv_sha256": "af21c7ab695c3a3f3ff1e447c65cd26c1821847cffcb1a4419ae8ca91129eb49"
+      "csv_sha256": "2af2e10237ee2820c79387f6db90cda859fb34f6e982e8b7593236115a700e9d"
     },
     {
       "asset": "DT_EnchantmentEffects",
