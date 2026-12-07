@@ -6,9 +6,9 @@ them back, reproducing the repository's two sheets value for value; a second run
 third value is refused with nothing saved; rows moved by another branch are still found by their keys. And each is one
 `can_shotgun` row stating 1, scoped to the tag the coordinating session ruled, at weight 1.
 
-NO LONGER THE LATEST OF THE ENCHANTMENT SCRIPTS: Siege Bolt's end burst of 2026-12-06
-(`tools/apply_siege_bolt_end_burst_2026_12_06.py`) appends after these three, so this round trip compares with a copy
-that has it taken out, as slice 2's test compares with one that has these three taken out. The earlier scripts' tests
+NO LONGER THE LATEST OF THE ENCHANTMENT SCRIPTS: Siege Bolt's end burst and Conflagration's burn count of 2026-12-06
+(`tools/apply_siege_bolt_end_burst_2026_12_06.py`, `tools/apply_conflagration_burn_count_2026_12_06.py`) append after
+these three, so this round trip compares with a copy that has them taken out, as slice 2's test compares with one that has these three taken out. The earlier scripts' tests
 take these three out first (`take_out` here, called from their fixtures and from `without_the_war_trees_rows.py`).
 """
 
@@ -26,6 +26,7 @@ REPO_ROOT = pathlib.Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO_ROOT / "tools"))
 
 import apply_shotgun_enchantments_2026_12_05 as script  # noqa: E402
+import apply_conflagration_burn_count_2026_12_06 as conflagration  # noqa: E402
 import apply_siege_bolt_end_burst_2026_12_06 as siege_bolt  # noqa: E402
 
 SHEETS = ("Enchantments", "Enchantment Effects")
@@ -33,10 +34,12 @@ SHEETS = ("Enchantments", "Enchantment Effects")
 
 @pytest.fixture(scope="module")
 def repository(tmp_path_factory) -> pathlib.Path:
-    """The repository's workbook with Siege Bolt's end burst of 2026-12-06 taken out: what the three were written
-    against. It appends after these, so a round trip of these would append its own after it."""
-    workbook = tmp_path_factory.mktemp("without_the_siege_bolt_row") / "All_Things_Cataclysm.xlsx"
+    """The repository's workbook with Conflagration's burn count and Siege Bolt's end burst of 2026-12-06 taken out,
+    the latest first: what the three were written against. Both append after these, so a round trip of these would
+    append its own after them."""
+    workbook = tmp_path_factory.mktemp("without_the_later_rows") / "All_Things_Cataclysm.xlsx"
     shutil.copyfile(script.WORKBOOK, workbook)
+    conflagration.take_out(workbook)
     siege_bolt.take_out(workbook)
     return workbook
 

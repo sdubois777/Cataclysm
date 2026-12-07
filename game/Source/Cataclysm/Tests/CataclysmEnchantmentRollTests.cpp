@@ -67,7 +67,10 @@ namespace CataclysmEnchantmentRollTest
 	// 399 SINCE 2026-12-05: Death's nine skill-specific enchantments; Coffin
 	// Nail's "20%-30%", Carrion Crows' "60%-100%", and Gravebell's and Last
 	// Toll's "3-5 seconds" state one range each, and the other five none.
-	constexpr int32 StatedRanges = 399;
+	// 400 SINCE 2026-12-06: Conflagration's burn count, "its burn passes to
+	// 2-3 enemies instead of 1", states one range (DEM-ALL-A-1). Siege Bolt's
+	// end burst of the same day states none.
+	constexpr int32 StatedRanges = 400;
 
 	/** Loads a generated table so tests read the real data, not a fixture. */
 	template <typename RowType>

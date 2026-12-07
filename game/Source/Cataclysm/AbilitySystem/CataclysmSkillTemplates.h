@@ -3198,6 +3198,22 @@ public:
 	/** How many burns this activation has passed on at a death. Public so tests can read it. */
 	int32 BurnsPassedOn = 0;
 
+	/**
+	 * `burn_passes_on_death_count`: HOW MANY ENEMIES IN ALL a burn passes to when a burning enemy dies in the ring, asked
+	 * with the aura's tags. The TOTAL, not extra ones: 1 with no row, which is the aura's own behaviour, and 2-3 with
+	 * Conflagration's row "its burn passes to 2-3 enemies instead of 1" (the coordinating session's ruling of 2026-12-06).
+	 * NO BASE: the stat reads nought with no row, so the 1 is `BurnPassesOnDeathCount`'s hold at 1, and a 2-3 row reads as
+	 * the total 2-3.
+	 */
+	static const TCHAR* BurnPassesOnDeathCountStat;
+
+	/**
+	 * The count above as a whole number: FLOORED, with `KINDA_SMALL_NUMBER` added first so a sum a hair under a whole
+	 * number is not a lost enemy, and held to at least 1. The coordinating session's ruling of 2026-12-06, after the
+	 * game's other stat-driven counts (the Shadow's marks, extra strikes and the Risen Imps' extra count all floor).
+	 */
+	int32 BurnPassesOnDeathCount() const;
+
 private:
 
 	FTimerHandle PulseTimer;

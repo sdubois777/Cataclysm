@@ -1120,8 +1120,11 @@ BASE_PLUS_SINGLE_VALUES = {
 #: AND 738 OVER 596 SINCE SIEGE BOLT'S END BURST OF 2026-12-06
 #: (`tools/apply_siege_bolt_end_burst_2026_12_06.py`): two rows on one,
 #: `projectile_end_burst_metres` 3 and `projectile_end_burst_damage` 50.
-AUTHORED_ROWS = 738
-AUTHORED_ENCHANTMENTS = 596
+#: AND 739 OVER 597 SINCE CONFLAGRATION'S BURN COUNT OF 2026-12-06
+#: (`tools/apply_conflagration_burn_count_2026_12_06.py`): one row on one,
+#: `burn_passes_on_death_count` 2-3.
+AUTHORED_ROWS = 739
+AUTHORED_ENCHANTMENTS = 597
 
 #: How many rows remove their stat, measured with the 201 above. Issue #1791.
 #: Without it `test_a_removed_row_is_worded_as_a_removal` and
@@ -1207,7 +1210,10 @@ SETS_THAT_WORK = [5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18]
 #: 399 SINCE 2026-12-05, Death's nine skill-specific enchantments: Coffin
 #: Nail's "20%-30%", Carrion Crows' "60%-100%", and Gravebell's and Last Toll's
 #: "3-5 seconds" state one range each; the other five state none.
-STATED_RANGES = 399
+#: 400 SINCE 2026-12-06, Conflagration's burn count: "its burn passes to 2-3
+#: enemies instead of 1" states one range. Siege Bolt's end burst of the same
+#: day states none.
+STATED_RANGES = 400
 
 
 def read(path: pathlib.Path) -> list[dict]:

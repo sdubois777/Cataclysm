@@ -793,6 +793,11 @@ INVENTORY = {
      'FName(EndBurstDamageStat), InSkillTags, 100.0f'):
         "the share of the shot's damage that burst deals (Siege Bolt), asked "
         "once at firing with the firing skill's tags, before any blow",
+    ('game/Source/Cataclysm/AbilitySystem/CataclysmSkillTemplates.cpp',
+     'FName(BurnPassesOnDeathCountStat), SkillTags, 1.0f'):
+        "how many enemies a dying burning enemy's burn passes to inside an "
+        "aura (Conflagration), asked with the aura's tags when the enemy "
+        "dies, which is a death and not a blow",
     ('game/Source/Cataclysm/AbilitySystem/CataclysmAbilitySystemComponent.cpp',
      'FName(ShadowMarksStat), FGameplayTagContainer(), 0.0f'):
         "how many enemies the character marks (the Death trees' slice C6e, "

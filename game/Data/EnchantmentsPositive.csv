@@ -402,3 +402,4 @@ Positive_Your_projectile_skills_can_shotgun_everything_o,Your projectile skills 
 Positive_Your_trap_skills_can_shotgun_everything_one_use,Your trap skills can shotgun: everything one use sends out at once can strike the same enemy,Generic,1.0,Type.Trap,False,,0
 Positive_Your_skills_that_raise_minions_can_shotgun_ever,Your skills that raise minions can shotgun: everything one use sends out or detonates at once can strike the same enemy,Generic,1.0,Keyword.Summon,False,,0
 Positive_Your_Siege_Bolt_bursts_where_its_flight_ends_de,"Your Siege Bolt bursts where its flight ends, dealing 50% of its damage to every enemy within 3 meters, and every enemy the burst catches bleeds",Generic,3.0,"Item.Weapon.2HCrossbow, Element.War, Slot.Heavy",False,,0
+Positive_When_a_burning_enemy_dies_inside_your_Conflagrat,"When a burning enemy dies inside your Conflagration, its burn passes to 2-3 enemies instead of 1",Generic,3.0,"Element.Demonic, Slot.Aura",False,,0

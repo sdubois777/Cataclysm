@@ -759,6 +759,11 @@ const TArray<FString>& UCataclysmPlayerClassStats::StatsWithNoAttribute()
 		// bursts where its flight ends, dealing 50% of its damage in 3 metres". No base.
 		TEXT("projectile_end_burst_metres"),
 		TEXT("projectile_end_burst_damage"),
+		// How many enemies in all a burning enemy's burn passes to when it dies inside a Demonic aura, asked by
+		// UCataclysmAuraSkill::BurnPassesOnDeathCount with the aura's tags. Conflagration's row (DEM-ALL-A-1): "its burn
+		// passes to 2-3 enemies instead of 1". No base: with no row it reads nought, and the caller holds the
+		// count to at least 1, the aura's own one enemy.
+		TEXT("burn_passes_on_death_count"),
 		// A flag every group of a skill's instances asks with the skill's tags where it makes its record of whom it has
 		// struck, in UCataclysmSkillTemplate::CanShotgun: above nought, each instance of the group may strike the same
 		// enemy. The shotgun stat, ruled 2026-12-05: "all of your projectile attacks can now shotgun". No base.

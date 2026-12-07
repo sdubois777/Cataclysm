@@ -2,6 +2,33 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-06 — Conflagration's skill enchantment passes a dying enemy's burn to 2-3 enemies; the count is the total, floored and held to at least 1
+
+**Affects:** `docs/All_Things_Cataclysm.xlsx` (Enchantments and Enchantment Effects, one benefit and one effect row appended), written by `tools/apply_conflagration_burn_count_2026_12_06.py` (new); `game/Data/EnchantmentsPositive.csv` and `game/Data/EnchantmentEffects.csv` (generated); `game/Source/Cataclysm/AbilitySystem/CataclysmSkillTemplates.h` and `.cpp` (`UCataclysmAuraSkill::BurnPassesOnDeathCount`, and `OnSomeoneDied`); `game/Source/Cataclysm/Character/CataclysmPlayerClassStats.cpp` (`StatsWithNoAttribute()`). The pool row DEM-ALL-A-1 in `docs/Skill_Enchantments.md`, issue [#2882](https://github.com/sdubois777/Cataclysm/issues/2882).
+
+### What the coordinating session ruled, 2026-12-06
+
+Under the owner's delegation of unstated numbers:
+
+1. **The row:** "When a burning enemy dies inside your Conflagration, its burn passes to 2-3 enemies instead of 1", the pool's sentence verbatim, at the pool's weight of 3. One flat row of 2-3 on a new stat, `burn_passes_on_death_count`, scoped to "Element.Demonic, Slot.Aura". Conflagration is the only Demonic aura, so the scope names it alone; Blood and Iron, War's aura, is the control.
+2. **The stat is the TOTAL number of enemies, not extra ones.** It has no base, so the row's figure is the whole count. With no row the aura passes the burn to 1 enemy, its own behaviour; with the row, to 2 or 3. The enemies are the nearest living ones within the aura's existing `BurnPassesOnDeath` reach of the body, nearest first.
+3. **The count is FLOORED, with `KINDA_SMALL_NUMBER` added first, and held to at least 1.** This follows the game's other stat-driven counts, which all floor: the Shadow's marks (`CataclysmAbilitySystemComponent.cpp`, `ShadowMarksStat`), extra strikes (`CataclysmShadowImages.cpp`, `ExtraStrikesStat`) and the Risen Imps' extra count (`CataclysmRisenImps.cpp`, which also adds `KINDA_SMALL_NUMBER` first). The hold at 1 keeps the aura's own pass when the stat reads nought, which is what a character with no row reads.
+
+### The pattern
+
+The pool row names Path of Exile's Chain support as its pattern: one hit or effect continuing to several nearby enemies. This entry did not re-fetch that source. **What is this game's judgement and not read off another:** the 2-3 count, and that the count is a total read with the aura's tags.
+
+### What follows and is recorded rather than changed
+
+- **A "2-3" range rolls a whole 2 or 3**, because `UCataclysmItemValues::EnchantmentValue` rolls a range in steps of the precision it is written in.
+- **The enchantment tables state one more range**, 400 rather than 399, pinned in `tools/tests/test_enchantment_effects_match_the_row_text.py` (`STATED_RANGES`) and in `CataclysmEnchantmentRollTests.cpp` (`StatedRanges`).
+
+### Tests
+
+Unreal, new, `Cataclysm.AuraBurnPass.` (3): a burning enemy dies inside Conflagration with living enemies 1 m, 2 m and 3 m from the body and one 6 m from it. With no line, and with a line of nought, the burn passes to the nearest only. At a count of 3 all three inside the reach burn and the one outside does not. At 2.5 the two nearest burn and the third does not. Unreal, new, `Cataclysm.SkillEnchantmentRows.ConflagrationPassesItsBurnToTwoOrThreeAndBloodAndIronReadsNothing`: worn, the real row reads 3 for Conflagration, the top of its range, and nothing for Blood and Iron or unworn. Unreal, new, the probe for `burn_passes_on_death_count` in `Cataclysm.StatExemption.`. Python, new, `tools/tests/test_apply_conflagration_burn_count.py`; changed, the earlier enchantment scripts' tests take this row out first.
+
+---
+
 ## 2026-12-06 — Psychic Collapse keeps its full 22 m radius whatever bodies are killed; a kill only lowers its damage and slows its cast
 
 **Affects:** `game/Source/Cataclysm/Character/CataclysmPsykerCharacter.h` and `.cpp` (`PsychicCollapseRadiusCm` replaces `PsychicCollapseRadiusNoneKilledCm`, `PsychicCollapseRadiusOneKilledCm`, `PsychicCollapseRadiusTwoKilledCm` and `PsychicCollapseRadiusFor`), `docs/Cataclysm_GDD_v2.md` (the Psyker's attacks row and its subsection), and `docs/Proposal_Psyker_Boss_Fight.md` (row 10, "How a kill weakens the finale", the finale table and the P3 line).
