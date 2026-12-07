@@ -7453,7 +7453,7 @@ were read for principles only, by the owner's "Inspiration is fine, copying is n
 | Psychic Echo: the path the player walked in the last 3 seconds erupts | 1, 3 | Leave the glowing path and do not walk back along it |
 | Soul Anchors, each holding 30% of its maximum health | 1 | Break the anchors |
 | Ascension and Psychic Conduits, each holding 30% of its maximum health | 2 | Break the conduits |
-| Dive: a flight along a line 9.4 m wide, to the room's wall | 2 | Step off the line, or use a Movement skill |
+| Dive: a flight along a line 9.4 m wide, to the room's wall, passing over the stone pillars | 2 | Step off the line, or use a Movement skill |
 | Mind Rain: three circles of 4.7 m, one every 0.7 s, each where the player stands as it is placed | 2 | Keep moving |
 | The Fall: the last conduit breaks and it lands, taking 50% more damage for 6 seconds | end of 2 | Be near it and spend everything |
 | Mirror Split | 3 | Kill as many of its three bodies as possible before they join |
@@ -7518,6 +7518,11 @@ were read for principles only, by the owner's "Inspiration is fine, copying is n
   wall, and while it flies its body is kept inside the wall. The height is ruled by the coordinating session, so
   that the feet and the lower body stay in view: a body 7.1 metres tall at that size cannot be wholly on screen at
   the camera's pitch.
+
+- **Its Dive passes over the room's stone pillars, 2026-12-06.** The project owner, asked after a dive stopped on a
+  pillar: "Flies over pillars (Recommended)": the dive passes over the pillars to the end of its line; the pillars
+  still shelter the player from the finale and still block the player. Its body runs to the end of the line its
+  wind-up drew, and the room's wall still ends it.
 
 - **It is never fully immune**, and while it is in the air its health stops at 31% until the conduits break. The
   project owner chose this on 2026-12-04 ("Keep ban + 31% floor"), keeping the rule that no boss has a window in

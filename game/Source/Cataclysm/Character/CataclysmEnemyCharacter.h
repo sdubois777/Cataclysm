@@ -14,6 +14,7 @@ class UCataclysmVitalAttributeSet;
 class UCataclysmCombatAttributeSet;
 class UCataclysmAllResistanceAttributeSet;
 class UStaticMeshComponent;
+struct FCollisionQueryParams;
 
 /**
  * Base for every enemy.
@@ -108,6 +109,17 @@ public:
 	/** Whether a charge is running now. */
 	UFUNCTION(BlueprintPure, Category = "Cataclysm|Enemy")
 	bool IsCharging() const { return bCharging; }
+
+	/**
+	 * Adds to `Params` the actors this creature's running charge passes over rather than stopping on. Both queries a
+	 * charge step makes ask it: the sweep that stops a charge on the level (`StepCharge`) and the trace that finds the
+	 * floor under it (`SetChargeStepHeight`). Nothing by default, so a charge is stopped by every WorldStatic object.
+	 *
+	 * ONLY THE CHARGE'S OWN QUERIES. What is passed over keeps its collision, so it still blocks every body that walks
+	 * into it and every trace that is not this charge's. The Psyker's Dive passes over its room's stone pillars: the
+	 * owner's ruling on issue #3198, 2026-12-06.
+	 */
+	virtual void AddWhatItsChargePassesOver(FCollisionQueryParams& Params) const {}
 
 	/**
 	 * Its velocity as everything that asks sees it: WHILE A CHARGE RUNS, the lane's direction times the charge's speed,

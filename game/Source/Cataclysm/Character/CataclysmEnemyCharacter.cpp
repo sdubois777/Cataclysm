@@ -1889,6 +1889,8 @@ bool ACataclysmEnemyCharacter::StepCharge(float StepCm)
 	// a charge on a low obstacle and this sweep is not.
 	FCollisionQueryParams Params(SCENE_QUERY_STAT(CataclysmCharge),
 								 /*bInTraceComplex=*/false, this);
+	// LESS WHAT THIS CREATURE'S CHARGE PASSES OVER: nothing, but for the Psyker's Dive and its room's pillars. #3198.
+	AddWhatItsChargePassesOver(Params);
 
 	FHitResult Hit;
 	const bool bBlocked = World->SweepSingleByObjectType(
@@ -2005,6 +2007,8 @@ bool ACataclysmEnemyCharacter::SetChargeStepHeight(const FVector& From,
 	// cannot serve as the floor another charges along.
 	FCollisionQueryParams Params(SCENE_QUERY_STAT(CataclysmChargeFloor),
 								 /*bInTraceComplex=*/false, this);
+	// AND THE SAME THINGS PASSED OVER AS THE SWEEP IN StepCharge, so a pillar the charge passes over is not its floor.
+	AddWhatItsChargePassesOver(Params);
 
 	FHitResult Floor;
 	if (!World->LineTraceSingleByObjectType(
