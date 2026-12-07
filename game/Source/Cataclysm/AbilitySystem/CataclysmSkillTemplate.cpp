@@ -816,7 +816,7 @@ bool UCataclysmSkillTemplate::CommitAndBegin(
 		}
 	}
 
-	// AND THE SKILL-USE SLOW, the owner's ruling of 2026-12-06: 50% less movement speed while a skill is in use. Here,
+	// AND THE SKILL-USE SLOW, the owner's ruling of 2026-12-06: 30% less movement speed while a skill is in use. Here,
 	// after the swing's clip is chosen, so the swing's time is known. A PRESS OF A MOVEMENT SKILL ends the slow of every
 	// use under way and slows nothing itself: the owner's "Pressing a dash/leap ends the slow; the lasting skill keeps
 	// running." NOT FOR A FREE START, which is not a press: Follow Through's repeat and a skill a worn row starts.
@@ -889,7 +889,11 @@ bool UCataclysmSkillTemplate::IsAMovementSkill() const
 bool UCataclysmSkillTemplate::SlowsWhileInUse() const
 {
 	// MOVEMENT SKILLS ARE EXEMPT, AND AURAS, whichever slot holds them: Living Pyre is an aura on the Ultimate slot.
-	if (IsAMovementSkill() || Shape() == ECataclysmSkillShape::Aura)
+	// AND A SELF BUFF, A SUMMON AND A DEPLOYABLE, NOT EVEN FOR THEIR SWING, channelled or not: the owner's answer on
+	// issue #3197, 2026-12-06, "Yes, none of them slow (Recommended)". Only attacks, curses and projectile skills slow.
+	const ECataclysmSkillShape Kind = Shape();
+	if (IsAMovementSkill() || Kind == ECataclysmSkillShape::Aura || Kind == ECataclysmSkillShape::SelfBuff
+		|| Kind == ECataclysmSkillShape::Summon || Kind == ECataclysmSkillShape::Deployable)
 	{
 		return false;
 	}
@@ -945,18 +949,6 @@ void UCataclysmSkillTemplate::BeginTheUseSlow()
 				}
 			}), Seconds, /*bLoop=*/false);
 		}
-	}
-
-	// A SELF BUFF, A SUMMON AND A DEPLOYABLE SLOW FOR THEIR SWING ONLY: the coordinating session's ruling of 2026-12-06,
-	// "the press's own cast or swing time only, never the buff's duration or the minion's or device's life". Their skill
-	// runs on for the buff or the summoning, so its end is not the act's. A channelled one is the exception: a channel is
-	// the act for as long as it runs.
-	const ECataclysmSkillShape Kind = Shape();
-	if (!bThisUseCountedAsChannel
-		&& (Kind == ECataclysmSkillShape::SelfBuff || Kind == ECataclysmSkillShape::Summon
-			|| Kind == ECataclysmSkillShape::Deployable))
-	{
-		NoteTheActIsOver();
 	}
 }
 

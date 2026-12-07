@@ -4,9 +4,9 @@ WHY THIS EXISTS. The owner's ruling of 2026-12-06, through the coordinating sess
 speed while a skill is in use, as one named constant, made 30% later the same day ("Also, let's adjust the movespeed
 penalty while attacking to a 30% penalty instead of 50"); pressing a movement skill ends a lasting use's slow while the use
 goes on; the Ravager keystone Unstoppable removes it while an enemy is within 4 m. The slow is a final multiplier,
-applied after movement speed increases, and attack speed only shortens the slowed time. Auras, supports, movement skills,
-minions and what a buff or a device does after its press do not slow. What keeps pace with the player reads its speed
-without the slow.
+applied after movement speed increases, and attack speed only shortens the slowed time. Auras, supports, movement skills
+and minions do not slow, and nor do a self buff, a summon or a deployable, not even for their swing (the owner's answer on
+issue #3197, "Yes, none of them slow (Recommended)"). What keeps pace with the player reads its speed without the slow.
 
 WHY IT IS CHECKED FROM PYTHON. Continuous integration compiles no C++, so the `Cataclysm.SkillUseSlow.` automation tests
 never run on a pull request. These checks hold the wiring those tests measure.
@@ -17,8 +17,9 @@ WHAT IS CHECKED:
      player's speed is written through one writer that applies it last;
   2. that writer is given the Unstoppable stat's answer, and never the immunity to Slow;
   3. a press, not a free start, begins the slow or, for a movement skill, ends it, after the swing's clip is chosen;
-  4. the slots that slow are the basic attack, Heavy, Special and Ultimate, and an aura or a movement skill never does;
-  5. a self buff, a summon and a deployable slow for their swing only, and a projectile's act ends when its shots leave;
+  4. the slots that slow are the basic attack, Heavy, Special and Ultimate, and an aura, a movement skill, a self buff,
+     a summon or a deployable never does;
+  5. the swing's time is the time between swings, and a projectile's act ends when its shots leave;
   6. the slow is held a named grace of 0.05 s past the swing, so a held basic attack never reads the whole speed;
   7. what keeps pace with the player reads its speed without the slow.
 """
@@ -134,7 +135,12 @@ def test_a_press_begins_the_slow_or_for_a_movement_skill_ends_it_after_the_clip_
 
 def test_the_four_slots_slow_and_an_aura_or_a_movement_skill_never_does() -> None:
     slows = squeeze(body(code(TEMPLATE_CPP), "bool UCataclysmSkillTemplate::SlowsWhileInUse()", "the skill template"))
-    assert "if (IsAMovementSkill() || Shape() == ECataclysmSkillShape::Aura) { return false; }" in slows
+    exempt = re.search(r"if \(IsAMovementSkill\(\)((?: \|\| Kind == ECataclysmSkillShape::\w+)+)\) \{ return false; \}", slows)
+    assert exempt, "SlowsWhileInUse no longer answers no first for a movement skill and the exempt shapes"
+    shapes = set(re.findall(r"ECataclysmSkillShape::(\w+)", exempt.group(1)))
+    # The owner's answer on issue #3197, 2026-12-06: "Yes, none of them slow (Recommended)", for a gadget, a summon and a
+    # self buff. An aura was exempt before.
+    assert shapes == {"Aura", "SelfBuff", "Summon", "Deployable"}, f"the shapes that never slow are {sorted(shapes)}"
     named = set(re.findall(r"ECataclysmAbilitySlot::(\w+)", slows))
     assert named == {"BasicAttack", "Heavy", "Special", "Ultimate"}, f"the slots that slow are {sorted(named)}"
     movement = squeeze(body(code(TEMPLATE_CPP), "bool UCataclysmSkillTemplate::IsAMovementSkill()", "the template"))
@@ -142,11 +148,7 @@ def test_the_four_slots_slow_and_an_aura_or_a_movement_skill_never_does() -> Non
             in movement), "a movement skill is one by its shape or by its slot"
 
 
-def test_a_buff_summon_and_deployable_slow_for_their_swing_and_a_shot_ends_the_act_when_it_leaves() -> None:
-    begin = squeeze(body(code(TEMPLATE_CPP), "void UCataclysmSkillTemplate::BeginTheUseSlow()", "the template"))
-    for shape in ("SelfBuff", "Summon", "Deployable"):
-        assert f"Kind == ECataclysmSkillShape::{shape}" in begin, f"a {shape} no longer slows for its swing only"
-    assert begin.rstrip("} ").endswith("NoteTheActIsOver();"), "BeginTheUseSlow no longer ends their act at the press"
+def test_a_projectile_skills_act_ends_when_its_shots_leave() -> None:
     swing = squeeze(body(code(TEMPLATE_CPP), "float UCataclysmSkillTemplate::SecondsOfTheWholeSwing()", "the template"))
     assert "UCataclysmBasicAttack::SecondsBetweenSwingsFor(Mine)" in swing, (
         "the swing's time is no longer the time between swings that attack speed sets")
