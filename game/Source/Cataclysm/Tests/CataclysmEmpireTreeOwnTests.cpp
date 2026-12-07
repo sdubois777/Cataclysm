@@ -522,4 +522,98 @@ bool FCataclysmEmpireTreeRetiredOnLoadTest::RunTest(const FString&)
 	return true;
 }
 
+/**
+ * AN ACCOUNT RECORD holding a retired node loads with those points in its bank, read through
+ * `UCataclysmGameInstance::AccountFor`, the read every ordinary character's empire tree comes from. THE PATH THE
+ * OWNER'S OWN SAVE TAKES: their account held Overclock 20 and Temporal Mastery 2 on 2026-12-04, and the coordinating
+ * session asked for this path to be tested rather than read. A record is written to the mode's account slot, which ends
+ * in `_AutomationTest` while a test runs, and a game instance that holds no account reads it. CONTROL: a record holding
+ * only nodes the table has reads back unchanged. The slot is deleted before and after. Prints "RETIRED ON ACCOUNT".
+ */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmEmpireTreeRetiredOnAccountTest,
+	"Cataclysm.EmpireTree.AnAccountRecordHoldingARetiredNodeLoadsItsPointsIntoTheBank",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmEmpireTreeRetiredOnAccountTest::RunTest(const FString&)
+{
+	using namespace CataclysmEmpireTreeOwnTest;
+
+	FCataclysmCharacterPartition Partition;
+	Partition.Lethality = ECataclysmLethality::Standard;
+	Partition.Population = ECataclysmPopulation::Offline;
+	const FString Slot = UCataclysmGameInstance::AccountSlotFor(Partition);
+	// NEVER A REAL ACCOUNT SLOT: the test writes and deletes this one.
+	if (!TestTrue(TEXT("set-up: the slot is the test's own"), Slot.EndsWith(TEXT("_AutomationTest"))))
+	{
+		return false;
+	}
+	const auto DeleteTheSlot = [&Slot]()
+	{
+		WaitForTheSlot(Slot);
+		if (UGameplayStatics::DoesSaveGameExist(Slot, UCataclysmSaveWriter::UserIndex))
+		{
+			UGameplayStatics::DeleteGameInSlot(Slot, UCataclysmSaveWriter::UserIndex);
+		}
+	};
+	DeleteTheSlot();
+	ON_SCOPE_EXIT { DeleteTheSlot(); };
+
+	// Writes a record holding the tree and a bank of 1.5, then reads it through a game instance holding no account.
+	const auto ReadThrough = [&](const FCataclysmPassiveAllocation& Tree, double& OutBank,
+								 FCataclysmPassiveAllocation& OutTree, FString& OutError) -> bool
+	{
+		UCataclysmAccountSave* Record = NewObject<UCataclysmAccountSave>();
+		Record->SchemaVersion = UCataclysmAccountSave::SchemaVersionNow;
+		Record->Lethality = Partition.Lethality;
+		Record->Population = Partition.Population;
+		Record->EmpireUpgradePoints = 1.5;
+		Record->EmpireTree = Tree;
+		if (!FCataclysmSaveStorage::WriteToSlot(Record, Slot, UCataclysmSaveWriter::UserIndex, OutError))
+		{
+			return false;
+		}
+		UCataclysmGameInstance* Instance = NewObject<UCataclysmGameInstance>();
+		const UCataclysmAccountSave* Account = Instance->AccountFor(Partition);
+		if (Account == nullptr)
+		{
+			OutError = TEXT("AccountFor read nothing");
+			return false;
+		}
+		OutBank = Account->EmpireUpgradePoints;
+		OutTree = Account->EmpireTree;
+		return true;
+	};
+
+	FCataclysmPassiveAllocation Held;
+	Held.Add(StructuralIntegrity, 3);
+	Held.Add(RetiredOverclock, 20);
+	Held.Add(RetiredTemporalMastery, 2);
+	double Bank = -1.0;
+	FCataclysmPassiveAllocation Loaded;
+	FString Error;
+	const bool bRead = ReadThrough(Held, Bank, Loaded, Error);
+
+	FCataclysmPassiveAllocation LiveTree;
+	LiveTree.Add(StructuralIntegrity, 3);
+	LiveTree.Add(FortifiedGates, 1);
+	double LiveBank = -1.0;
+	FCataclysmPassiveAllocation LiveLoaded;
+	FString LiveError;
+	const bool bReadLive = ReadThrough(LiveTree, LiveBank, LiveLoaded, LiveError);
+
+	AddInfo(FString::Printf(TEXT("RETIRED ON ACCOUNT: '%s' read %s (%s), bank %g, tree %s; control read %s (%s), bank %g, "
+								 "tree %s"),
+							*Slot, bRead ? TEXT("yes") : TEXT("NO"), *Error, Bank, *Describe(Loaded),
+							bReadLive ? TEXT("yes") : TEXT("NO"), *LiveError, LiveBank, *Describe(LiveLoaded)));
+	TestTrue(TEXT("the account record holding retired nodes is written and read"), bRead);
+	TestTrue(TEXT("its bank is 1.5 + the 22 retired points"), Bank == 23.5);
+	TestEqual(TEXT("and its tree holds Structural Integrity alone"), Loaded.Nodes.Num(), 1);
+	TestEqual(TEXT("at 3 points"), Loaded.PointsIn(StructuralIntegrity), 3);
+	TestTrue(TEXT("CONTROL: the account record holding only live nodes is written and read"), bReadLive);
+	TestTrue(TEXT("with its bank unchanged"), LiveBank == 1.5);
+	TestEqual(TEXT("and both its nodes"), LiveLoaded.Nodes.Num(), 2);
+	TestEqual(TEXT("and all 4 points"), LiveLoaded.Total(), 4);
+	return true;
+}
+
 #endif // WITH_AUTOMATION_TESTS
