@@ -1611,15 +1611,17 @@ bool FCataclysmPsykerJoinAfterTwentySeconds::RunTest(const FString&)
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(
 	FCataclysmPsykerKillsShrinkTheCollapse,
-	"Cataclysm.Psyker.EachBodyKilledMakesPsychicCollapseSmallerAndWeaker",
+	"Cataclysm.Psyker.EachBodyKilledMakesPsychicCollapseWeakerAndSlowerButNotSmaller",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
 bool FCataclysmPsykerKillsShrinkTheCollapse::RunTest(const FString&)
 {
 	using namespace CataclysmPsykerTest;
 
-	// THE COORDINATING SESSION'S TABLE, 2026-12-05: none killed 22 m, 2600%, 3.1 s; one killed 14.7 m, 1740%, 4.6 s;
-	// two killed 7.3 m, 860%, 9.3 s, the same whatever the size of its body. With one body left they join at once.
+	// THE COORDINATING SESSION'S TABLE, 2026-12-05: none killed 2600%, 3.1 s; one killed 1740%, 4.6 s; two killed 860%,
+	// 9.3 s, the same whatever the size of its body. ITS RADIUS IS 22 m WHATEVER THE KILLS: the owner, 2026-12-06, "keep
+	// it at it's full size regardless of how many of them you kill" (until then 14.7 m with one killed, 7.3 m with two).
+	// With one body left they join at once.
 	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
 	if (!World)
 	{
@@ -1629,11 +1631,9 @@ bool FCataclysmPsykerKillsShrinkTheCollapse::RunTest(const FString&)
 	ON_SCOPE_EXIT { TearDown(World); };
 	CataclysmTestWorld::SilenceCriticalStrikes();
 
-	TestEqual(TEXT("**one killed: 14.7 m**"), Psyker_t::PsychicCollapseRadiusFor(1), 1470.0f, 0.001f);
-	TestEqual(TEXT("**warned for 4.6 s**"), Psyker_t::PsychicCollapseWindUpFor(1), 4.6f, 0.0001f);
+	TestEqual(TEXT("**one killed: warned for 4.6 s**"), Psyker_t::PsychicCollapseWindUpFor(1), 4.6f, 0.0001f);
 	TestEqual(TEXT("**at 1740%**"), Psyker_t::PsychicCollapseDamagePercentFor(1), 1740.0f, 0.001f);
-	TestEqual(TEXT("**two killed: 7.3 m**"), Psyker_t::PsychicCollapseRadiusFor(2), 730.0f, 0.001f);
-	TestEqual(TEXT("**warned for 9.3 s**"), Psyker_t::PsychicCollapseWindUpFor(2), 9.3f, 0.0001f);
+	TestEqual(TEXT("**two killed: warned for 9.3 s**"), Psyker_t::PsychicCollapseWindUpFor(2), 9.3f, 0.0001f);
 	TestEqual(TEXT("**at 860%**"), Psyker_t::PsychicCollapseDamagePercentFor(2), 860.0f, 0.001f);
 
 	ACataclysmEnemyCharacter* Attacker = SpawnOn(World, ECataclysmTeam::Players, FVector(-3000.0f, 0.0f, 0.0f), 1000.0f);
@@ -1668,21 +1668,21 @@ bool FCataclysmPsykerKillsShrinkTheCollapse::RunTest(const FString&)
 	}
 	TestEqual(TEXT("**two were killed**"), Boss->BodiesKilledAtTheJoin, 2);
 	const FCataclysmEnemyAbility Collapse = Boss->EnemyAbilities()[Psyker_t::PsychicCollapseAbility];
-	TestEqual(TEXT("**its ring is 7.3 m**"), Collapse.MarkerRadiusCm, 730.0f, 0.001f);
+	TestEqual(TEXT("**its ring is still 22 m**"), Collapse.MarkerRadiusCm, 2200.0f, 0.001f);
 	TestEqual(TEXT("**warned for 9.3 s**"), Collapse.WindUpSeconds, 9.3f, 0.0001f);
 
-	// ITS RING STRIKES INSIDE 7.3 M AND NOT OUTSIDE.
+	// ITS RING STRIKES 2.5 M OUT AND 9 M OUT: with two killed it was 7.3 m until 2026-12-06, and 9 m out was not struck.
 	Boss->SetAttackDamage(100.0f);
-	ACataclysmEnemyCharacter* Inside = SpawnOn(World, ECataclysmTeam::Players, FVector(250.0f, 0.0f, 0.0f), 100000.0f);
-	ACataclysmEnemyCharacter* Outside = SpawnOn(World, ECataclysmTeam::Players, FVector(0.0f, 900.0f, 0.0f), 100000.0f);
-	if (!Inside || !Outside)
+	ACataclysmEnemyCharacter* Near = SpawnOn(World, ECataclysmTeam::Players, FVector(250.0f, 0.0f, 0.0f), 100000.0f);
+	ACataclysmEnemyCharacter* NineOut = SpawnOn(World, ECataclysmTeam::Players, FVector(0.0f, 900.0f, 0.0f), 100000.0f);
+	if (!Near || !NineOut)
 	{
 		AddError(TEXT("could not spawn the two it could hit"));
 		return false;
 	}
-	Boss->UseEnemyAbility(Psyker_t::PsychicCollapseAbility, Inside, Inside->GetActorLocation());
-	TestTrue(TEXT("**the one inside its ring is struck**"), HealthOf(Inside) < 100000.0f);
-	TestEqual(TEXT("**the one outside it is not**"), HealthOf(Outside), 100000.0f);
+	Boss->UseEnemyAbility(Psyker_t::PsychicCollapseAbility, Near, Near->GetActorLocation());
+	TestTrue(TEXT("**the one 2.5 m out is struck**"), HealthOf(Near) < 100000.0f);
+	TestTrue(TEXT("**and, at its full size, so is the one 9 m out**"), HealthOf(NineOut) < 100000.0f);
 	TestEqual(TEXT("**and the next is 20 seconds away**"), Boss->NextPsychicCollapseAtSeconds,
 		static_cast<float>(World->GetTimeSeconds()) + 20.0f, 0.001f);
 	return true;
@@ -3133,7 +3133,8 @@ bool FCataclysmPsykerCollapseIsTheTableAtEverySize::RunTest(const FString&)
 
 	// UNTIL 2026-12-05 PSYCHIC COLLAPSE WAS THE CAP ON A TELEGRAPH FOR THE BODY IT STOOD IN, so a larger body at a higher
 	// rung was a larger ring. The coordinating session's table replaced it: 22 m, 14.7 m or 7.3 m by the bodies killed,
-	// whatever the body. More than two killed cannot join, and is read as two.
+	// whatever the body. Since the owner's ruling of 2026-12-06 it is 22 m whatever the kills as well, and only its
+	// wind-up and damage follow them. More than two killed cannot join, and is read as two.
 	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
 	if (!World)
 	{
@@ -3142,8 +3143,8 @@ bool FCataclysmPsykerCollapseIsTheTableAtEverySize::RunTest(const FString&)
 	}
 	ON_SCOPE_EXIT { TearDown(World); };
 
-	TestEqual(TEXT("**more than two killed is read as two**"), Psyker_t::PsychicCollapseRadiusFor(3), 730.0f, 0.001f);
-	TestEqual(TEXT("and fewer than none as none"), Psyker_t::PsychicCollapseRadiusFor(-1), 2200.0f, 0.001f);
+	TestEqual(TEXT("**more than two killed is read as two**"), Psyker_t::PsychicCollapseWindUpFor(3), 9.3f, 0.0001f);
+	TestEqual(TEXT("and fewer than none as none"), Psyker_t::PsychicCollapseWindUpFor(-1), 3.1f, 0.0001f);
 
 	Psyker_t* Boss = SpawnOn<Psyker_t>(World, ECataclysmTeam::Monsters, FVector::ZeroVector, 100000.0f);
 	if (!Boss)
@@ -3161,8 +3162,8 @@ bool FCataclysmPsykerCollapseIsTheTableAtEverySize::RunTest(const FString&)
 	TestEqual(TEXT("**and warned for 3.1 s**"),
 		Boss->EnemyAbilities()[Psyker_t::PsychicCollapseAbility].WindUpSeconds, 3.1f, 0.0001f);
 	Boss->BodiesKilledAtTheJoin = 1;
-	TestEqual(TEXT("**one killed, 14.7 m**"),
-		Boss->EnemyAbilities()[Psyker_t::PsychicCollapseAbility].MarkerRadiusCm, 1470.0f, 0.01f);
+	TestEqual(TEXT("**one killed, still 22 m**"),
+		Boss->EnemyAbilities()[Psyker_t::PsychicCollapseAbility].MarkerRadiusCm, 2200.0f, 0.01f);
 	TestEqual(TEXT("**warned for 4.6 s**"),
 		Boss->EnemyAbilities()[Psyker_t::PsychicCollapseAbility].WindUpSeconds, 4.6f, 0.0001f);
 	return true;
