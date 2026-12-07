@@ -1025,6 +1025,29 @@ void ACataclysmPlayerCharacter::ApplyMovementSpeed(float MetresPerSecond)
 	}
 
 	Movement->MaxWalkSpeed = MetresPerSecond * CentimetresPerMetre;
+	bSkillUseSlowInTheWalkSpeed = false;
+}
+
+void ACataclysmPlayerCharacter::ApplyWalkSpeedWithTheSkillUseSlow(float MetresPerSecond, bool bSlowRemoved)
+{
+	if (MetresPerSecond <= 0.0f)
+	{
+		return;
+	}
+
+	// LAST, AFTER EVERY INCREASE AND EVERY OTHER SLOW. The owner's ruling of 2026-12-06: a final multiplier.
+	const UCataclysmAbilitySystemComponent* Cataclysm =
+		Cast<const UCataclysmAbilitySystemComponent>(GetAbilitySystemComponent());
+	const bool bSlowed = !bSlowRemoved && Cataclysm && Cataclysm->IsSlowedBySkillUse();
+	ApplyMovementSpeed(bSlowed ? MetresPerSecond * SkillUseMovementSpeedShare : MetresPerSecond);
+	bSkillUseSlowInTheWalkSpeed = bSlowed && GetCharacterMovement() != nullptr;
+}
+
+float ACataclysmPlayerCharacter::WalkSpeedToKeepPaceWithCm() const
+{
+	// THE SPEED NOW, WITH THE SLOW TAKEN BACK OUT WHEN IT IS IN IT. The share is a constant above nought.
+	const float Now = Super::WalkSpeedToKeepPaceWithCm();
+	return bSkillUseSlowInTheWalkSpeed ? Now / SkillUseMovementSpeedShare : Now;
 }
 
 void ACataclysmPlayerCharacter::OnMovementSpeedChanged(const FOnAttributeChangeData& Data)
@@ -1955,6 +1978,12 @@ void ACataclysmPlayerCharacter::OnChannellingChanged(bool /*bIsChannelling*/)
 	RefreshMovementSpeed();
 }
 
+void ACataclysmPlayerCharacter::OnSkillUseSlowChanged(bool /*bIsSlowed*/)
+{
+	// WHICHEVER WAY IT WENT, THE SPEED IS WORKED OUT AGAIN, as for channelling above. The owner's ruling of 2026-12-06.
+	RefreshMovementSpeed();
+}
+
 void ACataclysmPlayerCharacter::RefreshMovementSpeed()
 {
 	const UAbilitySystemComponent* AbilitySystem = GetAbilitySystemComponent();
@@ -2005,7 +2034,8 @@ void ACataclysmPlayerCharacter::RefreshMovementSpeed()
 
 	if (!Cataclysm)
 	{
-		ApplyMovementSpeed(FromAttribute * (bImmuneToSlow ? 1.0f : Crippled));
+		// NO ABILITY SYSTEM OF OURS, SO NO USE IS COUNTED and there is no slow to apply.
+		ApplyWalkSpeedWithTheSkillUseSlow(FromAttribute * (bImmuneToSlow ? 1.0f : Crippled), /*bSlowRemoved=*/true);
 		return;
 	}
 
@@ -2028,9 +2058,13 @@ void ACataclysmPlayerCharacter::RefreshMovementSpeed()
 		AbilitySystem->GetNumericAttribute(
 			UCataclysmCombatAttributeSet::
 				GetMovementSpeedReductionSuppressedAttribute()));
+	// AND THE SKILL-USE SLOW IS REMOVED UNDER THE SAME STAT, the owner's "Yes, it removes the slow" for Unstoppable on
+	// 2026-12-06. NOT UNDER AN IMMUNITY TO SLOW, the coordinating session's ruling the same day: that immunity is about
+	// the debuff, and this is the cost of acting. Each write below passes it.
+	const bool bSkillUseSlowRemoved = Suppressed > 0.0f;
 	if (Suppressed <= 0.0f && !bImmuneToSlow)
 	{
-		ApplyMovementSpeed(Asked * Crippled * AuraFactor);
+		ApplyWalkSpeedWithTheSkillUseSlow(Asked * Crippled * AuraFactor, bSkillUseSlowRemoved);
 		return;
 	}
 
@@ -2071,7 +2105,7 @@ void ACataclysmPlayerCharacter::RefreshMovementSpeed()
 	{
 		// NO STAT LINE MEANS NOTHING TO DROP, so the answer above already is the
 		// speed. That is every character before its first refresh.
-		ApplyMovementSpeed(Asked * AuraFactor);
+		ApplyWalkSpeedWithTheSkillUseSlow(Asked * AuraFactor, bSkillUseSlowRemoved);
 		return;
 	}
 
@@ -2102,7 +2136,7 @@ void ACataclysmPlayerCharacter::RefreshMovementSpeed()
 
 	// THE TREES BASE'S ROW-BY-ROW ANSWER (issue #2912) TIMES THE AURA'S SHARE (`AuraFactor`, the damage-type auras),
 	// as the other two paths above multiply theirs. Resolved in bundle 1, 2026-11-25.
-	ApplyMovementSpeed(FMath::Max(Breakdown.Final, 0.0f) * AuraFactor);
+	ApplyWalkSpeedWithTheSkillUseSlow(FMath::Max(Breakdown.Final, 0.0f) * AuraFactor, bSkillUseSlowRemoved);
 }
 
 bool ACataclysmPlayerCharacter::MovementSpeedCanChangeUnannounced() const
@@ -3530,6 +3564,11 @@ void ACataclysmPlayerCharacter::InitAbilityActorInfo()
 	ASC->OnChannellingChanged.Remove(ChannellingChangedHandle);
 	ChannellingChangedHandle = ASC->OnChannellingChanged.AddUObject(
 		this, &ACataclysmPlayerCharacter::OnChannellingChanged);
+
+	// AND WHEN THE SKILL-USE SLOW BEGINS OR ENDS, which moves no attribute either. The owner's ruling of 2026-12-06.
+	ASC->OnSkillUseSlowChanged.Remove(SkillUseSlowChangedHandle);
+	SkillUseSlowChangedHandle = ASC->OnSkillUseSlowChanged.AddUObject(
+		this, &ACataclysmPlayerCharacter::OnSkillUseSlowChanged);
 
 	SpeedChanged.Remove(MovementSpeedChangedHandle);
 	MovementSpeedChangedHandle = SpeedChanged.AddUObject(
