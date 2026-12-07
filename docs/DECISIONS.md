@@ -2,6 +2,39 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-06 — A cleared Horde arena keeps the player and opens a stairwell in its middle
+
+**Affects:** `game/Source/Cataclysm/Dungeon/CataclysmDungeonGameMode.cpp` and `.h` (`BringTheNextWaveIn`, the new `ClearedArenasStairwellCell` and `OpenTheClearedArenasStairwell`, `StairwellDropClearanceCm` and `StairwellDropMovedToCm`); `game/Source/Cataclysm/Tests/CataclysmDungeonGameModeTests.cpp` and `CataclysmSaveLoadTests.cpp`; the Horde section of `docs/Cataclysm_GDD_v2.md`. Issue [#3205](https://github.com/sdubois777/Cataclysm/issues/3205).
+
+### The owner's words, 2026-12-06
+
+"Horde dungeons should get an exit stairwell in the middle and not automatically kick you out when the waves are killed so you can loot"
+
+### What changed
+
+1. **Killing the last creature of a Horde dungeon's last wave no longer takes the player out.** Until now the tick that found that wave dead cleared the dungeon and sent the player to the capital at once, and the last waves' drops were left on the floor.
+2. **A stairwell opens instead, on the free floor cell nearest the arena's middle.** A free cell is one that no living pawn, floor object, ground zone, entrance or exit stands on (`CellsTheFloorHolds`). Ties go to the lower row and then the lower column.
+3. **The stairwell is the ordinary stairs.** Taking it runs `HandleStairsTaken` and then `GoDownOneFloor`, which on the last floor calls `ClearEmpireDungeon`. So the clear, its empire points, the tree's clear gold, the days and the result are the same as clearing the last wave gave before; only the moment changes. The run's day does not move while the player is inside, so the wait costs no days.
+4. **Every rule that seals the stairs seals this one too**, because it is the same actor, read by the same `StairsSealedBy`. None of today's sealing rows applies to a cleared Horde arena.
+
+### Because the stairs take the player on contact
+
+The stairs have no prompt; walking into their reach takes them. Two things follow, and both are there for that reason:
+
+- **No stairwell opens under the player.** The player's own cell is held, as every living pawn's is. A player still within reach anyway must step off before the stairs will take them.
+- **Drops within reach are moved out.** Every drop within `StairwellDropClearanceCm` (250 cm, the stairs' 200 cm reach and a margin) is moved straight out to `StairwellDropMovedToCm` (300 cm) onto a floor cell. Without this, picking up a drop lying on the stairwell would take the player out of the dungeon with the rest of the loot still on the floor. The coordinating session approved the move.
+
+### The coordinating session's ruling, 2026-12-06
+
+**A death between the clear and the stairwell loses the dungeon**, as a death on any dungeon's last floor does. The clear is taken at the stairwell, not at the kill.
+
+### What this entry judges and does not derive
+
+- That the stairwell's reach and its drop clearance are the ordinary stairs' 200 cm plus a 50 cm margin, and that a moved drop lands a metre past the reach. These are first figures.
+- That a load in a cleared arena should give back a cleared arena with its stairwell. `Cataclysm.SaveLoad.AHordeArenaSavedAfterItsLastWaveLoadsClearedWithItsStairwell` measures it.
+
+---
+
 ## 2026-12-06 — Conflagration's skill enchantment passes a dying enemy's burn to 2-3 enemies; the count is the total, floored and held to at least 1
 
 **Affects:** `docs/All_Things_Cataclysm.xlsx` (Enchantments and Enchantment Effects, one benefit and one effect row appended), written by `tools/apply_conflagration_burn_count_2026_12_06.py` (new); `game/Data/EnchantmentsPositive.csv` and `game/Data/EnchantmentEffects.csv` (generated); `game/Source/Cataclysm/AbilitySystem/CataclysmSkillTemplates.h` and `.cpp` (`UCataclysmAuraSkill::BurnPassesOnDeathCount`, and `OnSomeoneDied`); `game/Source/Cataclysm/Character/CataclysmPlayerClassStats.cpp` (`StatsWithNoAttribute()`). The pool row DEM-ALL-A-1 in `docs/Skill_Enchantments.md`, issue [#2882](https://github.com/sdubois777/Cataclysm/issues/2882).

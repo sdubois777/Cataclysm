@@ -1418,6 +1418,35 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "Cataclysm|Dungeon")
 	ACataclysmDungeonStairs* PlaceStairs();
 
+	/**
+	 * The cell a cleared Horde arena's stairwell stands on: the floor cell nearest the plan's middle that
+	 * `CellsTheFloorHolds` does not hold, ties to the lower row and then column. (INDEX_NONE, INDEX_NONE) when there
+	 * is no floor or no such cell. Issue #3205.
+	 */
+	FIntPoint ClearedArenasStairwellCell() const;
+
+	/**
+	 * Puts the ordinary stairs on `ClearedArenasStairwellCell`, watching, when the last wave of a Horde dungeon from
+	 * the empire map is cleared. Issue #3205, the owner, 2026-12-06: "Horde dungeons should get an exit stairwell in
+	 * the middle and not automatically kick you out when the waves are killed so you can loot".
+	 *
+	 * BECAUSE THE STAIRS TAKE THE PLAYER ON CONTACT: a player already within their reach must step off first, and
+	 * every drop within `StairwellDropClearanceCm` is moved out to `StairwellDropMovedToCm`, onto a floor cell.
+	 * Taking them is `HandleStairsTaken`, so the clear, its rewards and its days come then, by the same call as before.
+	 *
+	 * @param Standing the player's pawn; the first player controller's when null, which is how play calls it. A
+	 *        test has no player controller (`CataclysmTestWorld.h` says why), so it hands the pawn in, as
+	 *        `GoToFloor` takes one.
+	 * @return the stairs, or null if none could be placed
+	 */
+	ACataclysmDungeonStairs* OpenTheClearedArenasStairwell(const APawn* Standing = nullptr);
+
+	/** A drop this close to a cleared arena's stairwell, along the floor, is moved: the stairs' reach and a margin. */
+	static constexpr float StairwellDropClearanceCm = 250.0f;
+
+	/** How far from the stairwell a moved drop is put: a metre past the stairs' reach. */
+	static constexpr float StairwellDropMovedToCm = 300.0f;
+
 	/** The way down, once `PlaceStairs` has run. */
 	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Dungeon")
 	TObjectPtr<ACataclysmDungeonStairs> Stairs;
