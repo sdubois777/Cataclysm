@@ -1117,8 +1117,11 @@ BASE_PLUS_SINGLE_VALUES = {
 #: AND 736 OVER 595 SINCE THE THREE SHOTGUN ENCHANTMENTS OF 2026-12-05
 #: (`tools/apply_shotgun_enchantments_2026_12_05.py`): one `can_shotgun` row on
 #: each of three, scoped to `Type.Projectile`, `Type.Trap` and `Keyword.Summon`.
-AUTHORED_ROWS = 736
-AUTHORED_ENCHANTMENTS = 595
+#: AND 738 OVER 596 SINCE SIEGE BOLT'S END BURST OF 2026-12-06
+#: (`tools/apply_siege_bolt_end_burst_2026_12_06.py`): two rows on one,
+#: `projectile_end_burst_metres` 3 and `projectile_end_burst_damage` 50.
+AUTHORED_ROWS = 738
+AUTHORED_ENCHANTMENTS = 596
 
 #: How many rows remove their stat, measured with the 201 above. Issue #1791.
 #: Without it `test_a_removed_row_is_worded_as_a_removal` and

@@ -22,6 +22,7 @@ sys.path.insert(0, str(REPO_ROOT / "tools"))
 import apply_death_skill_enchantments_slice1_2026_12_05 as death_skill_enchantments  # noqa: E402
 import apply_death_skill_enchantments_slice2_2026_12_05 as death_skill_enchantments_slice2  # noqa: E402
 import apply_shotgun_enchantments_2026_12_05 as shotgun  # noqa: E402
+import apply_siege_bolt_end_burst_2026_12_06 as siege_bolt  # noqa: E402
 import apply_skill_enchantments_2026_12_04 as skill_enchantments  # noqa: E402
 import apply_war_trees_sentences_2026_11_27 as sentences  # noqa: E402
 import reapply_war_class_stats_workbook as class_lines  # noqa: E402
@@ -38,7 +39,9 @@ def docs() -> pathlib.Path:
     shutil.copyfile(DOCS / "All_Things_Cataclysm.xlsx", folder / "All_Things_Cataclysm.xlsx")
     for tree in DOCS.glob("*_Class_Tree_*.json"):
         shutil.copyfile(tree, folder / tree.name)
-    # THE THREE SHOTGUN ENCHANTMENTS OF 2026-12-05 FIRST, the latest of all: they append after slice 2's three.
+    # SIEGE BOLT'S END BURST OF 2026-12-06 FIRST, the latest of all: it appends after the shotgun three.
+    siege_bolt.take_out(folder / "All_Things_Cataclysm.xlsx")
+    # THEN THE THREE SHOTGUN ENCHANTMENTS OF 2026-12-05: they append after slice 2's three.
     shotgun.take_out(folder / "All_Things_Cataclysm.xlsx")
     # THEN DEATH'S THREE PULL-TOWARD-THE-CAST-POINT ENCHANTMENTS OF 2026-12-05 (slice 2): they append after slice 1's
     # nine.
