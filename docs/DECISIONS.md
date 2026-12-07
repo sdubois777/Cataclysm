@@ -2,6 +2,29 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-06 — Using a skill slows the player's movement speed by 30%, not 50%
+
+**Affects:** `game/Source/Cataclysm/Character/CataclysmPlayerCharacter.h` (`ACataclysmPlayerCharacter::SkillUseMovementSpeedShare`, 0.5 to 0.7), `docs/Cataclysm_GDD_v2.md` (the paragraph under "Movement speed is measured in metres per second"), `tools/tests/test_skill_use_slow.py`, and the wording of `game/Source/Cataclysm/Tests/CataclysmSkillUseSlowTests.cpp`.
+
+### What the owner ruled, 2026-12-06
+
+"Also, let's adjust the movespeed penalty while attacking to a 30% penalty instead of 50"
+
+So while a skill is in use the player keeps 70% of its walking speed, where it kept 50% since the entry "Using a skill halves the player's movement speed while the use lasts" earlier the same day. At 5.92 m/s, the speed that entry's "2.96 m/s at your speed" was given for, the slowed speed is 4.14 m/s.
+
+### What follows from it
+
+- **Only the share changes.** Which presses slow, how long a use slows for, the 0.05 s grace, a movement skill's press ending the slow, Unstoppable removing it, an immunity to Slow not removing it, and the slow being a final multiplier all stand as that entry ruled them.
+- The Unreal tests multiply by the constant, so their expected speeds follow it with no figure changed; their wording, which said "halved", now says "slowed".
+- The owner filed #3197 (a gadget should not slow at all), #3198 and #3199 as backlog the same day. They are not part of this change.
+- No research was needed: this is the owner's choice of a constant, not a formula.
+
+### Tests
+
+Python: `tools/tests/test_skill_use_slow.py` holds the constant at 0.7, and holds the design document's 4.14 m/s to 5.92 m/s times that constant.
+
+---
+
 ## 2026-12-06 — Psychic Collapse keeps its full 22 m radius whatever bodies are killed; a kill only lowers its damage and slows its cast
 
 **Affects:** `game/Source/Cataclysm/Character/CataclysmPsykerCharacter.h` and `.cpp` (`PsychicCollapseRadiusCm` replaces `PsychicCollapseRadiusNoneKilledCm`, `PsychicCollapseRadiusOneKilledCm`, `PsychicCollapseRadiusTwoKilledCm` and `PsychicCollapseRadiusFor`), `docs/Cataclysm_GDD_v2.md` (the Psyker's attacks row and its subsection), and `docs/Proposal_Psyker_Boss_Fight.md` (row 10, "How a kill weakens the finale", the finale table and the P3 line).

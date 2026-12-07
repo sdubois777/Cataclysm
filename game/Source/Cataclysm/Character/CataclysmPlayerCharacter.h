@@ -101,9 +101,12 @@ public:
 	static constexpr float CentimetresPerMetre = 100.0f;
 
 	/**
-	 * What is left of the walking speed while a skill is in use: 0.5. The owner's choice of 2026-12-06, "50%
-	 * (Recommended)": "2.96 m/s at your speed. Backing away while attacking loses ground to most monsters but you can
-	 * still reposition."
+	 * What is left of the walking speed while a skill is in use: 0.7, a 30% slow. The owner, 2026-12-06:
+	 * "Also, let's adjust the movespeed penalty while attacking to a 30% penalty instead of 50". At the 5.92 m/s the earlier
+	 * figure was given for, that is 4.14 m/s.
+	 *
+	 * It was 0.5 from the owner's first choice the same day, "50% (Recommended)": "2.96 m/s at your speed. Backing away
+	 * while attacking loses ground to most monsters but you can still reposition."
 	 *
 	 * A FINAL MULTIPLIER, applied in `RefreshMovementSpeed` after every increase and every other slow, as ruled. Path of
 	 * Exile 2 keeps its penalty for using a skill while moving as a separate multiplier with its own "less" modifiers;
@@ -113,7 +116,7 @@ public:
 	 * enemy within 4 m, the owner's "Yes, it removes the slow". NOT REMOVED BY AN IMMUNITY TO SLOW, which is about the
 	 * Slow debuff; this is the cost of acting (the coordinating session's ruling of 2026-12-06).
 	 */
-	static constexpr float SkillUseMovementSpeedShare = 0.5f;
+	static constexpr float SkillUseMovementSpeedShare = 0.7f;
 
 	/**
 	 * The radius of the player's collision capsule, in centimetres: the
