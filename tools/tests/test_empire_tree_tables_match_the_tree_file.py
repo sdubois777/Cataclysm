@@ -197,8 +197,11 @@ def test_every_identifier_that_names_a_branch_agrees(node_rows) -> None:
                 assert row["Branch"] == branch, row["NodeName"]
                 checked += 1
     # A check that read no row would pass on any branch at all. 64 of the 159
-    # identifiers name a branch, counted on 2026-11-18.
-    assert checked == 64
+    # identifiers named a branch, counted on 2026-11-18; 66 since 2026-12-06,
+    # when Overclock and Temporal Mastery (basic_0000002m and basic_0000002r)
+    # became Charted Shortcuts and Collapsed Passages on the keys
+    # basic_expl_t3g and basic_expl_t4f.
+    assert checked == 66
 
 
 def test_no_edge_crosses_from_one_branch_to_another(node_rows, edge_rows) -> None:

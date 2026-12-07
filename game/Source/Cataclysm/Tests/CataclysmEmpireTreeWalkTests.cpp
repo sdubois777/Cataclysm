@@ -19,11 +19,13 @@
  * coordinating session's W1 to W9 of 2026-11-19 ruled on --
  *
  *   the walk    read where it is charged: the stored walk days, less the flat days (The Delver, Opportunist, Sovereign's
- *               Haste, Imperial Roads), times the share left (Pacing, Overclock, Temporal Mastery, Rapid Descent since
- *               2026-12-04, Fleet Footed), halved by Tactical Entry above 50 floors, never below one day; a Cow Level
+ *               Haste, Imperial Roads), times the share left (Pacing, Rapid Descent since 2026-12-04, Fleet Footed;
+ *               Overclock and Temporal Mastery until 2026-12-06), halved by Tactical Entry above 50 floors, never
+ *               below one day; a Cow Level
  *               not reduced; The Last Stand option one day on a city the hits scheduled over 7 days would fell
  *   the depth   added when a dungeon is made and counted in `UpgradeFloors`, so the timer grows and the hit does not:
- *               Deep Boring, Architect of Greed, Exclusionary Mapping, The Collector's Decree, Architectural Insight to
+ *               Deep Boring, Architect of Greed, Exclusionary Mapping, Charted Shortcuts and Collapsed Passages since
+ *               2026-12-06, The Collector's Decree, Architectural Insight to
  *               +10, and Infinite Depths per active type but not on the boss
  *   a clear     The Warlord's 15% to remove the soonest other dungeon on the city; Veteran's Edge's +3% a point on the
  *               award
@@ -35,8 +37,8 @@ namespace CataclysmEmpireTreeWalkTest
 {
 	// The tree file's identifiers, by the node names the table gives them.
 	const FName Pacing(TEXT("basic_00000029"));					// -2.5% walk a point, 10 points
-	const FName Overclock(TEXT("basic_0000002m"));				// -2.5% walk a point, 20 points
-	const FName TemporalMastery(TEXT("basic_0000002r"));		// -2.5% walk a point, 25 points
+	const FName ChartedShortcuts(TEXT("basic_expl_t3g"));		// -1 floor a point, 20 points (Overclock until 2026-12-06)
+	const FName CollapsedPassages(TEXT("basic_expl_t4f"));		// -1 floor a point, 25 points (Temporal Mastery until then)
 	const FName FleetFooted(TEXT("keystone_0000002b"));			// -12% walk
 	const FName TacticalEntry(TEXT("keystone_0000002d"));		// halved above 50 floors
 	const FName Opportunist(TEXT("basic_expl_t1e"));			// -1 day a point alone on its city, 5 points
@@ -129,11 +131,12 @@ namespace CataclysmEmpireTreeWalkTest
 // ---------------------------------------------------------------------------
 
 /**
- * The walk and depth nodes add up through the generated tables: Pacing, Overclock, Temporal Mastery and Rapid Descent
- * at their 65 points and Fleet Footed leave 0.975^65 x 0.88 of a walk, the simulation's `run_days_mult`; Tactical Entry
- * halves above 50; The Delver 5 days; Opportunist 5; Sovereign's Haste 10 a type to 30; Imperial Roads 10; The Last
- * Stand 7 days; Deep Boring, Architect of Greed, Exclusionary Mapping and The Collector's Decree +30
- * floors; Infinite Depths +20 a type; The Warlord 15%; Veteran's Edge +30%.
+ * The walk and depth nodes add up through the generated tables: Pacing and Rapid Descent at their 20 points and Fleet
+ * Footed leave 0.975^20 x 0.88 of a walk, the simulation's `run_days_mult`; Tactical Entry halves above 50; The Delver 5
+ * days; Opportunist 5; Sovereign's Haste 10 a type to 30; Imperial Roads 10; The Last Stand 7 days; Deep Boring,
+ * Architect of Greed, Exclusionary Mapping, Charted Shortcuts, Collapsed Passages and The Collector's Decree -15
+ * floors; UNTIL 2026-12-06 Overclock and Temporal Mastery were two more share nodes (0.975^65 x 0.88) and the floors
+ * were +30; Infinite Depths +20 a type; The Warlord 15%; Veteran's Edge +30%.
  */
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmEmpireTreeWalkTableTest,
 	"Cataclysm.EmpireTreeWalk.TheNodesAddUpFromTheirRows",
@@ -149,8 +152,8 @@ bool FCataclysmEmpireTreeWalkTableTest::RunTest(const FString&)
 	}
 	FCataclysmPassiveAllocation Tree;
 	Tree.Add(Pacing, 10);
-	Tree.Add(Overclock, 20);
-	Tree.Add(TemporalMastery, 25);
+	Tree.Add(ChartedShortcuts, 20);
+	Tree.Add(CollapsedPassages, 25);
 	Tree.Add(FleetFooted, 1);
 	Tree.Add(TacticalEntry, 1);
 	Tree.Add(Opportunist, 5);
@@ -171,8 +174,9 @@ bool FCataclysmEmpireTreeWalkTableTest::RunTest(const FString&)
 	Tree.SetChosenOption(Vanguard, 1);
 	Tree.SetChosenOption(Zenith, 2);
 	const FCataclysmEmpireTreeBonuses Held = BonusesOf(Tree);
-	// RAPID DESCENT'S 10 POINTS ARE IN IT SINCE 2026-12-04, the owner's "-2.5% per point": 55 + 10 = 65.
-	const float SimulationsShare = FMath::Pow(0.975f, 65.0f) * 0.88f;
+	// RAPID DESCENT'S 10 POINTS ARE IN IT SINCE 2026-12-04, the owner's "-2.5% per point"; OVERCLOCK'S 20 AND TEMPORAL
+	// MASTERY'S 25 LEFT IT ON 2026-12-06, when they became floor nodes: 10 + 10 = 20.
+	const float SimulationsShare = FMath::Pow(0.975f, 20.0f) * 0.88f;
 
 	AddInfo(FString::Printf(TEXT("WALK TABLE: share %.4f (simulation %.4f), halve above %d, Delver %.1f, alone %.1f, per type "
 								 "%.1f to %.1f, Fallen City %.1f, Last Stand %d; floors %d and %d a type; "
@@ -190,7 +194,7 @@ bool FCataclysmEmpireTreeWalkTableTest::RunTest(const FString&)
 	TestEqual(TEXT("to 30"), Held.WalkDaysFewerPerActiveTypeCap, 30.0f, 0.0001f);
 	TestEqual(TEXT("Imperial Roads at 10 points: 10 days"), Held.WalkDaysFewerOnFallenCities, 10.0f, 0.0001f);
 	TestEqual(TEXT("The Last Stand: 7 days"), Held.OneDayWalkWithinDaysOfFalling, 7);
-	TestEqual(TEXT("+10 +20 -10 +10 floors"), Held.FloorsAdded, 30);
+	TestEqual(TEXT("+10 +20 -10 -20 -25 +10 floors"), Held.FloorsAdded, -15);
 	TestEqual(TEXT("Infinite Depths at 10 points: 20 a type"), Held.FloorsAddedPerActiveType, 20);
 	TestEqual(TEXT("The Warlord: 15%"), Held.RemoveAnotherDungeonChance, 0.15f, 0.0001f);
 	TestEqual(TEXT("Veteran's Edge at 10 points: +30%"), Held.EmpirePointsIncrease, 0.30f, 0.0001f);
@@ -379,12 +383,17 @@ bool FCataclysmEmpireTreeWalkConditionsTest::RunTest(const FString&)
  * its 10 points is the whole one-day-a-floor rate: the owner's 20-floor dungeon walked in one day, and so did every other
  * depth. The figures are the ones the owner was shown:
  *
- *   the owner's tree     Pacing 10, Overclock 20, Temporal Mastery 2, Fleet Footed, Rapid Descent 10, Opportunist 5 and
- *                        Tactical Entry, from their account record: 20 x 0.975^42 x 0.88 = 6.08 days for 20 floors
- *   the control          the same tree without Rapid Descent: 20 x 0.975^32 x 0.88 = 7.83, so the node is worth 22%
- *   the whole stack      every share node (0.975^65 x 0.88), The Delver's 5, Opportunist's 5 alone on its city, Tactical
+ *   the owner's tree     Pacing 10, Fleet Footed, Rapid Descent 10, Opportunist 5 and Tactical Entry, from their
+ *                        account record: 20 x 0.975^20 x 0.88 = 10.61 days for 20 floors
+ *   the control          the same tree without Rapid Descent: 20 x 0.975^10 x 0.88 = 13.66, so the node is worth 22%
+ *   the whole stack      every share node (0.975^20 x 0.88), The Delver's 5, Opportunist's 5 alone on its city, Tactical
  *                        Entry, a 51-floor dungeon storing 39 days under a 12-day city upgrade:
- *                        (39 - 5 - 5) x 0.975^65 x 0.88 / 2 = 2.46, the owner's "fifty floors in a couple of days"
+ *                        (39 - 5 - 5) x 0.975^20 x 0.88 / 2 = 7.69
+ *
+ * UNTIL 2026-12-06 THE OWNER'S TREE ALSO HELD OVERCLOCK 20 AND TEMPORAL MASTERY 2, and the figures were 6.08, 7.83 and
+ * 2.46, the last the owner's "fifty floors in a couple of days". Those two nodes became floor nodes that day and the
+ * points in them go back to the bank when the save loads; the whole stack's 7.69 days is with the owner, who has been
+ * asked whether to raise Pacing and Rapid Descent instead (`docs/DECISIONS.md`, 2026-12-06).
  *
  * Opportunist does not reach the first two: `Walk` stands on no city. Its dungeon is placed alone on a Bulwark for the
  * third.
@@ -403,8 +412,6 @@ bool FCataclysmEmpireTreeWalkRapidDescentTest::RunTest(const FString&)
 	}
 	FCataclysmPassiveAllocation OwnersTree;
 	OwnersTree.Add(Pacing, 10);
-	OwnersTree.Add(Overclock, 20);
-	OwnersTree.Add(TemporalMastery, 2);
 	OwnersTree.Add(FleetFooted, 1);
 	OwnersTree.Add(Opportunist, 5);
 	OwnersTree.Add(TacticalEntry, 1);
@@ -413,8 +420,6 @@ bool FCataclysmEmpireTreeWalkRapidDescentTest::RunTest(const FString&)
 
 	FCataclysmPassiveAllocation WholeStack;
 	WholeStack.Add(Pacing, 10);
-	WholeStack.Add(Overclock, 20);
-	WholeStack.Add(TemporalMastery, 25);
 	WholeStack.Add(RapidDescent, 10);
 	WholeStack.Add(FleetFooted, 1);
 	WholeStack.Add(Opportunist, 5);
@@ -440,15 +445,15 @@ bool FCataclysmEmpireTreeWalkRapidDescentTest::RunTest(const FString&)
 	AddInfo(FString::Printf(TEXT("RAPID DESCENT: the owner's tree %.3f days for 20 floors (share %.4f), %.3f for 50; without "
 								 "Rapid Descent %.3f; the whole stack %.3f for 51 floors"),
 							Owner, Owners.WalkTimeFactor, OwnerFifty, Without, Stack));
-	TestEqual(TEXT("the owner's tree: 20 x 0.975^42 x 0.88"), Owner, 20.0f * FMath::Pow(0.975f, 42.0f) * 0.88f, 0.001f);
-	TestEqual(TEXT("which is about 6.1 days"), Owner, 6.08f, 0.01f);
-	TestEqual(TEXT("and 50 floors about 15"), OwnerFifty, 15.19f, 0.01f);
-	TestEqual(TEXT("the control without Rapid Descent: about 7.8"), Without, 7.83f, 0.01f);
+	TestEqual(TEXT("the owner's tree: 20 x 0.975^20 x 0.88"), Owner, 20.0f * FMath::Pow(0.975f, 20.0f) * 0.88f, 0.001f);
+	TestEqual(TEXT("which is about 10.6 days"), Owner, 10.61f, 0.01f);
+	TestEqual(TEXT("and 50 floors about 26.5"), OwnerFifty, 26.52f, 0.01f);
+	TestEqual(TEXT("the control without Rapid Descent: about 13.7"), Without, 13.66f, 0.01f);
 	TestTrue(TEXT("Rapid Descent shortens the walk"), Owner < Without);
 	TestEqual(TEXT("by 0.975^10 of it"), Owner / Without, FMath::Pow(0.975f, 10.0f), 0.0001f);
-	TestEqual(TEXT("the whole stack, 51 floors: (39 - 5 - 5) x 0.975^65 x 0.88 / 2"), Stack,
-			  29.0f * FMath::Pow(0.975f, 65.0f) * 0.88f * 0.5f, 0.001f);
-	TestEqual(TEXT("which is about 2.5 days"), Stack, 2.46f, 0.01f);
+	TestEqual(TEXT("the whole stack, 51 floors: (39 - 5 - 5) x 0.975^20 x 0.88 / 2"), Stack,
+			  29.0f * FMath::Pow(0.975f, 20.0f) * 0.88f * 0.5f, 0.001f);
+	TestEqual(TEXT("which is about 7.7 days"), Stack, 7.69f, 0.01f);
 	return true;
 }
 

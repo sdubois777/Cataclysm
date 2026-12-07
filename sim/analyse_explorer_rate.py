@@ -65,13 +65,45 @@ from dataclasses import replace
 
 from cataclysm_sim import policies
 from cataclysm_sim.config import (
-    TREE_EXPLORER_AS_DESIGNED,
+    TREE_EXPLORER_AS_DESIGNED as SHIPPED_EXPLORER,
     TREE_NONE,
     EmpireTree,
     SurgeMode,
     TuningConfig,
 )
 from cataclysm_sim.engine import Simulation
+
+
+#: **THE BRANCH AS IT WAS BEFORE 2026-12-06, WHICH IS WHAT THIS FILE ANALYSES.**
+#: That day Overclock and Temporal Mastery, two of the run-time nodes this
+#: analysis sized, became the floor nodes Charted Shortcuts and Collapsed
+#: Passages, in the same places and with the same points: the owner, "I think we
+#: need a few more floor reduction nodes in the explorer passive tree. Maybe
+#: replace a couple of the run time nodes." The coordinating session ruled that
+#: this file keeps its figures as a record of the earlier branch rather than
+#: re-deriving them, so the two nodes are given back their old names and
+#: descriptions in memory as the design document is read, and the shipped preset
+#: is given back its old multiplier and flat floors. `docs/DECISIONS.md` has the
+#: entry. Every figure this file prints describes the branch before that date.
+RETIRED_2026_12_06 = {
+    # today's name: (the name and description until 2026-12-06)
+    "Charted Shortcuts": ("Overclock", "-2.5% of dungeon run time per point, multiplicative."),
+    "Collapsed Passages": ("Temporal Mastery", "-2.5% of dungeon run time per point, multiplicative."),
+}
+TREE_EXPLORER_AS_DESIGNED = replace(
+    SHIPPED_EXPLORER, name="Explorer maxed (as designed until 2026-12-06)",
+    run_days_mult=0.975 ** 65 * 0.88, floor_delta=20.0)
+BEFORE_2026_12_06 = ("THESE FIGURES DESCRIBE THE EXPLORER BRANCH BEFORE 2026-12-06, when Overclock and "
+                     "Temporal Mastery became floor nodes.")
+
+
+def as_before_2026_12_06(nodes: list[dict]) -> list[dict]:
+    """The nodes with the two retired names and descriptions given back."""
+    for node in nodes:
+        data = node["data"]
+        if data.get("name") in RETIRED_2026_12_06:
+            data["name"], data["description"] = RETIRED_2026_12_06[data["name"]]
+    return nodes
 
 SIM_ROOT = pathlib.Path(__file__).resolve().parent
 TREE_JSON = SIM_ROOT.parent / "docs" / "Empire_Development_Tree_Final.json"
@@ -134,7 +166,7 @@ def load_nodes() -> dict[str, dict]:
     with open(TREE_JSON, encoding="utf-8") as handle:
         graph = json.load(handle)
     out: dict[str, dict] = {}
-    for node in graph["nodes"]:
+    for node in as_before_2026_12_06(graph["nodes"]):
         out[node["data"]["name"]] = node["data"]
         for option in node["data"].get("options") or []:
             out[option["name"]] = option
@@ -778,6 +810,7 @@ def main() -> dict:
     print("=" * 100)
     print("HOW LARGE THE EXPLORER BRANCH'S WALK-TIME PERCENTAGE SHOULD BE "
           "-- issue #1383")
+    print(BEFORE_2026_12_06)
     print("=" * 100)
     print()
     bounds = section_one()

@@ -17,6 +17,7 @@
 #include "HAL/PlatformTime.h"
 #include "Kismet/GameplayStatics.h"
 #include "Misc/ScopeExit.h"
+#include "Player/CataclysmEmpireTree.h"
 #include "Player/CataclysmGameInstance.h"
 #include "Player/CataclysmPlayerState.h"
 #include "Save/CataclysmSaveApply.h"
@@ -48,6 +49,8 @@ namespace CataclysmEmpireTreeOwnTest
 {
 	const FName StructuralIntegrity(TEXT("basic_0000000w"));	// Architect, a root, 10 points
 	const FName FortifiedGates(TEXT("basic_arch_t1d"));			// <- Structural Integrity at 2, 8 points
+	const FName RetiredOverclock(TEXT("basic_0000002m"));		// Overclock until 2026-12-06; no row since
+	const FName RetiredTemporalMastery(TEXT("basic_0000002r"));	// Temporal Mastery until 2026-12-06; no row since
 
 	/** A world with this project's game instance and a possessed player of one partition. */
 	struct FOwnScene
@@ -377,6 +380,145 @@ bool FCataclysmEmpireTreeOwnRespecTest::RunTest(const FString&)
 	{
 		TestEqual(TEXT("holding the day the respec reached, not the day before it"), RunRead->Day, Run->Day());
 	}
+	return true;
+}
+
+/**
+ * A node the node table no longer has gives its points back to the bank, free, and leaves the allocation, while every
+ * node it still has keeps its points. Overclock (`basic_0000002m`) and Temporal
+ * Mastery (`basic_0000002r`) became Charted Shortcuts and Collapsed Passages on 2026-12-06, on new keys, so that no
+ * point spent on a run-time node became a floor point without the player choosing it; the owner's account held 22
+ * points in the two old keys. The coordinating session ruled that day that such points are returned rather than lost
+ * or moved, and `docs/DECISIONS.md` has the entry. CONTROLS: an allocation whose every node
+ * is in the table returns nothing and keeps both nodes, and with no table nothing is returned or forgotten. Prints
+ * "RETIRED".
+ */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmEmpireTreeRetiredNodesTest,
+	"Cataclysm.EmpireTree.ARetiredNodesPointsGoBackToTheBankFree",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmEmpireTreeRetiredNodesTest::RunTest(const FString&)
+{
+	using namespace CataclysmEmpireTreeOwnTest;
+
+	const UDataTable* NodeTable = UCataclysmEmpireTree::LoadNodeTable();
+	if (!TestNotNull(TEXT("set-up: DT_EmpireTreeNodes"), NodeTable))
+	{
+		return false;
+	}
+	TestTrue(TEXT("set-up: the table has no Overclock row"),
+			 UCataclysmEmpireTree::FindNode(NodeTable, RetiredOverclock) == nullptr);
+	TestTrue(TEXT("set-up: nor a Temporal Mastery row"),
+			 UCataclysmEmpireTree::FindNode(NodeTable, RetiredTemporalMastery) == nullptr);
+	TestTrue(TEXT("set-up: it has Structural Integrity's and Fortified Gates's"),
+			 UCataclysmEmpireTree::FindNode(NodeTable, StructuralIntegrity) != nullptr
+				 && UCataclysmEmpireTree::FindNode(NodeTable, FortifiedGates) != nullptr);
+
+	FCataclysmPassiveAllocation Tree;
+	Tree.Add(StructuralIntegrity, 3);
+	Tree.Add(RetiredOverclock, 20);
+	Tree.Add(RetiredTemporalMastery, 2);
+	double Bank = 1.5;
+	const int32 Returned = UCataclysmEmpireTree::ReturnPointsOfRetiredNodes(NodeTable, Tree, Bank);
+
+	FCataclysmPassiveAllocation Live;
+	Live.Add(StructuralIntegrity, 3);
+	Live.Add(FortifiedGates, 1);
+	double LiveBank = 1.5;
+	const int32 LiveReturned = UCataclysmEmpireTree::ReturnPointsOfRetiredNodes(NodeTable, Live, LiveBank);
+
+	FCataclysmPassiveAllocation NoTable;
+	NoTable.Add(RetiredOverclock, 20);
+	double NoTableBank = 0.0;
+	const int32 NoTableReturned = UCataclysmEmpireTree::ReturnPointsOfRetiredNodes(nullptr, NoTable, NoTableBank);
+
+	AddInfo(FString::Printf(TEXT("RETIRED: returned %d, bank %g, left %s; control returned %d, bank %g, left %s; no table "
+								 "returned %d, left %s"),
+							Returned, Bank, *Describe(Tree), LiveReturned, LiveBank, *Describe(Live), NoTableReturned,
+							*Describe(NoTable)));
+	TestEqual(TEXT("the 22 points of the two retired nodes come back"), Returned, 22);
+	TestTrue(TEXT("into the bank, free: 1.5 + 22"), Bank == 23.5);
+	TestEqual(TEXT("the retired nodes leave the allocation"),
+			  Tree.PointsIn(RetiredOverclock) + Tree.PointsIn(RetiredTemporalMastery), 0);
+	TestEqual(TEXT("only Structural Integrity is left"), Tree.Nodes.Num(), 1);
+	TestEqual(TEXT("with its 3 points"), Tree.PointsIn(StructuralIntegrity), 3);
+	TestEqual(TEXT("CONTROL: an allocation whose every node is in the table returns nothing"), LiveReturned, 0);
+	TestTrue(TEXT("and keeps its bank"), LiveBank == 1.5);
+	TestEqual(TEXT("and both its nodes"), Live.Nodes.Num(), 2);
+	TestEqual(TEXT("and all 4 points"), Live.Total(), 4);
+	TestEqual(TEXT("with no table, nothing is returned"), NoTableReturned, 0);
+	TestEqual(TEXT("and nothing is forgotten"), NoTable.PointsIn(RetiredOverclock), 20);
+	return true;
+}
+
+/**
+ * A Solo Self-Found character's record holding a retired node loads with those points in its bank, through the restore
+ * a load uses (`FCataclysmSaveApply::CharacterInto`). CONTROL: the same record holding only nodes the table has loads its
+ * tree and bank unchanged. Prints "RETIRED ON LOAD".
+ */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmEmpireTreeRetiredOnLoadTest,
+	"Cataclysm.EmpireTree.ARecordHoldingARetiredNodeLoadsItsPointsIntoTheBank",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmEmpireTreeRetiredOnLoadTest::RunTest(const FString&)
+{
+	using namespace CataclysmEmpireTreeOwnTest;
+
+	FOwnScene Solo = MakeScene(ECataclysmLethality::Hardcore, /*bSoloSelfFound*/ true, /*bWriting*/ false,
+							   /*bWithARun*/ false);
+	ON_SCOPE_EXIT
+	{
+		if (Solo.World)
+		{
+			Solo.World->DestroyWorld(/*bInformEngineOfWorld=*/false);
+		}
+	};
+	if (!TestTrue(TEXT("set-up: the scene was built"), Solo.IsUsable()))
+	{
+		return false;
+	}
+
+	UCataclysmCharacterSave* Record = NewObject<UCataclysmCharacterSave>();
+	const bool bGathered = FCataclysmSaveGather::CharacterFrom(*Solo.Character, *Record);
+	Record->SchemaVersion = UCataclysmCharacterSave::SchemaVersionNow;
+
+	FCataclysmPassiveAllocation Held;
+	Held.Add(StructuralIntegrity, 3);
+	Held.Add(RetiredOverclock, 20);
+	Held.Add(RetiredTemporalMastery, 2);
+	Record->PrivateEmpireTree = Held;
+	Record->PrivateEmpireUpgradePoints = 1.5;
+	int32 SkillsRefused = 0;
+	FString Why;
+	const bool bRestored = bGathered && FCataclysmSaveApply::CharacterInto(*Record, *Solo.Character, SkillsRefused, Why);
+	const double Bank = Solo.State->GetOwnEmpireUpgradePoints();
+	const FCataclysmPassiveAllocation Loaded = Solo.State->GetOwnEmpireTree();
+
+	FCataclysmPassiveAllocation LiveTree;
+	LiveTree.Add(StructuralIntegrity, 3);
+	LiveTree.Add(FortifiedGates, 1);
+	Record->PrivateEmpireTree = LiveTree;
+	Record->PrivateEmpireUpgradePoints = 1.5;
+	Solo.State->SetOwnEmpireTree(0.0, FCataclysmPassiveAllocation());
+	FString WhyLive;
+	const bool bRestoredLive = bGathered
+		&& FCataclysmSaveApply::CharacterInto(*Record, *Solo.Character, SkillsRefused, WhyLive);
+	const double LiveBank = Solo.State->GetOwnEmpireUpgradePoints();
+	const FCataclysmPassiveAllocation LiveLoaded = Solo.State->GetOwnEmpireTree();
+
+	AddInfo(FString::Printf(TEXT("RETIRED ON LOAD: restored %s (%s), bank %g, tree %s; control restored %s (%s), bank %g, "
+								 "tree %s"),
+							bRestored ? TEXT("yes") : TEXT("NO"), *Why, Bank, *Describe(Loaded),
+							bRestoredLive ? TEXT("yes") : TEXT("NO"), *WhyLive, LiveBank, *Describe(LiveLoaded)));
+	TestTrue(TEXT("set-up: the record is gathered"), bGathered);
+	TestTrue(TEXT("the record holding retired nodes is restored"), bRestored);
+	TestTrue(TEXT("its bank is 1.5 + the 22 retired points"), Bank == 23.5);
+	TestEqual(TEXT("and its tree holds Structural Integrity alone"), Loaded.Nodes.Num(), 1);
+	TestEqual(TEXT("at 3 points"), Loaded.PointsIn(StructuralIntegrity), 3);
+	TestTrue(TEXT("CONTROL: the record holding only live nodes is restored"), bRestoredLive);
+	TestTrue(TEXT("with its bank unchanged"), LiveBank == 1.5);
+	TestEqual(TEXT("and both its nodes"), LiveLoaded.Nodes.Num(), 2);
+	TestEqual(TEXT("and all 4 points"), LiveLoaded.Total(), 4);
 	return true;
 }
 

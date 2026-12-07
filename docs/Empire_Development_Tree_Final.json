@@ -1485,15 +1485,15 @@
       "dragging": false
     },
     {
-      "id": "basic_0000002m",
+      "id": "basic_expl_t3g",
       "position": {
         "x": 332.38509656688126,
         "y": 251.13559549363106
       },
       "data": {
         "kind": "basic",
-        "name": "Overclock",
-        "description": "-2.5% of dungeon run time per point, multiplicative.",
+        "name": "Charted Shortcuts",
+        "description": "-1 floors to dungeons per point.",
         "currentPoints": 0,
         "color": "#22c55e",
         "maxPoints": 20
@@ -1660,15 +1660,15 @@
       "dragging": false
     },
     {
-      "id": "basic_0000002r",
+      "id": "basic_expl_t4f",
       "position": {
         "x": 466.47712749699645,
         "y": 307.36210192264207
       },
       "data": {
         "kind": "basic",
-        "name": "Temporal Mastery",
-        "description": "-2.5% of dungeon run time per point, multiplicative.",
+        "name": "Collapsed Passages",
+        "description": "-1 floors to dungeons per point.",
         "currentPoints": 0,
         "color": "#22c55e",
         "maxPoints": 25
@@ -4550,7 +4550,7 @@
     {
       "id": "edge_expl_000000e2",
       "source": "basic_expl_t2e",
-      "target": "basic_0000002m",
+      "target": "basic_expl_t3g",
       "sourceHandle": "e",
       "targetHandle": "w",
       "type": "dependency",
@@ -4560,7 +4560,7 @@
     },
     {
       "id": "edge_expl_000000e3",
-      "source": "basic_0000002m",
+      "source": "basic_expl_t3g",
       "target": "basic_expl_t3e",
       "sourceHandle": "s",
       "targetHandle": "n",
@@ -4572,7 +4572,7 @@
     {
       "id": "edge_expl_000000e4",
       "source": "basic_expl_t3e",
-      "target": "basic_0000002r",
+      "target": "basic_expl_t4f",
       "sourceHandle": "e",
       "targetHandle": "w",
       "type": "dependency",
@@ -4582,7 +4582,7 @@
     },
     {
       "id": "edge_expl_000000e5",
-      "source": "basic_0000002r",
+      "source": "basic_expl_t4f",
       "target": "basic_expl_t4d",
       "sourceHandle": "s",
       "targetHandle": "n",
@@ -4681,7 +4681,7 @@
     },
     {
       "id": "edge_expl_000000f7",
-      "source": "basic_0000002m",
+      "source": "basic_expl_t3g",
       "target": "basic_expl_t3c",
       "sourceHandle": "s",
       "targetHandle": "n",

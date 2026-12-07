@@ -2,6 +2,56 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-06 — Overclock and Temporal Mastery become Charted Shortcuts and Collapsed Passages, two Explorer nodes that remove a floor a point
+
+**Affects:** `docs/Empire_Development_Tree_Final.json` (two nodes renamed and re-keyed, `basic_0000002m` to `basic_expl_t3g` and `basic_0000002r` to `basic_expl_t4f`, and the five edges that join them); `tools/generate_datatables.py` (`EMPIRE_TREE_BUILT`, `EMPIRE_TREE_EFFECTS`); `game/Data/EmpireTreeNodes.csv`, `EmpireTreeEffects.csv` and `EmpireTreeEdges.csv`, regenerated, with their DataTable assets; `docs/Empire_Skill_Tree_Keystones.md` (Tiers 3 and 4); `sim/cataclysm_sim/config.py` (`TREE_EXPLORER_AS_DESIGNED`, `TREE_EXPLORER_DAY_NODES_ONLY`); `sim/analyse_explorer_rate.py` and `sim/analyse_explorer_shape.py` (`RETIRED_2026_12_06`); `UCataclysmEmpireTree::ReturnPointsOfRetiredNodes` (new), called from `UCataclysmGameInstance::AccountFor` and `FCataclysmSaveApply::CharacterInto`.
+
+### What the owner asked, 2026-12-06
+
+"I think we need a few more floor reduction nodes in the explorer passive tree. Maybe replace a couple of the run time nodes. I'll leave it to you to decide where they should go but it's annoying not being able to really lower the amount of floors in a dungeon"
+
+### What the coordinating session ruled, 2026-12-06
+
+1. **Overclock (Tier 3, 20 points) and Temporal Mastery (Tier 4, 25 points) are replaced.** Pacing and Rapid Descent stay, so the branch keeps a speed route. Each new node keeps its place in the tree, its maximum points and its edges.
+2. **Charted Shortcuts (20 points) and Collapsed Passages (25 points), each "-1 floors to dungeons per point"**, the words Exclusionary Mapping already uses, and the same effect (`FloorsAdded`, -1.0). **They have new row keys**, `basic_expl_t3g` and `basic_expl_t4f`, so that no saved point in a run-time node becomes a floor point without the player choosing it.
+3. **Depth and reward are one axis, and the owner chose this.** A floor removed is a shallower dungeon, and a shallower dungeon is a poorer one. That is the rule in `CLAUDE.md`, and these nodes do not change it: the owner asked for a way to lower the floor count knowing what a floor is worth. A floor removed still shortens the walk, because a dungeon's walk is its floors, but it is not a day removed from the dungeon's default run time, so it feeds none of the day notables (Efficiency Premium, Speed Runner, One-Day Specialist).
+4. **The boss dungeon is reached by the existing flat-floor path**, as Exclusionary Mapping reaches it, with no field of its own. Its base is rolled at 100 to 150 and gains 1 floor for each ordinary dungeon cleared (N). With Exclusionary Mapping, Charted Shortcuts and Collapsed Passages all maxed, -55 floors, it is 45 to 95 + N. **At the midpoint of the base, 125, that is about 44% poorer** (70 floors against 125).
+5. **Quality over Quantity gets no new cap.** It gives +2% Magic Find for each floor removed from a dungeon's default depth, and the three floor nodes can remove 55, so +110%. The Magic Find curve already limits it: `UCataclysmDropRoll::EffectiveMagicFind` is `mf × 400 / (mf + 400)`, so +110 alone gives **86.3** effective. **The simulation does not model Magic Find**, so no simulated figure stands behind this; it is the curve's arithmetic only.
+6. **The cheap Explorer preset is kept** with the branch's remaining speed nodes, Pacing, Rapid Descent and Fleet Footed (21 points, `0.975^20 × 0.88`, x0.5304), its comment rewritten. Its multiplier is now the whole branch's.
+
+### What follows and is recorded rather than changed
+
+- **Every depth is held to at least 1 floor** where it is set: an ordinary dungeon (`CataclysmSurge.cpp`), the Fallen City and the boss dungeon. A Rift gets no tree floors.
+- **The simulation's maxed Explorer** (`TREE_EXPLORER_AS_DESIGNED`) runs at `0.975^20 × 0.88` = x0.5304 rather than `0.975^65 × 0.88` = x0.1697, and its net floors are -25 rather than +20.
+- **Rapid Descent is reached only through Charted Shortcuts** (4 points, edge `edge_expl_000000e3`), and **Speed Runner only through Collapsed Passages** (5 points, edge `edge_expl_000000e5`), as they were reached through Overclock and Temporal Mastery. **A player who wants Rapid Descent now removes at least 4 floors from every dungeon to reach it**, and one who wants Speed Runner at least 5 more. The coordinating session asked for this to be stated so the owner sees it.
+- **The two analysis scripts that sized the run-time percentage** (`sim/analyse_explorer_rate.py`, `sim/analyse_explorer_shape.py`) keep their figures as a record of the branch before this date. They give the two nodes back their old names and descriptions in memory as they read the tree, use the maxed preset as it was (x0.1697, +20 flat floors), and print that their figures describe the branch before 2026-12-06. The coordinating session's ruling.
+
+### What happens to a save that holds points in Overclock or Temporal Mastery
+
+A saved tree holds points by row key, and the old keys `basic_0000002m` and `basic_0000002r` have no row now. Before this change those points did nothing, because a node's bonuses are read from its effect rows, and they came back only through a respec, which costs days. The owner's account record held Overclock 20 and Temporal Mastery 2 on 2026-12-04, so 22 points.
+
+**The coordinating session ruled that such points go back to the bank, free, when the save loads.** `UCataclysmEmpireTree::ReturnPointsOfRetiredNodes` removes every allocation entry whose key has no row in the node table, adds its points to the bank and forgets an extra option held on such a node; with no table it changes nothing. It runs when an account record is read (`UCataclysmGameInstance::AccountFor`, which logs the points returned) and when a Solo Self-Found character's own tree is restored (`FCataclysmSaveApply::CharacterInto`). It serves any node retired later the same way. The player spends the returned points as they choose; none is placed in the new floor nodes for them.
+
+### The walk-time cost, put to the owner
+
+The 2026-09-06 ruling read the owner's "a 50 floor dungeon that only takes you a couple days" as the whole stack. Removing Overclock and Temporal Mastery takes 45 points of speed out of the branch, from x0.1697 to x0.5304. Arithmetic with the engine's walk formula, at difficulty tier 1 with Sovereign's Haste's 10 days, on a 51-floor dungeon:
+
+| | before | now | option B: 7.9% a point on Pacing and Rapid Descent |
+|---|---|---|---|
+| the tree alone | 7 days | 22 | 7 |
+| with Opportunist, The Delver, an Explorer city upgrade at its first rank and Tactical Entry (the owner's own example) | 3 | 8 | 3 |
+| the same with the city upgrade fully bought | 2 | 6 | 2 |
+
+This contradicts the 2026-09-06 reading, and Rapid Descent's -2.5% a point is the owner's ruling of 2026-12-04, so **the coordinating session put the question to the owner rather than changing either.** 6.7% a point is the smallest value that keeps the owner's example at 3 days (x0.2198). The swap is built as ruled meanwhile.
+
+### Tests
+
+- Unreal, new: `Cataclysm.EmpireTree.ARetiredNodesPointsGoBackToTheBankFree` (the function, with an allocation of live nodes as its control and no table as a second) and `Cataclysm.EmpireTree.ARecordHoldingARetiredNodeLoadsItsPointsIntoTheBank` (through `FCataclysmSaveApply::CharacterInto`, with a record of live nodes as its control). The account record's load is covered by reading the code only.
+- Python, changed with the coordinating session's approval: the two Explorer preset tests (`tools/tests/test_the_cheap_explorer_preset_matches_its_own_description.py`, `tools/tests/test_the_explorer_preset_matches_the_tree.py`), the settings block in `sim/tests/test_analysis_scripts.py`, the slice-4 names in `tools/tests/test_empire_tree_effects_match_their_texts.py`, the identifier count in `tools/tests/test_empire_tree_tables_match_the_tree_file.py` (64 to 66), the Infinite Depths control in `sim/tests/test_tiers_five_to_eight_are_winnable.py` (no flat floors on either side, since the preset's -25 held an ordinary dungeon at 1 floor), and the natural-floors campaign in `sim/tests/test_a_hit_is_sized_by_natural_floors.py` (on the preset's flat floors as they were, +20, since its claim is about a tree that adds floors). The two analysis scripts' tests that compared a script with the shipped preset now compare it with the script's own copy of the preset as it was (`sim/tests/test_explorer_rate.py`, `sim/tests/test_explorer_shape.py`), and `tools/tests/test_explorer_walk_time_shape_ruling.py` holds Overclock and Temporal Mastery as retired: this entry has to name them, and the nodes in their places have to be in the tree.
+- Unreal, changed with the coordinating session's approval: `Cataclysm.EmpireTreeWalk.TheNodesAddUpFromTheirRows` (Charted Shortcuts and Collapsed Passages in place of the two run-time nodes: a share of 0.975^20 x 0.88 and -15 floors) and `Cataclysm.EmpireTreeWalk.RapidDescentIsAShareOfTheWalkAsTheOwnerRuled` (the owner's tree without Overclock and Temporal Mastery: 10.61 days for 20 floors, 13.66 without Rapid Descent, 26.52 for 50 floors, and 7.69 for the whole stack on 51 floors).
+
+---
+
 ## 2026-12-06 — Conflagration's skill enchantment passes a dying enemy's burn to 2-3 enemies; the count is the total, floored and held to at least 1
 
 **Affects:** `docs/All_Things_Cataclysm.xlsx` (Enchantments and Enchantment Effects, one benefit and one effect row appended), written by `tools/apply_conflagration_burn_count_2026_12_06.py` (new); `game/Data/EnchantmentsPositive.csv` and `game/Data/EnchantmentEffects.csv` (generated); `game/Source/Cataclysm/AbilitySystem/CataclysmSkillTemplates.h` and `.cpp` (`UCataclysmAuraSkill::BurnPassesOnDeathCount`, and `OnSomeoneDied`); `game/Source/Cataclysm/Character/CataclysmPlayerClassStats.cpp` (`StatsWithNoAttribute()`). The pool row DEM-ALL-A-1 in `docs/Skill_Enchantments.md`, issue [#2882](https://github.com/sdubois777/Cataclysm/issues/2882).
