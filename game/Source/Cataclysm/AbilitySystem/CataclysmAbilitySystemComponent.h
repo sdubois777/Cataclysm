@@ -172,7 +172,7 @@ DECLARE_MULTICAST_DELEGATE_OneParam(FCataclysmOnChannellingChanged, bool);
 
 /**
  * Raised by `UCataclysmAbilitySystemComponent` when its character's skill-use slow begins and when it ends, with
- * whether it is slowed now. The owner's ruling of 2026-12-06: 50% less movement speed while a skill is in use.
+ * whether it is slowed now. The owner's ruling of 2026-12-06: 30% less movement speed while a skill is in use.
  */
 DECLARE_MULTICAST_DELEGATE_OneParam(FCataclysmOnSkillUseSlowChanged, bool);
 
@@ -6336,7 +6336,7 @@ public:
 	 */
 	FCataclysmOnChannellingChanged OnChannellingChanged;
 
-	//~ The skill-use slow. The owner's ruling of 2026-12-06: 50% less movement speed while a skill is in use.
+	//~ The skill-use slow. The owner's ruling of 2026-12-06: 30% less movement speed while a skill is in use.
 
 	/**
 	 * Record that a use which slows its user has begun, and answer the count's epoch, which the use hands back to
