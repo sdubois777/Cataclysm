@@ -4789,11 +4789,15 @@ amazing".
 
   
 
-**A Horde dungeon has no stairs.** The way to the next floor is beating the wave in front of you.
+**A Horde dungeon has no stairs until its last wave is cleared.** The way to the next floor is beating the wave in front of you.
 
   
 
-**The last wave is cleared rather than thinned.** The ten percent rule says when the *next* wave spawns, and after the last wave there is no next one. So the last wave has to be killed to the last creature, and killing it finishes the dungeon. The dungeon's boss stands in that last wave, because every dungeon has a boss on its final floor and a Horde dungeon's final floor is its final wave — ending the dungeon at a tenth remaining would let a player beat it with the boss still standing.
+**The last wave is cleared rather than thinned.** The ten percent rule says when the *next* wave spawns, and after the last wave there is no next one. So the last wave has to be killed to the last creature, and killing it opens the way out. The dungeon's boss stands in that last wave, because every dungeon has a boss on its final floor and a Horde dungeon's final floor is its final wave — ending the dungeon at a tenth remaining would let a player beat it with the boss still standing.
+
+  
+
+**A cleared arena keeps the player, and a stairwell opens in its middle.** The owner, 2026-12-06: "Horde dungeons should get an exit stairwell in the middle and not automatically kick you out when the waves are killed so you can loot". Killing the last wave does not take the player out of the dungeon. A stairwell opens on the free floor cell nearest the arena's middle, and walking into it clears the dungeon, with the same rewards and result clearing the last wave gave before. The stairs take the player on contact, so none opens under the player, and drops lying within its reach are moved just outside it. A death before the player reaches the stairwell loses the dungeon, as a death on any dungeon's last floor does.
 
   
 
@@ -7458,7 +7462,7 @@ were read for principles only, by the owner's "Inspiration is fine, copying is n
 | Psychic Echo: the path the player walked in the last 3 seconds erupts | 1, 3 | Leave the glowing path and do not walk back along it |
 | Soul Anchors, each holding 30% of its maximum health | 1 | Break the anchors |
 | Ascension and Psychic Conduits, each holding 30% of its maximum health | 2 | Break the conduits |
-| Dive: a flight along a line 9.4 m wide, to the room's wall | 2 | Step off the line, or use a Movement skill |
+| Dive: a flight along a line 9.4 m wide, to the room's wall, passing over the stone pillars | 2 | Step off the line, or use a Movement skill |
 | Mind Rain: three circles of 4.7 m, one every 0.7 s, each where the player stands as it is placed | 2 | Keep moving |
 | The Fall: the last conduit breaks and it lands, taking 50% more damage for 6 seconds | end of 2 | Be near it and spend everything |
 | Mirror Split | 3 | Kill as many of its three bodies as possible before they join |
@@ -7523,6 +7527,11 @@ were read for principles only, by the owner's "Inspiration is fine, copying is n
   wall, and while it flies its body is kept inside the wall. The height is ruled by the coordinating session, so
   that the feet and the lower body stay in view: a body 7.1 metres tall at that size cannot be wholly on screen at
   the camera's pitch.
+
+- **Its Dive passes over the room's stone pillars, 2026-12-06.** The project owner, asked after a dive stopped on a
+  pillar: "Flies over pillars (Recommended)": the dive passes over the pillars to the end of its line; the pillars
+  still shelter the player from the finale and still block the player. Its body runs to the end of the line its
+  wind-up drew, and the room's wall still ends it.
 
 - **It is never fully immune**, and while it is in the air its health stops at 31% until the conduits break. The
   project owner chose this on 2026-12-04 ("Keep ban + 31% floor"), keeping the rule that no boss has a window in
