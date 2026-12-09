@@ -2,6 +2,76 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-09 — Batch 2 of skill enchantments: sixteen rows that need data only, from all three Cataclysms, and the first enchantments that add to an ailment chance
+
+**Affects:** `docs/All_Things_Cataclysm.xlsx` (Enchantments and Enchantment Effects, sixteen benefits and twenty effect rows appended), written by `tools/apply_skill_enchantments_batch2_2026_12_09.py` (new); `game/Data/EnchantmentsPositive.csv` and `game/Data/EnchantmentEffects.csv` (generated); the sixteen pool rows in `docs/Skill_Enchantments.md`, marked built. No game code changes. Issue [#2882](https://github.com/sdubois777/Cataclysm/issues/2882).
+
+### Said first
+
+- **THE UNREAL WINDOW HAS NOT RUN YET.** The tests and the guard proofs below are registered, not measured; this entry is updated with what the run prints. The workbook write is measured: `--check` printed "216 cell(s) would be written; nothing written (--check)", the write printed "216 cell(s) written, and read back", and a second run printed "everything is already written; nothing written".
+- **Quietus's three ailments never stay on the target.** Quietus cashes in the wearer's Poison, Bleed and Necrosis within 10 meters after its own blow, in the same swing (`CataclysmSkillTemplates.cpp`, the cash-in after the blow). So the three this row lays are dealt at once and end there; the row makes the cash-in larger, it does not leave anything ticking. The coordinating session kept the row with that reading, 2026-12-09.
+- **No new mechanism.** Every row uses a stat or an action the game already reads.
+
+### The sixteen, as built
+
+| Pool row | Skill | Sentence | Rows |
+|---|---|---|---|
+| DEM-ALL-A-6 | Conflagration | Your Conflagration has 100% Cripple chance against every enemy it burns | `cripple_chance` 100, scoped "Element.Demonic, Slot.Aura" |
+| DEM-FST-H-5 | Searing Hook | While you are below 35% health, Searing Hook strikes every enemy within 3 meters and knocks each one back | `use_hits_all_nearby` on `skill_use`, 100, Condition `health_below` 35 |
+| DEM-GAX-U-7 | Pyroclasm | Pyroclasm's hits have a 15%-25% chance to stagger | `apply_status` Stagger on `hit_dealt`, 15-25, Trigger Cooldown 0 |
+| DEM-GS-U-5 | The Whole Weight | The Whole Weight strikes a full circle | `strike_arc_at_least_degrees` 360 |
+| DEM-SPR-H-5 | Impale | Impale has a 25%-40% chance to lay Madness on its target: held in place, it attacks whatever stands beside it | `madness_chance` 25-40 |
+| DEM-SW-H-5 | Quench | Quench cuts a full circle around you, but deals 20% less damage | `melee_arc_full_circle` 1; `attack_damage` and `spell_damage` more -20 |
+| DEM-WND-H-3 | Malefice | Malefice has 100% Shred chance, so it always has a curse to copy | `shred_chance` 100 |
+| DEM-WHP-H-6 | Searing Lash | Searing Lash has 100% Weaken chance | `weaken_chance` 100 |
+| WAR-SPR-H-7 | Impaler | Your Impaler has +200% bleed chance, so its bleed lands at twice its strength or more | `bleed_chance` 200 |
+| DTH-XB-H-7 | Coffin Nail | Your Coffin Nail's critical strikes give you 2-3 Fervour | `class_resource` on `critical_strike`, 2-3, Fraction Of `points`, Trigger Cooldown 0 |
+| DTH-XB-U-6 | None Spared | Every bolt of None Spared has 100% Necrosis chance | `necrosis_chance` 100 |
+| DTH-FST-H-6 | Gravetouch | Gravetouch also has 100% Necrosis chance | `necrosis_chance` 100 |
+| DTH-FST-S-7 | Nightshade | Every enemy Nightshade strikes gives you 1 Fervour | `class_resource` on `hit_dealt`, 1, Fraction Of `points`, Trigger Cooldown 0 |
+| DTH-FST-M-7 | Severing Rush | Every enemy Severing Rush passes through gives you 1 Fervour | `class_resource` on `hit_dealt`, 1, Fraction Of `points`, Trigger Cooldown 0 |
+| DTH-FST-U-5 | Quietus | Quietus has 100% Poison, Bleed and Necrosis chance | `poison_chance`, `bleed_chance` and `necrosis_chance` 100 each |
+| DTH-SW-H-2 | Mercy Stroke | Your Mercy Stroke kills outright any enemy it leaves below 20% health, except a Boss or a Cataclysm Boss | `execute_target` on `hit_dealt`, 100, Condition `target_health_below` 20 |
+
+Each row other than Conflagration's is scoped "Item.Weapon.<Type>, Element.<Cataclysm>, Slot.<Slot>", which names exactly one skill; Conflagration is an aura of every weapon, and the one Demonic aura. Each weight is the pool's.
+
+### What the coordinating session ruled, 2026-12-09
+
+1. **Bladestorm's armour removal (WAR-SW-U-5) is left out.** Bladestorm already removes 20% a strike up to all of it, so the row would only reach that sooner.
+2. **Pyroclasm's stagger is kept as worded.** A stagger is the marker other rows read ("hitting a staggered enemy ..."); it does not interrupt what the enemy is doing.
+3. **Quietus is kept**, with the reading under "Said first".
+4. **Mercy Stroke's sentence is "Your Mercy Stroke kills outright any enemy it leaves below 20% health, except a Boss or a Cataclysm Boss".** The pool's "any non-Boss enemy" named one of the two rarities an execute refuses. `UCataclysmAbilitySystemComponent::CanBeExecuted` refuses the dead and every creature at the Boss rung or above (`ACataclysmEnemyCharacter::IsBoss`, rung 4, `FirstBossRarityStep`, and up), which is the Boss and the Cataclysm Boss. A Herald, rung 3, is below it and is executed.
+   - **A floor's Gatekeeper is of Boss rarity, so Mercy Stroke never executes it.** The dungeon game mode places the Gatekeeper at the exit at `FirstBossRarityStep` unless `GatekeeperRarityStep` is set by hand, and no shipped setting sets it.
+   - **NOT IN THE SENTENCE, RECORDED HERE: a creature that cannot be hurt at that moment is not executed either.** `CanBeExecuted` also refuses a creature whose `TakesNoDamage` is true, which has three sources: The Reaper (`bCannotBeHurt`), a shrouded creature (`bShrouded`), and a creature in Spectral Shift (`SpectralShiftSecondsLeft` above nought). A blow that cannot hurt such a creature also cannot leave it below 20%, so the sentence would not be false for leaving it out; the coordinating session ruled the shorter sentence.
+
+### Ailment chances as enchantments
+
+Seven of the sixteen are flat rows on an ailment's `_chance` stat. Four of their pool rows named an `apply_status` action; a chance stat is the better fit, because it is the ailment's own chance, read per skill (`UCataclysmAilments::ChancesFor`, with the blow's tags), and a total above 100 becomes the ailment's strength (`UCataclysmAilments::Application`: chance `Min(Total, 100)`, strength `Max(1, Total / 100)`). That last part is what Impaler's sentence states.
+
+### Trigger cooldowns, this session's choices
+
+An action row on `hit_dealt` or `critical_strike` with the cell empty waits 0.25 seconds across every target. Pyroclasm's stagger, Nightshade's and Severing Rush's Fervour state 0, because each strikes several enemies at once and the sentence speaks of each. Coffin Nail's Fervour states 0 too: with Coffin Nail's pierce enchantment one bolt can land several critical strikes inside a quarter second. Mercy Stroke's execute keeps the cell empty, which for `execute_target` means no wait.
+
+### What follows and is recorded rather than changed
+
+- **The enchantment tables state three more ranges**, 411 rather than 408 (`STATED_RANGES`, `StatedRanges`). The authored counts move to 780 effect rows over 630 enchantments.
+- **Four rows' values are stated by a word**, added to `STATED_BY_WORD` in `tools/tests/test_enchantment_effects_match_the_row_text.py`: "full" on `melee_arc_full_circle` (1) and on `strike_arc_at_least_degrees` (360), "strikes" on `use_hits_all_nearby` (100) and "outright" on `execute_target` (100).
+- **Searing Hook's reach is the action's fixed 3 m** (`UseHitsAllMetres`), not the hook's own 2.5 m, so the sentence states 3.
+
+### Tests
+
+Unreal, new, sixteen in `Cataclysm.SkillEnchantmentRows.` in `CataclysmEnchantmentEffectTests.cpp`: the seven chance rows read through `UCataclysmAilments::ChancesFor` with the skill's tags and with a control skill's of the same slot; Impaler's also through `Application`; the action rows check the event, figures, condition, trigger cooldown and scope. Batch 1's two stat helpers now take the Cataclysm.
+
+Unreal, new, two world tests in the same group:
+- `MercyStrokeWornKillsAHeraldItLeavesBelowTwentyPerCentButNotABossOrAHeraldAbove` (`CataclysmEnchantmentEffectTests.cpp`): a real player holding the real row's action strikes in Mercy Stroke's name; a Herald left at 15% is killed outright, and the two controls, a Boss-rung creature left at 15% and a Herald left at 30%, are alive.
+- `ImpalersTrapWornLaysItsBleedAtTwiceTheStrengthOfACertainBleed` (`CataclysmWarSkillsTests.cpp`): Impaler's trap, set off by an enemy, lays a bleed stating twice the damage a second of the same trap's bleed at a bleed chance of exactly 100. It was asked for by the coordinating session because a chance is read when the blow lands, from whoever the blow is credited to, and only a world shows the trap's blow reads the player's chance. Python, new, `tools/tests/test_apply_skill_enchantments_batch2.py`; changed, the earlier enchantment scripts' tests take this batch out first, and War's batch 1 now compares with a copy that has it taken out.
+
+### The windows
+
+Not yet run.
+
+---
+
 ## 2026-12-09 — The four enchantments that acted at the player's death act when health falls below 25% or 50%, at most once a minute, and "all your buffs" means timed self buffs as well as auras
 
 **Affects:** `docs/All_Things_Cataclysm.xlsx` (Enchantments and Enchantment Effects: four sentences, four tag cells and five effect rows reworded), written by `tools/apply_death_enchantments_at_low_health_2026_12_09.py` (new); `game/Data/EnchantmentsPositive.csv`, `game/Data/EnchantmentsNegative.csv` and `game/Data/EnchantmentEffects.csv` (generated); `tools/generate_datatables.py` (the action `end_buffs`; `health_falls_below` allowed for `gadgets_cast_now` and `trigger_traps_nearby`; those two and `end_buffs` may state a Trigger Cooldown); `game/Source/Cataclysm/AbilitySystem/CataclysmAbilitySystemComponent.h` and `.cpp` (`EndBuffsAction`, `EndRunningBuffs`, `EndRunningAbilitiesOf`, the trigger cooldown on the gadget and trap actions, `ActOnSkillTrapsNearby` on `health_falls_below`; `AurasEndAtDeathStat` and `FCataclysmWhatDeathEnded::AurasEnded` removed); `CataclysmStatPipeline.h` (`FCataclysmPoolAction::bEndBuffs`); `Items/CataclysmItem.cpp`; `Items/CataclysmEnchantmentRenames.cpp` and `tools/tests/enchantment_row_names.txt` (four renames); `CataclysmCombatAttributeSet.h` and `.cpp`, `Character/CataclysmPlayerClassStats.cpp` and `Character/CataclysmPlayerCharacter.cpp` (the attribute `AurasEndAtDeath` retired). Issue [#3201](https://github.com/sdubois777/Cataclysm/issues/3201).
