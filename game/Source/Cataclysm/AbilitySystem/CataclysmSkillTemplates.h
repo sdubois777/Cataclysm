@@ -852,6 +852,37 @@ public:
 	int32 ThrowsMade = 0;
 
 	/**
+	 * THE STAT OF NONE SPARED'S SKILL ENCHANTMENT (DTH-XB-U-1, the coordinating session's rulings of 2026-12-06): "Every
+	 * enemy None Spared kills adds 1 bolt to the volley, up to 6-10 more". It is the CAP, the most bolts kills may add to
+	 * one use's rack; each kill credited to the rack adds exactly one. Asked with the skill's tags when the rack starts,
+	 * floored with `KINDA_SMALL_NUMBER` added first, as the other counts a row states are. NO BASE: nought with no row,
+	 * and a rack with a cap of nought ends exactly as it did before the stat existed.
+	 */
+	static const TCHAR* RackThrowsAddedByKillsStat;
+
+	/** The cap `RackThrowsAddedByKillsStat` gives this skill now: nought with no row. */
+	int32 RackThrowsAddedByKillsCap() const;
+
+	/**
+	 * How many throws kills have added to this use's rack, at most its cap. Reset when a rack starts. Each one is one
+	 * more throw than the row's `Count` and lengthens the rack's time ceiling by one `Interval`. Read by tests.
+	 */
+	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Skill")
+	int32 ThrowsAddedByKills = 0;
+
+	/**
+	 * Whether this use's rack has thrown all it may and is waiting for its bolts still in the air to land, which only a
+	 * rack with a kill cap above nought does: ruling R1 of 2026-12-06, "the use stays open until its bolts in flight have
+	 * landed, and a kill in that time throws again". Read by tests.
+	 */
+	UFUNCTION(BlueprintPure, Category = "Cataclysm|Skill")
+	bool IsWaitingForItsBoltsToLand() const { return bWaitingForItsBolts; }
+
+	/** How many projectiles this use's rack has in the air now. Read by tests. */
+	UFUNCTION(BlueprintPure, Category = "Cataclysm|Skill")
+	int32 RackShotsInTheAir() const;
+
+	/**
 	 * Seconds between throws, after the caster's attack speed if the row says so.
 	 *
 	 * "A higher attack speed throws them faster and empties the rack sooner."
@@ -948,6 +979,40 @@ private:
 
 	/** Stop throwing and end the ability. */
 	void StopThrowing();
+
+	/**
+	 * The rack has thrown all it may, or run its time: stop throwing and end the use, OR, for a rack with a kill cap
+	 * above nought that still has bolts in the air, stop throwing and wait for them to land (ruling R1 of 2026-12-06).
+	 * The last of them landing ends the use (`OnRackShotFinished`); a kill credited to the rack in that time throws
+	 * again (`OnSomeoneDiedDuringTheRack`).
+	 */
+	void EndTheRackOrWaitForItsBolts();
+
+	/**
+	 * A death while this use's rack is open: one more throw, up to the cap, when the death notice names THIS skill
+	 * object as what dealt the killing blow (`FCataclysmDeathNotice::KillingSkill`). Any blow of the rack counts, a
+	 * damage over time tick included (ruling R2 of 2026-12-06). Bound in `BeginEmptyingTheRack` when the cap is above
+	 * nought, and removed in `EndAbility`.
+	 */
+	void OnSomeoneDiedDuringTheRack(const struct FCataclysmDeathNotice& Notice);
+
+	/** The throws this use's rack may make: the row's `Count` and what kills have added. */
+	int32 ThrowsThisUse() const { return Params.Count + ThrowsAddedByKills; }
+
+	/** The cap read when this use's rack started: the most throws kills may add. Nought with no row. */
+	int32 RackKillCap = 0;
+
+	/** See `IsWaitingForItsBoltsToLand`. */
+	bool bWaitingForItsBolts = false;
+
+	/**
+	 * The projectiles this use's rack has thrown and that have not finished. Made fresh when a rack starts, so a bolt of
+	 * the previous use landing now is not counted as this use's.
+	 */
+	TArray<TWeakObjectPtr<ACataclysmProjectile>> RackShotsOfThisUse;
+
+	/** Bound to the world's deaths while a rack with a kill cap runs. */
+	FDelegateHandle RackDeathHandle;
 
 	/** Who the next throw is aimed at, or null when nothing is in range. */
 	AActor* NextThrowTarget();
