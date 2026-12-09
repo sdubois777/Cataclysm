@@ -32077,4 +32077,136 @@ bool FCataclysmMercyStrokeExecuteRowTest::RunTest(const FString&)
 	return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmMercyStrokeExecuteWorldTest,
+	"Cataclysm.SkillEnchantmentRows.MercyStrokeWornKillsAHeraldItLeavesBelowTwentyPerCentButNotABossOrAHeraldAbove",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * "Your Mercy Stroke kills outright any enemy it leaves below 20% health, except a Boss or a Cataclysm Boss", IN A WORLD:
+ * a real player holding the real row's action, from the walk equipping a helm carrying it, strikes in Mercy Stroke's
+ * name. What one blow takes is read off a creature with health to spare, and each creature of 1,000 is held relative to
+ * it. A Herald (rung 3, the highest rung below the Boss) left at 15% is killed outright. THE TWO CONTROLS: a creature at
+ * the Boss rung left at the same 15% is alive, and a Herald left at 30% is alive. Critical strikes are pinned off.
+ */
+bool FCataclysmMercyStrokeExecuteWorldTest::RunTest(const FString&)
+{
+	using namespace CataclysmSkillEnchantmentRowsTest;
+	using namespace CataclysmSkillEnchantmentBatch2Test;
+	const TOptional<FCataclysmWeaponSkill> Mercy = RealSkill(TEXT("Death"), TEXT("Mercy Stroke"));
+	const TArray<FCataclysmPoolAction> Actions = RealActionsOf(MercyStrokeRow);
+	if (!TestTrue(TEXT("set-up: Mercy Stroke is a real skill"), Mercy.IsSet())
+		|| !TestEqual(TEXT("set-up: the row gives one action"), Actions.Num(), 1))
+	{
+		return false;
+	}
+
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("set-up: a world"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(false); };
+	const CataclysmTestWorld::FScopedCritRoll NeverCrits(100.0f);
+
+	ACataclysmPlayerState* State = World->SpawnActor<ACataclysmPlayerState>();
+	ACataclysmPlayerCharacter* Player = World->SpawnActor<ACataclysmPlayerCharacter>(FVector::ZeroVector,
+																					 FRotator::ZeroRotator);
+	if (!TestNotNull(TEXT("set-up: a player state"), State) || !TestNotNull(TEXT("set-up: a player"), Player))
+	{
+		return false;
+	}
+	Player->SetPlayerState(State);
+	Player->OnRep_PlayerState();
+	UCataclysmAbilitySystemComponent* System = State->GetCataclysmAbilitySystemComponent();
+	if (!TestNotNull(TEXT("set-up: the player's ability system"), System))
+	{
+		return false;
+	}
+	System->SetNumericAttributeBase(UCataclysmCombatAttributeSet::GetAttackDamageAttribute(), 100.0f);
+	System->SetNumericAttributeBase(UCataclysmVitalAttributeSet::GetMaxHealthAttribute(), 1000.0f);
+	System->SetNumericAttributeBase(UCataclysmVitalAttributeSet::GetHealthAttribute(), 1000.0f);
+	TMap<FName, FCataclysmStatInputs> Lines;
+	Lines.FindOrAdd(FName(TEXT("attack_damage"))).Base = 100.0f;
+	Lines.FindOrAdd(FName(TEXT("spell_damage"))).Base = 100.0f;
+	System->SetStatInputs(MoveTemp(Lines));
+	System->SetPoolActions(Actions);
+
+	const auto HealthOf = [](const AActor* Creature) -> float
+	{
+		const UAbilitySystemComponent* Theirs = UCataclysmTargeting::AbilitySystemOf(Creature);
+		return Theirs ? Theirs->GetNumericAttribute(UCataclysmVitalAttributeSet::GetHealthAttribute()) : -1.0f;
+	};
+	const auto IsGone = [](const AActor* Creature)
+	{
+		return !IsValid(Creature) || UCataclysmSkillEffects::IsDead(Creature);
+	};
+	// A creature of the monsters' side of 1,000 health with `Left` of it, at this rarity rung alone: `SetRarityStep`
+	// would also scale it and roll modifiers.
+	const auto Creature = [World](const FVector& At, float Left, int32 Rung) -> ACataclysmEnemyCharacter*
+	{
+		ACataclysmEnemyCharacter* Made = World->SpawnActor<ACataclysmEnemyCharacter>(At, FRotator::ZeroRotator);
+		if (Made)
+		{
+			Made->SetGenericTeamId(UCataclysmTeams::IdFor(ECataclysmTeam::Monsters));
+			Made->SetHealth(1000.0f);
+			Made->RarityStep = Rung;
+			if (UAbilitySystemComponent* Theirs = UCataclysmTargeting::AbilitySystemOf(Made))
+			{
+				Theirs->SetNumericAttributeBase(UCataclysmVitalAttributeSet::GetHealthAttribute(), Left);
+			}
+		}
+		return Made;
+	};
+	// One blow at 100%, in Mercy Stroke's name and with its tags, so the row's action, scoped to them, may answer it.
+	const auto Strike = [Player, &Mercy](AActor* Target)
+	{
+		UCataclysmStrikeSkill* Swing = NewObject<UCataclysmStrikeSkill>(Player);
+		Swing->SkillName = Mercy->Name;
+		Swing->SkillTags = Mercy->Tags;
+		FCataclysmHitDelivery Delivery;
+		Delivery.CritChancePercent = 0.0f;
+		Delivery.Skill = Swing;
+		UCataclysmSkillEffects::ApplyHit(Player, Target, /*DamagePercent=*/100.0f, Swing->SkillTags, Delivery);
+	};
+
+	constexpr int32 HeraldRung = ACataclysmEnemyCharacter::FirstBossRarityStep - 1;
+	constexpr float M = 100.0f;
+	ACataclysmEnemyCharacter* Measure = Creature(FVector(3 * M, 0, 0), 1000.0f, 0);
+	if (!TestNotNull(TEXT("set-up: a creature to measure the blow on"), Measure))
+	{
+		return false;
+	}
+	Strike(Measure);
+	const float Taken = 1000.0f - HealthOf(Measure);
+	if (!TestTrue(FString::Printf(TEXT("set-up: one blow takes something and leaves the measure above 20%%: %.2f"),
+								   Taken),
+				  Taken > 1.0f && Taken < 300.0f))
+	{
+		return false;
+	}
+
+	ACataclysmEnemyCharacter* Herald = Creature(FVector(3 * M, 3 * M, 0), 150.0f + Taken, HeraldRung);
+	ACataclysmEnemyCharacter* Boss =
+		Creature(FVector(3 * M, -3 * M, 0), 150.0f + Taken, ACataclysmEnemyCharacter::FirstBossRarityStep);
+	ACataclysmEnemyCharacter* HeraldAbove = Creature(FVector(6 * M, 0, 0), 300.0f + Taken, HeraldRung);
+	if (!TestTrue(TEXT("set-up: three creatures"), Herald && Boss && HeraldAbove))
+	{
+		return false;
+	}
+	TestFalse(TEXT("set-up: a Herald is not a Boss"), Herald->IsBoss());
+	TestTrue(TEXT("set-up: the Boss rung is a Boss"), Boss->IsBoss());
+
+	Strike(Herald);
+	TestTrue(TEXT("a Herald the blow leaves at 15% is killed outright"), IsGone(Herald));
+
+	Strike(Boss);
+	TestFalse(TEXT("CONTROL: a Boss the blow leaves at 15% is alive"), IsGone(Boss));
+	TestEqual(TEXT("CONTROL: and has what the blow left it"), HealthOf(Boss), 150.0f, 1.0f);
+
+	Strike(HeraldAbove);
+	TestFalse(TEXT("CONTROL: a Herald the blow leaves at 30% is alive"), IsGone(HeraldAbove));
+	TestEqual(TEXT("CONTROL: and has what the blow left it"), HealthOf(HeraldAbove), 300.0f, 1.0f);
+	return true;
+}
+
 #endif // WITH_AUTOMATION_TESTS
