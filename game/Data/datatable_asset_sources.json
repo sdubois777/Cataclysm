@@ -64,8 +64,8 @@
     {
       "asset": "DT_EmpireTreeEdges",
       "csv": "EmpireTreeEdges.csv",
-      "rows": 158,
-      "csv_sha256": "8a8d5093291ba75eb1363e1c503fdd5160394b84e2407c5115a27a7ce3fafd44"
+      "rows": 159,
+      "csv_sha256": "d8aa98d17b5f8e51171bcc8f0860edfbecf9c409e500768784fed6cf8828ae2a"
     },
     {
       "asset": "DT_EmpireTreeEffects",
