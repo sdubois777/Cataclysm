@@ -25,7 +25,6 @@
 #include "Misc/ScopeExit.h"
 #include "Player/CataclysmPlayerController.h"
 #include "Player/CataclysmPlayerState.h"
-#include "Tests/CataclysmTestSwings.h"
 #include "Tests/CataclysmTestWorld.h"
 
 /**
@@ -328,7 +327,14 @@ bool FCataclysmDeadPlayersWaitingBlowTest::RunTest(const FString&)
 	// THE PLAYER DIES IN THE WAIT, AND THE CLOCK RUNS PAST THE SWING'S MOMENT.
 	UCataclysmSkillEffects::MarkDead(Striker.Player);
 	const bool bDied = UCataclysmSkillEffects::IsDead(Striker.Player);
-	const bool bConnected = CataclysmTestSwings::FinishTheSwingsOf(World, Striker.Player);
+	// THE CLOCK IS MOVED BY HAND, A TWENTIETH AT A TIME FOR AT MOST FIVE SECONDS, until the strike no longer waits.
+	// Not `CataclysmTestSwings::FinishTheSwingsOf`, which is for a creature's copy and asks that its AI be taken away
+	// first. A player has no AI, and this test leaves the player possessed by its own controller, as in play.
+	for (int32 Step = 0; Step < 100 && Strike->IsWaitingForTheSwingToConnect(); ++Step)
+	{
+		CataclysmTestWorld::RunClock(World, 0.05f);
+	}
+	const bool bConnected = !Strike->IsWaitingForTheSwingToConnect();
 	const float AfterTheDeath = DeadPressHealthOf(Target);
 	TestTrue(TEXT("set-up: the player died during the wait"), bDied);
 	TestTrue(TEXT("the waiting swing connected"), bConnected);

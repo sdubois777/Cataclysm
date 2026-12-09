@@ -458,6 +458,11 @@ HOOKS = {
             # JOB is the engine's AddMovementInput beside them. Fear, 2026-09-25.
             "UCataclysmFear::FleeDirectionFor",
             "UCataclysmFear::IsFeared",
+            # Whether the player is dead, which decides that this frame's skill
+            # presses are cleared rather than acted on, as a stunned player's are.
+            # Issue #3216; `Cataclysm.DeadPlayer.ADeadPlayersSkillPressStartsNothing`
+            # calls this frame by hand.
+            "UCataclysmSkillEffects::IsDead",
         },
     },
     # THE HEADS-UP DISPLAY'S FRAME, WHICH NEVER RUNS UNDER -nullrhi. Issue #2805.
