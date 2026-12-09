@@ -51,6 +51,12 @@ below; `test_passive_tables_match_the_tree_files.py::test_every_node_carries_its
 `test_every_condition_has_a_row_or_is_listed_as_built_ahead.py::test_every_condition_is_named_by_a_row_or_listed_as_built_ahead`.
 With the scratch workbook and the CSVs generated from it copied in, those six files ran "1152 passed in 124.47s", and
 the committed files were then restored.
+**One Unreal test is expected to fail until the editor step regenerates the DataTable assets**:
+`Cataclysm.Passives.EveryStatAPassiveNodeGrantsHasAnAttributeBehindIt`. It walks every row of the committed
+`DT_PassiveEffects` and asserts that each row's stat has a gameplay attribute or is on
+`UCataclysmPlayerClassStats::StatsWithNoAttribute()`; the asset's row `Necromancer_basic_gr_c1#1` still grants
+`minions_turn_on_your_last_attacker`, which this change took off that list. The editor step that follows the workbook
+run clears it together with the twelve Python tests above.
 
 ### Tests
 
