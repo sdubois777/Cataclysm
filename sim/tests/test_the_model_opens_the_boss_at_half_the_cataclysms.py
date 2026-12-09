@@ -1,5 +1,10 @@
 """The Cataclysm dungeon opens at half the active Cataclysms, in the model.
 
+SINCE 2026-12-09 THIS IS THE HALF RULE, `boss_rule` "half", which the model
+keeps beside its default so the comparison in `analyse_per_cataclysm_bosses.py`
+and `experiments.py` can still run. The default, each Cataclysm opening its
+own boss, is held in `test_each_cataclysm_has_its_own_boss.py`.
+
 WHAT THIS COVERS THAT NOTHING ELSE DID. Before this file the model's half-of-
 active gate was checked in two ways and neither ran it in the direction that
 matters:
@@ -47,7 +52,7 @@ def campaign(active: int, seed: int = 0) -> Simulation:
     counts clears would otherwise be choosing seeds that happen to survive.
     """
     cfg = replace(TuningConfig(), active_cataclysms=active, per_floor_risk=0.0,
-                  boss_risk_multiplier=0.0).with_tree(TREE_NONE)
+                  boss_risk_multiplier=0.0, boss_rule="half").with_tree(TREE_NONE)
     return Simulation(cfg, seed=seed)
 
 
@@ -171,7 +176,7 @@ class TestACataclysmIsFinishedByItsOwnCount:
     is a different number for each of them."""
 
     def test_a_cataclysm_needs_its_own_number_and_not_the_smallest(self):
-        cfg = replace(TuningConfig(), active_cataclysms=8).with_tree(TREE_NONE)
+        cfg = replace(TuningConfig(), active_cataclysms=8, boss_rule="half").with_tree(TREE_NONE)
         sim = Simulation(cfg, seed=0)
 
         cheapest = min(cfg.quest_objectives_needed(n) for n in sim.active_types)

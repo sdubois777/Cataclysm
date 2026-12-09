@@ -207,6 +207,9 @@ class TestTheBossGrowsWithOrdinaryDungeonsCleared:
     the rule is about what does NOT count, so half these tests are about that:
     a Quest dungeon is the win condition itself and retaking a fallen city is
     recovery, so neither deepens the fight.
+
+    THE HALF RULE'S BOSS, `boss_rule` "half", since 2026-12-09: a per-Cataclysm
+    boss does not grow (`test_each_cataclysm_has_its_own_boss.py`).
     """
 
     def _safe(self, **overrides):
@@ -217,7 +220,8 @@ class TestTheBossGrowsWithOrdinaryDungeonsCleared:
         per-floor risk rather than choosing seeds that happen to survive.
         """
         return dataclasses.replace(TuningConfig(), per_floor_risk=0.0,
-                                   boss_risk_multiplier=0.0, **overrides)
+                                   boss_risk_multiplier=0.0,
+                                   **{"boss_rule": "half", **overrides})
 
     def _clear(self, sim, dtype, city_id=None):
         """Clear one dungeon of the given kind, through the ordinary path."""

@@ -1,5 +1,10 @@
 """The earned Cataclysm boss dungeon stands on no city, never resolves, and grows.
 
+SINCE 2026-12-09 THIS IS THE HALF RULE, `boss_rule` "half", which the model
+keeps beside its default so the comparison in `analyse_per_cataclysm_bosses.py`
+and `experiments.py` can still run. The default, each Cataclysm opening its
+own boss, is held in `test_each_cataclysm_has_its_own_boss.py`.
+
 Issue #1324 slice 6b. THE OWNER, 2026-11-02, verbatim: "On no city
 (Recommended)". Once a run has earned the boss -- the quest objectives of half
 its Cataclysms met, rounded up -- it sits on no city: it never bites one, no
@@ -40,7 +45,7 @@ def campaign(active: int = 1, seed: int = 0, **overrides) -> Simulation:
     be choosing seeds that happen to survive.
     """
     cfg = replace(TuningConfig(), active_cataclysms=active, per_floor_risk=0.0,
-                  boss_risk_multiplier=0.0, **overrides).with_tree(TREE_NONE)
+                  boss_risk_multiplier=0.0, **{"boss_rule": "half", **overrides}).with_tree(TREE_NONE)
     return Simulation(cfg, seed=seed)
 
 

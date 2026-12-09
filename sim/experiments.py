@@ -190,7 +190,7 @@ def header_lines() -> list[str]:
         "whatever its heading said.",
         "",
         "Column key:",
-        "  win%       cleared 8 objectives, then the Cataclysm dungeon",
+        "  win%       killed every Cataclysm's boss, or cleared the Last Stand",
         "  stale%     neither won nor lost -- hit the day cap",
         "  floors     total floors cleared -- the loot proxy",
         *cataclysm_power_key(replace(TuningConfig(), tier=SWEEP_TIER)),
@@ -1088,7 +1088,7 @@ def preset_tables(base: TuningConfig, tiers, trials: int):
     #: Cataclysms and this counts dungeons whichever Cataclysm sent them. It
     #: stays because it explains the collapse; `finished` below is the axis.
     objectives: dict[int, dict[str, float]] = {tier: {} for tier in tiers}
-    #: Mean Cataclysms finished, out of the half the win needs at that tier.
+    #: Mean Cataclysms finished, out of what the win needs at that tier.
     #: This is what `Simulation._maybe_open_cataclysm` reads. Issue #1436.
     finished: dict[int, dict[str, float]] = {tier: {} for tier in tiers}
     #: Percentage of campaigns that ended with no result. Issue #293.
@@ -1108,7 +1108,7 @@ def preset_tables(base: TuningConfig, tiers, trials: int):
         # This said `obj/8` -- a whole-campaign total over a per-Cataclysm
         # fallback no real Cataclysm uses -- and at tier 8 printed 33.9 out
         # of 8 for campaigns that all lost. Issue #1436.
-        needed = replace(base, tier=tier).cataclysms_required()
+        needed = replace(base, tier=tier).cataclysms_to_win()
         header = (f"{'preset':<42}{'win%':>7}{'loss%':>7}{'w-l':>7}"
                   f"{'stale%':>8}{'quests':>7}{'cats/' + str(needed):>7}"
                   f"{'cities':>8}{'floors':>9}{'crafts':>8}{'triage%':>9}")
@@ -1308,7 +1308,7 @@ def preset_tables(base: TuningConfig, tiers, trials: int):
             print(f"    tier {tier}: {values[-1] - values[0]:>4.1f} spread over "
                   + ", ".join(f"{v:.1f}" for v in values))
 
-        print("\n  CATACLYSMS FINISHED, out of the half the win needs at each "
+        print("\n  CATACLYSMS FINISHED, out of what the win needs at each "
               "tier. This is the")
         print("  quantity the win reads, so it is the axis issue #294 meant. "
               "Whether it separates")
@@ -1317,7 +1317,7 @@ def preset_tables(base: TuningConfig, tiers, trials: int):
         print("  sample; the paragraph below was measured on the total above. "
               "Issue #1436.")
         for tier in tiers:
-            needed = replace(base, tier=tier).cataclysms_required()
+            needed = replace(base, tier=tier).cataclysms_to_win()
             values = sorted(finished[tier].values())
             print(f"    tier {tier}, out of {needed}: "
                   f"{values[-1] - values[0]:>4.2f} spread over "

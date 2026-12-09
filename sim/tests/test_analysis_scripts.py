@@ -3684,7 +3684,10 @@ def test_refusing_the_last_stand_really_refuses_it(throughput_run):
     from cataclysm_sim import policies
 
     _, ns = throughput_run
-    cfg = ns["base_config"](tier=4)
+    # THE HALF RULE, as section 5 runs it since 2026-12-09: under the default a
+    # boss opens per Cataclysm, and no tier 4 seed of 0 to 29 that opens the
+    # Last Stand runs to the last day refusing it -- every one ends at a boss.
+    cfg = ns["base_config"](tier=4, boss_rule="half")
     # SEED 0 SINCE 2026-10-30. Seed 1 stopped opening the Last Stand at tier 4
     # when each active Cataclysm began sending quest dungeons at its tier-1
     # rate (`Simulation.quest_chance`): it now ends on day 483 in the earned
