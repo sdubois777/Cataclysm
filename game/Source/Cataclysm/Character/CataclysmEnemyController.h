@@ -783,6 +783,10 @@ public:
 	 * WHILE ITS PLAYER MOVES (`LeadPointFor`), the nearest hostile within `LeashResumeCm` of the lead point is asked for
 	 * BEFORE the ordinary search, and while the player travels Guard the Master's attacker within `LeashResumeCm` of the
 	 * lead point is kept as well as one within it of the player. 2026-12-02, the coordinating session's ruling.
+	 *
+	 * A MINION OR THRALL A PLAYER COMMANDS DOES NOT SEARCH FOR THE NEAREST: below the taunt, the order, Guard the Master
+	 * and a gadget's rows, it chooses by its player's threat table (`ChooseByThreat`), slice M2 of the minion threat
+	 * build, ruled 2026-12-09. The lead point then decides only where it walks.
 	 */
 	UFUNCTION(BlueprintCallable, Category = "Cataclysm|AI")
 	AActor* ChooseTarget() const;
@@ -1111,6 +1115,26 @@ protected:
 	ACataclysmCharacterBase* Body() const;
 
 private:
+	/**
+	 * WHAT A MINION OR THRALL A PLAYER COMMANDS ATTACKS, chosen by that player's threat table: slice M2 of the minion
+	 * threat build, ruled by the owner on 2026-12-09 (`UCataclysmMinionThreat`). Asked by `ChooseTarget` in place of the
+	 * nearest-first search, below a taunt, a Quarry order, Guard the Master and a gadget's own rows.
+	 *
+	 * Each candidate scores w0 x Ahead + wHalf x Minions / most Minions + w1 x Player / most Player, the three weights
+	 * triangles on the player's lean D: w0 is 1 at 0 and 0 from a half, wHalf 1 at a half and 0 at 0 and 1, w1 0 up to a
+	 * half and 1 at 1. Ahead is 1 for the 0 end's enemy alone: while the player moves, the nearest within
+	 * `LeashResumeCm` of a point `LeadAheadCm` along its velocity, NOT the cursor (the owner: the cursor is for movement
+	 * only); otherwise, or with none there, the nearest to the player within `ReachCm`. The candidates are the 0 end's
+	 * enemy, the `UCataclysmMinionThreat::Scored` entries with the most threat, and the current target, each alive,
+	 * hostile and within `ReachCm` of the player. The current target's score is multiplied by
+	 * `UCataclysmMinionThreat::Stickiness`. Null with no candidate.
+	 *
+	 * @param Player  the player whose table it reads, from `UCataclysmMinionThreat::PlayerSideOf`
+	 * @param ReachCm how far from the player a candidate may be: `LeashResumeCm` while the player travels, the
+	 *                follower's notice otherwise
+	 */
+	AActor* ChooseByThreat(const ACataclysmCharacterBase* Driven, const AActor* Player, float ReachCm) const;
+
 	/**
 	 * Roam, or stand still if this character does not roam.
 	 *

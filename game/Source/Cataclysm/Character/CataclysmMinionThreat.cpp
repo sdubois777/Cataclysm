@@ -80,6 +80,29 @@ float FCataclysmThreatTable::Lean(double Now) const
 		/ (R + Sum.AgainstMinions + Sum.AgainstPlayer);
 }
 
+void FCataclysmThreatTable::Strongest(double Now, int32 Count, TArray<TPair<AActor*, FCataclysmThreat>>& Out) const
+{
+	Out.Reset();
+	for (const TPair<TWeakObjectPtr<AActor>, FEntry>& Each : Entries)
+	{
+		AActor* Enemy = Each.Key.Get();
+		if (!Enemy || UCataclysmSkillEffects::IsDead(Enemy))
+		{
+			continue;
+		}
+		FCataclysmThreat Held;
+		Held.AgainstPlayer = Faded(Each.Value.AgainstPlayer, Each.Value.Seconds, Now);
+		Held.AgainstMinions = Faded(Each.Value.AgainstMinions, Each.Value.Seconds, Now);
+		Out.Emplace(Enemy, Held);
+	}
+	Out.Sort([](const TPair<AActor*, FCataclysmThreat>& A, const TPair<AActor*, FCataclysmThreat>& B)
+			 { return A.Value.Total() > B.Value.Total(); });
+	if (Out.Num() > Count)
+	{
+		Out.SetNum(FMath::Max(Count, 0));
+	}
+}
+
 void FCataclysmThreatTable::Trim(double Now, int32 Room)
 {
 	for (auto It = Entries.CreateIterator(); It; ++It)

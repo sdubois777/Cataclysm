@@ -543,6 +543,19 @@ AActor* ACataclysmEnemyController::ChooseTarget() const
 		return nullptr;
 	}
 
+	// A MINION OR THRALL A PLAYER COMMANDS CHOOSES BY ITS PLAYER'S THREAT TABLE, in place of the nearest-first search
+	// below: slice M2 of the minion threat build, the owner's ruling of 2026-12-09. The owner: minions "targeting near
+	// the cursor" got the player swarmed. A gadget stays where it is put and keeps the search; so does every creature
+	// no player commands, which is every monster and a monster's own summons.
+	if (!Driven->StaysWhereItIsPut())
+	{
+		ECataclysmThreatAgainst Side = ECataclysmThreatAgainst::Minions;
+		if (const AActor* ThreatPlayer = UCataclysmMinionThreat::PlayerSideOf(Driven, Side))
+		{
+			return ChooseByThreat(Driven, ThreatPlayer, TravellingCommander ? LeashResumeCm() : Sight);
+		}
+	}
+
 	// NEAREST FIRST, ONE RESULT, FROM LISTS OF THE CHARACTERS IT COULD ATTACK.
 	// Issue #1547. This used to ask `FindEnemiesInSphere`, a physics sphere that
 	// in a Horde arena covers the whole arena and returned every creature in it,
@@ -605,6 +618,94 @@ AActor* ACataclysmEnemyController::ChooseTarget() const
 	}
 
 	return Nearest;
+}
+
+AActor* ACataclysmEnemyController::ChooseByThreat(const ACataclysmCharacterBase* Driven, const AActor* Player,
+												 float ReachCm) const
+{
+	// TIMED ON ITS OWN, beside `EnemyTargetSearch`, so a capture shows what the choice costs.
+	CSV_SCOPED_TIMING_STAT_EXCLUSIVE(MinionThreatChoice);
+
+	UWorld* World = GetWorld();
+	UCataclysmTargetCandidates* Candidates = UCataclysmTargetCandidates::In(World);
+	if (!World || !Driven || !Player || !Candidates)
+	{
+		return nullptr;
+	}
+	const FVector PlayerAt = Player->GetActorLocation();
+
+	// THE 0 END: ahead along the player's walk while it moves, by its velocity and not the cursor; the nearest to the
+	// player when it stands, or when nothing is ahead. A blink travels at a velocity of nought, so it is standing here.
+	AActor* ZeroEnd = nullptr;
+	const ACharacter* Walker = Cast<const ACharacter>(Player);
+	const UCharacterMovementComponent* Movement = Walker ? Walker->GetCharacterMovement() : nullptr;
+	const FVector Walk = Movement ? FVector(Movement->Velocity.X, Movement->Velocity.Y, 0.0f) : FVector::ZeroVector;
+	if (!Walk.IsNearlyZero() && IsCommanderMovingForTheLead(Player))
+	{
+		ZeroEnd = Candidates->NearestHostile(Driven, PlayerAt + Walk.GetSafeNormal() * LeadAheadCm(), LeashResumeCm());
+	}
+	if (!ZeroEnd)
+	{
+		ZeroEnd = Candidates->NearestHostile(Driven, PlayerAt, ReachCm);
+	}
+
+	// THE CANDIDATES: the strongest entries of the table, the 0 end's enemy and the current target, once each.
+	const double Now = World->GetTimeSeconds();
+	const UCataclysmMinionThreat* Threat = UCataclysmMinionThreat::In(World);
+	const FCataclysmThreatTable* Table = Threat ? Threat->TableOf(Player) : nullptr;
+	TArray<TPair<AActor*, FCataclysmThreat>> Scored;
+	if (Table)
+	{
+		Table->Strongest(Now, UCataclysmMinionThreat::Scored, Scored);
+	}
+	const float Lean = Table ? Table->Lean(Now) : 0.0f;
+	const auto Eligible = [&](const AActor* Enemy)
+	{
+		return Enemy && Enemy != Driven && !UCataclysmSkillEffects::IsDead(Enemy)
+			&& UCataclysmTargeting::IsHostileTo(Enemy, Driven)
+			&& FVector::Dist2D(Enemy->GetActorLocation(), PlayerAt) <= ReachCm;
+	};
+	Scored.RemoveAll([&](const TPair<AActor*, FCataclysmThreat>& Each) { return !Eligible(Each.Key); });
+	for (AActor* Also : {ZeroEnd, CurrentTarget.Get()})
+	{
+		if (Eligible(Also) && !Scored.ContainsByPredicate([Also](const TPair<AActor*, FCataclysmThreat>& Each)
+														  { return Each.Key == Also; }))
+		{
+			Scored.Emplace(Also, Table ? Table->Read(Also, Now) : FCataclysmThreat());
+		}
+	}
+
+	float MostOnPlayer = 0.0f;
+	float MostOnMinions = 0.0f;
+	for (const TPair<AActor*, FCataclysmThreat>& Each : Scored)
+	{
+		MostOnPlayer = FMath::Max(MostOnPlayer, Each.Value.AgainstPlayer);
+		MostOnMinions = FMath::Max(MostOnMinions, Each.Value.AgainstMinions);
+	}
+
+	// THE THREE TRIANGLES ON THE LEAN, so at every lean a minion weighs at most two of the three anchors.
+	const float WeightAhead = FMath::Max(0.0f, 1.0f - Lean / 0.5f);
+	const float WeightMinions = Lean <= 0.5f ? Lean / 0.5f : FMath::Max(0.0f, (1.0f - Lean) / 0.5f);
+	const float WeightPlayer = FMath::Max(0.0f, (Lean - 0.5f) / 0.5f);
+
+	AActor* Best = nullptr;
+	float BestScore = -1.0f;
+	for (const TPair<AActor*, FCataclysmThreat>& Each : Scored)
+	{
+		float Score = (Each.Key == ZeroEnd ? WeightAhead : 0.0f)
+			+ (MostOnMinions > 0.0f ? WeightMinions * Each.Value.AgainstMinions / MostOnMinions : 0.0f)
+			+ (MostOnPlayer > 0.0f ? WeightPlayer * Each.Value.AgainstPlayer / MostOnPlayer : 0.0f);
+		if (Each.Key == CurrentTarget.Get())
+		{
+			Score *= UCataclysmMinionThreat::Stickiness;
+		}
+		if (Score > BestScore)
+		{
+			BestScore = Score;
+			Best = Each.Key;
+		}
+	}
+	return Best;
 }
 
 ECataclysmBrainAction ACataclysmEnemyController::Think()

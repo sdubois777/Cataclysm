@@ -2,6 +2,41 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-09 — A minion or thrall the player commands attacks by its player's threat, not the enemy nearest it or nearest the cursor's lead point
+
+**Affects:** `ACataclysmEnemyController::ChooseTarget` and the new `ChooseByThreat`; `UCataclysmMinionThreat`
+(`Strongest`, `Stickiness`, `Scored`); `docs/Cataclysm_GDD_v2.md`, the minion lead paragraph and a new paragraph after
+it. **Slice M2 of the minion threat build**, on the owner's ruling of 2026-12-09 recorded in the minion threat proposal
+(pull request #3220): the owner chose the threat curve, the cursor for movement only, and "Ahead of your walk" for the
+0 end.
+
+### What changes in play
+
+- **A minion or thrall a player commands no longer takes the enemy nearest to itself, nor the one nearest the point
+  ahead toward the cursor.** It scores the candidates by the player's threat table and takes the highest. The cursor
+  still leads where minions walk.
+- **The candidates:** the 16 table entries with the most threat, the 0 end's enemy and the current target, each alive,
+  hostile and within reach of the player: 10 m while the player travels, the minion's own notice otherwise.
+- **The score:** w0 x Ahead + wHalf x Minions / most Minions + w1 x Player / most Player, where the three weights are
+  triangles on the lean D and Ahead is 1 for the 0 end's enemy alone.
+- **The 0 end**, the owner's "Ahead of your walk": while the player moves, the nearest enemy within 10 m of a point 6 m
+  along its velocity; when it stands, or with none there, the enemy nearest the player. A blink, which travels at a
+  velocity of nought, counts as standing here.
+- **The current target scores 1.25 times its own score**, so a minion does not keep switching.
+- **Still first, unchanged:** a taunt, a Quarry order, Guard the Master's attacker (its replacement is slice M3) and a
+  gadget's own targeting rows. A gadget does not use threat. A monster, and a monster's own summons, choose as before.
+- **Timed** in a CSV capture as `MinionThreatChoice`, beside `EnemyTargetSearch`.
+
+Every number is a play-test value ruled by the coordinating session on 2026-12-09. None is derived from a source.
+
+### Tests
+
+- Unreal, new, `Cataclysm.MinionChoice.`: `AMinionTurnsFromTheEnemyBesideItToOneHittingThePlayer`,
+  `WithOnlyTheMinionsUnderAttackAMinionTakesTheirAttacker`, `AMinionKeepsItsTargetUnlessAnotherScoresAQuarterMore`,
+  `AtRestAMinionTakesTheEnemyAheadOfTheWalkAndNotTowardTheCursor`, `AQuarryOrderStillComesBeforeThreat`.
+
+---
+
 ## 2026-12-09 — The minion threat table is built: each player's enemies and their threat, heard from blows, wind-ups and nearness, and read by nothing yet
 
 **Affects:** `game/Source/Cataclysm/Character/CataclysmMinionThreat.h` and `.cpp` (new);
