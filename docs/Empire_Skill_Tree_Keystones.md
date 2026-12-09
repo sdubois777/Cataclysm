@@ -177,14 +177,14 @@ The final ability in each branch is a powerful capstone passive. These are not m
 ### Tier 3: The Trailblazer
 
 - **Architect of Greed (Max 20 pts):** +1 floors to dungeons per point.
-- **Overclock (Max 20 pts):** -2.5% of dungeon run time per point, multiplicative.
+- **Charted Shortcuts (Max 20 pts):** -1 floors to dungeons per point.
 - **NOTABLE: Field Depot (Rank 2):** A Stash appears every 15 floors.
 - **NOTABLE: Temporal Efficiency:** Every 5 points invested in the **Artisan** branch increases loot quantity by 10%.
 - **NOTABLE: The High Roller:** For every 10 floors **Added** to a dungeon, gain a 5% chance for the Boss to drop an additional Legendary or above item.
 
 ### Tier 4: Master Explorer
 
-- **Temporal Mastery (Max 25 pts):** -2.5% of dungeon run time per point, multiplicative.
+- **Collapsed Passages (Max 25 pts):** -1 floors to dungeons per point.
 - **Manifest Wealth (Max 25 pts):** +1% Magic Find per floor cleared in the current dungeon.
 - **NOTABLE: Field Depot (Rank 3):** A Stash appears every 5 floors.
 - **DECISION NOTABLE: Auto-Seller:** Items hidden by your loot filter are automatically sold for 25% gold value **OR** **Auto-Shatter:** Items hidden by your loot filter are automatically converted into crafting materials upon drop.
