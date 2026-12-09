@@ -1126,8 +1126,14 @@ BASE_PLUS_SINGLE_VALUES = {
 #: AND 740 OVER 598 SINCE NONE SPARED'S KILL THROWS OF 2026-12-09
 #: (`tools/apply_none_spared_kill_throws_2026_12_09.py`): one row on one,
 #: `rack_throws_added_by_kills` 6-10.
-AUTHORED_ROWS = 740
-AUTHORED_ENCHANTMENTS = 598
+#: AND 760 OVER 614 SINCE WAR'S BATCH 1 OF SKILL ENCHANTMENTS OF 2026-12-09
+#: (`tools/apply_war_skill_enchantments_batch1_2026_12_09.py`): twenty rows on
+#: sixteen; three on Skull Splitter's (the arc, and the less damage as
+#: `attack_damage` and `spell_damage`), two each on Siege Bolt's (the pierce
+#: and the later-hit share) and the War Shout reset's (the reset and the
+#: lengthened cooldown), and one on each of the other thirteen.
+AUTHORED_ROWS = 760
+AUTHORED_ENCHANTMENTS = 614
 
 #: How many rows remove their stat, measured with the 201 above. Issue #1791.
 #: Without it `test_a_removed_row_is_worded_as_a_removal` and
@@ -1218,7 +1224,12 @@ SETS_THAT_WORK = [5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18]
 #: day states none.
 #: 401 SINCE 2026-12-09, None Spared's kill throws: "adds 1 bolt to the
 #: volley, up to 6-10 more" states one range.
-STATED_RANGES = 401
+#: 408 SINCE 2026-12-09, War's batch 1 of skill enchantments: seven of its
+#: sixteen sentences state one range each, War Shout's "50%-80% longer" and
+#: "150%-250%", Executioner's Arc's "40%-60%", Leaping Cleave's "50%-80%",
+#: Shield Charge's "3-5 meters", Combat Stance's "150%-250%" and Whirlwind of
+#: Steel's "30%-50%"; the other nine state none.
+STATED_RANGES = 408
 
 
 def read(path: pathlib.Path) -> list[dict]:
