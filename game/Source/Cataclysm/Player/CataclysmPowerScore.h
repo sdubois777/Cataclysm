@@ -109,8 +109,9 @@ struct CATACLYSM_API FCataclysmPowerBreakdown
  *
  * WHAT THE ANCHORS DESCRIBE. The ceiling a tier can produce, not a typical
  * build. The tier 8 reference character has eighteen Cataclysmic pieces, which
- * means 72 enchantments and no regular affixes at all. A build that keeps
- * ordinary stats scores less, and that is the design working.
+ * means 72 enchantments, and since 4+4 (2026-12-09) 72 affixes beside them;
+ * the anchors were set when it meant no regular affixes at all, and score
+ * rarity steps and upgrades rather than contents, so they did not move.
  */
 UCLASS()
 class CATACLYSM_API UCataclysmPowerScore : public UObject

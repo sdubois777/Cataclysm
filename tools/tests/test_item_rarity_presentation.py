@@ -10,8 +10,8 @@ touch it.
 WHY THE ANSWER FOLLOWS FROM THE DOCUMENT RATHER THAN FROM TASTE. Two sentences
 already in the Item Rarities section decide it between them:
 
-    "Rarity is not a property an item carries. It is a label for what fills its
-    four slots."
+    "Rarity is not a property an item carries. It is a label for what the item
+    holds."
     "Adding an affix promotes the piece."
 
 Rarity is computed from an item's contents and changes at the crafting bench, so

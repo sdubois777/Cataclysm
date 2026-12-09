@@ -3,9 +3,11 @@ session on 2026-11-22 (the forge survey's Q14 to Q18).
 
 The Crafting sheet's rows, `game/Data/ForgeOperations.csv`: Imprint Enchantment, an Aetherial Shard, 5 CR, 2 base days,
 Base Gold 500; Change Enchantment Negative, a Regret Essence, 100 CR, 7 base days, Base Gold 1,750. An imprint draws a
-pair as a drop draws them (Q14), the pairs on the piece counting as taken, and gives up the affix the player chooses
-(Q15), only on a piece with every slot filled (Q16) at the gear level the rarity it becomes needs (the design's rarity
-table, "Legendary ... Requires gear level 4+"). A change draws a different negative (Q18) under the weight rule (Q17)
+pair as a drop draws them (Q14), the pairs on the piece counting as taken, only on a piece with four affixes and a
+free enchantment slot (Q16) at the gear level the rarity it becomes needs (the design's rarity table, "Legendary ...
+Requires gear level 4+"). SINCE 2026-12-09 IT GIVES NOTHING UP: the owner ruled "Build 4+4 as is", four affixes and
+up to four enchantments in slots of their own, and the coordinating session ruled the imprint the same day (option D2).
+Until then it gave up the affix the player chose (Q15). A change draws a different negative (Q18) under the weight rule (Q17)
 and never touches a set's pair. `Cataclysm.ForgeEnchantments.` tests what they do; this checks the shape.
 
 WHAT EACH CHECK HOLDS, and what would go wrong without it:
@@ -13,15 +15,16 @@ WHAT EACH CHECK HOLDS, and what would go wrong without it:
   1. the sheet's two rows hold the figures the forge's constants state, and their materials are crafting materials --
      without it a changed sheet and an unchanged constant charge two prices;
   2. each rule reads its row's Base Gold and refuses for its material before its gold, gold last, as every craft;
-  3. an imprint is refused on a piece with a slot empty, and its rarity's gear level is read from the gear rarity table,
-     a missing table refusing rather than reading as no gate;
+  3. an imprint is refused on a piece with fewer than four affixes or with four enchantments, keeps every affix, and
+     its rarity's gear level is read from the gear rarity table, a missing table refusing rather than reading as no gate;
   4. a drop draws what it drew before: the pairs already on a piece are read into the taken sets without touching the
      stream, and only the imprint passes any;
   5. a changed negative is drawn from the bands at or below its positive's weight, every negative on the piece taken,
      never for a set's pair, with a roll from a stream of its own;
   6. the craft keeps slice F1's order (`CraftAffix`): gold, material, then the draw, from the item as it stood and the
      day before the craft's days pass, so a reload draws the same; and a draw that fails gives back what was taken;
-  7. the screen offers an imprint only on a piece with every slot filled, and no change for a set's pair.
+  7. the screen offers one imprint, only on a piece with four affixes and a free enchantment slot, and no change for a
+     set's pair.
 
 NOT CHECKED HERE: that no enchantment Weight moved. Nothing in this slice writes `game/Data/Enchantments*.csv`, and the
 pull request's diff is what shows it.
@@ -121,17 +124,27 @@ def test_each_rule_reads_its_row_and_refuses_for_its_material_before_its_gold() 
         assert rule.rfind("Out.Refusal") == rule.find("Out.Refusal = " + gold), f"{signature}: gold is not the last refusal"
 
 
-def test_an_imprint_needs_every_slot_filled_and_the_gear_level_its_rarity_needs() -> None:
+def test_an_imprint_needs_four_affixes_a_free_enchantment_slot_and_the_gear_level_its_rarity_needs() -> None:
+    # SINCE 2026-12-09 (the owner's "Build 4+4 as is", and option D2): an imprint adds an enchantment in a slot of its
+    # own and gives up nothing, on a piece with four affixes and fewer than four enchantments.
     rule = body(code(FORGE_CPP), "FCataclysmForgeEnchantmentWork UCataclysmForge::ImprintOf(")
-    assert ("Item.EnchantmentCount + Item.Affixes.Num() < UCataclysmItemValues::SlotsPerPiece" in rule), (
-        "an imprint is not refused on a piece with a slot empty (Q16)")
+    assert "Item.Affixes.Num() < UCataclysmItemValues::AffixSlotsPerPiece" in rule, (
+        "an imprint is not refused on a piece with fewer than four affixes (Q16)")
+    assert "Item.EnchantmentCount >= UCataclysmItemValues::EnchantmentSlotsPerPiece" in rule, (
+        "an imprint is not refused on a piece with four enchantments")
     missing = rule.find("if (GearRarityTable == nullptr)")
     gate = rule.find("Out.GearLevelNeeded = UCataclysmDropRoll::GearLevelGateFor(GearRarityTable, Out.RarityAfter);")
     refused = rule.find("if (Item.GearLevel < Out.GearLevelNeeded)")
     assert -1 < missing < gate < refused, (
         "an imprint does not read the gear level the rarity after needs, refusing a missing table first "
         f"(positions {missing}, {gate}, {refused})")
-    assert "Item.Affixes.Num() - 1, Out.RarityAfter" in rule, "the rarity after is not one affix fewer and one pair more"
+    assert "RarityOf(Item.EnchantmentCount + 1, Item.Affixes.Num(), Out.RarityAfter)" in rule, (
+        "the rarity after is not one pair more with every affix kept")
+    assert "UCataclysmForge::ImprintOf(const FCataclysmItem& Item, int32 ShardsHeld," in code(FORGE_CPP), (
+        "the imprint still takes an affix to give up")
+    apply = body(code(FORGE_CPP), "bool UCataclysmForge::ApplyImprint(")
+    assert "RemoveAt" not in apply, "an imprint still removes an affix"
+    assert "Changed.Enchantments.Add(Pair);" in apply, "an imprint does not add its pair"
 
 
 def test_a_drop_draws_what_it_drew_before_and_only_the_imprint_passes_the_pairs_on_a_piece() -> None:
@@ -193,8 +206,12 @@ def test_the_craft_keeps_slice_f1s_order_and_draws_from_the_item_and_day_before_
         "a draw that fails does not refuse the change, so DoItemCraft would not give back what was taken")
 
 
-def test_the_screen_offers_an_imprint_on_a_full_piece_and_no_change_for_a_set() -> None:
+def test_the_screen_offers_one_imprint_on_a_piece_with_four_affixes_and_no_change_for_a_set() -> None:
     actions = body(code(LAYOUT_CPP), "TArray<FCataclysmForgeEnchantmentAction> UCataclysmForgeLayout::EnchantmentActionsFor(")
-    assert "Item.EnchantmentCount + Item.Affixes.Num() >= UCataclysmItemValues::SlotsPerPiece" in actions, (
-        "the screen offers an imprint on a piece with a slot empty")
+    assert "Item.Affixes.Num() >= UCataclysmItemValues::AffixSlotsPerPiece" in actions, (
+        "the screen offers an imprint on a piece with fewer than four affixes")
+    assert "Item.EnchantmentCount < UCataclysmItemValues::EnchantmentSlotsPerPiece" in actions, (
+        "the screen offers an imprint on a piece with four enchantments")
+    assert 'FName(TEXT("Imprint"))' in actions and "Imprint_%d" not in actions, (
+        "the screen does not offer one imprint, or still offers one for each affix")
     assert "UCataclysmDropRoll::EnchantmentSetId(*Positive) > 0" in actions, "the screen offers to change a set's drawback"

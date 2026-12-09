@@ -17,7 +17,7 @@
  * Tests for which enchantments an item carries and what it says about them.
  *
  * WHAT AN ENCHANTMENT IS HERE. A positive and a negative together, filling one
- * of an item's four slots. The project owner ruled on 2026-09-07 that the two
+ * of an item's four enchantment slots (slots of their own since 2026-12-09). The project owner ruled on 2026-09-07 that the two
  * halves come as a pair, which the design document's weight table already
  * described -- "Rare -- very powerful effect, severe consequence".
  *
@@ -1289,7 +1289,9 @@ bool FCataclysmEnchantmentCataclysmicIsNotBlank::RunTest(const FString&)
 	}
 
 	// THE REGRESSION THIS WHOLE CHANGE IS ABOUT. A Cataclysmic piece holds four
-	// enchantments and, by RARITY_COMPOSITION, no regular affixes at all. Before
+	// enchantments and, by RARITY_COMPOSITION until 2026-12-09, no regular
+	// affixes at all; since then it drops with four, and one made before then
+	// keeps its four enchantments and no affix, which this item is. Before
 	// this the tool tip printed one line per affix and nothing for enchantments,
 	// so the best item in the game hovered as a name, an upgrade level and a
 	// residue line with nothing in between.

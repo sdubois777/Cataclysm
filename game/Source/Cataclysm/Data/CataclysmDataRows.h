@@ -1047,8 +1047,8 @@ struct FCataclysmAffixRow : public FTableRowBase
  * fails on a pull request rather than silently looking up nothing.
  *
  * RARITY IS STILL NOT A FIELD ON AN ITEM. This table says what a rarity means
- * for a DROP. What an item that already exists IS remains computed from the four
- * slots it filled; see UCataclysmItemValues::RarityOf.
+ * for a DROP. What an item that already exists IS remains computed from what
+ * it carries; see UCataclysmItemValues::RarityOf.
  */
 USTRUCT(BlueprintType)
 struct FCataclysmGearRarityRow : public FTableRowBase

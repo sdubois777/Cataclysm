@@ -1252,7 +1252,8 @@ public:
 	 * Roll one whole item for a gear slot at a difficulty tier.
 	 *
 	 * THE ORDER IS RARITY, THEN CONTENTS. The rarity says how many enchantments
-	 * and how many regular affixes fill the four slots; the affixes are then
+	 * and how many regular affixes the piece drops with, up to four of each in
+	 * slots of their own since 2026-12-09; the affixes are then
 	 * drawn to that count. Rolling the two counts independently would produce
 	 * something that is not a rarity most of the time.
 	 *

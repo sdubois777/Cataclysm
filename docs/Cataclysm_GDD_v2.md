@@ -1164,7 +1164,7 @@ Power Score is checked against the tier ranges in section XII using the referenc
 
   
 
-**A real character sits below the anchor, and that is intended.** At tier 8 the reference character is Cataclysmic on all eighteen pieces, and a Cataclysmic piece spends all four of its slots on enchantments, so that character carries 72 enchantments and no regular affixes at all. Every gear rarity is a trade rather than a straight upgrade, so a build that keeps some ordinary stats is Masterful or Legendary on some pieces and scores less. Measured against the tier 8 anchor of 6,327:
+**A real character sits below the anchor, and that is intended.** At tier 8 the reference character is Cataclysmic on all eighteen pieces, so it carries 72 enchantments and, since the owner's ruling of 2026-12-09 that enchantments have slots of their own, 72 regular affixes beside them. A character still finding its gear is Masterful or Legendary on some pieces and scores less. Measured against the tier 8 anchor of 6,327:
 
   
 
@@ -1179,7 +1179,7 @@ Power Score is checked against the tier ranges in section XII using the referenc
 
   
 
-So chasing Cataclysmic gear is what pushes a character toward the maximum Power Score, and the anchors describe that ceiling rather than a typical build. **This matters when reading any statement about what a tier 8 character has.** The affix values in section VI were fitted against 72 regular affix slots, which is a full set of Masterful gear; the tier 8 reference character, at the anchor, has none of them.
+So chasing Cataclysmic gear is what pushes a character toward the maximum Power Score, and the anchors describe that ceiling rather than a typical build. **This matters when reading any statement about what a tier 8 character has.** The affix values in section VI were fitted against 72 regular affix slots, which is a full set of Masterful gear. The tier 8 reference character, at the anchor, has all 72 as well since 2026-12-09; until then it had none of them. The Power Score scores rarity steps and upgrades rather than contents, so the figures above did not move.
 
   
 
@@ -3043,7 +3043,7 @@ Halving is also the only option under which no skill ever visibly does nothing. 
 
 ## **Item Rarities**
 
-**Rarity is not a property an item carries. It is a label for what fills its four slots.** An item that drops with an enchantment is a Legendary; one that drops with three regular affixes is a Superb. Every piece has four slots, and each holds either a regular affix or an enchantment.
+**Rarity is not a property an item carries. It is a label for what the item holds.** Every piece has four affix slots and, in slots of their own, up to four enchantments. An item with no enchantment is named by its affix count: one that drops with three regular affixes is a Superb. From the first enchantment, the enchantment count decides: one enchantment is a Legendary, four a Cataclysmic. The project owner ruled this on 2026-12-09 ("Build 4+4 as is") after a measurement; `docs/DECISIONS.md`, the entry of 2026-12-09 "Items hold 4 affixes plus up to 4 enchantments in slots of their own, built as is after a measurement" (pull request #3231) records it. Until then an item had four slots between affixes and enchantments, and an enchantment took an affix's place.
 
   
 
@@ -3053,10 +3053,10 @@ Halving is also the only option under which no skill ever visibly does nothing. 
 | Quality | 0 | 2 | Slightly improved base stats |
 | Superb | 0 | 3 | Better affix rolls |
 | Masterful | 0 | 4 | Strong affixes, good base |
-| Legendary | 1 | 3 | Requires gear level 4+. |
-| Mythical | 2 | 2 | Requires gear level 6+. |
-| Ascendant | 3 | 1 | Requires gear level 8+. |
-| Cataclysmic | 4 | 0 | Requires gear level 10. |
+| Legendary | 1 | 4 | Requires gear level 4+. |
+| Mythical | 2 | 4 | Requires gear level 6+. |
+| Ascendant | 3 | 4 | Requires gear level 8+. |
+| Cataclysmic | 4 | 4 | Requires gear level 10. |
 | Sets | — | — | Legendary and above can be part of a named set with 2/6/10 piece bonuses. |
 
   
@@ -3067,12 +3067,10 @@ base are the same mesh. Rarity is shown through colour, frame and drop effect
 only.
 
 **That follows from rarity being computed rather than stored.** Rarity is a label
-for what fills an item's four slots, and adding an affix at the crafting bench
-promotes the piece. A model that tracked rarity would therefore change shape on
-the bench, in the player's hands, without the item having become a different
-object. A higher rarity is also not automatically a better item — it is weighted
-further toward enchantments and away from ordinary stats — so there is no power
-ladder for a visual ladder to follow.
+for what an item holds, and adding an affix or imprinting an enchantment at the
+crafting bench promotes the piece. A model that tracked rarity would therefore
+change shape on the bench, in the player's hands, without the item having become
+a different object.
 
 **It also sets the model count.** There are 55 item bases, 14 of them weapon
 types and the rest armour and jewellery slots. Rarity-per-model would multiply
@@ -3107,11 +3105,11 @@ procedural rarity ladder is colour and effects, and here so is the named tier.
 
   
 
-**Adding an affix promotes the piece.** An Everyday item with an affix added becomes a Quality item, and a Superb item with a fourth becomes Masterful. That is not a special crafting rule; it follows from rarity being the name for the contents.
+**Adding an affix promotes the piece.** An Everyday item with an affix added becomes a Quality item, and a Superb item with a fourth becomes Masterful. That is not a special crafting rule; it follows from rarity being the name for the contents. On a piece that carries an enchantment the enchantment count names the rarity, so an added affix leaves it where it is.
 
   
 
-**An enchantment takes an affix's slot rather than adding one.** Applying an enchantment to a Masterful piece makes it Legendary, and the piece gives up a regular affix to do it. That is the choice the enchantment section describes, made concrete: a player stacking enchantments is trading away ordinary stats for high-power modifiers that carry drawbacks.
+**An enchantment adds a slot's worth rather than taking an affix's.** Applying an enchantment to a Masterful piece makes it Legendary, and the piece keeps all four of its affixes. Only a piece holding four affixes takes one, and a piece holding four enchantments takes no more. The trade a player makes is in the enchantment itself: each brings a high-power benefit and a drawback with it. Until 2026-12-09 the piece gave up a regular affix of the player's choosing; the coordinating session ruled the same day that it gives up nothing.
 
   
 
@@ -3119,11 +3117,13 @@ procedural rarity ladder is colour and effects, and here so is the named tier.
 
   
 
-**A CATACLYSMIC ITEM HAS NO REGULAR AFFIXES.** All four of its slots hold enchantments. So the 72 regular affix slots across a set is what eighteen **Masterful** pieces reach, not eighteen Cataclysmic ones, and every affix value in this document was fitted against that figure. A top build is expected to be a mix of the two rather than all of either.
+**A CATACLYSMIC ITEM HAS FOUR REGULAR AFFIXES AND FOUR ENCHANTMENTS.** So the 72 regular affix slots across a set are reached from Masterful up, by eighteen Masterful pieces or eighteen Cataclysmic ones alike, and every affix value in this document was fitted against that figure. Until 2026-12-09 a Cataclysmic item carried no regular affix and a top build was expected to mix the two.
+
+**A PIECE MADE BEFORE 2026-12-09 KEEPS ITS RARITY.** It holds fewer affixes than its rarity now drops with: a Legendary of three affixes and one enchantment, a Cataclysmic of four enchantments and none. Because the enchantment count names the rarity, it is still what it was, and the forge can add the affixes it lacks. Saves needed no change.
 
   
 
-**A higher rarity is not automatically a better item.** It is a different item, weighted further toward enchantments and away from ordinary stats.
+**A higher rarity is a better item.** Every rarity from Masterful up carries the same four affixes, and each rung above adds an enchantment beside them, so a step up the ladder adds power and gives none up. This reverses what this section said until 2026-12-09, that a higher rarity was "a different item" weighted away from ordinary stats; `docs/DECISIONS.md`, the entry of 2026-12-09 "Items hold 4 affixes plus up to 4 enchantments in slots of their own, built as is after a measurement" (pull request #3231) records the measurement the owner ruled on. Rarity still never changes the model, for the reason above: it is computed and changes at the bench.
 
   
 
@@ -3961,7 +3961,7 @@ That is the whole point of the design. An attribute affix is worth little to a c
 
 ### **Overview**
 
-Enchantments are high-power modifiers available only on Legendary and above items. Each item has a maximum of 4 total affix slots shared between regular affixes and enchantments. Players must choose between stacking powerful enchantments or filling slots with standard affixes — both have merit depending on the build.
+Enchantments are high-power modifiers available only on Legendary and above items. Each item holds up to 4 regular affixes and, in slots of their own, up to 4 enchantments (the owner's ruling of 2026-12-09, "Build 4+4 as is"). An enchantment costs no affix; what a player weighs is its drawback against its benefit. Until 2026-12-09 the four slots were shared, and a player chose between enchantments and standard affixes.
 
   
 
@@ -4325,7 +4325,7 @@ applied.
 | :-- | :-- | :-: | :-: | :-- |
 | Reroll Affix Value | Corrupted Mote | 2 | 0 | Low-risk, high-frequency action |
 | Unsocket Gem | Dismantling Dust | 3 | 1 | |
-| Imprint Enchantment | Aetherial Shard | 5 | 2 | Adds one enchantment, drawn at random as a drop draws one, and gives up the regular affix the player chooses. Only a piece with every slot filled, Masterful and up, at the gear level the rarity it becomes needs (issue #47) |
+| Imprint Enchantment | Aetherial Shard | 5 | 2 | Adds one enchantment in a slot of its own, drawn at random as a drop draws one, and gives up nothing (ruled 2026-12-09; until then it gave up the regular affix the player chose). Only a piece with four affixes and fewer than four enchantments, Masterful and up, at the gear level the rarity it becomes needs (issue #47) |
 | Socket Gem | Jeweler's Setting Agent | 5 | 1 | |
 | Deterministic Affix | Schematic Fragments | 5 per affix tier | 1 per affix tier, maximum 8 | Guaranteed affix |
 | Change Socket Type | Focusing Lens | 10 | 2 | |

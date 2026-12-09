@@ -521,11 +521,12 @@ material drop in 8) and a Crystal of Instability very rare (about 1 in 426), so 
 first: `Cataclysm.GrantMaterial Material_Schematic_Fragments 2` and `Cataclysm.GrantMaterial
 Material_Crystal_of_Instability`.
 
-- **A piece with a free slot of the four** (Everyday, Quality or Superb, or a piece with no affix) shows "Affix to add:
+- **A piece with a free affix slot of the four** (Everyday, Quality or Superb, a piece with no affix, or a Legendary
+  made before 2026-12-09 with three affixes and its enchantment) shows "Affix to add:
   Flat maximum health (prefix), 1 of 27, at tier 1" under its detail, and five buttons: "Previous affix", "Next affix",
   "Lower tier", "Raise tier" and "Add Flat maximum health at tier 1". The list holds only affixes the piece's slot can
-  roll and none of a stat it already has. A Masterful piece, or one with an enchantment, says "No affix can be added:
-  that piece's four slots are full."
+  roll and none of a stat it already has. A piece holding four affixes, Masterful and up, says "No affix can be added:
+  that piece holds four affixes."
 - **Step to an affix and a tier, then click "Add ..."**, twice. The first press asks: "Press again to add Flat block
   chance at tier 3 as affix 3, making the piece Superb: Schematic Fragments, 450 gold, residue 40 to 55, 3 days of the
   run; its roll is drawn in the tier." The piece gains the affix and is one rarity higher; 5 residue and one day for
@@ -579,20 +580,23 @@ put some in the bag from the console first: `Cataclysm.GrantMaterial Material_El
 At the forge (step 16), for a piece chosen (issue #47, slice F3). An Aetherial Shard (Rare) and a Regret Essence
 (Extremely Rare) drop on the walks, rarely, so put some in the bag from the console first:
 `Cataclysm.GrantMaterial Material_Aetherial_Shard 2` gives two Aetherial Shards, and
-`Cataclysm.GrantMaterial Material_Regret_Essence` one Regret Essence. An imprint needs a Masterful piece, four affixes
-and no enchantment, raised to +4 (step 16's upgrade), because the Legendary it becomes needs gear level 4.
+`Cataclysm.GrantMaterial Material_Regret_Essence` one Regret Essence. An imprint needs a piece with four affixes and
+fewer than four enchantments, Masterful and up, raised to +4 (step 16's upgrade), because the Legendary it becomes needs
+gear level 4. It gives nothing up: since 2026-12-09 an enchantment has a slot of its own.
 
-- **A Masterful piece** has one button per affix: "Imprint, giving up affix 1", and so on, numbered as the affix list
-  in the screen's detail (step 21), "Affixes: 1. +42 to maximum health, roll 50 percent; ...". A piece with a slot
-  empty (Everyday, Quality, Superb) has none.
-- **Click one.** The line asks first: "Press again to imprint an enchantment, giving up affix 1: one Aetherial Shard,
-  2,300 gold, residue 180 to 185, 3 days of the run; the piece becomes Legendary and the enchantment is drawn at
-  random." Click it again. That affix is gone, the piece is Legendary with one enchantment and its drawback,
-  the Aetherial Shard is gone, and three days pass. **The enchantment is the same if you reload and imprint it again on
-  the same day**, whichever affix you give up: it is drawn from the piece and the run's day.
+- **A Masterful piece** has one button, "Imprint an enchantment", and the screen's detail shows "Enchantments (0 of
+  4)" under its affix list (step 21). A piece with fewer than four affixes (Everyday, Quality, Superb) has none, and
+  neither does one holding four enchantments.
+- **The tool tip** of any piece of gear shows "Affixes (n of 4)" above its affixes, and a piece with four affixes or
+  an enchantment shows "Enchantments (n of 4)" above its enchantments.
+- **Click it.** The line asks first: "Press again to imprint an enchantment: one Aetherial Shard, 2,300 gold, residue
+  180 to 185, 3 days of the run; the piece becomes Legendary, keeps its four affixes, and the enchantment is drawn at
+  random." Click it again. The piece is Legendary with its four affixes and one enchantment and its drawback, the
+  detail reads "Enchantments (1 of 4): 1. ...", the Aetherial Shard is gone, and three days pass. **The enchantment is
+  the same if you reload and imprint it again on the same day**: it is drawn from the piece and the run's day.
 - **In the log:**
 
-  `PLAY LOOP: imprinted Gain 20% increased health, drawback You have no armor, on Masterful Helm of Warding, giving up +42 to maximum health, for 2,300 gold; residue 180 to 185; it cost 3 days, day 20 to day 23`
+  `PLAY LOOP: imprinted Gain 20% increased health, drawback You have no armor, on Masterful Helm of Warding, for 2,300 gold; residue 180 to 185; it cost 3 days, day 20 to day 23`
 
 - **Press an imprint button again at +4.** It says "A Mythical piece needs gear level 6, and that piece is +4. Upgrade it
   first." and nothing moves.
@@ -761,7 +765,8 @@ The five affix nodes of the empire tree's Artisan branch (issue #2741, crafting 
 
   `PLAY LOOP: the empire tree's affix nodes, at the forge on Quality Helm: added Flat armor at tier 2; made Flat evasion's roll its best, 37 to 100 percent`
 
-- **A piece with no free slot**, or with an enchantment, gets no added affix, and a piece whose rolls are all at the
+- **A piece holding four affixes** gets no added affix (one with an enchantment and fewer affixes, made before
+  2026-12-09, does, and keeps its rarity), and a piece whose rolls are all at the
   top has none made its best: the line names only what happened, and no line is said when nothing did.
 - **Apprentice Smith** (1% a point) raises one affix below tier 7 a tier and keeps its roll; the line says "raised
   Flat armor from tier 2 to tier 3".

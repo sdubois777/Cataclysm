@@ -578,9 +578,9 @@ void UCataclysmInventoryWidget::Refresh(
 
 	// THE ENCHANTMENT TABLES ARE THE TOOL TIP'S BUSINESS TOO, and for the same
 	// reason as the affix table above. A Cataclysmic piece carries four
-	// enchantments and no regular affixes, so without these the tool tip on the
-	// best item in the game states its name, its upgrade level and nothing about
-	// its contents. Issue #45.
+	// enchantments (beside four affixes since 2026-12-09; a piece made before
+	// then carries none), so without these the tool tip on the best item in the
+	// game leaves out the half of it that makes it the best. Issue #45.
 	const UDataTable* PositiveEnchantments =
 		UCataclysmDropRoll::LoadPositiveEnchantmentTable();
 	const UDataTable* NegativeEnchantments =
