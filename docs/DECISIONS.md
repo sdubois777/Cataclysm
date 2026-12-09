@@ -46,6 +46,29 @@ Every number is a play-test value ruled by the coordinating session on 2026-12-0
   standing control stays past the 0 end's reach with its 0.48 m capsule counted; and
   `Cataclysm.MinionLead.WhileThePlayerTravelsAMonsterNearTheLeadPointIsChosen` is inverted as
   `...WhileThePlayerTravelsAMonsterFifteenMetresAheadIsNotChosenEvenWithTheCursorOnIt`.
+- Unreal, changed with the coordinating session's approval because it had become fragile:
+  `Cataclysm.MinionLeash.AMinionFifteenMetresOffIsLeftAsItWas` keeps its name and assertions, its monster moved from
+  2 m to the Imp's side (centre 15.13 m from the player, its capsule inside the Imp's 15 m measured from the player) to
+  3 m beyond the Imp, 18 m from the player, so that only the minion's own reach finds it.
+- **The reach is measured by capsule.** The candidate filter asks `UCataclysmTargetCandidates::CapsuleReachesInto`, as
+  `NearestHostile` does, so one cannot find an enemy the other drops; it was centre distance, flat for the player's
+  reach, in the first build. And the 0 end's enemy is not held to the filter at all, since its own search bounds it.
+
+### Proofs
+
+| What it guards | Break | With the break in | Restored | Where |
+|---|---|---|---|---|
+| The current target's 1.25 | `Stickiness` 1.25f to 1.0f | "5 tests performed, 4 succeeded, 1 failed: AMinionKeepsItsTargetUnlessAnotherScoresAQuarterMore" | "5 tests performed, 5 succeeded, 0 failed" | `prove_cpp_guard`, prefix `Cataclysm.MinionChoice.`, on 1266cb650 |
+| The minion's own reach and the fallback to the enemy nearest it | `bMinionSideReach = !bPlayerTravels` to `= false` | "21 tests performed, 19 succeeded, 2 failed: TheGuideIsNoTargetForAMinionAThrallOrThePlayer, AMinionFifteenMetresOffIsLeftAsItWas" | "21 tests performed, 21 succeeded, 0 failed" | `prove_cpp_guard`, prefixes `Cataclysm.MinionLeash.`, `Cataclysm.MinionChoice.` and the guide test, on 3335e070c |
+| The 0 end's enemy is not held to the reach filter | The filter applied to it, as built at 9a67c681d | "Tests: 888 tests performed, 887 succeeded, 1 failed: AMinionBehindAWalkingPlayerChoosesAMonsterFifteenAndAHalfMetresAheadAlongItsWalk" | "Tests: 888 tests performed, 888 succeeded, 0 failed" on 1266cb650 | Two windows rather than `prove_cpp_guard`: the failure was found, then fixed, and the coordinating session ruled the two runs the proof's two halves |
+
+The second proof first ran on 1266cb650 and named only the guide test: the leash test's monster, 15.13 m from the
+player by centre, was found by the search from the player once the 0 end was exempt. That is what moved the leash
+test, and the capsule measure, before the proof ran again.
+
+The whole Unreal suite on 3335e070c: "Tests: 6819 tests performed, 6819 succeeded, 0 failed", "Test saves: 978
+written and deleted, 0 left behind". On f61486b31, before any existing test was changed, it printed "Tests: 6812 tests
+performed, 6807 succeeded, 5 failed", the five that measured which existing tests the choice moved.
 
 ---
 
