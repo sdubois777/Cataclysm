@@ -8,7 +8,7 @@ Decisions made outside the Google Drive documents, newest first.
 
 ### Said first
 
-- **NOT COMPILED AND NOT RUN IN UNREAL WHEN THIS WAS WRITTEN.** The seventeen Unreal tests below and the guard proof are registered for a window the coordinating session schedules.
+- **RUN IN TWO WINDOWS ON 2026-12-09, AND THE FIRST FAILED THREE TESTS ON THE TEST'S OWN FAULT.** The three cooldown-reset tests read every skill slot, the basic attack included, which has no cooldown tag and so never waits; every other slot passed. The helper now reads only the slots that can wait and asserts each starts waiting. The second window passed every registered step; both are recorded under "The windows" below.
 - **No new mechanism.** Every row uses a stat or an action the game already reads; the batch is the owner's choice of 2026-12-09 to build the proposals the pool marks "EXISTS (data rows only)" in batches of 10 to 20, grouped by Cataclysm.
 
 ### The sixteen, as built
@@ -59,6 +59,22 @@ Each pool row names its pattern in the pool's Source column. This entry did not 
 ### Tests
 
 Unreal, new, sixteen in `Cataclysm.SkillEnchantmentRows.` in `CataclysmEnchantmentEffectTests.cpp`: each reads the real row worn, for its skill and for a control skill of the same slot that the row must not reach, and the action rows check the row's event, figures, trigger cooldown and scope. Unreal, new, `Cataclysm.SkillEnchantmentRows.BoltTrapWornFiresThreeBoltsAtTheEnemyThatSetsItOffAndOneUnworn` in `CataclysmWarSkillsTests.cpp`: a placed Bolt Trap set off by an enemy fires three bolts with the row worn and one without. Registered guard proof: `UCataclysmProjectileSkill::ExtraProjectilesWithRows` halving what the rows add, predicted to fail that world test alone. Python, new, `tools/tests/test_apply_war_skill_enchantments_batch1.py`; changed, the earlier enchantment scripts' tests take this batch out first, and None Spared's now compares with a copy that has it taken out.
+
+### The windows
+
+Run 2026-12-09 under the lock as `war-enchantments-batch1`, on this branch after development `f724d84cf` was merged in.
+
+| Window | Step | Printed |
+|---|---|---|
+| First | build | "Build: Succeeded - 106 actions, 96 files compiled" |
+| First | the editor step, `tools/run_editor_python.py tools/generate_datatable_assets.py` | ran; it changed `DT_EnchantmentEffects.uasset`, `DT_EnchantmentsPositive.uasset` and `game/Data/datatable_asset_sources.json`, and no other file |
+| First | `Cataclysm.SkillEnchantmentRows.` | "37 tests performed, 34 succeeded, 3 failed", the three cooldown-reset tests, each on slot 1 (the basic attack) alone; the window stopped there and the lock was released |
+| Second | build | "Build: Succeeded - 4 actions, 1 file compiled: Module.Cataclysm.61.cpp" |
+| Second | `Cataclysm.SkillEnchantmentRows.` | "37 tests performed, 37 succeeded, 0 failed"; "Test saves: 0 written and deleted, 0 left behind" |
+| Second | `Cataclysm.ScopedEnchantmentRows.` | "1 tests performed, 1 succeeded, 0 failed" |
+| Second | `Cataclysm.ScopedEnchantmentActions.` | "1 tests performed, 1 succeeded, 0 failed" |
+| Second | `Cataclysm.Enchantments.EveryRangeTheTablesStateIsFoundAndReplaced` | "1 tests performed, 1 succeeded, 0 failed" |
+| Second | the guard proof, `prove_cpp_guard`, prefix `Cataclysm.SkillEnchantmentRows.`: `return FMath::Max(0, FMath::RoundToInt(Added));` in `CataclysmSkillTemplates.cpp` made `RoundToInt(Added * 0.5f)` | "PROVED: with the break in: 37 tests performed, 36 succeeded, 1 failed: BoltTrapWornFiresThreeBoltsAtTheEnemyThatSetsItOffAndOneUnworn \| restored: 37 tests performed, 37 succeeded, 0 failed", the one named failure registered |
 
 ---
 
