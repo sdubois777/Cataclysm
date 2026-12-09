@@ -143,11 +143,14 @@ public:
 	 * ITS MADNESS STEP: one owns the other, however many links away, or both
 	 * carry the same team.
 	 *
-	 * IT EXISTS FOR THE DEATH HEAL ALONE, "On death all nearby enemies are healed
-	 * for 10%-20% of their maximum HP", ruled 2026-10-01 under the owner's
-	 * delegation: "enemies" there means the dungeon's creatures, and madness
-	 * changes whom a creature attacks, not whose side it is on. So a maddened
-	 * player who dies heals no thrall, imp or co-op player of their own.
+	 * IT EXISTS FOR THE HEAL OF NEARBY ENEMIES ALONE, "On death all nearby
+	 * enemies are healed for 10%-20% of their maximum HP", ruled 2026-10-01
+	 * under the owner's delegation: "enemies" there means the dungeon's
+	 * creatures, and madness changes whom a creature attacks, not whose side it
+	 * is on. So a maddened player heals no thrall, imp or co-op player of their
+	 * own. Since issue #3201 (2026-12-09) the row is "When your health falls
+	 * below 50%, nearby enemies are healed for 10-20% of their maximum health.
+	 * (1 minute cd)", and the same holds for it.
 	 *
 	 * TARGETING AND ATTITUDE STILL USE `AttitudeBetween`, madness included. This
 	 * answers only "is that one of mine", never "may I strike it".

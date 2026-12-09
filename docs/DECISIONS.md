@@ -81,6 +81,52 @@ Test 1 also checks that each base, when spinning, is centred and turned as when 
 
 ---
 
+## 2026-12-09 — The four enchantments that acted at the player's death act when health falls below 25% or 50%, at most once a minute, and "all your buffs" means timed self buffs as well as auras
+
+**Affects:** `docs/All_Things_Cataclysm.xlsx` (Enchantments and Enchantment Effects: four sentences, four tag cells and five effect rows reworded), written by `tools/apply_death_enchantments_at_low_health_2026_12_09.py` (new); `game/Data/EnchantmentsPositive.csv`, `game/Data/EnchantmentsNegative.csv` and `game/Data/EnchantmentEffects.csv` (generated); `tools/generate_datatables.py` (the action `end_buffs`; `health_falls_below` allowed for `gadgets_cast_now` and `trigger_traps_nearby`; those two and `end_buffs` may state a Trigger Cooldown); `game/Source/Cataclysm/AbilitySystem/CataclysmAbilitySystemComponent.h` and `.cpp` (`EndBuffsAction`, `EndRunningBuffs`, `EndRunningAbilitiesOf`, the trigger cooldown on the gadget and trap actions, `ActOnSkillTrapsNearby` on `health_falls_below`; `AurasEndAtDeathStat` and `FCataclysmWhatDeathEnded::AurasEnded` removed); `CataclysmStatPipeline.h` (`FCataclysmPoolAction::bEndBuffs`); `Items/CataclysmItem.cpp`; `Items/CataclysmEnchantmentRenames.cpp` and `tools/tests/enchantment_row_names.txt` (four renames); `CataclysmCombatAttributeSet.h` and `.cpp`, `Character/CataclysmPlayerClassStats.cpp` and `Character/CataclysmPlayerCharacter.cpp` (the attribute `AurasEndAtDeath` retired). Issue [#3201](https://github.com/sdubois777/Cataclysm/issues/3201).
+
+### What the owner ruled
+
+On 2026-12-06: "Any enchantment that says something along the lines of "when you die..." needs to be changed to things like, "when you get hit" or "when you drop below x%hp" or something like that". The coordinating session proposed four sentences, and the owner chose "Yes, use these (Recommended)".
+
+On 2026-12-09, as the coordinating session relayed it: "do 3201", and, of what "all your buffs are removed" covers, "time self buffs too". **So the buffs row now ends running timed self buffs AS WELL AS running auras.** Until this entry it was the stat `auras_end_at_death`, which ended auras only and only at a death (the entry of 2026-09-25, issue #1833). A death has always ended self buffs for everybody (`ClearWhatDeathEnds`).
+
+| Row, before | Sentence now (the owner's, then the coordinating session's "(1 minute cd)") | Effect rows |
+|---|---|---|
+| `Positive_When_you_die_all_your_active_traps_and_gadgets` | "When your health falls below 25%, all your active traps and gadgets immediately trigger. (1 minute cd)" | `gadgets_cast_now` and `trigger_traps_nearby` (radius 0, every trap) |
+| `Positive_When_you_die_all_active_DoTs_on_nearby_enemies` | "When your health falls below 25%, all damage-over-time effects on nearby enemies instantly deal their remaining damage. (1 minute cd)" | `dot_remaining_nearby` 100 |
+| `Negative_On_death_all_nearby_enemies_are_healed_for_10_2` | "When your health falls below 50%, nearby enemies are healed for 10-20% of their maximum health. (1 minute cd)" | `heal_nearby_enemies` 10-20 |
+| `Negative_When_you_die_all_your_buffs_are_removed` | "When your health falls below 50%, all your buffs are removed. (1 minute cd)" | `end_buffs` 100 (new) |
+
+Each effect row is on `health_falls_below`, with its line (25 or 50) in Event Value as the existing `health_falls_below` rows state theirs, and a Trigger Cooldown of 60. The ranges are unchanged.
+
+### What the coordinating session ruled, 2026-12-09
+
+Under the owner's delegation of unstated numbers:
+
+1. **A trigger cooldown of 60 seconds on all four, not none.** A death happens once a life; a health line can be crossed every few seconds by healing up and dropping again. With none, the two benefits (every gadget cast, every trap set off, all damage over time dealt at once) would be a repeatable burst for a player who sits near 25%, and the two drawbacks a repeated punishment. The existing `health_falls_below` rows wait 300 and 600 seconds. Each sentence states it the way Archon's Aegis states its own: "(1 minute cd)".
+2. **`auras_end_at_death` is retired.** No row carries it after this change. Before removing it, nothing that is saved was found to store it. Checked: `game/Source/Cataclysm/Save/` (22 files, no mention); `FCataclysmRolledEnchantment` in `Items/CataclysmItem.h`, which saves row names and rolls only; save fixtures, config and the simulation (`game/Tests`, `game/Config`, `sim`, no mention). The only table holding it was `EnchantmentEffects.csv` row 373, which this change rewrites.
+3. **A row's own stacks are not buffs.** `end_buffs` leaves them alone, the Demon King's Regalia's among them: they are counted stacks on the ability system component, not a running skill.
+
+### What `end_buffs` ends, and what it leaves
+
+It ends every running ability whose instance is a `UCataclysmSelfBuffSkill` (a skill that "grants the caster an effect for a duration") or a `UCataclysmAuraSkill`, toggled or timed. Each is cancelled so its own `EndAbility` runs: a self buff takes its bonus back and stops its timers, and an aura gives back what it reserves. It leaves alone skill cooldowns and charges, every other timed gameplay effect, a row's own stacks, ailments and statuses on the player, minions, gadgets and traps, and anything on another character.
+
+### What follows and is recorded rather than changed
+
+- **The tags follow the sentences.** Each of the four carried `Trigger.OnDeath`, and now carries `Trigger.LowLife`, the tag the 19 other low-health rows carry, with its other tags kept in order. This is this session's judgement, approved by the coordinating session on 2026-12-09: the ruling named the sentences and not the tags.
+- **A killing blow from above the line fires all four, because the death is handled BEFORE the crossing is raised.** In `game/Source/Cataclysm/AbilitySystem/CataclysmVitalAttributeSet.cpp` every health write calls `NotifyIfHealthReachedZero()` and then `NotifyHealthChanged()` (lines 442-443, 2691-2692 and 3458-3459 on 2026-12-09). The first calls `Character->HandleDeath()` (line 3736), which marks the player dead; the second calls `NoteHealthForCrossing()` (line 3840), which raises `health_falls_below`. So when a blow kills from above the line, the player is already dead when the row acts. The gadget half casts for a dead player (`ACataclysmMinion::FireEveryGadgetAtTheDeathOf`), and `ActOnSkillTrapsNearby` now sets traps off for one on `health_falls_below` too (`bEvenForADeadPlayer` true), so one blow fires both halves of the sentence, once each. This session's plan first said the trap half would refuse a dead player, on the belief that the crossing came first; it does not, and the coordinating session approved the change on 2026-12-09. A death that starts below the line crosses nothing and fires neither. This does not touch issue #3216, which refuses key presses after a death, not events.
+- **The once-per-drop rule is the event's.** `EventThresholdCrossed` passes when health was at or above the line before the change and is below it after, so one fall fires a row once, and a fall that stops above the line fires nothing.
+- **`player_death` still works for both actions,** and the action-level tests that build a row on it by hand are unchanged; no row in the tables uses it.
+- **Saved items move to the new rows.** Each rename is an `old -> new` line in `tools/tests/enchantment_row_names.txt` and the same pair in `FCataclysmEnchantmentRenames::Aliases()`.
+- **Six seeded draws now land on a different negative, as a consequence of the two negative renames.** `EnchantmentCandidatesFor` in `game/Source/Cataclysm/Items/CataclysmDropRoll.cpp` sorts the candidate rows by name before a seeded draw, so renaming `Negative_On_death_all_nearby_enemies_are_healed_for_10_2` and `Negative_When_you_die_all_your_buffs_are_removed` to `Negative_When_your_health_falls_below_50_...` moves both in that order. `Cataclysm.SkillEnchantmentRoll.WhileNoSkillRowIsACandidateASeedDrawsWhatItDrewBefore` pins development's draws, and failed on pairs 4, 16 and 28 (which now draw `Negative_Projectiles_deal_10_30_less_damage` in place of `Negative_Point_blank_AOE_skills_have_30_50_increased_co`) and 8, 20 and 32 (`Negative_Projectiles_travel_30_50_slower` in place of `Negative_Projectiles_deal_20_35_less_damage_on_each_sub`). Those six lines in `CataclysmSkillEnchantmentRollTests.cpp` now hold what this branch drew; each keeps its slot, seed, index and positive row, and every other pair and chest is unchanged. The coordinating session accepted the re-pin on 2026-12-09.
+
+### Tests
+
+Unreal, rewritten in `CataclysmEnchantmentEffectTests.cpp`, each worn through the real rows with two controls read first (a fall that stops above the line, and `player_death` raised on the wearer, each acting on nothing): `TheBuffsRemovedRowEndsRunningSelfBuffsAndAurasWhenHealthFallsBelowHalf` (a fall to 40% ends a running self buff and a running aura and leaves a Heavy cooldown and an own stack; a second fall 30 seconds later ends nothing, and one 61 seconds later does), replacing `TheBuffsRemovedOnDeathRowEndsARunningAura`; `TheHealEnemiesRowHealsNearbyEnemiesByItsRolledShareWhenHealthFallsBelowHalf` and `TheRemainingDamageRowDealsTheWearersDoTsWhenHealthFallsBelowAQuarter`, replacing the two death tests; `TheWornLowHealthTriggerGivesItsWearerTheActionThatFiresItsGadgetsBelowAQuarterOnceAMinute`, renamed from the death trigger's, and `TheWornTrapLayerFiveRowsEachReachTheActionTheirSentenceNames`, each now asking for the action on `health_falls_below` and none on `player_death`. Unreal, new, in play: `Cataclysm.DeathTriggersGadgets.AFallBelowTheLineCastsEachGadgetOnceAMinuteAndAFallAboveItCastsNothing`; `Cataclysm.Traps.AFallBelowTheLineSetsOffEveryStandingTrapAtMostOnceAMinuteAndAKillingBlowFromAboveItStillDoes`; and `Cataclysm.Traps.OneKillingBlowFromAboveTheLineSetsOffTheTrapsAndCastsTheGadgetsOnceEachAndADeathFromBelowItFiresNeither`, the case the coordinating session asked for. The tests that build either action by hand on `player_death` are unchanged. Python, new, `tools/tests/test_apply_death_enchantments_at_low_health.py`; changed, the generator's tests for `gadgets_cast_now` and the trap layer 5 rows, the row-text table (`end_buffs` states its 100 as "removed"), and the engine-name check for `EndBuffsAction`. Guard proofs: `end_buffs` made to end auras only; the trap half made not to recognise `health_falls_below`; the damage-over-time row's Event Value made 0 in `EnchantmentEffects.csv`. Their results are in the pull request.
+
+---
+
 ## 2026-12-09 — War's batch 1 of skill enchantments: sixteen rows that need data only, reworded where the code does a little less than the proposal said
 
 **Affects:** `docs/All_Things_Cataclysm.xlsx` (Enchantments and Enchantment Effects, sixteen benefits and twenty effect rows appended), written by `tools/apply_war_skill_enchantments_batch1_2026_12_09.py` (new); `game/Data/EnchantmentsPositive.csv` and `game/Data/EnchantmentEffects.csv` (generated); the sixteen pool rows in `docs/Skill_Enchantments.md`, marked built, and WAR-SW-H-1 marked not built. No game code changes. Issue [#2882](https://github.com/sdubois777/Cataclysm/issues/2882).
@@ -220,6 +266,108 @@ running. The Strike then read its own actor information and the game crashed.
 
 A running aura or self buff is no longer cancelled by a change of gear that changes no skill, such as clearing worn
 residue or changing boots, because its skill is no longer taken back.
+
+---
+
+## 2026-12-09 — The player's minions choose their targets by threat, on a scale from clearing ahead of the player to defending the player; the cursor decides only where they walk
+
+**Affects:** `docs/Proposal_Minion_Threat.md` (the design, the research and the ruling); this file. **Ruled, not yet
+built**: no game code, data or workbook changes here. The GDD's minion paragraph (the one that opens "While the player
+moves, every minion and thrall the player commands walks ahead of the player") and Guard the Master's text change when
+it is built.
+
+### What the owner asked
+
+The owner, 2026-12-09, verbatim: "I'm not sure I like the minions targeting near the cursor. it kinda makes it so you
+get swarmed pretty easy." The owner passed on a friend's idea: "Build a threat curve and have nearby enemy actions build
+up their values, actions that affect the player probably the highest multiplier to enemy's threat level. Then evaluate
+actions on a curve from 0 (attack cursor) to 1 (defend player) where 0.5 would be defend themselves."
+
+### What the owner was asked, and chose
+
+The coordinating session put six questions to the owner in two rounds, each with options. The question wording and
+option labels below are the coordinating session's, verbatim.
+
+**Round 1**
+
+1. "Minion targeting (your item 4). Today a minion attacks the enemy nearest a point 6 m toward your cursor while you
+   move, and otherwise the enemy nearest ITSELF, which is why you get swarmed. Last Epoch changed this in 2025 so
+   minions protect the player by default. Grim Dawn, Torchlight II and World of Warcraft offer the same 'defend the
+   owner' behaviour. Your friend's threat curve was not found in any shipped game. Which rule should minions use?"
+   Options: "Protect you (Recommended)", "Threat curve", "Keep as is". **Chosen: "Threat curve".**
+2. "If minions defend you by default, the Death-tree passive Guard the Master (minions attack the last enemy that hit
+   you) would do almost nothing. What should it become?"
+   Options: "Stronger version (Recommended)", "New effect". **Chosen: "New effect".**
+3. "On 2 December you asked that minions move ahead of you to clear the way, and the cursor was put into both where they
+   walk and what they attack. Protecting you by default removes the cursor from what they attack. Is that what you
+   want?"
+   Options: "Yes, movement only (Recommended)", "Keep cursor targets". **Chosen: "Yes, movement only (Recommended)".**
+
+**Round 2**
+
+4. "Minion threat curve. Each enemy builds threat: hits on you weigh most, hits on your minions less, and threat halves
+   every 3 seconds. Minions then lean from 0 (no threat: clear the way) through 0.5 (defend themselves) to 1 (defend
+   you). Since you took the cursor out of target choice, what should minions attack at the 0 end, when nothing
+   threatens?"
+   Options: "Ahead of your walk (Recommended)", "Nearest to you", "Nearest to the minion". **Chosen: "Ahead of your
+   walk (Recommended)".**
+5. "Guard the Master (Death-tree passive) needs a new effect, because the threat curve now does 'attack whoever hit
+   you'. Which?"
+   Options: "Double threat + damage (Recommended)", "Minion taunts", "Damage only". **Chosen: "Double threat + damage
+   (Recommended)".**
+6. "Should thralls (enemies you have subjugated) use the same threat table as your minions?"
+   Options: "Yes (Recommended)", "No". **Chosen: "Yes (Recommended)".**
+
+**Question 3 was asked in the context of protecting the player by default**, before the owner chose the threat curve
+over it in question 1. The owner's answer, the cursor for movement only, was then carried into the threat design. That
+left the curve's 0 end, "attack cursor" in the friend's idea, without a meaning; question 4 resolved it.
+
+### The rules
+
+- **One threat table per player**, shared by its minions and thralls. Each enemy in it holds two values: threat against
+  the player and threat against the minions.
+- **What builds threat:**
+  - a blow on the player: 10;
+  - an attack begun at the player: 5;
+  - standing within 4 m of the player: 2 a second;
+  - a blow on a minion: 4;
+  - an attack begun at a minion: 2.
+- **Threat halves every 3 seconds.**
+- **The scale, D = (0 x R + 0.5 x M + 1 x P) / (R + M + P)**:
+  - P is the table's total threat against the player;
+  - M is its total threat against the minions;
+  - R, the rest weight, is 5.
+- **Each minion scores enemies on D** with three triangle weights: clearing ahead at 0, the minions' attackers at 0.5,
+  and the player's attackers at 1. It takes the highest score.
+- **At 0:** while the player moves, the nearest enemy within 10 m of a point 6 m ahead along the player's walk,
+  measured by velocity, not the cursor. When the player stands, the enemy nearest the player.
+- **A minion's current target scores x1.25**, so it does not keep switching.
+- **Still first:** a taunt and a Quarry order. The leash rules stay.
+- **Guard the Master becomes:** "Enemies that hit you build twice the threat with your minions, and your minions deal
+  +3% increased damage per point to enemies with threat against you." It keeps its 6 points.
+- **Cost cap:** 16 entries scored per minion think, 32 kept.
+
+**Every number above is a play-test value**, ruled by the coordinating session on 2026-12-09 under the owner's
+delegation of numbers the owner has not stated. None is derived from a source.
+
+### Sources
+
+Re-read on 2026-12-09. The proposal's table has them all.
+
+| Game | What it does | Source |
+| :-- | :-- | :-- |
+| Path of Exile 1 | Minions chose enemies around the aim point; it was made "sticky", and its reset distance was cut by 25% to 60 units after complaints | [Official forum, developer posts, 2014](https://www.pathofexile.com/forum/view-thread/777375/filter-account-type/staff) |
+| Path of Exile 1 | The Defensive minion setting caps the radius they notice enemies in, so they target enemies around the player | [A developer's post, archived](https://devtrackers.gg/pathofexile/p/adb76641-ggg-rory-couple-more-question-on-minions) |
+| Last Epoch | Protect, the default since August 2025, keeps minions near the player. Assassinate is opt-in. Target choice was made stickier, with no time stated | [Developer announcement](https://forum.lastepoch.com/t/quality-of-life-minion-ai-coming-to-last-epoch-august-21st/78609); [patch notes](https://forum.lastepoch.com/t/last-epoch-beneath-ancient-skies-patch-notes/78635/3) |
+| World of Warcraft | A Defensive pet attacks any enemy that attacks it or its master. Aggressive was removed in patch 4.2.0 | [Defensive](https://warcraft.wiki.gg/wiki/Defensive_mode), [Aggressive](https://warcraft.wiki.gg/wiki/Aggressive) (community wiki) |
+
+**What the research settles:**
+- Answering whoever attacks the owner is standard.
+- Last Epoch made staying near the player the default.
+- Sticky targets are what Path of Exile and Last Epoch both moved to.
+
+**What it does not settle:** no shipped game was found that keeps a threat value per enemy and blends on a 0-to-1
+scale. The curve and every number are this game's own judgement.
 
 ---
 
