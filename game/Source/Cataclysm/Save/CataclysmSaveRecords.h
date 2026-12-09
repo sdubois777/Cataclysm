@@ -364,6 +364,17 @@ struct CATACLYSM_API FCataclysmSavedCreature
 	 */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, SaveGame, Category = "Cataclysm|Save")
 	bool bIsAVampireLord = false;
+
+	/**
+	 * WHETHER IT IS ONE OF THE HORDE WAVE STILL ARRIVING OR LAST ARRIVED (`ACataclysmDungeonGameMode::CurrentWave`),
+	 * written by `CreatureRolesInto` and put back by `RestoreCreatureRoles`. Issue #3213: a load builds the floor again,
+	 * which queues its wave again, and the wave's creatures that had arrived came back outside the wave as well as in
+	 * it. With this and the wave's progress in the floor's rule state, they come back in the wave and only the rest of it
+	 * walks in. FALSE IS THE HONEST DEFAULT and NOT A SCHEMA VERSION BUMP, as `bHordeArenaCleared`: a file without it
+	 * loads as it did before this field.
+	 */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, SaveGame, Category = "Cataclysm|Save")
+	bool bInCurrentWave = false;
 };
 
 /**
@@ -858,6 +869,27 @@ struct CATACLYSM_API FCataclysmSavedFloorRuleState
 	 */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, SaveGame, Category = "Cataclysm|Save")
 	bool bHordeArenaCleared = false;
+
+	/**
+	 * HOW FAR A HORDE WAVE HAD GOT WHEN IT WAS SAVED, on a floor whose wave walks in. Issue #3213. A load builds the
+	 * floor again, which decides the same wave in the same order from the floor's seed and queues all of it; these say
+	 * how much of it had already been tried (`WavePlacementsTried`), so only the rest is queued, and how many had
+	 * arrived (`WaveSpawned`, the denominator of the next wave's 10% rule), and where its groups had got to
+	 * (`WaveGroupsReleasedCount`, `WaveReleasedNotPlaced`). NOUGHT IS THE HONEST DEFAULT and NOT A SCHEMA VERSION
+	 * BUMP: a wave in play has always tried its first placements in the call that begins it, so nought is only ever a
+	 * file written before these fields, which loads as it did.
+	 */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, SaveGame, Category = "Cataclysm|Save")
+	int32 WavePlacementsTaken = 0;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, SaveGame, Category = "Cataclysm|Save")
+	int32 WaveSpawned = 0;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, SaveGame, Category = "Cataclysm|Save")
+	int32 WaveGroupsReleased = 0;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, SaveGame, Category = "Cataclysm|Save")
+	int32 WaveReleasedNotPlaced = 0;
 
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, SaveGame, Category = "Cataclysm|Save")
 	bool bQuarantineBroken = false;

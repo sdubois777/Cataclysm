@@ -1362,6 +1362,24 @@ public:
 	int32 CreaturesStillArriving() const { return WaveStillToArrive.Num(); }
 
 	/**
+	 * The arriving wave as the population pass decided it, every placement in order, the ones that have arrived
+	 * included. Kept so a load can queue only the part of the wave that had not arrived when it was saved
+	 * (`RestoreFloorRuleState`). Issue #3213. Empty on a floor whose creatures are not a wave that walks in.
+	 */
+	const TArray<FCataclysmEnemyPlacement>& WaveAsPopulatedNow() const { return WaveAsPopulated; }
+
+	/** How many of the arriving wave's placements have been tried (`WavePlacementsTried`). For a save, and tests. */
+	int32 WavePlacementsTaken() const { return WavePlacementsTried; }
+
+	/**
+	 * What the last load found the rebuilt wave holding before it was trimmed to the saved wave's progress: how many of
+	 * its placements the rebuild had tried, and how many it had queued. INDEX_NONE when no load has trimmed a wave. For
+	 * a test and the load's log line. Issue #3213.
+	 */
+	int32 WaveTriedByTheRebuildAtTheLoad = INDEX_NONE;
+	int32 WaveQueuedByTheRebuildAtTheLoad = INDEX_NONE;
+
+	/**
 	 * A HORDE WAVE ARRIVES IN GROUPS, RELEASED BY HOW FAST THE PLAYER KILLS. Issue #2992. The owner's playtest ruling of
 	 * 2026-11-28, "make each wave more of a trickle in instead of all at once", and the owner's request the same day,
 	 * verbatim: "Is there a way to make the horde spawning adaptive? For instance, if you just murder everything on
@@ -7321,6 +7339,9 @@ private:
 	 * of an unreflected struct.
 	 */
 	TArray<FCataclysmEnemyPlacement> WaveStillToArrive;
+
+	/** The whole arriving wave as decided, in order (`WaveAsPopulatedNow`). Plain data for the same reason. */
+	TArray<FCataclysmEnemyPlacement> WaveAsPopulated;
 
 	/**
 	 * How many of the arriving wave's creatures have been tried, so each draws its rarity rung from its own place in
