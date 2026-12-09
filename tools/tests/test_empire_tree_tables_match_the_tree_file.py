@@ -157,7 +157,22 @@ def test_the_thresholds_are_the_files_and_the_rulings(tree, node_rows) -> None:
 
 
 def test_every_edge_is_carried_with_its_requirement(tree, edge_rows) -> None:
-    assert len(tree["edges"]) == len(tree["nodes"]) - 1, "the tree is a tree: one edge fewer than nodes"
+    """Every edge joins two nodes of the file, no two join the same pair, and the
+    table carries each one with its requirement.
+
+    THIS USED TO ASSERT ONE EDGE FEWER THAN NODES, "the tree is a tree", and that
+    was never a rule. On 2026-12-09 the file held 159 nodes, 20 of them roots (no
+    edge into them) and 19 with two parents, so 159 - 20 + 19 = 158 edges: one
+    fewer than the nodes only because 20 and 19 differ by one. The owner's second
+    route to Exclusionary Mapping, from Bounty, made it the twentieth node with two
+    parents. The two checks below hold whatever the tree's size.
+    """
+    node_ids = {node["id"] for node in tree["nodes"]}
+    for edge in tree["edges"]:
+        assert edge["source"] in node_ids, f"{edge['id']} leaves no node: {edge['source']}"
+        assert edge["target"] in node_ids, f"{edge['id']} enters no node: {edge['target']}"
+    pairs = [(edge["source"], edge["target"]) for edge in tree["edges"]]
+    assert len(pairs) == len(set(pairs)), "two edges join the same pair of nodes"
     assert set(edge_rows) == {edge["id"] for edge in tree["edges"]}
     for edge in tree["edges"]:
         row = edge_rows[edge["id"]]
@@ -197,8 +212,11 @@ def test_every_identifier_that_names_a_branch_agrees(node_rows) -> None:
                 assert row["Branch"] == branch, row["NodeName"]
                 checked += 1
     # A check that read no row would pass on any branch at all. 64 of the 159
-    # identifiers name a branch, counted on 2026-11-18.
-    assert checked == 64
+    # identifiers named a branch, counted on 2026-11-18; 66 since 2026-12-06,
+    # when Overclock and Temporal Mastery (basic_0000002m and basic_0000002r)
+    # became Charted Shortcuts and Collapsed Passages on the keys
+    # basic_expl_t3g and basic_expl_t4f.
+    assert checked == 66
 
 
 def test_no_edge_crosses_from_one_branch_to_another(node_rows, edge_rows) -> None:
