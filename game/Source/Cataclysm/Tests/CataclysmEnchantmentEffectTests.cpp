@@ -31200,7 +31200,7 @@ namespace CataclysmWarSkillEnchantmentRowsTest
 	const TCHAR* const CombatStanceRow = TEXT("Positive_When_Combat_Stance_ends_you_sweep_your_sword_ar");
 	const TCHAR* const FlayingLashFanRow = TEXT("Positive_Your_Flaying_Lash_cracks_through_every_enemy_in");
 	const TCHAR* const FlayingLashCritRow = TEXT("Positive_Critical_strikes_with_your_Flaying_Lash_deal_at");
-	const TCHAR* const WhirlwindRow = TEXT("Positive_Critical_strikes_from_your_Whirlwind_of_Steel_al");
+	const TCHAR* const WhirlwindRow = TEXT("Positive_Once_each_time_your_Whirlwind_of_Steel_strikes");
 
 	/**
 	 * A stat row read as the War skill `SkillName` asks it and as `Control` does, by a wearer of `Row` and by a bare
@@ -31619,14 +31619,15 @@ bool FCataclysmFlayingLashCritRowTest::RunTest(const FString&)
 }
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmWhirlwindOfSteelCritRowTest,
-	"Cataclysm.SkillEnchantmentRows.WhirlwindOfSteelCriticalStrikesSmiteEveryEnemyWithinTwelveMetresWithNoWait",
+	"Cataclysm.SkillEnchantmentRows.WhirlwindOfSteelSmitesEveryEnemyWithinTwelveMetresOnceASpinTick",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
 /**
- * "Critical strikes from your Whirlwind of Steel also strike every enemy within 12 meters of you for 30%-50% of the damage
- * the critical strike dealt": one `smite_nearby_by_hit` action on `critical_strike`, 50 per cent at the top, 12 m, with
- * NO WAIT, so every critical strike of a spin's tick sends its own; for Whirlwind of Steel's events and not another War
- * ultimate's.
+ * "Once each time your Whirlwind of Steel strikes, a critical strike from it also strikes every enemy within 12 meters of
+ * you for 30%-50% of the damage that critical strike dealt": one `smite_nearby_by_hit` action on `critical_strike`, 50
+ * per cent at the top, 12 m, with the default quarter-second wait, which spans a whole spin tick (ticks are half a second
+ * apart), so a tick sends at most one (the coordinating session's ruling of 2026-12-09); for Whirlwind of Steel's
+ * events and not another War ultimate's.
  */
 bool FCataclysmWhirlwindOfSteelCritRowTest::RunTest(const FString&)
 {
@@ -31641,7 +31642,7 @@ bool FCataclysmWhirlwindOfSteelCritRowTest::RunTest(const FString&)
 	TestEqual(TEXT("on a critical strike"), Action->Event, FName(TEXT("critical_strike")));
 	TestEqual(TEXT("at 50 per cent, the top of 30%-50%"), Action->Percent, 50.0f, 0.001f);
 	TestEqual(TEXT("within 12 metres"), Action->EventValue, 12.0f, 0.001f);
-	TestEqual(TEXT("with no wait between critical strikes"), Action->TriggerCooldownSeconds, 0.0f, 0.001f);
+	TestEqual(TEXT("a quarter-second wait, so one smite a spin tick"), Action->TriggerCooldownSeconds, 0.25f, 0.001f);
 	return true;
 }
 

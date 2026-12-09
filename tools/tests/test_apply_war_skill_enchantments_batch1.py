@@ -78,8 +78,8 @@ def test_check_reports_work_pending_on_a_copy_without_them_and_writes_nothing(ta
 
 def test_a_run_reproduces_the_repository_reads_it_back_and_a_second_run_writes_nothing(taken_out):
     report = script.apply(taken_out)
-    # 16 benefits of 6 cells each, and 20 effect rows of 29 header cells each, less the empty cells already empty.
-    assert report[-1] == "212 cell(s) written, and read back", report
+    # What the plan writes: every cell of the 16 benefits and 20 effect rows that is not already as planned.
+    assert report[-1] == "211 cell(s) written, and read back", report
     for name in SHEETS:
         assert _values(taken_out, name) == _values(script.WORKBOOK, name), name
     after_first = taken_out.read_bytes()
@@ -138,7 +138,7 @@ EFFECT_ROWS = [
     ("WAR-SW-P-4", None, None, 150, 250, "smite_nearby", "skill_end", None, None, None),
     ("WAR-WHP-H-2", "strike_arc_at_least_degrees", "flat", 60, 60, None, None, None, None, None),
     ("WAR-WHP-H-3", None, None, 100, 100, "dot_remaining_target", "critical_strike", None, None, "Bleed"),
-    ("WAR-WHP-U-4", None, None, 30, 50, "smite_nearby_by_hit", "critical_strike", 12, 0, None),
+    ("WAR-WHP-U-4", None, None, 30, 50, "smite_nearby_by_hit", "critical_strike", 12, None, None),
 ]
 
 

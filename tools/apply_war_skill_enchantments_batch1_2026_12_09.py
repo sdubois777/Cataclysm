@@ -20,10 +20,10 @@ A WEIGHT IS THE POOL'S "Wt" COLUMN. A LESS-DAMAGE ROW IS TWO ROWS, `attack_damag
 "deal N% less damage" row is.
 
 TRIGGER COOLDOWNS. An action row on `hit_dealt` or `critical_strike` with the cell empty waits 0.25 seconds across
-every target (`DEFAULT_TRIGGER_COOLDOWN` in `tools/generate_datatables.py`). Shield Charge's throw and Whirlwind of
-Steel's smite state 0, because their sentences say every enemy and every critical strike. The two blade waves state
-0.5, one wave a swing, as Reaping Arc's line does. Flaying Lash's cash-out keeps the default: the lash strikes one
-enemy.
+every target (`DEFAULT_TRIGGER_COOLDOWN` in `tools/generate_datatables.py`). Shield Charge's throw states 0, because
+its sentence says each enemy. The two blade waves state 0.5, one wave a swing, as Reaping Arc's line does. Flaying
+Lash's cash-out keeps the default: the lash strikes one enemy. Whirlwind of Steel's smite keeps the default too, which
+makes it one smite a spin tick (the coordinating session's ruling of 2026-12-09, below).
 
 IDEMPOTENT AND REFUSING, as the earlier scripts are: a cell already holding the new value is left alone, an empty one
 is written, and one holding anything else is refused and nothing is saved. AFTER SAVING, IT READS THE WORKBOOK BACK and
@@ -169,11 +169,14 @@ SKILL_ENCHANTMENTS = (
         "WAR-WHP-H-3", "Critical strikes with your Flaying Lash deal at once all the damage your bleeds on the target "
         "have left to deal", 2, FLAYING_LASH,
         (_action("dot_remaining_target", "critical_strike", 100, ailment="Bleed"),)),
-    # NO WAIT: a spin tick can hold several critical strikes, and each sends its own smite, as the sentence says.
+    # ONE SMITE A SPIN TICK, the coordinating session's ruling of 2026-12-09: a tick strikes every enemy within 7 m at
+    # once, so with no wait a tick striking N enemies with k critical strikes would send k smites, each striking every
+    # enemy within 12 m, and the damage would grow with k x N. The default quarter-second wait spans the whole tick
+    # (ticks are half a second apart), so a tick sends at most one, as the sentence says.
     SkillEnchantment(
-        "WAR-WHP-U-4", "Critical strikes from your Whirlwind of Steel also strike every enemy within 12 meters of you "
-        "for 30%-50% of the damage the critical strike dealt", 3, WHIRLWIND_OF_STEEL,
-        (_action("smite_nearby_by_hit", "critical_strike", 30, 50, event_value=12, trigger_cooldown=0),)),
+        "WAR-WHP-U-4", "Once each time your Whirlwind of Steel strikes, a critical strike from it also strikes every "
+        "enemy within 12 meters of you for 30%-50% of the damage that critical strike dealt", 3, WHIRLWIND_OF_STEEL,
+        (_action("smite_nearby_by_hit", "critical_strike", 30, 50, event_value=12),)),
 )
 
 
