@@ -9,6 +9,7 @@
 #include "AbilitySystem/CataclysmBasicAttack.h"
 #include "AbilitySystem/CataclysmCombatAttributeSet.h"
 #include "AbilitySystem/CataclysmProjectile.h"
+#include "AbilitySystem/CataclysmSkillEffects.h"
 #include "AbilitySystem/CataclysmSkillShape.h"
 #include "AbilitySystem/CataclysmSkillSlots.h"
 #include "AbilitySystem/CataclysmSkillTemplate.h"
@@ -768,6 +769,62 @@ CATACLYSM_BASIC_REACH_TEST(FCataclysmBasicReachCancelTest,
 	Rig.Controller->UpdatePendingAttackForTest();
 	TestEqual(TEXT("and an enemy that then moves is not walked after"),
 		Rig.Controller->AttackWalksOrderedForTest() - WalksBefore, 0);
+	return true;
+}
+
+/**
+ * A FOLLOWED ENEMY THAT DIES IS NOT WALKED AFTER. The owner, 2026-12-09: a click on an enemy follows it until the
+ * swing, and the creature's death ends that too. A dead creature's body stays in the world while its death clip runs,
+ * so it is still an actor the follow could aim at; `UCataclysmSkillEffects::IsDead` is what ends it. THE CONTROL, first:
+ * alive and 10 m away, the frame after the release orders a walk toward it. THE CASE: marked dead and moved, the next
+ * frame orders no walk and the click's target is gone.
+ */
+CATACLYSM_BASIC_REACH_TEST(FCataclysmBasicReachFollowEndsOnDeathTest,
+	"Cataclysm.BasicReach.AFollowedEnemyThatDiesIsNotWalkedAfter")
+{
+	using namespace CataclysmBasicReachTest;
+
+	FReachWorld Scope;
+	if (!TestNotNull(TEXT("a world"), Scope.World))
+	{
+		return false;
+	}
+	UWorld* World = Scope.World;
+	FReachRig Rig(World, FVector::ZeroVector, TEXT("Dagger"));
+	FCataclysmWeaponSkill Row;
+	UCataclysmSkillTemplate* Basic = nullptr;
+	if (!Rig.IsUsable(*this, TEXT("Dagger"), Row, Basic))
+	{
+		return false;
+	}
+	ACataclysmEnemyCharacter* Enemy = ReachEnemy(World, FVector(10.0f * M, 0.0f, 0.0f));
+	if (!TestNotNull(TEXT("set-up: an enemy 10 m away"), Enemy))
+	{
+		return false;
+	}
+	Rig.Controller->PressOnAnEnemyForTest(Enemy);
+	Rig.Controller->ReleaseTheButtonForTest();
+
+	const int32 WalksAlive = Rig.Controller->AttackWalksOrderedForTest();
+	Rig.Controller->UpdatePendingAttackForTest();
+	if (!TestEqual(TEXT("CONTROL: alive, the frame after the release orders a walk toward it"),
+			Rig.Controller->AttackWalksOrderedForTest() - WalksAlive, 1))
+	{
+		return false;
+	}
+
+	UCataclysmSkillEffects::MarkDead(Enemy);
+	if (!TestTrue(TEXT("set-up: the enemy is marked dead and its body is still in the world"),
+			UCataclysmSkillEffects::IsDead(Enemy) && IsValid(Enemy)))
+	{
+		return false;
+	}
+	Enemy->SetActorLocation(FVector(8.0f * M, 6.0f * M, 0.0f));
+	const int32 WalksDead = Rig.Controller->AttackWalksOrderedForTest();
+	Rig.Controller->UpdatePendingAttackForTest();
+	TestEqual(TEXT("dead, the next frame orders no walk toward its body"),
+		Rig.Controller->AttackWalksOrderedForTest() - WalksDead, 0);
+	TestNull(TEXT("and the click's target is gone"), Rig.Controller->PendingAttackForTest());
 	return true;
 }
 
