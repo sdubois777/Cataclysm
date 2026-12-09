@@ -346,15 +346,20 @@ bool UCataclysmBasicAttack::TargetIsInReach(const AActor* Character,
 		return false;
 	}
 
-	// MEASURED BETWEEN THE ACTORS' ORIGINS (ruling P7-c), AND ON THE FLOOR, as the swing's
-	// own cone measures (`UCataclysmTargeting::IsBodyInCone`). Until 2026-12-09 this was a
-	// distance in three dimensions, and capsule centres sit at different heights: a rarer
-	// creature is scaled bigger and stood on the floor after it, so a Herald Brute's centre is
-	// 94 cm above the player's and touching it measured 156 cm, past a dagger's 150. The
-	// player walked into it and never swung. Issue #373 is the same fault on the creatures'
-	// side, mended the same way in `ACataclysmEnemyController::IsInReach`.
-	return FVector::Dist2D(Character->GetActorLocation(),
-						   Target->GetActorLocation()) <= ReachCm;
+	// MEASURED ON THE FLOOR, as the swing's own cone measures (`UCataclysmTargeting::IsBodyInCone`).
+	// Until 2026-12-09 this was a distance in three dimensions, and capsule centres sit at different
+	// heights: a rarer creature is scaled bigger and stood on the floor after it, so a Herald Brute's
+	// centre is 94 cm above the player's and touching it measured 156 cm, past a dagger's 150. The
+	// player walked into it and never swung. Issue #373 is the same fault on the creatures' side,
+	// mended the same way in `ACataclysmEnemyController::IsInReach`.
+	//
+	// AND TO THE TARGET'S NEAR EDGE, NOT ITS CENTRE. The owner's ruling of 2026-12-09, reversing
+	// P7-c for the player's own attacks: "Count their body". The swing's cone measures the same way
+	// for the player (`UCataclysmStrikeSkill::SwingOnce`), so the walk stops where the swing reaches.
+	return UCataclysmTargeting::DistanceToTheBodyEdgeCm(
+			   FVector::Dist2D(Character->GetActorLocation(), Target->GetActorLocation()),
+			   UCataclysmTargeting::BodyRadiusOf(Target))
+		<= ReachCm;
 }
 
 bool UCataclysmBasicAttack::IntervalHasPassed(float LastSwingSeconds,

@@ -468,14 +468,19 @@ int32 UCataclysmStrikeSkill::SwingOnce(float DamagePercent)
 	//
 	// THE APEX IS WHERE THE USE IS CAST FROM, the caster's own place unless a free start was given another: a
 	// gadget's copy swings from the gadget. Ruled 2026-10-14; see `CastOrigin`.
+	//
+	// THE PLAYER'S OWN SWING REACHES TO AN ENEMY'S NEAR EDGE, every other user's to its centre. The owner's ruling of
+	// 2026-12-09, reversing P7-c for the player: "Count their body", "only for your attacks; enemies' attacks
+	// unchanged". A minion, a thrall and a creature holding a player's build swing as before.
 	const int32 MostTargets = ArcAtLeastDegrees() > 0.0f ? 0 : Params.MaxTargets;
 	const FVector Apex = CastOrigin();
+	const bool bToTheBodyEdge = Self->IsA<ACataclysmPlayerCharacter>();
 	const TArray<AActor*> Targets = ThisUseHitsAllWithinCm > 0.0f
 		? UCataclysmTargeting::FindEnemiesInSphere(
 			GetWorld(), Self, Apex, FMath::Max(ThisUseHitsAllWithinCm, ScaledRadiusCm()))
 		: UCataclysmTargeting::FindEnemiesInCone(
 			GetWorld(), Self, Apex, AimDirection(),
-			ScaledRadiusCm(), ArcDegrees(), MostTargets);
+			ScaledRadiusCm(), ArcDegrees(), MostTargets, bToTheBodyEdge);
 
 	// AND EVERY ALLY INSIDE THE SAME AREA, WHEN A ROW STRIKES ALLIES WITH THIS SKILL. Ruled 2026-10-15, for "Your AOE
 	// skills deal 50%-75% of their damage to nearby allies as well as enemies" (R2, R3): the same sphere or cone, on the
@@ -1112,9 +1117,11 @@ int32 UCataclysmStrikeSkill::PullTheWeaponFree()
 	// `Angle=360`, so the direction decides nothing and the shape is a ring --
 	// but reading the angle rather than assuming a sphere is what lets a later
 	// row plant something that erupts in a wedge.
+	// AND THE PLAYER'S OWN ERUPTION REACHES TO AN ENEMY'S NEAR EDGE, as `SwingOnce` says: the owner's ruling of
+	// 2026-12-09.
 	const TArray<AActor*> Caught = UCataclysmTargeting::FindEnemiesInCone(
 		GetWorld(), Self, Where, AimDirection(), ScaledRadiusCm(),
-		Params.AngleDegrees, Params.MaxTargets);
+		Params.AngleDegrees, Params.MaxTargets, Self->IsA<ACataclysmPlayerCharacter>());
 
 	// AND EVERY ALLY INSIDE THE SAME CONE ROUND THE SWORD, WHEN A ROW STRIKES ALLIES WITH THIS SKILL. Ruled 2026-10-15
 	// (R2, R3), as `SwingOnce` finds them.

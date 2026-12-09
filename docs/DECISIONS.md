@@ -2,6 +2,51 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-09 — A player's melee reach is measured on the floor and to the target's near edge, and one click follows the enemy until the swing
+
+**Affects:** `game/Source/Cataclysm/AbilitySystem/CataclysmBasicAttack.cpp` (`UCataclysmBasicAttack::TargetIsInReach`), `CataclysmTargeting.h`/`.cpp` (`IsBodyInCone`, `IsActorInCone` and `FindEnemiesInCone` take `bToTheBodyEdge`, default false; new `DistanceToTheBodyEdgeCm`), `CataclysmSkillTemplates.cpp` (`UCataclysmStrikeSkill::SwingOnce` and `PullTheWeaponFree` give it for the player character), `game/Source/Cataclysm/Player/CataclysmPlayerController.h`/`.cpp` (`bFollowTheClickedEnemy`, and a press on no enemy ends the attack order), and the tests named below.
+
+### Said first
+
+- **NOTHING HERE HAS BEEN COMPILED OR RUN IN UNREAL YET** by the session that wrote it. The Unreal window is registered with the coordinating session and is recorded here when it has run.
+- **The owner's words, 2026-12-09:** "some of the melee weapons need increased range right? Like daggers/fists have no range and you can't really melee enemies when it feels like you should be able to". **The dagger and fist reach figures are not changed** (the owner's answer: "Fix first, then play").
+
+### What was wrong
+
+1. **A BUG: the click's reach check measured in three dimensions.** `TargetIsInReach` used `FVector::Dist` between the two centres. A rarer creature is scaled bigger (`SetRarityStep`, `EnemyRarities.csv` BodyScale, Elite 1.2 to Cataclysm Boss 2.488) and the dungeon stands it on the floor after that, so its centre sits higher than the player's 96 cm. A Herald Brute's centre is 94.1 cm above the player's, and with the two bodies touching it measured 156.4 cm through the air against a dagger's 150. The player walked into it and never swung. By the same arithmetic a dagger or fist click could never swing at a Herald Brute, Hellhound or Abyssal Warden, at any creature at the Boss rung or above, or at a Gatekeeper or Psyker from the Legendary rung up. Issue #373 (closed 2026-08-08) was the same fault on the creatures' side, mended by `FVector::Dist2D` in `ACataclysmEnemyController::IsInReach`; the player's check was never changed. The swing's own cone already measured on the floor.
+2. **Reach was measured to the target's centre (ruling P7-c of 2026-10-16),** so a wide body took up the reach: with the bodies touching, the room a dagger had left on the floor was 60 cm against a Common creature, 25 cm against a Herald and 8.5 cm against a Boss, and a Cataclysm Boss's body (119.4 cm) is wider than a dagger's 150 cm past the player's own 42, so no dagger or fist basic attack could ever strike one.
+3. **A released click did not follow a creature that moved.** The walk was re-aimed only while the button was down, so a single click walked to where the creature had stood and stopped there.
+
+Not causes, checked: the 60 degree arc (a clicked enemy is aimed at directly, P7-b, and the arc counts the body since #2870); creatures standing off (melee creatures walk until their bodies touch the player's); fist skills' knockback (Haymaker, Searing Hook, Septic Hook push 2 to 4 m, which the coordinating session ruled is what those skills do, and left alone).
+
+### What changed
+
+- **On the floor.** `TargetIsInReach` measures `FVector::Dist2D`. Not a judgement: it makes the click's check agree with the swing's cone and with the creatures' check (#373).
+- **To the near edge, for the player's own attacks only. THE OWNER'S RULING OF 2026-12-09, REVERSING P7-c FOR THE PLAYER:** "Count their body", told "only for your attacks; enemies' attacks unchanged". `TargetIsInReach` and the player's strike cone (`SwingOnce`, and a planted weapon's eruption in `PullTheWeaponFree`) both measure to the target's near edge through `UCataclysmTargeting::DistanceToTheBodyEdgeCm`, so the walk stops where the swing reaches. Against every creature the room between the two bodies is now the reach less the player's 42 cm, 108 cm for a dagger or fist.
+- **Whose attacks count as the player's: the player character's own, a judgement of the writing session.** A minion, a thrall and a creature holding a player's build (a Corrupted Stalker) measure to the centre as before; so does every creature's cone (the Gatekeeper's Dread Cleave and Soul Harvest, the Psyker's, the Wraith's). The allies a player's area blow shares with, a deployable's wearer and the player's own minions the arc detonates are still found to the centre: those are not the reach of an attack on an enemy.
+- **One click follows the enemy until the swing. The owner's answer of 2026-12-09:** "one click on an enemy keeps following that enemy until it is in reach and the swing happens". On the release of a press on an enemy, `bFollowTheClickedEnemy` is set, and the walk toward it is re-aimed every frame at where it now stands. A swing ends the follow (the target is still kept and swung at again while it stays in reach, as before); so does any new press, and the creature's death. **A new click elsewhere now ends the attack order at the press, not at the release**, so the follow never walks against the new click's walk.
+
+### Where the genre stands (research of 2026-12-09, pages read)
+
+- Path of Exile 1 (`poedb.tw/us/Range`, `/Daggers`, `/Claws`, `/Two_Hand_Swords`, `/Staves`, `/Unarmed`): weapon range Daggers 10 units (1 m), Claws and one-handers 11 (1.1 m), two-handers and staves 13 (1.3 m), unarmed 6 units; melee range is the weapon range plus "the radius of a character's hitbox", so it is measured from the attacker's edge. Whether the target's size counts: not documented on any page read.
+- Path of Exile 2 (`poe2db.tw/us/Daggers`, `/Claws`, `/One_Hand_Maces`, `/Flails`, `/Quarterstaves`, `/Spears`, `/Two_Hand_Maces`): Daggers 1, Claws 1.1, one-handed maces and flails 1.3, quarterstaves 1.4, spears and two-handed maces 1.5.
+- Last Epoch (`arreatsummit.gg/last-epoch/database/items/...`): a base "Range" of 1.9 for daggers up to 3 for spears, unit and use not stated. A player forum post (`forum.lastepoch.com/t/41951`) describes an option that moves the character "just enough to get you into range"; another (`/t/67263`) reports a melee skill not reaching large enemies.
+- Diablo 4 (`diablo4.wiki.fextralife.com/Daggers`, `/Weapon+Mastery`, `/Lunging+Strike`; `maxroll.gg/d4/resources/attack-speed-mechanics`): no per-weapon reach figure found. Torchlight Infinite (`tlidb.com/Claw`, `/Two-Handed_Hammer`, `/en/Melee`): no weapon range stat.
+- Failed: `poewiki.net` and `poe2wiki.net` (bot block), the Fandom wikis (402), the maxroll Torchlight and D4 skill pages and `lastepoch.tunklab.com` (404).
+- **What it settles:** reach differs by weapon and the dagger is the shortest; Path of Exile measures from the attacker's edge. **What it does not settle:** whether the target's body counts, which no page read documents. Counting it is the owner's ruling, not a reading of the genre.
+
+### Tests (Unreal, not yet run)
+
+- `Cataclysm.BasicReach.ADaggerClickSwingsAtAHeraldBruteWhoseBodyIsInReachOnTheFloor`: a Herald Brute whose near edge is 1 cm inside the dagger's reach on the floor (167 cm to its edge through the air) is in reach, in the player's cone, swung at and struck. Controls: a Common Brute touching is swung at; a Herald Brute 1 cm past is not.
+- `Cataclysm.BasicReach.ADaggerReachesToACreaturesNearEdgeSoItStrikesACataclysmBossItTouches`: a Common Brute whose near edge is 1 cm inside the reach (its centre 197 cm away) and a Cataclysm Boss rung Brute touching the player are both swung at and struck. Control: a Common Brute 1 cm past is not.
+- `Cataclysm.BasicReach.OneClickFollowsTheEnemyAfterItMovesUntilTheSwing`: after the release the enemy moves and the next frame orders a walk to where it stands; beside it, the next frame swings. Control: after the swing an enemy that moves 10 m off is not walked after.
+- `Cataclysm.BasicReach.APressOnNoEnemyEndsTheFollowOfTheLastClickAtThePress`.
+- `Cataclysm.ReachAgainstACreature.DreadCleaveStillReachesThePlayersCentreAndNotTheirBodysEdge`: a player whose centre is 1 cm inside the Gatekeeper's 200 cm sweep is struck; 1 cm past, its body inside the sweep, is not.
+
+A test world has no navigation mesh, so the follow test reads the walks ordered off the controller (`AttackWalksOrderedForTest`) and stands the player beside the enemy by hand; it shows the order, not the walk.
+
+---
+
 ## 2026-12-09 — War's batch 1 of skill enchantments: sixteen rows that need data only, reworded where the code does a little less than the proposal said
 
 **Affects:** `docs/All_Things_Cataclysm.xlsx` (Enchantments and Enchantment Effects, sixteen benefits and twenty effect rows appended), written by `tools/apply_war_skill_enchantments_batch1_2026_12_09.py` (new); `game/Data/EnchantmentsPositive.csv` and `game/Data/EnchantmentEffects.csv` (generated); the sixteen pool rows in `docs/Skill_Enchantments.md`, marked built, and WAR-SW-H-1 marked not built. No game code changes. Issue [#2882](https://github.com/sdubois777/Cataclysm/issues/2882).
