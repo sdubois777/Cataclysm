@@ -144,6 +144,116 @@ residue or changing boots, because its skill is no longer taken back.
 
 ---
 
+## 2026-12-07 — The quest counts shrink with the Cataclysms faced, in the game and the simulation; the half rule still opens the one boss
+
+**Affects:** `game/Source/CataclysmEmpire/Empire/CataclysmRoster.h` and `.cpp` (`QuestObjectivesNeededFor`, new),
+`game/Source/CataclysmEmpire/Empire/CataclysmEmpireRun.h` and `.cpp` (`QuestObjectivesToFinish`, new, which
+`IsCataclysmComplete` now reads), `sim/cataclysm_sim/config.py` (`quest_objectives_needed`, new), `sim/cataclysm_sim/engine.py`
+(`cataclysms_complete`), `sim/cataclysm_sim/policies.py` (`quest_dungeons_to_finish` and the triage's nearest
+Cataclysms), `sim/analyse_per_cataclysm_bosses.py` and `sim/analyse_tier_throughput.py`, `docs/Cataclysm_GDD_v2.md`
+("How many objectives each Cataclysm asks for"), and the tests named below. The first slice of the per-Cataclysm
+bosses (the 2026-12-06 entries "Each Cataclysm's quest count shrinks with the square root of the Cataclysms faced" and
+the per-Cataclysm boss ruling below it).
+
+### What is built
+- **A Cataclysm is finished at its design count divided by the square root of the Cataclysms the run faces, rounded
+  up**, the owner's rule C of 2026-12-06. A 10 asks for 10, 8, 6, 5, 5, 5, 4, 4 at one to eight faced.
+- **"Faced" is the number the run began facing**, `ActiveCataclysms.Num()` in the game and `active_cataclysm_count()`
+  in the simulation. The measuring session read it that way and the coordinating session confirmed it on 2026-12-07.
+- **The design counts are kept as they were**, as `UCataclysmRoster::QuestObjectivesFor` and
+  `TuningConfig.quest_objectives_for`; the shrunk counts are new functions beside them. The design document states the
+  design counts and `tools/tests/test_quest_objective_counts_are_stated.py` guards them there.
+
+### What is not built
+- **The per-Cataclysm bosses.** The game and the simulation still open ONE boss dungeon when half the faced
+  Cataclysms are finished, rounded up, now at the shrunk counts. That makes the one boss reachable sooner until the
+  later slices replace the half rule; the coordinating session accepted that state on development.
+
+### What moved in the tests
+- Every test helper that clears "as many quest dungeons as the Cataclysm asks for" now reads the run's shrunk count
+  (`QuestObjectivesToFinish`, `quest_objectives_needed`), in the game's roster, empire-run, earned-boss, boss-floor,
+  map, walk and winning tests and in the simulation's tests. A tier 1 run faces one, so its counts are unchanged.
+- `sim/tests/test_analysis_scripts.py::test_the_two_readings_of_won_per_last_stand_are_not_the_same` ran five tier 3
+  seeds chosen under the full counts; with the shrunk counts none of them reached a Last Stand. It now runs tier 4
+  seeds 39, 41 and 54, found by the search its docstring describes, under the built list every test holds.
+
+### Judgement, not ruled
+- The game computes the count in double precision. The two faced counts with whole square roots, 1 and 4, divide
+  exactly, and the other six give irrational quotients that cannot round onto a whole number by error.
+
+---
+
+## 2026-12-06 — In a dungeon, a menu screen pauses the game; one function sets the engine's pause from the pause screen, the resume hold and the menu screens (#3204)
+
+**Affects:** `game/Source/Cataclysm/Player/CataclysmPlayerController.h` and `.cpp` (`IsAMenuScreenOpen`, `IsInADungeon`, `PauseIsWanted`, `ApplyThePause`, `PlayerTick` and `Pause`, all new; `PressEscape`, `PauseTheGame`, `ResumeTheGame`, `HoldUntilFirstInput` and `ReleaseTheHold` set the pause through `ApplyThePause`; `EscapeDoes` is given whether the pause screen is up); `game/Source/Cataclysm/Interface/CataclysmPauseScreenWidget.cpp` (`Cataclysm.PauseGame`); comments in `CataclysmChoicePanelWidget.h` and `CataclysmLootFilterWidget.h`; `game/Source/Cataclysm/Tests/CataclysmPauseTests.cpp` (seven tests, and `FPausableWorld` takes a game mode); `tools/tests/test_menu_screens_pause_the_dungeon.py`, new; `tools/tests/test_hooks_no_headless_test_can_drive_still_call_their_jobs.py` (the `PlayerTick` hook); `docs/Cataclysm_GDD_v2.md` (Pausing, and the choice panel's sentence).
+
+### The ruling, and the rule it replaces
+
+The project owner, 2026-12-06, verbatim: "any menu screen such as inventory/character screens should also pause the game when in a dungeon." Issue #3204.
+
+It replaces, for menu screens in a dungeon, the rule the entry of 2026-11-24 kept: "Kept as built. The skill choice screen's ruling Q2 (2026-10-25) is 'no pause', and every other screen follows it." Q2 itself read "no pause (decided). It opens anywhere, including in a dungeon. That is safe under Q3a (c)." A skill's running cooldown still moves with it (Q3a (c)), so a swap made while paused is as safe as one made running. The 2026-11-24 entry named the shape now taken: Path of Exile since 3.26, "You can now pause the game by opening the menu or any fullscreen interface like the Passive Skill Tree".
+
+**Ruled by the coordinating session, 2026-12-06, and put to the owner:**
+
+1. **Which screens:** the eleven `IsAFullScreenOpen` checks -- the inventory, the character creator, the passive tree, the empire upgrade tree, the forge, the empire map, the character sheet, the skill choice screen, a city, the loot filter screen and the merchant. The floor map on Tab stays live (drawn over play, taking no input), and so do the heads-up display's panels.
+2. **The floor object's choice panel stays live**, per the GDD's existing sentence: it is a choice made in the world, not a menu, and the owner's words name menu screens. The owner is asked whether to change it.
+3. **Outside a dungeon a screen pauses nothing.** Nothing there runs in real time; the 2026-11-24 entry's "The empire layer" still holds, checked again on `8c3ab8577`: the `CataclysmEmpire` module has no tick, no timer and no ticking widget that advances anything, and nothing in `game/Source` sets `bTickEvenWhenPaused` or `IsTickableWhenPaused` or reads `GetRealTimeSeconds` or `GetUnpausedTimeSeconds`. "In a dungeon" is the world's authority game mode being `ACataclysmDungeonGameMode`, the check `ToggleFloorMap` makes.
+4. **Online: PROPOSED, NOT RULED**, and written so in the GDD: solo online a menu screen pauses the instance as offline does; in a party no menu screen pauses anyone, and only the host's Esc pause stops the party. A judgement with no genre source. Nothing online is built: a client has no game mode, so its screens pause nothing.
+5. **The inventory's message line** (issue #837's "what the last press said, for its seconds") times itself by world time, which stops while paused, so in a dungeon it stays up until the screen closes or the next press replaces it. Accepted.
+
+### One function sets the pause
+
+`ApplyThePause` sets the engine's pause (`APlayerController::SetPause`) to what `PauseIsWanted` says: **paused while the pause screen is up, while a resumed walk is held for its first press (#2970), or while a menu screen is open in a dungeon**, and running when none holds. It is the only `SetPause` in the controller; `tools/tests/test_menu_screens_pause_the_dungeon.py` holds that.
+
+- **It runs every frame**, from `PlayerTick`, which the engine calls on paused frames too. A screen closes by many routes -- its own Close button, Esc, `CloseEmpireScreens` when a walk starts, a console command -- and one check each frame covers all of them, where a call in each toggle could miss one and leave the game paused with nothing open. The frame a screen opens on runs once before the pause takes. A judgement. No automation test reaches `PlayerTick` (it needs a local player), so the hook test pins the call.
+- **It also runs as `PressEscape`, `PauseTheGame`, `ResumeTheGame`, `HoldUntilFirstInput` and `ReleaseTheHold` finish**, so each takes effect at once. Before this, `ResumeTheGame` and `ReleaseTheHold` each unpaused directly and would have let the game run under an open inventory.
+- **Esc decides by whether the pause screen is up, not by whether the game is paused.** `EscapeDoes`'s truth table is unchanged; its second fact was `IsPaused()` and is `IsPauseScreenWanted()`. Read the old way, Esc in a dungeon with the inventory open would "resume" a game the inventory still held, and leave the inventory open.
+
+| The pause screen | A menu screen open in a dungeon | Esc |
+| :-- | :-- | :-- |
+| up | either | takes it down; the game runs, or stays paused under the menu screen |
+| down | yes | closes every open screen; the game runs |
+| down | no | pauses and puts the pause screen up |
+
+### Every other call that pauses, checked
+
+Searched in `game/Source` outside the tests on `8c3ab8577` for `SetPause`, `ClearPause`, `SetGamePaused`, `IsPaused()`, time dilation, `SetCinematicMode`, `bTickEvenWhenPaused`, `DisableInput`, `OpenLevel`, `ServerTravel`, `ClientTravel`, `LevelSequence`, `MovieScene` and `MoviePlayer`.
+
+| Call | Where | What was done |
+| :-- | :-- | :-- |
+| `SetPause(true)` | `PauseTheGame`, `HoldUntilFirstInput` | through `ApplyThePause` |
+| `SetPause(false)` | `ResumeTheGame`, `ReleaseTheHold` | through `ApplyThePause` |
+| `IsPaused()` | `Cataclysm.PauseGame` (`CataclysmPauseScreenWidget.cpp`) | decides by `IsPauseScreenWanted()` instead; read the old way, with the inventory open in a dungeon it tried to resume and could never put the pause screen up |
+| the engine's `pause` command | `APlayerController::Pause`, an exec function a player can type | overridden: it does what Esc does with nothing open; the engine's version switched the pause directly, which `ApplyThePause` would undo on the next frame |
+| `DisableInput` | `CataclysmPlayerCharacter.cpp`, on death | none: it stops input and does not pause |
+| `OpenLevel` | character select, new character, `CataclysmGameMode.cpp` | none: a new level is a new world with a new controller, starting unpaused, and its screens go with the old world |
+| floor transitions, cinematics, time dilation, loading screens | none found | none |
+| tests | none call `SetPause` | none: they pause through `PressEscape`, `PauseTheGame` and `HoldUntilFirstInput` |
+
+The editor toolbar's Pause in Play In Editor is the editor's debug pause, not the world's pauser, so `ApplyThePause` does not undo it.
+
+### Tests
+
+**What no test can see.** A test world has no viewport, so no automation test opens a real screen; `SetAScreenOpenForTest` stands in for "a menu screen is open", as it does for Esc. Which eleven screens it stands for is held from the source by `test_the_eleven_menu_screens_are_the_ones_the_full_screen_check_reads`. Two screens open at once is tested as the pause screen over a menu screen, the two reasons the stand-in can express; two menu screens at once is `IsAFullScreenOpen`'s "any of" loop, which no test world can fill.
+
+Unreal, new, in `Cataclysm.Pause.`; five give the test world the dungeon's game mode as its authority:
+
+- `TheGameIsPausedWhileThePauseScreenTheHoldOrAMenuScreenInADungeonWantsIt`: `PauseIsWanted` in all sixteen cases.
+- `AMenuScreenInADungeonPausesTheGameAndClosingItLetsItRun`, with the control that the world ran before.
+- `AMenuScreenOutsideADungeonPausesNothing`, with the control that the same world is paused by the pause screen.
+- `EscWithAMenuScreenOpenInADungeonClosesItAndTheGameRuns`.
+- `ResumingThePauseScreenOverAMenuScreenKeepsTheGamePausedUntilTheScreenCloses`.
+- `TheResumeHoldEndingUnderAMenuScreenInADungeonKeepsTheGamePaused`, with the control that the hold paused the world.
+- `TheTypedPauseCommandsPutThePauseScreenUpOverAMenuScreen`: `Pause` (called as the console's exec would; a test world has no local player to type into) and `Cataclysm.PauseGame`.
+
+Existing test changed, approved by the coordinating session: `Cataclysm.Pause.EscClosesAScreenFirstPausesWithNothingOpenAndResumesAPausedGame`, the argument comment `/*bGameIsPaused=*/` renamed `/*bPauseScreenIsUp=*/`, the parameter's new name. `FPausableWorld` takes a game mode option, defaulting to the engine's, so the existing tests are unchanged.
+
+Python, new: `tools/tests/test_menu_screens_pause_the_dungeon.py`, five checks. Guard-proven with `tools/prove_guard.py`: adding `ChoicePanel` to `IsAMenuScreenOpen` failed `test_a_menu_screen_is_a_full_screen_or_the_test_stand_in_and_not_the_choice_panel`, and feeding `EscapeDoes` `IsPaused()` failed `test_esc_and_the_pause_command_read_the_pause_screen_not_the_engines_pause`; each printed `PROVED: 1 failed, 4 passed in 0.12s | restored: 5 passed in 0.07s` (0.11s for the second break). The hook test gains `ACataclysmPlayerController::PlayerTick` calling `ApplyThePause()`.
+
+Three C++ guard proofs are registered on `Cataclysm.Pause.+Cataclysm.ResumeHold.`, one for each pair of conditions in `PauseIsWanted` and one for Esc's input; their results are in the pull request.
+
+---
+
 ## 2026-12-06 — Everything the Psyker draws ends at its death: the finale's area, its other markers and its tethers
 
 **Affects:** `game/Source/Cataclysm/Character/CataclysmPsykerCharacter.h` and `.cpp` (`HandleDeath`, `EndPlay`, `TakeAwayWhatItDrew`, new); `game/Source/Cataclysm/Tests/CataclysmPsykerNovaTests.cpp`. Issue [#3199](https://github.com/sdubois777/Cataclysm/issues/3199).

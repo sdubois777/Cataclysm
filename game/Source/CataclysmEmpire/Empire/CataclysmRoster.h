@@ -212,6 +212,21 @@ public:
 	static int32 QuestObjectivesFor(ECataclysmType Cataclysm);
 
 	/**
+	 * How many quest dungeons this Cataclysm asks for in a run that faces `Faced` Cataclysms: the design count
+	 * (`QuestObjectivesFor`) divided by the square root of `Faced`, rounded up.
+	 *
+	 * THE PROJECT OWNER RULED IT ON 2026-12-06, the count rule of the per-Cataclysm bosses (`docs/DECISIONS.md`, the
+	 * entries of #3186 and #3189): ceil(count / sqrt(Cataclysms faced)). A 10 asks for 10, 8, 6, 5, 5, 5, 4, 4 at one
+	 * to eight faced; an 8 for 8, 6, 5, 4, 4, 4, 4, 3; a 5 for 5, 4, 3, 3, 3, 3, 2, 2.
+	 *
+	 * `Faced` IS THE NUMBER THE RUN BEGAN FACING (`UCataclysmEmpireRun::ActiveCataclysms.Num()`), confirmed by the
+	 * coordinating session on 2026-12-07. It is clamped to 1 .. `Count`. `None` asks for nothing, as in
+	 * `QuestObjectivesFor`. A port of `TuningConfig.quest_objectives_needed`.
+	 */
+	UFUNCTION(BlueprintPure, Category = "Cataclysm|Empire")
+	static int32 QuestObjectivesNeededFor(ECataclysmType Cataclysm, int32 Faced);
+
+	/**
 	 * How many of the active Cataclysms must be finished to open the Cataclysm
 	 * dungeon.
 	 *

@@ -81,7 +81,7 @@ namespace CataclysmWalkFromTheScreenTest
 		Run->AdvanceDays(4);
 
 		const ECataclysmType Cataclysm = Run->ActiveCataclysms[0];
-		const int32 Needed = UCataclysmRoster::QuestObjectivesFor(Cataclysm);
+		const int32 Needed = Run->QuestObjectivesToFinish(Cataclysm);
 		for (int32 Index = 0; Index < Needed; ++Index)
 		{
 			FCataclysmDungeon Quest;
