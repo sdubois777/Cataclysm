@@ -2,6 +2,82 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-09 — War's batch 1 of skill enchantments: sixteen rows that need data only, reworded where the code does a little less than the proposal said
+
+**Affects:** `docs/All_Things_Cataclysm.xlsx` (Enchantments and Enchantment Effects, sixteen benefits and twenty effect rows appended), written by `tools/apply_war_skill_enchantments_batch1_2026_12_09.py` (new); `game/Data/EnchantmentsPositive.csv` and `game/Data/EnchantmentEffects.csv` (generated); the sixteen pool rows in `docs/Skill_Enchantments.md`, marked built, and WAR-SW-H-1 marked not built. No game code changes. Issue [#2882](https://github.com/sdubois777/Cataclysm/issues/2882).
+
+### Said first
+
+- **RUN IN TWO WINDOWS ON 2026-12-09, AND THE FIRST FAILED THREE TESTS ON THE TEST'S OWN FAULT.** The three cooldown-reset tests read every skill slot, the basic attack included, which has no cooldown tag and so never waits; every other slot passed. The helper now reads only the slots that can wait and asserts each starts waiting. The second window passed every registered step; both are recorded under "The windows" below.
+- **No new mechanism.** Every row uses a stat or an action the game already reads; the batch is the owner's choice of 2026-12-09 to build the proposals the pool marks "EXISTS (data rows only)" in batches of 10 to 20, grouped by Cataclysm.
+
+### The sixteen, as built
+
+| Pool row | Skill | Sentence | Rows |
+|---|---|---|---|
+| WAR-2HXB-H-1 | Siege Bolt | Your Siege Bolt pierces every enemy in its path, and each enemy after the first takes 15% less damage | `projectile_pierce_all` 1; `projectile_later_hit_damage` more -15 |
+| WAR-2HXB-S-1 | Bolt Trap | Your Bolt Trap fires 3 bolts in a fan at the enemy that sets it off, each bolt pinning the enemy it hits | `projectile_count` 2 |
+| WAR-2HXB-S-3 | Bolt Trap | Your Bolt Trap's bolt pierces every enemy in a 14 meter line | `projectile_pierce_all` 1 |
+| WAR-2HXB-M-6 | Recoil Dash | Using Recoil Dash resets your heavy attack's cooldown | `cooldown_reset_heavy` on `skill_use` |
+| WAR-AXE-U-5 | Skull Splitter | Skull Splitter hits every enemy within 2.5 meters in a 90 degree arc, but deals 30% less damage, and each one it kills bursts in gore, as its kills already do | `strike_arc_at_least_degrees` 90; `attack_damage` and `spell_damage` more -30 |
+| WAR-DAG-P-6 | Smoke Bomb | Using Smoke Bomb resets your movement ability's cooldown | `cooldown_reset_movement` on `skill_use` |
+| WAR-DAG-H-7 | Gut Wire | Your Gut Wire cuts every enemy within 1 meter of the enemy that sets it off, not only that one | `strike_arc_at_least_degrees` 360 |
+| WAR-GS-P-1 | War Shout | Using War Shout resets the cooldowns of your other skills, and War Shout's cooldown is 50%-80% longer | `cooldown_reset_others` on `skill_use`; `cooldown_lengthening` 50-80 |
+| WAR-GS-P-5 | War Shout | When War Shout ends, it echoes, dealing 150%-250% weapon damage to every enemy within 5 meters of you | `smite_nearby` on `skill_end`, 150-250 |
+| WAR-GS-H-4 | Executioner's Arc | Your Executioner's Arc also sends a blade wave 8 meters straight ahead of you, 2 meters wide, dealing every enemy on it 40%-60% of the damage the swing's first hit dealt | `smite_line_by_hit` on `hit_dealt`, 40-60, Event Value 8, Trigger Cooldown 0.5 |
+| WAR-GS-M-2 | Leaping Cleave | Your Leaping Cleave's slam also sends a blade wave 8 meters straight ahead of you, 2 meters wide, dealing every enemy on it 50%-80% of the damage the slam's first hit dealt | `smite_line_by_hit` on `hit_dealt`, 50-80, Event Value 8, Trigger Cooldown 0.5 |
+| WAR-SHD-M-4 | Shield Charge | Your Shield Charge throws each enemy it strikes 3-5 meters away | `knock_back_target` on `hit_dealt`, 3-5, Trigger Cooldown 0 |
+| WAR-SW-P-4 | Combat Stance | When Combat Stance ends, you sweep your sword around you, dealing 150%-250% weapon damage to every enemy within 5 meters | `smite_nearby` on `skill_end`, 150-250 |
+| WAR-WHP-H-2 | Flaying Lash | Your Flaying Lash cracks through every enemy in a 6 meter, 60 degree fan | `strike_arc_at_least_degrees` 60 |
+| WAR-WHP-H-3 | Flaying Lash | Critical strikes with your Flaying Lash deal at once all the damage your bleeds on the target have left to deal | `dot_remaining_target` on `critical_strike`, Ailment Bleed |
+| WAR-WHP-U-4 | Whirlwind of Steel | Once each time your Whirlwind of Steel strikes, a critical strike from it also strikes every enemy within 12 meters of you for 30%-50% of the damage that critical strike dealt | `smite_nearby_by_hit` on `critical_strike`, 30-50, Event Value 12, Trigger Cooldown empty (the default 0.25) |
+
+Each row is scoped "Item.Weapon.<Type>, Element.War, Slot.<Slot>", which names exactly one skill. Each weight is the pool's.
+
+### What the coordinating session ruled, 2026-12-09
+
+1. **The rewording rule.** A reword may change a number, or a detail the player will hardly notice. It may not take away the change to how the skill is delivered, which is what the proposal is about. Nine of the sixteen are reworded under it, one of them only from "metre" to "meter"; the pool document gives each built sentence beside the proposal's.
+2. **Rending Strike's line thrust (WAR-SW-H-1) is not built here.** The data-only row, `melee_reach_centimetres` 300, makes its 30 degree cone reach 3 meters farther, and that loses the line thrust the proposal is about. It goes to the list that needs C++. Leaping Cleave's blade wave (WAR-GS-M-2) takes its place.
+3. **Skull Splitter's gore** is the skill's own (`OnDeath` Gore in `WeaponSkills.csv`), so the sentence says "as its kills already do" and no test checks the gore.
+4. **Whirlwind of Steel's smite comes at most once a spin tick**, option (b): the trigger cooldown is the default 0.25 seconds, and the spin ticks every 0.5. The reason, as given: with no cooldown, k critical strikes in one tick on N enemies would each smite every enemy, so the damage would grow with k times N.
+5. **Bolt Trap's three bolts get a world test**: three bolts fired with the row worn, one without.
+
+### Trigger cooldowns, this session's choices
+
+An action row on `hit_dealt` or `critical_strike` with the cell empty waits 0.25 seconds across every target (`DEFAULT_TRIGGER_COOLDOWN` in `tools/generate_datatables.py`). Shield Charge's throw states 0, because its sentence says each enemy. The two blade waves state 0.5, one wave a swing, as Reaping Arc's line does. Flaying Lash's cash-out keeps the default, because the lash strikes one enemy.
+
+### The pattern
+
+Each pool row names its pattern in the pool's Source column. This entry did not re-fetch those sources. **What is this game's judgement and not read off another:** every number, and the rewording.
+
+### What follows and is recorded rather than changed
+
+- **The enchantment tables state seven more ranges**, 408 rather than 401, pinned in `tools/tests/test_enchantment_effects_match_the_row_text.py` (`STATED_RANGES`) and in `CataclysmEnchantmentRollTests.cpp` (`StatedRanges`). The authored counts there move to 760 effect rows over 614 enchantments.
+- **Not covered by any test: the in-play check that refuses an action on another skill's event** (`UCataclysmAbilitySystemComponent::PoolActionAllowed`) is driven only by the three cooldown-reset tests, which raise `skill_use` with a control skill's tags. The other action rows are checked as tag sets: the skill's tags hold the row's Required Tags and the control's do not.
+- **The copy of a row's Required Tags onto what it grants** is already guard-proven for both kinds of row (the entries' proofs SE-G1 and AG-G1 of 2026-10-28), and the two tests those proofs broke run over every scoped row of the generated table, these twenty included.
+
+### Tests
+
+Unreal, new, sixteen in `Cataclysm.SkillEnchantmentRows.` in `CataclysmEnchantmentEffectTests.cpp`: each reads the real row worn, for its skill and for a control skill of the same slot that the row must not reach, and the action rows check the row's event, figures, trigger cooldown and scope. Unreal, new, `Cataclysm.SkillEnchantmentRows.BoltTrapWornFiresThreeBoltsAtTheEnemyThatSetsItOffAndOneUnworn` in `CataclysmWarSkillsTests.cpp`: a placed Bolt Trap set off by an enemy fires three bolts with the row worn and one without. Registered guard proof: `UCataclysmProjectileSkill::ExtraProjectilesWithRows` halving what the rows add, predicted to fail that world test alone. Python, new, `tools/tests/test_apply_war_skill_enchantments_batch1.py`; changed, the earlier enchantment scripts' tests take this batch out first, and None Spared's now compares with a copy that has it taken out.
+
+### The windows
+
+Run 2026-12-09 under the lock as `war-enchantments-batch1`, on this branch after development `f724d84cf` was merged in.
+
+| Window | Step | Printed |
+|---|---|---|
+| First | build | "Build: Succeeded - 106 actions, 96 files compiled" |
+| First | the editor step, `tools/run_editor_python.py tools/generate_datatable_assets.py` | ran; it changed `DT_EnchantmentEffects.uasset`, `DT_EnchantmentsPositive.uasset` and `game/Data/datatable_asset_sources.json`, and no other file |
+| First | `Cataclysm.SkillEnchantmentRows.` | "37 tests performed, 34 succeeded, 3 failed", the three cooldown-reset tests, each on slot 1 (the basic attack) alone; the window stopped there and the lock was released |
+| Second | build | "Build: Succeeded - 4 actions, 1 file compiled: Module.Cataclysm.61.cpp" |
+| Second | `Cataclysm.SkillEnchantmentRows.` | "37 tests performed, 37 succeeded, 0 failed"; "Test saves: 0 written and deleted, 0 left behind" |
+| Second | `Cataclysm.ScopedEnchantmentRows.` | "1 tests performed, 1 succeeded, 0 failed" |
+| Second | `Cataclysm.ScopedEnchantmentActions.` | "1 tests performed, 1 succeeded, 0 failed" |
+| Second | `Cataclysm.Enchantments.EveryRangeTheTablesStateIsFoundAndReplaced` | "1 tests performed, 1 succeeded, 0 failed" |
+| Second | the guard proof, `prove_cpp_guard`, prefix `Cataclysm.SkillEnchantmentRows.`: `return FMath::Max(0, FMath::RoundToInt(Added));` in `CataclysmSkillTemplates.cpp` made `RoundToInt(Added * 0.5f)` | "PROVED: with the break in: 37 tests performed, 36 succeeded, 1 failed: BoltTrapWornFiresThreeBoltsAtTheEnemyThatSetsItOffAndOneUnworn \| restored: 37 tests performed, 37 succeeded, 0 failed", the one named failure registered |
+
+---
+
 ## 2026-12-09 — None Spared's skill enchantment adds a bolt for every enemy it kills, up to 6-10; the use waits for its bolts, and each rack counts only its own kills
 
 **Affects:** `docs/All_Things_Cataclysm.xlsx` (Enchantments and Enchantment Effects, one benefit and one effect row appended), written by `tools/apply_none_spared_kill_throws_2026_12_09.py` (new); `game/Data/EnchantmentsPositive.csv` and `game/Data/EnchantmentEffects.csv` (generated); `game/Source/Cataclysm/AbilitySystem/CataclysmCombatEvents.h` and `.cpp` (`FCataclysmDeathNotice::KillingSkill`); `game/Source/Cataclysm/AbilitySystem/CataclysmSkillTemplates.h` and `.cpp` (`UCataclysmProjectileSkill::RackThrowsAddedByKillsCap`, `OnSomeoneDiedDuringTheRack`, `EndTheRackOrWaitForItsBolts`); `game/Source/Cataclysm/Character/CataclysmPlayerClassStats.cpp` (`StatsWithNoAttribute()`). The pool row DTH-XB-U-1 in `docs/Skill_Enchantments.md`, issue [#2882](https://github.com/sdubois777/Cataclysm/issues/2882).
