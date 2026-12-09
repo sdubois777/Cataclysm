@@ -2,6 +2,51 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-09 — Shield Bash's skill enchantment throws the shield, and it ricochets to 2-3 more enemies, stunning each as the bash does
+
+**Affects:** `game/Source/Cataclysm/AbilitySystem/CataclysmSkillTemplates.cpp` and `.h` (`UCataclysmStrikeSkill::SwingOnce`, the new `ThrowTheBlow`, `ThrownReachCm`, `StrikeThrownMetresStat`, `LastThrown`); `game/Source/Cataclysm/Character/CataclysmPlayerClassStats.cpp` (one stat with no attribute); `game/Source/Cataclysm/Tests/CataclysmShieldThrowTests.cpp` (new); `game/Source/Cataclysm/Tests/CataclysmStatExemptionTests.cpp` (one probe). The workbook row waits its turn in the workbook queue.
+
+### What the coordinating session ruled, 2026-12-09
+
+1. **The sentence**, reworded from the pool's WAR-SHD-H-1: "Your Shield Bash throws your shield up to 8 meters: it stuns its target, then ricochets to 2-3 more enemies within 8 meters, stunning each as the bash does". **The pool's sentence stunned each ricochet for 0.5 seconds. That was changed, as the coordinating session's judgement under the owner's rule to prototype before adding precision:** every contact stuns for the bash's own 1.5 seconds, using the stun the game already has, and play decides whether that is too strong on the ricochets. The five-second stun immunity and the rule that a boss is never stunned still hold.
+2. **The row is two stat lines**, each scoped `Item.Weapon.Shield, Element.War, Slot.Heavy`, Shield Bash's own tags: `strike_thrown_metres` 8, new, and `projectile_bounces` 2-3, the stat "Projectiles ricochet 1-4 times" already uses, now also read by a thrown strike with the strike's tags.
+3. **`strike_thrown_metres` above nought throws every swing of the strike**, read at the top of `SwingOnce`: the first swing, a spin's repeats, a held release and a closing hit. So a row that adds swings adds throws. The throw leaves when the swing connects, since `ActivateAbility` already waits for that moment.
+4. **The same 8 metres is the throw's range and each ricochet's reach.** The sentence gives one distance. **A judgement.**
+5. **The flight's speed and width are the War Axe's Thrown Axe row's** (`Speed=2000; Radius=1`). The sentence states neither, and the strike's own `Radius` (2.5) is how far a swing reaches, not how wide a shield is. **A judgement.**
+6. **No return to the hand.** `BeginReturn` clears what the projectile has struck, so a returning shield would strike everything on its way back again, which is more hits than the sentence gives.
+7. **The thrown strike keeps its own tags and gains no `Type.Projectile`.** So the generic "Projectiles ricochet 1-4 times" row (scoped `Type.Projectile`) does not reach Shield Bash, and its melee modifiers still apply.
+
+### How it works, and what was checked in the code
+
+- **The projectile carries the strike as its firing skill.** `ACataclysmProjectile::HitOne` prices each contact with the strike as the delivering skill and the strike's tags. For a landed contact it calls `LayWhatALandedShotCarries`, which lays the strike's knockback, stun, forced movement and named effects. That is why every ricochet stuns as the bash does with no new code.
+- **Each contact strikes only the enemy it touches.** The throw sets `bDetonatesWhenItStops` to false. A projectile that does not pierce otherwise stops at its first enemy and strikes everything within its width there, and Shield Bash states one target.
+- **The next enemy** is `ACataclysmProjectile::GlanceOnwardFrom`'s, unchanged: the nearest enemy to where it just landed, within the reach, that it has not struck. That is the Axe's Carom rule. Nothing is added per ricochet.
+- **The figure** is the swing's own when the caller gives one (a held release, a spin's closing hit). Otherwise it is the strike's scaled figure as `HitScaled` prices it with nothing consumed.
+- **The look:** the shield's own mesh, through the lookup `UCataclysmBuriedWeapon` uses (`WeaponBaseFor`, then `UCataclysmWeaponMeshes::MeshFor`, `Weapon_Shield`), with the trail every projectile has. Without the art (`game/Content/Medieval_Weapons/` is gitignored) only the trail is drawn.
+
+### What follows and is recorded rather than changed
+
+- **The shield is still drawn in the hand while it flies. That is a known look, not a bug.** It does not spin. Which way the mesh faces in flight was not checked before this entry.
+- **A thrown strike does not do what only a swing does:** consuming burns, the ailment cash-in, detonating minions, the commanded strike, the cooldown refunded on a kill, the arc drawn, and the share struck on allies or on the user in a deployable's blast. Shield Bash states none of them. A row that gave the bash one would lose it when thrown.
+
+### The pattern
+
+The pool names Last Epoch's Shield Throw as its source. This entry did not re-fetch it. **What is this game's judgement and not read off another:** the 8 metre range, the speed and width, no return, and the stun length on the ricochets.
+
+### Tests
+
+Unreal, new, `Cataclysm.ShieldThrow.` (6):
+- the first enemy along the aim is struck and stunned, and of two side by side only one is struck, with a control of no row;
+- two ricochets strike and stun A, B and C and not D, and three reach D;
+- a thrown hit deals what a swung hit deals;
+- a row scoped to another slot leaves the bash a swing;
+- each ricochet carries a 50% increase scoped to the bash, against a control scoped to another slot;
+- the thrown shield draws the shield's mesh, a half reported as skipped where the art is missing.
+
+The stat exemption table gains `strike_thrown_metres`.
+
+---
+
 ## 2026-12-09 — None Spared's skill enchantment adds a bolt for every enemy it kills, up to 6-10; the use waits for its bolts, and each rack counts only its own kills
 
 **Affects:** `docs/All_Things_Cataclysm.xlsx` (Enchantments and Enchantment Effects, one benefit and one effect row appended), written by `tools/apply_none_spared_kill_throws_2026_12_09.py` (new); `game/Data/EnchantmentsPositive.csv` and `game/Data/EnchantmentEffects.csv` (generated); `game/Source/Cataclysm/AbilitySystem/CataclysmCombatEvents.h` and `.cpp` (`FCataclysmDeathNotice::KillingSkill`); `game/Source/Cataclysm/AbilitySystem/CataclysmSkillTemplates.h` and `.cpp` (`UCataclysmProjectileSkill::RackThrowsAddedByKillsCap`, `OnSomeoneDiedDuringTheRack`, `EndTheRackOrWaitForItsBolts`); `game/Source/Cataclysm/Character/CataclysmPlayerClassStats.cpp` (`StatsWithNoAttribute()`). The pool row DTH-XB-U-1 in `docs/Skill_Enchantments.md`, issue [#2882](https://github.com/sdubois777/Cataclysm/issues/2882).

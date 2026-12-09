@@ -1192,6 +1192,16 @@ INVENTORY = {
         "leecher by PayoutSecondsFor where a payment is made; the rate is the "
         "character's and a retaliation has no skill, so no tags and no state",
     ('game/Source/Cataclysm/AbilitySystem/CataclysmSkillTemplates.cpp',
+     'FName(StrikeThrownMetresStat), SkillTags, 0.0f'):
+        "how far a strike a row throws flies (WAR-SHD-H-1, ruled "
+        "2026-12-09), asked before each swing with the strike's tags; no "
+        "blow in hand yet",
+    ('game/Source/Cataclysm/AbilitySystem/CataclysmSkillTemplates.cpp',
+     'FName(UCataclysmProjectileSkill::ProjectileBouncesStat), SkillTags, 0.0f'):
+        "the ricochets a row gives a thrown strike (WAR-SHD-H-1, ruled "
+        "2026-12-09), asked with the strike's tags as it throws, before "
+        "any blow exists",
+    ('game/Source/Cataclysm/AbilitySystem/CataclysmSkillTemplates.cpp',
      'FName(StrikeArcAtLeastDegreesStat), SkillTags, 0.0f'):
         "the least width of a strike's arc (ruled 2026-10-07), asked as a "
         "strike picks its targets; with the tags of the skill, which carry "
