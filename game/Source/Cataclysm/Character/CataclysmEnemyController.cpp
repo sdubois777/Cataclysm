@@ -29,6 +29,7 @@
 // For Death's Shadow Step, which a creature's attack reveals. 2026-11-24.
 #include "Character/CataclysmEnemyModifiers.h"
 #include "Character/CataclysmHitLog.h"
+#include "Character/CataclysmMinionThreat.h"
 // The player's body, which every melee reach is designed against. Issue #2706.
 #include "Character/CataclysmPlayerCharacter.h"
 #include "Character/CataclysmTargetCandidates.h"
@@ -1951,6 +1952,8 @@ ECataclysmBrainAction ACataclysmEnemyController::UseAbilitiesOn(
 
 		// SEEN AS ITS WIND-UP BEGINS, beside the marker: Death's Shadow Step, 2026-11-24.
 		UCataclysmEnemyModifiers::RevealForShadowStep(Driven);
+		// AND HEARD BY THE MINION THREAT TABLE, an attack begun at the player or at one of its minions (2026-12-09).
+		UCataclysmMinionThreat::NoteAttackBegun(Driven, Target);
 		Driven->BeginEnemyAbilityWindUp(Chosen, Target);
 		// SAID AS IT BEGINS, 2026-12-05: the owner's Psyker fight could not say which attacks it began, or at whom.
 		UE_LOG(LogCataclysm, Log, TEXT("%s"),

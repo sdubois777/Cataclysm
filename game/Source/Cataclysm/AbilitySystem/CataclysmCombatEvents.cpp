@@ -18,6 +18,7 @@
 #include "Character/CataclysmCharacterBase.h"
 // For Death's Final Curse, paid where a skill use is announced. 2026-11-24.
 #include "Character/CataclysmEnemyModifiers.h"
+#include "Character/CataclysmMinionThreat.h"
 #include "Engine/World.h"
 #include "GameplayEffectExtension.h"
 
@@ -144,6 +145,15 @@ void UCataclysmCombatEvents::NoteBlow(const FGameplayEffectModCallbackData& Data
 	UCataclysmCombatEvents* Events = In(World);
 	const bool bListening = Events && Events->OnHit.IsBound();
 	const bool bReachedHealth = Outcome.DealtToHealth > 0.0f;
+
+	// THE MINION THREAT TABLE HEARS EVERY BLOW, landed, blocked or evaded, so it is told before the return below, which
+	// skips a blow that reached no health in a world nobody listens to. The owner's ruling of 2026-12-09
+	// (`docs/Proposal_Minion_Threat.md`). NOT A DAMAGE OVER TIME TICK, which would weigh as many blows a second as it
+	// ticks, and not converted damage, which names nobody.
+	if (!Hit.bIsDamageOverTime && !Hit.bIsConvertedDamage)
+	{
+		UCataclysmMinionThreat::NoteBlow(AttackerOf(Data.EffectSpec.GetContext()), Target);
+	}
 
 	// NOTHING TO DO FOR MOST BLOWS IN A WORLD NOBODY LISTENS TO. A blow that did
 	// not reach health cannot be the one that killed, so it leaves no record,
