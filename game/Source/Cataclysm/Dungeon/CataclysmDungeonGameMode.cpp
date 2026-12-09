@@ -6129,7 +6129,22 @@ int32 ACataclysmDungeonGameMode::CataclysmBossRungHere() const
 {
 	// THE LAST ARENA'S BOSS AT THE CATACLYSM BOSS RUNG AND EVERY EARLIER ONE AT THE BOSS RUNG. Slice S3, Q4 of
 	// 2026-12-04. `IsOnTheLastFloor` answers by the arena count (`FloorsWalkedIn`).
-	return IsOnTheLastFloor() ? CataclysmBossRung : ACataclysmEnemyCharacter::FirstBossRarityStep;
+	if (!IsOnTheLastFloor())
+	{
+		return ACataclysmEnemyCharacter::FirstBossRarityStep;
+	}
+
+	// AND, SINCE EACH CATACLYSM HAS ITS OWN BOSS (per-Cataclysm bosses slice S4, 2026-12-09), THE CATACLYSM BOSS RUNG
+	// ONLY FOR THE BOSS WHOSE DEATH WINS THE RUN: the last Cataclysm still active. Every earlier boss is at the Boss
+	// rung. An old save's boss of every arena wins the run, so its last arena keeps the Cataclysm Boss rung. With no
+	// run bound -- the sandbox, a game mode a test builds -- the last floor keeps it, as before.
+	const UCataclysmEmpireRun* Run = EmpireRun();
+	const FCataclysmDungeon* Dungeon = BoundDungeon();
+	if (Run != nullptr && Dungeon != nullptr && !Run->ClearWinsTheRun(*Dungeon))
+	{
+		return ACataclysmEnemyCharacter::FirstBossRarityStep;
+	}
+	return CataclysmBossRung;
 }
 
 int32 ACataclysmDungeonGameMode::PopulationRungFor(const FCataclysmEnemyPlacement& Placement) const
@@ -6339,9 +6354,16 @@ void ACataclysmDungeonGameMode::NoteDeathForTheCataclysmBoss(const FCataclysmDea
 	RefreshFloorModifierPanel();
 
 	// THE HOARD, ON THE LAST ARENA ONLY, ONCE, AND NOT FOR A DEATH THAT PAYS NOTHING. Issue #3037, slice S6: ruling R6,
-	// the last arena's boss with its own arena's contributions.
+	// the last arena's boss with its own arena's contributions. AND ONLY FROM THE BOSS WHOSE DEATH WINS THE RUN, since
+	// each Cataclysm has its own boss (per-Cataclysm bosses slice S4, the coordinating session's ruling of 2026-12-07):
+	// the earlier bosses drop what any boss drops and no hoard. With no run bound, as before.
 	ACataclysmEnemyCharacter* Boss = CataclysmBoss.Get();
-	if (bCataclysmHoardDropped || !IsOnTheLastFloor() || CurrentFloor == nullptr || !Boss->PaysForItsDeath())
+	const UCataclysmEmpireRun* HoardRun = EmpireRun();
+	const FCataclysmDungeon* HoardDungeon = BoundDungeon();
+	const bool bWinsTheRun =
+		HoardRun == nullptr || HoardDungeon == nullptr || HoardRun->ClearWinsTheRun(*HoardDungeon);
+	if (bCataclysmHoardDropped || !IsOnTheLastFloor() || CurrentFloor == nullptr || !Boss->PaysForItsDeath()
+		|| !bWinsTheRun)
 	{
 		return;
 	}
@@ -17758,6 +17780,11 @@ void ACataclysmDungeonGameMode::BindEmpireDungeon(int32 DungeonId, const FCatacl
 		{
 			DungeonCataclysm = Felled->FellTo;
 		}
+		else if (Run.LivingCataclysms().Num() > 0)
+		{
+			// THE NEWEST STILL ACTIVE, since a boss's death stops its Cataclysm (per-Cataclysm bosses slice S4).
+			DungeonCataclysm = Run.LivingCataclysms().Last();
+		}
 		else if (Run.ActiveCataclysms.Num() > 0)
 		{
 			DungeonCataclysm = Run.ActiveCataclysms.Last();
@@ -17788,8 +17815,10 @@ void ACataclysmDungeonGameMode::BindEmpireDungeon(int32 DungeonId, const FCatacl
 	// `PoolFor` cuts it to the Cataclysms this run is facing, which does not
 	// change while the player is inside one dungeon.
 	DungeonModifiers = Run.ModifiersCarriedBy(DungeonId);
+	// THE CATACLYSMS STILL ACTIVE, since a boss's death stops its Cataclysm (per-Cataclysm bosses slice S4), as the
+	// run's own `GiveModifiersFrom` draws from them.
 	DungeonModifierPool = UCataclysmDungeonModifierRules::PoolFor(
-		Run.ModifierPool, Run.ActiveCataclysms);
+		Run.ModifierPool, Run.LivingCataclysms());
 
 	// AND EVERY ROW THAT DOES SOMETHING IN PLAY, OF ANY CATACLYSM, for Reality Twister, which draws "from any
 	// Cataclysm". Built and partly built: a partly built row still acts, and a row with no rule does nothing. Issues

@@ -1165,6 +1165,8 @@ bool FCataclysmWinningTheRunLineTest::RunTest(const FString& Parameters)
 	const FString Paid = UCataclysmEmpireMapLayout::LastRunWonLine(AtFour);
 	AtFour->NoteLastRunWon(380, 3, ECataclysmType::Death, 0);
 	const FString Unpaid = UCataclysmEmpireMapLayout::LastRunWonLine(AtFour);
+	AtFour->NoteLastRunWon(380, 1, ECataclysmType::Death, 0);
+	const FString UnpaidAtOne = UCataclysmEmpireMapLayout::LastRunWonLine(AtFour);
 
 	UCataclysmEmpireRun* AtEight = NewObject<UCataclysmEmpireRun>();
 	const CataclysmTestRun::FBuiltAsWritten BuiltAsWritten4; // Issue #2928: the Cataclysms this run faces are named.
@@ -1184,9 +1186,13 @@ bool FCataclysmWinningTheRunLineTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("a first win's line"), Paid,
 			  FString(TEXT("Run won on day 380 at tier 3 against Death. +10 passive points. This run faces 4 "
 						   "Cataclysms.")));
-	TestEqual(TEXT("a boss defeated before says so, and no points"), Unpaid,
-			  FString(TEXT("Run won on day 380 at tier 3 against Death. Death's boss was defeated before, so no "
-						   "passive points. This run faces 4 Cataclysms.")));
+	// ABOVE TIER 1, SINCE PER-CATACLYSM BOSSES SLICE S4: a tier 3 win killed three bosses, so none paying means all
+	// three had been defeated before.
+	TestEqual(TEXT("bosses defeated before say so, and no points"), Unpaid,
+			  FString(TEXT("Run won on day 380 at tier 3 against Death. Every boss it killed had been defeated before, "
+						   "so no passive points. This run faces 4 Cataclysms.")));
+	TestTrue(TEXT("CONTROL: a tier 1 win killed one boss, and names it"),
+			 UnpaidAtOne.Contains(TEXT(" Death's boss was defeated before, so no passive points. ")));
 	TestEqual(TEXT("at tier 8 the run faces the same eight, and The Void keeps its article"), Top,
 			  FString(TEXT("Run won on day 512 at tier 8 against The Void. +10 passive points. This run faces the "
 						   "same 8 Cataclysms: tier 8 is the highest.")));

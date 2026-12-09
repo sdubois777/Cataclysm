@@ -2551,7 +2551,9 @@ class TestTheEarnedBossDungeon:
         run = read(self.RUN_SOURCE)
         floors = body_of(run, "int32 UCataclysmEmpireRun::FloorsPaidByTheClearOf(const FCataclysmDungeon& Dungeon) const")
         assert "const int32 Share = Whole / Faced;" in floors
-        assert "return Share * Stops.Num() + (bWinsTheRun ? Whole - Share * Faced : 0);" in floors
+        assert "return Share * Stops.Num() + (ClearWinsTheRun(Dungeon) ? Whole - Share * Faced : 0);" in floors
+        wins = body_of(run, "bool UCataclysmEmpireRun::ClearWinsTheRun(const FCataclysmDungeon& Dungeon) const")
+        assert "return Stops.Num() > 0 && Stops.Num() == Living.Num();" in wins
         points = body_of(run, "double UCataclysmEmpireRun::EmpirePointsShareOf(const FCataclysmDungeon& Dungeon) const")
         assert "/ Faced;" in points
 

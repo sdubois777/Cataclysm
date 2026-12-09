@@ -468,8 +468,14 @@ int32 UCataclysmEmpireRun::FloorsPaidByTheClearOf(const FCataclysmDungeon& Dunge
 	const TArray<ECataclysmType> Living = LivingCataclysms();
 	const TArray<ECataclysmType> Stops = CataclysmsTheClearStops(Dungeon, Living);
 	const int32 Share = Whole / Faced;
-	const bool bWinsTheRun = Stops.Num() > 0 && Stops.Num() == Living.Num();
-	return Share * Stops.Num() + (bWinsTheRun ? Whole - Share * Faced : 0);
+	return Share * Stops.Num() + (ClearWinsTheRun(Dungeon) ? Whole - Share * Faced : 0);
+}
+
+bool UCataclysmEmpireRun::ClearWinsTheRun(const FCataclysmDungeon& Dungeon) const
+{
+	const TArray<ECataclysmType> Living = LivingCataclysms();
+	const TArray<ECataclysmType> Stops = CataclysmsTheClearStops(Dungeon, Living);
+	return Stops.Num() > 0 && Stops.Num() == Living.Num();
 }
 
 double UCataclysmEmpireRun::EmpirePointsShareOf(const FCataclysmDungeon& Dungeon) const
@@ -3833,15 +3839,21 @@ FString UCataclysmEmpireRun::Describe() const
 
 	// THE BOSS DUNGEON, ONCE EARNED, which stands on no city and so is in no
 	// line the map draws. Issue #1324 slice 6b.
+	// ONE FOR EACH CATACLYSM SINCE PER-CATACLYSM BOSSES SLICE S4 (2026-12-09), each as deep as its arena is paid and
+	// grown by nothing, so the line gives the first's day, the bosses defeated and the depth. Until then it gave the one
+	// boss's roll and the floors the ordinary dungeons defeated added.
 	if (bCataclysmDungeonOpened)
 	{
+		int32 Standing = 0;
+		for (const FCataclysmDungeon& Dungeon : Dungeons)
+		{
+			Standing += Dungeon.Type == ECataclysmDungeonType::Cataclysm ? 1 : 0;
+		}
 		Lines.Add(FString::Printf(
-			TEXT("The Cataclysm boss dungeon opened on day %d: %d floors, %d "
-				 "rolled and %d for the ordinary dungeons defeated. It stands "
-				 "on no city."),
-			CataclysmDungeonOpenedDay, CataclysmDungeonFloorsNow(),
-			CataclysmDungeonBaseFloors,
-			CataclysmDungeonFloorsNow() - CataclysmDungeonBaseFloors));
+			TEXT("The first Cataclysm boss dungeon opened on day %d. %d stand%s, %d of %d bosses defeated. Each is %d "
+				 "floors deep and stands on no city."),
+			CataclysmDungeonOpenedDay, Standing, Standing == 1 ? TEXT("s") : TEXT(""), StoppedCataclysms.Num(),
+			ActiveCataclysms.Num(), CataclysmDungeonFloorsNow()));
 	}
 
 	if (Map->IsPillarExposed())

@@ -1037,8 +1037,18 @@ public:
 	int32 FloorsPaidByTheClearOf(const FCataclysmDungeon& Dungeon) const;
 
 	/**
-	 * The share of its kind's empire upgrade points a dungeon's clear earns: for a Cataclysm-type dungeon, the
-	 * Cataclysms it stops over the Cataclysms faced, exactly, since the points are not whole; 1 for any other.
+	 * Whether a dungeon's clear, read before it, wins the run: a Cataclysm-type dungeon whose clear stops every
+	 * Cataclysm still active. False for any other dungeon, and for a run with nothing left living. The clear that is
+	 * paid the remainder of `FloorsPaidByTheClearOf`, whose boss is at the Cataclysm Boss rung and drops the hoard
+	 * (`ACataclysmDungeonGameMode::CataclysmBossRungHere`, per-Cataclysm bosses slice S4).
+	 */
+	bool ClearWinsTheRun(const FCataclysmDungeon& Dungeon) const;
+
+	/**
+	 * The share of its kind's empire upgrade points a dungeon's clear earns, read before the clear. Each boss clear
+	 * pays 25 x (Cataclysms THIS clear stops) / faced, which is 25/faced for a per-Cataclysm boss: this answers the
+	 * Cataclysms this clear stops divided by the Cataclysms faced, exactly, since the points are not whole. 1 for any
+	 * other dungeon.
 	 */
 	double EmpirePointsShareOf(const FCataclysmDungeon& Dungeon) const;
 
