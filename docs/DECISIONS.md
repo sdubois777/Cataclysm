@@ -6,8 +6,12 @@ Decisions made outside the Google Drive documents, newest first.
 
 **What was wrong.** Issue #3213. A load builds the saved floor again. On a Horde floor that decided the floor's wave and
 queued all of it, while the creatures of that wave that had arrived came back from the save as well, outside the wave.
-#3211's control test measured it on the last wave: 12 creatures standing outside the wave, and 45 more walking in on
-top of them. A save is taken on every creature death, so nearly every player who quits in a Horde dungeon had their
+#3211's control test saw it on the last wave: 12 creatures standing outside the wave, and 45 more walking in on top
+of them. **The 45 is not the size of the doubling.** That test loaded at full enemy scale after saving at a tenth, so
+the load rebuilt a wave about ten times larger. With both sides at a tenth, the same control loads with 2 of the last
+wave standing and 9 to arrive, and 11 standing once they have: the 11-placement wave, arriving once. Without the fix,
+the whole wave was queued again on top of the restored creatures: the window's guard proof that trims nothing fails
+the three part-way-in loads. A save is taken on every creature death, so nearly every player who quits in a Horde dungeon had their
 last save taken part way through a wave.
 
 **Ruled by the coordinating session, 2026-12-07:** save how far the wave had got, and trim the rebuilt queue on load.
@@ -26,6 +30,13 @@ in the list (`WavePlacementsTried`). The wave's arrived count and its groups are
 same order. Every load test asserts that, placement by placement, before it relies on the trim. The queue is taken from
 the whole wave as decided, not from what the rebuild left queued, so it does not matter how many placements the rebuild
 had already tried at the load. The tests print that count.
+
+**The kept wave is not held from obstacles, and need not be.** `WaveAsPopulated` is named harmless in
+`test_cells_the_floor_holds_names_every_kept_cell.py`. Its untried placements are the same entries as
+`WaveStillToArrive`, which `CellsTheFloorHolds` holds. Its tried placements are never placed again in that world. A
+load queues from it into `WaveStillToArrive` in the same call that reads it: the rebuild, the restored creatures and
+`RestoreFloorRuleState` all run inside one `FCataclysmSaveLoad::CharacterAndRun`, with no tick between, so no obstacle
+can be raised in between.
 
 **No version bump, as `bHordeArenaCleared` (#3211).** Every default is what a file written before the fields means. A
 wave in play has always tried its first placements in the call that begins it, so `WavePlacementsTaken` of nought is
