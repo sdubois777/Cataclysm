@@ -859,4 +859,80 @@ bool FCataclysmCarriedTypesPlainDropKeepsItsTypeTest::RunTest(const FString&)
 	return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmCarriedTypesForgeTypesKeptTest,
+	"Cataclysm.Passives.CarriedTypes.AChangeOfTheChosenTypeReplacesTheFirstTypeOfTheCreationWeaponAndKeepsTheForgesTypes",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * The weapon made at creation carries War, chosen, then Death and Famine, which the forge added. A creation choice
+ * that moves only the damage type, to Demonic, makes it carry Demonic, Death, Famine: the first type is replaced and
+ * the forge's are kept. Issue #2845, option (b), ruled 2026-12-09; until then the list became Demonic alone, so every
+ * load undid a forge craft. Then the chosen type moved to Death, one the forge added, by the call itself: Death, kept
+ * once and first, and Famine. THE CONTROL is a plain drop of the same weapon type carrying Void and Death, worn in
+ * the other hand, which the change leaves exactly as it was (Q-L1). Prints "CREATION WEAPON KEEPS THE FORGE'S TYPES".
+ */
+bool FCataclysmCarriedTypesForgeTypesKeptTest::RunTest(const FString&)
+{
+	using namespace CataclysmCarriedTypesTest;
+
+	const FName Death(TEXT("Death"));
+	const FName Famine(TEXT("Famine"));
+	const FName Void(TEXT("Void"));
+	const UDataTable* Skills = UCataclysmWeaponSkills::LoadGeneratedTable();
+	const UDataTable* Bases = UCataclysmItemModifiers::LoadBaseTable();
+	if (!TestNotNull(TEXT("the weapon skill table loads"), Skills)
+		|| !TestNotNull(TEXT("the item base table loads"), Bases))
+	{
+		AddError(TEXT("Run  python tools/run_editor_python.py tools/generate_datatable_assets.py"));
+		return false;
+	}
+
+	UWorld* World = MakeWorldThatHasBegunPlay();
+	ON_SCOPE_EXIT { World->DestroyWorld(false); };
+	const FCarrier Carrier = SpawnBareCarrier(*this, World);
+	if (!Carrier.IsComplete())
+	{
+		return false;
+	}
+
+	FCataclysmItem Made = Weapon(TEXT("Weapon_Dagger"), {War, Death, Famine});
+	Made.bMadeAtCreation = true;
+	const FCataclysmItem Dropped = Weapon(TEXT("Weapon_Dagger"), {Void, Death});
+	if (!Wear(*this, Carrier, Made, ECataclysmGearSlot::Weapon1)
+		|| !Wear(*this, Carrier, Dropped, ECataclysmGearSlot::Weapon2))
+	{
+		return false;
+	}
+
+	FString Reason;
+	if (!TestTrue(TEXT("a Dagger carrying Demonic is taken"),
+				  Carrier.State->ChooseAtCreation(Skills, Bases, FName(TEXT("Dagger")), Demonic, Reason)))
+	{
+		AddError(Reason);
+		return false;
+	}
+	const FCataclysmItem* Creation = Carrier.Equipment->EquippedAt(ECataclysmGearSlot::Weapon1);
+	const FCataclysmItem* Drop = Carrier.Equipment->EquippedAt(ECataclysmGearSlot::Weapon2);
+	const FString AfterDemonic = Creation ? Joined(Creation->DamageTypes) : FString();
+	const FString DropAfter = Drop ? Joined(Drop->DamageTypes) : FString();
+
+	const bool bChangedToDeath = Carrier.Equipment->CarryCreationDamageType(FName(TEXT("Dagger")), Death);
+	Creation = Carrier.Equipment->EquippedAt(ECataclysmGearSlot::Weapon1);
+	const FString AfterDeath = Creation ? Joined(Creation->DamageTypes) : FString();
+	const bool bChangedAgain = Carrier.Equipment->CarryCreationDamageType(FName(TEXT("Dagger")), Death);
+
+	AddInfo(FString::Printf(TEXT("CREATION WEAPON KEEPS THE FORGE'S TYPES: chosen Demonic: %s; chosen Death: %s; asked "
+								 "again: %s; CONTROL, the plain drop: %s"),
+							*AfterDemonic, *AfterDeath, bChangedAgain ? TEXT("CHANGED") : TEXT("unchanged"), *DropAfter));
+	TestEqual(TEXT("chosen Demonic: the first type is replaced and the forge's two are kept"), AfterDemonic,
+			  FString(TEXT("Demonic, Death, Famine")));
+	TestTrue(TEXT("chosen Death: the call says it changed the weapon"), bChangedToDeath);
+	TestEqual(TEXT("chosen Death, a type the forge added: Death once, first, then Famine"), AfterDeath,
+			  FString(TEXT("Death, Famine")));
+	TestFalse(TEXT("the same choice again changes nothing"), bChangedAgain);
+	TestEqual(TEXT("CONTROL: the plain drop of the same weapon type keeps exactly what it carried"), DropAfter,
+			  FString(TEXT("Void, Death")));
+	return true;
+}
+
 #endif // WITH_AUTOMATION_TESTS

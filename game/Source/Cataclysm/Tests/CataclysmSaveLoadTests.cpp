@@ -14184,4 +14184,141 @@ bool FCataclysmMinionTrapRowLoadTest::RunTest(const FString&)
 	return true;
 }
 
+/**
+ * A damage type the forge added to the weapon made at creation is still there after a save, a load and the possession
+ * that follows it. Issue #2845, option (b), ruled 2026-12-09. The character chooses a Dagger carrying War, and the
+ * forge's infusion is stood in for by putting Death after War on that weapon, as `UCataclysmForgeCraft::CraftDamageType`
+ * adds a type last, and putting it back with `ReplaceEquippedAt`, as the forge does. The save is written, read into a second world, and the loaded character possessed again:
+ * `ACataclysmPlayerCharacter::PossessedBy` runs `ApplyCreationChoice`, which until this issue set that weapon's types back
+ * to War alone on every load. Prints "FORGE TYPE THROUGH A LOAD".
+ *
+ * THE POSSESSION AFTER THE LOAD IS THE STEP UNDER TEST: the load itself puts the saved weapon back as it was saved
+ * (`FCataclysmSaveApply::CharacterInto` restores the worn gear after it sets the creation choice), so the reading before
+ * it is set-up. Its guard proof is the old line, `Weapon.DamageTypes = {DamageType};`, put back.
+ */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmSaveLoadForgeTypeOnTheCreationWeaponTest,
+	"Cataclysm.SaveLoad.ADamageTypeTheForgeAddedToTheCreationWeaponSurvivesASaveALoadAndAPossession",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmSaveLoadForgeTypeOnTheCreationWeaponTest::RunTest(const FString&)
+{
+	using namespace CataclysmSaveLoadTest;
+
+	const FName War(TEXT("War"));
+	const FName Death(TEXT("Death"));
+	const FName Dagger(TEXT("Dagger"));
+	const UDataTable* Skills = UCataclysmWeaponSkills::LoadGeneratedTable();
+	const UDataTable* Bases = UCataclysmItemModifiers::LoadBaseTable();
+	if (!TestNotNull(TEXT("set-up: the weapon skill table loads"), Skills)
+		|| !TestNotNull(TEXT("set-up: the item base table loads"), Bases))
+	{
+		return false;
+	}
+	const auto TypesInHandOne = [](const FLoadScene& Scene)
+	{
+		const UCataclysmEquipmentComponent* Equipment = Scene.Character->GetEquipment();
+		const FCataclysmItem* Held = Equipment ? Equipment->EquippedAt(ECataclysmGearSlot::Weapon1) : nullptr;
+		if (!Held)
+		{
+			return FString(TEXT("(nothing in hand 1)"));
+		}
+		return FString::Printf(TEXT("%s%s: %s"), *Held->Base.ToString(),
+							   Held->bMadeAtCreation ? TEXT(" made at creation") : TEXT(""),
+							   *FString::JoinBy(Held->DamageTypes, TEXT(", "),
+												[](const FName& Type) { return Type.ToString(); }));
+	};
+
+	FSaved Saved;
+	ON_SCOPE_EXIT { Saved.Forget(); };
+	FString Before;
+	{
+		FLoadScene Scene = MakeScene();
+		if (!TestTrue(TEXT("set-up: the saving world was built"), Scene.IsUsable()))
+		{
+			if (Scene.World)
+			{
+				Scene.World->DestroyWorld(false);
+			}
+			return false;
+		}
+		ON_SCOPE_EXIT { Scene.World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+
+		Saved.RunId = FGuid::NewGuid();
+		Saved.CharacterId = FGuid::NewGuid();
+		Scene.Writer->BeginRun(Saved.RunId, Saved.CharacterId, FName(TEXT("Sandbox")), 1);
+		const CataclysmTestRun::FBuiltAsWritten BuiltAsWritten; // Issue #2928: the Cataclysms this run faces are named.
+		if (!TestNotNull(TEXT("set-up: an empire run was begun"), Scene.Instance->BeginEmpireRun(7)))
+		{
+			return false;
+		}
+
+		FString Reason;
+		if (!TestTrue(TEXT("set-up: a Dagger carrying War is chosen"),
+					  Scene.State->ChooseAtCreation(Skills, Bases, Dagger, War, Reason))
+			|| !TestTrue(TEXT("set-up: and put in hand"), Scene.Character->ApplyCreationChoice()))
+		{
+			AddError(Reason);
+			return false;
+		}
+		UCataclysmEquipmentComponent* Equipment = Scene.Character->GetEquipment();
+		const FCataclysmItem* Made = Equipment->EquippedAt(ECataclysmGearSlot::Weapon1);
+		if (!TestTrue(TEXT("set-up: hand 1 holds the Dagger made at creation, carrying War"),
+					  Made && Made->bMadeAtCreation && Made->DamageTypes == TArray<FName>{War}))
+		{
+			AddError(TypesInHandOne(Scene));
+			return false;
+		}
+		// PUT BACK AS THE FORGE PUTS BACK A WORN PIECE IT CHANGED (`UCataclysmForgeCraft`'s `DoItemCraft`).
+		FCataclysmItem Infused = *Made;
+		Infused.DamageTypes.Add(Death);
+		const bool bReplaced = Equipment->ReplaceEquippedAt(ECataclysmGearSlot::Weapon1, Infused);
+		Before = TypesInHandOne(Scene);
+		if (!TestTrue(TEXT("set-up: the infused Dagger is back in hand 1"), bReplaced)
+			|| !TestEqual(TEXT("set-up: carrying War, then Death"), Before,
+						  FString(TEXT("Weapon_Dagger made at creation: War, Death"))))
+		{
+			return false;
+		}
+
+		Scene.Writer->NoteTrigger(ECataclysmSaveTrigger::CharacterDied);
+		if (!TestNotNull(TEXT("set-up: the character record was written"),
+						 Read<UCataclysmCharacterSave>(Saved.CharacterSlot())))
+		{
+			return false;
+		}
+	}
+
+	FLoadScene Scene = MakeScene();
+	if (!TestTrue(TEXT("set-up: the loading world was built"), Scene.IsUsable()))
+	{
+		if (Scene.World)
+		{
+			Scene.World->DestroyWorld(false);
+		}
+		return false;
+	}
+	ON_SCOPE_EXIT { Scene.World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+
+	const FCataclysmLoadReport Report =
+		FCataclysmSaveLoad::CharacterAndRun(*Scene.World, *Scene.Character, Saved.CharacterId);
+	const FString Loaded = TypesInHandOne(Scene);
+	APlayerController* Controller = Cast<APlayerController>(Scene.Character->GetController());
+	if (!TestEqual(TEXT("set-up: the load put the character back"), static_cast<int32>(Report.Outcome),
+				   static_cast<int32>(ECataclysmLoadOutcome::Loaded))
+		|| !TestEqual(TEXT("set-up: the load put the Dagger back as it was saved"), Loaded, Before)
+		|| !TestNotNull(TEXT("set-up: the loaded character has a controller"), Controller))
+	{
+		return false;
+	}
+
+	Controller->UnPossess();
+	Controller->Possess(Scene.Character);
+	const FString Possessed = TypesInHandOne(Scene);
+	AddInfo(FString::Printf(TEXT("FORGE TYPE THROUGH A LOAD: saved %s; loaded %s; possessed %s"), *Before, *Loaded,
+							*Possessed));
+	TestEqual(TEXT("after the possession the Dagger made at creation still carries War, then Death"), Possessed,
+			  FString(TEXT("Weapon_Dagger made at creation: War, Death")));
+	return true;
+}
+
 #endif // WITH_AUTOMATION_TESTS

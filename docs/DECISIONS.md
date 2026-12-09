@@ -2,6 +2,82 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-09 — The forge's damage-type crafts act on the weapon made at creation, except a change of the type chosen for the character, and a load keeps the types the forge added (#2845, option (b))
+
+**NOT YET COMPILED OR RUN IN THE ENGINE.** Built on `feat/forge-keeps-added-damage-types-on-starting-weapon`, cut from
+`development` at `8c1e9b7bc`. Its Unreal window is registered with the coordinating session before it runs; this entry
+gains the window's printed lines when it has run.
+
+### What was true before
+
+The weapon a character is given at creation is marked `FCataclysmItem::bMadeAtCreation`.
+`UCataclysmEquipmentComponent::CarryCreationDamageType` set that weapon's damage types to the chosen type alone, and it
+runs from `ACataclysmPlayerCharacter::ApplyCreationChoice` on every possession, so on every load. A damage type the forge
+added (#47, slice F4) would have been removed at the next load, so the coordinating session ruled option (a) on
+2026-11-22: the forge refused all three damage-type crafts on that weapon, and its screen offered none.
+
+### The rulings, the coordinating session, 2026-12-09
+
+1. **Option (b) is built.** `CarryCreationDamageType` keeps the types the forge added and makes sure the chosen type is
+   carried, rather than replacing the list.
+2. **On the weapon made at creation, Change Damage Type may replace only a type the forge added. The type chosen at
+   creation stays.** The two infusions are allowed, held to the drop's maximum as on any weapon.
+3. **Dismantling is unchanged**: the weapon made at creation still cannot be dismantled (`UCataclysmForge`'s dismantle
+   rule and `UCataclysmForgeLayout::DismantleLabelFor`).
+
+### How the chosen type is told apart: it is the first entry
+
+**This is an implementation choice of the session that built it, not part of the ruling**, and it is labelled as one.
+The weapon made at creation carries one type when it is made. The forge's infusion adds a type last and its change
+replaces a type in its own place (`UCataclysmForgeCraft::CraftDamageType`). The forge refuses to change the first type
+of this weapon. So the first entry of that weapon's list is always the chosen type, and every entry after it is one the
+forge added. No new saved field is needed.
+
+`CarryCreationDamageType` now sets the first entry to the chosen type and keeps every later entry. It replaces the first
+entry rather than adding the chosen type somewhere in the list, because the starting weapon is put on at `BeginPlay`
+with the default type, before the creation choice is known, and possession then moves it to the chosen type. Keeping
+the list and only adding the chosen type would have left the default type on every starting weapon as if the forge had
+added it.
+
+**One consequence, recorded and accepted:** if the creation choice moves to a type the forge had added, that type is
+kept once, first. The weapon then carries one type fewer than before the move. No ruling was asked for it, because a
+creation choice is made on the character creation screen, before the forge is reachable; a load and the game mode
+(`ACataclysmGameMode`) set the type already chosen; and the console command `Cataclysm.ChooseAtCreation` is the only way
+to move it later.
+
+### What changed
+
+- `UCataclysmEquipmentComponent::CarryCreationDamageType` (`CataclysmEquipmentComponent.cpp`): the first entry becomes
+  the chosen type and the later entries are kept, a later entry equal to the chosen type dropped. It reports a change
+  only when the list changed.
+- `UCataclysmForge::DamageTypeWorkOf` (`CataclysmForge.cpp`): the outright refusal of the weapon made at creation is
+  gone. A change of that weapon's first type is refused with `CreationWeaponRefusal`, whose text is now "The weapon made
+  at creation keeps the damage type chosen for the character; the forge changes only a type it added." The refusal comes
+  after the check that the weapon carries the type, and before the material and gold checks.
+- `UCataclysmForgeLayout` (`CataclysmForgeLayout.cpp`): the screen offers the infusions and a change of each type but
+  the first on the weapon made at creation. Its detail line ends "<type> was chosen at creation and stays."
+- `tools/tests/test_the_forge_changes_damage_types.py`, check 4, holds the new rule in place of the old refusal.
+- `docs/Play_Loop_Checklist.md`, step 23, says what the owner now sees for that weapon.
+
+### Genre research
+
+None. This is about this game's own creation weapon and its own load step, and no shipped game's rule settles which
+type of a starting weapon a crafting bench may change.
+
+### Tests, registered before they run
+
+| Test | What it holds |
+|---|---|
+| `Cataclysm.ForgeDamageTypes.OnlyAWeaponIsOfferedTheCraftsAndTheTypeChosenAtCreationIsNeverChanged` (FD5, renamed from `OnlyAWeaponNotTheOneMadeAtCreationIsOfferedTheCrafts`) | On a sword made at creation carrying War then Death: a change of War is refused with `CreationWeaponRefusal`; a change of Death and both infusions are possible; the screen offers the infusions and "Change Death" only; the detail line names War as staying. CONTROL: the same sword not made at creation may change War. |
+| `Cataclysm.Passives.CarriedTypes.AChangeOfTheChosenTypeReplacesTheFirstTypeOfTheCreationWeaponAndKeepsTheForgesTypes` | A Dagger made at creation carrying War, Death, Famine: a choice of Demonic makes it Demonic, Death, Famine; a move to Death makes it Death, Famine; the same move again changes nothing. CONTROL: a plain drop in the other hand carrying Void, Death is left as it was. |
+| `Cataclysm.SaveLoad.ADamageTypeTheForgeAddedToTheCreationWeaponSurvivesASaveALoadAndAPossession` | A Dagger made at creation carrying War, then Death put back as the forge puts back a worn piece, is saved, loaded into a second world and possessed again: it carries War, Death. |
+
+The tests that hold issues #837 and #857 (`Cataclysm.Passives.CarriedTypes.`, `Cataclysm.Creation.`,
+`Cataclysm.FirstHand.`) are rerun unchanged in the same window, with `Cataclysm.ForgeDamageTypes.`,
+`Cataclysm.Dismantle.` and `Cataclysm.SaveLoad.`.
+
+---
+
 ## 2026-12-09 — A change of gear that changes no skill keeps the granted skills, and a Strike taken back by its own blow stops
 
 **Affects:** `game/Source/Cataclysm/Items/CataclysmWeaponSlotsComponent.cpp` and `.h` (`FillSlotsFromWeaponTypes`, the new `TheGrantsStillStand`, `TheSameSkills` and `GrantedIn`); `game/Source/Cataclysm/AbilitySystem/CataclysmAbilitySet.h` (`AbilityHandles`); `game/Source/Cataclysm/AbilitySystem/CataclysmSkillTemplates.cpp` (the Strike's swing); `game/Source/Cataclysm/AbilitySystem/CataclysmSkillTemplate.cpp` (`WhenTheSwingConnects`); `game/Source/Cataclysm/Tests/CataclysmConsumptionDoubleTests.cpp`. Issue [#3215](https://github.com/sdubois777/Cataclysm/issues/3215).
