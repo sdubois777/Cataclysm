@@ -529,4 +529,16 @@ private:
 
 	/** What the current weapon granted, so it can all be taken back. */
 	FCataclysmAbilitySetHandles GrantedHandles;
+
+	/** The ability system `GrantedHandles` were granted in. Issue #3215; see `TheGrantsStillStand`. */
+	TWeakObjectPtr<UCataclysmAbilitySystemComponent> GrantedIn;
+
+	/**
+	 * Whether every ability the last fill granted is still granted, in `AbilitySystem`, and there was at least one.
+	 * Issue #3215: only then may a fill that would grant the same skills keep them.
+	 */
+	bool TheGrantsStillStand(const UCataclysmAbilitySystemComponent* AbilitySystem) const;
+
+	/** Whether two fills hold the same skills: per slot the same row, name, slot and shape, in the same order. */
+	static bool TheSameSkills(const TArray<FCataclysmWeaponSkill>& One, const TArray<FCataclysmWeaponSkill>& Other);
 };
