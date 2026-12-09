@@ -32,6 +32,7 @@
 #include "Character/CataclysmEnemyCharacter.h"
 #include "Character/CataclysmPlayerCharacter.h"
 #include "Dungeon/CataclysmEnemyStrength.h"
+#include "Items/CataclysmDropRoll.h"
 #include "Items/CataclysmEquipmentComponent.h"
 #include "Items/CataclysmItem.h"
 #include "Player/CataclysmPlayerState.h"
@@ -7292,6 +7293,108 @@ bool FCataclysmShotgunRingTest::RunTest(const FString&)
 			  Traps.Between, Traps.Lone * 2.0f, Traps.Lone * 0.02f);
 	TestEqual(TEXT("with only the projectile row, which the frenzy's tags do not meet, it is struck by one"),
 			  Projectiles.Between, Projectiles.Lone, Projectiles.Lone * 0.01f);
+	return true;
+}
+
+// ---------------------------------------------------------------------------
+// WAR'S BATCH 1 OF SKILL ENCHANTMENTS, 2026-12-09 (issue #2882): Bolt Trap's three bolts, set off in a world. The row's
+// reading is `Cataclysm.SkillEnchantmentRows.BoltTrapFiresTwoMoreBoltsAndNoOtherWarSpecialDoes`.
+// ---------------------------------------------------------------------------
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmWarSkillsBoltTrapThreeBoltsTest,
+	"Cataclysm.SkillEnchantmentRows.BoltTrapWornFiresThreeBoltsAtTheEnemyThatSetsItOffAndOneUnworn",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * "Your Bolt Trap fires 3 bolts in a fan at the enemy that sets it off, each bolt pinning the enemy it hits", WORN AS THE
+ * REAL ROW: the stat lines the walk equipping a helm carrying it gives (`UCataclysmItemModifiers::
+ * AccumulateEnchantmentsInto`, from the generated tables) set on the player, Bolt Trap's own cell and tags placed as its
+ * trap, and an enemy 2 m from it. Set off, the trap puts 3 bolts in the air. THE CONTROL, the same layout in its own world
+ * with no row: 1 bolt. Bolts are counted by name over the first second, so one that lands and goes is still counted.
+ */
+bool FCataclysmWarSkillsBoltTrapThreeBoltsTest::RunTest(const FString&)
+{
+	using namespace CataclysmWarSkillsTest;
+
+	const auto BoltsFired = [](bool bWorn) -> int32
+	{
+		UWorld* World = MakeWorldThatHasBegunPlay();
+		if (!World)
+		{
+			return -1;
+		}
+		ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+		FWarSkillsRowTrapper Player(World, FVector::ZeroVector);
+		if (!Player.IsUsable())
+		{
+			return -1;
+		}
+		if (bWorn)
+		{
+			FCataclysmItem Helm;
+			Helm.Base = FName(TEXT("Head_Helm"));
+			FCataclysmRolledEnchantment Rolled;
+			Rolled.Positive = FName(TEXT("Positive_Your_Bolt_Trap_fires_3_bolts_in_a_fan_at_the_ene"));
+			Rolled.Negative = FName(TEXT("Negative_Can_t_use_a_basic_attack"));
+			Helm.Enchantments.Add(Rolled);
+			Helm.EnchantmentCount = 1;
+			TMap<FName, TArray<FCataclysmStatModifier>> Totals;
+			UCataclysmItemModifiers::AccumulateEnchantmentsInto(
+				Totals, {Helm}, UCataclysmItemModifiers::LoadEnchantmentEffectTable(),
+				UCataclysmDropRoll::LoadPositiveEnchantmentTable(), UCataclysmDropRoll::LoadNegativeEnchantmentTable());
+			if (!Totals.Contains(FName(UCataclysmProjectileSkill::ProjectileCountStat)))
+			{
+				return -1;
+			}
+			TMap<FName, FCataclysmStatInputs> Inputs;
+			for (const TPair<FName, TArray<FCataclysmStatModifier>>& Each : Totals)
+			{
+				FCataclysmStatInputs& Line = Inputs.FindOrAdd(Each.Key);
+				Line.Base = 0.0f;
+				Line.Modifiers = Each.Value;
+			}
+			Player.System->SetStatInputs(MoveTemp(Inputs));
+		}
+
+		FCataclysmWeaponSkill Bolt = WarSkillsTrapRow(BoltTrapCell, ECataclysmSkillShape::Projectile,
+													  ECataclysmAbilitySlot::Special, TEXT("Bolt Trap"));
+		Bolt.Tags = UCataclysmSkillShapes::TagsFromCell(
+			TEXT("Item.Weapon.2HCrossbow, Element.War, Keyword.CC, Type.Trap, Slot.Special"));
+		ACataclysmMinion* Trap = ACataclysmMinion::PlaceRowTrap(Player.Character, Bolt, Player.East(10.0f));
+		ACataclysmEnemyCharacter* Triggering = WarSkillsMonsterAt(World, Player.East(12.0f), NAME_None);
+		if (!Trap || !Triggering)
+		{
+			return -1;
+		}
+		Trap->BeginSkillTrapArming(0.0f);
+		if (!Trap->StepSkillTrap())
+		{
+			return -1;
+		}
+		TSet<FName> Seen;
+		for (int32 Step = 0; Step <= 20; ++Step)
+		{
+			for (TActorIterator<ACataclysmProjectile> It(World); It; ++It)
+			{
+				if (IsValid(*It))
+				{
+					Seen.Add(It->GetFName());
+				}
+			}
+			CataclysmTestWorld::RunClock(World, 0.05f, 0.05f);
+		}
+		return Seen.Num();
+	};
+
+	const int32 Worn = BoltsFired(/*bWorn=*/true);
+	const int32 Unworn = BoltsFired(/*bWorn=*/false);
+	if (!TestTrue(TEXT("set-up: both traps were placed and set off, and the row gives a projectile count"),
+				  Worn >= 0 && Unworn >= 0))
+	{
+		return false;
+	}
+	TestEqual(TEXT("worn: the trap fires 3 bolts"), Worn, 3);
+	TestEqual(TEXT("CONTROL: unworn, it fires 1"), Unworn, 1);
 	return true;
 }
 
