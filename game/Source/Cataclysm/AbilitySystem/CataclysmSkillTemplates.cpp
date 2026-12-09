@@ -6799,16 +6799,7 @@ void UCataclysmSummonSkill::RecordTheSkillOn(ACataclysmMinion* Minion) const
 
 FGameplayTagContainer UCataclysmSummonSkill::ArrivalBlowTags(const FGameplayTagContainer& RowTags)
 {
-	FGameplayTagContainer Blow = RowTags;
-	for (const TCHAR* Delivery : {TEXT("Type.Melee"), TEXT("Type.Ranged"), TEXT("Type.Projectile"), TEXT("Type.Spell"),
-								  TEXT("Type.Strike")})
-	{
-		const FGameplayTag Tag = FGameplayTag::RequestGameplayTag(FName(Delivery), /*ErrorIfNotFound=*/false);
-		if (Tag.IsValid())
-		{
-			Blow.RemoveTag(Tag);
-		}
-	}
+	FGameplayTagContainer Blow = WithoutDeliveryTags(RowTags);
 	const FGameplayTag Minion = FGameplayTag::RequestGameplayTag(FName(TEXT("Type.Minion")), /*ErrorIfNotFound=*/false);
 	if (Minion.IsValid())
 	{
