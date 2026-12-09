@@ -95,8 +95,57 @@ ACataclysmPsykerCharacter::ACataclysmPsykerCharacter()
 
 void ACataclysmPsykerCharacter::EndPlay(const EEndPlayReason::Type EndPlayReason)
 {
-	ClearPressureRing();
+	// ONLY A PSYKER DESTROYED IN PLAY sweeps the world for what it drew; a world being torn down takes those with it.
+	if (EndPlayReason == EEndPlayReason::Destroyed)
+	{
+		TakeAwayWhatItDrew();
+	}
+	else
+	{
+		ClearPressureRing();
+	}
 	Super::EndPlay(EndPlayReason);
+}
+
+void ACataclysmPsykerCharacter::HandleDeath()
+{
+	// A JUMP IT DIES IN ends on the floor under it. BEFORE Super, because landing sets it walking and Super's
+	// `DisableMovement` must be the last word on a corpse's movement.
+	StopTheJump();
+	Super::HandleDeath();
+	// ONLY IF IT DIED: Super refuses a creature that is nobody's target.
+	if (UCataclysmSkillEffects::IsDead(this))
+	{
+		TakeAwayWhatItDrew();
+	}
+}
+
+void ACataclysmPsykerCharacter::TakeAwayWhatItDrew()
+{
+	ClearPressureRing();
+	DropAbandonedMarkers();
+	// THE RAIN STILL TO BE PLACED is not placed.
+	MindRainCirclesToPlace = 0;
+	UWorld* World = GetWorld();
+	if (!World)
+	{
+		return;
+	}
+	for (TActorIterator<ACataclysmTelegraphMarker> It(World); It; ++It)
+	{
+		// EXCEPT THE WARNING OF A STRIKE ALREADY UNDER WAY: a thrown block still lands, so its circle stays.
+		if (It->GetOwner() == this && !MarkersOfAStrikeThatCame.Contains(TWeakObjectPtr<ACataclysmTelegraphMarker>(*It)))
+		{
+			It->Dismiss();
+		}
+	}
+	for (TActorIterator<ACataclysmDeviceWire> It(World); It; ++It)
+	{
+		if (It->GetOwner() == this && !It->IsActorBeingDestroyed())
+		{
+			It->Destroy();
+		}
+	}
 }
 
 void ACataclysmPsykerCharacter::Tick(float DeltaSeconds)
@@ -106,11 +155,10 @@ void ACataclysmPsykerCharacter::Tick(float DeltaSeconds)
 	const UWorld* World = GetWorld();
 	if (!World || UCataclysmSkillEffects::IsDead(this))
 	{
-		ClearPressureRing();
-		// A JUMP IT DIED IN ends on the floor under it, rather than leaving it in the air.
+		// NOT REACHED AT A DEATH, which switches the Tick off; `HandleDeath` does this there (issue #3199). Kept for a
+		// world with none.
 		StopTheJump();
-		// AND WHAT IT DREW FOR A STRIKE THAT WILL NOT COME goes now, not when each marker's time runs out.
-		DropAbandonedMarkers();
+		TakeAwayWhatItDrew();
 		return;
 	}
 
@@ -1590,6 +1638,11 @@ void ACataclysmPsykerCharacter::UseEnemyAbility(int32 Index, AActor* /*Target*/,
 	// ITS STRIKE CAME, so the markers it drew for it are let go: each goes at the end of its own time.
 	if (MarkersAwaitAbility == Index)
 	{
+		MarkersOfAStrikeThatCame.RemoveAll([](const TWeakObjectPtr<ACataclysmTelegraphMarker>& Marker)
+		{
+			return !Marker.IsValid();
+		});
+		MarkersOfAStrikeThatCame.Append(MarkersAwaitingTheStrike);
 		MarkersAwaitingTheStrike.Reset();
 		MarkersAwaitAbility = INDEX_NONE;
 	}

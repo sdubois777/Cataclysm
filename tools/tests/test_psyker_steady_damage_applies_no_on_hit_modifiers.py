@@ -154,12 +154,22 @@ def test_a_projectile_copies_the_mark_into_every_delivery_it_builds() -> None:
 
 
 def test_the_pressure_ring_is_spanned_each_frame_and_taken_away_with_the_psyker() -> None:
-    """`Tick` spans the ring and steps the shots; a dead or split Psyker, and one removed, takes the ring away."""
+    """`Tick` spans the ring and steps the shots; a dead or split Psyker, and one removed, takes the ring away.
+
+    Since issue #3199 a death takes it away in `HandleDeath`, through `TakeAwayWhatItDrew`, because the death switches the
+    Tick off; the Tick's dead branch and a Psyker destroyed in play call the same function.
+    """
     tick = body_of(PSYKER, "void ACataclysmPsykerCharacter::Tick")
     spanned = position(tick, "SpanPressureRing();", "Tick")
     assert spanned < position(tick, "StepPillarShots(", "Tick")
-    assert tick.count("ClearPressureRing();") == 2, "Tick should take the ring away when it is dead and when it splits"
-    assert "ClearPressureRing();" in body_of(PSYKER, "void ACataclysmPsykerCharacter::EndPlay")
+    assert tick.count("ClearPressureRing();") == 1, "Tick should take the ring away when it splits"
+    assert tick.count("TakeAwayWhatItDrew();") == 1, "Tick's dead branch should take away what it drew"
+    assert "ClearPressureRing();" in body_of(PSYKER, "void ACataclysmPsykerCharacter::TakeAwayWhatItDrew"), (
+        "taking away what it drew must take the ring away")
+    assert "TakeAwayWhatItDrew();" in body_of(PSYKER, "void ACataclysmPsykerCharacter::HandleDeath"), (
+        "its death must take the ring away")
+    end_play = body_of(PSYKER, "void ACataclysmPsykerCharacter::EndPlay")
+    assert "TakeAwayWhatItDrew();" in end_play and "ClearPressureRing();" in end_play
     span = body_of(PSYKER, "void ACataclysmPsykerCharacter::SpanPressureRing")
     assert "ACataclysmTelegraphMarker::ShowAuraRing(" in span and "PsychicPressureRadiusCm" in span
 
