@@ -142,12 +142,18 @@ def main() -> dict[str, dict[float, ep.Figures]]:
             print(_line(f"{name}, N={n:.0f}", fig, zero) + f"  places kept {keep:.1%}")
 
     print("\nWHAT THE RANDOM-DRAW RESULT SAYS ABOUT THE POOL")
+    written = ep.damage_kind_shares(reaching=False)
+    print(f"  As written, every attack damage row: drawn benefits {written.get('benefit increased', 0.0):.1%}"
+          f" 'increased', {written.get('benefit more', 0.0):.1%} 'more', {written.get('benefit flat', 0.0):.1%} flat;"
+          f" drawn drawbacks {written.get('drawback more', 0.0):.1%} 'less',"
+          f" {written.get('drawback increased', 0.0):.1%} 'reduced'.")
+    print("  Counting only the rows that reach the measured basic attack (no tag it lacks, no unmodelled condition):")
     kinds = ep.damage_kind_shares()
     bonus = ep.measure({("attack_damage", "increased"): 0.10}).damage_per_hit_ratio
     malus = ep.measure({("attack_damage", "more"): -0.10}).damage_per_hit_ratio
-    print(f"  Drawn benefits carrying a counted attack damage row: {kinds.get('benefit increased', 0.0):.1%} as"
+    print(f"  drawn benefits {kinds.get('benefit increased', 0.0):.1%} as"
           f" 'increased', {kinds.get('benefit more', 0.0):.1%} as 'more'.")
-    print(f"  Drawn drawbacks carrying one: {kinds.get('drawback more', 0.0):.1%} as 'less' (the more bucket),"
+    print(f"  drawn drawbacks {kinds.get('drawback more', 0.0):.1%} as 'less' (the more bucket),"
           f" {kinds.get('drawback increased', 0.0):.1%} as 'reduced' (the increased bucket).")
     print(f"  On the bare character, +10% increased damage gives hit x{bonus:.3f}, and 10% less damage gives"
           f" hit x{malus:.3f}.")

@@ -822,9 +822,10 @@ def selected_enchantments(count: float, shape: str) -> tuple[Contribution, dict[
     return out, removed, (kept_places / count if count else 0.0)
 
 
-def damage_kind_shares() -> dict[str, float]:
-    """The share of drawn benefits and drawbacks, over the 18 pieces, that carry a counted attack damage row of each
-    kind. What the section "What the random-draw result says about the pool" reads."""
+def damage_kind_shares(reaching: bool = True) -> dict[str, float]:
+    """The share of drawn benefits and drawbacks, over the 18 pieces, that carry an attack damage row of each kind.
+    With `reaching`, only rows this model counts and that reach the measured basic attack; without it, every attack
+    damage row as written. What the section "What the random-draw result says about the pool" reads."""
     out: Counter[str] = Counter()
     for slot, pieces in Counter(PIECE_SLOTS).items():
         weight = pieces / len(PIECE_SLOTS)
@@ -834,8 +835,8 @@ def damage_kind_shares() -> dict[str, float]:
             for row, seen in ((benefit, seen_benefit), (drawback, seen_drawback)):
                 if row is None:
                     continue
-                for kind in {e.kind for e in row.effects
-                             if e.stat == "attack_damage" and effect_class(e) != "zero" and _applies(e)}:
+                for kind in {e.kind for e in row.effects if e.stat == "attack_damage"
+                             and (not reaching or (effect_class(e) != "zero" and _applies(e)))}:
                     seen[kind] += p
         for kind, p in seen_benefit.items():
             out[f"benefit {kind}"] += p * weight
