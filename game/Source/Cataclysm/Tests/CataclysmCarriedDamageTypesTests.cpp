@@ -868,7 +868,8 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmCarriedTypesForgeTypesKeptTest,
  * that moves only the damage type, to Demonic, makes it carry Demonic, Death, Famine: the first type is replaced and
  * the forge's are kept. Issue #2845, option (b), ruled 2026-12-09; until then the list became Demonic alone, so every
  * load undid a forge craft. Then the chosen type moved to Death, one the forge added, by the call itself: Death, kept
- * once and first, and Famine. THE CONTROL is a plain drop of the same weapon type carrying Void and Death, worn in
+ * once and first, and Famine. FIRST, AN OLD SAVE'S STARTING WEAPON, carrying War alone as every load left it before
+ * option (b): asked for War, it is left unchanged. THE CONTROL is a plain drop of the same weapon type carrying Void and Death, worn in
  * the other hand, which the change leaves exactly as it was (Q-L1). Prints "CREATION WEAPON KEEPS THE FORGE'S TYPES".
  */
 bool FCataclysmCarriedTypesForgeTypesKeptTest::RunTest(const FString&)
@@ -894,6 +895,21 @@ bool FCataclysmCarriedTypesForgeTypesKeptTest::RunTest(const FString&)
 	{
 		return false;
 	}
+
+	// AN OLD SAVE'S STARTING WEAPON FIRST: before option (b) every load left it carrying the chosen type alone, and
+	// asked for that type it is left as it is.
+	FCataclysmItem OldSave = Weapon(TEXT("Weapon_Dagger"), {War});
+	OldSave.bMadeAtCreation = true;
+	if (!Wear(*this, Carrier, OldSave, ECataclysmGearSlot::Weapon1))
+	{
+		return false;
+	}
+	const bool bOldSaveChanged = Carrier.Equipment->CarryCreationDamageType(FName(TEXT("Dagger")), War);
+	const FCataclysmItem* OldSaveHeld = Carrier.Equipment->EquippedAt(ECataclysmGearSlot::Weapon1);
+	TestFalse(TEXT("an old save's starting weapon, carrying only the chosen War: nothing changes"), bOldSaveChanged);
+	TestEqual(TEXT("and it still carries War alone"), OldSaveHeld ? Joined(OldSaveHeld->DamageTypes) : FString(),
+			  FString(TEXT("War")));
+	Carrier.Equipment->UnequipEverything();
 
 	FCataclysmItem Made = Weapon(TEXT("Weapon_Dagger"), {War, Death, Famine});
 	Made.bMadeAtCreation = true;

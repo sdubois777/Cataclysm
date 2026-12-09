@@ -141,8 +141,8 @@ def test_the_infusions_are_held_to_the_drops_maximum_and_a_change_is_not() -> No
 
 def test_the_weapon_made_at_creation_keeps_its_chosen_type_and_the_forges() -> None:
     rule = body(code(FORGE_CPP), "FCataclysmForgeDamageTypeWork UCataclysmForge::DamageTypeWorkOf(")
-    refused = rule.find("if (Item.bMadeAtCreation && Item.DamageTypes[0] == Chosen)")
-    assert refused != -1 and "Out.Refusal = CreationWeaponRefusal;" in rule[refused:refused + 120], (
+    refused = rule.find("if (Item.bMadeAtCreation && !Item.DamageTypes.IsEmpty() && Item.DamageTypes[0] == Chosen)")
+    assert refused != -1 and "Out.Refusal = CreationWeaponRefusal;" in rule[refused:refused + 200], (
         "a change of the type chosen at creation, on the weapon made then, is not refused (#2845, option (b))")
     change = rule.find("if (Craft == ECataclysmForgeDamageTypeCraft::Change)")
     assert change < refused < rule.find("else if (Item.DamageTypes.Num() >= Out.MaxTypes)"), (

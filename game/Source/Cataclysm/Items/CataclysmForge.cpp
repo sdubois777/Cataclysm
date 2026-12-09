@@ -1716,7 +1716,9 @@ FCataclysmForgeDamageTypeWork UCataclysmForge::DamageTypeWorkOf(const FCataclysm
 		// ruled 2026-12-09: the forge may infuse this weapon and change a type it added, and never the chosen one, which
 		// `UCataclysmEquipmentComponent::CarryCreationDamageType` keeps first on every load. Until then the forge
 		// refused this weapon outright (option (a)), because that load set its list back to the chosen type alone.
-		if (Item.bMadeAtCreation && Item.DamageTypes[0] == Chosen)
+		// NOT EMPTY FIRST, although the check above already returned for a list without `Chosen`: an empty list is never
+		// read past its end, and is never refused as the chosen type.
+		if (Item.bMadeAtCreation && !Item.DamageTypes.IsEmpty() && Item.DamageTypes[0] == Chosen)
 		{
 			Out.Refusal = CreationWeaponRefusal;
 			return Out;
