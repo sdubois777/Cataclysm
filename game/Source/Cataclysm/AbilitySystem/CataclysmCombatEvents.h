@@ -259,6 +259,16 @@ struct CATACLYSM_API FCataclysmDeathNotice
 	 */
 	const FGameplayTagContainer* KillingSkillTags = nullptr;
 
+	/**
+	 * THE SKILL OBJECT ITSELF that dealt the last blow on record, or null when no skill object did or it has since been
+	 * taken away: the victim's `FCataclysmLastBlow::Skill`. The name and tags above are the same for two uses of one
+	 * skill running at once; this is not, because a skill a row casts again (`UCataclysmTriggeredSkill::Trigger`) is
+	 * granted as a spec of its own and runs on an object of its own. Added for None Spared's skill enchantment
+	 * (DTH-XB-U-1, the coordinating session's rulings of 2026-12-06): a rack adds a bolt for a kill only when this is the
+	 * rack itself, so two racks of one use each count their own kills. Null in every notice a test builds by hand.
+	 */
+	const UGameplayAbility* KillingSkill = nullptr;
+
 	bool bByDamageOverTime = false;
 
 	/** The same four facts, for the last blow on record. See `FCataclysmHitNotice`. */
