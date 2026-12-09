@@ -13,6 +13,7 @@
 #include "AbilitySystem/CataclysmTeams.h"
 #include "AbilitySystem/CataclysmVitalAttributeSet.h"
 #include "Character/CataclysmEnemyCharacter.h"
+#include "Character/CataclysmEnemyController.h"
 #include "Character/CataclysmMinionThreat.h"
 #include "Character/CataclysmPlayerCharacter.h"
 #include "Player/CataclysmPlayerController.h"
@@ -37,8 +38,9 @@ namespace CataclysmGuardTheMasterTest
 		ACataclysmMinion* Imp = nullptr;
 		UCataclysmAbilitySystemComponent* System = nullptr;
 		UCataclysmMinionThreat* Threat = nullptr;
+		ACataclysmEnemyController* Brain = nullptr;
 
-		bool IsComplete() const { return Player && Imp && System && Threat; }
+		bool IsComplete() const { return Player && Imp && System && Threat && Brain; }
 	};
 
 	void GiveHealth(AActor* Who)
@@ -68,9 +70,10 @@ namespace CataclysmGuardTheMasterTest
 			Made.Imp = ACataclysmMinion::Spawn(Made.Player, FVector(2.0f * M, 0.0f, 0.0f), /*Lifetime=*/60.0f,
 											   /*bBurns=*/false, TEXT("Imp"));
 			Made.System = Cast<UCataclysmAbilitySystemComponent>(UCataclysmTargeting::AbilitySystemOf(Made.Player));
+			Made.Brain = Made.Imp ? Cast<ACataclysmEnemyController>(Made.Imp->GetController()) : nullptr;
 		}
 		Made.Threat = UCataclysmMinionThreat::In(World);
-		if (!Test.TestTrue(TEXT("set-up: a possessed player with a stat line, its Imp, and the threat subsystem"),
+		if (!Test.TestTrue(TEXT("set-up: a possessed player with a stat line, its Imp with a brain, and the threat subsystem"),
 						   Made.IsComplete()))
 		{
 			return FMasterRig();
@@ -121,6 +124,47 @@ namespace CataclysmGuardTheMasterTest
 	void HoldTheThreatRow(UCataclysmAbilitySystemComponent* System)
 	{
 		Lines(System, {{UCataclysmMinionThreat::DoubleThreatStat, Row(ECataclysmStatBucket::Flat, 1.0f)}});
+	}
+
+	/**
+	 * One case of the choice test, in a world of its own. Monster Y, 3 m from the player, begins three attacks at it,
+	 * which build 15 against the player; monster X, 4 m away on the other side, then strikes the player once, with
+	 * the player holding Guard the Master's threat row when `bHeld`. The Imp stands 2 m from the player, both monsters
+	 * within its reach; Y is the nearer to the player, so anything nearness adds goes to Y.
+	 *
+	 * @return 1 when the Imp's brain chooses X, 0 when it chooses Y, -1 when the set-up failed (reported)
+	 */
+	int32 ImpChoosesTheStriker(FAutomationTestBase& Test, bool bHeld)
+	{
+		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+		ON_SCOPE_EXIT { World->DestroyWorld(false); };
+		const FMasterRig Rig = MakeRig(Test, World);
+		ACataclysmEnemyCharacter* Y = SpawnMonsterAt(World, FVector(3.0f * M, 0.0f, 0.0f));
+		ACataclysmEnemyCharacter* X = SpawnMonsterAt(World, FVector(-4.0f * M, 0.0f, 0.0f));
+		if (!Rig.IsComplete() || !Test.TestTrue(TEXT("set-up: two monsters"), X && Y))
+		{
+			return -1;
+		}
+		Rig.Imp->SetActorLocation(FVector(0.0f, 2.0f * M, 0.0f));
+		for (int32 Attack = 0; Attack < 3; ++Attack)
+		{
+			UCataclysmMinionThreat::NoteAttackBegun(Y, Rig.Player);
+		}
+		if (bHeld)
+		{
+			HoldTheThreatRow(Rig.System);
+		}
+		UCataclysmSkillEffects::ApplyDirectDamage(X, Rig.Player, 1.0f);
+		const float OnY = Rig.Threat->ThreatOf(Rig.Player, Y).AgainstPlayer;
+		const float OnX = Rig.Threat->ThreatOf(Rig.Player, X).AgainstPlayer;
+		Test.AddInfo(FString::Printf(TEXT("GUARD THE MASTER CHOICE (%s): Y holds %.2f, X %.2f"),
+									 bHeld ? TEXT("held") : TEXT("not held"), OnY, OnX));
+		if (!Test.TestTrue(TEXT("set-up: Y holds between 10 and 20 against the player"), OnY > 10.0f && OnY < 20.0f))
+		{
+			return -1;
+		}
+		const AActor* Chosen = Rig.Brain->ChooseTarget();
+		return Chosen == X ? 1 : (Chosen == Y ? 0 : -1);
 	}
 }
 
@@ -245,6 +289,28 @@ bool FCataclysmGuardTheMasterDamageTest::RunTest(const FString&)
 	TestEqual(TEXT("**the Imp deals 3% more to the monster with threat against the player**"), AgainstStriker, 1.03f,
 			  0.0001f);
 	TestEqual(TEXT("CONTROL: and not to the one with none"), AgainstIdle, 1.0f, 0.0001f);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmGuardTheMasterChoiceTest,
+	"Cataclysm.GuardTheMaster.TheDoubledBlowChangesWhichEnemyAMinionChooses",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * The doubling reaches the minion's choice, not only the table: the coordinating session's addition of 2026-12-09.
+ * Monster Y has built 15 against the player by beginning three attacks; monster X then strikes it once. CONTROL, in a
+ * world of its own: without the row, X's blow builds 10, and the Imp chooses Y. With the row, X's blow builds 20, and
+ * the Imp chooses X.
+ */
+bool FCataclysmGuardTheMasterChoiceTest::RunTest(const FString&)
+{
+	using namespace CataclysmGuardTheMasterTest;
+
+	const int32 WithNoRow = ImpChoosesTheStriker(*this, /*bHeld=*/false);
+	const int32 WithTheRow = ImpChoosesTheStriker(*this, /*bHeld=*/true);
+	TestEqual(TEXT("CONTROL: without the row, the Imp chooses Y, which holds more (0 is Y, 1 is X)"), WithNoRow, 0);
+	TestEqual(TEXT("**with the row, the Imp chooses X, whose blow built twice the threat** (0 is Y, 1 is X)"), WithTheRow,
+			  1);
 	return true;
 }
 

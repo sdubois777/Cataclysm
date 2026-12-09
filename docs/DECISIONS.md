@@ -37,6 +37,34 @@ it replaces. Tried on a scratch copy of the workbook: it wrote one change, the n
 counts and no other sheet changed, and a second run wrote nothing. The real workbook waits for the coordinating
 session's grant, because the workbook cannot be merged.
 
+**Ten Python tests are expected to fail until that workbook run and the regenerated CSVs land**, each because the
+committed workbook and CSVs still hold the node's slice C6e rows, which name the retired condition. Measured on this
+branch's first commit: `test_apply_halved_gear_drops.py::test_the_csv_the_branch_carries_is_what_the_generator_makes_of_the_written_workbook`;
+`test_generate_datatables.py::TestAgainstTheRealWorkbook`'s `test_the_committed_csvs_are_current`,
+`test_the_closing_line_names_the_directory_it_wrote_to` and `test_every_table_has_rows`;
+`test_reapply_death_trees_workbook.py`'s `test_the_committed_workbook_holds_every_death_row`,
+`test_the_rows_taken_out_are_put_back_as_the_committed_sheets`, `test_a_second_run_writes_nothing` and
+`test_the_port_columns_are_added_when_the_sheet_lacks_them`;
+`test_passive_tables_match_the_tree_files.py::test_every_node_carries_its_words_and_its_cap`; and
+`test_every_condition_has_a_row_or_is_listed_as_built_ahead.py::test_every_condition_is_named_by_a_row_or_listed_as_built_ahead`.
+
+### Tests
+
+- **New, in `Cataclysm.GuardTheMaster.`**, each with its rows stated by hand: a blow on a player holding the row builds
+  20, and 10 without it; a blow on a minion and an attack begun at the player are not doubled; minions deal 3% more to
+  an enemy with threat against the player and not to one with none; and, at the coordinating session's request, the
+  doubled blow changes which of two enemies an Imp chooses (one that built 15 by beginning three attacks, against one
+  whose single blow builds 10 without the row and 20 with it).
+- **Deleted, with the coordinating session's approval**, because each tested the retired behaviour:
+  `Cataclysm.ShadowStrikes.GuardTheMastersMinionsTurnOnTheLastAttackerAndDealMoreToIt`,
+  `Cataclysm.MinionLead.WhileThePlayerTravelsGuardTheMastersAttackerNearTheLeadPointIsTaken` and
+  `Cataclysm.MinionLeash.WhileThePlayerTravelsGuardTheMasterDoesNotSendAMinionAfterAnAttackerFifteenMetresAway`.
+- **Changed, with the same approval**: the stat exemption probe for the retired stat is replaced by one for
+  `blows_on_you_build_double_minion_threat`; the condition lists in `CataclysmPassiveTreeTests.cpp` and
+  `tools/tests/test_passive_effects_match_the_node_text.py` name the new condition; that file's words for the node's
+  flag row and `tools/tests/test_stat_lookups_hand_over_what_they_should.py`'s inventory entry name the new stat; and
+  two source-order checks no longer look for the deleted `CommandersLastAttackerFor` call.
+
 ---
 
 ## 2026-12-09 — A boss floor's stairs stay sealed until its placed Boss dies, every floor of an Elite dungeon and the last floor of any other, never a Horde floor; and a Cataclysm's boss whose death does not win the run drops a last floor's guaranteed items

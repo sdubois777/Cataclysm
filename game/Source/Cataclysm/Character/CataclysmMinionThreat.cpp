@@ -179,7 +179,7 @@ AActor* UCataclysmMinionThreat::PlayerSideOf(const AActor* Target, ECataclysmThr
 		OutAgainst = ECataclysmThreatAgainst::Player;
 		return const_cast<AActor*>(Target);
 	}
-	// A DEPLOYED MACHINE IS NOT A MINION, as Guard the Master's lookup already says of gadgets and traps.
+	// A DEPLOYED MACHINE IS NOT A MINION: a gadget or a trap is a machine the player placed, not a follower.
 	if (const ACataclysmMinion* Machine = Cast<ACataclysmMinion>(Target); Machine && Machine->IsDeployable())
 	{
 		return nullptr;

@@ -812,11 +812,11 @@ INVENTORY = {
      'FName(PassesThroughEnemiesStat), SkillTags, 0.0f'):
         "Hollow Step's flag (the Death trees' slice C6e), asked in PassesThroughEnemiesFor on the mover with the "
         "movement skill's tags, as every worn-row rider of the skill is; a reader of its own since window death3-w3.",
-    ('game/Source/Cataclysm/AbilitySystem/CataclysmCommand.cpp',
-     'FName(TurnOnLastAttackerStat), FGameplayTagContainer(), 0.0f'):
-        "whether the commander's minions turn on its last attacker (the Death "
-        "trees' slice C6e, Guard the Master), asked as a follower chooses what to "
-        "attack; a flag of the commander's, not a blow's",
+    ('game/Source/Cataclysm/Character/CataclysmMinionThreat.cpp',
+     'FName(DoubleThreatStat), FGameplayTagContainer(), 0.0f'):
+        "Guard the Master's double threat flag (slice M3 of the minion threat "
+        "build), read only as above nought on the player a blow lands on; a flag "
+        "of the player's, not a blow's",
     ('game/Source/Cataclysm/AbilitySystem/CataclysmVitalAttributeSet.cpp',
      'FName(UCataclysmAbilitySystemComponent::InterposeChanceStat), FGameplayTagContainer(), 0.0f'):
         "the chance a hit is taken by a minion instead (the Death trees' slice "
