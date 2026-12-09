@@ -26,6 +26,7 @@ REPO_ROOT = pathlib.Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO_ROOT / "tools"))
 
 import apply_conflagration_burn_count_2026_12_06 as conflagration  # noqa: E402
+import apply_none_spared_kill_throws_2026_12_09 as none_spared  # noqa: E402
 import apply_siege_bolt_end_burst_2026_12_06 as script  # noqa: E402
 
 SHEETS = ("Enchantments", "Enchantment Effects")
@@ -37,6 +38,7 @@ def repository(tmp_path_factory) -> pathlib.Path:
     against. It appends after this, so a round trip of this would append its own after it."""
     workbook = tmp_path_factory.mktemp("without_the_conflagration_row") / "All_Things_Cataclysm.xlsx"
     shutil.copyfile(script.WORKBOOK, workbook)
+    none_spared.take_out(workbook)
     conflagration.take_out(workbook)
     return workbook
 

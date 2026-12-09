@@ -764,6 +764,11 @@ const TArray<FString>& UCataclysmPlayerClassStats::StatsWithNoAttribute()
 		// passes to 2-3 enemies instead of 1". No base: with no row it reads nought, and the caller holds the
 		// count to at least 1, the aura's own one enemy.
 		TEXT("burn_passes_on_death_count"),
+		// The most throws kills may add to one use of a rack, asked by
+		// UCataclysmProjectileSkill::RackThrowsAddedByKillsCap with the skill's tags when the rack starts. None
+		// Spared's row (DTH-XB-U-1): "Every enemy None Spared kills adds 1 bolt to the volley, up to 6-10 more". No
+		// base: with no row it reads nought, and the rack ends as it always has.
+		TEXT("rack_throws_added_by_kills"),
 		// A flag every group of a skill's instances asks with the skill's tags where it makes its record of whom it has
 		// struck, in UCataclysmSkillTemplate::CanShotgun: above nought, each instance of the group may strike the same
 		// enemy. The shotgun stat, ruled 2026-12-05: "all of your projectile attacks can now shotgun". No base.
