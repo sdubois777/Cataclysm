@@ -36538,32 +36538,56 @@ namespace CataclysmRackKillThrowsTest
 	}
 
 	/**
-	 * `Count` enemies on a circle of 4 m round `Centre`, evenly spaced, each left `Health`. On a circle so that a bolt
-	 * flying out to one passes no other: a bolt at an enemy already dead flies on to its range and strikes nothing.
+	 * `Count` creatures of the monsters' team on a circle of 4 m round `Centre`, evenly spaced, each of `Health`
+	 * maximum health and full, with no armour, evasion or block. On a circle so that a bolt flying out to one passes
+	 * no other: a bolt at a creature already dead flies on to its range and strikes nothing.
+	 *
+	 * REAL ENEMY CHARACTERS, IN A WORLD THAT HAS BEGUN PLAY. The first build of these tests stood `FScopedFighter`s
+	 * here, and nothing died: a death is `ACataclysmEnemyCharacter::HandleDeath`, which a bare actor with an ability
+	 * system does not have. Measured in the window of 2026-12-09: "4 thrown, 0 added by kills, 0 of 8 dead".
 	 */
-	TArray<TUniquePtr<FScopedFighter>> Ring(UWorld* World, const FVector& Centre, int32 Count, float Health)
+	TArray<ACataclysmEnemyCharacter*> Ring(UWorld* World, const FVector& Centre, int32 Count, float Health)
 	{
-		TArray<TUniquePtr<FScopedFighter>> Enemies;
+		TArray<ACataclysmEnemyCharacter*> Enemies;
 		for (int32 Index = 0; Index < Count; ++Index)
 		{
 			const float Radians = 2.0f * PI * Index / Count;
-			Enemies.Add(MakeUnique<FScopedFighter>(
-				World, Centre + FVector(FMath::Cos(Radians), FMath::Sin(Radians), 0.0f) * 4.0f * M));
-			Enemies.Last()->AbilitySystem->SetNumericAttributeBase(UCataclysmVitalAttributeSet::GetHealthAttribute(),
-																   Health);
+			ACataclysmEnemyCharacter* Made = World->SpawnActor<ACataclysmEnemyCharacter>(
+				Centre + FVector(FMath::Cos(Radians), FMath::Sin(Radians), 0.0f) * 4.0f * M, FRotator::ZeroRotator);
+			if (!Made)
+			{
+				continue;
+			}
+			Made->SetGenericTeamId(UCataclysmTeams::IdFor(ECataclysmTeam::Monsters));
+			Made->SetHealth(Health);
+			Made->SetArmour(0.0f);
+			if (UAbilitySystemComponent* System = Made->GetAbilitySystemComponent())
+			{
+				System->SetNumericAttributeBase(UCataclysmCombatAttributeSet::GetEvasionAttribute(), 0.0f);
+				System->SetNumericAttributeBase(UCataclysmCombatAttributeSet::GetBlockChanceAttribute(), 0.0f);
+			}
+			Enemies.Add(Made);
 		}
 		return Enemies;
 	}
 
-	/** How many of `Enemies` are dead. */
-	int32 DeadAmong(const TArray<TUniquePtr<FScopedFighter>>& Enemies)
+	/** How many of `Enemies` are dead, or gone. */
+	int32 DeadAmong(const TArray<ACataclysmEnemyCharacter*>& Enemies)
 	{
 		int32 Dead = 0;
-		for (const TUniquePtr<FScopedFighter>& Enemy : Enemies)
+		for (ACataclysmEnemyCharacter* Enemy : Enemies)
 		{
-			Dead += UCataclysmSkillEffects::IsDead(Enemy->Actor) ? 1 : 0;
+			Dead += (!IsValid(Enemy) || UCataclysmSkillEffects::IsDead(Enemy)) ? 1 : 0;
 		}
 		return Dead;
+	}
+
+	/** A world that has begun play, which an enemy character's death needs. */
+	UWorld* MakeRackWorld(FAutomationTestBase& Test)
+	{
+		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+		Test.TestNotNull(TEXT("set-up: a world that has begun play"), World);
+		return World;
 	}
 
 	/**
@@ -36679,11 +36703,15 @@ bool FCataclysmRackKillThrowsCapTest::RunTest(const FString&)
 {
 	using namespace CataclysmRackKillThrowsTest;
 
-	UWorld* World = MakeWorld();
+	UWorld* World = MakeRackWorld(*this);
+	if (!World)
+	{
+		return false;
+	}
 	ON_SCOPE_EXIT { World->DestroyWorld(false); };
 
 	FScopedFighter Caster(World, FVector::ZeroVector);
-	const TArray<TUniquePtr<FScopedFighter>> Enemies = Ring(World, FVector::ZeroVector, 8, 1.0f);
+	const TArray<ACataclysmEnemyCharacter*> Enemies = Ring(World, FVector::ZeroVector, 8, 1.0f);
 	GrantCap(Caster, 2.0f);
 	UCataclysmProjectileSkill* Rack = GrantRack(Caster, RackOfFour);
 	if (!TestNotNull(TEXT("set-up: the rack is granted"), Rack)
@@ -36723,11 +36751,15 @@ bool FCataclysmRackKillThrowsNoRowTest::RunTest(const FString&)
 {
 	using namespace CataclysmRackKillThrowsTest;
 
-	UWorld* World = MakeWorld();
+	UWorld* World = MakeRackWorld(*this);
+	if (!World)
+	{
+		return false;
+	}
 	ON_SCOPE_EXIT { World->DestroyWorld(false); };
 
 	FScopedFighter Caster(World, FVector::ZeroVector);
-	const TArray<TUniquePtr<FScopedFighter>> Enemies = Ring(World, FVector::ZeroVector, 8, 1.0f);
+	const TArray<ACataclysmEnemyCharacter*> Enemies = Ring(World, FVector::ZeroVector, 8, 1.0f);
 	UCataclysmProjectileSkill* Rack = GrantRack(Caster, RackOfFour);
 	if (!TestNotNull(TEXT("set-up: the rack is granted"), Rack)
 		|| !TestTrue(TEXT("set-up: it activates"), Activate(Caster, Rack)))
@@ -36761,11 +36793,15 @@ bool FCataclysmRackKillThrowsOtherDeathTest::RunTest(const FString&)
 {
 	using namespace CataclysmRackKillThrowsTest;
 
-	UWorld* World = MakeWorld();
+	UWorld* World = MakeRackWorld(*this);
+	if (!World)
+	{
+		return false;
+	}
 	ON_SCOPE_EXIT { World->DestroyWorld(false); };
 
 	FScopedFighter Caster(World, FVector::ZeroVector);
-	const TArray<TUniquePtr<FScopedFighter>> Enemies = Ring(World, FVector::ZeroVector, 6, 100000.0f);
+	const TArray<ACataclysmEnemyCharacter*> Enemies = Ring(World, FVector::ZeroVector, 6, 100000.0f);
 	GrantCap(Caster, 3.0f);
 	UCataclysmProjectileSkill* Rack = GrantRack(Caster, RackOfFour);
 	if (!TestNotNull(TEXT("set-up: the rack is granted"), Rack)
@@ -36781,7 +36817,7 @@ bool FCataclysmRackKillThrowsOtherDeathTest::RunTest(const FString&)
 		return false;
 	}
 
-	TestTrue(TEXT("set-up: an enemy dies"), UCataclysmSkillEffects::MarkDead(Enemies[5]->Actor));
+	TestTrue(TEXT("set-up: an enemy dies"), UCataclysmSkillEffects::MarkDead(Enemies[5]));
 	TestEqual(TEXT("a death the rack did not deal adds nothing"), Rack->ThrowsAddedByKills, 0);
 	TestTrue(TEXT("and the rack still waits"), Rack->IsWaitingForItsBoltsToLand());
 
@@ -36805,11 +36841,15 @@ bool FCataclysmRackKillThrowsBurnTest::RunTest(const FString&)
 {
 	using namespace CataclysmRackKillThrowsTest;
 
-	UWorld* World = MakeWorld();
+	UWorld* World = MakeRackWorld(*this);
+	if (!World)
+	{
+		return false;
+	}
 	ON_SCOPE_EXIT { World->DestroyWorld(false); };
 
 	FScopedFighter Caster(World, FVector::ZeroVector);
-	const TArray<TUniquePtr<FScopedFighter>> Enemies = Ring(World, FVector::ZeroVector, 4, 100000.0f);
+	const TArray<ACataclysmEnemyCharacter*> Enemies = Ring(World, FVector::ZeroVector, 4, 100000.0f);
 	GrantCap(Caster, 3.0f);
 	UCataclysmProjectileSkill* Rack = GrantRack(Caster, RackOfTwoThatBurns);
 	if (!TestNotNull(TEXT("set-up: the rack is granted"), Rack)
@@ -36827,12 +36867,12 @@ bool FCataclysmRackKillThrowsBurnTest::RunTest(const FString&)
 	}
 
 	FlyToCompletion(FirstBolt);
-	FScopedFighter* Burned = nullptr;
-	for (const TUniquePtr<FScopedFighter>& Enemy : Enemies)
+	ACataclysmEnemyCharacter* Burned = nullptr;
+	for (ACataclysmEnemyCharacter* Enemy : Enemies)
 	{
-		if (UCataclysmSkillEffects::HasTag(Enemy->Actor, UCataclysmSkillEffects::BurnTag()))
+		if (IsValid(Enemy) && UCataclysmSkillEffects::HasTag(Enemy, UCataclysmSkillEffects::BurnTag()))
 		{
-			Burned = Enemy.Get();
+			Burned = Enemy;
 		}
 	}
 	if (!TestNotNull(TEXT("set-up: the first bolt set an enemy burning"), Burned)
@@ -36841,10 +36881,15 @@ bool FCataclysmRackKillThrowsBurnTest::RunTest(const FString&)
 		return false;
 	}
 
-	Burned->AbilitySystem->SetNumericAttributeBase(UCataclysmVitalAttributeSet::GetHealthAttribute(), 1.0f);
-	Burned->AbilitySystem->ExecutePeriodicEffectsGrantingForTests(
-		FGameplayTag::RequestGameplayTag(TEXT("Keyword.DoT.Burn")));
-	if (!TestTrue(TEXT("set-up: the burn's tick killed it"), UCataclysmSkillEffects::IsDead(Burned->Actor)))
+	UCataclysmAbilitySystemComponent* BurnedSystem =
+		Cast<UCataclysmAbilitySystemComponent>(Burned->GetAbilitySystemComponent());
+	if (!TestNotNull(TEXT("set-up: the burned creature has an ability system"), BurnedSystem))
+	{
+		return false;
+	}
+	BurnedSystem->SetNumericAttributeBase(UCataclysmVitalAttributeSet::GetHealthAttribute(), 1.0f);
+	BurnedSystem->ExecutePeriodicEffectsGrantingForTests(FGameplayTag::RequestGameplayTag(TEXT("Keyword.DoT.Burn")));
+	if (!TestTrue(TEXT("set-up: the burn's tick killed it"), !IsValid(Burned) || UCataclysmSkillEffects::IsDead(Burned)))
 	{
 		return false;
 	}
@@ -36872,13 +36917,17 @@ bool FCataclysmRackKillThrowsTwoRacksOwnKillsTest::RunTest(const FString&)
 {
 	using namespace CataclysmRackKillThrowsTest;
 
-	UWorld* World = MakeWorld();
+	UWorld* World = MakeRackWorld(*this);
+	if (!World)
+	{
+		return false;
+	}
 	ON_SCOPE_EXIT { World->DestroyWorld(false); };
 
 	FScopedFighter Caster(World, FVector::ZeroVector);
 	const FVector Far(30.0f * M, 0.0f, 0.0f);
-	const TArray<TUniquePtr<FScopedFighter>> Near = Ring(World, FVector::ZeroVector, 3, 1.0f);
-	const TArray<TUniquePtr<FScopedFighter>> Away = Ring(World, Far, 3, 1.0f);
+	const TArray<ACataclysmEnemyCharacter*> Near = Ring(World, FVector::ZeroVector, 3, 1.0f);
+	const TArray<ACataclysmEnemyCharacter*> Away = Ring(World, Far, 3, 1.0f);
 	GrantCap(Caster, 10.0f);
 	UCataclysmProjectileSkill* First = GrantRack(Caster, RackOfTwo);
 	if (!TestNotNull(TEXT("set-up: the rack is granted"), First)
@@ -36924,13 +36973,17 @@ bool FCataclysmRackKillThrowsTwoRacksCapTest::RunTest(const FString&)
 {
 	using namespace CataclysmRackKillThrowsTest;
 
-	UWorld* World = MakeWorld();
+	UWorld* World = MakeRackWorld(*this);
+	if (!World)
+	{
+		return false;
+	}
 	ON_SCOPE_EXIT { World->DestroyWorld(false); };
 
 	FScopedFighter Caster(World, FVector::ZeroVector);
 	const FVector Far(30.0f * M, 0.0f, 0.0f);
-	const TArray<TUniquePtr<FScopedFighter>> Near = Ring(World, FVector::ZeroVector, 6, 1.0f);
-	const TArray<TUniquePtr<FScopedFighter>> Away = Ring(World, Far, 6, 1.0f);
+	const TArray<ACataclysmEnemyCharacter*> Near = Ring(World, FVector::ZeroVector, 6, 1.0f);
+	const TArray<ACataclysmEnemyCharacter*> Away = Ring(World, Far, 6, 1.0f);
 	GrantCap(Caster, 2.0f);
 	UCataclysmProjectileSkill* First = GrantRack(Caster, RackOfTwo);
 	if (!TestNotNull(TEXT("set-up: the rack is granted"), First)
