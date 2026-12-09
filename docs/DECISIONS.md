@@ -20,13 +20,13 @@ A telegraph stays until the blow it warns of has landed. A lob's circle passes t
 
 ### What changed
 
-- When the landing ability arcs onto its target, `ContinueWindUp` keeps its circle back instead of removing it. After `UseEnemyAbility`, `HandLobWarningToItsShot` gives the circle to the shot: the lobbed `ACataclysmProjectile` the creature owns that was spawned that frame and holds no circle yet. It sets the circle's lifespan to the shot's `FlightSeconds` plus `ThinkIntervalSeconds`. If the creature threw nothing, the circle is removed at once, as before.
+- When the landing ability arcs onto its target, `ContinueWindUp` keeps its circle back instead of removing it. After `UseEnemyAbility`, `HandLobWarningToItsShot` gives the circle to the shot: the lobbed `ACataclysmProjectile` the creature owns that was not in the list of its shots `ShotsOwnedBy` took before it fired, and holds no circle yet. It sets the circle's lifespan to the shot's `FlightSeconds` plus `ThinkIntervalSeconds`. If the creature threw nothing, the circle is removed at once, as before.
 - The projectile removes the circle it holds in `Finish`, before `OnFinished` is broadcast, and in `EndPlay`, so a shot removed in the air takes its circle with it.
 - Every other marker is still removed when the wind-up ends. A flat shot's lane goes too: the shot in flight is the warning from then on.
 
 ### What this entry judges and does not derive
 
-- Finding the shot by searching the world for the creature's own lobbed projectile spawned that frame is a choice of the writing session. The alternative, each creature passing its shot back from `UseEnemyAbility`, would change the signature every creature overrides.
+- Finding the shot by comparing the creature's own projectiles before and after it fires is a choice of the writing session. The first version looked for a shot no older than zero seconds and missed it whenever the world's clock, a double, was not exactly a float, because `AActor::CreationTime` is a float. `Cataclysm.LobWarning.TheBrutesRockCircleStaysUntilTheRockLands` found it in the first Unreal run: the Brute let go at 3.7500000238 s and its rock read 0.000000024 s old, so the circle was removed at release. The alternative, each creature passing its shot back from `UseEnemyAbility`, would change the signature every creature overrides.
 - No genre research was done for this change. The ruling applies a rule the design already makes, that a telegraphed attack arrives where it was marked, to the time after release.
 - The Psyker's Hurled Ruin was checked and needs nothing: its circle's lifespan is its wind-up plus its flight (0.7 + 0.4 s), and its strike does not remove it, so the circle is still on the floor while the block flies. The coordinating session ruled on 2026-12-09 to leave `CataclysmPsykerCharacter.cpp` untouched.
 

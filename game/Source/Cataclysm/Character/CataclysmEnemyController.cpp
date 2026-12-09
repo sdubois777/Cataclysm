@@ -1547,8 +1547,25 @@ void ACataclysmEnemyController::CancelWindUp()
 	DismissWindUpMarker();
 }
 
+TArray<const ACataclysmProjectile*> ACataclysmEnemyController::ShotsOwnedBy(const ACataclysmCharacterBase* Driven)
+{
+	TArray<const ACataclysmProjectile*> Shots;
+	UWorld* World = Driven ? Driven->GetWorld() : nullptr;
+	if (World)
+	{
+		for (TActorIterator<ACataclysmProjectile> It(World); It; ++It)
+		{
+			if (IsValid(*It) && It->GetOwner() == Driven)
+			{
+				Shots.Add(*It);
+			}
+		}
+	}
+	return Shots;
+}
+
 void ACataclysmEnemyController::HandLobWarningToItsShot(ACataclysmCharacterBase* Driven,
-	ACataclysmTelegraphMarker* Marker)
+	ACataclysmTelegraphMarker* Marker, const TArray<const ACataclysmProjectile*>& ShotsBefore)
 {
 	if (!Marker)
 	{
@@ -1561,10 +1578,9 @@ void ACataclysmEnemyController::HandLobWarningToItsShot(ACataclysmCharacterBase*
 		for (TActorIterator<ACataclysmProjectile> It(World); It; ++It)
 		{
 			ACataclysmProjectile* Candidate = *It;
-			// ITS OWN, LOBBED, LET GO THIS FRAME, AND NOT ALREADY CARRYING A CIRCLE.
+			// ITS OWN, LOBBED, NOT IN THE AIR BEFORE THIS THROW, AND NOT ALREADY CARRYING A CIRCLE.
 			if (IsValid(Candidate) && Candidate->GetOwner() == Driven && Candidate->FlightSeconds > 0.0f
-				&& !Candidate->bFinished && Candidate->GetGameTimeSinceCreation() <= 0.0f
-				&& !Candidate->LandingWarning())
+				&& !Candidate->bFinished && !ShotsBefore.Contains(Candidate) && !Candidate->LandingWarning())
 			{
 				Shot = Candidate;
 				break;
@@ -1670,9 +1686,11 @@ bool ACataclysmEnemyController::ContinueWindUp(ACataclysmCharacterBase* Driven)
 	const TArray<FCataclysmEnemyAbility> Abilities = Driven->EnemyAbilities();
 	const bool bLobs = Abilities.IsValidIndex(Landing) && Abilities[Landing].bArcsOntoItsTarget;
 	ACataclysmTelegraphMarker* LobWarning = bLobs ? WindUpMarker.Get() : nullptr;
+	TArray<const ACataclysmProjectile*> ShotsBefore;
 	if (LobWarning)
 	{
 		WindUpMarker = nullptr;
+		ShotsBefore = ShotsOwnedBy(Driven);
 	}
 
 	// EVERY OTHER MARKER IS TAKEN AWAY BEFORE THE ATTACK RESOLVES, NOT AFTER. A
@@ -1689,7 +1707,7 @@ bool ACataclysmEnemyController::ContinueWindUp(ACataclysmCharacterBase* Driven)
 	Driven->UseEnemyAbility(Landing, CurrentTarget.Get(), WindUpAimedAt);
 	if (LobWarning)
 	{
-		HandLobWarningToItsShot(Driven, LobWarning);
+		HandLobWarningToItsShot(Driven, LobWarning, ShotsBefore);
 	}
 	++AbilitiesUsed;
 
