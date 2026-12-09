@@ -70,6 +70,13 @@ public:
 	 *  removed before a frame of its own saw it dead would otherwise leave it on the floor. */
 	virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
 
+	/**
+	 * Its death, and everything it drew ends with it: every telegraph marker and tether it owns (`TakeAwayWhatItDrew`).
+	 * HERE AND NOT IN TICK, because the death switches its Tick off (`ACataclysmEnemyCharacter::HandleDeath`), so a
+	 * frame of its own never sees it dead. Issue #3199: the finale's danger area kept sweeping after the Psyker died.
+	 */
+	virtual void HandleDeath() override;
+
 	virtual TArray<FCataclysmEnemyAbility> EnemyAbilities() const override;
 	virtual void UseEnemyAbility(int32 Index, AActor* Target, const FVector& AimedAt) override;
 	virtual void BeginEnemyAbilityWindUp(int32 Index, AActor* Target) override;
@@ -1218,6 +1225,13 @@ protected:
 	TArray<TWeakObjectPtr<ACataclysmTelegraphMarker>> MarkersAwaitingTheStrike;
 	int32 MarkersAwaitAbility = INDEX_NONE;
 
+	/**
+	 * The markers let go because their strike came. KEPT AT ITS DEATH (`TakeAwayWhatItDrew`): Hurled Ruin's circle
+	 * lasts the block's flight, and a block already thrown still lands after its thrower dies, so its warning stays
+	 * until it lands. Each goes at the end of its own time, which is the strike's end.
+	 */
+	TArray<TWeakObjectPtr<ACataclysmTelegraphMarker>> MarkersOfAStrikeThatCame;
+
 	/** Holds `Marker` until `Ability` strikes or is abandoned. Safe on null. */
 	void AwaitTheStrike(int32 Ability, ACataclysmTelegraphMarker* Marker);
 
@@ -1234,6 +1248,16 @@ private:
 	/** Takes Psychic Pressure's ring away: while it is dead, and while it is split into bodies, which strike with
 	 *  no pressure. */
 	void ClearPressureRing();
+
+	/**
+	 * Takes away everything it drew: Psychic Pressure's ring, the markers awaiting a strike, and every other
+	 * `ACataclysmTelegraphMarker` and `ACataclysmDeviceWire` it owns (Mind Rain's circles, The Fall's ring, Mirror
+	 * Split's rings and lines, Psychic Echo's glows, the tethers), except the markers of a strike that already came
+	 * (`MarkersOfAStrikeThatCame`). Called at its death and when it is destroyed. The
+	 * coordinating session, 2026-12-06, under the owner's report that the area "should go away if the boss is dead":
+	 * everything the Psyker draws ends at its death.
+	 */
+	void TakeAwayWhatItDrew();
 
 	/** Sends the bodies still standing back to the middle. */
 	void BeginTheJoin(float NowSeconds);
