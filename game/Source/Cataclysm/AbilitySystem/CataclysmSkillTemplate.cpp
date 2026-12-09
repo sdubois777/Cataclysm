@@ -1083,6 +1083,12 @@ void UCataclysmSkillTemplate::WhenTheSwingConnects(TFunction<void()> Blow)
 		SwingTimer,
 		FTimerDelegate::CreateWeakLambda(this, [this, Blow]()
 		{
+			// A SKILL NO LONGER RUNNING SWINGS NOTHING. Issue #3215. Ending a skill clears this timer, so this is a second
+			// line, asked before anything reads the skill's actor.
+			if (!IsActive())
+			{
+				return;
+			}
 			const ACataclysmEnemyCharacter* Creature = Cast<ACataclysmEnemyCharacter>(Avatar());
 			if (Creature && UCataclysmSkillEffects::IsDead(Creature))
 			{
