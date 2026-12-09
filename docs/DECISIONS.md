@@ -28,7 +28,7 @@ A telegraph stays until the blow it warns of has landed. A lob's circle passes t
 
 - Finding the shot by searching the world for the creature's own lobbed projectile spawned that frame is a choice of the writing session. The alternative, each creature passing its shot back from `UseEnemyAbility`, would change the signature every creature overrides.
 - No genre research was done for this change. The ruling applies a rule the design already makes, that a telegraphed attack arrives where it was marked, to the time after release.
-- The Psyker draws and keeps its own markers (`AwaitTheStrike`) and releases them when it strikes. Its Hurled Ruin flies for 0.4 s after that. This change does not touch it, because the ruling named the three lobs the brain marks.
+- The Psyker's Hurled Ruin was checked and needs nothing: its circle's lifespan is its wind-up plus its flight (0.7 + 0.4 s), and its strike does not remove it, so the circle is still on the floor while the block flies. The coordinating session ruled on 2026-12-09 to leave `CataclysmPsykerCharacter.cpp` untouched.
 
 ---
 
