@@ -16,16 +16,44 @@ get swarmed pretty easy." The owner passed on a friend's idea: "Build a threat c
 up their values, actions that affect the player probably the highest multiplier to enemy's threat level. Then evaluate
 actions on a curve from 0 (attack cursor) to 1 (defend player) where 0.5 would be defend themselves."
 
-### What the owner chose
+### What the owner was asked, and chose
 
-The coordinating session put the questions as options. These are the owner's choices, by the option labels:
+The coordinating session put six questions to the owner in two rounds, each with options. The question wording and
+option labels below are the coordinating session's, verbatim.
 
-1. The rule: "Threat curve", over a fixed rule that minions defend the player first.
-2. The cursor: "Yes, movement only (Recommended)". The cursor still leads where minions walk (issue #3039, 2026-12-02)
-   and no longer decides what they attack.
-3. Guard the Master: "New effect", and then, from three options, "Double threat + damage (Recommended)".
-4. The 0 end, which "attack cursor" could no longer be after answer 2: "Ahead of your walk (Recommended)".
-5. Thralls: "Yes (Recommended)". They share the threat table.
+**Round 1**
+
+1. "Minion targeting (your item 4). Today a minion attacks the enemy nearest a point 6 m toward your cursor while you
+   move, and otherwise the enemy nearest ITSELF, which is why you get swarmed. Last Epoch changed this in 2025 so
+   minions protect the player by default. Grim Dawn, Torchlight II and World of Warcraft offer the same 'defend the
+   owner' behaviour. Your friend's threat curve was not found in any shipped game. Which rule should minions use?"
+   Options: "Protect you (Recommended)", "Threat curve", "Keep as is". **Chosen: "Threat curve".**
+2. "If minions defend you by default, the Death-tree passive Guard the Master (minions attack the last enemy that hit
+   you) would do almost nothing. What should it become?"
+   Options: "Stronger version (Recommended)", "New effect". **Chosen: "New effect".**
+3. "On 2 December you asked that minions move ahead of you to clear the way, and the cursor was put into both where they
+   walk and what they attack. Protecting you by default removes the cursor from what they attack. Is that what you
+   want?"
+   Options: "Yes, movement only (Recommended)", "Keep cursor targets". **Chosen: "Yes, movement only (Recommended)".**
+
+**Round 2**
+
+4. "Minion threat curve. Each enemy builds threat: hits on you weigh most, hits on your minions less, and threat halves
+   every 3 seconds. Minions then lean from 0 (no threat: clear the way) through 0.5 (defend themselves) to 1 (defend
+   you). Since you took the cursor out of target choice, what should minions attack at the 0 end, when nothing
+   threatens?"
+   Options: "Ahead of your walk (Recommended)", "Nearest to you", "Nearest to the minion". **Chosen: "Ahead of your
+   walk (Recommended)".**
+5. "Guard the Master (Death-tree passive) needs a new effect, because the threat curve now does 'attack whoever hit
+   you'. Which?"
+   Options: "Double threat + damage (Recommended)", "Minion taunts", "Damage only". **Chosen: "Double threat + damage
+   (Recommended)".**
+6. "Should thralls (enemies you have subjugated) use the same threat table as your minions?"
+   Options: "Yes (Recommended)", "No". **Chosen: "Yes (Recommended)".**
+
+**Question 3 was asked in the context of protecting the player by default**, before the owner chose the threat curve
+over it in question 1. The owner's answer, the cursor for movement only, was then carried into the threat design. That
+left the curve's 0 end, "attack cursor" in the friend's idea, without a meaning; question 4 resolved it.
 
 ### The rules
 
