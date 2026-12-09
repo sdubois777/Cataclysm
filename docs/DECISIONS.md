@@ -75,6 +75,22 @@ run clears it together with the twelve Python tests above.
   flag row and `tools/tests/test_stat_lookups_hand_over_what_they_should.py`'s inventory entry name the new stat; and
   two source-order checks no longer look for the deleted `CommandersLastAttackerFor` call.
 
+### Evidence: the Unreal window, run on commit 9a0b34109
+
+- **Build:** "Build: Succeeded - 72 actions, 67 files compiled".
+- **Whole suite:** "Tests: 6820 tests performed, 6819 succeeded, 1 failed:
+  EveryStatAPassiveNodeGrantsHasAnAttributeBehindIt", and "Test saves: 978 written and deleted, 0 left behind".
+  69 tests skipped the half they check with the Paragon art, which a worktree does not have.
+  - The one failure is the predicted one. Its only assertion, as the log prints it:
+    "Expected 'Necromancer_basic_gr_c1#1 grants 'minions_turn_on_your_last_attacker', which has an attribute behind
+    it' to be true."
+- **Guard proof 1, the doubling multiplier set to 1:** PROVED. With the break in, 5 tests performed and 3 failed:
+  `ABlowOnAPlayerHoldingItBuildsTwiceTheThreat`, `TheDoubledBlowChangesWhichEnemyAMinionChooses` and
+  `EveryStatWithNoAttributeIsActuallyRead`. Restored, 5 performed and 0 failed.
+- **Guard proof 2, the threshold set so no threat counts against the player:** PROVED. With the break in, 4 tests
+  performed and 1 failed: `MinionsDealMoreToAnEnemyWithThreatAgainstThePlayer`. Restored, 4 performed and 0 failed.
+- **Final build:** "Build: Succeeded - target already up to date, 0 actions, nothing compiled".
+
 ---
 
 ## 2026-12-09 — A boss floor's stairs stay sealed until its placed Boss dies, every floor of an Elite dungeon and the last floor of any other, never a Horde floor; and a Cataclysm's boss whose death does not win the run drops a last floor's guaranteed items
