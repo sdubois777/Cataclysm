@@ -61,6 +61,121 @@ The second half of the owner's answer. Exclusionary Mapping was reached only thr
 
 ---
 
+## 2026-12-06 — A cleared Horde arena keeps the player and opens a stairwell in its middle
+
+**Affects:** `game/Source/Cataclysm/Dungeon/CataclysmDungeonGameMode.cpp` and `.h` (`BringTheNextWaveIn`, the new `ClearedArenasStairwellCell` and `OpenTheClearedArenasStairwell`, `StairwellDropClearanceCm` and `StairwellDropMovedToCm`); `game/Source/Cataclysm/Save/CataclysmSaveRecords.h` (`FCataclysmSavedFloorRuleState::bHordeArenaCleared`); `game/Source/Cataclysm/Tests/CataclysmDungeonGameModeTests.cpp` and `CataclysmSaveLoadTests.cpp`; the Horde section of `docs/Cataclysm_GDD_v2.md`. Issue [#3205](https://github.com/sdubois777/Cataclysm/issues/3205).
+
+### The owner's words, 2026-12-06
+
+"Horde dungeons should get an exit stairwell in the middle and not automatically kick you out when the waves are killed so you can loot"
+
+### What changed
+
+1. **Killing the last creature of a Horde dungeon's last wave no longer takes the player out.** Until now the tick that found that wave dead cleared the dungeon and sent the player to the capital at once, and the last waves' drops were left on the floor.
+2. **A stairwell opens instead, on the free floor cell nearest the arena's middle.** A free cell is one that no living pawn, floor object, ground zone, entrance or exit stands on (`CellsTheFloorHolds`). Ties go to the lower row and then the lower column.
+3. **The stairwell is the ordinary stairs.** Taking it runs `HandleStairsTaken` and then `GoDownOneFloor`, which on the last floor calls `ClearEmpireDungeon`. So the clear, its empire points, the tree's clear gold, the days and the result are the same as clearing the last wave gave before; only the moment changes. The run's day does not move while the player is inside, so the wait costs no days.
+4. **Every rule that seals the stairs seals this one too**, because it is the same actor, read by the same `StairsSealedBy`. None of today's sealing rows applies to a cleared Horde arena.
+
+### Because the stairs take the player on contact
+
+The stairs have no prompt; walking into their reach takes them. Two things follow, and both are there for that reason:
+
+- **No stairwell opens under the player.** The player's own cell is held, as every living pawn's is. A player still within reach anyway must step off before the stairs will take them.
+- **Drops within reach are moved out.** Every drop within `StairwellDropClearanceCm` (250 cm, the stairs' 200 cm reach and a margin) is moved straight out to `StairwellDropMovedToCm` (300 cm) onto a floor cell. Without this, picking up a drop lying on the stairwell would take the player out of the dungeon with the rest of the loot still on the floor. The coordinating session approved the move.
+
+### A save made in a cleared arena loads cleared
+
+**A save made in a cleared arena loads as a cleared arena, with the stairwell standing.** Before this, loading built the last floor again, which sent its whole wave in again; `Cataclysm.SaveLoad.AHordeArenaSavedAfterItsLastWaveLoadsClearedWithItsStairwell` measured 45 creatures walking in and no stairwell. The floor's saved rule state carries a new field, `bHordeArenaCleared`, written by `FloorRuleStateNow` and read by `RestoreFloorRuleState`. When it is true, the load forgets the wave it queued, removes what of that wave had arrived, and opens the stairwell again. The floor's other creatures, which the save restores, are untouched.
+
+**Old saves read false, and the save version did not move.** A field missing from a file keeps its default, as `docs/Save_System_Design.md` section 5 says, and no save written before this change can be in a cleared arena, because until then clearing one took the player out of the dungeon. The coordinating session approved the field and the default.
+
+### The coordinating session's ruling, 2026-12-06
+
+**A death between the clear and the stairwell loses the dungeon**, as a death on any dungeon's last floor does. The clear is taken at the stairwell, not at the kill.
+
+### What this entry judges and does not derive
+
+- That the stairwell's reach and its drop clearance are the ordinary stairs' 200 cm plus a 50 cm margin, and that a moved drop lands a metre past the reach. These are first figures.
+- That the stairwell opened again after a load stands on the free cell nearest the middle at that moment, which may not be the cell it stood on when saved: the stairwell's place is not saved.
+
+---
+
+## 2026-12-06 — The Psyker's Dive passes over the boss room's stone pillars; the pillars still shelter the player from the finale and still block the player
+
+**Affects:** `game/Source/Cataclysm/Character/CataclysmEnemyCharacter.h` and `.cpp` (`AddWhatItsChargePassesOver`, new,
+asked by `StepCharge` and `SetChargeStepHeight`), `game/Source/Cataclysm/Character/CataclysmPsykerCharacter.h` and
+`.cpp` (its override), `game/Source/Cataclysm/Tests/CataclysmPsykerNovaTests.cpp` (one test),
+`docs/Proposal_Psyker_Boss_Fight.md` and `docs/Cataclysm_GDD_v2.md` (the Psyker's Dive). Issue #3198.
+
+### What was wrong
+
+The owner played the packaged build at bd099597c on 2026-12-06. In the Psyker's air phase its Dive ran into the boss
+room's stone pillars and stopped there: "should probably figure out a way to not do that."
+
+The Dive is a charge (`ACataclysmEnemyCharacter::BeginCharge`). Each step of a charge sweeps a sphere of the body's
+radius from the capsule's centre and stops on any WorldStatic object. While the Psyker flies only its mesh rises: its
+capsule stays on the floor (`Ascend`), so the sweep met a pillar at body height. The line its wind-up drew still ran
+to the room's wall (`DiveLaneEndFor`), so the dive stopped short of the line the player was warned about.
+
+### What was decided
+
+**The owner's answer, 2026-12-06, asked by the coordinating session:** "Flies over pillars (Recommended)": the dive
+passes over the pillars to the end of its line; the pillars still shelter the player from the finale and still block
+the player.
+
+- **While the Psyker is in the air, its charge passes over every standing `ACataclysmBreakablePillar`.** Its only
+  charge is the Dive. The pillars are left out of the two queries a charge step makes: the sweep that stops it, and
+  the trace that finds the floor under it.
+- **The pillars keep their collision.** So they still block the player and every other body, and the finale's trace
+  (`PsychicNovaShelterFor`, which Psychic Collapse and Psychic Nova both ask) still stops on them.
+- **The room's wall still stops it**, as do other WorldStatic objects. The line it draws already ends at the wall,
+  less its body, so the line drawn at the wind-up is the line it runs.
+- **Another creature's charge is unchanged**: by default a charge passes over nothing.
+
+The other shape, a dive line chosen so that no pillar crosses it, was not taken. The issue's recommendation, carried
+to the owner: passing over keeps the dive aimed at the player, and a flying boss clearing a pillar reads as intended.
+
+### What guards it
+
+`Cataclysm.Psyker.DiveFliesOverAPillarToTheEndOfItsLineAndThePillarStillShelters`, in a round boss room with a
+pillar on the line its wind-up draws:
+- the dive reaches the end of that line, having run all of it, and the line drawn is as long as the dive;
+- the pillar still stands, unworn;
+- CONTROL: a player behind the pillar is still sheltered by it from the finale's trace;
+- CONTROL: the pillar's collision is on and blocks Pawn, and a creature on the ground charging the same line is
+  stopped short of it.
+
+---
+
+## 2026-12-06 — Pierce is how many enemies a shot passes through, so a flying shot with Pierce N strikes N+1; Siege Bolt keeps Pierce 2 and strikes 3
+
+**Affects:** `game/Source/Cataclysm/AbilitySystem/CataclysmProjectile.cpp` (`ACataclysmProjectile::HitAlongStep`, the piercing branch); `docs/Cataclysm_GDD_v2.md` (the Projectile row of the shape table). Issue [#3206](https://github.com/sdubois777/Cataclysm/issues/3206), found while building Siege Bolt's end burst ([#3196](https://github.com/sdubois777/Cataclysm/pull/3196)).
+
+### What the project owner ruled, 2026-12-06
+
+Asked by the coordinating session whether Pierce N means a shot strikes N enemies or passes through N: **"Passes through N (Recommended)"**. A shot with Pierce N passes through N enemies and strikes the next, N+1 in all, as in Path of Exile.
+
+### What changed
+
+- **Before:** a flying shot (`ACataclysmProjectile`) spent one pierce on each enemy it struck and stopped when none was left, so `Pierce=N` struck N. The instant line search (`UCataclysmProjectileSkill::Land`, a skill with no speed) already asked for `Pierce + 1`, so the two kinds of skill read Pierce differently.
+- **Now:** the flying shot strikes, then stops only when it has no passes left, so `Pierce=N` strikes N+1 and stops in the last. It still does not detonate there; a piercing shot bursts where it stops only with a row giving it an end burst. `Pierce=0` is unchanged: the shot stops in the first enemy and strikes in its radius.
+- **What reaches play:** Siege Bolt (`Pierce=2`) strikes 3 enemies instead of 2. The eight skills stating `Pierce=99`, and `projectile_pierce_all`, strike 100 instead of 99, which changes nothing in play. Every creature's shot states pierce 0 and is unchanged.
+
+### What the coordinating session ruled, 2026-12-06
+
+**Siege Bolt keeps `Pierce=2` and its text**, "Fire a massive bolt that punches through up to 3 enemies in a line, dealing enormous damage to each", so it strikes 3. When the owner chose, the coordinating session had told them "Siege Bolt will then hit 3, as its text says", and "dealing enormous damage to each" reads as the 3 it strikes. This is the coordinating session's ruling and not a new question for the owner.
+
+### What follows and is recorded rather than changed
+
+- **The pricing already read Pierce as passes.** `tools/skill_costs.py` widens a skill's area by 1 + 0.25 x min(Pierce, 4), and `tools/skill_damage.py` counts the same way, so `Pierce=0` is one enemy and `Pierce=2` is three. Siege Bolt was priced as striking 3 while it struck 2. Nothing there changes.
+- **The Siege Bolt end-burst tests** (`Cataclysm.EndBurst.`) stated `Pierce=2` so that the shot stopped in the second enemy. They now state `Pierce=1` for the same stop, approved by the coordinating session.
+
+### Tests
+
+Unreal, new, `Cataclysm.PierceCount.` (3), each a lane of four enemies 2 m apart: `Pierce=0` strikes only the first, `Pierce=1` the first two, `Pierce=2` the first three. Unreal, changed: the two shots of `Cataclysm.EndBurst.` go from `Pierce=2` to `Pierce=1`.
+
+---
+
 ## 2026-12-06 — A gadget, a summon and a self buff never slow the player, not even for their swing; only attacks, curses and projectile skills slow
 
 **Affects:** `game/Source/Cataclysm/AbilitySystem/CataclysmSkillTemplate.h` and `.cpp` (`SlowsWhileInUse`, `BeginTheUseSlow`), `docs/Cataclysm_GDD_v2.md` (the paragraph on the skill-use slow, under "Movement speed is measured in metres per second"), `game/Source/Cataclysm/Tests/CataclysmSkillUseSlowTests.cpp` and `tools/tests/test_skill_use_slow.py`. Issue #3197.
