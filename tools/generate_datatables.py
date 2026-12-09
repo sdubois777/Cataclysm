@@ -5561,7 +5561,7 @@ EMPIRE_TREE_BUILT = {
     # point (V11, 2026-11-22).
     "Civic Pride": 9,
     # Explorer.
-    "Pacing": 4, "Fleet Footed": 4, "Overclock": 4, "Temporal Mastery": 4,
+    "Pacing": 4, "Fleet Footed": 4, "Charted Shortcuts": 4, "Collapsed Passages": 4,
     "Sovereign's Haste": 4, "Opportunist": 4, "Tactical Entry": 4,
     "Rapid Descent": 4, "Deep Boring": 4, "Architect of Greed": 4,
     "Exclusionary Mapping": 4, "Infinite Depths": 4, "Architectural Insight": 4,
@@ -6084,8 +6084,6 @@ EMPIRE_TREE_EFFECTS = {
     # The walk: a share off compounded per point; flat days off; Tactical
     # Entry's threshold in floors; The Last Stand option's days.
     "Pacing": [("WalkTimeCompounded", 0.025)],
-    "Overclock": [("WalkTimeCompounded", 0.025)],
-    "Temporal Mastery": [("WalkTimeCompounded", 0.025)],
     "Fleet Footed": [("WalkTimeCompounded", 0.12)],
     "Tactical Entry": [("WalkTimeHalvedAboveFloors", 50.0)],
     "The Delver": [("WalkDaysFewer", 5.0)],
@@ -6098,6 +6096,10 @@ EMPIRE_TREE_EFFECTS = {
     "Deep Boring": [("FloorsAdded", 1.0)],
     "Architect of Greed": [("FloorsAdded", 1.0)],
     "Exclusionary Mapping": [("FloorsAdded", -1.0)],
+    # Overclock and Temporal Mastery until 2026-12-06, run time nodes: the owner, "I think we need a few more floor
+    # reduction nodes in the explorer passive tree. Maybe replace a couple of the run time nodes."
+    "Charted Shortcuts": [("FloorsAdded", -1.0)],
+    "Collapsed Passages": [("FloorsAdded", -1.0)],
     "The Collector's Decree": [("FloorsAdded", 10.0)],
     "Infinite Depths": [("FloorsAddedPerActiveType", 2.0)],
     "Architectural Insight": [("FloorsPerBranchStep", 1.0, 10, "Architect", 10.0)],
