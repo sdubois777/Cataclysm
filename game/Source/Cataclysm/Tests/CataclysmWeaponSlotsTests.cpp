@@ -900,6 +900,96 @@ bool FCataclysmBasicAttackMeleeTagTest::RunTest(const FString& Parameters)
 }
 
 /**
+ * A ranged weapon's basic attack is a ranged projectile attack, and a melee weapon's is not.
+ *
+ * THE SKILL TAGGING PASS, ruled by the owner on 2026-12-09: "we should be adding skill tags to all of the skills". The
+ * wand, staff, crossbow and two-handed crossbow fire their basic attack as a projectile, and until then it carried
+ * neither `Type.Projectile` nor `Type.Ranged`, so "+1-4 to projectile count" and every ranged-scoped row missed the
+ * attack those players make most. Every Weapon Skills row tagged `Type.Projectile` is also tagged `Type.Ranged`.
+ *
+ * BOTH DIRECTIONS AND BOTH TAGS, read from the table as the test above reads it, and checked on a granted Wand's
+ * ability because a hit reads the tags from there.
+ */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmBasicAttackProjectileTagTest,
+	"Cataclysm.WeaponSlots.ARangedWeaponsBasicAttackIsARangedProjectileAttackAndAMeleeOnesIsNot",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmBasicAttackProjectileTagTest::RunTest(const FString& Parameters)
+{
+	const UDataTable* Bases = UCataclysmItemModifiers::LoadBaseTable();
+	if (!Bases)
+	{
+		AddError(TEXT("DT_ItemBases does not exist. Run tools/generate_datatable_assets.py."));
+		return false;
+	}
+
+	const FGameplayTag Projectile = UCataclysmDamageCalculation::ProjectileTag();
+	const FGameplayTag Ranged = UCataclysmDamageCalculation::RangedTag();
+	if (!TestTrue(TEXT("Type.Projectile and Type.Ranged are registered tags"), Projectile.IsValid() && Ranged.IsValid()))
+	{
+		return false;
+	}
+
+	TArray<FString> Armed;
+	Bases->ForeachRow<FCataclysmItemBaseRow>(
+		TEXT("FCataclysmBasicAttackProjectileTagTest"),
+		[&](const FName&, const FCataclysmItemBaseRow& Row)
+		{
+			if (!Row.WeaponType.IsEmpty() && !Row.BasicShape.IsEmpty())
+			{
+				Armed.AddUnique(Row.WeaponType);
+			}
+		});
+
+	int32 Fired = 0;
+	int32 Swung = 0;
+	for (const FString& Weapon : Armed)
+	{
+		const FCataclysmWeaponSkill Basic = UCataclysmWeaponSkills::BasicAttackFor(Bases, Weapon);
+		const bool bFired = Basic.Shape == ECataclysmSkillShape::Projectile;
+		++(bFired ? Fired : Swung);
+		TestEqual(FString::Printf(TEXT("the %s's basic attack %s a projectile"), *Weapon,
+								  bFired ? TEXT("is") : TEXT("is not")),
+			Basic.Tags.HasTagExact(Projectile), bFired);
+		TestEqual(FString::Printf(TEXT("the %s's basic attack %s ranged"), *Weapon,
+								  bFired ? TEXT("is") : TEXT("is not")),
+			Basic.Tags.HasTagExact(Ranged), bFired);
+	}
+
+	// BOTH KINDS WERE SEEN, as the test above requires: four weapons fire and nine swing in game/Data/ItemBases.csv.
+	TestEqual(TEXT("four weapons' basic attacks fire a projectile"), Fired, 4);
+	TestEqual(TEXT("and nine swing"), Swung, 9);
+
+	UWorld* World = CataclysmWeaponSlotsTest::MakeWorld();
+	if (!World)
+	{
+		AddError(TEXT("Could not create a world."));
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+
+	CataclysmWeaponSlotsTest::FScopedWeaponFixture Fixture(World);
+	Fixture.Slots->EquipWeaponType(TEXT("Wand"));
+
+	const FGameplayTag SlotTag = CataclysmAbilitySlots::Tag(ECataclysmAbilitySlot::BasicAttack);
+	bool bFound = false;
+	for (const FGameplayAbilitySpec& Spec : Fixture.AbilitySystem->GetActivatableAbilities())
+	{
+		const UCataclysmSkillTemplate* Template = Cast<UCataclysmSkillTemplate>(Spec.GetPrimaryInstance());
+		if (!Template || !Template->SkillTags.HasTagExact(SlotTag))
+		{
+			continue;
+		}
+		bFound = true;
+		TestTrue(TEXT("a Wand's granted basic attack carries Type.Projectile"), Template->SkillTags.HasTagExact(Projectile));
+		TestTrue(TEXT("and Type.Ranged"), Template->SkillTags.HasTagExact(Ranged));
+	}
+	TestTrue(TEXT("a Wand grants a basic attack ability"), bFound);
+
+	return true;
+}
+
+/**
  * The basic attack carries the tags that let gear modifiers reach it.
  *
  * WHAT THIS CATCHES, AND IT IS INVISIBLE WITHOUT A TEST. Tags decide which of a
