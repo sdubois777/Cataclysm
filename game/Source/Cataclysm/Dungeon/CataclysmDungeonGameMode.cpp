@@ -17598,9 +17598,9 @@ int32 ACataclysmDungeonGameMode::EmpireDungeonFloors() const
 
 int32 ACataclysmDungeonGameMode::FloorsWalkedIn(const FCataclysmDungeon& Dungeon)
 {
-	// ONE FLOOR PER ARENA, slice S3 of `docs/Proposal_Cataclysm_Boss_Room.md`, 2026-12-04.
-	return (Dungeon.Type == ECataclysmDungeonType::Cataclysm && Dungeon.Arenas.Num() > 0) ? Dungeon.Arenas.Num()
-																						  : Dungeon.Floors;
+	// ONE FLOOR PER ARENA, slice S3 of `docs/Proposal_Cataclysm_Boss_Room.md`, 2026-12-04. The rule lives on the dungeon
+	// since 2026-12-09, so the day clock's walk charge reads the same one (`FCataclysmDungeon::FloorsWalked`).
+	return Dungeon.FloorsWalked();
 }
 
 bool ACataclysmDungeonGameMode::IsOnTheLastFloor() const

@@ -604,6 +604,11 @@ namespace CataclysmBossOnTheMapArenaTest
 			return nullptr;
 		}
 		Boss->Arenas = Arenas;
+		// AND THE RUN FACES THEM, so the hand-built boss is the one whose death wins the run, as a real run's boss
+		// always holds Cataclysms the run faces. Since per-Cataclysm bosses (2026-12-09) only that boss's last arena
+		// names its hoard; a tier 1 run otherwise faces the one Cataclysm its seed draws.
+		Run->ActiveCataclysms = Arenas;
+		Run->StoppedCataclysms.Reset();
 		Run->CataclysmContributions.Reset();
 		return Run;
 	}

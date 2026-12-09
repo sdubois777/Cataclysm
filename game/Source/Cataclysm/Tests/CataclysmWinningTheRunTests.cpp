@@ -561,7 +561,10 @@ bool FCataclysmWinningTheRunPointsTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("a second win over the same bosses pays nothing"), PointsAfterSecond - PointsAfterFirst, 0);
 	TestEqual(TEXT("and records no second defeat"), BossesAfterSecond, 3);
 	TestEqual(TEXT("and the next run carries nought"), PaidSecond, 0);
-	TestTrue(TEXT("and its line says why"), SecondLine.Contains(TEXT("was defeated before, so no passive points.")));
+	// ABOVE TIER 1 THE LINE SPEAKS OF EVERY BOSS, since per-Cataclysm bosses (2026-12-09): a won run killed one for each
+	// Cataclysm faced. The tier 1 control further down keeps the one boss's sentence.
+	TestTrue(TEXT("and its line says why"),
+			 SecondLine.Contains(TEXT("Every boss it killed had been defeated before, so no passive points.")));
 	TestEqual(TEXT("CONTROL: a win at tier 4 pays ten, for the one boss not defeated before"),
 			  PointsAfterThird - PointsAfterSecond, 10);
 	TestTrue(TEXT("CONTROL: for the boss of the fourth, beside the first three"),

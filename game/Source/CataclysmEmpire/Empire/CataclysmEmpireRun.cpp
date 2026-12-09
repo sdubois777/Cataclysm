@@ -2939,7 +2939,9 @@ float UCataclysmEmpireRun::EffectiveWalkDaysFor(const FCataclysmDungeon& Dungeon
 
 float UCataclysmEmpireRun::WalkDaysPerFloorFor(const FCataclysmDungeon& Dungeon) const
 {
-	return EffectiveWalkDaysFor(Dungeon) / static_cast<float>(FMath::Max(1, Dungeon.Floors));
+	// OVER THE FLOORS WALKED, not the depth: a per-Cataclysm boss dungeon is 125 floors deep and walks one arena, so its
+	// one day is charged on that arena (per-Cataclysm bosses, 2026-12-09).
+	return EffectiveWalkDaysFor(Dungeon) / static_cast<float>(FMath::Max(1, Dungeon.FloorsWalked()));
 }
 
 float UCataclysmEmpireRun::ScheduledDefenceLossOn(int32 CityId, int32 Days) const

@@ -431,10 +431,15 @@ bool FCataclysmEmpireTreeLootStateTest::RunTest(const FString&)
 	TestEqual(TEXT("Fallen City one floor below its tier's least: 1 removed"), UCataclysmEmpireTree::DungeonStateFor(
 		*Run, LootDungeon(ECataclysmDungeonType::FallenCity, Least - 1, 0.0f), {}, 1).FloorsRemoved, 1);
 
+	// A BOSS DUNGEON'S DEFAULT DEPTH IS ITS OWN FLOORS since per-Cataclysm bosses (2026-12-09): nothing deepens it and no
+	// node reaches it, so it has none removed and none added, whatever the run's base and clears. Until then its default
+	// was the run's base plus one floor for each Basic clear, and 33 of 34 was 1 removed.
 	Run->CataclysmDungeonBaseFloors = 30;
 	Run->BasicDungeonsCleared = 4;
-	TestEqual(TEXT("the boss dungeon at 33 of its 34: 1 removed"), UCataclysmEmpireTree::DungeonStateFor(
-		*Run, LootDungeon(ECataclysmDungeonType::Cataclysm, 33, 0.0f), {}, 1).FloorsRemoved, 1);
+	const FCataclysmEmpireTreeDungeonState Boss = UCataclysmEmpireTree::DungeonStateFor(
+		*Run, LootDungeon(ECataclysmDungeonType::Cataclysm, 33, 0.0f), {}, 1);
+	TestEqual(TEXT("the boss dungeon at 33 floors: none removed"), Boss.FloorsRemoved, 0);
+	TestEqual(TEXT("and none added"), Boss.FloorsAdded, 0);
 
 	const FCataclysmEmpireTreeDungeonState Cow = UCataclysmEmpireTree::DungeonStateFor(
 		*Run, LootDungeon(ECataclysmDungeonType::Basic, 10, 20.0f, 0, ECataclysmDungeonSubType::CowLevel), {}, 1);
