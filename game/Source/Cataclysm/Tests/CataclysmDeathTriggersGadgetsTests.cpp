@@ -44,6 +44,10 @@
  * further than The Gathering reaches. NOTHING HERE WAITS ON A TICK: the world's clock is moved by hand and a gadget's
  * step is called directly. The critical strike roll is pinned at 100, which never critically strikes, after the world
  * is made. Helper types and functions are named after the subject.
+ *
+ * ISSUE #3201 (2026-12-09) moved the shipped row to `health_falls_below` at 25 with a trigger cooldown of 60 seconds,
+ * as "When your health falls below 25%, all your active traps and gadgets immediately trigger. (1 minute cd)". Tests 1
+ * to 3 build the action by hand on `player_death`, which the engine still acts on; test 4 builds it as the row now is.
  */
 namespace CataclysmDeathTriggersGadgetsTest
 {
@@ -552,6 +556,96 @@ CATACLYSM_TEST(FCataclysmDeathTriggersGadgetsClockTest,
 	DeathTriggersGadgetsPass(World, 0.15f);
 	ACataclysmMinion::GadgetStep(Heavy);
 	TestEqual(TEXT("its clock run, the Heavy gadget casts"), Heavy->SkillGadgetCastsMade, 3);
+	return true;
+}
+
+// ==========================================================================
+// 4. Issue #3201: on a fall below the row's line each gadget casts once; a fall above it, a second fall inside the
+//    minute, and a death from below the line cast nothing; a killing blow from above the line casts
+// ==========================================================================
+
+CATACLYSM_TEST(FCataclysmDeathTriggersGadgetsBelowTheLineTest,
+	"Cataclysm.DeathTriggersGadgets.AFallBelowTheLineCastsEachGadgetOnceAMinuteAndAFallAboveItCastsNothing")
+{
+	using namespace CataclysmDeathTriggersGadgetsTest;
+
+	// ONE PLAYER WITH A HEAVY GADGET 20 M NORTH, ITS ENEMY 3 M EAST OF IT, AND A KILLER 3 M EAST OF THE PLAYER. It holds
+	// the row as the item builds it since issue #3201 (2026-12-09): `gadgets_cast_now` on `health_falls_below` at 25,
+	// with a trigger cooldown of 60 seconds. Its health is set by hand, which raises `health_falls_below` as a blow does.
+	FDeathTriggersGadgetsWorld Scope;
+	if (!TestNotNull(TEXT("a world"), Scope.World))
+	{
+		return false;
+	}
+	UWorld* World = Scope.World;
+	const CataclysmTestWorld::FScopedCritRoll NeverCritical(100.0f);
+	if (!TestNotNull(TEXT("set-up: the critical strike roll is pinned"), NeverCritical.Variable))
+	{
+		return false;
+	}
+	FDeathTriggersGadgetsPlayer Wearer(World, FVector::ZeroVector);
+	if (!Wearer.IsUsable(*this))
+	{
+		return false;
+	}
+	FCataclysmPoolAction Row = DeathTriggersGadgetsRow();
+	Row.Event = FName(TEXT("health_falls_below"));
+	Row.EventValue = 25.0f;
+	Row.TriggerCooldownSeconds = 60.0f;
+	Row.TriggerKey = FName(TEXT("A_row:gadgets_cast_now:health_falls_below"));
+	Wearer.System->SetPoolActions({Row});
+
+	const FVector North(0.0f, 20.0f * M, 0.0f);
+	const FVector East(3.0f * M, 0.0f, 0.0f);
+	ACataclysmMinion* Heavy = Wearer.Places(*this, ECataclysmAbilitySlot::Heavy, North);
+	ACataclysmEnemyCharacter* HeavyEnemy = DeathTriggersGadgetsEnemy(World, North + East);
+	ACataclysmEnemyCharacter* Killer = DeathTriggersGadgetsEnemy(World, East);
+	if (!Heavy || !TestNotNull(TEXT("set-up: the gadget's enemy"), HeavyEnemy)
+		|| !TestNotNull(TEXT("set-up: the killer"), Killer))
+	{
+		return false;
+	}
+	ACataclysmMinion::GadgetStep(Heavy);
+	if (!TestEqual(TEXT("set-up: the gadget cast once on its first step"), Heavy->SkillGadgetCastsMade, 1))
+	{
+		return false;
+	}
+	const auto Health = [&Wearer](float Share)
+	{
+		Wearer.System->SetNumericAttributeBase(UCataclysmVitalAttributeSet::GetHealthAttribute(), 10000.0f * Share);
+	};
+
+	// THE TWO CONTROLS, READ FIRST.
+	Health(0.30f);
+	TestEqual(TEXT("control: a fall to 30% casts nothing"), Heavy->SkillGadgetCastsMade, 1);
+	Wearer.System->ActOnEvent(FName(TEXT("player_death")), /*EventTags=*/nullptr, /*EventAmount=*/0.0f, /*bLanded=*/true);
+	TestEqual(TEXT("control: player_death casts nothing"), Heavy->SkillGadgetCastsMade, 1);
+
+	// THE FALL BELOW THE LINE.
+	const float EnemyBefore = DeathTriggersGadgetsHealthOf(HeavyEnemy);
+	Health(0.20f);
+	TestEqual(TEXT("a fall to 20% casts the gadget once more, before its clock has run"), Heavy->SkillGadgetCastsMade, 2);
+	TestEqual(TEXT("and that cast was the row's"), Heavy->SkillGadgetDeathCastsMade, 1);
+	TestTrue(*FString::Printf(TEXT("and it struck its enemy: %.2f, from %.2f"), DeathTriggersGadgetsHealthOf(HeavyEnemy),
+							  EnemyBefore),
+		DeathTriggersGadgetsHealthOf(HeavyEnemy) < EnemyBefore);
+
+	// THE MINUTE.
+	DeathTriggersGadgetsPass(World, 30.0f);
+	Health(1.0f);
+	Health(0.20f);
+	TestEqual(TEXT("a second fall 30 seconds later casts nothing: the row waits a minute"), Heavy->SkillGadgetDeathCastsMade,
+		1);
+
+	// A KILLING BLOW FROM ABOVE THE LINE, AFTER THE MINUTE: the crossing is raised after the death is handled, and the
+	// gadget still casts for the dead player.
+	DeathTriggersGadgetsPass(World, 31.0f);
+	Health(1.0f);
+	if (!TestTrue(TEXT("the wearer died to a blow from full health"), Wearer.DiesTo(Killer)))
+	{
+		return false;
+	}
+	TestEqual(TEXT("the killing blow crossed the line and cast the gadget once more"), Heavy->SkillGadgetDeathCastsMade, 2);
 	return true;
 }
 
