@@ -679,3 +679,166 @@ def expected_count_at(tier: int = TIER) -> float:
     """
     per_piece = sum(p * af.enchantments_for(r) for r, p in loot.rarity_distribution(tier).items())
     return per_piece * len(PIECE_SLOTS)
+
+
+# --------------------------------------------------------------------------
+# Selection: A JUDGEMENT ABOUT PLAYER BEHAVIOUR, ruled by the coordinating session on 2026-12-09
+# --------------------------------------------------------------------------
+#
+# A careful player keeps a drawn pair only if the product of the two figures (damage per hit times effective health,
+# each as a ratio of the bare character) does not fall. Otherwise the place stays as it was: empty in the owner's
+# shape, an affix in today's. Each pair is judged on its own, on the bare character, counting the modelled rows at the
+# stated uptimes. Two consequences, stated because they follow from that and not from play:
+#
+# * A pair whose two halves are both uncounted changes neither figure. In the owner's shape it is KEPT at no measured
+#   change; in today's it would cost an affix for nothing, so it is REJECTED.
+# * A pair whose benefit is uncounted and whose drawback is counted lowers the product, so it is REJECTED, however much
+#   a player might value the mechanic the benefit gives.
+# * In today's shape the affix a kept pair displaces is an average one, taken from every kind in proportion, as in
+#   `proportional_removal`. A player who displaced their weakest affix would keep more pairs.
+#
+# A set pair is left out, as everywhere else in this module: it is never kept.
+
+#: The two shapes a selected pair is judged under.
+OWNER, TODAY = "owner", "today"
+
+
+def pair_table(slot: str, pool: Pool | None = None, favoured: tuple[tuple[str, str], ...] = FAVOURED
+               ) -> tuple[tuple[float, Row | None, Row | None], ...]:
+    """Every pair `slot` can draw, with its probability, by the rule `slot_pair` states. A set pair is
+    (p, None, None). The probabilities add to one."""
+    pool = pool or load_pool()
+    benefits = _band_rows(pool.positives, slot, favoured)
+    drawbacks = _band_rows(pool.negatives, slot, favoured)
+    sets = sets_offered(pool, slot)
+    can_supply = {band: (bool(benefits[band]) and any(drawbacks[b] for b in BAND_ODDS if b <= band))
+                  or (band == 1 and sets > 0) for band in BAND_ODDS}
+    total = sum(BAND_ODDS[b] for b in BAND_ODDS if can_supply[b])
+    out: list[tuple[float, Row | None, Row | None]] = []
+    for band in BAND_ODDS:
+        if not can_supply[band]:
+            continue
+        p_band = BAND_ODDS[band] / total
+        set_mass = float(sets) if band == 1 else 0.0
+        mass = sum(w for _, w in benefits[band]) + set_mass
+        if set_mass:
+            out.append((p_band * set_mass / mass, None, None))
+        lower = [b for b in BAND_ODDS if b <= band and drawbacks[b]]
+        lower_total = sum(BAND_ODDS[b] for b in lower)
+        for benefit, weight in benefits[band]:
+            p_benefit = p_band * weight / mass
+            for d in lower:
+                d_mass = sum(w for _, w in drawbacks[d])
+                for drawback, d_weight in drawbacks[d]:
+                    out.append((p_benefit * BAND_ODDS[d] / lower_total * d_weight / d_mass, benefit, drawback))
+    return tuple(out)
+
+
+def pair_contribution(benefit: Row, drawback: Row, uptimes: Uptimes = STATED) -> Contribution:
+    out: Contribution = {}
+    _accumulate(out, contribution(benefit, uptimes), 1.0)
+    _accumulate(out, contribution(drawback, uptimes), 1.0)
+    return out
+
+
+def _product(figures: Figures) -> float:
+    return figures.damage_per_hit_ratio * figures.effective_health_ratio
+
+
+#: The product a place must not fall below. A hair under one, so a pair worth nothing is not lost to rounding.
+KEEP_AT_LEAST = 1.0 - 1e-12
+
+#: Verdicts already worked out, by benefit, drawback and shape. A pair's verdict does not depend on the slot.
+_VERDICTS: dict[tuple[str, str, str], bool] = {}
+
+
+def kept(benefit: Row, drawback: Row, shape: str) -> bool:
+    """Whether a careful player keeps this pair. In the owner's shape the place was empty; in today's it held an
+    affix, taken from every kind in proportion as `proportional_removal` takes it, so the pair must also make up for
+    that affix."""
+    key = (benefit.name, drawback.name, shape)
+    if key not in _VERDICTS:
+        removed = ({name: count / AFFIXES_HELD for name, count in AFFIX_COUNTS.items()} if shape == TODAY else {})
+        figures = measure(pair_contribution(benefit, drawback), removed)
+        _VERDICTS[key] = _product(figures) >= KEEP_AT_LEAST
+    return _VERDICTS[key]
+
+
+@dataclass(frozen=True)
+class Selected:
+    """One place on one slot under selection: what it adds per place, and how often a pair is kept there."""
+    contribution: Contribution
+    keep_share: float
+    #: The share of draws kept at no measured change, both halves uncounted.
+    kept_unmeasured: float
+
+
+@functools.lru_cache(maxsize=None)
+def selected_place(slot: str, shape: str) -> Selected:
+    out: Contribution = {}
+    keep = unmeasured = 0.0
+    for p, benefit, drawback in pair_table(slot):
+        if benefit is None or drawback is None or not kept(benefit, drawback, shape):
+            continue
+        keep += p
+        add = pair_contribution(benefit, drawback)
+        if not any(add.values()):
+            unmeasured += p
+        _accumulate(out, add, p)
+    return Selected(out, keep, unmeasured)
+
+
+def selected_enchantments(count: float, shape: str) -> tuple[Contribution, dict[str, float], float]:
+    """`count` places offered an enchantment, spread evenly over the 18 pieces, under selection.
+
+    Returns what the kept pairs add, what today's shape removes for them, and the share of places that kept a pair.
+    In today's shape the first `EMPTY_PLACES` places are empty, so they are judged as in the owner's shape and remove
+    nothing; each place after holds an affix, which a kept pair removes.
+    """
+    free = min(count, float(EMPTY_PLACES)) if shape == TODAY else count
+    paid = count - free
+    out: Contribution = {}
+    log_more: dict[tuple[str, str], float] = {}
+    kept_places = 0.0
+    removed_places = 0.0
+    for places, judged in ((free, OWNER), (paid, TODAY)):
+        if places <= 0:
+            continue
+        per_piece = places / len(PIECE_SLOTS)
+        for slot, pieces in Counter(PIECE_SLOTS).items():
+            place = selected_place(slot, judged)
+            n = per_piece * pieces
+            kept_places += n * place.keep_share
+            if judged == TODAY:
+                removed_places += n * place.keep_share
+            for key, value in place.contribution.items():
+                if key[1] == "more":
+                    log_more[key] = log_more.get(key, 0.0) + n * math.log(max(1e-12, 1.0 + value))
+                else:
+                    out[key] = out.get(key, 0.0) + value * n
+    for key, total in log_more.items():
+        out[key] = math.exp(total) - 1.0
+    removed = {name: removed_places * c / AFFIXES_HELD for name, c in AFFIX_COUNTS.items()}
+    return out, removed, (kept_places / count if count else 0.0)
+
+
+def damage_kind_shares() -> dict[str, float]:
+    """The share of drawn benefits and drawbacks, over the 18 pieces, that carry a counted attack damage row of each
+    kind. What the section "What the random-draw result says about the pool" reads."""
+    out: Counter[str] = Counter()
+    for slot, pieces in Counter(PIECE_SLOTS).items():
+        weight = pieces / len(PIECE_SLOTS)
+        seen_benefit: dict[str, float] = Counter()
+        seen_drawback: dict[str, float] = Counter()
+        for p, benefit, drawback in pair_table(slot):
+            for row, seen in ((benefit, seen_benefit), (drawback, seen_drawback)):
+                if row is None:
+                    continue
+                for kind in {e.kind for e in row.effects
+                             if e.stat == "attack_damage" and effect_class(e) != "zero" and _applies(e)}:
+                    seen[kind] += p
+        for kind, p in seen_benefit.items():
+            out[f"benefit {kind}"] += p * weight
+        for kind, p in seen_drawback.items():
+            out[f"drawback {kind}"] += p * weight
+    return dict(out)

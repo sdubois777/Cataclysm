@@ -14,6 +14,7 @@ import math
 import pathlib
 import re
 import runpy
+from collections import Counter
 
 import pytest
 
@@ -150,6 +151,74 @@ def test_todays_shape_fills_the_empty_places_first_and_ends_with_no_affix():
 
 
 # --------------------------------------------------------------------------
+# Selection: a judgement about player behaviour
+# --------------------------------------------------------------------------
+
+@pytest.mark.parametrize("slot", ["Chest", "Ring", "Weapon"])
+def test_the_pair_table_draws_what_the_slot_average_draws(slot):
+    """The table the selection walks is the same draw `slot_pair` averages: its probabilities add to one, and the
+    probability-weighted pairs give the slot's average contribution."""
+    table = ep.pair_table(slot)
+    assert sum(p for p, _, _ in table) == pytest.approx(1.0, abs=1e-12)
+    got: dict = {}
+    for p, benefit, drawback in table:
+        if benefit is None:
+            continue
+        for key, value in ep.pair_contribution(benefit, drawback).items():
+            got[key] = got.get(key, 0.0) + p * value
+    want = ep.slot_pair(slot).contribution
+    assert set(got) == set(want)
+    for key, value in want.items():
+        assert got[key] == pytest.approx(value, abs=1e-12), key
+
+
+def test_a_pair_is_kept_only_if_the_product_of_the_two_figures_does_not_fall():
+    pool = ep.load_pool()
+    uncounted_benefit = next(r for r in pool.positives if ep.row_class(r) == "zero")
+    uncounted_drawback = next(r for r in pool.negatives if ep.row_class(r) == "zero")
+    counted_drawback = next(r for r in pool.negatives if ep.row_class(r) == "exact"
+                            and ep.measure(ep.contribution(r)).damage_per_hit_ratio < 0.999)
+    # Both halves uncounted: kept into an empty place, rejected where it would cost an affix.
+    assert ep.kept(uncounted_benefit, uncounted_drawback, ep.OWNER)
+    assert not ep.kept(uncounted_benefit, uncounted_drawback, ep.TODAY)
+    # An uncounted benefit cannot pay for a counted drawback.
+    assert not ep.kept(uncounted_benefit, counted_drawback, ep.OWNER)
+    # CONTROL: in the owner's shape, a pair is kept exactly when it does not lower the product on the bare character.
+    for _p, benefit, drawback in ep.pair_table("Chest")[:4000]:
+        if benefit is None:
+            continue
+        figures = ep.measure(ep.pair_contribution(benefit, drawback))
+        product = figures.damage_per_hit_ratio * figures.effective_health_ratio
+        assert ep.kept(benefit, drawback, ep.OWNER) == (product >= ep.KEEP_AT_LEAST)
+
+
+def test_selection_keeps_nothing_from_nothing_and_todays_first_places_are_the_owners():
+    added, removed, keep = ep.selected_enchantments(0.0, ep.OWNER)
+    assert added == {} and keep == 0.0 and not any(removed.values())
+    # The first 13 places of today's shape are empty, so they are judged as in the owner's shape and remove nothing.
+    today = ep.selected_enchantments(float(ep.EMPTY_PLACES), ep.TODAY)
+    owner = ep.selected_enchantments(float(ep.EMPTY_PLACES), ep.OWNER)
+    assert today[0] == owner[0] and today[2] == owner[2]
+    assert not any(today[1].values())
+    # After them, each kept pair takes an affix: what is removed is the kept share of the places past the 13th.
+    later = ep.selected_enchantments(float(ep.EMPTY_PLACES) + 18.0, ep.TODAY)
+    kept_over_affixes = sum(18.0 / 18 * pieces * ep.selected_place(slot, ep.TODAY).keep_share
+                            for slot, pieces in Counter(ep.PIECE_SLOTS).items())
+    assert sum(later[1].values()) == pytest.approx(kept_over_affixes)
+
+
+def test_a_careful_player_is_never_weaker_than_the_bare_character_by_the_product():
+    """Selection is the ceiling the creature fit must survive. CONTROL: the random draw, at the same count, is weaker."""
+    for n in (18.0, 72.0):
+        for shape in (ep.OWNER, ep.TODAY):
+            added, removed, _ = ep.selected_enchantments(n, shape)
+            selected = ep.measure(added, removed)
+            assert selected.damage_per_hit_ratio * selected.effective_health_ratio >= 1.0, (n, shape)
+        random = ep.measure(ep.expected_enchantments(n))
+        assert random.damage_per_hit_ratio * random.effective_health_ratio < 1.0, n
+
+
+# --------------------------------------------------------------------------
 # The report
 # --------------------------------------------------------------------------
 
@@ -163,7 +232,7 @@ def report() -> str:
 
 def test_the_report_prints_the_uncounted_share_first_on_every_result_line(report):
     zero = ep.shares()["benefit zero"]
-    lines = [line for line in report.splitlines() if " hit " in line and "eff.health" in line]
+    lines = [line for line in report.splitlines() if " hit x" in line and "eff.health x" in line]
     assert len(lines) > 30
     for line in lines:
         if "skill share of benefits" in line:
@@ -173,13 +242,23 @@ def test_the_report_prints_the_uncounted_share_first_on_every_result_line(report
             assert line.startswith(f"  ZERO {zero:5.1%} |"), line
 
 
-def test_the_reports_verdict_is_computed_from_the_model(report):
-    expected = ep.expected_count_at(ep.TIER)
-    figures = ep.measure(ep.expected_enchantments(expected, matched=True))
-    moved = max(abs(figures.damage_per_hit_ratio - 1.0), abs(figures.effective_health_ratio - 1.0))
-    verdict = "OVER" if moved > 0.05 else "under"
-    assert f"largest move {moved:.2%} -> {verdict} the line." in report
+def test_the_reports_verdict_is_computed_from_the_model_at_the_ruled_counts(report):
+    """The decision is read at 18 and 72 enchantments, ruled by the coordinating session on 2026-12-09, for the
+    random draw and the selection alike."""
+    for n in (18.0, 72.0):
+        random = ep.measure(ep.expected_enchantments(n, matched=True))
+        added, removed, _ = ep.selected_enchantments(n, ep.OWNER)
+        for name, figures in (("random, matched, owner", random), ("selected, owner", ep.measure(added, removed))):
+            moved = max(abs(figures.damage_per_hit_ratio - 1.0), abs(figures.effective_health_ratio - 1.0))
+            verdict = "OVER" if moved > 0.05 else "under"
+            assert f"{name:<40} N={n:<3.0f} largest move {moved:6.2%} -> {verdict} the line." in report
     shares = ep.shares()
     if shares["drawback zero"] < shares["benefit zero"]:
         assert "LEANS LOW" in report
-    assert math.isfinite(expected)
+    expected = ep.expected_count_at(ep.TIER)
+    assert math.isfinite(expected) and f"carries {expected:.3f} enchantments" in report
+
+
+def test_every_figure_is_labelled_as_a_multiple_of_the_bare_character(report):
+    assert report.startswith("EVERY FIGURE IS A MULTIPLE OF THE BARE CHARACTER")
+    assert re.search(r" hit  \d", report) is None
