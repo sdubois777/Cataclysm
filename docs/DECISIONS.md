@@ -2,6 +2,80 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-09 — The player's minions choose their targets by threat, on a scale from clearing ahead of the player to defending the player; the cursor decides only where they walk
+
+**Affects:** `docs/Proposal_Minion_Threat.md` (the design, the research and the ruling); this file. **Ruled, not yet
+built**: no game code, data or workbook changes here. The GDD's minion paragraph (the one that opens "While the player
+moves, every minion and thrall the player commands walks ahead of the player") and Guard the Master's text change when
+it is built.
+
+### What the owner asked
+
+The owner, 2026-12-09, verbatim: "I'm not sure I like the minions targeting near the cursor. it kinda makes it so you
+get swarmed pretty easy." The owner passed on a friend's idea: "Build a threat curve and have nearby enemy actions build
+up their values, actions that affect the player probably the highest multiplier to enemy's threat level. Then evaluate
+actions on a curve from 0 (attack cursor) to 1 (defend player) where 0.5 would be defend themselves."
+
+### What the owner chose
+
+The coordinating session put the questions as options. These are the owner's choices, by the option labels:
+
+1. The rule: "Threat curve", over a fixed rule that minions defend the player first.
+2. The cursor: "Yes, movement only (Recommended)". The cursor still leads where minions walk (issue #3039, 2026-12-02)
+   and no longer decides what they attack.
+3. Guard the Master: "New effect", and then, from three options, "Double threat + damage (Recommended)".
+4. The 0 end, which "attack cursor" could no longer be after answer 2: "Ahead of your walk (Recommended)".
+5. Thralls: "Yes (Recommended)". They share the threat table.
+
+### The rules
+
+- **One threat table per player**, shared by its minions and thralls. Each enemy in it holds two values: threat against
+  the player and threat against the minions.
+- **What builds threat:**
+  - a blow on the player: 10;
+  - an attack begun at the player: 5;
+  - standing within 4 m of the player: 2 a second;
+  - a blow on a minion: 4;
+  - an attack begun at a minion: 2.
+- **Threat halves every 3 seconds.**
+- **The scale, D = (0 x R + 0.5 x M + 1 x P) / (R + M + P)**:
+  - P is the table's total threat against the player;
+  - M is its total threat against the minions;
+  - R, the rest weight, is 5.
+- **Each minion scores enemies on D** with three triangle weights: clearing ahead at 0, the minions' attackers at 0.5,
+  and the player's attackers at 1. It takes the highest score.
+- **At 0:** while the player moves, the nearest enemy within 10 m of a point 6 m ahead along the player's walk,
+  measured by velocity, not the cursor. When the player stands, the enemy nearest the player.
+- **A minion's current target scores x1.25**, so it does not keep switching.
+- **Still first:** a taunt and a Quarry order. The leash rules stay.
+- **Guard the Master becomes:** "Enemies that hit you build twice the threat with your minions, and your minions deal
+  +3% increased damage per point to enemies with threat against you." It keeps its 6 points.
+- **Cost cap:** 16 entries scored per minion think, 32 kept.
+
+**Every number above is a play-test value**, ruled by the coordinating session on 2026-12-09 under the owner's
+delegation of numbers the owner has not stated. None is derived from a source.
+
+### Sources
+
+Re-read on 2026-12-09. The proposal's table has them all.
+
+| Game | What it does | Source |
+| :-- | :-- | :-- |
+| Path of Exile 1 | Minions chose enemies around the aim point; it was made "sticky", and its reset distance was cut by 25% to 60 units after complaints | [Official forum, developer posts, 2014](https://www.pathofexile.com/forum/view-thread/777375/filter-account-type/staff) |
+| Path of Exile 1 | The Defensive minion setting caps the radius they notice enemies in, so they target enemies around the player | [A developer's post, archived](https://devtrackers.gg/pathofexile/p/adb76641-ggg-rory-couple-more-question-on-minions) |
+| Last Epoch | Protect, the default since August 2025, keeps minions near the player. Assassinate is opt-in. Target choice was made stickier, with no time stated | [Developer announcement](https://forum.lastepoch.com/t/quality-of-life-minion-ai-coming-to-last-epoch-august-21st/78609); [patch notes](https://forum.lastepoch.com/t/last-epoch-beneath-ancient-skies-patch-notes/78635/3) |
+| World of Warcraft | A Defensive pet attacks any enemy that attacks it or its master. Aggressive was removed in patch 4.2.0 | [Defensive](https://warcraft.wiki.gg/wiki/Defensive_mode), [Aggressive](https://warcraft.wiki.gg/wiki/Aggressive) (community wiki) |
+
+**What the research settles:**
+- Answering whoever attacks the owner is standard.
+- Last Epoch made staying near the player the default.
+- Sticky targets are what Path of Exile and Last Epoch both moved to.
+
+**What it does not settle:** no shipped game was found that keeps a threat value per enemy and blends on a 0-to-1
+scale. The curve and every number are this game's own judgement.
+
+---
+
 ## 2026-12-06 — A cleared Horde arena keeps the player and opens a stairwell in its middle
 
 **Affects:** `game/Source/Cataclysm/Dungeon/CataclysmDungeonGameMode.cpp` and `.h` (`BringTheNextWaveIn`, the new `ClearedArenasStairwellCell` and `OpenTheClearedArenasStairwell`, `StairwellDropClearanceCm` and `StairwellDropMovedToCm`); `game/Source/Cataclysm/Save/CataclysmSaveRecords.h` (`FCataclysmSavedFloorRuleState::bHordeArenaCleared`); `game/Source/Cataclysm/Tests/CataclysmDungeonGameModeTests.cpp` and `CataclysmSaveLoadTests.cpp`; the Horde section of `docs/Cataclysm_GDD_v2.md`. Issue [#3205](https://github.com/sdubois777/Cataclysm/issues/3205).
