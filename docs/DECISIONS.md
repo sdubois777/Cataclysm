@@ -2,6 +2,41 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-09 — A change of gear that changes no skill keeps the granted skills, and a Strike taken back by its own blow stops
+
+**Affects:** `game/Source/Cataclysm/Items/CataclysmWeaponSlotsComponent.cpp` and `.h` (`FillSlotsFromWeaponTypes`, the new `TheGrantsStillStand`, `TheSameSkills` and `GrantedIn`); `game/Source/Cataclysm/AbilitySystem/CataclysmAbilitySet.h` (`AbilityHandles`); `game/Source/Cataclysm/AbilitySystem/CataclysmSkillTemplates.cpp` (the Strike's swing); `game/Source/Cataclysm/AbilitySystem/CataclysmSkillTemplate.cpp` (`WhenTheSwingConnects`); `game/Source/Cataclysm/Tests/CataclysmConsumptionDoubleTests.cpp`. Issue [#3215](https://github.com/sdubois777/Cataclysm/issues/3215).
+
+### What happened
+
+The owner's packaged game crashed on 2026-12-08. The player's Strike (Emberpierce) waited for its swing; the swing's
+blow killed the corrupted double; the double's death cleared the worn residue; that announced a change of gear; and the
+weapon slots took every slot skill back and granted it again, the Strike included, while the Strike's blow was still
+running. The Strike then read its own actor information and the game crashed.
+
+### The ruling (coordinating session, 2026-12-09)
+
+- **The cause.** A change of gear whose fill would grant the same skills keeps the granted skills. The fill works out
+  the new list first and compares it with the list granted now: the same worn weapon types, the same weapon for the
+  basic attack, and per slot the same row, name, slot and shape. Every granted handle must still exist in the same
+  ability system. Otherwise everything is taken back and granted, as before. **The output is compared, not the inputs**,
+  so an input a later change adds to the fill is covered without being added to the comparison.
+- What else a grant writes, checked: the spec's level is always 1, its source object is always the weapon-slots
+  component, its input id is never set, and its slot tag and the instance's slot come from the skill's slot, which is
+  compared. The stamp (`UCataclysmWeaponSkills::StampOnto`) copies only the sheet row. Worn residue, skill enchantments
+  and other rows are not read at the grant; the rows are read when a skill is used.
+- **The defence, narrow on purpose.** The Strike remembers its ability system and spec handle before its blow, and
+  stops after the blow only when that spec no longer exists. A Strike cancelled inside its own first swing (a
+  retaliation under `hit_taken_cancels_skills`) still leaves its ground, as ruled 2026-10-08. The same check runs in
+  `WhenTheSwingConnects` before the blow, and not `IsActive()`: `EndAbility` clears the swing timer only on a cancel,
+  so a skill ended without a cancel lands its waiting blow today, and `IsActive()` would have changed that.
+
+### A consequence, read from the code and not measured
+
+A running aura or self buff is no longer cancelled by a change of gear that changes no skill, such as clearing worn
+residue or changing boots, because its skill is no longer taken back.
+
+---
+
 ## 2026-12-07 — The quest counts shrink with the Cataclysms faced, in the game and the simulation; the half rule still opens the one boss
 
 **Affects:** `game/Source/CataclysmEmpire/Empire/CataclysmRoster.h` and `.cpp` (`QuestObjectivesNeededFor`, new),
