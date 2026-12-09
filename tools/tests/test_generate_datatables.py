@@ -9809,23 +9809,27 @@ class TestADeployablesBlastStrikesItsWearer:
 
 
 class TestGadgetsCastNowAtTheWearersDeath:
-    """A row that fires every gadget its wearer commands, once, at once, when
-    the wearer dies. Ruled 2026-10-19 by the coordinating session (C1-C4), for
+    """A row that fires every gadget its wearer commands, once, at once. Ruled
+    2026-10-19 by the coordinating session (C1-C4), for the gadget half of
     "When you die, all your active traps and gadgets immediately trigger
-    simultaneously": the gadget half. The action is `gadgets_cast_now`, the
-    event `player_death` and no other, the value 100 and nothing else, and the
-    row takes no trigger cooldown."""
+    simultaneously", on `player_death`. Issue #3201 (2026-12-09) moved the row
+    to "When your health falls below 25%, all your active traps and gadgets
+    immediately trigger. (1 minute cd)": `health_falls_below` at 25 with a
+    trigger cooldown of 60 seconds. The action is `gadgets_cast_now`, on
+    `player_death` or `health_falls_below` and no other event, the value 100
+    and nothing else."""
 
-    WORDS = ("When you die, all your active traps and gadgets immediately "
-             "trigger simultaneously")
+    WORDS = ("When your health falls below 25%, all your active traps and "
+             "gadgets immediately trigger. (1 minute cd)")
     NAME = gen.row_name("Positive", WORDS[:48])
-    HEAL_WORDS = "On death all nearby enemies are healed for 10%-20% of their maximum HP"
+    HEAL_WORDS = ("When your health falls below 50%, nearby enemies are healed for "
+                  "10-20% of their maximum health. (1 minute cd)")
     ENCHANTMENTS = [
         ["Positives", "Type", "Weight", "Column 4", None,
          "Negatives", "Type", "Weight", "Tags"],
-        [WORDS, "Generic", 4, "Trigger.OnDeath, Type.Trap, Type.Deployable", None,
+        [WORDS, "Generic", 4, "Trigger.LowLife, Type.Trap, Type.Deployable", None,
          "You have 20% less hp.", "Generic", 3, "Stat.Defense.Life"],
-        [HEAL_WORDS, "Generic", 4, "Trigger.OnDeath", None,
+        [HEAL_WORDS, "Generic", 4, "Trigger.LowLife", None,
          None, None, None, None],
     ]
     HEADER = TestScaleStepHigh.HEADER
@@ -9839,13 +9843,13 @@ class TestGadgetsCastNowAtTheWearersDeath:
 
     def fires(self, tmp_path, changes):
         values = {"Enchantment": self.NAME, "Effect": self.WORDS,
-                  "Action": "gadgets_cast_now", "Action Event": "player_death",
-                  "Value Low": 100}
+                  "Action": "gadgets_cast_now", "Action Event": "health_falls_below",
+                  "Event Value": 25, "Trigger Cooldown": 60, "Value Low": 100}
         values.update(changes)
         return self.book(tmp_path, values)
 
     def test_the_row_name_is_the_shipped_enchantments(self):
-        assert self.NAME == "Positive_When_you_die_all_your_active_traps_and_gadgets"
+        assert self.NAME == "Positive_When_your_health_falls_below_25_all_your_activ"
         shipped = (pathlib.Path(__file__).resolve().parents[2] / "game" / "Data"
                    / "EnchantmentsPositive.csv").read_text(encoding="utf-8")
         assert f"\n{self.NAME}," in shipped
@@ -9856,30 +9860,33 @@ class TestGadgetsCastNowAtTheWearersDeath:
         assert out[0]["Enchantment"] == self.NAME
         assert (out[0]["Action"], out[0]["ActionEvent"], out[0]["ValueLow"],
                 out[0]["ValueHigh"], out[0]["TriggerCooldown"], out[0]["RequiredTags"],
-                out[0]["FractionOf"], out[0]["Scale"], out[0]["Condition"]) == (
-            "gadgets_cast_now", "player_death", 100.0, 100.0, 0.0, "", "", "", "")
+                out[0]["FractionOf"], out[0]["Scale"], out[0]["Condition"],
+                out[0]["EventValue"]) == (
+            "gadgets_cast_now", "health_falls_below", 100.0, 100.0, 60.0, "", "", "",
+            "", 25.0)
 
     def test_the_ruled_row_passes_the_whole_sheets_validation(self, tmp_path):
         out = gen.enchantment_effects(self.fires(tmp_path, {}))
         assert gen.validate_enchantment_effects({"EnchantmentEffects": out}, set()) == []
 
-    def test_the_action_takes_no_trigger_cooldown(self):
-        assert not gen.takes_a_trigger_cooldown(gen.GADGETS_CAST_NOW_ACTION)
+    def test_the_action_takes_a_trigger_cooldown_and_is_not_a_pool(self):
+        """Issue #3201: a health line can be crossed again after healing, so
+        the ruled row states 60 seconds; until then this action took none."""
+        assert gen.takes_a_trigger_cooldown(gen.GADGETS_CAST_NOW_ACTION)
         assert gen.GADGETS_CAST_NOW_ACTION not in gen.POOL_ACTIONS
 
-    def test_control_another_action_on_the_death_may_state_a_trigger_cooldown(
-            self, tmp_path):
-        """So the refusal below is this action's own and not the event's."""
-        out = gen.enchantment_effects(self.book(tmp_path, {
-            "Enchantment": gen.row_name("Positive", self.HEAL_WORDS[:48]),
-            "Effect": self.HEAL_WORDS, "Action": "heal_nearby_enemies",
-            "Action Event": "player_death", "Value Low": 10, "Value High": 20,
-            "Trigger Cooldown": 1}))
-        assert out[0]["TriggerCooldown"] == 1.0
+    def test_with_no_cooldown_stated_the_row_waits_for_nothing(self, tmp_path):
+        """The control for the 60 carried above: the generator gives this
+        action no default, so the 60 is the row's own."""
+        out = gen.enchantment_effects(self.fires(tmp_path, {"Trigger Cooldown": None}))
+        assert out[0]["TriggerCooldown"] == 0.0
 
-    def test_a_stated_trigger_cooldown_is_refused(self, tmp_path):
-        with pytest.raises(gen.DataError, match="states a Trigger Cooldown"):
-            gen.enchantment_effects(self.fires(tmp_path, {"Trigger Cooldown": 1}))
+    def test_the_row_on_the_players_death_still_passes(self, tmp_path):
+        """`player_death` is still an event the engine acts on for it, with no
+        Event Value, which only `health_falls_below` reads."""
+        out = gen.enchantment_effects(self.fires(tmp_path, {
+            "Action Event": "player_death", "Event Value": None}))
+        assert (out[0]["ActionEvent"], out[0]["EventValue"]) == ("player_death", 0.0)
 
     def test_the_name_misspelt_is_refused(self, tmp_path):
         with pytest.raises(gen.DataError, match="which is not one the game has"):
@@ -9889,11 +9896,12 @@ class TestGadgetsCastNowAtTheWearersDeath:
                                        "every_seconds", "skill_use", None])
     def test_the_row_on_any_other_event_is_refused(self, tmp_path, event):
         with pytest.raises(gen.DataError,
-                           match="at the wearer's death and at nothing else"):
-            gen.enchantment_effects(self.fires(tmp_path, {"Action Event": event}))
+                           match="fires its wearer's gadgets on the event"):
+            gen.enchantment_effects(self.fires(tmp_path, {"Action Event": event,
+                                                          "Event Value": None}))
 
-    def test_the_list_of_events_is_the_players_death_alone(self):
-        assert gen.GADGETS_CAST_NOW_EVENTS == ("player_death",)
+    def test_the_list_of_events_is_the_players_death_and_the_health_line(self):
+        assert gen.GADGETS_CAST_NOW_EVENTS == ("player_death", "health_falls_below")
         assert set(gen.GADGETS_CAST_NOW_EVENTS) <= gen.action_events()
 
     @pytest.mark.parametrize("value", [50, 0, 200])
@@ -10691,8 +10699,10 @@ class TestTheFiveHooksOnATrapsOwnBlow(GadgetRowsOnAMadeUpSheet):
 class TestTheTwoActionsOnTheWearersOtherTraps(GadgetRowsOnAMadeUpSheet):
     """Traps layer 5, ruled 2026-10-22 by the coordinating session (H1 to H11)
     and, on H5, by the owner, built ahead of its rows: `arm_traps_nearby` and
-    `trigger_traps_nearby`, each with its value the radius in metres (nought at
-    the wearer's death) and Scale Max Steps 1 for the nearest trap alone. Each
+    `trigger_traps_nearby`, each with its value the radius in metres (nought on
+    `player_death` and `health_falls_below`) and Scale Max Steps 1 for the
+    nearest trap alone. Issue #3201 (2026-12-09) moved P083 from the death to
+    `health_falls_below` at 25 with a trigger cooldown of 60 seconds. Each
     of the six proposed rows is carried through under its real sentence, read
     from the shipped sheet by the name `row_name` derives, and refused by
     nothing; each wrong shape is refused by name."""
@@ -10720,10 +10730,10 @@ class TestTheTwoActionsOnTheWearersOtherTraps(GadgetRowsOnAMadeUpSheet):
                  "meters is triggered immediately",
          {"Action": "trigger_traps_nearby", "Action Event": "gadget_destroyed",
           "Value Low": 10, "Required Tags": "Type.Deployable", "Scale Max Steps": 1}),
-        ("P083", "When you die, all your active traps and gadgets immediately "
-                 "trigger simultaneously",
-         {"Action": "trigger_traps_nearby", "Action Event": "player_death",
-          "Value Low": 0}),
+        ("P083", "When your health falls below 25%, all your active traps and "
+                 "gadgets immediately trigger. (1 minute cd)",
+         {"Action": "trigger_traps_nearby", "Action Event": "health_falls_below",
+          "Event Value": 25, "Trigger Cooldown": 60, "Value Low": 0}),
     ]
 
     def validation(self, rows):
@@ -10749,12 +10759,14 @@ class TestTheTwoActionsOnTheWearersOtherTraps(GadgetRowsOnAMadeUpSheet):
                      row["FractionOf"], row["TriggerCooldown"]) for row in out] == [
                 ("", cells["Action"], cells["Action Event"], float(cells["Value Low"]),
                  high, cells.get("Scale Max Steps", 0), cells.get("Required Tags", ""),
-                 "", 0.0)], design
+                 "", float(cells.get("Trigger Cooldown", 0)))], design
             assert self.validation(out) == [], design
 
-    def test_the_names_are_the_engines_and_neither_is_a_pool_or_takes_a_trigger_cooldown(self):
-        """Read out of the C++ that defines them. THE CONTROL: a pool and an
-        action that takes a cooldown answer the other way."""
+    def test_the_names_are_the_engines_neither_is_a_pool_and_only_setting_off_takes_a_cooldown(self):
+        """Read out of the C++ that defines them. Setting traps off takes a
+        trigger cooldown since issue #3201, for P083 on `health_falls_below`;
+        arming still takes none. THE CONTROL: a pool and an action that takes a
+        cooldown answer the other way."""
         import re
         engine = (gen.PLAYER_CLASS_STATS_CPP.parents[1] / "AbilitySystem"
                   / "CataclysmAbilitySystemComponent.cpp").read_text(encoding="utf-8")
@@ -10764,7 +10776,8 @@ class TestTheTwoActionsOnTheWearersOtherTraps(GadgetRowsOnAMadeUpSheet):
         assert defined["TriggerTrapsNearbyAction"] == gen.TRIGGER_TRAPS_NEARBY_ACTION
         for action in gen.TRAPS_NEARBY_ACTIONS:
             assert action not in gen.POOL_ACTIONS, action
-            assert not gen.takes_a_trigger_cooldown(action), action
+            assert gen.takes_a_trigger_cooldown(action) == (
+                action == gen.TRIGGER_TRAPS_NEARBY_ACTION), action
             assert set(gen.TRAPS_NEARBY_EVENTS[action]) <= gen.action_events(), action
         assert "health" in gen.POOL_ACTIONS
         assert gen.takes_a_trigger_cooldown(gen.SLOW_FOR_SECONDS_ACTION)
@@ -10783,6 +10796,8 @@ class TestTheTwoActionsOnTheWearersOtherTraps(GadgetRowsOnAMadeUpSheet):
                 ("P083", {"Value Low": 5}, "so the radius is 0, every trap"),
                 ("P083", {"Scale Max Steps": 1}, "acts on every trap, so the column"),
                 ("P083", {"Required Tags": "Type.Trap"}, "That event carries no tags"),
+                ("P083", {"Action Event": "player_death", "Event Value": None,
+                          "Value Low": 5}, "so the radius is 0, every trap"),
                 ("P220", {"Value Low": 0}, "The radius is above 0")):
             words, cells = self.row(design)
             with pytest.raises(gen.DataError, match=re.escape(said)):

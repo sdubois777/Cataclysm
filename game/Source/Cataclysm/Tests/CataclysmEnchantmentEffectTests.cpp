@@ -8845,71 +8845,6 @@ bool FCataclysmDeployableCapRowTest::RunTest(const FString&)
 	return true;
 }
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmAurasEndAtDeathRowTest,
-	"Cataclysm.Enchantments.TheBuffsRemovedOnDeathRowEndsARunningAura",
-	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
-
-/**
- * "When you die all your buffs are removed", worn, ends a running aura when a
- * death is cleared, and a wearer without it keeps its aura. Issue #1833, kept by
- * the owner on 2026-09-25: death already ends every self buff, and leaves an
- * aura running, which is what this drawback changes.
- */
-bool FCataclysmAurasEndAtDeathRowTest::RunTest(const FString&)
-{
-	using namespace CataclysmEnchantmentEffectTest;
-	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
-	if (!TestNotNull(TEXT("a world"), World))
-	{
-		return false;
-	}
-	ON_SCOPE_EXIT { World->DestroyWorld(false); };
-
-	const auto AuraRunsAfterDeath = [&](const TCHAR* Drawback, int32& OutEnded) -> int32
-	{
-		FWearer Wearer(World);
-		UCataclysmAbilitySystemComponent* ASC = Wearer.AbilitySystem;
-		FCataclysmItem Removed;
-		FCataclysmItem AlsoRemoved;
-		ECataclysmGearSlot Slot = ECataclysmGearSlot::Count;
-		Wearer.Equipment->Equip(Carrying(TEXT("Head_Helm"), BenefitWithNoEffect, Drawback),
-								Removed, AlsoRemoved, Slot);
-		Wearer.Equipment->RefreshAttributes(ASC);
-
-		const FGameplayAbilitySpecHandle Handle = ASC->GiveAbilityInSlot(
-			UCataclysmAuraSkill::StaticClass(), ECataclysmAbilitySlot::Aura,
-			/*Level=*/100, Wearer.Actor);
-		FGameplayAbilitySpec* Spec = ASC->FindAbilitySpecFromHandle(Handle);
-		UCataclysmAuraSkill* Ring = Spec ? Cast<UCataclysmAuraSkill>(Spec->GetPrimaryInstance()) : nullptr;
-		if (!Ring)
-		{
-			return -1;
-		}
-		Ring->ManaCostOverride = 0.0f;
-		// AND ROOM FOR ITS RESERVATION OF 50, since 2026-11-27: the vital set's default pool is exactly 50.
-		ASC->SetNumericAttributeBase(UCataclysmVitalAttributeSet::GetMaxManaAttribute(), 1000.0f);
-		ASC->SetNumericAttributeBase(UCataclysmVitalAttributeSet::GetManaAttribute(), 1000.0f);
-		if (!ASC->TryActivateAbility(Handle))
-		{
-			return -1;
-		}
-		OutEnded = ASC->ClearWhatDeathEnds().AurasEnded;
-		const FGameplayAbilitySpec* After = ASC->FindAbilitySpecFromHandle(Handle);
-		return After && After->IsActive() ? 1 : 0;
-	};
-
-	int32 Ended = -1;
-	TestEqual(TEXT("without the drawback the aura still runs after a death"),
-		AuraRunsAfterDeath(DrawbackWithNoEffect, Ended), 1);
-	TestEqual(TEXT("and no aura was counted as ended"), Ended, 0);
-
-	Ended = -1;
-	TestEqual(TEXT("with it the aura has ended"),
-		AuraRunsAfterDeath(TEXT("Negative_When_you_die_all_your_buffs_are_removed"), Ended), 0);
-	TestEqual(TEXT("and one aura was counted as ended"), Ended, 1);
-	return true;
-}
-
 namespace CataclysmSkillChargesTest
 {
 	using ESlot = ECataclysmAbilitySlot;
@@ -11974,19 +11909,21 @@ bool FCataclysmDivineRetributionRowTest::RunTest(const FString&)
 	return true;
 }
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmDeathHealsEnemiesRowTest,
-	"Cataclysm.Enchantments.TheDeathRowHealsNearbyEnemiesByItsRolledShareThroughARealDeath",
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmLowHealthHealsEnemiesRowTest,
+	"Cataclysm.Enchantments.TheHealEnemiesRowHealsNearbyEnemiesByItsRolledShareWhenHealthFallsBelowHalf",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
 /**
- * "On death all nearby enemies are healed for 10%-20% of their maximum HP".
- * Issue #1833 group D part 3: `heal_nearby_enemies` 10 to 20 on `player_death`.
- * WORN BY A PLAYER who dies through a real blow, read against the roll the item
- * gave the row.
+ * "When your health falls below 50%, nearby enemies are healed for 10-20% of their maximum health. (1 minute cd)".
+ * Issue #3201 (2026-12-09): `heal_nearby_enemies` 10 to 20 on `health_falls_below` at 50, where it was "On death all
+ * nearby enemies are healed for 10%-20% of their maximum HP" on `player_death`. WORN BY A PLAYER whose health is set by
+ * hand, which raises `health_falls_below` as a blow does, read against the roll the item gave the row. TWO CONTROLS,
+ * READ FIRST: a fall to 60% heals nobody, and `player_death` raised on the player heals nobody.
  */
-bool FCataclysmDeathHealsEnemiesRowTest::RunTest(const FString&)
+bool FCataclysmLowHealthHealsEnemiesRowTest::RunTest(const FString&)
 {
 	using namespace CataclysmEnchantmentEffectTest;
+	using namespace CataclysmHealthThresholdRowTest;
 	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
 	if (!TestNotNull(TEXT("a world"), World))
 	{
@@ -11997,11 +11934,11 @@ bool FCataclysmDeathHealsEnemiesRowTest::RunTest(const FString&)
 	ACataclysmPlayerState* PlayerState = World->SpawnActor<ACataclysmPlayerState>();
 	ACataclysmPlayerCharacter* Character = World->SpawnActor<ACataclysmPlayerCharacter>(
 		FVector::ZeroVector, FRotator::ZeroRotator);
-	ACataclysmEnemyCharacter* Killer = World->SpawnActor<ACataclysmEnemyCharacter>(
+	ACataclysmEnemyCharacter* Near = World->SpawnActor<ACataclysmEnemyCharacter>(
 		FVector(300.0f, 0.0f, 0.0f), FRotator::ZeroRotator);
 	if (!TestNotNull(TEXT("a player state"), PlayerState)
 		|| !TestNotNull(TEXT("a player character"), Character)
-		|| !TestNotNull(TEXT("an enemy three metres away"), Killer))
+		|| !TestNotNull(TEXT("an enemy three metres away"), Near))
 	{
 		return false;
 	}
@@ -12020,56 +11957,67 @@ bool FCataclysmDeathHealsEnemiesRowTest::RunTest(const FString&)
 	FCataclysmItem AlsoRemoved;
 	ECataclysmGearSlot Slot = ECataclysmGearSlot::Count;
 	Equipment->Equip(Carrying(TEXT("Head_Helm"), BenefitWithNoEffect,
-		TEXT("Negative_On_death_all_nearby_enemies_are_healed_for_10_2")),
+		TEXT("Negative_When_your_health_falls_below_50_nearby_enemies")),
 		Removed, AlsoRemoved, Slot);
 	Equipment->RefreshAttributes(AbilitySystem);
 	float Share = -1.0f;
 	for (const FCataclysmPoolAction& Action : AbilitySystem->GetPoolActions())
 	{
-		if (Action.Nearby == ECataclysmNearbyAction::HealEnemies)
+		if (Action.Nearby == ECataclysmNearbyAction::HealEnemies && Action.Event == FName(TEXT("health_falls_below")))
 		{
 			Share = Action.Percent;
 		}
 	}
-	if (!TestTrue(*FString::Printf(TEXT("the worn row gave a heal between 10 and 20: %.2f"), Share),
+	if (!TestTrue(*FString::Printf(TEXT("the worn row gave a heal between 10 and 20 on health_falls_below: %.2f. If "
+										"not, DT_EnchantmentEffects may be older than the row: run "
+										"tools/generate_datatable_assets.py"), Share),
 			Share >= 10.0f && Share <= 20.0f))
 	{
 		return false;
 	}
 
-	Killer->SetHealth(1000.0f);
-	UAbilitySystemComponent* KillerSystem = UCataclysmTargeting::AbilitySystemOf(Killer);
-	if (!TestNotNull(TEXT("the enemy's ability system"), KillerSystem))
+	Near->SetHealth(1000.0f);
+	UAbilitySystemComponent* NearSystem = UCataclysmTargeting::AbilitySystemOf(Near);
+	if (!TestNotNull(TEXT("the enemy's ability system"), NearSystem))
 	{
 		return false;
 	}
-	KillerSystem->SetNumericAttributeBase(UCataclysmVitalAttributeSet::GetHealthAttribute(), 500.0f);
+	NearSystem->SetNumericAttributeBase(UCataclysmVitalAttributeSet::GetHealthAttribute(), 500.0f);
+	const auto NearHealth = [NearSystem]()
+	{
+		return NearSystem->GetNumericAttribute(UCataclysmVitalAttributeSet::GetHealthAttribute());
+	};
+	SetHealth(AbilitySystem, 1000.0f, 1000.0f);
 
-	UCataclysmSkillEffects::ApplyDirectDamage(Killer, Character, 100000.0f);
-	if (!TestTrue(TEXT("the player died"), UCataclysmSkillEffects::IsDead(Character)))
-	{
-		return false;
-	}
-	TestEqual(TEXT("the enemy nearby is healed by the rolled share of its maximum"),
-		KillerSystem->GetNumericAttribute(UCataclysmVitalAttributeSet::GetHealthAttribute()),
-		500.0f + 1000.0f * Share / 100.0f, 0.01f);
+	// THE TWO CONTROLS, READ FIRST.
+	SetHealth(AbilitySystem, 1000.0f, 600.0f);
+	TestEqual(TEXT("control: a fall to 60% heals nobody"), NearHealth(), 500.0f, 0.01f);
+	AbilitySystem->ActOnEvent(FName(TEXT("player_death")), /*EventTags=*/nullptr, /*EventAmount=*/0.0f, /*bLanded=*/true);
+	TestEqual(TEXT("control: player_death heals nobody"), NearHealth(), 500.0f, 0.01f);
+
+	SetHealth(AbilitySystem, 1000.0f, 400.0f);
+	TestEqual(TEXT("a fall to 40% heals the enemy nearby by the rolled share of its maximum"),
+		NearHealth(), 500.0f + 1000.0f * Share / 100.0f, 0.01f);
 	return true;
 }
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmDeathDealsRemainingRowTest,
-	"Cataclysm.Enchantments.TheDeathRowDealsTheRemainingDamageOfTheWearersDoTsThroughARealDeath",
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmLowHealthDealsRemainingRowTest,
+	"Cataclysm.Enchantments.TheRemainingDamageRowDealsTheWearersDoTsWhenHealthFallsBelowAQuarter",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
 /**
- * "When you die, all active DoTs on nearby enemies instantly deal their remaining
- * damage". Issue #1833 group D part 4: `dot_remaining_nearby` 100 on
- * `player_death`. WORN BY A PLAYER whose poison has run two of its ten ticks on an
- * enemy three metres away; the player dies through a real blow, and the enemy
- * takes the eight ticks left at once and the poison ends.
+ * "When your health falls below 25%, all damage-over-time effects on nearby enemies instantly deal their remaining
+ * damage. (1 minute cd)". Issue #3201 (2026-12-09): `dot_remaining_nearby` 100 on `health_falls_below` at 25, where it
+ * was "When you die, all active DoTs on nearby enemies instantly deal their remaining damage" on `player_death`. WORN BY
+ * A PLAYER whose poison has run two of its ten ticks on an enemy three metres away, and whose health is set by hand,
+ * which raises `health_falls_below` as a blow does. TWO CONTROLS, READ FIRST: a fall to 30% deals nothing, and
+ * `player_death` raised on the player deals nothing. Then a fall to 20% deals the eight ticks left at once and the
+ * poison ends.
  */
-bool FCataclysmDeathDealsRemainingRowTest::RunTest(const FString&)
+bool FCataclysmLowHealthDealsRemainingRowTest::RunTest(const FString&)
 {
 	using namespace CataclysmEnchantmentEffectTest;
+	using namespace CataclysmHealthThresholdRowTest;
 	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
 	if (!TestNotNull(TEXT("a world"), World))
 	{
@@ -12107,18 +12055,22 @@ bool FCataclysmDeathDealsRemainingRowTest::RunTest(const FString&)
 	FCataclysmItem AlsoRemoved;
 	ECataclysmGearSlot Slot = ECataclysmGearSlot::Count;
 	Equipment->Equip(Carrying(TEXT("Head_Helm"),
-		TEXT("Positive_When_you_die_all_active_DoTs_on_nearby_enemies"), DrawbackWithNoEffect),
+		TEXT("Positive_When_your_health_falls_below_25_all_damage_ove"), DrawbackWithNoEffect),
 		Removed, AlsoRemoved, Slot);
 	Equipment->RefreshAttributes(AbilitySystem);
 	float Share = -1.0f;
 	for (const FCataclysmPoolAction& Action : AbilitySystem->GetPoolActions())
 	{
-		if (Action.RemainingDamage == ECataclysmRemainingDamage::Nearby)
+		if (Action.RemainingDamage == ECataclysmRemainingDamage::Nearby
+			&& Action.Event == FName(TEXT("health_falls_below")))
 		{
 			Share = Action.Percent;
 		}
 	}
-	if (!TestEqual(TEXT("the worn row deals all of the remaining damage"), Share, 100.0f, 0.01f)
+	SetHealth(AbilitySystem, 1000.0f, 1000.0f);
+	if (!TestEqual(TEXT("the worn row deals all of the remaining damage on health_falls_below. If not, "
+						"DT_EnchantmentEffects may be older than the row: run tools/generate_datatable_assets.py"),
+			Share, 100.0f, 0.01f)
 		|| !TestTrue(TEXT("the player poisons the enemy"),
 			UCataclysmSkillEffects::ApplyDamageOverTime(Character, Near, /*DamagePerTick=*/10.0f,
 				/*DurationSeconds=*/10.0f, Poison, /*bScalesWithInstigator=*/false)))
@@ -12128,24 +12080,173 @@ bool FCataclysmDeathDealsRemainingRowTest::RunTest(const FString&)
 
 	CataclysmTestWorld::RunClock(World, 2.5f);
 	const UAbilitySystemComponent* NearSystem = UCataclysmTargeting::AbilitySystemOf(Near);
-	const float Before = NearSystem->GetNumericAttribute(UCataclysmVitalAttributeSet::GetHealthAttribute());
+	const auto NearHealth = [NearSystem]()
+	{
+		return NearSystem->GetNumericAttribute(UCataclysmVitalAttributeSet::GetHealthAttribute());
+	};
+	const float Before = NearHealth();
 	const float EachTick = (1000.0f - Before) / 2.0f;
 	if (!TestTrue(*FString::Printf(TEXT("two ticks landed, %.2f each"), EachTick), EachTick > 0.0f))
 	{
 		return false;
 	}
 
-	UCataclysmSkillEffects::ApplyDirectDamage(Near, Character, 100000.0f);
-	if (!TestTrue(TEXT("the player died"), UCataclysmSkillEffects::IsDead(Character)))
+	// THE TWO CONTROLS, READ FIRST.
+	SetHealth(AbilitySystem, 1000.0f, 300.0f);
+	TestEqual(TEXT("control: a fall to 30% deals nothing"), NearHealth(), Before, 0.01f);
+	AbilitySystem->ActOnEvent(FName(TEXT("player_death")), /*EventTags=*/nullptr, /*EventAmount=*/0.0f, /*bLanded=*/true);
+	TestEqual(TEXT("control: player_death deals nothing"), NearHealth(), Before, 0.01f);
+
+	SetHealth(AbilitySystem, 1000.0f, 200.0f);
+	TestEqual(TEXT("a fall to 20% deals the eight ticks left at once"), NearHealth(), Before - 8.0f * EachTick, 0.05f);
+	TestEqual(TEXT("and the poison has ended"),
+		NearSystem->GetActiveEffects(FGameplayEffectQuery::MakeQuery_MatchAnyOwningTags(
+			FGameplayTagContainer(Poison))).Num(), 0);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmBuffsRemovedRowTest,
+	"Cataclysm.Enchantments.TheBuffsRemovedRowEndsRunningSelfBuffsAndAurasWhenHealthFallsBelowHalf",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * "When your health falls below 50%, all your buffs are removed. (1 minute cd)". Issue #3201 (2026-12-09): the action
+ * `end_buffs` on `health_falls_below` at 50 with a trigger cooldown of 60 seconds. The owner said "time self buffs
+ * too", so it ends a running timed self buff AND a running aura, and nothing else. Until #3201 the row was "When you
+ * die all your buffs are removed", the stat `auras_end_at_death`, which ended auras at a death.
+ *
+ * WORN BY A WEARER whose health is set by hand, which raises `health_falls_below` as a blow does. TWO CONTROLS, READ
+ * FIRST: a fall to 60% ends nothing, and `player_death` raised on the wearer ends nothing. Then a fall to 40% ends both,
+ * and leaves a Heavy cooldown and an own stack as they were. THE MINUTE: a fresh self buff survives a second fall inside
+ * 60 seconds, and ends at a fall after it.
+ */
+bool FCataclysmBuffsRemovedRowTest::RunTest(const FString&)
+{
+	using namespace CataclysmEnchantmentEffectTest;
+	using namespace CataclysmHealthThresholdRowTest;
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a world"), World))
 	{
 		return false;
 	}
-	TestEqual(TEXT("the enemy takes the eight ticks left at once"),
-		NearSystem->GetNumericAttribute(UCataclysmVitalAttributeSet::GetHealthAttribute()),
-		Before - 8.0f * EachTick, 0.05f);
-	TestEqual(TEXT("and the poison ends"),
-		NearSystem->GetActiveEffects(FGameplayEffectQuery::MakeQuery_MatchAnyOwningTags(
-			FGameplayTagContainer(Poison))).Num(), 0);
+	ON_SCOPE_EXIT { World->DestroyWorld(false); };
+
+	FWearer Wearer(World);
+	UCataclysmAbilitySystemComponent* ASC = Wearer.AbilitySystem;
+	FCataclysmItem Removed;
+	FCataclysmItem AlsoRemoved;
+	ECataclysmGearSlot Slot = ECataclysmGearSlot::Count;
+	Wearer.Equipment->Equip(Carrying(TEXT("Head_Helm"), BenefitWithNoEffect,
+		TEXT("Negative_When_your_health_falls_below_50_all_your_buffs")), Removed, AlsoRemoved, Slot);
+	Wearer.Equipment->RefreshAttributes(ASC);
+	int32 Rows = 0;
+	for (const FCataclysmPoolAction& Action : ASC->GetPoolActions())
+	{
+		Rows += Action.bEndBuffs && Action.Event == FName(TEXT("health_falls_below")) ? 1 : 0;
+	}
+	if (!TestEqual(TEXT("the worn row is one action ending buffs on health_falls_below. If not, DT_EnchantmentEffects "
+						"may be older than the row: run tools/generate_datatable_assets.py"), Rows, 1))
+	{
+		return false;
+	}
+	SetHealth(ASC, 1000.0f, 1000.0f);
+	// ROOM FOR THE AURA'S RESERVATION OF 50, and mana for nothing else: every skill here costs nothing.
+	ASC->SetNumericAttributeBase(UCataclysmVitalAttributeSet::GetMaxManaAttribute(), 1000.0f);
+	ASC->SetNumericAttributeBase(UCataclysmVitalAttributeSet::GetManaAttribute(), 1000.0f);
+
+	// A RUNNING TIMED SELF BUFF IN `SkillSlot`, or an invalid handle with the reason reported.
+	const auto StartsSelfBuff = [&](ECataclysmAbilitySlot SkillSlot) -> FGameplayAbilitySpecHandle
+	{
+		const FGameplayAbilitySpecHandle Handle = ASC->GiveAbilityInSlot(
+			UCataclysmSelfBuffSkill::StaticClass(), SkillSlot, /*Level=*/100, Wearer.Actor);
+		FGameplayAbilitySpec* Spec = ASC->FindAbilitySpecFromHandle(Handle);
+		UCataclysmSelfBuffSkill* Buff = Spec ? Cast<UCataclysmSelfBuffSkill>(Spec->GetPrimaryInstance()) : nullptr;
+		if (!Buff)
+		{
+			AddError(TEXT("set-up: no self buff was given"));
+			return FGameplayAbilitySpecHandle();
+		}
+		Buff->SkillName = TEXT("Test Buff");
+		Buff->Params = UCataclysmSkillShapes::ParseParams(TEXT("Duration=300"));
+		Buff->ManaCostOverride = 0.0f;
+		if (!ASC->TryActivateAbility(Handle, /*bAllowRemoteActivation=*/false))
+		{
+			AddError(TEXT("set-up: the self buff was not cast"));
+			return FGameplayAbilitySpecHandle();
+		}
+		return Handle;
+	};
+	const auto Runs = [ASC](const FGameplayAbilitySpecHandle& Handle)
+	{
+		const FGameplayAbilitySpec* Spec = ASC->FindAbilitySpecFromHandle(Handle);
+		return Spec && Spec->IsActive();
+	};
+
+	const FGameplayAbilitySpecHandle Buff = StartsSelfBuff(ECataclysmAbilitySlot::Support);
+	const FGameplayAbilitySpecHandle AuraHandle = ASC->GiveAbilityInSlot(
+		UCataclysmAuraSkill::StaticClass(), ECataclysmAbilitySlot::Aura, /*Level=*/100, Wearer.Actor);
+	FGameplayAbilitySpec* AuraSpec = ASC->FindAbilitySpecFromHandle(AuraHandle);
+	UCataclysmAuraSkill* Aura = AuraSpec ? Cast<UCataclysmAuraSkill>(AuraSpec->GetPrimaryInstance()) : nullptr;
+	if (!Buff.IsValid() || !TestNotNull(TEXT("set-up: an aura"), Aura))
+	{
+		return false;
+	}
+	Aura->ManaCostOverride = 0.0f;
+	if (!TestTrue(TEXT("set-up: the aura is switched on"), ASC->TryActivateAbility(AuraHandle))
+		|| !TestTrue(TEXT("set-up: the self buff runs"), Runs(Buff))
+		|| !TestTrue(TEXT("set-up: the aura runs"), Runs(AuraHandle)))
+	{
+		return false;
+	}
+
+	// WHAT IT MUST LEAVE ALONE: a Heavy cooldown, a timed effect granting the Heavy slot's cooldown tag as a cast does,
+	// and an own stack of a row's kind.
+	const FGameplayTag HeavyCooldown = UCataclysmSkillSlots::CooldownTag(ECataclysmAbilitySlot::Heavy);
+	UGameplayEffect* Cooldown = NewObject<UGameplayEffect>(GetTransientPackage(),
+		MakeUniqueObjectName(GetTransientPackage(), UGameplayEffect::StaticClass(), FName(TEXT("BuffsRowCooldown"))));
+	Cooldown->DurationPolicy = EGameplayEffectDurationType::HasDuration;
+	Cooldown->DurationMagnitude = FGameplayEffectModifierMagnitude(FScalableFloat(300.0f));
+	FInheritedTagContainer Granted;
+	Granted.Added.AddTag(HeavyCooldown);
+	Cooldown->FindOrAddComponent<UTargetTagsGameplayEffectComponent>().SetAndApplyTargetTagChanges(Granted);
+	ASC->ApplyGameplayEffectToSelf(Cooldown, 1.0f, ASC->MakeEffectContext());
+	const FName Stack(TEXT("BuffsRowTest:own_stack"));
+	ASC->GrantOwnStack(Stack, /*WindowSeconds=*/300.0f, /*Cap=*/5);
+	if (!TestTrue(TEXT("set-up: the Heavy slot is cooling down"), ASC->HasMatchingGameplayTag(HeavyCooldown))
+		|| !TestEqual(TEXT("set-up: one own stack is held"), ASC->OwnStacksHeld(Stack), 1))
+	{
+		return false;
+	}
+
+	// THE TWO CONTROLS, READ FIRST.
+	SetHealth(ASC, 1000.0f, 600.0f);
+	TestTrue(TEXT("control: a fall to 60% leaves the self buff running"), Runs(Buff));
+	TestTrue(TEXT("control: and the aura"), Runs(AuraHandle));
+	ASC->ActOnEvent(FName(TEXT("player_death")), /*EventTags=*/nullptr, /*EventAmount=*/0.0f, /*bLanded=*/true);
+	TestTrue(TEXT("control: player_death leaves the self buff running"), Runs(Buff));
+	TestTrue(TEXT("control: and the aura"), Runs(AuraHandle));
+
+	// THE FALL BELOW HALF.
+	SetHealth(ASC, 1000.0f, 400.0f);
+	TestFalse(TEXT("a fall to 40% ends the running self buff"), Runs(Buff));
+	TestFalse(TEXT("and the running aura"), Runs(AuraHandle));
+	TestTrue(TEXT("and leaves the Heavy cooldown running"), ASC->HasMatchingGameplayTag(HeavyCooldown));
+	TestEqual(TEXT("and the own stack held"), ASC->OwnStacksHeld(Stack), 1);
+
+	// THE MINUTE. A fresh self buff in another slot, whose cooldown tag nothing has granted.
+	SetHealth(ASC, 1000.0f, 1000.0f);
+	const FGameplayAbilitySpecHandle Second = StartsSelfBuff(ECataclysmAbilitySlot::Special);
+	if (!Second.IsValid() || !TestTrue(TEXT("set-up: a second self buff runs"), Runs(Second)))
+	{
+		return false;
+	}
+	World->TimeSeconds += 30.0f;
+	SetHealth(ASC, 1000.0f, 400.0f);
+	TestTrue(TEXT("a second fall 30 seconds later ends nothing: the row waits a minute"), Runs(Second));
+	World->TimeSeconds += 31.0f;
+	SetHealth(ASC, 1000.0f, 1000.0f);
+	SetHealth(ASC, 1000.0f, 400.0f);
+	TestFalse(TEXT("a fall 61 seconds after the first ends it"), Runs(Second));
 	return true;
 }
 
@@ -28458,21 +28559,22 @@ bool FCataclysmDeployableSelfBlastRowTest::RunTest(const FString&)
 }
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmDeathTriggersGadgetsRowTest,
-	"Cataclysm.Enchantments.TheWornDeathTriggerGivesItsWearerTheActionThatFiresItsGadgetsAtItsDeath",
+	"Cataclysm.Enchantments.TheWornLowHealthTriggerGivesItsWearerTheActionThatFiresItsGadgetsBelowAQuarterOnceAMinute",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
 /**
- * "When you die, all your active traps and gadgets immediately trigger simultaneously", the gadget half, ruled
- * 2026-10-19 (Q1, C1-C5, J1, J2): the action `gadgets_cast_now` on `player_death`. WORN by a real player, against a
+ * "When your health falls below 25%, all your active traps and gadgets immediately trigger. (1 minute cd)", the gadget
+ * half: the action `gadgets_cast_now`, ruled 2026-10-19 (Q1, C1-C5, J1, J2) on `player_death` and moved by issue #3201
+ * (2026-12-09) to `health_falls_below` at 25 with a trigger cooldown of 60 seconds. WORN by a real player, against a
  * CONTROL wearing a benefit with no effect, each with the same drawback with no effect. The test counts the worn
- * actions that are this one and answer `player_death`; what the death then does to each skill gadget is
- * `Cataclysm.DeathTriggersGadgets.`'s, where gadgets are placed and the wearer dies. ONE assertion on the case, so on
- * assets built before the row it fails once, and only there.
+ * actions that are this one, answer `health_falls_below` at 25 and wait 60 seconds; what a fall then does to each skill
+ * gadget is `Cataclysm.DeathTriggersGadgets.`'s. A second control: the wearer holds none on `player_death`. On assets
+ * built before #3201 the two wearer assertions fail, and only they.
  */
 bool FCataclysmDeathTriggersGadgetsRowTest::RunTest(const FString&)
 {
 	using namespace CataclysmEnchantmentEffectTest;
-	const TCHAR* DeathTrigger = TEXT("Positive_When_you_die_all_your_active_traps_and_gadgets");
+	const TCHAR* DeathTrigger = TEXT("Positive_When_your_health_falls_below_25_all_your_activ");
 	CataclysmConsecutiveRowTest::FStriker Control(BenefitWithNoEffect, DrawbackWithNoEffect);
 	CataclysmConsecutiveRowTest::FStriker Wearer(DeathTrigger, DrawbackWithNoEffect);
 	if (!TestTrue(TEXT("a striker wearing a benefit with no effect"), Control.Ready())
@@ -28482,22 +28584,28 @@ bool FCataclysmDeathTriggersGadgetsRowTest::RunTest(const FString&)
 	}
 
 	int32 Held[2] = {0, 0};
+	int32 AtTheDeath[2] = {0, 0};
 	int32 Index = 0;
 	for (const CataclysmConsecutiveRowTest::FStriker* Striker : {&Control, &Wearer})
 	{
 		for (const FCataclysmPoolAction& Action : Striker->ASC->GetPoolActions())
 		{
-			Held[Index] += Action.bGadgetsCastNow && Action.Event == FName(TEXT("player_death")) ? 1 : 0;
+			Held[Index] += Action.bGadgetsCastNow && Action.Event == FName(TEXT("health_falls_below"))
+				&& FMath::IsNearlyEqual(Action.EventValue, 25.0f) && FMath::IsNearlyEqual(Action.TriggerCooldownSeconds, 60.0f)
+				? 1 : 0;
+			AtTheDeath[Index] += Action.bGadgetsCastNow && Action.Event == FName(TEXT("player_death")) ? 1 : 0;
 		}
 		++Index;
 	}
 
 	// THE CONTROL, READ FIRST: wearing a benefit with no effect, the wearer holds no such action.
-	TestEqual(TEXT("control: the wearer of a benefit with no effect holds no action firing its gadgets at its death"),
+	TestEqual(TEXT("control: the wearer of a benefit with no effect holds no action firing its gadgets below a line"),
 			  Held[0], 0);
-	TestEqual(TEXT("wearing the death trigger, the wearer holds one action firing its gadgets on player_death. If not, "
-				   "DT_EnchantmentEffects may be older than the row: run tools/generate_datatable_assets.py"),
+	TestEqual(TEXT("control: and none on player_death"), AtTheDeath[0], 0);
+	TestEqual(TEXT("wearing the row, the wearer holds one action firing its gadgets on health_falls_below at 25, once a "
+				   "minute. If not, DT_EnchantmentEffects may be older than the row: run tools/generate_datatable_assets.py"),
 			  Held[1], 1);
+	TestEqual(TEXT("and none firing them on player_death"), AtTheDeath[1], 0);
 	return true;
 }
 
@@ -28786,7 +28894,8 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmTrapLayerFiveRowsTest,
 
 /**
  * Traps layer 5, ruled 2026-10-22 (H1-H11, H5 (b) by the owner, G-1): six sentences, six rows, one of them the second row
- * of "When you die, all your active traps and gadgets immediately trigger simultaneously". WORN by real players, one
+ * of "When your health falls below 25%, all your active traps and gadgets immediately trigger. (1 minute cd)", until issue
+ * #3201 (2026-12-09) "When you die, all your active traps and gadgets immediately trigger simultaneously". WORN by real players, one
  * sentence each, against a CONTROL wearing a benefit with no effect, each with the same drawback with no effect. For
  * each, the test asks the one worn action its row reaches: arm or set off, on its event, nearest only or not. What each
  * then does in play is `Cataclysm.Traps.`'s. SIX assertions on the cases, one per worn sentence, so on assets built before
@@ -28800,7 +28909,7 @@ bool FCataclysmTrapLayerFiveRowsTest::RunTest(const FString&)
 	const TCHAR* GadgetArms = TEXT("Positive_When_a_gadget_is_destroyed_it_arms_all_traps_wit");
 	const TCHAR* Together = TEXT("Positive_Traps_trigger_simultaneously_when_any_one_of_the");
 	const TCHAR* GadgetSetsOff = TEXT("Positive_When_a_gadget_is_destroyed_the_nearest_active_t");
-	const TCHAR* AtTheDeath = TEXT("Positive_When_you_die_all_your_active_traps_and_gadgets");
+	const TCHAR* AtTheDeath = TEXT("Positive_When_your_health_falls_below_25_all_your_activ");
 	CataclysmConsecutiveRowTest::FStriker Control(BenefitWithNoEffect, DrawbackWithNoEffect);
 	CataclysmConsecutiveRowTest::FStriker NearestArmsWearer(NearestArms, DrawbackWithNoEffect);
 	CataclysmConsecutiveRowTest::FStriker ShockwaveWearer(Shockwave, DrawbackWithNoEffect);
@@ -28853,8 +28962,10 @@ bool FCataclysmTrapLayerFiveRowsTest::RunTest(const FString&)
 			  CountTrapActions(TogetherWearer, /*bArm=*/false, TEXT("trap_triggered"), /*bNearestOnly=*/false), 1);
 	TestEqual(TEXT("wearing the gadget-sets-off row, one action sets off the nearest trap on gadget_destroyed.") + Stale,
 			  CountTrapActions(GadgetSetsOffWearer, /*bArm=*/false, TEXT("gadget_destroyed"), /*bNearestOnly=*/true), 1);
-	TestEqual(TEXT("wearing the death row, one action sets off every trap on player_death.") + Stale,
-			  CountTrapActions(AtTheDeathWearer, /*bArm=*/false, TEXT("player_death"), /*bNearestOnly=*/false), 1);
+	TestEqual(TEXT("wearing the low-health row, one action sets off every trap on health_falls_below.") + Stale,
+			  CountTrapActions(AtTheDeathWearer, /*bArm=*/false, TEXT("health_falls_below"), /*bNearestOnly=*/false), 1);
+	TestEqual(TEXT("and none on player_death, which the row left with issue #3201"),
+			  CountTrapActions(AtTheDeathWearer, /*bArm=*/false, TEXT("player_death"), /*bNearestOnly=*/false), 0);
 	return true;
 }
 
