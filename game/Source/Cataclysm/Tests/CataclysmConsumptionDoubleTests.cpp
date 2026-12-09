@@ -11,6 +11,8 @@
 #include "AbilitySystem/CataclysmTargeting.h"
 #include "AbilitySystem/CataclysmTeams.h"
 #include "AbilitySystem/CataclysmVitalAttributeSet.h"
+#include "AbilitySystem/CataclysmGameplayAbility.h"
+#include "AbilitySystem/CataclysmSkillTemplates.h"
 #include "AbilitySystem/CataclysmWeaponSkills.h"
 #include "AbilitySystemComponent.h"
 #include "Character/CataclysmConsumptionDoubleCharacter.h"
@@ -35,6 +37,7 @@
 #include "Items/CataclysmInventoryComponent.h"
 #include "Items/CataclysmItem.h"
 #include "Items/CataclysmWearing.h"
+#include "Items/CataclysmWeaponSlotsComponent.h"
 #include "Kismet/GameplayStatics.h"
 #include "Misc/ScopeExit.h"
 #include "Player/CataclysmGameInstance.h"
@@ -1598,6 +1601,206 @@ bool FCataclysmConsumptionDoubleOwnTypesTest::RunTest(const FString& Parameters)
 	const FCataclysmWeaponSkill* Support = Double->SkillIn(ECataclysmAbilitySlot::Support);
 	TestTrue(TEXT("**its Support key holds something other than Carrion Crows**"),
 			 Support && Support->RowName != CarrionCrowsRow);
+	return true;
+}
+
+// ---------------------------------------------------------------------------
+// A change of gear that changes no skill keeps the granted skills. Issue #3215
+// ---------------------------------------------------------------------------
+
+namespace CataclysmDoubleHuntTest
+{
+	/** Every ability the player's weapon slots granted, by slot, with its spec handle. */
+	TMap<ECataclysmAbilitySlot, FGameplayAbilitySpecHandle> SlotSkillHandles(const ACataclysmPlayerCharacter* Player)
+	{
+		TMap<ECataclysmAbilitySlot, FGameplayAbilitySpecHandle> Out;
+		const UAbilitySystemComponent* Abilities = Player ? Player->GetAbilitySystemComponent() : nullptr;
+		const UCataclysmWeaponSlotsComponent* Slots =
+			Player ? Player->FindComponentByClass<UCataclysmWeaponSlotsComponent>() : nullptr;
+		if (!Abilities || !Slots)
+		{
+			return Out;
+		}
+		for (const FGameplayAbilitySpec& Spec : Abilities->GetActivatableAbilities())
+		{
+			const UCataclysmGameplayAbility* Instance = Cast<UCataclysmGameplayAbility>(Spec.GetPrimaryInstance());
+			if (Instance && Spec.SourceObject.Get() == Slots && Instance->Slot != ECataclysmAbilitySlot::None)
+			{
+				Out.Add(Instance->Slot, Spec.Handle);
+			}
+		}
+		return Out;
+	}
+
+	/** How many slots hold the same handle in both. */
+	int32 SlotsKeptTheirHandle(const TMap<ECataclysmAbilitySlot, FGameplayAbilitySpecHandle>& Before,
+							   const TMap<ECataclysmAbilitySlot, FGameplayAbilitySpecHandle>& After)
+	{
+		int32 Kept = 0;
+		for (const TPair<ECataclysmAbilitySlot, FGameplayAbilitySpecHandle>& Each : Before)
+		{
+			const FGameplayAbilitySpecHandle* Now = After.Find(Each.Key);
+			Kept += Now && *Now == Each.Value ? 1 : 0;
+		}
+		return Kept;
+	}
+}
+
+/**
+ * Issue #3215. Clearing the worn residue announces a change of gear, and before this every announcement took every
+ * slot skill back and granted it again, though nothing about the skills had changed; in the owner's game of
+ * 2026-12-08 that happened inside a Strike's own blow and crashed the game. Now the fill keeps the grants when it
+ * would grant the same skills, so every slot keeps its spec handle. CONTROL: putting on a different weapon still
+ * grants anew. Prints "RESIDUE CLEARED".
+ */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmResidueClearedKeepsTheSkillsTest,
+	"Cataclysm.ConsumptionDouble.ClearingTheWornResidueKeepsEverySlotSkillGranted",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmResidueClearedKeepsTheSkillsTest::RunTest(const FString& Parameters)
+{
+	using namespace CataclysmDoubleHuntTest;
+
+	FHuntScene Scene = MakeHuntScene(/*bWithADungeon=*/false);
+	if (!TestTrue(TEXT("set-up: a possessed player"), Scene.IsUsable()))
+	{
+		if (Scene.World)
+		{
+			Scene.World->DestroyWorld(false);
+		}
+		return false;
+	}
+	ON_SCOPE_EXIT { Scene.World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+	const FString RunSlot = Scene.Writer ? Scene.Writer->RunSlotName() : FString();
+	const FString CharacterSlot = Scene.Writer ? Scene.Writer->CharacterSlotName() : FString();
+	ON_SCOPE_EXIT { DeleteSlot(RunSlot); DeleteSlot(CharacterSlot); };
+	UCataclysmEquipmentComponent* Equipment = Scene.Character->GetEquipment();
+
+	FCataclysmItem First;
+	FCataclysmItem Second;
+	ECataclysmGearSlot Went = ECataclysmGearSlot::Count;
+	Equipment->Equip(WithResidue(TEXT("Head_Helm"), 1000.0f), First, Second, Went);
+	const TMap<ECataclysmAbilitySlot, FGameplayAbilitySpecHandle> Before = SlotSkillHandles(Scene.Character);
+
+	// THE CASE: THE RESIDUE CLEARED, AS THE DOUBLE'S DEATH CLEARS IT.
+	const int32 Cleared = Equipment->ClearResidueOnEveryWornItem();
+	const TMap<ECataclysmAbilitySlot, FGameplayAbilitySpecHandle> AfterTheClear = SlotSkillHandles(Scene.Character);
+	const int32 Kept = SlotsKeptTheirHandle(Before, AfterTheClear);
+
+	// THE CONTROL: A DIFFERENT WEAPON PUT ON.
+	Equipment->Equip(WithResidue(TEXT("Weapon_Whip"), 0.0f), First, Second, Went);
+	const TMap<ECataclysmAbilitySlot, FGameplayAbilitySpecHandle> AfterTheWhip = SlotSkillHandles(Scene.Character);
+	const int32 KeptByTheWhip = SlotsKeptTheirHandle(AfterTheClear, AfterTheWhip);
+
+	AddInfo(FString::Printf(TEXT("RESIDUE CLEARED: %d worn items cleared; %d slot skills before, %d after the clear, %d of "
+								 "them with the same handle; a whip put on: %d slot skills, %d with a handle from before"),
+							Cleared, Before.Num(), AfterTheClear.Num(), Kept, AfterTheWhip.Num(), KeptByTheWhip));
+
+	TestTrue(TEXT("set-up: the player's weapon granted slot skills"), Before.Num() > 1);
+	TestTrue(TEXT("set-up: some worn residue was cleared, so the change of gear was announced"), Cleared > 0);
+	TestEqual(TEXT("every slot skill is still granted after the clear"), AfterTheClear.Num(), Before.Num());
+	TestEqual(TEXT("AND EVERY ONE KEEPS ITS SPEC HANDLE: NONE WAS TAKEN BACK AND GRANTED AGAIN"), Kept, Before.Num());
+	TestTrue(TEXT("CONTROL: a different weapon grants slot skills"), AfterTheWhip.Num() > 0);
+	TestEqual(TEXT("CONTROL: and grants them anew, under new handles"), KeptByTheWhip, 0);
+	return true;
+}
+
+/**
+ * Issue #3215, the owner's crash of 2026-12-08 as it happened: the player's own Strike waits for its swing, the swing
+ * connects, and the blow kills the corrupted double, whose death clears the worn residue. The game goes on: the double
+ * died of the blow, the Strike finished, and it is still granted under the handle it swung with. Prints "STRIKE KILLS
+ * THE DOUBLE".
+ */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmStrikeKillsTheDoubleTest,
+	"Cataclysm.ConsumptionDouble.AStrikeWhoseBlowKillsTheDoubleFinishesAndKeepsItsGrant",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmStrikeKillsTheDoubleTest::RunTest(const FString& Parameters)
+{
+	using namespace CataclysmDoubleHuntTest;
+	using Effects = UCataclysmDungeonModifierEffects;
+
+	FHuntScene Scene = MakeHuntScene(/*bWithADungeon=*/true);
+	if (!TestTrue(TEXT("set-up: a possessed player and a dungeon"), Scene.IsUsable() && Scene.Mode && Scene.Writer))
+	{
+		if (Scene.World)
+		{
+			Scene.World->DestroyWorld(false);
+		}
+		return false;
+	}
+	ON_SCOPE_EXIT { Scene.World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+	const FString RunSlot = Scene.Writer->RunSlotName();
+	const FString CharacterSlot = Scene.Writer->CharacterSlotName();
+	ON_SCOPE_EXIT { DeleteSlot(RunSlot); DeleteSlot(CharacterSlot); };
+	ACataclysmDungeonGameMode* Mode = Scene.Mode;
+	UCataclysmEquipmentComponent* Equipment = Scene.Character->GetEquipment();
+	UAbilitySystemComponent* Abilities = Scene.Character->GetAbilitySystemComponent();
+
+	if (!TestTrue(TEXT("set-up: the crossing marks"), CrossTheThreshold(Scene)) || !EnterFloor(*this, Mode, 2))
+	{
+		return false;
+	}
+	Beat(Mode, BeatsFor(Effects::CorruptedStalkerFirstFloorSeconds));
+	ACataclysmConsumptionDoubleCharacter* Double = Mode->ConsumptionDoubleOnTheFloor();
+	if (!TestNotNull(TEXT("set-up: the double came"), Double))
+	{
+		return false;
+	}
+
+	// THE PLAYER'S STRIKE, AND ITS HANDLE.
+	UCataclysmStrikeSkill* Strike = nullptr;
+	FGameplayAbilitySpecHandle StrikeHandle;
+	for (const FGameplayAbilitySpec& Spec : Abilities->GetActivatableAbilities())
+	{
+		if (UCataclysmStrikeSkill* Each = Cast<UCataclysmStrikeSkill>(Spec.GetPrimaryInstance());
+			Each && Each->Slot == ECataclysmAbilitySlot::BasicAttack)
+		{
+			Strike = Each;
+			StrikeHandle = Spec.Handle;
+		}
+	}
+	if (!TestNotNull(TEXT("set-up: the player's basic attack is a Strike"), Strike))
+	{
+		return false;
+	}
+
+	// THE DOUBLE JUST AHEAD OF THE PLAYER, ON ONE HEALTH, so the blow kills it; the player able to take its blows.
+	Scene.Character->SetActorLocation(FVector::ZeroVector);
+	Scene.Character->SetActorRotation(FRotator::ZeroRotator);
+	Double->SetActorLocation(FVector(100.0f, 0.0f, 0.0f));
+	Abilities->SetNumericAttributeBase(UCataclysmVitalAttributeSet::GetMaxHealthAttribute(), 1000000.0f);
+	Abilities->SetNumericAttributeBase(UCataclysmVitalAttributeSet::GetHealthAttribute(), 1000000.0f);
+	if (UAbilitySystemComponent* Its = Double->GetAbilitySystemComponent())
+	{
+		Its->SetNumericAttributeBase(UCataclysmVitalAttributeSet::GetHealthAttribute(), 1.0f);
+	}
+	const float WornBefore = Equipment->WornResidue();
+
+	const bool bActivated = Abilities->TryActivateAbility(StrikeHandle);
+	const bool bWaited = Strike->IsWaitingForTheSwingToConnect();
+	for (int32 Step = 0; Step < 100 && Strike->IsWaitingForTheSwingToConnect(); ++Step)
+	{
+		CataclysmTestWorld::RunClock(Scene.World, 0.05f);
+	}
+	const bool bConnected = !Strike->IsWaitingForTheSwingToConnect();
+	const bool bDoubleDied = !IsValid(Double) || UCataclysmSkillEffects::IsDead(Double);
+	const FGameplayAbilitySpec* After = Abilities->FindAbilitySpecFromHandle(StrikeHandle);
+
+	AddInfo(FString::Printf(TEXT("STRIKE KILLS THE DOUBLE: activated %s, waited for its swing %s, connected %s; the double "
+								 "died %s; worn residue %.0f before, %.0f after; the Strike %s under its handle, active %s"),
+							bActivated ? TEXT("yes") : TEXT("no"), bWaited ? TEXT("yes") : TEXT("no"),
+							bConnected ? TEXT("yes") : TEXT("no"), bDoubleDied ? TEXT("yes") : TEXT("no"), WornBefore,
+							Equipment->WornResidue(), After ? TEXT("is still granted") : TEXT("IS NOT GRANTED"),
+							After && After->IsActive() ? TEXT("yes") : TEXT("no")));
+
+	TestTrue(TEXT("set-up: the Strike was activated"), bActivated);
+	TestTrue(TEXT("set-up: and waited for its swing, so the blow came from the timer"), bWaited);
+	TestTrue(TEXT("set-up: the worn residue was past zero"), WornBefore > 0.0f);
+	TestTrue(TEXT("the swing connected"), bConnected);
+	TestTrue(TEXT("and its blow killed the double"), bDoubleDied);
+	TestEqual(TEXT("whose death cleared the worn residue"), Equipment->WornResidue(), 0.0f);
+	TestNotNull(TEXT("AND THE STRIKE IS STILL GRANTED UNDER THE HANDLE IT SWUNG WITH"), After);
 	return true;
 }
 
