@@ -561,6 +561,18 @@ STATED_BY_WORD: dict[str, dict[str, float]] = {
     # whole of its damage is ruled 2026-10-12 in the entry on kept stacks, as
     # the merged "cast a second time" rows are.
     "kept_stacks_repeat_skill": {"cast": 100.0},
+    # BATCH 2 OF THE DATA-ONLY SKILL ENCHANTMENTS, 2026-12-09, issue #2882. "FULL" IS 1 ON `melee_arc_full_circle`,
+    # a flag, for Quench's "cuts a full circle", and 360 ON `strike_arc_at_least_degrees`, the whole of a circle, for
+    # The Whole Weight's "strikes a full circle"; one word on each stat. Gut Wire's 360 is in `RULED_NUMBERS`, because
+    # its sentence says "every enemy within 1 meter" and not "full". "STRIKES" IS 100 ON `use_hits_all_nearby` and
+    # "OUTRIGHT" IS 100 ON `execute_target`, whose values are chances: Searing Hook's "strikes every enemy within 3
+    # meters" and Mercy Stroke's "kills outright any enemy it leaves below 20% health" state no chance, so each happens
+    # every time, as "resets" does on the cooldown reset actions. The 3 and the 20 in those sentences are the reach and
+    # the threshold, which are other cells.
+    "melee_arc_full_circle": {"full": 1.0},
+    "strike_arc_at_least_degrees": {"full": 360.0},
+    "use_hits_all_nearby": {"strikes": 100.0},
+    "execute_target": {"outright": 100.0},
 }
 
 #: The label a set bonus's sentence opens with, as in "Plague Doctor (10-Piece
@@ -1145,8 +1157,13 @@ BASE_PLUS_SINGLE_VALUES = {
 #: `attack_damage` and `spell_damage`), two each on Siege Bolt's (the pierce
 #: and the later-hit share) and the War Shout reset's (the reset and the
 #: lengthened cooldown), and one on each of the other thirteen.
-AUTHORED_ROWS = 760
-AUTHORED_ENCHANTMENTS = 614
+#: AND 780 OVER 630 SINCE BATCH 2 OF SKILL ENCHANTMENTS OF 2026-12-09
+#: (`tools/apply_skill_enchantments_batch2_2026_12_09.py`): twenty rows on
+#: sixteen; three each on Quench's (the full circle, and the less damage as
+#: `attack_damage` and `spell_damage`) and Quietus's (its three ailment
+#: chances), and one on each of the other fourteen.
+AUTHORED_ROWS = 780
+AUTHORED_ENCHANTMENTS = 630
 
 #: How many rows remove their stat, measured with the 201 above. Issue #1791.
 #: Without it `test_a_removed_row_is_worded_as_a_removal` and
@@ -1242,7 +1259,10 @@ SETS_THAT_WORK = [5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18]
 #: "150%-250%", Executioner's Arc's "40%-60%", Leaping Cleave's "50%-80%",
 #: Shield Charge's "3-5 meters", Combat Stance's "150%-250%" and Whirlwind of
 #: Steel's "30%-50%"; the other nine state none.
-STATED_RANGES = 408
+#: 411 SINCE 2026-12-09, batch 2 of skill enchantments: three of its sixteen
+#: sentences state one range each, Pyroclasm's "15%-25%", Impale's "25%-40%"
+#: and Coffin Nail's "2-3 Fervour"; the other thirteen state none.
+STATED_RANGES = 411
 
 
 def read(path: pathlib.Path) -> list[dict]:
