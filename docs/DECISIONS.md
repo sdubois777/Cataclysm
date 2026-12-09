@@ -2,6 +2,95 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-09 — Items hold 4 affixes plus up to 4 enchantments in slots of their own, built as is after a measurement; the enchantment pool keeps damage benefits as increased and damage drawbacks as less, as intended
+
+**Affects:** the item shape (`RarityComposition` in `game/Source/Cataclysm/Items/CataclysmItem.cpp` and `RARITY_COMPOSITION` in `sim/cataclysm_sim/affixes.py`), not yet changed. This entry records the measurement (`sim/cataclysm_sim/enchantment_power.py`, `sim/analyse_enchantment_slots.py`, `sim/tests/test_enchantment_power.py`) and the owner's two rulings. The build is planned separately and waits for the coordinating session's approval.
+
+### What was true before
+
+Every item has four slots. An enchantment takes one of them: Masterful is 0 enchantments and 4 affixes, Legendary 1 and 3, Mythical 2 and 2, Ascendant 3 and 1, Cataclysmic 4 and 0. On 2026-12-09 the owner chose a new shape: up to 4 affixes, plus up to 4 enchantments in slots of their own, by rarity. They asked for a measurement first. That makes an enchanted item strictly stronger, and it reverses the sentence in the design document's Item Rarities section that a higher rarity is not automatically a better item.
+
+### The measurement
+
+The tier 8 reference character (`sim/cataclysm_sim/reference_build.py`: 59 affixes on 18 pieces, 13 empty suffix places) wears enchantments drawn as the game draws them (`UCataclysmDropRoll::RollEnchantments`). The draw:
+- the benefit's band is drawn at odds 1, 4, 16 and 64 for sheet weights 1 to 4;
+- the drawback is drawn from a band no milder than the benefit's;
+- favoured skill rows weigh 4, and unheld skill rows weigh 1/32 on a ring and 0 on a weapon;
+- sets are left out.
+
+Two figures are read, because the creatures' health and damage were fitted against them:
+- damage per non-critical hit;
+- effective health, as the hits a Gatekeeper and an Imp need to kill the character.
+
+**Every figure is a multiple of the bare character**, the same 59 affixes with no enchantment. "x0.540" is 46% lower, not a 0.54% change. The bare character dies to 2 Gatekeeper hits (1.83 unrounded) and 60 Imp hits.
+
+- **What is not counted.** 82% of drawn benefits and 65% of drawn drawbacks act through things neither figure reads: utility stats, actions, and stacking rows with no maximum. The model judges how often a conditional row is active (a stated uptime table). The coordinating session ruled the alarm line of 5% on effective health as a judgement, the same as the fit's stated 5% tolerance on damage per hit.
+- **Counts.** Decided at 18 (one per piece) and 72 (four per piece, the ceiling), ruled by the coordinating session. At tier 8 drop odds an average set of 18 drops carries 0.137 enchantments (Legendary 0.490%, Mythical 0.098%, Ascendant 0.020%, Cataclysmic 0.004%). That says how rare an enchanted drop is, not what a farmed character holds.
+
+**Drawn at random**, if the unmodelled rows matched the modelled ones, at the stated uptimes:
+
+| Enchantments | 4 affixes + enchantments | Today, an average affix removed per enchantment | Today, the weakest affix removed first |
+|---:|---|---|---|
+| 18 | hit x0.540, effective health x0.327 | x0.473, x0.264 | x0.540, x0.256 |
+| 72 | x0.080, x0.031 | x0.009, x0.002 | x0.009, x0.002 |
+
+Counting the modelled rows only, 4 affixes + 72 enchantments gives x0.547 and x0.206. With every uptime at 0 it gives x0.814 and x0.460, and at 1, x0.381 and x0.100.
+
+**A careful player: A JUDGEMENT ABOUT PLAYER BEHAVIOUR**, ruled by the coordinating session. A drawn pair is kept only if it does not lower hit times effective health, judged pair by pair on the bare character, counting modelled rows at the stated uptimes. Otherwise the place stays empty (4+4), or keeps its affix (today's shape, which displaces an average affix).
+
+| Shape | Enchantments | Hit | Effective health | Gatekeeper hits | Imp hits | Kept |
+|---|---:|---:|---:|---:|---:|---:|
+| 4 affixes + kept | 18 | x1.017 | x1.050 | 2 (1.92) | 63 | 74.3% of pairs |
+| 4 affixes + kept | 72 | x1.069 | **x1.211** | 3 (2.21) | 73 | 74.3% of pairs |
+| Today: kept replace affixes | 18 | x1.010 | x1.042 | 2 (1.90) | 63 | 54.1% of places |
+| Today: kept replace affixes | 72 | x0.990 | x1.116 | 3 (2.03) | 67 | 14.8% of places |
+
+**Uncertainty, stated rather than resolved:**
+- **The 18-enchantment result for 4+4 is a 4.97% move against a 5% line.** That margin is smaller than the uptime judgements could be wrong by, so it is not read as under the line.
+- The careful player keeps pairs whose two halves are both uncounted (59.9% of draws in the 4+4 shape) at no measured change. If the actions among them carry power, that player is stronger than these figures say.
+- Skill rows barely move the result as the pool grows. They are 0.4% of drawn benefits today, and an estimated 8.7% with all 1096 planned rows; at 72 random enchantments, effective health moves from x0.031 to x0.029. Each skill row counts as nothing to the measured basic attack, so their value to the skills they name is not seen.
+
+**What the random draw says about the pool.**
+- As written, 13.0% of drawn benefits carry an increased attack damage row, and 0.3% a more row.
+- 10.3% of drawn drawbacks carry a less attack damage row, and 1.5% a reduced row.
+- The reference character already holds +750% increased damage. So +10% increased damage gives hit x1.012, and 10% less damage gives hit x0.900. An average drawn pair costs power on both figures.
+
+### The rulings
+
+**The owner, 2026-12-09**, choosing from options the coordinating session put to them. Their words are quoted as the options stated them.
+
+1. **"Build 4+4 as is."** The option said: adopt 4 affixes plus up to 4 enchantments now. The 21% is reached only with 72 top-rarity enchantments chosen carefully, and creature strength is re-checked once such gear exists in play.
+2. **On the pool's shape** (damage bonuses mostly increased, penalties mostly less): **"Intended."** The option said: a penalty must cost something real, so choosing which enchantments to keep is a real decision. Leave the pool as it is.
+
+So the creature numbers and the enchantment pool are not changed by this decision.
+
+### Genre research, re-fetched 2026-12-09
+
+An earlier research pass rested partly on search snippets. Each claim below was fetched again from the page named, and what could not be read is marked.
+
+| Game | What the page says | Source |
+|---|---|---|
+| Diablo IV, Season 4 | Affixes reduced "down to 3 on Legendary items, 2 on Rare items". Tempering "allows you to add potent affixes to your item", so a tempered affix is added to the item rather than taking an affix's place. Greater Affixes are "1.5x more powerful versions of normal affixes". | [Blizzard, Season 4: Loot Reborn](https://news.blizzard.com/en-us/article/24077223) |
+| Diablo IV, today | "Rare, Legendary, Unique, and Mythic Unique items can have 1 Tempering Affix applied to them", with 3 tempering charges (up to 7 with four Greater Affixes). Its changelog dates the one-affix limit to December 2025. **Correction:** the Season 4 article let Ancestral items hold two tempered affixes, so the limit of one is the current rule, not the original one. | [Maxroll, Tempering guide](https://maxroll.gg/d4/resources/tempering-guide) |
+| Diablo IV, patch 2.5.0 | **Not verified.** The earlier pass quoted "Legendary Items have an additional Affix for a total of 4". The official patch notes page loaded only in part, and the part read does not contain it. Wowhead, Maxroll and Icy Veins did not load. | [Blizzard, patch notes](https://news.blizzard.com/en-us/article/24244466/diablo-iv-patch-notes) |
+| Diablo IV, aspects | **Not verified.** The earlier pass said, from snippets, that an item holds one aspect, outside its affixes. The Maxroll aspects page does not say how many an item holds, or whether one takes an affix's place. | [Maxroll, Legendary Aspects](https://maxroll.gg/d4/resources/occultist-enchanting-legendary-aspects) |
+| Last Epoch | A Legendary is "A Unique that has one or more additional affixes added to it". Legendary Potential "ranges from 1-4", and a Unique with 4 "will take all four affixes". | [Maxroll, Legendary items crafting guide](https://maxroll.gg/last-epoch/resources/legendary-items-crafting-guide) |
+
+**What the research settles:** keeping special effects in slots of their own, on top of the ordinary affixes, is shipped practice. Diablo IV adds a tempered affix, and Last Epoch adds up to four affixes to a unique's own modifiers.
+
+**What it does not settle:** no game checked lets one item hold four freely chosen build-defining effects. In Diablo IV the separate slot holds one effect; Last Epoch's four are ordinary affixes added to a fixed unique. Four enchantments per item is this game's own choice, and the owner made it with the measurement above in front of them.
+
+### Tests
+
+`sim/tests/test_enchantment_power.py`, 17 tests. Among them:
+- the draw's constants are read from `CataclysmDropRoll.h`;
+- with nothing added, the figures are exactly the reference character's;
+- the selection's pair-by-pair table gives the same average as the per-slot draw, to 1e-12 (measured worst 5e-16).
+
+The table check is guard-proven in a copy of the branch. Picking the drawback band uniformly in `pair_table` (`p_benefit * BAND_ODDS[d] / lower_total` to `p_benefit * 1.0 / len(lower)`) printed `PROVED: 3 failed, 14 passed in 17.72s | restored: 17 passed in 17.49s`. The three failures are the table check on chest, ring and weapon, as registered.
+
+---
+
 ## 2026-12-09 — None Spared's skill enchantment adds a bolt for every enemy it kills, up to 6-10; the use waits for its bolts, and each rack counts only its own kills
 
 **Affects:** `docs/All_Things_Cataclysm.xlsx` (Enchantments and Enchantment Effects, one benefit and one effect row appended), written by `tools/apply_none_spared_kill_throws_2026_12_09.py` (new); `game/Data/EnchantmentsPositive.csv` and `game/Data/EnchantmentEffects.csv` (generated); `game/Source/Cataclysm/AbilitySystem/CataclysmCombatEvents.h` and `.cpp` (`FCataclysmDeathNotice::KillingSkill`); `game/Source/Cataclysm/AbilitySystem/CataclysmSkillTemplates.h` and `.cpp` (`UCataclysmProjectileSkill::RackThrowsAddedByKillsCap`, `OnSomeoneDiedDuringTheRack`, `EndTheRackOrWaitForItsBolts`); `game/Source/Cataclysm/Character/CataclysmPlayerClassStats.cpp` (`StatsWithNoAttribute()`). The pool row DTH-XB-U-1 in `docs/Skill_Enchantments.md`, issue [#2882](https://github.com/sdubois777/Cataclysm/issues/2882).
