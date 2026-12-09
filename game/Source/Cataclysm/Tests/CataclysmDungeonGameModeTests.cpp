@@ -2765,10 +2765,406 @@ bool FCataclysmDungeonModeHordeLastWaveIsClearedTest::RunTest(const FString& Par
 	TestTrue(TEXT("and now the dungeon is finished"),
 			 Mode->ShouldTheNextWaveArrive());
 
+	// **AND CLEARING IT OPENS A STAIRWELL RATHER THAN TAKING THE PLAYER OUT.** Issue #3205, the owner, 2026-12-06:
+	// "Horde dungeons should get an exit stairwell in the middle and not automatically kick you out when the waves
+	// are killed so you can loot". Until then this check read that clearing it took the player out of the dungeon.
 	Mode->Tick(ACataclysmDungeonGameMode::SecondsBetweenWaveChecks * 4.0f);
-	TestEqual(TEXT("and clearing it takes the player out of the dungeon"),
-			  Mode->EmpireDungeonId, static_cast<int32>(INDEX_NONE));
+	TestTrue(TEXT("and clearing it leaves the player in the dungeon"),
+			 Mode->EmpireDungeonId != INDEX_NONE);
+	TestTrue(TEXT("with a stairwell out standing"),
+			 IsValid(Mode->Stairs) && Mode->Stairs->IsWatching());
 
+	return true;
+}
+
+// ---------------------------------------------------------------------------
+// A cleared Horde arena's stairwell. Issue #3205.
+// ---------------------------------------------------------------------------
+
+namespace CataclysmDungeonModeTest
+{
+	/**
+	 * A game mode inside the first dungeon of a run on seed 5150, made a Horde dungeon, on the wave `FromTheBottom`
+	 * waves above its last (0 is the last), with that wave all arrived. Null, with the reason reported, on any failure.
+	 *
+	 * THE SAME SET-UP AS `AHordeDungeonsLastWaveIsClearedRatherThanThinnedToATenth`, for the reason it gives: the
+	 * stairwell turns on `IsOnTheLastFloor`, which reads a bound empire dungeon's floor count.
+	 */
+	ACataclysmDungeonGameMode* EnterAnEmpireHordeWave(FAutomationTestBase& Test, UWorld* World,
+													  UCataclysmEmpireRun* Run, int32 FromTheBottom)
+	{
+		if (!Test.TestTrue(TEXT("set-up: the first surge put a dungeon on the map"), Run->Dungeons.Num() > 0))
+		{
+			return nullptr;
+		}
+		ACataclysmDungeonGameMode* Mode = SpawnMode(World);
+		if (!Test.TestNotNull(TEXT("set-up: the dungeon game mode spawned"), Mode))
+		{
+			return nullptr;
+		}
+		Mode->SetEmpireRunForTests(Run);
+		Mode->EnemyScale = 0.1f;
+
+		const int32 DungeonId = Run->Dungeons[0].DungeonId;
+		const int32 Floors = Run->Dungeons[0].Floors;
+		if (!Test.TestTrue(FString::Printf(TEXT("set-up: the dungeon has a wave above its last: %d floors"), Floors),
+						   Floors > FromTheBottom + 1)
+			|| !Test.TestTrue(TEXT("set-up: the dungeon was entered"), Mode->EnterEmpireDungeon(DungeonId)))
+		{
+			return nullptr;
+		}
+		// MADE A HORDE DUNGEON AFTER ENTERING, which overwrites the sub-type from the dungeon it binds.
+		Mode->DungeonSubType = ECataclysmDungeonSubType::Horde;
+		if (!Test.TestTrue(TEXT("set-up: the wave was reached"), Mode->GoToFloor(Floors - FromTheBottom))
+			|| !Test.TestTrue(TEXT("set-up: it is a wave"), Mode->FloorBrief.bWaveWalksIn)
+			|| !Test.TestTrue(TEXT("set-up: the wave finished arriving"), LetTheWaveArrive(Mode) >= 0)
+			|| !Test.TestTrue(TEXT("set-up: and has creatures in it"), Mode->WaveSpawned > 0))
+		{
+			return nullptr;
+		}
+		return Mode;
+	}
+
+	/** Kills every creature of the current wave, then gives the game mode the ticks that judge it. */
+	bool KillTheWaveAndTick(FAutomationTestBase& Test, ACataclysmDungeonGameMode* Mode)
+	{
+		TArray<ACataclysmEnemyCharacter*> Wave;
+		for (const TObjectPtr<ACataclysmEnemyCharacter>& Enemy : Mode->CurrentWave)
+		{
+			Wave.Add(Enemy.Get());
+		}
+		for (ACataclysmEnemyCharacter* Enemy : Wave)
+		{
+			if (IsValid(Enemy) && !UCataclysmSkillEffects::IsDead(Enemy)
+				&& !Test.TestTrue(TEXT("set-up: a creature of the wave was killed"), KillOutright(Enemy)))
+			{
+				return false;
+			}
+		}
+		if (!Test.TestEqual(TEXT("set-up: the wave is cleared"), Mode->WaveStillAlive(), 0))
+		{
+			return false;
+		}
+		Mode->Tick(ACataclysmDungeonGameMode::SecondsBetweenWaveChecks * 4.0f);
+		return true;
+	}
+
+	/** The cell a world position is on, of the game mode's current floor. */
+	FIntPoint CellOf(const ACataclysmDungeonGameMode* Mode, const FVector& Where)
+	{
+		return Mode->CurrentFloor->CellOfWorld(Where);
+	}
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmDungeonModeHordeClearOpensAStairwellTest,
+	"Cataclysm.DungeonMode.AClearedHordeDungeonKeepsThePlayerAndOpensAStairwellInItsMiddle",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmDungeonModeHordeClearOpensAStairwellTest::RunTest(const FString& Parameters)
+{
+	using namespace CataclysmDungeonModeTest;
+
+	// **THE OWNER'S RULE, ISSUE #3205, 2026-12-06:** "Horde dungeons should get an exit stairwell in the middle and not
+	// automatically kick you out when the waves are killed so you can loot". Until then the tick that found the last
+	// wave dead cleared the dungeon and sent the player to the capital at once.
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a test world was created"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+
+	UCataclysmEmpireRun* Run = NewObject<UCataclysmEmpireRun>();
+	const CataclysmTestRun::FBuiltAsWritten BuiltAsWritten1; // Issue #2928: the Cataclysms this run faces are named.
+	Run->Begin(/*Seed=*/5150);
+	Run->AdvanceDay();
+
+	ACataclysmDungeonGameMode* Mode = EnterAnEmpireHordeWave(*this, World, Run, /*FromTheBottom=*/0);
+	if (!Mode)
+	{
+		return false;
+	}
+	const int32 DungeonId = Mode->EmpireDungeonId;
+	const int32 ClearedBefore = Run->DungeonsCleared;
+
+	// THE CONTROL: no stairs while the last wave stands, which is the Horde rule `GoToFloor` keeps.
+	TestTrue(TEXT("CONTROL: no stairs stand while the last wave is alive"),
+			 !IsValid(Mode->Stairs) || !Mode->Stairs->IsWatching());
+
+	if (!KillTheWaveAndTick(*this, Mode))
+	{
+		return false;
+	}
+
+	TestEqual(TEXT("clearing the last wave leaves the player in the dungeon"), Mode->EmpireDungeonId, DungeonId);
+	TestEqual(TEXT("and has not cleared it yet"), Run->DungeonsCleared, ClearedBefore);
+	TestNotNull(TEXT("and the dungeon is still on the map"), Run->FindDungeon(DungeonId));
+	if (!TestNotNull(TEXT("a stairwell stands"), Mode->Stairs.Get())
+		|| !TestTrue(TEXT("and it is watching for the player"), Mode->Stairs->IsWatching()))
+	{
+		return false;
+	}
+
+	// **IN THE MIDDLE.** The nearest free floor cell to the plan's middle; living pawns and floor objects hold cells,
+	// so it may be a cell or two off. A quarter of the arena's smaller side is the bound, which the exit, at the edge
+	// of the arena, is far beyond.
+	const FCataclysmFloorPlan& Plan = Mode->CurrentFloor->GetPlan();
+	const FIntPoint Middle(Plan.Width / 2, Plan.Height / 2);
+	const FIntPoint StairsCell = CellOf(Mode, Mode->Stairs->GetActorLocation());
+	const float CellsFromTheMiddle = FVector2D(StairsCell - Middle).Size();
+	const float Bound = FMath::Max(2.0f, FMath::Min(Plan.Width, Plan.Height) / 4.0f);
+	const float ExitFromTheMiddle = FVector2D(Plan.Exit - Middle).Size();
+	AddInfo(FString::Printf(TEXT("STAIRWELL: arena %d x %d, middle %s; the stairwell on %s, %.1f cells from the middle "
+								 "(bound %.1f); the exit %s, %.1f cells from it"),
+							Plan.Width, Plan.Height, *Middle.ToString(), *StairsCell.ToString(), CellsFromTheMiddle,
+							Bound, *Plan.Exit.ToString(), ExitFromTheMiddle));
+	TestTrue(TEXT("the stairwell stands on floor"), Plan.IsFloor(StairsCell));
+	TestTrue(TEXT("in the arena's middle"), CellsFromTheMiddle <= Bound);
+	TestTrue(TEXT("and not at the exit, where an ordinary floor's stairs go"), StairsCell != Plan.Exit);
+
+	// AND NOTHING ELSE COMES: more ticks bring no wave and do not take the player out.
+	for (int32 Step = 0; Step < 8; ++Step)
+	{
+		++GFrameCounter;
+		Mode->Tick(ACataclysmDungeonGameMode::WaveGroupMaxGapSeconds);
+	}
+	TestEqual(TEXT("ticking on leaves the player in the dungeon"), Mode->EmpireDungeonId, DungeonId);
+	TestEqual(TEXT("and brings no creature in"), Mode->CreaturesStillArriving() + Mode->WaveStillAlive(), 0);
+	TestTrue(TEXT("and the stairwell still stands, watching"), IsValid(Mode->Stairs) && Mode->Stairs->IsWatching());
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmDungeonModeHordeStairwellClearsTest,
+	"Cataclysm.DungeonMode.TakingAClearedHordeArenasStairwellClearsTheDungeon",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmDungeonModeHordeStairwellClearsTest::RunTest(const FString& Parameters)
+{
+	using namespace CataclysmDungeonModeTest;
+
+	// **THE STAIRWELL DOES WHAT CLEARING THE LAST WAVE USED TO**, by the same call: `HandleStairsTaken`, then
+	// `GoDownOneFloor`, which on the last floor runs `ClearEmpireDungeon`. Issue #3205.
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a test world was created"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+
+	UCataclysmEmpireRun* Run = NewObject<UCataclysmEmpireRun>();
+	const CataclysmTestRun::FBuiltAsWritten BuiltAsWritten1; // Issue #2928: the Cataclysms this run faces are named.
+	Run->Begin(/*Seed=*/5150);
+	Run->AdvanceDay();
+
+	ACataclysmDungeonGameMode* Mode = EnterAnEmpireHordeWave(*this, World, Run, /*FromTheBottom=*/0);
+	if (!Mode)
+	{
+		return false;
+	}
+	const int32 DungeonId = Mode->EmpireDungeonId;
+	const int32 ClearedBefore = Run->DungeonsCleared;
+	if (!KillTheWaveAndTick(*this, Mode)
+		|| !TestNotNull(TEXT("set-up: the stairwell stands"), Mode->Stairs.Get()))
+	{
+		return false;
+	}
+
+	// THE CONTROL: a step short of the stairwell takes nobody anywhere.
+	const FVector Stairwell = Mode->Stairs->GetActorLocation();
+	TestFalse(TEXT("CONTROL: a step beyond the stairwell's reach is not taking it"),
+			  Mode->Stairs->ArriveAt(Stairwell + FVector(ACataclysmDungeonStairs::ReachCm + 50.0f, 0.0f, 0.0f)));
+	TestEqual(TEXT("CONTROL: and the player is still in the dungeon"), Mode->EmpireDungeonId, DungeonId);
+
+	TestTrue(TEXT("walking onto the stairwell takes it"), Mode->Stairs->ArriveAt(Stairwell));
+	TestEqual(TEXT("and takes the player out of the dungeon"), Mode->EmpireDungeonId,
+			  static_cast<int32>(INDEX_NONE));
+	TestEqual(TEXT("having cleared it"), Run->DungeonsCleared, ClearedBefore + 1);
+	TestNull(TEXT("and it is gone from the map"), Run->FindDungeon(DungeonId));
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmDungeonModeHordeEarlierWaveNoStairwellTest,
+	"Cataclysm.DungeonMode.AHordeWaveBeforeTheLastBringsTheNextWaveAndNoStairwell",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmDungeonModeHordeEarlierWaveNoStairwellTest::RunTest(const FString& Parameters)
+{
+	using namespace CataclysmDungeonModeTest;
+
+	// **THE CONTROL FOR THE STAIRWELL'S CONDITION.** Only the last wave opens one; every wave before it brings the next
+	// wave in, with no way out of the arena, as a Horde dungeon always has. Issue #3205.
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a test world was created"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+
+	UCataclysmEmpireRun* Run = NewObject<UCataclysmEmpireRun>();
+	const CataclysmTestRun::FBuiltAsWritten BuiltAsWritten1; // Issue #2928: the Cataclysms this run faces are named.
+	Run->Begin(/*Seed=*/5150);
+	Run->AdvanceDay();
+
+	ACataclysmDungeonGameMode* Mode = EnterAnEmpireHordeWave(*this, World, Run, /*FromTheBottom=*/1);
+	if (!Mode)
+	{
+		return false;
+	}
+	const int32 DungeonId = Mode->EmpireDungeonId;
+	const int32 Wave = Mode->FloorNumber;
+	TestFalse(TEXT("set-up: this is not the last wave"), Mode->IsOnTheLastFloor());
+	if (!KillTheWaveAndTick(*this, Mode))
+	{
+		return false;
+	}
+
+	TestEqual(TEXT("clearing a wave before the last brings the next one"), Mode->FloorNumber, Wave + 1);
+	TestTrue(TEXT("which is the last"), Mode->IsOnTheLastFloor());
+	TestEqual(TEXT("the player is still in the dungeon"), Mode->EmpireDungeonId, DungeonId);
+	TestTrue(TEXT("and no stairwell stands"), !IsValid(Mode->Stairs) || !Mode->Stairs->IsWatching());
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmDungeonModeHordeStairwellNotUnderThePlayerTest,
+	"Cataclysm.DungeonMode.AClearedHordeArenasStairwellDoesNotTakeAPlayerStandingInTheMiddle",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmDungeonModeHordeStairwellNotUnderThePlayerTest::RunTest(const FString& Parameters)
+{
+	using namespace CataclysmDungeonModeTest;
+
+	// **THE STAIRS TAKE THE PLAYER ON CONTACT**, so a stairwell opened under a player who killed the last creature
+	// standing in the middle would take them out with the loot still on the floor. The player's own cell is held, as
+	// every living pawn's is (`CellsTheFloorHolds`), and a player within reach anyway must step off first. Issue #3205.
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a test world was created"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+
+	ACataclysmDungeonGameMode* Mode = SpawnHorde(World, /*Seed=*/31337, /*Floors=*/9);
+	if (!TestNotNull(TEXT("the game mode spawned"), Mode)
+		|| !TestTrue(TEXT("the arena was built"), Mode->GoToFloor(1)))
+	{
+		return false;
+	}
+
+	// THE CONTROL FIRST: with nobody in the middle, the stairwell goes on the middle's free cell.
+	const FIntPoint Free = Mode->ClearedArenasStairwellCell();
+	if (!TestTrue(TEXT("set-up: the arena has a free cell for a stairwell"), Free.X != INDEX_NONE))
+	{
+		return false;
+	}
+	const FVector OnTheMiddle = Mode->CurrentFloor->WorldOfCell(Free);
+	APawn* Player = World->SpawnActor<ACataclysmPlayerCharacter>(OnTheMiddle + FVector(0.0f, 0.0f, 100.0f),
+																 FRotator::ZeroRotator);
+	if (!TestNotNull(TEXT("set-up: a player was spawned"), Player))
+	{
+		return false;
+	}
+	Player->SetActorLocation(OnTheMiddle + FVector(0.0f, 0.0f, 100.0f));
+	TestEqual(TEXT("set-up: the player stands on the middle's free cell"),
+			  CellOf(Mode, Player->GetActorLocation()).ToString(), Free.ToString());
+
+	ACataclysmDungeonStairs* Stairwell = Mode->OpenTheClearedArenasStairwell(Player);
+	if (!TestNotNull(TEXT("a stairwell was opened"), Stairwell))
+	{
+		return false;
+	}
+	const FIntPoint StairsCell = CellOf(Mode, Stairwell->GetActorLocation());
+	const float Apart = FVector::Dist2D(Stairwell->GetActorLocation(), Player->GetActorLocation());
+	AddInfo(FString::Printf(TEXT("UNDER THE PLAYER: the player on %s; the stairwell on %s, %.0f cm away (reach %.0f); "
+								 "waits for them to step off: %s"),
+							*Free.ToString(), *StairsCell.ToString(), Apart, ACataclysmDungeonStairs::ReachCm,
+							Stairwell->WaitsForThePlayerToLeave() ? TEXT("yes") : TEXT("no")));
+	TestNotEqual(TEXT("the stairwell is not opened on the player's cell"), StairsCell.ToString(), Free.ToString());
+	TestTrue(TEXT("and the player is not taken on the spot: out of reach, or the stairs wait for them to step off"),
+			 !Stairwell->IsWithinReach(Player->GetActorLocation()) || Stairwell->WaitsForThePlayerToLeave());
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmDungeonModeHordeStairwellMovesDropsTest,
+	"Cataclysm.DungeonMode.AClearedHordeArenasStairwellMovesTheDropsOutOfItsReach",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmDungeonModeHordeStairwellMovesDropsTest::RunTest(const FString& Parameters)
+{
+	using namespace CataclysmDungeonModeTest;
+
+	// **THE STAIRS TAKE THE PLAYER ON CONTACT**, so a drop left on the stairwell could not be picked up without leaving
+	// the dungeon, which is the looting the owner's rule is for. Issue #3205: a drop within
+	// `StairwellDropClearanceCm` is moved out to `StairwellDropMovedToCm`, onto floor.
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a test world was created"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+
+	ACataclysmDungeonGameMode* Mode = SpawnHorde(World, /*Seed=*/31337, /*Floors=*/9);
+	if (!TestNotNull(TEXT("the game mode spawned"), Mode)
+		|| !TestTrue(TEXT("the arena was built"), Mode->GoToFloor(1)))
+	{
+		return false;
+	}
+	const FIntPoint Free = Mode->ClearedArenasStairwellCell();
+	if (!TestTrue(TEXT("set-up: the arena has a free cell for a stairwell"), Free.X != INDEX_NONE))
+	{
+		return false;
+	}
+	const FVector OnTheMiddle = Mode->CurrentFloor->WorldOfCell(Free);
+
+	// ONE DROP ON THE STAIRWELL'S CELL, ONE JUST INSIDE THE CLEARANCE BUT OUTSIDE THE REACH, AND ONE WELL AWAY: the
+	// control, which must not move.
+	const float Between = (ACataclysmDungeonStairs::ReachCm + ACataclysmDungeonGameMode::StairwellDropClearanceCm) / 2.0f;
+	ACataclysmDroppedItem* OnIt = World->SpawnActor<ACataclysmDroppedItem>(OnTheMiddle, FRotator::ZeroRotator);
+	ACataclysmDroppedItem* Near = World->SpawnActor<ACataclysmDroppedItem>(OnTheMiddle + FVector(0.0f, Between, 0.0f),
+																		   FRotator::ZeroRotator);
+	FVector AwayAt = OnTheMiddle;
+	for (const FVector Out : {FVector(1.0f, 0.0f, 0.0f), FVector(-1.0f, 0.0f, 0.0f), FVector(0.0f, 1.0f, 0.0f),
+							  FVector(0.0f, -1.0f, 0.0f)})
+	{
+		const FVector Candidate = OnTheMiddle + Out * (2.5f * FCataclysmFloorGenerator::CellSizeCm);
+		if (Mode->CurrentFloor->GetPlan().IsFloor(CellOf(Mode, Candidate)))
+		{
+			AwayAt = Candidate;
+			break;
+		}
+	}
+	ACataclysmDroppedItem* Away = World->SpawnActor<ACataclysmDroppedItem>(AwayAt, FRotator::ZeroRotator);
+	if (!TestNotNull(TEXT("set-up: a drop on the stairwell's cell"), OnIt)
+		|| !TestNotNull(TEXT("set-up: a drop near it"), Near)
+		|| !TestNotNull(TEXT("set-up: a drop away from it"), Away)
+		|| !TestTrue(TEXT("set-up: the drop away is on floor, away from the middle"), AwayAt != OnTheMiddle))
+	{
+		return false;
+	}
+	OnIt->SetActorLocation(OnTheMiddle);
+	Near->SetActorLocation(OnTheMiddle + FVector(0.0f, Between, 0.0f));
+	Away->SetActorLocation(AwayAt);
+
+	ACataclysmDungeonStairs* Stairwell = Mode->OpenTheClearedArenasStairwell();
+	if (!TestNotNull(TEXT("a stairwell was opened"), Stairwell))
+	{
+		return false;
+	}
+	const FVector Where = Stairwell->GetActorLocation();
+	TestEqual(TEXT("set-up: on the cell the drops were put on"), CellOf(Mode, Where).ToString(), Free.ToString());
+
+	const auto Check = [this, Mode, &Where](const TCHAR* Which, const ACataclysmDroppedItem* Drop)
+	{
+		const float From = FVector::Dist2D(Drop->GetActorLocation(), Where);
+		AddInfo(FString::Printf(TEXT("DROPS: the drop %s is %.0f cm from the stairwell"), Which, From));
+		TestTrue(FString::Printf(TEXT("the drop %s is out of the stairwell's reach: %.0f cm"), Which, From),
+				 From > ACataclysmDungeonGameMode::StairwellDropClearanceCm);
+		TestTrue(FString::Printf(TEXT("and on floor: the drop %s"), Which),
+				 Mode->CurrentFloor->GetPlan().IsFloor(CellOf(Mode, Drop->GetActorLocation())));
+	};
+	Check(TEXT("on the stairwell"), OnIt);
+	Check(TEXT("just inside the clearance"), Near);
+	TestTrue(TEXT("CONTROL: the drop away from the stairwell did not move"),
+			 FVector::Dist2D(Away->GetActorLocation(), AwayAt) < 1.0f);
 	return true;
 }
 

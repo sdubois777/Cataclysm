@@ -685,14 +685,16 @@ bool ACataclysmProjectile::HitAlongStep(const FVector& Previous,
 
 		HitOne(Target);
 
-		--PiercesLeft;
+		// PIERCE IS HOW MANY IT PASSES THROUGH, SO IT STRIKES ONE MORE THAN THAT: the owner's ruling of 2026-12-06
+		// (issue #3206), "Passes through N", the reading the instant line search in `UCataclysmProjectileSkill::Land`
+		// already had. With no passes left it stops in the enemy it has just struck, and a piercing projectile does not
+		// detonate there. Until #3206 it counted down before asking, so `Pierce=N` struck N.
 		if (PiercesLeft <= 0)
 		{
-			// Out of pierces. It has already hit this one on the way through, so
-			// it stops here, and a piercing projectile does not detonate.
 			bFinished = true;
 			return false;
 		}
+		--PiercesLeft;
 	}
 
 	return false;
