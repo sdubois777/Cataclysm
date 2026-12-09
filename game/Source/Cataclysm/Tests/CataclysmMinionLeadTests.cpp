@@ -260,13 +260,15 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmMinionLeadChoosesAheadTest,
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
 /**
- * The player walks along +X; its Imp is 4 m behind it. A monster 15.75 m ahead of the player is 9.75 m from the point
- * 6 m along the walk, within the 10 m the minion threat choice's 0 end looks from that point, and the Imp chooses it.
+ * The player walks along +X; its Imp is 4 m behind it. A monster stands 15.75 m ahead of the player, and the Imp
+ * chooses it, as the enemy within 10 m of the point 6 m along the walk that the minion threat choice's 0 end looks for.
  * CONTROL: the player standing, the Imp does not. The standing half now holds the owner's 0 end of 2026-12-09, the
- * enemy nearest the player within the minion's notice, with the enemy nearest the minion within its notice after it:
- * the monster is 15.75 m from the player and 19.75 m from the Imp, so the choice is the walk's. The searches count any
- * part of a capsule, whose radius is 0.48 m here, so its edge is 15.27 m from the player, 0.27 m past the Imp's 15 m;
- * at 15.5 m it was 2 cm past. Until slice M2 the monster stood 14 m ahead; the 0 end would take it standing.
+ * enemy nearest the player within the minion's notice, with the enemy nearest the minion within its notice after it.
+ *
+ * BOTH MARGINS BY THE MEASURE THE CODE USES, any part of the capsule (`CapsuleReachesInto`), whose radius is 0.48 m
+ * here: the capsule's edge is 9.27 m from the point 6 m ahead, 0.73 m inside the 10 m; and 15.27 m from the player,
+ * 0.27 m outside the Imp's 15 m, and 19.27 m from the Imp. At 15.5 m it was 2 cm outside. Until slice M2 the monster
+ * stood 14 m ahead; the 0 end would take it with the player standing.
  */
 bool FCataclysmMinionLeadChoosesAheadTest::RunTest(const FString&)
 {
