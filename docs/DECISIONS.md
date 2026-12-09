@@ -35,6 +35,8 @@ running. The Strike then read its own actor information and the game crashed.
 A running aura or self buff is no longer cancelled by a change of gear that changes no skill, such as clearing worn
 residue or changing boots, because its skill is no longer taken back.
 
+---
+
 ## 2026-12-06 — A cleared Horde arena keeps the player and opens a stairwell in its middle
 
 **Affects:** `game/Source/Cataclysm/Dungeon/CataclysmDungeonGameMode.cpp` and `.h` (`BringTheNextWaveIn`, the new `ClearedArenasStairwellCell` and `OpenTheClearedArenasStairwell`, `StairwellDropClearanceCm` and `StairwellDropMovedToCm`); `game/Source/Cataclysm/Save/CataclysmSaveRecords.h` (`FCataclysmSavedFloorRuleState::bHordeArenaCleared`); `game/Source/Cataclysm/Tests/CataclysmDungeonGameModeTests.cpp` and `CataclysmSaveLoadTests.cpp`; the Horde section of `docs/Cataclysm_GDD_v2.md`. Issue [#3205](https://github.com/sdubois777/Cataclysm/issues/3205).
