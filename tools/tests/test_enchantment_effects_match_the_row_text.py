@@ -1123,8 +1123,11 @@ BASE_PLUS_SINGLE_VALUES = {
 #: AND 739 OVER 597 SINCE CONFLAGRATION'S BURN COUNT OF 2026-12-06
 #: (`tools/apply_conflagration_burn_count_2026_12_06.py`): one row on one,
 #: `burn_passes_on_death_count` 2-3.
-AUTHORED_ROWS = 739
-AUTHORED_ENCHANTMENTS = 597
+#: AND 740 OVER 598 SINCE NONE SPARED'S KILL THROWS OF 2026-12-09
+#: (`tools/apply_none_spared_kill_throws_2026_12_09.py`): one row on one,
+#: `rack_throws_added_by_kills` 6-10.
+AUTHORED_ROWS = 740
+AUTHORED_ENCHANTMENTS = 598
 
 #: How many rows remove their stat, measured with the 201 above. Issue #1791.
 #: Without it `test_a_removed_row_is_worded_as_a_removal` and
@@ -1213,7 +1216,9 @@ SETS_THAT_WORK = [5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18]
 #: 400 SINCE 2026-12-06, Conflagration's burn count: "its burn passes to 2-3
 #: enemies instead of 1" states one range. Siege Bolt's end burst of the same
 #: day states none.
-STATED_RANGES = 400
+#: 401 SINCE 2026-12-09, None Spared's kill throws: "adds 1 bolt to the
+#: volley, up to 6-10 more" states one range.
+STATED_RANGES = 401
 
 
 def read(path: pathlib.Path) -> list[dict]:

@@ -11890,6 +11890,39 @@ namespace CataclysmStatExemptionTest
 	}
 
 	/**
+	 * `rack_throws_added_by_kills`, read by `UCataclysmProjectileSkill::RackThrowsAddedByKillsCap` with the skill's tags,
+	 * which `BeginEmptyingTheRack` asks as a rack starts. None Spared's row, DTH-XB-U-1. With nothing granted the cap is
+	 * 0; granted 6.5 it is 6, floored.
+	 *
+	 * THE FUNCTION IS OBSERVED AND NOT A RACK. The skill is granted and never used. What the cap does to a rack is
+	 * `Cataclysm.RackKillThrows.` in `CataclysmSkillTemplateTests.cpp`.
+	 */
+	void ProbeRackThrowsAddedByKills(FAutomationTestBase& Test)
+	{
+		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+		if (!Test.TestNotNull(TEXT("a world"), World))
+		{
+			return;
+		}
+		ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+
+		FScopedFighter Holder(World, /*AttackDamage=*/0.0f);
+		const FGameplayAbilitySpecHandle Handle = Holder.AbilitySystem->GiveAbilityInSlot(
+			UCataclysmProjectileSkill::StaticClass(), ECataclysmAbilitySlot::Ultimate, /*Level=*/1, Holder.Actor);
+		FGameplayAbilitySpec* Spec = Holder.AbilitySystem->FindAbilitySpecFromHandle(Handle);
+		const UCataclysmProjectileSkill* Rack = Spec ? Cast<UCataclysmProjectileSkill>(Spec->GetPrimaryInstance()) : nullptr;
+		if (!Test.TestNotNull(TEXT("a projectile skill"), Rack))
+		{
+			return;
+		}
+
+		Test.TestEqual(TEXT("control: nothing granted, kills add no throws"), Rack->RackThrowsAddedByKillsCap(), 0);
+		GrantFlat(Holder.Actor, UCataclysmProjectileSkill::RackThrowsAddedByKillsStat, 6.5f);
+		Test.TestEqual(TEXT("rack_throws_added_by_kills is read: 6.5 granted gives a cap of 6, floored"),
+					   Rack->RackThrowsAddedByKillsCap(), 6);
+	}
+
+	/**
 	 * `buff_potency`, read by `UCataclysmSelfBuffSkill::MorePotent`. Ruled 2026-10-13, for "Buff effects you apply
 	 * are 20%-40% more potent". A figure of 100 handed to that function for a plain character comes back 100; with
 	 * the character granted 50% on the stat it comes back 150.
@@ -17671,6 +17704,7 @@ namespace CataclysmStatExemptionTest
 			{TEXT("damage_taken_delayed_seconds"), &ProbeDamageTakenDelayedSeconds},
 			{TEXT("aura_effect"), &ProbeAuraEffect},
 			{TEXT("burn_passes_on_death_count"), &ProbeBurnPassesOnDeathCount},
+			{TEXT("rack_throws_added_by_kills"), &ProbeRackThrowsAddedByKills},
 			{TEXT("buff_potency"), &ProbeBuffPotency},
 			{TEXT("debuffed_enemies_deal_less_percent"), &ProbeDebuffedEnemiesDealLessPercent},
 			{TEXT("immune_to_debuffs_and_applies_none"), &ProbeImmuneToDebuffsAndAppliesNone},
