@@ -256,16 +256,17 @@ bool FCataclysmMinionLeadNoCursorTest::RunTest(const FString&)
 }
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmMinionLeadChoosesAheadTest,
-	"Cataclysm.MinionLead.AMinionBehindAWalkingPlayerChoosesAMonsterFifteenAndAHalfMetresAheadAlongItsWalk",
+	"Cataclysm.MinionLead.AMinionBehindAWalkingPlayerChoosesAMonsterFifteenAndThreeQuarterMetresAheadAlongItsWalk",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
 /**
- * The player walks along +X; its Imp is 4 m behind it. A monster 15.5 m ahead of the player is 9.5 m from the point 6 m
- * along the walk, within the 10 m the minion threat choice's 0 end looks from that point, and the Imp chooses it.
+ * The player walks along +X; its Imp is 4 m behind it. A monster 15.75 m ahead of the player is 9.75 m from the point
+ * 6 m along the walk, within the 10 m the minion threat choice's 0 end looks from that point, and the Imp chooses it.
  * CONTROL: the player standing, the Imp does not. The standing half now holds the owner's 0 end of 2026-12-09, the
  * enemy nearest the player within the minion's notice, with the enemy nearest the minion within its notice after it:
- * the monster is 15.5 m from the player and 19.5 m from the Imp, both past the Imp's 15 m, so the choice is the walk's.
- * Until slice M2 the monster stood 14 m ahead; the 0 end, measured from the player, would take it at 14 m standing.
+ * the monster is 15.75 m from the player and 19.75 m from the Imp, so the choice is the walk's. The searches count any
+ * part of a capsule, whose radius is 0.48 m here, so its edge is 15.27 m from the player, 0.27 m past the Imp's 15 m;
+ * at 15.5 m it was 2 cm past. Until slice M2 the monster stood 14 m ahead; the 0 end would take it standing.
  */
 bool FCataclysmMinionLeadChoosesAheadTest::RunTest(const FString&)
 {
@@ -275,8 +276,8 @@ bool FCataclysmMinionLeadChoosesAheadTest::RunTest(const FString&)
 	ON_SCOPE_EXIT { World->DestroyWorld(false); };
 	const FLeadRig Rig = MakeRig(*this, World);
 	const FLedMinion Imp = Rig.IsComplete() ? SpawnMinion(*this, Rig.Player, Rig.From(-4.0f, 0.0f)) : FLedMinion();
-	ACataclysmEnemyCharacter* Monster = Imp.IsComplete() ? SpawnMonsterAt(World, Rig.From(15.5f, 0.0f)) : nullptr;
-	if (!TestNotNull(TEXT("set-up: a monster 15.5 m ahead of the player"), Monster)
+	ACataclysmEnemyCharacter* Monster = Imp.IsComplete() ? SpawnMonsterAt(World, Rig.From(15.75f, 0.0f)) : nullptr;
+	if (!TestNotNull(TEXT("set-up: a monster 15.75 m ahead of the player"), Monster)
 		|| !TestTrue(TEXT("set-up: the Imp notices from no further than 15 m"), Imp.Minion->NoticesFromCm() <= 1500.0f))
 	{
 		return false;
@@ -287,7 +288,7 @@ bool FCataclysmMinionLeadChoosesAheadTest::RunTest(const FString&)
 	TestNull(TEXT("CONTROL: with its player standing, the Imp chooses nothing"), Imp.Brain->ChooseTarget());
 
 	Rig.WalkAlong(FVector(1.0f, 0.0f, 0.0f));
-	TestTrue(TEXT("**with its player walking, the Imp chooses the monster 9.5 m from the point along its walk**"),
+	TestTrue(TEXT("**with its player walking, the Imp chooses the monster 9.75 m from the point along its walk**"),
 			 Imp.Brain->ChooseTarget() == Monster);
 	return true;
 }

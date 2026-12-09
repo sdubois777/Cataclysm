@@ -42,8 +42,8 @@ Every number is a play-test value ruled by the coordinating session on 2026-12-0
   `AtRestAMinionTakesTheEnemyAheadOfTheWalkAndNotTowardTheCursor`, `AQuarryOrderStillComesBeforeThreat`.
 - Unreal, changed with the coordinating session's approval, because each asserted the cursor rule the owner replaced:
   `Cataclysm.MinionLead.AMinionBehindAWalkingPlayerChoosesAMonsterFourteenMetresAheadNearTheLeadPoint` is now
-  `...ChoosesAMonsterFifteenAndAHalfMetresAheadAlongItsWalk`, the monster moved from 14 m to 15.5 m so that its standing
-  control stays past the 0 end's reach; and
+  `...ChoosesAMonsterFifteenAndThreeQuarterMetresAheadAlongItsWalk`, the monster moved from 14 m to 15.75 m so that its
+  standing control stays past the 0 end's reach with its 0.48 m capsule counted; and
   `Cataclysm.MinionLead.WhileThePlayerTravelsAMonsterNearTheLeadPointIsChosen` is inverted as
   `...WhileThePlayerTravelsAMonsterFifteenMetresAheadIsNotChosenEvenWithTheCursorOnIt`.
 

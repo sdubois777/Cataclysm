@@ -671,12 +671,23 @@ AActor* ACataclysmEnemyController::ChooseByThreat(const ACataclysmCharacterBase*
 		Table->Strongest(Now, UCataclysmMinionThreat::Scored, Scored);
 	}
 	const float Lean = Table ? Table->Lean(Now) : 0.0f;
+	// MEASURED AS `NearestHostile` MEASURES, any part of the capsule inside the sphere, so a candidate one search
+	// finds is never dropped by a second, different measure: window B of slice M2 found a monster whose centre was
+	// 15.13 m from the player found by the search and dropped by a centre-distance filter. Anything not a character,
+	// which the search never returns, is measured by its centre.
+	const auto Reaches = [](const AActor* Enemy, const FVector& Origin, float RadiusCm)
+	{
+		if (const ACataclysmCharacterBase* Body = Cast<const ACataclysmCharacterBase>(Enemy))
+		{
+			return UCataclysmTargetCandidates::CapsuleReachesInto(Body, Origin, RadiusCm);
+		}
+		return FVector::Dist(Enemy->GetActorLocation(), Origin) <= RadiusCm;
+	};
 	const auto Eligible = [&](const AActor* Enemy)
 	{
 		return Enemy && Enemy != Driven && !UCataclysmSkillEffects::IsDead(Enemy)
 			&& UCataclysmTargeting::IsHostileTo(Enemy, Driven)
-			&& (FVector::Dist2D(Enemy->GetActorLocation(), PlayerAt) <= ReachCm
-				|| (bMinionSideReach && FVector::Dist(Enemy->GetActorLocation(), DrivenAt) <= MinionReachCm));
+			&& (Reaches(Enemy, PlayerAt, ReachCm) || (bMinionSideReach && Reaches(Enemy, DrivenAt, MinionReachCm)));
 	};
 	Scored.RemoveAll([&](const TPair<AActor*, FCataclysmThreat>& Each) { return !Eligible(Each.Key); });
 	// THE 0 END'S ENEMY IS NOT HELD TO THE REACH: its own search already bounds it, and ahead along the walk that is

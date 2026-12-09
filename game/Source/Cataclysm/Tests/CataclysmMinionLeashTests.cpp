@@ -199,7 +199,13 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmMinionLeashFifteenTest,
 	"Cataclysm.MinionLeash.AMinionFifteenMetresOffIsLeftAsItWas",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
-/** The issue's second case. An Imp 15 m from its player, a monster 2 m from it: no change, it goes after the monster. */
+/**
+ * The issue's second case. An Imp 15 m from its player, a monster 3 m beyond it along the same line, 18 m from the
+ * player: no change, it goes after the monster. Until slice M2's window B the monster stood 2 m to the Imp's side, its
+ * centre 15.13 m from the player and its capsule inside the Imp's 15 m notice measured from the player, so the threat
+ * choice's search from the player found it and the test no longer needed the minion's own reach. At 18 m only the
+ * minion's own reach finds it.
+ */
 bool FCataclysmMinionLeashFifteenTest::RunTest(const FString&)
 {
 	using namespace CataclysmMinionLeashTest;
@@ -207,8 +213,12 @@ bool FCataclysmMinionLeashFifteenTest::RunTest(const FString&)
 	UWorld* World = MakeWorldThatHasBegunPlay();
 	ON_SCOPE_EXIT { World->DestroyWorld(false); };
 	const FLeashed Leashed = SpawnLeashed(*this, World, 15.0f);
-	ACataclysmEnemyCharacter* Enemy = Leashed.IsComplete() ? SpawnEnemyBeside(World, Leashed.Minion, 2.0f) : nullptr;
-	if (!TestNotNull(TEXT("set-up: a monster 2 m from the minion"), Enemy))
+	ACataclysmEnemyCharacter* Enemy = Leashed.IsComplete() ? SpawnEnemyBeside(World, Leashed.Minion, 0.0f) : nullptr;
+	if (Enemy)
+	{
+		Enemy->SetActorLocation(Leashed.Minion->GetActorLocation() + FVector(3.0f * M, 0.0f, 0.0f));
+	}
+	if (!TestNotNull(TEXT("set-up: a monster 3 m beyond the minion, 18 m from the player"), Enemy))
 	{
 		return false;
 	}
@@ -217,7 +227,7 @@ bool FCataclysmMinionLeashFifteenTest::RunTest(const FString&)
 	TestNotEqual(FString::Printf(TEXT("**15 m off, the minion does not walk back** (%s)"), *ActionName(Action)),
 				 static_cast<int32>(Action), static_cast<int32>(ECataclysmBrainAction::Returning));
 	TestFalse(TEXT("its brain does not say it is returning"), Leashed.Brain->IsReturningToCommander());
-	TestTrue(TEXT("**and it goes after the monster 2 m from it**"), Leashed.Brain->CurrentTarget.Get() == Enemy);
+	TestTrue(TEXT("**and it goes after the monster 3 m from it**"), Leashed.Brain->CurrentTarget.Get() == Enemy);
 	return true;
 }
 
