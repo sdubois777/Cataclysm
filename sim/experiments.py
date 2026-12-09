@@ -168,8 +168,10 @@ def header_lines() -> list[str]:
     the count the run actually made, from `campaigns_run`.
 
     SECTION 9 ADDS 2,400 (2026-12-09): three boss rules at eight tiers, 100
-    campaigns each, so 34,220 or 36,320. Worked out from its loops, not yet
-    printed by a run.
+    campaigns each. THE FIGURES ABOVE HAD ALREADY MOVED: the run of 2026-12-09
+    on 4a7310baa printed `Done. 41,640 campaigns run.`, so 39,240 for
+    sections 0 to 8, and when they moved was not measured. Quote the printed
+    line, not this docstring.
     """
     ceiling = scoring.tier_bounds(SWEEP_TIER)[1]
     return [
