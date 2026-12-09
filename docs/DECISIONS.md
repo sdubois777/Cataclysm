@@ -4,9 +4,9 @@ Decisions made outside the Google Drive documents, newest first.
 
 ## 2026-12-09 — The forge's damage-type crafts act on the weapon made at creation, except a change of the type chosen for the character, and a load keeps the types the forge added (#2845, option (b))
 
-**NOT YET COMPILED OR RUN IN THE ENGINE.** Built on `feat/forge-keeps-added-damage-types-on-starting-weapon`, cut from
-`development` at `8c1e9b7bc`. Its Unreal window is registered with the coordinating session before it runs; this entry
-gains the window's printed lines when it has run.
+Built on `feat/forge-keeps-added-damage-types-on-starting-weapon`, cut from `development` at `8c1e9b7bc`, and run in
+its Unreal window on `8200a71c6` on 2026-12-09; the printed lines are under "The window" below. **One registered
+prediction was wrong**: guard proof A failed one test, not two, and the save test has no guard proof (see there).
 
 ### What was true before
 
@@ -64,7 +64,7 @@ to move it later.
 None. This is about this game's own creation weapon and its own load step, and no shipped game's rule settles which
 type of a starting weapon a crafting bench may change.
 
-### Tests, registered before they run
+### Tests, registered before they ran
 
 | Test | What it holds |
 |---|---|
@@ -75,6 +75,24 @@ type of a starting weapon a crafting bench may change.
 The tests that hold issues #837 and #857 (`Cataclysm.Passives.CarriedTypes.`, `Cataclysm.Creation.`,
 `Cataclysm.FirstHand.`) are rerun unchanged in the same window, with `Cataclysm.ForgeDamageTypes.`,
 `Cataclysm.Dismantle.` and `Cataclysm.SaveLoad.`.
+
+### The window, 2026-12-09, on `8200a71c6`
+
+| Step | Printed |
+|---|---|
+| Build | `Build: Succeeded - 106 actions, 96 files compiled` |
+| Six groups (150 by name count) | `Tests: 150 tests performed, 150 succeeded, 0 failed`; ForgeDamageTypes 6, Passives.CarriedTypes 12, Creation 18, FirstHand 4, Dismantle 10, SaveLoad 100, all succeeded; `Test saves: 219 written and deleted, 0 left behind`; no test reported a skipped part |
+| Proof A: `Weapon.DamageTypes = MoveTemp(Carried);` to `Weapon.DamageTypes = {DamageType};`, prefix `Cataclysm.Passives.CarriedTypes.+Cataclysm.SaveLoad.ADamageTypeTheForgeAdded` | `PROVED: with the break in: 13 tests performed, 12 succeeded, 1 failed: AChangeOfTheChosenTypeReplacesTheFirstTypeOfTheCreationWeaponAndKeepsTheForgesTypes \| restored: 13 tests performed, 13 succeeded, 0 failed` |
+| Proof B: `Item.DamageTypes[0] == Chosen)` to `== NAME_None)`, prefix `Cataclysm.ForgeDamageTypes.` | `PROVED: with the break in: 6 tests performed, 5 succeeded, 1 failed: OnlyAWeaponIsOfferedTheCraftsAndTheTypeChosenAtCreationIsNeverChanged \| restored: 6 tests performed, 6 succeeded, 0 failed` |
+| Final build | `Build: Succeeded - target already up to date, 0 actions, nothing compiled` |
+
+**PROOF A WAS PREDICTED TO FAIL TWO TESTS AND FAILED ONE.** The save test,
+`ADamageTypeTheForgeAddedToTheCreationWeaponSurvivesASaveALoadAndAPossession`, passed with the break in. In that test
+the loaded list is already War, Death, so the rebuilt list equals it, the function reaches
+`if (Weapon.DamageTypes == Carried) continue;` and never runs the broken assignment. So proof A says nothing about the
+save test, and **the save test has no guard proof**. A break that would test it is
+`Carried.AddUnique(Weapon.DamageTypes[Entry]);` (it occurs once) to `(void)0;`, which restores the old load behaviour;
+it has not been run.
 
 ---
 
