@@ -1124,16 +1124,21 @@ private:
 	 * triangles on the player's lean D: w0 is 1 at 0 and 0 from a half, wHalf 1 at a half and 0 at 0 and 1, w1 0 up to a
 	 * half and 1 at 1. Ahead is 1 for the 0 end's enemy alone: while the player moves, the nearest within
 	 * `LeashResumeCm` of a point `LeadAheadCm` along its velocity, NOT the cursor (the owner: the cursor is for movement
-	 * only); otherwise, or with none there, the nearest to the player within `ReachCm`. The candidates are the 0 end's
+	 * only); otherwise, or with none there, the nearest to the player within `ReachCm`; and with none there either,
+	 * while the player does not travel, the nearest to the minion within its own notice. The candidates are the 0 end's
 	 * enemy, the `UCataclysmMinionThreat::Scored` entries with the most threat, and the current target, each alive,
-	 * hostile and within `ReachCm` of the player. The current target's score is multiplied by
+	 * hostile, and within `ReachCm` of the player or, while the player does not travel, within the minion's own notice
+	 * of the minion: a minion does not ignore an enemy beside it because its player is far away (the coordinating
+	 * session's judgement, 2026-12-09). The current target's score is multiplied by
 	 * `UCataclysmMinionThreat::Stickiness`. Null with no candidate.
 	 *
 	 * @param Player  the player whose table it reads, from `UCataclysmMinionThreat::PlayerSideOf`
 	 * @param ReachCm how far from the player a candidate may be: `LeashResumeCm` while the player travels, the
 	 *                follower's notice otherwise
+	 * @param bPlayerTravels whether the player travels (`IsCommanderTravelling`), when the minion's own reach is not used
 	 */
-	AActor* ChooseByThreat(const ACataclysmCharacterBase* Driven, const AActor* Player, float ReachCm) const;
+	AActor* ChooseByThreat(const ACataclysmCharacterBase* Driven, const AActor* Player, float ReachCm,
+						   bool bPlayerTravels) const;
 
 	/**
 	 * Roam, or stand still if this character does not roam.

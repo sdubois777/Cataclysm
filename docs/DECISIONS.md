@@ -22,6 +22,12 @@ it. **Slice M2 of the minion threat build**, on the owner's ruling of 2026-12-09
 - **The 0 end**, the owner's "Ahead of your walk": while the player moves, the nearest enemy within 10 m of a point 6 m
   along its velocity; when it stands, or with none there, the enemy nearest the player. A blink, which travels at a
   velocity of nought, counts as standing here.
+- **A minion does not ignore an enemy beside it because its player is far away.** While the player does not travel, a
+  candidate is also eligible within the minion's own notice of the minion, and when the 0 end finds nothing near the
+  player it falls back to the enemy nearest the minion within its notice, as the search did before. While the player
+  travels, #3039's 10 m from the player alone. **The coordinating session's judgement, 2026-12-09**, not the owner's:
+  the first build measured every candidate from the player, and `Cataclysm.MinionLeash.AMinionFifteenMetresOffIsLeftAsItWas`
+  and `Cataclysm.DungeonModifierEffects.TheGuideIsNoTargetForAMinionAThrallOrThePlayer` failed on it.
 - **The current target scores 1.25 times its own score**, so a minion does not keep switching.
 - **Still first, unchanged:** a taunt, a Quarry order, Guard the Master's attacker (its replacement is slice M3) and a
   gadget's own targeting rows. A gadget does not use threat. A monster, and a monster's own summons, choose as before.
@@ -34,6 +40,12 @@ Every number is a play-test value ruled by the coordinating session on 2026-12-0
 - Unreal, new, `Cataclysm.MinionChoice.`: `AMinionTurnsFromTheEnemyBesideItToOneHittingThePlayer`,
   `WithOnlyTheMinionsUnderAttackAMinionTakesTheirAttacker`, `AMinionKeepsItsTargetUnlessAnotherScoresAQuarterMore`,
   `AtRestAMinionTakesTheEnemyAheadOfTheWalkAndNotTowardTheCursor`, `AQuarryOrderStillComesBeforeThreat`.
+- Unreal, changed with the coordinating session's approval, because each asserted the cursor rule the owner replaced:
+  `Cataclysm.MinionLead.AMinionBehindAWalkingPlayerChoosesAMonsterFourteenMetresAheadNearTheLeadPoint` is now
+  `...ChoosesAMonsterFifteenAndAHalfMetresAheadAlongItsWalk`, the monster moved from 14 m to 15.5 m so that its standing
+  control stays past the 0 end's reach; and
+  `Cataclysm.MinionLead.WhileThePlayerTravelsAMonsterNearTheLeadPointIsChosen` is inverted as
+  `...WhileThePlayerTravelsAMonsterFifteenMetresAheadIsNotChosenEvenWithTheCursorOnIt`.
 
 ---
 

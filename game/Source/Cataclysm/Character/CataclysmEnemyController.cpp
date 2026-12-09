@@ -552,7 +552,8 @@ AActor* ACataclysmEnemyController::ChooseTarget() const
 		ECataclysmThreatAgainst Side = ECataclysmThreatAgainst::Minions;
 		if (const AActor* ThreatPlayer = UCataclysmMinionThreat::PlayerSideOf(Driven, Side))
 		{
-			return ChooseByThreat(Driven, ThreatPlayer, TravellingCommander ? LeashResumeCm() : Sight);
+			return ChooseByThreat(Driven, ThreatPlayer, TravellingCommander ? LeashResumeCm() : Sight,
+								  TravellingCommander != nullptr);
 		}
 	}
 
@@ -621,7 +622,7 @@ AActor* ACataclysmEnemyController::ChooseTarget() const
 }
 
 AActor* ACataclysmEnemyController::ChooseByThreat(const ACataclysmCharacterBase* Driven, const AActor* Player,
-												 float ReachCm) const
+												 float ReachCm, bool bPlayerTravels) const
 {
 	// TIMED ON ITS OWN, beside `EnemyTargetSearch`, so a capture shows what the choice costs.
 	CSV_SCOPED_TIMING_STAT_EXCLUSIVE(MinionThreatChoice);
@@ -633,6 +634,13 @@ AActor* ACataclysmEnemyController::ChooseByThreat(const ACataclysmCharacterBase*
 		return nullptr;
 	}
 	const FVector PlayerAt = Player->GetActorLocation();
+	const FVector DrivenAt = Driven->GetActorLocation();
+
+	// ITS OWN NOTICE AS WELL AS THE PLAYER'S REACH, while the player does not travel: a minion must not ignore an enemy
+	// beside it because its player is far away. The coordinating session's judgement of 2026-12-09, from the leash's
+	// tests (a minion 15 m off goes after a monster 2 m from it). While the player travels, #3039's reach alone.
+	const bool bMinionSideReach = !bPlayerTravels;
+	const float MinionReachCm = Driven->NoticesFromCm();
 
 	// THE 0 END: ahead along the player's walk while it moves, by its velocity and not the cursor; the nearest to the
 	// player when it stands, or when nothing is ahead. A blink travels at a velocity of nought, so it is standing here.
@@ -647,6 +655,10 @@ AActor* ACataclysmEnemyController::ChooseByThreat(const ACataclysmCharacterBase*
 	if (!ZeroEnd)
 	{
 		ZeroEnd = Candidates->NearestHostile(Driven, PlayerAt, ReachCm);
+	}
+	if (!ZeroEnd && bMinionSideReach)
+	{
+		ZeroEnd = Candidates->NearestHostile(Driven, DrivenAt, MinionReachCm);
 	}
 
 	// THE CANDIDATES: the strongest entries of the table, the 0 end's enemy and the current target, once each.
@@ -663,7 +675,8 @@ AActor* ACataclysmEnemyController::ChooseByThreat(const ACataclysmCharacterBase*
 	{
 		return Enemy && Enemy != Driven && !UCataclysmSkillEffects::IsDead(Enemy)
 			&& UCataclysmTargeting::IsHostileTo(Enemy, Driven)
-			&& FVector::Dist2D(Enemy->GetActorLocation(), PlayerAt) <= ReachCm;
+			&& (FVector::Dist2D(Enemy->GetActorLocation(), PlayerAt) <= ReachCm
+				|| (bMinionSideReach && FVector::Dist(Enemy->GetActorLocation(), DrivenAt) <= MinionReachCm));
 	};
 	Scored.RemoveAll([&](const TPair<AActor*, FCataclysmThreat>& Each) { return !Eligible(Each.Key); });
 	for (AActor* Also : {ZeroEnd, CurrentTarget.Get()})
