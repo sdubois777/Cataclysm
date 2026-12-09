@@ -299,6 +299,10 @@ class RunResult:
     #: Per-Cataclysm bosses killed. 0 under the half rule, whose one boss's
     #: clear wins the run.
     bosses_killed: int = 0
+    #: The run was won by clearing the Last Stand, not by killing the bosses.
+    #: `sim/experiments.py` section 9 reads it, so the owner can see how often
+    #: the Last Stand still decides a run under each boss rule.
+    won_by_last_stand: bool = False
 
     @property
     def triage_pressure(self) -> float:
@@ -492,6 +496,7 @@ class Simulation:
         self.overcommitted = 0
         self.lost = False
         self.won = False
+        self.won_by_last_stand = False
 
     # -- construction ----------------------------------------------------
 
@@ -2129,6 +2134,7 @@ class Simulation:
                 self.won = not self.active_types
             else:
                 self.won = True
+                self.won_by_last_stand = d.is_last_stand
 
         self.dungeons.pop(d.did, None)
         self.current = None
@@ -2838,4 +2844,5 @@ class Simulation:
             cataclysms_finished=len(self.cataclysms_complete()) + len(self.stopped),
             quest_hits=self.quest_hits,
             bosses_killed=len(self.stopped),
+            won_by_last_stand=self.won_by_last_stand,
         )
