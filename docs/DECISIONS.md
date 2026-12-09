@@ -37,16 +37,20 @@ it replaces. Tried on a scratch copy of the workbook: it wrote one change, the n
 counts and no other sheet changed, and a second run wrote nothing. The real workbook waits for the coordinating
 session's grant, because the workbook cannot be merged.
 
-**Ten Python tests are expected to fail until that workbook run and the regenerated CSVs land**, each because the
-committed workbook and CSVs still hold the node's slice C6e rows, which name the retired condition. Measured on this
-branch's first commit: `test_apply_halved_gear_drops.py::test_the_csv_the_branch_carries_is_what_the_generator_makes_of_the_written_workbook`;
+**Twelve Python tests are expected to fail until that workbook run and the regenerated CSVs land**, each because the
+committed workbook and CSVs still hold the node's slice C6e rows, which name the retired stat and condition. Measured
+on this branch: `test_apply_halved_gear_drops.py::test_the_csv_the_branch_carries_is_what_the_generator_makes_of_the_written_workbook`;
 `test_generate_datatables.py::TestAgainstTheRealWorkbook`'s `test_the_committed_csvs_are_current`,
 `test_the_closing_line_names_the_directory_it_wrote_to` and `test_every_table_has_rows`;
 `test_reapply_death_trees_workbook.py`'s `test_the_committed_workbook_holds_every_death_row`,
 `test_the_rows_taken_out_are_put_back_as_the_committed_sheets`, `test_a_second_run_writes_nothing` and
 `test_the_port_columns_are_added_when_the_sheet_lacks_them`;
-`test_passive_tables_match_the_tree_files.py::test_every_node_carries_its_words_and_its_cap`; and
+`test_passive_effects_match_the_node_text.py`'s `test_a_condition_matches_the_words_of_the_node_it_is_on` and
+`test_every_value_appears_in_the_nodes_own_description`, which name the new stat and condition since the test changes
+below; `test_passive_tables_match_the_tree_files.py::test_every_node_carries_its_words_and_its_cap`; and
 `test_every_condition_has_a_row_or_is_listed_as_built_ahead.py::test_every_condition_is_named_by_a_row_or_listed_as_built_ahead`.
+With the scratch workbook and the CSVs generated from it copied in, those six files ran "1152 passed in 124.47s", and
+the committed files were then restored.
 
 ### Tests
 
