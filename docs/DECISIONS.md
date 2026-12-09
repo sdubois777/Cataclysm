@@ -6,7 +6,8 @@ Decisions made outside the Google Drive documents, newest first.
 
 Built on `feat/forge-keeps-added-damage-types-on-starting-weapon`, cut from `development` at `8c1e9b7bc`, and run in
 its Unreal window on `8200a71c6` on 2026-12-09; the printed lines are under "The window" below. **One registered
-prediction was wrong**: guard proof A failed one test, not two, and the save test has no guard proof (see there).
+prediction was wrong**: guard proof A failed one test, not two. A second proof, A2, registered and run the same day,
+fails the save test as well (see there).
 
 ### What was true before
 
@@ -90,9 +91,14 @@ The tests that hold issues #837 and #857 (`Cataclysm.Passives.CarriedTypes.`, `C
 `ADamageTypeTheForgeAddedToTheCreationWeaponSurvivesASaveALoadAndAPossession`, passed with the break in. In that test
 the loaded list is already War, Death, so the rebuilt list equals it, the function reaches
 `if (Weapon.DamageTypes == Carried) continue;` and never runs the broken assignment. So proof A says nothing about the
-save test, and **the save test has no guard proof**. A break that would test it is
-`Carried.AddUnique(Weapon.DamageTypes[Entry]);` (it occurs once) to `(void)0;`, which restores the old load behaviour;
-it has not been run.
+save test.
+
+**PROOF A2 PROVES THE SAVE TEST**, registered with the coordinating session before it ran. It changes a condition rather
+than deleting a call: the copy loop's bound `Entry < Weapon.DamageTypes.Num(); ++Entry)` becomes `Entry < 1; ++Entry)`
+(it occurs once). The loop starts at 1, so it copies nothing and the list becomes the chosen type alone, which is the
+load behaviour before this change. Same prefix as proof A. Printed, and matching the registration:
+
+`PROVED: with the break in: 13 tests performed, 11 succeeded, 2 failed: AChangeOfTheChosenTypeReplacesTheFirstTypeOfTheCreationWeaponAndKeepsTheForgesTypes, ADamageTypeTheForgeAddedToTheCreationWeaponSurvivesASaveALoadAndAPossession | restored: 13 tests performed, 13 succeeded, 0 failed`
 
 ---
 
