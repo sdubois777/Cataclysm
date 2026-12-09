@@ -4680,6 +4680,17 @@
       }
     },
     {
+      "id": "edge_expl_000000f8",
+      "source": "basic_0000002e",
+      "target": "basic_0000002f",
+      "sourceHandle": "n",
+      "targetHandle": "s",
+      "type": "dependency",
+      "data": {
+        "requiredPoints": 3
+      }
+    },
+    {
       "id": "edge_expl_000000f7",
       "source": "basic_expl_t3g",
       "target": "basic_expl_t3c",

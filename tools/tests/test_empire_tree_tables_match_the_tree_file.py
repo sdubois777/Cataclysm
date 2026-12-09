@@ -157,7 +157,22 @@ def test_the_thresholds_are_the_files_and_the_rulings(tree, node_rows) -> None:
 
 
 def test_every_edge_is_carried_with_its_requirement(tree, edge_rows) -> None:
-    assert len(tree["edges"]) == len(tree["nodes"]) - 1, "the tree is a tree: one edge fewer than nodes"
+    """Every edge joins two nodes of the file, no two join the same pair, and the
+    table carries each one with its requirement.
+
+    THIS USED TO ASSERT ONE EDGE FEWER THAN NODES, "the tree is a tree", and that
+    was never a rule. On 2026-12-09 the file held 159 nodes, 20 of them roots (no
+    edge into them) and 19 with two parents, so 159 - 20 + 19 = 158 edges: one
+    fewer than the nodes only because 20 and 19 differ by one. The owner's second
+    route to Exclusionary Mapping, from Bounty, made it the twentieth node with two
+    parents. The two checks below hold whatever the tree's size.
+    """
+    node_ids = {node["id"] for node in tree["nodes"]}
+    for edge in tree["edges"]:
+        assert edge["source"] in node_ids, f"{edge['id']} leaves no node: {edge['source']}"
+        assert edge["target"] in node_ids, f"{edge['id']} enters no node: {edge['target']}"
+    pairs = [(edge["source"], edge["target"]) for edge in tree["edges"]]
+    assert len(pairs) == len(set(pairs)), "two edges join the same pair of nodes"
     assert set(edge_rows) == {edge["id"] for edge in tree["edges"]}
     for edge in tree["edges"]:
         row = edge_rows[edge["id"]]
