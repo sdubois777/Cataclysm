@@ -798,6 +798,10 @@ INVENTORY = {
         "how many enemies a dying burning enemy's burn passes to inside an "
         "aura (Conflagration), asked with the aura's tags when the enemy "
         "dies, which is a death and not a blow",
+    ('game/Source/Cataclysm/AbilitySystem/CataclysmSkillTemplates.cpp',
+     'FName(RackThrowsAddedByKillsStat), SkillTags, 0.0f'):
+        "the most throws kills may add to one use of a rack (None Spared), "
+        "asked with the skill's tags when the rack starts, before any blow",
     ('game/Source/Cataclysm/AbilitySystem/CataclysmAbilitySystemComponent.cpp',
      'FName(ShadowMarksStat), FGameplayTagContainer(), 0.0f'):
         "how many enemies the character marks (the Death trees' slice C6e, "

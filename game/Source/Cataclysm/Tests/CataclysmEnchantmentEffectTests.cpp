@@ -30934,6 +30934,24 @@ bool FCataclysmNoneSparedPierceRowTest::RunTest(const FString&)
 	return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmNoneSparedKillThrowsRowTest,
+	"Cataclysm.SkillEnchantmentRows.NoneSparedAddsBoltsForKillsAndAnotherDeathUltimateReadsNothing",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * "Every enemy None Spared kills adds 1 bolt to the volley, up to 6-10 more", worn: `rack_throws_added_by_kills` at the
+ * row's top figure, 10, for None Spared and nought for another Death ultimate. That a rack throws one more for each of
+ * its own kills, up to that figure, is `Cataclysm.RackKillThrows.`.
+ */
+bool FCataclysmNoneSparedKillThrowsRowTest::RunTest(const FString&)
+{
+	using namespace CataclysmDeathSkillEnchantmentRowsTest;
+	ReadsOnlyForItsSkill(*this, TEXT("Positive_Every_enemy_None_Spared_kills_adds_1_bolt_to_the"),
+						 UCataclysmProjectileSkill::RackThrowsAddedByKillsStat, TEXT("None Spared"),
+						 ECataclysmAbilitySlot::Ultimate, 10.0f);
+	return true;
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmCarrionCrowsEndRowTest,
 	"Cataclysm.SkillEnchantmentRows.CarrionCrowsEndingStrikesEveryEnemyNearbyAtTheRowsShare",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
