@@ -173,17 +173,35 @@ bool FCataclysmPerCataclysmBossStopsItsCataclysmTest::RunTest(const FString& Par
 	TestNotNull(TEXT("CONTROL: another Cataclysm's dungeon stays"), Run->FindDungeon(OthersDungeon));
 	TestFalse(TEXT("one boss of three is not the win"), Run->bWon);
 
-	// IT SENDS NOTHING MORE.
-	bool bDrawnStopped = false;
-	TSet<ECataclysmType> Drawn;
-	for (int32 Draw = 0; Draw < 200; ++Draw)
+	// IT SENDS NOTHING MORE. Read through the day clock, the public way dungeons arrive: every dungeon that appears
+	// after the boss's death names its sender. `RollCataclysm` is private, so it is not called here.
+	TSet<int32> Seen;
+	for (const FCataclysmDungeon& Dungeon : Run->Dungeons)
 	{
-		const ECataclysmType Sender = Run->RollCataclysm();
-		bDrawnStopped |= Sender == Stopping;
-		Drawn.Add(Sender);
+		Seen.Add(Dungeon.DungeonId);
 	}
-	TestFalse(TEXT("a stopped Cataclysm is never drawn to send a dungeon"), bDrawnStopped);
-	TestTrue(TEXT("CONTROL: both living ones are"), Drawn.Contains(Staying) && Drawn.Contains(ECataclysmType::War));
+	bool bSentByStopped = false;
+	TSet<ECataclysmType> Senders;
+	int32 Arrived = 0;
+	for (int32 Day = 0; Day < 120 && Arrived < 30 && !Run->bLost && !Run->bWon; ++Day)
+	{
+		Run->AdvanceDays(1);
+		for (const FCataclysmDungeon& Dungeon : Run->Dungeons)
+		{
+			if (Seen.Contains(Dungeon.DungeonId))
+			{
+				continue;
+			}
+			Seen.Add(Dungeon.DungeonId);
+			++Arrived;
+			bSentByStopped |= Dungeon.Cataclysm == Stopping;
+			Senders.Add(Dungeon.Cataclysm);
+		}
+	}
+	AddInfo(FString::Printf(TEXT("SENT AFTER THE BOSS DIED: %d dungeons"), Arrived));
+	TestTrue(TEXT("set-up: dungeons arrived after the boss died"), Arrived >= 10);
+	TestFalse(TEXT("none of them is sent by the stopped Cataclysm"), bSentByStopped);
+	TestTrue(TEXT("CONTROL: both living ones send"), Senders.Contains(Staying) && Senders.Contains(ECataclysmType::War));
 	return true;
 }
 
