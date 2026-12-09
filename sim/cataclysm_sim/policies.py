@@ -95,7 +95,7 @@ def quest_dungeons_to_finish(sim, d) -> int | None:
     would have rescaled it, which is a tuning change and not this correction.
 
     A dungeon built by hand in a test names no Cataclysm and is measured against
-    `quest_objectives_for("")`, the documented fallback. In a campaign every
+    `quest_objectives_needed("")`, the documented fallback. In a campaign every
     Quest dungeon names one: `trigger_surge` sets `source` on all it lands.
     """
     cfg = sim.cfg
@@ -103,7 +103,7 @@ def quest_dungeons_to_finish(sim, d) -> int | None:
     if len(complete) >= cfg.cataclysms_required() or d.source in complete:
         return None
     done = sim.objectives_by_type.get(d.source, 0)
-    return max(1, cfg.quest_objectives_for(d.source) - done)
+    return max(1, cfg.quest_objectives_needed(d.source) - done)
 
 
 def _resolve_fells(sim, d, city) -> bool:
@@ -861,7 +861,7 @@ def chase_quests(sim, dungeons):
     if end is not None:
         return end
     cfg = sim.cfg
-    need = {t: cfg.quest_objectives_for(t) for t in sim.active_types}
+    need = {t: cfg.quest_objectives_needed(t) for t in sim.active_types}
     unfinished = [t for t in sim.active_types
                   if sim.objectives_by_type.get(t, 0) < need[t]]
     missing = cfg.cataclysms_required() - (len(sim.active_types) - len(unfinished))
