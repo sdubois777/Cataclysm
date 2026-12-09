@@ -283,7 +283,8 @@ void UCataclysmStrikeSkill::ActivateAbility(
 
 		// WHO HOLDS THIS SKILL, AND UNDER WHICH HANDLE, ASKED BEFORE THE BLOW, so the question below asks nothing of
 		// this skill's own state. Issue #3215.
-		const TWeakObjectPtr<UAbilitySystemComponent> Holder = GetAbilitySystemComponentFromActorInfo();
+		const FGameplayAbilityActorInfo* const HeldBy = GetCurrentActorInfo();
+		const TWeakObjectPtr<UAbilitySystemComponent> Holder = HeldBy ? HeldBy->AbilitySystemComponent.Get() : nullptr;
 		const FGameplayAbilitySpecHandle Held = GetCurrentAbilitySpecHandle();
 
 		SwingsMade = 0;
@@ -295,7 +296,7 @@ void UCataclysmStrikeSkill::ActivateAbility(
 		// its handle, which crashed the game. The gear change no longer takes back an unchanged skill; this is the
 		// second line. ONLY A SKILL WHOSE GRANT IS GONE, not one merely ended: a skill a retaliation cancelled inside
 		// its own first swing still leaves its ground, as before (the spin check below).
-		if (!Holder.IsValid() || !Holder->FindAbilitySpecFromHandle(Held))
+		if (!Holder.IsExplicitlyNull() && (!Holder.IsValid() || !Holder->FindAbilitySpecFromHandle(Held)))
 		{
 			return;
 		}

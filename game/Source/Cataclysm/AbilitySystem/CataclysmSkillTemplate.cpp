@@ -1079,13 +1079,20 @@ void UCataclysmSkillTemplate::WhenTheSwingConnects(TFunction<void()> Blow)
 	// A CREATURE ONLY. A player's waiting blow is left as it was: the owner
 	// answered issue #1549, a dead player's waiting blow, "not important" with no
 	// change planned.
+	// WHO HOLDS THIS SKILL AND UNDER WHICH HANDLE, remembered now, while the skill is running. Issue #3215.
+	// NONE WITH NO ACTOR INFORMATION, and then nothing is asked below, as before.
+	const FGameplayAbilityActorInfo* const HeldBy = GetCurrentActorInfo();
+	const TWeakObjectPtr<UAbilitySystemComponent> Holder = HeldBy ? HeldBy->AbilitySystemComponent.Get() : nullptr;
+	const FGameplayAbilitySpecHandle Held = GetCurrentAbilitySpecHandle();
 	World->GetTimerManager().SetTimer(
 		SwingTimer,
-		FTimerDelegate::CreateWeakLambda(this, [this, Blow]()
+		FTimerDelegate::CreateWeakLambda(this, [this, Blow, Holder, Held]()
 		{
-			// A SKILL NO LONGER RUNNING SWINGS NOTHING. Issue #3215. Ending a skill clears this timer, so this is a second
-			// line, asked before anything reads the skill's actor.
-			if (!IsActive())
+			// A SKILL WHOSE GRANT IS GONE SWINGS NOTHING. Issue #3215. Asked of the ability system and the handle
+			// remembered when the swing began, before anything reads the skill's own actor. ONLY THAT CASE: a skill
+			// cancelled before its swing connects has this timer cleared by `EndAbility`, and one ended without a cancel
+			// lands its blow as before, so this changes nothing else.
+			if (!Holder.IsExplicitlyNull() && (!Holder.IsValid() || !Holder->FindAbilitySpecFromHandle(Held)))
 			{
 				return;
 			}
