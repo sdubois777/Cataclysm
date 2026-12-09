@@ -3834,7 +3834,14 @@ namespace CataclysmSaveLoadTest
 		Out.ArrivingAfter = Scene.Mode->CreaturesStillArriving();
 		Out.SpawnedAfter = Scene.Mode->WaveSpawned;
 
-		if (bJudgeTheNextWave && Out.ArrivingAfter == 0)
+		// AND, TO JUDGE THE NEXT WAVE, THE REST OF THIS ONE: the rule reads a wave only once all of it has arrived. The
+		// bound is far above what a wave at this scale takes.
+		for (int32 Step = 0; bJudgeTheNextWave && Step < 400 && Scene.Mode->CreaturesStillArriving() > 0; ++Step)
+		{
+			++GFrameCounter;
+			Scene.Mode->Tick(ACataclysmDungeonGameMode::WaveGroupMaxGapSeconds);
+		}
+		if (bJudgeTheNextWave && Scene.Mode->CreaturesStillArriving() == 0)
 		{
 			// EVERY CREATURE OF THE WAVE BUT THE RESTORED ONES KILLED, then the rule read; then those killed too.
 			Out.RestoredStanding = Restored.Num();
@@ -4036,6 +4043,10 @@ bool FCataclysmSaveLoadHordeNextWaveRuleTest::RunTest(const FString&)
 		return false;
 	}
 	AddInfo(DescribeTheHordeWavePartWayIn(TEXT("LOAD NEXT WAVE RULE"), Loaded));
+	// WHAT THE RULE IS JUDGED WITH: the creatures in the wave just after the load are the ones that stood in it at the
+	// save, so "the restored creatures" below are those and not some others the load put in the wave.
+	TestEqual(TEXT("the creatures standing in the wave just after the load are as many as stood in it at the save"),
+			  Loaded.StandingLoaded, Loaded.StandingSaved);
 	if (!TestTrue(TEXT("set-up: it is not the last wave, so a next wave exists"), Loaded.FloorSaved < Loaded.Floors)
 		|| !TestTrue(TEXT("set-up: all of the wave arrived after the load, so the rule judges it"), Loaded.bJudged)
 		|| !TestTrue(TEXT("set-up: the restored creatures are more than a tenth of what the wave arrived with"),
