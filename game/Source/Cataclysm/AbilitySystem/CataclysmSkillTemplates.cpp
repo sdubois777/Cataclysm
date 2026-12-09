@@ -6825,6 +6825,22 @@ float UCataclysmSummonSkill::ArrivalBlowMinionIncreasePercent() const
 					: 0.0f;
 }
 
+float UCataclysmSummonSkill::ArrivalBlowMinionMore() const
+{
+	const UCataclysmAbilitySystemComponent* Summoner =
+		Cast<UCataclysmAbilitySystemComponent>(GetAbilitySystemComponentFromActorInfo());
+	if (!Summoner)
+	{
+		return 1.0f;
+	}
+	// `MultiplierForStatAgainst` answers the increases floored at nought times the "more" multipliers, so the "more"
+	// half is that over the first half. The increases join the blow's own sum instead (`ArrivalBlowMinionIncreasePercent`).
+	const FName MinionDamage(TEXT("minion_damage"));
+	const FGameplayTagContainer Tags = ArrivalBlowTags(SkillTags);
+	const float Increases = FMath::Max(0.0f, Summoner->IncreasesForStat(MinionDamage, Tags));
+	return Summoner->MultiplierForStatAgainst(MinionDamage, Tags, /*Target=*/nullptr) / (1.0f + Increases);
+}
+
 bool UCataclysmSummonSkill::StrikesAsItRises() const
 {
 	return !Params.bPossess && DamagePercentOverride > 0.0f;
@@ -6873,16 +6889,21 @@ int32 UCataclysmSummonSkill::StrikeAsItRises()
 
 	// PRICED AS MINION DAMAGE, ruled by the owner on 2026-12-09: the blow and its curse carry `ArrivalBlowTags`, so no
 	// row scoped to a delivery tag reaches them, and the summoner's increased minion damage joins the blow's increases
-	// in the bracket `ApplyHit` adds a bought increase to. Both are put back when this function returns.
+	// in the bracket `ApplyHit` adds a bought increase to, and its "more" multipliers multiply the whole blow as the
+	// effectiveness a use spent does (`FCataclysmHitDelivery::DamageMultiplierSpent`). All three are put back when this
+	// function returns.
 	const FGameplayTagContainer RowTags = SkillTags;
 	const float BoughtBefore = AttackIncreasedDamageBoughtPercent;
+	const float SpentMoreBefore = LastNextUseMoreMultiplier;
 	ON_SCOPE_EXIT
 	{
 		SkillTags = RowTags;
 		AttackIncreasedDamageBoughtPercent = BoughtBefore;
+		LastNextUseMoreMultiplier = SpentMoreBefore;
 	};
 	SkillTags = ArrivalBlowTags(RowTags);
 	AttackIncreasedDamageBoughtPercent = BoughtBefore + ArrivalBlowMinionIncreasePercent();
+	LastNextUseMoreMultiplier = SpentMoreBefore * ArrivalBlowMinionMore();
 
 	// THE BLOW, THEN THE CURSE ON WHAT IT LANDED ON, as `UCataclysmStrikeSkill::SwingOnce` orders them.
 	HitTargets(Struck);

@@ -1869,7 +1869,8 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmDeathSkillsRisingBlowIsMinionDamageTe
  * - with a 100% increased attack damage row scoped to `Type.Melee`: THE SAME FIGURE, because the blow carries no
  *   delivery tag. CONTROL, so that is not a row that reaches nothing: the same row raises a hit priced with the row's
  *   own tags;
- * - with 100% increased minion damage on the summoner's stat line: TWICE the figure, the increase joining the blow's.
+ * - with 100% increased minion damage on the summoner's stat line: TWICE the figure, the increase joining the blow's;
+ * - with 50% more minion damage instead: 1.5 TIMES the figure, the whole stat applying as it does to a minion's blow.
  * And the skill keeps `Type.Melee` on its row tags after the blow.
  */
 bool FCataclysmDeathSkillsRisingBlowIsMinionDamageTest::RunTest(const FString&)
@@ -1944,6 +1945,21 @@ bool FCataclysmDeathSkillsRisingBlowIsMinionDamageTest::RunTest(const FString&)
 			  100.0f, DeathSkillAllowance);
 	TestEqual(TEXT("and 100% increased minion damage doubles the arrival blow"), StrikeOnce(), 2.0f * Plain,
 			  2.0f * Plain * 0.01f);
+
+	// AND THE WHOLE STAT: a 50% "more" on minion damage, from a source that may grant one, multiplies the blow by 1.5.
+	FCataclysmStatModifier MinionMoreRow;
+	MinionMoreRow.Bucket = ECataclysmStatBucket::More;
+	MinionMoreRow.Source = ECataclysmModifierSource::PassiveKeystone;
+	MinionMoreRow.Value = 50.0f;
+	TMap<FName, FCataclysmStatInputs> MoreLines;
+	FCataclysmStatInputs& MoreLine = MoreLines.FindOrAdd(FName(TEXT("minion_damage")));
+	MoreLine.Base = 0.0f;
+	MoreLine.Modifiers = {MinionMoreRow};
+	Summoner.AbilitySystem->SetStatInputs(MoveTemp(MoreLines));
+	TestEqual(TEXT("the summoner's minion damage 'more' is read as 1.5"), Rising->ArrivalBlowMinionMore(), 1.5f,
+			  DeathSkillAllowance);
+	TestEqual(TEXT("and 50% more minion damage raises the arrival blow by half"), StrikeOnce(), 1.5f * Plain,
+			  1.5f * Plain * 0.01f);
 
 	TestTrue(TEXT("the skill keeps Type.Melee on its row tags after the blow"), Rising->SkillTags.HasTagExact(Melee));
 	return true;

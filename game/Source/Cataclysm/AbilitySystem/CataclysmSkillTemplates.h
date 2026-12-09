@@ -2551,6 +2551,14 @@ public:
 	float ArrivalBlowMinionIncreasePercent() const;
 
 	/**
+	 * The summoner's "more" multipliers on minion damage, asked with `ArrivalBlowTags` and no target, which the raise's
+	 * own blow takes as a "more" on the whole blow: the whole stat, as a minion's own blow takes it (ruled by the
+	 * coordinating session, 2026-12-09). One with no such row. A row asking about the enemy struck is refused here, as
+	 * it is for anything asked with no target. Public so a test can read it.
+	 */
+	float ArrivalBlowMinionMore() const;
+
+	/**
 	 * Minions this ability instance is holding, oldest first.
 	 *
 	 * ON THE ABILITY INSTANCE. The base class instances per actor, so one
