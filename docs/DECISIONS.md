@@ -2,6 +2,78 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-09 — In a Horde arena the Reaper, the Corrupted Stalker and the corrupted double keep their clocks and bodies from wave to wave
+
+**Affects:** `game/Source/Cataclysm/Dungeon/CataclysmDungeonGameMode.cpp` and `.h` (`ApplyFloorRulesToPlayer`'s per-floor reset, `GoToFloor`, `StepFloorRulesThatChange`, `LiveCountsForTheFloor`, `BringTheNextWaveIn`, the new `SendTheReaperAway` and `bNextWaveIntoTheSameArena`); `game/Source/Cataclysm/Dungeon/CataclysmDungeonModifierEffects.h` (The Reaper's rule comment); `docs/Cataclysm_GDD_v2.md` (Horde Dungeons). Issue #3227.
+
+### What happened
+
+The owner, playing on 2026-12-09: "No reaper modifier in horde dungeons? It should be allowed", and "The corrupted double
+modifier was on my horde dungeon as well, however it wouldn't show up till the final wave, not sure if that's intended
+or what."
+
+Every Horde wave is a floor change: `BringTheNextWaveIn` calls `GoDownOneFloor`, and `GoToFloor` keeps the arena
+standing (`bKeptTheArena`). The per-floor reset in `ApplyFloorRulesToPlayer` ran on every wave.
+
+- **The Reaper** never came on a Horde wave: its raise check required `!FloorBrief.bOneWave`, and the panel said "the
+  reaper: never on a horde wave". The rule's comment called it "a play-test point" and recorded no reason.
+- **The Corrupted Stalker and the corrupted double** come a minute into the first floor they hunt. The reset put their
+  clocks back on every wave unless the creature already stood, so a wave shorter than a minute never brought one. The
+  cleared last wave, where the player now stays to loot (issue #3205), was the first to last a minute. No entry chose
+  this; the double's entry records "No test runs a Horde wave with a double."
+
+### The ruling (coordinating session, under the owner's delegation, 2026-12-09)
+
+- In a Horde arena the hunters a rule raised keep their clocks and their bodies from wave to wave. They are reset only
+  on a real floor change.
+- **The Reaper** is allowed on a Horde dungeon, one per arena. **Its clock is arena time**: it comes ten seconds into
+  the arena, on whichever wave that is, at the arena's entrance, and stays across the waves. It **leaves when the last
+  wave is cleared** and is never raised once `bHordeArenaCleared` is true, so the player loots the cleared arena
+  without it.
+- **The double and the Stalker:** the clock is no longer put back when the next wave comes into the same arena.
+- Plague Convergence keeps its Horde exclusion.
+- "Same arena" is passed from `GoToFloor` to the reset rather than read from `bKeptTheArena`, because the reset's two
+  other callers (leaving a dungeon, and `StartPlay`'s second pass) can find `bKeptTheArena` left over from the last
+  floor.
+
+### What was built
+
+- `GoToFloor` sets `bNextWaveIntoTheSameArena` to `bKeptTheArena && bReplacingAFloor` around its one call to
+  `ApplyFloorRulesKeepingHealth`, with a `TGuardValue`, so it is false for every other caller.
+- In the reset, with that flag set: a standing Reaper is kept and its clock, whether it has come and the creature are
+  not touched; the Stalker's and the double's clocks and their raised-this-floor flags are not touched. A standing
+  Stalker or double was already kept before this change.
+- The Reaper's raise check drops `!FloorBrief.bOneWave` and adds `!bHordeArenaCleared`.
+- `BringTheNextWaveIn`, on the last wave's clear, calls the new `SendTheReaperAway`: a standing Reaper is taken out of
+  the floor's creatures and the rule-raised set and destroyed. It cannot die, so destroying it is the only way it goes.
+- The panel line: "the reaper: gone; the arena is cleared" in a cleared arena, and "comes 10 seconds into the arena"
+  on a Horde wave, in place of "never on a horde wave".
+- **Saves are unchanged.** The save holds no Reaper state and no hunter floor clock, so a load part way through any
+  floor, a Horde arena included, starts these clocks again at zero; the Stalker and the double come back at once if
+  they stood. A cleared arena is saved (`bHordeArenaCleared`, issue #3222), so a load of one raises no Reaper. This
+  change and the Horde save-loading change (issue #3213) touch none of the same functions.
+
+### Tests
+
+New, each with a control:
+
+- `Cataclysm.DungeonModifierEffects.InAHordeArenaTheReapersClockIsTheArenasAndOneReaperStaysAcrossItsWaves`: six
+  seconds on the first wave and four on the second bring the Reaper, not a beat sooner; the third wave keeps the same
+  one, and a minute later only one stands. CONTROL: a real floor change sends it away and the next comes at ten seconds.
+- `Cataclysm.DungeonModifierEffects.InAHordeArenaTheCorruptedStalkersClockIsTheArenasNotTheWaves`: forty seconds on
+  the first wave and twenty on the second bring it. CONTROL: a real floor change starts the clock again, at thirty.
+- `Cataclysm.ConsumptionDouble.InAHordeArenaTheDoublesClockIsTheArenasNotTheWaves`: the same, for the double.
+- `Cataclysm.DungeonMode.ClearingAHordeArenasLastWaveSendsTheReaperAwayForGood`: the Reaper stands before the clear
+  (CONTROL); after it the arena holds none, its actor is gone, the panel says so, and a minute later none has come.
+
+Changed: `TheReaperComesTenSecondsIntoAFloorAtTheEntranceAndNeverOnAHorde` is renamed
+`TheReaperComesTenSecondsIntoAFloorAtTheEntranceAndIntoANewHordeArena`. Its last part asserted no Reaper on a Horde
+wave and now asserts one comes ten seconds into a new Horde arena.
+
+Unreal run and guard proofs: PENDING the window.
+
+---
+
 ## 2026-12-09 — A change of gear that changes no skill keeps the granted skills, and a Strike taken back by its own blow stops
 
 **Affects:** `game/Source/Cataclysm/Items/CataclysmWeaponSlotsComponent.cpp` and `.h` (`FillSlotsFromWeaponTypes`, the new `TheGrantsStillStand`, `TheSameSkills` and `GrantedIn`); `game/Source/Cataclysm/AbilitySystem/CataclysmAbilitySet.h` (`AbilityHandles`); `game/Source/Cataclysm/AbilitySystem/CataclysmSkillTemplates.cpp` (the Strike's swing); `game/Source/Cataclysm/AbilitySystem/CataclysmSkillTemplate.cpp` (`WhenTheSwingConnects`); `game/Source/Cataclysm/Tests/CataclysmConsumptionDoubleTests.cpp`. Issue [#3215](https://github.com/sdubois777/Cataclysm/issues/3215).

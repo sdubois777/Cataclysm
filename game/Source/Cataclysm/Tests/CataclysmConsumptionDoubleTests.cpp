@@ -891,6 +891,97 @@ bool FCataclysmConsumptionDoubleArrivesTest::RunTest(const FString& Parameters)
 }
 
 /**
+ * ISSUE #3227, THE OWNER'S PLAY OF 2026-12-09: "The corrupted double modifier was on my horde dungeon as well, however it
+ * wouldn't show up till the final wave". Every Horde wave was a floor change that put its clock back, so it came only on
+ * the cleared last wave, the first to last a minute. Ruled by the coordinating session the same day: in a Horde arena
+ * its clock is the arena's. THE CONTROL is a real floor change afterwards, which still starts the clock again. Prints
+ * "HORDE DOUBLE".
+ */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmConsumptionDoubleHordeArenaTest,
+	"Cataclysm.ConsumptionDouble.InAHordeArenaTheDoublesClockIsTheArenasNotTheWaves",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmConsumptionDoubleHordeArenaTest::RunTest(const FString& Parameters)
+{
+	using namespace CataclysmDoubleHuntTest;
+	using Effects = UCataclysmDungeonModifierEffects;
+
+	FHuntScene Scene = MakeHuntScene(/*bWithADungeon=*/true);
+	if (!TestTrue(TEXT("set-up: a possessed player and a dungeon"), Scene.IsUsable() && Scene.Mode && Scene.Writer))
+	{
+		if (Scene.World)
+		{
+			Scene.World->DestroyWorld(false);
+		}
+		return false;
+	}
+	ON_SCOPE_EXIT { Scene.World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+	const FString RunSlot = Scene.Writer->RunSlotName();
+	const FString CharacterSlot = Scene.Writer->CharacterSlotName();
+	ON_SCOPE_EXIT { DeleteSlot(RunSlot); DeleteSlot(CharacterSlot); };
+	ACataclysmDungeonGameMode* Mode = Scene.Mode;
+
+	// THE CROSSING, ON AN ORDINARY FLOOR 2; THEN A HORDE ARENA, ENTERED MARKED.
+	if (!EnterFloor(*this, Mode, 2) || !TestTrue(TEXT("set-up: the crossing marks"), CrossTheThreshold(Scene)))
+	{
+		return false;
+	}
+	Mode->DungeonSubType = ECataclysmDungeonSubType::Horde;
+	const int32 FirstWaveBeats = BeatsFor(40.0f);
+	const int32 ArenaBeats = BeatsFor(Effects::CorruptedStalkerFirstFloorSeconds);
+	if (!TestTrue(TEXT("set-up: the arena's first wave was reached"), Mode->GoToFloor(3))
+		|| !TestTrue(TEXT("set-up: and it is hunted"), Mode->ConsumptionDoubleHuntsThisFloor()))
+	{
+		return false;
+	}
+	Beat(Mode, FirstWaveBeats);
+	if (!TestNull(TEXT("no double forty seconds into the first wave"), Mode->ConsumptionDoubleOnTheFloor()))
+	{
+		return false;
+	}
+
+	// THE NEXT WAVE INTO THE SAME ARENA: IT COMES AT A MINUTE OF THE ARENA, TWENTY SECONDS INTO THIS WAVE.
+	if (!TestTrue(TEXT("set-up: the second wave was reached"), Mode->GoToFloor(4))
+		|| !TestTrue(TEXT("set-up: and it is the same arena, kept"), Mode->bKeptTheArena))
+	{
+		return false;
+	}
+	Beat(Mode, ArenaBeats - FirstWaveBeats - 1);
+	TestNull(TEXT("no double a beat before a minute of the arena"), Mode->ConsumptionDoubleOnTheFloor());
+	Beat(Mode, 1);
+	ACataclysmConsumptionDoubleCharacter* Double = Mode->ConsumptionDoubleOnTheFloor();
+	AddInfo(FString::Printf(TEXT("HORDE DOUBLE: %d beats on the first wave, %d on the second; the double %s"),
+							FirstWaveBeats, ArenaBeats - FirstWaveBeats,
+							Double ? *Double->GetName() : TEXT("did not come")));
+	if (!TestNotNull(TEXT("**the double came a minute into the arena, twenty seconds into its second wave**"), Double))
+	{
+		return false;
+	}
+
+	// THE THIRD WAVE: THE SAME DOUBLE, which was kept before this issue as well.
+	if (!TestTrue(TEXT("set-up: the third wave was reached"), Mode->GoToFloor(5)))
+	{
+		return false;
+	}
+	TestTrue(TEXT("the same double stands as the third wave comes in"), Mode->ConsumptionDoubleOnTheFloor() == Double);
+	TestEqual(TEXT("and only one stands"), DoublesStanding(Scene.World), 1);
+
+	// THE CONTROL: A REAL FLOOR CHANGE STARTS THE CLOCK AGAIN, at a later floor's thirty seconds.
+	Mode->DungeonSubType = ECataclysmDungeonSubType::None;
+	if (!EnterFloor(*this, Mode, 6))
+	{
+		return false;
+	}
+	TestFalse(TEXT("set-up: it is not the arena"), Mode->bKeptTheArena);
+	TestNull(TEXT("CONTROL: no double as the new floor begins"), Mode->ConsumptionDoubleOnTheFloor());
+	Beat(Mode, BeatsFor(Effects::CorruptedStalkerFollowSeconds) - 1);
+	TestNull(TEXT("CONTROL: none a beat before thirty seconds of the new floor"), Mode->ConsumptionDoubleOnTheFloor());
+	Beat(Mode, 1);
+	TestNotNull(TEXT("CONTROL: and it follows at thirty"), Mode->ConsumptionDoubleOnTheFloor());
+	return true;
+}
+
+/**
  * On the floor after the first it hunts, the double follows thirty seconds in, at the entrance, with the share of
  * health it had (J1). Prints "DOUBLE FOLLOWS".
  */
