@@ -2,6 +2,28 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-06 — Everything the Psyker draws ends at its death: the finale's area, its other markers and its tethers
+
+**Affects:** `game/Source/Cataclysm/Character/CataclysmPsykerCharacter.h` and `.cpp` (`HandleDeath`, `EndPlay`, `TakeAwayWhatItDrew`, new); `game/Source/Cataclysm/Tests/CataclysmPsykerNovaTests.cpp`. Issue [#3199](https://github.com/sdubois777/Cataclysm/issues/3199).
+
+### What was wrong
+
+In the owner's play of 2026-12-06, the Psyker died during Psychic Collapse's wind-up and the finale's red danger area went on spreading. The Psyker's Tick had a branch that took its markers away once it was dead, but `ACataclysmEnemyCharacter::HandleDeath` switches the actor's Tick off in the call that marks it dead, so that branch never ran. Each marker stayed until its own lifespan ran out: the finale's area for its whole wind-up, 3.1 s to 9.3 s.
+
+### What the coordinating session ruled, 2026-12-06
+
+Under the owner's report that the area "should go away if the boss is dead": **everything the Psyker draws ends at its death.** That is every `ACataclysmTelegraphMarker` and every `ACataclysmDeviceWire` it owns: the finale's and Psychic Nova's areas, the Dive's line, Hurled Ruin's and Mind Rain's circles, The Fall's ring, Mirror Split's landing rings and lines, Psychic Echo's glows, Psychic Pressure's ring and its tethers. Mind Rain circles still to be placed are not placed. A Psyker destroyed in play takes them away too.
+
+**Except a warning whose strike is already under way.** The coordinating session asked whether anything a dead Psyker or Mirror Split body began can still strike, since every boss attack must be visible. From the code: Psychic Collapse, Psychic Nova, the Dive, Mind Lash and Psychic Echo's eruption strike only through `UseEnemyAbility`, which only its brain calls, and the brain abandons a dead creature's wind-up (`ACataclysmEnemyController::LandWindUpIfDue` and `Think` both refuse one). Mind Rain's placed circles burst only from the Psyker's own Tick, which its death switches off. Hurled Ruin is the exception: its block is an `ACataclysmProjectile` that flies on its own once thrown, and its circle lasts the flight. So a marker whose strike has come (`MarkersOfAStrikeThatCame`) is kept at the death and goes at the end of its own time, as the block lands.
+
+**Not changed:** Psychic Echo's burning ground (`ACataclysmGroundZone`) is a hazard that deals damage, not a drawing, and stays for its own time.
+
+### Tests
+
+Unreal, new, `Cataclysm.Psyker.EverythingItDrewGoesTheMomentItDiesMidFinale`: a Psyker killed through `HandleDeath` during the finale's wind-up, having drawn a Mind Rain circle, a Dive's line, a 6 s ring and a tether, owns no live marker and no tether afterwards. Control: a second Psyker, alive, drawing the same, keeps all of it, and its finale's area lasts its whole wind-up. Unreal, new, `Cataclysm.Psyker.ABodysThrownBlockStillLandsUnderItsCircleAfterTheBodyDies`: a Mirror Split body throws Hurled Ruin, begins a second wind-up and dies with the block in the air; the thrown block's circle stays and the block strikes its target, and the second wind-up's circle goes. Control: a living body keeps its circle.
+
+---
+
 ## 2026-12-06 — A cleared Horde arena keeps the player and opens a stairwell in its middle
 
 **Affects:** `game/Source/Cataclysm/Dungeon/CataclysmDungeonGameMode.cpp` and `.h` (`BringTheNextWaveIn`, the new `ClearedArenasStairwellCell` and `OpenTheClearedArenasStairwell`, `StairwellDropClearanceCm` and `StairwellDropMovedToCm`); `game/Source/Cataclysm/Save/CataclysmSaveRecords.h` (`FCataclysmSavedFloorRuleState::bHordeArenaCleared`); `game/Source/Cataclysm/Tests/CataclysmDungeonGameModeTests.cpp` and `CataclysmSaveLoadTests.cpp`; the Horde section of `docs/Cataclysm_GDD_v2.md`. Issue [#3205](https://github.com/sdubois777/Cataclysm/issues/3205).
@@ -85,6 +107,35 @@ pillar on the line its wind-up draws:
 - CONTROL: a player behind the pillar is still sheltered by it from the finale's trace;
 - CONTROL: the pillar's collision is on and blocks Pawn, and a creature on the ground charging the same line is
   stopped short of it.
+
+---
+
+## 2026-12-06 — Pierce is how many enemies a shot passes through, so a flying shot with Pierce N strikes N+1; Siege Bolt keeps Pierce 2 and strikes 3
+
+**Affects:** `game/Source/Cataclysm/AbilitySystem/CataclysmProjectile.cpp` (`ACataclysmProjectile::HitAlongStep`, the piercing branch); `docs/Cataclysm_GDD_v2.md` (the Projectile row of the shape table). Issue [#3206](https://github.com/sdubois777/Cataclysm/issues/3206), found while building Siege Bolt's end burst ([#3196](https://github.com/sdubois777/Cataclysm/pull/3196)).
+
+### What the project owner ruled, 2026-12-06
+
+Asked by the coordinating session whether Pierce N means a shot strikes N enemies or passes through N: **"Passes through N (Recommended)"**. A shot with Pierce N passes through N enemies and strikes the next, N+1 in all, as in Path of Exile.
+
+### What changed
+
+- **Before:** a flying shot (`ACataclysmProjectile`) spent one pierce on each enemy it struck and stopped when none was left, so `Pierce=N` struck N. The instant line search (`UCataclysmProjectileSkill::Land`, a skill with no speed) already asked for `Pierce + 1`, so the two kinds of skill read Pierce differently.
+- **Now:** the flying shot strikes, then stops only when it has no passes left, so `Pierce=N` strikes N+1 and stops in the last. It still does not detonate there; a piercing shot bursts where it stops only with a row giving it an end burst. `Pierce=0` is unchanged: the shot stops in the first enemy and strikes in its radius.
+- **What reaches play:** Siege Bolt (`Pierce=2`) strikes 3 enemies instead of 2. The eight skills stating `Pierce=99`, and `projectile_pierce_all`, strike 100 instead of 99, which changes nothing in play. Every creature's shot states pierce 0 and is unchanged.
+
+### What the coordinating session ruled, 2026-12-06
+
+**Siege Bolt keeps `Pierce=2` and its text**, "Fire a massive bolt that punches through up to 3 enemies in a line, dealing enormous damage to each", so it strikes 3. When the owner chose, the coordinating session had told them "Siege Bolt will then hit 3, as its text says", and "dealing enormous damage to each" reads as the 3 it strikes. This is the coordinating session's ruling and not a new question for the owner.
+
+### What follows and is recorded rather than changed
+
+- **The pricing already read Pierce as passes.** `tools/skill_costs.py` widens a skill's area by 1 + 0.25 x min(Pierce, 4), and `tools/skill_damage.py` counts the same way, so `Pierce=0` is one enemy and `Pierce=2` is three. Siege Bolt was priced as striking 3 while it struck 2. Nothing there changes.
+- **The Siege Bolt end-burst tests** (`Cataclysm.EndBurst.`) stated `Pierce=2` so that the shot stopped in the second enemy. They now state `Pierce=1` for the same stop, approved by the coordinating session.
+
+### Tests
+
+Unreal, new, `Cataclysm.PierceCount.` (3), each a lane of four enemies 2 m apart: `Pierce=0` strikes only the first, `Pierce=1` the first two, `Pierce=2` the first three. Unreal, changed: the two shots of `Cataclysm.EndBurst.` go from `Pierce=2` to `Pierce=1`.
 
 ---
 
