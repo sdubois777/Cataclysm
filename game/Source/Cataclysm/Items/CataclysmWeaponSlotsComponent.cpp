@@ -363,12 +363,31 @@ TArray<FCataclysmWeaponCarrying> UCataclysmWeaponSlotsComponent::WeaponsForThePo
 int32 UCataclysmWeaponSlotsComponent::FillSlotsFromWeaponTypes(
 	const TArray<FString>& NewWeaponTypes)
 {
-	// Taken back first, and unconditionally. Refilling without emptying would
-	// leave the previous weapon's abilities granted alongside the new ones, and
-	// two abilities carrying the same slot tag means one key firing both.
+	// TAKEN BACK BEFORE ANYTHING IS GRANTED, unless the fill would grant exactly what is granted now. Refilling without
+	// emptying would leave the previous weapon's abilities granted alongside the new ones, and two abilities carrying
+	// the same slot tag means one key firing both.
+	//
+	// BUT NOT TAKEN BACK WHEN NOTHING CHANGES, since issue #3215. Every equipment announcement reaches here, a change of
+	// boots or worn residue cleared included, and taking a skill back cancels it if it is running. In the owner's game
+	// of 2026-12-08 a Strike's own blow killed the corrupted double, the double's death cleared the worn residue, and
+	// the fill took the Strike back in the middle of its blow, which crashed the game. So the new fill is worked out
+	// first, against the fill granted now, and the grants are taken back only when it differs. THE OUTPUT IS COMPARED
+	// AND NOT THE INPUTS, so an input a later change adds to the fill is covered without being added here.
+	//
 	// COPIED FIRST, because emptying clears the list a caller may have handed back.
 	const TArray<FString> Asked = NewWeaponTypes;
-	UnequipWeapon();
+	const TArray<FString> WornBefore = WornWeaponTypes;
+	const FString BasicBefore = BasicAttackWeaponType;
+	const TArray<FCataclysmWeaponSkill> SkillsBefore = AvailableSkills;
+	UCataclysmAbilitySystemComponent* const GrantingIn = GetAbilitySystem();
+	const bool bGrantsStand = TheGrantsStillStand(GrantingIn);
+
+	// WHAT `UnequipWeapon` EMPTIES, EXCEPT THE GRANTS, which are taken back below once the new fill is known.
+	AvailableSkills.Reset();
+	EquippedWeaponType.Reset();
+	BasicAttackWeaponType.Reset();
+	WornWeaponTypes.Reset();
+	SkillPool.Reset();
 
 	// EVERY WORN WEAPON TYPE, IN SLOT ORDER, and the first is the one the basic
 	// attack, the sub-type and the hands are read off, as the one type was.
@@ -382,6 +401,8 @@ int32 UCataclysmWeaponSlotsComponent::FillSlotsFromWeaponTypes(
 	EquippedWeaponType = WornWeaponTypes.IsEmpty() ? FString() : WornWeaponTypes[0];
 	if (EquippedWeaponType.IsEmpty())
 	{
+		// NO WEAPON, SO EVERYTHING IS TAKEN BACK, as `UnequipWeapon` did here before issue #3215.
+		UnequipWeapon();
 		return 0;
 	}
 
@@ -442,6 +463,24 @@ int32 UCataclysmWeaponSlotsComponent::FillSlotsFromWeaponTypes(
 			*EquippedWeaponType);
 	}
 
+	// THE SAME FILL AS THE ONE GRANTED, AND ITS GRANTS STILL STAND: KEPT, AND NOTHING TAKEN BACK. Issue #3215; see the
+	// top of this function. The same worn weapon types, the same weapon for the basic attack and per slot the same row.
+	if (bGrantsStand && GrantingIn == GetAbilitySystem() && WornWeaponTypes == WornBefore
+		&& BasicAttackWeaponType == BasicBefore && TheSameSkills(AvailableSkills, SkillsBefore))
+	{
+		UE_LOG(LogCataclysm, Log,
+			TEXT("The gear changed and the skills did not: the %d granted slot skills are kept, none taken back."),
+			GrantedHandles.AbilityHandles().Num());
+		return GrantedHandles.AbilityHandles().Num();
+	}
+
+	// A DIFFERENT FILL, OR GRANTS THAT NO LONGER STAND: everything granted is taken back before the new fill is granted.
+	if (GrantingIn)
+	{
+		GrantedHandles.TakeFromAbilitySystem(GrantingIn);
+	}
+	GrantedIn.Reset();
+
 	// THE ATTACK DAMAGE ATTRIBUTE IS NOT WRITTEN HERE, AND USED TO BE. This
 	// component wrote it from the equipped weapon TYPE, which is how issue #840
 	// happened: a second worn weapon changed nothing and an upgrade level never
@@ -498,6 +537,7 @@ int32 UCataclysmWeaponSlotsComponent::FillSlotsFromWeaponTypes(
 	}
 
 	int32 Filled = 0;
+	GrantedIn = AbilitySystem;
 	for (const FCataclysmWeaponSkill& Skill : AvailableSkills)
 	{
 		// THE ROW DECIDES WHICH CLASS IS GRANTED. A row naming a shape gets that
@@ -597,12 +637,48 @@ int32 UCataclysmWeaponSlotsComponent::EquipStartingWeapon()
 	return Filled;
 }
 
+bool UCataclysmWeaponSlotsComponent::TheGrantsStillStand(const UCataclysmAbilitySystemComponent* AbilitySystem) const
+{
+	const TArray<FGameplayAbilitySpecHandle>& Handles = GrantedHandles.AbilityHandles();
+	if (!AbilitySystem || GrantedIn.Get() != AbilitySystem || Handles.IsEmpty())
+	{
+		return false;
+	}
+	for (const FGameplayAbilitySpecHandle& Handle : Handles)
+	{
+		if (!Handle.IsValid() || !AbilitySystem->FindAbilitySpecFromHandle(Handle))
+		{
+			return false;
+		}
+	}
+	return true;
+}
+
+bool UCataclysmWeaponSlotsComponent::TheSameSkills(const TArray<FCataclysmWeaponSkill>& One,
+												   const TArray<FCataclysmWeaponSkill>& Other)
+{
+	if (One.Num() != Other.Num())
+	{
+		return false;
+	}
+	for (int32 Index = 0; Index < One.Num(); ++Index)
+	{
+		if (One[Index].Slot != Other[Index].Slot || One[Index].RowName != Other[Index].RowName
+			|| One[Index].Shape != Other[Index].Shape || One[Index].Name != Other[Index].Name)
+		{
+			return false;
+		}
+	}
+	return true;
+}
+
 void UCataclysmWeaponSlotsComponent::UnequipWeapon()
 {
 	if (UCataclysmAbilitySystemComponent* AbilitySystem = GetAbilitySystem())
 	{
 		GrantedHandles.TakeFromAbilitySystem(AbilitySystem);
 	}
+	GrantedIn.Reset();
 
 	AvailableSkills.Reset();
 	EquippedWeaponType.Reset();
