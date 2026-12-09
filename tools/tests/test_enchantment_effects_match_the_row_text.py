@@ -470,6 +470,9 @@ STATED_BY_WORD: dict[str, dict[str, float]] = {
     "cooldown_reset_others": {"resets": 100.0},
     "cooldown_reset_special": {"reset": 100.0},
     "cooldown_reset_heavy": {"resets": 100.0},
+    # AND "RESETS" IS 100 ON `cooldown_reset_movement`, for Smoke Bomb's "Using Smoke Bomb resets your movement ability's
+    # cooldown", the first row on this action that states no chance (War's batch 1, issue #2882, 2026-12-09).
+    "cooldown_reset_movement": {"resets": 100.0},
     # AND "RESETS" IS 100 ON `cooldown_reset_event_skill`, for Flashpoint's "Killing an enemy with Flashpoint's burst
     # resets Flashpoint's cooldown", the first skill-specific enchantment on this action that states no chance (issue
     # #2882, 2026-12-04). Skull Splitter's sentence on the same action states its 25%-50% and says "reset".
@@ -504,6 +507,11 @@ STATED_BY_WORD: dict[str, dict[str, float]] = {
     # damage: "When you die, all active DoTs on nearby enemies instantly deal
     # their remaining damage" deals all of it. Issue #1833 group D part 4.
     "dot_remaining_nearby": {"remaining": 100.0},
+    # "ALL" IS 100 ON `dot_remaining_target`, the same share on the struck
+    # enemy: "Critical strikes with your Flaying Lash deal at once all the
+    # damage your bleeds on the target have left to deal" deals all of it. War's
+    # batch 1 of skill enchantments, issue #2882, 2026-12-09.
+    "dot_remaining_target": {"all": 100.0},
     # "ALWAYS" AND "APPLIES" ARE 100 ON `apply_status`, whose value is a chance:
     # "Your critical strikes always cause bleeding" and "Your retaliation damage
     # also applies a bleed stack to the attacker" apply it every time. Issue
@@ -610,6 +618,11 @@ JUDGED_NUMBERS = {
 #: it honest.
 BASE_PLUS_SINGLE_VALUES = {
     "Positive_Your_movement_ability_has_2_charges": (1.0, "skill_charges_bonus"),
+    # "Your Bolt Trap fires 3 bolts in a fan": Bolt Trap fires one bolt, and
+    # `projectile_count` 2 is the bolts ADDED to it
+    # (`UCataclysmProjectileSkill::ExtraProjectilesWithRows`), so the sentence's
+    # 3 is that 1 and the row's 2. War's batch 1, issue #2882, 2026-12-09.
+    "Positive_Your_Bolt_Trap_fires_3_bolts_in_a_fan_at_the_ene": (1.0, "projectile_count"),
 }
 
 #: How many rows are written, and over how many enchantments. Pinned so that
@@ -1570,9 +1583,18 @@ def test_a_pair_runs_against_its_sentence_exactly_when_the_sentence_marks_it(
 #: enemy caught, at most 10 s; an enemy already caught in it is not frozen
 #: again". The sentence says only "extends the duration by 1s". Ruled into this
 #: check by the coordinating session on 2026-10-19.
+#:
+#: GUT WIRE'S CUT ALL ROUND, `strike_arc_at_least_degrees` 360: War's batch 1 of
+#: skill enchantments, issue #2882. The coordinating session approved the
+#: sentence "Your Gut Wire cuts every enemy within 1 meter of the enemy that
+#: sets it off, not only that one" on 2026-12-09, and ruled this entry the same
+#: day: "every enemy within 1 meter" already says all round, so the 360 tells
+#: the player nothing more.
 RULED_NUMBERS: set[tuple[str, str, float]] = {
     ("Positive_Chronomancer_s_Time_Lock_10_Piece_Bonus_Every",
      "time_lock_rift_most_seconds", 10.0),
+    ("Positive_Your_Gut_Wire_cuts_every_enemy_within_1_meter_of",
+     "strike_arc_at_least_degrees", 360.0),
 }
 
 
