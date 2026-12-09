@@ -4527,6 +4527,7 @@ Whether anyone is actually consumed is decided by the party rule in section VIII
   - **Dying in an ordinary dungeon also resolves it at once**, however many days its resolve timer had left, and its consequence lands on its city: the dungeon's forces, emboldened by the death, attack the city while the player revives. The days above are still paid. A death resolves an ordinary dungeon and no other kind: dying in a Quest dungeon or a Dungeon City costs the same days, the player leaves that dungeon, and nothing resolves. A Quest dungeon's city pays nothing for the death; its timer is not touched by the death, runs on through the days paid, and hits the city when it runs out. That much is a judgement made on 2026-10-09 under the project owner's delegation. The rest of this rule was ruled by the project owner on 2026-09-10; `docs/DECISIONS.md` has the reasoning for both.
   - Every **ordinary** dungeon defeated adds one floor to the Cataclysm boss dungeon. Quest dungeons and retaken Dungeon Cities do not: a Quest dungeon is the win condition itself, and retaking your own city is recovery rather than progress. **Pursuing the win condition therefore never makes the final fight harder**, and a player who clears the map meets a deeper boss than one who beelines the objectives. Settled with the project owner on 2026-09-06. **Those defeated before the boss dungeon opens and those defeated after it both count**, with no cap: it opens as deep as its roll plus every ordinary dungeon defeated so far, and grows by one for each defeated while it stands (ruled by the coordinating session on 2026-11-02, issue #1324).
     - **Ruled 2026-12-02 and 2026-12-04, not yet built (#3037):** with the Cataclysm dungeon made one boss arena per active Cataclysm, each ordinary dungeon defeated becomes one contribution to the boss of the Cataclysm that sent it, in place of one floor. See "The Cataclysm dungeon as boss arenas".
+    - **No floors are added since 2026-12-09.** Each Cataclysm's boss dungeon is 125 floors and nothing deepens it (per-Cataclysm bosses; "What was built on 2026-12-09" under "How many Cataclysms must be finished to unlock the Cataclysm dungeon"). The ordinary dungeons defeated still count as contributions to the bosses.
   - **The Last Stand takes none of that growth.** When the Cataclysm reaches the capital the fight is built from its own bonuses alone — see the Last Stand section — because adding earned growth on top would punish a player twice for the same run. That fight is won once in 54 by deliberate design and the figure was chosen on purpose. Settled the same day.
 
   
@@ -7786,9 +7787,9 @@ square root of the Cataclysms faced", has the measurement, and its 2026-12-07 en
 
 ## **How many Cataclysms must be finished to unlock the Cataclysm dungeon**
 
-**Ruled 2026-12-06, not yet built: each Cataclysm's objectives open only that Cataclysm's boss, and the run is won
-when every active Cataclysm's boss is dead.** It replaces the half rule below and the order of the arenas in the next
-section. The project owner, 2026-12-06, verbatim:
+**Ruled 2026-12-06, built 2026-12-09 in the simulation and the game: each Cataclysm's objectives open only that
+Cataclysm's boss, and the run is won when every active Cataclysm's boss is dead.** It replaces the half rule below and
+the order of the arenas in the next section. The project owner, 2026-12-06, verbatim:
 
 > Or, we can make it so you can only fight the bosses of the quests you've cleared and then that type of quest dungeon stops spawning and the current ones are defeated and the dungeons and mobs stop rolling modifiers from that cataclysm?
 
@@ -7804,9 +7805,31 @@ The owner then chose, from options the coordinating session wrote (their labels,
 - **How many objectives each Cataclysm asks for was measured first** ("Measure first (Recommended)"). The owner
   then chose the shrinking counts in the section above.
 
-**Today's rule, built, until the ruling above is built:**
+**What was built on 2026-12-09** (per-Cataclysm bosses, slices S2 to S4; the coordinating session's rulings of 2026-12-07
+and 2026-12-09, `docs/DECISIONS.md`):
 
-A character faces more than one Cataclysm from difficulty tier 2 onwards, and all eight at tier 8. **To unlock the Cataclysm dungeon, meet the quest objectives of half of the Cataclysms you are facing, rounded up (today's rule, replaced by the ruling of 2026-12-06 above once that ruling is built).** The project owner ruled it on 2026-09-06, verbatim:
+- **One boss dungeon for each Cataclysm, opened by the quest clear that finishes that Cataclysm.** It is sent by that
+  Cataclysm and holds one arena, that Cataclysm's own. It stands on no city and never resolves.
+- **It is 125 floors deep and nothing deepens it.** 125 is what an arena is scored and paid as. Walking it costs one
+  day for its one arena. The ordinary dungeons defeated no longer add floors to it.
+- **Its boss's death stops its Cataclysm.** That Cataclysm sends nothing more, every standing dungeon it sent is
+  removed, and its dungeon modifiers leave the pool. The run is won when the last Cataclysm still active is stopped.
+- **The pay of one boss dungeon is divided between the Cataclysms faced.** Each boss clear pays floor(125 / faced)
+  floors of gold, and the clear that wins the run pays the remainder too, so a run that kills every boss is paid
+  exactly 125. Each boss clear pays 25 x (Cataclysms this clear stops) / faced empire points, which is 25 / faced for
+  a per-Cataclysm boss.
+- **Only the boss whose death wins the run is at the Cataclysm Boss rung and drops the hoard.** Every earlier boss is
+  at the Boss rung and drops what any boss drops.
+- **A won run records every boss it killed**, and each first defeat pays its passive points. A lost run is unchanged:
+  it records no boss and pays no points.
+- **The empire map shows one boss box.** With several bosses standing, the box names the boss it shows ("Boss 1 of 2:
+  Death"); a press on it shows the next, and Walk, under it, enters the one shown.
+- **A saved boss dungeon from before the change is not converted.** Its clear stops every Cataclysm in its arenas, so
+  an old save's boss of every arena still wins the run.
+
+**The half rule, built from 2026-09-06 and retired on 2026-12-09, when the ruling above was built:**
+
+A character faces more than one Cataclysm from difficulty tier 2 onwards, and all eight at tier 8. **To unlock the Cataclysm dungeon, meet the quest objectives of half of the Cataclysms you are facing, rounded up (retired on 2026-12-09: the ruling of 2026-12-06 above replaced it).** The project owner ruled it on 2026-09-06, verbatim:
 
 > what if we did something a bit more creative. For instance something like, you have to meet the quest objectives for half of the cataclysms you're facing in order to unlock the cataclysm dungeon. So if you're facing 4, you have to complete 2 quests, 8 would be 4. For odd numbers do something like 3 you need 2, 5 you need 3, 7 you need 4? Since what quest dungeons spawn during a surge, if any, is random, this might make it a bit more interesting.
 
@@ -7829,7 +7852,7 @@ At one Cataclysm the rule gives one, so it reduces to the single count the table
 
 **What this does not settle.** Whether an already-unlocked Cataclysm dungeon re-locks if the number of active Cataclysms rises mid-run. A run is played at a fixed difficulty tier and the tier is what sets the count, so the situation does not arise today.
 
-**Where it stands once earned: on no city.** The project owner decided it on 2026-11-02, verbatim: "On no city (Recommended)". The boss dungeon opens the moment the requirement is met, on the quest dungeon clear that meets it, and once a run. The empire map shows a marker for it that the player enters from. It never bites a city and no timer runs on it, so it cannot resolve; it stays until the player defeats it, or until a Last Stand moves it to the Pillar. Its depth is a roll of 100 to 150 floors plus one floor for every ordinary dungeon defeated in the run, before it opened and after (see Dungeon Basics). It is sent by the newest of the Cataclysms the player faces, and it is never a Cow Level or a Siege. Issue [#1324](https://github.com/sdubois777/Cataclysm/issues/1324).
+**Where it stands once earned: on no city.** The project owner decided it on 2026-11-02, verbatim: "On no city (Recommended)". The boss dungeon opens the moment the requirement is met, on the quest dungeon clear that meets it, and once a run. The empire map shows a marker for it that the player enters from. It never bites a city and no timer runs on it, so it cannot resolve; it stays until the player defeats it, or until a Last Stand moves it to the Pillar. Its depth is a roll of 100 to 150 floors plus one floor for every ordinary dungeon defeated in the run, before it opened and after (see Dungeon Basics). It is sent by the newest of the Cataclysms the player faces, and it is never a Cow Level or a Siege. **Since 2026-12-09 each Cataclysm has its own boss dungeon**, sent by that Cataclysm, opened on the quest clear that finishes it, and 125 floors deep with nothing added ("What was built on 2026-12-09", above). Issue [#1324](https://github.com/sdubois777/Cataclysm/issues/1324).
 
   
 
@@ -7847,13 +7870,16 @@ and the game are changed together and re-measured (issue
 the design. The full reasoning, the sources and the measurements are in `docs/Proposal_Cataclysm_Boss_Room.md`; the
 Demonic Cataclysm's own fight is in "The Psyker, the Demonic Cataclysm's boss" under "Hell on Earth (Demonic)".
 
-**Ruled 2026-12-06, not yet built: one arena per Cataclysm, each opened by that Cataclysm's own objectives and fought
-on its own, in any order.** It replaces the first two bullets under "The arenas" below (the arenas fought in sequence,
+**Ruled 2026-12-06, built 2026-12-09: one arena per Cataclysm, each opened by that Cataclysm's own objectives and
+fought on its own, in any order.** It replaces the first two bullets under "The arenas" below (the arenas fought in sequence,
 the oldest Cataclysm's boss first and the newest's last) and the half rule in the section above. See the ruling at the
 top of that section. The rest of this section was written for one sealed sequence, and these parts of it are not
 settled for separate arenas: which rung each boss holds, since the rung went by position; whether the door seals and
 health carries between arenas; which arena's boss drops the hoard, since only the last did; the Last Stand as arenas;
 the risk constants `M`, which were set for the sequence; and how a saved Cataclysm dungeon is converted on load.
+**Settled when it was built, 2026-12-09:** the rung and the hoard go to the boss whose death wins the run, and a saved
+Cataclysm dungeon is not converted (see "What was built on 2026-12-09" in the section above). The door, health between
+arenas, the Last Stand as arenas and the constants `M` are not changed by it.
 
 **Why.** The project owner, 2026-12-04, verbatim: "Yeah we should get that cataclysm dungeon change in. 100+ floor
 dungeons are not fun to play." Measured on 2026-12-02, about seven tenths of the risk of dying in today's Cataclysm

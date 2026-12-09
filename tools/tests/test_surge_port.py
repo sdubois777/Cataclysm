@@ -2353,6 +2353,17 @@ class TestTheEarnedBossDungeon:
     `UCataclysmEmpireRun::OpenCataclysmDungeonIfEarned`, `DeepenCataclysmDungeon`
     and `UCataclysmSurgeScheduler::MakeCataclysmDungeon` the copy.
 
+    SINCE 2026-12-09 EACH CATACLYSM HAS ITS OWN BOSS (per-Cataclysm bosses,
+    slices S2 and S3; `docs/DECISIONS.md`, 2026-12-09): each finished Cataclysm
+    opens one boss dungeon of its own one arena, 125 floors with no growth,
+    sent by that Cataclysm; its death stops that Cataclysm; and the run is won
+    when none is left. THE TWO SIDES NAME THE CATACLYSMS DIFFERENTLY, on
+    purpose, because the game's `ActiveCataclysms` is a saved field whose
+    meaning must not change under an old save: model `active_types` = game
+    `LivingCataclysms()`, the Cataclysms still active; model `faced_types` =
+    game `ActiveCataclysms`, the Cataclysms the run began with. The coordinating
+    session required that on 2026-12-09.
+
     WHAT THIS CANNOT SEE. That either side behaves: `sim/tests/
     test_the_earned_boss_stands_on_no_city_and_grows.py` runs the model and the
     Unreal group `Cataclysm.EarnedBoss.` the game. This catches somebody changing
