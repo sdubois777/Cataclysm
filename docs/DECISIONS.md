@@ -2,6 +2,43 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-09 — Guard the Master works through threat: enemies that hit you build twice the threat, and minions deal more to every enemy with threat against you
+
+**Affects:** `UCataclysmMinionThreat::NoteBlow`, `GuardTheMasterBlowMultiplier`, `CountsAgainstYouAbove` and
+`DoubleThreatStat`; the stat condition `target_has_threat_against_you` (`ECataclysmStatCondition::TargetHasThreatAgainstYou`)
+in `CataclysmStatPipeline` and `UCataclysmAbilitySystemComponent::WithTargetState`; `ACataclysmEnemyController::ChooseTarget`;
+`tools/reapply_death_trees_workbook.py` and `tools/generate_datatables.py`; Guard the Master's sentence in
+`docs/Necromancer_Class_Tree_Final.json`; `docs/Cataclysm_GDD_v2.md`. **Slice M3 of the minion threat build**, on the
+owner's ruling of 2026-12-09 recorded in the minion threat proposal (pull request #3220): "Double threat + damage
+(Recommended)", the proposal's option A.
+
+### What changes in play
+
+- **Guard the Master's sentence** is the proposal's option A: "Enemies that hit you build twice the threat with your
+  minions, and your minions deal +3% increased damage per point to enemies with threat against you."
+- **A blow on a player holding it builds 20 threat** against the player in place of 10. **Blows only**, as the text
+  says: an attack begun at the player and a blow on a minion are not doubled. The coordinating session's ruling.
+- **The doubling is on at any point in the node; only the damage scales with points**, 3% per point over its 6 points,
+  as the row did before. The coordinating session's ruling.
+- **"Enemies with threat against you"** is an enemy holding threat against the player in the player's own table, above
+  the table's floor of 0.1, below which the table drops an entry.
+- **Retired outright**, the coordinating session's ruling: the stat `minions_turn_on_your_last_attacker`, the condition
+  `target_is_your_last_attacker`, `UCataclysmCommand::CommandersLastAttackerFor` and `TurnOnLastAttackerStat`, and the
+  Guard the Master step in `ChooseTarget` that slice M2 left in place. Nothing else read them.
+- **Nothing saved names the retired stat or condition**, which was the condition of retiring them. Searched on this
+  branch: no file under `game/Tests/SaveFixtures` names either; a saved character records its passive points by node
+  (`PassiveAllocation`'s `Nodes`), and the node keeps its name, `Necromancer_basic_gr_c1`; the only other file naming
+  them is the generated `game/Content/Data/DT_PassiveEffects.uasset`, which the editor step regenerates.
+
+### The data
+
+The node's two rows are rewritten by `tools/reapply_death_trees_workbook.py`, whose `before` records the slice C6e rows
+it replaces. Tried on a scratch copy of the workbook: it wrote one change, the node's two rows, the sheets kept their row
+counts and no other sheet changed, and a second run wrote nothing. The real workbook waits for the coordinating
+session's grant, because the workbook cannot be merged.
+
+---
+
 ## 2026-12-09 — A boss floor's stairs stay sealed until its placed Boss dies, every floor of an Elite dungeon and the last floor of any other, never a Horde floor; and a Cataclysm's boss whose death does not win the run drops a last floor's guaranteed items
 
 **Affects:** `game/Source/Cataclysm/Dungeon/CataclysmDungeonGameMode.h` and `.cpp` (`FloorBossSealKey`, `FloorBossNow`, `FloorBossGuardsTheStairsHere`, `FloorBossSealsTheStairs`, `StairsSealedBy`, `RowsTheFloorPanelLists`, `LiveCountsForTheFloor`, `NoteDeathForTheFloorBoss`, `NoteDeathForTheCataclysmBoss`); `game/Source/Cataclysm/Interface/CataclysmFloorModifierPanelLayout.h` and `.cpp` and `CataclysmFloorModifierPanel.cpp` (the panel line "The floor's boss"); the tests in `CataclysmBossFloorTests.cpp` (group `Cataclysm.PlacedBoss.`), `CataclysmRiftAltarsTests.cpp`, `CataclysmDungeonModifierEffectsTests.cpp` and `tools/tests/test_bosses_placed_and_paid.py`. Issue [#3047](https://github.com/sdubois777/Cataclysm/issues/3047), its part B-2.

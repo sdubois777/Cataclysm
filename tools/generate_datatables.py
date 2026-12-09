@@ -7350,11 +7350,13 @@ CONDITIONS = {
     # of the asker's own marks. The Death trees' slice C6e (2026-11-25), as ruled
     # (Q5). It names a state. A fact of the target in hand.
     "target_marked_by_you": None,
-    # AND GUARD THE MASTER'S "deal +3% increased damage per point to it": the
-    # character struck is the last that hit the asker, for a minion's blow its
-    # summoner. The Death trees' slice C6e (2026-11-25). A fact of the target in
-    # hand.
-    "target_is_your_last_attacker": None,
+    # AND GUARD THE MASTER'S "deal +3% increased damage per point to enemies
+    # with threat against you": the character struck holds threat against the
+    # asker in the asker's minion threat table, for a minion's blow its
+    # summoner. Slice M3 of the minion threat build (2026-12-09), in place of
+    # the Death trees' slice C6e's `target_is_your_last_attacker`, retired. A
+    # fact of the target in hand.
+    "target_has_threat_against_you": None,
     # AND FIRST AMONG THE DEAD'S "Your permanent minion with the most maximum
     # health", the Death line's finishing slice B (2026-11-26): the minion whose
     # figure is asked is its commander's permanent minion with the most maximum
@@ -14249,7 +14251,7 @@ CONDITIONS_OF_A_HIT_DEALT = frozenset({
     "target_struck_by_your_movement_skill_within_seconds",
     "target_carries_necrosis",
     "target_marked_by_you",
-    "target_is_your_last_attacker",
+    "target_has_threat_against_you",
     "target_health_below",
     "target_is_boss",
     "target_is_not_boss",

@@ -1,0 +1,251 @@
+// Copyright Stephen Dubois. All Rights Reserved.
+
+#include "Misc/AutomationTest.h"
+
+#if WITH_AUTOMATION_TESTS
+
+#include "AbilitySystem/CataclysmAbilitySystemComponent.h"
+#include "AbilitySystem/CataclysmCommand.h"
+#include "AbilitySystem/CataclysmMinion.h"
+#include "AbilitySystem/CataclysmSkillEffects.h"
+#include "AbilitySystem/CataclysmStatPipeline.h"
+#include "AbilitySystem/CataclysmTargeting.h"
+#include "AbilitySystem/CataclysmTeams.h"
+#include "AbilitySystem/CataclysmVitalAttributeSet.h"
+#include "Character/CataclysmEnemyCharacter.h"
+#include "Character/CataclysmMinionThreat.h"
+#include "Character/CataclysmPlayerCharacter.h"
+#include "Player/CataclysmPlayerController.h"
+#include "Player/CataclysmPlayerState.h"
+#include "Tests/CataclysmTestWorld.h"
+#include "Engine/World.h"
+#include "Misc/ScopeExit.h"
+
+// GUARD THE MASTER'S NEW EFFECT, slice M3 of the minion threat build, the owner's "Double threat + damage" of
+// 2026-12-09: "Enemies that hit you build twice the threat with your minions, and your minions deal +3% increased damage
+// per point to enemies with threat against you." Each test states the node's two rows by hand on a real player's stat
+// line, as the slice C6e test did, so it does not wait for the design workbook.
+
+namespace CataclysmGuardTheMasterTest
+{
+	constexpr float M = 100.0f;
+
+	/** A player possessed by the game's own controller, an Imp it summoned, and the threat subsystem. */
+	struct FMasterRig
+	{
+		ACataclysmPlayerCharacter* Player = nullptr;
+		ACataclysmMinion* Imp = nullptr;
+		UCataclysmAbilitySystemComponent* System = nullptr;
+		UCataclysmMinionThreat* Threat = nullptr;
+
+		bool IsComplete() const { return Player && Imp && System && Threat; }
+	};
+
+	void GiveHealth(AActor* Who)
+	{
+		if (UAbilitySystemComponent* Its = UCataclysmTargeting::AbilitySystemOf(Who))
+		{
+			Its->SetNumericAttributeBase(UCataclysmVitalAttributeSet::GetMaxHealthAttribute(), 100000.0f);
+			Its->SetNumericAttributeBase(UCataclysmVitalAttributeSet::GetHealthAttribute(), 100000.0f);
+		}
+	}
+
+	FMasterRig MakeRig(FAutomationTestBase& Test, UWorld* World)
+	{
+		FMasterRig Made;
+		ACataclysmPlayerController* Controller = World->SpawnActor<ACataclysmPlayerController>();
+		FActorSpawnParameters OwnedByTheController;
+		OwnedByTheController.Owner = Controller;
+		ACataclysmPlayerState* State = World->SpawnActor<ACataclysmPlayerState>(OwnedByTheController);
+		FActorSpawnParameters Params;
+		Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+		Made.Player = World->SpawnActor<ACataclysmPlayerCharacter>(ACataclysmPlayerCharacter::StaticClass(),
+																   FVector::ZeroVector, FRotator::ZeroRotator, Params);
+		if (State && Controller && Made.Player)
+		{
+			Controller->SetPlayerState(State);
+			Controller->Possess(Made.Player);
+			Made.Imp = ACataclysmMinion::Spawn(Made.Player, FVector(2.0f * M, 0.0f, 0.0f), /*Lifetime=*/60.0f,
+											   /*bBurns=*/false, TEXT("Imp"));
+			Made.System = Cast<UCataclysmAbilitySystemComponent>(UCataclysmTargeting::AbilitySystemOf(Made.Player));
+		}
+		Made.Threat = UCataclysmMinionThreat::In(World);
+		if (!Test.TestTrue(TEXT("set-up: a possessed player with a stat line, its Imp, and the threat subsystem"),
+						   Made.IsComplete()))
+		{
+			return FMasterRig();
+		}
+		GiveHealth(Made.Player);
+		GiveHealth(Made.Imp);
+		Made.Threat->ForgetAllForTest();
+		return Made;
+	}
+
+	ACataclysmEnemyCharacter* SpawnMonsterAt(UWorld* World, const FVector& Where)
+	{
+		FActorSpawnParameters Params;
+		Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+		ACataclysmEnemyCharacter* Enemy = World->SpawnActor<ACataclysmEnemyCharacter>(
+			ACataclysmEnemyCharacter::StaticClass(), Where, FRotator::ZeroRotator, Params);
+		if (Enemy)
+		{
+			Enemy->SetGenericTeamId(UCataclysmTeams::IdFor(ECataclysmTeam::Monsters));
+			Enemy->SetHealth(100000.0f);
+		}
+		return Enemy;
+	}
+
+	FCataclysmStatModifier Row(ECataclysmStatBucket Bucket, float Value,
+							   ECataclysmStatCondition Condition = ECataclysmStatCondition::Always)
+	{
+		FCataclysmStatModifier Made;
+		Made.Bucket = Bucket;
+		Made.Source = ECataclysmModifierSource::PassiveKeystone;
+		Made.Value = Value;
+		Made.Condition = Condition;
+		return Made;
+	}
+
+	/** One line per stat, each holding its row, replacing the player's stat line. */
+	void Lines(UCataclysmAbilitySystemComponent* System, const TArray<TPair<const TCHAR*, FCataclysmStatModifier>>& Rows)
+	{
+		TMap<FName, FCataclysmStatInputs> Made;
+		for (const TPair<const TCHAR*, FCataclysmStatModifier>& Each : Rows)
+		{
+			Made.FindOrAdd(FName(Each.Key)).Modifiers.Add(Each.Value);
+		}
+		System->SetStatInputs(MoveTemp(Made));
+	}
+
+	/** Guard the Master's threat row: a flag of one, on at any point. */
+	void HoldTheThreatRow(UCataclysmAbilitySystemComponent* System)
+	{
+		Lines(System, {{UCataclysmMinionThreat::DoubleThreatStat, Row(ECataclysmStatBucket::Flat, 1.0f)}});
+	}
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmGuardTheMasterDoublesTest,
+	"Cataclysm.GuardTheMaster.ABlowOnAPlayerHoldingItBuildsTwiceTheThreat",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * "Enemies that hit you build twice the threat with your minions." CONTROL: with no row, a monster's blow on the player
+ * builds 10 against the player. With the row, a second monster's blow builds 20.
+ */
+bool FCataclysmGuardTheMasterDoublesTest::RunTest(const FString&)
+{
+	using namespace CataclysmGuardTheMasterTest;
+
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	ON_SCOPE_EXIT { World->DestroyWorld(false); };
+	const FMasterRig Rig = MakeRig(*this, World);
+	ACataclysmEnemyCharacter* Before = SpawnMonsterAt(World, FVector(-3.0f * M, 0.0f, 0.0f));
+	ACataclysmEnemyCharacter* After = SpawnMonsterAt(World, FVector(0.0f, 3.0f * M, 0.0f));
+	if (!Rig.IsComplete() || !TestTrue(TEXT("set-up: two monsters"), Before && After))
+	{
+		return false;
+	}
+
+	UCataclysmSkillEffects::ApplyDirectDamage(Before, Rig.Player, 1.0f);
+	HoldTheThreatRow(Rig.System);
+	UCataclysmSkillEffects::ApplyDirectDamage(After, Rig.Player, 1.0f);
+
+	const float WithNoRow = Rig.Threat->ThreatOf(Rig.Player, Before).AgainstPlayer;
+	const float WithTheRow = Rig.Threat->ThreatOf(Rig.Player, After).AgainstPlayer;
+	AddInfo(FString::Printf(TEXT("GUARD THE MASTER THREAT: a blow on the player builds %.2f with no row, %.2f with it"),
+							WithNoRow, WithTheRow));
+	TestEqual(TEXT("CONTROL: with no row, a blow on the player builds 10"), WithNoRow, 10.0f, 0.001f);
+	TestEqual(TEXT("**with the row, it builds 20**"), WithTheRow, 20.0f, 0.001f);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmGuardTheMasterOnlyBlowsOnYouTest,
+	"Cataclysm.GuardTheMaster.ItDoublesNeitherABlowOnAMinionNorAnAttackBegunAtThePlayer",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * Blows on the player only, as the text says and the coordinating session ruled. With the row, a monster's blow on the
+ * Imp builds 4 against the minions and an attack it begins at the player builds 5 against the player. CONTROL: with no
+ * row, the same deeds by two other monsters build the same 4 and 5, so the row changes neither.
+ */
+bool FCataclysmGuardTheMasterOnlyBlowsOnYouTest::RunTest(const FString&)
+{
+	using namespace CataclysmGuardTheMasterTest;
+
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	ON_SCOPE_EXIT { World->DestroyWorld(false); };
+	const FMasterRig Rig = MakeRig(*this, World);
+	ACataclysmEnemyCharacter* PlainOnImp = SpawnMonsterAt(World, FVector(4.0f * M, 0.0f, 0.0f));
+	ACataclysmEnemyCharacter* PlainAtPlayer = SpawnMonsterAt(World, FVector(-4.0f * M, 0.0f, 0.0f));
+	ACataclysmEnemyCharacter* HeldOnImp = SpawnMonsterAt(World, FVector(4.0f * M, 2.0f * M, 0.0f));
+	ACataclysmEnemyCharacter* HeldAtPlayer = SpawnMonsterAt(World, FVector(-4.0f * M, 2.0f * M, 0.0f));
+	if (!Rig.IsComplete()
+		|| !TestTrue(TEXT("set-up: four monsters"), PlainOnImp && PlainAtPlayer && HeldOnImp && HeldAtPlayer))
+	{
+		return false;
+	}
+
+	UCataclysmSkillEffects::ApplyDirectDamage(PlainOnImp, Rig.Imp, 1.0f);
+	UCataclysmMinionThreat::NoteAttackBegun(PlainAtPlayer, Rig.Player);
+	HoldTheThreatRow(Rig.System);
+	UCataclysmSkillEffects::ApplyDirectDamage(HeldOnImp, Rig.Imp, 1.0f);
+	UCataclysmMinionThreat::NoteAttackBegun(HeldAtPlayer, Rig.Player);
+
+	TestEqual(TEXT("CONTROL: with no row, a blow on the Imp builds 4 against the minions"),
+			  Rig.Threat->ThreatOf(Rig.Player, PlainOnImp).AgainstMinions, 4.0f, 0.001f);
+	TestEqual(TEXT("CONTROL: and an attack begun at the player builds 5"),
+			  Rig.Threat->ThreatOf(Rig.Player, PlainAtPlayer).AgainstPlayer, 5.0f, 0.001f);
+	TestEqual(TEXT("**with the row, a blow on the Imp still builds 4**"),
+			  Rig.Threat->ThreatOf(Rig.Player, HeldOnImp).AgainstMinions, 4.0f, 0.001f);
+	TestEqual(TEXT("**and an attack begun at the player still builds 5**"),
+			  Rig.Threat->ThreatOf(Rig.Player, HeldAtPlayer).AgainstPlayer, 5.0f, 0.001f);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmGuardTheMasterDamageTest,
+	"Cataclysm.GuardTheMaster.MinionsDealMoreToAnEnemyWithThreatAgainstThePlayer",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * "Your minions deal +3% increased damage per point to enemies with threat against you", one point's row by hand. A
+ * monster strikes the player and so holds threat against it; the Imp's damage against it is 3% more. CONTROL: against a
+ * monster that has done nothing, and so holds none, it is not.
+ */
+bool FCataclysmGuardTheMasterDamageTest::RunTest(const FString&)
+{
+	using namespace CataclysmGuardTheMasterTest;
+
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	ON_SCOPE_EXIT { World->DestroyWorld(false); };
+	const FMasterRig Rig = MakeRig(*this, World);
+	ACataclysmEnemyCharacter* Striker = SpawnMonsterAt(World, FVector(-3.0f * M, 0.0f, 0.0f));
+	ACataclysmEnemyCharacter* Idle = SpawnMonsterAt(World, FVector(0.0f, 6.0f * M, 0.0f));
+	if (!Rig.IsComplete() || !TestTrue(TEXT("set-up: two monsters"), Striker && Idle))
+	{
+		return false;
+	}
+
+	Lines(Rig.System, {{TEXT("minion_damage"), Row(ECataclysmStatBucket::Increased, 3.0f,
+												   ECataclysmStatCondition::TargetHasThreatAgainstYou)}});
+	UCataclysmSkillEffects::ApplyDirectDamage(Striker, Rig.Player, 1.0f);
+	if (!TestTrue(TEXT("set-up: the striker holds threat against the player, the idle monster none"),
+				  Rig.Threat->ThreatOf(Rig.Player, Striker).AgainstPlayer > 0.0f
+					  && Rig.Threat->ThreatOf(Rig.Player, Idle).AgainstPlayer == 0.0f))
+	{
+		return false;
+	}
+
+	const float AgainstStriker =
+		UCataclysmCommand::SummonerMultiplierAgainst(Rig.Player, TEXT("minion_damage"), Striker, Rig.Imp->TypeTags);
+	const float AgainstIdle =
+		UCataclysmCommand::SummonerMultiplierAgainst(Rig.Player, TEXT("minion_damage"), Idle, Rig.Imp->TypeTags);
+	AddInfo(FString::Printf(TEXT("GUARD THE MASTER DAMAGE: minion damage %.4f against the striker, %.4f against the idle "
+								 "monster"),
+							AgainstStriker, AgainstIdle));
+	TestEqual(TEXT("**the Imp deals 3% more to the monster with threat against the player**"), AgainstStriker, 1.03f,
+			  0.0001f);
+	TestEqual(TEXT("CONTROL: and not to the one with none"), AgainstIdle, 1.0f, 0.0001f);
+	return true;
+}
+
+#endif // WITH_AUTOMATION_TESTS

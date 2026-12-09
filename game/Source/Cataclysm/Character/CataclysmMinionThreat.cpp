@@ -2,6 +2,7 @@
 
 #include "Character/CataclysmMinionThreat.h"
 
+#include "AbilitySystem/CataclysmAbilitySystemComponent.h"
 #include "AbilitySystem/CataclysmCommand.h"
 #include "AbilitySystem/CataclysmMinion.h"
 #include "AbilitySystem/CataclysmSkillEffects.h"
@@ -142,11 +143,20 @@ UCataclysmMinionThreat* UCataclysmMinionThreat::In(const UWorld* World)
 	return World ? World->GetSubsystem<UCataclysmMinionThreat>() : nullptr;
 }
 
+const TCHAR* UCataclysmMinionThreat::DoubleThreatStat = TEXT("blows_on_you_build_double_minion_threat");
+
 void UCataclysmMinionThreat::NoteBlow(AActor* Attacker, AActor* Target)
 {
 	if (UCataclysmMinionThreat* Threat = Target ? In(Target->GetWorld()) : nullptr)
 	{
-		Threat->Note(Attacker, Target, BlowOnPlayer, BlowOnMinion);
+		// GUARD THE MASTER DOUBLES A BLOW ON THE PLAYER WHO HOLDS IT, slice M3. Only the player's own value: a blow on a
+		// minion is not "an enemy that hit you".
+		const UCataclysmAbilitySystemComponent* Holder = Cast<ACataclysmPlayerCharacter>(Target)
+			? Cast<UCataclysmAbilitySystemComponent>(UCataclysmTargeting::AbilitySystemOf(Target))
+			: nullptr;
+		const bool bDoubled =
+			Holder && Holder->StatForSkill(FName(DoubleThreatStat), FGameplayTagContainer(), 0.0f) > 0.0f;
+		Threat->Note(Attacker, Target, BlowOnPlayer * (bDoubled ? GuardTheMasterBlowMultiplier : 1.0f), BlowOnMinion);
 	}
 }
 
