@@ -259,7 +259,7 @@ same size, so this needs saying rather than guessing. Issue #25.
 | | The node graph | The prose |
 |---|---|---|
 | File | `Empire_Development_Tree_Final.json` | `Empire_Skill_Tree_Keystones.md` |
-| What it holds | 159 nodes, 158 edges, 173 distinct node and capstone-option names | 105 bullets across 4 keystone tiers, 4 branch capstones and 4 quadrants |
+| What it holds | 159 nodes, 159 edges, 173 distinct node and capstone-option names | 105 bullets across 4 keystone tiers, 4 branch capstones and 4 quadrants |
 | Last edited | 2026-03-05, per its own `metadata.updatedAt` | 2026-02-10 |
 | Authoritative for | The tree's structure and every node's name and effect | Nothing the graph also states |
 

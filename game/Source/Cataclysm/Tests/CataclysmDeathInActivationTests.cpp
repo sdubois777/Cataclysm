@@ -52,6 +52,10 @@
  * Every body stands at least 1 m from every other; the creatures are on the monsters' side and hold 50,000 health.
  * NOTHING HERE WAITS ON A TICK. The critical strike roll is pinned at 100, which never critically strikes, after the world
  * is made. Helper types and functions are named after the subject.
+ *
+ * ISSUE #3201 (2026-12-09) moved both shipped rows to `health_falls_below` at 25 with a trigger cooldown of 60
+ * seconds, as "When your health falls below 25%, all your active traps and gadgets immediately trigger. (1 minute
+ * cd)". The engine still acts on `player_death` for both actions, and these tests build them by hand on it.
  */
 namespace CataclysmDeathInActivationTest
 {

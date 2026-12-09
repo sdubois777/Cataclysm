@@ -82,7 +82,7 @@ Negative_Your_retaliation_damage_also_applies_to_you_at_2,Your retaliation damag
 Negative_HP_regeneration_is_disabled_during_combat,HP regeneration is disabled during combat,Generic,3.0,"Stat.Recovery.Regen, Stat.Defense.Life",True,,0
 Negative_You_take_20_35_increased_damage_from_spells,You take 20%-35% increased damage from spells,Generic,4.0,Stat.Defense.Spell,True,,0
 Negative_Spell_damage_ignores_20_40_of_your_armor,Spell damage ignores 20%-40% of your armor,Generic,4.0,"Stat.Defense.Spell, Stat.Defense.Armor",True,,0
-Negative_On_death_all_nearby_enemies_are_healed_for_10_2,On death all nearby enemies are healed for 10%-20% of their maximum HP,Generic,4.0,Trigger.OnDeath,True,,0
+Negative_When_your_health_falls_below_50_nearby_enemies,"When your health falls below 50%, nearby enemies are healed for 10-20% of their maximum health. (1 minute cd)",Generic,4.0,Trigger.LowLife,True,,0
 Negative_Each_skill_use_costs_an_additional_2_4_of_your,Each skill use costs an additional 2%-4% of your current HP,Generic,3.0,"Trigger.OnSkillUse, Stat.Resource.HP",True,,0
 Negative_After_using_a_charge_skill_you_are_briefly_stunn,After using a charge skill you are briefly stunned for 1-2 seconds,Generic,4.0,"Keyword.Charge, Keyword.CC",True,,0
 Negative_Your_energy_shield_takes_30_50_increased_damag,Your energy shield takes 30%-50% increased damage,Generic,4.0,"Keyword.Shield, Stat.Defense.EnergyShield",True,,0
@@ -144,7 +144,7 @@ Negative_Blocking_attacks_reduces_your_class_resource_by,Blocking attacks reduce
 Negative_After_blocking_you_cannot_block_again_for_1_2_se,After blocking you cannot block again for 1-2 seconds,Generic,3.0,"Trigger.OnBlock, Stat.Defense.Block",True,,0
 Negative_Critical_strikes_drain_3_6_of_your_current_HP,Critical strikes drain 3%-6% of your current HP,Generic,4.0,"Trigger.OnCrit, Stat.Defense.Life",True,,0
 Negative_Critical_strikes_have_a_20_35_chance_to_trigge,Critical strikes have a 20%-35% chance to trigger a random debuff on you,Generic,4.0,"Trigger.OnCrit, Type.Debuff",True,,0
-Negative_When_you_die_all_your_buffs_are_removed,When you die all your buffs are removed,Generic,4.0,"Trigger.OnDeath, Type.Buff",True,,0
+Negative_When_your_health_falls_below_50_all_your_buffs,"When your health falls below 50%, all your buffs are removed. (1 minute cd)",Generic,4.0,"Trigger.LowLife, Type.Buff",True,,0
 Negative_Each_skill_use_reduces_your_armor_by_1_2_for_3,Each skill use reduces your armor by 1%-2% for 3 seconds stacking up to 10 times,Generic,3.0,"Trigger.OnSkillUse, Stat.Defense.Armor",True,,0
 Negative_Dodging_an_attack_drains_5_10_of_your_class_re,Dodging an attack drains 5%-10% of your class resource,Generic,4.0,"Trigger.OnDodge, Stat.Resource.ClassResource",True,,0
 Negative_After_dodging_you_cannot_dodge_again_for_1_2_sec,After dodging you cannot dodge again for 1-2 seconds,Generic,3.0,"Trigger.OnDodge, Stat.Defense.Evasion",True,,0

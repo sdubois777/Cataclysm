@@ -72,12 +72,12 @@ ACTIVE_COUNTS = (1, 2, 3, 4, 5, 6, 7, 8)
 #: `Fleet Footed` is a single point worth -12% rather than 5 points worth -2.5%,
 #: which is why the value is per point and the points come from the graph.
 #:
-#: **RAPID DESCENT IS THE FIFTH SINCE 2026-12-04.** It took 0.1 days a point off
+#: **RAPID DESCENT JOINED ON 2026-12-04.** It took 0.1 days a point off
 #: the walk for each floor cleared, and this file excluded it as "not a flat
 #: subtraction"; the owner ruled it "-2.5% per point", so it multiplies here.
+#: **TEMPORAL MASTERY AND OVERCLOCK LEFT ON 2026-12-06**, when they became the
+#: floor nodes Charted Shortcuts and Collapsed Passages, so three remain.
 PERCENT_NODES = (
-    ("Temporal Mastery", 0.025, "-2.5% of dungeon run time per point"),
-    ("Overclock", 0.025, "-2.5% of dungeon run time per point"),
     ("Pacing", 0.025, "-2.5% of dungeon run time per point"),
     ("Rapid Descent", 0.025, "-2.5% of dungeon run time per point"),
     ("Fleet Footed", 0.12, "-12% of dungeon run time"),
@@ -101,6 +101,9 @@ FLOOR_NODES = (
     ("Architect of Greed", 1.0, "+1 floors to dungeons per point"),
     ("Deep Boring", 1.0, "+1 floors to dungeons per point"),
     ("Exclusionary Mapping", -1.0, "-1 floors to dungeons per point"),
+    # Overclock and Temporal Mastery until 2026-12-06, run time nodes.
+    ("Charted Shortcuts", -1.0, "-1 floors to dungeons per point"),
+    ("Collapsed Passages", -1.0, "-1 floors to dungeons per point"),
 )
 
 #: Floors per point PER ACTIVE CATACLYSM TYPE.
@@ -189,10 +192,10 @@ def days_removed(nodes: list[dict], active_types: int) -> float:
 
 
 def run_days_mult(nodes: list[dict]) -> float:
-    """What the four percentage nodes multiply a walk by, at full investment.
+    """What the three percentage nodes multiply a walk by, at full investment.
 
-    COMBINED MULTIPLICATIVELY, which is what the owner ruled: 55 points at -2.5%
-    is `0.975 ** 55` and not `1 - 55 * 0.025`, and the second is negative.
+    COMBINED MULTIPLICATIVELY, which is what the owner ruled: 20 points at -2.5%
+    is `0.975 ** 20` and not `1 - 20 * 0.025`.
     """
     product = 1.0
     for name, per_point, phrase in PERCENT_NODES:
@@ -238,7 +241,9 @@ class TestThePresetIsWhatTheGraphSays:
         """The eight-tier answers, pinned as literals so that a change to them
         has to be deliberate. The typed comment is checked separately below."""
         assert [days_removed(nodes, n) for n in (1, 2, 3, 8)] == [10, 20, 30, 30]
-        assert [floors_added(nodes, n) for n in (1, 8)] == [40, 180]
+        # [40, 180] until 2026-12-06, when Charted Shortcuts and Collapsed
+        # Passages took 45 floors off every tier.
+        assert [floors_added(nodes, n) for n in (1, 8)] == [-5, 135]
 
     def test_the_comment_above_the_constant_states_the_same_totals(self, nodes):
         """**THE TYPED COPY, WHICH IS NOT THE SAME THING AS THE COMPUTED ONE.**
@@ -291,8 +296,9 @@ class TestThePresetIsWhatTheGraphSays:
             (r"(\d+) at tier 1, (\d+) at tier 2 and (\d+) from tier 3 upwards",
              (f"{days[0]:g}", f"{days[1]:g}", f"{days[2]:g}"),
              "the days removed at tiers 1, 2 and 3"),
-            (r"\+(\d+) floors at tier 1 and \+(\d+) at tier 8",
-             (f"{floors[0]:g}", f"{floors[1]:g}"),
+            # SIGNED SINCE 2026-12-06, when the tier 1 total became -5.
+            (r"([+-]\d+) floors at tier 1 and ([+-]\d+) at tier 8",
+             (f"{floors[0]:+g}", f"{floors[1]:+g}"),
              "the floors added at tiers 1 and 8"),
         )
 
@@ -343,19 +349,20 @@ class TestThePresetIsWhatTheGraphSays:
         assert preset.days_removed(3) == preset.days_removed(8) == 30.0
         assert preset.days_removed(2) == 20.0
 
-    def test_the_multiplier_matches_the_five_percentage_nodes(
+    def test_the_multiplier_matches_the_three_percentage_nodes(
             self, nodes, preset):
         """**THE OTHER HALF OF WHAT THE BRANCH DOES TO A WALK, and since
         2026-09-07 it is the larger half.**
 
         The four nodes that used to supply 60 flat days are a multiplier now, so
         a guard that only checked `days_removed` would pass while the preset
-        made an invested player any speed at all.
+        made an invested player any speed at all. There were five such nodes
+        from 2026-12-04 to 2026-12-06.
         """
         derived = run_days_mult(nodes)
         assert abs(preset.run_days_mult - derived) < 1e-12, (
             f"TREE_EXPLORER_AS_DESIGNED multiplies a walk by "
-            f"{preset.run_days_mult:.6f} and the Explorer branch's five "
+            f"{preset.run_days_mult:.6f} and the Explorer branch's three "
             f"percentage nodes multiply it by {derived:.6f}. Issue #1383.")
         assert 0.0 < derived < 1.0
 
@@ -388,8 +395,9 @@ class TestThePresetIsWhatTheGraphSays:
         assert preset.days_removed(8) == 30.0, (
             "the flat part must still rise with the tier: Sovereign's Haste "
             "pays per active Cataclysm type. Issue #1397.")
-        assert preset.floors_added(1) == 40.0, (
-            "the branch's five depth nodes. Issue #1386 added them.")
+        # 40 until 2026-12-06: Charted Shortcuts and Collapsed Passages remove 45.
+        assert preset.floors_added(1) == -5.0, (
+            "the branch's seven depth nodes. Issue #1386 added the first five.")
 
 
 class TestTheExclusionsStillHaveTheirReasons:

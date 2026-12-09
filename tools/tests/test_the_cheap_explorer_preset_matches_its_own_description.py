@@ -1,8 +1,11 @@
 """`TREE_EXPLORER_DAY_NODES_ONLY` is the build its own comment describes.
 
-Issue #1420. The preset is the cheap Explorer sub-build: the branch's four
-unconditional speed nodes and none of its five depth nodes, 56 of the branch's
-316 points. It is the build every "Explorer maxed" figure this project quoted
+Issue #1420. The preset is the cheap Explorer sub-build: the branch's three
+unconditional speed nodes and none of its seven depth nodes, 21 of the branch's
+316 points. **IT WAS FOUR SPEED NODES AND 56 POINTS UNTIL 2026-12-06**, when
+Temporal Mastery and Overclock became the floor nodes Charted Shortcuts and
+Collapsed Passages and the coordinating session ruled the preset kept with the
+remaining speed nodes, Rapid Descent included. It is the build every "Explorer maxed" figure this project quoted
 before issue #1399 actually describes, and the one the project owner's original
 complaint about idle time belongs to.
 
@@ -25,14 +28,15 @@ it against the design document.
 WHAT IS CHECKED, AND WHY EACH PART IS NEEDED:
 
   1. **The point totals come out of the graph**, not out of a second copy of the
-     same numbers. `docs/Empire_Development_Tree_Final.json` gives both 56 and
+     same numbers. `docs/Empire_Development_Tree_Final.json` gives both 21 and
      316, and the comment that states them is read and compared.
-  2. **The walk multiplier is derived from the four nodes' own descriptions.** A
-     guard that restated `0.975 ** 55 * 0.88` would pass after the design
+  2. **The walk multiplier is derived from the three nodes' own descriptions.** A
+     guard that restated `0.975 ** 20 * 0.88` would pass after the design
      document changed, which is what issue #1288 found had happened to the
      Architect branch.
-  3. **The depth nodes are counted in the graph**, so "none of its five" fails if
-     the branch ever grows a sixth rather than quietly describing five of six.
+  3. **The depth nodes are counted in the graph**, so "none of its seven" fails
+     if the branch ever grows an eighth rather than quietly describing seven of
+     eight.
   4. **Every field of `EmpireTree` is named in the definition.** That is what
      stops the 2026-09-07 defect coming back in a new shape: a field this build
      does not buy has to be written as not bought, so a field added to the
@@ -65,31 +69,33 @@ TREE_JSON = REPO_ROOT / "docs" / "Empire_Development_Tree_Final.json"
 #: `TuningConfig.active_cataclysm_count` clamps the difficulty tier to.
 ACTIVE_COUNTS = (1, 2, 3, 4, 5, 6, 7, 8)
 
-#: The four nodes the build IS, and a phrase from each one's own description.
+#: The three nodes the build IS, and a phrase from each one's own description.
 #: The phrase is asserted before the per-point value is believed, because a
 #: point count multiplied by a value nobody checked is half a guard: the node
 #: could be reworded from "-2.5% of run time" to "-2.5% of loot" and every
 #: total here would stay the same.
 #:
-#: `Fleet Footed` is one point worth -12% where the other three are worth -2.5%
+#: `Fleet Footed` is one point worth -12% where the other two are worth -2.5%
 #: a point, which is why the value is per point and the points come from the
-#: graph.
+#: graph. Temporal Mastery and Overclock were two more until 2026-12-06.
 SPEED_NODES = (
-    ("Temporal Mastery", 0.025, "-2.5% of dungeon run time per point"),
-    ("Overclock", 0.025, "-2.5% of dungeon run time per point"),
     ("Pacing", 0.025, "-2.5% of dungeon run time per point"),
+    ("Rapid Descent", 0.025, "-2.5% of dungeon run time per point"),
     ("Fleet Footed", 0.12, "-12% of dungeon run time"),
 )
 
-#: The five nodes the build is NOT. Named so that "none of its five depth nodes"
-#: is checkable rather than assertable, and counted in the graph below so that a
-#: sixth appearing is a failure rather than a quietly wrong five.
+#: The seven nodes the build is NOT. Named so that "none of its seven depth
+#: nodes" is checkable rather than assertable, and counted in the graph below so
+#: that an eighth appearing is a failure rather than a quietly wrong seven.
+#: Charted Shortcuts and Collapsed Passages joined on 2026-12-06.
 DEPTH_NODES = (
     "Architect of Greed",
     "Deep Boring",
     "Infinite Depths",
     "Architectural Insight",
     "Exclusionary Mapping",
+    "Charted Shortcuts",
+    "Collapsed Passages",
 )
 
 #: What a depth node's description looks like. **NOT SIMPLY THE WORD "floor"**:
@@ -109,9 +115,9 @@ FLAT_DAY_NODE = "Sovereign's Haste"
 #: Sentences the comment above the preset must still contain, because the
 #: comment is the only description a reader gets and it is hand-typed.
 PHRASES = (
-    "none of its five depth nodes",
+    "none of its seven depth nodes",
     "IT REMOVES NO FLAT DAYS AT ALL AND ITS SPEED IS ENTIRELY",
-    "the sub-build is the same 56 points it always was",
+    "the sub-build is still the branch's speed nodes and none of its depth nodes",
 )
 
 
@@ -187,11 +193,10 @@ def explorer_branch_points(nodes: list[dict]) -> int:
 
 
 def speed_multiplier(nodes: list[dict]) -> float:
-    """What the four speed nodes multiply a walk by, at full investment.
+    """What the three speed nodes multiply a walk by, at full investment.
 
     COMBINED MULTIPLICATIVELY, which is what the project owner ruled on
-    2026-09-06: 55 points at -2.5% is `0.975 ** 55` and not `1 - 55 * 0.025`,
-    and the second is negative.
+    2026-09-06: 20 points at -2.5% is `0.975 ** 20` and not `1 - 20 * 0.025`.
     """
     product = 1.0
     for name, per_point, phrase in SPEED_NODES:
@@ -256,20 +261,21 @@ def comment() -> str:
 
 
 # ---------------------------------------------------------------------------
-# 56 of 316
+# 21 of 316
 # ---------------------------------------------------------------------------
 
 class TestThePointTotalsAreTheGraphs:
-    """**THE TYPED COPY, CHECKED AGAINST THE DESIGN DOCUMENT.** "56 of the
+    """**THE TYPED COPY, CHECKED AGAINST THE DESIGN DOCUMENT.** "21 of the
     branch's 316 points" is hand-typed prose, and prose is what goes stale while
     code keeps working."""
 
-    def test_the_four_speed_nodes_cost_fifty_six_points(self, nodes):
+    def test_the_three_speed_nodes_cost_twenty_one_points(self, nodes):
+        """It was the four speed nodes at 56 points until 2026-12-06."""
         total = sum(points(check(nodes, name, phrase))
                     for name, _per_point, phrase in SPEED_NODES)
-        assert total == 56, (
-            f"the four unconditional speed nodes cost {total} points in "
-            f"{TREE_JSON.name} and the preset's comment says 56.")
+        assert total == 21, (
+            f"the three unconditional speed nodes cost {total} points in "
+            f"{TREE_JSON.name} and the preset's comment says 21.")
 
     def test_the_explorer_branch_holds_three_hundred_and_sixteen(self, nodes):
         total = explorer_branch_points(nodes)
@@ -307,11 +313,11 @@ class TestThePointTotalsAreTheGraphs:
 
 
 # ---------------------------------------------------------------------------
-# The four nodes it has
+# The three nodes it has
 # ---------------------------------------------------------------------------
 
-class TestItBuysTheFourSpeedNodes:
-    def test_the_walk_multiplier_is_the_four_nodes_at_full_investment(
+class TestItBuysTheThreeSpeedNodes:
+    def test_the_walk_multiplier_is_the_three_nodes_at_full_investment(
             self, nodes, preset):
         """**THE FOUR NODES MOVED FIELD ONCE, LEGITIMATELY, ON 2026-09-07**, and
         that is the standard for judging a preset that changes shape.
@@ -328,36 +334,37 @@ class TestItBuysTheFourSpeedNodes:
         The contrast with the defect of the following day is the whole point of
         keeping both stories: there the build gained nodes it is documented as
         not having, in silence.
+
+        **ON 2026-12-06 IT CHANGED MEMBERS, BY A RULING.** Temporal Mastery and
+        Overclock became floor nodes, and the coordinating session ruled the
+        build kept with Pacing, Rapid Descent and Fleet Footed, 21 points.
         """
         derived = speed_multiplier(nodes)
         assert abs(preset.run_days_mult - derived) < 1e-12, (
             f"TREE_EXPLORER_DAY_NODES_ONLY multiplies a walk by "
-            f"{preset.run_days_mult:.6f} and the branch's four speed nodes "
+            f"{preset.run_days_mult:.6f} and the branch's three speed nodes "
             f"multiply it by {derived:.6f}.")
         assert 0.0 < derived < 1.0
 
-    def test_the_whole_branch_is_this_build_and_rapid_descent(self, nodes, preset):
-        """**THE CONTROL ON THE TEST ABOVE.** All four speed nodes are in the
-        whole-branch preset too. Until 2026-12-04 the two agreed on the
-        multiplier exactly; then the owner ruled Rapid Descent "-2.5% per
-        point", a fifth speed node this 56-point build does not buy, so the
-        whole branch is this build's multiplier times Rapid Descent's own, read
-        from its text. Anything else would mean one of them has stopped being a
-        subset of the other."""
+    def test_the_whole_branch_has_this_builds_multiplier(self, preset):
+        """**THE CONTROL ON THE TEST ABOVE.** All three speed nodes are in the
+        whole-branch preset too, and the branch has no other, so the two agree on
+        the multiplier exactly. Anything else would mean one of them has stopped
+        being a subset of the other.
+
+        Until 2026-12-06 the whole branch was this build's multiplier times
+        Rapid Descent's, because the 56-point build did not buy Rapid Descent.
+        Temporal Mastery and Overclock then became floor nodes, and the build was
+        ruled kept with Rapid Descent in it."""
         from cataclysm_sim.config import TREE_EXPLORER_AS_DESIGNED
-        descent = next(node["data"] for node in nodes if node["data"].get("name") == "Rapid Descent")
-        found = re.search(r"-\s*([0-9]+(?:\.[0-9]+)?)\s*% of dungeon run time per point", descent["description"])
-        assert found, f"Rapid Descent reads {descent['description']!r} and states no share of run time a point"
-        share = (1.0 - float(found.group(1)) / 100.0) ** descent["maxPoints"]
-        assert abs(TREE_EXPLORER_AS_DESIGNED.run_days_mult - preset.run_days_mult * share) < 1e-12, (
-            f"the whole branch multiplies a walk by {TREE_EXPLORER_AS_DESIGNED.run_days_mult:.6f}; this build "
-            f"{preset.run_days_mult:.6f} times Rapid Descent's {share:.6f} is "
-            f"{preset.run_days_mult * share:.6f}.")
+        assert abs(TREE_EXPLORER_AS_DESIGNED.run_days_mult - preset.run_days_mult) < 1e-12, (
+            f"the whole branch multiplies a walk by {TREE_EXPLORER_AS_DESIGNED.run_days_mult:.6f} and this "
+            f"build by {preset.run_days_mult:.6f}.")
 
     def test_it_removes_no_flat_days_at_any_tier(self, nodes, preset):
         """`Sovereign's Haste` is the branch's only flat-day node since issue
-        #1383, it is worth ten points, and buying it would make this build 66
-        points rather than 56. That is the exact shape of the 2026-09-07 defect,
+        #1383, it is worth ten points, and buying it would make this build 31
+        points rather than 21. That is the exact shape of the 2026-09-07 defect,
         so it is asserted at every tier and not only at tier 1."""
         check(nodes, FLAT_DAY_NODE, "for each active Cataclysm type")
 
@@ -372,10 +379,10 @@ class TestItBuysTheFourSpeedNodes:
 
 
 # ---------------------------------------------------------------------------
-# The five nodes it does not have
+# The seven nodes it does not have
 # ---------------------------------------------------------------------------
 
-class TestItBuysNoneOfTheFiveDepthNodes:
+class TestItBuysNoneOfTheSevenDepthNodes:
     def test_it_adds_no_floors_at_any_tier(self, preset):
         """**THE ASSERTION THE 2026-09-07 DEFECT WOULD HAVE FAILED.** It had +20
         floors at difficulty tier 1 and +160 at tier 8, from `Infinite Depths`,
@@ -384,22 +391,23 @@ class TestItBuysNoneOfTheFiveDepthNodes:
         assert added == {0.0}, (
             f"the preset adds {sorted(added)} floors across the eight active "
             "Cataclysm counts and is defined as buying none of the branch's "
-            "five depth nodes.")
+            "seven depth nodes.")
         assert preset.floor_delta == 0.0
         assert preset.floor_delta_per_type == 0.0
 
     @pytest.mark.parametrize("name", DEPTH_NODES)
     def test_the_node_it_excludes_is_still_in_the_branch(self, nodes, name):
         """An exclusion outlives the thing it excludes unless somebody checks.
-        A deleted or renamed depth node makes "none of its five" a claim about
-        four."""
+        A deleted or renamed depth node makes "none of its seven" a claim about
+        six."""
         assert branch_of(find(nodes, name)) == "Explorer"
 
-    def test_the_branch_has_exactly_those_five_and_no_sixth(self, nodes):
-        """**THE HALF THAT NAMING FIVE NODES CANNOT COVER.** Asserting each of
-        five exists says nothing about a sixth arriving. If the design gains one
-        the comment's "five" is wrong and this build would have to say what it
-        does about it, so the graph is counted rather than trusted."""
+    def test_the_branch_has_exactly_those_seven_and_no_eighth(self, nodes):
+        """**THE HALF THAT NAMING SEVEN NODES CANNOT COVER.** Asserting each of
+        seven exists says nothing about an eighth arriving. If the design gains
+        one the comment's "seven" is wrong and this build would have to say what
+        it does about it, so the graph is counted rather than trusted. It was
+        five until 2026-12-06."""
         found = sorted(
             node["data"]["name"] for node in nodes
             if branch_of(node) == "Explorer"
@@ -407,7 +415,7 @@ class TestItBuysNoneOfTheFiveDepthNodes:
         assert found == sorted(DEPTH_NODES), (
             f"the Explorer branch's depth nodes are now {found} and this file "
             f"lists {sorted(DEPTH_NODES)}. The preset's comment says it buys "
-            "none of five; if there is a sixth, decide what this build does "
+            "none of seven; if there is an eighth, decide what this build does "
             "about it and say so in that comment.")
 
     def test_the_search_for_depth_nodes_rejects_a_node_that_only_mentions_floors(
@@ -444,7 +452,7 @@ def test_it_is_the_same_player_at_every_tier(preset):
         answers = {call(n) for n in ACTIVE_COUNTS}
         assert len(answers) == 1, (
             f"TREE_EXPLORER_DAY_NODES_ONLY gives {sorted(answers)} for "
-            f"{effect} across the eight active Cataclysm counts. It is the four "
+            f"{effect} across the eight active Cataclysm counts. It is the three "
             "unconditional speed nodes, which do not vary with the tier, so a "
             "second answer means it has taken on a per-active-type node.")
 
@@ -542,6 +550,6 @@ class TestItIsWrittenOutFieldByField:
                 and getattr(preset, field.name) != field.default}
         assert away == {"name", "run_days_mult"}, (
             f"the preset sets {sorted(away)} away from the EmpireTree defaults. "
-            "It is the four speed nodes and nothing else, so its name and its "
+            "It is the three speed nodes and nothing else, so its name and its "
             "walk multiplier are the only two fields that should carry a value "
             "of their own.")
