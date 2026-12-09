@@ -220,6 +220,15 @@ int32 UCataclysmRoster::QuestObjectivesFor(ECataclysmType Cataclysm)
 	}
 }
 
+int32 UCataclysmRoster::QuestObjectivesNeededFor(ECataclysmType Cataclysm, int32 Faced)
+{
+	// IN DOUBLE, so the two exact cases -- one faced and four faced, whose square roots are 1 and 2 -- divide exactly,
+	// and every other quotient is irrational and cannot land on a whole number by rounding error.
+	const int32 Full = QuestObjectivesFor(Cataclysm);
+	const double Root = FMath::Sqrt(static_cast<double>(FMath::Clamp(Faced, 1, Count)));
+	return FMath::CeilToInt32(static_cast<double>(Full) / Root);
+}
+
 int32 UCataclysmRoster::CataclysmsRequiredFor(int32 ActiveCount)
 {
 	const int32 Active = FMath::Clamp(ActiveCount, 1, Count);

@@ -65,7 +65,7 @@ def earn_the_boss(sim: Simulation) -> None:
     met the requirement and not a call made by hand."""
     cfg = sim.cfg
     for name in sim.active_types[:cfg.cataclysms_required()]:
-        for _ in range(cfg.quest_objectives_for(name)):
+        for _ in range(cfg.quest_objectives_needed(name)):
             clear(sim, DungeonType.QUEST, name)
 
 
@@ -79,12 +79,12 @@ class TestWhereItStands:
         assert cfg.cataclysms_required() == 2
 
         first, second = sim.active_types[0], sim.active_types[1]
-        for _ in range(cfg.quest_objectives_for(first)):
+        for _ in range(cfg.quest_objectives_needed(first)):
             clear(sim, DungeonType.QUEST, first)
 
         assert sim.cataclysm is None, "one Cataclysm of the two opened it"
 
-        for _ in range(cfg.quest_objectives_for(second) - 1):
+        for _ in range(cfg.quest_objectives_needed(second) - 1):
             clear(sim, DungeonType.QUEST, second)
 
         assert sim.cataclysm is None, "it opened one quest clear early"
@@ -122,7 +122,7 @@ class TestWhereItStands:
         first = sim.cataclysm
 
         third = sim.active_types[2]
-        for _ in range(sim.cfg.quest_objectives_for(third)):
+        for _ in range(sim.cfg.quest_objectives_needed(third)):
             clear(sim, DungeonType.QUEST, third)
 
         bosses = [d for d in sim.dungeons.values()

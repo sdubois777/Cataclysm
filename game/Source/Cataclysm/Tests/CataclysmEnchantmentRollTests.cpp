@@ -70,7 +70,13 @@ namespace CataclysmEnchantmentRollTest
 	// 400 SINCE 2026-12-06: Conflagration's burn count, "its burn passes to
 	// 2-3 enemies instead of 1", states one range (DEM-ALL-A-1). Siege Bolt's
 	// end burst of the same day states none.
-	constexpr int32 StatedRanges = 400;
+	// 401 SINCE 2026-12-09: None Spared's kill throws, "adds 1 bolt to the
+	// volley, up to 6-10 more", states one range (DTH-XB-U-1).
+	// 408 SINCE 2026-12-09: War's batch 1 of skill enchantments; seven of its
+	// sixteen sentences state one range each (War Shout's two, Executioner's
+	// Arc's, Leaping Cleave's, Shield Charge's, Combat Stance's and Whirlwind
+	// of Steel's), and the other nine none.
+	constexpr int32 StatedRanges = 408;
 
 	/** Loads a generated table so tests read the real data, not a fixture. */
 	template <typename RowType>

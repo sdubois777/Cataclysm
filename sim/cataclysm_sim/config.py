@@ -10,6 +10,7 @@ trees use the newer names, and the newer names win.)
 
 from __future__ import annotations
 
+import math
 from dataclasses import dataclass, field, replace
 from enum import Enum
 
@@ -1543,6 +1544,20 @@ class TuningConfig:
         entry of `CATACLYSM_ROSTER` is.
         """
         return self.QUEST_OBJECTIVES.get(cataclysm, self.quest_objectives_required)
+
+    def quest_objectives_needed(self, cataclysm: str) -> int:
+        """How many quest dungeons finish THIS Cataclysm in a run facing `active_cataclysm_count()` of them.
+
+        THE DESIGN COUNT DIVIDED BY THE SQUARE ROOT OF THE CATACLYSMS FACED, ROUNDED UP. The project owner ruled it on
+        2026-12-06 with the per-Cataclysm bosses (`docs/DECISIONS.md`, the entries of #3186 and #3189): a 10 asks for
+        10, 8, 6, 5, 5, 5, 4, 4 at one to eight faced, an 8 for 8, 6, 5, 4, 4, 4, 4, 3, a 5 for 5, 4, 3, 3, 3, 3, 2, 2.
+
+        FACED IS THE COUNT THE RUN BEGAN WITH, which `active_cataclysm_count` is: it reads the config and not the
+        simulation's live list, so it does not change during a run. `quest_objectives_for` stays the design count.
+        `UCataclysmRoster::QuestObjectivesNeededFor` is the game's copy.
+        """
+        full = self.quest_objectives_for(cataclysm)
+        return math.ceil(full / math.sqrt(self.active_cataclysm_count()))
 
     def cataclysms_required(self) -> int:
         """How many of the active Cataclysms must be finished to open the boss.

@@ -8612,7 +8612,7 @@ namespace CataclysmEarnedBossTest
 	/** Clears exactly as many quest dungeons as this Cataclysm asks for. */
 	void FinishOne(UCataclysmEmpireRun& Run, ECataclysmType Cataclysm)
 	{
-		const int32 Needed = UCataclysmRoster::QuestObjectivesFor(Cataclysm);
+		const int32 Needed = Run.QuestObjectivesToFinish(Cataclysm);
 		for (int32 Index = 0; Index < Needed; ++Index)
 		{
 			ClearOneByHand(Run, ECataclysmDungeonType::Quest, Cataclysm);
@@ -8669,7 +8669,7 @@ bool FCataclysmEarnedBossOpensTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("and the board holds what it held"), Run->DungeonCount(),
 			  StandingBefore);
 
-	const int32 SecondNeeds = UCataclysmRoster::QuestObjectivesFor(Second);
+	const int32 SecondNeeds = Run->QuestObjectivesToFinish(Second);
 	for (int32 Index = 0; Index < SecondNeeds - 1; ++Index)
 	{
 		ClearOneByHand(*Run, ECataclysmDungeonType::Quest, Second);
@@ -9155,7 +9155,7 @@ namespace CataclysmBossClearedWinsTest
 
 		const ECataclysmType Only = Run->ActiveCataclysms.Num() > 0
 			? Run->ActiveCataclysms[0] : ECataclysmType::None;
-		for (int32 Index = 0; Index < UCataclysmRoster::QuestObjectivesFor(Only); ++Index)
+		for (int32 Index = 0; Index < Run->QuestObjectivesToFinish(Only); ++Index)
 		{
 			FCataclysmDungeon Quest;
 			Quest.DungeonId = Run->NextDungeonId++;

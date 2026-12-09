@@ -2290,6 +2290,16 @@ def test_the_two_readings_of_won_per_last_stand_are_not_the_same(
     every one through the earned boss, and 0 Last Stands were cleared, so the
     first reading is 4 in 5 and the second 0 in 5.
 
+    TIER 4 ON THREE OTHER SEEDS SINCE THE QUEST COUNTS SHRANK (the owner's rule
+    of 2026-12-06, ceil(count / sqrt(faced))). With bosses opening sooner, the
+    same search over `range(150)`, under the built list every test holds
+    (`BUILT_ON_2026_11_26` in the root `conftest.py`), found at tier 3 16 Last
+    Stands of which 1 also opened the earned boss, and it did not win, so no tier
+    3 batch could hold the two readings apart. At tier 4 it found 31 Last Stands,
+    3 with the boss opened -- seeds 39, 41 and 54 -- and 41 and 54 won through
+    the boss with 0 Last Stands cleared: 2 in 3 against 0 in 3. Measured on
+    2026-12-07.
+
     That gap is what made a session's reproduction of the issue #1349 baseline
     look like a disagreement with the model when it was a disagreement about the
     denominator. The script reports the second reading, which is the one issue
@@ -2301,11 +2311,11 @@ def test_the_two_readings_of_won_per_last_stand_are_not_the_same(
     from cataclysm_sim import policies
 
     _, ns = siege_dose_run
-    cfg = replace(ns["base_config"](), tier=3)
+    cfg = replace(ns["base_config"](), tier=4)
     counted = ns["instrumented"](policies.ALL["triage"])
 
     reached = cleared = won_anything = both_routes = 0
-    for seed in (51, 106, 117, 128, 135):
+    for seed in (39, 41, 54):
         sim = ns["_InstrumentedSimulation"](cfg, seed=seed)
         result = sim.run(counted)
         if not result.last_stand:

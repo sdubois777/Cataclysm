@@ -281,8 +281,25 @@ void UCataclysmStrikeSkill::ActivateAbility(
 			return;
 		}
 
+		// WHO HOLDS THIS SKILL, AND UNDER WHICH HANDLE, ASKED BEFORE THE BLOW, so the question below asks nothing of
+		// this skill's own state. Issue #3215.
+		const FGameplayAbilityActorInfo* const HeldBy = GetCurrentActorInfo();
+		const TWeakObjectPtr<UAbilitySystemComponent> Holder = HeldBy ? HeldBy->AbilitySystemComponent.Get() : nullptr;
+		const FGameplayAbilitySpecHandle Held = GetCurrentAbilitySpecHandle();
+
 		SwingsMade = 0;
 		SwingOnce();
+
+		// A SKILL TAKEN BACK BY ITS OWN BLOW STOPS HERE. Issue #3215: in the owner's game of 2026-12-08 this blow killed
+		// the corrupted double, the double's death changed the worn gear, and the gear change took every slot skill back
+		// and granted it again, this one included, inside `SwingOnce`. What is below asks this skill for its actor and
+		// its handle, which crashed the game. The gear change no longer takes back an unchanged skill; this is the
+		// second line. ONLY A SKILL WHOSE GRANT IS GONE, not one merely ended: a skill a retaliation cancelled inside
+		// its own first swing still leaves its ground, as before (the spin check below).
+		if (!Holder.IsExplicitlyNull() && (!Holder.IsValid() || !Holder->FindAbilitySpecFromHandle(Held)))
+		{
+			return;
+		}
 
 		AActor* Self = Avatar();
 		if (Self)
@@ -2099,6 +2116,16 @@ void UCataclysmProjectileSkill::OnRackShotFinished(ACataclysmProjectile* Project
 	{
 		FinishOneShot(Projectile);
 	}
+
+	// AND A RACK WAITING FOR ITS BOLTS TO LAND ENDS WHEN THE LAST OF THEM HAS (ruling R1 of 2026-12-06). Taken off the
+	// list by name, because a finished projectile is still a valid actor until the engine collects it. A kill this
+	// bolt made has already been heard, so a bolt it threw again is on the list and the rack waits on for that one.
+	RackShotsOfThisUse.Remove(Projectile);
+	if (bWaitingForItsBolts && IsActive() && RackShotsInTheAir() == 0)
+	{
+		bWaitingForItsBolts = false;
+		StopThrowing();
+	}
 }
 
 void UCataclysmProjectileSkill::FinishOneShot(ACataclysmProjectile* Projectile)
@@ -2329,7 +2356,10 @@ bool UCataclysmProjectileSkill::ThrowOne()
 	// without waiting, and a caller asking for one more after the rack is
 	// empty must get nothing. A test caught it, at five throws from a row
 	// stating four.
-	if (Params.Count > 0 && ThrowsMade >= Params.Count)
+	//
+	// AND WHAT KILLS HAVE ADDED, for a row raising `RackThrowsAddedByKillsStat` (None Spared, DTH-XB-U-1). Nought
+	// with no row, so the limit is the row's `Count` as it was.
+	if (Params.Count > 0 && ThrowsMade >= ThrowsThisUse())
 	{
 		return false;
 	}
@@ -2417,6 +2447,9 @@ bool UCataclysmProjectileSkill::ThrowOne()
 		// runs `FinishOneShot` and nothing about the use. Thirty axes are in the air at once and the ability must not end
 		// when the first of them lands; what ends it is the count or the rack's own time, below.
 		Shot->OnFinished.AddUObject(this, &UCataclysmProjectileSkill::OnRackShotFinished);
+		// AND IT IS COUNTED AS THIS USE'S WHILE IT FLIES, so a rack with a kill cap can wait for it to land (ruling R1
+		// of 2026-12-06). Nothing reads the list for a rack with no cap.
+		RackShotsOfThisUse.Add(Shot);
 		if (!Axe)
 		{
 			Axe = Shot;
@@ -2446,9 +2479,9 @@ bool UCataclysmProjectileSkill::ThrowOne()
 		}
 	}
 
-	if (ThrowsMade >= Params.Count)
+	if (ThrowsMade >= ThrowsThisUse())
 	{
-		StopThrowing();
+		EndTheRackOrWaitForItsBolts();
 	}
 	return true;
 }
@@ -2463,11 +2496,27 @@ void UCataclysmProjectileSkill::BeginEmptyingTheRack()
 	ThrowsMade = 0;
 	NextTargetIndex = 0;
 	TrapsLeftThisUse = 0;
+	ThrowsAddedByKills = 0;
+	bWaitingForItsBolts = false;
+	RackShotsOfThisUse.Reset();
+
+	// THE MOST BOLTS KILLS MAY ADD TO THIS USE, read once as the rack starts, and the deaths heard while it is open
+	// when that is above nought: None Spared's skill enchantment (DTH-XB-U-1, ruled 2026-12-06). A rack with no row
+	// binds nothing and ends as it did before.
+	RackKillCap = RackThrowsAddedByKillsCap();
+	if (RackKillCap > 0)
+	{
+		if (UCataclysmCombatEvents* Events = UCataclysmCombatEvents::In(GetWorld()))
+		{
+			Events->OnDeath.Remove(RackDeathHandle);
+			RackDeathHandle = Events->OnDeath.AddUObject(this, &UCataclysmProjectileSkill::OnSomeoneDiedDuringTheRack);
+		}
+	}
 
 	// THE FIRST GOES AT ONCE, so a skill with a long interval is not silent for
 	// a third of a second after the button was pressed.
 	ThrowOne();
-	if (ThrowsMade >= Params.Count)
+	if (ThrowsMade >= ThrowsThisUse())
 	{
 		return;
 	}
@@ -2505,9 +2554,108 @@ void UCataclysmProjectileSkill::BeginEmptyingTheRack()
 		const float Ceiling = Params.bScalesWithAttackSpeed && Params.Interval > 0.0f
 			? Params.Duration * Interval / Params.Interval
 			: Params.Duration;
+		// ENDED AS THE COUNT ENDS IT: at once with no kill cap, or by waiting for the bolts in the air with one.
 		World->GetTimerManager().SetTimer(
-			RackTimer, this, &UCataclysmProjectileSkill::StopThrowing,
+			RackTimer, this, &UCataclysmProjectileSkill::EndTheRackOrWaitForItsBolts,
 			Ceiling, /*bLoop=*/false);
+	}
+}
+
+const TCHAR* UCataclysmProjectileSkill::RackThrowsAddedByKillsStat = TEXT("rack_throws_added_by_kills");
+
+int32 UCataclysmProjectileSkill::RackThrowsAddedByKillsCap() const
+{
+	// `GetCurrentActorInfo`, for the reason `BouncesWithRows` gives. NO BASE: nought with no row.
+	const FGameplayAbilityActorInfo* Info = GetCurrentActorInfo();
+	const UCataclysmAbilitySystemComponent* Mine = Info
+		? Cast<UCataclysmAbilitySystemComponent>(Info->AbilitySystemComponent.Get())
+		: nullptr;
+	const float Stated = Mine ? Mine->StatForSkill(FName(RackThrowsAddedByKillsStat), SkillTags, 0.0f) : 0.0f;
+	return FMath::Max(0, FMath::FloorToInt(Stated + KINDA_SMALL_NUMBER));
+}
+
+int32 UCataclysmProjectileSkill::RackShotsInTheAir() const
+{
+	int32 InTheAir = 0;
+	for (const TWeakObjectPtr<ACataclysmProjectile>& Shot : RackShotsOfThisUse)
+	{
+		if (Shot.IsValid())
+		{
+			++InTheAir;
+		}
+	}
+	return InTheAir;
+}
+
+void UCataclysmProjectileSkill::EndTheRackOrWaitForItsBolts()
+{
+	if (UWorld* World = GetWorld())
+	{
+		World->GetTimerManager().ClearTimer(ThrowTimer);
+		World->GetTimerManager().ClearTimer(RackTimer);
+	}
+
+	// A RACK WITH A KILL CAP STAYS OPEN WHILE ITS BOLTS FLY, the coordinating session's ruling R1 of 2026-12-06: a bolt
+	// still in the air when the last is thrown may kill, and that kill throws again. A rack with no cap ends here, as it
+	// always has: its bolts in the air fly on and land after the use has ended.
+	if (RackKillCap > 0 && IsActive() && RackShotsInTheAir() > 0)
+	{
+		bWaitingForItsBolts = true;
+		return;
+	}
+
+	StopThrowing();
+}
+
+void UCataclysmProjectileSkill::OnSomeoneDiedDuringTheRack(const FCataclysmDeathNotice& Notice)
+{
+	// THIS RACK'S KILL AND NO OTHER'S: the skill object that dealt the killing blow, which two racks of one use do not
+	// share (ruling (a) of 2026-12-06 on "Your ultimate ability applies its effect twice"). A bolt's blow and a damage
+	// over time tick it laid both name it (ruling R2). AND ONLY WHILE THE USE IS OPEN, up to the cap read at its start.
+	if (!IsActive() || Notice.KillingSkill != this || ThrowsAddedByKills >= RackKillCap)
+	{
+		return;
+	}
+
+	++ThrowsAddedByKills;
+	UWorld* World = GetWorld();
+	if (!World)
+	{
+		return;
+	}
+
+	// EACH ADDED BOLT LENGTHENS THE RACK'S CEILING BY ONE INTERVAL (approved 2026-12-06), so the time the row states is
+	// not what cuts the added bolts off.
+	const float Interval = SecondsBetweenThrows();
+	FTimerManager& Timers = World->GetTimerManager();
+	if (Timers.IsTimerActive(RackTimer))
+	{
+		Timers.SetTimer(RackTimer, this, &UCataclysmProjectileSkill::EndTheRackOrWaitForItsBolts,
+						Timers.GetTimerRemaining(RackTimer) + Interval, /*bLoop=*/false);
+	}
+
+	// A RACK STILL THROWING THROWS THE ADDED BOLT IN ITS TURN, on its running timer. A RACK WAITING FOR ITS BOLTS TO
+	// LAND THROWS IT NOW (ruling R1), and goes back to throwing on its timer if more are owed than that one.
+	if (!bWaitingForItsBolts)
+	{
+		return;
+	}
+	bWaitingForItsBolts = false;
+	ThrowOne();
+	if (!IsActive() || bWaitingForItsBolts || ThrowsMade >= ThrowsThisUse())
+	{
+		return;
+	}
+	// MORE OWED, OR NOTHING IN REACH TO THROW THE ADDED ONE AT: the timer comes back for it, and a ceiling ends the use
+	// if nothing walks into reach. ONE INTERVAL FOR EACH THROW STILL OWED AND ONE MORE, the slack the row's own figures
+	// leave (twelve bolts at 0.125 seconds, the first at once, end at 1.375 inside the stated 1.5), so the ceiling does
+	// not fall on the same instant as the last throw it allows.
+	Timers.SetTimer(ThrowTimer, this, &UCataclysmProjectileSkill::ThrowTick, Interval, /*bLoop=*/true,
+					/*InFirstDelay=*/Interval);
+	if (!Timers.IsTimerActive(RackTimer))
+	{
+		Timers.SetTimer(RackTimer, this, &UCataclysmProjectileSkill::EndTheRackOrWaitForItsBolts,
+						Interval * (ThrowsThisUse() - ThrowsMade + 1), /*bLoop=*/false);
 	}
 }
 
@@ -2550,6 +2698,18 @@ void UCataclysmProjectileSkill::EndAbility(
 		// AND A RELEASE STILL WAITING OUT ITS `CastDelay` (slice WS3): a use ended or cancelled during its delay resolves
 		// nothing at the point it marked.
 		World->GetTimerManager().ClearTimer(CastDelayTimer);
+	}
+
+	// AND THE DEATHS A RACK WITH A KILL CAP HEARD (DTH-XB-U-1): a kill after the use has ended adds nothing. The bolts
+	// still in the air fly on, as every rack's always have.
+	bWaitingForItsBolts = false;
+	if (RackDeathHandle.IsValid())
+	{
+		if (UCataclysmCombatEvents* Events = UCataclysmCombatEvents::In(GetWorld()))
+		{
+			Events->OnDeath.Remove(RackDeathHandle);
+		}
+		RackDeathHandle.Reset();
 	}
 
 	Super::EndAbility(Handle, ActorInfo, ActivationInfo, bReplicateEndAbility,
