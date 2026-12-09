@@ -432,6 +432,18 @@ UCataclysmAccountSave* UCataclysmGameInstance::AccountFor(const FCataclysmCharac
 		return nullptr;
 	}
 
+	// A RETIRED NODE'S POINTS GO BACK TO THE BANK, free, as the record is read (the coordinating session, 2026-12-06).
+	const int32 Returned = UCataclysmEmpireTree::ReturnPointsOfRetiredNodes(UCataclysmEmpireTree::LoadNodeTable(),
+																			Account->EmpireTree,
+																			Account->EmpireUpgradePoints);
+	if (Returned > 0)
+	{
+		UE_LOG(LogCataclysm, Log,
+			   TEXT("The account record in '%s' held %d empire upgrade points in nodes the tree no longer has; they are "
+					"back in its bank."),
+			   *Slot, Returned);
+	}
+
 	HeldAccount = Account;
 	return HeldAccount;
 }

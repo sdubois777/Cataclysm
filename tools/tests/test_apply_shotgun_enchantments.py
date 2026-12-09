@@ -28,6 +28,7 @@ sys.path.insert(0, str(REPO_ROOT / "tools"))
 import apply_shotgun_enchantments_2026_12_05 as script  # noqa: E402
 import apply_conflagration_burn_count_2026_12_06 as conflagration  # noqa: E402
 import apply_none_spared_kill_throws_2026_12_09 as none_spared  # noqa: E402
+import apply_war_skill_enchantments_batch1_2026_12_09 as war_batch1  # noqa: E402
 import apply_siege_bolt_end_burst_2026_12_06 as siege_bolt  # noqa: E402
 
 SHEETS = ("Enchantments", "Enchantment Effects")
@@ -40,6 +41,8 @@ def repository(tmp_path_factory) -> pathlib.Path:
     append its own after them."""
     workbook = tmp_path_factory.mktemp("without_the_later_rows") / "All_Things_Cataclysm.xlsx"
     shutil.copyfile(script.WORKBOOK, workbook)
+    # WAR'S BATCH 1 OF SKILL ENCHANTMENTS OF 2026-12-09 FIRST, the latest: it appends after None Spared's kill throws.
+    war_batch1.take_out(workbook)
     none_spared.take_out(workbook)
     conflagration.take_out(workbook)
     siege_bolt.take_out(workbook)

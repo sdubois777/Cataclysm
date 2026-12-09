@@ -267,8 +267,15 @@ class TestOverAWholeCampaign:
 
     def test_with_the_explorer_preset_fewer_cities_are_lost(self):
         """Nobody enters anything, 600 days, one seed: a comparison of two
-        runs and not a measured rate."""
-        natural, _, _ = self.campaign(NATURAL, TREE_EXPLORER_AS_DESIGNED)
-        total, _, _ = self.campaign(TOTAL, TREE_EXPLORER_AS_DESIGNED)
+        runs and not a measured rate.
+
+        **ON THE PRESET'S FLAT FLOORS AS THEY WERE UNTIL 2026-12-06, +20.0**,
+        because the claim is about a tree that adds floors. That day Charted
+        Shortcuts and Collapsed Passages made the preset's flat floors -25, a
+        tree that removes them, and under natural floors a removed floor no
+        longer shrinks a hit, so the two runs lost the same 24 cities."""
+        adding = dataclasses.replace(TREE_EXPLORER_AS_DESIGNED, floor_delta=20.0)
+        natural, _, _ = self.campaign(NATURAL, adding)
+        total, _, _ = self.campaign(TOTAL, adding)
 
         assert natural.cities_lost < total.cities_lost

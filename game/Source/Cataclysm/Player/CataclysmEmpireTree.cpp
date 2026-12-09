@@ -1735,3 +1735,29 @@ int32 UCataclysmEmpireTree::Respec(FCataclysmPassiveAllocation& Allocation, doub
 	Allocation.Clear();
 	return Returned;
 }
+
+int32 UCataclysmEmpireTree::ReturnPointsOfRetiredNodes(const UDataTable* NodeTable,
+														FCataclysmPassiveAllocation& Allocation, double& Bank)
+{
+	if (NodeTable == nullptr)
+	{
+		return 0;
+	}
+
+	int32 Returned = 0;
+	Allocation.Nodes.RemoveAll([NodeTable, &Returned](const FCataclysmSpentNode& Spent)
+	{
+		if (FindNode(NodeTable, Spent.Node) != nullptr)
+		{
+			return false;
+		}
+		Returned += Spent.Points;
+		return true;
+	});
+	if (Allocation.ExtraOption > 0 && FindNode(NodeTable, Allocation.ExtraOptionNode) == nullptr)
+	{
+		Allocation.SetExtraOption(NAME_None, 0);
+	}
+	Bank += static_cast<double>(Returned) * PointCost;
+	return Returned;
+}

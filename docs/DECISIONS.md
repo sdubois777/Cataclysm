@@ -94,6 +94,82 @@ A model run is lost only by a death in a Cataclysm-type dungeon, and the refusin
 
 ---
 
+## 2026-12-09 — War's batch 1 of skill enchantments: sixteen rows that need data only, reworded where the code does a little less than the proposal said
+
+**Affects:** `docs/All_Things_Cataclysm.xlsx` (Enchantments and Enchantment Effects, sixteen benefits and twenty effect rows appended), written by `tools/apply_war_skill_enchantments_batch1_2026_12_09.py` (new); `game/Data/EnchantmentsPositive.csv` and `game/Data/EnchantmentEffects.csv` (generated); the sixteen pool rows in `docs/Skill_Enchantments.md`, marked built, and WAR-SW-H-1 marked not built. No game code changes. Issue [#2882](https://github.com/sdubois777/Cataclysm/issues/2882).
+
+### Said first
+
+- **RUN IN TWO WINDOWS ON 2026-12-09, AND THE FIRST FAILED THREE TESTS ON THE TEST'S OWN FAULT.** The three cooldown-reset tests read every skill slot, the basic attack included, which has no cooldown tag and so never waits; every other slot passed. The helper now reads only the slots that can wait and asserts each starts waiting. The second window passed every registered step; both are recorded under "The windows" below.
+- **No new mechanism.** Every row uses a stat or an action the game already reads; the batch is the owner's choice of 2026-12-09 to build the proposals the pool marks "EXISTS (data rows only)" in batches of 10 to 20, grouped by Cataclysm.
+
+### The sixteen, as built
+
+| Pool row | Skill | Sentence | Rows |
+|---|---|---|---|
+| WAR-2HXB-H-1 | Siege Bolt | Your Siege Bolt pierces every enemy in its path, and each enemy after the first takes 15% less damage | `projectile_pierce_all` 1; `projectile_later_hit_damage` more -15 |
+| WAR-2HXB-S-1 | Bolt Trap | Your Bolt Trap fires 3 bolts in a fan at the enemy that sets it off, each bolt pinning the enemy it hits | `projectile_count` 2 |
+| WAR-2HXB-S-3 | Bolt Trap | Your Bolt Trap's bolt pierces every enemy in a 14 meter line | `projectile_pierce_all` 1 |
+| WAR-2HXB-M-6 | Recoil Dash | Using Recoil Dash resets your heavy attack's cooldown | `cooldown_reset_heavy` on `skill_use` |
+| WAR-AXE-U-5 | Skull Splitter | Skull Splitter hits every enemy within 2.5 meters in a 90 degree arc, but deals 30% less damage, and each one it kills bursts in gore, as its kills already do | `strike_arc_at_least_degrees` 90; `attack_damage` and `spell_damage` more -30 |
+| WAR-DAG-P-6 | Smoke Bomb | Using Smoke Bomb resets your movement ability's cooldown | `cooldown_reset_movement` on `skill_use` |
+| WAR-DAG-H-7 | Gut Wire | Your Gut Wire cuts every enemy within 1 meter of the enemy that sets it off, not only that one | `strike_arc_at_least_degrees` 360 |
+| WAR-GS-P-1 | War Shout | Using War Shout resets the cooldowns of your other skills, and War Shout's cooldown is 50%-80% longer | `cooldown_reset_others` on `skill_use`; `cooldown_lengthening` 50-80 |
+| WAR-GS-P-5 | War Shout | When War Shout ends, it echoes, dealing 150%-250% weapon damage to every enemy within 5 meters of you | `smite_nearby` on `skill_end`, 150-250 |
+| WAR-GS-H-4 | Executioner's Arc | Your Executioner's Arc also sends a blade wave 8 meters straight ahead of you, 2 meters wide, dealing every enemy on it 40%-60% of the damage the swing's first hit dealt | `smite_line_by_hit` on `hit_dealt`, 40-60, Event Value 8, Trigger Cooldown 0.5 |
+| WAR-GS-M-2 | Leaping Cleave | Your Leaping Cleave's slam also sends a blade wave 8 meters straight ahead of you, 2 meters wide, dealing every enemy on it 50%-80% of the damage the slam's first hit dealt | `smite_line_by_hit` on `hit_dealt`, 50-80, Event Value 8, Trigger Cooldown 0.5 |
+| WAR-SHD-M-4 | Shield Charge | Your Shield Charge throws each enemy it strikes 3-5 meters away | `knock_back_target` on `hit_dealt`, 3-5, Trigger Cooldown 0 |
+| WAR-SW-P-4 | Combat Stance | When Combat Stance ends, you sweep your sword around you, dealing 150%-250% weapon damage to every enemy within 5 meters | `smite_nearby` on `skill_end`, 150-250 |
+| WAR-WHP-H-2 | Flaying Lash | Your Flaying Lash cracks through every enemy in a 6 meter, 60 degree fan | `strike_arc_at_least_degrees` 60 |
+| WAR-WHP-H-3 | Flaying Lash | Critical strikes with your Flaying Lash deal at once all the damage your bleeds on the target have left to deal | `dot_remaining_target` on `critical_strike`, Ailment Bleed |
+| WAR-WHP-U-4 | Whirlwind of Steel | Once each time your Whirlwind of Steel strikes, a critical strike from it also strikes every enemy within 12 meters of you for 30%-50% of the damage that critical strike dealt | `smite_nearby_by_hit` on `critical_strike`, 30-50, Event Value 12, Trigger Cooldown empty (the default 0.25) |
+
+Each row is scoped "Item.Weapon.<Type>, Element.War, Slot.<Slot>", which names exactly one skill. Each weight is the pool's.
+
+### What the coordinating session ruled, 2026-12-09
+
+1. **The rewording rule.** A reword may change a number, or a detail the player will hardly notice. It may not take away the change to how the skill is delivered, which is what the proposal is about. Nine of the sixteen are reworded under it, one of them only from "metre" to "meter"; the pool document gives each built sentence beside the proposal's.
+2. **Rending Strike's line thrust (WAR-SW-H-1) is not built here.** The data-only row, `melee_reach_centimetres` 300, makes its 30 degree cone reach 3 meters farther, and that loses the line thrust the proposal is about. It goes to the list that needs C++. Leaping Cleave's blade wave (WAR-GS-M-2) takes its place.
+3. **Skull Splitter's gore** is the skill's own (`OnDeath` Gore in `WeaponSkills.csv`), so the sentence says "as its kills already do" and no test checks the gore.
+4. **Whirlwind of Steel's smite comes at most once a spin tick**, option (b): the trigger cooldown is the default 0.25 seconds, and the spin ticks every 0.5. The reason, as given: with no cooldown, k critical strikes in one tick on N enemies would each smite every enemy, so the damage would grow with k times N.
+5. **Bolt Trap's three bolts get a world test**: three bolts fired with the row worn, one without.
+
+### Trigger cooldowns, this session's choices
+
+An action row on `hit_dealt` or `critical_strike` with the cell empty waits 0.25 seconds across every target (`DEFAULT_TRIGGER_COOLDOWN` in `tools/generate_datatables.py`). Shield Charge's throw states 0, because its sentence says each enemy. The two blade waves state 0.5, one wave a swing, as Reaping Arc's line does. Flaying Lash's cash-out keeps the default, because the lash strikes one enemy.
+
+### The pattern
+
+Each pool row names its pattern in the pool's Source column. This entry did not re-fetch those sources. **What is this game's judgement and not read off another:** every number, and the rewording.
+
+### What follows and is recorded rather than changed
+
+- **The enchantment tables state seven more ranges**, 408 rather than 401, pinned in `tools/tests/test_enchantment_effects_match_the_row_text.py` (`STATED_RANGES`) and in `CataclysmEnchantmentRollTests.cpp` (`StatedRanges`). The authored counts there move to 760 effect rows over 614 enchantments.
+- **Not covered by any test: the in-play check that refuses an action on another skill's event** (`UCataclysmAbilitySystemComponent::PoolActionAllowed`) is driven only by the three cooldown-reset tests, which raise `skill_use` with a control skill's tags. The other action rows are checked as tag sets: the skill's tags hold the row's Required Tags and the control's do not.
+- **The copy of a row's Required Tags onto what it grants** is already guard-proven for both kinds of row (the entries' proofs SE-G1 and AG-G1 of 2026-10-28), and the two tests those proofs broke run over every scoped row of the generated table, these twenty included.
+
+### Tests
+
+Unreal, new, sixteen in `Cataclysm.SkillEnchantmentRows.` in `CataclysmEnchantmentEffectTests.cpp`: each reads the real row worn, for its skill and for a control skill of the same slot that the row must not reach, and the action rows check the row's event, figures, trigger cooldown and scope. Unreal, new, `Cataclysm.SkillEnchantmentRows.BoltTrapWornFiresThreeBoltsAtTheEnemyThatSetsItOffAndOneUnworn` in `CataclysmWarSkillsTests.cpp`: a placed Bolt Trap set off by an enemy fires three bolts with the row worn and one without. Registered guard proof: `UCataclysmProjectileSkill::ExtraProjectilesWithRows` halving what the rows add, predicted to fail that world test alone. Python, new, `tools/tests/test_apply_war_skill_enchantments_batch1.py`; changed, the earlier enchantment scripts' tests take this batch out first, and None Spared's now compares with a copy that has it taken out.
+
+### The windows
+
+Run 2026-12-09 under the lock as `war-enchantments-batch1`, on this branch after development `f724d84cf` was merged in.
+
+| Window | Step | Printed |
+|---|---|---|
+| First | build | "Build: Succeeded - 106 actions, 96 files compiled" |
+| First | the editor step, `tools/run_editor_python.py tools/generate_datatable_assets.py` | ran; it changed `DT_EnchantmentEffects.uasset`, `DT_EnchantmentsPositive.uasset` and `game/Data/datatable_asset_sources.json`, and no other file |
+| First | `Cataclysm.SkillEnchantmentRows.` | "37 tests performed, 34 succeeded, 3 failed", the three cooldown-reset tests, each on slot 1 (the basic attack) alone; the window stopped there and the lock was released |
+| Second | build | "Build: Succeeded - 4 actions, 1 file compiled: Module.Cataclysm.61.cpp" |
+| Second | `Cataclysm.SkillEnchantmentRows.` | "37 tests performed, 37 succeeded, 0 failed"; "Test saves: 0 written and deleted, 0 left behind" |
+| Second | `Cataclysm.ScopedEnchantmentRows.` | "1 tests performed, 1 succeeded, 0 failed" |
+| Second | `Cataclysm.ScopedEnchantmentActions.` | "1 tests performed, 1 succeeded, 0 failed" |
+| Second | `Cataclysm.Enchantments.EveryRangeTheTablesStateIsFoundAndReplaced` | "1 tests performed, 1 succeeded, 0 failed" |
+| Second | the guard proof, `prove_cpp_guard`, prefix `Cataclysm.SkillEnchantmentRows.`: `return FMath::Max(0, FMath::RoundToInt(Added));` in `CataclysmSkillTemplates.cpp` made `RoundToInt(Added * 0.5f)` | "PROVED: with the break in: 37 tests performed, 36 succeeded, 1 failed: BoltTrapWornFiresThreeBoltsAtTheEnemyThatSetsItOffAndOneUnworn \| restored: 37 tests performed, 37 succeeded, 0 failed", the one named failure registered |
+
+---
+
 ## 2026-12-09 — None Spared's skill enchantment adds a bolt for every enemy it kills, up to 6-10; the use waits for its bolts, and each rack counts only its own kills
 
 **Affects:** `docs/All_Things_Cataclysm.xlsx` (Enchantments and Enchantment Effects, one benefit and one effect row appended), written by `tools/apply_none_spared_kill_throws_2026_12_09.py` (new); `game/Data/EnchantmentsPositive.csv` and `game/Data/EnchantmentEffects.csv` (generated); `game/Source/Cataclysm/AbilitySystem/CataclysmCombatEvents.h` and `.cpp` (`FCataclysmDeathNotice::KillingSkill`); `game/Source/Cataclysm/AbilitySystem/CataclysmSkillTemplates.h` and `.cpp` (`UCataclysmProjectileSkill::RackThrowsAddedByKillsCap`, `OnSomeoneDiedDuringTheRack`, `EndTheRackOrWaitForItsBolts`); `game/Source/Cataclysm/Character/CataclysmPlayerClassStats.cpp` (`StatsWithNoAttribute()`). The pool row DTH-XB-U-1 in `docs/Skill_Enchantments.md`, issue [#2882](https://github.com/sdubois777/Cataclysm/issues/2882).
@@ -196,6 +272,136 @@ the per-Cataclysm boss ruling below it).
 ### Judgement, not ruled
 - The game computes the count in double precision. The two faced counts with whole square roots, 1 and 4, divide
   exactly, and the other six give irrational quotients that cannot round onto a whole number by error.
+
+---
+
+## 2026-12-06 — In a dungeon, a menu screen pauses the game; one function sets the engine's pause from the pause screen, the resume hold and the menu screens (#3204)
+
+**Affects:** `game/Source/Cataclysm/Player/CataclysmPlayerController.h` and `.cpp` (`IsAMenuScreenOpen`, `IsInADungeon`, `PauseIsWanted`, `ApplyThePause`, `PlayerTick` and `Pause`, all new; `PressEscape`, `PauseTheGame`, `ResumeTheGame`, `HoldUntilFirstInput` and `ReleaseTheHold` set the pause through `ApplyThePause`; `EscapeDoes` is given whether the pause screen is up); `game/Source/Cataclysm/Interface/CataclysmPauseScreenWidget.cpp` (`Cataclysm.PauseGame`); comments in `CataclysmChoicePanelWidget.h` and `CataclysmLootFilterWidget.h`; `game/Source/Cataclysm/Tests/CataclysmPauseTests.cpp` (seven tests, and `FPausableWorld` takes a game mode); `tools/tests/test_menu_screens_pause_the_dungeon.py`, new; `tools/tests/test_hooks_no_headless_test_can_drive_still_call_their_jobs.py` (the `PlayerTick` hook); `docs/Cataclysm_GDD_v2.md` (Pausing, and the choice panel's sentence).
+
+### The ruling, and the rule it replaces
+
+The project owner, 2026-12-06, verbatim: "any menu screen such as inventory/character screens should also pause the game when in a dungeon." Issue #3204.
+
+It replaces, for menu screens in a dungeon, the rule the entry of 2026-11-24 kept: "Kept as built. The skill choice screen's ruling Q2 (2026-10-25) is 'no pause', and every other screen follows it." Q2 itself read "no pause (decided). It opens anywhere, including in a dungeon. That is safe under Q3a (c)." A skill's running cooldown still moves with it (Q3a (c)), so a swap made while paused is as safe as one made running. The 2026-11-24 entry named the shape now taken: Path of Exile since 3.26, "You can now pause the game by opening the menu or any fullscreen interface like the Passive Skill Tree".
+
+**Ruled by the coordinating session, 2026-12-06, and put to the owner:**
+
+1. **Which screens:** the eleven `IsAFullScreenOpen` checks -- the inventory, the character creator, the passive tree, the empire upgrade tree, the forge, the empire map, the character sheet, the skill choice screen, a city, the loot filter screen and the merchant. The floor map on Tab stays live (drawn over play, taking no input), and so do the heads-up display's panels.
+2. **The floor object's choice panel stays live**, per the GDD's existing sentence: it is a choice made in the world, not a menu, and the owner's words name menu screens. The owner is asked whether to change it.
+3. **Outside a dungeon a screen pauses nothing.** Nothing there runs in real time; the 2026-11-24 entry's "The empire layer" still holds, checked again on `8c3ab8577`: the `CataclysmEmpire` module has no tick, no timer and no ticking widget that advances anything, and nothing in `game/Source` sets `bTickEvenWhenPaused` or `IsTickableWhenPaused` or reads `GetRealTimeSeconds` or `GetUnpausedTimeSeconds`. "In a dungeon" is the world's authority game mode being `ACataclysmDungeonGameMode`, the check `ToggleFloorMap` makes.
+4. **Online: PROPOSED, NOT RULED**, and written so in the GDD: solo online a menu screen pauses the instance as offline does; in a party no menu screen pauses anyone, and only the host's Esc pause stops the party. A judgement with no genre source. Nothing online is built: a client has no game mode, so its screens pause nothing.
+5. **The inventory's message line** (issue #837's "what the last press said, for its seconds") times itself by world time, which stops while paused, so in a dungeon it stays up until the screen closes or the next press replaces it. Accepted.
+
+### One function sets the pause
+
+`ApplyThePause` sets the engine's pause (`APlayerController::SetPause`) to what `PauseIsWanted` says: **paused while the pause screen is up, while a resumed walk is held for its first press (#2970), or while a menu screen is open in a dungeon**, and running when none holds. It is the only `SetPause` in the controller; `tools/tests/test_menu_screens_pause_the_dungeon.py` holds that.
+
+- **It runs every frame**, from `PlayerTick`, which the engine calls on paused frames too. A screen closes by many routes -- its own Close button, Esc, `CloseEmpireScreens` when a walk starts, a console command -- and one check each frame covers all of them, where a call in each toggle could miss one and leave the game paused with nothing open. The frame a screen opens on runs once before the pause takes. A judgement. No automation test reaches `PlayerTick` (it needs a local player), so the hook test pins the call.
+- **It also runs as `PressEscape`, `PauseTheGame`, `ResumeTheGame`, `HoldUntilFirstInput` and `ReleaseTheHold` finish**, so each takes effect at once. Before this, `ResumeTheGame` and `ReleaseTheHold` each unpaused directly and would have let the game run under an open inventory.
+- **Esc decides by whether the pause screen is up, not by whether the game is paused.** `EscapeDoes`'s truth table is unchanged; its second fact was `IsPaused()` and is `IsPauseScreenWanted()`. Read the old way, Esc in a dungeon with the inventory open would "resume" a game the inventory still held, and leave the inventory open.
+
+| The pause screen | A menu screen open in a dungeon | Esc |
+| :-- | :-- | :-- |
+| up | either | takes it down; the game runs, or stays paused under the menu screen |
+| down | yes | closes every open screen; the game runs |
+| down | no | pauses and puts the pause screen up |
+
+### Every other call that pauses, checked
+
+Searched in `game/Source` outside the tests on `8c3ab8577` for `SetPause`, `ClearPause`, `SetGamePaused`, `IsPaused()`, time dilation, `SetCinematicMode`, `bTickEvenWhenPaused`, `DisableInput`, `OpenLevel`, `ServerTravel`, `ClientTravel`, `LevelSequence`, `MovieScene` and `MoviePlayer`.
+
+| Call | Where | What was done |
+| :-- | :-- | :-- |
+| `SetPause(true)` | `PauseTheGame`, `HoldUntilFirstInput` | through `ApplyThePause` |
+| `SetPause(false)` | `ResumeTheGame`, `ReleaseTheHold` | through `ApplyThePause` |
+| `IsPaused()` | `Cataclysm.PauseGame` (`CataclysmPauseScreenWidget.cpp`) | decides by `IsPauseScreenWanted()` instead; read the old way, with the inventory open in a dungeon it tried to resume and could never put the pause screen up |
+| the engine's `pause` command | `APlayerController::Pause`, an exec function a player can type | overridden: it does what Esc does with nothing open; the engine's version switched the pause directly, which `ApplyThePause` would undo on the next frame |
+| `DisableInput` | `CataclysmPlayerCharacter.cpp`, on death | none: it stops input and does not pause |
+| `OpenLevel` | character select, new character, `CataclysmGameMode.cpp` | none: a new level is a new world with a new controller, starting unpaused, and its screens go with the old world |
+| floor transitions, cinematics, time dilation, loading screens | none found | none |
+| tests | none call `SetPause` | none: they pause through `PressEscape`, `PauseTheGame` and `HoldUntilFirstInput` |
+
+The editor toolbar's Pause in Play In Editor is the editor's debug pause, not the world's pauser, so `ApplyThePause` does not undo it.
+
+### Tests
+
+**What no test can see.** A test world has no viewport, so no automation test opens a real screen; `SetAScreenOpenForTest` stands in for "a menu screen is open", as it does for Esc. Which eleven screens it stands for is held from the source by `test_the_eleven_menu_screens_are_the_ones_the_full_screen_check_reads`. Two screens open at once is tested as the pause screen over a menu screen, the two reasons the stand-in can express; two menu screens at once is `IsAFullScreenOpen`'s "any of" loop, which no test world can fill.
+
+Unreal, new, in `Cataclysm.Pause.`; five give the test world the dungeon's game mode as its authority:
+
+- `TheGameIsPausedWhileThePauseScreenTheHoldOrAMenuScreenInADungeonWantsIt`: `PauseIsWanted` in all sixteen cases.
+- `AMenuScreenInADungeonPausesTheGameAndClosingItLetsItRun`, with the control that the world ran before.
+- `AMenuScreenOutsideADungeonPausesNothing`, with the control that the same world is paused by the pause screen.
+- `EscWithAMenuScreenOpenInADungeonClosesItAndTheGameRuns`.
+- `ResumingThePauseScreenOverAMenuScreenKeepsTheGamePausedUntilTheScreenCloses`.
+- `TheResumeHoldEndingUnderAMenuScreenInADungeonKeepsTheGamePaused`, with the control that the hold paused the world.
+- `TheTypedPauseCommandsPutThePauseScreenUpOverAMenuScreen`: `Pause` (called as the console's exec would; a test world has no local player to type into) and `Cataclysm.PauseGame`.
+
+Existing test changed, approved by the coordinating session: `Cataclysm.Pause.EscClosesAScreenFirstPausesWithNothingOpenAndResumesAPausedGame`, the argument comment `/*bGameIsPaused=*/` renamed `/*bPauseScreenIsUp=*/`, the parameter's new name. `FPausableWorld` takes a game mode option, defaulting to the engine's, so the existing tests are unchanged.
+
+Python, new: `tools/tests/test_menu_screens_pause_the_dungeon.py`, five checks. Guard-proven with `tools/prove_guard.py`: adding `ChoicePanel` to `IsAMenuScreenOpen` failed `test_a_menu_screen_is_a_full_screen_or_the_test_stand_in_and_not_the_choice_panel`, and feeding `EscapeDoes` `IsPaused()` failed `test_esc_and_the_pause_command_read_the_pause_screen_not_the_engines_pause`; each printed `PROVED: 1 failed, 4 passed in 0.12s | restored: 5 passed in 0.07s` (0.11s for the second break). The hook test gains `ACataclysmPlayerController::PlayerTick` calling `ApplyThePause()`.
+
+Three C++ guard proofs are registered on `Cataclysm.Pause.+Cataclysm.ResumeHold.`, one for each pair of conditions in `PauseIsWanted` and one for Esc's input; their results are in the pull request.
+
+---
+
+## 2026-12-06 — Overclock and Temporal Mastery become Charted Shortcuts and Collapsed Passages, two Explorer nodes that remove a floor a point
+
+**Affects:** `docs/Empire_Development_Tree_Final.json` (two nodes renamed and re-keyed, `basic_0000002m` to `basic_expl_t3g` and `basic_0000002r` to `basic_expl_t4f`, and the five edges that join them, and since 2026-12-09 a new edge, `edge_expl_000000f8`, from Bounty to Exclusionary Mapping at 3 points); `tools/generate_datatables.py` (`EMPIRE_TREE_BUILT`, `EMPIRE_TREE_EFFECTS`); `game/Data/EmpireTreeNodes.csv`, `EmpireTreeEffects.csv` and `EmpireTreeEdges.csv`, regenerated, with their DataTable assets; `docs/Empire_Skill_Tree_Keystones.md` (Tiers 3 and 4); `sim/cataclysm_sim/config.py` (`TREE_EXPLORER_AS_DESIGNED`, `TREE_EXPLORER_DAY_NODES_ONLY`); `sim/analyse_explorer_rate.py` and `sim/analyse_explorer_shape.py` (`RETIRED_2026_12_06`); `UCataclysmEmpireTree::ReturnPointsOfRetiredNodes` (new), called from `UCataclysmGameInstance::AccountFor` and `FCataclysmSaveApply::CharacterInto`.
+
+### What the owner asked, 2026-12-06
+
+"I think we need a few more floor reduction nodes in the explorer passive tree. Maybe replace a couple of the run time nodes. I'll leave it to you to decide where they should go but it's annoying not being able to really lower the amount of floors in a dungeon"
+
+### What the coordinating session ruled, 2026-12-06
+
+1. **Overclock (Tier 3, 20 points) and Temporal Mastery (Tier 4, 25 points) are replaced.** Pacing and Rapid Descent stay, so the branch keeps a speed route. Each new node keeps its place in the tree, its maximum points and its edges.
+2. **Charted Shortcuts (20 points) and Collapsed Passages (25 points), each "-1 floors to dungeons per point"**, the words Exclusionary Mapping already uses, and the same effect (`FloorsAdded`, -1.0). **They have new row keys**, `basic_expl_t3g` and `basic_expl_t4f`, so that no saved point in a run-time node becomes a floor point without the player choosing it.
+3. **Depth and reward are one axis, and the owner chose this.** A floor removed is a shallower dungeon, and a shallower dungeon is a poorer one. That is the rule in `CLAUDE.md`, and these nodes do not change it: the owner asked for a way to lower the floor count knowing what a floor is worth. A floor removed still shortens the walk, because a dungeon's walk is its floors, but it is not a day removed from the dungeon's default run time, so it feeds none of the day notables (Efficiency Premium, Speed Runner, One-Day Specialist).
+4. **The boss dungeon is reached by the existing flat-floor path**, as Exclusionary Mapping reaches it, with no field of its own. Its base is rolled at 100 to 150 and gains 1 floor for each ordinary dungeon cleared (N). With Exclusionary Mapping, Charted Shortcuts and Collapsed Passages all maxed, -55 floors, it is 45 to 95 + N. **At the midpoint of the base, 125, that is about 44% poorer** (70 floors against 125).
+5. **Quality over Quantity gets no new cap.** It gives +2% Magic Find for each floor removed from a dungeon's default depth, and the three floor nodes can remove 55, so +110%. The Magic Find curve already limits it: `UCataclysmDropRoll::EffectiveMagicFind` is `mf × 400 / (mf + 400)`, so +110 alone gives **86.3** effective. **The simulation does not model Magic Find**, so no simulated figure stands behind this; it is the curve's arithmetic only.
+6. **The cheap Explorer preset is kept** with the branch's remaining speed nodes, Pacing, Rapid Descent and Fleet Footed (21 points, `0.975^20 × 0.88`, x0.5304), its comment rewritten. Its multiplier is now the whole branch's.
+
+### What follows and is recorded rather than changed
+
+- **Every depth is held to at least 1 floor** where it is set: an ordinary dungeon (`CataclysmSurge.cpp`), the Fallen City and the boss dungeon. A Rift gets no tree floors.
+- **The simulation's maxed Explorer** (`TREE_EXPLORER_AS_DESIGNED`) runs at `0.975^20 × 0.88` = x0.5304 rather than `0.975^65 × 0.88` = x0.1697, and its net floors are -25 rather than +20.
+- **Rapid Descent is reached only through Charted Shortcuts** (4 points, edge `edge_expl_000000e3`), and **Speed Runner only through Collapsed Passages** (5 points, edge `edge_expl_000000e5`), as they were reached through Overclock and Temporal Mastery. **A player who wants Rapid Descent now removes at least 4 floors from every dungeon to reach it**, and one who wants Speed Runner at least 5 more. The coordinating session asked for this to be stated so the owner sees it.
+- **The two analysis scripts that sized the run-time percentage** (`sim/analyse_explorer_rate.py`, `sim/analyse_explorer_shape.py`) keep their figures as a record of the branch before this date. They give the two nodes back their old names and descriptions in memory as they read the tree, use the maxed preset as it was (x0.1697, +20 flat floors), and print that their figures describe the branch before 2026-12-06. The coordinating session's ruling.
+
+### What happens to a save that holds points in Overclock or Temporal Mastery
+
+A saved tree holds points by row key, and the old keys `basic_0000002m` and `basic_0000002r` have no row now. Before this change those points did nothing, because a node's bonuses are read from its effect rows, and they came back only through a respec, which costs days. The owner's account record held Overclock 20 and Temporal Mastery 2 on 2026-12-04, so 22 points.
+
+**The coordinating session ruled that such points go back to the bank, free, when the save loads.** `UCataclysmEmpireTree::ReturnPointsOfRetiredNodes` removes every allocation entry whose key has no row in the node table, adds its points to the bank and forgets an extra option held on such a node; with no table it changes nothing. It runs when an account record is read (`UCataclysmGameInstance::AccountFor`, which logs the points returned) and when a Solo Self-Found character's own tree is restored (`FCataclysmSaveApply::CharacterInto`). It serves any node retired later the same way. The player spends the returned points as they choose; none is placed in the new floor nodes for them.
+
+### The walk-time cost, and the owner's answer
+
+The 2026-09-06 ruling read the owner's "a 50 floor dungeon that only takes you a couple days" as the whole stack. Removing Overclock and Temporal Mastery takes 45 points of speed out of the branch, from x0.1697 to x0.5304. Arithmetic with the engine's walk formula, at difficulty tier 1 with Sovereign's Haste's 10 days, on a 51-floor dungeon:
+
+| | before | now | option B: 7.9% a point on Pacing and Rapid Descent |
+|---|---|---|---|
+| the tree alone | 7 days | 22 | 7 |
+| with Opportunist, The Delver, an Explorer city upgrade at its first rank and Tactical Entry (the owner's own example) | 3 | 8 | 3 |
+| the same with the city upgrade fully bought | 2 | 6 | 2 |
+
+This contradicts the 2026-09-06 reading, and Rapid Descent's -2.5% a point is the owner's ruling of 2026-12-04, so the coordinating session put the question to the owner rather than changing either, with two other values: option B, 7.9% a point, and option B2, 6.7% a point, the smallest value that keeps the owner's example at 3 days (x0.2198).
+
+**The owner chose option A on 2026-12-09**, verbatim: "I think I want option A actually. We still need time to pass in game. Then give exclusionary mapping a secound route from bounty". Pacing and Rapid Descent stay at 2.5% a point, as built. **This supersedes the 2026-09-06 reading** of "a 50 floor dungeon that only takes you a couple days" as what the whole stack does: under option A the owner's example takes 8 days on 51 floors, and 6 with the Explorer city upgrade fully bought.
+
+### A second route to Exclusionary Mapping, 2026-12-09
+
+The second half of the owner's answer. Exclusionary Mapping was reached only through Deep Boring at 2 points and Architectural Insight at 8, and both of those add floors, so a player who wanted to remove floors had to add some first. **A new edge, `edge_expl_000000f8`, opens it from Bounty at 3 points**, the same as Bounty's edge to Scout Parties; the 3 is the coordinating session's number, under the owner's delegation of numbers the owner has not stated. The route is Pacing 2, Opportunist 4, Bounty 3, with no point in a floor-adding node. The edge from Architectural Insight at 8 stays, so the node has two routes, and either one opens it (`UCataclysmEmpireTree::EdgesAllow`). In the tree file the edge leaves Bounty's north handle and enters Exclusionary Mapping's south handle, since the node stands above and to the right of Bounty.
+
+### Tests
+
+- Unreal, new: `Cataclysm.EmpireTree.ARetiredNodesPointsGoBackToTheBankFree` (the function, with an allocation of live nodes as its control and no table as a second) and `Cataclysm.EmpireTree.ARecordHoldingARetiredNodeLoadsItsPointsIntoTheBank` (through `FCataclysmSaveApply::CharacterInto`, with a record of live nodes as its control). `Cataclysm.EmpireTree.AnAccountRecordHoldingARetiredNodeLoadsItsPointsIntoTheBank` writes an account record to the test's own slot and reads it through `UCataclysmGameInstance::AccountFor`, the path the owner's own save takes, with a record of live nodes as its control.
+- Changed on 2026-12-09 with the coordinating session's approval, because the new edge makes 159 edges: `EDGE_COUNT` 158 to 159 in `tools/tests/test_empire_tree_documents_agree.py`, with `docs/README.md`'s count; and "one edge fewer than nodes, since the tree is a tree" replaced, in `tools/tests/test_empire_tree_tables_match_the_tree_file.py` (`test_every_edge_is_carried_with_its_requirement`) and in `Cataclysm.EmpireTree.TheTablesHoldEveryNodeInItsBranch`, by two checks that hold whatever the size: every edge joins two nodes, and no two edges join the same pair. The old check was never a rule: the tree held 159 nodes, 20 roots and 19 nodes with two parents, so 158 edges only because 20 and 19 differ by one, and Exclusionary Mapping became the twentieth with two parents.
+- `CLAUDE.md`, on the owner's answer, with the coordinating session's approval of the wording: "an invested player can run a fifty floor dungeon in a couple of days" became six days for a fifty-one floor dungeon, the table's last row above.
+- Unreal, new on 2026-12-09: `Cataclysm.EmpireTree.ExclusionaryMappingOpensFromBountyWithoutTheArchitectRoute`. Pacing 2, Opportunist 4 and Bounty 3, with no point in Deep Boring or Architectural Insight, can put a point into Exclusionary Mapping; its control, Bounty at 2, leaves the node shut; and Architectural Insight at 8 still opens it.
+- Python, changed with the coordinating session's approval: the two Explorer preset tests (`tools/tests/test_the_cheap_explorer_preset_matches_its_own_description.py`, `tools/tests/test_the_explorer_preset_matches_the_tree.py`), the settings block in `sim/tests/test_analysis_scripts.py`, the slice-4 names in `tools/tests/test_empire_tree_effects_match_their_texts.py`, the identifier count in `tools/tests/test_empire_tree_tables_match_the_tree_file.py` (64 to 66), the Infinite Depths control in `sim/tests/test_tiers_five_to_eight_are_winnable.py` (no flat floors on either side, since the preset's -25 held an ordinary dungeon at 1 floor), and the natural-floors campaign in `sim/tests/test_a_hit_is_sized_by_natural_floors.py` (on the preset's flat floors as they were, +20, since its claim is about a tree that adds floors). The two analysis scripts' tests that compared a script with the shipped preset now compare it with the script's own copy of the preset as it was (`sim/tests/test_explorer_rate.py`, `sim/tests/test_explorer_shape.py`), and `tools/tests/test_explorer_walk_time_shape_ruling.py` holds Overclock and Temporal Mastery as retired: this entry has to name them, and the nodes in their places have to be in the tree.
+- Unreal, changed with the coordinating session's approval: `Cataclysm.EmpireTreeWalk.TheNodesAddUpFromTheirRows` (Charted Shortcuts and Collapsed Passages in place of the two run-time nodes: a share of 0.975^20 x 0.88 and -15 floors) and `Cataclysm.EmpireTreeWalk.RapidDescentIsAShareOfTheWalkAsTheOwnerRuled` (the owner's tree without Overclock and Temporal Mastery: 10.61 days for 20 floors, 13.66 without Rapid Descent, 26.52 for 50 floors, and 7.69 for the whole stack on 51 floors).
 
 ---
 
