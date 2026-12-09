@@ -2,6 +2,48 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-09 — A Horde wave saved part way in loads part way in, with no save version raised
+
+**What was wrong.** Issue #3213. A load builds the saved floor again. On a Horde floor that decided the floor's wave and
+queued all of it, while the creatures of that wave that had arrived came back from the save as well, outside the wave.
+#3211's control test measured it on the last wave: 12 creatures standing outside the wave, and 45 more walking in on
+top of them. A save is taken on every creature death, so nearly every player who quits in a Horde dungeon had their
+last save taken part way through a wave.
+
+**Ruled by the coordinating session, 2026-12-07:** save how far the wave had got, and trim the rebuilt queue on load.
+
+**What is saved:**
+- per creature, `FCataclysmSavedCreature::bInCurrentWave`. `CreatureRolesInto` writes it, and `RestoreCreatureRoles`
+  puts a creature saved with it back in `CurrentWave`;
+- in the floor's rule state, `WavePlacementsTaken`, `WaveSpawned`, `WaveGroupsReleased` and `WaveReleasedNotPlaced`.
+  `FloorRuleStateNow` writes them on a floor whose wave walks in.
+
+**What a load does.** `RestoreFloorRuleState` queues the wave as the population pass decided it (`WaveAsPopulated`),
+from the saved number of placements tried on. So each creature still draws its rarity and modifiers from its own place
+in the list (`WavePlacementsTried`). The wave's arrived count and its groups are put back where they were.
+
+**Why the trim rests on the rebuild.** The floor is rebuilt from its seed, so the rebuild decides the same wave in the
+same order. Every load test asserts that, placement by placement, before it relies on the trim. The queue is taken from
+the whole wave as decided, not from what the rebuild left queued, so it does not matter how many placements the rebuild
+had already tried at the load. The tests print that count.
+
+**No version bump, as `bHordeArenaCleared` (#3211).** Every default is what a file written before the fields means. A
+wave in play has always tried its first placements in the call that begins it, so `WavePlacementsTaken` of nought is
+only ever an older file, which loads as it did.
+
+**The control the plan named cannot happen in play.** A save with none of the wave arrived is impossible, so the
+reachable boundary is tested instead: a wave saved with all of it arrived loads with none still to come.
+
+**Rejected:**
+- Drop the restored wave creatures and queue the whole wave again. That loses the damage the player had dealt, and
+  pays the wave's rewards twice.
+- Drop the queue. That loses the part of the wave that had not arrived, so the wave comes in short.
+
+**This is a correctness fix, not a design rule,** so no genre research applies. A save that loads the game as it was
+is the only acceptable shape.
+
+---
+
 ## 2026-12-09 — A change of gear that changes no skill keeps the granted skills, and a Strike taken back by its own blow stops
 
 **Affects:** `game/Source/Cataclysm/Items/CataclysmWeaponSlotsComponent.cpp` and `.h` (`FillSlotsFromWeaponTypes`, the new `TheGrantsStillStand`, `TheSameSkills` and `GrantedIn`); `game/Source/Cataclysm/AbilitySystem/CataclysmAbilitySet.h` (`AbilityHandles`); `game/Source/Cataclysm/AbilitySystem/CataclysmSkillTemplates.cpp` (the Strike's swing); `game/Source/Cataclysm/AbilitySystem/CataclysmSkillTemplate.cpp` (`WhenTheSwingConnects`); `game/Source/Cataclysm/Tests/CataclysmConsumptionDoubleTests.cpp`. Issue [#3215](https://github.com/sdubois777/Cataclysm/issues/3215).
