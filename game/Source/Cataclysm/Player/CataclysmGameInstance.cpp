@@ -179,9 +179,24 @@ UCataclysmEmpireRun* UCataclysmGameInstance::BeginTheRunAfterAWin(ACataclysmPlay
 	//
 	// A RUN THAT LISTS NO CATACLYSM, which only a malformed record can be, credits none and pays nothing: its boss dungeon
 	// was sent by none. Both are the coordinating session's judgements of 2026-12-05; `docs/DECISIONS.md` records them.
-	const ECataclysmType Against = Won->ActiveCataclysms.IsEmpty() ? ECataclysmType::None : Won->ActiveCataclysms.Last();
-	const bool bFirstDefeat = Winner.RecordCataclysmBossDefeat(UCataclysmRoster::NameFor(Against));
-	const int32 PassivePoints = bFirstDefeat ? UCataclysmPassivePoints::PerFirstBossKill : 0;
+	//
+	// SINCE 2026-12-09 EACH CATACLYSM HAS ITS OWN BOSS (the owner's ruling of 2026-12-06), SO EVERY BOSS THE WON RUN
+	// KILLED IS RECORDED, each first defeat paying its points, and the win is against the boss whose death won it, the
+	// last of `StoppedCataclysms`. Recording only that one would never pay for a new Cataclysm whose boss died earlier
+	// in the run; recording every one keeps R4's eighty over eight wins. A judgement of the session that built slice S3,
+	// `docs/DECISIONS.md`, 2026-12-09. A run saved before then lists none stopped and credits the last of its list.
+	const TArray<ECataclysmType> Killed = Won->StoppedCataclysms.IsEmpty()
+		? (Won->ActiveCataclysms.IsEmpty() ? TArray<ECataclysmType>() : TArray<ECataclysmType>({Won->ActiveCataclysms.Last()}))
+		: Won->StoppedCataclysms;
+	const ECataclysmType Against = Killed.IsEmpty() ? ECataclysmType::None : Killed.Last();
+	int32 PassivePoints = 0;
+	for (const ECataclysmType Boss : Killed)
+	{
+		if (Winner.RecordCataclysmBossDefeat(UCataclysmRoster::NameFor(Boss)))
+		{
+			PassivePoints += UCataclysmPassivePoints::PerFirstBossKill;
+		}
+	}
 
 	// 4. THE TIER, ONE HIGHER, AND BEFORE ANY RECORD IS WRITTEN: the coordinating session's comment of 2026-11-01 on
 	// #1324, "before the character record is written". Held at 8 (`RaiseDifficultyTierForAWin`).

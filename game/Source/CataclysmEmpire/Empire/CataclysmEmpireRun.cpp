@@ -202,6 +202,7 @@ void UCataclysmEmpireRun::BeginForCharacterFacing(int32 InSeed, int32 InCataclys
 	CataclysmDungeonOpenedDay = 0;
 	CataclysmDungeonBaseFloors = 0;
 	CataclysmContributions.Reset();
+	StoppedCataclysms.Reset(); // No boss of this run has died.
 
 	// AND IT IS NOT WON, AND CARRIES NO WIN LINE: the caller that begins the run after a win notes the last one's
 	// afterwards (`NoteLastRunWon`), so a fresh run begun any other way says nothing about one. Issue #1324 slice 6e.
@@ -326,8 +327,10 @@ void UCataclysmEmpireRun::GiveModifiersFrom(FCataclysmDungeon& Dungeon, FRandomS
 		return;
 	}
 
+	// THE CATACLYSMS STILL ACTIVE: a stopped one's modifiers leave the pool (the owner's ruling of 2026-12-06), as the
+	// model's `_stop_cataclysm` rebuilds `modifier_pool`.
 	const TArray<FCataclysmDungeonModifier> Pool =
-		UCataclysmDungeonModifierRules::PoolFor(ModifierPool, ActiveCataclysms);
+		UCataclysmDungeonModifierRules::PoolFor(ModifierPool, LivingCataclysms());
 
 	const int32 Count = UCataclysmDungeonModifierRules::CountFor(
 		DifficultyTier, Dungeon.SubType);
@@ -384,15 +387,99 @@ bool UCataclysmEmpireRun::IsLost() const
 
 ECataclysmType UCataclysmEmpireRun::RollCataclysm()
 {
-	if (ActiveCataclysms.Num() == 0)
+	// FROM THE CATACLYSMS STILL ACTIVE: a stopped one sends no more dungeons (the owner's ruling of 2026-12-06). The
+	// same draw as before while none has stopped.
+	const TArray<ECataclysmType> Living = LivingCataclysms();
+	if (Living.Num() == 0)
 	{
 		return ECataclysmType::None;
 	}
 
 	// INCLUSIVE AT BOTH ENDS, which is what `FRandomStream::RandRange` is, so
 	// the last entry can be drawn.
-	return ActiveCataclysms[
-		CataclysmStream.RandRange(0, ActiveCataclysms.Num() - 1)];
+	return Living[CataclysmStream.RandRange(0, Living.Num() - 1)];
+}
+
+TArray<ECataclysmType> UCataclysmEmpireRun::LivingCataclysms() const
+{
+	TArray<ECataclysmType> Living;
+	for (const ECataclysmType Cataclysm : ActiveCataclysms)
+	{
+		if (!StoppedCataclysms.Contains(Cataclysm))
+		{
+			Living.Add(Cataclysm);
+		}
+	}
+	return Living;
+}
+
+bool UCataclysmEmpireRun::HasHadItsBoss(ECataclysmType Cataclysm) const
+{
+	return StoppedCataclysms.Contains(Cataclysm)
+		|| Dungeons.ContainsByPredicate(
+			[Cataclysm](const FCataclysmDungeon& Standing)
+			{
+				return Standing.Type == ECataclysmDungeonType::Cataclysm
+					&& (Standing.Arenas.IsEmpty() || Standing.Arenas.Contains(Cataclysm)); // None: every one's.
+			});
+}
+
+namespace
+{
+	/**
+	 * The Cataclysms a dungeon's clear stops: for a Cataclysm boss dungeon its arenas still active; for any other
+	 * dungeon none.
+	 *
+	 * A BOSS DUNGEON WITH NO ARENAS STANDS FOR EVERY CATACLYSM STILL ACTIVE, as the one boss dungeon of the rule this
+	 * replaced did: `FCataclysmSaveApply::RunInto` gives a saved one with none every faced Cataclysm's arenas, so only
+	 * a dungeon built by hand can reach here without them. A judgement of the session that built slice S3, 2026-12-09.
+	 */
+	TArray<ECataclysmType> CataclysmsTheClearStops(const FCataclysmDungeon& Dungeon,
+												   const TArray<ECataclysmType>& Living)
+	{
+		TArray<ECataclysmType> Stops;
+		if (Dungeon.Type != ECataclysmDungeonType::Cataclysm)
+		{
+			return Stops;
+		}
+		const TArray<ECataclysmType>& Arenas = Dungeon.Arenas.Num() > 0 ? Dungeon.Arenas : Living;
+		for (const ECataclysmType Arena : Arenas)
+		{
+			if (Living.Contains(Arena))
+			{
+				Stops.AddUnique(Arena);
+			}
+		}
+		return Stops;
+	}
+}
+
+int32 UCataclysmEmpireRun::FloorsPaidByTheClearOf(const FCataclysmDungeon& Dungeon) const
+{
+	if (Dungeon.Type != ECataclysmDungeonType::Cataclysm)
+	{
+		return Dungeon.Floors;
+	}
+
+	// ONE BOSS DUNGEON'S PAY, SPLIT BETWEEN THE CATACLYSMS FACED, in whole floors, the remainder to the clear that
+	// wins the run. See the header.
+	const int32 Whole = FCataclysmDungeon::ArenaScoredAsFloors;
+	const int32 Faced = FMath::Max(1, ActiveCataclysms.Num());
+	const TArray<ECataclysmType> Living = LivingCataclysms();
+	const TArray<ECataclysmType> Stops = CataclysmsTheClearStops(Dungeon, Living);
+	const int32 Share = Whole / Faced;
+	const bool bWinsTheRun = Stops.Num() > 0 && Stops.Num() == Living.Num();
+	return Share * Stops.Num() + (bWinsTheRun ? Whole - Share * Faced : 0);
+}
+
+double UCataclysmEmpireRun::EmpirePointsShareOf(const FCataclysmDungeon& Dungeon) const
+{
+	if (Dungeon.Type != ECataclysmDungeonType::Cataclysm)
+	{
+		return 1.0;
+	}
+	const int32 Faced = FMath::Max(1, ActiveCataclysms.Num());
+	return static_cast<double>(CataclysmsTheClearStops(Dungeon, LivingCataclysms()).Num()) / Faced;
 }
 
 int32 UCataclysmEmpireRun::QuestObjectivesFor(ECataclysmType Cataclysm) const
@@ -443,21 +530,21 @@ int32 UCataclysmEmpireRun::CataclysmsComplete() const
 
 int32 UCataclysmEmpireRun::CataclysmDungeonRequirement() const
 {
-	return UCataclysmRoster::CataclysmsRequiredFor(ActiveCataclysms.Num());
+	// EVERY ONE FACED, since 2026-12-09: each opens its own boss, and the last boss's death wins the run.
+	return ActiveCataclysms.Num();
 }
 
 bool UCataclysmEmpireRun::IsCataclysmDungeonUnlocked() const
 {
-	// A RUN THAT NEVER BEGAN IS NOT UNLOCKED. `CataclysmsRequiredFor` clamps an
-	// empty list up to a requirement of one, so the comparison below already
-	// answers false -- but only by arithmetic, and saying it here means a change
-	// to that clamp cannot quietly open the boss on a run with no Cataclysms.
+	// A RUN THAT NEVER BEGAN IS NOT UNLOCKED. It finishes nothing, so the count below already answers false; saying
+	// it here means no change to that count can quietly open a boss on a run with no Cataclysms.
 	if (ActiveCataclysms.Num() == 0)
 	{
 		return false;
 	}
 
-	return CataclysmsComplete() >= CataclysmDungeonRequirement();
+	// ANY ONE FINISHED, since 2026-12-09: it opens that Cataclysm's own boss.
+	return CataclysmsComplete() > 0;
 }
 
 // ---------------------------------------------------------------------------
@@ -466,22 +553,11 @@ bool UCataclysmEmpireRun::IsCataclysmDungeonUnlocked() const
 
 int32 UCataclysmEmpireRun::CataclysmDungeonFloorsNow() const
 {
-	if (!bCataclysmDungeonOpened)
-	{
-		return 0;
-	}
-
-	// THE ROLL AND THE COUNT. Every ordinary dungeon defeated
-	// this run is in `BasicDungeonsCleared`, those before the boss opened and
-	// those after, so this is the design's rule with no cap.
-	//
-	// AND THE EMPIRE UPGRADE TREE'S FLAT FLOORS, NOT INFINITE DEPTHS, whose text excludes the boss: the coordinating
-	// session's W3 of 2026-11-19, as the simulation's `_make_dungeon` gives the boss the flat floors. Counted here, where
-	// the boss's floors are counted, never below one. Issue #2741 slice 4.
-	return FMath::Max(1, CataclysmDungeonBaseFloors
-		+ BasicDungeonsCleared
-			* UCataclysmSurgeScheduler::CataclysmFloorsPerOrdinaryDungeon
-		+ TreeBonuses.FloorsAddedTo(/*bTheBoss*/ true, ActiveCataclysms.Num()));
+	// THE FLOORS ITS ARENA IS SCORED AND PAID AS, AND NO GROWTH, since 2026-12-09: the coordinating session revised
+	// "depth from today's formula" for slice S2, because a boss dungeon's depth drove neither its pay nor its timer.
+	// The model's `Simulation._per_cataclysm_boss_floors`. Until then it was the rolled floors plus one for every
+	// ordinary dungeon defeated, plus the empire upgrade tree's flat floors (issues #1315 and #2741 slice 4).
+	return bCataclysmDungeonOpened ? FCataclysmDungeon::ArenaScoredAsFloors : 0;
 }
 
 const FCataclysmDungeon* UCataclysmEmpireRun::FindCataclysmDungeon() const
@@ -495,83 +571,77 @@ const FCataclysmDungeon* UCataclysmEmpireRun::FindCataclysmDungeon() const
 
 void UCataclysmEmpireRun::OpenCataclysmDungeonIfEarned()
 {
-	// ONCE A RUN. The flag outlives the dungeon, so a quest clear after the boss
-	// has left the board does not bring another.
-	if (bCataclysmDungeonOpened || Clock == nullptr
-		|| !IsCataclysmDungeonUnlocked())
+	if (Clock == nullptr || !IsCataclysmDungeonUnlocked())
 	{
 		return;
 	}
 
-	// THE NEWEST ACTIVE CATACLYSM SENDS IT: the last of the list, which is the
-	// one the character's draw added last. Ruled by the coordinating session for
-	// the slice; the model stamps `active_types[-1]`.
-	const ECataclysmType Newest = ActiveCataclysms.Num() > 0
-		? ActiveCataclysms.Last() : ECataclysmType::None;
-
-	FCataclysmDungeon Dungeon = UCataclysmSurgeScheduler::MakeCataclysmDungeon(
-		NextDungeonId, Day(), Stream, Newest);
-
-	// IT CARRIES MODIFIERS, as every dungeon the player walks does: one per
-	// difficulty tier, from the active Cataclysms' pool. The model's
-	// `_make_dungeon` samples them for a Cataclysm dungeon too.
-	GiveModifiers(Dungeon);
-
-	// ONE ARENA PER ACTIVE CATACLYSM, IN ORDER, the newest -- the sender above -- last. Issue #3037, slice S2; the
-	// model's `arena_count` is `len(self.active_types)`. Its floors and walk keep today's rule: the floors are the depth
-	// it is worth, and since slice S3 the game walks one floor per arena (`ACataclysmDungeonGameMode::FloorsWalkedIn`).
-	Dungeon.Arenas = ActiveCataclysms;
-
-	// THE SAME TWO STEPS EVERY DUNGEON TAKES ONTO THE BOARD, so the dungeons and
-	// the timers stay in step (`DungeonsAgreeWithTimers`). Its timer is
-	// `UCataclysmSurgeScheduler::NeverResolveDays` and never runs out.
-	if (!Clock->AddDungeon(Dungeon.DungeonId, Dungeon.Floors))
+	// EACH CATACLYSM STILL ACTIVE WHOSE OWN COUNT IS MET OPENS ITS OWN BOSS, ONCE, in the run's order. The project
+	// owner's ruling of 2026-12-06 (`docs/DECISIONS.md`, #3186 and #3189); the model's `_maybe_open_cataclysm` under
+	// `boss_rule` "per_cataclysm". A stopped Cataclysm has had its boss, so `HasHadItsBoss` covers both.
+	for (const ECataclysmType Cataclysm : LivingCataclysms())
 	{
-		return;
+		if (!IsCataclysmComplete(Cataclysm) || HasHadItsBoss(Cataclysm))
+		{
+			continue;
+		}
+
+		// SENT BY THE CATACLYSM IT ENDS, on no city: the owner, 2026-11-02, verbatim "On no city (Recommended)".
+		FCataclysmDungeon Dungeon = UCataclysmSurgeScheduler::MakeCataclysmDungeon(
+			NextDungeonId, Day(), Stream, Cataclysm);
+
+		// IT CARRIES MODIFIERS, as every dungeon the player walks does: one per difficulty tier, from the pool of the
+		// Cataclysms still active. The model's `_make_dungeon` samples them for a Cataclysm dungeon too.
+		GiveModifiers(Dungeon);
+
+		// ONE ARENA, ITS OWN CATACLYSM'S, WALKED AS ONE FLOOR, AND AS DEEP AS ITS ARENA IS PAID: the coordinating
+		// session's rulings of 2026-12-09 for slice S2. Its depth does not grow.
+		Dungeon.Arenas = {Cataclysm};
+		Dungeon.Floors = FCataclysmDungeon::ArenaScoredAsFloors;
+		Dungeon.WalkDays = FMath::Max(1.0f, Dungeon.Arenas.Num() * UCataclysmDayClock::DaysPerFloor);
+
+		// THE SAME TWO STEPS EVERY DUNGEON TAKES ONTO THE BOARD, so the dungeons and the timers stay in step
+		// (`DungeonsAgreeWithTimers`). Its timer is `UCataclysmSurgeScheduler::NeverResolveDays` and never runs out.
+		if (!Clock->AddDungeon(Dungeon.DungeonId, Dungeon.Floors))
+		{
+			return;
+		}
+		Clock->SetResolveDays(Dungeon.DungeonId, Dungeon.ResolveDays);
+
+		// THE FIRST BOSS OF THE RUN IS RECORDED, as the one boss was.
+		if (!bCataclysmDungeonOpened)
+		{
+			bCataclysmDungeonOpened = true;
+			CataclysmDungeonOpenedDay = Dungeon.SpawnedDay;
+			CataclysmDungeonBaseFloors = Dungeon.Floors;
+		}
+
+		Dungeons.Add(Dungeon);
+		NextDungeonId = FMath::Max(NextDungeonId, Dungeon.DungeonId + 1);
 	}
-
-	Clock->SetResolveDays(Dungeon.DungeonId, Dungeon.ResolveDays);
-
-	bCataclysmDungeonOpened = true;
-	CataclysmDungeonOpenedDay = Dungeon.SpawnedDay;
-	CataclysmDungeonBaseFloors = Dungeon.Floors;
-
-	Dungeons.Add(Dungeon);
-	NextDungeonId = FMath::Max(NextDungeonId, Dungeon.DungeonId + 1);
-
-	// AND AS DEEP AS THE ORDINARY DUNGEONS ALREADY DEFEATED MAKE IT.
-	DeepenCataclysmDungeon();
 }
 
 void UCataclysmEmpireRun::DeepenCataclysmDungeon()
 {
-	FCataclysmDungeon* Boss = Dungeons.FindByPredicate(
-		[](const FCataclysmDungeon& Candidate)
+	// NO BOSS GROWS SINCE 2026-12-09, so this keeps each standing boss dungeon's walk at one floor an arena -- one for
+	// a per-Cataclysm boss -- and leaves its depth. A dungeon an older save holds, of several arenas, is walked as its
+	// arenas, as `ACataclysmDungeonGameMode::FloorsWalkedIn` walks it. One with no arenas, which only a test builds by
+	// hand, keeps the walk it was given.
+	for (FCataclysmDungeon& Boss : Dungeons)
+	{
+		if (Boss.Type != ECataclysmDungeonType::Cataclysm || Boss.Arenas.IsEmpty())
 		{
-			return Candidate.Type == ECataclysmDungeonType::Cataclysm;
-		});
+			continue;
+		}
 
-	if (Boss == nullptr || !bCataclysmDungeonOpened)
-	{
-		return;
-	}
+		Boss.WalkDays = FMath::Max(1.0f, Boss.Arenas.Num() * UCataclysmDayClock::DaysPerFloor);
 
-	Boss->Floors = CataclysmDungeonFloorsNow();
-
-	// ONE DAY A FLOOR, the starting rate: no city upgrade reaches a dungeon on no
-	// city. A Cow Level's doubling is kept should one ever grow, which a
-	// Cataclysm cannot be today -- the model's `_walk_days` keeps it the same way.
-	Boss->WalkDays = FMath::Max(1.0f, Boss->Floors * UCataclysmDayClock::DaysPerFloor);
-	if (Boss->SubType == ECataclysmDungeonSubType::CowLevel)
-	{
-		Boss->WalkDays *= UCataclysmSurgeScheduler::CowLevelWalkMultiplier;
-	}
-
-	// THE CLOCK'S COPY OF ITS FLOORS, NOT ITS TIMER, which never runs out. The
-	// save writes the whole timer list, so a stale copy would reach the disk.
-	if (Clock != nullptr)
-	{
-		Clock->SetFloors(Boss->DungeonId, Boss->Floors);
+		// A Cow Level's doubling is kept should one ever be a boss, which a Cataclysm cannot be today -- the model's
+		// `_walk_days` keeps it the same way.
+		if (Boss.SubType == ECataclysmDungeonSubType::CowLevel)
+		{
+			Boss.WalkDays *= UCataclysmSurgeScheduler::CowLevelWalkMultiplier;
+		}
 	}
 }
 
@@ -1776,7 +1846,7 @@ void UCataclysmEmpireRun::CityFell(int32 CityId, FCataclysmDayReport& OutReport)
 
 	// AND A FALL WHILE DEATH IS ACTIVE ADDS AN ABOMINATION LAIR, whoever felled the city, after War's Siege and before
 	// the fall's surge, as `Simulation._fall` orders them. Issue #51 slice B5.
-	if (ActiveCataclysms.Contains(ECataclysmType::Death))
+	if (LivingCataclysms().Contains(ECataclysmType::Death)) // Not once Death's boss has died (2026-12-06).
 	{
 		MakeLairOnAFall(CityId, OutReport);
 	}
@@ -1953,6 +2023,12 @@ bool UCataclysmEmpireRun::ClearDungeon(int32 DungeonId)
 	const bool bBonus = Dungeon != nullptr && Dungeon->bBonus;
 	LastBonusDungeonAdded = INDEX_NONE;
 
+	// A CATACLYSM BOSS'S CLEAR STOPS THE CATACLYSMS OF ITS ARENAS AND EARNS ITS SHARE OF THE POINTS, both read before
+	// the dungeon leaves the board. Per-Cataclysm bosses, slice S3, 2026-12-09.
+	const TArray<ECataclysmType> StoppedByTheClear = Dungeon != nullptr
+		? CataclysmsTheClearStops(*Dungeon, LivingCataclysms()) : TArray<ECataclysmType>();
+	const double PointsShare = Dungeon != nullptr ? EmpirePointsShareOf(*Dungeon) : 1.0;
+
 	// A CALL THAT CLEARS NOTHING AWARDS NOTHING, so the award a caller reads after it is this call's and never the
 	// last one's. Issue #52.
 	LastEmpirePointsAwarded = 0.0;
@@ -1984,6 +2060,11 @@ bool UCataclysmEmpireRun::ClearDungeon(int32 DungeonId)
 	// AND REINVESTMENT'S, added to it (issue #2741 slice 9, V3).
 	LastEmpirePointsAwarded *= 1.0 + static_cast<double>(TreeBonuses.EmpirePointsIncrease)
 		+ static_cast<double>(TreeBonuses.EmpirePointsFromSpending);
+
+	// AND A CATACLYSM BOSS EARNS ITS SHARE: the Cataclysms its clear stops over those faced, so a run that kills every
+	// boss earns one boss dungeon's 25. The coordinating session's ruling of 2026-12-07 for slices S3 and S4. After
+	// `EmpirePointsFor`, whose body the port tests hold to the model's, as Veteran's Edge is; the model divides its base.
+	LastEmpirePointsAwarded *= PointsShare;
 
 	const bool bWasFallenCity = Kind == ECataclysmDungeonType::FallenCity;
 
@@ -2164,14 +2245,52 @@ bool UCataclysmEmpireRun::ClearDungeon(int32 DungeonId)
 	// run here would only let a won empire lose cities afterwards. `SettleDaysOwed`, which leaving runs next, then
 	// finds none. **THE SIMULATION DIFFERS**: `Simulation._settle_owed` runs them after a win, so that a campaign
 	// ends on the day it ended before 2026-10-24.
+	//
+	// SINCE 2026-12-09 A BOSS'S CLEAR STOPS ITS CATACLYSM, AND ONLY THE LAST ONE WINS: the project owner's ruling of
+	// 2026-12-06. A stopped Cataclysm's standing dungeons leave the board; the last one's are left, since the run ends
+	// with the clear. A dungeon an older save holds, of every faced Cataclysm's arenas, stops them all and wins.
 	if (Kind == ECataclysmDungeonType::Cataclysm)
 	{
-		bWon = true;
-		WonDay = Day() + OwedDays;
-		OwedDays = 0; // A win's: the walk's owed days are not run.
+		StopCataclysms(StoppedByTheClear);
+		if (LivingCataclysms().IsEmpty())
+		{
+			bWon = true;
+			WonDay = Day() + OwedDays;
+			OwedDays = 0; // A win's: the walk's owed days are not run.
+		}
 	}
 
 	return true;
+}
+
+void UCataclysmEmpireRun::StopCataclysms(const TArray<ECataclysmType>& Stopping)
+{
+	for (const ECataclysmType Cataclysm : Stopping)
+	{
+		StoppedCataclysms.AddUnique(Cataclysm);
+	}
+
+	// THE LAST ONE REMOVES NOTHING: the run is won by this clear and nothing it leaves can act. The model's
+	// `_stop_cataclysm` keeps the same exception.
+	if (Stopping.IsEmpty() || LivingCataclysms().IsEmpty())
+	{
+		return;
+	}
+
+	// EVERY STANDING DUNGEON A STOPPED CATACLYSM SENT LEAVES THE BOARD, through `RemoveDungeon`, so it pays nothing and
+	// is not a clear.
+	TArray<int32> Removing;
+	for (const FCataclysmDungeon& Standing : Dungeons)
+	{
+		if (Stopping.Contains(Standing.Cataclysm))
+		{
+			Removing.Add(Standing.DungeonId);
+		}
+	}
+	for (const int32 Id : Removing)
+	{
+		RemoveDungeon(Id);
+	}
 }
 
 void UCataclysmEmpireRun::NoteLastRunWon(int32 InDay, int32 InTier, ECataclysmType InCataclysm, int32 InPassivePoints)
@@ -2299,9 +2418,11 @@ int32 UCataclysmEmpireRun::AddBonusDungeon(int32 CityId, FRandomStream& Roll)
 		return INDEX_NONE; // On a standing city only (V15).
 	}
 
-	// ITS SENDER FROM THE ACTIVE CATACLYSMS, drawn from `Roll` and not `CataclysmStream` (V15).
-	const ECataclysmType Sender = ActiveCataclysms.Num() > 0
-		? ActiveCataclysms[Roll.RandRange(0, ActiveCataclysms.Num() - 1)]
+	// ITS SENDER FROM THE CATACLYSMS STILL ACTIVE, drawn from `Roll` and not `CataclysmStream` (V15). A stopped one
+	// sends nothing (2026-12-06).
+	const TArray<ECataclysmType> Living = LivingCataclysms();
+	const ECataclysmType Sender = Living.Num() > 0
+		? Living[Roll.RandRange(0, Living.Num() - 1)]
 		: ECataclysmType::None;
 
 	// AN ORDINARY DUNGEON OF THE CITY'S TIER, WITH NO SIEGE, ALWAYS BASIC (V18): its roll only places it.

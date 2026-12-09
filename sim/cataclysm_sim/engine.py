@@ -2394,7 +2394,14 @@ class Simulation:
                      >= cfg.quest_objectives_needed(t))
 
     def _maybe_open_cataclysm(self) -> None:
-        """Once HALF the active Cataclysms are finished, the enemy capital opens.
+        """Opens the boss dungeons a clear has earned, by `boss_rule`.
+
+        "per_cataclysm", THE DEFAULT SINCE 2026-12-09: each finished Cataclysm
+        still active opens its own, the project owner's ruling of 2026-12-06;
+        the branch below says how. "half": the rule this replaced, kept for
+        comparison, which the rest of this describes.
+
+        Once HALF the active Cataclysms are finished, the enemy capital opens.
 
         HALF, ROUNDED UP, of however many are active. The project owner ruled it
         on 2026-09-06 -- `TuningConfig.cataclysms_required` carries the verbatim

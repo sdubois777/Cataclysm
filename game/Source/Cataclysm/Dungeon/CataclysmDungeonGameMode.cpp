@@ -17489,8 +17489,11 @@ FCataclysmEmpireTreeClearPay ACataclysmDungeonGameMode::EmpireTreeClearPayHere()
 	// DUNGEON PAYS AS 125 FLOORS, however many arenas it holds: the coordinating session's judgement of 2026-12-04 for
 	// slice S3, "pay it as Floors = 125, the same reference as 2b, for any per-floor pay at a Cataclysm dungeon's
 	// clear", which keeps today's payout. This is the only pay at a clear that counts floors.
-	const int32 PaidFloors = Dungeon->Type == ECataclysmDungeonType::Cataclysm
-		? FCataclysmDungeon::ArenaScoredAsFloors : Dungeon->Floors;
+	//
+	// SINCE 2026-12-09 THOSE 125 ARE SPLIT BETWEEN THE CATACLYSMS FACED, since each has its own boss: floor(125 / faced)
+	// for each boss, and the remainder to the boss whose death wins the run, so a run that kills every boss is paid 125
+	// floors as before. The coordinating session's ruling of 2026-12-07. Read before the clear, as everything here is.
+	const int32 PaidFloors = Run->FloorsPaidByTheClearOf(*Dungeon);
 	return UCataclysmEmpireTree::ClearPayFor(
 		EmpireTreePlayerBonusesHere(),
 		UCataclysmEmpireTree::DungeonStateFor(*Run, *Dungeon, FloorBrief.Modifiers, FloorNumber), PaidFloors,

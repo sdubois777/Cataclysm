@@ -613,6 +613,7 @@ bool FCataclysmSaveGather::IdentityFrom(const UCataclysmEmpireRun& Run,
 
 	Record.DifficultyTier = Run.DifficultyTier;
 	Record.ActiveCataclysms = Run.ActiveCataclysms;
+	Record.StoppedCataclysms = Run.StoppedCataclysms;
 
 	return true;
 }

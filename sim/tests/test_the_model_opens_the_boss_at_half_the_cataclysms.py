@@ -9,9 +9,10 @@ WHAT THIS COVERS THAT NOTHING ELSE DID. Before this file the model's half-of-
 active gate was checked in two ways and neither ran it in the direction that
 matters:
 
-  * `tools/tests/test_the_cataclysm_dungeon_unlocks_at_half.py` evaluates
-    `TuningConfig.cataclysms_required` -- the arithmetic -- and reads the game's
-    C++ and the design document as text. It never calls
+  * `tools/tests/test_quest_counts_and_dungeon_senders.py` (named
+    `test_the_cataclysm_dungeon_unlocks_at_half.py` until 2026-12-09) evaluates
+    `TuningConfig.cataclysms_required` -- the arithmetic -- and read the game's
+    C++ and reads the design document as text. It never calls
     `Simulation._maybe_open_cataclysm`.
   * The tests in `test_engine.py` and `test_cataclysm_cannot_be_a_cow_level.py`
     that are about what the boss IS once it opens force the gate through the

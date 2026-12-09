@@ -1054,7 +1054,7 @@ class TuningConfig:
     # `docs/Cataclysm_GDD_v2.md` section XI states all eight and
     # `tools/tests/test_quest_objective_counts_are_stated.py` guards them there;
     # this is the model's copy and
-    # `tools/tests/test_the_cataclysm_dungeon_unlocks_at_half.py` compares the
+    # `tools/tests/test_quest_counts_and_dungeon_senders.py` compares the
     # two.
     QUEST_OBJECTIVES: dict[str, int] = field(default_factory=lambda: {
         "Demonic": 10,

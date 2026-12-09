@@ -2457,49 +2457,103 @@ class TestTheEarnedBossDungeon:
                      "CataclysmContributions.Add(Contribution);"):
             assert line in branch, f"an ordinary clear no longer records `{line}` in the game"
 
-    def test_both_give_the_boss_one_arena_per_active_cataclysm(self):
-        """ISSUE #3037, SLICE S2. One arena per active Cataclysm, in the run's order, the newest last: the model counts
-        them from `active_types`, and the game stamps the run's `ActiveCataclysms` on the boss when it opens."""
+    @classmethod
+    def per_cataclysm_branch(cls) -> str:
+        """The model's opener under `boss_rule` "per_cataclysm", the default since 2026-12-09."""
         from cataclysm_sim.engine import Simulation
 
-        assert "len(self.active_types)" in self.model_code(Simulation.arena_count)
+        opened = cls.model_code(Simulation._maybe_open_cataclysm)
+        branch = opened.split('if cfg.boss_rule == "per_cataclysm":', 1)[1]
+        return branch.split('if cfg.boss_rule != "half":', 1)[0]
 
-        opener = body_of(read(self.RUN_SOURCE),
-                         "void UCataclysmEmpireRun::OpenCataclysmDungeonIfEarned()")
-        assert "Dungeon.Arenas = ActiveCataclysms;" in opener, (
-            "the game no longer gives the boss one arena per active Cataclysm when it opens")
+    def opener(self) -> str:
+        return body_of(read(self.RUN_SOURCE), "void UCataclysmEmpireRun::OpenCataclysmDungeonIfEarned()")
 
-    def test_both_work_the_depth_out_from_the_count(self, surge_header, model):
+    def test_both_give_each_boss_one_arena_its_own_cataclysms(self):
+        """PER-CATACLYSM BOSSES, SLICE S3, 2026-12-09. Each boss dungeon holds one arena, its own Cataclysm's: the
+        model's per-Cataclysm boss is sent by `t` and fights its own arena (`arena_contributions`), and the game
+        stamps `Arenas = {Cataclysm}`. Until then one dungeon held an arena for every active Cataclysm."""
         from cataclysm_sim.engine import Simulation
 
-        deepen = self.model_code(Simulation._deepen_cataclysm)
-        assert ("self.basic_cleared * self.cfg.cataclysm_floors_per_dungeon_cleared"
-                in deepen)
-        assert "d.floors = self.cataclysm_base_floors + earned" in deepen
+        assert "d.source = t" in self.per_cataclysm_branch()
+        assert "self.is_per_cataclysm_boss(d)" in self.model_code(Simulation.arena_contributions)
 
-        floors_now = body_of(read(self.RUN_SOURCE),
-                             "int32 UCataclysmEmpireRun::CataclysmDungeonFloorsNow() const")
-        assert ("CataclysmDungeonBaseFloors + BasicDungeonsCleared * "
-                "UCataclysmSurgeScheduler::CataclysmFloorsPerOrdinaryDungeon"
-                in floors_now), (
-            "CataclysmDungeonFloorsNow no longer works the depth out as the roll "
-            "plus the ordinary dungeons defeated")
+        opener = self.opener()
+        assert "Dungeon.Arenas = {Cataclysm};" in opener, (
+            "the game no longer gives each boss one arena, its own Cataclysm's")
+        assert "Dungeon.Arenas = ActiveCataclysms;" not in opener
 
-        assert (number(surge_header, "CataclysmFloorsPerOrdinaryDungeon")
-                == model.cataclysm_floors_per_dungeon_cleared), (
-            "the floors an ordinary dungeon adds to the boss differ between "
-            "UCataclysmSurgeScheduler::CataclysmFloorsPerOrdinaryDungeon and "
-            "config.cataclysm_floors_per_dungeon_cleared")
-
-    def test_both_send_it_from_the_newest_active_cataclysm(self):
+    def test_both_make_each_boss_as_deep_as_its_arena_is_paid_and_walk_it_as_one_floor(self, model):
+        """The coordinating session's rulings of 2026-12-09 for slice S2: depth a fixed 125, no growth, and the walk
+        one floor an arena. CONTROL: the two halves' 125 are the same number."""
         from cataclysm_sim.engine import Simulation
 
-        assert "self.active_types[-1]" in self.model_code(
-            Simulation._maybe_open_cataclysm)
+        branch = self.per_cataclysm_branch()
+        assert "d.floors = self._per_cataclysm_boss_floors()" in branch
+        assert "d.run_days = self._walk_days(1, d.subtype)" in branch
+        assert "return self.cfg.arena_reference_floors" in self.model_code(Simulation._per_cataclysm_boss_floors)
+        assert model.boss_depth == "scored"
 
-        opener = body_of(read(self.RUN_SOURCE),
-                         "void UCataclysmEmpireRun::OpenCataclysmDungeonIfEarned()")
-        assert "ActiveCataclysms.Last()" in opener
+        opener = self.opener()
+        assert "Dungeon.Floors = FCataclysmDungeon::ArenaScoredAsFloors;" in opener
+        assert "Dungeon.WalkDays = FMath::Max(1.0f, Dungeon.Arenas.Num() * UCataclysmDayClock::DaysPerFloor);" in opener
+        floors_now = body_of(read(self.RUN_SOURCE), "int32 UCataclysmEmpireRun::CataclysmDungeonFloorsNow() const")
+        assert "FCataclysmDungeon::ArenaScoredAsFloors" in floors_now, "the boss's depth grows again in the game"
+        assert "BasicDungeonsCleared" not in floors_now
+
+        surge = read(REPO_ROOT / "game" / "Source" / "CataclysmEmpire" / "Empire" / "CataclysmSurge.h")
+        assert number(surge, "ArenaScoredAsFloors") == model.arena_reference_floors
+
+    def test_both_open_one_for_each_finished_cataclysm_still_active_in_the_runs_order(self):
+        """Each Cataclysm still active whose count is met, once: the model walks `cataclysms_complete()`, which reads
+        the still-active `active_types` in order, and skips one in `bosses`; the game walks `LivingCataclysms()` and
+        skips one that `HasHadItsBoss`. Each is sent by the Cataclysm it ends."""
+        branch = self.per_cataclysm_branch()
+        assert "for t in self.cataclysms_complete():" in branch
+        assert "if t in self.bosses:" in branch
+
+        opener = self.opener()
+        assert "for (const ECataclysmType Cataclysm : LivingCataclysms())" in opener
+        assert "if (!IsCataclysmComplete(Cataclysm) || HasHadItsBoss(Cataclysm))" in opener
+        assert re.search(r"MakeCataclysmDungeon\(\s*NextDungeonId, Day\(\), Stream, Cataclysm\)", opener)
+        assert "ActiveCataclysms.Last()" not in opener, "the boss is sent by the newest Cataclysm again"
+
+    def test_both_stop_a_bosss_cataclysm_and_win_only_at_the_last(self):
+        """The owner's ruling of 2026-12-06: a boss's death stops its Cataclysm -- its standing dungeons leave the
+        board, except when it is the last -- and the run is won when none is left."""
+        from cataclysm_sim.engine import Simulation
+
+        stop = self.model_code(Simulation._stop_cataclysm)
+        assert "self.stopped.append(t)" in stop
+        assert "if not self.active_types:" in stop and "x.source == t" in stop
+        finish = self.model_code(Simulation._finish_current)
+        assert "self.won = not self.active_types" in finish
+
+        run = read(self.RUN_SOURCE)
+        stopping = body_of(run, "void UCataclysmEmpireRun::StopCataclysms(const TArray<ECataclysmType>& Stopping)")
+        assert "StoppedCataclysms.AddUnique(Cataclysm);" in stopping
+        assert "if (Stopping.IsEmpty() || LivingCataclysms().IsEmpty())" in stopping
+        assert "Stopping.Contains(Standing.Cataclysm)" in stopping and "RemoveDungeon(Id);" in stopping
+        game = TestWhatClearingADungeonCounts.cleared_in_the_game()
+        assert re.search(r"StopCataclysms\(StoppedByTheClear\);\s*if \(LivingCataclysms\(\)\.IsEmpty\(\)\)\s*\{"
+                         r"\s*bWon = true;", game), "the game wins the run on a boss's clear while Cataclysms remain"
+
+    def test_both_split_one_boss_dungeons_pay_between_the_cataclysms_faced(self):
+        """The coordinating session's ruling of 2026-12-07: whole floors, floor(125 / faced) for each boss and the
+        remainder to the boss whose death wins the run; empire points exactly 25 / faced."""
+        from cataclysm_sim.engine import Simulation
+
+        paid = self.model_code(Simulation.floors_paid)
+        assert "share = whole // faced" in paid
+        assert "return share + (whole - share * faced if wins_the_run else 0)" in paid
+        assert "base /= len(self.faced_types)" in self.model_code(Simulation._finish_current)
+
+        run = read(self.RUN_SOURCE)
+        floors = body_of(run, "int32 UCataclysmEmpireRun::FloorsPaidByTheClearOf(const FCataclysmDungeon& Dungeon) const")
+        assert "const int32 Share = Whole / Faced;" in floors
+        assert "return Share * Stops.Num() + (bWinsTheRun ? Whole - Share * Faced : 0);" in floors
+        points = body_of(run, "double UCataclysmEmpireRun::EmpirePointsShareOf(const FCataclysmDungeon& Dungeon) const")
+        assert "/ Faced;" in points
 
     def test_no_timer_runs_out_on_it_in_either(self):
         """The model skips the timer of a dungeon on no city; the game gives it

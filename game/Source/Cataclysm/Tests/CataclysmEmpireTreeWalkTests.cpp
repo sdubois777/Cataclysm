@@ -663,11 +663,13 @@ bool FCataclysmEmpireTreeWalkStandingTest::RunTest(const FString&)
 }
 
 /**
- * The boss gets the flat floors and not Infinite Depths (W3): opened at 100 floors with nothing defeated, it is 130 with
- * 30 flat floors and 20 a type for Infinite Depths, and never below one with 500 fewer.
+ * NO FLOORS OF THE TREE REACH THE BOSS SINCE 2026-12-09: a boss dungeon is as deep as its arena is paid, 125 floors, by
+ * the coordinating session's ruling for per-Cataclysm bosses slice S2. With 30 flat floors and 20 a type for Infinite
+ * Depths it is 125, and with 500 fewer it is 125. CONTROL: the ordinary dungeons a surge makes still get both. Until then
+ * the boss got the flat floors and not Infinite Depths (W3), and was 130 here.
  */
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmEmpireTreeWalkBossTest,
-	"Cataclysm.EmpireTreeWalk.TheBossGetsTheFlatFloorsAndNotInfiniteDepths",
+	"Cataclysm.EmpireTreeWalk.NoFloorsOfTheTreeReachTheBoss",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
 bool FCataclysmEmpireTreeWalkBossTest::RunTest(const FString&)
@@ -682,14 +684,18 @@ bool FCataclysmEmpireTreeWalkBossTest::RunTest(const FString&)
 	Run->CataclysmDungeonBaseFloors = 100;
 	Run->BasicDungeonsCleared = 0;
 	const int32 WithTheTree = Run->CataclysmDungeonFloorsNow();
+	const int32 OrdinaryAdds = Run->Surges != nullptr ? Run->Surges->FloorsTheTreeAdds : -1;
 	FCataclysmEmpireTreeBonuses Shallow;
 	Shallow.FloorsAdded = -500;
 	Run->SetTreeBonuses(Shallow);
 	const int32 Shallowest = Run->CataclysmDungeonFloorsNow();
 
-	AddInfo(FString::Printf(TEXT("BOSS: 100 floors with the tree %d; with 500 fewer %d"), WithTheTree, Shallowest));
-	TestEqual(TEXT("100 + 30, and no Infinite Depths"), WithTheTree, 130);
-	TestEqual(TEXT("never below one"), Shallowest, 1);
+	AddInfo(FString::Printf(TEXT("BOSS: with the tree %d; with 500 fewer %d; an ordinary dungeon gets %d"), WithTheTree,
+							Shallowest, OrdinaryAdds));
+	TestEqual(TEXT("the boss is 125 floors with the tree's floors"), WithTheTree, FCataclysmDungeon::ArenaScoredAsFloors);
+	TestEqual(TEXT("and 125 with 500 fewer"), Shallowest, FCataclysmDungeon::ArenaScoredAsFloors);
+	TestEqual(TEXT("CONTROL: an ordinary dungeon gets the flat floors and 20 for each Cataclysm faced"), OrdinaryAdds,
+			  30 + 20 * Run->ActiveCataclysms.Num());
 	return true;
 }
 
