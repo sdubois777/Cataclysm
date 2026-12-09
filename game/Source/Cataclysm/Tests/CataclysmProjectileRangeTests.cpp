@@ -1963,6 +1963,124 @@ bool FCataclysmEveryShotOfAUseReturnsTest::RunTest(const FString&)
 	return true;
 }
 
+// ---------------------------------------------------------------------------
+// WHAT PIERCE COUNTS, the owner's ruling of 2026-12-06 (issue #3206): "Passes through N". A flying shot with `Pierce=N`
+// passes through N enemies and strikes the next, N+1 in all, then stops there; `Pierce=0` strikes one. The instant line
+// search in `UCataclysmProjectileSkill::Land` already asked for Pierce + 1.
+//
+// EACH TEST HAS ONE LANE: a user at the origin and four enemies along +X, 2 m, 4 m, 6 m and 8 m out, inside the shot's
+// 10 m. The shot has a 0.4 m radius, so a non-piercing shot's blast where it stops reaches only the enemy it stopped in.
+// ---------------------------------------------------------------------------
+
+namespace CataclysmPierceCountTest
+{
+	using namespace CataclysmRicochetPierceTest;
+
+	/** Fire `ParamText` down a lane of four and return which of the four lost health. Empty when set-up failed. */
+	TArray<bool> StruckInALane(FAutomationTestBase& Test, const TCHAR* ParamText)
+	{
+		const CataclysmTestWorld::FScopedCritRoll NeverCrits(100.0f);
+		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+		if (!Test.TestNotNull(TEXT("set-up: a world"), World))
+		{
+			return {};
+		}
+		ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+
+		FBody User(World, FVector::ZeroVector);
+		TArray<TUniquePtr<FBody>> Enemies;
+		for (const float Metres : {2.0f, 4.0f, 6.0f, 8.0f})
+		{
+			Enemies.Add(MakeUnique<FBody>(World, FVector(Metres * Metre, 0.0f, 0.0f)));
+		}
+		UCataclysmProjectileSkill* Skill = User.Skill(ECataclysmAbilitySlot::Special, ParamText, AttackTags);
+		if (!Test.TestNotNull(TEXT("set-up: the projectile skill was granted"), Skill)
+			|| !Test.TestTrue(TEXT("set-up: the shot was used"),
+							  User.AbilitySystem->TryActivateAbility(Skill->GetCurrentAbilitySpecHandle(),
+																	 /*bAllowRemoteActivation=*/false)))
+		{
+			return {};
+		}
+		ACataclysmProjectile* Shot = Skill->InFlight.Get();
+		if (!Test.TestNotNull(TEXT("set-up: a shot is in flight"), Shot))
+		{
+			return {};
+		}
+		for (int32 Steps = 0; Shot && Steps < 600 && !Shot->bFinished; ++Steps)
+		{
+			Shot->Step(1.0f / 60.0f);
+		}
+
+		TArray<bool> Struck;
+		for (const float Lost : LostBy(Enemies))
+		{
+			Struck.Add(Lost > 0.0f);
+		}
+		Test.AddInfo(FString::Printf(TEXT("PIERCE COUNT %s: 2 m %d, 4 m %d, 6 m %d, 8 m %d"), ParamText,
+									 Struck.IsValidIndex(0) && Struck[0], Struck.IsValidIndex(1) && Struck[1],
+									 Struck.IsValidIndex(2) && Struck[2], Struck.IsValidIndex(3) && Struck[3]));
+		return Struck;
+	}
+
+	/** Whether exactly the first `Count` of the four were struck, each checked by name. */
+	void ExpectTheFirst(FAutomationTestBase& Test, const TArray<bool>& Struck, int32 Count)
+	{
+		if (!Test.TestEqual(TEXT("set-up: all four enemies were measured"), Struck.Num(), 4))
+		{
+			return;
+		}
+		const TCHAR* const Names[] = {TEXT("the enemy 2 m out"), TEXT("the enemy 4 m out"), TEXT("the enemy 6 m out"),
+									  TEXT("the enemy 8 m out")};
+		for (int32 Index = 0; Index < 4; ++Index)
+		{
+			if (Index < Count)
+			{
+				Test.TestTrue(*FString::Printf(TEXT("%s is struck"), Names[Index]), Struck[Index]);
+			}
+			else
+			{
+				Test.TestFalse(*FString::Printf(TEXT("%s is not struck"), Names[Index]), Struck[Index]);
+			}
+		}
+	}
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmPierceNoughtTest,
+	"Cataclysm.PierceCount.AShotWithPierceNoughtStrikesOnlyTheFirstEnemy",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/** `Pierce=0` is unchanged by #3206: the shot stops in the first enemy and strikes only it. */
+bool FCataclysmPierceNoughtTest::RunTest(const FString&)
+{
+	using namespace CataclysmPierceCountTest;
+	ExpectTheFirst(*this, StruckInALane(*this, TEXT("Range=10; Radius=0.4; Speed=2000; Pierce=0")), 1);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmPierceOneTest,
+	"Cataclysm.PierceCount.AShotWithPierceOnePassesThroughTheFirstAndStrikesTheSecond",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/** `Pierce=1` passes through the first enemy and stops in the second: two struck, and not the third or fourth. */
+bool FCataclysmPierceOneTest::RunTest(const FString&)
+{
+	using namespace CataclysmPierceCountTest;
+	ExpectTheFirst(*this, StruckInALane(*this, TEXT("Range=10; Radius=0.4; Speed=2000; Pierce=1")), 2);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmPierceTwoTest,
+	"Cataclysm.PierceCount.AShotWithPierceTwoPassesThroughTwoAndStrikesTheThird",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/** `Pierce=2`, Siege Bolt's: it passes through two and stops in the third, so three are struck and the fourth is not. */
+bool FCataclysmPierceTwoTest::RunTest(const FString&)
+{
+	using namespace CataclysmPierceCountTest;
+	ExpectTheFirst(*this, StruckInALane(*this, TEXT("Range=10; Radius=0.4; Speed=2000; Pierce=2")), 3);
+	return true;
+}
+
 /**
  * A PIERCING SHOT'S BURST WHERE IT STOPS, `projectile_end_burst_metres` and `projectile_end_burst_damage`. Pool row
  * WAR-2HXB-H-4: "Your Siege Bolt bursts where its flight ends, dealing 50% of its damage in 3 metres". `Finish` strikes
@@ -1972,17 +2090,17 @@ bool FCataclysmEveryShotOfAUseReturnsTest::RunTest(const FString&)
  *
  * EACH LANE, 60 m from the next, holds its own user at the lane's start and four enemies: the first 3 m along the lane,
  * the second 6 m along it, the third 2 m to the side of the second, the fourth 5 m to the side of the second. The shot
- * states `Pierce=2` and a 0.5 m radius. A flying shot spends one pierce on each enemy it strikes and stops when none
- * is left (`ACataclysmProjectile`, the pierce branch of its contact step), so `Pierce=2` strikes two enemies: it passes
- * through the first and stops against the second, about 5.16 m along the lane (the second's 34 cm body and its own
- * 50 cm). This said `Pierce=1` until the tests first ran, and that shot stopped at the first. From there the first is
- * about 2.2 m, the third about 2.2 m and the fourth about 5.1 m. The third and the fourth are never on the shot's line.
+ * states `Pierce=1` and a 0.5 m radius. Pierce is how many enemies a shot passes through, so it strikes one more than
+ * that (the owner's ruling of 2026-12-06, issue #3206): `Pierce=1` passes through the first and stops in the second,
+ * about 5.16 m along the lane (the second's 34 cm body and its own 50 cm). These shots stated `Pierce=2` until #3206,
+ * when a flying shot struck only as many as its pierce. From there the first is about 2.2 m, the third about 2.2 m and
+ * the fourth about 5.1 m. The third and the fourth are never on the shot's line.
  */
 namespace CataclysmEndBurstTest
 {
 	using namespace CataclysmRicochetPierceTest;
 
-	const TCHAR* const EndBurstShot = TEXT("Range=10; Radius=0.5; Speed=2000; Pierce=2");
+	const TCHAR* const EndBurstShot = TEXT("Range=10; Radius=0.5; Speed=2000; Pierce=1");
 
 	/** One lane: its user and its four enemies, in the order the comment above gives. */
 	struct FEndBurstLane
@@ -2194,7 +2312,7 @@ bool FCataclysmEndBurstLaysTheShotsAilmentTest::RunTest(const FString&)
 
 	// THE SHOT STATES `Ailment=Bleed` and no chance, so every blow of it lays a bleed. A blow of the burst is a blow of the
 	// shot, so the third enemy, which only the burst strikes, bleeds; the fourth, outside the burst, does not.
-	const TCHAR* const BleedingShot = TEXT("Range=10; Radius=0.5; Speed=2000; Pierce=2; Ailment=Bleed");
+	const TCHAR* const BleedingShot = TEXT("Range=10; Radius=0.5; Speed=2000; Pierce=1; Ailment=Bleed");
 
 	// THE CONTROL: no row. The shot lays its bleed on the first and the second, which it strikes, and not on the third.
 	const FEndBurstLane Control(World, 0.0f);
