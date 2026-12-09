@@ -679,9 +679,13 @@ AActor* ACataclysmEnemyController::ChooseByThreat(const ACataclysmCharacterBase*
 				|| (bMinionSideReach && FVector::Dist(Enemy->GetActorLocation(), DrivenAt) <= MinionReachCm));
 	};
 	Scored.RemoveAll([&](const TPair<AActor*, FCataclysmThreat>& Each) { return !Eligible(Each.Key); });
+	// THE 0 END'S ENEMY IS NOT HELD TO THE REACH: its own search already bounds it, and ahead along the walk that is
+	// 10 m from a point 6 m out, up to 16 m from the player, which the owner ruled. Window B of slice M2 caught the
+	// reach filter dropping a monster 15.5 m ahead.
 	for (AActor* Also : {ZeroEnd, CurrentTarget.Get()})
 	{
-		if (Eligible(Also) && !Scored.ContainsByPredicate([Also](const TPair<AActor*, FCataclysmThreat>& Each)
+		const bool bAllowed = (Also && Also == ZeroEnd) || Eligible(Also);
+		if (bAllowed && !Scored.ContainsByPredicate([Also](const TPair<AActor*, FCataclysmThreat>& Each)
 														  { return Each.Key == Also; }))
 		{
 			Scored.Emplace(Also, Table ? Table->Read(Also, Now) : FCataclysmThreat());

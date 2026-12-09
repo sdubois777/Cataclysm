@@ -1126,8 +1126,8 @@ private:
 	 * `LeashResumeCm` of a point `LeadAheadCm` along its velocity, NOT the cursor (the owner: the cursor is for movement
 	 * only); otherwise, or with none there, the nearest to the player within `ReachCm`; and with none there either,
 	 * while the player does not travel, the nearest to the minion within its own notice. The candidates are the 0 end's
-	 * enemy, the `UCataclysmMinionThreat::Scored` entries with the most threat, and the current target, each alive,
-	 * hostile, and within `ReachCm` of the player or, while the player does not travel, within the minion's own notice
+	 * enemy, which its own search bounds, and the `UCataclysmMinionThreat::Scored` entries with the most threat and the
+	 * current target, each alive, hostile, and within `ReachCm` of the player or, while the player does not travel, within the minion's own notice
 	 * of the minion: a minion does not ignore an enemy beside it because its player is far away (the coordinating
 	 * session's judgement, 2026-12-09). The current target's score is multiplied by
 	 * `UCataclysmMinionThreat::Stickiness`. Null with no candidate.
