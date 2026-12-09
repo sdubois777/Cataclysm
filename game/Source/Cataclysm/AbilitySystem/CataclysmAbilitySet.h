@@ -32,6 +32,9 @@ struct CATACLYSM_API FCataclysmAbilitySetHandles
 	/** Removes everything this handle recorded. Safe to call more than once. */
 	void TakeFromAbilitySystem(UCataclysmAbilitySystemComponent* AbilitySystem);
 
+	/** The abilities this handle recorded, as granted. Issue #3215: a fill that would grant the same keeps them. */
+	const TArray<FGameplayAbilitySpecHandle>& AbilityHandles() const { return AbilitySpecHandles; }
+
 private:
 	UPROPERTY() TArray<FGameplayAbilitySpecHandle> AbilitySpecHandles;
 	UPROPERTY() TArray<FActiveGameplayEffectHandle> EffectHandles;

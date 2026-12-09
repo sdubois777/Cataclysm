@@ -1547,6 +1547,24 @@ namespace CataclysmClassPointsFromGearTest
 		return Highest;
 	}
 
+	/**
+	 * The abilities the weapon slots granted, by handle: one filling of the ability slots. Issue #3215: since a change
+	 * of gear that changes no skill grants nothing, one filling is counted here rather than measured by such a change.
+	 */
+	TSet<FGameplayAbilitySpecHandle> SlotSkillsGranted(const UCataclysmAbilitySystemComponent* AbilitySystem)
+	{
+		TSet<FGameplayAbilitySpecHandle> Out;
+		for (const FGameplayAbilitySpec& Spec : AbilitySystem->GetActivatableAbilities())
+		{
+			const UObject* Source = Spec.SourceObject.Get();
+			if (Spec.Handle.IsValid() && Source && Source->IsA<UCataclysmWeaponSlotsComponent>())
+			{
+				Out.Add(Spec.Handle);
+			}
+		}
+		return Out;
+	}
+
 	/** The base of what is worn in one slot, or none. */
 	FName BaseIn(const UCataclysmEquipmentComponent* Equipment, ECataclysmGearSlot Slot)
 	{
@@ -1749,12 +1767,17 @@ bool FCataclysmClassPointsSecondWeaponHandedBackTest::RunTest(const FString&)
 	TestEqual(TEXT("boots off: the bag holds one more item, the Greataxe"),
 			  Bag->NumItems(), CarriedBefore + 1);
 
-	// THE BOOTS GO ON AGAIN: A CHANGE OF GEAR THAT HANDS NOTHING BACK, with the
-	// same one weapon held. What it grants is one filling of the ability slots.
-	Player.Equipment->EquipInto(Boots, ECataclysmGearSlot::Boots, Removed, AlsoRemoved);
-	const int32 GrantsAfterPlainChange = HighestGrantNumber(Player.AbilitySystem);
+	// ONE FILLING OF THE ABILITY SLOTS: the skills the weapon slots hold now, after the change that handed the weapon
+	// back. Until issue #3215 this was measured by the boots going on again below, which then took every skill back and
+	// granted it again; that change now changes no skill and grants nothing, which the end of this test checks.
+	const TSet<FGameplayAbilitySpecHandle> SlotSkillsAfterHandBack = SlotSkillsGranted(Player.AbilitySystem);
 	const int32 GrantedWithHandBack = GrantsAfterHandBack - GrantsBefore;
-	const int32 GrantedByOneFilling = GrantsAfterPlainChange - GrantsAfterHandBack;
+	const int32 GrantedByOneFilling = SlotSkillsAfterHandBack.Num();
+
+	// THE BOOTS GO ON AGAIN: A CHANGE OF GEAR THAT HANDS NOTHING BACK, with the
+	// same one weapon held.
+	Player.Equipment->EquipInto(Boots, ECataclysmGearSlot::Boots, Removed, AlsoRemoved);
+	const TSet<FGameplayAbilitySpecHandle> SlotSkillsAfterPlainChange = SlotSkillsGranted(Player.AbilitySystem);
 
 	if (TestTrue(TEXT("set-up of the count: a change of gear with a weapon held "
 					  "grants abilities, so there is something to count"),
@@ -1765,6 +1788,10 @@ bool FCataclysmClassPointsSecondWeaponHandedBackTest::RunTest(const FString&)
 				  GrantedWithHandBack, GrantedByOneFilling);
 	}
 
+	TestTrue(TEXT("boots on again: the same weapon is held, so every slot skill is still granted under the same handle "
+				  "(issue #3215)"),
+			 SlotSkillsAfterPlainChange.Num() == SlotSkillsAfterHandBack.Num()
+				 && SlotSkillsAfterPlainChange.Includes(SlotSkillsAfterHandBack));
 	TestTrue(TEXT("boots on again: the point counts and the option is back"),
 			 Player.Equipment->MayHoldTwoTwoHanded());
 	TestTrue(TEXT("boots on again: the second hand stays empty; nothing puts "
