@@ -54,7 +54,7 @@ def campaign(active: int, seed: int = 0) -> Simulation:
 def finish(sim: Simulation, names) -> None:
     """Meet those Cataclysms' own objective counts, and nothing else's."""
     for name in names:
-        needed = sim.cfg.quest_objectives_for(name)
+        needed = sim.cfg.quest_objectives_needed(name)
         sim.objectives_by_type[name] = needed
         sim.objectives += needed
 
@@ -151,7 +151,7 @@ class TestATotalOfObjectivesIsNotEnough:
 
         for name in sim.active_types:
             # ONE SHORT OF EACH CATACLYSM'S OWN COUNT, which differ.
-            sim.objectives_by_type[name] = sim.cfg.quest_objectives_for(name) - 1
+            sim.objectives_by_type[name] = sim.cfg.quest_objectives_needed(name) - 1
             sim.objectives += sim.objectives_by_type[name]
 
         assert sim.objectives >= sim.cfg.quest_objectives_required, (
@@ -174,8 +174,8 @@ class TestACataclysmIsFinishedByItsOwnCount:
         cfg = replace(TuningConfig(), active_cataclysms=8).with_tree(TREE_NONE)
         sim = Simulation(cfg, seed=0)
 
-        cheapest = min(cfg.quest_objectives_for(n) for n in sim.active_types)
-        dearest = max(cfg.quest_objectives_for(n) for n in sim.active_types)
+        cheapest = min(cfg.quest_objectives_needed(n) for n in sim.active_types)
+        dearest = max(cfg.quest_objectives_needed(n) for n in sim.active_types)
         assert cheapest < dearest, (
             "every active Cataclysm asks for the same number, so this test "
             "cannot tell one count from another")
@@ -186,7 +186,7 @@ class TestACataclysmIsFinishedByItsOwnCount:
 
         finished = set(sim.cataclysms_complete())
         expected = {n for n in sim.active_types
-                    if cfg.quest_objectives_for(n) <= cheapest}
+                    if cfg.quest_objectives_needed(n) <= cheapest}
 
         assert finished == expected, (
             "giving every Cataclysm the cheapest count finished "

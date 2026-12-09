@@ -49,7 +49,7 @@ def campaign(active: int, **settings) -> Simulation:
 
 def finish(sim: Simulation, name: str) -> None:
     """Meet that Cataclysm's own objective count."""
-    needed = sim.cfg.quest_objectives_for(name)
+    needed = sim.cfg.quest_objectives_needed(name)
     sim.objectives_by_type[name] = needed
     sim.objectives += needed
 
@@ -90,7 +90,7 @@ def test_a_quest_dungeon_from_an_unfinished_cataclysm_is_worth_more(name):
         f"{done} is finished, so clearing another of its quest dungeons brings "
         "the boss no nearer and must carry no bonus")
     assert policies.quest_dungeons_to_finish(sim, from_part_way) == (
-        sim.cfg.quest_objectives_for(part_way) - 3)
+        sim.cfg.quest_objectives_needed(part_way) - 3)
     assert policies.ALL[name](sim, [from_done, from_part_way]) is from_part_way, (
         f"{name} did not prefer the Quest dungeon whose Cataclysm is not yet "
         "finished. Issue #1388.")
@@ -139,9 +139,9 @@ def test_control_where_the_old_reading_and_the_rule_agree_they_give_one_distance
 
 def test_a_dungeon_naming_no_cataclysm_is_measured_against_the_fallback():
     """Only a dungeon built by hand names none. It is measured against
-    `quest_objectives_for("")`, the documented fallback, rather than raising."""
+    `quest_objectives_needed("")`, the documented fallback shrunk like any count, rather than raising."""
     sim = campaign(4)
     city = next(c for c in sim.empire.cities.values() if not c.fallen)
     d = sim._make_dungeon(DungeonType.QUEST, city)
     assert d.source == ""
-    assert policies.quest_dungeons_to_finish(sim, d) == sim.cfg.quest_objectives_for("")
+    assert policies.quest_dungeons_to_finish(sim, d) == sim.cfg.quest_objectives_needed("")

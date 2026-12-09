@@ -2,6 +2,37 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-09 — None Spared's skill enchantment adds a bolt for every enemy it kills, up to 6-10; the use waits for its bolts, and each rack counts only its own kills
+
+**Affects:** `docs/All_Things_Cataclysm.xlsx` (Enchantments and Enchantment Effects, one benefit and one effect row appended), written by `tools/apply_none_spared_kill_throws_2026_12_09.py` (new); `game/Data/EnchantmentsPositive.csv` and `game/Data/EnchantmentEffects.csv` (generated); `game/Source/Cataclysm/AbilitySystem/CataclysmCombatEvents.h` and `.cpp` (`FCataclysmDeathNotice::KillingSkill`); `game/Source/Cataclysm/AbilitySystem/CataclysmSkillTemplates.h` and `.cpp` (`UCataclysmProjectileSkill::RackThrowsAddedByKillsCap`, `OnSomeoneDiedDuringTheRack`, `EndTheRackOrWaitForItsBolts`); `game/Source/Cataclysm/Character/CataclysmPlayerClassStats.cpp` (`StatsWithNoAttribute()`). The pool row DTH-XB-U-1 in `docs/Skill_Enchantments.md`, issue [#2882](https://github.com/sdubois777/Cataclysm/issues/2882).
+
+### What the coordinating session ruled, 2026-12-06
+
+Under the owner's delegation of unstated numbers:
+
+1. **The row:** "Every enemy None Spared kills adds 1 bolt to the volley, up to 6-10 more", at the pool's weight of 1. One flat row of 6-10 on a new stat, `rack_throws_added_by_kills`, scoped to "Item.Weapon.Crossbow, Element.Death, Slot.Ultimate". None Spared is the only Death crossbow ultimate, so the scope names it alone; another Death ultimate is the control.
+2. **The stat is the CAP.** It has no base, so the row's figure is the whole cap. It is FLOORED with `KINDA_SMALL_NUMBER` added first, as the game's other stat-driven counts are (see the entry of 2026-12-06 on Conflagration's burn count). Each kill adds exactly 1 throw, until the throws kills added reach the cap. Each added throw lengthens the rack's ceiling timer by one `Interval`.
+3. **R1: with a cap above nought, the use stays open until its bolts in the air have landed,** and a kill in that time throws again at once. A rack with no row, or a cap of nought, ends as its last bolt is thrown, exactly as before.
+4. **R2: any kill credited to the rack counts while the use is open, damage over time included.** A burn a bolt laid keeps the rack as its skill, so the burn's killing tick counts.
+5. **Ruling (a): the row "Your ultimate ability applies its effect twice" repeats None Spared's rack, and each rack counts only its own kills, up to its own cap.** The repeat is granted as a spec of its own (`UCataclysmTriggeredSkill::Trigger`), so it runs on a separate ability object. A kill is traced to its rack by that object: the last blow's `Skill` is carried onto the death notice as `FCataclysmDeathNotice::KillingSkill`, and a rack adds a throw only when that is itself. A skill name or its tags cannot tell two racks of one use apart; the object can.
+
+### What follows and is recorded rather than changed
+
+- **A known consequence, with no special case and no test.** The player's own rack is one object reused across uses. A damage over time kill left over from the previous use that lands while the next use is open adds a throw to the new use. It follows from R2 and was accepted with the plan.
+- **Not traced, and not fixed here:** the Tyrant's Chains minion casting your ultimate, wild magic's random casts, and the trap or gadget conversions of a skill. Whether any of them reaches added throws was not checked.
+- **A "6-10" range rolls a whole 6 to 10**, because `UCataclysmItemValues::EnchantmentValue` rolls a range in steps of the precision it is written in.
+- **The enchantment tables state one more range**, 401 rather than 400, pinned in `tools/tests/test_enchantment_effects_match_the_row_text.py` (`STATED_RANGES`) and in `CataclysmEnchantmentRollTests.cpp` (`StatedRanges`).
+
+### The pattern
+
+The pool row names its pattern as original, after a kill-extension effect it calls Danse Macabre's. This entry did not re-fetch that source. **What is this game's judgement and not read off another:** the 6-10 cap, that the use waits for its bolts, and that a repeated rack keeps its own count.
+
+### Tests
+
+Unreal, new, `Cataclysm.RackKillThrows.` (6), driving the rack by hand as `Cataclysm.Skills.ARackThrowsItsStatedCountAndNoMore` does: kills add throws up to the cap and no further, and the use ends when its last bolt lands; with no row the rack ends as its last is thrown and kills add nothing; a death the rack did not deal adds nothing; a burn's kill adds a throw (R2); two racks of one use each count only their own kills; and each stops at its own cap. The second rack is started through `UCataclysmTriggeredSkill::Trigger`, the call the repeat row's `MakePendingRepeat` makes; that the row picks the skill just used is tested by `Cataclysm.Enchantments.ARepeatRowRepeatsTheSkillJustUsedFreeAtTheSameAim`. Unreal, new, `Cataclysm.SkillEnchantmentRows.NoneSparedAddsBoltsForKillsAndAnotherDeathUltimateReadsNothing`: worn, the real row reads 10 for None Spared, the top of its range, and nothing for another Death ultimate or unworn. Unreal, new, the probe for `rack_throws_added_by_kills` in `Cataclysm.StatExemption.`. Python, new, `tools/tests/test_apply_none_spared_kill_throws.py`; changed, the earlier enchantment scripts' tests take this row out first.
+
+---
+
 ## 2026-12-09 — A change of gear that changes no skill keeps the granted skills, and a Strike taken back by its own blow stops
 
 **Affects:** `game/Source/Cataclysm/Items/CataclysmWeaponSlotsComponent.cpp` and `.h` (`FillSlotsFromWeaponTypes`, the new `TheGrantsStillStand`, `TheSameSkills` and `GrantedIn`); `game/Source/Cataclysm/AbilitySystem/CataclysmAbilitySet.h` (`AbilityHandles`); `game/Source/Cataclysm/AbilitySystem/CataclysmSkillTemplates.cpp` (the Strike's swing); `game/Source/Cataclysm/AbilitySystem/CataclysmSkillTemplate.cpp` (`WhenTheSwingConnects`); `game/Source/Cataclysm/Tests/CataclysmConsumptionDoubleTests.cpp`. Issue [#3215](https://github.com/sdubois777/Cataclysm/issues/3215).
@@ -34,6 +65,45 @@ running. The Strike then read its own actor information and the game crashed.
 
 A running aura or self buff is no longer cancelled by a change of gear that changes no skill, such as clearing worn
 residue or changing boots, because its skill is no longer taken back.
+
+---
+
+## 2026-12-07 — The quest counts shrink with the Cataclysms faced, in the game and the simulation; the half rule still opens the one boss
+
+**Affects:** `game/Source/CataclysmEmpire/Empire/CataclysmRoster.h` and `.cpp` (`QuestObjectivesNeededFor`, new),
+`game/Source/CataclysmEmpire/Empire/CataclysmEmpireRun.h` and `.cpp` (`QuestObjectivesToFinish`, new, which
+`IsCataclysmComplete` now reads), `sim/cataclysm_sim/config.py` (`quest_objectives_needed`, new), `sim/cataclysm_sim/engine.py`
+(`cataclysms_complete`), `sim/cataclysm_sim/policies.py` (`quest_dungeons_to_finish` and the triage's nearest
+Cataclysms), `sim/analyse_per_cataclysm_bosses.py` and `sim/analyse_tier_throughput.py`, `docs/Cataclysm_GDD_v2.md`
+("How many objectives each Cataclysm asks for"), and the tests named below. The first slice of the per-Cataclysm
+bosses (the 2026-12-06 entries "Each Cataclysm's quest count shrinks with the square root of the Cataclysms faced" and
+the per-Cataclysm boss ruling below it).
+
+### What is built
+- **A Cataclysm is finished at its design count divided by the square root of the Cataclysms the run faces, rounded
+  up**, the owner's rule C of 2026-12-06. A 10 asks for 10, 8, 6, 5, 5, 5, 4, 4 at one to eight faced.
+- **"Faced" is the number the run began facing**, `ActiveCataclysms.Num()` in the game and `active_cataclysm_count()`
+  in the simulation. The measuring session read it that way and the coordinating session confirmed it on 2026-12-07.
+- **The design counts are kept as they were**, as `UCataclysmRoster::QuestObjectivesFor` and
+  `TuningConfig.quest_objectives_for`; the shrunk counts are new functions beside them. The design document states the
+  design counts and `tools/tests/test_quest_objective_counts_are_stated.py` guards them there.
+
+### What is not built
+- **The per-Cataclysm bosses.** The game and the simulation still open ONE boss dungeon when half the faced
+  Cataclysms are finished, rounded up, now at the shrunk counts. That makes the one boss reachable sooner until the
+  later slices replace the half rule; the coordinating session accepted that state on development.
+
+### What moved in the tests
+- Every test helper that clears "as many quest dungeons as the Cataclysm asks for" now reads the run's shrunk count
+  (`QuestObjectivesToFinish`, `quest_objectives_needed`), in the game's roster, empire-run, earned-boss, boss-floor,
+  map, walk and winning tests and in the simulation's tests. A tier 1 run faces one, so its counts are unchanged.
+- `sim/tests/test_analysis_scripts.py::test_the_two_readings_of_won_per_last_stand_are_not_the_same` ran five tier 3
+  seeds chosen under the full counts; with the shrunk counts none of them reached a Last Stand. It now runs tier 4
+  seeds 39, 41 and 54, found by the search its docstring describes, under the built list every test holds.
+
+### Judgement, not ruled
+- The game computes the count in double precision. The two faced counts with whole square roots, 1 and 4, divide
+  exactly, and the other six give irrational quotients that cannot round onto a whole number by error.
 
 ---
 

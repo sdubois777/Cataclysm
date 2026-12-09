@@ -326,6 +326,9 @@ void UCataclysmCombatEvents::NoteDeath(AActor* Victim)
 		const FCataclysmLastBlow& Blow = System->GetLastBlow();
 		Notice.Killer = Blow.Attacker.Get();
 		Notice.KillingCauser = Blow.DealtBy.Get();
+		// AND THE SKILL OBJECT ITSELF, so two uses of one skill running at once are told apart (None Spared's rack,
+		// DTH-XB-U-1). See `FCataclysmDeathNotice::KillingSkill`.
+		Notice.KillingSkill = Blow.Skill.Get();
 		if (const UCataclysmSkillTemplate* Skill =
 				Cast<UCataclysmSkillTemplate>(Blow.Skill.Get()))
 		{

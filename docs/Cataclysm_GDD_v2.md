@@ -7751,7 +7751,8 @@ One cleared quest dungeon is one objective. The seals, seeds, essences, cores an
 
   
 
-**Ruled 2026-12-06, not yet built: each count shrinks with the number of Cataclysms faced.** A Cataclysm asks for
+**Ruled 2026-12-06, built 2026-12-07 in the game and the simulation: each count shrinks with the number of Cataclysms
+faced.** A Cataclysm asks for
 its full count below divided by the square root of the number of Cataclysms the character faces, rounded up. The
 project owner chose it on 2026-12-06, after the measurement, verbatim: "Shrinking counts seems like the best probably".
 Since the same day each Cataclysm's objectives open that Cataclysm's own boss, and the run is won only when every
@@ -7763,12 +7764,13 @@ active Cataclysm's boss is dead (next section), so a player must meet every acti
 | 8 (Chaos) | 8 | 6 | 5 | 4 | 4 | 4 | 4 | 3 |
 | 5 (Death, Pestilence, Famine, The Void) | 5 | 4 | 3 | 3 | 3 | 3 | 2 | 2 |
 
-So at tier 8 a player meets 23 objectives across all eight, against 58 at the full counts. **Read by the session that
-measured it, and to be confirmed when it is built:** the number faced is the number of Cataclysms the tier starts
-with, and a count does not change when another Cataclysm's boss dies, which is how it was measured. **Today's game
-does not do this**: today's counts are the full ones below and today's unlock rule is the half rule in the next
-section. `docs/DECISIONS.md`, 2026-12-06, "Each Cataclysm's quest count shrinks with the square root of the
-Cataclysms faced", has the measurement.
+So at tier 8 a player meets 23 objectives across all eight, against 58 at the full counts. The number faced is the
+number of Cataclysms the tier starts with, and a count does not change when another Cataclysm's boss dies: the session
+that measured it read it that way, and the coordinating session confirmed it on 2026-12-07. **The counts are built;
+the bosses are not yet:** until the per-Cataclysm bosses are built, the game and the simulation still open the one
+boss dungeon by the half rule in the next section, at these shrunk counts. The full counts below are each Cataclysm's
+design count, the 1 faced column. `docs/DECISIONS.md`, 2026-12-06, "Each Cataclysm's quest count shrinks with the
+square root of the Cataclysms faced", has the measurement, and its 2026-12-07 entry the build.
 
 | Cataclysm | Objectives | Stated above as |
 | :-- | --: | :-- |
