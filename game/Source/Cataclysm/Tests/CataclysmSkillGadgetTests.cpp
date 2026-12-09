@@ -1390,6 +1390,79 @@ CATACLYSM_TEST(FCataclysmSkillGadgetDeadPlayerTest,
 }
 
 // ==========================================================================
+// 13b. A dead player's press places and moves nothing; a stunned one's still places (issue #3216, S7)
+// ==========================================================================
+
+/**
+ * Issue #3216, ruled 2026-12-09 by the coordinating session: a key acting after the player's death is a fault
+ * whatever the slot holds, so a dead player's press of a converted slot places no gadget and moves none. A STUN STILL
+ * REFUSES NOTHING HERE (S7), which the control holds.
+ *
+ * THE CONTROL COMES FIRST: a living player who is stunned presses the converted Heavy slot and a gadget stands for it.
+ * THEN A SECOND PLAYER, 40 m along X, dead: its press places nothing, uses no skill and pays nothing, so the press was
+ * taken and not passed on to the skill. Then it is alive again and the same press places its gadget, so it was the
+ * death that refused it. A trap press has refused a dead player since the traps' first layer; this is the gadget's.
+ *
+ * Through `FGadgetTestRig::KeyDown`, which is the ability system's own press and frame, not the controller's: the
+ * refusal is in `UCataclysmAbilitySystemComponent::PressOfASkillGadgetSlot`, which every route to a gadget press
+ * reaches. Prints "DEAD PLAYER GADGET PRESS".
+ */
+CATACLYSM_TEST(FCataclysmSkillGadgetDeadPlayersPressTest,
+	"Cataclysm.DeadPlayer.ADeadPlayersGadgetPressPlacesNothing")
+{
+	using namespace CataclysmSkillGadgetTest;
+
+	FGadgetTestWorld Scope;
+	if (!TestNotNull(TEXT("a world"), Scope.World))
+	{
+		return false;
+	}
+	UWorld* World = Scope.World;
+	FGadgetTestRig Stunned(World, FVector::ZeroVector);
+	FGadgetTestRig Dying(World, FVector(40.0f * M, 0.0f, 0.0f));
+	if (!Stunned.IsUsable(*this) || !Dying.IsUsable(*this))
+	{
+		return false;
+	}
+	Stunned.Holds({ConvertsSlot(TEXT("Slot.Heavy"))});
+	Dying.Holds({ConvertsSlot(TEXT("Slot.Heavy"))});
+	const ECataclysmAbilitySlot Heavy = ECataclysmAbilitySlot::Heavy;
+	const FGameplayAttribute Mana = UCataclysmVitalAttributeSet::GetManaAttribute();
+	const FGameplayTag HeavyCooldown = UCataclysmSkillSlots::CooldownTag(Heavy);
+
+	// THE CONTROL: STUNNED AND ALIVE, THE PRESS STILL PLACES (S7).
+	Stunned.System->AddLooseGameplayTag(UCataclysmSkillEffects::StunnedTag());
+	if (!TestTrue(TEXT("set-up: the first player cannot act"), UCataclysmSkillEffects::CannotAct(Stunned.Player)))
+	{
+		return false;
+	}
+	const bool bStunnedPlaced = Stunned.Taps(Heavy) != nullptr;
+	TestTrue(TEXT("control: a stunned living player's press places its gadget"), bStunnedPlaced);
+
+	// DEAD, THE PRESS PLACES NOTHING AND IS NOT PASSED ON TO THE SKILL.
+	UCataclysmSkillEffects::MarkDead(Dying.Player);
+	if (!TestTrue(TEXT("set-up: the second player is dead"), UCataclysmSkillEffects::IsDead(Dying.Player)))
+	{
+		return false;
+	}
+	const bool bDeadPlaced = Dying.Taps(Heavy) != nullptr;
+	TestFalse(TEXT("a dead player's press places no gadget"), bDeadPlaced);
+	TestFalse(TEXT("and uses no skill"), Dying.System->HasMatchingGameplayTag(HeavyCooldown));
+	TestEqual(TEXT("and pays nothing"), Dying.Get(Mana), 1000.0f, 0.001f);
+
+	// ALIVE AGAIN, THE SAME PRESS PLACES.
+	UCataclysmSkillEffects::ClearDead(Dying.Player);
+	const bool bAgainPlaced = Dying.Taps(Heavy) != nullptr;
+	TestTrue(TEXT("alive again, the same press places its gadget"), bAgainPlaced);
+
+	AddInfo(FString::Printf(TEXT("DEAD PLAYER GADGET PRESS: stunned and alive placed %s; dead placed %s; alive again "
+								 "placed %s"),
+							bStunnedPlaced ? TEXT("yes") : TEXT("no"), bDeadPlaced ? TEXT("yes") : TEXT("no"),
+							bAgainPlaced ? TEXT("yes") : TEXT("no")));
+	return true;
+}
+
+// ==========================================================================
 // 14. A shapeless skill's gadget is placed and casts nothing (S10)
 // ==========================================================================
 

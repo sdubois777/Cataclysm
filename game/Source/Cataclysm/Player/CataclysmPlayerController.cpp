@@ -610,9 +610,17 @@ void ACataclysmPlayerController::PostProcessInput(const float DeltaTime, const b
 	// too, so it is never left set.
 	bSteeredByAKeyThisFrame = false;
 
+	// A DEAD PLAYER'S KEYS START NOTHING. Issue #3216: the owner's packaged game started Emberpierce 50 ms after the
+	// player died, and its blow killed a creature. The skill keys are bound on this controller, and the character's
+	// death turns off only the character's own input (`ACataclysmPlayerCharacter::HandleDeath`), so a press -- a new
+	// one or a key held through the death -- still reached `TryActivateAbility`. Dropped as a stun drops it, below.
+	// ONLY A PRESS. A blow already waiting for its swing when the player died is not touched, by the owner's answer
+	// to #1549; nor is a copy or a gadget's cast, which do not come through the keys.
+	const bool bDead = UCataclysmSkillEffects::IsDead(GetPawn());
+
 	if (UCataclysmAbilitySystemComponent* ASC = GetCataclysmAbilitySystem())
 	{
-		if (bStunned)
+		if (bStunned || bDead)
 		{
 			// A key held across a stun must not activate on the far side of the
 			// stun -- the design's stun means the target cannot act at all, so a
