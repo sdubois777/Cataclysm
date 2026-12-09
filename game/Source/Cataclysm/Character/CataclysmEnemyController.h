@@ -1323,6 +1323,15 @@ private:
 	 */
 	void DismissWindUpMarker();
 
+	/**
+	 * Give `Marker`, the circle a LOBBED ability drew where it comes down, to the shot `Driven` has just let go of, so
+	 * the circle stays until the shot lands. Issue #3217. The shot is the lobbed `ACataclysmProjectile` `Driven` owns
+	 * that was spawned this frame and holds no circle yet. Its lifespan backstop becomes the shot's flight plus a
+	 * thinking interval, so the circle's whole life is the wind-up, the flight and one interval. With no such shot --
+	 * the creature threw nothing -- the circle is taken away at once, as it always was.
+	 */
+	void HandLobWarningToItsShot(ACataclysmCharacterBase* Driven, ACataclysmTelegraphMarker* Marker);
+
 	/** Start an ability if one is in range and off cooldown. */
 	ECataclysmBrainAction UseAbilitiesOn(ACataclysmCharacterBase* Driven,
 										 AActor* Target, float DistanceCm);

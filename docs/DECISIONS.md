@@ -2,6 +2,36 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-09 — A lobbed shot's warning circle stays on the floor until the shot lands
+
+**Affects:** `game/Source/Cataclysm/Character/CataclysmEnemyController.cpp` and `.h` (`ContinueWindUp`, the new `HandLobWarningToItsShot`); `game/Source/Cataclysm/AbilitySystem/CataclysmProjectile.cpp` and `.h` (the new `KeepWarningUntilItLands`, `LandingWarning`, `DismissLandingWarning` and an `EndPlay` override; `Finish`); the new `game/Source/Cataclysm/Tests/CataclysmLobWarningTests.cpp`; the Attack Telegraphs section of `docs/Cataclysm_GDD_v2.md`. Issue [#3217](https://github.com/sdubois777/Cataclysm/issues/3217).
+
+### The owner's words, 2026-12-09
+
+"Some enemy telegraphs go off before the enemy sends the attack, so you think you're clear because the telegraph goes away only to catch a lobbed projectile when you move back."
+
+### What was wrong
+
+`ContinueWindUp` took every wind-up's marker away at the end of the wind-up, the moment the creature lets go of its attack. For a strike that is the moment it lands. A lobbed shot (`bArcsOntoItsTarget`) is still in the air then, for sqrt(8 x 0.25 x distance / 980) seconds: 0.78 s over 3 m and 1.43 s over 10 m, the figures in the text of `Cataclysm.Brute.RockArc`. So the circle went while the shot was still falling onto it. Three creature abilities lob: the Brute's Rip and Toss, the Gatekeeper's Soulfall and the Corrupted Sentinel's Brimstone Mortar.
+
+### The coordinating session's ruling, 2026-12-09
+
+A telegraph stays until the blow it warns of has landed. A lob's circle passes to the projectile and stays until it lands or is destroyed. The circle's lifespan backstop is the wind-up, plus the flight, plus one thinking interval. Melee strikes and flat projectiles are unchanged.
+
+### What changed
+
+- When the landing ability arcs onto its target, `ContinueWindUp` keeps its circle back instead of removing it. After `UseEnemyAbility`, `HandLobWarningToItsShot` gives the circle to the shot: the lobbed `ACataclysmProjectile` the creature owns that was spawned that frame and holds no circle yet. It sets the circle's lifespan to the shot's `FlightSeconds` plus `ThinkIntervalSeconds`. If the creature threw nothing, the circle is removed at once, as before.
+- The projectile removes the circle it holds in `Finish`, before `OnFinished` is broadcast, and in `EndPlay`, so a shot removed in the air takes its circle with it.
+- Every other marker is still removed when the wind-up ends. A flat shot's lane goes too: the shot in flight is the warning from then on.
+
+### What this entry judges and does not derive
+
+- Finding the shot by searching the world for the creature's own lobbed projectile spawned that frame is a choice of the writing session. The alternative, each creature passing its shot back from `UseEnemyAbility`, would change the signature every creature overrides.
+- No genre research was done for this change. The ruling applies a rule the design already makes, that a telegraphed attack arrives where it was marked, to the time after release.
+- The Psyker draws and keeps its own markers (`AwaitTheStrike`) and releases them when it strikes. Its Hurled Ruin flies for 0.4 s after that. This change does not touch it, because the ruling named the three lobs the brain marks.
+
+---
+
 ## 2026-12-06 — A cleared Horde arena keeps the player and opens a stairwell in its middle
 
 **Affects:** `game/Source/Cataclysm/Dungeon/CataclysmDungeonGameMode.cpp` and `.h` (`BringTheNextWaveIn`, the new `ClearedArenasStairwellCell` and `OpenTheClearedArenasStairwell`, `StairwellDropClearanceCm` and `StairwellDropMovedToCm`); `game/Source/Cataclysm/Save/CataclysmSaveRecords.h` (`FCataclysmSavedFloorRuleState::bHordeArenaCleared`); `game/Source/Cataclysm/Tests/CataclysmDungeonGameModeTests.cpp` and `CataclysmSaveLoadTests.cpp`; the Horde section of `docs/Cataclysm_GDD_v2.md`. Issue [#3205](https://github.com/sdubois777/Cataclysm/issues/3205).
