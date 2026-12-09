@@ -7,8 +7,8 @@ Decisions made outside the Google Drive documents, newest first.
 **Affects:** `game/Source/Cataclysm/Character/CataclysmMinionThreat.h` and `.cpp` (new);
 `UCataclysmCombatEvents::NoteBlow`; `ACataclysmEnemyController::UseAbilitiesOn`;
 `tools/tests/test_hooks_no_headless_test_can_drive_still_call_their_jobs.py` (one entry). **Slice M1 of the minion
-threat build**, the design in `docs/Proposal_Minion_Threat.md`, ruled by the owner on 2026-12-09. This slice changes no
-minion's choice of target: nothing reads the table until slice M2.
+threat build**, the design in the minion threat proposal (pull request #3220), ruled by the owner on 2026-12-09. This
+slice changes no minion's choice of target: nothing reads the table until slice M2.
 
 ### What is built
 
