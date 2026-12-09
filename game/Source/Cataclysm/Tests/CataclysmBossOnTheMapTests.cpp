@@ -66,7 +66,7 @@ namespace CataclysmBossOnTheMapTest
 	/** Clears exactly as many quest dungeons as this Cataclysm asks for. */
 	void FinishOne(UCataclysmEmpireRun& Run, ECataclysmType Cataclysm)
 	{
-		const int32 Needed = UCataclysmRoster::QuestObjectivesFor(Cataclysm);
+		const int32 Needed = Run.QuestObjectivesToFinish(Cataclysm);
 		for (int32 Index = 0; Index < Needed; ++Index)
 		{
 			ClearOneByHand(Run, ECataclysmDungeonType::Quest, Cataclysm);
@@ -126,7 +126,7 @@ bool FCataclysmBossOnTheMapProgressTest::RunTest(const FString& Parameters)
 						   "dungeon opens when 3 are finished")));
 
 	// ONE FINISHED. Every Cataclysm asks for five quest dungeons or more, so both counts before it are plural.
-	const int32 FirstNeeds = UCataclysmRoster::QuestObjectivesFor(Run->ActiveCataclysms[0]);
+	const int32 FirstNeeds = Run->QuestObjectivesToFinish(Run->ActiveCataclysms[0]);
 	FinishOne(*Run, Run->ActiveCataclysms[0]);
 	TestEqual(TEXT("one of five finished"), UCataclysmEmpireMapLayout::ProgressLine(Run),
 			  FString::Printf(TEXT("%d dungeons cleared, %d Quest dungeons cleared, 1 of 5 Cataclysms finished; the boss "
@@ -190,7 +190,7 @@ bool FCataclysmBossOnTheMapProgressTest::RunTest(const FString& Parameters)
 	for (int32 Index = 0; Index < 2; ++Index)
 	{
 		const ECataclysmType Cataclysm = Met->ActiveCataclysms[Index];
-		Met->QuestObjectivesByCataclysm.FindOrAdd(Cataclysm) = UCataclysmRoster::QuestObjectivesFor(Cataclysm);
+		Met->QuestObjectivesByCataclysm.FindOrAdd(Cataclysm) = Met->QuestObjectivesToFinish(Cataclysm);
 	}
 	if (!TestEqual(TEXT("set-up: two of three are finished"), Met->CataclysmsComplete(), 2)
 		|| !TestFalse(TEXT("set-up: and the boss has not opened"), Met->bCataclysmDungeonOpened))

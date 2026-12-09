@@ -1593,10 +1593,18 @@ public:
 	int32 QuestObjectivesFor(ECataclysmType Cataclysm) const;
 
 	/**
+	 * How many quest objectives finish this Cataclysm in this run: its design count shrunk by the number of
+	 * Cataclysms the run faces. `UCataclysmRoster::QuestObjectivesNeededFor` with `ActiveCataclysms.Num()`.
+	 */
+	UFUNCTION(BlueprintPure, Category = "Cataclysm|Empire")
+	int32 QuestObjectivesToFinish(ECataclysmType Cataclysm) const;
+
+	/**
 	 * Whether this Cataclysm's own objective count has been met.
 	 *
 	 * THE COUNTS DIFFER: Death asks for 5 quest dungeons and Demonic for 10. See
-	 * `UCataclysmRoster::QuestObjectivesFor`.
+	 * `UCataclysmRoster::QuestObjectivesFor`. A run facing more than one asks for fewer of each, see
+	 * `QuestObjectivesToFinish`.
 	 *
 	 * FALSE FOR A CATACLYSM THE RUN DOES NOT FACE. `None` asks for 0, which
 	 * would otherwise read as complete the moment the run began; the active list

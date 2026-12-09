@@ -209,7 +209,7 @@ namespace CataclysmBossFloorTest
 			return INDEX_NONE;
 		}
 		const ECataclysmType Sender = Run.ActiveCataclysms[0];
-		const int32 Needed = UCataclysmRoster::QuestObjectivesFor(Sender);
+		const int32 Needed = Run.QuestObjectivesToFinish(Sender);
 		for (int32 Cleared = 0; Cleared < Needed; ++Cleared)
 		{
 			FCataclysmDungeon Quest;

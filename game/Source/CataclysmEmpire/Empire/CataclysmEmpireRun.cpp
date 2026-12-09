@@ -412,8 +412,12 @@ bool UCataclysmEmpireRun::IsCataclysmComplete(ECataclysmType Cataclysm) const
 		return false;
 	}
 
-	return QuestObjectivesFor(Cataclysm)
-		>= UCataclysmRoster::QuestObjectivesFor(Cataclysm);
+	return QuestObjectivesFor(Cataclysm) >= QuestObjectivesToFinish(Cataclysm);
+}
+
+int32 UCataclysmEmpireRun::QuestObjectivesToFinish(ECataclysmType Cataclysm) const
+{
+	return UCataclysmRoster::QuestObjectivesNeededFor(Cataclysm, ActiveCataclysms.Num());
 }
 
 int32 UCataclysmEmpireRun::CataclysmsComplete() const
