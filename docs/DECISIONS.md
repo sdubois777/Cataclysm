@@ -70,7 +70,35 @@ Changed: `TheReaperComesTenSecondsIntoAFloorAtTheEntranceAndNeverOnAHorde` is re
 `TheReaperComesTenSecondsIntoAFloorAtTheEntranceAndIntoANewHordeArena`. Its last part asserted no Reaper on a Horde
 wave and now asserts one comes ten seconds into a new Horde arena.
 
-Unreal run and guard proofs: PENDING the window.
+### Evidence
+
+**The first Unreal window, on 226cf75e9, failed on a test's set-up.** `ClearingAHordeArenasLastWaveSendsTheReaperAwayForGood`
+failed its control, "the Reaper stands in the arena before the clear": **the floor rules' beat
+(`StepFloorRulesThatChange`) steps nothing without a possessed player**, and `EnterAnEmpireHordeWave` makes none, so
+the Reaper's clock never ran. The test now spawns and possesses a player (6232ec6d0); no game code changed. The other
+groups of that window passed as below.
+
+The window on 6232ec6d0, as registered:
+
+| Step | Printed |
+|---|---|
+| Build | `Build: Succeeded - 4 actions, 1 file compiled: Module.Cataclysm.29.cpp` |
+| `Cataclysm.DungeonModifierEffects.InAHordeArena` | `2 tests performed, 2 succeeded, 0 failed`; saves 2 written and deleted, 0 left behind |
+| `Cataclysm.DungeonModifierEffects.TheReaper` | `4 tests performed, 4 succeeded, 0 failed`; saves 4 / 0 left |
+| `Cataclysm.DungeonModifierEffects.TheCorruptedStalker` | `8 tests performed, 8 succeeded, 0 failed`; saves 4 / 0 left |
+| `Cataclysm.ConsumptionDouble.` | `17 tests performed, 17 succeeded, 0 failed`; saves 0 / 0 left |
+| `Cataclysm.DungeonMode.` | `58 tests performed, 58 succeeded, 0 failed`; saves 30 / 0 left |
+| `Cataclysm.Remains.AHordeDungeon` | `1 tests performed, 1 succeeded, 0 failed`; saves 0 / 0 left |
+| Final build | `Build: Succeeded - target already up to date, 0 actions, nothing compiled` |
+
+Guard proofs, each a changed condition:
+
+| Break | With it in | Restored |
+|---|---|---|
+| `GoToFloor`'s flag `bKeptTheArena && bReplacingAFloor` → `bKeptTheArena && !bReplacingAFloor` | 2 failed: `InAHordeArenaTheCorruptedStalkersClockIsTheArenasNotTheWaves`, `InAHordeArenaTheReapersClockIsTheArenasAndOneReaperStaysAcrossItsWaves` | 2/2 |
+| `SendTheReaperAway`'s `if (!Reaper)` → `if (!Reaper \|\| bHordeArenaCleared)` | 1 failed: `ClearingAHordeArenasLastWaveSendsTheReaperAwayForGood` | 1/1 |
+
+Both PROVED, each failing exactly the tests registered before the run.
 
 ---
 
