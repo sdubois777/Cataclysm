@@ -6797,6 +6797,34 @@ void UCataclysmSummonSkill::RecordTheSkillOn(ACataclysmMinion* Minion) const
 	}
 }
 
+FGameplayTagContainer UCataclysmSummonSkill::ArrivalBlowTags(const FGameplayTagContainer& RowTags)
+{
+	FGameplayTagContainer Blow = RowTags;
+	for (const TCHAR* Delivery : {TEXT("Type.Melee"), TEXT("Type.Ranged"), TEXT("Type.Projectile"), TEXT("Type.Spell"),
+								  TEXT("Type.Strike")})
+	{
+		const FGameplayTag Tag = FGameplayTag::RequestGameplayTag(FName(Delivery), /*ErrorIfNotFound=*/false);
+		if (Tag.IsValid())
+		{
+			Blow.RemoveTag(Tag);
+		}
+	}
+	const FGameplayTag Minion = FGameplayTag::RequestGameplayTag(FName(TEXT("Type.Minion")), /*ErrorIfNotFound=*/false);
+	if (Minion.IsValid())
+	{
+		Blow.AddTag(Minion);
+	}
+	return Blow;
+}
+
+float UCataclysmSummonSkill::ArrivalBlowMinionIncreasePercent() const
+{
+	const UCataclysmAbilitySystemComponent* Summoner =
+		Cast<UCataclysmAbilitySystemComponent>(GetAbilitySystemComponentFromActorInfo());
+	return Summoner ? Summoner->IncreasesForStat(FName(TEXT("minion_damage")), ArrivalBlowTags(SkillTags)) * 100.0f
+					: 0.0f;
+}
+
 bool UCataclysmSummonSkill::StrikesAsItRises() const
 {
 	return !Params.bPossess && DamagePercentOverride > 0.0f;
@@ -6842,6 +6870,19 @@ int32 UCataclysmSummonSkill::StrikeAsItRises()
 	{
 		return 0;
 	}
+
+	// PRICED AS MINION DAMAGE, ruled by the owner on 2026-12-09: the blow and its curse carry `ArrivalBlowTags`, so no
+	// row scoped to a delivery tag reaches them, and the summoner's increased minion damage joins the blow's increases
+	// in the bracket `ApplyHit` adds a bought increase to. Both are put back when this function returns.
+	const FGameplayTagContainer RowTags = SkillTags;
+	const float BoughtBefore = AttackIncreasedDamageBoughtPercent;
+	ON_SCOPE_EXIT
+	{
+		SkillTags = RowTags;
+		AttackIncreasedDamageBoughtPercent = BoughtBefore;
+	};
+	SkillTags = ArrivalBlowTags(RowTags);
+	AttackIncreasedDamageBoughtPercent = BoughtBefore + ArrivalBlowMinionIncreasePercent();
 
 	// THE BLOW, THEN THE CURSE ON WHAT IT LANDED ON, as `UCataclysmStrikeSkill::SwingOnce` orders them.
 	HitTargets(Struck);
