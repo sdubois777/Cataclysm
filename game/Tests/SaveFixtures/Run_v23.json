@@ -359,6 +359,7 @@
 		},
 		"RuleState": {
 			"bHeavenlyCoreDestroyed": true,
+			"bHordeArenaCleared": true,
 			"bQuarantineBroken": true,
 			"QuarantinePatches": [
 				{
