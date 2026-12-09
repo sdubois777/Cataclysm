@@ -77,7 +77,7 @@ namespace CataclysmEarnedBossSaveTest
 		ClearOrdinary(*Run, ECataclysmType::Death, ECataclysmDungeonSubType::Horde);
 		ClearOrdinary(*Run, ECataclysmType::None, ECataclysmDungeonSubType::None);
 		const ECataclysmType Only = Run->ActiveCataclysms[0];
-		for (int32 Index = 0; Index < UCataclysmRoster::QuestObjectivesFor(Only); ++Index)
+		for (int32 Index = 0; Index < Run->QuestObjectivesToFinish(Only); ++Index)
 		{
 			ClearOneByHand(*Run, ECataclysmDungeonType::Quest, Only);
 		}
@@ -183,7 +183,7 @@ bool FCataclysmEarnedBossSaveRoundTripTest::RunTest(const FString& Parameters)
 		ClearOneByHand(*Live, ECataclysmDungeonType::Basic, ECataclysmType::None);
 	}
 	const ECataclysmType Only = Live->ActiveCataclysms[0];
-	for (int32 Index = 0; Index < UCataclysmRoster::QuestObjectivesFor(Only); ++Index)
+	for (int32 Index = 0; Index < Live->QuestObjectivesToFinish(Only); ++Index)
 	{
 		ClearOneByHand(*Live, ECataclysmDungeonType::Quest, Only);
 	}

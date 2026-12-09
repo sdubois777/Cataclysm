@@ -156,7 +156,7 @@ def chase_board(finished: bool):
     basic.subtype, basic.resolve_in = "Timed", 1.0
     city.defense = basic.defense_damage / 2.0
     source = sim.active_types[0]
-    need = sim.cfg.quest_objectives_for(source)
+    need = sim.cfg.quest_objectives_needed(source)
     sim.objectives_by_type[source] = need if finished else need - 1
     other = next(c for c in sim.empire.cities.values()
                  if c.tier is CityTier.OUTPOST and c.cid != city.cid)
