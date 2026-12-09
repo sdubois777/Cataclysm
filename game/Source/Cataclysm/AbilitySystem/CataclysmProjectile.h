@@ -15,6 +15,9 @@ class UStaticMeshComponent;
 /** Told when a projectile has finished flying, and where it stopped. */
 DECLARE_MULTICAST_DELEGATE_OneParam(FCataclysmProjectileFinished, ACataclysmProjectile*);
 
+/** Told once, when a projectile that splits has stopped where it splits, before `OnFinished`. */
+DECLARE_MULTICAST_DELEGATE_OneParam(FCataclysmProjectileSplits, ACataclysmProjectile*);
+
 /**
  * A thrown or fired thing that occupies space between the caster and its target.
  *
@@ -193,6 +196,42 @@ public:
 
 	/** Broadcast once, when it stops. The firing skill listens so it can leave ground. */
 	FCataclysmProjectileFinished OnFinished;
+
+	/**
+	 * Broadcast once, when a projectile given `SplitsInto` stops on the enemy it splits on, AFTER that stop's strike and
+	 * BEFORE `OnFinished`. The firing skill listens and fires the swords it splits into (Skirmish's skill enchantment,
+	 * WAR-SW-S-7, 2026-12-09), so they are counted as its use's before this one's finish is.
+	 */
+	FCataclysmProjectileSplits OnSplit;
+
+	/**
+	 * How many projectiles this one splits into at the first enemy it does not pass through, or nought for one that
+	 * never splits, which is every projectile but those of a skill whose rows give it `projectile_split_count`. Set by
+	 * `UCataclysmProjectileSkill` just after `Fire`. Path of Exile's Fork, read 2026-12-09: a projectile forks "the
+	 * first time they hit an enemy and don't pierce it", so a piercing one splits where its pierces run out, and the
+	 * split comes before a glance. A shot that stops on no enemy (its range, a wall, a void aura) does not split.
+	 */
+	int32 SplitsInto = 0;
+
+	/** Whether this projectile was made by another's split. One made so never splits again. Read by tests. */
+	bool IsASplitSword() const { return bIsASplitSword; }
+
+	/** Whether this projectile stopped where it splits. Read by the firing skill and by tests. */
+	bool SplitWhereItStopped() const { return bSplitsWhereItStops; }
+
+	/**
+	 * The enemies this projectile struck, its contacts and the blast where it stopped both, which the projectiles it
+	 * splits into never strike. Only those still alive. Ruled by the coordinating session 2026-12-09 (judgement C).
+	 */
+	TArray<AActor*> EnemiesItSplitFrom() const;
+
+	/**
+	 * Make this a projectile `Parent` split into, just after `Fire`: it carries what `Parent` carried when it was fired
+	 * (the percent a hit deals, the critical strike chance, the health cost, the next-use charges spent, where its use was
+	 * cast from and by whom, the use's Fervour record), never strikes what `Parent` struck, never splits again, and does
+	 * not return. Ruled by the coordinating session 2026-12-09 (judgements A, C and D).
+	 */
+	void BeginsAsASplitOf(const ACataclysmProjectile& Parent);
 
 	/** Where it was fired from. One end of the path it burned, if it burns one. */
 	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Projectile")
@@ -940,4 +979,16 @@ private:
 
 	/** What `LastEnemyTouched` answers. */
 	TWeakObjectPtr<AActor> LastTouchedEnemy;
+
+	/** See `IsASplitSword`. */
+	bool bIsASplitSword = false;
+
+	/** See `SplitWhereItStopped`: set where it stops on an enemy while `SplitsInto` is above nought. */
+	bool bSplitsWhereItStops = false;
+
+	/** Whom `Finish`'s blast or end burst struck, for `EnemiesItSplitFrom`. Kept for every shot; read only by a split. */
+	TSet<TWeakObjectPtr<AActor>> StruckWhereItStopped;
+
+	/** Whom this projectile never strikes: the enemies the projectile it was split from struck. Empty for every other. */
+	TSet<TWeakObjectPtr<AActor>> NeverStrikes;
 };

@@ -871,6 +871,13 @@ const TArray<FString>& UCataclysmPlayerClassStats::StatsWithNoAttribute()
 		// to projectile count". A whole number, rounded where it is read. No
 		// gameplay attribute and no base.
 		TEXT("projectile_count"),
+		// How many projectiles each projectile of a skill splits into at the
+		// first enemy it does not pass through, read by
+		// UCataclysmProjectileSkill::SplitsWithRows where the skill fires, with
+		// the skill's tags. Skirmish's skill enchantment, WAR-SW-S-7, ruled
+		// 2026-12-09: "splits on its first hit into 2-3 swords". A whole number,
+		// rounded where it is read. No gameplay attribute and no base.
+		TEXT("projectile_split_count"),
 		// The share of what would reach this character's health that is taken
 		// later instead, as a percent, and the seconds it is drained over. Both
 		// read by UCataclysmDelayedDamage::DelayShare where a blow's damage

@@ -2,6 +2,75 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-09 — Skirmish's skill enchantment splits the thrown sword on its first hit into 2-3 swords that fly on in a 40 degree spread
+
+**Affects:** `UCataclysmProjectileSkill` (`ProjectileSplitCountStat`, `SplitsWithRows`, `SplitDegreesFor`, `FireOneOfTheUse`, `FireTheSplit`), `ACataclysmProjectile` (`SplitsInto`, `OnSplit`, `BeginsAsASplitOf`, `EnemiesItSplitFrom`), `UCataclysmPlayerClassStats::StatsWithNoAttribute`. The workbook row (WAR-SW-S-7) is not in this change; it joins the workbook queue after Shield Bash's.
+
+### Said first
+
+- **The sentence:** "Your Skirmish splits on its first hit into 2-3 swords that fly on in a 40 degree spread". The row will be `projectile_split_count` 2-3, flat, scoped "Item.Weapon.Sword, Element.War, Slot.Special", which names Skirmish alone.
+- **What the owner sees: Skirmish's throw, its split swords included, still shows only a trail and no sword.** Each split sword is the same kind of projectile as the throw (the same trail and light, coloured War), so the split shows as two or three trails leaving the enemy, 20 degrees apart. Drawing a sword mesh on thrown swords is a separate change, which the coordinating session will raise with the owner.
+- **A beam and a scattered rack do not split**, because neither puts anything in the air. The plan said each scattered point would split; a scattered point lands at once and has no flight to split from. No skill this row can reach is either.
+
+### Research: Path of Exile's Fork, read 2026-12-09
+
+| Page | What it settles |
+|---|---|
+| poedb.tw/us/Fork | A projectile "splits into two identical projectiles that continue travelling at 60 and -60 degree angles from the projectile's original trajectory"; "A projectile can only fork once"; "Only one projectile behavior can be applied each time a projectile hits a target", resolved pierce first, then fork, then chain, then return |
+| poedb.tw/us/Fork_Support | It forks "the first time they hit an enemy and don't pierce it". States no reduction of damage that belongs to forking |
+| poe2db.tw/us/Fork | Path of Exile 2: forks "the first time they collide with an enemy and do not Split from it or Pierce it", and the support's projectiles "deal 30% less Damage after Forking" |
+
+**No page read says whether a forked projectile can strike the enemy it forked from, or how far it flies.** Both are judgements below.
+
+### Ruled by the coordinating session, 2026-12-09
+
+Each is a judgement, labelled so; none is read off another game.
+
+- **A. The throw ends where it splits: it does not glance on, and it does not return, even with a row's return.** The split swords replace it, as Path of Exile's forks replace the original. A split sword does not return either: its start is where it split, not the hand.
+- **B. The split swords fly what was left of the throw's range**, from where it stopped. The sentence describes one throw, not three. A sword split at 6 m of Skirmish's 14 m flies 8 m more.
+- **C. The split swords never strike an enemy the throw struck, even when the skill can shotgun.** A sword leaves from inside the enemy it split from and would otherwise strike it at once: two or three extra hits on the first target. Among themselves they keep the use's rule, one strike per enemy per use, which the shotgun stat lifts (the owner, 2026-12-05).
+- **D. Each split sword deals what the throw dealt, with no reduction.** The sentence states none, and Path of Exile 1 states none. **Path of Exile 2's "30% less Damage after Forking" is the lever if play finds it strong.** Each sword counts its own landed contacts for `projectile_later_hit_damage` from nought, as any projectile does.
+- **The shared helper over a copy.** Every projectile of a use is fired through one function, `FireOneOfTheUse`: the first shot, each of a fan, each axe of a rack, and each split sword. Until this change the first three each set what a shot is told by hand. A copy for the swords would have drifted from the fan as rows are added. The whole Unreal suite covers the risk of touching the path every multi-projectile use runs.
+
+### Where it splits
+
+- **At the first enemy it does not pass through**, as Path of Exile orders it. Skirmish states no pierce, so it splits where it stops on its first enemy, after that stop's strike in its 0.5 m radius.
+- **With a row's pierce, where its pierces run out.** A piercing shot that reaches its range with pierces left stopped on no enemy and does not split.
+- **With a row's ricochets, at its first contact, instead of the glance** (fork before chain). Each sword carries the ricochets.
+- **A shot that stops on no enemy does not split**: its range, a wall, a void aura.
+- **A split sword never splits again.**
+- **The swords fly evenly across 40 degrees, centred on the throw's way**: two at -20 and +20, three at -20, nought and +20.
+
+### What reaches each split sword
+
+The owner's rule of 2026-12-05, verbatim: "if an enchantment adds multiple projectiles, and another enchantment makes them explode, then all of your projectiles from that skill should explode". Each sword is fired by `FireOneOfTheUse` and finished by the throw's own handler, so it carries what any projectile of the use carries:
+
+| Carried | How |
+|---|---|
+| Skirmish's bleed and cripple, `Burn=1`, named effects, War marks, holds | `Fire` with Skirmish as the firing skill; `HitOne` lays them |
+| Damage, critical strike and other modifiers scoped to the skill | The skill's tags, carried by `Fire`; the throw's percent, critical strike chance, health cost and next-use charges copied by `BeginsAsASplitOf` |
+| Ricochets and pierce from rows | `LetItGlance` and `PierceWithRows`, in `FireOneOfTheUse` |
+| The ground or row zone where it stops, minions and remains detonated, curses spread, an `OnDeath` Release line, a buried weapon | `FinishOneShot`, through `OnProjectileFinished` or, for a rack, `OnRackShotFinished` |
+| One strike per enemy per use, the shotgun stat, one group of detonations | The use's record (`JoinsAUse`), `bShotguns`, `DetonationsOfItsUse`, made at the split for a throw fired alone |
+
+**The use ends when the last sword has finished.** The split is told to the skill before the throw's own finish, so the swords are listed as the use's before the throw is counted, and the use cannot end between the two. A rack's swords are among the shots its kill cap waits for.
+
+### Tests
+
+Unreal, new group `Cataclysm.ProjectileSplit.`, Skirmish's cell and tags verbatim from the Weapon Skills sheet, every case with its controls:
+
+- `ItSplitsOnItsFirstHitIntoSwordsTwentyDegreesEitherSide`: with no row, and with the line scoped to the heavy slot, only the first enemy is struck; two swords strike the enemies 5 m past it at +20 and -20 degrees and not the one straight on; three strike that one too.
+- `TheSplitSwordsNeverStrikeTheEnemyTheySplitFrom`: the first enemy loses what it loses with no row, and the same when the skill can shotgun.
+- `EachSplitSwordDealsWhatTheThrowDealt`
+- `SkirmishsBleedAndCrippleReachEachSplitSword`, against an enemy struck by nothing.
+- `AnotherRowReachesEverySplitSword`: `zone_at_impact_seconds` with two swords leaves three zones; alone it leaves one, and the split alone none.
+- `TheUseEndsWhenTheLastSplitSwordHasFinished`
+- `ASplitSwordDoesNotSplitAgain`
+
+`Cataclysm.StatExemption.` gains `projectile_split_count`'s probe. Python: `tools/tests/test_stat_lookups_hand_over_what_they_should.py` gains the new `StatForSkill` call.
+
+---
+
 ## 2026-12-09 — War's batch 1 of skill enchantments: sixteen rows that need data only, reworded where the code does a little less than the proposal said
 
 **Affects:** `docs/All_Things_Cataclysm.xlsx` (Enchantments and Enchantment Effects, sixteen benefits and twenty effect rows appended), written by `tools/apply_war_skill_enchantments_batch1_2026_12_09.py` (new); `game/Data/EnchantmentsPositive.csv` and `game/Data/EnchantmentEffects.csv` (generated); the sixteen pool rows in `docs/Skill_Enchantments.md`, marked built, and WAR-SW-H-1 marked not built. No game code changes. Issue [#2882](https://github.com/sdubois777/Cataclysm/issues/2882).
