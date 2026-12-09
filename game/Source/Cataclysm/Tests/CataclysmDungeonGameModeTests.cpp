@@ -32,6 +32,7 @@
 #include "Empire/CataclysmRoster.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
+#include "GameFramework/PlayerController.h"
 #include "HAL/IConsoleManager.h"
 #include "Items/CataclysmDroppedItem.h"
 #include "Misc/ScopeExit.h"
@@ -2956,6 +2957,20 @@ bool FCataclysmDungeonModeHordeClearSendsTheReaperAwayTest::RunTest(const FStrin
 	const CataclysmTestRun::FBuiltAsWritten BuiltAsWritten1; // Issue #2928: the Cataclysms this run faces are named.
 	Run->Begin(/*Seed=*/5150);
 	Run->AdvanceDay();
+
+	// A POSSESSED PLAYER, because the floor rules' beat steps nothing without one, The Reaper's clock included. The
+	// first window of issue #3227 ran this without one, and the Reaper never came.
+	ACataclysmPlayerState* PlayerState = World->SpawnActor<ACataclysmPlayerState>();
+	APlayerController* Controller = World->SpawnActor<APlayerController>();
+	ACataclysmPlayerCharacter* Player =
+		World->SpawnActor<ACataclysmPlayerCharacter>(FVector::ZeroVector, FRotator::ZeroRotator);
+	if (!TestNotNull(TEXT("set-up: a player state"), PlayerState) || !TestNotNull(TEXT("set-up: a controller"), Controller)
+		|| !TestNotNull(TEXT("set-up: a player"), Player))
+	{
+		return false;
+	}
+	Controller->SetPlayerState(PlayerState);
+	Controller->Possess(Player);
 
 	// THE WAVE ABOVE THE LAST, THEN THE LAST WAVE CARRYING THE REAPER'S ROW, INTO THE SAME ARENA.
 	ACataclysmDungeonGameMode* Mode = EnterAnEmpireHordeWave(*this, World, Run, /*FromTheBottom=*/1);
