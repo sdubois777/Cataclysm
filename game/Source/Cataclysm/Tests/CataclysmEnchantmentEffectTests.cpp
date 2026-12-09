@@ -31282,6 +31282,10 @@ namespace CataclysmWarSkillEnchantmentRowsTest
 	 * A cooldown reset row on `skill_use`, worn with every slot waiting: using another War skill of the slot first clears
 	 * nothing, then using `SkillName` clears exactly `Cleared`. THE BARE CONTROL: a wearer without the row using
 	 * `SkillName` clears nothing.
+	 *
+	 * ONLY THE SLOTS THAT CAN WAIT ARE READ. The basic attack has no cooldown tag
+	 * (`UCataclysmSkillSlots::CooldownTag`), so `FWorn` cannot put it on cooldown and it never waits; the first run of
+	 * these tests, 2026-12-09, read it and failed on it alone. The set-up asserts every slot read starts waiting.
 	 */
 	void UsingItResets(FAutomationTestBase& Test, const TCHAR* Row, const TCHAR* SkillName, ECataclysmAbilitySlot Slot,
 					   const TSet<ECataclysmAbilitySlot>& Cleared)
@@ -31297,14 +31301,33 @@ namespace CataclysmWarSkillEnchantmentRowsTest
 			return;
 		}
 		Test.AddInfo(FString::Printf(TEXT("the control is %s"), *Control->Name));
+		TArray<ESlot> CanWait;
+		for (const ESlot Each : CataclysmAbilitySlots::All())
+		{
+			if (UCataclysmSkillSlots::CooldownTag(Each).IsValid())
+			{
+				CanWait.Add(Each);
+			}
+		}
+		for (const ESlot Each : Cleared)
+		{
+			Test.TestTrue(FString::Printf(TEXT("set-up: slot %d, which the row clears, can wait"),
+										  static_cast<int32>(Each)),
+						  CanWait.Contains(Each));
+		}
 		{
 			FWorn Bare(CataclysmEnchantmentEffectTest::BenefitWithNoEffect);
 			if (!Test.TestNotNull(TEXT("set-up: a bare wearer in a world"), Bare.ASC()))
 			{
 				return;
 			}
+			for (const ESlot Each : CanWait)
+			{
+				Test.TestTrue(FString::Printf(TEXT("set-up: slot %d starts waiting"), static_cast<int32>(Each)),
+							  Bare.Waiting(Each));
+			}
 			Bare.ASC()->ActOnEvent(FName(TEXT("skill_use")), &Skill->Tags);
-			for (const ESlot Each : CataclysmAbilitySlots::All())
+			for (const ESlot Each : CanWait)
 			{
 				Test.TestTrue(FString::Printf(TEXT("CONTROL: without the row, using %s: slot %d still waits"), SkillName,
 											  static_cast<int32>(Each)),
@@ -31317,14 +31340,14 @@ namespace CataclysmWarSkillEnchantmentRowsTest
 			return;
 		}
 		Worn.ASC()->ActOnEvent(FName(TEXT("skill_use")), &Control->Tags);
-		for (const ESlot Each : CataclysmAbilitySlots::All())
+		for (const ESlot Each : CanWait)
 		{
 			Test.TestTrue(FString::Printf(TEXT("CONTROL: using %s: slot %d still waits"), *Control->Name,
 										  static_cast<int32>(Each)),
 						  Worn.Waiting(Each));
 		}
 		Worn.ASC()->ActOnEvent(FName(TEXT("skill_use")), &Skill->Tags);
-		for (const ESlot Each : CataclysmAbilitySlots::All())
+		for (const ESlot Each : CanWait)
 		{
 			Test.TestEqual(FString::Printf(TEXT("using %s: slot %d is %s"), SkillName, static_cast<int32>(Each),
 										   Cleared.Contains(Each) ? TEXT("ready") : TEXT("still waiting")),
