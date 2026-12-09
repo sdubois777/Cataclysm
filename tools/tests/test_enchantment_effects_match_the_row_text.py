@@ -230,8 +230,8 @@ REMOVING = re.compile(r"\b(no|cannot|can't|zero|does not|disabled|free)\b", re.I
 #: rate inside the wait after being damaged.
 #:
 #: `auras_end_at_death` JOINED ON 2026-09-25, issue #1833, with "When you die
-#: all your buffs are removed", which the owner kept: above zero, a death also
-#: ends the wearer's running auras.
+#: all your buffs are removed", and LEFT ON 2026-12-09, issue #3201: that row is
+#: now the action `end_buffs` on `health_falls_below`, and the stat is gone.
 #:
 #: `aura_shares_immunities_with_allies` JOINED ON 2026-10-04, issue #1833 group
 #: E part 4c, with "Your aura also applies its effect to all allies within
@@ -246,7 +246,7 @@ REMOVING = re.compile(r"\b(no|cannot|can't|zero|does not|disabled|free)\b", re.I
 #: "Enemies that enter your persistent AOE zones are briefly staggered", and
 #: `zone_applies_own_ailment`, "Persistent AOE zones apply a DoT to enemies
 #: standing in them". A zone asks each whether it is above nought.
-FLAG_STATS = {"skill_locked", "skill_cost_paid_from_health", "auras_end_at_death",
+FLAG_STATS = {"skill_locked", "skill_cost_paid_from_health",
               "bleed_drains_energy_shield", "shield_recharge_has_no_delay",
               "aura_shares_immunities_with_allies", "zone_staggers_on_entry",
               "zone_applies_own_ailment",
@@ -504,8 +504,9 @@ STATED_BY_WORD: dict[str, dict[str, float]] = {
     # broken, you smite all nearby enemies".
     "smite_nearby": {"smite": 100.0},
     # "REMAINING" IS 100 ON `dot_remaining_nearby`, a share of the remaining
-    # damage: "When you die, all active DoTs on nearby enemies instantly deal
-    # their remaining damage" deals all of it. Issue #1833 group D part 4.
+    # damage: "When your health falls below 25%, all damage-over-time effects on
+    # nearby enemies instantly deal their remaining damage" deals all of it.
+    # Issue #1833 group D part 4; reworded by issue #3201.
     "dot_remaining_nearby": {"remaining": 100.0},
     # "ALL" IS 100 ON `dot_remaining_target`, the same share on the struck
     # enemy: "Critical strikes with your Flaying Lash deal at once all the
@@ -521,13 +522,17 @@ STATED_BY_WORD: dict[str, dict[str, float]] = {
     # "CLEANSED" IS 100 ON `cleanse`: "You are cleansed every 5 seconds" removes
     # all of what a cleanse removes, and the generator requires 100. Issue #1833.
     "cleanse": {"cleansed": 100.0},
-    # "TRIGGER" IS 100 ON `gadgets_cast_now`: "When you die, all your active traps and gadgets immediately trigger
-    # simultaneously" fires every gadget, and the generator requires 100 and reads it nowhere. Ruled by the
-    # coordinating session on 2026-10-19.
+    # "REMOVED" IS 100 ON `end_buffs`: "When your health falls below 50%, all your buffs are removed. (1 minute cd)"
+    # ends every running buff, and the generator requires 100. Issue #3201, 2026-12-09.
+    "end_buffs": {"removed": 100.0},
+    # "TRIGGER" IS 100 ON `gadgets_cast_now`: "When your health falls below 25%, all your active traps and gadgets
+    # immediately trigger. (1 minute cd)" fires every gadget, and the generator requires 100 and reads it nowhere.
+    # Ruled by the coordinating session on 2026-10-19; reworded by issue #3201.
     "gadgets_cast_now": {"trigger": 100.0},
-    # "ALL" IS 0 ON `trigger_traps_nearby` AT THE DEATH: "When you die, all your active traps and gadgets immediately
-    # trigger simultaneously", its trap half, sets off every standing trap wherever it stands, and the generator
-    # requires a radius of 0 on `player_death`. Ruled by the coordinating session on 2026-10-22 (traps layer 5, H8).
+    # "ALL" IS 0 ON `trigger_traps_nearby`: "When your health falls below 25%, all your active traps and gadgets
+    # immediately trigger. (1 minute cd)", its trap half, sets off every standing trap wherever it stands, and the
+    # generator requires a radius of 0 on `player_death` and `health_falls_below`. Ruled by the coordinating session on
+    # 2026-10-22 (traps layer 5, H8); reworded by issue #3201.
     "trigger_traps_nearby": {"all": 0.0},
     # "SHOT" IS 100 ON `gadget_fires_at_trap_enemy`: "When a trap is triggered near an active gadget, the gadget fires an
     # immediate bonus shot at the triggering enemy" fires one whole shot, a "more" of 100 per cent; the every-third row
