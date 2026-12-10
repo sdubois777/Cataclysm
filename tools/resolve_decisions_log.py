@@ -2,6 +2,8 @@
 
     python tools/resolve_decisions_log.py resolve --first <a word in the NEWER heading>
     python tools/resolve_decisions_log.py insert <a file holding the entry>
+    python tools/resolve_decisions_log.py check-order
+    python tools/resolve_decisions_log.py move <a word in ONE heading>
     python tools/resolve_decisions_log.py --help
 
 WHY THIS EXISTS. `docs/DECISIONS.md` is the most conflict-prone file in this
@@ -54,8 +56,10 @@ Read the working tree.
 from __future__ import annotations
 
 import argparse
+import dataclasses
 import pathlib
 import re
+import subprocess
 import sys
 
 #: The log, relative to the repository root.
@@ -214,6 +218,126 @@ def insert_first(data: bytes, entry: bytes) -> bytes:
     return CRLF.join(PREAMBLE + entry_lines + RULE + rest)
 
 
+# === ORDER: check-order AND move ===
+#
+# WHY THESE EXIST. A merge with NO conflict can still leave an entry below an
+# older one: git merges the two sides silently whenever the entries were inserted
+# at different places, so `resolve` never runs. That happened twice on 2026-12-10
+# and both were moved by hand.
+#
+# THE ORDER IS THE AUTHOR DATE OF THE COMMIT THAT FIRST WROTE THE HEADING, newest
+# first, as `resolve --first` describes. Read here out of the history of the
+# revision checked out, so on `development` that is usually a SQUASH commit: the
+# branch commits are not in its history once their branch is deleted. Two limits
+# follow, and neither is guessed around: an entry whose heading was reworded is
+# dated by the reword, and an entry whose heading is in no commit yet (written in
+# the working tree only) counts as the newest of all.
+
+#: Sorts after every ISO 8601 date git prints, so an uncommitted entry is newest.
+UNCOMMITTED = "~ not yet committed"
+
+
+@dataclasses.dataclass(frozen=True)
+class Entry:
+    """One dated entry: its heading, the line it starts at, and its date."""
+
+    heading: str
+    line: int
+    written: str
+
+
+def first_written(path: pathlib.Path) -> dict[str, str]:
+    """Every heading git has seen added to `path`, with its first author date.
+
+    ONE `git log` FOR THE WHOLE HISTORY, oldest commit first, rather than one
+    `git log -S` per heading: the log has hundreds of entries and each `-S` walks
+    the whole history again. A heading seen added a second time (moved, or
+    re-added after a revert) keeps the date it was first added.
+    """
+    path = path.resolve()
+    done = subprocess.run(
+        ["git", "log", "--reverse", "--no-renames", "--no-color", "--no-ext-diff",
+         "--unified=0", "--format=%x01%aI", "--", path.name],
+        cwd=path.parent, capture_output=True, check=True)
+    dates: dict[str, str] = {}
+    date = ""
+    for raw in done.stdout.split(b"\n"):
+        if raw.startswith(b"\x01"):
+            date = raw[1:].decode("ascii").strip()
+        elif raw.startswith(b"+## "):
+            heading = raw[1:].rstrip(b"\r").decode("utf-8", errors="replace")
+            if HEADING.match(heading.encode("utf-8")):
+                dates.setdefault(heading, date)
+    return dates
+
+
+def entries(data: bytes, path: pathlib.Path) -> list[Entry]:
+    """The log's dated entries, top to bottom, each with its first author date."""
+    dates = first_written(path)
+    out = []
+    for index, line in enumerate(_split(data)):
+        if HEADING.match(line):
+            heading = line.decode("utf-8")
+            out.append(Entry(heading, index, dates.get(heading, UNCOMMITTED)))
+    return out
+
+
+def out_of_order(data: bytes, path: pathlib.Path) -> list[tuple[Entry, Entry]]:
+    """Each entry written later than the entry directly above it, with that one.
+
+    ADJACENT PAIRS, because that is where a merge leaves the fault: an entry put
+    too low is newer than the one above it. An entry put too HIGH shows as the
+    entry below it being newer, so it is named as the `above` of that pair.
+    """
+    found = entries(data, path)
+    return [(below, above) for above, below in zip(found, found[1:], strict=False)
+            if below.written > above.written]
+
+
+def move(data: bytes, word: str, path: pathlib.Path) -> bytes:
+    """Move the one entry whose heading holds `word` to its place by date.
+
+    ITS PLACE IS ABOVE THE FIRST ENTRY, FROM THE TOP, THAT WAS WRITTEN BEFORE IT.
+    The block moved is every line from its heading to the next heading, so it
+    carries the rule below it, and goes in front of a heading, which that rule
+    then separates. NOTHING IS REWRITTEN: the result is the same lines in a
+    different order, which is why the last entry, with no rule below it, is
+    refused rather than given one.
+    """
+    lines = _split(data)
+    found = entries(data, path)
+    holding = [e for e in found if word.lower() in e.heading.lower()]
+    if len(holding) != 1:
+        raise RefusedError(
+            f"{word!r} appears in {len(holding)} headings, not exactly one")
+    moving = holding[0]
+    position = found.index(moving)
+    if position == len(found) - 1:
+        raise RefusedError(
+            f"{moving.heading!r} is the last entry, which has no rule below it "
+            f"to carry; move it by hand")
+    end = found[position + 1].line
+    block = lines[moving.line:end]
+    if block[-3:] != RULE:
+        raise RefusedError(
+            f"{moving.heading!r} does not end with exactly a blank line, a rule "
+            f"and a blank line, so it is not moved: {block[-3:]!r}")
+
+    others = [e for e in found if e is not moving]
+    older = [e for e in others if e.written < moving.written]
+    if not older:
+        raise RefusedError(
+            f"no entry is older than {moving.heading!r}, so its place would be "
+            f"the end of the log; move it by hand")
+    target = older[0]
+    if others.index(target) == position:
+        raise RefusedError(f"{moving.heading!r} is already in its place")
+
+    rest = lines[:moving.line] + lines[end:]
+    at = target.line if target.line < moving.line else target.line - len(block)
+    return CRLF.join(rest[:at] + block + rest[at:])
+
+
 def _main(argv: list[str] | None = None) -> int:
     # WRITES UTF-8 WHATEVER THE CONSOLE CODE PAGE IS. Every heading printed here
     # contains an EM DASH, and a child Python on Windows writes cp1252, which
@@ -260,10 +384,32 @@ def _main(argv: list[str] | None = None) -> int:
     inserting.add_argument("entry", type=pathlib.Path,
                            help="a file holding the entry, opening with its heading")
 
+    sub.add_parser(
+        "check-order",
+        help="list every entry written later than the entry above it, by the "
+             "author date of the commit that first wrote its heading; exits 1 "
+             "when there is one")
+
+    moving = sub.add_parser(
+        "move", help="move one entry to its place by date, as a whole block")
+    moving.add_argument("word", help="a word appearing in that heading only")
+
     args = parser.parse_args(argv)
     data = args.path.read_bytes()
 
-    if args.command == "resolve":
+    if args.command == "check-order":
+        found = out_of_order(data, args.path)
+        for late, above in found:
+            print(f"  {late.written}  {late.heading}")
+            print(f"    is below {above.written}  {above.heading}")
+        noun = "entry" if len(found) == 1 else "entries"
+        print(f"  {len(found)} {noun} out of order")
+        return 1 if found else 0
+
+    if args.command == "move":
+        out = move(data, args.word, args.path)
+        print(f"  moved: {[e.heading for e in entries(data, args.path) if args.word.lower() in e.heading.lower()][0][:90]}")
+    elif args.command == "resolve":
         upstream, other = conflict_headings(data)
         word = args.first.lower()
         holding = [h for h in (upstream, other) if word in h.lower()]
